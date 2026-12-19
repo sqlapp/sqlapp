@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Connection;
@@ -104,7 +105,8 @@ class InformixJdbcTreeDataSessionTest {
 			var byteColumn = types.getColumns().get("byte_value");
 			assertEquals(DataType.BINARY, byteColumn.getDataType(),
 					() -> "dataTypeName=" + byteColumn.getDataTypeName());
-			assertEquals(DataType.DATETIME, types.getColumns().get("date_time_value").getDataType());
+			assertEquals(DataType.TIMESTAMP, types.getColumns().get("date_time_value").getDataType());
+			assertEquals("DATETIME YEAR TO SECOND", types.getColumns().get("date_time_value").getDataTypeName());
 			assertEquals(DataType.TIME, types.getColumns().get("time_value").getDataType());
 			assertEquals(DataType.TIMESTAMP, types.getColumns().get("timestamp_value").getDataType());
 			var decimalColumn = types.getColumns().get("decimal_value");
@@ -198,15 +200,18 @@ class InformixJdbcTreeDataSessionTest {
 			var trigger = schema.getTriggers().get("metadata_trigger");
 			assertNotNull(trigger);
 			assertEquals("parent_table", trigger.getTableName());
-			assertEquals("AFTER", trigger.getActionTiming());
-			assertEquals("ROW", trigger.getActionOrientation());
+			// One Informix trigger can combine BEFORE, FOR EACH ROW and AFTER actions.
+			assertNull(trigger.getActionTiming());
+			assertNull(trigger.getActionOrientation());
+			assertTrue(String.join(" ", trigger.getDefinition()).toLowerCase().contains("for each row"));
 			assertTrue(trigger.getEventManipulation().contains("INSERT"));
 			assertTrue(trigger.getStatement().toString().toLowerCase().contains("metadata_audit"));
 			var updateTrigger = schema.getTriggers().get("metadata_update_trigger");
 			assertNotNull(updateTrigger);
 			assertEquals("child_table", updateTrigger.getTableName());
-			assertEquals("AFTER", updateTrigger.getActionTiming());
-			assertEquals("ROW", updateTrigger.getActionOrientation());
+			assertNull(updateTrigger.getActionTiming());
+			assertNull(updateTrigger.getActionOrientation());
+			assertTrue(String.join(" ", updateTrigger.getDefinition()).toLowerCase().contains("for each row"));
 			assertTrue(updateTrigger.getEventManipulation().contains("UPDATE"));
 			assertEquals("old_row", updateTrigger.getActionReferenceOldRow());
 			assertEquals("new_row", updateTrigger.getActionReferenceNewRow());
