@@ -358,10 +358,8 @@ public class JdbcTreeDataSession implements AutoCloseable {
 				if (tabRelation.isRoot() || !tabRelation.isSelectRegistered()) {
 					continue;
 				}
-				final TableRelation parentTableRelation = tabRelation.getParentTableRelation();
 				final List<Row> rows = loadRowDataByRoot(tabRelation);
-				final Set<Integer> rowNums = CorrelationStrategy.getRowNoSet(rows);
-				setParentRow(tabRelation, rows, rowNums, parentTableRelation.getRows());
+				tabRelation.linkParentRows(rows);
 				// A custom query may also return rows belonging to other root batches.
 				rows.removeIf(row -> row.getParentRow() == null);
 				tabRelation.setLoadedRows(rows);
@@ -512,21 +510,6 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		requireExecuting();
 		final TableRelation tableRelation = tableRelationTreeHolder.getTableRelation(table);
 		return tableRelation.get();
-	}
-
-	private void setParentRow(final TableRelation tableRelation, final List<Row> rows, final Set<Integer> rowNums,
-			final List<Row> parentRows) {
-		for (Row parentRow : parentRows) {
-			Set<Integer> matchNums = CommonUtils.set();
-			for (Integer i : rowNums) {
-				Row row = rows.get(i);
-				if (tableRelation.matchParentKey(row, parentRow)) {
-					row.setParentRow(parentRow);
-					matchNums.add(i);
-				}
-			}
-			rowNums.removeAll(matchNums);
-		}
 	}
 
 	public Row newRow(Table table) throws SQLException {
@@ -688,7 +671,7 @@ public class JdbcTreeDataSession implements AutoCloseable {
 	}
 
 	private void clearRows(final TableRelation tableRelation) {
-		tableRelation.getRows().clear();
+		tableRelation.clearRows();
 		for (TableRelation child : tableRelation.getChildren()) {
 			clearRows(child);
 		}

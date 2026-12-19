@@ -25,8 +25,10 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -273,13 +275,30 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 			return this.statementHolders.get(sqlType);
 		}
 
-		public boolean matchParentKey(Row row, Row parentRow) {
-			for (int i = 0; i < this.columns.size(); i++) {
-				if (!Objects.equals(row.get(columns.get(i)), parentRow.get(relatedColumns.get(i)))) {
-					return false;
+		/**
+		 * Sets the parent row of each row whose foreign key equals the key of a current
+		 * parent row; the first one wins when several have the same key. Rows without a
+		 * match are left unchanged.
+		 */
+		public void linkParentRows(List<Row> rows) {
+			final Map<List<Object>, Row> parents = new HashMap<>();
+			for (Row parentRow : parentTableRelation.getRows()) {
+				parents.putIfAbsent(key(parentRow, relatedColumns), parentRow);
+			}
+			for (Row row : rows) {
+				final Row parentRow = parents.get(key(row, columns));
+				if (parentRow != null) {
+					row.setParentRow(parentRow);
 				}
 			}
-			return true;
+		}
+
+		private static List<Object> key(Row row, List<Column> columns) {
+			final List<Object> key = new ArrayList<>(columns.size());
+			for (Column column : columns) {
+				key.add(row.get(column));
+			}
+			return key;
 		}
 
 		public void setResultSet(SQLSupplier<ResultSet> resultSetSupplier, int batchSize,
@@ -294,6 +313,14 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 			this.nextHandler = new ParentListHandler(this, () -> {
 			}, () -> {
 			});
+		}
+
+		/** Discards the rows of a finished batch. */
+		public void clearRows() {
+			this.rows.clear();
+			if (nextHandler != null) {
+				nextHandler.rowsCleared();
+			}
 		}
 
 		private NextHandler nextHandler = null;
@@ -328,13 +355,21 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 
 			public abstract Row get() throws SQLException;
 
+			/** Releases references to rows that the relation no longer holds. */
+			void rowsCleared() {
+			}
+
 			public abstract void close();
 		}
 
 		class ParentListHandler extends NextHandler {
 			private int currentIndex = 0;
-			private final List<Row> subList = CommonUtils.list();
+			private List<Row> subList = Collections.emptyList();
 			private Row currentParentRow;
+			/** The first {@link #indexedCount} rows by identity of their parent row. */
+			private final Map<Row, List<Row>> rowsByParent = new IdentityHashMap<>();
+			private int indexedCount = 0;
+			private Row lastIndexedRow;
 
 			@Override
 			public boolean hasBufferedRows() {
@@ -351,14 +386,37 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 				if (parentRow == currentParentRow) {
 					return false;
 				}
-				subList.clear();
-				for (Row row : rows) {
-					if (row.getParentRow() == parentRow) {
-						subList.add(row);
-					}
-				}
+				indexNewRows();
+				subList = rowsByParent.getOrDefault(parentRow, Collections.emptyList());
 				currentParentRow = parentRow;
 				return true;
+			}
+
+			/**
+			 * Indexes rows added since the last call, for example by newRow while the tree
+			 * is read. Starts again when indexed rows were removed or replaced.
+			 */
+			private void indexNewRows() {
+				if (indexedCount > rows.size()
+						|| indexedCount > 0 && rows.get(indexedCount - 1) != lastIndexedRow) {
+					clearIndex();
+				}
+				for (; indexedCount < rows.size(); indexedCount++) {
+					lastIndexedRow = rows.get(indexedCount);
+					rowsByParent.computeIfAbsent(lastIndexedRow.getParentRow(), k -> new ArrayList<>())
+							.add(lastIndexedRow);
+				}
+			}
+
+			private void clearIndex() {
+				rowsByParent.clear();
+				indexedCount = 0;
+				lastIndexedRow = null;
+			}
+
+			@Override
+			void rowsCleared() {
+				clearIndex();
 			}
 
 			@Override

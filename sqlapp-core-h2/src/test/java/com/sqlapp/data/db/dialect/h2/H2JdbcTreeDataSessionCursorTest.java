@@ -118,6 +118,38 @@ class H2JdbcTreeDataSessionCursorTest {
 		}
 	}
 
+	@Test
+	void childAddedWhileReadingIsWrittenAndReadOnlyForItsParent() throws Exception {
+		try (Connection connection = database()) {
+			var schema = SchemaUtils.getSchema(connection, "PUBLIC", "P", "A").orElseThrow();
+			var parent = schema.getTables().get("P");
+			var child = schema.getTables().get("A");
+			List<Integer> ids = new ArrayList<>();
+			new JdbcTreeDataSession(connection, parent, child).execute(session -> {
+				session.setTableOperationMode(TableOperationMode.NONE);
+				session.setRootBatchSize(2);
+				session.select(child, "SELECT * FROM A ORDER BY ID");
+				session.select(parent, "SELECT * FROM P ORDER BY ID");
+				while (session.next(parent)) {
+					int id = ((Number) session.getRow(parent).get("ID")).intValue();
+					var added = session.newRow(child);
+					added.put("ID", id * 10 + 5);
+					added.put("PID", id);
+					added.insert();
+					while (session.next(child)) {
+						ids.add(((Number) session.getRow(child).get("ID")).intValue());
+					}
+				}
+			});
+			assertEquals(List.of(11, 12, 15, 21, 22, 25, 35, 41, 42, 45), ids);
+			try (Statement statement = connection.createStatement();
+					var rows = statement.executeQuery("SELECT COUNT(*) FROM A WHERE ID = PID * 10 + 5")) {
+				assertTrue(rows.next());
+				assertEquals(4, rows.getInt(1));
+			}
+		}
+	}
+
 	private Connection database() throws Exception {
 		Connection connection = DriverManager.getConnection("jdbc:h2:mem:cursor-" + UUID.randomUUID());
 		connection.setAutoCommit(false);
