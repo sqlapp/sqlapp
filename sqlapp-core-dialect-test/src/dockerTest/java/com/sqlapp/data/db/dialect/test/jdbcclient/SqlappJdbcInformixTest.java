@@ -26,12 +26,9 @@ class SqlappJdbcInformixTest extends SqlappJdbcServerTest {
 	void startContainer() throws Exception {
 		final String image = System.getProperty("sqlapp.test.informix.image",
 				"icr.io/informix/informix-developer-database:14.10.FC9W1DE");
-		final GenericContainer<?> server = ReusableTestcontainers.configure(
-				new GenericContainer<>(DockerImageName.parse(image))
-						.withPrivilegedMode(true)
-						.withEnv("LICENSE", "accept")
-						.withEnv("STORAGE", "local")
-						.withEnv("SIZE", "small")
+		final GenericContainer<?> server = ReusableTestcontainers
+				.configure(new GenericContainer<>(DockerImageName.parse(image)).withPrivilegedMode(true)
+						.withEnv("LICENSE", "accept").withEnv("STORAGE", "local").withEnv("SIZE", "small")
 						.withExposedPorts(9088)
 						.waitingFor(Wait.forLogMessage(".*'sysadmin' database built successfully.*\\n", 1)
 								.withStartupTimeout(Duration.ofMinutes(4))));
@@ -84,7 +81,10 @@ class SqlappJdbcInformixTest extends SqlappJdbcServerTest {
 		assertNull(find("C1"));
 	}
 
-	/** Non-ANSI Informix databases truncate VARCHAR values instead of rejecting them. */
+	/**
+	 * Non-ANSI Informix databases truncate VARCHAR values instead of rejecting
+	 * them.
+	 */
 	@Override
 	@Test
 	void mergeOnAUniqueKeyWithNullValues() {

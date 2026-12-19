@@ -115,7 +115,7 @@ class InformixPartitionMaintenanceTest {
 						+ " (\"created_at\" >= MDY(5, 1, 2026) AND \"created_at\" < MDY(6, 1, 2026)) IN \"rootdbs\"",
 				creates.get(1).sql().getFirst().getSqlText());
 
-		List<PlannedPartition> detaches = pr.plan().detaches();
+		List<PlannedPartition> detaches = pr.plan().expiries();
 		assertEquals(1, detaches.size());
 		assertEquals("events_p202601", detaches.getFirst().name());
 		assertEquals(

@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
+import javax.sql.DataSource;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -44,7 +46,7 @@ import com.zaxxer.hikari.HikariDataSource;
  * DuckDB has no identity columns, so explicit primary keys are used.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class SqlappJdbcDuckDbTest {
+class SqlappJdbcDuckDbTest implements TransactionAndVersionTests {
 
 	@DbTable("JC_DEPT")
 	public record Dept(@DbId int id, @DbColumn(length = 30, nullable = DbNullability.NOT_NULL) String name) {
@@ -109,6 +111,11 @@ class SqlappJdbcDuckDbTest {
 		client.insert(new Dept(1, "Sales"));
 	}
 
+	@Override
+	public DataSource dataSource() {
+		return dataSource;
+	}
+
 	@AfterAll
 	void stop() {
 		if (dataSource != null) {
@@ -132,28 +139,27 @@ class SqlappJdbcDuckDbTest {
 		client.delete(m, WriteOptions.defaults().expectOne());
 		assertNull(find("C1"));
 
-		final List<Member> batch = IntStream.range(10, 35)
-				.mapToObj(i -> new Member((long) i, "B" + i, "name" + i, 1)).toList();
+		final List<Member> batch = IntStream.range(10, 35).mapToObj(i -> new Member((long) i, "B" + i, "name" + i, 1))
+				.toList();
 		client.batchInsert(batch, WriteOptions.defaults().batchSize(10));
 		try (var stream = client.sql("SELECT * FROM \"JC_MEMBER\" WHERE \"CODE\" LIKE 'B%' ORDER BY \"ID\"")
 				.fetchSize(5).query(Member.class).stream()) {
 			assertEquals(25, stream.count());
 		}
-		assertEquals(25L, client.sql("SELECT * FROM \"JC_MEMBER\" WHERE \"CODE\" LIKE 'B%'")
-				.query(Member.class).count());
+		assertEquals(25L,
+				client.sql("SELECT * FROM \"JC_MEMBER\" WHERE \"CODE\" LIKE 'B%'").query(Member.class).count());
 		client.batchDelete(batch);
 
 		client.merge(new Dept(7, "first"));
 		client.batchMerge(List.of(new Dept(7, "second"), new Dept(8, "new")));
-		assertEquals(List.of(new Dept(7, "second"), new Dept(8, "new")),
-				client.sql("SELECT * FROM \"JC_DEPT\" WHERE \"ID\" IN (7, 8) ORDER BY \"ID\"").query(Dept.class)
-						.list());
+		assertEquals(List.of(new Dept(7, "second"), new Dept(8, "new")), client
+				.sql("SELECT * FROM \"JC_DEPT\" WHERE \"ID\" IN (7, 8) ORDER BY \"ID\"").query(Dept.class).list());
 
 		final WriteException e = assertThrows(WriteException.class,
 				() -> client.batchInsert(List.of(new Member(90L, "D1", "a", 1), new Member(90L, "D2", "dup", 1))));
 		assertEquals(TransactionOutcome.ROLLED_BACK, e.getResult().getTransactionOutcome());
-		assertFalse(client.sql("SELECT * FROM \"JC_MEMBER\" WHERE \"ID\" = 90").query(Member.class).optional()
-				.isPresent());
+		assertFalse(
+				client.sql("SELECT * FROM \"JC_MEMBER\" WHERE \"ID\" = 90").query(Member.class).optional().isPresent());
 	}
 
 	@Test

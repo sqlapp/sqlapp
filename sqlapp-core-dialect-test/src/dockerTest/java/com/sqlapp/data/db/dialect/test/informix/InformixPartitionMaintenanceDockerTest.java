@@ -144,8 +144,8 @@ class InformixPartitionMaintenanceDockerTest {
 		PartitionPolicyResult planned = planCmd.getResult().results().getFirst();
 		assertEquals(PartitionPolicyResult.Status.CHANGES, planned.status(), () -> planned.issues().toString());
 		assertEquals(2, planned.plan().creates().size());
-		assertEquals(1, planned.plan().detaches().size());
-		assertEquals(pOld, planned.plan().detaches().getFirst().name());
+		assertEquals(1, planned.plan().expiries().size());
+		assertEquals(pOld, planned.plan().expiries().getFirst().name());
 
 		Path runDir = workDir.resolve("runs");
 		ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();

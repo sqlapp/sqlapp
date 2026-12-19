@@ -173,10 +173,10 @@ class PostgresPartitionExpressionKeyTest {
 	}
 
 	/**
-	 * {@code date_trunc('month', created)} on a {@code timestamp} column: the
-	 * plan, the move of the default rows with the key expression, a second run
-	 * with no change, a user {@code date_trunc} first in {@code search_path}
-	 * and a misaligned existing partition.
+	 * {@code date_trunc('month', created)} on a {@code timestamp} column: the plan,
+	 * the move of the default rows with the key expression, a second run with no
+	 * change, a user {@code date_trunc} first in {@code search_path} and a
+	 * misaligned existing partition.
 	 */
 	@ParameterizedTest
 	@ValueSource(strings = { "postgres:10.23-bullseye", "postgres:18.4" })
@@ -214,8 +214,9 @@ class PostgresPartitionExpressionKeyTest {
 				assertEquals(Status.APPLIED, result.status(), result.message());
 				String current = "events_p" + MONTH.format(month);
 				String next = "events_p" + MONTH.format(month.plusMonths(1));
-				assertEquals("FOR VALUES FROM ('" + start.toString().replace('T', ' ') + ":00') TO ('"
-						+ start.plusMonths(1).toString().replace('T', ' ') + ":00')",
+				assertEquals(
+						"FOR VALUES FROM ('" + start.toString().replace('T', ' ') + ":00') TO ('"
+								+ start.plusMonths(1).toString().replace('T', ' ') + ":00')",
 						text(connection, "SELECT pg_get_expr(relpartbound, oid) FROM pg_class WHERE relname = '"
 								+ current + "'"));
 				if (defaults) {
@@ -235,10 +236,11 @@ class PostgresPartitionExpressionKeyTest {
 				assertTrue(hasIssue(other, PartitionPlanIssue.Code.UNSUPPORTED_KEY), other.issues().toString());
 
 				// a partition not at the start of a month stops the table
-				execute(connection, "CREATE TABLE odd (id int, created timestamp)"
-						+ " PARTITION BY RANGE (pg_catalog.date_trunc('month', created))",
-						"CREATE TABLE odd_x PARTITION OF odd FOR VALUES FROM (" + micro(start.plusSeconds(1))
-								+ ") TO (" + micro(start.plusMonths(1)) + ")");
+				execute(connection,
+						"CREATE TABLE odd (id int, created timestamp)"
+								+ " PARTITION BY RANGE (pg_catalog.date_trunc('month', created))",
+						"CREATE TABLE odd_x PARTITION OF odd FOR VALUES FROM (" + micro(start.plusSeconds(1)) + ") TO ("
+								+ micro(start.plusMonths(1)) + ")");
 				PartitionPolicyResult odd = plan(dataSource, policy("odd", "MONTH", ""), true);
 				assertTrue(hasIssue(odd, PartitionPlanIssue.Code.BOUND_NOT_ALIGNED), odd.issues().toString());
 
@@ -250,8 +252,8 @@ class PostgresPartitionExpressionKeyTest {
 	}
 
 	/**
-	 * The condition that counts and moves rows: the last microsecond of a month,
-	 * 29 February and a year end.
+	 * The condition that counts and moves rows: the last microsecond of a month, 29
+	 * February and a year end.
 	 */
 	@ParameterizedTest
 	@ValueSource(strings = { "postgres:11.22-bullseye", "postgres:18.4" })
@@ -260,13 +262,14 @@ class PostgresPartitionExpressionKeyTest {
 			db.start();
 			PGSimpleDataSource dataSource = dataSource(db);
 			try (Connection connection = dataSource.getConnection()) {
-				execute(connection, "CREATE TABLE edges (id int, created timestamp)"
-						+ " PARTITION BY RANGE (date_trunc('month', created))",
+				execute(connection,
+						"CREATE TABLE edges (id int, created timestamp)"
+								+ " PARTITION BY RANGE (date_trunc('month', created))",
 						"CREATE TABLE edges_default PARTITION OF edges DEFAULT",
 						"INSERT INTO edges VALUES (1, '2028-02-29 23:59:59.999999'), (2, '2028-03-01 00:00:00'),"
 								+ " (3, '2026-12-31 23:59:59.999999'), (4, '2027-01-01 00:00:00'), (5, NULL)");
-				PartitionKey key = new PartitionKey(PartitionKey.Kind.EXPRESSION, "created", null,
-						LocalDateTime.class, "date_trunc", PartitionInterval.MONTH, null, "timestamp_ops");
+				PartitionKey key = new PartitionKey(PartitionKey.Kind.EXPRESSION, "created", null, LocalDateTime.class,
+						"date_trunc", PartitionInterval.MONTH, null, "timestamp_ops");
 				PostgresPartitionDdlFactory factory = new PostgresPartitionDdlFactory(DialectHolder.postgreSQL110);
 				Table table = new Table("edges_default");
 				table.setSchemaName("public");
@@ -301,8 +304,9 @@ class PostgresPartitionExpressionKeyTest {
 			try (Connection connection = dataSource.getConnection()) {
 				LocalDate today = LocalDate.now(TOKYO);
 				ZonedDateTime midnight = today.atStartOfDay(TOKYO);
-				execute(connection, "CREATE TABLE visits (id int, created timestamptz)"
-						+ " PARTITION BY RANGE (date_trunc('day', created AT TIME ZONE 'Asia/Tokyo'))",
+				execute(connection,
+						"CREATE TABLE visits (id int, created timestamptz)"
+								+ " PARTITION BY RANGE (date_trunc('day', created AT TIME ZONE 'Asia/Tokyo'))",
 						"CREATE TABLE visits_default PARTITION OF visits DEFAULT",
 						"INSERT INTO visits VALUES (1, '" + midnight.minusNanos(1000).toOffsetDateTime() + "'),"
 								+ " (2, '" + midnight.toOffsetDateTime() + "'), (3, '"
@@ -339,8 +343,8 @@ class PostgresPartitionExpressionKeyTest {
 		try (PostgreSQLContainer db = container(image)) {
 			db.start();
 			try (Connection connection = dataSource(db).getConnection()) {
-				SQLException e = assertThrows(SQLException.class, () -> execute(connection,
-						"CREATE TABLE zoned (id int, created timestamptz)"
+				SQLException e = assertThrows(SQLException.class,
+						() -> execute(connection, "CREATE TABLE zoned (id int, created timestamptz)"
 								+ " PARTITION BY RANGE (date_trunc('month', created, 'Asia/Tokyo'))"));
 				assertTrue(e.getMessage().contains("IMMUTABLE"), e.getMessage());
 			}
@@ -349,8 +353,8 @@ class PostgresPartitionExpressionKeyTest {
 
 	/**
 	 * {@code date_trunc('month', created, 'Asia/Tokyo')} on PostgreSQL 16 and
-	 * later: bounds and the retention boundary computed by the database, the
-	 * move of default rows and the detach of an expired partition.
+	 * later: bounds and the retention boundary computed by the database, the move
+	 * of default rows and the detach of an expired partition.
 	 */
 	@ParameterizedTest
 	@ValueSource(strings = { "postgres:16", "postgres:18.4" })
@@ -362,8 +366,9 @@ class PostgresPartitionExpressionKeyTest {
 				LocalDate month = LocalDate.now(TOKYO).withDayOfMonth(1);
 				ZonedDateTime start = month.atStartOfDay(TOKYO);
 				ZonedDateTime old = start.minusMonths(6);
-				execute(connection, "CREATE TABLE sales (id int, created timestamptz)"
-						+ " PARTITION BY RANGE (date_trunc('month', created, 'Asia/Tokyo'))",
+				execute(connection,
+						"CREATE TABLE sales (id int, created timestamptz)"
+								+ " PARTITION BY RANGE (date_trunc('month', created, 'Asia/Tokyo'))",
 						"CREATE TABLE sales_old PARTITION OF sales FOR VALUES FROM ('" + old.toOffsetDateTime()
 								+ "') TO ('" + old.plusMonths(1).toOffsetDateTime() + "')",
 						"CREATE TABLE sales_default PARTITION OF sales DEFAULT",
@@ -384,8 +389,7 @@ class PostgresPartitionExpressionKeyTest {
 								.toInstant());
 				assertEquals(ZoneOffset.UTC,
 						((java.time.OffsetDateTime) planned.plan().retentionBoundary().value()).getOffset());
-				assertEquals(List.of("sales_old"),
-						planned.plan().expired().stream().map(p -> p.name()).toList());
+				assertEquals(List.of("sales_old"), planned.plan().expired().stream().map(p -> p.name()).toList());
 				PartitionParentApplyResult result = apply(dataSource, policy);
 				assertEquals(Status.APPLIED, result.status(), result.message());
 				String current = "sales_p" + MONTH.format(month);
@@ -396,8 +400,9 @@ class PostgresPartitionExpressionKeyTest {
 						"SELECT count(*) FROM pg_inherits WHERE inhrelid = 'sales_old'::regclass") > 0);
 				assertEquals(Status.NO_CHANGE, apply(dataSource, policy).status());
 				// a bound not at a month start in Tokyo stops the table
-				execute(connection, "CREATE TABLE skew (id int, created timestamptz)"
-						+ " PARTITION BY RANGE (date_trunc('month', created, 'Asia/Tokyo'))",
+				execute(connection,
+						"CREATE TABLE skew (id int, created timestamptz)"
+								+ " PARTITION BY RANGE (date_trunc('month', created, 'Asia/Tokyo'))",
 						"CREATE TABLE skew_x PARTITION OF skew FOR VALUES FROM ('"
 								+ start.withZoneSameLocal(ZoneOffset.UTC).toOffsetDateTime() + "') TO ('"
 								+ start.plusMonths(1).toOffsetDateTime() + "')");
@@ -409,10 +414,12 @@ class PostgresPartitionExpressionKeyTest {
 
 	private static final ZoneId NEW_YORK = ZoneId.of("America/New_York");
 
-	/** Rows around the start and the end of 2027-03-14 and 2027-11-07 in New York. */
+	/**
+	 * Rows around the start and the end of 2027-03-14 and 2027-11-07 in New York.
+	 */
 	private static void insertAroundDstDays(Connection connection, String table) throws SQLException {
 		execute(connection, "INSERT INTO " + table + " VALUES"
-				// 2027-03-14: 23 hours; 00:00 EST is 05:00Z, the next midnight (EDT) is 04:00Z
+		// 2027-03-14: 23 hours; 00:00 EST is 05:00Z, the next midnight (EDT) is 04:00Z
 				+ " (1, '2027-03-14T04:59:59.999999Z'), (2, '2027-03-14T05:00:00Z'),"
 				+ " (3, '2027-03-14T06:59:59.999999Z'), (4, '2027-03-14T07:00:00Z'),"
 				+ " (5, '2027-03-15T03:59:59.999999Z'), (6, '2027-03-15T04:00:00Z'),"
@@ -422,23 +429,24 @@ class PostgresPartitionExpressionKeyTest {
 				+ " (15, '2027-11-08T04:59:59.999999Z'), (16, '2027-11-08T05:00:00Z')");
 	}
 
-	/** Runs at noon in New York of the day before each DST day and checks the rows of the DST day. */
-	private void maintainsDstDays(PGSimpleDataSource dataSource, Connection connection, String table)
-			throws Exception {
+	/**
+	 * Runs at noon in New York of the day before each DST day and checks the rows
+	 * of the DST day.
+	 */
+	private void maintainsDstDays(PGSimpleDataSource dataSource, Connection connection, String table) throws Exception {
 		File policy = policy(table, "DAY", "America/New_York", MOVE + "ahead: 2\n");
 		for (LocalDate day : List.of(LocalDate.of(2027, 3, 14), LocalDate.of(2027, 11, 7))) {
 			Instant noon = day.minusDays(1).atTime(12, 0).atZone(NEW_YORK).toInstant();
-			PartitionParentApplyResult result = apply(dataSource, policy, Clock.fixed(noon, ZoneOffset.UTC),
-					Set.of());
+			PartitionParentApplyResult result = apply(dataSource, policy, Clock.fixed(noon, ZoneOffset.UTC), Set.of());
 			assertEquals(Status.APPLIED, result.status(), result.message());
 			int first = day.getMonthValue() == 3 ? 0 : 10;
 			// the DST day holds its first to its last microsecond, whatever its length
-			assertEquals(List.of(first + 2L, first + 3L, first + 4L, first + 5L), ids(connection,
-					"SELECT id FROM " + table + "_p" + DAY.format(day) + " ORDER BY id"));
+			assertEquals(List.of(first + 2L, first + 3L, first + 4L, first + 5L),
+					ids(connection, "SELECT id FROM " + table + "_p" + DAY.format(day) + " ORDER BY id"));
 			assertEquals(List.of(first + 6L),
 					ids(connection, "SELECT id FROM " + table + "_p" + DAY.format(day.plusDays(1)) + " ORDER BY id"));
-			assertEquals(List.of(first + 1L), ids(connection, "SELECT id FROM " + table + "_p"
-					+ DAY.format(day.minusDays(1)) + " ORDER BY id"));
+			assertEquals(List.of(first + 1L),
+					ids(connection, "SELECT id FROM " + table + "_p" + DAY.format(day.minusDays(1)) + " ORDER BY id"));
 		}
 		assertEquals(0, count(connection, "SELECT count(*) FROM " + table + "_default"));
 	}
@@ -464,8 +472,9 @@ class PostgresPartitionExpressionKeyTest {
 			db.start();
 			PGSimpleDataSource dataSource = dataSource(db);
 			try (Connection connection = dataSource.getConnection()) {
-				execute(connection, "CREATE TABLE ny_visits (id int, created timestamptz)"
-						+ " PARTITION BY RANGE (date_trunc('day', created AT TIME ZONE 'America/New_York'))",
+				execute(connection,
+						"CREATE TABLE ny_visits (id int, created timestamptz)"
+								+ " PARTITION BY RANGE (date_trunc('day', created AT TIME ZONE 'America/New_York'))",
 						"CREATE TABLE ny_visits_default PARTITION OF ny_visits DEFAULT");
 				insertAroundDstDays(connection, "ny_visits");
 				maintainsDstDays(dataSource, connection, "ny_visits");
@@ -476,9 +485,9 @@ class PostgresPartitionExpressionKeyTest {
 	}
 
 	/**
-	 * {@code date_trunc(unit, created, 'America/New_York')} from PostgreSQL 16:
-	 * the bounds computed by the database follow the offsets of New York, for
-	 * days and for a month that changes its offset.
+	 * {@code date_trunc(unit, created, 'America/New_York')} from PostgreSQL 16: the
+	 * bounds computed by the database follow the offsets of New York, for days and
+	 * for a month that changes its offset.
 	 */
 	@ParameterizedTest
 	@ValueSource(strings = { "postgres:16", "postgres:18.4" })
@@ -487,24 +496,27 @@ class PostgresPartitionExpressionKeyTest {
 			db.start();
 			PGSimpleDataSource dataSource = dataSource(db);
 			try (Connection connection = dataSource.getConnection()) {
-				execute(connection, "CREATE TABLE ny_days (id int, created timestamptz)"
-						+ " PARTITION BY RANGE (date_trunc('day', created, 'America/New_York'))",
+				execute(connection,
+						"CREATE TABLE ny_days (id int, created timestamptz)"
+								+ " PARTITION BY RANGE (date_trunc('day', created, 'America/New_York'))",
 						"CREATE TABLE ny_days_default PARTITION OF ny_days DEFAULT");
 				insertAroundDstDays(connection, "ny_days");
 				maintainsDstDays(dataSource, connection, "ny_days");
-				assertEquals(1, count(connection, "SELECT count(*) FROM pg_class WHERE relname = 'ny_days_p20270314'"
-						+ " AND pg_get_expr(relpartbound, oid) = format('FOR VALUES FROM (%L) TO (%L)',"
-						+ " '2027-03-14T05:00:00Z'::timestamptz, '2027-03-15T04:00:00Z'::timestamptz)"));
+				assertEquals(1,
+						count(connection, "SELECT count(*) FROM pg_class WHERE relname = 'ny_days_p20270314'"
+								+ " AND pg_get_expr(relpartbound, oid) = format('FOR VALUES FROM (%L) TO (%L)',"
+								+ " '2027-03-14T05:00:00Z'::timestamptz, '2027-03-15T04:00:00Z'::timestamptz)"));
 
-				execute(connection, "CREATE TABLE ny_months (id int, created timestamptz)"
-						+ " PARTITION BY RANGE (date_trunc('month', created, 'America/New_York'))",
+				execute(connection,
+						"CREATE TABLE ny_months (id int, created timestamptz)"
+								+ " PARTITION BY RANGE (date_trunc('month', created, 'America/New_York'))",
 						"CREATE TABLE ny_months_default PARTITION OF ny_months DEFAULT",
 						"INSERT INTO ny_months VALUES (1, '2027-03-01T04:59:59.999999Z'), (2, '2027-03-01T05:00:00Z'),"
 								+ " (3, '2027-04-01T03:59:59.999999Z'), (4, '2027-04-01T04:00:00Z')");
 				Instant march = LocalDate.of(2027, 3, 10).atTime(12, 0).atZone(NEW_YORK).toInstant();
 				PartitionParentApplyResult months = apply(dataSource,
-						policy("ny_months", "MONTH", "America/New_York", MOVE),
-						Clock.fixed(march, ZoneOffset.UTC), Set.of());
+						policy("ny_months", "MONTH", "America/New_York", MOVE), Clock.fixed(march, ZoneOffset.UTC),
+						Set.of());
 				assertEquals(Status.APPLIED, months.status(), months.message());
 				assertEquals(List.of(2L, 3L), ids(connection, "SELECT id FROM ny_months_p202703 ORDER BY id"));
 				assertEquals(List.of(4L), ids(connection, "SELECT id FROM ny_months_p202704 ORDER BY id"));
@@ -513,7 +525,9 @@ class PostgresPartitionExpressionKeyTest {
 		}
 	}
 
-	/** More rows in the default partition than {@code maxRows}: nothing is created. */
+	/**
+	 * More rows in the default partition than {@code maxRows}: nothing is created.
+	 */
 	@ParameterizedTest
 	@ValueSource(strings = { "postgres:18.4" })
 	void moreDefaultRowsThanMaxRowsStopTheTable(String image) throws Exception {
@@ -522,8 +536,9 @@ class PostgresPartitionExpressionKeyTest {
 			PGSimpleDataSource dataSource = dataSource(db);
 			try (Connection connection = dataSource.getConnection()) {
 				LocalDateTime start = LocalDate.now(TOKYO).withDayOfMonth(1).atStartOfDay();
-				execute(connection, "CREATE TABLE crowded (id int, created timestamp)"
-						+ " PARTITION BY RANGE (date_trunc('month', created))",
+				execute(connection,
+						"CREATE TABLE crowded (id int, created timestamp)"
+								+ " PARTITION BY RANGE (date_trunc('month', created))",
 						"CREATE TABLE crowded_default PARTITION OF crowded DEFAULT",
 						"INSERT INTO crowded VALUES (1, " + micro(start) + "), (2, " + micro(start.plusDays(1))
 								+ "), (3, " + micro(start.plusMonths(1).minusNanos(1000)) + ")");
@@ -540,8 +555,8 @@ class PostgresPartitionExpressionKeyTest {
 				assertEquals(Status.NOT_APPLIED, result.status(), result.message());
 				assertEquals(3, count(connection, "SELECT count(*) FROM crowded_default"));
 				// only the default partition
-				assertEquals(1, count(connection,
-						"SELECT count(*) FROM pg_inherits WHERE inhparent = 'crowded'::regclass"));
+				assertEquals(1,
+						count(connection, "SELECT count(*) FROM pg_inherits WHERE inhparent = 'crowded'::regclass"));
 				// exactly maxRows rows are moved
 				execute(connection, "DELETE FROM crowded WHERE id = 3");
 				PartitionParentApplyResult moved = apply(dataSource, policy);
@@ -552,9 +567,9 @@ class PostgresPartitionExpressionKeyTest {
 	}
 
 	/**
-	 * {@code DETACH CONCURRENTLY} of an expired partition of an expression key,
-	 * a concurrent detach interrupted by a transaction that keeps reading the
-	 * table, and the {@code FINALIZE} of the next run from the records.
+	 * {@code DETACH CONCURRENTLY} of an expired partition of an expression key, a
+	 * concurrent detach interrupted by a transaction that keeps reading the table,
+	 * and the {@code FINALIZE} of the next run from the records.
 	 */
 	@ParameterizedTest
 	@ValueSource(strings = { "postgres:14", "postgres:18.4" })
@@ -566,8 +581,9 @@ class PostgresPartitionExpressionKeyTest {
 				LocalDate month = LocalDate.now(TOKYO).withDayOfMonth(1);
 				for (String table : List.of("calm", "busy")) {
 					LocalDateTime old = month.minusMonths(6).atStartOfDay();
-					execute(connection, "CREATE TABLE " + table + " (id int, created timestamp)"
-							+ " PARTITION BY RANGE (date_trunc('month', created))",
+					execute(connection,
+							"CREATE TABLE " + table + " (id int, created timestamp)"
+									+ " PARTITION BY RANGE (date_trunc('month', created))",
 							"CREATE TABLE " + table + "_old PARTITION OF " + table + " FOR VALUES FROM (" + micro(old)
 									+ ") TO (" + micro(old.plusMonths(1)) + ")",
 							"INSERT INTO " + table + " VALUES (1, " + micro(old) + ")");
@@ -581,14 +597,16 @@ class PostgresPartitionExpressionKeyTest {
 						  finalizePending: true
 						""";
 				Set<PartitionExpiry.Action> detach = Set.of(PartitionExpiry.Action.DETACH);
-				PartitionParentApplyResult calm = apply(dataSource, policy("calm", "MONTH", expiry),
-						Clock.systemUTC(), detach);
+				PartitionParentApplyResult calm = apply(dataSource, policy("calm", "MONTH", expiry), Clock.systemUTC(),
+						detach);
 				assertEquals(Status.APPLIED, calm.status(), calm.message());
 				assertEquals(PartitionExpiryResult.Status.APPLIED, calm.expiry().status(), calm.expiry().message());
-				assertEquals(0, count(connection, "SELECT count(*) FROM pg_inherits WHERE inhrelid = 'calm_old'::regclass"));
+				assertEquals(0,
+						count(connection, "SELECT count(*) FROM pg_inherits WHERE inhrelid = 'calm_old'::regclass"));
 
 				File busy = policy("busy", "MONTH", expiry);
-				// the partitions to create are made first: the creation needs a lock that the reader blocks
+				// the partitions to create are made first: the creation needs a lock that the
+				// reader blocks
 				PartitionParentApplyResult created = apply(dataSource, busy, Clock.systemUTC(), Set.of());
 				assertEquals(PartitionExpiryResult.Status.NOT_ALLOWED, created.expiry().status(),
 						created.expiry().message());
@@ -612,7 +630,8 @@ class PostgresPartitionExpressionKeyTest {
 						Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.FINALIZE));
 				assertEquals(PartitionExpiryResult.Status.APPLIED, finished.recovery().status(),
 						finished.recovery().message());
-				assertEquals(0, count(connection, "SELECT count(*) FROM pg_inherits WHERE inhrelid = 'busy_old'::regclass"));
+				assertEquals(0,
+						count(connection, "SELECT count(*) FROM pg_inherits WHERE inhrelid = 'busy_old'::regclass"));
 				assertEquals(1, count(connection, "SELECT count(*) FROM busy_old"));
 			}
 		}

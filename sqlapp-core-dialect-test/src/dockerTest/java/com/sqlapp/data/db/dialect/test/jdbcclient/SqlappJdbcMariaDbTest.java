@@ -16,8 +16,8 @@ class SqlappJdbcMariaDbTest extends SqlappJdbcServerTest {
 
 	@BeforeAll
 	void startContainer() throws Exception {
-		start(ReusableTestcontainers.configure(new MariaDBContainer("mariadb:11.8")
-				.withUrlParam("useCursorFetch", "true")));
+		start(ReusableTestcontainers
+				.configure(new MariaDBContainer("mariadb:11.8").withUrlParam("useCursorFetch", "true")));
 	}
 
 	/** ON DUPLICATE KEY UPDATE cannot be limited to one of several keys. */

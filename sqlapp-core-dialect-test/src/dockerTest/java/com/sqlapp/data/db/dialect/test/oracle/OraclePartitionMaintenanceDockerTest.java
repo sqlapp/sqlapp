@@ -91,11 +91,12 @@ class OraclePartitionMaintenanceDockerTest {
 		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
 			String schema = conn.getMetaData().getUserName().toUpperCase(Locale.ROOT);
 			try {
-				sql.execute("CREATE TABLE PM_ORDERS (ID NUMBER(10) NOT NULL, CREATED_AT DATE NOT NULL, NOTE VARCHAR2(20))"
-						+ " PARTITION BY RANGE (CREATED_AT) ("
-						+ " PARTITION " + pOld + " VALUES LESS THAN (" + toDate(mMinus2) + "),"
-						+ " PARTITION " + pMid + " VALUES LESS THAN (" + toDate(mMinus1) + "),"
-						+ " PARTITION " + pPrev + " VALUES LESS THAN (" + toDate(currentMonth) + "))");
+				sql.execute(
+						"CREATE TABLE PM_ORDERS (ID NUMBER(10) NOT NULL, CREATED_AT DATE NOT NULL, NOTE VARCHAR2(20))"
+								+ " PARTITION BY RANGE (CREATED_AT) (" + " PARTITION " + pOld + " VALUES LESS THAN ("
+								+ toDate(mMinus2) + ")," + " PARTITION " + pMid + " VALUES LESS THAN ("
+								+ toDate(mMinus1) + ")," + " PARTITION " + pPrev + " VALUES LESS THAN ("
+								+ toDate(currentMonth) + "))");
 				sql.execute("INSERT INTO PM_ORDERS VALUES (1, " + toDate(mMinus3.plusDays(5)) + ", 'expired')");
 				sql.execute("INSERT INTO PM_ORDERS VALUES (2, " + toDate(mMinus1.plusDays(5)) + ", 'kept')");
 
@@ -134,8 +135,8 @@ class OraclePartitionMaintenanceDockerTest {
 				PartitionPolicyResult pr = planCmd.getResult().results().getFirst();
 				assertEquals(PartitionPolicyResult.Status.CHANGES, pr.status(), () -> pr.issues().toString());
 				assertEquals(2, pr.plan().creates().size(), () -> pr.plan().creates().toString());
-				assertEquals(1, pr.plan().detaches().size(), () -> pr.plan().detaches().toString());
-				assertEquals(pOld, pr.plan().detaches().getFirst().name());
+				assertEquals(1, pr.plan().expiries().size(), () -> pr.plan().expiries().toString());
+				assertEquals(pOld, pr.plan().expiries().getFirst().name());
 
 				// 2. Apply: create + detach via FOR EXCHANGE + EXCHANGE + DROP PARTITION
 				ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();
@@ -143,8 +144,7 @@ class OraclePartitionMaintenanceDockerTest {
 				applyCmd.setPolicyFile(policyFile);
 				applyCmd.setApprovedPlanFile(planFile);
 				applyCmd.setRunDirectory(runDir);
-				applyCmd.setAllowedExpiryOperations(
-						Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+				applyCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
 				applyCmd.run();
 				PartitionParentApplyResult applyResult = applyCmd.getResult().results().getFirst();
 				assertEquals(PartitionParentApplyResult.Status.APPLIED, applyResult.status(),
@@ -173,8 +173,7 @@ class OraclePartitionMaintenanceDockerTest {
 				dropCmd.setPolicyFile(policyFile);
 				dropCmd.setApprovedPlanFile(planFile2);
 				dropCmd.setRunDirectory(runDir);
-				dropCmd.setAllowedExpiryOperations(
-						Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+				dropCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
 				dropCmd.run();
 				assertFalse(tableExists(sql, pOld), "Detached table should have been dropped");
 			} finally {
@@ -200,10 +199,9 @@ class OraclePartitionMaintenanceDockerTest {
 			String schema = conn.getMetaData().getUserName().toUpperCase(Locale.ROOT);
 			try {
 				sql.execute("CREATE TABLE PM_SPLIT (ID NUMBER(10) NOT NULL, CREATED_AT TIMESTAMP NOT NULL)"
-						+ " PARTITION BY RANGE (CREATED_AT) ("
-						+ " PARTITION " + pOld + " VALUES LESS THAN (TIMESTAMP '" + mMinus2 + " 00:00:00'),"
-						+ " PARTITION " + pPrev + " VALUES LESS THAN (TIMESTAMP '" + currentMonth + " 00:00:00'),"
-						+ " PARTITION PMAX VALUES LESS THAN (MAXVALUE))");
+						+ " PARTITION BY RANGE (CREATED_AT) (" + " PARTITION " + pOld + " VALUES LESS THAN (TIMESTAMP '"
+						+ mMinus2 + " 00:00:00')," + " PARTITION " + pPrev + " VALUES LESS THAN (TIMESTAMP '"
+						+ currentMonth + " 00:00:00')," + " PARTITION PMAX VALUES LESS THAN (MAXVALUE))");
 				sql.execute("INSERT INTO PM_SPLIT VALUES (1, TIMESTAMP '" + mMinus3.plusDays(3) + " 12:00:00')");
 				sql.execute("INSERT INTO PM_SPLIT VALUES (2, TIMESTAMP '" + currentMonth.plusDays(3) + " 12:00:00')");
 
@@ -243,8 +241,7 @@ class OraclePartitionMaintenanceDockerTest {
 				applyCmd.setApprovedPlanFile(planFile);
 				applyCmd.setRunDirectory(runDir);
 				applyCmd.setAllowDefaultRowMove(true);
-				applyCmd.setAllowedExpiryOperations(
-						Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+				applyCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
 				applyCmd.run();
 
 				PartitionParentApplyResult result = applyCmd.getResult().results().getFirst();
@@ -276,16 +273,14 @@ class OraclePartitionMaintenanceDockerTest {
 			String schema = conn.getMetaData().getUserName().toUpperCase(Locale.ROOT);
 			try {
 				sql.execute("CREATE TABLE PM_DEFERRED (ID NUMBER(10) NOT NULL, CREATED_AT DATE NOT NULL)"
-						+ " SEGMENT CREATION DEFERRED"
-						+ " PARTITION BY RANGE (CREATED_AT) ("
-						+ " PARTITION " + pOld + " VALUES LESS THAN (" + toDate(mMinus2) + "),"
-						+ " PARTITION " + pPrev + " VALUES LESS THAN (" + toDate(currentMonth) + "))");
+						+ " SEGMENT CREATION DEFERRED" + " PARTITION BY RANGE (CREATED_AT) (" + " PARTITION " + pOld
+						+ " VALUES LESS THAN (" + toDate(mMinus2) + ")," + " PARTITION " + pPrev + " VALUES LESS THAN ("
+						+ toDate(currentMonth) + "))");
 				// Insert only into pPrev; leave pOld empty so DATA_OBJECT_ID stays NULL
 				sql.execute("INSERT INTO PM_DEFERRED VALUES (2, " + toDate(mMinus1.plusDays(5)) + ")");
 				// Verify pOld has SEGMENT_CREATED = 'NO' (deferred segment creation)
-				try (ResultSet rs = sql.executeQuery(
-						"SELECT SEGMENT_CREATED FROM USER_TAB_PARTITIONS"
-								+ " WHERE TABLE_NAME = 'PM_DEFERRED' AND PARTITION_NAME = '" + pOld + "'")) {
+				try (ResultSet rs = sql.executeQuery("SELECT SEGMENT_CREATED FROM USER_TAB_PARTITIONS"
+						+ " WHERE TABLE_NAME = 'PM_DEFERRED' AND PARTITION_NAME = '" + pOld + "'")) {
 					assertTrue(rs.next());
 					assertEquals("NO", rs.getString(1), "Expected SEGMENT_CREATED = 'NO' for deferred segment");
 				}
@@ -326,8 +321,7 @@ class OraclePartitionMaintenanceDockerTest {
 				applyCmd.setPolicyFile(policyFile);
 				applyCmd.setApprovedPlanFile(planFile);
 				applyCmd.setRunDirectory(runDir);
-				applyCmd.setAllowedExpiryOperations(
-						Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+				applyCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
 				applyCmd.run();
 
 				PartitionParentApplyResult applyResult = applyCmd.getResult().results().getFirst();
@@ -340,7 +334,8 @@ class OraclePartitionMaintenanceDockerTest {
 				assertTrue(tableExists(sql, pOld));
 				assertEquals(0, count(sql, "SELECT COUNT(*) FROM " + pOld));
 
-				// Age record and verify DROP retirement finds and drops the empty detached table
+				// Age record and verify DROP retirement finds and drops the empty detached
+				// table
 				ageRecords(runDir.toPath());
 				File planFile2 = workDir.resolve("plan2.json").toFile();
 				PlanPartitionMaintenanceCommand planCmd2 = new PlanPartitionMaintenanceCommand();
@@ -355,8 +350,7 @@ class OraclePartitionMaintenanceDockerTest {
 				dropCmd.setPolicyFile(policyFile);
 				dropCmd.setApprovedPlanFile(planFile2);
 				dropCmd.setRunDirectory(runDir);
-				dropCmd.setAllowedExpiryOperations(
-						Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+				dropCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
 				dropCmd.run();
 				assertFalse(tableExists(sql, pOld), "Empty deferred-segment detached table should have been dropped");
 			} finally {

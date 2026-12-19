@@ -62,12 +62,9 @@ class Oracle18cPartitionMaintenanceDockerTest {
 
 	@SuppressWarnings("resource")
 	private static final GenericContainer<?> ORACLE_18C = new GenericContainer<>("gvenzl/oracle-xe:18-slim-faststart")
-			.withExposedPorts(1521)
-			.withEnv("ORACLE_PASSWORD", "testpass")
-			.withEnv("APP_USER", "test")
-			.withEnv("APP_USER_PASSWORD", "test")
-			.waitingFor(Wait.forLogMessage(".*DATABASE IS READY TO USE!.*", 1)
-					.withStartupTimeout(Duration.ofMinutes(5)));
+			.withExposedPorts(1521).withEnv("ORACLE_PASSWORD", "testpass").withEnv("APP_USER", "test")
+			.withEnv("APP_USER_PASSWORD", "test").waitingFor(
+					Wait.forLogMessage(".*DATABASE IS READY TO USE!.*", 1).withStartupTimeout(Duration.ofMinutes(5)));
 
 	@TempDir
 	Path directory;
@@ -114,10 +111,9 @@ class Oracle18cPartitionMaintenanceDockerTest {
 			try {
 				// Part 1: Partition maintenance (SPLIT MAXVALUE + DETACH + DROP retirement)
 				sql.execute("CREATE TABLE PM18_ORDERS (ID NUMBER(10) NOT NULL, CREATED_AT DATE NOT NULL)"
-						+ " PARTITION BY RANGE (CREATED_AT) ("
-						+ " PARTITION " + pOld + " VALUES LESS THAN (" + toDate(mMinus2) + "),"
-						+ " PARTITION " + pPrev + " VALUES LESS THAN (" + toDate(currentMonth) + "),"
-						+ " PARTITION PMAX VALUES LESS THAN (MAXVALUE))");
+						+ " PARTITION BY RANGE (CREATED_AT) (" + " PARTITION " + pOld + " VALUES LESS THAN ("
+						+ toDate(mMinus2) + ")," + " PARTITION " + pPrev + " VALUES LESS THAN (" + toDate(currentMonth)
+						+ ")," + " PARTITION PMAX VALUES LESS THAN (MAXVALUE))");
 				sql.execute("INSERT INTO PM18_ORDERS VALUES (1, " + toDate(mMinus3.plusDays(5)) + ")");
 				sql.execute("INSERT INTO PM18_ORDERS VALUES (2, " + toDate(currentMonth.plusDays(5)) + ")");
 
@@ -163,8 +159,7 @@ class Oracle18cPartitionMaintenanceDockerTest {
 				applyCmd.setApprovedPlanFile(planFile);
 				applyCmd.setRunDirectory(runDir);
 				applyCmd.setAllowDefaultRowMove(true);
-				applyCmd.setAllowedExpiryOperations(
-						Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+				applyCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
 				applyCmd.run();
 
 				PartitionParentApplyResult applyResult = applyCmd.getResult().results().getFirst();
@@ -192,8 +187,7 @@ class Oracle18cPartitionMaintenanceDockerTest {
 				dropCmd.setPolicyFile(policyFile);
 				dropCmd.setApprovedPlanFile(planFile2);
 				dropCmd.setRunDirectory(runDir);
-				dropCmd.setAllowedExpiryOperations(
-						Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+				dropCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
 				dropCmd.run();
 				assertFalse(tableExists(sql, pOld));
 
@@ -211,16 +205,16 @@ class Oracle18cPartitionMaintenanceDockerTest {
 						.add(new Partition("EX18_P2").setHighValue("200"));
 				Partition localSeg = new Partition("EX18_P2").setHighValue("200");
 				localSeg.getSpecifics().put("oracle.index.status", "USABLE");
-				after.getTables().get("EX18_EVENTS").getIndexes().get("EX18_LOCAL_IX").getPartitioning()
-						.getPartitions().add(localSeg);
-				after.getTables().get("EX18_P2")
-						.setPartitionParent(new Table("EX18_EVENTS").setSchemaName(schema), null, "200");
+				after.getTables().get("EX18_EVENTS").getIndexes().get("EX18_LOCAL_IX").getPartitioning().getPartitions()
+						.add(localSeg);
+				after.getTables().get("EX18_P2").setPartitionParent(new Table("EX18_EVENTS").setSchemaName(schema),
+						null, "200");
 
 				SqlFactoryRegistry registry = dialect.createSqlFactoryRegistry();
 				registry.getOptions().setDecorateSchemaName(true);
 				registry.getTableOptions().setAllowAddPartition(true);
-				List<SqlOperation> ops = registry.createSql(
-						before.diff(after, new DefaultSchemaEqualsHandler().setComparePartitions(true)));
+				List<SqlOperation> ops = registry
+						.createSql(before.diff(after, new DefaultSchemaEqualsHandler().setComparePartitions(true)));
 				assertEquals(3, ops.size(), () -> ops.toString());
 				assertEquals(SqlType.ATTACH_PARTITION, ops.get(1).getSqlType());
 				assertEquals(SqlType.REBUILD, ops.get(2).getSqlType());

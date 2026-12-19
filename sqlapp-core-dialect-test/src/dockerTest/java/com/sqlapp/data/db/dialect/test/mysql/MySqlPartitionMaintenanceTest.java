@@ -184,9 +184,10 @@ class MySqlPartitionMaintenanceTest {
 
 	private static List<String> partitions(Connection connection, String table) throws SQLException {
 		List<String> names = new ArrayList<>();
-		try (Statement sql = connection.createStatement(); ResultSet rs = sql.executeQuery(
-				"SELECT PARTITION_NAME FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA = 'test' AND TABLE_NAME = '"
-						+ table + "' ORDER BY PARTITION_ORDINAL_POSITION")) {
+		try (Statement sql = connection.createStatement();
+				ResultSet rs = sql.executeQuery(
+						"SELECT PARTITION_NAME FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA = 'test' AND TABLE_NAME = '"
+								+ table + "' ORDER BY PARTITION_ORDINAL_POSITION")) {
 			while (rs.next()) {
 				names.add(rs.getString(1));
 			}
@@ -275,9 +276,12 @@ class MySqlPartitionMaintenanceTest {
 				// MySQL keeps the bound of a DATETIME column as written
 				expected = "'" + last + " 00:00:00'";
 			}
-			assertEquals(1, count(connection, "SELECT COUNT(*) FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA = "
-					+ "'test' AND TABLE_NAME = '" + table + "' AND PARTITION_DESCRIPTION = "
-					+ (columns ? "QUOTE(" + expected + ")" : expected)), result.executedSql().toString());
+			assertEquals(1,
+					count(connection,
+							"SELECT COUNT(*) FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA = "
+									+ "'test' AND TABLE_NAME = '" + table + "' AND PARTITION_DESCRIPTION = "
+									+ (columns ? "QUOTE(" + expected + ")" : expected)),
+					result.executedSql().toString());
 			assertEquals(Status.NO_CHANGE, run(dataSource, policy, false).status());
 		}
 	}
@@ -338,7 +342,8 @@ class MySqlPartitionMaintenanceTest {
 					month.plusMonths(1), true);
 			File policy = policy(table, "MONTH", 2, "");
 			PartitionPolicyResult planned = plan(dataSource, policy, false);
-			assertTrue(hasIssue(planned, PartitionPlanIssue.Code.DEFAULT_PARTITION_PRESENT), planned.issues().toString());
+			assertTrue(hasIssue(planned, PartitionPlanIssue.Code.DEFAULT_PARTITION_PRESENT),
+					planned.issues().toString());
 			PartitionParentApplyResult result = run(dataSource, policy, false);
 			assertEquals(Status.APPLIED, result.status(), result.message());
 			List<String> expected = new ArrayList<>(months(table, month.minusMonths(1), 4));
@@ -360,7 +365,8 @@ class MySqlPartitionMaintenanceTest {
 						+ month.plusMonths(1).plusDays(3) + "'), ('" + month.plusYears(2) + "')");
 			}
 			PartitionPolicyResult refused = plan(dataSource, policy(table, "MONTH", 1, ""), true);
-			assertTrue(hasIssue(refused, PartitionPlanIssue.Code.DEFAULT_PARTITION_HAS_ROWS), refused.issues().toString());
+			assertTrue(hasIssue(refused, PartitionPlanIssue.Code.DEFAULT_PARTITION_HAS_ROWS),
+					refused.issues().toString());
 			// every row of the partition is copied, so the limit counts them all
 			PartitionPolicyResult over = plan(dataSource, policy(table, "MONTH", 1, """
 					defaultPartition:
@@ -377,8 +383,8 @@ class MySqlPartitionMaintenanceTest {
 			assertEquals(Status.NOT_ALLOWED, notAllowed.status(), notAllowed.message());
 			PartitionParentApplyResult result = run(dataSource, move, true);
 			assertEquals(Status.APPLIED, result.status(), result.message());
-			assertEquals(2, count(connection, "SELECT COUNT(*) FROM " + table + " PARTITION ("
-					+ partition(table, month.plusMonths(1)) + ")"));
+			assertEquals(2, count(connection,
+					"SELECT COUNT(*) FROM " + table + " PARTITION (" + partition(table, month.plusMonths(1)) + ")"));
 			assertEquals(1, count(connection, "SELECT COUNT(*) FROM " + table + " PARTITION (pmax)"));
 		}
 	}
@@ -441,8 +447,7 @@ class MySqlPartitionMaintenanceTest {
 		MysqlDataSource dataSource = dataSource(main);
 		try (Connection connection = dataSource.getConnection()) {
 			LocalDate month = thisMonth();
-			String table = createTable(connection, "date", "created", month.minusMonths(6), month.plusMonths(2),
-					false);
+			String table = createTable(connection, "date", "created", month.minusMonths(6), month.plusMonths(2), false);
 			PartitionPolicyResult reported = plan(dataSource, policy(table, "MONTH", 1, """
 					retention:
 					  months: 2
@@ -460,7 +465,7 @@ class MySqlPartitionMaintenanceTest {
 			// the lowest partition holds every older value, and is detached first
 			assertFalse(hasIssue(expiry, PartitionPlanIssue.Code.EXPIRED_NOT_AUTOMATIC), expiry.issues().toString());
 			assertEquals(List.of(partition(table, month.minusMonths(6)), partition(table, month.minusMonths(5))),
-					expiry.plan().detaches().stream().map(d -> d.name()).toList());
+					expiry.plan().expiries().stream().map(d -> d.name()).toList());
 		}
 	}
 
@@ -489,7 +494,8 @@ class MySqlPartitionMaintenanceTest {
 		try (Connection connection = dataSource.getConnection(); Connection rootConnection = root.getConnection()) {
 			LocalDate month = thisMonth();
 			String table = createTable(connection, "date", "created", month, month.plusMonths(1), false);
-			// no id of a partitioned table lasts through its maintenance, with or without PROCESS
+			// no id of a partitioned table lasts through its maintenance, with or without
+			// PROCESS
 			assertEquals(0, support.resolveParent(connection, "test", table).id());
 			assertEquals(0, support.resolveParent(rootConnection, "test", table).id());
 			assertEquals(null, support.resolveParent(connection, "test", table + "_missing"));
@@ -510,8 +516,8 @@ class MySqlPartitionMaintenanceTest {
 				new Class<?>[] { Connection.class }, (proxy, method, args) -> {
 					if (method.getName().equals("createStatement") && (args == null || args.length == 0)) {
 						Statement realStmt = real.createStatement();
-						return Proxy.newProxyInstance(getClass().getClassLoader(),
-								new Class<?>[] { Statement.class }, (sProxy, sMethod, sArgs) -> {
+						return Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { Statement.class },
+								(sProxy, sMethod, sArgs) -> {
 									if (sMethod.getName().equals("execute") && sArgs != null && sArgs.length >= 1
 											&& sArgs[0] instanceof String sql
 											&& sql.toUpperCase(java.util.Locale.ROOT).contains("ALTER TABLE")) {
@@ -585,15 +591,10 @@ class MySqlPartitionMaintenanceTest {
 	void identifiesGroupReplicationByGroupName() throws Exception {
 		String groupName = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 		try (MySQLContainer gr = new MySQLContainer("mysql:8.4")
-				.withCommand("--default-time-zone=+00:00",
-						"--server-id=1",
-						"--gtid-mode=ON",
-						"--enforce-gtid-consistency=ON",
-						"--binlog-checksum=NONE",
-						"--log-bin=binlog",
+				.withCommand("--default-time-zone=+00:00", "--server-id=1", "--gtid-mode=ON",
+						"--enforce-gtid-consistency=ON", "--binlog-checksum=NONE", "--log-bin=binlog",
 						"--log-replica-updates=ON")
-				.withUrlParam("connectionTimeZone", "UTC")
-				.withUrlParam("forceConnectionTimeZoneToSession", "true")) {
+				.withUrlParam("connectionTimeZone", "UTC").withUrlParam("forceConnectionTimeZoneToSession", "true")) {
 			gr.start();
 			MysqlDataSource root = dataSource(gr);
 			root.setUser("root");
@@ -641,8 +642,7 @@ class MySqlPartitionMaintenanceTest {
 				applyCmd.run();
 				PartitionParentApplyResult applied = applyCmd.getResult().results().getFirst();
 				assertEquals(Status.APPLIED, applied.status(), applied.message());
-				assertEquals("mysql-group:" + groupName,
-						applyCmd.getResult().run().identity().systemIdentifier());
+				assertEquals("mysql-group:" + groupName, applyCmd.getResult().run().identity().systemIdentifier());
 			}
 		}
 	}

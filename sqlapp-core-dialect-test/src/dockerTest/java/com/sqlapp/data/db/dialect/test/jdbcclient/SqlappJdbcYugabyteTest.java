@@ -17,13 +17,11 @@ class SqlappJdbcYugabyteTest extends SqlappJdbcServerTest {
 	@BeforeAll
 	void startContainer() throws Exception {
 		final String image = System.getProperty("sqlapp.test.yugabyte.image", "yugabytedb/yugabyte:2026.1.2.0-b137");
-		final GenericContainer<?> server = ReusableTestcontainers.configure(
-				new GenericContainer<>(DockerImageName.parse(image))
-						.withExposedPorts(5433)
+		final GenericContainer<?> server = ReusableTestcontainers
+				.configure(new GenericContainer<>(DockerImageName.parse(image)).withExposedPorts(5433)
 						.withCommand("bin/yugabyted", "start", "--background=false"));
 		ReusableTestcontainers.start(server);
-		final String url = "jdbc:postgresql://localhost:" + server.getMappedPort(5433)
-				+ "/yugabyte?connectTimeout=5";
+		final String url = "jdbc:postgresql://localhost:" + server.getMappedPort(5433) + "/yugabyte?connectTimeout=5";
 		waitUntilReady(url, "yugabyte", "yugabyte");
 		start(server, url, "yugabyte", "yugabyte");
 	}

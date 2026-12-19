@@ -25,8 +25,7 @@ class YugabytePartitionAttachDetachTest {
 
 	@Test
 	void verifiesAttachDetachAndRealDbDiffsOnYugabyte2025_2() throws Exception {
-		try (GenericContainer<?> container = new GenericContainer<>(DockerImageName.parse(IMAGE))
-				.withExposedPorts(5433)
+		try (GenericContainer<?> container = new GenericContainer<>(DockerImageName.parse(IMAGE)).withExposedPorts(5433)
 				.waitingFor(Wait.forListeningPort().withStartupTimeout(Duration.ofMinutes(3)))
 				.withCommand("bin/yugabyted", "start", "--background=false")) {
 			container.start();
@@ -45,7 +44,8 @@ class YugabytePartitionAttachDetachTest {
 	private static void waitReady(PGSimpleDataSource dataSource) throws Exception {
 		SQLException last = null;
 		for (int attempt = 0; attempt < 60; attempt++) {
-			try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+			try (Connection connection = dataSource.getConnection();
+					Statement statement = connection.createStatement()) {
 				statement.execute("SELECT 1");
 				return;
 			} catch (SQLException e) {

@@ -135,9 +135,8 @@ class PostgresPartitionIntervalTest {
 	}
 
 	/**
-	 * Hours of a {@code timestamptz} column in UTC: creation, the hourly expiry
-	 * and a second run with no change; a zone with daylight saving time is
-	 * refused.
+	 * Hours of a {@code timestamptz} column in UTC: creation, the hourly expiry and
+	 * a second run with no change; a zone with daylight saving time is refused.
 	 */
 	@ParameterizedTest
 	@ValueSource(strings = { "postgres:10.23-bullseye", "postgres:18.4" })
@@ -168,11 +167,11 @@ class PostgresPartitionIntervalTest {
 				assertEquals("hits_p" + HOUR.format(hour), planned.plan().creates().get(0).name());
 				PartitionParentApplyResult result = apply(dataSource, policy);
 				assertEquals(Status.APPLIED, result.status(), result.message());
-				assertEquals(3, count(connection,
-						"SELECT count(*) FROM pg_inherits WHERE inhparent = 'hits'::regclass"));
+				assertEquals(3,
+						count(connection, "SELECT count(*) FROM pg_inherits WHERE inhparent = 'hits'::regclass"));
 				assertTrue(!attached(connection, "hits_old"));
-				execute(connection, "INSERT INTO hits VALUES (1, '"
-						+ hour.plusHours(1).minusNanos(1000).toOffsetDateTime() + "')");
+				execute(connection,
+						"INSERT INTO hits VALUES (1, '" + hour.plusHours(1).minusNanos(1000).toOffsetDateTime() + "')");
 				assertEquals(1, count(connection, "SELECT count(*) FROM hits_p" + HOUR.format(hour)));
 				assertEquals(Status.NO_CHANGE, apply(dataSource, policy).status());
 
@@ -221,8 +220,8 @@ class PostgresPartitionIntervalTest {
 					PartitionParentApplyResult result = apply(dataSource, policy);
 					assertEquals(Status.APPLIED, result.status(), table + ": " + result.message());
 					assertEquals(2, count(connection, "SELECT count(*) FROM " + table + "_p" + HOUR.format(hour)));
-					assertEquals(1, count(connection,
-							"SELECT count(*) FROM " + table + "_p" + HOUR.format(hour.plusHours(1))));
+					assertEquals(1,
+							count(connection, "SELECT count(*) FROM " + table + "_p" + HOUR.format(hour.plusHours(1))));
 					assertEquals(1, count(connection, "SELECT count(*) FROM " + table + "_default WHERE id = 4"));
 				}
 			}
@@ -260,8 +259,8 @@ class PostgresPartitionIntervalTest {
 						""");
 				PartitionParentApplyResult result = apply(dataSource, policy);
 				assertEquals(Status.APPLIED, result.status(), result.message());
-				execute(connection, "INSERT INTO ledger VALUES (1, '" + start + "'), (2, '" + start.plusYears(1).minusDays(1)
-						+ "'), (3, '" + start.plusYears(1) + "')");
+				execute(connection, "INSERT INTO ledger VALUES (1, '" + start + "'), (2, '"
+						+ start.plusYears(1).minusDays(1) + "'), (3, '" + start.plusYears(1) + "')");
 				assertEquals(2, count(connection, "SELECT count(*) FROM ledger_p" + fiscal));
 				assertEquals(1, count(connection, "SELECT count(*) FROM ledger_p" + (fiscal + 1)));
 				assertTrue(!attached(connection, "ledger_p" + (fiscal - 5)));

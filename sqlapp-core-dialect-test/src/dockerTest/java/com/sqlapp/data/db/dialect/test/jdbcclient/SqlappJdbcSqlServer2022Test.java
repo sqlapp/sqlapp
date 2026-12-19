@@ -31,7 +31,8 @@ class SqlappJdbcSqlServer2022Test extends SqlappJdbcServerTest {
 
 	@BeforeAll
 	void startContainer() throws Exception {
-		start(ReusableTestcontainers.configure(new MSSQLServerContainer("mcr.microsoft.com/mssql/server:2022-latest").acceptLicense()));
+		start(ReusableTestcontainers
+				.configure(new MSSQLServerContainer("mcr.microsoft.com/mssql/server:2022-latest").acceptLicense()));
 	}
 
 	private static final WriteOptions PRESERVE = WriteOptions.defaults().preserveGeneratedValues();
@@ -39,8 +40,8 @@ class SqlappJdbcSqlServer2022Test extends SqlappJdbcServerTest {
 	/** The server rejects an explicit value when the setting is OFF. */
 	private void assertSettingIsOff(final Connection connection) throws SQLException {
 		try (Statement statement = connection.createStatement()) {
-			final SQLException e = assertThrows(SQLException.class, () -> statement
-					.execute("INSERT INTO JC_EMP (ID, CODE, DEPT_ID) VALUES (9999, 'OFF', 1)"));
+			final SQLException e = assertThrows(SQLException.class,
+					() -> statement.execute("INSERT INTO JC_EMP (ID, CODE, DEPT_ID) VALUES (9999, 'OFF', 1)"));
 			assertEquals(544, e.getErrorCode(), e.getMessage());
 		}
 	}
@@ -72,8 +73,8 @@ class SqlappJdbcSqlServer2022Test extends SqlappJdbcServerTest {
 			try (Statement statement = connection.createStatement()) {
 				statement.execute("CREATE INDEX IX_TMP_DEPT_NAME ON JC_DEPT (NAME)");
 			}
-			final SqlappJdbcClient borrowed = SqlappJdbcClient.builder(connection).schema(catalog)
-					.register(Emp.class).register(EntityMapping.of(Dept.class).child(Emp.class)).build();
+			final SqlappJdbcClient borrowed = SqlappJdbcClient.builder(connection).schema(catalog).register(Emp.class)
+					.register(EntityMapping.of(Dept.class).child(Emp.class)).build();
 			borrowed.execute(Dept.class, session -> {
 				for (int i = 301; i <= 320; i++) {
 					final int id = i;
@@ -82,7 +83,8 @@ class SqlappJdbcSqlServer2022Test extends SqlappJdbcServerTest {
 			});
 			final List<Integer> visited = new ArrayList<>();
 			borrowed.execute(Dept.class, WriteOptions.defaults().batchSize(3), session -> {
-				session.select(Dept.class, "SELECT * FROM JC_DEPT WHERE ID BETWEEN 301 AND 320 ORDER BY NAME", Map.of());
+				session.select(Dept.class, "SELECT * FROM JC_DEPT WHERE ID BETWEEN 301 AND 320 ORDER BY NAME",
+						Map.of());
 				session.select(Emp.class);
 				while (session.next(Dept.class)) {
 					final Dept dept = session.getEntity(Dept.class);

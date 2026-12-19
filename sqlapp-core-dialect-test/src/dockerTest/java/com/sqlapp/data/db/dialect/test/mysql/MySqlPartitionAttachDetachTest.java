@@ -57,8 +57,8 @@ class MySqlPartitionAttachDetachTest {
 				sql.execute("CREATE TABLE events_p1 (id INT NOT NULL, PRIMARY KEY (id))");
 
 				Schema original = readSchema(connection, dialect, schemaName, List.of("events", "events_p1"));
-				original.getTables().get("events_p1")
-						.setPartitionParent(new Table("events").setSchemaName(schemaName), null, "100");
+				original.getTables().get("events_p1").setPartitionParent(new Table("events").setSchemaName(schemaName),
+						null, "100");
 				Schema target = original.clone();
 				target.getTables().get("events_p1").setPartitionParent(null);
 				target.getTables().get("events").getColumns().add("memo",
@@ -71,7 +71,8 @@ class MySqlPartitionAttachDetachTest {
 				assertTrue(ex.getMessage().contains("UNSUPPORTED"), ex.getMessage());
 				assertTrue(ex.getMessage().contains("DETACH PARTITION"), ex.getMessage());
 
-				// With skipPartitionChanges = true: emits -- UNSUPPORTED comment and valid ALTER TABLE
+				// With skipPartitionChanges = true: emits -- UNSUPPORTED comment and valid
+				// ALTER TABLE
 				List<SqlOperation> ops = dialect.createSqlFactoryRegistry().createSql(original.diff(target,
 						new DefaultSchemaEqualsHandler().setComparePartitions(true).setSkipPartitionChanges(true)));
 				assertEquals(2, ops.size(), () -> ops.toString());

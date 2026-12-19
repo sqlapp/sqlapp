@@ -79,21 +79,24 @@ public class PostgresPartitionAttachDetachTest {
 					+ ".events_2024_02 FOR VALUES FROM ('2024-02-01') TO ('2024-03-01')");
 			Schema target = readSchema(connection, dialect, src);
 
-			// Recreate src in the original state with data, then apply the generated diff SQL
+			// Recreate src in the original state with data, then apply the generated diff
+			// SQL
 			sql.execute("DROP SCHEMA " + src + " CASCADE");
 			createBasicSchema(sql, src, supportsParentIndexesAndDefault, supportsParentForeignKeys);
 			sql.execute("INSERT INTO " + src + ".events VALUES (1, '2024-01-15', 1, 10)");
 			sql.execute("INSERT INTO " + src + ".events_2024_02 VALUES (2, '2024-02-15', 1, 20)");
 
 			List<SqlOperation> ops = diffSql(dialect, original, target);
-			// Verify ONLY DETACH and ATTACH are emitted (no spurious ALTER COLUMN / ADD CONSTRAINT / CREATE INDEX)
+			// Verify ONLY DETACH and ATTACH are emitted (no spurious ALTER COLUMN / ADD
+			// CONSTRAINT / CREATE INDEX)
 			assertEquals(List.of(SqlType.DETACH_PARTITION, SqlType.ATTACH_PARTITION),
 					ops.stream().map(SqlOperation::getSqlType).toList(), () -> describe(ops));
 
 			for (SqlOperation op : ops) {
 				sql.execute(op.getSqlText());
 			}
-			// Row 1 is detached (stays in events_2024_01, no longer visible via events); row 2 is now visible via events
+			// Row 1 is detached (stays in events_2024_01, no longer visible via events);
+			// row 2 is now visible via events
 			assertEquals(1, count(sql, "SELECT count(*) FROM " + src + ".events"));
 			assertEquals(2, count(sql, "SELECT id FROM " + src + ".events"));
 			assertEquals(1, count(sql, "SELECT count(*) FROM " + src + ".events_2024_01"));
@@ -110,8 +113,9 @@ public class PostgresPartitionAttachDetachTest {
 			sql.execute("INSERT INTO " + s + ".orgs VALUES (1)");
 		}
 		String pk = supportsParentIndexesAndDefault ? ", PRIMARY KEY (id, created_at)" : "";
-		String fk = supportsParentForeignKeys ? ", CONSTRAINT events_org_fk FOREIGN KEY (org_id) REFERENCES " + s
-				+ ".orgs (org_id)" : "";
+		String fk = supportsParentForeignKeys
+				? ", CONSTRAINT events_org_fk FOREIGN KEY (org_id) REFERENCES " + s + ".orgs (org_id)"
+				: "";
 		sql.execute("CREATE TABLE " + s
 				+ ".events (id int NOT NULL CONSTRAINT events_id_check CHECK (id > 0), created_at date NOT NULL, org_id int NOT NULL,"
 				+ " val int, CONSTRAINT events_val_chk CHECK (val IS NULL OR val >= 0)" + pk + fk
@@ -204,7 +208,8 @@ public class PostgresPartitionAttachDetachTest {
 						+ ".events FOR VALUES FROM ('2024-01-01') TO ('2024-02-01')");
 				sql.execute("CREATE TABLE " + s + ".events_2024_02 (id int NOT NULL, created_at date NOT NULL)");
 			}
-			// In dst: detach 2024_01, add column memo to events and 2024_02, then attach 2024_02
+			// In dst: detach 2024_01, add column memo to events and 2024_02, then attach
+			// 2024_02
 			sql.execute("ALTER TABLE " + dst + ".events DETACH PARTITION " + dst + ".events_2024_01");
 			sql.execute("ALTER TABLE " + dst + ".events ADD COLUMN memo varchar(20)");
 			sql.execute("ALTER TABLE " + dst + ".events_2024_02 ADD COLUMN memo varchar(20)");

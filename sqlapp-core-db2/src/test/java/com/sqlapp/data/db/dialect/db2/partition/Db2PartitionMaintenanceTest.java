@@ -264,8 +264,8 @@ class Db2PartitionMaintenanceTest {
 		assertEquals(2, pr.plan().creates().size());
 		assertEquals("EVENTS_P202603", pr.plan().creates().get(0).name());
 		assertEquals("EVENTS_P202604", pr.plan().creates().get(1).name());
-		assertEquals(1, pr.plan().detaches().size());
-		assertEquals("EVENTS_P202601", pr.plan().detaches().get(0).name());
+		assertEquals(1, pr.plan().expiries().size());
+		assertEquals("EVENTS_P202601", pr.plan().expiries().get(0).name());
 	}
 
 	@Test

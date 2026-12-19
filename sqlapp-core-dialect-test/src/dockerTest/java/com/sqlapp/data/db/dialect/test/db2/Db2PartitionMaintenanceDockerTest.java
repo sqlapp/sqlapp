@@ -123,8 +123,8 @@ class Db2PartitionMaintenanceDockerTest {
 		PartitionPolicyResult planned = planCmd.getResult().results().get(0);
 		assertEquals(PartitionPolicyResult.Status.CHANGES, planned.status(), () -> planned.issues().toString());
 		assertEquals(2, planned.plan().creates().size());
-		assertEquals(1, planned.plan().detaches().size());
-		assertEquals(pOld, planned.plan().detaches().get(0).name());
+		assertEquals(1, planned.plan().expiries().size());
+		assertEquals(pOld, planned.plan().expiries().get(0).name());
 
 		Path runDir = workDir.resolve("runs");
 		ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();

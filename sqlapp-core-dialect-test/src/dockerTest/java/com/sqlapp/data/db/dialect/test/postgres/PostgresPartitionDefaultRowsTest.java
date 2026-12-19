@@ -228,7 +228,8 @@ class PostgresPartitionDefaultRowsTest {
 				assertEquals(3, planned.plan().creates().get(0).defaultRowMove().rows());
 				assertEquals(2, planned.plan().creates().get(1).defaultRowMove().rows());
 
-				// a row more in the default partition: the count is not compared with the approved plan
+				// a row more in the default partition: the count is not compared with the
+				// approved plan
 				try (Statement sql = connection.createStatement()) {
 					sql.execute("INSERT INTO " + table + " (created) VALUES ('" + thisMonth().plusDays(4) + "')");
 				}
@@ -245,9 +246,11 @@ class PostgresPartitionDefaultRowsTest {
 				assertEquals(1, count(connection, "SELECT count(*) FROM " + table + "_default"));
 				assertEquals(7, count(connection, "SELECT count(*) FROM " + table));
 				// the index of the parent is attached on the new partition
-				assertEquals(1, count(connection, "SELECT count(*) FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid"
-						+ " JOIN pg_index x ON x.indexrelid = c.oid WHERE x.indrelid = '" + current + "'::regclass"
-						+ " AND i.inhparent = '" + table + "_created'::regclass"));
+				assertEquals(1,
+						count(connection,
+								"SELECT count(*) FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid"
+										+ " JOIN pg_index x ON x.indexrelid = c.oid WHERE x.indrelid = '" + current
+										+ "'::regclass" + " AND i.inhparent = '" + table + "_created'::regclass"));
 				// the CHECK constraint of the move is dropped
 				assertEquals(0, count(connection, "SELECT count(*) FROM pg_constraint WHERE conrelid = '" + current
 						+ "'::regclass AND conname = 'sqlapp_default_rows_bound'"));
@@ -287,7 +290,8 @@ class PostgresPartitionDefaultRowsTest {
 			File policy = policy(table, "");
 			PartitionPolicyResult planned = plan(dataSource, policy, true);
 			assertEquals(PartitionPolicyResult.Status.VALIDATION_FAILED, planned.status());
-			assertTrue(hasIssue(planned, PartitionPlanIssue.Code.DEFAULT_PARTITION_HAS_ROWS), planned.issues().toString());
+			assertTrue(hasIssue(planned, PartitionPlanIssue.Code.DEFAULT_PARTITION_HAS_ROWS),
+					planned.issues().toString());
 			PartitionParentApplyResult result = runFailing(dataSource, policy, true);
 			assertEquals(Status.NOT_APPLIED, result.status(), result.message());
 			assertEquals(6, count(connection, "SELECT count(*) FROM " + table + "_default"));
@@ -317,12 +321,14 @@ class PostgresPartitionDefaultRowsTest {
 		PGSimpleDataSource dataSource = dataSource(main);
 		try (Connection connection = dataSource.getConnection(); Statement sql = connection.createStatement()) {
 			String table = createTable(connection, true);
-			sql.execute("CREATE FUNCTION " + table + "_noop() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN OLD; END'");
+			sql.execute(
+					"CREATE FUNCTION " + table + "_noop() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN OLD; END'");
 			sql.execute("CREATE TRIGGER " + table + "_audit AFTER DELETE ON " + table
 					+ "_default FOR EACH ROW EXECUTE PROCEDURE " + table + "_noop()");
 			File policy = policy(table, MOVE);
 			PartitionPolicyResult planned = plan(dataSource, policy, true);
-			assertTrue(hasIssue(planned, PartitionPlanIssue.Code.DEFAULT_ROWS_NOT_MOVABLE), planned.issues().toString());
+			assertTrue(hasIssue(planned, PartitionPlanIssue.Code.DEFAULT_ROWS_NOT_MOVABLE),
+					planned.issues().toString());
 
 			String referenced = createTable(connection, true);
 			sql.execute("ALTER TABLE " + referenced + " ADD PRIMARY KEY (id, created)");
@@ -339,7 +345,8 @@ class PostgresPartitionDefaultRowsTest {
 	void warnsWhenTheTableIsPublished() throws Exception {
 		PGSimpleDataSource dataSource = dataSource(main);
 		try (Connection connection = dataSource.getConnection(); Statement sql = connection.createStatement()) {
-			// PostgreSQL 18 rejects REPLICA IDENTITY FULL with unpublished generated columns
+			// PostgreSQL 18 rejects REPLICA IDENTITY FULL with unpublished generated
+			// columns
 			String table = createTable(connection, false);
 			sql.execute("CREATE PUBLICATION " + table + "_pub FOR TABLE " + table);
 			File policy = policy(table, MOVE);
@@ -403,8 +410,8 @@ class PostgresPartitionDefaultRowsTest {
 	}
 
 	/**
-	 * Applies with a connection whose commit fails after the commit was applied,
-	 * or after the transaction was rolled back, so that the result is not known.
+	 * Applies with a connection whose commit fails after the commit was applied, or
+	 * after the transaction was rolled back, so that the result is not known.
 	 */
 	private PartitionParentApplyResult applyWithUnknownCommit(PGSimpleDataSource dataSource, File policy,
 			boolean commitApplied) throws Exception {
@@ -427,8 +434,8 @@ class PostgresPartitionDefaultRowsTest {
 				});
 		Dialect dialect = DialectResolver.getInstance().getDialect(real);
 		List<PartitionPolicy> policies = PartitionPolicyFile.read(policy);
-		PartitionApplyOptions options = new PartitionApplyOptions(null, Duration.ofMillis(500), null, null, null,
-				null, null, true);
+		PartitionApplyOptions options = new PartitionApplyOptions(null, Duration.ofMillis(500), null, null, null, null,
+				null, true);
 		try {
 			return new PartitionApplier().apply(connection, dataSource::getConnection, dialect, policies, options,
 					(c, p) -> PartitionCatalogReader.read(c, dialect, p),

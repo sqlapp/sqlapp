@@ -220,8 +220,7 @@ class MergeServerTest {
 
 	private static void informix(final String image) throws Exception {
 		try (var server = container(image, 9088).withPrivilegedMode(true).withEnv("LICENSE", "accept")
-				.withEnv("STORAGE", "local").withEnv("SIZE", "small")
-				.waitingFor(image.contains(":12.")
+				.withEnv("STORAGE", "local").withEnv("SIZE", "small").waitingFor(image.contains(":12.")
 						// It does not log that it is ready; connect() retries.
 						? Wait.forListeningPort().withStartupTimeout(Duration.ofMinutes(4))
 						: Wait.forLogMessage(".*'sysadmin' database built successfully.*\\n", 1)
@@ -268,12 +267,12 @@ class MergeServerTest {
 
 	@Test
 	void vertica() throws Exception {
-		try (var server = container("ratiopbc/vertica-ce:v25.1.0-0", 5433)
-				.waitingFor(Wait.forLogMessage(".*Vertica is now running.*\\n", 1)
-						.withStartupTimeout(Duration.ofMinutes(4)))) {
+		try (var server = container("ratiopbc/vertica-ce:v25.1.0-0", 5433).waitingFor(
+				Wait.forLogMessage(".*Vertica is now running.*\\n", 1).withStartupTimeout(Duration.ofMinutes(4)))) {
 			server.start();
-			verify(() -> DriverManager.getConnection(
-					"jdbc:vertica://localhost:" + server.getMappedPort(5433) + "/VMart", "dbadmin", ""), true);
+			verify(() -> DriverManager
+					.getConnection("jdbc:vertica://localhost:" + server.getMappedPort(5433) + "/VMart", "dbadmin", ""),
+					true);
 		}
 	}
 
@@ -287,8 +286,7 @@ class MergeServerTest {
 						"--dont-check-system")
 				.withCreateContainerCmdModifier(
 						command -> command.withHostName("hxehost").getHostConfig().withShmSize(1L << 30))
-				.waitingFor(Wait.forLogMessage(".*Startup finished.*", 1)
-						.withStartupTimeout(Duration.ofMinutes(8)))) {
+				.waitingFor(Wait.forLogMessage(".*Startup finished.*", 1).withStartupTimeout(Duration.ofMinutes(8)))) {
 			server.start();
 			verify(() -> DriverManager.getConnection(
 					"jdbc:sap://localhost:" + server.getMappedPort(39041) + "/?databaseName=HXE", "SYSTEM",
@@ -330,8 +328,9 @@ class MergeServerTest {
 		try (var server = container("yugabytedb/yugabyte:" + tag, 5433).withCommand("bin/yugabyted", "start",
 				"--background=false")) {
 			server.start();
-			verify(() -> DriverManager.getConnection("jdbc:postgresql://localhost:" + server.getMappedPort(5433)
-					+ "/yugabyte?connectTimeout=5", "yugabyte", "yugabyte"), true);
+			verify(() -> DriverManager.getConnection(
+					"jdbc:postgresql://localhost:" + server.getMappedPort(5433) + "/yugabyte?connectTimeout=5",
+					"yugabyte", "yugabyte"), true);
 		}
 	}
 
@@ -348,8 +347,9 @@ class MergeServerTest {
 	private static void postgres(final String tag) throws Exception {
 		try (var server = container("postgres:" + tag, 5432).withEnv("POSTGRES_PASSWORD", "test")) {
 			server.start();
-			verify(() -> DriverManager.getConnection("jdbc:postgresql://localhost:" + server.getMappedPort(5432)
-					+ "/postgres?connectTimeout=5", "postgres", "test"), true);
+			verify(() -> DriverManager.getConnection(
+					"jdbc:postgresql://localhost:" + server.getMappedPort(5432) + "/postgres?connectTimeout=5",
+					"postgres", "test"), true);
 		}
 	}
 

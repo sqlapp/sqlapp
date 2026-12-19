@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
+import javax.sql.DataSource;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -60,7 +62,7 @@ import com.zaxxer.hikari.HikariDataSource;
  * come from the Java schema declaration, so its DDL is executed as well.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-abstract class SqlappJdbcServerTest {
+abstract class SqlappJdbcServerTest implements TransactionAndVersionTests {
 
 	@DbTable("JC_DEPT")
 	public record Dept(@DbId int id, @DbColumn(length = 30, nullable = DbNullability.NOT_NULL) String name) {
@@ -148,6 +150,11 @@ abstract class SqlappJdbcServerTest {
 		client.insert(new Dept(1, "Sales"));
 	}
 
+	@Override
+	public DataSource dataSource() {
+		return dataSource;
+	}
+
 	@AfterAll
 	void stop() {
 		if (dataSource != null) {
@@ -193,10 +200,8 @@ abstract class SqlappJdbcServerTest {
 		for (final Emp emp : emps) {
 			assertEquals(emp.id, find(emp.code).id);
 		}
-		try (var stream = client
-				.sql("SELECT * FROM " + quoted("JC_EMP") + " WHERE " + quoted("CODE") + " LIKE 'B%' ORDER BY "
-						+ quoted("ID"))
-				.fetchSize(5).query(Emp.class).stream()) {
+		try (var stream = client.sql("SELECT * FROM " + quoted("JC_EMP") + " WHERE " + quoted("CODE")
+				+ " LIKE 'B%' ORDER BY " + quoted("ID")).fetchSize(5).query(Emp.class).stream()) {
 			assertEquals(emps.stream().map(e -> e.id).toList(), stream.map(e -> e.id).toList());
 		}
 		assertEquals(25, client.sql("SELECT * FROM " + quoted("JC_EMP") + " WHERE " + quoted("CODE") + " LIKE 'B%'")
@@ -208,8 +213,9 @@ abstract class SqlappJdbcServerTest {
 	void mergeInsertsThenUpdates() {
 		client.merge(new Dept(7, "first"));
 		client.batchMerge(List.of(new Dept(7, "second"), new Dept(8, "new")));
-		final List<Dept> depts = client.sql("SELECT * FROM " + quoted("JC_DEPT") + " WHERE " + quoted("ID")
-				+ " > 5 ORDER BY " + quoted("ID")).query(Dept.class).list();
+		final List<Dept> depts = client
+				.sql("SELECT * FROM " + quoted("JC_DEPT") + " WHERE " + quoted("ID") + " > 5 ORDER BY " + quoted("ID"))
+				.query(Dept.class).list();
 		assertEquals(List.of(new Dept(7, "second"), new Dept(8, "new")), depts);
 	}
 
@@ -280,10 +286,8 @@ abstract class SqlappJdbcServerTest {
 		});
 		final List<Integer> visitedDepts = new ArrayList<>();
 		final TreeWriteResult result = client.execute(Dept.class, WriteOptions.defaults().batchSize(2), session -> {
-			session.select(Dept.class,
-					"SELECT * FROM " + quoted("JC_DEPT") + " WHERE " + quoted("ID") + " >= 101 ORDER BY "
-							+ quoted("ID"),
-					Map.of());
+			session.select(Dept.class, "SELECT * FROM " + quoted("JC_DEPT") + " WHERE " + quoted("ID")
+					+ " >= 101 ORDER BY " + quoted("ID"), Map.of());
 			session.select(Emp.class);
 			while (session.next(Dept.class)) {
 				final Dept dept = session.getEntity(Dept.class);
@@ -318,16 +322,16 @@ abstract class SqlappJdbcServerTest {
 		assertEquals(102, find("T102C").deptId);
 		assertEquals("init-A-upd", find("T103A").name);
 		assertNull(find("T103B"));
-		final List<Dept> depts = client.sql("SELECT * FROM " + quoted("JC_DEPT") + " WHERE " + quoted("ID")
-				+ " >= 101 ORDER BY " + quoted("ID")).query(Dept.class).list();
-		assertEquals(List.of(new Dept(101, "Dept101-done"), new Dept(102, "Dept102-done"),
-				new Dept(103, "Dept103-done")), depts);
+		final List<Dept> depts = client.sql(
+				"SELECT * FROM " + quoted("JC_DEPT") + " WHERE " + quoted("ID") + " >= 101 ORDER BY " + quoted("ID"))
+				.query(Dept.class).list();
+		assertEquals(
+				List.of(new Dept(101, "Dept101-done"), new Dept(102, "Dept102-done"), new Dept(103, "Dept103-done")),
+				depts);
 		// Clean up test rows.
 		client.execute(Dept.class, session -> {
-			session.select(Dept.class,
-					"SELECT * FROM " + quoted("JC_DEPT") + " WHERE " + quoted("ID") + " >= 101 ORDER BY "
-							+ quoted("ID"),
-					Map.of());
+			session.select(Dept.class, "SELECT * FROM " + quoted("JC_DEPT") + " WHERE " + quoted("ID")
+					+ " >= 101 ORDER BY " + quoted("ID"), Map.of());
 			session.select(Emp.class);
 			while (session.next(Dept.class)) {
 				while (session.next(Emp.class)) {
@@ -439,8 +443,9 @@ abstract class SqlappJdbcServerTest {
 
 	private long count(final String table, final String idColumn, final Long id, final String textColumn,
 			final String text) {
-		return client.sql("SELECT * FROM " + quoted(table) + " WHERE " + quoted(idColumn) + " = /*id*/0 AND "
-				+ quoted(textColumn) + " = /*text*/'x'").param("id", id).param("text", text)
-				.query(Long.class).count();
+		return client
+				.sql("SELECT * FROM " + quoted(table) + " WHERE " + quoted(idColumn) + " = /*id*/0 AND "
+						+ quoted(textColumn) + " = /*text*/'x'")
+				.param("id", id).param("text", text).query(Long.class).count();
 	}
 }

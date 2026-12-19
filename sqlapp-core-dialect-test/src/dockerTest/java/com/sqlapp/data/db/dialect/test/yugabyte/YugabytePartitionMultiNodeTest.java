@@ -216,13 +216,16 @@ class YugabytePartitionMultiNodeTest {
 		return command.getResult().results().getFirst();
 	}
 
-	/** Moves every confirmation time in the records back, as if months had passed. */
+	/**
+	 * Moves every confirmation time in the records back, as if months had passed.
+	 */
 	private void age() throws Exception {
 		try (Stream<Path> files = Files.walk(directory.resolve("runs"))) {
 			for (Path file : files.filter(f -> f.toString().endsWith(".json")).toList()) {
 				String json = Files.readString(file, StandardCharsets.UTF_8);
-				Files.writeString(file, json.replaceAll("\"confirmedAt\" : \"[^\"]+\"",
-						"\"confirmedAt\" : \"2026-06-01T00:00:00Z\""), StandardCharsets.UTF_8);
+				Files.writeString(file,
+						json.replaceAll("\"confirmedAt\" : \"[^\"]+\"", "\"confirmedAt\" : \"2026-06-01T00:00:00Z\""),
+						StandardCharsets.UTF_8);
 			}
 		}
 	}
@@ -230,8 +233,7 @@ class YugabytePartitionMultiNodeTest {
 	@Test
 	void runsWhoseConnectionsReachDifferentNodes() throws Exception {
 		RoundRobin dataSource = new RoundRobin();
-		try (Connection connection = SOURCES.getFirst().getConnection();
-				Statement sql = connection.createStatement()) {
+		try (Connection connection = SOURCES.getFirst().getConnection(); Statement sql = connection.createStatement()) {
 			createTable(sql, "spread");
 			File policy = policy("spread");
 			PartitionParentApplyResult first = run(dataSource, policy);
@@ -252,8 +254,7 @@ class YugabytePartitionMultiNodeTest {
 
 	@Test
 	void appliesThroughAnotherNodeAPlanMadeThroughOne() throws Exception {
-		try (Connection connection = SOURCES.getFirst().getConnection();
-				Statement sql = connection.createStatement()) {
+		try (Connection connection = SOURCES.getFirst().getConnection(); Statement sql = connection.createStatement()) {
 			createTable(sql, "planned");
 			File policy = policy("planned");
 			File output = directory.resolve("plan.json").toFile();

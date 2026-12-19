@@ -12,8 +12,7 @@ class SqlappJdbcCockroachTest extends SqlappJdbcServerTest {
 	@BeforeAll
 	void startContainer() throws Exception {
 		final GenericContainer<?> server = ReusableTestcontainers.configure(
-				new GenericContainer<>(DockerImageName.parse("cockroachdb/cockroach:v25.4.0"))
-						.withExposedPorts(26257)
+				new GenericContainer<>(DockerImageName.parse("cockroachdb/cockroach:v25.4.0")).withExposedPorts(26257)
 						.withCreateContainerCmdModifier(command -> command.withEntrypoint("/cockroach/cockroach"))
 						.withCommand("start-single-node", "--insecure", "--listen-addr=0.0.0.0:26257",
 								"--store=type=mem,size=0.25", "--cache=64MiB", "--max-sql-memory=256MiB"));

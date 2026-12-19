@@ -200,7 +200,7 @@ class OraclePartitionMaintenanceUnitTest {
 				() -> eventsResult.issues().toString());
 		assertEquals(List.of("EVENTS_P202603", "EVENTS_P202604"),
 				eventsResult.plan().creates().stream().map(p -> p.name()).toList());
-		assertEquals(List.of("EVENTS_P202601"), eventsResult.plan().detaches().stream().map(p -> p.name()).toList());
+		assertEquals(List.of("EVENTS_P202601"), eventsResult.plan().expiries().stream().map(p -> p.name()).toList());
 
 		PartitionPolicyResult logsResult = result.results().get(1);
 		assertEquals(PartitionPolicyResult.Status.CHANGES, logsResult.status(), () -> logsResult.issues().toString());

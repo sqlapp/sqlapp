@@ -193,7 +193,7 @@ class SqlServerPartitionMaintenanceTest {
 		assertTrue(pr.issues().stream().anyMatch(i -> i.code() == PartitionPlanIssue.Code.NOT_SWITCHABLE),
 				() -> pr.issues().toString());
 		assertEquals(2, pr.plan().creates().size());
-		assertTrue(pr.plan().detaches().isEmpty());
+		assertTrue(pr.plan().expiries().isEmpty());
 	}
 
 	@Test
@@ -204,8 +204,8 @@ class SqlServerPartitionMaintenanceTest {
 				0, 1, null, new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, 1));
 		PartitionPolicyResult pr = PartitionMaintenance.plan(catalog, List.of(policy), OPTIONS).results().getFirst();
 		assertEquals(PartitionPolicyResult.Status.CHANGES, pr.status(), () -> pr.issues().toString());
-		assertEquals(1, pr.plan().detaches().size());
-		List<SqlOperation> ops = pr.plan().detaches().getFirst().sql();
+		assertEquals(1, pr.plan().expiries().size());
+		List<SqlOperation> ops = pr.plan().expiries().getFirst().sql();
 		assertTrue(
 				ops.stream()
 						.anyMatch(o -> o.getSqlType() == SqlType.CREATE && o.getSqlText().contains("orders_x20251201")),

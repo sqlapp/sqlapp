@@ -38,10 +38,10 @@ import com.sqlapp.exceptions.CommandException;
 
 /**
  * Partition maintenance on YugabyteDB YSQL 15, which is enabled on condition:
- * DDL in the transaction of the apply ({@code ysql_yb_ddl_transaction_block_enabled})
- * for any change, and table-level locks
- * ({@code enable_object_locking_for_table_locks}) for archive and drop. Each
- * case starts its own cluster, because both are server flags.
+ * DDL in the transaction of the apply
+ * ({@code ysql_yb_ddl_transaction_block_enabled}) for any change, and
+ * table-level locks ({@code enable_object_locking_for_table_locks}) for archive
+ * and drop. Each case starts its own cluster, because both are server flags.
  */
 class YugabytePartitionMaintenanceTest {
 
@@ -58,7 +58,10 @@ class YugabytePartitionMaintenanceTest {
 	@TempDir
 	Path directory;
 
-	/** A cluster started with {@code flags}, given to the masters and the tablet servers. */
+	/**
+	 * A cluster started with {@code flags}, given to the masters and the tablet
+	 * servers.
+	 */
 	private static GenericContainer<?> cluster(String... flags) {
 		GenericContainer<?> container = new GenericContainer<>(DockerImageName.parse(IMAGE)).withExposedPorts(5433)
 				.waitingFor(Wait.forListeningPort().withStartupTimeout(Duration.ofMinutes(3)));
@@ -80,7 +83,8 @@ class YugabytePartitionMaintenanceTest {
 		dataSource.setPassword("yugabyte");
 		SQLException last = null;
 		for (int attempt = 0; attempt < 60; attempt++) {
-			try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+			try (Connection connection = dataSource.getConnection();
+					Statement statement = connection.createStatement()) {
 				statement.execute("SELECT 1");
 				return dataSource;
 			} catch (SQLException e) {
@@ -152,13 +156,16 @@ class YugabytePartitionMaintenanceTest {
 		return command.getResult().results().getFirst();
 	}
 
-	/** Moves every confirmation time in the records back, as if months had passed. */
+	/**
+	 * Moves every confirmation time in the records back, as if months had passed.
+	 */
 	private void age() throws Exception {
 		try (Stream<Path> files = Files.walk(directory.resolve("runs"))) {
 			for (Path file : files.filter(f -> f.toString().endsWith(".json")).toList()) {
 				String json = Files.readString(file, StandardCharsets.UTF_8);
-				Files.writeString(file, json.replaceAll("\"confirmedAt\" : \"[^\"]+\"",
-						"\"confirmedAt\" : \"2026-06-01T00:00:00Z\""), StandardCharsets.UTF_8);
+				Files.writeString(file,
+						json.replaceAll("\"confirmedAt\" : \"[^\"]+\"", "\"confirmedAt\" : \"2026-06-01T00:00:00Z\""),
+						StandardCharsets.UTF_8);
 			}
 		}
 	}
@@ -224,8 +231,10 @@ class YugabytePartitionMaintenanceTest {
 	void detachesArchivesAndDropsWithTransactionalDdlAndTableLocks() throws Exception {
 		try (GenericContainer<?> container = cluster(DDL_FLAG, LOCK_FLAG)) {
 			PGSimpleDataSource dataSource = start(container);
-			try (Connection connection = dataSource.getConnection(); Statement sql = connection.createStatement();
-					Connection other = dataSource.getConnection(); Statement holder = other.createStatement()) {
+			try (Connection connection = dataSource.getConnection();
+					Statement sql = connection.createStatement();
+					Connection other = dataSource.getConnection();
+					Statement holder = other.createStatement()) {
 				System.out.println("YSQL version: " + query(connection, "SELECT version()"));
 				createTable(sql, "events");
 				File policy = policy("events");
@@ -262,7 +271,8 @@ class YugabytePartitionMaintenanceTest {
 				// rows of new partitions are moved out of the default partition
 				createTableWithDefaultRows(sql, "moves");
 				File moves = movePolicy("moves");
-				// a writer of the default partition holds ROW EXCLUSIVE: the move waits and fails
+				// a writer of the default partition holds ROW EXCLUSIVE: the move waits and
+				// fails
 				holder.execute("INSERT INTO public.moves (created) VALUES ('2030-01-01')");
 				PartitionParentApplyResult waiting = move(dataSource, moves, true);
 				assertEquals(PartitionParentApplyResult.Status.FAILED, waiting.status(), waiting.message());
@@ -294,14 +304,15 @@ class YugabytePartitionMaintenanceTest {
 						second.archive().message());
 				assertEquals("public", schemaOf(connection, "events_p202608"));
 
-				// the lock of the move needs table-level locks too: it fails and changes nothing
+				// the lock of the move needs table-level locks too: it fails and changes
+				// nothing
 				createTableWithDefaultRows(sql, "moves");
 				PartitionParentApplyResult moved = move(dataSource, movePolicy("moves"), true);
 				assertEquals(PartitionParentApplyResult.Status.FAILED, moved.status(), moved.message());
 				assertEquals("0A000", moved.sqlState(), moved.message());
 				assertEquals("4", query(connection, "SELECT count(*) FROM public.moves_default"));
-				assertEquals(null, schemaOf(connection, "moves_p" + java.time.format.DateTimeFormatter.ofPattern("yyyyMM")
-						.format(LocalDate.now(ZoneId.of("Asia/Tokyo")))));
+				assertEquals(null, schemaOf(connection, "moves_p" + java.time.format.DateTimeFormatter
+						.ofPattern("yyyyMM").format(LocalDate.now(ZoneId.of("Asia/Tokyo")))));
 			}
 		}
 	}

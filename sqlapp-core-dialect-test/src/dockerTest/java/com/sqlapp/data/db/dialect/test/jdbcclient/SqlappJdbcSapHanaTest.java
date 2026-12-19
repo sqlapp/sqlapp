@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
+import javax.sql.DataSource;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -60,13 +62,14 @@ import com.zaxxer.hikari.HikariDataSource;
  * <ul>
  * <li>Explicit primary keys (no identity/sequence): CRUD, batch, stream, count,
  * merge and tree traversal.</li>
- * <li>Sequence-backed keys: insert, batchInsert and insertTree with parent-to-child
- * key propagation via {@code SequenceGenerator}.</li>
- * <li>Identity without a sequence: rejected cleanly with {@code UNSUPPORTED}.</li>
+ * <li>Sequence-backed keys: insert, batchInsert and insertTree with
+ * parent-to-child key propagation via {@code SequenceGenerator}.</li>
+ * <li>Identity without a sequence: rejected cleanly with
+ * {@code UNSUPPORTED}.</li>
  * </ul>
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class SqlappJdbcSapHanaTest {
+class SqlappJdbcSapHanaTest implements TransactionAndVersionTests {
 
 	private static final String PASSWORD = "HxeTest9xA";
 
@@ -158,10 +161,10 @@ class SqlappJdbcSapHanaTest {
 	@BeforeAll
 	void startContainer() throws Exception {
 		passwordDirectory = Files.createTempDirectory("sqlapp-hana-jdbc-");
-		Files.writeString(passwordDirectory.resolve("password.json"),
-				"{\"master_password\":\"" + PASSWORD + "\"}", StandardCharsets.UTF_8);
-		container = ReusableTestcontainers.configure(
-				new GenericContainer<>(DockerImageName.parse("saplabs/hanaexpress:2.00.088.00.20251110.1"))
+		Files.writeString(passwordDirectory.resolve("password.json"), "{\"master_password\":\"" + PASSWORD + "\"}",
+				StandardCharsets.UTF_8);
+		container = ReusableTestcontainers
+				.configure(new GenericContainer<>(DockerImageName.parse("saplabs/hanaexpress:2.00.088.00.20251110.1"))
 						.withFileSystemBind(passwordDirectory.toString(), "/hana/mounts", BindMode.READ_WRITE)
 						.withCommand("--passwords-url", "file:///hana/mounts/password.json", "--agree-to-sap-license",
 								"--dont-check-system")
@@ -231,6 +234,11 @@ class SqlappJdbcSapHanaTest {
 		client.insert(new Dept(1, "Sales"));
 	}
 
+	@Override
+	public DataSource dataSource() {
+		return dataSource;
+	}
+
 	@AfterAll
 	void stop() {
 		if (dataSource != null) {
@@ -265,22 +273,21 @@ class SqlappJdbcSapHanaTest {
 		client.delete(m, WriteOptions.defaults().expectOne());
 		assertNull(find("C1"));
 
-		final List<Member> batch = IntStream.range(10, 35)
-				.mapToObj(i -> new Member((long) i, "B" + i, "name" + i, 1)).toList();
+		final List<Member> batch = IntStream.range(10, 35).mapToObj(i -> new Member((long) i, "B" + i, "name" + i, 1))
+				.toList();
 		client.batchInsert(batch, WriteOptions.defaults().batchSize(10));
 		try (var stream = client.sql("SELECT * FROM \"JC_MEMBER\" WHERE \"CODE\" LIKE 'B%' ORDER BY \"ID\"")
 				.fetchSize(5).query(Member.class).stream()) {
 			assertEquals(25, stream.count());
 		}
-		assertEquals(25L, client.sql("SELECT * FROM \"JC_MEMBER\" WHERE \"CODE\" LIKE 'B%'")
-				.query(Member.class).count());
+		assertEquals(25L,
+				client.sql("SELECT * FROM \"JC_MEMBER\" WHERE \"CODE\" LIKE 'B%'").query(Member.class).count());
 		client.batchDelete(batch);
 
 		client.merge(new Dept(7, "first"));
 		client.batchMerge(List.of(new Dept(7, "second"), new Dept(8, "new")));
-		assertEquals(List.of(new Dept(7, "second"), new Dept(8, "new")),
-				client.sql("SELECT * FROM \"JC_DEPT\" WHERE \"ID\" IN (7, 8) ORDER BY \"ID\"").query(Dept.class)
-						.list());
+		assertEquals(List.of(new Dept(7, "second"), new Dept(8, "new")), client
+				.sql("SELECT * FROM \"JC_DEPT\" WHERE \"ID\" IN (7, 8) ORDER BY \"ID\"").query(Dept.class).list());
 
 		client.execute(Dept.class, WriteOptions.defaults().batchSize(2), session -> {
 			long memberId = 1000L;
@@ -354,8 +361,8 @@ class SqlappJdbcSapHanaTest {
 			assertNotNull(line.id);
 			assertEquals(parent.id, line.orderId);
 		}
-		assertEquals(2L, client.sql("SELECT * FROM \"JC_SEQ_LINE\" WHERE \"ORDER_ID\" = /*id*/0")
-				.param("id", parent.id).query(SeqLine.class).count());
+		assertEquals(2L, client.sql("SELECT * FROM \"JC_SEQ_LINE\" WHERE \"ORDER_ID\" = /*id*/0").param("id", parent.id)
+				.query(SeqLine.class).count());
 	}
 
 	@Test

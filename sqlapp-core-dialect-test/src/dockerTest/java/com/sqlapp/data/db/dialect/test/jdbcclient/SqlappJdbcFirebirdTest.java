@@ -18,12 +18,10 @@ class SqlappJdbcFirebirdTest extends SqlappJdbcServerTest {
 
 	@BeforeAll
 	void startContainer() throws Exception {
-		final GenericContainer<?> server = ReusableTestcontainers.configure(
-				new GenericContainer<>(DockerImageName.parse("jacobalberty/firebird:v5.0"))
-						.withEnv("ISC_PASSWORD", "masterkey")
-						.withEnv("FIREBIRD_DATABASE", "test.fdb")
-						.withExposedPorts(3050)
-						.waitingFor(Wait.forHealthcheck()));
+		final GenericContainer<?> server = ReusableTestcontainers
+				.configure(new GenericContainer<>(DockerImageName.parse("jacobalberty/firebird:v5.0"))
+						.withEnv("ISC_PASSWORD", "masterkey").withEnv("FIREBIRD_DATABASE", "test.fdb")
+						.withExposedPorts(3050).waitingFor(Wait.forHealthcheck()));
 		ReusableTestcontainers.start(server);
 		start(server, "jdbc:firebirdsql://localhost:" + server.getMappedPort(3050)
 				+ "//firebird/data/test.fdb?encoding=UTF8&enableProtocol=12", "SYSDBA", "masterkey");

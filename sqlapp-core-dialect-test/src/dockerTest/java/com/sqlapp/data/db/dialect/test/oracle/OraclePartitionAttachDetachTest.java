@@ -78,8 +78,7 @@ class OraclePartitionAttachDetachTest {
 
 				List<SqlOperation> attachOps = diffSql(dialect, beforeAttach, afterAttach, true, false);
 				assertEquals(3, attachOps.size(), () -> attachOps.toString());
-				assertTrue(attachOps.get(0).getSqlText().contains("ADD PARTITION EX_P2"),
-						() -> attachOps.toString());
+				assertTrue(attachOps.get(0).getSqlText().contains("ADD PARTITION EX_P2"), () -> attachOps.toString());
 				assertEquals(SqlType.ATTACH_PARTITION, attachOps.get(1).getSqlType(), () -> attachOps.toString());
 				assertTrue(attachOps.get(1).getSqlText().contains("EXCHANGE PARTITION EX_P2 WITH TABLE"),
 						() -> attachOps.toString());
@@ -138,8 +137,8 @@ class OraclePartitionAttachDetachTest {
 				Schema after = before.clone();
 				after.getTables().get("EX_OOB").getPartitioning().getPartitions()
 						.add(new Partition("EX_OOB_P2").setHighValue("200"));
-				after.getTables().get("EX_OOB_P2")
-						.setPartitionParent(new Table("EX_OOB").setSchemaName(schemaName), null, "200");
+				after.getTables().get("EX_OOB_P2").setPartitionParent(new Table("EX_OOB").setSchemaName(schemaName),
+						null, "200");
 
 				List<SqlOperation> ops = diffSql(dialect, before, after, true, false);
 				assertEquals(2, ops.size(), () -> ops.toString());
@@ -167,8 +166,8 @@ class OraclePartitionAttachDetachTest {
 				sql.execute("CREATE TABLE EX_IOT_P2 FOR EXCHANGE WITH TABLE EX_IOT");
 
 				Schema before = readSchema(connection, dialect, schemaName, List.of("EX_IOT", "EX_IOT_P2"));
-				before.getTables().get("EX_IOT_P2")
-						.setPartitionParent(new Table("EX_IOT").setSchemaName(schemaName), null, "200");
+				before.getTables().get("EX_IOT_P2").setPartitionParent(new Table("EX_IOT").setSchemaName(schemaName),
+						null, "200");
 				Schema after = before.clone();
 				after.getTables().get("EX_IOT_P2").setPartitionParent(null);
 				after.getTables().get("EX_IOT").getPartitioning().getPartitions().remove("EX_IOT_P2");
@@ -209,8 +208,7 @@ class OraclePartitionAttachDetachTest {
 		registry.getOptions().setDecorateSchemaName(true);
 		registry.getTableOptions().setAllowAddPartition(allowAdd);
 		registry.getTableOptions().setAllowDropPartition(allowDrop);
-		return registry
-				.createSql(before.diff(after, new DefaultSchemaEqualsHandler().setComparePartitions(true)));
+		return registry.createSql(before.diff(after, new DefaultSchemaEqualsHandler().setComparePartitions(true)));
 	}
 
 	private static List<Integer> ids(Statement sql, String table) throws SQLException {
@@ -224,8 +222,8 @@ class OraclePartitionAttachDetachTest {
 	}
 
 	private static void assertIndexesValid(Statement sql, String table) throws SQLException {
-		try (ResultSet rs = sql.executeQuery(
-				"SELECT COUNT(*) FROM USER_INDEXES WHERE TABLE_NAME = '" + table + "' AND STATUS NOT IN ('VALID', 'N/A')")) {
+		try (ResultSet rs = sql.executeQuery("SELECT COUNT(*) FROM USER_INDEXES WHERE TABLE_NAME = '" + table
+				+ "' AND STATUS NOT IN ('VALID', 'N/A')")) {
 			assertTrue(rs.next());
 			assertEquals(0, rs.getInt(1));
 		}

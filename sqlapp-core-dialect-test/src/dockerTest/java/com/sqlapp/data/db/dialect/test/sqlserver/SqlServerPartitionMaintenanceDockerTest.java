@@ -38,11 +38,12 @@ import com.sqlapp.data.db.partition.PartitionPlanIssue;
 import com.sqlapp.data.db.partition.PartitionPolicyResult;
 
 /**
- * Real-engine verification of SQL Server partition maintenance across
- * SQL Server 2017, 2019, 2022 and 2025: plan, creation via {@code NEXT USED} +
- * {@code SPLIT RANGE}, expiry via {@code SWITCH PARTITION} + {@code MERGE RANGE},
- * {@code ARCHIVE}, {@code DROP}, {@code datetime2}/{@code datetimeoffset} keys,
- * non-empty last partition {@code moveRows}, and lock timeout ({@code 1222}).
+ * Real-engine verification of SQL Server partition maintenance across SQL
+ * Server 2017, 2019, 2022 and 2025: plan, creation via {@code NEXT USED} +
+ * {@code SPLIT RANGE}, expiry via {@code SWITCH PARTITION} +
+ * {@code MERGE RANGE}, {@code ARCHIVE}, {@code DROP},
+ * {@code datetime2}/{@code datetimeoffset} keys, non-empty last partition
+ * {@code moveRows}, and lock timeout ({@code 1222}).
  */
 class SqlServerPartitionMaintenanceDockerTest {
 
@@ -50,9 +51,8 @@ class SqlServerPartitionMaintenanceDockerTest {
 	Path directory;
 
 	@ParameterizedTest
-	@ValueSource(strings = { "mcr.microsoft.com/mssql/server:2017-latest",
-			"mcr.microsoft.com/mssql/server:2019-latest", "mcr.microsoft.com/mssql/server:2022-latest",
-			"mcr.microsoft.com/mssql/server:2025-latest" })
+	@ValueSource(strings = { "mcr.microsoft.com/mssql/server:2017-latest", "mcr.microsoft.com/mssql/server:2019-latest",
+			"mcr.microsoft.com/mssql/server:2022-latest", "mcr.microsoft.com/mssql/server:2025-latest" })
 	void plansAppliesSplitsSwitchesMergesAndArchivesAcrossVersions(String image) throws Exception {
 		try (MSSQLServerContainer container = new MSSQLServerContainer(image).acceptLicense()) {
 			container.start();
@@ -92,10 +92,8 @@ class SqlServerPartitionMaintenanceDockerTest {
 			sql.execute("CREATE PARTITION FUNCTION pf_orders (date) AS RANGE RIGHT FOR VALUES ('" + mMinus3 + "', '"
 					+ mMinus2 + "', '" + mMinus1 + "', '" + currentMonth + "')");
 			sql.execute("CREATE PARTITION SCHEME ps_orders AS PARTITION pf_orders ALL TO ([PRIMARY])");
-			sql.execute("CREATE TABLE dbo.orders ("
-					+ "id int NOT NULL, created_at date NOT NULL, note nvarchar(50), "
-					+ "CONSTRAINT pk_orders PRIMARY KEY CLUSTERED (id, created_at)"
-					+ ") ON ps_orders (created_at)");
+			sql.execute("CREATE TABLE dbo.orders (" + "id int NOT NULL, created_at date NOT NULL, note nvarchar(50), "
+					+ "CONSTRAINT pk_orders PRIMARY KEY CLUSTERED (id, created_at)" + ") ON ps_orders (created_at)");
 			sql.execute("CREATE INDEX ix_orders_note ON dbo.orders (note) ON ps_orders (created_at)");
 			sql.execute("INSERT INTO dbo.orders VALUES (1, '" + mMinus3.plusDays(10) + "', N'old')");
 			sql.execute("INSERT INTO dbo.orders VALUES (2, '" + currentMonth.plusDays(5) + "', N'cur')");
@@ -135,7 +133,7 @@ class SqlServerPartitionMaintenanceDockerTest {
 			PartitionPolicyResult pr = planCmd.getResult().results().getFirst();
 			assertEquals(PartitionPolicyResult.Status.CHANGES, pr.status(), () -> pr.issues().toString());
 			assertEquals(2, pr.plan().creates().size(), () -> pr.plan().creates().toString());
-			assertEquals(1, pr.plan().detaches().size(), () -> pr.plan().detaches().toString());
+			assertEquals(1, pr.plan().expiries().size(), () -> pr.plan().expiries().toString());
 
 			// 2. Apply (create + detach via SWITCH & MERGE)
 			ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();
@@ -146,8 +144,7 @@ class SqlServerPartitionMaintenanceDockerTest {
 			applyCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.ARCHIVE));
 			applyCmd.run();
 			PartitionParentApplyResult applyResult = applyCmd.getResult().results().getFirst();
-			assertEquals(PartitionParentApplyResult.Status.APPLIED, applyResult.status(),
-					() -> applyResult.toString());
+			assertEquals(PartitionParentApplyResult.Status.APPLIED, applyResult.status(), () -> applyResult.toString());
 			assertNotNull(applyResult.expiry());
 			assertEquals(PartitionExpiryResult.Status.APPLIED, applyResult.expiry().status(),
 					() -> applyResult.expiry().toString());
@@ -171,7 +168,8 @@ class SqlServerPartitionMaintenanceDockerTest {
 			archiveCmd.setPolicyFile(policyFile);
 			archiveCmd.setApprovedPlanFile(planFile2);
 			archiveCmd.setRunDirectory(runDir);
-			archiveCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.ARCHIVE));
+			archiveCmd
+					.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.ARCHIVE));
 			archiveCmd.run();
 			assertEquals(1, queryLong(sql, "SELECT COUNT(*) FROM archive." + expiredStaging));
 		}
@@ -220,7 +218,8 @@ class SqlServerPartitionMaintenanceDockerTest {
 			assertTrue(blocked.issues().stream()
 					.anyMatch(i -> i.code() == PartitionPlanIssue.Code.DEFAULT_PARTITION_HAS_ROWS));
 
-			// With moveRows + maxRows, both datetime2 (moving future row) and datetimeoffset succeed
+			// With moveRows + maxRows, both datetime2 (moving future row) and
+			// datetimeoffset succeed
 			File movePolicy = workDir.resolve("move.yaml").toFile();
 			Files.writeString(movePolicy.toPath(), """
 					policies:
@@ -267,7 +266,8 @@ class SqlServerPartitionMaintenanceDockerTest {
 		try (Connection setup = ds.getConnection(); Statement sql = setup.createStatement()) {
 			sql.execute("CREATE PARTITION FUNCTION pf_lock (date) AS RANGE RIGHT FOR VALUES ('" + currentMonth + "')");
 			sql.execute("CREATE PARTITION SCHEME ps_lock AS PARTITION pf_lock ALL TO ([PRIMARY])");
-			sql.execute("CREATE TABLE dbo.lock_test (id int NOT NULL, created_at date NOT NULL) ON ps_lock (created_at)");
+			sql.execute(
+					"CREATE TABLE dbo.lock_test (id int NOT NULL, created_at date NOT NULL) ON ps_lock (created_at)");
 			sql.execute("INSERT INTO dbo.lock_test VALUES (1, '" + currentMonth + "')");
 		}
 		File policyFile = workDir.resolve("lock-policy.yaml").toFile();
@@ -288,7 +288,8 @@ class SqlServerPartitionMaintenanceDockerTest {
 		planCmd.setRunDirectory(runDir);
 		planCmd.run();
 
-		// Hold an uncommitted lock on dbo.lock_test so SPLIT RANGE hits SQL Server error 1222 (LOCK_TIMEOUT)
+		// Hold an uncommitted lock on dbo.lock_test so SPLIT RANGE hits SQL Server
+		// error 1222 (LOCK_TIMEOUT)
 		try (Connection blocker = ds.getConnection()) {
 			blocker.setAutoCommit(false);
 			try (Statement st = blocker.createStatement()) {
@@ -311,7 +312,8 @@ class SqlServerPartitionMaintenanceDockerTest {
 			blocker.rollback();
 		}
 
-		// Hold sp_getapplock on the same resource so another run gets DEFERRED_CONCURRENT
+		// Hold sp_getapplock on the same resource so another run gets
+		// DEFERRED_CONCURRENT
 		long objectId;
 		try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
 			objectId = queryLong(st, "SELECT OBJECT_ID('dbo.lock_test')");
@@ -350,13 +352,15 @@ class SqlServerPartitionMaintenanceDockerTest {
 
 		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
 			sql.execute("ALTER DATABASE [" + dbName + "] ADD FILEGROUP [FG_CUSTOM]");
-			sql.execute("ALTER DATABASE [" + dbName + "] ADD FILE (NAME = N'fg_custom_file', FILENAME = N'/var/opt/mssql/data/"
-					+ dbName + "_custom.ndf', SIZE = 8MB) TO FILEGROUP [FG_CUSTOM]");
+			sql.execute("ALTER DATABASE [" + dbName
+					+ "] ADD FILE (NAME = N'fg_custom_file', FILENAME = N'/var/opt/mssql/data/" + dbName
+					+ "_custom.ndf', SIZE = 8MB) TO FILEGROUP [FG_CUSTOM]");
 			sql.execute("CREATE PARTITION FUNCTION pf_fg (datetime) AS RANGE RIGHT FOR VALUES ('" + mMinus3
 					+ "T00:00:00', '" + mMinus2 + "T00:00:00', '" + mMinus1 + "T00:00:00', '" + currentMonth
 					+ "T00:00:00')");
 			sql.execute("CREATE PARTITION SCHEME ps_fg AS PARTITION pf_fg ALL TO ([PRIMARY])");
-			sql.execute("CREATE TABLE dbo.fg_orders (id int NOT NULL, created_at datetime NOT NULL) ON ps_fg (created_at)");
+			sql.execute(
+					"CREATE TABLE dbo.fg_orders (id int NOT NULL, created_at datetime NOT NULL) ON ps_fg (created_at)");
 			sql.execute("INSERT INTO dbo.fg_orders VALUES (1, '" + mMinus3.plusDays(2) + "T10:00:00')");
 
 			File policyFile = workDir.resolve("fg-policy.yaml").toFile();
@@ -404,8 +408,10 @@ class SqlServerPartitionMaintenanceDockerTest {
 							+ "WHERE ps.name = 'ps_fg' AND fg.name = 'FG_CUSTOM'") >= 1);
 			assertEquals(1, queryLong(sql, "SELECT COUNT(*) FROM dbo." + staging));
 
-			// Advance baseTime by 2 days (within clock skew? No, use DROP with 2-day-old confirmedAt in plan2)
-			// Instead, backdate confirmedAt in the run record by 2 days so DROP runs immediately with live clock
+			// Advance baseTime by 2 days (within clock skew? No, use DROP with 2-day-old
+			// confirmedAt in plan2)
+			// Instead, backdate confirmedAt in the run record by 2 days so DROP runs
+			// immediately with live clock
 			try (var stream = Files.walk(runDir.toPath())) {
 				for (Path file : stream.filter(p -> p.toString().endsWith(".json")).toList()) {
 					String content = Files.readString(file, StandardCharsets.UTF_8);
