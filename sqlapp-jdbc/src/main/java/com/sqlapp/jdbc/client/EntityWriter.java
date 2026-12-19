@@ -32,6 +32,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.Function;
@@ -100,7 +101,16 @@ final class EntityWriter {
 			List<PropertyBinding> sequenceAllocated) {
 	}
 
+	private record SequenceKey(EntityBinding binding, String column, Dialect dialect) {
+	}
+
+	/** A sequence and the SQL that allocates its next values. */
+	private record SequencePlan(Sequence sequence, SqlNode nextValues) {
+	}
+
 	private final ConcurrentMap<PlanKey, Plan> plans = new ConcurrentHashMap<>();
+	/** Empty for a sequence whose values the dialect cannot allocate in advance. */
+	private final ConcurrentMap<SequenceKey, Optional<SequencePlan>> sequencePlans = new ConcurrentHashMap<>();
 	private final SqlappJdbcClient client;
 
 	EntityWriter(final SqlappJdbcClient client) {
@@ -624,11 +634,11 @@ final class EntityWriter {
 
 	// ---- batches ----------------------------------------------------------------
 
-	private static Set<PropertyBinding> preallocatableSequenceProperties(final EntityBinding binding,
+	private Set<PropertyBinding> preallocatableSequenceProperties(final EntityBinding binding,
 			final Dialect dialect) {
 		Set<PropertyBinding> properties = null;
 		for (final PropertyBinding property : binding.properties()) {
-			if (property.generated() && canPreallocateSequence(binding.table(), property, dialect)) {
+			if (property.generated() && sequencePlan(binding, property, dialect).isPresent()) {
 				if (properties == null) {
 					properties = new HashSet<>();
 				}
@@ -638,22 +648,29 @@ final class EntityWriter {
 		return properties == null ? Set.of() : properties;
 	}
 
-	private static boolean canPreallocateSequence(final Table table, final PropertyBinding property,
+	private Optional<SequencePlan> sequencePlan(final EntityBinding binding, final PropertyBinding property,
 			final Dialect dialect) {
 		final Column column = property.column();
 		if (column.getSequenceName() == null) {
-			return false;
+			return Optional.empty();
 		}
+		return sequencePlans.computeIfAbsent(new SequenceKey(binding, column.getName(), dialect),
+				key -> createSequencePlan(binding.table(), column, dialect));
+	}
+
+	private static Optional<SequencePlan> createSequencePlan(final Table table, final Column column,
+			final Dialect dialect) {
 		if (column.isIdentity()) {
 			if (column.getIdentityGenerationType() == IdentityGenerationType.Always
 					|| !dialect.supportsIdentitySequencePreallocation()) {
-				return false;
+				return Optional.empty();
 			}
 		} else if (!dialect.supportsSequencePreallocation()) {
-			return false;
+			return Optional.empty();
 		}
 		final Sequence sequence = resolveSequence(table, column);
-		return !dialect.createSqlFactoryRegistry().createSqlNodes(sequence, SqlType.SEQUENCE_NEXT_VALUES).isEmpty();
+		return dialect.createSqlFactoryRegistry().createSqlNodes(sequence, SqlType.SEQUENCE_NEXT_VALUES).stream()
+				.findFirst().map(node -> new SequencePlan(sequence, node));
 	}
 
 	private static Sequence resolveSequence(final Table table, final Column column) {
@@ -685,9 +702,11 @@ final class EntityWriter {
 		for (final Map.Entry<PropertyBinding, List<Integer>> entry : needed.entrySet()) {
 			final PropertyBinding property = entry.getKey();
 			final List<Integer> ordinals = entry.getValue();
-			final Sequence sequence = resolveSequence(binding.table(), property.column());
+			final SequencePlan plan = sequencePlan(binding, property, dialect).orElseThrow();
+			final Sequence sequence = plan.sequence();
 			final List<Object> rawValues;
-			try (SequenceGenerator generator = new SequenceGenerator(connection, dialect, sequence)) {
+			try (SequenceGenerator generator = new SequenceGenerator(connection, dialect, sequence,
+					plan.nextValues())) {
 				rawValues = generator.get(ordinals.size());
 			}
 			if (rawValues.size() != ordinals.size()) {

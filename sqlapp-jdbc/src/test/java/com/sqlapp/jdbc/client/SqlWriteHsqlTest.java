@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,7 +32,9 @@ import org.junit.jupiter.api.Test;
 
 import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.db.dialect.hsql.Hsql;
+import com.sqlapp.data.db.dialect.hsql.Hsql2_4_0;
 import com.sqlapp.data.db.sql.NativeUpsertStrategy;
+import com.sqlapp.data.db.sql.SqlFactoryRegistry;
 import com.sqlapp.data.schemas.Catalog;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Schema;
@@ -188,5 +191,62 @@ class SqlWriteHsqlTest {
 		assertEquals(103L, tree.id);
 		assertEquals(List.of(500L, 501L), tree.children.stream().map(c -> c.id).toList());
 		assertEquals(List.of(103L, 103L), tree.children.stream().map(c -> c.parentId).toList());
+	}
+
+	/** Counts the registries, each of which generates SQL. */
+	private static final class CountingHsql extends Hsql2_4_0 {
+		final AtomicInteger registries = new AtomicInteger();
+
+		CountingHsql() {
+			super(() -> null);
+		}
+
+		@Override
+		public SqlFactoryRegistry createSqlFactoryRegistry() {
+			registries.incrementAndGet();
+			return super.createSqlFactoryRegistry();
+		}
+	}
+
+	@Test
+	void repeatedSequenceInsertsGenerateNoMoreSql() throws Exception {
+		database.execute("CREATE SEQUENCE \"seq_parent_seq\" AS BIGINT START WITH 100 INCREMENT BY 1",
+				"CREATE TABLE \"seq_parent\" (\"id\" BIGINT PRIMARY KEY, \"name\" VARCHAR(50) NOT NULL)");
+		final Table parent = new Table("seq_parent");
+		parent.getColumns()
+				.add(new Column("id").setDataType(DataType.BIGINT).setNotNull(true).setSequenceName("seq_parent_seq"));
+		parent.getColumns().add(new Column("name").setDataType(DataType.VARCHAR).setLength(50).setNotNull(true));
+		parent.setPrimaryKey("pk_seq_parent", parent.getColumns().get("id"));
+		final CountingHsql dialect = new CountingHsql();
+		final SqlappJdbcClient client = SqlappJdbcClient.builder(database).dialect(dialect).schema(parent)
+				.register(SeqRow.class).build();
+
+		final SeqRow first = new SeqRow("first");
+		client.insert(first);
+		assertEquals(100L, first.id);
+		final int generated = dialect.registries.get();
+		assertTrue(generated > 0);
+
+		final List<SeqRow> batch = List.of(new SeqRow("a"), new SeqRow("b"), new SeqRow("c"));
+		client.batchInsert(batch);
+		final SeqRow last = new SeqRow("last");
+		client.insert(last);
+		// Values still come from the database on every call.
+		assertEquals(List.of(101L, 102L, 103L), batch.stream().map(r -> r.id).toList());
+		assertEquals(104L, last.id);
+		assertEquals(generated, dialect.registries.get());
+	}
+
+	@DbTable("seq_parent")
+	public static class SeqRow {
+		public Long id;
+		public String name;
+
+		public SeqRow() {
+		}
+
+		SeqRow(final String name) {
+			this.name = name;
+		}
 	}
 }

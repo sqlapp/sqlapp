@@ -41,35 +41,49 @@ public class SequenceGenerator implements Closeable {
 	private final Connection connection;
 	private final Dialect dialect;
 	private final Sequence sequence;
+	/** SEQUENCE_NEXT_VALUES of the sequence, or null to generate it on first use */
+	private final SqlNode nextValues;
 	private boolean initialized = false;
 	private SqlParameterCollection sqlParameters;
 	private PreparedStatement statement = null;
 
 	public SequenceGenerator(Connection connection, Sequence sequence) {
-		this.connection = connection;
-		dialect = DialectResolver.getInstance().getDialect(connection);
-		this.sequence = sequence;
+		this(connection, DialectResolver.getInstance().getDialect(connection), sequence);
 	}
 
 	public SequenceGenerator(Connection connection, Dialect dialect, Sequence sequence) {
+		this(connection, dialect, sequence, null);
+	}
+
+	/**
+	 * @param nextValues a {@link SqlType#SEQUENCE_NEXT_VALUES} node that the dialect
+	 *                   generated for this sequence, so that a caller that keeps it
+	 *                   does not generate it for every connection; null to generate
+	 *                   it on first use
+	 */
+	public SequenceGenerator(Connection connection, Dialect dialect, Sequence sequence, SqlNode nextValues) {
 		this.connection = connection;
 		this.dialect = dialect;
 		this.sequence = sequence;
+		this.nextValues = nextValues;
 	}
 
 	private void initialize() throws SQLException {
 		if (initialized) {
 			return;
 		}
+		sqlParameters = (nextValues != null ? nextValues : createNextValues()).eval(1);
+		statement = sqlParameters.createStatement(connection);
+		initialized = true;
+	}
+
+	private SqlNode createNextValues() {
 		SqlFactoryRegistry registory = dialect.createSqlFactoryRegistry();
 		List<SqlNode> list = registory.createSqlNodes(sequence, SqlType.SEQUENCE_NEXT_VALUES);
 		if (list.isEmpty()) {
 			throw new UnsupportedOperationException(dialect.getClass().getName() + " does not support sequence.");
 		}
-		SqlNode sqlNode = list.get(0);
-		sqlParameters = sqlNode.eval(1);
-		statement = sqlParameters.createStatement(connection);
-		initialized = true;
+		return list.get(0);
 	}
 
 	public List<Object> get(int size) throws SQLException {
