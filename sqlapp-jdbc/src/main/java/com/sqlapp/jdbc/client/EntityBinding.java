@@ -50,6 +50,7 @@ final class EntityBinding {
 	private final Map<String, PropertyBinding> byProperty;
 	private final Map<String, PropertyBinding> byColumn;
 	private final List<PropertyBinding> keys;
+	private final PropertyBinding version;
 	private final List<String> unmappedWritableColumns;
 	private final List<DeclaredChildren> declaredChildren;
 
@@ -70,6 +71,7 @@ final class EntityBinding {
 		this.byProperty = Collections.unmodifiableMap(p);
 		this.byColumn = Collections.unmodifiableMap(c);
 		this.keys = List.copyOf(keys);
+		this.version = properties.stream().filter(PropertyBinding::version).findFirst().orElse(null);
 		this.unmappedWritableColumns = List.copyOf(unmappedWritableColumns);
 	}
 
@@ -100,6 +102,11 @@ final class EntityBinding {
 	/** Primary-key properties in Schema key order; empty without a primary key. */
 	List<PropertyBinding> keys() {
 		return keys;
+	}
+
+	/** The version property for optimistic locking, or null. */
+	PropertyBinding version() {
+		return version;
 	}
 
 	/** Writable table columns that no property maps. */
@@ -211,7 +218,7 @@ final class EntityBinding {
 
 	/** One mapped property. */
 	record PropertyBinding(String name, Class<?> javaType, Column column, Accessor accessor, boolean key,
-			boolean generated, boolean writable) {
+			boolean generated, boolean writable, boolean version) {
 
 		Object get(final Object entity) {
 			return accessor.get(entity);
@@ -223,6 +230,28 @@ final class EntityBinding {
 
 		void set(final Object entity, final Object value) {
 			accessor.set(entity, value);
+		}
+
+		/** The first version of a new row. */
+		Object initialVersion() {
+			return version(0);
+		}
+
+		/** The version after an update; null when the Java type cannot hold it. */
+		Object nextVersion(final Object current) {
+			final long value = ((Number) current).longValue();
+			final Class<?> type = boxed(javaType);
+			final long max = type == Long.class ? Long.MAX_VALUE
+					: type == Integer.class ? Integer.MAX_VALUE : Short.MAX_VALUE;
+			return value == max ? null : version(value + 1);
+		}
+
+		private Object version(final long value) {
+			final Class<?> type = boxed(javaType);
+			if (type == Long.class) {
+				return value;
+			}
+			return type == Integer.class ? (Object) (int) value : (Object) (short) value;
 		}
 	}
 
@@ -297,6 +326,11 @@ final class EntityBinding {
 			return mapping.generated().contains(name) || element.isAnnotationPresent(DbGenerated.class);
 		}
 
+		boolean isVersion(final EntityMapping<?> mapping) {
+			return mapping.version() != null ? mapping.version().equals(name)
+					: element.isAnnotationPresent(DbVersion.class);
+		}
+
 		/** The column name stated by the mapping or annotation, or null. */
 		String statedColumn(final EntityMapping<?> mapping) {
 			final String name = mapping.columns().get(this.name);
@@ -328,7 +362,8 @@ final class EntityBinding {
 		final List<Candidate> candidates = candidates(type);
 		final Set<String> known = candidates.stream().map(Candidate::name).collect(Collectors.toSet());
 		for (final Set<String> names : List.of(mapping.columns().keySet(), mapping.ids(), mapping.generated(),
-				mapping.excluded(), mapping.childrenProperties().keySet())) {
+				mapping.excluded(), mapping.childrenProperties().keySet(),
+				mapping.version() == null ? Set.<String>of() : Set.of(mapping.version()))) {
 			for (final String name : names) {
 				if (!known.contains(name)) {
 					throw new MappingException("Unknown property " + name + " in the mapping of " + type.getName());
@@ -369,8 +404,9 @@ final class EntityBinding {
 					|| candidate.isGenerated(mapping);
 			final boolean writable = column.getFormula() == null;
 			properties.add(new PropertyBinding(candidate.name(), candidate.type(), column, candidate.accessor(), key,
-					generated, writable));
+					generated, writable, candidate.isVersion(mapping)));
 		}
+		checkVersion(type, table, mapping, properties);
 		if (!declaredIds.isEmpty() && !declaredIds.equals(new HashSet<>(pkColumns))) {
 			throw new MappingException("Declared id properties of " + type.getName() + " map columns " + declaredIds
 					+ " but the Schema primary key of " + table.getName() + " is " + pkColumns);
@@ -389,6 +425,42 @@ final class EntityBinding {
 		mapping.childTypes().forEach((childType, foreignKey) -> declaredChildren
 				.add(new DeclaredChildren(null, childType, foreignKey, null)));
 		return new EntityBinding(type, table, properties, keys, unmapped, declaredChildren);
+	}
+
+	private static void checkVersion(final Class<?> type, final Table table, final EntityMapping<?> mapping,
+			final List<PropertyBinding> properties) {
+		final List<PropertyBinding> versions = properties.stream().filter(PropertyBinding::version).toList();
+		if (versions.isEmpty()) {
+			if (mapping.version() != null) {
+				throw new MappingException("Version property " + type.getName() + "." + mapping.version()
+						+ " must map a column; it is excluded or a child collection");
+			}
+			return;
+		}
+		if (versions.size() > 1) {
+			throw new MappingException(type.getName() + " has more than one version property: "
+					+ versions.stream().map(PropertyBinding::name).toList());
+		}
+		final PropertyBinding version = versions.get(0);
+		final String label = "Version property " + type.getName() + "." + version.name();
+		if (!Set.of(Long.class, Integer.class, Short.class).contains(boxed(version.javaType()))) {
+			throw new MappingException(
+					label + " must be a long, int or short, not " + version.javaType().getSimpleName());
+		}
+		if (version.key() || version.generated() || !version.writable()) {
+			throw new MappingException(label + " maps " + version.column().getName()
+					+ ", which is a key, generated or computed column; use an ordinary integer column");
+		}
+		if (version.column().getDataType() == null || !version.column().getDataType().isNumeric()) {
+			throw new MappingException(label + " maps " + version.column().getName() + " of type "
+					+ version.column().getDataType() + "; use an integer column");
+		}
+		if (table.getPrimaryKeyConstraint() == null) {
+			throw new MappingException(label + " needs a primary key on " + table.getName());
+		}
+		if (!type.isRecord() && !version.canAssign()) {
+			throw new MappingException(label + " has no setter or non-final field, so its new value cannot be set");
+		}
 	}
 
 	private static Class<?> elementType(final Class<?> type, final Candidate candidate) {

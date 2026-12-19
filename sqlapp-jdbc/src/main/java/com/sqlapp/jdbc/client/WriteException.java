@@ -38,6 +38,12 @@ public class WriteException extends SqlappJdbcException {
 		UNSUPPORTED,
 		/** More than one row, or a count violating {@link WriteOptions#expectOne()}. */
 		UNEXPECTED_COUNT,
+		/**
+		 * An update or delete of a type with a version property ({@link DbVersion})
+		 * matched no row: another transaction changed or deleted it. Read the row
+		 * again before retrying.
+		 */
+		VERSION_CONFLICT,
 		/** A JDBC failure, including a failed batch entry. */
 		EXECUTION_FAILED,
 		/** Generated values could not be read or written back. */

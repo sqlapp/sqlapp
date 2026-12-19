@@ -35,6 +35,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DataSourceUtils;
@@ -44,14 +45,21 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Table;
+import com.sqlapp.jdbc.client.DbTable;
+import com.sqlapp.jdbc.client.EntityMapping;
 import com.sqlapp.jdbc.client.SqlappJdbcClient;
 import com.sqlapp.jdbc.client.TransactionOutcome;
+import com.sqlapp.jdbc.client.TreeWriteException;
 import com.sqlapp.jdbc.client.WriteException;
 import com.sqlapp.jdbc.client.WriteResult;
 
 class SqlappJdbcSpringTest {
 
 	public record Item(Integer id, String name) {
+	}
+
+	@DbTable("item")
+	public record VersionedItem(int id, String name, Integer version) {
 	}
 
 	private DriverManagerDataSource dataSource;
@@ -142,6 +150,29 @@ class SqlappJdbcSpringTest {
 		assertEquals(List.of("b"), names(), "Spring ends the transaction");
 		assertThrows(DuplicateKeyException.class, () -> transaction.executeWithoutResult(
 				status -> jdbc.sql("INSERT INTO \"item\" VALUES (1, 'again')").update()));
+	}
+
+	@Test
+	void versionConflictsBecomeSpringOptimisticLockingFailures() {
+		final Table table = item();
+		table.getColumns().add(new Column("version").setDataType(DataType.INT));
+		template.execute("ALTER TABLE \"item\" ADD \"version\" INT");
+		final SqlappJdbcClient versioned = SqlappJdbcSpring.builder(dataSource).schema(table)
+				.register(EntityMapping.of(VersionedItem.class).version("version")).build();
+		transaction.executeWithoutResult(status -> versioned.insert(new VersionedItem(1, "a", 1)));
+		final OptimisticLockingFailureException single = assertThrows(OptimisticLockingFailureException.class,
+				() -> transaction.executeWithoutResult(status -> versioned.update(new VersionedItem(1, "b", 0))));
+		assertInstanceOf(WriteException.class, single.getCause());
+		final OptimisticLockingFailureException tree = assertThrows(OptimisticLockingFailureException.class,
+				() -> transaction.executeWithoutResult(status -> versioned.execute(VersionedItem.class, session -> {
+					session.select(VersionedItem.class);
+					while (session.next(VersionedItem.class)) {
+						session.delete(session.getEntity(VersionedItem.class));
+						template.update("UPDATE \"item\" SET \"version\" = 2");
+					}
+				})));
+		assertInstanceOf(TreeWriteException.class, tree.getCause());
+		assertEquals(List.of("a"), names());
 	}
 
 	@Test

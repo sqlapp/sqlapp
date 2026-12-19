@@ -630,6 +630,9 @@ public final class SqlappJdbcClient {
 			tableOptions.setCreatedAtColumn(c -> false);
 			tableOptions.setUpdatedAtColumn(c -> false);
 			tableOptions.setOptimisticLockColumn(c -> false);
+			tree.setVersionColumn(table -> plan.bindings().stream()
+					.filter(b -> b.table() == table && b.version() != null).map(b -> b.version().column()).findFirst()
+					.orElse(null));
 			final EntitySession entitySession = new EntitySession(this, plan, tree, connection, diagnostics);
 			session = entitySession;
 			tree.setAfterTreeBatchHandler(rows -> entitySession.writeBack());
@@ -667,7 +670,14 @@ public final class SqlappJdbcClient {
 			final TreeWriteResult partial = session == null ? null
 					: new TreeWriteResult(root, session.generated(), session.entityCount(), session.rootCount(),
 							session.updateCount(), session.deleteCount(), execution, outcome, diagnostics);
-			if (e instanceof EntitySession.SessionFailure sessionFailure) {
+			if (e instanceof com.sqlapp.jdbc.sql.OptimisticLockException
+					|| e.getCause() instanceof com.sqlapp.jdbc.sql.OptimisticLockException) {
+				failure = new TreeWriteException(
+						(e instanceof SQLException ? e : e.getCause()).getMessage()
+								+ (outcome == TransactionOutcome.PENDING ? "; the caller must roll back its transaction"
+										: ""),
+						WriteException.Reason.VERSION_CONFLICT, partial, e instanceof SQLException ? e : e.getCause());
+			} else if (e instanceof EntitySession.SessionFailure sessionFailure) {
 				failure = new TreeWriteException(e.getMessage(), sessionFailure.reason, partial,
 						sessionFailure.getCause());
 				for (final Throwable suppressed : e.getSuppressed()) {
@@ -835,6 +845,14 @@ public final class SqlappJdbcClient {
 			failure = e;
 			unconfirmed = committing || owns && rollback(lease, e) == TransactionOutcome.UNKNOWN
 					|| run.sessionStateUnknown;
+		}
+		if (completed != null) {
+			try {
+				run.writeVersions();
+			} catch (final RuntimeException e) {
+				failure = new WriteException("The write completed, but a new version could not be set on its input: "
+						+ e.getMessage(), WriteException.Reason.GENERATED_VALUES, completed, e);
+			}
 		}
 		reportFailure(lease, failure, run.sessionStateUnknown);
 		final Throwable cleanup = endLease(lease, restoreAutoCommit, unconfirmed);

@@ -125,6 +125,8 @@ public final class EntitySession {
 	private final WeakIdentitySet executed = new WeakIdentitySet();
 	private final Set<Row> insertedRows = Collections.newSetFromMap(new IdentityHashMap<>());
 	private final List<Node> pendingWriteBack = new ArrayList<>();
+	/** Updated mutable entities whose version must be incremented. */
+	private final List<Node> pendingVersions = new ArrayList<>();
 	private final Map<Object, Map<String, Object>> generated = new IdentityHashMap<>();
 	private final Set<EntityBinding> selections = Collections.newSetFromMap(new IdentityHashMap<>());
 	private final Map<EntityBinding, Node> current = new IdentityHashMap<>();
@@ -395,6 +397,7 @@ public final class EntitySession {
 					+ " was created in this session and has not been inserted; omit its creation instead of deleting it");
 		}
 		requirePrimaryKey(node, "delete");
+		requireVersion(node, "delete");
 		if (hasCreatedDescendant(node)) {
 			throw invalid("Cannot delete a " + node.binding.type().getSimpleName()
 					+ " after adding children to it or below it in this session");
@@ -423,6 +426,28 @@ public final class EntitySession {
 						+ ": its selected row has no value for the primary-key column " + column.getName());
 			}
 		}
+	}
+
+	private void requireVersion(final Node node, final String operation) {
+		final PropertyBinding version = node.binding.version();
+		if (version == null) {
+			return;
+		}
+		final String column = version.column().getName();
+		final String label = "Cannot " + operation + " a " + node.binding.type().getSimpleName() + ": ";
+		if (!present(node.row, column) || node.row.get(column) == null) {
+			throw invalid(label + "its selected row has no value for the version column " + column);
+		}
+		if (operation.equals("update") && nextVersion(node) == null) {
+			throw invalid(label + "its version has reached the maximum of " + version.javaType().getSimpleName());
+		}
+	}
+
+	/** The version of the row after its update. */
+	private Object nextVersion(final Node node) {
+		final PropertyBinding version = node.binding.version();
+		return version.nextVersion(client.converters().convertObject(node.row.get(version.column().getName()),
+				EntityBinding.boxed(version.javaType())));
 	}
 
 	private static boolean hasCreatedDescendant(final Node node) {
@@ -499,18 +524,28 @@ public final class EntitySession {
 	}
 
 	/**
-	 * Writes generated keys and propagated foreign keys of executed rows back to
+	 * Writes new versions, generated keys and propagated foreign keys of executed rows back to
 	 * mutable entities and records them for the result. Called by the tree executor
 	 * after each root batch.
 	 */
 	void writeBack() {
+		for (final Node node : pendingVersions) {
+			try {
+				node.binding.version().set(node.entity, nextVersion(node));
+			} catch (final RuntimeException e) {
+				throw new SessionFailure(WriteException.Reason.GENERATED_VALUES, "Cannot set the new version of "
+						+ node.binding.type().getSimpleName() + ": " + e.getMessage(), e);
+			}
+		}
+		pendingVersions.clear();
 		for (final Node node : pendingWriteBack) {
 			final Map<String, Object> values = new LinkedHashMap<>();
 			final List<String> fkColumns = foreignKeyColumns(node.binding);
 			for (final PropertyBinding property : node.binding.properties()) {
 				final String column = property.column().getName();
 				final boolean fk = fkColumns.contains(column);
-				if (!property.generated() && !fk) {
+				final boolean newVersion = property.version() && property.get(node.entity) == null;
+				if (!property.generated() && !fk && !newVersion) {
 					continue;
 				}
 				final Object raw = node.row.get(column);
@@ -676,6 +711,7 @@ public final class EntitySession {
 					null);
 		}
 		requirePrimaryKey(node, "update");
+		requireVersion(node, "update");
 		if (node.mark == Mark.NONE) {
 			updateCount++;
 		}
@@ -695,14 +731,16 @@ public final class EntitySession {
 		for (final PropertyBinding property : node.binding.properties()) {
 			final String column = property.column().getName();
 			final Object value = property.get(source);
-			if (property.key() || fkColumns.contains(column)) {
+			if (property.key() || property.version() || fkColumns.contains(column)) {
 				final Object original = node.row.get(column);
 				final Object converted = original == null ? null
 						: client.converters().convertObject(original, EntityBinding.boxed(property.javaType()));
 				if (!Objects.equals(converted, value)) {
 					throw invalid(
 							node.binding.type().getSimpleName() + "." + property.name() + " changed from " + converted
-									+ " to " + value + "; " + (property.key() ? "primary-key" : "parent relationship")
+									+ " to " + value + "; "
+									+ (property.key() ? "primary-key"
+											: property.version() ? "version" : "parent relationship")
 									+ " columns cannot be updated through the session");
 				}
 				continue;
@@ -778,6 +816,9 @@ public final class EntitySession {
 			final Map<String, Object> values = node.replacement != null ? node.replacement : capture(node, node.entity);
 			values.forEach(node.row::put);
 			node.row.update();
+			if (node.binding.version() != null && !node.binding.isRecord()) {
+				pendingVersions.add(node);
+			}
 		}
 		case DELETE -> node.row.delete();
 		case NONE -> {
@@ -815,7 +856,7 @@ public final class EntitySession {
 				checkForeignKey(node, relationship, fkIndex, property, value);
 				continue;
 			}
-			node.row.put(column, value);
+			node.row.put(column, value == null && property.version() ? property.initialVersion() : value);
 		}
 		node.row.insert();
 	}

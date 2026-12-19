@@ -528,7 +528,67 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		}
 	}
 
+	private Function<Table, Column> versionColumn = table -> null;
+
+	/**
+	 * Enables optimistic locking for the tables that have a version column. An
+	 * UPDATE or DELETE of a row then matches the primary key and the version that
+	 * the row holds, and an UPDATE increments the version. When such a statement
+	 * matches no row, the execution fails with {@link OptimisticLockException}; it
+	 * also fails when the driver does not report the count. The version in the row
+	 * is not changed. Rows marked with {@link Row#merge()} are not supported for
+	 * these tables. Set this before execution.
+	 *
+	 * @param versionColumn returns the integer version column of a table, or null
+	 */
+	public void setVersionColumn(final Function<Table, Column> versionColumn) {
+		this.versionColumn = java.util.Objects.requireNonNull(versionColumn, "versionColumn");
+	}
+
+	private boolean isVersionChecked(final Table table, final SqlType sqlType) {
+		return (sqlType == SqlType.UPDATE || sqlType == SqlType.DELETE) && versionColumn.apply(table) != null;
+	}
+
 	private void initialize(final TableRelation tableRelation, final SqlType sqlType) {
+		if (!isVersionChecked(tableRelation.getTable(), sqlType)) {
+			createStatementHolders(tableRelation, sqlType);
+			return;
+		}
+		// Only these statements check the version; an INSERT writes the row's value.
+		final String name = versionColumn.apply(tableRelation.getTable()).getName();
+		final TableOptions options = getTableOptions();
+		final var lockColumn = options.getOptimisticLockColumn();
+		final boolean strict = options.isStrictOptimisticLock();
+		options.setOptimisticLockColumn((Column column) -> name.equals(column.getName()));
+		options.setStrictOptimisticLock(true);
+		try {
+			createStatementHolders(tableRelation, sqlType);
+		} finally {
+			options.setOptimisticLockColumn(lockColumn);
+			options.setStrictOptimisticLock(strict);
+		}
+	}
+
+	private static void checkVersions(final Table table, final SqlType sqlType, final List<Row> rows,
+			final int[] counts) throws SQLException {
+		final List<Row> conflicts = CommonUtils.list();
+		for (int i = 0; i < rows.size(); i++) {
+			if (i >= counts.length || counts[i] < 0) {
+				throw new SQLException("The driver did not report how many rows an optimistic-lock " + sqlType + " of "
+						+ table.getName() + " affected, so a conflict cannot be detected");
+			}
+			if (counts[i] == 0) {
+				conflicts.add(rows.get(i));
+			}
+		}
+		if (!conflicts.isEmpty()) {
+			throw new OptimisticLockException("Optimistic lock conflict: " + sqlType + " of " + table.getName()
+					+ " did not match " + conflicts.size() + " of " + rows.size()
+					+ " row(s); another transaction changed or deleted them", conflicts);
+		}
+	}
+
+	private void createStatementHolders(final TableRelation tableRelation, final SqlType sqlType) {
 		StatementHolder statementHolder = tableRelation.getStatementHolder(sqlType);
 		if (statementHolder == null) {
 			List<SqlNode> sqlNodes = sqlFactoryRegistry.createSqlNodes(tableRelation.getTable(), sqlType);
@@ -1115,6 +1175,9 @@ public class JdbcTreeDataSession implements AutoCloseable {
 			if (Arrays.stream(result).anyMatch(count -> count == java.sql.Statement.EXECUTE_FAILED)) {
 				throw new SQLException("JDBC reported a failed batch entry for table " + table.getName());
 			}
+			if (isVersionChecked(table, sqlType)) {
+				checkVersions(table, sqlType, rows, result);
+			}
 			final List<GeneratedKeyInfo> keys;
 			final List<Object> capturedKeys;
 			if (captureGeneratedKeys) {
@@ -1322,6 +1385,10 @@ public class JdbcTreeDataSession implements AutoCloseable {
 	}
 
 	private void handleMerge(final TableRelation tableRelation, List<Row> rows) throws SQLException {
+		if (!rows.isEmpty() && versionColumn.apply(tableRelation.getTable()) != null) {
+			throw new SQLException("Rows of " + tableRelation.getTable().getName()
+					+ " cannot be merged: the table has a version column for optimistic locking");
+		}
 		int[] ret = handleStatement(tableRelation, rows, SqlType.UPDATE);
 		List<Row> targetRows = CommonUtils.list();
 		for (int i = 0; i < ret.length; i++) {

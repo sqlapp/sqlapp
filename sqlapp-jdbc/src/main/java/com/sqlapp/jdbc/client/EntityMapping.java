@@ -32,7 +32,7 @@ import java.util.Set;
  * Programmatic persistence mapping of a Java type to a registered Schema table.
  * <p>
  * Annotations ({@link DbTable}, {@link DbColumn}, {@link DbId},
- * {@link DbGenerated}, {@link DbTransient}) and this builder compile to the
+ * {@link DbGenerated}, {@link DbVersion}, {@link DbTransient}) and this builder compile to the
  * same binding and validation. Settings made here override the annotations of
  * the type. The Schema table, its columns and primary key stay authoritative.
  * </p>
@@ -54,6 +54,7 @@ public final class EntityMapping<T> {
 	private final Set<String> ids = new LinkedHashSet<>();
 	private final Set<String> generated = new LinkedHashSet<>();
 	private final Set<String> excluded = new LinkedHashSet<>();
+	private String version;
 	private final Map<String, String> children = new LinkedHashMap<>();
 	private final Map<Class<?>, String> childTypes = new LinkedHashMap<>();
 
@@ -105,6 +106,12 @@ public final class EntityMapping<T> {
 		return this;
 	}
 
+	/** Declares the version property for optimistic locking, like {@link DbVersion}. */
+	public EntityMapping<T> version(final String property) {
+		this.version = requireName(property, "property");
+		return this;
+	}
+
 	/** Excludes properties from the mapping. */
 	public EntityMapping<T> exclude(final String... properties) {
 		excluded.addAll(names(properties));
@@ -146,7 +153,8 @@ public final class EntityMapping<T> {
 		final Map<String, String> childNames = new LinkedHashMap<>();
 		childTypes.forEach((child, foreignKey) -> childNames.put(child.getName(), foreignKey));
 		return java.util.Arrays
-				.asList(type.getName(), table, schema, catalog, columns, ids, generated, excluded, children, childNames)
+				.asList(type.getName(), table, schema, catalog, columns, ids, generated, excluded, children, childNames,
+						version)
 				.toString();
 	}
 
@@ -184,6 +192,10 @@ public final class EntityMapping<T> {
 
 	Set<String> generated() {
 		return Collections.unmodifiableSet(generated);
+	}
+
+	String version() {
+		return version;
 	}
 
 	Set<String> excluded() {

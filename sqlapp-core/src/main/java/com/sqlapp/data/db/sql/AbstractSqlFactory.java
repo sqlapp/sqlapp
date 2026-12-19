@@ -474,6 +474,9 @@ public abstract class AbstractSqlFactory<T, S extends AbstractSqlBuilder<?>> imp
 	 * @param column Column
 	 */
 	protected String getOptimisticLockColumnCondition(final Column column) {
+		if (this.getTableOptions().isStrictOptimisticLock()) {
+			return getValueDefinitionSimple(column);
+		}
 		if (column.getDataType().isNumeric()) {
 			final StringBuilder builder = new StringBuilder();
 			final String value = getValueDefinitionSimple(column);

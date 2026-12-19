@@ -132,6 +132,15 @@ final class EntityWriter {
 		int inputCount;
 		/** A session setting changed by the client could not be restored. */
 		boolean sessionStateUnknown;
+		private final List<VersionUpdate> versions = new ArrayList<>();
+
+		/**
+		 * Sets the new versions on mutable inputs. They are set only after the whole
+		 * write succeeded, so that a failed one leaves the versions that were read.
+		 */
+		void writeVersions() {
+			versions.forEach(v -> v.property().set(v.input(), v.value()));
+		}
 
 		Run(final WriteOperation operation, final EntityBinding binding) {
 			this.operation = operation;
@@ -160,6 +169,10 @@ final class EntityWriter {
 		}
 	}
 
+	/** A version to set on an input once the write has succeeded. */
+	private record VersionUpdate(PropertyBinding property, Object input, Object value) {
+	}
+
 	private static WriteFailure invalid(final String message) {
 		return new WriteFailure(WriteException.Reason.INVALID_INPUT, message, null);
 	}
@@ -181,6 +194,11 @@ final class EntityWriter {
 		for (final String property : options.getMatchKey()) {
 			requireProperty(binding, property, "matchKey");
 		}
+		if (binding.version() != null && (options.getUseDatabaseDefault().contains(binding.version().name())
+				|| options.getDefaultWhenNull().contains(binding.version().name()))) {
+			throw invalid("Version property " + binding.version().name()
+					+ " is always inserted; leave it null to start at 0");
+		}
 		if (operation != WriteOperation.INSERT && (!options.getUseDatabaseDefault().isEmpty()
 				|| !options.getDefaultWhenNull().isEmpty() || options.isPreserveGeneratedValues())) {
 			throw invalid("useDatabaseDefault, defaultWhenNull and preserveGeneratedValues apply to insert only");
@@ -194,6 +212,10 @@ final class EntityWriter {
 			}
 			for (final String property : updateProperties) {
 				final PropertyBinding binding2 = requireProperty(binding, property, "updateColumns");
+				if (binding2.version()) {
+					throw invalid("updateColumns checks and increments version property " + property
+							+ " by itself; do not name it");
+				}
 				if (binding2.key()) {
 					throw invalid("updateColumns cannot change primary-key property " + property);
 				}
@@ -270,6 +292,7 @@ final class EntityWriter {
 		}
 		final List<Map<String, Object>> preallocated = preallocateSequences(run, connection, dialect, binding, inputs,
 				shapes);
+		final List<Map<String, Object>> versions = versions(run, binding, inputs);
 		final Batch<T> batch = new Batch<>(run, connection, dialect, batchSize);
 		Plan previous = null;
 		try {
@@ -284,7 +307,10 @@ final class EntityWriter {
 				final Row row = plan.projection().newRow();
 				for (final PropertyBinding property : plan.written()) {
 					final String col = property.column().getName();
-					final Object value = allocated.containsKey(col) ? allocated.get(col) : property.get(input);
+					final Object value = allocated.containsKey(col) ? allocated.get(col)
+							: run.operation == WriteOperation.INSERT && versions.get(i).containsKey(col)
+									? versions.get(i).get(col)
+									: property.get(input);
 					row.put(col, value);
 				}
 				final SqlParameterCollection parameters = plan.node().eval(row);
@@ -294,7 +320,7 @@ final class EntityWriter {
 								: !plan.generatedToRead().isEmpty() ? WriteStrategy.JDBC_BATCH_WITH_GENERATED_KEYS
 										: dynamic ? WriteStrategy.DYNAMIC_SHAPE_BATCH : WriteStrategy.JDBC_BATCH;
 				run.strategies.add(strategy);
-				batch.add(i, input, plan, parameters, allocated, single || perRowKeys, options);
+				batch.add(i, input, plan, parameters, combineGenerated(allocated, versions.get(i)), single || perRowKeys, options);
 			}
 			batch.flush(options);
 		} catch (final SQLException | RuntimeException | Error e) {
@@ -306,6 +332,42 @@ final class EntityWriter {
 			throw e;
 		}
 		batch.close();
+	}
+
+	/**
+	 * The version column value that each input has after the write; empty when the
+	 * write does not change the input's version. Nothing is executed before every
+	 * version is valid.
+	 */
+	private static <T> List<Map<String, Object>> versions(final Run<T> run, final EntityBinding binding,
+			final List<T> inputs) {
+		final PropertyBinding version = binding.version();
+		if (version == null) {
+			return java.util.Collections.nCopies(inputs.size(), Map.of());
+		}
+		final List<Map<String, Object>> list = new ArrayList<>(inputs.size());
+		for (int i = 0; i < inputs.size(); i++) {
+			final Object current = version.get(inputs.get(i));
+			if (run.operation == WriteOperation.INSERT) {
+				list.add(current == null ? Map.of(version.column().getName(), version.initialVersion()) : Map.of());
+				continue;
+			}
+			if (current == null) {
+				throw invalid("Input " + i + " has a null version property " + version.name()
+						+ "; read the row before changing it");
+			}
+			if (run.operation == WriteOperation.DELETE) {
+				list.add(Map.of());
+				continue;
+			}
+			final Object next = version.nextVersion(current);
+			if (next == null) {
+				throw invalid("Version property " + version.name() + " of input " + i + " has reached the maximum of "
+						+ version.javaType().getSimpleName());
+			}
+			list.add(Map.of(version.column().getName(), next));
+		}
+		return list;
 	}
 
 	private static List<PropertyBinding> keyProperties(final Run<?> run, final EntityBinding binding,
@@ -324,6 +386,10 @@ final class EntityWriter {
 			return binding.keys();
 		case MERGE:
 		default:
+			if (binding.version() != null) {
+				throw unsupported("merge cannot check version property " + binding.version().name() + " of "
+						+ binding.type().getName() + "; use insert and update");
+			}
 			final NativeUpsertStrategy upsert = dialect.getNativeUpsertStrategy();
 			if (upsert == null) {
 				throw unsupported(dialect + " has no verified native UPSERT; merge is refused rather than emulated"
@@ -508,7 +574,7 @@ final class EntityWriter {
 						+ "; use updateColumns(...)");
 			}
 			for (final PropertyBinding property : binding.properties()) {
-				if (property.key()) {
+				if (property.key() || property.version()) {
 					written.add(property);
 				} else if (updateProperties != null ? updateProperties.contains(property.name())
 						: property.writable() && !property.generated()) {
@@ -520,7 +586,12 @@ final class EntityWriter {
 			}
 			return new Shape(written, List.of(), List.of());
 		case DELETE:
-			return new Shape(keyProperties, List.of(), List.of());
+			if (binding.version() == null) {
+				return new Shape(keyProperties, List.of(), List.of());
+			}
+			written.addAll(keyProperties);
+			written.add(binding.version());
+			return new Shape(written, List.of(), List.of());
 		case MERGE:
 		default:
 			for (final PropertyBinding property : binding.properties()) {
@@ -585,7 +656,12 @@ final class EntityWriter {
 		final var tableOptions = registry.getTableOptions();
 		tableOptions.setCreatedAtColumn(c -> false);
 		tableOptions.setUpdatedAtColumn(c -> false);
-		tableOptions.setOptimisticLockColumn(c -> false);
+		final String versionColumn = binding.version() != null
+				&& (operation == WriteOperation.UPDATE || operation == WriteOperation.DELETE)
+						? binding.version().column().getName()
+						: null;
+		tableOptions.setOptimisticLockColumn((Column c) -> c.getName().equals(versionColumn));
+		tableOptions.setStrictOptimisticLock(true);
 		tableOptions.setAutoIncrementColumn(c -> false);
 		final ColumnSelectionStrategy strategy = primary ? ColumnSelectionStrategy.PRIMARY_KEY
 				: ColumnSelectionStrategy.UNIQUE_KEY;
@@ -801,7 +877,8 @@ final class EntityWriter {
 				}
 				final Pending<T> item = new Pending<>(ordinal, input, plan, parameters, preallocated);
 				final Map<String, Object> generated = returnsKeys ? readKeys(List.of(item)).get(0) : Map.of();
-				record(ordinal, input, count, combineGenerated(preallocated, generated), options);
+				addEntry(item, count, combineGenerated(preallocated, generated));
+				checkCount(ordinal, count, options);
 				return;
 			}
 			pending.add(new Pending<>(ordinal, input, plan, parameters, preallocated));
@@ -849,7 +926,7 @@ final class EntityWriter {
 						// A driver may go on after a failure, so later counts are valid.
 						continue;
 					}
-					addEntry(rows.get(i).ordinal(), rows.get(i).input(), partial[i], Map.of());
+					addEntry(rows.get(i), partial[i], Map.of());
 				}
 				throw new WriteFailure(WriteException.Reason.EXECUTION_FAILED, "Batch of inputs "
 						+ rows.get(0).ordinal() + ".." + rows.get(rows.size() - 1).ordinal() + " failed;"
@@ -876,19 +953,46 @@ final class EntityWriter {
 			final List<Map<String, Object>> generated = statementReturnsKeys ? readKeys(rows) : null;
 			for (int i = 0; i < rows.size(); i++) {
 				final Pending<T> row = rows.get(i);
-				record(row.ordinal(), row.input(), counts[i],
-						combineGenerated(row.preallocated(), generated == null ? Map.of() : generated.get(i)), options);
+				addEntry(row, counts[i],
+						combineGenerated(row.preallocated(), generated == null ? Map.of() : generated.get(i)));
+			}
+			for (int i = 0; i < rows.size(); i++) {
+				checkCount(rows.get(i).ordinal(), counts[i], options);
 			}
 		}
 
-		private void addEntry(final int ordinal, final T input, final int count, final Map<String, Object> generated) {
-			run.entries.add(new WriteResult.Entry<>(ordinal, input,
-					count == Statement.SUCCESS_NO_INFO ? OptionalLong.empty() : OptionalLong.of(count), generated));
+		private void addEntry(final Pending<T> item, final int count, final Map<String, Object> generated) {
+			final PropertyBinding version = run.binding.version();
+			// An update that matched no row has no new version.
+			final Map<String, Object> values = version != null && checksVersion() && count != 1 ? Map.of() : generated;
+			run.entries.add(new WriteResult.Entry<>(item.ordinal(), item.input(),
+					count == Statement.SUCCESS_NO_INFO ? OptionalLong.empty() : OptionalLong.of(count), values));
+			if (version != null && !run.binding.isRecord() && values.containsKey(version.column().getName())) {
+				run.versions.add(
+						new VersionUpdate(version, item.input(), values.get(version.column().getName())));
+			}
 		}
 
-		private void record(final int ordinal, final T input, final int count, final Map<String, Object> generated,
-				final WriteOptions options) {
-			addEntry(ordinal, input, count, generated);
+		private boolean checksVersion() {
+			return run.binding.version() != null
+					&& (run.operation == WriteOperation.UPDATE || run.operation == WriteOperation.DELETE);
+		}
+
+		private void checkCount(final int ordinal, final int count, final WriteOptions options) {
+			if (checksVersion() && count == 0) {
+				throw new WriteFailure(WriteException.Reason.VERSION_CONFLICT,
+						"Input " + ordinal + " matched no row with its key and version "
+								+ run.binding.version().name()
+								+ "; another transaction changed or deleted the row since it was read",
+						null);
+			}
+			if (checksVersion() && count == Statement.SUCCESS_NO_INFO) {
+				throw new WriteFailure(WriteException.Reason.UNEXPECTED_COUNT,
+						"The driver did not report how many rows input " + ordinal
+								+ " affected, so a version conflict cannot be detected; write inputs one at a time or"
+								+ " configure the driver to return batch counts",
+						null);
+			}
 			final boolean rowCount = run.upsert == null || run.upsert.affectedCountIsRowCount();
 			if (rowCount && count > 1) {
 				throw new WriteFailure(WriteException.Reason.UNEXPECTED_COUNT, "Input " + ordinal + " affected " + count

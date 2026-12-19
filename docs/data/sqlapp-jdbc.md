@@ -313,8 +313,9 @@ including nulls, and matches every primary-key column. It is not a patch, and
 it is refused when some writable table column is not mapped. Use
 `updateColumns(entity, "name")` to write only named properties. `delete(entity)`
 matches the primary key. Null key components fail before any SQL runs.
-Changing a primary key and optimistic locking are not supported; use
-[SQL](#updating-with-sql) for set-based updates and deletes.
+Changing a primary key is not supported. Use [SQL](#updating-with-sql) for
+set-based updates and deletes, and a [version property](#optimistic-locking) to
+detect concurrent changes.
 
 Affected counts are reported per input. Zero is a completed result, not an
 error and not proof that the row is missing: drivers that report changed rather
@@ -322,6 +323,60 @@ than matched rows return zero for an unchanged row. A JDBC `SUCCESS_NO_INFO`
 count stays unknown. More than one row for a key write fails. Set
 `WriteOptions.defaults().expectOne()` to require exactly one known affected row
 per input.
+
+### Optimistic locking
+
+Mark a version property with `@DbVersion`, or with
+`EntityMapping.version("version")`, to detect that another transaction changed or
+deleted a row after you read it:
+
+```java
+public class Product {
+    private Long id;
+    private String name;
+    @DbVersion
+    private Long version;
+    // getters and setters
+}
+
+try {
+    jdbc.update(product);
+} catch (WriteException e) {
+    if (e.getReason() == WriteException.Reason.VERSION_CONFLICT) {
+        // read the row again, then retry or tell the user
+    }
+}
+```
+
+The property is a `long`, `int`, `short` or a wrapper of these and maps an ordinary
+integer column. A column name alone never enables the check.
+
+| Operation | Effect |
+|---|---|
+| `insert` | A null version is inserted as 0; another value is inserted as it is |
+| `update`, `updateColumns` | Match the primary key and the version, and increment the version |
+| `delete` | Matches the primary key and the version |
+| `merge` | Refused, because it cannot check the version |
+
+When no row matches, the write fails with `VERSION_CONFLICT`. One conflict in a batch
+rolls back the whole batch; entries with an affected count of 0 in `getResult()` are
+the conflicts of the JDBC batch that failed. A null version is rejected before any SQL
+runs, so give existing rows a version when you add the column, for example with
+`NOT NULL DEFAULT 0`. The driver must report the count of each input. If it returns
+`SUCCESS_NO_INFO` for a batch, the write fails rather than miss a conflict.
+
+Mutable entities receive the new version after the write succeeded: after the commit
+on a data source client, otherwise after the statements ran. Records keep their
+version; read the new one with `result.generatedValuesOf(record)`. When a transaction
+that you control is rolled back later, the entities keep the new version, so read the
+rows again before you retry.
+
+[Tree sessions](#tree-session) check the version that was read with the row, for
+updates and deletes. Do not change it. Conflicts raise `TreeWriteException` with the
+same reason, and `insertTree` sets the first version like `insert`. Updated entities
+get their new version when their root batch has run, also when a later batch fails.
+SQL that you write yourself must check and increment the version itself. With Spring,
+a conflict becomes an `OptimisticLockingFailureException`.
 
 ### Merge (UPSERT)
 

@@ -346,6 +346,12 @@ public class TableOptions extends AbstractBean implements Serializable {
 	private ColumnPredicate optimisticLockColumn = (c -> c.getName().equalsIgnoreCase("lock_version")
 			|| c.getName().equalsIgnoreCase("version_no"));
 
+	/**
+	 * Whether UPDATE and DELETE match the optimistic lock column with the bound
+	 * value only. By default a null value matches every version.
+	 */
+	private boolean strictOptimisticLock = false;
+
 	public void setOptimisticLockColumn(final ColumnPredicate optimisticLockColumn) {
 		this.optimisticLockColumn = optimisticLockColumn;
 	}

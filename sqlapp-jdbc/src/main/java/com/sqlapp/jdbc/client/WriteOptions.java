@@ -80,7 +80,7 @@ public final class WriteOptions {
 	/**
 	 * Requires exactly one known affected row per input. Zero, more than one or an
 	 * unknown count fails the operation and rolls back an owned transaction. It is
-	 * a count assertion, not optimistic locking.
+	 * a count assertion, not optimistic locking; see {@link DbVersion} for that.
 	 */
 	public WriteOptions expectOne() {
 		return new WriteOptions(batchSize, true, useDatabaseDefault, defaultWhenNull, preserveGeneratedValues, matchKey,

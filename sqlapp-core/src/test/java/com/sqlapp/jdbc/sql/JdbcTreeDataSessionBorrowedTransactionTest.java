@@ -128,6 +128,55 @@ class JdbcTreeDataSessionBorrowedTransactionTest {
 		}
 	}
 
+	@Test
+	void versionColumnsAreCheckedAndIncremented() throws Exception {
+		try (var raw = database()) {
+			try (var statement = raw.createStatement()) {
+				statement.execute("INSERT INTO CHILD_TABLE VALUES(1, 5)");
+				statement.execute("INSERT INTO CHILD_TABLE VALUES(2, 5)");
+			}
+			var table = table(raw);
+			table.getColumns().add(new Column("NAME").setDataType(DataType.VARCHAR).setLength(10));
+			try (var statement = raw.createStatement()) {
+				statement.execute("ALTER TABLE CHILD_TABLE ADD NAME VARCHAR(10)");
+			}
+			try (var session = new JdbcTreeDataSession(raw, table)) {
+				session.setVersionColumn(t -> t.getColumns().get("V"));
+				session.executeInTransaction(active -> {
+					version(active, table, 1, 5).update();
+					version(active, table, 2, 5).delete();
+					version(active, table, 3, 8).insert();
+				});
+				assertEquals(14, sum(raw), "1 incremented to 6, 2 deleted, 3 inserted with 8");
+				for (Integer stale : java.util.Arrays.asList(5, null)) {
+					var conflict = assertThrows(OptimisticLockException.class, () -> session
+							.executeInTransaction(active -> version(active, table, 1, stale).update()));
+					assertEquals(1, conflict.getRows().size());
+				}
+				assertThrows(SQLException.class,
+						() -> session.executeInTransaction(active -> version(active, table, 1, 6).merge()));
+			}
+			raw.rollback();
+		}
+	}
+
+	private static com.sqlapp.data.schemas.Row version(JdbcTreeDataSession session, Table table, int id,
+			Integer version) throws SQLException {
+		var row = session.newRow(table);
+		row.put("ID", id);
+		row.put("V", version);
+		row.put("NAME", "n" + id);
+		return row;
+	}
+
+	private static long sum(Connection connection) throws SQLException {
+		try (var statement = connection.createStatement();
+				var rows = statement.executeQuery("SELECT SUM(V) FROM CHILD_TABLE")) {
+			rows.next();
+			return rows.getLong(1);
+		}
+	}
+
 	/** A checkpoint store that fails if the session ever uses it. */
 	private static com.sqlapp.jdbc.bulk.TransactionalBulkMigrationCheckpointStore untouchedStore() {
 		return (com.sqlapp.jdbc.bulk.TransactionalBulkMigrationCheckpointStore) Proxy.newProxyInstance(

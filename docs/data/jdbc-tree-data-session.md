@@ -395,6 +395,23 @@ the durable outcome cannot be inferred. Earlier confirmed commits remain visible
 On a shared connection, both reports observe the same commits. Separate
 connections still do not provide an atomic distributed transaction.
 
+## Optimistic locking
+
+`setVersionColumn` names the integer version column of each table, or null for a
+table without one:
+
+```java
+session.setVersionColumn(table -> table.getColumns().get("version"));
+```
+
+An UPDATE or DELETE then matches the primary key and the version in the row, and an
+UPDATE increments the version in the database. Set the row to the version that was
+read; the session does not change it. When no row matches, also because the version is
+null, the execution fails with `OptimisticLockException`, whose `getRows()` returns the
+rows that were not written. It also fails when the driver does not report the count.
+An INSERT writes the row's value. Rows marked with `row.merge()` are rejected for these
+tables, and `REPLACE` deletes child rows without a version check.
+
 ## Explicit deletion order
 
 At each root batch, default row operations are resolved from the table operation

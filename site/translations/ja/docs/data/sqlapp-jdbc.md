@@ -284,13 +284,62 @@ nullのプロパティはSQLのNULLを挿入します。代わりに列のデフ
 主キーのすべての列で行を特定します。差分更新ではなく、マッピングしていない書き込み可能な列がある場合は
 拒否します。指定したプロパティだけを書き込むには `updateColumns(entity, "name")` を使います。
 `delete(entity)` は主キーで行を特定します。キーの一部がnullの場合は、SQLを実行する前に失敗します。
-主キーの変更と楽観的ロックはサポートしません。集合に対する更新や削除には
-[SQL](#updating-with-sql)を使ってください。
+主キーの変更はサポートしません。集合に対する更新や削除には[SQL](#updating-with-sql)を、
+同時更新の検出には[バージョンのプロパティ](#optimistic-locking)を使ってください。
 
 影響行数は入力ごとに報告します。0件は正常に完了した結果で、エラーではなく、行が存在しないことの
 証明でもありません。一致した行ではなく変更された行を数えるドライバーは、値が変わらない行に0を返します。
 JDBCの `SUCCESS_NO_INFO` は不明のまま扱います。キーによる書き込みで2行以上に影響した場合は失敗します。
 入力ごとに影響行数がちょうど1行であることを求めるには `WriteOptions.defaults().expectOne()` を設定します。
+
+### 楽観的ロック {#optimistic-locking}
+
+読み取った後に別のトランザクションが行を変更または削除したことを検出するには、バージョンのプロパティに
+`@DbVersion` を付けるか、`EntityMapping.version("version")` で指定します。
+
+```java
+public class Product {
+    private Long id;
+    private String name;
+    @DbVersion
+    private Long version;
+    // getters and setters
+}
+
+try {
+    jdbc.update(product);
+} catch (WriteException e) {
+    if (e.getReason() == WriteException.Reason.VERSION_CONFLICT) {
+        // read the row again, then retry or tell the user
+    }
+}
+```
+
+プロパティの型は `long`、`int`、`short` またはそのラッパーで、通常の整数列に対応させます。
+列名だけで検査が有効になることはありません。
+
+| 操作 | 動作 |
+|---|---|
+| `insert` | nullのバージョンは0として挿入し、それ以外の値はそのまま挿入します |
+| `update`、`updateColumns` | 主キーとバージョンで行を特定し、バージョンを1増やします |
+| `delete` | 主キーとバージョンで行を特定します |
+| `merge` | バージョンを検査できないため拒否します |
+
+一致する行がない場合、書き込みは `VERSION_CONFLICT` で失敗します。バッチで1件でも競合すると、バッチ全体をロールバックします。
+`getResult()` で影響行数が0のエントリが、失敗したJDBCバッチの中で競合した入力です。バージョンがnullの場合はSQLを実行する前に
+拒否するので、列を追加するときは `NOT NULL DEFAULT 0` などで既存の行にもバージョンを設定してください。
+ドライバーは入力ごとの影響行数を返す必要があります。バッチで `SUCCESS_NO_INFO` を返す場合は、競合を見逃さないように失敗させます。
+
+可変エンティティには、書き込みが成功した後で新しいバージョンを設定します。データソースのクライアントではコミットの後、
+それ以外では文の実行後です。レコードのバージョンは変わらないので、新しい値は `result.generatedValuesOf(record)` で
+読み取ります。自分で管理するトランザクションを後でロールバックした場合、エンティティには新しいバージョンが残ります。
+再試行する前に行を読み直してください。
+
+[ツリーセッション](#tree-session)は、更新と削除のときに、行と一緒に読み取ったバージョンを検査します。この値は変更しないでください。
+競合すると、同じ理由の `TreeWriteException` を送出します。`insertTree` は `insert` と同じように最初のバージョンを設定します。
+更新したエンティティには、そのルートのバッチを実行した時点で新しいバージョンを設定し、後のバッチが失敗しても元に戻しません。
+自分で書いたSQLでは、バージョンの検査と加算もSQLに書く必要があります。Springでは、競合は
+`OptimisticLockingFailureException` になります。
 
 ### マージ（UPSERT） {#merge-upsert}
 

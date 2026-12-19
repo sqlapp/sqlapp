@@ -27,12 +27,15 @@ import java.util.function.Supplier;
 import javax.sql.DataSource;
 
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.jdbc.support.SQLErrorCodeSQLExceptionTranslator;
 import org.springframework.jdbc.support.SQLExceptionTranslator;
 import org.springframework.util.function.SingletonSupplier;
 
 import com.sqlapp.jdbc.client.ExceptionTranslator;
+import com.sqlapp.jdbc.client.TreeWriteException;
+import com.sqlapp.jdbc.client.WriteException;
 
 /**
  * Translates client failures caused by a {@link SQLException} into Spring's
@@ -65,6 +68,11 @@ public final class SpringExceptionTranslator implements ExceptionTranslator {
 	public RuntimeException apply(final RuntimeException failure) {
 		if (failure instanceof DataAccessException) {
 			return failure;
+		}
+		if (failure instanceof final WriteException e && e.getReason() == WriteException.Reason.VERSION_CONFLICT
+				|| failure instanceof final TreeWriteException t
+						&& t.getReason() == WriteException.Reason.VERSION_CONFLICT) {
+			return new OptimisticLockingFailureException(failure.getMessage(), failure);
 		}
 		final SQLException sqlException = sqlException(failure);
 		if (sqlException == null) {

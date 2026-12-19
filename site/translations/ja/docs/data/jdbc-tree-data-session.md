@@ -205,6 +205,20 @@ for (var operation : result.operations()) {
 
 `JdbcTreeDataCopySession.execute` は、ソース レポートとターゲット レポートを別々に返します。共有接続では、両方のレポートが同じコミットを観察します。個別の接続では、依然としてアトミックな分散トランザクションが提供されません。
 
+## 楽観的ロック {#optimistic-locking}
+
+`setVersionColumn` で、テーブルごとに整数のバージョン列を指定します。バージョン列がないテーブルではnullを返します。
+
+```java
+session.setVersionColumn(table -> table.getColumns().get("version"));
+```
+
+UPDATEとDELETEは、主キーと行のバージョンで行を特定し、UPDATEはデータベースのバージョンを1増やします。行には読み取ったバージョンを
+設定してください。セッションは行の値を変更しません。バージョンがnullの場合も含めて一致する行がないと、実行は
+`OptimisticLockException` で失敗し、`getRows()` は書き込まれなかった行を返します。ドライバーが影響行数を返さない場合も失敗します。
+INSERTは行の値を書き込みます。これらのテーブルでは `row.merge()` でマークした行を拒否します。`REPLACE` は、
+バージョンを検査せずに子の行を削除します。
+
 ## 明示的な削除順序 {#explicit-deletion-order}
 
 各ルート バッチでは、既定の行操作がテーブル操作モードから解決されます。 `row.delete()` でマークされた行 (または `TableOperationMode.DELETE` に解決された行) は、最も深いテーブルから最初に削除されます。残りの操作は親を最初に実行し、挿入用の生成キーの伝播を保持します。これは、通常の非 CASCADE 外部キーと、削除と挿入の両方を含むバッチを使用した複数のレベルをサポートします。

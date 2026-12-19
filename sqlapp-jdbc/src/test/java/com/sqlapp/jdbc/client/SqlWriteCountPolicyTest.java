@@ -153,6 +153,20 @@ class SqlWriteCountPolicyTest {
 	}
 
 	@Test
+	void anUnknownCountCannotConfirmAVersion() {
+		final SqlappJdbcClient jdbc = SqlappJdbcClient.builder(noInfo(connection)).schema(WriteFixture.orderLine())
+				.register(EntityMapping.of(OrderLine.class).version("qty")).build();
+		final List<OrderLine> lines = List.of(new OrderLine(1, 1, "a", 1), new OrderLine(1, 2, "b", 1));
+		jdbc.batchInsert(lines);
+		final WriteException e = assertThrows(WriteException.class, () -> jdbc.batchUpdate(lines));
+		assertEquals(WriteException.Reason.UNEXPECTED_COUNT, e.getReason());
+		assertTrue(e.getMessage().contains("cannot be detected"), e.getMessage());
+		final OrderLine single = new OrderLine(2, 1, "c", 1);
+		jdbc.insert(single);
+		assertEquals(2, jdbc.update(single).generatedValuesOf(single).get("qty"), "a single count is known");
+	}
+
+	@Test
 	void moreThanOneRowForAKeyWriteFails() {
 		final SqlappJdbcClient jdbc = client(connection);
 		final WriteException e = assertThrows(WriteException.class, () -> jdbc.update(new Loose(1, "c")));

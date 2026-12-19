@@ -467,9 +467,9 @@ UPSERT is exposed as merge and batchMerge for single-object and batch operations
 Merge reuses the selected dialect factory and reports the
 match key and strategy. Unsupported versions fail; no silent SELECT-then-INSERT
 emulation or weaker concurrency guarantee. An explicitly configured non-primary
-match key must resolve to a supported unique constraint. Optimistic locking is
-deferred until version predicates, batch conflict reporting and dialect behavior
-have a common tested contract; ordinary updates do not claim lost-update detection.
+match key must resolve to a supported unique constraint. Optimistic
+locking needs an explicit version property (`@DbVersion`), which merge refuses;
+other updates do not claim lost-update detection.
 
 Every selected merge match-key component must be present and non-null, including
 identity primary keys. A null identity key fails before DML; use insert for a new
