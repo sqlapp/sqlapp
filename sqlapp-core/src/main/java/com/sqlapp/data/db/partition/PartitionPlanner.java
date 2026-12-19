@@ -354,9 +354,10 @@ public class PartitionPlanner {
 		// finished counts
 		int allowed = !pending.isEmpty() && finalizing == 0 ? 0 : Math.max(0, expiry.maxPerRun() - finalizing);
 		int limit = Math.min(allowed, candidates.size());
-		String precondition = upperOnly
-				? "The rows are exchanged into an empty table of the same structure, and the partition is dropped only when it is empty; checked when applied."
-				: "Foreign keys that reference the table allow the detach; the detach takes a SHARE lock on the referencing tables.";
+		String precondition = ddlFactory != null ? ddlFactory.detachPreconditionDescription()
+				: (upperOnly
+						? "The rows are exchanged into an empty table of the same structure, and the partition is dropped only when it is empty; checked when applied."
+						: "Foreign keys that reference the table allow the detach; the detach takes a SHARE lock on the referencing tables.");
 		for (PlannedPartition candidate : candidates.subList(0, limit)) {
 			List<SqlOperation> sql = List.of();
 			if (supported) {
@@ -463,6 +464,9 @@ public class PartitionPlanner {
 				creates.stream().map(PlannedPartition::bound).toList(), limit);
 		if (ddlFactory != null && ddlFactory.upperBoundsOnly()) {
 			return splits(policy, defaultPartition, creates, counts, issues);
+		}
+		if (ddlFactory != null && ddlFactory.nativeDefaultRowMove()) {
+			return nativeDefaultMoves(policy, defaultPartition, creates, counts, issues);
 		}
 		List<PlannedPartition> result = new ArrayList<>();
 		List<Integer> moving = new ArrayList<>();
@@ -584,6 +588,51 @@ public class PartitionPlanner {
 						create.periodStart(), create.sql(), create.transactional(), preconditions,
 						new DefaultRowMove(unbounded.schemaName(), unbounded.name(), 0, rows, maxRows, List.of(),
 								null)));
+			}
+		}
+		return result;
+	}
+
+	/**
+	 * Plans adding RANGE partitions when the database natively moves matching rows
+	 * out of the default partition (such as SAP HANA {@code PARTITION OTHERS}),
+	 * using per-range row counts.
+	 */
+	private static List<PlannedPartition> nativeDefaultMoves(PartitionPolicy policy, ExistingPartition defaultPartition,
+			List<PlannedPartition> creates, List<Long> counts, List<PartitionPlanIssue> issues) {
+		boolean move = policy.movesDefaultRows();
+		long maxRows = move ? policy.defaultPartition().maxRows() : 0;
+		List<PlannedPartition> result = new ArrayList<>();
+		for (int i = 0; i < creates.size(); i++) {
+			PlannedPartition create = creates.get(i);
+			long rows = counts.get(i);
+			List<PartitionPrecondition> preconditions = new ArrayList<>();
+			for (PartitionPrecondition precondition : create.preconditions()) {
+				if (!NO_DEFAULT_ROWS.equals(precondition.description())) {
+					preconditions.add(precondition);
+				}
+			}
+			if (rows == 0) {
+				preconditions.add(PartitionPrecondition.confirmed(NO_DEFAULT_ROWS));
+				result.add(new PlannedPartition(create.schemaName(), create.name(), create.bound(),
+						create.periodStart(), create.sql(), create.transactional(), preconditions));
+			} else if (!move) {
+				issues.add(error(Code.DEFAULT_PARTITION_HAS_ROWS, create.name(), create.periodStart(),
+						"The default partition " + defaultPartition.name() + " has rows of the range of the new partition "
+								+ create.name() + "; set defaultPartition.moveRows in the policy to move them"));
+			} else if (rows > maxRows) {
+				issues.add(error(Code.DEFAULT_ROWS_OVER_LIMIT, create.name(), create.periodStart(),
+						"The default partition " + defaultPartition.name() + " has more than " + maxRows
+								+ " rows of the range of the new partition " + create.name()
+								+ " (defaultPartition.maxRows)"));
+			} else {
+				preconditions.add(PartitionPrecondition.confirmed("The default partition " + defaultPartition.name()
+						+ " has " + rows + " rows of the range of " + create.name() + ", at most " + maxRows
+						+ "; adding the partition moves them."));
+				result.add(new PlannedPartition(create.schemaName(), create.name(), create.bound(),
+						create.periodStart(), create.sql(), create.transactional(), preconditions,
+						new DefaultRowMove(defaultPartition.schemaName(), defaultPartition.name(), 0, rows, maxRows,
+								List.of(), null)));
 			}
 		}
 		return result;

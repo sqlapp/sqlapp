@@ -1108,14 +1108,15 @@ public class JdbcTreeDataSession implements AutoCloseable {
 				return result;
 			}
 			final int rowSize = 1;
+			// The key depends on all rows of the batch, which do not change while binding.
+			final String statementCacheKey = sqlSignature.getStatementCacheKey();
 			PreparedStatement statement = null;
 			for (Row obj : rows) {
-				if (holder.getStatement(sqlSignature, rowSize, obj) == null) {
+				statement = holder.getStatement(statementCacheKey, rowSize, obj);
+				if (statement == null) {
 					statement = holder.createStatement(connection, sqlSignature, rowSize, obj,
 							generatedIdentityRequired && !captureGeneratedKeys, dialect);
 					statement.setFetchSize(fetchSize);
-				} else {
-					statement = holder.getStatement(sqlSignature, rowSize, obj);
 				}
 				statement.addBatch();
 			}

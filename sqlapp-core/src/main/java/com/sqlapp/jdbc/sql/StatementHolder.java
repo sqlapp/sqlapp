@@ -212,7 +212,18 @@ public class StatementHolder implements Closeable {
 	}
 
 	public PreparedStatement getStatement(SqlSignature sqlSignature, int rowSize, Object obj) throws SQLException {
-		final ParameterAndStatementHolder holder = holders.get(sqlSignature.getStatementCacheKey(), rowSize);
+		return getStatement(sqlSignature.getStatementCacheKey(), rowSize, obj);
+	}
+
+	/**
+	 * Binds one entry to the statement cached under a
+	 * {@link SqlSignature#getStatementCacheKey()}. Computing that key reads every
+	 * row of the signature, so a batch loop computes it once and passes it here.
+	 *
+	 * @return the bound statement, or null when none is cached
+	 */
+	PreparedStatement getStatement(String statementCacheKey, int rowSize, Object obj) throws SQLException {
+		final ParameterAndStatementHolder holder = holders.get(statementCacheKey, rowSize);
 		if (holder == null) {
 			return null;
 		}

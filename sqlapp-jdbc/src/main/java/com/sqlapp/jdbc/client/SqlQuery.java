@@ -446,9 +446,9 @@ public final class SqlQuery<T> {
 		if (sqlSource.isResource()) {
 			node = client.resourceNode(sqlSource.resourcePath(), dialect);
 		} else if (sqlSource == source) {
-			node = textNodes.computeIfAbsent(dialect, d -> client.parse(sqlSource.text(), d, sqlSource.identity()));
+			node = textNodes.computeIfAbsent(dialect, d -> client.textNode(sqlSource.text(), d));
 		} else {
-			node = client.parse(sqlSource.text(), dialect, sqlSource.identity());
+			node = client.textNode(sqlSource.text(), dialect);
 		}
 		return EvaluatedSql.evaluate(node, parameters, sqlSource.identity(), dialect);
 	}

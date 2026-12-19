@@ -156,7 +156,7 @@ public final class DefaultPartitionRows {
 					// a split of the partition up to MAXVALUE copies all of its rows
 					sql = ddlFactory.countUnboundedRows(parent, defaultPartition.name(), limit);
 				} else {
-					Table table = ddlFactory.upperBoundsOnly() ? parent
+					Table table = (ddlFactory.upperBoundsOnly() || ddlFactory.nativeDefaultRowMove()) ? parent
 							: new Table(defaultPartition.name()).setSchemaName(defaultPartition.schemaName());
 					sql = ddlFactory.countRows(table, key, bounds, limit);
 				}

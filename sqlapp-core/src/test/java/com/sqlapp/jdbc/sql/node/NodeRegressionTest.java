@@ -118,6 +118,35 @@ class NodeRegressionTest {
 		assertArrayConditions("NOT IN", " AND ");
 	}
 
+	@Test
+	void groupedConditionsKeepParenthesesBalancedWhenRepeated() {
+		final List<Integer> values = IntStream.rangeClosed(1, 2001).boxed().toList();
+		final String marks = String.join(",", java.util.Collections.nCopies(1000, "?"));
+		for (String[] parts : new String[][] { { "(", "id" }, { "((", "id" }, { "AND(", "t.id" }, { "", "UPPER(id)" },
+				{ "(", "UPPER(id)" }, { "(", "\"a(b\"" } }) {
+			final String column = parts[1];
+			final String sql = parts[0] + column + " IN /*ids*/(0) OR x=1" + ")".repeat(parts[0].replace("AND", "").length());
+			final ParametersContext context = new ParametersContext();
+			context.put("ids", values);
+			final String expected = parts[0] + "(" + column + " IN (" + marks + ") OR " + column + " IN (" + marks
+					+ ") OR " + column + " IN (?)) OR x=1" + ")".repeat(parts[0].replace("AND", "").length());
+			assertEquals(compact(expected), compact(SqlParser.getInstance().parse(dialect, sql).eval(context).getSql()));
+		}
+	}
+
+	@Test
+	void groupedLikeConditionsKeepParenthesesBalanced() {
+		final ParametersContext context = new ParametersContext();
+		context.put("names", List.of("a", "b"));
+		context.putOperator("names", SqlComparisonOperator.LIKE);
+		assertEquals(compact("((name LIKE ? OR name LIKE ?) OR x=1)"), compact(
+				SqlParser.getInstance().parse(dialect, "(name IN /*names*/('%') OR x=1)").eval(context).getSql()));
+	}
+
+	private String compact(String sql) {
+		return sql.replaceAll("\\s+", "");
+	}
+
 	private void assertArrayConditions(String operator, String conjunction) {
 		for (int size : new int[] { 1, 999, 1000, 1001, 1999, 2000, 2001, 3000 }) {
 			Node node = SqlParser.getInstance().parse(dialect, "id IN /*ids*/(0)");

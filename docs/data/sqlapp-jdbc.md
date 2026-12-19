@@ -117,6 +117,12 @@ extension or dialect variant is inferred. Parsed resources are cached per client
 and dialect; disable with `cacheSqlResources(false)` during development. Use
 `includeRegistry(...)` to resolve `include` directives.
 
+Inline text passed to `sql(...)` and `countSql(...)` is also parsed once per
+client and dialect. The client keeps the 10,000 most recently used texts; change the
+limit with `sqlTextCacheSize(...)`, where 0 disables the cache. Keep one client
+for the application and pass values with `param(...)`: concatenated values make
+every text different, so each one is parsed again.
+
 ## Counts
 
 `count()` returns the number of rows of the evaluated search as a `long`.

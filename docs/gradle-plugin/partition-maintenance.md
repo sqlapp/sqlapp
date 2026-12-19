@@ -642,9 +642,45 @@ Other keys, several key columns and subpartitions are `UNSUPPORTED_KEY`.
   names partitions and detached tables, and `LOCK TABLES` and `CREATE` on the
   database. Database, table and partition names must be letters, digits, `_`
   and `$`.
-- MariaDB and Aurora MySQL are not enabled.
+- Aurora MySQL is not enabled.
 
 The design is in [partition-mysql.md](../development/partition-mysql.md).
+
+## MariaDB
+
+MariaDB 10.5 and later (verified in Docker on 10.5, 11.4 and 11.8) supports
+planning, creation, detach, archive and drop with the same RANGE / RANGE COLUMNS
+keys and policy file as MySQL. Name the table `database.table`.
+
+- Partition creation uses `ALTER TABLE ... ADD PARTITION (...)` and `MAXVALUE`
+  splits use `ALTER TABLE ... REORGANIZE PARTITION ...` (MariaDB's `ALTER TABLE`
+  grammar does not allow `ALGORITHM=` or `LOCK=` clauses before partition
+  operations).
+- On MariaDB 10.7 and later (`Mariadb10_70`, including 11.4 and 11.8), `DETACH`
+  runs atomically in one statement with
+  `ALTER TABLE db.t CONVERT PARTITION p TO TABLE db.p`. There is no pending
+  detach state, and `FINALIZE` is not offered. Detach requires `PROCESS` (for
+  `INNODB_SYS_TABLES`), `ALTER` and `DROP` on the table, and `CREATE` and
+  `INSERT` on the database.
+- On MariaDB 10.5 and 10.6 (`Mariadb10_50`), `DETACH` uses the 6-step
+  `CREATE TABLE LIKE` + `REMOVE PARTITIONING` + `LOCK TABLES` +
+  `EXCHANGE PARTITION` + `DROP PARTITION` + `UNLOCK TABLES` workflow with
+  `FINALIZE` recovery, matching MySQL.
+- `ARCHIVE` moves a detached table under `LOCK TABLES ... WRITE` with
+  `ALTER TABLE db.p RENAME TO arch.p` (MariaDB rejects `RENAME TABLE` while
+  `LOCK TABLES` is held, error 1192) and preserves its InnoDB `TABLE_ID` in
+  `information_schema.INNODB_SYS_TABLES`. `DROP` runs `DROP TABLE`. Views using
+  the table are detected from `information_schema.VIEWS` and stop both archive
+  and drop.
+- `lockTimeout` sets `lock_wait_timeout` (whole seconds; error 1205 is
+  `LOCK_TIMEOUT`), and `statementTimeout` sets `max_statement_time` (fractional
+  seconds; error 1969 is `STATEMENT_TIMEOUT`) plus the JDBC query timeout. Both
+  session settings are restored afterwards.
+- Database identity uses the Galera cluster UUID (`wsrep_cluster_state_uuid`)
+  when running in a Primary Galera cluster, otherwise
+  `mariadb-server:<hostname>:<port>:<server_id>`.
+
+The design is in [partition-mariadb.md](../development/partition-mariadb.md).
 
 ## SQL Server
 
@@ -702,9 +738,13 @@ policies:
   `SYSDATETIMEOFFSET()`, identifier names are checked against the 128-character
   `sysname` limit, and permissions (`ALTER` on table/scheme/function,
   `CREATE TABLE` / `ALTER` on schema) are checked with `HAS_PERMS_BY_NAME`.
-- Database identity uses `database_guid` + `DB_NAME()` so records survive
-  Always On Availability Group failover. Azure SQL Database and Managed Instance
-  stay disabled until verified.
+- Database identity uses `database_guid` + `DB_NAME()` (falling back to
+  `SERVERPROPERTY('ServerName')` + `DB_NAME()` when `sys.database_recovery_status`
+  is unavailable) so records survive Always On Availability Group failover.
+- Azure SQL Database (`EngineEdition = 5`) and Azure SQL Managed Instance
+  (`EngineEdition = 8`) are enabled as **experimental** (not yet verified
+  against a live Azure service). On Azure SQL Database, only the `PRIMARY`
+  filegroup is supported, so omit `fileGroup` or set it to `PRIMARY`.
 
 The design is in [partition-sqlserver.md](../development/partition-sqlserver.md).
 
@@ -778,16 +818,126 @@ policies:
 - The connection user must own the table's schema or hold `ALTER ANY TABLE`
   (creation), `CREATE ANY TABLE` (detach) and `DROP ANY TABLE` (drop).
 
+## SAP HANA
+
+SAP HANA 2.0 and later supports planning, creating missing RANGE partitions
+(`ALTER TABLE ... ADD PARTITION`), guarding `PARTITION OTHERS` row moves, and
+reporting expired partitions with `retention`. Name the table `SCHEMA.TABLE`.
+
+```yaml
+policies:
+  - id: orders-monthly
+    table: APP.ORDERS
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    retention:
+      months: 24
+```
+
+- Only single-level `RANGE` partitioning on a single `DATE`, `SECONDDATE` or
+  `TIMESTAMP` column of a column table is supported. Row tables, multi-level
+  (subpartitioned) tables, three-level / definition-backed tables, dynamic range
+  partitioning (`OTHERS DYNAMIC THRESHOLD` / `INTERVAL`), multi-column keys and
+  expression keys (`YEAR(col)`, `MONTH(col)`, `HOUR(col)`) are reported as
+  `UNSUPPORTED` / `UNSUPPORTED_KEY`.
+- Each partition carries explicit half-open bounds (`'low' <= VALUES < 'high'`).
+  New partitions are added with
+  `ALTER TABLE schema.table ADD PARTITION 'low' <= VALUES < 'high'`.
+- When a `PARTITION OTHERS` (default partition) exists, SAP HANA natively moves
+  matching rows out of `OTHERS` into the new partition during `ADD PARTITION`.
+  The plan counts rows in each new range with `LIMIT (maxRows + 1)` in one query
+  against `DUMMY`; when rows are present, `defaultPartition.moveRows`, `maxRows`
+  and `allowDefaultRowMove` are required (`DEFAULT_PARTITION_HAS_ROWS`
+  otherwise).
+- SAP HANA DDL auto-commits, so creation runs outside a database transaction.
+- SAP HANA 2.0 has no metadata-only `DETACH` / `EXCHANGE` / `SWITCH` partition
+  operation, so `expiry` (`DETACH`, `ARCHIVE`, `DROP`) is not supported and is
+  reported as `UNSUPPORTED_OPERATION`. Expired partitions are still reported
+  when `retention` is configured.
+- SAP HANA has no server-side named advisory lock; an in-JVM cooperative lock
+  keyed by database identity and `TABLE_OID` is used. `lockTimeout` sets
+  `SET TRANSACTION LOCK WAIT TIMEOUT <ms>` (error codes `131`, `133` and `146`
+  are `LOCK_TIMEOUT`), and `statementTimeout` uses the JDBC query timeout (error
+  codes `139` and `613` are `STATEMENT_TIMEOUT`).
+- Database identity uses `SYSTEM_ID` and `DATABASE_NAME` from `SYS.M_DATABASE`;
+  parent identity uses `TABLES.TABLE_OID`; clock uses `CURRENT_UTCTIMESTAMP`.
+  Identifiers are checked against SAP HANA's 127-character limit, and policies
+  above 1,000 partitions warn (`MANY_PARTITIONS`).
+- The connection user must own the table's schema (`SCHEMAS.SCHEMA_OWNER`) or
+  hold `ALTER` on the table or schema (`EFFECTIVE_PRIVILEGES`).
+
+## IBM Db2
+
+IBM Db2 LUW 11.5 and 12.1 (`Db2_1150` and later) support planning, creation via
+`ADD PARTITION`, detach via `DETACH PARTITION ... INTO ...`, and `DROP`
+retirement (`DROP TABLE`). Name the table `SCHEMA.TABLE`.
+
+```yaml
+policies:
+  - id: events-monthly
+    table: APP.EVENTS
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    nameTemplate: "EVENTS_P{start:yyyyMM}"
+    retention:
+      months: 24
+    expiry:
+      action: DETACH
+      mode: NORMAL
+      maxPerRun: 1
+      drop:
+        after:
+          months: 3
+```
+
+- Only single-column `RANGE` partitioning on `DATE` or `TIMESTAMP` is
+  supported. Composite partitioning, column-organized tables (`TABLEORG='C'`),
+  expression keys, multi-column keys, and tables with a partition in
+  attach-pending state (`STATUS='A'`, awaiting `SET INTEGRITY`) are reported as
+  `UNSUPPORTED` / `UNSUPPORTED_OPERATION`.
+- Existing partitions must use half-open bounds (`STARTING FROM (...) INCLUSIVE`
+  or `MINVALUE`, and `ENDING AT (...) EXCLUSIVE` or `MAXVALUE`). Non-half-open
+  finite bounds are reported as `UNREADABLE_BOUND` rather than guessed.
+- New partitions are added with
+  `ALTER TABLE ... ADD PARTITION ... STARTING FROM (...) INCLUSIVE ENDING AT (...) EXCLUSIVE`,
+  and expired partitions are detached with
+  `ALTER TABLE ... DETACH PARTITION ... INTO ...`. Both run inside a Db2
+  transaction.
+- `expiry` supports `mode: NORMAL` only (`CONCURRENTLY` and `FINALIZE` are not
+  offered; Db2 completes asynchronous partition detach cleanup in the
+  background) and `DROP` retirement (`DROP TABLE`). `ARCHIVE` is not supported
+  because Db2 LUW has no metadata-only cross-schema table rename.
+- Detached standalone tables are tracked by their `(TBSPACEID, TABLEID)` pair
+  in `SYSCAT.TABLES` for `DROP` retirement.
+- Run lock uses `DBMS_LOCK` when executable, falling back to an in-JVM
+  cooperative lock otherwise. `lockTimeout` sets
+  `SET CURRENT LOCK TIMEOUT <seconds>` (restored afterwards; SQLCODE `-911` /
+  `-913` with reason code `68` is `LOCK_TIMEOUT`), and `statementTimeout` uses
+  the JDBC query timeout (SQLCODE `-952` / SQLSTATE `57014` is
+  `STATEMENT_TIMEOUT`).
+- Database identity uses `CURRENT SERVER` (with host and instance names when
+  readable), clock uses `CURRENT TIMESTAMP - CURRENT TIMEZONE` (UTC), and
+  identifiers are checked against Db2's 128-byte UTF-8 limit. Policies above
+  1,000 partitions warn (`MANY_PARTITIONS`).
+- The connection user must hold `SYSADM` / `DBADM`, own the table, or hold
+  `ALTER` / `CONTROL` (creation), `CREATEIN` / `CREATETAB` on the target schema
+  (detach), and `CONTROL` / `DROPIN` (drop).
+
 ## Supported databases and limits
 
 | Item | Support |
 |---|---|
 | Databases | PostgreSQL dialects 10 to 19. Checked on PostgreSQL 10.23, 11.22, 14.22 and 18.4; the detailed apply cases ran on 18.4. `CONCURRENTLY` and `FINALIZE` need PostgreSQL 14 or later. |
 | YugabyteDB | YSQL 15, checked on 2025.2.0.0 and 2026.1.2.0. An apply changes nothing unless `yb_ddl_transaction_block_enabled` is on; archive, drop and moving rows out of the default partition also need table-level locks (`enable_object_locking_for_table_locks`). `CONCURRENTLY` and `FINALIZE` are not offered. On 2025.2 a lock wait ends after about 2 seconds with `XX000` whatever `lockTimeout` is. The cluster is identified by its `universe_uuid`, checked on three nodes. YSQL 11 is not enabled. |
-| Other products built on PostgreSQL | Aurora, AlloyDB (cloud and Omni) and EDB are not enabled: they could not be checked, and AlloyDB Omni cannot be told apart from cloud AlloyDB reliably. CockroachDB is not supported. They are reported as `UNSUPPORTED`. |
+| Other products built on PostgreSQL | Aurora PostgreSQL (14–17), AlloyDB / AlloyDB Omni (15–17) and EDB Postgres Advanced Server (14–18) are enabled as **experimental**, reusing PostgreSQL native declarative partition maintenance without real-server verification (EDB-specific partition extensions are not supported). CockroachDB is not supported and is reported as `UNSUPPORTED`. |
 | MySQL | 8.0 and later, checked on 8.0, 8.4 and 9: creation, detach by exchange, archive and drop. See [MySQL](#mysql). |
+| MariaDB | 10.5 and later, checked in Docker on 10.5, 11.4 and 11.8: creation, native atomic `CONVERT PARTITION ... TO TABLE` detach on 10.7+ (10.5/10.6 uses exchange + drop with `FINALIZE`), `ALTER TABLE ... RENAME TO` archive and drop. See [MariaDB](#mariadb). |
 | SQL Server | 2016 SP1 and later (checked in Docker on 2017, 2019, 2022 and 2025): `RANGE RIGHT` creation (`NEXT USED` + `SPLIT RANGE`), detach (`SWITCH PARTITION` + `MERGE RANGE`), archive and drop. See [SQL Server](#sql-server). |
 | Oracle | 18c (12.2+ dialect model) and later (checked in Docker on 18c XE and Free 23ai/26ai): `RANGE` creation (`ADD` / `SPLIT PARTITION`), detach (`FOR EXCHANGE` + `EXCHANGE PARTITION` + `DROP PARTITION` with `FINALIZE`) and `DROP TABLE ... PURGE` retirement (no `ARCHIVE`). See [Oracle](#oracle). |
+| IBM Db2 | LUW 11.5 and 12.1 (`Db2_1150` and later): transactional `RANGE` creation (`ADD PARTITION`), native `DETACH PARTITION ... INTO ...` and `DROP TABLE` retirement (no `ARCHIVE`). See [IBM Db2](#ibm-db2). |
+| SAP HANA | 2.0 and later: single-column `RANGE` creation (`ADD PARTITION`), `PARTITION OTHERS` row-move guard and `retention` reporting (no `DETACH` / `ARCHIVE` / `DROP`). See [SAP HANA](#sap-hana). |
 | Tables | RANGE partitioning on one `date`, `timestamp` or `timestamp with time zone` column, or on one [expression key](#expression-keys) (PostgreSQL; checked on 10.23, 11.22, 16 and 18.4, and refused by PostgreSQL 15 for the 3-argument form) |
 | Operations | Creating missing partitions of the current and coming periods, moving their rows out of the default partition when allowed (PostgreSQL 11 or later); detaching expired ordinary partitions; finishing a pending detach that sqlapp started; archiving and dropping tables that sqlapp detached |
 | Not done | Creating the partitioned table, splitting partitions, moving rows of expired periods or of no period out of a default partition, archiving or dropping tables detached by hand, restoring an archived table, detaching default, foreign or sub-partitioned partitions |

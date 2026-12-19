@@ -111,6 +111,11 @@ var query = jdbc.sqlResource("employee/search.sql")
 キャッシュされます。開発中は `cacheSqlResources(false)` で無効にできます。`include` 指示の
 解決には `includeRegistry(...)` を使います。
 
+`sql(...)` と `countSql(...)` に渡すテキストも、クライアントとダイアレクトごとに1回だけ解析します。
+クライアントは最近使われた10,000件を保持します。上限は `sqlTextCacheSize(...)` で変更でき、0 を
+指定するとキャッシュを無効にします。クライアントはアプリケーションで1つを使い続け、値は
+`param(...)` で渡してください。値を文字列連結するとテキストが毎回変わり、そのたびに解析します。
+
 ## 件数取得 {#counts}
 
 `count()` は、評価後の検索結果の行数を `long` で返します。DISTINCT、GROUP BY/HAVING、結合、

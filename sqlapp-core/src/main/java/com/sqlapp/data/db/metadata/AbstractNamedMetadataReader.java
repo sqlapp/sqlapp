@@ -60,7 +60,7 @@ public abstract class AbstractNamedMetadataReader<T extends AbstractNamedObject<
 	 * @param context
 	 */
 	protected String getObjectName(ParametersContext context) {
-		return (String) context.get(getNameLabel());
+		return toString(context.get(getNameLabel()));
 	}
 
 	/*

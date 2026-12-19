@@ -157,6 +157,20 @@ public interface PartitionDdlFactory {
 	}
 
 	/**
+	 * Whether adding a RANGE partition natively moves matching rows out of a
+	 * default partition (such as SAP HANA {@code ALTER TABLE ... ADD PARTITION}
+	 * with {@code PARTITION OTHERS}), so rows are counted per bound on the parent
+	 * table via {@link #countRows} and moving them uses {@link #createPartition}
+	 * directly rather than a multi-step {@link #moveDefaultRows} sequence.
+	 *
+	 * @return {@code true} when partition creation natively moves rows from the
+	 *         default partition
+	 */
+	default boolean nativeDefaultRowMove() {
+		return false;
+	}
+
+	/**
 	 * Creates the SQL that makes a new partition out of the partition up to
 	 * {@code MAXVALUE}, for a database with {@link #upperBoundsOnly()}. The rows of
 	 * the unbounded partition are moved by the database.
@@ -228,6 +242,15 @@ public interface PartitionDdlFactory {
 	 */
 	default boolean finishesPendingDetaches() {
 		return supportedOperations().contains(PartitionOperation.DETACH_CONCURRENTLY);
+	}
+
+	/**
+	 * @return human-readable precondition description for a planned detach
+	 */
+	default String detachPreconditionDescription() {
+		return upperBoundsOnly()
+				? "The rows are exchanged into an empty table of the same structure, and the partition is dropped only when it is empty; checked when applied."
+				: "Foreign keys that reference the table allow the detach; the detach takes a SHARE lock on the referencing tables.";
 	}
 
 	/** Detach mode. */

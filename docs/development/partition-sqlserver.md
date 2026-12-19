@@ -135,8 +135,14 @@ policies:
   every edition from 2016 SP1. Docker images exist for 2017 and later only, so
   2016 SP1 is enabled on the documentation and tested from 2017 (open
   question 7).
-- Azure SQL Database and Azure SQL Managed Instance stay disabled until
-  checked, as Aurora.
+- Azure SQL Database (`EngineEdition = 5`) and Azure SQL Managed Instance
+  (`EngineEdition = 8`) are enabled as **experimental** (not yet verified
+  against a live Azure service). Because both report `ProductVersion` `12.x`,
+  `SqlServerPartitionApplySupport.applyProblem` allows `EngineEdition` 5 and 8
+  explicitly while keeping on-premises SQL Server 2014 (`12.x`) rejected.
+  `identify` falls back to `SERVERPROPERTY('ServerName')` + `DB_NAME()` when
+  `sys.database_recovery_status` is unavailable or returns no rows. On Azure
+  SQL Database, only the `PRIMARY` filegroup exists.
 
 ## Implementation places
 

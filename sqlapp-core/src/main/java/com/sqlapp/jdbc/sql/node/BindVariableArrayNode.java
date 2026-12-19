@@ -44,6 +44,44 @@ public class BindVariableArrayNode extends AbstractColumnNode {
 
 	private BindParameter bindParameter = new BindParameter();
 
+	/**
+	 * Text captured in front of the column that opens an outer group, such as the
+	 * parenthesis in <code>(col IN (...) OR ...)</code>. It is written once even when
+	 * the condition is repeated.
+	 */
+	private String groupPrefix = "";
+
+	@Override
+	public void setColumn(final String column) {
+		final int start = groupPrefixLength(column);
+		this.groupPrefix = start == 0 ? "" : column.substring(0, start);
+		super.setColumn(start == 0 ? column : column.substring(start));
+	}
+
+	/** Returns the end of the last parenthesis that the column text leaves open. */
+	private static int groupPrefixLength(final String column) {
+		if (column == null) {
+			return 0;
+		}
+		int closed = 0;
+		char quote = 0;
+		for (int i = column.length() - 1; i >= 0; i--) {
+			final char c = column.charAt(i);
+			if (quote != 0) {
+				if (c == quote) {
+					quote = 0;
+				}
+			} else if (c == '"' || c == '`' || c == '\'') {
+				quote = c;
+			} else if (c == ')') {
+				closed++;
+			} else if (c == '(' && closed-- == 0) {
+				return i + 1;
+			}
+		}
+		return 0;
+	}
+
 	@Override
 	public void setExpression(final String expression) {
 		this.setParameterDefinition(BindVariableNode.parse(bindParameter, expression));
@@ -56,6 +94,7 @@ public class BindVariableArrayNode extends AbstractColumnNode {
 	public boolean eval(final Object context, final SqlParameterCollection sqlParameters) {
 		final Object val = evalExpression(bindParameter.getName(), context);
 		final SqlParameterCollection fragment = new SqlParameterCollection(sqlParameters.getDialect());
+		fragment.addSql(groupPrefix);
 		addValues(fragment, context, val);
 		sqlParameters.addSql(fragment.getSql());
 		fragment.getBindParameters().forEach(holder -> {
