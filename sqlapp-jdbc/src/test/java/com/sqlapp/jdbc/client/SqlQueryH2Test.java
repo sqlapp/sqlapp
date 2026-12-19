@@ -21,6 +21,7 @@ package com.sqlapp.jdbc.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -113,6 +114,18 @@ class SqlQueryH2Test {
 				.list();
 		assertEquals(4, all.size());
 		assertEquals(database.opened.get(), database.closed.get());
+	}
+
+	@Test
+	void listFetchesManyRowsPerRoundTripUnlessSet() {
+		final String sql = "SELECT employee_id FROM employee WHERE employee_id = 1";
+		final RowMapper<Integer> fetchSize = (resultSet, rowNumber) -> resultSet.getStatement().getFetchSize();
+		final int driverDefault = jdbc.sql(sql).query(fetchSize).single();
+		assertNotEquals(SqlappJdbcClient.DEFAULT_FETCH_SIZE, driverDefault);
+		assertEquals(driverDefault, jdbc.sql(sql).query(fetchSize).optional().orElseThrow());
+		assertEquals(List.of(SqlappJdbcClient.DEFAULT_FETCH_SIZE), jdbc.sql(sql).query(fetchSize).list());
+		assertEquals(List.of(7), jdbc.sql(sql).fetchSize(7).query(fetchSize).list());
+		assertEquals(7, jdbc.sql(sql).fetchSize(7).query(fetchSize).single());
 	}
 
 	@Test

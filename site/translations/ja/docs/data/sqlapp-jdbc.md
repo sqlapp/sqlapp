@@ -69,6 +69,10 @@ long count = query.count();
 list、count、streamはそれぞれ別のSQLです。結果の一貫性が必要な場合は、明示的な
 トランザクションとデータベースの分離レベルを使用してください。
 
+`list()` と `stream()` は、1回の往復で500行ずつ取得するようドライバーに指示します。値は
+`fetchSize(rows)` で変更できます。これはドライバーへのヒントで、行数の上限ではありません。
+`optional()` と `single()` は、`fetchSize` を指定しない限りドライバーの既定値を使います。
+
 ## パラメーター {#parameters}
 
 - 参照されるパラメーターはすべて指定する必要があります。`/*if*/` 条件だけで使うものも含みます。
@@ -230,6 +234,11 @@ Long id = employee.getId();
 `result.generatedValuesOf(record)` で値を取得します。生成されるプロパティに値を指定した場合は、
 `WriteOptions.defaults().preserveGeneratedValues()` を設定しない限り拒否します。
 
+失敗やロールバックが起きても、エンティティは元に戻りません。書き戻し済みの生成値は、行が存在しなくても残ります。
+再試行の前に、生成されるプロパティをnullに戻すか、エンティティを作り直してください。ツリーの書き込みでは、
+親の生成キーからコピーされた外部キーもnullに戻します。戻さないと、再試行は拒否されます。
+レコードは変更しないので、そのまま再利用できます。
+
 `Column.setSequenceName` を設定した列も、生成される列として扱います。`insert`、`batchInsert`、ツリーの挿入は、
 INSERTの前にシーケンスから値を取得するので、テーブル側にその列の既定値は要りません。テスト済みのデータベースは、PostgreSQL 17、
 CockroachDB、YugabyteDB、Oracle、SQL Server 2022、Db2、Informix、SAP HANA、H2、HSQLDB、DuckDBです。
@@ -299,6 +308,8 @@ JDBCバッチを入力順に、1つのトランザクションで実行します
 | `builder(dataSource)` | 呼び出しごとに専用の接続で独自のトランザクションを実行します。成功時はコミット、失敗時はロールバックし、結果は `COMMITTED` です |
 | `builder(connection)` | 呼び出し元の接続は自動コミットを無効にしておく必要があります。クライアントはコミットもロールバックもせず、結果は `PENDING` です。失敗した場合は呼び出し元がロールバックします |
 | `SqlappJdbcSpring.builder(dataSource)` | 書き込みは、同じデータソースの有効な読み書き可能なSpringトランザクション内で実行する必要があり、Springがトランザクションを終えるまで `PENDING` です |
+
+自動コミットが無効な接続を返すデータソースでは、読み取りはロールバックで終わるので、読み取りが何かをコミットすることはありません。
 
 失敗すると `WriteException` を送出します。`getReason()` は失敗の理由を、`getResult()` は失敗までに
 実行したエントリとトランザクションの結果を返します。

@@ -92,9 +92,10 @@ public final class SqlStatement {
 	}
 
 	/**
-	 * Driver fetch hint in rows; a hint, not a row limit. Streaming defaults to
-	 * {@value SqlappJdbcClient#DEFAULT_STREAM_FETCH_SIZE}; other reads use the
-	 * driver default unless set.
+	 * Driver fetch hint in rows; a hint, not a row limit. {@link SqlQuery#list()}
+	 * and {@link SqlQuery#stream()} default to
+	 * {@value SqlappJdbcClient#DEFAULT_FETCH_SIZE}; other reads use the driver
+	 * default unless set.
 	 */
 	public SqlStatement fetchSize(final int rows) {
 		if (rows <= 0) {

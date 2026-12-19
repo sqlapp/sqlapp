@@ -84,8 +84,10 @@ import com.sqlapp.jdbc.sql.node.SqlNode;
  */
 public final class SqlappJdbcClient {
 
-	/** Default fetch size for {@link SqlQuery#stream()}. */
-	public static final int DEFAULT_STREAM_FETCH_SIZE = 500;
+	/**
+	 * Default fetch size for {@link SqlQuery#list()} and {@link SqlQuery#stream()}.
+	 */
+	public static final int DEFAULT_FETCH_SIZE = 500;
 
 	/** Default number of parsed inline SQL texts kept by a client. */
 	public static final int DEFAULT_SQL_TEXT_CACHE_SIZE = 10_000;
@@ -188,7 +190,7 @@ public final class SqlappJdbcClient {
 	 */
 	public StreamingProfile streamingProfile() {
 		return withConnection("streamingProfile", lease -> StreamingProfiles.resolve(lease.connection(),
-				DEFAULT_STREAM_FETCH_SIZE, StreamingMode.DEFAULT, null));
+				DEFAULT_FETCH_SIZE, StreamingMode.DEFAULT, null));
 	}
 
 	/**
@@ -789,8 +791,8 @@ public final class SqlappJdbcClient {
 	}
 
 	/**
-	 * Runs a non-streaming operation on one lease and releases it, preserving the
-	 * primary failure.
+	 * Runs a non-streaming read on one lease and releases it, preserving the primary
+	 * failure. Nothing is committed on an owned connection without auto-commit.
 	 */
 	<R> R withConnection(final String sourceIdentity, final LeaseCallback<R> callback) {
 		final ConnectionProvider.ConnectionLease lease;
@@ -808,12 +810,7 @@ public final class SqlappJdbcClient {
 		} catch (final SQLException | RuntimeException e) {
 			failure = translate("JDBC operation failed", e, sourceIdentity);
 		}
-		Throwable cleanup = null;
-		try {
-			lease.release();
-		} catch (final SQLException | RuntimeException e) {
-			cleanup = e;
-		}
+		Throwable cleanup = endRead(lease);
 		if (failure == null && cleanup != null) {
 			failure = translate("Cannot release the connection", cleanup, sourceIdentity);
 			cleanup = null;
@@ -822,6 +819,39 @@ public final class SqlappJdbcClient {
 			throw thrown(failure, cleanup);
 		}
 		return result;
+	}
+
+	/**
+	 * Ends a lease after a read. An owned connection that came without auto-commit
+	 * is rolled back first, like the read scope of a stream, or discarded when its
+	 * transaction cannot be ended. Returns the first cleanup failure, or null.
+	 */
+	private static Throwable endRead(final ConnectionProvider.ConnectionLease lease) {
+		Throwable failure = null;
+		if (lease.ownsTransaction()) {
+			try {
+				final Connection connection = lease.connection();
+				if (!connection.getAutoCommit()) {
+					connection.rollback();
+				}
+			} catch (final SQLException | RuntimeException e) {
+				failure = e;
+			}
+		}
+		try {
+			if (failure == null) {
+				lease.release();
+			} else {
+				lease.discard();
+			}
+		} catch (final SQLException | RuntimeException e) {
+			if (failure == null) {
+				failure = e;
+			} else {
+				failure.addSuppressed(e);
+			}
+		}
+		return failure;
 	}
 
 	static RuntimeException translate(final String message, final Throwable failure, final String sourceIdentity) {

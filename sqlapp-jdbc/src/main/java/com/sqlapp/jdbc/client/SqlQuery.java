@@ -104,10 +104,12 @@ public final class SqlQuery<T> {
 
 	/**
 	 * Reads all rows. Returns an empty list for no rows; JDBC resources are closed
-	 * before returning.
+	 * before returning. The fetch size defaults to
+	 * {@value SqlappJdbcClient#DEFAULT_FETCH_SIZE}, because some driver defaults
+	 * need a round trip for every few rows.
 	 */
 	public List<T> list() {
-		return read((resultSet, mapper) -> {
+		return read(fetchSizeOrDefault(), (resultSet, mapper) -> {
 			final List<T> rows = new ArrayList<>();
 			while (resultSet.next()) {
 				rows.add(mapper.mapRow(resultSet, rows.size()));
@@ -122,7 +124,7 @@ public final class SqlQuery<T> {
 	 * @throws IncorrectResultSizeException when more than one row is returned
 	 */
 	public Optional<T> optional() {
-		return read((resultSet, mapper) -> {
+		return read(fetchSize, (resultSet, mapper) -> {
 			if (!resultSet.next()) {
 				return Optional.empty();
 			}
@@ -136,7 +138,7 @@ public final class SqlQuery<T> {
 	 * @throws IncorrectResultSizeException for zero or more than one row
 	 */
 	public T single() {
-		return read((resultSet, mapper) -> {
+		return read(fetchSize, (resultSet, mapper) -> {
 			if (!resultSet.next()) {
 				throw new IncorrectResultSizeException("exactly 1", 0, source.identity());
 			}
@@ -160,11 +162,17 @@ public final class SqlQuery<T> {
 		R read(ResultSet resultSet, RowMapper<T> mapper) throws SQLException;
 	}
 
-	private <R> R read(final RowsReader<T, R> reader) {
+	private int fetchSizeOrDefault() {
+		return fetchSize != null ? fetchSize : SqlappJdbcClient.DEFAULT_FETCH_SIZE;
+	}
+
+	/** @param rowsPerFetch fetch size, or null for the driver default */
+	private <R> R read(final Integer rowsPerFetch, final RowsReader<T, R> reader) {
 		return client.withConnection(source.identity(), lease -> {
 			final Dialect dialect = client.dialect(lease);
 			try (EvaluatedSql evaluated = evaluate(source, dialect);
-					PreparedStatement statement = evaluated.prepareQuery(lease.connection(), fetchSize, queryTimeout);
+					PreparedStatement statement = evaluated.prepareQuery(lease.connection(), rowsPerFetch,
+							queryTimeout);
 					ResultSet resultSet = statement.executeQuery()) {
 				return reader.read(resultSet, mapper(resultSet));
 			} catch (final IOException e) {
@@ -208,8 +216,7 @@ public final class SqlQuery<T> {
 			final Connection connection = lease.connection();
 			final Dialect dialect = client.dialect(lease);
 			final StreamingProfile profile = StreamingProfiles.resolve(connection,
-					fetchSize != null ? fetchSize : SqlappJdbcClient.DEFAULT_STREAM_FETCH_SIZE, streamingMode,
-					identity);
+					fetchSizeOrDefault(), streamingMode, identity);
 			if (lease.ownsTransaction()) {
 				resources.beginOwnedReadScope();
 			} else if (profile.requiresAutoCommitOff() && connection.getAutoCommit()) {

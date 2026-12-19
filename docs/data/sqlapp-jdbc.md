@@ -73,6 +73,10 @@ Each call evaluates the template once with the parameters frozen by `query(...)`
 List, count and stream are separate statements. Use an explicit transaction and
 database isolation when their results must be consistent.
 
+`list()` and `stream()` ask the driver for 500 rows per round trip; change it with
+`fetchSize(rows)`. This is a driver hint, not a row limit. `optional()` and
+`single()` keep the driver default unless `fetchSize` is set.
+
 ## Parameters
 
 - Every referenced parameter must be supplied, including parameters used only in
@@ -248,6 +252,12 @@ result. Records are never modified: read the values with
 `result.generatedValuesOf(record)`. A supplied value for a generated property
 is rejected unless `WriteOptions.defaults().preserveGeneratedValues()` is set.
 
+A failure or rollback does not restore entities: generated values that were already
+written back stay in them, although the rows do not exist. Before you retry, set the
+generated properties to null, and after a tree write also the foreign keys copied
+from a generated parent key, or create new entities. Otherwise the retry is
+rejected. Records are never modified, so they can be used again as they are.
+
 A column with `Column.setSequenceName` is also generated. `insert`,
 `batchInsert` and tree inserts fetch its values from the sequence before the
 INSERT, so the table needs no default for the column. This is tested on PostgreSQL 17,
@@ -333,6 +343,9 @@ per-input counts and diagnostics.
 | `builder(dataSource)` | Each call runs in its own transaction on a dedicated connection: commit on success, roll back on failure. The result outcome is `COMMITTED` |
 | `builder(connection)` | The caller's connection must have auto-commit disabled. The client never commits or rolls back, and the outcome is `PENDING`; after a failure the caller must roll back |
 | `SqlappJdbcSpring.builder(dataSource)` | Writes must run inside an active read-write Spring transaction of the same data source and stay `PENDING` until Spring ends it |
+
+Reads on a data source whose connections have auto-commit disabled end with a
+rollback, so nothing is committed by a read.
 
 A failure raises `WriteException`. Its `getReason()` says why the write failed
 and its `getResult()` holds the entries executed before the failure and the
