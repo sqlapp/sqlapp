@@ -16,8 +16,10 @@ class SybaseNationalCharTest {
 		final Column column = new Column("C").setDataType(DataType.NCHAR).setLength(5000);
 		final String sql = dialect.createSqlBuilder().addTypeDefinition(column).toString();
 		assertNotEquals("CHAR(5000)", sql);
-		assertEquals(dialect.createSqlBuilder()
-				.addTypeDefinition(new Column("D").setDataType(DataType.NVARCHAR).setLength(5000)).toString(), sql);
+		assertEquals(
+				dialect.createSqlBuilder()
+						.addTypeDefinition(new Column("D").setDataType(DataType.NVARCHAR).setLength(5000)).toString(),
+				sql);
 		column.setLength(10);
 		assertEquals("NCHAR(10)", dialect.createSqlBuilder().addTypeDefinition(column).toString());
 	}

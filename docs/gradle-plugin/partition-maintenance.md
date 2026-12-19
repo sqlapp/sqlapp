@@ -925,6 +925,73 @@ policies:
   `ALTER` / `CONTROL` (creation), `CREATEIN` / `CREATETAB` on the target schema
   (detach), and `CONTROL` / `DROPIN` (drop).
 
+## IBM Informix
+
+IBM Informix (verified in Docker on Informix 14.10) supports planning, creation
+via `ALTER FRAGMENT ON TABLE ... ADD PARTITION`, `REMAINDER` row-move guarding
+(`BEFORE <remainder>`), detach via `ALTER FRAGMENT ON TABLE ... DETACH PARTITION`,
+and `DROP` retirement (`DROP TABLE`) on `FRAGMENT BY EXPRESSION` tables. Name
+the table `owner.table`.
+
+```yaml
+policies:
+  - id: events-monthly
+    table: informix.events
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    nameTemplate: "events_p{start:yyyyMM}"
+    retention:
+      months: 24
+    expiry:
+      action: DETACH
+      mode: NORMAL
+      maxPerRun: 1
+      drop:
+        after:
+          months: 3
+```
+
+- Only `FRAGMENT BY EXPRESSION` tables with single-column half-open range
+  predicates (`col >= low AND col < high`, `col < high`, `col >= low`, plus an
+  optional `REMAINDER` fragment) on a `DATE` or `DATETIME YEAR TO ...` column
+  are supported. `FRAGMENT BY RANGE ... INTERVAL(...)` tables (managed
+  automatically by Informix), `ROUND ROBIN`, `LIST`, typed subtables (`UNDER`),
+  multi-column or non-half-open expressions are reported as `UNSUPPORTED` /
+  `UNREADABLE_BOUND`.
+- New `DATE` bounds use locale-independent `MDY(month, day, year)` literals (so
+  `DBDATE` never changes the boundary); `DATETIME` bounds match the column's
+  `DATETIME YEAR TO ...` qualifier. New fragments inherit the dbspace of the
+  last non-`REMAINDER` fragment.
+- When a `REMAINDER` fragment exists, `ADD PARTITION ... BEFORE <remainder>`
+  natively moves matching rows out of `REMAINDER` into the new fragment. The
+  plan counts rows per new range with `SELECT FIRST (maxRows + 1) 1` against
+  `sysmaster:sysdual`; when rows are present, `defaultPartition.moveRows`,
+  `maxRows` and `allowDefaultRowMove` are required (`DEFAULT_PARTITION_HAS_ROWS`
+  otherwise).
+- Creation, detach and drop run inside an Informix transaction; the connected
+  database must be transaction-logged (`is_logging = 1` in
+  `sysmaster:sysdatabases`).
+- `expiry` supports `mode: NORMAL` only (`CONCURRENTLY` and `FINALIZE` are not
+  offered) and `DROP` retirement (`LOCK TABLE ... IN EXCLUSIVE MODE` +
+  `DROP TABLE`). `ARCHIVE` is not supported because Informix has no
+  metadata-only cross-owner table rename.
+- Detached standalone tables are tracked by `systables.tabid` for `DROP`
+  retirement.
+- Informix has no server-side named advisory lock; an in-JVM cooperative lock
+  keyed by database identity and `tabid` is used. `lockTimeout` sets
+  `SET LOCK MODE TO WAIT <seconds>` (restored to `NOT WAIT` afterwards; ISAM /
+  Informix lock errors such as `-107`, `-143`, `-154` and `-244` are
+  `LOCK_TIMEOUT`), and `statementTimeout` uses the JDBC query timeout (`-213`
+  is `STATEMENT_TIMEOUT`).
+- Database identity uses `DBINFO('dbhostname')`, `DBSERVERNAME` and
+  `DBINFO('dbname')`; clock uses `DBINFO('utc_current')` (UTC epoch seconds);
+  identifiers are checked against Informix's 128-byte UTF-8 limit. Policies
+  above 1,000 partitions warn (`MANY_PARTITIONS`).
+- The connection user must be `informix` / a DBA (`sysusers.usertype = 'D'`),
+  own the table, or hold `ALTER` in `systabauth` (plus `RESOURCE` / `DBA` for
+  detach; `DROP` requires table ownership or DBA).
+
 ## Supported databases and limits
 
 | Item | Support |
@@ -937,6 +1004,7 @@ policies:
 | SQL Server | 2016 SP1 and later (checked in Docker on 2017, 2019, 2022 and 2025): `RANGE RIGHT` creation (`NEXT USED` + `SPLIT RANGE`), detach (`SWITCH PARTITION` + `MERGE RANGE`), archive and drop. See [SQL Server](#sql-server). |
 | Oracle | 18c (12.2+ dialect model) and later (checked in Docker on 18c XE and Free 23ai/26ai): `RANGE` creation (`ADD` / `SPLIT PARTITION`), detach (`FOR EXCHANGE` + `EXCHANGE PARTITION` + `DROP PARTITION` with `FINALIZE`) and `DROP TABLE ... PURGE` retirement (no `ARCHIVE`). See [Oracle](#oracle). |
 | IBM Db2 | LUW 11.5 and 12.1 (`Db2_1150` and later): transactional `RANGE` creation (`ADD PARTITION`), native `DETACH PARTITION ... INTO ...` and `DROP TABLE` retirement (no `ARCHIVE`). See [IBM Db2](#ibm-db2). |
+| IBM Informix | Verified in Docker on Informix 14.10: transactional `FRAGMENT BY EXPRESSION` creation (`ADD PARTITION`, `BEFORE` `REMAINDER` row-move guard), native `DETACH PARTITION` and `DROP TABLE` retirement on transaction-logged databases (no `ARCHIVE`; `RANGE ... INTERVAL` tables are reported as `UNSUPPORTED`). See [IBM Informix](#ibm-informix). |
 | SAP HANA | 2.0 and later: single-column `RANGE` creation (`ADD PARTITION`), `PARTITION OTHERS` row-move guard and `retention` reporting (no `DETACH` / `ARCHIVE` / `DROP`). See [SAP HANA](#sap-hana). |
 | Tables | RANGE partitioning on one `date`, `timestamp` or `timestamp with time zone` column, or on one [expression key](#expression-keys) (PostgreSQL; checked on 10.23, 11.22, 16 and 18.4, and refused by PostgreSQL 15 for the 3-argument form) |
 | Operations | Creating missing partitions of the current and coming periods, moving their rows out of the default partition when allowed (PostgreSQL 11 or later); detaching expired ordinary partitions; finishing a pending detach that sqlapp started; archiving and dropping tables that sqlapp detached |

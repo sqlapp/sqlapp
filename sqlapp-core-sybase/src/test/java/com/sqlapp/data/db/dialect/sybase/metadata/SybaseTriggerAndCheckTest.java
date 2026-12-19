@@ -124,8 +124,20 @@ class SybaseTriggerAndCheckTest {
 	}
 
 	@Test
+	void extractsConditionFromDeclaredCheckSource() {
+		final Map<String, String> sources = new LinkedHashMap<>();
+		sources.put("CHECK  (code <> '')", "code <> ''");
+		sources.put("CONSTRAINT ck_n CHECK  (n > 0)", "n > 0");
+		sources.put("constraint \"a check (b\"\ncheck ((a > 0) OR (b > 0))", "(a > 0) OR (b > 0)");
+		sources.put("CHECK (code <> ')') /* note) */", "code <> ')'");
+		sources.put("CHECK ((n > 0))", "n > 0");
+		sources.put("(a > 0) OR (b > 0)", "(a > 0) OR (b > 0)");
+		sources.forEach((source, expected) -> assertEquals(expected, SybaseSourceText.checkExpression(source)));
+	}
+
+	@Test
 	void rejectsEmptyCheckDefinitions() {
-		for (String source : List.of("", "   ", "()", "( )")) {
+		for (String source : List.of("", "   ", "()", "( )", "CONSTRAINT c CHECK ( )")) {
 			var reader = new SybaseCheckConstraintReader(DialectHolder.defaultDialect) {
 				@Override
 				protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p,

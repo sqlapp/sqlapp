@@ -20,7 +20,6 @@
 package com.sqlapp.data.db.dialect.sybase.metadata;
 
 import static com.sqlapp.util.CommonUtils.tripleKeyMap;
-import static com.sqlapp.util.CommonUtils.unwrap;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -72,8 +71,8 @@ public class SybaseCheckConstraintReader extends CheckConstraintReader {
 		});
 		List<CheckConstraint> list = map.toList();
 		text.forEach((constraint, source) -> {
-			final String expression = unwrap(source.toString(), '(', ')');
-			if (expression == null || expression.isBlank()) {
+			final String expression = SybaseSourceText.checkExpression(source.toString());
+			if (expression.isBlank()) {
 				throw new IllegalStateException("Empty SAP ASE CHECK source: " + constraint.getName());
 			}
 			constraint.setExpression(expression);

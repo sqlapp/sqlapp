@@ -528,6 +528,39 @@ policies:
 - DB 識別子は `CURRENT SERVER`（取得できる場合はホスト名とインスタンス名を含む）、時計は `CURRENT TIMESTAMP - CURRENT TIMEZONE`（UTC）を使い、識別子は Db2 の 128 バイト UTF-8 上限で確認します。1,000 パーティションを超えるポリシーは警告します（`MANY_PARTITIONS`）。
 - 接続ユーザーは `SYSADM` / `DBADM` を持つか、表の所有者であるか、`ALTER` / `CONTROL`（作成）、対象スキーマの `CREATEIN` / `CREATETAB`（切り離し）、`CONTROL` / `DROPIN`（削除）の権限が必要です。
 
+## IBM Informix {#ibm-informix}
+
+IBM Informix（Docker で Informix 14.10 を確認済み）では、`FRAGMENT BY EXPRESSION` 表に対して、計画、`ALTER FRAGMENT ON TABLE ... ADD PARTITION` による作成、`REMAINDER` の行移動ガード（`BEFORE <remainder>`）、`ALTER FRAGMENT ON TABLE ... DETACH PARTITION` による切り離し、および `DROP` による退役（`DROP TABLE`）ができます。表は `owner.table` と書きます。
+
+```yaml
+policies:
+  - id: events-monthly
+    table: informix.events
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    nameTemplate: "events_p{start:yyyyMM}"
+    retention:
+      months: 24
+    expiry:
+      action: DETACH
+      mode: NORMAL
+      maxPerRun: 1
+      drop:
+        after:
+          months: 3
+```
+
+- 対象は `DATE` または `DATETIME YEAR TO ...` の単一列に対する半開区間のレンジ条件（`col >= low AND col < high`、`col < high`、`col >= low`、および任意の `REMAINDER` フラグメント）を持つ `FRAGMENT BY EXPRESSION` 表のみです。`FRAGMENT BY RANGE ... INTERVAL(...)` 表（Informix が自動管理するため）、`ROUND ROBIN`、`LIST`、型付き副表（`UNDER`）、複数列や半開区間でない式は `UNSUPPORTED` / `UNREADABLE_BOUND` として報告します。
+- 新しい `DATE` 境界はロケールに依存しない `MDY(month, day, year)` リテラルを使います（`DBDATE` によって境界が変わらないようにするため）。`DATETIME` 境界は列の `DATETIME YEAR TO ...` 修飾子に合わせます。新しいフラグメントは最後の非 `REMAINDER` フラグメントの dbspace を引き継ぎます。
+- `REMAINDER` フラグメントがある場合、`ADD PARTITION ... BEFORE <remainder>` により該当する行が `REMAINDER` から新しいフラグメントへ自動的に移動します。計画では `sysmaster:sysdual` に対するクエリで各新範囲の行数を `SELECT FIRST (maxRows + 1) 1` で数え、行がある場合は `defaultPartition.moveRows`、`maxRows`、`allowDefaultRowMove` が必要です（指定がない場合は `DEFAULT_PARTITION_HAS_ROWS`）。
+- 作成、切り離し、削除は Informix のトランザクション内で実行します。接続先のデータベースはトランザクションログ有効（`sysmaster:sysdatabases` の `is_logging = 1`）である必要があります。
+- `expiry` は `mode: NORMAL` のみ（`CONCURRENTLY` と `FINALIZE` は提供しません）と `DROP` 退役（`LOCK TABLE ... IN EXCLUSIVE MODE` + `DROP TABLE`）に対応します。Informix にはメタデータのみで所有者をまたぐ表のリネームがないため、`ARCHIVE` には対応しません。
+- 切り離した独立表は `systables.tabid` で追跡し、`DROP` 退役を行います。
+- Informix にはサーバー側の名前付きアドバイザリロックがないため、DB 識別子と `tabid` をキーにした JVM 内の協調ロックを使います。`lockTimeout` は `SET LOCK MODE TO WAIT <seconds>` に設定し（終了後に `NOT WAIT` へ復元、`-107`、`-143`、`-154`、`-244` などのロックエラーは `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います（`-213` は `STATEMENT_TIMEOUT`）。
+- DB 識別子は `DBINFO('dbhostname')`、`DBSERVERNAME`、`DBINFO('dbname')`、時計は `DBINFO('utc_current')`（UTC エポック秒）を使い、識別子は Informix の 128 バイト UTF-8 上限で確認します。1,000 パーティションを超えるポリシーは警告します（`MANY_PARTITIONS`）。
+- 接続ユーザーは `informix` または DBA（`sysusers.usertype = 'D'`）、表の所有者、あるいは `systabauth` の `ALTER` 権限（切り離しには `RESOURCE` / `DBA`、`DROP` には表の所有者または DBA）が必要です。
+
 ## 対応するデータベースと制限 {#supported-databases-and-limits}
 
 | 項目 | 対応 |
@@ -540,6 +573,7 @@ policies:
 | SQL Server | 2016 SP1 以降（Docker で 2017、2019、2022、2025 を確認済み）。`RANGE RIGHT` の作成（`NEXT USED` + `SPLIT RANGE`）、切り離し（`SWITCH PARTITION` + `MERGE RANGE`）、退避、削除。[SQL Server](#sql-server) を参照してください。 |
 | Oracle | 18c（12.2 以降の Dialect モデル）以降（Docker で 18c XE および Free 23ai/26ai を確認済み）。`RANGE` の作成（`ADD` / `SPLIT PARTITION`）、切り離し（`FOR EXCHANGE` + `EXCHANGE PARTITION` + `DROP PARTITION`、`FINALIZE` 対応）、`DROP TABLE ... PURGE` による退役（`ARCHIVE` は非対応）。[Oracle](#oracle) を参照してください。 |
 | IBM Db2 | LUW 11.5 および 12.1（`Db2_1150` 以降）。トランザクション内での `RANGE` 作成（`ADD PARTITION`）、ネイティブの `DETACH PARTITION ... INTO ...`、`DROP TABLE` による退役（`ARCHIVE` は非対応）。[IBM Db2](#ibm-db2) を参照してください。 |
+| IBM Informix | Docker で Informix 14.10 を確認済み。ログ有効 DB におけるトランザクション内での `FRAGMENT BY EXPRESSION` 作成（`ADD PARTITION`、`BEFORE` `REMAINDER` 行移動ガード）、ネイティブの `DETACH PARTITION`、`DROP TABLE` による退役（`ARCHIVE` は非対応、`RANGE ... INTERVAL` 表は `UNSUPPORTED`）。[IBM Informix](#ibm-informix) を参照してください。 |
 | SAP HANA | 2.0 以降。単一列 `RANGE` の作成（`ADD PARTITION`）、`PARTITION OTHERS` の行移動ガード、`retention` による期限切れ報告（`DETACH` / `ARCHIVE` / `DROP` は非対応）。[SAP HANA](#sap-hana) を参照してください。 |
 | 表 | `date`、`timestamp`、`timestamp with time zone` のいずれか 1 列、または[式のキー](#expression-keys) 1 つでの RANGE パーティション分割（PostgreSQL。10.23、11.22、16、18.4 で確認。3 引数の形は PostgreSQL 15 が拒否） |
 | 操作 | 現在の区間とその後の区間で足りないパーティションの作成と、許可されたときのデフォルトパーティションからの行の移動（PostgreSQL 11 以降）、期限切れの通常のパーティションの切り離し、sqlapp が始めた保留中の切り離しの完了、sqlapp が切り離した表の退避と削除 |

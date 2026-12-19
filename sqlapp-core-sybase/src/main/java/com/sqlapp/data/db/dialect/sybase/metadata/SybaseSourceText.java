@@ -86,6 +86,35 @@ public final class SybaseSourceText {
 		return expression;
 	}
 
+	/**
+	 * Extracts the condition from <code>[CONSTRAINT name] CHECK (condition)</code>.
+	 */
+	static String checkExpression(String source) {
+		final var check = Pattern.compile("(?is)^\\s*(?:CONSTRAINT\\b.*?)?\\bCHECK\\b").matcher(mask(source));
+		String expression = check.find() ? source.substring(check.end()) : source;
+		while (true) {
+			final String masked = mask(expression);
+			final int start = masked.length() - masked.stripLeading().length();
+			final int end = closingParenthesis(masked, start);
+			if (end < 0 || !masked.substring(end + 1).isBlank())
+				return expression.strip();
+			expression = expression.substring(start + 1, end);
+		}
+	}
+
+	private static int closingParenthesis(String masked, int start) {
+		if (start >= masked.length() || masked.charAt(start) != '(')
+			return -1;
+		int depth = 0;
+		for (int i = start; i < masked.length(); i++) {
+			if (masked.charAt(i) == '(')
+				depth++;
+			else if (masked.charAt(i) == ')' && --depth == 0)
+				return i;
+		}
+		return -1;
+	}
+
 	static String viewStatement(String source) {
 		final String masked = mask(source);
 		final var create = Pattern.compile("(?is)^\\s*CREATE(?:\\s+OR\\s+REPLACE)?\\s+VIEW\\b").matcher(masked);
