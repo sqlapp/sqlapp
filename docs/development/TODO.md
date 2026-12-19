@@ -272,7 +272,5 @@ Open:
   newly added databases beyond the initial four server dialects.
 - [ ] Evaluate automatic `count()` support for CTEs (`WITH ...`) and returning
   generated values from `merge()` where dialects support it.
-- [ ] Run optimistic locking (`@DbVersion`) on the server databases; it is tested on
-  H2 and HSQLDB.
 - [ ] Deferred features from the specification: Schema-to-Java entity
   generation, and arbitrary multi-parent object graphs.

@@ -20,6 +20,7 @@ import javax.sql.DataSource;
 
 import org.junit.jupiter.api.Test;
 
+import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.db.sql.SqlOperation;
 import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.Catalog;
@@ -49,7 +50,7 @@ interface TransactionAndVersionTests {
 	public static class Product {
 		@DbId
 		public int id;
-		@DbColumn(length = 30)
+		@DbColumn(type = DataType.NVARCHAR, length = 30)
 		public String name;
 		@DbVersion
 		public Long rowVer;
@@ -103,9 +104,12 @@ interface TransactionAndVersionTests {
 		// Resolved before a connection of the pool is taken.
 		final var registry = client.dialect().createSqlFactoryRegistry();
 		try (Connection connection = dataSource().getConnection()) {
-			try (var tables = connection.getMetaData().getTables(null, null, "JC_VER_PART", null)) {
-				if (tables.next()) {
-					return client;
+			// Some servers store unquoted names in lower case.
+			try (var tables = connection.getMetaData().getTables(null, null, "%", new String[] { "TABLE" })) {
+				while (tables.next()) {
+					if ("JC_VER_PART".equalsIgnoreCase(tables.getString("TABLE_NAME"))) {
+						return client;
+					}
 				}
 			}
 			try (Statement statement = connection.createStatement()) {
