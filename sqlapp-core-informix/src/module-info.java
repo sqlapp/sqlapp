@@ -23,6 +23,7 @@ module com.sqlapp.core.informix {
 	requires com.sqlapp.core;
 	exports com.sqlapp.data.db.dialect.informix;
 	exports com.sqlapp.data.db.dialect.informix.bulk;
+	exports com.sqlapp.data.db.dialect.informix.partition;
 //	exports com.sqlapp.data.db.dialect.informix.metadata;
 	exports com.sqlapp.data.db.dialect.informix.resolver;
 	provides com.sqlapp.jdbc.bulk.BulkInsertProvider

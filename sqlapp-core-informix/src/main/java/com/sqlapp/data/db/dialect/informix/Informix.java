@@ -364,4 +364,19 @@ public class Informix extends Dialect {
 			final com.sqlapp.data.db.datatype.DataType dataType) {
 		return com.sqlapp.data.db.dialect.CharacterLengthSupport.BYTES;
 	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionInspector createPartitionInspector() {
+		return new com.sqlapp.data.db.dialect.informix.partition.InformixPartitionInspector();
+	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionDdlFactory createPartitionDdlFactory() {
+		return new com.sqlapp.data.db.dialect.informix.partition.InformixPartitionDdlFactory(this);
+	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
+		return new com.sqlapp.data.db.dialect.informix.partition.InformixPartitionApplySupport();
+	}
 }
