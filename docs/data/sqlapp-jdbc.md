@@ -173,6 +173,32 @@ long fromResource = query.countSqlResource("employee/search-count.sql").count();
 The count result must be exactly one row with one non-null, integral and
 non-negative value within `long` range; anything else fails.
 
+## Updating with SQL
+
+`update()` runs an INSERT, UPDATE, DELETE, MERGE or DDL statement written as a
+template and returns the number of affected rows:
+
+```java
+long closed = jdbc.sql("""
+    UPDATE employee SET status = 'CLOSED'
+    WHERE department_id = /*departmentId*/0
+    """)
+    .param("departmentId", departmentId)
+    .update();
+```
+
+It needs no Schema and no registered types. Parameters, resources and
+`queryTimeout` work as for queries; `mapColumn`, `excludeProperty`, `fetchSize` and
+`streamingMode` are rejected. Any number of rows is a normal result, including zero,
+and a negative value (`Statement.SUCCESS_NO_INFO`) means that the driver does not
+know the number. A failure raises `WriteException`, whose `getResult()` is null.
+
+On a data source client each call commits on its own; see
+[Transactions](#transactions) to combine calls. Statements that the database does
+not allow inside a transaction cannot be run this way. To read rows from a statement
+such as `INSERT ... RETURNING`, use `query(...)` inside a transaction: a query
+alone does not commit reliably.
+
 ## Streaming
 
 ```java
@@ -287,8 +313,8 @@ including nulls, and matches every primary-key column. It is not a patch, and
 it is refused when some writable table column is not mapped. Use
 `updateColumns(entity, "name")` to write only named properties. `delete(entity)`
 matches the primary key. Null key components fail before any SQL runs.
-Changing a primary key and optimistic locking are not supported; use SQL for
-set-based updates and deletes.
+Changing a primary key and optimistic locking are not supported; use
+[SQL](#updating-with-sql) for set-based updates and deletes.
 
 Affected counts are reported per input. Zero is a completed result, not an
 error and not proof that the row is missing: drivers that report changed rather
@@ -344,12 +370,39 @@ per-input counts and diagnostics.
 | `builder(connection)` | The caller's connection must have auto-commit disabled. The client never commits or rolls back, and the outcome is `PENDING`; after a failure the caller must roll back |
 | `SqlappJdbcSpring.builder(dataSource)` | Writes must run inside an active read-write Spring transaction of the same data source and stay `PENDING` until Spring ends it |
 
+To run several operations in one transaction, use `inTransaction`, or
+`useTransaction` when the callback returns nothing:
+
+```java
+long moved = jdbc.inTransaction(tx -> {
+    tx.insert(department);
+    return tx.sql("UPDATE employee SET department_id = /*to*/0 WHERE department_id = /*from*/0")
+        .param("to", department.getId())
+        .param("from", oldDepartmentId)
+        .update();
+});
+```
+
+Use the client that the callback receives. It shares the mappings and caches of
+`jdbc`, and its queries, streams, updates, object writes and tree sessions run on one
+connection. Calls on `jdbc` itself inside the callback still use their own connection
+and transaction. Do not keep the received client or use it on another thread.
+
+- The transaction commits when the callback returns and rolls back when it throws.
+  The callback's exception propagates unchanged. Results of single writes are
+  `PENDING`.
+- After a failed write the transaction is always rolled back. If the callback
+  catches the failure and returns, `inTransaction` raises a `WriteException` with
+  that failure as its cause. A failed read does not have this effect.
+- With `builder(connection)` and Spring, and inside another `inTransaction`, the
+  callback takes part in the current transaction and its owner ends it.
+
 Reads on a data source whose connections have auto-commit disabled end with a
 rollback, so nothing is committed by a read.
 
 A failure raises `WriteException`. Its `getReason()` says why the write failed
-and its `getResult()` holds the entries executed before the failure and the
-transaction outcome.
+and, for an object write, its `getResult()` holds the entries executed before the
+failure and the transaction outcome.
 
 When the client owns the connection and cannot confirm how its transaction
 ended (a failed rollback or commit, outcome `UNKNOWN`), it does not restore
@@ -531,5 +584,5 @@ All failures are unchecked `SqlappJdbcException` subclasses that name the SQL
 source (`text` or `resource:<path>`). JDBC failures keep the `SQLException` as
 the cause. Cleanup failures are suppressed on the primary failure, or thrown by
 `close()` when there is none. Invalid mappings raise `MappingException`, and
-object writes raise `WriteException` and tree writes `TreeWriteException`. `Builder.exceptionTranslator(...)`
+object writes, `update()` and transactions raise `WriteException` and tree writes `TreeWriteException`. `Builder.exceptionTranslator(...)`
 converts failures before they are thrown.

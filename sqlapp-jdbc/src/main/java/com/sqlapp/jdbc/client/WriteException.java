@@ -20,7 +20,8 @@
 package com.sqlapp.jdbc.client;
 
 /**
- * Failure of an object write. The result holds the entries executed before the
+ * Failure of an object write, of {@link SqlStatement#update()} or of ending a
+ * transaction. For an object write the result holds the entries executed before the
  * failure, the strategy and the transaction outcome: rolled back for an owned
  * transaction, pending for a caller- or Spring-managed one, which the caller
  * must roll back.
@@ -68,11 +69,21 @@ public class WriteException extends SqlappJdbcException {
 		this.result = result;
 	}
 
+	/** Failure of a SQL statement, which has no result. */
+	WriteException(final String sourceIdentity, final String message, final Reason reason, final Throwable cause) {
+		super(message, sourceIdentity, cause);
+		this.reason = reason;
+		this.result = null;
+	}
+
 	public Reason getReason() {
 		return reason;
 	}
 
-	/** Partial result; null when the failure happened before planning. */
+	/**
+	 * Partial result; null when the failure happened before planning, and for
+	 * {@link SqlStatement#update()} and transactions.
+	 */
 	public WriteResult<?> getResult() {
 		return result;
 	}

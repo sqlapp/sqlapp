@@ -206,6 +206,20 @@ class IdentityInsertTest {
 	}
 
 	@Test
+	void aTransactionOfTheClientNeedsNoDeclaredSessionState() {
+		client(true).useTransaction(tx -> tx.insert(employee(5L), PRESERVE));
+		assertEquals(List.of(ON, "INSERT explicit", OFF, "commit", "release"), events);
+	}
+
+	@Test
+	void anUnrestoredSettingDiscardsTheConnectionOfATransaction() {
+		failing = OFF::equals;
+		assertThrows(WriteException.class, () -> client(true).useTransaction(
+				tx -> assertThrows(WriteException.class, () -> tx.insert(employee(5L), PRESERVE))));
+		assertEquals(List.of(ON, "INSERT explicit", OFF, "rollback", "abort", "release"), events);
+	}
+
+	@Test
 	void borrowedConnectionNeedsADeclaredSessionState() {
 		autoCommit = false;
 		final WriteException e = assertThrows(WriteException.class, () -> client(false).insert(employee(5L), PRESERVE));

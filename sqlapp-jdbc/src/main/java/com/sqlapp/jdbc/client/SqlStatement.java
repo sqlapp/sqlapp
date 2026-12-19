@@ -106,7 +106,7 @@ public final class SqlStatement {
 		return this;
 	}
 
-	/** JDBC query timeout in seconds. */
+	/** JDBC statement timeout in seconds, for queries and {@link #update()}. */
 	public SqlStatement queryTimeout(final int seconds) {
 		if (seconds < 0) {
 			throw new IllegalArgumentException("queryTimeout must not be negative: " + seconds);
@@ -159,6 +159,26 @@ public final class SqlStatement {
 		}
 		return new SqlQuery<>(client, source, null, snapshot(), fetchSize, queryTimeout, streamingMode, null, mapper,
 				Map.of(), Set.of());
+	}
+
+	/**
+	 * Runs the SQL as an INSERT, UPDATE, DELETE, MERGE or other statement that
+	 * returns no rows. On a data source client it commits on success and rolls back
+	 * on failure; inside {@link SqlappJdbcClient#inTransaction}, on a borrowed
+	 * connection and with Spring it takes part in the current transaction. Any
+	 * number of affected rows is a normal result.
+	 *
+	 * @return affected rows as the driver counts them;
+	 *         {@link java.sql.Statement#SUCCESS_NO_INFO} when it does not know
+	 * @throws WriteException when the statement or its transaction fails
+	 */
+	public long update() {
+		if (!columnMappings.isEmpty() || !excludedProperties.isEmpty() || fetchSize != null
+				|| streamingMode != StreamingMode.DEFAULT) {
+			throw new IllegalStateException(
+					"mapColumn, excludeProperty, fetchSize and streamingMode apply to query(...), not to update()");
+		}
+		return client.update(source, snapshot(), queryTimeout);
 	}
 
 	/**

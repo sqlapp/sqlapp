@@ -166,8 +166,17 @@ final class EvaluatedSql implements AutoCloseable {
 	 */
 	PreparedStatement prepareQuery(final Connection connection, final Integer fetchSize, final Integer queryTimeout)
 			throws SQLException {
-		final PreparedStatement statement = connection.prepareStatement(sql, ResultSet.TYPE_FORWARD_ONLY,
-				ResultSet.CONCUR_READ_ONLY);
+		return bind(connection.prepareStatement(sql, ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY),
+				fetchSize, queryTimeout);
+	}
+
+	/** Prepares a statement that returns no rows and binds parameters. */
+	PreparedStatement prepareUpdate(final Connection connection, final Integer queryTimeout) throws SQLException {
+		return bind(connection.prepareStatement(sql), null, queryTimeout);
+	}
+
+	private PreparedStatement bind(final PreparedStatement statement, final Integer fetchSize,
+			final Integer queryTimeout) throws SQLException {
 		try {
 			if (fetchSize != null) {
 				statement.setFetchSize(fetchSize);

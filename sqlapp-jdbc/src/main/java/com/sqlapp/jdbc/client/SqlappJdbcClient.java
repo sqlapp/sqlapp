@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -35,6 +36,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 import javax.sql.DataSource;
 
@@ -94,26 +98,53 @@ public final class SqlappJdbcClient {
 
 	private final ConnectionProvider connectionProvider;
 	private final Dialect configuredDialect;
-	private volatile Dialect resolvedDialect;
+	private final AtomicReference<Dialect> resolvedDialect;
 	private final ClassLoader resourceClassLoader;
 	private final String resourceRoot;
 	private final boolean cacheSqlResources;
 	private final SqlRegistry includeRegistry;
 	private final Converters converters;
-	private final ConcurrentMap<Class<?>, ResultTypeMetadata> typeMetadata = new ConcurrentHashMap<>();
-	private final ConcurrentMap<ResourceKey, SqlNode> resourceNodes = new ConcurrentHashMap<>();
+	private final ConcurrentMap<Class<?>, ResultTypeMetadata> typeMetadata;
+	private final ConcurrentMap<ResourceKey, SqlNode> resourceNodes;
 	final SqlTextCache textNodes;
 	private final ExceptionTranslator exceptionTranslator;
 	private final Map<Class<?>, EntityBinding> bindings;
-	private final ConcurrentMap<Class<?>, EntityBinding> bindingLookup = new ConcurrentHashMap<>();
-	private final EntityWriter writer = new EntityWriter(this);
+	private final ConcurrentMap<Class<?>, EntityBinding> bindingLookup;
+	private final EntityWriter writer;
 	private final Map<EntityBinding, List<TreePlan.Relationship>> relationships;
-	private final ConcurrentMap<EntityBinding, TreePlan> treePlans = new ConcurrentHashMap<>();
+	private final ConcurrentMap<EntityBinding, TreePlan> treePlans;
 
 	private record ResourceKey(String path, Class<?> dialectClass, Dialect dialect) {
 	}
 
+	/** The client of one transaction; it shares mappings and caches. */
+	private SqlappJdbcClient(final SqlappJdbcClient parent, final TransactionScope scope) {
+		this.connectionProvider = scope;
+		this.configuredDialect = parent.configuredDialect;
+		this.resolvedDialect = parent.resolvedDialect;
+		this.resourceClassLoader = parent.resourceClassLoader;
+		this.resourceRoot = parent.resourceRoot;
+		this.cacheSqlResources = parent.cacheSqlResources;
+		this.includeRegistry = parent.includeRegistry;
+		this.converters = parent.converters;
+		this.typeMetadata = parent.typeMetadata;
+		this.resourceNodes = parent.resourceNodes;
+		this.textNodes = parent.textNodes;
+		this.exceptionTranslator = parent.exceptionTranslator;
+		this.bindings = parent.bindings;
+		this.bindingLookup = parent.bindingLookup;
+		this.writer = parent.writer;
+		this.relationships = parent.relationships;
+		this.treePlans = parent.treePlans;
+	}
+
 	private SqlappJdbcClient(final Builder builder) {
+		this.resolvedDialect = new AtomicReference<>();
+		this.typeMetadata = new ConcurrentHashMap<>();
+		this.resourceNodes = new ConcurrentHashMap<>();
+		this.bindingLookup = new ConcurrentHashMap<>();
+		this.writer = new EntityWriter(this);
+		this.treePlans = new ConcurrentHashMap<>();
 		this.connectionProvider = builder.connectionProvider;
 		this.configuredDialect = builder.dialect;
 		this.resourceClassLoader = builder.resourceClassLoader;
@@ -198,11 +229,183 @@ public final class SqlappJdbcClient {
 	 * acquire a connection on first call.
 	 */
 	public Dialect dialect() {
-		final Dialect dialect = configuredDialect != null ? configuredDialect : resolvedDialect;
+		final Dialect dialect = configuredDialect != null ? configuredDialect : resolvedDialect.get();
 		if (dialect != null) {
 			return dialect;
 		}
 		return withConnection("dialect", this::dialect);
+	}
+
+	// ---- transactions ----------------------------------------------------------
+
+	/**
+	 * Runs several operations in one transaction and returns the callback's value.
+	 * Use the client passed to the callback: it shares the mappings and caches of
+	 * this client and runs everything on one connection. Calls on this client inside
+	 * the callback still use their own connection and transaction.
+	 *
+	 * <pre>{@code
+	 * long moved = jdbc.inTransaction(tx -> {
+	 * 	tx.insert(new Transfer(from, to));
+	 * 	return tx.sql("UPDATE account SET owner = /*to*&#47;'' WHERE owner = /*from*&#47;''")
+	 * 			.param("to", to).param("from", from).update();
+	 * });
+	 * }</pre>
+	 * <p>
+	 * A client with its own connections commits when the callback returns and rolls
+	 * back when it throws; the callback's exception propagates unchanged. When a
+	 * write in the callback has failed, the transaction is rolled back even if the
+	 * callback catches the failure, and a {@link WriteException} is thrown. On a
+	 * borrowed connection, with Spring and inside another {@code inTransaction} the
+	 * callback takes part in the current transaction, which is neither committed nor
+	 * rolled back here. The callback's client must not escape the callback or be used
+	 * on another thread.
+	 * </p>
+	 */
+	public <R> R inTransaction(final Function<? super SqlappJdbcClient, ? extends R> work) {
+		Objects.requireNonNull(work, "work");
+		return transact(true,
+				(lease, scope) -> work.apply(scope == null ? this : new SqlappJdbcClient(this, scope)));
+	}
+
+	/** {@link #inTransaction(Function)} for a callback without a result. */
+	public void useTransaction(final Consumer<? super SqlappJdbcClient> work) {
+		Objects.requireNonNull(work, "work");
+		inTransaction(tx -> {
+			work.accept(tx);
+			return null;
+		});
+	}
+
+	long update(final SqlSource source, final Map<String, Object> parameters, final Integer queryTimeout) {
+		final String identity = source.identity();
+		return transact(false, (lease, scope) -> {
+			final Dialect dialect = dialect(lease);
+			final SqlNode node = source.isResource() ? resourceNode(source.resourcePath(), dialect)
+					: textNode(source.text(), dialect);
+			try (EvaluatedSql evaluated = EvaluatedSql.evaluate(node, parameters, identity, dialect);
+					PreparedStatement statement = evaluated.prepareUpdate(lease.connection(), queryTimeout)) {
+				final int count = statement.executeUpdate();
+				return count >= 0 ? count : largeUpdateCount(statement, count);
+			} catch (final SQLException e) {
+				throw new WriteException(identity,
+						"SQL update failed: " + e.getMessage() + " (SQLState=" + e.getSQLState() + ", errorCode="
+								+ e.getErrorCode() + ")"
+								+ (lease.ownsTransaction() ? "" : "; the transaction must be rolled back"),
+						WriteException.Reason.EXECUTION_FAILED, e);
+			} catch (final IOException e) {
+				throw new SqlappJdbcException("Cannot release evaluated bind resources", identity, e);
+			}
+		});
+	}
+
+	/** Drivers report a count above the int range as unknown. */
+	private static long largeUpdateCount(final PreparedStatement statement, final int unknown) {
+		try {
+			final long count = statement.getLargeUpdateCount();
+			return count >= 0 ? count : unknown;
+		} catch (final SQLException | RuntimeException | AbstractMethodError e) {
+			return unknown;
+		}
+	}
+
+	@FunctionalInterface
+	private interface TransactionWork<R> {
+		/** @param scope the new transaction, or null when an existing one is joined */
+		R apply(ConnectionProvider.ConnectionLease lease, TransactionScope scope);
+	}
+
+	/**
+	 * Runs work in a new transaction of an owned connection, or in the current
+	 * transaction of a borrowed one.
+	 *
+	 * @param callback whether the work is application code, whose failure is thrown
+	 *                 unchanged
+	 */
+	private <R> R transact(final boolean callback, final TransactionWork<? extends R> work) {
+		final ConnectionProvider.ConnectionLease lease;
+		try {
+			lease = connectionProvider.acquireForWrite();
+		} catch (final SQLException | RuntimeException e) {
+			throw exceptionTranslator.apply(e instanceof SqlappJdbcException ? (SqlappJdbcException) e
+					: new WriteException("Cannot acquire a connection for writing: " + e.getMessage(),
+							WriteException.Reason.TRANSACTION_REQUIRED, null, e));
+		}
+		final boolean owns = lease.ownsTransaction();
+		final TransactionScope scope = owns ? new TransactionScope(lease.connection()) : null;
+		boolean restoreAutoCommit = false;
+		boolean unconfirmed = false;
+		boolean working = false;
+		boolean committing = false;
+		Throwable failure = null;
+		R value = null;
+		try {
+			final Connection connection = lease.connection();
+			if (connection.getAutoCommit()) {
+				if (!owns) {
+					throw new WriteException(
+							"Writes on a borrowed connection require auto-commit disabled so the caller controls the"
+									+ " transaction; start a transaction before writing",
+							WriteException.Reason.TRANSACTION_REQUIRED, null, null);
+				}
+				connection.setAutoCommit(false);
+				restoreAutoCommit = true;
+			}
+			working = true;
+			value = work.apply(lease, scope);
+			working = false;
+			if (owns) {
+				if (scope.failure() != null) {
+					throw new WriteException("The transaction is rolled back: a write in it failed, but the callback"
+							+ " caught the failure: " + scope.failure().getMessage(),
+							WriteException.Reason.EXECUTION_FAILED, null, scope.failure());
+				}
+				committing = true;
+				connection.commit();
+			}
+		} catch (final SQLException | RuntimeException e) {
+			if (committing) {
+				unconfirmed = true;
+				failure = new WriteException("Commit failed; the transaction outcome is unknown: " + e.getMessage(),
+						WriteException.Reason.COMMIT_FAILED, null, e);
+			} else {
+				failure = e instanceof SQLException ? new WriteException("Cannot start a transaction: " + e.getMessage(),
+						WriteException.Reason.EXECUTION_FAILED, null, e) : e;
+				unconfirmed = owns && rollback(lease, failure) == TransactionOutcome.UNKNOWN;
+			}
+		} catch (final Error e) {
+			failure = e;
+			unconfirmed = committing || owns && rollback(lease, e) == TransactionOutcome.UNKNOWN;
+		} finally {
+			if (owns) {
+				scope.close();
+			}
+		}
+		reportFailure(lease, failure, false);
+		final Throwable cleanup = endLease(lease, restoreAutoCommit,
+				unconfirmed || owns && scope.isSessionStateUnknown());
+		if (failure != null) {
+			if (callback && working && failure instanceof final RuntimeException e) {
+				withCleanup(e, cleanup);
+				throw e;
+			}
+			throw thrown(failure, cleanup);
+		}
+		if (cleanup != null) {
+			throw exceptionTranslator.apply(new WriteException(
+					"The transaction " + (owns ? "was committed" : "is pending")
+							+ ", but cleaning up the connection failed: " + cleanup,
+					WriteException.Reason.CLEANUP_FAILED, null, cleanup));
+		}
+		return value;
+	}
+
+	/** Tells an enclosing {@link #inTransaction} that a write in it failed. */
+	private static void reportFailure(final ConnectionProvider.ConnectionLease lease, final Throwable failure,
+			final boolean sessionStateUnknown) {
+		if (failure != null && lease instanceof final TransactionScope scope) {
+			scope.writeFailed(failure, sessionStateUnknown);
+		}
 	}
 
 	// ---- object writes ---------------------------------------------------------
@@ -492,6 +695,7 @@ public final class SqlappJdbcClient {
 					.orElse(true);
 			failure = e;
 		}
+		reportFailure(lease, failure, false);
 		final Throwable cleanup = endLease(lease, restoreAutoCommit, unconfirmed);
 		if (failure != null) {
 			throw callbackFailure ? (RuntimeException) withCleanup(failure, cleanup) : thrown(failure, cleanup);
@@ -595,7 +799,8 @@ public final class SqlappJdbcClient {
 				connection.setAutoCommit(false);
 				restoreAutoCommit = true;
 			}
-			writer.execute(run, connection, dialect(lease), inputs, options, updateProperties, owns);
+			writer.execute(run, connection, dialect(lease), inputs, options, updateProperties,
+					owns || lease instanceof TransactionScope);
 			if (owns) {
 				committing = true;
 				connection.commit();
@@ -631,6 +836,7 @@ public final class SqlappJdbcClient {
 			unconfirmed = committing || owns && rollback(lease, e) == TransactionOutcome.UNKNOWN
 					|| run.sessionStateUnknown;
 		}
+		reportFailure(lease, failure, run.sessionStateUnknown);
 		final Throwable cleanup = endLease(lease, restoreAutoCommit, unconfirmed);
 		if (failure != null) {
 			throw thrown(failure, cleanup);
@@ -731,14 +937,14 @@ public final class SqlappJdbcClient {
 		if (configuredDialect != null) {
 			return configuredDialect;
 		}
-		Dialect dialect = resolvedDialect;
+		Dialect dialect = resolvedDialect.get();
 		if (dialect == null) {
 			dialect = DialectResolver.getInstance().getDialect(lease.connection());
 			if (dialect == null) {
 				throw new SqlappJdbcException("Cannot resolve a sqlapp dialect for the connection;"
 						+ " add the dialect module to the class path or configure Builder.dialect(...)");
 			}
-			resolvedDialect = dialect;
+			resolvedDialect.set(dialect);
 		}
 		return dialect;
 	}

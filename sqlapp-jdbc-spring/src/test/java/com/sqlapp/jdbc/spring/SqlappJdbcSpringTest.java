@@ -124,6 +124,27 @@ class SqlappJdbcSpringTest {
 	}
 
 	@Test
+	void sqlUpdatesAndCallbacksJoinTheSpringTransaction() {
+		final String rename = "UPDATE \"item\" SET \"name\" = /*name*/'x'";
+		final WriteException e = assertThrows(WriteException.class,
+				() -> jdbc.sql(rename).param("name", "b").update());
+		assertEquals(WriteException.Reason.TRANSACTION_REQUIRED, e.getReason());
+		assertThrows(WriteException.class, () -> jdbc.useTransaction(tx -> tx.insert(new Item(1, "a"))));
+		transaction.executeWithoutResult(status -> jdbc.useTransaction(tx -> {
+			tx.insert(new Item(1, "a"));
+			assertEquals(1, tx.sql(rename).param("name", "b").update());
+		}));
+		assertEquals(List.of("b"), names());
+		transaction.executeWithoutResult(status -> {
+			jdbc.useTransaction(tx -> tx.sql(rename).param("name", "c").update());
+			status.setRollbackOnly();
+		});
+		assertEquals(List.of("b"), names(), "Spring ends the transaction");
+		assertThrows(DuplicateKeyException.class, () -> transaction.executeWithoutResult(
+				status -> jdbc.sql("INSERT INTO \"item\" VALUES (1, 'again')").update()));
+	}
+
+	@Test
 	void springRollbackRulesApply() {
 		assertThrows(IllegalStateException.class, () -> transaction.executeWithoutResult(status -> {
 			jdbc.insert(new Item(1, "a"));

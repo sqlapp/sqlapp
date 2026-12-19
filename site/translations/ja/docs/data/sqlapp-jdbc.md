@@ -161,6 +161,29 @@ long fromResource = query.countSqlResource("employee/search-count.sql").count();
 
 件数の結果は、ちょうど1行・1列で、NULLでない整数の非負値かつ `long` の範囲内でなければ失敗します。
 
+## SQLによる更新 {#updating-with-sql}
+
+`update()` は、テンプレートとして書いたINSERT、UPDATE、DELETE、MERGE、DDLを実行し、影響行数を返します。
+
+```java
+long closed = jdbc.sql("""
+    UPDATE employee SET status = 'CLOSED'
+    WHERE department_id = /*departmentId*/0
+    """)
+    .param("departmentId", departmentId)
+    .update();
+```
+
+Schemaも型の登録も要りません。パラメーター、リソース、`queryTimeout` はクエリと同じように使えます。
+`mapColumn`、`excludeProperty`、`fetchSize`、`streamingMode` を指定すると拒否します。0件を含め、
+何行に影響しても正常な結果です。負の値（`Statement.SUCCESS_NO_INFO`）は、ドライバーが行数を把握していないことを表します。
+失敗すると `WriteException` を送出し、その `getResult()` はnullです。
+
+データソースのクライアントでは、呼び出しごとにコミットします。複数の呼び出しをまとめる方法は
+[トランザクション](#transactions)を参照してください。データベースがトランザクション内での実行を許さない文は、
+この方法では実行できません。`INSERT ... RETURNING` のように行を返す文の結果を読むには、トランザクションの中で
+`query(...)` を使います。単独のクエリでは、確実にはコミットされません。
+
 ## ストリーミング {#streaming}
 
 ```java
@@ -261,7 +284,8 @@ nullのプロパティはSQLのNULLを挿入します。代わりに列のデフ
 主キーのすべての列で行を特定します。差分更新ではなく、マッピングしていない書き込み可能な列がある場合は
 拒否します。指定したプロパティだけを書き込むには `updateColumns(entity, "name")` を使います。
 `delete(entity)` は主キーで行を特定します。キーの一部がnullの場合は、SQLを実行する前に失敗します。
-主キーの変更と楽観的ロックはサポートしません。集合に対する更新や削除にはSQLを使ってください。
+主キーの変更と楽観的ロックはサポートしません。集合に対する更新や削除には
+[SQL](#updating-with-sql)を使ってください。
 
 影響行数は入力ごとに報告します。0件は正常に完了した結果で、エラーではなく、行が存在しないことの
 証明でもありません。一致した行ではなく変更された行を数えるドライバーは、値が変わらない行に0を返します。
@@ -309,10 +333,34 @@ JDBCバッチを入力順に、1つのトランザクションで実行します
 | `builder(connection)` | 呼び出し元の接続は自動コミットを無効にしておく必要があります。クライアントはコミットもロールバックもせず、結果は `PENDING` です。失敗した場合は呼び出し元がロールバックします |
 | `SqlappJdbcSpring.builder(dataSource)` | 書き込みは、同じデータソースの有効な読み書き可能なSpringトランザクション内で実行する必要があり、Springがトランザクションを終えるまで `PENDING` です |
 
+複数の操作を1つのトランザクションで実行するには `inTransaction` を使います。コールバックが値を返さない場合は
+`useTransaction` を使います。
+
+```java
+long moved = jdbc.inTransaction(tx -> {
+    tx.insert(department);
+    return tx.sql("UPDATE employee SET department_id = /*to*/0 WHERE department_id = /*from*/0")
+        .param("to", department.getId())
+        .param("from", oldDepartmentId)
+        .update();
+});
+```
+
+コールバックが受け取るクライアントを使ってください。`jdbc` のマッピングとキャッシュを共有し、クエリ、ストリーム、更新、
+オブジェクトの書き込み、ツリーセッションを1つの接続で実行します。コールバックの中でも、`jdbc` を直接呼び出すと
+別の接続とトランザクションを使います。受け取ったクライアントを保持したり、別のスレッドで使ったりしないでください。
+
+- コールバックが戻るとコミットし、例外を送出するとロールバックします。コールバックの例外はそのまま伝播します。
+  個々の書き込みの結果は `PENDING` です。
+- 書き込みが失敗したトランザクションは、必ずロールバックします。コールバックが失敗を捕捉して戻った場合、
+  `inTransaction` はその失敗を原因とする `WriteException` を送出します。読み取りの失敗は対象外です。
+- `builder(connection)` とSpring、および別の `inTransaction` の中では、現在のトランザクションに参加し、
+  その所有者がトランザクションを終えます。
+
 自動コミットが無効な接続を返すデータソースでは、読み取りはロールバックで終わるので、読み取りが何かをコミットすることはありません。
 
-失敗すると `WriteException` を送出します。`getReason()` は失敗の理由を、`getResult()` は失敗までに
-実行したエントリとトランザクションの結果を返します。
+失敗すると `WriteException` を送出します。`getReason()` は失敗の理由を返します。オブジェクトの書き込みでは、
+`getResult()` が失敗までに実行したエントリとトランザクションの結果を返します。
 
 クライアントが所有する接続で、トランザクションの終わり方を確認できない場合（ロールバックまたは
 コミットが失敗し、結果が `UNKNOWN` の場合）、auto-commit は戻しません。戻すと保留中の書き込みが
@@ -471,5 +519,5 @@ SQL Serverでは、ルートクエリだけが静的サーバーカーソルを�
 失敗はすべて非チェック例外 `SqlappJdbcException` のサブクラスで、SQLの出所
 （`text` または `resource:<path>`）を示します。JDBCの失敗は `SQLException` を原因として保持します。
 後始末の失敗は元の失敗に抑制例外として付き、元の失敗がない場合は `close()` が送出します。
-不正なマッピングは `MappingException`、オブジェクトの書き込みの失敗は `WriteException`、ツリーの書き込みの失敗は `TreeWriteException` です。
+不正なマッピングは `MappingException`、オブジェクトの書き込み、`update()`、トランザクションの失敗は `WriteException`、ツリーの書き込みの失敗は `TreeWriteException` です。
 `Builder.exceptionTranslator(...)` を使うと、送出する前に失敗を変換できます。
