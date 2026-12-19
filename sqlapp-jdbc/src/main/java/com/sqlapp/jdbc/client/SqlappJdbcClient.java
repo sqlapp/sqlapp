@@ -87,6 +87,9 @@ public final class SqlappJdbcClient {
 	/** Default fetch size for {@link SqlQuery#stream()}. */
 	public static final int DEFAULT_STREAM_FETCH_SIZE = 500;
 
+	/** Default number of parsed inline SQL texts kept by a client. */
+	public static final int DEFAULT_SQL_TEXT_CACHE_SIZE = 10_000;
+
 	private final ConnectionProvider connectionProvider;
 	private final Dialect configuredDialect;
 	private volatile Dialect resolvedDialect;
@@ -97,6 +100,7 @@ public final class SqlappJdbcClient {
 	private final Converters converters;
 	private final ConcurrentMap<Class<?>, ResultTypeMetadata> typeMetadata = new ConcurrentHashMap<>();
 	private final ConcurrentMap<ResourceKey, SqlNode> resourceNodes = new ConcurrentHashMap<>();
+	final SqlTextCache textNodes;
 	private final ExceptionTranslator exceptionTranslator;
 	private final Map<Class<?>, EntityBinding> bindings;
 	private final ConcurrentMap<Class<?>, EntityBinding> bindingLookup = new ConcurrentHashMap<>();
@@ -113,6 +117,7 @@ public final class SqlappJdbcClient {
 		this.resourceClassLoader = builder.resourceClassLoader;
 		this.resourceRoot = builder.resourceRoot;
 		this.cacheSqlResources = builder.cacheSqlResources;
+		this.textNodes = new SqlTextCache(builder.sqlTextCacheSize);
 		this.includeRegistry = builder.includeRegistry;
 		this.converters = builder.converters;
 		this.exceptionTranslator = builder.exceptionTranslator;
@@ -752,6 +757,11 @@ public final class SqlappJdbcClient {
 		}
 	}
 
+	/** The parsed template of inline SQL text, shared by all statements. */
+	SqlNode textNode(final String text, final Dialect dialect) {
+		return textNodes.get(text, dialect, () -> parse(text, dialect, SqlSource.text(text).identity()));
+	}
+
 	SqlNode resourceNode(final String path, final Dialect dialect) {
 		if (!cacheSqlResources) {
 			return parse(loadResource(path), dialect, "resource:" + path);
@@ -842,6 +852,7 @@ public final class SqlappJdbcClient {
 		private ClassLoader resourceClassLoader = defaultClassLoader();
 		private String resourceRoot = "";
 		private boolean cacheSqlResources = true;
+		private int sqlTextCacheSize = DEFAULT_SQL_TEXT_CACHE_SIZE;
 		private SqlRegistry includeRegistry;
 		private Converters converters = Converters.getDefault();
 		private ExceptionTranslator exceptionTranslator = ExceptionTranslator.NONE;
@@ -890,6 +901,21 @@ public final class SqlappJdbcClient {
 		 */
 		public Builder cacheSqlResources(final boolean cacheSqlResources) {
 			this.cacheSqlResources = cacheSqlResources;
+			return this;
+		}
+
+		/**
+		 * Maximum number of parsed inline SQL texts kept by this client; the least
+		 * recently used one is dropped first. The default is
+		 * {@value SqlappJdbcClient#DEFAULT_SQL_TEXT_CACHE_SIZE}; 0 disables the cache.
+		 * Pass varying values with {@code param(...)} instead of concatenating them, so
+		 * that the text stays the same.
+		 */
+		public Builder sqlTextCacheSize(final int size) {
+			if (size < 0) {
+				throw new IllegalArgumentException("sqlTextCacheSize must not be negative: " + size);
+			}
+			this.sqlTextCacheSize = size;
 			return this;
 		}
 
