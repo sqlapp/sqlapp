@@ -81,6 +81,11 @@ final class EntityWriter {
 	/** SQL of one operation and column shape. */
 	private record Plan(Table projection, SqlNode node, List<PropertyBinding> written,
 			List<PropertyBinding> generatedToRead, IdentityInsert identityInsert) {
+
+		/** Whether an input of the same run and this shape can use the plan. */
+		boolean matches(final Shape shape) {
+			return written.equals(shape.written()) && generatedToRead.equals(shape.generatedToRead());
+		}
 	}
 
 	/**
@@ -256,10 +261,14 @@ final class EntityWriter {
 		final List<Map<String, Object>> preallocated = preallocateSequences(run, connection, dialect, binding, inputs,
 				shapes);
 		final Batch<T> batch = new Batch<>(run, connection, dialect, batchSize);
+		Plan previous = null;
 		try {
 			for (int i = 0; i < inputs.size(); i++) {
 				final Shape shape = shapes.get(i);
-				final Plan plan = plan(binding, run.operation, dialect, shape, keyProperties);
+				// Neighboring inputs usually have the same shape.
+				final Plan plan = previous != null && previous.matches(shape) ? previous
+						: plan(binding, run.operation, dialect, shape, keyProperties);
+				previous = plan;
 				final T input = inputs.get(i);
 				final Map<String, Object> allocated = preallocated.get(i);
 				final Row row = plan.projection().newRow();

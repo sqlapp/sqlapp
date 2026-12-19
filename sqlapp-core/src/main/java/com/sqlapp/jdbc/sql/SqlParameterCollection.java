@@ -73,8 +73,32 @@ public class SqlParameterCollection implements Serializable, Closeable, Cloneabl
 	private TableRelation tableRelation;
 	/** row */
 	private Row row;
-	/** SqlSignature */
-	private SqlSignature sqlSignature;
+	/** SqlSignature, or null when neither set nor deferred */
+	private SignatureHolder sqlSignature;
+
+	/**
+	 * Creates the signature on first use. It analyzes every key of the table, which
+	 * most evaluations never read.
+	 */
+	private static final class SignatureHolder {
+		private final Table table;
+		private final List<Row> rows;
+		private SqlSignature value;
+
+		SignatureHolder(Table table, List<Row> rows, SqlSignature value) {
+			this.table = table;
+			this.rows = rows;
+			this.value = value;
+		}
+
+		SqlSignature get() {
+			if (value == null) {
+				value = new SqlSignature(table, rows);
+			}
+			return value;
+		}
+	}
+
 	/**
 	 * 結果セットの型。TYPE_FORWARD_ONLY、TYPE_SCROLL_INSENSITIVE、または TYPE_SCROLL_SENSITIVE
 	 * のうちの 1 つ
@@ -206,11 +230,27 @@ public class SqlParameterCollection implements Serializable, Closeable, Cloneabl
 	}
 
 	public SqlSignature getSqlSignature() {
-		return sqlSignature;
+		return sqlSignature == null ? null : sqlSignature.get();
 	}
 
 	public void setSqlSignature(SqlSignature sqlSignature) {
-		this.sqlSignature = sqlSignature;
+		this.sqlSignature = sqlSignature == null ? null : new SignatureHolder(null, null, sqlSignature);
+	}
+
+	/**
+	 * Provides the signature of the current table and these rows, created when
+	 * {@link #getSqlSignature()} is first called. Keeps a signature that is already
+	 * set; does nothing without a table.
+	 */
+	public void deferSqlSignature(List<Row> rows) {
+		if (sqlSignature == null && table != null) {
+			sqlSignature = new SignatureHolder(table, rows, null);
+		}
+	}
+
+	/** Shares the signature of another collection without creating a deferred one. */
+	public void shareSqlSignature(SqlParameterCollection source) {
+		this.sqlSignature = source.sqlSignature;
 	}
 
 	public SqlParameterCollection(Dialect dialect) {
