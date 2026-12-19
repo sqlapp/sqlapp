@@ -49,6 +49,8 @@ final class TestDatabase implements DataSource {
 	 * Connection methods that throw an injected SQLException instead of running.
 	 */
 	final java.util.Set<String> failing = new java.util.HashSet<>();
+	/** Hands out connections without auto-commit, as some pools are configured. */
+	boolean autoCommitOff;
 	private final Connection keepAlive;
 
 	private TestDatabase(final String url) throws SQLException {
@@ -88,6 +90,9 @@ final class TestDatabase implements DataSource {
 	@Override
 	public Connection getConnection() throws SQLException {
 		final Connection connection = rawConnection();
+		if (autoCommitOff) {
+			connection.setAutoCommit(false);
+		}
 		opened.incrementAndGet();
 		final InvocationHandler handler = (proxy, method, args) -> {
 			switch (method.getName()) {

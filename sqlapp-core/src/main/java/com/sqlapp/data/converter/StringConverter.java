@@ -21,9 +21,10 @@ package com.sqlapp.data.converter;
 
 import static com.sqlapp.util.CommonUtils.cast;
 import static com.sqlapp.util.CommonUtils.eq;
-import static com.sqlapp.util.FileUtils.read;
 
+import java.io.IOException;
 import java.io.Reader;
+import java.io.StringWriter;
 import java.sql.Clob;
 import java.sql.SQLException;
 import java.sql.SQLXML;
@@ -75,8 +76,7 @@ public class StringConverter extends AbstractConverter<String> {
 		} else if (value instanceof String) {
 			return internString((String) value);
 		} else if (value instanceof Reader) {
-			final Reader reader = cast(value);
-			return read(reader);
+			return internString(read((Reader) value));
 		} else if (value instanceof Clob) {
 			final Clob lob = (Clob) value;
 			try {
@@ -107,6 +107,17 @@ public class StringConverter extends AbstractConverter<String> {
 			return internString(converters.convertString(value, value.getClass()));
 		}
 		return internString(value.toString());
+	}
+
+	/** Reads and closes the reader; line breaks are kept as they are. */
+	private static String read(final Reader source) {
+		try (Reader reader = source) {
+			final StringWriter writer = new StringWriter();
+			reader.transferTo(writer);
+			return writer.toString();
+		} catch (final IOException e) {
+			throw new ConverterException(e.getMessage(), e);
+		}
 	}
 
 	private String internString(final String value) {

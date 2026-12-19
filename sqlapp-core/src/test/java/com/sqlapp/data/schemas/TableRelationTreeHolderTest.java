@@ -34,8 +34,10 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
 import com.sqlapp.data.db.datatype.DataType;
+import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.TableRelationTreeHolder.TableRelation;
 import com.sqlapp.exceptions.MultipleRootTablesException;
+import com.sqlapp.jdbc.sql.CorrelationStrategy;
 import com.sqlapp.util.CommonUtils;
 
 class TableRelationTreeHolderTest {
@@ -56,6 +58,35 @@ class TableRelationTreeHolderTest {
 				new Column[] { child.getColumns().get("P1"), child.getColumns().get("P2") },
 				new Column[] { parent.getColumns().get("K1"), parent.getColumns().get("K2") });
 		return new TableRelationTreeHolder(parent, child);
+	}
+
+	private static Dialect dialect(final CorrelationStrategy strategy) {
+		return new Dialect(null) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public CorrelationStrategy getCorrelationStrategy() {
+				return strategy;
+			}
+		};
+	}
+
+	@Test
+	void newRowUsesTheSessionDialectBeforeTheTableDialect() {
+		final Table detached = new Table("T");
+		assertNull(detached.getDialect());
+		assertNull(new TableRelation(detached).newRow().getInternalRowId());
+		final TableRelation numbered = new TableRelationTreeHolder(List.of(detached), fk -> true,
+				dialect(CorrelationStrategy.BY_SOURCE_ROWID)).getTableRelation(detached);
+		assertEquals(0, numbered.newRow().getInternalRowId());
+		assertEquals(1, numbered.newRow().getInternalRowId());
+
+		final Table other = new Table("O");
+		final Schema schema = new Schema();
+		schema.getTables().add(other);
+		schema.setDialect(dialect(CorrelationStrategy.BY_SOURCE_ROWID));
+		assertEquals(0, new TableRelation(other).newRow().getInternalRowId());
+		assertNull(new TableRelation(other, dialect(CorrelationStrategy.BY_KEY)).newRow().getInternalRowId());
 	}
 
 	private static Row row(final Table table, final Object... values) {

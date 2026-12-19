@@ -38,6 +38,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 
+import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.sql.SqlSignature;
 import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.TableRelationTreeHolder.TableRelation;
@@ -93,6 +94,15 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 	}
 
 	public TableRelationTreeHolder(Collection<Table> tables, Predicate<ForeignKeyConstraint> foreignKeyPredicate) {
+		this(tables, foreignKeyPredicate, null);
+	}
+
+	/**
+	 * @param dialect dialect of the database that the rows are read from and written
+	 *                to, or null to use the dialect of each table
+	 */
+	public TableRelationTreeHolder(Collection<Table> tables, Predicate<ForeignKeyConstraint> foreignKeyPredicate,
+			Dialect dialect) {
 		Objects.requireNonNull(tables, "tables");
 		Objects.requireNonNull(foreignKeyPredicate, "foreignKeyPredicate");
 		if (tables.isEmpty()) {
@@ -104,7 +114,7 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 				throw new IllegalArgumentException(
 						"Duplicate table identity in relation tree: " + qualifiedName(table));
 			}
-			final TableRelation tableRelation = new TableRelation(table);
+			final TableRelation tableRelation = new TableRelation(table, dialect);
 			tableMap.put(table.getSchemaName(), table.getName(), tableRelation);
 			qualifiedTableMap.put(table.getCatalogName(), table.getSchemaName(), table.getName(), tableRelation);
 		}
@@ -188,6 +198,8 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 		private TableRelation parentTableRelation;
 		private ForeignKeyConstraint foreignKeyConstraint;
 		private final Table table;
+		/** Dialect of the executing session, or null to use the table's dialect. */
+		private final Dialect dialect;
 		private final boolean identity;
 		private List<Column> columns;
 		private List<Column> relatedColumns;
@@ -203,13 +215,25 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 		private boolean deleteOnCascade = false;
 
 		public TableRelation(final Table table) {
+			this(table, null);
+		}
+
+		/** @param dialect dialect of the session, or null for the table's dialect */
+		public TableRelation(final Table table, final Dialect dialect) {
 			this.table = table;
+			this.dialect = dialect;
 			final Optional<Column> op = table.getColumns().stream().filter(c -> c.isIdentity()).findFirst();
 			this.identity = op.isPresent();
 		}
 
 		public Table getTable() {
 			return table;
+		}
+
+		/** A table outside a Schema has no dialect of its own. */
+		private boolean isReturnSourceRowid() {
+			final Dialect effective = dialect != null ? dialect : table.getDialect();
+			return effective != null && effective.getCorrelationStrategy().isReturnSourceRowid();
 		}
 
 		public void resetBatchCount() {
@@ -529,7 +553,7 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 				boolean hasNext = false;
 				while (resultSet.next()) {
 					Row row = table.newRow();
-					if (table.getDialect().getCorrelationStrategy().isReturnSourceRowid()) {
+					if (isReturnSourceRowid()) {
 						// for SQL Server
 						SchemaUtils.setInternalRowId(row, (int) batchCount);
 					}
@@ -722,7 +746,7 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 			if (parentTableRelation != null) {
 				row.setParentRow(parentTableRelation.getRow());
 			}
-			if (table.getDialect().getCorrelationStrategy().isReturnSourceRowid()) {
+			if (isReturnSourceRowid()) {
 				// for SQL Server
 				SchemaUtils.setInternalRowId(row, (int) batchCount);
 			}

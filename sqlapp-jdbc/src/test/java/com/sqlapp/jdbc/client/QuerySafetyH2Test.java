@@ -43,6 +43,20 @@ class QuerySafetyH2Test {
 		database.shutdown();
 	}
 
+	record ItemBody(int id, String body) {
+	}
+
+	@Test
+	void clobColumnsMapToString() {
+		assertEquals(List.of("x", "y", "z"),
+				jdbc.sql("SELECT BODY FROM ITEM ORDER BY ID").query(String.class).list());
+		assertEquals(new ItemBody(1, "x"),
+				jdbc.sql("SELECT ID, BODY FROM ITEM WHERE ID = 1").query(ItemBody.class).single());
+		try (var rows = jdbc.sql("SELECT ID, BODY FROM ITEM ORDER BY ID").query(ItemBody.class).stream()) {
+			assertEquals(List.of("x", "y", "z"), rows.map(ItemBody::body).toList());
+		}
+	}
+
 	// ---- template loops --------------------------------------------------------
 
 	private static final String LOOP = """

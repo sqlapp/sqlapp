@@ -133,6 +133,44 @@ class LeaseCleanupH2Test {
 		assertFalse(database.events.contains("setAutoCommit(true)"), database.events::toString);
 	}
 
+	private static final String INSERTING_SELECT = "SELECT \"id\" FROM FINAL TABLE"
+			+ " (INSERT INTO \"employee\" (\"code\") VALUES ('Z1'))";
+
+	@Test
+	void readsOnAConnectionWithoutAutoCommitEndWithRollback() {
+		database.autoCommitOff = true;
+		assertEquals(0, count("employee"));
+		assertEquals(List.of("rollback", "close"), database.events);
+		database.events.clear();
+		assertEquals(0, jdbc.sql("SELECT * FROM \"employee\"").query((rs, row) -> row).count());
+		assertEquals(List.of("rollback", "close"), database.events);
+		database.events.clear();
+		assertThrows(SqlappJdbcException.class, () -> jdbc.sql("SELECT absent").query(Long.class).list());
+		assertEquals(List.of("rollback", "close"), database.events);
+		assertEquals(1, jdbc.sql(INSERTING_SELECT).query(Long.class).list().size());
+		assertEquals(0, count("employee"), "a read must not commit");
+	}
+
+	@Test
+	void readsWithAutoCommitDoNotRollBack() {
+		assertEquals(0, count("employee"));
+		assertEquals(List.of("close"), database.events);
+	}
+
+	@Test
+	void failedRollbackOfAReadDiscardsTheConnection() {
+		database.autoCommitOff = true;
+		database.failing.add("rollback");
+		assertThrows(SqlappJdbcException.class, () -> count("employee"));
+		assertEquals(List.of("rollback", "abort", "close"), database.events);
+		database.events.clear();
+		final SqlappJdbcException e = assertThrows(SqlappJdbcException.class,
+				() -> jdbc.sql("SELECT absent").query(Long.class).list());
+		assertTrue(e.getMessage().contains("ABSENT"), e.getMessage());
+		assertEquals(1, e.getSuppressed().length);
+		assertEquals(List.of("rollback", "abort", "close"), database.events);
+	}
+
 	@Test
 	void releaseFailureAfterACommittedWriteIsReportedWithTheCommittedResult() {
 		database.failing.add("close");

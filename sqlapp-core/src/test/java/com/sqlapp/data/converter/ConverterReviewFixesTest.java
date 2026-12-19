@@ -39,6 +39,34 @@ import org.junit.jupiter.api.Test;
 
 class ConverterReviewFixesTest {
 
+	/** A LOB of a driver: only the interface is known to the converters. */
+	private static <T> T lob(final Class<T> type, final String text) {
+		return type.cast(java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type },
+				(proxy, method, args) -> switch (method.getName()) {
+				case "length" -> (long) text.length();
+				case "getSubString", "getString" -> text;
+				case "free" -> null;
+				default -> throw new UnsupportedOperationException(method.getName());
+				}));
+	}
+
+	@Test
+	void textSourcesAreReadWhenConvertedToString() {
+		final Converters converters = new Converters();
+		assertEquals("clob", converters.convertObject(lob(java.sql.Clob.class, "clob"), String.class));
+		assertEquals("nclob", converters.convertObject(lob(java.sql.NClob.class, "nclob"), String.class));
+		assertEquals("<a/>", converters.convertObject(lob(java.sql.SQLXML.class, "<a/>"), String.class));
+		assertEquals("reader", converters.convertObject(new java.io.StringReader("reader"), String.class));
+		assertEquals("a\r\nb\n", converters.convertObject(new java.io.StringReader("a\r\nb\n"), String.class));
+		assertEquals("clob", converters.convertString(lob(java.sql.Clob.class, "clob")));
+		assertEquals("<a/>", converters.convertString(lob(java.sql.SQLXML.class, "<a/>")));
+		assertEquals("reader", converters.convertString(new java.io.StringReader("reader")));
+		// other sources keep their format
+		assertEquals("text", converters.convertObject("text", String.class));
+		assertEquals("1", converters.convertObject(1, String.class));
+		assertEquals("builder", converters.convertObject(new StringBuilder("builder"), String.class));
+	}
+
 	@Test
 	void timestampKeepsAllFractionDigits() {
 		final Converters converters = new Converters();
