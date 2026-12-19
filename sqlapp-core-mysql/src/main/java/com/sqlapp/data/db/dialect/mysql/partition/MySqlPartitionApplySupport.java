@@ -158,7 +158,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	 *         digits and underscores as they are, other characters as {@code @} and
 	 *         four hexadecimal digits
 	 */
-	static String innodbName(String name) {
+	protected static String innodbName(String name) {
 		StringBuilder builder = new StringBuilder();
 		name.codePoints().forEach(c -> {
 			if (c < 128 && (Character.isLetterOrDigit(c) || c == '_')) {
@@ -170,17 +170,68 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		return builder.toString();
 	}
 
-	private static String like(String text) {
+	protected static String like(String text) {
 		return text.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+	}
+
+	/**
+	 * @return product label used in diagnostics and error messages
+	 */
+	protected String productLabel() {
+		return "MySQL";
+	}
+
+	/**
+	 * @return session variable name for statement timeout
+	 */
+	protected String statementTimeoutVariable() {
+		return "max_execution_time";
+	}
+
+	/**
+	 * Formats {@code statementTimeout} for {@code SET SESSION <var> = <value>}.
+	 */
+	protected String formatStatementTimeout(Duration statementTimeout) {
+		return Long.toString(Math.max(1, statementTimeout.toMillis()));
+	}
+
+	/**
+	 * @return whether a saved session setting value is safe to restore via SQL
+	 */
+	protected boolean isValidSettingValue(String value) {
+		return value != null && value.matches("[0-9]+");
+	}
+
+	/**
+	 * @return whether the restored session setting value matches the saved value
+	 */
+	protected boolean settingValuesEqual(String expected, String actual) {
+		return expected.equals(actual);
+	}
+
+	/**
+	 * @return the {@code information_schema} InnoDB tables catalog view name
+	 */
+	protected String innodbTablesTable() {
+		return "information_schema.INNODB_TABLES";
+	}
+
+	/**
+	 * @return the JDBC query timeout seconds saved for detach operations on this
+	 *         connection
+	 */
+	protected int detachTimeoutSeconds(Connection connection) {
+		return detachTimeouts.getOrDefault(connection, 0);
 	}
 
 	@Override
 	public void setTimeouts(Connection connection, Duration lockTimeout, Duration statementTimeout)
 			throws SQLException {
+		String stmtVar = statementTimeoutVariable();
 		if (!savedSettings.containsKey(connection)) {
 			Map<String, String> saved = new LinkedHashMap<>();
 			saved.put("lock_wait_timeout", queryString(connection, "SELECT @@SESSION.lock_wait_timeout"));
-			saved.put("max_execution_time", queryString(connection, "SELECT @@SESSION.max_execution_time"));
+			saved.put(stmtVar, queryString(connection, "SELECT @@SESSION." + stmtVar));
 			savedSettings.put(connection, saved);
 		}
 		try (Statement statement = connection.createStatement()) {
@@ -188,7 +239,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 				statement.execute("SET SESSION lock_wait_timeout = " + seconds(lockTimeout));
 			}
 			if (statementTimeout != null) {
-				statement.execute("SET SESSION max_execution_time = " + Math.max(1, statementTimeout.toMillis()));
+				statement.execute("SET SESSION " + stmtVar + " = " + formatStatementTimeout(statementTimeout));
 			}
 		}
 	}
@@ -322,16 +373,17 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	@Override
 	public Map<String, String> setSessionTimeouts(Connection connection, Duration lockTimeout,
 			Duration statementTimeout) throws SQLException {
+		String stmtVar = statementTimeoutVariable();
 		Map<String, String> saved = new LinkedHashMap<>();
 		saved.put("lock_wait_timeout", queryString(connection, "SELECT @@SESSION.lock_wait_timeout"));
-		saved.put("max_execution_time", queryString(connection, "SELECT @@SESSION.max_execution_time"));
+		saved.put(stmtVar, queryString(connection, "SELECT @@SESSION." + stmtVar));
 		detachTimeouts.put(connection, queryTimeoutSeconds(statementTimeout));
 		try (Statement statement = connection.createStatement()) {
 			if (lockTimeout != null) {
 				statement.execute("SET SESSION lock_wait_timeout = " + seconds(lockTimeout));
 			}
 			if (statementTimeout != null) {
-				statement.execute("SET SESSION max_execution_time = " + Math.max(1, statementTimeout.toMillis()));
+				statement.execute("SET SESSION " + stmtVar + " = " + formatStatementTimeout(statementTimeout));
 			}
 		}
 		return saved;
@@ -341,14 +393,14 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	public boolean restoreSessionSettings(Connection connection, Map<String, String> settings) throws SQLException {
 		try (Statement statement = connection.createStatement()) {
 			for (Map.Entry<String, String> entry : settings.entrySet()) {
-				if (entry.getValue() != null && entry.getValue().matches("[0-9]+")) {
+				if (isValidSettingValue(entry.getValue())) {
 					statement.execute("SET SESSION " + entry.getKey() + " = " + entry.getValue());
 				}
 			}
 		}
 		for (Map.Entry<String, String> entry : settings.entrySet()) {
-			if (entry.getValue() != null
-					&& !entry.getValue().equals(queryString(connection, "SELECT @@SESSION." + entry.getKey()))) {
+			if (entry.getValue() != null && !settingValuesEqual(entry.getValue(),
+					queryString(connection, "SELECT @@SESSION." + entry.getKey()))) {
 				return false;
 			}
 		}
@@ -365,8 +417,8 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	public PermissionCheck checkPermissions(Connection connection, ParentTableIdentity parent,
 			String partitionSchemaName) throws SQLException {
 		if (partitionSchemaName != null && !partitionSchemaName.equals(parent.schemaName())) {
-			return new PermissionCheck(PermissionCheck.Result.DENIED,
-					"A MySQL partition is in the database of its table, not in " + partitionSchemaName);
+			return new PermissionCheck(PermissionCheck.Result.DENIED, "A " + productLabel()
+					+ " partition is in the database of its table, not in " + partitionSchemaName);
 		}
 		return hasPrivilege(connection, parent.schemaName(), parent.tableName(), "ALTER") ? PermissionCheck.granted()
 				: new PermissionCheck(PermissionCheck.Result.UNKNOWN,
@@ -385,11 +437,11 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	public PermissionCheck checkDetachPermissions(Connection connection, ParentTableIdentity parent,
 			String partitionSchemaName) throws SQLException {
 		if (partitionSchemaName != null && !partitionSchemaName.equals(parent.schemaName())) {
-			return new PermissionCheck(PermissionCheck.Result.DENIED,
-					"A MySQL partition is in the database of its table, not in " + partitionSchemaName);
+			return new PermissionCheck(PermissionCheck.Result.DENIED, "A " + productLabel()
+					+ " partition is in the database of its table, not in " + partitionSchemaName);
 		}
 		if (!isPlain(parent.schemaName()) || !isPlain(parent.tableName())) {
-			return new PermissionCheck(PermissionCheck.Result.DENIED, PLAIN_NAMES);
+			return new PermissionCheck(PermissionCheck.Result.DENIED, plainNamesMessage());
 		}
 		List<String> missing = new ArrayList<>();
 		if (!hasGlobalPrivilege(connection, "PROCESS")) {
@@ -415,18 +467,22 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	/** Why names that InnoDB encodes are refused. */
 	static final String PLAIN_NAMES = "Expiry on MySQL needs database, table and partition names of letters, digits, _ and $";
 
+	protected String plainNamesMessage() {
+		return "Expiry on " + productLabel() + " needs database, table and partition names of letters, digits, _ and $";
+	}
+
 	/**
 	 * @return {@code true} for a name whose {@code INNODB_TABLES} form
 	 *         {@link #innodbName} gives with certainty
 	 */
-	static boolean isPlain(String name) {
+	protected static boolean isPlain(String name) {
 		return name != null && name.matches("[A-Za-z0-9_$]+");
 	}
 
-	private static void requirePlain(String... names) throws SQLException {
+	protected void requirePlain(String... names) throws SQLException {
 		for (String name : names) {
 			if (!isPlain(name)) {
-				throw new SQLException(PLAIN_NAMES + ": " + name, "HY000");
+				throw new SQLException(plainNamesMessage() + ": " + name, "HY000");
 			}
 		}
 	}
@@ -575,7 +631,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	private static void run(Connection connection, com.sqlapp.data.db.sql.SqlOperation operation, int timeout,
+	protected static void run(Connection connection, com.sqlapp.data.db.sql.SqlOperation operation, int timeout,
 			List<String> executed) throws SQLException {
 		try (Statement statement = connection.createStatement()) {
 			if (timeout > 0) {
@@ -586,20 +642,20 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		executed.add(operation.getSqlText());
 	}
 
-	private static long count(Connection connection, String sql) throws SQLException {
+	protected static long count(Connection connection, String sql) throws SQLException {
 		try (Statement statement = connection.createStatement(); ResultSet rs = statement.executeQuery(sql)) {
 			rs.next();
 			return rs.getLong(1);
 		}
 	}
 
-	private static boolean partitionExists(Connection connection, ParentTableIdentity parent, String name)
+	protected static boolean partitionExists(Connection connection, ParentTableIdentity parent, String name)
 			throws SQLException {
 		return partitionNames(connection, parent.schemaName(), parent.tableName()).stream()
 				.anyMatch(n -> n.equalsIgnoreCase(name));
 	}
 
-	private static List<String> partitionNames(Connection connection, String schemaName, String tableName)
+	protected static List<String> partitionNames(Connection connection, String schemaName, String tableName)
 			throws SQLException {
 		List<String> names = new ArrayList<>();
 		try (PreparedStatement statement = connection.prepareStatement(
@@ -620,7 +676,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	 * @return {@code null} when there is no base table of the name, otherwise
 	 *         whether it is partitioned
 	 */
-	private static Boolean tablePartitioned(Connection connection, String schemaName, String tableName)
+	protected static Boolean tablePartitioned(Connection connection, String schemaName, String tableName)
 			throws SQLException {
 		try (PreparedStatement statement = connection.prepareStatement(
 				"SELECT CREATE_OPTIONS FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?"
@@ -637,7 +693,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	private static String partitionKey(ParentTableIdentity parent, String partition) {
+	protected String partitionKey(ParentTableIdentity parent, String partition) {
 		return innodbName(parent.schemaName()) + "/" + innodbName(parent.tableName()) + "#p#"
 				+ innodbName(partition).toLowerCase(java.util.Locale.ROOT);
 	}
@@ -647,10 +703,9 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	 *                    its partitions
 	 * @return the {@code TABLE_ID}, or {@code null}
 	 */
-	private static Long innodbId(Connection connection, String name, boolean partitioned) throws SQLException {
-		String sql = partitioned
-				? "SELECT MIN(TABLE_ID) FROM information_schema.INNODB_TABLES WHERE NAME LIKE ? ESCAPE '!'"
-				: "SELECT TABLE_ID FROM information_schema.INNODB_TABLES WHERE NAME = ?";
+	protected Long innodbId(Connection connection, String name, boolean partitioned) throws SQLException {
+		String sql = partitioned ? "SELECT MIN(TABLE_ID) FROM " + innodbTablesTable() + " WHERE NAME LIKE ? ESCAPE '!'"
+				: "SELECT TABLE_ID FROM " + innodbTablesTable() + " WHERE NAME = ?";
 		try (PreparedStatement statement = connection.prepareStatement(sql)) {
 			statement.setString(1, partitioned ? like(name) + "#p#%" : name);
 			try (ResultSet rs = statement.executeQuery()) {
@@ -674,7 +729,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		}
 		String marks = String.join(", ", java.util.Collections.nCopies(ids.size(), "?"));
 		try (PreparedStatement statement = connection.prepareStatement(
-				"SELECT TABLE_ID, NAME FROM information_schema.INNODB_TABLES WHERE TABLE_ID IN (" + marks + ")")) {
+				"SELECT TABLE_ID, NAME FROM " + innodbTablesTable() + " WHERE TABLE_ID IN (" + marks + ")")) {
 			int i = 1;
 			for (Long id : ids) {
 				statement.setLong(i++, id);
@@ -756,6 +811,23 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		tableLocks.add(connection);
 	}
 
+	protected List<String> viewsUsingTable(Connection connection, String schemaName, String tableName)
+			throws SQLException {
+		List<String> views = new ArrayList<>();
+		try (PreparedStatement statement = connection.prepareStatement(
+				"SELECT VIEW_SCHEMA, VIEW_NAME FROM information_schema.VIEW_TABLE_USAGE WHERE TABLE_SCHEMA = ?"
+						+ " AND TABLE_NAME = ?")) {
+			statement.setString(1, schemaName);
+			statement.setString(2, tableName);
+			try (ResultSet rs = statement.executeQuery()) {
+				while (rs.next()) {
+					views.add(rs.getString(1) + "." + rs.getString(2));
+				}
+			}
+		}
+		return views;
+	}
+
 	/**
 	 * Checks a move or a drop: no view uses the table (MySQL keeps such a view and
 	 * it fails afterwards), and the privileges, granted directly: {@code DROP},
@@ -770,17 +842,9 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		if (state == null) {
 			return new PermissionCheck(PermissionCheck.Result.UNKNOWN, "The table " + tableId + " is not found");
 		}
-		List<String> views = new ArrayList<>();
-		try (PreparedStatement statement = connection.prepareStatement(
-				"SELECT VIEW_SCHEMA, VIEW_NAME FROM information_schema.VIEW_TABLE_USAGE WHERE TABLE_SCHEMA = ?"
-						+ " AND TABLE_NAME = ?")) {
-			statement.setString(1, state.schemaName());
-			statement.setString(2, state.name());
-			try (ResultSet rs = statement.executeQuery()) {
-				while (rs.next()) {
-					views.add(rs.getString(1) + "." + rs.getString(2));
-				}
-			}
+		List<String> views;
+		try {
+			views = viewsUsingTable(connection, state.schemaName(), state.name());
 		} catch (SQLException e) {
 			return new PermissionCheck(PermissionCheck.Result.UNKNOWN, "The views that use " + state.schemaName() + "."
 					+ state.name() + " cannot be read: " + e.getMessage());
@@ -813,7 +877,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 								+ " (privileges through roles are not seen)");
 	}
 
-	static boolean hasGlobalPrivilege(Connection connection, String privilege) throws SQLException {
+	protected static boolean hasGlobalPrivilege(Connection connection, String privilege) throws SQLException {
 		try (PreparedStatement statement = connection.prepareStatement(
 				"SELECT COUNT(*) FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = ? AND PRIVILEGE_TYPE = ?")) {
 			statement.setString(1, grantee(connection));
@@ -824,7 +888,8 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	static boolean hasSchemaPrivilege(Connection connection, String schemaName, String privilege) throws SQLException {
+	protected static boolean hasSchemaPrivilege(Connection connection, String schemaName, String privilege)
+			throws SQLException {
 		if (hasGlobalPrivilege(connection, privilege)) {
 			return true;
 		}
@@ -840,7 +905,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	static boolean hasPrivilege(Connection connection, String schemaName, String tableName, String privilege)
+	protected static boolean hasPrivilege(Connection connection, String schemaName, String tableName, String privilege)
 			throws SQLException {
 		String sql = "SELECT (SELECT COUNT(*) FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = ? AND PRIVILEGE_TYPE = ?)"
 				+ " + (SELECT COUNT(*) FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = ? AND PRIVILEGE_TYPE = ?"
@@ -948,13 +1013,13 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		return FailureKind.DDL_ERROR;
 	}
 
-	private static String queryString(Connection connection, String sql) throws SQLException {
+	protected static String queryString(Connection connection, String sql) throws SQLException {
 		try (Statement statement = connection.createStatement(); ResultSet rs = statement.executeQuery(sql)) {
 			return rs.next() ? rs.getString(1) : null;
 		}
 	}
 
-	private static Integer queryInt(Connection connection, String sql) throws SQLException {
+	protected static Integer queryInt(Connection connection, String sql) throws SQLException {
 		try (Statement statement = connection.createStatement(); ResultSet rs = statement.executeQuery(sql)) {
 			return rs.next() ? rs.getInt(1) : null;
 		}

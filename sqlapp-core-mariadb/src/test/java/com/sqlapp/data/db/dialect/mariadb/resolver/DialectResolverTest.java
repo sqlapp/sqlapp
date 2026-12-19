@@ -34,6 +34,7 @@ import com.sqlapp.data.db.dialect.mariadb.Mariadb10_05;
 import com.sqlapp.data.db.dialect.mariadb.Mariadb10_27;
 import com.sqlapp.data.db.dialect.mariadb.Mariadb10_30;
 import com.sqlapp.data.db.dialect.mariadb.Mariadb10_50;
+import com.sqlapp.data.db.dialect.mariadb.Mariadb10_70;
 import com.sqlapp.data.db.dialect.mariadb.Mariadb11_40;
 import com.sqlapp.data.db.dialect.mariadb.Mariadb11_50;
 import com.sqlapp.data.db.dialect.mariadb.Mariadb11_80;
@@ -58,7 +59,12 @@ public class DialectResolverTest {
 		assertTrue(dialect instanceof Mariadb10_30);
 		dialect = DialectResolver.getInstance().getDialect("MariaDB", 10, 5, 0);
 		assertTrue(dialect instanceof Mariadb10_50);
+		dialect = DialectResolver.getInstance().getDialect("MariaDB", 10, 6, 18);
+		assertEquals(Mariadb10_50.class, dialect.getClass());
+		dialect = DialectResolver.getInstance().getDialect("MariaDB", 10, 7, 0);
+		assertEquals(Mariadb10_70.class, dialect.getClass());
 		dialect = DialectResolver.getInstance().getDialect("MariaDB", 10, 11, 8);
+		assertTrue(dialect instanceof Mariadb10_70);
 		assertTrue(dialect instanceof Mariadb10_50);
 		dialect = DialectResolver.getInstance().getDialect("MariaDB", 11, 4, 5);
 		assertTrue(dialect instanceof Mariadb11_40);
@@ -110,7 +116,7 @@ public class DialectResolverTest {
 	public void testEarly11UsesCompatibleReadersWithout114Catalogs() {
 		for (int minor = 0; minor < 4; minor++) {
 			Dialect dialect = DialectResolver.getInstance().getDialect("MariaDB", 11, minor, 9);
-			assertEquals(Mariadb10_50.class, dialect.getClass());
+			assertEquals(Mariadb10_70.class, dialect.getClass());
 			assertMetadataReaders("MariadbCatalog10_27Reader", "MariadbSchema10_27Reader", "MariadbTable10_27Reader",
 					"MariadbColumn10_27Reader", 11, minor, 9);
 			assertEquals("MariadbSequence10_30Reader",

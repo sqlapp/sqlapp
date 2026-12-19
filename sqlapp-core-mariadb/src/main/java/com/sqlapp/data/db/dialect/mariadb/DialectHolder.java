@@ -33,7 +33,8 @@ public class DialectHolder {
 	public final static Mariadb11_80 mariadb11_80Dialect = new Mariadb11_80(() -> mariadb12_10Dialect);
 	public final static Mariadb11_50 mariadb11_50Dialect = new Mariadb11_50(() -> mariadb11_80Dialect);
 	public final static Mariadb11_40 mariadb11_40Dialect = new Mariadb11_40(() -> mariadb11_50Dialect);
-	public final static Mariadb10_50 mariadb10_50Dialect = new Mariadb10_50(() -> mariadb11_40Dialect);
+	public final static Mariadb10_70 mariadb10_70Dialect = new Mariadb10_70(() -> mariadb11_40Dialect);
+	public final static Mariadb10_50 mariadb10_50Dialect = new Mariadb10_50(() -> mariadb10_70Dialect);
 	public final static Mariadb10_30 mariadb10_30Dialect = new Mariadb10_30(() -> mariadb10_50Dialect);
 	public final static Mariadb10_27 mariadb10_27Dialect = new Mariadb10_27(() -> mariadb10_30Dialect);
 	public final static Mariadb10_25 mariadb10_25Dialect = new Mariadb10_25(() -> mariadb10_27Dialect);
@@ -50,8 +51,10 @@ public class DialectHolder {
 			() -> new Mariadb11_50(() -> mariadb11_80DialectNumeric));
 	private static final MySql mariadb11_40DialectNumeric = numeric(
 			() -> new Mariadb11_40(() -> mariadb11_50DialectNumeric));
+	private static final MySql mariadb10_70DialectNumeric = numeric(
+			() -> new Mariadb10_70(() -> mariadb11_40DialectNumeric));
 	private static final MySql mariadb10_50DialectNumeric = numeric(
-			() -> new Mariadb10_50(() -> mariadb11_40DialectNumeric));
+			() -> new Mariadb10_50(() -> mariadb10_70DialectNumeric));
 	private static final MySql mariadb10_30DialectNumeric = numeric(
 			() -> new Mariadb10_30(() -> mariadb10_50DialectNumeric));
 	private static final MySql mariadb10_27DialectNumeric = numeric(
@@ -78,13 +81,13 @@ public class DialectHolder {
 		if (current.getTinyInt1Mapping() == mapping)
 			return current;
 		final List<MySql> original = List.of(mariadb12_10Dialect, mariadb11_80Dialect, mariadb11_50Dialect,
-				mariadb11_40Dialect, mariadb10_50Dialect, mariadb10_30Dialect, mariadb10_27Dialect, mariadb10_25Dialect,
-				mariadb10_20Dialect, mariadb10_05Dialect, mariadb10_00Dialect, defaultDialect);
+				mariadb11_40Dialect, mariadb10_70Dialect, mariadb10_50Dialect, mariadb10_30Dialect, mariadb10_27Dialect,
+				mariadb10_25Dialect, mariadb10_20Dialect, mariadb10_05Dialect, mariadb10_00Dialect, defaultDialect);
 		final List<MySql> numeric = List.of(mariadb12_10DialectNumeric, mariadb11_80DialectNumeric,
-				mariadb11_50DialectNumeric, mariadb11_40DialectNumeric, mariadb10_50DialectNumeric,
-				mariadb10_30DialectNumeric, mariadb10_27DialectNumeric, mariadb10_25DialectNumeric,
-				mariadb10_20DialectNumeric, mariadb10_05DialectNumeric, mariadb10_00DialectNumeric,
-				defaultDialectNumeric);
+				mariadb11_50DialectNumeric, mariadb11_40DialectNumeric, mariadb10_70DialectNumeric,
+				mariadb10_50DialectNumeric, mariadb10_30DialectNumeric, mariadb10_27DialectNumeric,
+				mariadb10_25DialectNumeric, mariadb10_20DialectNumeric, mariadb10_05DialectNumeric,
+				mariadb10_00DialectNumeric, defaultDialectNumeric);
 		for (int i = 0; i < original.size(); i++) {
 			if (original.get(i).getClass() == current.getClass())
 				return mapping == MySqlTinyInt1Mapping.NUMERIC ? numeric.get(i) : original.get(i);

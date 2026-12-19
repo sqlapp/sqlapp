@@ -146,7 +146,7 @@ public class MySqlPartitionDdlFactory implements PartitionDdlFactory {
 		return List.of(new SqlOperation("DROP TABLE " + name(table), SqlType.DROP));
 	}
 
-	private static String definition(Table parent, String name, PartitionBound bound) {
+	protected static String definition(Table parent, String name, PartitionBound bound) {
 		if (bound.type() != PartitionBound.Type.RANGE || bound.upper().size() != 1) {
 			throw new IllegalArgumentException("A MySQL partition needs a RANGE bound on one key: " + bound);
 		}
@@ -164,12 +164,12 @@ public class MySqlPartitionDdlFactory implements PartitionDdlFactory {
 		return "PARTITION " + quote(name) + " VALUES LESS THAN (" + key.toSql(upper.value()) + ")";
 	}
 
-	static String name(Table table) {
+	protected static String name(Table table) {
 		return table.getSchemaName() == null ? quote(table.getName())
 				: quote(table.getSchemaName()) + "." + quote(table.getName());
 	}
 
-	static String quote(String identifier) {
+	protected static String quote(String identifier) {
 		return "`" + identifier.replace("`", "``") + "`";
 	}
 }
