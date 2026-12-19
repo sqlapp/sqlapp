@@ -20,4 +20,13 @@ public class AuroraPostgres16 extends Postgres160 implements AuroraPostgreSQL {
 	public String getSimpleName() {
 		return "aurora-postgresql";
 	}
+
+	/**
+	 * Experimental partition maintenance support reusing PostgreSQL 16 behavior.
+	 * Real Aurora PostgreSQL execution remains unverified.
+	 */
+	@Override
+	protected boolean supportsPartitionMaintenance() {
+		return true;
+	}
 }

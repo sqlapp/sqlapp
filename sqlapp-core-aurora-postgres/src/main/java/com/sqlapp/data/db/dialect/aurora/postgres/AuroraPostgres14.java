@@ -20,4 +20,13 @@ public class AuroraPostgres14 extends Postgres140 implements AuroraPostgreSQL {
 	public String getSimpleName() {
 		return "aurora-postgresql";
 	}
+
+	/**
+	 * Experimental partition maintenance support reusing PostgreSQL 14 behavior.
+	 * Real Aurora PostgreSQL execution remains unverified.
+	 */
+	@Override
+	protected boolean supportsPartitionMaintenance() {
+		return true;
+	}
 }
