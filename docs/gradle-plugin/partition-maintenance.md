@@ -992,6 +992,82 @@ policies:
   own the table, or hold `ALTER` in `systabauth` (plus `RESOURCE` / `DBA` for
   detach; `DROP` requires table ownership or DBA).
 
+## ClickHouse
+
+ClickHouse (`MergeTree` family, 24.8 LTS and later; verified in Docker on 24.8
+and 25.8) creates partitions automatically on `INSERT` from `PARTITION BY <expr>`,
+so pre-creating future periods (`ahead`) is not used. Partition maintenance on
+ClickHouse plans and applies retention-based **`DROP_PARTITION`** and **`MOVE`**
+(`ALTER TABLE ... MOVE PARTITION ID '...' TO TABLE ...`):
+
+```yaml
+policies:
+  - id: events-monthly
+    table: analytics.events
+    interval: MONTH
+    timeZone: UTC
+    retention:
+      months: 12
+    expiry:
+      action: MOVE
+      targetTable: analytics.events_archive
+      maxPerRun: 1
+```
+
+To apply `DROP_PARTITION` or `MOVE`, the task must explicitly allow the action:
+
+```groovy
+applyPartitionMaintenance {
+    policyFile = file('partition-policies.yaml')
+    allowedExpiryOperations = ['MOVE'] // or ['DROP_PARTITION']
+}
+```
+
+- `retention` is required on ClickHouse tables; omitting `expiry` reports
+  expired partitions without dropping or moving them. Setting `ahead`,
+  `nameTemplate`, `defaultPartition`, or `fileGroup` fails validation
+  (`INVALID_POLICY_OPTION`).
+- `expiry.mode` is optional for `DROP_PARTITION` and `MOVE`, defaulting to
+  `NORMAL`. For `DETACH` on RDBMS dialects, `expiry.mode` remains required.
+- **`MOVE` target requirements**: `targetTable` must already exist, differ from
+  the source table, have a non-zero UUID, and match the source table in engine
+  **including arguments** (e.g. `ReplacingMergeTree(ver)`), columns and
+  physical types, `PARTITION BY`, `ORDER BY`, `PRIMARY KEY`, `storage_policy`,
+  skipping indices (exact match), and projections (exact match). Target tables
+  with a row-deleting `TTL` are rejected (`MOVE_TARGET_INCOMPATIBLE`).
+- **`MOVE` behavioral notes**: ClickHouse `MOVE PARTITION TO TABLE` does **not**
+  trigger target `MATERIALIZED VIEW`s and does **not** validate target
+  `CONSTRAINT`s. `max_partition_size_to_drop` does not block `MOVE`.
+- Supported engines: non-replicated `MergeTree` family tables in `Atomic`
+  databases (non-zero table UUID). `Replicated*`, `Shared*`, `Distributed`,
+  `Memory`, and `Ordinary` databases (all-zero UUID) are reported as
+  `UNSUPPORTED`.
+- Supported `PARTITION BY` expressions: `toYYYYMM(col[, tz])`,
+  `toYYYYMMDD(col[, tz])`, `toStartOfMonth(col[, tz])`,
+  `toStartOfDay(col[, tz])` (`DateTime` / `DateTime64` only), `toDate(col[, tz])`,
+  `toYear(col[, tz])`, `toStartOfYear(col[, tz])`, `toStartOfHour(col[, tz])`,
+  and bare `Date` columns. `Date32`, `Nullable(...)`, and `LowCardinality(...)`
+  columns are `UNSUPPORTED_KEY` in this version.
+- Effective time zone precedence for `DateTime` / `DateTime64` is: function
+  argument → column type → `serverTimeZone()`. It must match `policy.timeZone`.
+- Before dropping a partition, sqlapp verifies that `system.parts` `max_date` /
+  `max_time` is populated (not `1970-01-01` / epoch 0) and strictly below the
+  retention boundary. ClickHouse's `max_partition_size_to_drop` limit (default
+  50 GB) is not overridden; oversized partitions fail as `DDL_ERROR`.
+- **Late-arriving data contract**: approved plans hash only expired partitions,
+  so normal `INSERT`s into active/future periods do not invalidate an approved
+  plan. Rows inserted into an already-expired partition between `plan` and
+  `apply` are dropped with that partition; late-arriving rows inserted after a
+  drop recreate the partition automatically and are expired on a subsequent run.
+- **Locking and permissions**: ClickHouse has no server-side session advisory
+  lock, so sqlapp uses an in-JVM cooperative lock keyed by `serverUUID` and
+  table UUID (emits `IN_JVM_RUN_LOCK` `WARNING`; concurrent sqlapp processes on
+  the same table are not excluded by the database). For `DROP_PARTITION`, the
+  connection user (directly or via `enabledRoles()`) must hold table-level
+  `ALTER DELETE`, `ALTER TABLE`, `ALTER`, or `ALL` on the target table. For
+  `MOVE`, the user must hold table-level `SELECT` and `ALTER DELETE` (or `ALL`)
+  on the source table and table-level `INSERT` (or `ALL`) on the target table.
+
 ## Supported databases and limits
 
 | Item | Support |
@@ -1006,6 +1082,7 @@ policies:
 | IBM Db2 | LUW 11.5 and 12.1 (`Db2_1150` and later): transactional `RANGE` creation (`ADD PARTITION`), native `DETACH PARTITION ... INTO ...` and `DROP TABLE` retirement (no `ARCHIVE`). See [IBM Db2](#ibm-db2). |
 | IBM Informix | Verified in Docker on Informix 14.10: transactional `FRAGMENT BY EXPRESSION` creation (`ADD PARTITION`, `BEFORE` `REMAINDER` row-move guard), native `DETACH PARTITION` and `DROP TABLE` retirement on transaction-logged databases (no `ARCHIVE`; `RANGE ... INTERVAL` tables are reported as `UNSUPPORTED`). See [IBM Informix](#ibm-informix). |
 | SAP HANA | 2.0 and later: single-column `RANGE` creation (`ADD PARTITION`), `PARTITION OTHERS` row-move guard and `retention` reporting (no `DETACH` / `ARCHIVE` / `DROP`). See [SAP HANA](#sap-hana). |
+| ClickHouse | 24.8 LTS and later (verified in Docker on 24.8 and 25.8): auto-created non-replicated `MergeTree` retention reporting, `DROP_PARTITION` (`ALTER TABLE ... DROP PARTITION ID`), and `MOVE` (`ALTER TABLE ... MOVE PARTITION ID ... TO TABLE`). See [ClickHouse](#clickhouse). |
 | Tables | RANGE partitioning on one `date`, `timestamp` or `timestamp with time zone` column, or on one [expression key](#expression-keys) (PostgreSQL; checked on 10.23, 11.22, 16 and 18.4, and refused by PostgreSQL 15 for the 3-argument form) |
 | Operations | Creating missing partitions of the current and coming periods, moving their rows out of the default partition when allowed (PostgreSQL 11 or later); detaching expired ordinary partitions; finishing a pending detach that sqlapp started; archiving and dropping tables that sqlapp detached |
 | Not done | Creating the partitioned table, splitting partitions, moving rows of expired periods or of no period out of a default partition, archiving or dropping tables detached by hand, restoring an archived table, detaching default, foreign or sub-partitioned partitions |

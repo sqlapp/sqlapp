@@ -72,7 +72,18 @@ public final class PartitionCatalogReader {
 			policies.forEach(p -> detailSchemas.add(p.schemaName()));
 		}
 		final Set<String> policyTables = new LinkedHashSet<>();
-		policies.forEach(p -> policyTables.add(p.tableName()));
+		for (final PartitionPolicy policy : policies) {
+			policyTables.add(policy.tableName());
+			if (policy.expiry() != null && policy.expiry().targetTable() != null) {
+				final String[] parts = policy.expiry().targetTable().split("\\.", -1);
+				if (parts.length == 2) {
+					detailSchemas.add(parts[0]);
+					policyTables.add(parts[1]);
+				} else {
+					policyTables.add(parts[0]);
+				}
+			}
+		}
 		final ParametersContext detailContext = ParametersContextBuilder.create()
 				.schemaName(SqlComparisonOperator.IN, detailSchemas.toArray(new String[0]))
 				.tableName(SqlComparisonOperator.IN, policyTables.toArray(new String[0])).build();

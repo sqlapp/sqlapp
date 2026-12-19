@@ -269,7 +269,7 @@ class PartitionUpperBoundsPlannerTest {
 				detaching, IdentifierLimit.characters(64), NOW, null);
 		assertFalse(has(plan, Code.EXPIRED_NOT_AUTOMATIC), plan.issues()::toString);
 		assertEquals(List.of("orders_p202607", "orders_p202608"),
-				plan.detaches().stream().map(PlannedPartition::name).toList(), plan.issues()::toString);
-		assertFalse(plan.detaches().get(0).transactional());
+				plan.expiries().stream().map(PlannedPartition::name).toList(), plan.issues()::toString);
+		assertFalse(plan.expiries().get(0).transactional());
 	}
 }

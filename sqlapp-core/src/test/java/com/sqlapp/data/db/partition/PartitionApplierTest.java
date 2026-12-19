@@ -1626,7 +1626,7 @@ class PartitionApplierTest {
 						new PartitionEnvironment("Fake", "1.0", world.identifierLimit), NOW));
 		PartitionPlan plan = planned.results().getFirst().plan();
 		assertTrue(plan.finalizes().isEmpty());
-		assertTrue(plan.detaches().isEmpty());
+		assertTrue(plan.expiries().isEmpty());
 		assertTrue(plan.issues().stream().anyMatch(i -> i.code() == PartitionPlanIssue.Code.DETACH_PENDING));
 	}
 	// archive and drop of tables detached by earlier runs

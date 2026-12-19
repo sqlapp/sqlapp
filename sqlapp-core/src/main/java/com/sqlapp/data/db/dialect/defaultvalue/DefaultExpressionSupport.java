@@ -155,6 +155,22 @@ public interface DefaultExpressionSupport {
 	String booleanLiteral(boolean value, Column column);
 
 	/**
+	 * A Boolean DEFAULT in the target column's selected representation, or null
+	 * when it is unsupported. Dialects may opt explicit numeric flag mappings in.
+	 *
+	 * @param value logical value
+	 * @param column target column after type migration
+	 * @return SQL literal, or null
+	 */
+	default String booleanDefaultLiteral(final boolean value, final Column column) {
+		if (column.getDataType() == DataType.BOOLEAN)
+			return booleanLiteral(value, column);
+		if (column.getDataType() == DataType.BIT && (column.getLength() == null || column.getLength() == 1L))
+			return bitLiteral(value ? "1" : "0", column);
+		return null;
+	}
+
+	/**
 	 * Renders a bit string literal for the column.
 	 *
 	 * @param bits digits {@code 0} and {@code 1}

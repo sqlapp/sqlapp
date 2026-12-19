@@ -119,7 +119,9 @@ public class PartitionApplier {
 		context.records = recorder instanceof PartitionDetachRecords records ? records : null;
 		List<PartitionParentApplyResult> results = new ArrayList<>();
 		try {
-			connection.setAutoCommit(false);
+			if (supportsTransactions(context)) {
+				connection.setAutoCommit(false);
+			}
 			PartitionMaintenanceResult initial;
 			String databaseProblem = null;
 			try {
@@ -239,7 +241,7 @@ public class PartitionApplier {
 					discard(context, "the session settings could not be put back: " + e.getMessage());
 				}
 			}
-			if (!context.discarded) {
+			if (!context.discarded && supportsTransactions(context)) {
 				try {
 					connection.setAutoCommit(true);
 				} catch (SQLException e) {
@@ -387,7 +389,7 @@ public class PartitionApplier {
 			}
 			current = replan(context, connection, policy);
 			ParentTableIdentity again = support.resolveParent(connection, planned.schemaName(), planned.tableName());
-			if (again == null || again.id() != parent.id()) {
+			if (again == null || !again.isSameTable(parent)) {
 				return rollback(context, result(policy, current, parent, Status.NOT_APPLIED, null, null,
 						"The table was replaced while the lock was taken", executed));
 			}
@@ -813,7 +815,8 @@ public class PartitionApplier {
 							+ (sqlException != null ? sqlException.getMessage() : e.toString()),
 					List.of(), names, 0);
 		}
-		return detachConcurrently(context, session, parent, List.of(finalize), List.of(target), names, 0);
+		return detachConcurrently(context, session, parent, PartitionExpiry.Action.DETACH, List.of(finalize),
+				List.of(target), names, 0);
 	}
 
 	/**
@@ -981,7 +984,7 @@ public class PartitionApplier {
 				discard(context, "the session lock or settings of a concurrent detach could not be put back");
 				return;
 			}
-			if (session.autoCommit) {
+			if (session.autoCommit && supportsTransactions(context)) {
 				connection.setAutoCommit(false);
 			} else {
 				endTransaction(context);
@@ -1028,7 +1031,7 @@ public class PartitionApplier {
 			}
 			PartitionPolicyResult current = replan(context, connection, policy);
 			ParentTableIdentity again = support.resolveParent(connection, created.schemaName(), created.tableName());
-			if (again == null || again.id() != parent.id()) {
+			if (again == null || !again.isSameTable(parent)) {
 				endTransaction(context);
 				return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED,
 						"The table was replaced while the lock was taken");
@@ -1038,7 +1041,7 @@ public class PartitionApplier {
 				return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED,
 						"The plan made under the lock is " + current.status() + "; see its issues");
 			}
-			List<PlannedPartition> detaches = current.plan().detaches();
+			List<PlannedPartition> detaches = current.plan().expiries();
 			deferred = current.plan().expiryDeferred();
 			int recovered = context.recovered.getOrDefault(policy.id(), 0);
 			if (recovered > 0) {
@@ -1077,7 +1080,7 @@ public class PartitionApplier {
 				}
 			}
 			for (String schema : schemas) {
-				PermissionCheck permission = support.checkDetachPermissions(connection, parent, schema);
+				PermissionCheck permission = support.checkExpiryPermissions(connection, parent, policy, schema);
 				if (permission == null || permission.result() != PermissionCheck.Result.GRANTED) {
 					endTransaction(context);
 					return new PartitionExpiryResult(PartitionExpiryResult.Status.NOT_APPLIED, null, null,
@@ -1086,7 +1089,18 @@ public class PartitionApplier {
 							List.of(), names, deferred);
 				}
 			}
+			boolean autoExpiry = policy.expiry().action() == PartitionExpiry.Action.DROP_PARTITION
+					|| policy.expiry().action() == PartitionExpiry.Action.MOVE;
 			for (PlannedPartition detach : detaches) {
+				if (autoExpiry) {
+					String safetyError = support.validateBeforeExpiry(connection, parent, policy, current.plan(),
+							detach);
+					if (safetyError != null) {
+						endTransaction(context);
+						return new PartitionExpiryResult(PartitionExpiryResult.Status.NOT_APPLIED, null, null,
+								safetyError, List.of(), names, deferred);
+					}
+				}
 				PartitionApplySupport.PartitionState state = support.partitionState(connection, parent,
 						detach.schemaName(), detach.name());
 				if (state.kind() != PartitionApplySupport.PartitionState.Kind.ATTACHED) {
@@ -1095,9 +1109,13 @@ public class PartitionApplier {
 							"The table " + detach.name() + " is not a partition of the table: " + state.kind(),
 							List.of(), names, deferred);
 				}
-				targets.add(new PartitionRunRecorder.DetachTarget(detach.schemaName(), detach.name(), state.id(),
-						PartitionApprovedPlan.canonical(detach.bound().lower()),
-						PartitionApprovedPlan.canonical(detach.bound().upper())));
+				String snapshot = autoExpiry
+						? support.capturePartitionSnapshot(connection, parent, policy, detach.schemaName(),
+								detach.name())
+						: null;
+				targets.add(new PartitionRunRecorder.DetachTarget(detach.schemaName(), detach.name(),
+						state.id() == null ? 0L : state.id(), PartitionApprovedPlan.canonical(detach.bound().lower()),
+						PartitionApprovedPlan.canonical(detach.bound().upper()), snapshot));
 			}
 			try {
 				context.recorder.expiryStarted(context.run, current, parent, targets);
@@ -1114,7 +1132,8 @@ public class PartitionApplier {
 					return new PartitionExpiryResult(PartitionExpiryResult.Status.NOT_APPLIED, null, null,
 							context.stopReason, List.of(), names, deferred);
 				}
-				return detachConcurrently(context, session, parent, detaches, targets, names, deferred);
+				return detachConcurrently(context, session, parent, policy.expiry().action(), detaches, targets, names,
+						deferred);
 			}
 			for (PlannedPartition detach : detaches) {
 				for (SqlOperation operation : detach.sql()) {
@@ -1173,15 +1192,18 @@ public class PartitionApplier {
 	 * the partition is then pending, and no further partition is started.
 	 */
 	private PartitionExpiryResult detachConcurrently(Context context, ConcurrentSession session,
-			ParentTableIdentity parent, List<PlannedPartition> detaches, List<PartitionRunRecorder.DetachTarget> targets,
-			List<String> names, int deferred) {
+			ParentTableIdentity parent, PartitionExpiry.Action action, List<PlannedPartition> detaches,
+			List<PartitionRunRecorder.DetachTarget> targets, List<String> names, int deferred) {
 		Connection connection = context.connection;
 		PartitionApplySupport support = context.support;
 		List<String> executed = new ArrayList<>();
 		List<PartitionExpiryResult.Outcome> confirmed = new ArrayList<>();
+		boolean autoExpiry = action == PartitionExpiry.Action.DROP_PARTITION || action == PartitionExpiry.Action.MOVE;
 		try {
-			connection.setAutoCommit(true);
-			session.autoCommit = true;
+			if (supportsTransactions(context)) {
+				connection.setAutoCommit(true);
+				session.autoCommit = true;
+			}
 			session.savedSettings = support.setSessionTimeouts(connection, context.options.lockTimeout(),
 					context.options.statementTimeout());
 		} catch (SQLException | RuntimeException e) {
@@ -1196,16 +1218,18 @@ public class PartitionApplier {
 			PlannedPartition detach = detaches.get(i);
 			PartitionRunRecorder.DetachTarget target = targets.get(i);
 			try {
-				support.executeDetach(connection, parent, detach, executed);
+				support.executeExpiry(connection, parent, action, detach, context.options.lockTimeout(),
+						context.options.statementTimeout(), executed);
 			} catch (SQLException | RuntimeException e) {
 				SQLException sqlException = findSqlException(e);
 				FailureKind kind = sqlException != null ? support.classify(sqlException) : FailureKind.OTHER;
 				PartitionExpiryResult failed = new PartitionExpiryResult(PartitionExpiryResult.Status.FAILED, kind,
 						sqlException != null ? sqlException.getSQLState() : null,
-						"The detach of " + target.name() + " outside a transaction failed: "
+						"The " + action + " of " + target.name() + " outside a transaction failed: "
 								+ (sqlException != null ? sqlException.getMessage() : e.toString()),
 						executed, names, deferred);
-				PartitionExpiryResult after = afterConcurrentError(context, parent, target, failed, sqlException);
+				PartitionExpiryResult after = afterConcurrentError(context, parent, action, target, failed,
+						sqlException);
 				List<String> left = detaches.subList(i + 1, detaches.size()).stream()
 						.map(p -> PartitionMaintenance.qualified(p.schemaName(), p.name())).toList();
 				return leftAfter(after, left).withOutcomes(confirmed).withOutcomes(
@@ -1214,25 +1238,38 @@ public class PartitionApplier {
 								: List.of());
 			}
 			try {
-				PartitionApplySupport.PartitionState state = support.partitionState(connection, parent,
-						target.schemaName(), target.name());
-				if (target.id() == 0L && state.id() != null && state.id() != 0L
-						&& state.kind() == PartitionApplySupport.PartitionState.Kind.DETACHED) {
-					target = new PartitionRunRecorder.DetachTarget(target.schemaName(), target.name(), state.id(),
-							target.lower(), target.upper());
-					targets.set(i, target);
+				if (autoExpiry) {
+					PartitionExpiryResult.Status verified = support.verifyAutoExpiry(connection, parent, action, target,
+							false);
+					if (verified != PartitionExpiryResult.Status.APPLIED) {
+						return new PartitionExpiryResult(PartitionExpiryResult.Status.NEEDS_REVIEW, null, null,
+								"The " + action + " of " + target.name()
+										+ " ended, but the partition could not be confirmed removed",
+								executed, names, deferred).withOutcomes(confirmed);
+					}
+					confirmed.addAll(outcomes(List.of(target), PartitionExpiryResult.Status.APPLIED));
+				} else {
+					PartitionApplySupport.PartitionState state = support.partitionState(connection, parent,
+							target.schemaName(), target.name());
+					if (target.id() == 0L && state.id() != null && state.id() != 0L
+							&& state.kind() == PartitionApplySupport.PartitionState.Kind.DETACHED) {
+						target = new PartitionRunRecorder.DetachTarget(target.schemaName(), target.name(), state.id(),
+								target.lower(), target.upper(), target.snapshot());
+						targets.set(i, target);
+					}
+					if (state.id() == null || state.id() != target.id()
+							|| state.kind() != PartitionApplySupport.PartitionState.Kind.DETACHED) {
+						return new PartitionExpiryResult(PartitionExpiryResult.Status.NEEDS_REVIEW, null, null,
+								"The concurrent detach of " + target.name() + " ended, but the table is "
+										+ state.kind(),
+								executed, names, deferred).withOutcomes(confirmed);
+					}
+					confirmed.addAll(outcomes(List.of(target), PartitionExpiryResult.Status.APPLIED));
 				}
-				if (state.id() == null || state.id() != target.id()
-						|| state.kind() != PartitionApplySupport.PartitionState.Kind.DETACHED) {
-					return new PartitionExpiryResult(PartitionExpiryResult.Status.NEEDS_REVIEW, null, null,
-							"The concurrent detach of " + target.name() + " ended, but the table is " + state.kind(),
-							executed, names, deferred).withOutcomes(confirmed);
-				}
-				confirmed.addAll(outcomes(List.of(target), PartitionExpiryResult.Status.APPLIED));
 			} catch (SQLException | RuntimeException e) {
-				discard(context, "the state after a concurrent detach could not be read");
+				discard(context, "the state after " + action + " could not be read");
 				return new PartitionExpiryResult(PartitionExpiryResult.Status.NEEDS_REVIEW, null, null,
-						"The concurrent detach of " + target.name() + " ended, but its result could not be read: "
+						"The " + action + " of " + target.name() + " ended, but its result could not be read: "
 								+ e.getMessage(),
 						executed, names, deferred).withOutcomes(confirmed);
 			}
@@ -1242,11 +1279,39 @@ public class PartitionApplier {
 	}
 
 	/**
-	 * Reads the state of a partition after its concurrent detach failed: through
-	 * the same connection when it still works, otherwise through a new one.
+	 * Reads the state of a partition after its concurrent detach or auto-expiry
+	 * failed: through the same connection when it still works, otherwise through a
+	 * new one.
 	 */
 	private PartitionExpiryResult afterConcurrentError(Context context, ParentTableIdentity parent,
-			PartitionRunRecorder.DetachTarget target, PartitionExpiryResult failed, SQLException error) {
+			PartitionExpiry.Action action, PartitionRunRecorder.DetachTarget target, PartitionExpiryResult failed,
+			SQLException error) {
+		boolean autoExpiry = action == PartitionExpiry.Action.DROP_PARTITION || action == PartitionExpiry.Action.MOVE;
+		if (autoExpiry) {
+			if (failed.failureKind() == FailureKind.DDL_ERROR || failed.failureKind() == FailureKind.LOCK_TIMEOUT) {
+				return failed;
+			}
+			if (failed.failureKind() != FailureKind.CONNECTION) {
+				try {
+					PartitionExpiryResult.Status status = context.support.verifyAutoExpiry(context.connection, parent,
+							action, target, true);
+					if (status == PartitionExpiryResult.Status.VERIFIED_APPLIED) {
+						return withStatus(failed, PartitionExpiryResult.Status.VERIFIED_APPLIED,
+								"The partition was confirmed removed after the error");
+					}
+					return withStatus(failed, PartitionExpiryResult.Status.NEEDS_REVIEW,
+							"The partition is still present after the error and requires review");
+				} catch (SQLException | RuntimeException e) {
+					// read it through a new connection
+				}
+			}
+			discard(context, "the connection failed during " + action + " of " + target.name());
+			SQLException cause = error != null ? error : new SQLException(failed.message());
+			PartitionExpiryResult verified = verifyExpiry(context, parent, action, List.of(target),
+					failed.executedSql(), failed.partitions(), failed.deferredByLimit(), cause);
+			return new PartitionExpiryResult(verified.status(), verified.failureKind(), verified.sqlState(),
+					verified.message(), verified.executedSql(), verified.partitions(), verified.deferredByLimit());
+		}
 		if (failed.failureKind() != FailureKind.CONNECTION) {
 			try {
 				PartitionApplySupport.PartitionState state = context.support.partitionState(context.connection,
@@ -1274,7 +1339,7 @@ public class PartitionApplier {
 		discard(context, "the connection failed during the concurrent detach of " + target.name());
 		SQLException cause = error != null ? error : new SQLException(failed.message());
 		// the outcome of the target is added by the caller
-		PartitionExpiryResult verified = verifyExpiry(context, parent, List.of(target), failed.executedSql(),
+		PartitionExpiryResult verified = verifyExpiry(context, parent, action, List.of(target), failed.executedSql(),
 				failed.partitions(), failed.deferredByLimit(), cause);
 		return new PartitionExpiryResult(verified.status(), verified.failureKind(), verified.sqlState(),
 				verified.message(), verified.executedSql(), verified.partitions(), verified.deferredByLimit());
@@ -1713,38 +1778,71 @@ public class PartitionApplier {
 		if (nothingCreated && !Objects.equals(approvedParent.stateFingerprint(), current.stateFingerprint())) {
 			return "The database state differs from the approved plan; plan again";
 		}
-		List<ApprovedOperation> approvedDetaches = approvedParent.operations().stream()
-				.filter(o -> o.operation() == PartitionApprovedPlan.Operation.DETACH_PARTITION).toList();
-		if (!PartitionApprovedPlan.detaches(detaches).equals(approvedDetaches)) {
-			return "The partitions to detach differ from the approved plan; plan again";
+		List<ApprovedOperation> approvedExpiries = approvedParent.operations().stream()
+				.filter(o -> o.operation() == PartitionApprovedPlan.Operation.DETACH_PARTITION
+						|| o.operation() == PartitionApprovedPlan.Operation.DROP_PARTITION
+						|| o.operation() == PartitionApprovedPlan.Operation.MOVE_PARTITION)
+				.toList();
+		if (!PartitionApprovedPlan.detaches(detaches).equals(approvedExpiries)) {
+			return "The partitions to expire differ from the approved plan; plan again";
 		}
 		return null;
 	}
 
-	/**
-	 * Reads the partitions again through a new connection after an unknown commit
-	 * result. A partition counts as detached only when the same table, by its
-	 * identifier, is now an ordinary table.
-	 */
 	private PartitionExpiryResult verifyExpiry(Context context, ParentTableIdentity parent,
 			List<PartitionRunRecorder.DetachTarget> targets, List<String> executed, List<String> names, int deferred,
 			SQLException commitError) {
+		return verifyExpiry(context, parent, PartitionExpiry.Action.DETACH, targets, executed, names, deferred,
+				commitError);
+	}
+
+	/**
+	 * Reads the partitions again through a new connection after an unknown commit
+	 * result.
+	 */
+	private PartitionExpiryResult verifyExpiry(Context context, ParentTableIdentity parent,
+			PartitionExpiry.Action action, List<PartitionRunRecorder.DetachTarget> targets, List<String> executed,
+			List<String> names, int deferred, SQLException commitError) {
 		PartitionExpiryResult uncertain = new PartitionExpiryResult(PartitionExpiryResult.Status.COMMIT_UNCERTAIN,
 				context.support.classify(commitError), commitError.getSQLState(),
 				"The commit result is not known: " + commitError.getMessage(), executed, names, deferred);
 		if (context.reconnect == null || !context.run.identity().isComplete() || !context.released) {
 			return uncertain;
 		}
+		boolean autoExpiry = action == PartitionExpiry.Action.DROP_PARTITION || action == PartitionExpiry.Action.MOVE;
 		try (Connection connection = context.reconnect.open()) {
 			if (!context.run.identity().isSameAs(context.support.identify(connection))) {
 				return uncertain;
 			}
-			connection.setAutoCommit(false);
+			if (supportsTransactions(context)) {
+				connection.setAutoCommit(false);
+			}
 			try {
 				context.support.setTimeouts(connection, context.options.lockTimeout(),
 						context.options.statementTimeout());
 				if (!context.support.lock(connection, parent, context.options.verificationLockWait())) {
 					return uncertain;
+				}
+				if (autoExpiry) {
+					int applied = 0;
+					for (PartitionRunRecorder.DetachTarget target : targets) {
+						PartitionExpiryResult.Status st = context.support.verifyAutoExpiry(connection, parent, action,
+								target, true);
+						if (st == PartitionExpiryResult.Status.VERIFIED_APPLIED) {
+							applied++;
+						} else {
+							return withStatus(uncertain, PartitionExpiryResult.Status.NEEDS_REVIEW,
+									"The result was not known and partition " + target.name()
+											+ " is still present; manual review is required");
+						}
+					}
+					if (applied == targets.size()) {
+						return withStatus(uncertain, PartitionExpiryResult.Status.VERIFIED_APPLIED,
+								"The result was not known; the partitions were confirmed removed afterwards")
+								.withOutcomes(outcomes(targets, PartitionExpiryResult.Status.VERIFIED_APPLIED));
+					}
+					return withStatus(uncertain, PartitionExpiryResult.Status.NEEDS_REVIEW,
+							"Only some of the partitions were confirmed removed");
 				}
 				int detached = 0;
 				int attached = 0;
@@ -1783,10 +1881,17 @@ public class PartitionApplier {
 				return withStatus(uncertain, PartitionExpiryResult.Status.NEEDS_REVIEW,
 						"Only some of the partitions were found detached");
 			} finally {
+				if (supportsTransactions(context)) {
+					try {
+						connection.rollback();
+					} catch (SQLException e) {
+						// the verification connection is closed below
+					}
+				}
 				try {
-					connection.rollback();
-				} catch (SQLException e) {
-					// the verification connection is closed below
+					context.support.transactionEnded(connection);
+				} catch (SQLException | RuntimeException e) {
+					// ignored on verification connection close
 				}
 			}
 		} catch (SQLException | RuntimeException e) {
@@ -1976,6 +2081,10 @@ public class PartitionApplier {
 		return result;
 	}
 
+	private static boolean supportsTransactions(Context context) {
+		return context.support == null || context.support.supportsTransactions();
+	}
+
 	/**
 	 * Rolls the transaction back. When the rollback fails, the state of the
 	 * connection is not known and the connection is discarded.
@@ -1984,11 +2093,13 @@ public class PartitionApplier {
 		if (context.discarded) {
 			return;
 		}
-		try {
-			context.connection.rollback();
-		} catch (SQLException | RuntimeException e) {
-			discard(context, "a rollback failed: " + e.getMessage());
-			return;
+		if (supportsTransactions(context)) {
+			try {
+				context.connection.rollback();
+			} catch (SQLException | RuntimeException e) {
+				discard(context, "a rollback failed: " + e.getMessage());
+				return;
+			}
 		}
 		transactionEnded(context);
 	}

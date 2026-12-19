@@ -18,6 +18,25 @@ import com.sqlapp.data.schemas.Table;
 
 class JdbcBatchBulkInsertExecutorTest extends AbstractDbTest {
 	@Test
+	void dialectValidationRunsBeforeOpeningStatementsOrConsumingRows() throws Exception {
+		var failure = new java.sql.SQLException("Storage does not support rollback");
+		var table = new Table("T");
+		var connection = (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { java.sql.Connection.class }, (p, m, a) -> {
+					throw new AssertionError("No JDBC statement should be opened after failed validation");
+				});
+		var dialect = new com.sqlapp.data.db.dialect.Dialect(() -> null) {
+			@Override
+			public void validateJdbcBatchInsert(java.sql.Connection actual, Table target) throws java.sql.SQLException {
+				assertTrue(actual == connection);
+				assertTrue(target == table);
+				throw failure;
+			}
+		};
+		assertEquals(failure, assertThrows(java.sql.SQLException.class,
+				() -> new JdbcBatchBulkInsertExecutor(dialect).execute(connection, table, BulkOption.defaults())));
+	}
+	@Test
 	void copiesAuditTimestampsAndVersionCountersVerbatimIncludingNulls() throws Exception {
 		testDb(connection -> {
 			execute(connection,

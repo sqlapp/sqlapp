@@ -538,6 +538,20 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
+	 * Character count SQL for a column, or {@code null} when it cannot be verified.
+	 * The column is the source declaration; the expression is already quoted.
+	 * Existing dialects retain their function-name implementation by default.
+	 *
+	 * @param column source column, or null when its declaration is unavailable
+	 * @param expression quoted column expression
+	 * @return SQL that counts characters, never bytes
+	 */
+	public String getCharacterLengthExpression(final Column column, final String expression) {
+		final String function = getCharacterLengthFunction();
+		return function == null ? null : function + "(" + expression + ")";
+	}
+
+	/**
 	 * DB製品名(シンプル名)
 	 */
 	public String getSimpleName() {
@@ -1907,6 +1921,17 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 */
 	public boolean supportsJdbcTableMetadata() {
 		return true;
+	}
+
+	/**
+	 * Validates dialect-specific JDBC batch transaction prerequisites before any row
+	 * is written. The default imposes no additional requirement.
+	 *
+	 * @param connection caller-owned destination connection
+	 * @param table canonical destination table
+	 * @throws SQLException if the target cannot meet the requested connection semantics
+	 */
+	public void validateJdbcBatchInsert(final Connection connection, final Table table) throws SQLException {
 	}
 
 	public boolean matchDataTypeName(final DataType dataType, final String dataTypeName) {

@@ -8,6 +8,26 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Partition maintenance
+
+To support direct partition expiry on auto-partitioned databases (ClickHouse
+`DROP_PARTITION`, with `MOVE` reserved for a follow-up phase), the Java API in
+`com.sqlapp.data.db.partition` has the following pre-1.0 changes:
+
+- `PartitionPlan.detaches()` has been renamed to `PartitionPlan.expiries()`.
+  Update Java callers and tests that inspect planned expiry operations.
+- `PartitionExpiry.Action` adds `DROP_PARTITION` and `MOVE`, and
+  `PartitionOperation` / `PartitionApprovedPlan.Operation` add `DROP_PARTITION`
+  and `MOVE_PARTITION`. Update exhaustive switches on those enums.
+- `PartitionPolicy`, `PartitionExpiry`, `ParentTableIdentity`,
+  `PartitionEnvironment`, `PlannedPartition`, and
+  `PartitionRunRecorder.DetachTarget` gained optional record components while
+  keeping existing compatibility constructors. Existing `DETACH` policies
+  retain their exact `policyFingerprint`, so existing approved plans remain
+  valid.
+- No YAML configuration change is required for existing RDBMS policies
+  (`expiry.mode` remains required for `DETACH`).
+
 ## TOML root values
 
 Jackson 3.3 now rejects root-level arrays when writing TOML instead of producing

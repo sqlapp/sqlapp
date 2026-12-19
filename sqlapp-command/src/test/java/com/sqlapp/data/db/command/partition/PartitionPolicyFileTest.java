@@ -359,4 +359,34 @@ class PartitionPolicyFileTest {
 			assertTrue(message.contains(expected), expected + " in " + message);
 		}
 	}
+
+	@Test
+	void detachStillRequiresModeWhileDropPartitionAllowsOmittingMode() {
+		CommandException e = assertThrows(CommandException.class, () -> PartitionPolicyFile.read("""
+				policies:
+				  - id: detach-no-mode
+				    table: public.events
+				    interval: MONTH
+				    timeZone: UTC
+				    retention:
+				      months: 12
+				    expiry:
+				      action: DETACH
+				"""));
+		assertTrue(e.getMessage().contains("policies[0].expiry.mode: required"), e.getMessage());
+
+		List<PartitionPolicy> policies = PartitionPolicyFile.read("""
+				policies:
+				  - id: ch-drop
+				    table: analytics.events
+				    interval: MONTH
+				    timeZone: UTC
+				    retention:
+				      months: 12
+				    expiry:
+				      action: DROP_PARTITION
+				""");
+		assertEquals(PartitionExpiry.Action.DROP_PARTITION, policies.getFirst().expiry().action());
+		assertEquals(PartitionExpiry.Mode.NORMAL, policies.getFirst().expiry().mode());
+	}
 }

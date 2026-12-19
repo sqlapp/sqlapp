@@ -608,12 +608,9 @@ public final class DefaultValueMigration {
 
 	private static Result bool(final String sql, final boolean value, final Column source, final Column target,
 			final DefaultExpressionSupport support) {
-		if (target.getDataType() == DataType.BOOLEAN) {
-			return exact(sql, support.booleanLiteral(value, target), "literal-boolean");
-		}
-		if (target.getDataType() == DataType.BIT && (target.getLength() == null || target.getLength() == 1L)) {
-			return exact(sql, support.bitLiteral(value ? "1" : "0", target), "literal-bit");
-		}
+		final String literal = support.booleanDefaultLiteral(value, target);
+		if (literal != null)
+			return exact(sql, literal, target.getDataType() == DataType.BIT ? "literal-bit" : "literal-boolean");
 		return requiresAction(sql, "literal-boolean", "DEFAULT_TARGET_TYPE", "Column " + source.getName()
 				+ ": boolean DEFAULT " + sql + " has no translation for target type " + target.getDataType() + ".");
 	}

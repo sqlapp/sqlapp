@@ -110,6 +110,9 @@ public final class PartitionPlanReport {
 			expiry.put("mode", policy.expiry().mode().name());
 			expiry.put("maxPerRun", policy.expiry().maxPerRun());
 			expiry.put("finalizePending", policy.expiry().finalizePending());
+			if (policy.expiry().targetTable() != null) {
+				expiry.put("targetTable", policy.expiry().targetTable());
+			}
 			if (policy.expiry().archive() != null) {
 				Map<String, Object> archive = new LinkedHashMap<>();
 				archive.put("schema", policy.expiry().archive().schemaName());
@@ -154,6 +157,9 @@ public final class PartitionPlanReport {
 		if (parent != null) {
 			Map<String, Object> parentMap = new LinkedHashMap<>();
 			parentMap.put("id", parent.id());
+			if (parent.uid() != null) {
+				parentMap.put("uid", parent.uid());
+			}
 			parentMap.put("schemaName", parent.schemaName());
 			parentMap.put("tableName", parent.tableName());
 			target.put("parent", parentMap);
@@ -170,8 +176,8 @@ public final class PartitionPlanReport {
 				operations.add(operation(PartitionApprovedPlan.Operation.ofCreate(create).name(), order++, create));
 			}
 			order = 1;
-			for (PlannedPartition detach : plan.detaches()) {
-				operations.add(operation("DETACH_PARTITION", order++, detach));
+			for (PlannedPartition expiry : plan.expiries()) {
+				operations.add(operation(PartitionApprovedPlan.Operation.ofExpiry(expiry).name(), order++, expiry));
 			}
 		}
 		if (retirement != null) {
@@ -340,9 +346,14 @@ public final class PartitionPlanReport {
 					builder.append("  finalize ").append(finalize.name())
 							.append(" (checked against the run records when applied)\n");
 				}
-				for (PlannedPartition detach : plan.detaches()) {
-					builder.append("  detach ").append(detach.name());
-					if (!detach.isReady()) {
+				for (PlannedPartition expiry : plan.expiries()) {
+					String verb = switch (expiry.effectiveExpiryAction()) {
+					case DROP_PARTITION -> "drop partition ";
+					case MOVE -> "move partition ";
+					default -> "detach ";
+					};
+					builder.append("  ").append(verb).append(expiry.name());
+					if (!expiry.isReady()) {
 						builder.append(" (not ready)");
 					}
 					builder.append('\n');

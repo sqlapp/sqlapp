@@ -36,6 +36,7 @@ public class JdbcBatchBulkInsertExecutor implements BulkInsertExecutor {
 		java.util.Objects.requireNonNull(connection, "connection");
 		java.util.Objects.requireNonNull(table, "table");
 		validateOptions(options);
+		dialect.validateJdbcBatchInsert(connection, table);
 		final BulkOption effective = options == null ? BulkOption.defaults() : options;
 		final List<Column> columns = writableColumns(table, effective);
 		for (var column : columns) {

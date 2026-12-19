@@ -59,6 +59,42 @@ public interface PartitionDdlFactory {
 	List<SqlOperation> detachPartition(Table parent, Table partition, DetachMode mode);
 
 	/**
+	 * Creates the SQL that drops an active expired partition directly.
+	 *
+	 * @param parent    partitioned table
+	 * @param partition partition to drop ({@code partition.getName()} is the
+	 *                  partition identifier/key)
+	 * @return the SQL
+	 * @throws IllegalArgumentException when direct partition drop is not supported
+	 */
+	default List<SqlOperation> dropPartition(Table parent, Table partition) {
+		throw new IllegalArgumentException("Dropping an active partition directly is not supported");
+	}
+
+	/**
+	 * Creates the SQL that moves an active expired partition directly into an
+	 * existing archive table.
+	 *
+	 * @param parent      partitioned table
+	 * @param partition   partition to move
+	 * @param targetTable existing archive table
+	 * @return the SQL
+	 * @throws IllegalArgumentException when moving an active partition is not
+	 *                                  supported
+	 */
+	default List<SqlOperation> movePartition(Table parent, Table partition, Table targetTable) {
+		throw new IllegalArgumentException("Moving an active partition to another table is not supported");
+	}
+
+	/**
+	 * @return {@code true} when this dialect uses an in-JVM cooperative run lock
+	 *         rather than a database-side advisory lock
+	 */
+	default boolean usesInJvmRunLock() {
+		return false;
+	}
+
+	/**
 	 * Creates the SQL that moves a table, a partition detached earlier, to another
 	 * schema, with its indexes and owned sequences.
 	 *
@@ -242,6 +278,20 @@ public interface PartitionDdlFactory {
 	 */
 	default boolean finishesPendingDetaches() {
 		return supportedOperations().contains(PartitionOperation.DETACH_CONCURRENTLY);
+	}
+
+	/**
+	 * @param action expiry action
+	 * @return human-readable precondition description for a planned expiry
+	 */
+	default String expiryPreconditionDescription(PartitionExpiry.Action action) {
+		if (action == PartitionExpiry.Action.DROP_PARTITION) {
+			return "The partition is dropped directly and permanently; actual data range is verified below the retention boundary before execution.";
+		}
+		if (action == PartitionExpiry.Action.MOVE) {
+			return "The partition is moved directly into the target archive table; structural compatibility is checked before execution.";
+		}
+		return detachPreconditionDescription();
 	}
 
 	/**

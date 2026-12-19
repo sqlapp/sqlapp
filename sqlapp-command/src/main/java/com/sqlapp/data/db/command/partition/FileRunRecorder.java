@@ -546,6 +546,9 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 		expiry.put("retentionBoundary",
 				plan.plan().retentionBoundary() == null ? null : plan.plan().retentionBoundary().toString());
 		expiry.put("parentId", parent.id());
+		if (parent.uid() != null) {
+			expiry.put("parentUid", parent.uid());
+		}
 		expiry.put("targets", targets.stream().map(t -> {
 			Map<String, Object> m = new LinkedHashMap<>();
 			m.put("order", targets.indexOf(t) + 1);
@@ -554,6 +557,9 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 			m.put("id", t.id());
 			m.put("lowerTyped", t.lower());
 			m.put("upperTyped", t.upper());
+			if (t.snapshot() != null) {
+				m.put("snapshot", t.snapshot());
+			}
 			m.put("stateBefore", "ATTACHED");
 			return m;
 		}).toList());
@@ -570,7 +576,7 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 		Map<String, Object> started = new LinkedHashMap<>(expiry);
 		started.put("status", "STARTED");
 		started.put("sql",
-				plan.plan().detaches().stream().flatMap(d -> d.sql().stream()).map(o -> o.getSqlText()).toList());
+				plan.plan().expiries().stream().flatMap(d -> d.sql().stream()).map(o -> o.getSqlText()).toList());
 		map.put("expiry", started);
 		write(fileName(plan.policy().id(), plan.planId()), map);
 	}

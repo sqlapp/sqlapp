@@ -64,7 +64,20 @@ public record PartitionApprovedPlan(DatabaseIdentity identity, List<ApprovedPare
 	public enum Operation {
 		CREATE_PARTITION,
 		/** Create a partition and move the rows of its range out of the default partition. */
-		CREATE_PARTITION_MOVING_DEFAULT_ROWS, DETACH_PARTITION, FINALIZE_PARTITION, ARCHIVE_TABLE, DROP_TABLE;
+		CREATE_PARTITION_MOVING_DEFAULT_ROWS, DETACH_PARTITION, DROP_PARTITION, MOVE_PARTITION, FINALIZE_PARTITION,
+		ARCHIVE_TABLE, DROP_TABLE;
+
+		/**
+		 * @param partition a planned expiry
+		 * @return the operation of its expiry
+		 */
+		public static Operation ofExpiry(PlannedPartition partition) {
+			return switch (partition.effectiveExpiryAction()) {
+			case DROP_PARTITION -> DROP_PARTITION;
+			case MOVE -> MOVE_PARTITION;
+			default -> DETACH_PARTITION;
+			};
+		}
 
 		/**
 		 * @return {@code true} for a creation of a partition
@@ -142,8 +155,8 @@ public record PartitionApprovedPlan(DatabaseIdentity identity, List<ApprovedPare
 		List<ApprovedOperation> result = new ArrayList<>(finalizes(plan));
 		result.addAll(creates(plan));
 		int order = 1;
-		for (PlannedPartition detach : plan.detaches()) {
-			result.add(operation(Operation.DETACH_PARTITION, order++, detach));
+		for (PlannedPartition expiry : plan.expiries()) {
+			result.add(operation(Operation.ofExpiry(expiry), order++, expiry));
 		}
 		return result;
 	}
@@ -163,21 +176,21 @@ public record PartitionApprovedPlan(DatabaseIdentity identity, List<ApprovedPare
 
 	/**
 	 * @param plan a plan of one policy
-	 * @return the partitions to detach of the plan, as approved operations
+	 * @return the expiry operations of the plan, as approved operations
 	 */
 	public static List<ApprovedOperation> detaches(PartitionPlan plan) {
-		return detaches(plan.detaches());
+		return detaches(plan.expiries());
 	}
 
 	/**
-	 * @param detaches partitions to detach, in order
+	 * @param expiries expiry operations, in order
 	 * @return them as approved operations
 	 */
-	public static List<ApprovedOperation> detaches(List<PlannedPartition> detaches) {
+	public static List<ApprovedOperation> detaches(List<PlannedPartition> expiries) {
 		List<ApprovedOperation> result = new ArrayList<>();
 		int order = 1;
-		for (PlannedPartition detach : detaches) {
-			result.add(operation(Operation.DETACH_PARTITION, order++, detach));
+		for (PlannedPartition expiry : expiries) {
+			result.add(operation(Operation.ofExpiry(expiry), order++, expiry));
 		}
 		return result;
 	}
