@@ -32,4 +32,14 @@ public class AlloyDB17 extends Postgres170 implements AlloyDB {
 		return new com.sqlapp.data.db.dialect.alloydb.sql.AlloyDB17SqlFactoryRegistry(this);
 	}
 
+	/**
+	 * Experimental partition maintenance support reusing PostgreSQL 17 behavior.
+	 * Real AlloyDB / AlloyDB Omni partition maintenance execution remains
+	 * unverified.
+	 */
+	@Override
+	protected boolean supportsPartitionMaintenance() {
+		return true;
+	}
+
 }

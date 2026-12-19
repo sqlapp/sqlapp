@@ -16,6 +16,14 @@ but the tested public registry had neither `18.3.0` nor `18.1.0`; no unexecuted
 
 ## Use
 
+### Partition maintenance (experimental)
+
+AlloyDB / AlloyDB Omni 15–17 enables `planPartitionMaintenance` and
+`applyPartitionMaintenance` as **experimental**, reusing PostgreSQL 15+
+declarative partition maintenance (creation, default-partition row move,
+`DETACH` / `DETACH CONCURRENTLY` / `FINALIZE`, `ARCHIVE` and `DROP`). Real
+AlloyDB / AlloyDB Omni partition maintenance execution remains unverified.
+
 ### Transform models
 
 AlloyDB/Omni 15–17 has a dedicated VIEW, TABLE and INCREMENTAL provider. Use

@@ -32,4 +32,14 @@ public class AlloyDB16 extends Postgres160 implements AlloyDB {
 		return new com.sqlapp.data.db.dialect.alloydb.sql.AlloyDB16SqlFactoryRegistry(this);
 	}
 
+	/**
+	 * Experimental partition maintenance support reusing PostgreSQL 16 behavior.
+	 * Real AlloyDB / AlloyDB Omni partition maintenance execution remains
+	 * unverified.
+	 */
+	@Override
+	protected boolean supportsPartitionMaintenance() {
+		return true;
+	}
+
 }
