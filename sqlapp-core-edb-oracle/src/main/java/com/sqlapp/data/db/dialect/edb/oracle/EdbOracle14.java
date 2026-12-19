@@ -62,4 +62,14 @@ public class EdbOracle14 extends Postgres140 implements EdbOracle {
 		return registry;
 	}
 
+	/**
+	 * Experimental partition maintenance support reusing PostgreSQL 14 native
+	 * declarative partitioning behavior. Real EPAS execution and EDB partition
+	 * extensions remain unverified.
+	 */
+	@Override
+	protected boolean supportsPartitionMaintenance() {
+		return true;
+	}
+
 }

@@ -62,4 +62,14 @@ public class EdbOracle17 extends Postgres170 implements EdbOracle {
 		return registry;
 	}
 
+	/**
+	 * Experimental partition maintenance support reusing PostgreSQL 17 native
+	 * declarative partitioning behavior. Real EPAS execution and EDB partition
+	 * extensions remain unverified.
+	 */
+	@Override
+	protected boolean supportsPartitionMaintenance() {
+		return true;
+	}
+
 }
