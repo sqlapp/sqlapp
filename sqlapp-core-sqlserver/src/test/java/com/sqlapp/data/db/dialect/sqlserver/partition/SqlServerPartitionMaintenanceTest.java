@@ -7,6 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -17,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.dialect.sqlserver.DialectHolder;
+import com.sqlapp.data.db.partition.DatabaseIdentity;
 import com.sqlapp.data.db.partition.PartitionBound;
 import com.sqlapp.data.db.partition.PartitionBoundValue;
 import com.sqlapp.data.db.partition.PartitionExpiry;
@@ -62,6 +69,42 @@ class SqlServerPartitionMaintenanceTest {
 		assertFalse(SqlServerPartitionApplySupport.isAtLeast2016Sp1("13.0.4000.0"));
 		assertTrue(SqlServerPartitionApplySupport.isAtLeast2016Sp1("13.0.4001.0"));
 		assertTrue(SqlServerPartitionApplySupport.isAtLeast2016Sp1("14.0.1000.169"));
+	}
+
+	@Test
+	void applyProblemAllowsAzureSqlDatabaseAndManagedInstance() throws SQLException {
+		SqlServerPartitionApplySupport support = new SqlServerPartitionApplySupport();
+		// Azure SQL Database (5) and Managed Instance (8) report ProductVersion 12.x
+		assertNull(support.applyProblem(engineEditionConnection(5, "12.0.2000.8")));
+		assertNull(support.applyProblem(engineEditionConnection(8, "12.0.2000.8")));
+		// On-premises SQL Server 2014 (12.x) and 2016 RTM (13.0.4000) stay rejected
+		String problem2014 = support.applyProblem(engineEditionConnection(3, "12.0.6024.0"));
+		assertNotNull(problem2014);
+		assertTrue(problem2014.contains("2016 SP1"), problem2014);
+		String problem2016Rtm = support.applyProblem(engineEditionConnection(3, "13.0.4000.0"));
+		assertNotNull(problem2016Rtm);
+		// SQL Server 2016 SP1+ is allowed
+		assertNull(support.applyProblem(engineEditionConnection(3, "13.0.4001.0")));
+	}
+
+	@Test
+	void identifyFallsBackToServerAndDatabaseNameWhenRecoveryStatusUnavailable() {
+		SqlServerPartitionApplySupport support = new SqlServerPartitionApplySupport();
+		DatabaseIdentity withGuid = support
+				.identify(identifyConnection("11111111-2222-3333-4444-555555555555", "appdb", "myserver", false));
+		assertEquals("sqlserver-db:11111111-2222-3333-4444-555555555555:appdb", withGuid.systemIdentifier());
+		assertEquals("myserver", withGuid.databaseId());
+		assertTrue(withGuid.isComplete());
+
+		DatabaseIdentity fallbackOnError = support.identify(identifyConnection(null, "appdb", "myserver", true));
+		assertEquals("sqlserver:myserver:appdb", fallbackOnError.systemIdentifier());
+		assertEquals("myserver", fallbackOnError.databaseId());
+		assertTrue(fallbackOnError.isComplete());
+
+		DatabaseIdentity fallbackOnEmpty = support.identify(identifyConnection(null, "appdb", "myserver", false));
+		assertEquals("sqlserver:myserver:appdb", fallbackOnEmpty.systemIdentifier());
+		assertEquals("myserver", fallbackOnEmpty.databaseId());
+		assertTrue(fallbackOnEmpty.isComplete());
 	}
 
 	@Test
@@ -235,5 +278,93 @@ class SqlServerPartitionMaintenanceTest {
 		dbo.getTables().add(orders);
 		catalog.getSchemas().add(dbo);
 		return catalog;
+	}
+
+	private static Connection engineEditionConnection(int edition, String productVersion) {
+		return proxy(Connection.class, (c, m, a) -> {
+			if ("createStatement".equals(m.getName())) {
+				return proxy(Statement.class, (s, sm, sa) -> {
+					if ("executeQuery".equals(sm.getName())) {
+						boolean[] read = { false };
+						return proxy(ResultSet.class, (r, rm, ra) -> switch (rm.getName()) {
+						case "next" -> {
+							boolean has = !read[0];
+							read[0] = true;
+							yield has;
+						}
+						case "getInt" -> edition;
+						case "getString" -> productVersion;
+						case "close" -> null;
+						default -> throw new UnsupportedOperationException(rm.getName());
+						});
+					}
+					if ("close".equals(sm.getName())) {
+						return null;
+					}
+					throw new UnsupportedOperationException(sm.getName());
+				});
+			}
+			throw new UnsupportedOperationException(m.getName());
+		});
+	}
+
+	private static Connection identifyConnection(String guid, String dbName, String serverName,
+			boolean failRecoveryStatus) {
+		return proxy(Connection.class, (c, m, a) -> {
+			if ("createStatement".equals(m.getName())) {
+				return proxy(Statement.class, (s, sm, sa) -> {
+					if ("executeQuery".equals(sm.getName())) {
+						String sql = (String) sa[0];
+						if (sql.contains("sys.database_recovery_status")) {
+							if (failRecoveryStatus) {
+								throw new SQLException("VIEW ANY DATABASE permission denied");
+							}
+							boolean[] read = { false };
+							boolean hasRow = guid != null;
+							return proxy(ResultSet.class, (r, rm, ra) -> switch (rm.getName()) {
+							case "next" -> {
+								boolean has = hasRow && !read[0];
+								read[0] = true;
+								yield has;
+							}
+							case "getString" -> switch ((Integer) ra[0]) {
+							case 1 -> guid;
+							case 2 -> dbName;
+							case 3 -> serverName;
+							default -> null;
+							};
+							case "close" -> null;
+							default -> throw new UnsupportedOperationException(rm.getName());
+							});
+						}
+						boolean[] read = { false };
+						return proxy(ResultSet.class, (r, rm, ra) -> switch (rm.getName()) {
+						case "next" -> {
+							boolean has = !read[0];
+							read[0] = true;
+							yield has;
+						}
+						case "getString" -> switch ((Integer) ra[0]) {
+						case 1 -> dbName;
+						case 2 -> serverName;
+						default -> null;
+						};
+						case "close" -> null;
+						default -> throw new UnsupportedOperationException(rm.getName());
+						});
+					}
+					if ("close".equals(sm.getName())) {
+						return null;
+					}
+					throw new UnsupportedOperationException(sm.getName());
+				});
+			}
+			throw new UnsupportedOperationException(m.getName());
+		});
+	}
+
+	@SuppressWarnings("unchecked")
+	private static <T> T proxy(Class<T> type, InvocationHandler handler) {
+		return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type }, handler);
 	}
 }

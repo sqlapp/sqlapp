@@ -34,6 +34,12 @@ public class SqlServerPartitionApplySupport implements PartitionApplySupport {
 	/** SQL Server lock timeout error number. */
 	static final int ERROR_LOCK_TIMEOUT = 1222;
 
+	/** {@code SERVERPROPERTY('EngineEdition')} for Azure SQL Database. */
+	static final int ENGINE_EDITION_AZURE_SQL_DATABASE = 5;
+
+	/** {@code SERVERPROPERTY('EngineEdition')} for Azure SQL Managed Instance. */
+	static final int ENGINE_EDITION_AZURE_SQL_MANAGED_INSTANCE = 8;
+
 	private final Map<Connection, Integer> savedLockTimeouts = Collections.synchronizedMap(new IdentityHashMap<>());
 
 	@Override
@@ -51,7 +57,21 @@ public class SqlServerPartitionApplySupport implements PartitionApplySupport {
 					return new DatabaseIdentity("sqlserver-db:" + guid + ":" + dbName,
 							serverName == null ? guid : serverName, "sqlserver");
 				}
-				if (!CommonUtils.isEmpty(serverName)) {
+				if (!CommonUtils.isEmpty(serverName) && !CommonUtils.isEmpty(dbName)) {
+					return new DatabaseIdentity("sqlserver:" + serverName + ":" + dbName, serverName, "sqlserver");
+				}
+			}
+		} catch (SQLException ignored) {
+		}
+		// Fallback when sys.database_recovery_status is unavailable or returns no rows
+		// (for example, restricted principals on Azure SQL Database).
+		try (Statement st = connection.createStatement();
+				ResultSet rs = st
+						.executeQuery("SELECT DB_NAME(), CAST(SERVERPROPERTY('ServerName') AS nvarchar(256))")) {
+			if (rs.next()) {
+				String dbName = rs.getString(1);
+				String serverName = rs.getString(2);
+				if (!CommonUtils.isEmpty(serverName) && !CommonUtils.isEmpty(dbName)) {
 					return new DatabaseIdentity("sqlserver:" + serverName + ":" + dbName, serverName, "sqlserver");
 				}
 			}
@@ -68,11 +88,10 @@ public class SqlServerPartitionApplySupport implements PartitionApplySupport {
 			if (rs.next()) {
 				int edition = rs.getInt(1);
 				String version = rs.getString(2);
-				// Azure SQL Database (5) and Azure SQL Managed Instance (8) stay disabled until
-				// verified
-				if (edition == 5 || edition == 8) {
-					return "SQL Server partition maintenance is not enabled for Azure SQL (EngineEdition=" + edition
-							+ ")";
+				// Azure SQL Database (5) and Azure SQL Managed Instance (8) are enabled as
+				// experimental; they always report ProductVersion 12.x.
+				if (isAzureSql(edition)) {
+					return null;
 				}
 				if (!isAtLeast2016Sp1(version)) {
 					return "SQL Server partition maintenance requires SQL Server 2016 SP1 (13.0.4001) or later: "
@@ -81,6 +100,11 @@ public class SqlServerPartitionApplySupport implements PartitionApplySupport {
 			}
 		}
 		return null;
+	}
+
+	static boolean isAzureSql(int engineEdition) {
+		return engineEdition == ENGINE_EDITION_AZURE_SQL_DATABASE
+				|| engineEdition == ENGINE_EDITION_AZURE_SQL_MANAGED_INSTANCE;
 	}
 
 	static boolean isAtLeast2016Sp1(String productVersion) {
