@@ -123,6 +123,11 @@ public final class HiRDBArrayJdbcTypeHandler implements JdbcTypeHandler {
 			case Types.SMALLINT -> Short.class;
 			case Types.DECIMAL, Types.NUMERIC -> java.math.BigDecimal.class;
 			case Types.CHAR, Types.VARCHAR -> String.class;
+			case Types.REAL -> Float.class;
+			case Types.FLOAT, Types.DOUBLE -> Double.class;
+			case Types.DATE -> java.sql.Date.class;
+			case Types.TIME -> java.sql.Time.class;
+			case Types.TIMESTAMP -> java.sql.Timestamp.class;
 			default -> throw new SQLException("Unsupported HiRDB array JDBC element type: " + jdbcType);
 			};
 			Object typed = java.lang.reflect.Array.newInstance(component, values.length);
@@ -130,6 +135,11 @@ public final class HiRDBArrayJdbcTypeHandler implements JdbcTypeHandler {
 				Object converted;
 				try {
 					converted = com.sqlapp.data.converter.Converters.getDefault().convertObject(values[n], component);
+					if (converted instanceof Float floatValue && !Float.isFinite(floatValue)
+							|| converted instanceof Double doubleValue && !Double.isFinite(doubleValue))
+						throw new IllegalArgumentException("HiRDB floating-point arrays require finite values");
+					if (converted instanceof java.sql.Timestamp timestamp)
+						converted = roundTimestamp(timestamp, column);
 				} catch (RuntimeException ex) {
 					throw new SQLException("HiRDB array element cannot be converted at index " + n, ex);
 				}
@@ -139,6 +149,22 @@ public final class HiRDBArrayJdbcTypeHandler implements JdbcTypeHandler {
 			}
 			s.setObject(index, typed, jdbcType);
 		}
+	}
+
+	private static java.sql.Timestamp roundTimestamp(java.sql.Timestamp timestamp, Column column) {
+		long precision = column.getLength() == null ? 0 : column.getLength();
+		if (precision < 0 || precision > 6)
+			throw new IllegalArgumentException("HiRDB TIMESTAMP precision must be 0, 2, 4 or 6");
+		int quantum = switch ((int) precision) {
+		case 0 -> 1_000_000_000;
+		case 2 -> 10_000_000;
+		case 4 -> 100_000;
+		case 6 -> 1_000;
+		default -> throw new IllegalArgumentException("HiRDB TIMESTAMP precision must be 0, 2, 4 or 6");
+		};
+		long nanos = timestamp.getNanos();
+		long rounded = (nanos + quantum / 2) / quantum * quantum;
+		return java.sql.Timestamp.from(timestamp.toInstant().plusNanos(rounded - nanos));
 	}
 
 	private static void validateElement(Object element, int index) throws SQLException {

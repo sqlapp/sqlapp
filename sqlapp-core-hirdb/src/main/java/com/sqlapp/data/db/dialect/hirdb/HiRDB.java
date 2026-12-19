@@ -219,11 +219,21 @@ public class HiRDB extends Dialect {
 		for (var type : java.util.List.of(com.sqlapp.data.db.datatype.DataType.INT,
 				com.sqlapp.data.db.datatype.DataType.SMALLINT, com.sqlapp.data.db.datatype.DataType.DECIMAL,
 				com.sqlapp.data.db.datatype.DataType.NUMERIC, com.sqlapp.data.db.datatype.DataType.CHAR,
-				com.sqlapp.data.db.datatype.DataType.VARCHAR)) {
+				com.sqlapp.data.db.datatype.DataType.VARCHAR, com.sqlapp.data.db.datatype.DataType.NCHAR,
+				com.sqlapp.data.db.datatype.DataType.NVARCHAR, com.sqlapp.data.db.datatype.DataType.REAL,
+				com.sqlapp.data.db.datatype.DataType.DOUBLE, com.sqlapp.data.db.datatype.DataType.DATE,
+				com.sqlapp.data.db.datatype.DataType.TIME, com.sqlapp.data.db.datatype.DataType.TIMESTAMP)) {
 			var dbType = getDbDataTypes().getDbType(type);
-			if (dbType != null && !(dbType.getJdbcTypeHandler() instanceof HiRDBArrayJdbcTypeHandler))
-				dbType.setJdbcTypeHandler(new HiRDBArrayJdbcTypeHandler(dbType.getJdbcTypeHandler(),
-						type.getJdbcType().getVendorTypeNumber()));
+			if (dbType != null && !(dbType.getJdbcTypeHandler() instanceof HiRDBArrayJdbcTypeHandler)) {
+				int jdbcType = switch (type) {
+				case DOUBLE -> java.sql.Types.FLOAT;
+				case NCHAR -> java.sql.Types.CHAR;
+				case NVARCHAR -> java.sql.Types.VARCHAR;
+				case NUMERIC -> java.sql.Types.DECIMAL;
+				default -> type.getJdbcType().getVendorTypeNumber();
+				};
+				dbType.setJdbcTypeHandler(new HiRDBArrayJdbcTypeHandler(dbType.getJdbcTypeHandler(), jdbcType));
+			}
 		}
 
 	}
@@ -462,6 +472,35 @@ public class HiRDB extends Dialect {
 	}
 
 	@Override
+	public boolean supportsDefaultValueFunction() {
+		return true;
+	}
+
+	@Override
+	public boolean supportsFunctionOverload() {
+		return true;
+	}
+
+	@Override
+	public com.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionSupport getDefaultExpressionSupport() {
+		return new HiRDBDefaultExpressionSupport(this);
+	}
+
+	@Override
+	public boolean isTemporaryTableSessionDrop() {
+		return false; // GLOBAL TEMPORARY definitions survive disconnect.
+	}
+
+	@Override
+	public String getTemporaryTableName(com.sqlapp.data.schemas.Table table, String prefix, String suffix,
+			boolean withSchema) {
+		if (table.getName() == null || table.getName().isBlank())
+			throw new IllegalArgumentException("HiRDB temporary table requires a name");
+		String name = (prefix == null ? "" : prefix) + table.getName() + (suffix == null ? "" : suffix);
+		return getObjectFullName(withSchema ? table.getSchemaName() : null, name);
+	}
+
+	@Override
 	public boolean supportsLimit() {
 		return true;
 	}
@@ -498,8 +537,19 @@ public class HiRDB extends Dialect {
 	}
 
 	@Override
+	public boolean supportsRuleOnDelete(com.sqlapp.data.schemas.CascadeRule rule) {
+		return rule == com.sqlapp.data.schemas.CascadeRule.None || rule == com.sqlapp.data.schemas.CascadeRule.Cascade
+				|| rule == com.sqlapp.data.schemas.CascadeRule.Restrict;
+	}
+
+	@Override
 	public boolean supportsCascadeUpdate() {
 		return true;
+	}
+
+	@Override
+	public boolean supportsRuleOnUpdate(com.sqlapp.data.schemas.CascadeRule rule) {
+		return supportsRuleOnDelete(rule);
 	}
 
 	@Override

@@ -10,6 +10,9 @@ were cross-checked with the 10-00 documents for the evaluation version.
 Recognition of Version 10 revisions remains provisional; Version 9 and future
 major versions are not selected by this module's resolver.
 
+The [PostgreSQL comparison and implementation priorities](POSTGRES-COMPARISON.md)
+records common-API gaps, the delivered changes and remaining verification needs.
+
 ## Use
 
 Add `com.sqlapp:sqlapp-core-hirdb:<sqlapp-version>` alongside sqlapp-core and
@@ -38,6 +41,34 @@ var schemas = schemaReader.getAllFull(connection);
 Explicit offline access is available as
 `com.sqlapp.data.db.dialect.hirdb.DialectHolder.defaultDialect`.
 No existing public API or configuration format is changed.
+
+### Common temporary-table and locking APIs
+
+```java
+var registry = dialect.createSqlFactoryRegistry();
+var createTemporary = registry.createSql(table, SqlType.CREATE_TEMPORARY);
+var clearTemporary = registry.createSql(table, SqlType.TRUNCATE_TEMPORARY);
+var lock = registry.createSql(permanentTable, SqlType.LOCK);
+```
+
+These calls return SQL without executing it. Temporary creation reuses the native
+table/index generator and defaults to ON COMMIT PRESERVE ROWS. Common TableOptions
+can select DELETE ROWS and a name prefix/suffix; explicit `hirdb.TMP_COMMIT_ROWS`
+on the model takes precedence. Direct CREATE of a temporary model retains its
+existing DELETE ROWS default. Creation and clearing use the same qualified,
+quoted name. Global temporary definitions survive disconnect and need explicit
+DROP when no longer required, after sessions using PRESERVE ROWS have disconnected.
+Clearing emits DELETE FROM, avoiding PURGE TABLE's
+implicit commit. LOCK emits `LOCK TABLE ... IN EXCLUSIVE MODE` for a transaction
+owned by the caller; disable auto-commit first. Temporary-table LOCK is rejected
+because native HiRDB ignores it.
+
+HiRDB default-expression migration recognizes native current date/time functions
+and mixed-character string literals. It reports unknown evaluation timing and
+time-basis differences rather than claiming PostgreSQL transaction-time semantics.
+Only native timestamp precisions 0/2/4/6 are offered. Rewritten arbitrary function
+or arithmetic DEFAULTs remain unresolved. Explicit byte semantics on CHAR/VARCHAR
+are accepted; character-count semantics still require a target-size decision.
 
 ## Implemented scope
 
@@ -1003,7 +1034,8 @@ operations remain outside this batch.
 
 Repeating-column JDBC transfer is now supported through column-aware type
 handlers for INT, SMALLINT, DECIMAL/NUMERIC and CHAR/VARCHAR (including modeled
-MCHAR/MVARCHAR). Supply Column metadata with inclusive array bounds 1..N.
+MCHAR/MVARCHAR), NCHAR/NVARCHAR, REAL/DOUBLE, DATE, TIME and TIMESTAMP.
+Supply Column metadata with inclusive array bounds 1..N.
 The handler applies the shared element converters, constructs typed Java arrays,
 and calls setObject with the **element JDBC type**, not Types.ARRAY. Collections
 and primitive arrays are accepted within the modeled bound; nested/oversize
@@ -1014,9 +1046,14 @@ Malformed non-array or nested driver values and oversized arrays raise
 `SQLException`. Element conversion failures during binding also raise
 `SQLException`, with the zero-based element index and the original conversion
 exception as the cause; no parameter is bound until all elements convert.
+National character arrays use the driver's CHAR/VARCHAR hints, DOUBLE uses FLOAT,
+and NUMERIC uses DECIMAL. Date/time elements use the driver's java.sql classes.
+Timestamp elements are rounded to the modeled native precision (0/2/4/6, default
+0) without changing caller values, including carry into the next second/day.
+Nonfinite floating-point elements are rejected before binding.
 The trial implements getArray but rejects Array.free() and createArrayOf(); the
-adapter therefore does not invoke those unsupported methods. Other array element
-types remain unverified; there is no arbitrary UDT-array transfer support.
+adapter therefore does not invoke those unsupported methods. Interval and arbitrary
+UDT array JDBC transfer remain unverified; native DAT support is separate.
 
 Real batch tests covered integer, VARCHAR and DECIMAL arrays, Japanese text,
 apostrophes, internal NULL elements, empty/NULL arrays, commit and rollback.

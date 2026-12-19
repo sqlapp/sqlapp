@@ -68,7 +68,10 @@ final class HiRDBSqlSupport {
 		if (column.getOnUpdate() != null)
 			throw new UnsupportedOperationException(
 					"HiRDB column ON UPDATE generation is not implemented: " + column.getName());
-		if (column.getTypeStructure() != null || column.getDomain() != null || column.getCharacterSemantics() != null)
+		boolean byteLength = column.getCharacterSemantics() == com.sqlapp.data.schemas.CharacterSemantics.Byte
+				&& (column.getDataType() == DataType.CHAR || column.getDataType() == DataType.VARCHAR);
+		if (column.getTypeStructure() != null || column.getDomain() != null
+				|| column.getCharacterSemantics() != null && !byteLength)
 			throw new UnsupportedOperationException(
 					"HiRDB structured/domain/character-semantics columns are not implemented: " + column.getName());
 		DataType type = column.getDataType();

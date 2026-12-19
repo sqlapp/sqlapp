@@ -36,6 +36,91 @@ class HiRDBObjectsIntegrationTest {
 
 	@Test
 	@org.junit.jupiter.api.Tag("hirdb-ordinary")
+	void expandedJdbcArraysPreserveTypedValuesNullsAndTimestampRounding() throws Exception {
+		try (var f = new Fixture()) {
+			var table = f.table("API_ARRAY");
+			var types = List.of(DataType.REAL, DataType.DOUBLE, DataType.NCHAR, DataType.NVARCHAR, DataType.DATE,
+					DataType.TIME, DataType.TIMESTAMP);
+			for (int i = 0; i < types.size(); i++) {
+				var column = new Column("A" + i).setDataType(types.get(i)).setArrayDimension(1)
+						.setArrayDimensionLowerBound(1).setArrayDimensionUpperBound(3);
+				if (types.get(i) == DataType.NCHAR)
+					column.setLength(2);
+				else if (types.get(i) == DataType.NVARCHAR)
+					column.setLength(8);
+				else if (types.get(i) == DataType.TIMESTAMP)
+					column.setLength(6);
+				table.getColumns().add(column);
+			}
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			f.connection.setAutoCommit(false);
+			Object[] first = { 1.25f, -2.5d, "日本", "語", java.sql.Date.valueOf("2026-12-20"),
+					java.sql.Time.valueOf("12:34:56"), java.sql.Timestamp.valueOf("2026-12-31 23:59:59.999999500") };
+			try (var statement = f.connection
+					.prepareStatement("INSERT INTO " + f.name("API_ARRAY") + " VALUES(?,?,?,?,?,?,?,?)")) {
+				statement.setInt(1, 1);
+				for (int i = 0; i < types.size(); i++)
+					f.dialect.getDbDataTypes().getDbType(types.get(i)).getJdbcTypeHandler().setObject(statement, i + 2,
+							java.util.Arrays.asList(first[i], null), table.getColumns().get(i + 1));
+				assertEquals(1, statement.executeUpdate());
+			}
+			try (var statement = f.connection.createStatement();
+					var rows = statement.executeQuery("SELECT * FROM " + f.name("API_ARRAY"))) {
+				assertTrue(rows.next());
+				for (int i = 0; i < types.size(); i++) {
+					Object expected = types.get(i) == DataType.TIMESTAMP
+							? java.sql.Timestamp.valueOf("2027-01-01 00:00:00")
+							: first[i];
+					assertArrayEquals(new Object[] { expected, null },
+							(Object[]) f.dialect.getDbDataTypes().getDbType(types.get(i)).getJdbcTypeHandler()
+									.getObject(rows, i + 2, table.getColumns().get(i + 1)),
+							types.get(i).name());
+				}
+			}
+			f.connection.rollback();
+			assertEquals(0, f.scalar("SELECT COUNT(*) FROM " + f.name("API_ARRAY")));
+		}
+	}
+
+	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
+	void commonTemporaryApiPreservesCommittedRowsAndRollsBackClear() throws Exception {
+		Assumptions.assumeTrue("true".equals(System.getenv("HIRDB_ALLOW_TEMPORARY_DATA")),
+				"Requires an existing temporary-table RD area");
+		try (var f = new Fixture()) {
+			var table = f.table("API_TMP");
+			f.create(f.sql(table, SqlType.CREATE_TEMPORARY), f.sql(table, SqlType.DROP));
+			// A PRESERVE ROWS user must disconnect before the definition can be dropped.
+			try (var data = new Fixture()) {
+				data.connection.setAutoCommit(false);
+				data.execute("INSERT INTO " + f.name("API_TMP") + " VALUES(1)");
+				data.connection.commit();
+				assertEquals(1, data.scalar("SELECT COUNT(*) FROM " + f.name("API_TMP")));
+				data.execute(f.sql(table, SqlType.TRUNCATE_TEMPORARY));
+				assertEquals(0, data.scalar("SELECT COUNT(*) FROM " + f.name("API_TMP")));
+				data.connection.rollback();
+				assertEquals(1, data.scalar("SELECT COUNT(*) FROM " + f.name("API_TMP")));
+				data.connection.rollback();
+			}
+		}
+	}
+
+	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
+	void commonLockApiKeepsDmlInTheCallersTransaction() throws Exception {
+		try (var f = new Fixture()) {
+			var table = f.table("API_LOCK");
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			f.connection.setAutoCommit(false);
+			f.execute(f.sql(table, SqlType.LOCK));
+			f.execute("INSERT INTO " + f.name("API_LOCK") + " VALUES(1)");
+			f.connection.rollback();
+			assertEquals(0, f.scalar("SELECT COUNT(*) FROM " + f.name("API_LOCK")));
+		}
+	}
+
+	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void generatedDmlPreservesCompositeKeysNullsAndRollback() throws Exception {
 		try (var f = new Fixture()) {
 			var t = f.table("STABLE_DML");
