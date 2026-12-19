@@ -30,8 +30,7 @@ import java.util.regex.Pattern;
 public class BindVariableArrayNodeFactory extends AbstractColumnNodeFactory<BindVariableArrayNode> {
 
 	protected final Pattern[] MATCH_PATTERNS = new Pattern[] {
-			Pattern.compile(OPEREATOR_PATTERN + "(?<value>\\s*/\\*(?<expression>[^+*#$\\s][\\S]*?)\\*/\\([^)]+?\\))",
-					Pattern.CASE_INSENSITIVE) };
+			columnPattern("\\([^)]+?\\)") };
 
 	@Override
 	public BindVariableArrayNode newInstance() {

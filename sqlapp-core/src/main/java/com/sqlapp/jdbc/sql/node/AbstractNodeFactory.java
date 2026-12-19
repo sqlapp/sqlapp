@@ -57,7 +57,8 @@ public abstract class AbstractNodeFactory<T extends Node> implements Factory<T> 
 	protected SortedMap<Integer, T> parseSql(Pattern pattern, String sql) {
 		SortedMap<Integer, T> result = treeMap();
 		Matcher matcher = pattern.matcher(sql);
-		while (matcher.find()) {
+		MatchFinder finder = matchFinder(pattern, sql);
+		while (finder.find(matcher)) {
 			boolean reject = false;
 			for (Pattern rejectPattern : getRejectPatterns()) {
 				Matcher rMatcher = rejectPattern.matcher(matcher.group(0));
@@ -79,6 +80,21 @@ public abstract class AbstractNodeFactory<T extends Node> implements Factory<T> 
 			result.put(Integer.valueOf(node.getIndex()), node);
 		}
 		return result;
+	}
+
+	/** Advances a matcher to its next match. */
+	@FunctionalInterface
+	protected interface MatchFinder {
+		boolean find(Matcher matcher);
+	}
+
+	/**
+	 * Finds the matches of a pattern in one SQL text. An override may skip text that
+	 * cannot start a match, but has to find the same matches as
+	 * {@link Matcher#find()}.
+	 */
+	protected MatchFinder matchFinder(Pattern pattern, String sql) {
+		return Matcher::find;
 	}
 
 	protected abstract void setNodeValue(T node, Matcher matcher);
