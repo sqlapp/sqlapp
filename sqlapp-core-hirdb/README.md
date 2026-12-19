@@ -1010,6 +1010,10 @@ and primitive arrays are accepted within the modeled bound; nested/oversize
 arrays fail before binding. Empty arrays and NULL both map to the native
 zero-element NULL value. NULL elements inside a nonempty array remain NULL.
 Reads materialize ResultSet.getArray().getArray() while the result set is open.
+Malformed non-array or nested driver values and oversized arrays raise
+`SQLException`. Element conversion failures during binding also raise
+`SQLException`, with the zero-based element index and the original conversion
+exception as the cause; no parameter is bound until all elements convert.
 The trial implements getArray but rejects Array.free() and createArrayOf(); the
 adapter therefore does not invoke those unsupported methods. Other array element
 types remain unverified; there is no arbitrary UDT-array transfer support.

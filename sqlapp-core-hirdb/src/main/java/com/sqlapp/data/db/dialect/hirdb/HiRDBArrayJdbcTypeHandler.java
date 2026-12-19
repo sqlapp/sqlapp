@@ -65,12 +65,19 @@ public final class HiRDBArrayJdbcTypeHandler implements JdbcTypeHandler {
 		// HiRDB 10-00 implements getArray but explicitly does not implement
 		// Array.free().
 		Object value = array.getArray();
+		if (value == null)
+			return null;
+		if (!value.getClass().isArray())
+			throw new SQLException("HiRDB repeating-column JDBC value must be an array");
 		int size = java.lang.reflect.Array.getLength(value);
 		if (size > column.getArrayDimensionUpperBound())
 			throw new SQLException("HiRDB array exceeds modeled bound");
 		Object[] result = new Object[size];
-		for (int n = 0; n < size; n++)
-			result[n] = java.lang.reflect.Array.get(value, n);
+		for (int n = 0; n < size; n++) {
+			Object element = java.lang.reflect.Array.get(value, n);
+			validateElement(element, n);
+			result[n] = element;
+		}
 		return result;
 	}
 
@@ -106,9 +113,8 @@ public final class HiRDBArrayJdbcTypeHandler implements JdbcTypeHandler {
 			throw new SQLException("HiRDB repeating-column value requires an array or Collection");
 		if (values.length > column.getArrayDimensionUpperBound())
 			throw new SQLException("HiRDB array exceeds modeled bound");
-		for (Object element : values)
-			if (element != null && (element.getClass().isArray() || element instanceof Collection<?>))
-				throw new SQLException("HiRDB nested arrays are unsupported");
+		for (int n = 0; n < values.length; n++)
+			validateElement(values[n], n);
 		if (values.length == 0)
 			s.setNull(index, jdbcType);
 		else {
@@ -121,14 +127,23 @@ public final class HiRDBArrayJdbcTypeHandler implements JdbcTypeHandler {
 			};
 			Object typed = java.lang.reflect.Array.newInstance(component, values.length);
 			for (int n = 0; n < values.length; n++) {
-				Object converted = com.sqlapp.data.converter.Converters.getDefault().convertObject(values[n],
-						component);
+				Object converted;
+				try {
+					converted = com.sqlapp.data.converter.Converters.getDefault().convertObject(values[n], component);
+				} catch (RuntimeException ex) {
+					throw new SQLException("HiRDB array element cannot be converted at index " + n, ex);
+				}
 				if (values[n] != null && converted == null)
 					throw new SQLException("HiRDB array element cannot be converted at index " + n);
 				java.lang.reflect.Array.set(typed, n, converted);
 			}
 			s.setObject(index, typed, jdbcType);
 		}
+	}
+
+	private static void validateElement(Object element, int index) throws SQLException {
+		if (element != null && (element.getClass().isArray() || element instanceof Collection<?>))
+			throw new SQLException("HiRDB nested arrays are unsupported at index " + index);
 	}
 
 	private static void validate(Column c) throws SQLException {
