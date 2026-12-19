@@ -5,6 +5,10 @@ Target: HiRDB Version 10. PostgreSQL is an architectural reference; its SQL,
 transaction guarantees and feature set are not assumed to apply to HiRDB.
 This survey does not replace a complete dialect audit or live database acceptance.
 
+The [remaining-work continuation](REMAINING-WORK.md) records the subsequent
+implementation and native boundaries. The matrix and verification below describe
+the first common-API batch.
+
 ## Scope and implementation map
 
 The comparison follows PostgreSQL's Dialect, version resolver, SQL factory

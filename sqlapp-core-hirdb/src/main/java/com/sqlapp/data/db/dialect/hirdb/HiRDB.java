@@ -243,6 +243,19 @@ public class HiRDB extends Dialect {
 		return "HiRDB";
 	}
 
+	@Override
+	protected com.sqlapp.data.db.dialect.ColumnMigration.Result convertColumnForMigration(
+			com.sqlapp.data.schemas.Column source) {
+		var result = HiRDBColumnMigration.convert(source);
+		return result == null ? super.convertColumnForMigration(source) : result;
+	}
+
+	@Override
+	public void validateJdbcBatchInsert(java.sql.Connection connection, com.sqlapp.data.schemas.Table table)
+			throws java.sql.SQLException {
+		HiRDBBatchInsertSupport.validate(connection, table);
+	}
+
 	/**
 	 * Creates a table privilege with options supported by HiRDB's GRANT/REVOKE.
 	 *
@@ -474,6 +487,23 @@ public class HiRDB extends Dialect {
 	@Override
 	public boolean supportsDefaultValueFunction() {
 		return true;
+	}
+
+	@Override
+	public String getCharacterLengthExpression(com.sqlapp.data.schemas.Column column, String expression) {
+		if (column == null || column.getDataType() == null || column.getArrayDimension() != 0)
+			return null;
+		return switch (column.getDataType()) {
+		case NCHAR, NVARCHAR -> "LENGTH(" + expression + ")";
+		case CHAR, VARCHAR -> {
+			if (column.getCharacterSet() != null)
+				yield null; // No implicit conversion between configured character sets.
+			if ("MCHAR".equals(column.getDataTypeName()) || "MVARCHAR".equals(column.getDataTypeName()))
+				yield "LENGTH(" + expression + ")";
+			yield "LENGTH(CAST(" + expression + " AS MVARCHAR(32000)))";
+		}
+		default -> null;
+		};
 	}
 
 	@Override

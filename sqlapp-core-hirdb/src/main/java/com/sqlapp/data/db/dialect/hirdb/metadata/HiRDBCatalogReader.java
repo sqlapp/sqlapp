@@ -73,7 +73,7 @@ public class HiRDBCatalogReader extends CatalogReader {
 
 	@Override
 	protected TableSpaceReader newTableSpaceReader() {
-		return null;
+		return new HiRDBTableSpaceReader(getDialect());
 	}
 
 	@Override

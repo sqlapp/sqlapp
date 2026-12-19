@@ -36,6 +36,115 @@ class HiRDBObjectsIntegrationTest {
 
 	@Test
 	@org.junit.jupiter.api.Tag("hirdb-ordinary")
+	void transactionalBulkRejectsActualWithoutRollbackStorageBeforeWriting() throws Exception {
+		try (var f = new Fixture()) {
+			var table = f.table("BATCH_STORAGE");
+			table.getSpecifics().putAll(Map.of("hirdb.FIX_TABLE", "F", "hirdb.WITHOUT_ROLLBACK", "Y"));
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			// The actual catalog, rather than possibly stale caller specifics, is
+			// authoritative.
+			table.getSpecifics().remove("hirdb.WITHOUT_ROLLBACK");
+			var row = table.newRow();
+			row.put("ID", 1);
+			table.getRows().add(row);
+			f.connection.setAutoCommit(false);
+			var error = assertThrows(SQLException.class, () -> com.sqlapp.jdbc.bulk.BulkInsertResolver
+					.execute(f.connection, table, com.sqlapp.jdbc.bulk.BulkOption.defaults()));
+			assertTrue(error.getMessage().contains("rollback-capable"));
+			assertEquals(0, f.scalar("SELECT COUNT(*) FROM " + f.name("BATCH_STORAGE")));
+		}
+	}
+
+	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
+	void rdAreaMetadataReadsNativeDefinitionsWithoutInspectingFiles() throws Exception {
+		try (var f = new Fixture()) {
+			var reader = f.dialect.getCatalogReader().getTableSpaceReader();
+			var options = new com.sqlapp.data.db.metadata.ReaderOptions();
+			options.setExcludeSystemObjects(true);
+			reader.setReaderOptions(options);
+			var areas = reader.getAllFull(f.connection);
+			assertFalse(areas.isEmpty());
+			assertTrue(areas.stream().allMatch(a -> a.getTableSpaceFiles().isEmpty()));
+			var area = areas.getFirst();
+			assertTrue(Integer.parseInt(area.getSpecifics().get("hirdb.PAGE_SIZE")) > 0);
+			reader.setObjectName(area.getName());
+			assertEquals(List.of(area.getName()),
+					reader.getAllFull(f.connection).stream().map(a -> a.getName()).toList());
+		}
+	}
+
+	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
+	void commonJdbcBulkPathPreservesMigratedValuesAndRollback() throws Exception {
+		try (var f = new Fixture()) {
+			var table = f.table("COMMON_BULK");
+			table.getColumns().add(com.sqlapp.data.db.dialect.ColumnMigration
+					.convert(new Column("FLAG").setDataType(DataType.BOOLEAN), f.dialect).requireComplete());
+			table.getColumns().add(com.sqlapp.data.db.dialect.ColumnMigration
+					.convert(new Column("UUID_TEXT").setDataType(DataType.UUID), f.dialect).requireComplete());
+			var pk = new UniqueConstraint("PK").setPrimaryKey(true);
+			pk.getColumns().add("ID");
+			table.getConstraints().add(pk);
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			var uuid = java.util.UUID.fromString("12345678-1234-5678-9abc-def012345678");
+			for (int i = 1; i <= 2; i++) {
+				var row = table.getRows().newElement();
+				row.put("ID", i);
+				row.put("FLAG", i == 1);
+				row.put("UUID_TEXT", uuid);
+				table.getRows().add(row);
+			}
+			f.connection.setAutoCommit(false);
+			var options = com.sqlapp.jdbc.bulk.BulkOption.builder().batchSize(1).build();
+			assertEquals(2L, com.sqlapp.jdbc.bulk.BulkInsertResolver.execute(f.connection, table, options));
+			assertEquals(1, f.scalar("SELECT FLAG FROM " + f.name("COMMON_BULK") + " WHERE ID=1"));
+			try (var statement = f.connection.createStatement();
+					var rows = statement
+							.executeQuery("SELECT UUID_TEXT FROM " + f.name("COMMON_BULK") + " WHERE ID=2")) {
+				assertTrue(rows.next());
+				assertEquals(uuid.toString(), rows.getString(1));
+			}
+			f.connection.rollback();
+			assertEquals(0, f.scalar("SELECT COUNT(*) FROM " + f.name("COMMON_BULK")));
+			var duplicate = table.getRows().getFirst().clone();
+			table.getRows().add(duplicate);
+			assertThrows(SQLException.class,
+					() -> com.sqlapp.jdbc.bulk.BulkInsertResolver.execute(f.connection, table, options));
+			f.connection.rollback();
+			assertEquals(0, f.scalar("SELECT COUNT(*) FROM " + f.name("COMMON_BULK")));
+		}
+	}
+
+	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
+	void columnAwareLengthCountsCharactersAcrossNativeKinds() throws Exception {
+		try (var f = new Fixture()) {
+			var table = f.table("CHAR_COUNT");
+			table.getColumns().add(new Column("V").setDataType(DataType.VARCHAR).setLength(20));
+			table.getColumns().add(new Column("C").setDataType(DataType.CHAR).setLength(20));
+			table.getColumns().add(new Column("N").setDataType(DataType.NCHAR).setLength(2));
+			table.getColumns()
+					.add(new Column("M").setDataType(DataType.VARCHAR).setDataTypeName("MVARCHAR").setLength(20));
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			f.connection.setAutoCommit(false);
+			f.execute("INSERT INTO " + f.name("CHAR_COUNT") + " VALUES(1,'日本A','日本A',N'日本',M'日本A')");
+			for (var column : table.getColumns().stream().skip(1).toList()) {
+				String expression = f.dialect.getCharacterLengthExpression(column, f.dialect.quote(column.getName()));
+				try (var statement = f.connection.createStatement();
+						var rows = statement.executeQuery("SELECT " + f.dialect.quote(column.getName()) + ","
+								+ expression + " FROM " + f.name("CHAR_COUNT"))) {
+					assertTrue(rows.next());
+					String value = rows.getString(1);
+					assertEquals(value.codePointCount(0, value.length()), rows.getInt(2), column.getName());
+				}
+			}
+			f.connection.rollback();
+		}
+	}
+
+	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void expandedJdbcArraysPreserveTypedValuesNullsAndTimestampRounding() throws Exception {
 		try (var f = new Fixture()) {
 			var table = f.table("API_ARRAY");

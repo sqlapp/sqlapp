@@ -137,6 +137,11 @@ public class HiRDBDefaultExpressionSupport extends StandardDefaultExpressionSupp
 	}
 
 	@Override
+	public String booleanDefaultLiteral(boolean value, Column column) {
+		return column.getDataType() == com.sqlapp.data.db.datatype.DataType.SMALLINT ? (value ? "1" : "0") : null;
+	}
+
+	@Override
 	public String expressionDefault(String sql) {
 		// CREATE TABLE permits constants and USER/current-time value functions,
 		// rather than arbitrary function calls or arithmetic expressions.

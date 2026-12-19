@@ -12,6 +12,9 @@ major versions are not selected by this module's resolver.
 
 The [PostgreSQL comparison and implementation priorities](POSTGRES-COMPARISON.md)
 records common-API gaps, the delivered changes and remaining verification needs.
+The [remaining-work continuation](REMAINING-WORK.md) covers Boolean/UUID migration,
+column-aware character counts, JDBC batch storage validation and RD-area metadata,
+with confirmed INTERVAL-array and transaction-isolation boundaries.
 
 ## Use
 
