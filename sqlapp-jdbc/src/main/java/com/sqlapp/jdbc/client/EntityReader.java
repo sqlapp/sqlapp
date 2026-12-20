@@ -154,17 +154,21 @@ final class EntityReader {
 		final Row row = plan.projection().newRow();
 		keyColumns.forEach(row::put);
 		final String identity = identity(binding);
-		try (EvaluatedSql evaluated = EvaluatedSql.of(plan.node().eval(row), identity, dialect);
-				PreparedStatement statement = evaluated.prepareQuery(connection, null, null);
-				ResultSet resultSet = statement.executeQuery()) {
-			if (!resultSet.next()) {
-				return Optional.empty();
+		try (EvaluatedSql evaluated = EvaluatedSql.of(plan.node().eval(row), identity, dialect)) {
+			evaluated.log(client.sqlLog());
+			try (PreparedStatement statement = evaluated.prepareQuery(connection, null, null);
+					ResultSet resultSet = statement.executeQuery()) {
+				if (!resultSet.next()) {
+					return Optional.empty();
+				}
+				final T entity = mapper.mapRow(resultSet, 0);
+				if (resultSet.next()) {
+					throw new IncorrectResultSizeException("0 or 1", 2, identity);
+				}
+				return Optional.of(entity);
+			} catch (final SQLException | RuntimeException e) {
+				throw evaluated.failure(e);
 			}
-			final T entity = mapper.mapRow(resultSet, 0);
-			if (resultSet.next()) {
-				throw new IncorrectResultSizeException("0 or 1", 2, identity);
-			}
-			return Optional.of(entity);
 		} catch (final IOException e) {
 			throw new SqlappJdbcException("Cannot release evaluated bind resources", identity, e);
 		}

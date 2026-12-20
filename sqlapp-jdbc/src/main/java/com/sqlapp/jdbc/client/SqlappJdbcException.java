@@ -23,7 +23,10 @@ package com.sqlapp.jdbc.client;
  * Unchecked failure raised by the sqlapp-jdbc client.
  * <p>
  * JDBC failures keep their {@link java.sql.SQLException} as the cause. The
- * message names the SQL source (inline text or resource path) when known.
+ * message names the SQL source (inline text or resource path) when known. It
+ * does not repeat the SQL; {@link #getSql()} returns it. The message of a
+ * driver is included and can contain SQL and data values, so do not show
+ * exception messages to the users of an application.
  * </p>
  */
 public class SqlappJdbcException extends RuntimeException {
@@ -31,6 +34,7 @@ public class SqlappJdbcException extends RuntimeException {
 	private static final long serialVersionUID = 1L;
 
 	private final String sourceIdentity;
+	private String sql;
 
 	public SqlappJdbcException(final String message) {
 		this(message, null, null);
@@ -51,5 +55,30 @@ public class SqlappJdbcException extends RuntimeException {
 	 */
 	public String getSourceIdentity() {
 		return sourceIdentity;
+	}
+
+	/**
+	 * The SQL of the failed statement with {@code ?} for bind values, or null when
+	 * no statement was involved or it is unknown, as for tree writes, bulk input
+	 * and file imports. Bind values are never included, but literals and
+	 * replacements written into the SQL are: treat the text as internal
+	 * information.
+	 */
+	public String getSql() {
+		return sql;
+	}
+
+	/** The message; it says when {@link #getSql()} has the SQL. */
+	@Override
+	public String getMessage() {
+		return sql == null ? super.getMessage() : super.getMessage() + " (getSql() returns the SQL)";
+	}
+
+	/** Adds the SQL to a client failure that has none; returns the failure. */
+	static <E extends Throwable> E withSql(final E failure, final String sql) {
+		if (failure instanceof final SqlappJdbcException e && e.sql == null) {
+			e.sql = sql;
+		}
+		return failure;
 	}
 }

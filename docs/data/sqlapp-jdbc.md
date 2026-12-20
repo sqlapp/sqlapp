@@ -812,7 +812,7 @@ verified; external vendor bulk transports for this Java API are unverified.
 
 ## Importing files
 
-`importFile` loads a CSV or TSV file into the table of a registered type:
+`importFile` loads a CSV, TSV, XLSX, JSONL, YAML or Parquet file into the table of a registered type:
 
 ```java
 ImportResult result = jdbc.importFile(Path.of("products.csv"))
@@ -821,8 +821,8 @@ ImportResult result = jdbc.importFile(Path.of("products.csv"))
 ```
 
 `insert()` adds every record, `update()` changes matching rows only, and `merge()`
-does both. The first line names the columns, by column or property name ignoring
-case. The whole file is validated first. With any error nothing is written, and
+does both. CSV/TSV/XLSX use a header, while object fields resolve against the
+registered Schema. Names match columns or properties ignoring case. The whole file is validated first. With any error nothing is written, and
 `ImportValidationException` lists the errors with their lines. If the database
 rejects a record while loading, all changes of the table are undone.
 
@@ -841,9 +841,155 @@ ImportResult result = jdbc.importFile(Path.of("products.csv"))
         .merge();
 ```
 
+### JSONL and YAML records
+
+The same entry point accepts flat object records. Format is inferred from the
+extension; `ImportFormat.JSONL` and `ImportFormat.YAML` are explicit overrides.
+Both `.yaml` and `.yml` select YAML.
+
+```java
+jdbc.importFile(Path.of("products.jsonl")).into(Product.class).merge();
+jdbc.importFile(Path.of("products.yaml")).into(Product.class).merge();
+```
+
+JSONL contains exactly one JSON object per physical line. Empty lines, duplicate
+properties, trailing values and multiline JSON objects are errors:
+
+```jsonl
+{"code":"00123","name":"first"}
+{"description":null,"code":"00124"}
+{"code":"00125","name":""}
+```
+
+YAML contains one document with a sequence of mappings. Comments and multiline
+scalar strings are allowed:
+
+```yaml
+- code: "00123"
+  name: first
+- code: "00124"
+  description: null
+- code: "00125"
+  name: ""
+```
+
+Each record is resolved independently against the registered Schema. Fields may
+appear, disappear or change order between records; no first-record column
+inference is needed. An omitted field keeps the existing value on update and
+uses the database default on insert. Explicit null writes NULL; an empty string
+writes empty text. Unknown fields, duplicate aliases for the same column and
+missing required fields or match keys are validation errors. Merge records must
+also satisfy the requirements for a possible insert.
+
+An empty JSONL file or empty YAML sequence is a valid zero-record input. An empty
+object is a real record: it can insert defaults when the Schema supplies every
+required value. A key-only update is a no-op; a key-only merge leaves matching
+rows unchanged and inserts unmatched rows with defaults. Column mappings can be
+absent from individual records, but a mapping absent from every record is an
+error. Explicit update columns restrict changes only where those fields occur.
+
+JSONL/YAML use JDBC batches in input order so per-record omissions remain distinct
+from NULL. Batches flush when SQL changes; a bounded cache keeps column plans.
+Bulk transports and staging are not used for these formats; staging settings are
+refused rather than ignored. The target still changes in one transaction.
+Result written/insert-only columns are the union across records; missing columns
+are absent from every record. Read counts include no-op updates; affected counts
+come from the driver.
+
+Scalar text, including numeric and boolean lexemes, goes through the existing
+Schema conversion, normalization, date and number patterns. This avoids guessing
+column types and keeps leading zeros in character columns. Quote identifiers in
+YAML for portability. Unquoted YAML null spellings use the CORE schema; quoted
+null is text. Nested mappings/objects, arrays/sequences, YAML anchors, aliases,
+merge keys and explicit tags are unsupported, including in ignored fields.
+
+Both readers consume records incrementally. UTF-8 is the default; `charset(...)`
+uses strict decoding. JSONL records are limited to 16 Mi UTF-16 code units and
+4096 fields; fields have the same 16 Mi limit, names 65536 characters and numeric
+tokens 10000 characters. YAML documents additionally have a 64 Mi code-point
+limit; split larger input across files. Parser resource limits also apply.
+Validation reports the original record's start line (syntax errors may identify
+the offending line within a YAML record). Raw input is fingerprinted across
+validation and loading. Duplicate-key tracking still grows with distinct keys.
+
+### Parquet records
+
+```java
+jdbc.importFile(Path.of("products.parquet")).into(Product.class).merge();
+```
+
+Add the optional `sqlapp-parquet` artifact; without it the import fails before it
+reads the file. `ImportFormat.PARQUET` selects the same reader explicitly. This adapts the shared
+flat Parquet Schema reader rather than duplicating its logical-type conversion.
+Field names provide the header, including for empty files. Mapping and ignored
+columns use the common Import settings. `charset(...)` is refused for Parquet;
+sheet/header options are exclusive to XLSX.
+
+Strings, booleans, signed integers, floating-point numbers, decimals, binary,
+dates, whole-second local times and local timestamps retain their typed values.
+The target Schema enforces numeric range, decimal precision/scale, text/binary
+length and timestamp precision before writing. Type mismatches are errors rather
+than implicit conversion to text. Text normalization and patterns apply to text
+values only; typed binary values do not need Base64.
+
+The shared reader refuses nested/repeated fields, unsupported logical types,
+unsigned integers, INT96, UTC-adjusted time/timestamp and fractional TIME. These
+restrictions apply even to ignored fields. Error positions are one-based data
+record numbers. Conversion errors omit raw typed values from `ImportError.value()`.
+Reading buffers Parquet row groups and metadata; memory depends
+on those structures as well as duplicate-key tracking. The fingerprint covers
+field names and typed record contents, including binary bytes; compression or
+metadata-only changes that preserve those contents do not invalidate it.
+No external filesystem or database service is contacted.
+
+### Excel workbooks
+
+XLSX uses the same validation and write operations, with the first sheet and its
+first row as the defaults. Select another sheet and header row when needed:
+
+```java
+ImportResult result = jdbc.importFile(Path.of("products.xlsx"))
+        .into(Product.class)
+        .sheet("Products")
+        .headerRow(3)
+        .merge();
+```
+
+- `sheet("Products")` matches an exact sheet name; `sheet(0)` selects the first
+  sheet by workbook position, including hidden sheets. The last selection wins.
+  `headerRow(3)` is one-based. These options and `rejectFormulas()` require XLSX.
+- Text cells retain leading zeros. Numeric cells going into character columns use
+  Excel display formatting with a fixed root locale, so a value 12 with the format
+  `00000` becomes `00012`. Numeric targets use the stored number without display
+  rounding. Digits already lost by Excel cannot be recovered.
+- Formula cells use saved results, without executing formulas or resolving external
+  links. Save after recalculation in Excel first: cached results can be stale.
+  Missing results and error cells stop validation. `rejectFormulas()` refuses every
+  formula in the selected header and data region instead.
+- Date-formatted numeric cells honor the workbook's 1900/1904 date system and map
+  to the target date, time or timestamp. `dateFormat` and `numberFormat` apply to text cells only;
+  offset-aware targets require text with an explicit offset. Excel's fictitious
+  1900-02-29 is rejected. Character targets retain formatted date text.
+- Missing and blank cells are NULL; explicit empty text remains an empty string.
+  Missing trailing cells are padded to the header width, extra nonempty cells are
+  errors, and completely blank data rows are skipped. Error row numbers refer to
+  the original worksheet. Missing sheets or header rows are errors.
+- Worksheets are read one row at a time; shared strings and their offset index use
+  temporary disk files, removed on close, including validation failures. The import
+  rereads the workbook for validation and loading and checks a fingerprint of the
+  selected records. Changes to unrelated sheets are outside that fingerprint.
+  Styles and workbook metadata remain in memory, and duplicate-key tracking still
+  grows with distinct keys. Temporary disk capacity must cover the uncompressed
+  shared strings and their index. ZIP expansion limits remain enabled.
+
+Legacy XLS, encrypted workbooks and formula evaluation are unsupported. The existing
+Apache POI dependency from sqlapp-core is reused; no dependency version changes.
+A 50,000-row workbook with unique shared strings is covered by a reader test;
+this is functional evidence, not an end-to-end memory or throughput guarantee.
+
 | Setting | Effect |
 |---|---|
-| `charset`, `format` | UTF-8 by default; the format comes from the extension `csv` or `tsv` |
+| `charset`, `format` | UTF-8 by default; the format comes from the extension `csv`, `tsv`, `xlsx`, `jsonl`, `yaml`/`yml` or `parquet` |
 | `mapColumn`, `ignoreColumns` | An unknown header is otherwise an error |
 | `rtrim`, `ltrim`, `trim` | Remove U+0020 only; `trimCharacters` sets other characters, such as U+3000 |
 | `replaceValues` | Replace whole values |
@@ -999,3 +1145,28 @@ the cause. Cleanup failures are suppressed on the primary failure, or thrown by
 object writes, `update()`, calls and transactions raise `WriteException`, tree writes
 `TreeWriteException` and file imports `ImportException` or `ImportValidationException`. `Builder.exceptionTranslator(...)`
 converts failures before they are thrown.
+
+`getSql()` returns the SQL of the failed statement with `?` for bind values. It is
+null when no statement was involved, and for tree writes, bulk input and file
+imports. The message only says that the SQL is available. With Spring, call
+`getSql()` on the suppressed sqlapp-jdbc exception.
+
+Do not show exception messages to the users of an application: they include the
+driver's message, which can contain SQL and data values, for example the duplicate
+key. `getSql()` has no bind values, but it has the literals written into the SQL.
+
+### SQL log
+
+The client logs the SQL of queries, counts, updates, calls, `find` and object writes
+before it runs, at `DEBUG` with the Log4j 2 API and the logger
+`com.sqlapp.jdbc.client.SqlappJdbcClient`. A batch logs its SQL once. Tree writes,
+tree sessions, bulk input and file imports are not logged.
+
+Bind values are not logged, because they can be passwords or personal data. To log
+them too, for example during development, set it on the client:
+
+```java
+var jdbc = SqlappJdbcClient.builder(dataSource)
+    .logParameterValues(true)
+    .build();
+```

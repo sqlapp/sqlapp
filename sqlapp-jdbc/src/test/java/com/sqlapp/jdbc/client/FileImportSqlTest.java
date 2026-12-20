@@ -41,6 +41,27 @@ import com.sqlapp.jdbc.client.WriteEntities.Employee;
 class FileImportSqlTest {
 
 	@ParameterizedTest
+	@CsvSource({ "H2, 2, 3", "HSQL Database Engine, 2, 7", "Oracle, 19, 0", "PostgreSQL, 9, 5", "PostgreSQL, 16, 0",
+			"Microsoft SQL Server, 16, 0" })
+	void sparseKeyOnlyMergeAndInsertUseOnlyPresentColumns(final String product, final int major, final int minor) {
+		final Dialect dialect = DialectResolver.getInstance().getDialect(product, major, minor);
+		final var binding = EntityBinding.compile(EntityMapping.of(Employee.class), List.of(WriteFixture.employee()));
+		final var merge = new ImportColumns(binding, new FileImport(null, Path.of("x.jsonl")).matchKey("code"),
+				ImportOperation.MERGE);
+		assertEquals(List.of(), merge.objectHeader(new ImportReader.Line(1, List.of("code")), "x.jsonl", dialect));
+		final String sql = ImportBatch.node(dialect, merge, ImportOperation.MERGE).eval(merge.projection().newRow())
+				.getSql().toUpperCase(Locale.ROOT);
+		assertFalse(sql.contains("WHEN MATCHED"), sql);
+		if (product.equals("PostgreSQL") && major == 9)
+			assertTrue(sql.contains("NOTHING"), sql);
+		final var insert = new ImportColumns(binding, new FileImport(null, Path.of("x.jsonl")), ImportOperation.INSERT);
+		assertEquals(List.of(), insert.objectHeader(new ImportReader.Line(1, List.of("code")), "x.jsonl", dialect));
+		final String inserted = ImportBatch.node(dialect, insert, ImportOperation.INSERT)
+				.eval(insert.projection().newRow()).getSql().toUpperCase(Locale.ROOT);
+		assertFalse(inserted.matches("(?s).*\\b(NAME|NOTE|DEPT_ID)\\b.*"), inserted);
+	}
+
+	@ParameterizedTest
 	@CsvSource({ "H2, 2, 3, WHEN MATCHED", "Oracle, 19, 0, WHEN MATCHED", "PostgreSQL, 16, 0, WHEN MATCHED",
 			"PostgreSQL, 18, 0, WHEN MATCHED", "Microsoft SQL Server, 16, 0, WHEN MATCHED",
 			"MySQL, 8, 0, ON DUPLICATE KEY UPDATE" })

@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc-spring.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.spring;
 
 import java.sql.SQLException;
@@ -44,6 +43,12 @@ import com.sqlapp.jdbc.client.WriteException;
  * (for example {@link com.sqlapp.jdbc.client.WriteException#getResult()}), is
  * attached as a suppressed exception; the SQLException is the cause. Failures
  * without a SQLException, such as mapping or validation errors, are unchanged.
+ * <p>
+ * The SQL is not part of the Spring exception, which would put it into the
+ * message; read it with
+ * {@link com.sqlapp.jdbc.client.SqlappJdbcException#getSql()} of the suppressed
+ * exception.
+ * </p>
  */
 public final class SpringExceptionTranslator implements ExceptionTranslator {
 

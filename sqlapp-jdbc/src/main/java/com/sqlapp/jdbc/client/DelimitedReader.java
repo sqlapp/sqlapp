@@ -65,6 +65,9 @@ final class DelimitedReader implements ImportReader {
 	private boolean ended;
 
 	DelimitedReader(final Path path, final Charset charset, final ImportFormat format) throws IOException {
+		if (format != ImportFormat.CSV && format != ImportFormat.TSV) {
+			throw new IllegalArgumentException("DelimitedReader requires CSV or TSV");
+		}
 		this.format = format;
 		try {
 			this.digest = MessageDigest.getInstance("SHA-256");

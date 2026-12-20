@@ -132,6 +132,8 @@ final class EntityWriter {
 		int inputCount;
 		/** A session setting changed by the client could not be restored. */
 		boolean sessionStateUnknown;
+		/** The SQL of the first failed statement, or null. */
+		String failedSql;
 		private final List<VersionUpdate> versions = new ArrayList<>();
 
 		/**
@@ -140,6 +142,11 @@ final class EntityWriter {
 		 */
 		void writeVersions() {
 			versions.forEach(v -> v.property().set(v.input(), v.value()));
+		}
+
+		/** Names the write in the SQL log. */
+		String identity() {
+			return operation.name().toLowerCase(java.util.Locale.ROOT) + ":" + binding.tableIdentity();
 		}
 
 		Run(final WriteOperation operation, final EntityBinding binding) {
@@ -328,11 +335,14 @@ final class EntityWriter {
 			}
 			batch.flush(options);
 		} catch (final SQLException | RuntimeException | Error e) {
+			final String failedSql = run.failedSql;
 			try {
 				batch.close();
 			} catch (final SQLException | RuntimeException cleanup) {
 				e.addSuppressed(cleanup);
 			}
+			// A failed cleanup is not the statement of this failure.
+			run.failedSql = failedSql;
 			throw e;
 		}
 		batch.close();
@@ -913,8 +923,34 @@ final class EntityWriter {
 		void add(final int ordinal, final T input, final Plan plan, final SqlParameterCollection parameters,
 				final Map<String, Object> preallocated, final boolean immediate, final WriteOptions options)
 				throws SQLException {
+			final String sql = parameters.getSql();
+			try {
+				addInput(ordinal, input, plan, parameters, preallocated, immediate, options);
+			} catch (final SQLException | RuntimeException e) {
+				failed(sql);
+				throw e;
+			}
+		}
+
+		private void failed(final String sql) {
+			if (run.failedSql == null) {
+				run.failedSql = sql;
+			}
+		}
+
+		private void log(final String sql, final SqlParameterCollection parameters) {
+			client.sqlLog().statement(run.identity(), sql,
+					() -> parameters == null ? List.of() : EvaluatedSql.describeBinds(parameters, true));
+		}
+
+		private void addInput(final int ordinal, final T input, final Plan plan,
+				final SqlParameterCollection parameters, final Map<String, Object> preallocated,
+				final boolean immediate, final WriteOptions options) throws SQLException {
 			try {
 				prepare(plan, parameters, options);
+				if (client.sqlLog().values()) {
+					log(statementSql, parameters);
+				}
 				JdbcHandlerUtils.setBind(statement, dialect, parameters);
 			} catch (final SQLException | RuntimeException | Error e) {
 				closeParameters(parameters);
@@ -954,6 +990,9 @@ final class EntityWriter {
 				flush(options);
 				closeStatement();
 				switchIdentityInsert(plan.identityInsert());
+				if (!client.sqlLog().values()) {
+					log(sql, null);
+				}
 				if (returnsKeys) {
 					final String[] keyNames = generatedKeyNames(run.binding.table(), plan, dialect);
 					statement = keyNames != null ? connection.prepareStatement(sql, keyNames)
@@ -970,6 +1009,15 @@ final class EntityWriter {
 			if (pending.isEmpty()) {
 				return;
 			}
+			try {
+				executePending(options);
+			} catch (final SQLException | RuntimeException e) {
+				failed(statementSql);
+				throw e;
+			}
+		}
+
+		private void executePending(final WriteOptions options) throws SQLException {
 			final List<Pending<T>> rows = new ArrayList<>(pending);
 			pending.clear();
 			int[] counts;
@@ -1169,8 +1217,12 @@ final class EntityWriter {
 		}
 
 		private void executeSessionSql(final String sql) throws SQLException {
+			log(sql, null);
 			try (Statement session = connection.createStatement()) {
 				session.execute(sql);
+			} catch (final SQLException | RuntimeException e) {
+				failed(sql);
+				throw e;
 			}
 		}
 

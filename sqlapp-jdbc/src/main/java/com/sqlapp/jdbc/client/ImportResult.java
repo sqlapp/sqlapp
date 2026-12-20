@@ -120,7 +120,9 @@ public final class ImportResult {
 		return matchKey;
 	}
 
-	/** Target columns that are in the file. */
+	/**
+	 * Target columns present in the file; the union across named object records.
+	 */
 	public List<String> getWrittenColumns() {
 		return writtenColumns;
 	}
@@ -130,7 +132,10 @@ public final class ImportResult {
 		return insertOnlyColumns;
 	}
 
-	/** Writable target columns that are not in the file. */
+	/**
+	 * Writable target columns absent from the file (from every named object
+	 * record).
+	 */
 	public List<String> getMissingColumns() {
 		return missingColumns;
 	}

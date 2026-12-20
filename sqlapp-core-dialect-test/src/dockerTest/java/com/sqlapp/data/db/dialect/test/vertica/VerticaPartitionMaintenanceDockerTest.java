@@ -17,6 +17,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -41,6 +42,7 @@ import com.sqlapp.data.db.dialect.DialectResolver;
 import com.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import com.sqlapp.data.db.dialect.vertica.Vertica25_1;
 import com.sqlapp.data.db.dialect.vertica.partition.VerticaPartitionApplySupport;
+import com.sqlapp.data.db.partition.ExistingPartition;
 import com.sqlapp.data.db.partition.ParentTableIdentity;
 import com.sqlapp.data.db.partition.PartitionApplier;
 import com.sqlapp.data.db.partition.PartitionApplyOptions;
@@ -63,6 +65,7 @@ import com.sqlapp.data.db.partition.PartitionPolicy;
 import com.sqlapp.data.db.partition.PartitionPolicyResult;
 import com.sqlapp.data.db.partition.PlannedPartition;
 import com.sqlapp.data.schemas.Catalog;
+import com.sqlapp.data.schemas.Table;
 
 /**
  * Docker integration tests for Vertica 25.1.0+ partition maintenance
@@ -152,6 +155,39 @@ class VerticaPartitionMaintenanceDockerTest {
 
 	private static Dialect dialectWithCustomSupport(ExpiryHook hook) {
 		return new CustomSupportDialect(new HookedApplySupport(hook));
+	}
+
+	/**
+	 * Both hours of a daylight saving overlap have one key, whose bound must hold
+	 * the rows of both.
+	 */
+	@Test
+	void boundOfOverlapHourHoldsRowsOfBothHours() throws Exception {
+		String schema = "sqlapp_pm_dst";
+		try (Connection conn = open(); Statement st = conn.createStatement()) {
+			st.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+			st.execute("CREATE SCHEMA " + schema);
+			st.execute("CREATE TABLE " + schema + ".events (id INT NOT NULL, ts TIMESTAMPTZ NOT NULL)"
+					+ " PARTITION BY date_trunc('hour', ts AT TIME ZONE 'Europe/Berlin')");
+			List<Instant> rows = List.of(Instant.parse("2025-10-26T00:30:00Z"), Instant.parse("2025-10-26T01:30:00Z"));
+			for (Instant row : rows) {
+				st.execute(
+						"INSERT INTO " + schema + ".events VALUES (1, '" + row.toString().replace("Z", "+00") + "')");
+			}
+			Dialect dialect = DialectResolver.getInstance().getDialect(conn);
+			PartitionPolicy policy = new PartitionPolicy("v-dst", schema, "events", PartitionInterval.HOUR,
+					ZoneId.of("Europe/Berlin"), null, 2, null, PartitionExpiry.dropPartition(1));
+			Catalog catalog = PartitionCatalogReader.read(conn, dialect, List.of(policy));
+			Table table = catalog.getSchemas().get(schema).getTables().get("events");
+			List<ExistingPartition> partitions = dialect.createPartitionInspector().partitionsOf(table, List.of(table));
+			assertEquals(1, partitions.size(), () -> partitions.toString());
+			Instant lower = ((OffsetDateTime) partitions.getFirst().bound().lower().getFirst().value()).toInstant();
+			Instant upper = ((OffsetDateTime) partitions.getFirst().bound().upper().getFirst().value()).toInstant();
+			for (Instant row : rows) {
+				assertTrue(!row.isBefore(lower) && row.isBefore(upper), () -> row + " not in " + partitions);
+			}
+			st.execute("DROP SCHEMA " + schema + " CASCADE");
+		}
 	}
 
 	@Test

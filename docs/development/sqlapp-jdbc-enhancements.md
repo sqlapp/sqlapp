@@ -8,10 +8,13 @@ H2/HSQLDB. Other follow-up features
 remain unimplemented or deferred as stated below. An opt-in embedded Import
 measurement task is available for the stage 1 verification checkpoint below.
 
+JSONL, YAML and flat typed Parquet Import are also implemented (2026-12-20),
+reusing the common validation/execution path and existing libraries.
+
 ## Baseline and delivery order
 
 The baseline is commit `66bd69449`: File Import stage 1 (CSV/TSV) is implemented.
-Its stages 2 (Excel) and 3 (staged SQL and difference preview) are not implemented.
+Stage 2 (XLSX) is now implemented; stage 3 (staged SQL and difference preview) is not.
 Schema declarations already connect to Schema XML generation through
 `GenerateJavaSchemaCommand`; that connection is not a new enhancement.
 
@@ -29,8 +32,8 @@ Schema declarations already connect to Schema XML generation through
 5. Reconsider database-to-database copy as a separate entry point, including
    placement outside sqlapp-jdbc.
 
-Excel and staged SQL/preview remain the existing Import roadmap. Review their
-priority at the stage 1 verification checkpoint; this page does not add them to
+Excel XLSX is implemented as Import stage 2. Staged SQL/preview remains on the
+roadmap; this page does not add them to
 stage 1 or make every later feature a prerequisite for them. External database
 verification requires explicit authorization of the target and credentials.
 
@@ -73,7 +76,7 @@ outcomes. These are local observations, not a throughput or memory guarantee.
 MySQL `LOAD DATA LOCAL INFILE` remains unverified at this checkpoint; no external
 database target or credentials have been authorized. Embedded H2 evidence cannot
 establish vendor-specific direct-load behavior. Registered-Schema checking,
-Excel and staged SQL/preview remain unimplemented. Java bulk input and CSV Export
+Staged SQL/preview remains unimplemented; Excel XLSX is implemented as stage 2. Java bulk input and CSV Export
 has since been implemented below; its vendor round trips remain unverified.
 
 ## Registered Schema versus live database

@@ -2,7 +2,7 @@
 
 [Development index](README.md) · [sqlapp-jdbc specification](sqlapp-jdbc-spec.md) · [Bulk insert](../data/bulk-insert.md)
 
-Status: stage 1 is implemented (2026-12-20); stages 2 and 3 are not. For the use see
+Status: stages 1 and 2 (XLSX) are implemented (2026-12-20); stage 3 is not. For the use see
 [Importing files](../data/sqlapp-jdbc.md#importing-files). Text about what exists
 "today" describes the state before stage 1. See [Measurements](#measurements) for time
 and memory.
@@ -36,9 +36,9 @@ ImportResult result = jdbc.importFile(Path.of("products.csv"))
 | Stage | Scope |
 |---|---|
 | 1 (this page) | CSV and TSV; `validate(operation)`, `insert()`, `update()`, `merge()`; column mapping; value normalization; located error list |
-| 2 | Excel: sheet selection, leading zeros, formulas, dates, memory use |
+| 2 (implemented) | XLSX: sheet/header selection, leading zeros, saved formula results, dates, disk-backed shared strings |
 | 3 | SQL processing of staged rows and a preview of differences; needs a new API that exposes the staging table |
-| Not placed | Parquet (existing reader to be assessed), query result export, applying only the valid rows |
+| Not placed | Query result export, applying only the valid rows |
 
 Stage 1 reads a `Path`. Streams that can be read only once are excluded because
 the file is read twice (see [Execution](#execution)).
@@ -585,3 +585,41 @@ Agreed on 2026-12-20:
 14. The duplicate check with the database collation is an option that only the import
     enables; existing `BulkUpsertResolver` callers are unchanged.
 15. A staging table created beforehand can be named, and then no DDL runs.
+
+## Stage 2 XLSX contract
+
+See [Excel workbooks](../data/sqlapp-jdbc.md#excel-workbooks) for the implemented
+API, cell semantics and limits. ExcelImportTest covers selected sheets and headers,
+sparse rows, formatting, cached and missing formula results, errors, date epochs,
+50,000 unique shared strings, and validation before writes in embedded H2.
+Legacy XLS and formula evaluation are outside this stage.
+
+## Additional structured formats
+
+JSONL, YAML and flat typed Parquet are implemented (2026-12-20). The public
+entry point and execution phases are shared with CSV/TSV and XLSX. See
+[JSONL and YAML records](../data/sqlapp-jdbc.md#jsonl-and-yaml-records) and
+[Parquet records](../data/sqlapp-jdbc.md#parquet-records) for field-set, type,
+resource-limit and fingerprint contracts. The existing ParquetRowIteratorHandler
+is adapted without adding dependencies or changing shared core conversion.
+StructuredFileImportTest covers object errors, original positions, exact scalar
+lexemes, 50,000 JSONL/YAML records, H2/HSQLDB insert/update/merge, defaults and
+pre-write validation, and typed Parquet values including binary/date/timestamp.
+External database transports and end-to-end large-file performance remain
+unverified for these formats.
+
+### Named record presence
+
+JSONL/YAML resolve each record against the registered Schema, not the first row.
+Omitted fields retain existing values on update and use database defaults on
+insert; explicit NULL remains a write. Key-only updates are no-ops, key-only
+merges can insert defaults, and empty sequences/files need no inferred header.
+Required-field and key checks, aliases, mapping and normalization remain shared
+with ImportColumns/InputValidator. Duplicate-key tracking spans column shapes.
+The shared BulkExecution transaction coordinator executes ordered JDBC batches
+through ImportBatch; SQL comes from the existing core factories. Staging settings
+are explicitly unsupported for these formats. Column-plan caching is bounded,
+and results aggregate the columns actually present across records.
+SparseObjectImportTest verifies JSONL/YAML on H2/HSQLDB, including rollback after
+an earlier shape was written, joined transactions, optional mappings, defaults,
+explicit NULL and post-validation content changes.

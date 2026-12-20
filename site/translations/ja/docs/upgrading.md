@@ -5,6 +5,31 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## Parquetのライブラリをsqlapp-parquetへ分離 {#parquet-libraries-in-sqlapp-parquet}
+
+`sqlapp-core` と `sqlapp-jdbc` は、Parquet、Hadoopと、Netty・ZooKeeper・Guavaなどの依存ライブラリを
+追加しなくなりました。これらでParquetを読み書きするには `com.sqlapp:sqlapp-parquet` を追加してください。
+`sqlapp-command` とGradleプラグインには含まれています。Java APIは変更しません。`sqlapp-core` 経由で
+これらのライブラリを使っていたアプリケーションは、自身で依存関係を宣言する必要があります。
+
+## sqlapp-jdbcの失敗メッセージとSQLログ {#sqlapp-jdbc-failure-messages-and-sql-log}
+
+新しい `getSql()` で失敗したSQLを取得できる場合、`SqlappJdbcException` のメッセージの末尾に
+`(getSql() returns the SQL)` が付きます。メッセージ全体を比較するコードを更新してください。
+クライアントは、ロガー `com.sqlapp.jdbc.client.SqlappJdbcClient` でSQLを `DEBUG` に出力するようになりました。
+バインド値は `Builder.logParameterValues(true)` の場合だけ出力します。
+
+## sqlapp-jdbcのファイル形式 {#sqlapp-jdbc-file-formats}
+
+`ImportFormat`に`XLSX`・`JSONL`・`YAML`・`PARQUET`を追加するため、このenumの
+網羅的switchを更新してください。File Importはこれらの拡張子を認識し、`.yml`も
+YAMLとして扱います。既存のCSV/TSVの既定値・操作は変更しません。
+Parquetは型付きバイナリ入力のため`charset(...)`を拒否します。JSONL/YAMLは各レコードを
+登録済みSchemaで解決し、異なる項目集合を許可します。省略は追加時に既定値、更新時に
+既存値保持とし、明示的なnullは引き続きNULLを書き込みます。空JSONLファイル・空YAML配列も
+受け付けます。行ごとの項目の有無を保持するため、この形式はJDBCバッチを選択し、
+ステージング設定は拒否します。CSV/TSV/XLSX/Parquetの経路は変更しません。
+
 ## sqlapp-jdbcのJava Bulk入力 {#sqlapp-jdbc-java-bulk-input}
 
 明示的なJava Bulk APIとして`BulkInput`と`BulkInputException`を追加します。

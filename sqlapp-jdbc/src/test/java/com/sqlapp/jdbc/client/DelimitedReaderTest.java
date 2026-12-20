@@ -86,7 +86,7 @@ class DelimitedReaderTest {
 
 	@Test
 	void ends() throws Exception {
-		for (final ImportFormat format : ImportFormat.values()) {
+		for (final ImportFormat format : List.of(ImportFormat.CSV, ImportFormat.TSV)) {
 			final String d = String.valueOf(format.delimiter());
 			assertEquals(List.of(), read(format, ""));
 			assertEquals(List.of(line(1, "a", null)), read(format, "a" + d));
@@ -125,7 +125,7 @@ class DelimitedReaderTest {
 		final byte[] text = ("a\n" + "line\n".repeat(500_000)).getBytes(StandardCharsets.UTF_8);
 		text[text.length - 3] = (byte) 0xFF;
 		final Path path = Files.write(directory.resolve("bytes"), text);
-		for (final ImportFormat format : ImportFormat.values()) {
+		for (final ImportFormat format : List.of(ImportFormat.CSV, ImportFormat.TSV)) {
 			try (ImportReader reader = new DelimitedReader(path, StandardCharsets.UTF_8, format)) {
 				final var e = assertThrows(ImportReader.MalformedException.class, () -> {
 					while (reader.read() != null) {

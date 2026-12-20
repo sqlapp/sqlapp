@@ -57,6 +57,16 @@ YARN or a ZooKeeper server through sqlapp is outside the tested local Parquet
 path. Native library and vendor integration behavior is not established by
 an offline test or a package vulnerability scan.
 
+## Optional Parquet libraries
+
+Hadoop, Parquet and the security versions of their dependencies are declared in
+`sqlapp-parquet`, not in `sqlapp-core`. The resolved `sqlapp-core` and `sqlapp-jdbc`
+runtime graphs went from 158 to 36 Maven components. Review `sqlapp-parquet` for
+the libraries in the table above, except Log4j, Jackson 3 and POI. `sqlapp-command`
+and the Gradle plugin still include them. `sqlapp-core` compiles against Parquet and
+Hadoop common with `compileOnly`; change both versions together. The counts and
+commands below describe the state before this split.
+
 ## Verification scope
 
 The final resolved `sqlapp-core:runtimeClasspath` contained 147 Maven components

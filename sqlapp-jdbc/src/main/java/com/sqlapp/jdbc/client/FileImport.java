@@ -32,14 +32,16 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Loads a CSV or TSV file into the table of a registered type.
+ * Loads a CSV, TSV, XLSX, JSONL, YAML or Parquet file into the table of a
+ * registered type.
  *
  * <pre>{@code
  * ImportResult result = jdbc.importFile(Path.of("products.csv")).into(Product.class).merge();
  * }</pre>
  * <p>
- * The first line names the columns, as column or property names ignoring case.
- * The whole file is validated first; with any error nothing is written and an
+ * Text tables use a header; object records and Parquet provide field names.
+ * Names match columns or properties ignoring case. The whole file is validated
+ * first; with any error nothing is written and an
  * {@link ImportValidationException} lists the errors with their lines. A
  * failure while loading undoes all changes of the target.
  * </p>
@@ -70,6 +72,7 @@ public final class FileImport extends InputSettings {
 	private final List<String> matchKey = new ArrayList<>();
 	private final List<String> updateColumns = new ArrayList<>();
 	private Charset charset = StandardCharsets.UTF_8;
+	private boolean charsetConfigured;
 	private ImportFormat format;
 	private String sheetName;
 	private int sheetIndex;
@@ -97,6 +100,7 @@ public final class FileImport extends InputSettings {
 	/** Charset of the file; UTF-8 by default. */
 	public FileImport charset(final Charset charset) {
 		this.charset = Objects.requireNonNull(charset, "charset");
+		this.charsetConfigured = true;
 		return this;
 	}
 
@@ -106,7 +110,8 @@ public final class FileImport extends InputSettings {
 	}
 
 	/**
-	 * Format of the file; by default from the extension {@code csv} or {@code tsv}.
+	 * Format of the file; inferred from its extension by default. Both {@code yaml}
+	 * and {@code yml} select {@link ImportFormat#YAML}.
 	 */
 	public FileImport format(final ImportFormat format) {
 		this.format = Objects.requireNonNull(format, "format");
@@ -403,11 +408,17 @@ public final class FileImport extends InputSettings {
 		return charset;
 	}
 
+	boolean isCharsetConfigured() {
+		return charsetConfigured;
+	}
+
 	ImportFormat format() {
 		if (format != null) {
 			return format;
 		}
 		final String name = String.valueOf(path.getFileName()).toLowerCase(Locale.ROOT);
+		if (name.endsWith(".yml"))
+			return ImportFormat.YAML;
 		for (final ImportFormat candidate : ImportFormat.values()) {
 			if (name.endsWith("." + candidate.name().toLowerCase(Locale.ROOT))) {
 				return candidate;

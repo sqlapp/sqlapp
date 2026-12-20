@@ -73,7 +73,7 @@ final class ResultCursor<T> implements Spliterator<T> {
 			if (!resources.released.get()) {
 				resources.releaseAfter(failure);
 			}
-			throw translator.apply(SqlappJdbcClient.translate("Stream read failed", failure, sourceIdentity));
+			throw translated("Stream read failed", failure);
 		}
 		if (!found) {
 			close();
@@ -90,9 +90,13 @@ final class ResultCursor<T> implements Spliterator<T> {
 	void close() {
 		final Throwable failure = resources.release();
 		if (failure != null) {
-			throw translator
-					.apply(SqlappJdbcClient.translate("Cannot release stream resources", failure, sourceIdentity));
+			throw translated("Cannot release stream resources", failure);
 		}
+	}
+
+	private RuntimeException translated(final String message, final Throwable failure) {
+		return translator.apply(SqlappJdbcException
+				.withSql(SqlappJdbcClient.translate(message, failure, sourceIdentity), resources.evaluated.sql()));
 	}
 
 	@Override

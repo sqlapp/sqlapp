@@ -29,8 +29,13 @@ import java.util.List;
  */
 interface ImportReader extends Closeable {
 
-	/** A record and the physical line where it starts. */
-	record Line(long number, List<Object> values) {
+	/**
+	 * A record and its physical start line (one-based record number for Parquet).
+	 */
+	record Line(long number, List<Object> values, List<String> names) {
+		Line(final long number, final List<Object> values) {
+			this(number, values, null);
+		}
 	}
 
 	/** The file cannot be read as its format. */
@@ -48,7 +53,10 @@ interface ImportReader extends Closeable {
 		}
 	}
 
-	/** The next record, the header first, or null at the end. */
+	/**
+	 * Next record or null. Positional formats return a header first; object records
+	 * carry names.
+	 */
 	Line read() throws IOException;
 
 	/** Fingerprint of the content; valid after {@link #read} returned null. */

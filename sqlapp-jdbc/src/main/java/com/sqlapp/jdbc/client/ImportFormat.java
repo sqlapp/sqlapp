@@ -33,7 +33,13 @@ public enum ImportFormat {
 	 */
 	TSV('\t', false),
 	/** Streaming Office Open XML workbook (.xlsx); legacy .xls is not supported. */
-	XLSX('\0', false);
+	XLSX('\0', false),
+	/** One flat JSON object per physical line. */
+	JSONL('\0', false),
+	/** A single YAML sequence of flat mappings. */
+	YAML('\0', false),
+	/** Typed, flat local Parquet records. */
+	PARQUET('\0', false);
 
 	private final char delimiter;
 	private final boolean quoted;

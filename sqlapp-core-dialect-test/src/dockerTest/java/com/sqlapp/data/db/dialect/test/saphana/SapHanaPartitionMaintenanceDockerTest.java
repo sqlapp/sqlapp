@@ -19,10 +19,14 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 
+import javax.sql.DataSource;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.testcontainers.containers.BindMode;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -31,10 +35,12 @@ import org.testcontainers.utility.DockerImageName;
 import com.sap.db.jdbcext.DataSourceSAP;
 import com.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
 import com.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
+import com.sqlapp.data.db.dialect.test.LostConnection;
 import com.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import com.sqlapp.data.db.partition.PartitionParentApplyResult;
 import com.sqlapp.data.db.partition.PartitionPlanIssue;
 import com.sqlapp.data.db.partition.PartitionPolicyResult;
+import com.sqlapp.exceptions.CommandException;
 
 /**
  * Real-engine verification of SAP HANA 2.0 partition maintenance: planning,
@@ -105,6 +111,7 @@ class SapHanaPartitionMaintenanceDockerTest {
 			PlanPartitionMaintenanceCommand planBlocked = new PlanPartitionMaintenanceCommand();
 			planBlocked.setDataSource(ds);
 			planBlocked.setPolicyFile(policyNoMove);
+			planBlocked.setFailOnProblems(false);
 			planBlocked.run();
 			PartitionPolicyResult blocked = planBlocked.getResult().results().getFirst();
 			assertEquals(PartitionPolicyResult.Status.VALIDATION_FAILED, blocked.status());
@@ -155,6 +162,61 @@ class SapHanaPartitionMaintenanceDockerTest {
 				dropQuietly(sql, "DROP SCHEMA HANA_PART_MAINT CASCADE");
 			}
 		}
+	}
+
+	/**
+	 * HANA numbers its partitions, so a lost ADD PARTITION is recognized by its
+	 * bound. Two partitions are missing and the connection is lost at the last one.
+	 */
+	@ParameterizedTest
+	@CsvSource({ "true, VERIFIED_APPLIED, NO_CHANGE", "false, NEEDS_REVIEW, APPLIED" })
+	void readsBackAddPartitionAfterLostConnection(boolean applied, PartitionParentApplyResult.Status expected,
+			PartitionParentApplyResult.Status next) throws Exception {
+		LocalDate currentMonth = LocalDate.now(ZoneId.of("UTC")).withDayOfMonth(1);
+		LocalDate last = currentMonth.plusMonths(1);
+		DataSourceSAP ds = dataSource();
+		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+			dropQuietly(sql, "DROP SCHEMA HANA_PART_LOST CASCADE");
+			sql.execute("CREATE SCHEMA HANA_PART_LOST");
+			sql.execute("CREATE COLUMN TABLE HANA_PART_LOST.ORDERS (ID BIGINT NOT NULL, CREATED_AT DATE NOT NULL)"
+					+ " PARTITION BY RANGE (CREATED_AT) (PARTITION '" + currentMonth.minusMonths(1) + "' <= VALUES < '"
+					+ currentMonth + "')");
+			Path work = Files.createTempDirectory(directory, "lost-");
+			File policyFile = work.resolve("policy.yaml").toFile();
+			Files.writeString(policyFile.toPath(), """
+					policies:
+					  - id: orders-lost
+					    table: HANA_PART_LOST.ORDERS
+					    interval: MONTH
+					    timeZone: UTC
+					    ahead: 1
+					""");
+			PartitionParentApplyResult first = applyLost(
+					LostConnection.atStatement(ds, "ADD PARTITION '" + last + "'", applied), policyFile, work);
+			assertEquals(expected, first.status(), () -> first.toString());
+
+			PartitionParentApplyResult second = applyLost(ds, policyFile, work);
+			assertEquals(next, second.status(), () -> second.toString());
+			assertEquals(3L, queryLong(sql, "SELECT COUNT(*) FROM TABLE_PARTITIONS"
+					+ " WHERE SCHEMA_NAME = 'HANA_PART_LOST' AND TABLE_NAME = 'ORDERS'"));
+		} finally {
+			try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+				dropQuietly(sql, "DROP SCHEMA HANA_PART_LOST CASCADE");
+			}
+		}
+	}
+
+	private static PartitionParentApplyResult applyLost(DataSource ds, File policyFile, Path work) {
+		ApplyPartitionMaintenanceCommand apply = new ApplyPartitionMaintenanceCommand();
+		apply.setDataSource(ds);
+		apply.setPolicyFile(policyFile);
+		apply.setRunDirectory(work.resolve("runs").toFile());
+		try {
+			apply.run();
+		} catch (CommandException e) {
+			// the caller asserts the result of a run that did not succeed
+		}
+		return apply.getResult().results().getFirst();
 	}
 
 	private static DataSourceSAP dataSource() {

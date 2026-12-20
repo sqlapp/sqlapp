@@ -214,7 +214,21 @@ final class EvaluatedSql implements AutoCloseable {
 		parameters.setSql(new StringBuilder(replacement));
 	}
 
+	/** Logs the SQL that is about to run. */
+	void log(final SqlLog log) {
+		log.statement(sourceIdentity, sql, () -> describeBinds(true));
+	}
+
+	/** The client failure for an exception of this statement, with its SQL. */
+	RuntimeException failure(final Exception e) {
+		return SqlappJdbcException.withSql(SqlappJdbcClient.translate("JDBC operation failed", e, sourceIdentity), sql);
+	}
+
 	List<BindParameter> flatBinds() {
+		return flatBinds(parameters);
+	}
+
+	private static List<BindParameter> flatBinds(final SqlParameterCollection parameters) {
 		final List<BindParameter> result = new ArrayList<>();
 		for (final BindParameterHolder holder : parameters.getBindParameters()) {
 			holder.stream().forEach(result::add);
@@ -223,9 +237,13 @@ final class EvaluatedSql implements AutoCloseable {
 	}
 
 	List<PreparedBind> describeBinds(final boolean includeValues) {
+		return describeBinds(parameters, includeValues);
+	}
+
+	static List<PreparedBind> describeBinds(final SqlParameterCollection parameters, final boolean includeValues) {
 		final List<PreparedBind> result = new ArrayList<>();
 		int ordinal = 1;
-		for (final BindParameter bind : flatBinds()) {
+		for (final BindParameter bind : flatBinds(parameters)) {
 			result.add(new PreparedBind(ordinal++, bind.getName(),
 					bind.getDataType() == null ? null : bind.getDataType().name(),
 					includeValues ? String.valueOf(bind.getValue()) : PreparedBind.REDACTED));

@@ -8,6 +8,34 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Parquet libraries in sqlapp-parquet
+
+`sqlapp-core` and `sqlapp-jdbc` no longer bring Parquet, Hadoop and their
+dependencies such as Netty, ZooKeeper and Guava. Add
+`com.sqlapp:sqlapp-parquet` to read or write Parquet with them. `sqlapp-command`
+and the Gradle plugin include it. Java APIs are unchanged. An application that used
+one of these libraries through `sqlapp-core` must declare it itself.
+
+## sqlapp-jdbc failure messages and SQL log
+
+Messages of `SqlappJdbcException` now end with `(getSql() returns the SQL)` when
+the new `getSql()` has the failed SQL; update code that compares whole messages.
+The client now logs SQL at `DEBUG` with the logger
+`com.sqlapp.jdbc.client.SqlappJdbcClient`. Bind values are logged only with
+`Builder.logParameterValues(true)`.
+
+## sqlapp-jdbc file formats
+
+`ImportFormat` adds `XLSX`, `JSONL`, `YAML` and `PARQUET`; update exhaustive
+switches over this enum. File Import now recognizes these filename extensions,
+including `.yml` as YAML. Existing CSV/TSV defaults and operations are unchanged.
+Parquet rejects `charset(...)` because it uses typed binary input. JSONL/YAML
+now resolve every record against the registered Schema and allow varying field
+sets. Omission uses defaults on insert and preserves existing values on update;
+explicit null still writes NULL. Empty JSONL files/YAML sequences are accepted.
+These formats now select JDBC batches to retain per-record presence; staging
+settings are refused. CSV/TSV/XLSX/Parquet routing is unchanged.
+
 ## sqlapp-jdbc Java bulk input
 
 The explicit Java bulk API adds `BulkInput` and `BulkInputException`.

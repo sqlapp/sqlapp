@@ -18,13 +18,19 @@ final class InputValidator {
 	private final String source;
 	private final boolean javaValues;
 	private final Integer maxKeys;
-	private final Map<Object, Long> keys = new HashMap<>();
+	private final Map<Object, Long> keys;
 
 	InputValidator(final ImportColumns columns, final String source, final boolean javaValues, final Integer maxKeys) {
+		this(columns, source, javaValues, maxKeys, new HashMap<>());
+	}
+
+	InputValidator(final ImportColumns columns, final String source, final boolean javaValues, final Integer maxKeys,
+			final Map<Object, Long> keys) {
 		this.columns = columns;
 		this.source = source;
 		this.javaValues = javaValues;
 		this.maxKeys = maxKeys;
+		this.keys = keys;
 	}
 
 	void check(final ImportReader.Line line, final Row row, final List<ImportError> errors) {
@@ -62,7 +68,7 @@ final class InputValidator {
 						detail, javaValues || read == null ? null : read.toString()));
 			}
 		}
-		if (errors.size() > before || columns.checkedKey().isEmpty())
+		if (errors.size() > before || keys == null || columns.checkedKey().isEmpty())
 			return;
 		final List<Object> key = columns.checkedKey().stream().map(name -> comparable(row.get(name))).toList();
 		final Long first = keys.get(key);

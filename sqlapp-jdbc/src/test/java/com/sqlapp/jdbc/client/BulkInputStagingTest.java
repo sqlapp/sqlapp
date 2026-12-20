@@ -52,10 +52,11 @@ class BulkInputStagingTest extends BulkInputH2Test {
 	void sourceCloseFailureInStagingNeverAppliesPartialData() {
 		final var applied = new AtomicBoolean();
 		staging.beforeApply = () -> applied.set(true);
-		final var input = Stream.of(new Employee(null, "A", "a", null, null))
-				.onClose(() -> { throw new IllegalStateException("close failure"); });
-		final var failure = assertThrows(BulkInputException.class, () -> jdbc.bulkInto(Employee.class).from(input)
-				.columns("code", "name").matchKey("code").merge());
+		final var input = Stream.of(new Employee(null, "A", "a", null, null)).onClose(() -> {
+			throw new IllegalStateException("close failure");
+		});
+		final var failure = assertThrows(BulkInputException.class,
+				() -> jdbc.bulkInto(Employee.class).from(input).columns("code", "name").matchKey("code").merge());
 		assertFalse(applied.get());
 		assertEquals(TransactionOutcome.NOT_REQUIRED, failure.getResult().getTransactionOutcome());
 	}

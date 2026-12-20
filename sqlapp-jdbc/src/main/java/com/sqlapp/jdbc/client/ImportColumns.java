@@ -130,6 +130,14 @@ final class ImportColumns {
 		return header(line, file, (column, rule) -> new ImportValues(column, rule, dialect));
 	}
 
+	/**
+	 * Resolves one named record against the registered Schema, retaining omitted
+	 * columns.
+	 */
+	List<ImportError> objectHeader(final ImportReader.Line line, final String file, final Dialect dialect) {
+		return header(line, file, (column, rule) -> new ImportValues(column, rule, dialect), true);
+	}
+
 	/** Without the limits of a database. */
 	List<ImportError> header(final ImportReader.Line line, final String file, final boolean emptyStringIsNull) {
 		return header(line, file, (column, rule) -> new ImportValues(column, rule, emptyStringIsNull));
@@ -137,6 +145,11 @@ final class ImportColumns {
 
 	private List<ImportError> header(final ImportReader.Line line, final String file,
 			final BiFunction<Column, FileImport.ColumnRule, ImportValues> values) {
+		return header(line, file, values, false);
+	}
+
+	private List<ImportError> header(final ImportReader.Line line, final String file,
+			final BiFunction<Column, FileImport.ColumnRule, ImportValues> values, final boolean objectRecord) {
 		final List<ImportError> errors = new ArrayList<>();
 		final Map<String, FileImport.ColumnRule> rules = new LinkedHashMap<>();
 		settings.rules().forEach((name, rule) -> {
@@ -179,7 +192,7 @@ final class ImportColumns {
 					column.isNotNull() || matchKey.contains(name)));
 		}
 		for (final String header : settings.headers().keySet()) {
-			if (!headers.contains(header)) {
+			if (!objectRecord && !headers.contains(header)) {
 				errors.add(error(file, line, header, null, ImportError.Code.MISSING_COLUMN,
 						"mapColumn names a header that is not in the file"));
 			}
@@ -193,17 +206,17 @@ final class ImportColumns {
 			final String reason = matchKey.contains(name) ? "The match key must be in the file"
 					: operation != ImportOperation.UPDATE && isRequired(column)
 							? "A new row needs it: NOT NULL without a default"
-							: requestedUpdates.contains(name) ? "updateColumns names it" : null;
+							: !objectRecord && requestedUpdates.contains(name) ? "updateColumns names it" : null;
 			if (reason != null) {
 				errors.add(error(file, line, null, name, ImportError.Code.MISSING_COLUMN, reason));
 			}
 		}
 		classify();
-		if (errors.isEmpty() && written.isEmpty()) {
+		if (!objectRecord && errors.isEmpty() && written.isEmpty()) {
 			errors.add(
 					error(file, line, null, null, ImportError.Code.MISSING_COLUMN, "The file has no column to write"));
 		}
-		if (errors.isEmpty() && operation == ImportOperation.UPDATE && updates.isEmpty()) {
+		if (!objectRecord && errors.isEmpty() && operation == ImportOperation.UPDATE && updates.isEmpty()) {
 			errors.add(
 					error(file, line, null, null, ImportError.Code.MISSING_COLUMN, "The file has no column to update"));
 		}

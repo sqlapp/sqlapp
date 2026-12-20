@@ -7,10 +7,13 @@
 他の後続機能は以下のとおり未実装または後回しです。
 Stage 1の残検証用に、明示的に実行する組み込みImport計測タスクを追加しました。
 
+JSONL・YAML・フラットな型付きParquetのImportも実装しました（2026-12-20）。
+共通の検証・実行経路と既存ライブラリを利用します。
+
 ## 基準と実施順序 {#baseline-and-delivery-order}
 
 基準はコミット`66bd69449`です。File ImportのStage 1（CSV/TSV）は実装済みです。
-Stage 2（Excel）とStage 3（ステージングSQL・差分プレビュー）は未実装です。
+Stage 2（XLSX）は実装済み、Stage 3（ステージングSQL・差分プレビュー）は未実装です。
 JavaのSchema宣言はすでに`GenerateJavaSchemaCommand`経由でSchema XML生成に
 接続されています。この接続は新規の強化対象ではありません。
 
@@ -25,8 +28,7 @@ JavaのSchema宣言はすでに`GenerateJavaSchemaCommand`経由でSchema XML生
 4. 再利用できる実行部を抽出してから、JavaデータからのBulk投入を追加します。
 5. DB間コピーは独立した入口として、sqlapp-jdbc外への配置も含めて再検討します。
 
-ExcelとステージングSQL・プレビューは既存のImport計画として維持します。
-Stage 1の検証の節目で優先度を再確認します。このページはそれらをStage 1へ追加せず、
+Excel XLSXはImportのStage 2として実装済みです。ステージングSQL・プレビューは計画として維持します。このページはそれらをStage 1へ追加せず、
 後続機能すべてをそれらの前提にもしていません。外部DB検証には対象と認証情報の
 明示的な許可が必要です。
 
@@ -66,8 +68,7 @@ JDBCバッチ、クライアント所有のコミットを計測します。フ�
 
 MySQLの`LOAD DATA LOCAL INFILE`は未検証です。外部DBの接続先・認証情報は
 許可されていません。組み込みH2の結果からベンダー固有の直接ロードの動作は保証
-できません。登録Schemaチェック、Excel、ステージングSQL・
-差分プレビューは未実装です。Java Bulk入力とCSV Exportはその後、以下のとおり実装しました。
+できません。登録SchemaチェックとステージングSQL・差分プレビューは未実装です。Excel XLSXはStage 2として実装済みです。Java Bulk入力とCSV Exportはその後、以下のとおり実装しました。
 そのベンダー別往復は未検証です。
 
 ## 登録Schemaと実DBのチェック {#registered-schema-versus-live-database}

@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.sqlapp.data.schemas.rowiterator.ParquetTableIO;
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.Table;
 
@@ -41,6 +42,11 @@ final class ImportRunner {
 	private ImportReader.Line header;
 	private List<ImportError> headerErrors;
 	private String fingerprint;
+	private ObjectImportRows objectRows;
+
+	private boolean objectFormat() {
+		return format == ImportFormat.JSONL || format == ImportFormat.YAML;
+	}
 
 	ImportRunner(final SqlappJdbcClient client, final FileImport settings, final ImportOperation operation) {
 		this.client = client;
@@ -50,6 +56,16 @@ final class ImportRunner {
 		this.format = settings.format();
 		if (format != ImportFormat.XLSX && settings.hasExcelOptions()) {
 			throw new IllegalArgumentException("sheet, headerRow and rejectFormulas require XLSX");
+		}
+		if (format == ImportFormat.PARQUET && settings.isCharsetConfigured()) {
+			throw new IllegalArgumentException("charset applies to text formats, not Parquet");
+		}
+		if (format == ImportFormat.PARQUET) {
+			try {
+				ParquetTableIO.requireAvailable();
+			} catch (final IllegalStateException e) {
+				throw new ImportException(e.getMessage(), ImportException.Reason.UNSUPPORTED, null, e);
+			}
 		}
 		final EntityBinding binding = client.binding(settings.type());
 		if (settings.stagingTable() != null && settings.staging() == StagingMode.NONE) {
@@ -62,9 +78,12 @@ final class ImportRunner {
 	}
 
 	private ImportReader open() throws IOException {
-		if (format == ImportFormat.XLSX)
-			return new ExcelReader(settings);
-		return new DelimitedReader(settings.path(), settings.charset(), format);
+		return switch (format) {
+		case CSV, TSV -> new DelimitedReader(settings.path(), settings.charset(), format);
+		case XLSX -> new ExcelReader(settings);
+		case JSONL, YAML -> new ObjectFileReader(settings);
+		case PARQUET -> new ParquetImportReader(settings.path());
+		};
 	}
 
 	// ---- validation
@@ -86,10 +105,16 @@ final class ImportRunner {
 						ImportException.Reason.TRANSACTION_REQUIRED, null, null);
 			}
 			dialect = client.dialect(lease);
-			readHeader();
+			if (objectFormat())
+				headerErrors = List.of();
+			else
+				readHeader();
 			if (headerErrors.isEmpty()) {
 				execution = new BulkExecution(client, settings, operation, columns, state, dialect);
-				execution.selectRoute(lease.connection(), owns);
+				execution.selectRoute(lease.connection(), owns, objectFormat());
+				if (objectFormat())
+					objectRows = new ObjectImportRows(settings, operation, columns.binding(), dialect, execution,
+							state);
 			}
 			return null;
 		});
@@ -100,7 +125,7 @@ final class ImportRunner {
 			header = reader.read();
 			headerErrors = header == null
 					? List.of(new ImportError(file, 1, null, null, ImportError.Code.MALFORMED,
-							"The file is empty; the first line must name the columns", null))
+							"The file has no column names; supply a header or at least one object record", null))
 					: columns.header(header, file, dialect);
 		} catch (final ImportReader.MalformedException e) {
 			headerErrors = List.of(malformed(e));
@@ -121,11 +146,13 @@ final class ImportRunner {
 	}
 
 	private ImportReport check() {
+		if (objectFormat())
+			return objectRows.validate();
 		if (!headerErrors.isEmpty()) {
 			return new ImportReport(file, operation, limit(headerErrors), 0, false);
 		}
 		final List<ImportError> errors = new ArrayList<>();
-		final InputValidator validator = new InputValidator(columns, file, false, null);
+		final InputValidator validator = new InputValidator(columns, file, format == ImportFormat.PARQUET, null);
 		final Table table = columns.projection();
 		long rows = 0;
 		try (ImportReader reader = open()) {
@@ -167,6 +194,7 @@ final class ImportRunner {
 		if (!report.isValid()) {
 			throw client.exceptionTranslator().apply(new ImportValidationException(report));
 		}
-		return execution.run(new ImportRows(this::open, columns, fingerprint, file));
+		return execution.run(objectFormat() ? objectRows
+				: new ImportRows(this::open, columns, fingerprint, file, format == ImportFormat.PARQUET));
 	}
 }

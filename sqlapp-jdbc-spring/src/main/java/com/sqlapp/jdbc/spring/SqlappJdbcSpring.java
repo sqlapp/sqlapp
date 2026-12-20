@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc-spring.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.spring;
 
 import javax.sql.DataSource;
@@ -28,14 +27,11 @@ import com.sqlapp.jdbc.client.SqlappJdbcClient;
  * Entry point for a client that participates in Spring-managed transactions.
  *
  * <pre>{@code
- * var jdbc = SqlappJdbcSpring.builder(dataSource)
- *     .schema(catalog)
- *     .register(Employee.class)
- *     .build();
+ * var jdbc = SqlappJdbcSpring.builder(dataSource).schema(catalog).register(Employee.class).build();
  *
  * @Transactional
  * void hire(Employee employee) {
- *     jdbc.insert(employee); // pending until Spring commits
+ * 	jdbc.insert(employee); // pending until Spring commits
  * }
  * }</pre>
  */

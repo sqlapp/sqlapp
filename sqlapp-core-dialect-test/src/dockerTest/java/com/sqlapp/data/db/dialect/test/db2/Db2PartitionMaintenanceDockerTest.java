@@ -1,6 +1,7 @@
 /* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package com.sqlapp.data.db.dialect.test.db2;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -36,6 +37,8 @@ import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.dialect.DialectResolver;
 import com.sqlapp.data.db.dialect.db2.Db2_1150;
 import com.sqlapp.data.db.dialect.db2.partition.Db2PartitionDdlFactory;
+import com.sqlapp.data.db.dialect.test.LostConnection;
+import com.sqlapp.data.db.partition.PartitionApplySupport;
 import com.sqlapp.data.db.partition.PartitionBound;
 import com.sqlapp.data.db.partition.PartitionBoundValue;
 import com.sqlapp.data.db.partition.PartitionExpiry;
@@ -44,6 +47,7 @@ import com.sqlapp.data.db.partition.PartitionParentApplyResult;
 import com.sqlapp.data.db.partition.PartitionPolicyResult;
 import com.sqlapp.data.db.sql.SqlOperation;
 import com.sqlapp.data.schemas.Table;
+import com.sqlapp.exceptions.CommandException;
 
 /**
  * Real-engine verification of IBM Db2 LUW partition maintenance on 11.5 and
@@ -72,6 +76,12 @@ class Db2PartitionMaintenanceDockerTest {
 			}
 			verifyDateLifecycle(ds, schema, Files.createTempDirectory(directory, "db2-date-"));
 			verifyTimestampLifecycle(ds, schema, Files.createTempDirectory(directory, "db2-ts-"));
+			verifyDetachStatementTimeout(ds, schema, Files.createTempDirectory(directory, "db2-timeout-"));
+			for (String statement : List.of("ADD PARTITION", "DETACH PARTITION")) {
+				for (boolean applied : new boolean[] { true, false }) {
+					verifyLostCommit(ds, schema, statement, applied, Files.createTempDirectory(directory, "db2-lost-"));
+				}
+			}
 		} finally {
 			if (!com.sqlapp.data.db.dialect.test.ReusableTestcontainers.isReuseEnabled()) {
 				container.stop();
@@ -131,7 +141,7 @@ class Db2PartitionMaintenanceDockerTest {
 		applyCmd.setDataSource(ds);
 		applyCmd.setPolicyFile(policyFile.toFile());
 		applyCmd.setRunDirectory(runDir.toFile());
-		applyCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH));
+		applyCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
 		applyCmd.setLockTimeout(Duration.ofSeconds(5));
 		applyCmd.setStatementTimeout(Duration.ofSeconds(30));
 		applyCmd.run();
@@ -186,7 +196,7 @@ class Db2PartitionMaintenanceDockerTest {
 		dropCmd.setDataSource(ds);
 		dropCmd.setPolicyFile(policyFile.toFile());
 		dropCmd.setRunDirectory(runDir.toFile());
-		dropCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DROP));
+		dropCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
 		dropCmd.run();
 
 		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
@@ -226,6 +236,150 @@ class Db2PartitionMaintenanceDockerTest {
 			st.execute("INSERT INTO " + schema + "." + table + " VALUES (1, '" + currentMonth + "-12.30.00.000000')");
 			assertEquals(1, count(st, "SELECT COUNT(*) FROM " + schema + "." + table));
 			dropQuietly(st, schema + "." + table);
+		}
+	}
+
+	/**
+	 * The connection is lost at the commit. The result is read back through another
+	 * connection, and the run lock of the lost one does not keep the next run out.
+	 */
+	private void verifyLostCommit(DataSource ds, String schema, String statement, boolean applied, Path workDir)
+			throws Exception {
+		boolean create = statement.equals("ADD PARTITION");
+		LocalDate currentMonth = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
+		String pOld = "PM_LOST_P" + YM.format(currentMonth.minusMonths(3));
+		String label = statement + " applied=" + applied + ": ";
+		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
+			createLostTable(st, schema, currentMonth, !create);
+			try {
+				Path policyFile = lostPolicy(schema, workDir);
+				PartitionParentApplyResult first = applyLost(LostConnection.atCommitAfter(ds, statement, applied),
+						policyFile, workDir, Duration.ofSeconds(30));
+				String expected = applied ? "VERIFIED_APPLIED" : "VERIFIED_NOT_APPLIED";
+
+				PartitionParentApplyResult second = applyLost(ds, policyFile, workDir, Duration.ofSeconds(30));
+				assertAll(
+						() -> assertEquals(expected, create ? first.status().name() : first.expiry().status().name(),
+								() -> label + first),
+						() -> assertEquals(
+								create && !applied ? PartitionParentApplyResult.Status.APPLIED
+										: PartitionParentApplyResult.Status.NO_CHANGE,
+								second.status(), () -> label + second),
+						() -> assertEquals(
+								!create && applied ? PartitionExpiryResult.Status.NO_CHANGE
+										: PartitionExpiryResult.Status.APPLIED,
+								second.expiry().status(), () -> label + second),
+						() -> assertEquals(1, countDetached(st, "SELECT ID FROM " + schema + "." + pOld), label),
+						() -> assertEquals(2, count(st, "SELECT ID FROM " + schema + ".PM_LOST"), label));
+			} finally {
+				dropQuietly(st, schema + "." + pOld);
+				dropQuietly(st, schema + ".PM_LOST");
+			}
+		}
+	}
+
+	/**
+	 * A detach that waits for a writer ends by the statement timeout, before the
+	 * longer lock timeout.
+	 */
+	private void verifyDetachStatementTimeout(DataSource ds, String schema, Path workDir) throws Exception {
+		LocalDate currentMonth = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
+		String pOld = "PM_LOST_P" + YM.format(currentMonth.minusMonths(3));
+		try (Connection conn = ds.getConnection();
+				Statement st = conn.createStatement();
+				Connection blocker = ds.getConnection();
+				Statement blocking = blocker.createStatement()) {
+			createLostTable(st, schema, currentMonth, true);
+			try {
+				blocker.setAutoCommit(false);
+				blocking.execute(
+						"INSERT INTO " + schema + ".PM_LOST VALUES (9, '" + currentMonth.minusMonths(3) + "')");
+				Path policyFile = lostPolicy(schema, workDir);
+				Instant start = Instant.now();
+				PartitionParentApplyResult blocked = applyLost(ds, policyFile, workDir, Duration.ofSeconds(3));
+				Duration elapsed = Duration.between(start, Instant.now());
+				assertEquals(PartitionApplySupport.FailureKind.STATEMENT_TIMEOUT, blocked.expiry().failureKind(),
+						() -> elapsed + " " + blocked);
+				assertTrue(elapsed.toSeconds() < 40, () -> elapsed.toString());
+				blocker.rollback();
+				PartitionParentApplyResult second = applyLost(ds, policyFile, workDir, Duration.ofSeconds(30));
+				assertEquals(PartitionExpiryResult.Status.APPLIED, second.expiry().status(), () -> second.toString());
+			} finally {
+				blocker.rollback();
+				dropQuietly(st, schema + "." + pOld);
+				dropQuietly(st, schema + ".PM_LOST");
+			}
+		}
+	}
+
+	private static void createLostTable(Statement st, String schema, LocalDate currentMonth, boolean withCurrent)
+			throws SQLException {
+		LocalDate old = currentMonth.minusMonths(3);
+		dropQuietly(st, schema + ".PM_LOST_P" + YM.format(old));
+		dropQuietly(st, schema + ".PM_LOST");
+		st.execute("CREATE TABLE " + schema + ".PM_LOST (ID INTEGER NOT NULL, CREATED_AT DATE NOT NULL)"
+				+ " PARTITION BY RANGE (CREATED_AT) (" + lostPartition(old) + ", "
+				+ lostPartition(currentMonth.minusMonths(1)) + (withCurrent ? ", " + lostPartition(currentMonth) : "")
+				+ ")");
+		st.execute("INSERT INTO " + schema + ".PM_LOST VALUES (1, '" + old + "'), (2, '" + currentMonth.minusMonths(1)
+				+ "')");
+	}
+
+	private static String lostPartition(LocalDate month) {
+		return "PARTITION \"PM_LOST_P" + YM.format(month) + "\" STARTING FROM ('" + month + "') INCLUSIVE ENDING AT ('"
+				+ month.plusMonths(1) + "') EXCLUSIVE";
+	}
+
+	private static Path lostPolicy(String schema, Path workDir) throws Exception {
+		return Files.writeString(workDir.resolve("policies.yaml"), """
+				policies:
+				  - id: db2-lost
+				    table: %s.PM_LOST
+				    interval: MONTH
+				    timeZone: UTC
+				    ahead: 0
+				    nameTemplate: "PM_LOST_P{start:yyyyMM}"
+				    retention:
+				      months: 1
+				    expiry:
+				      action: DETACH
+				      mode: NORMAL
+				      maxPerRun: 1
+				""".formatted(schema), StandardCharsets.UTF_8);
+	}
+
+	private static PartitionParentApplyResult applyLost(DataSource ds, Path policyFile, Path workDir,
+			Duration statementTimeout) {
+		ApplyPartitionMaintenanceCommand apply = new ApplyPartitionMaintenanceCommand();
+		apply.setDataSource(ds);
+		apply.setPolicyFile(policyFile.toFile());
+		apply.setRunDirectory(workDir.resolve("runs").toFile());
+		apply.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH));
+		apply.setLockTimeout(Duration.ofSeconds(60));
+		apply.setStatementTimeout(statementTimeout);
+		try {
+			apply.run();
+		} catch (CommandException e) {
+			// the caller asserts the result of a run that did not succeed
+		}
+		return apply.getResult().results().getFirst();
+	}
+
+	/**
+	 * Db2 finishes a detach in the background and rejects reads of the new table
+	 * until then (SQL20285N).
+	 */
+	private static int countDetached(Statement st, String sql) throws Exception {
+		Instant deadline = Instant.now().plusSeconds(60);
+		while (true) {
+			try {
+				return count(st, sql);
+			} catch (SQLException e) {
+				if (e.getErrorCode() != -20285 || Instant.now().isAfter(deadline)) {
+					throw e;
+				}
+				Thread.sleep(500);
+			}
 		}
 	}
 

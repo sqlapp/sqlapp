@@ -5,6 +5,14 @@ import com.sqlapp.data.schemas.Table;
 
 /** A source-owned Schema row iterator and its completion evidence. */
 interface RowInput {
+	default boolean hasVariableColumns() {
+		return false;
+	}
+
+	default Long executeBatches(final java.sql.Connection connection) throws java.sql.SQLException {
+		throw new UnsupportedOperationException("This input has fixed columns");
+	}
+
 	Table table();
 
 	RuntimeException failure();

@@ -41,7 +41,7 @@ import com.sqlapp.jdbc.sql.node.SqlNode;
 import com.sqlapp.util.iterator.IteratorCloseUtils;
 
 /** UPDATE or native UPSERT of imported rows as JDBC batches. */
-final class ImportBatch {
+final class ImportBatch implements AutoCloseable {
 
 	private final Dialect dialect;
 	private final SqlNode node;
@@ -56,11 +56,18 @@ final class ImportBatch {
 		this.node = node(dialect, columns, operation);
 	}
 
+	/** Batch sink for validated records with different SQL shapes. */
+	ImportBatch(final Dialect dialect) {
+		this.dialect = dialect;
+		this.node = null;
+	}
+
 	/** The statement for one record; a column for new rows only is not updated. */
 	static SqlNode node(final Dialect dialect, final ImportColumns columns, final ImportOperation operation) {
 		final Table table = columns.table();
 		final UniqueConstraint match = columns.matchConstraint();
-		final Set<String> names = new HashSet<>(columns.matchKey());
+		final Set<String> names = operation == ImportOperation.INSERT ? new HashSet<>(columns.written())
+				: new HashSet<>(columns.matchKey());
 		names.addAll(columns.updates());
 		if (operation == ImportOperation.MERGE) {
 			names.addAll(columns.insertOnly());
@@ -70,15 +77,27 @@ final class ImportBatch {
 				.toArray(Column[]::new);
 		final boolean primary = match != null && match.isPrimaryKey();
 		final String name = match == null ? null : match.getName();
-		if (primary) {
+		if (keys.length > 0 && primary) {
 			projection.setPrimaryKey(name, keys);
-		} else {
+		} else if (keys.length > 0) {
 			projection.getConstraints().addUniqueConstraint(name, keys);
 		}
 		final var registry = EntityWriter.registry(dialect, table, primary, null);
+		if (operation == ImportOperation.INSERT && names.isEmpty()) {
+			// Express a default-only row through the shared generator, without copying
+			// default expressions.
+			final List<Column> writable = table.getColumns().stream()
+					.filter(c -> !c.isHidden() && c.getFormula() == null).toList();
+			final Column column = writable.stream().filter(c -> !c.isIdentity()).findFirst()
+					.orElseGet(() -> writable.stream().findFirst().orElseThrow(
+							() -> ImportColumns.unsupported("No column can represent a default-only insert")));
+			projection.getColumns().add(column.clone());
+			registry.getTableOptions().setParameterExpression((c, value) -> "DEFAULT");
+		}
 		final Set<String> insertOnly = new HashSet<>(columns.insertOnly());
 		registry.getTableOptions().setUpdateableColumn((Column column) -> !insertOnly.contains(column.getName()));
-		final SqlType type = operation == ImportOperation.UPDATE ? SqlType.UPDATE : SqlType.MERGE;
+		final SqlType type = operation == ImportOperation.INSERT ? SqlType.INSERT
+				: operation == ImportOperation.UPDATE ? SqlType.UPDATE : SqlType.MERGE;
 		final List<SqlNode> nodes;
 		try {
 			nodes = registry.createSqlNodes(projection, type);
@@ -111,7 +130,7 @@ final class ImportBatch {
 		}
 	}
 
-	private void add(final Connection connection, final SqlParameterCollection parameters) throws SQLException {
+	void add(final Connection connection, final SqlParameterCollection parameters) throws SQLException {
 		try {
 			if (!parameters.getSql().equals(sql)) {
 				flush();
@@ -128,6 +147,16 @@ final class ImportBatch {
 		if (pending.size() >= WriteOptions.DEFAULT_BATCH_SIZE) {
 			flush();
 		}
+	}
+
+	Long finish() throws SQLException {
+		flush();
+		return affectedUnknown ? null : affected;
+	}
+
+	@Override
+	public void close() throws SQLException {
+		close(null, null);
 	}
 
 	private void flush() throws SQLException {

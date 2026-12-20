@@ -110,6 +110,7 @@ public final class SqlappJdbcClient {
 	private final ConcurrentMap<ResourceKey, SqlNode> resourceNodes;
 	final SqlTextCache textNodes;
 	private final ExceptionTranslator exceptionTranslator;
+	private final SqlLog sqlLog;
 	private final Map<Class<?>, EntityBinding> bindings;
 	private final ConcurrentMap<Class<?>, EntityBinding> bindingLookup;
 	private final EntityWriter writer;
@@ -134,6 +135,7 @@ public final class SqlappJdbcClient {
 		this.resourceNodes = parent.resourceNodes;
 		this.textNodes = parent.textNodes;
 		this.exceptionTranslator = parent.exceptionTranslator;
+		this.sqlLog = parent.sqlLog;
 		this.bindings = parent.bindings;
 		this.bindingLookup = parent.bindingLookup;
 		this.writer = parent.writer;
@@ -159,6 +161,7 @@ public final class SqlappJdbcClient {
 		this.includeRegistry = builder.includeRegistry;
 		this.converters = builder.converters;
 		this.exceptionTranslator = builder.exceptionTranslator;
+		this.sqlLog = new SqlLog(builder.logParameterValues);
 		final Map<Class<?>, EntityBinding> compiled = new LinkedHashMap<>();
 		for (final EntityMapping<?> mapping : builder.mappings.values()) {
 			compiled.put(mapping.type(), EntityBinding.compile(mapping, builder.tables));
@@ -348,9 +351,8 @@ public final class SqlappJdbcClient {
 	}
 
 	long update(final SqlSource source, final Map<String, Object> parameters, final Integer queryTimeout) {
-		return executeSql("SQL update", source, (lease, dialect, node) -> {
-			try (EvaluatedSql evaluated = EvaluatedSql.evaluate(node, parameters, source.identity(), dialect);
-					PreparedStatement statement = evaluated.prepareUpdate(lease.connection(), queryTimeout)) {
+		return executeSql("SQL update", source, parameters, null, (lease, evaluated) -> {
+			try (PreparedStatement statement = evaluated.prepareUpdate(lease.connection(), queryTimeout)) {
 				final int count = statement.executeUpdate();
 				return count >= 0 ? count : largeUpdateCount(statement, count);
 			}
@@ -360,10 +362,8 @@ public final class SqlappJdbcClient {
 	SqlCallResult call(final SqlSource source, final Map<String, Object> parameters,
 			final Map<String, SqlCall.Output> outputs, final List<SqlCall.Rows<?>> resultSets,
 			final Integer queryTimeout) {
-		return executeSql("SQL call", source, (lease, dialect, node) -> {
-			try (EvaluatedSql evaluated = EvaluatedSql.evaluateCall(node, parameters, outputs, source.identity(),
-					dialect);
-					CallableStatement statement = evaluated.prepareCall(lease.connection(), outputs, queryTimeout)) {
+		return executeSql("SQL call", source, parameters, outputs, (lease, evaluated) -> {
+			try (CallableStatement statement = evaluated.prepareCall(lease.connection(), outputs, queryTimeout)) {
 				return SqlCallResult.execute(statement, evaluated.flatBinds(), outputs, resultSets, converters,
 						source.identity());
 			}
@@ -372,25 +372,34 @@ public final class SqlappJdbcClient {
 
 	@FunctionalInterface
 	private interface SqlWork<R> {
-		R apply(ConnectionProvider.ConnectionLease lease, Dialect dialect, SqlNode node)
-				throws SQLException, IOException;
+		R apply(ConnectionProvider.ConnectionLease lease, EvaluatedSql evaluated) throws SQLException;
 	}
 
-	/** Runs one writing SQL template in its own or in the current transaction. */
-	private <R> R executeSql(final String operation, final SqlSource source, final SqlWork<R> work) {
+	/**
+	 * Runs one writing SQL template in its own or in the current transaction.
+	 *
+	 * @param outputs declared output parameters of a call, or null for no call
+	 */
+	private <R> R executeSql(final String operation, final SqlSource source, final Map<String, Object> parameters,
+			final Map<String, SqlCall.Output> outputs, final SqlWork<R> work) {
 		final String identity = source.identity();
 		return transact(false, null, (lease, scope) -> {
 			final Dialect dialect = dialect(lease);
 			final SqlNode node = source.isResource() ? resourceNode(source.resourcePath(), dialect)
 					: textNode(source.text(), dialect);
-			try {
-				return work.apply(lease, dialect, node);
-			} catch (final SQLException e) {
-				throw new WriteException(identity,
-						operation + " failed: " + e.getMessage() + " (SQLState=" + e.getSQLState() + ", errorCode="
-								+ e.getErrorCode() + ")"
-								+ (lease.ownsTransaction() ? "" : "; the transaction must be rolled back"),
-						WriteException.Reason.EXECUTION_FAILED, e);
+			try (EvaluatedSql evaluated = EvaluatedSql.evaluateCall(node, parameters, outputs, identity, dialect)) {
+				evaluated.log(sqlLog);
+				try {
+					return work.apply(lease, evaluated);
+				} catch (final SQLException e) {
+					throw SqlappJdbcException.withSql(new WriteException(identity,
+							operation + " failed: " + e.getMessage() + " (SQLState=" + e.getSQLState() + ", errorCode="
+									+ e.getErrorCode() + ")"
+									+ (lease.ownsTransaction() ? "" : "; the transaction must be rolled back"),
+							WriteException.Reason.EXECUTION_FAILED, e), evaluated.sql());
+				} catch (final SqlappJdbcException e) {
+					throw SqlappJdbcException.withSql(e, evaluated.sql());
+				}
 			} catch (final IOException e) {
 				throw new SqlappJdbcException("Cannot release evaluated bind resources", identity, e);
 			}
@@ -552,7 +561,8 @@ public final class SqlappJdbcClient {
 	// -------------------------------------------------------------
 
 	/**
-	 * Imports a CSV or TSV file into the table of a registered type.
+	 * Imports a CSV, TSV, XLSX, JSONL, YAML or Parquet file into the table of a
+	 * registered type.
 	 *
 	 * <pre>{@code
 	 * jdbc.importFile(Path.of("products.csv")).into(Product.class).merge();
@@ -1051,6 +1061,7 @@ public final class SqlappJdbcClient {
 				failure = new WriteException((writeFailure != null ? e.getMessage() : String.valueOf(e))
 						+ (outcome == TransactionOutcome.PENDING ? "; the caller must roll back its transaction" : ""),
 						reason, run.result(outcome), writeFailure != null ? e.getCause() : e);
+				SqlappJdbcException.withSql(failure, run.failedSql);
 				if (writeFailure != null) {
 					for (final Throwable suppressed : e.getSuppressed()) {
 						failure.addSuppressed(suppressed);
@@ -1179,6 +1190,10 @@ public final class SqlappJdbcClient {
 
 	ExceptionTranslator exceptionTranslator() {
 		return exceptionTranslator;
+	}
+
+	SqlLog sqlLog() {
+		return sqlLog;
 	}
 
 	ConnectionProvider connectionProvider() {
@@ -1354,6 +1369,7 @@ public final class SqlappJdbcClient {
 		private SqlRegistry includeRegistry;
 		private Converters converters = Converters.getDefault();
 		private ExceptionTranslator exceptionTranslator = ExceptionTranslator.NONE;
+		private boolean logParameterValues;
 		private final List<Table> tables = new ArrayList<>();
 		private final Map<Class<?>, EntityMapping<?>> mappings = new LinkedHashMap<>();
 
@@ -1435,6 +1451,17 @@ public final class SqlappJdbcClient {
 		 */
 		public Builder exceptionTranslator(final ExceptionTranslator translator) {
 			this.exceptionTranslator = Objects.requireNonNull(translator, "translator");
+			return this;
+		}
+
+		/**
+		 * Whether the SQL log also has the bind values. The client logs the SQL of
+		 * queries, updates, calls and object writes at DEBUG with the logger named like
+		 * {@link SqlappJdbcClient}. Values can be passwords or personal data, so they
+		 * are logged only with {@code true}; the default is {@code false}.
+		 */
+		public Builder logParameterValues(final boolean logParameterValues) {
+			this.logParameterValues = logParameterValues;
 			return this;
 		}
 

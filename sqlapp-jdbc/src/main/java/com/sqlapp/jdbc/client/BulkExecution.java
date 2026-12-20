@@ -55,6 +55,11 @@ final class BulkExecution {
 
 	/** Selects the route or refuses the import. */
 	void selectRoute(final Connection connection, final boolean owns) throws SQLException {
+		selectRoute(connection, owns, false);
+	}
+
+	void selectRoute(final Connection connection, final boolean owns, final boolean variableColumns)
+			throws SQLException {
 		plannedOwned = owns;
 		insert = BulkInsertResolver.resolve(dialect, BulkInsertMethod.AUTO);
 		if (!insert.supportsCallerTransactionAtomicity() || !connection.getMetaData().supportsTransactions()) {
@@ -68,6 +73,15 @@ final class BulkExecution {
 					ImportException.Reason.UNSUPPORTED, null, e);
 		}
 		final boolean required = settings.staging() == StagingMode.REQUIRED || settings.stagingTable() != null;
+		if (variableColumns) {
+			if (required || settings.stagingCommitRows() != null) {
+				throw ImportColumns.unsupported(
+						"JSONL/YAML preserve per-record omissions with JDBC batches; staging settings are unsupported");
+			}
+			state.route = ImportRoute.JDBC_BATCH;
+			state.diagnostics.add("Per-record column presence uses JDBC batches in input order");
+			return;
+		}
 		state.route = operation == ImportOperation.INSERT ? insertRoute(required)
 				: upsertRoute(connection, required, owns);
 		if (settings.stagingCommitRows() != null) {
@@ -135,15 +149,20 @@ final class BulkExecution {
 	}
 
 	private void checkNativeUpsert() {
+		checkNativeUpsert(columns, false);
+	}
+
+	private void checkNativeUpsert(final ImportColumns columns, final boolean variableColumns) {
 		final NativeUpsertStrategy strategy = dialect.getNativeUpsertStrategy();
 		if (strategy == null) {
 			throw ImportColumns.unsupported(dialect + " has no verified native UPSERT to merge with");
 		}
 		final int keys = EntityWriter.uniqueKeyCount(columns.table());
 		if (strategy.matchesAnyUniqueKey() && keys != 1) {
-			throw ImportColumns
-					.unsupported(dialect + " " + strategy + " matches any of the " + keys + " primary/unique keys of "
-							+ state.table + ", not only " + columns.matchKey() + "; use a staging table");
+			throw ImportColumns.unsupported(dialect + " " + strategy + " matches any of the " + keys
+					+ " primary/unique keys of " + state.table + ", not only " + columns.matchKey()
+					+ (variableColumns ? "; JSONL/YAML JDBC merges cannot safely use this strategy"
+							: "; use a staging table"));
 		}
 		if (strategy == NativeUpsertStrategy.INSERT_ON_CONFLICT) {
 			if (columns.matchConstraint() == null || columns.matchConstraint().getName() == null) {
@@ -154,16 +173,33 @@ final class BulkExecution {
 				throw ImportColumns.unsupported("The UPSERT of " + dialect + " cannot keep " + columns.insertOnly()
 						+ " unchanged in existing rows; use a staging table or ignore the columns");
 			}
-			if (columns.updates().isEmpty()) {
+			if (!variableColumns && columns.updates().isEmpty()) {
 				throw ImportColumns
 						.unsupported("The UPSERT of " + dialect + " needs a column to update; use a staging table");
 			}
 		}
-		refuseIdentitySetting();
-		state.diagnostics.add("Native UPSERT " + strategy);
+		refuseIdentitySetting(columns);
+		final String diagnostic = "Native UPSERT " + strategy;
+		if (!state.diagnostics.contains(diagnostic))
+			state.diagnostics.add(diagnostic);
+	}
+
+	/**
+	 * The same batch safety checks apply to every column shape, before any target
+	 * write.
+	 */
+	void verifyVariableColumns(final ImportColumns columns) {
+		if (operation == ImportOperation.MERGE)
+			checkNativeUpsert(columns, true);
+		else
+			refuseIdentitySetting(columns);
 	}
 
 	private void refuseIdentitySetting() {
+		refuseIdentitySetting(columns);
+	}
+
+	private void refuseIdentitySetting(final ImportColumns columns) {
 		if (columns.writesIdentity() && dialect.requiresSessionSettingForExplicitIdentityValues()) {
 			throw ImportColumns.unsupported(
 					dialect + " needs a session setting for identity values, which JDBC batches do not change");
@@ -252,6 +288,8 @@ final class BulkExecution {
 		}
 
 		private Long direct() throws SQLException {
+			if (rows.hasVariableColumns())
+				return rows.executeBatches(connection);
 			final Table table = rows.table();
 			if (operation == ImportOperation.INSERT) {
 				return insert.execute(connection, table, insert.insertOptions(columns.writesIdentity()));

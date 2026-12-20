@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc-spring.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.spring;
 
 import java.lang.reflect.Method;
@@ -102,8 +101,9 @@ public final class SpringConnectionProvider implements ConnectionProvider {
 	@Override
 	public ConnectionLease acquireForWrite() throws SQLException {
 		if (!TransactionSynchronizationManager.isActualTransactionActive()) {
-			throw new WriteException("sqlapp-jdbc writes through Spring require an active transaction;"
-					+ " run them in a @Transactional method or a TransactionTemplate",
+			throw new WriteException(
+					"sqlapp-jdbc writes through Spring require an active transaction;"
+							+ " run them in a @Transactional method or a TransactionTemplate",
 					WriteException.Reason.TRANSACTION_REQUIRED, null, null);
 		}
 		if (TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
@@ -111,8 +111,9 @@ public final class SpringConnectionProvider implements ConnectionProvider {
 					WriteException.Reason.TRANSACTION_REQUIRED, null, null);
 		}
 		if (!isManagedByTransaction()) {
-			throw new WriteException("The active Spring transaction does not manage this DataSource;"
-					+ " use a transaction manager for the client's DataSource",
+			throw new WriteException(
+					"The active Spring transaction does not manage this DataSource;"
+							+ " use a transaction manager for the client's DataSource",
 					WriteException.Reason.TRANSACTION_REQUIRED, null, null);
 		}
 		return lease(getConnection(), false);

@@ -13,6 +13,8 @@ dependencies {
 	api project(':sqlapp-elk-svg')
 	// Compiles annotated Java classes to the Schema model (generateJavaSchema).
 	api project(':sqlapp-jdbc')
+	// Parquet export, import and conversion.
+	runtimeOnly project(':sqlapp-parquet')
 	testImplementation project(':sqlapp-core-test')
 	// Create local Access fixtures for offline assessment tests.
 	testRuntimeOnly project(':sqlapp-core-mdb')

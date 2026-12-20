@@ -15,11 +15,12 @@ sqlapp は、Maven グループ `com.sqlapp` で、用途ごとに分かれた�
  | Java からファイル、HTML、データ、または移行コマンドを呼び出します | `sqlapp-command` と必要なDialectおよび JDBC ドライバー | 
  | Java から SQL とオブジェクトの書き込みを実行します (実験的) | `sqlapp-jdbc` と必要なDialectおよび JDBC ドライバー | 
  | Spring または Spring Boot アプリケーションで同じことを行います | `sqlapp-jdbc-spring` または `sqlapp-jdbc-spring-boot-starter` | 
+ | `sqlapp-core` または `sqlapp-jdbc` だけで Parquet ファイルを読み書きします | `sqlapp-parquet` も追加 | 
  | Gradle タスクを使用する | `com.sqlapp.db` を適用し、必要なDialectと JDBC ドライバーをタスク ランタイム クラスパスに追加します。 | 
  | 現在の ELK ベースの ER 図を直接生成します | `sqlapp-elk-svg` | 
  | sqlapp テスト ヘルパーを再利用する | `sqlapp-core-test` テスト構成のみ | 
 
-`sqlapp-command` は、`sqlapp-core`、`sqlapp-jdbc`、`sqlapp-elk-svg` を推移的に公開します。 Gradle プラグインは `sqlapp-command` を公開し、実装の依存関係として Access/MDB、SQLite、DuckDB、ClickHouse のDialectを含みます。他のターゲット データベース言語は、使用するビルドで選択する必要があります。
+`sqlapp-command` は、`sqlapp-core`、`sqlapp-jdbc`、`sqlapp-elk-svg` を推移的に公開し、実行時に `sqlapp-parquet` を追加します。 Gradle プラグインは `sqlapp-command` を公開し、実装の依存関係として Access/MDB、SQLite、DuckDB、ClickHouse のDialectを含みます。他のターゲット データベース言語は、使用するビルドで選択する必要があります。
 
 ## モジュール用に公開されたファイル {#files-published-for-a-module}
 
@@ -125,11 +126,12 @@ dependencies {
  | 成果物 | 目的 | 重要な推移的な sqlapp 依存関係 | 
 |---|---|---|
  | `sqlapp-core` | Schema モデル、共通コンバータ、JDBC および SQL 基盤 | なし | 
- | `sqlapp-command` | ファイル処理、HTML、データ、生成、同期、移行コマンド | `sqlapp-core`, `sqlapp-jdbc`, `sqlapp-elk-svg` | 
+ | `sqlapp-command` | ファイル処理、HTML、データ、生成、同期、移行コマンド | `sqlapp-core`, `sqlapp-jdbc`, `sqlapp-elk-svg`, `sqlapp-parquet` | 
  | `sqlapp-jdbc` | [SQLクライアント](data/sqlapp-jdbc.md)と Java による Schema 宣言 (実験的) | `sqlapp-core` | 
  | `sqlapp-jdbc-spring` | `sqlapp-jdbc` 用の Spring トランザクションと例外変換 | `sqlapp-jdbc` | 
  | `sqlapp-jdbc-spring-boot-starter` | クライアントの Spring Boot 自動構成 | `sqlapp-jdbc-spring` | 
  | `sqlapp-gradle-plugin` | ID `com.sqlapp.db` のプラグイン実装 | `sqlapp-command`; MDB、SQLite、DuckDB、ClickHouse Dialectも含まれます | 
+ | `sqlapp-parquet` | [Parquet ファイル](data/parquet.md)用の任意のライブラリ。コードは持ちません | なし | 
  | `sqlapp-elk-svg` | 現在の ELK ベースの SVG ER レンダラー | `sqlapp-core` | 
  | `sqlapp-core-test` | 共有テストフィクスチャとユーティリティ | `sqlapp-core` | 
 

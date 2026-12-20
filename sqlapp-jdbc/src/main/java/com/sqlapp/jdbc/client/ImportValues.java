@@ -175,37 +175,37 @@ final class ImportValues {
 	/** Converts a normalized value and sets it in the row. */
 	void putJava(final Row row, Object value) throws InvalidException {
 		final DataType type = column.getDataType();
-					
 		if (value != null && type != null) {
 			if (type.isBinary()) {
-				if (!(value instanceof byte[] bytes)) throw 
-					nvalid();
-				if (column.getLength() != null && column.getLength() > 0 && bytes.length > column.getLength()) throw outOfRange();
+				if (!(value instanceof byte[] bytes))
+					throw invalid();
+				if (column.getLength() != null && column.getLength() > 0 && bytes.length > column.getLength())
+					throw outOfRange();
 				value = bytes.clone();
 			} else if (type.isNumeric() && !type.isBoolean() && value instanceof Number number) {
-				
-							ry {
-					value = number(number instanceof BigDecima
-					 decimal ? decim
-				l : new BigDecimal(number.toString()), type);
-				} catch (final NumberFormatException e) { throw invalid(); }
-			} else 
-					f (type.isDateTime() && !(value instanceof String)) {
-				if (value instanceof java.sq
-					.Timestamp timestamp) value = timestamp.toLocalDateTime();
-				else if (value
-					instanceof java.sql.Time time) value = time.toLocalTime();
-				else if (value inst
-					nceof java.sql.Date date) value = date.toLocalDate();
-				if (!(value instanceof TemporalAccessor temporal)) throw invalid();
+				try {
+					value = number(number instanceof BigDecimal decimal ? decimal : new BigDecimal(number.toString()),
+							type);
+				} catch (final NumberFormatException e) {
+					throw invalid();
+				}
+			} else if (type.isDateTime() && !(value instanceof String)) {
+				if (value instanceof java.sql.Timestamp timestamp)
+					value = timestamp.toLocalDateTime();
+				else if (value instanceof java.sql.Time time)
+					value = time.toLocalTime();
+				else if (value instanceof java.sql.Date date)
+					value = date.toLocalDate();
+				if (!(value instanceof TemporalAccessor temporal))
+					throw invalid();
 				final Class<?> target = type.getDefaultClass();
 				if (target == java.sql.Date.class && !(value instanceof LocalDate)
 						|| target == java.sql.Time.class && !(value instanceof LocalTime)
 						|| target == OffsetTime.class && !(value instanceof OffsetTime)
 						|| target == OffsetDateTime.class && !(value instanceof OffsetDateTime)
-						|| (target
-					== java.sql.Timestamp.class || target == java.util.Date.class)
-								&& !(value instanceof LocalDateTime)) throw invalid();
+						|| (target == java.sql.Timestamp.class || target == java.util.Date.class)
+								&& !(value instanceof LocalDateTime))
+					throw invalid();
 				checkFraction(temporal);
 			} else if (type.isBoolean() && !(value instanceof Boolean) && !(value instanceof String)) {
 				throw invalid();
@@ -222,7 +222,9 @@ final class ImportValues {
 			row.put(column.getName(), null);
 			return;
 		}
-		final Object converted = value instanceof final String text ? convert(text) : value;
+		final Object converted = convertValue(value);
+		if (converted instanceof TemporalAccessor temporal)
+			checkFraction(temporal);
 		try {
 			row.put(column.getName(), converted);
 			validateStored(converted, row.get(column.getName()));
@@ -233,7 +235,9 @@ final class ImportValues {
 
 	/** Checks the same conversion as put, without allocating or retaining a Row. */
 	void validate(final Object value) throws InvalidException {
-		final Object converted = value instanceof final String text ? convert(text) : value;
+		final Object converted = convertValue(value);
+		if (converted instanceof TemporalAccessor temporal)
+			checkFraction(temporal);
 		try {
 			final Object stored = column.getConverter().convertObject(converted);
 			if (value != null) {
@@ -245,15 +249,24 @@ final class ImportValues {
 	}
 
 	private void validateStored(final Object converted, final Object stored) throws InvalidException {
-		if (stored == n
-				ll) {
-			thralid();
+		if (stored == null) {
+			throw invalid();
 		}
-		if ((converted instanceof LocalDateTime || converted instanceof LocalTime) && !converted
-				.equals(Converters.getDefault().convertObject(stored, converted.getClass()))) {
+		if ((converted instanceof LocalDateTime || converted instanceof LocalTime)
+				&& !converted.equals(Converters.getDefault().convertObject(stored, converted.getClass()))) {
 			throw new InvalidException(ImportError.Code.OUT_OF_RANGE,
 					"The time cannot be kept exactly as " + typeName());
 		}
+	}
+
+	private Object convertValue(final Object value) throws InvalidException {
+		if (value instanceof String text)
+			return convert(text);
+		if (value instanceof BigDecimal decimal && column.getDataType() != null && column.getDataType().isNumeric()
+				&& !column.getDataType().isBoolean()) {
+			return number(decimal, column.getDataType());
+		}
+		return value;
 	}
 
 	private Object convert(final String text) throws InvalidException {

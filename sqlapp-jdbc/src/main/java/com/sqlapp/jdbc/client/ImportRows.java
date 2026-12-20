@@ -60,13 +60,16 @@ final class ImportRows implements RowInput {
 	private final ImportColumns columns;
 	private final String fingerprint;
 	private final String file;
+	private final boolean typedValues;
 	private ReadException failure;
 
-	ImportRows(final Source source, final ImportColumns columns, final String fingerprint, final String file) {
+	ImportRows(final Source source, final ImportColumns columns, final String fingerprint, final String file,
+			final boolean typedValues) {
 		this.source = source;
 		this.columns = columns;
 		this.fingerprint = fingerprint;
 		this.file = file;
+		this.typedValues = typedValues;
 	}
 
 	/** The projected target table whose rows are read from the file. */
@@ -146,7 +149,11 @@ final class ImportRows implements RowInput {
 			for (int i = 0; i < line.values().size(); i++) {
 				final ImportColumns.Field field = columns.fields().get(i);
 				if (field.column() != null) {
-					field.values().put(row, field.values().normalize(line.values().get(i)));
+					final Object value = field.values().normalize(line.values().get(i));
+					if (typedValues)
+						field.values().putJava(row, value);
+					else
+						field.values().put(row, value);
 				}
 			}
 			return row;

@@ -4,6 +4,8 @@ plugins {
 
 dependencies {
 	api project(':sqlapp-core')
+	// Parquet import is optional; applications add this module themselves.
+	testRuntimeOnly project(':sqlapp-parquet')
 	// Embedded engines and their dialects for facade acceptance tests.
 	testImplementation project(':sqlapp-core-h2')
 	testImplementation project(':sqlapp-core-hsql')

@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc-spring.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.spring;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -49,6 +48,7 @@ import com.sqlapp.data.schemas.Table;
 import com.sqlapp.jdbc.client.DbTable;
 import com.sqlapp.jdbc.client.EntityMapping;
 import com.sqlapp.jdbc.client.IsolationLevel;
+import com.sqlapp.jdbc.client.ImportException;
 import com.sqlapp.jdbc.client.SqlappJdbcClient;
 import com.sqlapp.jdbc.client.TransactionOutcome;
 import com.sqlapp.jdbc.client.TreeWriteException;
@@ -136,8 +136,7 @@ class SqlappJdbcSpringTest {
 	@Test
 	void sqlUpdatesAndCallbacksJoinTheSpringTransaction() {
 		final String rename = "UPDATE \"item\" SET \"name\" = /*name*/'x'";
-		final WriteException e = assertThrows(WriteException.class,
-				() -> jdbc.sql(rename).param("name", "b").update());
+		final WriteException e = assertThrows(WriteException.class, () -> jdbc.sql(rename).param("name", "b").update());
 		assertEquals(WriteException.Reason.TRANSACTION_REQUIRED, e.getReason());
 		assertThrows(WriteException.class, () -> jdbc.useTransaction(tx -> tx.insert(new Item(1, "a"))));
 		transaction.executeWithoutResult(status -> jdbc.useTransaction(tx -> {
@@ -150,15 +149,14 @@ class SqlappJdbcSpringTest {
 			status.setRollbackOnly();
 		});
 		assertEquals(List.of("b"), names(), "Spring ends the transaction");
-		assertThrows(DuplicateKeyException.class, () -> transaction.executeWithoutResult(
-				status -> jdbc.sql("INSERT INTO \"item\" VALUES (1, 'again')").update()));
+		assertThrows(DuplicateKeyException.class, () -> transaction
+				.executeWithoutResult(status -> jdbc.sql("INSERT INTO \"item\" VALUES (1, 'again')").update()));
 	}
 
 	@Test
 	void theIsolationLevelIsTheOneOfTheSpringTransaction() {
-		final WriteException e = assertThrows(WriteException.class,
-				() -> transaction.executeWithoutResult(status -> jdbc.useTransaction(IsolationLevel.SERIALIZABLE,
-						tx -> tx.insert(new Item(1, "a")))));
+		final WriteException e = assertThrows(WriteException.class, () -> transaction.executeWithoutResult(
+				status -> jdbc.useTransaction(IsolationLevel.SERIALIZABLE, tx -> tx.insert(new Item(1, "a")))));
 		assertEquals(WriteException.Reason.TRANSACTION_REQUIRED, e.getReason());
 		transaction.setIsolationLevel(TransactionDefinition.ISOLATION_SERIALIZABLE);
 		transaction.executeWithoutResult(
@@ -204,6 +202,7 @@ class SqlappJdbcSpringTest {
 		final WriteException original = (WriteException) Arrays.stream(duplicate.getSuppressed())
 				.filter(WriteException.class::isInstance).findFirst().orElseThrow();
 		assertEquals(TransactionOutcome.PENDING, original.getResult().getTransactionOutcome());
+		assertTrue(original.getSql().contains("INSERT"), original.getSql());
 		assertNotNull(duplicate.getCause());
 		assertEquals(List.of(), names(), "Spring rolled back the earlier insert");
 	}
@@ -241,5 +240,14 @@ class SqlappJdbcSpringTest {
 		final RuntimeException e = assertThrows(RuntimeException.class,
 				() -> jdbc.sql("SELECT nope FROM \"item\"").query(Integer.class).list());
 		assertInstanceOf(org.springframework.dao.DataAccessException.class, e);
+	}
+
+	/** This module has no sqlapp-parquet on its test class path. */
+	@Test
+	void aParquetImportNamesTheOptionalArtifact() {
+		final var file = jdbc.importFile(java.nio.file.Path.of("missing.parquet")).into(Item.class);
+		final ImportException e = assertThrows(ImportException.class, file::insert);
+		assertSame(ImportException.Reason.UNSUPPORTED, e.getReason());
+		assertTrue(e.getMessage().contains("com.sqlapp:sqlapp-parquet"), e.getMessage());
 	}
 }

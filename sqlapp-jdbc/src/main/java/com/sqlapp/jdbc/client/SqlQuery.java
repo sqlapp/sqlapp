@@ -170,11 +170,14 @@ public final class SqlQuery<T> {
 	private <R> R read(final Integer rowsPerFetch, final RowsReader<T, R> reader) {
 		return client.withConnection(source.identity(), lease -> {
 			final Dialect dialect = client.dialect(lease);
-			try (EvaluatedSql evaluated = evaluate(source, dialect);
-					PreparedStatement statement = evaluated.prepareQuery(lease.connection(), rowsPerFetch,
-							queryTimeout);
-					ResultSet resultSet = statement.executeQuery()) {
-				return reader.read(resultSet, mapper(resultSet));
+			try (EvaluatedSql evaluated = evaluate(source, dialect)) {
+				evaluated.log(client.sqlLog());
+				try (PreparedStatement statement = evaluated.prepareQuery(lease.connection(), rowsPerFetch,
+						queryTimeout); ResultSet resultSet = statement.executeQuery()) {
+					return reader.read(resultSet, mapper(resultSet));
+				} catch (final SQLException | RuntimeException e) {
+					throw evaluated.failure(e);
+				}
 			} catch (final IOException e) {
 				throw new SqlappJdbcException("Cannot release evaluated bind resources", source.identity(), e);
 			}
@@ -232,6 +235,7 @@ public final class SqlQuery<T> {
 						+ " enabled. Start a transaction on the connection before opening the stream", identity);
 			}
 			resources.evaluated = evaluate(source, dialect);
+			resources.evaluated.log(client.sqlLog());
 			resources.statement = resources.evaluated.prepareQuery(connection, null, queryTimeout);
 			StreamingProfiles.apply(profile, resources.statement);
 			resources.resultSet = resources.statement.executeQuery();
@@ -242,7 +246,9 @@ public final class SqlQuery<T> {
 		} catch (final Throwable failure) {
 			resources.releaseAfter(failure);
 			throw client.exceptionTranslator()
-					.apply(SqlappJdbcClient.translate("Cannot open the stream", failure, identity));
+					.apply(SqlappJdbcException.withSql(
+							SqlappJdbcClient.translate("Cannot open the stream", failure, identity),
+							resources.evaluated == null ? null : resources.evaluated.sql()));
 		}
 	}
 
@@ -266,10 +272,14 @@ public final class SqlQuery<T> {
 		final String identity = countIdentity();
 		return client.withConnection(identity, lease -> {
 			final Dialect dialect = client.dialect(lease);
-			try (EvaluatedSql evaluated = evaluateCount(dialect, new ArrayList<>(), null);
-					PreparedStatement statement = evaluated.prepareQuery(lease.connection(), null, queryTimeout);
-					ResultSet resultSet = statement.executeQuery()) {
-				return readCount(resultSet, identity);
+			try (EvaluatedSql evaluated = evaluateCount(dialect, new ArrayList<>(), null)) {
+				evaluated.log(client.sqlLog());
+				try (PreparedStatement statement = evaluated.prepareQuery(lease.connection(), null, queryTimeout);
+						ResultSet resultSet = statement.executeQuery()) {
+					return readCount(resultSet, identity);
+				} catch (final SQLException | RuntimeException e) {
+					throw evaluated.failure(e);
+				}
 			} catch (final IOException e) {
 				throw new SqlappJdbcException("Cannot release evaluated bind resources", identity, e);
 			}
