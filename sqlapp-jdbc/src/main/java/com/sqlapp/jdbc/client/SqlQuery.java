@@ -70,21 +70,23 @@ public final class SqlQuery<T> {
 	private final RowMapper<T> rowMapper;
 	private final Map<String, String> columnMappings;
 	private final Set<String> excludedProperties;
+	private final boolean ignoreMissingProperties;
 	private final ConcurrentMap<Dialect, SqlNode> textNodes;
 
 	SqlQuery(final SqlappJdbcClient client, final SqlSource source, final SqlSource countSource,
 			final Map<String, Object> parameters, final Integer fetchSize, final Integer queryTimeout,
 			final StreamingMode streamingMode, final ResultTypeMetadata metadata, final RowMapper<T> rowMapper,
-			final Map<String, String> columnMappings, final Set<String> excludedProperties) {
+			final Map<String, String> columnMappings, final Set<String> excludedProperties,
+			final boolean ignoreMissingProperties) {
 		this(client, source, countSource, parameters, fetchSize, queryTimeout, streamingMode, metadata, rowMapper,
-				columnMappings, excludedProperties, new ConcurrentHashMap<>());
+				columnMappings, excludedProperties, ignoreMissingProperties, new ConcurrentHashMap<>());
 	}
 
 	private SqlQuery(final SqlappJdbcClient client, final SqlSource source, final SqlSource countSource,
 			final Map<String, Object> parameters, final Integer fetchSize, final Integer queryTimeout,
 			final StreamingMode streamingMode, final ResultTypeMetadata metadata, final RowMapper<T> rowMapper,
 			final Map<String, String> columnMappings, final Set<String> excludedProperties,
-			final ConcurrentMap<Dialect, SqlNode> textNodes) {
+			final boolean ignoreMissingProperties, final ConcurrentMap<Dialect, SqlNode> textNodes) {
 		this.client = client;
 		this.source = source;
 		this.countSource = countSource;
@@ -96,6 +98,7 @@ public final class SqlQuery<T> {
 		this.rowMapper = rowMapper;
 		this.columnMappings = columnMappings;
 		this.excludedProperties = excludedProperties;
+		this.ignoreMissingProperties = ignoreMissingProperties;
 		this.textNodes = textNodes;
 	}
 
@@ -104,10 +107,18 @@ public final class SqlQuery<T> {
 
 	/**
 	 * Reads all rows. Returns an empty list for no rows; JDBC resources are closed
-	 * before returning.
+	 * before returning. The fetch size defaults to
+	 * {@value SqlappJdbcClient#DEFAULT_FETCH_SIZE}, because some driver defaults
+	 * need a round trip for every few rows.
 	 */
 	public List<T> list() {
-		return read(Integer.MAX_VALUE, (rows, more) -> rows);
+		return read(fetchSizeOrDefault(), (resultSet, mapper) -> {
+			final List<T> rows = new ArrayList<>();
+			while (resultSet.next()) {
+				rows.add(mapper.mapRow(resultSet, rows.size()));
+			}
+			return rows;
+		});
 	}
 
 	/**
@@ -116,11 +127,11 @@ public final class SqlQuery<T> {
 	 * @throws IncorrectResultSizeException when more than one row is returned
 	 */
 	public Optional<T> optional() {
-		return read(2, (rows, more) -> {
-			if (rows.size() > 1) {
-				throw new IncorrectResultSizeException("0 or 1", rows.size(), source.identity());
+		return read(fetchSize, (resultSet, mapper) -> {
+			if (!resultSet.next()) {
+				return Optional.empty();
 			}
-			return rows.isEmpty() ? Optional.empty() : Optional.ofNullable(rows.get(0));
+			return Optional.ofNullable(onlyRow(resultSet, mapper, "0 or 1"));
 		});
 	}
 
@@ -130,32 +141,51 @@ public final class SqlQuery<T> {
 	 * @throws IncorrectResultSizeException for zero or more than one row
 	 */
 	public T single() {
-		return read(2, (rows, more) -> {
-			if (rows.size() != 1) {
-				throw new IncorrectResultSizeException("exactly 1", rows.size(), source.identity());
+		return read(fetchSize, (resultSet, mapper) -> {
+			if (!resultSet.next()) {
+				throw new IncorrectResultSizeException("exactly 1", 0, source.identity());
 			}
-			return rows.get(0);
+			return onlyRow(resultSet, mapper, "exactly 1");
 		});
 	}
 
-	@FunctionalInterface
-	private interface RowsHandler<T, R> {
-		R handle(List<T> rows, boolean more);
+	/**
+	 * Maps the current row and fails, without mapping it, when another one follows.
+	 */
+	private T onlyRow(final ResultSet resultSet, final RowMapper<T> mapper, final String expected) throws SQLException {
+		final T row = mapper.mapRow(resultSet, 0);
+		if (resultSet.next()) {
+			throw new IncorrectResultSizeException(expected, 2, source.identity());
+		}
+		return row;
 	}
 
-	private <R> R read(final int maxRows, final RowsHandler<T, R> handler) {
+	@FunctionalInterface
+	private interface RowsReader<T, R> {
+		R read(ResultSet resultSet, RowMapper<T> mapper) throws SQLException;
+	}
+
+	/** Result-wide read used by SqlStatement without per-row mapping. */
+	<R> R extract(final ResultSetExtractor<R> extractor) {
+		return read(fetchSizeOrDefault(), (rs, mapper) -> extractor.extract(rs));
+	}
+
+	private int fetchSizeOrDefault() {
+		return fetchSize != null ? fetchSize : SqlappJdbcClient.DEFAULT_FETCH_SIZE;
+	}
+
+	/** @param rowsPerFetch fetch size, or null for the driver default */
+	private <R> R read(final Integer rowsPerFetch, final RowsReader<T, R> reader) {
 		return client.withConnection(source.identity(), lease -> {
 			final Dialect dialect = client.dialect(lease);
-			try (EvaluatedSql evaluated = evaluate(source, dialect);
-					PreparedStatement statement = evaluated.prepareQuery(lease.connection(), fetchSize, queryTimeout);
-					ResultSet resultSet = statement.executeQuery()) {
-				final RowMapper<T> mapper = mapper(resultSet);
-				final List<T> rows = new ArrayList<>();
-				int row = 0;
-				while (row < maxRows && resultSet.next()) {
-					rows.add(mapper.mapRow(resultSet, row++));
+			try (EvaluatedSql evaluated = evaluate(source, dialect)) {
+				evaluated.log(client.sqlLog());
+				try (PreparedStatement statement = evaluated.prepareQuery(lease.connection(), rowsPerFetch,
+						queryTimeout); ResultSet resultSet = statement.executeQuery()) {
+					return reader.read(resultSet, mapper(resultSet));
+				} catch (final SQLException | RuntimeException e) {
+					throw evaluated.failure(e);
 				}
-				return handler.handle(rows, row >= maxRows);
 			} catch (final IOException e) {
 				throw new SqlappJdbcException("Cannot release evaluated bind resources", source.identity(), e);
 			}
@@ -184,20 +214,27 @@ public final class SqlQuery<T> {
 	 *                                         not met; no SQL is executed
 	 */
 	public Stream<T> stream() {
+		return stream(profile -> {
+		});
+	}
+
+	/** Records the profile of the actual stream connection for file Export. */
+	Stream<T> stream(final java.util.function.Consumer<StreamingProfile> observer) {
 		final String identity = source.identity();
 		final ConnectionProvider.ConnectionLease lease;
 		try {
 			lease = client.connectionProvider().acquire();
 		} catch (final SQLException e) {
-			throw SqlappJdbcClient.translate("Cannot acquire a connection", e, identity);
+			throw client.exceptionTranslator()
+					.apply(SqlappJdbcClient.translate("Cannot acquire a connection", e, identity));
 		}
 		final ResultCursor.Resources resources = new ResultCursor.Resources(lease);
 		try {
 			final Connection connection = lease.connection();
 			final Dialect dialect = client.dialect(lease);
-			final StreamingProfile profile = StreamingProfiles.resolve(connection,
-					fetchSize != null ? fetchSize : SqlappJdbcClient.DEFAULT_STREAM_FETCH_SIZE, streamingMode,
+			final StreamingProfile profile = StreamingProfiles.resolve(connection, fetchSizeOrDefault(), streamingMode,
 					identity);
+			observer.accept(profile);
 			if (lease.ownsTransaction()) {
 				resources.beginOwnedReadScope();
 			} else if (profile.requiresAutoCommitOff() && connection.getAutoCommit()) {
@@ -206,15 +243,20 @@ public final class SqlQuery<T> {
 						+ " enabled. Start a transaction on the connection before opening the stream", identity);
 			}
 			resources.evaluated = evaluate(source, dialect);
+			resources.evaluated.log(client.sqlLog());
 			resources.statement = resources.evaluated.prepareQuery(connection, null, queryTimeout);
 			StreamingProfiles.apply(profile, resources.statement);
 			resources.resultSet = resources.statement.executeQuery();
 			final RowMapper<T> mapper = mapper(resources.resultSet);
-			final ResultCursor<T> cursor = new ResultCursor<>(resources, mapper, identity, profile);
+			final ResultCursor<T> cursor = new ResultCursor<>(resources, mapper, identity, profile,
+					client.exceptionTranslator());
 			return StreamSupport.stream(cursor, false).onClose(cursor::close);
 		} catch (final Throwable failure) {
 			resources.releaseAfter(failure);
-			throw SqlappJdbcClient.translate("Cannot open the stream", failure, identity);
+			throw client.exceptionTranslator()
+					.apply(SqlappJdbcException.withSql(
+							SqlappJdbcClient.translate("Cannot open the stream", failure, identity),
+							resources.evaluated == null ? null : resources.evaluated.sql()));
 		}
 	}
 
@@ -238,10 +280,14 @@ public final class SqlQuery<T> {
 		final String identity = countIdentity();
 		return client.withConnection(identity, lease -> {
 			final Dialect dialect = client.dialect(lease);
-			try (EvaluatedSql evaluated = evaluateCount(dialect, new ArrayList<>(), null);
-					PreparedStatement statement = evaluated.prepareQuery(lease.connection(), null, queryTimeout);
-					ResultSet resultSet = statement.executeQuery()) {
-				return readCount(resultSet, identity);
+			try (EvaluatedSql evaluated = evaluateCount(dialect, new ArrayList<>(), null)) {
+				evaluated.log(client.sqlLog());
+				try (PreparedStatement statement = evaluated.prepareQuery(lease.connection(), null, queryTimeout);
+						ResultSet resultSet = statement.executeQuery()) {
+					return readCount(resultSet, identity);
+				} catch (final SQLException | RuntimeException e) {
+					throw evaluated.failure(e);
+				}
 			} catch (final IOException e) {
 				throw new SqlappJdbcException("Cannot release evaluated bind resources", identity, e);
 			}
@@ -267,7 +313,7 @@ public final class SqlQuery<T> {
 
 	private SqlQuery<T> withCountSource(final SqlSource count) {
 		return new SqlQuery<>(client, source, count, parameters, fetchSize, queryTimeout, streamingMode, metadata,
-				rowMapper, columnMappings, excludedProperties, textNodes);
+				rowMapper, columnMappings, excludedProperties, ignoreMissingProperties, textNodes);
 	}
 
 	/** Inspects the count SQL without executing it. Values are redacted. */
@@ -407,7 +453,10 @@ public final class SqlQuery<T> {
 			final List<String> diagnostics = new ArrayList<>();
 			diagnostics.add("Template evaluation only; the server has not validated syntax or types.");
 			if (metadata != null) {
-				diagnostics.addAll(metadata.describe());
+				diagnostics.addAll(metadata.describe(ignoreMissingProperties));
+				if (ignoreMissingProperties) {
+					diagnostics.add("Missing bean properties keep constructor/field initializer values");
+				}
 				if (!columnMappings.isEmpty()) {
 					diagnostics.add("Explicit column mappings: " + new LinkedHashMap<>(columnMappings));
 				}
@@ -416,6 +465,8 @@ public final class SqlQuery<T> {
 				}
 			} else if (rowMapper != null) {
 				diagnostics.add("Custom RowMapper");
+			} else {
+				diagnostics.add("Map rows by JDBC column label");
 			}
 			return new PreparedSql(source.identity(), dialect.toString(), evaluated.sql(),
 					evaluated.describeBinds(includeValues), diagnostics);
@@ -428,35 +479,34 @@ public final class SqlQuery<T> {
 	// ----------------------------------------------------------------
 
 	private EvaluatedSql evaluate(final SqlSource sqlSource, final Dialect dialect) {
+		if (sqlSource.literal()) {
+			final SqlNode literal = new SqlNode(dialect);
+			final var part = new com.sqlapp.jdbc.sql.node.SqlPartNode();
+			part.setSql(sqlSource.text());
+			literal.addChildNode(part);
+			return EvaluatedSql.evaluate(literal, parameters, sqlSource.identity(), dialect);
+		}
 		final SqlNode node;
 		if (sqlSource.isResource()) {
 			node = client.resourceNode(sqlSource.resourcePath(), dialect);
 		} else if (sqlSource == source) {
-			node = textNodes.computeIfAbsent(dialect, d -> client.parse(sqlSource.text(), d, sqlSource.identity()));
+			node = textNodes.computeIfAbsent(dialect, d -> client.textNode(sqlSource.text(), d));
 		} else {
-			node = client.parse(sqlSource.text(), dialect, sqlSource.identity());
+			node = client.textNode(sqlSource.text(), dialect);
 		}
-		return EvaluatedSql.evaluate(node, resolveParameters(), sqlSource.identity(), dialect);
+		return EvaluatedSql.evaluate(node, parameters, sqlSource.identity(), dialect);
 	}
 
-	private Map<String, Object> resolveParameters() {
-		final Map<String, Object> values = new LinkedHashMap<>();
-		parameters.forEach((name, value) -> {
-			if (value instanceof SqlStatement.ParameterSupplier supplier) {
-				values.put(name, supplier.supplier().get());
-			} else {
-				values.put(name, value);
-			}
-		});
-		return values;
-	}
-
+	@SuppressWarnings("unchecked")
 	private RowMapper<T> mapper(final ResultSet resultSet) throws SQLException {
 		if (rowMapper != null) {
 			return rowMapper;
 		}
+		if (metadata == null) {
+			return (RowMapper<T>) MapRows.mapper(resultSet.getMetaData(), source.identity());
+		}
 		return ResultMappingPlan.create(metadata, resultSet.getMetaData(), columnMappings, excludedProperties,
-				client.converters(), source.identity());
+				client.converters(), source.identity(), ignoreMissingProperties);
 	}
 
 	@Override

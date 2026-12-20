@@ -1,0 +1,43 @@
+/*
+ * Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com>
+ *
+ * This file is part of sqlapp-core-vertica.
+ */
+package com.sqlapp.data.db.dialect.vertica;
+
+import java.util.function.Supplier;
+
+import com.sqlapp.data.db.dialect.Dialect;
+import com.sqlapp.data.db.dialect.vertica.partition.VerticaPartitionApplySupport;
+import com.sqlapp.data.db.dialect.vertica.partition.VerticaPartitionDdlFactory;
+import com.sqlapp.data.db.dialect.vertica.partition.VerticaPartitionInspector;
+import com.sqlapp.data.db.partition.PartitionApplySupport;
+import com.sqlapp.data.db.partition.PartitionDdlFactory;
+import com.sqlapp.data.db.partition.PartitionInspector;
+
+/**
+ * Vertica 25.1+. Adds verified retention-based partition maintenance support.
+ */
+public class Vertica25_1 extends Vertica12_0_4 {
+
+	private static final long serialVersionUID = 1L;
+
+	protected Vertica25_1(Supplier<Dialect> nextVersionDialectSupplier) {
+		super(nextVersionDialectSupplier);
+	}
+
+	@Override
+	public PartitionInspector createPartitionInspector() {
+		return new VerticaPartitionInspector();
+	}
+
+	@Override
+	public PartitionDdlFactory createPartitionDdlFactory() {
+		return new VerticaPartitionDdlFactory(this);
+	}
+
+	@Override
+	public PartitionApplySupport createPartitionApplySupport() {
+		return new VerticaPartitionApplySupport();
+	}
+}

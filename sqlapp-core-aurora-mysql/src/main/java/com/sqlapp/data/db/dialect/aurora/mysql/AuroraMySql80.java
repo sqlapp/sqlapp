@@ -3,6 +3,9 @@ package com.sqlapp.data.db.dialect.aurora.mysql;
 
 import com.sqlapp.data.db.dialect.mysql.MySql8019;
 import com.sqlapp.data.db.dialect.mysql.MySqlTinyInt1Mapping;
+import com.sqlapp.data.db.partition.PartitionApplySupport;
+import com.sqlapp.data.db.partition.PartitionDdlFactory;
+import com.sqlapp.data.db.partition.PartitionInspector;
 
 /** Experimental Aurora MySQL 3.x / MySQL 8.0 baseline. */
 public class AuroraMySql80 extends MySql8019 implements AuroraMySQL {
@@ -28,5 +31,20 @@ public class AuroraMySql80 extends MySql8019 implements AuroraMySQL {
 	@Override
 	public String getSimpleName() {
 		return "aurora-mysql";
+	}
+
+	@Override
+	public PartitionDdlFactory createPartitionDdlFactory() {
+		return null;
+	}
+
+	@Override
+	public PartitionInspector createPartitionInspector() {
+		return null;
+	}
+
+	@Override
+	public PartitionApplySupport createPartitionApplySupport() {
+		return null;
 	}
 }

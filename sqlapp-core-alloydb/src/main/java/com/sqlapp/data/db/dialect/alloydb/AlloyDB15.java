@@ -32,4 +32,14 @@ public class AlloyDB15 extends Postgres150 implements AlloyDB {
 		return new com.sqlapp.data.db.dialect.alloydb.sql.AlloyDB15SqlFactoryRegistry(this);
 	}
 
+	/**
+	 * Experimental partition maintenance support reusing PostgreSQL 15 behavior.
+	 * Real AlloyDB / AlloyDB Omni partition maintenance execution remains
+	 * unverified.
+	 */
+	@Override
+	protected boolean supportsPartitionMaintenance() {
+		return true;
+	}
+
 }

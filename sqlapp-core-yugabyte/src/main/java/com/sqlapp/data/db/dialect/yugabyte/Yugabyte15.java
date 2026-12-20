@@ -11,6 +11,7 @@ import com.sqlapp.data.db.metadata.SequenceReader;
 
 import com.sqlapp.data.db.dialect.postgres.sql.Postgres150SqlFactoryRegistry;
 import com.sqlapp.data.db.dialect.yugabyte.sql.YugabyteMergeFactory;
+import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
 import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.Table;
@@ -101,4 +102,9 @@ public class Yugabyte15 extends Postgres150 {
 		};
 	}
 
+	/** YugabyteMergeFactory generates INSERT ... ON CONFLICT ON CONSTRAINT. */
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return NativeUpsertStrategy.INSERT_ON_CONFLICT;
+	}
 }

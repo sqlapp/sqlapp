@@ -65,7 +65,7 @@ public final class ApprovedPlanFile {
 			JsonNode parentNode = policy.path("target").path("parent");
 			ParentTableIdentity parent = parentNode.isObject()
 					? new ParentTableIdentity(parentNode.path("id").asLong(), text(parentNode, "schemaName"),
-							required(parentNode, "tableName"))
+							required(parentNode, "tableName"), text(parentNode, "uid"))
 					: null;
 			List<ApprovedOperation> operations = new ArrayList<>();
 			for (JsonNode operation : policy.path("operations")) {

@@ -431,4 +431,31 @@ public class ClickHouse extends Dialect {
 		}
 		return ClickHouseLiterals.literal(value, type, this);
 	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionInspector createPartitionInspector() {
+		return new com.sqlapp.data.db.dialect.clickhouse.partition.ClickHousePartitionInspector();
+	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionDdlFactory createPartitionDdlFactory() {
+		return new com.sqlapp.data.db.dialect.clickhouse.partition.ClickHousePartitionDdlFactory(this);
+	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
+		return new com.sqlapp.data.db.dialect.clickhouse.partition.ClickHousePartitionApplySupport();
+	}
+
+	/**
+	 * {@code String} has no length; {@code FixedString(n)}, used for
+	 * {@code CHAR(n)}, counts bytes.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return dataType == com.sqlapp.data.db.datatype.DataType.CHAR
+				? com.sqlapp.data.db.dialect.CharacterLengthSupport.BYTES
+				: com.sqlapp.data.db.dialect.CharacterLengthSupport.CHARACTERS;
+	}
 }

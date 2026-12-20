@@ -46,7 +46,32 @@ class HiRDBMetadataTest {
 			String order) {
 		return row("TABLE_SCHEMA", schema, "TABLE_NAME", table, "INDEX_NAME", name, "COLUMN_NAME", column,
 				"PRIMARY_KEY", primary, "UNIQUE_TYPE", "U", "RDAREA_NAME", "INDEX01", "CLUSTER_KEY", "N",
-				"INDEX_TYPE_NAME", null, "EXCEPT_VALUES", "N", "ASC_DESC", order);
+				"INDEX_TYPE_NAME", null, "EXCEPT_VALUES", "N", "ASC_DESC", order, "COLUMN_COUNT", 1, "INDEX_ORDER", 1);
+	}
+
+	@Test
+	void readsPartialXmlPathsInOneAdditionalQueryAcrossTables() {
+		var first = index("A", "T", "IX", "DOC", null, "A");
+		first.put("N_PARTIAL_STRUCTURE_PATHS", 1);
+		first.put("USING_UNIQUE_TAG", "Y");
+		var second = index("A", "U", "IY", "DOC", null, "D");
+		second.put("N_PARTIAL_STRUCTURE_PATHS", 1);
+		var connection = FakeJdbc.connection(calls, queries, sql -> sql.contains("SQL_INDEX_XMLINF") ? List.of(
+				row("TABLE_SCHEMA", "A", "TABLE_NAME", "T", "INDEX_NAME", "IX", "PARTIAL_STRUCTURE_PATH_ORDER", 1,
+						"PARTIAL_STRUCTURE_PATH", "/r/@id", "DATA_TYPE", "INTEGER", "DATA_LENGTH", null),
+				row("TABLE_SCHEMA", "A", "TABLE_NAME", "U", "INDEX_NAME", "IY", "PARTIAL_STRUCTURE_PATH_ORDER", 1,
+						"PARTIAL_STRUCTURE_PATH", "/r/value", "DATA_TYPE", "DECIMAL", "DATA_LENGTH", "(10, 2)"))
+				: List.of(first, second));
+		var indexes = indexReader().getAll(connection);
+		assertEquals(2, calls.get());
+		assertEquals(2, indexes.size());
+		assertEquals(IndexType.Xml, indexes.getFirst().getIndexType());
+		assertEquals("/r/@id", indexes.getFirst().getSpecifics().get("hirdb.PARTIAL_PATH"));
+		assertEquals("DECIMAL(10,2)", indexes.getLast().getSpecifics().get("hirdb.PARTIAL_TYPE"));
+		assertEquals(Order.Desc, indexes.getLast().getColumns().getFirst().getOrder());
+		for (var index : indexes)
+			assertTrue(DialectHolder.defaultDialect.createSqlFactoryRegistry().createSql(index, SqlType.CREATE)
+					.getFirst().getSqlText().contains("KEY "));
 	}
 
 	@Test
@@ -71,6 +96,9 @@ class HiRDBMetadataTest {
 	void batchesIndexMetadataAcrossTablesAndSchemas() {
 		List<Map<String, Object>> rows = List.of(index("A", "T", "IX", "C", null, "A"),
 				index("A", "T", "IX", "D", null, "D"), index("B", "T", "IX", "X", null, "A"));
+		rows.get(0).put("COLUMN_COUNT", 2);
+		rows.get(1).put("COLUMN_COUNT", 2);
+		rows.get(1).put("INDEX_ORDER", 2);
 		var reader = indexReader();
 		var indexes = reader.getAll(connection(rows));
 		assertEquals(1, calls.get());
@@ -84,6 +112,9 @@ class HiRDBMetadataTest {
 	@Test
 	void readsPrimaryKeysInIndexOrderWithoutDuplicateIndexes() {
 		var rows = List.of(index("A", "T", "PK_T", "C", "Y", "A"), index("A", "T", "PK_T", "D", "Y", "D"));
+		rows.get(0).put("COLUMN_COUNT", 2);
+		rows.get(1).put("COLUMN_COUNT", 2);
+		rows.get(1).put("INDEX_ORDER", 2);
 		var keys = DialectHolder.defaultDialect.getCatalogReader().getSchemaReader().getTableReader()
 				.getUniqueConstraintReader().getAll(connection(rows));
 		assertEquals(1, calls.get());
@@ -193,6 +224,19 @@ class HiRDBMetadataTest {
 		}
 		typeRows.getFirst().put("UDT_NAME", "OTHER_TYPE");
 		assertThrows(RuntimeException.class, () -> reader.getAll(connection, context));
+		var generic = typeRows.getFirst();
+		generic.put("PLUGIN_TYPE_NAME", "OTHER_TYPE");
+		generic.put("PLUGIN_DESCRIPTION", "OPT='value'");
+		generic.put("UDT_LOB_COUNT", 0);
+		generic.put("UDT_LARGE_BINARY_COUNT", 0);
+		generic.put("UDT_ADT_COUNT", 0);
+		calls.set(0);
+		var pluginColumns = reader.getAll(connection, context);
+		assertEquals(2, calls.get(), "Generic plugin lookup must stay set-based");
+		var plugin = pluginColumns.stream().filter(c -> "T".equals(c.getTableName())).findFirst().orElseThrow();
+		assertEquals(com.sqlapp.data.db.datatype.DataType.OTHER, plugin.getDataType());
+		assertEquals("Y", plugin.getSpecifics().get("hirdb.PLUGIN_TYPE"));
+		assertEquals("OPT='value'", plugin.getSpecifics().get("hirdb.PLUGIN_DESCRIPTION"));
 	}
 
 	@Test
@@ -310,4 +354,30 @@ class HiRDBMetadataTest {
 				() -> configured.getCatalogReader().getSchemaReader().getTableReader().getAllFull(connection),
 				"Missing CHECK dictionary rows must not produce an incomplete table snapshot");
 	}
+
+	@Test
+	void japaneseExactNamesUseOneBroaderJdbcCallAndExactFiltering() {
+		var base = FakeJdbc.connection(calls, queries, sql -> List.of());
+		var metadata = FakeJdbc.proxy(java.sql.DatabaseMetaData.class, (proxy, method, args) -> {
+			if (method.getName().equals("getColumns")) {
+				calls.incrementAndGet();
+				assertNull(args[2]);
+				return FakeJdbc.rows(List.of(column("A", "検証表", "列", "INTEGER", java.sql.Types.INTEGER, 10),
+						column("A", "別の表", "列", "INTEGER", java.sql.Types.INTEGER, 10)));
+			}
+			return method.invoke(FakeJdbc.metadata("HiRDB", "10.00"), args);
+		});
+		var connection = FakeJdbc.proxy(Connection.class,
+				(proxy, method, args) -> method.getName().equals("getMetaData") ? metadata : method.invoke(base, args));
+		var reader = DialectHolder.defaultDialect.getCatalogReader().getSchemaReader().getTableReader()
+				.getColumnReader();
+		var context = new com.sqlapp.data.parameter.ParametersContext();
+		context.put("schemaName", "A");
+		context.put("tableName", "検証表");
+		var columns = reader.getAll(connection, context);
+		assertEquals(1, columns.size());
+		assertEquals("検証表", columns.getFirst().getTableName());
+		assertEquals(2, calls.get());
+	}
+
 }

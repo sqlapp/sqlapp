@@ -16,6 +16,29 @@ import java.util.Map;
 public interface PartitionApplySupport {
 
 	/**
+	 * @return {@code true} when the JDBC driver supports transactions
+	 *         ({@code setAutoCommit(false)}, {@code commit}, {@code rollback});
+	 *         {@code false} for non-transactional drivers such as ClickHouse HTTP
+	 *         JDBC
+	 */
+	default boolean supportsTransactions() {
+		return true;
+	}
+
+	/**
+	 * Tells whether a connection whose state is not known may be closed when its
+	 * driver cannot abort it. Some drivers commit an open transaction on close, so
+	 * the default leaves such a connection open. A database whose maintenance
+	 * statements each commit on their own has nothing left for close to commit.
+	 *
+	 * @return {@code true} when {@code close} cannot commit an unfinished change of
+	 *         the run
+	 */
+	default boolean isCloseSafeWithoutAbort() {
+		return false;
+	}
+
+	/**
 	 * @param connection connection
 	 * @return identity of the database; parts that cannot be read are {@code null}
 	 */
@@ -113,6 +136,15 @@ public interface PartitionApplySupport {
 			String partitionSchemaName) throws SQLException;
 
 	/**
+	 * Policy-aware permission check for expiry operations (for example,
+	 * {@code MOVE} requires privileges on both source and target tables).
+	 */
+	default PermissionCheck checkExpiryPermissions(Connection connection, ParentTableIdentity parent,
+			PartitionPolicy policy, String partitionSchemaName) throws SQLException {
+		return checkDetachPermissions(connection, parent, partitionSchemaName);
+	}
+
+	/**
 	 * @return the clock of the database when the statement runs, not when the
 	 *         transaction started
 	 */
@@ -189,6 +221,72 @@ public interface PartitionApplySupport {
 			}
 			executed.add(operation.getSqlText());
 		}
+	}
+
+	/**
+	 * Runs the SQL of an expiry operation ({@code DETACH}, {@code DROP_PARTITION},
+	 * or {@code MOVE}) outside a transaction. Defaults to
+	 * {@link #executeDetach(Connection, ParentTableIdentity, PlannedPartition, List)}.
+	 */
+	default void executeExpiry(Connection connection, ParentTableIdentity parent, PartitionExpiry.Action action,
+			PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
+			throws SQLException {
+		executeDetach(connection, parent, expiry, executed);
+	}
+
+	/**
+	 * Performs dialect-specific pre-execution safety checks right before running
+	 * {@code DROP_PARTITION} or {@code MOVE} under the run lock (for example,
+	 * verifying ClickHouse {@code system.parts} {@code max_time} / {@code max_date}
+	 * is populated and strictly below the retention boundary).
+	 *
+	 * @return error message stopping the operation, or {@code null} when safe
+	 */
+	default String validateBeforeExpiry(Connection connection, ParentTableIdentity parent, PartitionPolicy policy,
+			PartitionPlan plan, PlannedPartition target) throws SQLException {
+		return null;
+	}
+
+	/**
+	 * Captures a pre-execution snapshot of an active partition (for example,
+	 * ClickHouse active part names and {@code max_block_number}) for post-DDL
+	 * verification when late-arriving rows may recreate the partition.
+	 *
+	 * @return snapshot text recorded before DDL, or {@code null} when not needed
+	 */
+	default String capturePartitionSnapshot(Connection connection, ParentTableIdentity parent, String schemaName,
+			String partitionName) throws SQLException {
+		return null;
+	}
+
+	/**
+	 * Policy-aware snapshot capture (for example, {@code MOVE} also records target
+	 * table UUID, row count, and {@code max_block_number} for arrival verification).
+	 */
+	default String capturePartitionSnapshot(Connection connection, ParentTableIdentity parent, PartitionPolicy policy,
+			String schemaName, String partitionName) throws SQLException {
+		return capturePartitionSnapshot(connection, parent, schemaName, partitionName);
+	}
+
+	/**
+	 * Verifies the state of a partition after {@code DROP_PARTITION} or
+	 * {@code MOVE} completed or ended with an uncertain result.
+	 *
+	 * @param afterUncertainError {@code true} when called after a connection/timeout
+	 *                            error during DDL
+	 * @return {@link PartitionExpiryResult.Status#APPLIED},
+	 *         {@link PartitionExpiryResult.Status#VERIFIED_APPLIED}, or
+	 *         {@link PartitionExpiryResult.Status#NEEDS_REVIEW}
+	 */
+	default PartitionExpiryResult.Status verifyAutoExpiry(Connection connection, ParentTableIdentity parent,
+			PartitionExpiry.Action action, PartitionRunRecorder.DetachTarget target, boolean afterUncertainError)
+			throws SQLException {
+		PartitionState state = partitionState(connection, parent, target.schemaName(), target.name());
+		if (state.kind() == PartitionState.Kind.MISSING) {
+			return afterUncertainError ? PartitionExpiryResult.Status.VERIFIED_APPLIED
+					: PartitionExpiryResult.Status.APPLIED;
+		}
+		return PartitionExpiryResult.Status.NEEDS_REVIEW;
 	}
 
 	/**

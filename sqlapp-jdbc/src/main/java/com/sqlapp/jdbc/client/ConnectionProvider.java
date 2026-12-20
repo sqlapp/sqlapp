@@ -41,6 +41,15 @@ public interface ConnectionProvider {
 	ConnectionLease acquire() throws SQLException;
 
 	/**
+	 * Acquires a connection for one write operation. Integrations override this to
+	 * refuse writes outside a required transaction; the default is
+	 * {@link #acquire()}.
+	 */
+	default ConnectionLease acquireForWrite() throws SQLException {
+		return acquire();
+	}
+
+	/**
 	 * A connection held for one operation.
 	 */
 	interface ConnectionLease {
@@ -58,6 +67,36 @@ public interface ConnectionProvider {
 
 		/** Returns the connection to its owner; closes it for an owned lease. */
 		void release() throws SQLException;
+
+		/**
+		 * Gives up an owned connection whose transaction end could not be confirmed,
+		 * for example after a failed rollback or commit. Restoring auto-commit would
+		 * commit pending work, so the connection is aborted
+		 * ({@link Connection#abort(java.util.concurrent.Executor)}) instead, which also
+		 * makes a pool evict it, and then released.
+		 */
+		default void discard() throws SQLException {
+			SQLException failure = null;
+			try {
+				connection().abort(Runnable::run);
+			} catch (final SQLException e) {
+				failure = e;
+			} catch (final RuntimeException | AbstractMethodError e) {
+				failure = new SQLException("The driver cannot abort the connection: " + e, e);
+			}
+			try {
+				release();
+			} catch (final SQLException e) {
+				if (failure == null) {
+					failure = e;
+				} else {
+					failure.addSuppressed(e);
+				}
+			}
+			if (failure != null) {
+				throw failure;
+			}
+		}
 	}
 
 	/**
@@ -107,6 +146,11 @@ public interface ConnectionProvider {
 			@Override
 			public void release() {
 				// The caller owns the connection.
+			}
+
+			@Override
+			public void discard() {
+				// The caller owns the connection and decides how to dispose of it.
 			}
 		};
 		return () -> lease;

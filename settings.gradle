@@ -59,6 +59,9 @@ include(
 , 'sqlapp-core-dialect-test'
 , 'sqlapp-core-hsql'
 , 'sqlapp-elk-svg'
+, 'sqlapp-parquet'
 , 'sqlapp-jdbc'
+, 'sqlapp-jdbc-spring'
+, 'sqlapp-jdbc-spring-boot-starter'
 , 'sqlapp-swing'
 )

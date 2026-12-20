@@ -19,7 +19,6 @@
 
 package com.sqlapp.data.db.dialect.sybase.metadata;
 
-
 import java.sql.Connection;
 import java.util.List;
 
@@ -54,8 +53,9 @@ public class SybaseForeignKeyConstraintReader extends JdbcForeignKeyConstraintRe
 	}
 
 	/**
-	 * @deprecated Foreign keys are now read through JDBC metadata. This SQL hook
-	 * is retained for source and binary compatibility but is no longer invoked.
+	 * @deprecated Foreign keys are now read through JDBC metadata. This SQL hook is
+	 *             retained for source and binary compatibility but is no longer
+	 *             invoked.
 	 * @throws UnsupportedOperationException because this reader does not use SQL
 	 */
 	@Deprecated

@@ -19,6 +19,7 @@
 
 package com.sqlapp.data.converter;
 
+import java.io.Reader;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -26,6 +27,7 @@ import java.net.URI;
 import java.net.URL;
 import java.sql.Blob;
 import java.sql.Clob;
+import java.sql.SQLXML;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -540,9 +542,7 @@ public class Converters implements Serializable {
 			} else if (!(src instanceof Optional)) {
 				if (!clazz.isEnum()) {
 					if (String.class.equals(clazz)) {
-						@SuppressWarnings("rawtypes")
-						final Converter converter = getConverter(src.getClass());
-						return (T) converter.format(src);
+						return (T) convertString(src, src.getClass());
 					}
 				}
 			}
@@ -592,12 +592,20 @@ public class Converters implements Serializable {
 		return null;
 	}
 
+	/**
+	 * Converts a value to text with the converter of the class. The content of a
+	 * {@link Clob}, {@link Reader} or {@link SQLXML} is read.
+	 */
 	@SuppressWarnings("unchecked")
 	public String convertString(final Object src, final Class<?> clazz) {
 		@SuppressWarnings("rawtypes")
 		Converter converter = getConverter(clazz);
 		if (converter == null) {
 			converter = this.defaultConverter;
+		}
+		if (converter == this.defaultConverter && (src instanceof Reader || src instanceof SQLXML)) {
+			// Not registered as source types: copy() would then consume the value.
+			converter = getConverter(String.class);
 		}
 		if (src != null && !(src instanceof String)) {
 			if (converter instanceof StringConverter) {

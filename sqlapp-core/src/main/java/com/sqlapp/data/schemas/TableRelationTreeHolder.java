@@ -25,8 +25,10 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -36,6 +38,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 
+import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.sql.SqlSignature;
 import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.TableRelationTreeHolder.TableRelation;
@@ -91,6 +94,15 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 	}
 
 	public TableRelationTreeHolder(Collection<Table> tables, Predicate<ForeignKeyConstraint> foreignKeyPredicate) {
+		this(tables, foreignKeyPredicate, null);
+	}
+
+	/**
+	 * @param dialect dialect of the database that the rows are read from and written
+	 *                to, or null to use the dialect of each table
+	 */
+	public TableRelationTreeHolder(Collection<Table> tables, Predicate<ForeignKeyConstraint> foreignKeyPredicate,
+			Dialect dialect) {
 		Objects.requireNonNull(tables, "tables");
 		Objects.requireNonNull(foreignKeyPredicate, "foreignKeyPredicate");
 		if (tables.isEmpty()) {
@@ -102,7 +114,7 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 				throw new IllegalArgumentException(
 						"Duplicate table identity in relation tree: " + qualifiedName(table));
 			}
-			final TableRelation tableRelation = new TableRelation(table);
+			final TableRelation tableRelation = new TableRelation(table, dialect);
 			tableMap.put(table.getSchemaName(), table.getName(), tableRelation);
 			qualifiedTableMap.put(table.getCatalogName(), table.getSchemaName(), table.getName(), tableRelation);
 		}
@@ -186,6 +198,8 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 		private TableRelation parentTableRelation;
 		private ForeignKeyConstraint foreignKeyConstraint;
 		private final Table table;
+		/** Dialect of the executing session, or null to use the table's dialect. */
+		private final Dialect dialect;
 		private final boolean identity;
 		private List<Column> columns;
 		private List<Column> relatedColumns;
@@ -201,13 +215,25 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 		private boolean deleteOnCascade = false;
 
 		public TableRelation(final Table table) {
+			this(table, null);
+		}
+
+		/** @param dialect dialect of the session, or null for the table's dialect */
+		public TableRelation(final Table table, final Dialect dialect) {
 			this.table = table;
+			this.dialect = dialect;
 			final Optional<Column> op = table.getColumns().stream().filter(c -> c.isIdentity()).findFirst();
 			this.identity = op.isPresent();
 		}
 
 		public Table getTable() {
 			return table;
+		}
+
+		/** A table outside a Schema has no dialect of its own. */
+		private boolean isReturnSourceRowid() {
+			final Dialect effective = dialect != null ? dialect : table.getDialect();
+			return effective != null && effective.getCorrelationStrategy().isReturnSourceRowid();
 		}
 
 		public void resetBatchCount() {
@@ -273,13 +299,30 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 			return this.statementHolders.get(sqlType);
 		}
 
-		public boolean matchParentKey(Row row, Row parentRow) {
-			for (int i = 0; i < this.columns.size(); i++) {
-				if (!Objects.equals(row.get(columns.get(i)), parentRow.get(relatedColumns.get(i)))) {
-					return false;
+		/**
+		 * Sets the parent row of each row whose foreign key equals the key of a current
+		 * parent row; the first one wins when several have the same key. Rows without a
+		 * match are left unchanged.
+		 */
+		public void linkParentRows(List<Row> rows) {
+			final Map<List<Object>, Row> parents = new HashMap<>();
+			for (Row parentRow : parentTableRelation.getRows()) {
+				parents.putIfAbsent(key(parentRow, relatedColumns), parentRow);
+			}
+			for (Row row : rows) {
+				final Row parentRow = parents.get(key(row, columns));
+				if (parentRow != null) {
+					row.setParentRow(parentRow);
 				}
 			}
-			return true;
+		}
+
+		private static List<Object> key(Row row, List<Column> columns) {
+			final List<Object> key = new ArrayList<>(columns.size());
+			for (Column column : columns) {
+				key.add(row.get(column));
+			}
+			return key;
 		}
 
 		public void setResultSet(SQLSupplier<ResultSet> resultSetSupplier, int batchSize,
@@ -294,6 +337,14 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 			this.nextHandler = new ParentListHandler(this, () -> {
 			}, () -> {
 			});
+		}
+
+		/** Discards the rows of a finished batch. */
+		public void clearRows() {
+			this.rows.clear();
+			if (nextHandler != null) {
+				nextHandler.rowsCleared();
+			}
 		}
 
 		private NextHandler nextHandler = null;
@@ -328,13 +379,21 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 
 			public abstract Row get() throws SQLException;
 
+			/** Releases references to rows that the relation no longer holds. */
+			void rowsCleared() {
+			}
+
 			public abstract void close();
 		}
 
 		class ParentListHandler extends NextHandler {
 			private int currentIndex = 0;
-			private final List<Row> subList = CommonUtils.list();
+			private List<Row> subList = Collections.emptyList();
 			private Row currentParentRow;
+			/** The first {@link #indexedCount} rows by identity of their parent row. */
+			private final Map<Row, List<Row>> rowsByParent = new IdentityHashMap<>();
+			private int indexedCount = 0;
+			private Row lastIndexedRow;
 
 			@Override
 			public boolean hasBufferedRows() {
@@ -351,14 +410,37 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 				if (parentRow == currentParentRow) {
 					return false;
 				}
-				subList.clear();
-				for (Row row : rows) {
-					if (row.getParentRow() == parentRow) {
-						subList.add(row);
-					}
-				}
+				indexNewRows();
+				subList = rowsByParent.getOrDefault(parentRow, Collections.emptyList());
 				currentParentRow = parentRow;
 				return true;
+			}
+
+			/**
+			 * Indexes rows added since the last call, for example by newRow while the tree
+			 * is read. Starts again when indexed rows were removed or replaced.
+			 */
+			private void indexNewRows() {
+				if (indexedCount > rows.size()
+						|| indexedCount > 0 && rows.get(indexedCount - 1) != lastIndexedRow) {
+					clearIndex();
+				}
+				for (; indexedCount < rows.size(); indexedCount++) {
+					lastIndexedRow = rows.get(indexedCount);
+					rowsByParent.computeIfAbsent(lastIndexedRow.getParentRow(), k -> new ArrayList<>())
+							.add(lastIndexedRow);
+				}
+			}
+
+			private void clearIndex() {
+				rowsByParent.clear();
+				indexedCount = 0;
+				lastIndexedRow = null;
+			}
+
+			@Override
+			void rowsCleared() {
+				clearIndex();
 			}
 
 			@Override
@@ -441,9 +523,28 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 				if (resultSetColumns.isEmpty()) {
 					ResultSetMetaData metadata = resultSet.getMetaData();
 					int count = metadata.getColumnCount();
+					java.util.Set<Column> seen = new java.util.HashSet<>();
 					for (int i = 1; i <= count; i++) {
 						String name = metadata.getColumnLabel(i);
 						Column column = table.getColumns().get(name);
+						if (column == null && name != null) {
+							Column match = null;
+							for (Column candidate : table.getColumns()) {
+								if (name.equalsIgnoreCase(candidate.getName())) {
+									if (match != null) {
+										match = null;
+										break;
+									}
+									match = candidate;
+								}
+							}
+							column = match;
+						}
+						if (column != null && !seen.add(column)) {
+							throw new SQLException("Duplicate column '" + column.getName()
+									+ "' in SELECT result for table " + table.getName()
+									+ "; use explicit column aliases");
+						}
 						resultSetColumns.add(column);
 					}
 				}
@@ -452,7 +553,7 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 				boolean hasNext = false;
 				while (resultSet.next()) {
 					Row row = table.newRow();
-					if (table.getDialect().getCorrelationStrategy().isReturnSourceRowid()) {
+					if (isReturnSourceRowid()) {
 						// for SQL Server
 						SchemaUtils.setInternalRowId(row, (int) batchCount);
 					}
@@ -645,7 +746,7 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 			if (parentTableRelation != null) {
 				row.setParentRow(parentTableRelation.getRow());
 			}
-			if (table.getDialect().getCorrelationStrategy().isReturnSourceRowid()) {
+			if (isReturnSourceRowid()) {
 				// for SQL Server
 				SchemaUtils.setInternalRowId(row, (int) batchCount);
 			}

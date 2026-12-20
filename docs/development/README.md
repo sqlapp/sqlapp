@@ -14,9 +14,12 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Check copied HTML and SVG navigation | [Generated example checks](build-and-test.md#check-the-saved-gradle-html-example) |
 | Review planned work | [Roadmap](roadmap.md) |
 | Review SQL-first persistence reuse and proposed APIs | [sqlapp-jdbc specification](sqlapp-jdbc-spec.md) |
+| Review the design for importing CSV and TSV files with sqlapp-jdbc | [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md) |
+| Review follow-up priorities, Schema checks and Export contracts | [sqlapp-jdbc follow-up enhancements](sqlapp-jdbc-enhancements.md) |
 | Review migration UX and mapping priorities | [Data migration plan](data-migration-plan.md) |
 | Review SELECT-defined model design and follow-up work | [Migration models design](migration-models-design.md) |
 | Review sqlapp Transform requirements and staged delivery | [sqlapp Transform specification](sqlapp-transform-spec.md) |
+| Review `MigrationModelExecutorProvider` coverage and next enhancement targets | [Transform dialect support status](transform-dialect-status.md) |
 | Continue dialect implementation and verification | [Dialect enhancement continuation](dialect-enhancement-continuation.md) |
 | Review shared SQL generation fixes and verification limitations | [SQL generation review](sql-generation-review.md) |
 | Verify data type resolution, ranges and real-engine recreation | [Dialect data types](dialect-data-types.md) |
@@ -38,6 +41,8 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review the proposal for partition maintenance of a RANGE key of one expression | [Partition expression keys](partition-expression-keys.md) |
 | Review the proposal for HOUR and YEAR partition intervals | [Partition intervals](partition-intervals.md) |
 | Review the proposal for partition maintenance on MySQL | [Partition maintenance on MySQL](partition-mysql.md) |
+| Review the draft for partition maintenance on SQL Server | [Partition maintenance on SQL Server](partition-sqlserver.md) |
+| Review the proposal for auto-created partition retention on ClickHouse and Vertica | [Auto-created partition retention](partition-auto-retention.md) |
 | Review SQL splitter quoting and session policy | [SQL splitter review](sql-splitter-review.md) |
 | Review shared utility mutation and conversion rules | [Shared utility behavior](utilities.md) |
 | Review the default value migration proposal | [Default value migration](default-value-migration.md) |

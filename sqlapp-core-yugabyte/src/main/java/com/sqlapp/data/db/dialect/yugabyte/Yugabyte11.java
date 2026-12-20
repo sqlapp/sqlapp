@@ -81,5 +81,4 @@ public class Yugabyte11 extends Postgres110 {
 			}
 		};
 	}
-
 }

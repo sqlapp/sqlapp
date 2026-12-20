@@ -28,7 +28,9 @@ import com.sqlapp.data.db.dialect.informix.metadata.InformixCatalogReader;
 import com.sqlapp.data.db.dialect.informix.sql.InformixSqlFactoryRegistry;
 import com.sqlapp.data.db.dialect.informix.util.InformixSqlBuilder;
 import com.sqlapp.data.db.metadata.CatalogReader;
+import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
+import com.sqlapp.jdbc.sql.count.CountSqlSyntax;
 import com.sqlapp.util.AbstractSqlBuilder;
 
 /**
@@ -128,7 +130,8 @@ public class Informix extends Dialect {
 		});
 		// Time
 		getDbDataTypes().addTimestamp("DATETIME YEAR TO FRACTION", type -> {
-			type.setCreateFormat("DATETIME YEAR TO FRACTION(5)").setDefaultValueLiteral(getCurrentTimestampFunction());
+			type.setCreateFormat("DATETIME YEAR TO FRACTION(5)").setDefaultValueLiteral(getCurrentTimestampFunction())
+					.setDefaultPrecision(5).setMaxPrecision(5);
 		});
 		// DECIMAL without scale uses decimal floating-point semantics.
 		getDbDataTypes().addDecimalFloat("DECIMAL");
@@ -215,6 +218,21 @@ public class Informix extends Dialect {
 	}
 
 	@Override
+	public boolean supportsMerge() {
+		return true;
+	}
+
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return NativeUpsertStrategy.MERGE_STATEMENT;
+	}
+
+	@Override
+	public CountSqlSyntax getCountSqlSyntax() {
+		return CountSqlSyntax.standard();
+	}
+
+	@Override
 	public boolean supportsIdentity() {
 		return true;
 	}
@@ -222,6 +240,17 @@ public class Informix extends Dialect {
 	@Override
 	public boolean supportsBatchExecuteGeneratedKeys() {
 		return true;
+	}
+
+	/** A select list does not accept a parameter without a type. */
+	@Override
+	public boolean supportsInsertRowsParameters() {
+		return false;
+	}
+
+	@Override
+	public boolean supportsGeneratedKeyColumnNames() {
+		return false;
 	}
 
 	@Override
@@ -328,4 +357,27 @@ public class Informix extends Dialect {
 		return super.getSqlValueDefinition(column, value);
 	}
 
+	/**
+	 * {@code CHAR(n)}, {@code VARCHAR(n)} and {@code NVARCHAR(n)} count bytes.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.BYTES;
+	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionInspector createPartitionInspector() {
+		return new com.sqlapp.data.db.dialect.informix.partition.InformixPartitionInspector();
+	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionDdlFactory createPartitionDdlFactory() {
+		return new com.sqlapp.data.db.dialect.informix.partition.InformixPartitionDdlFactory(this);
+	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
+		return new com.sqlapp.data.db.dialect.informix.partition.InformixPartitionApplySupport();
+	}
 }

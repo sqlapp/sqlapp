@@ -78,7 +78,22 @@ public record PartitionKey(Kind kind, String columnName, String columnType, Clas
 	 */
 	public static PartitionKey converted(String columnName, String columnType, Class<?> valueClass, String function,
 			PartitionInterval unit) {
-		return new PartitionKey(Kind.CONVERTED, columnName, columnType, valueClass, function, unit, null, null);
+		return converted(columnName, columnType, valueClass, function, unit, null);
+	}
+
+	/**
+	 * @param columnName key column
+	 * @param columnType type of the column as the database names it, or
+	 *                   {@code null}
+	 * @param valueClass value class of the bounds as the dialect gives them
+	 * @param function   the expression, such as {@code toYYYYMM(created)}
+	 * @param unit       the finest interval that the expression can bound
+	 * @param timeZone   effective time zone of the expression, or {@code null}
+	 * @return a converted key
+	 */
+	public static PartitionKey converted(String columnName, String columnType, Class<?> valueClass, String function,
+			PartitionInterval unit, ZoneId timeZone) {
+		return new PartitionKey(Kind.CONVERTED, columnName, columnType, valueClass, function, unit, timeZone, null);
 	}
 
 	/**

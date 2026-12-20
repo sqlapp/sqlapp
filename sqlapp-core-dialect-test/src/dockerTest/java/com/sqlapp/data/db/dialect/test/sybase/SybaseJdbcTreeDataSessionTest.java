@@ -180,7 +180,7 @@ class SybaseJdbcTreeDataSessionTest {
 			var unique = assertInstanceOf(UniqueConstraint.class, table.getConstraints().get("uk_metadata_table_code"));
 			assertEquals("code", unique.getColumns().get(0).getName());
 			var check = assertInstanceOf(CheckConstraint.class, table.getConstraints().get("ck_metadata_table_code"));
-			assertTrue(check.getExpression().replaceAll("\\s+", "").contains("code<>''"), check::getExpression);
+			assertEquals("code<>''", check.getExpression().replaceAll("\\s+", ""));
 			var codeIndex = table.getIndexes().get("idx_metadata_table_code");
 			assertNotNull(codeIndex);
 			assertEquals("code", codeIndex.getColumns().get(0).getName());
@@ -203,7 +203,7 @@ class SybaseJdbcTreeDataSessionTest {
 			assertNotNull(trigger);
 			assertEquals("metadata_table", trigger.getTableName());
 			assertEquals("AFTER", trigger.getActionTiming());
-			assertEquals("ROW", trigger.getActionOrientation());
+			assertEquals("STATEMENT", trigger.getActionOrientation());
 			assertTrue(trigger.getEventManipulation().contains("INSERT"));
 			assertTrue(trigger.getEventManipulation().contains("UPDATE"));
 			String triggerDefinition = String.join(" ", trigger.getDefinition()) + " "

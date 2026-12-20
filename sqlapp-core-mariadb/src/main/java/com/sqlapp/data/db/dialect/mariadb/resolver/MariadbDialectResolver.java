@@ -73,11 +73,13 @@ public class MariadbDialectResolver extends ProductNameDialectResolver {
 				} else if (minorVersion >= 5) {
 					return DialectHolder.mariadb11_50Dialect;
 				} else if (minorVersion < 4) {
-					return DialectHolder.mariadb10_50Dialect;
+					return DialectHolder.mariadb10_70Dialect;
 				}
 				return DialectHolder.mariadb11_40Dialect;
 			} else if (majorVersion == 10) {
-				if (minorVersion >= 5) {
+				if (minorVersion >= 7) {
+					return DialectHolder.mariadb10_70Dialect;
+				} else if (minorVersion >= 5) {
 					return DialectHolder.mariadb10_50Dialect;
 				} else if (minorVersion >= 3) {
 					return DialectHolder.mariadb10_30Dialect;

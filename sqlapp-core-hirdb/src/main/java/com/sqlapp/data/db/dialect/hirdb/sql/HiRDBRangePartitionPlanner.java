@@ -56,7 +56,8 @@ public final class HiRDBRangePartitionPlanner {
 		else
 			throw new UnsupportedOperationException("RANGE maintenance changes exactly one axis by split or merge");
 		if (axis == 1 && original.getPartitioning().getSubPartitioningType() == PartitioningType.Hash)
-			throw new UnsupportedOperationException("Cannot split or merge the HASH axis");
+			throw new UnsupportedOperationException(
+					"HiRDB CHANGE RDAREA cannot split or merge a HASH axis (Version 10 SQL reference, page 684)");
 		var oldShape = original.getPartitioning().clone();
 		var newShape = target.getPartitioning().clone();
 		oldShape.getPartitions().clear();

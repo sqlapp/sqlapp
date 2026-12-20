@@ -135,8 +135,11 @@ public class StatementHolder implements Closeable {
 		final int columnSize = caluculateParameterCount(sqlSignature);
 		final PreparedStatement statement;
 		if (sqlNode.getSqlType().isSelect()) {
+			final ResultSetHoldability holdability = supportsHoldCursorsOverCommit(connection)
+					? ResultSetHoldability.HOLD_CURSORS_OVER_COMMIT
+					: null;
 			statement = sqlParameters.createStatementForQuery(connection, ResultSetType.TYPE_FORWARD_ONLY,
-					ResultSetConcurrency.CONCUR_READ_ONLY, ResultSetHoldability.HOLD_CURSORS_OVER_COMMIT);
+					ResultSetConcurrency.CONCUR_READ_ONLY, holdability);
 		} else if (!CommonUtils.isEmpty(generatedKeyColumnNames)) {
 			statement = connection.prepareStatement(sqlParameters.getSql(), generatedKeyColumnNames);
 		} else {
@@ -145,6 +148,15 @@ public class StatementHolder implements Closeable {
 		setSqlParameters(sqlSignature.getStatementCacheKey(), rowSize, sqlParameters, statement);
 		sqlParameters.setBind(statement);
 		return statement;
+	}
+
+	private static boolean supportsHoldCursorsOverCommit(final Connection connection) {
+		try {
+			return connection.getMetaData()
+					.supportsResultSetHoldability(java.sql.ResultSet.HOLD_CURSORS_OVER_COMMIT);
+		} catch (final SQLException | RuntimeException e) {
+			return true;
+		}
 	}
 
 	public int getParameterCount(SqlSignature sqlSignature, Object obj) {
@@ -200,7 +212,18 @@ public class StatementHolder implements Closeable {
 	}
 
 	public PreparedStatement getStatement(SqlSignature sqlSignature, int rowSize, Object obj) throws SQLException {
-		final ParameterAndStatementHolder holder = holders.get(sqlSignature.getStatementCacheKey(), rowSize);
+		return getStatement(sqlSignature.getStatementCacheKey(), rowSize, obj);
+	}
+
+	/**
+	 * Binds one entry to the statement cached under a
+	 * {@link SqlSignature#getStatementCacheKey()}. Computing that key reads every
+	 * row of the signature, so a batch loop computes it once and passes it here.
+	 *
+	 * @return the bound statement, or null when none is cached
+	 */
+	PreparedStatement getStatement(String statementCacheKey, int rowSize, Object obj) throws SQLException {
+		final ParameterAndStatementHolder holder = holders.get(statementCacheKey, rowSize);
 		if (holder == null) {
 			return null;
 		}

@@ -9,11 +9,13 @@ the task both allow it, the apply also detaches expired partitions.
 | Task | What it does | Database effect |
 |---|---|---|
 | `planPartitionMaintenance` | Plans the partitions of the current period and the coming periods, lists expired partitions and reports what cannot be done | Read-only |
-| `applyPartitionMaintenance` | Creates the missing partitions of the current and coming periods, and detaches expired partitions when allowed | Creates partitions; detaches partitions only when both the policy and the task allow it; never drops |
+| `applyPartitionMaintenance` | Creates the missing partitions of the current and coming periods, and runs allowed expiry operations (detach, archive, drop, or direct partition drop/move) | Creates partitions; detaches, archives, drops, or moves expired partitions only when both the policy and the task allow it |
 
-Without an `expiry` setting, expired partitions are only reported. A detached
-partition stays as an ordinary table with its rows. Dropping and archiving are
-not done by this version. See [Detaching expired partitions](#detaching-expired-partitions).
+Without an `expiry` setting, expired partitions are only reported. With `expiry`,
+a detached partition stays as an ordinary table with its rows unless `archive`
+or `drop` is also configured and allowed by the task. See
+[Detaching expired partitions](#detaching-expired-partitions) and
+[Archiving and dropping detached partitions](#archiving-and-dropping-detached-partitions).
 
 ## Minimal example
 
@@ -83,6 +85,7 @@ CREATE TABLE public.events (
 | `expiry` | Optional. What to do with expired partitions; needs `retention`. See [Detaching expired partitions](#detaching-expired-partitions). |
 | `maxPartitions` | Optional. Most periods to keep, `ahead + 1` plus `retention`; a policy that keeps more stops its table (`MANY_PARTITIONS`). It counts the periods of the policy, not the partitions that exist: a default partition, partitions outside the policy and partitions not yet detached are not counted. Without it, PostgreSQL warns above 1,000, because planning gets slower with many partitions. |
 | `defaultPartition` | Optional. `moveRows: true` with `maxRows: n` moves the rows of a new partition out of the default partition. See [Moving rows out of the default partition](#moving-rows-out-of-the-default-partition). |
+| `fileGroup` | Optional (SQL Server). Target filegroup for `ALTER PARTITION SCHEME ... NEXT USED`. When omitted, the filegroup of the last partition is reused. |
 | `nameTemplate` | Optional. Name of a new partition. `{table}` is the table name and `{start:pattern}` is the start of the period in a `DateTimeFormatter` pattern. Default `{table}_p{start:yyyyMMddHH}` for `HOUR`, `{table}_p{start:yyyyMMdd}` for `DAY`, `{table}_p{start:yyyyMM}` for `MONTH` and `{table}_p{start:yyyy}` for `YEAR` (the year in which the period starts). The names of the current, `ahead` and retained periods must all differ (`NAME_IN_USE`). |
 
 The partition key and its type come from the table; they are not set in the
@@ -641,9 +644,532 @@ Other keys, several key columns and subpartitions are `UNSUPPORTED_KEY`.
   names partitions and detached tables, and `LOCK TABLES` and `CREATE` on the
   database. Database, table and partition names must be letters, digits, `_`
   and `$`.
-- MariaDB and Aurora MySQL are not enabled.
+- Aurora MySQL is not enabled.
 
 The design is in [partition-mysql.md](../development/partition-mysql.md).
+
+## MariaDB
+
+MariaDB 10.5 and later (verified in Docker on 10.5, 11.4 and 11.8) supports
+planning, creation, detach, archive and drop with the same RANGE / RANGE COLUMNS
+keys and policy file as MySQL. Name the table `database.table`.
+
+- Partition creation uses `ALTER TABLE ... ADD PARTITION (...)` and `MAXVALUE`
+  splits use `ALTER TABLE ... REORGANIZE PARTITION ...` (MariaDB's `ALTER TABLE`
+  grammar does not allow `ALGORITHM=` or `LOCK=` clauses before partition
+  operations).
+- On MariaDB 10.7 and later (`Mariadb10_70`, including 11.4 and 11.8), `DETACH`
+  runs atomically in one statement with
+  `ALTER TABLE db.t CONVERT PARTITION p TO TABLE db.p`. There is no pending
+  detach state, and `FINALIZE` is not offered. Detach requires `PROCESS` (for
+  `INNODB_SYS_TABLES`), `ALTER` and `DROP` on the table, and `CREATE` and
+  `INSERT` on the database.
+- On MariaDB 10.5 and 10.6 (`Mariadb10_50`), `DETACH` uses the 6-step
+  `CREATE TABLE LIKE` + `REMOVE PARTITIONING` + `LOCK TABLES` +
+  `EXCHANGE PARTITION` + `DROP PARTITION` + `UNLOCK TABLES` workflow with
+  `FINALIZE` recovery, matching MySQL.
+- `ARCHIVE` moves a detached table under `LOCK TABLES ... WRITE` with
+  `ALTER TABLE db.p RENAME TO arch.p` (MariaDB rejects `RENAME TABLE` while
+  `LOCK TABLES` is held, error 1192) and preserves its InnoDB `TABLE_ID` in
+  `information_schema.INNODB_SYS_TABLES`. `DROP` runs `DROP TABLE`. Views using
+  the table are detected from `information_schema.VIEWS` and stop both archive
+  and drop.
+- `lockTimeout` sets `lock_wait_timeout` (whole seconds; error 1205 is
+  `LOCK_TIMEOUT`), and `statementTimeout` sets `max_statement_time` (fractional
+  seconds; error 1969 is `STATEMENT_TIMEOUT`) plus the JDBC query timeout. Both
+  session settings are restored afterwards.
+- Database identity uses the Galera cluster UUID (`wsrep_cluster_state_uuid`)
+  when running in a Primary Galera cluster, otherwise
+  `mariadb-server:<hostname>:<port>:<server_id>`.
+
+The design is in [partition-mariadb.md](../development/partition-mariadb.md).
+
+## SQL Server
+
+SQL Server 2016 SP1 and later (verified in Docker on 2017, 2019, 2022 and 2025)
+supports planning, creation, detach by `SWITCH PARTITION` + `MERGE RANGE`,
+archive (`ALTER SCHEMA ... TRANSFER`) and drop (`DROP TABLE`). Name the table
+`schema.table`.
+
+```yaml
+policies:
+  - id: orders-monthly
+    table: dbo.orders
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    fileGroup: FG_ORDERS
+    retention:
+      months: 24
+    expiry:
+      action: DETACH
+      mode: NORMAL
+      maxPerRun: 1
+      archive:
+        schema: archive
+      drop:
+        after:
+          months: 3
+```
+
+- Only `RANGE RIGHT` partition functions on a single `date`, `datetime`,
+  `datetime2` or `datetimeoffset` column are supported. `RANGE LEFT`,
+  `smalldatetime`, computed columns, and partition functions shared by more than
+  one scheme or table (`PARTITION_FUNCTION_SHARED`) are reported as
+  `UNSUPPORTED`.
+- Each new boundary is added above the highest existing boundary with
+  `ALTER PARTITION SCHEME ... NEXT USED` (using `fileGroup` if set, otherwise
+  the last partition's filegroup) followed by
+  `ALTER PARTITION FUNCTION ... SPLIT RANGE (...)`. Missing periods below the
+  highest boundary are reported (`PERIODS_MISSING`) and not filled.
+- The last partition holds every value at or above the highest boundary. Rows at
+  or above the new boundary are counted with `TOP (maxRows + 1)`; without
+  `defaultPartition.moveRows`, `maxRows` and `allowDefaultRowMove`, non-empty
+  splits stop the table (`DEFAULT_PARTITION_HAS_ROWS`).
+- Expiry runs in one transaction (`mode: NORMAL`; `CONCURRENTLY` and `FINALIZE`
+  are not offered because there is no pending state): creates staging table
+  `<table>_x<boundary>` on the partition's filegroup with aligned indexes, runs
+  `ALTER TABLE ... SWITCH PARTITION $PARTITION.<fn>(...) TO staging`, and merges
+  the empty partition with `ALTER PARTITION FUNCTION ... MERGE RANGE (...)`.
+  After the lowest partition is merged, the first partition takes older values.
+  Tables with non-aligned indexes, indexed views or unaligned columnstore
+  indexes report `NOT_SWITCHABLE` for expiry while creation still runs (when
+  expiry is allowed on apply, creation applies and expiry is reported as
+  `NOT_APPLIED` so the issue is not hidden).
+- Run lock uses `sp_getapplock` (`Exclusive`, `Transaction`), `lockTimeout` sets
+  `SET LOCK_TIMEOUT` (restored afterwards; error `1222` is `LOCK_TIMEOUT`), and
+  `statementTimeout` uses the JDBC query timeout. Clock uses
+  `SYSDATETIMEOFFSET()`, identifier names are checked against the 128-character
+  `sysname` limit, and permissions (`ALTER` on table/scheme/function,
+  `CREATE TABLE` / `ALTER` on schema) are checked with `HAS_PERMS_BY_NAME`.
+- Database identity uses `database_guid` + `DB_NAME()` (falling back to
+  `SERVERPROPERTY('ServerName')` + `DB_NAME()` when `sys.database_recovery_status`
+  is unavailable) so records survive Always On Availability Group failover.
+- Azure SQL Database (`EngineEdition = 5`) and Azure SQL Managed Instance
+  (`EngineEdition = 8`) are enabled as **experimental** (not yet verified
+  against a live Azure service). On Azure SQL Database, only the `PRIMARY`
+  filegroup is supported, so omit `fileGroup` or set it to `PRIMARY`.
+
+The design is in [partition-sqlserver.md](../development/partition-sqlserver.md).
+
+## Oracle
+
+Oracle 18c (12.2+ dialect model) and later (verified in Docker on Oracle 18c XE
+18.4 and Oracle Free 23ai/26ai) supports planning, creation, detach by
+`EXCHANGE PARTITION` + `DROP PARTITION` with `FINALIZE` recovery, and `DROP`
+retirement (`DROP TABLE ... PURGE`). Name the table `SCHEMA.TABLE`.
+
+```yaml
+policies:
+  - id: orders-monthly
+    table: APP.ORDERS
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    nameTemplate: "ORDERS_P{start:yyyyMM}"
+    retention:
+      months: 24
+    expiry:
+      action: DETACH
+      mode: NORMAL
+      maxPerRun: 1
+      finalizePending: true
+      drop:
+        after:
+          months: 3
+```
+
+- Only single-column `RANGE` partitioning on `DATE` or `TIMESTAMP` (without time
+  zone) is supported. Composite partitioning (subpartitions), interval-partitioned
+  tables (managed automatically by Oracle), expression keys, multi-column keys,
+  `TIMESTAMP WITH [LOCAL] TIME ZONE` and table-level compressed partitioned
+  tables are reported as `UNSUPPORTED` / `UNSUPPORTED_OPERATION`.
+- Partitions have upper bounds only (`VALUES LESS THAN`). New partitions are
+  added above the highest bound via `ALTER TABLE ... ADD PARTITION`, reusing
+  Oracle's partition maintenance DDL path.
+- With a `MAXVALUE` partition, new partitions are created via
+  `ALTER TABLE ... SPLIT PARTITION` (maintaining local indexes with
+  `UPDATE INDEXES`, or `UPDATE GLOBAL INDEXES` on index-organized tables). Rows
+  in the `MAXVALUE` partition are counted with `ROWNUM <= maxRows + 1`; when
+  rows are present, `defaultPartition.moveRows`, `maxRows` and
+  `allowDefaultRowMove` are required (`DEFAULT_PARTITION_HAS_ROWS` otherwise).
+- Each Oracle DDL statement auto-commits, so creation and detach run outside a
+  database transaction.
+- `expiry` supports `mode: NORMAL` only (`CONCURRENTLY` is not offered) and
+  `DROP` retirement (`DROP TABLE ... PURGE`). `ARCHIVE` is not supported because
+  Oracle has no cross-schema table rename.
+- Detach runs in three auto-committing steps:
+  1. `CREATE TABLE schema.p FOR EXCHANGE WITH TABLE schema.parent`
+  2. `ALTER TABLE schema.parent EXCHANGE PARTITION p WITH TABLE schema.p WITH VALIDATION UPDATE [GLOBAL] INDEXES`
+  3. `ALTER TABLE schema.parent DROP PARTITION p UPDATE [GLOBAL] INDEXES`
+  An interrupted detach leaves a standalone table with the partition's name
+  while the partition still exists (`DETACH_PENDING`). With
+  `finalizePending: true` and `FINALIZE` allowed, the next run checks live state
+  and finishes only the remaining steps from run records (stopping if both the
+  partition and the standalone table contain rows).
+- Detached tables are tracked by `DATA_OBJECT_ID` (falling back to `OBJECT_ID`)
+  for `DROP` retirement.
+- Run lock uses `DBMS_LOCK` when granted, falling back to an in-JVM cooperative
+  lock otherwise. `lockTimeout` sets
+  `ALTER SESSION SET DDL_LOCK_TIMEOUT = <seconds>` (restored afterwards;
+  `ORA-00054`, `ORA-04021` and `ORA-30006` are `LOCK_TIMEOUT`), and
+  `statementTimeout` uses the JDBC query timeout (`ORA-01013` is
+  `STATEMENT_TIMEOUT`).
+- Database identity uses `SYS_CONTEXT('USERENV', 'DB_UNIQUE_NAME')` and
+  `CON_NAME`; parent identity uses `ALL_OBJECTS.OBJECT_ID`; clock uses
+  `SYSTIMESTAMP`. Identifiers are checked against Oracle's 128-byte UTF-8 limit,
+  and policies above 1,000 partitions warn (`MANY_PARTITIONS`).
+- The connection user must own the table's schema or hold `ALTER ANY TABLE`
+  (creation), `CREATE ANY TABLE` and `LOCK ANY TABLE` (or a non-`READ` object
+  privilege on the table, for detach), and `DROP ANY TABLE` (drop).
+
+## SAP HANA
+
+SAP HANA 2.0 and later supports planning, creating missing RANGE partitions
+(`ALTER TABLE ... ADD PARTITION`), guarding `PARTITION OTHERS` row moves, and
+reporting expired partitions with `retention`. Name the table `SCHEMA.TABLE`.
+
+```yaml
+policies:
+  - id: orders-monthly
+    table: APP.ORDERS
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    retention:
+      months: 24
+```
+
+- Only single-level `RANGE` partitioning on a single `DATE`, `SECONDDATE` or
+  `TIMESTAMP` column of a column table is supported. Row tables, multi-level
+  (subpartitioned) tables, three-level / definition-backed tables, dynamic range
+  partitioning (`OTHERS DYNAMIC THRESHOLD` / `INTERVAL`), multi-column keys and
+  expression keys (`YEAR(col)`, `MONTH(col)`, `HOUR(col)`) are reported as
+  `UNSUPPORTED` / `UNSUPPORTED_KEY`.
+- Each partition carries explicit half-open date-granularity bounds
+  (`'yyyy-MM-dd' <= VALUES < 'yyyy-MM-dd'`). SAP HANA's `TABLE_PARTITIONS`
+  catalog stores date bounds in `yyyyMMdd` form, and `ADD PARTITION` DDL uses
+  date-only literals
+  (`ALTER TABLE schema.table ADD PARTITION '2026-12-01' <= VALUES < '2027-01-01'`)
+  for `DATE`, `SECONDDATE` and `TIMESTAMP` columns.
+- `DAY`, `MONTH` and `YEAR` intervals are supported. `HOUR` is reported as
+  `UNSUPPORTED` (`UNSUPPORTED_OPERATION`) because SAP HANA RANGE partitions on
+  a column key only accept date-granularity bounds.
+- When a `PARTITION OTHERS` (default partition) exists, SAP HANA natively moves
+  matching rows out of `OTHERS` into the new partition during `ADD PARTITION`.
+  The plan counts rows in each new range with `LIMIT (maxRows + 1)` in one query
+  against `DUMMY`; when rows are present, `defaultPartition.moveRows`, `maxRows`
+  and `allowDefaultRowMove` are required (`DEFAULT_PARTITION_HAS_ROWS`
+  otherwise).
+- SAP HANA DDL auto-commits, so creation runs outside a database transaction.
+  The SAP HANA driver does not support `abort`; because nothing is left to
+  commit, a lost connection is closed instead and the result is read back.
+- SAP HANA 2.0 has no metadata-only `DETACH` / `EXCHANGE` / `SWITCH` partition
+  operation, so `expiry` (`DETACH`, `ARCHIVE`, `DROP`) is not supported and is
+  reported as `UNSUPPORTED_OPERATION`. Expired partitions are still reported
+  when `retention` is configured.
+- SAP HANA has no server-side named advisory lock; an in-JVM cooperative lock
+  keyed by database identity and `TABLE_OID` is used. `lockTimeout` sets
+  `SET TRANSACTION LOCK WAIT TIMEOUT <ms>` (error codes `131`, `133` and `146`
+  are `LOCK_TIMEOUT`), and `statementTimeout` uses the JDBC query timeout (error
+  codes `139` and `613` are `STATEMENT_TIMEOUT`).
+- Database identity uses `SYSTEM_ID` and `DATABASE_NAME` from `SYS.M_DATABASE`;
+  parent identity uses `TABLES.TABLE_OID`; clock uses `CURRENT_UTCTIMESTAMP`.
+  Identifiers are checked against SAP HANA's 127-character limit, and policies
+  above 1,000 partitions warn (`MANY_PARTITIONS`).
+- The connection user must own the table's schema (`SCHEMAS.SCHEMA_OWNER`) or
+  hold `ALTER` on the table or schema (`EFFECTIVE_PRIVILEGES`).
+
+## IBM Db2
+
+IBM Db2 LUW 11.5 and 12.1 (`Db2_1150` and later) support planning, creation via
+`ADD PARTITION`, detach via `DETACH PARTITION ... INTO ...`, and `DROP`
+retirement (`DROP TABLE`). Name the table `SCHEMA.TABLE`.
+
+```yaml
+policies:
+  - id: events-monthly
+    table: APP.EVENTS
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    nameTemplate: "EVENTS_P{start:yyyyMM}"
+    retention:
+      months: 24
+    expiry:
+      action: DETACH
+      mode: NORMAL
+      maxPerRun: 1
+      drop:
+        after:
+          months: 3
+```
+
+- Only single-column `RANGE` partitioning on `DATE` or `TIMESTAMP` is
+  supported. Composite partitioning, column-organized tables (`TABLEORG='C'`),
+  expression keys, multi-column keys, and tables with a partition in
+  attach-pending state (`STATUS='A'`, awaiting `SET INTEGRITY`) are reported as
+  `UNSUPPORTED` / `UNSUPPORTED_OPERATION`.
+- Existing partitions must use half-open bounds (`STARTING FROM (...) INCLUSIVE`
+  or `MINVALUE`, and `ENDING AT (...) EXCLUSIVE` or `MAXVALUE`). Non-half-open
+  finite bounds are reported as `UNREADABLE_BOUND` rather than guessed.
+- New partitions are added with
+  `ALTER TABLE ... ADD PARTITION ... STARTING FROM (...) INCLUSIVE ENDING AT (...) EXCLUSIVE`,
+  and expired partitions are detached with
+  `ALTER TABLE ... DETACH PARTITION ... INTO ...`. Both run inside a Db2
+  transaction.
+- `expiry` supports `mode: NORMAL` only (`CONCURRENTLY` and `FINALIZE` are not
+  offered; Db2 completes asynchronous partition detach cleanup in the
+  background) and `DROP` retirement (`DROP TABLE`). `ARCHIVE` is not supported
+  because Db2 LUW has no metadata-only cross-schema table rename.
+- Detached standalone tables are tracked by their `(TBSPACEID, TABLEID)` pair
+  in `SYSCAT.TABLES` for `DROP` retirement.
+- Run lock uses `DBMS_LOCK` when executable, falling back to an in-JVM
+  cooperative lock otherwise. `lockTimeout` sets
+  `SET CURRENT LOCK TIMEOUT <seconds>` (restored afterwards; SQLCODE `-911` /
+  `-913` with reason code `68` is `LOCK_TIMEOUT`), and `statementTimeout` uses
+  the JDBC query timeout (SQLCODE `-952` / SQLSTATE `57014` is
+  `STATEMENT_TIMEOUT`).
+- Database identity uses `CURRENT SERVER` (with host and instance names when
+  readable), clock uses `CURRENT TIMESTAMP - CURRENT TIMEZONE` (UTC), and
+  identifiers are checked against Db2's 128-byte UTF-8 limit. Policies above
+  1,000 partitions warn (`MANY_PARTITIONS`).
+- The connection user must hold `SYSADM` / `DBADM`, own the table, or hold
+  `ALTER` / `CONTROL` (creation), `CREATEIN` / `CREATETAB` on the target schema
+  (detach), and `CONTROL` / `DROPIN` (drop).
+
+## IBM Informix
+
+IBM Informix (verified in Docker on Informix 14.10) supports planning, creation
+via `ALTER FRAGMENT ON TABLE ... ADD PARTITION`, `REMAINDER` row-move guarding
+(`BEFORE <remainder>`), detach via `ALTER FRAGMENT ON TABLE ... DETACH PARTITION`,
+and `DROP` retirement (`DROP TABLE`) on `FRAGMENT BY EXPRESSION` tables. Name
+the table `owner.table`.
+
+```yaml
+policies:
+  - id: events-monthly
+    table: informix.events
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    nameTemplate: "events_p{start:yyyyMM}"
+    retention:
+      months: 24
+    expiry:
+      action: DETACH
+      mode: NORMAL
+      maxPerRun: 1
+      drop:
+        after:
+          months: 3
+```
+
+- Only `FRAGMENT BY EXPRESSION` tables with single-column half-open range
+  predicates (`col >= low AND col < high`, `col < high`, `col >= low`, plus an
+  optional `REMAINDER` fragment) on a `DATE` or `DATETIME YEAR TO ...` column
+  are supported. `FRAGMENT BY RANGE ... INTERVAL(...)` tables (managed
+  automatically by Informix), `ROUND ROBIN`, `LIST`, typed subtables (`UNDER`),
+  multi-column or non-half-open expressions are reported as `UNSUPPORTED` /
+  `UNREADABLE_BOUND`.
+- New `DATE` bounds use locale-independent `MDY(month, day, year)` literals (so
+  `DBDATE` never changes the boundary); `DATETIME` bounds match the column's
+  `DATETIME YEAR TO ...` qualifier. New fragments inherit the dbspace of the
+  last non-`REMAINDER` fragment.
+- When a `REMAINDER` fragment exists, `ADD PARTITION ... BEFORE <remainder>`
+  natively moves matching rows out of `REMAINDER` into the new fragment. The
+  plan counts rows per new range with `SELECT FIRST (maxRows + 1) 1` against
+  `sysmaster:sysdual`; when rows are present, `defaultPartition.moveRows`,
+  `maxRows` and `allowDefaultRowMove` are required (`DEFAULT_PARTITION_HAS_ROWS`
+  otherwise).
+- Creation, detach and drop run inside an Informix transaction; the connected
+  database must be transaction-logged (`is_logging = 1` in
+  `sysmaster:sysdatabases`).
+- `expiry` supports `mode: NORMAL` only (`CONCURRENTLY` and `FINALIZE` are not
+  offered) and `DROP` retirement (`LOCK TABLE ... IN EXCLUSIVE MODE` +
+  `DROP TABLE`). `ARCHIVE` is not supported because Informix has no
+  metadata-only cross-owner table rename.
+- Detached standalone tables are tracked by `systables.tabid` for `DROP`
+  retirement.
+- Informix has no server-side named advisory lock; an in-JVM cooperative lock
+  keyed by database identity and `tabid` is used. `lockTimeout` sets
+  `SET LOCK MODE TO WAIT <seconds>` (restored to `NOT WAIT` afterwards; ISAM /
+  Informix lock errors such as `-107`, `-143`, `-154` and `-244` are
+  `LOCK_TIMEOUT`), and `statementTimeout` uses the JDBC query timeout (`-213`
+  is `STATEMENT_TIMEOUT`).
+- Database identity uses `DBINFO('dbhostname')`, `DBSERVERNAME` and
+  `DBINFO('dbname')`; clock uses `DBINFO('utc_current')` (UTC epoch seconds);
+  identifiers are checked against Informix's 128-byte UTF-8 limit. Policies
+  above 1,000 partitions warn (`MANY_PARTITIONS`).
+- The connection user must be `informix` / a DBA (`sysusers.usertype = 'D'`),
+  own the table, or hold `ALTER` in `systabauth` (plus `RESOURCE` / `DBA` for
+  detach; `DROP` requires table ownership or DBA).
+
+## ClickHouse
+
+ClickHouse (`MergeTree` family, 24.8 LTS and later; verified in Docker on 24.8
+and 25.8) creates partitions automatically on `INSERT` from `PARTITION BY <expr>`,
+so pre-creating future periods (`ahead`) is not used. Partition maintenance on
+ClickHouse plans and applies retention-based **`DROP_PARTITION`** and **`MOVE`**
+(`ALTER TABLE ... MOVE PARTITION ID '...' TO TABLE ...`):
+
+```yaml
+policies:
+  - id: events-monthly
+    table: analytics.events
+    interval: MONTH
+    timeZone: UTC
+    retention:
+      months: 12
+    expiry:
+      action: MOVE
+      targetTable: analytics.events_archive
+      maxPerRun: 1
+```
+
+To apply `DROP_PARTITION` or `MOVE`, the task must explicitly allow the action:
+
+```groovy
+applyPartitionMaintenance {
+    policyFile = file('partition-policies.yaml')
+    allowedExpiryOperations = ['MOVE'] // or ['DROP_PARTITION']
+}
+```
+
+- `retention` is required on ClickHouse tables; omitting `expiry` reports
+  expired partitions without dropping or moving them. Setting `ahead`,
+  `nameTemplate`, `defaultPartition`, or `fileGroup` fails validation
+  (`INVALID_POLICY_OPTION`).
+- `expiry.mode` is optional for `DROP_PARTITION` and `MOVE`, defaulting to
+  `NORMAL`. For `DETACH` on RDBMS dialects, `expiry.mode` remains required.
+- **`MOVE` target requirements**: `targetTable` must already exist, differ from
+  the source table, have a non-zero UUID, and match the source table in engine
+  **including arguments** (e.g. `ReplacingMergeTree(ver)`), columns and
+  physical types, `PARTITION BY`, `ORDER BY`, `PRIMARY KEY`, `storage_policy`,
+  skipping indices (exact match), and projections (exact match). Target tables
+  with a column-level `TTL`, a row-deleting `TTL`, or a `GROUP BY` `TTL` are
+  rejected (`MOVE_TARGET_INCOMPATIBLE`; only `TO DISK`, `TO VOLUME`, and
+  `RECOMPRESS` TTLs are allowed).
+- **`MOVE` behavioral notes**: ClickHouse `MOVE PARTITION TO TABLE` does **not**
+  trigger target `MATERIALIZED VIEW`s and does **not** validate target
+  `CONSTRAINT`s. `max_partition_size_to_drop` does not block `MOVE`.
+- Supported engines: non-replicated `MergeTree` family tables in `Atomic`
+  databases (non-zero table UUID). `Replicated*`, `Shared*`, `Distributed`,
+  `Memory`, and `Ordinary` databases (all-zero UUID) are reported as
+  `UNSUPPORTED`.
+- Supported `PARTITION BY` expressions: `toYYYYMM(col[, tz])`,
+  `toYYYYMMDD(col[, tz])`, `toStartOfMonth(col[, tz])`,
+  `toStartOfDay(col[, tz])` (`DateTime` / `DateTime64` only), `toDate(col[, tz])`,
+  `toYear(col[, tz])`, `toStartOfYear(col[, tz])`, `toStartOfHour(col[, tz])`,
+  and bare `Date` columns. `Date32`, `Nullable(...)`, and `LowCardinality(...)`
+  columns are `UNSUPPORTED_KEY` in this version.
+- Effective time zone precedence for `DateTime` / `DateTime64` is: function
+  argument → column type → `serverTimeZone()`. It must match `policy.timeZone`.
+- Before dropping a partition, sqlapp verifies that `system.parts` `max_date` /
+  `max_time` is populated (not `1970-01-01` / epoch 0) and strictly below the
+  retention boundary. ClickHouse's `max_partition_size_to_drop` limit (default
+  50 GB) is not overridden; oversized partitions fail as `DDL_ERROR`.
+- **Late-arriving data contract**: approved plans hash only expired partitions,
+  so normal `INSERT`s into active/future periods do not invalidate an approved
+  plan. Rows inserted into an already-expired partition between `plan` and
+  `apply` are dropped with that partition; late-arriving rows inserted after a
+  drop recreate the partition automatically and are expired on a subsequent run.
+- **Locking and permissions**: ClickHouse has no server-side session advisory
+  lock, so sqlapp uses an in-JVM cooperative lock keyed by `serverUUID` and
+  table UUID (emits `IN_JVM_RUN_LOCK` `WARNING`; concurrent sqlapp processes on
+  the same table are not excluded by the database). For `DROP_PARTITION`, the
+  connection user (directly or via `enabledRoles()`) must hold table-level
+  `ALTER DELETE`, `ALTER TABLE`, `ALTER`, or `ALL` on the target table. For
+  `MOVE`, the user must hold table-level `SELECT` and `ALTER DELETE` (or `ALL`)
+  on the source table and table-level `INSERT` (or `ALL`) on the target table.
+
+## Vertica
+
+Vertica (25.1.0 and later; verified in Docker on `ratiopbc/vertica-ce:v25.1.0-0`
+with `vertica-jdbc:25.3.0-0`; older unverified Vertica versions are reported as
+`UNSUPPORTED`) creates partitions automatically on `INSERT` from
+`PARTITION BY <expr>`, so pre-creating future periods (`ahead`) is not used.
+Partition maintenance on Vertica plans and applies retention-based
+**`DROP_PARTITION`** (`SELECT DROP_PARTITIONS(..., false)`) and **`MOVE`**
+(`SELECT MOVE_PARTITIONS_TO_TABLE(..., false)`):
+
+```yaml
+policies:
+  - id: events-monthly
+    table: analytics.events
+    interval: MONTH
+    timeZone: UTC
+    retention:
+      months: 12
+    expiry:
+      action: MOVE
+      targetTable: analytics.events_archive
+      maxPerRun: 1
+```
+
+To apply `DROP_PARTITION` or `MOVE`, the task must explicitly allow the action:
+
+```groovy
+applyPartitionMaintenance {
+    policyFile = file('partition-policies.yaml')
+    allowedExpiryOperations = ['MOVE'] // or ['DROP_PARTITION']
+}
+```
+
+- `retention` is required on Vertica tables; omitting `expiry` reports expired
+  partitions without dropping or moving them. Setting `ahead`, `nameTemplate`,
+  `defaultPartition`, or `fileGroup` fails validation (`INVALID_POLICY_OPTION`).
+- `expiry.mode` is optional for `DROP_PARTITION` and `MOVE`, defaulting to
+  `NORMAL`. `force_split` is always `false`.
+- **Table requirements**: `v_catalog.tables.partition_expression` must be
+  non-blank and `partition_group_expression` must be blank (hierarchical
+  `GROUP BY` partitioning is rejected as `UNSUPPORTED_KEY`). Tables with an
+  empty `partition_key` (altered with `PARTITION BY` without `REORGANIZE`) stop
+  planning with `UNREADABLE_BOUND`.
+- **Supported `PARTITION BY` expressions** (normalized Vertica forms):
+  `date_trunc('month'|'day'|'year'|'hour', col)`,
+  `EXTRACT(YEAR FROM col)*100 + EXTRACT(MONTH FROM col)` /
+  `YEAR(col)*100 + MONTH(col)` (normalized to `date_part`, with optional `::int`
+  casts), `EXTRACT(YEAR FROM col)` / `YEAR(col)`, `col::date`, bare `DATE`
+  columns, and `TIMESTAMPTZ` wrapped in explicit `AT TIME ZONE '<zone>'` /
+  `timezone('<zone>', col)`. Bare `TIMESTAMPTZ` without an explicit time zone
+  is rejected as `UNSUPPORTED_KEY`.
+- **`MOVE` target requirements**: Vertica auto-creates a missing target table
+  even when 0 partitions move, so sqlapp requires `targetTable` to already
+  exist before planning and execution, with a valid `table_id`, matching
+  columns/types/nullability, and matching `PARTITION BY` expression. Vertica
+  itself also enforces projection sort order, segmentation, and constraint
+  compatibility at execution time (error 7119). Target identifiers containing
+  dots or double quotes can be written as SQL double-quoted identifiers (e.g.,
+  `"My.Schema"."My.Tbl""Q"`).
+- **Return-value and post-`MOVE` verification**: `DROP_PARTITIONS` and
+  `MOVE_PARTITIONS_TO_TABLE` return status strings without throwing an error
+  when nothing is dropped or moved; sqlapp inspects the returned text and
+  refuses to mark the operation applied unless `'Partition dropped'` or
+  `N >= 1` distinct partition values moved is reported. After `MOVE`, sqlapp
+  verifies that the target still has the planned `table_id` and a strictly
+  newer `ros_id` on its superprojection (and on uncertain disconnect recovery,
+  also verifies live row increase using `ros_row_count - deleted_row_count` on
+  one superprojection).
+- **Timeouts, locking, and permissions**: sqlapp captures the connection's
+  prior `LockTimeout` (`v_monitor.configuration_parameters`) and `RUNTIMECAP`
+  (`SHOW RUNTIMECAP`), sets `ALTER SESSION SET LockTimeout` (which bounds
+  `O`-lock waits in `MOVE_PARTITIONS_TO_TABLE` for both superusers and
+  non-superusers) and `SET SESSION RUNTIMECAP` (preserving a user's stricter
+  `RUNTIMECAP` ceiling if already lower), and restores the exact prior values
+  afterwards. Because Vertica has no server-side session advisory lock, sqlapp
+  uses an in-JVM cooperative lock keyed by `database_id` and `table_id` (emits
+  `IN_JVM_RUN_LOCK` `WARNING`; concurrent sqlapp processes are not excluded by
+  the database). Both `DROP_PARTITIONS` and `MOVE_PARTITIONS_TO_TABLE`
+  implicitly commit active transactions and run outside a transaction. For
+  `DROP_PARTITION`, the user (directly, via roles, or via `PUBLIC`) must hold
+  `TRUNCATE` on the source table and `USAGE` on its schema. For `MOVE`, the
+  user must hold `SELECT` and `TRUNCATE` on the source table, `INSERT` on the
+  target table, and `USAGE` on both schemas.
+- **Known limitation (single-node verification)**: Vertica partition
+  maintenance has been verified only on a single-node environment
+  (`ratiopbc/vertica-ce:v25.1.0-0`); multi-node clusters (multi-node segmented
+  or replicated superprojections) are not yet verified.
 
 ## Supported databases and limits
 
@@ -651,8 +1177,16 @@ The design is in [partition-mysql.md](../development/partition-mysql.md).
 |---|---|
 | Databases | PostgreSQL dialects 10 to 19. Checked on PostgreSQL 10.23, 11.22, 14.22 and 18.4; the detailed apply cases ran on 18.4. `CONCURRENTLY` and `FINALIZE` need PostgreSQL 14 or later. |
 | YugabyteDB | YSQL 15, checked on 2025.2.0.0 and 2026.1.2.0. An apply changes nothing unless `yb_ddl_transaction_block_enabled` is on; archive, drop and moving rows out of the default partition also need table-level locks (`enable_object_locking_for_table_locks`). `CONCURRENTLY` and `FINALIZE` are not offered. On 2025.2 a lock wait ends after about 2 seconds with `XX000` whatever `lockTimeout` is. The cluster is identified by its `universe_uuid`, checked on three nodes. YSQL 11 is not enabled. |
-| Other products built on PostgreSQL | Aurora, AlloyDB (cloud and Omni) and EDB are not enabled: they could not be checked, and AlloyDB Omni cannot be told apart from cloud AlloyDB reliably. CockroachDB is not supported. They are reported as `UNSUPPORTED`. |
+| Other products built on PostgreSQL | Aurora PostgreSQL (14–17), AlloyDB / AlloyDB Omni (15–17) and EDB Postgres Advanced Server (14–18) are enabled as **experimental**, reusing PostgreSQL native declarative partition maintenance without real-server verification (EDB-specific partition extensions are not supported). CockroachDB is not supported and is reported as `UNSUPPORTED`. |
 | MySQL | 8.0 and later, checked on 8.0, 8.4 and 9: creation, detach by exchange, archive and drop. See [MySQL](#mysql). |
+| MariaDB | 10.5 and later, checked in Docker on 10.5, 11.4 and 11.8: creation, native atomic `CONVERT PARTITION ... TO TABLE` detach on 10.7+ (10.5/10.6 uses exchange + drop with `FINALIZE`), `ALTER TABLE ... RENAME TO` archive and drop. See [MariaDB](#mariadb). |
+| SQL Server | 2016 SP1 and later (checked in Docker on 2017, 2019, 2022 and 2025): `RANGE RIGHT` creation (`NEXT USED` + `SPLIT RANGE`), detach (`SWITCH PARTITION` + `MERGE RANGE`), archive and drop. See [SQL Server](#sql-server). |
+| Oracle | 18c (12.2+ dialect model) and later (checked in Docker on 18c XE and Free 23ai/26ai): `RANGE` creation (`ADD` / `SPLIT PARTITION`), detach (`FOR EXCHANGE` + `EXCHANGE PARTITION` + `DROP PARTITION` with `FINALIZE`) and `DROP TABLE ... PURGE` retirement (no `ARCHIVE`). See [Oracle](#oracle). |
+| IBM Db2 | LUW 11.5 and 12.1 (`Db2_1150` and later): transactional `RANGE` creation (`ADD PARTITION`), native `DETACH PARTITION ... INTO ...` and `DROP TABLE` retirement (no `ARCHIVE`). See [IBM Db2](#ibm-db2). |
+| IBM Informix | Verified in Docker on Informix 14.10: transactional `FRAGMENT BY EXPRESSION` creation (`ADD PARTITION`, `BEFORE` `REMAINDER` row-move guard), native `DETACH PARTITION` and `DROP TABLE` retirement on transaction-logged databases (no `ARCHIVE`; `RANGE ... INTERVAL` tables are reported as `UNSUPPORTED`). See [IBM Informix](#ibm-informix). |
+| SAP HANA | 2.0 and later: single-column `RANGE` creation (`ADD PARTITION`), `PARTITION OTHERS` row-move guard and `retention` reporting (no `DETACH` / `ARCHIVE` / `DROP`). See [SAP HANA](#sap-hana). |
+| ClickHouse | 24.8 LTS and later (verified in Docker on 24.8 and 25.8): auto-created non-replicated `MergeTree` retention reporting, `DROP_PARTITION` (`ALTER TABLE ... DROP PARTITION ID`), and `MOVE` (`ALTER TABLE ... MOVE PARTITION ID ... TO TABLE`). See [ClickHouse](#clickhouse). |
+| Vertica | 25.1.0 and later (verified in Docker on single-node `ratiopbc/vertica-ce:v25.1.0-0`; multi-node clusters are unverified; older versions are `UNSUPPORTED`): auto-created expression-partitioned retention reporting, `DROP_PARTITION` (`DROP_PARTITIONS(..., false)`), and `MOVE` (`MOVE_PARTITIONS_TO_TABLE(..., false)`). See [Vertica](#vertica). |
 | Tables | RANGE partitioning on one `date`, `timestamp` or `timestamp with time zone` column, or on one [expression key](#expression-keys) (PostgreSQL; checked on 10.23, 11.22, 16 and 18.4, and refused by PostgreSQL 15 for the 3-argument form) |
 | Operations | Creating missing partitions of the current and coming periods, moving their rows out of the default partition when allowed (PostgreSQL 11 or later); detaching expired ordinary partitions; finishing a pending detach that sqlapp started; archiving and dropping tables that sqlapp detached |
 | Not done | Creating the partitioned table, splitting partitions, moving rows of expired periods or of no period out of a default partition, archiving or dropping tables detached by hand, restoring an archived table, detaching default, foreign or sub-partitioned partitions |

@@ -9,20 +9,16 @@ import java.util.UUID;
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Table;
-import com.sqlapp.jdbc.bulk.BulkInsertResolver;
+import com.sqlapp.jdbc.bulk.AbstractStagingBulkUpsertExecutor;
 import com.sqlapp.jdbc.bulk.BulkOption;
-import com.sqlapp.jdbc.bulk.BulkUpsertExecutionScope;
-import com.sqlapp.jdbc.bulk.BulkUpsertExecutor;
 import com.sqlapp.jdbc.bulk.BulkUpsertOption;
 import com.sqlapp.jdbc.bulk.BulkUpsertPlan;
 import com.sqlapp.util.CommonUtils;
 
 /** Oracle bulk upsert using JDBC batching, a global temp table and MERGE. */
-public class OracleBulkUpsertExecutor implements BulkUpsertExecutor {
-	private final Dialect dialect;
-
+public class OracleBulkUpsertExecutor extends AbstractStagingBulkUpsertExecutor {
 	public OracleBulkUpsertExecutor(final Dialect dialect) {
-		this.dialect = java.util.Objects.requireNonNull(dialect, "dialect");
+		super(dialect);
 	}
 
 	@Override
@@ -30,42 +26,69 @@ public class OracleBulkUpsertExecutor implements BulkUpsertExecutor {
 		return false;
 	}
 
+	/** Creating and dropping the global temporary table commits. */
 	@Override
-	public long execute(final Connection connection, final Table table, final BulkUpsertOption options)
+	protected boolean managesTransaction(final BulkUpsertOption option) {
+		return false;
+	}
+
+	@Override
+	protected boolean supportsExistingStagingTable() {
+		return true;
+	}
+
+	@Override
+	protected void verifyExistingStaging(final Connection connection, final String target, final String staging)
 			throws SQLException {
-		java.util.Objects.requireNonNull(connection, "connection");
-		java.util.Objects.requireNonNull(table, "table");
-		final BulkUpsertOption effective = options == null ? BulkUpsertOption.defaults() : options;
-		final BulkUpsertPlan plan = BulkUpsertPlan.resolve(table, effective);
-		final List<Column> keys = plan.getKeyColumns();
-		final List<Column> stagingColumns = plan.getStagingColumns();
-		final List<Column> updates = plan.getUpdateColumns();
-		final String stagingName = stagingName(effective);
-		final String targetName = dialect.getObjectFullName(table.getCatalogName(), table.getSchemaName(),
-				table.getName());
-		try (var scope = BulkUpsertExecutionScope.begin(connection, false)) {
-			try (var statement = connection.createStatement()) {
-				statement.execute(
-						"CREATE GLOBAL TEMPORARY TABLE " + quote(stagingName) + " ON COMMIT PRESERVE ROWS AS SELECT "
-								+ columnList(stagingColumns, null) + " FROM " + targetName + " WHERE 1 = 0");
+		if (tableId(connection, target) == tableId(connection, staging)) {
+			throw new SQLException("The staging table " + staging + " is the target " + target + " itself");
+		}
+	}
+
+	/** Object number of a local table, with synonyms resolved. */
+	private static long tableId(final Connection connection, final String name) throws SQLException {
+		try (var statement = connection.prepareCall("{call DBMS_UTILITY.NAME_RESOLVE(?, 0, ?, ?, ?, ?, ?, ?)}")) {
+			statement.setString(1, name);
+			for (int i = 2; i <= 5; i++) {
+				statement.registerOutParameter(i, java.sql.Types.VARCHAR);
 			}
-			scope.addCleanupSql("TRUNCATE TABLE " + quote(stagingName));
-			scope.addCleanupSql("DROP TABLE " + quote(stagingName));
-			BulkInsertResolver.resolve(dialect).execute(connection, plan.createStagingTable(stagingName),
-					stagingBulkOption(effective.getBulkOption()));
-			final long affected;
-			try (var statement = connection.createStatement()) {
-				affected = statement.executeUpdate(
-						createMergeSql(targetName, stagingName, keys, stagingColumns, updates, effective));
+			statement.registerOutParameter(6, java.sql.Types.NUMERIC);
+			statement.registerOutParameter(7, java.sql.Types.NUMERIC);
+			statement.execute();
+			// 2 is a table. A view or a remote table can show the rows of another one.
+			if (statement.getString(5) != null || statement.getInt(6) != 2) {
+				throw new SQLException(name + " must be a local table, not a view or a remote table, to import with an"
+						+ " existing staging table");
 			}
-			return affected;
+			return statement.getLong(7);
+		}
+	}
+
+	@Override
+	protected String createStagingSql(final String staging, final String target, final List<Column> columns,
+			final BulkUpsertOption option) {
+		return "CREATE GLOBAL TEMPORARY TABLE " + staging + " ON COMMIT PRESERVE ROWS AS SELECT "
+				+ columnList(columns, null) + " FROM " + target + " WHERE 1 = 0";
+	}
+
+	@Override
+	protected List<String> dropStagingSql(final String staging) {
+		return List.of("TRUNCATE TABLE " + staging, "DROP TABLE " + staging);
+	}
+
+	@Override
+	protected long apply(final Connection connection, final Table table, final String target, final String staging,
+			final BulkUpsertPlan plan) throws SQLException {
+		try (var statement = connection.createStatement()) {
+			return statement.executeUpdate(createMergeSql(target, staging, plan.getKeyColumns(),
+					plan.getStagingColumns(), plan.getUpdateColumns(), plan.getOption()));
 		}
 	}
 
 	private String createMergeSql(final String targetName, final String stagingName, final List<Column> keys,
 			final List<Column> stagingColumns, final List<Column> updates, final BulkUpsertOption options) {
 		final StringBuilder sql = new StringBuilder("MERGE INTO ").append(targetName).append(" target USING ")
-				.append(quote(stagingName)).append(" source ON (");
+				.append(stagingName).append(" source ON (");
 		appendMatch(sql, keys);
 		sql.append(')');
 		if (options.isUpdateWhenMatched() && !updates.isEmpty()) {
@@ -95,13 +118,15 @@ public class OracleBulkUpsertExecutor implements BulkUpsertExecutor {
 		}
 	}
 
-	private BulkOption stagingBulkOption(final BulkOption source) {
+	@Override
+	protected BulkOption stagingBulkOption(final BulkOption source) {
 		final BulkOption option = source == null ? BulkOption.defaults() : source;
 		return BulkOption.builder().batchSize(option.getBatchSize()).bulkCopyTimeout(option.getBulkCopyTimeout())
 				.keepIdentity(true).keepNulls(true).build();
 	}
 
-	private String stagingName(final BulkUpsertOption options) {
+	@Override
+	protected String stagingName(final BulkUpsertOption options) {
 		final String name = CommonUtils.isEmpty(options.getStagingTableName())
 				? "SQLAPP_UP_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16)
 				: options.getStagingTableName();

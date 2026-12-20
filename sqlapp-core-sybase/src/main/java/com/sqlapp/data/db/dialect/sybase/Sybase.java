@@ -241,6 +241,17 @@ public class Sybase extends Dialect {
 	}
 
 	@Override
+	public boolean supportsMerge() {
+		return true;
+	}
+
+	/** A SELECT needs no FROM clause. */
+	@Override
+	public String getSelectDummyTableName() {
+		return null;
+	}
+
+	@Override
 	public boolean supportsIdentity() {
 		return true;
 	}
@@ -371,5 +382,14 @@ public class Sybase extends Dialect {
 			name = name + suffix;
 		}
 		return getObjectFullName(name);
+	}
+
+	/**
+	 * {@code VARCHAR(n)} counts bytes; {@code NVARCHAR(n)} counts characters.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.NATIONAL_TYPES;
 	}
 }

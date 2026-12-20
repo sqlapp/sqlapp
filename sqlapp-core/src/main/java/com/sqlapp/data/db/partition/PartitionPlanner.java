@@ -114,6 +114,40 @@ public class PartitionPlanner {
 	public PartitionPlan plan(PartitionPolicy policy, Table parent, List<ExistingPartition> partitions,
 			Collection<String> otherTableNames, PartitionDdlFactory ddlFactory, IdentifierLimit identifierLimit,
 			Instant now, DefaultPartitionRows.Reader defaultRows, PartitionKey.Resolver keys) {
+		return plan(policy, parent, partitions, otherTableNames, ddlFactory, identifierLimit, now, defaultRows, keys,
+				false);
+	}
+
+	/**
+	 * Plans partition maintenance, supporting auto-partitioned tables (such as
+	 * ClickHouse MergeTree and Vertica) where partitions are created automatically
+	 * on {@code INSERT} and only retention/expiry is planned.
+	 *
+	 * @param autoPartitioned {@code true} when partitions are created automatically
+	 *                        on {@code INSERT}
+	 */
+	public PartitionPlan plan(PartitionPolicy policy, Table parent, List<ExistingPartition> partitions,
+			Collection<String> otherTableNames, PartitionDdlFactory ddlFactory, IdentifierLimit identifierLimit,
+			Instant now, DefaultPartitionRows.Reader defaultRows, PartitionKey.Resolver keys, boolean autoPartitioned) {
+		return plan(policy, parent, partitions, otherTableNames, ddlFactory, identifierLimit, now, defaultRows, keys,
+				autoPartitioned, parent.getPartitioning() == null ? null : parent.getPartitioning().getExpression());
+	}
+
+	/**
+	 * Plans partition maintenance, supporting auto-partitioned tables (such as
+	 * ClickHouse MergeTree and Vertica) where partitions are created automatically
+	 * on {@code INSERT} and only retention/expiry is planned.
+	 *
+	 * @param autoPartitioned     {@code true} when partitions are created
+	 *                            automatically on {@code INSERT}
+	 * @param partitionExpression raw partition expression supplied by
+	 *                            {@link PartitionInspector#partitionExpression(Table)},
+	 *                            or {@code null}
+	 */
+	public PartitionPlan plan(PartitionPolicy policy, Table parent, List<ExistingPartition> partitions,
+			Collection<String> otherTableNames, PartitionDdlFactory ddlFactory, IdentifierLimit identifierLimit,
+			Instant now, DefaultPartitionRows.Reader defaultRows, PartitionKey.Resolver keys, boolean autoPartitioned,
+			String partitionExpression) {
 		Objects.requireNonNull(policy, "policy");
 		Objects.requireNonNull(parent, "parent");
 		Objects.requireNonNull(now, "now");
@@ -122,13 +156,17 @@ public class PartitionPlanner {
 				.thenComparing(ExistingPartition::name));
 		LocalDateTime current = policy.interval().floor(LocalDateTime.ofInstant(now, policy.timeZone()));
 		List<PartitionPlanIssue> issues = new ArrayList<>();
-		PartitionKey key = key(policy, parent, keys, issues);
+		if (autoPartitioned && !checkAutoPartitionedPolicy(policy, issues)) {
+			return new PartitionPlan(policy, now, current, null, true, List.of(), null, List.of(), List.of(), 0, issues,
+					List.of());
+		}
+		PartitionKey key = key(policy, parent, keys, autoPartitioned, partitionExpression, issues);
 		if (key == null) {
 			return new PartitionPlan(policy, now, current, null, true, List.of(), null, List.of(), List.of(), 0, issues,
 					List.of());
 		}
 		Class<?> keyClass = key.valueClass();
-		if (!checkInterval(policy, key, now, ddlFactory, issues)) {
+		if (!checkInterval(policy, key, now, ddlFactory, autoPartitioned, issues)) {
 			return new PartitionPlan(policy, now, current, key, true, List.of(), null, List.of(), List.of(), 0, issues,
 					List.of());
 		}
@@ -188,54 +226,62 @@ public class PartitionPlanner {
 			return new PartitionPlan(policy, now, current, key, true, List.of(), null, List.of(), List.of(), 0, issues,
 					List.of());
 		}
-		int behind = 0;
-		if (upperOnly && computed == null) {
-			behind = periodsBehind(policy, keyClass, current, ranges, issues);
-			if (behind < 0) {
-				return new PartitionPlan(policy, now, current, key, true, List.of(), null, List.of(), List.of(), 0,
-						issues, List.of());
+		List<PlannedPartition> creates = List.of();
+		if (!autoPartitioned) {
+			int behind = 0;
+			if (upperOnly && computed == null) {
+				behind = periodsBehind(policy, keyClass, current, ranges, issues);
+				if (behind < 0) {
+					return new PartitionPlan(policy, now, current, key, true, List.of(), null, List.of(), List.of(), 0,
+							issues, List.of());
+				}
 			}
-		}
-		// periods and their bounds; with upper bounds only, from the highest bound
-		List<PlannedPeriod> periods = new ArrayList<>();
-		for (int i = -behind; i <= policy.ahead(); i++) {
-			LocalDateTime start = policy.interval().plus(current, i);
-			LocalDateTime end = policy.interval().plus(current, i + 1);
-			PartitionBoundValue lower = computed != null ? computed.get(i) : value(start, keyClass, policy);
-			PartitionBoundValue upper = computed != null ? computed.get(i + 1) : value(end, keyClass, policy);
-			String name = policy.partitionName(start);
-			if (lower == null || upper == null) {
-				issues.add(error(Code.LOCAL_TIME_NOT_UNIQUE, name, start,
-						"A boundary of the period from " + start + " does not exist or exists twice in "
-								+ policy.timeZone() + ": " + (lower == null ? start : end)));
-				continue;
+			// periods and their bounds; with upper bounds only, from the highest bound
+			List<PlannedPeriod> periods = new ArrayList<>();
+			for (int i = -behind; i <= policy.ahead(); i++) {
+				LocalDateTime start = policy.interval().plus(current, i);
+				LocalDateTime end = policy.interval().plus(current, i + 1);
+				PartitionBoundValue lower = computed != null ? computed.get(i) : value(start, keyClass, policy);
+				PartitionBoundValue upper = computed != null ? computed.get(i + 1) : value(end, keyClass, policy);
+				String name = policy.partitionName(start);
+				if (lower == null || upper == null) {
+					issues.add(error(Code.LOCAL_TIME_NOT_UNIQUE, name, start,
+							"A boundary of the period from " + start + " does not exist or exists twice in "
+									+ policy.timeZone() + ": " + (lower == null ? start : end)));
+					continue;
+				}
+				periods.add(new PlannedPeriod(start, name, PartitionBound.range(List.of(lower), List.of(upper), null)));
 			}
-			periods.add(new PlannedPeriod(start, name, PartitionBound.range(List.of(lower), List.of(upper), null)));
-		}
-		if (!stopped) {
-			for (PlannedPeriod period : periods) {
-				for (ExistingPartition existing : ranges) {
-					if (existing.bound().overlaps(period.bound) && !holds(existing.bound(), period.bound)) {
-						stopped = true;
-						issues.add(error(Code.OVERLAPPING_PARTITION, period.name, period.start,
-								"The period from " + period.start + " overlaps part of the partition " + existing.name()
-										+ ": " + existing.bound().expression()));
+			if (!stopped) {
+				for (PlannedPeriod period : periods) {
+					for (ExistingPartition existing : ranges) {
+						if (existing.bound().overlaps(period.bound) && !holds(existing.bound(), period.bound)) {
+							stopped = true;
+							issues.add(error(Code.OVERLAPPING_PARTITION, period.name, period.start,
+									"The period from " + period.start + " overlaps part of the partition "
+											+ existing.name() + ": " + existing.bound().expression()));
+						}
 					}
 				}
 			}
+			if (stopped) {
+				return new PartitionPlan(policy, now, current, key, true, List.of(), null, List.of(), List.of(), 0,
+						issues, List.of());
+			}
+			creates = creates(policy, parent, periods, ranges, hasDefault,
+					upperOnly && defaultPartition != null ? defaultPartition.name() : null, sorted, otherTableNames,
+					ddlFactory, identifierLimit, issues);
+			if (defaultPartition != null && defaultRows != null && !creates.isEmpty()) {
+				creates = moves(policy, parent, key, defaultPartition, creates, ddlFactory, defaultRows, issues);
+			}
+			if (upperOnly) {
+				creates = contiguous(periods, ranges, creates, issues);
+			}
 		}
-		if (stopped) {
-			return new PartitionPlan(policy, now, current, key, true, List.of(), null, List.of(), List.of(), 0, issues,
-					List.of());
-		}
-		List<PlannedPartition> creates = creates(policy, parent, periods, ranges, hasDefault,
-				upperOnly && defaultPartition != null ? defaultPartition.name() : null, sorted, otherTableNames,
-				ddlFactory, identifierLimit, issues);
-		if (defaultPartition != null && defaultRows != null && !creates.isEmpty()) {
-			creates = moves(policy, parent, key, defaultPartition, creates, ddlFactory, defaultRows, issues);
-		}
-		if (upperOnly) {
-			creates = contiguous(periods, ranges, creates, issues);
+		if (ddlFactory != null && ddlFactory.usesInJvmRunLock()) {
+			issues.add(new PartitionPlanIssue(Severity.WARNING, Code.IN_JVM_RUN_LOCK, null, null,
+					"The database has no server-side session advisory lock; sqlapp uses an in-JVM cooperative lock, "
+							+ "so concurrent sqlapp processes on the same table are not excluded by the database."));
 		}
 		PartitionBoundValue retentionBoundary = null;
 		List<PlannedPartition> expired = List.of();
@@ -319,13 +365,14 @@ public class PartitionPlanner {
 			return 0;
 		}
 		boolean upperOnly = ddlFactory != null && ddlFactory.upperBoundsOnly();
+		boolean detachLowest = ddlFactory != null && ddlFactory.detachesLowestUnbounded();
 		List<PlannedPartition> candidates = new ArrayList<>();
 		for (PlannedPartition partition : expired) {
 			if (pending.contains(PartitionMaintenance.qualified(partition.schemaName(), partition.name()))) {
 				continue;
 			}
-			// with upper bounds only, the lowest partition always holds every older value
-			if (partition.bound().lower().get(0).kind() == PartitionBoundValue.Kind.MINVALUE && !upperOnly) {
+			// with upper bounds only (MySQL), the lowest partition always holds every older value
+			if (partition.bound().lower().get(0).kind() == PartitionBoundValue.Kind.MINVALUE && !detachLowest) {
 				issues.add(new PartitionPlanIssue(Severity.WARNING, Code.EXPIRED_NOT_AUTOMATIC, partition.name(), null,
 						"The expired partition " + partition.name()
 								+ " has no lower bound (MINVALUE) and holds every older value; it is not detached automatically"));
@@ -344,35 +391,56 @@ public class PartitionPlanner {
 		}
 		candidates.sort(Comparator.comparing((PlannedPartition p) -> p.bound().upper(), PartitionBound::compareRow)
 				.thenComparing(p -> String.valueOf(p.schemaName())).thenComparing(PlannedPartition::name));
+		PartitionExpiry.Action action = expiry.action();
 		PartitionDdlFactory.DetachMode mode = expiry.detachMode();
-		PartitionOperation operation = mode == PartitionDdlFactory.DetachMode.CONCURRENTLY
-				? PartitionOperation.DETACH_CONCURRENTLY
+		PartitionOperation operation = switch (action) {
+		case DROP_PARTITION -> PartitionOperation.DROP_PARTITION;
+		case MOVE -> PartitionOperation.MOVE_PARTITION;
+		default -> mode == PartitionDdlFactory.DetachMode.CONCURRENTLY ? PartitionOperation.DETACH_CONCURRENTLY
 				: PartitionOperation.DETACH;
+		};
 		boolean supported = ddlFactory != null && ddlFactory.supportedOperations().contains(operation);
 		// a pending detach that is not finished blocks new detaches; one that is
 		// finished counts
 		int allowed = !pending.isEmpty() && finalizing == 0 ? 0 : Math.max(0, expiry.maxPerRun() - finalizing);
 		int limit = Math.min(allowed, candidates.size());
-		String precondition = upperOnly
-				? "The rows are exchanged into an empty table of the same structure, and the partition is dropped only when it is empty; checked when applied."
-				: "Foreign keys that reference the table allow the detach; the detach takes a SHARE lock on the referencing tables.";
+		String precondition = ddlFactory != null ? ddlFactory.expiryPreconditionDescription(action)
+				: (upperOnly
+						? "The rows are exchanged into an empty table of the same structure, and the partition is dropped only when it is empty; checked when applied."
+						: "Foreign keys that reference the table allow the detach; the detach takes a SHARE lock on the referencing tables.");
+		Table targetTable = null;
+		if (action == PartitionExpiry.Action.MOVE && expiry.targetTable() != null) {
+			String[] parts = PartitionExpiry.splitTargetTable(parent.getSchemaName(), expiry.targetTable());
+			targetTable = new Table(parts[1]);
+			targetTable.setSchemaName(parts[0]);
+		}
 		for (PlannedPartition candidate : candidates.subList(0, limit)) {
 			List<SqlOperation> sql = List.of();
 			if (supported) {
 				Table partition = new Table(candidate.name());
 				partition.setSchemaName(candidate.schemaName());
-				sql = ddlFactory.detachPartition(parent, partition, mode);
+				sql = switch (action) {
+				case DROP_PARTITION -> ddlFactory.dropPartition(parent, partition);
+				case MOVE -> ddlFactory.movePartition(parent, partition, targetTable);
+				default -> ddlFactory.detachPartition(parent, partition, mode);
+				};
 			}
 			result.add(new PlannedPartition(candidate.schemaName(), candidate.name(), candidate.bound(), null, sql,
 					ddlFactory == null || !ddlFactory.requiresNoTransaction(mode),
-					List.of(PartitionPrecondition.enforcedByDdl(precondition))));
+					List.of(PartitionPrecondition.enforcedByDdl(precondition)), null, action));
 		}
 		if (!supported && !result.isEmpty()) {
-			issues.add(error(Code.UNSUPPORTED_OPERATION, null, null, mode == PartitionDdlFactory.DetachMode.CONCURRENTLY
+			String message = switch (action) {
+			case DROP_PARTITION -> "The dialect cannot drop active partitions directly; the partitions are listed but cannot be applied.";
+			case MOVE -> "The dialect cannot move active partitions to another table; the partitions are listed but cannot be applied.";
+			default -> mode == PartitionDdlFactory.DetachMode.CONCURRENTLY
 					? "The database cannot detach partitions concurrently (PostgreSQL 14 or later is needed); the partitions are listed but cannot be applied."
-					: "The dialect cannot detach partitions; the partitions are listed but cannot be applied."));
+					: "The dialect cannot detach partitions; the partitions are listed but cannot be applied.";
+			};
+			issues.add(error(Code.UNSUPPORTED_OPERATION, null, null, message));
 		}
-		if (hasDefault && mode == PartitionDdlFactory.DetachMode.CONCURRENTLY && !result.isEmpty()) {
+		if (action == PartitionExpiry.Action.DETACH && hasDefault && mode == PartitionDdlFactory.DetachMode.CONCURRENTLY
+				&& !result.isEmpty()) {
 			issues.add(error(Code.CONCURRENT_DETACH_WITH_DEFAULT, null, null,
 					"The table has a default partition, so partitions cannot be detached concurrently; this version does not fall back to a normal detach."));
 		}
@@ -462,6 +530,9 @@ public class PartitionPlanner {
 				creates.stream().map(PlannedPartition::bound).toList(), limit);
 		if (ddlFactory != null && ddlFactory.upperBoundsOnly()) {
 			return splits(policy, defaultPartition, creates, counts, issues);
+		}
+		if (ddlFactory != null && ddlFactory.nativeDefaultRowMove()) {
+			return nativeDefaultMoves(policy, defaultPartition, creates, counts, issues);
 		}
 		List<PlannedPartition> result = new ArrayList<>();
 		List<Integer> moving = new ArrayList<>();
@@ -589,6 +660,51 @@ public class PartitionPlanner {
 	}
 
 	/**
+	 * Plans adding RANGE partitions when the database natively moves matching rows
+	 * out of the default partition (such as SAP HANA {@code PARTITION OTHERS}),
+	 * using per-range row counts.
+	 */
+	private static List<PlannedPartition> nativeDefaultMoves(PartitionPolicy policy, ExistingPartition defaultPartition,
+			List<PlannedPartition> creates, List<Long> counts, List<PartitionPlanIssue> issues) {
+		boolean move = policy.movesDefaultRows();
+		long maxRows = move ? policy.defaultPartition().maxRows() : 0;
+		List<PlannedPartition> result = new ArrayList<>();
+		for (int i = 0; i < creates.size(); i++) {
+			PlannedPartition create = creates.get(i);
+			long rows = counts.get(i);
+			List<PartitionPrecondition> preconditions = new ArrayList<>();
+			for (PartitionPrecondition precondition : create.preconditions()) {
+				if (!NO_DEFAULT_ROWS.equals(precondition.description())) {
+					preconditions.add(precondition);
+				}
+			}
+			if (rows == 0) {
+				preconditions.add(PartitionPrecondition.confirmed(NO_DEFAULT_ROWS));
+				result.add(new PlannedPartition(create.schemaName(), create.name(), create.bound(),
+						create.periodStart(), create.sql(), create.transactional(), preconditions));
+			} else if (!move) {
+				issues.add(error(Code.DEFAULT_PARTITION_HAS_ROWS, create.name(), create.periodStart(),
+						"The default partition " + defaultPartition.name() + " has rows of the range of the new partition "
+								+ create.name() + "; set defaultPartition.moveRows in the policy to move them"));
+			} else if (rows > maxRows) {
+				issues.add(error(Code.DEFAULT_ROWS_OVER_LIMIT, create.name(), create.periodStart(),
+						"The default partition " + defaultPartition.name() + " has more than " + maxRows
+								+ " rows of the range of the new partition " + create.name()
+								+ " (defaultPartition.maxRows)"));
+			} else {
+				preconditions.add(PartitionPrecondition.confirmed("The default partition " + defaultPartition.name()
+						+ " has " + rows + " rows of the range of " + create.name() + ", at most " + maxRows
+						+ "; adding the partition moves them."));
+				result.add(new PlannedPartition(create.schemaName(), create.name(), create.bound(),
+						create.periodStart(), create.sql(), create.transactional(), preconditions,
+						new DefaultRowMove(defaultPartition.schemaName(), defaultPartition.name(), 0, rows, maxRows,
+								List.of(), null)));
+			}
+		}
+		return result;
+	}
+
+	/**
 	 * With upper bounds only, a partition takes everything down to the bound
 	 * before it, so a partition is created only when every period below it is held
 	 * or created too.
@@ -709,7 +825,8 @@ public class PartitionPlanner {
 				partition.setSchemaName(schemaName);
 				try {
 					sql = unbounded != null
-							? ddlFactory.splitUnboundedPartition(parent, partition, period.bound, unbounded)
+							? ddlFactory.splitUnboundedPartition(parent, partition, period.bound, unbounded,
+									policy.fileGroup())
 							: ddlFactory.createPartition(parent, partition, period.bound);
 				} catch (IllegalArgumentException e) {
 					issues.add(error(Code.UNSUPPORTED_OPERATION, period.name, period.start, e.getMessage()));
@@ -771,8 +888,38 @@ public class PartitionPlanner {
 	 *
 	 * @return false when the table is stopped
 	 */
+	private static boolean checkAutoPartitionedPolicy(PartitionPolicy policy, List<PartitionPlanIssue> issues) {
+		int before = issues.size();
+		if (policy.retention() == null) {
+			issues.add(error(Code.INVALID_POLICY_OPTION, null, null,
+					"An auto-partitioned table requires retention; pre-creation does not apply"));
+		}
+		if (policy.aheadExplicit()) {
+			issues.add(error(Code.INVALID_POLICY_OPTION, null, null,
+					"ahead does not apply to an auto-partitioned table"));
+		}
+		if (policy.nameTemplateExplicit()) {
+			issues.add(error(Code.INVALID_POLICY_OPTION, null, null,
+					"nameTemplate does not apply to an auto-partitioned table"));
+		}
+		if (policy.defaultPartition() != null) {
+			issues.add(error(Code.INVALID_POLICY_OPTION, null, null,
+					"defaultPartition does not apply to an auto-partitioned table"));
+		}
+		if (policy.fileGroup() != null) {
+			issues.add(error(Code.INVALID_POLICY_OPTION, null, null,
+					"fileGroup does not apply to an auto-partitioned table"));
+		}
+		return issues.size() == before;
+	}
+
 	private static boolean checkInterval(PartitionPolicy policy, PartitionKey key, Instant now,
-			PartitionDdlFactory ddlFactory, List<PartitionPlanIssue> issues) {
+			PartitionDdlFactory ddlFactory, boolean autoPartitioned, List<PartitionPlanIssue> issues) {
+		if (ddlFactory != null && !ddlFactory.supportedIntervalUnits().contains(policy.interval().unit())) {
+			issues.add(error(Code.UNSUPPORTED_OPERATION, null, null,
+					"The dialect does not support " + policy.interval().unit() + " partition intervals"));
+			return false;
+		}
 		if (policy.interval().unit() == PartitionInterval.Unit.HOUR) {
 			if (key.valueClass() == LocalDate.class) {
 				issues.add(error(Code.UNSUPPORTED_KEY, null, null,
@@ -788,17 +935,20 @@ public class PartitionPlanner {
 				return false;
 			}
 		}
-		long kept = policy.keptPeriods();
+		long kept = autoPartitioned ? 1L + (policy.retention() == null ? 0 : policy.retention()) : policy.keptPeriods();
 		if (policy.maxPartitions() != null && kept > policy.maxPartitions()) {
 			issues.add(error(Code.MANY_PARTITIONS, null, null, "The policy keeps " + kept
-					+ " periods (ahead + 1 plus the retention), more than maxPartitions " + policy.maxPartitions()));
+					+ " periods, more than maxPartitions " + policy.maxPartitions()));
 			return false;
 		}
 		Integer warning = ddlFactory == null ? null : ddlFactory.manyPartitionsWarning();
 		if (policy.maxPartitions() == null && warning != null && kept > warning) {
 			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.WARNING, Code.MANY_PARTITIONS, null, null,
-					"The policy keeps " + kept + " periods (ahead + 1 plus the retention); with more than " + warning
+					"The policy keeps " + kept + " periods; with more than " + warning
 							+ " partitions of one table the database may plan queries slowly"));
+		}
+		if (autoPartitioned) {
+			return true;
 		}
 		LocalDateTime start = policy.interval().floor(LocalDateTime.ofInstant(now, policy.timeZone()));
 		long from = policy.retention() == null ? 0 : -policy.retention();
@@ -828,10 +978,14 @@ public class PartitionPlanner {
 	 * @return the key, or {@code null} with an error
 	 */
 	private static PartitionKey key(PartitionPolicy policy, Table parent, PartitionKey.Resolver keys,
-			List<PartitionPlanIssue> issues) {
+			boolean autoPartitioned, String partitionExpression, List<PartitionPlanIssue> issues) {
+		if (autoPartitioned) {
+			return expressionKey(policy, parent, partitionExpression, keys, issues);
+		}
 		Partitioning partitioning = parent.getPartitioning();
-		if (partitioning == null || partitioning.getPartitioningType() != PartitioningType.Range
-				&& partitioning.getPartitioningType() != PartitioningType.RangeColumns) {
+		if (partitioning == null || (partitioning.getPartitioningType() != PartitioningType.Range
+				&& partitioning.getPartitioningType() != PartitioningType.RangeColumns
+				&& partitioning.getPartitionSchemeName() == null)) {
 			issues.add(error(Code.NOT_RANGE_PARTITIONED, null, null, "Not partitioned by RANGE: " + parent.getName()));
 			return null;
 		}

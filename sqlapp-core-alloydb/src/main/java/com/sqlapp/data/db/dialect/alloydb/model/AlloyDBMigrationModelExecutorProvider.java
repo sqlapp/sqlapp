@@ -8,11 +8,18 @@ import com.sqlapp.data.db.dialect.alloydb.AlloyDB17;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutor;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
 
-/** Dedicated provider; ordinary PostgreSQL and Aurora retain their own identity. */
+/**
+ * Dedicated provider; ordinary PostgreSQL and Aurora retain their own identity.
+ */
 public class AlloyDBMigrationModelExecutorProvider implements MigrationModelExecutorProvider {
-	@Override public boolean supports(Dialect dialect) {
+	@Override
+	public boolean supports(Dialect dialect) {
 		return (dialect instanceof AlloyDB15 || dialect instanceof AlloyDB16 || dialect instanceof AlloyDB17)
 				&& "AlloyDB".equalsIgnoreCase(dialect.getProductName());
 	}
-	@Override public MigrationModelExecutor create(Dialect dialect) { return new AlloyDBMigrationModelExecutor(dialect); }
+
+	@Override
+	public MigrationModelExecutor create(Dialect dialect) {
+		return new AlloyDBMigrationModelExecutor(dialect);
+	}
 }

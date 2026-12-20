@@ -42,6 +42,9 @@ public class HiRDBUserGrantFactory extends SimpleSqlFactory<UserPrivilege, Abstr
 	public List<SqlOperation> createSql(UserPrivilege value) {
 		if (value.getGranteeName() == null || value.getGranteeName().isBlank())
 			throw new IllegalArgumentException("HiRDB user privilege requires a grantee");
+		if ("AUDIT".equals(value.getPrivilege()))
+			throw new UnsupportedOperationException(
+					"HiRDB auditor registration is an administrator operation; GRANT AUDIT only changes the current auditor password, not a grantee right");
 		if (value.getPrivilege() == null || !Set.of("DBA", "SCHEMA", "CONNECT").contains(value.getPrivilege())
 				|| value.isAdmin() || value.isGrantable()
 				|| value.getState() != null && value.getState() != PrivilegeState.Grant)

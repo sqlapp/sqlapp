@@ -101,12 +101,14 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 				"Use explicit HiRDB maintenance planning for RANGE, FIX HASH or matrix partition changes");
 	}
 
-	private record NativeColumnChanges(String recovery, boolean recoveryChange, boolean defaultChange) {
+	private record NativeColumnChanges(String recovery, boolean recoveryChange, boolean defaultChange, String update,
+			boolean updateChange) {
 	}
 
 	private NativeColumnChanges validateNativeColumnChanges(Column oldColumn, Column column) {
 		var before = new java.util.HashMap<>(oldColumn.getSpecifics());
 		var after = new java.util.HashMap<>(column.getSpecifics());
+		String oldUpdate = before.remove("hirdb.UPDATABLE"), update = after.remove("hirdb.UPDATABLE");
 		String oldRecovery = before.remove("hirdb.RECOVERY_TYPE"), recovery = after.remove("hirdb.RECOVERY_TYPE"),
 				oldDefault = before.remove("hirdb.DEFAULT_COLUMN"),
 				nativeDefault = after.remove("hirdb.DEFAULT_COLUMN");
@@ -123,7 +125,11 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 						|| !java.util.Objects.equals(oldColumn.getDefaultValue(), column.getDefaultValue())))
 			throw new UnsupportedOperationException(
 					"HiRDB ALTER WITH DEFAULT only enables a native default without a DEFAULT clause");
-		return new NativeColumnChanges(recovery, recoveryChange, nativeDefaultChange);
+		boolean updateChange = !java.util.Objects.equals(oldUpdate, update);
+		if (updateChange && (update == null || !Set.of("U", "N").contains(update)))
+			throw new UnsupportedOperationException(
+					"HiRDB ALTER can set UPDATE/UPDATE ONLY FROM NULL but cannot remove it");
+		return new NativeColumnChanges(recovery, recoveryChange, nativeDefaultChange, update, updateChange);
 	}
 
 	@Override
@@ -159,6 +165,7 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 		if (column.isNotNull())
 			b._add(" NOT NULL");
 		HiRDBColumnSupport.addDefault(column, b);
+		HiRDBColumnSupport.addAttributes(column, b);
 		add(result, createOperation(b.toString(), SqlType.ALTER, null, column));
 	}
 
@@ -175,14 +182,29 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 			DbObjectDifference diff, List<SqlOperation> result) {
 		var changed = diff.toDifference().getChangedProperties(getDialect());
 		for (String property : changed.keySet())
-			if (!Set.of("name", "remarks", "length", "defaultValue", "arrayDimensionUpperBound", "specifics",
-					"hirdb.RECOVERY_TYPE", "hirdb.DEFAULT_COLUMN").contains(property))
+			if (!Set.of("name", "remarks", "length", "dataTypeName", "defaultValue", "arrayDimensionUpperBound",
+					"specifics", "hirdb.RECOVERY_TYPE", "hirdb.DEFAULT_COLUMN", "hirdb.UPDATABLE").contains(property))
 				throw new UnsupportedOperationException("HiRDB column change is not implemented: " + property);
+		boolean characterConversion = changed.containsKey("dataTypeName");
+		if (characterConversion) {
+			String oldName = oldColumn.getDataTypeName(), nextName = column.getDataTypeName();
+			boolean fixed = column.getDataType() == com.sqlapp.data.db.datatype.DataType.CHAR
+					&& (oldName == null || "CHAR".equals(oldName) || "CHARACTER".equals(oldName))
+					&& "MCHAR".equals(nextName);
+			boolean variable = column.getDataType() == com.sqlapp.data.db.datatype.DataType.VARCHAR
+					&& (oldName == null || "VARCHAR".equals(oldName)) && "MVARCHAR".equals(nextName);
+			if ((!fixed && !variable) || oldColumn.getCharacterSet() != null || column.getCharacterSet() != null
+					|| "R".equals(oldColumn.getSpecifics().get("hirdb.RESERVED_COLUMN"))
+					|| fixed && !java.util.Objects.equals(oldColumn.getLength(), column.getLength()))
+				throw new UnsupportedOperationException(
+						"Native type conversion only supports CHAR to same-length MCHAR or VARCHAR to nonshrinking MVARCHAR without CHARACTER SET/reserved storage");
+		}
 		var nativeChanges = validateNativeColumnChanges(oldColumn, column);
 		String recovery = nativeChanges.recovery();
 		boolean recoveryChange = nativeChanges.recoveryChange(), nativeDefaultChange = nativeChanges.defaultChange();
 		if (!changed.containsKey("length") && !changed.containsKey("defaultValue")
-				&& !changed.containsKey("arrayDimensionUpperBound") && !recoveryChange && !nativeDefaultChange)
+				&& !changed.containsKey("arrayDimensionUpperBound") && !recoveryChange && !nativeDefaultChange
+				&& !nativeChanges.updateChange() && !characterConversion)
 			return;
 		HiRDBSqlSupport.validateColumn(column);
 		if (changed.containsKey("arrayDimensionUpperBound")
@@ -193,7 +215,7 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 		var b = createSqlBuilder();
 		b._add("ALTER TABLE ").name(target, getOptions().isDecorateSchemaName())._add(" CHANGE ")
 				.name(column.getName());
-		if (changed.containsKey("length")) {
+		if (changed.containsKey("length") || characterConversion) {
 			var type = column.getDataType();
 			if (!Set.of(com.sqlapp.data.db.datatype.DataType.VARCHAR, com.sqlapp.data.db.datatype.DataType.NVARCHAR,
 					com.sqlapp.data.db.datatype.DataType.CHAR, com.sqlapp.data.db.datatype.DataType.VARBINARY,
@@ -222,6 +244,8 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 			else
 				b._add(" SET DEFAULT ")._add(column.getDefaultValue());
 		}
+		if (nativeChanges.updateChange())
+			b._add("N".equals(nativeChanges.update()) ? " UPDATE ONLY FROM NULL" : " UPDATE");
 		add(result, createOperation(b.toString(), SqlType.ALTER, oldColumn, column));
 	}
 

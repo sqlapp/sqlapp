@@ -1,5 +1,6 @@
 package com.sqlapp.data.db.partition;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
@@ -33,6 +34,13 @@ public interface PartitionDdlFactory {
 	Set<PartitionOperation> supportedOperations();
 
 	/**
+	 * @return the partition interval units supported on this dialect version
+	 */
+	default Set<PartitionInterval.Unit> supportedIntervalUnits() {
+		return EnumSet.allOf(PartitionInterval.Unit.class);
+	}
+
+	/**
 	 * Creates the SQL that adds an empty partition. Indexes and constraints of the
 	 * parent are left to the database.
 	 *
@@ -57,6 +65,53 @@ public interface PartitionDdlFactory {
 	 * @throws IllegalArgumentException when the mode is not supported
 	 */
 	List<SqlOperation> detachPartition(Table parent, Table partition, DetachMode mode);
+
+	/**
+	 * Creates the SQL that drops an active expired partition directly.
+	 *
+	 * @param parent    partitioned table
+	 * @param partition partition to drop ({@code partition.getName()} is the
+	 *                  partition identifier/key)
+	 * @return the SQL
+	 * @throws IllegalArgumentException when direct partition drop is not supported
+	 */
+	default List<SqlOperation> dropPartition(Table parent, Table partition) {
+		throw new IllegalArgumentException("Dropping an active partition directly is not supported");
+	}
+
+	/**
+	 * Creates the SQL that moves an active expired partition directly into an
+	 * existing archive table.
+	 *
+	 * @param parent      partitioned table
+	 * @param partition   partition to move
+	 * @param targetTable existing archive table
+	 * @return the SQL
+	 * @throws IllegalArgumentException when moving an active partition is not
+	 *                                  supported
+	 */
+	default List<SqlOperation> movePartition(Table parent, Table partition, Table targetTable) {
+		throw new IllegalArgumentException("Moving an active partition to another table is not supported");
+	}
+
+	/**
+	 * @return {@code true} when this dialect uses an in-JVM cooperative run lock
+	 *         rather than a database-side advisory lock
+	 */
+	default boolean usesInJvmRunLock() {
+		return false;
+	}
+
+	/**
+	 * @return {@code true} when created partitions carry the planned name in the
+	 *         database catalog; {@code false} when the database assigns its own
+	 *         identifier (for example SAP HANA numeric partition IDs or SQL Server
+	 *         boundary-indexed partitions) so post-commit verification must match
+	 *         by bound rather than by planned name
+	 */
+	default boolean namesCreatedPartitions() {
+		return true;
+	}
 
 	/**
 	 * Creates the SQL that moves a table, a partition detached earlier, to another
@@ -133,6 +188,62 @@ public interface PartitionDdlFactory {
 	}
 
 	/**
+	 * Whether a database with {@link #upperBoundsOnly()} detaches its lowest
+	 * partition (whose lower bound is {@code MINVALUE}), as MySQL does. SQL Server
+	 * {@code RANGE RIGHT} keeps partition 1 ({@code < lowest boundary}) and detaches
+	 * from the lowest boundary up (partition 2 onward).
+	 *
+	 * @return {@code true} to allow detaching a {@code MINVALUE} partition
+	 */
+	default boolean detachesLowestUnbounded() {
+		return upperBoundsOnly();
+	}
+
+	/**
+	 * Whether a split of the unbounded partition only moves rows matching each new
+	 * boundary (SQL Server {@code RANGE RIGHT} {@code SPLIT RANGE}), so rows are
+	 * counted per bound via {@link #countRows} instead of counting the entire
+	 * unbounded partition via {@link #countUnboundedRows}.
+	 *
+	 * @return {@code true} to count per bound
+	 */
+	default boolean countsSplitRowsByBound() {
+		return false;
+	}
+
+	/**
+	 * Whether adding a RANGE partition natively moves matching rows out of a
+	 * default partition (such as SAP HANA {@code ALTER TABLE ... ADD PARTITION}
+	 * with {@code PARTITION OTHERS}), so rows are counted per bound on the parent
+	 * table via {@link #countRows} and moving them uses {@link #createPartition}
+	 * directly rather than a multi-step {@link #moveDefaultRows} sequence.
+	 *
+	 * @return {@code true} when partition creation natively moves rows from the
+	 *         default partition
+	 */
+	default boolean nativeDefaultRowMove() {
+		return false;
+	}
+
+	/**
+	 * Creates the SQL that makes a new partition out of the partition up to
+	 * {@code MAXVALUE}, for a database with {@link #upperBoundsOnly()}. The rows of
+	 * the unbounded partition are moved by the database.
+	 *
+	 * @param parent      partitioned table, with its partitioning
+	 * @param partition   the new partition: its name is used
+	 * @param bound       bound of the new partition, with typed values
+	 * @param unbounded   name of the partition up to {@code MAXVALUE}
+	 * @param fileGroup   optional filegroup override from the policy, or {@code null}
+	 * @return the SQL
+	 * @throws IllegalArgumentException when the operation is not supported
+	 */
+	default List<SqlOperation> splitUnboundedPartition(Table parent, Table partition, PartitionBound bound,
+			String unbounded, String fileGroup) {
+		return splitUnboundedPartition(parent, partition, bound, unbounded);
+	}
+
+	/**
 	 * Creates the SQL that makes a new partition out of the partition up to
 	 * {@code MAXVALUE}, for a database with {@link #upperBoundsOnly()}. The rows of
 	 * the unbounded partition are moved by the database.
@@ -186,6 +297,29 @@ public interface PartitionDdlFactory {
 	 */
 	default boolean finishesPendingDetaches() {
 		return supportedOperations().contains(PartitionOperation.DETACH_CONCURRENTLY);
+	}
+
+	/**
+	 * @param action expiry action
+	 * @return human-readable precondition description for a planned expiry
+	 */
+	default String expiryPreconditionDescription(PartitionExpiry.Action action) {
+		if (action == PartitionExpiry.Action.DROP_PARTITION) {
+			return "The partition is dropped directly and permanently; actual data range is verified below the retention boundary before execution.";
+		}
+		if (action == PartitionExpiry.Action.MOVE) {
+			return "The partition is moved directly into the target archive table; structural compatibility is checked before execution.";
+		}
+		return detachPreconditionDescription();
+	}
+
+	/**
+	 * @return human-readable precondition description for a planned detach
+	 */
+	default String detachPreconditionDescription() {
+		return upperBoundsOnly()
+				? "The rows are exchanged into an empty table of the same structure, and the partition is dropped only when it is empty; checked when applied."
+				: "Foreign keys that reference the table allow the detach; the detach takes a SHARE lock on the referencing tables.";
 	}
 
 	/** Detach mode. */

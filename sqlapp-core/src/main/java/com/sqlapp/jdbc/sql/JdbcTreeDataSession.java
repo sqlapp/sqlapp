@@ -134,6 +134,22 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		this.afterRootBatchHandler = afterRootBatchHandler;
 	}
 
+	private SQLConsumer<List<Row>> afterTreeBatchHandler = rows -> {
+	};
+
+	/**
+	 * Runs after a root batch and all its descendant rows were executed, before
+	 * the batch commits (when periodic commits apply) and before its rows are
+	 * released. Generated keys are assigned to the rows at this point. A failure
+	 * fails the execution.
+	 *
+	 * @param afterTreeBatchHandler receives the root rows of the batch
+	 */
+	public void setAfterTreeBatchHandler(SQLConsumer<List<Row>> afterTreeBatchHandler) {
+		this.afterTreeBatchHandler = java.util.Objects.requireNonNull(afterTreeBatchHandler,
+				"afterTreeBatchHandler");
+	}
+
 	public void setBeforeCommitEveryRootBatchesHandler(BiConsumer<Long, Row> beforeCommitEveryRootBatchesHandler) {
 		this.beforeCommitEveryRootBatchesHandler = beforeCommitEveryRootBatchesHandler;
 	}
@@ -190,17 +206,20 @@ public class JdbcTreeDataSession implements AutoCloseable {
 
 	public JdbcTreeDataSession(Connection connection, List<Table> tables,
 			Predicate<ForeignKeyConstraint> foreignKeyPredicate) {
+		this(connection, tables, foreignKeyPredicate, DialectResolver.getInstance().getDialect(connection));
+	}
+
+	/** Uses the given dialect instead of resolving one from the connection. */
+	public JdbcTreeDataSession(Connection connection, List<Table> tables,
+			Predicate<ForeignKeyConstraint> foreignKeyPredicate, Dialect dialect) {
 		this.connection = connection;
-		this.tableRelationTreeHolder = new TableRelationTreeHolder(tables, foreignKeyPredicate);
-		this.dialect = DialectResolver.getInstance().getDialect(connection);
+		this.dialect = java.util.Objects.requireNonNull(dialect, "dialect");
+		this.tableRelationTreeHolder = new TableRelationTreeHolder(tables, foreignKeyPredicate, dialect);
 		this.sqlFactoryRegistry = dialect.createSqlFactoryRegistry();
 	}
 
 	public JdbcTreeDataSession(Connection connection, Table... tables) {
-		this.connection = connection;
-		this.tableRelationTreeHolder = new TableRelationTreeHolder(tables);
-		this.dialect = DialectResolver.getInstance().getDialect(connection);
-		this.sqlFactoryRegistry = dialect.createSqlFactoryRegistry();
+		this(connection, List.of(tables));
 	}
 
 	public void setNewRowInitializer(Consumer<Row> newRowInitializer) {
@@ -321,7 +340,7 @@ public class JdbcTreeDataSession implements AutoCloseable {
 					? ResultSetHoldability.HOLD_CURSORS_OVER_COMMIT
 					: ResultSetHoldability.CLOSE_CURSORS_AT_COMMIT;
 			final PreparedStatement statement = sqlParameters.createStatementForQuery(connection,
-					ResultSetType.TYPE_FORWARD_ONLY, ResultSetConcurrency.CONCUR_READ_ONLY, holdability);
+					dialect.getTreeRootResultSetType(), ResultSetConcurrency.CONCUR_READ_ONLY, holdability);
 			statement.setFetchSize(this.getRootBatchSize());
 			tableRelation.setSelectStatement(statement);
 			preparedStatementBeforeExecuteHandler.accept(statement);
@@ -336,10 +355,8 @@ public class JdbcTreeDataSession implements AutoCloseable {
 				if (tabRelation.isRoot() || !tabRelation.isSelectRegistered()) {
 					continue;
 				}
-				final TableRelation parentTableRelation = tabRelation.getParentTableRelation();
 				final List<Row> rows = loadRowDataByRoot(tabRelation);
-				final Set<Integer> rowNums = CorrelationStrategy.getRowNoSet(rows);
-				setParentRow(tabRelation, rows, rowNums, parentTableRelation.getRows());
+				tabRelation.linkParentRows(rows);
 				// A custom query may also return rows belonging to other root batches.
 				rows.removeIf(row -> row.getParentRow() == null);
 				tabRelation.setLoadedRows(rows);
@@ -492,21 +509,6 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		return tableRelation.get();
 	}
 
-	private void setParentRow(final TableRelation tableRelation, final List<Row> rows, final Set<Integer> rowNums,
-			final List<Row> parentRows) {
-		for (Row parentRow : parentRows) {
-			Set<Integer> matchNums = CommonUtils.set();
-			for (Integer i : rowNums) {
-				Row row = rows.get(i);
-				if (tableRelation.matchParentKey(row, parentRow)) {
-					row.setParentRow(parentRow);
-					matchNums.add(i);
-				}
-			}
-			rowNums.removeAll(matchNums);
-		}
-	}
-
 	public Row newRow(Table table) throws SQLException {
 		requireExecuting();
 		final TableRelation tableRelation = tableRelationTreeHolder.getTableRelation(table);
@@ -526,7 +528,67 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		}
 	}
 
+	private Function<Table, Column> versionColumn = table -> null;
+
+	/**
+	 * Enables optimistic locking for the tables that have a version column. An
+	 * UPDATE or DELETE of a row then matches the primary key and the version that
+	 * the row holds, and an UPDATE increments the version. When such a statement
+	 * matches no row, the execution fails with {@link OptimisticLockException}; it
+	 * also fails when the driver does not report the count. The version in the row
+	 * is not changed. Rows marked with {@link Row#merge()} are not supported for
+	 * these tables. Set this before execution.
+	 *
+	 * @param versionColumn returns the integer version column of a table, or null
+	 */
+	public void setVersionColumn(final Function<Table, Column> versionColumn) {
+		this.versionColumn = java.util.Objects.requireNonNull(versionColumn, "versionColumn");
+	}
+
+	private boolean isVersionChecked(final Table table, final SqlType sqlType) {
+		return (sqlType == SqlType.UPDATE || sqlType == SqlType.DELETE) && versionColumn.apply(table) != null;
+	}
+
 	private void initialize(final TableRelation tableRelation, final SqlType sqlType) {
+		if (!isVersionChecked(tableRelation.getTable(), sqlType)) {
+			createStatementHolders(tableRelation, sqlType);
+			return;
+		}
+		// Only these statements check the version; an INSERT writes the row's value.
+		final String name = versionColumn.apply(tableRelation.getTable()).getName();
+		final TableOptions options = getTableOptions();
+		final var lockColumn = options.getOptimisticLockColumn();
+		final boolean strict = options.isStrictOptimisticLock();
+		options.setOptimisticLockColumn((Column column) -> name.equals(column.getName()));
+		options.setStrictOptimisticLock(true);
+		try {
+			createStatementHolders(tableRelation, sqlType);
+		} finally {
+			options.setOptimisticLockColumn(lockColumn);
+			options.setStrictOptimisticLock(strict);
+		}
+	}
+
+	private static void checkVersions(final Table table, final SqlType sqlType, final List<Row> rows,
+			final int[] counts) throws SQLException {
+		final List<Row> conflicts = CommonUtils.list();
+		for (int i = 0; i < rows.size(); i++) {
+			if (i >= counts.length || counts[i] < 0) {
+				throw new SQLException("The driver did not report how many rows an optimistic-lock " + sqlType + " of "
+						+ table.getName() + " affected, so a conflict cannot be detected");
+			}
+			if (counts[i] == 0) {
+				conflicts.add(rows.get(i));
+			}
+		}
+		if (!conflicts.isEmpty()) {
+			throw new OptimisticLockException("Optimistic lock conflict: " + sqlType + " of " + table.getName()
+					+ " did not match " + conflicts.size() + " of " + rows.size()
+					+ " row(s); another transaction changed or deleted them", conflicts);
+		}
+	}
+
+	private void createStatementHolders(final TableRelation tableRelation, final SqlType sqlType) {
 		StatementHolder statementHolder = tableRelation.getStatementHolder(sqlType);
 		if (statementHolder == null) {
 			List<SqlNode> sqlNodes = sqlFactoryRegistry.createSqlNodes(tableRelation.getTable(), sqlType);
@@ -611,6 +673,7 @@ public class JdbcTreeDataSession implements AutoCloseable {
 			handleAsBatch(childTableRelation, false, modes);// 再帰的に子供をBATCH UPDATE
 		}
 		if (root) {
+			afterTreeBatchHandler.accept(tableRelation.getRows());
 			Row row = CommonUtils.last(tableRelation.getRows());
 			executionTracker.completedBatches++;
 			boolean checkpointed = false;
@@ -665,7 +728,7 @@ public class JdbcTreeDataSession implements AutoCloseable {
 	}
 
 	private void clearRows(final TableRelation tableRelation) {
-		tableRelation.getRows().clear();
+		tableRelation.clearRows();
 		for (TableRelation child : tableRelation.getChildren()) {
 			clearRows(child);
 		}
@@ -1055,7 +1118,9 @@ public class JdbcTreeDataSession implements AutoCloseable {
 					sqlType.getColumnSelectionStrategy(tableRelation.getTable(), this.getTableOptions()));
 			final boolean insertReturning = !identitySequencePreallocated && generatedIdentityRequired
 					&& dialect.supportsInsertReturningResultSet();
-			final boolean insertRows = insertReturning || identitySequencePreallocated;
+			// The single-row INSERT omits identity columns, so it fits only other columns.
+			final boolean insertRows = insertReturning || identitySequencePreallocated
+					&& (identityColumn != null || dialect.supportsInsertRowsParameters());
 			final SqlType statementSqlType = insertRows ? SqlType.INSERT_ROWS : sqlType;
 			StatementHolder holder = tableRelation.getStatementHolder(statementSqlType);
 			if (holder == null) {
@@ -1083,14 +1148,15 @@ public class JdbcTreeDataSession implements AutoCloseable {
 				return result;
 			}
 			final int rowSize = 1;
+			// The key depends on all rows of the batch, which do not change while binding.
+			final String statementCacheKey = sqlSignature.getStatementCacheKey();
 			PreparedStatement statement = null;
 			for (Row obj : rows) {
-				if (holder.getStatement(sqlSignature, rowSize, obj) == null) {
+				statement = holder.getStatement(statementCacheKey, rowSize, obj);
+				if (statement == null) {
 					statement = holder.createStatement(connection, sqlSignature, rowSize, obj,
 							generatedIdentityRequired && !captureGeneratedKeys, dialect);
 					statement.setFetchSize(fetchSize);
-				} else {
-					statement = holder.getStatement(sqlSignature, rowSize, obj);
 				}
 				statement.addBatch();
 			}
@@ -1108,6 +1174,9 @@ public class JdbcTreeDataSession implements AutoCloseable {
 			executionTracker.record(table, sqlType, result, rows.size());
 			if (Arrays.stream(result).anyMatch(count -> count == java.sql.Statement.EXECUTE_FAILED)) {
 				throw new SQLException("JDBC reported a failed batch entry for table " + table.getName());
+			}
+			if (isVersionChecked(table, sqlType)) {
+				checkVersions(table, sqlType, rows, result);
 			}
 			final List<GeneratedKeyInfo> keys;
 			final List<Object> capturedKeys;
@@ -1179,8 +1248,16 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		if (!hasNull) {
 			return false;
 		}
-		final SequenceGenerator generator = identitySequenceGenerators.computeIfAbsent(identityColumn,
-				column -> new SequenceGenerator(connection, dialect, column.getSequence()));
+		final SequenceGenerator generator = identitySequenceGenerators.computeIfAbsent(identityColumn, column -> {
+			com.sqlapp.data.schemas.Sequence sequence = column.getSequence();
+			if (sequence == null) {
+				sequence = new com.sqlapp.data.schemas.Sequence(column.getSequenceName());
+				if (column.getTable() != null) {
+					sequence.setSchemaName(column.getTable().getSchemaName());
+				}
+			}
+			return new SequenceGenerator(connection, dialect, sequence);
+		});
 		final List<Object> values = generator.get(rows.size());
 		if (values.size() != rows.size()) {
 			throw new SQLException("The identity sequence returned " + values.size() + " values for " + rows.size()
@@ -1308,6 +1385,10 @@ public class JdbcTreeDataSession implements AutoCloseable {
 	}
 
 	private void handleMerge(final TableRelation tableRelation, List<Row> rows) throws SQLException {
+		if (!rows.isEmpty() && versionColumn.apply(tableRelation.getTable()) != null) {
+			throw new SQLException("Rows of " + tableRelation.getTable().getName()
+					+ " cannot be merged: the table has a version column for optimistic locking");
+		}
 		int[] ret = handleStatement(tableRelation, rows, SqlType.UPDATE);
 		List<Row> targetRows = CommonUtils.list();
 		for (int i = 0; i < ret.length; i++) {
@@ -1461,11 +1542,39 @@ public class JdbcTreeDataSession implements AutoCloseable {
 					preparedStatementBeforeExecuteHandler.accept(statement);
 					try (ResultSet resultSet = statement.executeQuery()) {
 						final ResultSetMetaData metaData = resultSet.getMetaData();
-						final Set<String> resultSetColumnNames = DbUtils.getColumnNames(metaData);
+						final int columnCount = metaData.getColumnCount();
+						final Column[] resolvedColumns = new Column[columnCount];
+						final Set<Column> seen = CommonUtils.set();
+						for (int i = 1; i <= columnCount; i++) {
+							final String columnName = metaData.getColumnLabel(i);
+							Column column = table.getColumns().get(columnName);
+							if (column == null && columnName != null) {
+								Column match = null;
+								for (final Column candidate : table.getColumns()) {
+									if (columnName.equalsIgnoreCase(candidate.getName())) {
+										if (match != null) {
+											match = null;
+											break;
+										}
+										match = candidate;
+									}
+								}
+								column = match;
+							}
+							if (column != null && !seen.add(column)) {
+								throw new SQLException("Duplicate column '" + column.getName()
+										+ "' in SELECT result for table " + table.getName()
+										+ "; use explicit column aliases");
+							}
+							resolvedColumns[i - 1] = column;
+						}
 						while (resultSet.next()) {
 							final Row row = table.newRow();
-							for (String columnName : resultSetColumnNames) {
-								row.put(columnName, resultSet.getObject(columnName));
+							for (int i = 1; i <= columnCount; i++) {
+								final Column column = resolvedColumns[i - 1];
+								if (column != null) {
+									row.put(column, resultSet.getObject(i));
+								}
 							}
 							resultSetRows.add(row);
 						}

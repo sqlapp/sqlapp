@@ -35,7 +35,9 @@ public final class HiRDBNativeRebalance {
 	}
 
 	/**
-	 * Prepares a one-shot pdrbal plan; never adds RD areas itself.
+	 * Prepares a one-shot pdrbal plan; never adds RD areas itself. SQL-defined UDTs
+	 * are rejected. Other plugin types require explicit paired
+	 * hirdb.REBALANCE_UNLOAD_FUNCTION / REBALANCE_RELOAD_FUNCTION column specifics.
 	 * 
 	 * @param table     complete current table after the coordinated append
 	 * @param directory new plan directory
@@ -55,6 +57,37 @@ public final class HiRDBNativeRebalance {
 		if ("C".equals(table.getSpecifics().get("hirdb.CHECK_PEND"))
 				|| "C".equals(table.getSpecifics().get("hirdb.CHECK_PEND2")))
 			throw new IllegalArgumentException("Check-pending tables cannot be rebalanced");
+		var functions = new TreeMap<String, String>();
+		for (var column : table.getColumns()) {
+			var type = column.getDataType();
+			boolean xml = type == com.sqlapp.data.db.datatype.DataType.SQLXML;
+			boolean abstractType = type == com.sqlapp.data.db.datatype.DataType.OTHER
+					|| type == com.sqlapp.data.db.datatype.DataType.STRUCT;
+			if (!abstractType && !xml)
+				continue;
+			if (!xml && !"Y".equals(column.getSpecifics().get("hirdb.PLUGIN_TYPE")))
+				throw new UnsupportedOperationException(
+						"HiRDB pdrbal does not support user-defined UDT columns: " + column.getName());
+			String owner = xml ? "MASTER" : column.getSpecifics().get("hirdb.UDT_OWNER"),
+					name = xml ? "XML" : column.getSpecifics().get("hirdb.UDT_NAME");
+			if (owner == null || name == null
+					|| !(owner + "." + name).matches("[A-Z][A-Z0-9_]{0,29}\\.[A-Z][A-Z0-9_]{0,29}"))
+				throw new IllegalArgumentException("Plugin rebalance requires an explicit uppercase qualified type");
+			String unload = column.getSpecifics().getOrDefault("hirdb.REBALANCE_UNLOAD_FUNCTION",
+					xml ? "EXTRACTS(XML)" : null),
+					reload = column.getSpecifics().getOrDefault("hirdb.REBALANCE_RELOAD_FUNCTION",
+							xml ? "XML(BINARY)" : null);
+			if (!function(unload) || !function(reload))
+				throw new IllegalArgumentException(
+						"Set validated REBALANCE_UNLOAD_FUNCTION and REBALANCE_RELOAD_FUNCTION for plugin type " + owner
+								+ "." + name);
+			String typeName = owner + "." + name;
+			String statements = "unld_func type=" + typeName + ",func=" + nativeFunction(unload) + "\nreld_func type="
+					+ typeName + ",func=" + nativeFunction(reload) + "\n";
+			String previous = functions.putIfAbsent(typeName, statements);
+			if (previous != null && !previous.equals(statements))
+				throw new IllegalArgumentException("Conflicting rebalance functions for " + typeName);
+		}
 		directory = directory.toAbsolutePath().normalize();
 		if (directory.toString().chars().anyMatch(c -> c == '"' || c == '\r' || c == '\n' || c == 0 || c > 127))
 			throw new IllegalArgumentException(
@@ -66,10 +99,29 @@ public final class HiRDBNativeRebalance {
 				+ " -i s -l a -c 100000\nCaller JDBC transaction does not contain this operation; failure/timeout requires reconciliation.\n",
 				StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
 		var control = directory.resolve("rebalance.ctl");
-		Files.writeString(control, "report \"" + directory.resolve("result.txt") + "\"\n", StandardCharsets.UTF_8,
-				StandardOpenOption.CREATE_NEW);
+		Files.writeString(control,
+				String.join("", functions.values()) + "report \"" + directory.resolve("result.txt") + "\"\n",
+				StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
 		return new Plan(name, manifest,
 				Map.of(manifest, HiRDBNativeProcess.digest(manifest), control, HiRDBNativeProcess.digest(control)));
+	}
+
+	private static String nativeFunction(String function) {
+		int start = function.indexOf('(');
+		var args = Arrays.stream(function.substring(start + 1, function.length() - 1).split(","))
+				.map(type -> switch (type) {
+				case "INT" -> "integer";
+				case "INTEGER", "SMALLINT", "CHAR", "NCHAR", "MCHAR", "VARCHAR", "NVARCHAR", "MVARCHAR", "FLOAT",
+						"SMALLFLT", "BLOB", "BINARY" ->
+					type.toLowerCase(Locale.ROOT);
+				default -> type;
+				}).toList();
+		return function.substring(0, start + 1) + String.join(",", args) + ")";
+	}
+
+	private static boolean function(String value) {
+		return value != null && value.matches(
+				"[A-Z][A-Z0-9_]*(?:\\.[A-Z][A-Z0-9_]*)?\\([A-Z][A-Z0-9_]*(?:\\.[A-Z][A-Z0-9_]*)?(?:,[A-Z][A-Z0-9_]*(?:\\.[A-Z][A-Z0-9_]*)?)*\\)");
 	}
 
 	/**

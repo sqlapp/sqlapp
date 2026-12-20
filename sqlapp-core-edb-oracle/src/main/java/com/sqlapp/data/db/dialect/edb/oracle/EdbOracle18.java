@@ -62,4 +62,14 @@ public class EdbOracle18 extends Postgres180 implements EdbOracle {
 		return registry;
 	}
 
+	/**
+	 * Experimental partition maintenance support reusing PostgreSQL 18 native
+	 * declarative partitioning behavior. Real EPAS execution and EDB partition
+	 * extensions remain unverified.
+	 */
+	@Override
+	protected boolean supportsPartitionMaintenance() {
+		return true;
+	}
+
 }

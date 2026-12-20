@@ -30,27 +30,13 @@ import java.util.regex.Pattern;
 public class BindVariableNodeFactory extends AbstractColumnNodeFactory<BindVariableNode> {
 
 	protected final Pattern[] MATCH_PATTERNS = new Pattern[] {
-			Pattern.compile(OPEREATOR_PATTERN + "(?<value>\\s*?/\\*(?<expression>[^+*#$\\s][\\S]*?)\\*/(N'.*?'|'.*?'))",
-					Pattern.CASE_INSENSITIVE),
-			Pattern.compile(OPEREATOR_PATTERN + "(?<value>\\s*?/\\*(?<expression>[^+*#$\\s][\\S]*?)\\*/(TRUE|False))",
-					Pattern.CASE_INSENSITIVE),
-			Pattern.compile(OPEREATOR_PATTERN
-					+ "(?<value>\\s*?/\\*(?<expression>[^+*#$\\s][\\S]*?)\\*/(TIME\\s*'.*?'|TIMESTAMP\\s*'.*?'|TIMESTAMP\\s+WITH\\s+TIME\\s*ZONE\\s*'.*?'|DATE\\s*'.*?'|DATETIME\\s*'.*?'))",
-					Pattern.CASE_INSENSITIVE),
-			Pattern.compile(OPEREATOR_PATTERN
-					+ "(?<value>\\s*?/\\*(?<expression>[^+*#$\\s][\\S]*?)\\*/(INTERVAL\\s*[^\\s']*'[^']*'\\s*(YEAR|MONTH|DAY|HOUR|MINUTE|SECOND)\\s*(\\(\\s*[0-9]+\\s*\\)){0,1}\\s*TO\\s+(MONTH|DAY|HOUR|MINUTE|SECOND)(\\s*\\(\\s*[0-9]+\\s*\\)){0,1}))",
-					Pattern.CASE_INSENSITIVE),
-			Pattern.compile(OPEREATOR_PATTERN
-					+ "(?<value>\\s*?/\\*(?<expression>[^+*#$\\s][\\S]*?)\\*/(INTERVAL\\s*[^\\s']*'[^']*'\\s*(YEAR|MONTH|DAY|HOUR|MINUTE|SECOND)(\\s*\\(\\s*[0-9]+\\s*\\)){0,1}))",
-					Pattern.CASE_INSENSITIVE),
-			Pattern.compile(
-					OPEREATOR_PATTERN
-							+ "(?<value>\\s*?/\\*(?<expression>[^+*#$\\s][\\S]*?)\\*/(INTERVAL\\s*[^\\s']*'[^']*'))",
-					Pattern.CASE_INSENSITIVE),
-			Pattern.compile(
-					OPEREATOR_PATTERN
-							+ "(?<value>\\s*?/\\*(?<expression>[^+*#$\\s][\\S]*?)\\*/([^()\\r\\t\\n\\f\\s,]+))",
-					Pattern.CASE_INSENSITIVE) };
+			columnPattern("(N'.*?'|'.*?')"),
+			columnPattern("(TRUE|False)"),
+			columnPattern("(TIME\\s*'.*?'|TIMESTAMP\\s*'.*?'|TIMESTAMP\\s+WITH\\s+TIME\\s*ZONE\\s*'.*?'|DATE\\s*'.*?'|DATETIME\\s*'.*?')"),
+			columnPattern("(INTERVAL\\s*[^\\s']*'[^']*'\\s*(YEAR|MONTH|DAY|HOUR|MINUTE|SECOND)\\s*(\\(\\s*[0-9]+\\s*\\)){0,1}\\s*TO\\s+(MONTH|DAY|HOUR|MINUTE|SECOND)(\\s*\\(\\s*[0-9]+\\s*\\)){0,1})"),
+			columnPattern("(INTERVAL\\s*[^\\s']*'[^']*'\\s*(YEAR|MONTH|DAY|HOUR|MINUTE|SECOND)(\\s*\\(\\s*[0-9]+\\s*\\)){0,1})"),
+			columnPattern("(INTERVAL\\s*[^\\s']*'[^']*')"),
+			columnPattern("([^()\\r\\t\\n\\f\\s,]+)") };
 
 	@Override
 	public BindVariableNode newInstance() {

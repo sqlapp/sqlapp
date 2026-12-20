@@ -41,8 +41,8 @@ import com.sqlapp.data.db.partition.PartitionParentApplyResult;
 import com.sqlapp.exceptions.CommandException;
 
 /**
- * Archive and drop of partitions detached by earlier runs, through the plan
- * and apply commands, on PostgreSQL. Each run is a new command with the same
+ * Archive and drop of partitions detached by earlier runs, through the plan and
+ * apply commands, on PostgreSQL. Each run is a new command with the same
  * records directory, as consecutive scheduled runs are. The drop delay is
  * passed by moving the confirmation time in the records back, as time passing
  * would.
@@ -88,7 +88,10 @@ class PostgresPartitionRetirementTest {
 		return dataSource(db, db.getUsername(), db.getPassword());
 	}
 
-	/** A table partitioned by month with August 2026 to January 2027, in {@code schema}. */
+	/**
+	 * A table partitioned by month with August 2026 to January 2027, in
+	 * {@code schema}.
+	 */
 	private static void createTable(Statement sql, String schema, String table) throws SQLException {
 		sql.execute("CREATE SCHEMA IF NOT EXISTS " + schema);
 		sql.execute("CREATE SCHEMA IF NOT EXISTS archive");
@@ -149,13 +152,16 @@ class PostgresPartitionRetirementTest {
 		return command.getResult().results().getFirst();
 	}
 
-	/** Moves every confirmation time in the records back, as if months had passed. */
+	/**
+	 * Moves every confirmation time in the records back, as if months had passed.
+	 */
 	private void age() throws Exception {
 		try (Stream<Path> files = Files.walk(directory.resolve("runs"))) {
 			for (Path file : files.filter(f -> f.toString().endsWith(".json")).toList()) {
 				String json = Files.readString(file, StandardCharsets.UTF_8);
-				Files.writeString(file, json.replaceAll("\"confirmedAt\" : \"[^\"]+\"",
-						"\"confirmedAt\" : \"2026-06-01T00:00:00Z\""), StandardCharsets.UTF_8);
+				Files.writeString(file,
+						json.replaceAll("\"confirmedAt\" : \"[^\"]+\"", "\"confirmedAt\" : \"2026-06-01T00:00:00Z\""),
+						StandardCharsets.UTF_8);
 			}
 		}
 	}
@@ -209,8 +215,7 @@ class PostgresPartitionRetirementTest {
 				assertEquals(Status.APPLIED, third.drop().status(), third.drop().message());
 				assertEquals(List.of("DROP TABLE archive.events_p202608 RESTRICT"), third.drop().executedSql());
 				assertEquals(null, schemaOf(connection, "events_p202608"));
-				assertEquals("0", query(connection,
-						"SELECT count(*) FROM pg_locks WHERE locktype = 'advisory'"));
+				assertEquals("0", query(connection, "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory'"));
 
 				PartitionParentApplyResult fourth = run(dataSource, policy);
 				assertEquals(Status.APPLIED, fourth.drop().status(), fourth.drop().message());
@@ -324,8 +329,10 @@ class PostgresPartitionRetirementTest {
 	@Test
 	void aLockOnTheTableTimesOutAndNothingIsLeft() throws Exception {
 		PGSimpleDataSource dataSource = dataSource(main);
-		try (Connection connection = dataSource.getConnection(); Statement sql = connection.createStatement();
-				Connection other = dataSource.getConnection(); Statement holder = other.createStatement()) {
+		try (Connection connection = dataSource.getConnection();
+				Statement sql = connection.createStatement();
+				Connection other = dataSource.getConnection();
+				Statement holder = other.createStatement()) {
 			createTable(sql, "public", "locked");
 			File policy = policy("locked", """
 					archive:
@@ -360,10 +367,14 @@ class PostgresPartitionRetirementTest {
 			sql.execute("GRANT EXECUTE ON FUNCTION pg_control_system() TO retire_parent");
 			PGSimpleDataSource parentOwner = dataSource(main, "retire_parent", password);
 			try (Connection owner = parentOwner.getConnection(); Statement ownerSql = owner.createStatement()) {
-				ownerSql.execute("CREATE TABLE owned.shared (id int NOT NULL, created date NOT NULL) PARTITION BY RANGE (created)");
-				ownerSql.execute("CREATE TABLE owned.shared_p202608 PARTITION OF owned.shared FOR VALUES FROM ('2026-08-01') TO ('2026-09-01')");
-				ownerSql.execute("CREATE TABLE owned.shared_p202612 PARTITION OF owned.shared FOR VALUES FROM ('2026-12-01') TO ('2027-01-01')");
-				ownerSql.execute("CREATE TABLE owned.shared_p202701 PARTITION OF owned.shared FOR VALUES FROM ('2027-01-01') TO ('2027-02-01')");
+				ownerSql.execute(
+						"CREATE TABLE owned.shared (id int NOT NULL, created date NOT NULL) PARTITION BY RANGE (created)");
+				ownerSql.execute(
+						"CREATE TABLE owned.shared_p202608 PARTITION OF owned.shared FOR VALUES FROM ('2026-08-01') TO ('2026-09-01')");
+				ownerSql.execute(
+						"CREATE TABLE owned.shared_p202612 PARTITION OF owned.shared FOR VALUES FROM ('2026-12-01') TO ('2027-01-01')");
+				ownerSql.execute(
+						"CREATE TABLE owned.shared_p202701 PARTITION OF owned.shared FOR VALUES FROM ('2027-01-01') TO ('2027-02-01')");
 			}
 			sql.execute("ALTER TABLE owned.shared_p202608 OWNER TO retire_child");
 			Path file = directory.resolve("owned.yaml");

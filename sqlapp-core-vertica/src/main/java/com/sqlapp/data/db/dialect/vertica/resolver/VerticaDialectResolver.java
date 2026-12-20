@@ -57,7 +57,9 @@ public class VerticaDialectResolver extends ProductNameDialectResolver {
 		 */
 		@Override
 		public Dialect getDialect(final int majorVersion, final int minorVersion, final Integer revision) {
-			if (majorVersion > 12 || (majorVersion == 12
+			if (majorVersion > 25 || (majorVersion == 25 && minorVersion >= 1)) {
+				return DialectHolder.defaultDialect25_1;
+			} else if (majorVersion > 12 || (majorVersion == 12
 					&& (minorVersion > 0 || (minorVersion == 0 && revision != null && revision >= 4)))) {
 				return DialectHolder.defaultDialect12_0_4;
 			} else if (majorVersion > 11 || (majorVersion == 11

@@ -36,9 +36,16 @@ public final class PartitionCatalogReader {
 	 */
 	public static Catalog read(final Connection connection, final Dialect dialect,
 			final List<PartitionPolicy> policies) {
-		final SchemaReader schemaReader = dialect.getCatalogReader().getSchemaReader();
+		final var catalogReader = dialect.getCatalogReader();
+		final SchemaReader schemaReader = catalogReader.getSchemaReader();
 		final Catalog catalog = new Catalog();
 		catalog.setDialect(dialect);
+		if (catalogReader.getPartitionFunctionReader() != null) {
+			catalogReader.getPartitionFunctionReader().getAll(connection).forEach(catalog.getPartitionFunctions()::add);
+		}
+		if (catalogReader.getPartitionSchemeReader() != null) {
+			catalogReader.getPartitionSchemeReader().getAll(connection).forEach(catalog.getPartitionSchemes()::add);
+		}
 		final List<String> schemaNames = new ArrayList<>();
 		for (final Schema schema : schemaReader.getAll(connection)) {
 			catalog.getSchemas().add(schema);
@@ -65,7 +72,17 @@ public final class PartitionCatalogReader {
 			policies.forEach(p -> detailSchemas.add(p.schemaName()));
 		}
 		final Set<String> policyTables = new LinkedHashSet<>();
-		policies.forEach(p -> policyTables.add(p.tableName()));
+		for (final PartitionPolicy policy : policies) {
+			policyTables.add(policy.tableName());
+			if (policy.expiry() != null && policy.expiry().targetTable() != null) {
+				final String[] parts = com.sqlapp.data.db.partition.PartitionExpiry
+						.splitTargetTable(policy.schemaName(), policy.expiry().targetTable());
+				if (parts[0] != null) {
+					detailSchemas.add(parts[0]);
+				}
+				policyTables.add(parts[1]);
+			}
+		}
 		final ParametersContext detailContext = ParametersContextBuilder.create()
 				.schemaName(SqlComparisonOperator.IN, detailSchemas.toArray(new String[0]))
 				.tableName(SqlComparisonOperator.IN, policyTables.toArray(new String[0])).build();

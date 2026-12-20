@@ -37,16 +37,23 @@ public interface PartitionRunRecorder {
 			DetachTarget target, List<PartitionDetachRecords.StartedDetach> matched) throws IOException;
 
 	/**
-	 * A partition about to be detached.
+	 * A partition about to be detached, dropped or moved.
 	 *
 	 * @param schemaName schema of the partition
-	 * @param name       partition name
-	 * @param id         identifier of the partition (PostgreSQL OID)
+	 * @param name       partition name or identifier
+	 * @param id         numeric identifier of the partition (PostgreSQL OID, or
+	 *                   {@code 0} when not applicable)
 	 * @param lower      typed lower bound, see
 	 *                   {@link PartitionApprovedPlan#canonical}
 	 * @param upper      typed upper bound
+	 * @param snapshot   optional pre-execution partition snapshot (for example
+	 *                   ClickHouse active part names and {@code max_block_number}),
+	 *                   or {@code null}
 	 */
-	record DetachTarget(String schemaName, String name, long id, String lower, String upper) {
+	record DetachTarget(String schemaName, String name, long id, String lower, String upper, String snapshot) {
+		public DetachTarget(String schemaName, String name, long id, String lower, String upper) {
+			this(schemaName, name, id, lower, upper, null);
+		}
 	}
 
 	/**

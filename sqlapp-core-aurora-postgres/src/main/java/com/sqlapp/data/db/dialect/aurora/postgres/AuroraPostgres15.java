@@ -20,4 +20,13 @@ public class AuroraPostgres15 extends Postgres150 implements AuroraPostgreSQL {
 	public String getSimpleName() {
 		return "aurora-postgresql";
 	}
+
+	/**
+	 * Experimental partition maintenance support reusing PostgreSQL 15 behavior.
+	 * Real Aurora PostgreSQL execution remains unverified.
+	 */
+	@Override
+	protected boolean supportsPartitionMaintenance() {
+		return true;
+	}
 }

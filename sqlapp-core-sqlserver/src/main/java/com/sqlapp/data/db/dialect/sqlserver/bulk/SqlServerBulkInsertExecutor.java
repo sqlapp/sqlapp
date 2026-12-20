@@ -50,6 +50,13 @@ public class SqlServerBulkInsertExecutor implements BulkInsertExecutor {
 		}
 	}
 
+	/** SQLServerBulkCopy skips constraints and triggers unless told otherwise. */
+	@Override
+	public BulkOption insertOptions(final boolean keepIdentity) {
+		return BulkOption.builder().keepIdentity(keepIdentity).keepNulls(true).checkConstraints(true).fireTriggers(true)
+				.build();
+	}
+
 	/**
 	 * SQLServerBulkCopy accepts only the driver's own connection, so a pooled
 	 * connection (such as HikariCP's proxy) is unwrapped. The unwrapped connection

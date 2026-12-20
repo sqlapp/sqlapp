@@ -41,11 +41,13 @@ import com.sqlapp.data.db.dialect.db2.util.Db2SqlBuilder;
 import com.sqlapp.data.db.dialect.db2.util.Db2SqlSplitter;
 import com.sqlapp.data.db.dialect.util.SqlTerminator;
 import com.sqlapp.data.db.metadata.CatalogReader;
+import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
 import com.sqlapp.data.schemas.CascadeRule;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.IdentityGenerationType;
 import com.sqlapp.data.schemas.Table;
+import com.sqlapp.jdbc.sql.count.CountSqlSyntax;
 import com.sqlapp.util.CommonUtils;
 
 /**
@@ -223,6 +225,21 @@ public class Db2 extends Dialect {
 
 	@Override
 	public boolean supportsMerge() {
+		return true;
+	}
+
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return NativeUpsertStrategy.MERGE_STATEMENT;
+	}
+
+	@Override
+	public CountSqlSyntax getCountSqlSyntax() {
+		return CountSqlSyntax.builder().countExpression("COUNT_BIG(*)").build();
+	}
+
+	@Override
+	public boolean supportsSequencePreallocation() {
 		return true;
 	}
 
@@ -437,5 +454,15 @@ public class Db2 extends Dialect {
 	@Override
 	public String toStringLiteral(final String value) {
 		return toStandardStringLiteral(value);
+	}
+
+	/**
+	 * Db2 before 10.5 counts bytes ({@code OCTETS}); Db2 10.5 declares
+	 * {@code CODEUNITS32}.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.BYTES;
 	}
 }

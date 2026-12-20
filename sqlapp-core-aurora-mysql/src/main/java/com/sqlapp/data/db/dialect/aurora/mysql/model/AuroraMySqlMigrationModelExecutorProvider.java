@@ -7,11 +7,19 @@ import com.sqlapp.data.db.dialect.aurora.mysql.AuroraMySql84;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutor;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
 
-/** Separate provider to keep ordinary MySQL and Aurora product resolution distinct. */
+/**
+ * Separate provider to keep ordinary MySQL and Aurora product resolution
+ * distinct.
+ */
 public class AuroraMySqlMigrationModelExecutorProvider implements MigrationModelExecutorProvider {
-	@Override public boolean supports(Dialect dialect) {
+	@Override
+	public boolean supports(Dialect dialect) {
 		return (dialect instanceof AuroraMySql80 || dialect instanceof AuroraMySql84)
 				&& "Aurora MySQL".equalsIgnoreCase(dialect.getProductName());
 	}
-	@Override public MigrationModelExecutor create(Dialect dialect) { return new AuroraMySqlMigrationModelExecutor(dialect); }
+
+	@Override
+	public MigrationModelExecutor create(Dialect dialect) {
+		return new AuroraMySqlMigrationModelExecutor(dialect);
+	}
 }

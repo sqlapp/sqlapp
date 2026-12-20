@@ -49,6 +49,31 @@ class BulkDataTest {
 		}
 	}
 
+	/** The driver sends temporal values as text whose length is the precision. */
+	@Test
+	void sendsTemporalValuesInATextThatFits() throws Exception {
+		final Table table = new Table("t");
+		table.getColumns().add(new Column("a").setDataType(DataType.TIMESTAMP).setLength(6).setScale(3));
+		table.getColumns().add(new Column("b").setDataType(DataType.DATETIME));
+		table.getColumns().add(new Column("c").setDataType(DataType.TIMESTAMP_WITH_TIMEZONE));
+		final var row = table.newRow();
+		row.put("a", java.sql.Timestamp.valueOf("2026-01-02 03:04:59.9996"));
+		row.put("b", java.sql.Timestamp.valueOf("2026-01-02 03:04:59.987"));
+		row.put("c", java.time.OffsetDateTime.parse("2026-01-02T03:04:59+02:00"));
+		table.getRows().add(row);
+		try (BulkData data = new BulkData(table, BulkOption.defaults())) {
+			assertEquals(50, data.getPrecision(1));
+			assertEquals(microsoft.sql.Types.DATETIMEOFFSET, data.getColumnType(3));
+			assertTrue(data.next());
+			assertArrayEquals(
+					new Object[] { java.sql.Timestamp.valueOf("2026-01-02 03:05:00"),
+							java.sql.Timestamp.valueOf("2026-01-02 03:04:59.987"),
+							microsoft.sql.DateTimeOffset
+									.valueOf(java.time.OffsetDateTime.parse("2026-01-02T03:04:59+02:00")) },
+					data.getRowData());
+		}
+	}
+
 	@Test
 	void includesIdentityWhenRequested() throws Exception {
 		final Table table = createTable();

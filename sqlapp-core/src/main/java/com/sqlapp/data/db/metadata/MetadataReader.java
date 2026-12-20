@@ -864,7 +864,7 @@ public abstract class MetadataReader<T extends DbObject<?>, S> {
 		return toString(context.get(SchemaProperties.CATALOG_NAME.getLabel()));
 	}
 
-	private String toString(final Object obj) {
+	protected String toString(final Object obj) {
 		Object internal = null;
 		if (obj == null) {
 			return null;

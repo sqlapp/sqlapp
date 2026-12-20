@@ -19,6 +19,7 @@
 
 package com.sqlapp.jdbc.client;
 
+import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
@@ -35,15 +36,28 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
- * Cached reflection metadata of a result type. Immutable and shareable.
+ * Cached reflection metadata of a result type, with the column names that its
+ * registered mapping or its annotations state. Immutable and shareable.
  */
 final class ResultTypeMetadata {
 
 	enum Kind {
 		SCALAR, RECORD, BEAN
+	}
+
+	/** How a property takes part in result mapping. */
+	enum Use {
+		/** Needs a result column. */
+		REQUIRED,
+		/** Not persistent: filled when the result has a column for it. */
+		OPTIONAL,
+		/** A child collection: never filled from a column by name. */
+		CHILDREN
 	}
 
 	private final Class<?> type;
@@ -72,18 +86,21 @@ final class ResultTypeMetadata {
 		return properties;
 	}
 
-	static ResultTypeMetadata of(final Class<?> type) {
+	/** @param binding the registered mapping of the type, or null */
+	static ResultTypeMetadata of(final Class<?> type, final EntityBinding binding) {
 		if (isScalar(type)) {
 			return new ResultTypeMetadata(type, Kind.SCALAR, null, Map.of());
 		}
+		final Mapping mapping = new Mapping(binding);
 		if (type.isRecord()) {
 			final RecordComponent[] components = type.getRecordComponents();
 			final Class<?>[] parameterTypes = new Class<?>[components.length];
 			final Map<String, Property> properties = new LinkedHashMap<>();
 			for (int i = 0; i < components.length; i++) {
 				parameterTypes[i] = components[i].getType();
-				properties.put(components[i].getName(), new Property(components[i].getName(), components[i].getType(),
-						components[i].getGenericType(), i, null, null));
+				final String name = components[i].getName();
+				properties.put(name, new Property(name, components[i].getType(), components[i].getGenericType(), i,
+						null, null, mapping.column(name, components[i]), mapping.use(name, components[i])));
 			}
 			try {
 				final Constructor<?> constructor = type.getDeclaredConstructor(parameterTypes);
@@ -107,35 +124,48 @@ final class ResultTypeMetadata {
 			throw new ResultMappingException("Result type " + type.getName()
 					+ " needs a no-argument constructor or must be a record; use a RowMapper for other construction paths");
 		}
+		final Map<String, Field> fields = fields(type);
 		final Map<String, Property> properties = new LinkedHashMap<>();
-		for (final Method method : type.getMethods()) {
-			if (Modifier.isStatic(method.getModifiers()) || method.getParameterCount() != 1
-					|| !method.getName().startsWith("set") || method.getName().length() <= 3) {
-				continue;
-			}
-			final String name = Character.toLowerCase(method.getName().charAt(3)) + method.getName().substring(4);
-			if (properties.containsKey(name)) {
-				throw new ResultMappingException("Result type " + type.getName() + " has overloaded setters for " + name
-						+ "; use an explicit RowMapper");
-			}
-			properties.put(name, new Property(name, method.getParameterTypes()[0], method.getGenericParameterTypes()[0],
-					-1, method, null));
-		}
-		for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
-			for (final Field field : current.getDeclaredFields()) {
-				final int modifiers = field.getModifiers();
-				if (Modifier.isStatic(modifiers) || Modifier.isFinal(modifiers) || Modifier.isTransient(modifiers)
-						|| field.isSynthetic() || properties.containsKey(field.getName())) {
+		for (final boolean bridge : new boolean[] { false, true }) {
+			final Set<String> declared = Set.copyOf(properties.keySet());
+			for (final Method method : type.getMethods()) {
+				if (method.isBridge() != bridge || !isSetter(method)) {
 					continue;
+				}
+				final String name = propertyName(type, method.getName().substring(3));
+				if (declared.contains(name)) {
+					// The bridge of a setter that overrides a generic one.
+					continue;
+				}
+				if (properties.containsKey(name)) {
+					throw new ResultMappingException("Result type " + type.getName() + " has overloaded setters for "
+							+ name + "; use an explicit RowMapper");
 				}
 				try {
-					field.setAccessible(true);
-				} catch (final RuntimeException e) {
-					continue;
+					// A public method of a class that is not public needs this.
+					method.setAccessible(true);
+				} catch (final RuntimeException ignore) {
+					// A public method of an exported class works without it.
 				}
-				properties.put(field.getName(),
-						new Property(field.getName(), field.getType(), field.getGenericType(), -1, null, field));
+				final Field field = fields.get(name);
+				properties.put(name,
+						new Property(name, method.getParameterTypes()[0], method.getGenericParameterTypes()[0], -1,
+								method, null, mapping.column(name, field), mapping.use(name, field)));
 			}
+		}
+		for (final Field field : fields.values()) {
+			final String name = field.getName();
+			final int modifiers = field.getModifiers();
+			if (Modifier.isFinal(modifiers) || Modifier.isTransient(modifiers) || properties.containsKey(name)) {
+				continue;
+			}
+			try {
+				field.setAccessible(true);
+			} catch (final RuntimeException e) {
+				continue;
+			}
+			properties.put(name, new Property(name, field.getType(), field.getGenericType(), -1, null, field,
+					mapping.column(name, field), mapping.use(name, field)));
 		}
 		if (properties.isEmpty()) {
 			throw new ResultMappingException("Result type " + type.getName() + " has no writable properties");
@@ -143,8 +173,97 @@ final class ResultTypeMetadata {
 		return new ResultTypeMetadata(type, Kind.BEAN, constructor, Collections.unmodifiableMap(properties));
 	}
 
+	/**
+	 * Instance fields by name, those of the type first. A field marked with
+	 * {@link DbTransient} gives way to a hidden superclass field without it, as in
+	 * object writes.
+	 */
+	private static Map<String, Field> fields(final Class<?> type) {
+		final Map<String, Field> fields = new LinkedHashMap<>();
+		for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
+			for (final Field field : current.getDeclaredFields()) {
+				if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic()) {
+					continue;
+				}
+				fields.merge(field.getName(), field,
+						(nearer, hidden) -> nearer.isAnnotationPresent(DbTransient.class) ? hidden : nearer);
+			}
+		}
+		return fields;
+	}
+
+	/**
+	 * Column names and roles of properties. A registered mapping decides for the
+	 * properties of its type; annotations decide for all others.
+	 */
+	private static final class Mapping {
+		private final EntityBinding binding;
+		private final Set<String> known;
+
+		Mapping(final EntityBinding binding) {
+			this.binding = binding;
+			this.known = binding == null ? Set.of()
+					: EntityBinding.candidates(binding.type()).stream().map(EntityBinding.Candidate::name)
+							.collect(Collectors.toSet());
+		}
+
+		String column(final String name, final AnnotatedElement element) {
+			if (known.contains(name)) {
+				final EntityBinding.PropertyBinding property = binding.property(name);
+				return property == null ? null : property.column().getName();
+			}
+			final DbColumn annotation = element == null ? null : element.getAnnotation(DbColumn.class);
+			return annotation == null || annotation.value().isEmpty() ? null : annotation.value();
+		}
+
+		Use use(final String name, final AnnotatedElement element) {
+			if (known.contains(name)) {
+				return binding.property(name) != null ? Use.REQUIRED
+						: binding.declaredChildren().stream().anyMatch(c -> name.equals(c.property())) ? Use.CHILDREN
+								: Use.OPTIONAL;
+			}
+			if (element == null) {
+				return Use.REQUIRED;
+			}
+			if (element.isAnnotationPresent(DbTransient.class)
+					|| element instanceof final Field field && Modifier.isTransient(field.getModifiers())) {
+				return Use.OPTIONAL;
+			}
+			return element.isAnnotationPresent(DbChildren.class) ? Use.CHILDREN : Use.REQUIRED;
+		}
+	}
+
+	private static boolean isSetter(final Method method) {
+		final String name = method.getName();
+		return !Modifier.isStatic(method.getModifiers()) && method.getParameterCount() == 1 && name.length() > 3
+				&& name.startsWith("set") && !Character.isLowerCase(name.charAt(3));
+	}
+
+	/**
+	 * Property of a setter: the field of that name, ignoring case as in
+	 * {@code setURL} for {@code url}, or the decapitalized name.
+	 */
+	private static String propertyName(final Class<?> type, final String suffix) {
+		final String name = Character.toLowerCase(suffix.charAt(0)) + suffix.substring(1);
+		String found = null;
+		for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
+			for (final Field field : current.getDeclaredFields()) {
+				if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic()) {
+					continue;
+				}
+				if (field.getName().equals(name)) {
+					return name;
+				}
+				if (found == null && field.getName().equalsIgnoreCase(name)) {
+					found = field.getName();
+				}
+			}
+		}
+		return found == null ? name : found;
+	}
+
 	static boolean isScalar(final Class<?> type) {
-		return type.isPrimitive() || type == String.class || Number.class.isAssignableFrom(type)
+		return type.isPrimitive() && type != void.class || type == String.class || Number.class.isAssignableFrom(type)
 				|| type == Boolean.class || type == Character.class || type == BigDecimal.class
 				|| type == BigInteger.class || Temporal.class.isAssignableFrom(type)
 				|| Date.class.isAssignableFrom(type) || type == UUID.class || type == byte[].class || type.isEnum()
@@ -162,19 +281,26 @@ final class ResultTypeMetadata {
 		}
 	}
 
-	List<String> describe() {
+	List<String> describe(final boolean ignoreMissingProperties) {
 		final List<String> result = new ArrayList<>();
 		result.add("Result type " + type.getName() + " (" + kind.name().toLowerCase() + ")");
-		if (!properties.isEmpty()) {
-			result.add("Required properties: " + String.join(", ", properties.keySet()));
+		final String required = properties.values().stream().filter(p -> p.use() == Use.REQUIRED)
+				.map(p -> p.column() == null || p.column().equalsIgnoreCase(p.name()) ? p.name()
+						: p.name() + " (column " + p.column() + ")")
+				.collect(Collectors.joining(", "));
+		if (!required.isEmpty()) {
+			result.add((ignoreMissingProperties ? "Optional bean properties: " : "Required properties: ") + required);
 		}
 		return result;
 	}
 
 	/**
 	 * A writable property or record component.
+	 *
+	 * @param column the stated column name, or null for the naming convention
 	 */
-	record Property(String name, Class<?> type, Type genericType, int componentIndex, Method setter, Field field) {
+	record Property(String name, Class<?> type, Type genericType, int componentIndex, Method setter, Field field,
+			String column, Use use) {
 
 		void set(final Object target, final Object value) throws ReflectiveOperationException {
 			if (setter != null) {

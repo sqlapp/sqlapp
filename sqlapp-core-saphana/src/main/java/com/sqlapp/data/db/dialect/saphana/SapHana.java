@@ -25,14 +25,22 @@ import java.util.function.Supplier;
 
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.dialect.saphana.metadata.SapHanaCatalogReader;
+import com.sqlapp.data.db.dialect.saphana.partition.SapHanaPartitionApplySupport;
+import com.sqlapp.data.db.dialect.saphana.partition.SapHanaPartitionDdlFactory;
+import com.sqlapp.data.db.dialect.saphana.partition.SapHanaPartitionInspector;
 import com.sqlapp.data.db.dialect.saphana.sql.SapHanaSqlFactoryRegistry;
 import com.sqlapp.data.db.dialect.saphana.util.SapHanaSqlBuilder;
 import com.sqlapp.data.db.dialect.saphana.util.SapHanaSqlSplitter;
 import com.sqlapp.data.db.metadata.CatalogReader;
+import com.sqlapp.data.db.partition.PartitionApplySupport;
+import com.sqlapp.data.db.partition.PartitionDdlFactory;
+import com.sqlapp.data.db.partition.PartitionInspector;
+import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
 import com.sqlapp.data.schemas.CascadeRule;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.IdentityGenerationType;
+import com.sqlapp.jdbc.sql.count.CountSqlSyntax;
 import com.sqlapp.data.schemas.IndexType;
 import com.sqlapp.data.schemas.Table;
 import com.sqlapp.util.CommonUtils;
@@ -200,6 +208,16 @@ public class SapHana extends Dialect {
 	}
 
 	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return NativeUpsertStrategy.MERGE_STATEMENT;
+	}
+
+	@Override
+	public CountSqlSyntax getCountSqlSyntax() {
+		return CountSqlSyntax.standard();
+	}
+
+	@Override
 	public boolean supportsSequence() {
 		return true;
 	}
@@ -291,6 +309,11 @@ public class SapHana extends Dialect {
 
 	@Override
 	public boolean supportsSchema() {
+		return true;
+	}
+
+	@Override
+	public boolean supportsSequencePreallocation() {
 		return true;
 	}
 
@@ -432,5 +455,30 @@ public class SapHana extends Dialect {
 	@Override
 	public String toStringLiteral(final String value) {
 		return toStandardStringLiteral(value);
+	}
+
+	/**
+	 * {@code NVARCHAR(n)} counts Unicode characters; {@code VARCHAR} is ASCII on
+	 * SAP HANA 2.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.NATIONAL_TYPES;
+	}
+
+	@Override
+	public PartitionInspector createPartitionInspector() {
+		return new SapHanaPartitionInspector();
+	}
+
+	@Override
+	public PartitionDdlFactory createPartitionDdlFactory() {
+		return new SapHanaPartitionDdlFactory(this);
+	}
+
+	@Override
+	public PartitionApplySupport createPartitionApplySupport() {
+		return new SapHanaPartitionApplySupport();
 	}
 }

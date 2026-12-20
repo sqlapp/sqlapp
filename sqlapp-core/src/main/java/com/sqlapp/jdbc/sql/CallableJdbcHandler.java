@@ -25,8 +25,6 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.List;
 
-import com.sqlapp.data.db.datatype.DataType;
-import com.sqlapp.data.db.datatype.DbDataType;
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.jdbc.sql.node.SqlNode;
 
@@ -149,18 +147,6 @@ public class CallableJdbcHandler extends JdbcHandler {
 
 	protected void registerOutParameter(final CallableStatement statement, final Dialect dialect,
 			final BindParameter bindParameter, final int index) throws SQLException {
-		final DataType type = bindParameter.getDataType();
-		if (type == null) {
-			throw new IllegalArgumentException(
-					"Output parameter '" + bindParameter.getName() + "' requires a data type");
-		}
-		if (dialect != null) {
-			final DbDataType<?> dbDataType = dialect.getDbDataTypes().getDbType(type);
-			if (dbDataType != null) {
-				statement.registerOutParameter(index, type.getJdbcType(), dbDataType.getTypeName());
-				return;
-			}
-		}
-		statement.registerOutParameter(index, type.getJdbcType());
+		JdbcHandlerUtils.registerOutParameter(statement, bindParameter, index);
 	}
 }

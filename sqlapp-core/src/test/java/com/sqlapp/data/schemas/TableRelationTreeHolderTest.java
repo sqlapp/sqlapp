@@ -21,19 +21,159 @@ package com.sqlapp.data.schemas;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
 
 import com.sqlapp.data.db.datatype.DataType;
+import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.TableRelationTreeHolder.TableRelation;
 import com.sqlapp.exceptions.MultipleRootTablesException;
+import com.sqlapp.jdbc.sql.CorrelationStrategy;
 import com.sqlapp.util.CommonUtils;
 
 class TableRelationTreeHolderTest {
+
+	/** A parent with a two-column key and a child that refers to it. */
+	private static TableRelationTreeHolder compositeTree() {
+		final Table parent = new Table("P");
+		parent.getColumns().add(new Column("K1").setDataType(DataType.INT));
+		parent.getColumns().add(new Column("K2").setDataType(DataType.INT));
+		final Table child = new Table("C");
+		child.getColumns().add(new Column("ID").setDataType(DataType.INT));
+		child.getColumns().add(new Column("P1").setDataType(DataType.INT));
+		child.getColumns().add(new Column("P2").setDataType(DataType.INT));
+		final Schema schema = new Schema();
+		schema.getTables().add(parent);
+		schema.getTables().add(child);
+		child.getConstraints().addForeignKeyConstraint("FK",
+				new Column[] { child.getColumns().get("P1"), child.getColumns().get("P2") },
+				new Column[] { parent.getColumns().get("K1"), parent.getColumns().get("K2") });
+		return new TableRelationTreeHolder(parent, child);
+	}
+
+	private static Dialect dialect(final CorrelationStrategy strategy) {
+		return new Dialect(null) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public CorrelationStrategy getCorrelationStrategy() {
+				return strategy;
+			}
+		};
+	}
+
+	@Test
+	void newRowUsesTheSessionDialectBeforeTheTableDialect() {
+		final Table detached = new Table("T");
+		assertNull(detached.getDialect());
+		assertNull(new TableRelation(detached).newRow().getInternalRowId());
+		final TableRelation numbered = new TableRelationTreeHolder(List.of(detached), fk -> true,
+				dialect(CorrelationStrategy.BY_SOURCE_ROWID)).getTableRelation(detached);
+		assertEquals(0, numbered.newRow().getInternalRowId());
+		assertEquals(1, numbered.newRow().getInternalRowId());
+
+		final Table other = new Table("O");
+		final Schema schema = new Schema();
+		schema.getTables().add(other);
+		schema.setDialect(dialect(CorrelationStrategy.BY_SOURCE_ROWID));
+		assertEquals(0, new TableRelation(other).newRow().getInternalRowId());
+		assertNull(new TableRelation(other, dialect(CorrelationStrategy.BY_KEY)).newRow().getInternalRowId());
+	}
+
+	private static Row row(final Table table, final Object... values) {
+		final Row row = table.newRow();
+		for (int i = 0; i < values.length; i++) {
+			row.put(table.getColumns().get(i), values[i]);
+		}
+		return row;
+	}
+
+	@Test
+	void linksRowsByEveryKeyColumnAndKeepsUnmatchedRows() {
+		final TableRelation parents = compositeTree().getRootTableRelation();
+		final TableRelation children = parents.getChildren().getFirst();
+		final Row first = row(parents.getTable(), 1, 2);
+		final Row swapped = row(parents.getTable(), 2, 1);
+		final Row duplicate = row(parents.getTable(), 1, 2);
+		final Row withNull = row(parents.getTable(), 3, null);
+		parents.getRows().addAll(List.of(first, swapped, duplicate, withNull));
+		final List<Row> rows = List.of(row(children.getTable(), 10, 2, 1), row(children.getTable(), 11, 1, 2),
+				row(children.getTable(), 12, 9, 9), row(children.getTable(), 13, 3, null));
+		children.linkParentRows(rows);
+		assertSame(swapped, rows.get(0).getParentRow());
+		assertSame(first, rows.get(1).getParentRow(), "the first parent of equal keys");
+		assertNull(rows.get(2).getParentRow());
+		assertSame(withNull, rows.get(3).getParentRow());
+	}
+
+	@Test
+	void linkingReadsEachKeyOnce() {
+		final AtomicInteger reads = new AtomicInteger();
+		final TableRelation parents = compositeTree().getRootTableRelation();
+		final TableRelation children = parents.getChildren().getFirst();
+		final List<Row> rows = new ArrayList<>();
+		for (int i = 0; i < 100; i++) {
+			final int key = i;
+			final Supplier<Integer> counted = () -> {
+				reads.incrementAndGet();
+				return key;
+			};
+			parents.getRows().add(row(parents.getTable(), counted, 0));
+			rows.add(row(children.getTable(), i, counted, 0));
+		}
+		children.linkParentRows(rows);
+		assertSame(parents.getRows().get(99), rows.get(99).getParentRow());
+		assertEquals(200, reads.get());
+	}
+
+	private static List<Object> readChildren(final TableRelation parents, final TableRelation children,
+			final Row parent) throws SQLException {
+		parents.setRow(parent);
+		final List<Object> ids = new ArrayList<>();
+		while (children.next()) {
+			ids.add(children.get().get("ID"));
+		}
+		return ids;
+	}
+
+	@Test
+	void readingFollowsRowsAddedRemovedAndReplaced() throws SQLException {
+		final TableRelation parents = compositeTree().getRootTableRelation();
+		final TableRelation children = parents.getChildren().getFirst();
+		final Row a = row(parents.getTable(), 1, 0);
+		final Row b = row(parents.getTable(), 2, 0);
+		parents.getRows().addAll(List.of(a, b));
+		final List<Row> loaded = List.of(row(children.getTable(), 10, 1, 0), row(children.getTable(), 20, 2, 0),
+				row(children.getTable(), 11, 1, 0));
+		children.linkParentRows(loaded);
+		children.setLoadedRows(loaded);
+		assertEquals(List.of(10, 11), readChildren(parents, children, a));
+
+		// Like newRow while the tree is read: visible once the parent is entered.
+		final Row added = row(children.getTable(), 21, 2, 0);
+		added.setParentRow(b);
+		children.getRows().add(added);
+		assertEquals(List.of(20, 21), readChildren(parents, children, b));
+
+		children.getRows().remove(0);
+		assertEquals(List.of(11), readChildren(parents, children, a));
+
+		children.clearRows();
+		assertEquals(List.of(), readChildren(parents, children, b));
+		final Row next = row(children.getTable(), 30, 1, 0);
+		next.setParentRow(a);
+		children.getRows().add(next);
+		assertEquals(List.of(30), readChildren(parents, children, a));
+	}
 
 	@Test
 	void test() {

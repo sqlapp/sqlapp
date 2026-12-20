@@ -143,4 +143,13 @@ class AuroraMySqlDialectTest {
 			assertTrue(sql.contains("`Id`"), sql);
 		}
 	}
+
+	@Test
+	void disablesPartitionMaintenanceSpiUntilVerified() {
+		for (Dialect dialect : List.of(new AuroraMySql80(), new AuroraMySql84())) {
+			assertNull(dialect.createPartitionDdlFactory(), dialect.toString());
+			assertNull(dialect.createPartitionInspector(), dialect.toString());
+			assertNull(dialect.createPartitionApplySupport(), dialect.toString());
+		}
+	}
 }

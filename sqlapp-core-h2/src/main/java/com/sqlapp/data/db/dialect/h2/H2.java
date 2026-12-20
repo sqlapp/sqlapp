@@ -497,11 +497,25 @@ public class H2 extends Dialect {
 	}
 
 	/**
-	 * H2 Database Engine: derived tables accept ORDER BY and unnamed expressions; duplicate
-	 * derived column names are rejected by the converter.
+	 * {@code CHAR(n)} and {@code VARCHAR(n)} count characters.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.CHARACTERS;
+	}
+
+	/**
+	 * H2 Database Engine: derived tables accept ORDER BY and unnamed expressions;
+	 * duplicate derived column names are rejected by the converter.
 	 */
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {
 		return CountSqlSyntax.standard();
+	}
+
+	@Override
+	public boolean supportsSequencePreallocation() {
+		return true;
 	}
 }

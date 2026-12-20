@@ -57,11 +57,13 @@ public final class HiRDBIntervalJdbcTypeHandler implements JdbcTypeHandler {
 
 	@Override
 	public String readExpression(String column, Column model) {
+		requireScalar(model);
 		return "CAST(" + column + " AS DECIMAL(" + width() + ",0))";
 	}
 
 	@Override
 	public String writeExpression(String expression, Column model) {
+		requireScalar(model);
 		return "CAST(CAST(" + expression + " AS DECIMAL(" + width() + ",0)) AS "
 				+ (type == DataType.INTERVAL_YEAR_TO_DAY ? "INTERVAL YEAR TO DAY" : "INTERVAL HOUR TO SECOND") + ")";
 	}
@@ -78,6 +80,30 @@ public final class HiRDBIntervalJdbcTypeHandler implements JdbcTypeHandler {
 	@Override
 	public Object getObject(ResultSet rs, String name) throws SQLException {
 		return read(rs.getBigDecimal(name));
+	}
+
+	@Override
+	public Object getObject(ResultSet rs, int index, Column column) throws SQLException {
+		if (column.getArrayDimension() != 0)
+			throw arrayUnsupported();
+		return getObject(rs, index);
+	}
+
+	@Override
+	public void setObject(PreparedStatement statement, int index, Object value, Column column) throws SQLException {
+		if (column.getArrayDimension() != 0)
+			throw arrayUnsupported();
+		setObject(statement, index, value);
+	}
+
+	private static java.sql.SQLFeatureNotSupportedException arrayUnsupported() {
+		return new java.sql.SQLFeatureNotSupportedException(
+				"HiRDB V10 JDBC cannot transport repeating INTERVAL columns; use prepareNativeLoad for native DAT input");
+	}
+
+	private static void requireScalar(Column column) {
+		if (column.getArrayDimension() != 0)
+			throw new UnsupportedOperationException(arrayUnsupported().getMessage());
 	}
 
 	private Object read(BigDecimal value) throws SQLException {

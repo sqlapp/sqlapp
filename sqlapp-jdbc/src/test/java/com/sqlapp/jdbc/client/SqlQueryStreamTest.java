@@ -243,7 +243,7 @@ class SqlQueryStreamTest {
 
 			final StreamingProfile embedded = jdbc.streamingProfile();
 			assertEquals("embedded-forward-only", embedded.mode());
-			assertEquals(SqlappJdbcClient.DEFAULT_STREAM_FETCH_SIZE, embedded.fetchSize());
+			assertEquals(SqlappJdbcClient.DEFAULT_FETCH_SIZE, embedded.fetchSize());
 			assertFalse(embedded.boundedBufferingVerified());
 		}
 	}

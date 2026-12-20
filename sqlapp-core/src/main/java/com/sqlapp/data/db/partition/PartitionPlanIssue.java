@@ -140,6 +140,17 @@ public record PartitionPlanIssue(Severity severity, Code code, String partitionN
 		/** The dialect does not support partition maintenance or the operation. */
 		UNSUPPORTED_OPERATION,
 		/**
+		 * The partition function is shared by more than one scheme or table, so
+		 * SPLIT or MERGE would change other tables too.
+		 */
+		PARTITION_FUNCTION_SHARED,
+		/**
+		 * The table cannot switch partitions (for example, it has a non-aligned
+		 * index, an indexed view, or a non-aligned columnstore index). Expiry is
+		 * not planned; creation still runs.
+		 */
+		NOT_SWITCHABLE,
+		/**
 		 * The policy detaches with CONCURRENTLY, which the database does not allow
 		 * while the table has a default partition. It does not fall back to a normal
 		 * detach.
@@ -173,7 +184,24 @@ public record PartitionPlanIssue(Severity severity, Code code, String partitionN
 		/**
 		 * The record of a detached table has no detach time, so it is not dropped.
 		 */
-		DROP_TIME_UNKNOWN
+		DROP_TIME_UNKNOWN,
+		/**
+		 * The database has no server-side session advisory lock, so sqlapp uses an
+		 * in-JVM cooperative lock; concurrent sqlapp processes on the same table are
+		 * not excluded by the database.
+		 */
+		IN_JVM_RUN_LOCK,
+		/**
+		 * An auto-partitioned table policy specified an option that does not apply
+		 * (such as {@code ahead}, {@code nameTemplate}, {@code defaultPartition}, or
+		 * {@code fileGroup}) or omitted {@code retention}.
+		 */
+		INVALID_POLICY_OPTION,
+		/**
+		 * The target table of a {@code MOVE} expiry is missing or incompatible with
+		 * the source table.
+		 */
+		MOVE_TARGET_INCOMPATIBLE
 	}
 
 	public PartitionPlanIssue {

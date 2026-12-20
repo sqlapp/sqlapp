@@ -374,19 +374,19 @@ class PartitionPlannerTest {
 	void plansTheOldestExpiredPartitionsUpToTheLimit() {
 		PartitionPlan plan = planner.plan(expiring(2), parent(DataType.DATE), oldPartitions(), List.of(),
 				detachingFactory(true), PG, NOW);
-		assertEquals(List.of("events_p202607", "events_p202608"), names(plan.detaches()));
+		assertEquals(List.of("events_p202607", "events_p202608"), names(plan.expiries()));
 		assertEquals(1, plan.expiryDeferred());
-		assertEquals("DETACH events_p202607 NORMAL", plan.detaches().getFirst().sql().getFirst().getSqlText());
-		assertTrue(plan.detaches().getFirst().isReady());
+		assertEquals("DETACH events_p202607 NORMAL", plan.expiries().getFirst().sql().getFirst().getSqlText());
+		assertTrue(plan.expiries().getFirst().isReady());
 		assertEquals(PartitionPrecondition.Status.ENFORCED_BY_DDL,
-				plan.detaches().getFirst().preconditions().getFirst().status());
+				plan.expiries().getFirst().preconditions().getFirst().status());
 	}
 
 	@Test
 	void detachesOnePartitionByDefault() {
 		PartitionPlan plan = planner.plan(expiring(null), parent(DataType.DATE), oldPartitions(), List.of(),
 				detachingFactory(true), PG, NOW);
-		assertEquals(List.of("events_p202607"), names(plan.detaches()));
+		assertEquals(List.of("events_p202607"), names(plan.expiries()));
 		assertEquals(2, plan.expiryDeferred());
 	}
 
@@ -395,7 +395,7 @@ class PartitionPlannerTest {
 		PartitionPlan plan = planner.plan(monthly(0, 2), parent(DataType.DATE), oldPartitions(), List.of(),
 				detachingFactory(true), PG, NOW);
 		assertEquals(3, plan.expired().size());
-		assertTrue(plan.detaches().isEmpty());
+		assertTrue(plan.expiries().isEmpty());
 		assertEquals(0, plan.expiryDeferred());
 	}
 
@@ -410,7 +410,7 @@ class PartitionPlannerTest {
 				range("events_p202612", "2026-12-01", "2027-01-01"));
 		PartitionPlan plan = planner.plan(expiring(5), parent(DataType.DATE), partitions, List.of(),
 				detachingFactory(true), PG, NOW);
-		assertEquals(List.of("events_p202609"), names(plan.detaches()));
+		assertEquals(List.of("events_p202609"), names(plan.expiries()));
 		assertEquals(1, count(plan, Code.EXPIRED_NOT_AUTOMATIC));
 	}
 
@@ -445,7 +445,7 @@ class PartitionPlannerTest {
 						ExistingPartition.Kind.FOREIGN_TABLE));
 		PartitionPlan plan = planner.plan(expiring(5), parent(DataType.DATE), partitions, List.of(),
 				detachingFactory(true), PG, NOW);
-		assertEquals(List.of("events_p202609"), names(plan.detaches()));
+		assertEquals(List.of("events_p202609"), names(plan.expiries()));
 		assertEquals(2, count(plan, Code.EXPIRED_NOT_AUTOMATIC));
 		assertEquals(3, plan.expired().size());
 		// a foreign table holds its period: it is not created again
@@ -493,8 +493,8 @@ class PartitionPlannerTest {
 	void plansAConcurrentDetachOutsideATransaction() {
 		PartitionPlan plan = planner.plan(concurrentPolicy(), parent(DataType.DATE), oldPartitions(), List.of(),
 				concurrentFactory(true), PG, NOW);
-		assertEquals("DETACH events_p202607 CONCURRENTLY", plan.detaches().getFirst().sql().getFirst().getSqlText());
-		assertFalse(plan.detaches().getFirst().transactional());
+		assertEquals("DETACH events_p202607 CONCURRENTLY", plan.expiries().getFirst().sql().getFirst().getSqlText());
+		assertFalse(plan.expiries().getFirst().transactional());
 		assertTrue(plan.issues().stream().noneMatch(i -> i.severity() == PartitionPlanIssue.Severity.ERROR));
 	}
 
@@ -537,7 +537,7 @@ class PartitionPlannerTest {
 		PartitionPlan plan = planner.plan(concurrentPolicy(), parent(DataType.DATE), withPending(), List.of(),
 				concurrentFactory(true), PG, NOW);
 		assertTrue(plan.finalizes().isEmpty());
-		assertTrue(plan.detaches().isEmpty());
+		assertTrue(plan.expiries().isEmpty());
 		assertEquals(2, plan.expiryDeferred());
 		assertEquals(1, count(plan, Code.DETACH_PENDING));
 	}
@@ -551,11 +551,11 @@ class PartitionPlannerTest {
 		assertFalse(one.finalizes().getFirst().transactional());
 		assertEquals(PartitionPrecondition.Status.UNCONFIRMED,
 				one.finalizes().getFirst().preconditions().getFirst().status());
-		assertTrue(one.detaches().isEmpty());
+		assertTrue(one.expiries().isEmpty());
 		assertEquals(2, one.expiryDeferred());
 		PartitionPlan three = planner.plan(finalizing(3), parent(DataType.DATE), withPending(), List.of(),
 				concurrentFactory(true), PG, NOW);
-		assertEquals(List.of("events_p202608", "events_p202609"), names(three.detaches()));
+		assertEquals(List.of("events_p202608", "events_p202609"), names(three.expiries()));
 		assertEquals(0, three.expiryDeferred());
 	}
 

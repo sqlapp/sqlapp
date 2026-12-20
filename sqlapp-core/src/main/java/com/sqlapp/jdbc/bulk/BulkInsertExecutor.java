@@ -16,4 +16,19 @@ public interface BulkInsertExecutor {
 	default boolean supportsCallerTransactionAtomicity() {
 		return true;
 	}
+
+	/**
+	 * Options with which a load has the effect of INSERT statements: NULL is stored
+	 * as NULL, constraints are checked and triggers fire.
+	 */
+	default BulkOption insertOptions(final boolean keepIdentity) {
+		return BulkOption.builder().keepIdentity(keepIdentity).keepNulls(true).build();
+	}
+
+	/**
+	 * Fails when changes of the target table cannot be rolled back, as with a
+	 * storage engine without transactions.
+	 */
+	default void verifyTransactional(final Connection connection, final Table table) throws SQLException {
+	}
 }

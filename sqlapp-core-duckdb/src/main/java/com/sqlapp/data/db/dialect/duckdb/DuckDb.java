@@ -83,6 +83,16 @@ public class DuckDb extends Dialect {
 	}
 
 	@Override
+	public com.sqlapp.jdbc.sql.count.CountSqlSyntax getCountSqlSyntax() {
+		return com.sqlapp.jdbc.sql.count.CountSqlSyntax.standard();
+	}
+
+	@Override
+	public boolean supportsSequencePreallocation() {
+		return true;
+	}
+
+	@Override
 	protected void registerDataType() {
 		// VARCHAR (DuckDB ignores declared lengths)
 		getDbDataTypes().addVarchar("VARCHAR", LEN_2GB, type -> {
@@ -538,5 +548,14 @@ public class DuckDb extends Dialect {
 	@Override
 	public String toStringLiteral(final String value) {
 		return toStandardStringLiteral(value);
+	}
+
+	/**
+	 * {@code VARCHAR} has no enforced length.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.CHARACTERS;
 	}
 }

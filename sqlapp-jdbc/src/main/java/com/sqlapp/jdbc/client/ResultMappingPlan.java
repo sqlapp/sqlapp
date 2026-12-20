@@ -19,6 +19,7 @@
 
 package com.sqlapp.jdbc.client;
 
+import java.lang.reflect.Array;
 import java.lang.reflect.InvocationTargetException;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
@@ -60,11 +61,23 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 	static <T> ResultMappingPlan<T> create(final ResultTypeMetadata metadata, final ResultSetMetaData resultMetaData,
 			final Map<String, String> explicitColumns, final Set<String> excludedProperties,
 			final Converters converters, final String sourceIdentity) throws SQLException {
+		return create(metadata, resultMetaData, explicitColumns, excludedProperties, converters, sourceIdentity, false);
+	}
+
+	static <T> ResultMappingPlan<T> create(final ResultTypeMetadata metadata, final ResultSetMetaData resultMetaData,
+			final Map<String, String> explicitColumns, final Set<String> excludedProperties,
+			final Converters converters, final String sourceIdentity, final boolean ignoreMissingProperties)
+			throws SQLException {
+		if (ignoreMissingProperties && metadata.kind() != ResultTypeMetadata.Kind.BEAN) {
+			throw new ResultMappingException("ignoreMissingProperties requires a bean result type", sourceIdentity,
+					null);
+		}
 		final int columnCount = resultMetaData.getColumnCount();
 		final List<String> labels = new ArrayList<>(columnCount);
 		final Map<String, Integer> seen = new HashMap<>();
 		for (int i = 1; i <= columnCount; i++) {
-			final String label = resultMetaData.getColumnLabel(i);
+			final String reported = resultMetaData.getColumnLabel(i);
+			final String label = reported == null ? "" : reported;
 			final Integer previous = seen.put(label.toLowerCase(Locale.ROOT), i);
 			if (previous != null) {
 				throw new ResultMappingException("Duplicate result column label '" + label + "' (columns " + previous
@@ -77,6 +90,12 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 				throw new ResultMappingException(
 						"Scalar result type " + metadata.type().getName()
 								+ " requires exactly one column but the query returned " + columnCount,
+						sourceIdentity, null);
+			}
+			if (!explicitColumns.isEmpty() || !excludedProperties.isEmpty()) {
+				throw new ResultMappingException(
+						"Scalar result type " + metadata.type().getName()
+								+ " has no properties; remove the column mappings and excluded properties",
 						sourceIdentity, null);
 			}
 			return new ResultMappingPlan<>(metadata, converters, sourceIdentity, List.of());
@@ -111,13 +130,35 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 			}
 			assign(assigned, property, index + 1, labels.get(index), sourceIdentity);
 		}
-		final Set<String> explicitLabels = lowerCaseKeys(explicitColumns);
-		for (int i = 0; i < labels.size(); i++) {
-			final String label = labels.get(i);
-			if (explicitLabels.contains(label.toLowerCase(Locale.ROOT))) {
+		final Set<String> usedLabels = lowerCaseKeys(explicitColumns);
+		// 2. Columns stated by the registered mapping or @DbColumn.
+		final Map<Integer, ResultTypeMetadata.Property> stated = new HashMap<>();
+		for (final ResultTypeMetadata.Property property : properties.values()) {
+			final int index = property.column() == null ? -1 : indexOfLabel(labels, property.column());
+			if (index < 0 || usedLabels.contains(labels.get(index).toLowerCase(Locale.ROOT))) {
 				continue;
 			}
-			final ResultTypeMetadata.Property property = resolve(properties, label, sourceIdentity);
+			final ResultTypeMetadata.Property other = stated.putIfAbsent(index, property);
+			if (other != null) {
+				throw new ResultMappingException(
+						"Properties '" + other.name() + "' and '" + property.name() + "' of "
+								+ metadata.type().getName() + " are both mapped to column '" + labels.get(index) + "'",
+						sourceIdentity, null);
+			}
+			if (!excludedProperties.contains(property.name())) {
+				assign(assigned, property, index + 1, labels.get(index), sourceIdentity);
+			}
+		}
+		stated.keySet().forEach(index -> usedLabels.add(labels.get(index).toLowerCase(Locale.ROOT)));
+		// 3. Naming conventions, also for a stated column that the result renames.
+		final Map<String, ResultTypeMetadata.Property> byName = new LinkedHashMap<>(properties);
+		byName.values().removeIf(property -> property.use() == ResultTypeMetadata.Use.CHILDREN);
+		for (int i = 0; i < labels.size(); i++) {
+			final String label = labels.get(i);
+			if (usedLabels.contains(label.toLowerCase(Locale.ROOT))) {
+				continue;
+			}
+			final ResultTypeMetadata.Property property = resolve(byName, label, sourceIdentity);
 			if (property == null || excludedProperties.contains(property.name())) {
 				continue; // extra columns are ignored
 			}
@@ -128,14 +169,15 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 		for (final ResultTypeMetadata.Property property : properties.values()) {
 			final Assignment assignment = assigned.get(property.name());
 			if (assignment == null) {
-				if (!excludedProperties.contains(property.name())) {
+				if (property.use() == ResultTypeMetadata.Use.REQUIRED
+						&& !excludedProperties.contains(property.name())) {
 					missing.add(property.name());
 				}
 			} else {
 				ordered.add(assignment);
 			}
 		}
-		if (!missing.isEmpty()) {
+		if (!missing.isEmpty() && !ignoreMissingProperties) {
 			throw new ResultMappingException(
 					"No result column for " + metadata.type().getSimpleName() + " properties " + missing
 							+ "; result columns are " + labels
@@ -143,6 +185,25 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 					sourceIdentity, null);
 		}
 		return new ResultMappingPlan<>(metadata, converters, sourceIdentity, List.copyOf(ordered));
+	}
+
+	/**
+	 * A plan for a SELECT generated from a registered mapping, whose columns are
+	 * the given properties in this order.
+	 */
+	static <T> ResultMappingPlan<T> ofColumns(final ResultTypeMetadata metadata,
+			final List<EntityBinding.PropertyBinding> columns, final Converters converters,
+			final String sourceIdentity) {
+		final List<Assignment> assignments = new ArrayList<>(columns.size());
+		for (final EntityBinding.PropertyBinding column : columns) {
+			final ResultTypeMetadata.Property property = metadata.properties().get(column.name());
+			if (property == null) {
+				throw new MappingException("Property " + metadata.type().getName() + "." + column.name()
+						+ " has no setter or non-final field, so a selected row cannot be mapped to it");
+			}
+			assignments.add(new Assignment(property, assignments.size() + 1, column.column().getName()));
+		}
+		return new ResultMappingPlan<>(metadata, converters, sourceIdentity, List.copyOf(assignments));
 	}
 
 	private static Set<String> lowerCaseKeys(final Map<String, String> map) {
@@ -231,6 +292,11 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 		try {
 			if (metadata.kind() == ResultTypeMetadata.Kind.RECORD) {
 				final Object[] values = new Object[metadata.properties().size()];
+				for (final ResultTypeMetadata.Property property : metadata.properties().values()) {
+					if (property.use() != ResultTypeMetadata.Use.REQUIRED && property.type().isPrimitive()) {
+						values[property.componentIndex()] = Array.get(Array.newInstance(property.type(), 1), 0);
+					}
+				}
 				for (final Assignment assignment : assignments) {
 					values[assignment.property().componentIndex()] = read(resultSet, assignment.columnIndex(),
 							assignment.property().type(), assignment.label(), assignment.property().name());
@@ -271,7 +337,8 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 		if (boxed.isInstance(value)) {
 			return value;
 		}
-		if (Temporal.class.isAssignableFrom(boxed) || boxed.getName().startsWith("java.time.")) {
+		if (!(value instanceof CharSequence)
+				&& (Temporal.class.isAssignableFrom(boxed) || boxed.getName().startsWith("java.time."))) {
 			try {
 				final Object typed = resultSet.getObject(columnIndex, boxed);
 				if (boxed.isInstance(typed)) {
@@ -281,23 +348,36 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 				// Fall back to the shared converter policy.
 			}
 		}
+		return convert(converters, value, target, "column '" + label + "'", sourceIdentity);
+	}
+
+	/**
+	 * Converts a non-null value to the target type with the shared converters.
+	 *
+	 * @param source the origin of the value, for messages
+	 */
+	static Object convert(final Converters converters, final Object value, final Class<?> target, final String source,
+			final String sourceIdentity) {
+		final Class<?> boxed = box(target);
+		if (boxed.isInstance(value)) {
+			return value;
+		}
 		try {
 			final Object converted = converters.convertObject(value, boxed);
 			if (converted == null) {
-				throw new ResultMappingException("Cannot convert column '" + label + "' value of type "
+				throw new ResultMappingException("Cannot convert " + source + " value of type "
 						+ value.getClass().getName() + " to " + target.getName(), sourceIdentity, null);
 			}
 			return converted;
 		} catch (final ResultMappingException e) {
 			throw e;
 		} catch (final RuntimeException e) {
-			throw new ResultMappingException("Cannot convert column '" + label + "' value of type "
-					+ value.getClass().getName() + " to " + target.getName() + ": " + e.getMessage(), sourceIdentity,
-					e);
+			throw new ResultMappingException("Cannot convert " + source + " value of type " + value.getClass().getName()
+					+ " to " + target.getName() + ": " + e.getMessage(), sourceIdentity, e);
 		}
 	}
 
-	private static Class<?> box(final Class<?> type) {
+	static Class<?> box(final Class<?> type) {
 		if (!type.isPrimitive()) {
 			return type;
 		}

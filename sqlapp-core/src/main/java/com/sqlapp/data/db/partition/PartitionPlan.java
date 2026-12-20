@@ -21,8 +21,9 @@ import java.util.List;
  *                           value are expired, or {@code null} without
  *                           retention
  * @param expired            partitions older than the retention
- * @param detaches           expired partitions to detach in this run, in order,
- *                           when the policy has an expiry operation
+ * @param expiries           expired partitions to detach, drop or move in this
+ *                           run, in order, when the policy has an expiry
+ *                           operation
  * @param expiryDeferred     expired partitions left for later runs by
  *                           {@link PartitionExpiry#maxPerRun()}
  * @param issues             problems found
@@ -32,14 +33,14 @@ import java.util.List;
  */
 public record PartitionPlan(PartitionPolicy policy, Instant now, LocalDateTime currentPeriodStart,
 		PartitionKey key, boolean stopped, List<PlannedPartition> creates, PartitionBoundValue retentionBoundary,
-		List<PlannedPartition> expired, List<PlannedPartition> detaches, int expiryDeferred,
+		List<PlannedPartition> expired, List<PlannedPartition> expiries, int expiryDeferred,
 		List<PartitionPlanIssue> issues, List<PlannedPartition> finalizes) {
 
 	public PartitionPlan {
 		finalizes = finalizes == null ? List.of() : List.copyOf(finalizes);
 		creates = creates == null ? List.of() : List.copyOf(creates);
 		expired = expired == null ? List.of() : List.copyOf(expired);
-		detaches = detaches == null ? List.of() : List.copyOf(detaches);
+		expiries = expiries == null ? List.of() : List.copyOf(expiries);
 		issues = issues == null ? List.of() : List.copyOf(issues);
 	}
 
@@ -69,6 +70,6 @@ public record PartitionPlan(PartitionPolicy policy, Instant now, LocalDateTime c
 	 * @return {@code true} when nothing is to be created and nothing expired
 	 */
 	public boolean isEmpty() {
-		return creates.isEmpty() && expired.isEmpty() && detaches.isEmpty() && finalizes.isEmpty();
+		return creates.isEmpty() && expired.isEmpty() && expiries.isEmpty() && finalizes.isEmpty();
 	}
 }

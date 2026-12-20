@@ -5,9 +5,9 @@ sqlapp は、表の日付パーティションを前もって用意しておけ�
 | タスク | 内容 | データベースへの影響 |
 |---|---|---|
 | `planPartitionMaintenance` | 現在の区間とその後の区間のパーティションを計画し、期限切れのパーティションを一覧にし、実行できないことを報告します | 読み取りのみ |
-| `applyPartitionMaintenance` | 現在の区間とその後の区間で足りないパーティションを作成し、許可されていれば期限切れのパーティションを切り離します | パーティションを作成します。切り離しはポリシーとタスクの両方が許可した場合だけです。削除はしません |
+| `applyPartitionMaintenance` | 現在の区間とその後の区間で足りないパーティションを作成し、許可されていれば期限切れパーティションの処理（切り離し、退避、削除、直接削除・移動）を実行します | パーティションを作成します。切り離し・退避・削除・移動はポリシーとタスクの両方が許可した場合だけです |
 
-`expiry` の設定がなければ、期限切れのパーティションは報告するだけです。切り離したパーティションは、行を持ったまま通常の表として残ります。削除と退避は、この版では行いません。[期限切れのパーティションを切り離す](#detaching-expired-partitions)を参照してください。
+`expiry` の設定がなければ、期限切れのパーティションは報告するだけです。`expiry` により切り離したパーティションは、タスクとポリシーの両方で `archive` や `drop` を許可しない限り、行を持ったまま通常の表として残ります。[期限切れのパーティションを切り離す](#detaching-expired-partitions)および[切り離したパーティションの退避と削除](#archiving-and-dropping-detached-partitions)を参照してください。
 
 ## 最小の例 {#minimal-example}
 
@@ -72,6 +72,7 @@ CREATE TABLE public.events (
 | `expiry` | 任意。期限切れのパーティションをどうするかです。`retention` が必要です。[期限切れのパーティションを切り離す](#detaching-expired-partitions)を参照してください。 |
 | `maxPartitions` | 任意。保持する区間（`ahead + 1` と `retention` の合計）の上限です。超えるポリシーはその表を止めます（`MANY_PARTITIONS`）。数えるのはポリシーの区間で、実在するパーティション数ではありません。デフォルトパーティション、ポリシー外のパーティション、まだ切り離していないパーティションは数えません。指定しない場合、PostgreSQL ではパーティションが多いと計画が遅くなるため、1,000 を超えると警告します。 |
 | `defaultPartition` | 任意。`moveRows: true` と `maxRows: n` で、新しいパーティションの行をデフォルトパーティションから移します。[デフォルトパーティションからの行の移動](#moving-rows-out-of-the-default-partition)を参照してください。 |
+| `fileGroup` | 任意（SQL Server）。`ALTER PARTITION SCHEME ... NEXT USED` に使うファイルグループです。省略時は最後のパーティションと同じファイルグループを使います。 |
 | `nameTemplate` | 任意。新しいパーティションの名前です。`{table}` は表の名前、`{start:pattern}` は区間の始まりを `DateTimeFormatter` のパターンで書いたものです。既定は、`HOUR` では `{table}_p{start:yyyyMMddHH}`、`DAY` では `{table}_p{start:yyyyMMdd}`、`MONTH` では `{table}_p{start:yyyyMM}`、`YEAR` では `{table}_p{start:yyyy}`（区間が始まる年）です。現在、`ahead`、保持する区間の名前はすべて違っていなければなりません（`NAME_IN_USE`）。 |
 
 パーティションのキーとその型は表から決まり、ポリシーでは指定しません。未知のキー、型の誤り、足りない値はエラーです。エラーはすべて、`policies[1].retention` のように場所付きで報告され、ファイルが正しくなるまでデータベースは読みません。
@@ -380,9 +381,260 @@ MySQL 8.0 以降で、パーティションの計画と作成、期限切れの�
 - 切り離しの文は 1 つずつコミットします。途中で止まった切り離しは、パーティションがあるのにその名前の表を残します。これは保留中（`DETACH_PENDING`）として報告し、それが終わるまでほかは切り離しません。`finalizePending: true` と `FINALIZE` の許可があれば、次の実行が実行の記録から、まだ済んでいない段階だけを実行して完了させます。
 - `ARCHIVE` は切り離した表を `RENAME TABLE` で移し、`DROP` は `DROP TABLE` で削除します。ビューが使う表は移動も削除もせず、トリガーのある表は移動しません。
 - 期限切れには、パーティションと切り離した表を示す InnoDB の `TABLE_ID` を読むための `PROCESS` 権限と、データベースへの `LOCK TABLES` と `CREATE` が必要です。データベース名、表名、パーティション名は英字、数字、`_`、`$` だけにしてください。
-- MariaDB と Aurora MySQL は有効にしていません。
+- Aurora MySQL は有効にしていません。
 
 設計は [partition-mysql.md](../development/partition-mysql.md) にあります。
+
+## MariaDB {#mariadb}
+
+MariaDB 10.5 以降（Docker で 10.5、11.4、11.8 を確認済み）で、MySQL と同じ RANGE / RANGE COLUMNS キーとポリシーファイルを使って計画、作成、切り離し、退避、削除ができます。表は `database.table` と書きます。
+
+- パーティション作成は `ALTER TABLE ... ADD PARTITION (...)`、`MAXVALUE` 分割は `ALTER TABLE ... REORGANIZE PARTITION ...` を使います（MariaDB の `ALTER TABLE` 文法ではパーティション操作の前に `ALGORITHM=` や `LOCK=` 句を置けません）。
+- MariaDB 10.7 以降（`Mariadb10_70`、11.4 / 11.8 を含む）では、`DETACH` にネイティブの単一文 `ALTER TABLE db.t CONVERT PARTITION p TO TABLE db.p` を使います。保留状態は生じないため `FINALIZE` は提供しません。切り離しには `PROCESS`（`INNODB_SYS_TABLES` 参照用）、表への `ALTER` / `DROP`、データベースへの `CREATE` / `INSERT` 権限が必要です。
+- MariaDB 10.5 / 10.6（`Mariadb10_50`）では、`DETACH` に MySQL と同じ 6 段階の `CREATE TABLE LIKE` + `REMOVE PARTITIONING` + `LOCK TABLES` + `EXCHANGE PARTITION` + `DROP PARTITION` + `UNLOCK TABLES` 方式と `FINALIZE` 再開を使います。
+- `ARCHIVE` は `LOCK TABLES ... WRITE` の下で `ALTER TABLE db.p RENAME TO arch.p` を使って退避します（MariaDB は `LOCK TABLES` 保持中の `RENAME TABLE` をエラー 1192 で拒否するため）。InnoDB の `TABLE_ID`（`information_schema.INNODB_SYS_TABLES`）は維持されます。`DROP` は `DROP TABLE` を実行します。ビューからの参照は `information_schema.VIEWS` で検出し、退避と削除を止めます。
+- `lockTimeout` は `lock_wait_timeout`（秒単位、エラー 1205 は `LOCK_TIMEOUT`）、`statementTimeout` は `max_statement_time`（小数秒単位、エラー 1969 は `STATEMENT_TIMEOUT`）および JDBC クエリタイムアウトを設定し、終了後に元に戻します。
+- DB 識別子は Primary 状態の Galera クラスタでは `wsrep_cluster_state_uuid`、それ以外では `mariadb-server:<hostname>:<port>:<server_id>` を使います。
+
+設計は [partition-mariadb.md](../development/partition-mariadb.md) にあります。
+
+## SQL Server {#sql-server}
+
+SQL Server 2016 SP1 以降（Docker で 2017、2019、2022、2025 を確認済み）で、計画、作成、`SWITCH PARTITION` + `MERGE RANGE` による切り離し、退避（`ALTER SCHEMA ... TRANSFER`）、削除（`DROP TABLE`）ができます。表は `schema.table` と書きます。
+
+```yaml
+policies:
+  - id: orders-monthly
+    table: dbo.orders
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    fileGroup: FG_ORDERS
+    retention:
+      months: 24
+    expiry:
+      action: DETACH
+      mode: NORMAL
+      maxPerRun: 1
+      archive:
+        schema: archive
+      drop:
+        after:
+          months: 3
+```
+
+- 対象は `date`、`datetime`、`datetime2`、`datetimeoffset` のいずれか 1 列に対する `RANGE RIGHT` パーティション関数のみです。`RANGE LEFT`、`smalldatetime`、計算列、複数の構成や表で共有されたパーティション関数（`PARTITION_FUNCTION_SHARED`）は `UNSUPPORTED` になります。
+- 新しい境界は既存の最も高い境界より上に追加し、境界ごとに `ALTER PARTITION SCHEME ... NEXT USED`（`fileGroup` 指定時はそのファイルグループ、省略時は最後のパーティションのファイルグループ）と `ALTER PARTITION FUNCTION ... SPLIT RANGE (...)` を実行します。最も高い境界より下に抜けている区間は `PERIODS_MISSING` として報告し、補いません。
+- 最後のパーティションは最も高い境界以上のすべての値を受け取ります。新境界以上の行は `TOP (maxRows + 1)` で数え、`defaultPartition.moveRows`、`maxRows`、`allowDefaultRowMove` がない場合は行のある分割で表を止めます（`DEFAULT_PARTITION_HAS_ROWS`）。
+- 期限切れの切り離しは 1 トランザクション内（`mode: NORMAL`、保留状態が生じないため `CONCURRENTLY` と `FINALIZE` は提供しません）で実行します。パーティションと同じファイルグループに整合索引付きのステージング表 `<table>_x<boundary>` を作り、`ALTER TABLE ... SWITCH PARTITION $PARTITION.<fn>(...) TO staging` の後、`ALTER PARTITION FUNCTION ... MERGE RANGE (...)` で空パーティションを統合します。最も低いパーティションを統合した後は、先頭のパーティションがそれより古い値を受け取ります。非整合索引、インデックス付きビュー、非整合列ストア索引がある表は切り離しのみ `NOT_SWITCHABLE` となり、作成は続行します（適用時に切り離しが許可されている場合、作成の実行後に切り離しが `NOT_APPLIED` として報告されるため、エラーは隠れません）。
+- 実行ロックは `sp_getapplock`（`Exclusive`, `Transaction`）、`lockTimeout` は `SET LOCK_TIMEOUT`（終了後に復元、エラー `1222` は `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います。時計は `SYSDATETIMEOFFSET()`、識別子名は 128 文字の `sysname` 上限で確認し、権限（表・構成・関数への `ALTER`、スキーマへの `CREATE TABLE` / `ALTER`）は `HAS_PERMS_BY_NAME` で確認します。
+- DB 識別子に `database_guid` + `DB_NAME()`（`sys.database_recovery_status` を参照できない場合は `SERVERPROPERTY('ServerName')` + `DB_NAME()` にフォールバック）を使うため、Always On 可用性グループのフェイルオーバー後も記録を引き継げます。
+- Azure SQL Database（`EngineEdition = 5`）および Azure SQL Managed Instance（`EngineEdition = 8`）は **experimental**（実環境未検証）として有効化しています。Azure SQL Database では `PRIMARY` ファイルグループのみ利用できるため、`fileGroup` は省略するか `PRIMARY` を指定してください。
+
+設計は [partition-sqlserver.md](../development/partition-sqlserver.md) にあります。
+
+## Oracle {#oracle}
+
+Oracle 18c（12.2 以降の Dialect モデル）以降（Docker で Oracle 18c XE 18.4 および Oracle Free 23ai/26ai を確認済み）で、計画、作成、`EXCHANGE PARTITION` + `DROP PARTITION` による切り離しと `FINALIZE` 再開、および `DROP` による退役（`DROP TABLE ... PURGE`）ができます。表は `SCHEMA.TABLE` と書きます。
+
+```yaml
+policies:
+  - id: orders-monthly
+    table: APP.ORDERS
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    nameTemplate: "ORDERS_P{start:yyyyMM}"
+    retention:
+      months: 24
+    expiry:
+      action: DETACH
+      mode: NORMAL
+      maxPerRun: 1
+      finalizePending: true
+      drop:
+        after:
+          months: 3
+```
+
+- 対象は `DATE` または `TIMESTAMP`（タイムゾーンなし）の単一列による `RANGE` パーティション分割のみです。コンポジットパーティション（サブパーティション）、インターバルパーティション表（Oracle が自動管理するため）、式のキー、複数列のキー、`TIMESTAMP WITH [LOCAL] TIME ZONE`、表レベルの圧縮が有効なパーティション表は `UNSUPPORTED` / `UNSUPPORTED_OPERATION` として報告します。
+- パーティションは上限のみを持ちます（`VALUES LESS THAN`）。新しいパーティションは Oracle のパーティション保守 DDL パスを再利用して、最も高い上限より上に `ALTER TABLE ... ADD PARTITION` で追加します。
+- `MAXVALUE` パーティションがある場合は `ALTER TABLE ... SPLIT PARTITION` で新しいパーティションを作成します（ローカル索引は `UPDATE INDEXES`、索引構成表では `UPDATE GLOBAL INDEXES` で維持します）。`MAXVALUE` パーティション内の行は `ROWNUM <= maxRows + 1` で数え、行がある場合は `defaultPartition.moveRows`、`maxRows`、`allowDefaultRowMove` が必要です（指定がない場合は `DEFAULT_PARTITION_HAS_ROWS`）。
+- Oracle の DDL 文はそれぞれ自動コミットするため、作成と切り離しはデータベーストランザクションの外で実行します。
+- `expiry` は `mode: NORMAL` のみ（`CONCURRENTLY` は提供しません）と `DROP` 退役（`DROP TABLE ... PURGE`）に対応します。Oracle にはスキーマをまたぐ表のリネームがないため、`ARCHIVE` には対応しません。
+- 切り離しは次の 3 つの自動コミット段階で実行します。
+  1. `CREATE TABLE schema.p FOR EXCHANGE WITH TABLE schema.parent`
+  2. `ALTER TABLE schema.parent EXCHANGE PARTITION p WITH TABLE schema.p WITH VALIDATION UPDATE [GLOBAL] INDEXES`
+  3. `ALTER TABLE schema.parent DROP PARTITION p UPDATE [GLOBAL] INDEXES`
+  途中で中断した切り離しは、パーティションが残ったまま同じ名前の独立した表を残します（`DETACH_PENDING`）。`finalizePending: true` と `FINALIZE` の許可があれば、次の実行が現在の状態を確認し、実行記録から未完了の段階だけを実行して完了させます（パーティションと独立した表の両方に行がある場合は停止します）。
+- 切り離した表は `DATA_OBJECT_ID`（未設定時は `OBJECT_ID`）で追跡し、`DROP` 退役を行います。
+- 実行ロックは権限があれば `DBMS_LOCK` を使い、ない場合は JVM 内の協調ロックにフォールバックします。`lockTimeout` は `ALTER SESSION SET DDL_LOCK_TIMEOUT = <seconds>` に設定し（終了後に復元、`ORA-00054`、`ORA-04021`、`ORA-30006` は `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います（`ORA-01013` は `STATEMENT_TIMEOUT`）。
+- DB 識別子は `SYS_CONTEXT('USERENV', 'DB_UNIQUE_NAME')` と `CON_NAME`、親表の識別子は `ALL_OBJECTS.OBJECT_ID`、時計は `SYSTIMESTAMP` を使います。識別子は Oracle の 128 バイト UTF-8 上限で確認し、1,000 パーティションを超えるポリシーは警告します（`MANY_PARTITIONS`）。
+- 接続ユーザーは表のスキーマを所有しているか、`ALTER ANY TABLE`（作成）、`CREATE ANY TABLE` および `LOCK ANY TABLE` または対象表への `READ` 以外のオブジェクト権限（切り離し）、`DROP ANY TABLE`（削除）の権限が必要です。
+
+## SAP HANA {#sap-hana}
+
+SAP HANA 2.0 以降で、計画、不足している RANGE パーティションの作成（`ALTER TABLE ... ADD PARTITION`）、`PARTITION OTHERS` の行移動ガード、および `retention` による期限切れパーティションの報告ができます。表は `SCHEMA.TABLE` と書きます。
+
+```yaml
+policies:
+  - id: orders-monthly
+    table: APP.ORDERS
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    retention:
+      months: 24
+```
+
+- 対象はカラムテーブルにおける `DATE`、`SECONDDATE`、`TIMESTAMP` の単一列による単一階層の `RANGE` パーティション分割のみです。ローテーブル、複数階層（サブパーティション）表、3 階層／定義ベースの表、動的レンジパーティション（`OTHERS DYNAMIC THRESHOLD` / `INTERVAL`）、複数列キー、式のキー（`YEAR(col)`、`MONTH(col)`、`HOUR(col)`）は `UNSUPPORTED` / `UNSUPPORTED_KEY` として報告します。
+- 各パーティションは明示的な半開の日付粒度境界（`'yyyy-MM-dd' <= VALUES < 'yyyy-MM-dd'`）を持ちます。SAP HANA の `TABLE_PARTITIONS` カタログは境界を `yyyyMMdd` 形式で返し、`ADD PARTITION` DDL は `DATE`、`SECONDDATE`、`TIMESTAMP` のいずれの列でも日付のみのリテラル（`ALTER TABLE schema.table ADD PARTITION '2026-12-01' <= VALUES < '2027-01-01'`）で出力します。
+- `DAY`、`MONTH`、`YEAR` 間隔に対応します。列をそのままキーにした SAP HANA の RANGE パーティションは日付粒度の境界しか受け付けないため、`HOUR` は `UNSUPPORTED`（`UNSUPPORTED_OPERATION`）として報告します。
+- `PARTITION OTHERS`（デフォルトパーティション）がある場合、SAP HANA は `ADD PARTITION` 時に該当する行を `OTHERS` から新しいパーティションへ自動的に移動します。計画では `DUMMY` に対する 1 回のクエリで各新範囲の行数を `LIMIT (maxRows + 1)` で数え、行がある場合は `defaultPartition.moveRows`、`maxRows`、`allowDefaultRowMove` が必要です（指定がない場合は `DEFAULT_PARTITION_HAS_ROWS`）。
+- SAP HANA の DDL は自動コミットするため、作成はデータベーストランザクションの外で実行します。SAP HANA のドライバーは `abort` に対応していませんが、コミットすべき変更が残らないため、切れた接続は代わりに閉じ、結果を読み直します。
+- SAP HANA 2.0 にはメタデータのみの `DETACH` / `EXCHANGE` / `SWITCH` パーティション操作がないため、`expiry`（`DETACH`、`ARCHIVE`、`DROP`）は非対応であり `UNSUPPORTED_OPERATION` として報告します。`retention` を設定した場合の期限切れパーティションの報告は行います。
+- SAP HANA にはサーバー側の名前付きアドバイザリロックがないため、DB 識別子と `TABLE_OID` をキーにした JVM 内の協調ロックを使います。`lockTimeout` は `SET TRANSACTION LOCK WAIT TIMEOUT <ms>` に設定し（エラーコード `131`、`133`、`146` は `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います（エラーコード `139`、`613` は `STATEMENT_TIMEOUT`）。
+- DB 識別子は `SYS.M_DATABASE` の `SYSTEM_ID` と `DATABASE_NAME`、親表の識別子は `TABLES.TABLE_OID`、時計は `CURRENT_UTCTIMESTAMP` を使います。識別子は SAP HANA の 127 文字上限で確認し、1,000 パーティションを超えるポリシーは警告します（`MANY_PARTITIONS`）。
+- 接続ユーザーは表のスキーマを所有しているか（`SCHEMAS.SCHEMA_OWNER`）、表またはスキーマに対する `ALTER` 権限が必要です（`EFFECTIVE_PRIVILEGES`）。
+
+## IBM Db2 {#ibm-db2}
+
+IBM Db2 LUW 11.5 および 12.1（`Db2_1150` 以降）で、計画、`ADD PARTITION` による作成、`DETACH PARTITION ... INTO ...` による切り離し、`DROP` による退役（`DROP TABLE`）ができます。表は `SCHEMA.TABLE` と書きます。
+
+```yaml
+policies:
+  - id: events-monthly
+    table: APP.EVENTS
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    nameTemplate: "EVENTS_P{start:yyyyMM}"
+    retention:
+      months: 24
+    expiry:
+      action: DETACH
+      mode: NORMAL
+      maxPerRun: 1
+      drop:
+        after:
+          months: 3
+```
+
+- 対象は `DATE` または `TIMESTAMP` の単一列による `RANGE` パーティション分割のみです。コンポジットパーティション、列オーガナイズ表（`TABLEORG='C'`）、式のキー、複数列のキー、アタッチ保留状態（`STATUS='A'`、`SET INTEGRITY` 待ち）のパーティションを持つ表は `UNSUPPORTED` / `UNSUPPORTED_OPERATION` として報告します。
+- 既存のパーティションは半開区間（`STARTING FROM (...) INCLUSIVE` または `MINVALUE`、および `ENDING AT (...) EXCLUSIVE` または `MAXVALUE`）である必要があります。半開区間でない有限境界は推測せず `UNREADABLE_BOUND` として報告します。
+- 新しいパーティションは `ALTER TABLE ... ADD PARTITION ... STARTING FROM (...) INCLUSIVE ENDING AT (...) EXCLUSIVE` で追加し、期限切れパーティションは `ALTER TABLE ... DETACH PARTITION ... INTO ...` で切り離します。いずれも Db2 のトランザクション内で実行します。
+- `expiry` は `mode: NORMAL` のみ（`CONCURRENTLY` と `FINALIZE` は提供しません。Db2 は非同期パーティション切り離しの後処理をバックグラウンドで完了します）と `DROP` 退役（`DROP TABLE`）に対応します。Db2 LUW にはメタデータのみでスキーマをまたぐ表のリネームがないため、`ARCHIVE` には対応しません。
+- 切り離した独立表は `SYSCAT.TABLES` の `(TBSPACEID, TABLEID)` で追跡し、`DROP` 退役を行います。
+- 実行ロックは実行可能であれば `DBMS_LOCK` を使い、利用できない場合は JVM 内の協調ロックにフォールバックします。`lockTimeout` は `SET CURRENT LOCK TIMEOUT <seconds>` に設定し（終了後に復元、SQLCODE `-911` / `-913` 理由コード `68` は `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います（SQLCODE `-952` / SQLSTATE `57014` は `STATEMENT_TIMEOUT`）。
+- DB 識別子は `CURRENT SERVER`（取得できる場合はホスト名とインスタンス名を含む）、時計は `CURRENT TIMESTAMP - CURRENT TIMEZONE`（UTC）を使い、識別子は Db2 の 128 バイト UTF-8 上限で確認します。1,000 パーティションを超えるポリシーは警告します（`MANY_PARTITIONS`）。
+- 接続ユーザーは `SYSADM` / `DBADM` を持つか、表の所有者であるか、`ALTER` / `CONTROL`（作成）、対象スキーマの `CREATEIN` / `CREATETAB`（切り離し）、`CONTROL` / `DROPIN`（削除）の権限が必要です。
+
+## IBM Informix {#ibm-informix}
+
+IBM Informix（Docker で Informix 14.10 を確認済み）では、`FRAGMENT BY EXPRESSION` 表に対して、計画、`ALTER FRAGMENT ON TABLE ... ADD PARTITION` による作成、`REMAINDER` の行移動ガード（`BEFORE <remainder>`）、`ALTER FRAGMENT ON TABLE ... DETACH PARTITION` による切り離し、および `DROP` による退役（`DROP TABLE`）ができます。表は `owner.table` と書きます。
+
+```yaml
+policies:
+  - id: events-monthly
+    table: informix.events
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    nameTemplate: "events_p{start:yyyyMM}"
+    retention:
+      months: 24
+    expiry:
+      action: DETACH
+      mode: NORMAL
+      maxPerRun: 1
+      drop:
+        after:
+          months: 3
+```
+
+- 対象は `DATE` または `DATETIME YEAR TO ...` の単一列に対する半開区間のレンジ条件（`col >= low AND col < high`、`col < high`、`col >= low`、および任意の `REMAINDER` フラグメント）を持つ `FRAGMENT BY EXPRESSION` 表のみです。`FRAGMENT BY RANGE ... INTERVAL(...)` 表（Informix が自動管理するため）、`ROUND ROBIN`、`LIST`、型付き副表（`UNDER`）、複数列や半開区間でない式は `UNSUPPORTED` / `UNREADABLE_BOUND` として報告します。
+- 新しい `DATE` 境界はロケールに依存しない `MDY(month, day, year)` リテラルを使います（`DBDATE` によって境界が変わらないようにするため）。`DATETIME` 境界は列の `DATETIME YEAR TO ...` 修飾子に合わせます。新しいフラグメントは最後の非 `REMAINDER` フラグメントの dbspace を引き継ぎます。
+- `REMAINDER` フラグメントがある場合、`ADD PARTITION ... BEFORE <remainder>` により該当する行が `REMAINDER` から新しいフラグメントへ自動的に移動します。計画では `sysmaster:sysdual` に対するクエリで各新範囲の行数を `SELECT FIRST (maxRows + 1) 1` で数え、行がある場合は `defaultPartition.moveRows`、`maxRows`、`allowDefaultRowMove` が必要です（指定がない場合は `DEFAULT_PARTITION_HAS_ROWS`）。
+- 作成、切り離し、削除は Informix のトランザクション内で実行します。接続先のデータベースはトランザクションログ有効（`sysmaster:sysdatabases` の `is_logging = 1`）である必要があります。
+- `expiry` は `mode: NORMAL` のみ（`CONCURRENTLY` と `FINALIZE` は提供しません）と `DROP` 退役（`LOCK TABLE ... IN EXCLUSIVE MODE` + `DROP TABLE`）に対応します。Informix にはメタデータのみで所有者をまたぐ表のリネームがないため、`ARCHIVE` には対応しません。
+- 切り離した独立表は `systables.tabid` で追跡し、`DROP` 退役を行います。
+- Informix にはサーバー側の名前付きアドバイザリロックがないため、DB 識別子と `tabid` をキーにした JVM 内の協調ロックを使います。`lockTimeout` は `SET LOCK MODE TO WAIT <seconds>` に設定し（終了後に `NOT WAIT` へ復元、`-107`、`-143`、`-154`、`-244` などのロックエラーは `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います（`-213` は `STATEMENT_TIMEOUT`）。
+- DB 識別子は `DBINFO('dbhostname')`、`DBSERVERNAME`、`DBINFO('dbname')`、時計は `DBINFO('utc_current')`（UTC エポック秒）を使い、識別子は Informix の 128 バイト UTF-8 上限で確認します。1,000 パーティションを超えるポリシーは警告します（`MANY_PARTITIONS`）。
+- 接続ユーザーは `informix` または DBA（`sysusers.usertype = 'D'`）、表の所有者、あるいは `systabauth` の `ALTER` 権限（切り離しには `RESOURCE` / `DBA`、`DROP` には表の所有者または DBA）が必要です。
+
+## ClickHouse {#clickhouse}
+
+ClickHouse（`MergeTree` 系、24.8 LTS 以降。Docker で 24.8 と 25.8 を確認済み）は `PARTITION BY <expr>` に基づいて `INSERT` 時にパーティションを自動生成するため、未来期間の事前作成（`ahead`）は使いません。ClickHouse のパーティション保守では、保持期間に基づく **`DROP_PARTITION`** と **`MOVE`**（`ALTER TABLE ... MOVE PARTITION ID '...' TO TABLE ...`）を計画・適用します。
+
+```yaml
+policies:
+  - id: events-monthly
+    table: analytics.events
+    interval: MONTH
+    timeZone: UTC
+    retention:
+      months: 12
+    expiry:
+      action: MOVE
+      targetTable: analytics.events_archive
+      maxPerRun: 1
+```
+
+`DROP_PARTITION` または `MOVE` を適用するには、タスク側で明示的に許可する必要があります。
+
+```groovy
+applyPartitionMaintenance {
+    policyFile = file('partition-policies.yaml')
+    allowedExpiryOperations = ['MOVE'] // or ['DROP_PARTITION']
+}
+```
+
+- ClickHouse の表では `retention` が必須です。`expiry` を省略すると、削除や移動を行わずに期限切れパーティションのみを報告します。`ahead`、`nameTemplate`、`defaultPartition`、`fileGroup` を指定すると検証エラー（`INVALID_POLICY_OPTION`）になります。
+- `DROP_PARTITION` と `MOVE` では `expiry.mode` は省略可能で、既定値は `NORMAL` です。RDBMS Dialect の `DETACH` では引き続き `expiry.mode` が必須です。
+- **`MOVE` の移動先要件**: `targetTable` はすでに存在し、移動元と異なる表であり、ゼロ以外の UUID を持ち、エンジン（**引数を含む**。例: `ReplacingMergeTree(ver)`）、列と物理型、`PARTITION BY`、`ORDER BY`、`PRIMARY KEY`、`storage_policy`、スキッピングインデックス（完全一致）、プロジェクション（完全一致）が移動元と一致している必要があります。列レベルの `TTL`、行を削除する `TTL`、または `GROUP BY` 付きの `TTL` を持つ移動先表は拒否されます（`MOVE_TARGET_INCOMPATIBLE`。許可されるのは `TO DISK`、`TO VOLUME`、`RECOMPRESS` のみです）。
+- **`MOVE` の動作上の注意**: ClickHouse の `MOVE PARTITION TO TABLE` は移動先の `MATERIALIZED VIEW` を起動せず、移動先の `CONSTRAINT` も検査しません。`max_partition_size_to_drop` は `MOVE` を止めません。
+- 対応エンジン: `Atomic` データベース（非ゼロの表 UUID）上の非複製 `MergeTree` 系テーブル。`Replicated*`、`Shared*`、`Distributed`、`Memory`、および `Ordinary` データベース（オールゼロ UUID）は `UNSUPPORTED` として報告します。
+- 対応する `PARTITION BY` 式: `toYYYYMM(col[, tz])`、`toYYYYMMDD(col[, tz])`、`toStartOfMonth(col[, tz])`、`toStartOfDay(col[, tz])`（`DateTime` / `DateTime64` のみ）、`toDate(col[, tz])`、`toYear(col[, tz])`、`toStartOfYear(col[, tz])`、`toStartOfHour(col[, tz])`、および裸の `Date` 列。このバージョンでは `Date32`、`Nullable(...)`、`LowCardinality(...)` 列は `UNSUPPORTED_KEY` です。
+- `DateTime` / `DateTime64` の実効タイムゾーンの優先順位は「関数の引数 → 列の型 → `serverTimeZone()`」で、`policy.timeZone` と一致している必要があります。
+- パーティションを削除する直前に、`system.parts` の `max_date` / `max_time` が設定済み（`1970-01-01` / エポック 0 ではない）かつ保持境界より厳密に前であることを確認します。ClickHouse の `max_partition_size_to_drop` 上限（既定 50 GB）は上書きしないため、上限を超えるパーティションは `DDL_ERROR` として失敗します。
+- **遅着データの契約**: 承認済みプランのハッシュには期限切れパーティションのみを含めるため、通常期間や未来期間への `INSERT` で承認済みプランは無効になりません。`plan` と `apply` の間にすでに期限切れのパーティションへ追加された行は、そのパーティションと一緒に削除されます。削除後に遅着データが挿入されるとパーティションが自動再作成され、次回以降の実行で再び期限切れとして処理されます。
+- **ロックと権限**: ClickHouse にはサーバー側のセッションアドバイザリロックがないため、`serverUUID` と表 UUID をキーにした JVM 内の協調ロックを使います（`IN_JVM_RUN_LOCK` の `WARNING` を出力します。同じ表に対する別プロセスの sqlapp 実行は DB では排他されません）。`DROP_PARTITION` には、接続ユーザー（直接または `enabledRoles()` 経由）に対象表へのテーブル単位の `ALTER DELETE`、`ALTER TABLE`、`ALTER`、または `ALL` が必要です。`MOVE` には、移動元表へのテーブル単位の `SELECT` と `ALTER DELETE`（または `ALL`）、および移動先表へのテーブル単位の `INSERT`（または `ALL`）が必要です。
+
+## Vertica {#vertica}
+
+Vertica（25.1.0 以降。Docker で `ratiopbc/vertica-ce:v25.1.0-0` と `vertica-jdbc:25.3.0-0` を用いて確認済み。未確認の旧バージョンは `UNSUPPORTED` として報告）は `PARTITION BY <expr>` に基づいて `INSERT` 時にパーティションを自動生成するため、未来期間の事前作成（`ahead`）は使いません。Vertica のパーティション保守では、保持期間に基づく **`DROP_PARTITION`**（`SELECT DROP_PARTITIONS(..., false)`）と **`MOVE`**（`SELECT MOVE_PARTITIONS_TO_TABLE(..., false)`）を計画・適用します。
+
+```yaml
+policies:
+  - id: events-monthly
+    table: analytics.events
+    interval: MONTH
+    timeZone: UTC
+    retention:
+      months: 12
+    expiry:
+      action: MOVE
+      targetTable: analytics.events_archive
+      maxPerRun: 1
+```
+
+`DROP_PARTITION` または `MOVE` を適用するには、タスク側で明示的に許可する必要があります。
+
+```groovy
+applyPartitionMaintenance {
+    policyFile = file('partition-policies.yaml')
+    allowedExpiryOperations = ['MOVE'] // or ['DROP_PARTITION']
+}
+```
+
+- Vertica の表では `retention` が必須です。`expiry` を省略すると、削除や移動を行わずに期限切れパーティションのみを報告します。`ahead`、`nameTemplate`、`defaultPartition`、`fileGroup` を指定すると検証エラー（`INVALID_POLICY_OPTION`）になります。
+- `DROP_PARTITION` と `MOVE` では `expiry.mode` は省略可能で、既定値は `NORMAL` です。`force_split` は常に `false` です。
+- **表の要件**: `v_catalog.tables.partition_expression` が空でなく、`partition_group_expression` が空である必要があります（`GROUP BY` による階層パーティションは `UNSUPPORTED_KEY` として拒否します）。空の `partition_key` を持つ表（`PARTITION BY` を変更して `REORGANIZE` していない状態）は `UNREADABLE_BOUND` で計画を停止します。
+- **対応する `PARTITION BY` 式**（Vertica 正規化形式）: `date_trunc('month'|'day'|'year'|'hour', col)`、`EXTRACT(YEAR FROM col)*100 + EXTRACT(MONTH FROM col)` / `YEAR(col)*100 + MONTH(col)`（任意の `::int` キャスト付きの `date_part` に正規化）、`EXTRACT(YEAR FROM col)` / `YEAR(col)`、`col::date`、裸の `DATE` 列、および明示的な `AT TIME ZONE '<zone>'` / `timezone('<zone>', col)` で包まれた `TIMESTAMPTZ`。明示的なタイムゾーンのない裸の `TIMESTAMPTZ` は `UNSUPPORTED_KEY` として拒否します。
+- **`MOVE` の移動先要件**: Vertica は移動対象が 0 件でも存在しない移動先表を自動作成するため、sqlapp は計画時および実行前に `targetTable` がすでに存在し、有効な `table_id`、一致する列・型・NULL 制約、および一致する `PARTITION BY` 式を持つことを必須とします。実行時には Vertica 自身もプロジェクションのソート順・セグメンテーション・制約の互換性を検査します（エラー 7119）。ドットや二重引用符を含む移動先識別子は SQL の二重引用符識別子（例: `"My.Schema"."My.Tbl""Q"`）で指定できます。
+- **戻り値検査と `MOVE` 後の検証**: `DROP_PARTITIONS` と `MOVE_PARTITIONS_TO_TABLE` は何も削除・移動しなかった場合でもエラーにせずステータス文字列を返します。sqlapp は戻り値文字列を検査し、`'Partition dropped'` または `N >= 1` 件のパーティション移動が報告されない限り適用済みとしません。`MOVE` の実行後は、移動先が計画時と同じ `table_id` を持ち、スーパープロジェクション上に新しい `ros_id` があることを確認します（切断などの不確実なエラーからの回復時には、1 つのスーパープロジェクション上で `ros_row_count - deleted_row_count` による有効行数の増加も確認します）。
+- **タイムアウト、ロック、権限**: sqlapp は実行前の `LockTimeout`（`v_monitor.configuration_parameters`）と `RUNTIMECAP`（`SHOW RUNTIMECAP`）を記録したうえで、`ALTER SESSION SET LockTimeout`（スーパーユーザー・一般ユーザー双方で `MOVE_PARTITIONS_TO_TABLE` の `O` ロック待ちを制限）と `SET SESSION RUNTIMECAP`（ユーザー自身の `RUNTIMECAP` 上限がすでに厳しい場合はそれを維持）を設定し、終了後に元の値へ正確に復元します。Vertica にはサーバー側のセッションアドバイザリロックがないため、`database_id` と `table_id` をキーにした JVM 内の協調ロックを使います（`IN_JVM_RUN_LOCK` の `WARNING` を出力します。別プロセスの sqlapp 実行は DB では排他されません）。`DROP_PARTITIONS` と `MOVE_PARTITIONS_TO_TABLE` はどちらも進行中のトランザクションを暗黙コミットするため、トランザクション外で実行します。`DROP_PARTITION` には（直接、ロール経由、または `PUBLIC` 経由で）移動元表への `TRUNCATE` とスキーマへの `USAGE` が必要です。`MOVE` には移動元表への `SELECT` と `TRUNCATE`、移動先表への `INSERT`、および両スキーマへの `USAGE` が必要です。
+- **既知の制限（単一ノード検証）**: Vertica のパーティション保守は単一ノード環境（`ratiopbc/vertica-ce:v25.1.0-0`）でのみ検証済みであり、複数ノードクラスタ（複数ノードのセグメントまたは複製スーパープロジェクション）は未検証です。
 
 ## 対応するデータベースと制限 {#supported-databases-and-limits}
 
@@ -390,8 +642,16 @@ MySQL 8.0 以降で、パーティションの計画と作成、期限切れの�
 |---|---|
 | データベース | PostgreSQL の Dialect 10 から 19。PostgreSQL 10.23、11.22、14.22、18.4 で確認済みで、適用の詳細なケースは 18.4 で実行しました。`CONCURRENTLY` と `FINALIZE` には PostgreSQL 14 以降が必要です。 |
 | YugabyteDB | YSQL 15 で、2025.2.0.0 と 2026.1.2.0 で確認済みです。`yb_ddl_transaction_block_enabled` がオンでない限り、適用は何も変更しません。退避、削除、デフォルトパーティションからの行の移動にはテーブル単位のロック（`enable_object_locking_for_table_locks`）も必要です。`CONCURRENTLY` と `FINALIZE` は提供しません。2025.2 では、ロック待ちは `lockTimeout` にかかわらず約 2 秒で `XX000` になります。クラスタは `universe_uuid` で識別し、3 ノードで確認済みです。YSQL 11 は有効にしていません。 |
-| PostgreSQL をもとにしたその他の製品 | Aurora、AlloyDB（クラウドと Omni）、EDB は有効にしていません。確認できず、AlloyDB Omni はクラウドの AlloyDB と確実に見分けられないためです。CockroachDB には対応していません。これらは `UNSUPPORTED` として報告します。 |
+| PostgreSQL をもとにしたその他の製品 | Aurora PostgreSQL（14–17）、AlloyDB / AlloyDB Omni（15–17）、EDB Postgres Advanced Server（14–18）は **experimental（実験的対応）** として有効化しています。PostgreSQL のネイティブ宣言的パーティション保守を再利用しており、実機での検証は未実施です（EDB 固有のパーティション拡張は対象外です）。CockroachDB には対応しておらず、`UNSUPPORTED` として報告します。 |
 | MySQL | 8.0 以降で、8.0、8.4、9 で確認済みです。作成、交換による切り離し、退避、削除。[MySQL](#mysql) を参照してください。 |
+| MariaDB | 10.5 以降（Docker で 10.5、11.4、11.8 を確認済み）。作成、10.7 以降でのネイティブ `CONVERT PARTITION ... TO TABLE` 切り離し（10.5 / 10.6 は交換 + 削除と `FINALIZE`）、`ALTER TABLE ... RENAME TO` による退避、削除。[MariaDB](#mariadb) を参照してください。 |
+| SQL Server | 2016 SP1 以降（Docker で 2017、2019、2022、2025 を確認済み）。`RANGE RIGHT` の作成（`NEXT USED` + `SPLIT RANGE`）、切り離し（`SWITCH PARTITION` + `MERGE RANGE`）、退避、削除。[SQL Server](#sql-server) を参照してください。 |
+| Oracle | 18c（12.2 以降の Dialect モデル）以降（Docker で 18c XE および Free 23ai/26ai を確認済み）。`RANGE` の作成（`ADD` / `SPLIT PARTITION`）、切り離し（`FOR EXCHANGE` + `EXCHANGE PARTITION` + `DROP PARTITION`、`FINALIZE` 対応）、`DROP TABLE ... PURGE` による退役（`ARCHIVE` は非対応）。[Oracle](#oracle) を参照してください。 |
+| IBM Db2 | LUW 11.5 および 12.1（`Db2_1150` 以降）。トランザクション内での `RANGE` 作成（`ADD PARTITION`）、ネイティブの `DETACH PARTITION ... INTO ...`、`DROP TABLE` による退役（`ARCHIVE` は非対応）。[IBM Db2](#ibm-db2) を参照してください。 |
+| IBM Informix | Docker で Informix 14.10 を確認済み。ログ有効 DB におけるトランザクション内での `FRAGMENT BY EXPRESSION` 作成（`ADD PARTITION`、`BEFORE` `REMAINDER` 行移動ガード）、ネイティブの `DETACH PARTITION`、`DROP TABLE` による退役（`ARCHIVE` は非対応、`RANGE ... INTERVAL` 表は `UNSUPPORTED`）。[IBM Informix](#ibm-informix) を参照してください。 |
+| SAP HANA | 2.0 以降。単一列 `RANGE` の作成（`ADD PARTITION`）、`PARTITION OTHERS` の行移動ガード、`retention` による期限切れ報告（`DETACH` / `ARCHIVE` / `DROP` は非対応）。[SAP HANA](#sap-hana) を参照してください。 |
+| ClickHouse | 24.8 LTS 以降（Docker で 24.8 と 25.8 を確認済み）。自動生成の非複製 `MergeTree` における保持期間報告、`DROP_PARTITION`（`ALTER TABLE ... DROP PARTITION ID`）、および `MOVE`（`ALTER TABLE ... MOVE PARTITION ID ... TO TABLE`）。[ClickHouse](#clickhouse) を参照してください。 |
+| Vertica | 25.1.0 以降（Docker で単一ノードの `ratiopbc/vertica-ce:v25.1.0-0` を確認済み。複数ノードクラスタは未検証。旧バージョンは `UNSUPPORTED`）。自動生成の式パーティションにおける保持期間報告、`DROP_PARTITION`（`DROP_PARTITIONS(..., false)`）、および `MOVE`（`MOVE_PARTITIONS_TO_TABLE(..., false)`）。[Vertica](#vertica) を参照してください。 |
 | 表 | `date`、`timestamp`、`timestamp with time zone` のいずれか 1 列、または[式のキー](#expression-keys) 1 つでの RANGE パーティション分割（PostgreSQL。10.23、11.22、16、18.4 で確認。3 引数の形は PostgreSQL 15 が拒否） |
 | 操作 | 現在の区間とその後の区間で足りないパーティションの作成と、許可されたときのデフォルトパーティションからの行の移動（PostgreSQL 11 以降）、期限切れの通常のパーティションの切り離し、sqlapp が始めた保留中の切り離しの完了、sqlapp が切り離した表の退避と削除 |
 | 行わないこと | パーティション分割された表の作成、パーティションの分割、期限切れの区間やどの区間にも入らない行のデフォルトパーティションからの移動、手で切り離した表の退避と削除、退避した表の復元、デフォルト・外部テーブル・サブパーティション化されたパーティションの切り離し |

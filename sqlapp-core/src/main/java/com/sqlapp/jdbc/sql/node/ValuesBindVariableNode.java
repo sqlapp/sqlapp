@@ -146,7 +146,7 @@ public class ValuesBindVariableNode extends NeedsEndNode {
 	private SqlParameterCollection evalRow(final Row row, final SqlParameterCollection sqlParameters) {
 		final SqlParameterCollection rowParameters = new SqlParameterCollection(sqlParameters.getDialect());
 		rowParameters.setTable(sqlParameters.getTable());
-		rowParameters.setSqlSignature(sqlParameters.getSqlSignature());
+		rowParameters.shareSqlSignature(sqlParameters);
 		super.evalChilds(row, rowParameters);
 		return rowParameters;
 	}

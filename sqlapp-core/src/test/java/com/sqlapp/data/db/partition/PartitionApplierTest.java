@@ -76,6 +76,7 @@ class PartitionApplierTest {
 		RuntimeException failSecondLoad;
 		boolean abortFails;
 		boolean closedAfterFailedAbort;
+		boolean closeSafeWithoutAbort;
 		DataType keyType = DataType.DATE;
 		boolean storeUtc;
 		boolean detachSupported = true;
@@ -106,6 +107,13 @@ class PartitionApplierTest {
 		String applyProblem;
 		/** Each CREATE commits on its own, as on MySQL. */
 		boolean createCommitsItself;
+		boolean namesCreatedPartitions = true;
+		/** Attached partitions report id 0 until detached into a standalone table (Db2, SQL Server, Informix). */
+		boolean attachedPartitionsHaveNoId;
+		boolean notSwitchable;
+		int queryTimeoutSeconds;
+		final List<Integer> queryTimeouts = new ArrayList<>();
+		int transactionEndedCalls;
 
 		long oid(String name) {
 			return oids.computeIfAbsent(name, n -> 1000L + oids.size());
@@ -179,12 +187,27 @@ class PartitionApplierTest {
 					public boolean isCreateTransactional() {
 						return !world.createCommitsItself;
 					}
+
+					@Override
+					public boolean namesCreatedPartitions() {
+						return world.namesCreatedPartitions;
+					}
 				};
 			}
 
 			@Override
 			public PartitionInspector createPartitionInspector() {
 				return new PartitionInspector() {
+					@Override
+					public List<PartitionPlanIssue> validateExpiry(Table parent, Collection<Table> tables) {
+						if (world.notSwitchable) {
+							return List.of(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+									PartitionPlanIssue.Code.NOT_SWITCHABLE, parent.getName(), null,
+									"Non-aligned index prevents SWITCH PARTITION"));
+						}
+						return List.of();
+					}
+
 					@Override
 					public List<ExistingPartition> partitionsOf(Table parent, Collection<Table> tables) {
 						List<ExistingPartition> result = new ArrayList<>();
@@ -224,6 +247,11 @@ class PartitionApplierTest {
 		}
 
 		@Override
+		public boolean isCloseSafeWithoutAbort() {
+			return world.closeSafeWithoutAbort;
+		}
+
+		@Override
 		public DatabaseIdentity identify(Connection connection) {
 			return world.identity;
 		}
@@ -248,6 +276,16 @@ class PartitionApplierTest {
 		@Override
 		public void setTimeouts(Connection connection, Duration lockTimeout, Duration statementTimeout) {
 			world.events.add("timeouts " + lockTimeout + " " + statementTimeout);
+		}
+
+		@Override
+		public int queryTimeoutSeconds(Duration statementTimeout) {
+			return world.queryTimeoutSeconds;
+		}
+
+		@Override
+		public void transactionEnded(Connection connection) {
+			world.transactionEndedCalls++;
 		}
 
 		@Override
@@ -319,8 +357,14 @@ class PartitionApplierTest {
 			if (world.pendingDetaches.contains("public." + tableName)) {
 				return new PartitionState(world.oid(tableName), PartitionState.Kind.DETACH_PENDING);
 			}
+			if (world.attachedPartitionsHaveNoId && world.pending.stream()
+					.anyMatch(p -> p.length >= 3 && p[0].equals("DETACH") && p[1].equals(parent.tableName())
+							&& p[2].equals(tableName))) {
+				return new PartitionState(world.oid(tableName), PartitionState.Kind.DETACHED);
+			}
 			if (world.names(parent.tableName()).contains(tableName)) {
-				return new PartitionState(world.oid(tableName), PartitionState.Kind.ATTACHED);
+				return new PartitionState(world.attachedPartitionsHaveNoId ? 0L : world.oid(tableName),
+						PartitionState.Kind.ATTACHED);
 			}
 			if (world.detached.containsKey(tableName)) {
 				return new PartitionState(world.oid(tableName), PartitionState.Kind.DETACHED);
@@ -476,7 +520,8 @@ class PartitionApplierTest {
 				world.pendingDetaches.remove("public." + p[2]);
 				continue;
 			}
-			world.committed.get(p[0]).add(new String[] { p[1], stored(world, p[2]), stored(world, p[3]) });
+			String name = world.namesCreatedPartitions ? p[1] : Integer.toString(world.committed.get(p[0]).size() + 1);
+			world.committed.get(p[0]).add(new String[] { name, stored(world, p[2]), stored(world, p[3]) });
 		}
 		world.pending.clear();
 	}
@@ -525,6 +570,9 @@ class PartitionApplierTest {
 							}
 						}
 						return false;
+					case "setQueryTimeout":
+						world.queryTimeouts.add((Integer) args[0]);
+						return null;
 					case "close":
 						return null;
 					default:
@@ -998,6 +1046,20 @@ class PartitionApplierTest {
 		// tell the result
 		assertEquals(Status.COMMIT_UNCERTAIN, left.results().getFirst().status());
 		assertFalse(open.events.contains("lock events PT30S"));
+	}
+
+	@Test
+	void closesAConnectionWithoutAbortWhenTheDialectHasNothingToCommit() throws SQLException {
+		World world = world();
+		world.failCommit = true;
+		world.commitAppliesAnyway = true;
+		world.abortFails = true;
+		world.closeSafeWithoutAbort = true;
+		PartitionApplyResult result = apply(world, options(), "events");
+		assertTrue(world.events.indexOf("close main") < world.events.indexOf("lock events PT30S"),
+				world.events.toString());
+		assertEquals(PartitionApplyResult.ConnectionState.DISCARDED_AND_CLOSED, result.connectionState());
+		assertEquals(Status.VERIFIED_APPLIED, result.results().getFirst().status());
 	}
 
 	@Test
@@ -1626,7 +1688,7 @@ class PartitionApplierTest {
 						new PartitionEnvironment("Fake", "1.0", world.identifierLimit), NOW));
 		PartitionPlan plan = planned.results().getFirst().plan();
 		assertTrue(plan.finalizes().isEmpty());
-		assertTrue(plan.detaches().isEmpty());
+		assertTrue(plan.expiries().isEmpty());
 		assertTrue(plan.issues().stream().anyMatch(i -> i.code() == PartitionPlanIssue.Code.DETACH_PENDING));
 	}
 	// archive and drop of tables detached by earlier runs
@@ -2080,5 +2142,95 @@ class PartitionApplierTest {
 		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, archive.status());
 		assertTrue(archive.message().contains("approved plan"), archive.message());
 		assertTrue(other.executed.isEmpty());
+	}
+
+	@Test
+	void verifyAndVerifyRetireCallTransactionEndedAndMatchByBoundWhenUnnamed() throws SQLException {
+		// 1. verify() with unnamed partitions (e.g. SAP HANA / SQL Server) matches by bound and calls transactionEnded
+		World createWorld = new World().parent("events", 100);
+		createWorld.namesCreatedPartitions = false;
+		createWorld.failCommit = true;
+		createWorld.commitAppliesAnyway = true;
+		PartitionPolicy createPolicy = new PartitionPolicy("events", "public", "events", PartitionInterval.MONTH,
+				ZoneOffset.UTC, 0, null, null);
+		PartitionApplyResult createRes = apply(createWorld, PartitionApplyOptions.defaults(), true,
+				List.of(createPolicy));
+		assertEquals(Status.VERIFIED_APPLIED, createRes.results().getFirst().status(),
+				createRes.results().getFirst().message());
+		assertTrue(createWorld.transactionEndedCalls >= 1, "verify() must call transactionEnded on verification conn");
+
+		// 2. verifyRetire() calls transactionEnded on verification connection
+		World retireWorld = retireWorld();
+		detachedTable(retireWorld, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		retireWorld.failCommit = true;
+		retireWorld.commitAppliesAnyway = true;
+		PartitionApplyResult retireRes = retire(retireWorld, allowAll(), ARCHIVE, null);
+		assertEquals(PartitionExpiryResult.Status.VERIFIED_APPLIED,
+				retireRes.results().getFirst().archive().status());
+		assertTrue(retireWorld.transactionEndedCalls >= 1,
+				"verifyRetire() must call transactionEnded on verification conn");
+	}
+
+	@Test
+	void queryTimeoutIsAppliedToDetachAndRetireStatements() throws SQLException {
+		World detachWorld = expiredWorld();
+		detachWorld.queryTimeoutSeconds = 15;
+		PartitionPolicy detachPolicy = new PartitionPolicy("events", "public", "events", PartitionInterval.MONTH,
+				ZoneOffset.UTC, 0, 1, null,
+				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, 1));
+		PartitionApplyResult detachRes = apply(detachWorld, allowAll(), true, List.of(detachPolicy));
+		assertEquals(PartitionExpiryResult.Status.APPLIED, detachRes.results().getFirst().expiry().status());
+		assertEquals(List.of(15), detachWorld.queryTimeouts);
+
+		World retireWorld = retireWorld();
+		retireWorld.queryTimeoutSeconds = 20;
+		detachedTable(retireWorld, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		PartitionApplyResult retireRes = retire(retireWorld, allowAll(), ARCHIVE, null);
+		assertEquals(PartitionExpiryResult.Status.APPLIED, retireRes.results().getFirst().archive().status());
+		assertEquals(List.of(20), retireWorld.queryTimeouts);
+	}
+
+	@Test
+	void notSwitchableStopsExpiryOnlyWhileCreatesStillApply() throws SQLException {
+		World world = new World().parent("events", 100).partition("events", "events_p202608", "2026-08-01",
+				"2026-09-01");
+		world.notSwitchable = true;
+		PartitionPolicy policy = new PartitionPolicy("events", "public", "events", PartitionInterval.MONTH,
+				ZoneOffset.UTC, 1, 1, null, new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, 1));
+		PartitionApplyResult result = apply(world, allowAll(), true, List.of(policy));
+		PartitionParentApplyResult parent = result.results().getFirst();
+		assertEquals(Status.APPLIED, parent.status(), parent.message());
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, parent.expiry().status(), parent.expiry().message());
+		assertTrue(world.names("events").contains("events_p202612"), world.names("events").toString());
+		assertTrue(world.names("events").contains("events_p202701"), world.names("events").toString());
+		assertTrue(world.names("events").contains("events_p202608"), "expired partition must not be detached");
+	}
+
+	@Test
+	void verifiesUnappliedAndAppliedDetachWhenAttachedPartitionHasNoTableId() throws SQLException {
+		PartitionPolicy policy = new PartitionPolicy("events", "public", "events", PartitionInterval.MONTH,
+				ZoneOffset.UTC, 0, 1, null,
+				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, 1));
+
+		// 1. Commit lost and rolled back: partition is still ATTACHED with id 0 even though target.id() was refreshed
+		World rolledBack = expiredWorld();
+		rolledBack.attachedPartitionsHaveNoId = true;
+		rolledBack.failDetachCommit = true;
+		rolledBack.detachCommitAppliesAnyway = false;
+		PartitionApplyResult notApplied = apply(rolledBack, allowAll(), true, List.of(policy));
+		assertEquals(PartitionExpiryResult.Status.VERIFIED_NOT_APPLIED,
+				notApplied.results().getFirst().expiry().status(),
+				notApplied.results().getFirst().expiry().message());
+
+		// 2. Commit lost but applied: detached standalone table has the refreshed id
+		World committed = expiredWorld();
+		committed.attachedPartitionsHaveNoId = true;
+		committed.failDetachCommit = true;
+		committed.detachCommitAppliesAnyway = true;
+		PartitionApplyResult applied = apply(committed, allowAll(), true, List.of(policy));
+		PartitionExpiryResult expiry = applied.results().getFirst().expiry();
+		assertEquals(PartitionExpiryResult.Status.VERIFIED_APPLIED, expiry.status(), expiry.message());
+		assertEquals(1, expiry.outcomes().size());
+		assertEquals(committed.oid("events_p202608"), expiry.outcomes().getFirst().id());
 	}
 }

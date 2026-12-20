@@ -77,7 +77,7 @@ final class LiveDataChecks {
 
 	/** The checks planned for one finding. */
 	record Plan(String findingId, String ruleId, String changeId, String catalog, String schema, String table,
-			List<Spec> specs) {
+			List<Spec> specs, Column lengthColumn) {
 		Plan {
 			specs = List.copyOf(specs);
 		}
@@ -196,8 +196,11 @@ final class LiveDataChecks {
 
 	private static Plan plan(final String findingId, final String ruleId, final String changeId, final Table table,
 			final List<Spec> specs) {
+		final Column lengthColumn = specs.stream().filter(spec -> spec.op() == Op.MAX_LENGTH)
+				.map(spec -> table.getColumns().get(spec.columns().getFirst())).filter(Objects::nonNull)
+				.findFirst().map(Column::clone).orElse(null);
 		return new Plan(findingId, ruleId, changeId, table.getCatalogName(), table.getSchemaName(), table.getName(),
-				specs);
+				specs, lengthColumn);
 	}
 
 	static List<Spec> typeSpecs(final Column before, final Column after) {
@@ -382,9 +385,10 @@ final class LiveDataChecks {
 			return skipped(plan, spec, spec.reason());
 		}
 		final String lengthFunction = dialect.getCharacterLengthFunction();
-		if (spec.op() == Op.MAX_LENGTH && lengthFunction == null) {
+		if (spec.op() == Op.MAX_LENGTH && dialect.getCharacterLengthExpression(plan.lengthColumn(),
+				dialect.quote(spec.columns().getFirst())) == null) {
 			return skipped(plan, spec, "The dialect " + dialect.getProductName() + " provides no verified character "
-					+ "length function in this release.");
+					+ "length expression for this source column.");
 		}
 		if (spec.op() == Op.CHECK_VIOLATION) {
 			// The table must exist; only the user-authored expression may fail as
@@ -517,8 +521,9 @@ final class LiveDataChecks {
 				+ first + " >= " + spec.upper();
 		case SCALE_LOSS ->
 			"SELECT COUNT(*) FROM " + table + " WHERE " + first + " <> ROUND(" + first + ", " + spec.number() + ")";
-		case MAX_LENGTH -> "SELECT COUNT(*) FROM " + table + " WHERE " + Objects.requireNonNull(lengthFunction) + "("
-				+ first + ") > " + spec.number();
+		case MAX_LENGTH -> "SELECT COUNT(*) FROM " + table + " WHERE "
+				+ Objects.requireNonNull(dialect.getCharacterLengthExpression(plan.lengthColumn(), first))
+				+ " > " + spec.number();
 		case ORPHANS -> {
 			final String alias = "c.";
 			final List<String> child = columns.stream().map(column -> alias + column).toList();

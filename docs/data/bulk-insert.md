@@ -152,6 +152,9 @@ constraint checking, trigger execution, identity preservation, null
 preservation, table locking, internal transactions, and encrypted-value
 modification.
 
+The driver sends temporal values as text. Fraction digits beyond the declared scale
+of the column are rounded, as for an INSERT.
+
 ## Adding another database
 
 A dialect module such as PostgreSQL should implement `BulkInsertExecutor` and

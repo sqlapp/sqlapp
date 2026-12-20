@@ -8,8 +8,13 @@ import com.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
 
 /** Enabled only for the explicitly supported MariaDB version family. */
 public class MariadbMigrationModelExecutorProvider implements MigrationModelExecutorProvider {
-	@Override public boolean supports(Dialect dialect) {
+	@Override
+	public boolean supports(Dialect dialect) {
 		return dialect instanceof Mariadb10_50 && "MariaDB".equalsIgnoreCase(dialect.getProductName());
 	}
-	@Override public MigrationModelExecutor create(Dialect dialect) { return new MariadbMigrationModelExecutor(dialect); }
+
+	@Override
+	public MigrationModelExecutor create(Dialect dialect) {
+		return new MariadbMigrationModelExecutor(dialect);
+	}
 }

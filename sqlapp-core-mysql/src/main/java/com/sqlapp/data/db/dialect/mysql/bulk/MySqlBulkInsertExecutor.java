@@ -98,15 +98,30 @@ public class MySqlBulkInsertExecutor implements BulkInsertExecutor {
 		java.util.Objects.requireNonNull(connection, "connection");
 		java.util.Objects.requireNonNull(table, "table");
 		validateOptions(options);
+		final java.util.OptionalLong loaded = loadDirect(connection, table, options);
+		return loaded.isPresent() ? loaded.getAsLong()
+				: new com.sqlapp.jdbc.bulk.JdbcBatchBulkInsertExecutor(dialect).execute(connection, table, options);
+	}
+
+	/**
+	 * Loads with LOAD DATA LOCAL INFILE. Empty when the insertMethod is AUTO and
+	 * local files are disabled; then no row was read and nothing was inserted.
+	 */
+	java.util.OptionalLong loadDirect(final Connection connection, final Table table, final BulkOption options)
+			throws SQLException {
 		if (auto(options) && localInfileDisabled(connection))
-			return new com.sqlapp.jdbc.bulk.JdbcBatchBulkInsertExecutor(dialect).execute(connection, table, options);
+			return java.util.OptionalLong.empty();
 		try {
-			return load(connection, table, options);
+			return java.util.OptionalLong.of(load(connection, table, options));
 		} catch (final LocalInfileRefused refused) {
-			// Refused before any row was read; nothing was inserted.
 			disableLocalInfile(connection);
-			return new com.sqlapp.jdbc.bulk.JdbcBatchBulkInsertExecutor(dialect).execute(connection, table, options);
+			return java.util.OptionalLong.empty();
 		}
+	}
+
+	@Override
+	public void verifyTransactional(final Connection connection, final Table table) throws SQLException {
+		verifyEngine(connection, table);
 	}
 
 	private long load(final Connection connection, final Table table, final BulkOption options) throws SQLException {
@@ -290,7 +305,7 @@ public class MySqlBulkInsertExecutor implements BulkInsertExecutor {
 			try (var result = statement.executeQuery()) {
 				if (!result.next() || !"InnoDB".equalsIgnoreCase(result.getString(1)))
 					throw new SQLException(
-							"LOAD DATA useTransaction requires a verifiable InnoDB target (temporary tables are not verifiable)");
+							"Undoing a failed load requires a verifiable InnoDB target (temporary tables are not verifiable)");
 			}
 		}
 	}

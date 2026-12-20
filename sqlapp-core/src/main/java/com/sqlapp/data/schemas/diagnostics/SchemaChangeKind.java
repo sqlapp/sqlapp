@@ -7,5 +7,11 @@ public enum SchemaChangeKind {
 	DROP_COLUMN, MODIFY_COLUMN,
 	/** A column pair that the schema diff matched although the names differ. */
 	RENAME_COLUMN, ADD_CONSTRAINT, DROP_CONSTRAINT, MODIFY_CONSTRAINT, ADD_INDEX, DROP_INDEX, MODIFY_INDEX, ADD_OBJECT,
-	DROP_OBJECT, MODIFY_OBJECT
+	DROP_OBJECT, MODIFY_OBJECT,
+	/** An existing table becomes a partition of a partitioned table. */
+	ATTACH_PARTITION,
+	/** A partition becomes a table of its own. */
+	DETACH_PARTITION,
+	/** A table is placed on a partition function shared with another table. */
+	SHARE_PARTITION_FUNCTION
 }

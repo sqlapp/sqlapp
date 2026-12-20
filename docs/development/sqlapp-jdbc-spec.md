@@ -2,7 +2,10 @@
 
 [Development index](README.md) · [Design principles](design-principles.md)
 
-Status: proposed; not approved or implemented as a product. Updated: 2026-12-18.
+Status: stages 1 to 5 are implemented as an experimental client. Updated:
+2026-12-19. The [user guide](../data/sqlapp-jdbc.md) describes the current
+behavior; this page keeps the original proposal and its acceptance criteria, so
+"proposed" below does not mean missing.
 
 **Write SQL freely. Automate routine CRUD.**
 
@@ -155,10 +158,12 @@ must additionally be verified per operation, driver and generated-key strategy.
 
 ## High-level API
 
-All class and method names in this block are proposals. No implicit metadata
-SELECT or DDL occurs at client creation. Object operations need registered Schema
-and mappings; SQL queries to DTOs do not need a complete Schema snapshot. A live
-metadata import is an explicit setup/build step.
+Class and method names in the example block remain proposals. In the implemented
+client, SQL-only clients and clients with explicit Schema do not access metadata
+at construction. Registered entities without an explicit Schema trigger read-only
+dialect metadata discovery at build time. Both paths compile to the same Schema
+model and mapping validators; no DDL is run. Ambiguous or unavailable table metadata
+fails construction. Explicit Schema is authoritative and disables discovery.
 
 ```java
 // Proposed API; not implemented.
@@ -220,14 +225,16 @@ Cache only reusable metadata/templates, never request values or live statements.
    produce actionable errors with resource identity and source location where
    available. Verify existing parser behavior and add missing diagnostics in core
    rather than silently changing legacy evaluation through the facade.
-4. Map column labels to record components or POJO properties by exact name first,
-   then unambiguous snake_case-to-camelCase convention. Explicit mappings win.
+4. Map column labels to record components or POJO properties by the column name of
+   the registered mapping or `@DbColumn` first, then by exact name, then by
+   unambiguous snake_case-to-camelCase convention. Explicit mappings win.
    Duplicate labels or convention collisions fail; use SQL aliases to resolve them.
 5. Construct records through their canonical constructor; support POJOs with a
    supported constructor/property path. Cache reflection metadata and offer a
    custom mapper escape hatch. Do not require compiler-generated metamodels.
 6. Every target record component/mapped property must have a result column unless
-   explicitly excluded by a custom mapping. Extra columns may be ignored. SQL NULL
+   explicitly excluded by a custom mapping or marked `@DbTransient` or
+   `@DbChildren`. Extra columns may be ignored. SQL NULL
    to a Java primitive fails rather than silently becoming zero or false. Reuse
    the agreed converter policy, including permitted numeric truncation; sqlapp-jdbc
    does not introduce a global stricter converter policy.
@@ -261,7 +268,8 @@ template once per terminal call using that call's local context. Supplier values
 volatile SQL functions and database contents may differ between calls. List and
 count are separate statements; consistent results require an explicit transaction
 and database isolation/snapshot semantics that provide the required consistency.
-The facade does not change isolation or open a hidden transaction spanning calls.
+The facade does not change isolation or open a hidden transaction spanning calls;
+only `inTransaction` with an explicit `IsolationLevel` sets it, for its own transaction.
 
 ### Count semantics and explicit SQL
 
@@ -464,17 +472,17 @@ UPSERT is exposed as merge and batchMerge for single-object and batch operations
 Merge reuses the selected dialect factory and reports the
 match key and strategy. Unsupported versions fail; no silent SELECT-then-INSERT
 emulation or weaker concurrency guarantee. An explicitly configured non-primary
-match key must resolve to a supported unique constraint. Optimistic locking is
-deferred until version predicates, batch conflict reporting and dialect behavior
-have a common tested contract; ordinary updates do not claim lost-update detection.
+match key must resolve to a supported unique constraint. Optimistic
+locking needs an explicit version property (`@DbVersion`), which merge refuses;
+other updates do not claim lost-update detection.
 
 Every selected merge match-key component must be present and non-null, including
 identity primary keys. A null identity key fails before DML; use insert for a new
 identity-based entity, or explicitly select a complete non-null unique match key.
 Do not allocate a key or switch to INSERT simply because merge received null.
 Nullable unique constraints do not define null-safe matching automatically.
-insert-if-absent is not an initial public API; existing factories/executors for it
-are internal reuse candidates only and do not add implicit merge fallback.
+Insert-if-absent is a separate explicit operation specified below; it does not
+add an implicit merge fallback.
 
 Public merge/batchMerge use supported native MERGE/UPSERT factories and execution
 paths (the applicable SqlType.MERGE family), never JdbcTreeDataSession's MERGE
@@ -484,6 +492,27 @@ Neither SELECT-then-INSERT nor UPDATE-then-INSERT is an allowed hidden substitut
 Inspect each factory's actual SQL/transaction behavior rather than trusting its
 name; refuse unsupported strategies and report remaining native concurrency
 requirements. The initial entity session does not expose a merge mark or mode.
+
+### Insert only when absent
+
+Status: implemented (2026-12-20); H2/HSQLDB verified, external databases unverified.
+
+Expose `insertNotExists` and `batchInsertNotExists`, with default and
+`WriteOptions` overloads, through the existing entity writer and transaction
+lifecycle. `WriteOperation.INSERT_NOT_EXISTS` identifies the result. Reuse the
+Schema-based conditional INSERT factory, with a complete non-NULL mapped primary
+key or explicit unique-constraint match key. Apply ordinary insert/default
+validation and require match columns to be written explicitly. Existing rows
+are never updated. A single statement checks absence; do not add a SELECT before
+the INSERT, implicit merge fallback, conflict swallowing or retries.
+
+Retain per-input counts (0 skipped, 1 inserted, unknown as unknown), key columns,
+strategy and transaction outcome. `expectOne()` is still a strict count assertion.
+Generate no client-side sequence allocations and report no generated values:
+skipped and inserted inputs both retain their supplied object state. Reject
+versioned entities initially. Keep ordinary insert's generated-value behavior.
+Concurrency can raise unique violations; this API does not promise atomic
+conflict-ignore semantics. Batch boundaries never introduce intermediate commits.
 
 ### Explicit generated-value insertion
 
@@ -618,33 +647,34 @@ Typed traversal is not the public Stream API: the existing tree executor keeps
 its root cursor open while it issues child SELECTs and writes on that same
 transactional connection. Its forward-only/read-only cursor and positive root
 fetch size alone do not prove that interleaving is safe or memory-bounded.
-Select a tested tree retrieval strategy for the exact dialect/driver/version and
-connection properties before opening the root query. Verify same-connection child
-reads and writes as well as cursor lifetime and driver buffering. If no supported
-strategy is available, fail before opening the root cursor or performing DML with
-an actionable explanation; ordinary list/Stream support is insufficient evidence.
+The limits are specific to a few products:
 
-MySQL's row-by-row Integer.MIN_VALUE mode is ineligible for this tree executor.
-A configured cursor-fetch mode is eligible only after interleaved read/write
-tests; do not infer that from useCursorFetch alone. SQL Server adaptive buffering
-can buffer remaining root rows when another statement runs, so it is not accepted
-as a bounded tree strategy without a separately verified retrieval/cursor setup.
-Oracle/PostgreSQL and other drivers likewise need a verified tree profile, not
-just a single streaming-query test. Reuse the driver references in the streaming
-section. Report the chosen profile, prerequisites and known buffering limits.
-Do not secretly use a second connection, full-root materialization, altered
-isolation or periodic commits to bypass a limitation. Chunked/keyset traversal
-would require a separately specified query/consistency contract, not an automatic
-fallback. This capability/profile integration is new adapter/dialect work.
+| Driver | Same-connection tree traversal | Rule |
+|---|---|---|
+| MySQL Connector/J | A MySQL connection cannot run another statement until an ordinary result is read completely. The driver therefore holds the full root result in memory by default; row-by-row retrieval (`Integer.MIN_VALUE`) fails on the first child read | Require `useCursorFetch=true`, which reads blocks from a server cursor. Otherwise fail with `UNSUPPORTED` before the root query runs. Row-by-row mode is never used |
+| SQL Server | With a forward-only result, the driver reads all remaining root rows into memory before it executes the next statement | Read the root query alone through a static server cursor (`TYPE_SCROLL_INSENSITIVE`), selected by `Dialect.getTreeRootResultSetType()`. No setting is needed |
+| MariaDB Connector/J | The driver loads all remaining root rows before it executes the next statement, and does not support `useCursorFetch` | Allowed; root memory is not bounded. The result diagnostics say so |
+| Others | No known restriction, or not verified | Allowed; the profile is reported in the result diagnostics |
 
-Stage 3 initially targets embedded H2 and HSQLDB using the driver versions already
-declared by the repository. Deliver and verify a same-connection tree profile for
-each before declaring typed traversal available for that tested combination.
-These are delivery targets, not evidence that the new entity adapter has passed
-tests or that every H2/HSQLDB version is certified. Oracle, PostgreSQL, MySQL,
-SQL Server and other driver profiles are subsequent extensions and remain
-unavailable for typed traversal until individually verified; their existing
-dialect or standalone query support is unchanged.
+Only the root query keeps a cursor open. The rows of every lower level are read
+completely for each root batch and their results are closed, so they need no server
+cursor. The SQL Server cursor is static because updates made during the traversal
+must not change which roots are returned: with the driver's
+`TYPE_SS_SERVER_CURSOR_FORWARD_ONLY`, updating an ORDER BY column returned the same
+rows again. A static cursor copies the root result to tempdb when it opens, and each
+root batch costs one more round trip.
+
+PostgreSQL fetches root rows in blocks because traversal always runs with
+auto-commit disabled and a positive fetch size. Do not refuse a driver only because
+it is unlisted. Do not secretly use a second connection, altered isolation or
+periodic commits to bypass a limit. Chunked/keyset traversal would require a
+separately specified query/consistency contract, not an automatic fallback.
+
+Implementation status: typed traversal is available on every driver that
+JdbcTreeDataSession supports, not only on the embedded H2 and HSQLDB first targeted
+by stage 3. The [user guide](../data/sqlapp-jdbc.md#tree-session) lists the databases
+it is tested with; H2 and HSQLDB run in the ordinary build and the others in opt-in
+Docker tests. These tests do not certify every driver version or connection setting.
 
 Expose typed select, next and getEntity operations over the registered Schema
 tree, following JdbcTreeDataSession rather than reconstructing a graph with one
@@ -892,9 +922,9 @@ evidence that Java entity generation already exists.
 | 2 | Schema-backed CRUD, UPSERT (merge/batchMerge), composite keys, batches and Spring integration | Generated SQL and H2/HSQLDB execution; UPSERT insert/update branches, composite primary and explicit unique match keys, and generated values; null/default distinction; fixed/dynamic shape; rollback and pending status; connection lifecycle; Spring stream consumption/close inside the active transaction, missing transaction errors and rollback rules; unsupported UPSERT versions/strategies fail without SELECT-then-INSERT fallback |
 | 3 | Java insert-tree adapter, incremental execute/newEntity session, typed hierarchical select/next/getEntity and explicit update/delete | Parent/key propagation including composite keys; mutable key/FK write-back and immutable record result lookup; key timing before/after allocation, batch execution and execute return; root sealing and complete snapshots at batch boundaries; object identity association, bounded-root buffering, query/batch counts, rollback with assigned fields retained, setter failures and rejected graph/session cases; traversal/write acceptance below |
 | 4 | Java schema declarations and development-tool integration | Explicit ownership/removal/rename cases, supplemental metadata conflicts, deterministic artifacts, existing migration validators, generated HTML/ER and reproducible fixture integration |
-| 5 | Optional Boot starter and further adapters | Backoff with user-defined clients, multiple DataSources/ambiguous configuration, no startup DDL or network metadata discovery |
+| 5 | Optional Boot starter and further adapters | Backoff with user-defined clients, multiple DataSources/ambiguous configuration, no startup DDL; metadata discovery only for configured entities without explicit Schema |
 
-No stage is implemented by adding this document. Start with changed test classes,
+All stages have an implementation. For changes, start with changed test classes,
 then affected modules and direct dependents using Java 25 and the Gradle Wrapper.
 Existing evidence anchors include [SQL evaluation tests](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcSqlEvaluationOrderTest.java),
 [borrowed transaction tests](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcTreeDataSessionBorrowedTransactionTest.java)
@@ -929,7 +959,7 @@ fallback; partial projection rejection and explicit update columns; generated-va
 preservation opt-in, permission/setup/cleanup failures and SQL Server table switching.
 Verify execute callback-wide rollback across earlier flushed batches and borrowed
 transaction ownership. Stage 3 additionally gates same-connection root/child/write
-profiles, including rejection of MySQL row streaming and unverified buffering modes.
+profiles, including rejection of MySQL Connector/J without `useCursorFetch=true`.
 
 Stage 3 traversal tests must include multiple roots with empty/nonempty children,
 partial child loops and parent advancement, repeated getEntity identity and invalid

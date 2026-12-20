@@ -81,13 +81,16 @@ Done for PostgreSQL 10 and later:
   3-argument form for days and a month (16, 18.4), `maxRows` exceeded
   (`DEFAULT_ROWS_OVER_LIMIT`, 18.4), and `CONCURRENTLY`, an interrupted
   concurrent detach and its `FINALIZE` (14, 18.4).
-- [ ] Partition maintenance on MySQL 8.0 and later
+- [x] Partition maintenance on MySQL 8.0 and later
   (`docs/development/partition-mysql.md`, approved 2026-12-13). Stage 1, plan
   and creation, done 2026-12-18 and checked in Docker on 8.0, 8.4 and 9
   (`MySqlPartitionMaintenanceTest`). Stage 2, expiry by `EXCHANGE PARTITION`
   with records and recovery, `ARCHIVE` and `DROP`, done 2026-12-18
-  (`MySqlPartitionExpiryTest`). Not checked: a lost connection during DDL, Group
-  Replication identity.
+  (`MySqlPartitionExpiryTest`). Checked on 2026-12-19 in Docker on MySQL 8.4
+  (`MySqlPartitionMaintenanceTest`): lost connection during DDL via
+  JDBC-boundary fault injection (`VERIFIED_APPLIED`, `VERIFIED_NOT_APPLIED`,
+  `NEEDS_REVIEW`) and Group Replication identity (`mysql-group:<group_name>`
+  with `approvedPlanFile`).
 - [x] Decided (2026-12-12): values read from the same database are parsed
   strictly (partition bounds use `StrictPartitionValueParser`); the general
   date converters stay lenient for data from other systems and migrations
@@ -101,11 +104,50 @@ Open:
   cloud AlloyDB reliably, so it is not enabled either. Enable each in
   `Postgres100#PARTITION_MAINTENANCE_DIALECTS` once checked. CockroachDB has no
   PARTITION OF and is not supported.
-- [ ] When partition maintenance is extended beyond PostgreSQL, reuse the
-  existing dialect partition ALTER paths (ADD/DROP PARTITION) instead of
-  duplicating DDL generation.
-- [ ] Pending decision: SQL Server RANGE LEFT/RIGHT against the half-open
-  `PartitionBound` rule, when SQL Server is supported.
+- [x] When partition maintenance is extended to Oracle or SQL Server, reuse the
+  existing ALTER paths of the dialect instead of duplicating DDL generation:
+  `OracleTablePartitionMaintenance` (ADD, DROP, SPLIT and MERGE PARTITION, used
+  by `OracleAlterTableFactory`) and `SqlServer2005AlterPartitionFunctionFactory`
+  (SPLIT and MERGE RANGE). Checked 2026-12-19: PostgreSQL and MySQL have no such
+  path to reuse: `Postgres100CreateTableFactory` writes `PARTITION OF` from the textual bounds
+  of the model, while `PostgresPartitionDdlFactory` writes typed bounds with
+  their offsets; MySQL generates `ADD PARTITION` only in
+  `MySqlPartitionDdlFactory`. They stay separate.
+- [x] Partition maintenance on Oracle 18c (12.2+) and later (2026-12-19):
+  implemented (`OraclePartitionKeys`, `OraclePartitionInspector`,
+  `OraclePartitionDdlFactory`, `OraclePartitionApplySupport`, wired on
+  `Oracle18c` and subclasses) reusing `OracleAlterTableFactory` /
+  `OracleTablePartitionMaintenance` / `OracleLocalPartitionSplit` for `ADD`,
+  `SPLIT` and `DROP PARTITION`, and `CREATE TABLE ... FOR EXCHANGE WITH TABLE` +
+  `EXCHANGE PARTITION` + `DROP PARTITION` (tracked by `DATA_OBJECT_ID`) for
+  expiry and `DROP TABLE ... PURGE` retirement (`ARCHIVE` is not supported on
+  Oracle). Verified in Docker on Oracle 18c XE (18.4.0.0.0,
+  `Oracle18cPartitionMaintenanceDockerTest`) and Oracle Free 23ai/26ai
+  (`OraclePartitionMaintenanceDockerTest`).
+- [x] Partition maintenance on SQL Server 2016 SP1 and later: approved spec
+  [partition-sqlserver.md](partition-sqlserver.md) (2026-12-19). Implemented
+  and verified in Docker on SQL Server 2017, 2019, 2022 and 2025
+  (`SqlServerPartitionMaintenanceDockerTest`), reusing
+  `SqlServer2005AlterPartitionFunctionFactory` for `SPLIT` and `MERGE RANGE`.
+- [x] Schema diff: generate ATTACH and DETACH for a change of membership only
+  (agreed, implemented, reviewed and verified on PostgreSQL 10, 14, 18 and
+  YugabyteDB 2025.2 on 2026-12-19; MySQL `UNSUPPORTED` reporting and Oracle
+  `EXCHANGE PARTITION` mapping implemented and verified in Docker on MySQL 8.4
+  and Oracle 23ai on 2026-12-19). Add `ATTACH_PARTITION`
+  and `DETACH_PARTITION` to `SqlType` in sqlapp-core. PostgreSQL and
+  YugabyteDB generate them where `PostgresPartitionChanges` now stops: a table
+  that becomes a partition (ATTACH, with the textual bound of the model, as
+  `PARTITION OF` does) or stops being one (DETACH, sharing
+  `PostgresPartitionDdlFactory.detachPartition`). A changed bound stays an
+  error (DETACH plus ATTACH scans the rows and locks the default partition),
+  at most behind an explicit option. MySQL has no detach and reports
+  `UNSUPPORTED` (`MySqlPartitionChanges`); Oracle maps to its `EXCHANGE PARTITION`
+  path (`OraclePartitionChanges`). Add DDL risk rules: ATTACH
+  (row scan, default partition lock) and DETACH (ACCESS EXCLUSIVE, whether
+  CONCURRENTLY can be used).
+- [x] SQL Server lint (DDL risk diagnostics `DDL011`, 2026-12-19): warn about
+  a partition function shared by several tables (through one or more schemes).
+  Also add to a standalone schema lint once one exists.
 - Not verified, accepted by the maintainer: TCP failure and failover during
   apply (only JDBC-boundary fault injection was used) and OS clock changes.
   Detailed apply cases ran on PostgreSQL 18.4 only.
@@ -213,3 +255,29 @@ and unexecuted scopes. No external database was used.
 - [ ] Expand Access complex columns (attachment, multi-value, version history)
   into child tables. Blocked on Microsoft Access sample files to verify rename
   behavior. See [Access complex columns](access-complex-columns.md).
+
+## sqlapp-jdbc
+
+Status on 2026-12-19: stages 1 to 5 of [sqlapp-jdbc-spec.md](sqlapp-jdbc-spec.md)
+are implemented and verified on H2, HSQLDB, SQLite, DuckDB, PostgreSQL 17,
+MySQL 8.4, MariaDB 11.8, CockroachDB 25.4, YugabyteDB, Oracle 23ai,
+SQL Server 2022, Db2 11.5, Firebird 5.0, Informix 14.10 and SAP HANA 2.0.
+
+Open:
+
+- [ ] Verify and enable `getNativeUpsertStrategy()` / `getCountSqlSyntax()` for
+  remaining MERGE-capable dialects (Sybase / SAP ASE, Vertica, Spanner,
+  Databricks, Db2 for i / z/OS).
+- [ ] Verify streaming retrieval modes and measure large-result memory usage on
+  newly added databases beyond the initial four server dialects.
+- [ ] Evaluate automatic `count()` support for CTEs (`WITH ...`) and returning
+  generated values from `merge()` where dialects support it.
+- [ ] File import: Excel (stage 2) and SQL processing of staged rows (stage 3); see
+  [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md). CSV and TSV are implemented.
+- [x] Measure time and memory of large file imports, also with `local_infile` enabled
+  on MySQL, and the default of `stagingCommitRows`. Checked 2026-12-20:
+  [measurements](sqlapp-jdbc-file-import.md#measurements).
+- [ ] `TsvParser` drops lines starting with `#` and removes outer spaces of values by
+  default. Decide whether to change this for `ImportDataCommand` too.
+- [ ] Deferred features from the specification: Schema-to-Java entity
+  generation, and arbitrary multi-parent object graphs.

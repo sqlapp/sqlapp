@@ -113,9 +113,9 @@ class PostgresPartitionOfRoundTripTest {
 	}
 
 	/**
-	 * A key that mixes a column and expressions is read as columns and
-	 * expressions in key order, kept in XML, and created again from the model
-	 * alone, without the key text read from PostgreSQL.
+	 * A key that mixes a column and expressions is read as columns and expressions
+	 * in key order, kept in XML, and created again from the model alone, without
+	 * the key text read from PostgreSQL.
 	 */
 	@ParameterizedTest
 	@ValueSource(strings = { "postgres:10.23-bullseye", "postgres:18.4" })
@@ -264,9 +264,9 @@ class PostgresPartitionOfRoundTripTest {
 		assertTrue(error.getMessage().contains("partition " + source + ".events_2025 of " + source + ".events:"),
 				error.getMessage());
 
-		var operations = registry.createSql(original.diff(changed,
-				new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setComparePartitions(true)
-						.setSkipPartitionChanges(true)));
+		var operations = registry
+				.createSql(original.diff(changed, new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
+						.setComparePartitions(true).setSkipPartitionChanges(true)));
 		assertEquals(2, operations.stream().filter(o -> o.getSqlType() == SqlType.COMMENT).count(),
 				operations::toString);
 		try (Statement sql = connection.createStatement()) {

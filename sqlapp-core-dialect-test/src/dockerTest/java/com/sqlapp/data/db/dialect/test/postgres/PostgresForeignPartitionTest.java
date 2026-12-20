@@ -64,8 +64,10 @@ class PostgresForeignPartitionTest {
 			try (Connection connection = dataSource.getConnection(); Statement sql = connection.createStatement()) {
 				sql.execute("CREATE EXTENSION file_fdw");
 				sql.execute("CREATE SERVER files FOREIGN DATA WRAPPER file_fdw");
-				sql.execute("CREATE TABLE public.events (id int NOT NULL, created date NOT NULL) PARTITION BY RANGE (created)");
-				// August 2026 (expired) and December 2026 (current) are foreign; the rest ordinary
+				sql.execute(
+						"CREATE TABLE public.events (id int NOT NULL, created date NOT NULL) PARTITION BY RANGE (created)");
+				// August 2026 (expired) and December 2026 (current) are foreign; the rest
+				// ordinary
 				for (int month = 8; month <= 13; month++) {
 					String name = "events_p" + month(month).substring(0, 7).replace("-", "");
 					String bound = " FOR VALUES FROM ('" + month(month) + "') TO ('" + month(month + 1) + "')";

@@ -326,6 +326,10 @@ public class Db2TableReader extends TableReader {
 			partition.setHighValueInclusive(readInclusive(rs, "HIGHINCLUSIVE"));
 			partition.setTableSpaceName(tableSpace);
 			partition.setLobTableSpaceName(lobTableSpace);
+			final String status = CommonUtils.trim(getString(rs, "STATUS"));
+			if (!CommonUtils.isEmpty(status)) {
+				partition.getSpecifics().put("STATUS", status);
+			}
 			partitioning.getPartitions().add(partition);
 		}
 		return partition;

@@ -110,6 +110,10 @@ public record PartitionBound(Type type, List<PartitionBoundValue> lower, List<Pa
 				result.add(value);
 				continue;
 			}
+			if (value.value() != null && keyClass.isInstance(value.value())) {
+				result.add(value);
+				continue;
+			}
 			Object typed = parser.parse(value.literal(), keyClass);
 			if (typed == null) {
 				throw new IllegalArgumentException(

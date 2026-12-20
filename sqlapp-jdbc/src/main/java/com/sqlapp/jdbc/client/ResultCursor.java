@@ -25,6 +25,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Spliterator;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
@@ -37,10 +38,12 @@ final class ResultCursor<T> implements Spliterator<T> {
 	private final String sourceIdentity;
 	private final StreamingProfile profile;
 	private final Thread owner = Thread.currentThread();
+	private final ExceptionTranslator translator;
 	private int rowNumber;
 
 	ResultCursor(final Resources resources, final RowMapper<T> mapper, final String sourceIdentity,
-			final StreamingProfile profile) {
+			final StreamingProfile profile, final ExceptionTranslator translator) {
+		this.translator = translator;
 		this.resources = resources;
 		this.mapper = mapper;
 		this.sourceIdentity = sourceIdentity;
@@ -56,24 +59,25 @@ final class ResultCursor<T> implements Spliterator<T> {
 		if (Thread.currentThread() != owner) {
 			throw new IllegalStateException("A sqlapp-jdbc stream must be consumed on the thread that opened it");
 		}
-		if (resources.released) {
+		if (resources.released.get()) {
 			return false;
 		}
-		final T value;
+		final boolean found;
+		T value = null;
 		try {
-			if (!resources.resultSet.next()) {
-				final Throwable failure = resources.release();
-				if (failure != null) {
-					throw SqlappJdbcClient.translate("Cannot release stream resources", failure, sourceIdentity);
-				}
-				return false;
+			found = resources.resultSet.next();
+			if (found) {
+				value = mapper.mapRow(resources.resultSet, rowNumber++);
 			}
-			value = mapper.mapRow(resources.resultSet, rowNumber++);
 		} catch (final Throwable failure) {
-			if (!resources.released) {
+			if (!resources.released.get()) {
 				resources.releaseAfter(failure);
 			}
-			throw SqlappJdbcClient.translate("Stream read failed", failure, sourceIdentity);
+			throw translated("Stream read failed", failure);
+		}
+		if (!found) {
+			close();
+			return false;
 		}
 		action.accept(value);
 		return true;
@@ -86,8 +90,13 @@ final class ResultCursor<T> implements Spliterator<T> {
 	void close() {
 		final Throwable failure = resources.release();
 		if (failure != null) {
-			throw SqlappJdbcClient.translate("Cannot release stream resources", failure, sourceIdentity);
+			throw translated("Cannot release stream resources", failure);
 		}
+	}
+
+	private RuntimeException translated(final String message, final Throwable failure) {
+		return translator.apply(SqlappJdbcException
+				.withSql(SqlappJdbcClient.translate(message, failure, sourceIdentity), resources.evaluated.sql()));
 	}
 
 	@Override
@@ -115,7 +124,7 @@ final class ResultCursor<T> implements Spliterator<T> {
 		ResultSet resultSet;
 		private boolean ownedReadScope;
 		private boolean restoreAutoCommit;
-		boolean released;
+		final AtomicBoolean released = new AtomicBoolean();
 
 		Resources(final ConnectionProvider.ConnectionLease lease) {
 			this.lease = lease;
@@ -147,10 +156,9 @@ final class ResultCursor<T> implements Spliterator<T> {
 		 * ones suppressed, or null.
 		 */
 		Throwable release() {
-			if (released) {
+			if (!released.compareAndSet(false, true)) {
 				return null;
 			}
-			released = true;
 			Throwable failure = null;
 			if (resultSet != null) {
 				try {
@@ -173,6 +181,7 @@ final class ResultCursor<T> implements Spliterator<T> {
 					failure = add(failure, e);
 				}
 			}
+			boolean ended = true;
 			if (ownedReadScope) {
 				final Connection connection = lease.connection();
 				try {
@@ -180,17 +189,26 @@ final class ResultCursor<T> implements Spliterator<T> {
 					connection.rollback();
 				} catch (final SQLException | RuntimeException e) {
 					failure = add(failure, e);
+					ended = false;
 				}
-				if (restoreAutoCommit) {
+				if (restoreAutoCommit && ended) {
 					try {
 						connection.setAutoCommit(true);
 					} catch (final SQLException | RuntimeException e) {
+						// A pool must not hand out a connection left in this state.
 						failure = add(failure, e);
+						ended = false;
 					}
 				}
 			}
 			try {
-				lease.release();
+				if (ended) {
+					lease.release();
+				} else {
+					// Restoring auto-commit would commit whatever the scope left pending,
+					// or it has already failed.
+					lease.discard();
+				}
 			} catch (final SQLException | RuntimeException e) {
 				failure = add(failure, e);
 			}

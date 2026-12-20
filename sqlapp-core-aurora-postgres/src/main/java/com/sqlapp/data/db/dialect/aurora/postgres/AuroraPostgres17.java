@@ -20,4 +20,13 @@ public class AuroraPostgres17 extends Postgres170 implements AuroraPostgreSQL {
 	public String getSimpleName() {
 		return "aurora-postgresql";
 	}
+
+	/**
+	 * Experimental partition maintenance support reusing PostgreSQL 17 behavior.
+	 * Real Aurora PostgreSQL execution remains unverified.
+	 */
+	@Override
+	protected boolean supportsPartitionMaintenance() {
+		return true;
+	}
 }

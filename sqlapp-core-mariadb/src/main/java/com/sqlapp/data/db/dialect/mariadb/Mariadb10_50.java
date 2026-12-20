@@ -36,4 +36,19 @@ public class Mariadb10_50 extends Mariadb10_30 {
 	public String handleInsertReturningSql(final Table table, final Column identityColumn, final String sql) {
 		return sql + "\nRETURNING " + getObjectFullName(identityColumn.getName());
 	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionDdlFactory createPartitionDdlFactory() {
+		return new com.sqlapp.data.db.dialect.mariadb.partition.MariadbPartitionDdlFactory(false);
+	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionInspector createPartitionInspector() {
+		return new com.sqlapp.data.db.dialect.mariadb.partition.MariadbPartitionInspector(false);
+	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
+		return new com.sqlapp.data.db.dialect.mariadb.partition.MariadbPartitionApplySupport(false);
+	}
 }

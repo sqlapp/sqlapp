@@ -23,6 +23,10 @@ public enum PartitionOperation {
 	DETACH,
 	/** Detach a partition without blocking the parent. */
 	DETACH_CONCURRENTLY,
+	/** Drop an active expired partition directly. */
+	DROP_PARTITION,
+	/** Move an active expired partition directly into an archive table. */
+	MOVE_PARTITION,
 	/** Move a detached table to another schema. */
 	ARCHIVE_TABLE,
 	/** Drop a detached table. */

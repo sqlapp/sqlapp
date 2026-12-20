@@ -70,10 +70,10 @@ public final class PartitionPolicyFile {
 
 	private static final Set<String> ROOT_KEYS = Set.of("policies");
 	private static final Set<String> POLICY_KEYS = Set.of("id", "table", "interval", "yearStartMonth", "timeZone",
-			"ahead", "retention", "maxPartitions", "nameTemplate", "expiry", "defaultPartition");
+			"ahead", "retention", "maxPartitions", "nameTemplate", "fileGroup", "expiry", "defaultPartition");
 	private static final Set<String> DEFAULT_PARTITION_KEYS = Set.of("moveRows", "maxRows");
 	private static final Set<String> EXPIRY_KEYS = Set.of("action", "mode", "maxPerRun", "finalizePending", "archive",
-			"drop");
+			"drop", "targetTable");
 
 	private static final Set<String> ARCHIVE_KEYS = Set.of("schema", "maxPerRun");
 
@@ -213,6 +213,7 @@ public final class PartitionPolicyFile {
 			}
 		}
 		String nameTemplate = text(node, "nameTemplate", path, false, errors);
+		String fileGroup = text(node, "fileGroup", path, false, errors);
 		PartitionExpiry expiry = expiry(node.get("expiry"), path + ".expiry", errors);
 		if (expiry != null && retention == null && node.get("retention") == null) {
 			errors.add(path + ".expiry: an expiry operation needs a retention");
@@ -224,7 +225,7 @@ public final class PartitionPolicyFile {
 		}
 		try {
 			return new PartitionPolicy(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate,
-					expiry, defaultPartition, maxPartitions);
+					expiry, defaultPartition, maxPartitions, fileGroup);
 		} catch (IllegalArgumentException e) {
 			errors.add(path + ": " + e.getMessage());
 			return null;
@@ -243,11 +244,14 @@ public final class PartitionPolicyFile {
 		unknownKeys(node, EXPIRY_KEYS, path, errors);
 		PartitionExpiry.Action action = enumValue(PartitionExpiry.Action.class,
 				text(node, "action", path, true, errors), path + ".action", errors);
-		PartitionExpiry.Mode mode = enumValue(PartitionExpiry.Mode.class, text(node, "mode", path, true, errors),
-				path + ".mode", errors);
+		boolean modeRequired = action == null || action == PartitionExpiry.Action.DETACH;
+		String modeText = text(node, "mode", path, modeRequired, errors);
+		PartitionExpiry.Mode mode = modeText == null ? (modeRequired ? null : PartitionExpiry.Mode.NORMAL)
+				: enumValue(PartitionExpiry.Mode.class, modeText, path + ".mode", errors);
 		Integer maxPerRun = maxPerRun(node, path, errors);
 		PartitionExpiry.Archive archive = archive(node.get("archive"), path + ".archive", errors);
 		PartitionExpiry.Drop drop = drop(node.get("drop"), path + ".drop", errors);
+		String targetTable = text(node, "targetTable", path, false, errors);
 		boolean finalizePending = false;
 		JsonNode finalize = node.get("finalizePending");
 		if (finalize != null && !finalize.isNull()) {
@@ -263,11 +267,22 @@ public final class PartitionPolicyFile {
 			errors.add(path + ".action: " + action + " is allowed by the apply only; use expiry."
 					+ action.name().toLowerCase(Locale.ROOT));
 		}
+		if (action == PartitionExpiry.Action.MOVE && targetTable == null) {
+			errors.add(path + ".targetTable: required with MOVE");
+		} else if (action != null && action != PartitionExpiry.Action.MOVE && targetTable != null) {
+			errors.add(path + ".targetTable: only valid with MOVE");
+		} else if (targetTable != null) {
+			try {
+				PartitionExpiry.splitTargetTable("default", targetTable);
+			} catch (IllegalArgumentException e) {
+				errors.add(path + ".targetTable: use 'table' or 'schema.table': " + targetTable);
+			}
+		}
 		if (errors.size() > before) {
 			return null;
 		}
 		try {
-			return new PartitionExpiry(action, mode, maxPerRun, finalizePending, archive, drop);
+			return new PartitionExpiry(action, mode, maxPerRun, finalizePending, archive, drop, targetTable);
 		} catch (IllegalArgumentException e) {
 			errors.add(path + ": " + e.getMessage());
 			return null;

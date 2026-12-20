@@ -12,7 +12,10 @@ class SybaseCatalogSqlTest {
 				"checkConstraints.sql" }) {
 			assertTrue(sql(name).contains("left outer join syscomments"), name);
 		}
-		assertTrue(sql("checkConstraints.sql").contains("co.type = 'c'"));
+		// ASE stores CHECK constraints as type R objects; type C is a computed column.
+		final String checks = sql("checkConstraints.sql");
+		assertTrue(checks.contains("(c.status & 128)=128"));
+		assertFalse(checks.contains("type = 'c'"));
 		assertTrue(sql("tables.sql").contains("si.indid = 1 or (si.status2 & 512) = 512"));
 	}
 

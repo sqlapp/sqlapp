@@ -31,7 +31,6 @@ import java.util.function.Consumer;
 import com.sqlapp.data.DataMessageReader;
 import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.db.dialect.Dialect;
-import com.sqlapp.data.db.sql.SqlSignature;
 import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.ColumnCollection;
@@ -150,10 +149,7 @@ public abstract class Node implements Comparator<Node>, Serializable, Cloneable,
 		List<Row> rows = this.getRowList(context);
 		initializer.accept(sqlParameters);
 		if (sqlParameters.getTable() != null) {
-			if (sqlParameters.getSqlSignature() == null) {
-				sqlParameters.setSqlSignature(new SqlSignature(sqlParameters.getTable(),
-						rows != null ? rows : sqlParameters.getTable().getRows()));
-			}
+			sqlParameters.deferSqlSignature(rows != null ? rows : sqlParameters.getTable().getRows());
 		}
 		this.eval(context, sqlParameters);
 		return sqlParameters;

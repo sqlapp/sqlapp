@@ -74,6 +74,12 @@ public class SqlServer2005PartitionFunctionReader extends PartitionFunctionReade
 	protected void addBoundary(PartitionFunction function, ExResultSet rs) throws SQLException {
 		if (rs.getObject("boundary_id") == null)
 			return;
+		Object raw = rs.getObject("value");
+		String formatted = formatTemporalBoundary(raw);
+		if (formatted != null) {
+			function.getValues().add(formatted);
+			return;
+		}
 		Column column = new Column().setDataType(function.getDataType()).setLength(function.getLength())
 				.setScale(function.getScale());
 		if (function.getDataTypeName() != null && !getDialect().setDbType(function.getDataTypeName(),
@@ -81,7 +87,36 @@ public class SqlServer2005PartitionFunctionReader extends PartitionFunctionReade
 			throw new SQLException("Unsupported partition boundary type: " + function.getDataTypeName());
 		// getObject preserves trailing spaces, Unicode and binary values. The
 		// shared dialect formatter supplies quoting, escaping and native literals.
-		function.getValues().add(getDialect().getSqlValueDefinition(column, rs.getObject("value")));
+		function.getValues().add(getDialect().getSqlValueDefinition(column, raw));
+	}
+
+	private static final java.time.format.DateTimeFormatter LOCAL_DATE_TIME = new java.time.format.DateTimeFormatterBuilder()
+			.appendPattern("uuuu-MM-dd'T'HH:mm:ss").optionalStart()
+			.appendFraction(java.time.temporal.ChronoField.NANO_OF_SECOND, 1, 9, true).optionalEnd().toFormatter();
+
+	private static final java.time.format.DateTimeFormatter OFFSET_DATE_TIME = new java.time.format.DateTimeFormatterBuilder()
+			.append(LOCAL_DATE_TIME).appendOffsetId().toFormatter();
+
+	private static String formatTemporalBoundary(Object value) {
+		if (value instanceof java.sql.Date date) {
+			return "'" + date.toLocalDate() + "'";
+		}
+		if (value instanceof java.time.LocalDate date) {
+			return "'" + date + "'";
+		}
+		if (value instanceof java.sql.Timestamp ts) {
+			return "'" + ts.toLocalDateTime().format(LOCAL_DATE_TIME) + "'";
+		}
+		if (value instanceof java.time.LocalDateTime dt) {
+			return "'" + dt.format(LOCAL_DATE_TIME) + "'";
+		}
+		if (value instanceof java.time.OffsetDateTime odt) {
+			return "'" + odt.format(OFFSET_DATE_TIME) + "'";
+		}
+		if (value instanceof microsoft.sql.DateTimeOffset dto) {
+			return "'" + dto.getOffsetDateTime().format(OFFSET_DATE_TIME) + "'";
+		}
+		return null;
 	}
 
 	protected SqlNode getSqlSqlNode(final ProductVersionInfo productVersionInfo) {

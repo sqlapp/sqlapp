@@ -14,9 +14,11 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
  | コピーされた HTML および SVG ナビゲーションを確認します | [生成されたチェック例](build-and-test.md#check-the-saved-gradle-html-example) | 
  | 計画された作業を確認する | [ロードマップ](roadmap.md) | 
 | SQLファーストな永続化の再利用と提案APIを確認する | [sqlapp-jdbc仕様](sqlapp-jdbc-spec.md) |
+| 後続強化の優先順位、Schemaチェック、Export契約を確認する | [sqlapp-jdbcの後続強化](sqlapp-jdbc-enhancements.md) |
  | 移行 UX とマッピングの優先順位を確認する | [データ移行計画](data-migration-plan.md) | 
  | SELECT で定義されたモデル設計とフォローアップ作業のレビュー | [移行モデルの設計](migration-models-design.md) | 
 | sqlapp Transformの要件と段階的な実装範囲を確認する | [sqlapp Transform仕様](sqlapp-transform-spec.md) |
+| `MigrationModelExecutorProvider` の Dialect 対応状況と次のエンハンス候補を確認する | [Transform 機能の Dialect 対応状況](transform-dialect-status.md) |
  | Dialectの実装と検証を続ける | [Dialect強化継続](dialect-enhancement-continuation.md) | 
  | 共有 SQL 生成の修正と検証の制限を確認する | [SQL世代のレビュー](sql-generation-review.md) | 
  | データ型の解像度、範囲、および実際のエンジンの再現を検証する | [Dialect データ型](dialect-data-types.md) | 
@@ -38,6 +40,7 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
 | 式 1 つの RANGE キーのパーティションの保守の提案を確認する | [パーティションの式のキー](partition-expression-keys.md) |
 | HOUR と YEAR のパーティションの単位の提案を確認する | [パーティションの単位](partition-intervals.md) |
 | MySQL でのパーティションの保守の提案を確認する | [MySQL でのパーティションの保守](partition-mysql.md) |
+| ClickHouse と Vertica の自動生成パーティション保持の提案を確認する | [自動生成パーティションの保持](partition-auto-retention.md) |
  | SQL スプリッターの引用とセッション ポリシーを確認する | [SQL スプリッターのレビュー](sql-splitter-review.md) | 
  | 共有ユーティリティの変更と変換ルールを確認する | [共有ユーティリティの動作](utilities.md) | 
  | デフォルト値の移行提案を確認する | [デフォルト値の移行](default-value-migration.md) | 

@@ -157,12 +157,15 @@ public class HiRDB extends Dialect {
 	public boolean equals(Object obj) {
 		return super.equals(obj) && obj instanceof HiRDB other
 				&& Objects.equals(metadataCharsetName, other.metadataCharsetName)
-				&& constraintNamePosition == other.constraintNamePosition;
+				&& constraintNamePosition == other.constraintNamePosition
+				&& Objects.equals(xmlJdbcCharsetName, other.xmlJdbcCharsetName)
+				&& xmlJdbcMaxBytes == other.xmlJdbcMaxBytes;
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(super.hashCode(), metadataCharsetName, constraintNamePosition);
+		return Objects.hash(super.hashCode(), metadataCharsetName, constraintNamePosition, xmlJdbcCharsetName,
+				xmlJdbcMaxBytes);
 	}
 
 	@Override
@@ -216,11 +219,21 @@ public class HiRDB extends Dialect {
 		for (var type : java.util.List.of(com.sqlapp.data.db.datatype.DataType.INT,
 				com.sqlapp.data.db.datatype.DataType.SMALLINT, com.sqlapp.data.db.datatype.DataType.DECIMAL,
 				com.sqlapp.data.db.datatype.DataType.NUMERIC, com.sqlapp.data.db.datatype.DataType.CHAR,
-				com.sqlapp.data.db.datatype.DataType.VARCHAR)) {
+				com.sqlapp.data.db.datatype.DataType.VARCHAR, com.sqlapp.data.db.datatype.DataType.NCHAR,
+				com.sqlapp.data.db.datatype.DataType.NVARCHAR, com.sqlapp.data.db.datatype.DataType.REAL,
+				com.sqlapp.data.db.datatype.DataType.DOUBLE, com.sqlapp.data.db.datatype.DataType.DATE,
+				com.sqlapp.data.db.datatype.DataType.TIME, com.sqlapp.data.db.datatype.DataType.TIMESTAMP)) {
 			var dbType = getDbDataTypes().getDbType(type);
-			if (dbType != null && !(dbType.getJdbcTypeHandler() instanceof HiRDBArrayJdbcTypeHandler))
-				dbType.setJdbcTypeHandler(new HiRDBArrayJdbcTypeHandler(dbType.getJdbcTypeHandler(),
-						type.getJdbcType().getVendorTypeNumber()));
+			if (dbType != null && !(dbType.getJdbcTypeHandler() instanceof HiRDBArrayJdbcTypeHandler)) {
+				int jdbcType = switch (type) {
+				case DOUBLE -> java.sql.Types.FLOAT;
+				case NCHAR -> java.sql.Types.CHAR;
+				case NVARCHAR -> java.sql.Types.VARCHAR;
+				case NUMERIC -> java.sql.Types.DECIMAL;
+				default -> type.getJdbcType().getVendorTypeNumber();
+				};
+				dbType.setJdbcTypeHandler(new HiRDBArrayJdbcTypeHandler(dbType.getJdbcTypeHandler(), jdbcType));
+			}
 		}
 
 	}
@@ -228,6 +241,19 @@ public class HiRDB extends Dialect {
 	@Override
 	public String getProductName() {
 		return "HiRDB";
+	}
+
+	@Override
+	protected com.sqlapp.data.db.dialect.ColumnMigration.Result convertColumnForMigration(
+			com.sqlapp.data.schemas.Column source) {
+		var result = HiRDBColumnMigration.convert(source);
+		return result == null ? super.convertColumnForMigration(source) : result;
+	}
+
+	@Override
+	public void validateJdbcBatchInsert(java.sql.Connection connection, com.sqlapp.data.schemas.Table table)
+			throws java.sql.SQLException {
+		HiRDBBatchInsertSupport.validate(connection, table);
 	}
 
 	/**
@@ -289,8 +315,143 @@ public class HiRDB extends Dialect {
 	}
 
 	/**
-	 * Plans HASH RD-area append and coordinated index/key/BLOB storage.
+	 * Plans general table replacement, preserving the original as a named backup.
+	 *
+	 * @param original    current complete table
+	 * @param target      desired complete table
+	 * @param stagingName unused staging name in the same schema
+	 * @param backupName  unused name for the retained original
+	 * @return phased SQL with mandatory verification prerequisites
+	 */
+	public com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan planTableRebuild(
+			com.sqlapp.data.schemas.Table original, com.sqlapp.data.schemas.Table target, String stagingName,
+			String backupName) {
+		return planTableRebuild(original, target, stagingName, backupName, java.util.Map.of());
+	}
+
+	/**
+	 * Adds explicit native expressions for changed/new copy columns. Never executes
+	 * the plan.
+	 *
+	 * @param original    current complete table
+	 * @param target      desired complete table
+	 * @param stagingName unused staging name in the same schema
+	 * @param backupName  unused name for the retained original
+	 * @param expressions explicitly reviewed expressions keyed by target column
+	 * @return phased SQL with mandatory verification prerequisites
+	 */
+	public com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan planTableRebuild(
+			com.sqlapp.data.schemas.Table original, com.sqlapp.data.schemas.Table target, String stagingName,
+			String backupName, java.util.Map<String, String> expressions) {
+		return com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan.prepare(this, original, target, stagingName,
+				backupName, expressions);
+	}
+
+	/**
+	 * Plans replacement including explicit ordered views and grants.
 	 * 
+	 * @param original     complete current table and owning Schema (for trigger/FK
+	 *                     inventory)
+	 * @param target       desired table with canonical constraints
+	 * @param stagingName  new staging name
+	 * @param backupName   retained original name
+	 * @param expressions  explicit conversion expressions
+	 * @param dependencies complete ordered views and grants
+	 * @return reviewable copy and dependency-aware cutover SQL
+	 */
+	public com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan planTableRebuild(
+			com.sqlapp.data.schemas.Table original, com.sqlapp.data.schemas.Table target, String stagingName,
+			String backupName, java.util.Map<String, String> expressions,
+			com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan.Dependencies dependencies) {
+		return com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan.prepare(this, original, target, stagingName,
+				backupName, expressions, dependencies);
+	}
+
+	/**
+	 * Advances a noncycling sequence past a required imported-key/source-next
+	 * bound.
+	 * 
+	 * @param connection   exclusively owned idle auto-commit connection
+	 * @param sequence     qualified sequence identity
+	 * @param requiredNext inclusive bound in the actual increment direction
+	 * @return next-value observation after consuming at most 1000 values
+	 * @throws java.sql.SQLException on synchronization, budget or cleanup failure
+	 */
+	public HiRDBSequenceSynchronization.Result synchronizeSequence(java.sql.Connection connection,
+			com.sqlapp.data.schemas.Sequence sequence, java.math.BigInteger requiredNext) throws java.sql.SQLException {
+		return synchronizeSequence(connection, sequence, requiredNext, 1000);
+	}
+
+	/**
+	 * Advances with an explicit consumption budget; consumers must be quiesced.
+	 * 
+	 * @param connection    exclusively owned idle auto-commit connection
+	 * @param sequence      qualified sequence identity
+	 * @param requiredNext  inclusive required bound, not the last issued value
+	 * @param maximumValues positive bound on consumed sequence values
+	 * @return actual observed next value; sequence consumption cannot be rolled
+	 *         back
+	 * @throws java.sql.SQLException on synchronization, budget or cleanup failure
+	 */
+	public HiRDBSequenceSynchronization.Result synchronizeSequence(java.sql.Connection connection,
+			com.sqlapp.data.schemas.Sequence sequence, java.math.BigInteger requiredNext, int maximumValues)
+			throws java.sql.SQLException {
+		return HiRDBSequenceSynchronization.synchronize(this, connection, sequence, requiredNext, maximumValues);
+	}
+
+	/**
+	 * Copies public SQL-defined UDT rows in an owned destination transaction.
+	 *
+	 * @param source      connection whose consistent read is owned by the caller
+	 * @param destination separate idle auto-commit connection
+	 * @param sourceTable complete source model
+	 * @param targetTable complete distinct destination model with a scalar PK
+	 * @param types       canonical UDTs including inherited and nested dependencies
+	 * @return committed counts; no independent value fingerprint is implied
+	 * @throws java.sql.SQLException on read, bind, verification or transaction
+	 *                               failure
+	 */
+	public HiRDBUdtTransfer.Result copyUdtRows(java.sql.Connection source, java.sql.Connection destination,
+			com.sqlapp.data.schemas.Table sourceTable, com.sqlapp.data.schemas.Table targetTable,
+			java.util.Collection<com.sqlapp.data.schemas.Type> types) throws java.sql.SQLException {
+		return HiRDBUdtTransfer.copy(this, source, destination, sourceTable, targetTable, types);
+	}
+
+	/**
+	 * Reads provider registrations and reports manual runtime/licensing
+	 * prerequisites.
+	 *
+	 * @param connection explicitly selected HiRDB connection
+	 * @param schema     canonical target schema
+	 * @return read-only assessment; registration is not execution compatibility
+	 * @throws java.sql.SQLException on JDBC/catalog failure
+	 */
+	public HiRDBEnvironmentAssessment.Result assessEnvironment(java.sql.Connection connection,
+			com.sqlapp.data.schemas.Schema schema) throws java.sql.SQLException {
+		return HiRDBEnvironmentAssessment.inspect(connection, schema);
+	}
+
+	/**
+	 * Prepares lazy native input, including bounded-memory BLOB/XML streams.
+	 *
+	 * @param table         canonical destination model
+	 * @param rows          raw rows keyed by canonical column names; consumed
+	 *                      streams close
+	 * @param directory     new package directory
+	 * @param serverCharset actual server charset
+	 * @return reviewable one-shot plan
+	 * @throws java.io.IOException on input or file failures
+	 */
+	public HiRDBNativeLoad.Plan prepareNativeLoad(com.sqlapp.data.schemas.Table table,
+			Iterable<? extends java.util.Map<String, ?>> rows, java.nio.file.Path directory,
+			java.nio.charset.Charset serverCharset) throws java.io.IOException {
+		return HiRDBNativeLoad.prepare(table, rows, directory, serverCharset);
+	}
+
+	/**
+	 * Plans HASH RD-area append and coordinated index/key/BLOB/UDT attribute
+	 * storage.
+	 *
 	 * @param original complete current table
 	 * @param target   complete desired table
 	 * @return SQL with an explicit pdrbal requirement for rebalancing hashes
@@ -302,7 +463,7 @@ public class HiRDB extends Dialect {
 
 	/**
 	 * Prepares an explicit native rebalancing operation after HASH append.
-	 * 
+	 *
 	 * @param table     complete target table with HASHA..HASHF
 	 * @param directory new plan directory
 	 * @return one-shot pdrbal plan, outside JDBC transactions
@@ -321,6 +482,52 @@ public class HiRDB extends Dialect {
 	@Override
 	public boolean supportsSchema() {
 		return true;
+	}
+
+	@Override
+	public boolean supportsDefaultValueFunction() {
+		return true;
+	}
+
+	@Override
+	public String getCharacterLengthExpression(com.sqlapp.data.schemas.Column column, String expression) {
+		if (column == null || column.getDataType() == null || column.getArrayDimension() != 0)
+			return null;
+		return switch (column.getDataType()) {
+		case NCHAR, NVARCHAR -> "LENGTH(" + expression + ")";
+		case CHAR, VARCHAR -> {
+			if (column.getCharacterSet() != null)
+				yield null; // No implicit conversion between configured character sets.
+			if ("MCHAR".equals(column.getDataTypeName()) || "MVARCHAR".equals(column.getDataTypeName()))
+				yield "LENGTH(" + expression + ")";
+			yield "LENGTH(CAST(" + expression + " AS MVARCHAR(32000)))";
+		}
+		default -> null;
+		};
+	}
+
+	@Override
+	public boolean supportsFunctionOverload() {
+		return true;
+	}
+
+	@Override
+	public com.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionSupport getDefaultExpressionSupport() {
+		return new HiRDBDefaultExpressionSupport(this);
+	}
+
+	@Override
+	public boolean isTemporaryTableSessionDrop() {
+		return false; // GLOBAL TEMPORARY definitions survive disconnect.
+	}
+
+	@Override
+	public String getTemporaryTableName(com.sqlapp.data.schemas.Table table, String prefix, String suffix,
+			boolean withSchema) {
+		if (table.getName() == null || table.getName().isBlank())
+			throw new IllegalArgumentException("HiRDB temporary table requires a name");
+		String name = (prefix == null ? "" : prefix) + table.getName() + (suffix == null ? "" : suffix);
+		return getObjectFullName(withSchema ? table.getSchemaName() : null, name);
 	}
 
 	@Override
@@ -360,8 +567,19 @@ public class HiRDB extends Dialect {
 	}
 
 	@Override
+	public boolean supportsRuleOnDelete(com.sqlapp.data.schemas.CascadeRule rule) {
+		return rule == com.sqlapp.data.schemas.CascadeRule.None || rule == com.sqlapp.data.schemas.CascadeRule.Cascade
+				|| rule == com.sqlapp.data.schemas.CascadeRule.Restrict;
+	}
+
+	@Override
 	public boolean supportsCascadeUpdate() {
 		return true;
+	}
+
+	@Override
+	public boolean supportsRuleOnUpdate(com.sqlapp.data.schemas.CascadeRule rule) {
+		return supportsRuleOnDelete(rule);
 	}
 
 	@Override
@@ -421,7 +639,7 @@ public class HiRDB extends Dialect {
 						|| column.getDataType() == com.sqlapp.data.db.datatype.DataType.STRUCT)
 				&& column.getSpecifics().containsKey("hirdb.UDT_NAME"))
 			throw new UnsupportedOperationException(
-					"HiRDB UDT values require explicit native constructors; JDBC value transfer is not implemented");
+					"Use copyUdtRows for public SQL-defined UDT transfer; generic scalar SQL literals cannot represent UDT values");
 		if (value != null && column.getArrayDimension() > 0) {
 			int bound = column.getArrayDimensionUpperBound();
 			if (column.getArrayDimension() != 1 || column.getArrayDimensionLowerBound() != 1 || bound < 2
@@ -465,5 +683,15 @@ public class HiRDB extends Dialect {
 				&& ("MCHAR".equals(column.getDataTypeName()) || "MVARCHAR".equals(column.getDataTypeName())))
 			return "M" + toStringLiteral(text);
 		return super.getSqlValueDefinition(column, value);
+	}
+
+	/**
+	 * {@code CHAR(n)} and {@code VARCHAR(n)} count bytes; {@code NCHAR} holds only
+	 * double-byte national characters.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.BYTES;
 	}
 }

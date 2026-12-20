@@ -42,11 +42,11 @@ import com.sqlapp.exceptions.CommandException;
 /**
  * Expiry on MySQL through the apply command: the detach by
  * {@code EXCHANGE PARTITION}, its finish after an interruption, archive by
- * {@code RENAME TABLE} and drop. See {@code docs/development/partition-mysql.md}.
- * Each run is a new command with the same records directory, as consecutive
- * scheduled runs are; the drop delay is passed by moving the confirmation time
- * in the records back. Runs with the real clock, around the current month in
- * UTC.
+ * {@code RENAME TABLE} and drop. See
+ * {@code docs/development/partition-mysql.md}. Each run is a new command with
+ * the same records directory, as consecutive scheduled runs are; the drop delay
+ * is passed by moving the confirmation time in the records back. Runs with the
+ * real clock, around the current month in UTC.
  */
 class MySqlPartitionExpiryTest {
 
@@ -123,7 +123,8 @@ class MySqlPartitionExpiryTest {
 		List<String> partitions = new ArrayList<>();
 		for (int i = 0; i < 8; i++) {
 			LocalDate month = from.plusMonths(i);
-			partitions.add("PARTITION " + partition(table, month) + " VALUES LESS THAN ('" + month.plusMonths(1) + "')");
+			partitions
+					.add("PARTITION " + partition(table, month) + " VALUES LESS THAN ('" + month.plusMonths(1) + "')");
 		}
 		try (Statement sql = connection.createStatement()) {
 			sql.execute("CREATE TABLE test." + table + " (id bigint NOT NULL AUTO_INCREMENT, created date NOT NULL,"
@@ -165,7 +166,8 @@ class MySqlPartitionExpiryTest {
 		return command;
 	}
 
-	private PartitionParentApplyResult run(MysqlDataSource dataSource, File policy, Set<PartitionExpiry.Action> allowed) {
+	private PartitionParentApplyResult run(MysqlDataSource dataSource, File policy,
+			Set<PartitionExpiry.Action> allowed) {
 		ApplyPartitionMaintenanceCommand command = apply(dataSource, policy, allowed);
 		command.run();
 		return command.getResult().results().getFirst();
@@ -178,13 +180,16 @@ class MySqlPartitionExpiryTest {
 		return command.getResult().results().getFirst();
 	}
 
-	/** Moves every confirmation time in the records back, as if months had passed. */
+	/**
+	 * Moves every confirmation time in the records back, as if months had passed.
+	 */
 	private void age() throws Exception {
 		try (Stream<Path> files = Files.walk(directory.resolve("runs"))) {
 			for (Path file : files.filter(f -> f.toString().endsWith(".json")).toList()) {
 				String json = Files.readString(file, StandardCharsets.UTF_8);
-				Files.writeString(file, json.replaceAll("\"confirmedAt\" : \"[^\"]+\"",
-						"\"confirmedAt\" : \"2020-06-01T00:00:00Z\""), StandardCharsets.UTF_8);
+				Files.writeString(file,
+						json.replaceAll("\"confirmedAt\" : \"[^\"]+\"", "\"confirmedAt\" : \"2020-06-01T00:00:00Z\""),
+						StandardCharsets.UTF_8);
 			}
 		}
 	}
@@ -203,9 +208,10 @@ class MySqlPartitionExpiryTest {
 
 	private static List<String> partitions(Connection connection, String table) throws SQLException {
 		List<String> names = new ArrayList<>();
-		try (Statement sql = connection.createStatement(); ResultSet rs = sql.executeQuery(
-				"SELECT PARTITION_NAME FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA = 'test' AND TABLE_NAME = '"
-						+ table + "' ORDER BY PARTITION_ORDINAL_POSITION")) {
+		try (Statement sql = connection.createStatement();
+				ResultSet rs = sql.executeQuery(
+						"SELECT PARTITION_NAME FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA = 'test' AND TABLE_NAME = '"
+								+ table + "' ORDER BY PARTITION_ORDINAL_POSITION")) {
 			while (rs.next()) {
 				names.add(rs.getString(1));
 			}
@@ -253,8 +259,11 @@ class MySqlPartitionExpiryTest {
 				// the detached table keeps the rows, the indexes and the id of the partition
 				assertEquals("1", query(connection, "SELECT COUNT(*) FROM test." + oldest));
 				assertEquals(id, tableId(connection, "test", oldest));
-				assertEquals("1", query(connection, "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE "
-						+ "TABLE_SCHEMA = 'test' AND TABLE_NAME = '" + oldest + "' AND INDEX_NAME = '" + table + "_note'"));
+				assertEquals("1",
+						query(connection,
+								"SELECT COUNT(*) FROM information_schema.STATISTICS WHERE "
+										+ "TABLE_SCHEMA = 'test' AND TABLE_NAME = '" + oldest + "' AND INDEX_NAME = '"
+										+ table + "_note'"));
 				assertEquals(Status.NO_CHANGE, first.archive().status(), first.archive().message());
 				assertEquals("7", query(connection, "SELECT COUNT(*) FROM test." + table));
 
@@ -338,7 +347,8 @@ class MySqlPartitionExpiryTest {
 			}
 			// as if the run had stopped between the exchange and the drop
 			try (Statement sql = connection.createStatement()) {
-				sql.execute("ALTER TABLE test." + table + " EXCHANGE PARTITION " + oldest + " WITH TABLE test." + oldest);
+				sql.execute(
+						"ALTER TABLE test." + table + " EXCHANGE PARTITION " + oldest + " WITH TABLE test." + oldest);
 			}
 			PartitionParentApplyResult finished = run(dataSource, policy, WITH_FINALIZE);
 			assertEquals(Status.APPLIED, finished.recovery().status(), finished.recovery().message());
@@ -375,8 +385,11 @@ class MySqlPartitionExpiryTest {
 			assertEquals("1", query(connection, "SELECT COUNT(*) FROM test." + table + " PARTITION (" + oldest + ")"));
 			assertEquals("1", query(connection, "SELECT COUNT(*) FROM test." + oldest));
 			assertEquals("0", userLocks(connection));
-			assertEquals("0", query(connection, "SELECT COUNT(*) FROM performance_schema.metadata_locks WHERE "
-					+ "OBJECT_SCHEMA = 'test' AND OBJECT_NAME = '" + table + "' AND OWNER_THREAD_ID <> PS_CURRENT_THREAD_ID()"));
+			assertEquals("0",
+					query(connection,
+							"SELECT COUNT(*) FROM performance_schema.metadata_locks WHERE "
+									+ "OBJECT_SCHEMA = 'test' AND OBJECT_NAME = '" + table
+									+ "' AND OWNER_THREAD_ID <> PS_CURRENT_THREAD_ID()"));
 		}
 	}
 

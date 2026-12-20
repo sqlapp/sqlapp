@@ -26,12 +26,16 @@ import java.util.Objects;
  *                  {@code archive}, only archived tables are dropped.
  */
 public record PartitionExpiry(Action action, Mode mode, Integer maxPerRun, boolean finalizePending, Archive archive,
-		Drop drop) {
+		Drop drop, String targetTable) {
 
 	/** Operation on an expired partition. */
 	public enum Action {
 		/** Detach the partition; it stays as an ordinary table. */
 		DETACH,
+		/** Drop an active expired partition directly. */
+		DROP_PARTITION,
+		/** Move an active expired partition directly into an existing archive table. */
+		MOVE,
 		/**
 		 * Finish a pending concurrent detach with {@code DETACH PARTITION ...
 		 * FINALIZE}. Only the apply allows it; a policy asks for it with
@@ -140,17 +144,147 @@ public record PartitionExpiry(Action action, Mode mode, Integer maxPerRun, boole
 		return archive != null || drop != null;
 	}
 
+	/**
+	 * An expiry without a target table.
+	 */
+	public PartitionExpiry(Action action, Mode mode, Integer maxPerRun, boolean finalizePending, Archive archive,
+			Drop drop) {
+		this(action, mode, maxPerRun, finalizePending, archive, drop, null);
+	}
+
+	/**
+	 * Direct {@link Action#DROP_PARTITION} expiry.
+	 */
+	public static PartitionExpiry dropPartition(Integer maxPerRun) {
+		return new PartitionExpiry(Action.DROP_PARTITION, Mode.NORMAL, maxPerRun, false, null, null, null);
+	}
+
+	/**
+	 * Direct {@link Action#MOVE} expiry into an existing archive table.
+	 */
+	public static PartitionExpiry move(String targetTable, Integer maxPerRun) {
+		return new PartitionExpiry(Action.MOVE, Mode.NORMAL, maxPerRun, false, null, null, targetTable);
+	}
+
+	/**
+	 * Splits a validated {@code targetTable} ({@code table} or {@code schema.table},
+	 * with optional SQL double-quoted identifiers for names containing dots or
+	 * quotes) into {@code [schemaName, tableName]}, using {@code defaultSchema}
+	 * when unqualified.
+	 */
+	public static String[] splitTargetTable(String defaultSchema, String targetTable) {
+		Objects.requireNonNull(targetTable, "targetTable");
+		String s = targetTable.trim();
+		if (s.isEmpty()) {
+			throw new IllegalArgumentException("targetTable must be 'table' or 'schema.table': " + targetTable);
+		}
+		int dot = -1;
+		boolean inQuote = false;
+		for (int i = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			if (c == '"') {
+				if (inQuote && i + 1 < s.length() && s.charAt(i + 1) == '"') {
+					i++;
+				} else {
+					inQuote = !inQuote;
+				}
+			} else if (c == '.' && !inQuote) {
+				if (dot >= 0) {
+					throw new IllegalArgumentException(
+							"targetTable must be 'table' or 'schema.table': " + targetTable);
+				}
+				dot = i;
+			}
+		}
+		if (inQuote) {
+			throw new IllegalArgumentException("targetTable has an unclosed double quote: " + targetTable);
+		}
+		if (dot >= 0) {
+			String schema = unquoteTargetPart(s.substring(0, dot), targetTable);
+			String table = unquoteTargetPart(s.substring(dot + 1), targetTable);
+			return new String[] { schema, table };
+		}
+		return new String[] { defaultSchema, unquoteTargetPart(s, targetTable) };
+	}
+
+	private static String unquoteTargetPart(String raw, String original) {
+		if (raw.isBlank()) {
+			throw new IllegalArgumentException("targetTable must be 'table' or 'schema.table': " + original);
+		}
+		if (raw.startsWith("\"")) {
+			if (!raw.endsWith("\"") || raw.length() < 2) {
+				throw new IllegalArgumentException("targetTable has malformed double quotes: " + original);
+			}
+			String inner = raw.substring(1, raw.length() - 1);
+			for (int i = 0; i < inner.length(); i++) {
+				if (inner.charAt(i) == '"') {
+					if (i + 1 < inner.length() && inner.charAt(i + 1) == '"') {
+						i++;
+					} else {
+						throw new IllegalArgumentException("targetTable has unescaped double quote: " + original);
+					}
+				}
+			}
+			String unquoted = inner.replace("\"\"", "\"");
+			if (unquoted.isBlank()) {
+				throw new IllegalArgumentException("targetTable must be 'table' or 'schema.table': " + original);
+			}
+			return unquoted;
+		}
+		if (raw.indexOf('"') >= 0) {
+			throw new IllegalArgumentException("targetTable has unexpected double quote: " + original);
+		}
+		return raw;
+	}
+
+	/**
+	 * @return stable fingerprint text; matches the pre-1.0 record format when
+	 *         {@code targetTable} is {@code null}
+	 */
+	public String fingerprintText() {
+		String base = "PartitionExpiry[action=" + action + ", mode=" + mode + ", maxPerRun=" + maxPerRun
+				+ ", finalizePending=" + finalizePending + ", archive=" + archive + ", drop=" + drop + "]";
+		return targetTable == null ? base : base + "|targetTable=" + targetTable;
+	}
+
 	public PartitionExpiry {
 		Objects.requireNonNull(action, "action");
-		if (action != Action.DETACH) {
-			throw new IllegalArgumentException("The action of a policy must be DETACH: " + action);
+		if (action != Action.DETACH && action != Action.DROP_PARTITION && action != Action.MOVE) {
+			throw new IllegalArgumentException(
+					"The action of a policy must be DETACH, DROP_PARTITION or MOVE: " + action);
 		}
-		Objects.requireNonNull(mode, "mode");
+		if (action == Action.DETACH) {
+			Objects.requireNonNull(mode, "mode");
+		} else if (mode == null) {
+			mode = Mode.NORMAL;
+		}
 		if (maxPerRun == null) {
 			maxPerRun = DEFAULT_MAX_PER_RUN;
 		}
 		if (maxPerRun < 1) {
 			throw new IllegalArgumentException("maxPerRun must be 1 or more: " + maxPerRun);
+		}
+		if (targetTable != null && targetTable.isBlank()) {
+			targetTable = null;
+		}
+		if (action == Action.MOVE) {
+			if (targetTable == null) {
+				throw new IllegalArgumentException("MOVE requires targetTable");
+			}
+			splitTargetTable("default", targetTable);
+		} else if (targetTable != null) {
+			throw new IllegalArgumentException("targetTable is only valid with MOVE: " + action);
+		}
+		if (action == Action.DROP_PARTITION || action == Action.MOVE) {
+			if (mode == Mode.CONCURRENTLY) {
+				throw new IllegalArgumentException(action + " does not support CONCURRENTLY mode");
+			}
+			if (finalizePending) {
+				throw new IllegalArgumentException(action + " does not support finalizePending");
+			}
+			if (archive != null || drop != null) {
+				throw new IllegalArgumentException(action + " does not support two-stage archive/drop retirement");
+			}
 		}
 	}
 }

@@ -41,8 +41,11 @@ import com.sqlapp.data.schemas.EqualsHandler;
 import com.sqlapp.data.schemas.ExcludeConstraint;
 import com.sqlapp.data.schemas.ForeignKeyConstraint;
 import com.sqlapp.data.schemas.Index;
+import com.sqlapp.data.schemas.PartitionParent;
+import com.sqlapp.data.schemas.PartitionScheme;
 import com.sqlapp.data.schemas.ReferenceColumn;
 import com.sqlapp.data.schemas.Schema;
+import com.sqlapp.data.schemas.SchemaObjectProperties;
 import com.sqlapp.data.schemas.SchemaUtils;
 import com.sqlapp.data.schemas.State;
 import com.sqlapp.data.schemas.Table;
@@ -114,7 +117,7 @@ public final class DdlRiskAnalyzer {
 		} catch (final ColumnRenameDeclarationException e) {
 			throw new DiagnosticConfigurationException(e.getMessage());
 		}
-		final Walker walker = new Walker(equalsHandler);
+		final Walker walker = new Walker(equalsHandler, catalogOf(before), catalogOf(after));
 		if (difference.getState().isChanged()) {
 			walker.node(difference);
 		}
@@ -315,9 +318,13 @@ public final class DdlRiskAnalyzer {
 		private int findingSequence;
 		private final EqualsHandler equalsHandler;
 		private final RenameSource renameSource;
+		private final Catalog beforeCatalog;
+		private final Catalog afterCatalog;
 
-		Walker(final EqualsHandler equalsHandler) {
+		Walker(final EqualsHandler equalsHandler, final Catalog beforeCatalog, final Catalog afterCatalog) {
 			this.equalsHandler = equalsHandler;
+			this.beforeCatalog = beforeCatalog;
+			this.afterCatalog = afterCatalog;
 			this.renameSource = equalsHandler.getColumnRenameDetection() == ColumnRenameDetection.EXPLICIT
 					? RenameSource.DECLARED
 					: RenameSource.INFERRED;
@@ -379,6 +386,9 @@ public final class DdlRiskAnalyzer {
 			if (difference.getState() == State.Added) {
 				outOfScope(SchemaChangeKind.ADD_SCHEMA, target, null, OutOfScopeReason.NEW_OBJECT, List.of(), null,
 						null, "A new schema and its objects have no existing rows.");
+				for (final Table table : schema.getTables()) {
+					checkSharedPartitionFunction(null, table);
+				}
 			} else if (difference.getState() == State.Deleted) {
 				outOfScope(SchemaChangeKind.DROP_SCHEMA, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, List.of(),
 						null, null, "The tables of the dropped schema are diagnosed as dropped tables.");
@@ -401,6 +411,7 @@ public final class DdlRiskAnalyzer {
 				outOfScope(SchemaChangeKind.ADD_TABLE, tableTarget(after), null, OutOfScopeReason.NEW_OBJECT, List.of(),
 						null, null, "A new table has no existing rows; its columns and constraints are not "
 								+ "subject to the data-dependent rules.");
+				checkSharedPartitionFunction(null, after);
 				return;
 			}
 			if (difference.getState() == State.Deleted) {
@@ -408,6 +419,11 @@ public final class DdlRiskAnalyzer {
 				return;
 			}
 			beforeTable = before;
+			final boolean comparePartitions = DefaultSchemaEqualsHandler.isComparePartitions(difference);
+			final boolean partitionParentChanged = comparePartitions && difference.getChangedProperties()
+					.containsKey(SchemaObjectProperties.PARTITION_PARENT.getLabel());
+			final boolean attach = partitionParentChanged && !isPartition(before) && isPartition(after);
+			final boolean detach = partitionParentChanged && isPartition(before) && !isPartition(after);
 			final List<DbObjectDifference> columns = new ArrayList<>();
 			final List<DbObjectDifference> constraints = new ArrayList<>();
 			final List<DbObjectDifference> indexes = new ArrayList<>();
@@ -426,6 +442,9 @@ public final class DdlRiskAnalyzer {
 				}
 				for (final DbObjectDifference item : items) {
 					final Object object = item.getTarget() != null ? item.getTarget() : item.getOriginal();
+					if (object instanceof PartitionParent && (attach || detach || !comparePartitions)) {
+						continue;
+					}
 					if (object instanceof Column) {
 						columns.add(item);
 					} else if (object instanceof Constraint) {
@@ -437,6 +456,12 @@ public final class DdlRiskAnalyzer {
 					}
 				}
 			}
+			if (attach) {
+				attachPartition(before, after);
+			} else if (detach) {
+				detachPartition(before, after);
+			}
+			checkSharedPartitionFunction(before, after);
 			columns.forEach(item -> column(after, item));
 			final Map<List<Object>, String> uniqueFindings = new HashMap<>();
 			constraints.forEach(item -> constraint(after, item, uniqueFindings));
@@ -446,6 +471,77 @@ public final class DdlRiskAnalyzer {
 				outOfScope(SchemaChangeKind.MODIFY_TABLE, tableTarget(after), previous(before, after),
 						OutOfScopeReason.NO_APPLICABLE_RULE, scalars, null, null, null);
 			}
+		}
+
+		private void attachPartition(final Table before, final Table after) {
+			final DiagnosticTarget target = tableTarget(after);
+			final String changeId = inScope(SchemaChangeKind.ATTACH_PARTITION, target, null,
+					List.of(SchemaObjectProperties.PARTITION_PARENT.getLabel()), "(not a partition)",
+					parentName(after), null);
+			risk(DdlRiskRules.ATTACH_PARTITION, changeId, target,
+					"Attaching checks every row of the table against the bound of the partition, and fails when a row "
+							+ "is outside it. While it runs, the partitioned table is locked; on some products a "
+							+ "default partition is also scanned for rows of the bound.",
+					"Confirm that every row is inside the bound and that no row of a default partition falls into it. "
+							+ "Where the product skips the row check for a CHECK constraint equal to the bound, add "
+							+ "the constraint beforehand.",
+					null);
+		}
+
+		private void detachPartition(final Table before, final Table after) {
+			final DiagnosticTarget target = tableTarget(after);
+			final String changeId = inScope(SchemaChangeKind.DETACH_PARTITION, target, null,
+					List.of(SchemaObjectProperties.PARTITION_PARENT.getLabel()), parentName(before),
+					"(not a partition)", null);
+			risk(DdlRiskRules.DETACH_PARTITION, changeId, target,
+					"The rows of the partition are kept, but they are no longer read or written through the "
+							+ "partitioned table. Detaching locks the partitioned table; some products can detach "
+							+ "without blocking readers and writers.",
+					"Confirm that queries and writes through the partitioned table no longer need these rows, and "
+							+ "schedule the detach for a time when the lock is acceptable.",
+					null);
+		}
+
+		private void checkSharedPartitionFunction(final Table before, final Table after) {
+			if (after == null || afterCatalog == null) {
+				return;
+			}
+			final String afterFunction = partitionFunctionOf(after, afterCatalog);
+			if (afterFunction == null) {
+				return;
+			}
+			final String beforeFunction = before == null ? null : partitionFunctionOf(before, beforeCatalog);
+			if (before != null && afterFunction.equalsIgnoreCase(beforeFunction)) {
+				return;
+			}
+			final List<String> others = new ArrayList<>();
+			for (final Schema schema : afterCatalog.getSchemas()) {
+				for (final Table other : schema.getTables()) {
+					if (other == after) {
+						continue;
+					}
+					if (Objects.equals(other.getSchemaName(), after.getSchemaName())
+							&& Objects.equals(other.getName(), after.getName())) {
+						continue;
+					}
+					final String otherFunction = partitionFunctionOf(other, afterCatalog);
+					if (afterFunction.equalsIgnoreCase(otherFunction)) {
+						others.add(other.getSchemaName() == null ? other.getName()
+								: other.getSchemaName() + "." + other.getName());
+					}
+				}
+			}
+			if (others.isEmpty()) {
+				return;
+			}
+			final DiagnosticTarget target = tableTarget(after);
+			final String changeId = inScope(SchemaChangeKind.SHARE_PARTITION_FUNCTION, target, null,
+					List.of(SchemaObjectProperties.PARTITIONING.getLabel()), beforeFunction, afterFunction, null);
+			risk(DdlRiskRules.SHARE_PARTITION_FUNCTION, changeId, target,
+					"Partition function " + afterFunction + " is shared with " + String.join(", ", others)
+							+ ". Maintaining the function (SPLIT or MERGE RANGE) changes every table on it, and "
+							+ "updating those tables while the function is maintained causes deadlocks.",
+					"Give each partitioned table its own partition function and partition scheme.", null);
 		}
 
 		private void dropTable(final Table table, final String note) {
@@ -747,6 +843,46 @@ public final class DdlRiskAnalyzer {
 	}
 
 	// ---------------------------------------------------------------- targets
+
+	private static Catalog catalogOf(final DbCommonObject<?> object) {
+		if (object instanceof Catalog catalog) {
+			return catalog;
+		}
+		if (object instanceof DbObject<?> dbObject) {
+			return dbObject.getAncestor(Catalog.class);
+		}
+		return null;
+	}
+
+	private static String partitionFunctionOf(final Table table, final Catalog catalog) {
+		if (table == null || table.getPartitioning() == null) {
+			return null;
+		}
+		final String schemeName = table.getPartitioning().getPartitionSchemeName();
+		if (schemeName == null || schemeName.isBlank()) {
+			return null;
+		}
+		if (catalog != null) {
+			for (final PartitionScheme scheme : catalog.getPartitionSchemes()) {
+				if (schemeName.equalsIgnoreCase(scheme.getName()) && scheme.getPartitionFunctionName() != null
+						&& !scheme.getPartitionFunctionName().isBlank()) {
+					return scheme.getPartitionFunctionName();
+				}
+			}
+		}
+		return schemeName;
+	}
+
+	private static boolean isPartition(final Table table) {
+		return table != null && table.getPartitionParent() != null
+				&& table.getPartitionParent().getTableName() != null;
+	}
+
+	private static String parentName(final Table table) {
+		final PartitionParent parent = table.getPartitionParent();
+		return parent.getSchemaName() == null ? parent.getTableName()
+				: parent.getSchemaName() + "." + parent.getTableName();
+	}
 
 	private static DiagnosticTarget tableTarget(final Table table) {
 		return new DiagnosticTarget(table.getCatalogName(), table.getSchemaName(), "TABLE", null, table.getName());

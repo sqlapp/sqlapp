@@ -5,78 +5,79 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.HashSet;
 import java.util.List;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Table;
+import com.sqlapp.jdbc.bulk.AbstractStagingBulkUpsertExecutor;
 import com.sqlapp.jdbc.bulk.BulkInsertResolver;
 import com.sqlapp.jdbc.bulk.BulkOption;
-import com.sqlapp.jdbc.bulk.BulkUpsertExecutionScope;
-import com.sqlapp.jdbc.bulk.BulkUpsertExecutor;
 import com.sqlapp.jdbc.bulk.BulkUpsertOption;
 import com.sqlapp.jdbc.bulk.BulkUpsertPlan;
 import com.sqlapp.util.CommonUtils;
 
 /** MySQL/MariaDB bulk upsert using LOAD DATA and a temporary table. */
-public class MySqlBulkUpsertExecutor implements BulkUpsertExecutor {
-	private final Dialect dialect;
-
+public class MySqlBulkUpsertExecutor extends AbstractStagingBulkUpsertExecutor {
 	public MySqlBulkUpsertExecutor(final Dialect dialect) {
-		this.dialect = java.util.Objects.requireNonNull(dialect, "dialect");
+		super(dialect);
 	}
 
 	@Override
-	public long execute(final Connection connection, final Table table, final BulkUpsertOption options)
+	protected OptionalLong loadDirect(final Connection connection, final Table staging, final BulkOption option)
 			throws SQLException {
-		java.util.Objects.requireNonNull(connection, "connection");
-		java.util.Objects.requireNonNull(table, "table");
-		final BulkUpsertOption option = options == null ? BulkUpsertOption.defaults() : options;
-		final BulkUpsertPlan plan = BulkUpsertPlan.resolve(table, option);
-		final List<Column> keys = plan.getKeyColumns();
-		final List<Column> staged = plan.getStagingColumns();
-		final List<Column> updates = plan.getUpdateColumns();
-		final String stage = stageName(option), stageSql = quote(stage);
-		final String target = targetName(table);
-		String marker = "sqlapp_bulk_matched";
-		for (int suffix = 1; containsName(staged, marker); suffix++)
-			marker = "sqlapp_bulk_matched_" + suffix;
-		final String matched = quote(marker);
-		try (var scope = BulkUpsertExecutionScope.begin(connection, option.isUseTransaction())) {
-			try {
-				try (var statement = connection.createStatement()) {
-					statement.execute("CREATE TEMPORARY TABLE " + stageSql
-							+ (option.isInsertWhenNotMatched() ? " (" + matched + " TINYINT NOT NULL DEFAULT 0)" : "")
-							+ " AS SELECT " + list(staged, null) + " FROM " + target + " WHERE 1 = 0");
-				}
-				scope.addCleanupSql("DROP TEMPORARY TABLE " + stageSql);
-				BulkInsertResolver.resolve(dialect).execute(connection, plan.createStagingTable(stage),
-						bulkOption(option.getBulkOption()));
-				long affected = 0;
-				try (var statement = connection.createStatement()) {
-					final List<String> statements = sql(target, stageSql, keys, staged, updates, option, matched);
-					for (int i = 0; i < statements.size(); i++) {
-						final int count = statement.executeUpdate(statements.get(i));
-						// The first statement only classifies rows in the staging table.
-						if (!option.isInsertWhenNotMatched() || i != 0)
-							affected += count;
-					}
-				}
-				scope.commit();
-				return affected;
-			} catch (SQLException | RuntimeException e) {
-				scope.rollback(e);
-				throw e;
+		return BulkInsertResolver.resolve(dialect) instanceof final MySqlBulkInsertExecutor insert
+				? insert.loadDirect(connection, staging, option)
+				: OptionalLong.empty();
+	}
+
+	@Override
+	protected String createStagingSql(final String staging, final String target, final List<Column> columns,
+			final BulkUpsertOption option) {
+		return "CREATE TEMPORARY TABLE " + staging
+				+ (option.isInsertWhenNotMatched() ? " (" + quote(marker(columns)) + " TINYINT NOT NULL DEFAULT 0)" : "")
+				+ " AS SELECT " + list(columns, null) + " FROM " + target + " WHERE 1 = 0";
+	}
+
+	@Override
+	protected List<String> dropStagingSql(final String staging) {
+		return List.of("DROP TEMPORARY TABLE " + staging);
+	}
+
+	@Override
+	protected long apply(final Connection connection, final Table table, final String target, final String staging,
+			final BulkUpsertPlan plan) throws SQLException {
+		final BulkUpsertOption option = plan.getOption();
+		long affected = 0;
+		try (var statement = connection.createStatement()) {
+			final List<String> statements = sql(target, staging, plan.getKeyColumns(), plan.getStagingColumns(),
+					plan.getUpdateColumns(), option, quote(marker(plan.getStagingColumns())));
+			for (int i = 0; i < statements.size(); i++) {
+				final int count = statement.executeUpdate(statements.get(i));
+				// The first statement only classifies rows in the staging table.
+				if (!option.isInsertWhenNotMatched() || i != 0)
+					affected += count;
 			}
 		}
+		return affected;
+	}
+
+	/** Name of the column that says whether a staged row matches the target. */
+	private String marker(final List<Column> columns) {
+		String marker = "sqlapp_bulk_matched";
+		for (int suffix = 1; containsName(columns, marker); suffix++)
+			marker = "sqlapp_bulk_matched_" + suffix;
+		return marker;
 	}
 
 	private boolean containsName(final List<Column> columns, final String name) {
 		return columns.stream().anyMatch(column -> column.getName().equalsIgnoreCase(name));
 	}
 
-	private String targetName(final Table table) {
+	@Override
+	protected String targetName(final Table table) {
 		final String catalog = table.getCatalogName();
 		final String schema = table.getSchemaName();
 		if (!CommonUtils.isEmpty(schema)) {
@@ -159,11 +160,13 @@ public class MySqlBulkUpsertExecutor implements BulkUpsertExecutor {
 		return reference;
 	}
 
-	private BulkOption bulkOption(final BulkOption source) {
+	@Override
+	protected BulkOption stagingBulkOption(final BulkOption source) {
 		return source == null ? BulkOption.defaults() : source;
 	}
 
-	private String stageName(final BulkUpsertOption option) {
+	@Override
+	protected String stagingName(final BulkUpsertOption option) {
 		final String n = CommonUtils.isEmpty(option.getStagingTableName())
 				? "SQLAPP_UP_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16)
 				: option.getStagingTableName();

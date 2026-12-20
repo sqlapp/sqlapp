@@ -58,11 +58,15 @@ public class HiRDBSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
 		registerSqlFactory(Table.class, SqlType.CREATE, HiRDBCreateTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.CREATE_TEMPORARY, HiRDBCreateTemporaryTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.TRUNCATE_TEMPORARY, HiRDBTruncateTemporaryTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.LOCK, HiRDBLockTableFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.ObjectPrivilege.class, SqlType.GRANT, HiRDBGrantFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.ObjectPrivilege.class, SqlType.REVOKE, HiRDBRevokeFactory.class);
 		registerSqlFactory(Index.class, SqlType.CREATE, HiRDBCreateIndexFactory.class);
 		registerSqlFactory(Index.class, SqlType.DROP, HiRDBDropIndexFactory.class);
 		registerSqlFactory(View.class, SqlType.CREATE, HiRDBCreateViewFactory.class);
+		registerSqlFactory(View.class, SqlType.DROP, HiRDBDropViewFactory.class);
 		registerSqlFactory(Table.class, SqlType.SET_COMMENT, HiRDBSetCommentFactory.class);
 		registerSqlFactory(Column.class, SqlType.SET_COMMENT, HiRDBSetCommentFactory.class);
 		for (Class<?> type : new Class<?>[] { Table.class, Schema.class, Catalog.class }) {

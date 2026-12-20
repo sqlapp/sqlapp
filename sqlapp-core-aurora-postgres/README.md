@@ -13,6 +13,14 @@ optional suite is executed on explicitly authorized Aurora targets.
 The Java package is `com.sqlapp.data.db.dialect.aurora.postgres`. This name
 distinguishes the PostgreSQL dialect from Aurora MySQL.
 
+## Partition maintenance (experimental)
+
+Aurora PostgreSQL 14–17 enables `planPartitionMaintenance` and
+`applyPartitionMaintenance` as **experimental**, reusing PostgreSQL 14+
+declarative partition maintenance (creation, default-partition row move,
+`DETACH` / `DETACH CONCURRENTLY` / `FINALIZE`, `ARCHIVE` and `DROP`). Real
+Aurora PostgreSQL execution remains unverified.
+
 ## Transform models (experimental)
 
 Aurora PostgreSQL 14–17 has a dedicated VIEW, TABLE and INCREMENTAL provider.

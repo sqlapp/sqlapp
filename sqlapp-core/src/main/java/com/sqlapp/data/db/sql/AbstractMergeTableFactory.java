@@ -55,8 +55,8 @@ public abstract class AbstractMergeTableFactory<S extends AbstractSqlBuilder<?>>
 	}
 
 	protected void addMergeTable(final Table obj, final SqlSignature sqlSignature, final S builder) {
-		final String targetTableAlias = "_target_";
-		final String sourceTableAlias = "_source_";
+		final String targetTableAlias = getTargetTableAlias();
+		final String sourceTableAlias = getSourceTableAlias();
 		builder.merge().into();
 		builder.name(obj, this.getOptions().isDecorateSchemaName());
 		this.addTableComment(obj, builder);
@@ -69,6 +69,21 @@ public abstract class AbstractMergeTableFactory<S extends AbstractSqlBuilder<?>>
 		addMergeTableWhenNotMatched(obj, sqlSignature, targetTableAlias, sourceTableAlias, builder);
 		addMergeTableWhenNotMatchedBySource(obj, sqlSignature, targetTableAlias, sourceTableAlias, builder);
 		addMergeTableAfter(obj, sqlSignature, targetTableAlias, sourceTableAlias, builder);
+	}
+
+	/**
+	 * Alias of the MERGE target table. It has no leading underscore, which many
+	 * databases reject in an unquoted name.
+	 */
+	protected String getTargetTableAlias() {
+		return "target_";
+	}
+
+	/**
+	 * Alias of the MERGE source row set.
+	 */
+	protected String getSourceTableAlias() {
+		return "source_";
 	}
 
 	protected void addUsing(final Table obj, final SqlSignature sqlSignature, String sourceTableAlias,
@@ -135,7 +150,9 @@ public abstract class AbstractMergeTableFactory<S extends AbstractSqlBuilder<?>>
 				int i = 0;
 				for (final Column column : updateColumns) {
 					builder.lineBreak().set(i == 0).comma(i > 0);
-					builder.name(targetTableAlias + ".", column).eq();
+					// Standard SQL has no qualifier here, and several databases reject one.
+					builder.name(column);
+					builder.eq();
 					final String value = this.getTableOptions().getUpdateTableColumnValue().apply(column);
 					if (value != null && !Objects.equals(value, column.getName())) {
 						builder._add(value);

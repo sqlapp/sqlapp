@@ -61,6 +61,10 @@ tasks.register('dockerTest', Test) {
 	def yugabyteTestImage = providers.gradleProperty('yugabyteTestImage')
 		.orElse('yugabytedb/yugabyte:2026.1.2.0-b137')
 	systemProperty 'sqlapp.test.yugabyte.image', yugabyteTestImage.get()
+	// Opt-in measurement of sqlapp-jdbc file imports: -PimportRows=1000000,200000
+	if (providers.gradleProperty('importRows').present) {
+		systemProperty 'sqlapp.test.import.rows', providers.gradleProperty('importRows').get()
+	}
 	if (testcontainersReuse.get()) {
 		environment 'TESTCONTAINERS_REUSE_ENABLE', 'true'
 	}

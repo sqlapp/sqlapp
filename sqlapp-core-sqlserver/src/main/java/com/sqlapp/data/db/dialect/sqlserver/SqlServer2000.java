@@ -65,6 +65,17 @@ public class SqlServer2000 extends Dialect {
 	 */
 	private static final long serialVersionUID = 3840025482658828284L;
 
+	/**
+	 * A static server cursor. With a forward-only result, the driver loads all
+	 * remaining rows into memory before the next statement on the connection. The
+	 * driver-specific forward-only server cursor is not used: it is dynamic, so
+	 * updating an ORDER BY column returns the same row again.
+	 */
+	@Override
+	public com.sqlapp.jdbc.sql.ResultSetType getTreeRootResultSetType() {
+		return com.sqlapp.jdbc.sql.ResultSetType.TYPE_SCROLL_INSENSITIVE;
+	}
+
 	protected SqlServer2000(final Supplier<Dialect> nextVersionDialectSupplier) {
 		super(nextVersionDialectSupplier);
 	}
@@ -505,6 +516,16 @@ public class SqlServer2000 extends Dialect {
 	}
 
 	/**
+	 * {@code VARCHAR(n)} counts bytes, also with UTF-8 collations;
+	 * {@code NVARCHAR(n)} counts UTF-16 code units.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.NATIONAL_TYPES;
+	}
+
+	/**
 	 * SQL Server: COUNT_BIG(*) returns a bigint count; ORDER BY is illegal in a
 	 * derived table without TOP/OFFSET and derived columns must be named; bracket
 	 * identifiers are recognized.
@@ -513,5 +534,13 @@ public class SqlServer2000 extends Dialect {
 	public CountSqlSyntax getCountSqlSyntax() {
 		return CountSqlSyntax.builder().countExpression("COUNT_BIG(*)").orderByAllowedInDerivedTable(false)
 				.unnamedColumnsAllowed(false).bracketQuotedIdentifiers(true).build();
+	}
+
+	/**
+	 * Explicit identity values need {@code SET IDENTITY_INSERT table ON}.
+	 */
+	@Override
+	public boolean requiresSessionSettingForExplicitIdentityValues() {
+		return true;
 	}
 }

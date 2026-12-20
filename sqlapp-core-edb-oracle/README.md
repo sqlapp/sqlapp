@@ -33,6 +33,11 @@ that a database was initialized in Oracle compatibility mode.
 
 ## Implemented behavior
 
+- Experimental partition maintenance (`planPartitionMaintenance` and
+  `applyPartitionMaintenance`) for EPAS 14–18, reusing PostgreSQL 14+ native
+  declarative partitioning (creation, default-partition row move, `DETACH` /
+  `DETACH CONCURRENTLY` / `FINALIZE`, `ARCHIVE` and `DROP`). Real EPAS
+  execution and EDB-specific partition extensions remain unverified.
 - Matching PostgreSQL 14–18 metadata and SQL factories, with PostgreSQL 14 upsert
   fallback and PostgreSQL 15+ MERGE. Existing public APIs and Schema XML stay compatible.
 - Dedicated ServiceLoader providers for COPY, bulk upsert and set-based migration

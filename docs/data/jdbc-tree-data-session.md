@@ -110,6 +110,12 @@ also increases the child data held in memory: a root with many descendants can
 still require substantial memory. Dialect parameter and generated-key limits may
 split a write into smaller groups.
 
+Only the root query keeps a cursor open; child rows are read completely for each
+root batch. On SQL Server the root query uses a static server cursor, so the
+remaining root rows stay out of memory. MySQL Connector/J needs
+`useCursorFetch=true` on the connection for the same effect; this class does not
+check the setting. MariaDB Connector/J always loads the remaining root rows.
+
 The model represents one selected rooted tree, with one selected parent
 relationship per child table. It is most useful when the business logic needs
 to inspect or transform individual records. Arbitrary relationship graphs or
@@ -388,6 +394,23 @@ the durable outcome cannot be inferred. Earlier confirmed commits remain visible
 `JdbcTreeDataCopySession.execute` returns source and target reports separately.
 On a shared connection, both reports observe the same commits. Separate
 connections still do not provide an atomic distributed transaction.
+
+## Optimistic locking
+
+`setVersionColumn` names the integer version column of each table, or null for a
+table without one:
+
+```java
+session.setVersionColumn(table -> table.getColumns().get("version"));
+```
+
+An UPDATE or DELETE then matches the primary key and the version in the row, and an
+UPDATE increments the version in the database. Set the row to the version that was
+read; the session does not change it. When no row matches, also because the version is
+null, the execution fails with `OptimisticLockException`, whose `getRows()` returns the
+rows that were not written. It also fails when the driver does not report the count.
+An INSERT writes the row's value. Rows marked with `row.merge()` are rejected for these
+tables, and `REPLACE` deletes child rows without a version check.
 
 ## Explicit deletion order
 

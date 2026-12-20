@@ -22,7 +22,8 @@ package com.sqlapp.data.db.dialect.vertica;
 import com.sqlapp.data.db.dialect.Dialect;
 
 public class DialectHolder {
-	public final static Dialect defaultDialect12_0_4 = new Vertica12_0_4(() -> null);
+	public final static Dialect defaultDialect25_1 = new Vertica25_1(() -> null);
+	public final static Dialect defaultDialect12_0_4 = new Vertica12_0_4(() -> defaultDialect25_1);
 	public final static Dialect defaultDialect11_1_1 = new Vertica11_1_1(() -> defaultDialect12_0_4);
 	public final static Dialect defaultDialect90 = new Vertica90(() -> defaultDialect11_1_1);
 	public final static Dialect defaultDialect80 = new Vertica80(() -> defaultDialect90);

@@ -61,14 +61,52 @@ public class JdbcTableReader extends TableReader {
 	protected List<Table> doGetAll(Connection connection, ParametersContext context,
 			final ProductVersionInfo productVersionInfo) {
 		try {
-			return JdbcMetadataUtils.getMetadata(connection,
+			Set<String> schemaFilter = toStringSet(context == null ? null : context.get(SCHEMA_NAME));
+			Set<String> tableFilter = toStringSet(context == null ? null : context.get(getNameLabel()));
+			String schemaPattern = schemaFilter.size() == 1 ? schemaFilter.iterator().next()
+					: (schemaFilter.isEmpty() ? emptyToNull(this.getSchemaName()) : null);
+			String tablePattern = tableFilter.size() == 1 ? tableFilter.iterator().next()
+					: (tableFilter.isEmpty() ? emptyToNull(this.getObjectName()) : null);
+			List<Table> result = JdbcMetadataUtils.getMetadata(connection,
 					CommonUtils.coalesce(emptyToNull(this.getCatalogName(context)), emptyToNull(this.getCatalogName())),
-					CommonUtils.coalesce(emptyToNull(this.getSchemaName(context)), emptyToNull(this.getSchemaName())),
-					CommonUtils.coalesce(emptyToNull(this.getObjectName(context)), emptyToNull(this.getObjectName())),
-					getTableType());
+					schemaPattern, tablePattern, getTableType());
+			if (schemaFilter.size() > 1 || tableFilter.size() > 1) {
+				result.removeIf(t -> (schemaFilter.size() > 1 && !schemaFilter.contains(t.getSchemaName()))
+						|| (tableFilter.size() > 1 && !tableFilter.contains(t.getName())));
+			}
+			return result;
 		} catch (SQLException e) {
 			throw new RuntimeException(e);
 		}
+	}
+
+	private static Set<String> toStringSet(Object value) {
+		Set<String> result = new java.util.LinkedHashSet<>();
+		if (value == null) {
+			return result;
+		}
+		if (value instanceof String s) {
+			if (!CommonUtils.isEmpty(s)) {
+				result.add(s);
+			}
+		} else if (value instanceof Iterable<?> iterable) {
+			for (Object item : iterable) {
+				if (item != null && !CommonUtils.isEmpty(item.toString())) {
+					result.add(item.toString());
+				}
+			}
+		} else if (value.getClass().isArray()) {
+			int len = java.lang.reflect.Array.getLength(value);
+			for (int i = 0; i < len; i++) {
+				Object item = java.lang.reflect.Array.get(value, i);
+				if (item != null && !CommonUtils.isEmpty(item.toString())) {
+					result.add(item.toString());
+				}
+			}
+		} else if (!CommonUtils.isEmpty(value.toString())) {
+			result.add(value.toString());
+		}
+		return result;
 	}
 
 	@Override

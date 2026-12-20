@@ -62,4 +62,14 @@ public class EdbOracle15 extends Postgres150 implements EdbOracle {
 		return registry;
 	}
 
+	/**
+	 * Experimental partition maintenance support reusing PostgreSQL 15 native
+	 * declarative partitioning behavior. Real EPAS execution and EDB partition
+	 * extensions remain unverified.
+	 */
+	@Override
+	protected boolean supportsPartitionMaintenance() {
+		return true;
+	}
+
 }

@@ -240,6 +240,21 @@ public class InformixTableReader extends JdbcTableReader {
 				readFragment(rs, table);
 			}
 		});
+		for (final Table table : tables.toList()) {
+			final Partitioning partitioning = table.getPartitioning();
+			if (partitioning == null) {
+				continue;
+			}
+			final String strategy = partitioning.getSpecifics().get(INFORMIX_FRAGMENT_STRATEGY);
+			if ("E".equalsIgnoreCase(strategy) && partitioning.getPartitioningColumns().isEmpty()) {
+				final var keyCol = com.sqlapp.data.db.dialect.informix.partition.InformixPartitionKeys
+						.inferExpressionKeyColumn(table);
+				if (keyCol != null) {
+					partitioning.setPartitioningType(PartitioningType.Range);
+					partitioning.getPartitioningColumns().add(keyCol);
+				}
+			}
+		}
 	}
 
 	protected SqlNode getFragmentsSqlNode() {

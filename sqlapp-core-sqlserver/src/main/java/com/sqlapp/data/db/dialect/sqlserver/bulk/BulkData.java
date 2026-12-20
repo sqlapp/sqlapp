@@ -98,9 +98,18 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 		if (column.getDataType() == null || column.getDataType().getJdbcType() == null) {
 			return java.sql.Types.OTHER;
 		}
+		if (column.getDataType().getJdbcType() == java.sql.JDBCType.TIMESTAMP_WITH_TIMEZONE) {
+			// The driver shifts the time when it is sent as the JDBC type.
+			return microsoft.sql.Types.DATETIMEOFFSET;
+		}
 		return column.getDataType().getJdbcType().getVendorTypeNumber();
 	}
 
+	/**
+	 * Length of the text in which the driver sends temporal values; a declared
+	 * length of the column does not apply to it.
+	 */
+	private static final int TEMPORAL_TEXT_LENGTH = 50;
 	/** SQL Server's widest decimal precision. */
 	static final int MAX_DECIMAL_PRECISION = 38;
 	/**
@@ -127,6 +136,12 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 			if (dimension == null || dimension < 1)
 				throw new IllegalArgumentException("Missing VECTOR dimension for " + column.getName());
 			return dimension;
+		}
+		switch (getColumnType(ordinal)) {
+		case java.sql.Types.DATE, java.sql.Types.TIME, java.sql.Types.TIMESTAMP, microsoft.sql.Types.DATETIMEOFFSET:
+			return TEMPORAL_TEXT_LENGTH;
+		default:
+			break;
 		}
 		final Long length = column.getLength();
 		if (length == null && unboundedDecimal(column))
@@ -159,11 +174,35 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 						Converters.getDefault().convertObject(value, org.geolatte.geom.Geometry.class));
 			} else if (value != null && column.getDataType() == DataType.VECTOR) {
 				values[i] = vectorValue(value, i + 1);
+			} else if (value != null && getColumnType(i + 1) == java.sql.Types.TIMESTAMP) {
+				values[i] = timestamp(value, column.getScale());
+			} else if (value instanceof final java.time.OffsetDateTime time
+					&& getColumnType(i + 1) == microsoft.sql.Types.DATETIMEOFFSET) {
+				values[i] = microsoft.sql.DateTimeOffset.valueOf(time);
 			} else {
 				values[i] = value;
 			}
 		}
 		return values;
+	}
+
+	/**
+	 * The driver sends the text of a date-time, so {@link java.util.Date} is not
+	 * usable. Fraction digits that the column does not have are rounded away, as
+	 * the server does for an INSERT; the legacy DATETIME rejects them in a text.
+	 */
+	static Object timestamp(final Object value, final Integer scale) {
+		if (!(value instanceof java.util.Date) && !(value instanceof java.time.LocalDateTime)) {
+			return value;
+		}
+		java.time.LocalDateTime time = value instanceof final java.time.LocalDateTime local ? local
+				: value instanceof final java.sql.Timestamp timestamp ? timestamp.toLocalDateTime()
+						: new java.sql.Timestamp(((java.util.Date) value).getTime()).toLocalDateTime();
+		if (scale != null && scale >= 0 && scale < 9) {
+			final long unit = Math.round(Math.pow(10, 9 - scale));
+			time = time.withNano(0).plusNanos((time.getNano() + unit / 2) / unit * unit);
+		}
+		return java.sql.Timestamp.valueOf(time);
 	}
 
 	private microsoft.sql.Vector vectorValue(Object value, int ordinal) throws SQLException {

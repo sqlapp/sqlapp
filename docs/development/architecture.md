@@ -18,6 +18,7 @@ flowchart TD
     PLUGIN --> COMMAND
     COMMAND --> CORE
     COMMAND --> ELK[sqlapp-elk-svg]
+    COMMAND --> PARQUET[sqlapp-parquet: libraries only]
     ELK --> CORE
 
     DIALECT[sqlapp-core-db modules] --> CORE

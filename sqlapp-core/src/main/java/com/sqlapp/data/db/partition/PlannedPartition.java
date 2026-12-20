@@ -23,7 +23,7 @@ import com.sqlapp.data.db.sql.SqlOperation;
  */
 public record PlannedPartition(String schemaName, String name, PartitionBound bound, LocalDateTime periodStart,
 		List<SqlOperation> sql, boolean transactional, List<PartitionPrecondition> preconditions,
-		DefaultRowMove defaultRowMove) {
+		DefaultRowMove defaultRowMove, PartitionExpiry.Action expiryAction) {
 
 	public PlannedPartition {
 		sql = sql == null ? List.of() : List.copyOf(sql);
@@ -31,11 +31,27 @@ public record PlannedPartition(String schemaName, String name, PartitionBound bo
 	}
 
 	/**
+	 * A partition without an explicit expiry action.
+	 */
+	public PlannedPartition(String schemaName, String name, PartitionBound bound, LocalDateTime periodStart,
+			List<SqlOperation> sql, boolean transactional, List<PartitionPrecondition> preconditions,
+			DefaultRowMove defaultRowMove) {
+		this(schemaName, name, bound, periodStart, sql, transactional, preconditions, defaultRowMove, null);
+	}
+
+	/**
 	 * A partition without a move of rows.
 	 */
 	public PlannedPartition(String schemaName, String name, PartitionBound bound, LocalDateTime periodStart,
 			List<SqlOperation> sql, boolean transactional, List<PartitionPrecondition> preconditions) {
-		this(schemaName, name, bound, periodStart, sql, transactional, preconditions, null);
+		this(schemaName, name, bound, periodStart, sql, transactional, preconditions, null, null);
+	}
+
+	/**
+	 * @return the expiry action, defaulting to {@link PartitionExpiry.Action#DETACH}
+	 */
+	public PartitionExpiry.Action effectiveExpiryAction() {
+		return expiryAction == null ? PartitionExpiry.Action.DETACH : expiryAction;
 	}
 
 	/**

@@ -5,6 +5,76 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## sqlapp-jdbcのSchema自動取得 {#automatic-schema-discovery-for-sqlapp-jdbc}
+
+`.schema(...)` を省略して `.register(...)` でエンティティを登録すると、`build()` でテーブルのメタデータを
+取得するようになりました。従来は接続を開かず失敗していました。この時点でDBのテーブルが存在し、読み取りが可能である
+必要があります。空のSchemaを含め、明示したSchemaは自動取得を無効にし、正として扱います。不足するテーブルを
+DBから補いません。SQL専用クライアントは引き続き構築時に接続しません。メタデータはクライアントの存続期間中
+キャッシュするため、定義変更後はクライアントを作り直してください。
+
+Bootでは `sqlapp.jdbc.entities` を指定し `sqlapp.jdbc.schema-locations` を省略すると、BootのDB初期化処理後の
+起動中にDBへアクセスします。Schema XMLを指定すればオフラインで構築できます。クライアント自身はDDLを実行しません。
+
+## Parquetのライブラリをsqlapp-parquetへ分離 {#parquet-libraries-in-sqlapp-parquet}
+
+`sqlapp-core` と `sqlapp-jdbc` は、Parquet、Hadoopと、Netty・ZooKeeper・Guavaなどの依存ライブラリを
+追加しなくなりました。これらでParquetを読み書きするには `com.sqlapp:sqlapp-parquet` を追加してください。
+`sqlapp-command` とGradleプラグインには含まれています。Java APIは変更しません。`sqlapp-parquet` は、
+Parquetが参照する2つのHadoop JARを含みますが、Hadoopの依存ライブラリは含みません。除外したライブラリを
+sqlapp経由で使っていたアプリケーションは、自身で依存関係を宣言する必要があります。SNAPPY、GZIP、ZSTD、
+LZ4_RAWで圧縮されたParquetファイルを読み込めるようになりました。
+
+## sqlapp-jdbcの失敗メッセージとSQLログ {#sqlapp-jdbc-failure-messages-and-sql-log}
+
+新しい `getSql()` で失敗したSQLを取得できる場合、`SqlappJdbcException` のメッセージの末尾に
+`(getSql() returns the SQL)` が付きます。メッセージ全体を比較するコードを更新してください。
+クライアントは、ロガー `com.sqlapp.jdbc.client.SqlappJdbcClient` でSQLを `DEBUG` に出力するようになりました。
+バインド値は `Builder.logParameterValues(true)` の場合だけ出力します。
+
+## sqlapp-jdbcのファイル形式 {#sqlapp-jdbc-file-formats}
+
+`ImportFormat`に`XLSX`・`JSONL`・`YAML`・`PARQUET`を追加するため、このenumの
+網羅的switchを更新してください。File Importはこれらの拡張子を認識し、`.yml`も
+YAMLとして扱います。既存のCSV/TSVの既定値・操作は変更しません。
+Parquetは型付きバイナリ入力のため`charset(...)`を拒否します。JSONL/YAMLは各レコードを
+登録済みSchemaで解決し、異なる項目集合を許可します。省略は追加時に既定値、更新時に
+既存値保持とし、明示的なnullは引き続きNULLを書き込みます。空JSONLファイル・空YAML配列も
+受け付けます。行ごとの項目の有無を保持するため、この形式はJDBCバッチを選択し、
+ステージング設定は拒否します。CSV/TSV/XLSX/Parquetの経路は変更しません。
+
+## sqlapp-jdbcのJava Bulk入力 {#sqlapp-jdbc-java-bulk-input}
+
+明示的なJava Bulk APIとして`BulkInput`と`BulkInputException`を追加します。
+`ImportException.Reason`に`SOURCE`と`VALIDATION`を追加するため、このenumの網羅的な
+switchを更新してください。既存のファイルImportの2パス検証と内容指紋の契約は維持します。
+Java Bulk入力は消費中に検証し、先行書き込み後にロールバックが必要になる場合があるため、
+結果のトランザクション状態を確認してください。通常のCRUD・バッチメソッドとSchema XMLは変更しません。
+
+## sqlapp-jdbcの条件付き挿入 {#sqlapp-jdbc-conditional-insertion}
+
+新しい明示的なエンティティ操作用に、`WriteOperation`へ`INSERT_NOT_EXISTS`を追加します。
+このenumの網羅的switchを更新してください。既存のinsert・update・mergeの契約は変更せず、
+条件付き挿入は生成値を報告しません。
+
+## sqlapp-jdbcのバイナリファイル値 {#sqlapp-jdbc-binary-file-values}
+
+File ImportはCSV Exportと対になり、NULL以外のバイナリ列に正規のパディング付き
+標準Base64を要求するようになりました。従来のHex、生テキスト、パディングなし、
+空白入りのバイナリフィールドはImport前に変換してください。不正な符号化は対象への
+書き込み前の検証で失敗します。引用なしの空フィールドはNULL、引用された空CSV
+フィールドは長さゼロのバイト配列です。共有Converterは変更していません。
+
+## パーティション保守 {#partition-maintenance}
+
+自動パーティション生成データベース（ClickHouse 24.8 以降および Vertica 25.1 以降の `DROP_PARTITION` と `MOVE`）での直接的なパーティション期限切れ処理に対応するため、`com.sqlapp.data.db.partition` の Java API と Vertica の Dialect リゾルバに以下の 1.0 以前の変更があります。
+
+- `VerticaDialectResolver` は Vertica 25.1 以降を `Vertica25_1`（`Vertica12_0_4` を継承）へ解決するようになり、Vertica 25.1 以降で保持期間に基づくパーティション保守（`DROP_PARTITION` および `MOVE`）を有効化しました。旧バージョンの Vertica は引き続き従来の Dialect クラスに解決され、パーティション保守では `UNSUPPORTED` を報告します。Vertica 25.1 以降の具象 Dialect クラスを検証しているテストや呼び出し元を更新してください。
+- `PartitionPlan.detaches()` を `PartitionPlan.expiries()` に改名しました。計画された期限切れ操作を参照する Java の呼び出し元やテストを更新してください。
+- `PartitionExpiry.Action` に `DROP_PARTITION` と `MOVE` を、`PartitionOperation` / `PartitionApprovedPlan.Operation` に `DROP_PARTITION` と `MOVE_PARTITION` を追加しました。これらの enum に対する網羅的な switch を更新してください。
+- `PartitionPolicy`、`PartitionExpiry`、`ParentTableIdentity`、`PartitionEnvironment`、`PlannedPartition`、`PartitionRunRecorder.DetachTarget` に任意のレコードコンポーネントを追加しました（既存の互換コンストラクタは維持しています）。既存の `DETACH` ポリシーの `policyFingerprint` は変わらないため、既存の承認済みプランは引き続き有効です。
+- 既存の RDBMS ポリシーについて YAML 設定の変更は不要です（`DETACH` では引き続き `expiry.mode` が必須です）。
+
 ## TOMLのルート値 {#toml-root-values}
 
 Jackson 3.3 は、TOML出力時のルート配列を、無効なTOMLとして出力する代わりに拒否します。

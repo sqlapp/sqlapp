@@ -119,6 +119,37 @@ Factories support database CREATE/DROP, table CREATE/DROP/TRUNCATE, Memory
 temporary tables, SELECT including LIMIT/OFFSET, INSERT, typed INSERT_ROWS,
 view/materialized-view/SQL-function CREATE/DROP, comments and ordinary OPTIMIZE.
 
+## Partition maintenance
+
+`sqlapp-core-clickhouse` supports retention-based partition maintenance
+(`planPartitionMaintenance` and `applyPartitionMaintenance` with
+`action: DROP_PARTITION` and `action: MOVE`) on ClickHouse 24.8 LTS and later
+(verified in Docker on 24.8 and 25.8):
+
+- **Scope**: single-node non-replicated `MergeTree` family tables in `Atomic`
+  databases (non-zero table UUID). `Replicated*`, `Shared*`, `Distributed`,
+  `Memory`, and `Ordinary` databases (all-zero UUID) are rejected as
+  `UNSUPPORTED`.
+- **Supported keys**: `toYYYYMM`, `toYYYYMMDD`, `toStartOfMonth`,
+  `toStartOfDay` (`DateTime`/`DateTime64` only), `toDate`, `toYear`,
+  `toStartOfYear`, `toStartOfHour`, and bare `Date` columns. `Date32`,
+  `Nullable(...)`, and `LowCardinality(...)` columns are `UNSUPPORTED_KEY`.
+- **`MOVE` compatibility**: requires an existing target table with non-zero
+  UUID, matching engine + arguments, identical columns/types, `PARTITION BY`,
+  `ORDER BY`, `PRIMARY KEY`, `storage_policy`, exact matching skipping indices
+  and projections, and no column-level, row-deleting, or `GROUP BY` `TTL` on
+  the target (only `TO DISK`, `TO VOLUME`, and `RECOMPRESS` TTLs are allowed).
+  Target materialized views do not fire and target `CONSTRAINT`s are not checked
+  on `MOVE`.
+- **Unsupported in v1**: `DETACH PARTITION` and two-stage `archive`/`drop`
+  retirement.
+- **Safety and locks**: verifies `system.parts` `max_date`/`max_time` before
+  expiry, does not override `max_partition_size_to_drop`, checks table-level
+  grants including `enabledRoles()` (`ALTER DELETE` for `DROP_PARTITION`;
+  `SELECT` + `ALTER DELETE` on source and `INSERT` on target for `MOVE`), and
+  uses an in-JVM cooperative lock keyed by `serverUUID` + table UUID
+  (cross-process exclusion is not enforced by ClickHouse).
+
 SQL UDF ALTER accepts differences in the modeled lambda body in Function.statement
 and its ordered name-only arguments. Arguments may be added, removed, renamed or
 reordered, including an empty argument list. It emits one CREATE OR REPLACE FUNCTION

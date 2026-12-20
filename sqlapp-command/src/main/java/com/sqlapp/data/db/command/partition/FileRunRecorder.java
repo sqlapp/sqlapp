@@ -485,12 +485,18 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 	private static void confirmed(String source, String runId, long parentId, JsonNode block, List<JsonNode> targets,
 			List<DetachedTable> detached, List<String> problems) {
 		Map<Long, JsonNode> byId = new LinkedHashMap<>();
+		Map<String, JsonNode> zeroByName = new LinkedHashMap<>();
 		for (JsonNode target : targets) {
 			if (!target.path("id").canConvertToLong() || target.path("name").asString(null) == null) {
 				problems.add(source + ": a target of the record has no id or name");
 				return;
 			}
-			byId.put(target.path("id").asLong(), target);
+			long id = target.path("id").asLong();
+			if (id == 0L) {
+				zeroByName.put(target.path("schema").asString("") + "\0" + target.path("name").asString(""), target);
+			} else {
+				byId.put(id, target);
+			}
 		}
 		JsonNode outcomes = block.path("outcomes");
 		if (!outcomes.isArray()) {
@@ -503,7 +509,13 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 			if (!DONE.contains(outcome.path("status").asString(""))) {
 				continue;
 			}
-			JsonNode target = byId.get(outcome.path("id").asLong(-1));
+			long outcomeId = outcome.path("id").asLong(-1);
+			JsonNode target = byId.get(outcomeId);
+			boolean assignedOnFinish = false;
+			if (target == null && outcomeId != 0L) {
+				target = zeroByName.get(outcome.path("schema").asString("") + "\0" + outcome.path("name").asString(""));
+				assignedOnFinish = target != null;
+			}
 			if (target == null) {
 				problems.add(source + ": an outcome of the record has no target: " + outcome.path("id"));
 				continue;
@@ -515,7 +527,11 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 				problems.add(source + ": an outcome of the record has no confirmedAt: " + outcome.path("id"));
 				continue;
 			}
-			detached.add(new DetachedTable(source, runId, parentId, target(target), confirmedAt));
+			DetachTarget base = target(target);
+			DetachTarget resolved = assignedOnFinish
+					? new DetachTarget(base.schemaName(), base.name(), outcomeId, base.lower(), base.upper())
+					: base;
+			detached.add(new DetachedTable(source, runId, parentId, resolved, confirmedAt));
 		}
 	}
 
@@ -530,6 +546,9 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 		expiry.put("retentionBoundary",
 				plan.plan().retentionBoundary() == null ? null : plan.plan().retentionBoundary().toString());
 		expiry.put("parentId", parent.id());
+		if (parent.uid() != null) {
+			expiry.put("parentUid", parent.uid());
+		}
 		expiry.put("targets", targets.stream().map(t -> {
 			Map<String, Object> m = new LinkedHashMap<>();
 			m.put("order", targets.indexOf(t) + 1);
@@ -538,6 +557,9 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 			m.put("id", t.id());
 			m.put("lowerTyped", t.lower());
 			m.put("upperTyped", t.upper());
+			if (t.snapshot() != null) {
+				m.put("snapshot", t.snapshot());
+			}
 			m.put("stateBefore", "ATTACHED");
 			return m;
 		}).toList());
@@ -554,7 +576,7 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 		Map<String, Object> started = new LinkedHashMap<>(expiry);
 		started.put("status", "STARTED");
 		started.put("sql",
-				plan.plan().detaches().stream().flatMap(d -> d.sql().stream()).map(o -> o.getSqlText()).toList());
+				plan.plan().expiries().stream().flatMap(d -> d.sql().stream()).map(o -> o.getSqlText()).toList());
 		map.put("expiry", started);
 		write(fileName(plan.policy().id(), plan.planId()), map);
 	}

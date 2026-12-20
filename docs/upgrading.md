@@ -8,6 +8,99 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Automatic Schema discovery for sqlapp-jdbc
+
+Registering entities with `.register(...)` without `.schema(...)` now discovers
+their table metadata during `build()`. Previously this failed without connecting.
+The database tables must exist and be readable at that time. Explicit Schema,
+including an empty Schema, disables discovery and remains authoritative; missing
+tables are not fetched to supplement it. SQL-only clients still do not connect at
+construction. Metadata is cached for the client lifetime; rebuild after schema changes.
+
+In Boot, `sqlapp.jdbc.entities` without `sqlapp.jdbc.schema-locations` now accesses
+the database during startup, after Boot's database initializers. Supplying Schema
+XML retains offline construction. No DDL is run by the client.
+
+## Parquet libraries in sqlapp-parquet
+
+`sqlapp-core` and `sqlapp-jdbc` no longer bring Parquet, Hadoop and their
+dependencies such as Netty, ZooKeeper and Guava. Add
+`com.sqlapp:sqlapp-parquet` to read or write Parquet with them. `sqlapp-command`
+and the Gradle plugin include it. Java APIs are unchanged. `sqlapp-parquet` has the
+two Hadoop JARs that Parquet refers to, without the dependencies of Hadoop. An
+application that used one of the removed libraries through sqlapp must declare it
+itself. Parquet files compressed with SNAPPY, GZIP, ZSTD or LZ4_RAW can now be read.
+
+## sqlapp-jdbc failure messages and SQL log
+
+Messages of `SqlappJdbcException` now end with `(getSql() returns the SQL)` when
+the new `getSql()` has the failed SQL; update code that compares whole messages.
+The client now logs SQL at `DEBUG` with the logger
+`com.sqlapp.jdbc.client.SqlappJdbcClient`. Bind values are logged only with
+`Builder.logParameterValues(true)`.
+
+## sqlapp-jdbc file formats
+
+`ImportFormat` adds `XLSX`, `JSONL`, `YAML` and `PARQUET`; update exhaustive
+switches over this enum. File Import now recognizes these filename extensions,
+including `.yml` as YAML. Existing CSV/TSV defaults and operations are unchanged.
+Parquet rejects `charset(...)` because it uses typed binary input. JSONL/YAML
+now resolve every record against the registered Schema and allow varying field
+sets. Omission uses defaults on insert and preserves existing values on update;
+explicit null still writes NULL. Empty JSONL files/YAML sequences are accepted.
+These formats now select JDBC batches to retain per-record presence; staging
+settings are refused. CSV/TSV/XLSX/Parquet routing is unchanged.
+
+## sqlapp-jdbc Java bulk input
+
+The explicit Java bulk API adds `BulkInput` and `BulkInputException`.
+`ImportException.Reason` adds `SOURCE` and `VALIDATION`; update exhaustive
+switches over that enum. Existing file imports keep their two-pass validation
+and fingerprint contract. Java bulk input validates while consuming and may
+require rollback after earlier writes; inspect the result's transaction outcome.
+Ordinary CRUD/batch methods and Schema XML are unchanged.
+
+## sqlapp-jdbc conditional insertion
+
+`WriteOperation` adds `INSERT_NOT_EXISTS` for the new explicit entity operation.
+Update exhaustive switches over this enum. Existing insert, update and merge
+contracts are unchanged; conditional insertion does not report generated values.
+
+## sqlapp-jdbc binary file values
+
+File Import now requires canonical padded standard Base64 for non-NULL binary
+columns, paired with CSV Export. Convert earlier hex, raw-text, unpadded or
+whitespace-containing binary fields before importing. Invalid encodings fail
+validation before target writes. An unquoted empty field is NULL; a quoted empty
+CSV field is a zero-length byte array. Shared converters are unchanged.
+
+## Partition maintenance
+
+To support direct partition expiry on auto-partitioned databases (ClickHouse
+24.8+ and Vertica 25.1+ `DROP_PARTITION` and `MOVE`), the Java API in
+`com.sqlapp.data.db.partition` and the Vertica dialect resolver have the
+following pre-1.0 changes:
+
+- `VerticaDialectResolver` now resolves Vertica 25.1 and later to
+  `Vertica25_1` (inheriting from `Vertica12_0_4`), enabling retention-based
+  partition maintenance (`DROP_PARTITION` and `MOVE`) on Vertica 25.1+. Older
+  Vertica versions continue to resolve to earlier dialect classes and report
+  `UNSUPPORTED` for partition maintenance. Update tests or callers that assert
+  the concrete dialect class for Vertica 25.1+.
+- `PartitionPlan.detaches()` has been renamed to `PartitionPlan.expiries()`.
+  Update Java callers and tests that inspect planned expiry operations.
+- `PartitionExpiry.Action` adds `DROP_PARTITION` and `MOVE`, and
+  `PartitionOperation` / `PartitionApprovedPlan.Operation` add `DROP_PARTITION`
+  and `MOVE_PARTITION`. Update exhaustive switches on those enums.
+- `PartitionPolicy`, `PartitionExpiry`, `ParentTableIdentity`,
+  `PartitionEnvironment`, `PlannedPartition`, and
+  `PartitionRunRecorder.DetachTarget` gained optional record components while
+  keeping existing compatibility constructors. Existing `DETACH` policies
+  retain their exact `policyFingerprint`, so existing approved plans remain
+  valid.
+- No YAML configuration change is required for existing RDBMS policies
+  (`expiry.mode` remains required for `DETACH`).
+
 ## TOML root values
 
 Jackson 3.3 now rejects root-level arrays when writing TOML instead of producing
