@@ -21,5 +21,5 @@ package com.sqlapp.jdbc.client;
 
 /** Object write operation of {@link SqlappJdbcClient}. */
 public enum WriteOperation {
-	INSERT, UPDATE, DELETE, MERGE
+	INSERT, UPDATE, DELETE, MERGE, INSERT_NOT_EXISTS
 }

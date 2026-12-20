@@ -456,6 +456,13 @@ public final class SqlQuery<T> {
 	// ----------------------------------------------------------------
 
 	private EvaluatedSql evaluate(final SqlSource sqlSource, final Dialect dialect) {
+		if (sqlSource.literal()) {
+			final SqlNode literal = new SqlNode(dialect);
+			final var part = new com.sqlapp.jdbc.sql.node.SqlPartNode();
+			part.setSql(sqlSource.text());
+			literal.addChildNode(part);
+			return EvaluatedSql.evaluate(literal, parameters, sqlSource.identity(), dialect);
+		}
 		final SqlNode node;
 		if (sqlSource.isResource()) {
 			node = client.resourceNode(sqlSource.resourcePath(), dialect);

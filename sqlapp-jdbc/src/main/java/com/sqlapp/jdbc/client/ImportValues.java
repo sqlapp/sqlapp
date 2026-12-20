@@ -178,16 +178,33 @@ final class ImportValues {
 		final Object converted = value instanceof final String text ? convert(text) : value;
 		try {
 			row.put(column.getName(), converted);
-			if (row.get(column.getName()) == null) {
-				throw invalid();
-			}
-			if ((converted instanceof LocalDateTime || converted instanceof LocalTime) && !converted
-					.equals(Converters.getDefault().convertObject(row.get(column.getName()), converted.getClass()))) {
-				throw new InvalidException(ImportError.Code.OUT_OF_RANGE,
-						"The time cannot be kept exactly as " + typeName());
+			validateStored(converted, row.get(column.getName()));
+		} catch (final RuntimeException e) {
+			throw invalid();
+		}
+	}
+
+	/** Checks the same conversion as put, without allocating or retaining a Row. */
+	void validate(final Object value) throws InvalidException {
+		final Object converted = value instanceof final String text ? convert(text) : value;
+		try {
+			final Object stored = column.getConverter().convertObject(converted);
+			if (value != null) {
+				validateStored(converted, stored);
 			}
 		} catch (final RuntimeException e) {
 			throw invalid();
+		}
+	}
+
+	private void validateStored(final Object converted, final Object stored) throws InvalidException {
+		if (stored == null) {
+			throw invalid();
+		}
+		if ((converted instanceof LocalDateTime || converted instanceof LocalTime) && !converted
+				.equals(Converters.getDefault().convertObject(stored, converted.getClass()))) {
+			throw new InvalidException(ImportError.Code.OUT_OF_RANGE,
+					"The time cannot be kept exactly as " + typeName());
 		}
 	}
 

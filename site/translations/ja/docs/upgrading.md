@@ -5,6 +5,12 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## sqlapp-jdbcの条件付き挿入 {#sqlapp-jdbc-conditional-insertion}
+
+新しい明示的なエンティティ操作用に、`WriteOperation`へ`INSERT_NOT_EXISTS`を追加します。
+このenumの網羅的switchを更新してください。既存のinsert・update・mergeの契約は変更せず、
+条件付き挿入は生成値を報告しません。
+
 ## sqlapp-jdbcのバイナリファイル値 {#sqlapp-jdbc-binary-file-values}
 
 File ImportはCSV Exportと対になり、NULL以外のバイナリ列に正規のパディング付き

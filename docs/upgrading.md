@@ -8,6 +8,12 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## sqlapp-jdbc conditional insertion
+
+`WriteOperation` adds `INSERT_NOT_EXISTS` for the new explicit entity operation.
+Update exhaustive switches over this enum. Existing insert, update and merge
+contracts are unchanged; conditional insertion does not report generated values.
+
 ## sqlapp-jdbc binary file values
 
 File Import now requires canonical padded standard Base64 for non-NULL binary

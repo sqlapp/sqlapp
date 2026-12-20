@@ -41,6 +41,8 @@ class FileExportH2Test {
 			OffsetDateTime zoned, OffsetTime clock, LocalTime at) {
 	}
 
+	public record Odd(Integer value) { }
+
 	@BeforeEach
 	void setUp() throws Exception {
 		database = TestDatabase.h2();
@@ -166,6 +168,25 @@ class FileExportH2Test {
 				() -> jdbc.exportTable(Employee.class).columns("code", "CODE").to(directory.resolve("dup.csv")));
 		assertThrows(IllegalArgumentException.class,
 				() -> jdbc.exportTable(Employee.class).to(directory.resolve("bad.tsv")));
+		assertThrows(IllegalArgumentException.class,
+				() -> jdbc.exportTable(Employee.class).to(directory.toAbsolutePath().getRoot()));
+	}
+
+	@Test
+	void generatedSqlDoesNotInterpretTemplateMarkersInsideQuotedIdentifiers() throws Exception {
+		final Table table = new Table("t/*if false*/");
+		table.getColumns().add(new Column("v/*end*/").setDataType(DataType.INT));
+		catalog.getSchemas().get(0).getTables().add(table);
+		for (final var ddl : jdbc.dialect().createSqlFactoryRegistry()
+				.createSql(table, com.sqlapp.data.db.sql.SqlType.CREATE)) {
+			database.execute(ddl.getSqlText());
+		}
+		database.execute("INSERT INTO \"t/*if false*/\" (\"v/*end*/\") VALUES (7)");
+		final var odd = SqlappJdbcClient.builder(database).schema(catalog)
+				.register(EntityMapping.of(Odd.class).table(table.getName()).column("value", "v/*end*/")).build();
+		final Path path = directory.resolve("odd.csv");
+		assertEquals(1, odd.exportTable(Odd.class).to(path).rows());
+		assertEquals("\"v/*end*/\"\n\"7\"\n", Files.readString(path));
 	}
 
 	@Test

@@ -104,7 +104,7 @@ public final class WriteResult<T> {
 		return upsertStrategy;
 	}
 
-	/** Match-key columns for merge, key columns for update and delete. */
+	/** Match-key columns for merge/insertNotExists, key columns for update and delete. */
 	public List<String> getMatchKey() {
 		return matchKey;
 	}

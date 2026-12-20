@@ -134,6 +134,8 @@ abstract class FileImportServerTest extends SqlappJdbcServerTest {
 		}
 		final ImportException e = assertThrows(ImportException.class, () -> importing(client, csv).insert());
 		assertEquals(TransactionOutcome.ROLLED_BACK, e.getResult().getTransactionOutcome());
+		// The reason, which some drivers keep in the next exception of a batch.
+		assertTrue(e.getMessage().matches("(?is).*(foreign|constraint|referential|-530).*"), e.getMessage());
 		assertEquals(0, count("FE"));
 	}
 

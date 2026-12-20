@@ -371,13 +371,32 @@ MergeはDialectファクトリーを再利用し、照合キーと実行方式�
 選択したmerge照合キーはidentity主キーも含め全構成列が存在し、非nullであることを要求します。
 identityキーがnullならDML前に失敗し、新しいEntityにはinsertを使うか、完全な非nullの一意キーを明示選択します。
 mergeへnullが渡っただけでキーを割り当てたりINSERTへ切り替えたりしません。null許容の一意制約からnull安全な照合を自動定義しません。
-insert-if-absentは初期公開APIに含めません。既存の対応ファクトリー・実行器は内部の再利用候補に限り、mergeの暗黙代替にはしません。
+insert-if-absentは以下で定義する独立した明示操作であり、mergeの暗黙代替にはしません。
 
 公開merge・batchMergeは対応するネイティブMERGE・UPSERTのファクトリーと実行経路（該当するSqlType.MERGE系統）を使い、
 JdbcTreeDataSessionのMERGEモードを経由しません。既存handleMergeはUPDATE後に0件の行をINSERTするため、
 原子的なネイティブUPSERTではなく、同時挿入と競合し得ます。SELECT後INSERTもUPDATE後INSERTも暗黙の代替として許可しません。
 名前だけでなく各ファクトリーのSQL・トランザクション動作を確認し、非対応方式を拒否してネイティブ方式にも残る同時実行上の条件を報告します。
 初期Entityセッションにはmerge指定・モードを公開しません。
+
+### 存在しない場合だけ挿入 {#insert-only-when-absent}
+
+状態: 実装済み（2026-12-20）。H2・HSQLDBで検証済み、外部DBは未検証です。
+
+既存のEntity writerとトランザクションのライフサイクルを通して、既定値と
+`WriteOptions`のオーバーロードを持つ`insertNotExists`・`batchInsertNotExists`を公開します。
+結果は`WriteOperation.INSERT_NOT_EXISTS`で識別します。Schemaに基づく条件付きINSERT
+ファクトリーを再利用し、完全な非NULLのマッピング済み主キーまたは明示した一意制約の
+照合キーを使います。通常の挿入・既定値検証を適用し、照合列の明示的な書き込みを要求します。
+既存行は更新しません。1つの文で不在を確認し、INSERT前のSELECT、暗黙のmerge代替、
+競合の握りつぶし、再試行を追加しません。
+
+入力ごとの件数（0はスキップ、1は挿入、不明は不明）、キー列、実行方式、トランザクション結果を
+保持します。`expectOne()`は引き続き厳格な件数検証です。クライアント側でのシーケンス値の
+事前割り当てはせず、生成値も報告しません。スキップ・挿入のどちらも、供給された入力状態を
+維持します。初回はバージョン付きエンティティを拒否します。通常insertの生成値の動作は維持します。
+同時実行では一意制約違反が発生し得ます。このAPIは競合の原子的な無視を保証しません。
+バッチ境界で途中コミットを導入しません。
 
 ### 生成値の明示挿入 {#explicit-generated-value-insertion}
 

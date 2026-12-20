@@ -492,6 +492,34 @@ SQLite, DuckDB, PostgreSQL 17, MySQL 8.4, MariaDB 11.8, CockroachDB 25.4,
 YugabyteDB, Oracle 23ai, SQL Server 2022, Db2 11.5, Firebird 5.0,
 Informix 14.10 and SAP HANA 2.0 in the opt-in Docker tests (`:sqlapp-core-dialect-test:dockerTest`).
 
+### Insert only when absent
+
+```java
+WriteResult<Employee> result = jdbc.insertNotExists(employee,
+        WriteOptions.defaults().matchKey("code"));
+WriteResult<Employee> batch = jdbc.batchInsertNotExists(employees,
+        WriteOptions.defaults().matchKey("code").batchSize(500));
+```
+
+The primary key is the default match key. An explicit key names mapped properties
+of a declared unique constraint; every component must be non-NULL and included
+in the INSERT. The operation uses the shared `INSERT_SELECT_NOT_EXISTS` factory
+to execute one `INSERT ... SELECT ... WHERE NOT EXISTS`, with no preliminary
+SELECT. A matching row is left unchanged. Known affected counts are 1 for an
+insert and 0 for a skip; unknown driver counts remain unknown. `expectOne()`
+rejects skips and rolls back an owned transaction, including earlier batch inputs.
+
+Insert default options and `preserveGeneratedValues()` apply. Generated values
+are not returned or written back, even for an inserted row; no sequence values
+are preallocated; generated columns rely on database generation/defaults.
+For a generated primary key, select a supplied natural unique
+key explicitly. Versioned entities are currently refused. A batch uses one
+transaction; borrowed transactions remain pending and belong to the caller.
+Concurrent same-key inserts may raise a unique violation; other constraint
+failures are also reported, never swallowed or retried. This is not an atomic
+conflict-ignore operation. H2 and HSQLDB execution is verified; external database
+execution of this new API is unverified.
+
 ### Batches
 
 `batchInsert`, `batchUpdate`, `batchDelete` and `batchMerge` run JDBC batches

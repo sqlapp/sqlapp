@@ -445,6 +445,31 @@ INSERTする方式への代替はありません。`MERGE` は、別のトラン
 SQLite、DuckDB、PostgreSQL 17、MySQL 8.4、MariaDB 11.8、CockroachDB 25.4、YugabyteDB、
 Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 14.10、SAP HANA 2.0 で実行をテストしています。
 
+### 存在しない場合だけ挿入 {#insert-only-when-absent}
+
+```java
+WriteResult<Employee> result = jdbc.insertNotExists(employee,
+        WriteOptions.defaults().matchKey("code"));
+WriteResult<Employee> batch = jdbc.batchInsertNotExists(employees,
+        WriteOptions.defaults().matchKey("code").batchSize(500));
+```
+
+既定の照合キーは主キーです。明示キーには、宣言済み一意制約のマッピング済みプロパティを
+指定し、全構成要素が非NULLでINSERTに含まれる必要があります。共有の
+`INSERT_SELECT_NOT_EXISTS`ファクトリーで1回の`INSERT ... SELECT ... WHERE NOT EXISTS`を
+実行し、事前のSELECTは行いません。一致行は変更しません。既知の更新件数は挿入が1、
+スキップが0で、ドライバの件数不明は不明のまま保持します。`expectOne()`はスキップを
+拒否し、所有するトランザクションを先行バッチ入力も含めてロールバックします。
+
+挿入の既定値オプションと`preserveGeneratedValues()`を使えます。生成値は挿入成功時も
+返却・書き戻しをせず、シーケンス値の事前割り当ても行いません。生成列はDBの生成・既定値に依存します。
+主キーが生成値なら、
+値を供給する自然一意キーを明示指定します。バージョン付きエンティティは現時点では拒否します。
+バッチは1トランザクションで実行し、借用トランザクションは呼出元所有の保留状態を維持します。
+同じキーへの同時挿入では一意制約違反になる場合があります。他の制約違反も含め、
+握りつぶしや再試行は行わず報告します。競合を原子的に無視する操作ではありません。
+H2・HSQLDBで実行検証済みです。この新規APIの外部DB実行は未検証です。
+
 ### バッチ {#batches}
 
 `batchInsert`、`batchUpdate`、`batchDelete`、`batchMerge` は、`batchSize` 件（既定は500件）ずつの

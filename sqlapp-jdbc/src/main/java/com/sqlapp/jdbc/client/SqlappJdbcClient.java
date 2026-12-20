@@ -622,6 +622,29 @@ public final class SqlappJdbcClient {
 	}
 
 	/**
+	 * Inserts only when the primary key or WriteOptions.matchKey is absent, using
+	 * one INSERT SELECT WHERE NOT EXISTS. Existing rows are unchanged. Concurrent
+	 * insert conflicts are reported, never ignored or retried. Generated values
+	 * are not returned or written back; versioned entities are not supported.
+	 */
+	public <T> WriteResult<T> insertNotExists(final T entity) {
+		return insertNotExists(entity, WriteOptions.defaults());
+	}
+
+	public <T> WriteResult<T> insertNotExists(final T entity, final WriteOptions options) {
+		return write(WriteOperation.INSERT_NOT_EXISTS, single(entity), options, null);
+	}
+
+	/** Batch counterpart of insertNotExists; one transaction for the whole call. */
+	public <T> WriteResult<T> batchInsertNotExists(final Collection<? extends T> entities) {
+		return batchInsertNotExists(entities, WriteOptions.defaults());
+	}
+
+	public <T> WriteResult<T> batchInsertNotExists(final Collection<? extends T> entities, final WriteOptions options) {
+		return write(WriteOperation.INSERT_NOT_EXISTS, list(entities), options, null);
+	}
+
+	/**
 	 * Writes the full state of the mapped non-key columns, nulls included, matching
 	 * every primary-key column. It is not a patch: use
 	 * {@link #updateColumns(Object, String...)} for partial changes, and for

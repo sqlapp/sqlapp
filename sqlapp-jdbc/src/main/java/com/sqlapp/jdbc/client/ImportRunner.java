@@ -548,8 +548,19 @@ final class ImportRunner {
 			final String remaining = state.stagingTableRemains
 					? "; the staging table " + state.stagingTable + " may still exist or have rows"
 					: "";
-			return new ImportException((reading != null ? reading : e).getMessage() + detail + remaining, reason,
+			return new ImportException((reading != null ? reading.getMessage() : message(e)) + detail + remaining, reason,
 					state.result(), e);
+		}
+
+		/** The failure of a batch names its reason only in the next exception. */
+		private static String message(final Throwable failure) {
+			for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+				if (cause instanceof final SQLException sql && sql.getNextException() != null
+						&& !String.valueOf(failure.getMessage()).contains(String.valueOf(sql.getNextException().getMessage()))) {
+					return failure.getMessage() + ": " + sql.getNextException().getMessage();
+				}
+			}
+			return failure.getMessage();
 		}
 
 		/** After a confirmed rollback of an owned connection. */

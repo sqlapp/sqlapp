@@ -137,7 +137,8 @@ public final class FileExport {
 	 */
 	public ExportResult to(final Path path) {
 		Objects.requireNonNull(path, "path");
-		if (!path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".csv")) {
+		final Path fileName = path.getFileName();
+		if (fileName == null || !fileName.toString().toLowerCase(Locale.ROOT).endsWith(".csv")) {
 			throw new IllegalArgumentException("CSV_V1 requires a .csv destination");
 		}
 		final List<Column> columns = selection();
@@ -155,10 +156,11 @@ public final class FileExport {
 		final List<List<String>> keys = keys(names);
 		final List<ExportResult.Eligibility> eligibility = eligibility(path, names, keys);
 		final StreamingProfile[] profile = new StreamingProfile[1];
-		final var query = client.sql(statements.get(0).getSqlText()).query((rs, row) -> {
+		final List<ExportValues> codecs = columns.stream().map(ExportValues::new).toList();
+		final var query = new SqlStatement(client, SqlSource.literal(statements.get(0).getSqlText())).query((rs, row) -> {
 			final String[] values = new String[columns.size()];
 			for (int i = 0; i < values.length; i++) {
-				values[i] = ExportValues.read(rs, i + 1, columns.get(i), (long) row + 1);
+				values[i] = codecs.get(i).read(rs, i + 1, (long) row + 1);
 			}
 			return values;
 		});

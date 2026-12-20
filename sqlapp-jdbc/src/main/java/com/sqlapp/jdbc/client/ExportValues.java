@@ -22,6 +22,15 @@ import com.sqlapp.data.schemas.Column;
  * participates.
  */
 final class ExportValues {
+	private final Column column;
+	private final ImportValues validator;
+
+	ExportValues(final Column column) {
+		requireSupported(column);
+		this.column = column;
+		this.validator = new ImportValues(column, null, false);
+	}
+
 	private static final Set<DataType> SUPPORTED = Set.of(DataType.VARCHAR, DataType.NVARCHAR, DataType.BOOLEAN,
 			DataType.TINYINT, DataType.SMALLINT, DataType.INT, DataType.BIGINT, DataType.DECIMAL, DataType.NUMERIC,
 			DataType.DATE, DataType.TIME, DataType.TIMESTAMP, DataType.TIME_WITH_TIMEZONE,
@@ -34,7 +43,7 @@ final class ExportValues {
 		}
 	}
 
-	static String read(final ResultSet rs, final int index, final Column column, final long row) throws SQLException {
+	String read(final ResultSet rs, final int index, final long row) throws SQLException {
 		try {
 			final String text = switch (column.getDataType()) {
 			case VARCHAR, NVARCHAR -> characters(rs, index);
@@ -70,7 +79,7 @@ final class ExportValues {
 			checkField(text);
 			// Apply the actual paired Import validator, including size, precision and
 			// temporal representability.
-			new ImportValues(column, null, false).put(column.getTable().newRow(), text);
+			validator.validate(text);
 			return text;
 		} catch (final IOException | ImportValues.InvalidException | RuntimeException e) {
 			// Do not retain a cause that might contain the cell's text.

@@ -283,6 +283,10 @@ Offset normalization does not establish preservation of the original offset.
 ### Execution, ownership and acceptance
 
 Use one streaming SELECT and `SqlQuery.stream()` resource ownership semantics.
+Generated SELECT text bypasses comment-template interpretation so quoted
+identifiers containing template-like text stay literal. Each selected column
+has one execution-local validator; validation shares Import's conversion and
+representability checks without allocating or reusing a mutable Schema Row.
 Do not collect all rows, request a total count first or retain every key. Memory
 is bounded by the JDBC fetch window, writer buffer and one bounded row; this is
 not a promise that every driver streams. Report the selected streaming profile

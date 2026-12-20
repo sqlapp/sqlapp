@@ -199,12 +199,14 @@ final class EntityWriter {
 			throw invalid("Version property " + binding.version().name()
 					+ " is always inserted; leave it null to start at 0");
 		}
-		if (operation != WriteOperation.INSERT && (!options.getUseDatabaseDefault().isEmpty()
+		if (operation != WriteOperation.INSERT && operation != WriteOperation.INSERT_NOT_EXISTS
+				&& (!options.getUseDatabaseDefault().isEmpty()
 				|| !options.getDefaultWhenNull().isEmpty() || options.isPreserveGeneratedValues())) {
-			throw invalid("useDatabaseDefault, defaultWhenNull and preserveGeneratedValues apply to insert only");
+			throw invalid("useDatabaseDefault, defaultWhenNull and preserveGeneratedValues apply to insert operations only");
 		}
-		if (operation != WriteOperation.MERGE && !options.getMatchKey().isEmpty()) {
-			throw invalid("matchKey applies to merge only");
+		if (operation != WriteOperation.MERGE && operation != WriteOperation.INSERT_NOT_EXISTS
+				&& !options.getMatchKey().isEmpty()) {
+			throw invalid("matchKey applies to merge and insertNotExists only");
 		}
 		if (updateProperties != null) {
 			if (updateProperties.isEmpty()) {
@@ -377,6 +379,22 @@ final class EntityWriter {
 		switch (run.operation) {
 		case INSERT:
 			return List.of();
+		case INSERT_NOT_EXISTS:
+			if (binding.version() != null) {
+				throw unsupported("insertNotExists does not support versioned entities; use insert and update");
+			}
+			final List<PropertyBinding> insertMatch = options.getMatchKey().isEmpty() ? binding.keys()
+					: options.getMatchKey().stream().map(binding::property).toList();
+			if (insertMatch.isEmpty() || matchingConstraint(table,
+					new HashSet<>(insertMatch.stream().map(p -> p.column().getName()).toList())) == null) {
+				throw unsupported("insertNotExists needs a mapped primary key or declared unique constraint;"
+						+ " set WriteOptions.matchKey(...) when the primary key is generated");
+			}
+			run.matchKey = insertMatch.stream().map(p -> p.column().getName()).toList();
+			run.diagnostics.add("INSERT SELECT WHERE NOT EXISTS on " + run.matchKey
+					+ "; 0 means skipped, unknown counts stay unknown; generated values are not returned");
+			run.diagnostics.add("Concurrent inserts can raise a unique violation; the client does not retry or ignore conflicts");
+			return insertMatch;
 		case UPDATE:
 		case DELETE:
 			if (binding.keys().isEmpty()) {
@@ -505,12 +523,13 @@ final class EntityWriter {
 		final List<PropertyBinding> sequenceAllocated = new ArrayList<>();
 		switch (run.operation) {
 		case INSERT:
+		case INSERT_NOT_EXISTS:
 			for (final PropertyBinding property : binding.properties()) {
 				if (!property.writable()) {
 					continue;
 				}
 				if (options.getUseDatabaseDefault().contains(property.name())) {
-					if (property.generated()) {
+					if (property.generated() && run.operation == WriteOperation.INSERT) {
 						generatedToRead.add(property);
 					}
 					continue;
@@ -522,6 +541,10 @@ final class EntityWriter {
 								+ " is primitive, so an unset value cannot be told apart; use a wrapper type");
 					}
 					if (value == null) {
+						if (run.operation == WriteOperation.INSERT_NOT_EXISTS) {
+							// Database defaults generate values only if the row is actually inserted.
+							continue;
+						}
 						if (sequenceProperties.contains(property)) {
 							written.add(property);
 							sequenceAllocated.add(property);
@@ -566,6 +589,12 @@ final class EntityWriter {
 			}
 			if (written.isEmpty()) {
 				throw unsupported("Input " + ordinal + " writes no column; INSERT of only defaults is not supported");
+			}
+			if (run.operation == WriteOperation.INSERT_NOT_EXISTS) {
+				if (!written.containsAll(keyProperties)) {
+					throw invalid("insertNotExists must insert every match-key property explicitly; do not omit keys with defaults");
+				}
+				return new Shape(written, List.of(), List.of());
 			}
 			return new Shape(written, generatedToRead, sequenceAllocated);
 		case UPDATE:
@@ -645,6 +674,7 @@ final class EntityWriter {
 		final SqlFactoryRegistry registry = registry(dialect, table, primary, versionColumn);
 		final SqlType sqlType = switch (operation) {
 		case INSERT -> SqlType.INSERT;
+		case INSERT_NOT_EXISTS -> SqlType.INSERT_SELECT_NOT_EXISTS;
 		case UPDATE -> SqlType.UPDATE;
 		case DELETE -> SqlType.DELETE;
 		case MERGE -> SqlType.MERGE;
@@ -686,6 +716,7 @@ final class EntityWriter {
 		tableOptions.setUpdateKeyColumnsMatchingStrategy(t -> strategy);
 		tableOptions.setDeleteKeyColumnsMatchingStrategy(t -> strategy);
 		tableOptions.setMergeKeyColumnsMatchingStrategy(t -> strategy);
+		tableOptions.setInsertSelectNotExistsKeyColumnsMatchingStrategy(t -> strategy);
 		return registry;
 	}
 
@@ -717,7 +748,8 @@ final class EntityWriter {
 
 	private static boolean needsIdentityInsert(final WriteOperation operation, final Dialect dialect,
 			final List<PropertyBinding> written) {
-		return (operation == WriteOperation.INSERT || operation == WriteOperation.MERGE)
+		return (operation == WriteOperation.INSERT || operation == WriteOperation.MERGE
+				|| operation == WriteOperation.INSERT_NOT_EXISTS)
 				&& dialect.requiresSessionSettingForExplicitIdentityValues()
 				&& written.stream().anyMatch(p -> p.column().isIdentity());
 	}

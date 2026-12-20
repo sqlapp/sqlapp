@@ -479,8 +479,8 @@ identity primary keys. A null identity key fails before DML; use insert for a ne
 identity-based entity, or explicitly select a complete non-null unique match key.
 Do not allocate a key or switch to INSERT simply because merge received null.
 Nullable unique constraints do not define null-safe matching automatically.
-insert-if-absent is not an initial public API; existing factories/executors for it
-are internal reuse candidates only and do not add implicit merge fallback.
+Insert-if-absent is a separate explicit operation specified below; it does not
+add an implicit merge fallback.
 
 Public merge/batchMerge use supported native MERGE/UPSERT factories and execution
 paths (the applicable SqlType.MERGE family), never JdbcTreeDataSession's MERGE
@@ -490,6 +490,27 @@ Neither SELECT-then-INSERT nor UPDATE-then-INSERT is an allowed hidden substitut
 Inspect each factory's actual SQL/transaction behavior rather than trusting its
 name; refuse unsupported strategies and report remaining native concurrency
 requirements. The initial entity session does not expose a merge mark or mode.
+
+### Insert only when absent
+
+Status: implemented (2026-12-20); H2/HSQLDB verified, external databases unverified.
+
+Expose `insertNotExists` and `batchInsertNotExists`, with default and
+`WriteOptions` overloads, through the existing entity writer and transaction
+lifecycle. `WriteOperation.INSERT_NOT_EXISTS` identifies the result. Reuse the
+Schema-based conditional INSERT factory, with a complete non-NULL mapped primary
+key or explicit unique-constraint match key. Apply ordinary insert/default
+validation and require match columns to be written explicitly. Existing rows
+are never updated. A single statement checks absence; do not add a SELECT before
+the INSERT, implicit merge fallback, conflict swallowing or retries.
+
+Retain per-input counts (0 skipped, 1 inserted, unknown as unknown), key columns,
+strategy and transaction outcome. `expectOne()` is still a strict count assertion.
+Generate no client-side sequence allocations and report no generated values:
+skipped and inserted inputs both retain their supplied object state. Reject
+versioned entities initially. Keep ordinary insert's generated-value behavior.
+Concurrency can raise unique violations; this API does not promise atomic
+conflict-ignore semantics. Batch boundaries never introduce intermediate commits.
 
 ### Explicit generated-value insertion
 

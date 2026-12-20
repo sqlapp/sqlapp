@@ -27,14 +27,20 @@ import java.util.Objects;
  * @param resourcePath null for inline text
  * @param text         inline SQL text, null for a resource
  */
-record SqlSource(String resourcePath, String text) {
+record SqlSource(String resourcePath, String text, boolean literal) {
 
 	static SqlSource text(final String text) {
 		Objects.requireNonNull(text, "sql");
 		if (text.isBlank()) {
 			throw new IllegalArgumentException("sql must not be blank");
 		}
-		return new SqlSource(null, text);
+		return new SqlSource(null, text, false);
+	}
+
+	/** Trusted factory-generated SQL, with no comment-template interpretation. */
+	static SqlSource literal(final String text) {
+		final SqlSource checked = text(text);
+		return new SqlSource(null, checked.text(), true);
 	}
 
 	static SqlSource resource(final String path) {
@@ -42,7 +48,7 @@ record SqlSource(String resourcePath, String text) {
 		if (path.isBlank()) {
 			throw new IllegalArgumentException("resourcePath must not be blank");
 		}
-		return new SqlSource(path, null);
+		return new SqlSource(path, null, false);
 	}
 
 	boolean isResource() {

@@ -36,15 +36,15 @@ class ExportValuesTest {
 	@Test
 	void negativeDecimalScaleAndIntegerCanonicalText() throws Exception {
 		final Column decimal = column(DataType.DECIMAL).setLength(2).setScale(-2);
-		assertEquals("9900", ExportValues.read(result("getBigDecimal", new BigDecimal("9.9E+3")), 1, decimal, 1));
+		assertEquals("9900", new ExportValues(decimal).read(result("getBigDecimal", new BigDecimal("9.9E+3")), 1, 1));
 		assertEquals("-42",
-				ExportValues.read(result("getBigDecimal", new BigDecimal("-42.00")), 1, column(DataType.INT), 1));
+				new ExportValues(column(DataType.INT)).read(result("getBigDecimal", new BigDecimal("-42.00")), 1, 1));
 	}
 
 	@Test
 	void fractionalLocalTimeAndUnknownTypesAreRejected() {
-		final var failure = assertThrows(SqlappJdbcException.class, () -> ExportValues
-				.read(result("getObject", LocalTime.of(1, 2, 3, 123456789)), 1, column(DataType.TIME), 7));
+		final var failure = assertThrows(SqlappJdbcException.class, () -> new ExportValues(column(DataType.TIME))
+				.read(result("getObject", LocalTime.of(1, 2, 3, 123456789)), 1, 7));
 		assertTrue(failure.getMessage().contains("row 7, column value"));
 		assertFalse(failure.getMessage().contains("123456789"));
 		assertNull(failure.getCause());
@@ -70,8 +70,18 @@ class ExportValuesTest {
 			}
 		};
 		assertThrows(SqlappJdbcException.class,
-				() -> ExportValues.read(result("getCharacterStream", source), 1, column(DataType.VARCHAR), 1));
+				() -> new ExportValues(column(DataType.VARCHAR)).read(result("getCharacterStream", source), 1, 1));
 		assertTrue(read.get() <= DelimitedReader.MAX_FIELD_LENGTH + 8192);
 		assertEquals(1, closed.get());
+	}
+
+	@Test
+	void detachedColumnNeedsNoRowAndValidatorDoesNotRetainEarlierValues() throws Exception {
+		final var codec = new ExportValues(new Column("text").setDataType(DataType.VARCHAR).setLength(3));
+		assertEquals("abc", codec.read(result("getCharacterStream", new java.io.StringReader("abc")), 1, 1));
+		assertThrows(SqlappJdbcException.class,
+				() -> codec.read(result("getCharacterStream", new java.io.StringReader("long")), 1, 2));
+		assertNull(codec.read(result("getCharacterStream", null), 1, 3));
+		assertEquals("", codec.read(result("getCharacterStream", new java.io.StringReader("")), 1, 4));
 	}
 }
