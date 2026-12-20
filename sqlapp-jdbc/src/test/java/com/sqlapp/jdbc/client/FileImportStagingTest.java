@@ -178,9 +178,8 @@ class FileImportStagingTest extends AbstractFileImportTest {
 		assertThrows(ImportException.class, () -> jdbc.inTransaction(tx -> tx.importFile(file("a.csv", "code\nA\n"))
 				.into(Employee.class).matchKey("code").staging(StagingMode.REQUIRED).merge()));
 		createStaging();
-		assertEquals(ImportRoute.STAGING,
-				jdbc.inTransaction(tx -> tx.importFile(file("a.csv", "code,name\nA,x\n")).into(Employee.class)
-						.matchKey("code").stagingTable("import_staging").merge()).getRoute());
+		assertEquals(ImportRoute.STAGING, jdbc.inTransaction(tx -> tx.importFile(file("a.csv", "code,name\nA,x\n"))
+				.into(Employee.class).matchKey("code").stagingTable("import_staging").merge()).getRoute());
 		assertEquals("x", employee("A").getName());
 	}
 
@@ -190,8 +189,7 @@ class FileImportStagingTest extends AbstractFileImportTest {
 		assertEquals(ImportRoute.JDBC_BATCH, result.getRoute());
 		assertEquals(null, result.getStagingTable());
 		assertFalse(result.isKeyCollationChecked());
-		assertThrows(ImportException.class,
-				() -> threeRows().staging(StagingMode.NONE).stagingCommitRows(1).merge());
+		assertThrows(ImportException.class, () -> threeRows().staging(StagingMode.NONE).stagingCommitRows(1).merge());
 	}
 
 	@Test

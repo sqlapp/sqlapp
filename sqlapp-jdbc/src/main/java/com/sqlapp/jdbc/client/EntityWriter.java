@@ -320,7 +320,8 @@ final class EntityWriter {
 								: !plan.generatedToRead().isEmpty() ? WriteStrategy.JDBC_BATCH_WITH_GENERATED_KEYS
 										: dynamic ? WriteStrategy.DYNAMIC_SHAPE_BATCH : WriteStrategy.JDBC_BATCH;
 				run.strategies.add(strategy);
-				batch.add(i, input, plan, parameters, combineGenerated(allocated, versions.get(i)), single || perRowKeys, options);
+				batch.add(i, input, plan, parameters, combineGenerated(allocated, versions.get(i)),
+						single || perRowKeys, options);
 			}
 			batch.flush(options);
 		} catch (final SQLException | RuntimeException | Error e) {
@@ -732,8 +733,7 @@ final class EntityWriter {
 
 	// ---- batches ----------------------------------------------------------------
 
-	private Set<PropertyBinding> preallocatableSequenceProperties(final EntityBinding binding,
-			final Dialect dialect) {
+	private Set<PropertyBinding> preallocatableSequenceProperties(final EntityBinding binding, final Dialect dialect) {
 		Set<PropertyBinding> properties = null;
 		for (final PropertyBinding property : binding.properties()) {
 			if (property.generated() && sequencePlan(binding, property, dialect).isPresent()) {
@@ -990,8 +990,7 @@ final class EntityWriter {
 			run.entries.add(new WriteResult.Entry<>(item.ordinal(), item.input(),
 					count == Statement.SUCCESS_NO_INFO ? OptionalLong.empty() : OptionalLong.of(count), values));
 			if (version != null && !run.binding.isRecord() && values.containsKey(version.column().getName())) {
-				run.versions.add(
-						new VersionUpdate(version, item.input(), values.get(version.column().getName())));
+				run.versions.add(new VersionUpdate(version, item.input(), values.get(version.column().getName())));
 			}
 		}
 
@@ -1003,8 +1002,7 @@ final class EntityWriter {
 		private void checkCount(final int ordinal, final int count, final WriteOptions options) {
 			if (checksVersion() && count == 0) {
 				throw new WriteFailure(WriteException.Reason.VERSION_CONFLICT,
-						"Input " + ordinal + " matched no row with its key and version "
-								+ run.binding.version().name()
+						"Input " + ordinal + " matched no row with its key and version " + run.binding.version().name()
 								+ "; another transaction changed or deleted the row since it was read",
 						null);
 			}

@@ -260,11 +260,10 @@ class OptimisticLockH2Test {
 	void unsafeRequestsFailBeforeAnySql() {
 		final Product product = new Product(1, "a");
 		database.preparedSql.clear();
-		for (final org.junit.jupiter.api.function.Executable write : List
-				.<org.junit.jupiter.api.function.Executable>of(() -> jdbc.update(product), () -> jdbc.delete(product),
-						() -> jdbc.updateColumns(product, "version"),
-						() -> jdbc.insert(product, WriteOptions.defaults().useDatabaseDefault("version")),
-						() -> jdbc.insert(product, WriteOptions.defaults().defaultWhenNull("version")))) {
+		for (final org.junit.jupiter.api.function.Executable write : List.<org.junit.jupiter.api.function.Executable>of(
+				() -> jdbc.update(product), () -> jdbc.delete(product), () -> jdbc.updateColumns(product, "version"),
+				() -> jdbc.insert(product, WriteOptions.defaults().useDatabaseDefault("version")),
+				() -> jdbc.insert(product, WriteOptions.defaults().defaultWhenNull("version")))) {
 			assertEquals(WriteException.Reason.INVALID_INPUT, assertThrows(WriteException.class, write).getReason());
 		}
 		product.version = Long.MAX_VALUE;
@@ -396,14 +395,15 @@ class OptimisticLockH2Test {
 	@Test
 	void theVersionOfASelectedEntityMustNotChange() {
 		tree();
-		final TreeWriteException e = assertThrows(TreeWriteException.class, () -> jdbc.execute(Product.class, session -> {
-			select(session);
-			while (session.next(Product.class)) {
-				final Product product = session.getEntity(Product.class);
-				product.version = 5L;
-				session.update(product);
-			}
-		}));
+		final TreeWriteException e = assertThrows(TreeWriteException.class,
+				() -> jdbc.execute(Product.class, session -> {
+					select(session);
+					while (session.next(Product.class)) {
+						final Product product = session.getEntity(Product.class);
+						product.version = 5L;
+						session.update(product);
+					}
+				}));
 		assertEquals(WriteException.Reason.INVALID_INPUT, e.getReason());
 		assertTrue(e.getMessage().contains("version"), e.getMessage());
 	}
@@ -414,8 +414,8 @@ class OptimisticLockH2Test {
 	void everyDialectMatchesTheVersionStrictly() {
 		for (final String[] product : new String[][] { { "PostgreSQL", "18" }, { "MySQL", "8" }, { "Oracle", "19" },
 				{ "Microsoft SQL Server", "16" }, { "H2", "2" }, { "HSQL Database Engine", "2" } }) {
-			final SqlappJdbcClient other = client(SqlappJdbcClient.builder(database).dialect(
-					DialectResolver.getInstance().getDialect(product[0], Integer.parseInt(product[1]), 0)));
+			final SqlappJdbcClient other = client(SqlappJdbcClient.builder(database)
+					.dialect(DialectResolver.getInstance().getDialect(product[0], Integer.parseInt(product[1]), 0)));
 			final Product stale = new Product(99, "x");
 			stale.version = 1L;
 			for (final Runnable write : List.<Runnable>of(() -> other.update(stale), () -> other.delete(stale))) {

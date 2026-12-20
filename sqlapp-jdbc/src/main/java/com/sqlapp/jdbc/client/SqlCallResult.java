@@ -80,8 +80,8 @@ public final class SqlCallResult {
 		while (true) {
 			if (isResultSet) {
 				if (resultSets.size() < declared.size()) {
-					resultSets.add(
-							declared.get(resultSets.size()).read(statement.getResultSet(), converters, identity));
+					resultSets
+							.add(declared.get(resultSets.size()).read(statement.getResultSet(), converters, identity));
 				} else {
 					undeclared++;
 				}
@@ -106,8 +106,8 @@ public final class SqlCallResult {
 				final SqlCall.Output output = outputs.get(bind.getName());
 				if (output != null && output.cursor() != null) {
 					if (!(statement.getObject(index) instanceof final ResultSet cursor)) {
-						throw new ResultMappingException(
-								"Output parameter '" + bind.getName() + "' returned no cursor", identity, null);
+						throw new ResultMappingException("Output parameter '" + bind.getName() + "' returned no cursor",
+								identity, null);
 					}
 					cursors.put(bind.getName(), output.cursor().read(cursor, converters, identity));
 				} else {
@@ -182,12 +182,12 @@ public final class SqlCallResult {
 	}
 
 	/**
-	 * The value of an output parameter, converted like a result column; null for SQL
-	 * NULL.
+	 * The value of an output parameter, converted like a result column; null for
+	 * SQL NULL.
 	 *
 	 * @throws IllegalArgumentException when the call has no such output parameter
-	 * @throws ResultMappingException   when the value cannot be converted, or is NULL
-	 *                                  and the type is primitive
+	 * @throws ResultMappingException   when the value cannot be converted, or is
+	 *                                  NULL and the type is primitive
 	 */
 	@SuppressWarnings("unchecked")
 	public <T> T get(final String name, final Class<T> type) {
@@ -242,8 +242,8 @@ public final class SqlCallResult {
 	 */
 	public <T> List<T> rows(final int index, final Class<T> rowType) {
 		if (index < 0 || index >= resultSets.size()) {
-			throw new IllegalArgumentException("No result set " + index + "; the call declares " + resultSets.size()
-					+ " with resultSet(...)");
+			throw new IllegalArgumentException(
+					"No result set " + index + "; the call declares " + resultSets.size() + " with resultSet(...)");
 		}
 		return cast(resultSets.get(index), rowType);
 	}
@@ -256,8 +256,8 @@ public final class SqlCallResult {
 	/**
 	 * Update counts in the order of execution, as the driver reports them. Drivers
 	 * differ: some report none, or one for the call itself. A driver without
-	 * {@link java.sql.Statement#getLargeUpdateCount()} reports counts within the int
-	 * range only.
+	 * {@link java.sql.Statement#getLargeUpdateCount()} reports counts within the
+	 * int range only.
 	 */
 	public List<Long> updateCounts() {
 		return updateCounts;

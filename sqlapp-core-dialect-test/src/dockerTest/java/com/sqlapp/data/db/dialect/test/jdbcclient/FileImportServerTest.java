@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
 import com.sqlapp.jdbc.client.FileImport;
@@ -139,8 +140,8 @@ abstract class FileImportServerTest extends SqlappJdbcServerTest {
 	@Test
 	void importJoinsATransaction() {
 		assertThrows(IllegalStateException.class, () -> client.inTransaction(tx -> {
-			assertEquals(TransactionOutcome.PENDING, importing(tx, "code,name\nFF1,a\n").matchKey("code").merge()
-					.getTransactionOutcome());
+			assertEquals(TransactionOutcome.PENDING,
+					importing(tx, "code,name\nFF1,a\n").matchKey("code").merge().getTransactionOutcome());
 			importing(tx, "code,name\nFF2,a\n").insert();
 			throw new IllegalStateException("roll back");
 		}));
@@ -172,5 +173,66 @@ abstract class FileImportServerTest extends SqlappJdbcServerTest {
 		assertNull(result.getStagingTable());
 		assertEquals("new", find("FH1").name);
 		assertEquals("added", find("FH2").name);
+	}
+
+	/**
+	 * Measurement without a time limit, run only with
+	 * {@code -PimportRows=<rows>,<rows for JDBC batches and split loads>}.
+	 */
+	@Test
+	@EnabledIfSystemProperty(named = "sqlapp.test.import.rows", matches = "\\d+,\\d+")
+	void measureImport() throws Exception {
+		final String[] sizes = System.getProperty("sqlapp.test.import.rows").split(",");
+		final Path large = measured(Integer.parseInt(sizes[0]));
+		measure("insert", large, false, FileImport::insert);
+		measure("merge all matching", large, true, settings -> settings.matchKey("code").merge());
+		measure("merge all new", large, false, settings -> settings.matchKey("code").merge());
+		final Path small = measured(Integer.parseInt(sizes[1]));
+		measure("merge all new, no staging", small, false,
+				settings -> settings.matchKey("code").staging(StagingMode.NONE).merge());
+		for (final int rows : new int[] { 1_000, 10_000, 100_000 }) {
+			measure("staging commit " + rows, small, false, settings -> settings.matchKey("code")
+					.staging(StagingMode.REQUIRED).stagingCommitRows(rows).merge());
+		}
+		ddl(truncate());
+	}
+
+	String truncate() {
+		return "TRUNCATE TABLE " + quoted("JC_EMP");
+	}
+
+	private Path measured(final int rows) throws java.io.IOException {
+		final Path path = directory.resolve("rows" + rows + ".csv");
+		try (var writer = Files.newBufferedWriter(path)) {
+			writer.write("code,name,deptId,salary,hiredAt\n");
+			for (int i = 1; i <= rows; i++) {
+				writer.write("M" + i + ",employee name " + i + ",1," + i % 100_000 + ".25,2026-01-02 03:04:05\n");
+			}
+		}
+		return path;
+	}
+
+	private void measure(final String name, final Path path, final boolean keep,
+			final java.util.function.Function<FileImport, ImportResult> operation) throws Exception {
+		if (!keep) {
+			ddl(truncate());
+		}
+		final var pools = java.lang.management.ManagementFactory.getMemoryPoolMXBeans().stream()
+				.filter(pool -> pool.getType() == java.lang.management.MemoryType.HEAP).toList();
+		System.gc();
+		pools.forEach(java.lang.management.MemoryPoolMXBean::resetPeakUsage);
+		final long started = System.nanoTime();
+		String outcome;
+		try {
+			final ImportResult result = operation.apply(client.importFile(path).into(Emp.class));
+			outcome = result.getRoute() + " rows=" + result.getReadRows() + " direct=" + result.isDirectLoad()
+					+ " commits=" + result.getStagingCommits();
+		} catch (final ImportException e) {
+			outcome = "FAILED " + e.getReason() + " " + e.getMessage();
+		}
+		final long elapsed = System.nanoTime() - started;
+		final long peak = pools.stream().mapToLong(pool -> pool.getPeakUsage().getUsed()).sum();
+		System.out.printf("MEASURE %s | %s | %s | %.1f s | peak heap %d MiB | file %d MiB%n",
+				getClass().getSimpleName(), name, outcome, elapsed / 1e9, peak >> 20, Files.size(path) >> 20);
 	}
 }

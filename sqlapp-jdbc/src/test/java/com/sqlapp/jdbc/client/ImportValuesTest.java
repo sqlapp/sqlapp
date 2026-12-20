@@ -30,7 +30,9 @@ import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Table;
 
-/** Boundaries of the conversion that depend on the declaration of the column. */
+/**
+ * Boundaries of the conversion that depend on the declaration of the column.
+ */
 class ImportValuesTest {
 
 	private static Object put(final DataType type, final Integer length, final Integer scale, final String text)
@@ -55,7 +57,8 @@ class ImportValuesTest {
 
 	private static void refused(final DataType type, final Integer precision, final int scale, final String... texts) {
 		for (final String text : texts) {
-			final var e = assertThrows(ImportValues.InvalidException.class, () -> put(type, precision, scale, text), text);
+			final var e = assertThrows(ImportValues.InvalidException.class, () -> put(type, precision, scale, text),
+					text);
 			assertEquals(ImportError.Code.OUT_OF_RANGE, e.code(), text);
 		}
 	}

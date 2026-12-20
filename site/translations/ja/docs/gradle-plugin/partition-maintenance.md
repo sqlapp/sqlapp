@@ -5,9 +5,9 @@ sqlapp は、表の日付パーティションを前もって用意しておけ�
 | タスク | 内容 | データベースへの影響 |
 |---|---|---|
 | `planPartitionMaintenance` | 現在の区間とその後の区間のパーティションを計画し、期限切れのパーティションを一覧にし、実行できないことを報告します | 読み取りのみ |
-| `applyPartitionMaintenance` | 現在の区間とその後の区間で足りないパーティションを作成し、許可されていれば期限切れのパーティションを切り離します | パーティションを作成します。切り離しはポリシーとタスクの両方が許可した場合だけです。削除はしません |
+| `applyPartitionMaintenance` | 現在の区間とその後の区間で足りないパーティションを作成し、許可されていれば期限切れパーティションの処理（切り離し、退避、削除、直接削除・移動）を実行します | パーティションを作成します。切り離し・退避・削除・移動はポリシーとタスクの両方が許可した場合だけです |
 
-`expiry` の設定がなければ、期限切れのパーティションは報告するだけです。切り離したパーティションは、行を持ったまま通常の表として残ります。削除と退避は、この版では行いません。[期限切れのパーティションを切り離す](#detaching-expired-partitions)を参照してください。
+`expiry` の設定がなければ、期限切れのパーティションは報告するだけです。`expiry` により切り離したパーティションは、タスクとポリシーの両方で `archive` や `drop` を許可しない限り、行を持ったまま通常の表として残ります。[期限切れのパーティションを切り離す](#detaching-expired-partitions)および[切り離したパーティションの退避と削除](#archiving-and-dropping-detached-partitions)を参照してください。
 
 ## 最小の例 {#minimal-example}
 
@@ -426,7 +426,7 @@ policies:
 - 対象は `date`、`datetime`、`datetime2`、`datetimeoffset` のいずれか 1 列に対する `RANGE RIGHT` パーティション関数のみです。`RANGE LEFT`、`smalldatetime`、計算列、複数の構成や表で共有されたパーティション関数（`PARTITION_FUNCTION_SHARED`）は `UNSUPPORTED` になります。
 - 新しい境界は既存の最も高い境界より上に追加し、境界ごとに `ALTER PARTITION SCHEME ... NEXT USED`（`fileGroup` 指定時はそのファイルグループ、省略時は最後のパーティションのファイルグループ）と `ALTER PARTITION FUNCTION ... SPLIT RANGE (...)` を実行します。最も高い境界より下に抜けている区間は `PERIODS_MISSING` として報告し、補いません。
 - 最後のパーティションは最も高い境界以上のすべての値を受け取ります。新境界以上の行は `TOP (maxRows + 1)` で数え、`defaultPartition.moveRows`、`maxRows`、`allowDefaultRowMove` がない場合は行のある分割で表を止めます（`DEFAULT_PARTITION_HAS_ROWS`）。
-- 期限切れの切り離しは 1 トランザクション内（`mode: NORMAL`、保留状態が生じないため `CONCURRENTLY` と `FINALIZE` は提供しません）で実行します。パーティションと同じファイルグループに整合索引付きのステージング表 `<table>_x<boundary>` を作り、`ALTER TABLE ... SWITCH PARTITION n TO staging` の後、`ALTER PARTITION FUNCTION ... MERGE RANGE (...)` で空パーティションを統合します。最も低いパーティションを統合した後は、先頭のパーティションがそれより古い値を受け取ります。非整合索引、インデックス付きビュー、非整合列ストア索引がある表は切り離しのみ `NOT_SWITCHABLE` となり、作成は続行します。
+- 期限切れの切り離しは 1 トランザクション内（`mode: NORMAL`、保留状態が生じないため `CONCURRENTLY` と `FINALIZE` は提供しません）で実行します。パーティションと同じファイルグループに整合索引付きのステージング表 `<table>_x<boundary>` を作り、`ALTER TABLE ... SWITCH PARTITION $PARTITION.<fn>(...) TO staging` の後、`ALTER PARTITION FUNCTION ... MERGE RANGE (...)` で空パーティションを統合します。最も低いパーティションを統合した後は、先頭のパーティションがそれより古い値を受け取ります。非整合索引、インデックス付きビュー、非整合列ストア索引がある表は切り離しのみ `NOT_SWITCHABLE` となり、作成は続行します（適用時に切り離しが許可されている場合、作成の実行後に切り離しが `NOT_APPLIED` として報告されるため、エラーは隠れません）。
 - 実行ロックは `sp_getapplock`（`Exclusive`, `Transaction`）、`lockTimeout` は `SET LOCK_TIMEOUT`（終了後に復元、エラー `1222` は `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います。時計は `SYSDATETIMEOFFSET()`、識別子名は 128 文字の `sysname` 上限で確認し、権限（表・構成・関数への `ALTER`、スキーマへの `CREATE TABLE` / `ALTER`）は `HAS_PERMS_BY_NAME` で確認します。
 - DB 識別子に `database_guid` + `DB_NAME()`（`sys.database_recovery_status` を参照できない場合は `SERVERPROPERTY('ServerName')` + `DB_NAME()` にフォールバック）を使うため、Always On 可用性グループのフェイルオーバー後も記録を引き継げます。
 - Azure SQL Database（`EngineEdition = 5`）および Azure SQL Managed Instance（`EngineEdition = 8`）は **experimental**（実環境未検証）として有効化しています。Azure SQL Database では `PRIMARY` ファイルグループのみ利用できるため、`fileGroup` は省略するか `PRIMARY` を指定してください。
@@ -470,7 +470,7 @@ policies:
 - 切り離した表は `DATA_OBJECT_ID`（未設定時は `OBJECT_ID`）で追跡し、`DROP` 退役を行います。
 - 実行ロックは権限があれば `DBMS_LOCK` を使い、ない場合は JVM 内の協調ロックにフォールバックします。`lockTimeout` は `ALTER SESSION SET DDL_LOCK_TIMEOUT = <seconds>` に設定し（終了後に復元、`ORA-00054`、`ORA-04021`、`ORA-30006` は `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います（`ORA-01013` は `STATEMENT_TIMEOUT`）。
 - DB 識別子は `SYS_CONTEXT('USERENV', 'DB_UNIQUE_NAME')` と `CON_NAME`、親表の識別子は `ALL_OBJECTS.OBJECT_ID`、時計は `SYSTIMESTAMP` を使います。識別子は Oracle の 128 バイト UTF-8 上限で確認し、1,000 パーティションを超えるポリシーは警告します（`MANY_PARTITIONS`）。
-- 接続ユーザーは表のスキーマを所有しているか、`ALTER ANY TABLE`（作成）、`CREATE ANY TABLE`（切り離し）、`DROP ANY TABLE`（削除）の権限が必要です。
+- 接続ユーザーは表のスキーマを所有しているか、`ALTER ANY TABLE`（作成）、`CREATE ANY TABLE` および `LOCK ANY TABLE` または対象表への `READ` 以外のオブジェクト権限（切り離し）、`DROP ANY TABLE`（削除）の権限が必要です。
 
 ## SAP HANA {#sap-hana}
 

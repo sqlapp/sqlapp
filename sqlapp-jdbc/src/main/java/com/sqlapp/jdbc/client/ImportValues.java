@@ -42,13 +42,15 @@ import java.util.regex.Pattern;
 
 import com.sqlapp.data.converter.Converters;
 import com.sqlapp.data.db.datatype.DataType;
+import com.sqlapp.data.db.datatype.PrecisionProperties;
+import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Row;
 
 /**
  * Normalizes the text of one column and converts it strictly: the shared
- * converters also accept texts such as {@code now} for a date or any number for a
- * boolean, which would hide mistakes in a file.
+ * converters also accept texts such as {@code now} for a date or any number for
+ * a boolean, which would hide mistakes in a file.
  */
 final class ImportValues {
 
@@ -69,16 +71,28 @@ final class ImportValues {
 
 	private static final Pattern NUMBER = Pattern.compile("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)([eE][+-]?\\d{1,4})?");
 
-	private static final Map<String, Boolean> BOOLEANS = Map.of("true", true, "false", false, "1", true, "0", false, "t",
-			true, "f", false, "yes", true, "no", false, "y", true, "n", false);
+	private static final Map<String, Boolean> BOOLEANS = Map.of("true", true, "false", false, "1", true, "0", false,
+			"t", true, "f", false, "yes", true, "no", false, "y", true, "n", false);
 
 	private final Column column;
 	private final FileImport.ColumnRule rule;
 	private final DateTimeFormatter dateFormat;
 	private final DecimalFormat numberFormat;
 	private final boolean emptyStringIsNull;
+	/** Fraction digits that the column can have, or null when unknown. */
+	private final Integer fractionDigits;
+
+	ImportValues(final Column column, final FileImport.ColumnRule rule, final Dialect dialect) {
+		this(column, rule, dialect.getDefaultExpressionSupport().emptyStringIsNull(), fractionDigits(column, dialect));
+	}
 
 	ImportValues(final Column column, final FileImport.ColumnRule rule, final boolean emptyStringIsNull) {
+		this(column, rule, emptyStringIsNull, column.getScale());
+	}
+
+	private ImportValues(final Column column, final FileImport.ColumnRule rule, final boolean emptyStringIsNull,
+			final Integer fractionDigits) {
+		this.fractionDigits = fractionDigits;
 		this.column = column;
 		this.rule = rule;
 		this.emptyStringIsNull = emptyStringIsNull;
@@ -95,6 +109,19 @@ final class ImportValues {
 		if (numberFormat != null && (dataType == null || !dataType.isNumeric() || dataType.isBoolean())) {
 			throw new IllegalArgumentException("numberFormat needs a numeric column: " + column.getName());
 		}
+	}
+
+	/** The database can have fewer digits than the Schema declares, as Informix. */
+	private static Integer fractionDigits(final Column column, final Dialect dialect) {
+		final Integer scale = column.getScale();
+		if (column.getDataType() == null || !column.getDataType().isDateTime()
+				|| !(dialect.getDbDataTypes()
+						.getDbType(column.getDataType()) instanceof final PrecisionProperties<?> type)
+				|| type.getMaxPrecision() == null) {
+			return scale;
+		}
+		final int max = type.getMaxPrecision().intValue();
+		return scale == null ? max : Math.min(scale, max);
 	}
 
 	static DecimalFormat numberFormat(final String pattern) {
@@ -154,8 +181,8 @@ final class ImportValues {
 			if (row.get(column.getName()) == null) {
 				throw invalid();
 			}
-			if ((converted instanceof LocalDateTime || converted instanceof LocalTime) && !converted.equals(
-					Converters.getDefault().convertObject(row.get(column.getName()), converted.getClass()))) {
+			if ((converted instanceof LocalDateTime || converted instanceof LocalTime) && !converted
+					.equals(Converters.getDefault().convertObject(row.get(column.getName()), converted.getClass()))) {
 				throw new InvalidException(ImportError.Code.OUT_OF_RANGE,
 						"The time cannot be kept exactly as " + typeName());
 			}
@@ -168,6 +195,20 @@ final class ImportValues {
 		final DataType type = column.getDataType();
 		if (type == null || column.getArrayDimension() > 0) {
 			return text;
+		}
+		if (type.isBinary()) {
+			try {
+				final byte[] bytes = java.util.Base64.getDecoder().decode(text);
+				if (!java.util.Base64.getEncoder().encodeToString(bytes).equals(text)) {
+					throw invalid();
+				}
+				if (column.getLength() != null && column.getLength() > 0 && bytes.length > column.getLength()) {
+					throw outOfRange();
+				}
+				return bytes;
+			} catch (final IllegalArgumentException e) {
+				throw invalid();
+			}
 		}
 		if (type.isBoolean()) {
 			final Boolean value = BOOLEANS.get(text.toLowerCase(Locale.ROOT));
@@ -263,7 +304,7 @@ final class ImportValues {
 
 	/** Refuses fraction digits that the column would round away. */
 	private <T extends TemporalAccessor> T checkFraction(final T value) throws InvalidException {
-		final Integer scale = column.getScale();
+		final Integer scale = fractionDigits;
 		if (scale != null && scale >= 0 && scale < 9 && value.isSupported(ChronoField.NANO_OF_SECOND)
 				&& value.get(ChronoField.NANO_OF_SECOND) % Math.round(Math.pow(10, 9 - scale)) != 0) {
 			throw new InvalidException(ImportError.Code.OUT_OF_RANGE,
@@ -277,8 +318,8 @@ final class ImportValues {
 		return time == null ? LocalDate.from(value).atStartOfDay() : LocalDateTime.of(LocalDate.from(value), time);
 	}
 
-	private <T extends TemporalAccessor> T parse(final String text, final DateTimeFormatter iso, final TemporalQuery<T> query)
-			throws InvalidException {
+	private <T extends TemporalAccessor> T parse(final String text, final DateTimeFormatter iso,
+			final TemporalQuery<T> query) throws InvalidException {
 		try {
 			if (dateFormat != null) {
 				return checkFraction(dateFormat.parse(text, query));
@@ -293,17 +334,17 @@ final class ImportValues {
 	}
 
 	private InvalidException invalid() {
-		return new InvalidException(ImportError.Code.INVALID_VALUE, "Not a value of " + typeName()
-				+ (dateFormat != null ? " in the format " + rule.dateFormat
+		return new InvalidException(ImportError.Code.INVALID_VALUE,
+				"Not a value of " + typeName() + (dateFormat != null ? " in the format " + rule.dateFormat
 						: numberFormat != null ? " in the format " + rule.numberFormat : ""));
 	}
 
 	private InvalidException outOfRange() {
 		final DataType type = column.getDataType();
 		final boolean decimal = type.getDefaultClass() == BigDecimal.class && column.getLength() != null;
-		return new InvalidException(ImportError.Code.OUT_OF_RANGE, "Does not fit " + typeName() + (decimal
-				? "(" + column.getLength() + "," + (column.getScale() == null ? 0 : column.getScale()) + ")"
-				: ""));
+		return new InvalidException(ImportError.Code.OUT_OF_RANGE, "Does not fit " + typeName()
+				+ (decimal ? "(" + column.getLength() + "," + (column.getScale() == null ? 0 : column.getScale()) + ")"
+						: ""));
 	}
 
 	private String typeName() {

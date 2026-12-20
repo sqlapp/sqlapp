@@ -169,8 +169,7 @@ class VerticaPartitionMaintenanceDockerTest {
 			ZonedDateTime currentMonth = nowUtc.withDayOfMonth(1);
 			ZonedDateTime nextMonth = nowUtc.plusMonths(1).withDayOfMonth(1);
 			DateTimeFormatter tsFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-			String expectedDropKey = oldMonth1.withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0)
-					.format(tsFmt);
+			String expectedDropKey = oldMonth1.withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0).format(tsFmt);
 
 			st.execute("INSERT INTO " + schema + ".events VALUES (1, '" + oldMonth1.format(tsFmt) + "')");
 			st.execute("INSERT INTO " + schema + ".events VALUES (2, '" + oldMonth2.format(tsFmt) + "')");
@@ -198,7 +197,8 @@ class VerticaPartitionMaintenanceDockerTest {
 					new PartitionPlanTargets(support.identify(conn), Map.of(policy.id(), parent), Map.of()));
 			PartitionApprovedPlan approved = ApprovedPlanFile.read(planJson);
 
-			// Active-period INSERT between plan and apply must NOT invalidate the approved plan
+			// Active-period INSERT between plan and apply must NOT invalidate the approved
+			// plan
 			st.execute("INSERT INTO " + schema + ".events VALUES (4, '" + nextMonth.format(tsFmt) + "')");
 
 			PartitionApplyResult applied = new PartitionApplier(Clock.systemUTC()).apply(conn, this::open, dialect,
@@ -208,7 +208,8 @@ class VerticaPartitionMaintenanceDockerTest {
 			assertEquals(PartitionExpiryResult.Status.APPLIED, applied.results().getFirst().expiry().status());
 			assertEquals(3L, countRows(conn, schema + ".events"));
 
-			// Late-arriving INSERT into the dropped period recreates the partition; next run drops it
+			// Late-arriving INSERT into the dropped period recreates the partition; next
+			// run drops it
 			st.execute("INSERT INTO " + schema + ".events VALUES (5, '" + oldMonth1.format(tsFmt) + "')");
 			assertEquals(4L, countRows(conn, schema + ".events"));
 
@@ -293,7 +294,8 @@ class VerticaPartitionMaintenanceDockerTest {
 			ZonedDateTime nowUtc = ZonedDateTime.now(ZoneId.of("UTC"));
 			ZonedDateTime oldMonth = nowUtc.minusMonths(4).withDayOfMonth(10);
 			DateTimeFormatter tsFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-			// 4 separate inserts -> 4 ROS containers so mergeout produces a strictly newer ros_id
+			// 4 separate inserts -> 4 ROS containers so mergeout produces a strictly newer
+			// ros_id
 			for (int i = 1; i <= 4; i++) {
 				st.execute("INSERT INTO " + schema + ".events VALUES (" + i + ", '" + oldMonth.format(tsFmt) + "')");
 			}
@@ -304,7 +306,8 @@ class VerticaPartitionMaintenanceDockerTest {
 
 			Dialect disconnectBeforeDropWithMergeout = dialectWithCustomSupport(
 					(base, c, p, action, expiry, lockTimeout, statementTimeout, executed) -> {
-						// Simulate disconnect BEFORE DROP runs, while mergeout consolidates ROS containers
+						// Simulate disconnect BEFORE DROP runs, while mergeout consolidates ROS
+						// containers
 						try (Connection tmConn = open(); Statement tmSt = tmConn.createStatement()) {
 							tmSt.execute("SELECT DO_TM_TASK('mergeout', '" + schema + ".events')");
 						}
@@ -404,7 +407,8 @@ class VerticaPartitionMaintenanceDockerTest {
 				assertEquals("77|SESSION", readLockTimeout(adminConn));
 			}
 
-			// Case B: User with 10-minute RUNTIMECAP ceiling, session set to 7 minutes & LockTimeout 77s,
+			// Case B: User with 10-minute RUNTIMECAP ceiling, session set to 7 minutes &
+			// LockTimeout 77s,
 			// and statementTimeout (20 minutes) exceeding user ceiling
 			try (Connection userConn = open("pm_capped_user", "cap_pass_123");
 					Statement ust = userConn.createStatement()) {
@@ -440,8 +444,8 @@ class VerticaPartitionMaintenanceDockerTest {
 			DateTimeFormatter tsFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 			st.execute("INSERT INTO " + schema + ".events VALUES (1, '"
 					+ nowUtc.minusMonths(4).withDayOfMonth(5).format(tsFmt) + "')");
-			st.execute("INSERT INTO " + schema + ".events VALUES (2, '"
-					+ nowUtc.withDayOfMonth(1).format(tsFmt) + "')");
+			st.execute(
+					"INSERT INTO " + schema + ".events VALUES (2, '" + nowUtc.withDayOfMonth(1).format(tsFmt) + "')");
 
 			Dialect dialect = DialectResolver.getInstance().getDialect(admin);
 			VerticaPartitionApplySupport support = new VerticaPartitionApplySupport();
@@ -520,8 +524,8 @@ class VerticaPartitionMaintenanceDockerTest {
 					new Case("t_year_fn", "ts TIMESTAMP NOT NULL", "YEAR(ts)", PartitionInterval.YEAR, 1,
 							nowUtc.minusYears(3).withMonth(3).format(tsFmt), nowUtc.format(tsFmt)),
 					// DATE column with EXTRACT and YEAR()/MONTH()
-					new Case("t_date_extract_ym", "d DATE NOT NULL",
-							"EXTRACT(YEAR FROM d)*100 + EXTRACT(MONTH FROM d)", PartitionInterval.MONTH, 2,
+					new Case("t_date_extract_ym", "d DATE NOT NULL", "EXTRACT(YEAR FROM d)*100 + EXTRACT(MONTH FROM d)",
+							PartitionInterval.MONTH, 2,
 							LocalDate.now(ZoneId.of("UTC")).minusMonths(4).withDayOfMonth(5).format(dFmt),
 							LocalDate.now(ZoneId.of("UTC")).format(dFmt)),
 					new Case("t_date_extract_y", "d DATE NOT NULL", "EXTRACT(YEAR FROM d)", PartitionInterval.YEAR, 1,
@@ -592,9 +596,8 @@ class VerticaPartitionMaintenanceDockerTest {
 
 			Dialect dialect = DialectResolver.getInstance().getDialect(conn);
 			// 1. MOVE with quoted schema/table containing uppercase, dots, and quotes
-			PartitionPolicy movePolicy = new PartitionPolicy("v-quoted-move", schema, srcTable,
-					PartitionInterval.MONTH, ZoneId.of("UTC"), null, 2, null,
-					PartitionExpiry.move("\"My.PmSchema\".\"My.Dst\"\"Q\"", 1));
+			PartitionPolicy movePolicy = new PartitionPolicy("v-quoted-move", schema, srcTable, PartitionInterval.MONTH,
+					ZoneId.of("UTC"), null, 2, null, PartitionExpiry.move("\"My.PmSchema\".\"My.Dst\"\"Q\"", 1));
 			PartitionApplyResult moveRes = new PartitionApplier(Clock.systemUTC()).apply(conn, this::open, dialect,
 					List.of(movePolicy), applyOptions(null, Set.of(PartitionExpiry.Action.MOVE)),
 					(c, p) -> PartitionCatalogReader.read(c, dialect, p), new FileRunRecorder(runsDir));
@@ -603,8 +606,8 @@ class VerticaPartitionMaintenanceDockerTest {
 			assertEquals(1L, countRows(conn, qDst));
 
 			// 2. DROP_PARTITION on the remaining expired partition
-			PartitionPolicy dropPolicy = new PartitionPolicy("v-quoted-drop", schema, srcTable,
-					PartitionInterval.MONTH, ZoneId.of("UTC"), null, 2, null, PartitionExpiry.dropPartition(1));
+			PartitionPolicy dropPolicy = new PartitionPolicy("v-quoted-drop", schema, srcTable, PartitionInterval.MONTH,
+					ZoneId.of("UTC"), null, 2, null, PartitionExpiry.dropPartition(1));
 			PartitionApplyResult dropRes = new PartitionApplier(Clock.systemUTC()).apply(conn, this::open, dialect,
 					List.of(dropPolicy), applyOptions(null, Set.of(PartitionExpiry.Action.DROP_PARTITION)),
 					(c, p) -> PartitionCatalogReader.read(c, dialect, p), new FileRunRecorder(runsDir));
@@ -654,7 +657,8 @@ class VerticaPartitionMaintenanceDockerTest {
 						support.checkExpiryPermissions(userConn, parent, dropPolicy, schema).result());
 			}
 
-			// 3. Add schema USAGE via nested role -> DROP_PARTITION GRANTED, MOVE still DENIED
+			// 3. Add schema USAGE via nested role -> DROP_PARTITION GRANTED, MOVE still
+			// DENIED
 			st.execute("GRANT USAGE ON SCHEMA " + schema + " TO pm_inner");
 			try (Connection userConn = open("pm_user", "pm_pass_123")) {
 				assertEquals(PartitionApplySupport.PermissionCheck.Result.GRANTED,
@@ -687,15 +691,16 @@ class VerticaPartitionMaintenanceDockerTest {
 
 			ZonedDateTime nowUtc = ZonedDateTime.now(ZoneId.of("UTC"));
 			DateTimeFormatter tsFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-			st.execute("INSERT INTO " + schema + ".src VALUES (1, '" + nowUtc.minusMonths(4).withDayOfMonth(5).format(tsFmt)
-					+ "')");
+			st.execute("INSERT INTO " + schema + ".src VALUES (1, '"
+					+ nowUtc.minusMonths(4).withDayOfMonth(5).format(tsFmt) + "')");
 			st.execute("INSERT INTO " + schema + ".src VALUES (2, '" + nowUtc.withDayOfMonth(1).format(tsFmt) + "')");
 
-			// Hold an uncommitted INSERT on blocker to take an I-lock that blocks MOVE's O-lock
+			// Hold an uncommitted INSERT on blocker to take an I-lock that blocks MOVE's
+			// O-lock
 			blocker.setAutoCommit(false);
 			try (Statement bst = blocker.createStatement()) {
-				bst.execute("INSERT INTO " + schema + ".src VALUES (99, '" + nowUtc.withDayOfMonth(2).format(tsFmt)
-						+ "')");
+				bst.execute(
+						"INSERT INTO " + schema + ".src VALUES (99, '" + nowUtc.withDayOfMonth(2).format(tsFmt) + "')");
 			}
 			try {
 				Dialect dialect = DialectResolver.getInstance().getDialect(conn);
@@ -724,7 +729,8 @@ class VerticaPartitionMaintenanceDockerTest {
 			st.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
 			st.execute("CREATE SCHEMA " + schema);
 
-			// 1. Table altered with PARTITION BY without REORGANIZE -> empty partition_key -> UNREADABLE_BOUND
+			// 1. Table altered with PARTITION BY without REORGANIZE -> empty partition_key
+			// -> UNREADABLE_BOUND
 			st.execute("CREATE TABLE " + schema + ".unreorg (id INT NOT NULL, ts TIMESTAMP NOT NULL)");
 			st.execute("INSERT INTO " + schema + ".unreorg VALUES (1, '2024-01-15 00:00:00')");
 			st.execute("ALTER TABLE " + schema + ".unreorg PARTITION BY date_trunc('month', ts)");
@@ -732,8 +738,8 @@ class VerticaPartitionMaintenanceDockerTest {
 			Dialect dialect = DialectResolver.getInstance().getDialect(conn);
 			PartitionInspector inspector = dialect.createPartitionInspector();
 			PartitionApplySupport support = dialect.createPartitionApplySupport();
-			PartitionPolicy unreorgPolicy = new PartitionPolicy("v-unreorg", schema, "unreorg",
-					PartitionInterval.MONTH, ZoneId.of("UTC"), null, 2, null, PartitionExpiry.dropPartition(1));
+			PartitionPolicy unreorgPolicy = new PartitionPolicy("v-unreorg", schema, "unreorg", PartitionInterval.MONTH,
+					ZoneId.of("UTC"), null, 2, null, PartitionExpiry.dropPartition(1));
 			Catalog cat1 = PartitionCatalogReader.read(conn, dialect, List.of(unreorgPolicy));
 			PartitionMaintenanceResult res1 = PartitionMaintenance.plan(cat1, List.of(unreorgPolicy),
 					new PartitionPlanOptions(dialect, inspector.observe(conn), Instant.now(), null,
@@ -746,8 +752,7 @@ class VerticaPartitionMaintenanceDockerTest {
 
 			// 2. Hierarchical GROUP BY partitioning -> UNSUPPORTED_KEY
 			st.execute("CREATE TABLE " + schema + ".grouped (id INT NOT NULL, ts TIMESTAMP NOT NULL)"
-					+ " PARTITION BY date_trunc('day', ts)"
-					+ " GROUP BY date_trunc('month', date_trunc('day', ts))");
+					+ " PARTITION BY date_trunc('day', ts)" + " GROUP BY date_trunc('month', date_trunc('day', ts))");
 			PartitionPolicy groupedPolicy = new PartitionPolicy("v-grouped", schema, "grouped", PartitionInterval.DAY,
 					ZoneId.of("UTC"), null, 5, null, PartitionExpiry.dropPartition(1));
 			Catalog cat2 = PartitionCatalogReader.read(conn, dialect, List.of(groupedPolicy));
@@ -771,7 +776,8 @@ class VerticaPartitionMaintenanceDockerTest {
 			st.execute("CREATE SCHEMA " + schema);
 			st.execute("CREATE TABLE " + schema + ".src (id INT NOT NULL, ts TIMESTAMP NOT NULL)"
 					+ " PARTITION BY date_trunc('month', ts)");
-			// Add a second projection to verify row counting does not double-count across projections
+			// Add a second projection to verify row counting does not double-count across
+			// projections
 			st.execute("CREATE PROJECTION " + schema + ".src_p2 AS SELECT id, ts FROM " + schema + ".src ORDER BY ts");
 			st.execute("CREATE TABLE " + schema + ".dst (id INT NOT NULL, ts TIMESTAMP NOT NULL)"
 					+ " PARTITION BY date_trunc('month', ts)");
@@ -783,7 +789,8 @@ class VerticaPartitionMaintenanceDockerTest {
 			ZonedDateTime curMonth = nowUtc.withDayOfMonth(1);
 			DateTimeFormatter tsFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-			// Insert 3 rows in oldMonth1, delete 1 -> 2 live rows (ros_row_count=3, deleted_row_count=1)
+			// Insert 3 rows in oldMonth1, delete 1 -> 2 live rows (ros_row_count=3,
+			// deleted_row_count=1)
 			st.execute("INSERT INTO " + schema + ".src VALUES (1, '" + oldMonth1.format(tsFmt) + "')");
 			st.execute("INSERT INTO " + schema + ".src VALUES (2, '" + oldMonth1.format(tsFmt) + "')");
 			st.execute("INSERT INTO " + schema + ".src VALUES (3, '" + oldMonth1.format(tsFmt) + "')");
@@ -816,7 +823,8 @@ class VerticaPartitionMaintenanceDockerTest {
 			}
 			assertEquals(2L, countRows(conn, schema + ".dst"));
 
-			// Case B: Simulated disconnect where third-party DROPPED source without moving to target -> NEEDS_REVIEW
+			// Case B: Simulated disconnect where third-party DROPPED source without moving
+			// to target -> NEEDS_REVIEW
 			String key2 = oldMonth2.withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0).format(tsFmt);
 			Dialect thirdPartyDropThenDisconnect = dialectWithCustomSupport(
 					(base, c, p, action, expiry, lockTimeout, statementTimeout, executed) -> {
@@ -840,9 +848,9 @@ class VerticaPartitionMaintenanceDockerTest {
 		}
 	}
 
-
 	private static long countRows(Connection conn, String tableRef) throws SQLException {
-		try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM " + tableRef)) {
+		try (Statement st = conn.createStatement();
+				ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM " + tableRef)) {
 			rs.next();
 			return rs.getLong(1);
 		}

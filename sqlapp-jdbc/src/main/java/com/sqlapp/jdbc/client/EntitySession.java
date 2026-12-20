@@ -524,17 +524,18 @@ public final class EntitySession {
 	}
 
 	/**
-	 * Writes new versions, generated keys and propagated foreign keys of executed rows back to
-	 * mutable entities and records them for the result. Called by the tree executor
-	 * after each root batch.
+	 * Writes new versions, generated keys and propagated foreign keys of executed
+	 * rows back to mutable entities and records them for the result. Called by the
+	 * tree executor after each root batch.
 	 */
 	void writeBack() {
 		for (final Node node : pendingVersions) {
 			try {
 				node.binding.version().set(node.entity, nextVersion(node));
 			} catch (final RuntimeException e) {
-				throw new SessionFailure(WriteException.Reason.GENERATED_VALUES, "Cannot set the new version of "
-						+ node.binding.type().getSimpleName() + ": " + e.getMessage(), e);
+				throw new SessionFailure(WriteException.Reason.GENERATED_VALUES,
+						"Cannot set the new version of " + node.binding.type().getSimpleName() + ": " + e.getMessage(),
+						e);
 			}
 		}
 		pendingVersions.clear();
@@ -736,12 +737,10 @@ public final class EntitySession {
 				final Object converted = original == null ? null
 						: client.converters().convertObject(original, EntityBinding.boxed(property.javaType()));
 				if (!Objects.equals(converted, value)) {
-					throw invalid(
-							node.binding.type().getSimpleName() + "." + property.name() + " changed from " + converted
-									+ " to " + value + "; "
-									+ (property.key() ? "primary-key"
-											: property.version() ? "version" : "parent relationship")
-									+ " columns cannot be updated through the session");
+					throw invalid(node.binding.type().getSimpleName() + "." + property.name() + " changed from "
+							+ converted + " to " + value + "; "
+							+ (property.key() ? "primary-key" : property.version() ? "version" : "parent relationship")
+							+ " columns cannot be updated through the session");
 				}
 				continue;
 			}

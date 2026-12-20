@@ -214,8 +214,8 @@ class IdentityInsertTest {
 	@Test
 	void anUnrestoredSettingDiscardsTheConnectionOfATransaction() {
 		failing = OFF::equals;
-		assertThrows(WriteException.class, () -> client(true).useTransaction(
-				tx -> assertThrows(WriteException.class, () -> tx.insert(employee(5L), PRESERVE))));
+		assertThrows(WriteException.class, () -> client(true)
+				.useTransaction(tx -> assertThrows(WriteException.class, () -> tx.insert(employee(5L), PRESERVE))));
 		assertEquals(List.of(ON, "INSERT explicit", OFF, "rollback", "abort", "release"), events);
 	}
 

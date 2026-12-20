@@ -118,7 +118,8 @@ final class EvaluatedSql implements AutoCloseable {
 	}
 
 	private static EvaluatedSql evaluate(final SqlNode node, final Map<String, Object> values,
-			final Map<String, SqlCall.Output> outputs, final List<Closeable> supplied, final String sourceIdentity, final Dialect dialect) {
+			final Map<String, SqlCall.Output> outputs, final List<Closeable> supplied, final String sourceIdentity,
+			final Dialect dialect) {
 		final TrackingParametersContext context = new TrackingParametersContext();
 		context.putAll(values);
 		final SqlParameterCollection parameters;
@@ -162,8 +163,10 @@ final class EvaluatedSql implements AutoCloseable {
 						(Throwable) null);
 			}
 			if (bind.getDataType() == null && (output == null || output.cursor() == null)) {
-				throw new SqlTemplateException("Output parameter '" + bind.getName() + "' has no type; declare it with"
-						+ " outParam(name, type) or with ;type=... in the template", sourceIdentity, (Throwable) null);
+				throw new SqlTemplateException(
+						"Output parameter '" + bind.getName() + "' has no type; declare it with"
+								+ " outParam(name, type) or with ;type=... in the template",
+						sourceIdentity, (Throwable) null);
 			}
 			if (bind.getDirection() == ParameterDirection.Output) {
 				withoutInput.add(bind.getName());

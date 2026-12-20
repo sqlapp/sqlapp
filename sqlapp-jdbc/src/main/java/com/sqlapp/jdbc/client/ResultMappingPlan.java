@@ -129,8 +129,9 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 			}
 			final ResultTypeMetadata.Property other = stated.putIfAbsent(index, property);
 			if (other != null) {
-				throw new ResultMappingException("Properties '" + other.name() + "' and '" + property.name() + "' of "
-						+ metadata.type().getName() + " are both mapped to column '" + labels.get(index) + "'",
+				throw new ResultMappingException(
+						"Properties '" + other.name() + "' and '" + property.name() + "' of "
+								+ metadata.type().getName() + " are both mapped to column '" + labels.get(index) + "'",
 						sourceIdentity, null);
 			}
 			if (!excludedProperties.contains(property.name())) {
@@ -360,9 +361,8 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 		} catch (final ResultMappingException e) {
 			throw e;
 		} catch (final RuntimeException e) {
-			throw new ResultMappingException("Cannot convert " + source + " value of type "
-					+ value.getClass().getName() + " to " + target.getName() + ": " + e.getMessage(), sourceIdentity,
-					e);
+			throw new ResultMappingException("Cannot convert " + source + " value of type " + value.getClass().getName()
+					+ " to " + target.getName() + ": " + e.getMessage(), sourceIdentity, e);
 		}
 	}
 

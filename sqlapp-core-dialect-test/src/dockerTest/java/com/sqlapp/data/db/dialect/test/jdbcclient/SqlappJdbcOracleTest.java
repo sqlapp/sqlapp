@@ -35,8 +35,7 @@ class SqlappJdbcOracleTest extends FileImportServerTest {
 				END;""", "CREATE FUNCTION jc_plus(n IN NUMBER) RETURN NUMBER AS BEGIN RETURN n + 1; END;");
 		final SqlCallResult out = client.call("{call jc_out(/*a*/0, /*b*/0, /*c*/'', /*d*/'', /*e*/'', /*f*/0)}")
 				.param("a", 21).outParam("b", DataType.INT).inOutParam("c", "x", DataType.VARCHAR)
-				.outParam("d", DataType.TIMESTAMP).outParam("e", DataType.CLOB).outCursor("f", Integer.class)
-				.execute();
+				.outParam("d", DataType.TIMESTAMP).outParam("e", DataType.CLOB).outCursor("f", Integer.class).execute();
 		assertEquals(42, out.get("b", Integer.class));
 		assertEquals("x!", out.get("c", String.class));
 		assertEquals(LocalDateTime.of(2026, 1, 2, 3, 4, 5), out.get("d", LocalDateTime.class));
@@ -76,7 +75,10 @@ class SqlappJdbcOracleTest extends FileImportServerTest {
 		assertEquals(0L, client.sql("SELECT COUNT(*) FROM " + quoted("JC_STAGING")).query(Long.class).single());
 	}
 
-	/** Names that reach rows of the target would lose them when the staging is emptied. */
+	/**
+	 * Names that reach rows of the target would lose them when the staging is
+	 * emptied.
+	 */
 	@Test
 	void importRefusesAStagingTableThatCanShareRowsWithTheTarget() throws Exception {
 		importing(client, "code,name\nFY1,a\n").matchKey("code").merge();

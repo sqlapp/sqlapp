@@ -45,7 +45,10 @@ class SqlappJdbcPostgresTest extends FileImportServerTest {
 				.execute().cursor("rows", Integer.class));
 	}
 
-	/** By default the driver turns an escaped call into SELECT, which a procedure refuses. */
+	/**
+	 * By default the driver turns an escaped call into SELECT, which a procedure
+	 * refuses.
+	 */
 	@Test
 	void callsAProcedureWithTheDriverSetting() throws Exception {
 		ddl("CREATE PROCEDURE jc_proc(IN a int, INOUT b int) LANGUAGE plpgsql AS $$ BEGIN b := a * 2; END $$");
@@ -54,8 +57,8 @@ class SqlappJdbcPostgresTest extends FileImportServerTest {
 				() -> client.call(call).param("a", 21).inOutParam("b", 0, DataType.INT).execute());
 		final String url = dataSource.getJdbcUrl();
 		try (Connection connection = DriverManager.getConnection(
-				url + (url.contains("?") ? "&" : "?") + "escapeSyntaxCallMode=callIfNoReturn",
-				dataSource.getUsername(), dataSource.getPassword())) {
+				url + (url.contains("?") ? "&" : "?") + "escapeSyntaxCallMode=callIfNoReturn", dataSource.getUsername(),
+				dataSource.getPassword())) {
 			connection.setAutoCommit(false);
 			assertEquals(42, SqlappJdbcClient.builder(connection).build().call(call).param("a", 21)
 					.inOutParam("b", 0, DataType.INT).execute().get("b", Integer.class));
@@ -92,7 +95,10 @@ class SqlappJdbcPostgresTest extends FileImportServerTest {
 		assertEquals(0L, client.sql("SELECT COUNT(*) FROM " + quoted("JC_STAGING")).query(Long.class).single());
 	}
 
-	/** Names that reach rows of the target would lose them when the staging is emptied. */
+	/**
+	 * Names that reach rows of the target would lose them when the staging is
+	 * emptied.
+	 */
 	@Test
 	void importRefusesAStagingTableThatCanShareRowsWithTheTarget() throws Exception {
 		importing(client, "code,name\nFY1,a\n").matchKey("code").merge();

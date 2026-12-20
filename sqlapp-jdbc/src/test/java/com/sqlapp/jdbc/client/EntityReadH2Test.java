@@ -131,12 +131,13 @@ class EntityReadH2Test {
 		log.getColumns().add(new com.sqlapp.data.schemas.Column("message")
 				.setDataType(com.sqlapp.data.db.datatype.DataType.VARCHAR).setLength(20));
 		tables.add(log);
-		jdbc = SqlappJdbcClient.builder(database).schema(catalog)
-				.register(Employee.class, EmployeeRecord.class, EmployeeName.class, OrderLine.class, Person.class,
-						Task.class, FinalName.class, PrimitiveDept.class, Log.class)
+		jdbc = SqlappJdbcClient
+				.builder(database).schema(catalog).register(Employee.class, EmployeeRecord.class, EmployeeName.class,
+						OrderLine.class, Person.class, Task.class, FinalName.class, PrimitiveDept.class, Log.class)
 				.build();
 		WriteFixture.create(database, jdbc.dialect(), catalog);
-		jdbc.batchInsert(List.of(new Employee(null, "E1", "Alice", 10, null), new Employee(null, "E2", "Bob", null, "x")));
+		jdbc.batchInsert(
+				List.of(new Employee(null, "E1", "Alice", 10, null), new Employee(null, "E2", "Bob", null, "x")));
 		jdbc.batchInsert(List.of(new OrderLine(1, 1, "pen", 2), new OrderLine(1, 2, "ink", null)));
 		database.preparedSql.clear();
 	}
@@ -273,9 +274,8 @@ class EntityReadH2Test {
 
 	@Test
 	void queryUsesAProgrammaticMapping() {
-		final SqlappJdbcClient client = SqlappJdbcClient.builder(database).schema(WriteFixture.catalog())
-				.register(EntityMapping.of(PlainPerson.class).table("employee").column("title", "name")
-						.exclude("display"))
+		final SqlappJdbcClient client = SqlappJdbcClient.builder(database).schema(WriteFixture.catalog()).register(
+				EntityMapping.of(PlainPerson.class).table("employee").column("title", "name").exclude("display"))
 				.build();
 		final PlainPerson person = client.sql("SELECT * FROM \"employee\" WHERE \"code\" = 'E1'")
 				.query(PlainPerson.class).single();
@@ -310,8 +310,8 @@ class EntityReadH2Test {
 
 	@Test
 	void queryAcceptsAnAliasWithThePropertyName() {
-		assertEquals("Alice", employees("e.\"id\", e.\"name\" AS \"full_name\"").query(PersonView.class).list()
-				.get(0).fullName());
+		assertEquals("Alice",
+				employees("e.\"id\", e.\"name\" AS \"full_name\"").query(PersonView.class).list().get(0).fullName());
 		assertEquals("Alice", employees("e.\"id\", e.\"name\" AS \"label\"").mapColumn("label", "fullName")
 				.query(PersonView.class).list().get(0).fullName());
 	}
@@ -326,10 +326,11 @@ class EntityReadH2Test {
 		assertTrue(assertThrows(ResultMappingException.class,
 				() -> employees("e.*, 'x' AS \"full_name\"").query(PersonView.class).list()).getMessage()
 				.contains("both map to property 'fullName'"));
-		assertTrue(assertThrows(ResultMappingException.class,
-				() -> employees("e.*").query(SameColumn.class).list()).getMessage().contains("both mapped to column"));
-		assertTrue(assertThrows(ResultMappingException.class,
-				() -> employees("e.\"id\"").query(PersonView.class).list()).getMessage().contains("[fullName]"));
+		assertTrue(assertThrows(ResultMappingException.class, () -> employees("e.*").query(SameColumn.class).list())
+				.getMessage().contains("both mapped to column"));
+		assertTrue(
+				assertThrows(ResultMappingException.class, () -> employees("e.\"id\"").query(PersonView.class).list())
+						.getMessage().contains("[fullName]"));
 	}
 
 	@Test

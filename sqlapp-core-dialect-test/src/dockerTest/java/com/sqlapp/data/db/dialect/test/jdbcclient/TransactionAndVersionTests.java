@@ -42,10 +42,9 @@ import com.sqlapp.jdbc.client.WriteOptions;
 
 /**
  * SQL updates, transactions over several calls, optimistic locking and reads by
- * primary key. Every
- * test uses its own range of ids in tables created on first use. The data
- * source may have a single connection, so a callback uses only the client it
- * receives.
+ * primary key. Every test uses its own range of ids in tables created on first
+ * use. The data source may have a single connection, so a callback uses only
+ * the client it receives.
  */
 interface TransactionAndVersionTests {
 

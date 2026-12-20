@@ -22,9 +22,10 @@ package com.sqlapp.jdbc.client;
 import java.sql.Connection;
 
 /**
- * The connection of one {@link SqlappJdbcClient#inTransaction} callback, seen by
- * the callback's client as a borrowed connection. It records a failed write, so
- * that the transaction is not committed when the callback catches the failure.
+ * The connection of one {@link SqlappJdbcClient#inTransaction} callback, seen
+ * by the callback's client as a borrowed connection. It records a failed write,
+ * so that the transaction is not committed when the callback catches the
+ * failure.
  */
 final class TransactionScope implements ConnectionProvider, ConnectionProvider.ConnectionLease {
 

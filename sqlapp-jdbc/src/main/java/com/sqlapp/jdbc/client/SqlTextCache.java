@@ -44,8 +44,8 @@ final class SqlTextCache {
 	}
 
 	/**
-	 * Returns the cached node or parses it. Parsing runs outside the lock, so that a
-	 * slow parse does not block other statements; threads racing for the same new
+	 * Returns the cached node or parses it. Parsing runs outside the lock, so that
+	 * a slow parse does not block other statements; threads racing for the same new
 	 * text may parse it more than once. A failed parse is not cached.
 	 */
 	SqlNode get(final String text, final Dialect dialect, final Supplier<SqlNode> parser) {

@@ -58,13 +58,12 @@ class DelimitedReaderTest {
 		assertEquals(
 				List.of(line(1, "a", null, ""), line(2, "x \"y\"", " z ", "1,\r\n2"), line(4, "#", "q\"r", null),
 						line(5, (Object) null), line(6, "last")),
-				read(ImportFormat.CSV,
-						"a,,\"\"\r\n\"x \"\"y\"\"\", z ,\"1,\r\n2\"\n#,q\"r,\r\n\r\nlast"));
+				read(ImportFormat.CSV, "a,,\"\"\r\n\"x \"\"y\"\"\", z ,\"1,\r\n2\"\n#,q\"r,\r\n\r\nlast"));
 	}
 
 	private void malformed(final long line, final ImportFormat format, final String text) {
-		assertEquals(line,
-				assertThrows(ImportReader.MalformedException.class, () -> read(format, text), text).line(), text);
+		assertEquals(line, assertThrows(ImportReader.MalformedException.class, () -> read(format, text), text).line(),
+				text);
 	}
 
 	@Test
@@ -77,7 +76,9 @@ class DelimitedReaderTest {
 		malformed(1, ImportFormat.CSV, "\"a\",\"b\"\r\"1\",\"2\"\r");
 	}
 
-	/** A known limit: the text after the missing quote happens to end with a quote. */
+	/**
+	 * A known limit: the text after the missing quote happens to end with a quote.
+	 */
 	@Test
 	void anUnclosedQuoteBeforeAFinalQuoteIsNotSeen() throws Exception {
 		assertEquals(List.of(line(1, "a", "b")), read(ImportFormat.CSV, "a,\"b\"\""));
@@ -138,7 +139,9 @@ class DelimitedReaderTest {
 		}
 	}
 
-	/** Files written by the writers of sqlapp-core are read with the same values. */
+	/**
+	 * Files written by the writers of sqlapp-core are read with the same values.
+	 */
 	@Test
 	void readsWhatSqlappWrites() throws Exception {
 		final String[][] rows = { { "h1", "h2", "h3" }, { " a ", "q\"r,\t", "x\r\ny\nz" }, { "#1", "C:\\temp", null },

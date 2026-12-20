@@ -37,7 +37,9 @@ public record ImportError(String file, long line, String header, String column, 
 	public enum Code {
 		/** The file cannot be read as the stated format or charset; reading stopped. */
 		MALFORMED,
-		/** A header name that is no column, or a column that the import cannot write. */
+		/**
+		 * A header name that is no column, or a column that the import cannot write.
+		 */
 		UNKNOWN_COLUMN,
 		/** Two headers for one column. */
 		DUPLICATE_COLUMN,

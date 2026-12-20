@@ -27,8 +27,8 @@ import com.sqlapp.data.schemas.Row;
 import com.sqlapp.data.schemas.Table;
 
 /**
- * The validated file as rows of a table. Every iteration reads the file again and
- * fails at the end when its content is not the validated one.
+ * The validated file as rows of a table. Every iteration reads the file again
+ * and fails at the end when its content is not the validated one.
  */
 final class ImportRows {
 
@@ -42,7 +42,9 @@ final class ImportRows {
 			this.changed = changed;
 		}
 
-		/** Whether the file differs from the validated one; else it was not readable. */
+		/**
+		 * Whether the file differs from the validated one; else it was not readable.
+		 */
 		boolean changed() {
 			return changed;
 		}
@@ -82,7 +84,9 @@ final class ImportRows {
 		return failure;
 	}
 
-	/** A line without any text, which is no record unless the file has one column. */
+	/**
+	 * A line without any text, which is no record unless the file has one column.
+	 */
 	static boolean isBlank(final ImportReader.Line line, final ImportColumns columns) {
 		return columns.fields().size() > 1 && line.values().size() == 1 && line.values().get(0) == null;
 	}
@@ -144,7 +148,8 @@ final class ImportRows {
 		}
 
 		private ReadException changed(final Exception cause) {
-			return fail(new ReadException(file + " changed between validation and loading; import it again", true, cause));
+			return fail(
+					new ReadException(file + " changed between validation and loading; import it again", true, cause));
 		}
 
 		private ReadException fail(final ReadException e) {

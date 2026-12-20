@@ -38,17 +38,17 @@ import java.util.Set;
  * ImportResult result = jdbc.importFile(Path.of("products.csv")).into(Product.class).merge();
  * }</pre>
  * <p>
- * The first line names the columns, as column or property names ignoring case. The
- * whole file is validated first; with any error nothing is written and an
- * {@link ImportValidationException} lists the errors with their lines. A failure
- * while loading undoes all changes of the target.
+ * The first line names the columns, as column or property names ignoring case.
+ * The whole file is validated first; with any error nothing is written and an
+ * {@link ImportValidationException} lists the errors with their lines. A
+ * failure while loading undoes all changes of the target.
  * </p>
  * <p>
- * A column that is not in the file keeps its value in an updated row and gets the
- * database default in a new one. Values are used as they are in the file; every
- * change, such as {@link #rtrim}, is requested explicitly. Columns are named by
- * column or property name. The normalization order is fixed: trim, replace,
- * NULL, type conversion, validation, duplicate check.
+ * A column that is not in the file keeps its value in an updated row and gets
+ * the database default in a new one. Values are used as they are in the file;
+ * every change, such as {@link #rtrim}, is requested explicitly. Columns are
+ * named by column or property name. The normalization order is fixed: trim,
+ * replace, NULL, type conversion, validation, duplicate check.
  * </p>
  * <p>
  * An instance is not thread-safe.
@@ -116,7 +116,9 @@ public final class FileImport {
 		return charset(Charset.forName(charset));
 	}
 
-	/** Format of the file; by default from the extension {@code csv} or {@code tsv}. */
+	/**
+	 * Format of the file; by default from the extension {@code csv} or {@code tsv}.
+	 */
 	public FileImport format(final ImportFormat format) {
 		this.format = Objects.requireNonNull(format, "format");
 		return this;
@@ -139,9 +141,9 @@ public final class FileImport {
 	}
 
 	/**
-	 * Columns by which {@link #update()} and {@link #merge()} match rows; the primary
-	 * key by default. They must be another unique key of the table. Primary-key
-	 * columns in the file are then used for new rows only.
+	 * Columns by which {@link #update()} and {@link #merge()} match rows; the
+	 * primary key by default. They must be another unique key of the table.
+	 * Primary-key columns in the file are then used for new rows only.
 	 */
 	public FileImport matchKey(final String... columns) {
 		matchKey.clear();
@@ -150,8 +152,8 @@ public final class FileImport {
 	}
 
 	/**
-	 * Columns that are changed in existing rows; all columns of the file except keys
-	 * by default. Other columns are then used for new rows only.
+	 * Columns that are changed in existing rows; all columns of the file except
+	 * keys by default. Other columns are then used for new rows only.
 	 */
 	public FileImport updateColumns(final String... columns) {
 		updateColumns.clear();
@@ -165,7 +167,8 @@ public final class FileImport {
 		return this;
 	}
 
-	// ---- normalization -----------------------------------------------------------
+	// ---- normalization
+	// -----------------------------------------------------------
 
 	/** Removes trailing spaces (U+0020), or those of {@link #trimCharacters}. */
 	public FileImport rtrim(final String... columns) {
@@ -177,7 +180,9 @@ public final class FileImport {
 		return trim(new Trim(true, false), columns);
 	}
 
-	/** Removes leading and trailing spaces, like {@link #ltrim} and {@link #rtrim}. */
+	/**
+	 * Removes leading and trailing spaces, like {@link #ltrim} and {@link #rtrim}.
+	 */
 	public FileImport trim(final String... columns) {
 		return trim(new Trim(true, true), columns);
 	}
@@ -245,7 +250,8 @@ public final class FileImport {
 		return this;
 	}
 
-	// ---- execution settings --------------------------------------------------------
+	// ---- execution settings
+	// --------------------------------------------------------
 
 	/** Number of errors after which validation stops. */
 	public FileImport maxErrors(final int maxErrors) {
@@ -274,8 +280,8 @@ public final class FileImport {
 
 	/**
 	 * Rows after which loading the staging table with JDBC batches is committed. It
-	 * has no effect on the direct load of a database. The target is always changed in
-	 * one transaction. Refused inside a transaction and without a staging table.
+	 * has no effect on the direct load of a database. The target is always changed
+	 * in one transaction. Refused inside a transaction and without a staging table.
 	 */
 	public FileImport stagingCommitRows(final int rows) {
 		if (rows <= 0) {
@@ -285,7 +291,8 @@ public final class FileImport {
 		return this;
 	}
 
-	// ---- operations ------------------------------------------------------------------
+	// ---- operations
+	// ------------------------------------------------------------------
 
 	/**
 	 * Checks the file as the operation would, without writing.
@@ -312,7 +319,8 @@ public final class FileImport {
 		return new ImportRunner(client, this, ImportOperation.MERGE).run();
 	}
 
-	// ---- state -------------------------------------------------------------------------
+	// ---- state
+	// -------------------------------------------------------------------------
 
 	private ColumnRule rule(final String column) {
 		return rules.computeIfAbsent(requireName(column, "column"), c -> new ColumnRule());

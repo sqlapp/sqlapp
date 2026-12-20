@@ -70,32 +70,31 @@ class SqlCallHsqlTest {
 	@BeforeEach
 	void setUp() throws Exception {
 		database = TestDatabase.hsql();
-		database.execute("CREATE TABLE employee (employee_id INT IDENTITY, employee_name VARCHAR(30) NOT NULL)",
-				"""
-						CREATE PROCEDURE add_employee(IN p_name VARCHAR(30), OUT p_id INT) MODIFIES SQL DATA
-						BEGIN ATOMIC
-						  INSERT INTO employee (employee_name) VALUES (p_name);
-						  SET p_id = IDENTITY();
-						END""", """
-						CREATE PROCEDURE twice(INOUT n INT, OUT label VARCHAR(30), OUT made TIMESTAMP)
-						BEGIN ATOMIC
-						  SET n = n * 2;
-						  SET label = NULL;
-						  SET made = TIMESTAMP '2026-01-02 03:04:05';
-						END""", """
-						CREATE PROCEDURE employees() READS SQL DATA DYNAMIC RESULT SETS 2
-						BEGIN ATOMIC
-						  DECLARE a CURSOR WITH RETURN FOR
-						    SELECT employee_id, employee_name FROM employee ORDER BY employee_id FOR READ ONLY;
-						  DECLARE b CURSOR WITH RETURN FOR SELECT COUNT(*) FROM employee FOR READ ONLY;
-						  OPEN a;
-						  OPEN b;
-						END""", """
-						CREATE PROCEDURE large(OUT c CLOB, OUT b BLOB)
-						BEGIN ATOMIC
-						  SET c = CAST('text' AS CLOB);
-						  SET b = CAST(X'0102' AS BLOB);
-						END""", "CREATE FUNCTION plus_one(n INT) RETURNS INT RETURN n + 1");
+		database.execute("CREATE TABLE employee (employee_id INT IDENTITY, employee_name VARCHAR(30) NOT NULL)", """
+				CREATE PROCEDURE add_employee(IN p_name VARCHAR(30), OUT p_id INT) MODIFIES SQL DATA
+				BEGIN ATOMIC
+				  INSERT INTO employee (employee_name) VALUES (p_name);
+				  SET p_id = IDENTITY();
+				END""", """
+				CREATE PROCEDURE twice(INOUT n INT, OUT label VARCHAR(30), OUT made TIMESTAMP)
+				BEGIN ATOMIC
+				  SET n = n * 2;
+				  SET label = NULL;
+				  SET made = TIMESTAMP '2026-01-02 03:04:05';
+				END""", """
+				CREATE PROCEDURE employees() READS SQL DATA DYNAMIC RESULT SETS 2
+				BEGIN ATOMIC
+				  DECLARE a CURSOR WITH RETURN FOR
+				    SELECT employee_id, employee_name FROM employee ORDER BY employee_id FOR READ ONLY;
+				  DECLARE b CURSOR WITH RETURN FOR SELECT COUNT(*) FROM employee FOR READ ONLY;
+				  OPEN a;
+				  OPEN b;
+				END""", """
+				CREATE PROCEDURE large(OUT c CLOB, OUT b BLOB)
+				BEGIN ATOMIC
+				  SET c = CAST('text' AS CLOB);
+				  SET b = CAST(X'0102' AS BLOB);
+				END""", "CREATE FUNCTION plus_one(n INT) RETURNS INT RETURN n + 1");
 		jdbc = SqlappJdbcClient.builder(database).build();
 		jdbc.dialect();
 		database.events.clear();
@@ -143,8 +142,9 @@ class SqlCallHsqlTest {
 
 	@Test
 	void theTemplateCanDeclareDirectionsAndTypes() {
-		final SqlCallResult result = jdbc.call("{call twice(/*n;type=INT;direction=Inout*/0,"
-				+ " /*label;type=VARCHAR;direction=Output*/'', /*made;type=TIMESTAMP;direction=Output*/'')}")
+		final SqlCallResult result = jdbc
+				.call("{call twice(/*n;type=INT;direction=Inout*/0,"
+						+ " /*label;type=VARCHAR;direction=Output*/'', /*made;type=TIMESTAMP;direction=Output*/'')}")
 				.param("n", 4).execute();
 		assertEquals(8, result.get("n", Integer.class));
 	}
@@ -171,8 +171,8 @@ class SqlCallHsqlTest {
 			final CallableStatement statement = (CallableStatement) Proxy.newProxyInstance(getClass().getClassLoader(),
 					new Class<?>[] { CallableStatement.class }, (proxy, method, args) -> {
 						switch (method.getName()) {
-						case "registerOutParameter", "setInt", "close", "setQueryTimeout" -> calls
-								.add(method.getName() + (args == null ? "" : Arrays.toString(args)));
+						case "registerOutParameter", "setInt", "close", "setQueryTimeout" ->
+							calls.add(method.getName() + (args == null ? "" : Arrays.toString(args)));
 						case "getObject" -> {
 							return args[0].equals(1) ? "7" : rows.executeQuery("VALUES (1, 'a'), (2, 'b')");
 						}
@@ -198,8 +198,7 @@ class SqlCallHsqlTest {
 				final SqlCallResult result = client
 						.call("{/*result*/" + sample + " = call f(/*n*/0, /*rows*/" + sample + ")}")
 						.outParam("result", DataType.BIGINT).param("n", 5)
-						.outCursor("rows", (row, number) -> row.getInt(1) + row.getString(2)).queryTimeout(3)
-						.execute();
+						.outCursor("rows", (row, number) -> row.getInt(1) + row.getString(2)).queryTimeout(3).execute();
 				assertEquals(7L, result.get("result", Long.class));
 				assertEquals(List.of("1a", "2b"), result.cursor("rows", String.class));
 				assertEquals(Map.of("result", "7"), result.outputs());
@@ -242,13 +241,16 @@ class SqlCallHsqlTest {
 	void updateCountsAboveTheIntRangeAreKept() throws Exception {
 		final long large = Integer.MAX_VALUE + 1L;
 		assertEquals(List.of((long) Integer.MAX_VALUE, large, 0L),
-				read(statement(Map.of("getLargeUpdateCount",
-						List.of((long) Integer.MAX_VALUE, large, 0L, -1L).iterator(), "getUpdateCount",
-						new AssertionError("a count is read only once")))).updateCounts());
+				read(statement(
+						Map.of("getLargeUpdateCount", List.of((long) Integer.MAX_VALUE, large, 0L, -1L).iterator(),
+								"getUpdateCount", new AssertionError("a count is read only once"))))
+						.updateCounts());
 		for (final Throwable unsupported : List.of(new UnsupportedOperationException(),
 				new SQLFeatureNotSupportedException(), new AbstractMethodError())) {
-			assertEquals(List.of(3L), read(statement(Map.of("getLargeUpdateCount", unsupported, "getUpdateCount",
-					List.of(3, -1).iterator()))).updateCounts());
+			assertEquals(List.of(3L),
+					read(statement(
+							Map.of("getLargeUpdateCount", unsupported, "getUpdateCount", List.of(3, -1).iterator())))
+							.updateCounts());
 		}
 		final SQLException failure = new SQLException("server error");
 		assertSame(failure, assertThrows(SQLException.class,
@@ -362,8 +364,9 @@ class SqlCallHsqlTest {
 		final SqlTemplateException missing = assertThrows(SqlTemplateException.class,
 				() -> jdbc.call(ADD).outParam("id", DataType.INT).execute());
 		assertEquals(List.of("name"), missing.getMissingParameters());
-		assertEquals(List.of("id"), assertThrows(SqlTemplateException.class,
-				() -> jdbc.call(ADD).param("name", "x").execute()).getMissingParameters());
+		assertEquals(List.of("id"),
+				assertThrows(SqlTemplateException.class, () -> jdbc.call(ADD).param("name", "x").execute())
+						.getMissingParameters());
 		assertThrows(SqlTemplateException.class, () -> add(jdbc, "x").outParam("other", DataType.INT).execute());
 		assertThrows(SqlTemplateException.class,
 				() -> jdbc.call("{call twice(/*n*/0, /*n*/0, /*n*/0)}").outParam("n", DataType.INT).execute());

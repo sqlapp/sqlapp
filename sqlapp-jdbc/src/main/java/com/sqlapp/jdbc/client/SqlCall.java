@@ -37,8 +37,8 @@ import com.sqlapp.jdbc.sql.ParameterDirection;
  * Execution-local builder of a stored procedure or function call; see
  * {@link SqlappJdbcClient#call(String)}. Not thread-safe.
  * <p>
- * Every parameter of the call is a bind comment of the template. Input values are
- * set as for {@link SqlStatement}; output parameters are declared with
+ * Every parameter of the call is a bind comment of the template. Input values
+ * are set as for {@link SqlStatement}; output parameters are declared with
  * {@link #outParam}, {@link #inOutParam} or {@link #outCursor}, or in the
  * template, for example
  * <code>&#47;*id;type=BIGINT;direction=Output*&#47;0</code>.
@@ -142,9 +142,9 @@ public final class SqlCall {
 	}
 
 	/**
-	 * Declares the next result set that the call returns, in the order of execution.
-	 * Read its rows with {@link SqlCallResult#rows(int, Class)}. The call fails when
-	 * it returns fewer result sets than declared.
+	 * Declares the next result set that the call returns, in the order of
+	 * execution. Read its rows with {@link SqlCallResult#rows(int, Class)}. The
+	 * call fails when it returns fewer result sets than declared.
 	 */
 	public <T> SqlCall resultSet(final Class<T> rowType) {
 		resultSets.add(rows(rowType));
@@ -167,16 +167,16 @@ public final class SqlCall {
 	}
 
 	/**
-	 * Runs the call and reads all its results before returning. A call can write, so
-	 * its transaction is that of {@link SqlStatement#update()}: on a data source
-	 * client it commits on success and rolls back on failure, otherwise it takes part
-	 * in the current transaction.
+	 * Runs the call and reads all its results before returning. A call can write,
+	 * so its transaction is that of {@link SqlStatement#update()}: on a data source
+	 * client it commits on success and rolls back on failure, otherwise it takes
+	 * part in the current transaction.
 	 *
 	 * @throws WriteException         when the call or its transaction fails
 	 * @throws SqlTemplateException   when a parameter is missing or an output
 	 *                                parameter is not used exactly once
-	 * @throws ResultMappingException when a declared result set or cursor is missing
-	 *                                or cannot be mapped
+	 * @throws ResultMappingException when a declared result set or cursor is
+	 *                                missing or cannot be mapped
 	 */
 	public SqlCallResult execute() {
 		return client.call(source, SqlStatement.snapshot(parameters), new LinkedHashMap<>(outputs),

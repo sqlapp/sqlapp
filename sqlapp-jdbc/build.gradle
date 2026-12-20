@@ -25,3 +25,14 @@ jar {
 javadoc {
 	include '**/jdbc/client/*'
 }
+
+// Explicit opt-in measurement; never part of the normal test lifecycle.
+tasks.register('fileImportBenchmark', JavaExec) {
+	group = 'verification'
+	description = 'Measures complete CSV merge into embedded H2 (including validation and commit).'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.sqlapp.jdbc.client.FileImportBenchmark'
+	maxHeapSize = '512m'
+	args providers.gradleProperty('importRows').getOrElse('100000')
+}

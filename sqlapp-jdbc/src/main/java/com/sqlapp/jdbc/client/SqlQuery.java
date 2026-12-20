@@ -203,6 +203,12 @@ public final class SqlQuery<T> {
 	 *                                         not met; no SQL is executed
 	 */
 	public Stream<T> stream() {
+		return stream(profile -> {
+		});
+	}
+
+	/** Records the profile of the actual stream connection for file Export. */
+	Stream<T> stream(final java.util.function.Consumer<StreamingProfile> observer) {
 		final String identity = source.identity();
 		final ConnectionProvider.ConnectionLease lease;
 		try {
@@ -215,8 +221,9 @@ public final class SqlQuery<T> {
 		try {
 			final Connection connection = lease.connection();
 			final Dialect dialect = client.dialect(lease);
-			final StreamingProfile profile = StreamingProfiles.resolve(connection,
-					fetchSizeOrDefault(), streamingMode, identity);
+			final StreamingProfile profile = StreamingProfiles.resolve(connection, fetchSizeOrDefault(), streamingMode,
+					identity);
+			observer.accept(profile);
 			if (lease.ownsTransaction()) {
 				resources.beginOwnedReadScope();
 			} else if (profile.requiresAutoCommitOff() && connection.getAutoCommit()) {

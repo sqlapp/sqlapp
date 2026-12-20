@@ -15,9 +15,11 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review planned work | [Roadmap](roadmap.md) |
 | Review SQL-first persistence reuse and proposed APIs | [sqlapp-jdbc specification](sqlapp-jdbc-spec.md) |
 | Review the design for importing CSV and TSV files with sqlapp-jdbc | [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md) |
+| Review follow-up priorities, Schema checks and Export contracts | [sqlapp-jdbc follow-up enhancements](sqlapp-jdbc-enhancements.md) |
 | Review migration UX and mapping priorities | [Data migration plan](data-migration-plan.md) |
 | Review SELECT-defined model design and follow-up work | [Migration models design](migration-models-design.md) |
 | Review sqlapp Transform requirements and staged delivery | [sqlapp Transform specification](sqlapp-transform-spec.md) |
+| Review `MigrationModelExecutorProvider` coverage and next enhancement targets | [Transform dialect support status](transform-dialect-status.md) |
 | Continue dialect implementation and verification | [Dialect enhancement continuation](dialect-enhancement-continuation.md) |
 | Review shared SQL generation fixes and verification limitations | [SQL generation review](sql-generation-review.md) |
 | Verify data type resolution, ranges and real-engine recreation | [Dialect data types](dialect-data-types.md) |

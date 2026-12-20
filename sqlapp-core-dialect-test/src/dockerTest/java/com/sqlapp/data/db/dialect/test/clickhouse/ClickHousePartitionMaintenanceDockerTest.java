@@ -587,7 +587,8 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 			// 1. Engine arg mismatch (ReplacingMergeTree() vs ReplacingMergeTree(ver))
 			st.execute("CREATE TABLE " + db
 					+ ".dst_noarg (id UInt64, ver UInt64, ts DateTime('UTC')) ENGINE = ReplacingMergeTree() PARTITION BY toYYYYMM(ts) ORDER BY id");
-			// 2. Target with row-deleting TTL, column-level TTL, and GROUP BY TTL (1 SET and 2 SET items)
+			// 2. Target with row-deleting TTL, column-level TTL, and GROUP BY TTL (1 SET
+			// and 2 SET items)
 			st.execute("CREATE TABLE " + db
 					+ ".dst_ttl (id UInt64, ver UInt64, ts DateTime('UTC')) ENGINE = ReplacingMergeTree(ver) PARTITION BY toYYYYMM(ts) ORDER BY id TTL ts + INTERVAL 1 MONTH");
 			st.execute("CREATE TABLE " + db
@@ -783,7 +784,8 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 			String schema = " (id UInt64, ver UInt64, ts DateTime('UTC')) ENGINE = ReplacingMergeTree(ver) PARTITION BY toYYYYMM(ts) ORDER BY id";
 			st.execute("CREATE TABLE " + db + ".src" + schema);
 			st.execute("CREATE TABLE " + db + ".dst" + schema);
-			// Pause merges and insert 3 duplicate versions of id=1 in 3 separate parts (srcRows = 3)
+			// Pause merges and insert 3 duplicate versions of id=1 in 3 separate parts
+			// (srcRows = 3)
 			st.execute("SYSTEM STOP MERGES " + db + ".src");
 			st.execute("INSERT INTO " + db + ".src VALUES (1, 1, '2024-01-15 00:00:00')");
 			st.execute("INSERT INTO " + db + ".src VALUES (1, 2, '2024-01-15 00:00:00')");
@@ -791,7 +793,8 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 			assertEquals(3L, activeRowCount(st, db, "src", "202401"));
 
 			Dialect realDialect = DialectResolver.getInstance().getDialect(conn);
-			// Force deduplicating merge right AFTER snapshot capture (srcRows=3) and BEFORE MOVE executes (moves 1 row)
+			// Force deduplicating merge right AFTER snapshot capture (srcRows=3) and BEFORE
+			// MOVE executes (moves 1 row)
 			Dialect dedupBeforeMove = dialectWithCustomSupport(realDialect, new ClickHousePartitionApplySupport() {
 				@Override
 				public void executeExpiry(Connection connection, ParentTableIdentity parent,

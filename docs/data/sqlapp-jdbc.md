@@ -854,6 +854,45 @@ support `insert()` and `update()` but not `merge()`. The keys of all records are
 in memory during validation. Real databases were tested with PostgreSQL 17, Oracle
 23ai, MySQL 8.4 and SQL Server 2022.
 
+## CSV Export
+
+Export the mapped writable columns of a registered table:
+
+```java
+ExportResult exported = jdbc.exportTable(Employee.class).to(Path.of("employees.csv"));
+jdbc.importFile(exported.path()).into(Employee.class).insert();
+```
+
+The second line is a separate write: choose an appropriate destination and inspect
+`exported.eligibility()` first. Export does not check target data or live metadata.
+The result records columns, omissions, row count, candidate match keys, streaming
+profile, time zone and limitations. Eligibility applies only to the registered
+column/key rules; constraints, values and vendor support can still prevent Import.
+
+Defaults are CSV_V1: UTF-8 without BOM, LF records, quoted non-NULL fields,
+unquoted empty fields for NULL and quoted empty strings for empty text or binary.
+Text spaces, quotes and embedded CR/LF are preserved. Binary Import and Export
+use canonical padded standard Base64; malformed text is rejected before writing.
+Do not enable Import normalization when preserving exported values.
+
+Optional `columns(...)` preserves your selected order. Generated/computed columns
+are excluded; `includeIdentity()` includes mapped identities and requires
+`keepIdentity()` when inserting them. Omitted identity values and sequence state
+are not preserved. Empty tables produce a header-only file. TSV, floating-point,
+LOB, array and vendor object columns are unsupported; local TIME requires whole
+seconds. See the [format contract](../development/sqlapp-jdbc-enhancements.md#export-and-round-trip-contract)
+for the complete supported type list and precision rules.
+
+Export streams one SELECT without collecting rows or counting first. Driver
+buffering depends on the recorded streaming profile. Row order and snapshot
+consistency are not guaranteed. Borrowed transactions remain unchanged.
+`charset(...)` is an advanced override outside CSV_V1 and must match Import.
+Existing output files are never overwritten. On failure the new file is deleted;
+if cleanup fails, `ExportException.getPartialFile()` identifies the remaining
+partial file and cleanup errors are suppressed on the cause. Consume output
+only after a successful return. H2 round trips are tested; external database
+round trips for this Export API have not been verified.
+
 ## Failures
 
 All failures are unchecked `SqlappJdbcException` subclasses that name the SQL

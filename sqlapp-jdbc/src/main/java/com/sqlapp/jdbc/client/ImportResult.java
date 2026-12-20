@@ -142,7 +142,9 @@ public final class ImportResult {
 		return stagingTableRemains;
 	}
 
-	/** Whether the staging table was loaded with the direct load of the database. */
+	/**
+	 * Whether the staging table was loaded with the direct load of the database.
+	 */
 	public boolean isDirectLoad() {
 		return Boolean.TRUE.equals(directLoad);
 	}
@@ -161,8 +163,8 @@ public final class ImportResult {
 	}
 
 	/**
-	 * How the transaction that changes the target ended. NOT_REQUIRED means that the
-	 * target was not changed.
+	 * How the transaction that changes the target ended. NOT_REQUIRED means that
+	 * the target was not changed.
 	 */
 	public TransactionOutcome getTransactionOutcome() {
 		return transactionOutcome;

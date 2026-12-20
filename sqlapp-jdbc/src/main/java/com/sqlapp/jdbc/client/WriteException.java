@@ -21,10 +21,10 @@ package com.sqlapp.jdbc.client;
 
 /**
  * Failure of an object write, of {@link SqlStatement#update()} or of ending a
- * transaction. For an object write the result holds the entries executed before the
- * failure, the strategy and the transaction outcome: rolled back for an owned
- * transaction, pending for a caller- or Spring-managed one, which the caller
- * must roll back.
+ * transaction. For an object write the result holds the entries executed before
+ * the failure, the strategy and the transaction outcome: rolled back for an
+ * owned transaction, pending for a caller- or Spring-managed one, which the
+ * caller must roll back.
  */
 public class WriteException extends SqlappJdbcException {
 
@@ -40,8 +40,8 @@ public class WriteException extends SqlappJdbcException {
 		UNEXPECTED_COUNT,
 		/**
 		 * An update or delete of a type with a version property ({@link DbVersion})
-		 * matched no row: another transaction changed or deleted it. Read the row
-		 * again before retrying.
+		 * matched no row: another transaction changed or deleted it. Read the row again
+		 * before retrying.
 		 */
 		VERSION_CONFLICT,
 		/** A JDBC failure, including a failed batch entry. */

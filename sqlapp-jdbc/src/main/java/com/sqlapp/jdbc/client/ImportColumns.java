@@ -26,7 +26,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiFunction;
 
+import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Index;
 import com.sqlapp.data.schemas.Table;
@@ -107,8 +109,8 @@ final class ImportColumns {
 	private Column requireColumn(final String name) {
 		final Column column = find(name);
 		if (column == null) {
-			throw new IllegalArgumentException(
-					name + " is no column of " + binding.tableIdentity() + " or property of " + binding.type().getName());
+			throw new IllegalArgumentException(name + " is no column of " + binding.tableIdentity() + " or property of "
+					+ binding.type().getName());
 		}
 		return column;
 	}
@@ -124,7 +126,17 @@ final class ImportColumns {
 	}
 
 	/** Resolves the header and returns its errors. */
+	List<ImportError> header(final ImportReader.Line line, final String file, final Dialect dialect) {
+		return header(line, file, (column, rule) -> new ImportValues(column, rule, dialect));
+	}
+
+	/** Without the limits of a database. */
 	List<ImportError> header(final ImportReader.Line line, final String file, final boolean emptyStringIsNull) {
+		return header(line, file, (column, rule) -> new ImportValues(column, rule, emptyStringIsNull));
+	}
+
+	private List<ImportError> header(final ImportReader.Line line, final String file,
+			final BiFunction<Column, FileImport.ColumnRule, ImportValues> values) {
 		final List<ImportError> errors = new ArrayList<>();
 		final Map<String, FileImport.ColumnRule> rules = new LinkedHashMap<>();
 		settings.rules().forEach((name, rule) -> {
@@ -163,7 +175,7 @@ final class ImportColumns {
 				errors.add(error(file, line, header, name, ImportError.Code.READ_ONLY_COLUMN, refusal));
 			}
 			written.add(name);
-			fields.add(new Field(header, column, new ImportValues(column, rules.get(name), emptyStringIsNull),
+			fields.add(new Field(header, column, values.apply(column, rules.get(name)),
 					column.isNotNull() || matchKey.contains(name)));
 		}
 		for (final String header : settings.headers().keySet()) {
@@ -188,11 +200,12 @@ final class ImportColumns {
 		}
 		classify();
 		if (errors.isEmpty() && written.isEmpty()) {
-			errors.add(error(file, line, null, null, ImportError.Code.MISSING_COLUMN, "The file has no column to write"));
+			errors.add(
+					error(file, line, null, null, ImportError.Code.MISSING_COLUMN, "The file has no column to write"));
 		}
 		if (errors.isEmpty() && operation == ImportOperation.UPDATE && updates.isEmpty()) {
-			errors.add(error(file, line, null, null, ImportError.Code.MISSING_COLUMN,
-					"The file has no column to update"));
+			errors.add(
+					error(file, line, null, null, ImportError.Code.MISSING_COLUMN, "The file has no column to update"));
 		}
 		return errors;
 	}

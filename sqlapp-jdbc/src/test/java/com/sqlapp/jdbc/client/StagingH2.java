@@ -39,8 +39,8 @@ import com.sqlapp.jdbc.bulk.BulkUpsertPlan;
 import com.sqlapp.jdbc.bulk.BulkUpsertProvider;
 
 /**
- * H2 with a bulk upsert through a staging table, to run the phases of an import on
- * a real database. The flags imitate other products.
+ * H2 with a bulk upsert through a staging table, to run the phases of an import
+ * on a real database. The flags imitate other products.
  */
 final class StagingH2 extends H2_200 {
 
@@ -117,7 +117,8 @@ final class StagingH2 extends H2_200 {
 		protected OptionalLong loadDirect(final Connection connection, final Table staging, final BulkOption option)
 				throws SQLException {
 			return settings.direct
-					? OptionalLong.of(BulkInsertResolver.resolve(dialect, BulkInsertMethod.AUTO).execute(connection, staging, option))
+					? OptionalLong.of(BulkInsertResolver.resolve(dialect, BulkInsertMethod.AUTO).execute(connection,
+							staging, option))
 					: OptionalLong.empty();
 		}
 
@@ -125,8 +126,8 @@ final class StagingH2 extends H2_200 {
 		protected long apply(final Connection connection, final Table table, final String target, final String staging,
 				final BulkUpsertPlan plan) throws SQLException {
 			settings.beforeApply.run();
-			final StringBuilder sql = new StringBuilder("MERGE INTO ").append(target).append(" t USING ").append(staging)
-					.append(" s ON (").append(pairs(plan.getKeyColumns(), " AND ")).append(')');
+			final StringBuilder sql = new StringBuilder("MERGE INTO ").append(target).append(" t USING ")
+					.append(staging).append(" s ON (").append(pairs(plan.getKeyColumns(), " AND ")).append(')');
 			if (plan.getOption().isUpdateWhenMatched()) {
 				sql.append(" WHEN MATCHED THEN UPDATE SET ").append(pairs(plan.getUpdateColumns(), ", "));
 			}

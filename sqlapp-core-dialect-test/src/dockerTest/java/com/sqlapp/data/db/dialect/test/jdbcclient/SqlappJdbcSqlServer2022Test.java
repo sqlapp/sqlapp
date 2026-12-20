@@ -186,7 +186,9 @@ class SqlappJdbcSqlServer2022Test extends FileImportServerTest {
 		return true;
 	}
 
-	/** Bulk copy sends temporal values as text, which must fit and keep the time. */
+	/**
+	 * Bulk copy sends temporal values as text, which must fit and keep the time.
+	 */
 	@Test
 	void bulkInsertKeepsTemporalValues() throws Exception {
 		final java.sql.Timestamp time = java.sql.Timestamp.valueOf("2026-01-02 03:04:59.987654");

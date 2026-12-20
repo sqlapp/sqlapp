@@ -109,7 +109,8 @@ abstract class AbstractFileImportTest {
 		return report;
 	}
 
-	// ---- columns ---------------------------------------------------------------------
+	// ---- columns
+	// ---------------------------------------------------------------------
 
 	@Test
 	void insertDistinguishesMissingNullAndEmpty() throws Exception {
@@ -213,7 +214,8 @@ abstract class AbstractFileImportTest {
 				() -> employees("dept_id\n1\n").rtrim("deptId").emptyToNull("dept_id").insert());
 	}
 
-	// ---- reading -----------------------------------------------------------------------
+	// ---- reading
+	// -----------------------------------------------------------------------
 
 	@Test
 	void recordsAreCheckedWithPhysicalLines() throws Exception {
@@ -233,8 +235,8 @@ abstract class AbstractFileImportTest {
 
 	@Test
 	void tsvIsLoadedUnchanged() throws Exception {
-		jdbc.importFile(file("e.tsv", "\uFEFFcode\tname\tnote\n#1\t a \t\"q\"\n#2\tx\\ty\\\\\t\n"))
-				.into(Employee.class).insert();
+		jdbc.importFile(file("e.tsv", "\uFEFFcode\tname\tnote\n#1\t a \t\"q\"\n#2\tx\\ty\\\\\t\n")).into(Employee.class)
+				.insert();
 		assertEquals("#1| a |null|\"q\"\n#2|x\ty\\|null|null", employees());
 	}
 
@@ -248,7 +250,8 @@ abstract class AbstractFileImportTest {
 		assertEquals("A|日本語|null|n/a", employees());
 	}
 
-	// ---- normalization --------------------------------------------------------------------
+	// ---- normalization
+	// --------------------------------------------------------------------
 
 	@Test
 	void normalizationHasAFixedOrder() throws Exception {
@@ -267,9 +270,8 @@ abstract class AbstractFileImportTest {
 		assertEquals(List.of(ImportError.Code.DUPLICATE_KEY), codes(report));
 		assertTrue(report.getErrors().get(0).detail().contains("line 2"));
 		assertTrue(employees("code,name\nA,1\nA ,2\n").matchKey("code").validate(ImportOperation.MERGE).isValid());
-		assertEquals(List.of(ImportError.Code.NULL_VALUE),
-				codes(invalid(employees("code,name\n-,1\n").nullIf("code", "-").matchKey("code"),
-						ImportOperation.MERGE)));
+		assertEquals(List.of(ImportError.Code.NULL_VALUE), codes(
+				invalid(employees("code,name\n-,1\n").nullIf("code", "-").matchKey("code"), ImportOperation.MERGE)));
 	}
 
 	@Test
@@ -282,7 +284,8 @@ abstract class AbstractFileImportTest {
 		assertEquals("", employees());
 	}
 
-	// ---- transactions ------------------------------------------------------------------------
+	// ---- transactions
+	// ------------------------------------------------------------------------
 
 	private String manyThenFailing() {
 		final StringBuilder csv = new StringBuilder("id,code\n");
@@ -307,8 +310,8 @@ abstract class AbstractFileImportTest {
 	@Test
 	void joinsTheSurroundingTransaction() throws Exception {
 		assertThrows(IllegalStateException.class, () -> jdbc.inTransaction(tx -> {
-			final ImportResult result = tx.importFile(file("j.csv", "code\nA\n")).into(Employee.class)
-					.matchKey("code").merge();
+			final ImportResult result = tx.importFile(file("j.csv", "code\nA\n")).into(Employee.class).matchKey("code")
+					.merge();
 			assertEquals(TransactionOutcome.PENDING, result.getTransactionOutcome());
 			throw new IllegalStateException("roll back");
 		}));
@@ -403,9 +406,8 @@ abstract class AbstractFileImportTest {
 	}
 
 	private SqlappJdbcClient.Builder builderOn(final Opening opening) {
-		final var source = (javax.sql.DataSource) java.lang.reflect.Proxy.newProxyInstance(
-				getClass().getClassLoader(), new Class<?>[] { javax.sql.DataSource.class },
-				(proxy, method, args) -> opening.open());
+		final var source = (javax.sql.DataSource) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { javax.sql.DataSource.class }, (proxy, method, args) -> opening.open());
 		return SqlappJdbcClient.builder(source).dialect(jdbc.dialect());
 	}
 

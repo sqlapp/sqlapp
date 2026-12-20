@@ -4,6 +4,7 @@ package com.sqlapp.data.db.dialect.test.jdbcclient;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -17,10 +18,13 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
 
+import com.sqlapp.jdbc.client.ImportError;
+import com.sqlapp.jdbc.client.ImportRoute;
+import com.sqlapp.jdbc.client.ImportValidationException;
 import com.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import com.sqlapp.jdbc.client.WriteOptions;
 
-class SqlappJdbcInformixTest extends SqlappJdbcServerTest {
+class SqlappJdbcInformixTest extends FileImportServerTest {
 
 	@BeforeAll
 	void startContainer() throws Exception {
@@ -105,5 +109,35 @@ class SqlappJdbcInformixTest extends SqlappJdbcServerTest {
 		client.merge(emp, byCode);
 		assertNull(find("U1").deptId);
 		assertNull(find("U1").hiredAt);
+	}
+
+	@Override
+	ImportRoute defaultRoute() {
+		return ImportRoute.STAGING;
+	}
+
+	@Override
+	boolean directLoad() {
+		return false;
+	}
+
+	@Override
+	boolean ignoresCase() {
+		return false;
+	}
+
+	/** The sixth fraction digit would be cut off without an error. */
+	@Override
+	@Test
+	void importInsertsTypedValues() {
+		final var e = assertThrows(ImportValidationException.class,
+				() -> importing(client, "code,hiredAt\nFA1,2026-01-02 03:04:05.123456\n").insert());
+		assertEquals(ImportError.Code.OUT_OF_RANGE, e.getReport().getErrors().get(0).code());
+		importing(client, "code,name,salary,hiredAt\nFA1,\u65E5\u672C\u8A9E,1234.50,2026-01-02 03:04:05.12345\n")
+				.insert();
+		final Emp emp = find("FA1");
+		assertEquals("\u65E5\u672C\u8A9E", emp.name);
+		assertEquals(0, new java.math.BigDecimal("1234.50").compareTo(emp.salary));
+		assertEquals(java.time.LocalDateTime.of(2026, 1, 2, 3, 4, 5, 123450000), emp.hiredAt);
 	}
 }

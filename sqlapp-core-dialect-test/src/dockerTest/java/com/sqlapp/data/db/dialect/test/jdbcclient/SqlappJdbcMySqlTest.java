@@ -70,12 +70,15 @@ class SqlappJdbcMySqlTest extends FileImportServerTest {
 	@Override
 	@Test
 	void importWithoutAStagingTable() {
-		final ImportException e = assertThrows(ImportException.class, () -> importing(client, "code,name\nFH1,new\n")
-				.matchKey("code").staging(StagingMode.NONE).merge());
+		final ImportException e = assertThrows(ImportException.class,
+				() -> importing(client, "code,name\nFH1,new\n").matchKey("code").staging(StagingMode.NONE).merge());
 		assertEquals(ImportException.Reason.UNSUPPORTED, e.getReason());
 	}
 
-	/** The match key is the primary key; another unique key must not be updated instead. */
+	/**
+	 * The match key is the primary key; another unique key must not be updated
+	 * instead.
+	 */
 	@Test
 	void importDoesNotMatchAnotherUniqueKey() {
 		client.insert(new Emp(null, "FY1", "old"));

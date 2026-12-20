@@ -58,8 +58,8 @@ public final class ImportReport {
 	}
 
 	/**
-	 * False when validation stopped before the end of the file, so that the rest was
-	 * not checked.
+	 * False when validation stopped before the end of the file, so that the rest
+	 * was not checked.
 	 */
 	public boolean isComplete() {
 		return complete;

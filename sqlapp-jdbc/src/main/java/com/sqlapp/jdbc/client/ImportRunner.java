@@ -92,7 +92,8 @@ final class ImportRunner {
 		return new DelimitedReader(settings.path(), settings.charset(), format);
 	}
 
-	// ---- validation ------------------------------------------------------------------
+	// ---- validation
+	// ------------------------------------------------------------------
 
 	ImportReport validate() {
 		prepare(false);
@@ -104,8 +105,9 @@ final class ImportRunner {
 		client.withConnection("import:" + state.table, forWrite, lease -> {
 			final boolean owns = lease.ownsTransaction();
 			if (forWrite && !owns && lease.connection().getAutoCommit()) {
-				throw new ImportException("An import on a borrowed connection requires auto-commit disabled so the"
-						+ " caller controls the transaction; start a transaction before importing",
+				throw new ImportException(
+						"An import on a borrowed connection requires auto-commit disabled so the"
+								+ " caller controls the transaction; start a transaction before importing",
 						ImportException.Reason.TRANSACTION_REQUIRED, null, null);
 			}
 			dialect = client.dialect(lease);
@@ -123,7 +125,7 @@ final class ImportRunner {
 			headerErrors = header == null
 					? List.of(new ImportError(file, 1, null, null, ImportError.Code.MALFORMED,
 							"The file is empty; the first line must name the columns", null))
-					: columns.header(header, file, dialect.getDefaultExpressionSupport().emptyStringIsNull());
+					: columns.header(header, file, dialect);
 		} catch (final ImportReader.MalformedException e) {
 			headerErrors = List.of(malformed(e));
 		} catch (final IOException e) {
@@ -232,7 +234,8 @@ final class ImportRunner {
 				: value instanceof final byte[] bytes ? ByteBuffer.wrap(bytes) : value;
 	}
 
-	// ---- route ---------------------------------------------------------------------------
+	// ---- route
+	// ---------------------------------------------------------------------------
 
 	/** Selects the route or refuses the import. */
 	private void selectRoute(final Connection connection, final boolean owns) throws SQLException {
@@ -243,11 +246,13 @@ final class ImportRunner {
 		try {
 			insert.verifyTransactional(connection, columns.table());
 		} catch (final SQLException e) {
-			throw new ImportException("Cannot confirm that changes of " + state.table + " can be rolled back: "
-					+ e.getMessage(), ImportException.Reason.UNSUPPORTED, null, e);
+			throw new ImportException(
+					"Cannot confirm that changes of " + state.table + " can be rolled back: " + e.getMessage(),
+					ImportException.Reason.UNSUPPORTED, null, e);
 		}
 		final boolean required = settings.staging() == StagingMode.REQUIRED || settings.stagingTable() != null;
-		state.route = operation == ImportOperation.INSERT ? insertRoute(required) : upsertRoute(required, owns);
+		state.route = operation == ImportOperation.INSERT ? insertRoute(required)
+				: upsertRoute(connection, required, owns);
 		if (settings.stagingCommitRows() != null) {
 			if (state.route != ImportRoute.STAGING) {
 				throw ImportColumns.unsupported("stagingCommitRows needs a staging table, but the import runs by "
@@ -272,7 +277,8 @@ final class ImportRunner {
 		return ImportRoute.JDBC_BATCH;
 	}
 
-	private ImportRoute upsertRoute(final boolean required, final boolean owns) {
+	private ImportRoute upsertRoute(final Connection connection, final boolean required, final boolean owns)
+			throws SQLException {
 		upsert = BulkUpsertResolver.find(dialect).orElse(null);
 		final boolean staging = upsert instanceof StagingBulkUpsertExecutor;
 		final boolean joins = upsert != null && upsert.supportsCallerTransactionAtomicity();
@@ -285,15 +291,24 @@ final class ImportRunner {
 						+ ", which would end the surrounding transaction; run the import outside a transaction or name an"
 						+ " existing table with stagingTable(...)");
 			}
-			return ImportRoute.STAGING;
 		}
 		final boolean allowed = settings.staging() != StagingMode.NONE || !staging;
-		if (joins && allowed) {
+		final String unavailable = staging && allowed && settings.stagingTable() == null
+				? ((StagingBulkUpsertExecutor) upsert).stagingUnavailable(connection).orElse(null)
+				: null;
+		if (required) {
+			if (unavailable != null) {
+				throw ImportColumns.unsupported("A staging table cannot be created on " + dialect + ": " + unavailable);
+			}
+			return ImportRoute.STAGING;
+		}
+		if (joins && allowed && unavailable == null) {
 			return staging ? ImportRoute.STAGING : ImportRoute.BULK_UPSERT;
 		}
 		state.diagnostics.add(upsert == null ? dialect + " has no bulk upsert provider"
 				: !allowed ? "The bulk upsert of " + dialect + " needs a staging table, which is turned off"
-						: "The bulk upsert of " + dialect + " cannot join a transaction");
+						: unavailable != null ? "No staging table on " + dialect + ": " + unavailable
+								: "The bulk upsert of " + dialect + " cannot join a transaction");
 		if (operation == ImportOperation.MERGE) {
 			checkNativeUpsert();
 		}
@@ -309,9 +324,9 @@ final class ImportRunner {
 		}
 		final int keys = EntityWriter.uniqueKeyCount(columns.table());
 		if (strategy.matchesAnyUniqueKey() && keys != 1) {
-			throw ImportColumns.unsupported(dialect + " " + strategy + " matches any of the " + keys
-					+ " primary/unique keys of " + state.table + ", not only " + columns.matchKey()
-					+ "; use a staging table");
+			throw ImportColumns
+					.unsupported(dialect + " " + strategy + " matches any of the " + keys + " primary/unique keys of "
+							+ state.table + ", not only " + columns.matchKey() + "; use a staging table");
 		}
 		if (strategy == NativeUpsertStrategy.INSERT_ON_CONFLICT) {
 			if (columns.matchConstraint() == null || columns.matchConstraint().getName() == null) {
@@ -323,8 +338,8 @@ final class ImportRunner {
 						+ " unchanged in existing rows; use a staging table or ignore the columns");
 			}
 			if (columns.updates().isEmpty()) {
-				throw ImportColumns.unsupported(
-						"The UPSERT of " + dialect + " needs a column to update; use a staging table");
+				throw ImportColumns
+						.unsupported("The UPSERT of " + dialect + " needs a column to update; use a staging table");
 			}
 		}
 		refuseIdentitySetting();
@@ -348,7 +363,8 @@ final class ImportRunner {
 				.build();
 	}
 
-	// ---- execution -------------------------------------------------------------------------
+	// ---- execution
+	// -------------------------------------------------------------------------
 
 	ImportResult run() {
 		prepare(true);

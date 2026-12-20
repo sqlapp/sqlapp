@@ -9,11 +9,13 @@ the task both allow it, the apply also detaches expired partitions.
 | Task | What it does | Database effect |
 |---|---|---|
 | `planPartitionMaintenance` | Plans the partitions of the current period and the coming periods, lists expired partitions and reports what cannot be done | Read-only |
-| `applyPartitionMaintenance` | Creates the missing partitions of the current and coming periods, and detaches expired partitions when allowed | Creates partitions; detaches partitions only when both the policy and the task allow it; never drops |
+| `applyPartitionMaintenance` | Creates the missing partitions of the current and coming periods, and runs allowed expiry operations (detach, archive, drop, or direct partition drop/move) | Creates partitions; detaches, archives, drops, or moves expired partitions only when both the policy and the task allow it |
 
-Without an `expiry` setting, expired partitions are only reported. A detached
-partition stays as an ordinary table with its rows. Dropping and archiving are
-not done by this version. See [Detaching expired partitions](#detaching-expired-partitions).
+Without an `expiry` setting, expired partitions are only reported. With `expiry`,
+a detached partition stays as an ordinary table with its rows unless `archive`
+or `drop` is also configured and allowed by the task. See
+[Detaching expired partitions](#detaching-expired-partitions) and
+[Archiving and dropping detached partitions](#archiving-and-dropping-detached-partitions).
 
 ## Minimal example
 
@@ -727,11 +729,13 @@ policies:
 - Expiry runs in one transaction (`mode: NORMAL`; `CONCURRENTLY` and `FINALIZE`
   are not offered because there is no pending state): creates staging table
   `<table>_x<boundary>` on the partition's filegroup with aligned indexes, runs
-  `ALTER TABLE ... SWITCH PARTITION n TO staging`, and merges the empty
-  partition with `ALTER PARTITION FUNCTION ... MERGE RANGE (...)`. After the
-  lowest partition is merged, the first partition takes older values. Tables
-  with non-aligned indexes, indexed views or unaligned columnstore indexes
-  report `NOT_SWITCHABLE` for expiry while creation still runs.
+  `ALTER TABLE ... SWITCH PARTITION $PARTITION.<fn>(...) TO staging`, and merges
+  the empty partition with `ALTER PARTITION FUNCTION ... MERGE RANGE (...)`.
+  After the lowest partition is merged, the first partition takes older values.
+  Tables with non-aligned indexes, indexed views or unaligned columnstore
+  indexes report `NOT_SWITCHABLE` for expiry while creation still runs (when
+  expiry is allowed on apply, creation applies and expiry is reported as
+  `NOT_APPLIED` so the issue is not hidden).
 - Run lock uses `sp_getapplock` (`Exclusive`, `Transaction`), `lockTimeout` sets
   `SET LOCK_TIMEOUT` (restored afterwards; error `1222` is `LOCK_TIMEOUT`), and
   `statementTimeout` uses the JDBC query timeout. Clock uses
@@ -816,7 +820,8 @@ policies:
   `SYSTIMESTAMP`. Identifiers are checked against Oracle's 128-byte UTF-8 limit,
   and policies above 1,000 partitions warn (`MANY_PARTITIONS`).
 - The connection user must own the table's schema or hold `ALTER ANY TABLE`
-  (creation), `CREATE ANY TABLE` (detach) and `DROP ANY TABLE` (drop).
+  (creation), `CREATE ANY TABLE` and `LOCK ANY TABLE` (or a non-`READ` object
+  privilege on the table, for detach), and `DROP ANY TABLE` (drop).
 
 ## SAP HANA
 

@@ -35,8 +35,8 @@ import com.sqlapp.data.db.dialect.DialectResolver;
 import com.sqlapp.jdbc.client.WriteEntities.Employee;
 
 /**
- * The native UPSERT of each product when columns are for new rows only. Nothing is
- * sent to a database.
+ * The native UPSERT of each product when columns are for new rows only. Nothing
+ * is sent to a database.
  */
 class FileImportSqlTest {
 

@@ -92,8 +92,8 @@ final class EntityReader {
 			}
 			values = map;
 		} else if (names.size() > 1) {
-			throw new IllegalArgumentException("The key of " + binding.type().getName() + " has the properties "
-					+ names + "; supply them as a Map");
+			throw new IllegalArgumentException("The key of " + binding.type().getName() + " has the properties " + names
+					+ "; supply them as a Map");
 		} else if (key == null) {
 			throw nullKey(binding, names.get(0));
 		} else {
@@ -149,8 +149,7 @@ final class EntityReader {
 	}
 
 	<T> Optional<T> find(final EntityBinding binding, final Map<String, Object> keyColumns,
-			final ResultMappingPlan<T> mapper, final Connection connection, final Dialect dialect)
-			throws SQLException {
+			final ResultMappingPlan<T> mapper, final Connection connection, final Dialect dialect) throws SQLException {
 		final Plan plan = plans.computeIfAbsent(new PlanKey(binding, dialect), EntityReader::createPlan);
 		final Row row = plan.projection().newRow();
 		keyColumns.forEach(row::put);

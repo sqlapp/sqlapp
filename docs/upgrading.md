@@ -8,6 +8,14 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## sqlapp-jdbc binary file values
+
+File Import now requires canonical padded standard Base64 for non-NULL binary
+columns, paired with CSV Export. Convert earlier hex, raw-text, unpadded or
+whitespace-containing binary fields before importing. Invalid encodings fail
+validation before target writes. An unquoted empty field is NULL; a quoted empty
+CSV field is a zero-length byte array. Shared converters are unchanged.
+
 ## Partition maintenance
 
 To support direct partition expiry on auto-partitioned databases (ClickHouse

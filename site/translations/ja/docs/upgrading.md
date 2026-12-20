@@ -5,6 +5,14 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## sqlapp-jdbcのバイナリファイル値 {#sqlapp-jdbc-binary-file-values}
+
+File ImportはCSV Exportと対になり、NULL以外のバイナリ列に正規のパディング付き
+標準Base64を要求するようになりました。従来のHex、生テキスト、パディングなし、
+空白入りのバイナリフィールドはImport前に変換してください。不正な符号化は対象への
+書き込み前の検証で失敗します。引用なしの空フィールドはNULL、引用された空CSV
+フィールドは長さゼロのバイト配列です。共有Converterは変更していません。
+
 ## パーティション保守 {#partition-maintenance}
 
 自動パーティション生成データベース（ClickHouse 24.8 以降および Vertica 25.1 以降の `DROP_PARTITION` と `MOVE`）での直接的なパーティション期限切れ処理に対応するため、`com.sqlapp.data.db.partition` の Java API と Vertica の Dialect リゾルバに以下の 1.0 以前の変更があります。

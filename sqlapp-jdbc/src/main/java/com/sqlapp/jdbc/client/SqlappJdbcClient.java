@@ -210,6 +210,11 @@ public final class SqlappJdbcClient {
 		return new SqlStatement(this, SqlSource.text(sql));
 	}
 
+	/** Starts a CSV_V1 export of mapped writable columns of a registered table. */
+	public FileExport exportTable(final Class<?> type) {
+		return new FileExport(this, binding(type));
+	}
+
 	/**
 	 * Starts a statement from a SQL resource, resolved on the client's class loader
 	 * relative to its resource root. The path is used exactly; no extension or
@@ -224,8 +229,8 @@ public final class SqlappJdbcClient {
 	 * the JDBC escape syntax, with sqlapp comment templates.
 	 *
 	 * <pre>{@code
-	 * SqlCallResult result = jdbc.call("{call add_employee(/*name*&#47;'x', /*id*&#47;0)}")
-	 * 		.param("name", "Alice").outParam("id", DataType.BIGINT).execute();
+	 * SqlCallResult result = jdbc.call("{call add_employee(/*name*&#47;'x', /*id*&#47;0)}").param("name", "Alice")
+	 * 		.outParam("id", DataType.BIGINT).execute();
 	 * Long id = result.get("id", Long.class);
 	 * }</pre>
 	 */
@@ -268,14 +273,14 @@ public final class SqlappJdbcClient {
 	/**
 	 * Runs several operations in one transaction and returns the callback's value.
 	 * Use the client passed to the callback: it shares the mappings and caches of
-	 * this client and runs everything on one connection. Calls on this client inside
-	 * the callback still use their own connection and transaction.
+	 * this client and runs everything on one connection. Calls on this client
+	 * inside the callback still use their own connection and transaction.
 	 *
 	 * <pre>{@code
 	 * long moved = jdbc.inTransaction(tx -> {
 	 * 	tx.insert(new Transfer(from, to));
-	 * 	return tx.sql("UPDATE account SET owner = /*to*&#47;'' WHERE owner = /*from*&#47;''")
-	 * 			.param("to", to).param("from", from).update();
+	 * 	return tx.sql("UPDATE account SET owner = /*to*&#47;'' WHERE owner = /*from*&#47;''").param("to", to).param("from", from)
+	 * 			.update();
 	 * });
 	 * }</pre>
 	 * <p>
@@ -284,9 +289,9 @@ public final class SqlappJdbcClient {
 	 * write in the callback has failed, the transaction is rolled back even if the
 	 * callback catches the failure, and a {@link WriteException} is thrown. On a
 	 * borrowed connection, with Spring and inside another {@code inTransaction} the
-	 * callback takes part in the current transaction, which is neither committed nor
-	 * rolled back here. The callback's client must not escape the callback or be used
-	 * on another thread.
+	 * callback takes part in the current transaction, which is neither committed
+	 * nor rolled back here. The callback's client must not escape the callback or
+	 * be used on another thread.
 	 * </p>
 	 */
 	public <R> R inTransaction(final Function<? super SqlappJdbcClient, ? extends R> work) {
@@ -297,11 +302,11 @@ public final class SqlappJdbcClient {
 	/**
 	 * {@link #inTransaction(Function)} with a transaction isolation level.
 	 * <p>
-	 * A client with its own connections sets the level before the transaction starts
-	 * and restores the previous one afterwards. When the driver refuses the level or
-	 * applies a weaker one, the callback does not run. A transaction that is joined,
-	 * on a borrowed connection, with Spring or inside another {@code inTransaction},
-	 * keeps its level: the call fails with
+	 * A client with its own connections sets the level before the transaction
+	 * starts and restores the previous one afterwards. When the driver refuses the
+	 * level or applies a weaker one, the callback does not run. A transaction that
+	 * is joined, on a borrowed connection, with Spring or inside another
+	 * {@code inTransaction}, keeps its level: the call fails with
 	 * {@link WriteException.Reason#TRANSACTION_REQUIRED} when that level is weaker
 	 * than the requested one.
 	 * </p>
@@ -407,8 +412,8 @@ public final class SqlappJdbcClient {
 	 * Runs work in a new transaction of an owned connection, or in the current
 	 * transaction of a borrowed one.
 	 *
-	 * @param callback whether the work is application code, whose failure is thrown
-	 *                 unchanged
+	 * @param callback  whether the work is application code, whose failure is
+	 *                  thrown unchanged
 	 * @param isolation the required isolation level, or null for the current one
 	 */
 	private <R> R transact(final boolean callback, final IsolationLevel isolation,
@@ -446,9 +451,10 @@ public final class SqlappJdbcClient {
 				final int current = connection.getTransactionIsolation();
 				if (!owns) {
 					if (!isolation.isSatisfiedBy(current)) {
-						throw new WriteException("The current transaction has isolation level "
-								+ IsolationLevel.describe(current) + ", but " + isolation
-								+ " was requested; the owner of the transaction must start it with that level",
+						throw new WriteException(
+								"The current transaction has isolation level " + IsolationLevel.describe(current)
+										+ ", but " + isolation
+										+ " was requested; the owner of the transaction must start it with that level",
 								WriteException.Reason.TRANSACTION_REQUIRED, null, null);
 					}
 				} else if (current != isolation.jdbcValue()) {
@@ -466,8 +472,9 @@ public final class SqlappJdbcClient {
 			working = false;
 			if (owns) {
 				if (scope.failure() != null) {
-					throw new WriteException("The transaction is rolled back: a write in it failed, but the callback"
-							+ " caught the failure: " + scope.failure().getMessage(),
+					throw new WriteException(
+							"The transaction is rolled back: a write in it failed, but the callback"
+									+ " caught the failure: " + scope.failure().getMessage(),
 							WriteException.Reason.EXECUTION_FAILED, null, scope.failure());
 				}
 				committing = true;
@@ -479,8 +486,10 @@ public final class SqlappJdbcClient {
 				failure = new WriteException("Commit failed; the transaction outcome is unknown: " + e.getMessage(),
 						WriteException.Reason.COMMIT_FAILED, null, e);
 			} else {
-				failure = e instanceof SQLException ? new WriteException("Cannot start a transaction: " + e.getMessage(),
-						WriteException.Reason.EXECUTION_FAILED, null, e) : e;
+				failure = e instanceof SQLException
+						? new WriteException("Cannot start a transaction: " + e.getMessage(),
+								WriteException.Reason.EXECUTION_FAILED, null, e)
+						: e;
 				unconfirmed = owns && started && rollback(lease, failure) == TransactionOutcome.UNKNOWN;
 			}
 		} catch (final Error e) {
@@ -534,7 +543,8 @@ public final class SqlappJdbcClient {
 		}
 	}
 
-	// ---- file import -------------------------------------------------------------
+	// ---- file import
+	// -------------------------------------------------------------
 
 	/**
 	 * Imports a CSV or TSV file into the table of a registered type.
@@ -567,8 +577,8 @@ public final class SqlappJdbcClient {
 	 * @param key the key value, or for a composite key a map from each key property
 	 *            to its value
 	 * @return the entity, or empty when no row has this key
-	 * @throws MappingException         when the type is not registered, its table has
-	 *                                  no primary key or the key is not mapped
+	 * @throws MappingException         when the type is not registered, its table
+	 *                                  has no primary key or the key is not mapped
 	 * @throws IllegalArgumentException when the key is incomplete, null or not
 	 *                                  representable in the key column
 	 */
@@ -810,9 +820,9 @@ public final class SqlappJdbcClient {
 			tableOptions.setCreatedAtColumn(c -> false);
 			tableOptions.setUpdatedAtColumn(c -> false);
 			tableOptions.setOptimisticLockColumn(c -> false);
-			tree.setVersionColumn(table -> plan.bindings().stream()
-					.filter(b -> b.table() == table && b.version() != null).map(b -> b.version().column()).findFirst()
-					.orElse(null));
+			tree.setVersionColumn(
+					table -> plan.bindings().stream().filter(b -> b.table() == table && b.version() != null)
+							.map(b -> b.version().column()).findFirst().orElse(null));
 			final EntitySession entitySession = new EntitySession(this, plan, tree, connection, diagnostics);
 			session = entitySession;
 			tree.setAfterTreeBatchHandler(rows -> entitySession.writeBack());
@@ -852,10 +862,8 @@ public final class SqlappJdbcClient {
 							session.updateCount(), session.deleteCount(), execution, outcome, diagnostics);
 			if (e instanceof com.sqlapp.jdbc.sql.OptimisticLockException
 					|| e.getCause() instanceof com.sqlapp.jdbc.sql.OptimisticLockException) {
-				failure = new TreeWriteException(
-						(e instanceof SQLException ? e : e.getCause()).getMessage()
-								+ (outcome == TransactionOutcome.PENDING ? "; the caller must roll back its transaction"
-										: ""),
+				failure = new TreeWriteException((e instanceof SQLException ? e : e.getCause()).getMessage()
+						+ (outcome == TransactionOutcome.PENDING ? "; the caller must roll back its transaction" : ""),
 						WriteException.Reason.VERSION_CONFLICT, partial, e instanceof SQLException ? e : e.getCause());
 			} else if (e instanceof EntitySession.SessionFailure sessionFailure) {
 				failure = new TreeWriteException(e.getMessage(), sessionFailure.reason, partial,
@@ -1030,8 +1038,9 @@ public final class SqlappJdbcClient {
 			try {
 				run.writeVersions();
 			} catch (final RuntimeException e) {
-				failure = new WriteException("The write completed, but a new version could not be set on its input: "
-						+ e.getMessage(), WriteException.Reason.GENERATED_VALUES, completed, e);
+				failure = new WriteException(
+						"The write completed, but a new version could not be set on its input: " + e.getMessage(),
+						WriteException.Reason.GENERATED_VALUES, completed, e);
 			}
 		}
 		reportFailure(lease, failure, run.sessionStateUnknown);
@@ -1103,8 +1112,7 @@ public final class SqlappJdbcClient {
 		return failure;
 	}
 
-	static TransactionOutcome rollback(final ConnectionProvider.ConnectionLease lease,
-			final Throwable failure) {
+	static TransactionOutcome rollback(final ConnectionProvider.ConnectionLease lease, final Throwable failure) {
 		try {
 			lease.connection().rollback();
 			return TransactionOutcome.ROLLED_BACK;
@@ -1217,8 +1225,9 @@ public final class SqlappJdbcClient {
 	}
 
 	/**
-	 * Runs a non-streaming read on one lease and releases it, preserving the primary
-	 * failure. Nothing is committed on an owned connection without auto-commit.
+	 * Runs a non-streaming read on one lease and releases it, preserving the
+	 * primary failure. Nothing is committed on an owned connection without
+	 * auto-commit.
 	 */
 	<R> R withConnection(final String sourceIdentity, final LeaseCallback<R> callback) {
 		return withConnection(sourceIdentity, false, callback);

@@ -767,6 +767,43 @@ MySQLの表が該当します。VerticaとSybase ASEは `insert()` と `update()
 検証中は全レコードのキーをメモリに保持します。実際のデータベースでは、PostgreSQL 17、Oracle 23ai、
 MySQL 8.4、SQL Server 2022で確認しました。
 
+## CSV Export {#csv-export}
+
+登録済みテーブルの、マッピング済み書き込み可能列をExportします。
+
+```java
+ExportResult exported = jdbc.exportTable(Employee.class).to(Path.of("employees.csv"));
+jdbc.importFile(exported.path()).into(Employee.class).insert();
+```
+
+2行目は独立した書き込みです。適切な宛先を選び、先に`exported.eligibility()`を
+確認してください。Exportは対象データや実DBメタデータを検証しません。
+結果には列、省略理由、行数、照合候補キー、ストリーミングプロファイル、タイムゾーン、
+制限を記録します。適格性は登録済みの列・キー規則だけに適用され、制約、値、
+ベンダーの対応状況によってImportできない場合があります。
+
+既定のCSV_V1はBOMなしUTF-8、LFレコード、NULL以外を引用し、NULLは引用なしの
+空フィールド、空文字・空バイナリは引用された空文字にします。文字列の空白、引用符、
+内部のCR/LFは保持します。バイナリのImport・Exportは正規のパディング付き標準Base64を
+使い、不正なテキストは書き込み前に拒否します。Export値の保持にはImportの正規化を
+有効にしないでください。
+
+任意の`columns(...)`は指定した列順を保持します。生成列・計算列は除外します。
+`includeIdentity()`でマッピング済みidentity列を含め、挿入時は`keepIdentity()`を
+指定します。省略したidentity値とシーケンス状態は保持しません。空テーブルはヘッダー
+だけのファイルになります。TSV、浮動小数、LOB、配列、ベンダーオブジェクト列は未対応です。
+ローカルTIMEは秒単位に限ります。対応型と精度規則の詳細は
+[形式契約](../development/sqlapp-jdbc-enhancements.md#export-and-round-trip-contract)を参照してください。
+
+Exportは事前件数取得や全行収集をせず、1回のSELECTをストリーミングします。
+ドライバのバッファリングは記録したプロファイルに依存します。行順やスナップショットの
+一貫性は保証しません。借用トランザクションは変更しません。
+`charset(...)`はCSV_V1外の高度な設定で、Importと一致させる必要があります。
+既存の出力ファイルは上書きしません。失敗時は新規ファイルを削除します。後始末が
+失敗した場合は`ExportException.getPartialFile()`で残存した未完成ファイルを示し、
+後始末エラーを原因例外のsuppressedに保持します。成功して戻った後に出力を利用して
+ください。H2で往復をテスト済みです。このExport APIの外部DB往復は未検証です。
+
 ## 失敗時の扱い {#failures}
 
 失敗はすべて非チェック例外 `SqlappJdbcException` のサブクラスで、SQLの出所

@@ -238,8 +238,8 @@ class TransactionH2Test {
 		final int level = jdbc.inTransaction(IsolationLevel.SERIALIZABLE, tx -> {
 			rename(tx, "A", "x").update();
 			tx.useTransaction(IsolationLevel.REPEATABLE_READ, nested -> rename(nested, "B", "y").update());
-			return tx.sql("SELECT 1").query((row, number) -> row.getStatement().getConnection().getTransactionIsolation())
-					.single();
+			return tx.sql("SELECT 1")
+					.query((row, number) -> row.getStatement().getConnection().getTransactionIsolation()).single();
 		});
 		assertEquals(Connection.TRANSACTION_SERIALIZABLE, level);
 		assertEquals(List.of("setTransactionIsolation(8)", "setAutoCommit(false)", "commit", "setAutoCommit(true)",

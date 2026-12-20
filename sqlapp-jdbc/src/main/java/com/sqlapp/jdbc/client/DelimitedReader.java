@@ -43,12 +43,14 @@ import com.univocity.parsers.tsv.TsvParser;
 import com.univocity.parsers.tsv.TsvParserSettings;
 
 /**
- * Reads CSV and TSV with univocity-parsers, set up to keep every value as it is in
- * the file: spaces and lines starting with {@code #} are data.
+ * Reads CSV and TSV with univocity-parsers, set up to keep every value as it is
+ * in the file: spaces and lines starting with {@code #} are data.
  */
 final class DelimitedReader implements ImportReader {
 
-	/** Longest value, so that a missing quote does not read a large file into one. */
+	/**
+	 * Longest value, so that a missing quote does not read a large file into one.
+	 */
 	static final int MAX_FIELD_LENGTH = 16 * 1024 * 1024;
 
 	private static final int MAX_COLUMNS = 4096;
@@ -201,9 +203,9 @@ final class DelimitedReader implements ImportReader {
 	}
 
 	/**
-	 * Turns CR LF and CR into LF and ends the last record with one, because the parser
-	 * loses a backslash at the end of the file. Only for TSV, where a line break in a
-	 * value is written as an escape.
+	 * Turns CR LF and CR into LF and ends the last record with one, because the
+	 * parser loses a backslash at the end of the file. Only for TSV, where a line
+	 * break in a value is written as an escape.
 	 */
 	private static final class LineBreakReader extends Reader {
 		private final Reader source;

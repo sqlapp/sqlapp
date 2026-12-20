@@ -63,6 +63,7 @@ class SqlServerPartitionMaintenanceDockerTest {
 			SQLServerDataSource ds = dataSource(container, dbName);
 			Path workDir = Files.createTempDirectory(directory, "ver-");
 			verifyCoreLifecycle(ds, workDir);
+			verifySeveralDetachesInOneRun(ds, Files.createTempDirectory(directory, "multi-"));
 			if (image.contains("2022")) {
 				verifyDateTimeTypesAndMoveRows(ds, Files.createTempDirectory(directory, "dt-"));
 				verifyLockTimeoutAndRunLock(ds, Files.createTempDirectory(directory, "lock-"));
@@ -173,6 +174,67 @@ class SqlServerPartitionMaintenanceDockerTest {
 			archiveCmd.run();
 			assertEquals(1, queryLong(sql, "SELECT COUNT(*) FROM archive." + expiredStaging));
 		}
+	}
+
+	/**
+	 * Each MERGE RANGE renumbers the partitions, so the second detach of a run must
+	 * still take the rows of its own month and not those of a retained one.
+	 */
+	private static void verifySeveralDetachesInOneRun(SQLServerDataSource ds, Path workDir) throws Exception {
+		LocalDate currentMonth = LocalDate.now(ZoneId.of("Asia/Tokyo")).withDayOfMonth(1);
+		LocalDate mMinus3 = currentMonth.minusMonths(3);
+		LocalDate mMinus2 = currentMonth.minusMonths(2);
+		LocalDate mMinus1 = currentMonth.minusMonths(1);
+
+		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+			sql.execute("CREATE PARTITION FUNCTION pf_multi (date) AS RANGE RIGHT FOR VALUES ('" + mMinus3 + "', '"
+					+ mMinus2 + "', '" + mMinus1 + "', '" + currentMonth + "')");
+			sql.execute("CREATE PARTITION SCHEME ps_multi AS PARTITION pf_multi ALL TO ([PRIMARY])");
+			sql.execute("CREATE TABLE dbo.multi (id int NOT NULL, created_at date NOT NULL) ON ps_multi (created_at)");
+			sql.execute("INSERT INTO dbo.multi VALUES (3, '" + mMinus3.plusDays(1) + "'), (2, '" + mMinus2.plusDays(1)
+					+ "'), (1, '" + mMinus1.plusDays(1) + "'), (0, '" + currentMonth + "')");
+
+			File policyFile = workDir.resolve("multi-policy.yaml").toFile();
+			Files.writeString(policyFile.toPath(), """
+					policies:
+					  - id: multi-monthly
+					    table: dbo.multi
+					    interval: MONTH
+					    timeZone: Asia/Tokyo
+					    ahead: 0
+					    retention:
+					      months: 1
+					    expiry:
+					      action: DETACH
+					      mode: NORMAL
+					      maxPerRun: 2
+					""", StandardCharsets.UTF_8);
+			ApplyPartitionMaintenanceCommand apply = new ApplyPartitionMaintenanceCommand();
+			apply.setDataSource(ds);
+			apply.setPolicyFile(policyFile);
+			apply.setRunDirectory(workDir.resolve("multi-runs").toFile());
+			apply.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH));
+			apply.run();
+			PartitionParentApplyResult result = apply.getResult().results().getFirst();
+			assertEquals(PartitionExpiryResult.Status.APPLIED, result.expiry().status(), () -> result.toString());
+			assertEquals(2, result.expiry().partitions().size(), () -> result.toString());
+
+			assertEquals("3", ids(sql, "dbo.multi_x" + mMinus3.toString().replace("-", "")));
+			assertEquals("2", ids(sql, "dbo.multi_x" + mMinus2.toString().replace("-", "")));
+			assertEquals("0,1", ids(sql, "dbo.multi"));
+			// the retained rows are still in partitions of their own
+			assertEquals(2, queryLong(sql, "SELECT COUNT(DISTINCT $PARTITION.pf_multi(created_at)) FROM dbo.multi"));
+		}
+	}
+
+	private static String ids(Statement sql, String table) throws SQLException {
+		StringBuilder ids = new StringBuilder();
+		try (ResultSet rs = sql.executeQuery("SELECT id FROM " + table + " ORDER BY id")) {
+			while (rs.next()) {
+				ids.append(ids.isEmpty() ? "" : ",").append(rs.getInt(1));
+			}
+		}
+		return ids.toString();
 	}
 
 	private static void verifyDateTimeTypesAndMoveRows(SQLServerDataSource ds, Path workDir) throws Exception {

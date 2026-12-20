@@ -119,15 +119,14 @@ class SqlTextCacheTest {
 		assertSame(node, jdbc.textNode(SEARCH, jdbc.dialect()));
 		assertEquals(1, jdbc.textNodes.size());
 		// The shared template does not hide a parameter that this statement lacks.
-		assertThrows(SqlTemplateException.class,
-				() -> jdbc.sql(SEARCH).param("ids", null).query(Integer.class).list());
+		assertThrows(SqlTemplateException.class, () -> jdbc.sql(SEARCH).param("ids", null).query(Integer.class).list());
 	}
 
 	@Test
 	void explicitCountTextIsCached() {
 		for (int i = 0; i < 2; i++) {
-			assertEquals(3, jdbc.sql("SELECT id FROM t").query(Integer.class).countSql("SELECT COUNT(id) FROM t")
-					.count());
+			assertEquals(3,
+					jdbc.sql("SELECT id FROM t").query(Integer.class).countSql("SELECT COUNT(id) FROM t").count());
 			assertEquals(1, jdbc.textNodes.size());
 		}
 	}

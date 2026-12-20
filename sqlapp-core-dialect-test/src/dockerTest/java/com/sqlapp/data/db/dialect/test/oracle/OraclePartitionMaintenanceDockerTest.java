@@ -10,20 +10,28 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import javax.sql.DataSource;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.testcontainers.oracle.OracleContainer;
 
 import com.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
@@ -33,6 +41,7 @@ import com.sqlapp.data.db.partition.PartitionExpiry;
 import com.sqlapp.data.db.partition.PartitionExpiryResult;
 import com.sqlapp.data.db.partition.PartitionParentApplyResult;
 import com.sqlapp.data.db.partition.PartitionPolicyResult;
+import com.sqlapp.exceptions.CommandException;
 
 import oracle.jdbc.pool.OracleDataSource;
 
@@ -358,6 +367,194 @@ class OraclePartitionMaintenanceDockerTest {
 				dropQuietly(sql, "PM_DEFERRED");
 			}
 		}
+	}
+
+	/**
+	 * Where another session holds the partition, so that the detach stops half way.
+	 */
+	enum Interruption {
+		/** CREATE TABLE ran; EXCHANGE PARTITION cannot get its lock. */
+		AFTER_CREATE,
+		/** EXCHANGE PARTITION ran; the lock taken before DROP PARTITION times out. */
+		AFTER_EXCHANGE
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "AFTER_CREATE, IMMEDIATE, true", "AFTER_EXCHANGE, IMMEDIATE, true", "AFTER_CREATE, IMMEDIATE, false",
+			"AFTER_EXCHANGE, IMMEDIATE, false", "AFTER_CREATE, DEFERRED, false", "AFTER_EXCHANGE, DEFERRED, false" })
+	void finishesDetachInterruptedByALock(Interruption interruption, String segment, boolean withRow) throws Exception {
+		OracleDataSource ds = dataSource();
+		LocalDate currentMonth = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
+		String pOld = "PM_INT_P" + YM.format(currentMonth.minusMonths(3));
+		Path workDir = Files.createTempDirectory(directory, "interrupted-");
+		try (Connection conn = ds.getConnection();
+				Statement sql = conn.createStatement();
+				Connection blocker = ds.getConnection();
+				Statement blocking = blocker.createStatement()) {
+			try {
+				createInterruptTable(sql, segment, currentMonth);
+				if (withRow) {
+					sql.execute("INSERT INTO PM_INT VALUES (1, " + toDate(currentMonth.minusMonths(3)) + ")");
+				}
+				File policyFile = interruptPolicy(conn, workDir);
+				blocker.setAutoCommit(false);
+				String hook = interruption == Interruption.AFTER_CREATE ? " EXCHANGE PARTITION " : "LOCK TABLE ";
+				DataSource interrupted = beforeStatement(ds, hook,
+						() -> blocking.execute("LOCK TABLE PM_INT PARTITION (" + pOld + ") IN SHARE MODE"));
+
+				PartitionParentApplyResult first = applyInterrupt(interrupted, policyFile, workDir);
+				assertEquals(PartitionExpiryResult.Status.PENDING_DETACH, first.expiry().status(),
+						() -> first.toString());
+				assertTrue(tableExists(sql, pOld));
+				assertEquals(1, partitions(sql, pOld));
+				blocker.rollback();
+
+				PartitionParentApplyResult second = applyInterrupt(ds, policyFile, workDir);
+				assertEquals(PartitionExpiryResult.Status.APPLIED, second.recovery().status(),
+						() -> second.recovery().toString());
+				assertEquals(0, partitions(sql, pOld));
+				assertEquals(withRow ? 1 : 0, count(sql, "SELECT COUNT(*) FROM " + pOld));
+				assertEquals(1, count(sql, "SELECT COUNT(*) FROM PM_INT"));
+			} finally {
+				blocker.rollback();
+				dropQuietly(sql, pOld);
+				dropQuietly(sql, "PM_INT");
+			}
+		}
+	}
+
+	@Test
+	void keepsRowsThatArriveBetweenExchangeAndDrop() throws Exception {
+		OracleDataSource ds = dataSource();
+		LocalDate currentMonth = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
+		String pOld = "PM_INT_P" + YM.format(currentMonth.minusMonths(3));
+		Path workDir = Files.createTempDirectory(directory, "late-");
+		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+			try {
+				createInterruptTable(sql, "IMMEDIATE", currentMonth);
+				String old = toDate(currentMonth.minusMonths(3));
+				sql.execute("INSERT INTO PM_INT VALUES (1, " + old + ")");
+				File policyFile = interruptPolicy(conn, workDir);
+				DataSource late = beforeStatement(ds, "LOCK TABLE ",
+						() -> sql.execute("INSERT INTO PM_INT VALUES (9, " + old + ")"));
+
+				PartitionParentApplyResult first = applyInterrupt(late, policyFile, workDir);
+				assertEquals(PartitionExpiryResult.Status.PENDING_DETACH, first.expiry().status(),
+						() -> first.toString());
+				assertEquals(9, count(sql, "SELECT MAX(ID) FROM PM_INT PARTITION (" + pOld + ")"));
+				assertEquals(1, count(sql, "SELECT MAX(ID) FROM " + pOld));
+
+				// both have rows: the next run does not choose one of them either
+				PartitionParentApplyResult second = applyInterrupt(ds, policyFile, workDir);
+				assertFalse(second.recovery().isSuccessful(), () -> second.recovery().toString());
+				assertEquals(9, count(sql, "SELECT MAX(ID) FROM PM_INT PARTITION (" + pOld + ")"));
+				assertEquals(1, count(sql, "SELECT MAX(ID) FROM " + pOld));
+			} finally {
+				dropQuietly(sql, pOld);
+				dropQuietly(sql, "PM_INT");
+			}
+		}
+	}
+
+	private static void createInterruptTable(Statement sql, String segment, LocalDate currentMonth)
+			throws SQLException {
+		sql.execute("CREATE TABLE PM_INT (ID NUMBER(10) NOT NULL, CREATED_AT DATE NOT NULL) SEGMENT CREATION " + segment
+				+ " PARTITION BY RANGE (CREATED_AT) (PARTITION PM_INT_P" + YM.format(currentMonth.minusMonths(3))
+				+ " VALUES LESS THAN (" + toDate(currentMonth.minusMonths(2)) + "), PARTITION PM_INT_P"
+				+ YM.format(currentMonth.minusMonths(1)) + " VALUES LESS THAN (" + toDate(currentMonth)
+				+ "), PARTITION PM_INT_P" + YM.format(currentMonth) + " VALUES LESS THAN ("
+				+ toDate(currentMonth.plusMonths(1)) + "))");
+		sql.execute("INSERT INTO PM_INT VALUES (2, " + toDate(currentMonth) + ")");
+	}
+
+	private static File interruptPolicy(Connection conn, Path workDir) throws Exception {
+		Path policyFile = workDir.resolve("policy.yaml");
+		Files.writeString(policyFile, """
+				policies:
+				  - id: interrupted
+				    table: %s.PM_INT
+				    interval: MONTH
+				    timeZone: UTC
+				    ahead: 0
+				    retention:
+				      months: 1
+				    nameTemplate: "PM_INT_P{start:yyyyMM}"
+				    expiry:
+				      action: DETACH
+				      mode: NORMAL
+				      maxPerRun: 1
+				      finalizePending: true
+				""".formatted(conn.getMetaData().getUserName().toUpperCase(Locale.ROOT)), StandardCharsets.UTF_8);
+		return policyFile.toFile();
+	}
+
+	private static PartitionParentApplyResult applyInterrupt(DataSource ds, File policyFile, Path workDir) {
+		ApplyPartitionMaintenanceCommand apply = new ApplyPartitionMaintenanceCommand();
+		apply.setDataSource(ds);
+		apply.setPolicyFile(policyFile);
+		apply.setRunDirectory(workDir.resolve("runs").toFile());
+		apply.setLockTimeout(Duration.ofSeconds(1));
+		apply.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.FINALIZE));
+		try {
+			apply.run();
+		} catch (CommandException e) {
+			// the caller asserts the result of a run that did not succeed
+		}
+		assertNotNull(apply.getResult());
+		return apply.getResult().results().getFirst();
+	}
+
+	private static long partitions(Statement sql, String name) throws SQLException {
+		return count(sql, "SELECT COUNT(*) FROM USER_TAB_PARTITIONS WHERE TABLE_NAME = 'PM_INT' AND PARTITION_NAME = '"
+				+ name + "'");
+	}
+
+	private interface SqlAction {
+		void run() throws SQLException;
+	}
+
+	/**
+	 * Runs the action once, just before the first statement that contains the text.
+	 */
+	private static DataSource beforeStatement(DataSource ds, String text, SqlAction action) {
+		AtomicBoolean done = new AtomicBoolean();
+		return proxy(DataSource.class, ds,
+				(method, args,
+						result) -> result instanceof Connection connection ? proxy(Connection.class, connection,
+								(m, a, r) -> r instanceof Statement statement && m.equals("createStatement")
+										? proxy(Statement.class, statement, (sm, sa, sr) -> sr, (sm, sa) -> {
+											if (sm.equals("execute") && ((String) sa[0]).contains(text)
+													&& done.compareAndSet(false, true)) {
+												action.run();
+											}
+										})
+										: r,
+								(m, a) -> {
+								}) : result,
+				(method, args) -> {
+				});
+	}
+
+	private interface After {
+		Object apply(String method, Object[] args, Object result);
+	}
+
+	private interface Before {
+		void accept(String method, Object[] args) throws SQLException;
+	}
+
+	private static <T> T proxy(Class<T> type, T target, After after, Before before) {
+		return type.cast(Proxy.newProxyInstance(
+				type.getClassLoader() == null ? OraclePartitionMaintenanceDockerTest.class.getClassLoader()
+						: type.getClassLoader(),
+				new Class<?>[] { type }, (p, method, args) -> {
+					before.accept(method.getName(), args);
+					try {
+						return after.apply(method.getName(), args, method.invoke(target, args));
+					} catch (InvocationTargetException e) {
+						throw e.getCause();
+					}
+				}));
 	}
 
 	private static long count(Statement sql, String query) throws SQLException {
