@@ -488,7 +488,8 @@ policies:
 ```
 
 - 対象はカラムテーブルにおける `DATE`、`SECONDDATE`、`TIMESTAMP` の単一列による単一階層の `RANGE` パーティション分割のみです。ローテーブル、複数階層（サブパーティション）表、3 階層／定義ベースの表、動的レンジパーティション（`OTHERS DYNAMIC THRESHOLD` / `INTERVAL`）、複数列キー、式のキー（`YEAR(col)`、`MONTH(col)`、`HOUR(col)`）は `UNSUPPORTED` / `UNSUPPORTED_KEY` として報告します。
-- 各パーティションは明示的な半開区間（`'low' <= VALUES < 'high'`）を持ちます。新しいパーティションは `ALTER TABLE schema.table ADD PARTITION 'low' <= VALUES < 'high'` で追加します。
+- 各パーティションは明示的な半開の日付粒度境界（`'yyyy-MM-dd' <= VALUES < 'yyyy-MM-dd'`）を持ちます。SAP HANA の `TABLE_PARTITIONS` カタログは境界を `yyyyMMdd` 形式で返し、`ADD PARTITION` DDL は `DATE`、`SECONDDATE`、`TIMESTAMP` のいずれの列でも日付のみのリテラル（`ALTER TABLE schema.table ADD PARTITION '2026-12-01' <= VALUES < '2027-01-01'`）で出力します。
+- `DAY`、`MONTH`、`YEAR` 間隔に対応します。列をそのままキーにした SAP HANA の RANGE パーティションは日付粒度の境界しか受け付けないため、`HOUR` は `UNSUPPORTED`（`UNSUPPORTED_OPERATION`）として報告します。
 - `PARTITION OTHERS`（デフォルトパーティション）がある場合、SAP HANA は `ADD PARTITION` 時に該当する行を `OTHERS` から新しいパーティションへ自動的に移動します。計画では `DUMMY` に対する 1 回のクエリで各新範囲の行数を `LIMIT (maxRows + 1)` で数え、行がある場合は `defaultPartition.moveRows`、`maxRows`、`allowDefaultRowMove` が必要です（指定がない場合は `DEFAULT_PARTITION_HAS_ROWS`）。
 - SAP HANA の DDL は自動コミットするため、作成はデータベーストランザクションの外で実行します。
 - SAP HANA 2.0 にはメタデータのみの `DETACH` / `EXCHANGE` / `SWITCH` パーティション操作がないため、`expiry`（`DETACH`、`ARCHIVE`、`DROP`）は非対応であり `UNSUPPORTED_OPERATION` として報告します。`retention` を設定した場合の期限切れパーティションの報告は行います。

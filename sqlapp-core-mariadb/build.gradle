@@ -5,7 +5,7 @@ plugins {
 dependencies {
 	implementation project(':sqlapp-core')
 	api project(':sqlapp-core-mysql')
-	implementation('org.mariadb.jdbc:mariadb-java-client:3.5.9')
+	implementation('org.mariadb.jdbc:mariadb-java-client:4.0.0')
 	testImplementation project(':sqlapp-core-test')
 }
 

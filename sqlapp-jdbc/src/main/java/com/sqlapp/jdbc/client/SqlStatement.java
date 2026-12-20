@@ -45,6 +45,7 @@ public final class SqlStatement {
 	private final Map<String, Object> parameters = new LinkedHashMap<>();
 	private final Map<String, String> columnMappings = new LinkedHashMap<>();
 	private final Set<String> excludedProperties = new LinkedHashSet<>();
+	private boolean ignoreMissingProperties;
 	private Integer fetchSize;
 	private Integer queryTimeout;
 	private StreamingMode streamingMode = StreamingMode.DEFAULT;
@@ -147,6 +148,17 @@ public final class SqlStatement {
 	}
 
 	/**
+	 * Allows a bean query to omit writable properties (false by default). Missing
+	 * properties are left at their constructor/field initializer values; setters
+	 * are not called. Records and scalars do not support this option. SQL NULL for
+	 * a primitive and invalid or ambiguous mappings still fail.
+	 */
+	public SqlStatement ignoreMissingProperties(final boolean ignore) {
+		this.ignoreMissingProperties = ignore;
+		return this;
+	}
+
+	/**
 	 * Freezes a reusable query that maps rows to {@code type}: a scalar type
 	 * (single column), a record, or a class with a no-argument constructor. Column
 	 * names come from the registered mapping of the type or from {@link DbColumn},
@@ -155,18 +167,56 @@ public final class SqlStatement {
 	public <T> SqlQuery<T> query(final Class<T> type) {
 		Objects.requireNonNull(type, "type");
 		final ResultTypeMetadata metadata = client.metadata(type);
+		if (ignoreMissingProperties && metadata.kind() != ResultTypeMetadata.Kind.BEAN) {
+			throw new IllegalStateException("ignoreMissingProperties requires a bean result type;"
+					+ " use a projection record or a RowMapper for partial record results");
+		}
 		return new SqlQuery<>(client, source, null, snapshot(), fetchSize, queryTimeout, streamingMode, metadata, null,
-				Map.copyOf(columnMappings), Set.copyOf(excludedProperties));
+				Map.copyOf(columnMappings), Set.copyOf(excludedProperties), ignoreMissingProperties);
+	}
+
+	/**
+	 * Queries maps keyed by exact JDBC column labels in column order. Labels must
+	 * be unique ignoring case; use SQL aliases for joins. SQL NULL remains null.
+	 * Blob/Clob/SQLXML/Array values are materialized before resources close; other
+	 * values retain the driver's Java types. Maps are unmodifiable.
+	 */
+	public SqlQuery<Map<String, Object>> query() {
+		requireNoPropertyMapping();
+		return new SqlQuery<>(client, source, null, snapshot(), fetchSize, queryTimeout, streamingMode, null, null,
+				Map.of(), Set.of(), false);
+	}
+
+	/**
+	 * Processes the entire result set within the managed connection lifetime. The
+	 * callback advances the cursor itself, including for empty results. Fetch size
+	 * is a driver hint; this does not guarantee server-side streaming.
+	 */
+	public <T> T extract(final ResultSetExtractor<T> extractor) {
+		Objects.requireNonNull(extractor, "extractor");
+		requireNoPropertyMapping();
+		if (streamingMode != StreamingMode.DEFAULT) {
+			throw new IllegalStateException("streamingMode applies to query(...).stream(), not to extract(...)");
+		}
+		return query((rs, row) -> null).extract(extractor);
+	}
+
+	private void requireNoPropertyMapping() {
+		if (!columnMappings.isEmpty() || !excludedProperties.isEmpty() || ignoreMissingProperties) {
+			throw new IllegalStateException(
+					"mapColumn/excludeProperty/ignoreMissingProperties require a typed bean query");
+		}
 	}
 
 	/** Freezes a reusable query that maps rows with a custom mapper. */
 	public <T> SqlQuery<T> query(final RowMapper<T> mapper) {
 		Objects.requireNonNull(mapper, "mapper");
-		if (!columnMappings.isEmpty() || !excludedProperties.isEmpty()) {
-			throw new IllegalStateException("mapColumn/excludeProperty do not apply to a custom RowMapper");
+		if (!columnMappings.isEmpty() || !excludedProperties.isEmpty() || ignoreMissingProperties) {
+			throw new IllegalStateException(
+					"mapColumn/excludeProperty/ignoreMissingProperties do not apply to a custom RowMapper");
 		}
 		return new SqlQuery<>(client, source, null, snapshot(), fetchSize, queryTimeout, streamingMode, null, mapper,
-				Map.of(), Set.of());
+				Map.of(), Set.of(), false);
 	}
 
 	/**
@@ -181,12 +231,65 @@ public final class SqlStatement {
 	 * @throws WriteException when the statement or its transaction fails
 	 */
 	public long update() {
-		if (!columnMappings.isEmpty() || !excludedProperties.isEmpty() || fetchSize != null
+		requireWriteOptions();
+		return client.update(source, snapshot(), queryTimeout);
+	}
+
+	/**
+	 * Executes one update and returns all generated key rows as reported by JDBC.
+	 * Without column names, requests RETURN_GENERATED_KEYS; explicit column names
+	 * use the JDBC column-name overload. Support and returned keys depend on the
+	 * driver. Uses the same transaction rules as {@link #update()}.
+	 */
+	public SqlUpdateResult updateAndReturnKeys(final String... keyColumns) {
+		requireWriteOptions();
+		Objects.requireNonNull(keyColumns, "keyColumns");
+		final String[] columns = keyColumns.clone();
+		final Set<String> seen = new LinkedHashSet<>();
+		for (final String column : columns) {
+			if (column == null || column.isBlank() || !seen.add(column)) {
+				throw new IllegalArgumentException("Generated key column names must be non-blank and unique");
+			}
+		}
+		return client.updateAndReturnKeys(source, snapshot(), queryTimeout, columns);
+	}
+
+	/** Executes parameter sets in order, in one transaction, in batches of 500. */
+	public long[] batchUpdate(final Collection<? extends Map<String, ?>> rows) {
+		return batchUpdate(rows, 500);
+	}
+
+	/**
+	 * Executes parameter sets in bounded JDBC batches in one transaction. Per-row
+	 * parameters override common parameters. Consecutive equal SQL shapes share a
+	 * statement; dynamic SQL changes flush the batch. Drivers without batch support
+	 * execute sequential updates. Counts retain JDBC SUCCESS_NO_INFO. Empty input
+	 * executes nothing and acquires no connection.
+	 * 
+	 * @throws SqlBatchException for JDBC failures, with reported partial counts
+	 */
+	public long[] batchUpdate(final Collection<? extends Map<String, ?>> rows, final int batchSize) {
+		requireWriteOptions();
+		Objects.requireNonNull(rows, "rows");
+		if (batchSize <= 0) {
+			throw new IllegalArgumentException("batchSize must be positive: " + batchSize);
+		}
+		final List<Map<String, Object>> inputs = new ArrayList<>(rows.size());
+		for (final Map<String, ?> row : rows) {
+			Objects.requireNonNull(row, "row");
+			final Map<String, Object> values = new LinkedHashMap<>(parameters);
+			row.forEach((name, value) -> values.put(name, requireReplayable(name, value)));
+			inputs.add(snapshot(values));
+		}
+		return inputs.isEmpty() ? new long[0] : client.batchUpdate(source, inputs, queryTimeout, batchSize);
+	}
+
+	private void requireWriteOptions() {
+		if (!columnMappings.isEmpty() || !excludedProperties.isEmpty() || ignoreMissingProperties || fetchSize != null
 				|| streamingMode != StreamingMode.DEFAULT) {
 			throw new IllegalStateException(
-					"mapColumn, excludeProperty, fetchSize and streamingMode apply to query(...), not to update()");
+					"mapColumn, excludeProperty, ignoreMissingProperties, fetchSize and streamingMode apply to query(...), not to writes");
 		}
-		return client.update(source, snapshot(), queryTimeout);
 	}
 
 	/**
@@ -203,7 +306,7 @@ public final class SqlStatement {
 	 */
 	public PreparedSql prepare(final boolean includeValues) {
 		return new SqlQuery<Object>(client, source, null, snapshot(), fetchSize, queryTimeout, streamingMode, null,
-				(rs, row) -> null, Map.of(), Set.of()).prepare(includeValues);
+				(rs, row) -> null, Map.of(), Set.of(), false).prepare(includeValues);
 	}
 
 	private Map<String, Object> snapshot() {

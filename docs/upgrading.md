@@ -8,13 +8,28 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Automatic Schema discovery for sqlapp-jdbc
+
+Registering entities with `.register(...)` without `.schema(...)` now discovers
+their table metadata during `build()`. Previously this failed without connecting.
+The database tables must exist and be readable at that time. Explicit Schema,
+including an empty Schema, disables discovery and remains authoritative; missing
+tables are not fetched to supplement it. SQL-only clients still do not connect at
+construction. Metadata is cached for the client lifetime; rebuild after schema changes.
+
+In Boot, `sqlapp.jdbc.entities` without `sqlapp.jdbc.schema-locations` now accesses
+the database during startup, after Boot's database initializers. Supplying Schema
+XML retains offline construction. No DDL is run by the client.
+
 ## Parquet libraries in sqlapp-parquet
 
 `sqlapp-core` and `sqlapp-jdbc` no longer bring Parquet, Hadoop and their
 dependencies such as Netty, ZooKeeper and Guava. Add
 `com.sqlapp:sqlapp-parquet` to read or write Parquet with them. `sqlapp-command`
-and the Gradle plugin include it. Java APIs are unchanged. An application that used
-one of these libraries through `sqlapp-core` must declare it itself.
+and the Gradle plugin include it. Java APIs are unchanged. `sqlapp-parquet` has the
+two Hadoop JARs that Parquet refers to, without the dependencies of Hadoop. An
+application that used one of the removed libraries through sqlapp must declare it
+itself. Parquet files compressed with SNAPPY, GZIP, ZSTD or LZ4_RAW can now be read.
 
 ## sqlapp-jdbc failure messages and SQL log
 

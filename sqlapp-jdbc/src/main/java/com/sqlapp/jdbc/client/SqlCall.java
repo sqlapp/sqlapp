@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import com.sqlapp.data.converter.Converters;
@@ -52,6 +53,7 @@ public final class SqlCall {
 	private final Map<String, Output> outputs = new LinkedHashMap<>();
 	private final List<Rows<?>> resultSets = new ArrayList<>();
 	private Integer queryTimeout;
+	private Integer fetchSize;
 
 	SqlCall(final SqlappJdbcClient client, final SqlSource source) {
 		this.client = client;
@@ -63,16 +65,30 @@ public final class SqlCall {
 	}
 
 	/** How the rows of a result set or cursor are mapped. */
-	record Rows<T>(ResultTypeMetadata metadata, RowMapper<T> mapper) {
+	record Rows<T>(ResultTypeMetadata metadata, RowMapper<T> mapper, Consumer<? super T> consumer,
+			ResultSetConsumer handler) {
 
-		/** Reads every row and closes the result set. */
-		List<T> read(final ResultSet resultSet, final Converters converters, final String identity)
+		/**
+		 * Reads or processes the result and closes it. Null marks callback processing.
+		 */
+		List<T> read(final ResultSet resultSet, final Converters converters, final String identity, final int fetchSize)
 				throws SQLException {
 			try (resultSet) {
-				resultSet.setFetchSize(SqlappJdbcClient.DEFAULT_FETCH_SIZE);
+				resultSet.setFetchSize(fetchSize);
+				if (handler != null) {
+					handler.accept(resultSet);
+					return null;
+				}
 				final RowMapper<T> rowMapper = mapper != null ? mapper
 						: ResultMappingPlan.create(metadata, resultSet.getMetaData(), Map.of(), Set.of(), converters,
 								identity);
+				if (consumer != null) {
+					int rowNumber = 0;
+					while (resultSet.next()) {
+						consumer.accept(rowMapper.mapRow(resultSet, rowNumber++));
+					}
+					return null;
+				}
 				final List<T> rows = new ArrayList<>();
 				while (resultSet.next()) {
 					rows.add(rowMapper.mapRow(resultSet, rows.size()));
@@ -157,6 +173,61 @@ public final class SqlCall {
 		return this;
 	}
 
+	/**
+	 * Processes rows of the next result set synchronously, without retaining them.
+	 * Mapping is the same as for {@link #resultSet(Class)}. The callback must not
+	 * use the call's connection for another statement. An exception fails the call.
+	 */
+	public <T> SqlCall resultSet(final Class<T> rowType, final Consumer<? super T> consumer) {
+		resultSets.add(consuming(rows(rowType), consumer));
+		return this;
+	}
+
+	/**
+	 * Processes the next result set with a custom mapper and a per-row callback.
+	 */
+	public <T> SqlCall resultSet(final RowMapper<T> mapper, final Consumer<? super T> consumer) {
+		resultSets.add(consuming(rows(mapper), consumer));
+		return this;
+	}
+
+	/**
+	 * Processes the next result set directly, without retaining rows. The handler
+	 * advances the cursor itself and may return early. Called also for no rows.
+	 */
+	public SqlCall resultSet(final ResultSetConsumer handler) {
+		resultSets.add(handling(handler));
+		return this;
+	}
+
+	/** Processes an OUT cursor row by row without retaining its rows. */
+	public <T> SqlCall outCursor(final String name, final Class<T> rowType, final Consumer<? super T> consumer) {
+		return output(name, new Output(ParameterDirection.Output, null, consuming(rows(rowType), consumer)));
+	}
+
+	/** Processes an OUT cursor using a custom mapper and a per-row callback. */
+	public <T> SqlCall outCursor(final String name, final RowMapper<T> mapper, final Consumer<? super T> consumer) {
+		return output(name, new Output(ParameterDirection.Output, null, consuming(rows(mapper), consumer)));
+	}
+
+	/** Processes an OUT cursor directly; the handler advances the cursor itself. */
+	public SqlCall outCursor(final String name, final ResultSetConsumer handler) {
+		return output(name, new Output(ParameterDirection.Output, null, handling(handler)));
+	}
+
+	/**
+	 * Positive driver fetch-size hint. When set, applies to the statement before
+	 * execution and to each returned result set/cursor. Does not guarantee
+	 * server-side streaming; drivers may buffer complete results.
+	 */
+	public SqlCall fetchSize(final int rows) {
+		if (rows <= 0) {
+			throw new IllegalArgumentException("fetchSize must be positive: " + rows);
+		}
+		this.fetchSize = rows;
+		return this;
+	}
+
 	/** JDBC statement timeout in seconds. */
 	public SqlCall queryTimeout(final int seconds) {
 		if (seconds < 0) {
@@ -167,10 +238,10 @@ public final class SqlCall {
 	}
 
 	/**
-	 * Runs the call and reads all its results before returning. A call can write,
-	 * so its transaction is that of {@link SqlStatement#update()}: on a data source
-	 * client it commits on success and rolls back on failure, otherwise it takes
-	 * part in the current transaction.
+	 * Runs the call and reads or processes its results before returning. A call can
+	 * write, so its transaction is that of {@link SqlStatement#update()}: on a data
+	 * source client it commits on success and rolls back on failure, otherwise it
+	 * takes part in the current transaction.
 	 *
 	 * @throws WriteException         when the call or its transaction fails
 	 * @throws SqlTemplateException   when a parameter is missing or an output
@@ -180,15 +251,23 @@ public final class SqlCall {
 	 */
 	public SqlCallResult execute() {
 		return client.call(source, SqlStatement.snapshot(parameters), new LinkedHashMap<>(outputs),
-				List.copyOf(resultSets), queryTimeout);
+				List.copyOf(resultSets), queryTimeout, fetchSize);
 	}
 
 	private <T> Rows<T> rows(final Class<T> rowType) {
-		return new Rows<>(client.metadata(Objects.requireNonNull(rowType, "rowType")), null);
+		return new Rows<>(client.metadata(Objects.requireNonNull(rowType, "rowType")), null, null, null);
 	}
 
 	private static <T> Rows<T> rows(final RowMapper<T> mapper) {
-		return new Rows<>(null, Objects.requireNonNull(mapper, "mapper"));
+		return new Rows<>(null, Objects.requireNonNull(mapper, "mapper"), null, null);
+	}
+
+	private static <T> Rows<T> consuming(final Rows<T> rows, final Consumer<? super T> consumer) {
+		return new Rows<>(rows.metadata(), rows.mapper(), Objects.requireNonNull(consumer, "consumer"), null);
+	}
+
+	private static Rows<Object> handling(final ResultSetConsumer handler) {
+		return new Rows<>(null, null, null, Objects.requireNonNull(handler, "handler"));
 	}
 
 	private SqlCall output(final String name, final Output output) {

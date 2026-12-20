@@ -203,7 +203,7 @@ final class ParquetFiles {
 			protected org.apache.parquet.hadoop.api.ReadSupport<Group> getReadSupport() {
 				return new GroupReadSupport();
 			}
-		}.build();
+		}.withCodecFactory(new ParquetDecompressors()).build();
 	}
 
 	static Column column(Type field) {

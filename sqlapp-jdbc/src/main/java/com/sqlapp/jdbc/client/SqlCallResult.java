@@ -31,8 +31,10 @@ import java.sql.SQLXML;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Objects;
 
 import com.sqlapp.data.converter.Converters;
@@ -42,7 +44,9 @@ import com.sqlapp.jdbc.sql.ParameterDirection;
 
 /**
  * Results of one {@link SqlCall}: output parameters, rows and update counts.
- * Everything was read before the call returned; no JDBC resource is open.
+ * Results were read or processed before the call returned; no JDBC resource is
+ * open. Callback-processed rows are not retained; see
+ * {@link #processedResultSets()} and {@link #processedCursors()}.
  */
 public final class SqlCallResult {
 
@@ -58,8 +62,8 @@ public final class SqlCallResult {
 			final List<List<?>> resultSets, final int undeclaredResultSets, final List<Long> updateCounts,
 			final Converters converters, final String sourceIdentity) {
 		this.values = Collections.unmodifiableMap(values);
-		this.cursors = cursors;
-		this.resultSets = resultSets;
+		this.cursors = Collections.unmodifiableMap(new LinkedHashMap<>(cursors));
+		this.resultSets = Collections.unmodifiableList(new ArrayList<>(resultSets));
 		this.undeclaredResultSets = undeclaredResultSets;
 		this.updateCounts = List.copyOf(updateCounts);
 		this.converters = converters;
@@ -73,6 +77,12 @@ public final class SqlCallResult {
 	static SqlCallResult execute(final CallableStatement statement, final List<BindParameter> binds,
 			final Map<String, SqlCall.Output> outputs, final List<SqlCall.Rows<?>> declared,
 			final Converters converters, final String identity) throws SQLException {
+		return execute(statement, binds, outputs, declared, converters, identity, SqlappJdbcClient.DEFAULT_FETCH_SIZE);
+	}
+
+	static SqlCallResult execute(final CallableStatement statement, final List<BindParameter> binds,
+			final Map<String, SqlCall.Output> outputs, final List<SqlCall.Rows<?>> declared,
+			final Converters converters, final String identity, final int fetchSize) throws SQLException {
 		final List<List<?>> resultSets = new ArrayList<>();
 		final List<Long> updateCounts = new ArrayList<>();
 		int undeclared = 0;
@@ -80,10 +90,12 @@ public final class SqlCallResult {
 		while (true) {
 			if (isResultSet) {
 				if (resultSets.size() < declared.size()) {
-					resultSets
-							.add(declared.get(resultSets.size()).read(statement.getResultSet(), converters, identity));
+					resultSets.add(declared.get(resultSets.size()).read(statement.getResultSet(), converters, identity,
+							fetchSize));
 				} else {
-					undeclared++;
+					try (ResultSet ignored = statement.getResultSet()) {
+						undeclared++;
+					}
 				}
 			} else {
 				final long count = updateCount(statement);
@@ -109,7 +121,7 @@ public final class SqlCallResult {
 						throw new ResultMappingException("Output parameter '" + bind.getName() + "' returned no cursor",
 								identity, null);
 					}
-					cursors.put(bind.getName(), output.cursor().read(cursor, converters, identity));
+					cursors.put(bind.getName(), output.cursor().read(cursor, converters, identity, fetchSize));
 				} else {
 					values.put(bind.getName(), read(statement, index, bind.getDataType()));
 				}
@@ -223,8 +235,12 @@ public final class SqlCallResult {
 	 */
 	public <T> List<T> cursor(final String name, final Class<T> rowType) {
 		final List<?> rows = cursors.get(name);
-		if (rows == null) {
+		if (!cursors.containsKey(name)) {
 			throw new IllegalArgumentException("No cursor '" + name + "'; the call has " + cursors.keySet());
+		}
+		if (rows == null) {
+			throw new IllegalStateException(
+					"Cursor '" + name + "' was processed by a callback; its rows were not retained");
 		}
 		return cast(rows, rowType);
 	}
@@ -245,7 +261,36 @@ public final class SqlCallResult {
 			throw new IllegalArgumentException(
 					"No result set " + index + "; the call declares " + resultSets.size() + " with resultSet(...)");
 		}
+		if (resultSets.get(index) == null) {
+			throw new IllegalStateException(
+					"Result set " + index + " was processed by a callback; its rows were not retained");
+		}
 		return cast(resultSets.get(index), rowType);
+	}
+
+	/**
+	 * Zero-based result-set declaration indexes whose callbacks completed. A raw
+	 * handler may have returned early; this does not imply all rows were consumed.
+	 */
+	public Set<Integer> processedResultSets() {
+		final Set<Integer> processed = new LinkedHashSet<>();
+		for (int i = 0; i < resultSets.size(); i++) {
+			if (resultSets.get(i) == null) {
+				processed.add(i);
+			}
+		}
+		return Collections.unmodifiableSet(processed);
+	}
+
+	/** OUT cursor names whose callbacks completed, including early returns. */
+	public Set<String> processedCursors() {
+		final Set<String> processed = new LinkedHashSet<>();
+		cursors.forEach((name, rows) -> {
+			if (rows == null) {
+				processed.add(name);
+			}
+		});
+		return Collections.unmodifiableSet(processed);
 	}
 
 	/** Number of result sets after the declared ones; their rows were not read. */

@@ -11,6 +11,8 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.db.dialect.DialectResolver;
@@ -24,6 +26,45 @@ import com.sqlapp.data.schemas.rowiterator.ParquetTableIO;
 class ParquetCommandsTest {
 	@TempDir
 	Path directory;
+
+	/** Other tools usually write compressed files; these are written by DuckDB. */
+	@ParameterizedTest
+	@ValueSource(strings = { "uncompressed", "snappy", "gzip", "zstd", "lz4_raw" })
+	void readsCompressedFilesOfOtherTools(final String codec) throws Exception {
+		final Path file = duckDbFile(codec);
+		final Table table = new Table("ITEMS");
+		table.setRowIteratorHandler(FileRowIteratorFactory.create(file));
+		int count = 0;
+		for (final var row : table.getRows()) {
+			assertEquals(count, ((Number) row.get("ID")).intValue());
+			assertEquals(count % 7 == 0 ? null : "日本語-" + count, row.get("TEXT"));
+			count++;
+		}
+		assertEquals(50_000, count);
+	}
+
+	@Test
+	void namesAnUnsupportedCompression() throws Exception {
+		final Table table = new Table("ITEMS");
+		table.setRowIteratorHandler(FileRowIteratorFactory.create(duckDbFile("brotli")));
+		Throwable e = assertThrows(RuntimeException.class, () -> table.getRows().forEach(row -> {
+		}));
+		while (e.getCause() != null && !String.valueOf(e.getMessage()).contains("BROTLI is not supported")) {
+			e = e.getCause();
+		}
+		assertTrue(String.valueOf(e.getMessage()).contains("BROTLI is not supported"), e.toString());
+	}
+
+	private Path duckDbFile(final String codec) throws Exception {
+		final Path file = directory.resolve(codec + ".parquet");
+		try (var connection = DriverManager.getConnection("jdbc:duckdb:");
+				var statement = connection.createStatement()) {
+			statement.execute("COPY (SELECT i::INTEGER AS ID, CASE WHEN i % 7 = 0 THEN NULL ELSE '日本語-' || i END AS TEXT"
+					+ " FROM range(50000) t(i) ORDER BY i) TO '" + file.toString().replace('\\', '/')
+					+ "' (FORMAT parquet, COMPRESSION " + codec + ")");
+		}
+		return file;
+	}
 
 	@Test
 	void convertsJsonToParquetAndBack() throws Exception {

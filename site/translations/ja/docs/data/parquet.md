@@ -44,7 +44,7 @@ NULL、空のテキストと空のバイナリは区別されたままです。�
 
 ## 依存関係とスコープ {#dependencies-and-scope}
 
-コードは `sqlapp-core` にありますが、ライブラリは任意です。`sqlapp-parquet` はコードを持たないアーティファクトで、Parquet Java 1.17.0、参照されるランタイム クラス用の Hadoop common と MapReduce client core 3.4.3、およびそれらの依存関係のセキュリティ対応版を追加します。`sqlapp-command` と Gradle プラグインには含まれています。`sqlapp-core` または `sqlapp-jdbc` だけを使う場合に Parquet を読み書きするには、これを追加します。
+コードは `sqlapp-core` にありますが、ライブラリは任意です。`sqlapp-parquet` はコードを持たないアーティファクトで、Parquet Java 1.17.0、圧縮コーデック、および参照されるランタイム クラス用の Hadoop common と MapReduce client core 3.4.3 を追加します。Netty や ZooKeeper など、Hadoop 自体の依存関係は含みません。`sqlapp-command` と Gradle プラグインには含まれています。`sqlapp-core` または `sqlapp-jdbc` だけを使う場合に Parquet を読み書きするには、これを追加します。
 
 ```groovy
 dependencies {
@@ -54,7 +54,7 @@ dependencies {
 
 追加しない場合、Parquet の呼び出しはアーティファクト名を示すメッセージで失敗します。ほかの形式には影響しません。
 
-ローカル読み取り/書き込みは `PlainParquetConfiguration` を使用します。 Hadoop の推移的な Woodstox/StAX2 プロバイダーと SLF4J バインディングは除外されるため、Parquet を追加しても、アプリケーションの XML パーサーやロギング バインディングは置き換えられません。 Avro モデルは導入されません。パブリック メソッド シグネチャは、Parquet/Hadoop 型ではなく、sqlapp/JDK 型を公開します。既存の形式、デフォルト、および Schema XML は変更されません。
+ローカル読み取り/書き込みは `PlainParquetConfiguration` を使用します。 Parquet を追加しても、アプリケーションの XML パーサーやロギング バインディングは置き換えられません。無圧縮のファイルに加えて、SNAPPY、GZIP、ZSTD、LZ4_RAW で圧縮されたファイルを読み込めます。その他の圧縮形式は、その名前を示すメッセージで失敗します。 Avro モデルは導入されません。パブリック メソッド シグネチャは、Parquet/Hadoop 型ではなく、sqlapp/JDK 型を公開します。既存の形式、デフォルト、および Schema XML は変更されません。
 
 これは通常のファイル I/O です。 CSV 転送パッケージ、そのマニフェスト、再起動/レビュー プロトコル、および Swing 転送画面が Parquet サポートを受けないことを確認しました。クラウド ストア、パーティション データセット、追加、暗号化、圧縮構成、述語プッシュダウンは、この初期実装の範囲外です。
 

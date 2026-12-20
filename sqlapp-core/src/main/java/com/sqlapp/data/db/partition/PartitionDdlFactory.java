@@ -1,5 +1,6 @@
 package com.sqlapp.data.db.partition;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
@@ -31,6 +32,13 @@ public interface PartitionDdlFactory {
 	 * @return the operations supported on this dialect version
 	 */
 	Set<PartitionOperation> supportedOperations();
+
+	/**
+	 * @return the partition interval units supported on this dialect version
+	 */
+	default Set<PartitionInterval.Unit> supportedIntervalUnits() {
+		return EnumSet.allOf(PartitionInterval.Unit.class);
+	}
 
 	/**
 	 * Creates the SQL that adds an empty partition. Indexes and constraints of the

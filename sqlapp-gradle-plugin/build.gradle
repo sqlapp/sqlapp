@@ -36,6 +36,10 @@ dependencies {
 	api ('org.codehaus.groovy:groovy-yaml:3.0.9'){
 		exclude group:'org.codehaus.groovy', module:'groovy'
 	}
+	// Security floors for the Jackson 2 and SnakeYAML versions that groovy-yaml requests.
+	['core:jackson-core', 'core:jackson-databind', 'dataformat:jackson-dataformat-yaml'].each { name ->
+		implementation("com.fasterxml.jackson.${name}:2.21.10")
+	}
 
 	testImplementation('org.hsqldb:hsqldb:2.7.3')
 	testImplementation project(':sqlapp-core-hsql')

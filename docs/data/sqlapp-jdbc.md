@@ -55,8 +55,10 @@ List<EmployeeSummary> employees = query.list();
 long count = query.count();
 ```
 
-Creating the client performs no SQL or metadata access. The dialect is resolved
-from driver metadata on first use; set `Builder.dialect(...)` to skip that.
+Creating a SQL-only client or one with an explicit Schema performs no SQL or metadata
+access. Registered entities without a Schema trigger metadata discovery at `build()`.
+Otherwise the dialect is resolved from driver metadata on first use; set
+`Builder.dialect(...)` to skip dialect resolution (not table metadata discovery).
 The client is thread-safe. `SqlStatement` builders are execution-local, and
 `query(...)` freezes them into an immutable `SqlQuery`.
 
@@ -90,6 +92,69 @@ List, count and stream are separate statements. Use a transaction with a suitabl
 - Scalar values are JDBC binds. Identifier or SQL replacement keeps its existing
   template meaning and is only for trusted SQL structure.
 
+## Reading database metadata
+
+`metadata()` reads sqlapp's shared database model through the existing dialect
+readers, rather than returning JDBC metadata rows:
+
+```java
+var metadata = SqlappJdbcClient.builder(dataSource).build().metadata();
+
+var schema  = metadata.schema("schemaA").get();
+var schemas = metadata.schemas().get();
+var catalog = metadata.catalog().get();
+var table   = metadata.schema("schemaA").table("tableA").get();
+```
+
+The results are `Schema`, `SchemaCollection`, `Catalog` and `Table`. Table reads
+include supported columns, keys, indexes and constraints. Schema reads also include
+reader-supported objects such as views, sequences and routines; catalog reads
+include the catalog-level objects supported by its reader. The default options of
+the existing readers apply. This is not a promise that every vendor's objects or
+complete executable DDL can be read: detail depends on the dialect, version and
+metadata permissions.
+
+Creating a metadata accessor or selecting a request does not acquire a connection.
+Only `get()` executes. Each call creates fresh readers and returns a fresh mutable
+snapshot; there is no implicit result cache or refresh of entity mappings. Requests
+are immutable and reusable. No DDL/DML is generated or executed by this API.
+
+Scope is the connected catalog. `table("tableA")` is permitted when the name is
+unique across its visible schemas. Exact names take precedence over unique
+case-insensitive matches; missing and ambiguous names fail. Use separate schema
+and table selectors: dots, percent signs and underscores in names are literal,
+not qualified SQL or search patterns. A name lookup failure or unsupported reader
+raises `MetadataException`, whose `getReason()` distinguishes the failure. Read
+failures retain their cause and use the client's exception translator, including
+Spring's translation when configured.
+
+The library releases owned read connections and leaves borrowed catalog, schema
+and transaction state unchanged. Catalog switching is not supported; use a
+connection configured for the intended catalog. Transaction-bound metadata requests
+must be executed inside that transaction and on its thread. A multi-query metadata
+read is not an atomic snapshot of concurrent DDL; coordinate schema changes when
+consistency is required.
+
+The returned definitions can be used directly as explicit object-write Schema:
+
+```java
+var schema = jdbc.metadata().schema("schemaA").get();
+var mapped = SqlappJdbcClient.builder(dataSource)
+    .schema(schema)
+    .register(Employee.class)
+    .build();
+```
+
+`Builder.schema(...)` also accepts `SchemaCollection`, so the result of
+`metadata.schemas().get()` can be passed without copying its entries. Explicit
+Schema remains authoritative and disables automatic entity metadata discovery.
+The accessor itself is always lazy; building a client with registered entities
+and no explicit Schema still performs the automatic discovery described under
+[object writes](#writing-objects).
+
+All four request types are tested with H2 and HSQLDB. Other databases retain their
+existing metadata-reader capabilities; this API adds no new vendor support claims.
+
 ## Result mapping
 
 Column labels map to record components or properties in this order: explicit
@@ -108,7 +173,7 @@ List<EmployeeView> views = jdbc.sql("SELECT id, employee_name FROM employee")
     .list();
 ```
 
-- Every record component and writable property needs a column. Use SQL aliases,
+- By default, every record component and writable property needs a column. Use SQL aliases,
   `mapColumn` or, for class properties, `excludeProperty(name)`. An alias with the
   property name also works for a property with `@DbColumn`.
 - `@DbTransient` properties need no column, but are filled when the result has one,
@@ -122,6 +187,40 @@ List<EmployeeView> views = jdbc.sql("SELECT id, employee_name FROM employee")
 - A scalar target such as `String.class` or `Long.class` requires exactly one
   column and accepts no `mapColumn` or `excludeProperty`. Supply a `RowMapper`
   for any other construction path.
+
+### Partial bean results
+
+For a bean query that selects only some properties, set
+`ignoreMissingProperties(true)` before `query(Bean.class)`:
+
+```java
+public class EmployeeBean {
+    public Long id;
+    public String name;
+    public String memo = "";
+}
+
+List<EmployeeBean> employees = jdbc.sql("SELECT id, employee_name AS name FROM employee")
+    .ignoreMissingProperties(true)
+    .query(EmployeeBean.class)
+    .list();
+```
+
+A missing column leaves the property at its constructor/field initializer value;
+its setter is not called. In this example, `memo` stays an empty string. This also
+applies to missing primitive properties. A present column with SQL NULL is different:
+reference properties receive null and primitive targets still fail.
+
+The setting is false by default and is frozen with the query, including `list()`,
+`single()`, `optional()` and `stream()`. `prepare()` reports the relaxed policy.
+Explicit `mapColumn` and `excludeProperty` still validate their names; duplicate or
+ambiguous mappings and conversion failures still fail.
+
+This option applies only to bean results of typed SQL queries. Records still need
+every required constructor argument: use a projection record or a `RowMapper` for
+partial record results. Scalars, Map results, custom mappers, whole-result extraction
+and SQL writes reject this option. Object reads and stored-procedure mappings retain
+their existing rules.
 
 ## SQL resources
 
@@ -189,6 +288,55 @@ long fromResource = query.countSqlResource("employee/search-count.sql").count();
 The count result must be exactly one row with one non-null, integral and
 non-negative value within `long` range; anything else fails.
 
+## Map results and whole-result processing
+
+Without a row type, `query()` returns maps. All normal query terminals are available,
+including `list()`, `single()`, `optional()`, `stream()` and `count()`:
+
+```java
+List<Map<String, Object>> rows = jdbc.sql("SELECT id, name FROM employee")
+    .query().list();
+Map<String, Object> row = jdbc.sql("SELECT id, name FROM employee WHERE id = /*id*/0")
+    .param("id", 1).query().single();
+```
+
+Map keys are the exact JDBC column labels, in column order; access is case-sensitive.
+Labels must be non-blank and unique ignoring case, even for an empty result. Use SQL
+aliases when joined columns have the same name. SQL NULL remains null. Maps are
+unmodifiable. BLOB, CLOB, SQLXML and SQL ARRAY values are materialized as byte arrays,
+strings and Java arrays before JDBC resources close; these values can use substantial
+memory. Other values keep the driver's Java types. Property mapping options
+`mapColumn` and `excludeProperty` do not apply.
+
+For aggregation across joined rows, use `extract(...)` with a `ResultSetExtractor`:
+
+```java
+Map<Long, List<String>> children = jdbc.sql("""
+    SELECT p.id AS parent_id, c.name AS child_name
+    FROM parent p LEFT JOIN child c ON c.parent_id = p.id
+    ORDER BY p.id, c.id
+    """).extract(rs -> {
+        Map<Long, List<String>> grouped = new LinkedHashMap<>();
+        while (rs.next()) {
+            var names = grouped.computeIfAbsent(rs.getLong("parent_id"), id -> new ArrayList<>());
+            String name = rs.getString("child_name");
+            if (name != null) names.add(name);
+        }
+        return grouped;
+    });
+```
+
+The callback receives the result before its first row, also for empty results, and
+advances it itself. Return detached values; do not close or retain the ResultSet,
+Statement or Connection. The client closes them after success, early return or
+failure, following the existing connection-ownership rules. SQLExceptions use the
+normal exception translator and preserve the SQL in `getSql()`.
+
+Parameters, SQL resources, `fetchSize` and `queryTimeout` are supported. Fetch size
+is a driver hint; extraction does not guarantee server-side streaming. `streamingMode`
+is rejected; use `query(...).stream()` for checked streaming prerequisites. As for
+other queries, use a transaction when the SQL writes data.
+
 ## Updating with SQL
 
 `update()` runs an INSERT, UPDATE, DELETE, MERGE or DDL statement written as a
@@ -214,6 +362,65 @@ On a data source client each call commits on its own; see
 not allow inside a transaction cannot be run this way. To read rows from a statement
 such as `INSERT ... RETURNING`, use `query(...)` inside a transaction: a query
 alone does not commit reliably.
+
+### SQL batches
+
+`batchUpdate(...)` accepts parameter maps in input order. It needs neither a Schema
+nor registered entities and uses the same transaction rules as `update()`:
+
+```java
+long[] counts = jdbc.sql("UPDATE employee SET name = /*name*/'x' WHERE id = /*id*/0")
+    .batchUpdate(List.of(
+        Map.of("id", 1, "name", "Alice"),
+        Map.of("id", 2, "name", "Bob")));
+```
+
+Per-row parameters override common parameters set with `param` or `params`. Null is
+allowed as a value; use a map implementation that permits nulls. Common
+`paramSupplier` values are evaluated once per input and their resources remain open
+until the corresponding JDBC execution completes. Direct stream/reader values are
+rejected. Input parameter maps are copied before execution.
+
+The default batch size is 500; `batchUpdate(rows, batchSize)` changes it. Consecutive
+inputs with the same evaluated SQL use one PreparedStatement; changes in dynamic SQL
+split groups without reordering. JDBC batches and evaluated bind resources are bounded
+by batch size; the input collection, copied parameter maps and returned counts remain
+in memory. Drivers reporting no batch support use sequential updates. A driver error
+after execution starts is never retried. `queryTimeout` applies to each statement.
+Empty input returns an empty array without acquiring a connection.
+
+The returned counts are in input order. `Statement.SUCCESS_NO_INFO` is retained.
+Failed or incomplete counts raise `SqlBatchException`; `getUpdateCounts()` includes
+completed groups and any counts reported by the failing group, including
+`Statement.EXECUTE_FAILED`. These are execution counts, not committed changes. An
+owned transaction is rolled back on failure, including earlier chunks when the database
+and statements support rollback. Implicit commits and nontransactional storage follow
+the database's semantics. A joined transaction must be rolled back by its owner.
+The SQLException cause keeps the driver's partial counts and chained
+exceptions, and `getSql()` identifies the failing SQL when known. There is no mapping
+between batch inputs and generated keys; use object writes for that requirement.
+
+### Generated keys from SQL
+
+`updateAndReturnKeys(...)` returns `SqlUpdateResult` containing the affected count
+and every generated key row reported by JDBC:
+
+```java
+SqlUpdateResult inserted = jdbc.sql("INSERT INTO employee (name) VALUES (/*name*/'x')")
+    .param("name", "Alice")
+    .updateAndReturnKeys("id");
+long affected = inserted.updateCount();
+List<Map<String, Object>> keys = inserted.generatedKeys();
+```
+
+Omitting column names requests `Statement.RETURN_GENERATED_KEYS`; names select the
+JDBC column-name overload. Names must be non-blank and unique. Driver support, column
+labels, Java types and the number/order of returned rows vary. An empty list means
+that the driver returned no key rows; no one-to-one mapping to inserted rows is
+inferred. Key rows follow the Map rules above and are read before committing an owned
+transaction. A failure while reading keys rolls back an owned transaction. In a joined
+transaction, returning a result does not mean it has committed. Batch and generated-key
+execution reject query-only options, just as `update()` does.
 
 ## Calling stored procedures
 
@@ -244,8 +451,9 @@ List<Employee> employees = jdbc.call("{call find_employees(/*departmentId*/0)}")
     .rows(Employee.class);
 ```
 
-- Rows are mapped as in [queries](#result-mapping), or with a `RowMapper`. All rows,
-  cursors and large objects are read into memory before `execute()` returns.
+- Rows are mapped as in [queries](#result-mapping), or with a `RowMapper`. By default,
+  rows, cursors and large objects are read into memory before `execute()` returns.
+  Use the callbacks below for incremental processing.
 - A template can declare the direction and type itself, for example
   `/*id;type=BIGINT;direction=Output*/0`; `outParam` is then not needed.
 - A missing input value, and an output parameter that has no type or is not used
@@ -266,6 +474,82 @@ Drivers differ:
 | H2, HSQLDB | A function returns its value as a result set: use `{call f(/*n*/0)}` with `resultSet(Long.class)` |
 
 Calls are tested with HSQLDB, H2, PostgreSQL 17, Oracle 23ai, MySQL 8.4 and SQL Server 2022.
+
+### Processing large procedure results
+
+Supply a per-row callback to avoid retaining a result set in the client. Calls
+remain synchronous; each row is mapped and processed before advancing to the next.
+For a procedure returning employees followed by a count, process the large result
+and collect the small result:
+
+```java
+SqlCallResult result = jdbc.call("{call find_employees_with_count(/*departmentId*/0)}")
+    .param("departmentId", departmentId)
+    .fetchSize(500)
+    .resultSet(Employee.class, this::process)
+    .resultSet(Long.class)
+    .execute();
+long total = result.rows(1, Long.class).getFirst();
+```
+
+The overload accepting a custom `RowMapper` and a callback follows the same rules.
+For an OUT cursor, use the corresponding callback overload:
+
+```java
+SqlCallResult result = jdbc.call("{call export_employees(/*rows*/?)}")
+    .outCursor("rows", Employee.class, this::process)
+    .fetchSize(500)
+    .execute();
+```
+
+For direct cursor access, aggregation, early return or streaming LOB contents, use
+a `ResultSetConsumer`. It receives the result before its first row, including for
+an empty result, and advances the cursor itself:
+
+```java
+jdbc.call("{call export_payloads()}")
+    .resultSet(rs -> {
+        while (rs.next()) {
+            try (var input = rs.getBinaryStream("payload")) {
+                if (input != null) input.transferTo(output);
+            } catch (java.io.IOException failure) {
+                throw new java.sql.SQLException("Cannot export payload", failure);
+            }
+        }
+    })
+    .execute();
+```
+
+The direct-handler overload of `outCursor` works the same way. Returning early
+closes that result and continues to later results and outputs; it does not cancel
+the procedure or force a rollback. Do not close or retain the ResultSet, Statement
+or Connection, and do not execute another statement on that connection inside a
+callback. Consume and close LOB streams during the callback; do not retain them. Per-row callbacks are
+called only for actual rows.
+
+Normal result sets are processed in declaration order, with update counts kept in
+`updateCounts()`. OUT parameters and OUT cursors are read afterwards in bind order.
+Callbacks, collected results and cursors can be mixed. `processedResultSets()` gives
+the zero-based result-set indexes processed with callbacks; `processedCursors()`
+gives the corresponding OUT cursor names, including empty results and early returns.
+Calling `rows(...)` or `cursor(...)` for callback-processed rows raises an error:
+they were not retained, and are not represented as an empty result.
+
+A callback failure closes its result, statement and evaluated input resources and
+fails the call. Owned transactions roll back according to database transaction
+support; joined transactions remain the owner's responsibility. SQLException
+failures use the normal exception translator. Callbacks run before an owned
+transaction commits: external side effects in a callback cannot be undone by a
+database rollback, and a later result or commit can still fail.
+
+`fetchSize` is a positive JDBC hint. When explicitly set, it is applied before
+statement execution and on each result set/cursor; without it, result sets keep
+the existing 500-row hint. This avoids the client's row list, but does not certify
+bounded driver buffering or server-side streaming. Validate the target driver's
+procedure and cursor behavior. Ordinary scalar OUT parameters, including LOBs,
+are still materialized. Callback execution is tested on HSQLDB, with an H2 function
+in Spring; OUT cursor sequencing and 100,000-row incremental processing are tested
+with JDBC protocol doubles, not external Oracle or PostgreSQL servers.
 
 ## Streaming
 
@@ -309,10 +593,38 @@ the driver's memory use is not measured.
 
 ## Writing objects
 
-Object writes need the Schema model of the tables and a registered mapping for
-each Java type. The client never reads metadata or runs DDL on its own: load
-the Schema explicitly, for example from Schema XML or an export, and pass it to
-the builder. Mappings are compiled and validated by `build()`.
+Object writes use the shared Schema model and registered Java mappings. When no
+`schema(...)` is supplied, `build()` acquires one read connection and discovers
+the registered tables through the existing dialect metadata readers:
+
+```java
+var jdbc = SqlappJdbcClient.builder(dataSource)
+    .register(Employee.class, OrderLine.class)
+    .build();
+
+jdbc.insert(employee);
+```
+
+Discovery lists table identities and loads the matching tables' columns, keys,
+constraints and generated-value metadata through the shared readers. It does not
+infer database types or keys from Java properties, and runs no DDL or DML. Unqualified
+names must resolve uniquely within the connected catalog; use annotations or
+programmatic schema/catalog mappings to disambiguate. Explicit catalogs require
+support from the database and its dialect reader. Tables must already exist and
+the connection needs metadata-reading permissions. Unsupported readers, missing or
+ambiguous tables and metadata failures stop client construction.
+
+Mappings are compiled and validated once. Subsequent operations and transaction
+clients reuse the same snapshot; rebuild the client after database schema changes.
+The library releases an acquired connection and never changes or ends a borrowed
+connection's transaction. Dialect support and metadata completeness depend on the
+existing reader; automatic discovery is tested with H2 and HSQLDB.
+
+To use an offline or application-managed Schema, supply it explicitly, for example
+from Schema XML or an export. Any `schema(...)` call, including an empty Schema,
+disables automatic discovery for the whole client. Explicit definitions are
+authoritative: missing tables are errors rather than a reason to fetch extra tables.
+Building such a client does not access the database:
 
 ```java
 var jdbc = SqlappJdbcClient.builder(dataSource)
@@ -617,23 +929,24 @@ var jdbc = SqlappJdbcSpring.builder(dataSource)
 
 With `sqlapp-jdbc-spring-boot-starter` (tested with Spring Boot 4.2.1), inject a
 `SqlappJdbcClient` that takes part in Spring transactions. SQL needs no settings.
-Object writes need the Schema and the entity types:
+For object writes, configure the entity types; table metadata is discovered at startup:
 
 ```properties
-sqlapp.jdbc.schema-locations=classpath:schema.xml
 sqlapp.jdbc.entities=com.example.Employee,com.example.OrderLine
 ```
 
 | Optional setting | Meaning |
 |---|---|
+| `sqlapp.jdbc.schema-locations` | Explicit Schema XML resources; disables metadata discovery |
 | `sqlapp.jdbc.resource-root` | Class path prefix of SQL resource paths |
 | `sqlapp.jdbc.enabled` | `false` turns the client off |
 | `SqlappJdbcClientCustomizer` beans | Change the client builder, for example to add converters |
 
 The starter backs off when you define your own `SqlappJdbcClient`, and when there
 are several DataSources and none is primary; define the clients with
-`SqlappJdbcSpring.builder(dataSource)` then. Starting the application opens no
-connection for the client, reads no metadata and runs no DDL.
+`SqlappJdbcSpring.builder(dataSource)` then. Startup opens a connection for metadata
+only when entities are configured without an explicit Schema. Boot database
+initializers run before the client is built. The client never runs DDL.
 
 ## Object trees
 

@@ -265,11 +265,27 @@ final class EvaluatedSql implements AutoCloseable {
 		return bind(connection.prepareStatement(sql), null, queryTimeout);
 	}
 
+	/** Prepares an update requesting generated keys. */
+	PreparedStatement prepareKeys(final Connection connection, final Integer timeout, final String[] columns)
+			throws SQLException {
+		return bind(columns.length == 0 ? connection.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS)
+				: connection.prepareStatement(sql, columns), null, timeout);
+	}
+
+	/** Binds another input of a batch without releasing its evaluated resources. */
+	void bindUpdate(final PreparedStatement statement) throws SQLException {
+		statement.clearParameters();
+		JdbcHandlerUtils.setBind(statement, dialect, parameters);
+	}
+
 	/** Prepares a call, registers its output parameters and binds the others. */
 	CallableStatement prepareCall(final Connection connection, final Map<String, SqlCall.Output> outputs,
-			final Integer queryTimeout) throws SQLException {
+			final Integer queryTimeout, final Integer fetchSize) throws SQLException {
 		final CallableStatement statement = connection.prepareCall(sql);
 		try {
+			if (fetchSize != null) {
+				statement.setFetchSize(fetchSize);
+			}
 			if (queryTimeout != null) {
 				statement.setQueryTimeout(queryTimeout);
 			}

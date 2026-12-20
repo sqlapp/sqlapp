@@ -80,9 +80,9 @@ happens only after successful replacement.
 ## Dependencies and scope
 
 The code is in `sqlapp-core`, but its libraries are optional. The `sqlapp-parquet`
-artifact has no code; it brings Parquet Java 1.17.0, with Hadoop common and
-MapReduce client core 3.4.3 for referenced runtime classes, and the security
-versions of their dependencies. `sqlapp-command` and the Gradle plugin include it.
+artifact has no code; it brings Parquet Java 1.17.0, the compression codecs, and
+Hadoop common and MapReduce client core 3.4.3 for referenced runtime classes. The
+dependencies of Hadoop itself, such as Netty and ZooKeeper, are not included. `sqlapp-command` and the Gradle plugin include it.
 With only `sqlapp-core` or `sqlapp-jdbc`, add it to read or write Parquet:
 
 ```groovy
@@ -93,9 +93,11 @@ dependencies {
 
 Without it, Parquet calls fail with a message that names the artifact; other
 formats are not affected.
-Local reads/writes use `PlainParquetConfiguration`. Hadoop's transitive
-Woodstox/StAX2 provider and SLF4J binding are excluded so adding Parquet does not
+Local reads/writes use `PlainParquetConfiguration`. Adding Parquet does not
 replace the application's XML parser or logging binding.
+
+Files compressed with SNAPPY, GZIP, ZSTD or LZ4_RAW can be read, as well as
+uncompressed ones. Other compressions fail with a message that names them.
 No Avro model is introduced. Public method
 signatures expose sqlapp/JDK types rather than Parquet/Hadoop types. Existing
 formats, defaults and Schema XML remain unchanged.

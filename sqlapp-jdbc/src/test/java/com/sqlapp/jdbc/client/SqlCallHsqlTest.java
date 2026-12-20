@@ -21,6 +21,7 @@ package com.sqlapp.jdbc.client;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -34,6 +35,7 @@ import java.sql.Blob;
 import java.sql.CallableStatement;
 import java.sql.Clob;
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
 import java.sql.SQLXML;
@@ -45,7 +47,9 @@ import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -316,6 +320,71 @@ class SqlCallHsqlTest {
 				() -> add(jdbc, "Carol").resultSet(Employee.class).execute());
 		assertTrue(e.getMessage().contains("returned 0 result set(s)"), e.getMessage());
 		assertEquals(List.of("Alice", "Bob"), names(), "rolled back");
+	}
+
+	@Test
+	void processesRowsWithoutRetainingThemAndCanMixWithCollectedResults() {
+		add(jdbc, "Alice").execute();
+		add(jdbc, "Bob").execute();
+		final AtomicInteger count = new AtomicInteger();
+		final SqlCallResult result = jdbc.call("{call employees()}").resultSet(Employee.class, employee -> {
+			assertEquals(count.get(), employee.employeeId());
+			count.incrementAndGet();
+		}).resultSet(Long.class).fetchSize(1).execute();
+		assertEquals(2, count.get());
+		assertEquals(Set.of(0), result.processedResultSets());
+		assertTrue(result.processedCursors().isEmpty());
+		assertThrows(IllegalStateException.class, () -> result.rows(Employee.class));
+		assertEquals(List.of(2L), result.rows(1, Long.class));
+	}
+
+	@Test
+	void rawHandlerCanReturnEarlyAndTheNextResultStillWorks() throws Exception {
+		add(jdbc, "Alice").execute();
+		add(jdbc, "Bob").execute();
+		final AtomicReference<ResultSet> observed = new AtomicReference<>();
+		final SqlCallResult result = jdbc.call("{call employees()}").resultSet(rs -> {
+			observed.set(rs);
+			assertTrue(rs.next());
+			assertEquals("Alice", rs.getString(2));
+		}).resultSet(Long.class).execute();
+		assertTrue(observed.get().isClosed());
+		assertEquals(List.of(2L), result.rows(1, Long.class));
+		final AtomicInteger empty = new AtomicInteger();
+		jdbc.sql("DELETE FROM employee").update();
+		jdbc.call("{call employees()}").resultSet(rs -> {
+			assertFalse(rs.next());
+			empty.incrementAndGet();
+		}).execute();
+		assertEquals(1, empty.get());
+	}
+
+	@Test
+	void callbackFailureRollsBackProcedureWritesAndClosesResults() throws Exception {
+		database.execute("""
+				CREATE PROCEDURE write_and_read() MODIFIES SQL DATA DYNAMIC RESULT SETS 1
+				BEGIN ATOMIC
+				  DECLARE c CURSOR WITH RETURN FOR SELECT employee_id FROM employee FOR READ ONLY;
+				  INSERT INTO employee (employee_name) VALUES ('pending');
+				  OPEN c;
+				END""");
+		final AtomicReference<ResultSet> observed = new AtomicReference<>();
+		final WriteException failure = assertThrows(WriteException.class,
+				() -> jdbc.call("{call write_and_read()}").resultSet(rs -> {
+					observed.set(rs);
+					assertTrue(rs.next());
+					throw new SQLException("callback failed");
+				}).execute());
+		assertEquals("callback failed", failure.getCause().getMessage());
+		assertTrue(failure.getSql().contains("write_and_read"));
+		assertTrue(observed.get().isClosed());
+		assertTrue(names().isEmpty());
+		final IllegalStateException business = new IllegalStateException("business failure");
+		assertSame(business, assertThrows(IllegalStateException.class,
+				() -> jdbc.call("{call write_and_read()}").resultSet((rs, row) -> rs.getInt(1), value -> {
+					throw business;
+				}).execute()));
+		assertTrue(names().isEmpty());
 	}
 
 	@Test

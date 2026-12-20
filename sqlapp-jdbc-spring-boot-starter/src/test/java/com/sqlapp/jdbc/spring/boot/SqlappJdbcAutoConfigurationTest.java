@@ -41,8 +41,8 @@ class SqlappJdbcAutoConfigurationTest {
 
 	/** Fails when anything connects. */
 	private static DataSource unreachable() {
-		return (DataSource) Proxy.newProxyInstance(DataSource.class.getClassLoader(), new Class<?>[] { DataSource.class },
-				(proxy, method, args) -> switch (method.getName()) {
+		return (DataSource) Proxy.newProxyInstance(DataSource.class.getClassLoader(),
+				new Class<?>[] { DataSource.class }, (proxy, method, args) -> switch (method.getName()) {
 				case "hashCode" -> System.identityHashCode(proxy);
 				case "equals" -> proxy == args[0];
 				case "toString" -> "unreachable";
@@ -99,11 +99,43 @@ class SqlappJdbcAutoConfigurationTest {
 	}
 
 	@Test
-	void startupNeverUsesTheDatabase() {
+	void explicitSchemaStartupNeverUsesTheDatabase() {
 		USES.set(0);
 		runner.withUserConfiguration(OneDataSource.class).withPropertyValues(MAPPING)
 				.run(context -> assertThat(context).hasNotFailed().hasSingleBean(SqlappJdbcClient.class));
 		assertThat(USES).hasValue(0);
+	}
+
+	@Test
+	void sqlOnlyStartupDoesNotConnect() {
+		USES.set(0);
+		runner.withUserConfiguration(OneDataSource.class)
+				.run(context -> assertThat(context).hasNotFailed().hasSingleBean(SqlappJdbcClient.class));
+		assertThat(USES).hasValue(0);
+	}
+
+	@Test
+	void entitiesWithoutSchemaDiscoverMetadataAtStartup() throws Exception {
+		final JdbcDataSource source = new JdbcDataSource();
+		source.setURL("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1");
+		try (var connection = source.getConnection(); var statement = connection.createStatement()) {
+			statement.execute("CREATE TABLE \"item\" (\"id\" INT PRIMARY KEY, \"name\" VARCHAR(20))");
+			try {
+				runner.withBean(DataSource.class, () -> source)
+						.withBean(PlatformTransactionManager.class,
+								() -> new org.springframework.jdbc.datasource.DataSourceTransactionManager(source))
+						.withPropertyValues("sqlapp.jdbc.entities=" + Item.class.getName()).run(context -> {
+							assertThat(context).hasNotFailed();
+							final var jdbc = context.getBean(SqlappJdbcClient.class);
+							final var transaction = new TransactionTemplate(
+									context.getBean(PlatformTransactionManager.class));
+							transaction.executeWithoutResult(status -> jdbc.insert(new Item(1, "discovered")));
+							assertThat(jdbc.find(Item.class, 1)).contains(new Item(1, "discovered"));
+						});
+			} finally {
+				statement.execute("SHUTDOWN");
+			}
+		}
 	}
 
 	@Test
@@ -125,7 +157,7 @@ class SqlappJdbcAutoConfigurationTest {
 		one.withPropertyValues("sqlapp.jdbc.schema-locations=classpath:example/missing.xml").run(
 				context -> assertThat(context).getFailure().rootCause().hasMessageContaining("example/missing.xml"));
 		one.withPropertyValues("sqlapp.jdbc.entities=" + Item.class.getName())
-				.run(context -> assertThat(context).getFailure().rootCause().hasMessageContaining("Item"));
+				.run(context -> assertThat(context).getFailure().rootCause().hasMessageContaining("getConnection"));
 	}
 
 	@Configuration
@@ -134,6 +166,22 @@ class SqlappJdbcAutoConfigurationTest {
 		@Bean
 		SqlappJdbcClientCustomizer customizer() {
 			return builder -> builder.resourceRoot("example");
+		}
+	}
+
+	@Test
+	void bootSqlInitializationRunsBeforeAutomaticSchemaDiscovery() {
+		final SpringApplication application = new SpringApplication(Application.class);
+		application.setWebApplicationType(WebApplicationType.NONE);
+		application.setDefaultProperties(
+				Map.of("spring.datasource.url", "jdbc:h2:mem:" + UUID.randomUUID(), "spring.datasource.username", "sa",
+						"spring.sql.init.mode", "always", "spring.sql.init.schema-locations",
+						"classpath:example/create.sql", "sqlapp.jdbc.entities", Item.class.getName()));
+		try (var context = application.run()) {
+			final SqlappJdbcClient jdbc = context.getBean(SqlappJdbcClient.class);
+			final var transaction = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
+			transaction.executeWithoutResult(status -> jdbc.insert(new Item(3, "initialized")));
+			assertThat(jdbc.find(Item.class, 3)).contains(new Item(3, "initialized"));
 		}
 	}
 
@@ -148,9 +196,9 @@ class SqlappJdbcAutoConfigurationTest {
 		}
 		final SpringApplication application = new SpringApplication(Application.class);
 		application.setWebApplicationType(WebApplicationType.NONE);
-		application.setDefaultProperties(Map.of("spring.datasource.url", url, "spring.datasource.username", "sa",
-				"sqlapp.jdbc.schema-locations", "classpath:example/schema.xml", "sqlapp.jdbc.entities",
-				Item.class.getName()));
+		application.setDefaultProperties(
+				Map.of("spring.datasource.url", url, "spring.datasource.username", "sa", "sqlapp.jdbc.schema-locations",
+						"classpath:example/schema.xml", "sqlapp.jdbc.entities", Item.class.getName()));
 		try (var context = application.run()) {
 			final SqlappJdbcClient client = context.getBean(SqlappJdbcClient.class);
 			final TransactionTemplate transaction = new TransactionTemplate(

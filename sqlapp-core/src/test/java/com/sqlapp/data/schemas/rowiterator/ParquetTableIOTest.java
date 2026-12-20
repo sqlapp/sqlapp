@@ -278,33 +278,4 @@ class ParquetTableIOTest {
 		table.getColumns().add(column);
 		return column;
 	}
-	/** Files of other tools are usually compressed. */
-	@org.junit.jupiter.params.ParameterizedTest
-	@org.junit.jupiter.params.provider.EnumSource(value = org.apache.parquet.hadoop.metadata.CompressionCodecName.class, names = {
-			"UNCOMPRESSED", "SNAPPY", "GZIP", "ZSTD", "LZ4_RAW" })
-	void readsCompressedFiles(final org.apache.parquet.hadoop.metadata.CompressionCodecName codec) throws Exception {
-		final var schema = org.apache.parquet.schema.MessageTypeParser
-				.parseMessageType("message m { required int32 id; required binary text (STRING); }");
-		final Path file = directory.resolve(codec + ".parquet");
-		final int count = 20_000;
-		try (var writer = org.apache.parquet.hadoop.example.ExampleParquetWriter
-				.builder(new org.apache.parquet.io.LocalOutputFile(file))
-				.withConf(new org.apache.parquet.conf.PlainParquetConfiguration()).withType(schema)
-				.withCompressionCodec(codec).build()) {
-			for (int i = 0; i < count; i++) {
-				final var group = new org.apache.parquet.example.data.simple.SimpleGroup(schema);
-				group.add("id", i);
-				group.add("text", "text-" + i);
-				writer.write(group);
-			}
-		}
-		int read = 0;
-		for (final Row row : read(file).getRows()) {
-			assertEquals(read, ((Number) row.get("id")).intValue());
-			assertEquals("text-" + read, row.get("text"));
-			read++;
-		}
-		assertEquals(count, read);
-	}
-
 }

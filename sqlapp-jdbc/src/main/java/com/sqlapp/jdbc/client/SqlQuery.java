@@ -70,21 +70,23 @@ public final class SqlQuery<T> {
 	private final RowMapper<T> rowMapper;
 	private final Map<String, String> columnMappings;
 	private final Set<String> excludedProperties;
+	private final boolean ignoreMissingProperties;
 	private final ConcurrentMap<Dialect, SqlNode> textNodes;
 
 	SqlQuery(final SqlappJdbcClient client, final SqlSource source, final SqlSource countSource,
 			final Map<String, Object> parameters, final Integer fetchSize, final Integer queryTimeout,
 			final StreamingMode streamingMode, final ResultTypeMetadata metadata, final RowMapper<T> rowMapper,
-			final Map<String, String> columnMappings, final Set<String> excludedProperties) {
+			final Map<String, String> columnMappings, final Set<String> excludedProperties,
+			final boolean ignoreMissingProperties) {
 		this(client, source, countSource, parameters, fetchSize, queryTimeout, streamingMode, metadata, rowMapper,
-				columnMappings, excludedProperties, new ConcurrentHashMap<>());
+				columnMappings, excludedProperties, ignoreMissingProperties, new ConcurrentHashMap<>());
 	}
 
 	private SqlQuery(final SqlappJdbcClient client, final SqlSource source, final SqlSource countSource,
 			final Map<String, Object> parameters, final Integer fetchSize, final Integer queryTimeout,
 			final StreamingMode streamingMode, final ResultTypeMetadata metadata, final RowMapper<T> rowMapper,
 			final Map<String, String> columnMappings, final Set<String> excludedProperties,
-			final ConcurrentMap<Dialect, SqlNode> textNodes) {
+			final boolean ignoreMissingProperties, final ConcurrentMap<Dialect, SqlNode> textNodes) {
 		this.client = client;
 		this.source = source;
 		this.countSource = countSource;
@@ -96,6 +98,7 @@ public final class SqlQuery<T> {
 		this.rowMapper = rowMapper;
 		this.columnMappings = columnMappings;
 		this.excludedProperties = excludedProperties;
+		this.ignoreMissingProperties = ignoreMissingProperties;
 		this.textNodes = textNodes;
 	}
 
@@ -160,6 +163,11 @@ public final class SqlQuery<T> {
 	@FunctionalInterface
 	private interface RowsReader<T, R> {
 		R read(ResultSet resultSet, RowMapper<T> mapper) throws SQLException;
+	}
+
+	/** Result-wide read used by SqlStatement without per-row mapping. */
+	<R> R extract(final ResultSetExtractor<R> extractor) {
+		return read(fetchSizeOrDefault(), (rs, mapper) -> extractor.extract(rs));
 	}
 
 	private int fetchSizeOrDefault() {
@@ -305,7 +313,7 @@ public final class SqlQuery<T> {
 
 	private SqlQuery<T> withCountSource(final SqlSource count) {
 		return new SqlQuery<>(client, source, count, parameters, fetchSize, queryTimeout, streamingMode, metadata,
-				rowMapper, columnMappings, excludedProperties, textNodes);
+				rowMapper, columnMappings, excludedProperties, ignoreMissingProperties, textNodes);
 	}
 
 	/** Inspects the count SQL without executing it. Values are redacted. */
@@ -445,7 +453,10 @@ public final class SqlQuery<T> {
 			final List<String> diagnostics = new ArrayList<>();
 			diagnostics.add("Template evaluation only; the server has not validated syntax or types.");
 			if (metadata != null) {
-				diagnostics.addAll(metadata.describe());
+				diagnostics.addAll(metadata.describe(ignoreMissingProperties));
+				if (ignoreMissingProperties) {
+					diagnostics.add("Missing bean properties keep constructor/field initializer values");
+				}
 				if (!columnMappings.isEmpty()) {
 					diagnostics.add("Explicit column mappings: " + new LinkedHashMap<>(columnMappings));
 				}
@@ -454,6 +465,8 @@ public final class SqlQuery<T> {
 				}
 			} else if (rowMapper != null) {
 				diagnostics.add("Custom RowMapper");
+			} else {
+				diagnostics.add("Map rows by JDBC column label");
 			}
 			return new PreparedSql(source.identity(), dialect.toString(), evaluated.sql(),
 					evaluated.describeBinds(includeValues), diagnostics);
@@ -484,12 +497,16 @@ public final class SqlQuery<T> {
 		return EvaluatedSql.evaluate(node, parameters, sqlSource.identity(), dialect);
 	}
 
+	@SuppressWarnings("unchecked")
 	private RowMapper<T> mapper(final ResultSet resultSet) throws SQLException {
 		if (rowMapper != null) {
 			return rowMapper;
 		}
+		if (metadata == null) {
+			return (RowMapper<T>) MapRows.mapper(resultSet.getMetaData(), source.identity());
+		}
 		return ResultMappingPlan.create(metadata, resultSet.getMetaData(), columnMappings, excludedProperties,
-				client.converters(), source.identity());
+				client.converters(), source.identity(), ignoreMissingProperties);
 	}
 
 	@Override

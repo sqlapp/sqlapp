@@ -281,7 +281,7 @@ final class ResultTypeMetadata {
 		}
 	}
 
-	List<String> describe() {
+	List<String> describe(final boolean ignoreMissingProperties) {
 		final List<String> result = new ArrayList<>();
 		result.add("Result type " + type.getName() + " (" + kind.name().toLowerCase() + ")");
 		final String required = properties.values().stream().filter(p -> p.use() == Use.REQUIRED)
@@ -289,7 +289,7 @@ final class ResultTypeMetadata {
 						: p.name() + " (column " + p.column() + ")")
 				.collect(Collectors.joining(", "));
 		if (!required.isEmpty()) {
-			result.add("Required properties: " + required);
+			result.add((ignoreMissingProperties ? "Optional bean properties: " : "Required properties: ") + required);
 		}
 		return result;
 	}

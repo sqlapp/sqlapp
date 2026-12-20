@@ -1872,7 +1872,13 @@ public class PartitionApplier {
 				for (PartitionRunRecorder.DetachTarget target : targets) {
 					PartitionApplySupport.PartitionState state = context.support.partitionState(connection, parent,
 							target.schemaName(), target.name());
-					if (state.id() == null || state.id() != target.id()) {
+					// Dialects whose attached partitions have no standalone table id (such as Db2,
+					// SQL Server, and Informix) report id 0 while ATTACHED and assign the new table
+					// id during the detach DDL; if the commit rolled back, the partition is still
+					// ATTACHED with id 0 even though target.id() was refreshed before commit.
+					boolean unappliedNoIdAttach = state.kind() == PartitionApplySupport.PartitionState.Kind.ATTACHED
+							&& state.id() != null && state.id() == 0L;
+					if (!unappliedNoIdAttach && (state.id() == null || state.id() != target.id())) {
 						return withStatus(uncertain, PartitionExpiryResult.Status.NEEDS_REVIEW,
 								"The table " + target.name() + " was dropped or replaced");
 					}

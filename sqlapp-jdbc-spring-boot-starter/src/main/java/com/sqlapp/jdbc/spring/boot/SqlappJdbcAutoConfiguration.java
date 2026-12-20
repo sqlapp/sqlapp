@@ -14,6 +14,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandidate;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
+import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
@@ -29,11 +30,12 @@ import com.sqlapp.jdbc.spring.SqlappJdbcSpring;
 /**
  * Creates a {@link SqlappJdbcClient} that takes part in Spring transactions.
  * <p>
- * It backs off when the application defines a client, and when the DataSource is
- * ambiguous: with several DataSources, mark one as primary or define the clients
- * with {@link SqlappJdbcSpring#builder(DataSource)}. Starting the application
- * opens no connection for the client, reads no database metadata and runs no
- * DDL.
+ * It backs off when the application defines a client, and when the DataSource
+ * is ambiguous: with several DataSources, mark one as primary or define the
+ * clients with {@link SqlappJdbcSpring#builder(DataSource)}. Startup discovers
+ * table metadata when entities are configured without an explicit Schema.
+ * SQL-only clients and clients with explicit Schema do not connect at startup.
+ * No DDL is run.
  * </p>
  */
 @AutoConfiguration(after = DataSourceAutoConfiguration.class)
@@ -43,6 +45,7 @@ import com.sqlapp.jdbc.spring.SqlappJdbcSpring;
 public class SqlappJdbcAutoConfiguration {
 
 	@Bean
+	@DependsOnDatabaseInitialization
 	@ConditionalOnMissingBean
 	SqlappJdbcClient sqlappJdbcClient(final DataSource dataSource, final SqlappJdbcProperties properties,
 			final ResourceLoader resourceLoader, final ObjectProvider<SqlappJdbcClientCustomizer> customizers) {
@@ -64,8 +67,8 @@ public class SqlappJdbcAutoConfiguration {
 		try (InputStream stream = location.getInputStream()) {
 			schema = SchemaUtils.readXml(stream);
 		} catch (final IOException e) {
-			throw new UncheckedIOException("Cannot read the Schema XML " + location.getDescription()
-					+ " of sqlapp.jdbc.schema-locations", e);
+			throw new UncheckedIOException(
+					"Cannot read the Schema XML " + location.getDescription() + " of sqlapp.jdbc.schema-locations", e);
 		}
 		if (schema instanceof final Catalog catalog) {
 			builder.schema(catalog);

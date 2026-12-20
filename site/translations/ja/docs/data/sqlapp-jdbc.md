@@ -51,8 +51,10 @@ List<EmployeeSummary> employees = query.list();
 long count = query.count();
 ```
 
-クライアントの作成時にはSQLもメタデータアクセスも行いません。ダイアレクトは初回使用時に
-ドライバーのメタデータから解決します。省略したい場合は `Builder.dialect(...)` を指定します。
+SQL専用、またはSchemaを明示したクライアントの作成時にはSQLもメタデータアクセスも行いません。
+エンティティを登録しSchemaを省略した場合は、`build()` でメタデータを取得します。
+それ以外では、ダイアレクトは初回使用時にドライバーのメタデータから解決します。
+`Builder.dialect(...)` でダイアレクトの解決を省略できますが、テーブルのメタデータ取得は省略しません。
 クライアントはスレッドセーフです。`SqlStatement` ビルダーは実行ごとのローカルな値で、
 `query(...)` で不変の `SqlQuery` に固定されます。
 
@@ -85,6 +87,59 @@ list、count、streamはそれぞれ別のSQLです。結果の一貫性が必�
 - スカラー値はJDBCバインドになります。識別子やSQLの置換は既存テンプレートの意味のままで、
   信頼できるSQL構造にだけ使ってください。
 
+## データベースのメタデータ取得 {#reading-database-metadata}
+
+`metadata()` は、JDBCのメタデータ行ではなく、既存のダイアレクト別リーダーを使ってsqlappの共有DBモデルを返します。
+
+```java
+var metadata = SqlappJdbcClient.builder(dataSource).build().metadata();
+
+var schema  = metadata.schema("schemaA").get();
+var schemas = metadata.schemas().get();
+var catalog = metadata.catalog().get();
+var table   = metadata.schema("schemaA").table("tableA").get();
+```
+
+返す型は `Schema`、`SchemaCollection`、`Catalog`、`Table` です。テーブルでは対応する列、キー、索引、制約を
+読み込みます。Schemaではビュー、シーケンス、ルーチンなどの対応するオブジェクトも読み込み、カタログでは
+そのリーダーが対応するカタログ単位のオブジェクトも読み込みます。既存リーダーの既定オプションを使います。
+すべてのベンダーの全オブジェクトや完全な実行可能DDLを取得できるという保証ではなく、詳細はダイアレクト、
+バージョン、メタデータの読み取り権限に依存します。
+
+メタデータの入口やリクエストを作るだけでは接続を取得せず、`get()` で初めて実行します。呼び出すたびに
+新しいリーダーで変更可能なスナップショットを作り、暗黙の結果キャッシュやエンティティマッピングの更新は行いません。
+リクエストは不変で再利用できます。このAPIでDDLやDMLを生成・実行することはありません。
+
+取得範囲は接続先のカタログです。`table("tableA")` は、そのカタログの可視スキーマ内で名前が一意なら使えます。
+完全一致を優先し、なければ大文字と小文字を無視した一意な一致を使います。不存在や曖昧さはエラーにします。
+スキーマとテーブルは別々に指定してください。名前のドット、パーセント、アンダースコアは文字として扱い、
+修飾SQLや検索パターンとは解釈しません。名前の解決失敗やリーダーの未対応は `MetadataException` になり、
+`getReason()` で理由を区別できます。読み取り失敗は原因を保持し、設定されていればSpringの変換も含めて
+クライアントの例外変換を使います。
+
+自分で所有する読み取り接続は解放し、借用接続のカタログ、スキーマ、トランザクションの状態は変更しません。
+カタログの切り替えは行わないため、目的のカタログに接続する設定を使ってください。トランザクション用クライアントの
+リクエストは、そのトランザクション内かつ同じスレッドで実行します。複数クエリによるメタデータ取得は、並行するDDLに
+対して原子的なスナップショットを保証しないため、整合性が必要なら定義変更の実行を調整してください。
+
+取得した定義は、そのままオブジェクト書き込み用の明示Schemaとして使えます。
+
+```java
+var schema = jdbc.metadata().schema("schemaA").get();
+var mapped = SqlappJdbcClient.builder(dataSource)
+    .schema(schema)
+    .register(Employee.class)
+    .build();
+```
+
+`Builder.schema(...)` は `SchemaCollection` も受け取るため、`metadata.schemas().get()` の結果を
+要素ごとにコピーせず渡せます。明示したSchemaは正として扱い、エンティティのメタデータ自動取得を無効にします。
+メタデータの入口自体は常に遅延実行ですが、エンティティを登録しSchemaを省略したクライアントの構築では、
+[オブジェクト書き込み](#writing-objects)で説明した自動取得を引き続き行います。
+
+4種類のリクエストはH2とHSQLDBでテストしています。他のDBは既存メタデータリーダーの対応範囲を使い、
+このAPIによって新たなベンダー対応を保証するものではありません。
+
 ## 結果のマッピング {#result-mapping}
 
 列ラベルは、次の順でレコードのコンポーネントまたはプロパティにマッピングされます：
@@ -102,7 +157,7 @@ List<EmployeeView> views = jdbc.sql("SELECT id, employee_name FROM employee")
     .list();
 ```
 
-- すべてのレコードコンポーネントと書き込み可能なプロパティに列が必要です。SQLの別名、
+- 既定では、すべてのレコードコンポーネントと書き込み可能なプロパティに列が必要です。SQLの別名、
   `mapColumn`、またはクラスのプロパティなら `excludeProperty(name)` を使います。`@DbColumn` を付けた
   プロパティでも、プロパティ名と同じ別名を使えます。
 - `@DbTransient` のプロパティに列は不要ですが、結合などで結果に対応する列があれば値が入ります。
@@ -115,6 +170,37 @@ List<EmployeeView> views = jdbc.sql("SELECT id, employee_name FROM employee")
 - `String.class` や `Long.class` のようなスカラー型はちょうど1列が必要で、
   `mapColumn` と `excludeProperty` は指定できません。
   それ以外の生成方法には `RowMapper` を指定します。
+
+### Beanの一部プロパティだけを取得する {#partial-bean-results}
+
+Beanの一部のプロパティだけを取得する場合は、`query(Bean.class)` の前に
+`ignoreMissingProperties(true)` を指定します。
+
+```java
+public class EmployeeBean {
+    public Long id;
+    public String name;
+    public String memo = "";
+}
+
+List<EmployeeBean> employees = jdbc.sql("SELECT id, employee_name AS name FROM employee")
+    .ignoreMissingProperties(true)
+    .query(EmployeeBean.class)
+    .list();
+```
+
+列がないプロパティは、コンストラクターやフィールド初期化子が設定した値を保持し、setterを呼びません。
+この例では `memo` は空文字列のままです。列がないプリミティブ型のプロパティも同様です。
+列が存在してSQLのNULLが返る場合は別で、参照型にはnullを代入し、プリミティブ型への代入は引き続き失敗します。
+
+設定の既定値はfalseです。クエリ作成時に固定し、`list()`、`single()`、`optional()`、`stream()` に適用します。
+`prepare()` の診断にも、欠けたプロパティを許容する方針を表示します。
+明示的な `mapColumn` と `excludeProperty` の名前の検証、重複や曖昧なマッピングの検出、変換失敗の検出は維持します。
+
+この設定は、型付きSQLクエリのBean結果だけに適用します。recordでは必要なコンストラクター引数をすべて取得する必要が
+あるため、一部だけを取得する場合は専用のrecordか `RowMapper` を使ってください。スカラー、Map結果、独自マッパー、
+結果全体の抽出、SQLによる書き込みではこの設定を拒否します。オブジェクト読み取りとストアドプロシージャーの
+マッピングは既存の規則を維持します。
 
 ## SQLリソース {#sql-resources}
 
@@ -176,6 +262,52 @@ long fromResource = query.countSqlResource("employee/search-count.sql").count();
 
 件数の結果は、ちょうど1行・1列で、NULLでない整数の非負値かつ `long` の範囲内でなければ失敗します。
 
+## Map結果と結果全体の処理 {#map-results-and-whole-result-processing}
+
+行の型を省略した `query()` はMapを返します。通常のクエリの終端操作である
+`list()`、`single()`、`optional()`、`stream()`、`count()` をすべて使えます。
+
+```java
+List<Map<String, Object>> rows = jdbc.sql("SELECT id, name FROM employee")
+    .query().list();
+Map<String, Object> row = jdbc.sql("SELECT id, name FROM employee WHERE id = /*id*/0")
+    .param("id", 1).query().single();
+```
+
+MapのキーはJDBCの列ラベルをそのまま保持し、列順に並びます。キーの参照では大文字と小文字を区別します。
+列ラベルは空白にできず、大文字と小文字を無視して一意である必要があります。結果が0行でも検証します。
+JOINで列名が重なる場合はSQLの別名を使ってください。SQLのNULLはnullのままです。Mapは変更できません。
+BLOB、CLOB、SQLXML、SQL ARRAYは、JDBCリソースを閉じる前にバイト配列、文字列、Java配列として
+読み込みます。大きな値は多くのメモリーを使います。その他の値はドライバーのJava型を保持します。
+プロパティのマッピング指定である `mapColumn` と `excludeProperty` は使えません。
+
+JOINした複数の行を集約するには、`ResultSetExtractor` を受け取る `extract(...)` を使います。
+
+```java
+Map<Long, List<String>> children = jdbc.sql("""
+    SELECT p.id AS parent_id, c.name AS child_name
+    FROM parent p LEFT JOIN child c ON c.parent_id = p.id
+    ORDER BY p.id, c.id
+    """).extract(rs -> {
+        Map<Long, List<String>> grouped = new LinkedHashMap<>();
+        while (rs.next()) {
+            var names = grouped.computeIfAbsent(rs.getLong("parent_id"), id -> new ArrayList<>());
+            String name = rs.getString("child_name");
+            if (name != null) names.add(name);
+        }
+        return grouped;
+    });
+```
+
+コールバックは先頭行の直前にある結果を受け取り、自分でカーソルを進めます。結果が0行でも呼び出します。
+JDBCリソースに依存しない値を返し、ResultSet、Statement、Connectionを閉じたり保持したりしないでください。
+成功、途中でのreturn、失敗のいずれでも、既存の接続所有権の規則に従ってクライアントがリソースを解放します。
+SQLExceptionは通常の例外変換を通り、SQLを `getSql()` に保持します。
+
+パラメーター、SQLリソース、`fetchSize`、`queryTimeout` を使えます。フェッチサイズはドライバーへのヒントで、
+サーバー側ストリーミングを保証しません。`streamingMode` は拒否します。ストリーミングの前提条件を検証する場合は
+`query(...).stream()` を使ってください。他のクエリと同様、SQLが書き込みを行う場合はトランザクションを使います。
+
 ## SQLによる更新 {#updating-with-sql}
 
 `update()` は、テンプレートとして書いたINSERT、UPDATE、DELETE、MERGE、DDLを実行し、影響行数を返します。
@@ -198,6 +330,59 @@ Schemaも型の登録も要りません。パラメーター、リソース、`q
 [トランザクション](#transactions)を参照してください。データベースがトランザクション内での実行を許さない文は、
 この方法では実行できません。`INSERT ... RETURNING` のように行を返す文の結果を読むには、トランザクションの中で
 `query(...)` を使います。単独のクエリでは、確実にはコミットされません。
+
+### SQLのバッチ更新 {#sql-batches}
+
+`batchUpdate(...)` はパラメーターのMapを入力順に処理します。Schemaもエンティティの登録も不要で、
+`update()` と同じトランザクション規則を使います。
+
+```java
+long[] counts = jdbc.sql("UPDATE employee SET name = /*name*/'x' WHERE id = /*id*/0")
+    .batchUpdate(List.of(
+        Map.of("id", 1, "name", "Alice"),
+        Map.of("id", 2, "name", "Bob")));
+```
+
+行ごとのパラメーターは、`param` または `params` で指定した共通パラメーターを上書きします。nullも値として
+使えますが、nullを許すMap実装を使ってください。共通の `paramSupplier` は入力ごとに1回評価し、対応する
+JDBCの実行が終わるまで生成したリソースを保持します。ストリームやReaderの値の直接指定は拒否します。
+入力のパラメーターMapは実行前にコピーします。
+
+既定のバッチサイズは500で、`batchUpdate(rows, batchSize)` で変更できます。評価後のSQLが同じ連続する入力は
+1つのPreparedStatementを使い、動的SQLの形が変わる箇所で分割します。順序は変えません。JDBCのバッチと
+評価済みバインドリソースの数はバッチサイズで制限されますが、入力コレクション、コピーしたパラメーターMap、
+返却する件数はメモリーに保持します。バッチ非対応を報告するドライバーでは逐次更新します。実行開始後の
+ドライバーエラーは再試行しません。`queryTimeout` は各文に適用します。空の入力は接続を取得せず空の配列を返します。
+
+件数は入力順で返し、`Statement.SUCCESS_NO_INFO` をそのまま保持します。失敗または不完全な件数は
+`SqlBatchException` になります。`getUpdateCounts()` は完了したグループと、失敗したグループが報告した件数を
+`Statement.EXECUTE_FAILED` も含めて保持します。これは実行件数であり、コミット済みの変更ではありません。
+失敗時は自分で所有するトランザクションをロールバックし、データベースとSQLがロールバックに対応する場合は
+前のチャンクも取り消します。暗黙のコミットや非トランザクショナルなストレージには、データベースの規則が適用されます。
+参加したトランザクションでは所有者がロールバックする必要があります。
+原因のSQLExceptionにはドライバーの部分的な件数と連鎖した例外を保持し、
+分かる場合は `getSql()` が失敗したSQLを示します。バッチ入力と生成キーの対応付けは行いません。
+必要な場合はオブジェクト書き込みを使ってください。
+
+### SQLからの生成キー取得 {#generated-keys-from-sql}
+
+`updateAndReturnKeys(...)` は、影響行数とJDBCが報告した全生成キー行を含む `SqlUpdateResult` を返します。
+
+```java
+SqlUpdateResult inserted = jdbc.sql("INSERT INTO employee (name) VALUES (/*name*/'x')")
+    .param("name", "Alice")
+    .updateAndReturnKeys("id");
+long affected = inserted.updateCount();
+List<Map<String, Object>> keys = inserted.generatedKeys();
+```
+
+列名を省略すると `Statement.RETURN_GENERATED_KEYS` を指定し、列名を指定するとJDBCの列名指定オーバーロードを
+使います。列名は空白にできず、一意である必要があります。対応状況、列ラベル、Java型、返却する行の数と順序は
+ドライバーによって異なります。空のリストはドライバーがキー行を返さなかったことを表し、挿入行との1対1の対応は
+推測しません。キー行は上記のMapの規則に従い、自分で所有するトランザクションをコミットする前に読み取ります。
+キーの読み取り中に失敗すると、自分で所有するトランザクションをロールバックします。既存のトランザクションに
+参加する場合、結果が返ったことはコミット済みを意味しません。バッチと生成キー取得は、`update()` と同様に
+クエリ専用の設定を拒否します。
 
 ## ストアドプロシージャーの呼び出し {#calling-stored-procedures}
 
@@ -228,8 +413,9 @@ List<Employee> employees = jdbc.call("{call find_employees(/*departmentId*/0)}")
     .rows(Employee.class);
 ```
 
-- 行は[クエリ](#result-mapping)と同じ規則、または `RowMapper` でマッピングします。行、カーソル、
-  ラージオブジェクトは、`execute()` が戻る前にすべてメモリーに読み込みます。
+- 行は[クエリ](#result-mapping)と同じ規則、または `RowMapper` でマッピングします。既定では行、カーソル、
+  ラージオブジェクトを `execute()` が戻る前にすべてメモリーに読み込みます。
+  逐次処理には、下記のコールバックを使ってください。
 - `/*id;type=BIGINT;direction=Output*/0` のように、テンプレートで方向と型を宣言することもできます。
   その場合、`outParam` は不要です。
 - 入力値が不足している場合や、出力パラメーターに型がないか、ちょうど1回使われていない場合は、呼び出しを
@@ -248,6 +434,73 @@ List<Employee> employees = jdbc.call("{call find_employees(/*departmentId*/0)}")
 | H2、HSQLDB | 関数は値を結果セットで返します。`{call f(/*n*/0)}` と `resultSet(Long.class)` を使ってください |
 
 呼び出しはHSQLDB、H2、PostgreSQL 17、Oracle 23ai、MySQL 8.4、SQL Server 2022でテストしています。
+
+### 大きなプロシージャ結果の逐次処理 {#processing-large-procedure-results}
+
+行ごとのコールバックを指定すると、クライアント側で結果セットを全件保持しません。呼び出しは同期的で、
+各行のマッピングと処理が終わってから次の行へ進みます。従業員一覧に続いて件数を返すプロシージャなら、
+大きな一覧を逐次処理し、小さい件数の結果だけを保持できます。
+
+```java
+SqlCallResult result = jdbc.call("{call find_employees_with_count(/*departmentId*/0)}")
+    .param("departmentId", departmentId)
+    .fetchSize(500)
+    .resultSet(Employee.class, this::process)
+    .resultSet(Long.class)
+    .execute();
+long total = result.rows(1, Long.class).getFirst();
+```
+
+独自の `RowMapper` とコールバックを指定するオーバーロードも同じ規則に従います。
+OUTカーソルでは、対応するコールバックのオーバーロードを使います。
+
+```java
+SqlCallResult result = jdbc.call("{call export_employees(/*rows*/?)}")
+    .outCursor("rows", Employee.class, this::process)
+    .fetchSize(500)
+    .execute();
+```
+
+カーソルへの直接アクセス、集約、途中終了、LOB内容のストリーム処理には `ResultSetConsumer` を使います。
+先頭行の直前にある結果を受け取り、自分でカーソルを進めます。空の結果でも呼び出します。
+
+```java
+jdbc.call("{call export_payloads()}")
+    .resultSet(rs -> {
+        while (rs.next()) {
+            try (var input = rs.getBinaryStream("payload")) {
+                if (input != null) input.transferTo(output);
+            } catch (java.io.IOException failure) {
+                throw new java.sql.SQLException("Cannot export payload", failure);
+            }
+        }
+    })
+    .execute();
+```
+
+`outCursor` の直接ハンドラーも同じように使えます。途中でreturnすると、その結果を閉じて後続の結果と出力の
+読み取りを続けます。プロシージャのキャンセルや強制ロールバックは行いません。ResultSet、Statement、Connectionを
+閉じたり保持したりせず、コールバック内で同じ接続を使って別の文を実行しないでください。
+LOBストリームはコールバック中に読み取って閉じ、保持しないでください。行ごとのコールバックは、実際に行がある場合だけ呼び出します。
+
+通常の結果セットは宣言順に処理し、更新件数は `updateCounts()` に保持します。その後、OUTパラメーターと
+OUTカーソルをバインド順に読み取ります。コールバック処理と全件取得は混在できます。
+`processedResultSets()` はコールバックで処理した結果セットの0始まりの番号、`processedCursors()` は
+対応するOUTカーソル名を返します。空の結果や途中終了も含みます。コールバックで処理した行に対する
+`rows(...)` と `cursor(...)` は、保持していないことをエラーで示し、空の結果としては返しません。
+
+コールバックで失敗すると、その結果、文、評価済み入力リソースを解放し、呼び出しを失敗させます。自分で所有する
+トランザクションはDBのトランザクション対応に従ってロールバックし、参加したトランザクションでは所有者が
+ロールバックを管理します。SQLExceptionは通常の例外変換を使います。コールバックは、自分で所有する
+トランザクションをコミットする前に実行します。コールバック内の外部への副作用はDBのロールバックでは取り消せず、
+後続の結果やコミットで失敗する場合もあります。
+
+`fetchSize` は正の値のJDBCヒントです。明示すると文の実行前と各結果セット・カーソルに適用し、省略時は
+従来どおり結果セットに500行のヒントを適用します。クライアント側の行リストは作りませんが、ドライバーのバッファが
+一定量に収まることやサーバー側ストリーミングは保証しません。使用するドライバーのプロシージャとカーソルの動作を
+検証してください。LOBを含む通常のスカラーOUTパラメーターは引き続き全体を読み込みます。コールバック実行は
+HSQLDBと、Spring内のH2関数でテストしています。OUTカーソルの読み取り順序と10万行の逐次処理はJDBCの模擬実装で
+検証しており、外部のOracleやPostgreSQLサーバーでは検証していません。
 
 ## ストリーミング {#streaming}
 
@@ -287,10 +540,32 @@ MySQL 8.4（カーソルフェッチ）、Oracle 23ai、SQL Server 2022でテス
 
 ## オブジェクトの書き込み {#writing-objects}
 
-オブジェクトの書き込みには、テーブルのSchemaモデルと、Java型ごとに登録したマッピングが必要です。
-クライアントが自分でメタデータを読んだりDDLを実行したりすることはありません。Schema XMLや
-エクスポートなどからSchemaを明示的に読み込み、ビルダーに渡してください。マッピングは `build()` で
-コンパイルと検証を行います。
+オブジェクトの書き込みには、共有のSchemaモデルと登録したJavaマッピングを使います。
+`schema(...)` を指定しなければ、`build()` が読み取り用の接続を1つ取得し、既存のダイアレクト別
+メタデータリーダーで登録テーブルの定義を取得します。
+
+```java
+var jdbc = SqlappJdbcClient.builder(dataSource)
+    .register(Employee.class, OrderLine.class)
+    .build();
+
+jdbc.insert(employee);
+```
+
+テーブルの識別情報を列挙し、対応するテーブルの列、キー、制約、生成値のメタデータを共有リーダーで読み込みます。
+JavaのプロパティからDBの型やキーを推測せず、DDLやDMLも実行しません。修飾しない名前は接続先カタログ内で
+一意である必要があります。曖昧な場合はアノテーションかプログラムのマッピングでスキーマやカタログを指定します。
+明示したカタログへのアクセスは、DBとダイアレクトリーダーの対応が必要です。テーブルは事前に存在し、接続には
+メタデータの読み取り権限が必要です。リーダーの未対応、テーブルの不存在や曖昧さ、取得失敗はクライアント構築を失敗させます。
+
+マッピングは1回だけコンパイルして検証します。その後の操作とトランザクション用クライアントは同じスナップショットを
+再利用するため、DBの定義を変更した場合はクライアントを作り直してください。取得した接続は解放し、借用接続の
+トランザクションは変更も終了もしません。対応状況とメタデータの完全性は既存リーダーに依存し、
+自動取得はH2とHSQLDBでテストしています。
+
+オフラインやアプリケーション管理のSchemaを使う場合は、Schema XMLやエクスポートなどから明示的に渡します。
+空のSchemaを含め、`schema(...)` を1回でも指定するとクライアント全体の自動取得を無効にします。
+明示した定義が正となり、不足するテーブルをDBから補わずエラーにします。この場合、構築時にDBへアクセスしません。
 
 ```java
 var jdbc = SqlappJdbcClient.builder(dataSource)
@@ -552,22 +827,23 @@ var jdbc = SqlappJdbcSpring.builder(dataSource)
 ### Spring Boot {#spring-boot}
 
 `sqlapp-jdbc-spring-boot-starter`（Spring Boot 4.2.1でテスト）を使うと、Springのトランザクションに参加する
-`SqlappJdbcClient` を注入できます。SQLの実行だけなら設定は不要です。オブジェクトの書き込みには、Schemaとエンティティの型を指定します。
+`SqlappJdbcClient` を注入できます。SQLの実行だけなら設定は不要です。オブジェクトの書き込みではエンティティの型を指定し、起動時にテーブルのメタデータを取得します。
 
 ```properties
-sqlapp.jdbc.schema-locations=classpath:schema.xml
 sqlapp.jdbc.entities=com.example.Employee,com.example.OrderLine
 ```
 
 | 任意の設定 | 意味 |
 |---|---|
+| `sqlapp.jdbc.schema-locations` | 明示的なSchema XMLリソース。メタデータの自動取得を無効にします |
 | `sqlapp.jdbc.resource-root` | SQLリソースのパスに付けるクラスパス上の接頭辞 |
 | `sqlapp.jdbc.enabled` | `false` にするとクライアントを作りません |
 | `SqlappJdbcClientCustomizer` のBean | コンバーターの追加など、クライアントのビルダーを変更します |
 
 独自の `SqlappJdbcClient` を定義した場合と、DataSourceが複数あってprimaryがない場合、スターターはクライアントを作りません。
-後者では `SqlappJdbcSpring.builder(dataSource)` でクライアントを定義してください。アプリケーションの起動時に、
-クライアントのために接続を開くこと、メタデータを読むこと、DDLを実行することはありません。
+後者では `SqlappJdbcSpring.builder(dataSource)` でクライアントを定義してください。エンティティを登録しSchemaを
+明示しない場合だけ、起動時にメタデータ取得用の接続を開きます。BootのDB初期化処理が完了してからクライアントを
+構築します。クライアントがDDLを実行することはありません。
 
 ## オブジェクトツリー {#object-trees}
 

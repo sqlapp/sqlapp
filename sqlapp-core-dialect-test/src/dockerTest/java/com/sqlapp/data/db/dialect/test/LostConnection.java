@@ -23,41 +23,50 @@ public final class LostConnection {
 	private LostConnection() {
 	}
 
+	/** Ends the session of a connection and returns the error that its user sees. */
+	@FunctionalInterface
+	public interface Loss {
+		SQLException lose(Connection connection) throws SQLException;
+	}
+
 	/**
 	 * @param text    part of the SQL whose transaction is affected
 	 * @param applied {@code true} to commit before the connection is lost
 	 */
 	public static DataSource atCommitAfter(DataSource dataSource, String text, boolean applied) {
-		return wrap(dataSource, text, applied, true);
+		return wrap(dataSource, text, applied, true, LostConnection::abort);
 	}
 
 	/**
 	 * @param text    part of the SQL, on a database whose DDL commits on its own
 	 * @param applied {@code true} to run the statement before the connection is
 	 *                lost
+	 * @param loss    ends the session
 	 */
-	public static DataSource atStatement(DataSource dataSource, String text, boolean applied) {
-		return wrap(dataSource, text, applied, false);
+	public static DataSource atStatement(DataSource dataSource, String text, boolean applied, Loss loss) {
+		return wrap(dataSource, text, applied, false, loss);
 	}
 
-	private static DataSource wrap(DataSource dataSource, String text, boolean applied, boolean atCommit) {
+	private static DataSource wrap(DataSource dataSource, String text, boolean applied, boolean atCommit,
+			Loss loss) {
 		AtomicBoolean lost = new AtomicBoolean();
 		return proxy(DataSource.class, (proxy, method, args) -> {
 			Object result = invoke(dataSource, method, args);
-			return result instanceof Connection connection ? connection(connection, text, applied, atCommit, lost)
+			return result instanceof Connection connection
+					? connection(connection, text, applied, atCommit, loss, lost)
 					: result;
 		});
 	}
 
 	private static Connection connection(Connection connection, String text, boolean applied, boolean atCommit,
-			AtomicBoolean lost) {
+			Loss loss, AtomicBoolean lost) {
 		AtomicBoolean executed = new AtomicBoolean();
 		return proxy(Connection.class, (proxy, method, args) -> {
 			if (method.getName().equals("commit") && executed.get() && lost.compareAndSet(false, true)) {
 				if (applied) {
 					connection.commit();
 				}
-				throw lose(connection);
+				throw loss.lose(connection);
 			}
 			Object result = invoke(connection, method, args);
 			if (!method.getName().equals("createStatement")) {
@@ -70,7 +79,7 @@ public final class LostConnection {
 					if (applied) {
 						invoke(statement, m, a);
 					}
-					throw lose(connection);
+					throw loss.lose(connection);
 				}
 				Object value = invoke(statement, m, a);
 				if (matches) {
@@ -81,7 +90,7 @@ public final class LostConnection {
 		});
 	}
 
-	private static SQLException lose(Connection connection) throws SQLException {
+	private static SQLException abort(Connection connection) throws SQLException {
 		connection.abort(Runnable::run);
 		return new SQLNonTransientConnectionException("The connection was lost by the test", "08006");
 	}

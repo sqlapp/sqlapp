@@ -7,7 +7,7 @@ apply from: rootProject.file('gradle/interval-test-tasks.gradle')
 dependencies {
 	implementation project(':sqlapp-core')
 	testImplementation project(':sqlapp-core-test')
-	implementation('org.postgresql:postgresql:42.7.11')
+	implementation('org.postgresql:postgresql:42.7.15')
 }
 
 javadoc {

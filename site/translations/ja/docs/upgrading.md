@@ -5,12 +5,25 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## sqlapp-jdbcのSchema自動取得 {#automatic-schema-discovery-for-sqlapp-jdbc}
+
+`.schema(...)` を省略して `.register(...)` でエンティティを登録すると、`build()` でテーブルのメタデータを
+取得するようになりました。従来は接続を開かず失敗していました。この時点でDBのテーブルが存在し、読み取りが可能である
+必要があります。空のSchemaを含め、明示したSchemaは自動取得を無効にし、正として扱います。不足するテーブルを
+DBから補いません。SQL専用クライアントは引き続き構築時に接続しません。メタデータはクライアントの存続期間中
+キャッシュするため、定義変更後はクライアントを作り直してください。
+
+Bootでは `sqlapp.jdbc.entities` を指定し `sqlapp.jdbc.schema-locations` を省略すると、BootのDB初期化処理後の
+起動中にDBへアクセスします。Schema XMLを指定すればオフラインで構築できます。クライアント自身はDDLを実行しません。
+
 ## Parquetのライブラリをsqlapp-parquetへ分離 {#parquet-libraries-in-sqlapp-parquet}
 
 `sqlapp-core` と `sqlapp-jdbc` は、Parquet、Hadoopと、Netty・ZooKeeper・Guavaなどの依存ライブラリを
 追加しなくなりました。これらでParquetを読み書きするには `com.sqlapp:sqlapp-parquet` を追加してください。
-`sqlapp-command` とGradleプラグインには含まれています。Java APIは変更しません。`sqlapp-core` 経由で
-これらのライブラリを使っていたアプリケーションは、自身で依存関係を宣言する必要があります。
+`sqlapp-command` とGradleプラグインには含まれています。Java APIは変更しません。`sqlapp-parquet` は、
+Parquetが参照する2つのHadoop JARを含みますが、Hadoopの依存ライブラリは含みません。除外したライブラリを
+sqlapp経由で使っていたアプリケーションは、自身で依存関係を宣言する必要があります。SNAPPY、GZIP、ZSTD、
+LZ4_RAWで圧縮されたParquetファイルを読み込めるようになりました。
 
 ## sqlapp-jdbcの失敗メッセージとSQLログ {#sqlapp-jdbc-failure-messages-and-sql-log}
 

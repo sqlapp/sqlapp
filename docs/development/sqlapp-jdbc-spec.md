@@ -158,10 +158,12 @@ must additionally be verified per operation, driver and generated-key strategy.
 
 ## High-level API
 
-All class and method names in this block are proposals. No implicit metadata
-SELECT or DDL occurs at client creation. Object operations need registered Schema
-and mappings; SQL queries to DTOs do not need a complete Schema snapshot. A live
-metadata import is an explicit setup/build step.
+Class and method names in the example block remain proposals. In the implemented
+client, SQL-only clients and clients with explicit Schema do not access metadata
+at construction. Registered entities without an explicit Schema trigger read-only
+dialect metadata discovery at build time. Both paths compile to the same Schema
+model and mapping validators; no DDL is run. Ambiguous or unavailable table metadata
+fails construction. Explicit Schema is authoritative and disables discovery.
 
 ```java
 // Proposed API; not implemented.
@@ -920,7 +922,7 @@ evidence that Java entity generation already exists.
 | 2 | Schema-backed CRUD, UPSERT (merge/batchMerge), composite keys, batches and Spring integration | Generated SQL and H2/HSQLDB execution; UPSERT insert/update branches, composite primary and explicit unique match keys, and generated values; null/default distinction; fixed/dynamic shape; rollback and pending status; connection lifecycle; Spring stream consumption/close inside the active transaction, missing transaction errors and rollback rules; unsupported UPSERT versions/strategies fail without SELECT-then-INSERT fallback |
 | 3 | Java insert-tree adapter, incremental execute/newEntity session, typed hierarchical select/next/getEntity and explicit update/delete | Parent/key propagation including composite keys; mutable key/FK write-back and immutable record result lookup; key timing before/after allocation, batch execution and execute return; root sealing and complete snapshots at batch boundaries; object identity association, bounded-root buffering, query/batch counts, rollback with assigned fields retained, setter failures and rejected graph/session cases; traversal/write acceptance below |
 | 4 | Java schema declarations and development-tool integration | Explicit ownership/removal/rename cases, supplemental metadata conflicts, deterministic artifacts, existing migration validators, generated HTML/ER and reproducible fixture integration |
-| 5 | Optional Boot starter and further adapters | Backoff with user-defined clients, multiple DataSources/ambiguous configuration, no startup DDL or network metadata discovery |
+| 5 | Optional Boot starter and further adapters | Backoff with user-defined clients, multiple DataSources/ambiguous configuration, no startup DDL; metadata discovery only for configured entities without explicit Schema |
 
 All stages have an implementation. For changes, start with changed test classes,
 then affected modules and direct dependents using Java 25 and the Gradle Wrapper.

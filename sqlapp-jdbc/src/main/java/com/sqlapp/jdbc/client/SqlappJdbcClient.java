@@ -49,6 +49,7 @@ import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.dialect.DialectResolver;
 import com.sqlapp.data.schemas.Catalog;
 import com.sqlapp.data.schemas.Schema;
+import com.sqlapp.data.schemas.SchemaCollection;
 import com.sqlapp.data.schemas.Table;
 import com.sqlapp.jdbc.sql.SqlParser;
 import com.sqlapp.jdbc.sql.SqlRegistry;
@@ -162,9 +163,13 @@ public final class SqlappJdbcClient {
 		this.converters = builder.converters;
 		this.exceptionTranslator = builder.exceptionTranslator;
 		this.sqlLog = new SqlLog(builder.logParameterValues);
+		final List<Table> tables = !builder.schemaConfigured && !builder.mappings.isEmpty() ? withConnection(
+				"schema metadata",
+				lease -> EntitySchemaMetadata.read(lease.connection(), dialect(lease), builder.mappings.values()))
+				: builder.tables;
 		final Map<Class<?>, EntityBinding> compiled = new LinkedHashMap<>();
 		for (final EntityMapping<?> mapping : builder.mappings.values()) {
-			compiled.put(mapping.type(), EntityBinding.compile(mapping, builder.tables));
+			compiled.put(mapping.type(), EntityBinding.compile(mapping, tables));
 		}
 		this.bindings = Map.copyOf(compiled);
 		final Map<EntityBinding, List<TreePlan.Relationship>> resolved = new LinkedHashMap<>();
@@ -276,6 +281,14 @@ public final class SqlappJdbcClient {
 		return withConnection("dialect", this::dialect);
 	}
 
+	/**
+	 * Selects metadata lazily. Only a terminal get() reads the database; each get
+	 * returns a fresh shared Schema-model snapshot through the dialect readers.
+	 */
+	public SqlMetadata metadata() {
+		return new SqlMetadata(this);
+	}
+
 	// ---- transactions ----------------------------------------------------------
 
 	/**
@@ -359,13 +372,38 @@ public final class SqlappJdbcClient {
 		});
 	}
 
+	SqlUpdateResult updateAndReturnKeys(final SqlSource source, final Map<String, Object> parameters,
+			final Integer timeout, final String[] columns) {
+		return executeSql("SQL update with generated keys", source, parameters, null, (lease, evaluated) -> {
+			try (PreparedStatement statement = evaluated.prepareKeys(lease.connection(), timeout, columns)) {
+				final int count = statement.executeUpdate();
+				final long affected = count >= 0 ? count : largeUpdateCount(statement, count);
+				try (var keys = statement.getGeneratedKeys()) {
+					return new SqlUpdateResult(affected, MapRows.read(keys, source.identity()));
+				}
+			}
+		});
+	}
+
+	long[] batchUpdate(final SqlSource source, final List<Map<String, Object>> rows, final Integer timeout,
+			final int batchSize) {
+		return transact(false, null, (lease, scope) -> {
+			final Dialect dialect = dialect(lease);
+			final SqlNode node = source.isResource() ? resourceNode(source.resourcePath(), dialect)
+					: textNode(source.text(), dialect);
+			return SqlBatchExecutor.execute(lease.connection(), dialect, node, source.identity(), rows, timeout,
+					batchSize, sqlLog);
+		});
+	}
+
 	SqlCallResult call(final SqlSource source, final Map<String, Object> parameters,
 			final Map<String, SqlCall.Output> outputs, final List<SqlCall.Rows<?>> resultSets,
-			final Integer queryTimeout) {
+			final Integer queryTimeout, final Integer fetchSize) {
 		return executeSql("SQL call", source, parameters, outputs, (lease, evaluated) -> {
-			try (CallableStatement statement = evaluated.prepareCall(lease.connection(), outputs, queryTimeout)) {
+			try (CallableStatement statement = evaluated.prepareCall(lease.connection(), outputs, queryTimeout,
+					fetchSize)) {
 				return SqlCallResult.execute(statement, evaluated.flatBinds(), outputs, resultSets, converters,
-						source.identity());
+						source.identity(), fetchSize != null ? fetchSize : DEFAULT_FETCH_SIZE);
 			}
 		});
 	}
@@ -1370,6 +1408,7 @@ public final class SqlappJdbcClient {
 		private Converters converters = Converters.getDefault();
 		private ExceptionTranslator exceptionTranslator = ExceptionTranslator.NONE;
 		private boolean logParameterValues;
+		private boolean schemaConfigured;
 		private final List<Table> tables = new ArrayList<>();
 		private final Map<Class<?>, EntityMapping<?>> mappings = new LinkedHashMap<>();
 
@@ -1466,18 +1505,32 @@ public final class SqlappJdbcClient {
 		}
 
 		/**
-		 * Registers the tables of a catalog for object mappings. No database metadata
-		 * is read; import the Schema explicitly, for example from Schema XML.
+		 * Supplies authoritative tables for object mappings and disables automatic
+		 * metadata discovery, also for an empty catalog. No database is accessed to
+		 * build a client with an explicit Schema.
 		 */
 		public Builder schema(final Catalog catalog) {
 			Objects.requireNonNull(catalog, "catalog");
+			schemaConfigured = true;
 			catalog.getSchemas().forEach(this::schema);
+			return this;
+		}
+
+		/**
+		 * Supplies authoritative schemas, including a collection read by
+		 * metadata().schemas().get().
+		 */
+		public Builder schema(final SchemaCollection schemas) {
+			Objects.requireNonNull(schemas, "schemas");
+			schemaConfigured = true;
+			schemas.forEach(this::schema);
 			return this;
 		}
 
 		/** Registers the tables of a schema for object mappings. */
 		public Builder schema(final Schema schema) {
 			Objects.requireNonNull(schema, "schema");
+			schemaConfigured = true;
 			schema.getTables().forEach(this::table);
 			return this;
 		}
@@ -1485,6 +1538,7 @@ public final class SqlappJdbcClient {
 		/** Registers tables for object mappings. */
 		public Builder schema(final Table... tables) {
 			Objects.requireNonNull(tables, "tables");
+			schemaConfigured = true;
 			for (final Table table : tables) {
 				table(table);
 			}
@@ -1518,8 +1572,11 @@ public final class SqlappJdbcClient {
 		}
 
 		/**
-		 * Builds the client, compiling registered mappings against the registered
-		 * Schema tables.
+		 * Builds the client and validates registered entity mappings. Without an
+		 * explicit schema(...), reads their table metadata once through an acquired
+		 * read connection using the resolved dialect. An explicit Schema is
+		 * authoritative and disables discovery. With no entities no connection is
+		 * opened. No DDL or DML is executed. Rebuild the client after schema changes.
 		 *
 		 * @throws MappingException when a mapping does not resolve unambiguously
 		 */

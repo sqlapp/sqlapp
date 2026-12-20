@@ -9,6 +9,8 @@ dependencies {
 	// Source: https://mvnrepository.com/artifact/org.eclipse.elk/org.eclipse.elk.alg.layered
 	api("org.eclipse.elk:org.eclipse.elk.alg.layered:0.11.0")
 	api("org.eclipse.xtext:org.eclipse.xtext.xbase.lib:2.43.0")
+	// Security floor for the Guava version that ELK and Xtext request.
+	implementation('com.google.guava:guava:33.8.0-jre')
 	api("com.ibm.icu:icu4j:79.1")
 }
 

@@ -107,6 +107,8 @@ class PartitionApplierTest {
 		/** Each CREATE commits on its own, as on MySQL. */
 		boolean createCommitsItself;
 		boolean namesCreatedPartitions = true;
+		/** Attached partitions report id 0 until detached into a standalone table (Db2, SQL Server, Informix). */
+		boolean attachedPartitionsHaveNoId;
 		boolean notSwitchable;
 		int queryTimeoutSeconds;
 		final List<Integer> queryTimeouts = new ArrayList<>();
@@ -349,8 +351,14 @@ class PartitionApplierTest {
 			if (world.pendingDetaches.contains("public." + tableName)) {
 				return new PartitionState(world.oid(tableName), PartitionState.Kind.DETACH_PENDING);
 			}
+			if (world.attachedPartitionsHaveNoId && world.pending.stream()
+					.anyMatch(p -> p.length >= 3 && p[0].equals("DETACH") && p[1].equals(parent.tableName())
+							&& p[2].equals(tableName))) {
+				return new PartitionState(world.oid(tableName), PartitionState.Kind.DETACHED);
+			}
 			if (world.names(parent.tableName()).contains(tableName)) {
-				return new PartitionState(world.oid(tableName), PartitionState.Kind.ATTACHED);
+				return new PartitionState(world.attachedPartitionsHaveNoId ? 0L : world.oid(tableName),
+						PartitionState.Kind.ATTACHED);
 			}
 			if (world.detached.containsKey(tableName)) {
 				return new PartitionState(world.oid(tableName), PartitionState.Kind.DETACHED);
@@ -2176,5 +2184,33 @@ class PartitionApplierTest {
 		assertTrue(world.names("events").contains("events_p202612"), world.names("events").toString());
 		assertTrue(world.names("events").contains("events_p202701"), world.names("events").toString());
 		assertTrue(world.names("events").contains("events_p202608"), "expired partition must not be detached");
+	}
+
+	@Test
+	void verifiesUnappliedAndAppliedDetachWhenAttachedPartitionHasNoTableId() throws SQLException {
+		PartitionPolicy policy = new PartitionPolicy("events", "public", "events", PartitionInterval.MONTH,
+				ZoneOffset.UTC, 0, 1, null,
+				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, 1));
+
+		// 1. Commit lost and rolled back: partition is still ATTACHED with id 0 even though target.id() was refreshed
+		World rolledBack = expiredWorld();
+		rolledBack.attachedPartitionsHaveNoId = true;
+		rolledBack.failDetachCommit = true;
+		rolledBack.detachCommitAppliesAnyway = false;
+		PartitionApplyResult notApplied = apply(rolledBack, allowAll(), true, List.of(policy));
+		assertEquals(PartitionExpiryResult.Status.VERIFIED_NOT_APPLIED,
+				notApplied.results().getFirst().expiry().status(),
+				notApplied.results().getFirst().expiry().message());
+
+		// 2. Commit lost but applied: detached standalone table has the refreshed id
+		World committed = expiredWorld();
+		committed.attachedPartitionsHaveNoId = true;
+		committed.failDetachCommit = true;
+		committed.detachCommitAppliesAnyway = true;
+		PartitionApplyResult applied = apply(committed, allowAll(), true, List.of(policy));
+		PartitionExpiryResult expiry = applied.results().getFirst().expiry();
+		assertEquals(PartitionExpiryResult.Status.VERIFIED_APPLIED, expiry.status(), expiry.message());
+		assertEquals(1, expiry.outcomes().size());
+		assertEquals(committed.oid("events_p202608"), expiry.outcomes().getFirst().id());
 	}
 }

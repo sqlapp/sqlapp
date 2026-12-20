@@ -59,13 +59,24 @@ an offline test or a package vulnerability scan.
 
 ## Optional Parquet libraries
 
-Hadoop, Parquet and the security versions of their dependencies are declared in
-`sqlapp-parquet`, not in `sqlapp-core`. The resolved `sqlapp-core` and `sqlapp-jdbc`
-runtime graphs went from 158 to 36 Maven components. Review `sqlapp-parquet` for
-the libraries in the table above, except Log4j, Jackson 3 and POI. `sqlapp-command`
-and the Gradle plugin still include them. `sqlapp-core` compiles against Parquet and
-Hadoop common with `compileOnly`; change both versions together. The counts and
-commands below describe the state before this split.
+Parquet is declared in `sqlapp-parquet`, not in `sqlapp-core`. The resolved
+`sqlapp-core` and `sqlapp-jdbc` runtime graphs went from 158 to 36 Maven components.
+
+`sqlapp-parquet` takes `hadoop-common` and `hadoop-mapreduce-client-core` without
+their dependencies, because Parquet refers only to some of their classes for local
+files. Netty, ZooKeeper, Kerby, Bouncy Castle, Nimbus, Jackson 2, Guava and Commons
+Configuration from the table above are therefore no longer used or pinned.
+Pages are decompressed by `ParquetDecompressors` in `sqlapp-core`: the codec factory
+of Parquet creates a Hadoop `Configuration`, which needs those libraries and
+Woodstox. When Parquet is upgraded, run `ParquetTableIOTest` and
+`ParquetCommandsTest`, which reads files written by DuckDB with each compression.
+
+The former pins also raised old versions requested elsewhere. `sqlapp-elk-svg` now
+pins Guava itself, and `sqlapp-gradle-plugin` pins Jackson 2 for `groovy-yaml`.
+
+`sqlapp-core` compiles against these libraries with `compileOnly`; change the versions
+in both modules together. The counts and commands below describe the state before
+this split.
 
 ## Verification scope
 

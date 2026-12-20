@@ -3,6 +3,7 @@ package com.sqlapp.data.db.dialect.saphana.partition;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.EnumSet;
 import java.util.List;
@@ -14,6 +15,7 @@ import com.sqlapp.data.db.dialect.saphana.util.SapHanaSqlBuilder;
 import com.sqlapp.data.db.partition.PartitionBound;
 import com.sqlapp.data.db.partition.PartitionBoundValue;
 import com.sqlapp.data.db.partition.PartitionDdlFactory;
+import com.sqlapp.data.db.partition.PartitionInterval;
 import com.sqlapp.data.db.partition.PartitionKey;
 import com.sqlapp.data.db.partition.PartitionOperation;
 import com.sqlapp.data.db.sql.SqlOperation;
@@ -43,8 +45,6 @@ public class SapHanaPartitionDdlFactory implements PartitionDdlFactory {
 	public static final int MANY_PARTITIONS_WARNING = 1000;
 
 	private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("uuuu-MM-dd", Locale.ROOT);
-	private static final DateTimeFormatter TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss",
-			Locale.ROOT);
 
 	private final Dialect dialect;
 
@@ -60,6 +60,11 @@ public class SapHanaPartitionDdlFactory implements PartitionDdlFactory {
 	@Override
 	public Set<PartitionOperation> supportedOperations() {
 		return EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS);
+	}
+
+	@Override
+	public Set<PartitionInterval.Unit> supportedIntervalUnits() {
+		return EnumSet.of(PartitionInterval.Unit.DAY, PartitionInterval.Unit.MONTH, PartitionInterval.Unit.YEAR);
 	}
 
 	@Override
@@ -141,14 +146,11 @@ public class SapHanaPartitionDdlFactory implements PartitionDdlFactory {
 			return "'" + DATE_FORMAT.format(date) + "'";
 		}
 		if (typed instanceof LocalDateTime dateTime) {
-			String base = TIMESTAMP_FORMAT.format(dateTime);
-			int nano = dateTime.getNano();
-			if (nano == 0) {
-				return "'" + base + "'";
+			if (!dateTime.toLocalTime().equals(LocalTime.MIDNIGHT)) {
+				throw new IllegalArgumentException(
+						"SAP HANA RANGE partition bounds must be date-aligned (00:00:00): " + dateTime);
 			}
-			// SAP HANA TIMESTAMP has 7 fractional digits (100-nanosecond precision).
-			String frac = String.format(Locale.ROOT, "%09d", nano).substring(0, 7).replaceFirst("0+$", "");
-			return frac.isEmpty() ? "'" + base + "'" : "'" + base + "." + frac + "'";
+			return "'" + DATE_FORMAT.format(dateTime.toLocalDate()) + "'";
 		}
 		throw new IllegalArgumentException("Unsupported SAP HANA partition bound value type: "
 				+ (typed == null ? "null" : typed.getClass().getName()));

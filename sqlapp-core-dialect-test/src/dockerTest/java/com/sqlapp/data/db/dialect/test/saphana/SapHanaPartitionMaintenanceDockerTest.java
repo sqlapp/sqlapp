@@ -1,13 +1,13 @@
 /* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package com.sqlapp.data.db.dialect.test.saphana;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -27,9 +27,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.testcontainers.containers.BindMode;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.utility.DockerImageName;
 
 import com.sap.db.jdbcext.DataSourceSAP;
@@ -51,11 +52,11 @@ class SapHanaPartitionMaintenanceDockerTest {
 
 	private static final String PASSWORD = "HxeTest9xA";
 	private static final String PASSWORD_JSON = "{\"master_password\":\"" + PASSWORD + "\"}";
-	private static final Path PASSWORD_DIRECTORY = createPasswordDirectory();
 	private static final GenericContainer<?> HANA = ReusableTestcontainers
 			.configure(new GenericContainer<>(DockerImageName.parse("saplabs/hanaexpress:2.00.088.00.20251110.1"))
-					.withFileSystemBind(PASSWORD_DIRECTORY.toString(), "/hana/mounts", BindMode.READ_WRITE)
-					.withCommand("--passwords-url", "file:///hana/mounts/password.json", "--agree-to-sap-license",
+					// The data stays in the container: HANA stops at a host disk that is 95% full.
+					.withCopyToContainer(Transferable.of(PASSWORD_JSON), "/hana/password.json")
+					.withCommand("--passwords-url", "file:///hana/password.json", "--agree-to-sap-license",
 							"--dont-check-system")
 					.withExposedPorts(39041)
 					.withCreateContainerCmdModifier(
@@ -192,16 +193,74 @@ class SapHanaPartitionMaintenanceDockerTest {
 					    ahead: 1
 					""");
 			PartitionParentApplyResult first = applyLost(
-					LostConnection.atStatement(ds, "ADD PARTITION '" + last + "'", applied), policyFile, work);
-			assertEquals(expected, first.status(), () -> first.toString());
-
+					LostConnection.atStatement(ds, "ADD PARTITION '" + last + "'", applied, c -> disconnect(ds, c)),
+					policyFile, work);
 			PartitionParentApplyResult second = applyLost(ds, policyFile, work);
-			assertEquals(next, second.status(), () -> second.toString());
-			assertEquals(3L, queryLong(sql, "SELECT COUNT(*) FROM TABLE_PARTITIONS"
-					+ " WHERE SCHEMA_NAME = 'HANA_PART_LOST' AND TABLE_NAME = 'ORDERS'"));
+			assertAll(() -> assertEquals(expected, first.status(), () -> first.toString()),
+					() -> assertEquals(next, second.status(), () -> second.toString()),
+					() -> assertEquals(3L, queryLong(sql, "SELECT COUNT(*) FROM TABLE_PARTITIONS"
+							+ " WHERE SCHEMA_NAME = 'HANA_PART_LOST' AND TABLE_NAME = 'ORDERS'")));
 		} finally {
 			try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
 				dropQuietly(sql, "DROP SCHEMA HANA_PART_LOST CASCADE");
+			}
+		}
+	}
+
+	/**
+	 * Ends the session on the server. The driver has no abort and does not report
+	 * the connection as closed.
+	 */
+	private static SQLException disconnect(DataSource ds, Connection connection) throws SQLException {
+		try (Statement sql = connection.createStatement()) {
+			long id = queryLong(sql, "SELECT CURRENT_CONNECTION FROM DUMMY");
+			try (Connection admin = ds.getConnection(); Statement kill = admin.createStatement()) {
+				kill.execute("ALTER SYSTEM DISCONNECT SESSION '" + id + "'");
+			}
+			for (int i = 0; i < 50; i++) {
+				try {
+					sql.execute("SELECT 1 FROM DUMMY");
+				} catch (SQLException e) {
+					return e;
+				}
+				Thread.sleep(100);
+			}
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+		throw new IllegalStateException("The session is still connected");
+	}
+
+	/** HANA takes only dates as the bounds of a column with a time of day. */
+	@ParameterizedTest
+	@ValueSource(strings = { "SECONDDATE", "TIMESTAMP" })
+	void addsDailyPartitionsOfColumnWithTime(String type) throws Exception {
+		LocalDate today = LocalDate.now(ZoneId.of("UTC"));
+		DataSourceSAP ds = dataSource();
+		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+			dropQuietly(sql, "DROP SCHEMA HANA_PART_DAILY CASCADE");
+			sql.execute("CREATE SCHEMA HANA_PART_DAILY");
+			sql.execute("CREATE COLUMN TABLE HANA_PART_DAILY.EVENTS (ID BIGINT NOT NULL, CREATED_AT " + type
+					+ " NOT NULL) PARTITION BY RANGE (CREATED_AT) (PARTITION '" + today.minusDays(1) + "' <= VALUES < '"
+					+ today + "')");
+			try {
+				Path work = Files.createTempDirectory(directory, "daily-");
+				File policyFile = work.resolve("policy.yaml").toFile();
+				Files.writeString(policyFile.toPath(), """
+						policies:
+						  - id: events-daily
+						    table: HANA_PART_DAILY.EVENTS
+						    interval: DAY
+						    timeZone: UTC
+						    ahead: 2
+						""");
+				PartitionParentApplyResult first = applyLost(ds, policyFile, work);
+				assertEquals(PartitionParentApplyResult.Status.APPLIED, first.status(), () -> first.toString());
+				sql.execute("INSERT INTO HANA_PART_DAILY.EVENTS VALUES (1, '" + today.plusDays(2) + " 23:59:59')");
+				PartitionParentApplyResult second = applyLost(ds, policyFile, work);
+				assertEquals(PartitionParentApplyResult.Status.NO_CHANGE, second.status(), () -> second.toString());
+			} finally {
+				dropQuietly(sql, "DROP SCHEMA HANA_PART_DAILY CASCADE");
 			}
 		}
 	}
@@ -238,16 +297,6 @@ class SapHanaPartitionMaintenanceDockerTest {
 		try {
 			st.execute(sql);
 		} catch (SQLException ignored) {
-		}
-	}
-
-	private static Path createPasswordDirectory() {
-		try {
-			Path dir = Files.createTempDirectory("sqlapp-hana-part-");
-			Files.writeString(dir.resolve("password.json"), PASSWORD_JSON, StandardCharsets.UTF_8);
-			return dir;
-		} catch (Exception e) {
-			throw new ExceptionInInitializerError(e);
 		}
 	}
 }

@@ -846,9 +846,14 @@ policies:
   partitioning (`OTHERS DYNAMIC THRESHOLD` / `INTERVAL`), multi-column keys and
   expression keys (`YEAR(col)`, `MONTH(col)`, `HOUR(col)`) are reported as
   `UNSUPPORTED` / `UNSUPPORTED_KEY`.
-- Each partition carries explicit half-open bounds (`'low' <= VALUES < 'high'`).
-  New partitions are added with
-  `ALTER TABLE schema.table ADD PARTITION 'low' <= VALUES < 'high'`.
+- Each partition carries explicit half-open date-granularity bounds
+  (`'yyyy-MM-dd' <= VALUES < 'yyyy-MM-dd'`). SAP HANA's `TABLE_PARTITIONS`
+  catalog stores date bounds in `yyyyMMdd` form, and `ADD PARTITION` DDL uses
+  date-only literals (`ALTER TABLE schema.table ADD PARTITION '2026-12-01' <=
+  VALUES < '2027-01-01'`) for `DATE`, `SECONDDATE` and `TIMESTAMP` columns.
+- `DAY`, `MONTH` and `YEAR` intervals are supported. `HOUR` is reported as
+  `UNSUPPORTED` (`UNSUPPORTED_OPERATION`) because SAP HANA RANGE partitions on
+  a column key only accept date-granularity bounds.
 - When a `PARTITION OTHERS` (default partition) exists, SAP HANA natively moves
   matching rows out of `OTHERS` into the new partition during `ADD PARTITION`.
   The plan counts rows in each new range with `LIMIT (maxRows + 1)` in one query

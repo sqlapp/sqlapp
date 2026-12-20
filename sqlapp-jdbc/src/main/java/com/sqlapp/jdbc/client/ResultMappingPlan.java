@@ -61,6 +61,17 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 	static <T> ResultMappingPlan<T> create(final ResultTypeMetadata metadata, final ResultSetMetaData resultMetaData,
 			final Map<String, String> explicitColumns, final Set<String> excludedProperties,
 			final Converters converters, final String sourceIdentity) throws SQLException {
+		return create(metadata, resultMetaData, explicitColumns, excludedProperties, converters, sourceIdentity, false);
+	}
+
+	static <T> ResultMappingPlan<T> create(final ResultTypeMetadata metadata, final ResultSetMetaData resultMetaData,
+			final Map<String, String> explicitColumns, final Set<String> excludedProperties,
+			final Converters converters, final String sourceIdentity, final boolean ignoreMissingProperties)
+			throws SQLException {
+		if (ignoreMissingProperties && metadata.kind() != ResultTypeMetadata.Kind.BEAN) {
+			throw new ResultMappingException("ignoreMissingProperties requires a bean result type", sourceIdentity,
+					null);
+		}
 		final int columnCount = resultMetaData.getColumnCount();
 		final List<String> labels = new ArrayList<>(columnCount);
 		final Map<String, Integer> seen = new HashMap<>();
@@ -166,7 +177,7 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 				ordered.add(assignment);
 			}
 		}
-		if (!missing.isEmpty()) {
+		if (!missing.isEmpty() && !ignoreMissingProperties) {
 			throw new ResultMappingException(
 					"No result column for " + metadata.type().getSimpleName() + " properties " + missing
 							+ "; result columns are " + labels
