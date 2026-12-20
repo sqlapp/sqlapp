@@ -266,7 +266,8 @@ template once per terminal call using that call's local context. Supplier values
 volatile SQL functions and database contents may differ between calls. List and
 count are separate statements; consistent results require an explicit transaction
 and database isolation/snapshot semantics that provide the required consistency.
-The facade does not change isolation or open a hidden transaction spanning calls.
+The facade does not change isolation or open a hidden transaction spanning calls;
+only `inTransaction` with an explicit `IsolationLevel` sets it, for its own transaction.
 
 ### Count semantics and explicit SQL
 

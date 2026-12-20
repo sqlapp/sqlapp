@@ -22,6 +22,7 @@ package com.sqlapp.jdbc.client;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.sql.CallableStatement;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -219,6 +220,28 @@ public final class SqlappJdbcClient {
 	}
 
 	/**
+	 * Starts a stored procedure or function call from inline SQL text, usually in
+	 * the JDBC escape syntax, with sqlapp comment templates.
+	 *
+	 * <pre>{@code
+	 * SqlCallResult result = jdbc.call("{call add_employee(/*name*&#47;'x', /*id*&#47;0)}")
+	 * 		.param("name", "Alice").outParam("id", DataType.BIGINT).execute();
+	 * Long id = result.get("id", Long.class);
+	 * }</pre>
+	 */
+	public SqlCall call(final String sql) {
+		return new SqlCall(this, SqlSource.text(sql));
+	}
+
+	/**
+	 * Starts a stored procedure or function call from a SQL resource; see
+	 * {@link #sqlResource(String)} for the path.
+	 */
+	public SqlCall callResource(final String resourcePath) {
+		return new SqlCall(this, SqlSource.resource(resourcePath));
+	}
+
+	/**
 	 * Resolves the retrieval profile that {@link SqlQuery#stream()} would select
 	 * with the default fetch size. Acquires and releases a connection; executes no
 	 * SQL.
@@ -268,7 +291,31 @@ public final class SqlappJdbcClient {
 	 */
 	public <R> R inTransaction(final Function<? super SqlappJdbcClient, ? extends R> work) {
 		Objects.requireNonNull(work, "work");
-		return transact(true,
+		return inTransaction(work, null);
+	}
+
+	/**
+	 * {@link #inTransaction(Function)} with a transaction isolation level.
+	 * <p>
+	 * A client with its own connections sets the level before the transaction starts
+	 * and restores the previous one afterwards. When the driver refuses the level or
+	 * applies a weaker one, the callback does not run. A transaction that is joined,
+	 * on a borrowed connection, with Spring or inside another {@code inTransaction},
+	 * keeps its level: the call fails with
+	 * {@link WriteException.Reason#TRANSACTION_REQUIRED} when that level is weaker
+	 * than the requested one.
+	 * </p>
+	 */
+	public <R> R inTransaction(final IsolationLevel isolation,
+			final Function<? super SqlappJdbcClient, ? extends R> work) {
+		Objects.requireNonNull(isolation, "isolation");
+		Objects.requireNonNull(work, "work");
+		return inTransaction(work, isolation);
+	}
+
+	private <R> R inTransaction(final Function<? super SqlappJdbcClient, ? extends R> work,
+			final IsolationLevel isolation) {
+		return transact(true, isolation,
 				(lease, scope) -> work.apply(scope == null ? this : new SqlappJdbcClient(this, scope)));
 	}
 
@@ -281,19 +328,56 @@ public final class SqlappJdbcClient {
 		});
 	}
 
+	/** {@link #inTransaction(IsolationLevel, Function)} without a result. */
+	public void useTransaction(final IsolationLevel isolation, final Consumer<? super SqlappJdbcClient> work) {
+		Objects.requireNonNull(work, "work");
+		inTransaction(isolation, tx -> {
+			work.accept(tx);
+			return null;
+		});
+	}
+
 	long update(final SqlSource source, final Map<String, Object> parameters, final Integer queryTimeout) {
-		final String identity = source.identity();
-		return transact(false, (lease, scope) -> {
-			final Dialect dialect = dialect(lease);
-			final SqlNode node = source.isResource() ? resourceNode(source.resourcePath(), dialect)
-					: textNode(source.text(), dialect);
-			try (EvaluatedSql evaluated = EvaluatedSql.evaluate(node, parameters, identity, dialect);
+		return executeSql("SQL update", source, (lease, dialect, node) -> {
+			try (EvaluatedSql evaluated = EvaluatedSql.evaluate(node, parameters, source.identity(), dialect);
 					PreparedStatement statement = evaluated.prepareUpdate(lease.connection(), queryTimeout)) {
 				final int count = statement.executeUpdate();
 				return count >= 0 ? count : largeUpdateCount(statement, count);
+			}
+		});
+	}
+
+	SqlCallResult call(final SqlSource source, final Map<String, Object> parameters,
+			final Map<String, SqlCall.Output> outputs, final List<SqlCall.Rows<?>> resultSets,
+			final Integer queryTimeout) {
+		return executeSql("SQL call", source, (lease, dialect, node) -> {
+			try (EvaluatedSql evaluated = EvaluatedSql.evaluateCall(node, parameters, outputs, source.identity(),
+					dialect);
+					CallableStatement statement = evaluated.prepareCall(lease.connection(), outputs, queryTimeout)) {
+				return SqlCallResult.execute(statement, evaluated.flatBinds(), outputs, resultSets, converters,
+						source.identity());
+			}
+		});
+	}
+
+	@FunctionalInterface
+	private interface SqlWork<R> {
+		R apply(ConnectionProvider.ConnectionLease lease, Dialect dialect, SqlNode node)
+				throws SQLException, IOException;
+	}
+
+	/** Runs one writing SQL template in its own or in the current transaction. */
+	private <R> R executeSql(final String operation, final SqlSource source, final SqlWork<R> work) {
+		final String identity = source.identity();
+		return transact(false, null, (lease, scope) -> {
+			final Dialect dialect = dialect(lease);
+			final SqlNode node = source.isResource() ? resourceNode(source.resourcePath(), dialect)
+					: textNode(source.text(), dialect);
+			try {
+				return work.apply(lease, dialect, node);
 			} catch (final SQLException e) {
 				throw new WriteException(identity,
-						"SQL update failed: " + e.getMessage() + " (SQLState=" + e.getSQLState() + ", errorCode="
+						operation + " failed: " + e.getMessage() + " (SQLState=" + e.getSQLState() + ", errorCode="
 								+ e.getErrorCode() + ")"
 								+ (lease.ownsTransaction() ? "" : "; the transaction must be rolled back"),
 						WriteException.Reason.EXECUTION_FAILED, e);
@@ -325,8 +409,10 @@ public final class SqlappJdbcClient {
 	 *
 	 * @param callback whether the work is application code, whose failure is thrown
 	 *                 unchanged
+	 * @param isolation the required isolation level, or null for the current one
 	 */
-	private <R> R transact(final boolean callback, final TransactionWork<? extends R> work) {
+	private <R> R transact(final boolean callback, final IsolationLevel isolation,
+			final TransactionWork<? extends R> work) {
 		final ConnectionProvider.ConnectionLease lease;
 		try {
 			lease = connectionProvider.acquireForWrite();
@@ -338,6 +424,9 @@ public final class SqlappJdbcClient {
 		final boolean owns = lease.ownsTransaction();
 		final TransactionScope scope = owns ? new TransactionScope(lease.connection()) : null;
 		boolean restoreAutoCommit = false;
+		Integer restoreIsolation = null;
+		// A failure before the transaction starts leaves nothing to roll back.
+		boolean started = false;
 		boolean unconfirmed = false;
 		boolean working = false;
 		boolean committing = false;
@@ -345,13 +434,30 @@ public final class SqlappJdbcClient {
 		R value = null;
 		try {
 			final Connection connection = lease.connection();
-			if (connection.getAutoCommit()) {
+			final boolean autoCommit = connection.getAutoCommit();
+			started = !autoCommit;
+			if (autoCommit && !owns) {
+				throw new WriteException(
+						"Writes on a borrowed connection require auto-commit disabled so the caller controls the"
+								+ " transaction; start a transaction before writing",
+						WriteException.Reason.TRANSACTION_REQUIRED, null, null);
+			}
+			if (isolation != null) {
+				final int current = connection.getTransactionIsolation();
 				if (!owns) {
-					throw new WriteException(
-							"Writes on a borrowed connection require auto-commit disabled so the caller controls the"
-									+ " transaction; start a transaction before writing",
-							WriteException.Reason.TRANSACTION_REQUIRED, null, null);
+					if (!isolation.isSatisfiedBy(current)) {
+						throw new WriteException("The current transaction has isolation level "
+								+ IsolationLevel.describe(current) + ", but " + isolation
+								+ " was requested; the owner of the transaction must start it with that level",
+								WriteException.Reason.TRANSACTION_REQUIRED, null, null);
+					}
+				} else if (current != isolation.jdbcValue()) {
+					restoreIsolation = current;
+					setIsolation(connection, isolation);
 				}
+			}
+			if (autoCommit) {
+				started = true;
 				connection.setAutoCommit(false);
 				restoreAutoCommit = true;
 			}
@@ -375,18 +481,18 @@ public final class SqlappJdbcClient {
 			} else {
 				failure = e instanceof SQLException ? new WriteException("Cannot start a transaction: " + e.getMessage(),
 						WriteException.Reason.EXECUTION_FAILED, null, e) : e;
-				unconfirmed = owns && rollback(lease, failure) == TransactionOutcome.UNKNOWN;
+				unconfirmed = owns && started && rollback(lease, failure) == TransactionOutcome.UNKNOWN;
 			}
 		} catch (final Error e) {
 			failure = e;
-			unconfirmed = committing || owns && rollback(lease, e) == TransactionOutcome.UNKNOWN;
+			unconfirmed = committing || owns && started && rollback(lease, e) == TransactionOutcome.UNKNOWN;
 		} finally {
 			if (owns) {
 				scope.close();
 			}
 		}
 		reportFailure(lease, failure, false);
-		final Throwable cleanup = endLease(lease, restoreAutoCommit,
+		final Throwable cleanup = endLease(lease, restoreAutoCommit, restoreIsolation,
 				unconfirmed || owns && scope.isSessionStateUnknown());
 		if (failure != null) {
 			if (callback && working && failure instanceof final RuntimeException e) {
@@ -402,6 +508,22 @@ public final class SqlappJdbcClient {
 					WriteException.Reason.CLEANUP_FAILED, null, cleanup));
 		}
 		return value;
+	}
+
+	private static void setIsolation(final Connection connection, final IsolationLevel isolation) {
+		final int applied;
+		try {
+			connection.setTransactionIsolation(isolation.jdbcValue());
+			applied = connection.getTransactionIsolation();
+		} catch (final SQLException e) {
+			throw new WriteException("Cannot set the transaction isolation level " + isolation + ": " + e.getMessage(),
+					WriteException.Reason.UNSUPPORTED, null, e);
+		}
+		if (!isolation.isSatisfiedBy(applied)) {
+			throw new WriteException("The driver applied the transaction isolation level "
+					+ IsolationLevel.describe(applied) + " instead of " + isolation, WriteException.Reason.UNSUPPORTED,
+					null, null);
+		}
 	}
 
 	/** Tells an enclosing {@link #inTransaction} that a write in it failed. */
@@ -920,6 +1042,12 @@ public final class SqlappJdbcClient {
 	 */
 	static Throwable endLease(final ConnectionProvider.ConnectionLease lease, final boolean restoreAutoCommit,
 			final boolean unconfirmed) {
+		return endLease(lease, restoreAutoCommit, null, unconfirmed);
+	}
+
+	/** @param restoreIsolation the JDBC isolation level to restore, or null */
+	private static Throwable endLease(final ConnectionProvider.ConnectionLease lease, final boolean restoreAutoCommit,
+			final Integer restoreIsolation, final boolean unconfirmed) {
 		if (lease.ownsTransaction() && unconfirmed) {
 			try {
 				lease.discard();
@@ -936,11 +1064,18 @@ public final class SqlappJdbcClient {
 				failure = e;
 			}
 		}
+		if (restoreIsolation != null && failure == null) {
+			try {
+				lease.connection().setTransactionIsolation(restoreIsolation);
+			} catch (final SQLException | RuntimeException e) {
+				failure = e;
+			}
+		}
 		try {
 			if (failure == null) {
 				lease.release();
 			} else {
-				// A pool must not hand out a connection left without auto-commit.
+				// A pool must not hand out a connection with changed settings.
 				lease.discard();
 			}
 		} catch (final SQLException | RuntimeException e) {

@@ -101,6 +101,7 @@ final class TestDatabase implements DataSource {
 				events.add("close");
 			}
 			case "setAutoCommit" -> events.add("setAutoCommit(" + args[0] + ")");
+			case "setTransactionIsolation" -> events.add("setTransactionIsolation(" + args[0] + ")");
 			case "rollback" -> events.add("rollback");
 			case "commit" -> events.add("commit");
 			case "abort" -> events.add("abort");

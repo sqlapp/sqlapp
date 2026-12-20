@@ -208,6 +208,7 @@ listからcountを暗黙実行せず、countで全件取得やStream.countを実
 終端呼び出しごとにローカルコンテキストでテンプレートを一度評価します。supplier値、非決定的なSQL関数、DB内容は呼び出し間で変わり得ます。
 listとcountは別ステートメントであり、結果の整合には必要な一貫性を提供する明示トランザクションとDBの分離・スナップショット特性が必要です。
 ファサードは分離レベルを変更せず、呼び出しをまたぐ隠れたトランザクションも作りません。
+`IsolationLevel` を明示した `inTransaction` だけが、自分のトランザクションに分離レベルを設定します。
 
 ### COUNTの意味と明示SQL {#count-semantics-and-explicit-sql}
 

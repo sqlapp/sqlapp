@@ -40,6 +40,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DataSourceUtils;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.sqlapp.data.db.datatype.DataType;
@@ -47,6 +48,7 @@ import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Table;
 import com.sqlapp.jdbc.client.DbTable;
 import com.sqlapp.jdbc.client.EntityMapping;
+import com.sqlapp.jdbc.client.IsolationLevel;
 import com.sqlapp.jdbc.client.SqlappJdbcClient;
 import com.sqlapp.jdbc.client.TransactionOutcome;
 import com.sqlapp.jdbc.client.TreeWriteException;
@@ -150,6 +152,18 @@ class SqlappJdbcSpringTest {
 		assertEquals(List.of("b"), names(), "Spring ends the transaction");
 		assertThrows(DuplicateKeyException.class, () -> transaction.executeWithoutResult(
 				status -> jdbc.sql("INSERT INTO \"item\" VALUES (1, 'again')").update()));
+	}
+
+	@Test
+	void theIsolationLevelIsTheOneOfTheSpringTransaction() {
+		final WriteException e = assertThrows(WriteException.class,
+				() -> transaction.executeWithoutResult(status -> jdbc.useTransaction(IsolationLevel.SERIALIZABLE,
+						tx -> tx.insert(new Item(1, "a")))));
+		assertEquals(WriteException.Reason.TRANSACTION_REQUIRED, e.getReason());
+		transaction.setIsolationLevel(TransactionDefinition.ISOLATION_SERIALIZABLE);
+		transaction.executeWithoutResult(
+				status -> jdbc.useTransaction(IsolationLevel.SERIALIZABLE, tx -> tx.insert(new Item(1, "a"))));
+		assertEquals(List.of("a"), names());
 	}
 
 	@Test

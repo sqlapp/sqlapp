@@ -19,7 +19,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.mssqlserver.MSSQLServerContainer;
 
+import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.db.dialect.test.ReusableTestcontainers;
+import com.sqlapp.jdbc.client.SqlCallResult;
 import com.sqlapp.data.schemas.Catalog;
 import com.sqlapp.jdbc.client.EntityMapping;
 import com.sqlapp.jdbc.client.SchemaDeclaration;
@@ -147,5 +149,22 @@ class SqlappJdbcSqlServer2022Test extends SqlappJdbcServerTest {
 			connection.setAutoCommit(true);
 		}
 		assertNull(find("W1"));
+	}
+
+	@Test
+	void callsAProcedureWithOutputsAndResultSets() throws Exception {
+		ddl("""
+				CREATE PROCEDURE jc_out @a INT, @b INT OUTPUT, @c VARCHAR(10) OUTPUT AS
+				BEGIN
+				  SET @b = @a * 2; SET @c = @c + '!'; SELECT 1 AS n UNION ALL SELECT 2; SELECT 'z' AS s; RETURN 9;
+				END""");
+		final SqlCallResult out = client.call("{/*code*/0 = call jc_out(/*a*/0, /*b*/0, /*c*/'')}")
+				.outParam("code", DataType.INT).param("a", 21).outParam("b", DataType.INT)
+				.inOutParam("c", "x", DataType.VARCHAR).resultSet(Integer.class).resultSet(String.class).execute();
+		assertEquals(9, out.get("code", Integer.class));
+		assertEquals(42, out.get("b", Integer.class));
+		assertEquals("x!", out.get("c", String.class));
+		assertEquals(List.of(1, 2), out.rows(Integer.class));
+		assertEquals(List.of("z"), out.rows(1, String.class));
 	}
 }

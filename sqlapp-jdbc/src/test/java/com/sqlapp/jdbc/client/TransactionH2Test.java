@@ -234,6 +234,72 @@ class TransactionH2Test {
 	}
 
 	@Test
+	void theIsolationLevelIsSetBeforeAndRestoredAfterTheTransaction() {
+		final int level = jdbc.inTransaction(IsolationLevel.SERIALIZABLE, tx -> {
+			rename(tx, "A", "x").update();
+			tx.useTransaction(IsolationLevel.REPEATABLE_READ, nested -> rename(nested, "B", "y").update());
+			return tx.sql("SELECT 1").query((row, number) -> row.getStatement().getConnection().getTransactionIsolation())
+					.single();
+		});
+		assertEquals(Connection.TRANSACTION_SERIALIZABLE, level);
+		assertEquals(List.of("setTransactionIsolation(8)", "setAutoCommit(false)", "commit", "setAutoCommit(true)",
+				"setTransactionIsolation(2)", "close"), database.events);
+		assertEquals(List.of("x", "y"), names(jdbc));
+		database.events.clear();
+		assertThrows(IllegalStateException.class, () -> jdbc.useTransaction(IsolationLevel.REPEATABLE_READ, tx -> {
+			throw new IllegalStateException("business rule");
+		}));
+		assertEquals(List.of("setTransactionIsolation(4)", "setAutoCommit(false)", "rollback", "setAutoCommit(true)",
+				"setTransactionIsolation(2)", "close"), database.events);
+		database.events.clear();
+		jdbc.useTransaction(IsolationLevel.READ_COMMITTED, tx -> {
+		});
+		assertEquals(List.of("setAutoCommit(false)", "commit", "setAutoCommit(true)", "close"), database.events,
+				"the connection already has this level");
+	}
+
+	@Test
+	void aJoinedTransactionMustHaveTheIsolationLevel() throws Exception {
+		final WriteException nested = assertThrows(WriteException.class,
+				() -> jdbc.useTransaction(tx -> tx.useTransaction(IsolationLevel.SERIALIZABLE, inner -> {
+					throw new AssertionError("must not run");
+				})));
+		assertEquals(WriteException.Reason.TRANSACTION_REQUIRED, nested.getReason());
+		assertTrue(nested.getMessage().contains("READ_COMMITTED"), nested.getMessage());
+		try (Connection connection = database.getConnection()) {
+			final SqlappJdbcClient borrowed = client(SqlappJdbcClient.builder(connection));
+			connection.setAutoCommit(false);
+			assertThrows(WriteException.class, () -> borrowed.useTransaction(IsolationLevel.SERIALIZABLE, tx -> {
+			}));
+			connection.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+			database.events.clear();
+			borrowed.useTransaction(IsolationLevel.SERIALIZABLE, tx -> rename(tx, "A", "x").update());
+			assertEquals(List.of(), database.events, "the caller's connection is not changed");
+			connection.rollback();
+		}
+	}
+
+	@Test
+	void aVendorLevelIsNotSerializable() {
+		assertTrue(IsolationLevel.REPEATABLE_READ.isSatisfiedBy(4096));
+		assertFalse(IsolationLevel.SERIALIZABLE.isSatisfiedBy(4096));
+		assertFalse(IsolationLevel.READ_UNCOMMITTED.isSatisfiedBy(Connection.TRANSACTION_NONE));
+	}
+
+	@Test
+	void aRefusedIsolationLevelDoesNotRunTheCallback() {
+		database.failing.add("setTransactionIsolation");
+		final WriteException e = assertThrows(WriteException.class,
+				() -> jdbc.useTransaction(IsolationLevel.SERIALIZABLE, tx -> {
+					throw new AssertionError("must not run");
+				}));
+		assertEquals(WriteException.Reason.UNSUPPORTED, e.getReason());
+		// Not started, so not rolled back; the level cannot be restored either.
+		assertEquals(List.of("setTransactionIsolation(8)", "setTransactionIsolation(2)", "abort", "close"),
+				database.events);
+	}
+
+	@Test
 	void theClientOfATransactionIsConfinedToItsCallbackAndThread() {
 		final SqlappJdbcClient escaped = jdbc.inTransaction(tx -> {
 			final CompletionException e = assertThrows(CompletionException.class,

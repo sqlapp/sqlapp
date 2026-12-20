@@ -60,6 +60,12 @@ public final class SqlStatement {
 	 * replayable: supply them with {@link #paramSupplier(String, Supplier)}.
 	 */
 	public SqlStatement param(final String name, final Object value) {
+		parameters.put(name, requireReplayable(name, value));
+		return this;
+	}
+
+	/** Refuses a parameter value that only a supplier can provide. */
+	static Object requireReplayable(final String name, final Object value) {
 		Objects.requireNonNull(name, "name");
 		if (value instanceof InputStream || value instanceof Reader) {
 			throw new IllegalArgumentException("Parameter '" + name + "' is a " + value.getClass().getSimpleName()
@@ -70,8 +76,7 @@ public final class SqlStatement {
 			throw new IllegalArgumentException("Parameter '" + name
 					+ "' is a Supplier; use paramSupplier(name, supplier) to evaluate it per call");
 		}
-		parameters.put(name, value);
-		return this;
+		return value;
 	}
 
 	/** Sets several bind parameters; see {@link #param(String, Object)}. */
@@ -202,6 +207,10 @@ public final class SqlStatement {
 	}
 
 	private Map<String, Object> snapshot() {
+		return snapshot(parameters);
+	}
+
+	static Map<String, Object> snapshot(final Map<String, Object> parameters) {
 		final Map<String, Object> copy = new LinkedHashMap<>();
 		parameters.forEach((name, value) -> copy.put(name, copyValue(value)));
 		return Collections.unmodifiableMap(copy);

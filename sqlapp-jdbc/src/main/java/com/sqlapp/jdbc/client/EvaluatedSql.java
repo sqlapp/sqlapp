@@ -21,19 +21,24 @@ package com.sqlapp.jdbc.client;
 
 import java.io.Closeable;
 import java.io.IOException;
+import java.sql.CallableStatement;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.jdbc.sql.BindParameter;
 import com.sqlapp.jdbc.sql.BindParameterHolder;
 import com.sqlapp.jdbc.sql.JdbcHandlerUtils;
+import com.sqlapp.jdbc.sql.ParameterDirection;
 import com.sqlapp.jdbc.sql.SqlParameterCollection;
 import com.sqlapp.jdbc.sql.node.SqlNode;
 
@@ -66,6 +71,22 @@ final class EvaluatedSql implements AutoCloseable {
 	 */
 	static EvaluatedSql evaluate(final SqlNode node, final Map<String, Object> parameters, final String sourceIdentity,
 			final Dialect dialect) {
+		return evaluate(node, parameters, null, sourceIdentity, dialect);
+	}
+
+	/**
+	 * Evaluates the template of a stored procedure call. An output parameter needs
+	 * no value. Directions come from the template or from {@code outputs}, which
+	 * takes precedence.
+	 */
+	static EvaluatedSql evaluateCall(final SqlNode node, final Map<String, Object> parameters,
+			final Map<String, SqlCall.Output> outputs, final String sourceIdentity, final Dialect dialect) {
+		return evaluate(node, parameters, outputs, sourceIdentity, dialect);
+	}
+
+	/** @param outputs declared output parameters of a call, or null for no call */
+	private static EvaluatedSql evaluate(final SqlNode node, final Map<String, Object> parameters,
+			final Map<String, SqlCall.Output> outputs, final String sourceIdentity, final Dialect dialect) {
 		final List<Closeable> supplied = new ArrayList<>();
 		try {
 			final Map<String, Object> values = new LinkedHashMap<>();
@@ -80,7 +101,7 @@ final class EvaluatedSql implements AutoCloseable {
 					values.put(name, value);
 				}
 			});
-			return evaluate(node, values, supplied, sourceIdentity, dialect);
+			return evaluate(node, values, outputs, supplied, sourceIdentity, dialect);
 		} catch (final RuntimeException | Error e) {
 			final IOException cleanup = closeAll(supplied);
 			if (cleanup != null) {
@@ -97,7 +118,7 @@ final class EvaluatedSql implements AutoCloseable {
 	}
 
 	private static EvaluatedSql evaluate(final SqlNode node, final Map<String, Object> values,
-			final List<Closeable> supplied, final String sourceIdentity, final Dialect dialect) {
+			final Map<String, SqlCall.Output> outputs, final List<Closeable> supplied, final String sourceIdentity, final Dialect dialect) {
 		final TrackingParametersContext context = new TrackingParametersContext();
 		context.putAll(values);
 		final SqlParameterCollection parameters;
@@ -106,13 +127,55 @@ final class EvaluatedSql implements AutoCloseable {
 		} catch (final RuntimeException e) {
 			throw new SqlTemplateException("Cannot evaluate the SQL template: " + e.getMessage(), sourceIdentity, e);
 		}
+		final EvaluatedSql evaluated = new EvaluatedSql(sourceIdentity, dialect, parameters, supplied);
+		if (outputs != null) {
+			context.getMissing().removeAll(evaluated.applyOutputs(outputs));
+		}
 		if (!context.getMissing().isEmpty()) {
 			final List<String> missing = List.copyOf(context.getMissing());
 			throw new SqlTemplateException(
 					"Missing SQL parameter(s) " + missing + "; supply them with param(name, value) (null is allowed)",
 					sourceIdentity, missing);
 		}
-		return new EvaluatedSql(sourceIdentity, dialect, parameters, supplied);
+		return evaluated;
+	}
+
+	/**
+	 * Sets the declared directions and types on the binds and checks every output
+	 * parameter. Returns the names that need no input value.
+	 */
+	private Set<String> applyOutputs(final Map<String, SqlCall.Output> outputs) {
+		final Set<String> found = new LinkedHashSet<>();
+		final Set<String> withoutInput = new LinkedHashSet<>();
+		for (final BindParameter bind : flatBinds()) {
+			final SqlCall.Output output = outputs.get(bind.getName());
+			if (output != null) {
+				bind.setDirection(output.direction());
+				bind.setDataType(output.type());
+			}
+			if (bind.getDirection() == ParameterDirection.Input) {
+				continue;
+			}
+			if (!found.add(bind.getName())) {
+				throw new SqlTemplateException(
+						"Output parameter '" + bind.getName() + "' is used more than once in the call", sourceIdentity,
+						(Throwable) null);
+			}
+			if (bind.getDataType() == null && (output == null || output.cursor() == null)) {
+				throw new SqlTemplateException("Output parameter '" + bind.getName() + "' has no type; declare it with"
+						+ " outParam(name, type) or with ;type=... in the template", sourceIdentity, (Throwable) null);
+			}
+			if (bind.getDirection() == ParameterDirection.Output) {
+				withoutInput.add(bind.getName());
+			}
+		}
+		final Set<String> unused = new LinkedHashSet<>(outputs.keySet());
+		unused.removeAll(found);
+		if (!unused.isEmpty()) {
+			throw new SqlTemplateException("The call does not use the output parameter(s) " + unused, sourceIdentity,
+					(Throwable) null);
+		}
+		return withoutInput;
 	}
 
 	private static IOException closeAll(final List<Closeable> resources) {
@@ -179,6 +242,40 @@ final class EvaluatedSql implements AutoCloseable {
 	/** Prepares a statement that returns no rows and binds parameters. */
 	PreparedStatement prepareUpdate(final Connection connection, final Integer queryTimeout) throws SQLException {
 		return bind(connection.prepareStatement(sql), null, queryTimeout);
+	}
+
+	/** Prepares a call, registers its output parameters and binds the others. */
+	CallableStatement prepareCall(final Connection connection, final Map<String, SqlCall.Output> outputs,
+			final Integer queryTimeout) throws SQLException {
+		final CallableStatement statement = connection.prepareCall(sql);
+		try {
+			if (queryTimeout != null) {
+				statement.setQueryTimeout(queryTimeout);
+			}
+			int index = 1;
+			for (final BindParameter bind : flatBinds()) {
+				if (bind.getDirection() != ParameterDirection.Input) {
+					final SqlCall.Output output = outputs.get(bind.getName());
+					if (output != null && output.cursor() != null) {
+						statement.registerOutParameter(index, Types.REF_CURSOR);
+					} else {
+						JdbcHandlerUtils.registerOutParameter(statement, bind, index);
+					}
+				}
+				if (bind.getDirection() != ParameterDirection.Output) {
+					JdbcHandlerUtils.setParameters(statement, dialect, bind, index);
+				}
+				index++;
+			}
+			return statement;
+		} catch (SQLException | RuntimeException | Error e) {
+			try {
+				statement.close();
+			} catch (final SQLException suppressed) {
+				e.addSuppressed(suppressed);
+			}
+			throw e;
+		}
 	}
 
 	private PreparedStatement bind(final PreparedStatement statement, final Integer fetchSize,

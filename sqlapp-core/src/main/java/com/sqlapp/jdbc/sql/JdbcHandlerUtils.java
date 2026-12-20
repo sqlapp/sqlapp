@@ -19,6 +19,7 @@
 
 package com.sqlapp.jdbc.sql;
 
+import java.sql.CallableStatement;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -27,6 +28,7 @@ import java.sql.SQLException;
 import java.util.Collections;
 import java.util.List;
 
+import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.util.CommonUtils;
 
@@ -76,6 +78,24 @@ public class JdbcHandlerUtils {
 			return;
 		}
 		JdbcParameterBinder.bind(statement, dialect, bindParameter.getDataType(), index, bindParameter.getValue());
+	}
+
+	/**
+	 * Registers an output parameter by its JDBC type number. A type name is for
+	 * user-defined types only, and pgjdbc does not support it at all.
+	 *
+	 * @param statement     CallableStatement
+	 * @param bindParameter the output parameter with its data type
+	 * @param index         one-based parameter index
+	 */
+	public static void registerOutParameter(final CallableStatement statement, final BindParameter bindParameter,
+			final int index) throws SQLException {
+		final DataType type = bindParameter.getDataType();
+		if (type == null) {
+			throw new IllegalArgumentException(
+					"Output parameter '" + bindParameter.getName() + "' requires a data type");
+		}
+		statement.registerOutParameter(index, type.getJdbcType().getVendorTypeNumber().intValue());
 	}
 
 	/**

@@ -47,6 +47,7 @@ import com.sqlapp.jdbc.client.DbNullability;
 import com.sqlapp.jdbc.client.DbTable;
 import com.sqlapp.jdbc.client.DbUnique;
 import com.sqlapp.jdbc.client.EntityMapping;
+import com.sqlapp.jdbc.client.IsolationLevel;
 import com.sqlapp.jdbc.client.SchemaDeclaration;
 import com.sqlapp.jdbc.client.SqlappJdbcClient;
 import com.sqlapp.jdbc.client.TransactionOutcome;
@@ -162,6 +163,33 @@ abstract class SqlappJdbcServerTest implements TransactionAndVersionTests {
 		}
 		if (container != null) {
 			ReusableTestcontainers.stop(container);
+		}
+	}
+
+	/** Creates routines for {@link SqlappJdbcClient#call}. */
+	protected void ddl(final String... statements) throws SQLException {
+		try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+			for (final String sql : statements) {
+				statement.execute(sql);
+			}
+		}
+	}
+
+	@Test
+	void theIsolationLevelIsAppliedAndRestored() throws SQLException {
+		final int before;
+		try (Connection connection = dataSource.getConnection()) {
+			before = connection.getTransactionIsolation();
+		}
+		final int level = client.inTransaction(IsolationLevel.SERIALIZABLE, tx -> {
+			tx.insert(new Dept(900, "Isolated"));
+			tx.useTransaction(IsolationLevel.READ_COMMITTED, joined -> joined.delete(new Dept(900, "Isolated")));
+			return tx.sql("SELECT " + quoted("ID") + " FROM " + quoted("JC_DEPT") + " WHERE " + quoted("ID") + " = 1")
+					.query((row, number) -> row.getStatement().getConnection().getTransactionIsolation()).single();
+		});
+		assertEquals(Connection.TRANSACTION_SERIALIZABLE, level);
+		try (Connection connection = dataSource.getConnection()) {
+			assertEquals(before, connection.getTransactionIsolation());
 		}
 	}
 

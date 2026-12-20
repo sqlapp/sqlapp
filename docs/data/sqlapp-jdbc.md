@@ -70,8 +70,8 @@ The client is thread-safe. `SqlStatement` builders are execution-local, and
 | `prepare()` / `prepareCount()` | Evaluated SQL and ordered binds without executing SQL |
 
 Each call evaluates the template once with the parameters frozen by `query(...)`.
-List, count and stream are separate statements. Use an explicit transaction and
-database isolation when their results must be consistent.
+List, count and stream are separate statements. Use a transaction with a suitable
+[isolation level](#transactions) when their results must be consistent.
 
 `list()` and `stream()` ask the driver for 500 rows per round trip; change it with
 `fetchSize(rows)`. This is a driver hint, not a row limit. `optional()` and
@@ -214,6 +214,58 @@ On a data source client each call commits on its own; see
 not allow inside a transaction cannot be run this way. To read rows from a statement
 such as `INSERT ... RETURNING`, use `query(...)` inside a transaction: a query
 alone does not commit reliably.
+
+## Calling stored procedures
+
+`call()` runs a stored procedure or function, normally in the JDBC escape syntax.
+Every parameter is a bind comment:
+
+```java
+SqlCallResult result = jdbc.call("{call add_employee(/*name*/'x', /*id*/0)}")
+    .param("name", "Alice")
+    .outParam("id", DataType.BIGINT)
+    .execute();
+Long id = result.get("id", Long.class);
+```
+
+| Declaration | Use |
+|---|---|
+| `param(name, value)` | Input parameter, as for queries |
+| `outParam(name, type)` | Output parameter, or the return value in `{/*result*/0 = call f(/*n*/0)}` |
+| `inOutParam(name, value, type)` | Parameter that is both |
+| `outCursor(name, Row.class)` | Output parameter that is a cursor; read it with `cursor(name, Row.class)` |
+| `resultSet(Row.class)` | The next result set that the procedure returns; read it with `rows(index, Row.class)` |
+
+```java
+List<Employee> employees = jdbc.call("{call find_employees(/*departmentId*/0)}")
+    .param("departmentId", departmentId)
+    .resultSet(Employee.class)
+    .execute()
+    .rows(Employee.class);
+```
+
+- Rows are mapped as in [queries](#result-mapping), or with a `RowMapper`. All rows,
+  cursors and large objects are read into memory before `execute()` returns.
+- A template can declare the direction and type itself, for example
+  `/*id;type=BIGINT;direction=Output*/0`; `outParam` is then not needed.
+- A missing input value, and an output parameter that has no type or is not used
+  exactly once, fail before the call runs. The call also fails when it returns
+  fewer result sets than declared. Further result sets are not read;
+  `undeclaredResultSets()` returns their number.
+- `callResource(path)` reads the call from a [SQL resource](#sql-resources).
+- A call can write, so it uses a transaction like [`update()`](#updating-with-sql): it
+  commits on its own on a data source client, and needs a read-write transaction with
+  Spring. Failures raise `WriteException`. Procedures that commit or roll back
+  themselves are not supported.
+
+Drivers differ:
+
+| Database | Note |
+|---|---|
+| PostgreSQL | The type of an output parameter must be exactly the declared one. For a procedure (`CREATE PROCEDURE`), set `escapeSyntaxCallMode=callIfNoReturn` in the JDBC URL; by default the driver calls functions only |
+| H2, HSQLDB | A function returns its value as a result set: use `{call f(/*n*/0)}` with `resultSet(Long.class)` |
+
+Calls are tested with HSQLDB, H2, PostgreSQL 17, Oracle 23ai, MySQL 8.4 and SQL Server 2022.
 
 ## Streaming
 
@@ -485,6 +537,21 @@ and transaction. Do not keep the received client or use it on another thread.
 - With `builder(connection)` and Spring, and inside another `inTransaction`, the
   callback takes part in the current transaction and its owner ends it.
 
+Both methods accept an isolation level as their first argument:
+
+```java
+jdbc.useTransaction(IsolationLevel.SERIALIZABLE, tx -> transfer(tx, from, to));
+```
+
+- A client with its own connections sets the level before the transaction starts and
+  restores the previous one afterwards. When the driver refuses the level or applies a
+  weaker one, the callback does not run and the reason is `UNSUPPORTED`.
+- The level of a current transaction cannot be changed. When it is weaker than the
+  requested one, the call fails with `TRANSACTION_REQUIRED`; start the transaction with the
+  level instead, for example with `@Transactional(isolation = ...)`.
+- The database decides what a level means. PostgreSQL, for example, treats
+  `READ_UNCOMMITTED` as `READ_COMMITTED`. The client does not retry serialization failures.
+
 Reads on a data source whose connections have auto-commit disabled end with a
 rollback, so nothing is committed by a read.
 
@@ -672,5 +739,5 @@ All failures are unchecked `SqlappJdbcException` subclasses that name the SQL
 source (`text` or `resource:<path>`). JDBC failures keep the `SQLException` as
 the cause. Cleanup failures are suppressed on the primary failure, or thrown by
 `close()` when there is none. Invalid mappings raise `MappingException`, and
-object writes, `update()` and transactions raise `WriteException` and tree writes `TreeWriteException`. `Builder.exceptionTranslator(...)`
+object writes, `update()`, calls and transactions raise `WriteException` and tree writes `TreeWriteException`. `Builder.exceptionTranslator(...)`
 converts failures before they are thrown.

@@ -336,23 +336,37 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 				// Fall back to the shared converter policy.
 			}
 		}
+		return convert(converters, value, target, "column '" + label + "'", sourceIdentity);
+	}
+
+	/**
+	 * Converts a non-null value to the target type with the shared converters.
+	 *
+	 * @param source the origin of the value, for messages
+	 */
+	static Object convert(final Converters converters, final Object value, final Class<?> target, final String source,
+			final String sourceIdentity) {
+		final Class<?> boxed = box(target);
+		if (boxed.isInstance(value)) {
+			return value;
+		}
 		try {
 			final Object converted = converters.convertObject(value, boxed);
 			if (converted == null) {
-				throw new ResultMappingException("Cannot convert column '" + label + "' value of type "
+				throw new ResultMappingException("Cannot convert " + source + " value of type "
 						+ value.getClass().getName() + " to " + target.getName(), sourceIdentity, null);
 			}
 			return converted;
 		} catch (final ResultMappingException e) {
 			throw e;
 		} catch (final RuntimeException e) {
-			throw new ResultMappingException("Cannot convert column '" + label + "' value of type "
+			throw new ResultMappingException("Cannot convert " + source + " value of type "
 					+ value.getClass().getName() + " to " + target.getName() + ": " + e.getMessage(), sourceIdentity,
 					e);
 		}
 	}
 
-	private static Class<?> box(final Class<?> type) {
+	static Class<?> box(final Class<?> type) {
 		if (!type.isPrimitive()) {
 			return type;
 		}

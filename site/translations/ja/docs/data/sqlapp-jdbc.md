@@ -199,6 +199,56 @@ Schemaも型の登録も要りません。パラメーター、リソース、`q
 この方法では実行できません。`INSERT ... RETURNING` のように行を返す文の結果を読むには、トランザクションの中で
 `query(...)` を使います。単独のクエリでは、確実にはコミットされません。
 
+## ストアドプロシージャーの呼び出し {#calling-stored-procedures}
+
+`call()` はストアドプロシージャーや関数を実行します。通常はJDBCのエスケープ構文で書き、
+パラメーターはすべてバインドコメントにします。
+
+```java
+SqlCallResult result = jdbc.call("{call add_employee(/*name*/'x', /*id*/0)}")
+    .param("name", "Alice")
+    .outParam("id", DataType.BIGINT)
+    .execute();
+Long id = result.get("id", Long.class);
+```
+
+| 宣言 | 用途 |
+|---|---|
+| `param(name, value)` | 入力パラメーター。クエリと同じです |
+| `outParam(name, type)` | 出力パラメーター、または `{/*result*/0 = call f(/*n*/0)}` の戻り値 |
+| `inOutParam(name, value, type)` | 入出力パラメーター |
+| `outCursor(name, Row.class)` | カーソルの出力パラメーター。`cursor(name, Row.class)` で読み取ります |
+| `resultSet(Row.class)` | プロシージャーが返す次の結果セット。`rows(index, Row.class)` で読み取ります |
+
+```java
+List<Employee> employees = jdbc.call("{call find_employees(/*departmentId*/0)}")
+    .param("departmentId", departmentId)
+    .resultSet(Employee.class)
+    .execute()
+    .rows(Employee.class);
+```
+
+- 行は[クエリ](#result-mapping)と同じ規則、または `RowMapper` でマッピングします。行、カーソル、
+  ラージオブジェクトは、`execute()` が戻る前にすべてメモリーに読み込みます。
+- `/*id;type=BIGINT;direction=Output*/0` のように、テンプレートで方向と型を宣言することもできます。
+  その場合、`outParam` は不要です。
+- 入力値が不足している場合や、出力パラメーターに型がないか、ちょうど1回使われていない場合は、呼び出しを
+  実行する前に失敗します。宣言より少ない結果セットしか返らない場合も失敗します。宣言を超える結果セットは
+  読み取らず、その数を `undeclaredResultSets()` が返します。
+- `callResource(path)` は[SQLリソース](#sql-resources)から呼び出しを読み込みます。
+- 呼び出しは書き込みを伴う場合があるので、[`update()`](#updating-with-sql)と同じようにトランザクションを使います。
+  データソースのクライアントでは単独でコミットし、Springでは読み書き可能なトランザクションが必要です。
+  失敗すると `WriteException` を送出します。自分でコミットやロールバックをするプロシージャーには対応していません。
+
+ドライバーによる違いは次のとおりです。
+
+| データベース | 注意点 |
+|---|---|
+| PostgreSQL | 出力パラメーターの型は、宣言された型と正確に一致する必要があります。プロシージャー（`CREATE PROCEDURE`）を呼び出すには、JDBC URLに `escapeSyntaxCallMode=callIfNoReturn` を指定します。既定では、ドライバーは関数だけを呼び出します |
+| H2、HSQLDB | 関数は値を結果セットで返します。`{call f(/*n*/0)}` と `resultSet(Long.class)` を使ってください |
+
+呼び出しはHSQLDB、H2、PostgreSQL 17、Oracle 23ai、MySQL 8.4、SQL Server 2022でテストしています。
+
 ## ストリーミング {#streaming}
 
 ```java
@@ -435,6 +485,19 @@ long moved = jdbc.inTransaction(tx -> {
 - `builder(connection)` とSpring、および別の `inTransaction` の中では、現在のトランザクションに参加し、
   その所有者がトランザクションを終えます。
 
+どちらのメソッドも、最初の引数に分離レベルを指定できます。
+
+```java
+jdbc.useTransaction(IsolationLevel.SERIALIZABLE, tx -> transfer(tx, from, to));
+```
+
+- 自分の接続を持つクライアントは、トランザクションの開始前に分離レベルを設定し、終了後に元のレベルへ戻します。
+  ドライバーがそのレベルを拒否した場合や、より弱いレベルを適用した場合は、コールバックを実行せず、理由は `UNSUPPORTED` です。
+- 現在のトランザクションの分離レベルは変更できません。要求したレベルより弱い場合は `TRANSACTION_REQUIRED` で
+  失敗します。`@Transactional(isolation = ...)` などで、そのレベルのトランザクションを開始してください。
+- 各レベルの意味はデータベースが決めます。たとえばPostgreSQLは `READ_UNCOMMITTED` を `READ_COMMITTED` として扱います。
+  直列化の失敗をクライアントが再試行することはありません。
+
 自動コミットが無効な接続を返すデータソースでは、読み取りはロールバックで終わるので、読み取りが何かをコミットすることはありません。
 
 失敗すると `WriteException` を送出します。`getReason()` は失敗の理由を返します。オブジェクトの書き込みでは、
@@ -597,5 +660,5 @@ SQL Serverでは、ルートクエリだけが静的サーバーカーソルを�
 失敗はすべて非チェック例外 `SqlappJdbcException` のサブクラスで、SQLの出所
 （`text` または `resource:<path>`）を示します。JDBCの失敗は `SQLException` を原因として保持します。
 後始末の失敗は元の失敗に抑制例外として付き、元の失敗がない場合は `close()` が送出します。
-不正なマッピングは `MappingException`、オブジェクトの書き込み、`update()`、トランザクションの失敗は `WriteException`、ツリーの書き込みの失敗は `TreeWriteException` です。
+不正なマッピングは `MappingException`、オブジェクトの書き込み、`update()`、呼び出し、トランザクションの失敗は `WriteException`、ツリーの書き込みの失敗は `TreeWriteException` です。
 `Builder.exceptionTranslator(...)` を使うと、送出する前に失敗を変換できます。
