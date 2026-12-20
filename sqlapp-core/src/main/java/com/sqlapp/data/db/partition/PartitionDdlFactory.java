@@ -95,6 +95,17 @@ public interface PartitionDdlFactory {
 	}
 
 	/**
+	 * @return {@code true} when created partitions carry the planned name in the
+	 *         database catalog; {@code false} when the database assigns its own
+	 *         identifier (for example SAP HANA numeric partition IDs or SQL Server
+	 *         boundary-indexed partitions) so post-commit verification must match
+	 *         by bound rather than by planned name
+	 */
+	default boolean namesCreatedPartitions() {
+		return true;
+	}
+
+	/**
 	 * Creates the SQL that moves a table, a partition detached earlier, to another
 	 * schema, with its indexes and owned sequences.
 	 *

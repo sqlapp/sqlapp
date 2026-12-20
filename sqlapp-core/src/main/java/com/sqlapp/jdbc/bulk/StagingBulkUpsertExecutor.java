@@ -2,6 +2,8 @@
 package com.sqlapp.jdbc.bulk;
 
 import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.Optional;
 
 import com.sqlapp.data.schemas.Table;
 
@@ -10,6 +12,14 @@ import com.sqlapp.data.schemas.Table;
  * one by one, so that the caller decides where transactions end.
  */
 public interface StagingBulkUpsertExecutor extends BulkUpsertExecutor {
+
+	/**
+	 * Why this database cannot create a staging table, or empty when nothing is known
+	 * to prevent it. Reads the catalog only.
+	 */
+	default Optional<String> stagingUnavailable(final Connection connection) throws SQLException {
+		return Optional.empty();
+	}
 
 	/**
 	 * Prepares the phases. Nothing is executed yet. The useTransaction option is

@@ -407,5 +407,19 @@ class PartitionPolicyFileTest {
 		assertThrows(IllegalArgumentException.class, () -> PartitionExpiry.move("x.y.z", 1));
 		assertThrows(IllegalArgumentException.class, () -> PartitionExpiry.move(".events", 1));
 		assertThrows(IllegalArgumentException.class, () -> PartitionExpiry.move("db.", 1));
+
+		List<PartitionPolicy> quotedMove = PartitionPolicyFile.read("""
+				policies:
+				  - id: quoted-move
+				    table: analytics.events
+				    interval: MONTH
+				    timeZone: UTC
+				    retention:
+				      months: 12
+				    expiry:
+				      action: MOVE
+				      targetTable: '"My.Schema"."My.Tbl"'
+				""");
+		assertEquals("\"My.Schema\".\"My.Tbl\"", quotedMove.getFirst().expiry().targetTable());
 	}
 }

@@ -114,6 +114,8 @@ public final class PartitionMaintenance {
 			PartitionPlan plan = planner.plan(effectivePolicy, table, partitions, otherNames, ddlFactory,
 					environment.identifierLimit(), baseTime, resolved.defaultRows(), resolved.keys(), autoPartitioned,
 					inspector.partitionExpression(table));
+			List<PartitionPlanIssue> planIssues = new ArrayList<>(issues);
+			planIssues.addAll(plan.issues());
 			issues.addAll(expiryIssues);
 			issues.addAll(plan.issues());
 			String moveTargetFp = policy.expiry() != null && policy.expiry().action() == PartitionExpiry.Action.MOVE
@@ -123,7 +125,7 @@ public final class PartitionMaintenance {
 					moveTargetFp);
 			String planId = PartitionPlanner.sha256(policyFingerprint + '\n' + stateFingerprint + '\n' + baseTime
 					+ '\n' + plan.currentPeriodStart() + '\n' + periods(plan));
-			results.add(new PartitionPolicyResult(policy, status(plan, issues), table.getSchemaName(),
+			results.add(new PartitionPolicyResult(policy, status(plan, planIssues, expiryIssues), table.getSchemaName(),
 					table.getName(), plan, issues, policyFingerprint, stateFingerprint, planId));
 		}
 		return new PartitionMaintenanceResult(baseTime, environment, results);
@@ -158,7 +160,25 @@ public final class PartitionMaintenance {
 		return found.getFirst();
 	}
 
-	private static PartitionPolicyResult.Status status(PartitionPlan plan, List<PartitionPlanIssue> issues) {
+	private static PartitionPolicyResult.Status status(PartitionPlan plan, List<PartitionPlanIssue> planIssues,
+			List<PartitionPlanIssue> expiryIssues) {
+		PartitionPolicyResult.Status planError = errorStatus(planIssues);
+		if (planError != null) {
+			return planError;
+		}
+		if (!plan.creates().isEmpty()) {
+			return PartitionPolicyResult.Status.CHANGES;
+		}
+		PartitionPolicyResult.Status expiryError = errorStatus(expiryIssues);
+		if (expiryError != null) {
+			return expiryError;
+		}
+		return plan.expiries().isEmpty() && plan.finalizes().isEmpty()
+				? PartitionPolicyResult.Status.NO_CHANGE
+				: PartitionPolicyResult.Status.CHANGES;
+	}
+
+	private static PartitionPolicyResult.Status errorStatus(List<PartitionPlanIssue> issues) {
 		boolean validation = false;
 		boolean unsupported = false;
 		for (PartitionPlanIssue issue : issues) {
@@ -177,9 +197,7 @@ public final class PartitionMaintenance {
 		if (unsupported) {
 			return PartitionPolicyResult.Status.UNSUPPORTED;
 		}
-		return plan.creates().isEmpty() && plan.expiries().isEmpty() && plan.finalizes().isEmpty()
-				? PartitionPolicyResult.Status.NO_CHANGE
-				: PartitionPolicyResult.Status.CHANGES;
+		return null;
 	}
 
 	private static String describe(Dialect dialect, PartitionEnvironment environment) {

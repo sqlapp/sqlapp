@@ -1135,9 +1135,13 @@ public class PartitionApplier {
 				return detachConcurrently(context, session, parent, policy.expiry().action(), detaches, targets, names,
 						deferred);
 			}
+			int queryTimeout = support.queryTimeoutSeconds(context.options.statementTimeout());
 			for (PlannedPartition detach : detaches) {
 				for (SqlOperation operation : detach.sql()) {
 					try (Statement statement = connection.createStatement()) {
+						if (queryTimeout > 0) {
+							statement.setQueryTimeout(queryTimeout);
+						}
 						statement.execute(operation.getSqlText());
 					}
 					executed.add(operation.getSqlText());
@@ -1605,8 +1609,12 @@ public class PartitionApplier {
 				return new PartitionExpiryResult(PartitionExpiryResult.Status.NOT_APPLIED, null, null,
 						context.stopReason, executed, names, deferred);
 			}
+			int queryTimeout = support.queryTimeoutSeconds(context.options.statementTimeout());
 			for (SqlOperation sql : operation.sql()) {
 				try (Statement statement = connection.createStatement()) {
+					if (queryTimeout > 0) {
+						statement.setQueryTimeout(queryTimeout);
+					}
 					statement.execute(sql.getSqlText());
 				}
 				executed.add(sql.getSqlText());
@@ -1717,6 +1725,11 @@ public class PartitionApplier {
 					connection.rollback();
 				} catch (SQLException e) {
 					// the verification connection is closed below
+				}
+				try {
+					context.support.transactionEnded(connection);
+				} catch (SQLException | RuntimeException e) {
+					// ignored on verification connection close
 				}
 			}
 		} catch (SQLException | RuntimeException e) {
@@ -1968,24 +1981,34 @@ public class PartitionApplier {
 				}
 				List<ExistingPartition> existing = context.inspector.partitionsOf(parentTable, tables(catalog));
 				Class<?> keyClass = current.plan().keyClass();
+				PartitionDdlFactory ddlFactory = context.dialect.createPartitionDdlFactory();
+				boolean matchByName = ddlFactory == null || ddlFactory.namesCreatedPartitions();
 				int present = 0;
 				int absent = 0;
 				for (PlannedPartition create : current.plan().creates()) {
-					ExistingPartition found = existing.stream().filter(
-							e -> Objects.equals(e.schemaName(), create.schemaName()) && e.name().equals(create.name()))
-							.findFirst().orElse(null);
-					if (found == null) {
-						absent++;
-						continue;
-					}
-					PartitionBound typed;
-					try {
-						typed = found.bound().toTyped(List.of(keyClass), parser);
-					} catch (IllegalArgumentException e) {
-						return review(uncertain, "The bound of " + found.name() + " cannot be read");
-					}
-					if (typed.type() != PartitionBound.Type.RANGE || !sameBound(typed, create.bound())) {
-						return review(uncertain, "The partition " + found.name() + " exists with another bound");
+					ExistingPartition found;
+					if (matchByName) {
+						found = existing.stream().filter(e -> Objects.equals(e.schemaName(), create.schemaName())
+								&& e.name().equals(create.name())).findFirst().orElse(null);
+						if (found == null) {
+							absent++;
+							continue;
+						}
+						PartitionBound typed;
+						try {
+							typed = found.bound().toTyped(List.of(keyClass), parser);
+						} catch (IllegalArgumentException e) {
+							return review(uncertain, "The bound of " + found.name() + " cannot be read");
+						}
+						if (typed.type() != PartitionBound.Type.RANGE || !sameBound(typed, create.bound())) {
+							return review(uncertain, "The partition " + found.name() + " exists with another bound");
+						}
+					} else {
+						found = findByBound(existing, create.bound(), keyClass, parser);
+						if (found == null) {
+							absent++;
+							continue;
+						}
 					}
 					if (create.defaultRowMove() != null && rowsLeft(context, connection, current, create)) {
 						return review(uncertain, "The partition " + found.name()
@@ -2015,10 +2038,32 @@ public class PartitionApplier {
 				} catch (SQLException e) {
 					// the verification connection is closed below
 				}
+				try {
+					context.support.transactionEnded(connection);
+				} catch (SQLException | RuntimeException e) {
+					// ignored on verification connection close
+				}
 			}
 		} catch (SQLException | RuntimeException e) {
 			return uncertain;
 		}
+	}
+
+	private static ExistingPartition findByBound(List<ExistingPartition> existing, PartitionBound target,
+			Class<?> keyClass, PartitionValueParser parser) {
+		for (ExistingPartition e : existing) {
+			if (e.bound().type() != PartitionBound.Type.RANGE) {
+				continue;
+			}
+			try {
+				PartitionBound typed = e.bound().toTyped(List.of(keyClass), parser);
+				if (typed.type() == PartitionBound.Type.RANGE && sameBound(typed, target)) {
+					return e;
+				}
+			} catch (IllegalArgumentException ignored) {
+			}
+		}
+		return null;
 	}
 
 	/**
