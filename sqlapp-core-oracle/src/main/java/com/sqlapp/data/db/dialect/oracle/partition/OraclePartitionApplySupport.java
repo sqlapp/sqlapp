@@ -370,6 +370,13 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 					}
 					continue;
 				}
+				Long partitionSegmentId = findPartitionSegmentId(connection, parent.schemaName(), parent.tableName(),
+						partName);
+				Long tableSegmentId = findStandaloneTableSegmentId(connection, owner, partName);
+				if (partitionSegmentId != null && tableSegmentId != null && tableSegmentId < partitionSegmentId) {
+					// Empty partition whose segments were already swapped by an earlier EXCHANGE.
+					continue;
+				}
 			} else if (op.getSqlType() == SqlType.DROP_PARTITION) {
 				if (!partitionExists(connection, parent.schemaName(), parent.tableName(), partName)) {
 					continue;

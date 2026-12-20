@@ -394,6 +394,27 @@ class OraclePartitionMaintenanceUnitTest {
 		assertFalse(executedSqls.stream().anyMatch(s -> s.contains("DROP PARTITION")), executedSqls.toString());
 	}
 
+	@Test
+	void executeDetachSkipsDuplicateExchangeForAlreadyExchangedEmptyPartition() throws SQLException {
+		OraclePartitionApplySupport support = new OraclePartitionApplySupport();
+		com.sqlapp.data.db.partition.ParentTableIdentity parent = new com.sqlapp.data.db.partition.ParentTableIdentity(
+				10L, "APP", "EVENTS");
+		List<String> executed = new java.util.ArrayList<>();
+		java.sql.Connection conn = oracleDetachStateConnection(2002L, 1001L, false, false);
+		com.sqlapp.data.db.partition.PlannedPartition detach = new com.sqlapp.data.db.partition.PlannedPartition("APP",
+				"EVENTS_P202601",
+				PartitionBound.range(
+						List.of(PartitionBoundValue.minValue()), List.of(PartitionBoundValue.of("2026-02-01")), null),
+				null,
+				List.of(new SqlOperation(
+						"ALTER TABLE APP.EVENTS EXCHANGE PARTITION EVENTS_P202601 WITH TABLE APP.EVENTS_P202601 WITH VALIDATION UPDATE INDEXES",
+						SqlType.DETACH_PARTITION)),
+				false, List.of());
+
+		support.executeDetach(conn, parent, detach, executed);
+		assertTrue(executed.isEmpty(), "EXCHANGE must be skipped when standalone ID < partition ID: " + executed);
+	}
+
 	private static java.sql.Connection oracleLocalLockConnection(boolean[] closed) {
 		return (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(
 				OraclePartitionMaintenanceUnitTest.class.getClassLoader(), new Class<?>[] { java.sql.Connection.class },
