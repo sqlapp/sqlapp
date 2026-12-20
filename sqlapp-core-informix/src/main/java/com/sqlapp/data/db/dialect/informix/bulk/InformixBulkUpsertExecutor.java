@@ -11,53 +11,31 @@ import java.util.UUID;
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Table;
-import com.sqlapp.jdbc.bulk.BulkInsertResolver;
+import com.sqlapp.jdbc.bulk.AbstractStagingBulkUpsertExecutor;
 import com.sqlapp.jdbc.bulk.BulkOption;
-import com.sqlapp.jdbc.bulk.BulkUpsertExecutionScope;
-import com.sqlapp.jdbc.bulk.BulkUpsertExecutor;
 import com.sqlapp.jdbc.bulk.BulkUpsertOption;
 import com.sqlapp.jdbc.bulk.BulkUpsertPlan;
 import com.sqlapp.util.CommonUtils;
 
 /** Informix bulk upsert using a session temporary table and MERGE. */
-public class InformixBulkUpsertExecutor implements BulkUpsertExecutor {
-	private final Dialect dialect;
-
+public class InformixBulkUpsertExecutor extends AbstractStagingBulkUpsertExecutor {
 	public InformixBulkUpsertExecutor(final Dialect dialect) {
-		this.dialect = java.util.Objects.requireNonNull(dialect, "dialect");
+		super(dialect);
 	}
 
 	@Override
-	public long execute(final Connection connection, final Table table, final BulkUpsertOption options)
-			throws SQLException {
-		java.util.Objects.requireNonNull(connection, "connection");
-		java.util.Objects.requireNonNull(table, "table");
-		final BulkUpsertOption option = options == null ? BulkUpsertOption.defaults() : options;
-		final BulkUpsertPlan plan = BulkUpsertPlan.resolve(table, option);
-		final List<Column> keys = plan.getKeyColumns();
-		final List<Column> staged = plan.getStagingColumns();
-		final List<Column> updates = plan.getUpdateColumns();
-		final String stage = stageName(option);
-		final String target = dialect.getObjectFullName(table.getCatalogName(), table.getSchemaName(), table.getName());
-		try (var scope = BulkUpsertExecutionScope.begin(connection, option.isUseTransaction())) {
-			try {
-				try (var statement = connection.createStatement()) {
-					statement.execute("SELECT " + list(staged, null) + " FROM " + target + " WHERE 1 = 0 INTO TEMP "
-							+ quote(stage) + " WITH NO LOG");
-				}
-				scope.addCleanupSql("DROP TABLE " + quote(stage));
-				BulkInsertResolver.resolve(dialect).execute(connection, plan.createStagingTable(stage),
-						bulkOption(option.getBulkOption()));
-				final long affected;
-				try (var statement = connection.createStatement()) {
-					affected = statement.executeUpdate(mergeSql(target, quote(stage), keys, staged, updates, option));
-				}
-				scope.commit();
-				return affected;
-			} catch (SQLException | RuntimeException e) {
-				scope.rollback(e);
-				throw e;
-			}
+	protected String createStagingSql(final String staging, final String target, final List<Column> columns,
+			final BulkUpsertOption option) {
+		return "SELECT " + list(columns, null) + " FROM " + target + " WHERE 1 = 0 INTO TEMP " + staging
+				+ " WITH NO LOG";
+	}
+
+	@Override
+	protected long apply(final Connection connection, final Table table, final String target, final String staging,
+			final BulkUpsertPlan plan) throws SQLException {
+		try (var statement = connection.createStatement()) {
+			return statement.executeUpdate(mergeSql(target, staging, plan.getKeyColumns(), plan.getStagingColumns(),
+					plan.getUpdateColumns(), plan.getOption()));
 		}
 	}
 
@@ -87,13 +65,15 @@ public class InformixBulkUpsertExecutor implements BulkUpsertExecutor {
 		return sql.toString();
 	}
 
-	private BulkOption bulkOption(final BulkOption source) {
+	@Override
+	protected BulkOption stagingBulkOption(final BulkOption source) {
 		final BulkOption option = source == null ? BulkOption.defaults() : source;
 		return BulkOption.builder().batchSize(option.getBatchSize()).bulkCopyTimeout(option.getBulkCopyTimeout())
 				.keepIdentity(true).keepNulls(true).build();
 	}
 
-	private String stageName(final BulkUpsertOption option) {
+	@Override
+	protected String stagingName(final BulkUpsertOption option) {
 		final String name = CommonUtils.isEmpty(option.getStagingTableName())
 				? "sqlapp_up_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16)
 				: option.getStagingTableName();

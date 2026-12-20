@@ -450,7 +450,7 @@ final class EntityWriter {
 		}
 	}
 
-	private static UniqueConstraint matchingConstraint(final Table table, final Set<String> columns) {
+	static UniqueConstraint matchingConstraint(final Table table, final Set<String> columns) {
 		for (final UniqueConstraint constraint : table.getConstraints().getUniqueConstraints()) {
 			final Set<String> names = new HashSet<>(constraint.getColumns().stream().map(c -> c.getName()).toList());
 			if (names.equals(columns)) {
@@ -460,7 +460,7 @@ final class EntityWriter {
 		return null;
 	}
 
-	private static int uniqueKeyCount(final Table table) {
+	static int uniqueKeyCount(final Table table) {
 		final Set<Set<String>> keys = new HashSet<>();
 		for (final UniqueConstraint constraint : table.getConstraints().getUniqueConstraints()) {
 			keys.add(new HashSet<>(constraint.getColumns().stream().map(c -> c.getName()).toList()));
@@ -637,23 +637,11 @@ final class EntityWriter {
 				projection.getConstraints().addUniqueConstraint(name, keys);
 			}
 		}
-		final SqlFactoryRegistry registry = dialect.createSqlFactoryRegistry();
-		registry.getOptions().setDecorateSchemaName(table.getSchemaName() != null);
-		final var tableOptions = registry.getTableOptions();
-		tableOptions.setCreatedAtColumn(c -> false);
-		tableOptions.setUpdatedAtColumn(c -> false);
 		final String versionColumn = binding.version() != null
 				&& (operation == WriteOperation.UPDATE || operation == WriteOperation.DELETE)
 						? binding.version().column().getName()
 						: null;
-		tableOptions.setOptimisticLockColumn((Column c) -> c.getName().equals(versionColumn));
-		tableOptions.setStrictOptimisticLock(true);
-		tableOptions.setAutoIncrementColumn(c -> false);
-		final ColumnSelectionStrategy strategy = primary ? ColumnSelectionStrategy.PRIMARY_KEY
-				: ColumnSelectionStrategy.UNIQUE_KEY;
-		tableOptions.setUpdateKeyColumnsMatchingStrategy(t -> strategy);
-		tableOptions.setDeleteKeyColumnsMatchingStrategy(t -> strategy);
-		tableOptions.setMergeKeyColumnsMatchingStrategy(t -> strategy);
+		final SqlFactoryRegistry registry = registry(dialect, table, primary, versionColumn);
 		final SqlType sqlType = switch (operation) {
 		case INSERT -> SqlType.INSERT;
 		case UPDATE -> SqlType.UPDATE;
@@ -679,14 +667,39 @@ final class EntityWriter {
 	}
 
 	/**
+	 * SQL factories that write the given values as they are and match rows by the
+	 * primary key or else the unique key.
+	 */
+	static SqlFactoryRegistry registry(final Dialect dialect, final Table table, final boolean primary,
+			final String versionColumn) {
+		final SqlFactoryRegistry registry = dialect.createSqlFactoryRegistry();
+		registry.getOptions().setDecorateSchemaName(table.getSchemaName() != null);
+		final var tableOptions = registry.getTableOptions();
+		tableOptions.setCreatedAtColumn(c -> false);
+		tableOptions.setUpdatedAtColumn(c -> false);
+		tableOptions.setOptimisticLockColumn((Column c) -> c.getName().equals(versionColumn));
+		tableOptions.setStrictOptimisticLock(true);
+		tableOptions.setAutoIncrementColumn(c -> false);
+		final ColumnSelectionStrategy strategy = primary ? ColumnSelectionStrategy.PRIMARY_KEY
+				: ColumnSelectionStrategy.UNIQUE_KEY;
+		tableOptions.setUpdateKeyColumnsMatchingStrategy(t -> strategy);
+		tableOptions.setDeleteKeyColumnsMatchingStrategy(t -> strategy);
+		tableOptions.setMergeKeyColumnsMatchingStrategy(t -> strategy);
+		return registry;
+	}
+
+	/**
 	 * A table with only the columns of the properties, in table order and without
 	 * constraints, as input of the SQL factories.
 	 */
 	static Table projection(final Table table, final List<PropertyBinding> properties) {
+		return projection(table, new HashSet<>(properties.stream().map(p -> p.column().getName()).toList()));
+	}
+
+	static Table projection(final Table table, final Set<String> names) {
 		final Table projection = new Table(table.getName());
 		projection.setSchemaName(table.getSchemaName());
 		projection.setCatalogName(table.getCatalogName());
-		final Set<String> names = new HashSet<>(properties.stream().map(p -> p.column().getName()).toList());
 		for (final Column column : table.getColumns()) {
 			if (names.contains(column.getName())) {
 				final Column copy = column.clone();

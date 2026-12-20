@@ -2,9 +2,10 @@
 
 [Development index](README.md) · [sqlapp-jdbc specification](sqlapp-jdbc-spec.md) · [Bulk insert](../data/bulk-insert.md)
 
-Status: agreed design, not implemented (2026-12-20). Class and method names are
-illustrative. "Existing" means the source was read for this proposal, not that
-its tests were run.
+Status: stage 1 is implemented (2026-12-20); stages 2 and 3 are not. For the use see
+[Importing files](../data/sqlapp-jdbc.md#importing-files). Text about what exists
+"today" describes the state before stage 1. Open: measuring time and memory, and the
+direct load of MySQL with `local_infile` enabled.
 
 ## Goal and scope
 
@@ -51,7 +52,7 @@ which `sqlapp-jdbc` depends. `sqlapp-command` already depends on `sqlapp-jdbc`, 
 
 | Need | Existing part | Gap |
 |---|---|---|
-| Parse CSV and TSV | `TextFileReader`, `CsvParser`, `TsvParser` | Parser settings, see [Reading](#reading) |
+| Parse CSV and TSV | `TextFileReader`, `CsvParser`, `TsvParser` | Their settings change values, see [Reading](#reading) |
 | Resolve table, columns and properties | `EntityBinding`, registered Schema tables | None known |
 | Load rows | `BulkInsertResolver`, `BulkUpsertResolver`, `JdbcBatchBulkInsertExecutor` | Route selection |
 | Detect duplicate keys | `BulkUpsertPlan` | Stops at the first duplicate; compares Java values only |
@@ -62,22 +63,29 @@ which `sqlapp-jdbc` depends. `sqlapp-command` already depends on `sqlapp-jdbc`, 
 fields, treats missing fields as unset without an error, and decodes a `File`
 with replacement of malformed bytes. An import must report these cases.
 
+CSV and TSV are read by univocity-parsers with settings of their own, see
+[Parser settings](#parser-settings).
+
 A package-private source interface supplies the header and then records of
 values with a location. Values are objects, not only text, so typed formats can be
 added later. Mapping, normalization, validation and loading do not know the format.
 
 ## Reading
 
-Defaults, with what the existing parsers do today. The parser behavior was checked
+Defaults, with what the existing parsers do. Their behavior was checked
 by running univocity-parsers 2.9.1 with the settings the two classes create.
 
 | Case | CSV | TSV |
 |---|---|---|
 | Empty field | `NULL` | `NULL` |
 | `""` | Empty string | Two quote characters; TSV has no empty string |
-| Leading and trailing spaces | Kept | Kept; **today `TsvParser` removes them**, so the import must turn this off |
-| Line starting with `#` | Data | Data; **today `TsvParser` drops the line as a comment**, so the import must turn this off |
-| Field longer than 4,096 characters | Raise the limit; exceeding it is an error with a location | Same |
+| Leading and trailing spaces | Kept | Kept; `TsvParser` removes them |
+| Line starting with `#` | Data | Data; `TsvParser` drops the line as a comment |
+| Field longer than 16 Mi characters | Error with a location | Same |
+| Text after a closing quote | Error; reading stops. Spaces there are dropped | Not applicable |
+| Quote that is not closed | Error, except when the file happens to end with a quote | Not applicable |
+| Line breaks | LF and CR LF, also mixed; CR alone is an error | LF, CR LF and CR, also mixed |
+| `\t`, `\n`, `\r`, `\\` | Data | Decoded, as sqlapp writes them; another backslash is data |
 
 - The format comes from the file extension; `.format(...)` overrides it.
 - The charset is UTF-8 unless set. A byte order mark is removed. Malformed input is
@@ -85,6 +93,29 @@ by running univocity-parsers 2.9.1 with the settings the two classes create.
 - The first line is the header. A blank line is skipped when the header has two or
   more columns. With one column it is a record whose value is `NULL`.
 - A record with fewer or more fields than the header is an error.
+
+### Parser settings
+
+A strict parser of our own was written first and compared with univocity-parsers 2.9.1
+on 24,000 random small inputs. With these settings univocity read every input that the
+strict parser accepted in the same way, so the own parser was dropped:
+
+- The line separator is LF, not detected. Detection uses one separator for the file and
+  stored a CR in a value or joined records when line breaks were mixed.
+- `keepQuotes` tells the CR of a CR LF from one in a quoted value, and shows a quote
+  that is not closed.
+- For TSV the line breaks are made LF before parsing, which is exact because a line
+  break in a value is an escape there. The last line gets one too; without it the parser
+  lost a backslash at the end of the file.
+- Lines are counted by the import. The line of the parser leaves out line breaks in
+  quoted values.
+
+Reading 240 MiB (3 million records) took about 1.7 s for CSV and 1.9 s for TSV with a
+128 MiB heap, the same as the own parser. This is the parser alone, without validation
+or a database.
+
+Files of the transfer commands with the format TSV quote their values. The import does
+not remove quotes from TSV, so such a file fails at its header.
 
 Changing the defaults of `TsvParser` itself would also fix `ImportDataCommand`, but
 is an incompatible change to a shared class and is a separate task.
@@ -162,8 +193,9 @@ The order is fixed and does not depend on the order of the calls:
 6. Check duplicate keys
 
 Conversion uses the whole text: `12abc` is not 12, and a number that does not fit the
-column scale is an error, not rounded. Whether the shared `Converters` are strict
-enough must be checked for each type before they are reused. Length is checked only
+column scale is an error, not rounded. The shared `Converters` are not strict enough (they
+accept `now` as a date and any number as a boolean), so the text is converted first by
+the import. Length is checked only
 for columns whose length is in characters; the database checks byte lengths.
 
 ## Validation result
@@ -301,7 +333,7 @@ is the default, `AUTO`.
 |---|---|---|
 | `AUTO` (default) | The table above; the result names the route and whether it used staging | No preference |
 | `REQUIRED` | Staging or an error; never replaced by another route | Large files; duplicate check with the database collation |
-| `NONE` | JDBC batches directly on the target; no staging table is created | No permission for temporary tables; small files; DDL not wanted |
+| `NONE` | No staging table is created; a bulk upsert that needs none is still used, otherwise JDBC batches | No permission for temporary tables; small files; DDL not wanted |
 
 The choice changes the route, not the validation, the column rules or the demand
 that a failed load is undone.
@@ -319,6 +351,8 @@ that a failed load is undone.
   skips existing keys, while `insert()` must fail on them. It needs its own
   `INSERT ... SELECT`.
 - `NONE` with `merge()` needs a native UPSERT of the dialect; otherwise it is refused.
+  PostgreSQL before 15 is refused when a column is for new rows only, because the
+  generated `ON CONFLICT` would update it. SQL Server is refused with identity values.
   On MySQL and MariaDB it is also refused for a table with several unique keys.
 
 Normally the staging table is created and dropped by the import. Keeping the staged
@@ -336,6 +370,13 @@ CREATE GLOBAL TEMPORARY TABLE IMPORT_PRODUCTS
   AS SELECT CODE, NAME, PRICE FROM PRODUCTS WHERE 1 = 0;
 ```
 
+- Supported on Oracle and PostgreSQL. The MySQL executor adds a marker column to its
+  staging table, so an ordinary table does not fit; the others are not implemented.
+- Before anything is written, the database resolves the names of the staging table and
+  the target. The import is refused when they are the same table, when one is a view or
+  a remote table, or when the staging table takes part in inheritance or partitioning
+  on PostgreSQL, because emptying it could delete rows of the target. This is one
+  catalog query on PostgreSQL and two name lookups on Oracle per import.
 - The table must have every column that is staged. It must be empty for the session;
   otherwise the import is refused, so rows of another run are never applied.
 - A temporary table keeps the rows of sessions apart. An ordinary table is not protected
@@ -363,9 +404,8 @@ is always changed in one transaction, after all rows are staged.**
 | Vertica | Direct: `VerticaCopyStream` |
 | Oracle, Db2, Informix, SAP HANA, Sybase ASE | Split JDBC batches |
 
-`stagingCommitRows(n)` sets the number of rows; the proposed default is 10,000, to be
-confirmed by measurement. A commit happens at the end of a JDBC batch, so the number
-is rounded up to whole batches. It has no effect on a direct load, which is one
+`stagingCommitRows(n)` sets the number of rows; the default is 10,000, to be
+confirmed by measurement. A commit happens after exactly that number of rows. It has no effect on a direct load, which is one
 transaction; the result names the load method and the number of commits.
 
 When the import owns its connection, the phases are:
@@ -411,12 +451,12 @@ rollback fails, the state is not confirmed either. The import reports this as
 
 | Failure | Outcome | Connection | Staging table |
 |---|---|---|---|
-| Creating, loading or checking the staging table, also a failed commit of a part | `NOT_REQUIRED`: the target was not written | Discarded if a commit or rollback failed, otherwise released | Dropped if the connection is usable |
+| Creating, loading or checking the staging table, also a failed commit of a part | `NOT_REQUIRED`: the target was not written | Discarded if the rollback or the cleanup failed, otherwise released | Dropped after a confirmed rollback |
 | Changing the target, rollback confirmed | `ROLLED_BACK` | Released | Dropped |
 | Changing the target, rollback failed | `UNKNOWN` | Discarded | Not dropped |
 | Final commit failed | `UNKNOWN` | Discarded | Not dropped |
 | Dropping the staging table after the commit | `COMMITTED`, with the cleanup failure | Discarded | Name reported |
-| Any failure in a joined transaction | `PENDING`; the owner must roll back | Stays with its owner | Dropped only if that cannot commit or fail the transaction further; otherwise name reported |
+| Any failure in a joined transaction | `PENDING`; the owner must roll back | Stays with its owner | Not dropped; name reported |
 
 - After an unknown outcome no more SQL runs on that connection, because a `DROP` can
   commit. A session table disappears with the session. The Oracle table definition

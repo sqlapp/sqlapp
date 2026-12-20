@@ -68,6 +68,8 @@ SQL Server プロバイダーは Microsoft JDBC `SQLServerBulkCopy` および `I
 
 共通オプションは、バッチ サイズ、タイムアウト、制約チェック、トリガー実行、ID 保持、null 保持、テーブル ロック、内部トランザクション、および暗号化された値の変更の `SQLServerBulkCopyOptions` にマップされます。
 
+ドライバーは日時の値を文字列で送ります。列に宣言された精度を超える小数桁は、INSERTと同じように丸められます。
+
 ## 別のデータベースを追加する {#adding-another-database}
 
 PostgreSQL などのDialectモジュールは、`BulkInsertExecutor` および `BulkInsertProvider` を実装してから、プロバイダーを `META-INF/services/com.sqlapp.jdbc.bulk.BulkInsertProvider` に登録する必要があります。ベンダー API とオプションはDialectモジュールに残ります。共有コアにはベンダー固有の依存関係はありません。

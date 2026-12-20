@@ -5,59 +5,37 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.HashSet;
 import java.util.List;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Table;
+import com.sqlapp.jdbc.bulk.AbstractStagingBulkUpsertExecutor;
 import com.sqlapp.jdbc.bulk.BulkInsertResolver;
 import com.sqlapp.jdbc.bulk.BulkOption;
-import com.sqlapp.jdbc.bulk.BulkUpsertExecutionScope;
-import com.sqlapp.jdbc.bulk.BulkUpsertExecutor;
 import com.sqlapp.jdbc.bulk.BulkUpsertOption;
 import com.sqlapp.jdbc.bulk.BulkUpsertPlan;
 import com.sqlapp.util.CommonUtils;
 
 /** SQL Server bulk upsert using SQLServerBulkCopy and a local temp table. */
-public class SqlServerBulkUpsertExecutor implements BulkUpsertExecutor {
-	private final Dialect dialect;
-
+public class SqlServerBulkUpsertExecutor extends AbstractStagingBulkUpsertExecutor {
 	public SqlServerBulkUpsertExecutor(final Dialect dialect) {
-		this.dialect = java.util.Objects.requireNonNull(dialect, "dialect");
+		super(dialect);
 	}
 
 	@Override
-	public long execute(final Connection connection, final Table table, final BulkUpsertOption options)
+	protected OptionalLong loadDirect(final Connection connection, final Table staging, final BulkOption option)
 			throws SQLException {
-		java.util.Objects.requireNonNull(connection, "connection");
-		java.util.Objects.requireNonNull(table, "table");
-		final BulkUpsertOption effective = options == null ? BulkUpsertOption.defaults() : options;
-		final BulkUpsertPlan plan = BulkUpsertPlan.resolve(table, effective);
-		final List<Column> keys = plan.getKeyColumns();
-		final List<Column> stagingColumns = plan.getStagingColumns();
-		final List<Column> updateColumns = plan.getUpdateColumns();
-		final String stagingName = stagingName(effective);
-		final String targetName = dialect.getObjectFullName(table.getCatalogName(), table.getSchemaName(),
-				table.getName());
-		try (var scope = BulkUpsertExecutionScope.begin(connection, effective.isUseTransaction())) {
-			try {
-				try (var statement = connection.createStatement()) {
-					statement.execute(createStagingSql(targetName, stagingName, stagingColumns));
-				}
-				scope.addCleanupSql("DROP TABLE " + quote(stagingName));
-				final Table staging = plan.createStagingTable(stagingName);
-				BulkInsertResolver.resolve(dialect).execute(connection, staging,
-						stagingBulkOption(effective.getBulkOption()));
-				final long affected = executeMerge(connection, table, targetName, stagingName, keys, stagingColumns,
-						updateColumns, effective);
-				scope.commit();
-				return affected;
-			} catch (SQLException | RuntimeException e) {
-				scope.rollback(e);
-				throw e;
-			}
-		}
+		return OptionalLong.of(BulkInsertResolver.resolve(dialect).execute(connection, staging, option));
+	}
+
+	@Override
+	protected long apply(final Connection connection, final Table table, final String target, final String staging,
+			final BulkUpsertPlan plan) throws SQLException {
+		return executeMerge(connection, table, target, staging, plan.getKeyColumns(), plan.getStagingColumns(),
+				plan.getUpdateColumns(), plan.getOption());
 	}
 
 	private long executeMerge(final Connection connection, final Table table, final String targetName,
@@ -90,16 +68,18 @@ public class SqlServerBulkUpsertExecutor implements BulkUpsertExecutor {
 		}
 	}
 
-	private String createStagingSql(final String targetName, final String stagingName, final List<Column> columns) {
+	@Override
+	protected String createStagingSql(final String stagingName, final String targetName, final List<Column> columns,
+			final BulkUpsertOption option) {
 		final String columnList = columnList(columns, null);
-		return "SELECT TOP (0) " + columnList + " INTO " + quote(stagingName) + " FROM " + targetName
+		return "SELECT TOP (0) " + columnList + " INTO " + stagingName + " FROM " + targetName
 				+ " UNION ALL SELECT TOP (0) " + columnList + " FROM " + targetName;
 	}
 
 	private String createMergeSql(final String targetName, final String stagingName, final List<Column> keys,
 			final List<Column> stagingColumns, final List<Column> updateColumns, final BulkUpsertOption options) {
 		final StringBuilder sql = new StringBuilder("MERGE INTO ").append(targetName)
-				.append(" WITH (HOLDLOCK) AS target USING ").append(quote(stagingName)).append(" AS source ON ");
+				.append(" WITH (HOLDLOCK) AS target USING ").append(stagingName).append(" AS source ON ");
 		for (int i = 0; i < keys.size(); i++) {
 			if (i > 0) {
 				sql.append(" AND ");
@@ -124,13 +104,15 @@ public class SqlServerBulkUpsertExecutor implements BulkUpsertExecutor {
 		return sql.append(';').toString();
 	}
 
-	private BulkOption stagingBulkOption(final BulkOption source) {
+	@Override
+	protected BulkOption stagingBulkOption(final BulkOption source) {
 		final BulkOption option = source == null ? BulkOption.defaults() : source;
 		return BulkOption.builder().batchSize(option.getBatchSize()).bulkCopyTimeout(option.getBulkCopyTimeout())
 				.keepIdentity(true).keepNulls(true).tableLock(option.isTableLock()).build();
 	}
 
-	private String stagingName(final BulkUpsertOption options) {
+	@Override
+	protected String stagingName(final BulkUpsertOption options) {
 		final String name = CommonUtils.isEmpty(options.getStagingTableName())
 				? "#sqlapp_upsert_" + UUID.randomUUID().toString().replace("-", "")
 				: options.getStagingTableName();

@@ -15,8 +15,11 @@ import com.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import com.sqlapp.jdbc.client.SqlCallResult;
 import com.sqlapp.jdbc.client.WriteException;
 import com.sqlapp.jdbc.client.WriteOptions;
+import com.sqlapp.jdbc.client.ImportException;
+import com.sqlapp.jdbc.client.ImportRoute;
+import com.sqlapp.jdbc.client.StagingMode;
 
-class SqlappJdbcMySqlTest extends SqlappJdbcServerTest {
+class SqlappJdbcMySqlTest extends FileImportServerTest {
 
 	@BeforeAll
 	void startContainer() throws Exception {
@@ -46,5 +49,38 @@ class SqlappJdbcMySqlTest extends SqlappJdbcServerTest {
 		assertEquals("x!", out.get("c", String.class));
 		assertEquals(List.of(1, 2), out.rows(Integer.class));
 		assertEquals(List.of("z"), out.rows(1, String.class));
+	}
+
+	@Override
+	ImportRoute defaultRoute() {
+		return ImportRoute.STAGING;
+	}
+
+	@Override
+	boolean directLoad() {
+		return false;
+	}
+
+	@Override
+	boolean ignoresCase() {
+		return true;
+	}
+
+	/** ON DUPLICATE KEY UPDATE cannot be limited to one of several keys. */
+	@Override
+	@Test
+	void importWithoutAStagingTable() {
+		final ImportException e = assertThrows(ImportException.class, () -> importing(client, "code,name\nFH1,new\n")
+				.matchKey("code").staging(StagingMode.NONE).merge());
+		assertEquals(ImportException.Reason.UNSUPPORTED, e.getReason());
+	}
+
+	/** The match key is the primary key; another unique key must not be updated instead. */
+	@Test
+	void importDoesNotMatchAnotherUniqueKey() {
+		client.insert(new Emp(null, "FY1", "old"));
+		assertThrows(ImportException.class,
+				() -> importing(client, "id,code,name\n900100,FY1,new\n").keepIdentity().merge());
+		assertEquals("old", find("FY1").name);
 	}
 }

@@ -655,10 +655,122 @@ SQL Serverでは、ルートクエリだけが静的サーバーカーソルを�
 `getResult()` に実行の証跡が入ります。コールバック自身が送出した例外は、所有している
 トランザクションをロールバックした後、そのまま伝播します。
 
+## ファイルの取り込み {#importing-files}
+
+`importFile` は、CSVまたはTSVファイルを登録済みの型の表に取り込みます。
+
+```java
+ImportResult result = jdbc.importFile(Path.of("products.csv"))
+        .into(Product.class)
+        .merge();
+```
+
+`insert()` は全レコードを追加し、`update()` は一致する行だけを変更し、`merge()` は両方を行います。
+1行目は列名です。列名またはプロパティ名で書き、大文字と小文字は区別しません。最初にファイル全体を
+検証します。エラーが1件でもあれば何も書き込まず、`ImportValidationException` が行番号付きの
+エラー一覧を返します。取り込み中にデータベースがレコードを拒否した場合は、表への変更をすべて取り消します。
+
+値はファイルのまま使います。変更は、すべて明示的に指定します。
+
+```java
+ImportResult result = jdbc.importFile(Path.of("products.csv"))
+        .charset("windows-31j")
+        .into(Product.class)
+        .mapColumn("Item code", "code")
+        .ignoreColumns("memo")
+        .rtrim("code", "name")
+        .emptyToNull("description")
+        .dateFormat("releasedOn", "uuuu/MM/dd")
+        .matchKey("code")
+        .merge();
+```
+
+| 設定 | 効果 |
+|---|---|
+| `charset`, `format` | 既定はUTF-8。形式は拡張子 `csv` または `tsv` で決まる |
+| `mapColumn`, `ignoreColumns` | 指定がなければ、不明な列名はエラー |
+| `rtrim`, `ltrim`, `trim` | U+0020だけを取り除く。U+3000などは `trimCharacters` で指定する |
+| `replaceValues` | 値全体を置き換える |
+| `emptyToNull`, `blankToNull`, `nullIf` | 文字列を `NULL` にする |
+| `dateFormat`, `numberFormat` | 書式。指定がなければ日付はISO 8601 |
+| `matchKey` | 主キーの代わりに使う別の一意キー |
+| `updateColumns` | 既存行で変更する列。ほかの列は新しい行だけに使う |
+| `keepIdentity` | ファイルのIDENTITY値を書き込む |
+| `maxErrors` | 検証を打ち切るエラー件数。既定は100 |
+
+前後の文字の除去、値の置き換え、`NULL` の判定、型変換、重複キーの確認の順に処理します。
+列に収まらない数値や時刻はエラーです。丸めません。
+
+### 列なし、NULL、空文字 {#missing-null-and-empty}
+
+| ファイルの内容 | 既存の行 | 新しい行 |
+|---|---|---|
+| 列がない | 値を変えない | データベースのデフォルト値 |
+| 空の項目 | `NULL` | `NULL`（デフォルト値にはならない） |
+| CSVの `""` | 空文字 | 空文字 |
+
+閉じていない引用符はエラーです。ただし、ファイルの末尾がたまたま引用符で終わる場合は検出できず、残り全体が
+1つの値になります。その場合も、項目数と型は検証します。CSVのレコードはLFまたはCR LFで区切ります。CRだけの
+改行には対応しません。
+
+TSVには空文字の表現がありません。TSVの `\t`、`\n`、`\r`、`\\` は、sqlappが書き出すファイルと同じく
+エスケープです。パス `C:\temp` は `C:\\temp` と書いてください。
+
+主キーは更新しません。別の `matchKey` を使う場合、ファイルにある主キーは新しい行だけに使います。
+バージョンプロパティを持つ型は、追加だけができます。
+
+### ファイルの検証 {#checking-a-file}
+
+```java
+ImportReport report = jdbc.importFile(Path.of("products.csv"))
+        .into(Product.class)
+        .validate(ImportOperation.MERGE);
+report.getErrors().forEach(System.out::println);
+```
+
+この処理は何も書き込みません。途中で読み取りを止めた場合、`isComplete()` はfalseになり、残りは未検証です。
+エラーの文字列には値を含めません。個人情報の可能性があるためです。値は `ImportError.value()` で取得できます。
+外部キー、ほかの一意キー、`CHECK` 制約は、取り込み時にデータベースが確認します。
+
+### ステージング表 {#staging-table}
+
+大量のマージは、ステージング表を経由すると速くなります。`staging(...)` で選びます。
+
+| モード | 動作 |
+|---|---|
+| `AUTO`（既定） | 一括UPSERTがステージング表を使い、トランザクションに参加できるデータベースで使う（PostgreSQL、SQL Server、MySQL、MariaDB、Db2、Informix）。OracleとH2はJDBCバッチ |
+| `REQUIRED` | 必ず使う。使えなければエラー。Oracleでも使える |
+| `NONE` | ステージング表を使わない |
+
+ステージング表には、データベースの高速ロードで入れます。使えない場合はJDBCバッチで入れ、
+`stagingCommitRows(n)` の行数ごとにコミットします（既定は10,000行）。その後、対象の表を1つの
+トランザクションで変更します。`inTransaction` とSpringのトランザクションの中では、途中でコミットしません。
+この場合、Oracleではステージング表の作成を拒否します。DDLがコミットを起こすためです。
+
+`stagingTable("SCHEMA.NAME")` を使うと、OracleとPostgreSQLで既存の空の表を使い、DDLを実行しません。
+この表にはファイルの列が必要です。入れた行は最後に削除します。
+そのため、この表が取り込み先そのものである場合（シノニム経由も含む）や、取り込み先と行を共有しうる場合は
+拒否します。どちらもビューではない通常の表に限り、PostgreSQLではパーティションや継承を使う表を
+ステージング表にできません。確認は取り込みごとに1回だけで、表のデータは読みません。
+
+ステージング表を使うと、データベースだけが等しいとみなすキーも検出できます。たとえば、大文字と小文字を
+区別しない照合順序での `a` と `A` です。確認したかどうかは `result.isKeyCollationChecked()` でわかります。
+
+### 結果 {#outcome}
+
+`ImportResult` には、経路、読み取ったレコード数、ドライバーが返した影響行数、トランザクションの結果が入ります。
+失敗すると、同じ結果を持つ `ImportException` を送出します。結果が `UNKNOWN` の場合は、コミットまたは
+ロールバックの途中で接続が切れています。再実行の前に表を確認してください。自動では再実行しません。
+
+失敗した取り込みを取り消せない場合は、実行を拒否します。ClickHouse、Databricks、Phoenixと、InnoDB以外の
+MySQLの表が該当します。VerticaとSybase ASEは `insert()` と `update()` に対応し、`merge()` には対応しません。
+検証中は全レコードのキーをメモリに保持します。実際のデータベースでは、PostgreSQL 17、Oracle 23ai、
+MySQL 8.4、SQL Server 2022で確認しました。
+
 ## 失敗時の扱い {#failures}
 
 失敗はすべて非チェック例外 `SqlappJdbcException` のサブクラスで、SQLの出所
 （`text` または `resource:<path>`）を示します。JDBCの失敗は `SQLException` を原因として保持します。
 後始末の失敗は元の失敗に抑制例外として付き、元の失敗がない場合は `close()` が送出します。
-不正なマッピングは `MappingException`、オブジェクトの書き込み、`update()`、呼び出し、トランザクションの失敗は `WriteException`、ツリーの書き込みの失敗は `TreeWriteException` です。
+不正なマッピングは `MappingException`、オブジェクトの書き込み、`update()`、呼び出し、トランザクションの失敗は `WriteException`、ツリーの書き込みの失敗は `TreeWriteException`、ファイルの取り込みの失敗は `ImportException` または `ImportValidationException` です。
 `Builder.exceptionTranslator(...)` を使うと、送出する前に失敗を変換できます。

@@ -527,11 +527,26 @@ public final class SqlappJdbcClient {
 	}
 
 	/** Tells an enclosing {@link #inTransaction} that a write in it failed. */
-	private static void reportFailure(final ConnectionProvider.ConnectionLease lease, final Throwable failure,
+	static void reportFailure(final ConnectionProvider.ConnectionLease lease, final Throwable failure,
 			final boolean sessionStateUnknown) {
 		if (failure != null && lease instanceof final TransactionScope scope) {
 			scope.writeFailed(failure, sessionStateUnknown);
 		}
+	}
+
+	// ---- file import -------------------------------------------------------------
+
+	/**
+	 * Imports a CSV or TSV file into the table of a registered type.
+	 *
+	 * <pre>{@code
+	 * jdbc.importFile(Path.of("products.csv")).into(Product.class).merge();
+	 * }</pre>
+	 *
+	 * The file is read when the import runs, not by this call.
+	 */
+	public FileImport importFile(final java.nio.file.Path path) {
+		return new FileImport(this, path);
 	}
 
 	// ---- object reads ----------------------------------------------------------
@@ -895,7 +910,7 @@ public final class SqlappJdbcClient {
 	 * The exception to throw for a failure. The cleanup failure is attached before
 	 * the translation, which may replace the exception. An Error is thrown as is.
 	 */
-	private RuntimeException thrown(final Throwable failure, final Throwable cleanup) {
+	RuntimeException thrown(final Throwable failure, final Throwable cleanup) {
 		withCleanup(failure, cleanup);
 		if (failure instanceof final Error error) {
 			throw error;
@@ -1088,7 +1103,7 @@ public final class SqlappJdbcClient {
 		return failure;
 	}
 
-	private static TransactionOutcome rollback(final ConnectionProvider.ConnectionLease lease,
+	static TransactionOutcome rollback(final ConnectionProvider.ConnectionLease lease,
 			final Throwable failure) {
 		try {
 			lease.connection().rollback();
@@ -1206,9 +1221,14 @@ public final class SqlappJdbcClient {
 	 * failure. Nothing is committed on an owned connection without auto-commit.
 	 */
 	<R> R withConnection(final String sourceIdentity, final LeaseCallback<R> callback) {
+		return withConnection(sourceIdentity, false, callback);
+	}
+
+	/** @param forWrite whether the requirements of a write must be met */
+	<R> R withConnection(final String sourceIdentity, final boolean forWrite, final LeaseCallback<R> callback) {
 		final ConnectionProvider.ConnectionLease lease;
 		try {
-			lease = connectionProvider.acquire();
+			lease = forWrite ? connectionProvider.acquireForWrite() : connectionProvider.acquire();
 		} catch (final SQLException e) {
 			throw exceptionTranslator.apply(translate("Cannot acquire a connection", e, sourceIdentity));
 		}

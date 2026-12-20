@@ -733,11 +733,133 @@ connection or Spring transaction stays `PENDING`. A failure raises
 exception thrown by the callback itself propagates unchanged after the owned
 transaction is rolled back.
 
+## Importing files
+
+`importFile` loads a CSV or TSV file into the table of a registered type:
+
+```java
+ImportResult result = jdbc.importFile(Path.of("products.csv"))
+        .into(Product.class)
+        .merge();
+```
+
+`insert()` adds every record, `update()` changes matching rows only, and `merge()`
+does both. The first line names the columns, by column or property name ignoring
+case. The whole file is validated first. With any error nothing is written, and
+`ImportValidationException` lists the errors with their lines. If the database
+rejects a record while loading, all changes of the table are undone.
+
+Values are used as they are in the file. Every change is requested:
+
+```java
+ImportResult result = jdbc.importFile(Path.of("products.csv"))
+        .charset("windows-31j")
+        .into(Product.class)
+        .mapColumn("Item code", "code")
+        .ignoreColumns("memo")
+        .rtrim("code", "name")
+        .emptyToNull("description")
+        .dateFormat("releasedOn", "uuuu/MM/dd")
+        .matchKey("code")
+        .merge();
+```
+
+| Setting | Effect |
+|---|---|
+| `charset`, `format` | UTF-8 by default; the format comes from the extension `csv` or `tsv` |
+| `mapColumn`, `ignoreColumns` | An unknown header is otherwise an error |
+| `rtrim`, `ltrim`, `trim` | Remove U+0020 only; `trimCharacters` sets other characters, such as U+3000 |
+| `replaceValues` | Replace whole values |
+| `emptyToNull`, `blankToNull`, `nullIf` | Turn texts into `NULL` |
+| `dateFormat`, `numberFormat` | Patterns; dates are ISO 8601 otherwise |
+| `matchKey` | Another unique key instead of the primary key |
+| `updateColumns` | Columns to change in existing rows; the others are for new rows only |
+| `keepIdentity` | Write identity values from the file |
+| `maxErrors` | Errors after which validation stops, 100 by default |
+
+Trimming runs first, then replacement, the `NULL` decision, conversion and the check
+for duplicate keys. A number or time that does not fit the column is an error; it is
+not rounded.
+
+### Missing, NULL and empty
+
+| In the file | Existing row | New row |
+|---|---|---|
+| No such column | Keeps its value | Database default |
+| Empty field | `NULL` | `NULL`, not the default |
+| `""` in CSV | Empty string | Empty string |
+
+A quote that is not closed is an error, except when the file happens to end with a
+quote; the rest of the file is then one value. The number of fields and the types are
+checked in any case. CSV records end with LF or CR LF, not with CR alone.
+
+A TSV file has no empty string. In TSV `\t`, `\n`, `\r` and `\\` are escapes, as in
+files written by sqlapp, so write the path `C:\temp` as `C:\\temp`.
+
+The primary key is never updated. With another `matchKey`, a primary key in the file
+is used for new rows only. A type with a version property can only be inserted.
+
+### Checking a file
+
+```java
+ImportReport report = jdbc.importFile(Path.of("products.csv"))
+        .into(Product.class)
+        .validate(ImportOperation.MERGE);
+report.getErrors().forEach(System.out::println);
+```
+
+This writes nothing. `isComplete()` is false when reading stopped early, so that the
+rest of the file was not checked. The text of an error leaves the value out, because
+it can be personal data; `ImportError.value()` has it. Foreign keys, other unique
+keys and `CHECK` constraints are checked by the database during the import.
+
+### Staging table
+
+Large merges are faster through a staging table. `staging(...)` selects this:
+
+| Mode | Behavior |
+|---|---|
+| `AUTO` (default) | Staging where the bulk upsert uses it and can join a transaction: PostgreSQL, SQL Server, MySQL, MariaDB, Db2, Informix. Oracle and H2 use JDBC batches |
+| `REQUIRED` | Staging or an error, also on Oracle |
+| `NONE` | No staging table |
+
+The staging table is loaded with the direct load of the database, or else with JDBC
+batches that are committed after `stagingCommitRows(n)` rows, 10,000 by default. The
+target is changed in one transaction after that. Inside `inTransaction` and Spring
+transactions nothing is committed in between. Oracle then refuses to create a
+staging table, because its DDL commits.
+
+`stagingTable("SCHEMA.NAME")` uses an existing, empty table on Oracle and PostgreSQL,
+so that the import runs no DDL. It needs the columns of the file; its rows are
+deleted at the end. The import is therefore refused when this table is the target
+itself, also through a synonym, or could share rows with it: both must be ordinary
+tables, not views, and on PostgreSQL the staging table must not be partitioned or
+inherit. This is checked once per import, without reading the tables.
+
+A staging table also finds keys that only the database treats as equal, such as `a`
+and `A` in a collation that ignores case. `result.isKeyCollationChecked()` tells
+whether this was checked.
+
+### Outcome
+
+`ImportResult` has the route, the records read, the affected rows as the driver
+reported them and the transaction outcome. A failure raises `ImportException` with
+the same result. With the outcome `UNKNOWN` the connection was lost during a commit
+or rollback: check the table before importing again. Imports are never repeated
+automatically.
+
+An import is refused when a failed load could not be undone, as on ClickHouse,
+Databricks and Phoenix or for MySQL tables without InnoDB. Vertica and Sybase ASE
+support `insert()` and `update()` but not `merge()`. The keys of all records are kept
+in memory during validation. Real databases were tested with PostgreSQL 17, Oracle
+23ai, MySQL 8.4 and SQL Server 2022.
+
 ## Failures
 
 All failures are unchecked `SqlappJdbcException` subclasses that name the SQL
 source (`text` or `resource:<path>`). JDBC failures keep the `SQLException` as
 the cause. Cleanup failures are suppressed on the primary failure, or thrown by
 `close()` when there is none. Invalid mappings raise `MappingException`, and
-object writes, `update()`, calls and transactions raise `WriteException` and tree writes `TreeWriteException`. `Builder.exceptionTranslator(...)`
+object writes, `update()`, calls and transactions raise `WriteException`, tree writes
+`TreeWriteException` and file imports `ImportException` or `ImportValidationException`. `Builder.exceptionTranslator(...)`
 converts failures before they are thrown.

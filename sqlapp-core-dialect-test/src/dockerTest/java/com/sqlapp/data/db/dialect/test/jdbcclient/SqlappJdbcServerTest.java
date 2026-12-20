@@ -198,7 +198,7 @@ abstract class SqlappJdbcServerTest implements TransactionAndVersionTests {
 				.param("code", code).query(Emp.class).optional().orElse(null);
 	}
 
-	private String quoted(final String name) {
+	protected String quoted(final String name) {
 		return client.dialect().quote(name);
 	}
 

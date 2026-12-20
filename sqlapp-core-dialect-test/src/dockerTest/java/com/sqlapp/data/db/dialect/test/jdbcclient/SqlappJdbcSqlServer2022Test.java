@@ -19,6 +19,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.mssqlserver.MSSQLServerContainer;
 
+import com.sqlapp.data.schemas.Table;
+import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import com.sqlapp.jdbc.client.SqlCallResult;
@@ -28,8 +30,9 @@ import com.sqlapp.jdbc.client.SchemaDeclaration;
 import com.sqlapp.jdbc.client.SqlappJdbcClient;
 import com.sqlapp.jdbc.client.WriteException;
 import com.sqlapp.jdbc.client.WriteOptions;
+import com.sqlapp.jdbc.client.ImportRoute;
 
-class SqlappJdbcSqlServer2022Test extends SqlappJdbcServerTest {
+class SqlappJdbcSqlServer2022Test extends FileImportServerTest {
 
 	@BeforeAll
 	void startContainer() throws Exception {
@@ -166,5 +169,53 @@ class SqlappJdbcSqlServer2022Test extends SqlappJdbcServerTest {
 		assertEquals("x!", out.get("c", String.class));
 		assertEquals(List.of(1, 2), out.rows(Integer.class));
 		assertEquals(List.of("z"), out.rows(1, String.class));
+	}
+
+	@Override
+	ImportRoute defaultRoute() {
+		return ImportRoute.STAGING;
+	}
+
+	@Override
+	boolean directLoad() {
+		return true;
+	}
+
+	@Override
+	boolean ignoresCase() {
+		return true;
+	}
+
+	/** Bulk copy sends temporal values as text, which must fit and keep the time. */
+	@Test
+	void bulkInsertKeepsTemporalValues() throws Exception {
+		final java.sql.Timestamp time = java.sql.Timestamp.valueOf("2026-01-02 03:04:59.987654");
+		final Object offset = java.time.OffsetDateTime.parse("2026-01-02T03:04:59.987654+02:00");
+		assertEquals("2026-01-02 03:05:00", bulkInserted("DATETIME2(0)", DataType.TIMESTAMP, 0, time));
+		assertEquals("2026-01-02 03:04:59.988", bulkInserted("DATETIME2(3)", DataType.TIMESTAMP, 3, time));
+		assertEquals("2026-01-02 03:04:59.9876540", bulkInserted("DATETIME2(7)", DataType.TIMESTAMP, 7, time));
+		assertEquals("2026-01-02 03:04:59.988", bulkInserted("DATETIME2(3)", DataType.TIMESTAMP, null, time));
+		assertEquals("2026-01-02 03:04:59.987", bulkInserted("DATETIME", DataType.DATETIME, null, time));
+		assertEquals("2026-01-02 03:04:59.987", bulkInserted("DATETIME2(3)", DataType.DATETIME, 3, time));
+		assertEquals("2026-01-02", bulkInserted("DATE", DataType.DATE, null, time));
+		assertEquals("03:04:59", bulkInserted("TIME(0)", DataType.TIME, 0, java.sql.Time.valueOf("03:04:59")));
+		assertEquals("2026-01-02 03:04:59.988 +02:00",
+				bulkInserted("DATETIMEOFFSET(3)", DataType.TIMESTAMP_WITH_TIMEZONE, 3, offset));
+		assertEquals("2026-01-02 03:04:59.9876540 +02:00",
+				bulkInserted("DATETIMEOFFSET(7)", DataType.TIMESTAMP_WITH_TIMEZONE, 7, offset));
+	}
+
+	private String bulkInserted(final String ddl, final DataType type, final Integer scale, final Object value)
+			throws Exception {
+		ddl("DROP TABLE IF EXISTS BULK_TIME", "CREATE TABLE BULK_TIME (A " + ddl + " NULL)");
+		final Table table = new Table("BULK_TIME");
+		table.getColumns().add(new Column("A").setDataType(type).setScale(scale).setLength(6));
+		final var row = table.newRow();
+		row.put("A", value);
+		table.getRows().add(row);
+		try (Connection connection = dataSource.getConnection()) {
+			com.sqlapp.jdbc.bulk.BulkInsertResolver.resolve(client.dialect()).execute(connection, table, null);
+		}
+		return client.sql("SELECT CONVERT(VARCHAR(40), A, 121) FROM BULK_TIME").query(String.class).single();
 	}
 }

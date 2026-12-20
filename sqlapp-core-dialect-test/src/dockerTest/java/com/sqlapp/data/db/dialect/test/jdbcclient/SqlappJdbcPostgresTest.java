@@ -17,8 +17,10 @@ import com.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import com.sqlapp.jdbc.client.SqlCallResult;
 import com.sqlapp.jdbc.client.SqlappJdbcClient;
 import com.sqlapp.jdbc.client.WriteException;
+import com.sqlapp.jdbc.client.ImportResult;
+import com.sqlapp.jdbc.client.ImportRoute;
 
-class SqlappJdbcPostgresTest extends SqlappJdbcServerTest {
+class SqlappJdbcPostgresTest extends FileImportServerTest {
 
 	@BeforeAll
 	void startContainer() throws Exception {
@@ -58,5 +60,61 @@ class SqlappJdbcPostgresTest extends SqlappJdbcServerTest {
 			assertEquals(42, SqlappJdbcClient.builder(connection).build().call(call).param("a", 21)
 					.inOutParam("b", 0, DataType.INT).execute().get("b", Integer.class));
 		}
+	}
+
+	@Override
+	ImportRoute defaultRoute() {
+		return ImportRoute.STAGING;
+	}
+
+	@Override
+	boolean directLoad() {
+		return true;
+	}
+
+	@Override
+	boolean ignoresCase() {
+		return false;
+	}
+
+	@Test
+	void importUsesAnExistingStagingTable() throws Exception {
+		ddl("CREATE TABLE \"JC_STAGING\" AS SELECT \"CODE\", \"NAME\" FROM \"JC_EMP\" WHERE 1 = 0");
+		assertThrows(IllegalStateException.class, () -> client.inTransaction(tx -> {
+			importing(tx, "code,name\nFX1,a\n").matchKey("code").stagingTable("JC_STAGING").merge();
+			throw new IllegalStateException("roll back");
+		}));
+		assertEquals(0, count("FX"));
+		final ImportResult result = importing(client, "code,name\nFX1,a\nFX2,b\n").matchKey("code")
+				.stagingTable("JC_STAGING").stagingCommitRows(1).merge();
+		assertEquals(ImportRoute.STAGING, result.getRoute());
+		assertEquals(2, count("FX"));
+		assertEquals(0L, client.sql("SELECT COUNT(*) FROM " + quoted("JC_STAGING")).query(Long.class).single());
+	}
+
+	/** Names that reach rows of the target would lose them when the staging is emptied. */
+	@Test
+	void importRefusesAStagingTableThatCanShareRowsWithTheTarget() throws Exception {
+		importing(client, "code,name\nFY1,a\n").matchKey("code").merge();
+		ddl("CREATE VIEW \"JC_EMP_V\" AS SELECT * FROM \"JC_EMP\" WHERE \"CODE\" = 'none'",
+				"CREATE TABLE \"JC_EMP_CHILD\" () INHERITS (\"JC_EMP\")",
+				"CREATE TABLE \"JC_PARTS\" (\"CODE\" VARCHAR(10), \"NAME\" VARCHAR(30)) PARTITION BY LIST (\"CODE\")");
+		try {
+			refusedStaging("JC_EMP", "itself");
+			refusedStaging("public.JC_EMP", "itself");
+			refusedStaging("JC_EMP_V", "ordinary tables");
+			refusedStaging("JC_EMP_CHILD", "ordinary tables");
+			refusedStaging("JC_PARTS", "ordinary tables");
+			refusedStaging("JC_ABSENT", "JC_ABSENT");
+		} finally {
+			ddl("DROP VIEW \"JC_EMP_V\"", "DROP TABLE \"JC_EMP_CHILD\"", "DROP TABLE \"JC_PARTS\"");
+		}
+	}
+
+	private void refusedStaging(final String name, final String message) {
+		final var e = assertThrows(com.sqlapp.jdbc.client.ImportException.class,
+				() -> importing(client, "code,name\nFY1,x\nFY2,b\n").matchKey("code").stagingTable(name).merge());
+		org.junit.jupiter.api.Assertions.assertTrue(e.getMessage().contains(message), name + ": " + e.getMessage());
+		assertEquals(1, count("FY"), name);
 	}
 }
