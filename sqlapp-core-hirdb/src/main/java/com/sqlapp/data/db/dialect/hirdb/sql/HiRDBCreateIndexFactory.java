@@ -114,6 +114,8 @@ public class HiRDBCreateIndexFactory extends CreateIndexFactory {
 		if (getOptions().isCreateIfNotExists() || index.getWhere() != null
 				|| index.getIndexType() != null && index.getIndexType() != IndexType.BTree)
 			throw new UnsupportedOperationException("HiRDB supports only basic B-tree indexes in this dialect");
+		if (!index.getIncludes().isEmpty())
+			throw new UnsupportedOperationException("HiRDB basic B-tree indexes do not support included columns");
 		if (index.getColumns().isEmpty())
 			throw new IllegalArgumentException("HiRDB index requires columns");
 		var basic = index.clone().setIndexType((IndexType) null);

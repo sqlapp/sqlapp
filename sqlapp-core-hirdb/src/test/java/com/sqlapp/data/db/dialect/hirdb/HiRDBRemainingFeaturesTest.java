@@ -79,6 +79,20 @@ class HiRDBRemainingFeaturesTest {
 	}
 
 	@Test
+	void basicIndexesRejectIncludedColumnsForImplicitAndExplicitBTree() {
+		for (var type : new IndexType[] { null, IndexType.BTree }) {
+			var table = table();
+			table.getColumns().add(new Column("PAYLOAD").setDataType(DataType.INT));
+			var index = new Index("IX").setIndexType(type);
+			index.getColumns().add("ID");
+			index.getIncludes().add("PAYLOAD");
+			table.getIndexes().add(index);
+			var error = assertThrows(UnsupportedOperationException.class, () -> sql(index, SqlType.CREATE));
+			assertTrue(error.getMessage().contains("included columns"));
+		}
+	}
+
+	@Test
 	void rebuildHasExplicitCopyCutoverAndRetainedBackup() {
 		var t = table();
 		var target = t.clone();

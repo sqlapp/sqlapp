@@ -73,6 +73,27 @@ CREATE/ALTER is not promised by this metadata reader.
 
 ## Confirmed boundaries and remaining design work
 
+**sqlapp Transform initial TABLE executor — implemented, limited scope.** A
+HiRDB-specific provider is registered for the HiRDB dialect. It supports
+non-incremental TABLE models in the current schema, stages one query result in a
+global temporary table with ON COMMIT DELETE ROWS, validates declared columns,
+and publishes each model's DELETE/INSERT in its own DML transaction. Existing
+outputs require the stable sqlapp ownership comment and matching type, ordered
+columns, length/scale when declared, nullability and primary key. It rejects
+unmanaged outputs, views, incremental models, tree steps, structural changes,
+unsupported types/storage, triggers, foreign keys, partitions, generated columns
+and WITHOUT ROLLBACK outputs. Stage identifiers honor HiRDB's 30-character
+limit; cleanup failures and uncertain publication outcomes identify the stage.
+
+The Runner continues to later nodes as skipped after a model failure. Successful
+earlier models remain published; the executor does not claim whole-run atomicity.
+DDL setup and first output creation can commit separately from row publication.
+The target tested is HiRDB 10-00 with Type 4 JDBC 10-00. Views, incremental
+models, Tree Steps, structural rebuild, native load and automatic uncertain-
+commit recovery need separate HiRDB contracts and verification. SQL_TABLES,
+SQL_COLUMNS and JDBC column metadata are read in batches, not one query per
+output column.
+
 **Repeating INTERVAL JDBC values.** Native 10-00 probes established:
 
 - A direct prepared interval-array parameter and an uncast SELECT of an
@@ -134,10 +155,10 @@ installation, USER1 schema, Shift_JIS XML and UTF-8 catalog-source decoding.
 | --- | ---: | ---: | ---: |
 | sqlapp-core, complete test task | 2,752 | 0 | 1 |
 | sqlapp-core-postgres, complete test task | 677 | 0 | 28 |
-| sqlapp-core-hirdb, check | 212 | 0 | 0 |
+| sqlapp-core-hirdb, check | 213 | 0 | 0 |
 | DiagnoseDdlRiskCommandTest and DiagnoseDdlRiskLiveDataCommandTest | 16 | 0 | 0 |
 | New focused HiRDB live group | 4 | 0 | 0 |
-| HiRDB ordinary integration suite, including that group | 47 | 0 | 0 |
+| HiRDB ordinary integration suite, including Transform lifecycle and per-model failure | 48 | 0 | 0 |
 
 The core skip is CachedScriptEvaluatorTest's unavailable script engine. The 28
 PostgreSQL skips are opt-in server tests; no PostgreSQL server was used. HiRDB
@@ -151,6 +172,10 @@ rollback after partial success followed by duplicate-key failure, authoritative
 rejection of WITHOUT ROLLBACK storage, and Unicode/padding character counts for
 VARCHAR, CHAR, NCHAR and MVARCHAR. Probes of interval arrays used a separate
 dedicated table and were rolled back/dropped even when preparation was rejected.
+The Transform live test verified service-provider resolution, creation and
+replacement of a table model, pre-publication rejection of a changed column type,
+per-model rollback after a later model violates a primary key, retention of the
+earlier model's committed rows, and zero remaining stage definitions.
 
 Final SELECT-only checks found zero definitions for this continuation's
 SQLAPP_HIRDB_IV_ARRAY, SQLAPP_HIRDB_COMMON_BULK, SQLAPP_HIRDB_CHAR_COUNT and

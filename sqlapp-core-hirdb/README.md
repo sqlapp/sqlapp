@@ -12,9 +12,10 @@ major versions are not selected by this module's resolver.
 
 The [PostgreSQL comparison and implementation priorities](POSTGRES-COMPARISON.md)
 records common-API gaps, the delivered changes and remaining verification needs.
-The [remaining-work continuation](REMAINING-WORK.md) covers Boolean/UUID migration,
-column-aware character counts, JDBC batch storage validation and RD-area metadata,
-with confirmed INTERVAL-array and transaction-isolation boundaries.
+The [remaining-work continuation](REMAINING-WORK.md) covers the initial Transform
+TABLE executor, Boolean/UUID migration, column-aware character counts, JDBC batch
+storage validation and RD-area metadata, with confirmed INTERVAL-array and
+transaction-isolation boundaries.
 
 ## Use
 
@@ -44,6 +45,21 @@ var schemas = schemaReader.getAllFull(connection);
 Explicit offline access is available as
 `com.sqlapp.data.db.dialect.hirdb.DialectHolder.defaultDialect`.
 No existing public API or configuration format is changed.
+
+### Transform
+
+HiRDB registers a `MigrationModelExecutor` for non-incremental `TABLE` models.
+The shared model plan and dependency order are reused, while each model publishes
+its rows in a separate DML transaction. A later failure leaves earlier successful
+models published. New output tables and stage tables use HiRDB DDL, which can
+commit independently of row publication.
+
+This initial executor requires an auto-commit connection and outputs in the
+connection user's schema. It rejects views, incremental models, tree steps,
+structural changes, unsupported output types, and existing outputs without a
+matching sqlapp ownership comment. It also rejects output tables with triggers,
+foreign keys, partitions, generated columns or WITHOUT ROLLBACK storage. See
+[Transform scope and verification](REMAINING-WORK.md#confirmed-boundaries-and-remaining-design-work).
 
 ### Common temporary-table and locking APIs
 

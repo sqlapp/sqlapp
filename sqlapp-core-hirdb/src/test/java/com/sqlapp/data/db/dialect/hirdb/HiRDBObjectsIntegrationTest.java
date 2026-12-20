@@ -36,6 +36,78 @@ class HiRDBObjectsIntegrationTest {
 
 	@Test
 	@org.junit.jupiter.api.Tag("hirdb-ordinary")
+	void tableTransformPublishesEachModelAndRollsBackOnlyItsFailedReplacement() throws Exception {
+		try (var f = new Fixture()) {
+			var source = f.table("TRANSFORM_SRC");
+			source.getColumns().add(new Column("CODE").setDataType(DataType.INT));
+			source.getColumns().add(new Column("LABEL").setDataType(DataType.VARCHAR).setLength(12L));
+			f.create(f.sql(source, SqlType.CREATE), f.sql(source, SqlType.DROP));
+			f.execute("INSERT INTO " + f.name("TRANSFORM_SRC") + " VALUES (1,10,'first')");
+			f.connection.commit();
+			var columns = List.of(
+					new com.sqlapp.data.schemas.migration.MigrationModelColumn("ID", DataType.INT, null, null, true),
+					new com.sqlapp.data.schemas.migration.MigrationModelColumn("CODE", DataType.INT, null, null, false),
+					new com.sqlapp.data.schemas.migration.MigrationModelColumn("LABEL", DataType.VARCHAR, 12L, null,
+							false));
+			var model = new com.sqlapp.data.schemas.migration.MigrationModel("SQLAPP_HIRDB_TRANSFORM", f.schema,
+					"SELECT CODE,ID,LABEL FROM " + f.name("TRANSFORM_SRC"),
+					com.sqlapp.data.schemas.migration.MigrationModel.Materialization.TABLE, Map.of(), columns,
+					List.of("ID"));
+			f.cleanup.push("DROP TABLE " + f.name("TRANSFORM"));
+			var executor = new com.sqlapp.data.db.dialect.hirdb.model.HiRDBMigrationModelExecutor(f.dialect);
+			executor.beginRun(f.connection, List.of(model),
+					com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT);
+			executor.materialize(f.connection, model, model.sql());
+			assertEquals(1, f.scalar(
+					"SELECT COUNT(*) FROM " + f.name("TRANSFORM") + " WHERE ID=1 AND CODE=10 AND LABEL='first'"));
+
+			executor.beginRun(f.connection, List.of(model),
+					com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT);
+			f.execute("DELETE FROM " + f.name("TRANSFORM_SRC"));
+			f.execute("INSERT INTO " + f.name("TRANSFORM_SRC") + " VALUES (2,20,'second')");
+			f.connection.commit();
+			executor.materialize(f.connection, model, model.sql());
+			assertEquals(1, f.scalar(
+					"SELECT COUNT(*) FROM " + f.name("TRANSFORM") + " WHERE ID=2 AND CODE=20 AND LABEL='second'"));
+
+			var incompatible = new com.sqlapp.data.schemas.migration.MigrationModel(model.name(), f.schema, model.sql(),
+					com.sqlapp.data.schemas.migration.MigrationModel.Materialization.TABLE, Map.of(),
+					List.of(columns.get(0), columns.get(1), new com.sqlapp.data.schemas.migration.MigrationModelColumn(
+							"LABEL", DataType.CHAR, 12L, null, false)),
+					List.of("ID"));
+			executor.beginRun(f.connection, List.of(incompatible),
+					com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT);
+			assertThrows(IllegalArgumentException.class,
+					() -> executor.materialize(f.connection, incompatible, incompatible.sql()));
+			assertEquals(1, f.scalar(
+					"SELECT COUNT(*) FROM " + f.name("TRANSFORM") + " WHERE ID=2 AND CODE=20 AND LABEL='second'"));
+
+			var later = new com.sqlapp.data.schemas.migration.MigrationModel("SQLAPP_HIRDB_TRANSFORM_LATER", f.schema,
+					model.sql(), com.sqlapp.data.schemas.migration.MigrationModel.Materialization.TABLE, Map.of(),
+					columns, List.of("ID"));
+			f.cleanup.push("DROP TABLE " + f.name("TRANSFORM_LATER"));
+			var firstInRun = new com.sqlapp.data.schemas.migration.MigrationModel(model.name(), f.schema,
+					model.sql() + " WHERE LABEL='bad'",
+					com.sqlapp.data.schemas.migration.MigrationModel.Materialization.TABLE, Map.of(), columns,
+					List.of("ID"));
+			executor.beginRun(f.connection, List.of(firstInRun, later),
+					com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT);
+			f.execute("DELETE FROM " + f.name("TRANSFORM_SRC"));
+			f.execute("INSERT INTO " + f.name("TRANSFORM_SRC") + " VALUES (3,30,'bad')");
+			f.execute("INSERT INTO " + f.name("TRANSFORM_SRC") + " VALUES (3,31,'duplicate')");
+			f.connection.commit();
+			executor.materialize(f.connection, firstInRun, firstInRun.sql());
+			assertThrows(SQLException.class, () -> executor.materialize(f.connection, later, later.sql()));
+			assertEquals(1, f
+					.scalar("SELECT COUNT(*) FROM " + f.name("TRANSFORM") + " WHERE ID=3 AND CODE=30 AND LABEL='bad'"));
+			assertEquals(0, f.scalar("SELECT COUNT(*) FROM " + f.name("TRANSFORM_LATER")));
+			assertEquals(0, f.scalar("SELECT COUNT(*) FROM MASTER.SQL_TABLES WHERE TABLE_SCHEMA='" + f.schema
+					+ "' AND TABLE_NAME LIKE 'SQLAPP_M_%'"));
+		}
+	}
+
+	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void transactionalBulkRejectsActualWithoutRollbackStorageBeforeWriting() throws Exception {
 		try (var f = new Fixture()) {
 			var table = f.table("BATCH_STORAGE");
