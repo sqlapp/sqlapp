@@ -45,7 +45,14 @@ public class ImportException extends SqlappJdbcException {
 		/** The final commit failed; whether the target changed is unknown. */
 		COMMIT_FAILED,
 		/** The target was changed as requested, but cleaning up failed. */
-		CLEANUP_FAILED
+		CLEANUP_FAILED,
+		/** A Java source, getter or source close failed. */
+		SOURCE,
+		/**
+		 * A Java record failed validation during consumption; earlier batches may have
+		 * executed.
+		 */
+		VALIDATION
 	}
 
 	private final Reason reason;

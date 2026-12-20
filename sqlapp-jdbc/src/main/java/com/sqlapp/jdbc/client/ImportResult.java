@@ -98,7 +98,10 @@ public final class ImportResult {
 		return route;
 	}
 
-	/** Number of records in the file. */
+	/**
+	 * File records validated, or Java records consumed (including an invalid
+	 * consumed record on failure).
+	 */
 	public long getReadRows() {
 		return readRows;
 	}

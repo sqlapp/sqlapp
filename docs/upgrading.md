@@ -8,6 +8,15 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## sqlapp-jdbc Java bulk input
+
+The explicit Java bulk API adds `BulkInput` and `BulkInputException`.
+`ImportException.Reason` adds `SOURCE` and `VALIDATION`; update exhaustive
+switches over that enum. Existing file imports keep their two-pass validation
+and fingerprint contract. Java bulk input validates while consuming and may
+require rollback after earlier writes; inspect the result's transaction outcome.
+Ordinary CRUD/batch methods and Schema XML are unchanged.
+
 ## sqlapp-jdbc conditional insertion
 
 `WriteOperation` adds `INSERT_NOT_EXISTS` for the new explicit entity operation.

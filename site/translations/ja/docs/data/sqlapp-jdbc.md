@@ -680,6 +680,49 @@ SQL Serverでは、ルートクエリだけが静的サーバーカーソルを�
 `getResult()` に実行の証跡が入ります。コールバック自身が送出した例外は、所有している
 トランザクションをロールバックした後、そのまま伝播します。
 
+## JavaデータからのBulk投入 {#bulk-input-from-java}
+
+```java
+ImportResult inserted = jdbc.bulkInto(Employee.class).from(employees).insert();
+ImportResult merged = jdbc.bulkInto(Employee.class).from(employeeStream)
+        .columns("code", "name").matchKey("code").merge();
+```
+
+この明示的なBulk APIは登録済みエンティティのIterableまたは逐次Streamを受け付けます。
+経路選択、ネイティブProvider、ステージング、列・キー規則、トランザクション処理は
+File Importと共通です。`insert()`・`update()`・`merge()`は集計結果を返し、生成値や
+入力ごとの結果は返さず、入力エンティティも変更しません。通常のバッチCRUDとは別です。
+既定列はマッピング済みの書き込み可能な非生成列です。`columns(...)`で列を省略すると、
+挿入ではDB既定値を使い、更新では既存値を維持します。`keepIdentity()`、`matchKey(...)`、
+`updateColumns(...)`、`staging(...)`、`stagingTable(...)`はファイルAPIと同じ規則です。
+identity照合キーにも明示値が必要です。値がなければmerge・updateには完全な自然一意キーを選びます。
+
+失敗を含め、ビルダーと入力は1回だけ消費し、再読、検証のみの走査、自動再試行はしません。
+各行を消費時に検証します。ファイルImportと異なり、先行書き込み後に検証・入力が失敗する
+場合があります。所有するトランザクションはロールバックします。借用の場合は結果が保留と
+なり、呼出元がロールバックします。コミットやロールバックの失敗では結果が不明となる場合が
+あるため、復旧前に`ImportException.getResult()`を確認してください。
+`BulkInputException.getErrors()`はセル値なしで検証コードと1始まりのJavaレコード番号を
+保持します。入力失敗と検証失敗は`ImportException.Reason.SOURCE`と
+`ImportException.Reason.VALIDATION`で区別します。
+
+終端操作でStreamの所有権を引き受け、設定不正も含め成功・失敗のどちらも閉じます。
+放棄されたビルダーは入力を所有しません。Iterable本体は借用し、取得したAutoCloseable
+Iteratorは閉じます。AutoCloseable Iterableも所有する場合は`closeSource()`を使います。
+自身がIteratorでもあるオブジェクトはIterator所有権に基づき1回だけ閉じます。
+ステージング適用や対象の最終コミット前に、入力全体を消費・クローズします。
+クローズ失敗をコミット成功として扱いません。借用接続はauto-commit無効が必要で、
+このAPIはコミットや設定変更を行いません。
+
+JavaのバイナリフィールドはBase64テキストではなくバイト配列を使います。日時には対応する
+java.timeまたはJDBCの日時型（または厳格なISOテキスト）を使えます。任意のjava.util.Dateと
+Schemaの配列列は初回は未対応です。数値の精度・スケール、必須値は共通規則で検証します。
+Schema Rowは毎回新規作成し、呼出元のバイトバッファを実行用に保持する前にコピーします。
+全レコードの収集や入力ごとの結果リストは作りません。Executorバッファは経路に依存します。
+重複追跡は異なる検証キー数に比例します。任意の`maxTrackedKeys(...)`はバイト数ではなく
+キー数を制限し、過去キーを追い出さず超過を拒否します。H2・HSQLDBとH2テストProviderによる
+ステージング実行は検証済みです。このJava APIの外部製品のBulk転送は未検証です。
+
 ## ファイルの取り込み {#importing-files}
 
 `importFile` は、CSVまたはTSVファイルを登録済みの型の表に取り込みます。

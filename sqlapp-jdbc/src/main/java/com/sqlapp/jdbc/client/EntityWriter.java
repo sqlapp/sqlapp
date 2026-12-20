@@ -200,9 +200,10 @@ final class EntityWriter {
 					+ " is always inserted; leave it null to start at 0");
 		}
 		if (operation != WriteOperation.INSERT && operation != WriteOperation.INSERT_NOT_EXISTS
-				&& (!options.getUseDatabaseDefault().isEmpty()
-				|| !options.getDefaultWhenNull().isEmpty() || options.isPreserveGeneratedValues())) {
-			throw invalid("useDatabaseDefault, defaultWhenNull and preserveGeneratedValues apply to insert operations only");
+				&& (!options.getUseDatabaseDefault().isEmpty() || !options.getDefaultWhenNull().isEmpty()
+						|| options.isPreserveGeneratedValues())) {
+			throw invalid(
+					"useDatabaseDefault, defaultWhenNull and preserveGeneratedValues apply to insert operations only");
 		}
 		if (operation != WriteOperation.MERGE && operation != WriteOperation.INSERT_NOT_EXISTS
 				&& !options.getMatchKey().isEmpty()) {
@@ -393,7 +394,8 @@ final class EntityWriter {
 			run.matchKey = insertMatch.stream().map(p -> p.column().getName()).toList();
 			run.diagnostics.add("INSERT SELECT WHERE NOT EXISTS on " + run.matchKey
 					+ "; 0 means skipped, unknown counts stay unknown; generated values are not returned");
-			run.diagnostics.add("Concurrent inserts can raise a unique violation; the client does not retry or ignore conflicts");
+			run.diagnostics.add(
+					"Concurrent inserts can raise a unique violation; the client does not retry or ignore conflicts");
 			return insertMatch;
 		case UPDATE:
 		case DELETE:
@@ -592,7 +594,8 @@ final class EntityWriter {
 			}
 			if (run.operation == WriteOperation.INSERT_NOT_EXISTS) {
 				if (!written.containsAll(keyProperties)) {
-					throw invalid("insertNotExists must insert every match-key property explicitly; do not omit keys with defaults");
+					throw invalid(
+							"insertNotExists must insert every match-key property explicitly; do not omit keys with defaults");
 				}
 				return new Shape(written, List.of(), List.of());
 			}

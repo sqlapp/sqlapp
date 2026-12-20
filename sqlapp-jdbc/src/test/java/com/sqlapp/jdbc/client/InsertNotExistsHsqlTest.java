@@ -3,5 +3,7 @@ package com.sqlapp.jdbc.client;
 
 class InsertNotExistsHsqlTest extends InsertNotExistsH2Test {
 	@Override
-	TestDatabase open() throws Exception { return TestDatabase.hsql(); }
+	TestDatabase open() throws Exception {
+		return TestDatabase.hsql();
+	}
 }

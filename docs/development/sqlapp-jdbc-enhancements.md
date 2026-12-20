@@ -3,7 +3,8 @@
 [Development index](README.md) · [sqlapp-jdbc specification](sqlapp-jdbc-spec.md) · [File import](sqlapp-jdbc-file-import.md)
 
 Status: CSV_V1 registered-table Export and paired strict Base64 Import are
-implemented (2026-12-20), with focused H2 verification. Other follow-up features
+implemented (2026-12-20), along with single-pass Java bulk input verified on
+H2/HSQLDB. Other follow-up features
 remain unimplemented or deferred as stated below. An opt-in embedded Import
 measurement task is available for the stage 1 verification checkpoint below.
 
@@ -72,7 +73,7 @@ outcomes. These are local observations, not a throughput or memory guarantee.
 MySQL `LOAD DATA LOCAL INFILE` remains unverified at this checkpoint; no external
 database target or credentials have been authorized. Embedded H2 evidence cannot
 establish vendor-specific direct-load behavior. Registered-Schema checking,
-Java bulk input, Excel and staged SQL/preview remain unimplemented. CSV Export
+Excel and staged SQL/preview remain unimplemented. Java bulk input and CSV Export
 has since been implemented below; its vendor round trips remain unverified.
 
 ## Registered Schema versus live database
@@ -314,6 +315,65 @@ preservation needs separately authorized database evidence. No such evidence is
 claimed by this specification.
 
 ## Bulk input from Java data
+
+Status: implemented (2026-12-20); H2/HSQLDB and an H2 staging test provider verified.
+External vendor bulk transports for this Java API remain unverified.
+
+The entry point is `jdbc.bulkInto(Employee.class).from(source)`, returning an
+execution-local `BulkInput<Employee>` builder. It accepts an `Iterable` or a
+sequential `Stream` of registered entities. Terminals are `insert()`, `update()`
+and `merge()`, returning the shared `ImportResult` with route, columns, keys,
+consumed row count, aggregate affected count, staging details and transaction
+outcome. Failures retain that result in `ImportException`; source and late
+validation failures have distinct reasons. No input entities are mutated, no
+generated keys or per-input results are retained, and defaults are not written
+back to Java objects. Ordinary batch CRUD keeps its current behavior.
+
+Every builder permits one terminal call only, including a failed call. Even a
+replayable Iterable is traversed once, with one iterator. There is no preview,
+two-pass validation, automatic retry or content fingerprint. Validation happens
+as each input is consumed and may fail after earlier JDBC batches have executed.
+Owned target transactions then roll back; borrowed transactions stay pending and
+the caller must roll back the entire operation. Unknown commit/rollback outcomes
+remain unknown and must not be retried automatically.
+
+Stream ownership transfers at terminal entry, including configuration or route
+failures; it is closed exactly once. Parallel streams are refused. Before a
+terminal call, an abandoned builder does not own the source. Iterable objects
+are borrowed by default; an acquired AutoCloseable iterator is closed exactly
+once. Optional `closeSource()` transfers ownership of an AutoCloseable Iterable
+as well. Close both without closing the same object twice. Input close failures
+prevent the final target commit; secondary close failures remain suppressed.
+The complete source must be consumed and closed before applying staged rows or
+committing direct target writes. Source failures during staging must not apply
+partial staged data. Never change or commit a caller-owned transaction.
+
+Default columns are mapped writable non-generated columns in Schema order.
+Optional `columns(...)`, `keepIdentity()`, `matchKey(...)`, `updateColumns(...)`,
+`staging(...)` and `stagingTable(...)` follow File Import's column/key and route
+rules, including omitted-column defaults, primary-key preservation and unique-key
+safety. Java binary values are byte arrays, not Base64 text; Java scalar values
+are validated against the same declared precision/scale and nullability rules.
+No text normalization is implicit. Required omitted columns are configuration
+errors before iteration. Match keys are non-NULL. Duplicate checking uses the
+same Java numeric/binary key equality as file validation; database collation
+checking is additionally reported when the staged route provides it.
+
+Do not collect all records or reuse a mutable Schema Row between records.
+Buffering consists of one converted row plus executor buffers; driver/native
+buffers are not certified by this facade. Duplicate-key tracking is proportional
+to distinct checked keys and is not constant memory. Optional
+`maxTrackedKeys(...)` makes that set bounded and fails explicitly when exceeded;
+no key eviction is allowed. Native providers may create temporary transport
+files, but the Java source is not converted into a File Import or reread.
+File Import retains its validation-before-write and fingerprint guarantees.
+
+Acceptance includes late input/getter/conversion failures after a flushed batch,
+source/iterator close failures, no replay, empty sources, duplicate keys and key
+limits, direct and staged rollback, borrowed transactions, commit uncertainty,
+and agreement of file/Java columns, keys, defaults and route safety. Start with
+unit and embedded database tests; real vendor bulk transport remains separate
+authorized evidence.
 
 Offer an explicit bulk entry point separate from `batchInsert()` and
 `batchMerge()`. Reuse route selection, staged execution and `TransactionOutcome`

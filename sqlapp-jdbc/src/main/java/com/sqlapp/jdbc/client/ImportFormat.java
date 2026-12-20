@@ -31,7 +31,9 @@ public enum ImportFormat {
 	 * {@code \r} and {@code \\} in a field are escapes, as in files written by
 	 * sqlapp.
 	 */
-	TSV('\t', false);
+	TSV('\t', false),
+	/** Streaming Office Open XML workbook (.xlsx); legacy .xls is not supported. */
+	XLSX('\0', false);
 
 	private final char delimiter;
 	private final boolean quoted;

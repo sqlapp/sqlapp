@@ -41,7 +41,8 @@ class FileExportH2Test {
 			OffsetDateTime zoned, OffsetTime clock, LocalTime at) {
 	}
 
-	public record Odd(Integer value) { }
+	public record Odd(Integer value) {
+	}
 
 	@BeforeEach
 	void setUp() throws Exception {
@@ -177,8 +178,8 @@ class FileExportH2Test {
 		final Table table = new Table("t/*if false*/");
 		table.getColumns().add(new Column("v/*end*/").setDataType(DataType.INT));
 		catalog.getSchemas().get(0).getTables().add(table);
-		for (final var ddl : jdbc.dialect().createSqlFactoryRegistry()
-				.createSql(table, com.sqlapp.data.db.sql.SqlType.CREATE)) {
+		for (final var ddl : jdbc.dialect().createSqlFactoryRegistry().createSql(table,
+				com.sqlapp.data.db.sql.SqlType.CREATE)) {
 			database.execute(ddl.getSqlText());
 		}
 		database.execute("INSERT INTO \"t/*if false*/\" (\"v/*end*/\") VALUES (7)");

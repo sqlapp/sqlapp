@@ -30,7 +30,7 @@ import com.sqlapp.data.schemas.Table;
  * The validated file as rows of a table. Every iteration reads the file again
  * and fails at the end when its content is not the validated one.
  */
-final class ImportRows {
+final class ImportRows implements RowInput {
 
 	/** Stops an executor; it is also kept in {@link ImportRows#failure()}. */
 	static final class ReadException extends RuntimeException {
@@ -70,7 +70,7 @@ final class ImportRows {
 	}
 
 	/** The projected target table whose rows are read from the file. */
-	Table table() {
+	public Table table() {
 		final Table table = columns.projection();
 		table.setRowIteratorHandler(rows -> new FileIterator(table));
 		return table;
@@ -80,8 +80,13 @@ final class ImportRows {
 	 * The failure of reading, or null. An executor may wrap the exception of an
 	 * iterator, so it is kept here.
 	 */
-	ReadException failure() {
+	public ReadException failure() {
 		return failure;
+	}
+
+	@Override
+	public ImportException.Reason failureReason() {
+		return failure != null && failure.changed() ? ImportException.Reason.FILE_CHANGED : ImportException.Reason.FILE;
 	}
 
 	/**

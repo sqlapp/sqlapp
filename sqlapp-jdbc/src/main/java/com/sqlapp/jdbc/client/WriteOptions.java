@@ -30,8 +30,8 @@ import java.util.Set;
  * Optional settings of one object write. The defaults need no configuration:
  * database-generated values, every mapped column, zero or unknown affected
  * counts reported rather than raised, and the primary key as match key for
- * merge and insertNotExists.
- * Instances are immutable; every method returns a copy.
+ * merge and insertNotExists. Instances are immutable; every method returns a
+ * copy.
  */
 public final class WriteOptions {
 
@@ -120,8 +120,9 @@ public final class WriteOptions {
 	}
 
 	/**
-	 * Match key for merge or insertNotExists, as property names. It must map exactly the columns of the
-	 * primary key or of one unique constraint of the Schema table.
+	 * Match key for merge or insertNotExists, as property names. It must map
+	 * exactly the columns of the primary key or of one unique constraint of the
+	 * Schema table.
 	 */
 	public WriteOptions matchKey(final String... properties) {
 		Objects.requireNonNull(properties, "properties");
@@ -171,7 +172,10 @@ public final class WriteOptions {
 		return identityInsertInitiallyOff;
 	}
 
-	/** Match-key properties for merge or insertNotExists; empty means the primary key. */
+	/**
+	 * Match-key properties for merge or insertNotExists; empty means the primary
+	 * key.
+	 */
 	public List<String> getMatchKey() {
 		return matchKey;
 	}

@@ -23,7 +23,7 @@ package com.sqlapp.jdbc.client;
  * One problem in an imported file. {@link #toString()} leaves out the value,
  * because it can be personal data.
  *
- * @param line   physical line where the record starts, from 1
+ * @param line   physical file line or Java input record number, from 1
  * @param header column name in the file, or null
  * @param column column of the target table, or null
  * @param code   kind of problem

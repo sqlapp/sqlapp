@@ -761,6 +761,55 @@ connection or Spring transaction stays `PENDING`. A failure raises
 exception thrown by the callback itself propagates unchanged after the owned
 transaction is rolled back.
 
+## Bulk input from Java
+
+```java
+ImportResult inserted = jdbc.bulkInto(Employee.class).from(employees).insert();
+ImportResult merged = jdbc.bulkInto(Employee.class).from(employeeStream)
+        .columns("code", "name").matchKey("code").merge();
+```
+
+This explicit bulk API accepts an Iterable or sequential Stream of registered
+entities. It shares File Import's route selection, native providers, staging,
+column/key rules and transaction handling. `insert()`, `update()` and `merge()`
+return aggregate results; no generated values or per-input results are returned,
+and input entities are not modified. Ordinary batch CRUD remains separate.
+Default columns are mapped writable non-generated columns. Select `columns(...)`
+to omit values and use database defaults on insert, or retain existing values on
+update. `keepIdentity()`, `matchKey(...)`, `updateColumns(...)`, `staging(...)` and
+`stagingTable(...)` follow the file API's rules. Identity match keys still need
+explicit values; otherwise select a complete natural unique key for merge/update.
+
+Each builder and source is consumed once, even on failure; there is no replay,
+validation-only pass or automatic retry. Every row is validated while consumed.
+Unlike file import, a late validation/source failure can follow earlier writes:
+an owned transaction is rolled back; for a borrowed transaction the result stays
+pending and the caller must roll back. Failed commit or rollback can leave an
+unknown outcome. Inspect `ImportException.getResult()` before recovery.
+`BulkInputException.getErrors()` retains validation codes and one-based Java
+record numbers without cell values. Source failures and validation failures are
+distinguished by `ImportException.Reason.SOURCE` and `ImportException.Reason.VALIDATION`.
+
+A terminal call takes Stream ownership and closes it on success or failure,
+including invalid configuration; abandoned builders do not own their source.
+Iterable objects are borrowed, while acquired AutoCloseable iterators are closed.
+Use `closeSource()` to own an AutoCloseable Iterable as well. An object that is
+also its own iterator is closed once under iterator ownership. Input is fully
+consumed and closed before staged apply or the final target commit; close
+failures cause failure rather than a successful commit. Borrowed connections
+require auto-commit disabled and are never committed or changed by this API.
+
+Java binary fields use byte arrays, not Base64 text. Temporal fields accept the
+corresponding java.time or JDBC date/time types (or strict ISO text); arbitrary
+java.util.Date and array-valued Schema columns are initially unsupported. Numeric
+precision/scale and required values use the shared validation rules. Each Schema
+Row is fresh; caller byte buffers are copied before buffering them for execution.
+No all-record collection or per-input result list is built. Executor buffers are
+route-dependent. Duplicate tracking grows with distinct checked keys; optional
+`maxTrackedKeys(...)` caps key count, not bytes, and rejects overflow without
+evicting earlier keys. H2/HSQLDB and staged execution with an H2 test provider are
+verified; external vendor bulk transports for this Java API are unverified.
+
 ## Importing files
 
 `importFile` loads a CSV or TSV file into the table of a registered type:

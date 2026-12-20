@@ -35,15 +35,15 @@ import com.sqlapp.data.schemas.Table;
 import com.sqlapp.data.schemas.UniqueConstraint;
 import com.sqlapp.jdbc.client.EntityBinding.PropertyBinding;
 
-/** The columns of one file for one operation, resolved from its header. */
+/** Shared column and key semantics, resolved from an adapter's column names. */
 final class ImportColumns {
 
-	/** A field of the file; a null column is ignored. */
+	/** An input field; a null column is ignored. */
 	record Field(String header, Column column, ImportValues values, boolean required) {
 	}
 
 	private final EntityBinding binding;
-	private final FileImport settings;
+	private final InputSettings settings;
 	private final ImportOperation operation;
 	private final Table table;
 	/** Column names by which rows are matched; empty for an insert. */
@@ -60,7 +60,7 @@ final class ImportColumns {
 	private Table projection;
 
 	/** Resolves the settings; the header follows with {@link #header}. */
-	ImportColumns(final EntityBinding binding, final FileImport settings, final ImportOperation operation) {
+	ImportColumns(final EntityBinding binding, final InputSettings settings, final ImportOperation operation) {
 		this.binding = binding;
 		this.settings = settings;
 		this.operation = operation;

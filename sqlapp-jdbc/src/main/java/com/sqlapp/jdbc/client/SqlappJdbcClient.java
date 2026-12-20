@@ -215,6 +215,11 @@ public final class SqlappJdbcClient {
 		return new FileExport(this, binding(type));
 	}
 
+	/** Starts an explicit, single-pass bulk input of registered Java entities. */
+	public <T> BulkInput<T> bulkInto(final Class<T> type) {
+		return new BulkInput<>(this, binding(type));
+	}
+
 	/**
 	 * Starts a statement from a SQL resource, resolved on the client's class loader
 	 * relative to its resource root. The path is used exactly; no extension or
@@ -624,8 +629,8 @@ public final class SqlappJdbcClient {
 	/**
 	 * Inserts only when the primary key or WriteOptions.matchKey is absent, using
 	 * one INSERT SELECT WHERE NOT EXISTS. Existing rows are unchanged. Concurrent
-	 * insert conflicts are reported, never ignored or retried. Generated values
-	 * are not returned or written back; versioned entities are not supported.
+	 * insert conflicts are reported, never ignored or retried. Generated values are
+	 * not returned or written back; versioned entities are not supported.
 	 */
 	public <T> WriteResult<T> insertNotExists(final T entity) {
 		return insertNotExists(entity, WriteOptions.defaults());

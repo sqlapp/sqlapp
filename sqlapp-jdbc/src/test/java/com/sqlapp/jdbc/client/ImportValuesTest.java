@@ -119,8 +119,7 @@ class ImportValuesTest {
 		final Column column = new Column("a").setDataType(DataType.TIME).setScale(9);
 		table.getColumns().add(column);
 		final var values = new ImportValues(column, null, false);
-		final var validation = assertThrows(ImportValues.InvalidException.class,
-				() -> values.validate("03:04:05.123"));
+		final var validation = assertThrows(ImportValues.InvalidException.class, () -> values.validate("03:04:05.123"));
 		final var insertion = assertThrows(ImportValues.InvalidException.class,
 				() -> values.put(table.newRow(), "03:04:05.123"));
 		assertEquals(ImportError.Code.OUT_OF_RANGE, validation.code());

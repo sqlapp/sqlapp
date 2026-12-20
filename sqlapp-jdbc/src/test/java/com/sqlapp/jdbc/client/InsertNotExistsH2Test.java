@@ -19,7 +19,9 @@ class InsertNotExistsH2Test {
 	SqlappJdbcClient jdbc;
 	Catalog catalog;
 
-	TestDatabase open() throws Exception { return TestDatabase.h2(); }
+	TestDatabase open() throws Exception {
+		return TestDatabase.h2();
+	}
 
 	@BeforeEach
 	void setUp() throws Exception {
@@ -48,13 +50,15 @@ class InsertNotExistsH2Test {
 		assertEquals(TransactionOutcome.COMMITTED, skipped.getTransactionOutcome());
 		assertEquals(2, database.preparedSql.size());
 		assertTrue(database.preparedSql.stream().allMatch(sql -> sql.contains("NOT EXISTS")));
-		assertEquals("original", jdbc.find(OrderLine.class, java.util.Map.of("orderId", 1, "lineNo", 2)).orElseThrow().item());
+		assertEquals("original",
+				jdbc.find(OrderLine.class, java.util.Map.of("orderId", 1, "lineNo", 2)).orElseThrow().item());
 	}
 
 	@Test
 	void batchKeepsPerInputCountsForDuplicateKeys() {
-		final var result = jdbc.batchInsertNotExists(List.of(new OrderLine(1, 1, "a", 1),
-				new OrderLine(1, 1, "b", 2), new OrderLine(1, 2, "c", 3)), WriteOptions.defaults().batchSize(2));
+		final var result = jdbc.batchInsertNotExists(
+				List.of(new OrderLine(1, 1, "a", 1), new OrderLine(1, 1, "b", 2), new OrderLine(1, 2, "c", 3)),
+				WriteOptions.defaults().batchSize(2));
 		assertEquals(List.of(OptionalLong.of(1), OptionalLong.of(0), OptionalLong.of(1)),
 				result.getEntries().stream().map(e -> e.affectedCount()).toList());
 		assertEquals(2, result.getStatementExecutions());
@@ -82,8 +86,8 @@ class InsertNotExistsH2Test {
 	@Test
 	void invalidKeysAndOmittedKeysAreRejectedBeforeWriting() {
 		assertThrows(WriteException.class, () -> jdbc.insertNotExists(new Employee(null, "A", null, null, null)));
-		assertThrows(WriteException.class, () -> jdbc.insertNotExists(new OrderLine(1, 1, "x", 1),
-				WriteOptions.defaults().matchKey("item")));
+		assertThrows(WriteException.class,
+				() -> jdbc.insertNotExists(new OrderLine(1, 1, "x", 1), WriteOptions.defaults().matchKey("item")));
 		assertThrows(WriteException.class, () -> jdbc.insertNotExists(new OrderLine(1, 1, "x", 1),
 				WriteOptions.defaults().useDatabaseDefault("orderId")));
 		assertTrue(database.preparedSql.isEmpty());
@@ -106,7 +110,8 @@ class InsertNotExistsH2Test {
 	void dynamicDefaultsAndExplicitIdentityStillUseInsertSemantics() {
 		final var options = WriteOptions.defaults().matchKey("code").preserveGeneratedValues().defaultWhenNull("note");
 		final var result = jdbc.batchInsertNotExists(List.of(new Employee(100L, "A", "a", null, null),
-				new Employee(101L, "B", "b", null, "explicit"), new Employee(102L, "A", "skipped", null, null)), options);
+				new Employee(101L, "B", "b", null, "explicit"), new Employee(102L, "A", "skipped", null, null)),
+				options);
 		assertEquals(2, result.getKnownAffectedCount());
 		final var stored = jdbc.sql("SELECT * FROM \"employee\" ORDER BY \"id\"").query(Employee.class).list();
 		assertEquals(List.of(100L, 101L), stored.stream().map(Employee::getId).toList());
@@ -115,8 +120,9 @@ class InsertNotExistsH2Test {
 
 	@Test
 	void expectOneRollsBackEarlierInsertWhenLaterInputIsSkipped() {
-		final var result = assertThrows(WriteException.class, () -> jdbc.batchInsertNotExists(
-				List.of(new OrderLine(1, 1, "a", 1), new OrderLine(1, 1, "b", 2)), WriteOptions.defaults().expectOne()));
+		final var result = assertThrows(WriteException.class,
+				() -> jdbc.batchInsertNotExists(List.of(new OrderLine(1, 1, "a", 1), new OrderLine(1, 1, "b", 2)),
+						WriteOptions.defaults().expectOne()));
 		assertEquals(TransactionOutcome.ROLLED_BACK, result.getResult().getTransactionOutcome());
 		assertEquals(0, jdbc.sql("SELECT * FROM \"order_line\"").query(OrderLine.class).count());
 	}
@@ -124,8 +130,9 @@ class InsertNotExistsH2Test {
 	@Test
 	void unrelatedUniqueConflictIsNotIgnoredAndRollsBack() {
 		jdbc.insert(new Employee(null, "A", "existing", null, null));
-		final var result = assertThrows(WriteException.class, () -> jdbc.insertNotExists(
-				new Employee(999L, "A", "new", null, null), WriteOptions.defaults().preserveGeneratedValues()));
+		final var result = assertThrows(WriteException.class,
+				() -> jdbc.insertNotExists(new Employee(999L, "A", "new", null, null),
+						WriteOptions.defaults().preserveGeneratedValues()));
 		assertEquals(WriteException.Reason.EXECUTION_FAILED, result.getReason());
 		assertEquals(TransactionOutcome.ROLLED_BACK, result.getResult().getTransactionOutcome());
 		assertEquals(1, jdbc.sql("SELECT * FROM \"employee\"").query(Employee.class).count());

@@ -75,22 +75,22 @@ final class ImportValues {
 			"t", true, "f", false, "yes", true, "no", false, "y", true, "n", false);
 
 	private final Column column;
-	private final FileImport.ColumnRule rule;
+	private final InputSettings.ColumnRule rule;
 	private final DateTimeFormatter dateFormat;
 	private final DecimalFormat numberFormat;
 	private final boolean emptyStringIsNull;
 	/** Fraction digits that the column can have, or null when unknown. */
 	private final Integer fractionDigits;
 
-	ImportValues(final Column column, final FileImport.ColumnRule rule, final Dialect dialect) {
+	ImportValues(final Column column, final InputSettings.ColumnRule rule, final Dialect dialect) {
 		this(column, rule, dialect.getDefaultExpressionSupport().emptyStringIsNull(), fractionDigits(column, dialect));
 	}
 
-	ImportValues(final Column column, final FileImport.ColumnRule rule, final boolean emptyStringIsNull) {
+	ImportValues(final Column column, final InputSettings.ColumnRule rule, final boolean emptyStringIsNull) {
 		this(column, rule, emptyStringIsNull, column.getScale());
 	}
 
-	private ImportValues(final Column column, final FileImport.ColumnRule rule, final boolean emptyStringIsNull,
+	private ImportValues(final Column column, final InputSettings.ColumnRule rule, final boolean emptyStringIsNull,
 			final Integer fractionDigits) {
 		this.fractionDigits = fractionDigits;
 		this.column = column;
@@ -133,6 +133,9 @@ final class ImportValues {
 
 	/** Applies the requested normalization. */
 	Object normalize(final Object value) {
+		if (value instanceof ExcelReader.Cell cell) {
+			return normalize(cell.value(column.getDataType()));
+		}
 		if (!(value instanceof String text) || rule == null) {
 			return value;
 		}
@@ -170,6 +173,50 @@ final class ImportValues {
 	}
 
 	/** Converts a normalized value and sets it in the row. */
+	void putJava(final Row row, Object value) throws InvalidException {
+		final DataType type = column.getDataType();
+					
+		if (value != null && type != null) {
+			if (type.isBinary()) {
+				if (!(value instanceof byte[] bytes)) throw 
+					nvalid();
+				if (column.getLength() != null && column.getLength() > 0 && bytes.length > column.getLength()) throw outOfRange();
+				value = bytes.clone();
+			} else if (type.isNumeric() && !type.isBoolean() && value instanceof Number number) {
+				
+							ry {
+					value = number(number instanceof BigDecima
+					 decimal ? decim
+				l : new BigDecimal(number.toString()), type);
+				} catch (final NumberFormatException e) { throw invalid(); }
+			} else 
+					f (type.isDateTime() && !(value instanceof String)) {
+				if (value instanceof java.sq
+					.Timestamp timestamp) value = timestamp.toLocalDateTime();
+				else if (value
+					instanceof java.sql.Time time) value = time.toLocalTime();
+				else if (value inst
+					nceof java.sql.Date date) value = date.toLocalDate();
+				if (!(value instanceof TemporalAccessor temporal)) throw invalid();
+				final Class<?> target = type.getDefaultClass();
+				if (target == java.sql.Date.class && !(value instanceof LocalDate)
+						|| target == java.sql.Time.class && !(value instanceof LocalTime)
+						|| target == OffsetTime.class && !(value instanceof OffsetTime)
+						|| target == OffsetDateTime.class && !(value instanceof OffsetDateTime)
+						|| (target
+					== java.sql.Timestamp.class || target == java.util.Date.class)
+								&& !(value instanceof LocalDateTime)) throw invalid();
+				checkFraction(temporal);
+			} else if (type.isBoolean() && !(value instanceof Boolean) && !(value instanceof String)) {
+				throw invalid();
+			} else if (type.isCharacter() && !(value instanceof String)) {
+				throw invalid();
+			}
+		}
+		put(row, value);
+	}
+
+	/** Converts a normalized file value and sets it in the row. */
 	void put(final Row row, final Object value) throws InvalidException {
 		if (value == null) {
 			row.put(column.getName(), null);
@@ -198,8 +245,9 @@ final class ImportValues {
 	}
 
 	private void validateStored(final Object converted, final Object stored) throws InvalidException {
-		if (stored == null) {
-			throw invalid();
+		if (stored == n
+				ll) {
+			thralid();
 		}
 		if ((converted instanceof LocalDateTime || converted instanceof LocalTime) && !converted
 				.equals(Converters.getDefault().convertObject(stored, converted.getClass()))) {
@@ -263,6 +311,10 @@ final class ImportValues {
 			}
 			value = new BigDecimal(text);
 		}
+		return number(value, type);
+	}
+
+	private Object number(final BigDecimal value, final DataType type) throws InvalidException {
 		final Class<?> javaType = type.getDefaultClass();
 		if (javaType == Double.class || javaType == Float.class) {
 			final double number = value.doubleValue();

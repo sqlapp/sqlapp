@@ -157,13 +157,14 @@ public final class FileExport {
 		final List<ExportResult.Eligibility> eligibility = eligibility(path, names, keys);
 		final StreamingProfile[] profile = new StreamingProfile[1];
 		final List<ExportValues> codecs = columns.stream().map(ExportValues::new).toList();
-		final var query = new SqlStatement(client, SqlSource.literal(statements.get(0).getSqlText())).query((rs, row) -> {
-			final String[] values = new String[columns.size()];
-			for (int i = 0; i < values.length; i++) {
-				values[i] = codecs.get(i).read(rs, i + 1, (long) row + 1);
-			}
-			return values;
-		});
+		final var query = new SqlStatement(client, SqlSource.literal(statements.get(0).getSqlText()))
+				.query((rs, row) -> {
+					final String[] values = new String[columns.size()];
+					for (int i = 0; i < values.length; i++) {
+						values[i] = codecs.get(i).read(rs, i + 1, (long) row + 1);
+					}
+					return values;
+				});
 		boolean created = false;
 		long rows = 0;
 		try {

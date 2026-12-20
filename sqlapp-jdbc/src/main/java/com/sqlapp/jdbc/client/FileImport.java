@@ -54,29 +54,13 @@ import java.util.Set;
  * An instance is not thread-safe.
  * </p>
  */
-public final class FileImport {
+public final class FileImport extends InputSettings {
 
 	/** Default for {@link #maxErrors}. */
 	public static final int DEFAULT_MAX_ERRORS = 100;
 
 	/** Default for {@link #stagingCommitRows}. */
 	public static final int DEFAULT_STAGING_COMMIT_ROWS = 10_000;
-
-	/** The removed characters of one column; false leaves that side unchanged. */
-	record Trim(boolean left, boolean right) {
-	}
-
-	/** Normalization of one column. */
-	static final class ColumnRule {
-		Trim trim;
-		String trimCharacters = " ";
-		boolean emptyToNull;
-		boolean blankToNull;
-		final Set<String> nullValues = new LinkedHashSet<>();
-		final Map<String, String> replacements = new LinkedHashMap<>();
-		String dateFormat;
-		String numberFormat;
-	}
 
 	private final SqlappJdbcClient client;
 	private final Path path;
@@ -87,6 +71,11 @@ public final class FileImport {
 	private final List<String> updateColumns = new ArrayList<>();
 	private Charset charset = StandardCharsets.UTF_8;
 	private ImportFormat format;
+	private String sheetName;
+	private int sheetIndex;
+	private int headerRow = 1;
+	private boolean rejectFormulas;
+	private boolean excelOptions;
 	private Class<?> type;
 	private boolean keepIdentity;
 	private int maxErrors = DEFAULT_MAX_ERRORS;
@@ -125,6 +114,65 @@ public final class FileImport {
 	}
 
 	// ---- columns ---------------------------------------------------------------
+
+	/** Selects an XLSX sheet by exact name. By default the first sheet is used. */
+	public FileImport sheet(final String name) {
+		sheetName = requireName(name, "sheet");
+		excelOptions = true;
+		return this;
+	}
+
+	/**
+	 * Selects an XLSX sheet by zero-based workbook position, including hidden
+	 * sheets.
+	 */
+	public FileImport sheet(final int index) {
+		if (index < 0)
+			throw new IllegalArgumentException("sheet index must be non-negative");
+		sheetIndex = index;
+		sheetName = null;
+		excelOptions = true;
+		return this;
+	}
+
+	/** Selects the one-based XLSX header row; preceding rows are skipped. */
+	public FileImport headerRow(final int row) {
+		if (row < 1 || row > 1_048_576)
+			throw new IllegalArgumentException("headerRow must be 1..1048576");
+		headerRow = row;
+		excelOptions = true;
+		return this;
+	}
+
+	/**
+	 * Refuses formula cells instead of using their saved results. No formulas are
+	 * executed.
+	 */
+	public FileImport rejectFormulas() {
+		rejectFormulas = true;
+		excelOptions = true;
+		return this;
+	}
+
+	String sheetName() {
+		return sheetName;
+	}
+
+	int sheetIndex() {
+		return sheetIndex;
+	}
+
+	int headerRow() {
+		return headerRow;
+	}
+
+	boolean isRejectFormulas() {
+		return rejectFormulas;
+	}
+
+	boolean hasExcelOptions() {
+		return excelOptions;
+	}
 
 	/** Uses a header name of the file for a column. */
 	public FileImport mapColumn(final String header, final String column) {

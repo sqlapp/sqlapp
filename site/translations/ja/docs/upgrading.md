@@ -5,6 +5,14 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## sqlapp-jdbcのJava Bulk入力 {#sqlapp-jdbc-java-bulk-input}
+
+明示的なJava Bulk APIとして`BulkInput`と`BulkInputException`を追加します。
+`ImportException.Reason`に`SOURCE`と`VALIDATION`を追加するため、このenumの網羅的な
+switchを更新してください。既存のファイルImportの2パス検証と内容指紋の契約は維持します。
+Java Bulk入力は消費中に検証し、先行書き込み後にロールバックが必要になる場合があるため、
+結果のトランザクション状態を確認してください。通常のCRUD・バッチメソッドとSchema XMLは変更しません。
+
 ## sqlapp-jdbcの条件付き挿入 {#sqlapp-jdbc-conditional-insertion}
 
 新しい明示的なエンティティ操作用に、`WriteOperation`へ`INSERT_NOT_EXISTS`を追加します。
