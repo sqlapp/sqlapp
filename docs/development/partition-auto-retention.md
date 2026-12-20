@@ -2,7 +2,8 @@
 
 Status: Phase 1 (common foundation + ClickHouse `DROP_PARTITION`) and Phase 2
 (ClickHouse `MOVE`) implemented and verified on ClickHouse 24.8.14.39 and
-25.8.33.6 (2026-12-20). Phase 3 (Vertica) is pending.
+25.8.33.6 (2026-12-20). Phase 3 (Vertica 25.1.0+) in progress with Docker
+verification folded in below.
 
 Builds on the [partition maintenance guide](../gradle-plugin/partition-maintenance.md),
 [partition expression keys](partition-expression-keys.md),
@@ -312,12 +313,16 @@ For auto-partitioned tables (`isAutoPartitioned(parent) == true`):
     is accepted; whether `max_execution_time` interrupts an in-progress
     `DROP PARTITION` is not assumed). `setTimeouts` / `setSessionTimeouts` are
     no-ops on ClickHouse.
-  - **Vertica**: Docker probes confirmed `SET SESSION RUNTIMECAP '<n> seconds'`
-    works for statement timeouts (restored with `SET SESSION RUNTIMECAP NONE`
-    in `restoreSessionSettings` / `runEnded`). `LockTimeout` (default 300s) is
-    a database-level configuration parameter, not a per-session setting for
-    non-superusers; lock waits are bounded by `RUNTIMECAP` and JDBC
-    `queryTimeout`.
+  - **Vertica**: Docker probes on 25.1.0-0 confirmed:
+    - `SET SESSION RUNTIMECAP '<n> seconds'` enforces query runtime (restored
+      with `SET SESSION RUNTIMECAP NONE`), **but does NOT bound `O`-lock waits**
+      in `MOVE_PARTITIONS_TO_TABLE`.
+    - `ALTER SESSION SET LockTimeout = <sec>` works for **both** admin and
+      non-superuser roles and aborts `MOVE_PARTITIONS_TO_TABLE` lock waits
+      (`code=11692, SQLState=55V03`, restored via
+      `ALTER SESSION CLEAR PARAMETER LockTimeout`). Both `LockTimeout` and
+      `RUNTIMECAP` are set and restored in `setSessionTimeouts` /
+      `restoreSessionSettings` / `runEnded`.
 
 #### Cooperative locking and warning placement
 
@@ -474,12 +479,15 @@ existing JSON records):
 
 ### Vertica (`sqlapp-core-vertica`)
 
-- **Verified version**: `ratiopbc/vertica-ce:v25.1.0-0` with `vertica-jdbc:25.3.0-0`.
+- **Supported and verified version**: Vertica **25.1.0 and later** (verified in
+  Docker on `ratiopbc/vertica-ce:v25.1.0-0` with `vertica-jdbc:25.3.0-0`).
+  Unverified older Vertica versions (< 25.1) are rejected as `UNSUPPORTED`.
 - **Table eligibility**:
   - `v_catalog.tables.partition_expression` is non-blank.
-  - `v_catalog.tables.partition_group_expression` is blank (confirmed:
-    `GROUP BY` populates `partition_group_expression` with a `CASE WHEN ...`
-    expression; rejected as `UNSUPPORTED_KEY`).
+  - `v_catalog.tables.partition_group_expression` is blank (`GROUP BY`
+    hierarchical partitioning is rejected as `UNSUPPORTED_KEY`).
+  - Empty `partition_key` (occurs on tables whose partition expression was
+    altered without `REORGANIZE`) stops planning with `UNREADABLE_BOUND`.
 - **Metadata reading (set-based, no N+1)**:
   `v_monitor.partitions` does not have `table_name` directly; it joins
   `v_catalog.projections` and `v_catalog.tables` via `anchor_table_id` (verified on 25.1.0):
@@ -502,25 +510,53 @@ existing JSON records):
   - `date_trunc(..., "timezone"('<zone>', <table>.<col>))` (`TIMESTAMPTZ`) →
     respective unit with `OffsetDateTime.class` and explicit `zone` matching
     `policy.timeZone`.
-- **DDL**:
-  - `DROP_PARTITION`: `SELECT DROP_PARTITIONS('<schema>.<table>', '<key>', '<key>', false)`
-  - `MOVE`: `SELECT MOVE_PARTITIONS_TO_TABLE('<src_schema>.<src_table>', '<key>', '<key>', '<dst_schema>.<dst_table>', false)`
+- **DDL and return-value inspection**:
+  - Identifiers passed to meta-functions are always double-quoted (`"schema"."table"`,
+    escaping embedded `"` as `""`) inside SQL string literals (supporting
+    uppercase, dots, and quotes).
+  - `DROP_PARTITION`: `SELECT DROP_PARTITIONS('<quoted_src>', '<key>', '<key>', false)`
+  - `MOVE`: `SELECT MOVE_PARTITIONS_TO_TABLE('<quoted_src>', '<key>', '<key>', '<quoted_dst>', false)`
   - Both implicitly commit an active transaction (verified on 25.1.0).
-  - `force_split` is **`false`** (default): failing when a ROS container spans
-    multiple partition keys is safer than triggering unexpected heavy ROS splits.
+  - `force_split` is **`false`** (default).
+  - **Return value check**: `DROP_PARTITIONS` returns `'Partition does not exist'`
+    and `MOVE_PARTITIONS_TO_TABLE` returns `'0 distinct partition values moved'`
+    without throwing an error. sqlapp inspects the returned text and refuses to
+    mark the operation applied unless `DROP_PARTITIONS` returns
+    `'Partition dropped'` or `MOVE_PARTITIONS_TO_TABLE` reports `N >= 1`
+    distinct partition values moved.
+- **Row counting and post-`MOVE` verification**:
+  - Row counts are measured on **one superprojection** per table
+    (`v_catalog.projections WHERE anchor_table_id = ? AND is_super_projection = true ORDER BY projection_id LIMIT 1`)
+    using `ros_row_count - deleted_row_count` (excluding deleted rows and
+    avoiding double-counting across buddy/extra projections).
+  - Multi-node rule: for a segmented superprojection (`is_segmented = true`),
+    live rows are summed across all nodes; for an unsegmented (replicated)
+    superprojection (`is_segmented = false`), live rows are taken as `MAX` of
+    the per-node sums (each node holds a full replica).
+  - `MOVE` snapshots source live rows + target `table_id`, target `max(ros_id)`,
+    and target live rows. After `MOVE`, target `table_id` must match the planned
+    `table_id`, target must show a new `ros_id > preDstMaxRosId`, and on
+    `COMMIT_UNCERTAIN` recovery target live rows must additionally show an
+    increase `>= preSrcRows`. If the source disappeared without arriving at the
+    same-`table_id` target (e.g., third-party `DROP`), the result is
+    **`NEEDS_REVIEW`**.
 - **Mandatory `MOVE` preflight checks**:
-  - Verified on 25.1.0: `MOVE_PARTITIONS_TO_TABLE` silently creates the target
-    table if it does not exist (`Created table ...`). sqlapp **must** verify
-    that `targetTable` already exists before planning/applying, is not the
-    source table, and has compatible columns and `partition_expression`.
-- **Permissions** (verified on 25.1.0: `DROP_PARTITIONS` without `TRUNCATE`
-  fails with `code=4367, SQLState=42501`):
-  - `DROP_PARTITION`: table owner or `TRUNCATE` on source table (plus `USAGE`
-    on schema).
-  - `MOVE`: owner of both tables, or `SELECT` + `TRUNCATE` on source and
-    `INSERT` on target (plus `USAGE` on schemas).
+  - `MOVE_PARTITIONS_TO_TABLE` auto-creates the target table even when 0
+    partitions move. sqlapp verifies at plan time and before execution that
+    `targetTable` already exists with a valid `table_id`, differs from source,
+    and has compatible columns/types and `partition_expression` (Vertica itself
+    also enforces projection/sort/segmentation/constraint compatibility with
+    error 7119).
+- **Permissions** (verified on 25.1.0, including nested roles):
+  - Table privileges checked via `HAS_TABLE_PRIVILEGE('<quoted_table>', 'TRUNCATE' | 'SELECT' | 'INSERT')`.
+  - Schema `USAGE` checked separately via superuser / schema ownership /
+    `v_catalog.grants` (`object_type = 'SCHEMA'`).
+  - `DROP_PARTITION`: `TRUNCATE` on source + `USAGE` on source schema.
+  - `MOVE`: `SELECT` + `TRUNCATE` on source, `INSERT` on target, and `USAGE` on
+    both schemas.
 - **Database identity**: `v_catalog.databases` (`database_id`, `database_name`);
   parent identity uses `v_catalog.tables.table_id` (`long` + `String`).
+  In-JVM cooperative lock is keyed by `database_id` + `table_id`.
 
 ---
 

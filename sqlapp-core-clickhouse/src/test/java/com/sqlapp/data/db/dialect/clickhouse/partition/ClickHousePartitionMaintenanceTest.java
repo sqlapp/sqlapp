@@ -184,7 +184,8 @@ class ClickHousePartitionMaintenanceTest {
 				"22222222-2222-2222-2222-222222222222");
 		assertFalse(ClickHouseMoveCompatibility.checkCompatibility(src, groupByTwoDst).isEmpty());
 
-		// Target column-level TTL rejected (including after a comment ending with escaped backslash \\)
+		// Target column-level TTL rejected (including after a comment ending with
+		// escaped backslash \\)
 		Table colTtlDst = moveTable("events_arch", "ReplacingMergeTree",
 				"ReplacingMergeTree(ver) PARTITION BY toYYYYMM(ts) ORDER BY id",
 				"22222222-2222-2222-2222-222222222222");
@@ -192,7 +193,8 @@ class ClickHousePartitionMaintenanceTest {
 				"CREATE TABLE analytics.events_arch (`w` String COMMENT 'a\\\\', `ts` DateTime('UTC') TTL ts + toIntervalMonth(1)) ENGINE = ReplacingMergeTree(ver) PARTITION BY toYYYYMM(ts) ORDER BY id");
 		assertFalse(ClickHouseMoveCompatibility.checkCompatibility(src, colTtlDst).isEmpty());
 
-		// Table TTL with DELETE WHERE referencing 'TO DISK' string literal must still be rejected
+		// Table TTL with DELETE WHERE referencing 'TO DISK' string literal must still
+		// be rejected
 		Table deleteWhereLiteralDst = moveTable("events_arch", "ReplacingMergeTree",
 				"ReplacingMergeTree(ver) PARTITION BY toYYYYMM(ts) ORDER BY id TTL ts + toIntervalMonth(1) DELETE WHERE v = 'TO DISK'",
 				"22222222-2222-2222-2222-222222222222");

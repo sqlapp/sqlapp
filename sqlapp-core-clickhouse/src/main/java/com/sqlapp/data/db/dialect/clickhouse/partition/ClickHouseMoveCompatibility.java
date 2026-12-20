@@ -27,10 +27,10 @@ public final class ClickHouseMoveCompatibility {
 	private static final Pattern ENGINE_CLAUSE_END = Pattern.compile(
 			"\\b(?:PARTITION\\s+BY|ORDER\\s+BY|PRIMARY\\s+KEY|SAMPLE\\s+BY|TTL|SETTINGS)\\b", Pattern.CASE_INSENSITIVE);
 	private static final Pattern TABLE_TTL_START = Pattern.compile("\\bTTL\\b", Pattern.CASE_INSENSITIVE);
-	private static final Pattern ALLOWED_TTL_ACTION = Pattern
-			.compile("\\b(?:TO\\s+DISK|TO\\s+VOLUME|RECOMPRESS)\\b", Pattern.CASE_INSENSITIVE);
-	private static final Pattern DISALLOWED_TTL_ACTION = Pattern
-			.compile("\\b(?:DELETE|GROUP\\s+BY)\\b", Pattern.CASE_INSENSITIVE);
+	private static final Pattern ALLOWED_TTL_ACTION = Pattern.compile("\\b(?:TO\\s+DISK|TO\\s+VOLUME|RECOMPRESS)\\b",
+			Pattern.CASE_INSENSITIVE);
+	private static final Pattern DISALLOWED_TTL_ACTION = Pattern.compile("\\b(?:DELETE|GROUP\\s+BY)\\b",
+			Pattern.CASE_INSENSITIVE);
 
 	private ClickHouseMoveCompatibility() {
 	}
@@ -141,7 +141,8 @@ public final class ClickHouseMoveCompatibility {
 					+ " has a column-level TTL that would clear moved column values on merge");
 		}
 
-		// Target table-level TTL check (only TO DISK / TO VOLUME / RECOMPRESS are allowed)
+		// Target table-level TTL check (only TO DISK / TO VOLUME / RECOMPRESS are
+		// allowed)
 		if (hasDisallowedTableTtl(target)) {
 			problems.add("MOVE target table " + target.getName()
 					+ " has a row-deleting or GROUP BY TTL that would delete or aggregate moved rows on merge");
@@ -328,7 +329,8 @@ public final class ClickHouseMoveCompatibility {
 			if (trimmed.isEmpty()) {
 				continue;
 			}
-			// Only TO DISK, TO VOLUME, and RECOMPRESS are allowed; bare TTL (implicit DELETE)
+			// Only TO DISK, TO VOLUME, and RECOMPRESS are allowed; bare TTL (implicit
+			// DELETE)
 			// and GROUP BY are rejected.
 			if (!ALLOWED_TTL_ACTION.matcher(trimmed).find()) {
 				return true;
