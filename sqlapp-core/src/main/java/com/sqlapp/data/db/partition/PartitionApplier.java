@@ -1242,9 +1242,12 @@ public class PartitionApplier {
 					PartitionExpiryResult.Status verified = support.verifyAutoExpiry(connection, parent, action, target,
 							false);
 					if (verified != PartitionExpiryResult.Status.APPLIED) {
-						return new PartitionExpiryResult(PartitionExpiryResult.Status.NEEDS_REVIEW, null, null,
-								"The " + action + " of " + target.name()
-										+ " ended, but the partition could not be confirmed removed",
+						String msg = action == PartitionExpiry.Action.MOVE
+								? "The MOVE of " + target.name()
+										+ " ended, but removal from source or arrival at target could not be confirmed"
+								: "The " + action + " of " + target.name()
+										+ " ended, but the partition could not be confirmed removed";
+						return new PartitionExpiryResult(PartitionExpiryResult.Status.NEEDS_REVIEW, null, null, msg,
 								executed, names, deferred).withOutcomes(confirmed);
 					}
 					confirmed.addAll(outcomes(List.of(target), PartitionExpiryResult.Status.APPLIED));
@@ -1299,8 +1302,11 @@ public class PartitionApplier {
 						return withStatus(failed, PartitionExpiryResult.Status.VERIFIED_APPLIED,
 								"The partition was confirmed removed after the error");
 					}
-					return withStatus(failed, PartitionExpiryResult.Status.NEEDS_REVIEW,
-							"The partition is still present after the error and requires review");
+					String msg = action == PartitionExpiry.Action.MOVE
+							? "The result was not known; removal from source or arrival at target could not be confirmed for partition "
+									+ target.name() + "; manual review is required"
+							: "The partition is still present after the error and requires review";
+					return withStatus(failed, PartitionExpiryResult.Status.NEEDS_REVIEW, msg);
 				} catch (SQLException | RuntimeException e) {
 					// read it through a new connection
 				}
@@ -1831,9 +1837,12 @@ public class PartitionApplier {
 						if (st == PartitionExpiryResult.Status.VERIFIED_APPLIED) {
 							applied++;
 						} else {
-							return withStatus(uncertain, PartitionExpiryResult.Status.NEEDS_REVIEW,
-									"The result was not known and partition " + target.name()
-											+ " is still present; manual review is required");
+							String msg = action == PartitionExpiry.Action.MOVE
+									? "The result was not known; removal from source or arrival at target could not be confirmed for partition "
+											+ target.name() + "; manual review is required"
+									: "The result was not known and partition " + target.name()
+											+ " is still present; manual review is required";
+							return withStatus(uncertain, PartitionExpiryResult.Status.NEEDS_REVIEW, msg);
 						}
 					}
 					if (applied == targets.size()) {

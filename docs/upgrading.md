@@ -11,8 +11,8 @@ production database and does not replace database-vendor upgrade guidance.
 ## Partition maintenance
 
 To support direct partition expiry on auto-partitioned databases (ClickHouse
-`DROP_PARTITION`, with `MOVE` reserved for a follow-up phase), the Java API in
-`com.sqlapp.data.db.partition` has the following pre-1.0 changes:
+`DROP_PARTITION` and `MOVE`), the Java API in `com.sqlapp.data.db.partition` has
+the following pre-1.0 changes:
 
 - `PartitionPlan.detaches()` has been renamed to `PartitionPlan.expiries()`.
   Update Java callers and tests that inspect planned expiry operations.

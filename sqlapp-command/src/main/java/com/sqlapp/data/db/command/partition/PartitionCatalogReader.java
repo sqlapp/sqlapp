@@ -75,13 +75,12 @@ public final class PartitionCatalogReader {
 		for (final PartitionPolicy policy : policies) {
 			policyTables.add(policy.tableName());
 			if (policy.expiry() != null && policy.expiry().targetTable() != null) {
-				final String[] parts = policy.expiry().targetTable().split("\\.", -1);
-				if (parts.length == 2) {
+				final String[] parts = com.sqlapp.data.db.partition.PartitionExpiry
+						.splitTargetTable(policy.schemaName(), policy.expiry().targetTable());
+				if (parts[0] != null) {
 					detailSchemas.add(parts[0]);
-					policyTables.add(parts[1]);
-				} else {
-					policyTables.add(parts[0]);
 				}
+				policyTables.add(parts[1]);
 			}
 		}
 		final ParametersContext detailContext = ParametersContextBuilder.create()

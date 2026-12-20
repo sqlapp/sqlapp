@@ -271,6 +271,11 @@ public final class PartitionPolicyFile {
 			errors.add(path + ".targetTable: required with MOVE");
 		} else if (action != null && action != PartitionExpiry.Action.MOVE && targetTable != null) {
 			errors.add(path + ".targetTable: only valid with MOVE");
+		} else if (targetTable != null) {
+			String[] parts = targetTable.split("\\.", -1);
+			if (parts.length > 2 || java.util.Arrays.stream(parts).anyMatch(String::isBlank)) {
+				errors.add(path + ".targetTable: use 'table' or 'schema.table': " + targetTable);
+			}
 		}
 		if (errors.size() > before) {
 			return null;

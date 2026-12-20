@@ -410,9 +410,9 @@ public class PartitionPlanner {
 						: "Foreign keys that reference the table allow the detach; the detach takes a SHARE lock on the referencing tables.");
 		Table targetTable = null;
 		if (action == PartitionExpiry.Action.MOVE && expiry.targetTable() != null) {
-			String[] parts = expiry.targetTable().split("\\.", -1);
-			targetTable = new Table(parts.length == 2 ? parts[1] : parts[0]);
-			targetTable.setSchemaName(parts.length == 2 ? parts[0] : parent.getSchemaName());
+			String[] parts = PartitionExpiry.splitTargetTable(parent.getSchemaName(), expiry.targetTable());
+			targetTable = new Table(parts[1]);
+			targetTable.setSchemaName(parts[0]);
 		}
 		for (PlannedPartition candidate : candidates.subList(0, limit)) {
 			List<SqlOperation> sql = List.of();

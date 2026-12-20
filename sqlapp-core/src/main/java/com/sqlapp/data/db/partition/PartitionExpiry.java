@@ -167,6 +167,20 @@ public record PartitionExpiry(Action action, Mode mode, Integer maxPerRun, boole
 	}
 
 	/**
+	 * Splits a validated {@code targetTable} ({@code table} or {@code schema.table})
+	 * into {@code [schemaName, tableName]}, using {@code defaultSchema} when
+	 * unqualified.
+	 */
+	public static String[] splitTargetTable(String defaultSchema, String targetTable) {
+		Objects.requireNonNull(targetTable, "targetTable");
+		String[] parts = targetTable.split("\\.", -1);
+		if (parts.length > 2 || java.util.Arrays.stream(parts).anyMatch(String::isBlank)) {
+			throw new IllegalArgumentException("targetTable must be 'table' or 'schema.table': " + targetTable);
+		}
+		return parts.length == 2 ? new String[] { parts[0], parts[1] } : new String[] { defaultSchema, parts[0] };
+	}
+
+	/**
 	 * @return stable fingerprint text; matches the pre-1.0 record format when
 	 *         {@code targetTable} is {@code null}
 	 */
@@ -199,6 +213,11 @@ public record PartitionExpiry(Action action, Mode mode, Integer maxPerRun, boole
 		if (action == Action.MOVE) {
 			if (targetTable == null) {
 				throw new IllegalArgumentException("MOVE requires targetTable");
+			}
+			String[] parts = targetTable.split("\\.", -1);
+			if (parts.length > 2 || java.util.Arrays.stream(parts).anyMatch(String::isBlank)) {
+				throw new IllegalArgumentException(
+						"targetTable must be 'table' or 'schema.table': " + targetTable);
 			}
 		} else if (targetTable != null) {
 			throw new IllegalArgumentException("targetTable is only valid with MOVE: " + action);

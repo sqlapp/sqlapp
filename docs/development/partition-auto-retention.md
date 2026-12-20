@@ -1,8 +1,8 @@
 # Partition maintenance: auto-created partitions (ClickHouse and Vertica)
 
-Status: Phase 1 implemented and verified on ClickHouse 24.8.14.39 and 25.8.33.6
-(2026-12-20). Phase 2 (ClickHouse `MOVE`) approved with 6 refinements below;
-Phase 3 (Vertica) is pending.
+Status: Phase 1 (common foundation + ClickHouse `DROP_PARTITION`) and Phase 2
+(ClickHouse `MOVE`) implemented and verified on ClickHouse 24.8.14.39 and
+25.8.33.6 (2026-12-20). Phase 3 (Vertica) is pending.
 
 Builds on the [partition maintenance guide](../gradle-plugin/partition-maintenance.md),
 [partition expression keys](partition-expression-keys.md),
@@ -431,14 +431,23 @@ existing JSON records):
   - Identical column names, physical types, and order.
   - Identical `partition_key`, `sorting_key` (`ORDER BY`), `primary_key`, and `storage_policy`.
   - **Exact match** (not superset) of skipping indices (`system.data_skipping_indices`) and projections (24.8 rejects extra indices/projections on the target).
-  - Target table must **not** have a row-deleting `TTL` (otherwise moved rows are silently deleted on the next merge; rejected as `MOVE_TARGET_INCOMPATIBLE`).
+  - Target table must **not** have a column-level `TTL`, a row-deleting table
+    `TTL`, or a `GROUP BY` table `TTL` (only `TO DISK`, `TO VOLUME`, and
+    `RECOMPRESS` are allowed; otherwise rejected as `MOVE_TARGET_INCOMPATIBLE`).
   - Target UUID equality and structural compatibility are re-checked under the run lock immediately before execution.
 - **ClickHouse `MOVE` permissions**:
   - Source table: table-level **`SELECT` + `ALTER DELETE`** (or `ALL` / `ALL PRIVILEGES`) via current user or `enabledRoles()`. (`ALTER TABLE` or `ALTER MOVE PARTITION` alone fails on 24.8; column-level `SELECT(col)` fails on both 24.8 and 25.8.)
   - Target table: table-level **`INSERT`** (or `ALL` / `ALL PRIVILEGES`) via current user or `enabledRoles()`.
 - **ClickHouse `MOVE` post-execution and disconnect verification**:
   - Pre-execution snapshot records source `max_block_number` and row count, plus target UUID, target `max_block_number`, and target row count for the same `partition_id`.
-  - Confirmed `APPLIED` / `VERIFIED_APPLIED` **only** when source removal is confirmed **and** the same-UUID target shows a strictly newer block (`targetMaxBlock > preDstMaxBlock`) and row increase `>= preSrcRows`. If the source disappeared without arriving at the target (for example, dropped by another actor), the result is **`NEEDS_REVIEW`**.
+  - Confirmed `APPLIED` (normal server success) when source removal is
+    confirmed **and** the same-UUID target shows a strictly newer block
+    (`targetMaxBlock > preDstMaxBlock`, without requiring row-count parity so
+    `ReplacingMergeTree` deduplication merges between snapshot and `MOVE` do not
+    trigger false `NEEDS_REVIEW`). On `COMMIT_UNCERTAIN` recovery, confirmed
+    `VERIFIED_APPLIED` **only** when the same-UUID target additionally shows row
+    increase `>= preSrcRows`. If the source disappeared without arriving at the
+    target (for example, dropped by another actor), the result is **`NEEDS_REVIEW`**.
 - **ClickHouse `MOVE` behavioral notes**:
   - `MOVE PARTITION TO TABLE` does **not** trigger target `MATERIALIZED VIEW`s and does **not** validate target `CONSTRAINT`s.
 - **`max_partition_size_to_drop`** (verified on 24.8 and 25.8):

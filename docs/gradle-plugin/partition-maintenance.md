@@ -1034,7 +1034,9 @@ applyPartitionMaintenance {
   **including arguments** (e.g. `ReplacingMergeTree(ver)`), columns and
   physical types, `PARTITION BY`, `ORDER BY`, `PRIMARY KEY`, `storage_policy`,
   skipping indices (exact match), and projections (exact match). Target tables
-  with a row-deleting `TTL` are rejected (`MOVE_TARGET_INCOMPATIBLE`).
+  with a column-level `TTL`, a row-deleting `TTL`, or a `GROUP BY` `TTL` are
+  rejected (`MOVE_TARGET_INCOMPATIBLE`; only `TO DISK`, `TO VOLUME`, and
+  `RECOMPRESS` TTLs are allowed).
 - **`MOVE` behavioral notes**: ClickHouse `MOVE PARTITION TO TABLE` does **not**
   trigger target `MATERIALIZED VIEW`s and does **not** validate target
   `CONSTRAINT`s. `max_partition_size_to_drop` does not block `MOVE`.

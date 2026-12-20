@@ -388,5 +388,24 @@ class PartitionPolicyFileTest {
 				""");
 		assertEquals(PartitionExpiry.Action.DROP_PARTITION, policies.getFirst().expiry().action());
 		assertEquals(PartitionExpiry.Mode.NORMAL, policies.getFirst().expiry().mode());
+
+		// Invalid targetTable formats (3+ parts or blank parts) rejected in YAML and PartitionExpiry
+		CommandException badTarget = assertThrows(CommandException.class, () -> PartitionPolicyFile.read("""
+				policies:
+				  - id: ch-bad-move
+				    table: analytics.events
+				    interval: MONTH
+				    timeZone: UTC
+				    retention:
+				      months: 12
+				    expiry:
+				      action: MOVE
+				      targetTable: x.y.z
+				"""));
+		assertTrue(badTarget.getMessage().contains("policies[0].expiry.targetTable: use 'table' or 'schema.table'"),
+				badTarget.getMessage());
+		assertThrows(IllegalArgumentException.class, () -> PartitionExpiry.move("x.y.z", 1));
+		assertThrows(IllegalArgumentException.class, () -> PartitionExpiry.move(".events", 1));
+		assertThrows(IllegalArgumentException.class, () -> PartitionExpiry.move("db.", 1));
 	}
 }

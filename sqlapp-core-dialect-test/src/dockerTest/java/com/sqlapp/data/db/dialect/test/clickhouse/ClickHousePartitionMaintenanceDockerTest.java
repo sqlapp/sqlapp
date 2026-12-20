@@ -587,9 +587,15 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 			// 1. Engine arg mismatch (ReplacingMergeTree() vs ReplacingMergeTree(ver))
 			st.execute("CREATE TABLE " + db
 					+ ".dst_noarg (id UInt64, ver UInt64, ts DateTime('UTC')) ENGINE = ReplacingMergeTree() PARTITION BY toYYYYMM(ts) ORDER BY id");
-			// 2. Target with row-deleting TTL
+			// 2. Target with row-deleting TTL, column-level TTL, and GROUP BY TTL (1 SET and 2 SET items)
 			st.execute("CREATE TABLE " + db
 					+ ".dst_ttl (id UInt64, ver UInt64, ts DateTime('UTC')) ENGINE = ReplacingMergeTree(ver) PARTITION BY toYYYYMM(ts) ORDER BY id TTL ts + INTERVAL 1 MONTH");
+			st.execute("CREATE TABLE " + db
+					+ ".dst_col_ttl (id UInt64, ver UInt64 TTL ts + INTERVAL 1 MONTH, ts DateTime('UTC')) ENGINE = ReplacingMergeTree(ver) PARTITION BY toYYYYMM(ts) ORDER BY id");
+			st.execute("CREATE TABLE " + db
+					+ ".dst_grp1 (id UInt64, ver UInt64, ts DateTime('UTC')) ENGINE = ReplacingMergeTree(ver) PARTITION BY toYYYYMM(ts) ORDER BY id TTL ts + INTERVAL 1 MONTH GROUP BY id SET ver = max(ver)");
+			st.execute("CREATE TABLE " + db
+					+ ".dst_grp2 (id UInt64, ver UInt64, ts DateTime('UTC')) ENGINE = ReplacingMergeTree(ver) PARTITION BY toYYYYMM(ts) ORDER BY id TTL ts + INTERVAL 1 MONTH GROUP BY id SET ver = max(ver), ts = max(ts)");
 			// 3. Target with extra skipping index
 			st.execute("CREATE TABLE " + db
 					+ ".dst_idx (id UInt64, ver UInt64, ts DateTime('UTC'), INDEX idx_ts ts TYPE minmax GRANULARITY 1) ENGINE = ReplacingMergeTree(ver) PARTITION BY toYYYYMM(ts) ORDER BY id");
@@ -608,7 +614,9 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 			PartitionInspector inspector = dialect.createPartitionInspector();
 			PartitionApplySupport support = dialect.createPartitionApplySupport();
 			for (String[] pair : List.of(new String[] { "src", "dst_noarg" }, new String[] { "src", "dst_ttl" },
-					new String[] { "src", "dst_idx" }, new String[] { "src_mt", "dst_proj" })) {
+					new String[] { "src", "dst_col_ttl" }, new String[] { "src", "dst_grp1" },
+					new String[] { "src", "dst_grp2" }, new String[] { "src", "dst_idx" },
+					new String[] { "src_mt", "dst_proj" })) {
 				PartitionPolicy p = new PartitionPolicy("bad-" + pair[1], db, pair[0], PartitionInterval.MONTH,
 						ZoneId.of("UTC"), null, 1, null, PartitionExpiry.move(db + "." + pair[1], 1));
 				Catalog cat = PartitionCatalogReader.read(admin, dialect, List.of(p));
@@ -729,6 +737,8 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 						(c, p) -> PartitionCatalogReader.read(c, realDialect, p), new FileRunRecorder(runsDir));
 				assertFalse(r1.isSuccessful());
 				assertEquals(PartitionExpiryResult.Status.NEEDS_REVIEW, r1.results().getFirst().expiry().status());
+				assertTrue(r1.results().getFirst().expiry().message().contains("arrival"),
+						r1.results().getFirst().expiry().message());
 				assertEquals(0L, activeRowCount(st, db, "dst", "202401"));
 			}
 
@@ -759,6 +769,54 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 				assertEquals(0L, activeRowCount(st, db, "src", "202402"));
 				assertEquals(1L, activeRowCount(st, db, "dst", "202402"));
 			}
+		} finally {
+			dropDatabase(db);
+		}
+	}
+
+	@Test
+	void moveSucceedsWhenReplacingMergeTreeDeduplicatesBetweenSnapshotAndMove(@TempDir Path runsDir) throws Exception {
+		String db = "sqlapp_test_pm_move_dedup";
+		try (Connection conn = open(); Statement st = conn.createStatement()) {
+			st.execute("DROP DATABASE IF EXISTS " + db);
+			st.execute("CREATE DATABASE " + db);
+			String schema = " (id UInt64, ver UInt64, ts DateTime('UTC')) ENGINE = ReplacingMergeTree(ver) PARTITION BY toYYYYMM(ts) ORDER BY id";
+			st.execute("CREATE TABLE " + db + ".src" + schema);
+			st.execute("CREATE TABLE " + db + ".dst" + schema);
+			// Pause merges and insert 3 duplicate versions of id=1 in 3 separate parts (srcRows = 3)
+			st.execute("SYSTEM STOP MERGES " + db + ".src");
+			st.execute("INSERT INTO " + db + ".src VALUES (1, 1, '2024-01-15 00:00:00')");
+			st.execute("INSERT INTO " + db + ".src VALUES (1, 2, '2024-01-15 00:00:00')");
+			st.execute("INSERT INTO " + db + ".src VALUES (1, 3, '2024-01-15 00:00:00')");
+			assertEquals(3L, activeRowCount(st, db, "src", "202401"));
+
+			Dialect realDialect = DialectResolver.getInstance().getDialect(conn);
+			// Force deduplicating merge right AFTER snapshot capture (srcRows=3) and BEFORE MOVE executes (moves 1 row)
+			Dialect dedupBeforeMove = dialectWithCustomSupport(realDialect, new ClickHousePartitionApplySupport() {
+				@Override
+				public void executeExpiry(Connection connection, ParentTableIdentity parent,
+						PartitionExpiry.Action action, PlannedPartition expiry, Duration lockTimeout,
+						Duration statementTimeout, List<String> executed) throws SQLException {
+					try (Statement s = connection.createStatement()) {
+						s.execute("SYSTEM START MERGES " + db + ".src");
+						s.execute("OPTIMIZE TABLE " + db + ".src PARTITION ID '202401' FINAL");
+					}
+					super.executeExpiry(connection, parent, action, expiry, lockTimeout, statementTimeout, executed);
+				}
+			});
+
+			PartitionPolicy policy = new PartitionPolicy("ch-mv-dedup", db, "src", PartitionInterval.MONTH,
+					ZoneId.of("UTC"), null, 1, null, PartitionExpiry.move(db + ".dst", 1));
+			PartitionApplyOptions options = new PartitionApplyOptions(null, Duration.ofSeconds(5),
+					Duration.ofSeconds(30), Duration.ofSeconds(10), null, Set.of(PartitionExpiry.Action.MOVE),
+					Duration.ofMinutes(5), false);
+			PartitionApplyResult res = new PartitionApplier(Clock.systemUTC()).apply(conn, this::open, dedupBeforeMove,
+					List.of(policy), options, (c, p) -> PartitionCatalogReader.read(c, realDialect, p),
+					new FileRunRecorder(runsDir));
+			assertTrue(res.isSuccessful(), () -> res.results().toString());
+			assertEquals(PartitionExpiryResult.Status.APPLIED, res.results().getFirst().expiry().status());
+			assertEquals(0L, activeRowCount(st, db, "src", "202401"));
+			assertEquals(1L, activeRowCount(st, db, "dst", "202401"));
 		} finally {
 			dropDatabase(db);
 		}
