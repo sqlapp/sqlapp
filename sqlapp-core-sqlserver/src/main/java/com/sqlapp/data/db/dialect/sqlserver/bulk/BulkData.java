@@ -106,8 +106,8 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 	}
 
 	/**
-	 * Length of the text in which the driver sends temporal values; a declared length
-	 * of the column does not apply to it.
+	 * Length of the text in which the driver sends temporal values; a declared
+	 * length of the column does not apply to it.
 	 */
 	private static final int TEMPORAL_TEXT_LENGTH = 50;
 	/** SQL Server's widest decimal precision. */
@@ -188,8 +188,8 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 
 	/**
 	 * The driver sends the text of a date-time, so {@link java.util.Date} is not
-	 * usable. Fraction digits that the column does not have are rounded away, as the
-	 * server does for an INSERT; the legacy DATETIME rejects them in a text.
+	 * usable. Fraction digits that the column does not have are rounded away, as
+	 * the server does for an INSERT; the legacy DATETIME rejects them in a text.
 	 */
 	static Object timestamp(final Object value, final Integer scale) {
 		if (!(value instanceof java.util.Date) && !(value instanceof java.time.LocalDateTime)) {

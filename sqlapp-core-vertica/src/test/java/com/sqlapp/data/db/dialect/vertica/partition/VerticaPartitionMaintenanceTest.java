@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -161,7 +162,8 @@ class VerticaPartitionMaintenanceTest {
 		assertEquals(LocalDateTime.of(2024, 1, 1, 0, 0), b10.lower().getFirst().value());
 		assertEquals(LocalDateTime.of(2025, 1, 1, 0, 0), b10.upper().getFirst().value());
 
-		// 11. DATE column with EXTRACT(YEAR) / YEAR() / EXTRACT(YM) / YEAR()*100+MONTH()
+		// 11. DATE column with EXTRACT(YEAR) / YEAR() / EXTRACT(YM) /
+		// YEAR()*100+MONTH()
 		// (Vertica wraps DATE columns in (events.d)::timestamp)
 		for (String dateYearExpr : List.of("date_part('year', (events.d)::timestamp)",
 				"(date_part('year', (events.d)::timestamp))::int")) {
@@ -232,7 +234,8 @@ class VerticaPartitionMaintenanceTest {
 		grouped.getSpecifics().put("PARTITION_GROUP_EXPRESSION", "CASE WHEN ... END");
 		assertThrows(PartitionKey.UnsupportedKeyException.class, () -> VerticaPartitionKeys.recognize(grouped));
 
-		// Empty partition_key (un-reorganized table) -> UNREADABLE_BOUND during planning
+		// Empty partition_key (un-reorganized table) -> UNREADABLE_BOUND during
+		// planning
 		Table unReorg = table("public", "events", "203", "date_trunc('month', events.ts)",
 				col("ts", DataType.TIMESTAMP, "timestamp", false));
 		unReorg.getSpecifics().put(VerticaPartitionInspector.ACTIVE_PARTITIONS_KEY, "2025-01-01 00:00:00");
@@ -251,9 +254,8 @@ class VerticaPartitionMaintenanceTest {
 				return List.of();
 			}
 		};
-		PartitionMaintenanceResult res = PartitionMaintenance.plan(cat, List.of(policy),
-				new PartitionPlanOptions(VERTICA_25_1, null, Instant.parse("2025-06-15T00:00:00Z"), null,
-						offlineResolver));
+		PartitionMaintenanceResult res = PartitionMaintenance.plan(cat, List.of(policy), new PartitionPlanOptions(
+				VERTICA_25_1, null, Instant.parse("2025-06-15T00:00:00Z"), null, offlineResolver));
 		PartitionPolicyResult pr = res.results().getFirst();
 		assertEquals(PartitionPolicyResult.Status.VALIDATION_FAILED, pr.status());
 		assertTrue(pr.issues().stream().anyMatch(i -> i.code() == PartitionPlanIssue.Code.UNREADABLE_BOUND),
@@ -337,6 +339,20 @@ class VerticaPartitionMaintenanceTest {
 			t.getColumns().add(c);
 		}
 		return t;
+	}
+
+	@Test
+	void dstFallbackOverlapHourCoversFullTwoHours() {
+		Table table = table("public", "events_tz", "500", "DATE_TRUNC('hour', timezone('Europe/Berlin', ts))",
+				col("ts", DataType.TIMESTAMP_WITH_TIMEZONE, "timestamptz", false));
+
+		VerticaPartitionKeys.Resolved resolved = VerticaPartitionKeys.recognize(table);
+		PartitionBound bound = resolved.parseBound("2026-10-25 02:00:00");
+		OffsetDateTime lower = (OffsetDateTime) bound.lower().get(0).value();
+		OffsetDateTime upper = (OffsetDateTime) bound.upper().get(0).value();
+		assertEquals(OffsetDateTime.parse("2026-10-25T02:00+02:00"), lower);
+		assertEquals(OffsetDateTime.parse("2026-10-25T03:00+01:00"), upper);
+		assertEquals(7200L, Duration.between(lower, upper).getSeconds());
 	}
 
 	private static Column col(String name, DataType type, String typeName, boolean nullable) {

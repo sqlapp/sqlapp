@@ -235,4 +235,288 @@ class OraclePartitionMaintenanceUnitTest {
 		assertEquals(FailureKind.CONNECTION, support.classify(new SQLException("io error", "08006", 17002)));
 		assertEquals(FailureKind.DDL_ERROR, support.classify(new SQLException("invalid", "42000", 14099)));
 	}
+
+	@Test
+	void reclaimsStaleInJvmLockWhenOwningConnectionCloses() throws SQLException {
+		OraclePartitionApplySupport support = new OraclePartitionApplySupport();
+		com.sqlapp.data.db.partition.ParentTableIdentity parent = new com.sqlapp.data.db.partition.ParentTableIdentity(
+				77L, "APP", "EVENTS_STALE_LOCK");
+		boolean[] closed1 = { false };
+		java.sql.Connection conn1 = oracleLocalLockConnection(closed1);
+		java.sql.Connection conn2 = oracleLocalLockConnection(new boolean[] { false });
+
+		assertTrue(support.lock(conn1, parent, java.time.Duration.ZERO));
+		assertFalse(support.lock(conn2, parent, java.time.Duration.ZERO));
+		closed1[0] = true;
+		assertTrue(support.lock(conn2, parent, java.time.Duration.ZERO));
+		support.transactionEnded(conn2);
+	}
+
+	@Test
+	void partitionStateReturnsPartitionIdBeforeExchangeAndTableIdAfterExchange() throws SQLException {
+		OraclePartitionApplySupport support = new OraclePartitionApplySupport();
+		com.sqlapp.data.db.partition.ParentTableIdentity parent = new com.sqlapp.data.db.partition.ParentTableIdentity(
+				10L, "APP", "EVENTS");
+
+		java.sql.Connection beforeExchange = oracleDetachStateConnection(1001L, 2002L, false, true);
+		com.sqlapp.data.db.partition.PartitionApplySupport.PartitionState s1 = support.partitionState(beforeExchange,
+				parent, "APP", "EVENTS_P202601");
+		assertEquals(com.sqlapp.data.db.partition.PartitionApplySupport.PartitionState.Kind.DETACH_PENDING, s1.kind());
+		assertEquals(1001L, s1.id());
+
+		java.sql.Connection afterExchange = oracleDetachStateConnection(2002L, 1001L, true, false);
+		com.sqlapp.data.db.partition.PartitionApplySupport.PartitionState s2 = support.partitionState(afterExchange,
+				parent, "APP", "EVENTS_P202601");
+		assertEquals(com.sqlapp.data.db.partition.PartitionApplySupport.PartitionState.Kind.DETACH_PENDING, s2.kind());
+		assertEquals(1001L, s2.id());
+
+		// Originally empty partition after EXCHANGE (both empty, IDs swapped)
+		java.sql.Connection afterEmptyExchange = oracleDetachStateConnection(2002L, 1001L, false, false);
+		com.sqlapp.data.db.partition.PartitionApplySupport.PartitionState s3 = support
+				.partitionState(afterEmptyExchange, parent, "APP", "EVENTS_P202601");
+		assertEquals(com.sqlapp.data.db.partition.PartitionApplySupport.PartitionState.Kind.DETACH_PENDING, s3.kind());
+		assertEquals(1001L, s3.id());
+	}
+
+	@Test
+	void checkDetachPermissionsRequiresLockPrivilegeOnOtherSchema() throws SQLException {
+		OraclePartitionApplySupport support = new OraclePartitionApplySupport();
+		com.sqlapp.data.db.partition.ParentTableIdentity parent = new com.sqlapp.data.db.partition.ParentTableIdentity(
+				10L, "APP", "EVENTS");
+
+		// Other user with ALTER ANY TABLE + CREATE ANY TABLE, no LOCK ANY TABLE and no
+		// object privilege -> DENIED
+		java.sql.Connection missingLock = oraclePrivilegeConnection("MAINT",
+				java.util.Set.of("ALTER ANY TABLE", "CREATE ANY TABLE"), false);
+		com.sqlapp.data.db.partition.PartitionApplySupport.PermissionCheck denied = support
+				.checkDetachPermissions(missingLock, parent, "APP");
+		assertEquals(com.sqlapp.data.db.partition.PartitionApplySupport.PermissionCheck.Result.DENIED, denied.result());
+		assertTrue(denied.message().contains("LOCK ANY TABLE"), denied.message());
+
+		// Granted via LOCK ANY TABLE
+		java.sql.Connection withLockAny = oraclePrivilegeConnection("MAINT",
+				java.util.Set.of("ALTER ANY TABLE", "CREATE ANY TABLE", "LOCK ANY TABLE"), false);
+		assertEquals(com.sqlapp.data.db.partition.PartitionApplySupport.PermissionCheck.Result.GRANTED,
+				support.checkDetachPermissions(withLockAny, parent, "APP").result());
+
+		// Granted via non-READ object privilege on the table
+		com.sqlapp.data.db.partition.PartitionApplySupport.PermissionCheck withObjPriv = support.checkDetachPermissions(
+				oraclePrivilegeConnection("MAINT", java.util.Set.of("ALTER ANY TABLE", "CREATE ANY TABLE"), true),
+				parent, "APP");
+		assertEquals(com.sqlapp.data.db.partition.PartitionApplySupport.PermissionCheck.Result.GRANTED,
+				withObjPriv.result());
+
+		// Schema owner needs no extra system privileges
+		assertEquals(com.sqlapp.data.db.partition.PartitionApplySupport.PermissionCheck.Result.GRANTED, support
+				.checkDetachPermissions(oraclePrivilegeConnection("APP", java.util.Set.of(), false), parent, "APP")
+				.result());
+	}
+
+	private static java.sql.Connection oraclePrivilegeConnection(String currentUser, java.util.Set<String> sysPrivs,
+			boolean hasObjectPrivilege) {
+		return (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(
+				OraclePartitionMaintenanceUnitTest.class.getClassLoader(), new Class<?>[] { java.sql.Connection.class },
+				(p, m, a) -> switch (m.getName()) {
+				case "createStatement" -> (java.sql.Statement) java.lang.reflect.Proxy.newProxyInstance(
+						OraclePartitionMaintenanceUnitTest.class.getClassLoader(),
+						new Class<?>[] { java.sql.Statement.class }, (sp, sm, sa) -> switch (sm.getName()) {
+						case "executeQuery" -> {
+							boolean[] read = { false };
+							yield (java.sql.ResultSet) java.lang.reflect.Proxy.newProxyInstance(
+									OraclePartitionMaintenanceUnitTest.class.getClassLoader(),
+									new Class<?>[] { java.sql.ResultSet.class }, (rp, rm, ra) -> switch (rm.getName()) {
+									case "next" -> !read[0] && (read[0] = true);
+									case "getString" -> currentUser;
+									case "close" -> null;
+									default -> throw new UnsupportedOperationException(rm.getName());
+									});
+						}
+						case "close" -> null;
+						default -> throw new UnsupportedOperationException(sm.getName());
+						});
+				case "prepareStatement" -> {
+					String sql = (String) a[0];
+					String[] bound = { null };
+					yield (java.sql.PreparedStatement) java.lang.reflect.Proxy.newProxyInstance(
+							OraclePartitionMaintenanceUnitTest.class.getClassLoader(),
+							new Class<?>[] { java.sql.PreparedStatement.class }, (sp, sm, sa) -> switch (sm.getName()) {
+							case "setString" -> {
+								if ((Integer) sa[0] == 1) {
+									bound[0] = (String) sa[1];
+								}
+								yield null;
+							}
+							case "close" -> null;
+							case "executeQuery" -> {
+								boolean[] read = { false };
+								int count = sql.contains("SESSION_PRIVS") ? (sysPrivs.contains(bound[0]) ? 1 : 0)
+										: (hasObjectPrivilege ? 1 : 0);
+								yield (java.sql.ResultSet) java.lang.reflect.Proxy.newProxyInstance(
+										OraclePartitionMaintenanceUnitTest.class.getClassLoader(),
+										new Class<?>[] { java.sql.ResultSet.class },
+										(rp, rm, ra) -> switch (rm.getName()) {
+										case "next" -> !read[0] && (read[0] = true);
+										case "getInt" -> count;
+										case "close" -> null;
+										default -> throw new UnsupportedOperationException(rm.getName());
+										});
+							}
+							default -> throw new UnsupportedOperationException(sm.getName());
+							});
+				}
+				default -> throw new UnsupportedOperationException(m.getName());
+				});
+	}
+
+	@Test
+	void executeDetachLocksAndRefusesDropWhenRowsArriveAfterExchange() throws SQLException {
+		OraclePartitionApplySupport support = new OraclePartitionApplySupport();
+		com.sqlapp.data.db.partition.ParentTableIdentity parent = new com.sqlapp.data.db.partition.ParentTableIdentity(
+				10L, "APP", "EVENTS");
+		List<String> executedSqls = new java.util.ArrayList<>();
+		java.sql.Connection conn = oracleDetachGuardConnection(executedSqls);
+		com.sqlapp.data.db.partition.PlannedPartition detach = new com.sqlapp.data.db.partition.PlannedPartition("APP",
+				"EVENTS_P202601",
+				PartitionBound.range(List.of(PartitionBoundValue.minValue()),
+						List.of(PartitionBoundValue.of("2026-02-01")), null),
+				null, List.of(new SqlOperation("ALTER TABLE APP.EVENTS DROP PARTITION EVENTS_P202601 UPDATE INDEXES",
+						SqlType.DROP_PARTITION)),
+				false, List.of());
+
+		SQLException ex = assertThrows(SQLException.class,
+				() -> support.executeDetach(conn, parent, detach, new java.util.ArrayList<>()));
+		assertTrue(ex.getMessage().contains("refusing to drop non-empty partition"), ex.getMessage());
+		assertTrue(
+				executedSqls.stream()
+						.anyMatch(s -> s.startsWith(
+								"LOCK TABLE \"APP\".\"EVENTS\" PARTITION (\"EVENTS_P202601\") IN EXCLUSIVE MODE")),
+				executedSqls.toString());
+		assertFalse(executedSqls.stream().anyMatch(s -> s.contains("DROP PARTITION")), executedSqls.toString());
+	}
+
+	private static java.sql.Connection oracleLocalLockConnection(boolean[] closed) {
+		return (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(
+				OraclePartitionMaintenanceUnitTest.class.getClassLoader(), new Class<?>[] { java.sql.Connection.class },
+				(p, m, a) -> switch (m.getName()) {
+				case "isClosed" -> closed[0];
+				case "prepareCall" -> throw new SQLException("DBMS_LOCK not granted", "65000", 6550);
+				case "createStatement" -> (java.sql.Statement) java.lang.reflect.Proxy.newProxyInstance(
+						OraclePartitionMaintenanceUnitTest.class.getClassLoader(),
+						new Class<?>[] { java.sql.Statement.class }, (sp, sm, sa) -> switch (sm.getName()) {
+						case "executeQuery" -> {
+							boolean[] read = { false };
+							yield (java.sql.ResultSet) java.lang.reflect.Proxy.newProxyInstance(
+									OraclePartitionMaintenanceUnitTest.class.getClassLoader(),
+									new Class<?>[] { java.sql.ResultSet.class }, (rp, rm, ra) -> switch (rm.getName()) {
+									case "next" -> !read[0] && (read[0] = true);
+									case "getString" -> (Integer) ra[0] == 1 ? "ORCL" : "PDB1";
+									case "close" -> null;
+									default -> throw new UnsupportedOperationException(rm.getName());
+									});
+						}
+						case "close" -> null;
+						default -> throw new UnsupportedOperationException(sm.getName());
+						});
+				default -> throw new UnsupportedOperationException(m.getName());
+				});
+	}
+
+	private static java.sql.Connection oracleDetachStateConnection(long partId, long tableId, boolean standaloneHasRows,
+			boolean partitionHasRows) {
+		return (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(
+				OraclePartitionMaintenanceUnitTest.class.getClassLoader(), new Class<?>[] { java.sql.Connection.class },
+				(p, m, a) -> switch (m.getName()) {
+				case "prepareStatement" -> {
+					String sql = (String) a[0];
+					yield (java.sql.PreparedStatement) java.lang.reflect.Proxy.newProxyInstance(
+							OraclePartitionMaintenanceUnitTest.class.getClassLoader(),
+							new Class<?>[] { java.sql.PreparedStatement.class }, (sp, sm, sa) -> switch (sm.getName()) {
+							case "setString", "close" -> null;
+							case "executeQuery" -> {
+								boolean[] read = { false };
+								yield (java.sql.ResultSet) java.lang.reflect.Proxy.newProxyInstance(
+										OraclePartitionMaintenanceUnitTest.class.getClassLoader(),
+										new Class<?>[] { java.sql.ResultSet.class },
+										(rp, rm, ra) -> switch (rm.getName()) {
+										case "next" -> !read[0] && (read[0] = true);
+										case "getLong" -> sql.contains("TABLE PARTITION") ? partId : tableId;
+										case "close" -> null;
+										default -> throw new UnsupportedOperationException(rm.getName());
+										});
+							}
+							default -> throw new UnsupportedOperationException(sm.getName());
+							});
+				}
+				case "createStatement" -> (java.sql.Statement) java.lang.reflect.Proxy.newProxyInstance(
+						OraclePartitionMaintenanceUnitTest.class.getClassLoader(),
+						new Class<?>[] { java.sql.Statement.class }, (sp, sm, sa) -> switch (sm.getName()) {
+						case "executeQuery" -> {
+							String sql = (String) sa[0];
+							boolean has = sql.contains("PARTITION (") ? partitionHasRows : standaloneHasRows;
+							boolean[] read = { false };
+							yield (java.sql.ResultSet) java.lang.reflect.Proxy.newProxyInstance(
+									OraclePartitionMaintenanceUnitTest.class.getClassLoader(),
+									new Class<?>[] { java.sql.ResultSet.class }, (rp, rm, ra) -> switch (rm.getName()) {
+									case "next" -> has && !read[0] && (read[0] = true);
+									case "close" -> null;
+									default -> throw new UnsupportedOperationException(rm.getName());
+									});
+						}
+						case "close" -> null;
+						default -> throw new UnsupportedOperationException(sm.getName());
+						});
+				default -> throw new UnsupportedOperationException(m.getName());
+				});
+	}
+
+	private static java.sql.Connection oracleDetachGuardConnection(List<String> executedSqls) {
+		boolean[] autoCommit = { true };
+		return (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(
+				OraclePartitionMaintenanceUnitTest.class.getClassLoader(), new Class<?>[] { java.sql.Connection.class },
+				(p, m, a) -> switch (m.getName()) {
+				case "getAutoCommit" -> autoCommit[0];
+				case "setAutoCommit" -> {
+					autoCommit[0] = (Boolean) a[0];
+					yield null;
+				}
+				case "rollback" -> null;
+				case "prepareStatement" -> (java.sql.PreparedStatement) java.lang.reflect.Proxy.newProxyInstance(
+						OraclePartitionMaintenanceUnitTest.class.getClassLoader(),
+						new Class<?>[] { java.sql.PreparedStatement.class }, (sp, sm, sa) -> switch (sm.getName()) {
+						case "setString", "close" -> null;
+						case "executeQuery" -> {
+							boolean[] read = { false };
+							yield (java.sql.ResultSet) java.lang.reflect.Proxy.newProxyInstance(
+									OraclePartitionMaintenanceUnitTest.class.getClassLoader(),
+									new Class<?>[] { java.sql.ResultSet.class }, (rp, rm, ra) -> switch (rm.getName()) {
+									case "next" -> !read[0] && (read[0] = true);
+									case "close" -> null;
+									default -> throw new UnsupportedOperationException(rm.getName());
+									});
+						}
+						default -> throw new UnsupportedOperationException(sm.getName());
+						});
+				case "createStatement" -> (java.sql.Statement) java.lang.reflect.Proxy.newProxyInstance(
+						OraclePartitionMaintenanceUnitTest.class.getClassLoader(),
+						new Class<?>[] { java.sql.Statement.class }, (sp, sm, sa) -> switch (sm.getName()) {
+						case "setQueryTimeout", "close" -> null;
+						case "execute" -> {
+							executedSqls.add((String) sa[0]);
+							yield false;
+						}
+						case "executeQuery" -> {
+							boolean[] read = { false };
+							yield (java.sql.ResultSet) java.lang.reflect.Proxy.newProxyInstance(
+									OraclePartitionMaintenanceUnitTest.class.getClassLoader(),
+									new Class<?>[] { java.sql.ResultSet.class }, (rp, rm, ra) -> switch (rm.getName()) {
+									case "next" -> !read[0] && (read[0] = true);
+									case "close" -> null;
+									default -> throw new UnsupportedOperationException(rm.getName());
+									});
+						}
+						default -> throw new UnsupportedOperationException(sm.getName());
+						});
+				default -> throw new UnsupportedOperationException(m.getName());
+				});
+	}
 }

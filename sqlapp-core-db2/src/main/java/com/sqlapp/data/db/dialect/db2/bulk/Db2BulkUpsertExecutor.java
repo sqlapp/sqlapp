@@ -4,6 +4,7 @@ package com.sqlapp.data.db.dialect.db2.bulk;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.sqlapp.data.db.dialect.Dialect;
@@ -19,6 +20,17 @@ import com.sqlapp.util.CommonUtils;
 public class Db2BulkUpsertExecutor extends AbstractStagingBulkUpsertExecutor {
 	public Db2BulkUpsertExecutor(final Dialect dialect) {
 		super(dialect);
+	}
+
+	/** A new Db2 database has no tablespace for declared temporary tables. */
+	@Override
+	public Optional<String> stagingUnavailable(final Connection connection) throws SQLException {
+		try (var statement = connection.createStatement();
+				var result = statement.executeQuery("SELECT COUNT(*) FROM SYSCAT.TABLESPACES WHERE DATATYPE = 'U'")) {
+			result.next();
+			return result.getLong(1) > 0 ? Optional.empty()
+					: Optional.of("the database has no USER TEMPORARY tablespace for a staging table");
+		}
 	}
 
 	@Override

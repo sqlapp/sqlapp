@@ -71,7 +71,7 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 
 	private static final Set<String> DETACHING_STATUSES = Set.of("L", "D", "I");
 
-	private static final Set<String> LOCAL_LOCKS = ConcurrentHashMap.newKeySet();
+	private static final ConcurrentHashMap<String, Connection> LOCAL_LOCKS = new ConcurrentHashMap<>();
 
 	private record LockToken(String name, String dbmsHandle) {
 	}
@@ -439,12 +439,20 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 					.add(new LockToken(key, dbmsHandle));
 			return true;
 		}
-		if (!LOCAL_LOCKS.add(key)) {
+		while (true) {
+			Connection existing = LOCAL_LOCKS.putIfAbsent(key, connection);
+			if (existing == null || existing == connection) {
+				heldLocks.computeIfAbsent(connection, c -> Collections.synchronizedSet(new LinkedHashSet<>()))
+						.add(new LockToken(key, null));
+				return true;
+			}
+			if (isClosedQuietly(existing)) {
+				if (LOCAL_LOCKS.remove(key, existing)) {
+					continue;
+				}
+			}
 			return false;
 		}
-		heldLocks.computeIfAbsent(connection, c -> Collections.synchronizedSet(new LinkedHashSet<>()))
-				.add(new LockToken(key, null));
-		return true;
 	}
 
 	private static String tryDbmsLock(Connection connection, String key, int waitSeconds) {
@@ -492,9 +500,17 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 					} catch (SQLException ignored) {
 					}
 				} else {
-					LOCAL_LOCKS.remove(token.name());
+					LOCAL_LOCKS.remove(token.name(), connection);
 				}
 			}
+		}
+	}
+
+	private static boolean isClosedQuietly(Connection connection) {
+		try {
+			return connection.isClosed();
+		} catch (SQLException e) {
+			return true;
 		}
 	}
 

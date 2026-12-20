@@ -94,6 +94,11 @@ public class SqlServerPartitionDdlFactory implements PartitionDdlFactory {
 	}
 
 	@Override
+	public boolean namesCreatedPartitions() {
+		return false;
+	}
+
+	@Override
 	public List<SqlOperation> createPartition(Table parent, Table partition, PartitionBound bound) {
 		return splitUnboundedPartition(parent, partition, bound, null, null);
 	}
@@ -175,8 +180,9 @@ public class SqlServerPartitionDdlFactory implements PartitionDdlFactory {
 		registry.getOptions().setDecorateSchemaName(true);
 		List<SqlOperation> ops = new ArrayList<>();
 		ops.addAll(registry.createSql(staging, SqlType.CREATE));
-		ops.add(new SqlOperation("ALTER TABLE " + qualified(parent) + " SWITCH PARTITION " + partitionNumber + " TO "
-				+ qualified(staging), SqlType.DETACH_PARTITION, parent, staging));
+		ops.add(new SqlOperation("ALTER TABLE " + qualified(parent) + " SWITCH PARTITION $PARTITION."
+				+ quote(function.getName()) + "(" + lowerRaw + ") TO " + qualified(staging), SqlType.DETACH_PARTITION,
+				parent, staging));
 		ops.addAll(alterPartitionFunction(function, lowerRaw, false, staging));
 		return ops;
 	}

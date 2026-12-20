@@ -65,9 +65,11 @@ class BulkDataTest {
 			assertEquals(50, data.getPrecision(1));
 			assertEquals(microsoft.sql.Types.DATETIMEOFFSET, data.getColumnType(3));
 			assertTrue(data.next());
-			assertArrayEquals(new Object[] { java.sql.Timestamp.valueOf("2026-01-02 03:05:00"),
-					java.sql.Timestamp.valueOf("2026-01-02 03:04:59.987"),
-					microsoft.sql.DateTimeOffset.valueOf(java.time.OffsetDateTime.parse("2026-01-02T03:04:59+02:00")) },
+			assertArrayEquals(
+					new Object[] { java.sql.Timestamp.valueOf("2026-01-02 03:05:00"),
+							java.sql.Timestamp.valueOf("2026-01-02 03:04:59.987"),
+							microsoft.sql.DateTimeOffset
+									.valueOf(java.time.OffsetDateTime.parse("2026-01-02T03:04:59+02:00")) },
 					data.getRowData());
 		}
 	}

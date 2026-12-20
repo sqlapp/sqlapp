@@ -73,6 +73,11 @@ public class SapHanaPartitionDdlFactory implements PartitionDdlFactory {
 	}
 
 	@Override
+	public boolean namesCreatedPartitions() {
+		return false;
+	}
+
+	@Override
 	public List<SqlOperation> createPartition(Table parent, Table partition, PartitionBound bound) {
 		validateRangeBound(bound);
 		String lower = formatSqlLiteral(bound.lower().get(0));

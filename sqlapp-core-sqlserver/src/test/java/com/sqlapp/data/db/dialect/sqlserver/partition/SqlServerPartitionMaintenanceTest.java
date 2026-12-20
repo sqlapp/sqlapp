@@ -190,6 +190,7 @@ class SqlServerPartitionMaintenanceTest {
 		PartitionPolicy policy = new PartitionPolicy("orders-monthly", "dbo", "orders", PartitionInterval.MONTH, TOKYO,
 				1, 1, null, new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, 1));
 		PartitionPolicyResult pr = PartitionMaintenance.plan(catalog, List.of(policy), OPTIONS).results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.CHANGES, pr.status(), () -> pr.issues().toString());
 		assertTrue(pr.issues().stream().anyMatch(i -> i.code() == PartitionPlanIssue.Code.NOT_SWITCHABLE),
 				() -> pr.issues().toString());
 		assertEquals(2, pr.plan().creates().size());
@@ -210,14 +211,29 @@ class SqlServerPartitionMaintenanceTest {
 				ops.stream()
 						.anyMatch(o -> o.getSqlType() == SqlType.CREATE && o.getSqlText().contains("orders_x20251201")),
 				() -> ops.toString());
-		assertTrue(
-				ops.stream()
-						.anyMatch(o -> o.getSqlType() == SqlType.DETACH_PARTITION && o.getSqlText()
-								.equals("ALTER TABLE [dbo].[orders] SWITCH PARTITION 2 TO [dbo].[orders_x20251201]")),
+		assertTrue(ops.stream().anyMatch(o -> o.getSqlType() == SqlType.DETACH_PARTITION && o.getSqlText().equals(
+				"ALTER TABLE [dbo].[orders] SWITCH PARTITION $PARTITION.[pf_orders]('2025-12-01') TO [dbo].[orders_x20251201]")),
 				() -> ops.toString());
 		assertTrue(ops.stream().anyMatch(
 				o -> o.getSqlType() == SqlType.DROP_PARTITION && o.getSqlText().contains("MERGE RANGE ('2025-12-01')")),
 				() -> ops.toString());
+	}
+
+	@Test
+	void plansMultipleDetachesWithDynamicPartitionFunctionLookup() {
+		Catalog catalog = catalog(true, List.of("'2025-12-01'", "'2026-01-01'", "'2026-02-01'", "'2026-03-01'"), "date",
+				false);
+		PartitionPolicy policy = new PartitionPolicy("orders-monthly", "dbo", "orders", PartitionInterval.MONTH, TOKYO,
+				0, 1, null, new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, 2));
+		PartitionPolicyResult pr = PartitionMaintenance.plan(catalog, List.of(policy), OPTIONS).results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.CHANGES, pr.status(), () -> pr.issues().toString());
+		assertEquals(2, pr.plan().expiries().size());
+		List<String> switchSqls = pr.plan().expiries().stream().flatMap(p -> p.sql().stream())
+				.filter(o -> o.getSqlType() == SqlType.DETACH_PARTITION).map(SqlOperation::getSqlText).toList();
+		assertEquals(List.of(
+				"ALTER TABLE [dbo].[orders] SWITCH PARTITION $PARTITION.[pf_orders]('2025-12-01') TO [dbo].[orders_x20251201]",
+				"ALTER TABLE [dbo].[orders] SWITCH PARTITION $PARTITION.[pf_orders]('2026-01-01') TO [dbo].[orders_x20260101]"),
+				switchSqls);
 	}
 
 	@Test

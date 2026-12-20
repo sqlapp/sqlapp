@@ -15,7 +15,9 @@ import com.sqlapp.data.db.partition.PartitionApplySupport;
 import com.sqlapp.data.db.partition.PartitionDdlFactory;
 import com.sqlapp.data.db.partition.PartitionInspector;
 
-/** Vertica 25.1+. Adds verified retention-based partition maintenance support. */
+/**
+ * Vertica 25.1+. Adds verified retention-based partition maintenance support.
+ */
 public class Vertica25_1 extends Vertica12_0_4 {
 
 	private static final long serialVersionUID = 1L;

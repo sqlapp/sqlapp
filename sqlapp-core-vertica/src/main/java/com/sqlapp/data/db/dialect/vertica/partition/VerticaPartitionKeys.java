@@ -29,24 +29,22 @@ import com.sqlapp.data.schemas.Table;
  */
 public final class VerticaPartitionKeys {
 
-	private static final Pattern DATE_TRUNC_PATTERN = Pattern.compile(
-			"^date_trunc\\s*\\(\\s*'([A-Za-z]+)'\\s*,\\s*(.+)\\s*\\)$", Pattern.CASE_INSENSITIVE);
-	private static final Pattern DATE_PART_YEAR_PATTERN = Pattern.compile(
-			"^date_part\\s*\\(\\s*'year'\\s*,\\s*(.+)\\s*\\)$", Pattern.CASE_INSENSITIVE);
-	private static final Pattern DATE_PART_MONTH_PATTERN = Pattern.compile(
-			"^date_part\\s*\\(\\s*'month'\\s*,\\s*(.+)\\s*\\)$", Pattern.CASE_INSENSITIVE);
-	private static final Pattern CAST_DATE_PATTERN = Pattern.compile("^(.+?)\\s*::\\s*date$",
+	private static final Pattern DATE_TRUNC_PATTERN = Pattern
+			.compile("^date_trunc\\s*\\(\\s*'([A-Za-z]+)'\\s*,\\s*(.+)\\s*\\)$", Pattern.CASE_INSENSITIVE);
+	private static final Pattern DATE_PART_YEAR_PATTERN = Pattern
+			.compile("^date_part\\s*\\(\\s*'year'\\s*,\\s*(.+)\\s*\\)$", Pattern.CASE_INSENSITIVE);
+	private static final Pattern DATE_PART_MONTH_PATTERN = Pattern
+			.compile("^date_part\\s*\\(\\s*'month'\\s*,\\s*(.+)\\s*\\)$", Pattern.CASE_INSENSITIVE);
+	private static final Pattern CAST_DATE_PATTERN = Pattern.compile("^(.+?)\\s*::\\s*date$", Pattern.CASE_INSENSITIVE);
+	private static final Pattern CAST_TIMESTAMP_PATTERN = Pattern
+			.compile("^(.+?)\\s*::\\s*timestamp(?:\\s+without\\s+time\\s+zone)?$", Pattern.CASE_INSENSITIVE);
+	private static final Pattern INT_CAST_SUFFIX = Pattern.compile("\\s*::\\s*(?:int|integer|bigint)$",
 			Pattern.CASE_INSENSITIVE);
-	private static final Pattern CAST_TIMESTAMP_PATTERN = Pattern.compile(
-			"^(.+?)\\s*::\\s*timestamp(?:\\s+without\\s+time\\s+zone)?$", Pattern.CASE_INSENSITIVE);
-	private static final Pattern INT_CAST_SUFFIX = Pattern.compile(
-			"\\s*::\\s*(?:int|integer|bigint)$", Pattern.CASE_INSENSITIVE);
-	private static final Pattern TIMEZONE_WRAP_PATTERN = Pattern.compile(
-			"^\"?timezone\"?\\s*\\(\\s*'([^']+)'\\s*,\\s*(.+)\\s*\\)$", Pattern.CASE_INSENSITIVE);
+	private static final Pattern TIMEZONE_WRAP_PATTERN = Pattern
+			.compile("^\"?timezone\"?\\s*\\(\\s*'([^']+)'\\s*,\\s*(.+)\\s*\\)$", Pattern.CASE_INSENSITIVE);
 
 	private static final DateTimeFormatter YYYYMMDD = DateTimeFormatter.ofPattern("uuuuMMdd", Locale.ROOT);
-	private static final DateTimeFormatter VERTICA_TS = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss",
-			Locale.ROOT);
+	private static final DateTimeFormatter VERTICA_TS = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss", Locale.ROOT);
 	private static final DateTimeFormatter ISO_DATE = DateTimeFormatter.ISO_LOCAL_DATE;
 
 	private VerticaPartitionKeys() {
@@ -126,7 +124,8 @@ public final class VerticaPartitionKeys {
 				ZoneId zone = key.timeZone();
 				OffsetDateTime lower = start.atZone(zone).toOffsetDateTime();
 				OffsetDateTime upper = unit.unit() == PartitionInterval.Unit.HOUR
-						? OffsetDateTime.ofInstant(Instant.from(lower).plusSeconds(3600L), zone)
+						? OffsetDateTime.ofInstant(
+								start.atZone(zone).withLaterOffsetAtOverlap().toInstant().plusSeconds(3600L), zone)
 						: advanceDate(start.toLocalDate(), unit).atStartOfDay(zone).toOffsetDateTime();
 				return PartitionBound.range(List.of(PartitionBoundValue.of(lower.toString(), lower)),
 						List.of(PartitionBoundValue.of(upper.toString(), upper)), raw);
@@ -364,8 +363,7 @@ public final class VerticaPartitionKeys {
 					"Unsupported Vertica partition key column type '" + nativeType + "' on " + column.getName());
 		}
 		if (hadTimestampCast && !isDate) {
-			throw new PartitionKey.UnsupportedKeyException(
-					"Timestamp cast is only supported on DATE columns: " + expr);
+			throw new PartitionKey.UnsupportedKeyException("Timestamp cast is only supported on DATE columns: " + expr);
 		}
 		if (isDate) {
 			if (explicitZone != null) {
@@ -391,10 +389,8 @@ public final class VerticaPartitionKeys {
 				throw new PartitionKey.UnsupportedKeyException(
 						"Unknown time zone '" + explicitZone + "' in Vertica partition expression: " + expr);
 			}
-			return new Resolved(
-					PartitionKey.converted(column.getName(), nativeType.isEmpty() ? "timestamptz" : nativeType,
-							OffsetDateTime.class, expr, unit, zone),
-					format);
+			return new Resolved(PartitionKey.converted(column.getName(),
+					nativeType.isEmpty() ? "timestamptz" : nativeType, OffsetDateTime.class, expr, unit, zone), format);
 		}
 		// TIMESTAMP without time zone
 		if (explicitZone != null) {

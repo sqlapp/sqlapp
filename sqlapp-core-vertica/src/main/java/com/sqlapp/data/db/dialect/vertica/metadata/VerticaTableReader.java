@@ -134,12 +134,10 @@ public class VerticaTableReader extends TableReader {
 			return;
 		}
 		String placeholders = tableIds.stream().map(id -> "?").collect(Collectors.joining(", "));
-		String sql = "SELECT pr.anchor_table_id, p.partition_key"
-				+ " FROM v_monitor.partitions p"
+		String sql = "SELECT pr.anchor_table_id, p.partition_key" + " FROM v_monitor.partitions p"
 				+ " JOIN v_catalog.projections pr ON pr.projection_id = p.projection_id"
 				+ " WHERE pr.anchor_table_id IN (" + placeholders + ")"
-				+ " GROUP BY pr.anchor_table_id, p.partition_key"
-				+ " ORDER BY pr.anchor_table_id, p.partition_key";
+				+ " GROUP BY pr.anchor_table_id, p.partition_key" + " ORDER BY pr.anchor_table_id, p.partition_key";
 		Map<Long, List<String>> keysByTableId = new LinkedHashMap<>();
 		try (PreparedStatement ps = connection.prepareStatement(sql)) {
 			for (int i = 0; i < tableIds.size(); i++) {
@@ -149,8 +147,7 @@ public class VerticaTableReader extends TableReader {
 				while (rs.next()) {
 					long anchorTableId = rs.getLong(1);
 					String key = rs.getString(2);
-					keysByTableId.computeIfAbsent(anchorTableId, k -> new ArrayList<>())
-							.add(key == null ? "" : key);
+					keysByTableId.computeIfAbsent(anchorTableId, k -> new ArrayList<>()).add(key == null ? "" : key);
 				}
 			}
 		}

@@ -80,8 +80,8 @@ public class OracleBulkUpsertExecutor extends AbstractStagingBulkUpsertExecutor 
 	protected long apply(final Connection connection, final Table table, final String target, final String staging,
 			final BulkUpsertPlan plan) throws SQLException {
 		try (var statement = connection.createStatement()) {
-			return statement.executeUpdate(createMergeSql(target, staging, plan.getKeyColumns(), plan.getStagingColumns(),
-					plan.getUpdateColumns(), plan.getOption()));
+			return statement.executeUpdate(createMergeSql(target, staging, plan.getKeyColumns(),
+					plan.getStagingColumns(), plan.getUpdateColumns(), plan.getOption()));
 		}
 	}
 

@@ -11,9 +11,9 @@ import com.sqlapp.data.schemas.Column;
 
 /**
  * Vertica MERGE of one row. The source must be a query, not VALUES. An untyped
- * parameter has no type in a query, so every value is cast. A cast to the column
- * length would cut a long character or binary value, so these are cast to the
- * largest length, and the assignment rejects a value that does not fit.
+ * parameter has no type in a query, so every value is cast. A cast to the
+ * column length would cut a long character or binary value, so these are cast
+ * to the largest length, and the assignment rejects a value that does not fit.
  */
 public class VerticaMergeFactory extends AbstractMergeFactory<VerticaSqlBuilder> {
 
@@ -31,8 +31,7 @@ public class VerticaMergeFactory extends AbstractMergeFactory<VerticaSqlBuilder>
 		if (type == null) {
 			return getColumnType(column);
 		}
-		final boolean large = LARGE.contains(type)
-				|| column.getLength() != null && column.getLength() > 65000L;
+		final boolean large = LARGE.contains(type) || column.getLength() != null && column.getLength() > 65000L;
 		if (type.isCharacter()) {
 			return large ? "LONG VARCHAR(32000000)" : "VARCHAR(65000)";
 		}

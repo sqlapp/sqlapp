@@ -53,10 +53,10 @@ import com.sqlapp.data.schemas.Table;
  * <li>Return-value inspection: inspects the string returned by
  * {@code DROP_PARTITIONS} / {@code MOVE_PARTITIONS_TO_TABLE} and refuses to
  * mark applied when nothing was dropped or moved.</li>
- * <li>Row counting: measures live rows ({@code ros_row_count - deleted_row_count})
- * on a single superprojection per table, summing across nodes for segmented
- * projections and taking {@code MAX} across nodes for unsegmented (replicated)
- * projections.</li>
+ * <li>Row counting: measures live rows
+ * ({@code ros_row_count - deleted_row_count}) on a single superprojection per
+ * table, summing across nodes for segmented projections and taking {@code MAX}
+ * across nodes for unsegmented (replicated) projections.</li>
  * </ul>
  */
 public class VerticaPartitionApplySupport implements PartitionApplySupport {
@@ -64,8 +64,8 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	private static final int VERTICA_LOCK_TIMEOUT_CODE = 11692;
 	private static final int VERTICA_RUNTIMECAP_EXCEEDS_USER_LIMIT_CODE = 4059;
 	private static final String LOCK_TIMEOUT_CLEAR = "__CLEAR__";
-	private static final Pattern MOVED_COUNT_PATTERN = Pattern.compile(
-			"^(\\d+)\\s+distinct\\s+partition\\s+values?\\s+moved\\b", Pattern.CASE_INSENSITIVE);
+	private static final Pattern MOVED_COUNT_PATTERN = Pattern
+			.compile("^(\\d+)\\s+distinct\\s+partition\\s+values?\\s+moved\\b", Pattern.CASE_INSENSITIVE);
 	private static final Pattern VERSION_PATTERN = Pattern.compile("v?(\\d+)\\.(\\d+)");
 
 	/** Cooperative in-JVM locks: lock key -> owning connection. */
@@ -155,8 +155,8 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 		if (schemaName == null || tableName == null) {
 			return null;
 		}
-		try (PreparedStatement ps = connection.prepareStatement(
-				"SELECT table_id, table_schema, table_name FROM v_catalog.tables"
+		try (PreparedStatement ps = connection
+				.prepareStatement("SELECT table_id, table_schema, table_name FROM v_catalog.tables"
 						+ " WHERE table_schema = ? AND table_name = ? AND NOT is_temp_table")) {
 			ps.setString(1, schemaName);
 			ps.setString(2, tableName);
@@ -174,8 +174,8 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	public PartitionKey resolveKey(Connection connection, String schemaName, String tableName) throws SQLException {
 		String partitionExpr;
 		String groupExpr;
-		try (PreparedStatement ps = connection.prepareStatement(
-				"SELECT partition_expression, partition_group_expression FROM v_catalog.tables"
+		try (PreparedStatement ps = connection
+				.prepareStatement("SELECT partition_expression, partition_group_expression FROM v_catalog.tables"
 						+ " WHERE table_schema = ? AND table_name = ? AND NOT is_temp_table")) {
 			ps.setString(1, schemaName);
 			ps.setString(2, tableName);
@@ -247,8 +247,8 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	private static Map<String, String> readSessionTimeouts(Connection connection) throws SQLException {
 		String lockTimeoutSetting = LOCK_TIMEOUT_CLEAR;
 		try (Statement st = connection.createStatement();
-				ResultSet rs = st.executeQuery(
-						"SELECT current_value, current_level FROM v_monitor.configuration_parameters"
+				ResultSet rs = st
+						.executeQuery("SELECT current_value, current_level FROM v_monitor.configuration_parameters"
 								+ " WHERE parameter_name = 'LockTimeout'")) {
 			if (rs.next()) {
 				String value = rs.getString(1);
@@ -495,8 +495,7 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 
 	@Override
 	public Instant currentTime(Connection connection) throws SQLException {
-		try (Statement st = connection.createStatement();
-				ResultSet rs = st.executeQuery("SELECT CURRENT_TIMESTAMP")) {
+		try (Statement st = connection.createStatement(); ResultSet rs = st.executeQuery("SELECT CURRENT_TIMESTAMP")) {
 			if (!rs.next()) {
 				throw new SQLException("Could not read Vertica CURRENT_TIMESTAMP");
 			}
@@ -551,8 +550,8 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 			return null;
 		}
 		PartitionMetrics dstMetrics = queryPartitionMetrics(connection, dst.id(), partitionKey);
-		return "maxRosId=" + src.maxRosId() + ";srcRows=" + src.liveRows() + ";rosCount=" + src.rosCount()
-				+ ";dstId=" + dst.uid() + ";dstSchema=" + dstParts[0] + ";dstTable=" + dstParts[1] + ";dstMaxRosId="
+		return "maxRosId=" + src.maxRosId() + ";srcRows=" + src.liveRows() + ";rosCount=" + src.rosCount() + ";dstId="
+				+ dst.uid() + ";dstSchema=" + dstParts[0] + ";dstTable=" + dstParts[1] + ";dstMaxRosId="
 				+ dstMetrics.maxRosId() + ";dstRows=" + dstMetrics.liveRows();
 	}
 
@@ -677,8 +676,8 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 			String partitionKey) throws SQLException {
 		long projectionId;
 		boolean segmented;
-		try (PreparedStatement ps = connection.prepareStatement(
-				"SELECT projection_id, is_segmented FROM v_catalog.projections"
+		try (PreparedStatement ps = connection
+				.prepareStatement("SELECT projection_id, is_segmented FROM v_catalog.projections"
 						+ " WHERE anchor_table_id = ? AND is_super_projection = true"
 						+ " ORDER BY projection_id LIMIT 1")) {
 			ps.setLong(1, anchorTableId);
@@ -692,17 +691,10 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 		}
 		String aggExpr = segmented ? "COALESCE(SUM(node_live_rows), 0)" : "COALESCE(MAX(node_live_rows), 0)";
 		String sql = "SELECT " + aggExpr + ", COALESCE(MIN(min_ros), 0), COALESCE(MAX(max_ros), 0),"
-				+ " COALESCE(SUM(cnt), 0)"
-				+ " FROM ("
-				+ "   SELECT node_name,"
-				+ "     SUM(ros_row_count - deleted_row_count) AS node_live_rows,"
-				+ "     MIN(ros_id) AS min_ros,"
-				+ "     MAX(ros_id) AS max_ros,"
-				+ "     COUNT(*) AS cnt"
-				+ "   FROM v_monitor.partitions"
-				+ "   WHERE projection_id = ? AND partition_key = ?"
-				+ "   GROUP BY node_name"
-				+ " ) per_node";
+				+ " COALESCE(SUM(cnt), 0)" + " FROM (" + "   SELECT node_name,"
+				+ "     SUM(ros_row_count - deleted_row_count) AS node_live_rows," + "     MIN(ros_id) AS min_ros,"
+				+ "     MAX(ros_id) AS max_ros," + "     COUNT(*) AS cnt" + "   FROM v_monitor.partitions"
+				+ "   WHERE projection_id = ? AND partition_key = ?" + "   GROUP BY node_name" + " ) per_node";
 		try (PreparedStatement ps = connection.prepareStatement(sql)) {
 			ps.setLong(1, projectionId);
 			ps.setString(2, partitionKey);

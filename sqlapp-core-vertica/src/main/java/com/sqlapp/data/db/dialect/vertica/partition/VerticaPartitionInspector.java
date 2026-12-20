@@ -27,12 +27,15 @@ import com.sqlapp.data.schemas.Table;
  */
 public class VerticaPartitionInspector implements PartitionInspector {
 
-	/** Specifics key carrying active non-empty {@code partition_key}s read in batch. */
+	/**
+	 * Specifics key carrying active non-empty {@code partition_key}s read in batch.
+	 */
 	public static final String ACTIVE_PARTITIONS_KEY = "vertica.active_partitions";
 
 	/**
-	 * Specifics key set to {@code "true"} when {@code v_monitor.partitions} contains
-	 * an empty {@code partition_key} (table altered without {@code REORGANIZE}).
+	 * Specifics key set to {@code "true"} when {@code v_monitor.partitions}
+	 * contains an empty {@code partition_key} (table altered without
+	 * {@code REORGANIZE}).
 	 */
 	public static final String HAS_EMPTY_PARTITION_KEY = "vertica.has_empty_partition_key";
 

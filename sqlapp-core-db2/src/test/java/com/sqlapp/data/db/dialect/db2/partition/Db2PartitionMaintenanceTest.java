@@ -301,4 +301,47 @@ class Db2PartitionMaintenanceTest {
 		assertEquals(1, support.queryTimeoutSeconds(Duration.ofMillis(200)));
 		assertEquals(30, support.queryTimeoutSeconds(Duration.ofSeconds(30)));
 	}
+
+	@Test
+	void reclaimsStaleInJvmLockWhenOwningConnectionCloses() throws SQLException {
+		Db2PartitionApplySupport support = new Db2PartitionApplySupport();
+		com.sqlapp.data.db.partition.ParentTableIdentity parent = new com.sqlapp.data.db.partition.ParentTableIdentity(
+				99L, "APP", "EVENTS_STALE_LOCK");
+		boolean[] closed1 = { false };
+		java.sql.Connection conn1 = localLockConnection("DB2STALE", closed1);
+		java.sql.Connection conn2 = localLockConnection("DB2STALE", new boolean[] { false });
+
+		assertTrue(support.lock(conn1, parent, Duration.ZERO));
+		assertFalse(support.lock(conn2, parent, Duration.ZERO));
+		closed1[0] = true;
+		assertTrue(support.lock(conn2, parent, Duration.ZERO));
+		support.transactionEnded(conn2);
+	}
+
+	private static java.sql.Connection localLockConnection(String dbName, boolean[] closed) {
+		return (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(
+				Db2PartitionMaintenanceTest.class.getClassLoader(), new Class<?>[] { java.sql.Connection.class },
+				(p, m, a) -> switch (m.getName()) {
+				case "isClosed" -> closed[0];
+				case "prepareCall" -> throw new SQLException("DBMS_LOCK not granted", "42501", -551);
+				case "createStatement" -> (java.sql.Statement) java.lang.reflect.Proxy.newProxyInstance(
+						Db2PartitionMaintenanceTest.class.getClassLoader(), new Class<?>[] { java.sql.Statement.class },
+						(sp, sm, sa) -> switch (sm.getName()) {
+						case "executeQuery" -> {
+							boolean[] read = { false };
+							yield (java.sql.ResultSet) java.lang.reflect.Proxy.newProxyInstance(
+									Db2PartitionMaintenanceTest.class.getClassLoader(),
+									new Class<?>[] { java.sql.ResultSet.class }, (rp, rm, ra) -> switch (rm.getName()) {
+									case "next" -> !read[0] && (read[0] = true);
+									case "getString" -> dbName;
+									case "close" -> null;
+									default -> throw new UnsupportedOperationException(rm.getName());
+									});
+						}
+						case "close" -> null;
+						default -> throw new UnsupportedOperationException(sm.getName());
+						});
+				default -> throw new UnsupportedOperationException(m.getName());
+				});
+	}
 }

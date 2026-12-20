@@ -68,14 +68,20 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 	/** JDBC query timeout for detach statements by connection. */
 	private final Map<Connection, Integer> detachTimeouts = Collections.synchronizedMap(new IdentityHashMap<>());
 
+	/** Lock timeout seconds for detach statements by connection. */
+	private final Map<Connection, Long> detachLockTimeouts = Collections.synchronizedMap(new IdentityHashMap<>());
+
 	/** Active DBMS_LOCK handles (or fallback keys) held per transaction. */
 	private final Map<Connection, Set<LockToken>> heldLocks = Collections.synchronizedMap(new IdentityHashMap<>());
 
 	/** Active DBMS_LOCK handles (or fallback keys) held for the session. */
 	private final Map<Connection, Set<LockToken>> sessionLocks = Collections.synchronizedMap(new IdentityHashMap<>());
 
-	/** Fallback in-process cooperative locks when DBMS_LOCK is not granted. */
-	private static final Set<String> LOCAL_LOCKS = ConcurrentHashMap.newKeySet();
+	/**
+	 * Fallback in-process cooperative locks when DBMS_LOCK is not granted: lock key
+	 * -> owning connection.
+	 */
+	private static final ConcurrentHashMap<String, Connection> LOCAL_LOCKS = new ConcurrentHashMap<>();
 
 	private record LockToken(String name, String dbmsHandle) {
 	}
@@ -151,6 +157,11 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 			Duration statementTimeout) throws SQLException {
 		Map<String, String> previous = readSessionSettings(connection);
 		applyDdlLockTimeout(connection, lockTimeout);
+		if (lockTimeout != null) {
+			detachLockTimeouts.put(connection, Math.min(1_000_000L, seconds(lockTimeout)));
+		} else {
+			detachLockTimeouts.remove(connection);
+		}
 		if (statementTimeout != null) {
 			detachTimeouts.put(connection, queryTimeoutSeconds(statementTimeout));
 		} else {
@@ -162,6 +173,7 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 	@Override
 	public boolean restoreSessionSettings(Connection connection, Map<String, String> settings) throws SQLException {
 		detachTimeouts.remove(connection);
+		detachLockTimeouts.remove(connection);
 		if (settings == null || settings.isEmpty()) {
 			return true;
 		}
@@ -183,6 +195,7 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 	@Override
 	public void runEnded(Connection connection) throws SQLException {
 		detachTimeouts.remove(connection);
+		detachLockTimeouts.remove(connection);
 		Map<String, String> saved = savedSettings.remove(connection);
 		if (saved != null) {
 			restoreSessionSettings(connection, saved);
@@ -246,8 +259,12 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 		if (alter.result() != PermissionCheck.Result.GRANTED) {
 			return alter;
 		}
-		return checkTablePrivilege(connection, partitionSchemaName != null ? partitionSchemaName : parent.schemaName(),
-				"CREATE ANY TABLE");
+		PermissionCheck create = checkTablePrivilege(connection,
+				partitionSchemaName != null ? partitionSchemaName : parent.schemaName(), "CREATE ANY TABLE");
+		if (create.result() != PermissionCheck.Result.GRANTED) {
+			return create;
+		}
+		return checkLockTablePrivilege(connection, parent.schemaName(), parent.tableName());
 	}
 
 	@Override
@@ -293,8 +310,13 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 		boolean tableExists = standaloneTableExists(connection, owner, tableName);
 		Long tableSegmentId = tableExists ? findStandaloneTableSegmentId(connection, owner, tableName) : null;
 		if (partitionExists && tableExists) {
-			return new PartitionState(tableSegmentId != null ? tableSegmentId : partitionSegmentId,
-					PartitionState.Kind.DETACH_PENDING);
+			// The partition existed before CREATE TABLE ... FOR EXCHANGE allocated the
+			// newer staging table, so the original segment ID is the smaller of the two
+			// both before and after EXCHANGE PARTITION swaps them (including when empty).
+			Long id = partitionSegmentId != null && tableSegmentId != null
+					? Math.min(partitionSegmentId, tableSegmentId)
+					: (partitionSegmentId != null ? partitionSegmentId : tableSegmentId);
+			return new PartitionState(id, PartitionState.Kind.DETACH_PENDING);
 		}
 		if (partitionExists) {
 			return new PartitionState(partitionSegmentId, PartitionState.Kind.ATTACHED);
@@ -330,6 +352,7 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 		String owner = detach.schemaName() != null ? detach.schemaName() : parent.schemaName();
 		String partName = detach.name();
 		Integer timeout = detachTimeouts.get(connection);
+		Long lockTimeoutSecs = detachLockTimeouts.get(connection);
 		for (SqlOperation op : detach.sql()) {
 			if (op.getSqlType() == SqlType.CREATE) {
 				if (standaloneTableExists(connection, owner, partName)) {
@@ -351,6 +374,9 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 				if (!partitionExists(connection, parent.schemaName(), parent.tableName(), partName)) {
 					continue;
 				}
+				dropEmptyPartitionGuarded(connection, parent, partName, op.getSqlText(), timeout, lockTimeoutSecs);
+				executed.add(op.getSqlText());
+				continue;
 			}
 			try (Statement st = connection.createStatement()) {
 				if (timeout != null && timeout > 0) {
@@ -360,6 +386,64 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 			}
 			executed.add(op.getSqlText());
 		}
+	}
+
+	/**
+	 * Locks the partition exclusively to drain any in-flight DML, verifies the
+	 * partition is still empty after {@code EXCHANGE PARTITION}, and only then
+	 * executes {@code DROP PARTITION}. Oracle DDL implicitly commits before
+	 * executing, so the lock cannot span into {@code DROP PARTITION} itself, but
+	 * holding the partition lock across the emptiness check prevents MVCC-invisible
+	 * uncommitted inserts and catches any rows written after {@code EXCHANGE}.
+	 */
+	private static void dropEmptyPartitionGuarded(Connection connection, ParentTableIdentity parent, String partName,
+			String dropSql, Integer queryTimeout, Long lockTimeoutSecs) throws SQLException {
+		boolean prevAutoCommit = connection.getAutoCommit();
+		if (prevAutoCommit) {
+			connection.setAutoCommit(false);
+		}
+		try {
+			String lockSql = lockPartitionSql(parent.schemaName(), parent.tableName(), partName, lockTimeoutSecs);
+			try (Statement lockSt = connection.createStatement()) {
+				if (queryTimeout != null && queryTimeout > 0) {
+					lockSt.setQueryTimeout(queryTimeout);
+				}
+				lockSt.execute(lockSql);
+			}
+			if (hasRows(connection, parent.schemaName(), parent.tableName(), partName)) {
+				try {
+					connection.rollback();
+				} catch (SQLException ignored) {
+				}
+				throw new SQLException("Partition " + partName + " of " + parent.schemaName() + "." + parent.tableName()
+						+ " contains rows after EXCHANGE PARTITION; refusing to drop non-empty partition");
+			}
+			try (Statement st = connection.createStatement()) {
+				if (queryTimeout != null && queryTimeout > 0) {
+					st.setQueryTimeout(queryTimeout);
+				}
+				st.execute(dropSql);
+			}
+		} catch (SQLException e) {
+			try {
+				connection.rollback();
+			} catch (SQLException ignored) {
+			}
+			throw e;
+		} finally {
+			if (prevAutoCommit) {
+				try {
+					connection.setAutoCommit(true);
+				} catch (SQLException ignored) {
+				}
+			}
+		}
+	}
+
+	private static String lockPartitionSql(String owner, String tableName, String partName, Long lockTimeoutSecs) {
+		String qualified = owner == null ? quote(tableName) : quote(owner) + "." + quote(tableName);
+		String waitClause = lockTimeoutSecs != null && lockTimeoutSecs > 0 ? " WAIT " + lockTimeoutSecs : " NOWAIT";
+		return "LOCK TABLE " + qualified + " PARTITION (" + quote(partName) + ") IN EXCLUSIVE MODE" + waitClause;
 	}
 
 	@Override
@@ -437,12 +521,20 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 			return true;
 		}
 		// Fallback when DBMS_LOCK is not granted to the current user
-		if (!LOCAL_LOCKS.add(key)) {
+		while (true) {
+			Connection existing = LOCAL_LOCKS.putIfAbsent(key, connection);
+			if (existing == null || existing == connection) {
+				store.computeIfAbsent(connection, c -> Collections.synchronizedSet(new LinkedHashSet<>()))
+						.add(new LockToken(key, null));
+				return true;
+			}
+			if (isClosedQuietly(existing)) {
+				if (LOCAL_LOCKS.remove(key, existing)) {
+					continue;
+				}
+			}
 			return false;
 		}
-		store.computeIfAbsent(connection, c -> Collections.synchronizedSet(new LinkedHashSet<>()))
-				.add(new LockToken(key, null));
-		return true;
 	}
 
 	/**
@@ -492,7 +584,15 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 			} catch (SQLException ignored) {
 			}
 		} else {
-			LOCAL_LOCKS.remove(token.name());
+			LOCAL_LOCKS.remove(token.name(), connection);
+		}
+	}
+
+	private static boolean isClosedQuietly(Connection connection) {
+		try {
+			return connection.isClosed();
+		} catch (SQLException e) {
+			return true;
 		}
 	}
 
@@ -502,6 +602,29 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 		String raw = LOCK_PREFIX + dbId + ":" + parent.schemaName().toUpperCase(Locale.ROOT) + "."
 				+ parent.tableName().toUpperCase(Locale.ROOT);
 		return raw.length() <= 128 ? raw : raw.substring(0, 128);
+	}
+
+	private static PermissionCheck checkLockTablePrivilege(Connection connection, String owner, String tableName)
+			throws SQLException {
+		PermissionCheck lockAny = checkTablePrivilege(connection, owner, "LOCK ANY TABLE");
+		if (lockAny.result() == PermissionCheck.Result.GRANTED) {
+			return lockAny;
+		}
+		try (PreparedStatement ps = connection
+				.prepareStatement("SELECT COUNT(*) FROM ALL_TAB_PRIVS WHERE UPPER(TABLE_SCHEMA) = UPPER(?)"
+						+ " AND UPPER(TABLE_NAME) = UPPER(?) AND PRIVILEGE <> 'READ'")) {
+			ps.setString(1, owner);
+			ps.setString(2, tableName);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next() && rs.getInt(1) > 0) {
+					return PermissionCheck.granted();
+				}
+			}
+		} catch (SQLException e) {
+			return new PermissionCheck(PermissionCheck.Result.UNKNOWN, e.getMessage());
+		}
+		return new PermissionCheck(PermissionCheck.Result.DENIED, "User does not own schema " + owner
+				+ ", lacks LOCK ANY TABLE, and has no non-READ object privilege on " + owner + "." + tableName);
 	}
 
 	private static PermissionCheck checkTablePrivilege(Connection connection, String owner, String sysPriv)

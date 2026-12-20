@@ -130,7 +130,8 @@ public class Informix extends Dialect {
 		});
 		// Time
 		getDbDataTypes().addTimestamp("DATETIME YEAR TO FRACTION", type -> {
-			type.setCreateFormat("DATETIME YEAR TO FRACTION(5)").setDefaultValueLiteral(getCurrentTimestampFunction());
+			type.setCreateFormat("DATETIME YEAR TO FRACTION(5)").setDefaultValueLiteral(getCurrentTimestampFunction())
+					.setDefaultPrecision(5).setMaxPrecision(5);
 		});
 		// DECIMAL without scale uses decimal floating-point semantics.
 		getDbDataTypes().addDecimalFloat("DECIMAL");

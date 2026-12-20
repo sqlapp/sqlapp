@@ -53,8 +53,8 @@ public class SqlServerBulkInsertExecutor implements BulkInsertExecutor {
 	/** SQLServerBulkCopy skips constraints and triggers unless told otherwise. */
 	@Override
 	public BulkOption insertOptions(final boolean keepIdentity) {
-		return BulkOption.builder().keepIdentity(keepIdentity).keepNulls(true).checkConstraints(true)
-				.fireTriggers(true).build();
+		return BulkOption.builder().keepIdentity(keepIdentity).keepNulls(true).checkConstraints(true).fireTriggers(true)
+				.build();
 	}
 
 	/**
