@@ -272,5 +272,9 @@ Open:
   newly added databases beyond the initial four server dialects.
 - [ ] Evaluate automatic `count()` support for CTEs (`WITH ...`) and returning
   generated values from `merge()` where dialects support it.
+- [ ] Import CSV and TSV files with validation (proposal):
+  [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md).
+- [ ] `TsvParser` drops lines starting with `#` and removes outer spaces of values by
+  default. Decide whether to change this for `ImportDataCommand` too.
 - [ ] Deferred features from the specification: Schema-to-Java entity
   generation, and arbitrary multi-parent object graphs.
