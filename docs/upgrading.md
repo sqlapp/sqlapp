@@ -11,9 +11,16 @@ production database and does not replace database-vendor upgrade guidance.
 ## Partition maintenance
 
 To support direct partition expiry on auto-partitioned databases (ClickHouse
-`DROP_PARTITION` and `MOVE`), the Java API in `com.sqlapp.data.db.partition` has
-the following pre-1.0 changes:
+24.8+ and Vertica 25.1+ `DROP_PARTITION` and `MOVE`), the Java API in
+`com.sqlapp.data.db.partition` and the Vertica dialect resolver have the
+following pre-1.0 changes:
 
+- `VerticaDialectResolver` now resolves Vertica 25.1 and later to
+  `Vertica25_1` (inheriting from `Vertica12_0_4`), enabling retention-based
+  partition maintenance (`DROP_PARTITION` and `MOVE`) on Vertica 25.1+. Older
+  Vertica versions continue to resolve to earlier dialect classes and report
+  `UNSUPPORTED` for partition maintenance. Update tests or callers that assert
+  the concrete dialect class for Vertica 25.1+.
 - `PartitionPlan.detaches()` has been renamed to `PartitionPlan.expiries()`.
   Update Java callers and tests that inspect planned expiry operations.
 - `PartitionExpiry.Action` adds `DROP_PARTITION` and `MOVE`, and

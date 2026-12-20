@@ -391,7 +391,7 @@ MariaDB 10.5 以降（Docker で 10.5、11.4、11.8 を確認済み）で、MySQ
 
 - パーティション作成は `ALTER TABLE ... ADD PARTITION (...)`、`MAXVALUE` 分割は `ALTER TABLE ... REORGANIZE PARTITION ...` を使います（MariaDB の `ALTER TABLE` 文法ではパーティション操作の前に `ALGORITHM=` や `LOCK=` 句を置けません）。
 - MariaDB 10.7 以降（`Mariadb10_70`、11.4 / 11.8 を含む）では、`DETACH` にネイティブの単一文 `ALTER TABLE db.t CONVERT PARTITION p TO TABLE db.p` を使います。保留状態は生じないため `FINALIZE` は提供しません。切り離しには `PROCESS`（`INNODB_SYS_TABLES` 参照用）、表への `ALTER` / `DROP`、データベースへの `CREATE` / `INSERT` 権限が必要です。
-- MariaDB 10.5 / 10.6（`Mariadb10_50`）では、MySQL と同じ 6 段階の `CREATE TABLE LIKE` + `REMOVE PARTITIONING` + `LOCK TABLES` + `EXCHANGE PARTITION` + `DROP PARTITION` + `UNLOCK TABLES` 方式と `FINALIZE` 再開を使います。
+- MariaDB 10.5 / 10.6（`Mariadb10_50`）では、`DETACH` に MySQL と同じ 6 段階の `CREATE TABLE LIKE` + `REMOVE PARTITIONING` + `LOCK TABLES` + `EXCHANGE PARTITION` + `DROP PARTITION` + `UNLOCK TABLES` 方式と `FINALIZE` 再開を使います。
 - `ARCHIVE` は `LOCK TABLES ... WRITE` の下で `ALTER TABLE db.p RENAME TO arch.p` を使って退避します（MariaDB は `LOCK TABLES` 保持中の `RENAME TABLE` をエラー 1192 で拒否するため）。InnoDB の `TABLE_ID`（`information_schema.INNODB_SYS_TABLES`）は維持されます。`DROP` は `DROP TABLE` を実行します。ビューからの参照は `information_schema.VIEWS` で検出し、退避と削除を止めます。
 - `lockTimeout` は `lock_wait_timeout`（秒単位、エラー 1205 は `LOCK_TIMEOUT`）、`statementTimeout` は `max_statement_time`（小数秒単位、エラー 1969 は `STATEMENT_TIMEOUT`）および JDBC クエリタイムアウトを設定し、終了後に元に戻します。
 - DB 識別子は Primary 状態の Galera クラスタでは `wsrep_cluster_state_uuid`、それ以外では `mariadb-server:<hostname>:<port>:<server_id>` を使います。
@@ -520,7 +520,7 @@ policies:
 ```
 
 - 対象は `DATE` または `TIMESTAMP` の単一列による `RANGE` パーティション分割のみです。コンポジットパーティション、列オーガナイズ表（`TABLEORG='C'`）、式のキー、複数列のキー、アタッチ保留状態（`STATUS='A'`、`SET INTEGRITY` 待ち）のパーティションを持つ表は `UNSUPPORTED` / `UNSUPPORTED_OPERATION` として報告します。
-- 既存のパーティションは半開区間（下限 `INCLUSIVE` または `MINVALUE`、上限 `EXCLUSIVE` または `MAXVALUE`）である必要があります。半開区間でない有限境界は推測せず `UNREADABLE_BOUND` として報告します。
+- 既存のパーティションは半開区間（`STARTING FROM (...) INCLUSIVE` または `MINVALUE`、および `ENDING AT (...) EXCLUSIVE` または `MAXVALUE`）である必要があります。半開区間でない有限境界は推測せず `UNREADABLE_BOUND` として報告します。
 - 新しいパーティションは `ALTER TABLE ... ADD PARTITION ... STARTING FROM (...) INCLUSIVE ENDING AT (...) EXCLUSIVE` で追加し、期限切れパーティションは `ALTER TABLE ... DETACH PARTITION ... INTO ...` で切り離します。いずれも Db2 のトランザクション内で実行します。
 - `expiry` は `mode: NORMAL` のみ（`CONCURRENTLY` と `FINALIZE` は提供しません。Db2 は非同期パーティション切り離しの後処理をバックグラウンドで完了します）と `DROP` 退役（`DROP TABLE`）に対応します。Db2 LUW にはメタデータのみでスキーマをまたぐ表のリネームがないため、`ARCHIVE` には対応しません。
 - 切り離した独立表は `SYSCAT.TABLES` の `(TBSPACEID, TABLEID)` で追跡し、`DROP` 退役を行います。
@@ -561,6 +561,80 @@ policies:
 - DB 識別子は `DBINFO('dbhostname')`、`DBSERVERNAME`、`DBINFO('dbname')`、時計は `DBINFO('utc_current')`（UTC エポック秒）を使い、識別子は Informix の 128 バイト UTF-8 上限で確認します。1,000 パーティションを超えるポリシーは警告します（`MANY_PARTITIONS`）。
 - 接続ユーザーは `informix` または DBA（`sysusers.usertype = 'D'`）、表の所有者、あるいは `systabauth` の `ALTER` 権限（切り離しには `RESOURCE` / `DBA`、`DROP` には表の所有者または DBA）が必要です。
 
+## ClickHouse {#clickhouse}
+
+ClickHouse（`MergeTree` 系、24.8 LTS 以降。Docker で 24.8 と 25.8 を確認済み）は `PARTITION BY <expr>` に基づいて `INSERT` 時にパーティションを自動生成するため、未来期間の事前作成（`ahead`）は使いません。ClickHouse のパーティション保守では、保持期間に基づく **`DROP_PARTITION`** と **`MOVE`**（`ALTER TABLE ... MOVE PARTITION ID '...' TO TABLE ...`）を計画・適用します。
+
+```yaml
+policies:
+  - id: events-monthly
+    table: analytics.events
+    interval: MONTH
+    timeZone: UTC
+    retention:
+      months: 12
+    expiry:
+      action: MOVE
+      targetTable: analytics.events_archive
+      maxPerRun: 1
+```
+
+`DROP_PARTITION` または `MOVE` を適用するには、タスク側で明示的に許可する必要があります。
+
+```groovy
+applyPartitionMaintenance {
+    policyFile = file('partition-policies.yaml')
+    allowedExpiryOperations = ['MOVE'] // or ['DROP_PARTITION']
+}
+```
+
+- ClickHouse の表では `retention` が必須です。`expiry` を省略すると、削除や移動を行わずに期限切れパーティションのみを報告します。`ahead`、`nameTemplate`、`defaultPartition`、`fileGroup` を指定すると検証エラー（`INVALID_POLICY_OPTION`）になります。
+- `DROP_PARTITION` と `MOVE` では `expiry.mode` は省略可能で、既定値は `NORMAL` です。RDBMS Dialect の `DETACH` では引き続き `expiry.mode` が必須です。
+- **`MOVE` の移動先要件**: `targetTable` はすでに存在し、移動元と異なる表であり、ゼロ以外の UUID を持ち、エンジン（**引数を含む**。例: `ReplacingMergeTree(ver)`）、列と物理型、`PARTITION BY`、`ORDER BY`、`PRIMARY KEY`、`storage_policy`、スキッピングインデックス（完全一致）、プロジェクション（完全一致）が移動元と一致している必要があります。列レベルの `TTL`、行を削除する `TTL`、または `GROUP BY` 付きの `TTL` を持つ移動先表は拒否されます（`MOVE_TARGET_INCOMPATIBLE`。許可されるのは `TO DISK`、`TO VOLUME`、`RECOMPRESS` のみです）。
+- **`MOVE` の動作上の注意**: ClickHouse の `MOVE PARTITION TO TABLE` は移動先の `MATERIALIZED VIEW` を起動せず、移動先の `CONSTRAINT` も検査しません。`max_partition_size_to_drop` は `MOVE` を止めません。
+- 対応エンジン: `Atomic` データベース（非ゼロの表 UUID）上の非複製 `MergeTree` 系テーブル。`Replicated*`、`Shared*`、`Distributed`、`Memory`、および `Ordinary` データベース（オールゼロ UUID）は `UNSUPPORTED` として報告します。
+- 対応する `PARTITION BY` 式: `toYYYYMM(col[, tz])`、`toYYYYMMDD(col[, tz])`、`toStartOfMonth(col[, tz])`、`toStartOfDay(col[, tz])`（`DateTime` / `DateTime64` のみ）、`toDate(col[, tz])`、`toYear(col[, tz])`、`toStartOfYear(col[, tz])`、`toStartOfHour(col[, tz])`、および裸の `Date` 列。このバージョンでは `Date32`、`Nullable(...)`、`LowCardinality(...)` 列は `UNSUPPORTED_KEY` です。
+- `DateTime` / `DateTime64` の実効タイムゾーンの優先順位は「関数の引数 → 列の型 → `serverTimeZone()`」で、`policy.timeZone` と一致している必要があります。
+- パーティションを削除する直前に、`system.parts` の `max_date` / `max_time` が設定済み（`1970-01-01` / エポック 0 ではない）かつ保持境界より厳密に前であることを確認します。ClickHouse の `max_partition_size_to_drop` 上限（既定 50 GB）は上書きしないため、上限を超えるパーティションは `DDL_ERROR` として失敗します。
+- **遅着データの契約**: 承認済みプランのハッシュには期限切れパーティションのみを含めるため、通常期間や未来期間への `INSERT` で承認済みプランは無効になりません。`plan` と `apply` の間にすでに期限切れのパーティションへ追加された行は、そのパーティションと一緒に削除されます。削除後に遅着データが挿入されるとパーティションが自動再作成され、次回以降の実行で再び期限切れとして処理されます。
+- **ロックと権限**: ClickHouse にはサーバー側のセッションアドバイザリロックがないため、`serverUUID` と表 UUID をキーにした JVM 内の協調ロックを使います（`IN_JVM_RUN_LOCK` の `WARNING` を出力します。同じ表に対する別プロセスの sqlapp 実行は DB では排他されません）。`DROP_PARTITION` には、接続ユーザー（直接または `enabledRoles()` 経由）に対象表へのテーブル単位の `ALTER DELETE`、`ALTER TABLE`、`ALTER`、または `ALL` が必要です。`MOVE` には、移動元表へのテーブル単位の `SELECT` と `ALTER DELETE`（または `ALL`）、および移動先表へのテーブル単位の `INSERT`（または `ALL`）が必要です。
+
+## Vertica {#vertica}
+
+Vertica（25.1.0 以降。Docker で `ratiopbc/vertica-ce:v25.1.0-0` と `vertica-jdbc:25.3.0-0` を用いて確認済み。未確認の旧バージョンは `UNSUPPORTED` として報告）は `PARTITION BY <expr>` に基づいて `INSERT` 時にパーティションを自動生成するため、未来期間の事前作成（`ahead`）は使いません。Vertica のパーティション保守では、保持期間に基づく **`DROP_PARTITION`**（`SELECT DROP_PARTITIONS(..., false)`）と **`MOVE`**（`SELECT MOVE_PARTITIONS_TO_TABLE(..., false)`）を計画・適用します。
+
+```yaml
+policies:
+  - id: events-monthly
+    table: analytics.events
+    interval: MONTH
+    timeZone: UTC
+    retention:
+      months: 12
+    expiry:
+      action: MOVE
+      targetTable: analytics.events_archive
+      maxPerRun: 1
+```
+
+`DROP_PARTITION` または `MOVE` を適用するには、タスク側で明示的に許可する必要があります。
+
+```groovy
+applyPartitionMaintenance {
+    policyFile = file('partition-policies.yaml')
+    allowedExpiryOperations = ['MOVE'] // or ['DROP_PARTITION']
+}
+```
+
+- Vertica の表では `retention` が必須です。`expiry` を省略すると、削除や移動を行わずに期限切れパーティションのみを報告します。`ahead`、`nameTemplate`、`defaultPartition`、`fileGroup` を指定すると検証エラー（`INVALID_POLICY_OPTION`）になります。
+- `DROP_PARTITION` と `MOVE` では `expiry.mode` は省略可能で、既定値は `NORMAL` です。`force_split` は常に `false` です。
+- **表の要件**: `v_catalog.tables.partition_expression` が空でなく、`partition_group_expression` が空である必要があります（`GROUP BY` による階層パーティションは `UNSUPPORTED_KEY` として拒否します）。空の `partition_key` を持つ表（`PARTITION BY` を変更して `REORGANIZE` していない状態）は `UNREADABLE_BOUND` で計画を停止します。
+- **対応する `PARTITION BY` 式**（Vertica 正規化形式）: `date_trunc('month'|'day'|'year'|'hour', col)`、`EXTRACT(YEAR FROM col)*100 + EXTRACT(MONTH FROM col)` / `YEAR(col)*100 + MONTH(col)`（任意の `::int` キャスト付きの `date_part` に正規化）、`EXTRACT(YEAR FROM col)` / `YEAR(col)`、`col::date`、裸の `DATE` 列、および明示的な `AT TIME ZONE '<zone>'` / `timezone('<zone>', col)` で包まれた `TIMESTAMPTZ`。明示的なタイムゾーンのない裸の `TIMESTAMPTZ` は `UNSUPPORTED_KEY` として拒否します。
+- **`MOVE` の移動先要件**: Vertica は移動対象が 0 件でも存在しない移動先表を自動作成するため、sqlapp は計画時および実行前に `targetTable` がすでに存在し、有効な `table_id`、一致する列・型・NULL 制約、および一致する `PARTITION BY` 式を持つことを必須とします。実行時には Vertica 自身もプロジェクションのソート順・セグメンテーション・制約の互換性を検査します（エラー 7119）。ドットや二重引用符を含む移動先識別子は SQL の二重引用符識別子（例: `"My.Schema"."My.Tbl""Q"`）で指定できます。
+- **戻り値検査と `MOVE` 後の検証**: `DROP_PARTITIONS` と `MOVE_PARTITIONS_TO_TABLE` は何も削除・移動しなかった場合でもエラーにせずステータス文字列を返します。sqlapp は戻り値文字列を検査し、`'Partition dropped'` または `N >= 1` 件のパーティション移動が報告されない限り適用済みとしません。`MOVE` の実行後は、移動先が計画時と同じ `table_id` を持ち、スーパープロジェクション上に新しい `ros_id` があることを確認します（切断などの不確実なエラーからの回復時には、1 つのスーパープロジェクション上で `ros_row_count - deleted_row_count` による有効行数の増加も確認します）。
+- **タイムアウト、ロック、権限**: sqlapp は実行前の `LockTimeout`（`v_monitor.configuration_parameters`）と `RUNTIMECAP`（`SHOW RUNTIMECAP`）を記録したうえで、`ALTER SESSION SET LockTimeout`（スーパーユーザー・一般ユーザー双方で `MOVE_PARTITIONS_TO_TABLE` の `O` ロック待ちを制限）と `SET SESSION RUNTIMECAP`（ユーザー自身の `RUNTIMECAP` 上限がすでに厳しい場合はそれを維持）を設定し、終了後に元の値へ正確に復元します。Vertica にはサーバー側のセッションアドバイザリロックがないため、`database_id` と `table_id` をキーにした JVM 内の協調ロックを使います（`IN_JVM_RUN_LOCK` の `WARNING` を出力します。別プロセスの sqlapp 実行は DB では排他されません）。`DROP_PARTITIONS` と `MOVE_PARTITIONS_TO_TABLE` はどちらも進行中のトランザクションを暗黙コミットするため、トランザクション外で実行します。`DROP_PARTITION` には（直接、ロール経由、または `PUBLIC` 経由で）移動元表への `TRUNCATE` とスキーマへの `USAGE` が必要です。`MOVE` には移動元表への `SELECT` と `TRUNCATE`、移動先表への `INSERT`、および両スキーマへの `USAGE` が必要です。
+- **既知の制限（単一ノード検証）**: Vertica のパーティション保守は単一ノード環境（`ratiopbc/vertica-ce:v25.1.0-0`）でのみ検証済みであり、複数ノードクラスタ（複数ノードのセグメントまたは複製スーパープロジェクション）は未検証です。
+
 ## 対応するデータベースと制限 {#supported-databases-and-limits}
 
 | 項目 | 対応 |
@@ -575,6 +649,8 @@ policies:
 | IBM Db2 | LUW 11.5 および 12.1（`Db2_1150` 以降）。トランザクション内での `RANGE` 作成（`ADD PARTITION`）、ネイティブの `DETACH PARTITION ... INTO ...`、`DROP TABLE` による退役（`ARCHIVE` は非対応）。[IBM Db2](#ibm-db2) を参照してください。 |
 | IBM Informix | Docker で Informix 14.10 を確認済み。ログ有効 DB におけるトランザクション内での `FRAGMENT BY EXPRESSION` 作成（`ADD PARTITION`、`BEFORE` `REMAINDER` 行移動ガード）、ネイティブの `DETACH PARTITION`、`DROP TABLE` による退役（`ARCHIVE` は非対応、`RANGE ... INTERVAL` 表は `UNSUPPORTED`）。[IBM Informix](#ibm-informix) を参照してください。 |
 | SAP HANA | 2.0 以降。単一列 `RANGE` の作成（`ADD PARTITION`）、`PARTITION OTHERS` の行移動ガード、`retention` による期限切れ報告（`DETACH` / `ARCHIVE` / `DROP` は非対応）。[SAP HANA](#sap-hana) を参照してください。 |
+| ClickHouse | 24.8 LTS 以降（Docker で 24.8 と 25.8 を確認済み）。自動生成の非複製 `MergeTree` における保持期間報告、`DROP_PARTITION`（`ALTER TABLE ... DROP PARTITION ID`）、および `MOVE`（`ALTER TABLE ... MOVE PARTITION ID ... TO TABLE`）。[ClickHouse](#clickhouse) を参照してください。 |
+| Vertica | 25.1.0 以降（Docker で単一ノードの `ratiopbc/vertica-ce:v25.1.0-0` を確認済み。複数ノードクラスタは未検証。旧バージョンは `UNSUPPORTED`）。自動生成の式パーティションにおける保持期間報告、`DROP_PARTITION`（`DROP_PARTITIONS(..., false)`）、および `MOVE`（`MOVE_PARTITIONS_TO_TABLE(..., false)`）。[Vertica](#vertica) を参照してください。 |
 | 表 | `date`、`timestamp`、`timestamp with time zone` のいずれか 1 列、または[式のキー](#expression-keys) 1 つでの RANGE パーティション分割（PostgreSQL。10.23、11.22、16、18.4 で確認。3 引数の形は PostgreSQL 15 が拒否） |
 | 操作 | 現在の区間とその後の区間で足りないパーティションの作成と、許可されたときのデフォルトパーティションからの行の移動（PostgreSQL 11 以降）、期限切れの通常のパーティションの切り離し、sqlapp が始めた保留中の切り離しの完了、sqlapp が切り離した表の退避と削除 |
 | 行わないこと | パーティション分割された表の作成、パーティションの分割、期限切れの区間やどの区間にも入らない行のデフォルトパーティションからの移動、手で切り離した表の退避と削除、退避した表の復元、デフォルト・外部テーブル・サブパーティション化されたパーティションの切り離し |

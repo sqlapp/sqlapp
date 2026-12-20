@@ -1,9 +1,9 @@
 # Partition maintenance: auto-created partitions (ClickHouse and Vertica)
 
-Status: Phase 1 (common foundation + ClickHouse `DROP_PARTITION`) and Phase 2
-(ClickHouse `MOVE`) implemented and verified on ClickHouse 24.8.14.39 and
-25.8.33.6 (2026-12-20). Phase 3 (Vertica 25.1.0+) in progress with Docker
-verification folded in below.
+Status: Phase 1 (common foundation + ClickHouse `DROP_PARTITION`), Phase 2
+(ClickHouse `MOVE`), and Phase 3 (Vertica 25.1.0+ `DROP_PARTITION` and `MOVE`)
+are implemented and verified (ClickHouse 24.8.14.39 and 25.8.33.6; Vertica CE
+25.1.0-0 single-node, 2026-12-20).
 
 Builds on the [partition maintenance guide](../gradle-plugin/partition-maintenance.md),
 [partition expression keys](partition-expression-keys.md),

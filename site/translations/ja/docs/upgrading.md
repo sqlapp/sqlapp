@@ -5,6 +5,16 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## パーティション保守 {#partition-maintenance}
+
+自動パーティション生成データベース（ClickHouse 24.8 以降および Vertica 25.1 以降の `DROP_PARTITION` と `MOVE`）での直接的なパーティション期限切れ処理に対応するため、`com.sqlapp.data.db.partition` の Java API と Vertica の Dialect リゾルバに以下の 1.0 以前の変更があります。
+
+- `VerticaDialectResolver` は Vertica 25.1 以降を `Vertica25_1`（`Vertica12_0_4` を継承）へ解決するようになり、Vertica 25.1 以降で保持期間に基づくパーティション保守（`DROP_PARTITION` および `MOVE`）を有効化しました。旧バージョンの Vertica は引き続き従来の Dialect クラスに解決され、パーティション保守では `UNSUPPORTED` を報告します。Vertica 25.1 以降の具象 Dialect クラスを検証しているテストや呼び出し元を更新してください。
+- `PartitionPlan.detaches()` を `PartitionPlan.expiries()` に改名しました。計画された期限切れ操作を参照する Java の呼び出し元やテストを更新してください。
+- `PartitionExpiry.Action` に `DROP_PARTITION` と `MOVE` を、`PartitionOperation` / `PartitionApprovedPlan.Operation` に `DROP_PARTITION` と `MOVE_PARTITION` を追加しました。これらの enum に対する網羅的な switch を更新してください。
+- `PartitionPolicy`、`PartitionExpiry`、`ParentTableIdentity`、`PartitionEnvironment`、`PlannedPartition`、`PartitionRunRecorder.DetachTarget` に任意のレコードコンポーネントを追加しました（既存の互換コンストラクタは維持しています）。既存の `DETACH` ポリシーの `policyFingerprint` は変わらないため、既存の承認済みプランは引き続き有効です。
+- 既存の RDBMS ポリシーについて YAML 設定の変更は不要です（`DETACH` では引き続き `expiry.mode` が必須です）。
+
 ## TOMLのルート値 {#toml-root-values}
 
 Jackson 3.3 は、TOML出力時のルート配列を、無効なTOMLとして出力する代わりに拒否します。
