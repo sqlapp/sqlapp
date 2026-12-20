@@ -2196,11 +2196,13 @@ public class PartitionApplier {
 			context.connection.abort(Runnable::run);
 			ended = true;
 		} catch (SQLException | RuntimeException | AbstractMethodError e) {
-			ended = isClosed(context.connection);
+			ended = isClosed(context.connection)
+					|| (context.support != null && context.support.isCloseSafeWithoutAbort());
 		}
-		// Close only a connection whose session has ended: it gives the place in a
-		// pool back. Some drivers commit an open transaction on close, so a
-		// connection that may still be open is left alone.
+		// Close only a connection whose session has ended, or that has nothing to
+		// commit: it gives the place in a pool back. Some drivers commit an open
+		// transaction on close, so any other connection that may still be open is
+		// left alone.
 		if (ended) {
 			try {
 				context.connection.close();

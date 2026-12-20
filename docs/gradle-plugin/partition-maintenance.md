@@ -849,8 +849,9 @@ policies:
 - Each partition carries explicit half-open date-granularity bounds
   (`'yyyy-MM-dd' <= VALUES < 'yyyy-MM-dd'`). SAP HANA's `TABLE_PARTITIONS`
   catalog stores date bounds in `yyyyMMdd` form, and `ADD PARTITION` DDL uses
-  date-only literals (`ALTER TABLE schema.table ADD PARTITION '2026-12-01' <=
-  VALUES < '2027-01-01'`) for `DATE`, `SECONDDATE` and `TIMESTAMP` columns.
+  date-only literals
+  (`ALTER TABLE schema.table ADD PARTITION '2026-12-01' <= VALUES < '2027-01-01'`)
+  for `DATE`, `SECONDDATE` and `TIMESTAMP` columns.
 - `DAY`, `MONTH` and `YEAR` intervals are supported. `HOUR` is reported as
   `UNSUPPORTED` (`UNSUPPORTED_OPERATION`) because SAP HANA RANGE partitions on
   a column key only accept date-granularity bounds.
@@ -861,6 +862,8 @@ policies:
   and `allowDefaultRowMove` are required (`DEFAULT_PARTITION_HAS_ROWS`
   otherwise).
 - SAP HANA DDL auto-commits, so creation runs outside a database transaction.
+  The SAP HANA driver does not support `abort`; because nothing is left to
+  commit, a lost connection is closed instead and the result is read back.
 - SAP HANA 2.0 has no metadata-only `DETACH` / `EXCHANGE` / `SWITCH` partition
   operation, so `expiry` (`DETACH`, `ARCHIVE`, `DROP`) is not supported and is
   reported as `UNSUPPORTED_OPERATION`. Expired partitions are still reported

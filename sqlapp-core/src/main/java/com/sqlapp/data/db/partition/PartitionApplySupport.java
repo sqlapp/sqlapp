@@ -26,6 +26,19 @@ public interface PartitionApplySupport {
 	}
 
 	/**
+	 * Tells whether a connection whose state is not known may be closed when its
+	 * driver cannot abort it. Some drivers commit an open transaction on close, so
+	 * the default leaves such a connection open. A database whose maintenance
+	 * statements each commit on their own has nothing left for close to commit.
+	 *
+	 * @return {@code true} when {@code close} cannot commit an unfinished change of
+	 *         the run
+	 */
+	default boolean isCloseSafeWithoutAbort() {
+		return false;
+	}
+
+	/**
 	 * @param connection connection
 	 * @return identity of the database; parts that cannot be read are {@code null}
 	 */

@@ -76,6 +76,7 @@ class PartitionApplierTest {
 		RuntimeException failSecondLoad;
 		boolean abortFails;
 		boolean closedAfterFailedAbort;
+		boolean closeSafeWithoutAbort;
 		DataType keyType = DataType.DATE;
 		boolean storeUtc;
 		boolean detachSupported = true;
@@ -243,6 +244,11 @@ class PartitionApplierTest {
 
 		FakeSupport(World world) {
 			this.world = world;
+		}
+
+		@Override
+		public boolean isCloseSafeWithoutAbort() {
+			return world.closeSafeWithoutAbort;
 		}
 
 		@Override
@@ -1040,6 +1046,20 @@ class PartitionApplierTest {
 		// tell the result
 		assertEquals(Status.COMMIT_UNCERTAIN, left.results().getFirst().status());
 		assertFalse(open.events.contains("lock events PT30S"));
+	}
+
+	@Test
+	void closesAConnectionWithoutAbortWhenTheDialectHasNothingToCommit() throws SQLException {
+		World world = world();
+		world.failCommit = true;
+		world.commitAppliesAnyway = true;
+		world.abortFails = true;
+		world.closeSafeWithoutAbort = true;
+		PartitionApplyResult result = apply(world, options(), "events");
+		assertTrue(world.events.indexOf("close main") < world.events.indexOf("lock events PT30S"),
+				world.events.toString());
+		assertEquals(PartitionApplyResult.ConnectionState.DISCARDED_AND_CLOSED, result.connectionState());
+		assertEquals(Status.VERIFIED_APPLIED, result.results().getFirst().status());
 	}
 
 	@Test

@@ -366,6 +366,7 @@ class SapHanaPartitionMaintenanceTest {
 	@Test
 	void applySupportClassifiesErrorsChecksTimeoutsAndManagesLocalLocks() throws SQLException {
 		SapHanaPartitionApplySupport support = new SapHanaPartitionApplySupport();
+		assertTrue(support.isCloseSafeWithoutAbort());
 		assertEquals(FailureKind.LOCK_TIMEOUT, support.classify(new SQLException("lock wait", "HY000", 131)));
 		assertEquals(FailureKind.LOCK_TIMEOUT, support.classify(new SQLException("deadlock", "HY000", 133)));
 		assertEquals(FailureKind.LOCK_TIMEOUT, support.classify(new SQLException("nowait", "HY000", 146)));

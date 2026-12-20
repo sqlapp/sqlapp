@@ -60,6 +60,15 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 	/** Lock keys held by each connection. */
 	private final Map<Connection, Set<String>> heldLocks = Collections.synchronizedMap(new IdentityHashMap<>());
 
+	/**
+	 * The SAP HANA driver does not support {@code abort} and reports a lost
+	 * connection as open. DDL commits on its own, so close has nothing to commit.
+	 */
+	@Override
+	public boolean isCloseSafeWithoutAbort() {
+		return true;
+	}
+
 	@Override
 	public DatabaseIdentity identify(Connection connection) {
 		try (Statement statement = connection.createStatement();

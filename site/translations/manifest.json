@@ -124,7 +124,7 @@
   "docs/schema/projections.md": "be9054b0e97000e04527765fd6ac41c12504a8af9ef067aac59830dbff4ac6d2",
   "docs/upgrading.md": "cda1fefcd6fb4e430863285115a400d1455fe9e846cc4f45a286053d7b5d7058",
   "docs/development/analytical-schema.md": "485b347e224c5022dafcb0a91bf03c819e2119f1fc6487e31d3d3f466e10edd2",
-  "docs/gradle-plugin/partition-maintenance.md": "777d41657de270b30d292d3c44d1c44607f385285b886a9ef3fad9181ca72c15",
+  "docs/gradle-plugin/partition-maintenance.md": "16cee31297c70249e1d2c6bb4d4b944cc95883ff13bc1ac9ab9cbe3d82e9d8f8",
   "docs/development/clickhouse-migration-target.md": "44d4955baa4300e62600d3f921440d0c838d730cb194c1f1a51183f8b8c9afc7",
   "docs/development/ddl-rehearsal-design.md": "32993ae50d16bb32d79cbc0bb5bf1bf5cea91dd74e3eb0c6a39820f58579815c",
   "docs/development/ddl-risk-diagnostics-design.md": "27b81ca1118df98d67733b199d1af49cd6f14899b0527c0479d0de5d861ae784",
