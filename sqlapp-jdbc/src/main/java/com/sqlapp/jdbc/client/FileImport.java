@@ -49,8 +49,10 @@ import java.util.Set;
  * A column that is not in the file keeps its value in an updated row and gets
  * the database default in a new one. Values are used as they are in the file;
  * every change, such as {@link #rtrim}, is requested explicitly. Columns are
- * named by column or property name. The normalization order is fixed: trim,
- * replace, NULL, type conversion, validation, duplicate check.
+ * named by column or property name. Configuration names that resolve to
+ * different columns as a column name and a property name are rejected as
+ * ambiguous, ignoring case. The normalization order is fixed: trim, replace,
+ * NULL, type conversion, validation, duplicate check.
  * </p>
  * <p>
  * An instance is not thread-safe.

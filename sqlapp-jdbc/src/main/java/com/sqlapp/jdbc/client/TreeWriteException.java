@@ -30,11 +30,11 @@ public class TreeWriteException extends SqlappJdbcException {
 	private static final long serialVersionUID = 1L;
 
 	private final WriteException.Reason reason;
-	private final transient TreeWriteResult result;
+	private transient TreeWriteResult result;
 
 	public TreeWriteException(final String message, final WriteException.Reason reason, final TreeWriteResult result,
 			final Throwable cause) {
-		super(message + (result != null ? " [" + result + "]" : ""), cause);
+		super(message, cause);
 		this.reason = reason;
 		this.result = result;
 	}
@@ -43,7 +43,28 @@ public class TreeWriteException extends SqlappJdbcException {
 		return reason;
 	}
 
-	/** Partial result; null when the failure happened before execution. */
+	@Override
+	String failureMessage() {
+		return super.failureMessage() + pendingTransactionMessage() + (result == null ? "" : " [" + result + "]");
+	}
+
+	@Override
+	TransactionOutcome failureOutcome() {
+		return result == null ? TransactionOutcome.NOT_REQUIRED : result.getTransactionOutcome();
+	}
+
+	@Override
+	void finishTransaction(final TransactionOutcome outcome) {
+		if (result != null) {
+			result = result.withOutcome(outcome);
+		}
+	}
+
+	/**
+	 * Partial result; null before execution. A PENDING result originating in an
+	 * owned inTransaction callback is finalized when that transaction ends;
+	 * previously obtained result snapshots remain unchanged.
+	 */
 	public TreeWriteResult getResult() {
 		return result;
 	}

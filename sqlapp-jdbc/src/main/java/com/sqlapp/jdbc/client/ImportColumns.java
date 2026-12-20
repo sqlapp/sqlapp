@@ -107,7 +107,7 @@ final class ImportColumns {
 	}
 
 	private Column requireColumn(final String name) {
-		final Column column = find(name);
+		final Column column = binding.inputColumn(name, "import setting");
 		if (column == null) {
 			throw new IllegalArgumentException(name + " is no column of " + binding.tableIdentity() + " or property of "
 					+ binding.type().getName());
@@ -188,8 +188,8 @@ final class ImportColumns {
 				errors.add(error(file, line, header, name, ImportError.Code.READ_ONLY_COLUMN, refusal));
 			}
 			written.add(name);
-			fields.add(new Field(header, column, values.apply(column, rules.get(name)),
-					column.isNotNull() || matchKey.contains(name)));
+			fields.add(new Field(header, column, values.apply(column, rules.get(name)), column.isNotNull()
+					|| matchKey.contains(name) || binding.version() != null && binding.version().column() == column));
 		}
 		for (final String header : settings.headers().keySet()) {
 			if (!objectRecord && !headers.contains(header)) {

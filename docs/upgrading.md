@@ -8,6 +8,35 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## sqlapp-jdbc transaction outcomes and input names
+
+`WriteException.getTransactionOutcome()` exposes transaction state without a
+partial result. Failures caught inside an owned transaction are finalized when
+the enclosing transaction ends. Read the exception's `getResult()` again to see
+the updated partial result; earlier result snapshots are unchanged. A failed
+rollback is now a suppressed `WriteException` with reason `ROLLBACK_FAILED`,
+outcome `UNKNOWN` and the original rollback failure as its cause, instead of a
+directly suppressed driver exception. Update exhaustive switches over
+`WriteException.Reason` and code inspecting suppressed rollback failures.
+
+Finalization applies only to failures from the enclosing transaction's scope;
+independent transactions retain their own state. Partial results of
+`ImportException`, `BulkInputException` and `TreeWriteException` are finalized
+under the same rule.
+
+File Import and Java bulk insert now reject a NULL version even for a nullable
+database column; supply an explicit version, normally zero. Unlike entity insert,
+they do not initialize it. XLSX import into a DATE column now rejects non-midnight
+times instead of discarding the time; use date-only cells or a timestamp column.
+
+File Import, Java bulk input and CSV Export settings now reject a name that
+identifies different DB columns as a column name and a Java property name.
+Previously the DB column won silently. Use an unambiguous name or rename the Java
+property. File headers and named object-record fields retain column precedence.
+Ordinary entity writes still accept Java property names only. Explicit Schema
+objects are shared; do not modify them or their descendants after building a
+client while it is in use.
+
 ## Automatic Schema discovery for sqlapp-jdbc
 
 Registering entities with `.register(...)` without `.schema(...)` now discovers

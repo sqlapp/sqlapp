@@ -55,16 +55,19 @@ final class SqlBatchExecutor {
 					for (int i = 0; i < chunk.inputs.size();) {
 						final EvaluatedSql first = chunk.inputs.get(i);
 						sql = first.sql();
-						first.log(log);
 						int endGroup = i + 1;
 						if (batching) {
 							while (endGroup < chunk.inputs.size() && sql.equals(chunk.inputs.get(endGroup).sql())) {
 								endGroup++;
 							}
 						}
+						first.log(log);
 						try (PreparedStatement statement = first.prepareUpdate(connection, timeout)) {
 							if (batching) {
 								for (int row = i; row < endGroup; row++) {
+									if (row != i && log.values()) {
+										chunk.inputs.get(row).log(log);
+									}
 									if (row != i) {
 										chunk.inputs.get(row).bindUpdate(statement);
 									}
@@ -74,8 +77,11 @@ final class SqlBatchExecutor {
 								try {
 									reported = statement.executeBatch();
 								} catch (final BatchUpdateException e) {
-									for (final long count : e.getLargeUpdateCounts()) {
-										counts.add(count);
+									final long[] partial = e.getLargeUpdateCounts();
+									if (partial != null) {
+										for (final long count : partial) {
+											counts.add(count);
+										}
 									}
 									throw e;
 								}

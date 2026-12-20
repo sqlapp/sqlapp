@@ -34,6 +34,8 @@ final class TransactionScope implements ConnectionProvider, ConnectionProvider.C
 	private boolean active = true;
 	private Throwable failure;
 	private boolean sessionStateUnknown;
+	private final java.util.Set<SqlappJdbcException> writeFailures = java.util.Collections
+			.newSetFromMap(new java.util.IdentityHashMap<>());
 
 	TransactionScope(final Connection connection) {
 		this.connection = connection;
@@ -77,6 +79,10 @@ final class TransactionScope implements ConnectionProvider, ConnectionProvider.C
 			failure = cause;
 		}
 		sessionStateUnknown |= unknownSessionState;
+		if (cause instanceof final SqlappJdbcException e && e.belongsTo(this)
+				&& e.failureOutcome() == TransactionOutcome.PENDING) {
+			writeFailures.add(e);
+		}
 	}
 
 	/** The first failed write, or null. */
@@ -90,5 +96,10 @@ final class TransactionScope implements ConnectionProvider, ConnectionProvider.C
 
 	void close() {
 		active = false;
+	}
+
+	void finish(final TransactionOutcome outcome) {
+		writeFailures.stream().filter(e -> e.failureOutcome() == TransactionOutcome.PENDING)
+				.forEach(e -> e.finishTransaction(outcome));
 	}
 }

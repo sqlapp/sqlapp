@@ -192,13 +192,13 @@ class SapHanaPartitionMaintenanceDockerTest {
 			dropQuietly(sql, "DROP SCHEMA HANA_PART_EXPR CASCADE");
 			sql.execute("CREATE SCHEMA HANA_PART_EXPR");
 
-			// 1. Bare SECONDDATE and TIMESTAMP columns: MONTH succeeds with date-only DDL; HOUR is UNSUPPORTED
+			// 1. Bare SECONDDATE and TIMESTAMP columns: MONTH succeeds with date-only DDL;
+			// HOUR is UNSUPPORTED
 			for (String type : new String[] { "SECONDDATE", "TIMESTAMP" }) {
 				String tableName = "EVENTS_" + type;
-				sql.execute("CREATE COLUMN TABLE HANA_PART_EXPR." + tableName
-						+ " (ID BIGINT NOT NULL, CREATED_AT " + type + " NOT NULL)"
-						+ " PARTITION BY RANGE (CREATED_AT) (PARTITION '" + prevMonth + "' <= VALUES < '"
-						+ currentMonth + "')");
+				sql.execute("CREATE COLUMN TABLE HANA_PART_EXPR." + tableName + " (ID BIGINT NOT NULL, CREATED_AT "
+						+ type + " NOT NULL)" + " PARTITION BY RANGE (CREATED_AT) (PARTITION '" + prevMonth
+						+ "' <= VALUES < '" + currentMonth + "')");
 
 				File hourPolicy = directory.resolve("bare-hour-" + type + ".yaml").toFile();
 				Files.writeString(hourPolicy.toPath(), """
@@ -215,7 +215,8 @@ class SapHanaPartitionMaintenanceDockerTest {
 				hourPlan.setFailOnProblems(false);
 				hourPlan.run();
 				PartitionPolicyResult hourRes = hourPlan.getResult().results().getFirst();
-				assertEquals(PartitionPolicyResult.Status.UNSUPPORTED, hourRes.status(), () -> hourRes.issues().toString());
+				assertEquals(PartitionPolicyResult.Status.UNSUPPORTED, hourRes.status(),
+						() -> hourRes.issues().toString());
 				assertTrue(hourRes.issues().stream()
 						.anyMatch(i -> i.code() == PartitionPlanIssue.Code.UNSUPPORTED_OPERATION));
 
@@ -243,11 +244,10 @@ class SapHanaPartitionMaintenanceDockerTest {
 			// 2. HOUR(CREATED_AT) expression key on TIMESTAMP with PARTITION OTHERS
 			sql.execute("CREATE COLUMN TABLE HANA_PART_EXPR.HOURLY_EVENTS"
 					+ " (ID BIGINT NOT NULL, CREATED_AT TIMESTAMP NOT NULL)"
-					+ " PARTITION BY RANGE (HOUR(CREATED_AT)) ("
-					+ "PARTITION '" + ymdh.format(prevHour) + "' <= VALUES < '" + ymdh.format(currentHour) + "', "
-					+ "PARTITION OTHERS)");
-			sql.execute("INSERT INTO HANA_PART_EXPR.HOURLY_EVENTS VALUES (1, '"
-					+ ts.format(currentHour.plusMinutes(15)) + "')");
+					+ " PARTITION BY RANGE (HOUR(CREATED_AT)) (" + "PARTITION '" + ymdh.format(prevHour)
+					+ "' <= VALUES < '" + ymdh.format(currentHour) + "', " + "PARTITION OTHERS)");
+			sql.execute("INSERT INTO HANA_PART_EXPR.HOURLY_EVENTS VALUES (1, '" + ts.format(currentHour.plusMinutes(15))
+					+ "')");
 
 			File hourExprPolicy = directory.resolve("expr-hour.yaml").toFile();
 			Files.writeString(hourExprPolicy.toPath(), """
@@ -282,8 +282,7 @@ class SapHanaPartitionMaintenanceDockerTest {
 
 			// 3. MONTH(CREATED_AT) expression key on DATE
 			sql.execute("CREATE COLUMN TABLE HANA_PART_EXPR.MONTHLY_ORDERS"
-					+ " (ID BIGINT NOT NULL, CREATED_AT DATE NOT NULL)"
-					+ " PARTITION BY RANGE (MONTH(CREATED_AT)) ("
+					+ " (ID BIGINT NOT NULL, CREATED_AT DATE NOT NULL)" + " PARTITION BY RANGE (MONTH(CREATED_AT)) ("
 					+ "PARTITION " + ym.format(prevMonth) + " <= VALUES < " + ym.format(currentMonth) + ")");
 			File monthExprPolicy = directory.resolve("expr-month.yaml").toFile();
 			Files.writeString(monthExprPolicy.toPath(), """
@@ -308,14 +307,12 @@ class SapHanaPartitionMaintenanceDockerTest {
 			replanMonth.setDataSource(ds);
 			replanMonth.setPolicyFile(monthExprPolicy);
 			replanMonth.run();
-			assertEquals(PartitionPolicyResult.Status.NO_CHANGE,
-					replanMonth.getResult().results().getFirst().status());
+			assertEquals(PartitionPolicyResult.Status.NO_CHANGE, replanMonth.getResult().results().getFirst().status());
 
 			// 4. YEAR(CREATED_AT) expression key on DATE
 			int currentYear = currentMonth.getYear();
 			sql.execute("CREATE COLUMN TABLE HANA_PART_EXPR.YEARLY_ORDERS"
-					+ " (ID BIGINT NOT NULL, CREATED_AT DATE NOT NULL)"
-					+ " PARTITION BY RANGE (YEAR(CREATED_AT)) ("
+					+ " (ID BIGINT NOT NULL, CREATED_AT DATE NOT NULL)" + " PARTITION BY RANGE (YEAR(CREATED_AT)) ("
 					+ "PARTITION " + (currentYear - 1) + " <= VALUES < " + currentYear + ")");
 			File yearExprPolicy = directory.resolve("expr-year.yaml").toFile();
 			Files.writeString(yearExprPolicy.toPath(), """

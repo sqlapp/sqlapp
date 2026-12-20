@@ -75,6 +75,7 @@ class Db2PartitionMaintenanceDockerTest {
 				assertInstanceOf(Db2_1150.class, dialect, "Expected Db2_1150+ dialect, got " + dialect);
 			}
 			verifyDateLifecycle(ds, schema, Files.createTempDirectory(directory, "db2-date-"));
+			verifySeveralDetachesInOneRun(ds, schema, Files.createTempDirectory(directory, "db2-multi-"));
 			verifyTimestampLifecycle(ds, schema, Files.createTempDirectory(directory, "db2-ts-"));
 			verifyDetachStatementTimeout(ds, schema, Files.createTempDirectory(directory, "db2-timeout-"));
 			for (String statement : List.of("ADD PARTITION", "DETACH PARTITION")) {
@@ -203,6 +204,114 @@ class Db2PartitionMaintenanceDockerTest {
 			assertFalse(tableExists(st, schema, pOld), "Detached table should be dropped by DROP retirement");
 			dropQuietly(st, schema + "." + table);
 		}
+	}
+
+	private void verifySeveralDetachesInOneRun(DataSource ds, String schema, Path workDir) throws Exception {
+		LocalDate currentMonth = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
+		LocalDate mMinus4 = currentMonth.minusMonths(4);
+		LocalDate mMinus3 = currentMonth.minusMonths(3);
+		LocalDate mMinus2 = currentMonth.minusMonths(2);
+		LocalDate mMinus1 = currentMonth.minusMonths(1);
+		LocalDate mPlus1 = currentMonth.plusMonths(1);
+
+		String table = "PM_MULTI";
+		String p4 = table + "_P" + YM.format(mMinus4);
+		String p3 = table + "_P" + YM.format(mMinus3);
+		String p1 = table + "_P" + YM.format(mMinus1);
+		String p0 = table + "_P" + YM.format(currentMonth);
+
+		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
+			dropQuietly(st, schema + "." + table);
+			dropQuietly(st, schema + "." + p4);
+			dropQuietly(st, schema + "." + p3);
+
+			st.execute("CREATE TABLE " + schema + "." + table + " (ID INTEGER NOT NULL, CREATED_AT DATE NOT NULL)"
+					+ " PARTITION BY RANGE (CREATED_AT) (" + " PARTITION \"" + p4 + "\" STARTING FROM ('" + mMinus4
+					+ "') INCLUSIVE ENDING AT ('" + mMinus3 + "') EXCLUSIVE," + " PARTITION \"" + p3
+					+ "\" STARTING FROM ('" + mMinus3 + "') INCLUSIVE ENDING AT ('" + mMinus2 + "') EXCLUSIVE,"
+					+ " PARTITION \"" + p1 + "\" STARTING FROM ('" + mMinus1 + "') INCLUSIVE ENDING AT ('"
+					+ currentMonth + "') EXCLUSIVE," + " PARTITION \"" + p0 + "\" STARTING FROM ('" + currentMonth
+					+ "') INCLUSIVE ENDING AT ('" + mPlus1 + "') EXCLUSIVE)");
+			st.execute("INSERT INTO " + schema + "." + table + " VALUES (4, '" + mMinus4.plusDays(5) + "'), (3, '"
+					+ mMinus3.plusDays(5) + "'), (1, '" + mMinus1.plusDays(5) + "'), (0, '" + currentMonth.plusDays(5)
+					+ "')");
+
+			Path policyFile = workDir.resolve("multi-policies.yaml");
+			Files.writeString(policyFile, """
+					policies:
+					  - id: db2-multi
+					    table: %s.%s
+					    interval: MONTH
+					    timeZone: UTC
+					    ahead: 0
+					    nameTemplate: "%s_P{start:yyyyMM}"
+					    retention:
+					      months: 1
+					    expiry:
+					      action: DETACH
+					      mode: NORMAL
+					      maxPerRun: 2
+					""".formatted(schema, table, table), StandardCharsets.UTF_8);
+
+			Path runDir = workDir.resolve("runs");
+			ApplyPartitionMaintenanceCommand apply = new ApplyPartitionMaintenanceCommand();
+			apply.setDataSource(ds);
+			apply.setPolicyFile(policyFile.toFile());
+			apply.setRunDirectory(runDir.toFile());
+			apply.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH));
+			apply.setLockTimeout(Duration.ofSeconds(5));
+			apply.setStatementTimeout(Duration.ofSeconds(30));
+			apply.run();
+
+			PartitionParentApplyResult result = apply.getResult().results().getFirst();
+			assertEquals(PartitionExpiryResult.Status.APPLIED, result.expiry().status(), () -> result.toString());
+			assertEquals(2, result.expiry().partitions().size(), () -> result.toString());
+			assertEquals(2, result.expiry().outcomes().size(), () -> result.toString());
+
+			assertEquals("4", idsDetached(st, "SELECT ID FROM " + schema + "." + p4 + " ORDER BY ID"));
+			assertEquals("3", idsDetached(st, "SELECT ID FROM " + schema + "." + p3 + " ORDER BY ID"));
+			assertEquals("0,1", ids(st, "SELECT ID FROM " + schema + "." + table + " ORDER BY ID"));
+
+			ApplyPartitionMaintenanceCommand second = new ApplyPartitionMaintenanceCommand();
+			second.setDataSource(ds);
+			second.setPolicyFile(policyFile.toFile());
+			second.setRunDirectory(runDir.toFile());
+			second.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH));
+			second.run();
+			assertEquals(PartitionExpiryResult.Status.NO_CHANGE,
+					second.getResult().results().getFirst().expiry().status(),
+					() -> second.getResult().results().getFirst().toString());
+		} finally {
+			try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
+				dropQuietly(st, schema + "." + p4);
+				dropQuietly(st, schema + "." + p3);
+				dropQuietly(st, schema + "." + table);
+			}
+		}
+	}
+
+	private static String idsDetached(Statement st, String sql) throws Exception {
+		Instant deadline = Instant.now().plusSeconds(60);
+		while (true) {
+			try {
+				return ids(st, sql);
+			} catch (SQLException e) {
+				if (e.getErrorCode() != -20285 || Instant.now().isAfter(deadline)) {
+					throw e;
+				}
+				Thread.sleep(500);
+			}
+		}
+	}
+
+	private static String ids(Statement st, String sql) throws SQLException {
+		StringBuilder sb = new StringBuilder();
+		try (ResultSet rs = st.executeQuery(sql)) {
+			while (rs.next()) {
+				sb.append(sb.isEmpty() ? "" : ",").append(rs.getInt(1));
+			}
+		}
+		return sb.toString();
 	}
 
 	private void verifyTimestampLifecycle(DataSource ds, String schema, Path workDir) throws Exception {

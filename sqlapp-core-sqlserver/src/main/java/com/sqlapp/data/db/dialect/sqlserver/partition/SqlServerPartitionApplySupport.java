@@ -200,6 +200,13 @@ public class SqlServerPartitionApplySupport implements PartitionApplySupport {
 
 	private static boolean appLock(Connection connection, ParentTableIdentity parent, int timeoutMs)
 			throws SQLException {
+		// With SET IMPLICIT_TRANSACTIONS ON, statements that do not touch a table
+		// (such as SET LOCK_TIMEOUT) do not start a transaction; sp_getapplock with
+		// @LockOwner = 'Transaction' requires an active transaction (e.g. during
+		// post-disconnect verification).
+		try (Statement st = connection.createStatement()) {
+			st.execute("IF @@TRANCOUNT = 0 BEGIN TRANSACTION");
+		}
 		String resource = "sqlapp:partition:" + parent.id();
 		try (CallableStatement cs = connection.prepareCall(
 				"{? = call sp_getapplock(@Resource = ?, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = ?)}")) {

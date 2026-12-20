@@ -35,6 +35,7 @@ public class SqlappJdbcException extends RuntimeException {
 
 	private final String sourceIdentity;
 	private String sql;
+	private transient java.lang.ref.WeakReference<ConnectionProvider.ConnectionLease> transactionLease;
 
 	public SqlappJdbcException(final String message) {
 		this(message, null, null);
@@ -71,7 +72,46 @@ public class SqlappJdbcException extends RuntimeException {
 	/** The message; it says when {@link #getSql()} has the SQL. */
 	@Override
 	public String getMessage() {
-		return sql == null ? super.getMessage() : super.getMessage() + " (getSql() returns the SQL)";
+		return sql == null ? failureMessage() : failureMessage() + " (getSql() returns the SQL)";
+	}
+
+	/** The failure details, before the common SQL suffix. */
+	String failureMessage() {
+		return super.getMessage();
+	}
+
+	/** Failure details without transaction-state or SQL suffixes. */
+	final String originalFailureMessage() {
+		return super.getMessage();
+	}
+
+	/**
+	 * Records the origin once; propagating through another transaction never
+	 * changes it.
+	 */
+	boolean bindTransaction(final ConnectionProvider.ConnectionLease lease) {
+		if (transactionLease == null) {
+			transactionLease = new java.lang.ref.WeakReference<>(lease);
+			return true;
+		}
+		return false;
+	}
+
+	boolean belongsTo(final ConnectionProvider.ConnectionLease lease) {
+		return transactionLease != null && transactionLease.get() == lease;
+	}
+
+	/** Overridden by failures that retain transaction state. */
+	TransactionOutcome failureOutcome() {
+		return null;
+	}
+
+	void finishTransaction(final TransactionOutcome outcome) {
+		// Failures without transaction state have nothing to finalize.
+	}
+
+	String pendingTransactionMessage() {
+		return failureOutcome() == TransactionOutcome.PENDING ? "; the caller must roll back its transaction" : "";
 	}
 
 	/** Adds the SQL to a client failure that has none; returns the failure. */

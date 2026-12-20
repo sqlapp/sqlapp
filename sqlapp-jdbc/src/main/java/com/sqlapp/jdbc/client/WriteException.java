@@ -59,6 +59,10 @@ public class WriteException extends SqlappJdbcException {
 		/** Commit failed; the final transaction state is unknown. */
 		COMMIT_FAILED,
 		/**
+		 * Rollback failed; attached as a suppressed exception to the original failure.
+		 */
+		ROLLBACK_FAILED,
+		/**
 		 * The write itself completed, but restoring or releasing the connection failed
 		 * afterwards; the result keeps the transaction outcome.
 		 */
@@ -66,13 +70,18 @@ public class WriteException extends SqlappJdbcException {
 	}
 
 	private final Reason reason;
-	private final transient WriteResult<?> result;
+	private transient WriteResult<?> result;
+	private TransactionOutcome transactionOutcome;
 
 	public WriteException(final String message, final Reason reason, final WriteResult<?> result,
 			final Throwable cause) {
-		super(message + (result != null ? " [" + result + "]" : ""), cause);
+		super(message, cause);
 		this.reason = reason;
-		this.result = result;
+		this.transactionOutcome = result == null || result.getTransactionOutcome() == null
+				? TransactionOutcome.NOT_REQUIRED
+				: result.getTransactionOutcome();
+		this.result = result != null && result.getTransactionOutcome() == null ? result.withOutcome(transactionOutcome)
+				: result;
 	}
 
 	/** Failure of a SQL statement, which has no result. */
@@ -80,10 +89,50 @@ public class WriteException extends SqlappJdbcException {
 		super(message, sourceIdentity, cause);
 		this.reason = reason;
 		this.result = null;
+		this.transactionOutcome = TransactionOutcome.NOT_REQUIRED;
 	}
 
 	public Reason getReason() {
 		return reason;
+	}
+
+	@Override
+	String failureMessage() {
+		return super.failureMessage() + pendingTransactionMessage() + (result == null ? "" : " [" + result + "]");
+	}
+
+	/**
+	 * Transaction state when this failure leaves the client. A write originating in
+	 * an owned inTransaction callback is initially PENDING; when that transaction
+	 * ends, the same exception and its partial result are updated to its final
+	 * state. Failures from independent transactions retain their own state.
+	 * External transaction owners must resolve PENDING themselves.
+	 */
+	public TransactionOutcome getTransactionOutcome() {
+		return transactionOutcome;
+	}
+
+	/**
+	 * Updates the failure without replacing its identity, SQL or driver evidence.
+	 */
+	static <T extends Throwable> T withOutcome(final T failure, final TransactionOutcome outcome) {
+		if (failure instanceof final WriteException e) {
+			e.finishTransaction(outcome);
+		}
+		return failure;
+	}
+
+	@Override
+	TransactionOutcome failureOutcome() {
+		return transactionOutcome;
+	}
+
+	@Override
+	void finishTransaction(final TransactionOutcome outcome) {
+		transactionOutcome = outcome;
+		if (result != null) {
+			result = result.withOutcome(outcome);
+		}
 	}
 
 	/**

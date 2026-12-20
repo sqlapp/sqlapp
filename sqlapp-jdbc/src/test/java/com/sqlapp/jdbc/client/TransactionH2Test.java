@@ -123,6 +123,7 @@ class TransactionH2Test {
 		assertEquals("text", e.getSourceIdentity());
 		assertTrue(e.getMessage().contains("SQLState=23505"), e.getMessage());
 		assertNull(e.getResult());
+		assertEquals(TransactionOutcome.ROLLED_BACK, e.getTransactionOutcome());
 		assertEquals(List.of("setAutoCommit(false)", "rollback", "setAutoCommit(true)", "close"), database.events);
 	}
 
@@ -141,6 +142,7 @@ class TransactionH2Test {
 			final SqlappJdbcClient borrowed = client(SqlappJdbcClient.builder(connection));
 			final WriteException e = assertThrows(WriteException.class, () -> rename(borrowed, "A", "x").update());
 			assertEquals(WriteException.Reason.TRANSACTION_REQUIRED, e.getReason());
+			assertEquals(TransactionOutcome.NOT_REQUIRED, e.getTransactionOutcome());
 			connection.setAutoCommit(false);
 			database.events.clear();
 			assertEquals(1, rename(borrowed, "A", "pending").update());
@@ -201,6 +203,8 @@ class TransactionH2Test {
 			caught.set(assertThrows(WriteException.class, () -> tx.insert(employee("B"))));
 		}));
 		assertSame(caught.get(), e.getCause());
+		assertTrue(e.getMessage().contains(caught.get().originalFailureMessage()), e.getMessage());
+		assertFalse(e.getMessage().contains("the caller must roll back"), e.getMessage());
 		assertThrows(WriteException.class, () -> jdbc.useTransaction(tx -> {
 			rename(tx, "A", "x").update();
 			assertThrows(TreeWriteException.class, () -> tx.insertTree(new Order("a name that is longer than 20")));
@@ -265,12 +269,19 @@ class TransactionH2Test {
 					throw new AssertionError("must not run");
 				})));
 		assertEquals(WriteException.Reason.TRANSACTION_REQUIRED, nested.getReason());
+		assertEquals(TransactionOutcome.NOT_REQUIRED, nested.getTransactionOutcome());
+		assertFalse(nested.getMessage().contains("the caller must roll back"));
 		assertTrue(nested.getMessage().contains("READ_COMMITTED"), nested.getMessage());
 		try (Connection connection = database.getConnection()) {
 			final SqlappJdbcClient borrowed = client(SqlappJdbcClient.builder(connection));
 			connection.setAutoCommit(false);
-			assertThrows(WriteException.class, () -> borrowed.useTransaction(IsolationLevel.SERIALIZABLE, tx -> {
-			}));
+			final WriteException rejected = assertThrows(WriteException.class,
+					() -> borrowed.useTransaction(IsolationLevel.SERIALIZABLE, tx -> {
+						throw new AssertionError("must not run");
+					}));
+			assertEquals(WriteException.Reason.TRANSACTION_REQUIRED, rejected.getReason());
+			assertEquals(TransactionOutcome.NOT_REQUIRED, rejected.getTransactionOutcome());
+			assertFalse(rejected.getMessage().contains("the caller must roll back"));
 			connection.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
 			database.events.clear();
 			borrowed.useTransaction(IsolationLevel.SERIALIZABLE, tx -> rename(tx, "A", "x").update());
@@ -294,6 +305,7 @@ class TransactionH2Test {
 					throw new AssertionError("must not run");
 				}));
 		assertEquals(WriteException.Reason.UNSUPPORTED, e.getReason());
+		assertEquals(TransactionOutcome.NOT_REQUIRED, e.getTransactionOutcome());
 		// Not started, so not rolled back; the level cannot be restored either.
 		assertEquals(List.of("setTransactionIsolation(8)", "setTransactionIsolation(2)", "abort", "close"),
 				database.events);
@@ -317,6 +329,7 @@ class TransactionH2Test {
 		final WriteException commit = assertThrows(WriteException.class,
 				() -> jdbc.useTransaction(tx -> rename(tx, "A", "x").update()));
 		assertEquals(WriteException.Reason.COMMIT_FAILED, commit.getReason());
+		assertEquals(TransactionOutcome.UNKNOWN, commit.getTransactionOutcome());
 		assertEquals(List.of("setAutoCommit(false)", "commit", "abort", "close"), database.events);
 		database.failing.clear();
 		database.events.clear();
@@ -328,6 +341,10 @@ class TransactionH2Test {
 			throw failure;
 		})));
 		assertEquals(1, failure.getSuppressed().length);
+		final WriteException rollback = assertInstanceOf(WriteException.class, failure.getSuppressed()[0]);
+		assertEquals(WriteException.Reason.ROLLBACK_FAILED, rollback.getReason());
+		assertEquals(TransactionOutcome.UNKNOWN, rollback.getTransactionOutcome());
+		assertInstanceOf(SQLException.class, rollback.getCause());
 		assertEquals(List.of("setAutoCommit(false)", "rollback", "abort", "close"), database.events);
 		database.failing.clear();
 		database.events.clear();
@@ -336,7 +353,83 @@ class TransactionH2Test {
 		final WriteException cleanup = assertThrows(WriteException.class,
 				() -> jdbc.useTransaction(tx -> rename(tx, "A", "kept").update()));
 		assertEquals(WriteException.Reason.CLEANUP_FAILED, cleanup.getReason());
+		assertEquals(TransactionOutcome.COMMITTED, cleanup.getTransactionOutcome());
 		database.failing.clear();
 		assertEquals(List.of("kept", "name B"), names(jdbc));
+	}
+
+	@Test
+	void allSqlWriteEntrypointsReportRollbackFailure() {
+		final List<java.util.function.Consumer<SqlappJdbcClient>> operations = List.of(
+				c -> c.sql("UPDATE missing_table SET value = 1").update(),
+				c -> c.sql("UPDATE missing_table SET value = 1").updateAndReturnKeys(),
+				c -> c.sql("UPDATE missing_table SET value = 1").batchUpdate(List.of(java.util.Map.of())),
+				c -> c.call("{call missing_procedure()}").execute(),
+				c -> c.useTransaction(tx -> tx.sql("UPDATE missing_table SET value = 1").update()));
+		database.failing.add("rollback");
+		for (final var operation : operations) {
+			final WriteException failure = assertThrows(WriteException.class, () -> operation.accept(jdbc));
+			assertEquals(WriteException.Reason.EXECUTION_FAILED, failure.getReason());
+			assertEquals(TransactionOutcome.UNKNOWN, failure.getTransactionOutcome());
+			assertEquals(WriteException.Reason.ROLLBACK_FAILED,
+					assertInstanceOf(WriteException.class, failure.getSuppressed()[0]).getReason());
+		}
+	}
+
+	@Test
+	void caughtFailuresAndPartialResultsReceiveTheEnclosingOutcome() {
+		final AtomicReference<WriteException> sql = new AtomicReference<>();
+		final AtomicReference<WriteException> entity = new AtomicReference<>();
+		final WriteException outer = assertThrows(WriteException.class, () -> jdbc.useTransaction(tx -> {
+			sql.set(assertThrows(WriteException.class, () -> tx.sql("UPDATE missing_table SET value = 1").update()));
+			entity.set(assertThrows(WriteException.class, () -> tx.insert(employee("A"))));
+			assertEquals(TransactionOutcome.PENDING, sql.get().getTransactionOutcome());
+			assertEquals(TransactionOutcome.PENDING, entity.get().getResult().getTransactionOutcome());
+		}));
+		assertEquals(TransactionOutcome.ROLLED_BACK, outer.getTransactionOutcome());
+		assertEquals(TransactionOutcome.ROLLED_BACK, sql.get().getTransactionOutcome());
+		assertEquals(TransactionOutcome.ROLLED_BACK, entity.get().getTransactionOutcome());
+		assertEquals(TransactionOutcome.ROLLED_BACK, entity.get().getResult().getTransactionOutcome());
+	}
+
+	@Test
+	void propagatedInnerFailureKeepsItsIdentityAndFinalOutcome() {
+		final AtomicReference<WriteException> inner = new AtomicReference<>();
+		database.failing.add("rollback");
+		final WriteException outer = assertThrows(WriteException.class, () -> jdbc.useTransaction(tx -> {
+			inner.set(assertThrows(WriteException.class, () -> tx.insert(employee("A"))));
+			throw inner.get();
+		}));
+		assertSame(inner.get(), outer);
+		assertEquals(TransactionOutcome.UNKNOWN, outer.getTransactionOutcome());
+		assertEquals(TransactionOutcome.UNKNOWN, outer.getResult().getTransactionOutcome());
+	}
+
+	@Test
+	void borrowedFailureAndCleanupKeepThePendingOutcome() throws Exception {
+		try (Connection connection = database.getConnection()) {
+			connection.setAutoCommit(false);
+			final SqlappJdbcClient borrowed = SqlappJdbcClient.builder(() -> new ConnectionProvider.ConnectionLease() {
+				public Connection connection() {
+					return connection;
+				}
+
+				public boolean ownsTransaction() {
+					return false;
+				}
+
+				public void release() throws SQLException {
+					throw new SQLException("release");
+				}
+			}).build();
+			final WriteException failed = assertThrows(WriteException.class,
+					() -> borrowed.sql("UPDATE missing_table SET value = 1").update());
+			assertEquals(TransactionOutcome.PENDING, failed.getTransactionOutcome());
+			final WriteException cleanup = assertThrows(WriteException.class,
+					() -> rename(borrowed, "A", "pending").update());
+			assertEquals(WriteException.Reason.CLEANUP_FAILED, cleanup.getReason());
+			assertEquals(TransactionOutcome.PENDING, cleanup.getTransactionOutcome());
+			connection.rollback();
+		}
 	}
 }

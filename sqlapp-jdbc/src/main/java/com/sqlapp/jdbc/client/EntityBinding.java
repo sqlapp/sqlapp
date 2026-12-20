@@ -536,6 +536,17 @@ final class EntityBinding {
 				+ table.getName() + "; map it with @DbColumn or exclude it with @DbTransient");
 	}
 
+	/** Resolves a user setting, refusing conflicting column and property names. */
+	Column inputColumn(final String name, final String label) {
+		final Column column = findColumn(table, name, label);
+		final List<PropertyBinding> matches = properties.stream().filter(p -> p.name().equalsIgnoreCase(name)).toList();
+		if (matches.size() > 1 || column != null && !matches.isEmpty() && column != matches.get(0).column()) {
+			throw new IllegalArgumentException("Ambiguous " + label + " name '" + name
+					+ "': column and property names must resolve to one column; rename the property or use an unambiguous name");
+		}
+		return column != null ? column : matches.isEmpty() ? null : matches.get(0).column();
+	}
+
 	static Column findColumn(final Table table, final String name, final String label) {
 		final Column exact = table.getColumns().stream().filter(c -> name.equals(c.getName())).findFirst().orElse(null);
 		if (exact != null) {

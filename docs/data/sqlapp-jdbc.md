@@ -616,6 +616,9 @@ ambiguous tables and metadata failures stop client construction.
 
 Mappings are compiled and validated once. Subsequent operations and transaction
 clients reuse the same snapshot; rebuild the client after database schema changes.
+Explicit Schema objects are shared, not copied. Do not modify a supplied catalog,
+schema, table or its descendants after building a client while that client is in
+use; this is a prerequisite of the client's immutability and thread safety.
 The library releases an acquired connection and never changes or ends a borrowed
 connection's transaction. Dialect support and metadata completeness depend on the
 existing reader; automatic discovery is tested with H2 and HSQLDB.
@@ -899,14 +902,37 @@ A failure raises `WriteException`. Its `getReason()` says why the write failed
 and, for an object write, its `getResult()` holds the entries executed before the
 failure and the transaction outcome.
 
+`WriteException.getTransactionOutcome()` also reports the state for SQL updates,
+generated-key updates, SQL batches, calls and transaction callbacks, even when
+there is no partial result. A failed rollback reports `UNKNOWN`; a cleanup failure
+after commit reports `COMMITTED`, while cleanup of a joined transaction reports
+`PENDING`. `NOT_REQUIRED` means the operation did not start a transaction that
+needed ending. These states depend on the database's transaction support; they
+do not make non-transactional DDL rollbackable.
+
+Inside an owned `inTransaction` callback a write exception from the callback's
+client initially reports
+`PENDING`. When the outer transaction ends, the same exception and the partial
+result returned by its `getResult()` are updated to the final state, including
+exceptions caught by the callback. Inspect them after the outer call returns or
+throws; previously obtained result snapshots remain unchanged. An external
+transaction owner's later commit or rollback is not observed by the client.
+Only failures originating in that scope are finalized; failures propagated from
+an independent client retain their own transaction outcome. This also finalizes
+the partial results of `ImportException`, `BulkInputException` and
+`TreeWriteException` originating in the callback's scope.
+Callback exceptions propagate unchanged. If rollback fails, their
+`getSuppressed()` includes a `WriteException` with reason `ROLLBACK_FAILED`,
+outcome `UNKNOWN` and the driver's rollback failure as its cause.
+
 When the client owns the connection and cannot confirm how its transaction
 ended (a failed rollback or commit, outcome `UNKNOWN`), it does not restore
 auto-commit, which would commit pending work; it aborts the connection with
 `Connection.abort`, so a pool evicts it, and releases it. It does the same when
 restoring auto-commit fails. A failure while
 restoring or releasing the connection after a completed write raises
-`CLEANUP_FAILED`, and `getResult()` keeps the outcome, for example
-`COMMITTED`.
+`CLEANUP_FAILED`, and `getTransactionOutcome()` keeps the outcome, for example
+`COMMITTED`; object writes also retain it in `getResult()`.
 
 ### Spring
 
@@ -1075,6 +1101,15 @@ exception thrown by the callback itself propagates unchanged after the owned
 transaction is rolled back.
 
 ## Bulk input from Java
+
+File Import, Java bulk input and CSV Export settings accept a DB column name or
+a mapped Java property name. If a name identifies different columns in those two
+namespaces, the setting is refused; choose an unambiguous name or rename the Java
+property. This includes column selections, match keys, update columns, mapping
+targets and normalization rules. Ordinary entity writes continue to take Java
+property names only. File headers and named object-record fields keep DB-column
+precedence, with a property-name fallback, so exported column headers can be
+imported without ambiguity checks on their names.
 
 ```java
 ImportResult inserted = jdbc.bulkInto(Employee.class).from(employees).insert();
@@ -1283,6 +1318,8 @@ ImportResult result = jdbc.importFile(Path.of("products.xlsx"))
   to the target date, time or timestamp. `dateFormat` and `numberFormat` apply to text cells only;
   offset-aware targets require text with an explicit offset. Excel's fictitious
   1900-02-29 is rejected. Character targets retain formatted date text.
+  A DATE target rejects cells with a non-midnight time instead of discarding it;
+  midnight cells can be imported as dates.
 - Missing and blank cells are NULL; explicit empty text remains an empty string.
   Missing trailing cells are padded to the header width, extra nonempty cells are
   errors, and completely blank data rows are skipped. Error row numbers refer to
@@ -1334,6 +1371,9 @@ files written by sqlapp, so write the path `C:\temp` as `C:\\temp`.
 
 The primary key is never updated. With another `matchKey`, a primary key in the file
 is used for new rows only. A type with a version property can only be inserted.
+File Import and Java bulk input require an explicit non-NULL version for each
+inserted row, even when the database column is nullable. Unlike entity insert,
+these input APIs do not initialize a null version to zero.
 
 ### Checking a file
 

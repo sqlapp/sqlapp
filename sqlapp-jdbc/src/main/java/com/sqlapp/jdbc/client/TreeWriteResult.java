@@ -65,6 +65,12 @@ public final class TreeWriteResult {
 		this.diagnostics = List.copyOf(diagnostics);
 	}
 
+	/** Retains execution evidence while finalizing the enclosing transaction. */
+	TreeWriteResult withOutcome(final TransactionOutcome outcome) {
+		return new TreeWriteResult(root, generated, entityCount, rootCount, updateCount, deleteCount, execution,
+				outcome, diagnostics);
+	}
+
 	/** Root table identity of the tree. */
 	public String getRoot() {
 		return root;

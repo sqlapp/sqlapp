@@ -205,4 +205,22 @@ class SqlDiagnosticsTest {
 		runAll(client(true));
 		assertEquals(List.of(), log.messages);
 	}
+
+	@Test
+	void batchSqlIsLoggedWhenPreparationFails() {
+		assertThrows(SqlBatchException.class,
+				() -> jdbc.sql("UPDATE missing SET item=/*item*/'x'").batchUpdate(List.of(Map.of("item", "secret"))));
+		assertEquals(1, log.messages.size());
+		assertTrue(log.messages.getFirst().contains("UPDATE missing SET item = ?"), log.messages.toString());
+		assertFalse(log.messages.getFirst().contains("secret"));
+	}
+
+	@Test
+	void sqlBatchLogsEachRowsValuesWhenRequested() {
+		client(true).sql("UPDATE \"order_line\" SET \"item\"=/*item*/'x'")
+				.batchUpdate(List.of(Map.of("item", "first"), Map.of("item", "second")));
+		assertEquals(2, log.messages.size());
+		assertTrue(log.messages.get(0).contains("item=first"), log.messages.toString());
+		assertTrue(log.messages.get(1).contains("item=second"), log.messages.toString());
+	}
 }

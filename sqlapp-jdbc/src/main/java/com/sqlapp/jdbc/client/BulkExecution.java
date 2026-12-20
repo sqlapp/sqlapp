@@ -278,11 +278,12 @@ final class BulkExecution {
 				throw client.thrown(failure, cleanup);
 			}
 			if (cleanup != null) {
-				throw client.exceptionTranslator()
-						.apply(new ImportException(
-								"The import ended with transaction outcome " + state.outcome
-										+ ", but cleaning up the connection failed: " + cleanup,
-								ImportException.Reason.CLEANUP_FAILED, state.result(), cleanup));
+				final ImportException cleanupFailure = new ImportException(
+						"The import ended with transaction outcome " + state.outcome
+								+ ", but cleaning up the connection failed: " + cleanup,
+						ImportException.Reason.CLEANUP_FAILED, state.result(), cleanup);
+				cleanupFailure.bindTransaction(lease);
+				throw client.exceptionTranslator().apply(cleanupFailure);
 			}
 			return state.result();
 		}
@@ -371,8 +372,7 @@ final class BulkExecution {
 			if (!owns) {
 				state.outcome = reason == ImportException.Reason.TRANSACTION_REQUIRED ? TransactionOutcome.NOT_REQUIRED
 						: TransactionOutcome.PENDING;
-				detail = state.outcome == TransactionOutcome.NOT_REQUIRED ? "; the target was not changed"
-						: "; the caller must roll back its transaction";
+				detail = state.outcome == TransactionOutcome.NOT_REQUIRED ? "; the target was not changed" : "";
 			} else if (phase == Phase.COMMIT) {
 				unusable = true;
 				state.outcome = TransactionOutcome.UNKNOWN;

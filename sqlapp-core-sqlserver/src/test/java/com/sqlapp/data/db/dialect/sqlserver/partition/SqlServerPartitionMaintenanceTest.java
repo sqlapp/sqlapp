@@ -9,13 +9,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
+import java.sql.CallableStatement;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -24,6 +27,7 @@ import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.dialect.sqlserver.DialectHolder;
 import com.sqlapp.data.db.partition.DatabaseIdentity;
+import com.sqlapp.data.db.partition.ParentTableIdentity;
 import com.sqlapp.data.db.partition.PartitionBound;
 import com.sqlapp.data.db.partition.PartitionBoundValue;
 import com.sqlapp.data.db.partition.PartitionExpiry;
@@ -377,6 +381,36 @@ class SqlServerPartitionMaintenanceTest {
 			}
 			throw new UnsupportedOperationException(m.getName());
 		});
+	}
+
+	@Test
+	void lockStartsTransactionBeforeTransactionScopedAppLock() throws SQLException {
+		SqlServerPartitionApplySupport support = new SqlServerPartitionApplySupport();
+		List<String> executed = new ArrayList<>();
+		Connection conn = proxy(Connection.class, (c, m, a) -> switch (m.getName()) {
+		case "createStatement" -> proxy(Statement.class, (s, sm, sa) -> switch (sm.getName()) {
+		case "execute" -> {
+			executed.add((String) sa[0]);
+			yield false;
+		}
+		case "close" -> null;
+		default -> throw new UnsupportedOperationException(sm.getName());
+		});
+		case "prepareCall" -> {
+			executed.add((String) a[0]);
+			yield proxy(CallableStatement.class, (cs, csm, csa) -> switch (csm.getName()) {
+			case "registerOutParameter", "setString", "setInt", "close" -> null;
+			case "execute" -> false;
+			case "getInt" -> 0;
+			default -> throw new UnsupportedOperationException(csm.getName());
+			});
+		}
+		default -> throw new UnsupportedOperationException(m.getName());
+		});
+		assertTrue(support.lock(conn, new ParentTableIdentity(42L, "dbo", "orders"), Duration.ofSeconds(1)));
+		assertEquals(2, executed.size());
+		assertEquals("IF @@TRANCOUNT = 0 BEGIN TRANSACTION", executed.get(0));
+		assertTrue(executed.get(1).contains("sp_getapplock"));
 	}
 
 	@SuppressWarnings("unchecked")

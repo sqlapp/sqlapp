@@ -1,6 +1,7 @@
 /* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package com.sqlapp.data.db.dialect.test.informix;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -38,12 +39,14 @@ import com.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.dialect.DialectResolver;
 import com.sqlapp.data.db.dialect.informix.Informix;
+import com.sqlapp.data.db.dialect.test.LostConnection;
 import com.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import com.sqlapp.data.db.partition.PartitionExpiry;
 import com.sqlapp.data.db.partition.PartitionExpiryResult;
 import com.sqlapp.data.db.partition.PartitionParentApplyResult;
 import com.sqlapp.data.db.partition.PartitionPlanIssue;
 import com.sqlapp.data.db.partition.PartitionPolicyResult;
+import com.sqlapp.exceptions.CommandException;
 
 /**
  * Real-engine verification of IBM Informix partition maintenance on Informix
@@ -102,6 +105,9 @@ class InformixPartitionMaintenanceDockerTest {
 			verifyRemainderRowMove(ds, Files.createTempDirectory(directory, "ifx-rem-"));
 			verifyDateTimeLifecycle(ds, Files.createTempDirectory(directory, "ifx-dt-"));
 			verifyIntervalTableRejected(ds, Files.createTempDirectory(directory, "ifx-interval-"));
+			for (boolean applied : new boolean[] { true, false }) {
+				verifyLostDetach(ds, applied, Files.createTempDirectory(directory, "ifx-lost-"));
+			}
 		} finally {
 			try (Connection cleanup = DriverManager.getConnection(endpoint + "sysmaster" + options, "informix",
 					"in4mix"); Statement st = cleanup.createStatement()) {
@@ -296,6 +302,91 @@ class InformixPartitionMaintenanceDockerTest {
 		planCmd.setFailOnProblems(false);
 		planCmd.run();
 		assertEquals(PartitionPolicyResult.Status.UNSUPPORTED, planCmd.getResult().results().getFirst().status());
+	}
+
+	private void verifyLostDetach(DataSource ds, boolean applied, Path workDir) throws Exception {
+		LocalDate currentMonth = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
+		LocalDate mMinus3 = currentMonth.minusMonths(3);
+		LocalDate mMinus2 = currentMonth.minusMonths(2);
+		LocalDate mMinus1 = currentMonth.minusMonths(1);
+		LocalDate mPlus1 = currentMonth.plusMonths(1);
+
+		String table = "pm_lost";
+		String pOld = table + "_p" + YM.format(mMinus3);
+		String pPrev = table + "_p" + YM.format(mMinus1);
+		String pCur = table + "_p" + YM.format(currentMonth);
+		String label = "Informix DETACH applied=" + applied + ": ";
+
+		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
+			dropQuietly(st, "informix." + pOld);
+			dropQuietly(st, "informix." + table);
+			st.execute("CREATE TABLE informix." + table + " (id INTEGER NOT NULL, created_at DATE NOT NULL)"
+					+ " FRAGMENT BY EXPRESSION" + " PARTITION " + pOld + " (created_at >= " + mdy(mMinus3)
+					+ " AND created_at < " + mdy(mMinus2) + ") IN rootdbs," + " PARTITION " + pPrev + " (created_at >= "
+					+ mdy(mMinus1) + " AND created_at < " + mdy(currentMonth) + ") IN rootdbs," + " PARTITION " + pCur
+					+ " (created_at >= " + mdy(currentMonth) + " AND created_at < " + mdy(mPlus1) + ") IN rootdbs");
+			st.execute("INSERT INTO informix." + table + " VALUES (1, " + mdy(mMinus3.plusDays(5)) + ")");
+			st.execute("INSERT INTO informix." + table + " VALUES (2, " + mdy(mMinus1.plusDays(5)) + ")");
+
+			Path policyFile = workDir.resolve("lost-policy.yaml");
+			Files.writeString(policyFile, """
+					policies:
+					  - id: ifx-lost
+					    table: informix.%s
+					    interval: MONTH
+					    timeZone: UTC
+					    ahead: 0
+					    nameTemplate: "%s_p{start:yyyyMM}"
+					    retention:
+					      months: 1
+					    expiry:
+					      action: DETACH
+					      mode: NORMAL
+					      maxPerRun: 1
+					""".formatted(table, table), StandardCharsets.UTF_8);
+
+			PartitionParentApplyResult first = applyLost(LostConnection.atCommitAfter(ds, "DETACH PARTITION", applied),
+					policyFile, workDir);
+			PartitionExpiryResult.Status expectedFirst = applied ? PartitionExpiryResult.Status.VERIFIED_APPLIED
+					: PartitionExpiryResult.Status.VERIFIED_NOT_APPLIED;
+
+			PartitionParentApplyResult second = applyLost(ds, policyFile, workDir);
+			PartitionExpiryResult.Status expectedSecond = applied ? PartitionExpiryResult.Status.NO_CHANGE
+					: PartitionExpiryResult.Status.APPLIED;
+
+			assertAll(() -> assertEquals(expectedFirst, first.expiry().status(), () -> label + first),
+					() -> assertEquals(expectedSecond, second.expiry().status(), () -> label + second),
+					() -> assertEquals(1, count(st, "SELECT COUNT(*) FROM informix." + pOld), label),
+					() -> assertEquals(1, count(st, "SELECT COUNT(*) FROM informix." + table), label));
+		} finally {
+			try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
+				dropQuietly(st, "informix." + pOld);
+				dropQuietly(st, "informix." + table);
+			}
+		}
+	}
+
+	private static PartitionParentApplyResult applyLost(DataSource ds, Path policyFile, Path workDir) {
+		ApplyPartitionMaintenanceCommand apply = new ApplyPartitionMaintenanceCommand();
+		apply.setDataSource(ds);
+		apply.setPolicyFile(policyFile.toFile());
+		apply.setRunDirectory(workDir.resolve("runs").toFile());
+		apply.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH));
+		apply.setLockTimeout(Duration.ofSeconds(5));
+		apply.setStatementTimeout(Duration.ofSeconds(30));
+		try {
+			apply.run();
+		} catch (CommandException e) {
+			// caller asserts the result of a run that did not succeed
+		}
+		return apply.getResult().results().getFirst();
+	}
+
+	private static void dropQuietly(Statement st, String qualified) {
+		try {
+			st.execute("DROP TABLE " + qualified);
+		} catch (SQLException ignored) {
+		}
 	}
 
 	private static String mdy(LocalDate d) {

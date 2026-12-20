@@ -61,7 +61,10 @@ public final class FileExport {
 		this.files = files;
 	}
 
-	/** Select mapped columns/property names, preserving this order. */
+	/**
+	 * Select mapped columns/property names, preserving this order. A name that
+	 * identifies different columns as a column name and a property name is refused.
+	 */
 	public FileExport columns(final String... names) {
 		requested = List.of(names);
 		return this;
@@ -94,13 +97,10 @@ public final class FileExport {
 	}
 
 	private Column resolve(final String name) {
-		final Column column = EntityBinding.findColumn(binding.table(), name, "CSV export");
-		if (column != null)
-			return column;
-		final var matches = binding.properties().stream().filter(p -> p.name().equalsIgnoreCase(name)).toList();
-		if (matches.size() != 1)
-			throw new IllegalArgumentException("Unknown or ambiguous export column: " + name);
-		return matches.get(0).column();
+		final Column column = binding.inputColumn(name, "CSV export");
+		if (column == null)
+			throw new IllegalArgumentException("Unknown export column: " + name);
+		return column;
 	}
 
 	private List<Column> selection() {
@@ -253,7 +253,8 @@ public final class FileExport {
 				final FileImport settings = new FileImport(client, path).into(binding.type());
 				if (includeIdentity)
 					settings.keepIdentity();
-				if (!key.isEmpty())
+				if (!key.isEmpty() && (binding.table().getPrimaryKeyConstraint() == null || !key.equals(binding.table()
+						.getPrimaryKeyConstraint().getColumns().stream().map(column -> column.getName()).toList())))
 					settings.matchKey(key.toArray(String[]::new));
 				List<String> blockers;
 				try {

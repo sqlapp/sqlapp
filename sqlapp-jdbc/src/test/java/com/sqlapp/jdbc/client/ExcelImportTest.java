@@ -107,12 +107,27 @@ class ExcelImportTest {
 				try (var reader = new ExcelReader(settings(save(book)))) {
 					reader.read();
 					final var value = (ExcelReader.Cell) reader.read().values().getFirst();
-					assertEquals(java.time.LocalDate.of(2026, 12, 20), value.value(DataType.DATE));
+					assertEquals("2026-12-20T13:14:15", value.value(DataType.DATE));
 					assertEquals(java.time.LocalTime.of(13, 14, 15), value.value(DataType.TIME));
 					assertEquals(LocalDateTime.of(2026, 12, 20, 13, 14, 15), value.value(DataType.TIMESTAMP));
 				}
 			}
 		}
+	}
+
+	@Test
+	void dateColumnsRefuseNonMidnightExcelTimes() throws Exception {
+		final var table = new com.sqlapp.data.schemas.Table("t");
+		final var column = new com.sqlapp.data.schemas.Column("day").setDataType(DataType.DATE);
+		table.getColumns().add(column);
+		final ImportValues values = new ImportValues(column, null, false);
+		final var date = LocalDateTime.of(2026, 12, 20, 13, 14, 15);
+		final var cell = new ExcelReader.Cell("1.5", "display", date);
+		assertThrows(ImportValues.InvalidException.class, () -> values.put(table.newRow(), values.normalize(cell)));
+		final var midnight = new ExcelReader.Cell("1", "display", date.toLocalDate().atStartOfDay());
+		final var row = table.newRow();
+		values.put(row, values.normalize(midnight));
+		assertEquals(java.sql.Date.valueOf(date.toLocalDate()), row.get("day"));
 	}
 
 	@Test

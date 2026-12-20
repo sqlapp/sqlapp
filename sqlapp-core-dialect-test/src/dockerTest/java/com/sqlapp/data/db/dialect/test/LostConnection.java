@@ -23,7 +23,9 @@ public final class LostConnection {
 	private LostConnection() {
 	}
 
-	/** Ends the session of a connection and returns the error that its user sees. */
+	/**
+	 * Ends the session of a connection and returns the error that its user sees.
+	 */
 	@FunctionalInterface
 	public interface Loss {
 		SQLException lose(Connection connection) throws SQLException;
@@ -47,13 +49,11 @@ public final class LostConnection {
 		return wrap(dataSource, text, applied, false, loss);
 	}
 
-	private static DataSource wrap(DataSource dataSource, String text, boolean applied, boolean atCommit,
-			Loss loss) {
+	private static DataSource wrap(DataSource dataSource, String text, boolean applied, boolean atCommit, Loss loss) {
 		AtomicBoolean lost = new AtomicBoolean();
 		return proxy(DataSource.class, (proxy, method, args) -> {
 			Object result = invoke(dataSource, method, args);
-			return result instanceof Connection connection
-					? connection(connection, text, applied, atCommit, loss, lost)
+			return result instanceof Connection connection ? connection(connection, text, applied, atCommit, loss, lost)
 					: result;
 		});
 	}

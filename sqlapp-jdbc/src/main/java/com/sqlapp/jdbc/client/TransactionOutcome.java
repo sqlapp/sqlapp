@@ -30,7 +30,9 @@ public enum TransactionOutcome {
 	PENDING,
 	/** The client owned the transaction and rolled it back. */
 	ROLLED_BACK,
-	/** The client owned the transaction but nothing was written to commit. */
+	/**
+	 * No target work requiring commit or rollback was started by this operation.
+	 */
 	NOT_REQUIRED,
 	/**
 	 * The client owned the transaction but commit or rollback failed, so the final

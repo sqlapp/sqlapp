@@ -122,7 +122,7 @@
   "docs/schema/html-documentation.md": "778d7244049cf2672c6f0908a9874f52eac654b87a7f026f05f45b5911cb3afc",
   "docs/schema/jdbc-metadata.md": "646b618792396bd2ccf66b47e9ed321702c5bc9b33bb84655e3413eaac5a6daa",
   "docs/schema/projections.md": "be9054b0e97000e04527765fd6ac41c12504a8af9ef067aac59830dbff4ac6d2",
-  "docs/upgrading.md": "cda1fefcd6fb4e430863285115a400d1455fe9e846cc4f45a286053d7b5d7058",
+  "docs/upgrading.md": "2a52154f02cdc93263560d3d64c0868a73ca9aa7bc6bf8af8e58b89edbfe6e90",
   "docs/development/analytical-schema.md": "485b347e224c5022dafcb0a91bf03c819e2119f1fc6487e31d3d3f466e10edd2",
   "docs/gradle-plugin/partition-maintenance.md": "16cee31297c70249e1d2c6bb4d4b944cc95883ff13bc1ac9ab9cbe3d82e9d8f8",
   "docs/development/clickhouse-migration-target.md": "44d4955baa4300e62600d3f921440d0c838d730cb194c1f1a51183f8b8c9afc7",
@@ -160,11 +160,11 @@
   "docs/development/partition-intervals.md": "f14c547f4fa6fed38b0bb498f8fc47af6e02174d19d1a07e24c37687d95f5fcf",
   "docs/development/partition-mysql.md": "f7949f480f3902f29151f7a8e644208af8d86fa017d5dee2d967b5da2431db6e",
   "docs/development/partition-retirement.md": "8aee1e014f3c3c088067d4c2a48adfb71b07a218df57671967d1ebf611c960fb",
-  "docs/data/sqlapp-jdbc.md": "69bc79b4174c50bf3c1cedcd9eb54cae68b6b585ac5ca58387cc2ba3c4741bd2",
+  "docs/data/sqlapp-jdbc.md": "d0e5d087ecbb00595ab6e55c99110d530538fa64b2ccb962649743b58a1e0e0c",
   "docs/getting-started/why-sqlapp.md": "bb020689df310be882ab73e7c4c7e90c6d919d6556bd40903a568f79fbe25c92",
   "docs/getting-started/cookbook.md": "cf384250c41166bfaee246a955cf4794cc85a85a6d8c94c2b934e6710567f632",
   "docs/gradle-plugin/java-schema.md": "bad852e178ac7c6e548958deddeb5bd5d658c4cfa05f5fa691c16a06cd7cc94b",
-  "docs/data/sqlapp-jdbc-vs-mybatis.md": "cdbc281e128f9fe2d3a9382cefbb72d30f8f98783ac8fe9e49838cbf2e2f4425",
+  "docs/data/sqlapp-jdbc-vs-mybatis.md": "a3808fb883bc85172245275e259b7904c4aba00ccf1164a3a84b80f086b7318c",
   "docs/data/merge-sql.md": "1a547e88d540ea05620f08fdac967bdbd0359d04c43d5a3239af5a7c486685b2",
   "docs/development/sqlapp-jdbc-enhancements.md": "49504784402893ad4cfd5a79c46159f7a5120c3cd0a12d6e3931e88d6ed8a771"
 }

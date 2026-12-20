@@ -86,7 +86,9 @@ import com.sqlapp.jdbc.sql.node.SqlNode;
  * The client is immutable and thread-safe after {@link Builder#build()}.
  * Creating it performs no SQL or metadata access; the dialect is resolved from
  * driver metadata on first use unless configured explicitly. Statement
- * builders, open streams and evaluated templates are execution-local.
+ * builders, open streams and evaluated templates are execution-local. Explicit
+ * Schema objects are shared: do not modify them or their descendants after
+ * build while the client is in use.
  * </p>
  */
 public final class SqlappJdbcClient {
@@ -312,7 +314,11 @@ public final class SqlappJdbcClient {
 	 * borrowed connection, with Spring and inside another {@code inTransaction} the
 	 * callback takes part in the current transaction, which is neither committed
 	 * nor rolled back here. The callback's client must not escape the callback or
-	 * be used on another thread.
+	 * be used on another thread. A {@link WriteException} exposes the final
+	 * transaction outcome even without a partial result. If rollback of a callback
+	 * failure fails, a suppressed WriteException with reason
+	 * {@code ROLLBACK_FAILED} and outcome {@code UNKNOWN} retains the rollback
+	 * cause.
 	 * </p>
 	 */
 	public <R> R inTransaction(final Function<? super SqlappJdbcClient, ? extends R> work) {
@@ -432,8 +438,7 @@ public final class SqlappJdbcClient {
 				} catch (final SQLException e) {
 					throw SqlappJdbcException.withSql(new WriteException(identity,
 							operation + " failed: " + e.getMessage() + " (SQLState=" + e.getSQLState() + ", errorCode="
-									+ e.getErrorCode() + ")"
-									+ (lease.ownsTransaction() ? "" : "; the transaction must be rolled back"),
+									+ e.getErrorCode() + ")",
 							WriteException.Reason.EXECUTION_FAILED, e), evaluated.sql());
 				} catch (final SqlappJdbcException e) {
 					throw SqlappJdbcException.withSql(e, evaluated.sql());
@@ -489,10 +494,12 @@ public final class SqlappJdbcClient {
 		boolean committing = false;
 		Throwable failure = null;
 		R value = null;
+		TransactionOutcome outcome = TransactionOutcome.NOT_REQUIRED;
 		try {
 			final Connection connection = lease.connection();
 			final boolean autoCommit = connection.getAutoCommit();
 			started = !autoCommit;
+			outcome = started ? TransactionOutcome.PENDING : TransactionOutcome.NOT_REQUIRED;
 			if (autoCommit && !owns) {
 				throw new WriteException(
 						"Writes on a borrowed connection require auto-commit disabled so the caller controls the"
@@ -520,21 +527,26 @@ public final class SqlappJdbcClient {
 				restoreAutoCommit = true;
 			}
 			working = true;
+			outcome = TransactionOutcome.PENDING;
 			value = work.apply(lease, scope);
 			working = false;
 			if (owns) {
 				if (scope.failure() != null) {
 					throw new WriteException(
-							"The transaction is rolled back: a write in it failed, but the callback"
-									+ " caught the failure: " + scope.failure().getMessage(),
+							"A write in the transaction failed, but the callback caught the failure: "
+									+ (scope.failure() instanceof final SqlappJdbcException original
+											? original.originalFailureMessage()
+											: scope.failure().getMessage()),
 							WriteException.Reason.EXECUTION_FAILED, null, scope.failure());
 				}
 				committing = true;
 				connection.commit();
+				outcome = TransactionOutcome.COMMITTED;
 			}
 		} catch (final SQLException | RuntimeException e) {
 			if (committing) {
 				unconfirmed = true;
+				outcome = TransactionOutcome.UNKNOWN;
 				failure = new WriteException("Commit failed; the transaction outcome is unknown: " + e.getMessage(),
 						WriteException.Reason.COMMIT_FAILED, null, e);
 			} else {
@@ -542,14 +554,33 @@ public final class SqlappJdbcClient {
 						? new WriteException("Cannot start a transaction: " + e.getMessage(),
 								WriteException.Reason.EXECUTION_FAILED, null, e)
 						: e;
-				unconfirmed = owns && started && rollback(lease, failure) == TransactionOutcome.UNKNOWN;
+				if (!owns && !working && e instanceof final WriteException write
+						&& write.getReason() == WriteException.Reason.TRANSACTION_REQUIRED) {
+					outcome = TransactionOutcome.NOT_REQUIRED;
+				}
+				if (owns && started) {
+					outcome = rollback(lease, failure);
+				}
+				unconfirmed = outcome == TransactionOutcome.UNKNOWN;
 			}
 		} catch (final Error e) {
 			failure = e;
-			unconfirmed = committing || owns && started && rollback(lease, e) == TransactionOutcome.UNKNOWN;
+			if (committing) {
+				outcome = TransactionOutcome.UNKNOWN;
+			} else if (owns && started) {
+				outcome = rollback(lease, e);
+			}
+			unconfirmed = outcome == TransactionOutcome.UNKNOWN;
 		} finally {
 			if (owns) {
 				scope.close();
+				scope.finish(outcome);
+			}
+		}
+		if (failure instanceof final SqlappJdbcException e) {
+			final boolean localFailure = (!callback || !working) && e.bindTransaction(lease);
+			if (e.belongsTo(lease) && (localFailure || e.failureOutcome() == TransactionOutcome.PENDING)) {
+				e.finishTransaction(outcome);
 			}
 		}
 		reportFailure(lease, failure, false);
@@ -563,10 +594,12 @@ public final class SqlappJdbcClient {
 			throw thrown(failure, cleanup);
 		}
 		if (cleanup != null) {
-			throw exceptionTranslator.apply(new WriteException(
+			final WriteException cleanupFailure = WriteException.withOutcome(new WriteException(
 					"The transaction " + (owns ? "was committed" : "is pending")
 							+ ", but cleaning up the connection failed: " + cleanup,
-					WriteException.Reason.CLEANUP_FAILED, null, cleanup));
+					WriteException.Reason.CLEANUP_FAILED, null, cleanup), outcome);
+			cleanupFailure.bindTransaction(lease);
+			throw exceptionTranslator.apply(cleanupFailure);
 		}
 		return value;
 	}
@@ -590,6 +623,9 @@ public final class SqlappJdbcClient {
 	/** Tells an enclosing {@link #inTransaction} that a write in it failed. */
 	static void reportFailure(final ConnectionProvider.ConnectionLease lease, final Throwable failure,
 			final boolean sessionStateUnknown) {
+		if (failure instanceof final SqlappJdbcException e) {
+			e.bindTransaction(lease);
+		}
 		if (failure != null && lease instanceof final TransactionScope scope) {
 			scope.writeFailed(failure, sessionStateUnknown);
 		}
@@ -938,8 +974,7 @@ public final class SqlappJdbcClient {
 							session.updateCount(), session.deleteCount(), execution, outcome, diagnostics);
 			if (e instanceof com.sqlapp.jdbc.sql.OptimisticLockException
 					|| e.getCause() instanceof com.sqlapp.jdbc.sql.OptimisticLockException) {
-				failure = new TreeWriteException((e instanceof SQLException ? e : e.getCause()).getMessage()
-						+ (outcome == TransactionOutcome.PENDING ? "; the caller must roll back its transaction" : ""),
+				failure = new TreeWriteException((e instanceof SQLException ? e : e.getCause()).getMessage(),
 						WriteException.Reason.VERSION_CONFLICT, partial, e instanceof SQLException ? e : e.getCause());
 			} else if (e instanceof EntitySession.SessionFailure sessionFailure) {
 				failure = new TreeWriteException(e.getMessage(), sessionFailure.reason, partial,
@@ -951,10 +986,7 @@ public final class SqlappJdbcClient {
 				failure = new TreeWriteException("Commit failed; the transaction outcome is unknown: " + e.getMessage(),
 						WriteException.Reason.COMMIT_FAILED, partial, e);
 			} else if (e instanceof SQLException || e instanceof SqlappJdbcException) {
-				failure = new TreeWriteException(
-						"Tree execution failed: " + e.getMessage()
-								+ (outcome == TransactionOutcome.PENDING ? "; the caller must roll back its transaction"
-										: ""),
+				failure = new TreeWriteException("Tree execution failed: " + e.getMessage(),
 						e instanceof MappingException ? WriteException.Reason.INVALID_INPUT
 								: WriteException.Reason.EXECUTION_FAILED,
 						partial, e);
@@ -975,10 +1007,12 @@ public final class SqlappJdbcClient {
 			throw callbackFailure ? (RuntimeException) withCleanup(failure, cleanup) : thrown(failure, cleanup);
 		}
 		if (cleanup != null) {
-			throw exceptionTranslator.apply(new TreeWriteException(
+			final TreeWriteException cleanupFailure = new TreeWriteException(
 					"The tree write completed with transaction" + " outcome " + completed.getTransactionOutcome()
 							+ ", but cleaning up the connection failed: " + cleanup,
-					WriteException.Reason.CLEANUP_FAILED, completed, cleanup));
+					WriteException.Reason.CLEANUP_FAILED, completed, cleanup);
+			cleanupFailure.bindTransaction(lease);
+			throw exceptionTranslator.apply(cleanupFailure);
 		}
 		return completed;
 	}
@@ -1096,9 +1130,8 @@ public final class SqlappJdbcClient {
 								: TransactionOutcome.PENDING;
 				// An unrestored session setting makes the connection unsafe to reuse.
 				unconfirmed = outcome == TransactionOutcome.UNKNOWN || run.sessionStateUnknown;
-				failure = new WriteException((writeFailure != null ? e.getMessage() : String.valueOf(e))
-						+ (outcome == TransactionOutcome.PENDING ? "; the caller must roll back its transaction" : ""),
-						reason, run.result(outcome), writeFailure != null ? e.getCause() : e);
+				failure = new WriteException((writeFailure != null ? e.getMessage() : String.valueOf(e)), reason,
+						run.result(outcome), writeFailure != null ? e.getCause() : e);
 				SqlappJdbcException.withSql(failure, run.failedSql);
 				if (writeFailure != null) {
 					for (final Throwable suppressed : e.getSuppressed()) {
@@ -1126,10 +1159,12 @@ public final class SqlappJdbcClient {
 			throw thrown(failure, cleanup);
 		}
 		if (cleanup != null) {
-			throw exceptionTranslator.apply(new WriteException(
+			final WriteException cleanupFailure = new WriteException(
 					"The write completed with transaction outcome " + completed.getTransactionOutcome()
 							+ ", but cleaning up the connection failed: " + cleanup,
-					WriteException.Reason.CLEANUP_FAILED, completed, cleanup));
+					WriteException.Reason.CLEANUP_FAILED, completed, cleanup);
+			cleanupFailure.bindTransaction(lease);
+			throw exceptionTranslator.apply(cleanupFailure);
 		}
 		return completed;
 	}
@@ -1194,7 +1229,9 @@ public final class SqlappJdbcClient {
 			lease.connection().rollback();
 			return TransactionOutcome.ROLLED_BACK;
 		} catch (final SQLException | RuntimeException e) {
-			failure.addSuppressed(e);
+			failure.addSuppressed(
+					WriteException.withOutcome(new WriteException("Rollback failed; the transaction outcome is unknown",
+							WriteException.Reason.ROLLBACK_FAILED, null, e), TransactionOutcome.UNKNOWN));
 			return TransactionOutcome.UNKNOWN;
 		}
 	}
@@ -1507,7 +1544,9 @@ public final class SqlappJdbcClient {
 		/**
 		 * Supplies authoritative tables for object mappings and disables automatic
 		 * metadata discovery, also for an empty catalog. No database is accessed to
-		 * build a client with an explicit Schema.
+		 * build a client with an explicit Schema. Schema objects are not copied; do not
+		 * modify them or their descendants after build while the client is in use. This
+		 * applies to every schema overload.
 		 */
 		public Builder schema(final Catalog catalog) {
 			Objects.requireNonNull(catalog, "catalog");
@@ -1577,6 +1616,8 @@ public final class SqlappJdbcClient {
 		 * read connection using the resolved dialect. An explicit Schema is
 		 * authoritative and disables discovery. With no entities no connection is
 		 * opened. No DDL or DML is executed. Rebuild the client after schema changes.
+		 * Supplied Schema objects are shared, not copied: do not modify them or their
+		 * descendants after build while this client is in use.
 		 *
 		 * @throws MappingException when a mapping does not resolve unambiguously
 		 */

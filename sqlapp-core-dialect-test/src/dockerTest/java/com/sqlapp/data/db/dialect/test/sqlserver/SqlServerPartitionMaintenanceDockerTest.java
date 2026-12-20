@@ -1,6 +1,7 @@
 /* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package com.sqlapp.data.db.dialect.test.sqlserver;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -21,6 +22,8 @@ import java.time.ZoneId;
 import java.util.Set;
 import java.util.UUID;
 
+import javax.sql.DataSource;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,12 +33,14 @@ import org.testcontainers.mssqlserver.MSSQLServerContainer;
 import com.microsoft.sqlserver.jdbc.SQLServerDataSource;
 import com.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
 import com.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
+import com.sqlapp.data.db.dialect.test.LostConnection;
 import com.sqlapp.data.db.partition.PartitionApplySupport;
 import com.sqlapp.data.db.partition.PartitionExpiry;
 import com.sqlapp.data.db.partition.PartitionExpiryResult;
 import com.sqlapp.data.db.partition.PartitionParentApplyResult;
 import com.sqlapp.data.db.partition.PartitionPlanIssue;
 import com.sqlapp.data.db.partition.PartitionPolicyResult;
+import com.sqlapp.exceptions.CommandException;
 
 /**
  * Real-engine verification of SQL Server partition maintenance across SQL
@@ -68,6 +73,9 @@ class SqlServerPartitionMaintenanceDockerTest {
 				verifyDateTimeTypesAndMoveRows(ds, Files.createTempDirectory(directory, "dt-"));
 				verifyLockTimeoutAndRunLock(ds, Files.createTempDirectory(directory, "lock-"));
 				verifyDropAndCustomFileGroup(ds, container, dbName, Files.createTempDirectory(directory, "drop-"));
+				for (boolean applied : new boolean[] { true, false }) {
+					verifyLostDetach(ds, applied, Files.createTempDirectory(directory, "lost-"));
+				}
 			}
 		}
 	}
@@ -505,6 +513,85 @@ class SqlServerPartitionMaintenanceDockerTest {
 			// Verify staging table was dropped
 			assertEquals(0, queryLong(sql, "SELECT COUNT(*) FROM sys.tables WHERE name = '" + staging + "'"));
 		}
+	}
+
+	private static void verifyLostDetach(SQLServerDataSource ds, boolean applied, Path workDir) throws Exception {
+		LocalDate currentMonth = LocalDate.now(ZoneId.of("Asia/Tokyo")).withDayOfMonth(1);
+		LocalDate mMinus3 = currentMonth.minusMonths(3);
+		LocalDate mMinus2 = currentMonth.minusMonths(2);
+		LocalDate mMinus1 = currentMonth.minusMonths(1);
+		LocalDate mPlus1 = currentMonth.plusMonths(1);
+		String staging = "lost_orders_x" + mMinus3.toString().replace("-", "");
+		String label = "SQL Server DETACH applied=" + applied + ": ";
+
+		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+			sql.execute("DROP TABLE IF EXISTS dbo." + staging);
+			sql.execute("DROP TABLE IF EXISTS dbo.lost_orders");
+			sql.execute(
+					"IF EXISTS (SELECT 1 FROM sys.partition_schemes WHERE name = 'ps_lost') DROP PARTITION SCHEME ps_lost");
+			sql.execute(
+					"IF EXISTS (SELECT 1 FROM sys.partition_functions WHERE name = 'pf_lost') DROP PARTITION FUNCTION pf_lost");
+			sql.execute("CREATE PARTITION FUNCTION pf_lost (date) AS RANGE RIGHT FOR VALUES ('" + mMinus3 + "', '"
+					+ mMinus2 + "', '" + mMinus1 + "', '" + currentMonth + "', '" + mPlus1 + "')");
+			sql.execute("CREATE PARTITION SCHEME ps_lost AS PARTITION pf_lost ALL TO ([PRIMARY])");
+			sql.execute(
+					"CREATE TABLE dbo.lost_orders (id int NOT NULL, created_at date NOT NULL) ON ps_lost (created_at)");
+			sql.execute("INSERT INTO dbo.lost_orders VALUES (1, '" + mMinus3.plusDays(5) + "'), (2, '"
+					+ currentMonth.plusDays(5) + "')");
+
+			File policyFile = workDir.resolve("lost-policy.yaml").toFile();
+			Files.writeString(policyFile.toPath(), """
+					policies:
+					  - id: lost-monthly
+					    table: dbo.lost_orders
+					    interval: MONTH
+					    timeZone: Asia/Tokyo
+					    ahead: 0
+					    retention:
+					      months: 2
+					    expiry:
+					      action: DETACH
+					      mode: NORMAL
+					      maxPerRun: 1
+					""", StandardCharsets.UTF_8);
+
+			PartitionParentApplyResult first = applyLost(LostConnection.atCommitAfter(ds, "MERGE RANGE", applied),
+					policyFile, workDir);
+			PartitionExpiryResult.Status expectedFirst = applied ? PartitionExpiryResult.Status.VERIFIED_APPLIED
+					: PartitionExpiryResult.Status.VERIFIED_NOT_APPLIED;
+
+			PartitionParentApplyResult second = applyLost(ds, policyFile, workDir);
+			PartitionExpiryResult.Status expectedSecond = applied ? PartitionExpiryResult.Status.NO_CHANGE
+					: PartitionExpiryResult.Status.APPLIED;
+
+			assertAll(() -> assertEquals(expectedFirst, first.expiry().status(), () -> label + first),
+					() -> assertEquals(expectedSecond, second.expiry().status(), () -> label + second),
+					() -> assertEquals("1", ids(sql, "dbo." + staging), label),
+					() -> assertEquals("2", ids(sql, "dbo.lost_orders"), label));
+		} finally {
+			try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+				sql.execute("DROP TABLE IF EXISTS dbo." + staging);
+				sql.execute("DROP TABLE IF EXISTS dbo.lost_orders");
+				sql.execute(
+						"IF EXISTS (SELECT 1 FROM sys.partition_schemes WHERE name = 'ps_lost') DROP PARTITION SCHEME ps_lost");
+				sql.execute(
+						"IF EXISTS (SELECT 1 FROM sys.partition_functions WHERE name = 'pf_lost') DROP PARTITION FUNCTION pf_lost");
+			}
+		}
+	}
+
+	private static PartitionParentApplyResult applyLost(DataSource ds, File policyFile, Path workDir) {
+		ApplyPartitionMaintenanceCommand apply = new ApplyPartitionMaintenanceCommand();
+		apply.setDataSource(ds);
+		apply.setPolicyFile(policyFile);
+		apply.setRunDirectory(workDir.resolve("runs").toFile());
+		apply.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH));
+		try {
+			apply.run();
+		} catch (CommandException e) {
+			// caller asserts the result of a run that did not succeed
+		}
+		return apply.getResult().results().getFirst();
 	}
 
 	private static long queryLong(Statement sql, String query) throws SQLException {

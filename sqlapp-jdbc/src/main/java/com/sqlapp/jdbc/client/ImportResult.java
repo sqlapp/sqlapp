@@ -89,6 +89,27 @@ public final class ImportResult {
 		return operation;
 	}
 
+	ImportResult withOutcome(final TransactionOutcome outcome) {
+		final State copy = new State();
+		copy.operation = operation;
+		copy.table = table;
+		copy.route = route;
+		copy.readRows = readRows;
+		copy.affectedRows = affectedRows;
+		copy.matchKey = matchKey;
+		copy.writtenColumns = writtenColumns;
+		copy.insertOnlyColumns = insertOnlyColumns;
+		copy.missingColumns = missingColumns;
+		copy.stagingTable = stagingTable;
+		copy.stagingTableRemains = stagingTableRemains;
+		copy.directLoad = directLoad;
+		copy.stagingCommits = stagingCommits;
+		copy.keyCollationChecked = keyCollationChecked;
+		copy.outcome = outcome;
+		copy.diagnostics.addAll(diagnostics);
+		return copy.result();
+	}
+
 	/** The target table. */
 	public String getTable() {
 		return table;

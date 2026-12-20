@@ -12,7 +12,8 @@ import com.sqlapp.data.schemas.Column;
 
 /**
  * Explicit single-pass Java bulk input. A terminal call consumes this builder,
- * even on failure.
+ * even on failure. Column settings accept column or property names only when
+ * they resolve to one column; conflicting names are refused.
  */
 public final class BulkInput<T> extends InputSettings {
 	private final SqlappJdbcClient client;
@@ -135,13 +136,10 @@ public final class BulkInput<T> extends InputSettings {
 	}
 
 	private Column resolve(final String name) {
-		final Column column = EntityBinding.findColumn(binding.table(), name, "Java bulk input");
-		if (column != null)
-			return column;
-		final var properties = binding.properties().stream().filter(p -> p.name().equalsIgnoreCase(name)).toList();
-		if (properties.size() != 1)
-			throw new IllegalArgumentException("Unknown or ambiguous bulk column: " + name);
-		return properties.get(0).column();
+		final Column column = binding.inputColumn(name, "Java bulk input");
+		if (column == null)
+			throw new IllegalArgumentException("Unknown bulk column: " + name);
+		return column;
 	}
 
 	private List<String> selection() {

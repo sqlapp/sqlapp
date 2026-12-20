@@ -56,7 +56,7 @@ public class ImportException extends SqlappJdbcException {
 	}
 
 	private final Reason reason;
-	private final transient ImportResult result;
+	private transient ImportResult result;
 
 	ImportException(final String message, final Reason reason, final ImportResult result, final Throwable cause) {
 		super(message, cause);
@@ -68,7 +68,28 @@ public class ImportException extends SqlappJdbcException {
 		return reason;
 	}
 
-	/** The state at the failure; null when nothing was started. */
+	@Override
+	String failureMessage() {
+		return super.failureMessage() + pendingTransactionMessage();
+	}
+
+	@Override
+	TransactionOutcome failureOutcome() {
+		return result == null ? TransactionOutcome.NOT_REQUIRED : result.getTransactionOutcome();
+	}
+
+	@Override
+	void finishTransaction(final TransactionOutcome outcome) {
+		if (result != null) {
+			result = result.withOutcome(outcome);
+		}
+	}
+
+	/**
+	 * The state at the failure; null when nothing was started. A PENDING result
+	 * originating in an owned inTransaction callback is finalized when that
+	 * transaction ends; previously obtained result snapshots remain unchanged.
+	 */
 	public ImportResult getResult() {
 		return result;
 	}
