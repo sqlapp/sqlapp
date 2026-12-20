@@ -4,6 +4,7 @@ package com.sqlapp.data.db.dialect.test.jdbcclient;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
@@ -30,6 +31,7 @@ import com.sqlapp.jdbc.client.DbColumn;
 import com.sqlapp.jdbc.client.DbForeignKey;
 import com.sqlapp.jdbc.client.DbId;
 import com.sqlapp.jdbc.client.DbTable;
+import com.sqlapp.jdbc.client.DbTransient;
 import com.sqlapp.jdbc.client.DbVersion;
 import com.sqlapp.jdbc.client.SchemaDeclaration;
 import com.sqlapp.jdbc.client.SqlStatement;
@@ -39,7 +41,8 @@ import com.sqlapp.jdbc.client.WriteException;
 import com.sqlapp.jdbc.client.WriteOptions;
 
 /**
- * SQL updates, transactions over several calls and optimistic locking. Every
+ * SQL updates, transactions over several calls, optimistic locking and reads by
+ * primary key. Every
  * test uses its own range of ids in tables created on first use. The data
  * source may have a single connection, so a callback uses only the client it
  * receives.
@@ -204,6 +207,29 @@ interface TransactionAndVersionTests {
 			assertThrows(WriteException.class, () -> tx.insert(new Product(200, "duplicate")));
 		}));
 		assertEquals("[b:0, tree:0]", products(client, 200, 299));
+	}
+
+	/** Not registered: the column names come from its annotations. */
+	public record ProductView(@DbColumn("ID") int number, @DbColumn("NAME") String title, @DbTransient int visits) {
+	}
+
+	@Test
+	default void entitiesAreReadByKeyAndByQuery() throws SQLException {
+		final SqlappJdbcClient client = versioned();
+		client.batchInsert(List.of(new Product(600, "名前"), new Product(601, null)));
+		final Product found = client.find(Product.class, 600).orElseThrow();
+		assertEquals("600 名前 0", found.id + " " + found.name + " " + found.rowVer);
+		assertEquals(0, found.parts.size());
+		found.name = "b";
+		client.update(found);
+		client.useTransaction(tx -> assertEquals("b", tx.find(Product.class, 600L).orElseThrow().name));
+		assertEquals(null, client.find(Product.class, 601).orElseThrow().name);
+		assertTrue(client.find(Product.class, 699).isEmpty());
+		final SqlStatement all = client
+				.sql(sql(client, "SELECT * FROM JC_VER_PRODUCT@ WHERE ID@ BETWEEN 600 AND 699 ORDER BY ID@"));
+		assertEquals(1L, all.query(Product.class).list().get(0).rowVer);
+		assertEquals(List.of(new ProductView(600, "b", 0), new ProductView(601, null, 0)),
+				all.query(ProductView.class).list());
 	}
 
 	private static void conflict(final org.junit.jupiter.api.function.Executable write) {

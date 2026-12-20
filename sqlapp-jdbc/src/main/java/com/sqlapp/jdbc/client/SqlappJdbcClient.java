@@ -33,6 +33,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -111,6 +112,7 @@ public final class SqlappJdbcClient {
 	private final Map<Class<?>, EntityBinding> bindings;
 	private final ConcurrentMap<Class<?>, EntityBinding> bindingLookup;
 	private final EntityWriter writer;
+	private final EntityReader reader;
 	private final Map<EntityBinding, List<TreePlan.Relationship>> relationships;
 	private final ConcurrentMap<EntityBinding, TreePlan> treePlans;
 
@@ -134,6 +136,7 @@ public final class SqlappJdbcClient {
 		this.bindings = parent.bindings;
 		this.bindingLookup = parent.bindingLookup;
 		this.writer = parent.writer;
+		this.reader = parent.reader;
 		this.relationships = parent.relationships;
 		this.treePlans = parent.treePlans;
 	}
@@ -144,6 +147,7 @@ public final class SqlappJdbcClient {
 		this.resourceNodes = new ConcurrentHashMap<>();
 		this.bindingLookup = new ConcurrentHashMap<>();
 		this.writer = new EntityWriter(this);
+		this.reader = new EntityReader(this);
 		this.treePlans = new ConcurrentHashMap<>();
 		this.connectionProvider = builder.connectionProvider;
 		this.configuredDialect = builder.dialect;
@@ -406,6 +410,45 @@ public final class SqlappJdbcClient {
 		if (failure != null && lease instanceof final TransactionScope scope) {
 			scope.writeFailed(failure, sessionStateUnknown);
 		}
+	}
+
+	// ---- object reads ----------------------------------------------------------
+
+	/**
+	 * Reads the row with this primary key as an entity of a registered type.
+	 *
+	 * <pre>{@code
+	 * Optional<Employee> employee = jdbc.find(Employee.class, 1L);
+	 * Optional<OrderLine> line = jdbc.find(OrderLine.class, Map.of("orderId", 1, "lineNo", 2));
+	 * }</pre>
+	 * <p>
+	 * Every mapped column is read, also computed ones. Child collections are not
+	 * loaded and, like other unmapped properties, keep their Java defaults. The row
+	 * is not locked. Use {@link #sql(String)} for any other condition.
+	 * </p>
+	 *
+	 * @param key the key value, or for a composite key a map from each key property
+	 *            to its value
+	 * @return the entity, or empty when no row has this key
+	 * @throws MappingException         when the type is not registered, its table has
+	 *                                  no primary key or the key is not mapped
+	 * @throws IllegalArgumentException when the key is incomplete, null or not
+	 *                                  representable in the key column
+	 */
+	public <T> Optional<T> find(final Class<T> type, final Object key) {
+		Objects.requireNonNull(type, "type");
+		final EntityBinding binding;
+		final Map<String, Object> keyColumns;
+		final ResultMappingPlan<T> mapper;
+		try {
+			binding = binding(type);
+			keyColumns = EntityReader.keyColumns(binding, key);
+			mapper = reader.mapper(type, binding);
+		} catch (final SqlappJdbcException e) {
+			throw exceptionTranslator.apply(e);
+		}
+		return withConnection(EntityReader.identity(binding),
+				lease -> reader.find(binding, keyColumns, mapper, lease.connection(), dialect(lease)));
 	}
 
 	// ---- object writes ---------------------------------------------------------
@@ -922,6 +965,16 @@ public final class SqlappJdbcClient {
 	}
 
 	EntityBinding binding(final Class<?> type) {
+		final EntityBinding binding = registeredBinding(type);
+		if (binding == null) {
+			throw new MappingException("No persistence mapping is registered for " + type.getName()
+					+ "; call Builder.register(" + type.getSimpleName() + ".class) with its Schema table");
+		}
+		return binding;
+	}
+
+	/** The mapping of the type or its nearest registered superclass, or null. */
+	private EntityBinding registeredBinding(final Class<?> type) {
 		final EntityBinding cached = bindingLookup.get(type);
 		if (cached != null) {
 			return cached;
@@ -933,8 +986,7 @@ public final class SqlappJdbcClient {
 				return binding;
 			}
 		}
-		throw new MappingException("No persistence mapping is registered for " + type.getName()
-				+ "; call Builder.register(" + type.getSimpleName() + ".class) with its Schema table");
+		return null;
 	}
 
 	// ---- internal ------------------------------------------------------------
@@ -968,7 +1020,7 @@ public final class SqlappJdbcClient {
 	}
 
 	ResultTypeMetadata metadata(final Class<?> type) {
-		return typeMetadata.computeIfAbsent(type, ResultTypeMetadata::of);
+		return typeMetadata.computeIfAbsent(type, t -> ResultTypeMetadata.of(t, registeredBinding(t)));
 	}
 
 	SqlNode parse(final String text, final Dialect dialect, final String sourceIdentity) {

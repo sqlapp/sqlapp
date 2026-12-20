@@ -29,7 +29,8 @@ import com.sqlapp.data.db.datatype.DataType;
 
 /**
  * Optional column settings of an entity property. Without a name the column is
- * the property name or its snake_case form, resolved against the table.
+ * the property name or its snake_case form, resolved against the table. Queries
+ * read the named column too, also for a type that is not registered.
  * <p>
  * Only {@link #value()} is used at run time. The other elements describe the
  * column for a {@link SchemaDeclaration}; what is not stated there is never

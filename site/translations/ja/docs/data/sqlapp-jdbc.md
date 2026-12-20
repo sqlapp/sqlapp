@@ -88,11 +88,26 @@ list、count、streamはそれぞれ別のSQLです。結果の一貫性が必�
 ## 結果のマッピング {#result-mapping}
 
 列ラベルは、次の順でレコードのコンポーネントまたはプロパティにマッピングされます：
-明示的な `mapColumn(label, property)`、完全一致、snake_caseからcamelCaseへの変換
-（`employee_id` から `employeeId`）、最後に一意な大文字小文字無視の一致。
+明示的な `mapColumn(label, property)`、登録済みマッピングまたは `@DbColumn` の列名、完全一致、
+snake_caseからcamelCaseへの変換（`employee_id` から `employeeId`）、最後に一意な大文字小文字無視の一致。
+そのため、1つの型の列名は検索でも[オブジェクトの書き込み](#writing-objects)でも同じになります。
+`@DbColumn` は登録していない型でも使えます：
+
+```java
+public record EmployeeView(Long id, @DbColumn("employee_name") String name) {
+}
+
+List<EmployeeView> views = jdbc.sql("SELECT id, employee_name FROM employee")
+    .query(EmployeeView.class)
+    .list();
+```
 
 - すべてのレコードコンポーネントと書き込み可能なプロパティに列が必要です。SQLの別名、
-  `mapColumn`、またはクラスのプロパティなら `excludeProperty(name)` を使います。
+  `mapColumn`、またはクラスのプロパティなら `excludeProperty(name)` を使います。`@DbColumn` を付けた
+  プロパティでも、プロパティ名と同じ別名を使えます。
+- `@DbTransient` のプロパティに列は不要ですが、結合などで結果に対応する列があれば値が入ります。
+  `@DbChildren` のコレクションにも列は不要で、子は読み込まれません。列がないときは、どちらもJavaの初期値の
+  ままです（レコードではnullまたはゼロ）。
 - 余分な列は無視されます。重複したラベルや、2つの列が1つのプロパティに対応する場合は失敗します。
   別名で解消してください。
 - プリミティブ型への SQL `NULL` は失敗します。値は共通の[値コンバーター](converters.md)で変換し、
@@ -243,6 +258,20 @@ var jdbc = SqlappJdbcClient.builder(dataSource)
 生成する値として扱い、それ以外の生成列は `@DbGenerated` で示します。プログラムで指定する場合は
 `EntityMapping.of(Employee.class).table("staff").column("name",
 "staff_name")` を使い、アノテーションより優先されます。
+
+### 主キーによる読み取り {#reading-by-primary-key}
+
+`find` は登録済みの型を1行読み取ります。キーに一致する行がなければ空の `Optional` を返します：
+
+```java
+Optional<Employee> employee = jdbc.find(Employee.class, 1L);
+Optional<OrderLine> line = jdbc.find(OrderLine.class, Map.of("orderId", 1, "lineNo", 2));
+```
+
+複合キーの場合は、キーの各プロパティ名と値のMapを渡します。キーの不足やnull、キー列で表せない数値は、
+SQLの実行前に `IllegalArgumentException` で失敗します。マッピングしたすべての列を読み取り、
+検索と同じ方法で変換します。子のコレクションは読み込まず、行のロックもしません。エンティティを書き戻す前に
+他の変更を検出するには、[バージョンプロパティ](#optimistic-locking)を使います。それ以外の条件にはSQLを使います。
 
 ### 挿入と生成値 {#insert-and-generated-values}
 

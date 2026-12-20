@@ -223,14 +223,16 @@ Cache only reusable metadata/templates, never request values or live statements.
    produce actionable errors with resource identity and source location where
    available. Verify existing parser behavior and add missing diagnostics in core
    rather than silently changing legacy evaluation through the facade.
-4. Map column labels to record components or POJO properties by exact name first,
-   then unambiguous snake_case-to-camelCase convention. Explicit mappings win.
+4. Map column labels to record components or POJO properties by the column name of
+   the registered mapping or `@DbColumn` first, then by exact name, then by
+   unambiguous snake_case-to-camelCase convention. Explicit mappings win.
    Duplicate labels or convention collisions fail; use SQL aliases to resolve them.
 5. Construct records through their canonical constructor; support POJOs with a
    supported constructor/property path. Cache reflection metadata and offer a
    custom mapper escape hatch. Do not require compiler-generated metamodels.
 6. Every target record component/mapped property must have a result column unless
-   explicitly excluded by a custom mapping. Extra columns may be ignored. SQL NULL
+   explicitly excluded by a custom mapping or marked `@DbTransient` or
+   `@DbChildren`. Extra columns may be ignored. SQL NULL
    to a Java primitive fails rather than silently becoming zero or false. Reuse
    the agreed converter policy, including permitted numeric truncation; sqlapp-jdbc
    does not introduce a global stricter converter policy.

@@ -93,11 +93,27 @@ database isolation when their results must be consistent.
 ## Result mapping
 
 Column labels map to record components or properties in this order: explicit
-`mapColumn(label, property)`, exact name, snake_case-to-camelCase
-(`employee_id` to `employeeId`), then a unique case-insensitive match.
+`mapColumn(label, property)`, the column of the registered mapping or of
+`@DbColumn`, exact name, snake_case-to-camelCase (`employee_id` to `employeeId`),
+then a unique case-insensitive match. A type therefore has the same column names
+in queries and in [object writes](#writing-objects). `@DbColumn` also works on a
+type that is not registered:
+
+```java
+public record EmployeeView(Long id, @DbColumn("employee_name") String name) {
+}
+
+List<EmployeeView> views = jdbc.sql("SELECT id, employee_name FROM employee")
+    .query(EmployeeView.class)
+    .list();
+```
 
 - Every record component and writable property needs a column. Use SQL aliases,
-  `mapColumn` or, for class properties, `excludeProperty(name)`.
+  `mapColumn` or, for class properties, `excludeProperty(name)`. An alias with the
+  property name also works for a property with `@DbColumn`.
+- `@DbTransient` properties need no column, but are filled when the result has one,
+  for example from a join. `@DbChildren` collections need no column and are not
+  loaded. Without a column, both keep their Java defaults (null or zero in a record).
 - Extra columns are ignored. Duplicate labels and two columns that map to one
   property fail; use aliases.
 - SQL `NULL` for a primitive target fails. Values are converted with the shared
@@ -263,6 +279,23 @@ must name exactly its columns, and a mapping must cover every key column.
 Identity columns are database-generated; `@DbGenerated` marks other generated
 columns. `EntityMapping.of(Employee.class).table("staff").column("name",
 "staff_name")` is the programmatic equivalent, and overrides annotations.
+
+### Reading by primary key
+
+`find` reads one row of a registered type, and returns an empty `Optional` when no
+row has the key:
+
+```java
+Optional<Employee> employee = jdbc.find(Employee.class, 1L);
+Optional<OrderLine> line = jdbc.find(OrderLine.class, Map.of("orderId", 1, "lineNo", 2));
+```
+
+For a composite key, pass a map from each key property to its value. An incomplete
+or null key, and a number that the key column cannot hold, fail with
+`IllegalArgumentException` before any SQL runs. Every mapped column is read and
+converted as in a query. Child collections are not loaded, and the row is not locked;
+use a [version property](#optimistic-locking) to detect concurrent changes before you
+write the entity back. Use SQL for any other condition.
 
 ### Insert and generated values
 

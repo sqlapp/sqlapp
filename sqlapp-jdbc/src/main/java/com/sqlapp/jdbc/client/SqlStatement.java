@@ -133,6 +133,7 @@ public final class SqlStatement {
 
 	/**
 	 * Excludes a writable property from result mapping, so it needs no column.
+	 * Properties with {@link DbTransient} or {@link DbChildren} need none anyway.
 	 * Record components cannot be excluded.
 	 */
 	public SqlStatement excludeProperty(final String propertyName) {
@@ -142,7 +143,9 @@ public final class SqlStatement {
 
 	/**
 	 * Freezes a reusable query that maps rows to {@code type}: a scalar type
-	 * (single column), a record, or a class with a no-argument constructor.
+	 * (single column), a record, or a class with a no-argument constructor. Column
+	 * names come from the registered mapping of the type or from {@link DbColumn},
+	 * then from the naming conventions.
 	 */
 	public <T> SqlQuery<T> query(final Class<T> type) {
 		Objects.requireNonNull(type, "type");

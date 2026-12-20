@@ -90,6 +90,12 @@ final class EvaluatedSql implements AutoCloseable {
 		}
 	}
 
+	/** SQL that was evaluated elsewhere, without resources to close. */
+	static EvaluatedSql of(final SqlParameterCollection parameters, final String sourceIdentity,
+			final Dialect dialect) {
+		return new EvaluatedSql(sourceIdentity, dialect, parameters, List.of());
+	}
+
 	private static EvaluatedSql evaluate(final SqlNode node, final Map<String, Object> values,
 			final List<Closeable> supplied, final String sourceIdentity, final Dialect dialect) {
 		final TrackingParametersContext context = new TrackingParametersContext();

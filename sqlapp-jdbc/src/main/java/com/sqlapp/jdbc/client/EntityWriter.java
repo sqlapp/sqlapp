@@ -623,21 +623,7 @@ final class EntityWriter {
 	private static Plan createPlan(final EntityBinding binding, final WriteOperation operation, final Dialect dialect,
 			final Shape shape, final List<PropertyBinding> keyProperties) {
 		final Table table = binding.table();
-		final Table projection = new Table(table.getName());
-		projection.setSchemaName(table.getSchemaName());
-		projection.setCatalogName(table.getCatalogName());
-		final Set<String> written = new HashSet<>(shape.written().stream().map(p -> p.column().getName()).toList());
-		for (final Column column : table.getColumns()) {
-			if (written.contains(column.getName())) {
-				final Column copy = column.clone();
-				copy.setIdentity(false);
-				copy.setSequenceName(null);
-				copy.setDefaultValue(null);
-				copy.setFormula(null);
-				copy.setRemarks(null);
-				projection.getColumns().add(copy);
-			}
-		}
+		final Table projection = projection(table, shape.written());
 		final Set<String> keyColumns = new HashSet<>(keyProperties.stream().map(p -> p.column().getName()).toList());
 		final UniqueConstraint keyConstraint = keyColumns.isEmpty() ? null : matchingConstraint(table, keyColumns);
 		final Column[] keys = keyProperties.stream().map(p -> projection.getColumns().get(p.column().getName()))
@@ -690,6 +676,29 @@ final class EntityWriter {
 						sessionSql(registry, projection, SqlType.IDENTITY_OFF, dialect))
 				: null;
 		return new Plan(projection, nodes.get(0), shape.written(), shape.generatedToRead(), identityInsert);
+	}
+
+	/**
+	 * A table with only the columns of the properties, in table order and without
+	 * constraints, as input of the SQL factories.
+	 */
+	static Table projection(final Table table, final List<PropertyBinding> properties) {
+		final Table projection = new Table(table.getName());
+		projection.setSchemaName(table.getSchemaName());
+		projection.setCatalogName(table.getCatalogName());
+		final Set<String> names = new HashSet<>(properties.stream().map(p -> p.column().getName()).toList());
+		for (final Column column : table.getColumns()) {
+			if (names.contains(column.getName())) {
+				final Column copy = column.clone();
+				copy.setIdentity(false);
+				copy.setSequenceName(null);
+				copy.setDefaultValue(null);
+				copy.setFormula(null);
+				copy.setRemarks(null);
+				projection.getColumns().add(copy);
+			}
+		}
+		return projection;
 	}
 
 	private static boolean needsIdentityInsert(final WriteOperation operation, final Dialect dialect,

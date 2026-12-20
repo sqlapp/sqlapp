@@ -19,6 +19,7 @@
 
 package com.sqlapp.jdbc.client;
 
+import java.lang.reflect.Array;
 import java.lang.reflect.InvocationTargetException;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
@@ -118,13 +119,34 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 			}
 			assign(assigned, property, index + 1, labels.get(index), sourceIdentity);
 		}
-		final Set<String> explicitLabels = lowerCaseKeys(explicitColumns);
-		for (int i = 0; i < labels.size(); i++) {
-			final String label = labels.get(i);
-			if (explicitLabels.contains(label.toLowerCase(Locale.ROOT))) {
+		final Set<String> usedLabels = lowerCaseKeys(explicitColumns);
+		// 2. Columns stated by the registered mapping or @DbColumn.
+		final Map<Integer, ResultTypeMetadata.Property> stated = new HashMap<>();
+		for (final ResultTypeMetadata.Property property : properties.values()) {
+			final int index = property.column() == null ? -1 : indexOfLabel(labels, property.column());
+			if (index < 0 || usedLabels.contains(labels.get(index).toLowerCase(Locale.ROOT))) {
 				continue;
 			}
-			final ResultTypeMetadata.Property property = resolve(properties, label, sourceIdentity);
+			final ResultTypeMetadata.Property other = stated.putIfAbsent(index, property);
+			if (other != null) {
+				throw new ResultMappingException("Properties '" + other.name() + "' and '" + property.name() + "' of "
+						+ metadata.type().getName() + " are both mapped to column '" + labels.get(index) + "'",
+						sourceIdentity, null);
+			}
+			if (!excludedProperties.contains(property.name())) {
+				assign(assigned, property, index + 1, labels.get(index), sourceIdentity);
+			}
+		}
+		stated.keySet().forEach(index -> usedLabels.add(labels.get(index).toLowerCase(Locale.ROOT)));
+		// 3. Naming conventions, also for a stated column that the result renames.
+		final Map<String, ResultTypeMetadata.Property> byName = new LinkedHashMap<>(properties);
+		byName.values().removeIf(property -> property.use() == ResultTypeMetadata.Use.CHILDREN);
+		for (int i = 0; i < labels.size(); i++) {
+			final String label = labels.get(i);
+			if (usedLabels.contains(label.toLowerCase(Locale.ROOT))) {
+				continue;
+			}
+			final ResultTypeMetadata.Property property = resolve(byName, label, sourceIdentity);
 			if (property == null || excludedProperties.contains(property.name())) {
 				continue; // extra columns are ignored
 			}
@@ -135,7 +157,8 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 		for (final ResultTypeMetadata.Property property : properties.values()) {
 			final Assignment assignment = assigned.get(property.name());
 			if (assignment == null) {
-				if (!excludedProperties.contains(property.name())) {
+				if (property.use() == ResultTypeMetadata.Use.REQUIRED
+						&& !excludedProperties.contains(property.name())) {
 					missing.add(property.name());
 				}
 			} else {
@@ -150,6 +173,25 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 					sourceIdentity, null);
 		}
 		return new ResultMappingPlan<>(metadata, converters, sourceIdentity, List.copyOf(ordered));
+	}
+
+	/**
+	 * A plan for a SELECT generated from a registered mapping, whose columns are
+	 * the given properties in this order.
+	 */
+	static <T> ResultMappingPlan<T> ofColumns(final ResultTypeMetadata metadata,
+			final List<EntityBinding.PropertyBinding> columns, final Converters converters,
+			final String sourceIdentity) {
+		final List<Assignment> assignments = new ArrayList<>(columns.size());
+		for (final EntityBinding.PropertyBinding column : columns) {
+			final ResultTypeMetadata.Property property = metadata.properties().get(column.name());
+			if (property == null) {
+				throw new MappingException("Property " + metadata.type().getName() + "." + column.name()
+						+ " has no setter or non-final field, so a selected row cannot be mapped to it");
+			}
+			assignments.add(new Assignment(property, assignments.size() + 1, column.column().getName()));
+		}
+		return new ResultMappingPlan<>(metadata, converters, sourceIdentity, List.copyOf(assignments));
 	}
 
 	private static Set<String> lowerCaseKeys(final Map<String, String> map) {
@@ -238,6 +280,11 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 		try {
 			if (metadata.kind() == ResultTypeMetadata.Kind.RECORD) {
 				final Object[] values = new Object[metadata.properties().size()];
+				for (final ResultTypeMetadata.Property property : metadata.properties().values()) {
+					if (property.use() != ResultTypeMetadata.Use.REQUIRED && property.type().isPrimitive()) {
+						values[property.componentIndex()] = Array.get(Array.newInstance(property.type(), 1), 0);
+					}
+				}
 				for (final Assignment assignment : assignments) {
 					values[assignment.property().componentIndex()] = read(resultSet, assignment.columnIndex(),
 							assignment.property().type(), assignment.label(), assignment.property().name());

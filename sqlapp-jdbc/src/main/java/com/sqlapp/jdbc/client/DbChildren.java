@@ -29,7 +29,8 @@ import java.lang.annotation.Target;
  * Declares a parent-to-children relationship on a collection property, used by
  * tree inserts and entity sessions. The element type must be a registered
  * entity whose table has a foreign key to this entity's table. Relationships
- * are never inferred from names.
+ * are never inferred from names. Queries and
+ * {@link SqlappJdbcClient#find(Class, Object)} do not load the collection.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

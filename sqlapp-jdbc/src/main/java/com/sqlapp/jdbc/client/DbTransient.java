@@ -27,7 +27,8 @@ import java.lang.annotation.Target;
 
 /**
  * Excludes a property from the persistence mapping. Every other property must
- * resolve to a table column.
+ * resolve to a table column. A query fills the property when its result has a
+ * column of that name, for example from a join, and leaves it alone otherwise.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
