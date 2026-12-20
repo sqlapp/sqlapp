@@ -274,8 +274,9 @@ Open:
   generated values from `merge()` where dialects support it.
 - [ ] File import: Excel (stage 2) and SQL processing of staged rows (stage 3); see
   [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md). CSV and TSV are implemented.
-- [ ] Measure time and memory of large file imports, also with `local_infile` enabled
-  on MySQL, and the default of `stagingCommitRows`.
+- [x] Measure time and memory of large file imports, also with `local_infile` enabled
+  on MySQL, and the default of `stagingCommitRows`. Checked 2026-12-20:
+  [measurements](sqlapp-jdbc-file-import.md#measurements).
 - [ ] `TsvParser` drops lines starting with `#` and removes outer spaces of values by
   default. Decide whether to change this for `ImportDataCommand` too.
 - [ ] Deferred features from the specification: Schema-to-Java entity

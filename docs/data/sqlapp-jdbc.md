@@ -868,6 +868,25 @@ A staging table also finds keys that only the database treats as equal, such as 
 and `A` in a collation that ignores case. `result.isKeyCollationChecked()` tells
 whether this was checked.
 
+On Db2 a staging table needs a USER TEMPORARY tablespace, which a new database does not
+have. Without one, `AUTO` uses JDBC batches and `REQUIRED` is refused.
+
+### Large files
+
+- MySQL: allow `LOAD DATA LOCAL INFILE` (`local_infile=ON` on the server and
+  `allowLoadLocalInfile=true` in the URL). One million new records took 23 seconds with
+  it and 9 minutes without it. If it is not allowed, set `rewriteBatchedStatements=true`
+  in the URL (2 minutes).
+- SQL Server: keep the default route. `StagingMode.NONE` is very slow with a `VARCHAR`
+  key.
+- The table is changed in one transaction, whose size the log of the database must hold.
+  Db2 and Informix containers with their default logs refused 200,000 records. Splitting
+  the staging load does not change this: enlarge the log or split the file.
+- Plan 256 MiB of heap for one million records with a short key and 512 MiB for three
+  million.
+
+[Measurements](../development/sqlapp-jdbc-file-import.md#measurements) has the details.
+
 ### Outcome
 
 `ImportResult` has the route, the records read, the affected rows as the driver
@@ -880,7 +899,8 @@ An import is refused when a failed load could not be undone, as on ClickHouse,
 Databricks and Phoenix or for MySQL tables without InnoDB. Vertica and Sybase ASE
 support `insert()` and `update()` but not `merge()`. The keys of all records are kept
 in memory during validation. Real databases were tested with PostgreSQL 17, Oracle
-23ai, MySQL 8.4 and SQL Server 2022.
+23ai, MySQL 8.4, SQL Server 2022, Db2 11.5 and Informix 14.10. Times on Informix have
+at most 5 fraction digits; more are an error.
 
 ## CSV Export
 

@@ -4,8 +4,8 @@
 
 Status: stage 1 is implemented (2026-12-20); stages 2 and 3 are not. For the use see
 [Importing files](../data/sqlapp-jdbc.md#importing-files). Text about what exists
-"today" describes the state before stage 1. Open: measuring time and memory, and the
-direct load of MySQL with `local_infile` enabled.
+"today" describes the state before stage 1. See [Measurements](#measurements) for time
+and memory.
 
 ## Goal and scope
 
@@ -405,7 +405,7 @@ is always changed in one transaction, after all rows are staged.**
 | Oracle, Db2, Informix, SAP HANA, Sybase ASE | Split JDBC batches |
 
 `stagingCommitRows(n)` sets the number of rows; the default is 10,000, to be
-confirmed by measurement. A commit happens after exactly that number of rows. It has no effect on a direct load, which is one
+confirmed by [measurement](#measurements). A commit happens after exactly that number of rows. It has no effect on a direct load, which is one
 transaction; the result names the load method and the number of commits.
 
 When the import owns its connection, the phases are:
@@ -521,6 +521,43 @@ file large enough to show that memory does not grow with the rows.
 
 The user guide gets a section in [sqlapp-jdbc](../data/sqlapp-jdbc.md), with its
 Japanese counterpart, when stage 1 is implemented.
+
+## Measurements
+
+Measured on 2026-12-20 in Docker on one development computer, one run each, with a
+512 MiB heap. The file has five columns: code, name, number, decimal and time; one
+million records are 56 MiB. The time includes validation and the commit. These are
+observations, not guarantees. `./gradlew :sqlapp-core-dialect-test:dockerTest
+--tests '*.measureImport' -PimportRows=1000000,50000` repeats them.
+
+| One million records, seconds | `insert()` | `merge()`, all new | `merge()`, all existing | Load of the staging table |
+|---|---|---|---|---|
+| PostgreSQL 17 | 14 | 21 | 21 | Direct |
+| SQL Server 2022 | 15 | 18 | 15 | Direct |
+| MySQL 8.4, `local_infile` on | 13 | 23 | 252 | Direct |
+| MySQL 8.4, `local_infile` off, `rewriteBatchedStatements=true` | 120 | 127 | 363 | Batches |
+| MySQL 8.4, `local_infile` off | 608 | 527 | 861 | Batches |
+| Oracle 23ai | 59 | 124 | 114 | None (JDBC batches) |
+
+| 50,000 records, seconds | `insert()` | `merge()`, default route | `merge()`, `NONE` |
+|---|---|---|---|
+| Db2 11.5 | 18 | 6.5 | 23 |
+| Informix 14.10 | 8.5 | 8.6 | 15 |
+| Oracle 23ai | - | 6.6 (3.2 with `REQUIRED`) | 6.6 |
+| PostgreSQL 17 | - | 1.0 | 10 |
+| SQL Server 2022 | 1.6 | 1.1 | 567 (6.1 with `sendStringParametersAsUnicode=false`) |
+
+- `stagingCommitRows` of 1,000, 10,000 and 100,000 differed by less than 20 percent on
+  Oracle, MySQL, Db2 and Informix, so the default stays 10,000.
+- The target is changed in one transaction, and splitting the staging load does not
+  make it smaller. With the log size of the test images, Db2 (SQLCODE -964) and Informix
+  ("Long transaction aborted") refused 200,000 records. The Db2 target was unchanged.
+  On Informix the rollback failed as well, so the outcome was reported as `UNKNOWN`.
+- Validation alone, with keys of one short column, needed a heap between 192 and 256
+  MiB for one million records and between 384 and 512 MiB for three million, because the
+  keys of all records are kept.
+- With SQL Server the JDBC batch searched a VARCHAR key with Unicode parameters. The time
+  grew much faster than the number of rows: 47 seconds for 20,000.
 
 ## Decisions
 

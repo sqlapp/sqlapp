@@ -781,6 +781,22 @@ report.getErrors().forEach(System.out::println);
 ステージング表を使うと、データベースだけが等しいとみなすキーも検出できます。たとえば、大文字と小文字を
 区別しない照合順序での `a` と `A` です。確認したかどうかは `result.isKeyCollationChecked()` でわかります。
 
+Db2でステージング表を使うには、USER TEMPORARY表領域が必要です。新しいデータベースにはありません。
+ない場合、`AUTO` はJDBCバッチを使い、`REQUIRED` は拒否します。
+
+### 大きなファイル {#large-files}
+
+- MySQL：`LOAD DATA LOCAL INFILE` を許可してください（サーバーの `local_infile=ON` と、URLの
+  `allowLoadLocalInfile=true`）。新しい100万レコードのマージは、許可すると23秒、許可しないと9分でした。
+  許可できない場合は、URLに `rewriteBatchedStatements=true` を付けてください（2分）。
+- SQL Server：既定の経路を使ってください。キーが `VARCHAR` の場合、`StagingMode.NONE` は非常に遅くなります。
+- 対象の表は1つのトランザクションで変更するため、その量がデータベースのログに収まる必要があります。
+  ログが既定の大きさのDb2とInformixのコンテナーは、20万レコードを拒否しました。ステージング表へのロードを
+  分割しても変わりません。ログを大きくするか、ファイルを分けてください。
+- ヒープは、短いキーの場合、100万レコードで256 MiB、300万レコードで512 MiBを目安にしてください。
+
+詳細は[測定結果](../development/sqlapp-jdbc-file-import.md#measurements)にあります。
+
 ### 結果 {#outcome}
 
 `ImportResult` には、経路、読み取ったレコード数、ドライバーが返した影響行数、トランザクションの結果が入ります。
@@ -790,7 +806,8 @@ report.getErrors().forEach(System.out::println);
 失敗した取り込みを取り消せない場合は、実行を拒否します。ClickHouse、Databricks、Phoenixと、InnoDB以外の
 MySQLの表が該当します。VerticaとSybase ASEは `insert()` と `update()` に対応し、`merge()` には対応しません。
 検証中は全レコードのキーをメモリに保持します。実際のデータベースでは、PostgreSQL 17、Oracle 23ai、
-MySQL 8.4、SQL Server 2022で確認しました。
+MySQL 8.4、SQL Server 2022、Db2 11.5、Informix 14.10で確認しました。Informixの時刻の小数は5桁までで、
+それより多い場合はエラーです。
 
 ## CSV Export {#csv-export}
 
