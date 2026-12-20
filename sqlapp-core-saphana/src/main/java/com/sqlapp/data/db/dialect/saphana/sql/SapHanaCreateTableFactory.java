@@ -162,7 +162,7 @@ public class SapHanaCreateTableFactory extends AbstractCreateTableFactory<SapHan
 			int position = 0;
 			for (var column : partitioning.getPartitioningColumns()) {
 				builder.comma(position++ > 0);
-				SapHanaPartitionKey.resolve(table, column.getName()).append(builder);
+				SapHanaPartitionKey.resolve(table, column).append(builder);
 			}
 			builder._add(")");
 		}
@@ -207,14 +207,14 @@ public class SapHanaCreateTableFactory extends AbstractCreateTableFactory<SapHan
 				}
 			}
 			SapHanaPartitionOptions.append(partition,
-					SapHanaPartitionKey.resolve(table, partitioning.getPartitioningColumns().getFirst().getName()),
+					SapHanaPartitionKey.resolve(table, partitioning.getPartitioningColumns().getFirst()),
 					builder, false);
 		}
 		builder._add(")");
 	}
 
 	private void addRangeValue(final Table table, final String value, final SapHanaSqlBuilder builder) {
-		SapHanaPartitionKey.resolve(table, table.getPartitioning().getPartitioningColumns().getFirst().getName())
+		SapHanaPartitionKey.resolve(table, table.getPartitioning().getPartitioningColumns().getFirst())
 				.appendValue(value, builder);
 	}
 
@@ -285,7 +285,7 @@ public class SapHanaCreateTableFactory extends AbstractCreateTableFactory<SapHan
 				throw new IllegalArgumentException(
 						"SAP HANA subranges require inclusive lower and exclusive upper bounds: " + table.getName());
 			builder.comma(position++ > 0)._add("PARTITION ");
-			var column = SapHanaPartitionKey.resolve(table, columns.getFirst().getName());
+			var column = SapHanaPartitionKey.resolve(table, columns.getFirst());
 			if (low == null && high == null || "OTHERS".equalsIgnoreCase(low) || "OTHERS".equalsIgnoreCase(high))
 				builder._add("OTHERS");
 			else if (low != null && low.equals(high)) {

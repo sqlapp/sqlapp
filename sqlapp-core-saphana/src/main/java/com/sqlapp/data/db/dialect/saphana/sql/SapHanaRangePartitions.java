@@ -66,8 +66,8 @@ final class SapHanaRangePartitions {
 			throw new IllegalArgumentException(
 					"SAP HANA partitioning requires columns (one for RANGE) and partitions: " + table.getName());
 		for (var part : p.getPartitioningColumns())
-			column(table, part.getName());
-		var column = column(table, p.getPartitioningColumns().getFirst().getName());
+			column(table, part);
+		var column = column(table, p.getPartitioningColumns().getFirst());
 		SapHanaPartitionKey subColumn = null;
 		if (p.getSubPartitioningType() != null) {
 			if (p.getSubPartitioningColumns().isEmpty() || p.getSubPartitioningType() == PartitioningType.Range
@@ -75,14 +75,14 @@ final class SapHanaRangePartitions {
 				throw new IllegalArgumentException(
 						"SAP HANA subpartitioning requires columns (one for RANGE): " + table.getName());
 			for (var sub : p.getSubPartitioningColumns())
-				column(table, sub.getName());
-			subColumn = column(table, p.getSubPartitioningColumns().getFirst().getName());
+				column(table, sub);
+			subColumn = column(table, p.getSubPartitioningColumns().getFirst());
 		}
 		builder._add(" PARTITION BY ")._add(hash ? "HASH" : "RANGE")._add(" (");
 		int key = 0;
 		for (var part : p.getPartitioningColumns()) {
 			builder.comma(key++ > 0);
-			SapHanaPartitionKey.resolve(table, part.getName()).append(builder);
+			SapHanaPartitionKey.resolve(table, part).append(builder);
 		}
 		builder._add(")");
 		if (hash) {
@@ -137,7 +137,7 @@ final class SapHanaRangePartitions {
 					int j = 0;
 					for (var sub : p.getSubPartitioningColumns()) {
 						builder.comma(j++ > 0);
-						SapHanaPartitionKey.resolve(table, sub.getName()).append(builder);
+						SapHanaPartitionKey.resolve(table, sub).append(builder);
 					}
 					builder._add(") PARTITIONS ")._add(count);
 				}
@@ -146,7 +146,7 @@ final class SapHanaRangePartitions {
 					throw new IllegalArgumentException(
 							"SAP HANA subranges require RANGE subpartitioning: " + table.getName());
 				builder._add(" SUBPARTITION BY RANGE (");
-				SapHanaPartitionKey.resolve(table, p.getSubPartitioningColumns().getFirst().getName()).append(builder);
+				SapHanaPartitionKey.resolve(table, p.getSubPartitioningColumns().getFirst()).append(builder);
 				builder._add(") (");
 				int j = 0;
 				for (var child : parent.getSubPartitions()) {
@@ -159,8 +159,8 @@ final class SapHanaRangePartitions {
 		builder._add(")");
 	}
 
-	private static SapHanaPartitionKey column(Table table, String name) {
-		return SapHanaPartitionKey.resolve(table, name);
+	private static SapHanaPartitionKey column(Table table, com.sqlapp.data.schemas.ReferenceColumn col) {
+		return SapHanaPartitionKey.resolve(table, col);
 	}
 
 	private static void range(AbstractPartition<?> range, SapHanaPartitionKey column, SapHanaSqlBuilder builder) {

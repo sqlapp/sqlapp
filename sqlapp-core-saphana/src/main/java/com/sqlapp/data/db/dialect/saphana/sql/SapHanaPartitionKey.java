@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.db.dialect.saphana.util.SapHanaSqlBuilder;
 import com.sqlapp.data.schemas.Column;
+import com.sqlapp.data.schemas.ReferenceColumn;
 import com.sqlapp.data.schemas.Table;
 
 /**
@@ -15,6 +16,10 @@ import com.sqlapp.data.schemas.Table;
 record SapHanaPartitionKey(String function, Column column, Column valueColumn) {
 	private static final Pattern FUNCTION = Pattern
 			.compile("(?is)^(YEAR|MONTH|HOUR)\\s*\\(\\s*(\"(?:[^\"]|\"\")+\"|[\\p{L}_][\\p{L}\\p{N}_$#]*)\\s*\\)$");
+
+	static SapHanaPartitionKey resolve(Table table, ReferenceColumn column) {
+		return resolve(table, column.isExpression() ? column.getExpression() : column.getName());
+	}
 
 	static SapHanaPartitionKey resolve(Table table, String name) {
 		if (name == null)

@@ -26,6 +26,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 import com.sqlapp.data.db.dialect.Dialect;
+import com.sqlapp.data.db.dialect.saphana.partition.SapHanaPartitionKeys;
 import com.sqlapp.data.db.metadata.CheckConstraintReader;
 import com.sqlapp.data.db.metadata.ColumnReader;
 import com.sqlapp.data.db.metadata.ExcludeConstraintReader;
@@ -93,7 +94,11 @@ public class SapHanaTableReader extends TableReader {
 				if (table.getPartitioning().getPartitioningColumns().isEmpty()) {
 					for (String col : partitionColumns(level1Expression)) {
 						if (!CommonUtils.isEmpty(col)) {
-							table.getPartitioning().getPartitioningColumns().add(col);
+							if (SapHanaPartitionKeys.isExpressionToken(col)) {
+								table.getPartitioning().getPartitioningColumns().addExpression(col);
+							} else {
+								table.getPartitioning().getPartitioningColumns().add(col);
+							}
 						}
 					}
 				}
@@ -102,7 +107,11 @@ public class SapHanaTableReader extends TableReader {
 						&& table.getPartitioning().getSubPartitioningColumns().isEmpty()) {
 					for (String col : partitionColumns(level2Expression)) {
 						if (!CommonUtils.isEmpty(col)) {
-							table.getPartitioning().getSubPartitioningColumns().add(col);
+							if (SapHanaPartitionKeys.isExpressionToken(col)) {
+								table.getPartitioning().getSubPartitioningColumns().addExpression(col);
+							} else {
+								table.getPartitioning().getSubPartitioningColumns().add(col);
+							}
 						}
 					}
 				}
@@ -213,7 +222,7 @@ public class SapHanaTableReader extends TableReader {
 				|| partition != null && Long.parseLong(partition.toString()) > 0;
 	}
 
-	static List<String> partitionColumns(final String expression) {
+	public static List<String> partitionColumns(final String expression) {
 		List<String> columns = new java.util.ArrayList<>();
 		if (expression == null || expression.isBlank())
 			return columns;

@@ -840,21 +840,24 @@ policies:
       months: 24
 ```
 
-- Only single-level `RANGE` partitioning on a single `DATE`, `SECONDDATE` or
-  `TIMESTAMP` column of a column table is supported. Row tables, multi-level
-  (subpartitioned) tables, three-level / definition-backed tables, dynamic range
-  partitioning (`OTHERS DYNAMIC THRESHOLD` / `INTERVAL`), multi-column keys and
-  expression keys (`YEAR(col)`, `MONTH(col)`, `HOUR(col)`) are reported as
-  `UNSUPPORTED` / `UNSUPPORTED_KEY`.
-- Each partition carries explicit half-open date-granularity bounds
-  (`'yyyy-MM-dd' <= VALUES < 'yyyy-MM-dd'`). SAP HANA's `TABLE_PARTITIONS`
-  catalog stores date bounds in `yyyyMMdd` form, and `ADD PARTITION` DDL uses
-  date-only literals
-  (`ALTER TABLE schema.table ADD PARTITION '2026-12-01' <= VALUES < '2027-01-01'`)
-  for `DATE`, `SECONDDATE` and `TIMESTAMP` columns.
-- `DAY`, `MONTH` and `YEAR` intervals are supported. `HOUR` is reported as
-  `UNSUPPORTED` (`UNSUPPORTED_OPERATION`) because SAP HANA RANGE partitions on
-  a column key only accept date-granularity bounds.
+- Only single-level `RANGE` partitioning of a column table on a single `DATE`,
+  `SECONDDATE` or `TIMESTAMP` column, or on one of the expression keys
+  `YEAR(col)`, `MONTH(col)` or `HOUR(col)` (`SECONDDATE` / `TIMESTAMP` only for
+  `HOUR(col)`), is supported. Row tables, multi-level (subpartitioned) tables,
+  three-level / definition-backed tables, dynamic range partitioning
+  (`OTHERS DYNAMIC THRESHOLD` / `INTERVAL`), multi-column keys and other
+  expressions are reported as `UNSUPPORTED` / `UNSUPPORTED_KEY`.
+- Each partition carries explicit half-open bounds:
+  - Column key (`RANGE (col)`): SAP HANA's `TABLE_PARTITIONS` catalog stores
+    date bounds in `yyyyMMdd` form, and `ADD PARTITION` DDL uses date-only
+    literals
+    (`ALTER TABLE schema.table ADD PARTITION '2026-12-01' <= VALUES < '2027-01-01'`)
+    for `DATE`, `SECONDDATE` and `TIMESTAMP` columns. `DAY`, `MONTH` and `YEAR`
+    intervals are supported; `HOUR` on a bare column key is reported as
+    `UNSUPPORTED` (`UNSUPPORTED_OPERATION`).
+  - Expression keys: `YEAR(col)` uses `yyyy` bounds (`YEAR` from January),
+    `MONTH(col)` uses `yyyyMM` bounds (`MONTH` / `YEAR`), and `HOUR(col)` uses
+    `'yyyyMMddHH'` bounds (`HOUR` / `DAY` / `MONTH` / `YEAR`).
 - When a `PARTITION OTHERS` (default partition) exists, SAP HANA natively moves
   matching rows out of `OTHERS` into the new partition during `ADD PARTITION`.
   The plan counts rows in each new range with `LIMIT (maxRows + 1)` in one query

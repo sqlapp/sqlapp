@@ -45,6 +45,8 @@ public class SapHanaPartitionDdlFactory implements PartitionDdlFactory {
 	public static final int MANY_PARTITIONS_WARNING = 1000;
 
 	private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("uuuu-MM-dd", Locale.ROOT);
+	private static final DateTimeFormatter TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss",
+			Locale.ROOT);
 
 	private final Dialect dialect;
 
@@ -63,8 +65,11 @@ public class SapHanaPartitionDdlFactory implements PartitionDdlFactory {
 	}
 
 	@Override
-	public Set<PartitionInterval.Unit> supportedIntervalUnits() {
-		return EnumSet.of(PartitionInterval.Unit.DAY, PartitionInterval.Unit.MONTH, PartitionInterval.Unit.YEAR);
+	public Set<PartitionInterval.Unit> supportedIntervalUnits(PartitionKey key) {
+		if (key != null && key.kind() == PartitionKey.Kind.COLUMN) {
+			return EnumSet.of(PartitionInterval.Unit.DAY, PartitionInterval.Unit.MONTH, PartitionInterval.Unit.YEAR);
+		}
+		return EnumSet.allOf(PartitionInterval.Unit.class);
 	}
 
 	@Override
@@ -85,8 +90,15 @@ public class SapHanaPartitionDdlFactory implements PartitionDdlFactory {
 	@Override
 	public List<SqlOperation> createPartition(Table parent, Table partition, PartitionBound bound) {
 		validateRangeBound(bound);
-		String lower = formatSqlLiteral(bound.lower().get(0));
-		String upper = formatSqlLiteral(bound.upper().get(0));
+		SapHanaPartitionKeys.Key key;
+		try {
+			key = SapHanaPartitionKeys.recognize(parent);
+		} catch (PartitionKey.UnsupportedKeyException e) {
+			throw new IllegalArgumentException(
+					"The partition key of " + parent.getName() + " is not supported: " + e.getMessage(), e);
+		}
+		String lower = key.toSql(bound.lower().get(0).value());
+		String upper = key.toSql(bound.upper().get(0).value());
 		SapHanaSqlBuilder builder = builder();
 		builder.alter().table().space().name(parent, true)._add(" ADD PARTITION ")._add(lower)._add(" <= VALUES < ")
 				._add(upper);
@@ -117,8 +129,8 @@ public class SapHanaPartitionDdlFactory implements PartitionDdlFactory {
 			}
 			PartitionBound bound = bounds.get(i);
 			validateRangeBound(bound);
-			String lower = formatSqlLiteral(bound.lower().get(0));
-			String upper = formatSqlLiteral(bound.upper().get(0));
+			String lower = formatQueryLiteral(bound.lower().get(0));
+			String upper = formatQueryLiteral(bound.upper().get(0));
 			builder._add("(SELECT COUNT(*) FROM (SELECT 1 FROM ").name(table, true)._add(" WHERE ")
 					.name(key.columnName())._add(" >= ")._add(lower)._add(" AND ").name(key.columnName())._add(" < ")
 					._add(upper)._add(" LIMIT ")._add(limit)._add("))");
@@ -140,17 +152,16 @@ public class SapHanaPartitionDdlFactory implements PartitionDdlFactory {
 		}
 	}
 
-	private static String formatSqlLiteral(PartitionBoundValue value) {
+	private static String formatQueryLiteral(PartitionBoundValue value) {
 		Object typed = value.value();
 		if (typed instanceof LocalDate date) {
 			return "'" + DATE_FORMAT.format(date) + "'";
 		}
 		if (typed instanceof LocalDateTime dateTime) {
-			if (!dateTime.toLocalTime().equals(LocalTime.MIDNIGHT)) {
-				throw new IllegalArgumentException(
-						"SAP HANA RANGE partition bounds must be date-aligned (00:00:00): " + dateTime);
+			if (dateTime.toLocalTime().equals(LocalTime.MIDNIGHT)) {
+				return "'" + DATE_FORMAT.format(dateTime.toLocalDate()) + "'";
 			}
-			return "'" + DATE_FORMAT.format(dateTime.toLocalDate()) + "'";
+			return "'" + TIMESTAMP_FORMAT.format(dateTime) + "'";
 		}
 		throw new IllegalArgumentException("Unsupported SAP HANA partition bound value type: "
 				+ (typed == null ? "null" : typed.getClass().getName()));

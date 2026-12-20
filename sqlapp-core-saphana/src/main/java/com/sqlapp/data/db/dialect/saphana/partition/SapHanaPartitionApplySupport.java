@@ -22,9 +22,14 @@ import java.util.Set;
 import java.util.TimeZone;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.sqlapp.data.db.dialect.saphana.metadata.SapHanaTableReader;
 import com.sqlapp.data.db.partition.DatabaseIdentity;
 import com.sqlapp.data.db.partition.ParentTableIdentity;
 import com.sqlapp.data.db.partition.PartitionApplySupport;
+import com.sqlapp.data.db.partition.PartitionKey;
+import com.sqlapp.data.schemas.Column;
+import com.sqlapp.data.schemas.PartitioningType;
+import com.sqlapp.data.schemas.Table;
 
 /**
  * Database operations of applying partition maintenance on SAP HANA 2.0+.
@@ -262,6 +267,49 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 			}
 		}
 		return PartitionState.missing();
+	}
+
+	@Override
+	public PartitionKey resolveKey(Connection connection, String schemaName, String tableName) throws SQLException {
+		Table table = new Table(tableName);
+		table.setSchemaName(schemaName);
+		try (PreparedStatement ps = connection.prepareStatement(
+				"SELECT LEVEL_1_TYPE, LEVEL_1_EXPRESSION, LEVEL_2_TYPE FROM PARTITIONED_TABLES"
+						+ " WHERE SCHEMA_NAME = ? AND TABLE_NAME = ?")) {
+			ps.setString(1, schemaName);
+			ps.setString(2, tableName);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (!rs.next()) {
+					throw new PartitionKey.UnsupportedKeyException("the table is not partitioned");
+				}
+				table.toPartitioning();
+				table.getPartitioning().setPartitioningType(PartitioningType.parse(rs.getString(1)));
+				String level2Type = rs.getString(3);
+				if (level2Type != null && !level2Type.isBlank()) {
+					table.getPartitioning().setSubPartitioningType(PartitioningType.parse(level2Type));
+				}
+				for (String token : SapHanaTableReader.partitionColumns(rs.getString(2))) {
+					if (SapHanaPartitionKeys.isExpressionToken(token)) {
+						table.getPartitioning().getPartitioningColumns().addExpression(token);
+					} else {
+						table.getPartitioning().getPartitioningColumns().add(token);
+					}
+				}
+			}
+		}
+		try (PreparedStatement ps = connection.prepareStatement(
+				"SELECT COLUMN_NAME, DATA_TYPE_NAME FROM TABLE_COLUMNS WHERE SCHEMA_NAME = ? AND TABLE_NAME = ?")) {
+			ps.setString(1, schemaName);
+			ps.setString(2, tableName);
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next()) {
+					Column column = new Column(rs.getString(1));
+					column.setDataTypeName(rs.getString(2));
+					table.getColumns().add(column);
+				}
+			}
+		}
+		return SapHanaPartitionKeys.recognize(table).toPartitionKey();
 	}
 
 	@Override

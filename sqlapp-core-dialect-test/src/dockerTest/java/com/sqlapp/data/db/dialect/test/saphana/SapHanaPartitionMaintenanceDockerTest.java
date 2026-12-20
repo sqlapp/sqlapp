@@ -16,8 +16,14 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 
 import javax.sql.DataSource;
 
@@ -161,6 +167,183 @@ class SapHanaPartitionMaintenanceDockerTest {
 		} finally {
 			try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
 				dropQuietly(sql, "DROP SCHEMA HANA_PART_MAINT CASCADE");
+			}
+		}
+	}
+
+	/**
+	 * Verifies SECONDDATE / TIMESTAMP bare column keys (date-only DDL + HOUR
+	 * UNSUPPORTED) and HOUR(col) / MONTH(col) / YEAR(col) expression keys on real
+	 * SAP HANA 2.0.
+	 */
+	@Test
+	void plansAndAppliesTimestampAndSecondDateAndExpressionKeys() throws Exception {
+		ZoneId utc = ZoneOffset.UTC;
+		LocalDate currentMonth = LocalDate.now(utc).withDayOfMonth(1);
+		LocalDate prevMonth = currentMonth.minusMonths(1);
+		LocalDateTime currentHour = LocalDateTime.ofInstant(Instant.now().truncatedTo(ChronoUnit.HOURS), utc);
+		LocalDateTime prevHour = currentHour.minusHours(1);
+		DateTimeFormatter ym = DateTimeFormatter.ofPattern("uuuuMM", Locale.ROOT);
+		DateTimeFormatter ymdh = DateTimeFormatter.ofPattern("uuuuMMddHH", Locale.ROOT);
+		DateTimeFormatter ts = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss", Locale.ROOT);
+
+		DataSourceSAP ds = dataSource();
+		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+			dropQuietly(sql, "DROP SCHEMA HANA_PART_EXPR CASCADE");
+			sql.execute("CREATE SCHEMA HANA_PART_EXPR");
+
+			// 1. Bare SECONDDATE and TIMESTAMP columns: MONTH succeeds with date-only DDL; HOUR is UNSUPPORTED
+			for (String type : new String[] { "SECONDDATE", "TIMESTAMP" }) {
+				String tableName = "EVENTS_" + type;
+				sql.execute("CREATE COLUMN TABLE HANA_PART_EXPR." + tableName
+						+ " (ID BIGINT NOT NULL, CREATED_AT " + type + " NOT NULL)"
+						+ " PARTITION BY RANGE (CREATED_AT) (PARTITION '" + prevMonth + "' <= VALUES < '"
+						+ currentMonth + "')");
+
+				File hourPolicy = directory.resolve("bare-hour-" + type + ".yaml").toFile();
+				Files.writeString(hourPolicy.toPath(), """
+						policies:
+						  - id: bare-hour-%s
+						    table: HANA_PART_EXPR.%s
+						    interval: HOUR
+						    timeZone: UTC
+						    ahead: 1
+						""".formatted(type.toLowerCase(Locale.ROOT), tableName));
+				PlanPartitionMaintenanceCommand hourPlan = new PlanPartitionMaintenanceCommand();
+				hourPlan.setDataSource(ds);
+				hourPlan.setPolicyFile(hourPolicy);
+				hourPlan.setFailOnProblems(false);
+				hourPlan.run();
+				PartitionPolicyResult hourRes = hourPlan.getResult().results().getFirst();
+				assertEquals(PartitionPolicyResult.Status.UNSUPPORTED, hourRes.status(), () -> hourRes.issues().toString());
+				assertTrue(hourRes.issues().stream()
+						.anyMatch(i -> i.code() == PartitionPlanIssue.Code.UNSUPPORTED_OPERATION));
+
+				File monthPolicy = directory.resolve("bare-month-" + type + ".yaml").toFile();
+				Files.writeString(monthPolicy.toPath(), """
+						policies:
+						  - id: bare-month-%s
+						    table: HANA_PART_EXPR.%s
+						    interval: MONTH
+						    timeZone: UTC
+						    ahead: 1
+						""".formatted(type.toLowerCase(Locale.ROOT), tableName));
+				ApplyPartitionMaintenanceCommand apply = new ApplyPartitionMaintenanceCommand();
+				apply.setDataSource(ds);
+				apply.setPolicyFile(monthPolicy);
+				apply.setRunDirectory(directory.resolve("runs-" + type).toFile());
+				apply.run();
+				assertEquals(PartitionParentApplyResult.Status.APPLIED,
+						apply.getResult().results().getFirst().status());
+				sql.execute("INSERT INTO HANA_PART_EXPR." + tableName + " VALUES (1, '"
+						+ ts.format(currentMonth.atTime(12, 34, 56)) + "')");
+				assertEquals(1L, queryLong(sql, "SELECT COUNT(*) FROM HANA_PART_EXPR." + tableName));
+			}
+
+			// 2. HOUR(CREATED_AT) expression key on TIMESTAMP with PARTITION OTHERS
+			sql.execute("CREATE COLUMN TABLE HANA_PART_EXPR.HOURLY_EVENTS"
+					+ " (ID BIGINT NOT NULL, CREATED_AT TIMESTAMP NOT NULL)"
+					+ " PARTITION BY RANGE (HOUR(CREATED_AT)) ("
+					+ "PARTITION '" + ymdh.format(prevHour) + "' <= VALUES < '" + ymdh.format(currentHour) + "', "
+					+ "PARTITION OTHERS)");
+			sql.execute("INSERT INTO HANA_PART_EXPR.HOURLY_EVENTS VALUES (1, '"
+					+ ts.format(currentHour.plusMinutes(15)) + "')");
+
+			File hourExprPolicy = directory.resolve("expr-hour.yaml").toFile();
+			Files.writeString(hourExprPolicy.toPath(), """
+					policies:
+					  - id: hourly-expr
+					    table: HANA_PART_EXPR.HOURLY_EVENTS
+					    interval: HOUR
+					    timeZone: UTC
+					    ahead: 1
+					    defaultPartition:
+					      moveRows: true
+					      maxRows: 100
+					""");
+			ApplyPartitionMaintenanceCommand applyHour = new ApplyPartitionMaintenanceCommand();
+			applyHour.setDataSource(ds);
+			applyHour.setPolicyFile(hourExprPolicy);
+			applyHour.setRunDirectory(directory.resolve("runs-hour").toFile());
+			applyHour.setAllowDefaultRowMove(true);
+			applyHour.run();
+			PartitionParentApplyResult hourApplied = applyHour.getResult().results().getFirst();
+			assertEquals(PartitionParentApplyResult.Status.APPLIED, hourApplied.status(), hourApplied::toString);
+			assertEquals(2, hourApplied.executedSql().size());
+			assertEquals(1L, queryLong(sql, "SELECT COUNT(*) FROM HANA_PART_EXPR.HOURLY_EVENTS WHERE ID = 1"));
+			assertEquals(4L, queryLong(sql,
+					"SELECT COUNT(*) FROM TABLE_PARTITIONS WHERE SCHEMA_NAME = 'HANA_PART_EXPR' AND TABLE_NAME = 'HOURLY_EVENTS'"));
+
+			PlanPartitionMaintenanceCommand replanHour = new PlanPartitionMaintenanceCommand();
+			replanHour.setDataSource(ds);
+			replanHour.setPolicyFile(hourExprPolicy);
+			replanHour.run();
+			assertEquals(PartitionPolicyResult.Status.NO_CHANGE, replanHour.getResult().results().getFirst().status());
+
+			// 3. MONTH(CREATED_AT) expression key on DATE
+			sql.execute("CREATE COLUMN TABLE HANA_PART_EXPR.MONTHLY_ORDERS"
+					+ " (ID BIGINT NOT NULL, CREATED_AT DATE NOT NULL)"
+					+ " PARTITION BY RANGE (MONTH(CREATED_AT)) ("
+					+ "PARTITION " + ym.format(prevMonth) + " <= VALUES < " + ym.format(currentMonth) + ")");
+			File monthExprPolicy = directory.resolve("expr-month.yaml").toFile();
+			Files.writeString(monthExprPolicy.toPath(), """
+					policies:
+					  - id: monthly-expr
+					    table: HANA_PART_EXPR.MONTHLY_ORDERS
+					    interval: MONTH
+					    timeZone: UTC
+					    ahead: 1
+					""");
+			ApplyPartitionMaintenanceCommand applyMonth = new ApplyPartitionMaintenanceCommand();
+			applyMonth.setDataSource(ds);
+			applyMonth.setPolicyFile(monthExprPolicy);
+			applyMonth.setRunDirectory(directory.resolve("runs-month").toFile());
+			applyMonth.run();
+			assertEquals(PartitionParentApplyResult.Status.APPLIED,
+					applyMonth.getResult().results().getFirst().status());
+			sql.execute("INSERT INTO HANA_PART_EXPR.MONTHLY_ORDERS VALUES (1, '" + currentMonth.plusDays(2) + "')");
+			assertEquals(1L, queryLong(sql, "SELECT COUNT(*) FROM HANA_PART_EXPR.MONTHLY_ORDERS"));
+
+			PlanPartitionMaintenanceCommand replanMonth = new PlanPartitionMaintenanceCommand();
+			replanMonth.setDataSource(ds);
+			replanMonth.setPolicyFile(monthExprPolicy);
+			replanMonth.run();
+			assertEquals(PartitionPolicyResult.Status.NO_CHANGE,
+					replanMonth.getResult().results().getFirst().status());
+
+			// 4. YEAR(CREATED_AT) expression key on DATE
+			int currentYear = currentMonth.getYear();
+			sql.execute("CREATE COLUMN TABLE HANA_PART_EXPR.YEARLY_ORDERS"
+					+ " (ID BIGINT NOT NULL, CREATED_AT DATE NOT NULL)"
+					+ " PARTITION BY RANGE (YEAR(CREATED_AT)) ("
+					+ "PARTITION " + (currentYear - 1) + " <= VALUES < " + currentYear + ")");
+			File yearExprPolicy = directory.resolve("expr-year.yaml").toFile();
+			Files.writeString(yearExprPolicy.toPath(), """
+					policies:
+					  - id: yearly-expr
+					    table: HANA_PART_EXPR.YEARLY_ORDERS
+					    interval: YEAR
+					    timeZone: UTC
+					    ahead: 1
+					""");
+			ApplyPartitionMaintenanceCommand applyYear = new ApplyPartitionMaintenanceCommand();
+			applyYear.setDataSource(ds);
+			applyYear.setPolicyFile(yearExprPolicy);
+			applyYear.setRunDirectory(directory.resolve("runs-year").toFile());
+			applyYear.run();
+			assertEquals(PartitionParentApplyResult.Status.APPLIED,
+					applyYear.getResult().results().getFirst().status());
+			sql.execute("INSERT INTO HANA_PART_EXPR.YEARLY_ORDERS VALUES (1, '" + currentMonth + "')");
+			assertEquals(1L, queryLong(sql, "SELECT COUNT(*) FROM HANA_PART_EXPR.YEARLY_ORDERS"));
+
+			PlanPartitionMaintenanceCommand replanYear = new PlanPartitionMaintenanceCommand();
+			replanYear.setDataSource(ds);
+			replanYear.setPolicyFile(yearExprPolicy);
+			replanYear.run();
+			assertEquals(PartitionPolicyResult.Status.NO_CHANGE, replanYear.getResult().results().getFirst().status());
+		} finally {
+			try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+				dropQuietly(sql, "DROP SCHEMA HANA_PART_EXPR CASCADE");
 			}
 		}
 	}

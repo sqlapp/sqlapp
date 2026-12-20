@@ -34,9 +34,10 @@ public interface PartitionDdlFactory {
 	Set<PartitionOperation> supportedOperations();
 
 	/**
-	 * @return the partition interval units supported on this dialect version
+	 * @param key resolved partition key
+	 * @return the partition interval units supported for {@code key} on this dialect version
 	 */
-	default Set<PartitionInterval.Unit> supportedIntervalUnits() {
+	default Set<PartitionInterval.Unit> supportedIntervalUnits(PartitionKey key) {
 		return EnumSet.allOf(PartitionInterval.Unit.class);
 	}
 

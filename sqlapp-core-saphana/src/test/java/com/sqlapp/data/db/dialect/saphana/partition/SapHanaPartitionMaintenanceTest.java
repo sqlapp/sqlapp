@@ -196,10 +196,14 @@ class SapHanaPartitionMaintenanceTest {
 		assertTrue(factory.supportedOperations().contains(PartitionOperation.CREATE_RANGE));
 		assertTrue(factory.supportedOperations().contains(PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS));
 		assertFalse(factory.supportedOperations().contains(PartitionOperation.DETACH));
-		assertTrue(factory.supportedIntervalUnits().contains(PartitionInterval.Unit.DAY));
-		assertTrue(factory.supportedIntervalUnits().contains(PartitionInterval.Unit.MONTH));
-		assertTrue(factory.supportedIntervalUnits().contains(PartitionInterval.Unit.YEAR));
-		assertFalse(factory.supportedIntervalUnits().contains(PartitionInterval.Unit.HOUR));
+		PartitionKey columnKey = PartitionKey.column("CREATED_AT", LocalDate.class);
+		assertTrue(factory.supportedIntervalUnits(columnKey).contains(PartitionInterval.Unit.DAY));
+		assertTrue(factory.supportedIntervalUnits(columnKey).contains(PartitionInterval.Unit.MONTH));
+		assertTrue(factory.supportedIntervalUnits(columnKey).contains(PartitionInterval.Unit.YEAR));
+		assertFalse(factory.supportedIntervalUnits(columnKey).contains(PartitionInterval.Unit.HOUR));
+		PartitionKey hourKey = PartitionKey.converted("CREATED_AT", "TIMESTAMP", LocalDateTime.class,
+				"hour(CREATED_AT)", PartitionInterval.HOUR);
+		assertTrue(factory.supportedIntervalUnits(hourKey).contains(PartitionInterval.Unit.HOUR));
 		assertFalse(factory.upperBoundsOnly());
 		assertTrue(factory.nativeDefaultRowMove());
 		assertFalse(factory.isCreateTransactional());
@@ -297,6 +301,124 @@ class SapHanaPartitionMaintenanceTest {
 			assertEquals(PartitionPolicyResult.Status.UNSUPPORTED, pr.status());
 			assertTrue(pr.issues().stream().anyMatch(i -> i.code() == PartitionPlanIssue.Code.UNSUPPORTED_OPERATION));
 		}
+	}
+
+	@Test
+	void plansExpressionKeysForHourMonthAndYear() {
+		PartitionKey.Resolver resolver = new PartitionKey.Resolver() {
+			@Override
+			public PartitionKey resolve(Table parent) {
+				return SapHanaPartitionKeys.recognize(parent).toPartitionKey();
+			}
+
+			@Override
+			public List<Instant> truncate(PartitionKey key, List<Instant> values) {
+				throw new AssertionError("SAP HANA converted keys do not use databaseBounds()");
+			}
+		};
+
+		// 1. HOUR(CREATED_AT) on TIMESTAMP and SECONDDATE
+		Instant hourBase = Instant.parse("2026-12-01T00:15:00+09:00");
+		for (DataType dt : List.of(DataType.TIMESTAMP, DataType.DATETIME)) {
+			Table table = new Table("EVENTS");
+			table.setSchemaName("APP");
+			table.setDialect(DIALECT);
+			table.setTableDataStoreType(Table.TableDataStoreType.Column);
+			table.getColumns().add("ID", c -> c.setDataType(DataType.BIGINT).setNotNull(true));
+			table.getColumns().add("CREATED_AT", c -> c.setDataType(dt).setNotNull(true));
+			table.toPartitioning();
+			table.getPartitioning().setPartitioningType(PartitioningType.Range);
+			table.getPartitioning().getPartitioningColumns().addExpression("HOUR(CREATED_AT)");
+			table.getPartitioning().getPartitions()
+					.add(new Partition("1").setLowValue("2026120100").setHighValue("2026120101"));
+			table.getPartitioning().getPartitions().add(new Partition("2"));
+
+			PartitionPolicy policy = new PartitionPolicy("events-hourly", "APP", "EVENTS", PartitionInterval.HOUR,
+					TOKYO, 1, null, null, null, null, null);
+			PartitionPolicyResult pr = PartitionMaintenance.plan(catalogOf(table), List.of(policy),
+					new PartitionPlanOptions(DIALECT, ENV, hourBase, null, resolver)).results().getFirst();
+			assertEquals(PartitionPolicyResult.Status.CHANGES, pr.status(), () -> pr.issues().toString());
+			assertEquals(1, pr.plan().creates().size());
+			assertEquals("ALTER TABLE APP.EVENTS ADD PARTITION '2026120101' <= VALUES < '2026120102'",
+					pr.plan().creates().getFirst().sql().getFirst().getSqlText());
+		}
+
+		// countRows for HOUR(CREATED_AT) uses full timestamp literals in WHERE
+		SapHanaPartitionDdlFactory factory = new SapHanaPartitionDdlFactory(DIALECT);
+		PartitionKey hourKey = PartitionKey.converted("CREATED_AT", "TIMESTAMP", LocalDateTime.class,
+				"hour(CREATED_AT)", PartitionInterval.HOUR);
+		PartitionBound hourBound = PartitionBound.range(
+				List.of(PartitionBoundValue.of("2026-12-01T01:00", LocalDateTime.of(2026, 12, 1, 1, 0))),
+				List.of(PartitionBoundValue.of("2026-12-01T02:00", LocalDateTime.of(2026, 12, 1, 2, 0))), null);
+		assertEquals(
+				"SELECT (SELECT COUNT(*) FROM (SELECT 1 FROM APP.EVENTS WHERE CREATED_AT >= '2026-12-01 01:00:00' AND CREATED_AT < '2026-12-01 02:00:00' LIMIT 101)) FROM DUMMY",
+				factory.countRows(timestampTable(DataType.TIMESTAMP), hourKey, List.of(hourBound), 101));
+
+		// 2. MONTH(CREATED_AT) on DATE
+		Table monthTable = new Table("ORDERS_M");
+		monthTable.setSchemaName("APP");
+		monthTable.setDialect(DIALECT);
+		monthTable.setTableDataStoreType(Table.TableDataStoreType.Column);
+		monthTable.getColumns().add("CREATED_AT", c -> c.setDataType(DataType.DATE).setNotNull(true));
+		monthTable.toPartitioning();
+		monthTable.getPartitioning().setPartitioningType(PartitioningType.Range);
+		monthTable.getPartitioning().getPartitioningColumns().addExpression("MONTH(CREATED_AT)");
+		monthTable.getPartitioning().getPartitions().add(new Partition("1").setLowValue("202611").setHighValue("202612"));
+		Instant monthBase = Instant.parse("2026-12-10T00:00:00Z");
+		PartitionPolicy monthPolicy = new PartitionPolicy("orders-month-expr", "APP", "ORDERS_M",
+				PartitionInterval.MONTH, TOKYO, 1, null, null, null, null, null);
+		PartitionPolicyResult monthRes = PartitionMaintenance.plan(catalogOf(monthTable), List.of(monthPolicy),
+				new PartitionPlanOptions(DIALECT, ENV, monthBase, null, resolver)).results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.CHANGES, monthRes.status(), () -> monthRes.issues().toString());
+		assertEquals(2, monthRes.plan().creates().size());
+		assertEquals("ALTER TABLE APP.ORDERS_M ADD PARTITION 202612 <= VALUES < 202701",
+				monthRes.plan().creates().get(0).sql().getFirst().getSqlText());
+		assertEquals("ALTER TABLE APP.ORDERS_M ADD PARTITION 202701 <= VALUES < 202702",
+				monthRes.plan().creates().get(1).sql().getFirst().getSqlText());
+
+		// DAY policy on MONTH(CREATED_AT) -> KEY_UNIT_MISMATCH
+		PartitionPolicy dayOnMonth = new PartitionPolicy("orders-day-on-month", "APP", "ORDERS_M",
+				PartitionInterval.DAY, TOKYO, 0, null, null, null, null, null);
+		PartitionPolicyResult mismatch = PartitionMaintenance.plan(catalogOf(monthTable), List.of(dayOnMonth),
+				new PartitionPlanOptions(DIALECT, ENV, monthBase, null, resolver)).results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.VALIDATION_FAILED, mismatch.status());
+		assertTrue(mismatch.issues().stream().anyMatch(i -> i.code() == PartitionPlanIssue.Code.KEY_UNIT_MISMATCH));
+
+		// 3. YEAR(CREATED_AT) on DATE
+		Table yearTable = new Table("ORDERS_Y");
+		yearTable.setSchemaName("APP");
+		yearTable.setDialect(DIALECT);
+		yearTable.setTableDataStoreType(Table.TableDataStoreType.Column);
+		yearTable.getColumns().add("CREATED_AT", c -> c.setDataType(DataType.DATE).setNotNull(true));
+		yearTable.toPartitioning();
+		yearTable.getPartitioning().setPartitioningType(PartitioningType.Range);
+		yearTable.getPartitioning().getPartitioningColumns().addExpression("YEAR(CREATED_AT)");
+		yearTable.getPartitioning().getPartitions().add(new Partition("1").setLowValue("2025").setHighValue("2026"));
+		PartitionPolicy yearPolicy = new PartitionPolicy("orders-year-expr", "APP", "ORDERS_Y",
+				PartitionInterval.YEAR, TOKYO, 1, null, null, null, null, null);
+		PartitionPolicyResult yearRes = PartitionMaintenance.plan(catalogOf(yearTable), List.of(yearPolicy),
+				new PartitionPlanOptions(DIALECT, ENV, monthBase, null, resolver)).results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.CHANGES, yearRes.status(), () -> yearRes.issues().toString());
+		assertEquals(2, yearRes.plan().creates().size());
+		assertEquals("ALTER TABLE APP.ORDERS_Y ADD PARTITION 2026 <= VALUES < 2027",
+				yearRes.plan().creates().get(0).sql().getFirst().getSqlText());
+		assertEquals("ALTER TABLE APP.ORDERS_Y ADD PARTITION 2027 <= VALUES < 2028",
+				yearRes.plan().creates().get(1).sql().getFirst().getSqlText());
+
+		// 4. Rejects HOUR() on DATE and unsupported expressions
+		Table hourOnDate = new Table("BAD_HOUR");
+		hourOnDate.setSchemaName("APP");
+		hourOnDate.getColumns().add("CREATED_AT", c -> c.setDataType(DataType.DATE));
+		hourOnDate.toPartitioning().getPartitioning().setPartitioningType(PartitioningType.Range);
+		hourOnDate.getPartitioning().getPartitioningColumns().addExpression("HOUR(CREATED_AT)");
+		assertThrows(PartitionKey.UnsupportedKeyException.class, () -> SapHanaPartitionKeys.recognize(hourOnDate));
+
+		Table unknownExpr = new Table("BAD_EXPR");
+		unknownExpr.setSchemaName("APP");
+		unknownExpr.getColumns().add("CREATED_AT", c -> c.setDataType(DataType.TIMESTAMP));
+		unknownExpr.toPartitioning().getPartitioning().setPartitioningType(PartitioningType.Range);
+		unknownExpr.getPartitioning().getPartitioningColumns().addExpression("DAY(CREATED_AT)");
+		assertThrows(PartitionKey.UnsupportedKeyException.class, () -> SapHanaPartitionKeys.recognize(unknownExpr));
 	}
 
 	@Test

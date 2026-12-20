@@ -915,7 +915,7 @@ public class PartitionPlanner {
 
 	private static boolean checkInterval(PartitionPolicy policy, PartitionKey key, Instant now,
 			PartitionDdlFactory ddlFactory, boolean autoPartitioned, List<PartitionPlanIssue> issues) {
-		if (ddlFactory != null && !ddlFactory.supportedIntervalUnits().contains(policy.interval().unit())) {
+		if (ddlFactory != null && !ddlFactory.supportedIntervalUnits(key).contains(policy.interval().unit())) {
 			issues.add(error(Code.UNSUPPORTED_OPERATION, null, null,
 					"The dialect does not support " + policy.interval().unit() + " partition intervals"));
 			return false;
