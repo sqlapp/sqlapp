@@ -653,3 +653,29 @@ are preserved as part of a single type. Bulk-reader tests verify one query for
 same-name/same-signature scalar, transform, aggregate and analytic functions, and
 that all four survive Schema XML round-trip. Polymorphic `Any` arguments and raw
 multi-column returns also survive XML and retain the transform DROP behavior.
+
+## Partition maintenance (25.1.0+)
+
+Vertica 25.1.0 and later (`Vertica25_1`) supports retention-based partition
+maintenance (`DROP_PARTITION` via `SELECT DROP_PARTITIONS(..., false)` and
+`MOVE` via `SELECT MOVE_PARTITIONS_TO_TABLE(..., false)`). Earlier unverified
+Vertica versions (`< 25.1`) remain `UNSUPPORTED`.
+
+- Set-based metadata reading joins `v_monitor.partitions` and
+  `v_catalog.projections` via `anchor_table_id` in one query (no N+1).
+- Recognized normalized `PARTITION BY` expressions: `date_trunc`
+  (`year`/`month`/`day`/`hour`), `date_part('year')*100 + date_part('month')`
+  and `YEAR(col)*100 + MONTH(col)`, `date_part('year')` and `YEAR(col)`,
+  `::date`, bare `DATE` columns, and `TIMESTAMPTZ` with explicit
+  `timezone('<zone>', col)`. Hierarchical `GROUP BY` partitioning and bare
+  `TIMESTAMPTZ` are rejected (`UNSUPPORTED_KEY`), and empty `partition_key`
+  (missing `REORGANIZE`) stops planning (`UNREADABLE_BOUND`).
+- Both `ALTER SESSION SET LockTimeout` and `SET SESSION RUNTIMECAP` capture and
+  restore the session's prior values (respecting a user's stricter `RUNTIMECAP`
+  ceiling); return strings are inspected so no-op responses fail as `DDL_ERROR`
+  and are never marked `VERIFIED_APPLIED`; on disconnect recovery, source
+  partitions must be completely absent (never trusting `ros_id` progression);
+  post-`MOVE` verification checks target `table_id`, new `ros_id`, and live row
+  counts (`ros_row_count - deleted_row_count` on one superprojection).
+- See [docs/gradle-plugin/partition-maintenance.md](../docs/gradle-plugin/partition-maintenance.md#vertica)
+  for full usage, permissions, and limits.

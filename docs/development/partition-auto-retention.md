@@ -314,15 +314,18 @@ For auto-partitioned tables (`isAutoPartitioned(parent) == true`):
     `DROP PARTITION` is not assumed). `setTimeouts` / `setSessionTimeouts` are
     no-ops on ClickHouse.
   - **Vertica**: Docker probes on 25.1.0-0 confirmed:
-    - `SET SESSION RUNTIMECAP '<n> seconds'` enforces query runtime (restored
-      with `SET SESSION RUNTIMECAP NONE`), **but does NOT bound `O`-lock waits**
-      in `MOVE_PARTITIONS_TO_TABLE`.
+    - `SET SESSION RUNTIMECAP '<n> seconds'` enforces query runtime, **but does
+      NOT bound `O`-lock waits** in `MOVE_PARTITIONS_TO_TABLE`. If the user has
+      a stricter user-level `RUNTIMECAP` ceiling (error `4059`), the stricter
+      ceiling is preserved.
     - `ALTER SESSION SET LockTimeout = <sec>` works for **both** admin and
       non-superuser roles and aborts `MOVE_PARTITIONS_TO_TABLE` lock waits
-      (`code=11692, SQLState=55V03`, restored via
-      `ALTER SESSION CLEAR PARAMETER LockTimeout`). Both `LockTimeout` and
-      `RUNTIMECAP` are set and restored in `setSessionTimeouts` /
-      `restoreSessionSettings` / `runEnded`.
+      (`code=11692, SQLState=55V03`).
+    - Prior session values are read before modification (`SHOW RUNTIMECAP` and
+      `v_monitor.configuration_parameters` `current_value` / `current_level` for
+      `LockTimeout`) and restored to their exact prior values in
+      `restoreSessionSettings` and `runEnded` (using `NONE` / `CLEAR PARAMETER`
+      only when the prior value was `UNLIMITED` / non-`SESSION`).
 
 #### Cooperative locking and warning placement
 
@@ -353,27 +356,39 @@ disconnect:
    - **Vertica**: sorted set of ROS container `ros_id`s from
      `v_monitor.partitions` joined with `v_catalog.projections`.
 2. **After normal DDL completion** (statement returned without error):
-   - Partition is absent (`MISSING`, i.e., no `active = 1 AND rows > 0` parts /
-     no `v_monitor.partitions` rows) → `APPLIED`.
-   - Partition is present:
-     - **ClickHouse**: if `min(current.min_block_number) > pre.max_block_number`,
+   - **ClickHouse**:
+     - Partition is absent (`MISSING`, i.e., no `active = 1 AND rows > 0` parts)
+       → `APPLIED`.
+     - Partition is present: if `min(current.min_block_number) > pre.max_block_number`,
        every original part was dropped/moved and only strictly newer late
        inserts exist → `APPLIED` (with a note that late-arriving rows recreated
        the partition; it will be expired again on the next run). Otherwise →
        `NEEDS_REVIEW`.
-     - **Vertica**: because Tuple Mover mergeout can assign new `ros_id`s to
-       existing rows, presence after DDL cannot be distinguished reliably from
-       an unapplied operation → `NEEDS_REVIEW`.
+   - **Vertica**:
+     - Because `DROP_PARTITIONS` / `MOVE_PARTITIONS_TO_TABLE` returns an
+       explicit status string (`'Partition dropped'` /
+       `'N distinct partition values moved...'`, and no-op responses such as
+       `'Partition does not exist'` / `'0 distinct partition values moved'` are
+       rejected as `DDL_ERROR`), a successful return string is authoritative:
+       `DROP_PARTITION` → `APPLIED` even if late-arriving rows or mergeout
+       appear immediately after; `MOVE` → `APPLIED` once the same-`table_id`
+       target confirms a new `ros_id > preDstMaxRosId` (else `NEEDS_REVIEW`).
 3. **After `COMMIT_UNCERTAIN`** (connection lost or timed out during DDL):
-   - Partition is absent (`MISSING`) → `VERIFIED_APPLIED`.
-   - Partition is present:
-     - **ClickHouse**: if `min(current.min_block_number) > pre.max_block_number`
+   - **ClickHouse**:
+     - Partition is absent (`MISSING`) → `VERIFIED_APPLIED`.
+     - Partition is present: if `min(current.min_block_number) > pre.max_block_number`
        → `VERIFIED_APPLIED` (recreated by late insert). Otherwise →
        **`NEEDS_REVIEW`** (v1 never returns `VERIFIED_NOT_APPLIED` when the
        partition is still present, because the DDL may still be running on the
        server after client disconnect).
-     - **Vertica**: → **`NEEDS_REVIEW`** (same reason: in-JVM lock cannot
-       wait for a disconnected server-side operation).
+   - **Vertica**:
+     - Do **not** use `min_ros_id > pre_max_ros_id` on source, because Tuple
+       Mover `mergeout` assigns new `ros_id`s to existing un-dropped rows.
+     - Source partition is completely absent (`rosCount == 0`) →
+       `VERIFIED_APPLIED` for `DROP_PARTITION`; for `MOVE`, `VERIFIED_APPLIED`
+       only when the same-`table_id` target also shows `max(ros_id) > preDstMaxRosId`
+       and live row increase `>= preSrcRows` (otherwise `NEEDS_REVIEW`).
+     - Source partition is still present (`rosCount > 0`) → **`NEEDS_REVIEW`**.
 4. **Late-arriving data contract**: documented explicitly that late-arriving
    rows for an expired period recreate the partition and will be expired again
    in a subsequent run.
@@ -503,8 +518,10 @@ existing JSON records):
   - `date_trunc('month'|'day'|'year'|'hour', <table>.<col>)` → respective unit
     (`partition_key` format: `2025-01-01 00:00:00`)
   - `((date_part('year', <table>.<col>) * 100) + date_part('month', <table>.<col>))`
-    → `MONTH` (`partition_key` format: `202501`)
-  - `date_part('year', <table>.<col>)` → `YEAR` (`partition_key` format: `2025`)
+    and `YEAR(col)*100 + MONTH(col)` (normalized with `::int` casts) → `MONTH`
+    (`partition_key` format: `202501`)
+  - `date_part('year', <table>.<col>)` and `YEAR(col)` (normalized with `::int`
+    cast) → `YEAR` (`partition_key` format: `2025`)
   - `(<table>.<col>)::date` / `<table>.<col>` (`DATE`) → `DAY`
     (`partition_key` format: `2025-01-15`)
   - `date_trunc(..., "timezone"('<zone>', <table>.<col>))` (`TIMESTAMPTZ`) →
@@ -547,10 +564,11 @@ existing JSON records):
     and has compatible columns/types and `partition_expression` (Vertica itself
     also enforces projection/sort/segmentation/constraint compatibility with
     error 7119).
-- **Permissions** (verified on 25.1.0, including nested roles):
-  - Table privileges checked via `HAS_TABLE_PRIVILEGE('<quoted_table>', 'TRUNCATE' | 'SELECT' | 'INSERT')`.
-  - Schema `USAGE` checked separately via superuser / schema ownership /
-    `v_catalog.grants` (`object_type = 'SCHEMA'`).
+- **Permissions** (verified on 25.1.0, including nested roles and `PUBLIC`):
+  - Evaluated via `HAS_TABLE_PRIVILEGE('<quoted_table>', 'TRUNCATE' | 'SELECT' | 'INSERT')`,
+    which enforces both the table privilege and schema `USAGE` (across direct
+    grants, nested roles, and `PUBLIC`, throwing `42501` / `42V01` when schema
+    `USAGE` or table access is missing, mapped to `DENIED`).
   - `DROP_PARTITION`: `TRUNCATE` on source + `USAGE` on source schema.
   - `MOVE`: `SELECT` + `TRUNCATE` on source, `INSERT` on target, and `USAGE` on
     both schemas.
@@ -592,7 +610,12 @@ Phase 1:
    - `PartitionCatalogReader` target-table detail loading, mandatory
      target-table compatibility checks (`engine`, columns, keys, storage policy,
      skipping indices, projections), and Docker tests.
-3. **Phase 3 — Vertica `DROP_PARTITION` and `MOVE`**:
-   - Vertica `PartitionInspector`, `PartitionDdlFactory`, `PartitionApplySupport`,
-     normalized expression recognition, target-existence and privilege checks,
-     `RUNTIMECAP` timeouts, and Docker tests against `ratiopbc/vertica-ce:v25.1.0-0`.
+3. **Phase 3 — Vertica `DROP_PARTITION` and `MOVE`** (**implemented & verified**):
+   - `Vertica25_1` dialect version gate (`>= 25.1.0`; older versions remain `UNSUPPORTED`),
+     `VerticaTableReader` set-based `v_monitor.partitions` reading,
+     `VerticaPartitionInspector`, `VerticaPartitionDdlFactory`,
+     `VerticaPartitionApplySupport` (`ALTER SESSION SET LockTimeout` +
+     `SET SESSION RUNTIMECAP`, return-string inspection, superprojection live-row
+     counting, `HAS_TABLE_PRIVILEGE` + schema `USAGE` checks, quoted
+     identifiers), unit tests, and Docker tests against
+     `ratiopbc/vertica-ce:v25.1.0-0`.

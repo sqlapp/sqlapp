@@ -1070,6 +1070,90 @@ applyPartitionMaintenance {
   `MOVE`, the user must hold table-level `SELECT` and `ALTER DELETE` (or `ALL`)
   on the source table and table-level `INSERT` (or `ALL`) on the target table.
 
+## Vertica
+
+Vertica (25.1.0 and later; verified in Docker on `ratiopbc/vertica-ce:v25.1.0-0`
+with `vertica-jdbc:25.3.0-0`; older unverified Vertica versions are reported as
+`UNSUPPORTED`) creates partitions automatically on `INSERT` from
+`PARTITION BY <expr>`, so pre-creating future periods (`ahead`) is not used.
+Partition maintenance on Vertica plans and applies retention-based
+**`DROP_PARTITION`** (`SELECT DROP_PARTITIONS(..., false)`) and **`MOVE`**
+(`SELECT MOVE_PARTITIONS_TO_TABLE(..., false)`):
+
+```yaml
+policies:
+  - id: events-monthly
+    table: analytics.events
+    interval: MONTH
+    timeZone: UTC
+    retention:
+      months: 12
+    expiry:
+      action: MOVE
+      targetTable: analytics.events_archive
+      maxPerRun: 1
+```
+
+To apply `DROP_PARTITION` or `MOVE`, the task must explicitly allow the action:
+
+```groovy
+applyPartitionMaintenance {
+    policyFile = file('partition-policies.yaml')
+    allowedExpiryOperations = ['MOVE'] // or ['DROP_PARTITION']
+}
+```
+
+- `retention` is required on Vertica tables; omitting `expiry` reports expired
+  partitions without dropping or moving them. Setting `ahead`, `nameTemplate`,
+  `defaultPartition`, or `fileGroup` fails validation (`INVALID_POLICY_OPTION`).
+- `expiry.mode` is optional for `DROP_PARTITION` and `MOVE`, defaulting to
+  `NORMAL`. `force_split` is always `false`.
+- **Table requirements**: `v_catalog.tables.partition_expression` must be
+  non-blank and `partition_group_expression` must be blank (hierarchical
+  `GROUP BY` partitioning is rejected as `UNSUPPORTED_KEY`). Tables with an
+  empty `partition_key` (altered with `PARTITION BY` without `REORGANIZE`) stop
+  planning with `UNREADABLE_BOUND`.
+- **Supported `PARTITION BY` expressions** (normalized Vertica forms):
+  `date_trunc('month'|'day'|'year'|'hour', col)`,
+  `EXTRACT(YEAR FROM col)*100 + EXTRACT(MONTH FROM col)` /
+  `YEAR(col)*100 + MONTH(col)` (normalized to `date_part`, with optional `::int`
+  casts), `EXTRACT(YEAR FROM col)` / `YEAR(col)`, `col::date`, bare `DATE`
+  columns, and `TIMESTAMPTZ` wrapped in explicit `AT TIME ZONE '<zone>'` /
+  `timezone('<zone>', col)`. Bare `TIMESTAMPTZ` without an explicit time zone
+  is rejected as `UNSUPPORTED_KEY`.
+- **`MOVE` target requirements**: Vertica auto-creates a missing target table
+  even when 0 partitions move, so sqlapp requires `targetTable` to already
+  exist before planning and execution, with a valid `table_id`, matching
+  columns/types/nullability, and matching `PARTITION BY` expression. Vertica
+  itself also enforces projection sort order, segmentation, and constraint
+  compatibility at execution time (error 7119). Target identifiers containing
+  dots or double quotes can be written as SQL double-quoted identifiers (e.g.,
+  `"My.Schema"."My.Tbl""Q"`).
+- **Return-value and post-`MOVE` verification**: `DROP_PARTITIONS` and
+  `MOVE_PARTITIONS_TO_TABLE` return status strings without throwing an error
+  when nothing is dropped or moved; sqlapp inspects the returned text and
+  refuses to mark the operation applied unless `'Partition dropped'` or
+  `N >= 1` distinct partition values moved is reported. After `MOVE`, sqlapp
+  verifies that the target still has the planned `table_id` and a strictly
+  newer `ros_id` on its superprojection (and on uncertain disconnect recovery,
+  also verifies live row increase using `ros_row_count - deleted_row_count` on
+  one superprojection).
+- **Timeouts, locking, and permissions**: sqlapp captures the connection's
+  prior `LockTimeout` (`v_monitor.configuration_parameters`) and `RUNTIMECAP`
+  (`SHOW RUNTIMECAP`), sets `ALTER SESSION SET LockTimeout` (which bounds
+  `O`-lock waits in `MOVE_PARTITIONS_TO_TABLE` for both superusers and
+  non-superusers) and `SET SESSION RUNTIMECAP` (preserving a user's stricter
+  `RUNTIMECAP` ceiling if already lower), and restores the exact prior values
+  afterwards. Because Vertica has no server-side session advisory lock, sqlapp
+  uses an in-JVM cooperative lock keyed by `database_id` and `table_id` (emits
+  `IN_JVM_RUN_LOCK` `WARNING`; concurrent sqlapp processes are not excluded by
+  the database). Both `DROP_PARTITIONS` and `MOVE_PARTITIONS_TO_TABLE`
+  implicitly commit active transactions and run outside a transaction. For
+  `DROP_PARTITION`, the user (directly, via roles, or via `PUBLIC`) must hold
+  `TRUNCATE` on the source table and `USAGE` on its schema. For `MOVE`, the
+  user must hold `SELECT` and `TRUNCATE` on the source table, `INSERT` on the
+  target table, and `USAGE` on both schemas.
+
 ## Supported databases and limits
 
 | Item | Support |
@@ -1085,6 +1169,7 @@ applyPartitionMaintenance {
 | IBM Informix | Verified in Docker on Informix 14.10: transactional `FRAGMENT BY EXPRESSION` creation (`ADD PARTITION`, `BEFORE` `REMAINDER` row-move guard), native `DETACH PARTITION` and `DROP TABLE` retirement on transaction-logged databases (no `ARCHIVE`; `RANGE ... INTERVAL` tables are reported as `UNSUPPORTED`). See [IBM Informix](#ibm-informix). |
 | SAP HANA | 2.0 and later: single-column `RANGE` creation (`ADD PARTITION`), `PARTITION OTHERS` row-move guard and `retention` reporting (no `DETACH` / `ARCHIVE` / `DROP`). See [SAP HANA](#sap-hana). |
 | ClickHouse | 24.8 LTS and later (verified in Docker on 24.8 and 25.8): auto-created non-replicated `MergeTree` retention reporting, `DROP_PARTITION` (`ALTER TABLE ... DROP PARTITION ID`), and `MOVE` (`ALTER TABLE ... MOVE PARTITION ID ... TO TABLE`). See [ClickHouse](#clickhouse). |
+| Vertica | 25.1.0 and later (verified in Docker on `ratiopbc/vertica-ce:v25.1.0-0`; older versions are `UNSUPPORTED`): auto-created expression-partitioned retention reporting, `DROP_PARTITION` (`DROP_PARTITIONS(..., false)`), and `MOVE` (`MOVE_PARTITIONS_TO_TABLE(..., false)`). See [Vertica](#vertica). |
 | Tables | RANGE partitioning on one `date`, `timestamp` or `timestamp with time zone` column, or on one [expression key](#expression-keys) (PostgreSQL; checked on 10.23, 11.22, 16 and 18.4, and refused by PostgreSQL 15 for the 3-argument form) |
 | Operations | Creating missing partitions of the current and coming periods, moving their rows out of the default partition when allowed (PostgreSQL 11 or later); detaching expired ordinary partitions; finishing a pending detach that sqlapp started; archiving and dropping tables that sqlapp detached |
 | Not done | Creating the partitioned table, splitting partitions, moving rows of expired periods or of no period out of a default partition, archiving or dropping tables detached by hand, restoring an archived table, detaching default, foreign or sub-partitioned partitions |

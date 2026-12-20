@@ -167,17 +167,74 @@ public record PartitionExpiry(Action action, Mode mode, Integer maxPerRun, boole
 	}
 
 	/**
-	 * Splits a validated {@code targetTable} ({@code table} or {@code schema.table})
-	 * into {@code [schemaName, tableName]}, using {@code defaultSchema} when
-	 * unqualified.
+	 * Splits a validated {@code targetTable} ({@code table} or {@code schema.table},
+	 * with optional SQL double-quoted identifiers for names containing dots or
+	 * quotes) into {@code [schemaName, tableName]}, using {@code defaultSchema}
+	 * when unqualified.
 	 */
 	public static String[] splitTargetTable(String defaultSchema, String targetTable) {
 		Objects.requireNonNull(targetTable, "targetTable");
-		String[] parts = targetTable.split("\\.", -1);
-		if (parts.length > 2 || java.util.Arrays.stream(parts).anyMatch(String::isBlank)) {
+		String s = targetTable.trim();
+		if (s.isEmpty()) {
 			throw new IllegalArgumentException("targetTable must be 'table' or 'schema.table': " + targetTable);
 		}
-		return parts.length == 2 ? new String[] { parts[0], parts[1] } : new String[] { defaultSchema, parts[0] };
+		int dot = -1;
+		boolean inQuote = false;
+		for (int i = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			if (c == '"') {
+				if (inQuote && i + 1 < s.length() && s.charAt(i + 1) == '"') {
+					i++;
+				} else {
+					inQuote = !inQuote;
+				}
+			} else if (c == '.' && !inQuote) {
+				if (dot >= 0) {
+					throw new IllegalArgumentException(
+							"targetTable must be 'table' or 'schema.table': " + targetTable);
+				}
+				dot = i;
+			}
+		}
+		if (inQuote) {
+			throw new IllegalArgumentException("targetTable has an unclosed double quote: " + targetTable);
+		}
+		if (dot >= 0) {
+			String schema = unquoteTargetPart(s.substring(0, dot), targetTable);
+			String table = unquoteTargetPart(s.substring(dot + 1), targetTable);
+			return new String[] { schema, table };
+		}
+		return new String[] { defaultSchema, unquoteTargetPart(s, targetTable) };
+	}
+
+	private static String unquoteTargetPart(String raw, String original) {
+		if (raw.isBlank()) {
+			throw new IllegalArgumentException("targetTable must be 'table' or 'schema.table': " + original);
+		}
+		if (raw.startsWith("\"")) {
+			if (!raw.endsWith("\"") || raw.length() < 2) {
+				throw new IllegalArgumentException("targetTable has malformed double quotes: " + original);
+			}
+			String inner = raw.substring(1, raw.length() - 1);
+			for (int i = 0; i < inner.length(); i++) {
+				if (inner.charAt(i) == '"') {
+					if (i + 1 < inner.length() && inner.charAt(i + 1) == '"') {
+						i++;
+					} else {
+						throw new IllegalArgumentException("targetTable has unescaped double quote: " + original);
+					}
+				}
+			}
+			String unquoted = inner.replace("\"\"", "\"");
+			if (unquoted.isBlank()) {
+				throw new IllegalArgumentException("targetTable must be 'table' or 'schema.table': " + original);
+			}
+			return unquoted;
+		}
+		if (raw.indexOf('"') >= 0) {
+			throw new IllegalArgumentException("targetTable has unexpected double quote: " + original);
+		}
+		return raw;
 	}
 
 	/**
@@ -214,11 +271,7 @@ public record PartitionExpiry(Action action, Mode mode, Integer maxPerRun, boole
 			if (targetTable == null) {
 				throw new IllegalArgumentException("MOVE requires targetTable");
 			}
-			String[] parts = targetTable.split("\\.", -1);
-			if (parts.length > 2 || java.util.Arrays.stream(parts).anyMatch(String::isBlank)) {
-				throw new IllegalArgumentException(
-						"targetTable must be 'table' or 'schema.table': " + targetTable);
-			}
+			splitTargetTable("default", targetTable);
 		} else if (targetTable != null) {
 			throw new IllegalArgumentException("targetTable is only valid with MOVE: " + action);
 		}
