@@ -24,6 +24,26 @@ test('check base path, missing assets, fragment targets and relative demo naviga
     assert.match(run().stderr, /outside base/);
     fs.writeFileSync(page, '<a href="#missing">Bad fragment</a>');
     assert.match(run().stderr, /missing anchor/);
+    fs.writeFileSync(page, `
+      <template class="diagram-source">&lt;a href='../tables/missing.html'&gt;Example&lt;/a&gt;</template>
+      <p>href="missing-text.html"</p>
+      <!-- <a href="missing-comment.html">Comment</a> -->
+      <script src="/sqlapp/existing.js">const example = '<a href="missing-script.html">';</script>
+      <style>.example::before { content: 'src="missing-style.svg"'; }</style>
+      <textarea><a href="missing-textarea.html">Source</a></textarea>
+      <a title='href="missing-title.html" >' href="/sqlapp/demos/index.html">Real link</a>
+      <h1 id="start">Start</h1>
+    `);
+    fs.writeFileSync(path.join(dist, 'existing.js'), '');
+    assert.equal(run().status, 0, run().stderr);
+    fs.appendFileSync(page, '<a data-href="missing-data.html" href="missing-real.html">Broken</a>');
+    assert.match(run().stderr, /missing missing-real.html/);
+    assert.doesNotMatch(run().stderr, /missing-data.html/);
+    fs.writeFileSync(page, '<p>&lt;h1 id="fake"&gt;Example&lt;/h1&gt;</p><a href="#fake">Not an anchor</a>');
+    assert.match(run().stderr, /missing anchor/);
+    fs.writeFileSync(page, '<svg><![CDATA[<a href="missing-cdata.html">]]><use xlink:href="missing-real.svg"/></svg>');
+    assert.match(run().stderr, /missing missing-real.svg/);
+    assert.doesNotMatch(run().stderr, /missing-cdata.html/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

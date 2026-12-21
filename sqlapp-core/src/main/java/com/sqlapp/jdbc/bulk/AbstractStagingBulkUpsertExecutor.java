@@ -95,7 +95,8 @@ public abstract class AbstractStagingBulkUpsertExecutor implements StagingBulkUp
 			try {
 				phases.create();
 				dropStagingSql(phases.stagingSql).forEach(scope::addCleanupSql);
-				BulkInsertResolver.resolve(dialect).execute(connection, phases.staging, phases.bulkOption());
+				BulkInsertResolver.resolve(dialect, phases.insertMethod())
+						.execute(connection, phases.staging, phases.bulkOption());
 				final long affected = phases.apply();
 				scope.commit();
 				return affected;
@@ -160,6 +161,11 @@ public abstract class AbstractStagingBulkUpsertExecutor implements StagingBulkUp
 			return stagingBulkOption(plan.getOption().getBulkOption());
 		}
 
+		private BulkInsertMethod insertMethod() {
+			final BulkOption source = plan.getOption().getBulkOption();
+			return source == null ? BulkInsertMethod.AUTO : source.getInsertMethod();
+		}
+
 		@Override
 		public String stagingTable() {
 			return stagingSql;
@@ -193,10 +199,11 @@ public abstract class AbstractStagingBulkUpsertExecutor implements StagingBulkUp
 			if (commitRows != null && commitRows <= 0) {
 				throw new IllegalArgumentException("commitRows must be greater than zero");
 			}
-			if (loadDirect(connection, staging, bulkOption()).isPresent()) {
+			if (insertMethod() != BulkInsertMethod.JDBC_BATCH
+					&& loadDirect(connection, staging, bulkOption()).isPresent()) {
 				return new Load(true, 0);
 			}
-			final BulkInsertExecutor insert = BulkInsertResolver.resolve(dialect, BulkInsertMethod.AUTO);
+			final BulkInsertExecutor insert = BulkInsertResolver.resolve(dialect, insertMethod());
 			if (commitRows == null) {
 				insert.execute(connection, staging, bulkOption());
 				return new Load(false, 0);

@@ -77,7 +77,7 @@
 
 1. **パターン A: Transactional DDL + 親 Executor 継承**
    - 例: `PostgresMigrationModelExecutor` を継承する Aurora PostgreSQL, AlloyDB, YugabyteDB, CockroachDB。
-   - 親の `supportsStructuralRebuild()` と `supportsTreeSteps()` は `getClass() == PostgresMigrationModelExecutor.class` でガードされており、サブクラス側で実機検証のうえ明示的に開放する設計です。
+   - `PostgresMigrationModelExecutor` の `supportsStructuralRebuild()` と `supportsTreeSteps()` は `getClass() == PostgresMigrationModelExecutor.class` でガードされており、サブクラス側で実機検証のうえ明示的に開放する設計です。
 2. **パターン B: Transactional DDL + 独自カタログ・再構築**
    - 例: `SqlServerMigrationModelExecutor`, `SqliteMigrationModelExecutor`。
    - `SqlServerMigrationModelExecutor` は `MigrationModelRebuildPlan`（1b）と `MigrationModel.Storage` 対応のリファレンス実装です。

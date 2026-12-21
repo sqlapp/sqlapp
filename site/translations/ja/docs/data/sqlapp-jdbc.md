@@ -75,7 +75,49 @@ list、count、streamはそれぞれ別のSQLです。結果の一貫性が必�
 `fetchSize(rows)` で変更できます。これはドライバーへのヒントで、行数の上限ではありません。
 `optional()` と `single()` は、`fetchSize` を指定しない限りドライバーの既定値を使います。
 
+## ステートメントのタイムアウト {#statement-timeouts}
+
+`Builder.queryTimeout(10)` でクライアント全体のJDBCステートメントの秒数上限を指定します。
+0はクライアントの上限なしです。クライアント、SQL・callの個別指定、外部トランザクションの残り時間のうち、
+正の最短値を適用します。外部の期限はStatement生成前と各実行の直前に再評価し、バッチも実行のたびに確認します。
+期限切れなら次のStatementの生成・実行前に失敗します。Spring連携では接続プロバイダーから
+トランザクションの残り時間が自動的に渡されます。
+
+対象はクエリ、件数取得、ストリーミング文の実行、call、Entityのfind・書き込み、ツリー、
+Java一括入力、File Import/Exportです。タイムアウト付きの一括ロードでは、ステージングへのロードも含め、
+ネイティブ転送APIの代わりにJDBCバッチを使い、入力結果に経路変更を記録します。速度が低下する場合があります。
+この上限は文ごとであり、ファイル全体、コールバック、ストリーム消費、接続取得、JDBCメタデータ、
+コミット、ロールバックの期限ではありません。中断やフェッチの動作はドライバーに依存します。自動再試行は追加しません。
+
 ## パラメーター {#parameters}
+
+Map の名前付きエントリーには `param(map)` または `params(map)` を、record、JavaBean の getter、public インスタンスフィールドには
+`param(condition)` または `params(condition)` を使います。
+値はメソッド呼び出し時に null も含めて読み取ります。Map に存在しないキーは未指定のままです。
+getter はフィールドより優先し、継承した getter と public フィールドも対象に含め、static メンバーは除外します。
+名前はそのまま使用し、エンティティの列アノテーションや再帰的な展開は適用しません。
+同名の値は後の指定で上書きします。入力自体が null、Map のキーが文字列以外または null、
+プロパティの読み取り失敗、読み取り可能なプロパティのないオブジェクトは、その場でエラーになります。
+これらのメソッドは `SqlStatement` と `SqlCall` の両方で利用できます。
+
+```java
+class Condition {
+    public String departmentId;
+}
+var query = jdbc.sql(sql)
+    .param(new Condition())
+    .query(EmployeeSummary.class);
+
+var parameters = new HashMap<String, Object>();
+parameters.put("departmentId", null);
+var sameQuery = jdbc.sql(sql)
+    .param(parameters)
+    .query(EmployeeSummary.class);
+```
+
+この例では `departmentId` に明示的に null を指定するため、部署条件は除外されます。
+`Map.of()` は null を格納できません。null を明示的に指定する場合は、それを許容する Map を使ってください。
+
 
 - 参照されるパラメーターはすべて指定する必要があります。`/*if*/` 条件だけで使うものも含みます。
   `null` も指定された値として扱います。指定がない名前は失敗し、
@@ -586,6 +628,21 @@ var jdbc = SqlappJdbcClient.builder(dataSource)
 `EntityMapping.of(Employee.class).table("staff").column("name",
 "staff_name")` を使い、アノテーションより優先されます。
 
+### デプロイ済みアプリのスキーマ変更 {#schema-changes-in-deployed-applications}
+
+コンパイルしたSchemaスナップショットは自動更新しません。既存のJava型がマッピングしない列を追加しただけでは、
+クライアントを再生成する前も後も、update、merge、ツリー挿入、セッション更新を妨げません。
+挿入ではその列を省略するため、必須値が不足するとDBが拒否する場合があります。カスタムのセッションSELECTには、
+マッピング済みの更新列、主キー、親関係のキーが必要ですが、無関係な未マッピング列は不要です。
+
+ローリングデプロイでは、まず互換性のあるnull許容列やデフォルト付き列を追加し、それを使うアプリをデプロイします。
+古い列の削除やリネームは、旧インスタンスがすべて利用を終えてから行います。必須列を追加する前に、
+旧アプリ、デフォルト、トリガーのいずれかが値を供給できるようにしてください。マッピング済み列がなければ、
+自動取得時のbuildで失敗します。稼働中のクライアントはSQL実行時に失敗する場合があります。
+マッピング、型、キーを意図的に変更する場合は再生成し、明示Schemaもアプリと同期させます。
+列を追加しても旧Javaクラスが自動的にその列を扱うことはありません。アプリのクエリではSELECT列を明示し、
+リクエストの部分更新では更新列を指定し、同時編集にはバージョンのプロパティを使ってください。
+
 ### 主キーによる読み取り {#reading-by-primary-key}
 
 `find` は登録済みの型を1行読み取ります。キーに一致する行がなければ空の `Optional` を返します：
@@ -637,8 +694,8 @@ nullのプロパティはSQLのNULLを挿入します。代わりに列のデフ
 ### 更新と削除 {#update-and-delete}
 
 `update(entity)` は、マッピングしたキー以外のすべての列をnullも含めて書き込む全状態の更新で、
-主キーのすべての列で行を特定します。差分更新ではなく、マッピングしていない書き込み可能な列がある場合は
-拒否します。指定したプロパティだけを書き込むには `updateColumns(entity, "name")` を使います。
+主キーのすべての列で行を特定します。差分更新ではありません。マッピングしていない列は、
+DBが管理する監査列も含めて変更しません。指定したプロパティだけを書き込むには `updateColumns(entity, "name")` を使います。
 `delete(entity)` は主キーで行を特定します。キーの一部がnullの場合は、SQLを実行する前に失敗します。
 主キーの変更はサポートしません。集合に対する更新や削除には[SQL](#updating-with-sql)を、
 同時更新の検出には[バージョンのプロパティ](#optimistic-locking)を使ってください。
@@ -721,6 +778,12 @@ INSERTする方式への代替はありません。`MERGE` は、別のトラン
 通常のビルドではH2とHSQLDB、任意実行のDockerテスト（`:sqlapp-core-dialect-test:dockerTest`）では
 SQLite、DuckDB、PostgreSQL 17、MySQL 8.4、MariaDB 11.8、CockroachDB 25.4、YugabyteDB、
 Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 14.10、SAP HANA 2.0 で実行をテストしています。
+
+一致した行では、既定でマッピングした非キーの書き込み可能列を更新します。特定のプロパティだけを
+変更するには、mergeまたはbatchMergeに `WriteOptions.defaults().updateColumns("name")` を渡します。
+INSERT側には、ほかのマッピング済み挿入可能列の値も渡します。未知のプロパティ、キー、生成列・計算式列の
+指定や、ほかの操作での使用は拒否します。未マッピング列は更新しません。INSERTの必須値はデフォルトや
+トリガーも含めてDBが検証し、クライアントはメタデータから挿入の可否を推測しません。
 
 ### 存在しない場合だけ挿入 {#insert-only-when-absent}
 
@@ -871,8 +934,9 @@ sqlapp.jdbc.entities=com.example.Employee,com.example.OrderLine
 親にコレクションがない場合は `EntityMapping.of(Order.class).child(OrderNote.class)` で宣言します。
 子テーブルから親への外部キーが複数ある場合は、`@DbChildren(foreignKey = "fk_line_order")` で
 1つを指定します。1つのテーブルはツリーに1回だけ現れることができ、子の型はすべて登録が必要です。
-ツリーの書き込みは全列を挿入するため、ツリーの各型は、親から補われる外部キー列を除く
-書き込み可能な全列をマッピングする必要があります。生成値として扱えるのは、IDENTITY列と、
+ツリーの書き込みは、マッピングした列と親から補われる外部キー列を挿入します。未マッピング列は
+挿入時には省略し、更新時には変更しません。必須値、デフォルト、トリガー、制約はDBが検証します。
+必須値が不足すると書き込みが失敗し、所有するトランザクションはロールバックします。生成値として扱えるのは、IDENTITY列と、
 シーケンスを使う列（`Column.setSequenceName`）です。
 
 ### ツリーの挿入 {#inserting-a-tree}

@@ -42,6 +42,7 @@ final class BulkExecution {
 	private BulkInsertExecutor insert;
 	private BulkUpsertExecutor upsert;
 	private boolean plannedOwned;
+	private boolean timed;
 
 	BulkExecution(SqlappJdbcClient client, InputSettings settings, ImportOperation operation, ImportColumns columns,
 			ImportResult.State state, Dialect dialect) {
@@ -71,6 +72,11 @@ final class BulkExecution {
 			throw new ImportException(
 					"Cannot confirm that changes of " + state.table + " can be rolled back: " + e.getMessage(),
 					ImportException.Reason.UNSUPPORTED, null, e);
+		}
+		timed = StatementTimeout.isLimited(connection);
+		if (timed) {
+			insert = BulkInsertResolver.resolve(dialect, BulkInsertMethod.JDBC_BATCH);
+			state.diagnostics.add("Statement timeout uses JDBC batches instead of native bulk transfer");
 		}
 		final boolean required = settings.staging() == StagingMode.REQUIRED || settings.stagingTable() != null;
 		if (variableColumns) {
@@ -104,7 +110,9 @@ final class BulkExecution {
 			return ImportRoute.BULK_INSERT;
 		}
 		refuseIdentitySetting();
-		state.diagnostics.add(dialect + " has no bulk insert provider");
+		if (!timed) {
+			state.diagnostics.add(dialect + " has no bulk insert provider");
+		}
 		return ImportRoute.JDBC_BATCH;
 	}
 
@@ -212,7 +220,8 @@ final class BulkExecution {
 				.updateWhenMatched(!columns.updates().isEmpty())
 				.insertWhenNotMatched(operation == ImportOperation.MERGE).useTransaction(false)
 				.bulkOption(com.sqlapp.jdbc.bulk.BulkOption.builder().keepIdentity(columns.writesIdentity())
-						.keepNulls(true).build())
+						.insertMethod(timed ? BulkInsertMethod.JDBC_BATCH : BulkInsertMethod.AUTO).keepNulls(true)
+						.build())
 				.build();
 	}
 

@@ -241,18 +241,19 @@ class SqlWriteH2Test {
 	}
 
 	@Test
-	void partialMappingRejectsFullUpdateButAllowsExplicitColumns() {
+	void partialMappingUpdatesOnlyMappedColumns() {
 		final Employee employee = new Employee(null, "P1", "Alice", 10, "keep");
 		jdbc.insert(employee);
 		final EmployeeName name = new EmployeeName();
 		name.id = employee.getId();
 		name.code = "P1";
 		name.displayName = "Bob";
-		final WriteException e = assertThrows(WriteException.class, () -> jdbc.update(name));
-		assertEquals(WriteException.Reason.INVALID_INPUT, e.getReason());
-		assertTrue(e.getMessage().contains("note"), e.getMessage());
-		jdbc.updateColumns(name, "displayName");
+		name.deptId = 10;
+		jdbc.update(name);
 		assertEquals(new Row(employee.getId(), "P1", "Bob", 10, "keep"), rows().get(0));
+		name.displayName = "Carol";
+		jdbc.updateColumns(name, "displayName");
+		assertEquals(new Row(employee.getId(), "P1", "Carol", 10, "keep"), rows().get(0));
 	}
 
 	@Test

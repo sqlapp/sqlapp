@@ -54,6 +54,15 @@ public interface ConnectionProvider {
 	 */
 	interface ConnectionLease {
 
+		/**
+		 * Remaining external transaction timeout in seconds, or null when unbounded.
+		 * Called again before statement creation and execution (including each batch).
+		 * Implementations must throw when the transaction has already expired.
+		 */
+		default Integer remainingTimeoutSeconds() throws SQLException {
+			return null;
+		}
+
 		/** The connection. */
 		Connection connection();
 

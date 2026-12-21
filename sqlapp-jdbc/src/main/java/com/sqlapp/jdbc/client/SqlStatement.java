@@ -80,6 +80,21 @@ public final class SqlStatement {
 		return value;
 	}
 
+	/**
+	 * Sets named parameters from a Map, record, JavaBean getters or public instance
+	 * fields. Values (including null) are read now; getters take precedence over
+	 * fields, and later parameter calls replace earlier values. Property names are
+	 * used verbatim, without entity annotations or recursive expansion.
+	 */
+	public SqlStatement param(final Object values) {
+		return params(NamedParameters.read(values));
+	}
+
+	/** Sets named parameters from an object; see {@link #param(Object)}. */
+	public SqlStatement params(final Object values) {
+		return param(values);
+	}
+
 	/** Sets several bind parameters; see {@link #param(String, Object)}. */
 	public SqlStatement params(final Map<String, ?> values) {
 		Objects.requireNonNull(values, "values");

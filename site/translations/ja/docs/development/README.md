@@ -15,6 +15,7 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
  | 計画された作業を確認する | [ロードマップ](roadmap.md) | 
 | SQLファーストな永続化の再利用と提案APIを確認する | [sqlapp-jdbc仕様](sqlapp-jdbc-spec.md) |
 | 後続強化の優先順位、Schemaチェック、Export契約を確認する | [sqlapp-jdbcの後続強化](sqlapp-jdbc-enhancements.md) |
+| Beanの構造宣言、監査アノテーション、CREATE/ALTER連携を確認する | [Bean宣言と監査値](sqlapp-jdbc-bean-declarations.md) |
  | 移行 UX とマッピングの優先順位を確認する | [データ移行計画](data-migration-plan.md) | 
  | SELECT で定義されたモデル設計とフォローアップ作業のレビュー | [移行モデルの設計](migration-models-design.md) | 
 | sqlapp Transformの要件と段階的な実装範囲を確認する | [sqlapp Transform仕様](sqlapp-transform-spec.md) |

@@ -124,7 +124,8 @@ Parquet/YAML tests completed with eight tests and zero failures/errors:
 The generated POM was inspected for direct security versions and exclusions.
 A Maven CLI consumer build, the full command/plugin suites and external database
 tests were not run. Generated build artifacts are not committed. This internal
-review note has no Japanese translation.
+review note now has a Japanese counterpart; the missing-translation counts below
+describe the historical validation runs.
 
 ## POI 6 follow-up validation
 

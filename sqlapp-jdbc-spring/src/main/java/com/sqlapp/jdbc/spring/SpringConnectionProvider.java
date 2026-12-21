@@ -133,6 +133,23 @@ public final class SpringConnectionProvider implements ConnectionProvider {
 	private ConnectionLease lease(final Connection connection, final boolean owns) {
 		return new ConnectionLease() {
 			@Override
+			public Integer remainingTimeoutSeconds() {
+				DataSource target = dataSource;
+				while (target != null) {
+					if (TransactionSynchronizationManager.getResource(target) instanceof final ConnectionHolder holder
+							&& holder.hasTimeout()) {
+						return holder.getTimeToLiveInSeconds();
+					}
+					if (target instanceof final TransactionAwareDataSourceProxy proxy) {
+						target = proxy.getTargetDataSource();
+					} else {
+						break;
+					}
+				}
+				return null;
+			}
+
+			@Override
 			public Connection connection() {
 				return connection;
 			}

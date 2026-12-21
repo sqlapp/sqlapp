@@ -58,11 +58,13 @@ PostgreSQL 10以降で完了:
   (`PostgresPartitionExpressionKeyTest`)。YugabyteDB は確認するまで式のキーを未対応として報告する。
   Docker でも確認済み(2026-12-13): America/New_York の 23 時間と 25 時間の日を `AT TIME ZONE` で(11.22、18.4)、3 引数形式で日と月を(16、18.4)、
   `maxRows` 超過(`DEFAULT_ROWS_OVER_LIMIT`、18.4)、`CONCURRENTLY`、中断した並行切り離しとその `FINALIZE`(14、18.4)。
-- [ ] MySQL 8.0 以降でのパーティションの保守
+- [x] MySQL 8.0 以降でのパーティションの保守
   (`docs/development/partition-mysql.md`、2026-12-13 承認)。第 1 段階の計画と作成は 2026-12-18 に完了し、
   Docker の 8.0、8.4、9 で確認済み(`MySqlPartitionMaintenanceTest`)。第 2 段階の、記録と回復を伴う
   `EXCHANGE PARTITION` による期限切れ、`ARCHIVE`、`DROP` も 2026-12-18 に完了(`MySqlPartitionExpiryTest`)。
-  未確認: DDL 中の接続切断、Group Replication の識別。
+  2026-12-19にDockerのMySQL 8.4（`MySqlPartitionMaintenanceTest`）で、JDBC境界の障害注入による
+  DDL中の接続喪失（`VERIFIED_APPLIED`、`VERIFIED_NOT_APPLIED`、`NEEDS_REVIEW`）と、
+  `approvedPlanFile` を伴うGroup Replication識別情報（`mysql-group:<group_name>`）を確認済み。
 - [x] 決定(2026-12-12): 同じデータベースから読んだ値は厳密に解析する(パーティション境界は
   `StrictPartitionValueParser` を使う)。一般の日付変換は、他システムからのデータや DB 間の移行のため
   寛容なままにする。読み残した末尾の文字を黙って捨てる点は、変換が警告を出せるようになったら警告にする。
@@ -73,10 +75,38 @@ PostgreSQL 10以降で完了:
   PostgreSQL 17と同じように動くが、クラウドのAlloyDBと確実に見分けられないため有効にしない。
   確認できたものから`Postgres100#PARTITION_MAINTENANCE_DIALECTS`で有効にする。
   CockroachDBにはPARTITION OFがないため対象外。
-- [ ] パーティションの保守をPostgreSQL以外に広げるときは、DDL生成を重複させず、Dialectの既存の
-  パーティションのALTER経路(ADD/DROP PARTITION)を再利用する。
-- [ ] 未決定事項: SQL ServerのRANGE LEFT/RIGHTと、上限を含まない`PartitionBound`の規則の関係
-  (SQL Serverに対応するとき)。
+- [x] Oracle・SQL Serverへの拡張ではDDL生成を重複させず、既存のALTER経路を再利用する。
+  `OracleAlterTableFactory` が使う `OracleTablePartitionMaintenance`（ADD、DROP、SPLIT、MERGE PARTITION）と
+  `SqlServer2005AlterPartitionFunctionFactory`（SPLIT、MERGE RANGE）が対象。
+  2026-12-19に確認: PostgreSQLとMySQLには再利用できる同等経路がない。
+  `Postgres100CreateTableFactory` はモデルの文字列境界で `PARTITION OF` を生成し、
+  `PostgresPartitionDdlFactory` はオフセット付きの型付き境界を書く。
+  MySQLの `ADD PARTITION` は `MySqlPartitionDdlFactory` だけが生成するため、別実装のままとする。
+- [x] Oracle 18c（12.2以降）のパーティション保守（2026-12-19）:
+  `OraclePartitionKeys`、`OraclePartitionInspector`、`OraclePartitionDdlFactory`、`OraclePartitionApplySupport` を
+  `Oracle18c` とそのサブクラスへ接続して実装済み。
+  `OracleAlterTableFactory` / `OracleTablePartitionMaintenance` / `OracleLocalPartitionSplit` の
+  `ADD`、`SPLIT`、`DROP PARTITION` を再利用する。期限切れでは
+  `CREATE TABLE ... FOR EXCHANGE WITH TABLE` + `EXCHANGE PARTITION` + `DROP PARTITION` を
+  `DATA_OBJECT_ID` で追跡し、退役は `DROP TABLE ... PURGE` とする（Oracleは `ARCHIVE` 非対応）。
+  Oracle 18c XE（18.4.0.0.0、`Oracle18cPartitionMaintenanceDockerTest`）と
+  Oracle Free 23ai/26ai（`OraclePartitionMaintenanceDockerTest`）のDockerで検証済み。
+- [x] SQL Server 2016 SP1以降のパーティション保守: [承認済み仕様](partition-sqlserver.md)（2026-12-19）。
+  `SqlServer2005AlterPartitionFunctionFactory` の `SPLIT` と `MERGE RANGE` を再利用し、
+  SQL Server 2017・2019・2022・2025のDocker（`SqlServerPartitionMaintenanceDockerTest`）で実装を検証済み。
+- [x] 所属関係だけが変わるスキーマ差分でATTACH・DETACHを生成する。
+  2026-12-19に合意・実装・レビューし、PostgreSQL 10・14・18とYugabyteDB 2025.2で検証済み。
+  MySQLの `UNSUPPORTED` 報告とOracleの `EXCHANGE PARTITION` 対応も、同日にMySQL 8.4・Oracle 23aiのDockerで確認済み。
+  coreの `SqlType` に `ATTACH_PARTITION` と `DETACH_PARTITION` を追加する。
+  PostgreSQL・YugabyteDBは、従来 `PostgresPartitionChanges` が停止していた、表がパーティションになる場合
+  （ATTACH、`PARTITION OF` と同じモデルの文字列境界）と、パーティションでなくなる場合
+  （DETACH、`PostgresPartitionDdlFactory.detachPartition` を共用）に生成する。
+  境界変更は引き続きエラーとし、対応しても明示設定が必要（DETACHとATTACHは行走査とデフォルト表ロックを伴う）。
+  MySQLは切り離しがなく `UNSUPPORTED`（`MySqlPartitionChanges`）、
+  Oracleは `EXCHANGE PARTITION`（`OraclePartitionChanges`）に対応付ける。
+  DDLリスクとしてATTACHの行走査・デフォルト表ロック、DETACHのACCESS EXCLUSIVEとCONCURRENTLY可否を追加する。
+- [x] SQL Server lint（DDLリスク診断 `DDL011`、2026-12-19）: 1つ以上のスキームを通じ複数表で共有する
+  パーティション関数を警告する。単独のスキーマlintができたらそちらにも追加する。
 - 未検証(メンテナーが了承済み): apply中のTCP障害とフェイルオーバー(JDBC境界での障害注入だけを
   使った)とOSの時計の変更。詳細なapplyケースはPostgreSQL 18.4でだけ実行した。
 
@@ -139,3 +169,22 @@ SELECT 3;
 ## 複雑な列にアクセスする {#access-complex-columns}
 
 - [ ] Access の複雑な列 (添付ファイル、複数値、バージョン履歴) を子テーブルに展開します。名前変更の動作を確認するために、Microsoft Access サンプル ファイルをブロックしました。 [複雑な列にアクセスする](access-complex-columns.md)を参照してください。
+
+## sqlapp-jdbc
+
+2026-12-19時点: [sqlapp-jdbc-spec.md](sqlapp-jdbc-spec.md)の第1～5段階は実装済みです。
+H2、HSQLDB、SQLite、DuckDB、PostgreSQL 17、MySQL 8.4、MariaDB 11.8、CockroachDB 25.4、
+YugabyteDB、Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 14.10、SAP HANA 2.0で検証しました。
+
+未完了:
+
+- [ ] MERGE対応の残りのDialect（Sybase / SAP ASE、Vertica、Spanner、Databricks、Db2 for i / z/OS）で
+  `getNativeUpsertStrategy()` / `getCountSqlSyntax()` を検証・有効化する。
+- [ ] 最初の4サーバー以外に追加したDBで、ストリーミング取得モードと大きい結果のメモリ使用量を測定する。
+- [ ] CTE（`WITH ...`）の自動 `count()` と、対応Dialectの `merge()` からの生成値返却を検討する。
+- [ ] ファイルインポート: Excel（第2段階）とステージング行のSQL処理（第3段階）。
+  [ファイルインポート](sqlapp-jdbc-file-import.md)参照。CSV・TSVは実装済み。
+- [x] 大規模インポートの時間とメモリ、MySQLの `local_infile` 有効時、`stagingCommitRows` の既定を測定する。
+  2026-12-20に[測定済み](sqlapp-jdbc-file-import.md#measurements)。
+- [ ] `TsvParser` は既定で `#` 行と値の外側の空白を除く。`ImportDataCommand` でも変更するか判断する。
+- [ ] 仕様で延期したSchemaからJava Entityの生成、任意の複数親オブジェクトグラフ。

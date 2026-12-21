@@ -155,7 +155,7 @@ public final class SqlappJdbcClient {
 		this.writer = new EntityWriter(this);
 		this.reader = new EntityReader(this);
 		this.treePlans = new ConcurrentHashMap<>();
-		this.connectionProvider = builder.connectionProvider;
+		this.connectionProvider = StatementTimeout.provider(builder.connectionProvider, builder.queryTimeout);
 		this.configuredDialect = builder.dialect;
 		this.resourceClassLoader = builder.resourceClassLoader;
 		this.resourceRoot = builder.resourceRoot;
@@ -882,8 +882,8 @@ public final class SqlappJdbcClient {
 		try {
 			plan = treePlan(rootType);
 			if (!options.getUseDatabaseDefault().isEmpty() || !options.getDefaultWhenNull().isEmpty()
-					|| options.isPreserveGeneratedValues() || options.isExpectOne()
-					|| !options.getMatchKey().isEmpty()) {
+					|| options.isPreserveGeneratedValues() || options.isExpectOne() || !options.getMatchKey().isEmpty()
+					|| !options.getUpdateColumns().isEmpty()) {
 				throw new TreeWriteException("Tree writes support only WriteOptions.batchSize",
 						WriteException.Reason.INVALID_INPUT, null, null);
 			}
@@ -929,6 +929,8 @@ public final class SqlappJdbcClient {
 			tree.setRootBatchSize(options.getBatchSize());
 			tree.setTableOperationMode(com.sqlapp.jdbc.sql.JdbcTreeDataSession.TableOperationMode.NONE);
 			final var tableOptions = tree.getTableOptions();
+			tableOptions.setInsertableColumn(plan::inserts);
+			tableOptions.setUpdateableColumn(plan::updates);
 			tableOptions.setCreatedAtColumn(c -> false);
 			tableOptions.setUpdatedAtColumn(c -> false);
 			tableOptions.setOptimisticLockColumn(c -> false);
@@ -1436,6 +1438,7 @@ public final class SqlappJdbcClient {
 	 */
 	public static final class Builder {
 		private final ConnectionProvider connectionProvider;
+		private Integer queryTimeout;
 		private Dialect dialect;
 		private ClassLoader resourceClassLoader = defaultClassLoader();
 		private String resourceRoot = "";
@@ -1451,6 +1454,19 @@ public final class SqlappJdbcClient {
 
 		private Builder(final ConnectionProvider connectionProvider) {
 			this.connectionProvider = connectionProvider;
+		}
+
+		/**
+		 * JDBC timeout in seconds for every statement, including entity, tree and
+		 * import operations. Zero means no client limit. A statement's own timeout and
+		 * an external transaction deadline can shorten this limit.
+		 */
+		public Builder queryTimeout(final int seconds) {
+			if (seconds < 0) {
+				throw new IllegalArgumentException("queryTimeout must not be negative");
+			}
+			this.queryTimeout = seconds;
+			return this;
 		}
 
 		private static ClassLoader defaultClassLoader() {

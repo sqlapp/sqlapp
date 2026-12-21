@@ -18,6 +18,15 @@ import com.sqlapp.data.schemas.Table;
 
 class BulkUpsertPlanTest {
 	@Test
+	void allowsJdbcBatchStagingWhileNativeInsertStillRequiresInsert() {
+		final var option = BulkUpsertOption.builder()
+				.bulkOption(BulkOption.builder().insertMethod(BulkInsertMethod.JDBC_BATCH).build()).build();
+		assertSame(option, BulkUpsertPlan.resolve(tableWithDuplicateKeys(), option).getOption());
+		assertThrows(IllegalArgumentException.class, () -> BulkUpsertPlan.resolve(tableWithDuplicateKeys(),
+				BulkUpsertOption.builder().bulkOption(BulkOption.builder().insertMethod(BulkInsertMethod.NATIVE).build()).build()));
+	}
+
+	@Test
 	void validatesContextFreeOptionsWhileBuildingThem() {
 		assertThrows(IllegalArgumentException.class,
 				() -> BulkUpsertOption.builder().updateWhenMatched(false).insertWhenNotMatched(false).build());

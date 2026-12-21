@@ -79,7 +79,55 @@ List, count and stream are separate statements. Use a transaction with a suitabl
 `fetchSize(rows)`. This is a driver hint, not a row limit. `optional()` and
 `single()` keep the driver default unless `fetchSize` is set.
 
+## Statement timeouts
+
+Set `Builder.queryTimeout(10)` for a client-wide JDBC statement limit in seconds.
+Zero means no client limit. The shortest positive limit from the client, an
+individual SQL/call timeout and the remaining external transaction timeout wins.
+The external deadline is checked before statement creation and immediately before
+every execution, including every batch execution. An expired transaction fails
+before another statement is created or executed. Spring supplies its remaining
+transaction time automatically through the Spring connection provider.
+
+This applies to queries, counts, streaming statement execution, calls, entity
+find/write, trees, Java bulk input and File Import/Export. Timed bulk loads,
+including staging loads, use JDBC batches instead of native transfer APIs; the
+input result records the route change. This can reduce throughput. The limit is
+per statement, not a deadline for the whole file, callback, stream consumption,
+connection acquisition, JDBC metadata, commit or rollback. Cancellation and fetch
+behavior depend on the driver. No automatic retries are added.
+
 ## Parameters
+
+Use `param(map)` or `params(map)` for named Map entries, and `param(condition)`
+or `params(condition)` for a record, JavaBean getters or public instance fields.
+Values are read when these methods are called, including nulls; a missing Map key
+is still an unspecified parameter. Getters take precedence over fields. Inherited
+getters and public fields are included; static members are excluded. Names are
+used verbatim without entity column annotations or recursive expansion. Later
+parameter calls overwrite earlier values. A null source, non-String or null Map
+key, unreadable property or object with no readable properties fails immediately.
+These methods are available on both `SqlStatement` and `SqlCall`.
+
+```java
+class Condition {
+    public String departmentId;
+}
+var query = jdbc.sql(sql)
+    .param(new Condition())
+    .query(EmployeeSummary.class);
+
+var parameters = new HashMap<String, Object>();
+parameters.put("departmentId", null);
+var sameQuery = jdbc.sql(sql)
+    .param(parameters)
+    .query(EmployeeSummary.class);
+```
+
+Here, `departmentId` is explicitly supplied as null, so the example's department
+condition is omitted. `Map.of()` cannot hold null values; use a Map that permits
+them when explicitly supplying null.
+
 
 - Every referenced parameter must be supplied, including parameters used only in
   `/*if*/` conditions. `null` is a supplied value. Missing names fail with
@@ -647,6 +695,26 @@ Identity columns are database-generated; `@DbGenerated` marks other generated
 columns. `EntityMapping.of(Employee.class).table("staff").column("name",
 "staff_name")` is the programmatic equivalent, and overrides annotations.
 
+### Schema changes in deployed applications
+
+The compiled Schema snapshot does not refresh automatically. Additive columns
+that existing Java types do not map do not by themselves prevent update, merge,
+tree insertion or session updates, before or after rebuilding the client.
+Inserts omit those columns; the database may reject a missing required value.
+A custom session SELECT needs mapped write columns, primary keys and parent
+relationship keys; it need not select unrelated unmapped columns.
+
+For rolling deployments, add compatible nullable/defaulted columns first, deploy
+the application using them, and remove or rename obsolete columns only after all
+old instances have stopped using them. Required values must also be supplied by
+old writers, defaults or triggers before adding a mandatory column. A missing
+mapped column fails automatic discovery at build; already running clients can
+instead fail when their SQL executes. Rebuild for intentional mapping/type/key
+changes and keep an explicit Schema in sync with the application. Adding a column
+does not make old Java classes see it automatically. Use explicit SELECT columns
+for stable application queries, explicit update columns for request patches, and
+version properties for concurrent edits.
+
 ### Reading by primary key
 
 `find` reads one row of a registered type, and returns an empty `Optional` when no
@@ -709,8 +777,9 @@ A null property inserts SQL NULL. To let the column default apply instead, use
 ### Update and delete
 
 `update(entity)` writes the full state of every mapped non-key column,
-including nulls, and matches every primary-key column. It is not a patch, and
-it is refused when some writable table column is not mapped. Use
+including nulls, and matches every primary-key column. It is not a patch.
+Unmapped columns are left unchanged, including audit columns maintained by the
+database. Use
 `updateColumns(entity, "name")` to write only named properties. `delete(entity)`
 matches the primary key. Null key components fail before any SQL runs.
 Changing a primary key is not supported. Use [SQL](#updating-with-sql) for
@@ -806,6 +875,14 @@ values. Execution is tested with H2 and HSQLDB in the ordinary build, and with
 SQLite, DuckDB, PostgreSQL 17, MySQL 8.4, MariaDB 11.8, CockroachDB 25.4,
 YugabyteDB, Oracle 23ai, SQL Server 2022, Db2 11.5, Firebird 5.0,
 Informix 14.10 and SAP HANA 2.0 in the opt-in Docker tests (`:sqlapp-core-dialect-test:dockerTest`).
+
+Matched rows update mapped non-key writable columns by default. To change only
+selected properties, pass `WriteOptions.defaults().updateColumns("name")` to
+merge or batchMerge. Other mapped insertable values still participate in the
+INSERT branch. Unknown properties, keys, generated/computed columns and use on
+other operations are rejected. Unmapped columns are never updated. Missing
+required INSERT values are checked by the database, including defaults and
+triggers; the client does not infer insert eligibility from metadata.
 
 ### Insert only when absent
 
@@ -983,8 +1060,10 @@ the parent with a `@DbChildren` collection, or with
 collection. When a child table has several foreign keys to the parent, name
 one with `@DbChildren(foreignKey = "fk_line_order")`. Each table may appear
 once in a tree, and every child type must be registered. Tree writes insert
-every column, so each tree type must map every writable column of its table
-except the foreign-key columns supplied by the parent. Identity columns and
+mapped columns and foreign-key columns supplied by the parent. Unmapped columns
+are omitted on insert and left unchanged on update. The database checks required
+values, defaults, triggers and constraints; a missing required value can fail the
+write and roll back an owned transaction. Identity columns and
 sequence-backed columns (`Column.setSequenceName`) are supported as generated
 values.
 

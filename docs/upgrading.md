@@ -8,6 +8,25 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## sqlapp-jdbc additive schema changes and timeouts
+
+Entity update, merge and tree/session writes now operate on mapped columns even
+when the table has other writable columns. They previously rejected such mappings.
+Unmapped columns are omitted from inserts and never updated. A missing required
+insert value is now a database error rather than a mapping rejection for merge
+and tree writes. Session projections must include mapped write columns and keys,
+but no longer need unrelated database columns. Mapped nulls are still written;
+request patches must explicitly select update columns.
+
+`WriteOptions.updateColumns(...)` limits the matched branch of merge/batchMerge
+without removing insert values. `Builder.queryTimeout(...)` adds a shared JDBC
+statement limit; Spring transaction deadlines now shorten it and individual SQL
+limits automatically. An expired transaction fails before further SQL. Timed
+bulk/staging loads select JDBC batches instead of native transfer and report the
+change, which may reduce throughput. The limit does not cover the entire import,
+application callbacks, connection acquisition or transaction completion. Custom
+connection providers can implement `ConnectionLease.remainingTimeoutSeconds()`.
+
 ## sqlapp-jdbc transaction outcomes and input names
 
 `WriteException.getTransactionOutcome()` exposes transaction state without a

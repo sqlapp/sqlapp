@@ -114,6 +114,15 @@ is to convert whenever a reasonable value exists rather than reject input.
   example rolled back); stop and require reconciliation when the outcome is
   unknown (for example `COMMIT_UNCERTAIN`). (2026-11)
 
+## Application persistence
+
+- sqlapp-jdbc writes the mapped entity state, including explicit nulls, rather
+  than requiring a Java property for every database column. Unmapped columns are
+  omitted on insert and left unchanged on update, including tree/session writes.
+  Database constraints, defaults and triggers decide whether an insert is valid;
+  incomplete default metadata must not reject a valid write. Partial SELECTs
+  still need mapped write columns and identity/relationship keys. (2026-12)
+
 ## sqlapp Transform
 
 - Transformations run in DuckDB first; execution inside the target database is

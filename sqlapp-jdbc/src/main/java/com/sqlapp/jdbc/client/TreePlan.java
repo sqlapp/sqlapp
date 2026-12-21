@@ -139,14 +139,6 @@ final class TreePlan {
 		}
 		final TreePlan plan = new TreePlan(root, order, parentOf, childrenOf);
 		for (final EntityBinding binding : order) {
-			final Relationship parent = parentOf.get(binding);
-			final Set<String> fkColumns = parent == null ? Set.of() : new HashSet<>(parent.childColumns());
-			final List<String> unmapped = binding.unmappedWritableColumns().stream().filter(c -> !fkColumns.contains(c))
-					.toList();
-			if (!unmapped.isEmpty()) {
-				throw new MappingException("Tree writes insert every column of " + binding.tableIdentity() + ", but "
-						+ binding.type().getSimpleName() + " does not map " + unmapped);
-			}
 			for (final EntityBinding.PropertyBinding property : binding.properties()) {
 				if (property.generated() && !property.column().isIdentity()
 						&& property.column().getSequenceName() == null) {
@@ -157,5 +149,23 @@ final class TreePlan {
 			}
 		}
 		return plan;
+	}
+
+	/** Columns supplied by Java values or by parent-key propagation. */
+	boolean inserts(final Column column) {
+		return bindings.stream().filter(b -> b.table() == column.getTable()).anyMatch(b -> {
+			final var property = b.propertyForColumn(column.getName());
+			final var parent = parentOf(b);
+			return property != null && property.writable()
+					|| parent != null && parent.childColumns().contains(column.getName());
+		});
+	}
+
+	/** Never write an unmapped column back from a selected database row. */
+	boolean updates(final Column column) {
+		return bindings.stream().filter(b -> b.table() == column.getTable()).anyMatch(b -> {
+			final var property = b.propertyForColumn(column.getName());
+			return property != null && property.writable() && !property.generated();
+		});
 	}
 }

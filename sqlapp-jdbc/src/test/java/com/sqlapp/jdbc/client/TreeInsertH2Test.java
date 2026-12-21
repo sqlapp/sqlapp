@@ -367,8 +367,15 @@ class TreeInsertH2Test {
 						.getMessage().contains("not registered"));
 		final SqlappJdbcClient partial = SqlappJdbcClient.builder(database).schema(catalog)
 				.register(OrderWithPartialDetails.class, PartialDetail.class).build();
-		assertTrue(assertThrows(MappingException.class, () -> partial.insertTree(new OrderWithPartialDetails()))
-				.getMessage().contains("does not map [qty]"));
+		final OrderWithPartialDetails root = new OrderWithPartialDetails();
+		root.customer = "partial";
+		root.status = "NEW";
+		final PartialDetail detail = new PartialDetail();
+		detail.product = "pen";
+		root.details = List.of(detail);
+		partial.insertTree(root);
+		assertNotNull(root.orderId);
+		assertNotNull(detail.detailId);
 		assertTrue(
 				assertThrows(MappingException.class, () -> SqlappJdbcClient.builder(database).schema(catalog)
 						.register(EntityMapping.of(Invoice.class).child(Order.class))

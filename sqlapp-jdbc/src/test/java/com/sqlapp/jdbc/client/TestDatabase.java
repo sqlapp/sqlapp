@@ -45,6 +45,9 @@ final class TestDatabase implements DataSource {
 	final AtomicInteger closed = new AtomicInteger();
 	final List<String> events = new ArrayList<>();
 	final List<String> preparedSql = new ArrayList<>();
+	final List<Integer> statementTimeouts = new ArrayList<>();
+	Runnable afterStatementExecution = () -> {
+	};
 	/**
 	 * Connection methods that throw an injected SQLException instead of running.
 	 */
@@ -113,7 +116,28 @@ final class TestDatabase implements DataSource {
 				throw new SQLException("injected " + method.getName() + " failure");
 			}
 			try {
-				return method.invoke(connection, args);
+				final Object result = method.invoke(connection, args);
+				if (result instanceof Statement statement) {
+					final Class<?> type = statement instanceof java.sql.CallableStatement
+							? java.sql.CallableStatement.class
+							: statement instanceof java.sql.PreparedStatement ? java.sql.PreparedStatement.class
+									: Statement.class;
+					return Proxy.newProxyInstance(Statement.class.getClassLoader(), new Class<?>[] { type },
+							(statementProxy, statementMethod, statementArgs) -> {
+								try {
+									if (statementMethod.getName().startsWith("execute")) {
+										statementTimeouts.add(statement.getQueryTimeout());
+										final Object value = statementMethod.invoke(statement, statementArgs);
+										afterStatementExecution.run();
+										return value;
+									}
+									return statementMethod.invoke(statement, statementArgs);
+								} catch (final InvocationTargetException failure) {
+									throw failure.getCause();
+								}
+							});
+				}
+				return result;
 			} catch (final InvocationTargetException e) {
 				throw e.getCause();
 			}

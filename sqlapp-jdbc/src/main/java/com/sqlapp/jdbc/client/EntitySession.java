@@ -700,15 +700,21 @@ public final class EntitySession {
 			throw invalid("This " + node.binding.type().getSimpleName() + " is already marked for delete");
 		}
 		final List<String> missing = new ArrayList<>();
-		for (final Column column : node.binding.table().getColumns()) {
-			if (column.getFormula() == null && !present(node.row, column.getName())) {
-				missing.add(column.getName());
+		final Set<String> required = new java.util.LinkedHashSet<>(foreignKeyColumns(node.binding));
+		for (final PropertyBinding property : node.binding.properties()) {
+			if (property.key() || property.version() || property.writable() && !property.generated()) {
+				required.add(property.column().getName());
+			}
+		}
+		for (final String column : required) {
+			if (!present(node.row, column)) {
+				missing.add(column);
 			}
 		}
 		if (!missing.isEmpty()) {
-			throw new SessionFailure(WriteException.Reason.UNSUPPORTED,
-					"The selection of " + node.binding.table().getName() + " lacks the columns " + missing
-							+ ", so its rows are read-only; select every column to update them",
+			throw new SessionFailure(WriteException.Reason.UNSUPPORTED, "The selection of "
+					+ node.binding.table().getName() + " lacks the columns " + missing
+					+ ", so its rows are read-only; select every mapped write column and relationship key to update them",
 					null);
 		}
 		requirePrimaryKey(node, "update");

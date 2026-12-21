@@ -76,7 +76,7 @@ final class EntityWriter {
 	}
 
 	private record PlanKey(EntityBinding binding, WriteOperation operation, List<String> columns, String key,
-			Dialect dialect) {
+			Dialect dialect, Set<String> updateColumns) {
 	}
 
 	/** SQL of one operation and column shape. */
@@ -192,6 +192,19 @@ final class EntityWriter {
 
 	static void validateOptions(final EntityBinding binding, final WriteOperation operation, final WriteOptions options,
 			final Set<String> updateProperties) {
+		if (!options.getUpdateColumns().isEmpty()) {
+			if (operation != WriteOperation.MERGE) {
+				throw invalid(
+						"WriteOptions.updateColumns applies to merge and batchMerge only; use updateColumns(entity, ...) for updates");
+			}
+			for (final String name : options.getUpdateColumns()) {
+				final PropertyBinding property = requireProperty(binding, name, "updateColumns");
+				if (property.key() || property.version() || property.generated() || !property.writable()
+						|| options.getMatchKey().contains(name)) {
+					throw invalid("updateColumns cannot change key, version, generated or computed property " + name);
+				}
+			}
+		}
 		for (final String property : options.getUseDatabaseDefault()) {
 			requireProperty(binding, property, "useDatabaseDefault");
 		}
@@ -310,7 +323,7 @@ final class EntityWriter {
 				final Shape shape = shapes.get(i);
 				// Neighboring inputs usually have the same shape.
 				final Plan plan = previous != null && previous.matches(shape) ? previous
-						: plan(binding, run.operation, dialect, shape, keyProperties);
+						: plan(binding, run.operation, dialect, shape, keyProperties, options.getUpdateColumns());
 				previous = plan;
 				final T input = inputs.get(i);
 				final Map<String, Object> allocated = preallocated.get(i);
@@ -465,10 +478,6 @@ final class EntityWriter {
 				throw unsupported("expectOne cannot be checked for " + upsert
 						+ ", whose affected count encodes the insert or update branch");
 			}
-			if (!binding.unmappedWritableColumns().isEmpty()) {
-				throw invalid("merge writes the full state of " + binding.type().getName()
-						+ " but these columns are not mapped: " + binding.unmappedWritableColumns());
-			}
 			run.matchKey = match.stream().map(p -> p.column().getName()).toList();
 			run.diagnostics.add("Native UPSERT " + upsert + " on "
 					+ (constraint.isPrimaryKey() ? "primary key" : "unique constraint " + constraint.getName()) + " "
@@ -611,11 +620,6 @@ final class EntityWriter {
 			}
 			return new Shape(written, generatedToRead, sequenceAllocated);
 		case UPDATE:
-			if (updateProperties == null && !binding.unmappedWritableColumns().isEmpty()) {
-				throw invalid("update writes the full state of " + binding.type().getName()
-						+ " but these columns are not mapped: " + binding.unmappedWritableColumns()
-						+ "; use updateColumns(...)");
-			}
 			for (final PropertyBinding property : binding.properties()) {
 				if (property.key() || property.version()) {
 					written.add(property);
@@ -649,22 +653,22 @@ final class EntityWriter {
 	}
 
 	private Plan plan(final EntityBinding binding, final WriteOperation operation, final Dialect dialect,
-			final Shape shape, final List<PropertyBinding> keyProperties) {
+			final Shape shape, final List<PropertyBinding> keyProperties, final Set<String> updateColumns) {
 		final List<String> columns = shape.written().stream().map(p -> p.column().getName()).toList();
 		final String key = String.join(",", keyProperties.stream().map(p -> p.column().getName()).toList());
-		final PlanKey planKey = new PlanKey(binding, operation, columns, key, dialect);
+		final PlanKey planKey = new PlanKey(binding, operation, columns, key, dialect, updateColumns);
 		final Plan cached = plans.get(planKey);
 		if (cached != null) {
 			return new Plan(cached.projection(), cached.node(), shape.written(), shape.generatedToRead(),
 					cached.identityInsert());
 		}
-		final Plan plan = createPlan(binding, operation, dialect, shape, keyProperties);
+		final Plan plan = createPlan(binding, operation, dialect, shape, keyProperties, updateColumns);
 		plans.putIfAbsent(planKey, plan);
 		return plan;
 	}
 
 	private static Plan createPlan(final EntityBinding binding, final WriteOperation operation, final Dialect dialect,
-			final Shape shape, final List<PropertyBinding> keyProperties) {
+			final Shape shape, final List<PropertyBinding> keyProperties, final Set<String> updateColumns) {
 		final Table table = binding.table();
 		final Table projection = projection(table, shape.written());
 		final Set<String> keyColumns = new HashSet<>(keyProperties.stream().map(p -> p.column().getName()).toList());
@@ -685,6 +689,11 @@ final class EntityWriter {
 						? binding.version().column().getName()
 						: null;
 		final SqlFactoryRegistry registry = registry(dialect, table, primary, versionColumn);
+		if (!updateColumns.isEmpty()) {
+			final Set<String> names = updateColumns.stream().map(name -> binding.property(name).column().getName())
+					.collect(java.util.stream.Collectors.toSet());
+			registry.getTableOptions().setUpdateableColumn(c -> names.contains(c.getName()));
+		}
 		final SqlType sqlType = switch (operation) {
 		case INSERT -> SqlType.INSERT;
 		case INSERT_NOT_EXISTS -> SqlType.INSERT_SELECT_NOT_EXISTS;

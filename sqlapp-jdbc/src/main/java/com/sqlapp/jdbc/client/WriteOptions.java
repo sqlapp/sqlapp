@@ -39,7 +39,7 @@ public final class WriteOptions {
 	public static final int DEFAULT_BATCH_SIZE = 500;
 
 	private static final WriteOptions DEFAULTS = new WriteOptions(DEFAULT_BATCH_SIZE, false, Set.of(), Set.of(), false,
-			List.of(), false);
+			List.of(), false, Set.of());
 
 	private final int batchSize;
 	private final boolean expectOne;
@@ -48,10 +48,11 @@ public final class WriteOptions {
 	private final boolean preserveGeneratedValues;
 	private final List<String> matchKey;
 	private final boolean identityInsertInitiallyOff;
+	private final Set<String> updateColumns;
 
 	private WriteOptions(final int batchSize, final boolean expectOne, final Set<String> useDatabaseDefault,
 			final Set<String> defaultWhenNull, final boolean preserveGeneratedValues, final List<String> matchKey,
-			final boolean identityInsertInitiallyOff) {
+			final boolean identityInsertInitiallyOff, final Set<String> updateColumns) {
 		this.batchSize = batchSize;
 		this.expectOne = expectOne;
 		this.useDatabaseDefault = Set.copyOf(useDatabaseDefault);
@@ -59,6 +60,7 @@ public final class WriteOptions {
 		this.preserveGeneratedValues = preserveGeneratedValues;
 		this.matchKey = List.copyOf(matchKey);
 		this.identityInsertInitiallyOff = identityInsertInitiallyOff;
+		this.updateColumns = Set.copyOf(updateColumns);
 	}
 
 	/** The defaults. */
@@ -75,7 +77,7 @@ public final class WriteOptions {
 			throw new IllegalArgumentException("batchSize must be positive: " + batchSize);
 		}
 		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, defaultWhenNull, preserveGeneratedValues,
-				matchKey, identityInsertInitiallyOff);
+				matchKey, identityInsertInitiallyOff, updateColumns);
 	}
 
 	/**
@@ -85,7 +87,7 @@ public final class WriteOptions {
 	 */
 	public WriteOptions expectOne() {
 		return new WriteOptions(batchSize, true, useDatabaseDefault, defaultWhenNull, preserveGeneratedValues, matchKey,
-				identityInsertInitiallyOff);
+				identityInsertInitiallyOff, updateColumns);
 	}
 
 	/**
@@ -94,7 +96,7 @@ public final class WriteOptions {
 	 */
 	public WriteOptions useDatabaseDefault(final String... properties) {
 		return new WriteOptions(batchSize, expectOne, union(useDatabaseDefault, properties), defaultWhenNull,
-				preserveGeneratedValues, matchKey, identityInsertInitiallyOff);
+				preserveGeneratedValues, matchKey, identityInsertInitiallyOff, updateColumns);
 	}
 
 	/**
@@ -105,7 +107,7 @@ public final class WriteOptions {
 	 */
 	public WriteOptions defaultWhenNull(final String... properties) {
 		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, union(defaultWhenNull, properties),
-				preserveGeneratedValues, matchKey, identityInsertInitiallyOff);
+				preserveGeneratedValues, matchKey, identityInsertInitiallyOff, updateColumns);
 	}
 
 	/**
@@ -116,7 +118,7 @@ public final class WriteOptions {
 	 */
 	public WriteOptions preserveGeneratedValues() {
 		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, defaultWhenNull, true, matchKey,
-				identityInsertInitiallyOff);
+				identityInsertInitiallyOff, updateColumns);
 	}
 
 	/**
@@ -133,7 +135,7 @@ public final class WriteOptions {
 			throw new IllegalArgumentException("matchKey names a property twice: " + Arrays.toString(properties));
 		}
 		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, defaultWhenNull, preserveGeneratedValues,
-				Arrays.asList(properties), identityInsertInitiallyOff);
+				Arrays.asList(properties), identityInsertInitiallyOff, updateColumns);
 	}
 
 	/**
@@ -145,7 +147,28 @@ public final class WriteOptions {
 	 */
 	public WriteOptions identityInsertInitiallyOff() {
 		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, defaultWhenNull, preserveGeneratedValues,
-				matchKey, true);
+				matchKey, true, updateColumns);
+	}
+
+	/**
+	 * Limits the matched branch of merge/batchMerge to these mapped properties.
+	 * Inserts still supply every mapped insertable property. Keys and generated
+	 * properties cannot be selected. An empty selection is rejected.
+	 */
+	public WriteOptions updateColumns(final String... properties) {
+		Objects.requireNonNull(properties, "properties");
+		if (properties.length == 0 || new HashSet<>(Arrays.asList(properties)).size() != properties.length) {
+			throw new IllegalArgumentException("updateColumns requires distinct properties");
+		}
+		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, defaultWhenNull, preserveGeneratedValues,
+				matchKey, identityInsertInitiallyOff, Set.copyOf(Arrays.asList(properties)));
+	}
+
+	/**
+	 * Merge update properties; empty means every mapped non-key writable property.
+	 */
+	public Set<String> getUpdateColumns() {
+		return updateColumns;
 	}
 
 	public int getBatchSize() {

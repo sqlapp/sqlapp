@@ -458,8 +458,11 @@ set-based updates/deletes.
 
 Client update(entity) is an explicit full-state write of its selected mapped
 columns, including nulls, not a patch inferred from non-null values. Reject known
-partial projections or incomplete persistence mappings unless explicit update
-columns cover only available values. Provide updateColumns(entity, propertyNames)
+partial projections missing mapped write columns unless explicit update columns
+cover only available values. Unmapped table columns are outside the entity state:
+never update them, and omit them from inserts, including tree inserts. Let the
+database validate required insert values, defaults and triggers rather than
+rejecting writes from incomplete default metadata. Provide updateColumns(entity, propertyNames)
 for partial changes, validating names through the binding and rejecting keys,
 unknown properties and an empty selection before SQL. Query DTOs do not become
 writable entities implicitly. An arbitrary detached POJO populated by copying a
@@ -469,6 +472,8 @@ complete state when invoking update(entity); document this full-state obligation
 at that entry point rather than claiming automatic protection for unknown objects.
 
 UPSERT is exposed as merge and batchMerge for single-object and batch operations.
+`WriteOptions.updateColumns(...)` restricts only the matched update branch; insert
+values remain independent. The default updates mapped non-key writable columns.
 Merge reuses the selected dialect factory and reports the
 match key and strategy. Unsupported versions fail; no silent SELECT-then-INSERT
 emulation or weaker concurrency guarantee. An explicitly configured non-primary
@@ -973,6 +978,20 @@ batches. Reuse the existing Row-based order-processing example as semantic evide
 typed mapping, selection registration, operation marks and sealing bridges are new
 adapter work. Add minimal core hooks only where existing boundaries cannot expose
 the needed snapshots/notifications; do not duplicate the tree executor.
+
+## Statement timeout propagation
+
+`Builder.queryTimeout(...)` sets a per-statement client limit. A connection lease
+can expose `remainingTimeoutSeconds()` for an external transaction; Spring resolves
+the current holder's remaining time. Use the shortest positive client, explicit
+statement and remaining transaction limit. Re-evaluate before statement creation
+and immediately before every execution, including each batch; reject expired
+transactions before creating/executing more SQL. Apply the policy at the JDBC
+connection boundary so entity, tree, call, bulk and import executors share it.
+Timed bulk/staging loads use JDBC batches and report that route change instead of
+bypassing the limit through a native transfer API. This does not bound connection
+acquisition, JDBC metadata, commit/rollback, application callbacks or the entire
+stream/file. Driver cancellation remains driver-dependent.
 
 ## Compatibility and decisions still to finalize
 

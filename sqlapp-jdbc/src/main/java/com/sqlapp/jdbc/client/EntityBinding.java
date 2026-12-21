@@ -51,12 +51,10 @@ final class EntityBinding {
 	private final Map<String, PropertyBinding> byColumn;
 	private final List<PropertyBinding> keys;
 	private final PropertyBinding version;
-	private final List<String> unmappedWritableColumns;
 	private final List<DeclaredChildren> declaredChildren;
 
 	private EntityBinding(final Class<?> type, final Table table, final List<PropertyBinding> properties,
-			final List<PropertyBinding> keys, final List<String> unmappedWritableColumns,
-			final List<DeclaredChildren> declaredChildren) {
+			final List<PropertyBinding> keys, final List<DeclaredChildren> declaredChildren) {
 		this.declaredChildren = List.copyOf(declaredChildren);
 		this.type = type;
 		this.table = table;
@@ -72,7 +70,6 @@ final class EntityBinding {
 		this.byColumn = Collections.unmodifiableMap(c);
 		this.keys = List.copyOf(keys);
 		this.version = properties.stream().filter(PropertyBinding::version).findFirst().orElse(null);
-		this.unmappedWritableColumns = List.copyOf(unmappedWritableColumns);
 	}
 
 	Class<?> type() {
@@ -107,11 +104,6 @@ final class EntityBinding {
 	/** The version property for optimistic locking, or null. */
 	PropertyBinding version() {
 		return version;
-	}
-
-	/** Writable table columns that no property maps. */
-	List<String> unmappedWritableColumns() {
-		return unmappedWritableColumns;
 	}
 
 	/** Child relationships declared on this type, in declaration order. */
@@ -419,12 +411,9 @@ final class EntityBinding {
 			throw new MappingException("Mapping of " + type.getName() + " covers only part of the primary key "
 					+ pkColumns + " of " + table.getName() + "; map every key column");
 		}
-		final List<String> unmapped = table.getColumns().stream()
-				.filter(c -> c.getFormula() == null && !c.isIdentity() && !usedColumns.contains(c.getName()))
-				.map(Column::getName).toList();
 		mapping.childTypes().forEach((childType, foreignKey) -> declaredChildren
 				.add(new DeclaredChildren(null, childType, foreignKey, null)));
-		return new EntityBinding(type, table, properties, keys, unmapped, declaredChildren);
+		return new EntityBinding(type, table, properties, keys, declaredChildren);
 	}
 
 	private static void checkVersion(final Class<?> type, final Table table, final EntityMapping<?> mapping,
