@@ -18,7 +18,7 @@ configurations {
 }
 dependencies {
  // Consumers continue to supply their driver; this is only for authorized live tests.
- integrationTestRuntimeOnly 'com.databricks:databricks-jdbc:3.3.3'
+ integrationTestRuntimeOnly 'com.databricks:databricks-jdbc:3.5.0'
 }
 tasks.register('integrationTest', Test) {
  group = 'verification'
