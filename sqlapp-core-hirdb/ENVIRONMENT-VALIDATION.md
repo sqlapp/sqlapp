@@ -30,7 +30,7 @@ satisfied while execution is still unverified.
 
 Routine metadata now preserves language, class, external name, parameter style,
 JAR name and dynamic-result count where reported. Type-member metadata retains
-external language/name/style in hirdb.EXTERNAL_METHOD.<ordinal>.*. Full executable
+external language/name/style in `hirdb.EXTERNAL_METHOD.<ordinal>.*`. Full executable
 CREATE source remains authoritative; these supplemental fields do not synthesize
 or rewrite an external signature. Routine reads stay one query per requested set;
 member type reads use the existing two batched queries. These catalog fields are
@@ -149,7 +149,7 @@ results. A skipped test or a CREATE-only result is not execution verification.
    Read with the dialect, compare execution metadata, drop/recreate from definition
    and repeat invocation. Verify denied execution with a dedicated limited user.
 6. Drop every dedicated dependent routine/type first. Remove only this archive with
-   pdjarsync -D -u <TEST_OWNER> -f <dedicated-JAR-file>; list and verify absence.
+   `pdjarsync -D -u <TEST_OWNER> -f <dedicated-JAR-file>`; list and verify absence.
    Do not use -R to overwrite an unrelated archive.
 
 ### C
