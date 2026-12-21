@@ -50,15 +50,18 @@ In Boot, `sqlapp.jdbc.entities` without `sqlapp.jdbc.schema-locations` now acces
 the database during startup, after Boot's database initializers. Supplying Schema
 XML retains offline construction. No DDL is run by the client.
 
-## Parquet libraries in sqlapp-parquet
+## Parquet included in core {#parquet-libraries-in-sqlapp-parquet}
 
-`sqlapp-core` and `sqlapp-jdbc` no longer bring Parquet, Hadoop and their
-dependencies such as Netty, ZooKeeper and Guava. Add
-`com.sqlapp:sqlapp-parquet` to read or write Parquet with them. `sqlapp-command`
-and the Gradle plugin include it. Java APIs are unchanged. `sqlapp-parquet` has the
-two Hadoop JARs that Parquet refers to, without the dependencies of Hadoop. An
-application that used one of the removed libraries through sqlapp must declare it
-itself. Parquet files compressed with SNAPPY, GZIP, ZSTD or LZ4_RAW can now be read.
+Parquet is now included in `sqlapp-core` using Hardwood 1.1.0.CR2 and the Snappy,
+ZSTD and LZ4 codecs. The `sqlapp-parquet` artifact is retired; remove it from
+dependency declarations. Apache Parquet Java, Hadoop and Aircompressor are no
+longer used, including in tests. Applications that borrowed these libraries from
+sqlapp must declare them themselves.
+
+The obsolete `ParquetTableIO.requireAvailable()` method is removed. Other Java
+entry points, flat files, Schema XML and configuration remain unchanged.
+Hardwood's writer API is experimental. SNAPPY, GZIP, ZSTD, LZ4_RAW and legacy LZ4
+compressed files can be read; errors name missing optional codec dependencies.
 
 ## sqlapp-jdbc failure messages and SQL log
 

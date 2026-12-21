@@ -356,12 +356,17 @@ class SqlappJdbcSpringTest {
 		assertInstanceOf(org.springframework.dao.DataAccessException.class, e);
 	}
 
-	/** This module has no sqlapp-parquet on its test class path. */
 	@Test
-	void aParquetImportNamesTheOptionalArtifact() {
-		final var file = jdbc.importFile(java.nio.file.Path.of("missing.parquet")).into(Item.class);
-		final ImportException e = assertThrows(ImportException.class, file::insert);
-		assertSame(ImportException.Reason.UNSUPPORTED, e.getReason());
-		assertTrue(e.getMessage().contains("com.sqlapp:sqlapp-parquet"), e.getMessage());
+	void importsParquetWithCoreDependencies(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory)
+			throws Exception {
+		final Table source = item();
+		source.getRows().add(row -> {
+			row.put("id", 42);
+			row.put("name", "hardwood");
+		});
+		final var path = directory.resolve("items.parquet");
+		com.sqlapp.data.schemas.rowiterator.ParquetTableIO.write(path, source);
+		transaction.executeWithoutResult(status -> jdbc.importFile(path).into(Item.class).insert());
+		assertEquals(List.of("hardwood"), names());
 	}
 }

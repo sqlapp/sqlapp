@@ -44,15 +44,15 @@ class ParquetCommandsTest {
 	}
 
 	@Test
-	void namesAnUnsupportedCompression() throws Exception {
+	void namesTheMissingBrotliLibrary() throws Exception {
 		final Table table = new Table("ITEMS");
 		table.setRowIteratorHandler(FileRowIteratorFactory.create(duckDbFile("brotli")));
 		Throwable e = assertThrows(RuntimeException.class, () -> table.getRows().forEach(row -> {
 		}));
-		while (e.getCause() != null && !String.valueOf(e.getMessage()).contains("BROTLI is not supported")) {
+		while (e.getCause() != null && !String.valueOf(e.getMessage()).contains("brotli4j")) {
 			e = e.getCause();
 		}
-		assertTrue(String.valueOf(e.getMessage()).contains("BROTLI is not supported"), e.toString());
+		assertTrue(String.valueOf(e.getMessage()).contains("brotli4j"), e.toString());
 	}
 
 	private Path duckDbFile(final String codec) throws Exception {
@@ -64,6 +64,37 @@ class ParquetCommandsTest {
 					+ "' (FORMAT parquet, COMPRESSION " + codec + ")");
 		}
 		return file;
+	}
+
+	@Test
+	void duckDbReadsHardwoodOutput() throws Exception {
+		final Table source = new Table("items");
+		source.getColumns().add(new Column("ID").setDataType(DataType.INT));
+		source.getColumns().add(new Column("TEXT").setDataType(DataType.VARCHAR));
+		source.getColumns().add(new Column("AMOUNT").setDataType(DataType.DECIMAL).setLength(20).setScale(4));
+		source.getRows().add(row -> {
+			row.put("ID", 42);
+			row.put("TEXT", "日本語😀");
+			row.put("AMOUNT", new java.math.BigDecimal("-1234567890123456.1234"));
+		});
+		source.getRows().add(source.newRow());
+		final Path path = directory.resolve("hardwood.parquet");
+		ParquetTableIO.write(path, source);
+		try (var connection = DriverManager.getConnection("jdbc:duckdb:");
+				var statement = connection.prepareStatement("SELECT * FROM read_parquet(?) ORDER BY ID NULLS LAST")) {
+			statement.setString(1, path.toString());
+			try (var rows = statement.executeQuery()) {
+				assertTrue(rows.next());
+				assertEquals(42, rows.getInt("ID"));
+				assertEquals("日本語😀", rows.getString("TEXT"));
+				assertEquals(new java.math.BigDecimal("-1234567890123456.1234"), rows.getBigDecimal("AMOUNT"));
+				assertTrue(rows.next());
+				assertNull(rows.getObject("ID"));
+				assertNull(rows.getString("TEXT"));
+				assertNull(rows.getBigDecimal("AMOUNT"));
+				assertFalse(rows.next());
+			}
+		}
 	}
 
 	@Test

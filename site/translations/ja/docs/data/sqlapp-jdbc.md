@@ -1129,7 +1129,7 @@ YAMLの1文書はさらに64 Miコードポイントまでとし、それを超�
 jdbc.importFile(Path.of("products.parquet")).into(Product.class).merge();
 ```
 
-任意のアーティファクト `sqlapp-parquet` を追加してください。ない場合、Importはファイルを読む前に失敗します。
+Parquetはcoreに含まれるため、追加のアーティファクトは不要です。
 `ImportFormat.PARQUET`で明示する場合も同じ読み取り部を使います。共有のフラットな
 Parquet Schemaリーダーを利用し、論理型変換を重複実装しません。空ファイルを含め、
 フィールド名をヘッダーとして使います。列マッピング・無視指定はImport共通です。

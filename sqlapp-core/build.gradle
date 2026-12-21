@@ -7,22 +7,11 @@ apply from: rootProject.file('gradle/interval-test-tasks.gradle')
 
 dependencies {
 	implementation(platform("tools.jackson:jackson-bom:3.3.1"))
-	// Parquet and Hadoop are optional: applications add sqlapp-parquet, which has the
-	// runtime dependencies and their security versions. Keep these versions equal to it.
-	compileOnly 'org.apache.parquet:parquet-hadoop:1.17.0'
-	compileOnly('org.apache.hadoop:hadoop-common:3.4.3') {
-		// Only the Configuration type of one Parquet signature.
-		transitive = false
-	}
-	// Page decompression.
-	compileOnly 'org.xerial.snappy:snappy-java:1.1.10.12'
-	compileOnly 'com.github.luben:zstd-jni:1.5.7-3'
-	compileOnly 'io.airlift:aircompressor:2.0.3'
-	testImplementation 'org.apache.parquet:parquet-hadoop:1.17.0'
-	testCompileOnly('org.apache.hadoop:hadoop-common:3.4.3') {
-		transitive = false
-	}
-	testRuntimeOnly project(':sqlapp-parquet')
+	// Parquet support, including codecs, is part of core.
+	implementation 'dev.hardwood:hardwood-core:1.1.0.CR2'
+	implementation 'org.xerial.snappy:snappy-java:1.1.10.12'
+	implementation 'com.github.luben:zstd-jni:1.5.7-3'
+	implementation 'at.yawk.lz4:lz4-java:1.15.0'
 
 	//MVEL
 	api 'org.mvel:mvel2:2.6.0.Final'

@@ -13,9 +13,9 @@ import java.util.Iterator;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
-import org.apache.parquet.example.data.Group;
-import org.apache.parquet.hadoop.ParquetReader;
-import org.apache.parquet.schema.MessageType;
+import dev.hardwood.reader.ParquetFileReader;
+import dev.hardwood.reader.RowReader;
+import dev.hardwood.schema.FileSchema;
 
 import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.schemas.Column;
@@ -33,34 +33,33 @@ public final class ParquetRowIteratorHandler extends AbstractRowIteratorHandler 
 
 	public ParquetRowIteratorHandler(final File file, final RowValueConverter converter) {
 		super(converter);
-		ParquetTableIO.requireAvailable();
 		this.file = Objects.requireNonNull(file, "file");
 	}
 
 	@Override
 	public Iterator<Row> iterator(final RowCollection rows) {
-		return new AbstractRowIterator<Group>(rows, 0, getRowValueConverter()) {
-			private ParquetReader<Group> reader;
-			private MessageType schema;
+		return new AbstractRowIterator<RowReader>(rows, 0, getRowValueConverter()) {
+			private ParquetFileReader reader;
+			private FileSchema schema;
 			private Column[] columns;
-			private Group next;
-			private boolean loaded;
+			private RowReader rowReader;
 			private long rowNumber;
 
 			@Override
 			protected void preInitialize() throws Exception {
-				schema = ParquetFiles.readSchema(file.toPath());
 				reader = ParquetFiles.reader(file.toPath());
+				schema = reader.getFileSchema();
+				rowReader = reader.rowReader();
 			}
 
 			@Override
 			protected void initializeColumn() {
 				boolean infer = table.getColumns().isEmpty();
-				columns = new Column[schema.getFieldCount()];
+				columns = new Column[schema.getRootNode().children().size()];
 				var assigned = new HashSet<Column>();
 				var fieldNames = new HashSet<String>();
 				for (int i = 0; i < columns.length; i++) {
-					Column source = ParquetFiles.column(schema.getType(i));
+					Column source = ParquetFiles.column(schema.getRootNode().children().get(i));
 					final String identity = table.getColumns().isCaseSensitive() ? source.getName()
 							: source.getName().toLowerCase(java.util.Locale.ROOT);
 					if (!fieldNames.add(identity))
@@ -89,11 +88,7 @@ public final class ParquetRowIteratorHandler extends AbstractRowIteratorHandler 
 
 			@Override
 			protected boolean hasNextInternal() throws Exception {
-				if (!loaded) {
-					next = reader.read();
-					loaded = true;
-				}
-				return next != null;
+				return rowReader.hasNext();
 			}
 
 			@Override
@@ -105,19 +100,19 @@ public final class ParquetRowIteratorHandler extends AbstractRowIteratorHandler 
 			}
 
 			@Override
-			protected Group read() throws Exception {
+			protected RowReader read() throws Exception {
 				if (!hasNextInternal())
 					throw new NoSuchElementException();
-				loaded = false;
-				return next;
+				rowReader.next();
+				return rowReader;
 			}
 
 			@Override
-			protected void set(final Group group, final Row row) {
+			protected void set(final RowReader group, final Row row) {
 				row.setDataSourceInfo(file.getAbsolutePath());
 				row.setDataSourceRowNumber(++rowNumber);
 				for (int i = 0; i < columns.length; i++) {
-					Object value = ParquetFiles.value(group, i);
+					Object value = ParquetFiles.value(group, i, schema);
 					if (value instanceof LocalTime time && time.getNano() != 0)
 						throw ParquetFiles.unsupported(columns[i],
 								"fractional TIME cannot be preserved by the Schema TIME model");

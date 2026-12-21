@@ -23,7 +23,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.sqlapp.data.schemas.rowiterator.ParquetTableIO;
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.Table;
 
@@ -59,13 +58,6 @@ final class ImportRunner {
 		}
 		if (format == ImportFormat.PARQUET && settings.isCharsetConfigured()) {
 			throw new IllegalArgumentException("charset applies to text formats, not Parquet");
-		}
-		if (format == ImportFormat.PARQUET) {
-			try {
-				ParquetTableIO.requireAvailable();
-			} catch (final IllegalStateException e) {
-				throw new ImportException(e.getMessage(), ImportException.Reason.UNSUPPORTED, null, e);
-			}
 		}
 		final EntityBinding binding = client.binding(settings.type());
 		if (settings.stagingTable() != null && settings.staging() == StagingMode.NONE) {

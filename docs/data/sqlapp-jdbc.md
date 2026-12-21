@@ -1266,8 +1266,8 @@ validation and loading. Duplicate-key tracking still grows with distinct keys.
 jdbc.importFile(Path.of("products.parquet")).into(Product.class).merge();
 ```
 
-Add the optional `sqlapp-parquet` artifact; without it the import fails before it
-reads the file. `ImportFormat.PARQUET` selects the same reader explicitly. This adapts the shared
+Parquet support is included in core; no additional artifact is needed.
+`ImportFormat.PARQUET` selects the same reader explicitly. This adapts the shared
 flat Parquet Schema reader rather than duplicating its logical-type conversion.
 Field names provide the header, including for empty files. Mapping and ignored
 columns use the common Import settings. `charset(...)` is refused for Parquet;

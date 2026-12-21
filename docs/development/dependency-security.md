@@ -57,26 +57,25 @@ YARN or a ZooKeeper server through sqlapp is outside the tested local Parquet
 path. Native library and vendor integration behavior is not established by
 an offline test or a package vulnerability scan.
 
-## Optional Parquet libraries
+## Parquet libraries in core
 
-Parquet is declared in `sqlapp-parquet`, not in `sqlapp-core`. The resolved
-`sqlapp-core` and `sqlapp-jdbc` runtime graphs went from 158 to 36 Maven components.
+`sqlapp-core` now includes Hardwood 1.1.0.CR2, Snappy Java 1.1.10.12,
+zstd-jni 1.5.7-3 and at.yawk.lz4:lz4-java 1.15.0 as implementation dependencies.
+The former `sqlapp-parquet` artifact is retired. Apache Parquet Java, Hadoop and
+legacy Aircompressor are removed from production and test dependencies.
+The custom page decompressor is removed; Hardwood manages codec loading and
+reports missing optional codec libraries explicitly. Its writer API remains
+experimental in this release.
 
-`sqlapp-parquet` takes `hadoop-common` and `hadoop-mapreduce-client-core` without
-their dependencies, because Parquet refers only to some of their classes for local
-files. Netty, ZooKeeper, Kerby, Bouncy Castle, Nimbus, Jackson 2, Guava and Commons
-Configuration from the table above are therefore no longer used or pinned.
-Pages are decompressed by `ParquetDecompressors` in `sqlapp-core`: the codec factory
-of Parquet creates a Hadoop `Configuration`, which needs those libraries and
-Woodstox. When Parquet is upgraded, run `ParquetTableIOTest` and
-`ParquetCommandsTest`, which reads files written by DuckDB with each compression.
+Run `ParquetTableIOTest`, `StructuredFileImportTest` and `ParquetCommandsTest`
+when upgrading. Core fixtures use Hardwood directly; command tests use DuckDB for
+independent compressed input and output verification. Local input uses positional
+file-channel reads, since Hardwood's default memory mapping relies on GC for
+release and prevents immediate replacement on Windows.
 
-The former pins also raised old versions requested elsewhere. `sqlapp-elk-svg` now
-pins Guava itself, and `sqlapp-gradle-plugin` pins Jackson 2 for `groovy-yaml`.
-
-`sqlapp-core` compiles against these libraries with `compileOnly`; change the versions
-in both modules together. The counts and commands below describe the state before
-this split.
+Earlier dependency pins and scan counts below are historical results, not a scan
+of the Hardwood graph. Guava in `sqlapp-elk-svg` and Jackson 2 for `groovy-yaml`
+in `sqlapp-gradle-plugin` remain independently owned by those modules.
 
 ## Verification scope
 

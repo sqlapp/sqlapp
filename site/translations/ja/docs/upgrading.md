@@ -39,14 +39,17 @@ DBから補いません。SQL専用クライアントは引き続き構築時に
 Bootでは `sqlapp.jdbc.entities` を指定し `sqlapp.jdbc.schema-locations` を省略すると、BootのDB初期化処理後の
 起動中にDBへアクセスします。Schema XMLを指定すればオフラインで構築できます。クライアント自身はDDLを実行しません。
 
-## Parquetのライブラリをsqlapp-parquetへ分離 {#parquet-libraries-in-sqlapp-parquet}
+## Parquetをcoreに統合 {#parquet-libraries-in-sqlapp-parquet}
 
-`sqlapp-core` と `sqlapp-jdbc` は、Parquet、Hadoopと、Netty・ZooKeeper・Guavaなどの依存ライブラリを
-追加しなくなりました。これらでParquetを読み書きするには `com.sqlapp:sqlapp-parquet` を追加してください。
-`sqlapp-command` とGradleプラグインには含まれています。Java APIは変更しません。`sqlapp-parquet` は、
-Parquetが参照する2つのHadoop JARを含みますが、Hadoopの依存ライブラリは含みません。除外したライブラリを
-sqlapp経由で使っていたアプリケーションは、自身で依存関係を宣言する必要があります。SNAPPY、GZIP、ZSTD、
-LZ4_RAWで圧縮されたParquetファイルを読み込めるようになりました。
+Parquetは `sqlapp-core` に含まれ、Hardwood 1.1.0.CR2とSnappy・ZSTD・LZ4コーデックを使用します。
+`sqlapp-parquet` アーティファクトは廃止したため、依存宣言から削除してください。
+Apache Parquet Java・Hadoop・Aircompressorは、テストを含めて使用しません。
+これらをsqlapp経由で使っていたアプリケーションは、自身で依存関係を宣言してください。
+
+不要になった `ParquetTableIO.requireAvailable()` は削除しました。ほかのJavaエントリポイント、
+フラットファイル、Schema XML、設定は変更しません。Hardwoodの書込APIは実験段階です。
+SNAPPY・GZIP・ZSTD・LZ4_RAW・従来のLZ4で圧縮されたファイルを読めます。
+任意のコーデックがない場合は、追加すべき依存を示すエラーになります。
 
 ## sqlapp-jdbcの失敗メッセージとSQLログ {#sqlapp-jdbc-failure-messages-and-sql-log}
 

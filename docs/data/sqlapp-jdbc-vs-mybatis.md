@@ -513,8 +513,8 @@ ImportResult merged = jdbc.bulkInto(Product.class)
 ExportResult exported = jdbc.exportTable(Product.class).to(Path.of("products-out.csv"));
 ```
 
-- **File import** reads CSV, TSV, XLSX, JSONL, YAML and, with the optional
-  `sqlapp-parquet` artifact, Parquet. The whole file is validated first. If there is
+- **File import** reads CSV, TSV, XLSX, JSONL, YAML and Parquet using the
+  dependencies included in core. The whole file is validated first. If there is
   an error, nothing is written and the errors are listed with their positions. The
   target table is changed in one transaction.
 - **Java bulk input** follows the same route selection, staging and transaction

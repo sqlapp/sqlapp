@@ -374,7 +374,7 @@ ImportResult merged = jdbc.bulkInto(Product.class)
 ExportResult exported = jdbc.exportTable(Product.class).to(Path.of("products-out.csv"));
 ```
 
-- **ファイル取込**は、CSV、TSV、XLSX、JSONL、YAMLと、任意の `sqlapp-parquet` アーティファクトを追加した場合のParquetを読み込みます。最初にファイル全体を検証し、エラーがあれば何も書き込まずに、位置付きのエラー一覧を返します。対象テーブルの変更は1つのトランザクションで行います。
+- **ファイル取込**は、coreに含まれる依存を使い、CSV、TSV、XLSX、JSONL、YAML、Parquetを読み込みます。最初にファイル全体を検証し、エラーがあれば何も書き込まずに、位置付きのエラー一覧を返します。対象テーブルの変更は1つのトランザクションで行います。
 - **Javaからのbulk入力**は、実行経路の選択、ステージング、トランザクションの扱いがファイル取込と同じです。行は読み込みながら検証するため、後の行でエラーになった場合は、書き込みを未然に防ぐのではなく、それまでの書き込みをロールバックします。
 - **CSV Export**は、`NULL`、空文字、バイナリを区別する定められた形式で出力するため、`importFile` で読み戻せます。
 
