@@ -594,6 +594,85 @@ an `OptimisticLockingFailureException`.
 
 ---
 
+## Migrating a MyBatis mapper interface
+
+Teams moving from MyBatis often ask whether `sqlapp-jdbc` provides mapper
+interface proxies with `@SelectProvider`, `@InsertProvider`, `@UpdateProvider`,
+and `@DeleteProvider` (for example, relying on MyBatis's `defaultSqlProviderType`
+to resolve external SQL template files by method name):
+
+```java
+// MyBatis mapper using defaultSqlProviderType (such as TemplateFilePathProvider)
+public interface UserMapper {
+    @SelectProvider
+    Optional<User> findUser(long id);
+
+    @InsertProvider
+    void createUser(User user);
+
+    @UpdateProvider
+    void updateUser(User user);
+
+    @DeleteProvider
+    void deleteUser(User user);
+
+    @SelectProvider
+    List<UserSummary> searchUsers(UserSearchCondition condition);
+}
+```
+
+`sqlapp-jdbc` intentionally omits mapper interface proxies. When migrating such a
+mapper, split it into two parts:
+
+1. **Drop routine CRUD methods and their SQL files:** Once `User` is registered
+   with `SqlappJdbcClient`, `find`, `insert`, `update`, `delete`, and `merge` are
+   generated from the shared Schema model. Four of the five methods above—and
+   their four SQL template files—disappear completely.
+2. **Keep business queries in a plain repository class:** Put only the custom
+   SQL behind a regular `@Repository` class using `jdbc.sqlResource(...)` (or an
+   inline Java text block).
+
+```java
+@Repository
+class UserRepository {
+    private final SqlappJdbcClient jdbc;
+
+    UserRepository(SqlappJdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    Optional<User> findUser(long id) {
+        return jdbc.find(User.class, id);
+    }
+
+    WriteResult<User> createUser(User user) {
+        return jdbc.insert(user);
+    }
+
+    WriteResult<User> updateUser(User user) {
+        return jdbc.update(user);
+    }
+
+    WriteResult<User> deleteUser(User user) {
+        return jdbc.delete(user);
+    }
+
+    SqlQuery<UserSummary> searchUsers(UserSearchCondition condition) {
+        return jdbc.sqlResource("user/search.sql")
+            .param(condition)
+            .query(UserSummary.class);
+    }
+}
+```
+
+If callers do not need a thin wrapper around `find`, `insert`, `update`, and
+`delete`, they can call `SqlappJdbcClient` directly and keep `UserRepository`
+solely for custom queries. Returning `SqlQuery<UserSummary>` also lets callers
+invoke `list()`, `count()`, `stream()`, or `prepare()` from the same SQL file
+without adding extra mapper methods.
+
+---
+
 ## When MyBatis is still the better choice
 
 Being honest about trade-offs helps choose the right tool:

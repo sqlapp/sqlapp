@@ -432,6 +432,72 @@ try {
 
 ---
 
+## MyBatisマッパーインターフェースからの移行 {#migrating-a-mybatis-mapper-interface}
+
+MyBatisから移行するチームでは、`@SelectProvider`、`@InsertProvider`、`@UpdateProvider`、`@DeleteProvider`（たとえばMyBatisの `defaultSqlProviderType` でメソッド名から外部SQLテンプレートファイルを解決する構成）のようなマッパーインターフェースのプロキシが `sqlapp-jdbc` にあるかよく質問されます。
+
+```java
+// MyBatis mapper using defaultSqlProviderType (such as TemplateFilePathProvider)
+public interface UserMapper {
+    @SelectProvider
+    Optional<User> findUser(long id);
+
+    @InsertProvider
+    void createUser(User user);
+
+    @UpdateProvider
+    void updateUser(User user);
+
+    @DeleteProvider
+    void deleteUser(User user);
+
+    @SelectProvider
+    List<UserSummary> searchUsers(UserSearchCondition condition);
+}
+```
+
+`sqlapp-jdbc` は意図的にマッパーインターフェースのプロキシを持ちません。このようなマッパーを移行する場合は、次の2つに分けて置き換えます。
+
+1. **定型CRUDのメソッドとSQLファイルを削減する：** `User` を `SqlappJdbcClient` に登録すれば、`find`、`insert`、`update`、`delete`、`merge` は共有Schemaモデルから生成されます。上記5メソッドのうち4つと、それに対応する4つのSQLテンプレートファイルは不要になります。
+2. **業務固有の検索SQLだけを通常のリポジトリクラスに残す：** 独自のSQLだけを通常の `@Repository` クラスに置き、`jdbc.sqlResource(...)`（またはインラインのJavaテキストブロック）で呼び出します。
+
+```java
+@Repository
+class UserRepository {
+    private final SqlappJdbcClient jdbc;
+
+    UserRepository(SqlappJdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    Optional<User> findUser(long id) {
+        return jdbc.find(User.class, id);
+    }
+
+    WriteResult<User> createUser(User user) {
+        return jdbc.insert(user);
+    }
+
+    WriteResult<User> updateUser(User user) {
+        return jdbc.update(user);
+    }
+
+    WriteResult<User> deleteUser(User user) {
+        return jdbc.delete(user);
+    }
+
+    SqlQuery<UserSummary> searchUsers(UserSearchCondition condition) {
+        return jdbc.sqlResource("user/search.sql")
+            .param(condition)
+            .query(UserSummary.class);
+    }
+}
+```
+
+呼び出し側が `find`、`insert`、`update`、`delete` の薄いラッパーを必要としないなら、`SqlappJdbcClient` を直接呼び出し、`UserRepository` は業務固有の検索専用にできます。また、`SqlQuery<UserSummary>` を返す形にすると、マッパーメソッドを増やさずに同じSQLファイルから `list()`、`count()`、`stream()`、`prepare()` を呼び出せます。
+
+---
+
 ## MyBatisの方が適しているケース {#when-mybatis-is-still-the-better-choice}
 
 トレードオフを明確にしたうえで選択することが重要です。

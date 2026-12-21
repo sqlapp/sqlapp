@@ -164,7 +164,7 @@
   "docs/getting-started/why-sqlapp.md": "bb020689df310be882ab73e7c4c7e90c6d919d6556bd40903a568f79fbe25c92",
   "docs/getting-started/cookbook.md": "cf384250c41166bfaee246a955cf4794cc85a85a6d8c94c2b934e6710567f632",
   "docs/gradle-plugin/java-schema.md": "bad852e178ac7c6e548958deddeb5bd5d658c4cfa05f5fa691c16a06cd7cc94b",
-  "docs/data/sqlapp-jdbc-vs-mybatis.md": "02fdab5d89e779f125c8ac89dc6178740bdbe0853ed23707ccc0bd1901fc9f5d",
+  "docs/data/sqlapp-jdbc-vs-mybatis.md": "1e089b8787c6cf452209d4d4217ba7f3f510d4789ee4b5fc0516449e868eac6f",
   "docs/data/merge-sql.md": "b579281b6892c5abc6e0cd55354146326e85702898519b879f28c41b47b629b1",
   "docs/development/sqlapp-jdbc-enhancements.md": "496310d129a2d8d8bbca544b65befbeef45f5ec950f05e8df9067a2151253371",
   "docs/development/sqlapp-jdbc-bean-declarations.md": "7b13bdc501c03c0f6294a949f272f39d2ffc80fc530d99391950cc3f44874a61",
