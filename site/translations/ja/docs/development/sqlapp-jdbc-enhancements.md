@@ -17,8 +17,8 @@ Stage 2（XLSX）は実装済み、Stage 3（ステージングSQL・差分プ�
 JavaのSchema宣言はすでに`GenerateJavaSchemaCommand`経由でSchema XML生成に
 接続されています。この接続は新規の強化対象ではありません。
 
-1. Stage 1の残検証として、Import全体の時間・メモリと、ローカルファイルを有効にした
-   MySQL直接ロードを検証するか、未検証として明記します。既存のパーサ単体の計測は
+1. 完了（2026-12-20）：Stage 1の残検証として、Import全体の時間・メモリと、ローカルファイルを有効にした
+   MySQL直接ロードを検証するか、未検証として明記します。[ファイル取り込みの測定結果](sqlapp-jdbc-file-import.md#measurements)を参照してください。既存のパーサ単体の計測は
    Import全体の根拠にはなりません。負荷条件、キー数、経路、インデックス、ドライバ・
    サーバーバージョン、トランザクション所有者を記録します。重複キー追跡のメモリは
    異なるキーの数に比例して増えます。
@@ -66,9 +66,9 @@ JDBCバッチ、クライアント所有のコミットを計測します。フ�
 両方で永続化行数、JDBCバッチ経路、コミット結果を確認しました。
 ローカルでの観測値であり、処理速度やメモリ使用量の保証ではありません。
 
-MySQLの`LOAD DATA LOCAL INFILE`は未検証です。外部DBの接続先・認証情報は
-許可されていません。組み込みH2の結果からベンダー固有の直接ロードの動作は保証
-できません。登録SchemaチェックとステージングSQL・差分プレビューは未実装です。Excel XLSXはStage 2として実装済みです。Java Bulk入力とCSV Exportはその後、以下のとおり実装しました。
+その後、使い捨てのDockerコンテナーで実DBを測定しました。サーバーとドライバーでローカルファイルを許可した
+MySQL 8.4の`LOAD DATA LOCAL INFILE`も含みます。[ファイル取り込みの測定結果](sqlapp-jdbc-file-import.md#measurements)を
+参照してください。組み込みH2の結果だけでは、ベンダー固有の直接ロードの動作は保証できません。登録SchemaチェックとステージングSQL・差分プレビューは未実装です。Excel XLSXはStage 2として実装済みです。Java Bulk入力とCSV Exportはその後、以下のとおり実装しました。
 そのベンダー別往復は未検証です。
 
 ## 登録Schemaと実DBのチェック {#registered-schema-versus-live-database}
