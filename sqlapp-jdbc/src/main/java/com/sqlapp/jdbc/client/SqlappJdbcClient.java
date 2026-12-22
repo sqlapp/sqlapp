@@ -648,6 +648,50 @@ public final class SqlappJdbcClient {
 		return new FileImport(this, path);
 	}
 
+	/**
+	 * Imports multiple files in order into the table of a registered type. All
+	 * files are validated together (including duplicate keys across files) and
+	 * applied in one transaction.
+	 *
+	 * <pre>{@code
+	 * jdbc.importFiles(Path.of("products_1.csv"), Path.of("products_2.csv")).into(Product.class).merge();
+	 * }</pre>
+	 *
+	 * Files are read when the import runs, not by this call.
+	 */
+	public FileImport importFiles(final java.nio.file.Path... paths) {
+		Objects.requireNonNull(paths, "paths");
+		return importFiles(List.of(paths));
+	}
+
+	/**
+	 * Imports multiple files in collection iteration order into the table of a
+	 * registered type. All files are validated together (including duplicate keys
+	 * across files) and applied in one transaction.
+	 *
+	 * Files are read when the import runs, not by this call.
+	 */
+	public FileImport importFiles(final Collection<java.nio.file.Path> paths) {
+		return FileImport.ofFiles(this, paths);
+	}
+
+	/**
+	 * Imports all files in a directory (sorted by relative path ascending) into the
+	 * table of a registered type. By default only direct children are read; use
+	 * {@link FileImport#recursive()} and {@link FileImport#glob(String)} to control
+	 * traversal and filtering. All matched files are validated together and applied
+	 * in one transaction.
+	 *
+	 * <pre>{@code
+	 * jdbc.importDirectory(Path.of("products")).glob("*.csv").into(Product.class).merge();
+	 * }</pre>
+	 *
+	 * The directory is scanned when the import runs, not by this call.
+	 */
+	public FileImport importDirectory(final java.nio.file.Path directory) {
+		return FileImport.ofDirectory(this, directory);
+	}
+
 	// ---- object reads ----------------------------------------------------------
 
 	/**

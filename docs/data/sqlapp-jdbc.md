@@ -1268,6 +1268,40 @@ ImportResult result = jdbc.importFile(Path.of("products.csv"))
         .merge();
 ```
 
+### Multiple files and directories
+
+`importFiles(...)` and `importDirectory(...)` load multiple files into the same
+table with the same validation and single-transaction guarantees as `importFile`:
+
+```java
+ImportResult fromList = jdbc.importFiles(
+        Path.of("products_01.csv"), Path.of("products_02.csv"))
+        .into(Product.class)
+        .merge();
+
+ImportResult fromDir = jdbc.importDirectory(Path.of("products"))
+        .glob("*.csv")
+        .recursive()
+        .into(Product.class)
+        .merge();
+```
+
+- `importFiles(Path...)` and `importFiles(Collection<Path>)` read files in the
+  given order.
+- `importDirectory(Path)` reads direct child files by default, sorted ascending
+  by relative path. Use `recursive()` to include subdirectories and `glob(...)`
+  to filter files (patterns without `/` match file names; patterns with `/`
+  match paths relative to the directory). An empty directory or zero matching
+  files fails instead of silently writing nothing.
+- All files in one import must share the same `ImportFormat` (inferred from
+  extensions or set with `format(...)`). Tabular formats (`CSV`, `TSV`, `XLSX`,
+  `PARQUET`) must resolve to the same target column set across files, though
+  column order may differ; `JSONL` and `YAML` allow sparse per-record fields
+  across files.
+- All files are validated together before any write, including duplicate keys
+  across files, and applied in one transaction. `ImportReport.getFiles()` and
+  `ImportResult.getFiles()` list the processed files in order.
+
 ### JSONL and YAML records
 
 The same entry point accepts flat object records. Format is inferred from the

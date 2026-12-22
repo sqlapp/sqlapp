@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.CodingErrorAction;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -57,16 +58,16 @@ final class ObjectFileReader implements ImportReader {
 	private boolean ended;
 	private String fingerprint;
 
-	ObjectFileReader(final FileImport settings) throws IOException {
-		yaml = settings.format() == ImportFormat.YAML;
+	ObjectFileReader(final Path path, final FileImport settings, final ImportFormat format) throws IOException {
+		yaml = format == ImportFormat.YAML;
 		try {
 			digest = MessageDigest.getInstance("SHA-256");
 		} catch (final NoSuchAlgorithmException e) {
 			throw new IllegalStateException(e);
 		}
-		input = new BufferedReader(new InputStreamReader(
-				new DigestInputStream(Files.newInputStream(settings.path()), digest), settings.charset().newDecoder()
-						.onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)));
+		input = new BufferedReader(new InputStreamReader(new DigestInputStream(Files.newInputStream(path), digest),
+				settings.charset().newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+						.onUnmappableCharacter(CodingErrorAction.REPORT)));
 	}
 
 	@Override

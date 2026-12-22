@@ -98,6 +98,10 @@ final class ExcelReader implements ImportReader {
 	private String fingerprint;
 
 	ExcelReader(final FileImport settings) throws IOException {
+		this(settings.resolveFiles().get(0).path(), settings);
+	}
+
+	ExcelReader(final Path path, final FileImport settings) throws IOException {
 		this.settings = settings;
 		try {
 			digest = MessageDigest.getInstance("SHA-256");
@@ -107,7 +111,7 @@ final class ExcelReader implements ImportReader {
 		factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
 		factory.setProperty("javax.xml.stream.isSupportingExternalEntities", false);
 		try {
-			workbook = OPCPackage.open(settings.path().toFile(), PackageAccess.READ);
+			workbook = OPCPackage.open(path.toFile(), PackageAccess.READ);
 			final XSSFReader reader = new XSSFReader(workbook);
 			styles = reader.getStylesTable();
 			try (InputStream input = reader.getWorkbookData()) {

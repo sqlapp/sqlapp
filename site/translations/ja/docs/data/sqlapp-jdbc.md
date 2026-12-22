@@ -1120,6 +1120,36 @@ ImportResult result = jdbc.importFile(Path.of("products.csv"))
         .merge();
 ```
 
+### 複数ファイルとフォルダーの取り込み {#multiple-files-and-directories}
+
+`importFiles(...)` と `importDirectory(...)` は、複数ファイルやフォルダー内のファイルを
+1つの表へまとめて取り込みます。検証と1トランザクション適用の保証は `importFile` と同じです。
+
+```java
+ImportResult fromList = jdbc.importFiles(
+        Path.of("products_01.csv"), Path.of("products_02.csv"))
+        .into(Product.class)
+        .merge();
+
+ImportResult fromDir = jdbc.importDirectory(Path.of("products"))
+        .glob("*.csv")
+        .recursive()
+        .into(Product.class)
+        .merge();
+```
+
+- `importFiles(Path...)` と `importFiles(Collection<Path>)` は、指定された順でファイルを読み取ります。
+- `importDirectory(Path)` は既定で直下の通常ファイルのみを対象とし、相対パスの昇順で読み取ります。
+  サブフォルダーを含める場合は `recursive()`、ファイル名や相対パスで絞り込む場合は `glob(...)`
+  （`/` を含まないパターンはファイル名、`/` を含むパターンはフォルダーからの相対パスに一致）を使います。
+  対象ファイルが0件の場合は黙って成功させずエラーになります。
+- 1回の取り込みに含めるファイルは同じ `ImportFormat`（拡張子から判定、または `format(...)` で指定）である
+  必要があります。表形式（`CSV`・`TSV`・`XLSX`・`PARQUET`）では全ファイルが同じ対象列集合に解決される
+  必要があります（列の並び順は異なっていても構いません）。`JSONL` と `YAML` ではファイル間でレコードごとの
+  項目有無が異なっていても構いません。
+- 全ファイルを書き込み前にまとめて検証し（ファイル間の重複キーを含む）、1つのトランザクションで適用します。
+  処理したファイル一覧は `ImportReport.getFiles()` と `ImportResult.getFiles()` で確認できます。
+
 ### JSONL・YAMLレコード {#jsonl-and-yaml-records}
 
 同じ入口でフラットなオブジェクトを読み取ります。形式は拡張子から判定し、

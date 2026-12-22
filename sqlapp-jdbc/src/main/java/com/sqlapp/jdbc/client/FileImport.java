@@ -19,10 +19,17 @@
 
 package com.sqlapp.jdbc.client;
 
+import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.PathMatcher;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -30,6 +37,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Loads a CSV, TSV, XLSX, JSONL, YAML or Parquet file into the table of a
@@ -66,8 +74,16 @@ public final class FileImport extends InputSettings {
 	/** Default for {@link #stagingCommitRows}. */
 	public static final int DEFAULT_STAGING_COMMIT_ROWS = 10_000;
 
+	/** A resolved input file with its display label for errors and reports. */
+	record ResolvedFile(Path path, String label) {
+	}
+
 	private final SqlappJdbcClient client;
-	private final Path path;
+	private final List<Path> paths;
+	private final boolean singleFile;
+	private final Path directory;
+	private boolean recursive;
+	private String glob;
 	private final Map<String, ColumnRule> rules = new LinkedHashMap<>();
 	private final Map<String, String> headers = new LinkedHashMap<>();
 	private final Set<String> ignored = new LinkedHashSet<>();
@@ -90,7 +106,66 @@ public final class FileImport extends InputSettings {
 
 	FileImport(final SqlappJdbcClient client, final Path path) {
 		this.client = client;
-		this.path = Objects.requireNonNull(path, "path");
+		this.paths = List.of(Objects.requireNonNull(path, "path"));
+		this.singleFile = true;
+		this.directory = null;
+	}
+
+	private FileImport(final SqlappJdbcClient client, final List<Path> paths, final Path directory) {
+		this.client = client;
+		this.paths = paths;
+		this.singleFile = false;
+		this.directory = directory;
+	}
+
+	static FileImport ofFiles(final SqlappJdbcClient client, final Collection<Path> paths) {
+		Objects.requireNonNull(paths, "paths");
+		final List<Path> copy = new ArrayList<>(paths.size());
+		for (final Path p : paths) {
+			copy.add(Objects.requireNonNull(p, "path"));
+		}
+		if (copy.isEmpty()) {
+			throw new IllegalArgumentException("Name at least one file");
+		}
+		return new FileImport(client, List.copyOf(copy), null);
+	}
+
+	static FileImport ofDirectory(final SqlappJdbcClient client, final Path directory) {
+		return new FileImport(client, List.of(), Objects.requireNonNull(directory, "directory"));
+	}
+
+	/**
+	 * Includes files in subdirectories when importing from a directory. By default
+	 * only direct children of the directory are read.
+	 */
+	public FileImport recursive() {
+		return recursive(true);
+	}
+
+	/**
+	 * Whether to include files in subdirectories when importing from a directory.
+	 */
+	public FileImport recursive(final boolean recursive) {
+		if (directory == null) {
+			throw new IllegalArgumentException("recursive applies only to importDirectory(...)");
+		}
+		this.recursive = recursive;
+		return this;
+	}
+
+	/**
+	 * Filters files in a directory with a glob pattern such as {@code "*.csv"} or
+	 * {@code "2026/*.csv"}. Patterns without {@code /} match file names; patterns
+	 * containing {@code /} match paths relative to the directory using {@code /}.
+	 */
+	public FileImport glob(final String pattern) {
+		if (directory == null) {
+			throw new IllegalArgumentException("glob applies only to importDirectory(...)");
+		}
+		requireName(pattern, "pattern");
+		FileSystems.getDefault().getPathMatcher("glob:" + pattern);
+		this.glob = pattern;
+		return this;
 	}
 
 	/** The registered type whose table receives the records. */
@@ -402,8 +477,85 @@ public final class FileImport extends InputSettings {
 		return requireName(header, label).strip().toLowerCase(Locale.ROOT);
 	}
 
-	Path path() {
-		return path;
+	List<ResolvedFile> resolveFiles() {
+		if (directory != null) {
+			return resolveDirectory();
+		}
+		if (singleFile) {
+			final Path p = paths.get(0);
+			if (Files.isDirectory(p)) {
+				throw new ImportException("Path is a directory; use importDirectory(...) instead: " + p,
+						ImportException.Reason.FILE, null, null);
+			}
+			return List.of(new ResolvedFile(p, String.valueOf(p.getFileName())));
+		}
+		final Set<String> seenNames = new HashSet<>();
+		boolean duplicateNames = false;
+		for (final Path p : paths) {
+			if (Files.isDirectory(p)) {
+				throw new ImportException("Path is a directory; use importDirectory(...) instead: " + p,
+						ImportException.Reason.FILE, null, null);
+			}
+			if (!seenNames.add(String.valueOf(p.getFileName()))) {
+				duplicateNames = true;
+			}
+		}
+		final boolean useFullPath = duplicateNames;
+		return paths.stream()
+				.map(p -> new ResolvedFile(p, useFullPath ? p.toString() : String.valueOf(p.getFileName()))).toList();
+	}
+
+	private List<ResolvedFile> resolveDirectory() {
+		if (!Files.exists(directory)) {
+			throw new ImportException("Cannot read " + directory + ": directory does not exist",
+					ImportException.Reason.FILE, null, null);
+		}
+		if (!Files.isDirectory(directory)) {
+			throw new ImportException("Not a directory; use importFile(...) instead: " + directory,
+					ImportException.Reason.FILE, null, null);
+		}
+		final PathMatcher matcher = glob == null ? null : directory.getFileSystem().getPathMatcher("glob:" + glob);
+		final boolean matchRelative = glob != null && glob.indexOf('/') >= 0;
+		final List<ResolvedFile> resolved;
+		try (Stream<Path> stream = Files.walk(directory, recursive ? Integer.MAX_VALUE : 1)) {
+			resolved = stream.filter(Files::isRegularFile).filter(p -> {
+				if (matcher == null) {
+					return true;
+				}
+				final Path target = matchRelative ? directory.relativize(p) : p.getFileName();
+				return matcher.matches(target);
+			}).map(p -> new ResolvedFile(p, relativeLabel(directory, p)))
+					.sorted(Comparator.comparing(ResolvedFile::label)).toList();
+		} catch (final IOException e) {
+			throw new ImportException("Cannot read " + directory + ": " + e, ImportException.Reason.FILE, null, e);
+		}
+		if (resolved.isEmpty()) {
+			throw new ImportException("No files found in " + directory + (glob == null ? "" : " matching " + glob),
+					ImportException.Reason.FILE, null, null);
+		}
+		return resolved;
+	}
+
+	private static String relativeLabel(final Path root, final Path file) {
+		final Path rel = root.relativize(file);
+		final StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < rel.getNameCount(); i++) {
+			if (i > 0) {
+				sb.append('/');
+			}
+			sb.append(rel.getName(i));
+		}
+		return sb.toString();
+	}
+
+	String reportName(final List<ResolvedFile> resolved) {
+		if (resolved.size() == 1) {
+			return resolved.get(0).label();
+		}
+		if (directory != null) {
+			return directory.getFileName() + " (" + resolved.size() + " files)";
+		}
+		return resolved.size() + " files";
 	}
 
 	Charset charset() {
@@ -414,10 +566,25 @@ public final class FileImport extends InputSettings {
 		return charsetConfigured;
 	}
 
-	ImportFormat format() {
+	ImportFormat format(final List<ResolvedFile> resolved) {
 		if (format != null) {
 			return format;
 		}
+		final boolean multiple = resolved.size() > 1 || directory != null;
+		ImportFormat inferred = null;
+		for (final ResolvedFile file : resolved) {
+			final ImportFormat candidate = inferFormat(file.path(), multiple);
+			if (inferred == null) {
+				inferred = candidate;
+			} else if (inferred != candidate) {
+				throw new IllegalArgumentException("All files in one import must have the same format; found "
+						+ inferred + " and " + candidate + "; use format(...) or glob(...)");
+			}
+		}
+		return inferred;
+	}
+
+	private static ImportFormat inferFormat(final Path path, final boolean multiple) {
 		final String name = String.valueOf(path.getFileName()).toLowerCase(Locale.ROOT);
 		if (name.endsWith(".yml"))
 			return ImportFormat.YAML;
@@ -426,7 +593,8 @@ public final class FileImport extends InputSettings {
 				return candidate;
 			}
 		}
-		throw new IllegalArgumentException("Cannot tell the format from the name of " + path + "; use format(...)");
+		throw new IllegalArgumentException("Cannot tell the format from the name of " + path + "; use format(...)"
+				+ (multiple ? " or glob(...)" : ""));
 	}
 
 	Class<?> type() {

@@ -21,7 +21,8 @@ import com.sqlapp.data.schemas.Table;
 import com.sqlapp.jdbc.sql.node.SqlNode;
 
 /**
- * Schema-resolved named records; omitted fields never become NULL parameters.
+ * Schema-resolved named records across one or more files; omitted fields never
+ * become NULL parameters.
  */
 final class ObjectImportRows implements RowInput {
 
@@ -29,12 +30,15 @@ final class ObjectImportRows implements RowInput {
 	}
 
 	private final FileImport settings;
+	private final List<FileImport.ResolvedFile> files;
+	private final List<String> fileLabels;
+	private final String reportFile;
+	private final ImportFormat format;
 	private final ImportOperation operation;
 	private final EntityBinding binding;
 	private final Dialect dialect;
 	private final BulkExecution execution;
 	private final ImportResult.State state;
-	private final String file;
 	/**
 	 * Bound metadata/SQL memory even when every record has a different
 	 * subset/order.
@@ -47,29 +51,33 @@ final class ObjectImportRows implements RowInput {
 			return size() > 64;
 		}
 	};
-	private String fingerprint;
+	private final List<String> fingerprints = new ArrayList<>();
 	private ImportRows.ReadException failure;
 	private boolean completed;
 
-	ObjectImportRows(final FileImport settings, final ImportOperation operation, final EntityBinding binding,
+	ObjectImportRows(final FileImport settings, final List<FileImport.ResolvedFile> files, final String reportFile,
+			final ImportFormat format, final ImportOperation operation, final EntityBinding binding,
 			final Dialect dialect, final BulkExecution execution, final ImportResult.State state) {
 		this.settings = settings;
+		this.files = List.copyOf(files);
+		this.fileLabels = files.stream().map(FileImport.ResolvedFile::label).toList();
+		this.reportFile = reportFile;
+		this.format = format;
 		this.operation = operation;
 		this.binding = binding;
 		this.dialect = dialect;
 		this.execution = execution;
 		this.state = state;
-		this.file = String.valueOf(settings.path().getFileName());
 	}
 
-	private Plan plan(final ImportReader.Line line, final List<ImportError> errors) {
+	private Plan plan(final ImportReader.Line line, final String fileLabel, final List<ImportError> errors) {
 		final List<String> names = line.names();
 		final Plan known = plans.get(names);
 		if (known != null)
 			return known;
 		final ImportColumns columns = new ImportColumns(binding, settings, operation);
 		final var header = new ImportReader.Line(line.number(), new ArrayList<>(names));
-		final List<ImportError> issues = columns.objectHeader(header, file, dialect);
+		final List<ImportError> issues = columns.objectHeader(header, fileLabel, dialect);
 		if (!issues.isEmpty()) {
 			errors.addAll(issues);
 			return null;
@@ -84,38 +92,51 @@ final class ObjectImportRows implements RowInput {
 
 	ImportReport validate() {
 		final List<ImportError> errors = new ArrayList<>();
-		final Map<Object, Long> keys = new HashMap<>();
+		final Map<Object, InputValidator.KeyLocation> keys = new HashMap<>();
 		final Set<String> written = new LinkedHashSet<>();
 		final Set<String> insertOnly = new LinkedHashSet<>();
 		final Set<String> seenHeaders = new HashSet<>();
+		fingerprints.clear();
 		long count = 0;
-		boolean complete = false;
-		try (var reader = new ObjectFileReader(settings)) {
-			while (errors.size() < settings.maxErrors()) {
-				final ImportReader.Line line = reader.read();
-				if (line == null) {
-					fingerprint = reader.fingerprint();
-					complete = true;
+		boolean complete = true;
+		for (final FileImport.ResolvedFile resolved : files) {
+			final String label = resolved.label();
+			try (var reader = new ObjectFileReader(resolved.path(), settings, format)) {
+				boolean eof = false;
+				while (errors.size() < settings.maxErrors()) {
+					final ImportReader.Line line = reader.read();
+					if (line == null) {
+						fingerprints.add(reader.fingerprint());
+						eof = true;
+						break;
+					}
+					count++;
+					line.names().forEach(name -> seenHeaders.add(name.strip().toLowerCase(Locale.ROOT)));
+					final Plan plan = plan(line, label, errors);
+					if (plan == null)
+						continue;
+					written.addAll(plan.columns().written());
+					insertOnly.addAll(plan.columns().insertOnly());
+					new InputValidator(plan.columns(), label, false, null, keys).check(line, plan.table().newRow(),
+							errors);
+				}
+				if (!eof) {
+					complete = false;
 					break;
 				}
-				count++;
-				line.names().forEach(name -> seenHeaders.add(name.strip().toLowerCase(Locale.ROOT)));
-				final Plan plan = plan(line, errors);
-				if (plan == null)
-					continue;
-				written.addAll(plan.columns().written());
-				insertOnly.addAll(plan.columns().insertOnly());
-				new InputValidator(plan.columns(), file, false, null, keys).check(line, plan.table().newRow(), errors);
+			} catch (final ImportReader.MalformedException e) {
+				errors.add(
+						new ImportError(label, e.line(), null, null, ImportError.Code.MALFORMED, e.getMessage(), null));
+				complete = false;
+				break;
+			} catch (final IOException e) {
+				throw new ImportException("Cannot read " + resolved.path(), ImportException.Reason.FILE, null, e);
 			}
-		} catch (final ImportReader.MalformedException e) {
-			errors.add(new ImportError(file, e.line(), null, null, ImportError.Code.MALFORMED, e.getMessage(), null));
-		} catch (final IOException e) {
-			throw new ImportException("Cannot read " + settings.path(), ImportException.Reason.FILE, null, e);
 		}
 		if (complete) {
 			for (final String header : settings.headers().keySet()) {
 				if (!seenHeaders.contains(header))
-					errors.add(new ImportError(file, 1, header, null, ImportError.Code.MISSING_COLUMN,
+					errors.add(new ImportError(reportFile, 1, header, null, ImportError.Code.MISSING_COLUMN,
 							"mapColumn names a field absent from every record", null));
 			}
 		}
@@ -125,8 +146,8 @@ final class ObjectImportRows implements RowInput {
 		state.missingColumns = binding.table().getColumns().stream()
 				.filter(c -> !c.isHidden() && c.getFormula() == null && !written.contains(c.getName()))
 				.map(Column::getName).toList();
-		return new ImportReport(file, operation, errors.subList(0, Math.min(errors.size(), settings.maxErrors())),
-				count, complete);
+		return new ImportReport(reportFile, fileLabels, operation,
+				errors.subList(0, Math.min(errors.size(), settings.maxErrors())), count, complete);
 	}
 
 	private List<String> inSchemaOrder(final Set<String> names) {
@@ -145,39 +166,46 @@ final class ObjectImportRows implements RowInput {
 
 	@Override
 	public Long executeBatches(final Connection connection) throws SQLException {
-		try (var reader = new ObjectFileReader(settings); var batch = new ImportBatch(dialect)) {
-			ImportReader.Line line;
-			while ((line = reader.read()) != null) {
-				final List<ImportError> errors = new ArrayList<>();
-				final Plan plan;
-				try {
-					plan = plan(line, errors);
-				} catch (final ImportException e) {
-					throw changed(e);
+		String currentFile = reportFile;
+		try (var batch = new ImportBatch(dialect)) {
+			for (int i = 0; i < files.size(); i++) {
+				final FileImport.ResolvedFile resolved = files.get(i);
+				currentFile = resolved.label();
+				try (var reader = new ObjectFileReader(resolved.path(), settings, format)) {
+					ImportReader.Line line;
+					while ((line = reader.read()) != null) {
+						final List<ImportError> errors = new ArrayList<>();
+						final Plan plan;
+						try {
+							plan = plan(line, currentFile, errors);
+						} catch (final ImportException e) {
+							throw changed(currentFile, e);
+						}
+						if (plan == null)
+							throw changed(currentFile, null);
+						final Row row = plan.table().newRow();
+						new InputValidator(plan.columns(), currentFile, false, null, null).check(line, row, errors);
+						if (!errors.isEmpty())
+							throw changed(currentFile, null);
+						if (plan.node() != null)
+							batch.add(connection, plan.node().eval(row));
+					}
+					if (!reader.fingerprint().equals(fingerprints.get(i)))
+						throw changed(currentFile, null);
 				}
-				if (plan == null)
-					throw changed(null);
-				final Row row = plan.table().newRow();
-				new InputValidator(plan.columns(), file, false, null, null).check(line, row, errors);
-				if (!errors.isEmpty())
-					throw changed(null);
-				if (plan.node() != null)
-					batch.add(connection, plan.node().eval(row));
 			}
-			if (!reader.fingerprint().equals(fingerprint))
-				throw changed(null);
 			final Long affected = batch.finish();
 			completed = true;
 			return affected;
 		} catch (final ImportReader.MalformedException e) {
-			throw changed(e);
+			throw changed(currentFile, e);
 		} catch (final IOException e) {
-			failure = new ImportRows.ReadException("Cannot read " + file, false, e);
+			failure = new ImportRows.ReadException("Cannot read " + currentFile, false, e);
 			throw failure;
 		}
 	}
 
-	private ImportRows.ReadException changed(final Exception cause) {
+	private ImportRows.ReadException changed(final String file, final Exception cause) {
 		failure = new ImportRows.ReadException(file + " changed between validation and loading; import it again", true,
 				cause);
 		return failure;
@@ -198,6 +226,6 @@ final class ObjectImportRows implements RowInput {
 		if (failure != null)
 			throw failure;
 		if (!completed)
-			throw changed(null);
+			throw changed(reportFile, null);
 	}
 }

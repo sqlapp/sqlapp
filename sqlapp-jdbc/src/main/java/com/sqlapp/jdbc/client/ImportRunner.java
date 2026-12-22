@@ -20,8 +20,13 @@
 package com.sqlapp.jdbc.client;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.Table;
@@ -29,18 +34,33 @@ import com.sqlapp.data.schemas.Table;
 /** One validation or execution of a {@link FileImport}. */
 final class ImportRunner {
 
+	private static final class FilePlan {
+		final FileImport.ResolvedFile file;
+		final ImportReader.Line header;
+		final ImportColumns columns;
+		String fingerprint;
+
+		FilePlan(final FileImport.ResolvedFile file, final ImportReader.Line header, final ImportColumns columns) {
+			this.file = file;
+			this.header = header;
+			this.columns = columns;
+		}
+	}
+
 	private final SqlappJdbcClient client;
 	private final FileImport settings;
 	private final ImportOperation operation;
+	private final List<FileImport.ResolvedFile> files;
+	private final List<String> fileLabels;
+	private final String reportFile;
 	private final ImportFormat format;
-	private final String file;
-	private final ImportColumns columns;
+	private final EntityBinding binding;
+	private ImportColumns columns;
 	private final ImportResult.State state = new ImportResult.State();
 	private Dialect dialect;
 	private BulkExecution execution;
-	private ImportReader.Line header;
+	private final List<FilePlan> filePlans = new ArrayList<>();
 	private List<ImportError> headerErrors;
-	private String fingerprint;
 	private ObjectImportRows objectRows;
 
 	private boolean objectFormat() {
@@ -51,30 +71,33 @@ final class ImportRunner {
 		this.client = client;
 		this.settings = settings;
 		this.operation = operation;
-		this.file = String.valueOf(settings.path().getFileName());
-		this.format = settings.format();
+		this.files = settings.resolveFiles();
+		this.fileLabels = files.stream().map(FileImport.ResolvedFile::label).toList();
+		this.reportFile = settings.reportName(files);
+		this.format = settings.format(files);
 		if (format != ImportFormat.XLSX && settings.hasExcelOptions()) {
 			throw new IllegalArgumentException("sheet, headerRow and rejectFormulas require XLSX");
 		}
 		if (format == ImportFormat.PARQUET && settings.isCharsetConfigured()) {
 			throw new IllegalArgumentException("charset applies to text formats, not Parquet");
 		}
-		final EntityBinding binding = client.binding(settings.type());
+		this.binding = client.binding(settings.type());
 		if (settings.stagingTable() != null && settings.staging() == StagingMode.NONE) {
 			throw new IllegalArgumentException("stagingTable contradicts StagingMode.NONE");
 		}
 		this.columns = new ImportColumns(binding, settings, operation);
 		state.operation = operation;
 		state.table = binding.tableIdentity();
+		state.files = fileLabels;
 		state.matchKey = columns.matchKey();
 	}
 
-	private ImportReader open() throws IOException {
+	private ImportReader open(final Path path) throws IOException {
 		return switch (format) {
-		case CSV, TSV -> new DelimitedReader(settings.path(), settings.charset(), format);
-		case XLSX -> new ExcelReader(settings);
-		case JSONL, YAML -> new ObjectFileReader(settings);
-		case PARQUET -> new ParquetImportReader(settings.path());
+		case CSV, TSV -> new DelimitedReader(path, settings.charset(), format);
+		case XLSX -> new ExcelReader(path, settings);
+		case JSONL, YAML -> new ObjectFileReader(path, settings, format);
+		case PARQUET -> new ParquetImportReader(path);
 		};
 	}
 
@@ -86,7 +109,9 @@ final class ImportRunner {
 		return check();
 	}
 
-	/** Reads the header and selects the route, before any record is read. */
+	/**
+	 * Reads headers of all files and selects the route, before any record is read.
+	 */
 	private void prepare(final boolean forWrite) {
 		client.withConnection("import:" + state.table, forWrite, lease -> {
 			final boolean owns = lease.ownsTransaction();
@@ -97,80 +122,146 @@ final class ImportRunner {
 						ImportException.Reason.TRANSACTION_REQUIRED, null, null);
 			}
 			dialect = client.dialect(lease);
-			if (objectFormat())
+			if (objectFormat()) {
 				headerErrors = List.of();
-			else
-				readHeader();
+			} else {
+				readHeaders();
+			}
 			if (headerErrors.isEmpty()) {
 				execution = new BulkExecution(client, settings, operation, columns, state, dialect);
 				execution.selectRoute(lease.connection(), owns, objectFormat());
-				if (objectFormat())
-					objectRows = new ObjectImportRows(settings, operation, columns.binding(), dialect, execution,
-							state);
+				if (objectFormat()) {
+					objectRows = new ObjectImportRows(settings, files, reportFile, format, operation, binding, dialect,
+							execution, state);
+				}
 			}
 			return null;
 		});
 	}
 
-	private void readHeader() {
-		try (ImportReader reader = open()) {
-			header = reader.read();
-			headerErrors = header == null
-					? List.of(new ImportError(file, 1, null, null, ImportError.Code.MALFORMED,
-							"The file has no column names; supply a header or at least one object record", null))
-					: columns.header(header, file, dialect);
-		} catch (final ImportReader.MalformedException e) {
-			headerErrors = List.of(malformed(e));
-		} catch (final IOException e) {
-			throw unreadable(e);
+	private void readHeaders() {
+		final List<ImportError> errors = new ArrayList<>();
+		filePlans.clear();
+		ImportColumns primary = null;
+		String primaryFile = null;
+		Set<String> primaryWritten = null;
+		for (final FileImport.ResolvedFile resolved : files) {
+			if (errors.size() >= settings.maxErrors()) {
+				break;
+			}
+			final String label = resolved.label();
+			try (ImportReader reader = open(resolved.path())) {
+				final ImportReader.Line header = reader.read();
+				if (header == null) {
+					errors.add(new ImportError(label, 1, null, null, ImportError.Code.MALFORMED,
+							"The file has no column names; supply a header or at least one object record", null));
+					continue;
+				}
+				final ImportColumns fileCols = primary == null ? columns
+						: new ImportColumns(binding, settings, operation);
+				final List<ImportError> fileErrors = fileCols.header(header, label, dialect);
+				if (!fileErrors.isEmpty()) {
+					errors.addAll(fileErrors);
+					continue;
+				}
+				if (primary == null) {
+					primary = fileCols;
+					primaryFile = label;
+					primaryWritten = new HashSet<>(fileCols.written());
+					filePlans.add(new FilePlan(resolved, header, fileCols));
+				} else {
+					final Set<String> currentWritten = new HashSet<>(fileCols.written());
+					if (!currentWritten.equals(primaryWritten)) {
+						for (final String col : primary.written()) {
+							if (!currentWritten.contains(col)) {
+								errors.add(new ImportError(label, header.number(), null, col,
+										ImportError.Code.MISSING_COLUMN,
+										"Column is present in " + primaryFile + " but missing in this file", null));
+							}
+						}
+						for (final String col : fileCols.written()) {
+							if (!primaryWritten.contains(col)) {
+								errors.add(
+										new ImportError(label, header.number(), null, col,
+												ImportError.Code.UNKNOWN_COLUMN, "Column is not present in "
+														+ primaryFile + "; all files must have the same columns",
+												null));
+							}
+						}
+					} else {
+						filePlans.add(new FilePlan(resolved, header, fileCols));
+					}
+				}
+			} catch (final ImportReader.MalformedException e) {
+				errors.add(malformed(label, e));
+			} catch (final IOException e) {
+				throw unreadable(resolved.path(), e);
+			}
 		}
-		state.writtenColumns = List.copyOf(columns.written());
-		state.insertOnlyColumns = List.copyOf(columns.insertOnly());
-		state.missingColumns = List.copyOf(columns.missing());
+		headerErrors = errors;
+		if (primary != null) {
+			columns = primary;
+			state.writtenColumns = List.copyOf(columns.written());
+			state.insertOnlyColumns = List.copyOf(columns.insertOnly());
+			state.missingColumns = List.copyOf(columns.missing());
+		}
 	}
 
-	private ImportException unreadable(final IOException e) {
-		return new ImportException("Cannot read " + settings.path() + ": " + e, ImportException.Reason.FILE, null, e);
+	private ImportException unreadable(final Path path, final IOException e) {
+		return new ImportException("Cannot read " + path + ": " + e, ImportException.Reason.FILE, null, e);
 	}
 
-	private ImportError malformed(final ImportReader.MalformedException e) {
-		return new ImportError(file, e.line(), null, null, ImportError.Code.MALFORMED, e.getMessage(), null);
+	private ImportError malformed(final String label, final ImportReader.MalformedException e) {
+		return new ImportError(label, e.line(), null, null, ImportError.Code.MALFORMED, e.getMessage(), null);
 	}
 
 	private ImportReport check() {
-		if (objectFormat())
+		if (objectFormat()) {
 			return objectRows.validate();
+		}
 		if (!headerErrors.isEmpty()) {
-			return new ImportReport(file, operation, limit(headerErrors), 0, false);
+			return new ImportReport(reportFile, fileLabels, operation, limit(headerErrors), 0, false);
 		}
 		final List<ImportError> errors = new ArrayList<>();
-		final InputValidator validator = new InputValidator(columns, file, format == ImportFormat.PARQUET, null);
-		final Table table = columns.projection();
+		final Map<Object, InputValidator.KeyLocation> keys = new HashMap<>();
 		long rows = 0;
-		try (ImportReader reader = open()) {
-			// The columns were assigned by the header that was read first.
-			if (!header.equals(reader.read())) {
-				throw new ImportException(settings.path() + " changed while it was read; its header is different now",
-						ImportException.Reason.FILE_CHANGED, null, null);
-			}
-			while (errors.size() < settings.maxErrors()) {
-				final ImportReader.Line line = reader.read();
-				if (line == null) {
-					fingerprint = reader.fingerprint();
-					state.readRows = rows;
-					return new ImportReport(file, operation, errors, rows, true);
+		for (final FilePlan plan : filePlans) {
+			final String label = plan.file.label();
+			final InputValidator validator = new InputValidator(plan.columns, label, format == ImportFormat.PARQUET,
+					null, keys);
+			final Table table = plan.columns.projection();
+			try (ImportReader reader = open(plan.file.path())) {
+				// The columns were assigned by the header that was read first.
+				if (!plan.header.equals(reader.read())) {
+					throw new ImportException(
+							plan.file.path() + " changed while it was read; its header is different now",
+							ImportException.Reason.FILE_CHANGED, null, null);
 				}
-				if (!ImportRows.isBlank(line, columns)) {
-					rows++;
-					validator.check(line, table.newRow(), errors);
+				boolean eof = false;
+				while (errors.size() < settings.maxErrors()) {
+					final ImportReader.Line line = reader.read();
+					if (line == null) {
+						plan.fingerprint = reader.fingerprint();
+						eof = true;
+						break;
+					}
+					if (!ImportRows.isBlank(line, plan.columns)) {
+						rows++;
+						validator.check(line, table.newRow(), errors);
+					}
 				}
+				if (!eof) {
+					return new ImportReport(reportFile, fileLabels, operation, limit(errors), rows, false);
+				}
+			} catch (final ImportReader.MalformedException e) {
+				errors.add(malformed(label, e));
+				return new ImportReport(reportFile, fileLabels, operation, limit(errors), rows, false);
+			} catch (final IOException e) {
+				throw unreadable(plan.file.path(), e);
 			}
-		} catch (final ImportReader.MalformedException e) {
-			errors.add(malformed(e));
-		} catch (final IOException e) {
-			throw unreadable(e);
 		}
-		return new ImportReport(file, operation, limit(errors), rows, false);
+		state.readRows = rows;
+		return new ImportReport(reportFile, fileLabels, operation, errors, rows, true);
 	}
 
 	private List<ImportError> limit(final List<ImportError> errors) {
@@ -186,7 +277,13 @@ final class ImportRunner {
 		if (!report.isValid()) {
 			throw client.exceptionTranslator().apply(new ImportValidationException(report));
 		}
-		return execution.run(objectFormat() ? objectRows
-				: new ImportRows(this::open, columns, fingerprint, file, format == ImportFormat.PARQUET));
+		if (objectFormat()) {
+			return execution.run(objectRows);
+		}
+		final List<ImportRows.Part> parts = filePlans.stream()
+				.map(plan -> new ImportRows.Part(() -> open(plan.file.path()), plan.columns, plan.fingerprint,
+						plan.file.label()))
+				.toList();
+		return execution.run(new ImportRows(columns, parts, format == ImportFormat.PARQUET));
 	}
 }

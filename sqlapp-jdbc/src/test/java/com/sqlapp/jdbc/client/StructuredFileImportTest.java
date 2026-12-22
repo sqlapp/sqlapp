@@ -35,7 +35,8 @@ class StructuredFileImportTest {
 	}
 
 	private ObjectFileReader reader(final Path path) throws Exception {
-		return new ObjectFileReader(new FileImport(null, path));
+		final FileImport settings = new FileImport(null, path);
+		return new ObjectFileReader(path, settings, settings.format(settings.resolveFiles()));
 	}
 
 	@Test

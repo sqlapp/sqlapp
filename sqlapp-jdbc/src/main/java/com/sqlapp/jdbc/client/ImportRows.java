@@ -21,14 +21,16 @@ package com.sqlapp.jdbc.client;
 
 import java.io.IOException;
 import java.util.Iterator;
+import java.util.List;
 import java.util.NoSuchElementException;
 
 import com.sqlapp.data.schemas.Row;
 import com.sqlapp.data.schemas.Table;
 
 /**
- * The validated file as rows of a table. Every iteration reads the file again
- * and fails at the end when its content is not the validated one.
+ * One or more validated files as rows of a table. Every iteration reads each
+ * file again in order and fails when any file's content differs from the
+ * validated one.
  */
 final class ImportRows implements RowInput {
 
@@ -50,31 +52,31 @@ final class ImportRows implements RowInput {
 		}
 	}
 
-	/** Opens the file. */
+	/** Opens one file. */
 	@FunctionalInterface
 	interface Source {
 		ImportReader open() throws IOException;
 	}
 
-	private final Source source;
-	private final ImportColumns columns;
-	private final String fingerprint;
-	private final String file;
+	/** One validated file part with its own header mapping and fingerprint. */
+	record Part(Source source, ImportColumns columns, String fingerprint, String file) {
+	}
+
+	private final ImportColumns primary;
+	private final List<Part> parts;
 	private final boolean typedValues;
 	private ReadException failure;
 
-	ImportRows(final Source source, final ImportColumns columns, final String fingerprint, final String file,
-			final boolean typedValues) {
-		this.source = source;
-		this.columns = columns;
-		this.fingerprint = fingerprint;
-		this.file = file;
+	ImportRows(final ImportColumns primary, final List<Part> parts, final boolean typedValues) {
+		this.primary = primary;
+		this.parts = List.copyOf(parts);
 		this.typedValues = typedValues;
 	}
 
-	/** The projected target table whose rows are read from the file. */
+	/** The projected target table whose rows are read from the file(s). */
+	@Override
 	public Table table() {
-		final Table table = columns.projection();
+		final Table table = primary.projection();
 		table.setRowIteratorHandler(rows -> new FileIterator(table));
 		return table;
 	}
@@ -83,6 +85,7 @@ final class ImportRows implements RowInput {
 	 * The failure of reading, or null. An executor may wrap the exception of an
 	 * iterator, so it is kept here.
 	 */
+	@Override
 	public ReadException failure() {
 		return failure;
 	}
@@ -101,6 +104,8 @@ final class ImportRows implements RowInput {
 
 	private final class FileIterator implements Iterator<Row>, AutoCloseable {
 		private final Table table;
+		private int partIndex;
+		private Part currentPart;
 		private ImportReader reader;
 		private Row next;
 		private boolean finished;
@@ -115,51 +120,75 @@ final class ImportRows implements RowInput {
 				try {
 					next = read();
 					if (next == null) {
-						final String actual = reader.fingerprint();
 						close();
-						if (!actual.equals(fingerprint)) {
-							throw changed(null);
-						}
 					}
 				} catch (final ImportReader.MalformedException | ImportValues.InvalidException e) {
-					throw changed(e);
+					throw changed(currentFile(), e);
 				} catch (final IOException e) {
-					throw fail(new ReadException("Cannot read " + file + ": " + e, false, e));
+					throw fail(new ReadException("Cannot read " + currentFile() + ": " + e, false, e));
 				}
 			}
 			return next != null;
 		}
 
-		private Row read() throws IOException, ImportValues.InvalidException {
-			if (reader == null) {
-				reader = source.open();
-				reader.read();
-			}
-			ImportReader.Line line;
-			do {
-				line = reader.read();
-				if (line == null) {
-					return null;
-				}
-			} while (isBlank(line, columns));
-			if (line.values().size() != columns.fields().size()) {
-				throw changed(null);
-			}
-			final Row row = table.newRow();
-			for (int i = 0; i < line.values().size(); i++) {
-				final ImportColumns.Field field = columns.fields().get(i);
-				if (field.column() != null) {
-					final Object value = field.values().normalize(line.values().get(i));
-					if (typedValues)
-						field.values().putJava(row, value);
-					else
-						field.values().put(row, value);
-				}
-			}
-			return row;
+		private String currentFile() {
+			return currentPart != null ? currentPart.file() : parts.isEmpty() ? "" : parts.get(0).file();
 		}
 
-		private ReadException changed(final Exception cause) {
+		private Row read() throws IOException, ImportValues.InvalidException {
+			while (true) {
+				if (reader == null) {
+					if (partIndex >= parts.size()) {
+						return null;
+					}
+					currentPart = parts.get(partIndex);
+					reader = currentPart.source().open();
+					reader.read();
+				}
+				ImportReader.Line line;
+				do {
+					line = reader.read();
+					if (line == null) {
+						final String actual = reader.fingerprint();
+						closeCurrentReader();
+						if (!actual.equals(currentPart.fingerprint())) {
+							throw changed(currentPart.file(), null);
+						}
+						partIndex++;
+						break;
+					}
+				} while (isBlank(line, currentPart.columns()));
+				if (line == null) {
+					continue;
+				}
+				final List<ImportColumns.Field> fields = currentPart.columns().fields();
+				if (line.values().size() != fields.size()) {
+					throw changed(currentPart.file(), null);
+				}
+				final Row row = table.newRow();
+				for (int i = 0; i < line.values().size(); i++) {
+					final ImportColumns.Field field = fields.get(i);
+					if (field.column() != null) {
+						final Object value = field.values().normalize(line.values().get(i));
+						if (typedValues)
+							field.values().putJava(row, value);
+						else
+							field.values().put(row, value);
+					}
+				}
+				return row;
+			}
+		}
+
+		private void closeCurrentReader() throws IOException {
+			if (reader != null) {
+				final ImportReader current = reader;
+				reader = null;
+				current.close();
+			}
+		}
+
+		private ReadException changed(final String file, final Exception cause) {
 			return fail(
 					new ReadException(file + " changed between validation and loading; import it again", true, cause));
 		}
@@ -187,11 +216,7 @@ final class ImportRows implements RowInput {
 		@Override
 		public void close() throws IOException {
 			finished = true;
-			if (reader != null) {
-				final ImportReader current = reader;
-				reader = null;
-				current.close();
-			}
+			closeCurrentReader();
 		}
 	}
 }

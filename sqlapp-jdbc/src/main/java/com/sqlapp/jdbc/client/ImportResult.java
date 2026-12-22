@@ -29,6 +29,7 @@ public final class ImportResult {
 	static final class State {
 		ImportOperation operation;
 		String table;
+		List<String> files = List.of();
 		ImportRoute route;
 		long readRows;
 		Long affectedRows;
@@ -51,6 +52,7 @@ public final class ImportResult {
 
 	private final ImportOperation operation;
 	private final String table;
+	private final List<String> files;
 	private final ImportRoute route;
 	private final long readRows;
 	private final Long affectedRows;
@@ -69,6 +71,7 @@ public final class ImportResult {
 	private ImportResult(final State state) {
 		this.operation = state.operation;
 		this.table = state.table;
+		this.files = List.copyOf(state.files);
 		this.route = state.route;
 		this.readRows = state.readRows;
 		this.affectedRows = state.affectedRows;
@@ -93,6 +96,7 @@ public final class ImportResult {
 		final State copy = new State();
 		copy.operation = operation;
 		copy.table = table;
+		copy.files = files;
 		copy.route = route;
 		copy.readRows = readRows;
 		copy.affectedRows = affectedRows;
@@ -113,6 +117,11 @@ public final class ImportResult {
 	/** The target table. */
 	public String getTable() {
 		return table;
+	}
+
+	/** The imported files in execution order; empty for Java bulk input. */
+	public List<String> getFiles() {
+		return files;
 	}
 
 	public ImportRoute getRoute() {

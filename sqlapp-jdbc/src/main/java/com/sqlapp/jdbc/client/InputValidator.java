@@ -14,18 +14,22 @@ import com.sqlapp.data.schemas.Row;
  * are stable copies.
  */
 final class InputValidator {
+	/** First occurrence of a checked key across one or more files. */
+	record KeyLocation(String file, long line) {
+	}
+
 	private final ImportColumns columns;
 	private final String source;
 	private final boolean javaValues;
 	private final Integer maxKeys;
-	private final Map<Object, Long> keys;
+	private final Map<Object, KeyLocation> keys;
 
 	InputValidator(final ImportColumns columns, final String source, final boolean javaValues, final Integer maxKeys) {
 		this(columns, source, javaValues, maxKeys, new HashMap<>());
 	}
 
 	InputValidator(final ImportColumns columns, final String source, final boolean javaValues, final Integer maxKeys,
-			final Map<Object, Long> keys) {
+			final Map<Object, KeyLocation> keys) {
 		this.columns = columns;
 		this.source = source;
 		this.javaValues = javaValues;
@@ -71,16 +75,18 @@ final class InputValidator {
 		if (errors.size() > before || keys == null || columns.checkedKey().isEmpty())
 			return;
 		final List<Object> key = columns.checkedKey().stream().map(name -> comparable(row.get(name))).toList();
-		final Long first = keys.get(key);
+		final KeyLocation first = keys.get(key);
 		if (first != null) {
+			final String location = first.file().equals(source) ? "at line " + first.line()
+					: "in " + first.file() + " at line " + first.line();
 			errors.add(new ImportError(source, line.number(), null, String.join(", ", columns.checkedKey()),
-					ImportError.Code.DUPLICATE_KEY, "Same key as the record at line " + first,
+					ImportError.Code.DUPLICATE_KEY, "Same key as the record " + location,
 					javaValues ? null : String.valueOf(key)));
 		} else if (maxKeys != null && keys.size() >= maxKeys) {
 			errors.add(new ImportError(source, line.number(), null, null, ImportError.Code.OUT_OF_RANGE,
 					"Distinct-key tracking limit " + maxKeys + " exceeded; increase maxTrackedKeys", null));
 		} else {
-			keys.put(key, line.number());
+			keys.put(key, new KeyLocation(source, line.number()));
 		}
 	}
 

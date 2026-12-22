@@ -21,10 +21,11 @@ package com.sqlapp.jdbc.client;
 
 import java.util.List;
 
-/** Result of validating a file. */
+/** Result of validating one or more files. */
 public final class ImportReport {
 
 	private final String file;
+	private final List<String> files;
 	private final ImportOperation operation;
 	private final List<ImportError> errors;
 	private final long readRows;
@@ -32,7 +33,13 @@ public final class ImportReport {
 
 	ImportReport(final String file, final ImportOperation operation, final List<ImportError> errors,
 			final long readRows, final boolean complete) {
+		this(file, List.of(file), operation, errors, readRows, complete);
+	}
+
+	ImportReport(final String file, final List<String> files, final ImportOperation operation,
+			final List<ImportError> errors, final long readRows, final boolean complete) {
 		this.file = file;
+		this.files = List.copyOf(files);
 		this.operation = operation;
 		this.errors = List.copyOf(errors);
 		this.readRows = readRows;
@@ -41,6 +48,11 @@ public final class ImportReport {
 
 	public String getFile() {
 		return file;
+	}
+
+	/** The validated files in execution order. */
+	public List<String> getFiles() {
+		return files;
 	}
 
 	public ImportOperation getOperation() {
