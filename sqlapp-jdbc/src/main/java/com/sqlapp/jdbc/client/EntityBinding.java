@@ -52,10 +52,13 @@ final class EntityBinding {
 	private final List<PropertyBinding> keys;
 	private final PropertyBinding version;
 	private final List<DeclaredChildren> declaredChildren;
+	private final Set<String> nonColumnProperties;
 
 	private EntityBinding(final Class<?> type, final Table table, final List<PropertyBinding> properties,
-			final List<PropertyBinding> keys, final List<DeclaredChildren> declaredChildren) {
+			final List<PropertyBinding> keys, final List<DeclaredChildren> declaredChildren,
+			final Set<String> nonColumnProperties) {
 		this.declaredChildren = List.copyOf(declaredChildren);
+		this.nonColumnProperties = Set.copyOf(nonColumnProperties);
 		this.type = type;
 		this.table = table;
 		this.record = type.isRecord();
@@ -109,6 +112,15 @@ final class EntityBinding {
 	/** Child relationships declared on this type, in declaration order. */
 	List<DeclaredChildren> declaredChildren() {
 		return declaredChildren;
+	}
+
+	/**
+	 * Properties recognized by {@link EntityBinding} as not mapped to table
+	 * columns: {@code @DbChildren}, {@code @DbTransient}, {@code EntityMapping}
+	 * exclusions and Java {@code transient} fields.
+	 */
+	Set<String> nonColumnProperties() {
+		return nonColumnProperties;
 	}
 
 	/**
@@ -369,11 +381,14 @@ final class EntityBinding {
 		final Set<String> usedColumns = new HashSet<>();
 		final Set<String> declaredIds = new HashSet<>();
 		final List<DeclaredChildren> declaredChildren = new ArrayList<>();
+		final Set<String> nonColumnProperties = new HashSet<>();
 		for (final Candidate candidate : candidates) {
 			if (candidate.isExcluded(mapping)) {
+				nonColumnProperties.add(candidate.name());
 				continue;
 			}
 			if (candidate.isChildren(mapping)) {
+				nonColumnProperties.add(candidate.name());
 				final String foreignKey = mapping.childrenProperties().containsKey(candidate.name())
 						? mapping.childrenProperties().get(candidate.name())
 						: candidate.element().getAnnotation(DbChildren.class).foreignKey();
@@ -413,7 +428,19 @@ final class EntityBinding {
 		}
 		mapping.childTypes().forEach((childType, foreignKey) -> declaredChildren
 				.add(new DeclaredChildren(null, childType, foreignKey, null)));
-		return new EntityBinding(type, table, properties, keys, declaredChildren);
+		final Set<String> mappedNames = properties.stream().map(PropertyBinding::name).collect(Collectors.toSet());
+		if (!type.isRecord()) {
+			for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+				for (final Field field : c.getDeclaredFields()) {
+					final int modifiers = field.getModifiers();
+					if (!Modifier.isStatic(modifiers) && !field.isSynthetic() && Modifier.isTransient(modifiers)
+							&& !mappedNames.contains(field.getName())) {
+						nonColumnProperties.add(field.getName());
+					}
+				}
+			}
+		}
+		return new EntityBinding(type, table, properties, keys, declaredChildren, nonColumnProperties);
 	}
 
 	private static void checkVersion(final Class<?> type, final Table table, final EntityMapping<?> mapping,

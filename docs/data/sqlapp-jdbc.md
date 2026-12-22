@@ -1502,6 +1502,37 @@ rest of the file was not checked. The text of an error leaves the value out, bec
 it can be personal data; `ImportError.value()` has it. Foreign keys, other unique
 keys and `CHECK` constraints are checked by the database during the import.
 
+### Bean Validation and custom value validators
+
+By default, file import checks Schema constraints only (types, lengths,
+precision/scale, `NOT NULL`, and duplicate keys). To also evaluate Jakarta Bean
+Validation (3.x) annotations declared on the entity during the pre-write
+validation pass, pass `BeanValidation.defaults(...)` or
+`BeanValidation.of(validator, ...)` to `valueValidator(...)`:
+
+```java
+ImportResult result = jdbc.importFile(Path.of("products.csv"))
+        .into(Product.class)
+        .valueValidator(BeanValidation.defaults())
+        .merge();
+```
+
+- `jakarta.validation-api` is an optional dependency (`beanValidation` feature
+  variant) and is not required when `valueValidator(...)` is not used.
+- Only mapped properties present in the file (or record) are validated via
+  `Validator.validateValue(...)`, so omitted columns keep their existing values
+  on `update()` and database defaults on `insert()`.
+- Bean Validation runs only during the validation pass (never during the write
+  pass), and only for cells that passed Schema validation, avoiding duplicate
+  errors. Any violation prevents all writes and is reported as
+  `ImportError.Code.CONSTRAINT_VIOLATION` in `ImportReport`.
+- Class-level constraints, `@Valid` cascading and container-element constraints
+  on mapped columns are refused before reading rows; isolate import-only
+  constraints into a dedicated validation group when sharing an entity with web
+  DTOs.
+- Implement `ImportValueValidator` directly for custom non-Jakarta validation
+  rules.
+
 ### Staging table
 
 Large merges are faster through a staging table. `staging(...)` selects this:

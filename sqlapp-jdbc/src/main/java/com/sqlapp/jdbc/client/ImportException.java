@@ -52,7 +52,11 @@ public class ImportException extends SqlappJdbcException {
 		 * A Java record failed validation during consumption; earlier batches may have
 		 * executed.
 		 */
-		VALIDATION
+		VALIDATION,
+		/**
+		 * An {@link ImportValueValidator} threw a runtime exception during validation.
+		 */
+		VALIDATOR_FAILED
 	}
 
 	private final Reason reason;

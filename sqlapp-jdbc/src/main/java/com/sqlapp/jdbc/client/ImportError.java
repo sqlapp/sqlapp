@@ -58,7 +58,9 @@ public record ImportError(String file, long line, String header, String column, 
 		/** NULL for a NOT NULL or a match-key column. */
 		NULL_VALUE,
 		/** Two records with the same key. */
-		DUPLICATE_KEY
+		DUPLICATE_KEY,
+		/** A value violated an {@link ImportValueValidator} constraint. */
+		CONSTRAINT_VIOLATION
 	}
 
 	@Override

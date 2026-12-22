@@ -225,39 +225,44 @@ final class ImportRunner {
 		final List<ImportError> errors = new ArrayList<>();
 		final Map<Object, InputValidator.KeyLocation> keys = new HashMap<>();
 		long rows = 0;
-		for (final FilePlan plan : filePlans) {
-			final String label = plan.file.label();
-			final InputValidator validator = new InputValidator(plan.columns, label, format == ImportFormat.PARQUET,
-					null, keys);
-			final Table table = plan.columns.projection();
-			try (ImportReader reader = open(plan.file.path())) {
-				// The columns were assigned by the header that was read first.
-				if (!plan.header.equals(reader.read())) {
-					throw new ImportException(
-							plan.file.path() + " changed while it was read; its header is different now",
-							ImportException.Reason.FILE_CHANGED, null, null);
-				}
-				boolean eof = false;
-				while (errors.size() < settings.maxErrors()) {
-					final ImportReader.Line line = reader.read();
-					if (line == null) {
-						plan.fingerprint = reader.fingerprint();
-						eof = true;
-						break;
+		try (ImportValueValidator.Session valueSession = InputValidator.openSession(settings.valueValidator(), binding,
+				operation)) {
+			for (final FilePlan plan : filePlans) {
+				final String label = plan.file.label();
+				final EntityBinding.PropertyBinding[] active = InputValidator.activeProperties(plan.columns,
+						valueSession);
+				final InputValidator validator = new InputValidator(plan.columns, label, format == ImportFormat.PARQUET,
+						null, keys, valueSession, active);
+				final Table table = plan.columns.projection();
+				try (ImportReader reader = open(plan.file.path())) {
+					// The columns were assigned by the header that was read first.
+					if (!plan.header.equals(reader.read())) {
+						throw new ImportException(
+								plan.file.path() + " changed while it was read; its header is different now",
+								ImportException.Reason.FILE_CHANGED, null, null);
 					}
-					if (!ImportRows.isBlank(line, plan.columns)) {
-						rows++;
-						validator.check(line, table.newRow(), errors);
+					boolean eof = false;
+					while (errors.size() < settings.maxErrors()) {
+						final ImportReader.Line line = reader.read();
+						if (line == null) {
+							plan.fingerprint = reader.fingerprint();
+							eof = true;
+							break;
+						}
+						if (!ImportRows.isBlank(line, plan.columns)) {
+							rows++;
+							validator.check(line, table.newRow(), errors);
+						}
 					}
-				}
-				if (!eof) {
+					if (!eof) {
+						return new ImportReport(reportFile, fileLabels, operation, limit(errors), rows, false);
+					}
+				} catch (final ImportReader.MalformedException e) {
+					errors.add(malformed(label, e));
 					return new ImportReport(reportFile, fileLabels, operation, limit(errors), rows, false);
+				} catch (final IOException e) {
+					throw unreadable(plan.file.path(), e);
 				}
-			} catch (final ImportReader.MalformedException e) {
-				errors.add(malformed(label, e));
-				return new ImportReport(reportFile, fileLabels, operation, limit(errors), rows, false);
-			} catch (final IOException e) {
-				throw unreadable(plan.file.path(), e);
 			}
 		}
 		state.readRows = rows;

@@ -103,6 +103,7 @@ public final class FileImport extends InputSettings {
 	private StagingMode staging = StagingMode.AUTO;
 	private String stagingTable;
 	private Integer stagingCommitRows;
+	private ImportValueValidator valueValidator;
 
 	FileImport(final SqlappJdbcClient client, final Path path) {
 		this.client = client;
@@ -383,6 +384,16 @@ public final class FileImport extends InputSettings {
 	// ---- execution settings
 	// --------------------------------------------------------
 
+	/**
+	 * Optional per-value validator run during the pre-write validation pass after
+	 * Schema validation succeeds for a cell, for example
+	 * {@link BeanValidation#defaults(Class[])}. Never runs during the write pass.
+	 */
+	public FileImport valueValidator(final ImportValueValidator validator) {
+		this.valueValidator = Objects.requireNonNull(validator, "validator");
+		return this;
+	}
+
 	/** Number of errors after which validation stops. */
 	public FileImport maxErrors(final int maxErrors) {
 		if (maxErrors <= 0) {
@@ -642,5 +653,9 @@ public final class FileImport extends InputSettings {
 
 	Integer stagingCommitRows() {
 		return stagingCommitRows;
+	}
+
+	ImportValueValidator valueValidator() {
+		return valueValidator;
 	}
 }

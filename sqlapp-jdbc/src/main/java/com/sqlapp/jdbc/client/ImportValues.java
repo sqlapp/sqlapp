@@ -172,8 +172,11 @@ final class ImportValues {
 		return column.getDataType() == null || column.getDataType().isCharacter();
 	}
 
-	/** Converts a normalized value and sets it in the row. */
-	void putJava(final Row row, Object value) throws InvalidException {
+	/**
+	 * Converts a normalized value, sets it in the row, and returns the step-4
+	 * value.
+	 */
+	Object putJava(final Row row, Object value) throws InvalidException {
 		final DataType type = column.getDataType();
 		if (value != null && type != null) {
 			if (type.isBinary()) {
@@ -213,24 +216,30 @@ final class ImportValues {
 				throw invalid();
 			}
 		}
-		put(row, value);
+		return put(row, value);
 	}
 
-	/** Converts a normalized file value and sets it in the row. */
-	void put(final Row row, final Object value) throws InvalidException {
+	/**
+	 * Converts a normalized file value, sets it in the row, and returns the stored
+	 * row value.
+	 */
+	Object put(final Row row, final Object value) throws InvalidException {
 		if (value == null) {
 			row.put(column.getName(), null);
-			return;
+			return null;
 		}
 		final Object converted = convertValue(value);
 		if (converted instanceof TemporalAccessor temporal)
 			checkFraction(temporal);
+		final Object stored;
 		try {
 			row.put(column.getName(), converted);
-			validateStored(converted, row.get(column.getName()));
+			stored = row.get(column.getName());
+			validateStored(converted, stored);
 		} catch (final RuntimeException e) {
 			throw invalid();
 		}
+		return stored;
 	}
 
 	/** Checks the same conversion as put, without allocating or retaining a Row. */

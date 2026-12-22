@@ -26,7 +26,8 @@ import com.sqlapp.jdbc.sql.node.SqlNode;
  */
 final class ObjectImportRows implements RowInput {
 
-	private record Plan(ImportColumns columns, Table table, SqlNode node) {
+	private record Plan(ImportColumns columns, Table table, SqlNode node,
+			EntityBinding.PropertyBinding[] activeProperties) {
 	}
 
 	private final FileImport settings;
@@ -70,7 +71,8 @@ final class ObjectImportRows implements RowInput {
 		this.state = state;
 	}
 
-	private Plan plan(final ImportReader.Line line, final String fileLabel, final List<ImportError> errors) {
+	private Plan plan(final ImportReader.Line line, final String fileLabel,
+			final ImportValueValidator.Session valueSession, final List<ImportError> errors) {
 		final List<String> names = line.names();
 		final Plan known = plans.get(names);
 		if (known != null)
@@ -85,7 +87,8 @@ final class ObjectImportRows implements RowInput {
 		execution.verifyVariableColumns(columns);
 		final SqlNode node = operation == ImportOperation.UPDATE && columns.updates().isEmpty() ? null
 				: ImportBatch.node(dialect, columns, operation);
-		final Plan resolved = new Plan(columns, columns.projection(), node);
+		final EntityBinding.PropertyBinding[] active = InputValidator.activeProperties(columns, valueSession);
+		final Plan resolved = new Plan(columns, columns.projection(), node, active);
 		plans.put(names, resolved);
 		return resolved;
 	}
@@ -97,40 +100,44 @@ final class ObjectImportRows implements RowInput {
 		final Set<String> insertOnly = new LinkedHashSet<>();
 		final Set<String> seenHeaders = new HashSet<>();
 		fingerprints.clear();
+		plans.clear();
 		long count = 0;
 		boolean complete = true;
-		for (final FileImport.ResolvedFile resolved : files) {
-			final String label = resolved.label();
-			try (var reader = new ObjectFileReader(resolved.path(), settings, format)) {
-				boolean eof = false;
-				while (errors.size() < settings.maxErrors()) {
-					final ImportReader.Line line = reader.read();
-					if (line == null) {
-						fingerprints.add(reader.fingerprint());
-						eof = true;
+		try (ImportValueValidator.Session valueSession = InputValidator.openSession(settings.valueValidator(), binding,
+				operation)) {
+			for (final FileImport.ResolvedFile resolved : files) {
+				final String label = resolved.label();
+				try (var reader = new ObjectFileReader(resolved.path(), settings, format)) {
+					boolean eof = false;
+					while (errors.size() < settings.maxErrors()) {
+						final ImportReader.Line line = reader.read();
+						if (line == null) {
+							fingerprints.add(reader.fingerprint());
+							eof = true;
+							break;
+						}
+						count++;
+						line.names().forEach(name -> seenHeaders.add(name.strip().toLowerCase(Locale.ROOT)));
+						final Plan plan = plan(line, label, valueSession, errors);
+						if (plan == null)
+							continue;
+						written.addAll(plan.columns().written());
+						insertOnly.addAll(plan.columns().insertOnly());
+						new InputValidator(plan.columns(), label, false, null, keys, valueSession,
+								plan.activeProperties()).check(line, plan.table().newRow(), errors);
+					}
+					if (!eof) {
+						complete = false;
 						break;
 					}
-					count++;
-					line.names().forEach(name -> seenHeaders.add(name.strip().toLowerCase(Locale.ROOT)));
-					final Plan plan = plan(line, label, errors);
-					if (plan == null)
-						continue;
-					written.addAll(plan.columns().written());
-					insertOnly.addAll(plan.columns().insertOnly());
-					new InputValidator(plan.columns(), label, false, null, keys).check(line, plan.table().newRow(),
-							errors);
-				}
-				if (!eof) {
+				} catch (final ImportReader.MalformedException e) {
+					errors.add(new ImportError(label, e.line(), null, null, ImportError.Code.MALFORMED, e.getMessage(),
+							null));
 					complete = false;
 					break;
+				} catch (final IOException e) {
+					throw new ImportException("Cannot read " + resolved.path(), ImportException.Reason.FILE, null, e);
 				}
-			} catch (final ImportReader.MalformedException e) {
-				errors.add(
-						new ImportError(label, e.line(), null, null, ImportError.Code.MALFORMED, e.getMessage(), null));
-				complete = false;
-				break;
-			} catch (final IOException e) {
-				throw new ImportException("Cannot read " + resolved.path(), ImportException.Reason.FILE, null, e);
 			}
 		}
 		if (complete) {
@@ -177,7 +184,7 @@ final class ObjectImportRows implements RowInput {
 						final List<ImportError> errors = new ArrayList<>();
 						final Plan plan;
 						try {
-							plan = plan(line, currentFile, errors);
+							plan = plan(line, currentFile, null, errors);
 						} catch (final ImportException e) {
 							throw changed(currentFile, e);
 						}

@@ -1336,6 +1336,30 @@ report.getErrors().forEach(System.out::println);
 エラーの文字列には値を含めません。個人情報の可能性があるためです。値は `ImportError.value()` で取得できます。
 外部キー、ほかの一意キー、`CHECK` 制約は、取り込み時にデータベースが確認します。
 
+### Bean Validation とカスタム値検証 {#bean-validation-and-custom-value-validators}
+
+既定ではファイル取り込みは Schema 制約（型・長さ・精度・`NOT NULL`・重複キー）のみを検証します。
+エンティティに付けた Jakarta Bean Validation（3.x）の制約も書き込み前の検証パスで評価したい場合は、
+`valueValidator(...)` に `BeanValidation.defaults(...)` または `BeanValidation.of(validator, ...)` を渡します。
+
+```java
+ImportResult result = jdbc.importFile(Path.of("products.csv"))
+        .into(Product.class)
+        .valueValidator(BeanValidation.defaults())
+        .merge();
+```
+
+- `jakarta.validation-api` は任意依存（`beanValidation` フィーチャー）であり、
+  `valueValidator(...)` を使わない場合はクラスパスに不要です。
+- ファイル（またはレコード）に存在するマップ済みプロパティのみを `Validator.validateValue(...)`
+  で検証するため、省略された列は `update()` では既存値維持、`insert()` では DB デフォルト適用のまま動作します。
+- Bean Validation は検証パスでのみ（書き込みパスでは再実行せず）、Schema 検証を通過したセルにだけ実行されるため、
+  同じセルでの二重エラーを防ぎます。違反が 1 件でもあれば書き込まず、`ImportReport` に
+  `ImportError.Code.CONSTRAINT_VIOLATION` として集約します。
+- クラスレベル制約や、マップ済み列に対する `@Valid` カスケード・コンテナ要素制約は読み込み前に拒否します。
+  Web DTO とエンティティを兼用する場合は、取り込み用のバリデーショングループを分けて指定してください。
+- Jakarta 非依存の独自ルールを使いたい場合は `ImportValueValidator` を直接実装できます。
+
 ### ステージング表 {#staging-table}
 
 大量のマージは、ステージング表を経由すると速くなります。`staging(...)` で選びます。
