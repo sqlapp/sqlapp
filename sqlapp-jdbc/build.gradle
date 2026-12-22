@@ -4,7 +4,25 @@ plugins {
 
 java {
 	registerFeature('beanValidation') {
-		usingSourceSet(sourceSets.main)
+		usingSourceSet(sourceSets.create('beanValidation'))
+	}
+}
+
+// This dependency-only feature shares the main JAR; its adapter remains available
+// to callers who add Jakarta Validation themselves. Do not register main as a feature.
+sourceSets.beanValidation.output.classesDirs.setFrom(sourceSets.main.output.classesDirs)
+
+configurations {
+	compileOnly.extendsFrom(beanValidationApi)
+	testImplementation.extendsFrom(beanValidationApi)
+	beanValidationApiElements.extendsFrom(api)
+	beanValidationRuntimeElements.extendsFrom(implementation, runtimeOnly)
+}
+
+['beanValidationApiElements', 'beanValidationRuntimeElements'].each { name ->
+	configurations.named(name) {
+		outgoing.artifacts.clear()
+		outgoing.artifact(tasks.named('jar'))
 	}
 }
 

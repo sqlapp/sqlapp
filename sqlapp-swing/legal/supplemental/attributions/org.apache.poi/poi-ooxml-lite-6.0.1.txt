@@ -1,0 +1,11 @@
+Copyright and license headers retained from https://repo.maven.apache.org/maven2/org/apache/poi/poi-ooxml-lite/6.0.1/poi-ooxml-lite-6.0.1-sources.jar
+
+Source: com/microsoft/schemas/office/drawing/x2014/chartex/CTCopyrights.java
+/*
+ * XML Type:  CT_Copyrights
+ * Namespace: http://schemas.microsoft.com/office/drawing/2014/chartex
+ * Java type: com.microsoft.schemas.office.drawing.x2014.chartex.CTCopyrights
+ *
+ * Automatically generated - do not modify.
+ */
+

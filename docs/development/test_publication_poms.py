@@ -1,6 +1,11 @@
-"""Check freshly generated publication POMs; see build-and-test.md."""
+"""Check freshly generated publication POMs; see build-and-test.md.
+
+Also generate :sqlapp-jdbc:generatePomFileForMavenJavaPublication and
+:sqlapp-jdbc:generateMetadataFileForMavenJavaPublication for the optional feature check.
+"""
 
 from pathlib import Path
+import json
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -15,6 +20,32 @@ def pom(module, publication):
 
 
 class PublicationPomTest(unittest.TestCase):
+    def test_jdbc_bean_validation_remains_optional(self):
+        document = pom("sqlapp-jdbc", "mavenJava")
+        dependencies = {
+            dependency.findtext("m:artifactId", namespaces=NS): dependency
+            for dependency in document.findall("m:dependencies/m:dependency", NS)
+        }
+        validation = dependencies["jakarta.validation-api"]
+        self.assertEqual("true", validation.findtext("m:optional", namespaces=NS))
+        self.assertNotEqual("true", dependencies["sqlapp-core"].findtext(
+            "m:optional", namespaces=NS))
+
+        metadata = json.loads((ROOT / "sqlapp-jdbc/build/publications/mavenJava/module.json")
+                              .read_text(encoding="utf-8"))
+        variants = {variant["name"]: variant for variant in metadata["variants"]}
+        for base, feature in (("apiElements", "beanValidationApiElements"),
+                              ("runtimeElements", "beanValidationRuntimeElements")):
+            with self.subTest(variant=feature):
+                self.assertEqual(variants[base]["files"], variants[feature]["files"])
+                base_modules = {item["module"] for item in variants[base]["dependencies"]}
+                feature_modules = {item["module"] for item in variants[feature]["dependencies"]}
+                self.assertNotIn("jakarta.validation-api", base_modules)
+                self.assertTrue(base_modules <= feature_modules)
+                self.assertIn("jakarta.validation-api", feature_modules)
+                self.assertEqual("sqlapp-jdbc-bean-validation",
+                                 variants[feature]["capabilities"][0]["name"])
+
     def test_required_metadata(self):
         for module, publication in (
             ("sqlapp-gradle-plugin", "pluginMaven"),
