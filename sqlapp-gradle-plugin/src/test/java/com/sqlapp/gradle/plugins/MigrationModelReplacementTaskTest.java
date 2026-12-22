@@ -12,8 +12,8 @@ class MigrationModelReplacementTaskTest {
 	@Test
 	void modelAndPipelineDefaultsAndOverridesReachCommands() {
 		var project = ProjectBuilder.builder().build();
-		var models = project.getTasks().create("models", ExecuteMigrationModelsTask.class);
-		var pipeline = project.getTasks().create("pipeline", RunMigrationPipelineTask.class);
+		var models = project.getTasks().register("models", ExecuteMigrationModelsTask.class).get();
+		var pipeline = project.getTasks().register("pipeline", RunMigrationPipelineTask.class).get();
 		models.getConfigurationFile().set(project.file("models.yaml"));
 		pipeline.getConfigurationFile().set(project.file("pipeline.yaml"));
 		assertEquals(Replacement.AUTO, new ExecuteMigrationModelsCommand().getReplacement());

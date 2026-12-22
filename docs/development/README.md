@@ -45,6 +45,7 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review the proposal for partition maintenance on MySQL | [Partition maintenance on MySQL](partition-mysql.md) |
 | Review the draft for partition maintenance on SQL Server | [Partition maintenance on SQL Server](partition-sqlserver.md) |
 | Review the proposal for auto-created partition retention on ClickHouse and Vertica | [Auto-created partition retention](partition-auto-retention.md) |
+| Review the proposal for chunked row purge maintenance on non-partitioned tables | [Row purge maintenance](row-purge-maintenance.md) |
 | Review SQL splitter quoting and session policy | [SQL splitter review](sql-splitter-review.md) |
 | Review shared utility mutation and conversion rules | [Shared utility behavior](utilities.md) |
 | Review the default value migration proposal | [Default value migration](default-value-migration.md) |

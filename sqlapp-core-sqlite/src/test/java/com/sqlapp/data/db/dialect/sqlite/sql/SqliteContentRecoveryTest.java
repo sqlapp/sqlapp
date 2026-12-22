@@ -243,7 +243,7 @@ class SqliteContentRecoveryTest {
 	}
 
 	@Test
-	void storedUnindexedContentIsRejectedBeforeTheBundledNativeDropLimitation() throws Exception {
+	void rejectsStoredUnindexedContentWithoutChangingTheDatabase() throws Exception {
 		try (var connection = DriverManager.getConnection("jdbc:sqlite::memory:");
 				var statement = connection.createStatement()) {
 			statement.execute(
@@ -255,12 +255,13 @@ class SqliteContentRecoveryTest {
 					() -> new SqliteTableRebuilder().rebuild(connection, desired));
 			assertTrue(failure.getMessage().contains("contentless_unindexed"));
 			assertEquals(before, catalog(connection, "main"));
-			statement.execute("CREATE VIRTUAL TABLE replacement USING fts5(body,note UNINDEXED)");
-			statement.execute("INSERT INTO replacement(rowid,body,note) VALUES(40,'alpha','memo')");
-			statement.execute("DROP TABLE t");
-			// Reproduce the current driver's limitation independently of our executor.
-			assertTrue(catalog(connection, "main").stream().anyMatch(row -> row.startsWith("t_content|")));
-			assertThrows(SQLException.class, () -> statement.execute("ALTER TABLE replacement RENAME TO t"));
+			try (var rows = statement.executeQuery("SELECT rowid,note FROM t WHERE t MATCH 'alpha'")) {
+				assertTrue(rows.next());
+				assertEquals(40, rows.getLong(1));
+				assertEquals("memo", rows.getString(2));
+				assertFalse(rows.next());
+			}
+			assertTrue(connection.getAutoCommit());
 		}
 	}
 
