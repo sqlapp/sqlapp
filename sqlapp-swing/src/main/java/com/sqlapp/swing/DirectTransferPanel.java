@@ -702,8 +702,8 @@ final class DirectTransferPanel extends JPanel {
 		try {
 			text = Files.readString(file, java.nio.charset.StandardCharsets.UTF_8);
 		} catch (java.io.IOException | RuntimeException error) {
-			statusPanel.setDetails("The proposed views could not be read: " + file + "\n"
-					+ EditorStatusPanel.failureDetails(error));
+			statusPanel.setDetails(
+					"The proposed views could not be read: " + file + "\n" + EditorStatusPanel.failureDetails(error));
 			return;
 		}
 		viewSql.showText("-- Proposed views for the target (" + file + ").\n"
