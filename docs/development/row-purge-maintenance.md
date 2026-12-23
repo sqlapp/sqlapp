@@ -2,6 +2,21 @@
 
 Status: proposed (2026-12-22).
 
+Implementation started (2026-12-23): the format-independent policy, structured
+filter model, typed cutoff computation/approval comparison, and strict
+`RowPurgePolicyFile` YAML reader are implemented. Metadata planning, SQL
+generation, deletion, run recording, dialect support, commands and Gradle tasks
+below remain proposed. These foundations alone cannot execute a purge.
+
+The Java common path is a report-only
+`new RowPurgePolicy(id, tableName, column, timeZone, retention)`; use
+`withAction(RowPurgeAction.DELETE)` to request deletion explicitly. The full
+constructor accepts catalog/schema identity, filters, alignment, and optional
+`RowPurgePolicy.Execution` settings. YAML keeps execution settings flat as shown
+below. `RowPurgeCutoff.compute(policy, column, baseTime)` uses the shared Schema
+`Column` type without JDBC access; `live.effectiveWithApproval(approved)` only
+compares typed bounds and does not replace the other apply safety checks.
+
 Builds on the [partition maintenance guide](../gradle-plugin/partition-maintenance.md),
 [partition retirement](partition-retirement.md), and
 [design principles](design-principles.md).
@@ -186,11 +201,15 @@ Given `baseTime` (an `Instant`), `timeZone`, `retention`, and
    - `DAY_START`: start of the local calendar day (`00:00:00`). Not allowed when
      `retention` is in `hours`.
    - `HOUR_START`: start of the local hour (`HH:00:00`). Allowed for `hours`
-     and `days`.
-   - `EXACT`: exact `ZonedDateTime` truncated to seconds (or the column's
-     precision).
+     and `days`; rejected for `months` and `years`.
+   - `EXACT`: local date-time of the reference instant truncated down to whole
+     seconds. The initial implementation uses second precision for all expiry
+     columns, so truncation never widens the deletion predicate.
 3. Subtract the retention amount (`hours`, `days`, `months`, or `years`) in
-   `timeZone` calendar arithmetic.
+   local calendar arithmetic. This includes local wall-clock hours, not elapsed
+   hours on the instant timeline. Month/year subtraction clamps the day to the
+   last valid day of the target month when necessary. Resolve a zoned result
+   only after subtraction; never silently adjust a DST gap or overlap.
 4. Format/bind `cutoff` according to the target column's data type:
    - `DATE`: local date (`LocalDate`). `EXACT` and `HOUR_START` are rejected
      (`UNSUPPORTED_ALIGNMENT`) for `DATE` columns.
@@ -200,9 +219,16 @@ Given `baseTime` (an `Instant`), `timeZone`, `retention`, and
      with explicit offset so session time zone cannot shift it.
 5. Predicate: `<column> < ?` (bound as `cutoff`).
 
-For a `timestamp with time zone` column, if the anchored boundary falls on a
-non-existent or ambiguous local time around a DST transition, planning reports
-`LOCAL_TIME_NOT_UNIQUE` (matching partition maintenance).
+For a `timestamp with time zone` column, if either the anchored reference or
+the final cutoff falls on a non-existent or ambiguous local time around a DST
+transition, computation fails with `LOCAL_TIME_NOT_UNIQUE`; planning must
+report that issue (matching partition maintenance). Local timestamp values
+remain local and are not converted using a guessed offset.
+
+Unlike partition retention, which counts retained partition periods, row
+retention allows zero for already-expired values. For an `expires_at` policy
+that should include values earlier today, choose `retention: { days: 0 }` and
+`boundaryAlignment: EXACT`; the default `DAY_START` only reaches midnight.
 
 ### Structured filters
 

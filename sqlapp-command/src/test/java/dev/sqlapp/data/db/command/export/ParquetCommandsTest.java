@@ -59,9 +59,10 @@ class ParquetCommandsTest {
 		final Path file = directory.resolve(codec + ".parquet");
 		try (var connection = DriverManager.getConnection("jdbc:duckdb:");
 				var statement = connection.createStatement()) {
-			statement.execute("COPY (SELECT i::INTEGER AS ID, CASE WHEN i % 7 = 0 THEN NULL ELSE '日本語-' || i END AS TEXT"
-					+ " FROM range(50000) t(i) ORDER BY i) TO '" + file.toString().replace('\\', '/')
-					+ "' (FORMAT parquet, COMPRESSION " + codec + ")");
+			statement
+					.execute("COPY (SELECT i::INTEGER AS ID, CASE WHEN i % 7 = 0 THEN NULL ELSE '日本語-' || i END AS TEXT"
+							+ " FROM range(50000) t(i) ORDER BY i) TO '" + file.toString().replace('\\', '/')
+							+ "' (FORMAT parquet, COMPRESSION " + codec + ")");
 		}
 		return file;
 	}

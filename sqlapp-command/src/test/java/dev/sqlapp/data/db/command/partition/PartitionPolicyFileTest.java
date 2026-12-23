@@ -389,7 +389,8 @@ class PartitionPolicyFileTest {
 		assertEquals(PartitionExpiry.Action.DROP_PARTITION, policies.getFirst().expiry().action());
 		assertEquals(PartitionExpiry.Mode.NORMAL, policies.getFirst().expiry().mode());
 
-		// Invalid targetTable formats (3+ parts or blank parts) rejected in YAML and PartitionExpiry
+		// Invalid targetTable formats (3+ parts or blank parts) rejected in YAML and
+		// PartitionExpiry
 		CommandException badTarget = assertThrows(CommandException.class, () -> PartitionPolicyFile.read("""
 				policies:
 				  - id: ch-bad-move
