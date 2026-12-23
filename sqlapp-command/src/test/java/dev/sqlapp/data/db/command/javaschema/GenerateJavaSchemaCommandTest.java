@@ -58,6 +58,15 @@ class GenerateJavaSchemaCommandTest {
 			@DbColumn(length = 50) String email) {
 	}
 
+	@DbTable("ACCT")
+	public record Account(@DbId int id, @DbColumn(length = 10, scale = 2) java.math.BigDecimal balance) {
+	}
+
+	@DbTable("ACCT")
+	@dev.sqlapp.jdbc.client.DbCheck(name = "CK_ACCT_BALANCE", expression = "BALANCE >= 0")
+	public record CheckedAccount(@DbId int id, @DbColumn(length = 10, scale = 2) java.math.BigDecimal balance) {
+	}
+
 	@TempDir
 	private Path directory;
 
@@ -250,5 +259,46 @@ class GenerateJavaSchemaCommandTest {
 		final String message = assertThrows(CommandException.class, () -> JavaSchemaFiles.readDrops(drops))
 				.getMessage();
 		assertTrue(message.contains("drops[0]") && message.contains("drops[1].column: unknown key"), message);
+	}
+
+	private GenerateJavaSchemaCommand accounts(final String output, final Class<?> type, final String baseline) {
+		final GenerateJavaSchemaCommand command = command(output, type);
+		command.setDatabaseProduct("HSQL Database Engine");
+		command.setDatabaseVersion("2.7");
+		if (baseline != null) {
+			command.setBaselineFile(file(baseline + "/" + GenerateJavaSchemaCommand.CANDIDATE_FILE));
+			command.setManagedScopeFile(file(baseline + "/" + GenerateJavaSchemaCommand.SCOPE_FILE));
+		}
+		return command;
+	}
+
+	@Test
+	void checkDeclarationsReachTheSqlAndTheReport() throws Exception {
+		accounts("v1", Account.class, null).run();
+		accounts("v2", CheckedAccount.class, "v1").run();
+		final String added = Files.readString(directory.resolve("v2/schema-changes.sql")).toUpperCase();
+		assertTrue(added.contains("CK_ACCT_BALANCE") && added.contains("CHECK") && added.contains("BALANCE >= 0"),
+				added);
+		assertFalse(added.contains("CREATE TABLE"), added);
+		final String report = Files.readString(directory.resolve("v2/java-schema-report.json"));
+		assertTrue(report.contains("EXPRESSION_AS_WRITTEN"), report);
+		assertTrue(Files.readString(directory.resolve("v2/managed-scope.yaml")).contains("CK_ACCT_BALANCE"));
+
+		// The reviewed candidate as the baseline gives no change.
+		accounts("v3", CheckedAccount.class, "v2").run();
+		assertEquals("", Files.readString(directory.resolve("v3/schema-changes.sql")));
+
+		// Text that the database may have rewritten is not turned into change SQL.
+		final Path rewritten = directory.resolve("v2/" + GenerateJavaSchemaCommand.CANDIDATE_FILE);
+		final String xml = Files.readString(rewritten);
+		assertTrue(xml.contains("BALANCE &gt;= 0") || xml.contains("BALANCE >= 0"), xml);
+		Files.writeString(directory.resolve("rewritten.xml"),
+				xml.replace("BALANCE &gt;= 0", "(&quot;BALANCE&quot;&gt;=(0))").replace("BALANCE >= 0",
+						"(&quot;BALANCE&quot;>=(0))"));
+		final GenerateJavaSchemaCommand conflict = accounts("v4", CheckedAccount.class, "v2");
+		conflict.setBaselineFile(file("rewritten.xml"));
+		final SchemaDeclarationException e = assertThrows(SchemaDeclarationException.class, conflict::run);
+		assertTrue(e.getMessage().contains("differs from the baseline"), e.getMessage());
+		assertFalse(file("v4").exists());
 	}
 }

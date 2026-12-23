@@ -37,6 +37,32 @@ column a `scale` with its fractional seconds digits, because the default differs
 between databases. All problems are reported together. Use `@DbIndex` for
 indexes, and `typeName` for a database type such as `jsonb`.
 
+### CHECK constraints
+
+`@DbCheck` declares a table CHECK constraint. Write the condition without the
+`CHECK` keyword, in SQL that uses the final column names:
+
+```java
+@DbTable("EMP")
+@DbCheck(name = "CK_EMP_SALARY", expression = "SALARY >= 0")
+public class Employee { ... }
+```
+
+The text is used as written. `nameCase`, Java property names and
+`columnRenamesFile` do not change it, and it is not translated between
+databases. Unquoted names follow the case folding of the database: when the
+generated DDL quotes a column, as H2 does for lower-case names, quote it the same
+way in the condition (`"salary" >= 0`). The report notes every declared condition
+(`EXPRESSION_AS_WRITTEN`) and every table whose renamed columns may still appear
+in a condition (`EXPRESSION_ON_RENAMED_TABLE`).
+
+When the baseline already has a CHECK constraint of that name, a text that is
+equal after ignoring whitespace and enclosing parentheses keeps the baseline text
+and generates no SQL. Any other difference fails the task, because the database
+may have rewritten the same condition, for example to `([SALARY]>=(0))`. Declare
+the baseline text when both mean the same. To change the condition, declare it
+under a new name and drop the old constraint in `dropsFile`.
+
 ## Run the task
 
 ```groovy

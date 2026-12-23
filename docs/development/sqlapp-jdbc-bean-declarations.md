@@ -194,6 +194,19 @@ constraint model; the dialect generates surrounding DDL. Do not execute expressi
 while compiling or claim cross-database equivalence. Duplicate names, conflicting
 supplements and unsupported target capabilities fail with object-specific diagnostics.
 
+Implemented (2026-12-24): `DbCheck`, compiled by `SchemaDeclarationCompiler` into
+`CheckConstraint`, with the report codes `EXPRESSION_AS_WRITTEN` and
+`EXPRESSION_ON_RENAMED_TABLE` and the user guide in
+[Java schema declarations](../gradle-plugin/java-schema.md#check-constraints).
+A leading CHECK keyword is rejected. A baseline CHECK of the same name is kept when
+`ExpressionTexts` judges the text `SAME_TEXT`; `TEXT_DIFFERENT` or a baseline
+without an expression fails. Until `baselineReportFile` exists, every baseline
+is treated as exported/unknown, so an intentional condition change is declared
+under a new name with an explicit drop of the old constraint. No dialect
+capability check exists yet: generation relies on the SQL factories, and products
+that accept but do not enforce CHECK (for example MySQL before 8.0.16) are not
+detected.
+
 SQL predicate and CHECK expression text is preserved as authored. `nameCase`,
 property-to-column mapping and column rename declarations do not rewrite identifiers
 inside these opaque expressions. Authors must use the final target column names
@@ -440,12 +453,13 @@ text as `INDETERMINATE`, not proof of semantic drift. That is verification behav
 not SQL normalization and not a rule currently used by diff SQL generation.
 Do not claim the DDL risk analyzer or ordinary diff already suppresses such changes.
 
-Move that classification into one shared sqlapp-core component. Given a baseline
-and a candidate object, it separates decided property differences from text-only
-DEFAULT, CHECK, index-predicate and view-statement differences. `SchemaDriftAnalyzer`
-uses it with unchanged findings, and the Bean generation rules below use the same
-component, so verification and generation agree on what an expression-text
-difference is. Do not add a second classifier in sqlapp-jdbc or sqlapp-command.
+That classification is the shared sqlapp-core component `ExpressionTexts`
+(implemented). For a changed property of a column, constraint, index or view it
+returns `NOT_EXPRESSION`, `SAME_TEXT` or `TEXT_DIFFERENT` with both texts.
+`SchemaDriftAnalyzer` uses it with unchanged findings, and the Bean generation
+rules below must use the same component, so verification and generation agree on
+what an expression-text difference is. Do not add a second classifier in
+sqlapp-jdbc or sqlapp-command.
 
 When managing existing WHERE or CHECK expressions, use the previous reviewed
 declaration candidate as the baseline for change generation. Introduce optional
@@ -487,9 +501,12 @@ product, major/minor version and declared-text fingerprint. With that record, a
 text-only difference becomes a decided equal or changed outcome for both
 generation and drift verification. Its accuracy depends on each reader returning
 expressions without loss, so per-dialect read-back tests on real engines are the
-main cost; they need explicit authorization. If this delivery normalizes text
-offline at all, limit it to whitespace outside literals, quoted identifiers and
-comments. Do not strip parentheses, change case or rewrite literals or casts offline.
+main cost; they need explicit authorization. Offline normalization stays the
+existing trivial one: whitespace outside single- or double-quoted text, whitespace
+next to parentheses and commas, and parentheses enclosing the whole expression.
+It does not recognize comments or bracket/backtick identifiers. Do not add further
+offline rules such as removing inner parentheses, changing case or rewriting
+literals or casts.
 
 Preserve undeclared objects and unspecified attributes. Removing an annotation,
 property or class alone is not a DROP. Drops use existing explicit declarations
@@ -633,8 +650,8 @@ engines, separately authorized; fixture text alone is not real-engine evidence.
 Test the shared expression-text classifier directly, verify that existing
 `SchemaDriftAnalyzerTest` findings stay unchanged after the move, and verify that
 Bean generation and drift verification classify the same fixtures identically.
-If offline whitespace normalization is added, cover whitespace inside literals,
-quoted identifiers and comments, which must stay significant.
+Keep whitespace inside quoted literals and double-quoted identifiers significant,
+and keep case and inner-parenthesis differences as `TEXT_DIFFERENT`.
 Test sequence flag/value combinations including explicit zero start, negative
 start/increment, invalid zero increment and unstated baseline preservation.
 Stage 2 tests combined-role rejection, historical DTO insertion preserving audit

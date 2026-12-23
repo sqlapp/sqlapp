@@ -39,6 +39,7 @@ import dev.sqlapp.data.schemas.AbstractDbObject;
 import dev.sqlapp.data.schemas.AbstractDbObjectCollection;
 import dev.sqlapp.data.schemas.CascadeRule;
 import dev.sqlapp.data.schemas.Catalog;
+import dev.sqlapp.data.schemas.CheckConstraint;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.ColumnRenameDeclaration;
 import dev.sqlapp.data.schemas.ColumnRenameDeclarationException;
@@ -54,6 +55,7 @@ import dev.sqlapp.data.schemas.SchemaProperties;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.UniqueConstraint;
+import dev.sqlapp.data.schemas.diagnostics.ExpressionTexts;
 import dev.sqlapp.data.schemas.properties.ISchemaProperty;
 import dev.sqlapp.jdbc.client.EntityBinding.Candidate;
 import dev.sqlapp.jdbc.client.EntityBinding.TableName;
@@ -187,6 +189,7 @@ final class SchemaDeclarationCompiler {
 			overlayForeignKeys(spec);
 		}
 		failOnErrors();
+		noteExpressionsOnRenamedTables();
 		applyDrops();
 		failOnErrors();
 		final ManagedScope scope = scope();
@@ -809,6 +812,9 @@ final class SchemaDeclarationCompiler {
 			for (final DbIndex index : spec.mapping.type().getAnnotationsByType(DbIndex.class)) {
 				collect(() -> overlayIndex(spec, index));
 			}
+			for (final DbCheck check : spec.mapping.type().getAnnotationsByType(DbCheck.class)) {
+				collect(() -> overlayCheck(spec, check));
+			}
 		}
 		if (spec.supplement != null) {
 			for (final Constraint constraint : spec.supplement.getConstraints()) {
@@ -897,6 +903,81 @@ final class SchemaDeclarationCompiler {
 		}
 		table.getIndexes().add(declared.name(), declared.unique(), columns.toArray(Column[]::new));
 		spec.indexNames.add(declared.name());
+	}
+
+	/** Matches a CHECK keyword written at the start of a declared expression. */
+	private static final java.util.regex.Pattern CHECK_KEYWORD = java.util.regex.Pattern
+			.compile("(?i)^\\s*CHECK\\b");
+
+	private void overlayCheck(final TableSpec spec, final DbCheck declared) {
+		final Table table = spec.table;
+		final String what = "@DbCheck " + declared.name() + " of " + spec.label;
+		requireNew(spec.constraintNames, declared.name(), table);
+		final String expression = declared.expression();
+		if (expression.isBlank()) {
+			throw invalid(what + " has an empty expression");
+		}
+		if (CHECK_KEYWORD.matcher(expression).find()) {
+			throw invalid(what + " starts with the CHECK keyword; write only the condition: " + expression);
+		}
+		final Constraint existing = constraint(table, declared.name());
+		if (existing != null && !(existing instanceof CheckConstraint)) {
+			throw invalid("Constraint " + existing.getName() + " of " + name(table)
+					+ " exists and is not a CHECK constraint");
+		}
+		note(Code.EXPRESSION_AS_WRITTEN, name(table) + "." + declared.name(),
+				"The CHECK expression is SQL as written; nameCase, property mapping and column renames do not"
+						+ " change it. It must use the final column names of the table: "
+						+ String.join(", ", columns(table)));
+		if (existing instanceof final CheckConstraint check) {
+			final String current = check.getExpression();
+			if (current == null) {
+				throw invalid("CHECK constraint " + check.getName() + " of " + name(table)
+						+ " has no expression in the baseline, so " + what + " cannot be compared with it; record the"
+						+ " expression in the baseline or change the constraint in a separate reviewed migration");
+			}
+			if (!current.equals(expression) && !ExpressionTexts.sameText(current, expression)) {
+				throw invalid(what + " differs from the baseline: baseline " + current + ", declared " + expression
+						+ ". sqlapp cannot tell a real change from the database rewriting the same expression, so no"
+						+ " change SQL is generated. If both mean the same, declare the baseline text; to change the"
+						+ " condition, declare it under a new name and drop the old constraint, or change it in a"
+						+ " separate reviewed migration");
+			}
+			// Keep the baseline text: an equal condition needs no DDL.
+			spec.constraintNames.add(check.getName());
+			return;
+		}
+		table.getConstraints().addCheckConstraint(declared.name(), expression);
+		spec.constraintNames.add(declared.name());
+	}
+
+	private static List<String> columns(final Table table) {
+		return table.getColumns().stream().map(Column::getName).toList();
+	}
+
+	/**
+	 * Column renames never rewrite the text of CHECK conditions and index
+	 * predicates, so each table with both needs a manual review.
+	 */
+	private void noteExpressionsOnRenamedTables() {
+		for (final TableSpec spec : specs) {
+			final List<ColumnRenameDeclaration> renames = declaration.renames.forTable(spec.table);
+			if (renames.isEmpty()) {
+				continue;
+			}
+			final List<String> objects = new ArrayList<>();
+			spec.table.getConstraints().getCheckConstraints().stream()
+					.filter(c -> c.getExpression() != null && !c.getExpression().isBlank())
+					.forEach(c -> objects.add("CHECK " + c.getName()));
+			spec.table.getIndexes().stream().filter(i -> i.getWhere() != null && !i.getWhere().isBlank())
+					.forEach(i -> objects.add("INDEX " + i.getName()));
+			if (!objects.isEmpty()) {
+				note(Code.EXPRESSION_ON_RENAMED_TABLE, name(spec.table),
+						"Column renames " + renames.stream().map(r -> r.from() + " -> " + r.to()).toList()
+								+ " do not rewrite the SQL text of " + objects
+								+ "; review that each expression uses the final column names");
+			}
+		}
 	}
 
 	private static MappingException duplicate(final String kind, final String existing, final String declared,

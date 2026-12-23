@@ -160,8 +160,8 @@ class SchemaDriftAnalyzerTest {
 		assertTrue(result.findings().isEmpty(), () -> result.findings().toString());
 		assertTrue(result.evaluations().stream().noneMatch(e -> e.outcome() == RuleOutcome.INDETERMINATE),
 				() -> result.evaluations().toString());
-		assertFalse(DriftExpressions.sameText("x = 'a  b'", "x = 'a b'"));
-		assertFalse(DriftExpressions.sameText("(a) + (b)", "a) + (b"));
+		assertFalse(ExpressionTexts.sameText("x = 'a  b'", "x = 'a b'"));
+		assertFalse(ExpressionTexts.sameText("(a) + (b)", "a) + (b"));
 	}
 
 	@Test

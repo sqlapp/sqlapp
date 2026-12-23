@@ -44,6 +44,7 @@ import dev.sqlapp.data.schemas.Sequence;
 import dev.sqlapp.data.schemas.State;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.UniqueConstraint;
+import dev.sqlapp.data.schemas.diagnostics.ExpressionTexts.Target;
 import dev.sqlapp.data.schemas.properties.NameProperty;
 
 /**
@@ -57,7 +58,8 @@ import dev.sqlapp.data.schemas.properties.NameProperty;
  * every other difference is kept as out of scope. Expression text (defaults,
  * CHECK conditions, view statements, index predicates) is not normalized: a
  * difference that remains after ignoring whitespace and enclosing parentheses
- * is {@code INDETERMINATE}, not drift.
+ * is {@code INDETERMINATE}, not drift. {@link ExpressionTexts} holds that
+ * classification, shared with Schema generation from declarations.
  * </p>
  *
  * <pre>
@@ -159,23 +161,12 @@ public final class SchemaDriftAnalyzer {
 	private static final Set<String> COLUMN_DEFAULT = names(SchemaProperties.DEFAULT_VALUE.getLabel(),
 			SchemaProperties.ON_UPDATE.getLabel());
 
-	private static final Set<String> COLUMN_TEXT = names(SchemaProperties.DEFAULT_VALUE.getLabel(),
-			SchemaProperties.ON_UPDATE.getLabel(), SchemaProperties.FORMULA.getLabel(),
-			SchemaProperties.CHECK.getLabel());
-
-	private static final Set<String> CONSTRAINT_TEXT = names(SchemaProperties.EXPRESSION.getLabel());
-
 	private static final Set<String> CONSTRAINT_INFO = names(SchemaProperties.REMARKS.getLabel(),
 			SchemaProperties.INDEX_NAME.getLabel());
-
-	private static final Set<String> INDEX_TEXT = names(SchemaProperties.WHERE.getLabel());
 
 	private static final Set<String> INDEX_INFO = names(SchemaProperties.REMARKS.getLabel(),
 			SchemaProperties.TABLE_SPACE_NAME.getLabel(), SchemaProperties.COMPRESSION.getLabel(),
 			SchemaProperties.COMPRESSION_TYPE.getLabel(), SchemaObjectProperties.PARTITIONING.getLabel());
-
-	private static final Set<String> VIEW_TEXT = names(SchemaProperties.STATEMENT.getLabel(),
-			SchemaProperties.DEFINITION.getLabel());
 
 	/** View children are derived from the statement and not compared. */
 	private static final Set<String> VIEW_IGNORED = names(SchemaObjectProperties.COLUMNS.getLabel(),
@@ -392,7 +383,7 @@ public final class SchemaDriftAnalyzer {
 					}
 					return COLUMN_DEFAULT.contains(property) ? SchemaDriftRules.COLUMN_DEFAULT
 							: SchemaDriftRules.COLUMN_DEFINITION;
-				}, COLUMN_TEXT);
+				}, Target.COLUMN);
 				compared(target, null, split, List.of(SchemaDriftRules.COLUMN_DEFINITION,
 						SchemaDriftRules.COLUMN_DEFAULT, SchemaDriftRules.OTHER_PROPERTY));
 			}
@@ -420,7 +411,7 @@ public final class SchemaDriftAnalyzer {
 					continue;
 				}
 				compared(constraintTarget(container, expected.getName(), constraint), null,
-						split(diff(constraint, other), CONSTRAINT, CONSTRAINT_TEXT),
+						split(diff(constraint, other), CONSTRAINT, Target.CONSTRAINT),
 						List.of(SchemaDriftRules.CONSTRAINT_DEFINITION, SchemaDriftRules.OTHER_PROPERTY));
 			}
 			final List<Constraint> unmatchedActual = new ArrayList<>();
@@ -430,7 +421,7 @@ public final class SchemaDriftAnalyzer {
 					unmatchedActual.add(constraint);
 				}
 			}
-			pair(container, expected.getName(), unmatchedExpected, unmatchedActual, CONSTRAINT, CONSTRAINT_TEXT,
+			pair(container, expected.getName(), unmatchedExpected, unmatchedActual, CONSTRAINT, Target.CONSTRAINT,
 					constraint -> (Constraint) constraint.clone(),
 					(table, constraint) -> constraintTarget(container, table, constraint));
 		}
@@ -444,7 +435,7 @@ public final class SchemaDriftAnalyzer {
 					continue;
 				}
 				compared(childTarget(container, "INDEX", expected.getName(), index.getName()), null,
-						split(diff(index, other), INDEX, INDEX_TEXT),
+						split(diff(index, other), INDEX, Target.INDEX),
 						List.of(SchemaDriftRules.INDEX_DEFINITION, SchemaDriftRules.OTHER_PROPERTY));
 			}
 			final List<Index> unmatchedActual = new ArrayList<>();
@@ -456,7 +447,7 @@ public final class SchemaDriftAnalyzer {
 					unmatchedActual.add(index);
 				}
 			}
-			pair(container, expected.getName(), unmatchedExpected, unmatchedActual, INDEX, INDEX_TEXT, Index::clone,
+			pair(container, expected.getName(), unmatchedExpected, unmatchedActual, INDEX, Target.INDEX, Index::clone,
 					(table, index) -> childTarget(container, "INDEX", table, index.getName()));
 		}
 
@@ -469,7 +460,7 @@ public final class SchemaDriftAnalyzer {
 		 * each side; reports the rest as missing or extra.
 		 */
 		private <T extends DbObject<?>> void pair(final Container container, final String table, final List<T> expected,
-				final List<T> actual, final Classifier classifier, final Set<String> text,
+				final List<T> actual, final Classifier classifier, final Target text,
 				final java.util.function.UnaryOperator<T> cloner, final TargetFactory<T> targets) {
 			final boolean[][] same = new boolean[expected.size()][actual.size()];
 			for (int i = 0; i < expected.size(); i++) {
@@ -530,7 +521,7 @@ public final class SchemaDriftAnalyzer {
 
 		@SuppressWarnings("unchecked")
 		private boolean sameDefinition(final DbObject<?> expected, final DbObject<?> copy, final Classifier classifier,
-				final Set<String> text) {
+				final Target text) {
 			if (expected.getClass() != copy.getClass()) {
 				return false;
 			}
@@ -556,7 +547,7 @@ public final class SchemaDriftAnalyzer {
 				}
 				final DiagnosticRule rule = REMARKS.contains(property) ? SchemaDriftRules.OTHER_PROPERTY
 						: SchemaDriftRules.VIEW_DEFINITION;
-				addProperty(split, rule, VIEW_TEXT, property, entry.getValue());
+				addProperty(split, rule, Target.VIEW, property, entry.getValue());
 			}
 			compared(target, null, split, List.of(SchemaDriftRules.VIEW_DEFINITION, SchemaDriftRules.OTHER_PROPERTY));
 		}
@@ -570,7 +561,7 @@ public final class SchemaDriftAnalyzer {
 			final Split split = split(diff(expected, actual),
 					property -> REMARKS.contains(property) ? SchemaDriftRules.OTHER_PROPERTY
 							: SchemaDriftRules.SEQUENCE_DEFINITION,
-					Set.of());
+					null);
 			compared(target, null, split,
 					List.of(SchemaDriftRules.SEQUENCE_DEFINITION, SchemaDriftRules.OTHER_PROPERTY));
 		}
@@ -621,7 +612,7 @@ public final class SchemaDriftAnalyzer {
 			return difference;
 		}
 
-		private Split split(final DbObjectDifference difference, final Classifier classifier, final Set<String> text) {
+		private Split split(final DbObjectDifference difference, final Classifier classifier, final Target text) {
 			final Split split = new Split();
 			for (final Map.Entry<String, Difference<?>> entry : difference.getChangedProperties().entrySet()) {
 				final String property = entry.getKey();
@@ -636,35 +627,17 @@ public final class SchemaDriftAnalyzer {
 			return split;
 		}
 
-		private static void addProperty(final Split split, final DiagnosticRule rule, final Set<String> text,
+		private static void addProperty(final Split split, final DiagnosticRule rule, final Target text,
 				final String property, final Difference<?> difference) {
-			final Object expected = difference.getOriginal();
-			final Object actual = difference.getTarget();
-			final String left = text.contains(property) ? text(expected) : null;
-			final String right = text.contains(property) ? text(actual) : null;
-			if (left != null && right != null) {
-				if (DriftExpressions.sameText(left, right)) {
-					return;
-				}
-				split.add(rule, true, new PropertyDifference(property, render(left), render(right)));
-				return;
+			final ExpressionTexts.Comparison comparison = ExpressionTexts.compare(text, property, difference);
+			switch (comparison.outcome()) {
+			case SAME_TEXT -> {
+				// Equal after the trivial normalization: no difference.
 			}
-			split.add(rule, false, property(property, difference));
-		}
-
-		/**
-		 * Text of an expression value: a string, or the lines of a statement joined by
-		 * line breaks. Returns {@code null} for any other value.
-		 */
-		private static String text(final Object value) {
-			if (value instanceof String string) {
-				return string;
+			case TEXT_DIFFERENT -> split.add(rule, true,
+					new PropertyDifference(property, render(comparison.expected()), render(comparison.actual())));
+			case NOT_EXPRESSION -> split.add(rule, false, property(property, difference));
 			}
-			if (value instanceof Collection<?> lines && !lines.isEmpty()
-					&& lines.stream().allMatch(String.class::isInstance)) {
-				return String.join("\n", lines.stream().map(String.class::cast).toList());
-			}
-			return null;
 		}
 
 		/**

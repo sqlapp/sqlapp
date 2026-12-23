@@ -75,7 +75,17 @@ public record SchemaDeclarationResult(DbCommonObject<?> candidate, ManagedScope 
 		/** An existing object was replaced by the supplemental Schema. */
 		REPLACED_BY_SUPPLEMENT,
 		/** A column rename declaration was not needed. */
-		RENAME_NOT_APPLIED
+		RENAME_NOT_APPLIED,
+		/**
+		 * A declared SQL expression, such as a CHECK condition, is kept as written;
+		 * the author is responsible for its column names and quoting.
+		 */
+		EXPRESSION_AS_WRITTEN,
+		/**
+		 * A table with renamed columns has CHECK conditions or index predicates whose
+		 * text the renames do not rewrite; review them by hand.
+		 */
+		EXPRESSION_ON_RENAMED_TABLE
 	}
 
 	/** One remark about the named object. */
