@@ -25,10 +25,13 @@ module dev.sqlapp.core.firebird {
 	exports dev.sqlapp.data.db.dialect.firebird;
 	exports dev.sqlapp.data.db.dialect.firebird.bulk;
 	exports dev.sqlapp.data.db.dialect.firebird.metadata;
+	exports dev.sqlapp.data.db.dialect.firebird.model;
 	exports dev.sqlapp.data.db.dialect.firebird.resolver;
 	exports dev.sqlapp.data.db.dialect.firebird.sql to dev.sqlapp.core;
 	provides dev.sqlapp.jdbc.bulk.BulkInsertProvider with
 			dev.sqlapp.data.db.dialect.firebird.bulk.FirebirdBulkInsertProvider;
+	provides dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider with
+			dev.sqlapp.data.db.dialect.firebird.model.FirebirdMigrationModelExecutorProvider;
 	provides dev.sqlapp.jdbc.bulk.BulkUpsertProvider with
 			dev.sqlapp.data.db.dialect.firebird.bulk.FirebirdBulkUpsertProvider;
 }

@@ -21,7 +21,7 @@ final class SapHanaModelCatalog {
 			"system-versioning or application-time periods", "a structured privilege check", "masked columns",
 			"series data", "schema flexibility", "record commit timestamps", "replication", "insert-only rows",
 			"an invalid definition", "parameters", "anonymization", "a result cache", "a check option",
-			"a read-only definition", "incoming foreign keys", "triggers", "generated, identity or hidden columns");
+			"incoming foreign keys", "triggers", "generated, identity or hidden columns");
 
 	private SapHanaModelCatalog() {
 	}
@@ -51,7 +51,7 @@ final class SapHanaModelCatalog {
 				  CASE WHEN T.HAS_RECORD_COMMIT_TIMESTAMP = 'TRUE' THEN 1 ELSE 0 END,
 				  CASE WHEN T.IS_REPLICA = 'TRUE' OR T.IS_REPLICATION_LOG_ENABLED = 'TRUE' THEN 1 ELSE 0 END,
 				  CASE WHEN T.IS_INSERT_ONLY = 'TRUE' THEN 1 ELSE 0 END,
-				  0, 0, 0, 0, 0, 0,
+				  0, 0, 0, 0, 0,
 				  (SELECT COUNT(*) FROM REFERENTIAL_CONSTRAINTS R
 				    WHERE R.REFERENCED_SCHEMA_NAME = T.SCHEMA_NAME AND R.REFERENCED_TABLE_NAME = T.TABLE_NAME),
 				  %s,
@@ -71,7 +71,6 @@ final class SapHanaModelCatalog {
 				  CASE WHEN V.HAS_ANONYMIZATION = 'TRUE' THEN 1 ELSE 0 END,
 				  CASE WHEN V.HAS_CACHE = 'NONE' THEN 0 ELSE 1 END,
 				  CASE WHEN V.HAS_CHECK_OPTION = 'TRUE' THEN 1 ELSE 0 END,
-				  CASE WHEN V.IS_READ_ONLY = 'TRUE' THEN 1 ELSE 0 END,
 				  0,
 				  %s,
 				  0

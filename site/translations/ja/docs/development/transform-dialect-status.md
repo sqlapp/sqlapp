@@ -13,15 +13,15 @@
 
 ## サマリー {#summary}
 
-- **対応済み: 18 / 30 Dialect**（17 種は `VIEW` / `TABLE` / `INCREMENTAL` 全対応、**HiRDB** は現在 `TABLE` のみ対応）
-  - **トランザクション実行 (`supportsTransactions() = true`)**: 10 Dialect（`PostgreSQL`, `Aurora PostgreSQL`, `AlloyDB`, `YugabyteDB`, `CockroachDB`, `EDB Postgres Advanced Server`, `SQL Server`, `Db2 (LUW)`, `DuckDB`, `SQLite`）
-  - **Auto-commit / モデル単位公開 (`supportsTransactions() = false`)**: 8 Dialect（`Oracle`, `MySQL`, `Aurora MySQL`, `MariaDB`, `ClickHouse`, `H2`, `HSQLDB`, `HiRDB`）
-- **未対応: 12 / 30 Dialect**
-  - **6 Dialect** は `sqlapp-core-dialect-test/src/dockerTest` に既存の Docker テスト基盤あり
+- **対応済み: 20 / 30 Dialect**（19 種は `VIEW` / `TABLE` / `INCREMENTAL` 全対応、**HiRDB** は現在 `TABLE` のみ対応）
+  - **トランザクション実行 (`supportsTransactions() = true`)**: 11 Dialect（`PostgreSQL`, `Aurora PostgreSQL`, `AlloyDB`, `YugabyteDB`, `CockroachDB`, `EDB Postgres Advanced Server`, `SQL Server`, `Db2 (LUW)`, `SAP HANA`, `DuckDB`, `SQLite`）
+  - **Auto-commit / モデル単位公開 (`supportsTransactions() = false`)**: 9 Dialect（`Oracle`, `MySQL`, `Aurora MySQL`, `MariaDB`, `ClickHouse`, `H2`, `HSQLDB`, `Firebird`, `HiRDB`）
+- **未対応: 10 / 30 Dialect**
+  - **4 Dialect** は `sqlapp-core-dialect-test/src/dockerTest` に既存の Docker テスト基盤あり
   - **6 Dialect** は Docker テスト基盤なし（クラウド・メインフレーム・レガシー・組み込み等）
 - **厳密な解決**: 全 Provider が `dialect instanceof ...` に加えて `dialect.getProductName()` を厳密に照合しているため、派生 Dialect（例: `sqlapp-core-edb-oracle`）が親 Provider に誤って解決されることはありません。
 
-## 対応済み Dialect（18 種） {#supported-dialects}
+## 対応済み Dialect（20 種） {#supported-dialects}
 
 ### Provider 条件と基本構成 {#provider-gates-and-base-architecture}
 
@@ -35,6 +35,7 @@
 | **EDB Postgres Advanced Server** | `sqlapp-core-edb-oracle` | `EdbOracle` && `"EDB Postgres Advanced Server"` | EPAS 14–18 + PgJDBC + `edb_stmt_level_tx=off` | `PostgresMigrationModelExecutor` | あり | `COMMENT ON`（製品独自 prefix） | `src/test` + `dockerTest`（通常の PostgreSQL による対照） |
 | **SQL Server** | `sqlapp-core-sqlserver` | `SqlServer2000` && `"Microsoft SQL Server"` | major >= 13 (SQL Server 2016+) | `AbstractMigrationModelExecutor` | あり | Extended Property | `src/test`（統合テスト） |
 | **Db2 (LUW)** | `sqlapp-core-db2` | `Db2_1150` && `"DB2"` | 11.5+ + ユーザー一時表スペース | `AbstractMigrationModelExecutor` | あり | `COMMENT ON`（ハッシュ化した識別子） + `SQLAPP_TRANSFORM_LOCK` の行 | `src/test` + `dockerTest` |
+| **SAP HANA** | `sqlapp-core-saphana` | `SapHana`（`SapHanaCloud` を除く） && `"SAP HANA"` | HANA 2.0（major 2）、実行中は DDL 自動コミットを無効化 | `AbstractMigrationModelExecutor` | あり | テーブル／ビューのコメント（ハッシュ化した識別子） + `SQLAPP_TRANSFORM_LOCK` の行 | `src/test` + `dockerTest` |
 | **Oracle** | `sqlapp-core-oracle` | `Oracle` && `"Oracle"`（`create` で `Oracle12c` 必須） | 12.2+ | `AbstractMigrationModelExecutor` | なし | `COMMENT ON` + `SQLAPP_TRANSFORM_STATE` | `src/test`（単体 + 統合） |
 | **MySQL** | `sqlapp-core-mysql` | `MySql8019` && `"MySQL"` | 8.0.19+ | `AbstractMySqlFamilyMigrationModelExecutor` | なし | `_sqlapp_transform_state` | `src/test` + `dockerTest` |
 | **Aurora MySQL** | `sqlapp-core-aurora-mysql` | `AuroraMySql80/84` && `"Aurora MySQL"` | `innodb_read_only=0`（Writer） | `AbstractMySqlFamilyMigrationModelExecutor` | なし | `_sqlapp_transform_state` | `src/test` + `dockerTest` |
@@ -44,6 +45,7 @@
 | **SQLite** | `sqlapp-core-sqlite` | `Sqlite` && `"SQLite"` | 3.37+（`STRICT ANY` 必須） | `AbstractMigrationModelExecutor` | あり | `main._sqlapp_transform_state` | `src/test`（実 DB） |
 | **H2** | `sqlapp-core-h2` | `H2_200` && `"H2"` | 2.x + `CASE_INSENSITIVE_IDENTIFIERS=false` | `AbstractMigrationModelExecutor` | なし | `_sqlapp_transform_state` | `src/test`（実 DB） |
 | **HSQLDB** | `sqlapp-core-hsql` | `Hsql2_4_0` && `"HSQL"` | 2.7+ + `SQL_TEXT` / `ignore_case=false` | `AbstractMigrationModelExecutor` | なし | `_sqlapp_transform_state` | `src/test`（実 DB） |
+| **Firebird** | `sqlapp-core-firebird` | `Firebird30` && `"Firebird"` | 3.0+ + 既定文字セット UTF8 + auto-commit | `AbstractMigrationModelExecutor` | なし | 関係のコメント + `SQLAPP_TRANSFORM_STATE` | `src/test` + `dockerTest`（3.0 / 4.0 / 5.0） |
 | **HiRDB** | `sqlapp-core-hirdb` | `HiRDB` && `"HiRDB"` | V10 (`major == 10`)、`TABLE` のみ、1 run 1 schema | `AbstractMigrationModelExecutor` | なし | `COMMENT ON` (`MASTER.SQL_TABLES`) | `src/test` |
 
 ### 機能マトリクス {#capability-matrix}
@@ -58,6 +60,7 @@
 | **EDB Postgres Advanced Server** | `TRUNCATE`（既定） / `DELETE` | あり（既定 3s） | `pg_advisory_xact_lock` | なし | なし | あり / あり | なし | なし |
 | **SQL Server** | `DELETE`（既定） / `TRUNCATE` | あり（既定 3s） | `sp_getapplock` + `TABLOCKX` | あり | なし | あり（XID なし） / なし | あり | なし |
 | **Db2 (LUW)** | `AUTO` / `DELETE` のみ | あり（秒単位、既定 3s） | ロック表の行 + `CURRENT LOCK TIMEOUT` | なし | なし | なし / なし | なし | なし |
+| **SAP HANA** | `DELETE`（既定） / `TRUNCATE` | あり（ミリ秒単位、既定 3s） | ロック表の行 + セッションのロック待機時間 | なし | なし | なし / なし | あり（`ROWSTORE` / `COLUMNSTORE`） | なし |
 | **Oracle** | `AUTO` / `DELETE` のみ | あり（秒単位、既定 3s） | テーブルロック待機秒設定 | なし | なし | なし / なし | なし | なし |
 | **MySQL** | 既定のみ（指定不可） | なし | モデル単位公開 | なし | なし | なし / なし | なし | なし |
 | **Aurora MySQL** | 既定のみ | なし | モデル単位公開 | なし | なし | なし / なし | なし | なし |
@@ -67,6 +70,7 @@
 | **SQLite** | `AUTO` / `DELETE` のみ | なし | `UPDATE` による書込ロック先取り | なし | なし | なし / なし | なし | なし |
 | **H2** | 既定のみ | なし | 呼出側協調 | なし | なし | なし / なし | なし | なし |
 | **HSQLDB** | `AUTO` / `DELETE` のみ | なし | 呼出側協調 | なし | なし | なし / なし | なし | なし |
+| **Firebird** | `AUTO` / `DELETE` のみ | なし（Jaybird TPB） | 呼出側協調 | なし | なし | なし / なし | なし | なし |
 | **HiRDB** | `AUTO` / `DELETE` のみ（`TABLE` のみ） | なし | モデル単位 DML トランザクション | なし | なし | なし / なし | なし | なし |
 
 ## 共通基盤と実装パターン {#shared-utilities-and-implementation-patterns}
@@ -83,24 +87,22 @@
    - 例: `PostgresMigrationModelExecutor` を継承する Aurora PostgreSQL, AlloyDB, YugabyteDB, CockroachDB, EDB Postgres Advanced Server。
    - `PostgresMigrationModelExecutor` の `supportsStructuralRebuild()` と `supportsTreeSteps()` は `getClass() == PostgresMigrationModelExecutor.class` でガードされており、サブクラス側で実機検証のうえ明示的に開放する設計です。
 2. **パターン B: Transactional DDL + 独自カタログ・再構築**
-   - 例: `SqlServerMigrationModelExecutor`, `SqliteMigrationModelExecutor`, `Db2MigrationModelExecutor`。
+   - 例: `SqlServerMigrationModelExecutor`, `SqliteMigrationModelExecutor`, `Db2MigrationModelExecutor`, `SapHanaMigrationModelExecutor`。
    - `SqlServerMigrationModelExecutor` は `MigrationModelRebuildPlan`（1b）と `MigrationModel.Storage` 対応のリファレンス実装です。
 3. **パターン C: Non-Transactional DDL (`auto-commit`) + 状態テーブル + モデル単位 DML Tx**
-   - 例: `OracleMigrationModelExecutor`, `AbstractMySqlFamilyMigrationModelExecutor`, `H2MigrationModelExecutor`, `HsqlMigrationModelExecutor`。
+   - 例: `OracleMigrationModelExecutor`, `AbstractMySqlFamilyMigrationModelExecutor`, `H2MigrationModelExecutor`, `HsqlMigrationModelExecutor`, `FirebirdMigrationModelExecutor`。
    - `supportsTransactions() = false` とし、部分公開・不確定結果を `MigrationModelPublicationException` で明示報告します。
 4. **パターン D: 分析 / OLAP エンジン独自方式**
    - 例: `DuckDbMigrationModelExecutor`（CSV/Parquet ファイルソース直接読込）、`ClickHouseMigrationModelExecutor`（Atomic DB ステージ swap）。
 
-## 未対応 Dialect（12 種）とエンハンス候補 {#unsupported-dialects}
+## 未対応 Dialect（10 種）とエンハンス候補 {#unsupported-dialects}
 
-### `sqlapp-core-dialect-test` に既存 Docker テスト基盤がある Dialect（6 種） {#unsupported-with-docker-tests}
+### `sqlapp-core-dialect-test` に既存 Docker テスト基盤がある Dialect（4 種） {#unsupported-with-docker-tests}
 
 `sqlapp-core-dialect-test/src/dockerTest` にコンテナテスト基盤が既にあり、実 DB 検証まで進めやすい優先候補です。
 
 | Dialect | モジュール | 想定パターン | 設計・実装時の主なポイント |
 |---|---|---|---|
-| **SAP HANA** | `sqlapp-core-saphana` | パターン C（Non-Transactional DDL） | `LOCAL TEMPORARY COLUMN TABLE`、`UPSERT`/`MERGE`、`Storage`（`ROWSTORE`/`COLUMNSTORE`）対応候補。 |
-| **Firebird** | `sqlapp-core-firebird` | パターン B または C | 同一トランザクション内の未コミット DDL に対する可視性制約に注意が必要。 |
 | **Google Cloud Spanner** | `sqlapp-core-spanner` | パターン C（Non-Transactional DDL） | DDL ライフサイクル分離、一時テーブル制約、主キー必須、エミュレータとの挙動差。 |
 | **Informix** | `sqlapp-core-informix` | パターン B または C | ログモード（ANSI / Buffered）依存のトランザクション挙動、`TEMP TABLE` 構文。 |
 | **Sybase (SAP ASE)** | `sqlapp-core-sybase` | パターン C（既定で `ddl in tran` 無効） | `ddl in tran` 設定依存、`#tmp` テーブル、SQL Server との T-SQL 差分。 |
@@ -117,7 +119,7 @@
 | **Dr.Sum** | `sqlapp-core-drsum` | 商用分析 DB。ローカルテスト環境なし。 |
 | **MS Access (MDB)** | `sqlapp-core-mdb` | SQL/DDL 機能制約が大きく Transform 実行対象としては低優先。 |
 
-## 既存 18 Dialect の機能ギャップ {#capability-gaps}
+## 既存 20 Dialect の機能ギャップ {#capability-gaps}
 
 1. **HiRDB のマテリアライズ機能拡充**
    - `HiRDBMigrationModelExecutor` は現在パラメータなし `TABLE` モデルのみ対応（`VIEW`・`INCREMENTAL`・パラメータ付き `TABLE` は未対応）。
@@ -128,13 +130,13 @@
    - 現状: **PostgreSQL** のみ対応。
    - 次の候補: **Aurora PostgreSQL**、**AlloyDB**、**SQL Server**。
 4. **ストレージレイアウト (`supportsStorage`: `ROWSTORE` / `COLUMNSTORE`)**
-   - 現状: **SQL Server** のみ対応。
-   - 将来候補: **SAP HANA**（新規追加時）、**MariaDB**（ColumnStore）。
+   - 現状: **SQL Server** と **SAP HANA**（行テーブルまたは列テーブル）が対応。
+   - 将来候補: **MariaDB**（ColumnStore）。
 5. **トランザクション証跡・ステータス照会**
    - ステータス照会は **PostgreSQL** / **Aurora PostgreSQL** / **AlloyDB** のみ実装。
    - **SQL Server** / **YugabyteDB** / **CockroachDB** は照会可能な XID を持たないバージョン・設定証跡のみ返却。
 6. **ドキュメント整合性**
-   - [migration-models.md](../gradle-plugin/migration-models.md) 冒頭のサマリーは DuckDB / ClickHouse / PostgreSQL / SQL Server の 4 種のみ記載のままとなっており、18 Dialect 全体の反映が未了。
+   - [migration-models.md](../gradle-plugin/migration-models.md) 冒頭のサマリーは DuckDB / ClickHouse / PostgreSQL / SQL Server の 4 種のみ記載のままとなっており、20 Dialect 全体の反映が未了。
 
 7. **EPAS の実機検証**
    - `Db2TransformIntegrationTest` は Db2 12.1.5 Community Edition で成功しています。`EdbOracleTransformIntegrationTest` も成功していますが、EPAS の JDBC 識別情報を付けた通常の PostgreSQL で実行しています。EPAS の Oracle 互換設定（`edb_redwood_date`、`edb_stmt_level_tx`、空文字の扱い）の検証には、引き続き実際の EPAS サーバーが必要です。

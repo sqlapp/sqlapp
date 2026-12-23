@@ -372,7 +372,7 @@ tasks.register('edbOracleCompatibilityTest') {
 }
 
 tasks.register('firebirdCompatibilityTest', Test) {
-	description = 'Runs Firebird unit tests and disposable 2.5/3/4/5 schema, bulk and JDBC-tree integration tests.'
+	description = 'Runs Firebird unit tests and disposable 2.5/3/4/5 schema, bulk, JDBC-tree and 3/4/5 Transform integration tests.'
 	group = 'verification'
 	dependsOn ':sqlapp-core-firebird:test'
 	testClassesDirs = sourceSets.dockerTest.output.classesDirs

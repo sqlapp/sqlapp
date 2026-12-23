@@ -1063,3 +1063,87 @@ INCREMENTALモデルを実行できます。動作は[PostgreSQLのモデル](#p
 
 コンテナテストは、EPASのJDBC識別情報を付けた通常のPostgreSQLを使います。EPAS本体や
 Oracle互換の設定は検証していません。
+
+## SAP HANAのモデル {#sap-hana-models}
+
+SAP HANA 2.0（`sqlapp-core-saphana`）では、同じコマンド・Gradleタスクから
+VIEW、TABLE、INCREMENTALモデルを実行できます。SAP HANA Cloudは動作を検証していないため、まだ対象外です。
+実行中はDDLの自動コミットを無効にする（`SET TRANSACTION AUTOCOMMIT DDL OFF`）ため、
+作成した出力、所有権のコメント、行、リネージ、データテストをまとめてコミットまたはロールバックします。
+元のDDL自動コミットとロック待機時間は、コミットまたはロールバックの確定後に復元します。
+
+```yaml
+models:
+  - name: sales
+    schema: MART
+    materialized: incremental
+    storage: rowstore
+    columns:
+      - {name: id, type: BIGINT, notNull: true}
+      - {name: amount, type: DECIMAL(18,2)}
+    primaryKey: [id]
+    query: SELECT "id", "amount" FROM "RAW"."SALES"
+```
+
+- 出力は既定で列テーブルです。`storage: rowstore` または `columnstore` を指定すると行テーブルまたは
+  列テーブルを作成します。既存のテーブルの格納方式が異なる場合は拒否します。
+- 出力には `sqlapp-hana-transform:1 id=<hash>` のようなコメントを付け、差分モデルではリネージの
+  フィンガープリントも記録します。マーカーのないリレーション、名前の変更や移動をしたリレーションは拒否します。
+- `AUTO` の置き換えはDELETEとINSERTを使います。明示的な `TRUNCATE` にも対応し、実行と一緒に
+  ロールバックされます。INCREMENTALは宣言した主キーでMERGEします。
+- 実行時、出力スキーマごとに初回だけ `SQLAPP_TRANSFORM_LOCK` 表を作成し、出力ごとに1行を
+  一定の順序でロックします。これにより、同じ出力に書き込むsqlappの実行どうしを排他します。
+  ほかのプログラムは止めません。この名前は予約されています。
+- `lockTimeout` はセッションのロック待機時間をミリ秒単位で設定します（既定は3秒）。HANAのロック待機
+  タイムアウトやデッドロックはトランザクション全体をロールバックし、実行は失敗します。
+- 行はローカル一時列テーブルにステージします。出力の型へのキャストで値が変わる場合は拒否します。
+  宣言していない浮動小数点の `DECIMAL` 列や、HANAが比較で無視する末尾の空白を含む文字列も対象です。
+  `DECIMAL` 列には精度を宣言してください。
+- 列や主キーの変更、既存の列が変わるビュー、ビューとテーブルの種類の変更は拒否します。
+  `rebuildStructure` とツリーステップには対応していません。被参照外部キー、ユーザートリガー、
+  システムバージョニングやアプリケーション時間の期間、構造化権限チェック、マスク列・生成列・ID列・
+  隠し列、シリーズデータ、スキーマの柔軟性、レプリケーションのいずれかを持つテーブルは拒否します。
+  計算ビュー、列ビュー、パラメーター付きのビュー、キャッシュ付きのビューも拒否します。
+- 宣言できる型はBOOLEAN、TINYINT、SMALLINT、INT、BIGINT、REAL、DOUBLE、DECIMAL、NUMERIC、VARCHAR、
+  NVARCHAR、VARBINARY、DATE、TIME、SECONDDATE、TIMESTAMPです。VIEWモデルにはパラメーターのない
+  SQLが必要です。文字列のモデルパラメーターは5000文字までです。名前は常に引用符で囲みます。
+- SAP HANAには完了したトランザクションを照会する手段がないため、証跡に `transactionId` はありません。
+  コミット応答が失われた場合は手動で照合してください。
+
+## Firebirdのモデル {#firebird-models}
+
+Firebird 3.0以降（`sqlapp-core-firebird`）では、同じコマンド・Gradleタスクから
+VIEW、TABLE、INCREMENTALモデルを実行できます。FirebirdはDDLをトランザクションとともに確定し、
+同じトランザクション内で先に作成した表、ビュー、列を後の文から使えません。
+そのため自動コミット接続で実行し、DDLは文ごとに確定します。各モデルの行と増分リネージは、
+モデル単位の1つのDMLトランザクションでまとめて公開します。後続のモデルやデータテストが失敗しても、
+それより前に公開したモデルは残ります。
+
+- Firebirdにはスキーマがないため、`schema`を指定したモデルは拒否します。
+  データベースの既定文字セットはUTF8である必要があります。
+- 各出力には`sqlapp-firebird-table:1 id=<hash> owner=<uuid>`のようなコメント
+  （ビューは`sqlapp-firebird-view:1 id=<hash>`）を付けます。マーカーのない関係や
+  名前を変えた関係は拒否します。増分リネージは`SQLAPP_TRANSFORM_STATE`表に保持し、
+  行と一緒に変更します。この名前は予約済みです。
+- FirebirdにはTRUNCATEがありません。`AUTO`はDELETEとINSERTで行を置き換え、
+  明示的な`TRUNCATE`は拒否します。INCREMENTALは宣言した主キーでMERGEします。
+- `lockTimeout`は拒否します。ロック待機は接続のJaybirdトランザクションパラメーター
+  （例: `isc_tpb_lock_timeout`）に従います。sqlappは実行間のロックを取らないため、
+  出力への書き込みは呼び出し側で調整してください。
+- 行は接続ごとに内容が分かれるグローバル一時表（`ON COMMIT PRESERVE ROWS`）にステージングし、
+  モデルごとに削除します。出力の型へのキャストで値が変わる場合は拒否します。
+  Firebirdが比較で無視する末尾空白を持つテキストも対象です。
+- DDLはロールバックできないため、既存の列が変わるビューは`CREATE OR ALTER VIEW`の実行前に拒否します。
+  末尾への列の追加は許可します。表の列や主キーの変更、ビューと表の種類の変更は拒否し、
+  `rebuildStructure`とツリーステップは未対応です。ユーザートリガー、参照される外部キー、
+  計算列・識別列、外部ファイルを持つ表は拒否します。
+- 宣言できる型はBOOLEAN、SMALLINT、INT、BIGINT、REAL、DOUBLE、DECIMAL、NUMERIC、
+  CHAR、VARCHAR、VARBINARY、DATE、TIME、TIMESTAMPで、Firebird 4.0以降では
+  TIME / TIMESTAMP WITH TIME ZONEも使えます。テキストとバイナリの列には長さが必要です。
+  識別子はFirebird 3.0では31バイト、4.0以降では63文字までです。VIEWモデルはパラメーターのないSQLが必要です。
+  Firebirdは型のないパラメーターを記述できないため、バインドパラメーターは値から決めた型にキャストします。
+  名前は常に引用符で囲みます。
+- 公開に失敗した場合や結果が不確定な場合は、結果種別付きの`FirebirdModelPublicationException`を送出します。
+  再実行の前に出力とリネージを確認してください。
+
+コンテナテストはFirebird 3.0.10、4.0.2、5.0で実行しています。

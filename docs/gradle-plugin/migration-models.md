@@ -1471,3 +1471,99 @@ lookup. The differences are:
 
 The container tests use upstream PostgreSQL with an EPAS JDBC identity; they do
 not exercise EPAS itself or its Oracle compatibility settings.
+
+## SAP HANA models {#sap-hana-models}
+
+SAP HANA 2.0 (`sqlapp-core-saphana`) runs VIEW, TABLE and INCREMENTAL models from
+the same command and Gradle task. SAP HANA Cloud is not resolved yet; its behavior
+is not verified. For the run, sqlapp turns off DDL auto-commit
+(`SET TRANSACTION AUTOCOMMIT DDL OFF`), so created outputs, ownership comments,
+rows, lineage and data tests commit or roll back as one transaction. The previous
+DDL auto-commit and lock wait timeout are restored after the commit or rollback.
+
+```yaml
+models:
+  - name: sales
+    schema: MART
+    materialized: incremental
+    storage: rowstore
+    columns:
+      - {name: id, type: BIGINT, notNull: true}
+      - {name: amount, type: DECIMAL(18,2)}
+    primaryKey: [id]
+    query: SELECT "id", "amount" FROM "RAW"."SALES"
+```
+
+- Outputs are column tables by default. `storage: rowstore` or `columnstore`
+  creates a row or column table; an existing table of the other store is refused.
+- Each output carries a comment such as `sqlapp-hana-transform:1 id=<hash>`, plus
+  the lineage fingerprint for incremental models. Relations without the marker, or
+  renamed or moved ones, are refused.
+- `AUTO` replaces rows with DELETE and INSERT; explicit `TRUNCATE` is also
+  supported and rolls back with the run. INCREMENTAL merges on the declared
+  primary key.
+- A run creates an `SQLAPP_TRANSFORM_LOCK` table once per output schema and locks
+  one row per output in one order, so sqlapp runs that write the same outputs
+  exclude each other; other writers are not blocked. The name is reserved.
+- `lockTimeout` sets the session lock wait timeout in milliseconds (3 seconds by
+  default). A HANA lock wait timeout or deadlock rolls back the whole transaction,
+  and the run fails.
+- Rows are staged in local temporary column tables. Values that would change when
+  cast to the output type are refused, including undeclared floating-point
+  `DECIMAL` columns and text whose trailing blanks HANA would ignore in a
+  comparison. Declare a precision for `DECIMAL` columns.
+- Changed columns or primary keys, views whose existing columns change, and
+  view/table kind changes are refused; `rebuildStructure` and tree steps are not
+  supported. Tables with incoming foreign keys, user triggers, system-versioning or
+  application-time periods, structured privilege checks, masked, generated,
+  identity or hidden columns, series data, schema flexibility or replication are
+  refused, as are calculation, column, parameterized or cached views.
+- Supported declared types: BOOLEAN, TINYINT, SMALLINT, INT, BIGINT, REAL, DOUBLE,
+  DECIMAL, NUMERIC, VARCHAR, NVARCHAR, VARBINARY, DATE, TIME, SECONDDATE and
+  TIMESTAMP. VIEW models need parameter-free SQL. Text model parameters hold at
+  most 5000 characters. Names are always quoted.
+- The evidence has no `transactionId`: SAP HANA keeps no lookup of a finished
+  transaction, so reconcile a lost commit acknowledgement manually.
+
+## Firebird models {#firebird-models}
+
+Firebird 3.0 and later (`sqlapp-core-firebird`) run VIEW, TABLE and INCREMENTAL
+models from the same command and Gradle task. Firebird commits DDL with its
+transaction, and a statement cannot use a table, view or column created earlier
+in the same transaction. The run therefore uses an auto-commit connection: each
+DDL statement commits, and the rows and incremental lineage of each model are
+published together in one model-owned DML transaction. A later model or data-test
+failure keeps the models published before it.
+
+- Firebird has no schemas: a model with `schema` is refused. The database default
+  character set must be UTF8.
+- Each output carries a comment such as `sqlapp-firebird-table:1 id=<hash> owner=<uuid>`
+  (`sqlapp-firebird-view:1 id=<hash>` for views). Relations without the marker,
+  or renamed ones, are refused. Incremental lineage is kept in the
+  `SQLAPP_TRANSFORM_STATE` table and changes with the rows; the name is reserved.
+- Firebird has no TRUNCATE. `AUTO` replaces rows with DELETE and INSERT; explicit
+  `TRUNCATE` is rejected. INCREMENTAL merges on the declared primary key.
+- `lockTimeout` is rejected: lock waits follow the Jaybird transaction parameters
+  of the connection (for example `isc_tpb_lock_timeout`). sqlapp takes no locks
+  between runs, so callers coordinate writers of the outputs.
+- Rows are staged in global temporary tables (`ON COMMIT PRESERVE ROWS`) whose rows
+  are private to the connection. The tables are dropped after each model.
+  Values that would change when cast to the output type are refused, including
+  text whose trailing blanks Firebird ignores in comparisons.
+- Because DDL cannot be rolled back, a view whose existing columns would change is
+  refused before `CREATE OR ALTER VIEW` runs; new trailing columns are allowed.
+  Changed table columns or primary keys and view/table kind changes are refused;
+  `rebuildStructure` and tree steps are not supported. Tables with user triggers,
+  incoming foreign keys, computed or identity columns, or an external file are
+  refused.
+- Supported declared types: BOOLEAN, SMALLINT, INT, BIGINT, REAL, DOUBLE, DECIMAL,
+  NUMERIC, CHAR, VARCHAR, VARBINARY, DATE, TIME and TIMESTAMP, plus TIME and
+  TIMESTAMP WITH TIME ZONE on Firebird 4.0 and later. Text and binary columns need
+  a length. Identifiers hold 31 bytes on Firebird 3.0 and 63 characters on 4.0 and
+  later. VIEW models need parameter-free SQL. Firebird cannot describe an untyped
+  parameter, so bound parameters are cast to a type taken from their value. Names
+  are always quoted.
+- A failed or uncertain publication raises `FirebirdModelPublicationException`
+  with its outcome; review the output and its lineage before retrying.
+
+The container tests run against Firebird 3.0.10, 4.0.2 and 5.0.

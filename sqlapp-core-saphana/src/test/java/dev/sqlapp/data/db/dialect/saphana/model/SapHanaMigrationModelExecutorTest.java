@@ -28,7 +28,7 @@ import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement;
 import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
 
 class SapHanaMigrationModelExecutorTest {
-	private static final int FLAGS = 19;
+	private static final int FLAGS = 18;
 
 	@SuppressWarnings("unchecked")
 	private static <T> T proxy(Class<T> type, java.lang.reflect.InvocationHandler handler) {
