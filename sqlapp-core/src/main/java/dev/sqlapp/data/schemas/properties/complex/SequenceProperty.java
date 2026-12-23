@@ -70,11 +70,20 @@ public interface SequenceProperty<T extends DbCommonObject<?>>
 		if (CommonUtils.isEmpty(name)) {
 			this.setSequence(null);
 		} else {
-			if (this.getSequence() == null) {
+			final Sequence current = this.getSequence();
+			if (current == null) {
 				Sequence obj = new Sequence(name);
 				this.setSequence(obj);
-			} else {
-				this.getSequence().setName(name);
+			} else if (current.getParent() == null) {
+				// A sequence owned by this object: rename it and keep the identity options
+				// already set whatever the attribute order.
+				current.setName(name);
+			} else if (!CommonUtils.eq(current.getName(), name)) {
+				// A Sequence of the Schema: refer to another sequence instead of renaming
+				// this one, and do not carry its options over.
+				final Sequence obj = new Sequence(name);
+				obj.setSchemaName(current.getSchemaName());
+				this.setSequence(obj);
 			}
 		}
 		return (T) this;

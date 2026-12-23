@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 
-<catalog xml:space="preserve" name="PUBLIC" productName="HSQL Database Engine" productMajorVersion="2" productMinorVersion="7" productRevision="3" characterSemantics="Char">
+<catalog xml:space="preserve" formatVersion="1" name="PUBLIC" productName="HSQL Database Engine" productMajorVersion="2" productMinorVersion="7" productRevision="3" characterSemantics="Char">
 	<schemas>
 		<schema name="INFORMATION_SCHEMA">
 			<views>

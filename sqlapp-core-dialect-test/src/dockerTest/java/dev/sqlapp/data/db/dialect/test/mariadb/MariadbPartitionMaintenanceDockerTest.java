@@ -51,7 +51,7 @@ import dev.sqlapp.data.db.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult.Status;
 import dev.sqlapp.data.db.partition.PartitionPlanIssue;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
  * Partition maintenance on MariaDB 10.5, 11.4 and 11.8 through the plan and
@@ -674,6 +674,98 @@ class MariadbPartitionMaintenanceDockerTest {
 			}
 		} finally {
 			ReusableTestcontainers.stop(db);
+		}
+	}
+
+	/**
+	 * A key that is NULL keeps the row in the lowest partition, but the row is not
+	 * expired: the detach stops while the partition holds one. 10.5 detaches by
+	 * {@code EXCHANGE PARTITION}, 11.4 by {@code CONVERT PARTITION} under
+	 * {@code LOCK TABLES}. The column is NULL, or {@code TO_DAYS} of a zero date.
+	 */
+	@ParameterizedTest
+	@CsvSource({ "mariadb:10.5,created,false", "mariadb:11.4,created,false", "mariadb:10.5,TO_DAYS(created),true",
+			"mariadb:11.4,TO_DAYS(created),true" })
+	void aNullKeyInTheLowestPartitionStopsTheDetach(String image, String key, boolean zeroDate) throws Exception {
+		// the driver asks for TLS, which 10.5 does not set up by itself
+		MariaDBContainer db = image.equals("mariadb:11.4") ? main
+				: (MariaDBContainer) container(image).withUrlParam("sslMode", "disable");
+		if (db != main) {
+			ReusableTestcontainers.start(db);
+		}
+		try {
+			MariaDbDataSource ds = root(db);
+			String table = nextTable();
+			LocalDate current = thisMonth();
+			LocalDate oldMonth = current.minusMonths(4);
+			String oldPart = partition(table, oldMonth);
+			boolean columns = !key.contains("(");
+			String oldBound = columns ? "'" + oldMonth.plusMonths(1) + "'" : "TO_DAYS('" + oldMonth.plusMonths(1) + "')";
+			String bound = columns ? "'" + current.plusMonths(1) + "'" : "TO_DAYS('" + current.plusMonths(1) + "')";
+			try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
+				st.execute("CREATE TABLE test." + table + " (id BIGINT NOT NULL, created DATE"
+						+ (zeroDate ? " NOT NULL" : "") + ", KEY (id)) PARTITION BY RANGE"
+						+ (columns ? " COLUMNS(" + key + ")" : " (" + key + ")") + " (PARTITION " + oldPart
+						+ " VALUES LESS THAN (" + oldBound + "), PARTITION " + partition(table, current)
+						+ " VALUES LESS THAN (" + bound + "))");
+				st.execute("INSERT INTO test." + table + " VALUES (1, '" + oldMonth.plusDays(3) + "')");
+				st.execute("SET SESSION sql_mode = ''");
+				st.execute("INSERT INTO test." + table + " VALUES (2, " + (zeroDate ? "'0000-00-00'" : "NULL") + ")");
+				assertEquals(2, countRows(c, "test." + table + " PARTITION (" + oldPart + ")"));
+			}
+			File policy = writePolicy("""
+					policies:
+					  - id: %s
+					    table: test.%s
+					    interval: MONTH
+					    timeZone: UTC
+					    ahead: 0
+					    retention:
+					      months: 2
+					    expiry:
+					      action: DETACH
+					      mode: NORMAL
+					""".formatted(table, table));
+			Path runs = directory.resolve("runs-" + table);
+			ApplyPartitionMaintenanceCommand stopped = new ApplyPartitionMaintenanceCommand();
+			stopped.setDataSource(ds);
+			stopped.setPolicyFile(policy);
+			stopped.setRunDirectory(runs.toFile());
+			stopped.setAllowedExpiryOperations(ALL_EXPIRY);
+			assertThrows(CommandException.class, stopped::run);
+			PartitionExpiryResult failed = stopped.getResult().results().get(0).expiry();
+			assertEquals(PartitionExpiryResult.Status.FAILED, failed.status(), failed.message());
+			assertTrue(failed.message().contains("partition key is NULL"), failed.message());
+			try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
+				assertTrue(partitionNames(c, table).contains(oldPart));
+				assertEquals(2, countRows(c, "test." + table + " PARTITION (" + oldPart + ")"));
+				assertFalse(tableExists(c, "test", oldPart));
+				// LOCK TABLES of the detach was ended: another session writes at once
+				st.execute("SET SESSION lock_wait_timeout = 2");
+				st.execute("INSERT INTO test." + table + " VALUES (3, '" + oldMonth.plusDays(5) + "')");
+				st.execute("DELETE FROM test." + table + " WHERE id IN (2, 3)");
+			}
+			ApplyPartitionMaintenanceCommand applied = new ApplyPartitionMaintenanceCommand();
+			applied.setDataSource(ds);
+			applied.setPolicyFile(policy);
+			applied.setRunDirectory(runs.toFile());
+			applied.setAllowedExpiryOperations(ALL_EXPIRY);
+			applied.run();
+			PartitionExpiryResult detached = applied.getResult().results().get(0).expiry();
+			assertEquals(PartitionExpiryResult.Status.APPLIED, detached.status(), detached.message());
+			if (db == main && !columns) {
+				// the key is read under the lock of the conversion
+				assertTrue(detached.executedSql().stream().anyMatch(q -> q.startsWith("LOCK TABLES")),
+						detached.executedSql()::toString);
+			}
+			try (Connection c = ds.getConnection()) {
+				assertFalse(partitionNames(c, table).contains(oldPart));
+				assertEquals(1, countRows(c, "test." + oldPart));
+			}
+		} finally {
+			if (db != main) {
+				ReusableTestcontainers.stop(db);
+			}
 		}
 	}
 }

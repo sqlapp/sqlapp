@@ -91,14 +91,14 @@ class ConverterReviewFixesTest {
 
 	@Test
 	void parseFormatterAcceptsOneToNineFractionDigits() {
-		final DateTimeFormatter formatter = dev.sqlapp.util.Java8DateUtils.getParseDateTimeFormatter("H:m:s.SSS");
+		final DateTimeFormatter formatter = dev.sqlapp.util.JavaTimeUtils.getParseDateTimeFormatter("H:m:s.SSS");
 		assertEquals(LocalTime.of(1, 2, 3, 400000000), LocalTime.parse("1:2:3.4", formatter));
 		assertEquals(LocalTime.of(1, 2, 3, 123456789), LocalTime.parse("1:2:3.123456789", formatter));
 		// quoted dots and output formatters are not changed
-		assertSame(dev.sqlapp.util.Java8DateUtils.getDateTimeFormatter("H:m:s'.SSS'"),
-				dev.sqlapp.util.Java8DateUtils.getParseDateTimeFormatter("H:m:s'.SSS'"));
+		assertSame(dev.sqlapp.util.JavaTimeUtils.getDateTimeFormatter("H:m:s'.SSS'"),
+				dev.sqlapp.util.JavaTimeUtils.getParseDateTimeFormatter("H:m:s'.SSS'"));
 		assertEquals("01:02:03.400", LocalTime.of(1, 2, 3, 400000000)
-				.format(dev.sqlapp.util.Java8DateUtils.getDateTimeFormatter("HH:mm:ss.SSS")));
+				.format(dev.sqlapp.util.JavaTimeUtils.getDateTimeFormatter("HH:mm:ss.SSS")));
 	}
 
 	@Test

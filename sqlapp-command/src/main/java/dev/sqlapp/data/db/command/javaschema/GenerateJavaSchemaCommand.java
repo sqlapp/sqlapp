@@ -30,7 +30,7 @@ import dev.sqlapp.data.schemas.DbCommonObject;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaCollection;
 import dev.sqlapp.data.schemas.SchemaUtils;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.client.BaselineProvenance;
 import dev.sqlapp.jdbc.client.ManagedScope;
 import dev.sqlapp.jdbc.client.SchemaDeclaration;

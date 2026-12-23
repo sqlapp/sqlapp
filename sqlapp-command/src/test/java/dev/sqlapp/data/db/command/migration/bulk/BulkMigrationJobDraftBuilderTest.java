@@ -42,7 +42,7 @@ class BulkMigrationJobDraftBuilderTest {
 		assertThrows(UnsupportedOperationException.class, () -> columns.get("注文").clear());
 		assertThrows(IllegalArgumentException.class,
 				() -> builder.inspectColumns(reviewed, List.of("注文", "PUBLIC.注文")));
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> builder.inspectColumns(reviewed, List.of("UNKNOWN")));
 		assertThrows(IllegalArgumentException.class, () -> builder.inspectColumns(reviewed, List.of()));
 		assertThrows(IllegalArgumentException.class, () -> builder.inspectColumns(reviewed, List.of(" ")));
@@ -62,7 +62,7 @@ class BulkMigrationJobDraftBuilderTest {
 		var file = directory.resolve("ambiguous-columns.xml");
 		catalog.writeXml(file.toFile());
 		var reviewed = builder.inspect(file);
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> builder.inspectColumns(reviewed, List.of("ITEMS")));
 		assertEquals("ID",
 				builder.inspectColumns(reviewed, List.of("CAT.ONE.ITEMS")).get("CAT.ONE.ITEMS").getFirst().name());

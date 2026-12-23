@@ -24,7 +24,7 @@ import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationLoadPlan.JoinKey;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationLoadPlan.LoadDataSet;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationLoadPlan.LoadField;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import com.zaxxer.hikari.HikariDataSource;
 
 class JdbcTreeStagingLoaderTest extends AbstractDbCommandTest {

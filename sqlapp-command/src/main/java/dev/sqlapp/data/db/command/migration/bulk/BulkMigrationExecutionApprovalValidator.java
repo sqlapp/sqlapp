@@ -8,7 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
  * Shared approval validation for declarative migration and repair execution.

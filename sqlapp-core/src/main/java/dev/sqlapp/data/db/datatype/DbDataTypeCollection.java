@@ -430,7 +430,7 @@ public class DbDataTypeCollection implements Serializable {
 	 * 
 	 * @param dbDataType
 	 */
-	public String getColumCreateDefinition(DbDataType<?> dbDataType) {
+	public String getColumnCreateDefinition(DbDataType<?> dbDataType) {
 		return dbDataType.getCreateFormat();
 	}
 

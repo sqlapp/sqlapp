@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import com.zaxxer.hikari.HikariDataSource;
 
 /** Incremental models on embedded DuckDB. */

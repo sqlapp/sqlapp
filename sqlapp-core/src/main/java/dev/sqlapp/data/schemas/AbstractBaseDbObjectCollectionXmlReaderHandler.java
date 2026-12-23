@@ -84,7 +84,7 @@ abstract class AbstractBaseDbObjectCollectionXmlReaderHandler<T extends Abstract
 				reader.next();
 				break;
 			} else {
-				callChilds(reader, obj);
+				callChildren(reader, obj);
 			}
 		}
 		obj.setValidateAtChange(true);

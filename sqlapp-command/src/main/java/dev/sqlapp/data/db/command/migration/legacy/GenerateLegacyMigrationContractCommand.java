@@ -9,7 +9,7 @@ import java.io.File;
 
 import dev.sqlapp.data.db.command.AbstractCommand;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationContract;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 import lombok.Getter;
 import lombok.Setter;

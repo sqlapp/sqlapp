@@ -141,8 +141,8 @@ public class MySqlTableReader extends TableReader {
 		final String partitionName = getString(rs, "PARTITION_NAME");
 		final String subPartitionName = getString(rs, "SUBPARTITION_NAME");
 		final String partitionDescription = getString(rs, "PARTITION_DESCRIPTION");
-		final String partitionExpression = dialect.unQuote(getString(rs, "PARTITION_EXPRESSION"));
-		final String subPartitionExpression = dialect.unQuote(getString(rs, "SUBPARTITION_EXPRESSION"));
+		final String partitionExpression = dialect.unquote(getString(rs, "PARTITION_EXPRESSION"));
+		final String subPartitionExpression = dialect.unquote(getString(rs, "SUBPARTITION_EXPRESSION"));
 		table.toPartitioning();
 		final Partitioning partitioning = table.getPartitioning();
 		partitioning.setPartitioningType(PartitioningType.parse(partitioningType));

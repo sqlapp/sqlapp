@@ -13,7 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.client.ManagedScope;
 import dev.sqlapp.jdbc.client.ManagedScope.ManagedTable;
 import dev.sqlapp.jdbc.client.SchemaDrop;

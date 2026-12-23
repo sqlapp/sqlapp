@@ -245,6 +245,33 @@ SQL を生成します。
 
 ハンドラー コンストラクターで提供される生成キー コールバックは、通常のコンテキストベースの実行で実行されるようになりました。 SQL レジストリの単一文字列登録、キャッシュ ロード、インクルード拡張、条件分岐、混合 JDBC 結果、および INOUT バインディングの動作も修正されました。コレクション クローンには独立したバインド パラメーター コンテナーが含まれるようになりました。それらの値とストリーム参照は共有されたままになります。パブリック メソッドのシグネチャと Schema XML 形式は保持されます。
 
+## 名前を変えた・削除したJava API {#renamed-and-removed-java-apis}
+
+綴りの誤った識別子は別名を残さずに改名しました。呼び出し元とオーバーライドを更新してください。
+
+| 変更前 | 変更後 |
+| --- | --- |
+| `Dialect.unQuote` | `Dialect.unquote` |
+| `Dialect.supportsCascadeRistrict` | `Dialect.supportsCascadeRestrict` |
+| `DbDataType.getColumCreateDefinition`、`DbDataTypeCollection.getColumCreateDefinition` | `getColumnCreateDefinition` |
+| `AbstractStaxElementHandler.callChilds`、`setChilds` | `callChildren`、`setChildren` |
+| `NeedsEndNode.evalChilds` | `evalChildren` |
+| `Table.writeXmlRowDatas` | `Table.writeRowsXml` |
+| `StaxReader.nextFristStartElement` | `StaxReader.nextFirstStartElement` |
+| `dev.sqlapp.util.Java8DateUtils` | `dev.sqlapp.util.JavaTimeUtils` |
+
+非推奨のメンバーを削除しました: `StringUtils.snakeToCamelCase`と
+`camelToSnakeCase`(`snakeToCamel`と`camelToSnake`を使います)、
+`CachedMvelEvaluator.addPackageImports`(`addPackageImport`を使います)、
+`DialectHolder.oracle23cDialect`(`oracle23aiDialect`を使います)、
+`AbstractTask.getClassLoaderInstance`(`getClassLoaderCache()`を使います)、および未使用の
+`SybaseForeignKeyConstraintReader.getSqlSqlNode`です。
+
+`CommandException`、`InvalidFileTypeException`、`InvalidValueException`は、sqlapp-coreの
+`dev.sqlapp.exceptions`からsqlapp-commandの`dev.sqlapp.data.db.command.exceptions`へ移りました。
+未使用の`InvalidFontNameException`は削除しました。`SqlappDataConversionException`は
+`SqlappException`を継承するようになったため、`catch (SqlappException e)`のブロックで変換の失敗も捕捉されます。
+
 ## 従来の Graphviz レンダラーの削除 {#legacy-graphviz-renderer-removal}
 
 レガシー `sqlapp-graphviz` モジュールはこのソース ツリーから削除され、ビルドまたは公開されなくなります。 `dev.sqlapp.graphviz` をインポートするアプリケーションは、レンダリング コードを `sqlapp-elk-svg` に移行する必要があります。 ELK API はドロップイン交換品ではありません。現在の HTML ドキュメントと ER ダイアグラム コマンドはすでに ELK を使用しており、レンダラー構成を変更する必要はありません。以前に公開された Graphviz 成果物は、この変更によって削除されません。

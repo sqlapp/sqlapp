@@ -25,6 +25,7 @@ module dev.sqlapp.data.db.command {
 	requires transitive dev.sqlapp.elksvg;
 	requires org.apache.logging.log4j;
 	exports dev.sqlapp.data.db.command;
+	exports dev.sqlapp.data.db.command.exceptions;
 	exports dev.sqlapp.data.db.command.export;
 	exports dev.sqlapp.data.db.command.html;
 	exports dev.sqlapp.data.db.command.version;

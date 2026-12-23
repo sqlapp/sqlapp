@@ -34,7 +34,7 @@ public abstract class NeedsEndNode extends CommentNode {
 	 * @param context
 	 * @param sqlParameters
 	 */
-	protected boolean evalChilds(Object context, SqlParameterCollection sqlParameters) {
+	protected boolean evalChildren(Object context, SqlParameterCollection sqlParameters) {
 		int size = this.getChildNodes().size();
 		boolean result = false;
 		for (int i = 0; i < size; i++) {

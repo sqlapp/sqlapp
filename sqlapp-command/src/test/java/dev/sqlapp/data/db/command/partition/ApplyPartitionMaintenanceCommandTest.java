@@ -23,7 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import dev.sqlapp.data.db.command.test.AbstractDbCommandTest;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult.Status;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import com.zaxxer.hikari.HikariDataSource;
 
 /**

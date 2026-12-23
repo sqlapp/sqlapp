@@ -51,8 +51,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * @author SATOH
  *
  */
-public final class Java8DateUtils {
-	private Java8DateUtils() {
+public final class JavaTimeUtils {
+	private JavaTimeUtils() {
 	}
 
 	/**
@@ -494,7 +494,7 @@ public final class Java8DateUtils {
 	 * @return formatter for parsing
 	 */
 	public static DateTimeFormatter getParseDateTimeFormatter(final String format) {
-		return parseFormatters.computeIfAbsent(format, Java8DateUtils::createParseDateTimeFormatter);
+		return parseFormatters.computeIfAbsent(format, JavaTimeUtils::createParseDateTimeFormatter);
 	}
 
 	private static DateTimeFormatter createParseDateTimeFormatter(final String format) {

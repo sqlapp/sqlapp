@@ -542,7 +542,7 @@ public final class ClickHouseMigrationModelExecutor extends AbstractMigrationMod
 		var type = dialect.getDbDataTypes().getDbType(column.dataType(), column.length());
 		if (type == null)
 			throw new IllegalArgumentException("ClickHouse does not support model column type " + column.typeText());
-		String nativeType = type.getColumCreateDefinition(column.length(), column.scale());
+		String nativeType = type.getColumnCreateDefinition(column.length(), column.scale());
 		if (nativeType.contains("$"))
 			throw new IllegalArgumentException("Specify a complete model column type: " + column.typeText());
 		return column.notNull() ? nativeType : "Nullable(" + nativeType + ")";

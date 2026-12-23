@@ -147,7 +147,7 @@ abstract class AbstractObjectXmlReaderHandler<T> extends AbstractStaxElementHand
 				reader.next();
 				break;
 			} else {
-				callChilds(reader, obj);
+				callChildren(reader, obj);
 			}
 		}
 		finishDoHandle(reader, parentObject, obj);

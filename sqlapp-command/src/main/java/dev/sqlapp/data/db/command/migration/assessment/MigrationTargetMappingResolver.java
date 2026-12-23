@@ -15,7 +15,7 @@ import dev.sqlapp.data.schemas.migration.assessment.MigrationAssessment.ObjectId
 import dev.sqlapp.data.schemas.migration.assessment.MigrationAssessmentSource;
 import dev.sqlapp.data.schemas.migration.assessment.MigrationTargetMapping;
 import dev.sqlapp.data.schemas.migration.assessment.ResolvedMigrationTargetMapping;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.YamlConverter;
 
 /**

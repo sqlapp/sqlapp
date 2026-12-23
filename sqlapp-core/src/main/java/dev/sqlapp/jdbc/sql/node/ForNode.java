@@ -187,7 +187,7 @@ public class ForNode extends NeedsEndNode implements Cloneable {
 			protected void handle(Object obj, int index) {
 				copyContext.put(indexName, index);
 				copyContext.put(variableName, obj);
-				evalChilds(copyContext, sqlParameters);
+				evalChildren(copyContext, sqlParameters);
 			}
 
 			@Override
@@ -214,7 +214,7 @@ public class ForNode extends NeedsEndNode implements Cloneable {
 			protected void handle(Object obj, int index) {
 				copyContext.put(indexName, index);
 				copyContext.put(variableName, obj);
-				evalChilds(copyContext, sqlParameters);
+				evalChildren(copyContext, sqlParameters);
 			}
 
 			@Override

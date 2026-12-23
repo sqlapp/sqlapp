@@ -27,7 +27,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint;
 import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointStore;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobLifecycle;
@@ -101,7 +101,7 @@ class BulkMigrationOperationalReportTest {
 		assertEquals("BEFORE", operations.get(0).get("phase"));
 		assertEquals(report, new BulkMigrationOperationalReportIO().read(output));
 		assertEquals(report, new BulkMigrationOperationalReportIO().read(output, plan.getFingerprint()));
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> new BulkMigrationOperationalReportIO().read(output, "other-plan"));
 		assertThrows(IllegalArgumentException.class, () -> new BulkMigrationOperationalReportIO().read(output, " "));
 	}
@@ -109,7 +109,7 @@ class BulkMigrationOperationalReportTest {
 	@Test
 	void reportIoRejectsMissingUnsupportedAndInconsistentReports() {
 		final var io = new BulkMigrationOperationalReportIO();
-		assertThrows(dev.sqlapp.exceptions.CommandException.class, () -> io.read(directory.resolve("missing.json")));
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class, () -> io.read(directory.resolve("missing.json")));
 
 		final BulkMigrationJobPlan plan = plan();
 		final var status = new BulkMigrationJobStatus(plan.getFingerprint(),
@@ -118,14 +118,14 @@ class BulkMigrationOperationalReportTest {
 		final var unsupported = copyWith(report, BulkMigrationOperationalReport.CURRENT_FORMAT_VERSION + 1,
 				report.totalTasks());
 		final Path unsupportedFile = directory.resolve("unsupported.json");
-		assertThrows(dev.sqlapp.exceptions.CommandException.class, () -> io.write(unsupportedFile, unsupported));
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class, () -> io.write(unsupportedFile, unsupported));
 		final Path legacyFile = directory.resolve("legacy-v2.json");
 		assertDoesNotThrow(() -> io.write(legacyFile,
 				copyWith(report, BulkMigrationOperationalReport.MIN_SUPPORTED_FORMAT_VERSION, report.totalTasks())));
 
 		final var inconsistent = copyWith(report, report.formatVersion(), 2);
 		final Path inconsistentFile = directory.resolve("inconsistent.json");
-		assertThrows(dev.sqlapp.exceptions.CommandException.class, () -> io.write(inconsistentFile, inconsistent));
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class, () -> io.write(inconsistentFile, inconsistent));
 	}
 
 	@Test
@@ -168,12 +168,12 @@ class BulkMigrationOperationalReportTest {
 		final var duplicateTasks = copyWithContent(report, List.of(report.tasks().get(0), report.tasks().get(0)),
 				List.of());
 		final Path duplicateFile = directory.resolve("duplicate-tasks.json");
-		assertThrows(dev.sqlapp.exceptions.CommandException.class, () -> io.write(duplicateFile, duplicateTasks));
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class, () -> io.write(duplicateFile, duplicateTasks));
 
 		final var foreignProgress = new BulkMigrationOperationalReport.Progress("other", 0, null, 0, 0, null, null);
 		final var foreignProgressReport = copyWithContent(report, report.tasks(), List.of(foreignProgress));
 		final Path foreignProgressFile = directory.resolve("foreign-progress.json");
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(foreignProgressFile, foreignProgressReport));
 	}
 
@@ -189,7 +189,7 @@ class BulkMigrationOperationalReportTest {
 		final var invalidConfiguration = new BulkMigrationOperationalReport.Task(task.taskId(), task.migrationId(),
 				task.catalogName(), task.schemaName(), task.tableName(), task.mode(), 0, task.checkpointMode(),
 				task.state(), null);
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(directory.resolve("invalid-task.json"),
 						copyWithContent(report, List.of(invalidConfiguration), List.of())));
 		assertThrows(NullPointerException.class,
@@ -214,7 +214,7 @@ class BulkMigrationOperationalReportTest {
 		final var checkpointTask = new BulkMigrationOperationalReport.Task(task.taskId(), task.migrationId(),
 				task.catalogName(), task.schemaName(), task.tableName(), task.mode(), task.chunkSize(),
 				task.checkpointMode(), BulkMigrationJobTaskState.IN_PROGRESS, invalidCheckpoint);
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(directory.resolve("invalid-checkpoint.json"),
 						copyWithContent(report, List.of(checkpointTask), List.of())));
 
@@ -223,14 +223,14 @@ class BulkMigrationOperationalReportTest {
 				task.checkpointMode(), BulkMigrationJobTaskState.NOT_STARTED,
 				new BulkMigrationOperationalReport.Checkpoint(task.migrationId(), "source", "target", 0, 0,
 						task.chunkSize(), false, null, null));
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(directory.resolve("not-started-with-checkpoint.json"),
 						copyWithContent(report, List.of(checkpointOnNotStarted), List.of())));
 
 		final var completeWithoutCheckpoint = new BulkMigrationOperationalReport.Task(task.taskId(), task.migrationId(),
 				task.catalogName(), task.schemaName(), task.tableName(), task.mode(), task.chunkSize(),
 				task.checkpointMode(), BulkMigrationJobTaskState.COMPLETE, null);
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(directory.resolve("complete-without-checkpoint.json"),
 						copyWithContent(report, List.of(completeWithoutCheckpoint), List.of())));
 
@@ -239,7 +239,7 @@ class BulkMigrationOperationalReportTest {
 				task.checkpointMode(), BulkMigrationJobTaskState.COMPLETE,
 				new BulkMigrationOperationalReport.Checkpoint(task.migrationId(), "source", "target", 0, 0,
 						task.chunkSize(), false, null, null));
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(directory.resolve("complete-with-incomplete-checkpoint.json"),
 						copyWithContent(report, List.of(incompleteCompleteTask), List.of())));
 
@@ -248,46 +248,46 @@ class BulkMigrationOperationalReportTest {
 				task.checkpointMode(), BulkMigrationJobTaskState.IN_PROGRESS,
 				new BulkMigrationOperationalReport.Checkpoint(task.migrationId(), "source", "target", 0, 0,
 						task.chunkSize(), true, null, null));
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(directory.resolve("in-progress-with-complete-checkpoint.json"),
 						copyWithContent(report, List.of(completeInProgressTask), List.of())));
 
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(directory.resolve("invalid-aggregate.json"), copyWithProcessedRows(report, 1)));
 		final var invalidProgress = new BulkMigrationOperationalReport.Progress(task.migrationId(), 1, 0L, -1,
 				Double.NaN, 2d, -1L);
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(directory.resolve("invalid-progress.json"),
 						copyWithContent(report, report.tasks(), List.of(invalidProgress))));
 		final var foreignMaintenance = new BulkMigrationOperationalReport.Maintenance("other-plan",
 				BulkMigrationMaintenanceStatus.COMPLETE, report.generatedAt(), null);
-		assertThrows(dev.sqlapp.exceptions.CommandException.class, () -> io
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class, () -> io
 				.write(directory.resolve("foreign-maintenance.json"), copyWithMaintenance(report, foreignMaintenance)));
 		final var futureMaintenance = new BulkMigrationOperationalReport.Maintenance(report.planFingerprint(),
 				BulkMigrationMaintenanceStatus.COMPLETE, report.generatedAt().plusSeconds(1), null);
-		assertThrows(dev.sqlapp.exceptions.CommandException.class, () -> io
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class, () -> io
 				.write(directory.resolve("future-maintenance.json"), copyWithMaintenance(report, futureMaintenance)));
 		final var missingRestoreFailure = new BulkMigrationOperationalReport.Maintenance(report.planFingerprint(),
 				BulkMigrationMaintenanceStatus.RESTORE_FAILED, report.generatedAt(), null);
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(directory.resolve("restore-failed-without-message.json"),
 						copyWithMaintenance(report, missingRestoreFailure)));
 		final var unexpectedMaintenanceFailure = new BulkMigrationOperationalReport.Maintenance(
 				report.planFingerprint(), BulkMigrationMaintenanceStatus.COMPLETE, report.generatedAt(), "unexpected");
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(directory.resolve("complete-with-failure-message.json"),
 						copyWithMaintenance(report, unexpectedMaintenanceFailure)));
 		final var futureExecution = new BulkMigrationOperationalReport.Execution(ExecutionEvent.JOB_STARTED, null,
 				report.generatedAt().plusSeconds(1), null, null, null, null);
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(directory.resolve("future-execution.json"), copyWithExecution(report, futureExecution)));
 		final var falseJobCompletion = new BulkMigrationOperationalReport.Execution(ExecutionEvent.JOB_COMPLETED, null,
 				report.generatedAt(), 0L, null, null, null);
-		assertThrows(dev.sqlapp.exceptions.CommandException.class, () -> io
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class, () -> io
 				.write(directory.resolve("false-job-completion.json"), copyWithExecution(report, falseJobCompletion)));
 		final var falseTaskCompletion = new BulkMigrationOperationalReport.Execution(ExecutionEvent.TASK_COMPLETED,
 				task.taskId(), report.generatedAt(), 0L, null, null, null);
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(directory.resolve("false-task-completion.json"),
 						copyWithExecution(report, falseTaskCompletion)));
 		final var completeStatus = new BulkMigrationJobStatus(plan.getFingerprint(),
@@ -296,13 +296,13 @@ class BulkMigrationOperationalReportTest {
 		final var completeReport = new BulkMigrationOperationalReportBuilder().build(plan, completeStatus, null, null);
 		final var wrongCompletedRows = new BulkMigrationOperationalReport.Execution(ExecutionEvent.JOB_COMPLETED, null,
 				completeReport.generatedAt(), 1L, null, null, null);
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(directory.resolve("wrong-completed-rows.json"),
 						copyWithExecution(completeReport, wrongCompletedRows)));
 		final var failureAgainstComplete = new BulkMigrationOperationalReport.Execution(ExecutionEvent.TASK_FAILED,
 				"customers", completeReport.generatedAt(), null, null, java.sql.SQLException.class.getName(),
 				"failed after completion");
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(directory.resolve("failure-against-complete.json"),
 						copyWithExecution(completeReport, failureAgainstComplete)));
 		final var incompatibleStatus = new BulkMigrationJobStatus(plan.getFingerprint(),
@@ -312,7 +312,7 @@ class BulkMigrationOperationalReportTest {
 				null);
 		final var startAgainstIncompatible = new BulkMigrationOperationalReport.Execution(ExecutionEvent.TASK_STARTED,
 				"customers", incompatibleReport.generatedAt(), null, null, null, null);
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(directory.resolve("start-against-incompatible.json"),
 						copyWithExecution(incompatibleReport, startAgainstIncompatible)));
 		assertThrows(IllegalArgumentException.class,
@@ -335,11 +335,11 @@ class BulkMigrationOperationalReportTest {
 						report.generatedAt(), null, null, null, null));
 		final var pausedRowsMismatch = new BulkMigrationOperationalReport.Execution(ExecutionEvent.TASK_PAUSED,
 				task.taskId(), report.generatedAt(), 1L, null, null, null);
-		assertThrows(dev.sqlapp.exceptions.CommandException.class, () -> io
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class, () -> io
 				.write(directory.resolve("paused-row-mismatch.json"), copyWithExecution(report, pausedRowsMismatch)));
 		final var pausedNotInProgress = new BulkMigrationOperationalReport.Execution(ExecutionEvent.TASK_PAUSED,
 				task.taskId(), report.generatedAt(), 0L, null, null, null);
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(directory.resolve("paused-not-in-progress.json"),
 						copyWithExecution(report, pausedNotInProgress)));
 
@@ -352,13 +352,13 @@ class BulkMigrationOperationalReportTest {
 				4_000L);
 		final var durableReport = copyWithProcessedRows(copyWithContent(report, List.of(durableTask), List.of()), 5);
 		final var progressReport = copyWithProgress(durableReport, aheadProgress, List.of(aheadProgress));
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(directory.resolve("progress-ahead-of-checkpoint.json"), progressReport));
 		final var durableProgress = new BulkMigrationOperationalReport.Progress(task.migrationId(), 5, 10L, 1_000, 1,
 				0.5, 5_000L);
 		final var disagreeingCurrent = new BulkMigrationOperationalReport.Progress(task.migrationId(), 4, 10L, 900, 1,
 				0.4, 6_000L);
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> io.write(directory.resolve("disagreeing-progress.json"),
 						copyWithProgress(durableReport, disagreeingCurrent, List.of(durableProgress))));
 	}
@@ -842,7 +842,7 @@ class BulkMigrationOperationalReportTest {
 		assertTrue(validJson.contains(token));
 		final Path file = directory.resolve(fileStem + ".json");
 		Files.writeString(file, validJson.replace(token, "\"" + unknownValue + "\""), StandardCharsets.UTF_8);
-		assertThrows(dev.sqlapp.exceptions.CommandException.class, () -> io.read(file));
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class, () -> io.read(file));
 	}
 
 	private static BulkMigrationJobPlan plan(final BulkMigrationCheckpointStore checkpointStore) {

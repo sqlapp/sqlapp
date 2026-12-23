@@ -50,7 +50,7 @@ import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult.Status;
 import dev.sqlapp.data.db.partition.PartitionPlanIssue;
 import dev.sqlapp.data.db.partition.PartitionPolicyResult;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
  * Moving rows out of the default partition into new partitions, through the

@@ -8,7 +8,7 @@ package dev.sqlapp.data.db.command.migration.legacy;
 import java.io.File;
 
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
  * Loads an optional previous mapping, composes the new step, and saves it

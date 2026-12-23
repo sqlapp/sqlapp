@@ -43,7 +43,7 @@ public class ElseIfNode extends NeedsEndNode implements Cloneable {
 	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
 		boolean eval = evalBoolean(context);
 		if (eval) {
-			evalChilds(context, sqlParameters);
+			evalChildren(context, sqlParameters);
 			return true;
 		}
 		return false;

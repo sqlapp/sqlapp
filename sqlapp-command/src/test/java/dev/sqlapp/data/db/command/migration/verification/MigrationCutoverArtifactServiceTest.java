@@ -53,7 +53,7 @@ class MigrationCutoverArtifactServiceTest {
 				evidenceSnapshot.fingerprint(), Duration.ofSeconds(1), null, null, null));
 
 		Files.writeString(directory.resolve("extra.txt"), "extra");
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> service.inspectPackage(directory, null, null, null));
 	}
 }

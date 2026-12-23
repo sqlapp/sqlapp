@@ -63,7 +63,7 @@ import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.DateUtils;
 import dev.sqlapp.util.FileUtils;
-import dev.sqlapp.util.Java8DateUtils;
+import dev.sqlapp.util.JavaTimeUtils;
 
 /**
  * MVEL式に自動登録するメソッド群
@@ -177,7 +177,7 @@ public final class MvelUtils {
 		} else if (date instanceof Calendar) {
 			return DateUtils.addSeconds((Calendar) date, seconds);
 		} else if (date instanceof Temporal) {
-			return Java8DateUtils.addSeconds((Temporal) date, seconds);
+			return JavaTimeUtils.addSeconds((Temporal) date, seconds);
 		}
 		throw new IllegalArgumentException("invalid type. date=" + date.getClass());
 	}
@@ -202,7 +202,7 @@ public final class MvelUtils {
 		} else if (date instanceof Calendar) {
 			return DateUtils.addMilliSeconds((Calendar) date, millis);
 		} else if (date instanceof Temporal) {
-			return Java8DateUtils.addMilliSeconds((Temporal) date, millis);
+			return JavaTimeUtils.addMilliSeconds((Temporal) date, millis);
 		}
 		throw new IllegalArgumentException("invalid type. date=" + date.getClass());
 	}
@@ -227,7 +227,7 @@ public final class MvelUtils {
 		} else if (date instanceof Calendar) {
 			return DateUtils.addMinutes((Calendar) date, minutes);
 		} else if (date instanceof Temporal) {
-			return Java8DateUtils.addMinutes((Temporal) date, minutes);
+			return JavaTimeUtils.addMinutes((Temporal) date, minutes);
 		}
 		throw new IllegalArgumentException("invalid type. date=" + date.getClass());
 	}
@@ -252,7 +252,7 @@ public final class MvelUtils {
 		} else if (date instanceof Calendar) {
 			return DateUtils.addHours((Calendar) date, hours);
 		} else if (date instanceof Temporal) {
-			return Java8DateUtils.addHours((Temporal) date, hours);
+			return JavaTimeUtils.addHours((Temporal) date, hours);
 		}
 		throw new IllegalArgumentException("invalid type. date=" + date.getClass());
 	}
@@ -277,9 +277,9 @@ public final class MvelUtils {
 		} else if (date instanceof Calendar) {
 			return DateUtils.addDays((Calendar) date, days);
 		} else if (date instanceof Temporal) {
-			return Java8DateUtils.addDays((Temporal) date, days);
+			return JavaTimeUtils.addDays((Temporal) date, days);
 		} else if (date instanceof MonthDay) {
-			return Java8DateUtils.addDays((MonthDay) date, days);
+			return JavaTimeUtils.addDays((MonthDay) date, days);
 		}
 		throw new IllegalArgumentException("invalid type. date=" + date.getClass());
 	}
@@ -304,11 +304,11 @@ public final class MvelUtils {
 		} else if (date instanceof Calendar) {
 			return DateUtils.addMonths((Calendar) date, months);
 		} else if (date instanceof Temporal) {
-			return Java8DateUtils.addMonths((Temporal) date, months);
+			return JavaTimeUtils.addMonths((Temporal) date, months);
 		} else if (date instanceof MonthDay) {
-			return Java8DateUtils.addMonths((MonthDay) date, months);
+			return JavaTimeUtils.addMonths((MonthDay) date, months);
 		} else if (date instanceof Month) {
-			return Java8DateUtils.addMonths((Month) date, months);
+			return JavaTimeUtils.addMonths((Month) date, months);
 		}
 		throw new IllegalArgumentException("invalid type. date=" + date.getClass());
 	}
@@ -333,7 +333,7 @@ public final class MvelUtils {
 		} else if (date instanceof Calendar) {
 			return DateUtils.format((Calendar) date, format);
 		} else if (date instanceof Temporal) {
-			return Java8DateUtils.format((Temporal) date, format);
+			return JavaTimeUtils.format((Temporal) date, format);
 		}
 		throw new IllegalArgumentException("invalid type. date=" + date.getClass());
 	}
@@ -358,9 +358,9 @@ public final class MvelUtils {
 		} else if (date instanceof Calendar) {
 			return DateUtils.addYears((Calendar) date, years);
 		} else if (date instanceof Year) {
-			return Java8DateUtils.addYears((Year) date, years);
+			return JavaTimeUtils.addYears((Year) date, years);
 		} else if (date instanceof Temporal) {
-			return Java8DateUtils.addYears((Temporal) date, years);
+			return JavaTimeUtils.addYears((Temporal) date, years);
 		}
 		throw new IllegalArgumentException("invalid type. date=" + date.getClass());
 	}
@@ -384,11 +384,11 @@ public final class MvelUtils {
 		} else if (date instanceof Calendar) {
 			return DateUtils.truncateTime((Calendar) date);
 		} else if (date instanceof LocalDateTime) {
-			return Java8DateUtils.truncateTime((LocalDateTime) date);
+			return JavaTimeUtils.truncateTime((LocalDateTime) date);
 		} else if (date instanceof OffsetDateTime) {
-			return Java8DateUtils.truncateTime((OffsetDateTime) date);
+			return JavaTimeUtils.truncateTime((OffsetDateTime) date);
 		} else if (date instanceof ZonedDateTime) {
-			return Java8DateUtils.truncateTime((ZonedDateTime) date);
+			return JavaTimeUtils.truncateTime((ZonedDateTime) date);
 		}
 		throw new IllegalArgumentException("invalid type. date=" + date.getClass());
 	}
@@ -412,11 +412,11 @@ public final class MvelUtils {
 		} else if (date instanceof Calendar) {
 			return DateUtils.truncateMilisecond((Calendar) date);
 		} else if (date instanceof LocalDateTime) {
-			return Java8DateUtils.truncateMilisecond((LocalDateTime) date);
+			return JavaTimeUtils.truncateMilisecond((LocalDateTime) date);
 		} else if (date instanceof OffsetDateTime) {
-			return Java8DateUtils.truncateMilisecond((OffsetDateTime) date);
+			return JavaTimeUtils.truncateMilisecond((OffsetDateTime) date);
 		} else if (date instanceof ZonedDateTime) {
-			return Java8DateUtils.truncateMilisecond((ZonedDateTime) date);
+			return JavaTimeUtils.truncateMilisecond((ZonedDateTime) date);
 		}
 		throw new IllegalArgumentException("invalid type. date=" + date.getClass());
 	}
@@ -440,7 +440,7 @@ public final class MvelUtils {
 		} else if (date instanceof Calendar) {
 			return DateUtils.beginningOfYear((Calendar) date);
 		} else if (date instanceof Temporal) {
-			return Java8DateUtils.beginningOfYear((Temporal) date);
+			return JavaTimeUtils.beginningOfYear((Temporal) date);
 		}
 		throw new IllegalArgumentException("date is not valid. " + date.getClass());
 	}
@@ -466,7 +466,7 @@ public final class MvelUtils {
 			return DateUtils.beginningOfQuarter((Calendar) date, accountingPeriod);
 		} else if (date instanceof Temporal) {
 			ZonedDateTime zonedDateTime = Converters.getDefault().convertObject(date, ZonedDateTime.class);
-			return Java8DateUtils.beginningOfQuarter(zonedDateTime, accountingPeriod);
+			return JavaTimeUtils.beginningOfQuarter(zonedDateTime, accountingPeriod);
 		}
 		throw new IllegalArgumentException("date is not valid. " + date.getClass());
 	}
@@ -489,7 +489,7 @@ public final class MvelUtils {
 		} else if (date instanceof Calendar) {
 			return DateUtils.sunday((Calendar) date);
 		} else if (date instanceof Temporal) {
-			return Java8DateUtils.sunday((Temporal) date);
+			return JavaTimeUtils.sunday((Temporal) date);
 		}
 		throw new IllegalArgumentException("date is not valid. " + date.getClass());
 	}
@@ -517,7 +517,7 @@ public final class MvelUtils {
 			return DateUtils.monday((Calendar) date);
 		}
 		if (date instanceof Temporal) {
-			return Java8DateUtils.monday((Temporal) date);
+			return JavaTimeUtils.monday((Temporal) date);
 		}
 		throw new IllegalArgumentException("date is not valid. " + date.getClass());
 	}

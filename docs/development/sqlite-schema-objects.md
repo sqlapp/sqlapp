@@ -1332,7 +1332,7 @@ This does not make SQLite identifier comparisons case-sensitive.
 Ordinary generated identifiers keep the existing bracket quoting. An identifier
 containing a closing bracket uses double quotes instead, doubling embedded double
 quotes. The generated alternate form is recognized as already quoted, and
-`unQuote` correctly removes brackets or decodes that alternate form. Existing
+`unquote` correctly removes brackets or decodes that alternate form. Existing
 handling of literal names enclosed in double quotes or backticks is retained;
 these names are not generally reinterpreted as prequoted input. Already quoted
 bracket names continue to pass through. See SQLite's

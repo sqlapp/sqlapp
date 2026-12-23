@@ -36,7 +36,7 @@ final class OracleIotLocalIndexMaintenance {
 		if (value == null)
 			return null;
 		if (dialect.isQuoted(value))
-			return dialect.unQuote(value);
+			return dialect.unquote(value);
 		return builder.isQuateObjectName() ? value : value.toUpperCase(Locale.ROOT);
 	}
 

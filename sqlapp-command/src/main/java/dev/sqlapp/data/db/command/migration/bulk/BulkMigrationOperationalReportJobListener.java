@@ -9,7 +9,7 @@ import java.util.function.Supplier;
 import java.util.function.Consumer;
 import java.util.Map;
 
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobListener;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobLease;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobException;

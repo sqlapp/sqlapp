@@ -1,6 +1,105 @@
 # Migration TODO
 
-Updated: 2026-12-12.
+Updated: 2026-12-24.
+
+## Incompatible changes before 1.0 (sqlapp-core)
+
+Review of `sqlapp-core` on 2026-12-24 for incompatible changes that become hard
+to make after 1.0 (formats, persisted artifacts, public API and dependencies).
+Findings come from code reading unless a test is named.
+
+Done (2026-12-24):
+
+- [x] Schema XML format version: the root element carries `formatVersion="1"`
+  (`SchemaXmlFormat`). A file without it is read as version 1; any other value
+  fails. `StaxWriter.setWriteFormatVersion(false)` turns it off for non-Schema
+  output (`SchemaXmlFormatTest`).
+- [x] The misspelled privilege attribute `hierachy` and its API
+  (`HierachyProperty`, `isHierachy`, `SchemaProperties.HIERACHY`) are renamed to
+  `hierarchy` in core and all dialects.
+- [x] Found while adding the version: `setSequenceSchemaName` replaced the whole
+  `Sequence` and dropped the identity start value and step depending on the
+  attribute order of the XML. It now copies the sequence, and attributes are
+  applied in document order (`ColumnTest`).
+
+Decided not to do (2026-12-24):
+
+- Rejecting unknown Schema XML attributes. Schema XML is written by sqlapp and is
+  not meant to be edited by hand, so the reader keeps ignoring them.
+
+Formats and persisted data:
+
+- [ ] Do not read or write credentials in Schema XML by default: `User.password`
+  (hashes from the MySQL, Oracle and PostgreSQL readers) and the plain-text
+  password of H2 table links; also leave them out of `equals` and `toString`.
+- [ ] Remove `FingerprintBuilder.addLegacy`: it cannot tell `null` from `"null"`.
+  Move `MigrationPlanArtifact` and `MigrationExecutionReport` (sqlapp-command) to
+  the typed encoding. Consider using `FingerprintBuilder` for the other
+  hand-written SHA-256 fingerprints in sqlapp-command.
+- [ ] Replace `java.sql.Timestamp` in nine Schema properties (`CreatedAt`,
+  `LastAlteredAt`, `LockedAt`, `ExpiredAt`, `ExecuteAt`, `LastExecuted`,
+  `Starts`, `Ends`, `PurgeStart`) with java.time, and drop the `Date` overloads.
+
+Public API and module boundaries:
+
+- [ ] `module-info.java` is not compiled (jars use `Automatic-Module-Name`) and
+  has drifted: 13 packages used by other modules are not exported, `uses` is
+  missing for several services, and dialect jars have no module name. Either
+  adopt JPMS with tests or delete the files and name every jar.
+- [ ] Split `dev.sqlapp.jdbc.bulk` (139 classes): keep bulk insert and upsert,
+  move bulk migration jobs and Transform execution to their own packages. Class
+  names stay as decided for sqlapp Transform.
+- [ ] Third-party types and dependencies: univocity-parsers (unmaintained) types
+  appear in `CsvParser`, `TsvParser`, `FixedWidthParser` and the writers;
+  `log4j-core` and `log4j-jcl` are `api` dependencies although core does not use
+  log4j-core; `java.desktop` is needed only for `FontUtils` and
+  `Point.toJava2D()` (`InvalidFontNameException` is unused). Decide whether 2-way
+  SQL keeps MVEL as its expression language.
+- [ ] Make `Converters.getDefault()` (175 callers) immutable and pass custom
+  instances explicitly; replace the static `DefaultSqlExecutor.setInstance`.
+- [ ] Retire the mutable `Interval` facade, its 15 subclasses and
+  `LegacyIntervalSupport` in favour of `IntervalValue` (about 55 main files).
+- [ ] Decide whether the Schema model keeps `Serializable`, and remove the public
+  helpers that deserialize without a filter (`BinaryUtils.toObject`,
+  `FileUtils.readObject`, `CommonUtils.copy`; no main callers).
+
+Cleanup and investigation:
+
+- [x] Removed the `@Deprecated` methods (`StringUtils.snakeToCamelCase`,
+  `camelToSnakeCase`, `CachedMvelEvaluator.addPackageImports`, also
+  `DialectHolder.oracle23cDialect`, `AbstractTask.getClassLoaderInstance` and
+  `SybaseForeignKeyConstraintReader.getSqlSqlNode`) and fixed the misspelled
+  identifiers (`unquote`, `getColumnCreateDefinition`, `callChildren`,
+  `evalChildren`, `setChildren`, `writeRowsXml`, `loadParentRows`,
+  `nextFirstStartElement`, `JavaTimeUtils`, `supportsCascadeRestrict` and the
+  `withSchema` parameter); see [upgrading](../upgrading.md#renamed-and-removed-java-apis).
+- [x] Exception hierarchy: `SqlappDataConversionException` extends
+  `SqlappException`; `CommandException`, `InvalidFileTypeException` and
+  `InvalidValueException` moved to `dev.sqlapp.data.db.command.exceptions` in
+  sqlapp-command, and the unused `InvalidFontNameException` was removed.
+- [ ] Merge `CACHE` and `CACHE_SIZE` (sequences) and `IDENTITY_CACHE` and
+  `IDENTITY_CACHE_SIZE` (columns) into one size each. Checked on 2026-12-24: no
+  dialect uses the flag for anything but "no cache", so it is derivable. Proposed
+  meaning: `null` is the database default (also SQL Server `CACHE` without a size),
+  `0` is no cache (`NOCACHE`, `NO CACHE`, or `CACHE 1` on PostgreSQL, H2, DB2,
+  SAP HANA and Vertica), and `n` is `CACHE n`. Readers set both today (Oracle,
+  DB2, H2, Informix, MariaDB, SAP HANA, SQL Server, Vertica); PostgreSQL,
+  CockroachDB, Phoenix and the information-schema reader set only the size, so
+  `CACHE 1` reads as cached. Change the readers, the sequence and identity SQL
+  factories and the Schema XML attributes together. The wrong instance check of
+  `IDENTITY_CACHE_SIZE` was fixed.
+- [ ] Splitting `Dialect` (2,017 lines, about 160 public or protected methods):
+  checked on 2026-12-24. Overrides by dialect modules: about 450 `supports*` or
+  `requires*` methods, `quote`/`needQuote`/`getOpenQuote`/`getCloseQuote`/
+  `unquote` 44, `toStringLiteral` and `getSqlValueDefinition` 31, and
+  `createSqlSplitter` and `setChangeAndResetSqlDelimiter` 25. Proposed order:
+  move identifiers (quote, case, full names) and script handling (splitter,
+  delimiter, comments) to composed objects that dialects create in a factory
+  method, then literals; keep capability flags on `Dialect` until the identifier
+  and script moves have shown the pattern.
+- [x] `SequenceProperty.setSequenceName` renamed a `Sequence` shared with the
+  Schema in place (reproduced in `ColumnTest`). It now refers to the other
+  sequence and renames only a sequence that the object owns.
 
 ## Partition maintenance
 

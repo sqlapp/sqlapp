@@ -17,7 +17,7 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-package dev.sqlapp.exceptions;
+package dev.sqlapp.data.db.command.exceptions;
 
 import java.io.File;
 

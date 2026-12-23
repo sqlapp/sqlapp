@@ -21,7 +21,7 @@ package dev.sqlapp.util.iterator;
 
 import java.time.LocalTime;
 
-import dev.sqlapp.util.Java8DateUtils;
+import dev.sqlapp.util.JavaTimeUtils;
 
 /**
  * For文の代わりに使用する<code>java.time.LocalTime</code>のIterator
@@ -69,7 +69,7 @@ final class LocalTimeIterator extends AbstractObjectIterator<LocalTime, Integer>
 
 	@Override
 	protected LocalTime getNext() {
-		return Java8DateUtils.addSeconds(this.current, step.intValue());
+		return JavaTimeUtils.addSeconds(this.current, step.intValue());
 	}
 
 	/*

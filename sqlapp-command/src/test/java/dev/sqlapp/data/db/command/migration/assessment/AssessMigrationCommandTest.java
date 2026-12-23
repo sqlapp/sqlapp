@@ -22,7 +22,7 @@ import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.migration.assessment.MigrationAssessment.Method;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 class AssessMigrationCommandTest {
 	@TempDir

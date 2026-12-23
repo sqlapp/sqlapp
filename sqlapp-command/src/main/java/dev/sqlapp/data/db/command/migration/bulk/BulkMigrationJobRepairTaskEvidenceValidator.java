@@ -4,7 +4,7 @@ package dev.sqlapp.data.db.command.migration.bulk;
 import java.util.HashSet;
 import java.util.List;
 
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /** Shared semantic validation for per-task repair evidence. */
 final class BulkMigrationJobRepairTaskEvidenceValidator {

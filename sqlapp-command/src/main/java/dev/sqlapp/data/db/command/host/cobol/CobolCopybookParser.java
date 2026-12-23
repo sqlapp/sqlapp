@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 
 import dev.sqlapp.data.db.command.host.cobol.CobolItem.Category;
 import dev.sqlapp.data.db.command.host.cobol.CobolItem.Usage;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
  * Parses the data description entries of a COBOL copybook and computes their

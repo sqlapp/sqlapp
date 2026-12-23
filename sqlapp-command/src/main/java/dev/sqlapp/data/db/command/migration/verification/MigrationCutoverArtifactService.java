@@ -13,7 +13,7 @@ import java.util.stream.Collectors;
 
 import dev.sqlapp.data.db.command.migration.bulk.BulkMigrationVerificationReport;
 import dev.sqlapp.data.db.command.migration.bulk.BulkMigrationVerificationReportIO;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /** Shared file-only inspection and approval for migration cutover artifacts. */
 public final class MigrationCutoverArtifactService {

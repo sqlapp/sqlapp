@@ -751,7 +751,7 @@ public class OracleSqlBuilder extends AbstractSqlBuilder<OracleSqlBuilder> {
 				scale = ((ScaleProperties<?>) dbDataType).getScale(scale);
 			}
 			if (dbDataType != null) {
-				String def = dbDataType.getColumCreateDefinition(len, scale);
+				String def = dbDataType.getColumnCreateDefinition(len, scale);
 				this._add(removeLength(def));
 			} else {
 				this._add(removeLength(dataTypeName));

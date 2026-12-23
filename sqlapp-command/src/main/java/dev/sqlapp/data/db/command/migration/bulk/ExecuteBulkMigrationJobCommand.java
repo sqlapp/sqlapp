@@ -12,7 +12,7 @@ import java.util.Map;
 import javax.sql.DataSource;
 
 import dev.sqlapp.data.db.command.AbstractDataSourceCommand;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobExecutor;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseManager;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobListener;

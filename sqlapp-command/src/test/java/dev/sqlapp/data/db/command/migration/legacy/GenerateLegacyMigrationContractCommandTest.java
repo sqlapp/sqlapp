@@ -24,7 +24,7 @@ import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.ColumnPair;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.IndexedSourceColumn;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.RelationshipMapping;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.TableMapping;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 class GenerateLegacyMigrationContractCommandTest {
 

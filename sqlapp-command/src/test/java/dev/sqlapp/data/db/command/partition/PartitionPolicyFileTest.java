@@ -15,7 +15,7 @@ import dev.sqlapp.data.db.partition.DefaultRowMovePolicy;
 import dev.sqlapp.data.db.partition.PartitionExpiry;
 import dev.sqlapp.data.db.partition.PartitionInterval;
 import dev.sqlapp.data.db.partition.PartitionPolicy;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 class PartitionPolicyFileTest {
 

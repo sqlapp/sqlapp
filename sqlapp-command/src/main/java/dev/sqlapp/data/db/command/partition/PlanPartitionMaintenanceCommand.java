@@ -30,7 +30,7 @@ import dev.sqlapp.data.db.partition.PartitionPolicy;
 import dev.sqlapp.data.db.partition.PartitionPolicyResult;
 import dev.sqlapp.data.db.partition.PartitionRetirement;
 import dev.sqlapp.data.schemas.Catalog;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 import lombok.Getter;
 import lombok.Setter;

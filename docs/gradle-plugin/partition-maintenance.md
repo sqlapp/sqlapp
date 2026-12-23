@@ -674,7 +674,9 @@ keys and policy file as MySQL. Name the table `database.table`.
   `ALTER TABLE db.t CONVERT PARTITION p TO TABLE db.p`. There is no pending
   detach state, and `FINALIZE` is not offered. Detach requires `PROCESS` (for
   `INNODB_SYS_TABLES`), `ALTER` and `DROP` on the table, and `CREATE` and
-  `INSERT` on the database.
+  `INSERT` on the database. The lowest partition is checked for `NULL` keys as
+  on MySQL; when its rows are read, the conversion runs under
+  `LOCK TABLES db.t WRITE`, after a second read under that lock.
 - On MariaDB 10.5 and 10.6 (`Mariadb10_50`), `DETACH` uses the 6-step
   `CREATE TABLE LIKE` + `REMOVE PARTITIONING` + `LOCK TABLES` +
   `EXCHANGE PARTITION` + `DROP PARTITION` + `UNLOCK TABLES` workflow with

@@ -28,7 +28,6 @@ import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.CascadeRule;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
-import dev.sqlapp.jdbc.sql.node.SqlNode;
 
 /**
  * Sybase foreign key metadata using the same JDBC path as SybaseTableReader.
@@ -50,17 +49,6 @@ public class SybaseForeignKeyConstraintReader extends JdbcForeignKeyConstraintRe
 	protected List<ForeignKeyConstraint> doGetAll(Connection connection, ParametersContext context,
 			final ProductVersionInfo productVersionInfo) {
 		return super.doGetAll(connection, context, productVersionInfo);
-	}
-
-	/**
-	 * @deprecated Foreign keys are now read through JDBC metadata. This SQL hook is
-	 *             retained for source and binary compatibility but is no longer
-	 *             invoked.
-	 * @throws UnsupportedOperationException because this reader does not use SQL
-	 */
-	@Deprecated
-	protected SqlNode getSqlSqlNode(final ProductVersionInfo productVersionInfo) {
-		throw new UnsupportedOperationException("Sybase foreign keys are read through JDBC metadata");
 	}
 
 	public static CascadeRule getCascadeRule(boolean isCascade) {

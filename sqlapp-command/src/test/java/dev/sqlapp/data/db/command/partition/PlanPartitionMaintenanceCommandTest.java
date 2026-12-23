@@ -24,7 +24,7 @@ import dev.sqlapp.data.db.partition.PartitionPolicy;
 import dev.sqlapp.data.db.partition.PartitionPolicyResult.Status;
 import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import com.zaxxer.hikari.HikariDataSource;
 
 /**

@@ -22,7 +22,7 @@ public class PliCsvExtractorGenerator {
 		java.util.Set<String> symbols = new java.util.HashSet<>();
 		for (DataSet dataSet : contract.getDataSets()) {
 			if (!symbols.add(symbol(dataSet))) {
-				throw new dev.sqlapp.exceptions.CommandException("Duplicate generated PL/I symbol: " + symbol(dataSet));
+				throw new dev.sqlapp.data.db.command.exceptions.CommandException("Duplicate generated PL/I symbol: " + symbol(dataSet));
 			}
 		}
 	}

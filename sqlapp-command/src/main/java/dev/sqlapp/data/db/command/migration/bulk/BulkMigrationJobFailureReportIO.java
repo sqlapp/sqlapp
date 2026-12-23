@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobException;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobPausedException;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan;

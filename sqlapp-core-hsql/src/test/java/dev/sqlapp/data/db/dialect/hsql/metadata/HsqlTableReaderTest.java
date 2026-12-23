@@ -73,7 +73,7 @@ class HsqlTableReaderTest extends AbstractTest {
 			String colXml = dateCol.asXml();
 			String xml = obj.asXml();
 			String exptected = """
-					<table xml:space="preserve" name="TAB1" readonly="false" tableType="Memory" catalogName="PUBLIC" schemaName="PUBLIC">
+					<table xml:space="preserve" formatVersion="1" name="TAB1" readonly="false" tableType="Memory" catalogName="PUBLIC" schemaName="PUBLIC">
 						<columns>
 							<column name="ID" dataType="INT" notNull="true" identity="true" identityStartValue="1" identityMaxValue="2147483647" identityMinValue="-2147483648" identityStep="1" identityGenerationType="ByDefault"/>
 							<column name="CODE" dataType="CHAR" length="5"/>

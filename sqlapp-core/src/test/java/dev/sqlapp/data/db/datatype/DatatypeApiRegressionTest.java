@@ -53,7 +53,7 @@ class DatatypeApiRegressionTest {
 	void customDecimalNameIsConsistentForDdlAndMatcherFallback() {
 		var type = new DecimalType("MY_DECIMAL");
 		assertEquals("MY_DECIMAL", type.getTypeName());
-		assertEquals("MY_DECIMAL(10,2)", type.getColumCreateDefinition(10L, 2));
+		assertEquals("MY_DECIMAL(10,2)", type.getColumnCreateDefinition(10L, 2));
 		type.setColumnTypeMatcher(new RegexColumnTypeMatcher("MY_DECIMAL"));
 		assertEquals("MY_DECIMAL", type.matchDataTypeName("MY_DECIMAL").orElseThrow().getDataTypeName().orElseThrow());
 		var types = new DbDataTypeCollection();

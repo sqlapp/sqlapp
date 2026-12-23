@@ -20,7 +20,7 @@ import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
 
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
  * Decodes host (EBCDIC) text.

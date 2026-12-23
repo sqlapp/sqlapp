@@ -123,7 +123,7 @@ public class DialectTest {
 				var statement = connection.createStatement()) {
 			for (String name : new String[] { "A\"B", "1ABC", "A B", "\"", "\"EDGE", "EDGE\"" }) {
 				String quoted = dialect.quote(name);
-				assertEquals(name, dialect.unQuote(quoted));
+				assertEquals(name, dialect.unquote(quoted));
 				statement.execute("CREATE TABLE " + quoted + " (" + quoted + " INTEGER)");
 				try (var result = statement.executeQuery("SELECT " + quoted + " FROM " + quoted)) {
 					assertEquals(name, result.getMetaData().getColumnName(1));
@@ -135,10 +135,10 @@ public class DialectTest {
 		assertEquals("\"1ABC\"", dialect.quote("1ABC"));
 		assertEquals("\"A\"\"B\"", dialect.quote("A\"B"));
 		assertNull(dialect.quote(null));
-		assertNull(dialect.unQuote(null));
-		assertEquals("", dialect.unQuote(""));
-		assertEquals("A B", dialect.unQuote("\"A B\""));
-		assertEquals("\"A\"", dialect.unQuote("\"\"\"A\"\"\""));
+		assertNull(dialect.unquote(null));
+		assertEquals("", dialect.unquote(""));
+		assertEquals("A B", dialect.unquote("\"A B\""));
+		assertEquals("\"A\"", dialect.unquote("\"\"\"A\"\"\""));
 	}
 
 	@Test
@@ -156,7 +156,7 @@ public class DialectTest {
 				}
 			};
 			for (String name : new String[] { "A B", "A]B", "A`B", "1ABC" }) {
-				assertEquals(name, custom.unQuote(custom.quote(name)));
+				assertEquals(name, custom.unquote(custom.quote(name)));
 			}
 			String quoted = open + "A B" + custom.getCloseQuote();
 			assertEquals(quoted, custom.quote(quoted));

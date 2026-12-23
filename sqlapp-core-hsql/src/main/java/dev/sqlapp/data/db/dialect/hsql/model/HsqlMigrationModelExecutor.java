@@ -79,7 +79,7 @@ public final class HsqlMigrationModelExecutor extends AbstractMigrationModelExec
 			throw new IllegalArgumentException(
 					"HSQLDB model execution requires auto-commit; DDL cannot be rolled back");
 		for (var model : models) {
-			if (STATE.equals(dialect.unQuote(model.name())))
+			if (STATE.equals(dialect.unquote(model.name())))
 				throw new IllegalArgumentException("Reserved HSQLDB Transform relation: " + STATE);
 			if (model.materialization() == MigrationModel.Materialization.VIEW && !model.parameters().isEmpty())
 				throw new IllegalArgumentException(
@@ -262,7 +262,7 @@ public final class HsqlMigrationModelExecutor extends AbstractMigrationModelExec
 			execute(connection, "INSERT INTO " + raw + "\n" + selectSql, parameters);
 			MigrationModelOutputColumns.validate(model, source.getColumns().stream().map(Column::getName).toList(),
 					false);
-			Table desired = new Table(dialect.unQuote(model.name())).setSchemaName(schema(connection, model));
+			Table desired = new Table(dialect.unquote(model.name())).setSchemaName(schema(connection, model));
 			desired.setDialect(dialect);
 			if (model.hasDeclaredColumns())
 				MigrationModelOutputColumns.populate(model, desired);
@@ -534,11 +534,11 @@ public final class HsqlMigrationModelExecutor extends AbstractMigrationModelExec
 	}
 
 	private String schema(Connection connection, MigrationModel model) throws SQLException {
-		return model.schemaName() == null ? connection.getSchema() : dialect.unQuote(model.schemaName());
+		return model.schemaName() == null ? connection.getSchema() : dialect.unquote(model.schemaName());
 	}
 
 	private Name name(Connection connection, MigrationModel model) throws SQLException {
-		return new Name(schema(connection, model), dialect.unQuote(model.name()));
+		return new Name(schema(connection, model), dialect.unquote(model.name()));
 	}
 
 	private String target(Connection connection, MigrationModel model) throws SQLException {

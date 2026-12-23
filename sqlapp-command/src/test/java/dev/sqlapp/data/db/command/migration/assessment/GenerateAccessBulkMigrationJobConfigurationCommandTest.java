@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import dev.sqlapp.data.db.command.migration.bulk.BulkMigrationJobConfiguration;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.bulk.BulkMigrationMode;
 import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode;

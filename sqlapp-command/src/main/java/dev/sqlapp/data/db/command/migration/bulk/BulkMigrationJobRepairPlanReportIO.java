@@ -15,7 +15,7 @@ import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.Objects;
 
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairPlan;
 import dev.sqlapp.util.JsonConverter;
 

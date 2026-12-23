@@ -25,7 +25,7 @@ package dev.sqlapp.exceptions;
  * @author SATOH
  *
  */
-public class SqlappDataConversionException extends RuntimeException {
+public class SqlappDataConversionException extends SqlappException {
 	/**
 	 * serialVersionUID
 	 */

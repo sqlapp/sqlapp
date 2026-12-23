@@ -14,7 +14,7 @@ import dev.sqlapp.data.db.partition.PartitionApprovedPlan.ApprovedOperation;
 import dev.sqlapp.data.db.partition.PartitionApprovedPlan.ApprovedParent;
 import dev.sqlapp.data.db.partition.PartitionPlanReport;
 import dev.sqlapp.data.db.partition.PartitionPrecondition;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;

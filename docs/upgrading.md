@@ -336,6 +336,35 @@ also have corrected behavior. Collection clones now have independent bind
 parameter containers; their values and stream references remain shared.
 Public method signatures and Schema XML formats are preserved.
 
+## Renamed and removed Java APIs
+
+Misspelled identifiers are renamed without aliases. Update callers and overrides:
+
+| Before | After |
+| --- | --- |
+| `Dialect.unQuote` | `Dialect.unquote` |
+| `Dialect.supportsCascadeRistrict` | `Dialect.supportsCascadeRestrict` |
+| `DbDataType.getColumCreateDefinition`, `DbDataTypeCollection.getColumCreateDefinition` | `getColumnCreateDefinition` |
+| `AbstractStaxElementHandler.callChilds`, `setChilds` | `callChildren`, `setChildren` |
+| `NeedsEndNode.evalChilds` | `evalChildren` |
+| `Table.writeXmlRowDatas` | `Table.writeRowsXml` |
+| `StaxReader.nextFristStartElement` | `StaxReader.nextFirstStartElement` |
+| `dev.sqlapp.util.Java8DateUtils` | `dev.sqlapp.util.JavaTimeUtils` |
+
+Deprecated members are removed: `StringUtils.snakeToCamelCase` and
+`camelToSnakeCase` (use `snakeToCamel` and `camelToSnake`),
+`CachedMvelEvaluator.addPackageImports` (use `addPackageImport`),
+`DialectHolder.oracle23cDialect` (use `oracle23aiDialect`),
+`AbstractTask.getClassLoaderInstance` (use `getClassLoaderCache()`) and the unused
+`SybaseForeignKeyConstraintReader.getSqlSqlNode`.
+
+`CommandException`, `InvalidFileTypeException` and `InvalidValueException` move
+from `dev.sqlapp.exceptions` in sqlapp-core to
+`dev.sqlapp.data.db.command.exceptions` in sqlapp-command. The unused
+`InvalidFontNameException` is removed. `SqlappDataConversionException` now
+extends `SqlappException`, so a `catch (SqlappException e)` block also catches
+conversion failures.
+
 ## Legacy Graphviz renderer removal
 
 The legacy `sqlapp-graphviz` module has been removed from this source tree and

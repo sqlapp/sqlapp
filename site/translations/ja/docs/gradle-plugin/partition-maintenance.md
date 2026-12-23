@@ -391,7 +391,7 @@ MySQL 8.0 以降で、パーティションの計画と作成、期限切れの�
 MariaDB 10.5 以降（Docker で 10.5、11.4、11.8 を確認済み）で、MySQL と同じ RANGE / RANGE COLUMNS キーとポリシーファイルを使って計画、作成、切り離し、退避、削除ができます。表は `database.table` と書きます。
 
 - パーティション作成は `ALTER TABLE ... ADD PARTITION (...)`、`MAXVALUE` 分割は `ALTER TABLE ... REORGANIZE PARTITION ...` を使います（MariaDB の `ALTER TABLE` 文法ではパーティション操作の前に `ALGORITHM=` や `LOCK=` 句を置けません）。
-- MariaDB 10.7 以降（`Mariadb10_70`、11.4 / 11.8 を含む）では、`DETACH` にネイティブの単一文 `ALTER TABLE db.t CONVERT PARTITION p TO TABLE db.p` を使います。保留状態は生じないため `FINALIZE` は提供しません。切り離しには `PROCESS`（`INNODB_SYS_TABLES` 参照用）、表への `ALTER` / `DROP`、データベースへの `CREATE` / `INSERT` 権限が必要です。
+- MariaDB 10.7 以降（`Mariadb10_70`、11.4 / 11.8 を含む）では、`DETACH` にネイティブの単一文 `ALTER TABLE db.t CONVERT PARTITION p TO TABLE db.p` を使います。保留状態は生じないため `FINALIZE` は提供しません。切り離しには `PROCESS`（`INNODB_SYS_TABLES` 参照用）、表への `ALTER` / `DROP`、データベースへの `CREATE` / `INSERT` 権限が必要です。最も低いパーティションは MySQL と同じように `NULL` のキーを確認し、その行を読んだ場合は `LOCK TABLES db.t WRITE` の下でもう一度読んでから、同じロックの下で変換します。
 - MariaDB 10.5 / 10.6（`Mariadb10_50`）では、`DETACH` に MySQL と同じ 6 段階の `CREATE TABLE LIKE` + `REMOVE PARTITIONING` + `LOCK TABLES` + `EXCHANGE PARTITION` + `DROP PARTITION` + `UNLOCK TABLES` 方式と `FINALIZE` 再開を使います。
 - `ARCHIVE` は `LOCK TABLES ... WRITE` の下で `ALTER TABLE db.p RENAME TO arch.p` を使って退避します（MariaDB は `LOCK TABLES` 保持中の `RENAME TABLE` をエラー 1192 で拒否するため）。InnoDB の `TABLE_ID`（`information_schema.INNODB_SYS_TABLES`）は維持されます。`DROP` は `DROP TABLE` を実行します。ビューからの参照は `information_schema.VIEWS` で検出し、退避と削除を止めます。
 - `lockTimeout` は `lock_wait_timeout`（秒単位、エラー 1205 は `LOCK_TIMEOUT`）、`statementTimeout` は `max_statement_time`（小数秒単位、エラー 1969 は `STATEMENT_TIMEOUT`）および JDBC クエリタイムアウトを設定し、終了後に元に戻します。

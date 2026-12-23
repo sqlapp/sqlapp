@@ -17,7 +17,7 @@
     along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
 -->
 
-<column xml:space="preserve" name="A" dataType="BIT" notNull="true" characterSemantics="Char" collation="utf8-general-ci" schemaName="schemaName1" remarks="comment">
+<column xml:space="preserve" formatVersion="1" name="A" dataType="BIT" notNull="true" characterSemantics="Char" collation="utf8-general-ci" schemaName="schemaName1" remarks="comment">
 	<values>
 		<set>
 			<value>1</value>

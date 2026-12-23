@@ -152,7 +152,7 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 	/** Firebird 3: 31 bytes; Firebird 4 and later: 63 characters. */
 	@Override
 	public String identifier(String name) {
-		String bare = dialect.unQuote(name);
+		String bare = dialect.unquote(name);
 		if (major < 4 ? bare.getBytes(StandardCharsets.UTF_8).length > 31 : bare.codePointCount(0, bare.length()) > 63)
 			throw new IllegalArgumentException("Firebird model identifiers must fit "
 					+ (major < 4 ? "31 bytes" : "63 characters") + ": " + name);
@@ -206,7 +206,7 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 					+ " cannot use objects created earlier in its own transaction");
 		readContext(connection);
 		for (var model : models) {
-			if (STATE.equals(dialect.unQuote(model.name())))
+			if (STATE.equals(dialect.unquote(model.name())))
 				throw new IllegalArgumentException("Reserved Firebird Transform relation: " + STATE);
 			relation(model);
 			if (model.materialization() == MigrationModel.Materialization.VIEW && !model.parameters().isEmpty())
@@ -224,7 +224,7 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 			return;
 		var names = new LinkedHashSet<String>();
 		for (var model : models)
-			names.add(dialect.unQuote(model.name()));
+			names.add(dialect.unquote(model.name()));
 		names.add(STATE);
 		for (String name : names)
 			outputs.put(name, null);
@@ -232,7 +232,7 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 			outputs.put(output.name(), output);
 		List<String> problems = new ArrayList<>();
 		for (var model : models) {
-			Output output = outputs.get(dialect.unQuote(model.name()));
+			Output output = outputs.get(dialect.unquote(model.name()));
 			if (output != null) {
 				String problem = problem(model, output);
 				if (problem != null)
@@ -320,7 +320,7 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 	private Output require(Connection connection, MigrationModel model) throws SQLException {
 		if (!connection.getAutoCommit() || validatedConnection != connection || !validatedModels.contains(model))
 			validateModels(connection, List.of(model));
-		return outputs.get(dialect.unQuote(model.name()));
+		return outputs.get(dialect.unquote(model.name()));
 	}
 
 	// ---------------------------------------------------------------- build
@@ -387,7 +387,7 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 		}
 		statement(connection, (output == null ? "CREATE VIEW " : "CREATE OR ALTER VIEW ") + relation + " AS\n" + query);
 		if (output == null)
-			comment(connection, "VIEW", relation, new Marker(true, Marker.id(dialect.unQuote(model.name())), null).text());
+			comment(connection, "VIEW", relation, new Marker(true, Marker.id(dialect.unquote(model.name())), null).text());
 	}
 
 	private void buildTable(Connection connection, MigrationModel model, Output output, String selectSql,
@@ -543,7 +543,7 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 	}
 
 	private Table desired(MigrationModel model, Table source) {
-		var table = new Table(dialect.unQuote(model.name()));
+		var table = new Table(dialect.unquote(model.name()));
 		table.setDialect(dialect);
 		if (model.hasDeclaredColumns())
 			MigrationModelOutputColumns.populate(model, table);

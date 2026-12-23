@@ -3,7 +3,7 @@ package dev.sqlapp.data.db.command.diagnostics;
 
 import dev.sqlapp.data.diagnostics.FailureKind;
 import dev.sqlapp.data.schemas.diagnostics.DdlRiskResult;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
  * Failure of {@link DiagnoseDdlRiskCommand}. {@link FailureKind#POLICY_FAILED}

@@ -26,7 +26,7 @@ import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.ColumnAction;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.ColumnMapping;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.RelationshipMapping;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.TableMapping;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
  * Builds the extraction and load contract from the composed lineage mapping.

@@ -18,7 +18,7 @@
     along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
 -->
 
-<table xml:space="preserve" name="dataSourceModel" characterSemantics="Char">
+<table xml:space="preserve" formatVersion="1" name="dataSourceModel" characterSemantics="Char">
 	<columns>
 		<column name="modelId" dataType="VARCHAR" dataTypeName="VARCHAR" maxLength="255" notNull="true"/>
 		<column name="driverClassName" dataType="VARCHAR" dataTypeName="VARCHAR" maxLength="1024"/>

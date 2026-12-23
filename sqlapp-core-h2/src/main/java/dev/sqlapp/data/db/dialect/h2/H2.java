@@ -317,7 +317,7 @@ public class H2 extends Dialect {
 	}
 
 	@Override
-	public String unQuote(String target) {
+	public String unquote(String target) {
 		return isQuoted(target) ? target.substring(1, target.length() - 1).replace("\"\"", "\"") : target;
 	}
 

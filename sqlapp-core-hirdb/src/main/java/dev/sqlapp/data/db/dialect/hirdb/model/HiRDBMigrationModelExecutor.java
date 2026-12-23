@@ -92,7 +92,7 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 			throw new IllegalArgumentException(
 					"HiRDB Transform currently requires HiRDB 10; dialect metadata support is separate");
 		var explicitSchemas = models.stream().map(MigrationModel::schemaName).filter(java.util.Objects::nonNull)
-				.map(dialect::unQuote).distinct().toList();
+				.map(dialect::unquote).distinct().toList();
 		if (explicitSchemas.size() > 1)
 			throw new IllegalArgumentException("HiRDB Transform currently supports one output schema per run");
 		currentSchema = explicitSchemas.isEmpty() ? connection.getMetaData().getUserName() : explicitSchemas.getFirst();
@@ -123,7 +123,7 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 		if (!models.isEmpty())
 			readOutputs(connection, models);
 		for (MigrationModel model : models) {
-			Output output = outputs.get(key(schema(model), dialect.unQuote(model.name())));
+			Output output = outputs.get(key(schema(model), dialect.unquote(model.name())));
 			if (output == null)
 				continue;
 			if (!"BASE TABLE".equals(output.type()) || !marker(model).equals(output.comment()))
@@ -149,7 +149,7 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 	}
 
 	private void readOutputs(final Connection connection, final List<MigrationModel> models) throws SQLException {
-		var names = models.stream().map(m -> dialect.unQuote(m.name())).distinct().toList();
+		var names = models.stream().map(m -> dialect.unquote(m.name())).distinct().toList();
 		String sql = "SELECT TABLE_SCHEMA,TABLE_NAME,TABLE_TYPE,TABLE_COMMENT,N_COLS,N_TRIGGER,N_PARENTS,N_CHILDREN,"
 				+ "N_DIV_DIMENSION,WITHOUT_ROLLBACK,FIX_TABLE,INSERT_ONLY "
 				+ "FROM MASTER.SQL_TABLES WHERE TABLE_SCHEMA=? AND TABLE_NAME IN ("
@@ -171,7 +171,7 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 				}
 			}
 		}
-		var requested = models.stream().map(m -> dialect.unQuote(m.name()))
+		var requested = models.stream().map(m -> dialect.unquote(m.name()))
 				.map(name -> name.toUpperCase(java.util.Locale.ROOT)).collect(Collectors.toSet());
 		try (var rs = connection.getMetaData().getColumns(null, currentSchema, null, null)) {
 			while (rs.next()) {
@@ -249,7 +249,7 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 			throw new SQLException("Could not close HiRDB model query", e);
 		}
 		MigrationModelOutputColumns.validate(model, source.getColumns().stream().map(Column::getName).toList(), false);
-		Table desired = new Table(dialect.unQuote(model.name())).setSchemaName(schema(model));
+		Table desired = new Table(dialect.unquote(model.name())).setSchemaName(schema(model));
 		desired.setDialect(dialect);
 		if (model.hasDeclaredColumns())
 			MigrationModelOutputColumns.populate(model, desired);
@@ -259,7 +259,7 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 		for (Column column : desired.getColumns())
 			if (!TYPES.contains(column.getDataType()))
 				throw new IllegalArgumentException("Unsupported inferred HiRDB model type: " + column.getDataType());
-		Output existing = outputs.get(key(schema(model), dialect.unQuote(model.name())));
+		Output existing = outputs.get(key(schema(model), dialect.unquote(model.name())));
 		if (existing != null && existing.columns() != desired.getColumns().size())
 			throw new IllegalArgumentException(
 					"HiRDB model output column count changed; structural rebuild is unsupported: " + relation(model));
@@ -338,7 +338,7 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 	}
 
 	private void validateOutputColumns(final MigrationModel model, final Table desired) {
-		String key = key(schema(model), dialect.unQuote(model.name()));
+		String key = key(schema(model), dialect.unquote(model.name()));
 		List<Column> actual = outputColumns.get(key);
 		if (actual == null || actual.size() != desired.getColumns().size())
 			throw new IllegalArgumentException(
@@ -387,14 +387,14 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 	private String schema(final MigrationModel model) {
 		if (model.schemaName() == null)
 			return currentSchema;
-		String schema = dialect.unQuote(model.schemaName());
+		String schema = dialect.unquote(model.schemaName());
 		return schema.equalsIgnoreCase(currentSchema) ? currentSchema : schema;
 	}
 
 	private String marker(final MigrationModel model) {
 		try {
 			byte[] hash = MessageDigest.getInstance("SHA-256").digest(
-					(schema(model) + "\u0000" + dialect.unQuote(model.name())).getBytes(StandardCharsets.UTF_8));
+					(schema(model) + "\u0000" + dialect.unquote(model.name())).getBytes(StandardCharsets.UTF_8));
 			return MARKER_PREFIX + java.util.HexFormat.of().formatHex(hash);
 		} catch (NoSuchAlgorithmException impossible) {
 			throw new IllegalStateException(impossible);

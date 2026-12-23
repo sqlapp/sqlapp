@@ -347,7 +347,7 @@ public final class DuckDbMigrationModelExecutor extends AbstractMigrationModelEx
 					+ column.name() + " in model " + model.name());
 		}
 		final String definition = type
-				.getColumCreateDefinition(column.dataType().isCharacter() ? null : column.length(), column.scale());
+				.getColumnCreateDefinition(column.dataType().isCharacter() ? null : column.length(), column.scale());
 		if (definition.contains("$")) {
 			throw new IllegalArgumentException("Specify the precision of " + column.typeText() + " for column "
 					+ column.name() + " in model " + model.name());

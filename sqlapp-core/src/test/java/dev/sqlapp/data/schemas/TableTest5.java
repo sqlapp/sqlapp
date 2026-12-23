@@ -33,7 +33,7 @@ public class TableTest5 {
 	public void test() throws XMLStreamException {
 		final Table table = new Table();
 		String text = """
-				<table xml:space="preserve" name="test">
+				<table xml:space="preserve" formatVersion="1" name="test">
 					<rows>
 						<row>
 							<value key="id">10</value>

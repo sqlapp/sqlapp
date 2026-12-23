@@ -1249,7 +1249,7 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 * @param target
 	 * @return クォートを解除した結果
 	 */
-	public String unQuote(final String target) {
+	public String unquote(final String target) {
 		if (isQuoted(target)) {
 			final String close = String.valueOf(getCloseQuote());
 			return target.substring(1, target.length() - 1).replace(close + close, close);
@@ -1436,10 +1436,10 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 * @param table     テーブル定義からTEMPテーブル名を取得します
 	 * @param prefix    TEMPテーブル名のPREFIX
 	 * @param suffix    TEMPテーブル名のSUFFIX
-	 * @param witSchema SCHEMA名の付与
+	 * @param withSchema SCHEMA名の付与
 	 * @return TEMPテーブル名
 	 */
-	public String getTemporaryTableName(final Table table, String prefix, String suffix, boolean witSchema) {
+	public String getTemporaryTableName(final Table table, String prefix, String suffix, boolean withSchema) {
 		String name = null;
 		if (!CommonUtils.isEmpty(prefix)) {
 			name = prefix + table.getName();

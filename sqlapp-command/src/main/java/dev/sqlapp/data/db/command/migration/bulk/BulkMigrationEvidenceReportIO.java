@@ -10,7 +10,7 @@ import java.util.Objects;
 import java.util.Set;
 
 import dev.sqlapp.data.db.command.migration.internal.AtomicMigrationFile;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.JsonConverter;
 
 /** Reads and atomically writes bulk migration evidence reports. */

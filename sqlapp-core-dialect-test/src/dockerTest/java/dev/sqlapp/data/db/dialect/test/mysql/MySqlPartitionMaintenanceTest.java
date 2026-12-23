@@ -52,7 +52,7 @@ import dev.sqlapp.data.db.partition.PartitionParentApplyResult.Status;
 import dev.sqlapp.data.db.partition.PartitionPlanIssue;
 import dev.sqlapp.data.db.partition.PartitionPolicy;
 import dev.sqlapp.data.db.partition.PartitionPolicyResult;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
  * Creation of MySQL RANGE partitions through the plan and apply commands. See

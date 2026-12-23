@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue
 import dev.sqlapp.data.db.command.migration.schema.MigrationExecutionReport
 import dev.sqlapp.data.db.command.migration.schema.MigrationExecutionReportIO
 import dev.sqlapp.data.db.command.migration.schema.MigrationPlan
-import dev.sqlapp.exceptions.CommandException
+import dev.sqlapp.data.db.command.exceptions.CommandException
 
 import org.gradle.api.Project
 import org.junit.jupiter.api.Test

@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.Files;
 import java.util.Objects;
 
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.JsonConverter;
 
 /** Atomically writes migration execution audit reports. */

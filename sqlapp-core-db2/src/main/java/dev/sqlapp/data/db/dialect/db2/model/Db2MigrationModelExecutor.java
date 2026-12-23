@@ -142,12 +142,12 @@ public final class Db2MigrationModelExecutor extends AbstractMigrationModelExecu
 	}
 
 	private String schema(MigrationModel model) {
-		return model.schemaName() == null ? currentSchema : dialect.unQuote(model.schemaName());
+		return model.schemaName() == null ? currentSchema : dialect.unquote(model.schemaName());
 	}
 
 	@Override
 	public String identifier(String name) {
-		if (dialect.unQuote(name).getBytes(StandardCharsets.UTF_8).length > 128)
+		if (dialect.unquote(name).getBytes(StandardCharsets.UTF_8).length > 128)
 			throw new IllegalArgumentException("Db2 model identifiers must fit 128 UTF-8 bytes: " + name);
 		return super.identifier(name);
 	}
@@ -185,7 +185,7 @@ public final class Db2MigrationModelExecutor extends AbstractMigrationModelExecu
 		validateStorage(models);
 		readContext(connection);
 		for (var model : models) {
-			if (LOCK_TABLE.equals(dialect.unQuote(model.name())))
+			if (LOCK_TABLE.equals(dialect.unquote(model.name())))
 				throw new IllegalArgumentException("Reserved Db2 Transform relation: " + LOCK_TABLE);
 			relation(model);
 			if (model.materialization() == MigrationModel.Materialization.VIEW && !model.parameters().isEmpty())
@@ -206,7 +206,7 @@ public final class Db2MigrationModelExecutor extends AbstractMigrationModelExecu
 			return;
 		var names = new java.util.LinkedHashSet<String>();
 		for (var model : models) {
-			names.add(key(schema(model), dialect.unQuote(model.name())));
+			names.add(key(schema(model), dialect.unquote(model.name())));
 			names.add(key(schema(model), LOCK_TABLE));
 		}
 		for (String name : names)
@@ -214,7 +214,7 @@ public final class Db2MigrationModelExecutor extends AbstractMigrationModelExecu
 		outputs.putAll(readOutputs(connection, List.copyOf(names)));
 		List<String> problems = new ArrayList<>();
 		for (var model : models) {
-			Output output = outputs.get(key(schema(model), dialect.unQuote(model.name())));
+			Output output = outputs.get(key(schema(model), dialect.unquote(model.name())));
 			if (output != null) {
 				String problem = problem(model, output);
 				if (problem != null)
@@ -353,7 +353,7 @@ public final class Db2MigrationModelExecutor extends AbstractMigrationModelExecu
 		var relations = new TreeSet<String>();
 		for (var model : models) {
 			schemas.add(schema(model));
-			relations.add(key(schema(model), dialect.unQuote(model.name())));
+			relations.add(key(schema(model), dialect.unquote(model.name())));
 		}
 		try {
 			for (String schema : schemas)
@@ -462,7 +462,7 @@ public final class Db2MigrationModelExecutor extends AbstractMigrationModelExecu
 		if (active != connection || connection.getAutoCommit())
 			throw new IllegalStateException(
 					"Call beginRun on this connection before building Db2 models; it takes the output locks");
-		String key = key(schema(model), dialect.unQuote(model.name()));
+		String key = key(schema(model), dialect.unquote(model.name()));
 		if (catalogConnection != connection || !outputs.containsKey(key))
 			validateModels(connection, List.of(model));
 		return outputs.get(key);
@@ -488,7 +488,7 @@ public final class Db2MigrationModelExecutor extends AbstractMigrationModelExecu
 			buildView(connection, model, output, selectSql);
 		else
 			buildTable(connection, model, output, selectSql, false, null);
-		outputs.remove(key(schema(model), dialect.unQuote(model.name())));
+		outputs.remove(key(schema(model), dialect.unquote(model.name())));
 	}
 
 	@Override
@@ -504,7 +504,7 @@ public final class Db2MigrationModelExecutor extends AbstractMigrationModelExecu
 			throw new IllegalArgumentException(
 					"Db2 incremental lineage is missing or changed; use fullRefresh: " + model.name());
 		buildTable(connection, model, output, selectSql, incremental, fingerprint);
-		outputs.remove(key(schema(model), dialect.unQuote(model.name())));
+		outputs.remove(key(schema(model), dialect.unquote(model.name())));
 	}
 
 	private void buildView(Connection connection, MigrationModel model, Output output, String selectSql)
@@ -531,7 +531,7 @@ public final class Db2MigrationModelExecutor extends AbstractMigrationModelExecu
 						+ " changes the names, types or order of existing columns; Db2 Transform does not rebuild"
 						+ " views yet, and the run is rolled back");
 		}
-		comment(connection, relation, new Marker(Marker.id(schema(model), dialect.unQuote(model.name())), null).text());
+		comment(connection, relation, new Marker(Marker.id(schema(model), dialect.unquote(model.name())), null).text());
 	}
 
 	private void buildTable(Connection connection, MigrationModel model, Output output, String selectSql,
@@ -624,7 +624,7 @@ public final class Db2MigrationModelExecutor extends AbstractMigrationModelExecu
 	}
 
 	private Table desired(MigrationModel model, Table source) {
-		var table = new Table(dialect.unQuote(model.name())).setSchemaName(schema(model));
+		var table = new Table(dialect.unquote(model.name())).setSchemaName(schema(model));
 		table.setDialect(dialect);
 		if (model.hasDeclaredColumns())
 			MigrationModelOutputColumns.populate(model, table);

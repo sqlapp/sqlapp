@@ -21,6 +21,7 @@ package dev.sqlapp.data.schemas;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.io.IOException;
 import java.io.StringReader;
@@ -56,6 +57,45 @@ public class ColumnTest extends AbstractDbObjectTest<Column> {
 		parent.setName("PARENT");
 		assertEquals("PARENT", key.getRelatedTableName());
 		assertEquals(parent, key.getRelatedTable());
+	}
+
+	@Test
+	void changingSequenceNameDoesNotRenameSchemaSequence() {
+		final Schema schema = new Schema("APP");
+		final Sequence shared = new Sequence("SEQ_A").setStartValue(5);
+		schema.getSequences().add(shared);
+		final Sequence other = new Sequence("SEQ_B");
+		schema.getSequences().add(other);
+		final Table table = new Table("T");
+		schema.getTables().add(table);
+		final Column column = new Column("ID").setDataType(DataType.INT);
+		table.getColumns().add(column);
+		column.setSequenceName("SEQ_A");
+		assertSame(shared, column.getSequence());
+
+		column.setSequenceName("SEQ_B");
+		assertEquals("SEQ_A", shared.getName());
+		assertSame(shared, schema.getSequences().get("SEQ_A"));
+		assertSame(other, column.getSequence());
+
+		column.setSequenceName("SEQ_NEW");
+		assertEquals("SEQ_B", other.getName());
+		assertEquals("SEQ_NEW", column.getSequenceName());
+		assertEquals(null, schema.getSequences().get("SEQ_NEW"));
+		assertEquals(null, column.getSequence().getStartValue());
+	}
+
+	@Test
+	void changingSequenceNameOfOwnSequenceKeepsIdentityOptions() {
+		final Column column = new Column("ID").setDataType(DataType.INT).setIdentity(true);
+		column.setIdentityStartValue(17L).setIdentityStep(3L);
+		column.setSequenceName("SEQ_A");
+		final Sequence own = column.getSequence();
+		column.setSequenceName("SEQ_B");
+		assertSame(own, column.getSequence());
+		assertEquals("SEQ_B", column.getSequenceName());
+		assertEquals(17L, column.getIdentityStartValue());
+		assertEquals(3L, column.getIdentityStep());
 	}
 
 	@Test

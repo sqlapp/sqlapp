@@ -263,7 +263,7 @@ public class Db2TableReader extends TableReader {
 		} else {
 			nullsOrder = NullsOrder.NullsLast;
 		}
-		final Column column = table.getColumns().get(getDialect().unQuote(expression));
+		final Column column = table.getColumns().get(getDialect().unquote(expression));
 		if (column != null) {
 			table.getPartitioning().getPartitioningColumns().add(column, nullsOrder);
 		} else {

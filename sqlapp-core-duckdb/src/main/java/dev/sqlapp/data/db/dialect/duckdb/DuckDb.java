@@ -413,7 +413,7 @@ public class DuckDb extends Dialect {
 	}
 
 	@Override
-	public String unQuote(final String target) {
+	public String unquote(final String target) {
 		return isQuoted(target) ? target.substring(1, target.length() - 1).replace("\"\"", "\"") : target;
 	}
 

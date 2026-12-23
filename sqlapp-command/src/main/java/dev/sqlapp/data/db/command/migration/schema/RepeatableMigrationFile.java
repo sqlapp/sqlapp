@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 
 import dev.sqlapp.data.db.dialect.util.SqlSplitter;
 import dev.sqlapp.data.db.dialect.util.SqlSplitter.SplitResult;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.FileUtils;
 
 /** One name-addressed SQL migration reapplied whenever its content changes. */

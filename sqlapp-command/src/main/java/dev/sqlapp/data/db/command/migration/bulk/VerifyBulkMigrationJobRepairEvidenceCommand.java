@@ -7,7 +7,7 @@ import java.time.Instant;
 import java.util.Objects;
 
 import dev.sqlapp.data.db.command.AbstractCommand;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 import lombok.Getter;
 import lombok.Setter;

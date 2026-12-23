@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<table name="TAB1" readonly="false" tableType="Memory" xml:space="preserve">
+<table name="TAB1" readonly="false" tableType="Memory" xml:space="preserve" formatVersion="1">
 	<columns>
 		<column name="DATE_COL" dataType="DATE"/>
 		<column name="TIME_COL" dataType="TIME"/>

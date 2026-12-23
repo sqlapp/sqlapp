@@ -43,7 +43,7 @@ class DbDataTypeMatchingTest {
 		type.setMaxLength(100L);
 		assertEquals(100L, type.getLength(123L));
 		assertEquals(50L, type.getLength(50L));
-		assertEquals("VARCHAR(50)", type.getColumCreateDefinition(type.getLength(50L), null));
+		assertEquals("VARCHAR(50)", type.getColumnCreateDefinition(type.getLength(50L), null));
 	}
 
 	@Test

@@ -14,7 +14,7 @@ import dev.sqlapp.data.schemas.migration.assessment.DatabaseMigrationAssessmentP
 import dev.sqlapp.data.schemas.migration.assessment.MigrationAssessment;
 import dev.sqlapp.data.schemas.migration.assessment.MigrationDataProfile;
 import dev.sqlapp.data.schemas.migration.assessment.MigrationAssessment.*;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.JsonConverter;
 
 import lombok.Getter;

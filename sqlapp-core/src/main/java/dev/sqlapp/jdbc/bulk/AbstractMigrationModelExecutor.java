@@ -114,7 +114,7 @@ public abstract class AbstractMigrationModelExecutor implements MigrationModelEx
 	@Override
 	public String identifier(final String name) {
 		Objects.requireNonNull(name, "name");
-		final String unquoted = dialect.unQuote(name);
+		final String unquoted = dialect.unquote(name);
 		final String close = String.valueOf(dialect.getCloseQuote());
 		return dialect.getOpenQuote() + unquoted.replace(close, close + close) + close;
 	}

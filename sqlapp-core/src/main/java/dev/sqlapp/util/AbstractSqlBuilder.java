@@ -753,7 +753,7 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Seri
 	public T dataType(final Column column) {
 		final DbDataType<?> dbDataType = this.getDialect().getDbDataTypes().getDbType(column.getDataType(),
 				column.getLength());
-		dbDataType.getColumCreateDefinition(column.getLength(), column.getScale());
+		dbDataType.getColumnCreateDefinition(column.getLength(), column.getScale());
 		return instance();
 	}
 
@@ -3649,7 +3649,7 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Seri
 				scale = ((ScaleProperties<?>) dbDataType).getScale(scale);
 			}
 			if (dbDataType != null) {
-				String def = dbDataType.getColumCreateDefinition(len, scale);
+				String def = dbDataType.getColumnCreateDefinition(len, scale);
 				if (dbDataType.getSupportCharacterSemantics().size() > 1 && column.getCharacterSemantics() != null) {
 					def = def.replace(")", " " + column.getCharacterSemantics().getSqlValue() + ")");
 				}

@@ -30,7 +30,7 @@ import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.viewpoint.SchemaViewpoint;
 import dev.sqlapp.data.schemas.viewpoint.SchemaViewpoints;
 import dev.sqlapp.data.db.command.viewpoint.SchemaViewpointsIO;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 class GenerateLegacyRdbLoaderCommandTest {
 

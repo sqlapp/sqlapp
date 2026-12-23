@@ -26,7 +26,7 @@ import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.Trigger;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;

@@ -643,14 +643,16 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	 * zero or invalid date, so the lowest partition is always read for it. Other
 	 * partitions, and a column key that is {@code NOT NULL}, are not read.
 	 *
+	 * @return {@code true} when rows were read, so that a check under a lock is
+	 *         needed against rows written meanwhile
 	 * @throws SQLException when the partition holds such a row, or it cannot be
 	 *                      read
 	 */
-	protected void requireNoNullKeyRows(Connection connection, ParentTableIdentity parent, String name)
+	protected boolean requireNoNullKeyRows(Connection connection, ParentTableIdentity parent, String name)
 			throws SQLException {
 		List<String> names = partitionNames(connection, parent.schemaName(), parent.tableName());
 		if (names.isEmpty() || !names.getFirst().equalsIgnoreCase(name)) {
-			return;
+			return false;
 		}
 		MySqlPartitionKeys.Key key = recognizeKey(connection, parent.schemaName(), parent.tableName());
 		String column = key.column() == null ? null : key.column().getName();
@@ -670,7 +672,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 				statement.setString(3, column);
 				try (ResultSet rs = statement.executeQuery()) {
 					if (rs.next() && "NO".equalsIgnoreCase(rs.getString(1))) {
-						return;
+						return false;
 					}
 				}
 			}
@@ -685,6 +687,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 					+ " is NULL, or a zero or invalid date); they are not expired, so the partition is not detached."
 					+ " Give those rows a key value or move them out of the table, then run again.", "HY000");
 		}
+		return true;
 	}
 
 	/**

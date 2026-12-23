@@ -41,7 +41,7 @@ public class MdbSqlBuilder extends AbstractSqlBuilder<MdbSqlBuilder> {
 				// AutoNumber, so no extra clause is needed. The Access GUID length (38)
 				// must not be passed on, or the length lookup falls back to TEXT(38).
 				return _add(
-						getDialect().getDbDataTypes().getDbType(DataType.UUID).getColumCreateDefinition(null, null));
+						getDialect().getDbDataTypes().getDbType(DataType.UUID).getColumnCreateDefinition(null, null));
 			}
 			if (dataType == null || isLongIntegerAutoNumber(dataType)) {
 				return _add(getDialect().getIdentityColumnString());

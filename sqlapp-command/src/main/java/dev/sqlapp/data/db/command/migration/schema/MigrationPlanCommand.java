@@ -17,7 +17,7 @@ import java.util.List;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.db.dialect.util.SqlSplitter.SplitResult;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 import lombok.Getter;
 import lombok.Setter;

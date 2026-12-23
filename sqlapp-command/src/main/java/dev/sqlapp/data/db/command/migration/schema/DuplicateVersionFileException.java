@@ -21,7 +21,7 @@ package dev.sqlapp.data.db.command.migration.schema;
 
 import java.io.File;
 
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 public class DuplicateVersionFileException extends CommandException {
 

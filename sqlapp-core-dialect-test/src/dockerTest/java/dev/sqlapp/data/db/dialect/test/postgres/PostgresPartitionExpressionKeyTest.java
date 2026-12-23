@@ -52,7 +52,7 @@ import dev.sqlapp.data.db.partition.PartitionParentApplyResult.Status;
 import dev.sqlapp.data.db.partition.PartitionPlanIssue;
 import dev.sqlapp.data.db.partition.PartitionPolicyResult;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
  * Partition maintenance of tables partitioned by one expression, through the

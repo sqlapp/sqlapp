@@ -42,7 +42,7 @@ import dev.sqlapp.gradle.plugins.properties.SchemaOptionTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.TableOptionsTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.TargetFileTaskProperty;
 import dev.sqlapp.util.CommonUtils;
-import dev.sqlapp.util.Java8DateUtils;
+import dev.sqlapp.util.JavaTimeUtils;
 
 @DisableCachingByDefault
 public abstract class AbstractGenerateSqlTask<T extends AbstractCommand> extends AbstractDbTask<T>
@@ -72,7 +72,7 @@ public abstract class AbstractGenerateSqlTask<T extends AbstractCommand> extends
 		if (getLastChangeNumber().isPresent()) {
 			return getOrElseLastChangeNumber();
 		} else {
-			String val = Java8DateUtils.format(LocalDateTime.now(), "yyyyMMddHHmmss");
+			String val = JavaTimeUtils.format(LocalDateTime.now(), "yyyyMMddHHmmss");
 			return Long.valueOf(val) * 1000;
 		}
 	}

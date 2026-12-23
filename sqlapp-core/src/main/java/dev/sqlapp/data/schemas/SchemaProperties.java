@@ -3089,7 +3089,7 @@ public enum SchemaProperties implements ISchemaProperty {
 
 		@Override
 		public boolean isInstanceof(final Object obj) {
-			return obj instanceof IdentityMaxValueProperty;
+			return obj instanceof IdentityCacheSizeProperty;
 		}
 
 		@Override

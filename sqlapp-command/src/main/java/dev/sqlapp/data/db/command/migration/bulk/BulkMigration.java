@@ -409,7 +409,7 @@ public final class BulkMigration {
 		try {
 			Files.deleteIfExists(executionReportFile);
 		} catch (IOException e) {
-			throw new dev.sqlapp.exceptions.CommandException(
+			throw new dev.sqlapp.data.db.command.exceptions.CommandException(
 					"Failed to clear previous bulk migration execution report: " + executionReportFile, e);
 		}
 	}
@@ -725,13 +725,13 @@ public final class BulkMigration {
 			throw e;
 		} catch (IOException e) {
 			restoreCutoverFingerprints(previousApprovedVerification, previousCutover, previousEvidence);
-			throw new dev.sqlapp.exceptions.CommandException("Failed to publish migration cutover package", e);
+			throw new dev.sqlapp.data.db.command.exceptions.CommandException("Failed to publish migration cutover package", e);
 		} catch (RuntimeException e) {
 			restoreCutoverFingerprints(previousApprovedVerification, previousCutover, previousEvidence);
 			throw e;
 		} catch (Exception e) {
 			restoreCutoverFingerprints(previousApprovedVerification, previousCutover, previousEvidence);
-			throw new dev.sqlapp.exceptions.CommandException("Failed to publish migration cutover package", e);
+			throw new dev.sqlapp.data.db.command.exceptions.CommandException("Failed to publish migration cutover package", e);
 		}
 	}
 
@@ -963,7 +963,7 @@ public final class BulkMigration {
 		try {
 			return maintenanceState(plan);
 		} catch (SQLException e) {
-			throw new dev.sqlapp.exceptions.CommandException("Failed to inspect migration maintenance state for report",
+			throw new dev.sqlapp.data.db.command.exceptions.CommandException("Failed to inspect migration maintenance state for report",
 					e);
 		}
 	}

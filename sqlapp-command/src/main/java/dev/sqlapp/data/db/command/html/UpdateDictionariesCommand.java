@@ -53,7 +53,7 @@ import dev.sqlapp.data.schemas.properties.NameProperty;
 import dev.sqlapp.data.schemas.properties.RemarksProperty;
 import dev.sqlapp.data.schemas.rowiterator.DataFormat;
 import dev.sqlapp.data.schemas.rowiterator.ExcelUtils;
-import dev.sqlapp.exceptions.InvalidFileTypeException;
+import dev.sqlapp.data.db.command.exceptions.InvalidFileTypeException;
 import dev.sqlapp.exceptions.InvalidPropertyException;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.FileUtils;

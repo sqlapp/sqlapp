@@ -64,7 +64,7 @@ import dev.sqlapp.data.schemas.XmlReaderOptions;
 import dev.sqlapp.data.schemas.function.RowValueConverter;
 import dev.sqlapp.data.schemas.rowiterator.DataFormat;
 import dev.sqlapp.data.schemas.rowiterator.FileRowIteratorFactory;
-import dev.sqlapp.exceptions.InvalidValueException;
+import dev.sqlapp.data.db.command.exceptions.InvalidValueException;
 import dev.sqlapp.jdbc.sql.CommitCountHolder;
 import dev.sqlapp.jdbc.sql.GeneratedKeyInfo;
 import dev.sqlapp.jdbc.sql.JdbcBatchIterateHander;

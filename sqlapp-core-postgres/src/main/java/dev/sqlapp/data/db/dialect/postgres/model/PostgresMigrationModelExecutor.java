@@ -240,7 +240,7 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 
 	@Override
 	public String identifier(String name) {
-		if (dialect.unQuote(name).getBytes(StandardCharsets.UTF_8).length > 63)
+		if (dialect.unquote(name).getBytes(StandardCharsets.UTF_8).length > 63)
 			throw new IllegalArgumentException("PostgreSQL model identifiers must fit 63 UTF-8 bytes: " + name);
 		return super.identifier(name);
 	}
@@ -316,20 +316,20 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		TreeSet<Integer> keys = new TreeSet<>();
 		Map<Integer, List<String>> names = new HashMap<>();
 		for (MigrationModel model : models) {
-			String schema = model.schemaName() == null ? currentSchema : dialect.unQuote(model.schemaName());
-			selected.put(schema + "\u0000" + dialect.unQuote(model.name()), model);
-			int key = lockKey(schema, dialect.unQuote(model.name()));
+			String schema = model.schemaName() == null ? currentSchema : dialect.unquote(model.schemaName());
+			selected.put(schema + "\u0000" + dialect.unquote(model.name()), model);
+			int key = lockKey(schema, dialect.unquote(model.name()));
 			keys.add(key);
 			names.computeIfAbsent(key, k -> new ArrayList<>()).add(qualified(schema, model.name()));
 		}
 		// The tables written by tree steps join the same locks, in the same order.
 		for (MigrationTreeStep step : steps) {
 			for (MigrationTreeStep.TableName table : step.writes()) {
-				String schema = table.schemaName() == null ? currentSchema : dialect.unQuote(table.schemaName());
+				String schema = table.schemaName() == null ? currentSchema : dialect.unquote(table.schemaName());
 				if (schema == null)
 					throw new IllegalArgumentException("Step " + step.name() + " writes " + table
 							+ " without a schema and the connection has no current schema");
-				int key = lockKey(schema, dialect.unQuote(table.tableName()));
+				int key = lockKey(schema, dialect.unquote(table.tableName()));
 				keys.add(key);
 				names.computeIfAbsent(key, k -> new ArrayList<>()).add(qualified(schema, table.tableName()));
 			}
@@ -841,7 +841,7 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		Map<Long, String> tables = new LinkedHashMap<>();
 		List<String> problems = new ArrayList<>();
 		for (MigrationTreeStep.TableName table : step.writes()) {
-			String schema = table.schemaName() == null ? currentSchema : dialect.unQuote(table.schemaName());
+			String schema = table.schemaName() == null ? currentSchema : dialect.unquote(table.schemaName());
 			String relation = qualified(schema, table.tableName());
 			try (PreparedStatement statement = connection.prepareStatement(
 					"SELECT c.oid::int8, c.relkind::text FROM pg_catalog.pg_class c WHERE c.oid = pg_catalog.to_regclass(?)")) {
@@ -859,9 +859,9 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 				}
 			}
 			for (MigrationModel model : models) {
-				String modelSchema = model.schemaName() == null ? currentSchema : dialect.unQuote(model.schemaName());
+				String modelSchema = model.schemaName() == null ? currentSchema : dialect.unquote(model.schemaName());
 				if (modelSchema.equals(schema)
-						&& dialect.unQuote(model.name()).equals(dialect.unQuote(table.tableName())))
+						&& dialect.unquote(model.name()).equals(dialect.unquote(table.tableName())))
 					problems.add(relation + " is the output of model " + model.name() + "; a table has one writer");
 			}
 		}
@@ -1144,8 +1144,8 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 	}
 
 	protected final String markerText(MigrationModel model, String lineage) {
-		String schema = model.schemaName() == null ? currentSchema : dialect.unQuote(model.schemaName());
-		return new Marker(model.name(), schema, dialect.unQuote(model.name()), lineage).text(managementMarkerPrefix());
+		String schema = model.schemaName() == null ? currentSchema : dialect.unquote(model.schemaName());
+		return new Marker(model.name(), schema, dialect.unquote(model.name()), lineage).text(managementMarkerPrefix());
 	}
 
 	protected void writeMarker(Connection connection, MigrationModel model, String kind, String lineage)
@@ -1163,7 +1163,7 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 			return;
 		try (PreparedStatement statement = connection
 				.prepareStatement("SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname = ?")) {
-			statement.setString(1, dialect.unQuote(model.schemaName()));
+			statement.setString(1, dialect.unquote(model.schemaName()));
 			try (var rows = statement.executeQuery()) {
 				if (rows.next())
 					return;
@@ -1420,7 +1420,7 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		Integer scale = column.scale();
 		if (type instanceof dev.sqlapp.data.db.datatype.ScaleProperties<?> scales)
 			scale = scales.getScale(scale);
-		final String definition = type.getColumCreateDefinition(size, scale);
+		final String definition = type.getColumnCreateDefinition(size, scale);
 		if (definition.contains("$")) {
 			throw new IllegalArgumentException("Specify the precision of " + column.typeText() + " for column "
 					+ column.name() + " in model " + model.name());

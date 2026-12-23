@@ -3,7 +3,7 @@ package dev.sqlapp.data.db.command.migration.bulk;
 
 import java.io.File;
 
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /** Shared exact-file verification for bulk migration provenance. */
 final class BulkMigrationArtifactProvenanceVerifier {

@@ -345,7 +345,7 @@ public class StaxReader implements AutoCloseable {
 	 * 
 	 * @throws XMLStreamException
 	 */
-	public int nextFristStartElement() throws XMLStreamException {
+	public int nextFirstStartElement() throws XMLStreamException {
 		int result = 0;
 		while (this.hasNext()) {
 			result = next();

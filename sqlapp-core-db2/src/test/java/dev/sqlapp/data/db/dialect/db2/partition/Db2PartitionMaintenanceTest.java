@@ -356,6 +356,18 @@ class Db2PartitionMaintenanceTest {
 		assertFalse(support.tryLock(lockConnection("DB2LOCK", new boolean[] { false }, true, 1, null), parent));
 	}
 
+	/** DBMS_LOCK.REQUEST and RELEASE run on the right of SET in compound SQL. */
+	@Test
+	void dbmsLockFunctionsRunInCompoundSql() {
+		assertEquals("BEGIN DECLARE r INTEGER; SET r = DBMS_LOCK.REQUEST('H''1', 6, 5, FALSE);"
+				+ " IF r IN (1, 2) THEN SIGNAL SQLSTATE '75L01' SET MESSAGE_TEXT = 'DBMS_LOCK.REQUEST returned ' || VARCHAR(r);"
+				+ " ELSEIF r NOT IN (0, 4) THEN SIGNAL SQLSTATE '75L02' SET MESSAGE_TEXT = 'DBMS_LOCK.REQUEST returned ' || VARCHAR(r);"
+				+ " END IF; END", Db2PartitionApplySupport.lockCall("REQUEST", "H'1", 5));
+		assertEquals("BEGIN DECLARE r INTEGER; SET r = DBMS_LOCK.RELEASE('H1');"
+				+ " IF r NOT IN (0, 4) THEN SIGNAL SQLSTATE '75L02' SET MESSAGE_TEXT = 'DBMS_LOCK.RELEASE returned ' || VARCHAR(r);"
+				+ " END IF; END", Db2PartitionApplySupport.lockCall("RELEASE", "H1", -1));
+	}
+
 	@Test
 	void runLockReportsALockThatIsNotReleased() throws SQLException {
 		Db2PartitionApplySupport support = new Db2PartitionApplySupport();
@@ -425,12 +437,10 @@ class Db2PartitionMaintenanceTest {
 				}
 				case "prepareStatement" -> {
 					String sql = (String) a[0];
-					int value = sql.contains("SYSCAT.MODULES") ? (moduleExists ? 1 : 0)
-							: sql.contains("DBMS_LOCK.REQUEST") ? requestResult
-									: sql.contains("DBMS_LOCK.RELEASE") ? releaseResult : -1;
-					if (value == -1 && !sql.contains("DBMS_LOCK.")) {
+					if (!sql.contains("SYSCAT.MODULES")) {
 						throw new UnsupportedOperationException(sql);
 					}
+					int value = moduleExists ? 1 : 0;
 					yield (java.sql.PreparedStatement) java.lang.reflect.Proxy.newProxyInstance(loader,
 							new Class<?>[] { java.sql.PreparedStatement.class }, (sp, sm, sa) -> switch (sm.getName()) {
 							case "setString", "setInt", "close" -> null;
@@ -449,6 +459,18 @@ class Db2PartitionMaintenanceTest {
 				}
 				case "createStatement" -> (java.sql.Statement) java.lang.reflect.Proxy.newProxyInstance(loader,
 						new Class<?>[] { java.sql.Statement.class }, (sp, sm, sa) -> switch (sm.getName()) {
+						// the compound statement of DBMS_LOCK gives its result by SQLSTATE
+						case "execute" -> {
+							String sql = (String) sa[0];
+							int result = sql.contains("DBMS_LOCK.REQUEST") ? requestResult : releaseResult;
+							if (sql.contains("DBMS_LOCK.REQUEST") && (result == 1 || result == 2)) {
+								throw new SQLException("DBMS_LOCK.REQUEST returned " + result, "75L01", -438);
+							}
+							if (result != 0 && result != 4) {
+								throw new SQLException("DBMS_LOCK returned " + result, "75L02", -438);
+							}
+							yield false;
+						}
 						case "executeQuery" -> {
 							boolean[] read = { false };
 							yield (java.sql.ResultSet) java.lang.reflect.Proxy.newProxyInstance(loader,

@@ -115,20 +115,6 @@ public abstract class AbstractTask<T extends AbstractCommand> extends DefaultTas
 		return command;
 	}
 
-	/**
-	 * Creates a new class loader for the files. It is no longer cached across
-	 * builds; the caller is responsible for closing it.
-	 * 
-	 * @param resolvedFiles runtime classpath
-	 * @return a new class loader
-	 * @deprecated use {@link #getClassLoaderCache()}, which closes its class
-	 *             loaders when the build finishes.
-	 */
-	@Deprecated
-	protected static ClassLoader getClassLoaderInstance(Set<File> resolvedFiles) {
-		return createClassLoader(resolvedFiles);
-	}
-
 	protected static ClassLoader createClassLoader(Set<File> resolvedFiles) {
 		return ClassLoaderCacheService.createClassLoader(resolvedFiles);
 	}

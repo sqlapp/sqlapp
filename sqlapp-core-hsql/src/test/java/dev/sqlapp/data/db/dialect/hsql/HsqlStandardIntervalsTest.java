@@ -49,7 +49,7 @@ class HsqlStandardIntervalsTest {
 			var value = type.name().contains("YEAR") || type == DataType.INTERVAL_MONTH
 					? new IntervalValue(-1200, 0, Duration.ZERO)
 					: new IntervalValue(0, 0, Duration.ofDays(-100));
-			statement.execute("CREATE TABLE T(C " + definition.getColumCreateDefinition(9L, 9) + ")");
+			statement.execute("CREATE TABLE T(C " + definition.getColumnCreateDefinition(9L, 9) + ")");
 			try (var insert = connection.prepareStatement("INSERT INTO T VALUES(?)")) {
 				handler.setObject(insert, 1, value, column);
 				insert.executeUpdate();

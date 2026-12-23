@@ -32,7 +32,7 @@ import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Sequence;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.UniqueConstraint;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 import lombok.Getter;
 import lombok.Setter;

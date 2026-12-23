@@ -22,7 +22,7 @@ final class OracleCompositeChildRouting {
 	}
 
 	private static String id(String name, Dialect dialect, OracleSqlBuilder builder) {
-		return dialect.isQuoted(name) ? dialect.unQuote(name)
+		return dialect.isQuoted(name) ? dialect.unquote(name)
 				: builder.isQuateObjectName() ? name : name.toUpperCase(java.util.Locale.ROOT);
 	}
 

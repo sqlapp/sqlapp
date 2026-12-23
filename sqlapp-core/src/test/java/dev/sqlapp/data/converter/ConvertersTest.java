@@ -42,7 +42,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.TestCaseBase;
 import dev.sqlapp.util.DateUtils;
-import dev.sqlapp.util.Java8DateUtils;
+import dev.sqlapp.util.JavaTimeUtils;
 
 public class ConvertersTest extends TestCaseBase {
 	/**
@@ -90,22 +90,22 @@ public class ConvertersTest extends TestCaseBase {
 		Converters converters = new Converters();
 		String dateText = "2011-01-02T12:30:15";
 		ZonedDateTime dateTime = converters.convertObject(dateText, ZonedDateTime.class);
-		assertEquals(dateText, Java8DateUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
+		assertEquals(dateText, JavaTimeUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
 		assertEquals("2011-01-02T12:30:15+09:00[Asia/Tokyo]", dateTime.toString());
 		// RFC_1123_DATE_TIME
 		dateText = "Tue, 3 Jun 2016 11:05:30 GMT";
 		dateTime = converters.convertObject(dateText, ZonedDateTime.class);
-		assertEquals("2016-06-03T11:05:30", Java8DateUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
+		assertEquals("2016-06-03T11:05:30", JavaTimeUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
 		assertEquals("2016-06-03T11:05:30Z", dateTime.toString());
 		// ISO_INSTANT
 		dateText = "2011-12-03T10:15:30Z";
 		dateTime = converters.convertObject(dateText, ZonedDateTime.class);
-		assertEquals("2011-12-03T10:15:30", Java8DateUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
+		assertEquals("2011-12-03T10:15:30", JavaTimeUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
 		assertEquals("2011-12-03T10:15:30Z", dateTime.toString());
 		//
 		dateText = "2011-1-2T2:3:1";
 		dateTime = converters.convertObject(dateText, ZonedDateTime.class);
-		assertEquals("2011-01-02T02:03:01", Java8DateUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
+		assertEquals("2011-01-02T02:03:01", JavaTimeUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
 		assertEquals("2011-01-02T02:03:01+09:00[Asia/Tokyo]", dateTime.toString());
 		//
 		dateText = "2011-01-02T12:30:15+0000";
@@ -162,23 +162,23 @@ public class ConvertersTest extends TestCaseBase {
 		Converters converters = new Converters();
 		String dateText = "2011-01-02T12:30:15";
 		OffsetDateTime dateTime = converters.convertObject(dateText, OffsetDateTime.class);
-		assertEquals(dateText, Java8DateUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
+		assertEquals(dateText, JavaTimeUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
 		assertEquals("2011-01-02 12:30:15 +09:00", converters.convertString(dateTime));
 		assertEquals("2011-01-02T12:30:15+09:00", dateTime.toString());
 		// RFC_1123_DATE_TIME
 		dateText = "Tue, 3 Jun 2016 11:05:30 GMT";
 		dateTime = converters.convertObject(dateText, OffsetDateTime.class);
-		assertEquals("2016-06-03T11:05:30", Java8DateUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
+		assertEquals("2016-06-03T11:05:30", JavaTimeUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
 		assertEquals("2016-06-03T11:05:30Z", dateTime.toString());
 		// ISO_INSTANT
 		dateText = "2011-12-03T10:15:30Z";
 		dateTime = converters.convertObject(dateText, OffsetDateTime.class);
-		assertEquals("2011-12-03T10:15:30", Java8DateUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
+		assertEquals("2011-12-03T10:15:30", JavaTimeUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
 		assertEquals("2011-12-03T10:15:30Z", dateTime.toString());
 		//
 		dateText = "2011-1-2T2:3:1";
 		dateTime = converters.convertObject(dateText, OffsetDateTime.class);
-		assertEquals("2011-01-02T02:03:01", Java8DateUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
+		assertEquals("2011-01-02T02:03:01", JavaTimeUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
 		assertEquals("2011-01-02 02:03:01 +09:00", converters.convertString(dateTime));
 		assertEquals("2011-01-02T02:03:01+09:00", dateTime.toString());
 		//
@@ -236,23 +236,23 @@ public class ConvertersTest extends TestCaseBase {
 		Converters converters = new Converters();
 		String dateText = "2011-01-02T12:30:15";
 		LocalDateTime dateTime = converters.convertObject(dateText, LocalDateTime.class);
-		assertEquals(dateText, Java8DateUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
+		assertEquals(dateText, JavaTimeUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
 		assertEquals("2011-01-02 12:30:15", converters.convertString(dateTime));
 		assertEquals("2011-01-02T12:30:15", dateTime.toString());
 		// RFC_1123_DATE_TIME
 		dateText = "Tue, 3 Jun 2016 11:05:30 GMT";
 		dateTime = converters.convertObject(dateText, LocalDateTime.class);
-		assertEquals("2016-06-03T11:05:30", Java8DateUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
+		assertEquals("2016-06-03T11:05:30", JavaTimeUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
 		assertEquals("2016-06-03T11:05:30", dateTime.toString());
 		// ISO_INSTANT
 		dateText = "2011-12-03T10:15:30Z";
 		dateTime = converters.convertObject(dateText, LocalDateTime.class);
-		assertEquals("2011-12-03T10:15:30", Java8DateUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
+		assertEquals("2011-12-03T10:15:30", JavaTimeUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
 		assertEquals("2011-12-03T10:15:30", dateTime.toString());
 		//
 		dateText = "2011-1-2T2:3:1";
 		dateTime = converters.convertObject(dateText, LocalDateTime.class);
-		assertEquals("2011-01-02T02:03:01", Java8DateUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
+		assertEquals("2011-01-02T02:03:01", JavaTimeUtils.format(dateTime, "yyyy-MM-dd'T'HH:mm:ss"));
 		assertEquals("2011-01-02 02:03:01", converters.convertString(dateTime));
 		assertEquals("2011-01-02T02:03:01", dateTime.toString());
 		//

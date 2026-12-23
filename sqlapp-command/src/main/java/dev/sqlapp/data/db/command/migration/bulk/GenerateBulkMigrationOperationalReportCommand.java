@@ -4,7 +4,7 @@ package dev.sqlapp.data.db.command.migration.bulk;
 import java.io.File;
 
 import dev.sqlapp.data.db.command.AbstractCommand;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobStatus;
 import dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceState;

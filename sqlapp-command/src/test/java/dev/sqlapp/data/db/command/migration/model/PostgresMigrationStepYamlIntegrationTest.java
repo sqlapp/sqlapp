@@ -17,7 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import dev.sqlapp.data.db.command.migration.pipeline.MigrationPipelineReport;
 import dev.sqlapp.data.db.command.migration.pipeline.RunMigrationPipelineCommand;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.JsonConverter;
 import com.zaxxer.hikari.HikariDataSource;
 

@@ -62,7 +62,7 @@ public class ResultHandler extends AbstractStaxElementHandler {
 	@Override
 	protected void doHandle(StaxReader reader, Object parentObject) throws XMLStreamException {
 		while (reader.hasNext()) {
-			callChilds(reader, parentObject);
+			callChildren(reader, parentObject);
 		}
 	}
 

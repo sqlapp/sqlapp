@@ -240,7 +240,7 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 			return;
 		}
 		if (viewpointsFile == null || !viewpointsFile.isFile()) {
-			throw new dev.sqlapp.exceptions.CommandException(
+			throw new dev.sqlapp.data.db.command.exceptions.CommandException(
 					"Schema viewpoints file does not exist: " + viewpointsFile);
 		}
 		SchemaViewpoints definitions = new SchemaViewpointsIO().read(viewpointsFile);
@@ -265,7 +265,7 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 			String diagramFileName = "viewpoint-" + safeFileName(document.getId()) + "." + getDiagramFormat();
 			document.setTabId("Viewpoint_" + safeFileName(document.getId()));
 			if (!diagramFileNames.add(diagramFileName.toLowerCase(Locale.ROOT))) {
-				throw new dev.sqlapp.exceptions.CommandException(
+				throw new dev.sqlapp.data.db.command.exceptions.CommandException(
 						"Viewpoint IDs resolve to the same diagram file name: " + document.getId());
 			}
 			document.setDiagramFileName(diagramFileName);

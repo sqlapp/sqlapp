@@ -9,7 +9,7 @@ import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.db.command.properties.PlaceholderProperty;
 import dev.sqlapp.data.schemas.function.RowValueConverter;
 import dev.sqlapp.data.schemas.rowiterator.ExpressionConverter;
-import dev.sqlapp.exceptions.InvalidValueException;
+import dev.sqlapp.data.db.command.exceptions.InvalidValueException;
 
 /** Shared expression evaluation and input diagnostics for file readers. */
 final class FileRowValueConverter {

@@ -46,7 +46,7 @@ class DatatypeResolutionRegressionTest {
 			assertEquals(20L, info.getLength().orElseThrow());
 			assertEquals(100L, ((LengthProperties<?>) info.getDbDataType()).getMaxLength());
 			assertEquals("VARCHAR(20)",
-					info.getDbDataType().getColumCreateDefinition(info.getLength().orElseThrow(), null));
+					info.getDbDataType().getColumnCreateDefinition(info.getLength().orElseThrow(), null));
 		}
 	}
 

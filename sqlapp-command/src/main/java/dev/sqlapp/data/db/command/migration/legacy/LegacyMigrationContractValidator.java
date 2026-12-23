@@ -21,7 +21,7 @@ import dev.sqlapp.data.schemas.migration.LegacyMigrationContract;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationContract.DataSet;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationContract.Field;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
  * Validates the portable extraction and load contract.

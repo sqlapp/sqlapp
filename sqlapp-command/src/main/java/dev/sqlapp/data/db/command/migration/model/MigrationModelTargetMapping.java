@@ -15,7 +15,7 @@ import dev.sqlapp.data.db.command.migration.transfer.TransferNameMappingIO;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
 import dev.sqlapp.data.schemas.migration.MigrationModelPlan;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
  * Transfer name mapping that gives the declared column types of model tables to

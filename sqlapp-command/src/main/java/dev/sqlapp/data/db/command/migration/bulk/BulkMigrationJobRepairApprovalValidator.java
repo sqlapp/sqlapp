@@ -5,7 +5,7 @@ import java.io.File;
 import java.time.DateTimeException;
 import java.time.Instant;
 
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /** Shared external fingerprint gate for an approved job-repair plan file. */
 final class BulkMigrationJobRepairApprovalValidator {

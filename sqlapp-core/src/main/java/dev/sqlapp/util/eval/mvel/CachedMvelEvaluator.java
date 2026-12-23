@@ -77,18 +77,8 @@ public class CachedMvelEvaluator extends AbstractCachedEvaluator {
 		clearCache();
 	}
 
-	@Deprecated
-	public void addPackageImports(Class<?> clazz) {
-		addPackageImport(clazz);
-	}
-
 	public void addPackageImport(Class<?> clazz) {
 		addPackageImport(clazz.getPackage().getName());
-	}
-
-	@Deprecated
-	public void addPackageImports(String packageName) {
-		addPackageImport(packageName);
 	}
 
 	public synchronized void addPackageImport(String packageName) {

@@ -15,7 +15,7 @@ import dev.sqlapp.data.db.command.migration.verification.MigrationTransformation
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationTransformPlan;
 import dev.sqlapp.data.schemas.migration.MigrationTreeStep;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
 
 import lombok.Getter;

@@ -12,7 +12,7 @@ import java.io.IOException;
 import java.util.Objects;
 
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.YamlConverter;
 
 /**

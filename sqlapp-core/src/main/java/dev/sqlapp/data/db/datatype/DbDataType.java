@@ -749,7 +749,7 @@ public abstract class DbDataType<T extends DbDataType<? super T>> implements Ser
 	 * @param sizeOrPrecision
 	 * @param scale
 	 */
-	public String getColumCreateDefinition(final Long sizeOrPrecision, final Integer scale) {
+	public String getColumnCreateDefinition(final Long sizeOrPrecision, final Integer scale) {
 		String result = getCreateFormat();
 		if (sizeOrPrecision != null) {
 			result = result.replace(LENGTH_REPLACE, sizeOrPrecision.toString());

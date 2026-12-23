@@ -20,7 +20,7 @@ import dev.sqlapp.data.schemas.migration.LegacyMigrationContract.AncestorKey;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationContract.DataSet;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationContract.Field;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationContract.KeyColumn;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 class GeneratePliCsvExtractorCommandTest {
 

@@ -525,7 +525,7 @@ public class Oracle extends Dialect {
 	}
 
 	@Override
-	public String getTemporaryTableName(final Table table, String prefix, String suffix, boolean witSchema) {
+	public String getTemporaryTableName(final Table table, String prefix, String suffix, boolean withSchema) {
 		String name = null;
 		if (!CommonUtils.isEmpty(prefix)) {
 			name = prefix + table.getName();
@@ -535,7 +535,7 @@ public class Oracle extends Dialect {
 		if (!CommonUtils.isEmpty(suffix)) {
 			name = name + suffix;
 		}
-		if (witSchema) {
+		if (withSchema) {
 			return getObjectFullName(table.getSchemaName(), name);
 		}
 		return getObjectFullName(name);

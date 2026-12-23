@@ -18,6 +18,7 @@ import dev.sqlapp.data.db.partition.DatabaseIdentity;
 import dev.sqlapp.data.db.partition.ParentTableIdentity;
 import dev.sqlapp.data.db.partition.PlannedPartition;
 import dev.sqlapp.data.db.sql.SqlOperation;
+import dev.sqlapp.data.db.sql.SqlType;
 
 /**
  * Database operations of partition maintenance on MariaDB 10.5 and later.
@@ -241,7 +242,25 @@ public class MariadbPartitionApplySupport extends MySqlPartitionApplySupport {
 					"HY000");
 		}
 		requirePlain(parent.schemaName(), parent.tableName(), detach.name());
-		run(connection, sql.get(0), detachTimeoutSeconds(connection), executed);
+		int timeout = detachTimeoutSeconds(connection);
+		if (!requireNoNullKeyRows(connection, parent, detach.name())) {
+			run(connection, sql.get(0), timeout, executed);
+			return;
+		}
+		// the lowest partition was read: read it again with writes kept out, as the
+		// detach by EXCHANGE PARTITION does, and convert it under the same lock
+		String lock = "LOCK TABLES " + quoted(parent.schemaName()) + "." + quoted(parent.tableName()) + " WRITE";
+		run(connection, new SqlOperation(lock, SqlType.LOCK), timeout, executed);
+		try {
+			requireNoNullKeyRows(connection, parent, detach.name());
+			run(connection, sql.get(0), timeout, executed);
+		} finally {
+			run(connection, new SqlOperation("UNLOCK TABLES", SqlType.LOCK), timeout, executed);
+		}
+	}
+
+	private static String quoted(String identifier) {
+		return "`" + identifier.replace("`", "``") + "`";
 	}
 
 	/**

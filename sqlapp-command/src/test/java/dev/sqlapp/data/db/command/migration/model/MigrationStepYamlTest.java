@@ -15,7 +15,7 @@ import dev.sqlapp.data.schemas.migration.MigrationModelPlan;
 import dev.sqlapp.data.schemas.migration.MigrationNodeManifest;
 import dev.sqlapp.data.schemas.migration.MigrationTransformPlan;
 import dev.sqlapp.data.schemas.migration.MigrationTreeStep;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
  * YAML steps without a database: resolution, class loading and fingerprints.

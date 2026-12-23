@@ -7,7 +7,7 @@ import java.time.Instant;
 import javax.sql.DataSource;
 
 import dev.sqlapp.data.db.command.AbstractDataSourceCommand;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.bulk.BulkMigrationTargetValidator;
 
 import lombok.Getter;

@@ -67,6 +67,6 @@ class DuckDbDataTypeTest {
 		assertEquals("\"Join\"", dialect.quote("Join"));
 		assertEquals("\"a b\"", dialect.quote("a b"));
 		assertEquals("\"x\"\"y\"", dialect.quote("x\"y"));
-		assertEquals("x\"y", dialect.unQuote("\"x\"\"y\""));
+		assertEquals("x\"y", dialect.unquote("\"x\"\"y\""));
 	}
 }

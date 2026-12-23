@@ -23,7 +23,7 @@ final class OracleCompositeSegmentNames {
 	static String identifier(String name, Dialect dialect, OracleSqlBuilder builder) {
 		if (name == null)
 			return null;
-		return dialect.isQuoted(name) ? dialect.unQuote(name)
+		return dialect.isQuoted(name) ? dialect.unquote(name)
 				: builder.isQuateObjectName() ? name : name.toUpperCase(Locale.ROOT);
 	}
 

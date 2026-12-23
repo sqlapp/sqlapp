@@ -168,7 +168,7 @@ class H2NativeOperationsTest {
 		for (var dialect : List.of(old, modern))
 			for (String name : List.of("SELECT", "VALUE", "a\"b", "mixedCase", "日本語", "12NAME", "123")) {
 				assertTrue(dialect.needQuote(name));
-				assertEquals(name, dialect.unQuote(dialect.quote(name)));
+				assertEquals(name, dialect.unquote(dialect.quote(name)));
 			}
 		var registry = modern.createSqlFactoryRegistry();
 		var table = new dev.sqlapp.data.schemas.Table("T").setSchemaName("PUBLIC");

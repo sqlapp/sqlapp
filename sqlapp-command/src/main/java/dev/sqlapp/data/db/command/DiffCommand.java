@@ -36,7 +36,7 @@ import dev.sqlapp.data.schemas.DbObjectDifferenceCollection;
 import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
 import dev.sqlapp.data.schemas.EqualsHandler;
 import dev.sqlapp.data.schemas.SchemaUtils;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.CommonUtils;
 
 import lombok.Getter;

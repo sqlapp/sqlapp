@@ -16,7 +16,7 @@ import java.util.HexFormat;
 import java.util.Objects;
 
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.JsonConverter;
 
 /** Reads and atomically writes review-only SCD2 approval artifacts. */

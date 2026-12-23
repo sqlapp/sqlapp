@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 
 import dev.sqlapp.data.db.command.AbstractCommand;
 import dev.sqlapp.data.db.command.migration.internal.AtomicMigrationFile;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.JsonConverter;
 
 import lombok.Getter;

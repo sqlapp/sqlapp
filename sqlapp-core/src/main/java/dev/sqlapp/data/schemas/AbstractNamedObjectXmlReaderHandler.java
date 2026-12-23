@@ -71,7 +71,7 @@ abstract class AbstractNamedObjectXmlReaderHandler<T extends AbstractNamedObject
 				reader.next();
 				break;
 			} else {
-				callChilds(reader, obj);
+				callChildren(reader, obj);
 			}
 		}
 		finishDoHandle(reader, parentObject, obj);

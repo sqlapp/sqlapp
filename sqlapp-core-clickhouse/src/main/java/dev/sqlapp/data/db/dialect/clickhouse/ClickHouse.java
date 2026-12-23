@@ -315,7 +315,7 @@ public class ClickHouse extends Dialect {
 	}
 
 	@Override
-	public String unQuote(final String name) {
+	public String unquote(final String name) {
 		return isQuoted(name) ? name.substring(1, name.length() - 1).replace("\\`", "`").replace("\\\\", "\\") : name;
 	}
 

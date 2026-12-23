@@ -355,7 +355,7 @@ public class Sqlite extends Dialect {
 	}
 
 	@Override
-	public String unQuote(final String target) {
+	public String unquote(final String target) {
 		if (!isQuoted(target))
 			return target;
 		String value = target.substring(1, target.length() - 1);

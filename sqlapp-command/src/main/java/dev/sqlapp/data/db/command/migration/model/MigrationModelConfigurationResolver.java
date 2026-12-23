@@ -24,7 +24,7 @@ import dev.sqlapp.data.schemas.migration.MigrationModelSource;
 import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
 import dev.sqlapp.data.schemas.migration.MigrationTransformPlan;
 import dev.sqlapp.data.schemas.migration.MigrationTreeStep;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.YamlConverter;
 
 /** Reads model YAML and its SQL files into a validated plan. */

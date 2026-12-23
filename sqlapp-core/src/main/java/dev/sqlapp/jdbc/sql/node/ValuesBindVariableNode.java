@@ -147,7 +147,7 @@ public class ValuesBindVariableNode extends NeedsEndNode {
 		final SqlParameterCollection rowParameters = new SqlParameterCollection(sqlParameters.getDialect());
 		rowParameters.setTable(sqlParameters.getTable());
 		rowParameters.shareSqlSignature(sqlParameters);
-		super.evalChilds(row, rowParameters);
+		super.evalChildren(row, rowParameters);
 		return rowParameters;
 	}
 
@@ -195,7 +195,7 @@ public class ValuesBindVariableNode extends NeedsEndNode {
 	 * @return true
 	 */
 	@Override
-	protected boolean evalChilds(Object context, SqlParameterCollection sqlParameters) {
+	protected boolean evalChildren(Object context, SqlParameterCollection sqlParameters) {
 		// VALUES (,),(,)/*END*/までは評価しても意味がないので無視
 		return true;
 	}

@@ -1,6 +1,84 @@
 # 移行 TODO {#migration-todo}
 
-更新日: 2026-12-12。
+更新日: 2026-12-24。
+
+## 1.0前の非互換変更(sqlapp-core) {#incompatible-changes-before-10-sqlapp-core}
+
+1.0以降は難しくなる非互換変更(形式、保存される成果物、公開API、依存関係)を探すため、
+2026-12-24に`sqlapp-core`をレビューしました。テスト名がないものはコードを読んだ結果です。
+
+完了(2026-12-24):
+
+- [x] Schema XMLの形式バージョン: ルート要素に`formatVersion="1"`が付きます(`SchemaXmlFormat`)。
+  属性のないファイルはバージョン1として読み、それ以外の値はエラーです。Schema以外の出力では
+  `StaxWriter.setWriteFormatVersion(false)`で無効にできます(`SchemaXmlFormatTest`)。
+- [x] 権限の属性名`hierachy`とそのAPI(`HierachyProperty`、`isHierachy`、`SchemaProperties.HIERACHY`)を、
+  coreと全Dialectで`hierarchy`に改名しました。
+- [x] バージョン追加の途中で見つけた不具合: `setSequenceSchemaName`が`Sequence`全体を置き換え、
+  XMLの属性順によってはidentityの開始値と増分が失われていました。シーケンスを複製するようにし、
+  属性は文書の順に適用します(`ColumnTest`)。
+
+対応しないと決めたもの(2026-12-24):
+
+- Schema XMLの未知の属性をエラーにすること。Schema XMLはsqlappが書き出すもので手で編集する想定はないため、
+  リーダーは引き続き無視します。
+
+形式と保存されるデータ:
+
+- [ ] Schema XMLで資格情報を既定で読み書きしない: `User.password`(MySQL、Oracle、PostgreSQLのリーダーが読むハッシュ)と
+  H2テーブルリンクの平文パスワード。`equals`と`toString`からも外します。
+- [ ] `FingerprintBuilder.addLegacy`を削除する: `null`と`"null"`を区別できません。
+  `MigrationPlanArtifact`と`MigrationExecutionReport`(sqlapp-command)を型付きエンコーディングへ移します。
+  sqlapp-commandで個別に書かれた他のSHA-256フィンガープリントにも`FingerprintBuilder`を使うか検討します。
+- [ ] 9つのSchemaプロパティ(`CreatedAt`、`LastAlteredAt`、`LockedAt`、`ExpiredAt`、`ExecuteAt`、`LastExecuted`、
+  `Starts`、`Ends`、`PurgeStart`)の`java.sql.Timestamp`をjava.timeにし、`Date`のオーバーロードを削除します。
+
+公開APIとモジュール境界:
+
+- [ ] `module-info.java`はコンパイルされておらず(jarは`Automatic-Module-Name`を使用)、実態とずれています。
+  他モジュールが使う13パッケージがexportされず、いくつかのサービスの`uses`がなく、Dialectのjarにはモジュール名がありません。
+  テスト付きでJPMSを採用するか、ファイルを削除してすべてのjarに名前を付けます。
+- [ ] `dev.sqlapp.jdbc.bulk`(139クラス)を分割する: bulk insertとupsertは残し、一括移行ジョブとTransformの実行は
+  専用パッケージへ移します。クラス名はsqlapp Transformの決定どおり変えません。
+- [ ] 外部ライブラリの型と依存: univocity-parsers(メンテナンス停止)の型が`CsvParser`、`TsvParser`、`FixedWidthParser`と
+  各Writerに出ています。coreはlog4j-coreを使っていないのに`log4j-core`と`log4j-jcl`が`api`依存です。
+  `java.desktop`が必要なのは`FontUtils`と`Point.toJava2D()`だけです(`InvalidFontNameException`は未使用)。
+  2-way SQLの式言語にMVELを使い続けるか決めます。
+- [ ] `Converters.getDefault()`(呼び出し175箇所)を不変にし、カスタマイズしたインスタンスは明示的に渡します。
+  静的な`DefaultSqlExecutor.setInstance`も置き換えます。
+- [ ] 可変の`Interval`ファサード、そのサブクラス15個と`LegacyIntervalSupport`を廃止し、`IntervalValue`に統一します
+  (mainで約55ファイル)。
+- [ ] Schemaモデルが`Serializable`を保つか決め、フィルタなしでデシリアライズする公開ヘルパー
+  (`BinaryUtils.toObject`、`FileUtils.readObject`、`CommonUtils.copy`。mainからの呼び出しなし)を削除します。
+
+整理と調査:
+
+- [x] `@Deprecated`メソッド(`StringUtils.snakeToCamelCase`、`camelToSnakeCase`、
+  `CachedMvelEvaluator.addPackageImports`、さらに`DialectHolder.oracle23cDialect`、
+  `AbstractTask.getClassLoaderInstance`、`SybaseForeignKeyConstraintReader.getSqlSqlNode`)を削除し、
+  綴りの誤った識別子を直しました(`unquote`、`getColumnCreateDefinition`、`callChildren`、
+  `evalChildren`、`setChildren`、`writeRowsXml`、`loadParentRows`、`nextFirstStartElement`、
+  `JavaTimeUtils`、`supportsCascadeRestrict`、引数`withSchema`)。
+  [アップグレード](../upgrading.md#renamed-and-removed-java-apis)を参照してください。
+- [x] 例外の階層: `SqlappDataConversionException`は`SqlappException`を継承します。
+  `CommandException`、`InvalidFileTypeException`、`InvalidValueException`はsqlapp-commandの
+  `dev.sqlapp.data.db.command.exceptions`へ移し、未使用の`InvalidFontNameException`は削除しました。
+- [ ] `CACHE`と`CACHE_SIZE`(シーケンス)、`IDENTITY_CACHE`と`IDENTITY_CACHE_SIZE`(列)を、それぞれ1つのサイズに統合します。
+  2026-12-24に確認しました。どのDialectもフラグを「キャッシュなし」以外に使っていないため、サイズから導けます。
+  提案する意味: `null`はデータベースの既定値(サイズなしのSQL Server `CACHE`も含む)、`0`はキャッシュなし
+  (`NOCACHE`、`NO CACHE`、またはPostgreSQL、H2、DB2、SAP HANA、Verticaの`CACHE 1`)、`n`は`CACHE n`です。
+  現在、両方を設定するリーダーはOracle、DB2、H2、Informix、MariaDB、SAP HANA、SQL Server、Verticaです。
+  PostgreSQL、CockroachDB、Phoenixとinformation schemaのリーダーはサイズだけを設定するため、`CACHE 1`が
+  キャッシュありとして読まれます。リーダー、シーケンスと識別列のSQLファクトリ、Schema XMLの属性を同時に変えます。
+  `IDENTITY_CACHE_SIZE`の誤ったインスタンス判定は修正しました。
+- [ ] `Dialect`(2,017行、publicまたはprotectedのメソッド約160個)の分割: 2026-12-24に確認しました。
+  Dialectモジュールのオーバーライドは、`supports*`または`requires*`が約450、`quote`/`needQuote`/`getOpenQuote`/
+  `getCloseQuote`/`unquote`が44、`toStringLiteral`と`getSqlValueDefinition`が31、
+  `createSqlSplitter`と`setChangeAndResetSqlDelimiter`が25です。提案する順序: まず識別子(引用符、大文字小文字、完全名)と
+  スクリプト処理(分割、区切り文字、コメント)を、各Dialectがファクトリメソッドで作る部品オブジェクトへ移し、次にリテラルを移します。
+  識別子とスクリプト処理の移動で方式を確かめるまで、機能フラグは`Dialect`に残します。
+- [x] `SequenceProperty.setSequenceName`がSchemaと共有している`Sequence`の名前をその場で変えていました
+  (`ColumnTest`で再現)。現在は別のシーケンスを参照し、そのオブジェクトが所有するシーケンスだけ名前を変えます。
 
 ## パーティションメンテナンス {#partition-maintenance}
 

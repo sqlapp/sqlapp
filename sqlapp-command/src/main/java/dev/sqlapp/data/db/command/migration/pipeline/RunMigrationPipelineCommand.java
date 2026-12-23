@@ -34,7 +34,7 @@ import dev.sqlapp.data.db.command.migration.transfer.TransferNameMappingIO;
 import dev.sqlapp.data.db.command.migration.transfer.TransferStagedReplacement;
 import dev.sqlapp.jdbc.bulk.MigrationModelTransactionEvidence;
 import dev.sqlapp.util.JsonConverter;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.MessageDigests;
 
 import lombok.AccessLevel;

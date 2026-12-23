@@ -37,7 +37,7 @@ import dev.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
 import dev.sqlapp.data.db.partition.PartitionExpiry;
 import dev.sqlapp.data.db.partition.PartitionExpiryResult.Status;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
  * Expiry on MySQL through the apply command: the detach by

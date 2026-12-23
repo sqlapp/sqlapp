@@ -26,7 +26,7 @@ import dev.sqlapp.data.db.purge.RowPurgeAction;
 import dev.sqlapp.data.db.purge.RowPurgeFilter;
 import dev.sqlapp.data.db.purge.RowPurgePolicy;
 import dev.sqlapp.data.db.purge.RowPurgeRetention;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 class RowPurgePolicyFileTest {
 

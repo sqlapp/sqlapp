@@ -73,18 +73,6 @@ public final class StringUtils {
 	 * 
 	 * @param val 変換対象の文字列
 	 * @return 変換後の文字列
-	 * @deprecated
-	 */
-	@Deprecated
-	public static String snakeToCamelCase(final String val) {
-		return snakeToCamel(val);
-	}
-
-	/**
-	 * アンダースコア記法からキャメル記法への変換
-	 * 
-	 * @param val 変換対象の文字列
-	 * @return 変換後の文字列
 	 */
 	public static String snakeToCamel(final String val) {
 		if (CommonUtils.isEmpty(val)) {
@@ -105,18 +93,6 @@ public final class StringUtils {
 			}
 		}
 		return builder.toString();
-	}
-
-	/**
-	 * キャメル記法からアンダースコア記法への変換
-	 * 
-	 * @param val 変換対象の文字列
-	 * @return 変換後の文字列
-	 * @deprecated
-	 */
-	@Deprecated
-	public static String camelToSnakeCase(final String val) {
-		return camelToSnake(val);
 	}
 
 	/**

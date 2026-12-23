@@ -39,7 +39,7 @@ import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult.Status;
 import dev.sqlapp.data.db.partition.PartitionPlanIssue;
 import dev.sqlapp.data.db.partition.PartitionPolicyResult;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
  * HOUR and YEAR intervals through the plan and apply commands on PostgreSQL.

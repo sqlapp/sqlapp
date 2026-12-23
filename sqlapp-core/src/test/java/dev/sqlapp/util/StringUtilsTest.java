@@ -36,7 +36,7 @@ public class StringUtilsTest {
 
 	/**
 	 * Test method for
-	 * {@link dev.sqlapp.util.StringUtils#camelToSnakeCase(java.lang.String)}.
+	 * {@link dev.sqlapp.util.StringUtils#camelToSnake(java.lang.String)}.
 	 */
 	@Test
 	public void camelToSnake() {
@@ -56,7 +56,7 @@ public class StringUtilsTest {
 
 	/**
 	 * Test method for
-	 * {@link dev.sqlapp.util.StringUtils#camelToSnakeCase(java.lang.String)}.
+	 * {@link dev.sqlapp.util.StringUtils#camelToSnake(java.lang.String)}.
 	 */
 	@Test
 	public void testCamelToSnake() {

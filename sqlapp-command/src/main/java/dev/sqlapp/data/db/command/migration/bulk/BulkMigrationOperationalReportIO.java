@@ -14,7 +14,7 @@ import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseStore;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskState;

@@ -23,7 +23,7 @@ import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.exceptions.InvalidValueException;
+import dev.sqlapp.data.db.command.exceptions.InvalidValueException;
 
 class ImportFileReadingTest {
 

@@ -48,7 +48,7 @@ public abstract class AbstractCollectionHandler<T> extends AbstractStaxElementHa
 				reader.next();
 				break;
 			} else {
-				callChilds(reader, val);
+				callChildren(reader, val);
 			}
 		}
 		callParent(reader, getLocalName(), parentObject, val);

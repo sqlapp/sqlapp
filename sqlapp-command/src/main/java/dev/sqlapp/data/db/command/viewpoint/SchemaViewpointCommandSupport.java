@@ -8,7 +8,7 @@ import java.io.File;
 import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.viewpoint.SchemaViewpointResolver;
 import dev.sqlapp.data.schemas.viewpoint.SchemaViewpointResolver.Resolution;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 public class SchemaViewpointCommandSupport {
 

@@ -14,7 +14,7 @@ import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.migration.assessment.MigrationAssessment;
 import dev.sqlapp.data.schemas.migration.assessment.MigrationAssessmentProvider;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.JsonConverter;
 import dev.sqlapp.util.MessageDigests;
 

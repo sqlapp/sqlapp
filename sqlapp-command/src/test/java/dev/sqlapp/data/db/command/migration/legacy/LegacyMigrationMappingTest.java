@@ -28,7 +28,7 @@ import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.IndexedSourceCol
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.RelationshipMapping;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.TableMapping;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.TransformationRecord;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 class LegacyMigrationMappingTest {
 

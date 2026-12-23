@@ -66,7 +66,7 @@ public class OracleAlterTableFactory extends AbstractAlterTableFactory<OracleSql
 		if (!(getDialect() instanceof dev.sqlapp.data.db.dialect.oracle.Oracle18c)
 				|| OracleTablePartitionMaintenance.iot(table) || "SYS"
 						.equalsIgnoreCase(table.getSchemaName() == null ? null
-								: getDialect().unQuote(table.getSchemaName()))
+								: getDialect().unquote(table.getSchemaName()))
 				|| table.getColumns().stream().anyMatch(column -> column.getDataType() != null && java.util.Set
 						.of("STRUCT", "JAVA_OBJECT", "ARRAY", "REF", "LONGVARCHAR", "LONGNVARCHAR", "LONGVARBINARY")
 						.contains(column.getDataType().name())))

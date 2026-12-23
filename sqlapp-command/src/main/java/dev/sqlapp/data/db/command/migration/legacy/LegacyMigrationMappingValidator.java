@@ -25,7 +25,7 @@ import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.Diagnostic;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.DiagnosticSeverity;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.RelationshipMapping;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.TableMapping;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.MessageDigests;
 
 /**

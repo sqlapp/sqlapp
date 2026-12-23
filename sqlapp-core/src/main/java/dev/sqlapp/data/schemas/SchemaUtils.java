@@ -127,7 +127,7 @@ public class SchemaUtils {
 			bis = new BufferedInputStream(is);
 			@SuppressWarnings("resource")
 			final StaxReader staxReader = new StaxReader(bis, "UTF-8");
-			staxReader.nextFristStartElement();
+			staxReader.nextFirstStartElement();
 			if (!staxReader.isStartElement()) {
 				return null;
 			}
@@ -259,7 +259,7 @@ public class SchemaUtils {
 			bis.mark(readlimit);
 			@SuppressWarnings("resource")
 			final StaxReader staxReader = new StaxReader(bis, "UTF-8");
-			staxReader.nextFristStartElement();
+			staxReader.nextFirstStartElement();
 			if (!staxReader.isStartElement()) {
 				return null;
 			}
@@ -290,7 +290,7 @@ public class SchemaUtils {
 			br.mark(readlimit);
 			@SuppressWarnings("resource")
 			final StaxReader staxReader = new StaxReader(br);
-			staxReader.nextFristStartElement();
+			staxReader.nextFirstStartElement();
 			if (!staxReader.isStartElement()) {
 				return null;
 			}

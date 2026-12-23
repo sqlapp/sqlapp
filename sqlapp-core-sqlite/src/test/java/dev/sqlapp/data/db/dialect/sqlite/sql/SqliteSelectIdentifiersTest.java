@@ -74,7 +74,7 @@ class SqliteSelectIdentifiersTest {
 						assertEquals(dialect.nativeCaseString(name), result.getString(1));
 					}
 				}
-				assertEquals(name, dialect.unQuote(dialect.quote(name)));
+				assertEquals(name, dialect.unquote(dialect.quote(name)));
 				for (var operation : registry.createSql(table, SqlType.DROP))
 					statement.execute(operation.getSqlText());
 			}
@@ -131,11 +131,11 @@ class SqliteSelectIdentifiersTest {
 				assertTrue(dialect.isQuoted(quoted));
 				assertEquals(quoted, dialect.quote(quoted));
 				try (var result = statement.executeQuery("SELECT 1 AS " + quoted)) {
-					assertEquals(dialect.unQuote(quoted), result.getMetaData().getColumnName(1));
+					assertEquals(dialect.unquote(quoted), result.getMetaData().getColumnName(1));
 				}
 			}
-			assertNull(dialect.unQuote(null));
-			assertEquals("", dialect.unQuote(""));
+			assertNull(dialect.unquote(null));
+			assertEquals("", dialect.unquote(""));
 			assertFalse(dialect.isQuoted("["));
 		}
 	}

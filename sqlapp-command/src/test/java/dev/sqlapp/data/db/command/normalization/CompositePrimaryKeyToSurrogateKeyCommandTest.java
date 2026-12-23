@@ -28,7 +28,7 @@ import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping;
 import dev.sqlapp.data.db.command.migration.legacy.LegacyMigrationMappingIO;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 class CompositePrimaryKeyToSurrogateKeyCommandTest {
 

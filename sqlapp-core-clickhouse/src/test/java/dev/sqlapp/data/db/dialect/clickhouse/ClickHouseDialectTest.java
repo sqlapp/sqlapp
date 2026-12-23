@@ -88,7 +88,7 @@ class ClickHouseDialectTest {
 	@Test
 	void quotesIdentifiersAndEscapesStrings() {
 		String name = "a`b\\c";
-		assertEquals(name, dialect.unQuote(dialect.quote(name)));
+		assertEquals(name, dialect.unquote(dialect.quote(name)));
 		assertEquals("`select`", dialect.quote("select"));
 		assertEquals("'a\\'b\\\\c\\n'", dialect.toStringLiteral("a'b\\c\n"));
 		assertNotEquals(dialect.quote("Case"), dialect.quote("case"));

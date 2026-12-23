@@ -19,7 +19,7 @@ import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.RelationshipMapp
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.TableMapping;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.TableOperation;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.TransformationRecord;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
  * Composes one schema transformation step into an existing migration mapping.

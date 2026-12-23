@@ -1,5 +1,5 @@
 
-<schema xml:space="preserve" name="SCHEMA1">
+<schema xml:space="preserve" formatVersion="1" name="SCHEMA1">
 	<tables xml:space="preserve">
 	<table xml:space="preserve" name="TAB1" readonly="false" tableType="Memory" catalogName="PUBLIC" schemaName="PUBLIC">
 		<columns>

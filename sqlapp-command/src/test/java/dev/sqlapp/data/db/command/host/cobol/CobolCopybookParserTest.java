@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.command.host.cobol.CobolItem.Category;
 import dev.sqlapp.data.db.command.host.cobol.CobolItem.Usage;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 class CobolCopybookParserTest {
 

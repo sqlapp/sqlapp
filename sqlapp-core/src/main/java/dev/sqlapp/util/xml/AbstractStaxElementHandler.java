@@ -41,7 +41,7 @@ public abstract class AbstractStaxElementHandler implements StaxElementHandler {
 	private String namespaceURI = null;
 	private StaxElementHandler parent = null;
 
-	private StaxElementHandler[] childs = new StaxElementHandler[0];
+	private StaxElementHandler[] children = new StaxElementHandler[0];
 
 	private Map<String, StaxElementHandler> childMap = upperMap();
 
@@ -66,7 +66,7 @@ public abstract class AbstractStaxElementHandler implements StaxElementHandler {
 		return true;
 	}
 
-	protected void callChilds(StaxReader reader, Object ownObject) throws XMLStreamException {
+	protected void callChildren(StaxReader reader, Object ownObject) throws XMLStreamException {
 		while (reader.hasNext()) {
 			callChild(reader, ownObject);
 			if (match(reader) && reader.isEndElement()) {
@@ -94,9 +94,9 @@ public abstract class AbstractStaxElementHandler implements StaxElementHandler {
 				}
 			}
 		}
-		int size = childs.length;
+		int size = children.length;
 		for (int i = 0; i < size; i++) {
-			StaxElementHandler child = childs[i];
+			StaxElementHandler child = children[i];
 			boolean ret = child.handle(reader, parentObject);
 			if (ret) {
 				return;
@@ -201,9 +201,9 @@ public abstract class AbstractStaxElementHandler implements StaxElementHandler {
 		if (isEmpty(namespaceURI) && !isEmpty(localName)) {
 			childMap.put(localName, child);
 		} else {
-			List<StaxElementHandler> list = list(this.childs);
+			List<StaxElementHandler> list = list(this.children);
 			list.add(child);
-			this.childs = list.toArray(new StaxElementHandler[0]);
+			this.children = list.toArray(new StaxElementHandler[0]);
 		}
 	}
 
@@ -222,9 +222,9 @@ public abstract class AbstractStaxElementHandler implements StaxElementHandler {
 		registerChild(child.getLocalName(), child.getNamespaceURI(), child);
 	}
 
-	protected void setChilds(StaxElementHandler... childs) {
-		List<StaxElementHandler> list = list(this.childs);
-		for (StaxElementHandler child : childs) {
+	protected void setChildren(StaxElementHandler... children) {
+		List<StaxElementHandler> list = list(this.children);
+		for (StaxElementHandler child : children) {
 			child.setParent(this);
 			if (isEmpty(child.getNamespaceURI()) && !isEmpty(child.getLocalName())) {
 				childMap.put(child.getLocalName(), child);
@@ -232,7 +232,7 @@ public abstract class AbstractStaxElementHandler implements StaxElementHandler {
 				list.add(child);
 			}
 		}
-		this.childs = list.toArray(new StaxElementHandler[0]);
+		this.children = list.toArray(new StaxElementHandler[0]);
 	}
 
 	/*

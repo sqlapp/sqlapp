@@ -8,9 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.lang.reflect.Method;
 import java.sql.CallableStatement;
 import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Types;
 import java.util.Locale;
 
@@ -91,24 +90,30 @@ class Db2PartitionRunLockDockerTest {
 		}
 	}
 
-	/** @return the result of {@code DBMS_LOCK.REQUEST} without waiting */
+	/**
+	 * @return the result of {@code DBMS_LOCK.REQUEST} without waiting: 0, 1 when
+	 *         another session holds the lock, or 9 for any other
+	 */
 	private static int request(Connection connection, String key) throws SQLException {
-		try (PreparedStatement req = connection.prepareStatement("VALUES DBMS_LOCK.REQUEST(?, 6, 0, FALSE)")) {
-			req.setString(1, handle(connection, key));
-			try (ResultSet rs = req.executeQuery()) {
-				rs.next();
-				return rs.getInt(1);
+		String handle = handle(connection, key).replace("'", "''");
+		try (Statement statement = connection.createStatement()) {
+			statement.execute("BEGIN DECLARE r INTEGER; SET r = DBMS_LOCK.REQUEST('" + handle + "', 6, 0, FALSE);"
+					+ " IF r = 1 THEN SIGNAL SQLSTATE '75T01' SET MESSAGE_TEXT = 'held';"
+					+ " ELSEIF r <> 0 THEN SIGNAL SQLSTATE '75T09' SET MESSAGE_TEXT = 'other'; END IF; END");
+			return 0;
+		} catch (SQLException e) {
+			if (e.getSQLState() != null && e.getSQLState().startsWith("75T0")) {
+				return Integer.parseInt(e.getSQLState().substring(4));
 			}
+			throw e;
 		}
 	}
 
 	private static void release(Connection connection, String key) throws SQLException {
-		try (PreparedStatement rel = connection.prepareStatement("VALUES DBMS_LOCK.RELEASE(?)")) {
-			rel.setString(1, handle(connection, key));
-			try (ResultSet rs = rel.executeQuery()) {
-				rs.next();
-				assertEquals(0, rs.getInt(1));
-			}
+		String handle = handle(connection, key).replace("'", "''");
+		try (Statement statement = connection.createStatement()) {
+			statement.execute("BEGIN DECLARE r INTEGER; SET r = DBMS_LOCK.RELEASE('" + handle + "');"
+					+ " IF r <> 0 THEN SIGNAL SQLSTATE '75T09' SET MESSAGE_TEXT = 'release'; END IF; END");
 		}
 	}
 }

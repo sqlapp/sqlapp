@@ -35,25 +35,25 @@ public class Java8DateUtilsTest {
 
 	@Test
 	public void testTruncateMilisecondLocalDateTime() {
-		LocalDateTime date = Java8DateUtils.truncateMilisecond(LocalDateTime.now());
+		LocalDateTime date = JavaTimeUtils.truncateMilisecond(LocalDateTime.now());
 		assertEquals(0, date.getNano());
 	}
 
 	@Test
 	public void testTruncateMilisecondOffsetDateTime() {
-		OffsetDateTime date = Java8DateUtils.truncateMilisecond(OffsetDateTime.now());
+		OffsetDateTime date = JavaTimeUtils.truncateMilisecond(OffsetDateTime.now());
 		assertEquals(0, date.getNano());
 	}
 
 	@Test
 	public void testTruncateMilisecondZonedDateTime() {
-		ZonedDateTime date = Java8DateUtils.truncateMilisecond(ZonedDateTime.now());
+		ZonedDateTime date = JavaTimeUtils.truncateMilisecond(ZonedDateTime.now());
 		assertEquals(0, date.getNano());
 	}
 
 	@Test
 	public void testTruncateTimeOffsetDateTime() {
-		OffsetDateTime date = Java8DateUtils.truncateTime(OffsetDateTime.now());
+		OffsetDateTime date = JavaTimeUtils.truncateTime(OffsetDateTime.now());
 		assertEquals(0, date.getHour());
 		assertEquals(0, date.getMinute());
 		assertEquals(0, date.getSecond());
@@ -62,7 +62,7 @@ public class Java8DateUtilsTest {
 
 	@Test
 	public void testTruncateTimeZonedDateTime() {
-		ZonedDateTime date = Java8DateUtils.truncateTime(ZonedDateTime.now());
+		ZonedDateTime date = JavaTimeUtils.truncateTime(ZonedDateTime.now());
 		assertEquals(0, date.getHour());
 		assertEquals(0, date.getMinute());
 		assertEquals(0, date.getSecond());
@@ -71,7 +71,7 @@ public class Java8DateUtilsTest {
 
 	@Test
 	public void testTruncateTimeLocalDateTime() {
-		LocalDateTime date = Java8DateUtils.truncateTime(LocalDateTime.now());
+		LocalDateTime date = JavaTimeUtils.truncateTime(LocalDateTime.now());
 		assertEquals(0, date.getHour());
 		assertEquals(0, date.getMinute());
 		assertEquals(0, date.getSecond());
@@ -81,99 +81,99 @@ public class Java8DateUtilsTest {
 	@Test
 	public void testAddSeconds() {
 		LocalDateTime date = LocalDateTime.of(2016, 06, 01, 12, 14, 15);
-		LocalDateTime ret = Java8DateUtils.addSeconds(date, 4);
+		LocalDateTime ret = JavaTimeUtils.addSeconds(date, 4);
 		assertEquals(19, ret.getSecond());
 	}
 
 	@Test
 	public void testAddMilliSeconds() {
 		LocalDateTime date = LocalDateTime.of(2016, 06, 01, 12, 14, 15);
-		LocalDateTime ret = Java8DateUtils.addMilliSeconds(date, 41);
+		LocalDateTime ret = JavaTimeUtils.addMilliSeconds(date, 41);
 		assertEquals(41, ret.getNano() / 1000000);
 	}
 
 	@Test
 	public void testAddNanoSeconds() {
 		LocalDateTime date = LocalDateTime.of(2016, 06, 01, 12, 14, 15);
-		LocalDateTime ret = Java8DateUtils.addNanoSeconds(date, 51);
+		LocalDateTime ret = JavaTimeUtils.addNanoSeconds(date, 51);
 		assertEquals(51, ret.getNano());
 	}
 
 	@Test
 	public void testAddMinutes() {
 		LocalDateTime date = LocalDateTime.of(2016, 06, 01, 12, 14);
-		LocalDateTime ret = Java8DateUtils.addMinutes(date, 4);
+		LocalDateTime ret = JavaTimeUtils.addMinutes(date, 4);
 		assertEquals(18, ret.getMinute());
 	}
 
 	@Test
 	public void testAddHours() {
 		LocalDateTime date = LocalDateTime.of(2016, 06, 01, 12, 14, 15);
-		LocalDateTime ret = Java8DateUtils.addHours(date, 4);
+		LocalDateTime ret = JavaTimeUtils.addHours(date, 4);
 		assertEquals(16, ret.getHour());
 	}
 
 	@Test
 	public void testAddDays() {
 		LocalDateTime date = LocalDateTime.of(2016, 06, 01, 12, 14);
-		LocalDateTime ret = Java8DateUtils.addDays(date, 4);
+		LocalDateTime ret = JavaTimeUtils.addDays(date, 4);
 		assertEquals(5, ret.getDayOfMonth());
 	}
 
 	@Test
 	public void testAddMonthsTInt() {
 		LocalDateTime date = LocalDateTime.of(2016, 06, 01, 12, 14);
-		LocalDateTime ret = Java8DateUtils.addMonths(date, 4);
+		LocalDateTime ret = JavaTimeUtils.addMonths(date, 4);
 		assertEquals(10, ret.getMonth().getValue());
 		//
 		LocalDate date2 = LocalDate.of(2016, 06, 01);
-		LocalDate ret2 = Java8DateUtils.addMonths(date2, 4);
+		LocalDate ret2 = JavaTimeUtils.addMonths(date2, 4);
 		assertEquals(10, ret2.getMonth().getValue());
 	}
 
 	@Test
 	public void testAddMonthsYearMonthInt() {
 		YearMonth date = YearMonth.of(2016, 6);
-		YearMonth ret = Java8DateUtils.addMonths(date, 4);
+		YearMonth ret = JavaTimeUtils.addMonths(date, 4);
 		assertEquals(10, ret.getMonth().getValue());
 	}
 
 	@Test
 	public void testAddMonthsMonthInt() {
 		Month date = Month.of(7);
-		Month ret = Java8DateUtils.addMonths(date, 4);
+		Month ret = JavaTimeUtils.addMonths(date, 4);
 		assertEquals(11, ret.getValue());
 	}
 
 	@Test
 	public void testAddYearsTInt() {
 		LocalDateTime date = LocalDateTime.of(2016, 06, 01, 12, 14);
-		LocalDateTime ret = Java8DateUtils.addYears(date, 4);
+		LocalDateTime ret = JavaTimeUtils.addYears(date, 4);
 		assertEquals(2020, ret.getYear());
 		//
 		LocalDate date2 = LocalDate.of(2016, 06, 01);
-		LocalDate ret2 = Java8DateUtils.addYears(date2, 4);
+		LocalDate ret2 = JavaTimeUtils.addYears(date2, 4);
 		assertEquals(2020, ret2.getYear());
 	}
 
 	@Test
 	public void testAddYearsYearMonthInt() {
 		YearMonth date = YearMonth.of(2016, 6);
-		YearMonth ret = Java8DateUtils.addYears(date, 4);
+		YearMonth ret = JavaTimeUtils.addYears(date, 4);
 		assertEquals(2020, ret.getYear());
 	}
 
 	@Test
 	public void testAddYearsYearInt() {
 		Year date = Year.of(2016);
-		Year ret = Java8DateUtils.addYears(date, 4);
+		Year ret = JavaTimeUtils.addYears(date, 4);
 		assertEquals(2020, ret.getValue());
 	}
 
 	@Test
 	public void testFormat() {
 		LocalDateTime date = LocalDateTime.of(2016, 06, 01, 12, 14, 15);
-		String value = Java8DateUtils.format(date, "yyyy-MM-dd HH:mm:ss");
+		String value = JavaTimeUtils.format(date, "yyyy-MM-dd HH:mm:ss");
 		assertEquals("2016-06-01 12:14:15", value);
 	}
 

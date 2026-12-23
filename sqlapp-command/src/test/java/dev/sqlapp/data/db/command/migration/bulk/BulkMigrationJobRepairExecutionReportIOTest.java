@@ -11,7 +11,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairResult;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskRepairResult;
 import dev.sqlapp.jdbc.bulk.BulkMigrationRepairResult;

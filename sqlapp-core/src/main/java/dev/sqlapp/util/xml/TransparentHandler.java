@@ -32,7 +32,7 @@ import dev.sqlapp.util.StaxReader;
 public class TransparentHandler extends AbstractStaxElementHandler {
 
 	public TransparentHandler(StaxElementHandler... staxElementHandlers) {
-		super.setChilds(staxElementHandlers);
+		super.setChildren(staxElementHandlers);
 	}
 
 	@Override
@@ -45,7 +45,7 @@ public class TransparentHandler extends AbstractStaxElementHandler {
 				reader.next();
 				break;
 			} else {
-				callChilds(reader, parentObject);
+				callChildren(reader, parentObject);
 			}
 		}
 	}

@@ -329,7 +329,7 @@ public final class SqliteMigrationModelExecutor extends AbstractMigrationModelEx
 			var unique = new HashSet<String>();
 			for (int i = 1; i <= metadata.getColumnCount(); i++) {
 				String label = metadata.getColumnLabel(i);
-				if (label == null || label.isEmpty() || !dialect.unQuote(label).equals(label)
+				if (label == null || label.isEmpty() || !dialect.unquote(label).equals(label)
 						|| !unique.add(SqliteModelCatalog.key(label)))
 					throw new IllegalArgumentException(
 							"SQLite model output labels must be nonempty, unique and not include surrounding identifier quotes; use explicit aliases");

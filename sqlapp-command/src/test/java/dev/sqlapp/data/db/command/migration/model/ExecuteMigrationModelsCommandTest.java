@@ -293,7 +293,7 @@ class ExecuteMigrationModelsCommandTest {
 		final ExecuteMigrationModelsCommand command = command();
 		command.setConfigurationFile(directory.resolve("bad-test.yaml").toFile());
 
-		final var error = assertThrows(dev.sqlapp.exceptions.CommandException.class, command::run);
+		final var error = assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class, command::run);
 
 		assertTrue(error.getMessage().contains("missing_model"), error.getMessage());
 		assertNull(command.getResult());
@@ -337,7 +337,7 @@ class ExecuteMigrationModelsCommandTest {
 		byOption.setStrictReferences(true);
 
 		for (final ExecuteMigrationModelsCommand command : List.of(byYaml, byOption)) {
-			final var error = assertThrows(dev.sqlapp.exceptions.CommandException.class, command::run);
+			final var error = assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class, command::run);
 			assertTrue(error.getMessage().contains("strictReferences") && error.getMessage().contains("/*$ref*/base"),
 					error.getMessage());
 			assertNull(command.getResult());

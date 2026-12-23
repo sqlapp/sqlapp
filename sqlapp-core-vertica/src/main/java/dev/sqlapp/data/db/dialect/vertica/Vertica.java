@@ -254,7 +254,7 @@ public class Vertica extends Dialect {
 	}
 
 	@Override
-	public String getTemporaryTableName(final Table table, String prefix, String suffix, boolean witSchema) {
+	public String getTemporaryTableName(final Table table, String prefix, String suffix, boolean withSchema) {
 		String name = null;
 		if (!CommonUtils.isEmpty(prefix)) {
 			name = prefix + table.getName();

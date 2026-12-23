@@ -46,7 +46,7 @@ public class IfNode extends NeedsEndNode {
 		sqlParameters.addSql(' ');
 		boolean eval = evalBoolean(context);
 		if (eval) {
-			return evalChilds(context, sqlParameters);
+			return evalChildren(context, sqlParameters);
 		} else {
 			int size = elseIfNodes.size();
 			for (int i = 0; i < size; i++) {

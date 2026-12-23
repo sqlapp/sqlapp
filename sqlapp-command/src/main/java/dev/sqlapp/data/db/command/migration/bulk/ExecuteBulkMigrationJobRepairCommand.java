@@ -11,7 +11,7 @@ import java.util.HashSet;
 import javax.sql.DataSource;
 
 import dev.sqlapp.data.db.command.AbstractDataSourceCommand;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairExecutor;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairException;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairResult;

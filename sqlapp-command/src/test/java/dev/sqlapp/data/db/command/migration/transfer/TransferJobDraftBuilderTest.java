@@ -23,7 +23,7 @@ class TransferJobDraftBuilderTest {
 		assertEquals(List.of("PUBLIC.ITEMS"), builder.resolveTables(snapshot, List.of("public.items")));
 		assertArrayEquals(original, Files.readAllBytes(snapshot.file()));
 		assertThrows(IllegalArgumentException.class, () -> builder.resolveTables(snapshot, List.of()));
-		assertThrows(dev.sqlapp.exceptions.CommandException.class,
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class,
 				() -> builder.resolveTables(snapshot, List.of("UNKNOWN")));
 		assertThrows(IllegalArgumentException.class,
 				() -> builder.resolveTables(snapshot, List.of("ITEMS", "PUBLIC.ITEMS")));

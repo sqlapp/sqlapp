@@ -7,7 +7,7 @@ import java.nio.file.Files;
 import java.time.Instant;
 
 import dev.sqlapp.data.db.command.AbstractCommand;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 import lombok.Getter;
 import lombok.Setter;

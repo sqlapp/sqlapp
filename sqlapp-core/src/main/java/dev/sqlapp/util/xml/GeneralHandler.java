@@ -75,7 +75,7 @@ public class GeneralHandler extends AbstractStaxElementHandler {
 				reader.next();
 				break;
 			} else {
-				callChilds(reader, result);
+				callChildren(reader, result);
 			}
 		}
 		callParent(reader, getLocalName(), parentObject, result);

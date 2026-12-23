@@ -1472,7 +1472,7 @@ public class JdbcTreeDataSession implements AutoCloseable {
 			SqlSignature parentSqlSignature = parentTableRelation.getSqlSignature();
 			if (!parentSqlSignature.getPrimaryKey().hasKeyFullValues()
 					|| !sqlSignature.getUniqueKey().hasKeyFullValues()) {
-				List<Row> parentRows = loadParentRowDatas(parentTableRelation);
+				List<Row> parentRows = loadParentRows(parentTableRelation);
 				if (parentRows.isEmpty()) {
 					return Collections.emptyList();// 存在しない行で更新をしようとした場合
 				}
@@ -1584,7 +1584,7 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		return rows;
 	}
 
-	private List<Row> loadParentRowDatas(final TableRelation tableRelation) throws SQLException {
+	private List<Row> loadParentRows(final TableRelation tableRelation) throws SQLException {
 		SqlType sqlType = SqlType.SELECT_BY_ROWS;
 		final Table table = tableRelation.getTable();
 		final List<Row> rows = tableRelation.getRows();

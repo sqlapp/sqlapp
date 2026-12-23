@@ -9,7 +9,7 @@ import java.util.Objects;
 
 import dev.sqlapp.data.db.command.migration.internal.AtomicMigrationFile;
 import dev.sqlapp.data.db.command.migration.internal.BoundedMigrationFile;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.JsonConverter;
 
 /** Atomically persists the fingerprints linking verification to cutover. */

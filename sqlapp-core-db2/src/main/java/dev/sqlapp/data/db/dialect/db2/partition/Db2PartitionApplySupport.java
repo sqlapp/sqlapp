@@ -508,22 +508,14 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 		if (CommonUtils.isEmpty(handle)) {
 			throw new SQLException("DBMS_LOCK.ALLOCATE_UNIQUE returned no lock handle for " + key);
 		}
-		try (PreparedStatement req = connection.prepareStatement("VALUES DBMS_LOCK.REQUEST(?, 6, ?, FALSE)")) {
-			req.setString(1, handle);
-			req.setInt(2, Math.max(0, waitSeconds));
-			try (ResultSet rs = req.executeQuery()) {
-				if (!rs.next()) {
-					throw new SQLException("DBMS_LOCK.REQUEST returned no result for " + key);
-				}
-				int res = rs.getInt(1);
-				if (res == 0 || res == 4) {
-					return handle;
-				}
-				if (res == 1 || res == 2) {
-					return null;
-				}
-				throw new SQLException("DBMS_LOCK.REQUEST returned " + res + " for the run lock " + key);
+		try (Statement statement = connection.createStatement()) {
+			statement.execute(lockCall("REQUEST", handle, Math.max(0, waitSeconds)));
+			return handle;
+		} catch (SQLException e) {
+			if (LOCK_HELD.equals(e.getSQLState())) {
+				return null;
 			}
+			throw e;
 		}
 	}
 
@@ -560,18 +552,43 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 			LOCAL_LOCKS.remove(token.name(), connection);
 			return true;
 		}
-		try (PreparedStatement rel = connection.prepareStatement("VALUES DBMS_LOCK.RELEASE(?)")) {
-			rel.setString(1, token.dbmsHandle());
-			try (ResultSet rs = rel.executeQuery()) {
-				if (!rs.next()) {
-					return false;
-				}
-				int result = rs.getInt(1);
-				return result == 0 || result == 4;
-			}
+		try (Statement statement = connection.createStatement()) {
+			statement.execute(lockCall("RELEASE", token.dbmsHandle(), -1));
+			return true;
 		} catch (SQLException e) {
 			return false;
 		}
+	}
+
+	/** SQLSTATE of {@code DBMS_LOCK.REQUEST} returning 1 or 2: another session holds the lock. */
+	static final String LOCK_HELD = "75L01";
+
+	/** SQLSTATE of another result of {@code DBMS_LOCK} than 0 and 4. */
+	static final String LOCK_FAILED = "75L02";
+
+	/**
+	 * A compound statement that calls {@code DBMS_LOCK.REQUEST} in exclusive mode
+	 * or {@code DBMS_LOCK.RELEASE}. They are functions that modify SQL data, which
+	 * Db2 runs only on the right of a {@code SET} in compound SQL, not in
+	 * {@code VALUES} (SQLCODE -740); the statement gives the result by its
+	 * SQLSTATE: none for 0 and 4, {@link #LOCK_HELD} for 1 and 2 of a request, and
+	 * {@link #LOCK_FAILED} for any other.
+	 *
+	 * @param wait seconds to wait for a request; not used for a release
+	 */
+	static String lockCall(String function, String handle, int wait) {
+		String literal = "'" + handle.replace("'", "''") + "'";
+		boolean request = "REQUEST".equals(function);
+		String call = request ? "DBMS_LOCK.REQUEST(" + literal + ", 6, " + wait + ", FALSE)"
+				: "DBMS_LOCK.RELEASE(" + literal + ")";
+		String failed = "SIGNAL SQLSTATE '" + LOCK_FAILED + "' SET MESSAGE_TEXT = 'DBMS_LOCK." + function
+				+ " returned ' || VARCHAR(r);";
+		String check = request
+				? " IF r IN (1, 2) THEN SIGNAL SQLSTATE '" + LOCK_HELD
+						+ "' SET MESSAGE_TEXT = 'DBMS_LOCK.REQUEST returned ' || VARCHAR(r);"
+						+ " ELSEIF r NOT IN (0, 4) THEN " + failed + " END IF;"
+				: " IF r NOT IN (0, 4) THEN " + failed + " END IF;";
+		return "BEGIN DECLARE r INTEGER; SET r = " + call + ";" + check + " END";
 	}
 
 	private static boolean isClosedQuietly(Connection connection) {

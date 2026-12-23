@@ -33,7 +33,7 @@ import dev.sqlapp.data.schemas.migration.LegacyMigrationLoadPlanWrapper.JoinKeyW
 import dev.sqlapp.data.schemas.migration.LegacyMigrationLoadPlanWrapper.LoadDataSetWrapper;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationLoadPlanWrapper.LoadFieldWrapper;
 import dev.sqlapp.data.db.sql.SqlType;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataColumnMapping;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataCopyExecutionResult;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataCopySession;

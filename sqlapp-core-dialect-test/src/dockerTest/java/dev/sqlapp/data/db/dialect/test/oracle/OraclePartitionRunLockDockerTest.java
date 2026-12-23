@@ -51,6 +51,15 @@ class OraclePartitionRunLockDockerTest {
 		return DriverManager.getConnection(ORACLE.getJdbcUrl(), "system", ORACLE.getPassword());
 	}
 
+	/** SYS, which owns {@code DBMS_LOCK} and grants it. */
+	private static Connection sys() throws SQLException {
+		java.util.Properties properties = new java.util.Properties();
+		properties.setProperty("user", "sys");
+		properties.setProperty("password", ORACLE.getPassword());
+		properties.setProperty("internal_logon", "sysdba");
+		return DriverManager.getConnection(ORACLE.getJdbcUrl(), properties);
+	}
+
 	private static long userLocks(Statement admin) throws SQLException {
 		try (ResultSet rs = admin.executeQuery("SELECT COUNT(*) FROM V$LOCK WHERE TYPE = 'UL'")) {
 			rs.next();
@@ -62,7 +71,7 @@ class OraclePartitionRunLockDockerTest {
 	void usesDbmsLockOnlyWhenTheUserCanExecuteIt() throws Exception {
 		String user = ORACLE.getUsername().toUpperCase(Locale.ROOT);
 		ParentTableIdentity parent = new ParentTableIdentity(4711L, user, "EVENTS_RUN_LOCK");
-		try (Connection admin = admin(); Statement sql = admin.createStatement()) {
+		try (Connection sys = sys(); Statement sql = sys.createStatement()) {
 			sql.execute("REVOKE EXECUTE ON SYS.DBMS_LOCK FROM " + user);
 		} catch (SQLException e) {
 			// ORA-01927: not granted, the state of a new user
@@ -83,7 +92,7 @@ class OraclePartitionRunLockDockerTest {
 			assertTrue(support.tryLock(second, parent));
 			support.runEnded(second);
 		}
-		try (Connection admin = admin(); Statement sql = admin.createStatement()) {
+		try (Connection sys = sys(); Statement sql = sys.createStatement()) {
 			sql.execute("GRANT EXECUTE ON SYS.DBMS_LOCK TO " + user);
 		}
 		try {
@@ -116,7 +125,7 @@ class OraclePartitionRunLockDockerTest {
 				assertEquals(before, userLocks(sql));
 			}
 		} finally {
-			try (Connection admin = admin(); Statement sql = admin.createStatement()) {
+			try (Connection sys = sys(); Statement sql = sys.createStatement()) {
 				sql.execute("REVOKE EXECUTE ON SYS.DBMS_LOCK FROM " + user);
 			}
 		}

@@ -53,7 +53,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import dev.sqlapp.util.CommonUtils;
-import dev.sqlapp.util.Java8DateUtils;
+import dev.sqlapp.util.JavaTimeUtils;
 
 /**
  */
@@ -67,7 +67,7 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 	/**
 	 * date parse format
 	 */
-	private DateTimeFormatter[] parseFormats = Java8DateUtils.getDateTimeFormatters(DEFAULT_DATETIME_FORMAT);
+	private DateTimeFormatter[] parseFormats = JavaTimeUtils.getDateTimeFormatters(DEFAULT_DATETIME_FORMAT);
 	/**
 	 * date format
 	 */
@@ -148,7 +148,7 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 	}
 
 	public S setParseFormats(final String... parseFormats) {
-		return setParseFormats(Java8DateUtils.getParseDateTimeFormatters(parseFormats));
+		return setParseFormats(JavaTimeUtils.getParseDateTimeFormatters(parseFormats));
 	}
 
 	protected abstract String format(T temporal, DateTimeFormatter formatter);
@@ -192,7 +192,7 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 			if (parseFormat instanceof DateTimeFormatter) {
 				formatters.add((DateTimeFormatter) parseFormat);
 			} else if (parseFormat instanceof String) {
-				formatters.add(Java8DateUtils.getParseDateTimeFormatter((String) parseFormat));
+				formatters.add(JavaTimeUtils.getParseDateTimeFormatter((String) parseFormat));
 			} else {
 				throw new IllegalArgumentException(
 						"parseFormats must String or DateTimeFormatter.[" + Arrays.toString(parseFormats) + "]");
@@ -218,7 +218,7 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 		if (parseFormat instanceof DateTimeFormatter) {
 			formatters.add(index, (DateTimeFormatter) parseFormat);
 		} else if (parseFormat instanceof String) {
-			formatters.add(index, Java8DateUtils.getParseDateTimeFormatter((String) parseFormat));
+			formatters.add(index, JavaTimeUtils.getParseDateTimeFormatter((String) parseFormat));
 		} else {
 			throw new IllegalArgumentException(
 					"parseFormats must String or DateTimeFormatter.[" + Arrays.toString(parseFormats) + "]");
@@ -269,7 +269,7 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 	 * @param format the format to set
 	 */
 	public S setFormat(final String format) {
-		this.format = Java8DateUtils.getDateTimeFormatter(format);
+		this.format = JavaTimeUtils.getDateTimeFormatter(format);
 		if (this.format != null && CommonUtils.isEmpty(this.getParseFormats())) {
 			this.setParseFormats(this.format);
 		}

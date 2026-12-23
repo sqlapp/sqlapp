@@ -63,7 +63,7 @@ class DbInfoEntryXmlReaderHandler extends AbstractCollectionHandler<DbInfoEntry>
 				reader.next();
 				break;
 			} else {
-				callChilds(reader, val);
+				callChildren(reader, val);
 			}
 		}
 		callParent(reader, getLocalName(), parentObject, val);

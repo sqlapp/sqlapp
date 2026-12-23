@@ -26,7 +26,7 @@ class H2StandardIntervalsTest {
 			Object[] leaves = { IntervalValue.parse("P1D"), IntervalValue.parse("PT-0.000000001S"), null };
 			Object[] value = dimensions == 1 ? leaves : new Object[] { leaves, leaves };
 			var expected = (Object[]) handler.prepareInterval(value, column).value();
-			statement.execute("CREATE TABLE A(C " + definition.getColumCreateDefinition(9L, 9)
+			statement.execute("CREATE TABLE A(C " + definition.getColumnCreateDefinition(9L, 9)
 					+ " ARRAY".repeat(dimensions) + ")");
 			try (var insert = connection.prepareStatement("INSERT INTO A VALUES(?)")) {
 				handler.setObject(insert, 1, value, column);
@@ -66,7 +66,7 @@ class H2StandardIntervalsTest {
 			var value = type.name().contains("YEAR") || type == DataType.INTERVAL_MONTH
 					? new IntervalValue(-1200, 0, Duration.ZERO)
 					: new IntervalValue(0, 0, Duration.ofDays(-100));
-			statement.execute("CREATE TABLE T(C " + definition.getColumCreateDefinition(9L, 9) + ")");
+			statement.execute("CREATE TABLE T(C " + definition.getColumnCreateDefinition(9L, 9) + ")");
 			try (var insert = connection.prepareStatement("INSERT INTO T VALUES(?)")) {
 				handler.setObject(insert, 1, value, column);
 				insert.executeUpdate();

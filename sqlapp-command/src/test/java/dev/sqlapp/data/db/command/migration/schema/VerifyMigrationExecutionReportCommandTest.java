@@ -35,7 +35,7 @@ class VerifyMigrationExecutionReportCommandTest {
 		command.setReportFile(file.toFile());
 		command.run();
 		command.setMaxReportAgeSeconds(60L);
-		final var exception = assertThrows(dev.sqlapp.exceptions.CommandException.class, command::run);
+		final var exception = assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class, command::run);
 		org.junit.jupiter.api.Assertions.assertTrue(exception.getMessage().contains("future"));
 	}
 
@@ -45,7 +45,7 @@ class VerifyMigrationExecutionReportCommandTest {
 		command.setReportFile(directory.resolve("missing.json").toFile());
 		for (final long invalid : new long[] { 0, -1, Long.MAX_VALUE }) {
 			command.setMaxReportAgeSeconds(invalid);
-			final var exception = assertThrows(dev.sqlapp.exceptions.CommandException.class, command::run);
+			final var exception = assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class, command::run);
 			org.junit.jupiter.api.Assertions.assertTrue(exception.getMessage().contains("maxReportAgeSeconds"));
 		}
 	}

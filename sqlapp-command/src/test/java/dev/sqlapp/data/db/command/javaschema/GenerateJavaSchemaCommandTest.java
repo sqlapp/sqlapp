@@ -24,7 +24,7 @@ import dev.sqlapp.data.db.command.html.GenerateHtmlDocsCommand;
 import dev.sqlapp.data.db.command.migration.schema.MigrationCommand;
 import dev.sqlapp.data.db.command.migration.schema.MigrationPlanCommand;
 import dev.sqlapp.data.schemas.CascadeRule;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.client.DbColumn;
 import dev.sqlapp.jdbc.client.DbForeignKey;
 import dev.sqlapp.jdbc.client.DbGenerated;

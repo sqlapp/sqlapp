@@ -1220,7 +1220,7 @@ public class Table extends AbstractSchemaObject<Table>
 	 * @param stax
 	 * @throws XMLStreamException
 	 */
-	public long writeXmlRowDatas(final StaxWriter stax) throws XMLStreamException {
+	public long writeRowsXml(final StaxWriter stax) throws XMLStreamException {
 		if (isTable()) {
 			return getRows().writeXmlWithResult(stax);
 		}
@@ -1233,14 +1233,14 @@ public class Table extends AbstractSchemaObject<Table>
 	 * @param stream
 	 * @throws XMLStreamException
 	 */
-	public void writeXmlRowDatas(final OutputStream stream) throws XMLStreamException {
+	public void writeRowsXml(final OutputStream stream) throws XMLStreamException {
 		final StaxWriter stax = new StaxWriter(stream) {
 			@Override
 			protected boolean isWriteStartDocument() {
 				return true;
 			}
 		};
-		writeXmlRowDatas(stax);
+		writeRowsXml(stax);
 	}
 
 	/**
@@ -1249,14 +1249,14 @@ public class Table extends AbstractSchemaObject<Table>
 	 * @param writer
 	 * @throws XMLStreamException
 	 */
-	public void writeXmlRowDatas(final Writer writer) throws XMLStreamException {
+	public void writeRowsXml(final Writer writer) throws XMLStreamException {
 		final StaxWriter stax = new StaxWriter(writer) {
 			@Override
 			protected boolean isWriteStartDocument() {
 				return true;
 			}
 		};
-		writeXmlRowDatas(stax);
+		writeRowsXml(stax);
 	}
 
 	/**
@@ -1270,7 +1270,7 @@ public class Table extends AbstractSchemaObject<Table>
 		try {
 			stream = new BufferedOutputStream(new FileOutputStream(file));
 			final StaxWriter stax = new StaxWriter(stream);
-			long ret = writeXmlRowDatas(stax);
+			long ret = writeRowsXml(stax);
 			stream.flush();
 			return ret;
 		} finally {

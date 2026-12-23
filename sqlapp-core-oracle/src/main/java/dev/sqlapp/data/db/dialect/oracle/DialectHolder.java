@@ -31,11 +31,6 @@ public class DialectHolder {
 
 	public final static Dialect oracle26aiDialect = new Oracle26ai(() -> null);
 	public final static Dialect oracle23aiDialect = new Oracle23ai(() -> oracle26aiDialect);
-	/**
-	 * @deprecated use {@link #oracle23aiDialect}.
-	 */
-	@Deprecated
-	public final static Dialect oracle23cDialect = oracle23aiDialect;
 	public final static Dialect oracle21cDialect = new Oracle21c(() -> oracle23aiDialect);
 	public final static Dialect oracle19cDialect = new Oracle19c(() -> oracle21cDialect);
 	public final static Dialect oracle18cDialect = new Oracle18c(() -> oracle19cDialect);

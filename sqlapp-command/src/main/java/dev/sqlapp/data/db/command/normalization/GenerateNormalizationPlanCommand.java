@@ -31,7 +31,7 @@ import dev.sqlapp.data.schemas.RepeatColumnClusterBuilder;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.VirtualForeignKeyLoader;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.YamlConverter;
 
 import lombok.Getter;

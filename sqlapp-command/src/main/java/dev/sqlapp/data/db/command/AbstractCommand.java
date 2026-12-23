@@ -33,7 +33,7 @@ import dev.sqlapp.data.db.command.properties.ConvertersProperty;
 import dev.sqlapp.jdbc.function.ExceptionRunnable;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.ExceptionHandler;
-import dev.sqlapp.util.Java8DateUtils;
+import dev.sqlapp.util.JavaTimeUtils;
 import dev.sqlapp.util.ToRuntimeExceptionHandler;
 
 import lombok.Getter;
@@ -190,7 +190,7 @@ public abstract class AbstractCommand
 		StringBuilder builder = new StringBuilder();
 		for (Object arg : args) {
 			if (arg instanceof LocalDateTime) {
-				builder.append(Java8DateUtils.format((LocalDateTime) arg, "yyyy-MM-dd HH:mm:ss"));
+				builder.append(JavaTimeUtils.format((LocalDateTime) arg, "yyyy-MM-dd HH:mm:ss"));
 				continue;
 			}
 			builder.append(arg);
@@ -202,7 +202,7 @@ public abstract class AbstractCommand
 		StringBuilder builder = new StringBuilder();
 		for (Object arg : args) {
 			if (arg instanceof LocalDateTime) {
-				builder.append(Java8DateUtils.format((LocalDateTime) arg, "yyyy-MM-dd HH:mm:ss"));
+				builder.append(JavaTimeUtils.format((LocalDateTime) arg, "yyyy-MM-dd HH:mm:ss"));
 				continue;
 			}
 			builder.append(arg);

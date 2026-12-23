@@ -13,7 +13,7 @@ import javax.sql.DataSource;
 import dev.sqlapp.data.db.command.AbstractDataSourceCommand;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.bulk.JdbcBatchMigrationSnapshotExecutor;
 import dev.sqlapp.jdbc.bulk.JdbcStreamingMigrationSnapshotExecutor;
 import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode;

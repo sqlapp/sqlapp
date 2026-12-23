@@ -34,7 +34,7 @@ import dev.sqlapp.data.schemas.migration.LegacyMigrationLoadPlan.LoadDataSet;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationLoadPlan.RootCursorStrategy;
 import dev.sqlapp.data.schemas.migration.LegacyMigrationLoadPlan.TableOperationMode;
 import dev.sqlapp.data.schemas.viewpoint.SchemaViewpointResolver;
-import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 import lombok.Getter;
 import lombok.Setter;
