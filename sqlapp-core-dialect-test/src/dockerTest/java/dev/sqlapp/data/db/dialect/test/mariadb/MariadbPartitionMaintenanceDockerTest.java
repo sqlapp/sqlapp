@@ -700,7 +700,8 @@ class MariadbPartitionMaintenanceDockerTest {
 			LocalDate oldMonth = current.minusMonths(4);
 			String oldPart = partition(table, oldMonth);
 			boolean columns = !key.contains("(");
-			String oldBound = columns ? "'" + oldMonth.plusMonths(1) + "'" : "TO_DAYS('" + oldMonth.plusMonths(1) + "')";
+			String oldBound = columns ? "'" + oldMonth.plusMonths(1) + "'"
+					: "TO_DAYS('" + oldMonth.plusMonths(1) + "')";
 			String bound = columns ? "'" + current.plusMonths(1) + "'" : "TO_DAYS('" + current.plusMonths(1) + "')";
 			try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
 				st.execute("CREATE TABLE test." + table + " (id BIGINT NOT NULL, created DATE"

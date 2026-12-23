@@ -35,8 +35,8 @@ import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
 
 /**
  * Firebird Transform against a disposable Firebird container per version. The
- * database belongs to the test class; every user relation is dropped after
- * each test. Connections use auto-commit, as the Runner does for Firebird.
+ * database belongs to the test class; every user relation is dropped after each
+ * test. Connections use auto-commit, as the Runner does for Firebird.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 abstract class FirebirdTransformIntegrationSupport {
@@ -118,7 +118,8 @@ abstract class FirebirdTransformIntegrationSupport {
 					return;
 				for (var object : objects)
 					try {
-						statement.execute(("1".equals(object[1]) ? "DROP VIEW \"" : "DROP TABLE \"") + object[0] + "\"");
+						statement
+								.execute(("1".equals(object[1]) ? "DROP VIEW \"" : "DROP TABLE \"") + object[0] + "\"");
 					} catch (SQLException dependent) {
 						// dropped in a later round
 					}
@@ -193,8 +194,8 @@ abstract class FirebirdTransformIntegrationSupport {
 
 	private String lineage(String name) throws SQLException {
 		String owner = comment(name).replaceAll(".* owner=", "");
-		return (String) scalar("SELECT \"FINGERPRINT\" FROM \"SQLAPP_TRANSFORM_STATE\" WHERE \"OWNER_ID\" = '" + owner
-				+ "'");
+		return (String) scalar(
+				"SELECT \"FINGERPRINT\" FROM \"SQLAPP_TRANSFORM_STATE\" WHERE \"OWNER_ID\" = '" + owner + "'");
 	}
 
 	@Test
@@ -238,7 +239,8 @@ abstract class FirebirdTransformIntegrationSupport {
 				"SELECT 1 AS \"id\", 1 AS \"part\", 'b' AS \"value\" FROM RDB$DATABASE UNION ALL"
 						+ " SELECT 1, 2, 'c' FROM RDB$DATABASE",
 				true, "sha256:lineage1");
-		assertEquals("b,c", scalar("SELECT LIST(\"value\", ',') FROM (SELECT \"value\" FROM \"Fact\" ORDER BY \"part\")"));
+		assertEquals("b,c",
+				scalar("SELECT LIST(\"value\", ',') FROM (SELECT \"value\" FROM \"Fact\" ORDER BY \"part\")"));
 
 		var changed = begin(fact);
 		assertThrows(IllegalArgumentException.class, () -> changed.materializeIncremental(connection, fact,

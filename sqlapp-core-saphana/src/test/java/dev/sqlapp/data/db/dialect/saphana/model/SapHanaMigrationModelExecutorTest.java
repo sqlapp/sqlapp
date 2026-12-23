@@ -47,8 +47,8 @@ class SapHanaMigrationModelExecutorTest {
 	}
 
 	/**
-	 * Read-only fake: CURRENT_SCHEMA is APP, the catalog returns the given
-	 * relation rows and primary keys; any other statement fails the test.
+	 * Read-only fake: CURRENT_SCHEMA is APP, the catalog returns the given relation
+	 * rows and primary keys; any other statement fails the test.
 	 */
 	private static Connection catalog(int major, List<Object[]> relations, List<Object[]> keys, List<String> queries) {
 		var metadata = proxy(DatabaseMetaData.class, (p, m, a) -> switch (m.getName()) {
@@ -83,8 +83,7 @@ class SapHanaMigrationModelExecutorTest {
 	}
 
 	/** A catalog row; flag is the index of one unsafe feature to set, or -1. */
-	private static Object[] relation(String schema, String name, String kind, String store, String comment,
-			int flag) {
+	private static Object[] relation(String schema, String name, String kind, String store, String comment, int flag) {
 		Object[] row = new Object[5 + FLAGS];
 		row[0] = schema;
 		row[1] = name;
@@ -149,7 +148,8 @@ class SapHanaMigrationModelExecutorTest {
 		assertEquals(1500, SapHanaMigrationModelExecutor.lockTimeoutMillis(Duration.ofMillis(1500)));
 		for (var invalid : List.of(Duration.ofNanos(1500), Duration.ZERO, Duration.ofMillis(-1),
 				Duration.ofMillis(Integer.MAX_VALUE + 1L)))
-			assertThrows(IllegalArgumentException.class, () -> SapHanaMigrationModelExecutor.lockTimeoutMillis(invalid));
+			assertThrows(IllegalArgumentException.class,
+					() -> SapHanaMigrationModelExecutor.lockTimeoutMillis(invalid));
 		assertTrue(SapHanaMigrationModelExecutor.rolledBack(new SQLException("timeout", "HY000", 131)));
 		assertTrue(SapHanaMigrationModelExecutor.rolledBack(new SQLException("deadlock", "HY000", 133)));
 		assertTrue(SapHanaMigrationModelExecutor
@@ -186,11 +186,9 @@ class SapHanaMigrationModelExecutorTest {
 		assertThrows(IllegalArgumentException.class, () -> executor().validateModels(connection, List.of(view)));
 		// The model itself already requires text lengths; the executor adds the rest.
 		for (var type : List.of(DataType.NCLOB, DataType.DECIMAL, DataType.VARBINARY))
-			assertThrows(IllegalArgumentException.class,
-					() -> executor().validateModels(connection,
-							List.of(new MigrationModel("t", "MART", "SELECT 1 FROM DUMMY",
-									MigrationModel.Materialization.TABLE, Map.of(),
-									List.of(new MigrationModelColumn("c", type, null, null, false)), List.of()))),
+			assertThrows(IllegalArgumentException.class, () -> executor().validateModels(connection,
+					List.of(new MigrationModel("t", "MART", "SELECT 1 FROM DUMMY", MigrationModel.Materialization.TABLE,
+							Map.of(), List.of(new MigrationModelColumn("c", type, null, null, false)), List.of()))),
 					type.toString());
 		var floating = new MigrationModel("t", "MART", "SELECT 1 FROM DUMMY", MigrationModel.Materialization.TABLE,
 				Map.of(), List.of(new MigrationModelColumn("c", DataType.DOUBLE, null, null, false)), List.of("c"));
@@ -232,16 +230,18 @@ class SapHanaMigrationModelExecutorTest {
 					.validateModels(catalog(2, List.<Object[]>of(refused), key, queries), List.of(declared())));
 			assertTrue(failure.getMessage().contains("nothing was changed"), failure.getMessage());
 		}
-		var store = assertThrows(IllegalArgumentException.class, () -> executor.validateModels(
-				catalog(2, List.<Object[]>of(relation("MART", "Order", "T", "COLUMN", managed, -1)), key, queries),
-				List.of(declared(MigrationModel.Storage.ROWSTORE))));
+		var store = assertThrows(IllegalArgumentException.class,
+				() -> executor.validateModels(catalog(2,
+						List.<Object[]>of(relation("MART", "Order", "T", "COLUMN", managed, -1)), key, queries),
+						List.of(declared(MigrationModel.Storage.ROWSTORE))));
 		assertTrue(store.getMessage().contains("storage ROWSTORE"), store.getMessage());
 	}
 
 	@Test
 	void fixturesPredicatesAndTypesUseSapHanaSyntax() {
 		var executor = executor();
-		assertEquals("(SELECT CAST(NULL AS NVARCHAR(1)) AS \"a\", CAST(NULL AS NVARCHAR(1)) AS \"b\" FROM DUMMY WHERE 1=0)",
+		assertEquals(
+				"(SELECT CAST(NULL AS NVARCHAR(1)) AS \"a\", CAST(NULL AS NVARCHAR(1)) AS \"b\" FROM DUMMY WHERE 1=0)",
 				executor.fixtureRelation(new MigrationModelUnitTest.Fixture(List.of("a", "b"), List.of(), null)));
 		assertEquals(
 				"(SELECT 1 AS \"a\", N'O''Reilly' AS \"b\" FROM DUMMY UNION ALL SELECT NULL AS \"a\", TRUE AS \"b\" FROM DUMMY)",
@@ -266,7 +266,8 @@ class SapHanaMigrationModelExecutorTest {
 		assertEquals("DATE", SapHanaMigrationModelExecutor.parameterType(java.time.LocalDate.of(2026, 1, 1)));
 		assertEquals("TIMESTAMP",
 				SapHanaMigrationModelExecutor.parameterType(java.time.LocalDateTime.of(2026, 1, 1, 0, 0)));
-		assertThrows(IllegalArgumentException.class, () -> SapHanaMigrationModelExecutor.parameterType("x".repeat(5001)));
+		assertThrows(IllegalArgumentException.class,
+				() -> SapHanaMigrationModelExecutor.parameterType("x".repeat(5001)));
 		assertThrows(IllegalArgumentException.class, () -> SapHanaMigrationModelExecutor.parameterType(new byte[5001]));
 		assertThrows(IllegalArgumentException.class,
 				() -> SapHanaMigrationModelExecutor.parameterType(new java.math.BigDecimal("1e40")));

@@ -991,10 +991,10 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * ON UPDATE,ON DELETEのオプションでRistrictをサポートしているか RISTRICTとNO ACTIONの違いは、
-	 * RISTRICTが即時チェックで、NO ACTIONがトランザクションの最後にチェック
+	 * ON UPDATE,ON DELETEのオプションでRESTRICTをサポートしているか RESTRICTとNO ACTIONの違いは、
+	 * RESTRICTが即時チェックで、NO ACTIONがトランザクションの最後にチェック
 	 */
-	public boolean supportsCascadeRistrict() {
+	public boolean supportsCascadeRestrict() {
 		return false;
 	}
 

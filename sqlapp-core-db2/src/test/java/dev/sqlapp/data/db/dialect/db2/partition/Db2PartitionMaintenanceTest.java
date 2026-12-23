@@ -359,13 +359,16 @@ class Db2PartitionMaintenanceTest {
 	/** DBMS_LOCK.REQUEST and RELEASE run on the right of SET in compound SQL. */
 	@Test
 	void dbmsLockFunctionsRunInCompoundSql() {
-		assertEquals("BEGIN DECLARE r INTEGER; SET r = DBMS_LOCK.REQUEST('H''1', 6, 5, FALSE);"
-				+ " IF r IN (1, 2) THEN SIGNAL SQLSTATE '75L01' SET MESSAGE_TEXT = 'DBMS_LOCK.REQUEST returned ' || VARCHAR(r);"
-				+ " ELSEIF r NOT IN (0, 4) THEN SIGNAL SQLSTATE '75L02' SET MESSAGE_TEXT = 'DBMS_LOCK.REQUEST returned ' || VARCHAR(r);"
-				+ " END IF; END", Db2PartitionApplySupport.lockCall("REQUEST", "H'1", 5));
-		assertEquals("BEGIN DECLARE r INTEGER; SET r = DBMS_LOCK.RELEASE('H1');"
-				+ " IF r NOT IN (0, 4) THEN SIGNAL SQLSTATE '75L02' SET MESSAGE_TEXT = 'DBMS_LOCK.RELEASE returned ' || VARCHAR(r);"
-				+ " END IF; END", Db2PartitionApplySupport.lockCall("RELEASE", "H1", -1));
+		// the form checked in the Db2 12.1 command line processor
+		assertEquals("BEGIN DECLARE r INTEGER; DECLARE m VARCHAR(70); SET r = DBMS_LOCK.REQUEST('H''1', 6, 5, FALSE);"
+				+ " SET m = 'DBMS_LOCK.REQUEST returned ' || VARCHAR(r);"
+				+ " IF r IN (1, 2) THEN SIGNAL SQLSTATE '75L01' SET MESSAGE_TEXT = m;"
+				+ " ELSEIF r NOT IN (0, 4) THEN SIGNAL SQLSTATE '75L02' SET MESSAGE_TEXT = m; END IF; END",
+				Db2PartitionApplySupport.lockCall("REQUEST", "H'1", 5));
+		assertEquals("BEGIN DECLARE r INTEGER; DECLARE m VARCHAR(70); SET r = DBMS_LOCK.RELEASE('H1');"
+				+ " SET m = 'DBMS_LOCK.RELEASE returned ' || VARCHAR(r);"
+				+ " IF r NOT IN (0, 4) THEN SIGNAL SQLSTATE '75L02' SET MESSAGE_TEXT = m; END IF; END",
+				Db2PartitionApplySupport.lockCall("RELEASE", "H1", -1));
 	}
 
 	@Test

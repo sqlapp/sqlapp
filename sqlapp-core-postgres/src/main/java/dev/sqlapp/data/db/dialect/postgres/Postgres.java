@@ -731,7 +731,7 @@ public class Postgres extends Dialect {
 	}
 
 	@Override
-	public boolean supportsCascadeRistrict() {
+	public boolean supportsCascadeRestrict() {
 		return true;
 	}
 

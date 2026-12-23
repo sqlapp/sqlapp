@@ -355,7 +355,7 @@ public class Db2 extends Dialect {
 	}
 
 	@Override
-	public boolean supportsCascadeRistrict() {
+	public boolean supportsCascadeRestrict() {
 		return true;
 	}
 

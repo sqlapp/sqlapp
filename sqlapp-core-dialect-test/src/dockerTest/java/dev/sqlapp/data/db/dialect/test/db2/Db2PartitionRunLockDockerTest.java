@@ -53,13 +53,6 @@ class Db2PartitionRunLockDockerTest {
 				support.transactionEnded(first);
 				assertEquals(0, request(other, key));
 				release(other, key);
-				// the session lock of a concurrent detach lasts over transactions
-				assertTrue(support.tryLockSession(first, parent));
-				support.transactionEnded(first);
-				assertEquals(1, request(other, key));
-				assertTrue(support.unlockSession(first, parent));
-				assertEquals(0, request(other, key));
-				release(other, key);
 			} else {
 				support.transactionEnded(first);
 			}

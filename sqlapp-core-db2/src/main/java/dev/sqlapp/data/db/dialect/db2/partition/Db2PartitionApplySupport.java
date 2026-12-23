@@ -560,7 +560,10 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	/** SQLSTATE of {@code DBMS_LOCK.REQUEST} returning 1 or 2: another session holds the lock. */
+	/**
+	 * SQLSTATE of {@code DBMS_LOCK.REQUEST} returning 1 or 2: another session holds
+	 * the lock.
+	 */
 	static final String LOCK_HELD = "75L01";
 
 	/** SQLSTATE of another result of {@code DBMS_LOCK} than 0 and 4. */
@@ -581,14 +584,14 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 		boolean request = "REQUEST".equals(function);
 		String call = request ? "DBMS_LOCK.REQUEST(" + literal + ", 6, " + wait + ", FALSE)"
 				: "DBMS_LOCK.RELEASE(" + literal + ")";
-		String failed = "SIGNAL SQLSTATE '" + LOCK_FAILED + "' SET MESSAGE_TEXT = 'DBMS_LOCK." + function
-				+ " returned ' || VARCHAR(r);";
+		// SIGNAL takes a variable as its message, not an expression
+		String failed = "SIGNAL SQLSTATE '" + LOCK_FAILED + "' SET MESSAGE_TEXT = m;";
 		String check = request
-				? " IF r IN (1, 2) THEN SIGNAL SQLSTATE '" + LOCK_HELD
-						+ "' SET MESSAGE_TEXT = 'DBMS_LOCK.REQUEST returned ' || VARCHAR(r);"
+				? " IF r IN (1, 2) THEN SIGNAL SQLSTATE '" + LOCK_HELD + "' SET MESSAGE_TEXT = m;"
 						+ " ELSEIF r NOT IN (0, 4) THEN " + failed + " END IF;"
 				: " IF r NOT IN (0, 4) THEN " + failed + " END IF;";
-		return "BEGIN DECLARE r INTEGER; SET r = " + call + ";" + check + " END";
+		return "BEGIN DECLARE r INTEGER; DECLARE m VARCHAR(70); SET r = " + call + "; SET m = 'DBMS_LOCK." + function
+				+ " returned ' || VARCHAR(r);" + check + " END";
 	}
 
 	private static boolean isClosedQuietly(Connection connection) {
