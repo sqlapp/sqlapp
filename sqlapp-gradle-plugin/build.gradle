@@ -80,7 +80,7 @@ jar {
 
 gradlePlugin {
 	website.set(project.url?:rootProject.url)
-	vcsUrl.set(project.scmConnection?:rootProject.scmConnection)
+	vcsUrl.set(project.scmUrl?:rootProject.scmUrl)
 
 	plugins {
 		create('sqlappPlugin'){

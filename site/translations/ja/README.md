@@ -12,7 +12,7 @@ sqlappはデータベースを一度だけ読み取って共通のSchemaモデ�
 [sqlappを選ぶ理由](docs/getting-started/why-sqlapp.md) ·
 [対応DBと検証の根拠](docs/compatibility.md)
 
-このドキュメントは現在のソース(`0.94.0`)に合わせているため、[Plugin Portal](https://plugins.gradle.org/plugin/dev.sqlapp.db)の最新リリースより新しい場合があります。
+このドキュメントは現在のソース(`0.1.0`)に合わせているため、[Plugin Portal](https://plugins.gradle.org/plugin/dev.sqlapp.db)の最新リリースより新しい場合があります。
 公開済みのバージョンはPortalで確認してください。新しいAPIは古いリリースにない場合があります。
 
 ## sqlappを選ぶ理由 {#why-sqlapp}

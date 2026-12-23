@@ -202,7 +202,7 @@ tasks.register("mvSchemaXml") {
     }
 }
 
-// diagnoseDdlRisk is available from sqlapp 0.94.0. With an older sqlappVersion the task
+// diagnoseDdlRisk is available from sqlapp 0.1.0. With an older sqlappVersion the task
 // does not exist and this block configures nothing.
 tasks
     .matching { it.name == "diagnoseDdlRisk" }
@@ -345,8 +345,7 @@ tasks.register<AvailableFontsTask>("availableFonts")
 
 // Keep the engine's safe Transform operation; no database is contacted while configuring.
 // PostgreSQL resolves AUTO to TRUNCATE; YugabyteDB and CockroachDB resolve it to DELETE.
-// replacement is not in the published 0.92.0 plugin. With a release without it the property
-// does not exist and this block configures nothing.
+// Configure replacement when the selected plugin exposes the property.
 tasks
     .matching { it.name == "executeMigrationModels" || it.name == "runMigrationPipeline" }
     .configureEach {
@@ -357,7 +356,7 @@ tasks
 
 // Transform with a Java tree step on PostgreSQL. stepClasspath takes the classes compiled
 // from src/transform/java, so editing BuildOrders.java and running the task recompiles it.
-// Tree steps from YAML need sqlapp 0.94.0 or later; with an older plugin the task has no
+// Tree steps from YAML need sqlapp 0.1.0 or later; with an older plugin the task has no
 // stepClasspath and this block configures nothing.
 val transformDataSourceFile =
     layout.projectDirectory.file(

@@ -62,12 +62,27 @@ API ドキュメント、検索、ソース成果物、バイナリ成果物は�
 パブリケーションの変更については、ローカルで POM を生成し、アップロードしたり署名資格情報を要求したりせずに、セントラル メタデータとプラグイン マーカーの依存関係を確認します。
 
 ```shell
-./gradlew :sqlapp-gradle-plugin:generatePomFileForPluginMavenPublication :sqlapp-gradle-plugin:generatePomFileForSqlappPluginPluginMarkerMavenPublication :sqlapp-core:generatePomFileForMavenJavaPublication :sqlapp-core-databricks:generatePomFileForMavenJavaPublication
+./gradlew :sqlapp-gradle-plugin:generatePomFileForPluginMavenPublication :sqlapp-gradle-plugin:generatePomFileForSqlappPluginPluginMarkerMavenPublication :sqlapp-core:generatePomFileForMavenJavaPublication :sqlapp-core-databricks:generatePomFileForMavenJavaPublication :sqlapp-bom:generatePomFileForMavenBomPublication :sqlapp-bom:generateMetadataFileForMavenBomPublication
 python -m unittest discover -s docs/development -p test_publication_poms.py
-./gradlew :sqlapp-gradle-plugin:publishAllPublicationsToNmcpRepository --dry-run
+./gradlew :sqlapp-gradle-plugin:publishAllPublicationsToNmcpRepository :sqlapp-bom:publishAllPublicationsToNmcpRepository --dry-run
 ```
 
 プラグインは、`pluginMaven` と `sqlappPluginPluginMarkerMaven` のみを公開し、両方のタスクに署名する必要があります。ライブラリは `mavenJava` を保持します。共有規約は、中央の POM メタデータと署名をすべてのパブリケーションに適用します。 `dev.sqlapp.maven-deploy` の前に `java-gradle-plugin` を適用すると、規則により重複したライブラリ パブリケーションが作成されずにプラグイン パブリケーションが選択されます。 Python チェックは生成されたファイルを読み取るため、常に最初に POM を再生成してください。
+JDBCのオプション機能のチェックには、さらに
+`:sqlapp-jdbc:generatePomFileForMavenJavaPublication` と
+`:sqlapp-jdbc:generateMetadataFileForMavenJavaPublication` で生成した最新のPOMとモジュールメタデータが必要です。
+
+BOMは `java-platform` と共通の `dev.sqlapp.maven-publish-conventions` を使い、
+Javaコンパイルの規約を適用せずにメタデータと署名を設定します。
+`mavenBom` の公開には、ルートのCentral集約一覧にある他の全モジュールの制約を含めます。
+検査ではMavenの依存関係管理とGradleのプラットフォームバリアント、内部モジュールの除外を確認します。
+一時的なローカルの利用側ビルドでは、POMのみのリポジトリとGradleメタデータを使うリポジトリの
+両方で、バージョンを省略したcoreとPostgreSQLの依存解決も検証します。
+依存関係のダウンロードやデータベース接続は行いません。
+
+生成POMのSCM接続は `scm:git:` 形式のURLとし、Plugin PortalのVCS URLは通常のリポジトリURLにします。
+ユーザーのGradleプロパティはリポジトリの既定値を上書きするため、リリース準備時には
+ユーザー側の `scmConnection` と `scmDeveloperConnection` の旧設定も更新してください。
 
 1 つのテスト クラスを実行します。
 

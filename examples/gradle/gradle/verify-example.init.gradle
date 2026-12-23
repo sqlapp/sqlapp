@@ -11,7 +11,7 @@ gradle.projectsEvaluated {
     }
     sample.tasks.named('copyLib') { mustRunAfter staleLibrary }
     def models = sample.tasks.named('executeMigrationModels').get()
-    // Tree steps from YAML exist from sqlapp 0.94.0; older plugins skip the step check.
+    // Tree steps from YAML exist from sqlapp 0.1.0; older plugins skip the step check.
     def stepClasses = models.hasProperty('stepClasspath') ? models.stepClasspath : null
     sample.tasks.register('verifyExample') {
         dependsOn sample.tasks.named('deploy')

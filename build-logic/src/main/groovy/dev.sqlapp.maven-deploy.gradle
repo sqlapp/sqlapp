@@ -1,55 +1,17 @@
 import org.gradle.api.publish.maven.MavenPublication
 
 plugins {
-	// Apply the common convention plugin for shared build configuration between library and application projects.
 	id('dev.sqlapp.java-library-conventions')
-	// Apply the java-library plugin for API and implementation separation.
-	id('maven-publish')
-	id('signing')
-	id("com.gradleup.nmcp")
+	id('dev.sqlapp.maven-publish-conventions')
 }
 
 publishing {
 	publications {
-		// Gradle plugins use the pluginMaven publication created by java-gradle-plugin.
+		// Gradle plugins use pluginMaven, created by java-gradle-plugin.
 		if (!pluginManager.hasPlugin('java-gradle-plugin')) {
 			mavenJava(MavenPublication) {
 				from components.java
 			}
 		}
-		withType(MavenPublication).configureEach {
-			pom {
-				name = project.name
-				url = project.url
-				description = project.description
-				inceptionYear = project.inceptionYear
-				licenses {
-					license {
-						name = 'GNU Lesser General Public License v3.0 or later (LGPL-3.0-or-later)'
-						url = 'https://spdx.org/licenses/LGPL-3.0-or-later.html'
-						distribution = 'repo'
-					}
-				}
-				scm {
-					url = project.scmUrl
-					connection = project.scmConnection
-					developerConnection = project.scmDeveloperConnection
-				}
-				developers {
-					developer {
-						id = project.developerId
-						name = project.developerName
-						email = project.developerEmail
-						url = project.developerUrl
-					}
-				}
-			}
-		}
 	}
 }
-
-signing {
-	required = true
-	sign publishing.publications
-}
-

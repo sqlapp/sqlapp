@@ -4,7 +4,7 @@ sqlapp は、Maven グループ `dev.sqlapp` で、用途ごとに分かれた�
 
 バージョンを変更する場合は、レビュー済みのベースラインを更新する前に、[sqlapp のアップグレード](upgrading.md) に従って、解決された依存関係グラフ、Schema XML、生成された SQL、およびデータベース変更ワークフローを確認してください。
 
-このページの例では`<sqlapp-version>`プレースホルダー(Maven XMLでは`YOUR_SQLAPP_VERSION`)を使っています。公開済みのバージョンに置き換えてください。
+このページの主な例では`<sqlapp-version>`プレースホルダー(Maven XMLでは`YOUR_SQLAPP_VERSION`)を使っています。公開済みのバージョンに置き換えてください。
 
 ## ユースケースで選ぶ {#choose-by-use-case}
 
@@ -37,7 +37,57 @@ sqlapp は、Maven グループ `dev.sqlapp` で、用途ごとに分かれた�
 
 ソースと Javadoc アーカイブは添付ファイルであり、実行時に必要な依存関係ではありません。 IDE は通常、オンデマンドでそれらをダウンロードします。通常の JAR は、Dialectとプロバイダーの検出に使用される `META-INF/services` リソースを保持します。
 
-リポジトリのセントラル ポータルの集約には、コア、コマンド、`sqlapp-jdbc` とその Spring モジュール、テスト サポート、データベース Dialect、レンダラー、および `sqlapp-gradle-plugin` が含まれます。内部の `sqlapp-core-dialect-test` 統合プロジェクトは意図的に除外されています。
+リポジトリのセントラル ポータルの集約には、`sqlapp-bom`、コア、コマンド、`sqlapp-jdbc` とその Spring モジュール、テスト サポート、データベース Dialect、レンダラー、および `sqlapp-gradle-plugin` が含まれます。内部の `sqlapp-core-dialect-test` 統合プロジェクトは意図的に除外されています。
+
+### BOMでバージョンを揃える {#align-versions-with-the-bom}
+
+`dev.sqlapp:sqlapp-bom` をインポートすると、公開対象の全sqlappモジュールで同じバージョンを選べます。
+必要なモジュールだけを追加してください。BOMが提供するのはバージョン制約であり、実行時依存関係ではありません。
+BOM自身、内部の統合テスト、デスクトップアプリケーションは対象外です。
+外部のJDBCドライバーとGradleプラグインIDのバージョンも管理しません。
+
+Gradle:
+
+```groovy
+dependencies {
+    implementation platform('dev.sqlapp:sqlapp-bom:0.1.0')
+    implementation 'dev.sqlapp:sqlapp-core'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres'
+    runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
+}
+```
+
+Maven:
+
+```xml
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>dev.sqlapp</groupId>
+            <artifactId>sqlapp-bom</artifactId>
+            <version>0.1.0</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+<dependencies>
+    <dependency>
+        <groupId>dev.sqlapp</groupId>
+        <artifactId>sqlapp-core</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>dev.sqlapp</groupId>
+        <artifactId>sqlapp-core-postgres</artifactId>
+        <scope>runtime</scope>
+    </dependency>
+</dependencies>
+```
+
+BOMはPOMとGradleモジュールメタデータ、および署名とチェックサムを公開します。
+バイナリ、ソース、JavadocのJARはありません。以下の例のように各モジュールへ明示的に
+バージョンを指定する方法も引き続き使えます。利用するリポジトリで取得できるリリースの
+BOMバージョンを指定してください。`0.1.0` が新しい名前空間のリリース系列の開始です。
 
 ### Gradle プラグインの公開 {#gradle-plugin-publication}
 
@@ -125,6 +175,7 @@ dependencies {
 
  | 成果物 | 目的 | 重要な推移的な sqlapp 依存関係 | 
 |---|---|---|
+| `sqlapp-bom` | Maven BOMまたはGradleプラットフォームによるバージョンの統一 | なし。制約のみ |
  | `sqlapp-core` | Schema モデル、共通コンバータ、JDBC および SQL 基盤 | なし | 
  | `sqlapp-command` | ファイル処理、HTML、データ、生成、同期、移行コマンド | `sqlapp-core`, `sqlapp-jdbc`, `sqlapp-elk-svg` |
  | `sqlapp-jdbc` | [SQLクライアント](data/sqlapp-jdbc.md)と Java による Schema 宣言 (実験的) | `sqlapp-core` | 

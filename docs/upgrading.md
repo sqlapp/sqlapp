@@ -18,10 +18,16 @@ No aliases for the old namespace are provided.
 Run a clean build after updating source checkouts so old class files and service
 descriptors do not remain in build output.
 
-Maven group IDs change from `com.sqlapp` to `dev.sqlapp`; artifact names and
-versions are unchanged. The Gradle plugin ID changes from `com.sqlapp.db` to
+Maven group IDs change from `com.sqlapp` to `dev.sqlapp`; existing artifact names
+are unchanged. Version numbering restarts at `0.1.0` under the new namespace.
+This is a new release line, not a downgrade of the old coordinates. Breaking
+changes remain possible until `1.0`. The Gradle plugin ID changes from `com.sqlapp.db` to
 `dev.sqlapp.db`. Update all sqlapp dependencies and plugins together. Automatic
 module names and OSGi symbolic names also use the new namespace.
+
+The new release line also provides `dev.sqlapp:sqlapp-bom` to align module
+versions; see [BOM examples](artifacts.md#align-versions-with-the-bom). Java 25 is
+required. Keep the plugin and library versions aligned when migrating.
 
 The documentation website moves to <https://sqlapp.dev/> with a root base path.
 GitHub repository URLs are unchanged. Regenerate generated code and documentation

@@ -1,0 +1,568 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.sqlapp",
+    "module": "sqlapp-bom",
+    "version": "0.1.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.3"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "platform",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencyConstraints": [
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-command",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-test",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-db2",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-db2-zos",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-db2-i",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-drsum",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-hirdb",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-firebird",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-h2",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-informix",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-mdb",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-mysql",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-mariadb",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-oracle",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-postgres",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-aurora-postgres",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-aurora-mysql",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-edb-oracle",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-alloydb",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-yugabyte",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-cockroach",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-saphana",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-spanner",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-sqlite",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-duckdb",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-clickhouse",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-databricks",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-sqlserver",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-sybase",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-vertica",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-phoenix",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-hsql",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-gradle-plugin",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-elk-svg",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-jdbc",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-jdbc-spring",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-jdbc-spring-boot-starter",
+          "version": {
+            "requires": "0.1.0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "platform",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencyConstraints": [
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-command",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-test",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-db2",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-db2-zos",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-db2-i",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-drsum",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-hirdb",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-firebird",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-h2",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-informix",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-mdb",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-mysql",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-mariadb",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-oracle",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-postgres",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-aurora-postgres",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-aurora-mysql",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-edb-oracle",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-alloydb",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-yugabyte",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-cockroach",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-saphana",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-spanner",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-sqlite",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-duckdb",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-clickhouse",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-databricks",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-sqlserver",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-sybase",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-vertica",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-phoenix",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-core-hsql",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-gradle-plugin",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-elk-svg",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-jdbc",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-jdbc-spring",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "dev.sqlapp",
+          "module": "sqlapp-jdbc-spring-boot-starter",
+          "version": {
+            "requires": "0.1.0"
+          }
+        }
+      ]
+    }
+  ]
+}

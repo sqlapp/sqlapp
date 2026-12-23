@@ -23,7 +23,8 @@ dependencyResolutionManagement {
 
 rootProject.name = 'sqlapp'
 include(
-  'sqlapp-core'
+  'sqlapp-bom'
+, 'sqlapp-core'
 , 'sqlapp-command'
 , 'sqlapp-gradle-plugin'
 , 'sqlapp-core-test'

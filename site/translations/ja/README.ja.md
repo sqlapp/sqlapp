@@ -74,7 +74,7 @@ Detection uses ordered row hashes as well as counts. No repair was executed.
 ## 自分のプロジェクトで2タスクから試す（Gradle Plugin）
 
 PostgreSQLのメタデータをエクスポートし（`dumpRows = false`）、オフラインHTMLリファレンスとクリック可能なER図を生成する最小設定です。
-リリースは[Plugin Portal](https://plugins.gradle.org/plugin/dev.sqlapp.db)で確認し、`<sqlapp-version>`と`<jdbc-driver-version>`を実際に利用できるバージョンへ置き換えてください（このドキュメントは現在のソース`0.94.0`に合わせています）。
+リリースは[Plugin Portal](https://plugins.gradle.org/plugin/dev.sqlapp.db)で確認し、`<sqlapp-version>`と`<jdbc-driver-version>`を実際に利用できるバージョンへ置き換えてください（このドキュメントは現在のソース`0.1.0`に合わせています）。
 
 ```groovy
 plugins {

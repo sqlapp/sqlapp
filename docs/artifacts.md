@@ -9,7 +9,7 @@ When changing versions, follow [Upgrading sqlapp](upgrading.md) to verify the
 resolved dependency graph, Schema XML, generated SQL, and database-changing
 workflows before updating a reviewed baseline.
 
-Examples on this page use the `<sqlapp-version>` placeholder (`YOUR_SQLAPP_VERSION`
+Most examples on this page use the `<sqlapp-version>` placeholder (`YOUR_SQLAPP_VERSION`
 in Maven XML); replace it with a released version.
 
 ## Choose by use case
@@ -50,9 +50,60 @@ The sources and Javadoc archives are attachments, not dependencies required at
 runtime. IDEs normally download them on demand. The ordinary JAR retains
 `META-INF/services` resources used for dialect and provider discovery.
 
-The repository's Central Portal aggregation includes core, command,
+The repository's Central Portal aggregation includes `sqlapp-bom`, core, command,
 `sqlapp-jdbc` and its Spring modules, test support, database dialects, renderers, and `sqlapp-gradle-plugin`. The internal
 `sqlapp-core-dialect-test` integration project is deliberately excluded.
+
+### Align versions with the BOM
+
+Import `dev.sqlapp:sqlapp-bom` to select one version for all published sqlapp
+modules. Add only the modules you need; the BOM supplies version constraints,
+not runtime dependencies. It excludes itself, internal integration tests and
+the desktop application. It does not manage third-party JDBC drivers or the
+Gradle plugin ID's version.
+
+Gradle:
+
+```groovy
+dependencies {
+    implementation platform('dev.sqlapp:sqlapp-bom:0.1.0')
+    implementation 'dev.sqlapp:sqlapp-core'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres'
+    runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
+}
+```
+
+Maven:
+
+```xml
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>dev.sqlapp</groupId>
+            <artifactId>sqlapp-bom</artifactId>
+            <version>0.1.0</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+<dependencies>
+    <dependency>
+        <groupId>dev.sqlapp</groupId>
+        <artifactId>sqlapp-core</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>dev.sqlapp</groupId>
+        <artifactId>sqlapp-core-postgres</artifactId>
+        <scope>runtime</scope>
+    </dependency>
+</dependencies>
+```
+
+The BOM publishes a POM and Gradle module metadata with signatures and checksums;
+it has no binary, source or Javadoc JARs. Explicit per-module versions remain
+supported, as shown below. Use the BOM version for a release available in your
+repository; `0.1.0` starts the new namespace's release line.
 
 ### Gradle plugin publication
 
@@ -162,6 +213,7 @@ application runtime classpath.
 
 | Artifact | Purpose | Important transitive sqlapp dependency |
 |---|---|---|
+| `sqlapp-bom` | Version alignment through a Maven BOM or Gradle platform | None; constraints only |
 | `sqlapp-core` | Schema model, common converters, JDBC and SQL foundations | None |
 | `sqlapp-command` | File handling, HTML, data, generation, synchronization, and migration commands | `sqlapp-core`, `sqlapp-jdbc`, `sqlapp-elk-svg` |
 | `sqlapp-jdbc` | [SQL client](data/sqlapp-jdbc.md) and Java schema declarations (experimental) | `sqlapp-core` |

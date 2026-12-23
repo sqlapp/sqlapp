@@ -70,9 +70,9 @@ For publication changes, generate POMs locally and check their Central metadata
 and plugin marker dependency without uploading or requiring signing credentials:
 
 ```shell
-./gradlew :sqlapp-gradle-plugin:generatePomFileForPluginMavenPublication :sqlapp-gradle-plugin:generatePomFileForSqlappPluginPluginMarkerMavenPublication :sqlapp-core:generatePomFileForMavenJavaPublication :sqlapp-core-databricks:generatePomFileForMavenJavaPublication
+./gradlew :sqlapp-gradle-plugin:generatePomFileForPluginMavenPublication :sqlapp-gradle-plugin:generatePomFileForSqlappPluginPluginMarkerMavenPublication :sqlapp-core:generatePomFileForMavenJavaPublication :sqlapp-core-databricks:generatePomFileForMavenJavaPublication :sqlapp-bom:generatePomFileForMavenBomPublication :sqlapp-bom:generateMetadataFileForMavenBomPublication
 python -m unittest discover -s docs/development -p test_publication_poms.py
-./gradlew :sqlapp-gradle-plugin:publishAllPublicationsToNmcpRepository --dry-run
+./gradlew :sqlapp-gradle-plugin:publishAllPublicationsToNmcpRepository :sqlapp-bom:publishAllPublicationsToNmcpRepository --dry-run
 ```
 
 The plugin must publish only `pluginMaven` and `sqlappPluginPluginMarkerMaven`,
@@ -81,6 +81,23 @@ applies Central POM metadata and signing to every publication. Apply
 `java-gradle-plugin` before `dev.sqlapp.maven-deploy` so the convention selects
 the plugin publication instead of creating a duplicate library publication.
 The Python checks read generated files, so always regenerate POMs first.
+The optional JDBC feature check also needs fresh POM and module metadata from
+`:sqlapp-jdbc:generatePomFileForMavenJavaPublication` and
+`:sqlapp-jdbc:generateMetadataFileForMavenJavaPublication`.
+
+The BOM uses `java-platform` and the shared `dev.sqlapp.maven-publish-conventions`
+for metadata and signing, without applying Java compilation conventions. Its
+`mavenBom` publication contains constraints for every other module in the root
+Central aggregation list. The checks validate both Maven dependency management
+and Gradle platform variants, including exclusion of internal modules. Temporary
+local consumer builds also verify versionless core and PostgreSQL dependency
+resolution through POM-only and Gradle metadata repositories, without downloading
+dependencies or connecting to a database.
+
+SCM connections in generated POMs must use `scm:git:` URLs; the Plugin Portal's
+VCS URL remains a regular repository URL. User Gradle properties override the
+repository defaults: update old `scmConnection` and `scmDeveloperConnection`
+values in your user properties as well when preparing a release.
 
 Run one test class:
 
