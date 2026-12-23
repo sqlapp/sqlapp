@@ -5,6 +5,33 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## 移転案内リリース0.96.0 {#relocation-release-0950}
+
+`relocation` ブランチでは、一度限りの移転案内POMを
+`com.sqlapp:<artifact>:0.96.0` に公開し、`dev.sqlapp:<artifact>:0.96.0` を移転先として指定します。
+既存のartifact名は維持します。Gradleプラグイン実装を含むCentral集約対象の全モジュールで、
+公開するのは `relocation` のPOMと署名、リポジトリのチェックサムのみです。
+このブランチではバイナリ・ソース・JavadocのJAR、Gradleモジュールメタデータ、
+プラグインマーカーは公開しません。過去のリリースは変更せず、今後のリリースは新しい名前空間を使います。
+
+利用側ではMavenのgroup IDを `com.sqlapp` から `dev.sqlapp` へ、Javaのimportと完全修飾クラス名を
+`com.sqlapp` から `dev.sqlapp` へ、GradleプラグインIDを `com.sqlapp.db` から `dev.sqlapp.db` へ
+変更してください。Java 25が必要です。移転案内はJava APIの別名を提供せず、GradleプラグインIDも
+自動変更しません。旧パッケージ名を使うコードは修正して再コンパイルしてください。
+
+公開担当者は、対応する新座標の成果物を先に公開し、ダウンロードできることを確認してください。
+その後、[公開の検証手順](development/build-and-test.md#focused-verification)で移転案内POMを検査し、
+このブランチからアップロードします。
+
+```shell
+./gradlew nmcpPublishAggregationToCentralPortal
+```
+
+既存のCentral認証情報と署名設定を使い、旧名前空間への公開権限が必要です。
+現在の手動公開モードではCentral Portalで検証結果を確認し、公開を確定してください。
+公開座標と移転先は今回限りのリリース用に `0.96.0` へ固定しています。
+以降のライブラリリリースにはこのブランチを使わないでください。
+
 ## sqlapp-jdbcの列追加とタイムアウト {#sqlapp-jdbc-additive-schema-changes-and-timeouts}
 
 Entityのupdate、merge、ツリー・セッション書き込みは、テーブルにほかの書き込み可能列があっても、

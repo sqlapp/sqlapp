@@ -66,21 +66,31 @@ committed.
 
 Start with the smallest test scope that proves the change.
 
-For publication changes, generate POMs locally and check their Central metadata
-and plugin marker dependency without uploading or requiring signing credentials:
+On the relocation branch, generate and verify all relocation POMs locally,
+without uploading or requiring signing credentials:
 
 ```shell
-./gradlew :sqlapp-gradle-plugin:generatePomFileForPluginMavenPublication :sqlapp-gradle-plugin:generatePomFileForSqlappPluginPluginMarkerMavenPublication :sqlapp-core:generatePomFileForMavenJavaPublication :sqlapp-core-databricks:generatePomFileForMavenJavaPublication
-python -m unittest discover -s docs/development -p test_publication_poms.py
-./gradlew :sqlapp-gradle-plugin:publishAllPublicationsToNmcpRepository --dry-run
+./gradlew verifyRelocationPublication
+python -B -m unittest discover -s docs/development -p test_publication_poms.py
+./gradlew nmcpPublishAggregationToCentralPortal --dry-run
 ```
 
-The plugin must publish only `pluginMaven` and `sqlappPluginPluginMarkerMaven`,
-with signing tasks for both. Libraries retain `mavenJava`. The shared convention
-applies Central POM metadata and signing to every publication. Apply
-`java-gradle-plugin` before `com.sqlapp.maven-deploy` so the convention selects
-the plugin publication instead of creating a duplicate library publication.
-The Python checks read generated files, so always regenerate POMs first.
+Each Central aggregation module must expose only `relocation`, with fixed old
+coordinates and new targets at version `0.96.0`. The Gradle verification checks
+that there are no attached artifacts or additional publications; publishing
+also depends on that check. The Python tests validate every generated POM,
+including matching artifact names, the new group, migration guidance, required
+Central metadata, and the absence of runtime dependencies and Gradle metadata
+redirection. Always regenerate POMs before running the Python tests.
+
+The shared `com.sqlapp.maven-deploy` convention retains POM metadata and signing
+but does not attach a Java component. The Gradle plugin disables automatic
+implementation and marker publication and does not apply the Plugin Portal
+publishing plugin. The dry-run should contain POM generation, verification,
+signing and relocation publication tasks, with no Java compilation or JAR tasks
+for sqlapp modules. Internal build-logic compilation may still run.
+See [the relocation release procedure](../upgrading.md#relocation-release-0950)
+for the actual upload and Central Portal steps.
 
 Run one test class:
 

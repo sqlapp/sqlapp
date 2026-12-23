@@ -8,6 +8,37 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Relocation release 0.96.0 {#relocation-release-0950}
+
+The `relocation` branch publishes one-time relocation POMs at
+`com.sqlapp:<artifact>:0.96.0`, pointing to `dev.sqlapp:<artifact>:0.96.0`.
+Existing artifact names are preserved. All modules in the Central aggregation,
+including the Gradle plugin implementation, publish only a `relocation` POM
+and its signature and repository checksums. No binary, source or Javadoc JARs,
+Gradle module metadata or plugin markers are published from this branch.
+Earlier releases remain unchanged. Future releases use the new namespace.
+
+Consumers must update Maven group IDs from `com.sqlapp` to `dev.sqlapp`, Java
+imports and fully qualified class names from `com.sqlapp` to `dev.sqlapp`, and
+the Gradle plugin ID from `com.sqlapp.db` to `dev.sqlapp.db`. Java 25 is required.
+Relocation does not provide Java API aliases or rename the Gradle plugin ID.
+Code using old package names must be updated and recompiled.
+
+Maintainers must first publish the corresponding new-coordinate artifacts and
+confirm they can be downloaded. Then verify the relocation POMs using the
+[publication checks](development/build-and-test.md#focused-verification) before
+uploading from this branch:
+
+```shell
+./gradlew nmcpPublishAggregationToCentralPortal
+```
+
+The existing Central credentials and signing configuration are used; publishing
+permission for the old namespace is required. The current user-managed mode
+requires reviewing validation and completing publication in Central Portal.
+The publication coordinates and relocation targets are fixed at `0.96.0` for
+this one-time release. Do not use this branch for subsequent library releases.
+
 ## sqlapp-jdbc additive schema changes and timeouts
 
 Entity update, merge and tree/session writes now operate on mapped columns even

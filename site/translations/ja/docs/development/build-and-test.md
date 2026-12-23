@@ -59,15 +59,26 @@ API ドキュメント、検索、ソース成果物、バイナリ成果物は�
 
 変更を証明する最小のテスト範囲から始めます。
 
-パブリケーションの変更については、ローカルで POM を生成し、アップロードしたり署名資格情報を要求したりせずに、セントラル メタデータとプラグイン マーカーの依存関係を確認します。
+移転案内用ブランチでは、アップロードや署名の認証情報を必要とせず、
+全モジュールの移転案内POMをローカルで生成して検証します。
 
 ```shell
-./gradlew :sqlapp-gradle-plugin:generatePomFileForPluginMavenPublication :sqlapp-gradle-plugin:generatePomFileForSqlappPluginPluginMarkerMavenPublication :sqlapp-core:generatePomFileForMavenJavaPublication :sqlapp-core-databricks:generatePomFileForMavenJavaPublication
-python -m unittest discover -s docs/development -p test_publication_poms.py
-./gradlew :sqlapp-gradle-plugin:publishAllPublicationsToNmcpRepository --dry-run
+./gradlew verifyRelocationPublication
+python -B -m unittest discover -s docs/development -p test_publication_poms.py
+./gradlew nmcpPublishAggregationToCentralPortal --dry-run
 ```
 
-プラグインは、`pluginMaven` と `sqlappPluginPluginMarkerMaven` のみを公開し、両方のタスクに署名する必要があります。ライブラリは `mavenJava` を保持します。共有規約は、中央の POM メタデータと署名をすべてのパブリケーションに適用します。 `com.sqlapp.maven-deploy` の前に `java-gradle-plugin` を適用すると、規則により重複したライブラリ パブリケーションが作成されずにプラグイン パブリケーションが選択されます。 Python チェックは生成されたファイルを読み取るため、常に最初に POM を再生成してください。
+Central集約対象の各モジュールは `relocation` だけを公開し、旧座標と新しい移転先の
+バージョンを `0.96.0` に固定します。Gradleの検証では添付成果物と追加の公開設定がないことを
+確認し、公開タスクもこの検証に依存します。Pythonテストは生成された全POMについて、
+artifact名の一致、新しいgroup、移行案内、必須のCentralメタデータ、実行時依存関係と
+Gradleメタデータへの誘導がないことを検証します。Pythonテストの前には必ずPOMを再生成してください。
+
+共有の `com.sqlapp.maven-deploy` 規約はPOMメタデータと署名を維持し、Javaコンポーネントを
+添付しません。Gradleプラグインでは実装とマーカーの自動公開を無効にし、Plugin Portalへの
+公開プラグインも適用しません。dry-runにはsqlappモジュールのJavaコンパイルやJAR生成を含めず、
+POM生成、検証、署名、移転案内の公開タスクを含めます。内部のbuild-logicのコンパイルは実行される場合があります。
+実際のアップロードとCentral Portalの手順は、[移転案内リリースの手順](../upgrading.md#relocation-release-0950)を参照してください。
 
 1 つのテスト クラスを実行します。
 

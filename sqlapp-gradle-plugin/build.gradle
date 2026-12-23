@@ -1,8 +1,7 @@
 plugins {
-	// Apply first so the publishing convention uses pluginMaven instead of mavenJava.
+	// Keep Gradle API dependencies for the source; publish only a relocation POM.
 	id 'java-gradle-plugin'
 	id ('com.sqlapp.maven-deploy')
-	id ("com.gradle.plugin-publish") version "2.2.1"
 }
 
 group = project.group
@@ -79,6 +78,8 @@ jar {
 }
 
 gradlePlugin {
+	// No plugin implementation or marker is published from the relocation branch.
+	automatedPublishing = false
 	website.set(project.scmUrl?:rootProject.scmUrl)
 	vcsUrl.set(project.scmConnection?:rootProject.scmConnection)
 

@@ -11,10 +11,21 @@ plugins {
 
 publishing {
 	publications {
-		// Gradle plugins use the pluginMaven publication created by java-gradle-plugin.
-		if (!pluginManager.hasPlugin('java-gradle-plugin')) {
-			mavenJava(MavenPublication) {
-				from components.java
+		// This branch publishes only the one-time old-coordinate relocation POMs.
+		relocation(MavenPublication) {
+			groupId = 'com.sqlapp'
+			artifactId = project.name
+			version = '0.96.0'
+			pom {
+				packaging = 'pom'
+				distributionManagement {
+					relocation {
+						groupId = 'dev.sqlapp'
+						artifactId = project.name
+						version = '0.96.0'
+						message = 'sqlapp has moved to dev.sqlapp. Update Java imports from com.sqlapp to dev.sqlapp. Java 25 is required. Gradle plugin users must change com.sqlapp.db to dev.sqlapp.db.'
+					}
+				}
 			}
 		}
 		withType(MavenPublication).configureEach {
@@ -51,5 +62,23 @@ publishing {
 signing {
 	required = true
 	sign publishing.publications
+}
+
+def verifyRelocationPublication = tasks.register('verifyRelocationPublication') {
+	group = 'verification'
+	description = 'Checks that this branch publishes only the relocation POM.'
+	dependsOn tasks.named('generatePomFileForRelocationPublication')
+	doLast {
+		if (publishing.publications.names != ['relocation'] as Set) {
+			throw new GradleException("Only the relocation publication is allowed: ${publishing.publications.names}")
+		}
+		if (!publishing.publications.named('relocation').get().artifacts.empty) {
+			throw new GradleException('Relocation publications must not contain JARs or other attached artifacts.')
+		}
+	}
+}
+
+tasks.withType(AbstractPublishToMaven).configureEach {
+	dependsOn verifyRelocationPublication
 }
 
