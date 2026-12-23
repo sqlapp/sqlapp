@@ -638,8 +638,10 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	/**
 	 * Refuses to detach the lowest partition while it holds a row whose key column
 	 * is {@code NULL}: MySQL keeps such rows in the lowest partition, but they are
-	 * not expired. Other partitions, and a key column that is {@code NOT NULL}, are
-	 * not read.
+	 * not expired. A date function key ({@code TO_DAYS}, {@code TO_SECONDS},
+	 * {@code YEAR}, {@code EXTRACT(YEAR_MONTH ...)}) is also {@code NULL} for a
+	 * zero or invalid date, so the lowest partition is always read for it. Other
+	 * partitions, and a column key that is {@code NOT NULL}, are not read.
 	 *
 	 * @throws SQLException when the partition holds such a row, or it cannot be
 	 *                      read
@@ -650,35 +652,61 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		if (names.isEmpty() || !names.getFirst().equalsIgnoreCase(name)) {
 			return;
 		}
-		String column = resolveKey(connection, parent.schemaName(), parent.tableName()).columnName();
+		MySqlPartitionKeys.Key key = recognizeKey(connection, parent.schemaName(), parent.tableName());
+		String column = key.column() == null ? null : key.column().getName();
 		if (column == null) {
 			throw new SQLException(
 					"The partition key column of " + parent.schemaName() + "." + parent.tableName()
 							+ " is not known, so the rows of the lowest partition " + name + " cannot be checked",
 					"HY000");
 		}
-		try (PreparedStatement statement = connection.prepareStatement(
-				"SELECT IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?"
-						+ " AND COLUMN_NAME = ?")) {
-			statement.setString(1, parent.schemaName());
-			statement.setString(2, parent.tableName());
-			statement.setString(3, column);
-			try (ResultSet rs = statement.executeQuery()) {
-				if (rs.next() && "NO".equalsIgnoreCase(rs.getString(1))) {
-					return;
+		String nullKey = nullKeyCondition(key);
+		if (nullKey == null) {
+			try (PreparedStatement statement = connection.prepareStatement(
+					"SELECT IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?"
+							+ " AND COLUMN_NAME = ?")) {
+				statement.setString(1, parent.schemaName());
+				statement.setString(2, parent.tableName());
+				statement.setString(3, column);
+				try (ResultSet rs = statement.executeQuery()) {
+					if (rs.next() && "NO".equalsIgnoreCase(rs.getString(1))) {
+						return;
+					}
 				}
 			}
+			nullKey = MySqlPartitionDdlFactory.quote(column) + " IS NULL";
 		}
 		String sql = "SELECT COUNT(*) FROM (SELECT 1 FROM " + MySqlPartitionDdlFactory.quote(parent.schemaName()) + "."
 				+ MySqlPartitionDdlFactory.quote(parent.tableName()) + " PARTITION ("
-				+ MySqlPartitionDdlFactory.quote(name) + ") WHERE " + MySqlPartitionDdlFactory.quote(column)
-				+ " IS NULL LIMIT 1) null_keys";
+				+ MySqlPartitionDdlFactory.quote(name) + ") WHERE " + nullKey + " LIMIT 1) null_keys";
 		if (count(connection, sql) != 0) {
 			throw new SQLException("The lowest partition " + name + " of " + parent.schemaName() + "."
-					+ parent.tableName() + " holds rows whose partition key column " + column
-					+ " is NULL; they are not expired, so the partition is not detached. Give those rows a key value"
-					+ " or move them out of the table, then run again.", "HY000");
+					+ parent.tableName() + " holds rows whose partition key is NULL (the column " + column
+					+ " is NULL, or a zero or invalid date); they are not expired, so the partition is not detached."
+					+ " Give those rows a key value or move them out of the table, then run again.", "HY000");
 		}
+	}
+
+	/**
+	 * The condition of a row whose key is {@code NULL} although its column may not
+	 * be: a date function of a {@code DATE} or {@code DATETIME} column gives
+	 * {@code NULL} for a zero or invalid date, which a column declared
+	 * {@code NOT NULL} can still hold under a lenient {@code sql_mode}.
+	 *
+	 * @return the condition, or {@code null} when the key is {@code NULL} only for
+	 *         a {@code NULL} column
+	 */
+	static String nullKeyCondition(MySqlPartitionKeys.Key key) {
+		return switch (key.function()) {
+		case TO_DAYS, TO_SECONDS, YEAR, YEAR_MONTH -> {
+			String function = switch (key.function()) {
+			case YEAR_MONTH -> "EXTRACT(YEAR_MONTH FROM %s)";
+			default -> key.function().name() + "(%s)";
+			};
+			yield "(" + function.formatted(MySqlPartitionDdlFactory.quote(key.column().getName())) + ") IS NULL";
+		}
+		default -> null;
+		};
 	}
 
 	protected static void run(Connection connection, dev.sqlapp.data.db.sql.SqlOperation operation, int timeout,
@@ -1007,6 +1035,12 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	 */
 	@Override
 	public PartitionKey resolveKey(Connection connection, String schemaName, String tableName) throws SQLException {
+		return recognizeKey(connection, schemaName, tableName).toPartitionKey();
+	}
+
+	/** Reads the key of the table as MySQL gives it, with its column. */
+	private static MySqlPartitionKeys.Key recognizeKey(Connection connection, String schemaName, String tableName)
+			throws SQLException {
 		Table table = new Table(tableName);
 		table.setSchemaName(schemaName);
 		try (PreparedStatement statement = connection.prepareStatement(
@@ -1022,7 +1056,10 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 				table.toPartitioning();
 				table.getPartitioning().setPartitioningType(PartitioningType.parse(rs.getString(1)));
 				table.getPartitioning().setSubPartitioningType(PartitioningType.parse(rs.getString(3)));
-				table.getPartitioning().getPartitioningColumns().addExpression(rs.getString(2));
+				// as the metadata reader does: the columns of RANGE COLUMNS come quoted
+				String expression = rs.getString(2);
+				dev.sqlapp.data.db.dialect.mysql.metadata.MySqlTableReader.addKeyElements(table.getPartitioning(),
+						expression == null ? "" : expression, expression == null ? "" : expression.replace("`", ""));
 			}
 		}
 		try (PreparedStatement statement = connection.prepareStatement(
@@ -1037,7 +1074,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 				}
 			}
 		}
-		return MySqlPartitionKeys.recognize(table).toPartitionKey();
+		return MySqlPartitionKeys.recognize(table);
 	}
 
 	@Override

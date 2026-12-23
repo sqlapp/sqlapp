@@ -184,18 +184,21 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 	@Override
 	public void runEnded(Connection connection) throws SQLException {
 		dbmsLockAvailable.remove(connection);
-		releaseLocks(connection);
-		if (savedLockTimeouts.containsKey(connection)) {
-			Integer saved = savedLockTimeouts.remove(connection);
-			try (Statement st = connection.createStatement()) {
-				if (saved == null) {
-					st.execute("SET CURRENT LOCK TIMEOUT NULL");
-				} else if (saved == -1) {
-					st.execute("SET CURRENT LOCK TIMEOUT WAIT");
-				} else if (saved == 0) {
-					st.execute("SET CURRENT LOCK TIMEOUT NOT WAIT");
-				} else {
-					st.execute("SET CURRENT LOCK TIMEOUT " + saved);
+		try {
+			releaseLocks(connection);
+		} finally {
+			if (savedLockTimeouts.containsKey(connection)) {
+				Integer saved = savedLockTimeouts.remove(connection);
+				try (Statement st = connection.createStatement()) {
+					if (saved == null) {
+						st.execute("SET CURRENT LOCK TIMEOUT NULL");
+					} else if (saved == -1) {
+						st.execute("SET CURRENT LOCK TIMEOUT WAIT");
+					} else if (saved == 0) {
+						st.execute("SET CURRENT LOCK TIMEOUT NOT WAIT");
+					} else {
+						st.execute("SET CURRENT LOCK TIMEOUT " + saved);
+					}
 				}
 			}
 		}

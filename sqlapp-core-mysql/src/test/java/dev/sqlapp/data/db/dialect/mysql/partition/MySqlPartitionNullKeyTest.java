@@ -35,30 +35,61 @@ class MySqlPartitionNullKeyTest {
 
 	@Test
 	void refusesToDetachTheLowestPartitionWithNullKeys() {
-		FakeConnection fake = new FakeConnection("YES", 1);
+		FakeConnection fake = new FakeConnection("`created`", "date", "YES", 1);
 		SQLException e = assertThrows(SQLException.class,
 				() -> new MySqlPartitionApplySupport().requireNoNullKeyRows(fake.connection(), PARENT, "p2024"));
-		assertTrue(e.getMessage().contains("created is NULL"), e.getMessage());
+		assertTrue(e.getMessage().contains("the column created is NULL"), e.getMessage());
 		assertTrue(fake.queries.stream().anyMatch(q -> q.contains("PARTITION (`p2024`) WHERE `created` IS NULL")),
 				fake.queries::toString);
 	}
 
 	@Test
 	void detachesTheLowestPartitionWithoutNullKeys() {
-		FakeConnection fake = new FakeConnection("YES", 0);
+		FakeConnection fake = new FakeConnection("`created`", "date", "YES", 0);
 		assertDoesNotThrow(
 				() -> new MySqlPartitionApplySupport().requireNoNullKeyRows(fake.connection(), PARENT, "p2024"));
 	}
 
 	@Test
-	void readsNoRowsForANotNullKeyOrAnotherPartition() throws SQLException {
-		FakeConnection notNull = new FakeConnection("NO", 1);
+	void readsNoRowsForANotNullColumnKeyOrAnotherPartition() throws SQLException {
+		FakeConnection notNull = new FakeConnection("`created`", "date", "NO", 1);
 		new MySqlPartitionApplySupport().requireNoNullKeyRows(notNull.connection(), PARENT, "p2024");
 		assertFalse(notNull.queries.stream().anyMatch(q -> q.contains("IS NULL")), notNull.queries::toString);
 
-		FakeConnection other = new FakeConnection("YES", 1);
+		FakeConnection other = new FakeConnection("to_days(`created`)", "date", "YES", 1);
 		new MySqlPartitionApplySupport().requireNoNullKeyRows(other.connection(), PARENT, "p2025");
 		assertEquals(1, other.queries.size(), other.queries::toString);
+	}
+
+	/** A zero date in a NOT NULL column gives a NULL date function key. */
+	@Test
+	void readsTheKeyOfADateFunctionEvenForANotNullColumn() {
+		FakeConnection fake = new FakeConnection("to_days(`created`)", "date", "NO", 1);
+		SQLException e = assertThrows(SQLException.class,
+				() -> new MySqlPartitionApplySupport().requireNoNullKeyRows(fake.connection(), PARENT, "p2024"));
+		assertTrue(e.getMessage().contains("zero or invalid date"), e.getMessage());
+		assertTrue(fake.queries.stream().anyMatch(q -> q.contains("WHERE (TO_DAYS(`created`)) IS NULL")),
+				fake.queries::toString);
+		assertFalse(fake.queries.stream().anyMatch(q -> q.contains("IS_NULLABLE")), fake.queries::toString);
+	}
+
+	@Test
+	void nullKeyConditionCoversEveryDateFunction() {
+		assertEquals("(YEAR(`created`)) IS NULL",
+				MySqlPartitionApplySupport.nullKeyCondition(key("date", "year(`created`)")));
+		assertEquals("(EXTRACT(YEAR_MONTH FROM `created`)) IS NULL",
+				MySqlPartitionApplySupport.nullKeyCondition(key("datetime", "extract(year_month from `created`)")));
+		assertEquals("(TO_SECONDS(`created`)) IS NULL",
+				MySqlPartitionApplySupport.nullKeyCondition(key("datetime", "to_seconds(`created`)")));
+		// UNIX_TIMESTAMP of a zero TIMESTAMP is 0, a real key, and a column key is NULL
+		// only when the column is
+		assertEquals(null, MySqlPartitionApplySupport.nullKeyCondition(key("timestamp", "unix_timestamp(`created`)")));
+		assertEquals(null, MySqlPartitionApplySupport.nullKeyCondition(key("date", "created")));
+	}
+
+	private static MySqlPartitionKeys.Key key(String type, String expression) {
+		PartitioningType kind = expression.contains("(") ? PartitioningType.Range : PartitioningType.RangeColumns;
+		return MySqlPartitionKeys.recognize(MySqlPartitionKeysTest.table(kind, type, expression));
 	}
 
 	@Test
@@ -76,17 +107,17 @@ class MySqlPartitionNullKeyTest {
 
 	/**
 	 * Answers the queries of the check: two partitions, {@code p2024} the lowest,
-	 * keyed by {@code TO_DAYS(created)}.
+	 * keyed by the expression on {@code created}.
 	 */
 	private static final class FakeConnection {
 		final List<String> queries = new ArrayList<>();
 		private final Map<String, List<Object[]>> answers = new LinkedHashMap<>();
 
-		FakeConnection(String nullable, long nullRows) {
+		FakeConnection(String expression, String type, String nullable, long nullRows) {
 			answers.put("SELECT PARTITION_NAME FROM", List.of(new Object[] { "p2024" }, new Object[] { "p2025" }));
-			answers.put("SELECT PARTITION_METHOD",
-					List.<Object[]>of(new Object[] { "RANGE", "to_days(`created`)", null }));
-			answers.put("SELECT COLUMN_NAME, DATA_TYPE", List.<Object[]>of(new Object[] { "created", "date" }));
+			answers.put("SELECT PARTITION_METHOD", List.<Object[]>of(
+					new Object[] { expression.startsWith("`") ? "RANGE COLUMNS" : "RANGE", expression, null }));
+			answers.put("SELECT COLUMN_NAME, DATA_TYPE", List.<Object[]>of(new Object[] { "created", type }));
 			answers.put("SELECT IS_NULLABLE", List.<Object[]>of(new Object[] { nullable }));
 			answers.put("null_keys", List.<Object[]>of(new Object[] { nullRows }));
 		}

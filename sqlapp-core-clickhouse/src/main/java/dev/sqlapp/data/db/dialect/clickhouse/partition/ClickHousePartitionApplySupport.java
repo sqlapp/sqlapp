@@ -292,7 +292,7 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 		String srcTbl = parent.tableName();
 		String dstDb = dstParts[0];
 		String dstTbl = dstParts[1];
-		List<String> grants;
+		List<List<String>> grants;
 		try {
 			grants = collectEffectiveGrants(connection);
 		} catch (SQLException e) {
@@ -324,7 +324,7 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 		String targetDb = parent.schemaName();
 		String targetTable = parent.tableName();
 		try {
-			List<String> grants = collectEffectiveGrants(connection);
+			List<List<String>> grants = collectEffectiveGrants(connection);
 			if (grantsHavePrivilege(grants, targetDb, targetTable, ALTER_DELETE_PRIVS)) {
 				return PermissionCheck.granted();
 			}
@@ -342,10 +342,17 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 	private static final Set<String> SELECT_PRIVS = Set.of("ALL", "ALL PRIVILEGES", "SELECT");
 	private static final Set<String> INSERT_PRIVS = Set.of("ALL", "ALL PRIVILEGES", "INSERT");
 
-	private static List<String> collectEffectiveGrants(Connection connection) throws SQLException {
-		List<String> grants = new java.util.ArrayList<>();
+	/**
+	 * @return the {@code SHOW GRANTS} lines of the user, then those of each enabled
+	 *         role, one list each: a partial {@code REVOKE} of the user does not
+	 *         take away what a role grants
+	 */
+	private static List<List<String>> collectEffectiveGrants(Connection connection) throws SQLException {
+		List<List<String>> grants = new java.util.ArrayList<>();
 		try (Statement st = connection.createStatement()) {
-			readGrants(st, "SHOW GRANTS", grants);
+			List<String> own = new java.util.ArrayList<>();
+			readGrants(st, "SHOW GRANTS", own);
+			grants.add(own);
 			List<String> roles = new java.util.ArrayList<>();
 			try (ResultSet rs = st.executeQuery("SELECT arrayJoin(enabledRoles())")) {
 				while (rs.next()) {
@@ -357,7 +364,9 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 			}
 			for (String role : roles) {
 				String quotedRole = "`" + role.replace("`", "``") + "`";
-				readGrants(st, "SHOW GRANTS FOR " + quotedRole, grants);
+				List<String> ofRole = new java.util.ArrayList<>();
+				readGrants(st, "SHOW GRANTS FOR " + quotedRole, ofRole);
+				grants.add(ofRole);
 			}
 		}
 		return grants;
@@ -374,18 +383,95 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	private static boolean grantsHavePrivilege(List<String> grants, String targetDb, String targetTable,
+	private static boolean grantsHavePrivilege(List<List<String>> sources, String targetDb, String targetTable,
 			Set<String> allowedPrivs) {
-		for (String grant : grants) {
-			if (grantMatchesPrivilege(grant, targetDb, targetTable, allowedPrivs)) {
+		for (List<String> lines : sources) {
+			if (sourceHasPrivilege(lines, targetDb, targetTable, allowedPrivs)) {
 				return true;
 			}
 		}
 		return false;
 	}
 
+	/**
+	 * Whether the {@code SHOW GRANTS} lines of one user or role give the privilege
+	 * on the table: a {@code GRANT} matches, and no partial {@code REVOKE} of the
+	 * privilege, or of a privilege that contains it, covers the table.
+	 */
+	static boolean sourceHasPrivilege(List<String> lines, String targetDb, String targetTable,
+			Set<String> allowedPrivs) {
+		boolean granted = false;
+		for (String line : lines) {
+			if (grantMatchesPrivilege(line, targetDb, targetTable, allowedPrivs)) {
+				granted = true;
+				break;
+			}
+		}
+		if (!granted) {
+			return false;
+		}
+		for (String line : lines) {
+			if (revokeMatchesPrivilege(line, targetDb, targetTable, allowedPrivs)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	private static final java.util.regex.Pattern GRANT_PATTERN = java.util.regex.Pattern
 			.compile("^GRANT\\s+(.+?)\\s+ON\\s+(\\S+)\\s+TO\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+	private static final java.util.regex.Pattern REVOKE_PATTERN = java.util.regex.Pattern
+			.compile("^REVOKE\\s+(.+?)\\s+ON\\s+(\\S+)\\s+FROM\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+	/**
+	 * Whether a partial {@code REVOKE} line takes the privilege away on the table.
+	 * A revoke of some columns only ({@code SELECT(c)}) is taken as a revoke of the
+	 * privilege, since the table-level privilege is then not whole. A revoke of the
+	 * grant option only keeps the privilege.
+	 */
+	static boolean revokeMatchesPrivilege(String revokeSql, String targetDb, String targetTable,
+			Set<String> allowedPrivs) {
+		if (revokeSql == null || revokeSql.isBlank()) {
+			return false;
+		}
+		String trimmed = revokeSql.trim();
+		if (trimmed.toUpperCase(java.util.Locale.ROOT).startsWith("REVOKE GRANT OPTION FOR ")) {
+			return false;
+		}
+		java.util.regex.Matcher m = REVOKE_PATTERN.matcher(trimmed);
+		if (!m.find() || !targetMatches(m.group(2), targetDb, targetTable)) {
+			return false;
+		}
+		for (String priv : privileges(m.group(1))) {
+			int column = priv.indexOf('(');
+			String name = (column < 0 ? priv : priv.substring(0, column)).trim();
+			if (allowedPrivs.contains(name)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Splits a privilege list at the commas outside parentheses, normalized. */
+	private static List<String> privileges(String privList) {
+		List<String> result = new java.util.ArrayList<>();
+		int depth = 0;
+		int start = 0;
+		for (int i = 0; i <= privList.length(); i++) {
+			char c = i < privList.length() ? privList.charAt(i) : ',';
+			if (c == '(') {
+				depth++;
+			} else if (c == ')') {
+				depth--;
+			} else if (c == ',' && depth == 0) {
+				result.add(
+						privList.substring(start, i).trim().replaceAll("\\s+", " ").toUpperCase(java.util.Locale.ROOT));
+				start = i + 1;
+			}
+		}
+		return result;
+	}
 
 	/**
 	 * Parses a single ClickHouse {@code SHOW GRANTS} line and checks whether it
@@ -419,21 +505,9 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 		if (!targetMatches(target, targetDb, targetTable)) {
 			return false;
 		}
-		int depth = 0;
-		int start = 0;
-		for (int i = 0; i <= privList.length(); i++) {
-			char c = i < privList.length() ? privList.charAt(i) : ',';
-			if (c == '(') {
-				depth++;
-			} else if (c == ')') {
-				depth--;
-			} else if (c == ',' && depth == 0) {
-				String priv = privList.substring(start, i).trim().replaceAll("\\s+", " ")
-						.toUpperCase(java.util.Locale.ROOT);
-				if (allowedPrivs.contains(priv)) {
-					return true;
-				}
-				start = i + 1;
+		for (String priv : privileges(privList)) {
+			if (allowedPrivs.contains(priv)) {
+				return true;
 			}
 		}
 		return false;

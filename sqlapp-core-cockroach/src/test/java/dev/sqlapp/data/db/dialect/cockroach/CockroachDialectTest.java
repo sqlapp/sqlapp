@@ -339,6 +339,21 @@ class CockroachDialectTest {
 	}
 
 	@Test
+	void mergeUpdatesOnlyUpdateableColumns() {
+		var table = new Table("items");
+		table.getColumns().add("id", c -> c.setDataType(DataType.BIGINT));
+		table.getColumns().add("name", c -> c.setDataType(DataType.VARCHAR).setLength(10));
+		table.getColumns().add("note", c -> c.setDataType(DataType.VARCHAR).setLength(10));
+		table.getConstraints().addPrimaryKeyConstraint("pk", table.getColumns().get("id"));
+		var registry = new CockroachDB().createSqlFactoryRegistry();
+		registry.getTableOptions().setUpdateableColumn(c -> c.getName().equals("name"));
+		var sql = registry.createSql(table, SqlType.MERGE).get(0).getSqlText();
+		var update = sql.substring(sql.indexOf("DO UPDATE"));
+		assertTrue(update.contains("name = "), sql);
+		assertFalse(update.contains("note"), sql);
+	}
+
+	@Test
 	void propagatesRetryWithoutReplayingRowsAndClosesIterator() throws Exception {
 		var table = new Table("items");
 		table.getColumns().add("id", c -> c.setDataType(DataType.BIGINT));

@@ -263,6 +263,26 @@ class OraclePartitionMaintenanceUnitTest {
 	}
 
 	@Test
+	void runLockReportsALockThatIsNotReleased() throws SQLException {
+		OraclePartitionApplySupport support = new OraclePartitionApplySupport();
+		dev.sqlapp.data.db.partition.ParentTableIdentity parent = new dev.sqlapp.data.db.partition.ParentTableIdentity(
+				80L, "APP", "EVENTS_RELEASE");
+		// 3: parameter error of DBMS_LOCK.RELEASE; the lock would stay with the session
+		java.sql.Connection failing = oracleLockConnection(new boolean[] { false }, true, 0, 3, null);
+		assertTrue(support.tryLockSession(failing, parent));
+		// false: the applier discards the connection
+		assertFalse(support.unlockSession(failing, parent));
+		// 4: the session does not own it, so it is not held
+		java.sql.Connection notOwned = oracleLockConnection(new boolean[] { false }, true, 0, 4, null);
+		assertTrue(support.tryLock(notOwned, parent));
+		support.transactionEnded(notOwned);
+		java.sql.Connection held = oracleLockConnection(new boolean[] { false }, true, 0, 5, null);
+		assertTrue(support.tryLock(held, parent));
+		SQLException thrown = assertThrows(SQLException.class, () -> support.runEnded(held));
+		assertTrue(thrown.getMessage().contains("could not be released"), thrown.getMessage());
+	}
+
+	@Test
 	void runLockDoesNotFallBackWhenDbmsLockFails() {
 		OraclePartitionApplySupport support = new OraclePartitionApplySupport();
 		dev.sqlapp.data.db.partition.ParentTableIdentity parent = new dev.sqlapp.data.db.partition.ParentTableIdentity(
@@ -462,6 +482,14 @@ class OraclePartitionMaintenanceUnitTest {
 	 */
 	private static java.sql.Connection oracleLockConnection(boolean[] closed, boolean dbmsLockVisible,
 			int requestResult, SQLException callError) {
+		return oracleLockConnection(closed, dbmsLockVisible, requestResult, 0, callError);
+	}
+
+	/**
+	 * As above, with {@code releaseResult} what {@code DBMS_LOCK.RELEASE} returns.
+	 */
+	private static java.sql.Connection oracleLockConnection(boolean[] closed, boolean dbmsLockVisible,
+			int requestResult, int releaseResult, SQLException callError) {
 		ClassLoader loader = OraclePartitionMaintenanceUnitTest.class.getClassLoader();
 		return (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(loader,
 				new Class<?>[] { java.sql.Connection.class }, (p, m, a) -> switch (m.getName()) {
@@ -475,7 +503,7 @@ class OraclePartitionMaintenanceUnitTest {
 							case "setString", "setInt", "registerOutParameter", "close" -> null;
 							case "execute" -> true;
 							case "getString" -> "HANDLE-1";
-							case "getInt" -> requestResult;
+							case "getInt" -> ((String) a[0]).contains("RELEASE(") ? releaseResult : requestResult;
 							default -> throw new UnsupportedOperationException(sm.getName());
 							});
 				}

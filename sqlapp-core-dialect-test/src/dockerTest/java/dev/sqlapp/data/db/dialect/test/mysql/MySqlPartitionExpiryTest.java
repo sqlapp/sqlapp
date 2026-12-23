@@ -428,4 +428,84 @@ class MySqlPartitionExpiryTest {
 			assertNull(schemaOf(connection, oldest));
 		}
 	}
+
+	/**
+	 * A table by month from 6 months ago to next month keyed by {@code key}, one
+	 * row a month; {@code created} is {@code NOT NULL} when {@code notNull}.
+	 */
+	private static String createTable(Connection connection, String key, boolean notNull) throws SQLException {
+		String table = "events" + (++tables);
+		boolean columns = !key.contains("(");
+		LocalDate from = thisMonth().minusMonths(6);
+		List<String> partitions = new ArrayList<>();
+		for (int i = 0; i < 8; i++) {
+			LocalDate month = from.plusMonths(i);
+			String bound = columns ? "'" + month.plusMonths(1) + "'" : "TO_DAYS('" + month.plusMonths(1) + "')";
+			partitions.add("PARTITION " + partition(table, month) + " VALUES LESS THAN (" + bound + ")");
+		}
+		try (Statement sql = connection.createStatement()) {
+			sql.execute("CREATE TABLE test." + table + " (id bigint NOT NULL AUTO_INCREMENT, created date"
+					+ (notNull ? " NOT NULL" : "") + ", note varchar(10), KEY (id)) PARTITION BY RANGE"
+					+ (columns ? " COLUMNS(" + key + ")" : " (" + key + ")") + " (" + String.join(", ", partitions)
+					+ ")");
+			for (int i = 0; i < 8; i++) {
+				sql.execute("INSERT INTO test." + table + " (created, note) VALUES ('" + from.plusMonths(i).plusDays(4)
+						+ "', 'n')");
+			}
+		}
+		return table;
+	}
+
+	/** MySQL keeps a NULL key in the lowest partition; the row is not expired. */
+	@Test
+	void aNullKeyInTheLowestPartitionStopsTheDetach() throws Exception {
+		MysqlDataSource dataSource = root(main);
+		try (Connection connection = dataSource.getConnection(); Statement sql = connection.createStatement()) {
+			String table = createTable(connection, "created", false);
+			String oldest = partition(table, thisMonth().minusMonths(6));
+			// MySQL gives the column of RANGE COLUMNS quoted
+			assertEquals("`created`", query(connection, "SELECT PARTITION_EXPRESSION FROM information_schema.PARTITIONS"
+					+ " WHERE TABLE_SCHEMA = 'test' AND TABLE_NAME = '" + table + "' LIMIT 1"));
+			sql.execute("INSERT INTO test." + table + " (created, note) VALUES (NULL, 'null')");
+			assertEquals("2", query(connection, "SELECT COUNT(*) FROM test." + table + " PARTITION (" + oldest + ")"));
+			File policy = policy(table, "");
+			PartitionParentApplyResult stopped = runFailing(dataSource, policy, ALL);
+			assertEquals(Status.FAILED, stopped.expiry().status(), stopped.expiry().message());
+			assertTrue(stopped.expiry().message().contains("partition key is NULL"), stopped.expiry().message());
+			// nothing was exchanged, and no table was left
+			assertTrue(partitions(connection, table).contains(oldest));
+			assertEquals("2", query(connection, "SELECT COUNT(*) FROM test." + table + " PARTITION (" + oldest + ")"));
+			assertNull(schemaOf(connection, oldest));
+			assertEquals("0", userLocks(connection));
+			// with a key value the row moves to its partition, and the detach goes on
+			sql.execute("UPDATE test." + table + " SET created = '" + thisMonth() + "' WHERE created IS NULL");
+			PartitionParentApplyResult applied = run(dataSource, policy, ALL);
+			assertEquals(Status.APPLIED, applied.expiry().status(), applied.expiry().message());
+			assertFalse(partitions(connection, table).contains(oldest));
+			assertEquals("1", query(connection, "SELECT COUNT(*) FROM test." + oldest));
+		}
+	}
+
+	/** {@code TO_DAYS} of a zero date is NULL, also in a NOT NULL column. */
+	@Test
+	void aZeroDateUnderADateFunctionKeyStopsTheDetach() throws Exception {
+		MysqlDataSource dataSource = root(main);
+		try (Connection connection = dataSource.getConnection(); Statement sql = connection.createStatement()) {
+			String table = createTable(connection, "TO_DAYS(created)", true);
+			String oldest = partition(table, thisMonth().minusMonths(6));
+			sql.execute("SET SESSION sql_mode = ''");
+			sql.execute("INSERT INTO test." + table + " (created, note) VALUES ('0000-00-00', 'zero')");
+			assertEquals("2", query(connection, "SELECT COUNT(*) FROM test." + table + " PARTITION (" + oldest + ")"));
+			File policy = policy(table, "");
+			PartitionParentApplyResult stopped = runFailing(dataSource, policy, ALL);
+			assertEquals(Status.FAILED, stopped.expiry().status(), stopped.expiry().message());
+			assertTrue(stopped.expiry().message().contains("zero or invalid date"), stopped.expiry().message());
+			assertTrue(partitions(connection, table).contains(oldest));
+			assertEquals("2", query(connection, "SELECT COUNT(*) FROM test." + table + " PARTITION (" + oldest + ")"));
+			sql.execute("DELETE FROM test." + table + " WHERE note = 'zero'");
+			PartitionParentApplyResult applied = run(dataSource, policy, ALL);
+			assertEquals(Status.APPLIED, applied.expiry().status(), applied.expiry().message());
+			assertFalse(partitions(connection, table).contains(oldest));
+		}
+	}
 }

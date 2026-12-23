@@ -638,7 +638,11 @@ Other keys, several key columns and subpartitions are `UNSUPPORTED_KEY`.
   before the detach and again under `LOCK TABLES`: while it holds such a row it
   is not detached, and the expiry fails with a message that names the
   partition. Declare the key column `NOT NULL`, or give those rows a key value.
-  Other partitions are not read.
+  A date function key (`TO_DAYS`, `TO_SECONDS`, `YEAR`,
+  `EXTRACT(YEAR_MONTH ...)`) is also `NULL` for a zero or invalid date, which a
+  `NOT NULL` column can hold under a lenient `sql_mode`, so for it the apply
+  always reads the lowest partition, without an index. Other partitions are
+  not read.
 - The statements of a detach commit one by one. A detach that stops part way
   leaves a table with the name of the partition while the partition exists; it
   is reported as pending (`DETACH_PENDING`), and nothing else is detached until
@@ -1099,6 +1103,9 @@ applyPartitionMaintenance {
   `ALTER DELETE`, `ALTER TABLE`, `ALTER`, or `ALL` on the target table. For
   `MOVE`, the user must hold table-level `SELECT` and `ALTER DELETE` (or `ALL`)
   on the source table and table-level `INSERT` (or `ALL`) on the target table.
+  A partial `REVOKE` that `SHOW GRANTS` lists for the user or a role takes the
+  privilege away on the tables it covers, also when only some columns are
+  revoked; a revoke of the grant option alone does not.
 
 ## Vertica
 

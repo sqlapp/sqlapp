@@ -153,6 +153,32 @@ class ClickHousePartitionMaintenanceTest {
 	}
 
 	@Test
+	void partialRevokeTakesAwayTheGrantOfTheSameUserOrRole() {
+		java.util.Set<String> drop = java.util.Set.of("ALTER DELETE", "ALTER TABLE", "ALTER", "ALL");
+		// ClickHouse shows a partial revoke as a REVOKE line after the GRANT
+		assertFalse(ClickHousePartitionApplySupport.sourceHasPrivilege(
+				List.of("GRANT ALL ON *.* TO u", "REVOKE ALTER DELETE ON analytics.events FROM u"), "analytics",
+				"events", drop));
+		assertFalse(ClickHousePartitionApplySupport.sourceHasPrivilege(
+				List.of("GRANT ALTER DELETE ON analytics.* TO u", "REVOKE ALTER DELETE ON analytics.events FROM u"),
+				"analytics", "events", drop));
+		// a revoke on another table, or of the grant option only, keeps the privilege
+		assertTrue(ClickHousePartitionApplySupport.sourceHasPrivilege(
+				List.of("GRANT ALL ON *.* TO u", "REVOKE ALTER DELETE ON analytics.other FROM u"), "analytics",
+				"events", drop));
+		assertTrue(ClickHousePartitionApplySupport.sourceHasPrivilege(
+				List.of("GRANT ALL ON *.* TO u WITH GRANT OPTION",
+						"REVOKE GRANT OPTION FOR ALTER DELETE ON analytics.events FROM u"),
+				"analytics", "events", drop));
+		// a revoke of some columns leaves no whole table privilege
+		assertFalse(ClickHousePartitionApplySupport.sourceHasPrivilege(
+				List.of("GRANT SELECT ON analytics.events TO u", "REVOKE SELECT(secret) ON analytics.events FROM u"),
+				"analytics", "events", java.util.Set.of("SELECT", "ALL")));
+		assertTrue(ClickHousePartitionApplySupport.revokeMatchesPrivilege("REVOKE SELECT, ALTER DELETE ON *.* FROM u",
+				"analytics", "events", drop));
+	}
+
+	@Test
 	void checksMoveTargetCompatibilityStrictly() {
 		Table src = moveTable("events", "ReplacingMergeTree",
 				"ReplacingMergeTree(ver) PARTITION BY toYYYYMM(ts) ORDER BY id",
