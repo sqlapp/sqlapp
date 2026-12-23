@@ -31,7 +31,7 @@ Windows PowerShell では、`./gradlew` を `.\gradlew.bat` に置き換えま�
 共有 Java 規約は、Java と Groovy を UTF-8 としてコンパイルし、ソースと Javadoc 成果物を作成し、JUnit プラットフォーム テストを実行し、その規約を使用したビルドを JaCoCo レポートに依存させます。通常のビルドでは、オプションの Docker データベース スイートは実行されません。
 
 Java 25、Java コンパイル、Javadoc、JUnit、Eclipse の既定設定は、`build-logic` の
-`com.sqlapp.java-base-conventions` を通じてルートと各モジュールで共有します。
+`dev.sqlapp.java-base-conventions` を通じてルートと各モジュールで共有します。
 モジュール用の規約が Groovy、Lombok、配布設定を追加します。
 通常のテスト出力には失敗とスキップを表示します。成功したテストと標準出力・標準エラーを
 確認するには `--info` を追加してください。`sqlapp-command:test` の最大ヒープは
@@ -67,12 +67,12 @@ python -m unittest discover -s docs/development -p test_publication_poms.py
 ./gradlew :sqlapp-gradle-plugin:publishAllPublicationsToNmcpRepository --dry-run
 ```
 
-プラグインは、`pluginMaven` と `sqlappPluginPluginMarkerMaven` のみを公開し、両方のタスクに署名する必要があります。ライブラリは `mavenJava` を保持します。共有規約は、中央の POM メタデータと署名をすべてのパブリケーションに適用します。 `com.sqlapp.maven-deploy` の前に `java-gradle-plugin` を適用すると、規則により重複したライブラリ パブリケーションが作成されずにプラグイン パブリケーションが選択されます。 Python チェックは生成されたファイルを読み取るため、常に最初に POM を再生成してください。
+プラグインは、`pluginMaven` と `sqlappPluginPluginMarkerMaven` のみを公開し、両方のタスクに署名する必要があります。ライブラリは `mavenJava` を保持します。共有規約は、中央の POM メタデータと署名をすべてのパブリケーションに適用します。 `dev.sqlapp.maven-deploy` の前に `java-gradle-plugin` を適用すると、規則により重複したライブラリ パブリケーションが作成されずにプラグイン パブリケーションが選択されます。 Python チェックは生成されたファイルを読み取るため、常に最初に POM を再生成してください。
 
 1 つのテスト クラスを実行します。
 
 ```shell
-./gradlew :sqlapp-core:test --tests com.sqlapp.data.schemas.TableTest
+./gradlew :sqlapp-core:test --tests dev.sqlapp.data.schemas.TableTest
 ```
 
 1 つのモジュールのテストを実行します。
@@ -116,7 +116,7 @@ Docker テストは、データベース コンテナーを開始し、スキー
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest \
-  --tests "com.sqlapp.data.db.dialect.test.postgres.*"
+  --tests "dev.sqlapp.data.db.dialect.test.postgres.*"
 ```
 
 パッケージの例には、`db2`、`firebird`、`informix`、`mariadb`、`mysql`、`oracle`、`postgres`、`saphana`、`spanner`、`sqlite`、`sqlserver`、`sybase`、`virtica`などがあります。正確な画像と報道内容は [互換性マトリックス](../compatibility.md) に記録されます。
@@ -126,7 +126,7 @@ Docker テストは、データベース コンテナーを開始し、スキー
 ```shell
 ./gradlew -PtestcontainersReuse=true \
   :sqlapp-core-dialect-test:dockerTest \
-  --tests "com.sqlapp.data.db.dialect.test.postgres.*"
+  --tests "dev.sqlapp.data.db.dialect.test.postgres.*"
 ```
 
 Oracle 26ai は、`23.26.x` として報告される製品バージョン境界を使用します。このスイートは、明示的なイメージと予期されるDialectをサポートしています。
@@ -136,7 +136,7 @@ Oracle 26ai は、`23.26.x` として報告される製品バージョン境界�
   -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart \
   -PoracleExpectedDialect=26ai \
   :sqlapp-core-dialect-test:dockerTest \
-  --tests "com.sqlapp.data.db.dialect.test.oracle.*"
+  --tests "dev.sqlapp.data.db.dialect.test.oracle.*"
 ```
 
 一部のスイートには、大きなイメージ、追加のメモリ、またはライセンス/サービス環境が必要です。利用できない環境は、テストが実行されていないことを意味し、合格ではありません。

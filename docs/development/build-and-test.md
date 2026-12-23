@@ -36,7 +36,7 @@ convention depend on their JaCoCo report. The normal build does not run the
 optional Docker database suites.
 
 Java 25, Java compilation, Javadoc, JUnit and Eclipse defaults are shared by the
-root and modules through `com.sqlapp.java-base-conventions` in `build-logic`.
+root and modules through `dev.sqlapp.java-base-conventions` in `build-logic`.
 Module-specific conventions add Groovy, Lombok and distribution settings.
 Normal test output lists failures and skipped tests. Add `--info` to include
 successful tests and standard output/error. The `sqlapp-command:test` worker
@@ -78,14 +78,14 @@ python -m unittest discover -s docs/development -p test_publication_poms.py
 The plugin must publish only `pluginMaven` and `sqlappPluginPluginMarkerMaven`,
 with signing tasks for both. Libraries retain `mavenJava`. The shared convention
 applies Central POM metadata and signing to every publication. Apply
-`java-gradle-plugin` before `com.sqlapp.maven-deploy` so the convention selects
+`java-gradle-plugin` before `dev.sqlapp.maven-deploy` so the convention selects
 the plugin publication instead of creating a duplicate library publication.
 The Python checks read generated files, so always regenerate POMs first.
 
 Run one test class:
 
 ```shell
-./gradlew :sqlapp-core:test --tests com.sqlapp.data.schemas.TableTest
+./gradlew :sqlapp-core:test --tests dev.sqlapp.data.schemas.TableTest
 ```
 
 Run one module's tests:
@@ -136,7 +136,7 @@ Run one database package at a time:
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest \
-  --tests "com.sqlapp.data.db.dialect.test.postgres.*"
+  --tests "dev.sqlapp.data.db.dialect.test.postgres.*"
 ```
 
 Example packages include `db2`, `firebird`, `informix`, `mariadb`, `mysql`,
@@ -150,7 +150,7 @@ work when retaining containers is intentional:
 ```shell
 ./gradlew -PtestcontainersReuse=true \
   :sqlapp-core-dialect-test:dockerTest \
-  --tests "com.sqlapp.data.db.dialect.test.postgres.*"
+  --tests "dev.sqlapp.data.db.dialect.test.postgres.*"
 ```
 
 Oracle 26ai uses a product-version boundary reported as `23.26.x`. The suite
@@ -161,7 +161,7 @@ supports an explicit image and expected dialect:
   -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart \
   -PoracleExpectedDialect=26ai \
   :sqlapp-core-dialect-test:dockerTest \
-  --tests "com.sqlapp.data.db.dialect.test.oracle.*"
+  --tests "dev.sqlapp.data.db.dialect.test.oracle.*"
 ```
 
 Some suites require large images, additional memory, or licensed/service

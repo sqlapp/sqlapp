@@ -1468,7 +1468,7 @@ SQLに直接書いたリテラルは入ります。
 ### SQLログ {#sql-log}
 
 クライアントは、クエリ、件数取得、更新、呼び出し、`find`、オブジェクトの書き込みのSQLを、実行前に
-`DEBUG` で出力します。Log4j 2 APIを使い、ロガーは `com.sqlapp.jdbc.client.SqlappJdbcClient` です。
+`DEBUG` で出力します。Log4j 2 APIを使い、ロガーは `dev.sqlapp.jdbc.client.SqlappJdbcClient` です。
 バッチのSQLは1回だけ出力します。ツリーの書き込み、ツリーセッション、Bulk入力、ファイルの取り込みは出力しません。
 
 バインド値は、パスワードや個人情報の場合があるため出力しません。開発中などに値も出力するには、

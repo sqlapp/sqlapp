@@ -17,7 +17,7 @@ This creates/removes disposable 10.5/11.4/11.8 MariaDB containers, including an
 See the [MariaDB guide](../sqlapp-core-mariadb/README.md).
 
 ```shell
-./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.mysql.*TransformIntegrationTest'
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.mysql.*TransformIntegrationTest'
 ```
 
 Starts disposable `mysql:8.0` and `mysql:8.4` containers; the latter is also run
@@ -42,7 +42,7 @@ Aurora service behavior. See the [Aurora MySQL guide](../sqlapp-core-aurora-mysq
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*AuroraPostgres*TransformIntegrationTest'
-./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.postgres.Postgres17TransformIntegrationTest'
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.postgres.Postgres17TransformIntegrationTest'
 ```
 
 Uses disposable PostgreSQL 14.22/15.17/16.13/17.9 containers and a test-only JDBC
@@ -91,7 +91,7 @@ The containers are stopped after each class, including on failure; tests also
 check that their random test databases were dropped. No external JDBC URL,
 credentials or host volume is accepted. No connection environment variables or
 manual container startup are needed. ClickHouse-only tests can also be selected
-from `dockerTest` with `--tests 'com.sqlapp.data.db.dialect.test.clickhouse.*'`;
+from `dockerTest` with `--tests 'dev.sqlapp.data.db.dialect.test.clickhouse.*'`;
 that path defaults to the 25.8 baseline. Unit tests remain in sqlapp-core-clickhouse.
 Pipeline cases use embedded HSQLDB sources/targets to verify initial LOAD,
 declared text/decimal publication, per-model failure evidence, failed data tests,
@@ -146,14 +146,14 @@ Run only the SQL Server JDBC tree session test:
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest \
-  --tests com.sqlapp.data.db.dialect.test.sqlserver.SqlServerJdbcTreeDataSessionTest
+  --tests dev.sqlapp.data.db.dialect.test.sqlserver.SqlServerJdbcTreeDataSessionTest
 ```
 
 Run only the PostgreSQL JDBC tree session test:
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest \
-  --tests com.sqlapp.data.db.dialect.test.postgres.PostgresJdbcTreeDataSessionTest
+  --tests dev.sqlapp.data.db.dialect.test.postgres.PostgresJdbcTreeDataSessionTest
 ```
 
 Run only the PostgreSQL partition round trip (read, XML, `CREATE ... PARTITION OF`
@@ -164,28 +164,28 @@ warnings) on PostgreSQL 10.23, 11.22 and 18.4 (Debian bullseye images for 10 and
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest \
-  --tests com.sqlapp.data.db.dialect.test.postgres.PostgresPartitionOfRoundTripTest
+  --tests dev.sqlapp.data.db.dialect.test.postgres.PostgresPartitionOfRoundTripTest
 ```
 
 Run only the Oracle JDBC tree session test:
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest \
-  --tests com.sqlapp.data.db.dialect.test.oracle.OracleJdbcTreeDataSessionTest
+  --tests dev.sqlapp.data.db.dialect.test.oracle.OracleJdbcTreeDataSessionTest
 ```
 
 Run only the MySQL JDBC tree session test:
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest \
-  --tests com.sqlapp.data.db.dialect.test.mysql.MySqlJdbcTreeDataSessionTest
+  --tests dev.sqlapp.data.db.dialect.test.mysql.MySqlJdbcTreeDataSessionTest
 ```
 
 Run only the MariaDB JDBC tree session test:
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest \
-  --tests com.sqlapp.data.db.dialect.test.mariadb.MariadbJdbcTreeDataSessionTest
+  --tests dev.sqlapp.data.db.dialect.test.mariadb.MariadbJdbcTreeDataSessionTest
 ```
 
 Docker must be available to the Gradle process. The first execution downloads
@@ -245,7 +245,7 @@ Run the Oracle metadata and recreation acceptance cases with:
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest \
-  --tests 'com.sqlapp.data.db.dialect.test.oracle.OracleMetadataReaderTest'
+  --tests 'dev.sqlapp.data.db.dialect.test.oracle.OracleMetadataReaderTest'
 ```
 
 The suite reads representative schema objects, checks constant partition query
@@ -264,7 +264,7 @@ Run the same metadata cases against the Oracle 26ai compatibility baseline:
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest \
-  --tests 'com.sqlapp.data.db.dialect.test.oracle.OracleMetadataReaderTest' \
+  --tests 'dev.sqlapp.data.db.dialect.test.oracle.OracleMetadataReaderTest' \
   -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart \
   -PoracleExpectedDialect=26ai
 ```
@@ -276,7 +276,7 @@ Partition maintenance has a separate acceptance test:
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest \
-  --tests 'com.sqlapp.data.db.dialect.test.oracle.OraclePartitionMaintenanceTest'
+  --tests 'dev.sqlapp.data.db.dialect.test.oracle.OraclePartitionMaintenanceTest'
 ```
 
 It reads heap and index-organized RANGE tables from the real catalog, generates
@@ -294,7 +294,7 @@ MOVE has separate acceptance cases:
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest \
-  --tests 'com.sqlapp.data.db.dialect.test.oracle.OracleTableMoveTest'
+  --tests 'dev.sqlapp.data.db.dialect.test.oracle.OracleTableMoveTest'
 ```
 
 These cases create a disposable 128 MB tablespace in the container's database
@@ -309,7 +309,7 @@ Composite partition acceptance cases run separately:
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest \
-  --tests 'com.sqlapp.data.db.dialect.test.oracle.OracleCompositePartitionTest'
+  --tests 'dev.sqlapp.data.db.dialect.test.oracle.OracleCompositePartitionTest'
 ```
 
 They exercise RANGE-HASH parent ADD/DROP, RANGE-LIST child ADD/DROP and HASH
@@ -341,7 +341,7 @@ Composite SPLIT/MERGE and MOVE have a separate acceptance suite:
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest \
-  --tests 'com.sqlapp.data.db.dialect.test.oracle.OracleCompositeAlterTest'
+  --tests 'dev.sqlapp.data.db.dialect.test.oracle.OracleCompositeAlterTest'
 ```
 
 It covers RANGE and LIST child SPLIT/MERGE, RANGE/LIST/HASH child MOVE,
@@ -639,7 +639,7 @@ Additional regression task selections used with the repository Gradle wrapper:
 ```shell
 ./gradlew :sqlapp-core:test --tests '*MigrationModel*Test' :sqlapp-command:test --tests '*migration.model.*Test' --tests '*RunMigrationPipeline*Test' :sqlapp-gradle-plugin:test --tests '*MigrationModelReplacementTaskTest'
 ./gradlew :sqlapp-core-postgres:test :sqlapp-core-yugabyte:test :sqlapp-core-cockroach:test :sqlapp-core-h2:test --tests '*MigrationModel*Test' :sqlapp-core-mysql:test --tests '*MySqlMigrationModelExecutorTest'
-./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*YugabyteTransformIntegrationTest' --tests '*Cockroach*TransformIntegrationTest' --tests 'com.sqlapp.data.db.dialect.test.postgres.Postgres17TransformIntegrationTest' --tests '*AuroraPostgres17TransformIntegrationTest' --tests '*AlloyDB17TransformIntegrationTest'
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*YugabyteTransformIntegrationTest' --tests '*Cockroach*TransformIntegrationTest' --tests 'dev.sqlapp.data.db.dialect.test.postgres.Postgres17TransformIntegrationTest' --tests '*AuroraPostgres17TransformIntegrationTest' --tests '*AlloyDB17TransformIntegrationTest'
 ```
 
 Execution used task-local build directories and a task-local Gradle project cache

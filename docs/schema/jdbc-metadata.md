@@ -2,7 +2,7 @@
 
 [Schema documentation](README.md)
 
-The readers in `com.sqlapp.data.db.dialect.jdbc.metadata` provide shared JDBC
+The readers in `dev.sqlapp.data.db.dialect.jdbc.metadata` provide shared JDBC
 fallbacks. Prefer the catalog and schema readers supplied by your dialect:
 vendor readers can obtain definitions and metadata that JDBC does not expose.
 These corrections apply to any database version using the shared fallback;

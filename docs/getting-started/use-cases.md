@@ -145,7 +145,7 @@ embedded databases and writes real execution and verification reports.
 The common Java entry point performs UPSERT followed by verification:
 
 ```java
-import com.sqlapp.data.db.command.migration.bulk.BulkMigration;
+import dev.sqlapp.data.db.command.migration.bulk.BulkMigration;
 
 // Supply configured data sources and the Schema model for your migration.
 BulkMigration migration = BulkMigration.of(sourceDataSource, targetDataSource, schema);
@@ -191,7 +191,7 @@ and groups marked writes by table and operation. Generated parent keys can
 propagate to children; inserts follow parent-first order and explicitly marked
 deletes follow child-first order.
 
-The repository's [H2 order-processing example](../../sqlapp-core-h2/src/test/java/com/sqlapp/data/db/dialect/h2/examples/JdbcTreeDataSessionOrderExampleTest.java)
+The repository's [H2 order-processing example](../../sqlapp-core-h2/src/test/java/dev/sqlapp/data/db/dialect/h2/examples/JdbcTreeDataSessionOrderExampleTest.java)
 contains a complete fixture and success/rollback assertions. Its documented
 successful outcomes include:
 

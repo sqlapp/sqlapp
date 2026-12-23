@@ -38,8 +38,7 @@ for (const file of walk(root).filter(f => /\.(html|svg)$/.test(f))) {
     const pathname = decodeURIComponent(href.split(/[?#]/)[0]);
     let target;
     if (pathname.startsWith('/')) {
-      if (!pathname.startsWith('/sqlapp/')) { errors.push(`${file}: outside base ${href}`); continue; }
-      target = path.join(root, pathname.slice('/sqlapp/'.length));
+      target = path.join(root, pathname.slice(1));
     } else target = pathname ? path.resolve(path.dirname(file), pathname) : file;
     if (pathname.endsWith('/')) target = path.join(target, 'index.html');
     references++;
@@ -51,4 +50,4 @@ for (const file of walk(root).filter(f => /\.(html|svg)$/.test(f))) {
   }
 }
 if (errors.length) { console.error(errors.join('\n')); process.exitCode = 1; }
-else console.log(`PASS: ${references} local HTML/SVG asset and page references under /sqlapp/.`);
+else console.log(`PASS: ${references} local HTML/SVG asset and page references under /.`);

@@ -17,19 +17,19 @@
  * along with sqlapp-core-hsql.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.core.hsql {
+module dev.sqlapp.core.hsql {
 	requires java.xml;
 	requires java.sql;
 	requires org.hsqldb;
-	requires com.sqlapp.core;
+	requires dev.sqlapp.core;
 
-	exports com.sqlapp.data.db.dialect.hsql;
-	exports com.sqlapp.data.db.dialect.hsql.metadata;
-	exports com.sqlapp.data.db.dialect.hsql.resolver;
-	exports com.sqlapp.data.db.dialect.hsql.bulk;
-	exports com.sqlapp.data.db.dialect.hsql.sql to com.sqlapp.core;
-	provides com.sqlapp.jdbc.bulk.GeneratedKeyCounterProvider with
-		com.sqlapp.data.db.dialect.hsql.bulk.HsqlGeneratedKeyCounterProvider;
-	provides com.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with
-		com.sqlapp.data.db.dialect.hsql.bulk.HsqlSetBasedMigrationSnapshotProvider;
+	exports dev.sqlapp.data.db.dialect.hsql;
+	exports dev.sqlapp.data.db.dialect.hsql.metadata;
+	exports dev.sqlapp.data.db.dialect.hsql.resolver;
+	exports dev.sqlapp.data.db.dialect.hsql.bulk;
+	exports dev.sqlapp.data.db.dialect.hsql.sql to dev.sqlapp.core;
+	provides dev.sqlapp.jdbc.bulk.GeneratedKeyCounterProvider with
+		dev.sqlapp.data.db.dialect.hsql.bulk.HsqlGeneratedKeyCounterProvider;
+	provides dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with
+		dev.sqlapp.data.db.dialect.hsql.bulk.HsqlSetBasedMigrationSnapshotProvider;
 }

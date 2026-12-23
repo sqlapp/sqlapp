@@ -6,7 +6,7 @@ For a complete build containing these workflows, see the
 [`sqlapp-gradle-example` project](../../examples/gradle/README.md)
 and the [project map](example-project.md).
 
-The `com.sqlapp.db` plugin turns sqlapp commands into Gradle tasks. A common
+The `dev.sqlapp.db` plugin turns sqlapp commands into Gradle tasks. A common
 workflow reads database metadata once into Schema XML, then generates HTML or
 SQL from that file. The following examples use Groovy DSL and Java 25.
 
@@ -17,7 +17,7 @@ In a project with a Gradle Wrapper, create `build.gradle`:
 ```groovy
 plugins {
     id 'java'
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 repositories {
@@ -25,7 +25,7 @@ repositories {
 }
 
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -59,15 +59,15 @@ types. In a build without the Java plugin, provide an explicit configuration:
 ```groovy
 configurations { sqlappRuntime }
 dependencies {
-    sqlappRuntime 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    sqlappRuntime 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     sqlappRuntime 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
-tasks.withType(com.sqlapp.gradle.plugins.AbstractTask).configureEach {
+tasks.withType(dev.sqlapp.gradle.plugins.AbstractTask).configureEach {
     runtimeClasspath.from(configurations.sqlappRuntime)
 }
 ```
 
-Use either runtime setup. Applying `com.sqlapp.db` alone does not create a
+Use either runtime setup. Applying `dev.sqlapp.db` alone does not create a
 general-purpose JDBC dependency configuration.
 
 ## 2. Export metadata

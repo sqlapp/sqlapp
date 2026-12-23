@@ -17,15 +17,15 @@
  * along with sqlapp-command.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.data.db.command {
+module dev.sqlapp.data.db.command {
 	requires java.xml;
 	requires java.sql;
 	requires static lombok;
-	requires transitive com.sqlapp.core;
-	requires transitive com.sqlapp.elksvg;
+	requires transitive dev.sqlapp.core;
+	requires transitive dev.sqlapp.elksvg;
 	requires org.apache.logging.log4j;
-	exports com.sqlapp.data.db.command;
-	exports com.sqlapp.data.db.command.export;
-	exports com.sqlapp.data.db.command.html;
-	exports com.sqlapp.data.db.command.version;
+	exports dev.sqlapp.data.db.command;
+	exports dev.sqlapp.data.db.command.export;
+	exports dev.sqlapp.data.db.command.html;
+	exports dev.sqlapp.data.db.command.version;
 }

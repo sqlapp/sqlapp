@@ -2,7 +2,7 @@
 
 [Data processing](README.md)
 
-`com.sqlapp.util.file` provides CSV, TSV and fixed-width text readers and writers.
+`dev.sqlapp.util.file` provides CSV, TSV and fixed-width text readers and writers.
 Use try-with-resources to close parsers and writers. Calling `read()` on a
 `CsvParser`, `TsvParser` or `FixedWidthParser` starts parsing automatically;
 subsequent calls continue from the current position and return `null` at EOF.

@@ -1,7 +1,7 @@
 # Interval values: staged replacement
 
 `sqlapp-core` provides the independent immutable value
-`com.sqlapp.data.interval.IntervalValue`. The legacy `Interval*` APIs now delegate
+`dev.sqlapp.data.interval.IntervalValue`. The legacy `Interval*` APIs now delegate
 value arithmetic to this model while preserving their four stored fields.
 DataType identifiers, Schema XML metadata and file format selection are unchanged.
 No new dependency is required. PostgreSQL JDBC/COPY support for the new value is

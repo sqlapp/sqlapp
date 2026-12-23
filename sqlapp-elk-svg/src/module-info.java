@@ -17,11 +17,11 @@
  * along with sqlapp-graphviz.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.elksvg {
-	requires com.sqlapp.core;
+module dev.sqlapp.elksvg {
+	requires dev.sqlapp.core;
 	requires static lombok;
 	requires java.xml;
 
-	exports com.sqlapp.elk;
-	exports com.sqlapp.elk.layout;
+	exports dev.sqlapp.elk;
+	exports dev.sqlapp.elk.layout;
 }

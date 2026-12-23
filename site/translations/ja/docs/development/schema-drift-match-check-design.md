@@ -11,7 +11,7 @@
 DB から読み取った実際の Schema を比べ、証明できた差分、判定できなかった差分、
 検査しなかったオブジェクトをすべて報告する。
 
-[SchemaCompatibilityAnalyzer](../../sqlapp-core/src/main/java/com/sqlapp/data/schemas/migration/SchemaCompatibilityAnalyzer.java)
+[SchemaCompatibilityAnalyzer](../../sqlapp-core/src/main/java/dev/sqlapp/data/schemas/migration/SchemaCompatibilityAnalyzer.java)
 とは別の機能とする。
 
 | | 互換性検査（既存） | ドリフトの一致検査（本仕様） |
@@ -22,7 +22,7 @@ DB から読み取った実際の Schema を比べ、証明できた差分、判
 | 結果 | `COMPATIBLE` / `CONDITIONAL` / `BREAKING` | 共通診断契約 |
 
 既存の診断器、その意味、および呼び出し元
-（[MigrationSchemaDriftAssessor](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/schema/MigrationSchemaDriftAssessor.java)）
+（[MigrationSchemaDriftAssessor](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/migration/schema/MigrationSchemaDriftAssessor.java)）
 は変更しない。
 
 DDL リスク診断と同様に、結果は保証ではない。`NO_RISK_DETECTED` は、記録した規則が
@@ -112,7 +112,7 @@ equals ハンドラーの設定を記録する。表示では `RISK_DETECTED` �
 
 ## 6. API と入口 {#6-api-and-entry-points}
 
-- core: `com.sqlapp.data.schemas.diagnostics` の
+- core: `dev.sqlapp.data.schemas.diagnostics` の
   `SchemaDriftAnalyzer.analyze(expected, actual, options)`。不変の `SchemaDriftResult` を返す。
 - command: YAML 設定（`expectedSchemaFile`、`actualSchemaFile` またはデータソース、
   `reportFile`、`markdownReportFile`、`policy`）を受け取る `CheckSchemaDriftCommand`。
@@ -164,7 +164,7 @@ policy:
 
 利用者向けガイドは [スキーマドリフトの一致検査](../gradle-plugin/schema-drift.md) にある。
 
-- core: `com.sqlapp.data.schemas.diagnostics` の `SchemaDriftAnalyzer`、`SchemaDriftRules`
+- core: `dev.sqlapp.data.schemas.diagnostics` の `SchemaDriftAnalyzer`、`SchemaDriftRules`
   （DRIFT001〜DRIFT010）と結果の型。DB 条件の解決は DDL リスク診断と共有する。
 - command: `CheckSchemaDriftCommand`、YAML 設定、JSON・Markdown・コンソール出力
   （`SchemaDriftReport`）。

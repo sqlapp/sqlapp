@@ -123,7 +123,7 @@ storage・failover・Serverlessの確認は含みません。AWS実機でのTran
 
 ## Use
 
-Add `com.sqlapp:sqlapp-core-aurora-mysql` at the same version as other sqlapp artifacts.
+Add `dev.sqlapp:sqlapp-core-aurora-mysql` at the same version as other sqlapp artifacts.
 The dependency on `sqlapp-core-mysql` reuses its Schema model, metadata readers,
 SQL factories and bulk executors without a new driver requirement.
 

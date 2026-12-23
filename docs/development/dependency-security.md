@@ -97,10 +97,10 @@ The focused Parquet / JSON / YAML tests passed (18 tests):
 
 ```powershell
 .\gradlew.bat -g .gradle :sqlapp-core:test `
-  --tests com.sqlapp.data.schemas.rowiterator.ParquetTableIOTest `
-  --tests com.sqlapp.util.JsonUtilsTest `
-  --tests com.sqlapp.util.JsonConverterTest `
-  --tests com.sqlapp.util.YamlConverterTest
+  --tests dev.sqlapp.data.schemas.rowiterator.ParquetTableIOTest `
+  --tests dev.sqlapp.util.JsonUtilsTest `
+  --tests dev.sqlapp.util.JsonConverterTest `
+  --tests dev.sqlapp.util.YamlConverterTest
 ```
 
 POM and Gradle module metadata generation were exercised. The existing Javadoc
@@ -115,8 +115,8 @@ Parquet/YAML tests completed with eight tests and zero failures/errors:
 ```powershell
 .\gradlew.bat -g .gradle :sqlapp-core:test
 .\gradlew.bat -g .gradle :sqlapp-command:test `
-  --tests com.sqlapp.data.db.command.export.ParquetCommandsTest `
-  --tests com.sqlapp.data.db.command.export.YamlTest
+  --tests dev.sqlapp.data.db.command.export.ParquetCommandsTest `
+  --tests dev.sqlapp.data.db.command.export.YamlTest
 .\gradlew.bat -g .gradle :sqlapp-core:generatePomFileForMavenJavaPublication `
   :sqlapp-core:generateMetadataFileForMavenJavaPublication
 ```

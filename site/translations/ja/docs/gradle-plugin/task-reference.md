@@ -2,13 +2,13 @@
 
 [タスクガイド](README.md) · [はじめに](getting-started.md) · [カスタムタスクの例](custom-tasks-and-migrations.md)
 
-`com.sqlapp.db` プラグインは、最初のテーブルにタスクを登録します。追加のパブリック タスク タイプは、使用するビルドによって登録できます。タスク名とプロパティ名はユーザー向けの API です。
+`dev.sqlapp.db` プラグインは、最初のテーブルにタスクを登録します。追加のパブリック タスク タイプは、使用するビルドによって登録できます。タスク名とプロパティ名はユーザー向けの API です。
 
 データのエクスポートと変換は `outputFileType = 'PARQUET'` を受け入れます。 import は `.parquet` を検出します。サポートされているタイプ、制限事項、および実行可能なタスクの定義については、「[Parquet データ ファイル](../data/parquet.md)」を参照してください。 CSV 転送パッケージは別の形式のままであることが確認されました。
 
 「データベース効果」は、タスクの意図された動作を説明します。読み取り専用タスクは引き続き接続を開いてメタデータまたは SELECT ステートメントを実行する可能性があります。変更タスクは DDL または DML を発行でき、目的のターゲットで構成する必要があります。
 
-## `com.sqlapp.db` によって登録されたタスク {#tasks-registered-by-comsqlappdb}
+## `dev.sqlapp.db` によって登録されたタスク {#tasks-registered-by-comsqlappdb}
 
 各タスクはこれらのグループのいずれかに属しているため、`gradlew tasks` では目的別にリストされています。 1 つのグループを表示するには、`gradlew tasks --group "sqlapp migration"` を使用します。
 
@@ -89,7 +89,7 @@
  | `generateLegacyRdbLoader` | `GenerateLegacyRdbLoaderTask` | `contractFile`、`schemaFile`、`outputDirectory`、データベース ID/オプション | ロードプランとオプションのランナーテンプレート | データベースアクセスなし | 
  | `loadLegacyHierarchy` | `LoadLegacyHierarchyTask` | `loadPlanFile`, `schemaFile`, `dataSource` | 階層ロード計画を実行します | ターゲットを変異させます | 
 
-固定登録の信頼できる情報源は [`DbPlugin`](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/DbPlugin.java) です。
+固定登録の信頼できる情報源は [`DbPlugin`](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/DbPlugin.java) です。
 
 ## 共有タスクのプロパティ {#shared-task-properties}
 
@@ -318,7 +318,7 @@ passwordEnv: SQLSERVER_PASSWORD
 プロジェクト固有の名前でタイプを登録します。
 
 ```groovy
-import com.sqlapp.gradle.plugins.ExportDataTask
+import dev.sqlapp.gradle.plugins.ExportDataTask
 
 tasks.register('exportCustomerData', ExportDataTask) {
     // task properties

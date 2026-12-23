@@ -17,11 +17,11 @@
  * along with sqlapp-core-spanner.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.core.spanner {
+module dev.sqlapp.core.spanner {
 	requires java.xml;
 	requires java.sql;
-	requires com.sqlapp.core;
-	exports com.sqlapp.data.db.dialect.spanner;
-	exports com.sqlapp.data.db.dialect.spanner.metadata;
-	exports com.sqlapp.data.db.dialect.spanner.resolver;
+	requires dev.sqlapp.core;
+	exports dev.sqlapp.data.db.dialect.spanner;
+	exports dev.sqlapp.data.db.dialect.spanner.metadata;
+	exports dev.sqlapp.data.db.dialect.spanner.resolver;
 }

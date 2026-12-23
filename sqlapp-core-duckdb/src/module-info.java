@@ -17,21 +17,21 @@
  * along with sqlapp-core-duckdb.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-module com.sqlapp.core.duckdb {
+module dev.sqlapp.core.duckdb {
 	requires java.xml;
 	requires java.sql;
-	requires com.sqlapp.core;
+	requires dev.sqlapp.core;
 
-	exports com.sqlapp.data.db.dialect.duckdb;
-	exports com.sqlapp.data.db.dialect.duckdb.bulk;
-	exports com.sqlapp.data.db.dialect.duckdb.metadata;
-	exports com.sqlapp.data.db.dialect.duckdb.resolver;
-	exports com.sqlapp.data.db.dialect.duckdb.util;
-	exports com.sqlapp.data.db.dialect.duckdb.sql to com.sqlapp.core;
-	provides com.sqlapp.jdbc.bulk.BulkInsertProvider with
-		com.sqlapp.data.db.dialect.duckdb.bulk.DuckDbBulkInsertProvider;
-	provides com.sqlapp.jdbc.bulk.BulkUpsertProvider with
-		com.sqlapp.data.db.dialect.duckdb.bulk.DuckDbBulkUpsertProvider;
-	provides com.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with
-		com.sqlapp.data.db.dialect.duckdb.bulk.DuckDbSetBasedMigrationSnapshotProvider;
+	exports dev.sqlapp.data.db.dialect.duckdb;
+	exports dev.sqlapp.data.db.dialect.duckdb.bulk;
+	exports dev.sqlapp.data.db.dialect.duckdb.metadata;
+	exports dev.sqlapp.data.db.dialect.duckdb.resolver;
+	exports dev.sqlapp.data.db.dialect.duckdb.util;
+	exports dev.sqlapp.data.db.dialect.duckdb.sql to dev.sqlapp.core;
+	provides dev.sqlapp.jdbc.bulk.BulkInsertProvider with
+		dev.sqlapp.data.db.dialect.duckdb.bulk.DuckDbBulkInsertProvider;
+	provides dev.sqlapp.jdbc.bulk.BulkUpsertProvider with
+		dev.sqlapp.data.db.dialect.duckdb.bulk.DuckDbBulkUpsertProvider;
+	provides dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with
+		dev.sqlapp.data.db.dialect.duckdb.bulk.DuckDbSetBasedMigrationSnapshotProvider;
 }

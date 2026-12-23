@@ -17,19 +17,19 @@
  * along with sqlapp-core-sqlite.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.core.sqlite {
+module dev.sqlapp.core.sqlite {
 	requires java.xml;
 	requires java.sql;
-	requires com.sqlapp.core;
-	exports com.sqlapp.data.db.dialect.sqlite;
-	exports com.sqlapp.data.db.dialect.sqlite.bulk;
-	exports com.sqlapp.data.db.dialect.sqlite.resolver;
-	provides com.sqlapp.jdbc.bulk.BulkInsertProvider with
-			com.sqlapp.data.db.dialect.sqlite.bulk.SqliteBulkInsertProvider;
-	provides com.sqlapp.jdbc.bulk.BulkUpsertProvider with
-		com.sqlapp.data.db.dialect.sqlite.bulk.SqliteBulkUpsertProvider;
-	provides com.sqlapp.jdbc.bulk.GeneratedKeyCounterProvider with
-		com.sqlapp.data.db.dialect.sqlite.bulk.SqliteGeneratedKeyCounterProvider;
-	provides com.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with
-		com.sqlapp.data.db.dialect.sqlite.bulk.SqliteSetBasedMigrationSnapshotProvider;
+	requires dev.sqlapp.core;
+	exports dev.sqlapp.data.db.dialect.sqlite;
+	exports dev.sqlapp.data.db.dialect.sqlite.bulk;
+	exports dev.sqlapp.data.db.dialect.sqlite.resolver;
+	provides dev.sqlapp.jdbc.bulk.BulkInsertProvider with
+			dev.sqlapp.data.db.dialect.sqlite.bulk.SqliteBulkInsertProvider;
+	provides dev.sqlapp.jdbc.bulk.BulkUpsertProvider with
+		dev.sqlapp.data.db.dialect.sqlite.bulk.SqliteBulkUpsertProvider;
+	provides dev.sqlapp.jdbc.bulk.GeneratedKeyCounterProvider with
+		dev.sqlapp.data.db.dialect.sqlite.bulk.SqliteGeneratedKeyCounterProvider;
+	provides dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with
+		dev.sqlapp.data.db.dialect.sqlite.bulk.SqliteSetBasedMigrationSnapshotProvider;
 }

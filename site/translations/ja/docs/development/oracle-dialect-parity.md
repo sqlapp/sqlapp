@@ -95,7 +95,7 @@ CREATE Factoryはこの定義を使用し、無効トリガーには後続の`AL
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test
 .\gradlew.bat :sqlapp-core-oracle:test :sqlapp-core-postgres:test
-.\gradlew.bat :sqlapp-command:test --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*'
+.\gradlew.bat :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*'
 ```
 
 初回のWrapper取得はネットワーク制約で失敗し、許可された再実行で取得した。

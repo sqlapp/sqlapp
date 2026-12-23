@@ -1,12 +1,12 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
-module com.sqlapp.core.aurora.postgres {
+module dev.sqlapp.core.aurora.postgres {
 	requires java.sql;
-	requires com.sqlapp.core;
-	requires com.sqlapp.core.postgres;
-	exports com.sqlapp.data.db.dialect.aurora.postgres;
-	exports com.sqlapp.data.db.dialect.aurora.postgres.resolver;
-	provides com.sqlapp.jdbc.bulk.BulkInsertProvider with com.sqlapp.data.db.dialect.aurora.postgres.bulk.AuroraBulkInsertProvider;
-	provides com.sqlapp.jdbc.bulk.BulkUpsertProvider with com.sqlapp.data.db.dialect.aurora.postgres.bulk.AuroraBulkUpsertProvider;
-	provides com.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with com.sqlapp.data.db.dialect.aurora.postgres.bulk.AuroraSetBasedMigrationSnapshotProvider;
-	provides com.sqlapp.data.db.dialect.resolver.ProductNameDialectResolver with com.sqlapp.data.db.dialect.aurora.postgres.resolver.AuroraDialectResolver;
+	requires dev.sqlapp.core;
+	requires dev.sqlapp.core.postgres;
+	exports dev.sqlapp.data.db.dialect.aurora.postgres;
+	exports dev.sqlapp.data.db.dialect.aurora.postgres.resolver;
+	provides dev.sqlapp.jdbc.bulk.BulkInsertProvider with dev.sqlapp.data.db.dialect.aurora.postgres.bulk.AuroraBulkInsertProvider;
+	provides dev.sqlapp.jdbc.bulk.BulkUpsertProvider with dev.sqlapp.data.db.dialect.aurora.postgres.bulk.AuroraBulkUpsertProvider;
+	provides dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with dev.sqlapp.data.db.dialect.aurora.postgres.bulk.AuroraSetBasedMigrationSnapshotProvider;
+	provides dev.sqlapp.data.db.dialect.resolver.ProductNameDialectResolver with dev.sqlapp.data.db.dialect.aurora.postgres.resolver.AuroraDialectResolver;
 }

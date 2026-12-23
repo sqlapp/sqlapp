@@ -144,7 +144,7 @@ PostgreSQL 10以降で完了:
 
 - [x] 共有 PostgreSQL SQL スプリッター内の匿名 `DO` ブロックを修正します。
 
-複製、現在 [`MigrationSqlInspectionTest`](../../sqlapp-command/src/test/java/com/sqlapp/data/db/command/migration/schema/MigrationSqlInspectionTest.java) によってチェックされています:
+複製、現在 [`MigrationSqlInspectionTest`](../../sqlapp-command/src/test/java/dev/sqlapp/data/db/command/migration/schema/MigrationSqlInspectionTest.java) によってチェックされています:
 
 ```sql
 DO $$ BEGIN PERFORM 1; PERFORM 2; END $$;
@@ -153,7 +153,7 @@ SELECT 3;
 
 固定スプリッターは 2 つの SQL 部分、つまり 1 つの完全な `DO` ブロックとそれに続く `SELECT 3` を返します。これは、オフライン エディターの境界プレビューと、同じDialectスプリッターを使用するコマンド/プランニング パスに影響します。現在、プレビューではその出力が公開されています。検証や実行の承認ではありません。
 
-実装場所：[`PostgresSqlSplitter`](../../sqlapp-core-postgres/src/main/java/com/sqlapp/data/db/dialect/postgres/util/PostgresSqlSplitter.java)。共有Dialectの実装では、特殊なケースの CREATE FUNCTION ではなく、ドル引用符を含む引用符で囲まれたトークンが認識されるようになりました。バージョン境界およびその他のDialectについては、[スプリッターのレビュー](sql-splitter-review.md) を参照してください。
+実装場所：[`PostgresSqlSplitter`](../../sqlapp-core-postgres/src/main/java/dev/sqlapp/data/db/dialect/postgres/util/PostgresSqlSplitter.java)。共有Dialectの実装では、特殊なケースの CREATE FUNCTION ではなく、ドル引用符を含む引用符で囲まれたトークンが認識されるようになりました。バージョン境界およびその他のDialectについては、[スプリッターのレビュー](sql-splitter-review.md) を参照してください。
 
 回帰カバレッジ:
 

@@ -8,7 +8,7 @@ and migration. These are the same command implementations invoked by the
 Gradle plugin.
 
 Use command classes when an application or another build tool needs explicit
-Java control. For ordinary Gradle builds, the `com.sqlapp.db` tasks provide
+Java control. For ordinary Gradle builds, the `dev.sqlapp.db` tasks provide
 typed inputs, task ordering, and output declarations around these commands.
 
 ## Add the dependency
@@ -17,8 +17,8 @@ Gradle:
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-command:<sqlapp-version>'
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    implementation 'dev.sqlapp:sqlapp-command:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -27,7 +27,7 @@ Maven:
 
 ```xml
 <dependency>
-  <groupId>com.sqlapp</groupId>
+  <groupId>dev.sqlapp</groupId>
   <artifactId>sqlapp-command</artifactId>
   <version>YOUR_SQLAPP_VERSION</version>
 </dependency>
@@ -41,7 +41,7 @@ transitively. See [Maven getting started](maven.md) or
 ## Migration packages
 
 Migration commands use focused subpackages under
-`com.sqlapp.data.db.command.migration`:
+`dev.sqlapp.data.db.command.migration`:
 
 - `migration.schema` for versioned and repeatable schema migration, planning,
   validation, history, and execution reports;
@@ -64,7 +64,7 @@ by an assessment command for its simplest integrity check:
 ```java
 import java.io.File;
 
-import com.sqlapp.data.db.command.migration.assessment.VerifyDatabaseMigrationDdlPhasesCommand;
+import dev.sqlapp.data.db.command.migration.assessment.VerifyDatabaseMigrationDdlPhasesCommand;
 
 VerifyDatabaseMigrationDdlPhasesCommand command =
         new VerifyDatabaseMigrationDdlPhasesCommand();
@@ -91,7 +91,7 @@ output, and call `run()`:
 import java.io.File;
 import javax.sql.DataSource;
 
-import com.sqlapp.data.db.command.ExportSchemaXmlCommand;
+import dev.sqlapp.data.db.command.ExportSchemaXmlCommand;
 
 DataSource dataSource = createApplicationDataSource();
 
@@ -131,7 +131,7 @@ can make the output large or expose data that should not leave the database.
 ```java
 import java.io.File;
 
-import com.sqlapp.data.db.command.html.GenerateHtmlDocsCommand;
+import dev.sqlapp.data.db.command.html.GenerateHtmlDocsCommand;
 
 GenerateHtmlDocsCommand command = new GenerateHtmlDocsCommand();
 command.setTargetFile(new File("build/schema/Catalog.xml"));
@@ -238,7 +238,7 @@ is documented in [Data movement and migration](../migration/README.md).
 
 ### File import and bulk migration
 
-`com.sqlapp.data.db.command.export.ImportDataCommand` remains the lightweight
+`dev.sqlapp.data.db.command.export.ImportDataCommand` remains the lightweight
 file-to-database entry point. It shares format decoding with `TableFileReader`:
 CSV/TSV, Excel, XML, JSON, JSONL/NDJSON, YAML and TOML. JSONL is read as one
 object per line; TOML uses an `[[items]]` array. Existing Import properties,
@@ -301,7 +301,7 @@ constructor method calls work with `ParametersContext`, while omitted SQL
 parameters still resolve to null. Generator file data-source expressions are
 evaluated once per load.
 
-Use `com.sqlapp.data.db.command.migration.bulk.BulkMigration` when
+Use `dev.sqlapp.data.db.command.migration.bulk.BulkMigration` when
 checkpointing, resume, verification and repair are required. File Import does
 not require migration job configuration. The two entry points retain their own
 transaction and execution policies. Their JDBC parameter binding is shared

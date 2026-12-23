@@ -26,7 +26,7 @@ On Windows PowerShell:
 ./gradlew tasks --all
 ```
 
-コマンドを実行しているプロジェクトに`com.sqlapp.db`が適用されていることを確認してください。マルチプロジェクト ビルドでは、プロジェクトとタスクを修飾します (例: `./gradlew :database:exportSchemaXml`)。
+コマンドを実行しているプロジェクトに`dev.sqlapp.db`が適用されていることを確認してください。マルチプロジェクト ビルドでは、プロジェクトとタスクを修飾します (例: `./gradlew :database:exportSchemaXml`)。
 
 プラグインは、[タスクリファレンス](task-reference.md) にリストされている固定タスクを登録します。データのインポート/エクスポート、変換、生成、SQL の実行、および一部の移行操作は、使用するビルドが独自の名前で登録する必要があるパブリック タスク タイプです。
 

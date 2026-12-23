@@ -146,4 +146,4 @@ The canonical guides live in the sqlapp repository:
 - [Getting started](../../docs/gradle-plugin/getting-started.md)
 
 When copying this directory outside the repository, use the
-[online guides](https://sqlapp.github.io/sqlapp/).
+[online guides](https://sqlapp.dev/).

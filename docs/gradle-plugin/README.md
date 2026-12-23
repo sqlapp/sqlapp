@@ -1,6 +1,6 @@
 # Gradle plugin task guide
 
-The `com.sqlapp.db` plugin exposes sqlapp commands as Gradle tasks. This
+The `dev.sqlapp.db` plugin exposes sqlapp commands as Gradle tasks. This
 document is the workflow index. The [task reference](task-reference.md) owns
 task names, types, inputs, outputs, and database effects. Runnable project
 configurations are maintained in
@@ -68,7 +68,7 @@ use a plugin release that contains the tasks you need.
 
 ```groovy
 plugins {
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 ```
 

@@ -10,7 +10,7 @@ validate inherited SQL behavior; they do not emulate Aurora storage, roles,
 extensions or service behavior. This module remains experimental until the
 optional suite is executed on explicitly authorized Aurora targets.
 
-The Java package is `com.sqlapp.data.db.dialect.aurora.postgres`. This name
+The Java package is `dev.sqlapp.data.db.dialect.aurora.postgres`. This name
 distinguishes the PostgreSQL dialect from Aurora MySQL.
 
 ## Partition maintenance (experimental)
@@ -100,7 +100,7 @@ Aurora qualification. No automatic recovery platform is added.
 ```shell
 ./gradlew :sqlapp-core-aurora-postgres:test :sqlapp-core-aurora-postgres:assemble
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*AuroraPostgres*TransformIntegrationTest'
-./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.postgres.Postgres17TransformIntegrationTest'
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.postgres.Postgres17TransformIntegrationTest'
 ```
 
 Transform container tests own PostgreSQL 14.22/15.17/16.13/17.9 instances and
@@ -162,7 +162,7 @@ top-level transaction ID、状態確認SQLなどを残します。commit不明�
 
 ## Use
 
-Add `com.sqlapp:sqlapp-core-aurora-postgres` at the same version as your other sqlapp
+Add `dev.sqlapp:sqlapp-core-aurora-postgres` at the same version as your other sqlapp
 artifacts. The ordinary entry point stays unchanged:
 
 ```java

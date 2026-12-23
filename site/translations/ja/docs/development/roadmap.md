@@ -83,7 +83,7 @@ String databaseSql = new PostgresCreateDatabaseBuilder(dialect)
 リポジトリ ラッパーとローカル Docker エンジンを使用して実行します。
 
 ```bat
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests com.sqlapp.data.db.dialect.test.postgres.PostgresMetadataReaderTest
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests dev.sqlapp.data.db.dialect.test.postgres.PostgresMetadataReaderTest
 ```
 
 サーバー契約: [pgcrypto](https://www.postgresql.org/docs/18/pgcrypto.html)、[統計](https://www.postgresql.org/docs/18/monitoring-stats.html)、[pg_logicalinspect](https://www.postgresql.org/docs/18/pglogicalinspect.html)、[pg_overexplain](https://www.postgresql.org/docs/18/pgoverexplain.html)、および [CREATE DATABASE](https://www.postgresql.org/docs/18/sql-createdatabase.html)。新しいステートメント統計列は、上流の [pg_stat_statements 1.12 定義](https://github.com/postgres/postgres/blob/REL_18_STABLE/contrib/pg_stat_statements/pg_stat_statements--1.11--1.12.sql) に続きます。

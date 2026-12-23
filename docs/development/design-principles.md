@@ -46,7 +46,7 @@ database or external format dictates otherwise, and document any exception.
 
 ## Value conversion
 
-The converters in `com.sqlapp.data.converter` are used heavily, and their policy
+The converters in `dev.sqlapp.data.converter` are used heavily, and their policy
 is to convert whenever a reasonable value exists rather than reject input.
 (2026-11)
 

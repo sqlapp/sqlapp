@@ -1,4 +1,4 @@
-plugins { id 'java'; id 'com.sqlapp.db' }
+plugins { id 'java'; id 'dev.sqlapp.db' }
 repositories { mavenLocal(); mavenCentral() }
 dependencies {
     runtimeOnly providers.gradleProperty('sourceDialect')

@@ -46,7 +46,7 @@ only that generation returned; `[]` is deliberately recorded rather than treated
 as support. `RESOLVED` does not prove execution or metadata-field fidelity.
 **No database connection is made and no generated statement is executed.**
 
-The [audit source](../../sqlapp-core-dialect-test/src/dockerTest/java/com/sqlapp/data/db/dialect/test/audit/Db2PostgresCapabilityAudit.java)
+The [audit source](../../sqlapp-core-dialect-test/src/dockerTest/java/dev/sqlapp/data/db/dialect/test/audit/Db2PostgresCapabilityAudit.java)
 uses the actual registry and model diffs. It intentionally records failures and
 empty results. It is an evidence tool, not a green parity test. Reader-null cases
 also need interpretation: PostgreSQL procedures are represented through its
@@ -56,7 +56,7 @@ Function reader and routine-kind metadata, not the standalone Procedure reader.
 
 | ID | Reproduction | Current result after remediation | Owning implementation |
 | --- | --- | --- | --- |
-| B1 | Db2 `column.default.add/drop`, `column.notNull.add`, `column.type.widen` | Native SET/DROP DEFAULT, SET/DROP NOT NULL and SET DATA TYPE; explicit maintenance notes; unsupported conversions rejected | [Db2ColumnAlterSql](../../sqlapp-core-db2/src/main/java/com/sqlapp/data/db/dialect/db2/sql/Db2ColumnAlterSql.java), Db2AlterTableFactory |
+| B1 | Db2 `column.default.add/drop`, `column.notNull.add`, `column.type.widen` | Native SET/DROP DEFAULT, SET/DROP NOT NULL and SET DATA TYPE; explicit maintenance notes; unsupported conversions rejected | [Db2ColumnAlterSql](../../sqlapp-core-db2/src/main/java/dev/sqlapp/data/db/dialect/db2/sql/Db2ColumnAlterSql.java), Db2AlterTableFactory |
 | B1 | Db2 `column.comment` and `table.comment` | Native COMMENT ON; removal uses `IS ''`, verified on both targets | Db2AlterTableFactory, Db2AlterCommentSql |
 | B2 | Db2 `function.comment`, `function.body`, `procedure.comment` | SPECIFIC comments generated; the audit's unverified statement-only model remains rejected; real SQL bodies with retained catalog templates or complete DDL support verified unchanged-header replacement | Db2AlterFunctionFactory, Db2AlterProcedureFactory |
 | B2 | Db2 `schema.function.comment`, `catalog.function.comment` | Both generate the same native SPECIFIC comment; explicit Db2 registry version survives detached model differences | Db2SqlFactoryRegistry, Db2AlterSchemaFactory, Db2AlterCatalogFactory |
@@ -104,9 +104,9 @@ The supported contract and actual executed commands are recorded in
 percentage is justified by test counts or factory-file counts.
 
 Existing relevant verification includes
-[Db2BulkInsertTest](../../sqlapp-core-dialect-test/src/dockerTest/java/com/sqlapp/data/db/dialect/test/db2/Db2BulkInsertTest.java),
-[Db2BulkUpsertTest](../../sqlapp-core-dialect-test/src/dockerTest/java/com/sqlapp/data/db/dialect/test/db2/Db2BulkUpsertTest.java)
-and [Db2JdbcTreeDataSessionTest](../../sqlapp-core-dialect-test/src/dockerTest/java/com/sqlapp/data/db/dialect/test/db2/Db2JdbcTreeDataSessionTest.java).
+[Db2BulkInsertTest](../../sqlapp-core-dialect-test/src/dockerTest/java/dev/sqlapp/data/db/dialect/test/db2/Db2BulkInsertTest.java),
+[Db2BulkUpsertTest](../../sqlapp-core-dialect-test/src/dockerTest/java/dev/sqlapp/data/db/dialect/test/db2/Db2BulkUpsertTest.java)
+and [Db2JdbcTreeDataSessionTest](../../sqlapp-core-dialect-test/src/dockerTest/java/dev/sqlapp/data/db/dialect/test/db2/Db2JdbcTreeDataSessionTest.java).
 Their existence is not a claim that they were executed during this audit or that
 their bulk-loader path validates every generic SQL factory.
 

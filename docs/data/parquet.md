@@ -6,7 +6,7 @@ Use `outputFileType = 'PARQUET'` for export/conversion. Import recognizes
 `.parquet` files automatically. Each file contains one flat table.
 
 ```groovy
-import com.sqlapp.gradle.plugins.ConvertDataTask
+import dev.sqlapp.gradle.plugins.ConvertDataTask
 
 tasks.register('toParquet', ConvertDataTask) {
     directory = layout.projectDirectory.dir('data/input')

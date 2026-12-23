@@ -216,7 +216,7 @@ var result = ColumnMigration.convert(mysqlTimestampColumn, postgresDialect);
 Column targetColumn = result.requireComplete();
 ```
 
-`ColumnMigration` is in `com.sqlapp.data.db.dialect`. It asks the target dialect
+`ColumnMigration` is in `dev.sqlapp.data.db.dialect`. It asks the target dialect
 for a proposal and leaves the source column intact. PostgreSQL maps native
 MySQL-family `TIMESTAMP` columns to `TIMESTAMPTZ` with the source precision.
 It maps a current-time default to `statement_timestamp()`, which uses

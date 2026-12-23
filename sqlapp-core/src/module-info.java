@@ -17,7 +17,7 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.core {
+module dev.sqlapp.core {
 	requires transitive java.xml;
 	requires transitive java.sql;
 	requires transitive org.apache.poi.poi;
@@ -41,46 +41,46 @@ module com.sqlapp.core {
 	requires static lombok;
 	requires static com.zaxxer.hikari;
 
-	exports com.sqlapp.data;
-	exports com.sqlapp.data.converter;
-	exports com.sqlapp.data.db.datatype;
-//	exports com.sqlapp.data.db.dialect to com.sqlapp.core.db2mod, com.sqlapp.core.derby, com.sqlapp.core.firebird, com.sqlapp.core.h2mod, com.sqlapp.core.hirdb, com.sqlapp.core.hsql, com.sqlapp.core.informix, com.sqlapp.core.mariadb, com.sqlapp.core.mdb, com.sqlapp.core.mysql, com.sqlapp.core.phoenix, com.sqlapp.core.postgres, com.sqlapp.core.spanner, com.sqlapp.core.sqlite, com.sqlapp.core.sqlserver, com.sqlapp.core.sybase, com.sqlapp.core.symfoware, com.sqlapp.core.virtica;
-	exports com.sqlapp.data.db.dialect;
-//	exports com.sqlapp.data.db.dialect.jdbc.metadata  to com.sqlapp.core.db2mod, com.sqlapp.core.derby, com.sqlapp.core.firebird, com.sqlapp.core.h2mod, com.sqlapp.core.hirdb, com.sqlapp.core.hsql, com.sqlapp.core.informix, com.sqlapp.core.mariadb, com.sqlapp.core.mdb, com.sqlapp.core.mysql, com.sqlapp.core.phoenix, com.sqlapp.core.postgres, com.sqlapp.core.spanner, com.sqlapp.core.sqlite, com.sqlapp.core.sqlserver, com.sqlapp.core.sybase, com.sqlapp.core.symfoware, com.sqlapp.core.virtica;
-	exports com.sqlapp.data.db.dialect.jdbc.metadata;
-	exports com.sqlapp.data.db.dialect.resolver;
-	exports com.sqlapp.data.db.dialect.information_schema.metadata;
-	exports com.sqlapp.data.db.dialect.util;
-	exports com.sqlapp.data.db.metadata;
-	exports com.sqlapp.data.db.sql;
-	exports com.sqlapp.data.geometry;
-	exports com.sqlapp.data.interval;
-	exports com.sqlapp.data.parameter;
-	exports com.sqlapp.data.schemas;
-	exports com.sqlapp.data.schemas.migration.assessment;
-	exports com.sqlapp.data.schemas.function;
-	exports com.sqlapp.data.schemas.properties;
-	exports com.sqlapp.data.schemas.properties.complex;
-	exports com.sqlapp.data.schemas.properties.object;
-	exports com.sqlapp.data.schemas.rowiterator;
-	exports com.sqlapp.exceptions;
-	exports com.sqlapp.jdbc;
-	exports com.sqlapp.jdbc.bulk;
-	exports com.sqlapp.jdbc.sql;
-	exports com.sqlapp.jdbc.sql.node;
-	exports com.sqlapp.thread;
-	exports com.sqlapp.util;
-	exports com.sqlapp.util.eval;
-	exports com.sqlapp.util.eval.mvel;
-	exports com.sqlapp.util.eval.script;
-	exports com.sqlapp.util.file;
-	exports com.sqlapp.util.function;
-	exports com.sqlapp.util.iterator;
-	exports com.sqlapp.util.xml;
-	uses com.sqlapp.jdbc.bulk.BulkInsertProvider;
-	uses com.sqlapp.jdbc.bulk.TablePublicationProvider;
-	uses com.sqlapp.data.schemas.migration.assessment.MigrationAssessmentProvider;
-	uses com.sqlapp.jdbc.bulk.BulkUpsertProvider;
-	uses com.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider;
-	uses com.sqlapp.jdbc.bulk.GeneratedKeyCounterProvider;
+	exports dev.sqlapp.data;
+	exports dev.sqlapp.data.converter;
+	exports dev.sqlapp.data.db.datatype;
+//	exports dev.sqlapp.data.db.dialect to dev.sqlapp.core.db2mod, dev.sqlapp.core.derby, dev.sqlapp.core.firebird, dev.sqlapp.core.h2mod, dev.sqlapp.core.hirdb, dev.sqlapp.core.hsql, dev.sqlapp.core.informix, dev.sqlapp.core.mariadb, dev.sqlapp.core.mdb, dev.sqlapp.core.mysql, dev.sqlapp.core.phoenix, dev.sqlapp.core.postgres, dev.sqlapp.core.spanner, dev.sqlapp.core.sqlite, dev.sqlapp.core.sqlserver, dev.sqlapp.core.sybase, dev.sqlapp.core.symfoware, dev.sqlapp.core.virtica;
+	exports dev.sqlapp.data.db.dialect;
+//	exports dev.sqlapp.data.db.dialect.jdbc.metadata  to dev.sqlapp.core.db2mod, dev.sqlapp.core.derby, dev.sqlapp.core.firebird, dev.sqlapp.core.h2mod, dev.sqlapp.core.hirdb, dev.sqlapp.core.hsql, dev.sqlapp.core.informix, dev.sqlapp.core.mariadb, dev.sqlapp.core.mdb, dev.sqlapp.core.mysql, dev.sqlapp.core.phoenix, dev.sqlapp.core.postgres, dev.sqlapp.core.spanner, dev.sqlapp.core.sqlite, dev.sqlapp.core.sqlserver, dev.sqlapp.core.sybase, dev.sqlapp.core.symfoware, dev.sqlapp.core.virtica;
+	exports dev.sqlapp.data.db.dialect.jdbc.metadata;
+	exports dev.sqlapp.data.db.dialect.resolver;
+	exports dev.sqlapp.data.db.dialect.information_schema.metadata;
+	exports dev.sqlapp.data.db.dialect.util;
+	exports dev.sqlapp.data.db.metadata;
+	exports dev.sqlapp.data.db.sql;
+	exports dev.sqlapp.data.geometry;
+	exports dev.sqlapp.data.interval;
+	exports dev.sqlapp.data.parameter;
+	exports dev.sqlapp.data.schemas;
+	exports dev.sqlapp.data.schemas.migration.assessment;
+	exports dev.sqlapp.data.schemas.function;
+	exports dev.sqlapp.data.schemas.properties;
+	exports dev.sqlapp.data.schemas.properties.complex;
+	exports dev.sqlapp.data.schemas.properties.object;
+	exports dev.sqlapp.data.schemas.rowiterator;
+	exports dev.sqlapp.exceptions;
+	exports dev.sqlapp.jdbc;
+	exports dev.sqlapp.jdbc.bulk;
+	exports dev.sqlapp.jdbc.sql;
+	exports dev.sqlapp.jdbc.sql.node;
+	exports dev.sqlapp.thread;
+	exports dev.sqlapp.util;
+	exports dev.sqlapp.util.eval;
+	exports dev.sqlapp.util.eval.mvel;
+	exports dev.sqlapp.util.eval.script;
+	exports dev.sqlapp.util.file;
+	exports dev.sqlapp.util.function;
+	exports dev.sqlapp.util.iterator;
+	exports dev.sqlapp.util.xml;
+	uses dev.sqlapp.jdbc.bulk.BulkInsertProvider;
+	uses dev.sqlapp.jdbc.bulk.TablePublicationProvider;
+	uses dev.sqlapp.data.schemas.migration.assessment.MigrationAssessmentProvider;
+	uses dev.sqlapp.jdbc.bulk.BulkUpsertProvider;
+	uses dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider;
+	uses dev.sqlapp.jdbc.bulk.GeneratedKeyCounterProvider;
 }

@@ -1,0 +1,197 @@
+/* Copyright (C) 2026 Tatsuo Satoh */
+package dev.sqlapp.data.schemas.rowiterator;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.Timestamp;
+import java.time.LocalTime;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.NoSuchElementException;
+import java.util.Objects;
+
+import dev.hardwood.reader.ParquetFileReader;
+import dev.hardwood.reader.RowReader;
+import dev.hardwood.schema.FileSchema;
+
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.Row;
+import dev.sqlapp.data.schemas.RowCollection;
+import dev.sqlapp.data.schemas.function.RowValueConverter;
+
+/** Reads flat Parquet rows, preserving existing target column definitions. */
+public final class ParquetRowIteratorHandler extends AbstractRowIteratorHandler {
+	private final File file;
+
+	public ParquetRowIteratorHandler(final File file) {
+		this(file, (row, column, value) -> value);
+	}
+
+	public ParquetRowIteratorHandler(final File file, final RowValueConverter converter) {
+		super(converter);
+		this.file = Objects.requireNonNull(file, "file");
+	}
+
+	@Override
+	public Iterator<Row> iterator(final RowCollection rows) {
+		return new AbstractRowIterator<RowReader>(rows, 0, getRowValueConverter()) {
+			private ParquetFileReader reader;
+			private FileSchema schema;
+			private Column[] columns;
+			private RowReader rowReader;
+			private long rowNumber;
+
+			@Override
+			protected void preInitialize() throws Exception {
+				reader = ParquetFiles.reader(file.toPath());
+				schema = reader.getFileSchema();
+				rowReader = reader.rowReader();
+			}
+
+			@Override
+			protected void initializeColumn() {
+				boolean infer = table.getColumns().isEmpty();
+				columns = new Column[schema.getRootNode().children().size()];
+				var assigned = new HashSet<Column>();
+				var fieldNames = new HashSet<String>();
+				for (int i = 0; i < columns.length; i++) {
+					Column source = ParquetFiles.column(schema.getRootNode().children().get(i));
+					final String identity = table.getColumns().isCaseSensitive() ? source.getName()
+							: source.getName().toLowerCase(java.util.Locale.ROOT);
+					if (!fieldNames.add(identity))
+						throw ParquetFiles.unsupported(source, "duplicate or ambiguous field name");
+					if (infer) {
+						table.getColumns().add(source);
+						columns[i] = source;
+					} else {
+						var exact = table.getColumns().stream().filter(c -> c.getName().equals(source.getName()))
+								.toList();
+						var matches = exact.isEmpty()
+								? table.getColumns().stream()
+										.filter(c -> c.getName().equalsIgnoreCase(source.getName())).toList()
+								: exact;
+						if (matches.size() != 1)
+							throw ParquetFiles.unsupported(source, "missing or ambiguous target column");
+						columns[i] = matches.getFirst();
+						if (!assigned.add(columns[i]))
+							throw ParquetFiles.unsupported(source, "multiple fields map to one target column");
+						if (!compatible(source, columns[i]))
+							throw ParquetFiles.unsupported(source,
+									"incompatible target type " + columns[i].getDataType());
+					}
+				}
+			}
+
+			@Override
+			protected boolean hasNextInternal() throws Exception {
+				return rowReader.hasNext();
+			}
+
+			@Override
+			public Row next() {
+				if (reader == null && !hasNext()) {
+					throw new NoSuchElementException();
+				}
+				return super.next();
+			}
+
+			@Override
+			protected RowReader read() throws Exception {
+				if (!hasNextInternal())
+					throw new NoSuchElementException();
+				rowReader.next();
+				return rowReader;
+			}
+
+			@Override
+			protected void set(final RowReader group, final Row row) {
+				row.setDataSourceInfo(file.getAbsolutePath());
+				row.setDataSourceRowNumber(++rowNumber);
+				for (int i = 0; i < columns.length; i++) {
+					Object value = ParquetFiles.value(group, i, schema);
+					if (value instanceof LocalTime time && time.getNano() != 0)
+						throw ParquetFiles.unsupported(columns[i],
+								"fractional TIME cannot be preserved by the Schema TIME model");
+					validateValue(columns[i], value);
+					put(row, columns[i], value);
+				}
+			}
+
+			@Override
+			protected void doClose() {
+				if (reader != null) {
+					try {
+						reader.close();
+					} catch (IOException e) {
+						throw new UncheckedIOException(e);
+					} finally {
+						reader = null;
+					}
+				}
+			}
+
+			@Override
+			protected void closeSilent() {
+				try {
+					close();
+				} catch (RuntimeException e) {
+					throw e;
+				} catch (Exception e) {
+					throw new IllegalStateException("Unable to close Parquet input: " + file, e);
+				}
+			}
+		};
+	}
+
+	private static void validateValue(Column column, Object value) {
+		if (value instanceof Number number) {
+			if (column.getDataType() == DataType.TINYINT
+					&& (number.longValue() < Byte.MIN_VALUE || number.longValue() > Byte.MAX_VALUE))
+				throw ParquetFiles.unsupported(column, "signed 8-bit integer range exceeded");
+			if (column.getDataType() == DataType.SMALLINT
+					&& (number.longValue() < Short.MIN_VALUE || number.longValue() > Short.MAX_VALUE))
+				throw ParquetFiles.unsupported(column, "signed 16-bit integer range exceeded");
+		}
+		if (value instanceof BigDecimal decimal) {
+			if (column.getScale() != null) {
+				try {
+					decimal = decimal.setScale(column.getScale(), RoundingMode.UNNECESSARY);
+				} catch (ArithmeticException e) {
+					throw new IllegalArgumentException("Parquet column '" + column.getName()
+							+ "' exceeds target decimal scale " + column.getScale() + ".", e);
+				}
+			}
+			if (column.getLength() != null && decimal.precision() > column.getLength())
+				throw ParquetFiles.unsupported(column, "target decimal precision exceeded");
+		}
+		if (value instanceof String text && column.getLength() != null
+				&& text.codePointCount(0, text.length()) > column.getLength())
+			throw ParquetFiles.unsupported(column, "target text length exceeded");
+		if (value instanceof byte[] bytes && column.getLength() != null && bytes.length > column.getLength())
+			throw ParquetFiles.unsupported(column, "target binary length exceeded");
+		if (value instanceof Timestamp timestamp && column.getScale() != null && column.getScale() < 9) {
+			int scale = column.getScale();
+			if (scale < 0 || timestamp.getNanos() % (int) Math.pow(10, 9 - scale) != 0)
+				throw ParquetFiles.unsupported(column, "target timestamp precision would lose data");
+		}
+	}
+
+	private static boolean compatible(Column source, Column target) {
+		var s = source.getDataType();
+		var t = target.getDataType();
+		if (t == null)
+			return false;
+		if (s == t)
+			return true;
+		if (s.isCharacter() && t.isCharacter())
+			return true;
+		if (s.isBinary() && t.isBinary())
+			return true;
+		return (s == DataType.DECIMAL && t == DataType.NUMERIC) || (s == DataType.DOUBLE && t == DataType.FLOAT)
+				|| (s == DataType.TIMESTAMP && t == DataType.DATETIME);
+	}
+}

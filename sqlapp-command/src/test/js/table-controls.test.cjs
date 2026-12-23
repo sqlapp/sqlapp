@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { runInNewContext } = require('node:vm');
 const source = readFileSync(resolve(__dirname,
-    '../../main/resources/com/sqlapp/data/db/command/html/incScript.html'), 'utf8');
+    '../../main/resources/dev/sqlapp/data/db/command/html/incScript.html'), 'utf8');
 const script = source.match(/<script>([\s\S]*)<\/script>/)[1];
 
 class Node {

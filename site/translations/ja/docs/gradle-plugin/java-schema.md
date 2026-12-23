@@ -38,11 +38,11 @@ public class Employee {
 ```groovy
 plugins {
     id 'java'
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 dependencies {
-    implementation 'com.sqlapp:sqlapp-jdbc:<sqlapp-version>'
+    implementation 'dev.sqlapp:sqlapp-jdbc:<sqlapp-version>'
 }
 
 generateJavaSchema {

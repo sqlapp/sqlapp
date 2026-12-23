@@ -1,6 +1,6 @@
 # 公開された成果物と依存関係の選択 {#published-artifacts-and-dependency-selection}
 
-sqlapp は、Maven グループ `com.sqlapp` で、用途ごとに分かれた成果物として公開されます。必要な API とデータベースの動作を提供する最小の組み合わせを使用します。サポートされる別の組み合わせがリリース ノートに明示的に記載されていない限り、すべての sqlapp 成果物を同じバージョンに保持してください。
+sqlapp は、Maven グループ `dev.sqlapp` で、用途ごとに分かれた成果物として公開されます。必要な API とデータベースの動作を提供する最小の組み合わせを使用します。サポートされる別の組み合わせがリリース ノートに明示的に記載されていない限り、すべての sqlapp 成果物を同じバージョンに保持してください。
 
 バージョンを変更する場合は、レビュー済みのベースラインを更新する前に、[sqlapp のアップグレード](upgrading.md) に従って、解決された依存関係グラフ、Schema XML、生成された SQL、およびデータベース変更ワークフローを確認してください。
 
@@ -16,7 +16,7 @@ sqlapp は、Maven グループ `com.sqlapp` で、用途ごとに分かれた�
  | Java から SQL とオブジェクトの書き込みを実行します (実験的) | `sqlapp-jdbc` と必要なDialectおよび JDBC ドライバー | 
  | Spring または Spring Boot アプリケーションで同じことを行います | `sqlapp-jdbc-spring` または `sqlapp-jdbc-spring-boot-starter` | 
  | Parquetファイルを読み書きする | `sqlapp-core`（`sqlapp-jdbc` にも含まれます） |
- | Gradle タスクを使用する | `com.sqlapp.db` を適用し、必要なDialectと JDBC ドライバーをタスク ランタイム クラスパスに追加します。 | 
+ | Gradle タスクを使用する | `dev.sqlapp.db` を適用し、必要なDialectと JDBC ドライバーをタスク ランタイム クラスパスに追加します。 |
  | 現在の ELK ベースの ER 図を直接生成します | `sqlapp-elk-svg` | 
  | sqlapp テスト ヘルパーを再利用する | `sqlapp-core-test` テスト構成のみ | 
 
@@ -24,7 +24,7 @@ sqlapp は、Maven グループ `com.sqlapp` で、用途ごとに分かれた�
 
 ## モジュール用に公開されたファイル {#files-published-for-a-module}
 
-リポジトリの Maven 公開規則を使用する各モジュールは、Java コンポーネントから構築され、同じ `com.sqlapp` グループとプロジェクト バージョンを公開します。リリースには次の内容が含まれます。
+リポジトリの Maven 公開規則を使用する各モジュールは、Java コンポーネントから構築され、同じ `dev.sqlapp` グループとプロジェクト バージョンを公開します。リリースには次の内容が含まれます。
 
  | ファイル | 目的 | 
 |---|---|
@@ -45,7 +45,7 @@ sqlapp は、Maven グループ `com.sqlapp` で、用途ごとに分かれた�
 
 ```groovy
 plugins {
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 ```
 
@@ -65,7 +65,7 @@ plugins {
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
+    implementation 'dev.sqlapp:sqlapp-core:<sqlapp-version>'
 }
 ```
 
@@ -75,8 +75,8 @@ dependencies {
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    implementation 'dev.sqlapp:sqlapp-core:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -87,8 +87,8 @@ dependencies {
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-command:<sqlapp-version>'
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    implementation 'dev.sqlapp:sqlapp-command:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -100,11 +100,11 @@ dependencies {
 ```groovy
 plugins {
     id 'java'
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -115,7 +115,7 @@ sqlapp タスクは、Java プロジェクトの `runtimeClasspath` を使用し
 
 ```groovy
 dependencies {
-    testImplementation 'com.sqlapp:sqlapp-core-test:<sqlapp-version>'
+    testImplementation 'dev.sqlapp:sqlapp-core-test:<sqlapp-version>'
 }
 ```
 
@@ -130,11 +130,11 @@ dependencies {
  | `sqlapp-jdbc` | [SQLクライアント](data/sqlapp-jdbc.md)と Java による Schema 宣言 (実験的) | `sqlapp-core` | 
  | `sqlapp-jdbc-spring` | `sqlapp-jdbc` 用の Spring トランザクションと例外変換 | `sqlapp-jdbc` | 
  | `sqlapp-jdbc-spring-boot-starter` | クライアントの Spring Boot 自動構成 | `sqlapp-jdbc-spring` | 
- | `sqlapp-gradle-plugin` | ID `com.sqlapp.db` のプラグイン実装 | `sqlapp-command`; MDB、SQLite、DuckDB、ClickHouse Dialectも含まれます | 
+ | `sqlapp-gradle-plugin` | ID `dev.sqlapp.db` のプラグイン実装 | `sqlapp-command`; MDB、SQLite、DuckDB、ClickHouse Dialectも含まれます |
  | `sqlapp-elk-svg` | 現在の ELK ベースの SVG ER レンダラー | `sqlapp-core` | 
  | `sqlapp-core-test` | 共有テストフィクスチャとユーティリティ | `sqlapp-core` | 
 
-Gradle プラグインは通常、`plugins` ブロックとともに適用する必要があります。 `com.sqlapp:sqlapp-gradle-plugin` への直接の依存関係は、通常のビルド構成ではなく、プラグイン開発または高度な埋め込みを目的としています。
+Gradle プラグインは通常、`plugins` ブロックとともに適用する必要があります。 `dev.sqlapp:sqlapp-gradle-plugin` への直接の依存関係は、通常のビルド構成ではなく、プラグイン開発または高度な埋め込みを目的としています。
 
 ## データベースDialect成果物 {#database-dialect-artifacts}
 
@@ -192,12 +192,12 @@ Maven での同じ PostgreSQL Java API セットアップは次のとおりで�
 ```xml
 <dependencies>
   <dependency>
-    <groupId>com.sqlapp</groupId>
+    <groupId>dev.sqlapp</groupId>
     <artifactId>sqlapp-core</artifactId>
     <version>YOUR_SQLAPP_VERSION</version>
   </dependency>
   <dependency>
-    <groupId>com.sqlapp</groupId>
+    <groupId>dev.sqlapp</groupId>
     <artifactId>sqlapp-core-postgres</artifactId>
     <version>YOUR_SQLAPP_VERSION</version>
     <scope>runtime</scope>

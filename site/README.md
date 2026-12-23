@@ -15,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-Open the printed URL under `/sqlapp/`. For production validation:
+Open the printed URL under `/`. For production validation:
 
 ```shell
 npm test
@@ -106,15 +106,21 @@ deployments are serialized. Library publication is unaffected.
 In GitHub repository **Settings → Pages → Build and deployment**, select
 **GitHub Actions**. Merge the workflow and sources into `main`, then run
 **Actions → Documentation → Run workflow** if needed. The expected URL is
-<https://sqlapp.github.io/sqlapp/>. Set the repository Website to that URL
+<https://sqlapp.dev/>. Set the repository Website to that URL
 after successful publication. Review the deployment environment approvals if
 the deploy job is waiting. Do not disable branch protection.
+
+Set the Pages custom domain to `sqlapp.dev` and configure its DNS records as
+required by GitHub Pages. Staging emits a `CNAME` file with that domain. Enable
+HTTPS after GitHub provisions the certificate. The site uses `/` as its base;
+the previous project-site path is no longer the deployment target. Repository
+settings, DNS and publication must be applied separately from this source change.
 
 For a failing build, first check Java/Node versions, `npm ci`, then run the demo
 task separately. Missing demo failures require demo generation, not fake output.
 Dead links to static files must resolve to real files in staged `public/`;
 do not globally disable link checks. Assets and demo links must remain under
-`/sqlapp/`. Restart the preview server after rebuilding (its asset inventory is
+`/`. Restart the preview server after rebuilding (its asset inventory is
 cached). Stop it before `npm ci` on Windows to release esbuild's executable.
 Check `npm run preview`, language switching, Japanese search, narrow
 viewport, dark mode and actual demo links before publication. Inspect the Pages

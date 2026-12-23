@@ -2,7 +2,7 @@
 
 [ドキュメント一覧](../README.md) · [セクション一覧](README.md)
 
-Maven アプリケーションは、sqlapp を Java ライブラリとして使用します。 `com.sqlapp.db` プラグインは Gradle プラグインであり、Maven 目標を登録しません。 Maven ビルドでは、アプリケーション コードまたはプロジェクト固有の Java エントリ ポイントから、Schema、SQL、またはコマンド API を呼び出します。
+Maven アプリケーションは、sqlapp を Java ライブラリとして使用します。 `dev.sqlapp.db` プラグインは Gradle プラグインであり、Maven 目標を登録しません。 Maven ビルドでは、アプリケーション コードまたはプロジェクト固有の Java エントリ ポイントから、Schema、SQL、またはコマンド API を呼び出します。
 
 sqlapp には Java 25 が必要です。例ではバージョンに`YOUR_SQLAPP_VERSION`プレースホルダーを使っています。成果物リポジトリで利用できるバージョンに置き換え、すべての sqlapp モジュールを同じバージョンに揃えてください。
 
@@ -30,13 +30,13 @@ sqlapp には Java 25 が必要です。例ではバージョンに`YOUR_SQLAPP_
 
   <dependencies>
     <dependency>
-      <groupId>com.sqlapp</groupId>
+      <groupId>dev.sqlapp</groupId>
       <artifactId>sqlapp-core</artifactId>
       <version>${sqlapp.version}</version>
     </dependency>
 
     <dependency>
-      <groupId>com.sqlapp</groupId>
+      <groupId>dev.sqlapp</groupId>
       <artifactId>sqlapp-core-postgres</artifactId>
       <version>${sqlapp.version}</version>
       <scope>runtime</scope>
@@ -54,7 +54,7 @@ sqlapp には Java 25 が必要です。例ではバージョンに`YOUR_SQLAPP_
 
 ビルドする前にドライバーのプレースホルダーを置き換えます。このDialectは、sqlapp のデータベース固有のメタデータと SQL の動作を提供します。 JDBC ドライバーが接続を提供します。ライブ JDBC ワークフローには両方が必要です。
 
-Maven Central は、Maven の既定のリポジトリ設定によって検索されます。リリースが別のリポジトリに保存されている場合は、そのリポジトリ ポリシーに従って、組織の Maven 設定またはプロジェクトでそのリポジトリを構成します。 sqlapp 座標は `com.sqlapp:<artifact>:<version>` のままです。
+Maven Central は、Maven の既定のリポジトリ設定によって検索されます。リリースが別のリポジトリに保存されている場合は、そのリポジトリ ポリシーに従って、組織の Maven 設定またはプロジェクトでそのリポジトリを構成します。 sqlapp 座標は `dev.sqlapp:<artifact>:<version>` のままです。
 
 ## API 成果物を選択します {#choose-the-api-artifact}
 
@@ -71,7 +71,7 @@ Maven Central は、Maven の既定のリポジトリ設定によって検索さ
 
 ```xml
 <dependency>
-  <groupId>com.sqlapp</groupId>
+  <groupId>dev.sqlapp</groupId>
   <artifactId>sqlapp-command</artifactId>
   <version>${sqlapp.version}</version>
 </dependency>
@@ -99,21 +99,21 @@ sqlapp は現在、BOM または Maven 依存関係管理成果物を公開し�
 - データベース固有の SQL を生成します。そして
 - 接続と DataSource の所有権を管理します。
 
-`com.sqlapp.data.schemas.*` および共有 API パッケージのみをインポートするソース ファイルは、`sqlapp-core` に対してコンパイルされます。 Dialect 検出は実行時に行われるため、パッケージ化されたアプリケーションと Maven コンパイルをテストします。
+`dev.sqlapp.data.schemas.*` および共有 API パッケージのみをインポートするソース ファイルは、`sqlapp-core` に対してコンパイルされます。 Dialect 検出は実行時に行われるため、パッケージ化されたアプリケーションと Maven コンパイルをテストします。
 
 ## 解決された依存関係グラフを確認する {#verify-the-resolved-dependency-graph}
 
 sqlapp および JDBC の依存関係を表示します。
 
 ```shell
-./mvnw dependency:tree "-Dincludes=com.sqlapp:*,org.postgresql:postgresql"
+./mvnw dependency:tree "-Dincludes=dev.sqlapp:*,org.postgresql:postgresql"
 ```
 
 プロジェクトに Maven ラッパーがある場合は、Windows で `mvnw.cmd` を使用します。ラッパーを使用しない場合は、開発環境によってインストールされた同等の `mvn` コマンドを使用します。
 
 次のことを確認してください。
 
-1. すべての `com.sqlapp` 成果物には意図したバージョンがあります。
+1. すべての `dev.sqlapp` 成果物には意図したバージョンがあります。
 2. 必要なデータベース言語が正確に存在します。
 3. 選択した JDBC ドライバーのバージョンが競合を解決します。そして
 4. テスト専用のユーティリティとドライバーは、アプリケーションのランタイムに漏洩しません。

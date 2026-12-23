@@ -7,7 +7,7 @@
 `migration` は、登録されたタスク名とプロジェクト拡張の名前の両方です。拡張機能をタスク構成と区別するために明示的に構成します。
 
 ```groovy
-import com.sqlapp.gradle.plugins.extension.MigrationExtension
+import dev.sqlapp.gradle.plugins.extension.MigrationExtension
 
 extensions.configure(MigrationExtension) {
     sqlDirectory = layout.projectDirectory.dir('migration/up')
@@ -58,7 +58,7 @@ extensions.configure(MigrationExtension) {
 `migrationInsert` と `migrationRepair` は履歴操作用に個別に登録されます。これらは、レビュー済みのスキーマ変更を適用する代わりにはなりません。ロールバック タスク クラスには明示的な登録が必要です。
 
 ```groovy
-import com.sqlapp.gradle.plugins.MigrationDownTask
+import dev.sqlapp.gradle.plugins.MigrationDownTask
 
 tasks.register('rollbackMigration', MigrationDownTask)
 ```
@@ -200,5 +200,5 @@ tasks.named('compareMigrationEnvironments') {
 
 ## 実装とテストのリファレンス {#implementation-and-test-references}
 
-- [MigrationExtension](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/extension/MigrationExtension.java)
-- [MigrationTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/MigrationTaskTest.groovy)
+- [MigrationExtension](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/extension/MigrationExtension.java)
+- [MigrationTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/MigrationTaskTest.groovy)

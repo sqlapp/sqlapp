@@ -4,7 +4,7 @@
 
 これらのワークフローを含むビルド全体は、[`sqlapp-gradle-example`プロジェクト](../../examples/gradle/README.md)と[プロジェクト対応表](example-project.md)を参照してください。
 
-`com.sqlapp.db`プラグインはsqlappのコマンドをGradleタスクとして提供します。
+`dev.sqlapp.db`プラグインはsqlappのコマンドをGradleタスクとして提供します。
 一般的な流れは、一度読み取ったDBメタデータをSchema XMLに保存し、そのファイルからHTMLやSQLを生成する方法です。
 以下はGroovy DSLとJava 25を使用した例です。
 
@@ -15,7 +15,7 @@ Gradle Wrapperのあるプロジェクトで`build.gradle`を作成します。
 ```groovy
 plugins {
     id 'java'
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 repositories {
@@ -23,7 +23,7 @@ repositories {
 }
 
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -52,15 +52,15 @@ defaultEncoding=UTF-8
 ```groovy
 configurations { sqlappRuntime }
 dependencies {
-    sqlappRuntime 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    sqlappRuntime 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     sqlappRuntime 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
-tasks.withType(com.sqlapp.gradle.plugins.AbstractTask).configureEach {
+tasks.withType(dev.sqlapp.gradle.plugins.AbstractTask).configureEach {
     runtimeClasspath.from(configurations.sqlappRuntime)
 }
 ```
 
-ランタイムの設定はどちらかを選びます。`com.sqlapp.db`の適用だけでは、汎用JDBC依存関係の構成は作成されません。
+ランタイムの設定はどちらかを選びます。`dev.sqlapp.db`の適用だけでは、汎用JDBC依存関係の構成は作成されません。
 
 ## 2. メタデータを出力する {#2-export-metadata}
 

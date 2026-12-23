@@ -17,19 +17,19 @@
  * along with sqlapp-core-saphana.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.core.saphana {
+module dev.sqlapp.core.saphana {
 	requires java.xml;
 	requires java.sql;
-	requires com.sqlapp.core;
-	exports com.sqlapp.data.db.dialect.saphana;
-	exports com.sqlapp.data.db.dialect.saphana.bulk;
-	exports com.sqlapp.data.db.dialect.saphana.metadata;
-	exports com.sqlapp.data.db.dialect.saphana.partition;
-	exports com.sqlapp.data.db.dialect.saphana.resolver;
-	provides com.sqlapp.jdbc.bulk.BulkInsertProvider with
-			com.sqlapp.data.db.dialect.saphana.bulk.SapHanaBulkInsertProvider;
-	provides com.sqlapp.jdbc.bulk.BulkUpsertProvider with
-			com.sqlapp.data.db.dialect.saphana.bulk.SapHanaBulkUpsertProvider;
-	provides com.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with
-			com.sqlapp.data.db.dialect.saphana.bulk.SapHanaSetBasedMigrationSnapshotProvider;
+	requires dev.sqlapp.core;
+	exports dev.sqlapp.data.db.dialect.saphana;
+	exports dev.sqlapp.data.db.dialect.saphana.bulk;
+	exports dev.sqlapp.data.db.dialect.saphana.metadata;
+	exports dev.sqlapp.data.db.dialect.saphana.partition;
+	exports dev.sqlapp.data.db.dialect.saphana.resolver;
+	provides dev.sqlapp.jdbc.bulk.BulkInsertProvider with
+			dev.sqlapp.data.db.dialect.saphana.bulk.SapHanaBulkInsertProvider;
+	provides dev.sqlapp.jdbc.bulk.BulkUpsertProvider with
+			dev.sqlapp.data.db.dialect.saphana.bulk.SapHanaBulkUpsertProvider;
+	provides dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with
+			dev.sqlapp.data.db.dialect.saphana.bulk.SapHanaSetBasedMigrationSnapshotProvider;
 }

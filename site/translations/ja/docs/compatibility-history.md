@@ -9,7 +9,7 @@
 
 ### 3D 幾何学的タイプを削除しました {#removed-3d-geometric-types}
 
-`Point3D`、`Box3D`、`Lseg3D`、`Line3D`、`Path3D`、`Polygon3D`、`Circle3D`、および `ToUpperDimensionType` / `ToLowerDimensionType` インターフェイスは、2D タイプの `toUpperDimension()` とともに `com.sqlapp.data.geometry` から削除されました。これは、これらのクラスを使用するコードに対する重大な変更です。一致する列タイプを持つデータベースはありません。 PostgreSQL 組み込みの幾何学的タイプはすべて 2 次元です。 3D 座標を `GEOMETRY` 列 (`POINT Z`、`LINESTRING Z`、...) に保存します。 2D コンバータは、削除された 3D 値を受け入れなくなりました。
+`Point3D`、`Box3D`、`Lseg3D`、`Line3D`、`Path3D`、`Polygon3D`、`Circle3D`、および `ToUpperDimensionType` / `ToLowerDimensionType` インターフェイスは、2D タイプの `toUpperDimension()` とともに `dev.sqlapp.data.geometry` から削除されました。これは、これらのクラスを使用するコードに対する重大な変更です。一致する列タイプを持つデータベースはありません。 PostgreSQL 組み込みの幾何学的タイプはすべて 2 次元です。 3D 座標を `GEOMETRY` 列 (`POINT Z`、`LINESTRING Z`、...) に保存します。 2D コンバータは、削除された 3D 値を受け入れなくなりました。
 
 ### 行動の変化 {#behavior-changes}
 
@@ -358,7 +358,7 @@ PostgreSQL レジストリは、SqlType.GRANT および SqlType.REVOKE ととも
 
 ```java
 var reader = dialect.getCatalogReader().getRoutinePrivilegeReader();
-var context = new com.sqlapp.data.parameter.ParametersContext();
+var context = new dev.sqlapp.data.parameter.ParametersContext();
 context.put("schemaName", "app");
 var privileges = reader.getAllFull(connection, context);
 var registry = dialect.createSqlFactoryRegistry();
@@ -809,7 +809,7 @@ CockroachDB インデックス定義は、元のカタログ クエリの定義�
 フル マトリックス コマンド:
 
 ```shell
-./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.postgres.*Metadata*' :sqlapp-core-dialect-test:yugabyteCompatibilityTest :sqlapp-core-dialect-test:cockroachCompatibilityTest :sqlapp-core-dialect-test:auroraPostgresCompatibilityTest :sqlapp-core-dialect-test:alloydbCompatibilityTest :sqlapp-command:test :sqlapp-gradle-plugin:test --continue --console=plain
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.postgres.*Metadata*' :sqlapp-core-dialect-test:yugabyteCompatibilityTest :sqlapp-core-dialect-test:cockroachCompatibilityTest :sqlapp-core-dialect-test:auroraPostgresCompatibilityTest :sqlapp-core-dialect-test:alloydbCompatibilityTest :sqlapp-command:test :sqlapp-gradle-plugin:test --continue --console=plain
 ```
 
 最後のアサーション強化実行は 4 分 40 秒で合格しました。17 に焦点を当てたコンテナー ケースが同じバージョン マトリックス全体で渡されました。これらはさらに、再作成されたすべてのシーケンス構成フィールドを比較し、焦点を当てた PostgreSQL シーケンス/CockroachDB インデックス リーダーで実行されたすべてのステートメントをカウントします (プリペアド ステートメントだけでなく通常のステートメントを含む)。 YSQL シーケンス カウンターは、単一の pg_sequence 詳細クエリもキャッチします。上記の完全なマトリックスには、271 の合格ケースが含まれています。焦点を絞った再チェックは対象範囲が重複しています。

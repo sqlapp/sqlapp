@@ -3,10 +3,10 @@
 **どんなデータベースも深く文書化し、リレーションを考慮した大量テストデータを生成し、検証付きでデータを移行する——すべてをひとつのSchemaモデルで。**
 
 sqlappはデータベースを一度だけ読み取って共通のSchemaモデルにし、RDB固有オブジェクトまで網羅したHTML・ER図、リレーション整合性のある大量テストデータ生成、検証付きデータ移行、差分SQL、適用前のスキーマ変更チェックまで同じモデルで実行します。
-30のDialectに対応し、`com.sqlapp.db` Gradle Plugin、Javaライブラリ（実験的な`sqlapp-jdbc` SQLクライアントを含む）、[Swingデスクトップアプリ](sqlapp-swing/README.md)から使えます。
+30のDialectに対応し、`dev.sqlapp.db` Gradle Plugin、Javaライブラリ（実験的な`sqlapp-jdbc` SQLクライアントを含む）、[Swingデスクトップアプリ](sqlapp-swing/README.md)から使えます。
 
-[English](README.md) · [公式ドキュメント（日本語）](https://sqlapp.github.io/sqlapp/ja/) ·
-[Live Demo](https://sqlapp.github.io/sqlapp/ja/demos.html) · [sqlappを選ぶ理由](docs/getting-started/why-sqlapp.md) · [対応DB・検証の根拠](docs/compatibility.md)
+[English](README.md) · [公式ドキュメント（日本語）](https://sqlapp.dev/ja/) ·
+[Live Demo](https://sqlapp.dev/ja/demos.html) · [sqlappを選ぶ理由](docs/getting-started/why-sqlapp.md) · [対応DB・検証の根拠](docs/compatibility.md)
 
 ## sqlappを選ぶ理由
 
@@ -36,7 +36,7 @@ Dialectの実装と、特定バージョンでの実機検証は異なります�
 
 ## 出力プレビュー
 
-以下は架空データとHSQLDBによるデモの出力例です（実際のHTML・SVG ER図・JSONレポートは[Live Demo](https://sqlapp.github.io/sqlapp/ja/demos.html)で閲覧できます）。
+以下は架空データとHSQLDBによるデモの出力例です（実際のHTML・SVG ER図・JSONレポートは[Live Demo](https://sqlapp.dev/ja/demos.html)で閲覧できます）。
 
 **構造の可視化（Mermaid出力例）。** HTML版ではクリック可能なSVG ER図からテーブル定義・DDLページへ直接移動できます。
 
@@ -74,12 +74,12 @@ Detection uses ordered row hashes as well as counts. No repair was executed.
 ## 自分のプロジェクトで2タスクから試す（Gradle Plugin）
 
 PostgreSQLのメタデータをエクスポートし（`dumpRows = false`）、オフラインHTMLリファレンスとクリック可能なER図を生成する最小設定です。
-リリースは[Plugin Portal](https://plugins.gradle.org/plugin/com.sqlapp.db)で確認し、`<sqlapp-version>`と`<jdbc-driver-version>`を実際に利用できるバージョンへ置き換えてください（このドキュメントは現在のソース`0.94.0`に合わせています）。
+リリースは[Plugin Portal](https://plugins.gradle.org/plugin/dev.sqlapp.db)で確認し、`<sqlapp-version>`と`<jdbc-driver-version>`を実際に利用できるバージョンへ置き換えてください（このドキュメントは現在のソース`0.94.0`に合わせています）。
 
 ```groovy
 plugins {
     id 'java'
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 repositories {
@@ -87,7 +87,7 @@ repositories {
 }
 
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 

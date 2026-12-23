@@ -118,7 +118,7 @@ The follow-up run covers the reproduced non-PostgreSQL failures, default and
 legacy resolver paths, incomplete lexical tokens, empty input and the existing
 whole-line comment extension point. The selected offline scopes are:
 
-- `:sqlapp-core:test --tests 'com.sqlapp.data.db.dialect.util.*Test'`.
+- `:sqlapp-core:test --tests 'dev.sqlapp.data.db.dialect.util.*Test'`.
 - Each of `mysql`, `mariadb`, `h2`, `hsql`, `sqlserver`, `sybase`, `oracle`,
   `saphana`, `postgres`, `db2`, `firebird`, `sqlite`, `spanner` and `virtica`:
   `:sqlapp-core-<module>:test --tests '*SqlSplitter*Test' --tests '*resolver.*Test'`.

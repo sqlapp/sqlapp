@@ -42,7 +42,7 @@ gradle.projectsEvaluated {
                 def parent = models.classLoaderCache.get().getClassLoader(models.runtimeClasspath.files)
                 def stepLoader = new URLClassLoader(entries.collect { it.toURI().toURL() } as URL[], parent)
                 try {
-                    def work = parent.loadClass('com.sqlapp.data.schemas.migration.MigrationTreeStep$Work')
+                    def work = parent.loadClass('dev.sqlapp.data.schemas.migration.MigrationTreeStep$Work')
                     def step = Class.forName('transform.BuildOrders', false, stepLoader)
                     assert work.isAssignableFrom(step)
                     assert step.classLoader == stepLoader

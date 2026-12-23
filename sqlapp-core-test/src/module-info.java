@@ -17,6 +17,6 @@
  * along with sqlapp-core-test.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.core.test {
-	requires transitive com.sqlapp.core;
+module dev.sqlapp.core.test {
+	requires transitive dev.sqlapp.core;
 }

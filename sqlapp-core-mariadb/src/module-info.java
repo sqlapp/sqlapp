@@ -17,17 +17,17 @@
  * along with sqlapp-core-mariadb.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.core.mariadb {
+module dev.sqlapp.core.mariadb {
 	requires java.xml;
 	requires java.sql;
-	requires com.sqlapp.core;
-	requires com.sqlapp.core.mysql;
-	exports com.sqlapp.data.db.dialect.mariadb;
-	exports com.sqlapp.data.db.dialect.mariadb.bulk;
-	exports com.sqlapp.data.db.dialect.mariadb.metadata;
-	exports com.sqlapp.data.db.dialect.mariadb.resolver;
-	provides com.sqlapp.jdbc.bulk.BulkInsertProvider with
-			com.sqlapp.data.db.dialect.mariadb.bulk.MariadbBulkInsertProvider;
-	provides com.sqlapp.jdbc.bulk.BulkUpsertProvider with
-			com.sqlapp.data.db.dialect.mariadb.bulk.MariadbBulkUpsertProvider;
+	requires dev.sqlapp.core;
+	requires dev.sqlapp.core.mysql;
+	exports dev.sqlapp.data.db.dialect.mariadb;
+	exports dev.sqlapp.data.db.dialect.mariadb.bulk;
+	exports dev.sqlapp.data.db.dialect.mariadb.metadata;
+	exports dev.sqlapp.data.db.dialect.mariadb.resolver;
+	provides dev.sqlapp.jdbc.bulk.BulkInsertProvider with
+			dev.sqlapp.data.db.dialect.mariadb.bulk.MariadbBulkInsertProvider;
+	provides dev.sqlapp.jdbc.bulk.BulkUpsertProvider with
+			dev.sqlapp.data.db.dialect.mariadb.bulk.MariadbBulkUpsertProvider;
 }

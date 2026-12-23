@@ -24,16 +24,16 @@ Java API、command、Gradle は同一の診断器とポリシー評価器を利�
 
 | 現在の実装 | 確認できた役割 | 本仕様での扱い |
 |---|---|---|
-| [MigrationAssessment](../../sqlapp-core/src/main/java/com/sqlapp/data/schemas/migration/assessment/MigrationAssessment.java) | `Finding` に ruleId、severity、evidence、object、reason、action、reference を保持 | 公開 record と enum を維持し、共通契約への adapter を追加 |
-| [VerifyDatabaseMigrationDdlPhasesCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/assessment/VerifyDatabaseMigrationDdlPhasesCommand.java) | フェーズ別 DDL 成果物の fingerprint と承認条件を検証 | DDL の意味を診断する機能とは区別。検証器をリスク診断器に転用しない |
-| [GenerateDiffSqlCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/GenerateDiffSqlCommand.java) | Schema 差分を共有 SQL Factory に渡して SQL を生成 | 同じ差分を診断へ入力。生成 SQL の文字列から差分を逆推定しない |
-| [SchemaCompatibilityAnalyzer](../../sqlapp-core/src/main/java/com/sqlapp/data/schemas/migration/SchemaCompatibilityAnalyzer.java) | テーブル・列・主キーを中心とした互換性検査 | 意味と既定動作を維持。一致検査は後続の別機能 |
-| [MigrationSqlInspection](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/schema/MigrationSqlInspection.java) | SQL 文・バッチ境界のプレビュー | SQL の意味解析や安全性診断として表示しない |
-| [PartitionPlanReport](../../sqlapp-core/src/main/java/com/sqlapp/data/db/partition/PartitionPlanReport.java) | パーティション専用 JSON/text レポート | 既存形式を維持。共通契約への将来の adapter を想定 |
+| [MigrationAssessment](../../sqlapp-core/src/main/java/dev/sqlapp/data/schemas/migration/assessment/MigrationAssessment.java) | `Finding` に ruleId、severity、evidence、object、reason、action、reference を保持 | 公開 record と enum を維持し、共通契約への adapter を追加 |
+| [VerifyDatabaseMigrationDdlPhasesCommand](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/migration/assessment/VerifyDatabaseMigrationDdlPhasesCommand.java) | フェーズ別 DDL 成果物の fingerprint と承認条件を検証 | DDL の意味を診断する機能とは区別。検証器をリスク診断器に転用しない |
+| [GenerateDiffSqlCommand](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/GenerateDiffSqlCommand.java) | Schema 差分を共有 SQL Factory に渡して SQL を生成 | 同じ差分を診断へ入力。生成 SQL の文字列から差分を逆推定しない |
+| [SchemaCompatibilityAnalyzer](../../sqlapp-core/src/main/java/dev/sqlapp/data/schemas/migration/SchemaCompatibilityAnalyzer.java) | テーブル・列・主キーを中心とした互換性検査 | 意味と既定動作を維持。一致検査は後続の別機能 |
+| [MigrationSqlInspection](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/migration/schema/MigrationSqlInspection.java) | SQL 文・バッチ境界のプレビュー | SQL の意味解析や安全性診断として表示しない |
+| [PartitionPlanReport](../../sqlapp-core/src/main/java/dev/sqlapp/data/db/partition/PartitionPlanReport.java) | パーティション専用 JSON/text レポート | 既存形式を維持。共通契約への将来の adapter を想定 |
 
 共通の診断型は `sqlapp-core` の移行パッケージ外、提案パッケージ
-`com.sqlapp.data.diagnostics` に配置する。DDL 固有の変更・ルールは
-`com.sqlapp.data.schemas.diagnostics` に置く。
+`dev.sqlapp.data.diagnostics` に配置する。DDL 固有の変更・ルールは
+`dev.sqlapp.data.schemas.diagnostics` に置く。
 共有モデルを複数の利用経路と assessment から利用するため core が必要である。
 YAML/JSON ファイル I/O、レポート出力と command は `sqlapp-command` が担当する。
 Gradle は lazy property の公開と command 呼び出しだけを担当する。
@@ -242,7 +242,7 @@ DDL payload は変更前後の ID、changeId と全ルール評価を含む。
 将来の live verification は追加フィールド/新 formatVersion で拡張する。
 
 fingerprint の正規化は既存実装を調査・再利用し、独立した canonical JSON 方式を新設しない。
-[MigrationPlanArtifact](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/schema/MigrationPlanArtifact.java)
+[MigrationPlanArtifact](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/migration/schema/MigrationPlanArtifact.java)
 は JSON の bytes ではなく、固定順のフィールドを `length:value;` で連結して UTF-8 で
 SHA-256 に渡している。表示用 JSON の整形と fingerprint 入力表現を分離する。
 このエンコード・hash 処理を互換性テスト付きで共通化し、新規成果物でも利用する。
@@ -340,8 +340,8 @@ Markdown は識別子等を escape する。SARIF 出力は [SARIF レポート]
 
 利用者向けガイドは [DDL risk diagnostics](../gradle-plugin/ddl-risk-diagnostics.md)。
 
-- core: `com.sqlapp.data.diagnostics`（共通契約と `FingerprintBuilder`）、
-  `com.sqlapp.data.schemas.diagnostics`（`DdlRiskAnalyzer`、DDL001〜006）、
+- core: `dev.sqlapp.data.diagnostics`（共通契約と `FingerprintBuilder`）、
+  `dev.sqlapp.data.schemas.diagnostics`（`DdlRiskAnalyzer`、DDL001〜006）、
   `MigrationAssessmentDiagnostics`（assessment adapter）。
 - command: `DiagnoseDdlRiskCommand`、YAML 設定、JSON / Markdown / console 出力。
 - Gradle: `diagnoseDdlRisk` / `DiagnoseDdlRiskTask`。
@@ -478,9 +478,9 @@ JSON レポートは同じ formatVersion のままフィールドを追加する
 
 ### 14.8 実装状況 (2026-12-12) {#148-implementation-status-2026-12-12}
 
-- core：`com.sqlapp.data.schemas.diagnostics` に `LiveDataOptions`、`DdlRiskLiveData`、
+- core：`dev.sqlapp.data.schemas.diagnostics` に `LiveDataOptions`、`DdlRiskLiveData`、
   `DdlRiskLiveDataException` と package-private の `LiveDataChecks`。
-  `com.sqlapp.data.diagnostics` に `LiveDataCheck` と `DiagnosticPolicy.failOnLiveDataFailure`。
+  `dev.sqlapp.data.diagnostics` に `LiveDataCheck` と `DiagnosticPolicy.failOnLiveDataFailure`。
   `FailureKind.DATABASE_ERROR`。`Dialect.getCharacterLengthFunction()`。
 - `DdlRiskResult.liveData()`、`DdlRiskSummary.findingsByLiveDataVerification()`、JSON
   レポートの `liveData` 部（formatVersion は同じ）。configuration fingerprint は

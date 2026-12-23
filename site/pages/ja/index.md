@@ -57,7 +57,7 @@ erDiagram
 
 生成されるHTMLサイトでは、SVG ER図のテーブル見出しをクリックするとそのテーブルの詳細ページ（列・制約・パーティション・表領域・Dialect固有の`CREATE` DDL）へ直接遷移し、ブラウザの「戻る」でズーム倍率・パン位置・検索・選択状態まで復元されます。
 
-- **ブラウザで実際の生成物を今すぐ見る**：[クリック可能なER図](/sqlapp/demos/offline-demo/relationships.html) · [20テーブルの業務DBリファレンス](/sqlapp/docs/examples/gradle-html/index.html) · [Live Demo一覧](/ja/demos)
+- **ブラウザで実際の生成物を今すぐ見る**：[クリック可能なER図](/demos/offline-demo/relationships.html) · [20テーブルの業務DBリファレンス](/docs/examples/gradle-html/index.html) · [Live Demo一覧](/ja/demos)
 - **自分のDBで2タスクから試す**：[コピペで動くGradleクイックスタート](/ja/start) · [実践レシピ集（Cookbook）](/ja/docs/getting-started/cookbook)
 
 ## 目的から選ぶ最短ルート

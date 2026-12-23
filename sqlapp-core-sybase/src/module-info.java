@@ -17,18 +17,18 @@
  * along with sqlapp-core-sybase.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.core.sybase {
+module dev.sqlapp.core.sybase {
 	requires java.xml;
 	requires java.sql;
-	requires com.sqlapp.core;
-	exports com.sqlapp.data.db.dialect.sybase;
-	exports com.sqlapp.data.db.dialect.sybase.bulk;
-	exports com.sqlapp.data.db.dialect.sybase.metadata;
-	exports com.sqlapp.data.db.dialect.sybase.resolver;
-	provides com.sqlapp.jdbc.bulk.BulkInsertProvider
-		with com.sqlapp.data.db.dialect.sybase.bulk.SybaseBulkInsertProvider;
-	provides com.sqlapp.jdbc.bulk.BulkUpsertProvider
-		with com.sqlapp.data.db.dialect.sybase.bulk.SybaseBulkUpsertProvider;
-	provides com.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider
-		with com.sqlapp.data.db.dialect.sybase.bulk.SybaseSetBasedMigrationSnapshotProvider;
+	requires dev.sqlapp.core;
+	exports dev.sqlapp.data.db.dialect.sybase;
+	exports dev.sqlapp.data.db.dialect.sybase.bulk;
+	exports dev.sqlapp.data.db.dialect.sybase.metadata;
+	exports dev.sqlapp.data.db.dialect.sybase.resolver;
+	provides dev.sqlapp.jdbc.bulk.BulkInsertProvider
+		with dev.sqlapp.data.db.dialect.sybase.bulk.SybaseBulkInsertProvider;
+	provides dev.sqlapp.jdbc.bulk.BulkUpsertProvider
+		with dev.sqlapp.data.db.dialect.sybase.bulk.SybaseBulkUpsertProvider;
+	provides dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider
+		with dev.sqlapp.data.db.dialect.sybase.bulk.SybaseSetBasedMigrationSnapshotProvider;
 }

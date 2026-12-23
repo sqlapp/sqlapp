@@ -39,7 +39,7 @@ PostgreSQL-named class alone is not an implementation gap.
 | DDL-risk character scans | `Postgres.getCharacterLengthFunction` | **Confirmed API boundary:** HiRDB LENGTH counts bytes for ordinary CHAR/VARCHAR but characters for national/mixed-character types and certain character sets. A single function-name hook cannot describe this. Keep it unset until a column-aware expression is supported; plain LENGTH would misreport Unicode character lengths. |
 
 Paths in the reference column are relative to
-`sqlapp-core-postgres/src/main/java/com/sqlapp/data/db/dialect/postgres/`.
+`sqlapp-core-postgres/src/main/java/dev/sqlapp/data/db/dialect/postgres/`.
 HiRDB counterparts are under the analogous `hirdb/` directory. Existing acceptance
 items in [BACKLOG.md](BACKLOG.md) retain their IDs and scopes; this comparison
 does not reopen deferred V01/V02 environment work.

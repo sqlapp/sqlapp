@@ -12,8 +12,8 @@ Gradle は、それらのチャネルの周りに独自のライフサイクル 
 `AbstractCommand` のデフォルトは `INFO` です。サポートされるレベルは、コマンド出力の最小値から最大値の順に、`ERROR`、`INFO`、および `DEBUG` です。
 
 ```java
-import com.sqlapp.data.db.command.ConsoleOutputLevel;
-import com.sqlapp.data.db.command.ExportSchemaXmlCommand;
+import dev.sqlapp.data.db.command.ConsoleOutputLevel;
+import dev.sqlapp.data.db.command.ExportSchemaXmlCommand;
 
 ExportSchemaXmlCommand command = new ExportSchemaXmlCommand();
 command.setConsoleOutputLevel(ConsoleOutputLevel.DEBUG);
@@ -73,7 +73,7 @@ sqlapp クラスは Log4j 2 API を使用します。アプリケーションは
     </Console>
   </Appenders>
   <Loggers>
-    <Logger name="com.sqlapp" level="info"/>
+    <Logger name="dev.sqlapp" level="info"/>
     <Root level="warn">
       <AppenderRef ref="Console"/>
     </Root>
@@ -81,7 +81,7 @@ sqlapp クラスは Log4j 2 API を使用します。アプリケーションは
 </Configuration>
 ```
 
-Dialect解決、メタデータ選択、ファイル処理、または SQL 生成を診断するときに、一時的に `com.sqlapp` を `debug` に上げます。診断後、より低いレベルに戻します。冗長 JDBC および SQL ログは大きくなる可能性があり、スキーマ名、SQL リテラル、またはデータ値が含まれる場合があります。
+Dialect解決、メタデータ選択、ファイル処理、または SQL 生成を診断するときに、一時的に `dev.sqlapp` を `debug` に上げます。診断後、より低いレベルに戻します。冗長 JDBC および SQL ログは大きくなる可能性があり、スキーマ名、SQL リテラル、またはデータ値が含まれる場合があります。
 
 ライブラリの利用者は、アプリケーション内に 1 つの一貫した Log4j 構成を保持する必要があります。 sqlapp を冗長にするためだけに、2 番目のデフォルト構成を再利用可能なライブラリにパッケージ化しないでください。
 

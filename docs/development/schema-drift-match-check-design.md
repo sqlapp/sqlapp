@@ -14,7 +14,7 @@ reports every difference it can prove, every difference it could not judge and e
 object it did not check.
 
 It is a separate feature from
-[SchemaCompatibilityAnalyzer](../../sqlapp-core/src/main/java/com/sqlapp/data/schemas/migration/SchemaCompatibilityAnalyzer.java).
+[SchemaCompatibilityAnalyzer](../../sqlapp-core/src/main/java/dev/sqlapp/data/schemas/migration/SchemaCompatibilityAnalyzer.java).
 
 | | Compatibility check (existing) | Drift match check (this specification) |
 |---|---|---|
@@ -24,7 +24,7 @@ It is a separate feature from
 | Result | `COMPATIBLE` / `CONDITIONAL` / `BREAKING` | Shared diagnostics contract |
 
 The existing analyzer, its meaning and its callers
-([MigrationSchemaDriftAssessor](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/schema/MigrationSchemaDriftAssessor.java))
+([MigrationSchemaDriftAssessor](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/migration/schema/MigrationSchemaDriftAssessor.java))
 are not changed.
 
 Like the DDL risk diagnostics, the result is not a guarantee. `NO_RISK_DETECTED` means
@@ -123,7 +123,7 @@ detected" for `RISK_DETECTED`; the stored enum value stays the shared one.
 ## 6. API and entry points
 
 - core: `SchemaDriftAnalyzer.analyze(expected, actual, options)` in
-  `com.sqlapp.data.schemas.diagnostics`, returning an immutable `SchemaDriftResult`.
+  `dev.sqlapp.data.schemas.diagnostics`, returning an immutable `SchemaDriftResult`.
 - command: `CheckSchemaDriftCommand` with a YAML configuration
   (`expectedSchemaFile`, `actualSchemaFile` or a data source, `reportFile`,
   `markdownReportFile`, `policy`).
@@ -181,7 +181,7 @@ Giving both `actualSchemaFile` and a data source is a configuration error.
 The user guide is [Schema drift match check](../gradle-plugin/schema-drift.md).
 
 - core: `SchemaDriftAnalyzer`, `SchemaDriftRules` (DRIFT001 to DRIFT010) and the
-  result types in `com.sqlapp.data.schemas.diagnostics`. The database condition
+  result types in `dev.sqlapp.data.schemas.diagnostics`. The database condition
   resolution of the DDL risk diagnostics is shared.
 - command: `CheckSchemaDriftCommand`, YAML configuration, and JSON / Markdown /
   console output (`SchemaDriftReport`).

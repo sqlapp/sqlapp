@@ -43,7 +43,7 @@ Java 25 validation: 345 unit tests and fourteen real tests passed (seven each on
 disposable 11.5.8.0 and 12.1.5.0), with zero failures/errors/skips. Command:
 
 ```powershell
-./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'com.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
+./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
 ```
 
 No production or external database was accessed. Owned test containers were
@@ -95,7 +95,7 @@ The earlier targeted fixture failures described above were resolved; the full
 combined run then passed:
 
 ```powershell
-./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'com.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
+./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
 ```
 
 No external or production database was accessed. The two owned containers and
@@ -143,7 +143,7 @@ errors or skips. Commands:
 
 ```powershell
 ./gradlew.bat :sqlapp-core-db2:test --console=plain
-./gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'com.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
+./gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
 ```
 
 No production or external database was accessed; owned verification containers
@@ -225,7 +225,7 @@ resolution and catalog queries are unchanged; real older-server runs remain open
 Validation command (Java 25):
 
 ```powershell
-./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'com.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
+./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
 ```
 
 Result: 331 DB2 unit tests and ten real tests passed (five on each version), with
@@ -293,7 +293,7 @@ Real execution also found and corrected these recreation failures:
 Final verification used the repository wrapper and Amazon Corretto 25.0.3:
 
 ```powershell
-./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'com.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
+./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
 ```
 
 All **327 unit tests and 10 real-database tests passed**, zero failures/errors/skips.

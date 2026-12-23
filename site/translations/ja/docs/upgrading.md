@@ -5,6 +5,26 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## 名前空間とウェブサイトの移行 {#namespace-and-website-migration}
+
+すべての Java パッケージを `com.sqlapp` から `dev.sqlapp` に移行しました。
+アプリケーションを再コンパイルし、import、完全修飾クラス名、リフレクション設定、
+ログカテゴリ、Spring のスキャン対象、サービス登録、リソースパスを更新してください。
+旧クラス名を含む Java シリアライズ済みオブジェクトは移行または再生成が必要です。
+旧名前空間の別名は提供しません。
+ソースのチェックアウトを更新した後はクリーンビルドを行い、旧クラスファイルや
+サービス定義がビルド出力に残らないようにしてください。
+
+Maven の group ID は `com.sqlapp` から `dev.sqlapp` に変わります。
+artifact 名とバージョンは変更しません。Gradle プラグイン ID は `com.sqlapp.db` から
+`dev.sqlapp.db` に変わります。sqlapp の依存関係とプラグインをまとめて更新してください。
+自動モジュール名と OSGi シンボル名も新しい名前空間に変わります。
+
+ドキュメントサイトは <https://sqlapp.dev/> に移転し、ベースパスをルートに変更します。
+GitHub リポジトリの URL は変更しません。旧パッケージを参照する生成コードと
+ドキュメントを再生成してください。パッケージ名の変更によって Schema XML の要素名や
+データベース SQL は変わりません。独自のクラス名設定は更新が必要です。
+
 ## sqlapp-jdbcの列追加とタイムアウト {#sqlapp-jdbc-additive-schema-changes-and-timeouts}
 
 Entityのupdate、merge、ツリー・セッション書き込みは、テーブルにほかの書き込み可能列があっても、
@@ -70,7 +90,7 @@ SNAPPY・GZIP・ZSTD・LZ4_RAW・従来のLZ4で圧縮されたファイルを�
 
 新しい `getSql()` で失敗したSQLを取得できる場合、`SqlappJdbcException` のメッセージの末尾に
 `(getSql() returns the SQL)` が付きます。メッセージ全体を比較するコードを更新してください。
-クライアントは、ロガー `com.sqlapp.jdbc.client.SqlappJdbcClient` でSQLを `DEBUG` に出力するようになりました。
+クライアントは、ロガー `dev.sqlapp.jdbc.client.SqlappJdbcClient` でSQLを `DEBUG` に出力するようになりました。
 バインド値は `Builder.logParameterValues(true)` の場合だけ出力します。
 
 ## sqlapp-jdbcのファイル形式 {#sqlapp-jdbc-file-formats}
@@ -108,7 +128,7 @@ File ImportはCSV Exportと対になり、NULL以外のバイナリ列に正規�
 
 ## パーティション保守 {#partition-maintenance}
 
-自動パーティション生成データベース（ClickHouse 24.8 以降および Vertica 25.1 以降の `DROP_PARTITION` と `MOVE`）での直接的なパーティション期限切れ処理に対応するため、`com.sqlapp.data.db.partition` の Java API と Vertica の Dialect リゾルバに以下の 1.0 以前の変更があります。
+自動パーティション生成データベース（ClickHouse 24.8 以降および Vertica 25.1 以降の `DROP_PARTITION` と `MOVE`）での直接的なパーティション期限切れ処理に対応するため、`dev.sqlapp.data.db.partition` の Java API と Vertica の Dialect リゾルバに以下の 1.0 以前の変更があります。
 
 - `VerticaDialectResolver` は Vertica 25.1 以降を `Vertica25_1`（`Vertica12_0_4` を継承）へ解決するようになり、Vertica 25.1 以降で保持期間に基づくパーティション保守（`DROP_PARTITION` および `MOVE`）を有効化しました。旧バージョンの Vertica は引き続き従来の Dialect クラスに解決され、パーティション保守では `UNSUPPORTED` を報告します。Vertica 25.1 以降の具象 Dialect クラスを検証しているテストや呼び出し元を更新してください。
 - `PartitionPlan.detaches()` を `PartitionPlan.expiries()` に改名しました。計画された期限切れ操作を参照する Java の呼び出し元やテストを更新してください。
@@ -148,7 +168,7 @@ AlloyDBではAUTOをTRUNCATEへ、YugabyteDBとCockroachDBではDELETEへ解決�
 ## Transformの公開結果 {#transform-publication-outcomes}
 
 MySQLとMariaDBのTransform公開例外は、
-`com.sqlapp.jdbc.bulk.MigrationModelPublicationException.Outcome`を共有するようになりました。
+`dev.sqlapp.jdbc.bulk.MigrationModelPublicationException.Outcome`を共有するようになりました。
 MySQL固有の例外クラスと`outcome()`／`target()`の意味は維持しますが、enumのバイナリ名と
 `outcome()`の戻り値型は`MySqlModelPublicationException.Outcome`から共通型へ移動しました。
 明示的なimportを共通enumへ変更し、更新したsqlappモジュールと一緒に再コンパイルしてください。
@@ -168,7 +188,7 @@ MySQL固有の例外クラスと`outcome()`／`target()`の意味は維持しま
 ```groovy
 generateDiffSql {
     equalsHandler {
-        setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)
+        setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)
     }
 }
 ```
@@ -209,7 +229,7 @@ SQL を生成します。
 
 ## 従来の Graphviz レンダラーの削除 {#legacy-graphviz-renderer-removal}
 
-レガシー `sqlapp-graphviz` モジュールはこのソース ツリーから削除され、ビルドまたは公開されなくなります。 `com.sqlapp.graphviz` をインポートするアプリケーションは、レンダリング コードを `sqlapp-elk-svg` に移行する必要があります。 ELK API はドロップイン交換品ではありません。現在の HTML ドキュメントと ER ダイアグラム コマンドはすでに ELK を使用しており、レンダラー構成を変更する必要はありません。以前に公開された Graphviz 成果物は、この変更によって削除されません。
+レガシー `sqlapp-graphviz` モジュールはこのソース ツリーから削除され、ビルドまたは公開されなくなります。 `dev.sqlapp.graphviz` をインポートするアプリケーションは、レンダリング コードを `sqlapp-elk-svg` に移行する必要があります。 ELK API はドロップイン交換品ではありません。現在の HTML ドキュメントと ER ダイアグラム コマンドはすでに ELK を使用しており、レンダラー構成を変更する必要はありません。以前に公開された Graphviz 成果物は、この変更によって削除されません。
 
 ## 1。現在の入力を記録する {#1-record-the-current-inputs}
 
@@ -231,14 +251,14 @@ Gradle プラグイン、コア、コマンド、レンダラー、テスト サ
 
 ```groovy
 plugins {
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 def sqlappVersion = '<sqlapp-version>'
 
 dependencies {
-    implementation "com.sqlapp:sqlapp-core:${sqlappVersion}"
-    runtimeOnly "com.sqlapp:sqlapp-core-postgres:${sqlappVersion}"
+    implementation "dev.sqlapp:sqlapp-core:${sqlappVersion}"
+    runtimeOnly "dev.sqlapp:sqlapp-core-postgres:${sqlappVersion}"
 }
 ```
 
@@ -276,7 +296,7 @@ Gradle:
 Maven:
 
 ```shell
-./mvnw dependency:tree "-Dincludes=com.sqlapp:*"
+./mvnw dependency:tree "-Dincludes=dev.sqlapp:*"
 ```
 
 sqlapp バージョンが 1 つ選択されていること、および目的のDialectとドライバーが存在することを確認します。パッケージ化されたアプリケーションとコンパイル クラスパスを確認してください。Dialectは、サービス記述子を通じて実行時に検出されます。

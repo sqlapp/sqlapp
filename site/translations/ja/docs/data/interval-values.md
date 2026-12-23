@@ -1,6 +1,6 @@
 # 間隔値: 段階的な置換 {#interval-values-staged-replacement}
 
-`sqlapp-core` は、独立した不変の値 `com.sqlapp.data.interval.IntervalValue` を提供します。従来の `Interval*` API は、4 つの保存されたフィールドを維持しながら、値の算術演算をこのモデルに委任するようになりました。 DataType 識別子、Schema XML メタデータ、およびファイル形式の選択は変更されません。新しい依存関係は必要ありません。新しい値の PostgreSQL JDBC/COPY のサポートについては、4 ステージで説明されています。専用の移行ファイル アダプターは後の段階に残ります。
+`sqlapp-core` は、独立した不変の値 `dev.sqlapp.data.interval.IntervalValue` を提供します。従来の `Interval*` API は、4 つの保存されたフィールドを維持しながら、値の算術演算をこのモデルに委任するようになりました。 DataType 識別子、Schema XML メタデータ、およびファイル形式の選択は変更されません。新しい依存関係は必要ありません。新しい値の PostgreSQL JDBC/COPY のサポートについては、4 ステージで説明されています。専用の移行ファイル アダプターは後の段階に残ります。
 
 ```java
 var value = IntervalValue.parse("P1Y2M-3DT4H5M6.123456789S");

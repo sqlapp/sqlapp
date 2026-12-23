@@ -1656,7 +1656,7 @@ key. `getSql()` has no bind values, but it has the literals written into the SQL
 
 The client logs the SQL of queries, counts, updates, calls, `find` and object writes
 before it runs, at `DEBUG` with the Log4j 2 API and the logger
-`com.sqlapp.jdbc.client.SqlappJdbcClient`. A batch logs its SQL once. Tree writes,
+`dev.sqlapp.jdbc.client.SqlappJdbcClient`. A batch logs its SQL once. Tree writes,
 tree sessions, bulk input and file imports are not logged.
 
 Bind values are not logged, because they can be passwords or personal data. To log

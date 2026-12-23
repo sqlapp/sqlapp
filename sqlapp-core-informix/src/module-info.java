@@ -17,21 +17,21 @@
  * along with sqlapp-core-informix.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.core.informix {
+module dev.sqlapp.core.informix {
 	requires java.xml;
 	requires java.sql;
-	requires com.sqlapp.core;
-	exports com.sqlapp.data.db.dialect.informix;
-	exports com.sqlapp.data.db.dialect.informix.bulk;
-	exports com.sqlapp.data.db.dialect.informix.partition;
-//	exports com.sqlapp.data.db.dialect.informix.metadata;
-	exports com.sqlapp.data.db.dialect.informix.resolver;
-	provides com.sqlapp.jdbc.bulk.BulkInsertProvider
-		with com.sqlapp.data.db.dialect.informix.bulk.InformixBulkInsertProvider;
-	provides com.sqlapp.jdbc.bulk.BulkUpsertProvider
-		with com.sqlapp.data.db.dialect.informix.bulk.InformixBulkUpsertProvider;
-	provides com.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider
-		with com.sqlapp.data.db.dialect.informix.bulk.InformixSetBasedMigrationSnapshotProvider;
-	provides com.sqlapp.jdbc.bulk.AtomicTableReplacementProvider
-		with com.sqlapp.data.db.dialect.informix.bulk.InformixAtomicTableReplacementProvider;
+	requires dev.sqlapp.core;
+	exports dev.sqlapp.data.db.dialect.informix;
+	exports dev.sqlapp.data.db.dialect.informix.bulk;
+	exports dev.sqlapp.data.db.dialect.informix.partition;
+//	exports dev.sqlapp.data.db.dialect.informix.metadata;
+	exports dev.sqlapp.data.db.dialect.informix.resolver;
+	provides dev.sqlapp.jdbc.bulk.BulkInsertProvider
+		with dev.sqlapp.data.db.dialect.informix.bulk.InformixBulkInsertProvider;
+	provides dev.sqlapp.jdbc.bulk.BulkUpsertProvider
+		with dev.sqlapp.data.db.dialect.informix.bulk.InformixBulkUpsertProvider;
+	provides dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider
+		with dev.sqlapp.data.db.dialect.informix.bulk.InformixSetBasedMigrationSnapshotProvider;
+	provides dev.sqlapp.jdbc.bulk.AtomicTableReplacementProvider
+		with dev.sqlapp.data.db.dialect.informix.bulk.InformixAtomicTableReplacementProvider;
 }

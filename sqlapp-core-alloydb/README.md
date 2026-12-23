@@ -156,7 +156,7 @@ lineageコメントをrollbackします。TABLEは管理表の実体・索引・
 
 ### Dialect selection
 
-Add `com.sqlapp:sqlapp-core-alloydb` at the same version as the other sqlapp
+Add `dev.sqlapp:sqlapp-core-alloydb` at the same version as the other sqlapp
 artifacts. Continue using the existing high-level entry point:
 
 ```java

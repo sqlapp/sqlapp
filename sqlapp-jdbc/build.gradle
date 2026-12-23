@@ -1,5 +1,5 @@
 plugins {
-	id ('com.sqlapp.maven-deploy')
+	id ('dev.sqlapp.maven-deploy')
 }
 
 java {
@@ -45,7 +45,7 @@ dependencies {
 
 jar {
 	manifest {
-		attributes "Automatic-Module-Name": "com.sqlapp.jdbc"
+		attributes "Automatic-Module-Name": "dev.sqlapp.jdbc"
 	}
 }
 
@@ -68,7 +68,7 @@ tasks.register('testWithoutBeanValidation', Test) {
 		!name.startsWith('jakarta.el-api-')
 	}
 	filter {
-		includeTestsMatching 'com.sqlapp.jdbc.client.BeanValidationClasspathIsolationTest'
+		includeTestsMatching 'dev.sqlapp.jdbc.client.BeanValidationClasspathIsolationTest'
 	}
 }
 
@@ -86,14 +86,14 @@ tasks.register('testWithoutBeanValidationProvider', Test) {
 		!name.startsWith('jakarta.el-api-')
 	}
 	filter {
-		includeTestsMatching 'com.sqlapp.jdbc.client.BeanValidationNoProviderTest'
+		includeTestsMatching 'dev.sqlapp.jdbc.client.BeanValidationNoProviderTest'
 	}
 }
 
 tasks.named('test') {
 	filter {
-		excludeTestsMatching 'com.sqlapp.jdbc.client.BeanValidationClasspathIsolationTest'
-		excludeTestsMatching 'com.sqlapp.jdbc.client.BeanValidationNoProviderTest'
+		excludeTestsMatching 'dev.sqlapp.jdbc.client.BeanValidationClasspathIsolationTest'
+		excludeTestsMatching 'dev.sqlapp.jdbc.client.BeanValidationNoProviderTest'
 	}
 }
 
@@ -108,7 +108,7 @@ tasks.register('fileImportBenchmark', JavaExec) {
 	description = 'Measures complete CSV merge into embedded H2 (including validation and commit).'
 	dependsOn testClasses
 	classpath = sourceSets.test.runtimeClasspath
-	mainClass = 'com.sqlapp.jdbc.client.FileImportBenchmark'
+	mainClass = 'dev.sqlapp.jdbc.client.FileImportBenchmark'
 	maxHeapSize = '512m'
 	args providers.gradleProperty('importRows').getOrElse('100000')
 }

@@ -1,6 +1,6 @@
 # CockroachDB dialect
 
-Add `com.sqlapp:sqlapp-core-cockroach` at the same version as the other sqlapp
+Add `dev.sqlapp:sqlapp-core-cockroach` at the same version as the other sqlapp
 artifacts. It reuses `sqlapp-core-postgres` and its PostgreSQL JDBC driver;
 no Cockroach-specific driver or shared Schema XML change is required.
 

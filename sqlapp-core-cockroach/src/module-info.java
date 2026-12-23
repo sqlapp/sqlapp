@@ -1,10 +1,10 @@
-module com.sqlapp.core.cockroach {
+module dev.sqlapp.core.cockroach {
 	requires java.sql;
-	requires com.sqlapp.core;
-	requires com.sqlapp.core.postgres;
-	exports com.sqlapp.data.db.dialect.cockroach;
-	exports com.sqlapp.data.db.dialect.cockroach.resolver;
-	provides com.sqlapp.data.db.dialect.resolver.ProductNameDialectResolver with com.sqlapp.data.db.dialect.cockroach.resolver.CockroachDialectResolver;
-	provides com.sqlapp.jdbc.bulk.BulkInsertProvider with com.sqlapp.data.db.dialect.cockroach.bulk.CockroachBulkInsertProvider;
-	provides com.sqlapp.jdbc.bulk.BulkUpsertProvider with com.sqlapp.data.db.dialect.cockroach.bulk.CockroachBulkUpsertProvider;
+	requires dev.sqlapp.core;
+	requires dev.sqlapp.core.postgres;
+	exports dev.sqlapp.data.db.dialect.cockroach;
+	exports dev.sqlapp.data.db.dialect.cockroach.resolver;
+	provides dev.sqlapp.data.db.dialect.resolver.ProductNameDialectResolver with dev.sqlapp.data.db.dialect.cockroach.resolver.CockroachDialectResolver;
+	provides dev.sqlapp.jdbc.bulk.BulkInsertProvider with dev.sqlapp.data.db.dialect.cockroach.bulk.CockroachBulkInsertProvider;
+	provides dev.sqlapp.jdbc.bulk.BulkUpsertProvider with dev.sqlapp.data.db.dialect.cockroach.bulk.CockroachBulkUpsertProvider;
 }

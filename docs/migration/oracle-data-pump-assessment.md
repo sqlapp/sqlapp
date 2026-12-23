@@ -17,10 +17,10 @@ A complete two-phase configuration can keep full data scans disabled until an
 approved run. Supply the Oracle JDBC driver version approved for the build:
 
 ```groovy
-import com.sqlapp.data.schemas.migration.assessment.MigrationAssessment
+import dev.sqlapp.data.schemas.migration.assessment.MigrationAssessment
 
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-oracle:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-oracle:<sqlapp-version>'
     runtimeOnly 'com.oracle.database.jdbc:ojdbc11:<approved-driver-version>'
 }
 

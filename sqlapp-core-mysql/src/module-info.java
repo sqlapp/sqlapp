@@ -18,25 +18,25 @@
  * &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.core.mysql {
+module dev.sqlapp.core.mysql {
 	requires java.xml;
 	requires java.sql;
-	requires com.sqlapp.core;
+	requires dev.sqlapp.core;
 
-	exports com.sqlapp.data.db.dialect.mysql;
-	exports com.sqlapp.data.db.dialect.mysql.bulk;
-	exports com.sqlapp.data.db.dialect.mysql.model;
-	exports com.sqlapp.data.db.dialect.mysql.metadata;
-	exports com.sqlapp.data.db.dialect.mysql.resolver;
-	exports com.sqlapp.data.db.dialect.mysql.sql to com.sqlapp.core;
-	provides com.sqlapp.jdbc.bulk.MigrationModelExecutorProvider with
-		com.sqlapp.data.db.dialect.mysql.model.MySqlMigrationModelExecutorProvider;
-	provides com.sqlapp.jdbc.bulk.BulkInsertProvider with
-			com.sqlapp.data.db.dialect.mysql.bulk.MySqlBulkInsertProvider;
-	provides com.sqlapp.jdbc.bulk.BulkUpsertProvider with
-		com.sqlapp.data.db.dialect.mysql.bulk.MySqlBulkUpsertProvider;
-	provides com.sqlapp.jdbc.bulk.GeneratedKeyCounterProvider with
-		com.sqlapp.data.db.dialect.mysql.bulk.MySqlGeneratedKeyCounterProvider;
-	provides com.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with
-		com.sqlapp.data.db.dialect.mysql.bulk.MySqlSetBasedMigrationSnapshotProvider;
+	exports dev.sqlapp.data.db.dialect.mysql;
+	exports dev.sqlapp.data.db.dialect.mysql.bulk;
+	exports dev.sqlapp.data.db.dialect.mysql.model;
+	exports dev.sqlapp.data.db.dialect.mysql.metadata;
+	exports dev.sqlapp.data.db.dialect.mysql.resolver;
+	exports dev.sqlapp.data.db.dialect.mysql.sql to dev.sqlapp.core;
+	provides dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider with
+		dev.sqlapp.data.db.dialect.mysql.model.MySqlMigrationModelExecutorProvider;
+	provides dev.sqlapp.jdbc.bulk.BulkInsertProvider with
+			dev.sqlapp.data.db.dialect.mysql.bulk.MySqlBulkInsertProvider;
+	provides dev.sqlapp.jdbc.bulk.BulkUpsertProvider with
+		dev.sqlapp.data.db.dialect.mysql.bulk.MySqlBulkUpsertProvider;
+	provides dev.sqlapp.jdbc.bulk.GeneratedKeyCounterProvider with
+		dev.sqlapp.data.db.dialect.mysql.bulk.MySqlGeneratedKeyCounterProvider;
+	provides dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with
+		dev.sqlapp.data.db.dialect.mysql.bulk.MySqlSetBasedMigrationSnapshotProvider;
 }

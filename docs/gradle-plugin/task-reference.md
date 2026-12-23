@@ -3,7 +3,7 @@
 [Task guide](README.md) · [Getting started](getting-started.md) ·
 [Custom task examples](custom-tasks-and-migrations.md)
 
-The `com.sqlapp.db` plugin registers the tasks in the first table. Additional
+The `dev.sqlapp.db` plugin registers the tasks in the first table. Additional
 public task types can be registered by a consuming build. Task names and
 property names are user-facing API.
 
@@ -16,7 +16,7 @@ remain a separate format.
 still open a connection and execute metadata or SELECT statements. A mutating
 task can issue DDL or DML and must be configured with the intended target.
 
-## Tasks registered by `com.sqlapp.db`
+## Tasks registered by `dev.sqlapp.db`
 
 Each task belongs to one of these groups, so `gradlew tasks` lists them by
 purpose. Use `gradlew tasks --group "sqlapp migration"` to show one group.
@@ -100,7 +100,7 @@ one.
 | `loadLegacyHierarchy` | `LoadLegacyHierarchyTask` | `loadPlanFile`, `schemaFile`, `dataSource` | Executes hierarchy load plan | Mutates target |
 
 The source of truth for fixed registration is
-[`DbPlugin`](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/DbPlugin.java).
+[`DbPlugin`](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/DbPlugin.java).
 
 ## Shared task properties
 
@@ -362,7 +362,7 @@ registered by `DbPlugin` under a fixed name:
 Register a type with a project-specific name:
 
 ```groovy
-import com.sqlapp.gradle.plugins.ExportDataTask
+import dev.sqlapp.gradle.plugins.ExportDataTask
 
 tasks.register('exportCustomerData', ExportDataTask) {
     // task properties

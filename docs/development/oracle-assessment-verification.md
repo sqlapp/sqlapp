@@ -72,7 +72,7 @@ The Oracle integration test can be repeated against Oracle Free 23 with:
 
 ```text
 gradlew.bat :sqlapp-core-dialect-test:dockerTest \
-  --tests com.sqlapp.data.db.dialect.test.oracle.OracleMigrationAssessmentDockerTest
+  --tests dev.sqlapp.data.db.dialect.test.oracle.OracleMigrationAssessmentDockerTest
 ```
 
 The test uses a Hikari `DataSource` for a separate account granted only

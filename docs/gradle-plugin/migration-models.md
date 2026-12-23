@@ -45,7 +45,7 @@ shows the same flow as separate tasks.
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-duckdb:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-duckdb:<sqlapp-version>'
     runtimeOnly 'org.duckdb:duckdb_jdbc:<duckdb-version>'
 }
 
@@ -204,7 +204,7 @@ Use the same task and YAML with a ClickHouse connection:
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-clickhouse:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-clickhouse:<sqlapp-version>'
     runtimeOnly 'com.clickhouse:clickhouse-jdbc:<clickhouse-jdbc-version>:all'
 }
 
@@ -932,7 +932,7 @@ itself still reads and writes older servers; only model execution needs 10+.
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
 }
 
 executeMigrationModels {
@@ -1231,7 +1231,7 @@ sources before the task runs, so an edited class is used by the next run:
 sourceSets { transform }                              // src/transform/java
 
 dependencies {
-    transformCompileOnly "com.sqlapp:sqlapp-core:$sqlappVersion"   // MigrationTreeStep, JdbcTreeDataSession
+    transformCompileOnly "dev.sqlapp:sqlapp-core:$sqlappVersion"   // MigrationTreeStep, JdbcTreeDataSession
 }
 
 executeMigrationModels {

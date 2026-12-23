@@ -6,7 +6,7 @@ The in-repository
 [`sqlapp-gradle-example`](../../examples/gradle/README.md)
 is the runnable configuration for this plugin. Its
 [`build.gradle.kts`](../../examples/gradle/build.gradle.kts)
-contains both the tasks registered by `com.sqlapp.db` and custom task-type
+contains both the tasks registered by `dev.sqlapp.db` and custom task-type
 registrations. Use it as a working catalog; copy only the blocks needed by
 your project. The project lives in `examples/gradle/` and remains an independent build.
 Both the plugin and dialect use the pinned `sqlappVersion` property.
@@ -26,7 +26,7 @@ dataSourceProperties=./src/main/config/local/dataSource.properties
 defaultEncoding=UTF-8
 ```
 
-`db` becomes the suffix of `com.sqlapp:sqlapp-core-${db}`. Supported values
+`db` becomes the suffix of `dev.sqlapp:sqlapp-core-${db}`. Supported values
 listed by the example are `db2`, `derby`, `firebird`, `h2`, `hsql`, `mariadb`,
 `mysql`, `oracle`, `postgres`, `saphana`, `sqlite`, `sqlserver`, and `sybase`.
 Set a matching JDBC artifact in `jdbc_driver`.

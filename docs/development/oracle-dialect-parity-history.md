@@ -103,10 +103,10 @@ alternate types and Domain references still remains.
 Commands run (`--gradle-user-home .gradle-user-home` was given to each command):
 
 ```powershell
-.\gradlew.bat :sqlapp-core:test --tests 'com.sqlapp.data.schemas.DomainChecksTest'
-.\gradlew.bat :sqlapp-core-oracle:test --tests 'com.sqlapp.data.db.dialect.oracle.metadata.OracleDomainNamedChecksTest' :sqlapp-core-postgres:test --tests 'com.sqlapp.data.db.dialect.postgres.metadata.PostgresDomainNamedChecksTest'
+.\gradlew.bat :sqlapp-core:test --tests 'dev.sqlapp.data.schemas.DomainChecksTest'
+.\gradlew.bat :sqlapp-core-oracle:test --tests 'dev.sqlapp.data.db.dialect.oracle.metadata.OracleDomainNamedChecksTest' :sqlapp-core-postgres:test --tests 'dev.sqlapp.data.db.dialect.postgres.metadata.PostgresDomainNamedChecksTest'
 .\gradlew.bat :sqlapp-core:test
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-core-postgres:test :sqlapp-core-h2:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*'
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-core-postgres:test :sqlapp-core-h2:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*'
 ```
 
 The first compilation of the shared model needed required methods, and the broad tests needed the Factory registration and the expected type count for the new Schema type to be fixed.
@@ -198,10 +198,10 @@ The added complete DDL tests were rerun after fixing expectations about the cons
 Main commands run (`--gradle-user-home .gradle-user-home` was given to each command):
 
 ```powershell
-.\gradlew.bat :sqlapp-core:test --tests 'com.sqlapp.data.schemas.DomainColumnsTest' --tests 'com.sqlapp.data.schemas.ColumnDomainReferenceTest'
-.\gradlew.bat :sqlapp-core-oracle:test --tests 'com.sqlapp.data.db.dialect.oracle.metadata.OracleMultiColumnDomainTest' --tests 'com.sqlapp.data.db.dialect.oracle.metadata.Oracle26aiDualityDetailsTest'
+.\gradlew.bat :sqlapp-core:test --tests 'dev.sqlapp.data.schemas.DomainColumnsTest' --tests 'dev.sqlapp.data.schemas.ColumnDomainReferenceTest'
+.\gradlew.bat :sqlapp-core-oracle:test --tests 'dev.sqlapp.data.db.dialect.oracle.metadata.OracleMultiColumnDomainTest' --tests 'dev.sqlapp.data.db.dialect.oracle.metadata.Oracle26aiDualityDetailsTest'
 .\gradlew.bat :sqlapp-core:test :sqlapp-core-oracle:test :sqlapp-core-postgres:test :sqlapp-core-h2:test --continue
-.\gradlew.bat :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*'
+.\gradlew.bat :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*'
 ```
 
 A structured editing API for Flexible/Enumerated Domains, named NOT NULL and the annotation scope of single-column Domains
@@ -368,7 +368,7 @@ Main verification commands (`--gradle-user-home .gradle-user-home` was given):
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleAlterDomainTest' --tests '*OracleDomainDependenciesTest' --tests '*OracleDomainMigrationOrderTest' --tests '*OracleAdvancedDomainDefinitionTest' --tests '*OracleDomainCheckTest'
-.\gradlew.bat :sqlapp-core:test :sqlapp-core-oracle:test :sqlapp-core-postgres:test :sqlapp-core-h2:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core:test :sqlapp-core-oracle:test :sqlapp-core-postgres:test :sqlapp-core-h2:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 Specification references: [ALTER DOMAIN](https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/alter-domain.html),
@@ -414,7 +414,7 @@ Main commands run (`--gradle-user-home .gradle-user-home` was given):
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleCatalogDomainAdditionOrderTest' --tests '*OracleDomainMigrationOrderTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 ## 2026-10-16: consistency of Domain metadata and character type inference
@@ -445,7 +445,7 @@ Commands run (`--gradle-user-home .gradle-user-home` was given):
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleDomainMetadataIntegrityTest' --tests '*OracleAdvancedDomainDefinitionTest' --tests '*OracleDomainAssociationTest' --tests '*OracleDomainAnnotationIdentityTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 ## 2026-10-16: regenerating PACKAGE/TYPE and each BODY
@@ -475,7 +475,7 @@ Commands run (`--gradle-user-home .gradle-user-home` was given):
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OraclePackageTypeRecreationTest' --tests '*OracleRoutineRecreationTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 ## 2026-10-16: CREATE/REFRESH of Materialized Views
@@ -512,7 +512,7 @@ Commands run (`--gradle-user-home .gradle-user-home` was given):
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleMviewRecreationTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 Specification references:
@@ -561,7 +561,7 @@ Commands run (`--gradle-user-home .gradle-user-home` was given):
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleObjectMetadataBulkTest' --tests '*OracleMviewRecreationTest'
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleTableAnnotationIdentityTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 Specification references:
@@ -624,7 +624,7 @@ Commands run (all given --gradle-user-home .gradle-user-home):
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleMetadataPermissionTest' --tests '*OracleAdvancedDomainDefinitionTest' --tests '*OracleDomainMetadataIntegrityTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 ## 2026-10-16: auxiliary Mview settings without GET_DDL
@@ -648,7 +648,7 @@ Commands run (all given --gradle-user-home .gradle-user-home):
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleMviewRecreationTest' --tests '*OracleMetadataPermissionTest' --tests '*OracleObjectMetadataBulkTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 Specification references:
@@ -710,7 +710,7 @@ Commands run (all given --gradle-user-home .gradle-user-home):
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleSchemaParityRegressionTest' --tests '*OracleIndexPlacementRegressionTest'
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleSchemaParityRegressionTest' --tests '*OracleColumnDomainReferenceTest'
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleSchemaParityRegressionTest' --tests '*OracleDomainAlterTableTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleSchemaParityRegressionTest'
 ```
 
@@ -764,7 +764,7 @@ Commands run (all given --gradle-user-home .gradle-user-home):
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleColumnVisibilityTest' --tests '*OracleSchemaParityRegressionTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 .\gradlew.bat :sqlapp-core-oracle:test
 ```
 
@@ -806,7 +806,7 @@ Commands run (all given --gradle-user-home .gradle-user-home):
 
 ```powershell
 .\gradlew.bat :sqlapp-core:test --tests '*IdentityColumnOptionsTest' :sqlapp-core-oracle:test --tests '*OracleIdentityOptionsTest' --tests '*OracleColumnVisibilityTest' --tests '*OracleSchemaParityRegressionTest'
-.\gradlew.bat :sqlapp-core:test :sqlapp-core-postgres:test :sqlapp-core-h2:test :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core:test :sqlapp-core-postgres:test :sqlapp-core-h2:test :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 Specification references:
@@ -840,7 +840,7 @@ Commands run (all given --gradle-user-home .gradle-user-home):
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleGeneratedColumnAlterTest' --tests '*OracleIdentityOptionsTest' --tests '*OracleColumnVisibilityTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 Specification references:
@@ -873,7 +873,7 @@ Commands run (all given --gradle-user-home .gradle-user-home):
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleIotIndexRecreationTest' --tests '*OracleIndexPlacementRegressionTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 Specification references:
@@ -906,7 +906,7 @@ Commands run (all given --gradle-user-home .gradle-user-home):
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleIndexStateTest' --tests '*OracleIotIndexRecreationTest' --tests '*Oracle23aiIndexReaderTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 Specification references:
@@ -950,7 +950,7 @@ Commands run (all given --gradle-user-home .gradle-user-home):
 .\gradlew.bat :sqlapp-core-oracle:compileJava
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleIndexPartitionCompressionTest' --tests '*OracleIndexPlacementRegressionTest' --tests '*OracleIotIndexRecreationTest'
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleAlterTableFactoryTest' --tests '*OracleIndexPartitionCompressionTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 Specification references:
@@ -994,7 +994,7 @@ Commands run (all given --gradle-user-home .gradle-user-home):
 .\gradlew.bat :sqlapp-core-oracle:compileJava
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleIndexLifecycleTest'
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleIndexLifecycleTest' --tests '*OracleAlterTableFactoryTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 Specification references:
@@ -1038,7 +1038,7 @@ Commands run (all given --gradle-user-home .gradle-user-home):
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:compileJava
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleIndexPartitionLifecycleTest' --tests '*OracleIndexLifecycleTest' --tests '*OracleIndexStateTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 Specification references:
@@ -1098,7 +1098,7 @@ Commands run (all given --gradle-user-home .gradle-user-home):
 .\gradlew.bat :sqlapp-core-oracle:compileJava
 .\gradlew.bat :sqlapp-core:test --tests '*SimpleBeanReferenceNullTest' --tests '*SimpleBeanUtilsTest' --tests '*SimpleBeanWrapperTest' :sqlapp-core-oracle:test --tests '*OracleIndexRebuildOptionsTest' --tests '*OracleIndexPartitionLifecycleTest' --tests '*OracleIndexLifecycleTest'
 .\gradlew.bat :sqlapp-core:test --tests '*SimpleBeanReferenceNullTest' --tests '*UniqueConstraintTest' --tests '*ExcludeConstraintTest' --tests '*CatalogTest' --tests '*TableTest4' :sqlapp-core-oracle:test --tests '*OracleIndexRebuildOptionsTest' --tests '*OracleIndexPartitionLifecycleTest' --tests '*OracleIndexLifecycleTest'
-.\gradlew.bat :sqlapp-core:test :sqlapp-core-postgres:test :sqlapp-core-h2:test :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core:test :sqlapp-core-postgres:test :sqlapp-core-h2:test :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 Specification references:
@@ -1152,7 +1152,7 @@ Commands run (all given --gradle-user-home .gradle-user-home):
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleDomainIndexRecreationTest' --tests '*Oracle23aiIndexReaderTest' --tests '*Oracle23aiCreateIndexFactoryTest'
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleDomainIndexRecreationTest' --tests '*Oracle23aiIndexReaderTest'
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleDomainIndexRecreationTest' --tests '*OracleAlterTableFactoryTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 Specification references:
@@ -1195,7 +1195,7 @@ Commands run (all given --gradle-user-home .gradle-user-home):
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:compileJava
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleDomainIndexPartitionTest' --tests '*OracleDomainIndexRecreationTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 Specification references:
@@ -1250,7 +1250,7 @@ Commands run (all given --gradle-user-home .gradle-user-home):
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleIndexDefinitionTest' --tests '*Oracle23aiIndexReaderTest'
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleIndexStructureChangeTest' --tests '*OracleIndexDefinitionTest' --tests '*OracleIndexPartitionLifecycleTest'
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleIndexStructureChangeTest' --tests '*OracleIndexDefinitionTest' --tests '*OracleAlterTableFactoryTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 Specification references:
@@ -1284,7 +1284,7 @@ Commands run (`--gradle-user-home .gradle-user-home` was added to each command):
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleLocalPartitionSplitTest' --tests '*OracleIndexStructureChangeTest' --tests '*OracleAlterTableFactoryTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 .\gradlew.bat :sqlapp-core-oracle:test
 ```
 
@@ -1345,7 +1345,7 @@ Commands run (all with `--gradle-user-home .gradle-user-home` added):
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleLocalPartitionSplitTest' --tests '*OracleIotDefinitionTest'
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleIotOptionsTest' --tests '*OracleIotIndexRecreationTest'
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleIotDefinitionTest' --tests '*Oracle23aiCreateTableFactoryTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 Specifications: [IOT CREATE options](https://docs.oracle.com/en/database/oracle/oracle-database/21/sqlrf/CREATE-TABLE.html),
@@ -1397,7 +1397,7 @@ Commands run (`--gradle-user-home .gradle-user-home` was added to each command):
 .\gradlew.bat :sqlapp-core-oracle:compileJava
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleTablePartitionMaintenanceTest' --tests '*OracleLocalPartitionSplitTest' --tests '*OracleIotDefinitionTest' --tests '*OracleAlterTableFactoryTest'
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleTablePartitionMaintenanceTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 What remains: creating prerequisites for custom indextypes/Text preferences, SPLIT/MERGE with IOT Local secondary indexes,
@@ -1441,7 +1441,7 @@ Commands run (`--gradle-user-home .gradle-user-home` was added to each command):
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:compileJava
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleIotLocalIndexMaintenanceTest' --tests '*OracleSqlSplitterTest' --tests '*OracleLocalPartitionSplitTest' --tests '*OracleTablePartitionMaintenanceTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 Final verification: all 337 Oracle tests, 149 related command tests and 1 plugin test passed. Failures, errors and skips were 0.
@@ -1504,7 +1504,7 @@ Commands run (`--gradle-user-home .gradle-user-home` was added to each command):
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleIotOptionsTest' --tests '*OracleIotLocalIndexMaintenanceTest' --tests '*OracleIotDefinitionTest' --tests '*OracleAlterTableFactoryTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
 Final verification: all 346 Oracle tests, 149 related command tests and 1 plugin test passed. Failures, errors and skips were 0.
@@ -1535,7 +1535,7 @@ Added 4 tests to `OracleTablePartitionMaintenanceTest`. Commands run:
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleTablePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 Final verification: all 350 Oracle tests, 149 related command tests and 1 plugin test passed. Failures, errors and skips were 0.
@@ -1572,7 +1572,7 @@ Added 9 tests to `OracleListPartitionSplitTest`. Commands run:
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleListPartitionSplitTest' --tests '*OracleLocalPartitionSplitTest' --tests '*OracleTablePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 Final verification: all 359 Oracle tests, 149 related command tests and 1 plugin test passed. Failures, errors and skips were 0.
@@ -1607,7 +1607,7 @@ Added 10 tests to `OracleHashPartitionMaintenanceTest`. Commands run:
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleHashPartitionMaintenanceTest' --tests '*OracleTablePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 Final verification: all 369 Oracle tests, 149 related command tests and 1 plugin test passed. Failures, errors and skips were 0.
@@ -1646,7 +1646,7 @@ Commands run:
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleCompositePartitionMaintenanceTest' --tests '*OracleTablePartitionMaintenanceTest' --tests '*OracleHashPartitionMaintenanceTest' --gradle-user-home .gradle-user-home
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 Final verification: all 381 Oracle tests, 149 related command tests and 1 plugin test passed. Failures, errors and skips were 0.
@@ -1679,7 +1679,7 @@ Commands run:
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleCompositePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 Final verification: all 387 Oracle tests, 149 related command tests and 1 plugin test passed. Failures, errors and skips were 0.
@@ -1712,7 +1712,7 @@ Added 6 tests to the existing test class. Commands run:
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleCompositePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 Final verification: all 393 Oracle tests, 149 related command tests and 1 plugin test passed. Failures, errors and skips were 0.
@@ -1742,7 +1742,7 @@ The first test confirmed the missing call, and after connecting it the whitespac
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OraclePartitionRecreationTest' --tests '*OracleCreateTableFactoryTest' --gradle-user-home .gradle-user-home
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 Final verification: all 401 Oracle tests, 149 related command tests and 1 plugin test passed. Failures, errors and skips were 0.
@@ -1761,7 +1761,7 @@ Added 2 tests to OraclePartitionRecreationTest. The ambiguous null overload in t
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OraclePartitionRecreationTest' --gradle-user-home .gradle-user-home
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 Final verification: all 403 Oracle tests, 149 related command tests and 1 plugin test passed. Failures, errors and skips were 0.
@@ -1785,7 +1785,7 @@ The first test revealed an overlooked 11gR2 inheritance line, which was fixed an
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OraclePartitionRecreationTest' --tests '*OracleCompositePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 Final verification: all 406 Oracle tests, 149 related command tests and 1 plugin test passed. Failures, errors and skips were 0.
@@ -1813,7 +1813,7 @@ and no additional SELECT. Added 3 tests.
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OraclePartitionRecreationTest' --gradle-user-home .gradle-user-home
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 Final verification: all 409 Oracle tests, 149 related command tests and 1 plugin test passed. Failures, errors and skips were 0.
@@ -1838,7 +1838,7 @@ Added 3 tests to OraclePartitionRecreationTest, verifying table defaults for HAS
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OraclePartitionRecreationTest' --gradle-user-home .gradle-user-home
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 No real database. The full core/PostgreSQL/H2 tests were not rerun because shared code did not change.
@@ -1878,7 +1878,7 @@ wildcard type of the Factory, but the test helpers were fixed and rerun.
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleSynonymRecreationTest' --tests '*OracleTablePartitionCompressionTest' --gradle-user-home .gradle-user-home
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 Final verification: all 419 Oracle tests, 149 related command tests and 1 plugin test passed. Failures, errors and skips were 0.
@@ -1907,7 +1907,7 @@ after adding the dedicated Factory the target tests passed.
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleSynonymRecreationTest' --gradle-user-home .gradle-user-home
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 Final verification: all 424 Oracle tests, 149 related command tests and 1 plugin test passed. Failures, errors and skips were 0.
@@ -1930,7 +1930,7 @@ Added 3 Sequence tests and 1 multi-word DROP test. Commands run:
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleSequenceOptionsTest' --tests '*OracleMultiwordDropTest' --gradle-user-home .gradle-user-home
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 Final verification: all 428 Oracle tests, 149 related command tests and 1 plugin test passed. Failures, errors and skips were 0.
@@ -1960,7 +1960,7 @@ dependencies. No additional SELECT. Added 4 OracleHeapPartitionMaintenanceTest c
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleHeapPartitionMaintenanceTest' --tests '*OracleLocalPartitionSplitTest' --tests '*OracleAlterTableFactoryTest' --gradle-user-home .gradle-user-home
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 Final verification: all 432 Oracle tests, 149 related command tests and 1 plugin test passed. Failures, errors and skips were 0.
@@ -1996,7 +1996,7 @@ The common IF NOT EXISTS option for ordinary views does not generate a clause, a
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleViewRecreationTest' --tests '*Oracle26aiDualityViewTest' --gradle-user-home .gradle-user-home
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 Final verification: all 440 Oracle tests, 149 related command tests and 1 plugin test passed. Failures, errors and skips were 0.
@@ -2029,7 +2029,7 @@ Added 4 routine replacement tests and 2 directory tests. Commands run:
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*OracleRoutineReplacementTest' --tests '*OracleRoutineRecreationTest' --tests '*OracleDirectoryRecreationTest' --gradle-user-home .gradle-user-home
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 Final verification: all 446 Oracle tests, 149 related command tests and 1 plugin test passed. Failures, errors and skips were 0.
@@ -2063,13 +2063,13 @@ Main commands run (on Windows, replace `./gradlew` with `.\gradlew.bat`):
 
 ```shell
 # All Oracle integration tests. The first run failed 1 test because of duplicated READ ONLY generation.
-./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.oracle.*' --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.oracle.*' --gradle-user-home .gradle-user-home
 # After the fix and the added privilege case. 450 unit tests and 5 metadata tests passed.
-./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.oracle.OracleMetadataReaderTest' --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.oracle.OracleMetadataReaderTest' --gradle-user-home .gradle-user-home
 # 5 metadata tests on 26ai passed.
-./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.oracle.OracleMetadataReaderTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.oracle.OracleMetadataReaderTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai --gradle-user-home .gradle-user-home
 # 149 related Command tests and 1 Gradle Plugin test passed.
-./gradlew :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 ## 2026-10-17: running RANGE partition maintenance on a real database
@@ -2108,7 +2108,7 @@ Main commands run (on Windows, replace `./gradlew` with `.\gradlew.bat`):
 ```shell
 ./gradlew :sqlapp-core-oracle:test --tests '*OracleHeapMoveTest' --tests '*OracleTablePartitionCompressionTest' --tests '*OracleTablePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleTableMoveTest' --tests '*oracle.OraclePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleTableMoveTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleTableMoveTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleMetadataReaderTest.partitionMetadataUsesConstantQueryCounts' --gradle-user-home .gradle-user-home
 ```
 
@@ -2125,7 +2125,7 @@ Main commands run (on Windows, replace `./gradlew` with `.\gradlew.bat`):
 ```shell
 ./gradlew :sqlapp-core-oracle:test --tests '*OracleTablePartitionCompressionTest' --tests '*OracleCompositePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositePartitionTest' --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositePartitionTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositePartitionTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 ## 2026-10-18: re-creating composite tables from complete DDL
@@ -2148,7 +2148,7 @@ Commands run (on Windows, replace `./gradlew` with `.\gradlew.bat`):
 ./gradlew :sqlapp-core-oracle:test --tests '*OracleIotDefinitionTest' --tests '*OracleCompositePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositePartitionTest' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositePartitionTest' --tests '*oracle.OracleMetadataReaderTest.partitionMetadataUsesConstantQueryCounts' --tests '*oracle.OracleMetadataReaderTest.recreatesIotAndReadOnlyViewThroughMetadataXml' --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositePartitionTest' --tests '*oracle.OracleMetadataReaderTest.partitionMetadataUsesConstantQueryCounts' --tests '*oracle.OracleMetadataReaderTest.recreatesIotAndReadOnlyViewThroughMetadataXml' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositePartitionTest' --tests '*oracle.OracleMetadataReaderTest.partitionMetadataUsesConstantQueryCounts' --tests '*oracle.OracleMetadataReaderTest.recreatesIotAndReadOnlyViewThroughMetadataXml' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 ## 2026-10-18: composite partition maintenance and HASH MOVE implemented together
@@ -2175,9 +2175,9 @@ Commands run (on Windows, replace `./gradlew` with `.\gradlew.bat`):
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositeAlterTest.parentRangeHashSplitAndMergePreserveChildNamesAndIndexes' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositeAlterTest' --tests '*oracle.OracleCompositePartitionTest' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositeAlterTest' --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositeAlterTest' --tests '*oracle.OracleCompositePartitionTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositeAlterTest' --tests '*oracle.OracleCompositePartitionTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-oracle:test --tests '*OracleCompositePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 ## 2026-10-18: SPLIT/MERGE of LIST-HASH parents
@@ -2193,7 +2193,7 @@ Commands run (on Windows, replace `./gradlew` with `.\gradlew.bat`):
 ./gradlew :sqlapp-core-oracle:test --tests '*OracleCompositePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositeAlterTest.parentListHash*' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositeAlterTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 ## 2026-10-18: MOVE of several children of the same composite parent
@@ -2210,7 +2210,7 @@ Commands run (on Windows, replace `./gradlew` with `.\gradlew.bat`):
 ```shell
 ./gradlew :sqlapp-core-oracle:test --tests '*OracleCompositePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositeAlterTest.grouped*' --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositeAlterTest.grouped*' --tests '*OracleCompositeAlterTest.*ChildMove*' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositeAlterTest.grouped*' --tests '*OracleCompositeAlterTest.*ChildMove*' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 ## 2026-10-18: restoring bounds of composite parents, compression and ONLINE maintenance
@@ -2236,7 +2236,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ./gradlew :sqlapp-core-oracle:test --tests '*OracleCompositePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositeAlterTest.*RestoresRoutingAndIndexes' --tests '*OracleCompositeAlterTest.compressedOnline*' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositeAlterTest.compressedOnline*ChildrenMoveAndReturn' --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositeAlterTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositeAlterTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 ## 2026-10-18: SPLIT of compressed parents and children with bounded last bounds
@@ -2252,7 +2252,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ./gradlew :sqlapp-core-oracle:test --tests '*OracleCompositePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositeAlterTest.finiteParentRangeListSplit*' --tests '*OracleCompositeAlterTest.compressedParentRangeHashBasic' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositeAlterTest.finiteParent*' --tests '*OracleCompositeAlterTest.compressedParent*' --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositeAlterTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositeAlterTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 ## 2026-10-19: maintenance of composite parents with a table-level compression default
@@ -2268,7 +2268,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ./gradlew :sqlapp-core-oracle:test --tests '*OracleCompositePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-oracle:test --tests '*OracleTableCompressionMetadataTest' --tests '*OracleCompositePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositeAlterTest.tableCompressed*' --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositeAlterTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositeAlterTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 ## 2026-10-19: maintenance of parents and children with compressed Local indexes
@@ -2282,7 +2282,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ```shell
 ./gradlew :sqlapp-core-oracle:test --tests '*OracleCompositePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositeAlterTest.compressedLocal*' --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositeAlterTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositeAlterTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 ## 2026-10-19: ADD/COALESCE with compressed Local indexes and XML re-creation
@@ -2296,7 +2296,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ```shell
 ./gradlew :sqlapp-core-oracle:test --tests '*OracleCompositePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.compressed*' --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositePartitionTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositePartitionTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 ## 2026-10-19: ADD with table and parent compression defaults
@@ -2312,13 +2312,13 @@ var operations = factory.createDiffSql(before.diff(after));
 ```shell
 ./gradlew :sqlapp-core-oracle:test --tests '*OracleCompositePartitionMaintenanceTest' --tests '*OracleTableCompressionMetadataTest' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.row*' --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositePartitionTest' --tests '*OracleCompositeAlterTest.compressedOnline*' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositePartitionTest' --tests '*OracleCompositeAlterTest.compressedOnline*' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 Final boundary case and recheck of all Oracle unit and related tests:
 
 ```shell
-./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.rowChildNocompressWithUncompressedParent' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.rowChildNocompressWithUncompressedParent' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 ## 2026-10-19: Child SPLIT/MERGE under compression defaults
@@ -2331,7 +2331,7 @@ Final boundary case and recheck of all Oracle unit and related tests:
 
 ```shell
 ./gradlew :sqlapp-core-oracle:test --tests '*OracleCompositePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositeAlterTest.defaultChild*' --tests '*OracleCompositeAlterTest.compressedOnline*' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositeAlterTest.defaultChild*' --tests '*OracleCompositeAlterTest.compressedOnline*' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 All Oracle unit tests after adding the final PCTFREE checks:
@@ -2348,7 +2348,7 @@ All Oracle unit tests after adding the final PCTFREE checks:
 
 ```shell
 ./gradlew :sqlapp-core-oracle:test --tests '*OracleCompositePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.row*Basic' :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.row*Basic' :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 The same 7 cases on fixed 26ai:
@@ -2367,7 +2367,7 @@ The same 7 cases on fixed 26ai:
 
 ```shell
 ./gradlew :sqlapp-core-oracle:test --tests '*OracleCompositePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.quotedCase*' :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.quotedCase*' :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 The same 2 cases on fixed 26ai:
@@ -2385,7 +2385,7 @@ The same 2 cases on fixed 26ai:
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:compileDockerTestJava --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositeAlterTest.quotedRouting*' :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositeAlterTest.quotedRouting*' :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 The same 5 cases on fixed 26ai:
@@ -2422,13 +2422,13 @@ The same 5 cases on fixed 26ai:
 
 ```shell
 ./gradlew :sqlapp-core-oracle:test --tests '*OracleRangePartitionBoundTest' --tests '*OracleTablePartitionMaintenanceTest' --tests '*OracleCompositePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.finiteMaxvalueText*' :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.finiteMaxvalueText*' :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 Fixed 26ai and the final regression:
 
 ```shell
-./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.finiteMaxvalueText*' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.finiteMaxvalueText*' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 ## 2026-10-19: Real-database verification of finite string bounds on IOTs
@@ -2460,7 +2460,7 @@ The same 2 cases on fixed 26ai:
 ```shell
 ./gradlew :sqlapp-core-oracle:test --tests '*OracleRangePartitionBoundTest' --tests '*OracleTablePartitionMaintenanceTest' --tests '*OracleCompositePartitionMaintenanceTest' --tests '*OracleLocalPartitionSplitTest' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-dialect-test:compileDockerTestJava --gradle-user-home .gradle-user-home
-./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.finiteTuple*' --tests '*OraclePartitionMaintenanceTest.finiteTuple*' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
+./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.finiteTuple*' --tests '*OraclePartitionMaintenanceTest.finiteTuple*' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*' --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
 ## 2026-10-19: Additional Oracle23 verification of multi-column RANGE

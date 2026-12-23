@@ -17,18 +17,18 @@
  * along with sqlapp-core-firebird.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.core.firebird {
+module dev.sqlapp.core.firebird {
 	requires java.xml;
 	requires java.sql;
-	requires com.sqlapp.core;
+	requires dev.sqlapp.core;
 
-	exports com.sqlapp.data.db.dialect.firebird;
-	exports com.sqlapp.data.db.dialect.firebird.bulk;
-	exports com.sqlapp.data.db.dialect.firebird.metadata;
-	exports com.sqlapp.data.db.dialect.firebird.resolver;
-	exports com.sqlapp.data.db.dialect.firebird.sql to com.sqlapp.core;
-	provides com.sqlapp.jdbc.bulk.BulkInsertProvider with
-			com.sqlapp.data.db.dialect.firebird.bulk.FirebirdBulkInsertProvider;
-	provides com.sqlapp.jdbc.bulk.BulkUpsertProvider with
-			com.sqlapp.data.db.dialect.firebird.bulk.FirebirdBulkUpsertProvider;
+	exports dev.sqlapp.data.db.dialect.firebird;
+	exports dev.sqlapp.data.db.dialect.firebird.bulk;
+	exports dev.sqlapp.data.db.dialect.firebird.metadata;
+	exports dev.sqlapp.data.db.dialect.firebird.resolver;
+	exports dev.sqlapp.data.db.dialect.firebird.sql to dev.sqlapp.core;
+	provides dev.sqlapp.jdbc.bulk.BulkInsertProvider with
+			dev.sqlapp.data.db.dialect.firebird.bulk.FirebirdBulkInsertProvider;
+	provides dev.sqlapp.jdbc.bulk.BulkUpsertProvider with
+			dev.sqlapp.data.db.dialect.firebird.bulk.FirebirdBulkUpsertProvider;
 }

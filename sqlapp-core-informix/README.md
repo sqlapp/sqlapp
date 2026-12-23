@@ -735,7 +735,7 @@ Use Java 25 and the repository Gradle Wrapper:
 
 ```powershell
 .\gradlew.bat :sqlapp-core-informix:test
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests com.sqlapp.data.db.dialect.informix.metadata.InformixMetadataDockerTest
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests dev.sqlapp.data.db.dialect.informix.metadata.InformixMetadataDockerTest
 ```
 
 The second command explicitly starts disposable local Informix containers using
@@ -804,7 +804,7 @@ names, malformed keys, missing identities and unknown policy flags.
 The metadata test image can be selected without changing dependency versions:
 
 ```powershell
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests com.sqlapp.data.db.dialect.informix.metadata.InformixMetadataDockerTest -PinformixTestImage=ibmcom/informix-developer-database:12.10.FC12W1DE
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests dev.sqlapp.data.db.dialect.informix.metadata.InformixMetadataDockerTest -PinformixTestImage=ibmcom/informix-developer-database:12.10.FC12W1DE
 ```
 
 This property selects the image for `InformixMetadataDockerTest`; the older bulk
@@ -815,7 +815,7 @@ version-specific log message.
 For Informix 15, quote the complete property argument in PowerShell:
 
 ```powershell
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests com.sqlapp.data.db.dialect.informix.metadata.InformixMetadataDockerTest '-PinformixTestImage=icr.io/informix/informix-developer-database:15.0.1.0.3'
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests dev.sqlapp.data.db.dialect.informix.metadata.InformixMetadataDockerTest '-PinformixTestImage=icr.io/informix/informix-developer-database:15.0.1.0.3'
 ```
 
 The fixture detects both the older direct installation and the versioned

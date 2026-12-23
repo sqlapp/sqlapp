@@ -17,11 +17,11 @@
  * along with sqlapp-gradle-plugin.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.gradle.plugin {
+module dev.sqlapp.gradle.plugin {
 	requires java.xml;
 	requires java.sql;
 	requires com.zaxxer.hikari;
-	requires transitive com.sqlapp.core;
-	requires transitive com.sqlapp.data.db.command;
-	exports com.sqlapp.gradle.plugins;
+	requires transitive dev.sqlapp.core;
+	requires transitive dev.sqlapp.data.db.command;
+	exports dev.sqlapp.gradle.plugins;
 }

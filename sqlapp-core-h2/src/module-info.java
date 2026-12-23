@@ -17,21 +17,21 @@
  * along with sqlapp-core-h2.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.core.h2mod {
+module dev.sqlapp.core.h2mod {
 	requires java.xml;
 	requires java.sql;
-	requires com.sqlapp.core;
+	requires dev.sqlapp.core;
 
-	exports com.sqlapp.data.db.dialect.h2;
-	exports com.sqlapp.data.db.dialect.h2.bulk;
-	exports com.sqlapp.data.db.dialect.h2.model;
-	exports com.sqlapp.data.db.dialect.h2.metadata;
-	exports com.sqlapp.data.db.dialect.h2.resolver;
-	exports com.sqlapp.data.db.dialect.h2.sql to com.sqlapp.core;
-	provides com.sqlapp.jdbc.bulk.MigrationModelExecutorProvider with
-		com.sqlapp.data.db.dialect.h2.model.H2MigrationModelExecutorProvider;
-	provides com.sqlapp.jdbc.bulk.GeneratedKeyCounterProvider with
-		com.sqlapp.data.db.dialect.h2.bulk.H2GeneratedKeyCounterProvider;
-	provides com.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with
-		com.sqlapp.data.db.dialect.h2.bulk.H2SetBasedMigrationSnapshotProvider;
+	exports dev.sqlapp.data.db.dialect.h2;
+	exports dev.sqlapp.data.db.dialect.h2.bulk;
+	exports dev.sqlapp.data.db.dialect.h2.model;
+	exports dev.sqlapp.data.db.dialect.h2.metadata;
+	exports dev.sqlapp.data.db.dialect.h2.resolver;
+	exports dev.sqlapp.data.db.dialect.h2.sql to dev.sqlapp.core;
+	provides dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider with
+		dev.sqlapp.data.db.dialect.h2.model.H2MigrationModelExecutorProvider;
+	provides dev.sqlapp.jdbc.bulk.GeneratedKeyCounterProvider with
+		dev.sqlapp.data.db.dialect.h2.bulk.H2GeneratedKeyCounterProvider;
+	provides dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with
+		dev.sqlapp.data.db.dialect.h2.bulk.H2SetBasedMigrationSnapshotProvider;
 }

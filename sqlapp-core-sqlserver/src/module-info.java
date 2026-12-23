@@ -17,19 +17,19 @@
  * along with sqlapp-core-sqlserver.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.core.sqlserver {
+module dev.sqlapp.core.sqlserver {
 	requires java.xml;
 	requires java.sql;
-	requires com.sqlapp.core;
-	exports com.sqlapp.data.db.dialect.sqlserver;
-	exports com.sqlapp.data.db.dialect.sqlserver.metadata;
-	exports com.sqlapp.data.db.dialect.sqlserver.resolver;
-	provides com.sqlapp.jdbc.bulk.BulkInsertProvider with
-			com.sqlapp.data.db.dialect.sqlserver.bulk.SqlServerBulkInsertProvider;
-	provides com.sqlapp.jdbc.bulk.BulkUpsertProvider with
-		com.sqlapp.data.db.dialect.sqlserver.bulk.SqlServerBulkUpsertProvider;
-	provides com.sqlapp.jdbc.bulk.GeneratedKeyCounterProvider with
-		com.sqlapp.data.db.dialect.sqlserver.bulk.SqlServerGeneratedKeyCounterProvider;
-	provides com.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with
-		com.sqlapp.data.db.dialect.sqlserver.bulk.SqlServerSetBasedMigrationSnapshotProvider;
+	requires dev.sqlapp.core;
+	exports dev.sqlapp.data.db.dialect.sqlserver;
+	exports dev.sqlapp.data.db.dialect.sqlserver.metadata;
+	exports dev.sqlapp.data.db.dialect.sqlserver.resolver;
+	provides dev.sqlapp.jdbc.bulk.BulkInsertProvider with
+			dev.sqlapp.data.db.dialect.sqlserver.bulk.SqlServerBulkInsertProvider;
+	provides dev.sqlapp.jdbc.bulk.BulkUpsertProvider with
+		dev.sqlapp.data.db.dialect.sqlserver.bulk.SqlServerBulkUpsertProvider;
+	provides dev.sqlapp.jdbc.bulk.GeneratedKeyCounterProvider with
+		dev.sqlapp.data.db.dialect.sqlserver.bulk.SqlServerGeneratedKeyCounterProvider;
+	provides dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with
+		dev.sqlapp.data.db.dialect.sqlserver.bulk.SqlServerSetBasedMigrationSnapshotProvider;
 }

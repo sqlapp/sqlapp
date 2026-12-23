@@ -25,7 +25,7 @@ MySQL、Oracle、SQL Server、SAP HANA、Db2、H2、および HSQLDB モジュ�
 これらの一般的な変更に焦点を当てた回帰コマンド:
 
 ```powershell
-.\gradlew.bat :sqlapp-core:test --tests 'com.sqlapp.data.db.datatype.*' --offline
+.\gradlew.bat :sqlapp-core:test --tests 'dev.sqlapp.data.db.datatype.*' --offline
 .\gradlew.bat :sqlapp-core-postgres:test --tests '*PostgresTest' --tests '*PostgresModernSchemaSqlTest' --tests '*PostgresDataTypeMatrixTest' --offline
 .\gradlew.bat :sqlapp-core-mysql:test --tests '*MysqlDataTypeMatrixTest' --offline
 .\gradlew.bat :sqlapp-command:test --tests '*ConfigFileTypeTest' --tests '*GeneratorSettingFileTypeTest' --offline

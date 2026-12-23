@@ -2,7 +2,7 @@
 
 [データ処理](README.md)
 
-`com.sqlapp.util.file` は、CSV、TSV、および固定幅のテキスト リーダーおよびライターを提供します。 try-with-resources を使用してパーサーとライターを閉じます。 `CsvParser`、`TsvParser`、または `FixedWidthParser` で `read()` を呼び出すと、自動的に解析が開始されます。後続の呼び出しは現在の位置から続行され、EOF で `null` を返します。明示的な `beginParsing()` 呼び出しは引き続きサポートされます。
+`dev.sqlapp.util.file` は、CSV、TSV、および固定幅のテキスト リーダーおよびライターを提供します。 try-with-resources を使用してパーサーとライターを閉じます。 `CsvParser`、`TsvParser`、または `FixedWidthParser` で `read()` を呼び出すと、自動的に解析が開始されます。後続の呼び出しは現在の位置から続行され、EOF で `null` を返します。明示的な `beginParsing()` 呼び出しは引き続きサポートされます。
 
 `FixedByteLengthParser` は、設定されたフィールドのバイト長とエンコードされた `lineBreak` バイト (既定では LF) を使用してレコードを読み取ります。 `readAll()` は、改行バイトを含む各完全なレコードをゼロから始まるインデックスとともに配信します。 `readAllRecord()` は、完全なレコードを Schema 行に変換します。どちらのメソッドも短いストリーム読み取りを蓄積し、最後に設定された改行が欠落している場合など、レコードの途中で EOF が発生した場合は `EOFException` をスローします。障害以前の完全な記録はすでに提供されています。行区切り文字のないレコードの場合は、`lineBreak` を空の文字列に設定します。
 

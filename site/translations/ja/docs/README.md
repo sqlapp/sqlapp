@@ -52,7 +52,7 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 
 ## Gradle Plugin {#gradle-plugin}
 
-[Gradle Pluginタスクガイド](gradle-plugin/README.md)は`com.sqlapp.db`の全体索引です。
+[Gradle Pluginタスクガイド](gradle-plugin/README.md)は`dev.sqlapp.db`の全体索引です。
 目的別の資料は次のとおりです。
 
 - [入門](gradle-plugin/getting-started.md)：適用、ランタイム依存関係、DataSource、Schema XML出力、HTML生成。

@@ -3,7 +3,7 @@
 Parquet は、`ExportDataCommand`、`ImportDataCommand`、`TableFileReader`、`ConvertDataCommand`、およびそれらの既存の Gradle タスクによってサポートされます。エクスポート/変換には `outputFileType = 'PARQUET'` を使用します。インポートでは、`.parquet` ファイルが自動的に認識されます。各ファイルには 1 つのフラット テーブルが含まれています。
 
 ```groovy
-import com.sqlapp.gradle.plugins.ConvertDataTask
+import dev.sqlapp.gradle.plugins.ConvertDataTask
 
 tasks.register('toParquet', ConvertDataTask) {
     directory = layout.projectDirectory.dir('data/input')

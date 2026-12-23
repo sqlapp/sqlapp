@@ -19,7 +19,7 @@ transaction-isolation boundaries.
 
 ## Use
 
-Add `com.sqlapp:sqlapp-core-hirdb:<sqlapp-version>` alongside sqlapp-core and
+Add `dev.sqlapp:sqlapp-core-hirdb:<sqlapp-version>` alongside sqlapp-core and
 supply the JDBC driver from your licensed HiRDB installation at runtime.
 This module adds only the existing sqlapp-core dependency; it neither bundles
 nor downloads the proprietary driver. The command and Gradle plugin can discover
@@ -43,7 +43,7 @@ var schemas = schemaReader.getAllFull(connection);
 ```
 
 Explicit offline access is available as
-`com.sqlapp.data.db.dialect.hirdb.DialectHolder.defaultDialect`.
+`dev.sqlapp.data.db.dialect.hirdb.DialectHolder.defaultDialect`.
 No existing public API or configuration format is changed.
 
 ### Transform

@@ -1,7 +1,7 @@
 plugins {
 	// Apply first so the publishing convention uses pluginMaven instead of mavenJava.
 	id 'java-gradle-plugin'
-	id ('com.sqlapp.maven-deploy')
+	id ('dev.sqlapp.maven-deploy')
 	id ("com.gradle.plugin-publish") version "2.2.1"
 }
 
@@ -70,7 +70,7 @@ jar {
 		attributes provider: 'gradle',
 		'Implementation-Title': project.name,
 		'Implementation-Version': project.version
-		attributes "Automatic-Module-Name": "com.sqlapp.gradle.plugin"
+		attributes "Automatic-Module-Name": "dev.sqlapp.gradle.plugin"
 		attributes "Bundle-ManifestVersion": "1"
 		attributes "Bundle-Name": project.name
 		attributes "Bundle-SymbolicName": project.group + "." + project.name
@@ -79,13 +79,13 @@ jar {
 }
 
 gradlePlugin {
-	website.set(project.scmUrl?:rootProject.scmUrl)
+	website.set(project.url?:rootProject.url)
 	vcsUrl.set(project.scmConnection?:rootProject.scmConnection)
 
 	plugins {
 		create('sqlappPlugin'){
-			id = 'com.sqlapp.db'
-			implementationClass = "com.sqlapp.gradle.plugins.DbPlugin"
+			id = 'dev.sqlapp.db'
+			implementationClass = "dev.sqlapp.gradle.plugins.DbPlugin"
 			displayName = "Sqlapp Gradle Plugin"
 			description = project.description
 			tags.set(['DB', 'ER', 'schema', 'migration', 'diff'])

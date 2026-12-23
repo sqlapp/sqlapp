@@ -90,7 +90,7 @@ Vertica CE 25.1 統合テストでは、修正されたメタデータリーダ�
 編集中に焦点を絞ったテストを実行してから、モジュール スイートを実行します。
 
 ```bat
-.\gradlew.bat :sqlapp-core:test --tests com.sqlapp.data.schemas.TableTest
+.\gradlew.bat :sqlapp-core:test --tests dev.sqlapp.data.schemas.TableTest
 .\gradlew.bat :sqlapp-core-h2:test
 .\gradlew.bat :sqlapp-core-saphana:test
 .\gradlew.bat :sqlapp-core-spanner:test
@@ -101,19 +101,19 @@ Vertica CE 25.1 統合テストでは、修正されたメタデータリーダ�
 メモリの使用を制限するために、`sqlapp-core-dialect-test` から使い捨ての実エンジン統合スイートを一度に 1 つのデータベース パッケージで実行します。
 
 ```bat
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "com.sqlapp.data.db.dialect.test.db2.*"
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "com.sqlapp.data.db.dialect.test.oracle.*"
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "com.sqlapp.data.db.dialect.test.saphana.*"
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "com.sqlapp.data.db.dialect.test.virtica.*"
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "com.sqlapp.data.db.dialect.test.sybase.*"
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "com.sqlapp.data.db.dialect.test.informix.*"
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "com.sqlapp.data.db.dialect.test.spanner.*"
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "dev.sqlapp.data.db.dialect.test.db2.*"
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "dev.sqlapp.data.db.dialect.test.oracle.*"
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "dev.sqlapp.data.db.dialect.test.saphana.*"
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "dev.sqlapp.data.db.dialect.test.virtica.*"
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "dev.sqlapp.data.db.dialect.test.sybase.*"
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "dev.sqlapp.data.db.dialect.test.informix.*"
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "dev.sqlapp.data.db.dialect.test.spanner.*"
 ```
 
 Oracle 26ai は、`23.26.x` 製品バージョンを使用します。固定された 26ai イメージと明示的なリゾルバー期待値を使用して、同じ Oracle スイートを実行します。
 
 ```bat
-.\gradlew.bat -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-core-dialect-test:dockerTest --tests "com.sqlapp.data.db.dialect.test.oracle.*"
+.\gradlew.bat -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-core-dialect-test:dockerTest --tests "dev.sqlapp.data.db.dialect.test.oracle.*"
 ```
 
 Codex が Gradle を実行する場合は、リポジトリ ローカルの `.gradle-user-home` キャッシュを使用します。対話型ユーザーは、通常の Gradle キャッシュを使用してコマンドを実行できます。

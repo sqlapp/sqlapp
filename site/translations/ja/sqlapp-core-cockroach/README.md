@@ -1,6 +1,6 @@
 # CockroachDB Dialect {#cockroachdb-dialect}
 
-他のsqlappアーティファクトと同じバージョンの`com.sqlapp:sqlapp-core-cockroach`を追加してください。
+他のsqlappアーティファクトと同じバージョンの`dev.sqlapp:sqlapp-core-cockroach`を追加してください。
 `sqlapp-core-postgres`とそのPostgreSQL JDBCドライバーを再利用します。Cockroach専用ドライバーや共通Schema XMLの変更は不要です。
 
 標準の高レベルAPIを使います。

@@ -17,7 +17,7 @@ described below. This is not a claim that the latest full test run passed.
   deletion limited to the selected root, and no deletion for an empty root list.
 
 ```powershell
-.\gradlew.bat :sqlapp-core:test --tests 'com.sqlapp.data.db.sql.ConditionBasedSqlFactoryTest' --tests 'com.sqlapp.data.db.sql.DeleteByParentRowsFactoryTest' --offline --console=plain
+.\gradlew.bat :sqlapp-core:test --tests 'dev.sqlapp.data.db.sql.ConditionBasedSqlFactoryTest' --tests 'dev.sqlapp.data.db.sql.DeleteByParentRowsFactoryTest' --offline --console=plain
 ```
 
 ## Verification limitations

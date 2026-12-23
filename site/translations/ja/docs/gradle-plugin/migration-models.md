@@ -31,7 +31,7 @@ flowchart LR
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-duckdb:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-duckdb:<sqlapp-version>'
     runtimeOnly 'org.duckdb:duckdb_jdbc:<duckdb-version>'
 }
 
@@ -147,7 +147,7 @@ DuckDBの実行は1つのトランザクションです。モデルは依存関�
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-clickhouse:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-clickhouse:<sqlapp-version>'
     runtimeOnly 'com.clickhouse:clickhouse-jdbc:<clickhouse-jdbc-version>:all'
 }
 
@@ -608,7 +608,7 @@ PostgreSQL 10以降のVIEW、TABLE、INCREMENTALに、`sqlapp-core-postgres`で�
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
 }
 
 executeMigrationModels {
@@ -878,7 +878,7 @@ Gradleがタスクの実行前にソースをコンパイルするので、編�
 sourceSets { transform }                              // src/transform/java
 
 dependencies {
-    transformCompileOnly "com.sqlapp:sqlapp-core:$sqlappVersion"   // MigrationTreeStep, JdbcTreeDataSession
+    transformCompileOnly "dev.sqlapp:sqlapp-core:$sqlappVersion"   // MigrationTreeStep, JdbcTreeDataSession
 }
 
 executeMigrationModels {

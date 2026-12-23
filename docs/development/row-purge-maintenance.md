@@ -428,7 +428,7 @@ To avoid re-scanning the same locked rows on every iteration:
 
 Follows the repository module boundaries (`AGENTS.md`):
 
-- **`sqlapp-core`** (`com.sqlapp.data.db.purge`):
+- **`sqlapp-core`** (`dev.sqlapp.data.db.purge`):
   - Model & policy: `RowPurgePolicy`, `RowPurgeRetention`, `RowPurgeFilter`,
     `RowPurgeAction`, `ForeignKeyPolicy`, `BoundaryAlignment`, `CountMode`
   - Planning: `RowPurgePlanner`, `RowPurgePlan`, `RowPurgePolicyResult`,
@@ -440,16 +440,16 @@ Follows the repository module boundaries (`AGENTS.md`):
   - Shared primitives: reuse `DatabaseIdentity` and `ParentTableIdentity` (or
     extract shared lock/identity/recorder utilities into a neutral package if
     clean).
-- **`sqlapp-core-{db}`** (`com.sqlapp.data.db.dialect.{db}.purge`):
+- **`sqlapp-core-{db}`** (`dev.sqlapp.data.db.dialect.{db}.purge`):
   - Dialect-specific `RowPurgeSupport` implementations (SQL templates, session
     locks, timeouts, clock query, permission check, metadata inspection for
     indexes/FKs/triggers).
-- **`sqlapp-command`** (`com.sqlapp.data.db.command.purge`):
+- **`sqlapp-command`** (`dev.sqlapp.data.db.command.purge`):
   - `RowPurgePolicyFile` (YAML parser & strict validator)
   - `PlanRowPurgeCommand`
   - `ApplyRowPurgeCommand`
   - `RowPurgePlanFile` / `RowPurgeFileRunRecorder` (JSON serialization)
-- **`sqlapp-gradle-plugin`** (`com.sqlapp.gradle.plugins`):
+- **`sqlapp-gradle-plugin`** (`dev.sqlapp.gradle.plugins`):
   - `PlanRowPurgeTask` (`planRowPurge`)
   - `ApplyRowPurgeTask` (`applyRowPurge`)
 
@@ -521,8 +521,8 @@ applyRowPurge {
 1. **Naming**: `planRowPurge` / `applyRowPurge` vs. `planRowRetention` /
    `applyRowRetention` vs. `planTablePurge` / `applyTablePurge`.
 2. **Shared infrastructure**: should `DatabaseIdentity`, `FileRunRecorder`, and
-   timeout/clock/lock helpers stay in `com.sqlapp.data.db.partition` and be
-   reused, or be extracted to a shared `com.sqlapp.data.db.maintenance` package
+   timeout/clock/lock helpers stay in `dev.sqlapp.data.db.partition` and be
+   reused, or be extracted to a shared `dev.sqlapp.data.db.maintenance` package
    (allowed before 1.0)?
 3. **Default `foreignKeyPolicy`**: is `DENY` the right default, or should
    `ALLOW_RESTRICT` be the default with a warning?

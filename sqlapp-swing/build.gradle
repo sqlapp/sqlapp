@@ -1,5 +1,7 @@
+import dev.sqlapp.build.LicenseBundle
+
 plugins {
-    id 'com.sqlapp.java-library-conventions'
+    id 'dev.sqlapp.java-library-conventions'
     id 'application'
 }
 
@@ -49,11 +51,11 @@ dependencies {
 }
 
 application {
-    mainClass = 'com.sqlapp.swing.MigrationApplication'
+    mainClass = 'dev.sqlapp.swing.MigrationApplication'
     // FlatLaf loads native libraries from the classpath (JDK 24+ restricted JNI access).
     applicationDefaultJvmArgs = ['--enable-native-access=ALL-UNNAMED']
 }
 
 // Applied scripts have their own classloader; pass the convention helper explicitly.
-ext.licenseBundle = com.sqlapp.build.LicenseBundle
+ext.licenseBundle = LicenseBundle
 apply from: 'gradle/packaging.gradle'

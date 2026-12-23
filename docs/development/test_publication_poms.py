@@ -65,10 +65,10 @@ class PublicationPomTest(unittest.TestCase):
     def test_marker_points_to_plugin(self):
         plugin = pom("sqlapp-gradle-plugin", "pluginMaven")
         marker = pom("sqlapp-gradle-plugin", "sqlappPluginPluginMarkerMaven")
-        self.assertEqual("com.sqlapp.db", marker.findtext("m:groupId", namespaces=NS))
-        self.assertEqual("com.sqlapp.db.gradle.plugin",
+        self.assertEqual("dev.sqlapp.db", marker.findtext("m:groupId", namespaces=NS))
+        self.assertEqual("dev.sqlapp.db.gradle.plugin",
                          marker.findtext("m:artifactId", namespaces=NS))
-        for field, expected in (("groupId", "com.sqlapp"),
+        for field, expected in (("groupId", "dev.sqlapp"),
                                 ("artifactId", "sqlapp-gradle-plugin")):
             self.assertEqual(expected, plugin.findtext("m:" + field, namespaces=NS))
         for field in ("groupId", "artifactId", "version"):

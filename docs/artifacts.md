@@ -1,7 +1,7 @@
 # Published artifacts and dependency selection
 
 sqlapp is published as a set of focused artifacts under the Maven group
-`com.sqlapp`. Use the smallest combination that provides the required API and
+`dev.sqlapp`. Use the smallest combination that provides the required API and
 database behavior. Keep all sqlapp artifacts on the same version unless a
 release note explicitly documents another supported combination.
 
@@ -22,7 +22,7 @@ in Maven XML); replace it with a released version.
 | Run SQL and object writes from Java (experimental) | `sqlapp-jdbc` plus the required dialect and JDBC driver |
 | The same in a Spring or Spring Boot application | `sqlapp-jdbc-spring`, or `sqlapp-jdbc-spring-boot-starter` |
 | Read or write Parquet files | `sqlapp-core` (also included by `sqlapp-jdbc`) |
-| Use Gradle tasks | Apply `com.sqlapp.db`, then add the required dialect and JDBC driver to the task runtime classpath |
+| Use Gradle tasks | Apply `dev.sqlapp.db`, then add the required dialect and JDBC driver to the task runtime classpath |
 | Generate current ELK-based ER diagrams directly | `sqlapp-elk-svg` |
 | Reuse sqlapp test helpers | `sqlapp-core-test` in the test configuration only |
 
@@ -34,7 +34,7 @@ must be selected by the consuming build.
 ## Files published for a module
 
 Each module using the repository's Maven publication convention is built from
-the Java component and publishes the same `com.sqlapp` group and project
+the Java component and publishes the same `dev.sqlapp` group and project
 version. A release contains:
 
 | File | Purpose |
@@ -60,7 +60,7 @@ The normal consumer entry point is the plugin ID:
 
 ```groovy
 plugins {
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 ```
 
@@ -92,7 +92,7 @@ the [compatibility matrix](compatibility.md).
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
+    implementation 'dev.sqlapp:sqlapp-core:<sqlapp-version>'
 }
 ```
 
@@ -104,8 +104,8 @@ for database-specific SQL.
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    implementation 'dev.sqlapp:sqlapp-core:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -119,8 +119,8 @@ and security maintenance visible in the consuming build.
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-command:<sqlapp-version>'
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    implementation 'dev.sqlapp:sqlapp-command:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -134,11 +134,11 @@ to document or constrain that dependency separately.
 ```groovy
 plugins {
     id 'java'
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -151,7 +151,7 @@ the Java plugin, configure an explicit task runtime as described in the
 
 ```groovy
 dependencies {
-    testImplementation 'com.sqlapp:sqlapp-core-test:<sqlapp-version>'
+    testImplementation 'dev.sqlapp:sqlapp-core-test:<sqlapp-version>'
 }
 ```
 
@@ -167,12 +167,12 @@ application runtime classpath.
 | `sqlapp-jdbc` | [SQL client](data/sqlapp-jdbc.md) and Java schema declarations (experimental) | `sqlapp-core` |
 | `sqlapp-jdbc-spring` | Spring transactions and exception translation for `sqlapp-jdbc` | `sqlapp-jdbc` |
 | `sqlapp-jdbc-spring-boot-starter` | Spring Boot auto-configuration of the client | `sqlapp-jdbc-spring` |
-| `sqlapp-gradle-plugin` | Plugin implementation for ID `com.sqlapp.db` | `sqlapp-command`; also includes MDB, SQLite, DuckDB and ClickHouse dialects |
+| `sqlapp-gradle-plugin` | Plugin implementation for ID `dev.sqlapp.db` | `sqlapp-command`; also includes MDB, SQLite, DuckDB and ClickHouse dialects |
 | `sqlapp-elk-svg` | Current ELK-based SVG ER renderer | `sqlapp-core` |
 | `sqlapp-core-test` | Shared test fixtures and utilities | `sqlapp-core` |
 
 The Gradle plugin should normally be applied with the `plugins` block. A direct
-dependency on `com.sqlapp:sqlapp-gradle-plugin` is intended for plugin
+dependency on `dev.sqlapp:sqlapp-gradle-plugin` is intended for plugin
 development or advanced embedding, not ordinary build configuration.
 
 ## Database dialect artifacts
@@ -242,12 +242,12 @@ The same PostgreSQL Java API setup in Maven is:
 ```xml
 <dependencies>
   <dependency>
-    <groupId>com.sqlapp</groupId>
+    <groupId>dev.sqlapp</groupId>
     <artifactId>sqlapp-core</artifactId>
     <version>YOUR_SQLAPP_VERSION</version>
   </dependency>
   <dependency>
-    <groupId>com.sqlapp</groupId>
+    <groupId>dev.sqlapp</groupId>
     <artifactId>sqlapp-core-postgres</artifactId>
     <version>YOUR_SQLAPP_VERSION</version>
     <scope>runtime</scope>

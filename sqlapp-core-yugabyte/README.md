@@ -1,6 +1,6 @@
 # YugabyteDB YSQL
 
-`com.sqlapp:sqlapp-core-yugabyte` supports ordinary relational schema metadata,
+`dev.sqlapp:sqlapp-core-yugabyte` supports ordinary relational schema metadata,
 SQL recreation and bulk migration on the PostgreSQL **11 and 15 YSQL engines**.
 It reuses `sqlapp-core` and `sqlapp-core-postgres`; supply a PostgreSQL-compatible
 JDBC driver separately. YCQL is outside this scope.
@@ -13,13 +13,13 @@ Use the usual resolver with the connected database:
 import java.sql.Connection;
 import java.sql.SQLException;
 
-import com.sqlapp.data.db.dialect.DialectResolver;
-import com.sqlapp.data.schemas.Schema;
-import com.sqlapp.data.schemas.Table;
-import com.sqlapp.jdbc.bulk.BulkInsertResolver;
-import com.sqlapp.jdbc.bulk.BulkOption;
-import com.sqlapp.jdbc.bulk.BulkUpsertOption;
-import com.sqlapp.jdbc.bulk.BulkUpsertResolver;
+import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.bulk.BulkInsertResolver;
+import dev.sqlapp.jdbc.bulk.BulkOption;
+import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
+import dev.sqlapp.jdbc.bulk.BulkUpsertResolver;
 
 class YsqlUsage {
     static Schema readSchema(Connection connection, String schemaName) throws SQLException {

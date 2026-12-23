@@ -5,7 +5,7 @@
 sqlappのSchemaモデルは、メタデータリーダー、XML、SQLファクトリー、ドキュメント生成、正規化、移行で共有する正規の表現です。
 異なるDBのDialectにまたがる操作を実現するときは、このモデルを構築・変更します。
 
-モデルは`com.sqlapp:sqlapp-core`が提供します。依存関係の設定は[Java API入門](../getting-started/java-api.md)、
+モデルは`dev.sqlapp:sqlapp-core`が提供します。依存関係の設定は[Java API入門](../getting-started/java-api.md)、
 JDBC接続やDB固有SQLのためのDialectも必要な場合は[配布成果物](../artifacts.md)を参照してください。
 
 Schema XMLの属性値は、改行、復帰、タブを数値文字参照で保持します。
@@ -43,9 +43,9 @@ Catalog
 オブジェクトは、それを所有するコレクションに追加します。コレクションが設定する親子関係は、修飾名、制約の解決、XML、SQL生成で使用されます。
 
 ```java
-import com.sqlapp.data.schemas.Catalog;
-import com.sqlapp.data.schemas.Schema;
-import com.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.Catalog;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.Table;
 
 Catalog catalog = new Catalog("application");
 Schema schema = new Schema("public");
@@ -67,9 +67,9 @@ sqlappがDialect間で表現できる型について、列はDBに依存しな�
 長さ、精度、スケール、NULL許容、Identity、既定値、説明、Dialect固有の詳細は別々のプロパティです。
 
 ```java
-import com.sqlapp.data.db.datatype.DataType;
-import com.sqlapp.data.schemas.Column;
-import com.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.Table;
 
 Table orders = new Table("orders");
 
@@ -169,7 +169,7 @@ orderTable.getConstraints().addForeignKeyConstraint(
 すでにテーブルが所有する列への参照でインデックスを追加します。
 
 ```java
-import com.sqlapp.data.schemas.Index;
+import dev.sqlapp.data.schemas.Index;
 
 orders.getIndexes().add(new Index(
         "idx_orders_customer",
@@ -195,8 +195,8 @@ Schema publicSchema = catalog.getSchemas().get("public");
 複数のXMLルート型を受け付けるコードでは、テーブルのリストに正規化します。
 
 ```java
-import com.sqlapp.data.schemas.DbCommonObject;
-import com.sqlapp.data.schemas.SchemaUtils;
+import dev.sqlapp.data.schemas.DbCommonObject;
+import dev.sqlapp.data.schemas.SchemaUtils;
 
 DbCommonObject<?> root = SchemaUtils.readXml("schema.xml");
 for (Table table : SchemaUtils.toTables(root)) {

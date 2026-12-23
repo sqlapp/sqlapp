@@ -194,7 +194,7 @@ transfer の `Plan` は現在、文字列の `warnings` と、構造化された
 （既存の表示・レポートとの互換のため）。
 
 承認済み・未実装の共通診断契約（[DDL risk diagnostics](ddl-risk-diagnostics-design.md)、
-`com.sqlapp.data.diagnostics`）が実装されたら、adapter で変換できるようにする。
+`dev.sqlapp.data.diagnostics`）が実装されたら、adapter で変換できるようにする。
 本仕様のためにその実装を前倒しはしない。
 
 ## 6. ClickHouse の String をテキストとして読む（移行元の設定） {#6-reading-clickhouse-string-as-text-source-setting}

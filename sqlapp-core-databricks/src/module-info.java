@@ -1,19 +1,19 @@
 /* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
-module com.sqlapp.core.databricks {
+module dev.sqlapp.core.databricks {
 	requires java.xml;
 	requires java.sql;
-	requires com.sqlapp.core;
+	requires dev.sqlapp.core;
 
-	exports com.sqlapp.data.db.dialect.databricks;
-	exports com.sqlapp.data.db.dialect.databricks.bulk;
-	exports com.sqlapp.data.db.dialect.databricks.metadata;
-	exports com.sqlapp.data.db.dialect.databricks.resolver;
-	exports com.sqlapp.data.db.dialect.databricks.util;
-	exports com.sqlapp.data.db.dialect.databricks.sql to com.sqlapp.core;
-	provides com.sqlapp.data.db.dialect.resolver.ProductNameDialectResolver with
-		com.sqlapp.data.db.dialect.databricks.resolver.DatabricksDialectResolver;
-	provides com.sqlapp.jdbc.bulk.BulkInsertProvider with
-		com.sqlapp.data.db.dialect.databricks.bulk.DatabricksBulkInsertProvider;
-	provides com.sqlapp.jdbc.bulk.BulkUpsertProvider with
-		com.sqlapp.data.db.dialect.databricks.bulk.DatabricksBulkUpsertProvider;
+	exports dev.sqlapp.data.db.dialect.databricks;
+	exports dev.sqlapp.data.db.dialect.databricks.bulk;
+	exports dev.sqlapp.data.db.dialect.databricks.metadata;
+	exports dev.sqlapp.data.db.dialect.databricks.resolver;
+	exports dev.sqlapp.data.db.dialect.databricks.util;
+	exports dev.sqlapp.data.db.dialect.databricks.sql to dev.sqlapp.core;
+	provides dev.sqlapp.data.db.dialect.resolver.ProductNameDialectResolver with
+		dev.sqlapp.data.db.dialect.databricks.resolver.DatabricksDialectResolver;
+	provides dev.sqlapp.jdbc.bulk.BulkInsertProvider with
+		dev.sqlapp.data.db.dialect.databricks.bulk.DatabricksBulkInsertProvider;
+	provides dev.sqlapp.jdbc.bulk.BulkUpsertProvider with
+		dev.sqlapp.data.db.dialect.databricks.bulk.DatabricksBulkUpsertProvider;
 }

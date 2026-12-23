@@ -1,0 +1,681 @@
+/* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
+package dev.sqlapp.data.db.dialect.db2.partition;
+
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.sql.CallableStatement;
+import java.sql.Connection;
+import java.sql.DatabaseMetaData;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Timestamp;
+import java.sql.Types;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+import dev.sqlapp.data.db.partition.DatabaseIdentity;
+import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.partition.PartitionApplySupport;
+import dev.sqlapp.util.CommonUtils;
+
+/**
+ * Database operations of partition maintenance on IBM Db2 LUW 11.5 and 12.1.
+ * <ul>
+ * <li>Identity: {@code CURRENT SERVER} combined with host and instance names
+ * when readable.</li>
+ * <li>Parent identity: deterministic 64-bit identity derived from
+ * {@code (TABSCHEMA, TABNAME, CREATE_TIME)} for range-partitioned tables (where
+ * Db2 sets {@code SYSCAT.TABLES.TBSPACEID = -6, TABLEID = 0}), and encoded
+ * {@code (TBSPACEID, TABLEID)} for standalone detached tables.</li>
+ * <li>Run lock: {@code DBMS_LOCK} when executable, with an in-JVM cooperative
+ * lock fallback.</li>
+ * <li>Timeouts: {@code SET CURRENT LOCK TIMEOUT <seconds>} (restored on
+ * {@link #runEnded}) and JDBC query timeout for statements.</li>
+ * <li>Clock: {@code CURRENT TIMESTAMP - CURRENT TIMEZONE} (exact UTC).</li>
+ * </ul>
+ */
+public class Db2PartitionApplySupport implements PartitionApplySupport {
+
+	/** SQLCODE for rollback due to deadlock or lock timeout (reason code 68). */
+	static final int SQLCODE_LOCK_TIMEOUT_ROLLBACK = -911;
+
+	/**
+	 * SQLCODE for unsuccessful execution due to deadlock or timeout (reason 68).
+	 */
+	static final int SQLCODE_LOCK_TIMEOUT_NO_ROLLBACK = -913;
+
+	/** SQLCODE for processing cancelled due to interrupt (JDBC query timeout). */
+	static final int SQLCODE_STATEMENT_CANCELLED = -952;
+
+	/** SQLCODE for JCC communication error / disconnect. */
+	static final int SQLCODE_COMMUNICATION_ERROR = -4499;
+
+	private static final String LOCK_PREFIX = "sqlapp:pm:";
+
+	private static final Set<String> DETACHING_STATUSES = Set.of("L", "D", "I");
+
+	private static final ConcurrentHashMap<String, Connection> LOCAL_LOCKS = new ConcurrentHashMap<>();
+
+	private record LockToken(String name, String dbmsHandle) {
+	}
+
+	private final Map<Connection, Integer> savedLockTimeouts = Collections.synchronizedMap(new IdentityHashMap<>());
+
+	private final Map<Connection, Set<LockToken>> heldLocks = Collections.synchronizedMap(new IdentityHashMap<>());
+
+	@Override
+	public DatabaseIdentity identify(Connection connection) {
+		String dbName = queryQuietly(connection, "SELECT TRIM(CURRENT SERVER) FROM SYSIBM.SYSDUMMY1");
+		if (CommonUtils.isEmpty(dbName)) {
+			return DatabaseIdentity.UNKNOWN;
+		}
+		String hostName = queryQuietly(connection,
+				"SELECT TRIM(HOST_NAME) FROM SYSIBMADM.ENV_SYS_INFO FETCH FIRST 1 ROW ONLY");
+		String instName = queryQuietly(connection,
+				"SELECT TRIM(INST_NAME) FROM TABLE(SYSPROC.ENV_GET_INST_INFO()) FETCH FIRST 1 ROW ONLY");
+		StringBuilder systemId = new StringBuilder("db2:");
+		if (!CommonUtils.isEmpty(hostName)) {
+			systemId.append(hostName).append(':');
+		}
+		if (!CommonUtils.isEmpty(instName)) {
+			systemId.append(instName).append(':');
+		}
+		systemId.append(dbName);
+		return new DatabaseIdentity(systemId.toString(), dbName, dbName);
+	}
+
+	@Override
+	public String applyProblem(Connection connection) throws SQLException {
+		DatabaseMetaData metaData = connection.getMetaData();
+		int major = metaData.getDatabaseMajorVersion();
+		int minor = metaData.getDatabaseMinorVersion();
+		if (major < 11 || (major == 11 && minor < 5)) {
+			return "Db2 partition maintenance requires Db2 LUW 11.5 or later: " + metaData.getDatabaseProductVersion();
+		}
+		return null;
+	}
+
+	@Override
+	public ParentTableIdentity resolveParent(Connection connection, String schemaName, String tableName)
+			throws SQLException {
+		if (CommonUtils.isEmpty(schemaName) || CommonUtils.isEmpty(tableName)) {
+			return null;
+		}
+		String sql = "SELECT TRIM(t.TABSCHEMA), TRIM(t.TABNAME), t.TBSPACEID, t.TABLEID, t.CREATE_TIME"
+				+ " FROM SYSCAT.TABLES t" + " WHERE t.TABSCHEMA = ? AND t.TABNAME = ? AND t.TYPE = 'T'"
+				+ " AND EXISTS (SELECT 1 FROM SYSCAT.DATAPARTITIONEXPRESSION e"
+				+ " WHERE e.TABSCHEMA = t.TABSCHEMA AND e.TABNAME = t.TABNAME)";
+		try (PreparedStatement ps = connection.prepareStatement(sql)) {
+			ps.setString(1, schemaName);
+			ps.setString(2, tableName);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (!rs.next()) {
+					return null;
+				}
+				String resolvedSchema = rs.getString(1);
+				String resolvedTable = rs.getString(2);
+				int tbspaceId = rs.getInt(3);
+				int tableId = rs.getInt(4);
+				Timestamp createTime = rs.getTimestamp(5);
+				long id = (tbspaceId > 0 && tableId > 0) ? encodeTableId(tbspaceId, tableId)
+						: hashParentId(resolvedSchema, resolvedTable, createTime);
+				return new ParentTableIdentity(id, resolvedSchema, resolvedTable);
+			}
+		}
+	}
+
+	@Override
+	public void setTimeouts(Connection connection, Duration lockTimeout, Duration statementTimeout)
+			throws SQLException {
+		if (!savedLockTimeouts.containsKey(connection)) {
+			try (Statement st = connection.createStatement();
+					ResultSet rs = st.executeQuery("SELECT CURRENT LOCK TIMEOUT FROM SYSIBM.SYSDUMMY1")) {
+				if (rs.next()) {
+					int val = rs.getInt(1);
+					savedLockTimeouts.put(connection, rs.wasNull() ? null : val);
+				}
+			}
+		}
+		if (lockTimeout != null) {
+			long secs = Math.min(32767L, seconds(lockTimeout));
+			try (Statement st = connection.createStatement()) {
+				st.execute("SET CURRENT LOCK TIMEOUT " + secs);
+			}
+		}
+	}
+
+	@Override
+	public int queryTimeoutSeconds(Duration statementTimeout) {
+		if (statementTimeout == null) {
+			return 0;
+		}
+		return (int) Math.min(Integer.MAX_VALUE, seconds(statementTimeout));
+	}
+
+	@Override
+	public void transactionEnded(Connection connection) throws SQLException {
+		releaseLocks(connection);
+	}
+
+	@Override
+	public void runEnded(Connection connection) throws SQLException {
+		releaseLocks(connection);
+		if (savedLockTimeouts.containsKey(connection)) {
+			Integer saved = savedLockTimeouts.remove(connection);
+			try (Statement st = connection.createStatement()) {
+				if (saved == null) {
+					st.execute("SET CURRENT LOCK TIMEOUT NULL");
+				} else if (saved == -1) {
+					st.execute("SET CURRENT LOCK TIMEOUT WAIT");
+				} else if (saved == 0) {
+					st.execute("SET CURRENT LOCK TIMEOUT NOT WAIT");
+				} else {
+					st.execute("SET CURRENT LOCK TIMEOUT " + saved);
+				}
+			}
+		}
+	}
+
+	@Override
+	public boolean tryLock(Connection connection, ParentTableIdentity parent) throws SQLException {
+		return acquireLock(connection, parent, 0);
+	}
+
+	@Override
+	public boolean lock(Connection connection, ParentTableIdentity parent, Duration wait) throws SQLException {
+		int waitSeconds = wait == null ? 0 : (int) Math.min(32767L, seconds(wait));
+		return acquireLock(connection, parent, waitSeconds);
+	}
+
+	@Override
+	public PermissionCheck checkPermissions(Connection connection, ParentTableIdentity parent,
+			String partitionSchemaName) throws SQLException {
+		String user = currentUser(connection);
+		if (hasAdminAuthority(connection, user)
+				|| hasAlterOnTable(connection, user, parent.schemaName(), parent.tableName())) {
+			return PermissionCheck.granted();
+		}
+		return new PermissionCheck(PermissionCheck.Result.DENIED,
+				"User " + user + " lacks ALTER/CONTROL privilege on " + parent.schemaName() + "." + parent.tableName());
+	}
+
+	@Override
+	public PermissionCheck checkDetachPermissions(Connection connection, ParentTableIdentity parent,
+			String partitionSchemaName) throws SQLException {
+		String user = currentUser(connection);
+		if (hasAdminAuthority(connection, user)) {
+			return PermissionCheck.granted();
+		}
+		List<String> missing = new ArrayList<>();
+		if (!hasAlterOnTable(connection, user, parent.schemaName(), parent.tableName())) {
+			missing.add("ALTER/CONTROL on " + parent.schemaName() + "." + parent.tableName());
+		}
+		String targetSchema = CommonUtils.isEmpty(partitionSchemaName) ? parent.schemaName() : partitionSchemaName;
+		if (!hasCreateInSchema(connection, user, targetSchema)) {
+			missing.add("CREATEIN/CREATETAB on schema " + targetSchema);
+		}
+		return missing.isEmpty() ? PermissionCheck.granted()
+				: new PermissionCheck(PermissionCheck.Result.DENIED,
+						"User " + user + " lacks " + String.join(", ", missing));
+	}
+
+	@Override
+	public PermissionCheck checkRetirePermissions(Connection connection, long tableId, String archiveSchemaName)
+			throws SQLException {
+		if (archiveSchemaName != null) {
+			return new PermissionCheck(PermissionCheck.Result.DENIED,
+					"Db2 does not support moving tables across schemas");
+		}
+		Map<Long, TableState> states = tablesById(connection, List.of(tableId));
+		TableState state = states.get(tableId);
+		if (state == null) {
+			return PermissionCheck.granted();
+		}
+		String user = currentUser(connection);
+		if (hasAdminAuthority(connection, user) || hasDropOnTable(connection, user, state.schemaName(), state.name())) {
+			return PermissionCheck.granted();
+		}
+		return new PermissionCheck(PermissionCheck.Result.DENIED,
+				"User " + user + " lacks CONTROL/DROPIN privilege on " + state.schemaName() + "." + state.name());
+	}
+
+	@Override
+	public Instant currentTime(Connection connection) throws SQLException {
+		try (Statement st = connection.createStatement();
+				ResultSet rs = st.executeQuery("SELECT CURRENT TIMESTAMP - CURRENT TIMEZONE FROM SYSIBM.SYSDUMMY1")) {
+			if (rs.next()) {
+				Timestamp ts = rs.getTimestamp(1);
+				if (ts != null) {
+					LocalDateTime utc = ts.toLocalDateTime();
+					return utc.toInstant(ZoneOffset.UTC);
+				}
+			}
+		}
+		throw new SQLException("CURRENT TIMESTAMP - CURRENT TIMEZONE returned no value");
+	}
+
+	@Override
+	public PartitionState partitionState(Connection connection, ParentTableIdentity parent, String schemaName,
+			String tableName) throws SQLException {
+		String targetSchema = CommonUtils.isEmpty(schemaName) ? parent.schemaName() : schemaName;
+		String partStatus = null;
+		boolean partExists = false;
+		try (PreparedStatement ps = connection.prepareStatement("SELECT TRIM(STATUS) FROM SYSCAT.DATAPARTITIONS"
+				+ " WHERE TABSCHEMA = ? AND TABNAME = ? AND DATAPARTITIONNAME = ?")) {
+			ps.setString(1, parent.schemaName());
+			ps.setString(2, parent.tableName());
+			ps.setString(3, tableName);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next()) {
+					partExists = true;
+					partStatus = rs.getString(1);
+				}
+			}
+		}
+		if (partExists) {
+			if (CommonUtils.isEmpty(partStatus)) {
+				return new PartitionState(0L, PartitionState.Kind.ATTACHED);
+			}
+			if ("A".equalsIgnoreCase(partStatus)) {
+				return new PartitionState(0L, PartitionState.Kind.NOT_ORDINARY);
+			}
+			if (DETACHING_STATUSES.contains(partStatus.toUpperCase(Locale.ROOT))) {
+				Long detachedId = findStandaloneTableId(connection, targetSchema, tableName);
+				if (detachedId != null) {
+					return new PartitionState(detachedId, PartitionState.Kind.DETACHED);
+				}
+				return new PartitionState(0L, PartitionState.Kind.DETACH_PENDING);
+			}
+		}
+		Long detachedId = findStandaloneTableId(connection, targetSchema, tableName);
+		if (detachedId != null) {
+			return new PartitionState(detachedId, PartitionState.Kind.DETACHED);
+		}
+		return PartitionState.missing();
+	}
+
+	@Override
+	public Map<Long, TableState> tablesById(Connection connection, Collection<Long> ids) throws SQLException {
+		Map<Long, TableState> result = new LinkedHashMap<>();
+		if (ids == null || ids.isEmpty()) {
+			return result;
+		}
+		List<Long> validIds = new ArrayList<>();
+		for (Long id : ids) {
+			if (id != null && decodeTbspaceId(id) > 0 && decodeTableId(id) > 0) {
+				validIds.add(id);
+			}
+		}
+		if (validIds.isEmpty()) {
+			return result;
+		}
+		StringBuilder where = new StringBuilder();
+		for (int i = 0; i < validIds.size(); i++) {
+			if (i > 0) {
+				where.append(" OR ");
+			}
+			where.append("(t.TBSPACEID = ? AND t.TABLEID = ?)");
+		}
+		String sql = "SELECT t.TBSPACEID, t.TABLEID, TRIM(t.TABSCHEMA), TRIM(t.TABNAME), t.TYPE,"
+				+ " CASE WHEN EXISTS (SELECT 1 FROM SYSCAT.DATAPARTITIONEXPRESSION e"
+				+ " WHERE e.TABSCHEMA = t.TABSCHEMA AND e.TABNAME = t.TABNAME) THEN 1 ELSE 0 END AS IS_PARTITIONED"
+				+ " FROM SYSCAT.TABLES t WHERE " + where;
+		try (PreparedStatement ps = connection.prepareStatement(sql)) {
+			int idx = 1;
+			for (Long id : validIds) {
+				ps.setInt(idx++, decodeTbspaceId(id));
+				ps.setInt(idx++, decodeTableId(id));
+			}
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next()) {
+					long id = encodeTableId(rs.getInt(1), rs.getInt(2));
+					String schema = rs.getString(3);
+					String name = rs.getString(4);
+					String type = rs.getString(5);
+					boolean partitioned = rs.getInt(6) == 1;
+					boolean ordinary = "T".equals(type) && !partitioned;
+					result.put(id, new TableState(id, schema, name, ordinary, false, false));
+				}
+			}
+		}
+		return result;
+	}
+
+	@Override
+	public void lockTable(Connection connection, String schemaName, String tableName) throws SQLException {
+		String qualified = CommonUtils.isEmpty(schemaName) ? Db2PartitionDdlFactory.quote(tableName)
+				: Db2PartitionDdlFactory.quote(schemaName) + "." + Db2PartitionDdlFactory.quote(tableName);
+		try (Statement st = connection.createStatement()) {
+			st.execute("LOCK TABLE " + qualified + " IN EXCLUSIVE MODE");
+		}
+	}
+
+	@Override
+	public FailureKind classify(SQLException e) {
+		for (Throwable current = e; current != null; current = current.getCause()) {
+			if (current instanceof SQLException sql) {
+				int code = sql.getErrorCode();
+				String state = sql.getSQLState();
+				String message = sql.getMessage();
+				if ((code == SQLCODE_LOCK_TIMEOUT_ROLLBACK || code == SQLCODE_LOCK_TIMEOUT_NO_ROLLBACK)
+						&& isLockTimeoutReason(message)) {
+					return FailureKind.LOCK_TIMEOUT;
+				}
+				if (code == SQLCODE_STATEMENT_CANCELLED || "57014".equals(state)) {
+					return FailureKind.STATEMENT_TIMEOUT;
+				}
+				if (code == SQLCODE_COMMUNICATION_ERROR || (state != null && state.startsWith("08"))) {
+					return FailureKind.CONNECTION;
+				}
+			}
+		}
+		return FailureKind.DDL_ERROR;
+	}
+
+	static boolean isLockTimeoutReason(String message) {
+		if (message == null) {
+			return false;
+		}
+		return message.contains("reason code \"68\"") || message.contains("REASON CODE=68")
+				|| message.contains("Reason code \"68\"") || message.contains(" 68.");
+	}
+
+	static long encodeTableId(int tbspaceId, int tableId) {
+		return (((long) tbspaceId) << 32) | (tableId & 0xFFFFFFFFL);
+	}
+
+	static int decodeTbspaceId(long encoded) {
+		return (int) (encoded >>> 32);
+	}
+
+	static int decodeTableId(long encoded) {
+		return (int) encoded;
+	}
+
+	static long hashParentId(String schema, String table, Timestamp createTime) {
+		try {
+			MessageDigest md = MessageDigest.getInstance("SHA-256");
+			md.update((schema == null ? "" : schema).getBytes(StandardCharsets.UTF_8));
+			md.update((byte) 0);
+			md.update((table == null ? "" : table).getBytes(StandardCharsets.UTF_8));
+			md.update((byte) 0);
+			if (createTime != null) {
+				md.update(Long.toString(createTime.getTime()).getBytes(StandardCharsets.UTF_8));
+				md.update((byte) '.');
+				md.update(Integer.toString(createTime.getNanos()).getBytes(StandardCharsets.UTF_8));
+			}
+			long raw = ByteBuffer.wrap(md.digest()).getLong() & Long.MAX_VALUE;
+			return raw == 0L ? 1L : raw;
+		} catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private boolean acquireLock(Connection connection, ParentTableIdentity parent, int waitSeconds) {
+		String key = lockKey(connection, parent);
+		String dbmsHandle = tryDbmsLock(connection, key, waitSeconds);
+		if (dbmsHandle != null) {
+			if (dbmsHandle.isEmpty()) {
+				return false;
+			}
+			heldLocks.computeIfAbsent(connection, c -> Collections.synchronizedSet(new LinkedHashSet<>()))
+					.add(new LockToken(key, dbmsHandle));
+			return true;
+		}
+		while (true) {
+			Connection existing = LOCAL_LOCKS.putIfAbsent(key, connection);
+			if (existing == null || existing == connection) {
+				heldLocks.computeIfAbsent(connection, c -> Collections.synchronizedSet(new LinkedHashSet<>()))
+						.add(new LockToken(key, null));
+				return true;
+			}
+			if (isClosedQuietly(existing)) {
+				if (LOCAL_LOCKS.remove(key, existing)) {
+					continue;
+				}
+			}
+			return false;
+		}
+	}
+
+	private static String tryDbmsLock(Connection connection, String key, int waitSeconds) {
+		try {
+			String handle;
+			try (CallableStatement alloc = connection.prepareCall("CALL DBMS_LOCK.ALLOCATE_UNIQUE(?, ?)")) {
+				alloc.setString(1, key);
+				alloc.registerOutParameter(2, Types.VARCHAR);
+				alloc.execute();
+				handle = alloc.getString(2);
+			}
+			if (CommonUtils.isEmpty(handle)) {
+				return null;
+			}
+			try (PreparedStatement req = connection.prepareStatement("VALUES DBMS_LOCK.REQUEST(?, 6, ?, FALSE)")) {
+				req.setString(1, handle);
+				req.setInt(2, Math.max(0, waitSeconds));
+				try (ResultSet rs = req.executeQuery()) {
+					if (rs.next()) {
+						int res = rs.getInt(1);
+						if (res == 0 || res == 4) {
+							return handle;
+						}
+						return "";
+					}
+				}
+			}
+			return "";
+		} catch (SQLException e) {
+			return null;
+		}
+	}
+
+	private void releaseLocks(Connection connection) {
+		Set<LockToken> tokens = heldLocks.remove(connection);
+		if (tokens == null) {
+			return;
+		}
+		synchronized (tokens) {
+			for (LockToken token : tokens) {
+				if (token.dbmsHandle() != null) {
+					try (PreparedStatement rel = connection.prepareStatement("VALUES DBMS_LOCK.RELEASE(?)")) {
+						rel.setString(1, token.dbmsHandle());
+						rel.executeQuery().close();
+					} catch (SQLException ignored) {
+					}
+				} else {
+					LOCAL_LOCKS.remove(token.name(), connection);
+				}
+			}
+		}
+	}
+
+	private static boolean isClosedQuietly(Connection connection) {
+		try {
+			return connection.isClosed();
+		} catch (SQLException e) {
+			return true;
+		}
+	}
+
+	private String lockKey(Connection connection, ParentTableIdentity parent) {
+		DatabaseIdentity id = identify(connection);
+		String dbId = id.systemIdentifier() != null ? id.systemIdentifier() : "db2";
+		String raw = LOCK_PREFIX + dbId + ":" + parent.schemaName() + "." + parent.tableName();
+		return raw.length() <= 128 ? raw : raw.substring(0, 128);
+	}
+
+	private static Long findStandaloneTableId(Connection connection, String schemaName, String tableName)
+			throws SQLException {
+		String sql = "SELECT t.TBSPACEID, t.TABLEID FROM SYSCAT.TABLES t"
+				+ " WHERE t.TABSCHEMA = ? AND t.TABNAME = ? AND t.TYPE = 'T'" + " AND t.TBSPACEID > 0 AND t.TABLEID > 0"
+				+ " AND NOT EXISTS (SELECT 1 FROM SYSCAT.DATAPARTITIONEXPRESSION e"
+				+ " WHERE e.TABSCHEMA = t.TABSCHEMA AND e.TABNAME = t.TABNAME)";
+		try (PreparedStatement ps = connection.prepareStatement(sql)) {
+			ps.setString(1, schemaName);
+			ps.setString(2, tableName);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next()) {
+					return encodeTableId(rs.getInt(1), rs.getInt(2));
+				}
+			}
+		}
+		return null;
+	}
+
+	private static String currentUser(Connection connection) throws SQLException {
+		try (Statement st = connection.createStatement();
+				ResultSet rs = st.executeQuery("SELECT TRIM(SESSION_USER) FROM SYSIBM.SYSDUMMY1")) {
+			return rs.next() ? rs.getString(1) : "";
+		}
+	}
+
+	private static boolean hasAdminAuthority(Connection connection, String user) {
+		String sql = "SELECT 1 FROM TABLE(SYSPROC.AUTH_LIST_AUTHORITIES_FOR_AUTHID(?, 'U'))"
+				+ " WHERE AUTHORITY IN ('SYSADM', 'DBADM')" + " AND (D_USER = 'Y' OR D_GROUP = 'Y' OR D_PUBLIC = 'Y'"
+				+ " OR ROLE_USER = 'Y' OR ROLE_GROUP = 'Y' OR ROLE_PUBLIC = 'Y')" + " FETCH FIRST 1 ROW ONLY";
+		try (PreparedStatement ps = connection.prepareStatement(sql)) {
+			ps.setString(1, user);
+			try (ResultSet rs = ps.executeQuery()) {
+				return rs.next();
+			}
+		} catch (SQLException e) {
+			return false;
+		}
+	}
+
+	private static boolean hasAlterOnTable(Connection connection, String user, String schemaName, String tableName)
+			throws SQLException {
+		try (PreparedStatement ps = connection.prepareStatement(
+				"SELECT 1 FROM SYSCAT.TABLES WHERE TABSCHEMA = ? AND TABNAME = ? AND (OWNER = ? OR DEFINER = ?)")) {
+			ps.setString(1, schemaName);
+			ps.setString(2, tableName);
+			ps.setString(3, user);
+			ps.setString(4, user);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next()) {
+					return true;
+				}
+			}
+		}
+		try (PreparedStatement ps = connection
+				.prepareStatement("SELECT 1 FROM SYSCAT.TABAUTH WHERE TABSCHEMA = ? AND TABNAME = ?"
+						+ " AND GRANTEE IN (?, 'PUBLIC') AND (ALTERAUTH IN ('Y', 'G') OR CONTROLAUTH = 'Y')")) {
+			ps.setString(1, schemaName);
+			ps.setString(2, tableName);
+			ps.setString(3, user);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next()) {
+					return true;
+				}
+			}
+		}
+		try (PreparedStatement ps = connection.prepareStatement("SELECT 1 FROM SYSCAT.SCHEMAAUTH WHERE SCHEMANAME = ?"
+				+ " AND GRANTEE IN (?, 'PUBLIC') AND ALTERINAUTH IN ('Y', 'G')")) {
+			ps.setString(1, schemaName);
+			ps.setString(2, user);
+			try (ResultSet rs = ps.executeQuery()) {
+				return rs.next();
+			}
+		}
+	}
+
+	private static boolean hasCreateInSchema(Connection connection, String user, String schemaName)
+			throws SQLException {
+		if (user != null && user.equalsIgnoreCase(schemaName)) {
+			return true;
+		}
+		try (PreparedStatement ps = connection
+				.prepareStatement("SELECT 1 FROM SYSCAT.SCHEMATA WHERE SCHEMANAME = ? AND OWNER = ?")) {
+			ps.setString(1, schemaName);
+			ps.setString(2, user);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next()) {
+					return true;
+				}
+			}
+		}
+		try (PreparedStatement ps = connection.prepareStatement("SELECT 1 FROM SYSCAT.SCHEMAAUTH WHERE SCHEMANAME = ?"
+				+ " AND GRANTEE IN (?, 'PUBLIC') AND CREATEINAUTH IN ('Y', 'G')")) {
+			ps.setString(1, schemaName);
+			ps.setString(2, user);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next()) {
+					return true;
+				}
+			}
+		}
+		try (PreparedStatement ps = connection.prepareStatement(
+				"SELECT 1 FROM SYSCAT.DBAUTH WHERE GRANTEE IN (?, 'PUBLIC') AND CREATETABAUTH = 'Y'")) {
+			ps.setString(1, user);
+			try (ResultSet rs = ps.executeQuery()) {
+				return rs.next();
+			}
+		}
+	}
+
+	private static boolean hasDropOnTable(Connection connection, String user, String schemaName, String tableName)
+			throws SQLException {
+		try (PreparedStatement ps = connection.prepareStatement(
+				"SELECT 1 FROM SYSCAT.TABLES WHERE TABSCHEMA = ? AND TABNAME = ? AND (OWNER = ? OR DEFINER = ?)")) {
+			ps.setString(1, schemaName);
+			ps.setString(2, tableName);
+			ps.setString(3, user);
+			ps.setString(4, user);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next()) {
+					return true;
+				}
+			}
+		}
+		try (PreparedStatement ps = connection
+				.prepareStatement("SELECT 1 FROM SYSCAT.TABAUTH WHERE TABSCHEMA = ? AND TABNAME = ?"
+						+ " AND GRANTEE IN (?, 'PUBLIC') AND CONTROLAUTH = 'Y'")) {
+			ps.setString(1, schemaName);
+			ps.setString(2, tableName);
+			ps.setString(3, user);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next()) {
+					return true;
+				}
+			}
+		}
+		try (PreparedStatement ps = connection.prepareStatement("SELECT 1 FROM SYSCAT.SCHEMAAUTH WHERE SCHEMANAME = ?"
+				+ " AND GRANTEE IN (?, 'PUBLIC') AND DROPINAUTH IN ('Y', 'G')")) {
+			ps.setString(1, schemaName);
+			ps.setString(2, user);
+			try (ResultSet rs = ps.executeQuery()) {
+				return rs.next();
+			}
+		}
+	}
+
+	private static String queryQuietly(Connection connection, String sql) {
+		try (Statement st = connection.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+			return rs.next() ? rs.getString(1) : null;
+		} catch (SQLException ignored) {
+			return null;
+		}
+	}
+
+	private static long seconds(Duration duration) {
+		long secs = duration.getSeconds() + (duration.getNano() > 0 ? 1 : 0);
+		return Math.max(1, secs);
+	}
+}

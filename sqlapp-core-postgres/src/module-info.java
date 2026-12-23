@@ -17,22 +17,22 @@
  * along with sqlapp-core-postgres.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.core.postgres {
+module dev.sqlapp.core.postgres {
 	requires java.xml;
 	requires java.sql;
-	requires com.sqlapp.core;
-	exports com.sqlapp.data.db.dialect.postgres.model;
-	provides com.sqlapp.jdbc.bulk.MigrationModelExecutorProvider with
-		com.sqlapp.data.db.dialect.postgres.model.PostgresMigrationModelExecutorProvider;
-	exports com.sqlapp.data.db.dialect.postgres;
-	exports com.sqlapp.data.db.dialect.postgres.metadata;
-	exports com.sqlapp.data.db.dialect.postgres.resolver;
-	provides com.sqlapp.jdbc.bulk.BulkInsertProvider with
-			com.sqlapp.data.db.dialect.postgres.bulk.PostgresBulkInsertProvider;
-	provides com.sqlapp.jdbc.bulk.BulkUpsertProvider with
-		com.sqlapp.data.db.dialect.postgres.bulk.PostgresBulkUpsertProvider;
-	provides com.sqlapp.jdbc.bulk.GeneratedKeyCounterProvider with
-		com.sqlapp.data.db.dialect.postgres.bulk.PostgresGeneratedKeyCounterProvider;
-	provides com.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with
-		com.sqlapp.data.db.dialect.postgres.bulk.PostgresSetBasedMigrationSnapshotProvider;
+	requires dev.sqlapp.core;
+	exports dev.sqlapp.data.db.dialect.postgres.model;
+	provides dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider with
+		dev.sqlapp.data.db.dialect.postgres.model.PostgresMigrationModelExecutorProvider;
+	exports dev.sqlapp.data.db.dialect.postgres;
+	exports dev.sqlapp.data.db.dialect.postgres.metadata;
+	exports dev.sqlapp.data.db.dialect.postgres.resolver;
+	provides dev.sqlapp.jdbc.bulk.BulkInsertProvider with
+			dev.sqlapp.data.db.dialect.postgres.bulk.PostgresBulkInsertProvider;
+	provides dev.sqlapp.jdbc.bulk.BulkUpsertProvider with
+		dev.sqlapp.data.db.dialect.postgres.bulk.PostgresBulkUpsertProvider;
+	provides dev.sqlapp.jdbc.bulk.GeneratedKeyCounterProvider with
+		dev.sqlapp.data.db.dialect.postgres.bulk.PostgresGeneratedKeyCounterProvider;
+	provides dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with
+		dev.sqlapp.data.db.dialect.postgres.bulk.PostgresSetBasedMigrationSnapshotProvider;
 }

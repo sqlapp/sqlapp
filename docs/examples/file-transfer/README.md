@@ -3,7 +3,7 @@
 Use Java 25 and a Gradle distribution supported by the plugin. Supply
 `-PsqlappVersion=<build-containing-transfer-tasks>` and
 `-PjdbcDriver=<group:artifact:version>` and
-`-PsqlappDialect=com.sqlapp:sqlapp-core-<db>:<sqlapp-version>` on each invocation.
+`-PsqlappDialect=dev.sqlapp:sqlapp-core-<db>:<sqlapp-version>` on each invocation.
 Keep the dialect and plugin versions aligned. The required plugin
 build and driver must be available in the configured repositories; no release or
 driver version is assumed here. This focused example complements the

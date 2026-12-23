@@ -17,13 +17,13 @@
  * along with sqlapp-core-phoenix.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.core.phoenix {
+module dev.sqlapp.core.phoenix {
 	requires java.xml;
 	requires java.sql;
-	requires com.sqlapp.core;
-	provides com.sqlapp.jdbc.bulk.BulkUpsertProvider
-		with com.sqlapp.data.db.dialect.phoenix.bulk.PhoenixBulkUpsertProvider;
-	exports com.sqlapp.data.db.dialect.phoenix;
-//	exports com.sqlapp.data.db.dialect.phoenix.metadata;
-	exports com.sqlapp.data.db.dialect.phoenix.resolver;
+	requires dev.sqlapp.core;
+	provides dev.sqlapp.jdbc.bulk.BulkUpsertProvider
+		with dev.sqlapp.data.db.dialect.phoenix.bulk.PhoenixBulkUpsertProvider;
+	exports dev.sqlapp.data.db.dialect.phoenix;
+//	exports dev.sqlapp.data.db.dialect.phoenix.metadata;
+	exports dev.sqlapp.data.db.dialect.phoenix.resolver;
 }

@@ -8,6 +8,26 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Namespace and website migration
+
+All Java packages move from `com.sqlapp` to `dev.sqlapp`. Recompile applications
+and update imports, fully qualified class names, reflection configuration, logging
+categories, Spring scanning, service registrations and resource paths. Java
+serialized objects containing old class names need migration or regeneration.
+No aliases for the old namespace are provided.
+Run a clean build after updating source checkouts so old class files and service
+descriptors do not remain in build output.
+
+Maven group IDs change from `com.sqlapp` to `dev.sqlapp`; artifact names and
+versions are unchanged. The Gradle plugin ID changes from `com.sqlapp.db` to
+`dev.sqlapp.db`. Update all sqlapp dependencies and plugins together. Automatic
+module names and OSGi symbolic names also use the new namespace.
+
+The documentation website moves to <https://sqlapp.dev/> with a root base path.
+GitHub repository URLs are unchanged. Regenerate generated code and documentation
+that refers to the old packages. Schema XML element names and database SQL are
+unchanged by the package rename; custom class-name settings must be updated.
+
 ## sqlapp-jdbc additive schema changes and timeouts
 
 Entity update, merge and tree/session writes now operate on mapped columns even
@@ -87,7 +107,7 @@ compressed files can be read; errors name missing optional codec dependencies.
 Messages of `SqlappJdbcException` now end with `(getSql() returns the SQL)` when
 the new `getSql()` has the failed SQL; update code that compares whole messages.
 The client now logs SQL at `DEBUG` with the logger
-`com.sqlapp.jdbc.client.SqlappJdbcClient`. Bind values are logged only with
+`dev.sqlapp.jdbc.client.SqlappJdbcClient`. Bind values are logged only with
 `Builder.logParameterValues(true)`.
 
 ## sqlapp-jdbc file formats
@@ -129,7 +149,7 @@ CSV field is a zero-length byte array. Shared converters are unchanged.
 
 To support direct partition expiry on auto-partitioned databases (ClickHouse
 24.8+ and Vertica 25.1+ `DROP_PARTITION` and `MOVE`), the Java API in
-`com.sqlapp.data.db.partition` and the Vertica dialect resolver have the
+`dev.sqlapp.data.db.partition` and the Vertica dialect resolver have the
 following pre-1.0 changes:
 
 - `VerticaDialectResolver` now resolves Vertica 25.1 and later to
@@ -194,7 +214,7 @@ the default lock timeout; an explicit replacement is an override.
 ## Transform publication outcomes
 
 MySQL and MariaDB Transform publication exceptions now share
-`com.sqlapp.jdbc.bulk.MigrationModelPublicationException.Outcome`. The
+`dev.sqlapp.jdbc.bulk.MigrationModelPublicationException.Outcome`. The
 MySQL-specific exception class and the meaning of `outcome()` and `target()`
 are retained, but the enum's binary name and the return type of `outcome()`
 have moved from `MySqlModelPublicationException.Outcome` to the shared type.
@@ -217,7 +237,7 @@ To keep the previous behavior, set the rename detection of the equals handler to
 ```groovy
 generateDiffSql {
     equalsHandler {
-        setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)
+        setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)
     }
 }
 ```
@@ -297,7 +317,7 @@ Public method signatures and Schema XML formats are preserved.
 
 The legacy `sqlapp-graphviz` module has been removed from this source tree and
 will no longer be built or published by it. Applications importing
-`com.sqlapp.graphviz` must migrate their rendering code to `sqlapp-elk-svg`;
+`dev.sqlapp.graphviz` must migrate their rendering code to `sqlapp-elk-svg`;
 the ELK API is not a drop-in replacement. Current HTML documentation and ER
 diagram commands already use ELK and require no renderer configuration change.
 Previously published Graphviz artifacts are not deleted by this change.
@@ -325,14 +345,14 @@ and dialect artifacts.
 
 ```groovy
 plugins {
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 def sqlappVersion = '<sqlapp-version>'
 
 dependencies {
-    implementation "com.sqlapp:sqlapp-core:${sqlappVersion}"
-    runtimeOnly "com.sqlapp:sqlapp-core-postgres:${sqlappVersion}"
+    implementation "dev.sqlapp:sqlapp-core:${sqlappVersion}"
+    runtimeOnly "dev.sqlapp:sqlapp-core-postgres:${sqlappVersion}"
 }
 ```
 
@@ -376,7 +396,7 @@ Gradle:
 Maven:
 
 ```shell
-./mvnw dependency:tree "-Dincludes=com.sqlapp:*"
+./mvnw dependency:tree "-Dincludes=dev.sqlapp:*"
 ```
 
 Confirm that one sqlapp version is selected and that the intended dialect and

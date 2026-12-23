@@ -41,7 +41,7 @@
 
 ## 値の変換 {#value-conversion}
 
-`com.sqlapp.data.converter`のコンバータはよく使われる機能で、入力を拒否するより、
+`dev.sqlapp.data.converter`のコンバータはよく使われる機能で、入力を拒否するより、
 妥当な値がある限り変換することを優先します。(2026-11)
 
 - `BooleanConverter`は`BigDecimal("1.00")`を`true`として扱います。

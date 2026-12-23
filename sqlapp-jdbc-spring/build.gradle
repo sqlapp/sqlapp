@@ -1,5 +1,5 @@
 plugins {
-	id ('com.sqlapp.maven-deploy')
+	id ('dev.sqlapp.maven-deploy')
 }
 
 dependencies {
@@ -13,7 +13,7 @@ dependencies {
 
 jar {
 	manifest {
-		attributes "Automatic-Module-Name": "com.sqlapp.jdbc.spring"
+		attributes "Automatic-Module-Name": "dev.sqlapp.jdbc.spring"
 	}
 }
 

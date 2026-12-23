@@ -196,7 +196,7 @@ format, dependency version, historical metadata query or external database chang
 
 ```powershell
 ./gradlew.bat :sqlapp-core-db2:test --console=plain
-./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.db2.*' -PtestcontainersReuse=true --console=plain
+./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.db2.*' -PtestcontainersReuse=true --console=plain
 ./gradlew.bat :sqlapp-core-dialect-test:db2PostgresAudit --console=plain
 ```
 

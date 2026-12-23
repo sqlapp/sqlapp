@@ -4,15 +4,15 @@
 
 sqlappはデータベースを一度だけ読み取って共通のSchemaモデルにし、そのモデルをすべての作業に再利用します。
 クリック可能なER図とRDB固有オブジェクトまで収録したオフラインHTMLドキュメント、リレーション整合性のあるテストデータ生成、検証付きデータ移行、差分SQL、適用前のスキーマ変更リスク確認までカバーします。
-`com.sqlapp.db` Gradle Plugin、Javaライブラリ（実験的な`sqlapp-jdbc` SQLクライアントを含む）、または[Swingデスクトップアプリ](sqlapp-swing/README.md)として、30のDialectで動きます。
+`dev.sqlapp.db` Gradle Plugin、Javaライブラリ（実験的な`sqlapp-jdbc` SQLクライアントを含む）、または[Swingデスクトップアプリ](sqlapp-swing/README.md)として、30のDialectで動きます。
 
-[公式ドキュメント](https://sqlapp.github.io/sqlapp/) ·
+[公式ドキュメント](https://sqlapp.dev/) ·
 [日本語](README.ja.md) ·
-[ライブデモ](https://sqlapp.github.io/sqlapp/demos.html) ·
+[ライブデモ](https://sqlapp.dev/demos.html) ·
 [sqlappを選ぶ理由](docs/getting-started/why-sqlapp.md) ·
 [対応DBと検証の根拠](docs/compatibility.md)
 
-このドキュメントは現在のソース(`0.94.0`)に合わせているため、[Plugin Portal](https://plugins.gradle.org/plugin/com.sqlapp.db)の最新リリースより新しい場合があります。
+このドキュメントは現在のソース(`0.94.0`)に合わせているため、[Plugin Portal](https://plugins.gradle.org/plugin/dev.sqlapp.db)の最新リリースより新しい場合があります。
 公開済みのバージョンはPortalで確認してください。新しいAPIは古いリリースにない場合があります。
 
 ## sqlappを選ぶ理由 {#why-sqlapp}
@@ -144,7 +144,7 @@ Windowsでは`./gradlew`の代わりに`.\gradlew.bat`を使います。依存�
 ```groovy
 plugins {
     id 'java'
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 repositories {
@@ -152,7 +152,7 @@ repositories {
 }
 
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 
@@ -198,7 +198,7 @@ Windows PowerShellでは`.\gradlew.bat generateHtmlDocs`を使います。
 - データベースごとのメタデータとSQLの動作を提供する、対応する`sqlapp-core-{db}` Dialectモジュール
 - Gradle Pluginを使う場合はGradle（Gradle Wrapperの利用を推奨）
 
-モジュールは`com.sqlapp`グループで公開しています。バージョンは揃えてください。
+モジュールは`dev.sqlapp`グループで公開しています。バージョンは揃えてください。
 JavaライブラリのGradle・Maven宣言、Dialectの成果物名、現在のJDBC依存関係の扱いは[成果物と依存関係](docs/artifacts.md)を、
 SchemaモデルとSQL APIを直接使う方法は[Java API入門](docs/getting-started/java-api.md)を参照してください。
 

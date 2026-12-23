@@ -17,13 +17,13 @@
  * along with sqlapp-core-mdb.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-module com.sqlapp.core.mdb{
+module dev.sqlapp.core.mdb{
 	requires java.xml;
 	requires java.sql;
-	requires com.sqlapp.core;
+	requires dev.sqlapp.core;
 	requires io.github.spannm.ucanaccess;
 	requires io.github.spannm.jackcess;
-	exports com.sqlapp.data.db.dialect.mdb;
-	exports com.sqlapp.data.db.dialect.mdb.resolver;
-	exports com.sqlapp.data.db.dialect.mdb.sql to com.sqlapp.core;
+	exports dev.sqlapp.data.db.dialect.mdb;
+	exports dev.sqlapp.data.db.dialect.mdb.resolver;
+	exports dev.sqlapp.data.db.dialect.mdb.sql to dev.sqlapp.core;
 }

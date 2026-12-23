@@ -150,7 +150,7 @@ a logical replication slot in the disposable server.
 Run it with the repository wrapper and a local Docker engine:
 
 ```bat
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests com.sqlapp.data.db.dialect.test.postgres.PostgresMetadataReaderTest
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests dev.sqlapp.data.db.dialect.test.postgres.PostgresMetadataReaderTest
 ```
 
 Server contracts: [pgcrypto](https://www.postgresql.org/docs/18/pgcrypto.html),

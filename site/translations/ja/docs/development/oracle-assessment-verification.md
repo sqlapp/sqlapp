@@ -43,7 +43,7 @@ Oracle 統合テストは、次のようにして Oracle Free 23 に対して繰
 
 ```text
 gradlew.bat :sqlapp-core-dialect-test:dockerTest \
-  --tests com.sqlapp.data.db.dialect.test.oracle.OracleMigrationAssessmentDockerTest
+  --tests dev.sqlapp.data.db.dialect.test.oracle.OracleMigrationAssessmentDockerTest
 ```
 
 テストでは、評価対象のテーブルで `CREATE SESSION` および `SELECT` のみが付与された別のアカウントに Hikari `DataSource` を使用します。ライブ NLS およびカタログ メタデータを読み取り、BYTE セマンティクス インデックス付き列を検出し、日本語データをスキャンして、評価レポートを書き込みます。また、Oracle に `日本語` を `JA16SJIS` から `AL32UTF8` に変換するよう要求し、6 バイトから 9 バイトへの拡張を検証します。このテストでは、評価アカウントがソース テーブルを更新できないこと、およびその行数と日本語の値が評価後も変更されないことが確認されます。また、JSON には予期される集約スキャン証拠のみが含まれており、日本語のソース値、評価ログイン名、またはパスワードが含まれていないことも検証されます。テーブル権限を持たない 2 回目のログインでは、可視性の欠如が完全なカバレッジとして受け入れられるのではなく、一致するテーブルがゼロの `oracle.charset.source-table-missing` として報告されることを確認します。不一致の Oracle 10.2/`JA16SJIS` スナップショットは、Oracle 23/`AL32UTF8` 接続がバージョンと文字セットの不一致結果の両方によって識別されることを検証します。このフィクスチャは、BYTE 列と CHAR 列に対する Oracle のライブ `CHAR_USED` の区別も検証し、`NVARCHAR2` をデータベース文字セットのバイト スキャンの範囲外に保ちます。その `UPPER(TEXT_VALUE)` 関数ベースのインデックスは、個別のインデックス式のレビュー結果を検証します。

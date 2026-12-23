@@ -218,7 +218,7 @@ for exact scopes, intermediate failures and remaining limits.
 - [x] Fix anonymous `DO` blocks in the shared PostgreSQL SQL splitter.
 
 Reproduction, currently checked by
-[`MigrationSqlInspectionTest`](../../sqlapp-command/src/test/java/com/sqlapp/data/db/command/migration/schema/MigrationSqlInspectionTest.java):
+[`MigrationSqlInspectionTest`](../../sqlapp-command/src/test/java/dev/sqlapp/data/db/command/migration/schema/MigrationSqlInspectionTest.java):
 
 ```sql
 DO $$ BEGIN PERFORM 1; PERFORM 2; END $$;
@@ -231,7 +231,7 @@ boundary preview and any command/planning path using the same dialect splitter.
 The preview currently exposes that output; it is not validation or execution approval.
 
 Implementation location:
-[`PostgresSqlSplitter`](../../sqlapp-core-postgres/src/main/java/com/sqlapp/data/db/dialect/postgres/util/PostgresSqlSplitter.java).
+[`PostgresSqlSplitter`](../../sqlapp-core-postgres/src/main/java/dev/sqlapp/data/db/dialect/postgres/util/PostgresSqlSplitter.java).
 The shared dialect implementation now recognizes quoted tokens, including dollar
 quotes, rather than special-casing CREATE FUNCTION. See the
 [splitter review](sql-splitter-review.md) for version boundaries and other dialects.

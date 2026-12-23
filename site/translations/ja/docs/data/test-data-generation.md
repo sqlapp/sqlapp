@@ -11,7 +11,7 @@ sqlapp を使用して、反復可能な開発、統合テスト、および負�
 プラグインを適用し、[Gradle クイック スタート](../gradle-plugin/getting-started.md) で説明されているように JDBC ドライバーと一致するDialectを宣言した後、これらのタスクを `build.gradle` に登録します。プロパティ ファイルには、文書化された DataSource 形式を使用して、使い捨て開発/テスト データベースを記述する必要があります。
 
 ```groovy
-tasks.register('generateDataConfig', com.sqlapp.gradle.plugins.GenerateDataConfigTask) {
+tasks.register('generateDataConfig', dev.sqlapp.gradle.plugins.GenerateDataConfigTask) {
     dataSource {
         properties 'test-datasource.properties'
     }
@@ -21,7 +21,7 @@ tasks.register('generateDataConfig', com.sqlapp.gradle.plugins.GenerateDataConfi
     onlyCurrentSchema = true
 }
 
-tasks.register('generateData', com.sqlapp.gradle.plugins.GenerateDataTask) {
+tasks.register('generateData', dev.sqlapp.gradle.plugins.GenerateDataTask) {
     dataSource {
         properties 'test-datasource.properties'
     }

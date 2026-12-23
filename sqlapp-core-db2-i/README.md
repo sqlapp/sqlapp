@@ -8,7 +8,7 @@ registrations and SQL builders are reused; bulk row mapping is shared in its
 
 ## Use
 
-Add `com.sqlapp:sqlapp-core-db2-i` with the same version as the other sqlapp
+Add `dev.sqlapp:sqlapp-core-db2-i` with the same version as the other sqlapp
 artifacts. JDBC connections are resolved automatically using product metadata;
 DRDA product-version prefixes DSN (z/OS) and QSQ (IBM i) distinguish ambiguous
 `DB2` names. Offline, use the explicit product name and supported version:

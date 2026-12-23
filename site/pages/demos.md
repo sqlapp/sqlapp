@@ -10,15 +10,15 @@ No external database or credentials are used. All generated pages retain their o
 
 | Explore | Actual output |
 |---|---|
-| Three workflows together | [Generated overview](/sqlapp/demos/demo/index.html) |
-| Database reference | [HTML tables, columns, constraints, indexes and DDL](/sqlapp/demos/offline-demo/index.html) |
-| Relationships | [Clickable ER diagram](/sqlapp/demos/offline-demo/relationships.html) |
-| Schema change | [Before](/sqlapp/demos/offline-change/before/index.html), [after](/sqlapp/demos/offline-change/after/index.html), [generated change SQL](/sqlapp/demos/offline-change/change.sql) |
-| Migration | [Execution report](/sqlapp/demos/offline-migration/execution.json) |
-| Verification | [Matching data](/sqlapp/demos/offline-migration/verification-match.json), [deliberate mismatch](/sqlapp/demos/offline-migration/verification-mismatch.json) |
-| Schema XML | [Source model](/sqlapp/demos/catalog.xml) |
-| DuckDB SQL models | [Actual aggregated CSV](/sqlapp/demos/data-engineering/customer-sales.csv), [model/test results](/sqlapp/demos/data-engineering/result.json), [input YAML](/sqlapp/demos/data-engineering/models.yaml) |
-| Larger saved example | [20-table business reference](/sqlapp/docs/examples/gradle-html/index.html) |
+| Three workflows together | [Generated overview](/demos/demo/index.html) |
+| Database reference | [HTML tables, columns, constraints, indexes and DDL](/demos/offline-demo/index.html) |
+| Relationships | [Clickable ER diagram](/demos/offline-demo/relationships.html) |
+| Schema change | [Before](/demos/offline-change/before/index.html), [after](/demos/offline-change/after/index.html), [generated change SQL](/demos/offline-change/change.sql) |
+| Migration | [Execution report](/demos/offline-migration/execution.json) |
+| Verification | [Matching data](/demos/offline-migration/verification-match.json), [deliberate mismatch](/demos/offline-migration/verification-mismatch.json) |
+| Schema XML | [Source model](/demos/catalog.xml) |
+| DuckDB SQL models | [Actual aggregated CSV](/demos/data-engineering/customer-sales.csv), [model/test results](/demos/data-engineering/result.json), [input YAML](/demos/data-engineering/models.yaml) |
+| Larger saved example | [20-table business reference](/docs/examples/gradle-html/index.html) |
 
 The change SQL is generated for review and is **not executed**. Migration transfers
 five fictional rows across two tables. Changing a target customer name then produces
