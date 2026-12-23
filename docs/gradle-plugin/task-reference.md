@@ -84,7 +84,7 @@ one.
 | `exportAccessSchemaXml` | `ExportAccessSchemaXmlTask` | `inputFile`, `outputFile` | Schema XML | Reads Access file |
 | `exportSqliteSchemaXml` | `ExportSqliteSchemaXmlTask` | `inputFile`, `outputFile` | Schema XML | Reads SQLite file |
 | `diffSchemaXml` | `DiffSchemaXmlTask` | `originalFile`, `targetFile`; optional `columnRenameDetection` and `columnRenamesFile` ([column rename declarations](column-renames.md)) | Logged schema differences | No database access |
-| `generateJavaSchema` | `GenerateJavaSchemaTask` | `classNames`; optional `baselineFile`, `managedScopeFile`, `supplementFiles`, `dropsFile`, `columnRenamesFile` ([Java schema declarations](java-schema.md)) | Schema XML, change SQL, managed scope and report in `build/java-schema` | No database access |
+| `generateJavaSchema` | `GenerateJavaSchemaTask` | `classNames`; optional `baselineFile`, `baselineReportFile`, `managedScopeFile`, `supplementFiles`, `dropsFile`, `columnRenamesFile` ([Java schema declarations](java-schema.md)) | Schema XML, change SQL, managed scope and report in `build/java-schema` | No database access |
 | `generateDiffSql` | `GenerateDiffSqlTask` | `originalFile`, `targetFile`, SQL output properties, `withVersionDown`; optional `columnRenameDetection` and `columnRenamesFile` ([column rename declarations](column-renames.md)) | Versioned difference SQL or console SQL | No database access |
 | `generateSql` | `GenerateSqlTask` | `targetFile`, SQL type/options and output properties | Generated SQL files or console SQL | No database access |
 | `generateHtmlDocs` | `GenerateHtmlDocsTask` | `targetFile`, `outputDirectory`, optional dictionaries/viewpoints/foreign keys | HTML and ER diagrams | No database access |

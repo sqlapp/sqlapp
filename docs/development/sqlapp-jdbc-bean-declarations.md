@@ -200,9 +200,10 @@ Implemented (2026-12-24): `DbCheck`, compiled by `SchemaDeclarationCompiler` int
 [Java schema declarations](../gradle-plugin/java-schema.md#check-constraints).
 A leading CHECK keyword is rejected. A baseline CHECK of the same name is kept when
 `ExpressionTexts` judges the text `SAME_TEXT`; `TEXT_DIFFERENT` or a baseline
-without an expression fails. Until `baselineReportFile` exists, every baseline
-is treated as exported/unknown, so an intentional condition change is declared
-under a new name with an explicit drop of the old constraint. No dialect
+without an expression fails. With a verified `baselineReportFile`
+(`BaselineProvenance.DECLARATION_CANDIDATE`), a `TEXT_DIFFERENT` condition of a
+constraint that the previous scope manages replaces the constraint and reports
+`EXPRESSION_REPLACED`; any other baseline is exported/unknown. No dialect
 capability check exists yet: generation relies on the SQL factories, and products
 that accept but do not enforce CHECK (for example MySQL before 8.0.16) are not
 detected.
@@ -486,6 +487,16 @@ path and retain its indeterminate findings for review. Regenerating from the
 unchanged declaration candidate must emit no DDL even if the server rewrote the
 expression. This is a Bean-generation boundary rule, not a global change to diff
 semantics or proof that live text differences are harmless.
+
+Implemented (2026-12-24) for CHECK constraints: `BaselineProvenance`,
+`SchemaDeclaration.compile(baseline, scope, provenance)`, the command/task
+`baselineReportFile`, and `baselineProvenance` plus `baselineReportSha256` in the
+report. The report must be a `sqlapp.java-schema-report` of format version 1
+whose recorded `candidate-schema.xml` SHA-256 equals the baseline with LF line
+ends. An intended change applies only to an expression in the previous managed
+scope; an unmanaged expression of a candidate baseline is treated as exported.
+On failure nothing is written yet: the partial candidate and diagnostic report
+on failure remain to be implemented.
 
 Using the shared classifier for general `diffSchemaXml` SQL and in `DdlRiskAnalyzer`
 is a separate follow-up decision. It changes existing diff and risk outcomes

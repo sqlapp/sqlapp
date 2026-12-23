@@ -176,8 +176,9 @@ Javaプロパティの置換やバインドパラメータは使いません。�
 [JavaによるSchema宣言](../gradle-plugin/java-schema.md#check-constraints)の利用者向け説明も追加しました。
 先頭のCHECKキーワードは拒否します。同じ名前のベースラインのCHECKは、`ExpressionTexts`が
 `SAME_TEXT`と判定した場合に維持し、`TEXT_DIFFERENT`や式のないベースラインでは失敗します。
-`baselineReportFile`ができるまではすべてのベースラインをエクスポート・由来不明として扱うため、
-意図した条件変更は新しい名前で宣言し、古い制約を明示的に削除します。
+確認済みの`baselineReportFile`（`BaselineProvenance.DECLARATION_CANDIDATE`）がある場合、
+前回の範囲が管理する制約の`TEXT_DIFFERENT`な条件は制約を置き換え、`EXPRESSION_REPLACED`を報告します。
+それ以外のベースラインはエクスポート・由来不明とします。
 Dialectの機能判定はまだなく、生成はSQLファクトリに依存します。CHECKを受け付けても
 強制しない製品（例: 8.0.16より前のMySQL）は検出しません。
 
@@ -431,6 +432,14 @@ EF風の別のスナップショット形式を追加せず、ベースライン
 判定不能の所見をレビュー対象として保持します。サーバーが式を書き換えていても、
 変更のない宣言候補からの再生成でDDLが出ないことを保証します。
 これはBean生成の境界での規則であり、全体の差分規則の変更でも、実DBの文字列差が安全という証明でもありません。
+
+CHECK制約について実装済み（2026-12-24）: `BaselineProvenance`、
+`SchemaDeclaration.compile(baseline, scope, provenance)`、コマンド・タスクの`baselineReportFile`、
+レポートの`baselineProvenance`と`baselineReportSha256`を追加しました。レポートは
+フォーマットバージョン1の`sqlapp.java-schema-report`で、記録された`candidate-schema.xml`の
+SHA-256が改行をLFにしたベースラインと一致する必要があります。意図した変更は前回の管理範囲にある
+式だけに適用し、候補ベースラインでも管理外の式はエクスポートとして扱います。
+失敗時はまだ何も出力しません。失敗時の部分的な候補と診断レポートは今後の実装です。
 
 共有の分類部品を一般の`diffSchemaXml`のSQLや`DdlRiskAnalyzer`でも使うかは、別の後続判断とします。
 Bean宣言以外の既存の差分・リスク判定の結果を変えるため、独自の互換性の説明が必要です。

@@ -31,6 +31,7 @@ import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaCollection;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.exceptions.CommandException;
+import dev.sqlapp.jdbc.client.BaselineProvenance;
 import dev.sqlapp.jdbc.client.ManagedScope;
 import dev.sqlapp.jdbc.client.SchemaDeclaration;
 import dev.sqlapp.jdbc.client.SchemaDeclarationResult;
@@ -39,6 +40,8 @@ import dev.sqlapp.jdbc.client.SchemaDrop;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -65,6 +68,8 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 	public static final String REPORT_FILE = "java-schema-report.json";
 	/** Artifact type of the JSON report. */
 	public static final String ARTIFACT_TYPE = "sqlapp.java-schema-report";
+	/** Format version of the JSON report. */
+	public static final int REPORT_FORMAT_VERSION = 1;
 
 	private static final JsonMapper MAPPER = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
 
@@ -74,6 +79,12 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 	private File outputDirectory;
 	/** Schema XML of the current database; not set for a new database. */
 	private File baselineFile;
+	/**
+	 * {@value #REPORT_FILE} of the run whose {@value #CANDIDATE_FILE} is the
+	 * baseline. It proves that the baseline is that reviewed candidate rather than
+	 * an export, so that intended changes of managed SQL expressions generate SQL.
+	 */
+	private File baselineReportFile;
 	/** {@value #SCOPE_FILE} of the previous run; not set in the first run. */
 	private File managedScopeFile;
 	/** Schema XML files that complete the declarations. */
@@ -115,8 +126,9 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 		final DbCommonObject<?> baseline = baselineFile == null ? null : read(baselineFile);
 		final ManagedScope previous = managedScopeFile == null ? ManagedScope.EMPTY
 				: JavaSchemaFiles.readScope(managedScopeFile);
+		final BaselineProvenance provenance = provenance();
 		final SchemaDeclaration declaration = declaration();
-		final SchemaDeclarationResult compiled = declaration.compile(baseline, previous);
+		final SchemaDeclarationResult compiled = declaration.compile(baseline, previous, provenance);
 		final DbCommonObject<?> candidate = compiled.candidate();
 		final Dialect dialect = dialect(candidate);
 		final List<SqlOperation> operations = diff(baseline == null ? empty((Catalog) candidate) : baseline, candidate);
@@ -125,7 +137,7 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 		texts.put(CANDIDATE_FILE, xml(candidate));
 		texts.put(SCOPE_FILE, JavaSchemaFiles.toYaml(compiled.managedScope()));
 		texts.put(SQL_FILE, sql(operations));
-		texts.put(REPORT_FILE, report(declaration, compiled, dialect, operations.size(), texts));
+		texts.put(REPORT_FILE, report(declaration, compiled, dialect, operations.size(), texts, provenance));
 		write(outputs, texts);
 		result = compiled;
 		compiled.notes().forEach(note -> info(note));
@@ -135,7 +147,8 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 	/** The outputs, which must not replace an input such as the kept scope. */
 	private Map<String, File> outputs() {
 		final Set<File> inputs = new LinkedHashSet<>();
-		for (final File file : new File[] { baselineFile, managedScopeFile, dropsFile, columnRenamesFile }) {
+		for (final File file : new File[] { baselineFile, baselineReportFile, managedScopeFile, dropsFile,
+				columnRenamesFile }) {
 			if (file != null) {
 				inputs.add(normalize(file));
 			}
@@ -151,6 +164,54 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 			outputs.put(name, file);
 		}
 		return outputs;
+	}
+
+	/**
+	 * Verifies that {@link #baselineReportFile} describes the baseline: a report of
+	 * this command, of a known format version, whose candidate is the baseline.
+	 */
+	private BaselineProvenance provenance() {
+		if (baselineReportFile == null) {
+			return BaselineProvenance.EXPORTED_OR_UNKNOWN;
+		}
+		if (baselineFile == null) {
+			throw new CommandException("baselineReportFile needs the baselineFile whose run it reports");
+		}
+		final JsonNode report;
+		try {
+			report = MAPPER.readTree(Files.readString(baselineReportFile.toPath(), StandardCharsets.UTF_8));
+		} catch (final IOException e) {
+			throw new UncheckedIOException("Cannot read " + baselineReportFile, e);
+		} catch (final JacksonException e) {
+			throw new CommandException("baselineReportFile is not JSON: " + baselineReportFile, e);
+		}
+		final String type = report.path("artifactType").asString(null);
+		if (!ARTIFACT_TYPE.equals(type)) {
+			throw new CommandException("baselineReportFile is not a " + ARTIFACT_TYPE + ": " + baselineReportFile);
+		}
+		final JsonNode version = report.path("formatVersion");
+		if (!version.isIntegralNumber() || version.asInt() != REPORT_FORMAT_VERSION) {
+			throw new CommandException("baselineReportFile has formatVersion " + version + "; " + REPORT_FORMAT_VERSION
+					+ " is required: " + baselineReportFile);
+		}
+		final String recorded = report.path("outputSha256").path(CANDIDATE_FILE).asString(null);
+		final String actual = textSha256(baselineFile);
+		if (recorded == null || !recorded.equals(actual)) {
+			throw new CommandException("baselineFile is not the " + CANDIDATE_FILE + " of baselineReportFile: the"
+					+ " report records " + recorded + ", the baseline is " + actual + ". Use the candidate and the"
+					+ " report of the same reviewed run, or leave baselineReportFile unset for an exported baseline");
+		}
+		return BaselineProvenance.DECLARATION_CANDIDATE;
+	}
+
+	/** SHA-256 of a text file with LF line ends, as the outputs are written. */
+	private static String textSha256(final File file) {
+		try {
+			final String text = Files.readString(file.toPath(), StandardCharsets.UTF_8).replace("\r\n", "\n");
+			return FingerprintBuilder.sha256(text.getBytes(StandardCharsets.UTF_8));
+		} catch (final IOException e) {
+			throw new UncheckedIOException("Cannot read " + file, e);
+		}
 	}
 
 	private static File normalize(final File file) {
@@ -295,18 +356,21 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 	}
 
 	private String report(final SchemaDeclaration declaration, final SchemaDeclarationResult compiled,
-			final Dialect dialect, final int operations, final Map<String, String> texts) {
+			final Dialect dialect, final int operations, final Map<String, String> texts,
+			final BaselineProvenance provenance) {
 		final Map<String, Object> report = new LinkedHashMap<>();
 		report.put("artifactType", ARTIFACT_TYPE);
-		report.put("formatVersion", 1);
+		report.put("formatVersion", REPORT_FORMAT_VERSION);
 		final Map<String, Object> database = new LinkedHashMap<>();
 		database.put("product", dialect.getProductName());
 		database.put("dialect", dialect.getClass().getName());
 		report.put("database", database);
 		report.put("scope", completeScope ? "COMPLETE" : "PARTIAL");
+		report.put("baselineProvenance", baselineFile == null ? "NONE" : provenance.name());
 		final Map<String, Object> inputs = new LinkedHashMap<>();
 		inputs.put("declarationFingerprint", declaration.fingerprint());
 		inputs.put("baselineSha256", sha256(baselineFile));
+		inputs.put("baselineReportSha256", sha256(baselineReportFile));
 		inputs.put("managedScopeSha256", sha256(managedScopeFile));
 		inputs.put("supplementSha256", supplementFiles.stream().map(GenerateJavaSchemaCommand::sha256).toList());
 		inputs.put("dropsSha256", sha256(dropsFile));

@@ -483,6 +483,13 @@ class SchemaDeclarationTest {
 	}
 
 	@DbTable("acct")
+	@DbCheck(name = "ck_acct_balance", expression = "balance > 0")
+	@DbCheck(name = "ck_acct_name", expression = "name <> ''")
+	record AccountChanged(@DbId int id, @DbColumn(length = 10, scale = 2) BigDecimal balance,
+			@DbColumn(length = 20) String name) {
+	}
+
+	@DbTable("acct")
 	record AccountRenamed(@DbId int id, @DbColumn(length = 10, scale = 2) BigDecimal balance,
 			@DbColumn(length = 20) String fullName) {
 	}
@@ -650,5 +657,32 @@ class SchemaDeclarationTest {
 		} finally {
 			database.shutdown();
 		}
+	}
+
+	@Test
+	void declarationCandidateBaselineReplacesManagedChecks() {
+		final SchemaDeclarationResult first = account();
+		final SchemaDeclarationResult result = SchemaDeclaration.builder().declare(AccountChanged.class).build()
+				.compile(first.candidate(), first.managedScope(), BaselineProvenance.DECLARATION_CANDIDATE);
+		final Table acct = table(result.candidate(), "acct");
+		assertEquals("balance > 0", check(acct, "ck_acct_balance").getExpression());
+		assertEquals("name <> ''", check(acct, "ck_acct_name").getExpression());
+		final List<SchemaDeclarationResult.Note> replaced = result.notes().stream()
+				.filter(n -> n.code() == Code.EXPRESSION_REPLACED).toList();
+		assertEquals(List.of("acct.ck_acct_balance"), replaced.stream().map(SchemaDeclarationResult.Note::object).toList());
+		assertTrue(replaced.get(0).message().contains("balance >= 0") && replaced.get(0).message().contains("balance > 0"),
+				replaced.toString());
+		assertEquals("balance >= 0", check(table(first.candidate(), "acct"), "ck_acct_balance").getExpression(),
+				"The baseline is not modified");
+
+		// The same change against an export, or an expression that the scope does not manage, fails.
+		assertError(errors(SchemaDeclaration.builder().declare(AccountChanged.class), first.candidate(),
+				first.managedScope()), "differs from the baseline", "baselineReportFile");
+		assertError(assertThrows(SchemaDeclarationException.class,
+				() -> SchemaDeclaration.builder().declare(AccountChanged.class).build().compile(first.candidate(),
+						ManagedScope.EMPTY, BaselineProvenance.DECLARATION_CANDIDATE))
+				.getErrors(), "differs from the baseline");
+		assertThrows(IllegalArgumentException.class, () -> SchemaDeclaration.builder().declare(Account.class).build()
+				.compile(null, ManagedScope.EMPTY, BaselineProvenance.DECLARATION_CANDIDATE));
 	}
 }

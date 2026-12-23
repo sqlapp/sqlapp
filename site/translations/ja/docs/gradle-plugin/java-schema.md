@@ -53,8 +53,14 @@ H2が小文字の名前に対して行うように、生成されるDDLが列名
 ベースラインに同じ名前のCHECK制約がすでにある場合、空白と式全体を囲む括弧を無視して等しい文字列なら、
 ベースラインの文字列を残し、SQLは生成しません。それ以外の違いがあるとタスクは失敗します。
 データベースが同じ条件を `([SALARY]>=(0))` のように書き換えている可能性があるためです。
-両者が同じ意味ならベースラインの文字列を宣言します。条件を変えるときは、新しい名前で宣言し、
-古い制約を `dropsFile` で削除します。
+両者が同じ意味ならベースラインの文字列を宣言します。
+
+条件を意図して変えるときは、前回の実行でレビューした `candidate-schema.xml` を `baselineFile` に、
+その `java-schema-report.json` を `baselineReportFile` に指定します。タスクはCRLFの改行を無視して、
+レポートにその候補が記録されていることを確認し、前回の `managedScopeFile` が管理するCHECK制約のうち
+条件が変わったものを置き換えます。レポートには `EXPRESSION_REPLACED` として記録します。
+新しい制約の追加では既存のすべての行を検査します。エクスポートしたベースラインの場合は、
+新しい条件を新しい名前で宣言し、古い制約を `dropsFile` で削除します。
 
 ## タスクを実行する {#run-the-task}
 
@@ -126,6 +132,7 @@ drops:
 | `defaultSchema` | スキーマを指定していないテーブルのスキーマ。ベースラインのスキーマが1つなら不要です。ベースラインがない場合、このスキーマは既存とみなし、ほかのスキーマは作成します |
 | `nameCase` | 命名規則から作る新しい名前の大文字・小文字。`LOWER`（既定）または `UPPER` |
 | `databaseProduct`, `databaseVersion` | ベースラインに製品の情報がない場合の対象データベース |
+| `baselineReportFile` | 候補が `baselineFile` である実行のレポート。宣言したCHECK条件の意図した変更を許可します。レポートには `baselineProvenance` を `NONE`、`EXPORTED_OR_UNKNOWN`、`DECLARATION_CANDIDATE` のいずれかで記録します |
 | `runtimeClasspath` | クラスの読み込み元。`main` ソースセットの出力を含みます |
 | `outputDirectory` | 既定は `build/java-schema` |
 

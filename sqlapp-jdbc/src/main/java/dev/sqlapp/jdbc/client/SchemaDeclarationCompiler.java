@@ -143,6 +143,7 @@ final class SchemaDeclarationCompiler {
 	private final SchemaDeclaration declaration;
 	private final DbCommonObject<?> baseline;
 	private final ManagedScope previous;
+	private final BaselineProvenance provenance;
 	private final List<String> errors = new ArrayList<>();
 	private final List<Note> notes = new ArrayList<>();
 	private final List<TableSpec> specs = new ArrayList<>();
@@ -152,10 +153,11 @@ final class SchemaDeclarationCompiler {
 	private Dialect declaredDialect;
 
 	SchemaDeclarationCompiler(final SchemaDeclaration declaration, final DbCommonObject<?> baseline,
-			final ManagedScope previous) {
+			final ManagedScope previous, final BaselineProvenance provenance) {
 		this.declaration = declaration;
 		this.baseline = baseline;
 		this.previous = previous;
+		this.provenance = provenance;
 	}
 
 	SchemaDeclarationResult compile() {
@@ -936,19 +938,35 @@ final class SchemaDeclarationCompiler {
 						+ " has no expression in the baseline, so " + what + " cannot be compared with it; record the"
 						+ " expression in the baseline or change the constraint in a separate reviewed migration");
 			}
-			if (!current.equals(expression) && !ExpressionTexts.sameText(current, expression)) {
+			if (current.equals(expression) || ExpressionTexts.sameText(current, expression)) {
+				// Keep the baseline text: an equal condition needs no DDL.
+				spec.constraintNames.add(check.getName());
+				return;
+			}
+			if (!(provenance == BaselineProvenance.DECLARATION_CANDIDATE && previouslyManaged(table, check))) {
 				throw invalid(what + " differs from the baseline: baseline " + current + ", declared " + expression
 						+ ". sqlapp cannot tell a real change from the database rewriting the same expression, so no"
-						+ " change SQL is generated. If both mean the same, declare the baseline text; to change the"
-						+ " condition, declare it under a new name and drop the old constraint, or change it in a"
-						+ " separate reviewed migration");
+						+ " change SQL is generated. If both mean the same, declare the baseline text. To change the"
+						+ " condition, use the previous reviewed candidate as the baseline with its report as"
+						+ " baselineReportFile, declare it under a new name and drop the old constraint, or change it"
+						+ " in a separate reviewed migration");
 			}
-			// Keep the baseline text: an equal condition needs no DDL.
-			spec.constraintNames.add(check.getName());
-			return;
+			note(Code.EXPRESSION_REPLACED, name(table) + "." + check.getName(),
+					"The CHECK expression changes from " + current + " to " + expression
+							+ "; the SQL replaces the constraint, which checks every existing row");
+			table.getConstraints().remove(existing);
 		}
 		table.getConstraints().addCheckConstraint(declared.name(), expression);
 		spec.constraintNames.add(declared.name());
+	}
+
+	/**
+	 * Whether the previous scope manages the constraint, so that its baseline text
+	 * was declared rather than exported.
+	 */
+	private boolean previouslyManaged(final Table table, final Constraint constraint) {
+		return previous.find(table).map(managed -> contains(managed.constraints(), constraint.getName()))
+				.orElse(false);
 	}
 
 	private static List<String> columns(final Table table) {

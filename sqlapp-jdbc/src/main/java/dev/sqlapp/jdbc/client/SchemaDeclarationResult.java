@@ -85,7 +85,12 @@ public record SchemaDeclarationResult(DbCommonObject<?> candidate, ManagedScope 
 		 * A table with renamed columns has CHECK conditions or index predicates whose
 		 * text the renames do not rewrite; review them by hand.
 		 */
-		EXPRESSION_ON_RENAMED_TABLE
+		EXPRESSION_ON_RENAMED_TABLE,
+		/**
+		 * A managed SQL expression of a declaration candidate baseline changes; the
+		 * SQL replaces its object.
+		 */
+		EXPRESSION_REPLACED
 	}
 
 	/** One remark about the named object. */

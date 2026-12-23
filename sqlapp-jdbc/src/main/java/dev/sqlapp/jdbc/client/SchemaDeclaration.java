@@ -159,8 +159,29 @@ public final class SchemaDeclaration {
 	 * @throws SchemaDeclarationException listing every problem found
 	 */
 	public SchemaDeclarationResult compile(final DbCommonObject<?> baseline, final ManagedScope previousScope) {
-		return new SchemaDeclarationCompiler(this, baseline, Objects.requireNonNull(previousScope, "previousScope"))
-				.compile();
+		return compile(baseline, previousScope, BaselineProvenance.EXPORTED_OR_UNKNOWN);
+	}
+
+	/**
+	 * Overlays the declarations on a copy of the baseline of the given origin.
+	 *
+	 * @param baseline      the current schema as a Catalog, a SchemaCollection or a
+	 *                      Schema; null for a new database
+	 * @param previousScope the scope returned by the previous run, or
+	 *                      {@link ManagedScope#EMPTY}
+	 * @param provenance    where the baseline comes from;
+	 *                      {@link BaselineProvenance#DECLARATION_CANDIDATE} needs a
+	 *                      baseline
+	 * @throws SchemaDeclarationException listing every problem found
+	 */
+	public SchemaDeclarationResult compile(final DbCommonObject<?> baseline, final ManagedScope previousScope,
+			final BaselineProvenance provenance) {
+		Objects.requireNonNull(provenance, "provenance");
+		if (baseline == null && provenance == BaselineProvenance.DECLARATION_CANDIDATE) {
+			throw new IllegalArgumentException("A declaration candidate baseline needs a baseline");
+		}
+		return new SchemaDeclarationCompiler(this, baseline, Objects.requireNonNull(previousScope, "previousScope"),
+				provenance).compile();
 	}
 
 	/** Builder of {@link SchemaDeclaration}. */

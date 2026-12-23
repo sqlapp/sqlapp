@@ -74,7 +74,7 @@
  | `exportAccessSchemaXml` | `ExportAccessSchemaXmlTask` | `inputFile`, `outputFile` | Schema XML | アクセスファイルの読み取り | 
  | `exportSqliteSchemaXml` | `ExportSqliteSchemaXmlTask` | `inputFile`, `outputFile` | Schema XML | SQLite ファイルを読み取ります | 
  | `diffSchemaXml` | `DiffSchemaXmlTask` | `originalFile`, `targetFile`。任意で `columnRenameDetection` と `columnRenamesFile`（[列の rename の宣言](column-renames.md)） | ログに記録されたスキーマの相違点 | データベースアクセスなし | 
- | `generateJavaSchema` | `GenerateJavaSchemaTask` | `classNames`。任意で `baselineFile`、`managedScopeFile`、`supplementFiles`、`dropsFile`、`columnRenamesFile`（[JavaによるSchema宣言](java-schema.md)） | `build/java-schema` のSchema XML、変更SQL、管理範囲、レポート | データベースアクセスなし | 
+ | `generateJavaSchema` | `GenerateJavaSchemaTask` | `classNames`。任意で `baselineFile`、`baselineReportFile`、`managedScopeFile`、`supplementFiles`、`dropsFile`、`columnRenamesFile`（[JavaによるSchema宣言](java-schema.md)） | `build/java-schema` のSchema XML、変更SQL、管理範囲、レポート | データベースアクセスなし | 
  | `generateDiffSql` | `GenerateDiffSqlTask` | `originalFile`、`targetFile`、SQL 出力プロパティ、`withVersionDown`。任意で `columnRenameDetection` と `columnRenamesFile`（[列の rename の宣言](column-renames.md)） | バージョンの違い SQL またはコンソール SQL | データベースアクセスなし | 
  | `generateSql` | `GenerateSqlTask` | `targetFile`、SQL のタイプ/オプションと出力プロパティ | 生成された SQL ファイルまたはコンソール SQL | データベースアクセスなし | 
  | `generateHtmlDocs` | `GenerateHtmlDocsTask` | `targetFile`、`outputDirectory`、オプションの辞書/ビューポイント/外部キー | HTML および ER の図 | データベースアクセスなし | 

@@ -60,8 +60,16 @@ When the baseline already has a CHECK constraint of that name, a text that is
 equal after ignoring whitespace and enclosing parentheses keeps the baseline text
 and generates no SQL. Any other difference fails the task, because the database
 may have rewritten the same condition, for example to `([SALARY]>=(0))`. Declare
-the baseline text when both mean the same. To change the condition, declare it
-under a new name and drop the old constraint in `dropsFile`.
+the baseline text when both mean the same.
+
+To change a condition on purpose, use the reviewed `candidate-schema.xml` of the
+previous run as `baselineFile` and its `java-schema-report.json` as
+`baselineReportFile`. The task checks that the report records that candidate,
+ignoring CRLF line ends, and then replaces a CHECK constraint of the previous
+`managedScopeFile` whose condition changed. The report notes it as
+`EXPRESSION_REPLACED`; adding the new constraint checks every existing row.
+With an exported baseline, declare the new condition under a new name and drop
+the old constraint in `dropsFile`.
 
 ## Run the task
 
@@ -137,6 +145,7 @@ state differently is an error.
 | `defaultSchema` | Schema of tables that name none. Not needed when the baseline has one schema. Without a baseline it is taken as existing, while other schemas are created |
 | `nameCase` | `LOWER` (default) or `UPPER`, for new names that follow the naming convention |
 | `databaseProduct`, `databaseVersion` | The target, when the baseline does not name it |
+| `baselineReportFile` | The report of the run whose candidate is `baselineFile`; allows intended changes of declared CHECK conditions. The report records `baselineProvenance` as `NONE`, `EXPORTED_OR_UNKNOWN` or `DECLARATION_CANDIDATE` |
 | `runtimeClasspath` | Where the classes are read from; the `main` source set output is included |
 | `outputDirectory` | `build/java-schema` by default |
 

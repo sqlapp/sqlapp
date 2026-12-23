@@ -67,6 +67,15 @@ public abstract class GenerateJavaSchemaTask extends AbstractTask<GenerateJavaSc
 	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getBaselineFile();
 
+	/**
+	 * {@code java-schema-report.json} of the run whose candidate is the
+	 * baseline; verifies that the baseline is that reviewed candidate.
+	 */
+	@InputFile
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
+	public abstract RegularFileProperty getBaselineReportFile();
+
 	/** {@code managed-scope.yaml} kept from the previous run. */
 	@InputFile
 	@Optional
@@ -130,6 +139,7 @@ public abstract class GenerateJavaSchemaTask extends AbstractTask<GenerateJavaSc
 	protected void beforeRun(final GenerateJavaSchemaCommand command) {
 		command.setClassNames(getClassNames().get());
 		command.setBaselineFile(file(getBaselineFile()));
+		command.setBaselineReportFile(file(getBaselineReportFile()));
 		command.setManagedScopeFile(file(getManagedScopeFile()));
 		command.setSupplementFiles(List.copyOf(getSupplementFiles().getFiles()));
 		command.setDropsFile(file(getDropsFile()));

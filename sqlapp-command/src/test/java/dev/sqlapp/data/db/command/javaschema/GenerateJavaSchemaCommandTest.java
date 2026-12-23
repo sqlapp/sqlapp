@@ -67,6 +67,11 @@ class GenerateJavaSchemaCommandTest {
 	public record CheckedAccount(@DbId int id, @DbColumn(length = 10, scale = 2) java.math.BigDecimal balance) {
 	}
 
+	@DbTable("ACCT")
+	@dev.sqlapp.jdbc.client.DbCheck(name = "CK_ACCT_BALANCE", expression = "BALANCE > 0")
+	public record ChangedAccount(@DbId int id, @DbColumn(length = 10, scale = 2) java.math.BigDecimal balance) {
+	}
+
 	@TempDir
 	private Path directory;
 
@@ -300,5 +305,61 @@ class GenerateJavaSchemaCommandTest {
 		final SchemaDeclarationException e = assertThrows(SchemaDeclarationException.class, conflict::run);
 		assertTrue(e.getMessage().contains("differs from the baseline"), e.getMessage());
 		assertFalse(file("v4").exists());
+	}
+
+	@Test
+	void baselineReportAllowsIntendedExpressionChanges() throws Exception {
+		accounts("v1", Account.class, null).run();
+		accounts("v2", CheckedAccount.class, "v1").run();
+
+		final GenerateJavaSchemaCommand exported = accounts("x", ChangedAccount.class, "v2");
+		assertTrue(assertThrows(SchemaDeclarationException.class, exported::run).getMessage()
+				.contains("baselineReportFile"));
+
+		final GenerateJavaSchemaCommand changed = accounts("v3", ChangedAccount.class, "v2");
+		changed.setBaselineReportFile(file("v2/" + GenerateJavaSchemaCommand.REPORT_FILE));
+		changed.run();
+		final String sql = Files.readString(directory.resolve("v3/schema-changes.sql")).toUpperCase();
+		assertTrue(sql.contains("DROP CONSTRAINT") && sql.contains("CK_ACCT_BALANCE") && sql.contains("BALANCE > 0"),
+				sql);
+		final String report = Files.readString(directory.resolve("v3/java-schema-report.json"));
+		assertTrue(report.contains("\"baselineProvenance\" : \"DECLARATION_CANDIDATE\""), report);
+		assertTrue(report.contains("EXPRESSION_REPLACED"), report);
+		assertTrue(report.contains("\"baselineReportSha256\" : \"sha256:"), report);
+		assertTrue(Files.readString(directory.resolve("v2/java-schema-report.json"))
+				.contains("\"baselineProvenance\" : \"EXPORTED_OR_UNKNOWN\""));
+		assertTrue(Files.readString(directory.resolve("v1/java-schema-report.json"))
+				.contains("\"baselineProvenance\" : \"NONE\""));
+
+		// A checkout with CRLF line ends is the same candidate.
+		final Path crlf = directory.resolve("crlf-candidate.xml");
+		Files.writeString(crlf, Files.readString(directory.resolve("v2/" + GenerateJavaSchemaCommand.CANDIDATE_FILE))
+				.replace("\n", "\r\n"));
+		final GenerateJavaSchemaCommand checkedOut = accounts("v3b", ChangedAccount.class, "v2");
+		checkedOut.setBaselineFile(crlf.toFile());
+		checkedOut.setBaselineReportFile(file("v2/" + GenerateJavaSchemaCommand.REPORT_FILE));
+		checkedOut.run();
+		assertEquals(Files.readString(directory.resolve("v3/schema-changes.sql")),
+				Files.readString(directory.resolve("v3b/schema-changes.sql")));
+	}
+
+	@Test
+	void baselineReportMustDescribeTheBaseline() throws Exception {
+		accounts("v1", Account.class, null).run();
+		accounts("v2", CheckedAccount.class, "v1").run();
+		final GenerateJavaSchemaCommand other = accounts("x", ChangedAccount.class, "v2");
+		other.setBaselineReportFile(file("v1/" + GenerateJavaSchemaCommand.REPORT_FILE));
+		assertTrue(assertThrows(CommandException.class, other::run).getMessage().contains("is not the"));
+		final GenerateJavaSchemaCommand wrongType = accounts("x", ChangedAccount.class, "v2");
+		wrongType.setBaselineReportFile(write("other.json", "{\"artifactType\": \"other\"}").toFile());
+		assertTrue(assertThrows(CommandException.class, wrongType::run).getMessage().contains("is not a"));
+		final GenerateJavaSchemaCommand newer = accounts("x", ChangedAccount.class, "v2");
+		newer.setBaselineReportFile(write("newer.json", "{\"artifactType\": \"" + GenerateJavaSchemaCommand.ARTIFACT_TYPE
+				+ "\", \"formatVersion\": 2}").toFile());
+		assertTrue(assertThrows(CommandException.class, newer::run).getMessage().contains("formatVersion"));
+		final GenerateJavaSchemaCommand noBaseline = accounts("x", ChangedAccount.class, null);
+		noBaseline.setBaselineReportFile(file("v2/" + GenerateJavaSchemaCommand.REPORT_FILE));
+		assertTrue(assertThrows(CommandException.class, noBaseline::run).getMessage().contains("needs the baselineFile"));
+		assertFalse(file("x").exists());
 	}
 }
