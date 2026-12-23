@@ -8,18 +8,18 @@ import dev.sqlapp.data.db.sql.SqlOperation;
 /**
  * A partition to create, or an expired partition.
  *
- * @param schemaName    schema of the partition, or {@code null}
- * @param name          partition name
- * @param bound         bound, with typed values
- * @param periodStart   start of the period in local wall time of the policy
- *                      time zone, or {@code null} for an expired partition
- * @param sql           SQL to apply in order, empty when nothing is applied or
- *                      the dialect cannot do it
- * @param transactional {@code true} when the SQL can run in a transaction
- * @param preconditions conditions that must hold when the SQL is applied
+ * @param schemaName     schema of the partition, or {@code null}
+ * @param name           partition name
+ * @param bound          bound, with typed values
+ * @param periodStart    start of the period in local wall time of the policy
+ *                       time zone, or {@code null} for an expired partition
+ * @param sql            SQL to apply in order, empty when nothing is applied or
+ *                       the dialect cannot do it
+ * @param transactional  {@code true} when the SQL can run in a transaction
+ * @param preconditions  conditions that must hold when the SQL is applied
  * @param defaultRowMove the move of rows out of the default partition with the
- *                      creation, or {@code null}; {@code sql} is then the SQL
- *                      of its steps
+ *                       creation, or {@code null}; {@code sql} is then the SQL
+ *                       of its steps
  */
 public record PlannedPartition(String schemaName, String name, PartitionBound bound, LocalDateTime periodStart,
 		List<SqlOperation> sql, boolean transactional, List<PartitionPrecondition> preconditions,
@@ -48,7 +48,8 @@ public record PlannedPartition(String schemaName, String name, PartitionBound bo
 	}
 
 	/**
-	 * @return the expiry action, defaulting to {@link PartitionExpiry.Action#DETACH}
+	 * @return the expiry action, defaulting to
+	 *         {@link PartitionExpiry.Action#DETACH}
 	 */
 	public PartitionExpiry.Action effectiveExpiryAction() {
 		return expiryAction == null ? PartitionExpiry.Action.DETACH : expiryAction;

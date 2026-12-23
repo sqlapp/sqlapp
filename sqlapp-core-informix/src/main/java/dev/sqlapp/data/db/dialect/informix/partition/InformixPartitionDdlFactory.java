@@ -66,6 +66,12 @@ public class InformixPartitionDdlFactory implements PartitionDdlFactory {
 		return true;
 	}
 
+	/** Informix has no server-side named advisory lock. */
+	@Override
+	public boolean usesInJvmRunLock() {
+		return true;
+	}
+
 	@Override
 	public List<SqlOperation> createPartition(Table parent, Table partition, PartitionBound bound) {
 		InformixPartitionKeys.Key key = recognizeKey(parent, bound);

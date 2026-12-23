@@ -632,6 +632,13 @@ Other keys, several key columns and subpartitions are `UNSUPPORTED_KEY`.
   (writes to the table wait for the exchange and the drop, both of which change
   only metadata). The detached table keeps the indexes. The lowest partition is
   detached too; the next one then takes every older value.
+- Rows whose key column is `NULL` are kept in the lowest partition, but they are
+  not expired. When the key column allows `NULL`, the plan warns
+  (`NULL_KEY_IN_LOWEST_PARTITION`), and the apply reads the lowest partition
+  before the detach and again under `LOCK TABLES`: while it holds such a row it
+  is not detached, and the expiry fails with a message that names the
+  partition. Declare the key column `NOT NULL`, or give those rows a key value.
+  Other partitions are not read.
 - The statements of a detach commit one by one. A detach that stops part way
   leaves a table with the name of the partition while the partition exists; it
   is reported as pending (`DETACH_PENDING`), and nothing else is detached until
@@ -809,8 +816,11 @@ policies:
   partition and the standalone table contain rows).
 - Detached tables are tracked by `DATA_OBJECT_ID` (falling back to `OBJECT_ID`)
   for `DROP` retirement.
-- Run lock uses `DBMS_LOCK` when granted, falling back to an in-JVM cooperative
-  lock otherwise. `lockTimeout` sets
+- Run lock uses `DBMS_LOCK` when the user can execute it, which is read once
+  per connection from `ALL_OBJECTS`; otherwise it uses an in-JVM cooperative
+  lock, and the plan warns (`IN_JVM_RUN_LOCK`): concurrent sqlapp processes on
+  the same table are then not excluded by the database. An error of
+  `DBMS_LOCK` itself fails the operation instead of falling back. `lockTimeout` sets
   `ALTER SESSION SET DDL_LOCK_TIMEOUT = <seconds>` (restored afterwards;
   `ORA-00054`, `ORA-04021` and `ORA-30006` are `LOCK_TIMEOUT`), and
   `statementTimeout` uses the JDBC query timeout (`ORA-01013` is
@@ -872,7 +882,8 @@ policies:
   reported as `UNSUPPORTED_OPERATION`. Expired partitions are still reported
   when `retention` is configured.
 - SAP HANA has no server-side named advisory lock; an in-JVM cooperative lock
-  keyed by database identity and `TABLE_OID` is used. `lockTimeout` sets
+  keyed by database identity and `TABLE_OID` is used (emits `IN_JVM_RUN_LOCK`
+  `WARNING`; concurrent sqlapp processes are not excluded by the database). `lockTimeout` sets
   `SET TRANSACTION LOCK WAIT TIMEOUT <ms>` (error codes `131`, `133` and `146`
   are `LOCK_TIMEOUT`), and `statementTimeout` uses the JDBC query timeout (error
   codes `139` and `613` are `STATEMENT_TIMEOUT`).
@@ -927,8 +938,10 @@ policies:
   because Db2 LUW has no metadata-only cross-schema table rename.
 - Detached standalone tables are tracked by their `(TBSPACEID, TABLEID)` pair
   in `SYSCAT.TABLES` for `DROP` retirement.
-- Run lock uses `DBMS_LOCK` when executable, falling back to an in-JVM
-  cooperative lock otherwise. `lockTimeout` sets
+- Run lock uses `DBMS_LOCK` when the module exists in `SYSCAT.MODULES`, read
+  once per connection; otherwise it uses an in-JVM cooperative lock, and the
+  plan warns (`IN_JVM_RUN_LOCK`). An error of `DBMS_LOCK` itself, such as a
+  missing `EXECUTE` privilege, fails the operation instead of falling back. `lockTimeout` sets
   `SET CURRENT LOCK TIMEOUT <seconds>` (restored afterwards; SQLCODE `-911` /
   `-913` with reason code `68` is `LOCK_TIMEOUT`), and `statementTimeout` uses
   the JDBC query timeout (SQLCODE `-952` / SQLSTATE `57014` is
@@ -995,7 +1008,8 @@ policies:
 - Detached standalone tables are tracked by `systables.tabid` for `DROP`
   retirement.
 - Informix has no server-side named advisory lock; an in-JVM cooperative lock
-  keyed by database identity and `tabid` is used. `lockTimeout` sets
+  keyed by database identity and `tabid` is used (emits `IN_JVM_RUN_LOCK`
+  `WARNING`; concurrent sqlapp processes are not excluded by the database). `lockTimeout` sets
   `SET LOCK MODE TO WAIT <seconds>` (restored to `NOT WAIT` afterwards; ISAM /
   Informix lock errors such as `-107`, `-143`, `-154` and `-244` are
   `LOCK_TIMEOUT`), and `statementTimeout` uses the JDBC query timeout (`-213`

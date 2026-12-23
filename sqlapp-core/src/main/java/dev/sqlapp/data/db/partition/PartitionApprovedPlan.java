@@ -63,7 +63,10 @@ public record PartitionApprovedPlan(DatabaseIdentity identity, List<ApprovedPare
 	/** Operation of a plan. */
 	public enum Operation {
 		CREATE_PARTITION,
-		/** Create a partition and move the rows of its range out of the default partition. */
+		/**
+		 * Create a partition and move the rows of its range out of the default
+		 * partition.
+		 */
 		CREATE_PARTITION_MOVING_DEFAULT_ROWS, DETACH_PARTITION, DROP_PARTITION, MOVE_PARTITION, FINALIZE_PARTITION,
 		ARCHIVE_TABLE, DROP_TABLE;
 
@@ -138,7 +141,8 @@ public record PartitionApprovedPlan(DatabaseIdentity identity, List<ApprovedPare
 		List<ApprovedOperation> result = new ArrayList<>();
 		for (PartitionRetirement.Operation operation : plan.operations()) {
 			result.add(new ApprovedOperation(
-					operation.action() == PartitionExpiry.Action.ARCHIVE ? Operation.ARCHIVE_TABLE : Operation.DROP_TABLE,
+					operation.action() == PartitionExpiry.Action.ARCHIVE ? Operation.ARCHIVE_TABLE
+							: Operation.DROP_TABLE,
 					operation.order(), operation.schemaName(), operation.name(), operation.lower(), operation.upper(),
 					List.of(), operation.tableId()));
 		}

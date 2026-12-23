@@ -118,13 +118,20 @@ public final class PartitionMaintenance {
 			planIssues.addAll(plan.issues());
 			issues.addAll(expiryIssues);
 			issues.addAll(plan.issues());
+			if (environment.inJvmRunLock() && (ddlFactory == null || !ddlFactory.usesInJvmRunLock())) {
+				// the dialect prefers a database-side lock, which this connection cannot use
+				issues.add(new PartitionPlanIssue(Severity.WARNING, Code.IN_JVM_RUN_LOCK, null, null,
+						"The database-side run lock of " + product + " is not available to this user; sqlapp uses an "
+								+ "in-JVM cooperative lock, so concurrent sqlapp processes on the same table are not "
+								+ "excluded by the database."));
+			}
 			String moveTargetFp = policy.expiry() != null && policy.expiry().action() == PartitionExpiry.Action.MOVE
 					? inspector.moveTargetFingerprint(table, policy, allTables)
 					: null;
 			String stateFingerprint = stateFingerprint(environment, dialect, table, plan, partitions, autoPartitioned,
 					moveTargetFp);
-			String planId = PartitionPlanner.sha256(policyFingerprint + '\n' + stateFingerprint + '\n' + baseTime
-					+ '\n' + plan.currentPeriodStart() + '\n' + periods(plan));
+			String planId = PartitionPlanner.sha256(policyFingerprint + '\n' + stateFingerprint + '\n' + baseTime + '\n'
+					+ plan.currentPeriodStart() + '\n' + periods(plan));
 			results.add(new PartitionPolicyResult(policy, status(plan, planIssues, expiryIssues), table.getSchemaName(),
 					table.getName(), plan, issues, policyFingerprint, stateFingerprint, planId));
 		}
@@ -173,8 +180,7 @@ public final class PartitionMaintenance {
 		if (expiryError != null) {
 			return expiryError;
 		}
-		return plan.expiries().isEmpty() && plan.finalizes().isEmpty()
-				? PartitionPolicyResult.Status.NO_CHANGE
+		return plan.expiries().isEmpty() && plan.finalizes().isEmpty() ? PartitionPolicyResult.Status.NO_CHANGE
 				: PartitionPolicyResult.Status.CHANGES;
 	}
 
@@ -187,7 +193,8 @@ public final class PartitionMaintenance {
 			}
 			switch (issue.code()) {
 			case NOT_RANGE_PARTITIONED, UNSUPPORTED_KEY, UNSUPPORTED_OPERATION, PARTITION_FUNCTION_SHARED,
-					NOT_SWITCHABLE -> unsupported = true;
+					NOT_SWITCHABLE ->
+				unsupported = true;
 			default -> validation = true;
 			}
 		}

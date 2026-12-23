@@ -4,26 +4,27 @@ import java.time.Period;
 import java.util.Objects;
 
 /**
- * What a policy does with expired partitions. Without it, expired partitions are
- * only reported. An expiry operation also needs to be allowed by the apply
+ * What a policy does with expired partitions. Without it, expired partitions
+ * are only reported. An expiry operation also needs to be allowed by the apply
  * ({@link PartitionApplyOptions#allowedExpiryOperations()}).
  *
- * @param action    operation
- * @param mode      how to detach
- * @param maxPerRun most expired partitions of one table to start in one run,
- *                  1 or more; {@code null} means 1. A finish of a pending detach
- *                  counts as one.
+ * @param action          operation
+ * @param mode            how to detach
+ * @param maxPerRun       most expired partitions of one table to start in one
+ *                        run, 1 or more; {@code null} means 1. A finish of a
+ *                        pending detach counts as one.
  * @param finalizePending {@code true} to finish, before anything else, a
- *                  concurrent detach of this table that sqlapp started and that
- *                  was interrupted: the apply must allow
- *                  {@link Action#FINALIZE} and a start record of the run must
- *                  match the database, the table and the partition
- * @param archive   moves tables that sqlapp detached in earlier runs to another
- *                  schema, or {@code null}; the apply must allow
- *                  {@link Action#ARCHIVE}
- * @param drop      drops tables that sqlapp detached in earlier runs, or
- *                  {@code null}; the apply must allow {@link Action#DROP}. With
- *                  {@code archive}, only archived tables are dropped.
+ *                        concurrent detach of this table that sqlapp started
+ *                        and that was interrupted: the apply must allow
+ *                        {@link Action#FINALIZE} and a start record of the run
+ *                        must match the database, the table and the partition
+ * @param archive         moves tables that sqlapp detached in earlier runs to
+ *                        another schema, or {@code null}; the apply must allow
+ *                        {@link Action#ARCHIVE}
+ * @param drop            drops tables that sqlapp detached in earlier runs, or
+ *                        {@code null}; the apply must allow
+ *                        {@link Action#DROP}. With {@code archive}, only
+ *                        archived tables are dropped.
  */
 public record PartitionExpiry(Action action, Mode mode, Integer maxPerRun, boolean finalizePending, Archive archive,
 		Drop drop, String targetTable) {
@@ -50,7 +51,8 @@ public record PartitionExpiry(Action action, Mode mode, Integer maxPerRun, boole
 		ARCHIVE,
 		/**
 		 * Drop a table that sqlapp detached with {@code DROP TABLE ... RESTRICT}. Only
-		 * the apply allows it; a policy asks for it with {@link PartitionExpiry#drop()}.
+		 * the apply allows it; a policy asks for it with
+		 * {@link PartitionExpiry#drop()}.
 		 */
 		DROP
 	}
@@ -85,7 +87,8 @@ public record PartitionExpiry(Action action, Mode mode, Integer maxPerRun, boole
 			boolean days = after.getYears() == 0 && after.getMonths() == 0 && after.getDays() > 0;
 			boolean months = after.getYears() == 0 && after.getDays() == 0 && after.getMonths() > 0;
 			if (!days && !months) {
-				throw new IllegalArgumentException("drop.after must be a positive number of days or of months: " + after);
+				throw new IllegalArgumentException(
+						"drop.after must be a positive number of days or of months: " + after);
 			}
 			maxPerRun = limit(maxPerRun);
 		}
@@ -106,10 +109,10 @@ public record PartitionExpiry(Action action, Mode mode, Integer maxPerRun, boole
 		/** {@code DETACH PARTITION} in a transaction. */
 		NORMAL,
 		/**
-		 * {@code DETACH PARTITION ... CONCURRENTLY}, outside a transaction
-		 * (PostgreSQL 14 or later). It is not used while the table has a default
-		 * partition, and it never falls back to {@link #NORMAL}. An interrupted
-		 * detach stays pending and needs {@code FINALIZE}.
+		 * {@code DETACH PARTITION ... CONCURRENTLY}, outside a transaction (PostgreSQL
+		 * 14 or later). It is not used while the table has a default partition, and it
+		 * never falls back to {@link #NORMAL}. An interrupted detach stays pending and
+		 * needs {@code FINALIZE}.
 		 */
 		CONCURRENTLY
 	}
@@ -167,10 +170,10 @@ public record PartitionExpiry(Action action, Mode mode, Integer maxPerRun, boole
 	}
 
 	/**
-	 * Splits a validated {@code targetTable} ({@code table} or {@code schema.table},
-	 * with optional SQL double-quoted identifiers for names containing dots or
-	 * quotes) into {@code [schemaName, tableName]}, using {@code defaultSchema}
-	 * when unqualified.
+	 * Splits a validated {@code targetTable} ({@code table} or
+	 * {@code schema.table}, with optional SQL double-quoted identifiers for names
+	 * containing dots or quotes) into {@code [schemaName, tableName]}, using
+	 * {@code defaultSchema} when unqualified.
 	 */
 	public static String[] splitTargetTable(String defaultSchema, String targetTable) {
 		Objects.requireNonNull(targetTable, "targetTable");
@@ -190,8 +193,7 @@ public record PartitionExpiry(Action action, Mode mode, Integer maxPerRun, boole
 				}
 			} else if (c == '.' && !inQuote) {
 				if (dot >= 0) {
-					throw new IllegalArgumentException(
-							"targetTable must be 'table' or 'schema.table': " + targetTable);
+					throw new IllegalArgumentException("targetTable must be 'table' or 'schema.table': " + targetTable);
 				}
 				dot = i;
 			}

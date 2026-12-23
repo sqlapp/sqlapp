@@ -207,8 +207,8 @@ public class SapHanaCreateTableFactory extends AbstractCreateTableFactory<SapHan
 				}
 			}
 			SapHanaPartitionOptions.append(partition,
-					SapHanaPartitionKey.resolve(table, partitioning.getPartitioningColumns().getFirst()),
-					builder, false);
+					SapHanaPartitionKey.resolve(table, partitioning.getPartitioningColumns().getFirst()), builder,
+					false);
 		}
 		builder._add(")");
 	}

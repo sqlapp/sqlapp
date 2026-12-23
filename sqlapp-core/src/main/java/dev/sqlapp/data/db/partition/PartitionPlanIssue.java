@@ -55,28 +55,26 @@ public record PartitionPlanIssue(Severity severity, Code code, String partitionN
 		 */
 		BOUND_NOT_ALIGNED,
 		/**
-		 * On a database with upper bounds only, the highest partition ends more
-		 * periods before the current one than the policy keeps; a new partition
-		 * would take all of them, and they are not filled one by one. The table is
-		 * stopped.
+		 * On a database with upper bounds only, the highest partition ends more periods
+		 * before the current one than the policy keeps; a new partition would take all
+		 * of them, and they are not filled one by one. The table is stopped.
 		 */
 		PERIODS_MISSING,
 		/**
-		 * Bounds computed by the database repeat or go backwards. The table is
-		 * stopped.
+		 * Bounds computed by the database repeat or go backwards. The table is stopped.
 		 */
 		KEY_BOUNDS_INVALID,
 		/**
-		 * An HOUR policy on a key of type {@code timestamp with time zone} uses a
-		 * time zone with a future offset change, such as daylight saving time, which
-		 * would fall on an hour boundary. The table is stopped; use UTC or a zone
-		 * without such changes.
+		 * An HOUR policy on a key of type {@code timestamp with time zone} uses a time
+		 * zone with a future offset change, such as daylight saving time, which would
+		 * fall on an hour boundary. The table is stopped; use UTC or a zone without
+		 * such changes.
 		 */
 		TIME_ZONE_NOT_FIXED,
 		/**
-		 * The periods to keep, {@code ahead + 1} plus the retention, are more than
-		 * the dialect suggests (a warning) or than {@code maxPartitions} of the
-		 * policy (an error that stops the table).
+		 * The periods to keep, {@code ahead + 1} plus the retention, are more than the
+		 * dialect suggests (a warning) or than {@code maxPartitions} of the policy (an
+		 * error that stops the table).
 		 */
 		MANY_PARTITIONS,
 		/** A bound of an existing partition cannot be read. The table is stopped. */
@@ -117,8 +115,8 @@ public record PartitionPlanIssue(Severity severity, Code code, String partitionN
 		 */
 		DEFAULT_PARTITION_HAS_ROWS,
 		/**
-		 * The default partition has more rows of the range of a new partition than
-		 * the policy moves ({@code maxRows}). The partition is not planned.
+		 * The default partition has more rows of the range of a new partition than the
+		 * policy moves ({@code maxRows}). The partition is not planned.
 		 */
 		DEFAULT_ROWS_OVER_LIMIT,
 		/**
@@ -128,8 +126,8 @@ public record PartitionPlanIssue(Severity severity, Code code, String partitionN
 		 */
 		DEFAULT_ROWS_NOT_MOVABLE,
 		/**
-		 * The table is published for logical replication, which sees the move of
-		 * rows as a delete and an insert.
+		 * The table is published for logical replication, which sees the move of rows
+		 * as a delete and an insert.
 		 */
 		DEFAULT_PARTITION_PUBLISHED,
 		/**
@@ -137,17 +135,24 @@ public record PartitionPlanIssue(Severity severity, Code code, String partitionN
 		 * MINVALUE, so it holds every older value. Handle it by hand.
 		 */
 		EXPIRED_NOT_AUTOMATIC,
+		/**
+		 * The partition key column allows {@code NULL}, and the database keeps rows
+		 * whose key is {@code NULL} in the lowest partition, which is detached when it
+		 * expires (MySQL). Such rows are not expired, so the apply does not detach the
+		 * lowest partition while it holds any.
+		 */
+		NULL_KEY_IN_LOWEST_PARTITION,
 		/** The dialect does not support partition maintenance or the operation. */
 		UNSUPPORTED_OPERATION,
 		/**
-		 * The partition function is shared by more than one scheme or table, so
-		 * SPLIT or MERGE would change other tables too.
+		 * The partition function is shared by more than one scheme or table, so SPLIT
+		 * or MERGE would change other tables too.
 		 */
 		PARTITION_FUNCTION_SHARED,
 		/**
-		 * The table cannot switch partitions (for example, it has a non-aligned
-		 * index, an indexed view, or a non-aligned columnstore index). Expiry is
-		 * not planned; creation still runs.
+		 * The table cannot switch partitions (for example, it has a non-aligned index,
+		 * an indexed view, or a non-aligned columnstore index). Expiry is not planned;
+		 * creation still runs.
 		 */
 		NOT_SWITCHABLE,
 		/**
@@ -163,14 +168,14 @@ public record PartitionPlanIssue(Severity severity, Code code, String partitionN
 		 */
 		DETACH_PENDING,
 		/**
-		 * The run records cannot be read, so no detached table is archived or
-		 * dropped for the table.
+		 * The run records cannot be read, so no detached table is archived or dropped
+		 * for the table.
 		 */
 		RETIRE_RECORDS_UNREADABLE,
 		/**
-		 * A detached table is not archived or dropped automatically: it changed
-		 * since sqlapp detached it (name, schema, kind or inheritance), or an archive
-		 * or drop of it ended unfinished or unknown. Check it by hand.
+		 * A detached table is not archived or dropped automatically: it changed since
+		 * sqlapp detached it (name, schema, kind or inheritance), or an archive or drop
+		 * of it ended unfinished or unknown. Check it by hand.
 		 */
 		RETIRE_NEEDS_REVIEW,
 		/** The archive schema does not exist. Nothing is archived. */
@@ -186,9 +191,10 @@ public record PartitionPlanIssue(Severity severity, Code code, String partitionN
 		 */
 		DROP_TIME_UNKNOWN,
 		/**
-		 * The database has no server-side session advisory lock, so sqlapp uses an
-		 * in-JVM cooperative lock; concurrent sqlapp processes on the same table are
-		 * not excluded by the database.
+		 * The database has no server-side session advisory lock, or the one the dialect
+		 * prefers is not available to the user, so sqlapp uses an in-JVM cooperative
+		 * lock; concurrent sqlapp processes on the same table are not excluded by the
+		 * database.
 		 */
 		IN_JVM_RUN_LOCK,
 		/**
@@ -198,8 +204,8 @@ public record PartitionPlanIssue(Severity severity, Code code, String partitionN
 		 */
 		INVALID_POLICY_OPTION,
 		/**
-		 * The target table of a {@code MOVE} expiry is missing or incompatible with
-		 * the source table.
+		 * The target table of a {@code MOVE} expiry is missing or incompatible with the
+		 * source table.
 		 */
 		MOVE_TARGET_INCOMPATIBLE
 	}

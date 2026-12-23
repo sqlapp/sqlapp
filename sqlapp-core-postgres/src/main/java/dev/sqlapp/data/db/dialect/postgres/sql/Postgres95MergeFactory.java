@@ -48,7 +48,7 @@ public class Postgres95MergeFactory extends AbstractMergeFactory<PostgresSqlBuil
 		builder.lineBreak();
 		builder.brackets(true, () -> {
 			for (Column column : table.getColumns()) {
-				String def = this.getValueDefinitionForInsert(column);
+				String def = insertValue(column);
 				builder.$if(!CommonUtils.isEmpty(def), () -> {
 					builder.lineBreak(!first[0]).comma(!first[0]).name(column);
 					addInsertColumnComment(column, builder);
@@ -62,7 +62,7 @@ public class Postgres95MergeFactory extends AbstractMergeFactory<PostgresSqlBuil
 		builder.brackets(true, () -> {
 			first[0] = true;
 			for (Column column : table.getColumns()) {
-				String def = this.getValueDefinitionForInsert(column);
+				String def = insertValue(column);
 				builder.$if(!CommonUtils.isEmpty(def), () -> {
 					builder.lineBreak(!first[0]);
 					builder.comma(!first[0])._add(def);
@@ -73,7 +73,7 @@ public class Postgres95MergeFactory extends AbstractMergeFactory<PostgresSqlBuil
 		builder.lineBreak().on().conflict().on().constraint().name(constraint, false);
 		boolean hasUpdates = table.getColumns().stream()
 				.anyMatch(column -> !constraint.getColumns().contains(column.getName())
-						&& !CommonUtils.isEmpty(getValueDefinitionForUpdate("EXCLUDED.", column)));
+						&& !CommonUtils.isEmpty(updateValue(column)));
 		if (!hasUpdates) {
 			builder.lineBreak().do_().space()._add("NOTHING");
 			addSql(sqlList, builder, SqlType.MERGE, table);
@@ -86,7 +86,7 @@ public class Postgres95MergeFactory extends AbstractMergeFactory<PostgresSqlBuil
 				if (constraint.getColumns().contains(column.getName())) {
 					continue;
 				}
-				String def = this.getValueDefinitionForUpdate("EXCLUDED.", column);
+				String def = updateValue(column);
 				builder.$if(!CommonUtils.isEmpty(def), () -> {
 					builder.lineBreak().set(first[0]).comma(!first[0]).name(column);
 					addUpdateColumnComment(column, builder);
@@ -97,6 +97,21 @@ public class Postgres95MergeFactory extends AbstractMergeFactory<PostgresSqlBuil
 		});
 		addSql(sqlList, builder, SqlType.MERGE, table);
 		return sqlList;
+	}
+
+	/**
+	 * The VALUES entry of an insertable column, or null when it is not inserted.
+	 */
+	private String insertValue(final Column column) {
+		return isInsertable(column) ? this.getValueDefinitionForInsert(column) : null;
+	}
+
+	/**
+	 * The SET value of an updateable column, or null when the conflict branch must
+	 * leave it unchanged, as the standard MERGE branch does.
+	 */
+	private String updateValue(final Column column) {
+		return isUpdateable(column) ? this.getValueDefinitionForUpdate("EXCLUDED.", column) : null;
 	}
 
 }

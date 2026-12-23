@@ -40,8 +40,12 @@ import dev.sqlapp.data.db.sql.SqlType;
  * {@code CON_NAME}.</li>
  * <li>Parent identity: {@code ALL_OBJECTS.OBJECT_ID} of the partitioned
  * table.</li>
- * <li>Run lock: uses {@code DBMS_LOCK} when granted; otherwise falls back to an
- * in-JVM cooperative lock keyed by database identity and table name.</li>
+ * <li>Run lock: {@code DBMS_LOCK} when the user can execute it, as
+ * {@link #isDbmsLockAvailable(Connection)} reads once per connection from
+ * {@code ALL_OBJECTS}; otherwise an in-JVM cooperative lock keyed by database
+ * identity and table name, which the plan reports as {@code IN_JVM_RUN_LOCK}.
+ * An error of {@code DBMS_LOCK} itself is not taken as a reason to fall back:
+ * it fails the operation.</li>
  * <li>Timeouts: {@code ALTER SESSION SET DDL_LOCK_TIMEOUT = <seconds>} for DDL
  * lock waits, plus JDBC {@code queryTimeout} for statements.</li>
  * <li>Detach: 3 auto-committing steps ({@code CREATE TABLE ... FOR EXCHANGE},
@@ -76,6 +80,9 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 
 	/** Active DBMS_LOCK handles (or fallback keys) held for the session. */
 	private final Map<Connection, Set<LockToken>> sessionLocks = Collections.synchronizedMap(new IdentityHashMap<>());
+
+	/** Whether DBMS_LOCK can be executed, read once by connection. */
+	private final Map<Connection, Boolean> dbmsLockAvailable = Collections.synchronizedMap(new IdentityHashMap<>());
 
 	/**
 	 * Fallback in-process cooperative locks when DBMS_LOCK is not granted: lock key
@@ -197,11 +204,19 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 		detachTimeouts.remove(connection);
 		detachLockTimeouts.remove(connection);
 		Map<String, String> saved = savedSettings.remove(connection);
-		if (saved != null) {
-			restoreSessionSettings(connection, saved);
+		try {
+			if (saved != null) {
+				restoreSessionSettings(connection, saved);
+			}
+		} finally {
+			// every lock is released even when an earlier step fails
+			try {
+				releaseLocks(connection, heldLocks);
+			} finally {
+				releaseLocks(connection, sessionLocks);
+			}
 		}
-		releaseLocks(connection, heldLocks);
-		releaseLocks(connection, sessionLocks);
+		dbmsLockAvailable.remove(connection);
 	}
 
 	@Override
@@ -242,8 +257,8 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 		if (found == null) {
 			return false;
 		}
-		releaseToken(connection, found);
-		return true;
+		// a lock that is not released is reported, so that the connection is discarded
+		return releaseToken(connection, found);
 	}
 
 	@Override
@@ -518,16 +533,21 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 	private boolean acquireLock(Connection connection, ParentTableIdentity parent, int waitSeconds,
 			Map<Connection, Set<LockToken>> store) throws SQLException {
 		String key = lockKey(connection, parent);
-		String dbmsHandle = tryDbmsLock(connection, key, waitSeconds);
-		if (dbmsHandle != null) {
-			if (dbmsHandle.isEmpty()) {
+		Boolean available = dbmsLockAvailable.get(connection);
+		if (available == null) {
+			available = isDbmsLockAvailable(connection);
+			dbmsLockAvailable.put(connection, available);
+		}
+		if (available) {
+			String dbmsHandle = requestDbmsLock(connection, key, waitSeconds);
+			if (dbmsHandle == null) {
 				return false;
 			}
 			store.computeIfAbsent(connection, c -> Collections.synchronizedSet(new LinkedHashSet<>()))
 					.add(new LockToken(key, dbmsHandle));
 			return true;
 		}
-		// Fallback when DBMS_LOCK is not granted to the current user
+		// DBMS_LOCK cannot be executed by the current user
 		while (true) {
 			Connection existing = LOCAL_LOCKS.putIfAbsent(key, connection);
 			if (existing == null || existing == connection) {
@@ -545,11 +565,32 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	/**
-	 * Attempts to acquire a DBMS_LOCK. Returns non-empty handle on success, empty
-	 * string on lock timeout/contention, or {@code null} if DBMS_LOCK is
-	 * unavailable.
+	 * Reads whether the current user can execute {@code SYS.DBMS_LOCK}:
+	 * {@code ALL_OBJECTS} lists the package only to a user with a privilege on it,
+	 * such as {@code EXECUTE} granted directly, through an enabled role or to
+	 * {@code PUBLIC}, or {@code EXECUTE ANY PROCEDURE}. The inspector reads the
+	 * same, so that the plan warns exactly when the apply uses an in-JVM lock.
+	 *
+	 * @param connection connection
+	 * @return {@code true} when the run lock uses {@code DBMS_LOCK}
+	 * @throws SQLException when the dictionary cannot be read
 	 */
-	private static String tryDbmsLock(Connection connection, String key, int waitSeconds) {
+	public static boolean isDbmsLockAvailable(Connection connection) throws SQLException {
+		try (PreparedStatement statement = connection.prepareStatement("SELECT COUNT(*) FROM ALL_OBJECTS"
+				+ " WHERE OWNER = 'SYS' AND OBJECT_NAME = 'DBMS_LOCK' AND OBJECT_TYPE = 'PACKAGE'");
+				ResultSet rs = statement.executeQuery()) {
+			return rs.next() && rs.getInt(1) > 0;
+		}
+	}
+
+	/**
+	 * Requests a DBMS_LOCK, held by the session until released.
+	 *
+	 * @return the lock handle, or {@code null} when another session holds the lock
+	 *         ({@code DBMS_LOCK.REQUEST} returned 1, timeout, or 2, deadlock)
+	 * @throws SQLException when {@code DBMS_LOCK} fails or returns another result
+	 */
+	private static String requestDbmsLock(Connection connection, String key, int waitSeconds) throws SQLException {
 		try (CallableStatement cs = connection.prepareCall(
 				"DECLARE v_handle VARCHAR2(128); v_res INTEGER; BEGIN" + " DBMS_LOCK.ALLOCATE_UNIQUE(?, v_handle);"
 						+ " v_res := DBMS_LOCK.REQUEST(v_handle, DBMS_LOCK.X_MODE, ?, FALSE);"
@@ -562,36 +603,60 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 			String handle = cs.getString(3);
 			int res = cs.getInt(4);
 			if (res == 0 || res == 4) {
+				if (handle == null || handle.isEmpty()) {
+					throw new SQLException("DBMS_LOCK.ALLOCATE_UNIQUE returned no lock handle for " + key);
+				}
 				return handle;
 			}
-			return "";
-		} catch (SQLException e) {
-			return null;
+			if (res == 1 || res == 2) {
+				return null;
+			}
+			throw new SQLException("DBMS_LOCK.REQUEST returned " + res + " for the run lock " + key);
 		}
 	}
 
-	private void releaseLocks(Connection connection, Map<Connection, Set<LockToken>> store) {
+	/**
+	 * Releases every lock of the store, and then reports the first that was not
+	 * released, so that the caller discards the connection: the session lock would
+	 * otherwise stay with a pooled connection.
+	 */
+	private void releaseLocks(Connection connection, Map<Connection, Set<LockToken>> store) throws SQLException {
 		Set<LockToken> tokens = store.remove(connection);
 		if (tokens == null) {
 			return;
 		}
+		List<LockToken> failed = new ArrayList<>();
 		synchronized (tokens) {
 			for (LockToken token : tokens) {
-				releaseToken(connection, token);
+				if (!releaseToken(connection, token)) {
+					failed.add(token);
+				}
 			}
+		}
+		if (!failed.isEmpty()) {
+			throw new SQLException(
+					"The run lock could not be released: " + failed.stream().map(LockToken::name).toList());
 		}
 	}
 
-	private static void releaseToken(Connection connection, LockToken token) {
-		if (token.dbmsHandle() != null) {
-			try (CallableStatement cs = connection.prepareCall("BEGIN ? := DBMS_LOCK.RELEASE(?); END;")) {
-				cs.registerOutParameter(1, Types.INTEGER);
-				cs.setString(2, token.dbmsHandle());
-				cs.execute();
-			} catch (SQLException ignored) {
-			}
-		} else {
+	/**
+	 * @return {@code true} when the lock is no longer held:
+	 *         {@code DBMS_LOCK.RELEASE} returned 0, or 4 (the session does not own
+	 *         it)
+	 */
+	private static boolean releaseToken(Connection connection, LockToken token) {
+		if (token.dbmsHandle() == null) {
 			LOCAL_LOCKS.remove(token.name(), connection);
+			return true;
+		}
+		try (CallableStatement cs = connection.prepareCall("BEGIN ? := DBMS_LOCK.RELEASE(?); END;")) {
+			cs.registerOutParameter(1, Types.INTEGER);
+			cs.setString(2, token.dbmsHandle());
+			cs.execute();
+			int result = cs.getInt(1);
+			return result == 0 || result == 4;
+		} catch (SQLException e) {
+			return false;
 		}
 	}
 

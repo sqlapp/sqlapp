@@ -22,20 +22,19 @@ public final class DefaultPartitionRows {
 	/**
 	 * What decides whether rows can be moved out of a default partition.
 	 *
-	 * @param id                     identifier of the default partition
-	 *                               (PostgreSQL OID)
+	 * @param id                     identifier of the default partition (PostgreSQL
+	 *                               OID)
 	 * @param ordinary               {@code true} for an ordinary table, not a
 	 *                               foreign or partitioned table
 	 * @param referencingForeignKeys foreign keys that reference the partitioned
 	 *                               table or the default partition, as
 	 *                               {@code table.constraint}
 	 * @param triggers               user row triggers of the partitioned table or
-	 *                               the default partition, as
-	 *                               {@code table.trigger}
+	 *                               the default partition, as {@code table.trigger}
 	 * @param rules                  rules of the partitioned table or the default
 	 *                               partition, as {@code table.rule}
-	 * @param publications           publications that publish the partitioned
-	 *                               table or the default partition
+	 * @param publications           publications that publish the partitioned table
+	 *                               or the default partition
 	 * @param columns                columns of the partitioned table to move, in
 	 *                               order, without generated columns
 	 * @param noReplicaIdentity      {@code true} when a publication publishes
@@ -97,8 +96,8 @@ public final class DefaultPartitionRows {
 		Facts facts(Table parent, ExistingPartition defaultPartition);
 
 		/**
-		 * Counts the rows of each range in the default partition, at most
-		 * {@code limit} for each.
+		 * Counts the rows of each range in the default partition, at most {@code limit}
+		 * for each.
 		 *
 		 * @param parent           partitioned table
 		 * @param defaultPartition its default partition
@@ -111,7 +110,10 @@ public final class DefaultPartitionRows {
 				List<PartitionBound> bounds, long limit);
 	}
 
-	/** A read of the default partition failed. Its cause is the {@link SQLException}. */
+	/**
+	 * A read of the default partition failed. Its cause is the
+	 * {@link SQLException}.
+	 */
 	public static final class ReadException extends RuntimeException {
 		private static final long serialVersionUID = 1L;
 
@@ -170,8 +172,8 @@ public final class DefaultPartitionRows {
 					}
 					return counts;
 				} catch (SQLException e) {
-					throw new ReadException("The rows of the default partition " + defaultPartition.name()
-							+ " cannot be counted", e);
+					throw new ReadException(
+							"The rows of the default partition " + defaultPartition.name() + " cannot be counted", e);
 				}
 			}
 		};

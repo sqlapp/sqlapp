@@ -15,6 +15,7 @@ import dev.sqlapp.data.db.partition.PartitionBoundValue;
 import dev.sqlapp.data.db.partition.PartitionEnvironment;
 import dev.sqlapp.data.db.partition.PartitionInspector;
 import dev.sqlapp.data.db.partition.PartitionKey;
+import dev.sqlapp.data.db.partition.PartitionPlanIssue;
 import dev.sqlapp.data.schemas.Partition;
 import dev.sqlapp.data.schemas.Partitioning;
 import dev.sqlapp.data.schemas.Table;
@@ -86,6 +87,31 @@ public class MySqlPartitionInspector implements PartitionInspector {
 			lower = upper;
 		}
 		return result;
+	}
+
+	/**
+	 * Warns when the key column allows {@code NULL}: MySQL keeps rows whose key is
+	 * {@code NULL} in the lowest partition, which is detached when it expires. The
+	 * apply checks the rows under the table lock and does not detach the lowest
+	 * partition while it holds any
+	 * ({@code MySqlPartitionApplySupport#executeDetach}).
+	 */
+	@Override
+	public List<PartitionPlanIssue> validateExpiry(Table parent, Collection<Table> tables) {
+		MySqlPartitionKeys.Key key;
+		try {
+			key = MySqlPartitionKeys.recognize(parent);
+		} catch (PartitionKey.UnsupportedKeyException e) {
+			return List.of();
+		}
+		if (key.column() == null || key.column().isNotNull()) {
+			return List.of();
+		}
+		return List.of(new PartitionPlanIssue(PartitionPlanIssue.Severity.WARNING,
+				PartitionPlanIssue.Code.NULL_KEY_IN_LOWEST_PARTITION, null, null,
+				"The partition key column " + key.column().getName() + " allows NULL. MySQL keeps rows whose key is "
+						+ "NULL in the lowest partition; they are not expired, so the lowest partition is not detached "
+						+ "while it holds any. Declare the column NOT NULL, or give those rows a key value."));
 	}
 
 	@Override

@@ -82,6 +82,12 @@ public class SapHanaPartitionDdlFactory implements PartitionDdlFactory {
 		return false;
 	}
 
+	/** SAP HANA has no server-side named advisory lock. */
+	@Override
+	public boolean usesInJvmRunLock() {
+		return true;
+	}
+
 	@Override
 	public boolean namesCreatedPartitions() {
 		return false;

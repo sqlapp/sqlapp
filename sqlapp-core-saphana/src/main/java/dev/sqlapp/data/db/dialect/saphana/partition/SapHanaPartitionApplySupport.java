@@ -273,8 +273,8 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 	public PartitionKey resolveKey(Connection connection, String schemaName, String tableName) throws SQLException {
 		Table table = new Table(tableName);
 		table.setSchemaName(schemaName);
-		try (PreparedStatement ps = connection.prepareStatement(
-				"SELECT LEVEL_1_TYPE, LEVEL_1_EXPRESSION, LEVEL_2_TYPE FROM PARTITIONED_TABLES"
+		try (PreparedStatement ps = connection
+				.prepareStatement("SELECT LEVEL_1_TYPE, LEVEL_1_EXPRESSION, LEVEL_2_TYPE FROM PARTITIONED_TABLES"
 						+ " WHERE SCHEMA_NAME = ? AND TABLE_NAME = ?")) {
 			ps.setString(1, schemaName);
 			ps.setString(2, tableName);

@@ -63,8 +63,8 @@ public interface PartitionDetachRecords {
 	 * @throws IOException when the records cannot be listed
 	 */
 	default History history(DatabaseIdentity identity, ParentTableIdentity parent) throws IOException {
-		return new History(List.of(), List.of(), List.of(
-				"The records cannot be read for archive and drop: " + getClass().getName()));
+		return new History(List.of(), List.of(),
+				List.of("The records cannot be read for archive and drop: " + getClass().getName()));
 	}
 
 	/**

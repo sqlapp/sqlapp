@@ -601,6 +601,8 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 			}
 			throw new SQLException("The partition " + name + " is not found", "HY000");
 		}
+		// before anything changes, and again under LOCK TABLES before the exchange
+		requireNoNullKeyRows(connection, parent, name);
 		if (partitioned == null) {
 			run(connection, sql.get(0), timeout, executed);
 			partitioned = Boolean.TRUE;
@@ -616,6 +618,8 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		try {
 			long inTable = count(connection, "SELECT COUNT(*) FROM " + table);
 			if (inTable == 0) {
+				// no other session writes while the tables are locked
+				requireNoNullKeyRows(connection, parent, name);
 				run(connection, sql.get(3), timeout, executed);
 			} else if (count(connection, partitionRows) != 0) {
 				throw new SQLException("Both the partition " + name + " and the table " + table
@@ -628,6 +632,52 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 			run(connection, sql.get(4), timeout, executed);
 		} finally {
 			run(connection, sql.get(5), 0, executed);
+		}
+	}
+
+	/**
+	 * Refuses to detach the lowest partition while it holds a row whose key column
+	 * is {@code NULL}: MySQL keeps such rows in the lowest partition, but they are
+	 * not expired. Other partitions, and a key column that is {@code NOT NULL}, are
+	 * not read.
+	 *
+	 * @throws SQLException when the partition holds such a row, or it cannot be
+	 *                      read
+	 */
+	protected void requireNoNullKeyRows(Connection connection, ParentTableIdentity parent, String name)
+			throws SQLException {
+		List<String> names = partitionNames(connection, parent.schemaName(), parent.tableName());
+		if (names.isEmpty() || !names.getFirst().equalsIgnoreCase(name)) {
+			return;
+		}
+		String column = resolveKey(connection, parent.schemaName(), parent.tableName()).columnName();
+		if (column == null) {
+			throw new SQLException(
+					"The partition key column of " + parent.schemaName() + "." + parent.tableName()
+							+ " is not known, so the rows of the lowest partition " + name + " cannot be checked",
+					"HY000");
+		}
+		try (PreparedStatement statement = connection.prepareStatement(
+				"SELECT IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?"
+						+ " AND COLUMN_NAME = ?")) {
+			statement.setString(1, parent.schemaName());
+			statement.setString(2, parent.tableName());
+			statement.setString(3, column);
+			try (ResultSet rs = statement.executeQuery()) {
+				if (rs.next() && "NO".equalsIgnoreCase(rs.getString(1))) {
+					return;
+				}
+			}
+		}
+		String sql = "SELECT COUNT(*) FROM (SELECT 1 FROM " + MySqlPartitionDdlFactory.quote(parent.schemaName()) + "."
+				+ MySqlPartitionDdlFactory.quote(parent.tableName()) + " PARTITION ("
+				+ MySqlPartitionDdlFactory.quote(name) + ") WHERE " + MySqlPartitionDdlFactory.quote(column)
+				+ " IS NULL LIMIT 1) null_keys";
+		if (count(connection, sql) != 0) {
+			throw new SQLException("The lowest partition " + name + " of " + parent.schemaName() + "."
+					+ parent.tableName() + " holds rows whose partition key column " + column
+					+ " is NULL; they are not expired, so the partition is not detached. Give those rows a key value"
+					+ " or move them out of the table, then run again.", "HY000");
 		}
 	}
 

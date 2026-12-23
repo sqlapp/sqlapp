@@ -127,7 +127,8 @@ public class OraclePartitionInspector implements PartitionInspector {
 	public PartitionEnvironment observe(Connection connection) throws SQLException {
 		DatabaseMetaData metaData = connection.getMetaData();
 		return new PartitionEnvironment(metaData.getDatabaseProductName(), metaData.getDatabaseProductVersion(),
-				IdentifierLimit.bytes(MAX_IDENTIFIER_BYTES, StandardCharsets.UTF_8));
+				IdentifierLimit.bytes(MAX_IDENTIFIER_BYTES, StandardCharsets.UTF_8), null,
+				!OraclePartitionApplySupport.isDbmsLockAvailable(connection));
 	}
 
 	private static String normalizeSchema(String schemaName) {

@@ -43,8 +43,8 @@ import dev.sqlapp.data.schemas.Table;
  */
 public final class SapHanaPartitionKeys {
 
-	private static final Pattern FUNCTION = Pattern
-			.compile("(?is)^\\s*(YEAR|MONTH|HOUR)\\s*\\(\\s*(\"(?:[^\"]|\"\")+\"|[\\p{L}_][\\p{L}\\p{N}_$#]*)\\s*\\)\\s*$");
+	private static final Pattern FUNCTION = Pattern.compile(
+			"(?is)^\\s*(YEAR|MONTH|HOUR)\\s*\\(\\s*(\"(?:[^\"]|\"\")+\"|[\\p{L}_][\\p{L}\\p{N}_$#]*)\\s*\\)\\s*$");
 
 	private static final DateTimeFormatter COMPACT_DATE = DateTimeFormatter.ofPattern("uuuuMMdd", Locale.ROOT)
 			.withResolverStyle(ResolverStyle.STRICT);
@@ -111,11 +111,13 @@ public final class SapHanaPartitionKeys {
 		}
 
 		/**
-		 * Formats a typed bound value for SAP HANA {@code ALTER TABLE ... ADD PARTITION}.
+		 * Formats a typed bound value for SAP HANA
+		 * {@code ALTER TABLE ... ADD PARTITION}.
 		 *
 		 * @param value a {@link LocalDate} or {@link LocalDateTime}
 		 * @return SQL bound literal
-		 * @throws IllegalArgumentException when the value does not fit or align with the key
+		 * @throws IllegalArgumentException when the value does not fit or align with
+		 *                                  the key
 		 */
 		public String toSql(Object value) {
 			LocalDateTime local = switch (value) {
@@ -135,7 +137,8 @@ public final class SapHanaPartitionKeys {
 			case YEAR -> {
 				if (local.getMonthValue() != 1 || local.getDayOfMonth() != 1
 						|| !local.toLocalTime().equals(LocalTime.MIDNIGHT)) {
-					throw new IllegalArgumentException("SAP HANA YEAR() bounds must be aligned to Jan 1 00:00:00: " + value);
+					throw new IllegalArgumentException(
+							"SAP HANA YEAR() bounds must be aligned to Jan 1 00:00:00: " + value);
 				}
 				yield Integer.toString(local.getYear());
 			}
@@ -162,7 +165,8 @@ public final class SapHanaPartitionKeys {
 		 *
 		 * @param raw raw catalog bound value (non-null, non-wildcard)
 		 * @return normalized ISO literal
-		 * @throws IllegalArgumentException when the bound cannot be parsed or is not aligned
+		 * @throws IllegalArgumentException when the bound cannot be parsed or is not
+		 *                                  aligned
 		 */
 		public String toLiteral(String raw) {
 			String trimmed = stripBoundDecorations(raw);
@@ -207,8 +211,7 @@ public final class SapHanaPartitionKeys {
 		Matcher matcher = FUNCTION.matcher(raw);
 		if (matcher.matches()) {
 			if (table.getColumns().get(raw.trim()) != null) {
-				throw new PartitionKey.UnsupportedKeyException(
-						"function-like column names are not supported: " + raw);
+				throw new PartitionKey.UnsupportedKeyException("function-like column names are not supported: " + raw);
 			}
 			Function function = Function.valueOf(matcher.group(1).toUpperCase(Locale.ROOT));
 			String columnName = unquote(matcher.group(2));
@@ -226,8 +229,7 @@ public final class SapHanaPartitionKeys {
 			return new Key(function, column, valueClass, raw.trim());
 		}
 		if (element.isExpression()) {
-			throw new PartitionKey.UnsupportedKeyException(
-					"unsupported SAP HANA partition expression: " + raw);
+			throw new PartitionKey.UnsupportedKeyException("unsupported SAP HANA partition expression: " + raw);
 		}
 		String columnName = unquote(raw.trim());
 		Column column = findColumn(table, columnName);
@@ -241,7 +243,8 @@ public final class SapHanaPartitionKeys {
 
 	/**
 	 * @param element raw token from {@code LEVEL_1_EXPRESSION}
-	 * @return {@code true} when {@code element} is an expression rather than a plain or quoted column identifier
+	 * @return {@code true} when {@code element} is an expression rather than a
+	 *         plain or quoted column identifier
 	 */
 	public static boolean isExpressionToken(String element) {
 		if (element == null) {
@@ -313,7 +316,8 @@ public final class SapHanaPartitionKeys {
 			}
 			LocalDateTime dt = parseDateOrTimestamp(trimmed);
 			if (dt != null) {
-				if (dt.getMonthValue() != 1 || dt.getDayOfMonth() != 1 || !dt.toLocalTime().equals(LocalTime.MIDNIGHT)) {
+				if (dt.getMonthValue() != 1 || dt.getDayOfMonth() != 1
+						|| !dt.toLocalTime().equals(LocalTime.MIDNIGHT)) {
 					throw new IllegalArgumentException("SAP HANA YEAR() bound is not aligned to Jan 1: " + trimmed);
 				}
 				return ISO_DATE.format(dt.toLocalDate());
@@ -352,8 +356,7 @@ public final class SapHanaPartitionKeys {
 			}
 			if (trimmed.length() == 13 && trimmed.charAt(4) == '-' && trimmed.charAt(7) == '-'
 					&& (trimmed.charAt(10) == ' ' || trimmed.charAt(10) == 'T')) {
-				String normalized = trimmed.charAt(10) == 'T'
-						? trimmed.substring(0, 10) + " " + trimmed.substring(11)
+				String normalized = trimmed.charAt(10) == 'T' ? trimmed.substring(0, 10) + " " + trimmed.substring(11)
 						: trimmed;
 				return ISO_TIMESTAMP.format(LocalDateTime.parse(normalized, ISO_HOUR));
 			}

@@ -253,6 +253,41 @@ class OraclePartitionMaintenanceUnitTest {
 	}
 
 	@Test
+	void runLockUsesDbmsLockWhenTheUserCanExecuteIt() throws SQLException {
+		OraclePartitionApplySupport support = new OraclePartitionApplySupport();
+		dev.sqlapp.data.db.partition.ParentTableIdentity parent = new dev.sqlapp.data.db.partition.ParentTableIdentity(
+				78L, "APP", "EVENTS_DBMS_LOCK");
+		assertTrue(support.tryLock(oracleLockConnection(new boolean[] { false }, true, 0, null), parent));
+		// 1: another session holds the lock
+		assertFalse(support.tryLock(oracleLockConnection(new boolean[] { false }, true, 1, null), parent));
+	}
+
+	@Test
+	void runLockDoesNotFallBackWhenDbmsLockFails() {
+		OraclePartitionApplySupport support = new OraclePartitionApplySupport();
+		dev.sqlapp.data.db.partition.ParentTableIdentity parent = new dev.sqlapp.data.db.partition.ParentTableIdentity(
+				79L, "APP", "EVENTS_DBMS_ERROR");
+		// a transient error of DBMS_LOCK must not turn into an in-JVM lock
+		SQLException transientError = new SQLException("ORA-04068: existing state of packages has been discarded",
+				"72000", 4068);
+		SQLException thrown = assertThrows(SQLException.class,
+				() -> support.tryLock(oracleLockConnection(new boolean[] { false }, true, 0, transientError), parent));
+		assertEquals(4068, thrown.getErrorCode());
+		// 3: parameter error, reported instead of being taken for contention
+		SQLException parameter = assertThrows(SQLException.class,
+				() -> support.tryLock(oracleLockConnection(new boolean[] { false }, true, 3, null), parent));
+		assertTrue(parameter.getMessage().contains("returned 3"), parameter.getMessage());
+	}
+
+	@Test
+	void inspectorReportsInJvmRunLockWhenDbmsLockIsNotVisible() throws SQLException {
+		assertTrue(OraclePartitionApplySupport
+				.isDbmsLockAvailable(oracleLockConnection(new boolean[] { false }, true, 0, null)));
+		assertFalse(OraclePartitionApplySupport
+				.isDbmsLockAvailable(oracleLockConnection(new boolean[] { false }, false, 0, null)));
+	}
+
+	@Test
 	void partitionStateReturnsPartitionIdBeforeExchangeAndTableIdAfterExchange() throws SQLException {
 		OraclePartitionApplySupport support = new OraclePartitionApplySupport();
 		dev.sqlapp.data.db.partition.ParentTableIdentity parent = new dev.sqlapp.data.db.partition.ParentTableIdentity(
@@ -416,18 +451,61 @@ class OraclePartitionMaintenanceUnitTest {
 	}
 
 	private static java.sql.Connection oracleLocalLockConnection(boolean[] closed) {
-		return (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(
-				OraclePartitionMaintenanceUnitTest.class.getClassLoader(), new Class<?>[] { java.sql.Connection.class },
-				(p, m, a) -> switch (m.getName()) {
+		return oracleLockConnection(closed, false, 0, new SQLException("DBMS_LOCK must not be called", "65000", 6550));
+	}
+
+	/**
+	 * A connection for the run lock: {@code dbmsLockVisible} is what
+	 * {@code ALL_OBJECTS} shows, {@code requestResult} what
+	 * {@code DBMS_LOCK.REQUEST} returns, and {@code callError}, when given, the
+	 * error of the PL/SQL call.
+	 */
+	private static java.sql.Connection oracleLockConnection(boolean[] closed, boolean dbmsLockVisible,
+			int requestResult, SQLException callError) {
+		ClassLoader loader = OraclePartitionMaintenanceUnitTest.class.getClassLoader();
+		return (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(loader,
+				new Class<?>[] { java.sql.Connection.class }, (p, m, a) -> switch (m.getName()) {
 				case "isClosed" -> closed[0];
-				case "prepareCall" -> throw new SQLException("DBMS_LOCK not granted", "65000", 6550);
-				case "createStatement" -> (java.sql.Statement) java.lang.reflect.Proxy.newProxyInstance(
-						OraclePartitionMaintenanceUnitTest.class.getClassLoader(),
+				case "prepareCall" -> {
+					if (callError != null) {
+						throw callError;
+					}
+					yield (java.sql.CallableStatement) java.lang.reflect.Proxy.newProxyInstance(loader,
+							new Class<?>[] { java.sql.CallableStatement.class }, (sp, sm, sa) -> switch (sm.getName()) {
+							case "setString", "setInt", "registerOutParameter", "close" -> null;
+							case "execute" -> true;
+							case "getString" -> "HANDLE-1";
+							case "getInt" -> requestResult;
+							default -> throw new UnsupportedOperationException(sm.getName());
+							});
+				}
+				case "prepareStatement" -> {
+					String sql = (String) a[0];
+					if (!sql.contains("ALL_OBJECTS")) {
+						throw new UnsupportedOperationException(sql);
+					}
+					yield (java.sql.PreparedStatement) java.lang.reflect.Proxy.newProxyInstance(loader,
+							new Class<?>[] { java.sql.PreparedStatement.class }, (sp, sm, sa) -> switch (sm.getName()) {
+							case "executeQuery" -> {
+								boolean[] read = { false };
+								yield (java.sql.ResultSet) java.lang.reflect.Proxy.newProxyInstance(loader,
+										new Class<?>[] { java.sql.ResultSet.class },
+										(rp, rm, ra) -> switch (rm.getName()) {
+										case "next" -> !read[0] && (read[0] = true);
+										case "getInt" -> dbmsLockVisible ? 1 : 0;
+										case "close" -> null;
+										default -> throw new UnsupportedOperationException(rm.getName());
+										});
+							}
+							case "close" -> null;
+							default -> throw new UnsupportedOperationException(sm.getName());
+							});
+				}
+				case "createStatement" -> (java.sql.Statement) java.lang.reflect.Proxy.newProxyInstance(loader,
 						new Class<?>[] { java.sql.Statement.class }, (sp, sm, sa) -> switch (sm.getName()) {
 						case "executeQuery" -> {
 							boolean[] read = { false };
-							yield (java.sql.ResultSet) java.lang.reflect.Proxy.newProxyInstance(
-									OraclePartitionMaintenanceUnitTest.class.getClassLoader(),
+							yield (java.sql.ResultSet) java.lang.reflect.Proxy.newProxyInstance(loader,
 									new Class<?>[] { java.sql.ResultSet.class }, (rp, rm, ra) -> switch (rm.getName()) {
 									case "next" -> !read[0] && (read[0] = true);
 									case "getString" -> (Integer) ra[0] == 1 ? "ORCL" : "PDB1";

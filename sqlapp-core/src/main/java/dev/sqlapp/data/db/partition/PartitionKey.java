@@ -24,8 +24,8 @@ import dev.sqlapp.data.schemas.Table;
  * @param valueClass    value class of the key: {@link LocalDate},
  *                      {@link LocalDateTime} or {@link OffsetDateTime}
  * @param function      signature of the recognized function, such as
- *                      {@code date_trunc(text,timestamp without time zone)},
- *                      or {@code null} for a column
+ *                      {@code date_trunc(text,timestamp without time zone)}, or
+ *                      {@code null} for a column
  * @param unit          unit of the expression, or {@code null} for a column
  * @param timeZone      time zone of the expression, or {@code null}
  * @param operatorClass operator class of the key, or {@code null} when not read
@@ -40,10 +40,9 @@ public record PartitionKey(Kind kind, String columnName, String columnType, Clas
 		/** One recognized expression on one column. */
 		EXPRESSION,
 		/**
-		 * One expression on one column whose bound values the dialect converts to
-		 * and from the values of the column, such as MySQL
-		 * {@code TO_DAYS(created)}: any interval at or above its unit is planned
-		 * as for a column.
+		 * One expression on one column whose bound values the dialect converts to and
+		 * from the values of the column, such as MySQL {@code TO_DAYS(created)}: any
+		 * interval at or above its unit is planned as for a column.
 		 */
 		CONVERTED
 	}
@@ -150,8 +149,8 @@ public record PartitionKey(Kind kind, String columnName, String columnType, Clas
 	}
 
 	/**
-	 * @return what the state fingerprint of a plan takes from the key; for a
-	 *         column the same text as before expression keys
+	 * @return what the state fingerprint of a plan takes from the key; for a column
+	 *         the same text as before expression keys
 	 */
 	public String fingerprint() {
 		if (kind == Kind.COLUMN) {

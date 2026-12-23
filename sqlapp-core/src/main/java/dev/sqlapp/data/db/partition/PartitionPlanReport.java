@@ -367,12 +367,14 @@ public final class PartitionPlanReport {
 			List<PartitionPlanIssue> issues = new ArrayList<>(policyResult.issues());
 			if (retirement != null) {
 				for (PartitionRetirement.Operation operation : retirement.operations()) {
-					builder.append("  ").append(operation.action() == PartitionExpiry.Action.ARCHIVE ? "archive " : "drop ")
+					builder.append("  ")
+							.append(operation.action() == PartitionExpiry.Action.ARCHIVE ? "archive " : "drop ")
 							.append(operation.qualifiedName());
 					if (operation.archiveSchemaName() != null) {
 						builder.append(" to ").append(operation.archiveSchemaName());
 					}
-					builder.append(" (detached ").append(operation.detachedAt() == null ? "at an unknown time" : operation.detachedAt())
+					builder.append(" (detached ")
+							.append(operation.detachedAt() == null ? "at an unknown time" : operation.detachedAt())
 							.append(")\n");
 				}
 				if (retirement.archiveDeferred() > 0) {

@@ -93,9 +93,8 @@ public record PartitionInterval(Unit unit, int yearStartMonth) {
 	 */
 	public void validateRetention(int retention) {
 		if (retention <= 0) {
-			throw new IllegalArgumentException(
-					"Retention of a " + unit + " policy must be a positive number of " + retentionKey() + ": "
-							+ retention);
+			throw new IllegalArgumentException("Retention of a " + unit + " policy must be a positive number of "
+					+ retentionKey() + ": " + retention);
 		}
 	}
 
@@ -114,9 +113,8 @@ public record PartitionInterval(Unit unit, int yearStartMonth) {
 
 	/**
 	 * @param retention number of periods
-	 * @return the retention as an ISO-8601 period or duration, such as
-	 *         {@code P12M} or {@code PT168H}, the text used in plans, records
-	 *         and fingerprints
+	 * @return the retention as an ISO-8601 period or duration, such as {@code P12M}
+	 *         or {@code PT168H}, the text used in plans, records and fingerprints
 	 */
 	public String retentionText(int retention) {
 		return switch (unit) {

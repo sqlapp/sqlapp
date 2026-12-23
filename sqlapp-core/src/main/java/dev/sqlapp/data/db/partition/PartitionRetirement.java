@@ -47,8 +47,8 @@ public final class PartitionRetirement {
 			PartitionExpiryResult.Status.VERIFIED_APPLIED.name());
 
 	/** Statuses of a record that leave the result of the DDL unknown. */
-	private static final Set<String> UNFINISHED = Set.of("STARTED", PartitionExpiryResult.Status.COMMIT_UNCERTAIN.name(),
-			PartitionExpiryResult.Status.NEEDS_REVIEW.name());
+	private static final Set<String> UNFINISHED = Set.of("STARTED",
+			PartitionExpiryResult.Status.COMMIT_UNCERTAIN.name(), PartitionExpiryResult.Status.NEEDS_REVIEW.name());
 
 	/**
 	 * An archive or a drop of one table.
@@ -226,9 +226,11 @@ public final class PartitionRetirement {
 			TableState state = states.get(id);
 			if (dropped.contains(id)) {
 				if (state != null) {
-					issues.add(review(target, "The table " + target.name() + " was dropped by an earlier run, and its identifier "
-							+ id + " is used again by " + PartitionMaintenance.qualified(state.schemaName(), state.name())
-							+ "; it is not archived or dropped"));
+					issues.add(review(target,
+							"The table " + target.name() + " was dropped by an earlier run, and its identifier " + id
+									+ " is used again by "
+									+ PartitionMaintenance.qualified(state.schemaName(), state.name())
+									+ "; it is not archived or dropped"));
 				}
 				continue;
 			}
@@ -249,8 +251,8 @@ public final class PartitionRetirement {
 			boolean recordedSchema = Objects.equals(state.schemaName(), target.schemaName());
 			boolean inArchive = archiveSchema != null && archiveSchema.equals(state.schemaName());
 			if (!state.name().equals(target.name()) || !recordedSchema && !inArchive || !state.isStandalone()) {
-				issues.add(review(target, "The table " + target.name() + " (identifier " + id + ") detached by sqlapp is now "
-						+ describe(state) + "; it is not archived or dropped"));
+				issues.add(review(target, "The table " + target.name() + " (identifier " + id
+						+ ") detached by sqlapp is now " + describe(state) + "; it is not archived or dropped"));
 				continue;
 			}
 			if (archiveSchema != null && !inArchive) {
@@ -336,14 +338,15 @@ public final class PartitionRetirement {
 				target.upper(), table.detachedAt(), sql, table.source());
 	}
 
-	/** Oldest detach first; a table without a detach time last; then bound, schema and name. */
+	/**
+	 * Oldest detach first; a table without a detach time last; then bound, schema
+	 * and name.
+	 */
 	private static List<DetachedTable> sorted(java.util.Collection<DetachedTable> tables) {
 		List<DetachedTable> result = new ArrayList<>(tables);
-		result.sort(Comparator
-				.comparing(DetachedTable::detachedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+		result.sort(Comparator.comparing(DetachedTable::detachedAt, Comparator.nullsLast(Comparator.naturalOrder()))
 				.thenComparing(t -> String.valueOf(t.target().upper()))
-				.thenComparing(t -> String.valueOf(t.target().schemaName()))
-				.thenComparing(t -> t.target().name()));
+				.thenComparing(t -> String.valueOf(t.target().schemaName())).thenComparing(t -> t.target().name()));
 		return result;
 	}
 

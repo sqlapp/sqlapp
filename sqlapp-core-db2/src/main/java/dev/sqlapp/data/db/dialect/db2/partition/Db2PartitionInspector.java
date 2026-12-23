@@ -130,7 +130,8 @@ public class Db2PartitionInspector implements PartitionInspector {
 	public PartitionEnvironment observe(Connection connection) throws SQLException {
 		DatabaseMetaData metaData = connection.getMetaData();
 		return new PartitionEnvironment(metaData.getDatabaseProductName(), metaData.getDatabaseProductVersion(),
-				IdentifierLimit.bytes(MAX_IDENTIFIER_BYTES, StandardCharsets.UTF_8));
+				IdentifierLimit.bytes(MAX_IDENTIFIER_BYTES, StandardCharsets.UTF_8), null,
+				!Db2PartitionApplySupport.isDbmsLockAvailable(connection));
 	}
 
 	private static boolean isMinValue(String raw) {

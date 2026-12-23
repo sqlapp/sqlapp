@@ -35,7 +35,8 @@ public interface PartitionDdlFactory {
 
 	/**
 	 * @param key resolved partition key
-	 * @return the partition interval units supported for {@code key} on this dialect version
+	 * @return the partition interval units supported for {@code key} on this
+	 *         dialect version
 	 */
 	default Set<PartitionInterval.Unit> supportedIntervalUnits(PartitionKey key) {
 		return EnumSet.allOf(PartitionInterval.Unit.class);
@@ -143,10 +144,10 @@ public interface PartitionDdlFactory {
 	 * Creates a query that counts the rows of each range in a table, at most
 	 * {@code limit} for each, in one row with one column per range.
 	 *
-	 * @param table     the table, a default partition
-	 * @param key       resolved partition key
-	 * @param bounds    RANGE bounds with typed values
-	 * @param limit     most rows counted for one range, 1 or more
+	 * @param table  the table, a default partition
+	 * @param key    resolved partition key
+	 * @param bounds RANGE bounds with typed values
+	 * @param limit  most rows counted for one range, 1 or more
 	 * @return the query
 	 * @throws IllegalArgumentException when the operation is not supported
 	 */
@@ -175,12 +176,12 @@ public interface PartitionDdlFactory {
 	}
 
 	/**
-	 * Whether a RANGE partition of this database has only an upper bound, its
-	 * lower bound being the upper bound of the partition before it, as with MySQL
+	 * Whether a RANGE partition of this database has only an upper bound, its lower
+	 * bound being the upper bound of the partition before it, as with MySQL
 	 * {@code VALUES LESS THAN}. Then partitions are only added above the highest
 	 * bound, period by period, and a partition up to {@code MAXVALUE} takes the
-	 * place of the default partition: a new partition is made by splitting it.
-	 * See {@code docs/development/partition-mysql.md}.
+	 * place of the default partition: a new partition is made by splitting it. See
+	 * {@code docs/development/partition-mysql.md}.
 	 *
 	 * @return {@code true} for upper bounds only
 	 */
@@ -191,8 +192,8 @@ public interface PartitionDdlFactory {
 	/**
 	 * Whether a database with {@link #upperBoundsOnly()} detaches its lowest
 	 * partition (whose lower bound is {@code MINVALUE}), as MySQL does. SQL Server
-	 * {@code RANGE RIGHT} keeps partition 1 ({@code < lowest boundary}) and detaches
-	 * from the lowest boundary up (partition 2 onward).
+	 * {@code RANGE RIGHT} keeps partition 1 ({@code < lowest boundary}) and
+	 * detaches from the lowest boundary up (partition 2 onward).
 	 *
 	 * @return {@code true} to allow detaching a {@code MINVALUE} partition
 	 */
@@ -231,11 +232,11 @@ public interface PartitionDdlFactory {
 	 * {@code MAXVALUE}, for a database with {@link #upperBoundsOnly()}. The rows of
 	 * the unbounded partition are moved by the database.
 	 *
-	 * @param parent      partitioned table, with its partitioning
-	 * @param partition   the new partition: its name is used
-	 * @param bound       bound of the new partition, with typed values
-	 * @param unbounded   name of the partition up to {@code MAXVALUE}
-	 * @param fileGroup   optional filegroup override from the policy, or {@code null}
+	 * @param parent    partitioned table, with its partitioning
+	 * @param partition the new partition: its name is used
+	 * @param bound     bound of the new partition, with typed values
+	 * @param unbounded name of the partition up to {@code MAXVALUE}
+	 * @param fileGroup optional filegroup override from the policy, or {@code null}
 	 * @return the SQL
 	 * @throws IllegalArgumentException when the operation is not supported
 	 */
@@ -249,10 +250,10 @@ public interface PartitionDdlFactory {
 	 * {@code MAXVALUE}, for a database with {@link #upperBoundsOnly()}. The rows of
 	 * the unbounded partition are moved by the database.
 	 *
-	 * @param parent      partitioned table, with its partitioning
-	 * @param partition   the new partition: its name is used
-	 * @param bound       bound of the new partition, with typed values
-	 * @param unbounded   name of the partition up to {@code MAXVALUE}
+	 * @param parent    partitioned table, with its partitioning
+	 * @param partition the new partition: its name is used
+	 * @param bound     bound of the new partition, with typed values
+	 * @param unbounded name of the partition up to {@code MAXVALUE}
 	 * @return the SQL
 	 * @throws IllegalArgumentException when the operation is not supported
 	 */
@@ -262,9 +263,9 @@ public interface PartitionDdlFactory {
 	}
 
 	/**
-	 * Creates a query that counts the rows of the partition up to
-	 * {@code MAXVALUE}, at most {@code limit}, in one row with one column, for a
-	 * database with {@link #upperBoundsOnly()}: a split copies all of them.
+	 * Creates a query that counts the rows of the partition up to {@code MAXVALUE},
+	 * at most {@code limit}, in one row with one column, for a database with
+	 * {@link #upperBoundsOnly()}: a split copies all of them.
 	 *
 	 * @param parent    partitioned table
 	 * @param unbounded name of the partition up to {@code MAXVALUE}

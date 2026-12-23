@@ -19,8 +19,8 @@ import java.util.Set;
  *                        the policy
  * @param outcomes        each table that was confirmed in a state, in order:
  *                        detached by a detach or a finish of a pending detach,
- *                        moved by an archive or dropped by a drop, with the time
- *                        of the apply clock when it was confirmed
+ *                        moved by an archive or dropped by a drop, with the
+ *                        time of the apply clock when it was confirmed
  */
 public record PartitionExpiryResult(Status status, PartitionApplySupport.FailureKind failureKind, String sqlState,
 		String message, List<String> executedSql, List<String> partitions, int deferredByLimit,
@@ -78,7 +78,9 @@ public record PartitionExpiryResult(Status status, PartitionApplySupport.Failure
 		FAILED,
 		/** The commit was sent but its result is not known. */
 		COMMIT_UNCERTAIN,
-		/** The commit result was not known; the tables were then found in the new state. */
+		/**
+		 * The commit result was not known; the tables were then found in the new state.
+		 */
 		VERIFIED_APPLIED,
 		/** The commit result was not known; the tables were then found unchanged. */
 		VERIFIED_NOT_APPLIED,

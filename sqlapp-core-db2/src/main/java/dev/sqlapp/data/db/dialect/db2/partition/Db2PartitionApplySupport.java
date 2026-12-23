@@ -44,8 +44,12 @@ import dev.sqlapp.util.CommonUtils;
  * {@code (TABSCHEMA, TABNAME, CREATE_TIME)} for range-partitioned tables (where
  * Db2 sets {@code SYSCAT.TABLES.TBSPACEID = -6, TABLEID = 0}), and encoded
  * {@code (TBSPACEID, TABLEID)} for standalone detached tables.</li>
- * <li>Run lock: {@code DBMS_LOCK} when executable, with an in-JVM cooperative
- * lock fallback.</li>
+ * <li>Run lock: {@code DBMS_LOCK} when the module exists, as
+ * {@link #isDbmsLockAvailable(Connection)} reads once per connection from
+ * {@code SYSCAT.MODULES}; otherwise an in-JVM cooperative lock, which the plan
+ * reports as {@code IN_JVM_RUN_LOCK}. An error of {@code DBMS_LOCK} itself,
+ * such as a missing {@code EXECUTE} privilege, is not taken as a reason to fall
+ * back: it fails the operation.</li>
  * <li>Timeouts: {@code SET CURRENT LOCK TIMEOUT <seconds>} (restored on
  * {@link #runEnded}) and JDBC query timeout for statements.</li>
  * <li>Clock: {@code CURRENT TIMESTAMP - CURRENT TIMEZONE} (exact UTC).</li>
@@ -77,6 +81,9 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 	}
 
 	private final Map<Connection, Integer> savedLockTimeouts = Collections.synchronizedMap(new IdentityHashMap<>());
+
+	/** Whether DBMS_LOCK exists, read once by connection. */
+	private final Map<Connection, Boolean> dbmsLockAvailable = Collections.synchronizedMap(new IdentityHashMap<>());
 
 	private final Map<Connection, Set<LockToken>> heldLocks = Collections.synchronizedMap(new IdentityHashMap<>());
 
@@ -176,6 +183,7 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 
 	@Override
 	public void runEnded(Connection connection) throws SQLException {
+		dbmsLockAvailable.remove(connection);
 		releaseLocks(connection);
 		if (savedLockTimeouts.containsKey(connection)) {
 			Integer saved = savedLockTimeouts.remove(connection);
@@ -428,11 +436,17 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	private boolean acquireLock(Connection connection, ParentTableIdentity parent, int waitSeconds) {
+	private boolean acquireLock(Connection connection, ParentTableIdentity parent, int waitSeconds)
+			throws SQLException {
 		String key = lockKey(connection, parent);
-		String dbmsHandle = tryDbmsLock(connection, key, waitSeconds);
-		if (dbmsHandle != null) {
-			if (dbmsHandle.isEmpty()) {
+		Boolean available = dbmsLockAvailable.get(connection);
+		if (available == null) {
+			available = isDbmsLockAvailable(connection);
+			dbmsLockAvailable.put(connection, available);
+		}
+		if (available) {
+			String dbmsHandle = requestDbmsLock(connection, key, waitSeconds);
+			if (dbmsHandle == null) {
 				return false;
 			}
 			heldLocks.computeIfAbsent(connection, c -> Collections.synchronizedSet(new LinkedHashSet<>()))
@@ -455,54 +469,105 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	private static String tryDbmsLock(Connection connection, String key, int waitSeconds) {
-		try {
-			String handle;
-			try (CallableStatement alloc = connection.prepareCall("CALL DBMS_LOCK.ALLOCATE_UNIQUE(?, ?)")) {
-				alloc.setString(1, key);
-				alloc.registerOutParameter(2, Types.VARCHAR);
-				alloc.execute();
-				handle = alloc.getString(2);
-			}
-			if (CommonUtils.isEmpty(handle)) {
-				return null;
-			}
-			try (PreparedStatement req = connection.prepareStatement("VALUES DBMS_LOCK.REQUEST(?, 6, ?, FALSE)")) {
-				req.setString(1, handle);
-				req.setInt(2, Math.max(0, waitSeconds));
-				try (ResultSet rs = req.executeQuery()) {
-					if (rs.next()) {
-						int res = rs.getInt(1);
-						if (res == 0 || res == 4) {
-							return handle;
-						}
-						return "";
-					}
-				}
-			}
-			return "";
-		} catch (SQLException e) {
-			return null;
+	/**
+	 * Reads whether the {@code DBMS_LOCK} module exists. Its {@code EXECUTE}
+	 * privilege is not read here: without it the lock fails with the error of Db2
+	 * rather than falling back. The inspector reads the same, so that the plan
+	 * warns exactly when the apply uses an in-JVM lock.
+	 *
+	 * @param connection connection
+	 * @return {@code true} when the run lock uses {@code DBMS_LOCK}
+	 * @throws SQLException when the catalog cannot be read
+	 */
+	public static boolean isDbmsLockAvailable(Connection connection) throws SQLException {
+		try (PreparedStatement statement = connection
+				.prepareStatement("SELECT COUNT(*) FROM SYSCAT.MODULES WHERE MODULENAME = 'DBMS_LOCK'");
+				ResultSet rs = statement.executeQuery()) {
+			return rs.next() && rs.getInt(1) > 0;
 		}
 	}
 
-	private void releaseLocks(Connection connection) {
+	/**
+	 * Requests a DBMS_LOCK, held by the session until released.
+	 *
+	 * @return the lock handle, or {@code null} when another session holds the lock
+	 *         ({@code DBMS_LOCK.REQUEST} returned 1, timeout, or 2, deadlock)
+	 * @throws SQLException when {@code DBMS_LOCK} fails or returns another result
+	 */
+	private static String requestDbmsLock(Connection connection, String key, int waitSeconds) throws SQLException {
+		String handle;
+		try (CallableStatement alloc = connection.prepareCall("CALL DBMS_LOCK.ALLOCATE_UNIQUE(?, ?)")) {
+			alloc.setString(1, key);
+			alloc.registerOutParameter(2, Types.VARCHAR);
+			alloc.execute();
+			handle = alloc.getString(2);
+		}
+		if (CommonUtils.isEmpty(handle)) {
+			throw new SQLException("DBMS_LOCK.ALLOCATE_UNIQUE returned no lock handle for " + key);
+		}
+		try (PreparedStatement req = connection.prepareStatement("VALUES DBMS_LOCK.REQUEST(?, 6, ?, FALSE)")) {
+			req.setString(1, handle);
+			req.setInt(2, Math.max(0, waitSeconds));
+			try (ResultSet rs = req.executeQuery()) {
+				if (!rs.next()) {
+					throw new SQLException("DBMS_LOCK.REQUEST returned no result for " + key);
+				}
+				int res = rs.getInt(1);
+				if (res == 0 || res == 4) {
+					return handle;
+				}
+				if (res == 1 || res == 2) {
+					return null;
+				}
+				throw new SQLException("DBMS_LOCK.REQUEST returned " + res + " for the run lock " + key);
+			}
+		}
+	}
+
+	/**
+	 * Releases every lock, and then reports the first that was not released, so
+	 * that the caller discards the connection: the session lock would otherwise
+	 * stay with a pooled connection.
+	 */
+	private void releaseLocks(Connection connection) throws SQLException {
 		Set<LockToken> tokens = heldLocks.remove(connection);
 		if (tokens == null) {
 			return;
 		}
+		List<String> failed = new ArrayList<>();
 		synchronized (tokens) {
 			for (LockToken token : tokens) {
-				if (token.dbmsHandle() != null) {
-					try (PreparedStatement rel = connection.prepareStatement("VALUES DBMS_LOCK.RELEASE(?)")) {
-						rel.setString(1, token.dbmsHandle());
-						rel.executeQuery().close();
-					} catch (SQLException ignored) {
-					}
-				} else {
-					LOCAL_LOCKS.remove(token.name(), connection);
+				if (!releaseToken(connection, token)) {
+					failed.add(token.name());
 				}
 			}
+		}
+		if (!failed.isEmpty()) {
+			throw new SQLException("The run lock could not be released: " + failed);
+		}
+	}
+
+	/**
+	 * @return {@code true} when the lock is no longer held:
+	 *         {@code DBMS_LOCK.RELEASE} returned 0, or 4 (the session does not own
+	 *         it)
+	 */
+	private static boolean releaseToken(Connection connection, LockToken token) {
+		if (token.dbmsHandle() == null) {
+			LOCAL_LOCKS.remove(token.name(), connection);
+			return true;
+		}
+		try (PreparedStatement rel = connection.prepareStatement("VALUES DBMS_LOCK.RELEASE(?)")) {
+			rel.setString(1, token.dbmsHandle());
+			try (ResultSet rs = rel.executeQuery()) {
+				if (!rs.next()) {
+					return false;
+				}
+				int result = rs.getInt(1);
+				return result == 0 || result == 4;
+			}
+		} catch (SQLException e) {
+			return false;
 		}
 	}
 

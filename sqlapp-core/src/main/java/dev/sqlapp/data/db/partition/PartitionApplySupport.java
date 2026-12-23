@@ -45,9 +45,9 @@ public interface PartitionApplySupport {
 	DatabaseIdentity identify(Connection connection);
 
 	/**
-	 * Called on the connection of an apply after each of its transactions ended,
-	 * by commit or rollback. A database whose run locks belong to the session
-	 * rather than to the transaction (MySQL named locks) releases them here.
+	 * Called on the connection of an apply after each of its transactions ended, by
+	 * commit or rollback. A database whose run locks belong to the session rather
+	 * than to the transaction (MySQL named locks) releases them here.
 	 *
 	 * @param connection connection of the apply
 	 * @throws SQLException when the database cannot be reached
@@ -56,8 +56,8 @@ public interface PartitionApplySupport {
 	}
 
 	/**
-	 * Called once at the end of an apply on its connection, when the connection
-	 * is still in use. A database whose {@link #setTimeouts} changes the session
+	 * Called once at the end of an apply on its connection, when the connection is
+	 * still in use. A database whose {@link #setTimeouts} changes the session
 	 * rather than the transaction puts the settings back here.
 	 *
 	 * @param connection connection of the apply
@@ -204,8 +204,8 @@ public interface PartitionApplySupport {
 	/**
 	 * Runs the SQL of a detach outside a transaction, for {@link PartitionApplier}.
 	 * A database whose detach takes several statements that commit one by one can
-	 * check the state between them, and skip the statements that an interrupted
-	 * run already finished. Each statement that ran is added to {@code executed}.
+	 * check the state between them, and skip the statements that an interrupted run
+	 * already finished. Each statement that ran is added to {@code executed}.
 	 *
 	 * @param parent   the partitioned table
 	 * @param detach   the planned detach or finish of a pending detach
@@ -261,7 +261,8 @@ public interface PartitionApplySupport {
 
 	/**
 	 * Policy-aware snapshot capture (for example, {@code MOVE} also records target
-	 * table UUID, row count, and {@code max_block_number} for arrival verification).
+	 * table UUID, row count, and {@code max_block_number} for arrival
+	 * verification).
 	 */
 	default String capturePartitionSnapshot(Connection connection, ParentTableIdentity parent, PartitionPolicy policy,
 			String schemaName, String partitionName) throws SQLException {
@@ -272,8 +273,8 @@ public interface PartitionApplySupport {
 	 * Verifies the state of a partition after {@code DROP_PARTITION} or
 	 * {@code MOVE} completed or ended with an uncertain result.
 	 *
-	 * @param afterUncertainError {@code true} when called after a connection/timeout
-	 *                            error during DDL
+	 * @param afterUncertainError {@code true} when called after a
+	 *                            connection/timeout error during DDL
 	 * @return {@link PartitionExpiryResult.Status#APPLIED},
 	 *         {@link PartitionExpiryResult.Status#VERIFIED_APPLIED}, or
 	 *         {@link PartitionExpiryResult.Status#NEEDS_REVIEW}
@@ -338,8 +339,7 @@ public interface PartitionApplySupport {
 	 * @throws PartitionKey.UnsupportedKeyException when the key is not supported,
 	 *                                              with the reason
 	 */
-	default PartitionKey resolveKey(Connection connection, String schemaName, String tableName)
-			throws SQLException {
+	default PartitionKey resolveKey(Connection connection, String schemaName, String tableName) throws SQLException {
 		throw new PartitionKey.UnsupportedKeyException(
 				"partition maintenance does not support expression keys on this database");
 	}
@@ -352,14 +352,13 @@ public interface PartitionApplySupport {
 	 * @param values values of the column
 	 * @return the key of each value, in order
 	 */
-	default List<Instant> truncate(Connection connection, PartitionKey key, List<Instant> values)
-			throws SQLException {
+	default List<Instant> truncate(Connection connection, PartitionKey key, List<Instant> values) throws SQLException {
 		throw new UnsupportedOperationException("Computing partition key values is not supported");
 	}
 
 	/**
-	 * Locks a table against every other use until the transaction ends, waiting
-	 * at most the lock timeout. Unlike the run lock, it stops other programs.
+	 * Locks a table against every other use until the transaction ends, waiting at
+	 * most the lock timeout. Unlike the run lock, it stops other programs.
 	 */
 	default void lockTable(Connection connection, String schemaName, String tableName) throws SQLException {
 		throw new UnsupportedOperationException("Locking a table is not supported");
@@ -370,8 +369,9 @@ public interface PartitionApplySupport {
 	 * table to the archive schema or to drop it: the privileges of the table owner
 	 * and USAGE on its schema, and for a move CREATE on the archive schema.
 	 *
-	 * @param tableId          identifier of the table
-	 * @param archiveSchemaName archive schema for a move, or {@code null} for a drop
+	 * @param tableId           identifier of the table
+	 * @param archiveSchemaName archive schema for a move, or {@code null} for a
+	 *                          drop
 	 */
 	default PermissionCheck checkRetirePermissions(Connection connection, long tableId, String archiveSchemaName)
 			throws SQLException {
@@ -381,12 +381,12 @@ public interface PartitionApplySupport {
 	/**
 	 * A table read by its identifier.
 	 *
-	 * @param id         identifier
-	 * @param schemaName schema
-	 * @param name       name
-	 * @param ordinary   {@code true} for an ordinary table, not a partitioned,
-	 *                   foreign or other table
-	 * @param partition  {@code true} when it is a partition
+	 * @param id          identifier
+	 * @param schemaName  schema
+	 * @param name        name
+	 * @param ordinary    {@code true} for an ordinary table, not a partitioned,
+	 *                    foreign or other table
+	 * @param partition   {@code true} when it is a partition
 	 * @param inheritance {@code true} when it has an inheritance parent or children
 	 */
 	record TableState(long id, String schemaName, String name, boolean ordinary, boolean partition,
@@ -403,8 +403,8 @@ public interface PartitionApplySupport {
 	 * Result of {@link PartitionApplySupport#checkArchive}.
 	 *
 	 * @param schemaExists {@code true} when the archive schema exists
-	 * @param conflicts    names used in the archive schema that the move would
-	 *                     take along, such as {@code relation idx_a} or
+	 * @param conflicts    names used in the archive schema that the move would take
+	 *                     along, such as {@code relation idx_a} or
 	 *                     {@code type events_p202601}
 	 */
 	record ArchiveCheck(boolean schemaExists, List<String> conflicts) {

@@ -87,8 +87,8 @@ public class PartitionPlanner {
 
 	/**
 	 * Plans with a reader of the default partition: rows of a new partition in the
-	 * default partition are found when planned, and moved when the policy asks
-	 * for it. See {@code docs/development/partition-default-rows.md}.
+	 * default partition are found when planned, and moved when the policy asks for
+	 * it. See {@code docs/development/partition-default-rows.md}.
 	 *
 	 * @param defaultRows reads the default partition, or {@code null} to only warn
 	 *                    that it exists
@@ -106,8 +106,8 @@ public class PartitionPlanner {
 	 * expression, such as {@code date_trunc('month', created)}, is planned. See
 	 * {@code docs/development/partition-expression-keys.md}.
 	 *
-	 * @param keys resolves an expression key, or {@code null}: an expression key
-	 *             is then not supported
+	 * @param keys resolves an expression key, or {@code null}: an expression key is
+	 *             then not supported
 	 * @see #plan(PartitionPolicy, Table, List, Collection, PartitionDdlFactory,
 	 *      IdentifierLimit, Instant, DefaultPartitionRows.Reader)
 	 */
@@ -202,7 +202,8 @@ public class PartitionPlanner {
 			// the partition up to MAXVALUE takes the place of the default partition
 			for (int i = ranges.size() - 1; i >= 0; i--) {
 				ExistingPartition range = ranges.get(i);
-				if (range.bound().upper().get(0).kind() == PartitionBoundValue.Kind.MAXVALUE && defaultPartition == null) {
+				if (range.bound().upper().get(0).kind() == PartitionBoundValue.Kind.MAXVALUE
+						&& defaultPartition == null) {
 					defaultPartition = range;
 					hasDefault = true;
 					ranges.remove(i);
@@ -217,9 +218,8 @@ public class PartitionPlanner {
 		List<PartitionBoundValue> computed = key.databaseBounds() ? computeBounds(policy, key, current, cutoff, keys)
 				: null;
 		if (computed != null && !increasing(computed, policy.ahead() + 2)) {
-			issues.add(error(Code.KEY_BOUNDS_INVALID, null, current,
-					"The bounds computed by the database for " + key.describe() + " repeat or go backwards: "
-							+ computed));
+			issues.add(error(Code.KEY_BOUNDS_INVALID, null, current, "The bounds computed by the database for "
+					+ key.describe() + " repeat or go backwards: " + computed));
 			stopped = true;
 		}
 		if (stopped) {
@@ -371,7 +371,8 @@ public class PartitionPlanner {
 			if (pending.contains(PartitionMaintenance.qualified(partition.schemaName(), partition.name()))) {
 				continue;
 			}
-			// with upper bounds only (MySQL), the lowest partition always holds every older value
+			// with upper bounds only (MySQL), the lowest partition always holds every older
+			// value
 			if (partition.bound().lower().get(0).kind() == PartitionBoundValue.Kind.MINVALUE && !detachLowest) {
 				issues.add(new PartitionPlanIssue(Severity.WARNING, Code.EXPIRED_NOT_AUTOMATIC, partition.name(), null,
 						"The expired partition " + partition.name()
@@ -431,8 +432,10 @@ public class PartitionPlanner {
 		}
 		if (!supported && !result.isEmpty()) {
 			String message = switch (action) {
-			case DROP_PARTITION -> "The dialect cannot drop active partitions directly; the partitions are listed but cannot be applied.";
-			case MOVE -> "The dialect cannot move active partitions to another table; the partitions are listed but cannot be applied.";
+			case DROP_PARTITION ->
+				"The dialect cannot drop active partitions directly; the partitions are listed but cannot be applied.";
+			case MOVE ->
+				"The dialect cannot move active partitions to another table; the partitions are listed but cannot be applied.";
 			default -> mode == PartitionDdlFactory.DetachMode.CONCURRENTLY
 					? "The database cannot detach partitions concurrently (PostgreSQL 14 or later is needed); the partitions are listed but cannot be applied."
 					: "The dialect cannot detach partitions; the partitions are listed but cannot be applied.";
@@ -453,7 +456,9 @@ public class PartitionPlanner {
 	/** Precondition of a new partition while a default partition exists. */
 	private static final String NO_DEFAULT_ROWS = "The default partition has no rows in the range of the new partition.";
 
-	/** Precondition of a new partition split out of the partition up to MAXVALUE. */
+	/**
+	 * Precondition of a new partition split out of the partition up to MAXVALUE.
+	 */
 	private static final String NO_UNBOUNDED_ROWS = "The partition up to MAXVALUE has no rows, so the split copies none.";
 
 	/**
@@ -461,9 +466,9 @@ public class PartitionPlanner {
 	 * database with upper bounds only: a partition added above the highest bound
 	 * takes everything down to it, so the missing periods are created too.
 	 *
-	 * @return the number of periods to create before the current one, or -1 with
-	 *         an error when the highest bound is not at the start of a period or
-	 *         more periods are missing than the policy keeps
+	 * @return the number of periods to create before the current one, or -1 with an
+	 *         error when the highest bound is not at the start of a period or more
+	 *         periods are missing than the policy keeps
 	 */
 	private static int periodsBehind(PartitionPolicy policy, Class<?> keyClass, LocalDateTime current,
 			List<ExistingPartition> ranges, List<PartitionPlanIssue> issues) {
@@ -484,8 +489,8 @@ public class PartitionPlanner {
 		for (int behind = 0;; behind++) {
 			PartitionBoundValue value = value(start, keyClass, policy);
 			if (value == null) {
-				issues.add(error(Code.LOCAL_TIME_NOT_UNIQUE, null, start, "The period boundary " + start
-						+ " does not exist or exists twice in " + policy.timeZone()));
+				issues.add(error(Code.LOCAL_TIME_NOT_UNIQUE, null, start,
+						"The period boundary " + start + " does not exist or exists twice in " + policy.timeZone()));
 				return -1;
 			}
 			int order = value.compareTo(highest);
@@ -497,16 +502,18 @@ public class PartitionPlanner {
 					// the highest bound is above the current period
 					return 0;
 				}
-				issues.add(error(Code.BOUND_NOT_ALIGNED, owner.name(), null, "The highest bound of the partition "
-						+ owner.name() + " is not at the start of a " + policy.interval()
-						+ ", so a new partition cannot start there: " + owner.bound().expression()));
+				issues.add(error(Code.BOUND_NOT_ALIGNED, owner.name(), null,
+						"The highest bound of the partition " + owner.name() + " is not at the start of a "
+								+ policy.interval() + ", so a new partition cannot start there: "
+								+ owner.bound().expression()));
 				return -1;
 			}
 			if (behind >= limit) {
-				issues.add(error(Code.PERIODS_MISSING, owner.name(), current, "The highest partition "
-						+ owner.name() + " ends more than " + limit + " periods before the current one ("
-						+ owner.bound().expression() + "); a new partition would take all of them. "
-						+ "Add partitions up to the current period by hand"));
+				issues.add(error(Code.PERIODS_MISSING, owner.name(), current,
+						"The highest partition " + owner.name() + " ends more than " + limit
+								+ " periods before the current one (" + owner.bound().expression()
+								+ "); a new partition would take all of them. "
+								+ "Add partitions up to the current period by hand"));
 				return -1;
 			}
 			start = policy.interval().plus(start, -1);
@@ -543,8 +550,9 @@ public class PartitionPlanner {
 				result.add(create);
 			} else if (!move) {
 				issues.add(error(Code.DEFAULT_PARTITION_HAS_ROWS, create.name(), create.periodStart(),
-						"The default partition " + defaultPartition.name() + " has rows of the range of the new partition "
-								+ create.name() + "; set defaultPartition.moveRows in the policy to move them"));
+						"The default partition " + defaultPartition.name()
+								+ " has rows of the range of the new partition " + create.name()
+								+ "; set defaultPartition.moveRows in the policy to move them"));
 			} else if (rows > maxRows) {
 				issues.add(error(Code.DEFAULT_ROWS_OVER_LIMIT, create.name(), create.periodStart(),
 						"The default partition " + defaultPartition.name() + " has more than " + maxRows
@@ -575,8 +583,7 @@ public class PartitionPlanner {
 		}
 		if (!facts.publications().isEmpty()) {
 			issues.add(new PartitionPlanIssue(Severity.WARNING, Code.DEFAULT_PARTITION_PUBLISHED,
-					defaultPartition.name(), null,
-					"The table is published (" + String.join(", ", facts.publications())
+					defaultPartition.name(), null, "The table is published (" + String.join(", ", facts.publications())
 							+ "): logical replication sees the move of rows out of the default partition as a delete and an insert"));
 		}
 		Table defaultTable = new Table(defaultPartition.name());
@@ -604,8 +611,8 @@ public class PartitionPlanner {
 			preconditions.add(PartitionPrecondition.confirmed(
 					"No foreign key references the table, the table and the default partition have no row triggers or rules, "
 							+ "and the default partition is an ordinary table; checked again under the lock."));
-			preconditions.add(PartitionPrecondition.enforcedByDdl(
-					"The rows of the range in the default partition are moved, at most " + maxRows
+			preconditions.add(PartitionPrecondition
+					.enforcedByDdl("The rows of the range in the default partition are moved, at most " + maxRows
 							+ "; they are counted again under the lock and the attach checks that none is left."));
 			DefaultRowMove defaultRowMove = new DefaultRowMove(defaultPartition.schemaName(), defaultPartition.name(),
 					facts.id(), rows, maxRows, facts.columns(), sql);
@@ -639,21 +646,21 @@ public class PartitionPlanner {
 				result.add(new PlannedPartition(create.schemaName(), create.name(), create.bound(),
 						create.periodStart(), create.sql(), create.transactional(), preconditions));
 			} else if (!move) {
-				issues.add(error(Code.DEFAULT_PARTITION_HAS_ROWS, create.name(), create.periodStart(),
-						"The partition " + unbounded.name() + " up to MAXVALUE has rows, which the split for "
-								+ create.name() + " copies while it blocks writes; set defaultPartition.moveRows in the policy to split it"));
+				issues.add(error(Code.DEFAULT_PARTITION_HAS_ROWS, create.name(), create.periodStart(), "The partition "
+						+ unbounded.name() + " up to MAXVALUE has rows, which the split for " + create.name()
+						+ " copies while it blocks writes; set defaultPartition.moveRows in the policy to split it"));
 			} else if (rows > maxRows) {
 				issues.add(error(Code.DEFAULT_ROWS_OVER_LIMIT, create.name(), create.periodStart(),
 						"The partition " + unbounded.name() + " up to MAXVALUE has more than " + maxRows
-								+ " rows, all of which the split for " + create.name() + " copies (defaultPartition.maxRows)"));
+								+ " rows, all of which the split for " + create.name()
+								+ " copies (defaultPartition.maxRows)"));
 			} else {
-				preconditions.add(PartitionPrecondition.confirmed("The partition " + unbounded.name()
-						+ " up to MAXVALUE has " + rows + " rows, at most " + maxRows
-						+ "; the split copies all of them and blocks writes while it runs."));
+				preconditions.add(PartitionPrecondition.confirmed(
+						"The partition " + unbounded.name() + " up to MAXVALUE has " + rows + " rows, at most "
+								+ maxRows + "; the split copies all of them and blocks writes while it runs."));
 				result.add(new PlannedPartition(create.schemaName(), create.name(), create.bound(),
-						create.periodStart(), create.sql(), create.transactional(), preconditions,
-						new DefaultRowMove(unbounded.schemaName(), unbounded.name(), 0, rows, maxRows, List.of(),
-								null)));
+						create.periodStart(), create.sql(), create.transactional(), preconditions, new DefaultRowMove(
+								unbounded.schemaName(), unbounded.name(), 0, rows, maxRows, List.of(), null)));
 			}
 		}
 		return result;
@@ -684,17 +691,18 @@ public class PartitionPlanner {
 						create.periodStart(), create.sql(), create.transactional(), preconditions));
 			} else if (!move) {
 				issues.add(error(Code.DEFAULT_PARTITION_HAS_ROWS, create.name(), create.periodStart(),
-						"The default partition " + defaultPartition.name() + " has rows of the range of the new partition "
-								+ create.name() + "; set defaultPartition.moveRows in the policy to move them"));
+						"The default partition " + defaultPartition.name()
+								+ " has rows of the range of the new partition " + create.name()
+								+ "; set defaultPartition.moveRows in the policy to move them"));
 			} else if (rows > maxRows) {
 				issues.add(error(Code.DEFAULT_ROWS_OVER_LIMIT, create.name(), create.periodStart(),
 						"The default partition " + defaultPartition.name() + " has more than " + maxRows
 								+ " rows of the range of the new partition " + create.name()
 								+ " (defaultPartition.maxRows)"));
 			} else {
-				preconditions.add(PartitionPrecondition.confirmed("The default partition " + defaultPartition.name()
-						+ " has " + rows + " rows of the range of " + create.name() + ", at most " + maxRows
-						+ "; adding the partition moves them."));
+				preconditions.add(PartitionPrecondition.confirmed(
+						"The default partition " + defaultPartition.name() + " has " + rows + " rows of the range of "
+								+ create.name() + ", at most " + maxRows + "; adding the partition moves them."));
 				result.add(new PlannedPartition(create.schemaName(), create.name(), create.bound(),
 						create.periodStart(), create.sql(), create.transactional(), preconditions,
 						new DefaultRowMove(defaultPartition.schemaName(), defaultPartition.name(), 0, rows, maxRows,
@@ -705,9 +713,9 @@ public class PartitionPlanner {
 	}
 
 	/**
-	 * With upper bounds only, a partition takes everything down to the bound
-	 * before it, so a partition is created only when every period below it is held
-	 * or created too.
+	 * With upper bounds only, a partition takes everything down to the bound before
+	 * it, so a partition is created only when every period below it is held or
+	 * created too.
 	 */
 	private static List<PlannedPartition> contiguous(List<PlannedPeriod> periods, List<ExistingPartition> ranges,
 			List<PlannedPartition> creates, List<PartitionPlanIssue> issues) {
@@ -728,9 +736,9 @@ public class PartitionPlanner {
 			if (gap == null) {
 				result.add(create);
 			} else {
-				issues.add(error(Code.PERIODS_MISSING, create.name(), create.periodStart(), "The partition "
-						+ create.name() + " is not created because " + gap
-						+ " before it is not: it would take that period too"));
+				issues.add(error(Code.PERIODS_MISSING, create.name(), create.periodStart(),
+						"The partition " + create.name() + " is not created because " + gap
+								+ " before it is not: it would take that period too"));
 			}
 		}
 		return result;
@@ -895,8 +903,8 @@ public class PartitionPlanner {
 					"An auto-partitioned table requires retention; pre-creation does not apply"));
 		}
 		if (policy.aheadExplicit()) {
-			issues.add(error(Code.INVALID_POLICY_OPTION, null, null,
-					"ahead does not apply to an auto-partitioned table"));
+			issues.add(
+					error(Code.INVALID_POLICY_OPTION, null, null, "ahead does not apply to an auto-partitioned table"));
 		}
 		if (policy.nameTemplateExplicit()) {
 			issues.add(error(Code.INVALID_POLICY_OPTION, null, null,
@@ -926,19 +934,19 @@ public class PartitionPlanner {
 						"An HOUR policy needs a date-time key, not a date: " + key.describe()));
 				return false;
 			}
-			if (key.valueClass() == OffsetDateTime.class
-					&& policy.timeZone().getRules().nextTransition(now) != null) {
-				issues.add(error(Code.TIME_ZONE_NOT_FIXED, null, null, "The time zone " + policy.timeZone().getId()
-						+ " changes its offset after " + now + " (such as daylight saving time), which would fall"
-						+ " on an hour boundary of the key " + key.describe()
-						+ "; use UTC or a time zone without offset changes for an HOUR policy"));
+			if (key.valueClass() == OffsetDateTime.class && policy.timeZone().getRules().nextTransition(now) != null) {
+				issues.add(error(Code.TIME_ZONE_NOT_FIXED, null, null,
+						"The time zone " + policy.timeZone().getId() + " changes its offset after " + now
+								+ " (such as daylight saving time), which would fall"
+								+ " on an hour boundary of the key " + key.describe()
+								+ "; use UTC or a time zone without offset changes for an HOUR policy"));
 				return false;
 			}
 		}
 		long kept = autoPartitioned ? 1L + (policy.retention() == null ? 0 : policy.retention()) : policy.keptPeriods();
 		if (policy.maxPartitions() != null && kept > policy.maxPartitions()) {
-			issues.add(error(Code.MANY_PARTITIONS, null, null, "The policy keeps " + kept
-					+ " periods, more than maxPartitions " + policy.maxPartitions()));
+			issues.add(error(Code.MANY_PARTITIONS, null, null,
+					"The policy keeps " + kept + " periods, more than maxPartitions " + policy.maxPartitions()));
 			return false;
 		}
 		Integer warning = ddlFactory == null ? null : ddlFactory.manyPartitionsWarning();
@@ -991,9 +999,9 @@ public class PartitionPlanner {
 		}
 		ReferenceColumnCollection elements = partitioning.getPartitioningColumns();
 		if (elements.size() != 1) {
-			issues.add(error(Code.UNSUPPORTED_KEY, null, null,
-					"The partition key must be one column or one expression: " + elements.size()
-							+ " key elements in " + parent.getName()));
+			issues.add(
+					error(Code.UNSUPPORTED_KEY, null, null, "The partition key must be one column or one expression: "
+							+ elements.size() + " key elements in " + parent.getName()));
 			return null;
 		}
 		ReferenceColumn element = elements.get(0);
@@ -1028,9 +1036,10 @@ public class PartitionPlanner {
 		try {
 			key = keys.resolve(parent);
 		} catch (PartitionKey.UnsupportedKeyException e) {
-			issues.add(error(Code.UNSUPPORTED_KEY, null, null, "The partition key of " + parent.getName()
-					+ " is an expression that partition maintenance does not support (" + e.getMessage() + "): "
-					+ expression));
+			issues.add(error(Code.UNSUPPORTED_KEY, null, null,
+					"The partition key of " + parent.getName()
+							+ " is an expression that partition maintenance does not support (" + e.getMessage() + "): "
+							+ expression));
 			return null;
 		}
 		if (!key.accepts(policy.interval())) {
@@ -1051,8 +1060,8 @@ public class PartitionPlanner {
 	}
 
 	/**
-	 * Checks that every finite bound of an existing partition is at the start of
-	 * a unit of an expression key.
+	 * Checks that every finite bound of an existing partition is at the start of a
+	 * unit of an expression key.
 	 *
 	 * @return false with an error for each partition that is not
 	 */
@@ -1082,8 +1091,9 @@ public class PartitionPlanner {
 		for (int i = 0; i < values.size(); i++) {
 			if (!values.get(i).equals(starts.get(i)) && reported.add(owners.get(i).name())) {
 				issues.add(error(Code.BOUND_NOT_ALIGNED, owners.get(i).name(), null,
-						"A bound of the partition " + owners.get(i).name() + " is not at the start of a "
-								+ key.unit() + " of the key " + key.describe() + ", so it cannot be matched to the periods of the policy: "
+						"A bound of the partition " + owners.get(i).name() + " is not at the start of a " + key.unit()
+								+ " of the key " + key.describe()
+								+ ", so it cannot be matched to the periods of the policy: "
 								+ owners.get(i).bound().expression()));
 			}
 		}

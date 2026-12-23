@@ -24,8 +24,8 @@ import dev.sqlapp.data.db.sql.SqlOperation;
  *                   ({@link PartitionDdlFactory#upperBoundsOnly()}), where
  *                   {@code rows} counts every row of that partition
  */
-public record DefaultRowMove(String schemaName, String name, long id, long rows, long maxRows,
-		List<String> columns, Sql sql) {
+public record DefaultRowMove(String schemaName, String name, long id, long rows, long maxRows, List<String> columns,
+		Sql sql) {
 
 	public DefaultRowMove {
 		Objects.requireNonNull(name, "name");
@@ -48,8 +48,8 @@ public record DefaultRowMove(String schemaName, String name, long id, long rows,
 	 *                  partitioned table
 	 * @param addCheck  adds a CHECK constraint equal to the bound, so that the
 	 *                  attach does not scan the new table
-	 * @param move      deletes the rows of the range from the default partition
-	 *                  and inserts them into the new table, in one statement whose
+	 * @param move      deletes the rows of the range from the default partition and
+	 *                  inserts them into the new table, in one statement whose
 	 *                  update count is the number of rows moved
 	 * @param attach    attaches the new table as the partition
 	 * @param dropCheck drops the CHECK constraint of {@code addCheck}

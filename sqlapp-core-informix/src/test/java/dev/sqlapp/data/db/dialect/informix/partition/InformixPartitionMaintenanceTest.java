@@ -101,6 +101,9 @@ class InformixPartitionMaintenanceTest {
 		assertEquals(1, result.results().size());
 		PartitionPolicyResult pr = result.results().getFirst();
 		assertEquals(PartitionPolicyResult.Status.CHANGES, pr.status(), () -> "issues=" + pr.issues());
+		// Informix has no server-side named lock: the plan says so
+		assertTrue(pr.issues().stream().anyMatch(i -> i.code() == PartitionPlanIssue.Code.IN_JVM_RUN_LOCK
+				&& i.severity() == PartitionPlanIssue.Severity.WARNING), () -> pr.issues().toString());
 
 		List<PlannedPartition> creates = pr.plan().creates();
 		assertEquals(2, creates.size());

@@ -257,6 +257,9 @@ class SapHanaPartitionMaintenanceTest {
 				new PartitionPlanOptions(DIALECT, ENV, baseTime, null, null));
 		PartitionPolicyResult pr = result.results().getFirst();
 		assertEquals(PartitionPolicyResult.Status.CHANGES, pr.status());
+		// SAP HANA has no server-side named lock: the plan says so
+		assertTrue(pr.issues().stream().anyMatch(i -> i.code() == PartitionPlanIssue.Code.IN_JVM_RUN_LOCK
+				&& i.severity() == PartitionPlanIssue.Severity.WARNING), () -> pr.issues().toString());
 		assertEquals(2, pr.plan().creates().size());
 		assertEquals("ALTER TABLE APP.ORDERS ADD PARTITION '2026-12-01' <= VALUES < '2027-01-01'",
 				pr.plan().creates().get(0).sql().getFirst().getSqlText());
@@ -363,7 +366,8 @@ class SapHanaPartitionMaintenanceTest {
 		monthTable.toPartitioning();
 		monthTable.getPartitioning().setPartitioningType(PartitioningType.Range);
 		monthTable.getPartitioning().getPartitioningColumns().addExpression("MONTH(CREATED_AT)");
-		monthTable.getPartitioning().getPartitions().add(new Partition("1").setLowValue("202611").setHighValue("202612"));
+		monthTable.getPartitioning().getPartitions()
+				.add(new Partition("1").setLowValue("202611").setHighValue("202612"));
 		Instant monthBase = Instant.parse("2026-12-10T00:00:00Z");
 		PartitionPolicy monthPolicy = new PartitionPolicy("orders-month-expr", "APP", "ORDERS_M",
 				PartitionInterval.MONTH, TOKYO, 1, null, null, null, null, null);
@@ -394,8 +398,8 @@ class SapHanaPartitionMaintenanceTest {
 		yearTable.getPartitioning().setPartitioningType(PartitioningType.Range);
 		yearTable.getPartitioning().getPartitioningColumns().addExpression("YEAR(CREATED_AT)");
 		yearTable.getPartitioning().getPartitions().add(new Partition("1").setLowValue("2025").setHighValue("2026"));
-		PartitionPolicy yearPolicy = new PartitionPolicy("orders-year-expr", "APP", "ORDERS_Y",
-				PartitionInterval.YEAR, TOKYO, 1, null, null, null, null, null);
+		PartitionPolicy yearPolicy = new PartitionPolicy("orders-year-expr", "APP", "ORDERS_Y", PartitionInterval.YEAR,
+				TOKYO, 1, null, null, null, null, null);
 		PartitionPolicyResult yearRes = PartitionMaintenance.plan(catalogOf(yearTable), List.of(yearPolicy),
 				new PartitionPlanOptions(DIALECT, ENV, monthBase, null, resolver)).results().getFirst();
 		assertEquals(PartitionPolicyResult.Status.CHANGES, yearRes.status(), () -> yearRes.issues().toString());

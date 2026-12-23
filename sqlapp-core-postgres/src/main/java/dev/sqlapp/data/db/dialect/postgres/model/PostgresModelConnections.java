@@ -12,6 +12,18 @@ public final class PostgresModelConnections {
 	private PostgresModelConnections() {
 	}
 
+	/**
+	 * Requires the PostgreSQL JDBC driver (PgJDBC): the shared executor renders
+	 * utility statements, such as CREATE VIEW with parameters, through its
+	 * simple-query mode. A product with its own driver must be qualified first.
+	 */
+	public static void requirePgJdbc(Connection connection, String product) throws SQLException {
+		if (!connection.isWrapperFor(org.postgresql.core.BaseConnection.class))
+			throw new IllegalArgumentException(product
+					+ " Transform requires the PostgreSQL JDBC driver (org.postgresql);"
+					+ " connect with it, the driver " + connection.getMetaData().getDriverName() + " is not qualified");
+	}
+
 	/** Checks state without changing the caller's connection or transaction. */
 	public static void requireWriter(Connection connection, String product) throws SQLException {
 		if (connection.isReadOnly())

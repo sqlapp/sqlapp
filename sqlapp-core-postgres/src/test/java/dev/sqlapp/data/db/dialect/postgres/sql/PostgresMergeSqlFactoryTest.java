@@ -20,6 +20,7 @@
 package dev.sqlapp.data.db.dialect.postgres.sql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.text.ParseException;
 import java.util.List;
@@ -117,6 +118,74 @@ public class PostgresMergeSqlFactoryTest extends AbstractPostgresSqlFactoryTest 
 					, lock_version = EXCLUDED.lock_version + 1
 				""";
 		assertEquals(expected.trim(), operation.getSqlText().trim());
+	}
+
+	@Test
+	public void testMergeRowUpdatesOnlyUpdateableColumns() throws ParseException {
+		final Table table1 = getTable1("tableA");
+		sqlFactory.getTableOptions().setWithCoalesceAtUpdate(false);
+		sqlFactory.getTableOptions().setUpdateableColumn(c -> c.getName().equals("colb"));
+		final SqlOperation operation = CommonUtils.first(sqlFactory.createSql(table1));
+		final String expected = """
+				INSERT INTO "tableA" /*テーブル名_tableA*/
+				(
+					cola /*カラムA*/
+					, colb /*カラムB*/
+					, created_at
+					, updated_at
+					, lock_version
+				)
+				VALUES
+				(
+					/*cola*/0
+					, /*colb*/''
+					, CURRENT_TIMESTAMP
+					, CURRENT_TIMESTAMP
+					, 0
+				)
+				ON CONFLICT ON CONSTRAINT "PK_tableA"
+				DO UPDATE
+					SET colb /*カラムB*/ = /*colb*/''
+				""";
+		assertEquals(expected.trim(), operation.getSqlText().trim());
+	}
+
+	@Test
+	public void testMergeRowInsertsOnlyInsertableColumns() throws ParseException {
+		final Table table1 = getTable1("tableA");
+		sqlFactory.getTableOptions().setWithCoalesceAtUpdate(false);
+		sqlFactory.getTableOptions().setInsertableColumn(c -> !c.getName().equals("created_at"));
+		final SqlOperation operation = CommonUtils.first(sqlFactory.createSql(table1));
+		final String expected = """
+				INSERT INTO "tableA" /*テーブル名_tableA*/
+				(
+					cola /*カラムA*/
+					, colb /*カラムB*/
+					, updated_at
+					, lock_version
+				)
+				VALUES
+				(
+					/*cola*/0
+					, /*colb*/''
+					, CURRENT_TIMESTAMP
+					, 0
+				)
+				ON CONFLICT ON CONSTRAINT "PK_tableA"
+				DO UPDATE
+					SET colb /*カラムB*/ = /*colb*/''
+					, updated_at = CURRENT_TIMESTAMP
+					, lock_version = EXCLUDED.lock_version + 1
+				""";
+		assertEquals(expected.trim(), operation.getSqlText().trim());
+	}
+
+	@Test
+	public void testMergeRowWithoutUpdateableColumnsDoesNothing() throws ParseException {
+		final Table table1 = getTable1("tableA");
+		sqlFactory.getTableOptions().setUpdateableColumn(false);
+		final String sql = CommonUtils.first(sqlFactory.createSql(table1)).getSqlText().trim();
+		assertTrue(sql.endsWith("ON CONFLICT ON CONSTRAINT \"PK_tableA\"\nDO NOTHING"), sql);
 	}
 
 	private Table getTable1(final String tableName) throws ParseException {

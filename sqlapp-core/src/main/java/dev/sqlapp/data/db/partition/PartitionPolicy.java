@@ -12,33 +12,34 @@ import java.util.regex.Pattern;
  * column. The key column and its type come from the table; they are not set
  * here. The policy does not depend on a file format.
  *
- * @param id           stable identifier used in plans and reports
- * @param schemaName   schema of the partitioned table, or {@code null}
- * @param tableName    partitioned table
- * @param interval     length of one partition
- * @param timeZone     time zone that decides where days and months start and
- *                     which period is current. It is always given, so the
- *                     result does not depend on the machine that runs it.
- * @param ahead        number of periods to have after the current one;
- *                     {@code null} means 1
- * @param retention    how long partitions are kept, as a number of periods
- *                     counted back from the start of the current period: hours
- *                     for HOUR, days for DAY, months for MONTH, years for YEAR.
- *                     {@code null} means expired partitions are not looked for.
- *                     It does not allow any operation.
- * @param nameTemplate name of a new partition. {@code {table}} is the table
- *                     name and {@code {start:pattern}} the start of the period
- *                     formatted with a {@link DateTimeFormatter} pattern, for
- *                     example {@code {table}_p{start:yyyyMM}}. {@code null}
- *                     gives a default for the interval.
- * @param expiry       what to do with expired partitions, or {@code null} to
- *                     only report them. It needs a retention.
+ * @param id               stable identifier used in plans and reports
+ * @param schemaName       schema of the partitioned table, or {@code null}
+ * @param tableName        partitioned table
+ * @param interval         length of one partition
+ * @param timeZone         time zone that decides where days and months start
+ *                         and which period is current. It is always given, so
+ *                         the result does not depend on the machine that runs
+ *                         it.
+ * @param ahead            number of periods to have after the current one;
+ *                         {@code null} means 1
+ * @param retention        how long partitions are kept, as a number of periods
+ *                         counted back from the start of the current period:
+ *                         hours for HOUR, days for DAY, months for MONTH, years
+ *                         for YEAR. {@code null} means expired partitions are
+ *                         not looked for. It does not allow any operation.
+ * @param nameTemplate     name of a new partition. {@code {table}} is the table
+ *                         name and {@code {start:pattern}} the start of the
+ *                         period formatted with a {@link DateTimeFormatter}
+ *                         pattern, for example {@code {table}_p{start:yyyyMM}}.
+ *                         {@code null} gives a default for the interval.
+ * @param expiry           what to do with expired partitions, or {@code null}
+ *                         to only report them. It needs a retention.
  * @param defaultPartition what to do with rows of a new partition in the
- *                     default partition, or {@code null}: such rows are then a
- *                     planning error
- * @param maxPartitions most periods to keep, {@code ahead + 1} plus the
- *                     retention; more stops the table. {@code null} leaves the
- *                     check to the warning of the dialect
+ *                         default partition, or {@code null}: such rows are
+ *                         then a planning error
+ * @param maxPartitions    most periods to keep, {@code ahead + 1} plus the
+ *                         retention; more stops the table. {@code null} leaves
+ *                         the check to the warning of the dialect
  */
 public record PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval,
 		ZoneId timeZone, Integer ahead, Integer retention, String nameTemplate, PartitionExpiry expiry,
@@ -92,8 +93,8 @@ public record PartitionPolicy(String id, String schemaName, String tableName, Pa
 	 * Full policy constructor that records whether {@code ahead} and
 	 * {@code nameTemplate} were specified explicitly.
 	 */
-	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval,
-			ZoneId timeZone, Integer ahead, Integer retention, String nameTemplate, PartitionExpiry expiry,
+	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval, ZoneId timeZone,
+			Integer ahead, Integer retention, String nameTemplate, PartitionExpiry expiry,
 			DefaultRowMovePolicy defaultPartition, Integer maxPartitions, String fileGroup) {
 		this(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate, expiry, defaultPartition,
 				maxPartitions, fileGroup, ahead != null, nameTemplate != null);
@@ -102,8 +103,8 @@ public record PartitionPolicy(String id, String schemaName, String tableName, Pa
 	/**
 	 * A policy without an explicit filegroup override.
 	 */
-	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval,
-			ZoneId timeZone, Integer ahead, Integer retention, String nameTemplate, PartitionExpiry expiry,
+	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval, ZoneId timeZone,
+			Integer ahead, Integer retention, String nameTemplate, PartitionExpiry expiry,
 			DefaultRowMovePolicy defaultPartition, Integer maxPartitions) {
 		this(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate, expiry, defaultPartition,
 				maxPartitions, null);
@@ -112,8 +113,8 @@ public record PartitionPolicy(String id, String schemaName, String tableName, Pa
 	/**
 	 * A policy without a limit of its own on the number of partitions.
 	 */
-	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval,
-			ZoneId timeZone, Integer ahead, Integer retention, String nameTemplate, PartitionExpiry expiry,
+	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval, ZoneId timeZone,
+			Integer ahead, Integer retention, String nameTemplate, PartitionExpiry expiry,
 			DefaultRowMovePolicy defaultPartition) {
 		this(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate, expiry, defaultPartition,
 				null);
@@ -136,8 +137,8 @@ public record PartitionPolicy(String id, String schemaName, String tableName, Pa
 	/**
 	 * A policy that does not move rows out of the default partition.
 	 */
-	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval,
-			ZoneId timeZone, Integer ahead, Integer retention, String nameTemplate, PartitionExpiry expiry) {
+	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval, ZoneId timeZone,
+			Integer ahead, Integer retention, String nameTemplate, PartitionExpiry expiry) {
 		this(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate, expiry, null, null);
 	}
 
@@ -151,8 +152,8 @@ public record PartitionPolicy(String id, String schemaName, String tableName, Pa
 	/**
 	 * A policy that only reports expired partitions.
 	 */
-	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval,
-			ZoneId timeZone, Integer ahead, Integer retention, String nameTemplate) {
+	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval, ZoneId timeZone,
+			Integer ahead, Integer retention, String nameTemplate) {
 		this(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate, null, null, null);
 	}
 

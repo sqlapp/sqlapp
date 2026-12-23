@@ -31,8 +31,8 @@ import java.util.List;
  *                           when the policy finalizes them; they count toward
  *                           {@link PartitionExpiry#maxPerRun()}
  */
-public record PartitionPlan(PartitionPolicy policy, Instant now, LocalDateTime currentPeriodStart,
-		PartitionKey key, boolean stopped, List<PlannedPartition> creates, PartitionBoundValue retentionBoundary,
+public record PartitionPlan(PartitionPolicy policy, Instant now, LocalDateTime currentPeriodStart, PartitionKey key,
+		boolean stopped, List<PlannedPartition> creates, PartitionBoundValue retentionBoundary,
 		List<PlannedPartition> expired, List<PlannedPartition> expiries, int expiryDeferred,
 		List<PartitionPlanIssue> issues, List<PlannedPartition> finalizes) {
 
@@ -45,8 +45,7 @@ public record PartitionPlan(PartitionPolicy policy, Instant now, LocalDateTime c
 	}
 
 	/**
-	 * @return the key column, or the column of an expression key, or
-	 *         {@code null}
+	 * @return the key column, or the column of an expression key, or {@code null}
 	 */
 	public String keyColumn() {
 		return key == null ? null : key.columnName();

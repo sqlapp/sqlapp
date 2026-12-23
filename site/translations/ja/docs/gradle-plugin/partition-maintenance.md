@@ -378,6 +378,7 @@ MySQL 8.0 以降で、パーティションの計画と作成、期限切れの�
 - 実行ロックはセッションが持つ `GET_LOCK` です。
 - ユーザーには、表、そのデータベース、または全体に対してユーザーに与えた、表への `ALTER` 権限が必要です。ロールを通した権限は見えないので、その場合はその操作を適用しません。表は名前で識別するので、同じ名前で削除して作り直した表は見分けられず、各実行はその時点の表から計画します。
 - `expiry` は `mode: NORMAL` だけです。MySQL には切り離しがないので、パーティションの行を、同じデータベースにあるその名前の新しい表と交換し、空になったパーティションを削除します。これは両方の表の `LOCK TABLES` の下で行います（表への書き込みは交換と削除を待ちますが、どちらもメタデータだけを変えます）。切り離した表はインデックスを保ちます。最も低いパーティションも切り離し、次のパーティションがそれより古い値をすべて受け取るようになります。
+- キー列が `NULL` の行は最も低いパーティションに入りますが、期限切れではありません。キー列が `NULL` を許す場合、計画は警告し（`NULL_KEY_IN_LOWEST_PARTITION`）、適用は切り離しの前と `LOCK TABLES` の下でもう一度、最も低いパーティションを読みます。そのような行がある間は切り離さず、パーティション名を示すメッセージで期限切れの処理を失敗させます。キー列を `NOT NULL` にするか、それらの行にキーの値を入れてください。ほかのパーティションは読みません。
 - 切り離しの文は 1 つずつコミットします。途中で止まった切り離しは、パーティションがあるのにその名前の表を残します。これは保留中（`DETACH_PENDING`）として報告し、それが終わるまでほかは切り離しません。`finalizePending: true` と `FINALIZE` の許可があれば、次の実行が実行の記録から、まだ済んでいない段階だけを実行して完了させます。
 - `ARCHIVE` は切り離した表を `RENAME TABLE` で移し、`DROP` は `DROP TABLE` で削除します。ビューが使う表は移動も削除もせず、トリガーのある表は移動しません。
 - 期限切れには、パーティションと切り離した表を示す InnoDB の `TABLE_ID` を読むための `PROCESS` 権限と、データベースへの `LOCK TABLES` と `CREATE` が必要です。データベース名、表名、パーティション名は英字、数字、`_`、`$` だけにしてください。
@@ -468,7 +469,7 @@ policies:
   3. `ALTER TABLE schema.parent DROP PARTITION p UPDATE [GLOBAL] INDEXES`
   途中で中断した切り離しは、パーティションが残ったまま同じ名前の独立した表を残します（`DETACH_PENDING`）。`finalizePending: true` と `FINALIZE` の許可があれば、次の実行が現在の状態を確認し、実行記録から未完了の段階だけを実行して完了させます（パーティションと独立した表の両方に行がある場合は停止します）。
 - 切り離した表は `DATA_OBJECT_ID`（未設定時は `OBJECT_ID`）で追跡し、`DROP` 退役を行います。
-- 実行ロックは権限があれば `DBMS_LOCK` を使い、ない場合は JVM 内の協調ロックにフォールバックします。`lockTimeout` は `ALTER SESSION SET DDL_LOCK_TIMEOUT = <seconds>` に設定し（終了後に復元、`ORA-00054`、`ORA-04021`、`ORA-30006` は `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います（`ORA-01013` は `STATEMENT_TIMEOUT`）。
+- 実行ロックは、ユーザーが `DBMS_LOCK` を実行できるとき（接続ごとに 1 回 `ALL_OBJECTS` から読みます）にそれを使い、できない場合は JVM 内の協調ロックを使って計画で警告します（`IN_JVM_RUN_LOCK`）。このとき、同じ表に対する別プロセスの sqlapp 実行は DB では排他されません。`DBMS_LOCK` 自体のエラーはフォールバックせず、その操作を失敗させます。`lockTimeout` は `ALTER SESSION SET DDL_LOCK_TIMEOUT = <seconds>` に設定し（終了後に復元、`ORA-00054`、`ORA-04021`、`ORA-30006` は `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います（`ORA-01013` は `STATEMENT_TIMEOUT`）。
 - DB 識別子は `SYS_CONTEXT('USERENV', 'DB_UNIQUE_NAME')` と `CON_NAME`、親表の識別子は `ALL_OBJECTS.OBJECT_ID`、時計は `SYSTIMESTAMP` を使います。識別子は Oracle の 128 バイト UTF-8 上限で確認し、1,000 パーティションを超えるポリシーは警告します（`MANY_PARTITIONS`）。
 - 接続ユーザーは表のスキーマを所有しているか、`ALTER ANY TABLE`（作成）、`CREATE ANY TABLE` および `LOCK ANY TABLE` または対象表への `READ` 以外のオブジェクト権限（切り離し）、`DROP ANY TABLE`（削除）の権限が必要です。
 
@@ -494,7 +495,7 @@ policies:
 - `PARTITION OTHERS`（デフォルトパーティション）がある場合、SAP HANA は `ADD PARTITION` 時に該当する行を `OTHERS` から新しいパーティションへ自動的に移動します。計画では `DUMMY` に対する 1 回のクエリで各新範囲の行数を `LIMIT (maxRows + 1)` で数え、行がある場合は `defaultPartition.moveRows`、`maxRows`、`allowDefaultRowMove` が必要です（指定がない場合は `DEFAULT_PARTITION_HAS_ROWS`）。
 - SAP HANA の DDL は自動コミットするため、作成はデータベーストランザクションの外で実行します。SAP HANA のドライバーは `abort` に対応していませんが、コミットすべき変更が残らないため、切れた接続は代わりに閉じ、結果を読み直します。
 - SAP HANA 2.0 にはメタデータのみの `DETACH` / `EXCHANGE` / `SWITCH` パーティション操作がないため、`expiry`（`DETACH`、`ARCHIVE`、`DROP`）は非対応であり `UNSUPPORTED_OPERATION` として報告します。`retention` を設定した場合の期限切れパーティションの報告は行います。
-- SAP HANA にはサーバー側の名前付きアドバイザリロックがないため、DB 識別子と `TABLE_OID` をキーにした JVM 内の協調ロックを使います。`lockTimeout` は `SET TRANSACTION LOCK WAIT TIMEOUT <ms>` に設定し（エラーコード `131`、`133`、`146` は `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います（エラーコード `139`、`613` は `STATEMENT_TIMEOUT`）。
+- SAP HANA にはサーバー側の名前付きアドバイザリロックがないため、DB 識別子と `TABLE_OID` をキーにした JVM 内の協調ロックを使います（`IN_JVM_RUN_LOCK` の `WARNING` を出力します。別プロセスの sqlapp 実行は DB では排他されません）。`lockTimeout` は `SET TRANSACTION LOCK WAIT TIMEOUT <ms>` に設定し（エラーコード `131`、`133`、`146` は `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います（エラーコード `139`、`613` は `STATEMENT_TIMEOUT`）。
 - DB 識別子は `SYS.M_DATABASE` の `SYSTEM_ID` と `DATABASE_NAME`、親表の識別子は `TABLES.TABLE_OID`、時計は `CURRENT_UTCTIMESTAMP` を使います。識別子は SAP HANA の 127 文字上限で確認し、1,000 パーティションを超えるポリシーは警告します（`MANY_PARTITIONS`）。
 - 接続ユーザーは表のスキーマを所有しているか（`SCHEMAS.SCHEMA_OWNER`）、表またはスキーマに対する `ALTER` 権限が必要です（`EFFECTIVE_PRIVILEGES`）。
 
@@ -526,7 +527,7 @@ policies:
 - 新しいパーティションは `ALTER TABLE ... ADD PARTITION ... STARTING FROM (...) INCLUSIVE ENDING AT (...) EXCLUSIVE` で追加し、期限切れパーティションは `ALTER TABLE ... DETACH PARTITION ... INTO ...` で切り離します。いずれも Db2 のトランザクション内で実行します。
 - `expiry` は `mode: NORMAL` のみ（`CONCURRENTLY` と `FINALIZE` は提供しません。Db2 は非同期パーティション切り離しの後処理をバックグラウンドで完了します）と `DROP` 退役（`DROP TABLE`）に対応します。Db2 LUW にはメタデータのみでスキーマをまたぐ表のリネームがないため、`ARCHIVE` には対応しません。
 - 切り離した独立表は `SYSCAT.TABLES` の `(TBSPACEID, TABLEID)` で追跡し、`DROP` 退役を行います。
-- 実行ロックは実行可能であれば `DBMS_LOCK` を使い、利用できない場合は JVM 内の協調ロックにフォールバックします。`lockTimeout` は `SET CURRENT LOCK TIMEOUT <seconds>` に設定し（終了後に復元、SQLCODE `-911` / `-913` 理由コード `68` は `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います（SQLCODE `-952` / SQLSTATE `57014` は `STATEMENT_TIMEOUT`）。
+- 実行ロックは、`DBMS_LOCK` モジュールが `SYSCAT.MODULES` にあるとき（接続ごとに 1 回読みます）にそれを使い、ない場合は JVM 内の協調ロックを使って計画で警告します（`IN_JVM_RUN_LOCK`）。`EXECUTE` 権限がないなど `DBMS_LOCK` 自体のエラーはフォールバックせず、その操作を失敗させます。`lockTimeout` は `SET CURRENT LOCK TIMEOUT <seconds>` に設定し（終了後に復元、SQLCODE `-911` / `-913` 理由コード `68` は `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います（SQLCODE `-952` / SQLSTATE `57014` は `STATEMENT_TIMEOUT`）。
 - DB 識別子は `CURRENT SERVER`（取得できる場合はホスト名とインスタンス名を含む）、時計は `CURRENT TIMESTAMP - CURRENT TIMEZONE`（UTC）を使い、識別子は Db2 の 128 バイト UTF-8 上限で確認します。1,000 パーティションを超えるポリシーは警告します（`MANY_PARTITIONS`）。
 - 接続ユーザーは `SYSADM` / `DBADM` を持つか、表の所有者であるか、`ALTER` / `CONTROL`（作成）、対象スキーマの `CREATEIN` / `CREATETAB`（切り離し）、`CONTROL` / `DROPIN`（削除）の権限が必要です。
 
@@ -559,7 +560,7 @@ policies:
 - 作成、切り離し、削除は Informix のトランザクション内で実行します。接続先のデータベースはトランザクションログ有効（`sysmaster:sysdatabases` の `is_logging = 1`）である必要があります。
 - `expiry` は `mode: NORMAL` のみ（`CONCURRENTLY` と `FINALIZE` は提供しません）と `DROP` 退役（`LOCK TABLE ... IN EXCLUSIVE MODE` + `DROP TABLE`）に対応します。Informix にはメタデータのみで所有者をまたぐ表のリネームがないため、`ARCHIVE` には対応しません。
 - 切り離した独立表は `systables.tabid` で追跡し、`DROP` 退役を行います。
-- Informix にはサーバー側の名前付きアドバイザリロックがないため、DB 識別子と `tabid` をキーにした JVM 内の協調ロックを使います。`lockTimeout` は `SET LOCK MODE TO WAIT <seconds>` に設定し（終了後に `NOT WAIT` へ復元、`-107`、`-143`、`-154`、`-244` などのロックエラーは `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います（`-213` は `STATEMENT_TIMEOUT`）。
+- Informix にはサーバー側の名前付きアドバイザリロックがないため、DB 識別子と `tabid` をキーにした JVM 内の協調ロックを使います（`IN_JVM_RUN_LOCK` の `WARNING` を出力します。別プロセスの sqlapp 実行は DB では排他されません）。`lockTimeout` は `SET LOCK MODE TO WAIT <seconds>` に設定し（終了後に `NOT WAIT` へ復元、`-107`、`-143`、`-154`、`-244` などのロックエラーは `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います（`-213` は `STATEMENT_TIMEOUT`）。
 - DB 識別子は `DBINFO('dbhostname')`、`DBSERVERNAME`、`DBINFO('dbname')`、時計は `DBINFO('utc_current')`（UTC エポック秒）を使い、識別子は Informix の 128 バイト UTF-8 上限で確認します。1,000 パーティションを超えるポリシーは警告します（`MANY_PARTITIONS`）。
 - 接続ユーザーは `informix` または DBA（`sysusers.usertype = 'D'`）、表の所有者、あるいは `systabauth` の `ALTER` 権限（切り離しには `RESOURCE` / `DBA`、`DROP` には表の所有者または DBA）が必要です。
 
