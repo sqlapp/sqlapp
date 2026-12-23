@@ -67,7 +67,7 @@ public class SpannerObjectPrivilegeReader extends ObjectPrivilegeReader {
 		if (schema == null || table == null || table.isBlank() || grantee == null || grantee.isBlank()
 				|| privilege == null || !supported.contains(privilege))
 			throw new IllegalArgumentException("Invalid Spanner privilege metadata for " + kind);
-		final var grant = new ObjectPrivilege().setSchemaName(schema).setObjectName(table).setHierachy(false)
+		final var grant = new ObjectPrivilege().setSchemaName(schema).setObjectName(table).setHierarchy(false)
 				.setPrivilege(privilege).setGrantee(new Role(grantee));
 		grant.getSpecifics().put(dev.sqlapp.data.db.dialect.spanner.sql.SpannerGrantObjectPrivilegeFactory.OBJECT_TYPE,
 				kind);

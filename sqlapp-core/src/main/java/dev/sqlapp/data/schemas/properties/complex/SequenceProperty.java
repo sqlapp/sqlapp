@@ -83,8 +83,15 @@ public interface SequenceProperty<T extends DbCommonObject<?>>
 	@SuppressWarnings("unchecked")
 	@Override
 	default T setSequenceSchemaName(String name) {
-		if (this.getSequence() == null || !CommonUtils.eq(this.getSequenceSchemaName(), name)) {
-			Sequence obj = new Sequence();
+		final Sequence current = this.getSequence();
+		if (current == null) {
+			final Sequence obj = new Sequence();
+			obj.setSchemaName(name);
+			this.setSequence(obj);
+		} else if (!CommonUtils.eq(current.getSchemaName(), name)) {
+			// Copy, so that a Sequence shared with the Schema is not changed, and keep
+			// the name and identity options already set whatever the attribute order.
+			final Sequence obj = current.clone();
 			obj.setSchemaName(name);
 			this.setSequence(obj);
 		}

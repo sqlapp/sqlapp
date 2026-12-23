@@ -20,7 +20,7 @@ public final class Db2HostPrivilegeFactories {
 
 		@Override
 		public List<SqlOperation> createSql(ObjectPrivilege privilege) {
-			if (privilege.isHierachy())
+			if (privilege.isHierarchy())
 				throw new IllegalArgumentException("Host object privileges do not support hierarchy");
 			checkState(privilege.getState(), grant());
 			var result = new java.util.ArrayList<SqlOperation>();
@@ -101,7 +101,7 @@ public final class Db2HostPrivilegeFactories {
 		public List<SqlOperation> createSql(RoutinePrivilege privilege) {
 			checkState(privilege.getState(), grant());
 			var fields = privilege.getSpecifics();
-			if (privilege.isHierachy() || !"OBJECT".equals(fields.get("DB2_HOST_ROUTINE_SCOPE"))
+			if (privilege.isHierarchy() || !"OBJECT".equals(fields.get("DB2_HOST_ROUTINE_SCOPE"))
 					|| fields.containsKey("DB2_HOST_ROUTINE_UNRESOLVED"))
 				throw new IllegalArgumentException(
 						"Host routine schema scopes/unresolved routines require explicit resolution");

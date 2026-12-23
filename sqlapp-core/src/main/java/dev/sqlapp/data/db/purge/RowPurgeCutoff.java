@@ -36,7 +36,8 @@ public record RowPurgeCutoff(DataType dataType, Object value) {
 		DataType type = Objects.requireNonNull(column.getDataType(), "column dataType");
 		valueType(type);
 		if (type == DataType.DATE && policy.boundaryAlignment() != BoundaryAlignment.DAY_START) {
-			throw new IllegalArgumentException("UNSUPPORTED_ALIGNMENT: DATE requires DAY_START");
+			throw new RowPurgeValidationException(RowPurgePlanIssue.Code.UNSUPPORTED_ALIGNMENT,
+					"DATE requires DAY_START");
 		}
 		LocalDateTime reference = LocalDateTime.ofInstant(baseTime, policy.timeZone());
 		reference = switch (policy.boundaryAlignment()) {
@@ -85,14 +86,14 @@ public record RowPurgeCutoff(DataType dataType, Object value) {
 		case DATE -> LocalDate.class;
 		case DATETIME, SMALLDATETIME, TIMESTAMP -> LocalDateTime.class;
 		case TIMESTAMP_WITH_TIMEZONE -> OffsetDateTime.class;
-		default -> throw new IllegalArgumentException("UNSUPPORTED_COLUMN_TYPE: " + type);
+		default -> throw new RowPurgeValidationException(RowPurgePlanIssue.Code.UNSUPPORTED_COLUMN_TYPE, type.name());
 		};
 	}
 
 	private static ZoneOffset uniqueOffset(LocalDateTime value, ZoneId zone) {
 		List<ZoneOffset> offsets = zone.getRules().getValidOffsets(value);
 		if (offsets.size() != 1) {
-			throw new IllegalArgumentException("LOCAL_TIME_NOT_UNIQUE: " + value + " in " + zone);
+			throw new RowPurgeValidationException(RowPurgePlanIssue.Code.LOCAL_TIME_NOT_UNIQUE, value + " in " + zone);
 		}
 		return offsets.get(0);
 	}

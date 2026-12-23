@@ -1411,3 +1411,63 @@ PostgreSQL local transaction IDs to infer a distributed commit. See the
 [YSQL guide](../../sqlapp-core-yugabyte/README.md#sqlapp-transform) and
 [CockroachDB guide](../../sqlapp-core-cockroach/README.md#sqlapp-transform) for
 server requirements, tested versions and privilege limits.
+
+## Db2 models {#db2-models}
+
+Db2 for Linux, UNIX and Windows 11.5+ supports VIEW, TABLE and INCREMENTAL models
+through `sqlapp-core-db2` and the same commands and Gradle tasks. Db2 for z/OS and
+Db2 for i are not supported. Db2 DDL is transactional: the complete run, including
+created outputs, ownership comments, lineage and data tests, commits or rolls back
+together.
+
+- Rows are staged in declared global temporary tables, so the database needs a
+  user temporary table space that the user may use, for example
+  `CREATE USER TEMPORARY TABLESPACE ... MANAGED BY AUTOMATIC STORAGE`.
+- Outputs are marked with a table comment such as
+  `sqlapp-db2-transform:1 id=<hash>`, plus the lineage fingerprint for incremental
+  models. The hash identifies the schema and relation name, because Db2 comments
+  hold at most 254 bytes. Unmarked, renamed or moved relations are refused.
+- `AUTO` replacement uses DELETE and INSERT. Explicit TRUNCATE is rejected:
+  Db2 allows TRUNCATE only as the first statement of a unit of work.
+  INCREMENTAL uses MERGE by the declared primary key.
+- The run creates a `SQLAPP_TRANSFORM_LOCK` table in each output schema the first
+  time and locks one row per output in one sorted order, so sqlapp runs that write
+  the same outputs exclude each other. Other programs are not stopped.
+  `SQLAPP_TRANSFORM_LOCK` is reserved as a model name.
+- `lockTimeout` sets `CURRENT LOCK TIMEOUT` in whole seconds (default 3) and is
+  restored after a confirmed commit or rollback. A Db2 lock timeout rolls back
+  the whole unit of work, and the run fails.
+- Changed columns or primary keys, a view whose existing columns change and a
+  change between view and table are refused; `rebuildStructure` and tree steps are
+  not supported. Tables with incoming foreign keys, triggers, row or column access
+  control, security policies, temporal versioning, identity, generated or hidden
+  columns, data partitions or a non-normal status are refused.
+- Supported declared types are BOOLEAN, SMALLINT, INT, BIGINT, REAL, DOUBLE,
+  DECIMAL, NUMERIC, CHAR, VARCHAR, BINARY, VARBINARY, DATE, TIME and TIMESTAMP.
+  VIEW models need parameter-free SQL. Names are always quoted, so declare and
+  alias columns with the case you want; unquoted SELECT aliases are upper case
+  in Db2 and are matched to declared names without regard to case.
+- Db2 offers no lookup of a past transaction outcome, so evidence has no
+  `transactionId`; a lost commit acknowledgement must be reconciled manually.
+
+## EDB Postgres Advanced Server models {#edb-postgres-advanced-server-models}
+
+EDB Postgres Advanced Server (EPAS) 14–18 supports VIEW, TABLE and INCREMENTAL
+models through `sqlapp-core-edb-oracle`, using the PostgreSQL behavior described in
+[PostgreSQL models](#postgresql-models): one transaction, advisory output locks,
+`lock_timeout`, TRUNCATE (default) or DELETE replacement and transaction status
+lookup. The differences are:
+
+- The ownership marker prefix is `sqlapp-edb-oracle-transform:1`, so outputs of
+  the PostgreSQL executor and of EPAS are never taken over by the other.
+- Connect with the PostgreSQL JDBC driver (`org.postgresql`); EDB's own JDBC
+  driver is not qualified and is rejected.
+- `edb_stmt_level_tx = on` is rejected; statement-level rollback is not verified
+  with the shared transaction path.
+- With `edb_redwood_date = on`, EPAS creates a DATE column as TIMESTAMP(0), so
+  declared DATE columns are rejected. Declare TIMESTAMP(0) instead, or turn the
+  setting off for the Transform session.
+- `rebuildStructure` and tree steps are not supported yet.
+
+The container tests use upstream PostgreSQL with an EPAS JDBC identity; they do
+not exercise EPAS itself or its Oracle compatibility settings.

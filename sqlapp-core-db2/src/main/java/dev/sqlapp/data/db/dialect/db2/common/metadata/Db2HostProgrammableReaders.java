@@ -318,13 +318,13 @@ final class Db2HostProgrammableReaders {
 							privilege.setSpecificName(required(id(rs, "SPECIFIC_NAME"), "routine specific name"));
 							privilege.setGrantorName(object.getGrantorName()).setGranteeName(object.getGranteeName());
 							privilege.setPrivilege(object.getPrivilege()).setGrantable(object.isGrantable());
-							privilege.setHierachy("*".equals(privilege.getSpecificName()));
+							privilege.setHierarchy("*".equals(privilege.getSpecificName()));
 							privilege.getSpecifics().putAll(object.getSpecifics());
 							String kind = id(rs, "ROUTINE_KIND");
 							privilege.getSpecifics().put("DB2_HOST_ROUTINE_KIND", kind == null ? "?" : kind);
 							privilege.getSpecifics().put("DB2_HOST_ROUTINE_SCOPE",
-									privilege.isHierachy() ? "SCHEMA" : "OBJECT");
-							if (privilege.isHierachy())
+									privilege.isHierarchy() ? "SCHEMA" : "OBJECT");
+							if (privilege.isHierarchy())
 								privilege.setObjectName(("P".equals(kind) ? "PROCEDURE" : "FUNCTION") + " *");
 							if (!flag(rs, "RESOLVED_FLAG"))
 								privilege.getSpecifics().put("DB2_HOST_ROUTINE_UNRESOLVED", "Y");
@@ -376,7 +376,7 @@ final class Db2HostProgrammableReaders {
 
 	private static ObjectPrivilege objectGrant(ExResultSet rs) throws SQLException {
 		var privilege = new ObjectPrivilege();
-		privilege.setHierachy(false);
+		privilege.setHierarchy(false);
 		privilege.setSchemaName(id(rs, "SCHEMA_NAME")).setObjectName(id(rs, "OBJECT_NAME"));
 		String objectKind = id(rs, "OBJECT_KIND");
 		if (objectKind != null) {

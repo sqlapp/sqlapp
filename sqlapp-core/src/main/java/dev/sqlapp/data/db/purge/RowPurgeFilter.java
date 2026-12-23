@@ -12,7 +12,15 @@ import java.util.Objects;
 public record RowPurgeFilter(String column, Operator operator, List<Object> values) {
 
 	public enum Operator {
-		EQUALS, NOT_EQUALS, IN, IS_NULL, IS_NOT_NULL
+		EQUALS, NOT_EQUALS, IN, IS_NULL, IS_NOT_NULL;
+
+		boolean acceptsValueCount(int count) {
+			return switch (this) {
+			case EQUALS, NOT_EQUALS -> count == 1;
+			case IN -> count >= 1 && count <= 100;
+			case IS_NULL, IS_NOT_NULL -> count == 0;
+			};
+		}
 	}
 
 	public RowPurgeFilter {
@@ -22,12 +30,7 @@ public record RowPurgeFilter(String column, Operator operator, List<Object> valu
 		Objects.requireNonNull(operator, "filter operator");
 		Objects.requireNonNull(values, "filter values");
 		int count = values.size();
-		boolean validCount = switch (operator) {
-		case EQUALS, NOT_EQUALS -> count == 1;
-		case IN -> count >= 1 && count <= 100;
-		case IS_NULL, IS_NOT_NULL -> count == 0;
-		};
-		if (!validCount) {
+		if (!operator.acceptsValueCount(count)) {
 			throw new IllegalArgumentException("filter: invalid number of values for " + operator + ": " + count);
 		}
 		for (Object value : values) {
@@ -38,7 +41,7 @@ public record RowPurgeFilter(String column, Operator operator, List<Object> valu
 		values = List.copyOf(values);
 	}
 
-	private static boolean isScalar(Object value) {
+	static boolean isScalar(Object value) {
 		return value instanceof String || value instanceof Boolean || value instanceof BigInteger
 				|| value instanceof BigDecimal || value instanceof Byte || value instanceof Short
 				|| value instanceof Integer || value instanceof Long

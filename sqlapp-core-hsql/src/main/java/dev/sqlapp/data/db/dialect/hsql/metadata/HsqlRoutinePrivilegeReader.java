@@ -50,7 +50,7 @@ public class HsqlRoutinePrivilegeReader extends RoutinePrivilegeReader {
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
 				RoutinePrivilege obj = createPrivilege(connection, rs);
 				if (productVersionInfo.getMajorVersion() >= 2) {
-					obj.setHierachy(false);
+					obj.setHierarchy(false);
 					obj.getSpecifics().put("hsql.routineGrantScope.v1",
 							"YES".equals(getString(rs, "FAMILY_COMPLETE")) ? "FAMILY" : "SPECIFIC");
 				}

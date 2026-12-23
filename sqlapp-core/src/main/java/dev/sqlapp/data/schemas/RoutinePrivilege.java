@@ -23,7 +23,7 @@ import java.util.function.Supplier;
 
 import javax.xml.stream.XMLStreamException;
 
-import dev.sqlapp.data.schemas.properties.HierachyProperty;
+import dev.sqlapp.data.schemas.properties.HierarchyProperty;
 import dev.sqlapp.util.StaxWriter;
 import dev.sqlapp.util.ToStringBuilder;
 
@@ -34,7 +34,7 @@ import dev.sqlapp.util.ToStringBuilder;
  * 
  */
 public final class RoutinePrivilege extends AbstractObjectPrivilege<RoutinePrivilege>
-		implements HasParent<RoutinePrivilegeCollection>, HierachyProperty<RoutinePrivilege> {
+		implements HasParent<RoutinePrivilegeCollection>, HierarchyProperty<RoutinePrivilege> {
 	/**
 	 * serialVersionUID
 	 */
@@ -42,7 +42,7 @@ public final class RoutinePrivilege extends AbstractObjectPrivilege<RoutinePrivi
 	/**
 	 * 今後作成されるサブオブジェクトも含めてすべて権限を与える
 	 */
-	private boolean hierachy = (Boolean) SchemaProperties.HIERACHY.getDefaultValue();
+	private boolean hierarchy = (Boolean) SchemaProperties.HIERARCHY.getDefaultValue();
 
 	@Override
 	protected Supplier<RoutinePrivilege> newInstance() {
@@ -63,18 +63,18 @@ public final class RoutinePrivilege extends AbstractObjectPrivilege<RoutinePrivi
 			return false;
 		}
 		RoutinePrivilege val = (RoutinePrivilege) obj;
-		if (!equals(SchemaProperties.HIERACHY, val, equalsHandler)) {
+		if (!equals(SchemaProperties.HIERARCHY, val, equalsHandler)) {
 			return false;
 		}
 		return equalsHandler.equalsResult(this, obj);
 	}
 
-	public boolean isHierachy() {
-		return hierachy;
+	public boolean isHierarchy() {
+		return hierarchy;
 	}
 
-	public RoutinePrivilege setHierachy(boolean hierachy) {
-		this.hierachy = hierachy;
+	public RoutinePrivilege setHierarchy(boolean hierarchy) {
+		this.hierarchy = hierarchy;
 		return this;
 	}
 
@@ -84,7 +84,7 @@ public final class RoutinePrivilege extends AbstractObjectPrivilege<RoutinePrivi
 		// The specific name remains meaningful even when equal to the routine name.
 		if (getSpecificName() != null && getSpecificName().equals(getObjectName()))
 			stax.writeAttribute(SchemaProperties.SPECIFIC_NAME.getLabel(), getSpecificName());
-		stax.writeAttribute(SchemaProperties.HIERACHY.getLabel(), this.isHierachy());
+		stax.writeAttribute(SchemaProperties.HIERARCHY.getLabel(), this.isHierarchy());
 	}
 
 	@Override
@@ -99,7 +99,7 @@ public final class RoutinePrivilege extends AbstractObjectPrivilege<RoutinePrivi
 	@Override
 	protected void toString(ToStringBuilder builder) {
 		super.toString(builder);
-		builder.add(SchemaProperties.HIERACHY, this.isHierachy());
+		builder.add(SchemaProperties.HIERARCHY, this.isHierarchy());
 	}
 
 	@Override

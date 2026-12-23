@@ -223,6 +223,9 @@ Catalog loaded = SchemaUtils.readXml(file);
 リーダーはXMLのルートオブジェクト型を検出します。ファイルの契約が分かっていれば期待する型に代入し、
 複数のルートを受け付けるツールでは`DbCommonObject<?>`として読み込み、型を確認してください。
 
+ルート要素には形式バージョン`formatVersion="1"`が付きます。リーダーはそれ以外のバージョンを別の意味で読まずにエラーにし、
+以前のリリースが書いたファイルのように属性がないものは現在のバージョンとして読みます。定数は`SchemaXmlFormat`にあります。
+
 XMLは多くのGradleタスクが使う交換形式です。新たにDBへ接続せずドキュメントやSQL生成を再現する必要がある場合は、
 確認済みのXMLスナップショットを保持してください。[Schema XML・SQL・HTMLタスク](../gradle-plugin/schema-sql-and-html.md)も参照してください。
 

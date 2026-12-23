@@ -66,7 +66,7 @@ public class HsqlGrantPrivilegeFactory extends SimpleSqlFactory<DbCommonObject<?
 				throw new IllegalArgumentException("Column privilege requires a column name");
 			allowed = Set.of("SELECT", "INSERT", "UPDATE", "REFERENCES");
 		} else if (object instanceof RoutinePrivilege privilege) {
-			if (privilege.isHierachy())
+			if (privilege.isHierarchy())
 				throw new IllegalArgumentException("HSQLDB does not support hierarchy grants");
 			if (!"FAMILY".equals(privilege.getSpecifics().get("hsql.routineGrantScope.v1"))) {
 				throw new IllegalArgumentException(
@@ -75,7 +75,7 @@ public class HsqlGrantPrivilegeFactory extends SimpleSqlFactory<DbCommonObject<?
 			kind = "ROUTINE";
 			allowed = Set.of("EXECUTE");
 		} else if (object instanceof ObjectPrivilege privilege) {
-			if (privilege.isHierachy())
+			if (privilege.isHierarchy())
 				throw new IllegalArgumentException("HSQLDB does not support hierarchy grants");
 			String type = privilege.getSpecifics().get("OBJECT_TYPE");
 			if (type != null)

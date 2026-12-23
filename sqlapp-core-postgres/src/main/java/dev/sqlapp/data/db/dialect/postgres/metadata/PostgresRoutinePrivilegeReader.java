@@ -72,7 +72,7 @@ public class PostgresRoutinePrivilegeReader extends RoutinePrivilegeReader {
 		obj.setGrantorName(getString(rs, GRANTOR));
 		obj.setGranteeName(getString(rs, GRANTEE));
 		obj.setGrantable("YES".equals(getString(rs, "IS_GRANTABLE")));
-		obj.setHierachy("YES".equals(getString(rs, "WITH_HIERARCHY")));
+		obj.setHierarchy("YES".equals(getString(rs, "WITH_HIERARCHY")));
 		int argNo = rs.getInt("pronargs");
 		SeparatedStringBuilder builder = new SeparatedStringBuilder(",");
 		obj.getSpecifics().put("ROUTINE_KIND", rs.getString("routine_kind"));

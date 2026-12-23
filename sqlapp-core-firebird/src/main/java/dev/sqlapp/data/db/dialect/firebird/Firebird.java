@@ -330,7 +330,8 @@ public class Firebird extends Dialect {
 	}
 
 	/**
-	 * {@code CHAR(n)} and {@code VARCHAR(n)} count characters of the column character set.
+	 * {@code CHAR(n)} and {@code VARCHAR(n)} count characters of the column
+	 * character set.
 	 */
 	@Override
 	public dev.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(

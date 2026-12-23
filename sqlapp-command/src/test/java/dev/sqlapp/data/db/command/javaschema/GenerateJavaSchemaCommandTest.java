@@ -354,12 +354,14 @@ class GenerateJavaSchemaCommandTest {
 		wrongType.setBaselineReportFile(write("other.json", "{\"artifactType\": \"other\"}").toFile());
 		assertTrue(assertThrows(CommandException.class, wrongType::run).getMessage().contains("is not a"));
 		final GenerateJavaSchemaCommand newer = accounts("x", ChangedAccount.class, "v2");
-		newer.setBaselineReportFile(write("newer.json", "{\"artifactType\": \"" + GenerateJavaSchemaCommand.ARTIFACT_TYPE
-				+ "\", \"formatVersion\": 2}").toFile());
+		newer.setBaselineReportFile(write("newer.json",
+				"{\"artifactType\": \"" + GenerateJavaSchemaCommand.ARTIFACT_TYPE + "\", \"formatVersion\": 2}")
+				.toFile());
 		assertTrue(assertThrows(CommandException.class, newer::run).getMessage().contains("formatVersion"));
 		final GenerateJavaSchemaCommand noBaseline = accounts("x", ChangedAccount.class, null);
 		noBaseline.setBaselineReportFile(file("v2/" + GenerateJavaSchemaCommand.REPORT_FILE));
-		assertTrue(assertThrows(CommandException.class, noBaseline::run).getMessage().contains("needs the baselineFile"));
+		assertTrue(
+				assertThrows(CommandException.class, noBaseline::run).getMessage().contains("needs the baselineFile"));
 		assertFalse(file("x").exists());
 	}
 }

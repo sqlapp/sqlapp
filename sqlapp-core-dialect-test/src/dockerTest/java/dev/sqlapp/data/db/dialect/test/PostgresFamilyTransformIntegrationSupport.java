@@ -318,11 +318,11 @@ public abstract class PostgresFamilyTransformIntegrationSupport {
 		var executor = begin(view);
 		var incompatible = assertThrows(IllegalArgumentException.class,
 				() -> executor.materialize(connection, view, "SELECT 'x'::text AS id"));
-		assertTrue(incompatible.getMessage().contains("not supported yet"));
+		assertTrue(incompatible.getMessage().contains("changes the names, types or order"), incompatible.getMessage());
 		assertEquals(1, scalar("SELECT id FROM " + relation()));
 		var table = table();
 		assertTrue(assertThrows(IllegalArgumentException.class, () -> begin(table)).getMessage()
-				.contains("changing the kind"));
+				.contains("builds a table"));
 		sql("DROP VIEW " + relation());
 
 		begin(table).materialize(connection, table, "SELECT 1 AS id");

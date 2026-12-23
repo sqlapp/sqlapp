@@ -115,7 +115,7 @@ class HiRDBRemainingTest {
 	@Test
 	void rdAreaPrivilegesRetainDistinctObjectsWithoutInventingSchemas() {
 		var right = new ObjectPrivilege().setObjectName("AREA1").setGranteeName("TEST").setPrivilege("RDAREA")
-				.setHierachy(false);
+				.setHierarchy(false);
 		var r = dialect.createSqlFactoryRegistry();
 		assertEquals("GRANT RDAREA AREA1 TO TEST", r.createSql(right, SqlType.GRANT).getFirst().getSqlText());
 		assertEquals("REVOKE RDAREA AREA1 FROM TEST", r.createSql(right, SqlType.REVOKE).getFirst().getSqlText());
@@ -128,7 +128,7 @@ class HiRDBRemainingTest {
 		catalog.getObjectPrivileges().addAll(rights);
 		assertEquals(2, catalog.getObjectPrivileges().size());
 		assertNull(rights.getFirst().getSchemaName());
-		right.setHierachy(true);
+		right.setHierarchy(true);
 		assertThrows(UnsupportedOperationException.class, () -> r.createSql(right, SqlType.GRANT));
 	}
 }

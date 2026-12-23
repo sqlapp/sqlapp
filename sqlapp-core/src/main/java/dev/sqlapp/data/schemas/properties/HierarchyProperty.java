@@ -19,9 +19,9 @@
 
 package dev.sqlapp.data.schemas.properties;
 
-public interface HierachyProperty<T> {
+public interface HierarchyProperty<T> {
 
-	boolean isHierachy();
+	boolean isHierarchy();
 
-	T setHierachy(boolean value);
+	T setHierarchy(boolean value);
 }

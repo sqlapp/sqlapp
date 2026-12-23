@@ -109,7 +109,7 @@ the executing principal and does not impersonate the original grantor. Effective
 rights from groups, ownership, special authorities or authorization lists are
 not inferred. These readers do not cover every object/system privilege.
 
-The shared Schema XML writer now preserves `hierachy=false` for object privileges.
+The shared Schema XML writer now preserves `hierarchy=false` for object privileges.
 The legacy default for XML without that attribute remains unchanged.
 
 ## Schema privileges
@@ -192,7 +192,7 @@ require explicit resolution before SQL generation. SYSROUTINEAUTH.GRANTOR is
 reserved and remains null. The executing principal issues generated grants;
 effective rights from group profiles and special authority are not inferred.
 
-The shared RoutinePrivilege XML writer now preserves explicit `hierachy=false`
+The shared RoutinePrivilege XML writer now preserves explicit `hierarchy=false`
 and a specific name equal to the ordinary name. Legacy XML without a hierarchy
 attribute keeps its existing default; no public API or configuration is changed.
 

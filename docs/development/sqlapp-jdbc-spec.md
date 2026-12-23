@@ -988,6 +988,9 @@ statement and remaining transaction limit. Re-evaluate before statement creation
 and immediately before every execution, including each batch; reject expired
 transactions before creating/executing more SQL. Apply the policy at the JDBC
 connection boundary so entity, tree, call, bulk and import executors share it.
+Whether a lease has an external deadline is fixed for that lease: without a client
+limit and without a deadline, return the driver connection unwrapped. Wrapped
+connections and statements compare by identity.
 Timed bulk/staging loads use JDBC batches and report that route change instead of
 bypassing the limit through a native transfer API. This does not bound connection
 acquisition, JDBC metadata, commit/rollback, application callbacks or the entire

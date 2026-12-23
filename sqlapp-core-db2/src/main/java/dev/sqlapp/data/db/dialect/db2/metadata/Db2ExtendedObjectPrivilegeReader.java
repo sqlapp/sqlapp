@@ -55,7 +55,7 @@ public class Db2ExtendedObjectPrivilegeReader extends ObjectPrivilegeReader {
 		var privilege = new ObjectPrivilege().setSchemaName(getString(rs, "schema_name"))
 				.setObjectName(getString(rs, "object_name")).setPrivilege(getString(rs, "PRIVILEGE"))
 				.setGrantorName(getString(rs, "GRANTOR")).setGranteeName(getString(rs, "GRANTEE"))
-				.setGrantable("G".equals(state)).setHierachy(false);
+				.setGrantable("G".equals(state)).setHierarchy(false);
 		privilege.getSpecifics().put("OBJECT_TYPE", getString(rs, "OBJECT_TYPE"));
 		privilege.getSpecifics().put("GRANTEE_TYPE", getString(rs, "GRANTEETYPE"));
 		Db2ObjectPrivileges.fromModel(privilege); // Validate identity, actions and grantability.

@@ -230,7 +230,7 @@ class HiRDBAdvancedTest {
 		assertEquals(1, rights.size());
 		assertEquals("SELECT", rights.getFirst().getPrivilege());
 		assertFalse(rights.getFirst().isGrantable());
-		assertFalse(rights.getFirst().isHierachy());
+		assertFalse(rights.getFirst().isHierarchy());
 	}
 
 	@Test
@@ -243,7 +243,7 @@ class HiRDBAdvancedTest {
 				registry.createSql(model, SqlType.REVOKE).getFirst().getSqlText());
 		model.setGrantable(true);
 		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(model, SqlType.GRANT));
-		model.setGrantable(false).setHierachy(true);
+		model.setGrantable(false).setHierarchy(true);
 		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(model, SqlType.GRANT));
 	}
 }

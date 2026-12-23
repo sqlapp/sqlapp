@@ -181,7 +181,7 @@ public class MySqlTableReader extends TableReader {
 	 * @param raw          {@code PARTITION_EXPRESSION} as read
 	 * @param unquoted     the same without quotes
 	 */
-	static void addKeyElements(final Partitioning partitioning, final String raw, final String unquoted) {
+	public static void addKeyElements(final Partitioning partitioning, final String raw, final String unquoted) {
 		final java.util.List<String> parts = splitTopLevel(raw);
 		final boolean columns = partitioning.getPartitioningType() != null
 				&& partitioning.getPartitioningType().getSqlValue().contains("COLUMNS");

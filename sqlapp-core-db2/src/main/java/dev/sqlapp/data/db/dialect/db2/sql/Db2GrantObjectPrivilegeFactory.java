@@ -22,7 +22,7 @@ public class Db2GrantObjectPrivilegeFactory extends SimpleSqlFactory<ObjectPrivi
 			if (privilege.getState() != null
 					&& privilege.getState() != (isGrant() ? PrivilegeState.Grant : PrivilegeState.Revoke))
 				throw new IllegalArgumentException("Privilege state conflicts with requested Db2 GRANT/REVOKE");
-			if (privilege.isHierachy())
+			if (privilege.isHierarchy())
 				throw new IllegalArgumentException("Db2 sequence/index/server grants do not support hierarchy");
 			var grant = Db2ObjectPrivileges.fromModel(privilege);
 			Db2ObjectPrivileges.validateDialect(grant, getDialect());

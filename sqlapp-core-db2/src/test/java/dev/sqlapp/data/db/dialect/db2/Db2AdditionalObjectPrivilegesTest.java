@@ -72,7 +72,7 @@ class Db2AdditionalObjectPrivilegesTest {
 		for (var grant : grants()) {
 			ObjectPrivilege privilege = new ObjectPrivilege().setSchemaName(grant.schemaName())
 					.setObjectName(grant.objectName()).setPrivilege(grant.privilege())
-					.setGranteeName(grant.granteeName()).setGrantable(grant.grantable()).setHierachy(false);
+					.setGranteeName(grant.granteeName()).setGrantable(grant.grantable()).setHierarchy(false);
 			privilege.getSpecifics().putAll(Map.of("OBJECT_TYPE", grant.kind().name(), "GRANTEE_TYPE", "R"));
 			SqlFactory<ObjectPrivilege> factory = registry.getSqlFactory(privilege, SqlType.GRANT);
 			assertEquals(Db2ObjectPrivileges.grantSql(grant), factory.createSql(privilege).getFirst().getSqlText());

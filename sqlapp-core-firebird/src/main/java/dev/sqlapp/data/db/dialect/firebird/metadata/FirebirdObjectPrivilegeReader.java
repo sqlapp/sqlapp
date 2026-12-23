@@ -62,7 +62,7 @@ public class FirebirdObjectPrivilegeReader extends ObjectPrivilegeReader {
 
 	protected ObjectPrivilege createPrivilege(ExResultSet rs) throws SQLException {
 		ObjectPrivilege obj = new ObjectPrivilege();
-		obj.setHierachy(false);
+		obj.setHierarchy(false);
 		obj.setObjectName(getString(rs, OBJECT_NAME));
 		obj.setPrivilege(FirebirdUtils.getPrivilege(getString(rs, PRIVILEGE_TYPE)));
 		obj.setGrantorName(getString(rs, GRANTOR));

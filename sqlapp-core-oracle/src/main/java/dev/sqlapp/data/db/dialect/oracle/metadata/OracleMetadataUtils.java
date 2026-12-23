@@ -394,7 +394,7 @@ public class OracleMetadataUtils {
 				obj.setObjectName(rs.getString(TABLE_NAME));
 				obj.setPrivilege(rs.getString("PRIVILEGE"));
 				obj.setGrantable("YES".equalsIgnoreCase(rs.getString("GRANTABLE")));
-				obj.setHierachy("YES".equalsIgnoreCase(rs.getString("HIERARCHY")));
+				obj.setHierarchy("YES".equalsIgnoreCase(rs.getString("HIERARCHY")));
 				result.add(obj);
 			}
 		});

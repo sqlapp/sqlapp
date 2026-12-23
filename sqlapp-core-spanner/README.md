@@ -124,8 +124,8 @@ and `DEFAULT_LEADER`. Use the short database ID as the Catalog name.
 Once configured, `DEFAULT_SEQUENCE_KIND` must be retained in the target model.
 
 To grant or revoke access to an individual object, use an `ObjectPrivilege`
-with a database role as the grantee and set `hierachy` to false on the model
-(`setHierachy(false)` in Java). Set its `OBJECT_TYPE` specific to `TABLE`,
+with a database role as the grantee and set `hierarchy` to false on the model
+(`setHierarchy(false)` in Java). Set its `OBJECT_TYPE` specific to `TABLE`,
 `VIEW`, `SEQUENCE`, or `CHANGE STREAM`. Use `SqlType.GRANT` or
 `SqlType.REVOKE` directly, or add/remove the privilege in a Catalog diff.
 Catalog diffs revoke before removing objects or roles and grant after adding

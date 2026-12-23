@@ -346,7 +346,7 @@ public class InformixAlterCatalogFactory extends SimpleSqlFactory<Catalog, Infor
 			throw unsupported("column privilege removal requires an explicit grantor and a supported column privilege");
 		var table = new ObjectPrivilege().setSchemaName(column.getSchemaName()).setObjectName(column.getTableName())
 				.setPrivilege(column.getPrivilege()).setGranteeName(column.getGranteeName())
-				.setGrantorName(column.getGrantorName()).setHierachy(false).setGrantable(false);
+				.setGrantorName(column.getGrantorName()).setHierarchy(false).setGrantable(false);
 		if (target.getObjectPrivileges().stream().anyMatch(p -> sameRevokeScope(table, p.getSchemaName(),
 				p.getObjectName(), p.getPrivilege(), p.getGranteeName(), p.getGrantorName())))
 			throw unsupported("column revocation would also revoke a retained table privilege");

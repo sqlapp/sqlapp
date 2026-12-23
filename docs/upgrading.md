@@ -178,6 +178,23 @@ following pre-1.0 changes:
 - No YAML configuration change is required for existing RDBMS policies
   (`expiry.mode` remains required for `DETACH`).
 
+## Schema XML format version and `hierarchy`
+
+The root element of written Schema XML now carries `formatVersion="1"`. Files
+without the attribute still load as version 1; any other value fails with an
+error. Reviewed XML snapshots and text comparisons gain the attribute on the
+root element, and `StaxWriter.setWriteFormatVersion(false)` turns it off for
+non-Schema output.
+
+The object and routine privilege attribute `hierachy` is renamed to
+`hierarchy`, and the Java API with it: `HierachyProperty` is now
+`HierarchyProperty`, `isHierachy()`/`setHierachy(...)` are now
+`isHierarchy()`/`setHierarchy(...)`, and `SchemaProperties.HIERACHY` is now
+`SchemaProperties.HIERARCHY`. The reader ignores the old attribute name, so a
+file written by an earlier release loses `WITH HIERARCHY OPTION` grants. Export
+the schema again, or rename the attribute in saved XML, for example with
+`sed -i 's/ hierachy=/ hierarchy=/g' Catalog.xml`.
+
 ## TOML root values
 
 Jackson 3.3 now rejects root-level arrays when writing TOML instead of producing

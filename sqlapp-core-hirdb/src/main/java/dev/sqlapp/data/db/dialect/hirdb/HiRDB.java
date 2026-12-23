@@ -268,7 +268,7 @@ public class HiRDB extends Dialect {
 	public dev.sqlapp.data.schemas.ObjectPrivilege createTablePrivilege(String schema, String table, String grantee,
 			String privilege) {
 		return new dev.sqlapp.data.schemas.ObjectPrivilege().setSchemaName(schema).setObjectName(table)
-				.setGranteeName(grantee).setPrivilege(privilege).setHierachy(false)
+				.setGranteeName(grantee).setPrivilege(privilege).setHierarchy(false)
 				.setState(dev.sqlapp.data.schemas.PrivilegeState.Grant);
 	}
 
@@ -283,7 +283,7 @@ public class HiRDB extends Dialect {
 		if (area == null || area.isBlank() || grantee == null || grantee.isBlank())
 			throw new IllegalArgumentException("HiRDB RD-area privilege requires area and grantee");
 		return new dev.sqlapp.data.schemas.ObjectPrivilege().setObjectName(area).setGranteeName(grantee)
-				.setPrivilege("RDAREA").setHierachy(false).setState(dev.sqlapp.data.schemas.PrivilegeState.Grant);
+				.setPrivilege("RDAREA").setHierarchy(false).setState(dev.sqlapp.data.schemas.PrivilegeState.Grant);
 	}
 
 	/**

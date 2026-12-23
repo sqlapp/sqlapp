@@ -57,7 +57,7 @@ public class HiRDBObjectPrivilegeReader extends ObjectPrivilegeReader {
 				String area = getString(rs, "RDAREA_NAME");
 				if (area != null) {
 					result.add(new ObjectPrivilege().setObjectName(area).setGranteeName(getString(rs, "GRANTEE"))
-							.setPrivilege("RDAREA").setHierachy(false).setState(PrivilegeState.Grant));
+							.setPrivilege("RDAREA").setHierarchy(false).setState(PrivilegeState.Grant));
 					return;
 				}
 				String schema = getString(rs, "TABLE_SCHEMA");
@@ -72,7 +72,7 @@ public class HiRDBObjectPrivilegeReader extends ObjectPrivilegeReader {
 					if ("Y".equals(value))
 						result.add(new ObjectPrivilege().setSchemaName(schema)
 								.setObjectName(getString(rs, "TABLE_NAME")).setGrantorName(getString(rs, "GRANTOR"))
-								.setGranteeName(getString(rs, "GRANTEE")).setPrivilege(privilege).setHierachy(false)
+								.setGranteeName(getString(rs, "GRANTEE")).setPrivilege(privilege).setHierarchy(false)
 								.setState(PrivilegeState.Grant));
 				}
 			}

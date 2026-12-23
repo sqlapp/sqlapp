@@ -173,7 +173,7 @@ class SpannerMetadataReaderTest {
 			sql.execute("CREATE TABLE Orders (id INT64 NOT NULL) PRIMARY KEY (id)");
 			final var granted = withRoles.clone().setDialect(dialect);
 			final var privilege = new dev.sqlapp.data.schemas.ObjectPrivilege().setObjectName("Orders")
-					.setGranteeName("Reader").setPrivilege("SELECT").setHierachy(false);
+					.setGranteeName("Reader").setPrivilege("SELECT").setHierarchy(false);
 			privilege.getSpecifics().put("OBJECT_TYPE", "TABLE");
 			granted.getObjectPrivileges().add(privilege);
 			for (final var operation : registry.createSql(withRoles.diff(granted)))

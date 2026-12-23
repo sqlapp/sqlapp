@@ -90,10 +90,21 @@ before another statement is created or executed. Spring supplies its remaining
 transaction time automatically through the Spring connection provider.
 
 This applies to queries, counts, streaming statement execution, calls, entity
-find/write, trees, Java bulk input and File Import/Export. Timed bulk loads,
-including staging loads, use JDBC batches instead of native transfer APIs; the
-input result records the route change. This can reduce throughput. The limit is
-per statement, not a deadline for the whole file, callback, stream consumption,
+find/write, trees, Java bulk input and File Import/Export. Without a client
+limit or an external deadline, the client adds no timeout handling to the
+driver's connections and statements.
+
+Any statement limit turns off native bulk transfer. With `Builder.queryTimeout(...)`
+above zero, or inside a transaction with a deadline such as
+`@Transactional(timeout = 30)`, File Import and Java bulk input, including
+staging loads, use JDBC batches instead of native transfer APIs such as
+PostgreSQL `COPY`, because those APIs cannot be bounded by a statement timeout.
+The result diagnostics record the route change. Large inputs can load much more
+slowly; run large loads with a separate client
+without `queryTimeout` and outside a transaction with a timeout when native
+transfer matters more than the per-statement limit.
+
+The limit is per statement, not a deadline for the whole file, callback, stream consumption,
 connection acquisition, JDBC metadata, commit or rollback. Cancellation and fetch
 behavior depend on the driver. No automatic retries are added.
 
@@ -1201,6 +1212,7 @@ entities. It shares File Import's route selection, native providers, staging,
 column/key rules and transaction handling. `insert()`, `update()` and `merge()`
 return aggregate results; no generated values or per-input results are returned,
 and input entities are not modified. Ordinary batch CRUD remains separate.
+A [statement limit](#statement-timeouts) switches native transfer to JDBC batches.
 Default columns are mapped writable non-generated columns. Select `columns(...)`
 to omit values and use database defaults on insert, or retain existing values on
 update. `keepIdentity()`, `matchKey(...)`, `updateColumns(...)`, `staging(...)` and
@@ -1544,7 +1556,8 @@ Large merges are faster through a staging table. `staging(...)` selects this:
 | `NONE` | No staging table |
 
 The staging table is loaded with the direct load of the database, or else with JDBC
-batches that are committed after `stagingCommitRows(n)` rows, 10,000 by default. The
+batches that are committed after `stagingCommitRows(n)` rows, 10,000 by default. A
+[statement limit](#statement-timeouts) always selects the JDBC batches. The
 target is changed in one transaction after that. Inside `inTransaction` and Spring
 transactions nothing is committed in between. Oracle then refuses to create a
 staging table, because its DDL commits.

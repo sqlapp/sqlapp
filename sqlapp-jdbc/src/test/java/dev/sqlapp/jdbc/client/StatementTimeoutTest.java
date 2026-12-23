@@ -3,6 +3,7 @@ package dev.sqlapp.jdbc.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -10,9 +11,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -110,6 +114,10 @@ class StatementTimeoutTest {
 	}
 
 	private ConnectionProvider deadlines(final AtomicInteger seconds) {
+		return deadlines(seconds::get);
+	}
+
+	private ConnectionProvider deadlines(final Supplier<Integer> seconds) {
 		return () -> new ConnectionProvider.ConnectionLease() {
 			private final Connection connection = database.getConnection();
 
@@ -176,5 +184,53 @@ class StatementTimeoutTest {
 		assertTrue(result.getDiagnostics().stream().anyMatch(value -> value.contains("timeout")));
 		assertEquals("staged", jdbc.find(Item.class, 1).orElseThrow().name());
 		assertTrue(database.statementTimeouts.stream().allMatch(value -> value == 12));
+	}
+
+	@Test
+	void unlimitedLeaseIsNotWrapped() throws Exception {
+		for (final Integer limit : new Integer[] { null, 0 }) {
+			final ConnectionProvider.ConnectionLease delegate = deadlines(() -> null).acquire();
+			final ConnectionProvider.ConnectionLease lease = StatementTimeout.provider(() -> delegate, limit)
+					.acquire();
+			try {
+				assertSame(delegate, lease, "limit " + limit);
+				assertFalse(StatementTimeout.isLimited(lease.connection()));
+			} finally {
+				lease.release();
+			}
+		}
+		database.statementTimeouts.clear();
+		SqlappJdbcClient.builder(database).build().sql("SELECT 1").query(Integer.class).single();
+		assertFalse(database.statementTimeouts.isEmpty());
+		assertTrue(database.statementTimeouts.stream().allMatch(value -> value == 0),
+				database.statementTimeouts::toString);
+	}
+
+	@Test
+	void wrappedConnectionAndStatementEqualThemselves() throws Exception {
+		final ConnectionProvider.ConnectionLease lease = StatementTimeout.provider(deadlines(() -> 5), null)
+				.acquire();
+		try {
+			final Connection connection = lease.connection();
+			assertTrue(StatementTimeout.isLimited(connection));
+			assertEquals(connection, connection);
+			assertTrue(new HashSet<>(List.of(connection)).contains(connection));
+			assertEquals(System.identityHashCode(connection), connection.hashCode());
+			try (Statement statement = connection.createStatement()) {
+				assertEquals(statement, statement);
+				assertTrue(new HashSet<>(List.of(statement)).contains(statement));
+				assertEquals(connection, statement.getConnection());
+			}
+		} finally {
+			lease.release();
+		}
+	}
+
+	@Test
+	void failingDeadlineLookupReleasesTheUnlimitedLease() {
+		final ConnectionProvider provider = StatementTimeout.provider(deadlines(() -> {
+			throw new IllegalStateException("transaction timed out");
+		}), null);
+		assertThrows(IllegalStateException.class, provider::acquire);
 	}
 }

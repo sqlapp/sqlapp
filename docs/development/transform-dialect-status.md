@@ -2,7 +2,7 @@
 
 [Development index](README.md) · [sqlapp Transform specification](sqlapp-transform-spec.md) · [Migration models guide](../gradle-plugin/migration-models.md)
 
-Status snapshot as of 2026-12-20.
+Status snapshot as of 2026-12-24.
 
 This document summarizes `MigrationModelExecutorProvider` coverage across all 30 sqlapp dialect modules, implementation patterns, capability gaps in existing executors, and enhancement priorities for upcoming iterations.
 
@@ -13,15 +13,15 @@ SPI references:
 
 ## Summary {#summary}
 
-- **Supported: 16 / 30 dialects** (15 support `VIEW`, `TABLE`, and `INCREMENTAL`; **HiRDB** currently supports `TABLE` only)
-  - **Transactional run (`supportsTransactions() = true`)**: 8 dialects (`PostgreSQL`, `Aurora PostgreSQL`, `AlloyDB`, `YugabyteDB`, `CockroachDB`, `SQL Server`, `DuckDB`, `SQLite`)
+- **Supported: 18 / 30 dialects** (17 support `VIEW`, `TABLE`, and `INCREMENTAL`; **HiRDB** currently supports `TABLE` only)
+  - **Transactional run (`supportsTransactions() = true`)**: 10 dialects (`PostgreSQL`, `Aurora PostgreSQL`, `AlloyDB`, `YugabyteDB`, `CockroachDB`, `EDB Postgres Advanced Server`, `SQL Server`, `Db2 (LUW)`, `DuckDB`, `SQLite`)
   - **Auto-commit / per-model publication (`supportsTransactions() = false`)**: 8 dialects (`Oracle`, `MySQL`, `Aurora MySQL`, `MariaDB`, `ClickHouse`, `H2`, `HSQLDB`, `HiRDB`)
-- **Not yet supported: 14 / 30 dialects**
-  - **8 dialects** already have Docker test harnesses under `sqlapp-core-dialect-test/src/dockerTest`
+- **Not yet supported: 12 / 30 dialects**
+  - **6 dialects** already have Docker test harnesses under `sqlapp-core-dialect-test/src/dockerTest`
   - **6 dialects** do not have Docker test harnesses (cloud, mainframe, legacy, or embedded)
 - **Strict resolution**: Every provider checks both `dialect instanceof ...` and `dialect.getProductName()`, so derived dialects (for example `sqlapp-core-edb-oracle`) are never accidentally resolved by a parent provider.
 
-## Supported dialects (16) {#supported-dialects}
+## Supported dialects (18) {#supported-dialects}
 
 ### Provider gates and base architecture {#provider-gates-and-base-architecture}
 
@@ -32,7 +32,9 @@ SPI references:
 | **AlloyDB** | `sqlapp-core-alloydb` | `AlloyDB15..17` && `"AlloyDB"` | major >= 10 + writer check | `PostgresMigrationModelExecutor` | Yes | `COMMENT ON` (product prefix) | `src/test` + `dockerTest` |
 | **YugabyteDB** | `sqlapp-core-yugabyte` | `Yugabyte15` && `"YugabyteDB"` | PG15 + transactional DDL & advisory locks enabled | `PostgresMigrationModelExecutor` | Yes | `COMMENT ON` (product prefix) | `src/test` + `dockerTest` |
 | **CockroachDB** | `sqlapp-core-cockroach` | `CockroachDB` && `"CockroachDB"` | `SERIALIZABLE` + `autocommit_before_ddl=off` | `PostgresMigrationModelExecutor` | Yes | TABLE: `COMMENT ON` / VIEW: `_sqlapp_transform_views` | `src/test` + `dockerTest` |
+| **EDB Postgres Advanced Server** | `sqlapp-core-edb-oracle` | `EdbOracle` && `"EDB Postgres Advanced Server"` | EPAS 14–18 + PgJDBC + `edb_stmt_level_tx=off` | `PostgresMigrationModelExecutor` | Yes | `COMMENT ON` (product prefix) | `src/test` + `dockerTest` (upstream PostgreSQL control) |
 | **SQL Server** | `sqlapp-core-sqlserver` | `SqlServer2000` && `"Microsoft SQL Server"` | major >= 13 (SQL Server 2016+) | `AbstractMigrationModelExecutor` | Yes | Extended Property | `src/test` (integration) |
+| **Db2 (LUW)** | `sqlapp-core-db2` | `Db2_1150` && `"DB2"` | 11.5+ + user temporary table space | `AbstractMigrationModelExecutor` | Yes | `COMMENT ON` (hashed identity) + `SQLAPP_TRANSFORM_LOCK` rows | `src/test` + `dockerTest` |
 | **Oracle** | `sqlapp-core-oracle` | `Oracle` && `"Oracle"` (`create` requires `Oracle12c`) | 12.2+ | `AbstractMigrationModelExecutor` | No | `COMMENT ON` + `SQLAPP_TRANSFORM_STATE` | `src/test` (unit + integration) |
 | **MySQL** | `sqlapp-core-mysql` | `MySql8019` && `"MySQL"` | 8.0.19+ | `AbstractMySqlFamilyMigrationModelExecutor` | No | `_sqlapp_transform_state` | `src/test` + `dockerTest` |
 | **Aurora MySQL** | `sqlapp-core-aurora-mysql` | `AuroraMySql80/84` && `"Aurora MySQL"` | `innodb_read_only=0` (writer) | `AbstractMySqlFamilyMigrationModelExecutor` | No | `_sqlapp_transform_state` | `src/test` + `dockerTest` |
@@ -53,7 +55,9 @@ SPI references:
 | **AlloyDB** | `TRUNCATE` (default) / `DELETE` | Yes (default 3s) | `pg_advisory_xact_lock` | No | No | Yes / Yes | No | No |
 | **YugabyteDB** | `DELETE` only | Yes (default 3s) | `pg_try_advisory_xact_lock` polling | No | No | Yes (no XID) / No | No | No |
 | **CockroachDB** | `DELETE` only | Yes (default 3s) | None (`SERIALIZABLE` conflict detection) | No | No | Yes (no XID) / No | No | No |
+| **EDB Postgres Advanced Server** | `TRUNCATE` (default) / `DELETE` | Yes (default 3s) | `pg_advisory_xact_lock` | No | No | Yes / Yes | No | No |
 | **SQL Server** | `DELETE` (default) / `TRUNCATE` | Yes (default 3s) | `sp_getapplock` + `TABLOCKX` | Yes | No | Yes (no XID) / No | Yes | No |
+| **Db2 (LUW)** | `AUTO` / `DELETE` only | Yes (whole seconds, default 3s) | Lock-table rows + `CURRENT LOCK TIMEOUT` | No | No | No / No | No | No |
 | **Oracle** | `AUTO` / `DELETE` only | Yes (whole seconds, default 3s) | Table lock wait timeout | No | No | No / No | No | No |
 | **MySQL** | Default only (overrides rejected) | No | Per-model publication | No | No | No / No | No | No |
 | **Aurora MySQL** | Default only | No | Per-model publication | No | No | No / No | No | No |
@@ -76,10 +80,10 @@ Shared building blocks in `sqlapp-core` (`dev.sqlapp.jdbc.bulk`):
 ### Four reference patterns {#four-reference-patterns}
 
 1. **Pattern A: Transactional DDL + parent executor inheritance**
-   - Examples: Aurora PostgreSQL, AlloyDB, YugabyteDB, CockroachDB extending `PostgresMigrationModelExecutor`.
+   - Examples: Aurora PostgreSQL, AlloyDB, YugabyteDB, CockroachDB, EDB Postgres Advanced Server extending `PostgresMigrationModelExecutor`.
    - `supportsStructuralRebuild()` and `supportsTreeSteps()` in `PostgresMigrationModelExecutor` are guarded by `getClass() == PostgresMigrationModelExecutor.class` so subclasses must explicitly verify and opt in.
 2. **Pattern B: Transactional DDL + standalone catalog and rebuild**
-   - Examples: `SqlServerMigrationModelExecutor`, `SqliteMigrationModelExecutor`.
+   - Examples: `SqlServerMigrationModelExecutor`, `SqliteMigrationModelExecutor`, `Db2MigrationModelExecutor`.
    - `SqlServerMigrationModelExecutor` is the reference for `MigrationModelRebuildPlan` (1b) and `MigrationModel.Storage` support.
 3. **Pattern C: Non-transactional DDL (`auto-commit`) + state table + per-model DML transaction**
    - Examples: `OracleMigrationModelExecutor`, `AbstractMySqlFamilyMigrationModelExecutor`, `H2MigrationModelExecutor`, `HsqlMigrationModelExecutor`.
@@ -87,16 +91,14 @@ Shared building blocks in `sqlapp-core` (`dev.sqlapp.jdbc.bulk`):
 4. **Pattern D: Analytical / OLAP engine-specific publication**
    - Examples: `DuckDbMigrationModelExecutor` (direct CSV/Parquet file sources), `ClickHouseMigrationModelExecutor` (Atomic DB stage swap).
 
-## Unsupported dialects (14) and enhancement candidates {#unsupported-dialects}
+## Unsupported dialects (12) and enhancement candidates {#unsupported-dialects}
 
-### With existing Docker test harness in `sqlapp-core-dialect-test` (8) {#unsupported-with-docker-tests}
+### With existing Docker test harness in `sqlapp-core-dialect-test` (6) {#unsupported-with-docker-tests}
 
 These modules already have Docker-based test support under `sqlapp-core-dialect-test/src/dockerTest`, making end-to-end verification practical.
 
 | Dialect | Module | Expected pattern | Key design considerations |
 |---|---|---|---|
-| **Db2 (LUW)** | `sqlapp-core-db2` | Pattern B (transactional DDL) | Transactional DDL, `GLOBAL TEMPORARY TABLE`, `SYSCAT` catalog, `MERGE`, `COMMENT ON`. High enterprise priority. |
-| **EDB Postgres Advanced Server** | `sqlapp-core-edb-oracle` | Pattern A (PostgreSQL inheritance) | Lowest implementation cost by extending `PostgresMigrationModelExecutor`, but requires verification of Oracle-compatibility semantics (empty string vs `NULL`, `DATE` with time, vendor types). |
 | **SAP HANA** | `sqlapp-core-saphana` | Pattern C (non-transactional DDL) | `LOCAL TEMPORARY COLUMN TABLE`, `UPSERT`/`MERGE`, candidate for `Storage` (`ROWSTORE`/`COLUMNSTORE`). |
 | **Firebird** | `sqlapp-core-firebird` | Pattern B or C | Careful handling of uncommitted DDL visibility rules within the same transaction. |
 | **Google Cloud Spanner** | `sqlapp-core-spanner` | Pattern C (non-transactional DDL) | Separate DDL lifecycle, temporary table limitations, mandatory primary keys, emulator differences. |
@@ -115,7 +117,7 @@ These modules already have Docker-based test support under `sqlapp-core-dialect-
 | **Dr.Sum** | `sqlapp-core-drsum` | Commercial analytical DB; no local test target. |
 | **MS Access (MDB)** | `sqlapp-core-mdb` | Limited SQL/DDL capabilities; low priority for Transform execution. |
 
-## Capability gaps across existing 16 dialects {#capability-gaps}
+## Capability gaps across existing 18 dialects {#capability-gaps}
 
 1. **Materialization parity on HiRDB**
    - `HiRDBMigrationModelExecutor` currently supports parameter-free `TABLE` models only (`VIEW`, `INCREMENTAL`, and parameterized `TABLE` models are not yet supported).
@@ -132,7 +134,10 @@ These modules already have Docker-based test support under `sqlapp-core-dialect-
    - Status lookup is currently implemented only on **PostgreSQL**, **Aurora PostgreSQL**, and **AlloyDB**.
    - **SQL Server**, **YugabyteDB**, and **CockroachDB** return version/settings evidence without a lookupable transaction ID.
 6. **Documentation alignment**
-   - The introductory summary in [migration-models.md](../gradle-plugin/migration-models.md) currently lists only DuckDB, ClickHouse, PostgreSQL, and SQL Server, whereas 16 dialects are implemented.
+   - The introductory summary in [migration-models.md](../gradle-plugin/migration-models.md) currently lists only DuckDB, ClickHouse, PostgreSQL, and SQL Server, whereas 18 dialects are implemented.
+
+7. **Real-engine evidence for EPAS**
+   - `Db2TransformIntegrationTest` passes against Db2 12.1.5 Community Edition. `EdbOracleTransformIntegrationTest` passes, but it runs upstream PostgreSQL with an EPAS JDBC identity; EPAS Oracle-compatibility settings (`edb_redwood_date`, `edb_stmt_level_tx`, empty-string handling) still need a real EPAS server.
 
 ## Checklist for adding a new dialect provider {#new-dialect-checklist}
 

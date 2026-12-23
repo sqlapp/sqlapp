@@ -50,7 +50,7 @@ public final class InformixTablePrivilegeFactories {
 	}
 
 	private static String sql(ObjectPrivilege value, boolean grant) {
-		if (value.isHierachy())
+		if (value.isHierarchy())
 			throw new IllegalArgumentException("Informix table privileges do not support WITH HIERARCHY");
 		return sql(value.getSchemaName(), value.getObjectName(), null, value.getPrivilege(), value.getSpecificName(),
 				value.getGranteeName(), value.getGrantorName(), value.isGrantable(), value.getGrantee() instanceof Role,

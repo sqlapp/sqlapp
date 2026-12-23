@@ -1014,3 +1014,52 @@ advisory lockは取得せず、競合する実行はSQLSTATE 40001で失敗す�
 トランザクションIDから分散コミットの成否を推定しないでください。サーバーの要件、
 検証したバージョン、権限の制約は、[YSQLガイド](../../sqlapp-core-yugabyte/README.md#sqlapp-transform)と
 [CockroachDBガイド](../../sqlapp-core-cockroach/README.md#sqlapp-transform)を参照してください。
+
+## Db2のモデル {#db2-models}
+
+Db2 for Linux, UNIX and Windows 11.5以降では、`sqlapp-core-db2` と同じコマンド・Gradleタスクから
+VIEW、TABLE、INCREMENTALモデルを実行できます。Db2 for z/OSとDb2 for iには対応していません。
+Db2のDDLはトランザクション内で実行されるため、作成した出力、所有権のコメント、リネージ、
+データテストを含む実行全体をまとめてコミットまたはロールバックします。
+
+- 行は宣言済みグローバル一時表にステージするため、ユーザーが使用できるユーザー一時表スペースが必要です。
+  例: `CREATE USER TEMPORARY TABLESPACE ... MANAGED BY AUTOMATIC STORAGE`
+- 出力には `sqlapp-db2-transform:1 id=<hash>` のような表コメントを付け、差分モデルではリネージの
+  フィンガープリントも記録します。Db2のコメントは254バイトまでのため、スキーマ名とリレーション名は
+  ハッシュで識別します。マーカーのないリレーション、名前の変更や移動をしたリレーションは拒否します。
+- `AUTO` の置き換えはDELETEとINSERTを使います。Db2のTRUNCATEは作業単位の最初の文でしか
+  実行できないため、明示的なTRUNCATEは拒否します。INCREMENTALは宣言した主キーでMERGEします。
+- 実行時、出力スキーマごとに初回だけ `SQLAPP_TRANSFORM_LOCK` 表を作成し、出力ごとに1行を
+  一定の順序でロックします。これにより、同じ出力に書き込むsqlappの実行どうしを排他します。
+  ほかのプログラムは止めません。`SQLAPP_TRANSFORM_LOCK` はモデル名として予約されています。
+- `lockTimeout` は `CURRENT LOCK TIMEOUT` を秒単位の整数で設定し（既定は3秒）、コミットまたは
+  ロールバックの確定後に元へ戻します。Db2のロックタイムアウトは作業単位全体をロールバックし、実行は失敗します。
+- 列や主キーの変更、既存の列が変わるビュー、ビューとテーブルの種類の変更は拒否します。
+  `rebuildStructure` とツリーステップには対応していません。参照される外部キー、トリガー、
+  行・列アクセス制御、セキュリティーポリシー、テンポラル、ID列・生成列・隠し列、データパーティション、
+  通常以外の状態のいずれかを持つテーブルは拒否します。
+- 宣言できる型はBOOLEAN、SMALLINT、INT、BIGINT、REAL、DOUBLE、DECIMAL、NUMERIC、CHAR、VARCHAR、
+  BINARY、VARBINARY、DATE、TIME、TIMESTAMPです。VIEWモデルにはパラメーターのないSQLが必要です。
+  名前は常に引用符で囲むため、列は使いたい大文字小文字で宣言・別名指定してください。
+  引用符のないSELECTの別名はDb2では大文字になり、宣言した名前とは大文字小文字を区別せずに対応付けます。
+- Db2には過去のトランザクション結果を照会する手段がないため、証跡に `transactionId` はありません。
+  コミット応答が失われた場合は手動で照合してください。
+
+## EDB Postgres Advanced Serverのモデル {#edb-postgres-advanced-server-models}
+
+EDB Postgres Advanced Server（EPAS）14～18では、`sqlapp-core-edb-oracle` からVIEW、TABLE、
+INCREMENTALモデルを実行できます。動作は[PostgreSQLのモデル](#postgresql-models)と同じで、
+1つのトランザクション、出力のadvisory lock、`lock_timeout`、TRUNCATE（既定）またはDELETEによる置き換え、
+トランザクション状態の照会を使います。違いは次のとおりです。
+
+- 所有権マーカーの接頭辞は `sqlapp-edb-oracle-transform:1` です。PostgreSQLの実行器とEPASの出力を、
+  互いに引き継ぐことはありません。
+- PostgreSQL JDBCドライバー（`org.postgresql`）で接続してください。EDB独自のJDBCドライバーは
+  検証していないため拒否します。
+- `edb_stmt_level_tx = on` は拒否します。文単位のロールバックは共通のトランザクション処理で検証していません。
+- `edb_redwood_date = on` の場合、EPASはDATE列をTIMESTAMP(0)として作成するため、宣言したDATE列を拒否します。
+  代わりにTIMESTAMP(0)を宣言するか、Transformのセッションでこの設定を無効にしてください。
+- `rebuildStructure` とツリーステップにはまだ対応していません。
+
+コンテナテストは、EPASのJDBC識別情報を付けた通常のPostgreSQLを使います。EPAS本体や
+Oracle互換の設定は検証していません。

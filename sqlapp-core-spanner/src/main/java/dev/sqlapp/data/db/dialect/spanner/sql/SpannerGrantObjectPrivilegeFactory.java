@@ -35,7 +35,7 @@ public class SpannerGrantObjectPrivilegeFactory extends SimpleSqlFactory<ObjectP
 		default -> throw new IllegalArgumentException(
 				"Specify Spanner OBJECT_TYPE as TABLE, VIEW, SEQUENCE, CHANGE STREAM or TABLE FUNCTION");
 		};
-		if (!supported.contains(privilege) || object.isGrantable() || object.isHierachy()
+		if (!supported.contains(privilege) || object.isGrantable() || object.isHierarchy()
 				|| object.getGrantorName() != null || object.getState() != null
 				|| (object.getSpecificName() != null && !object.getSpecificName().equals(object.getObjectName()))) {
 			throw new UnsupportedOperationException("Unsupported Spanner object privilege or grant options");

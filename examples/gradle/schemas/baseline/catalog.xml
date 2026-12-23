@@ -569,28 +569,28 @@
 		<role name="SCRIPT_OPS" grantable="false"/>
 	</roles>
 	<objectPrivileges>
-		<objectPrivilege grantorName="_SYSTEM" granteeName="PUBLIC" schemaName="INFORMATION_SCHEMA" objectName="CARDINAL_NUMBER" hierachy="false" privilege="USAGE" grantable="true">
+		<objectPrivilege grantorName="_SYSTEM" granteeName="PUBLIC" schemaName="INFORMATION_SCHEMA" objectName="CARDINAL_NUMBER" hierarchy="false" privilege="USAGE" grantable="true">
 			<specifics><entry key="OBJECT_TYPE" value="DOMAIN"/><entry key="hsql.privilegeFilterScope.v1" value="UNFILTERED"/></specifics>
 		</objectPrivilege>
-		<objectPrivilege grantorName="_SYSTEM" granteeName="PUBLIC" schemaName="INFORMATION_SCHEMA" objectName="CHARACTER_DATA" hierachy="false" privilege="USAGE" grantable="true">
+		<objectPrivilege grantorName="_SYSTEM" granteeName="PUBLIC" schemaName="INFORMATION_SCHEMA" objectName="CHARACTER_DATA" hierarchy="false" privilege="USAGE" grantable="true">
 			<specifics><entry key="OBJECT_TYPE" value="DOMAIN"/><entry key="hsql.privilegeFilterScope.v1" value="UNFILTERED"/></specifics>
 		</objectPrivilege>
-		<objectPrivilege grantorName="_SYSTEM" granteeName="PUBLIC" schemaName="INFORMATION_SCHEMA" objectName="SQL_CHARACTER" hierachy="false" privilege="USAGE" grantable="true">
+		<objectPrivilege grantorName="_SYSTEM" granteeName="PUBLIC" schemaName="INFORMATION_SCHEMA" objectName="SQL_CHARACTER" hierarchy="false" privilege="USAGE" grantable="true">
 			<specifics><entry key="OBJECT_TYPE" value="CHARACTER SET"/><entry key="hsql.privilegeFilterScope.v1" value="UNFILTERED"/></specifics>
 		</objectPrivilege>
-		<objectPrivilege grantorName="_SYSTEM" granteeName="PUBLIC" schemaName="INFORMATION_SCHEMA" objectName="SQL_IDENTIFIER" hierachy="false" privilege="USAGE" grantable="true">
+		<objectPrivilege grantorName="_SYSTEM" granteeName="PUBLIC" schemaName="INFORMATION_SCHEMA" objectName="SQL_IDENTIFIER" hierarchy="false" privilege="USAGE" grantable="true">
 			<specifics><entry key="OBJECT_TYPE" value="CHARACTER SET"/><entry key="hsql.privilegeFilterScope.v1" value="UNFILTERED"/></specifics>
 		</objectPrivilege>
-		<objectPrivilege grantorName="_SYSTEM" granteeName="PUBLIC" schemaName="INFORMATION_SCHEMA" objectName="SQL_IDENTIFIER" hierachy="false" privilege="USAGE" grantable="true">
+		<objectPrivilege grantorName="_SYSTEM" granteeName="PUBLIC" schemaName="INFORMATION_SCHEMA" objectName="SQL_IDENTIFIER" hierarchy="false" privilege="USAGE" grantable="true">
 			<specifics><entry key="OBJECT_TYPE" value="DOMAIN"/><entry key="hsql.privilegeFilterScope.v1" value="UNFILTERED"/></specifics>
 		</objectPrivilege>
-		<objectPrivilege grantorName="_SYSTEM" granteeName="PUBLIC" schemaName="INFORMATION_SCHEMA" objectName="SQL_TEXT" hierachy="false" privilege="USAGE" grantable="true">
+		<objectPrivilege grantorName="_SYSTEM" granteeName="PUBLIC" schemaName="INFORMATION_SCHEMA" objectName="SQL_TEXT" hierarchy="false" privilege="USAGE" grantable="true">
 			<specifics><entry key="OBJECT_TYPE" value="CHARACTER SET"/><entry key="hsql.privilegeFilterScope.v1" value="UNFILTERED"/></specifics>
 		</objectPrivilege>
-		<objectPrivilege grantorName="_SYSTEM" granteeName="PUBLIC" schemaName="INFORMATION_SCHEMA" objectName="TIME_STAMP" hierachy="false" privilege="USAGE" grantable="true">
+		<objectPrivilege grantorName="_SYSTEM" granteeName="PUBLIC" schemaName="INFORMATION_SCHEMA" objectName="TIME_STAMP" hierarchy="false" privilege="USAGE" grantable="true">
 			<specifics><entry key="OBJECT_TYPE" value="DOMAIN"/><entry key="hsql.privilegeFilterScope.v1" value="UNFILTERED"/></specifics>
 		</objectPrivilege>
-		<objectPrivilege grantorName="_SYSTEM" granteeName="PUBLIC" schemaName="INFORMATION_SCHEMA" objectName="YES_OR_NO" hierachy="false" privilege="USAGE" grantable="true">
+		<objectPrivilege grantorName="_SYSTEM" granteeName="PUBLIC" schemaName="INFORMATION_SCHEMA" objectName="YES_OR_NO" hierarchy="false" privilege="USAGE" grantable="true">
 			<specifics><entry key="OBJECT_TYPE" value="DOMAIN"/><entry key="hsql.privilegeFilterScope.v1" value="UNFILTERED"/></specifics>
 		</objectPrivilege>
 	</objectPrivileges>

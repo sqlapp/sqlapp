@@ -10,7 +10,7 @@ import dev.sqlapp.data.schemas.*;
 class InformixTablePrivilegeFactoriesTest {
 	private ObjectPrivilege table() {
 		return new ObjectPrivilege().setSchemaName("owner").setObjectName("items").setPrivilege("SELECT")
-				.setGranteeName("reader").setGrantorName("owner").setHierachy(false);
+				.setGranteeName("reader").setGrantorName("owner").setHierarchy(false);
 	}
 
 	private ColumnPrivilege column() {
@@ -52,7 +52,7 @@ class InformixTablePrivilegeFactoriesTest {
 	@Test
 	void supportsPublicAndRejectsUnsupportedGrantSemantics() {
 		assertTrue(sql(table().setGranteeName("public").setGrantorName(null), SqlType.GRANT).endsWith(" TO PUBLIC"));
-		assertThrows(IllegalArgumentException.class, () -> sql(table().setHierachy(true), SqlType.GRANT));
+		assertThrows(IllegalArgumentException.class, () -> sql(table().setHierarchy(true), SqlType.GRANT));
 		assertThrows(IllegalArgumentException.class, () -> sql(table().setState(PrivilegeState.Deny), SqlType.GRANT));
 		assertThrows(IllegalArgumentException.class,
 				() -> sql(table().setPrivilege("SELECT; DROP TABLE items"), SqlType.GRANT));

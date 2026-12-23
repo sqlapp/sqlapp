@@ -1,11 +1,13 @@
 package dev.sqlapp.data.db.command.partition;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -97,6 +99,8 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 		Files.createDirectories(runsDirectory);
 		Path directory = runsDirectory.resolve(DIRECTORY_TIME.format(run.startedAt()) + "-" + run.runId());
 		Files.createDirectory(directory);
+		// the new directory itself is an entry of the runs directory
+		forceDirectory(runsDirectory);
 		this.runDirectory = directory;
 		Map<String, Object> map = runMap(run);
 		map.put("status", "STARTED");
@@ -658,13 +662,33 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 		Path temporary = Files.createTempFile(runDirectory, name, ".tmp");
 		try {
 			Files.writeString(temporary, MAPPER.writeValueAsString(map), StandardCharsets.UTF_8);
+			// a start record is written before the DDL: it must survive a crash of the
+			// machine
+			try (FileChannel channel = FileChannel.open(temporary, StandardOpenOption.WRITE)) {
+				channel.force(true);
+			}
 			try {
 				Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
 			} catch (AtomicMoveNotSupportedException e) {
 				throw new IOException("The record cannot be replaced in one step: " + target, e);
 			}
+			forceDirectory(runDirectory);
 		} finally {
 			Files.deleteIfExists(temporary);
+		}
+	}
+
+	/**
+	 * Writes the entries of a directory, such as a renamed record, to the device.
+	 * Windows cannot open a directory for this; NTFS keeps the rename in its
+	 * journal, so the step is left out there.
+	 */
+	static void forceDirectory(Path directory) throws IOException {
+		if (System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).startsWith("windows")) {
+			return;
+		}
+		try (FileChannel channel = FileChannel.open(directory, StandardOpenOption.READ)) {
+			channel.force(true);
 		}
 	}
 }

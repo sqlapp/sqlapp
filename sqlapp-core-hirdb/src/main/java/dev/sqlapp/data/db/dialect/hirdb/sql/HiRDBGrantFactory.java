@@ -44,7 +44,7 @@ public class HiRDBGrantFactory extends SimpleSqlFactory<ObjectPrivilege, Abstrac
 			if (privilege.getObjectName() == null || privilege.getObjectName().isBlank()
 					|| privilege.getGranteeName() == null || privilege.getGranteeName().isBlank())
 				throw new IllegalArgumentException("RD-area privilege requires area and grantee");
-			if (privilege.getSchemaName() != null || privilege.isGrantable() || privilege.isHierachy()
+			if (privilege.getSchemaName() != null || privilege.isGrantable() || privilege.isHierarchy()
 					|| privilege.getSpecificName() != null
 					|| privilege.getState() != null && privilege.getState() != PrivilegeState.Grant)
 				throw new UnsupportedOperationException(
@@ -65,7 +65,7 @@ public class HiRDBGrantFactory extends SimpleSqlFactory<ObjectPrivilege, Abstrac
 				|| privilege.getObjectName().isBlank() || privilege.getGranteeName().isBlank())
 			throw new IllegalArgumentException("HiRDB table privilege requires schema, object and grantee");
 		if (!Set.of("SELECT", "INSERT", "UPDATE", "DELETE", "ALL").contains(privilege.getPrivilege())
-				|| privilege.isGrantable() || privilege.isHierachy() || privilege.getSpecificName() != null
+				|| privilege.isGrantable() || privilege.isHierarchy() || privilege.getSpecificName() != null
 				|| privilege.getState() != null && privilege.getState() != PrivilegeState.Grant)
 			throw new UnsupportedOperationException(
 					"HiRDB table privileges support SELECT/INSERT/UPDATE/DELETE/ALL without GRANT OPTION, hierarchy, specific-name or deny options");

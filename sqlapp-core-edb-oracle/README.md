@@ -33,6 +33,13 @@ that a database was initialized in Oracle compatibility mode.
 
 ## Implemented behavior
 
+- Experimental sqlapp Transform (`executeMigrationModels`, `runMigrationPipeline`)
+  for VIEW, TABLE and INCREMENTAL models on EPAS 14–18, reusing the PostgreSQL
+  executor with its own ownership marker (`sqlapp-edb-oracle-transform:1`). It
+  requires the PostgreSQL JDBC driver and `edb_stmt_level_tx = off`, and rejects
+  declared DATE columns while `edb_redwood_date = on`. Structural rebuilds and tree
+  steps are not enabled. See
+  [EDB Postgres Advanced Server models](../docs/gradle-plugin/migration-models.md#edb-postgres-advanced-server-models).
 - Experimental partition maintenance (`planPartitionMaintenance` and
   `applyPartitionMaintenance`) for EPAS 14–18, reusing PostgreSQL 14+ native
   declarative partitioning (creation, default-partition row move, `DETACH` /

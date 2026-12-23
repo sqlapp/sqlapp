@@ -40,7 +40,7 @@ public class FirebirdRoutinePrivilegeReader extends RoutinePrivilegeReader {
 
 	protected RoutinePrivilege createObject(ExResultSet rs) throws SQLException {
 		RoutinePrivilege obj = new RoutinePrivilege();
-		obj.setHierachy(false);
+		obj.setHierarchy(false);
 		obj.setObjectName(getString(rs, "object_name"));
 		obj.setPrivilege(FirebirdUtils.getPrivilege(getString(rs, "privilege_type")));
 		obj.setGranteeName(

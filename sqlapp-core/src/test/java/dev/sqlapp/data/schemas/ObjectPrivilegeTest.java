@@ -23,18 +23,18 @@ public class ObjectPrivilegeTest extends AbstractDbObjectTest<ObjectPrivilege> {
 	@org.junit.jupiter.api.Test
 	void hierarchyFlagSurvivesXmlForBothValues() throws Exception {
 		for (boolean hierarchy : new boolean[] { false, true }) {
-			var original = getPrivilege().setHierachy(hierarchy);
+			var original = getPrivilege().setHierarchy(hierarchy);
 			ObjectPrivilege restored = SchemaUtils.readXml(new java.io.StringReader(original.asXml()));
-			org.junit.jupiter.api.Assertions.assertEquals(hierarchy, restored.isHierachy());
+			org.junit.jupiter.api.Assertions.assertEquals(hierarchy, restored.isHierarchy());
 			org.junit.jupiter.api.Assertions.assertEquals(original, restored);
 		}
 	}
 
 	@org.junit.jupiter.api.Test
 	void absentHierarchyKeepsLegacyDefault() throws Exception {
-		String xml = getPrivilege().asXml().replaceAll("\\s+hierachy=\"(?:true|false)\"", "");
+		String xml = getPrivilege().asXml().replaceAll("\\s+hierarchy=\"(?:true|false)\"", "");
 		ObjectPrivilege restored = SchemaUtils.readXml(new java.io.StringReader(xml));
-		org.junit.jupiter.api.Assertions.assertTrue(restored.isHierachy());
+		org.junit.jupiter.api.Assertions.assertTrue(restored.isHierarchy());
 	}
 
 	public static ObjectPrivilege getPrivilege() {

@@ -30,8 +30,7 @@ class Firebird20MergeFactoryTest {
 
 	@Test
 	void aDatabaseWithoutMergeFailsClearly() {
-		final UnsupportedOperationException e = assertThrows(UnsupportedOperationException.class,
-				() -> merge(table()));
+		final UnsupportedOperationException e = assertThrows(UnsupportedOperationException.class, () -> merge(table()));
 		assertTrue(e.getMessage().contains("MERGE"), e.getMessage());
 	}
 }

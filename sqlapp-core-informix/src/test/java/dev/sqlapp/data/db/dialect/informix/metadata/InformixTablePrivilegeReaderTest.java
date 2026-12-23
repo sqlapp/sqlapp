@@ -67,7 +67,7 @@ class InformixTablePrivilegeReaderTest {
 		var result = reader.doGetAll(null, new ParametersContext(), null);
 		assertEquals(1, queries[0]);
 		assertEquals(80, result.size());
-		assertFalse(result.get(0).isHierachy());
+		assertFalse(result.get(0).isHierarchy());
 		for (var privilege : result)
 			assertEquals(1, DialectHolder.defaultDialect.createSqlFactoryRegistry()
 					.createSql(privilege, dev.sqlapp.data.db.sql.SqlType.GRANT).size());

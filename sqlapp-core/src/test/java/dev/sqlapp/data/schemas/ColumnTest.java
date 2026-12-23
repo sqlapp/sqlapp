@@ -71,6 +71,20 @@ public class ColumnTest extends AbstractDbObjectTest<Column> {
 		assertEquals(true, restored.isIdentity());
 	}
 
+	@Test
+	void identitySequenceAttributesDoNotDependOnOrder() throws Exception {
+		for (final String xml : new String[] {
+				"<column name=\"ID\" identity=\"true\" identityStartValue=\"17\" identityStep=\"3\" sequenceSchemaName=\"Other\" sequenceName=\"Seq\"/>",
+				"<column name=\"ID\" sequenceName=\"Seq\" sequenceSchemaName=\"Other\" identity=\"true\" identityStartValue=\"17\" identityStep=\"3\"/>",
+				"<column name=\"ID\" identityStartValue=\"17\" sequenceName=\"Seq\" identityStep=\"3\" sequenceSchemaName=\"Other\" identity=\"true\"/>" }) {
+			final Column restored = SchemaUtils.readXml(new StringReader(xml));
+			assertEquals("Seq", restored.getSequenceName(), xml);
+			assertEquals("Other", restored.getSequenceSchemaName(), xml);
+			assertEquals(17L, restored.getIdentityStartValue(), xml);
+			assertEquals(3L, restored.getIdentityStep(), xml);
+		}
+	}
+
 	@Override
 	protected Column getObject() {
 		final Column column = new Column();

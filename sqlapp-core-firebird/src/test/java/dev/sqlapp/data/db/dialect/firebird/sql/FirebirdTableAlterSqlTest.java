@@ -33,7 +33,10 @@ class FirebirdTableAlterSqlTest {
 		Table original = table();
 		Table target = original.clone();
 		target.getColumns().get(0).setName("renamed").setDomainName("named domain");
-		var sql = DialectHolder.defaultDialect25.createSqlFactoryRegistry().createSql(original.diff(target, new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)),
+		var sql = DialectHolder.defaultDialect25.createSqlFactoryRegistry().createSql(
+				original.diff(target,
+						new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
+								.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)),
 				SqlType.ALTER);
 		assertEquals(2, sql.size(), sql.stream().map(s -> s.getSqlText()).toList().toString());
 		assertEquals("ALTER TABLE \"table name\" ALTER COLUMN \"value\" TO \"renamed\"", sql.get(0).getSqlText());
@@ -124,7 +127,12 @@ class FirebirdTableAlterSqlTest {
 		target.getColumns().get(1).setLength(20);
 		target.getColumns().add(new Column("added").setDataType(DataType.INT));
 		var sql = DialectHolder.defaultDialect40.createSqlFactoryRegistry()
-				.createSql(original.diff(target, new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)), SqlType.ALTER).stream().map(s -> s.getSqlText()).toList();
+				.createSql(
+						original.diff(target,
+								new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
+										.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)),
+						SqlType.ALTER)
+				.stream().map(s -> s.getSqlText()).toList();
 		assertEquals(4, sql.size(), sql.toString());
 		String rename = "ALTER TABLE \"table name\" ALTER COLUMN \"value\" TO \"renamed\"";
 		String typeChange = "ALTER TABLE \"table name\" ALTER COLUMN \"renamed\" TYPE BIGINT";
@@ -148,7 +156,11 @@ class FirebirdTableAlterSqlTest {
 		// Without an unchanged column name between these changes, either new column
 		// could be the rename target. The diff must reject that ambiguity.
 		target.getColumns().add(new Column("added").setDataType(DataType.INT));
-		assertThrows(IllegalArgumentException.class, () -> DialectHolder.defaultDialect40.createSqlFactoryRegistry()
-				.createSql(original.diff(target, new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)), SqlType.ALTER));
+		assertThrows(IllegalArgumentException.class,
+				() -> DialectHolder.defaultDialect40.createSqlFactoryRegistry().createSql(
+						original.diff(target,
+								new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
+										.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)),
+						SqlType.ALTER));
 	}
 }

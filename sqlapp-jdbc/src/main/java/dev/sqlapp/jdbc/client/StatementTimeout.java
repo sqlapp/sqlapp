@@ -33,7 +33,25 @@ final class StatementTimeout {
 	}
 
 	private static ConnectionProvider.ConnectionLease lease(final ConnectionProvider.ConnectionLease delegate,
-			final Integer seconds) {
+			final Integer seconds) throws SQLException {
+		if (seconds == null || seconds == 0) {
+			// Whether an external deadline exists is fixed for the lease; without a limit
+			// the connection is returned unwrapped, so the default path has no proxy.
+			final Integer remaining;
+			try {
+				remaining = delegate.remainingTimeoutSeconds();
+			} catch (SQLException | RuntimeException | Error failure) {
+				try {
+					delegate.release();
+				} catch (final SQLException cleanup) {
+					failure.addSuppressed(cleanup);
+				}
+				throw failure;
+			}
+			if (remaining == null) {
+				return delegate;
+			}
+		}
 		final Policy policy = new Policy(delegate, seconds);
 		final Connection connection = (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(),
 				new Class<?>[] { Connection.class }, new ConnectionHandler(delegate.connection(), policy));
@@ -69,6 +87,10 @@ final class StatementTimeout {
 			implements java.lang.reflect.InvocationHandler {
 		@Override
 		public Object invoke(final Object proxy, final Method method, final Object[] args) throws Throwable {
+			final Object identity = identity(proxy, method, args);
+			if (identity != null) {
+				return identity;
+			}
 			if (method.getName().equals("unwrap") && ((Class<?>) args[0]).isInstance(proxy)) {
 				return proxy;
 			}
@@ -116,6 +138,10 @@ final class StatementTimeout {
 
 			@Override
 			public Object invoke(final Object proxy, final Method method, final Object[] args) throws Throwable {
+				final Object identity = identity(proxy, method, args);
+				if (identity != null) {
+					return identity;
+				}
 				if (method.getName().equals("getConnection")) {
 					return connection;
 				}
@@ -172,6 +198,20 @@ final class StatementTimeout {
 			return first;
 		}
 		return Math.min(first, second);
+	}
+
+	/**
+	 * Proxy identity for equals and hashCode, so that a wrapped connection or
+	 * statement equals itself; null for every other method.
+	 */
+	private static Object identity(final Object proxy, final Method method, final Object[] args) {
+		if (method.getName().equals("equals") && method.getParameterCount() == 1) {
+			return proxy == args[0];
+		}
+		if (method.getName().equals("hashCode") && method.getParameterCount() == 0) {
+			return System.identityHashCode(proxy);
+		}
+		return null;
 	}
 
 	private static Object invoke(final Object target, final Method method, final Object[] args) throws Throwable {

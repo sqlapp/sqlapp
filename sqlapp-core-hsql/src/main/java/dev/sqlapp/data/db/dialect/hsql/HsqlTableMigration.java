@@ -808,7 +808,7 @@ public final class HsqlTableMigration {
 				.filter(p -> Objects.equals(schema, p.getSchemaName()) && Objects.equals(name, p.getObjectName()))
 				.map(p -> json.toJsonString(java.util.Arrays.asList(p.getSchemaName(), p.getObjectName(),
 						p.getSpecificName(), p.getGrantorName(), p.getGranteeName(), p.getPrivilege(), p.isGrantable(),
-						p.isHierachy(), p.getSpecifics())))
+						p.isHierarchy(), p.getSpecifics())))
 				.sorted().collect(Collectors.joining("\n"));
 	}
 
@@ -1739,7 +1739,7 @@ public final class HsqlTableMigration {
 		for (var p : catalog.getObjectPrivileges())
 			if (matches(p, schema, table))
 				values.add(json.toJsonString(java.util.Arrays.asList("TABLE", p.getSchemaName(), p.getObjectName(),
-						p.getGrantorName(), p.getGranteeName(), p.getPrivilege(), p.isGrantable(), p.isHierachy())));
+						p.getGrantorName(), p.getGranteeName(), p.getPrivilege(), p.isGrantable(), p.isHierarchy())));
 		for (var p : catalog.getColumnPrivileges())
 			if (matches(p, schema, table))
 				values.add(json.toJsonString(java.util.Arrays.asList("COLUMN", p.getSchemaName(), p.getObjectName(),
@@ -1882,7 +1882,7 @@ public final class HsqlTableMigration {
 		var json = new dev.sqlapp.util.JsonConverter();
 		return catalog.getObjectPrivileges().stream().filter(p -> typePrivilege(p, type))
 				.map(p -> json.toJsonString(java.util.Arrays.asList(p.getGrantorName(), p.getGranteeName(),
-						p.getPrivilege(), p.isGrantable(), p.isHierachy())))
+						p.getPrivilege(), p.isGrantable(), p.isHierarchy())))
 				.sorted().collect(Collectors.joining("\n"));
 	}
 

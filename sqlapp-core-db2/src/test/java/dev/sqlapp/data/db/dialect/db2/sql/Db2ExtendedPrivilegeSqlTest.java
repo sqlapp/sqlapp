@@ -100,7 +100,7 @@ class Db2ExtendedPrivilegeSqlTest {
 	@Test
 	void taggedDirectReaderResultsGenerateNativeScopeRatherThanTableGrants() {
 		var privilege = new ObjectPrivilege().setSchemaName("APP").setObjectName("SAME").setPrivilege("USAGE")
-				.setGranteeName("PUBLIC").setGrantable(true).setHierachy(false);
+				.setGranteeName("PUBLIC").setGrantable(true).setHierarchy(false);
 		privilege.getSpecifics().put("OBJECT_TYPE", "SEQUENCE");
 		privilege.getSpecifics().put("GRANTEE_TYPE", "G");
 		var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();

@@ -96,7 +96,7 @@
   "docs/gradle-plugin/example-project.md": "72f326203c97bb3a5f48567afd642751587b2bbfa88db1f373c5382d8821ca72",
   "docs/gradle-plugin/file-transfer.md": "ed8716609d7acbbfff550c5251f8fcee7ff953f54f04ed09531b7b572d101fe0",
   "docs/gradle-plugin/kotlin-dsl.md": "8b0f3f494229652023087efc5ea47eaa6677cb71f6666bfe3581448c97da9c6d",
-  "docs/gradle-plugin/migration-models.md": "c07b2b6b2f8302eab1d59dbd8feff205036e39d700722993c8729df7cf031911",
+  "docs/gradle-plugin/migration-models.md": "b4e9bce8f258d94518c2f059191754bccfb4c46a3898de1e920e0a8fd675a46e",
   "docs/gradle-plugin/migration-reports.md": "79794c52697f85eda0a502408356f55bc02fafccecc00b9ebeef7cd1d1c85a68",
   "docs/gradle-plugin/normalization-and-legacy-migration.md": "86ddbccdec6d6641c4a84bc73f4dcc02c7a0a084a8fcd687c25c482b75bbec44",
   "docs/gradle-plugin/oracle-migration-assessment.md": "e47695164c552f133745564bc2284e3bbf3c6978245c21baec4965e75ac768f6",
@@ -124,7 +124,7 @@
   "docs/schema/projections.md": "be9054b0e97000e04527765fd6ac41c12504a8af9ef067aac59830dbff4ac6d2",
   "docs/upgrading.md": "76e73024960ab26806f0271a13db30e508bc760496a0da665606746885087084",
   "docs/development/analytical-schema.md": "485b347e224c5022dafcb0a91bf03c819e2119f1fc6487e31d3d3f466e10edd2",
-  "docs/gradle-plugin/partition-maintenance.md": "d7d5f29fad1005453493032530e0558b392f7a21546237af911b292209ee1f0e",
+  "docs/gradle-plugin/partition-maintenance.md": "737b712f0a8f8f6e1b16bfd7179350608b58b39455e0ba036d5f36845f7cd015",
   "docs/development/clickhouse-migration-target.md": "3f34b77007472f10c6842274c2ae3d2ee8b4ef4fdb511f3dda775f76c23fb48f",
   "docs/development/ddl-rehearsal-design.md": "2c22d0734585be59d3962c8eb2f754f981bf9adde0480137182f2a19e02b3ecc",
   "docs/development/ddl-risk-diagnostics-design.md": "9ff2ce5f249d50f6eec7b9d07f2d865e031e4e75d2be99d9b9fbb2cfe5486a7e",
@@ -154,7 +154,7 @@
   "docs/development/schema-drift-match-check-design.md": "7ad7500ccb16b97ecf5bd21d3fc13ff59b778bb77d9323856d22cba3dc9ffe9d",
   "docs/gradle-plugin/schema-drift.md": "671844e6a29ce6f6b63ed7cce7bce9cf42d4810a47788b78fbab6258a67f6970",
   "sqlapp-core-sqlite/README.md": "ee096de6159b84467b3550de64bc108c1209e9566a986c13486c1bf2a3e717c4",
-  "docs/development/sqlapp-jdbc-spec.md": "71ecb30e33cb09cd5bfc9b1b022c190765a51367784713d7526ab0b959263ccb",
+  "docs/development/sqlapp-jdbc-spec.md": "5c3a0acd51c90ab5851452d65e0b456b68aec02c15ce0042521bb7d39ad9f6cd",
   "docs/development/partition-default-rows.md": "5c5c4cf48db0422fe256d3090ce110f5c4b008a114e3ec3699f7d609dfa5aeb7",
   "docs/development/partition-expression-keys.md": "263f2fb728d93412933d49f5f6a29deda407d3c71875b8ba51f2418fa61c30c9",
   "docs/development/partition-intervals.md": "f14c547f4fa6fed38b0bb498f8fc47af6e02174d19d1a07e24c37687d95f5fcf",
@@ -173,5 +173,5 @@
   "docs/development/partition-mariadb.md": "a7abd852a21e21c28976946e159f0f9775833b4f0ec840f1af6ba4dee8718a26",
   "docs/development/partition-sqlserver.md": "a2c271a6f15fac50597b1949aada6ba5745c6a27b22a14464674121f776edc88",
   "docs/development/sqlapp-jdbc-file-import.md": "6bd33c2000606e13bf8f97f1e77f0727676c738b37b85bb8986c742d72d8aab7",
-  "docs/development/transform-dialect-status.md": "ca5006d2418052a4fd53ce1fc87db72d25684a1babb57de7046fe305ccad1595"
+  "docs/development/transform-dialect-status.md": "ed83f575d9395e2055845f3623a2e85c59f0ce923b14e8ee32a4b97526a2c0ed"
 }

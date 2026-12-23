@@ -26,6 +26,7 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.db2.DialectHolder;
 import dev.sqlapp.data.db.partition.ExistingPartition;
 import dev.sqlapp.data.db.partition.IdentifierLimit;
+import dev.sqlapp.data.db.partition.ParentTableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
 import dev.sqlapp.data.db.partition.PartitionBound;
 import dev.sqlapp.data.db.partition.PartitionBoundValue;
@@ -319,18 +320,138 @@ class Db2PartitionMaintenanceTest {
 	}
 
 	private static java.sql.Connection localLockConnection(String dbName, boolean[] closed) {
-		return (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(
-				Db2PartitionMaintenanceTest.class.getClassLoader(), new Class<?>[] { java.sql.Connection.class },
-				(p, m, a) -> switch (m.getName()) {
+		return lockConnection(dbName, closed, false, 0, new SQLException("DBMS_LOCK must not be called", "42501", -551));
+	}
+
+	@Test
+	void planWarnsWhenTheRunLockIsInJvm() {
+		Catalog catalog = new Catalog();
+		catalog.setDialect(DIALECT);
+		Schema schema = new Schema("APP");
+		schema.getTables().add(dateTable());
+		catalog.getSchemas().add(schema);
+		PartitionPolicy policy = new PartitionPolicy("events-monthly", "APP", "EVENTS", PartitionInterval.MONTH,
+				ZoneOffset.UTC, 1, null, null, null, null, null, null);
+		Instant now = Instant.parse("2026-03-15T00:00:00Z");
+		IdentifierLimit limit = IdentifierLimit.bytes(Db2PartitionInspector.MAX_IDENTIFIER_BYTES,
+				StandardCharsets.UTF_8);
+		for (boolean inJvm : new boolean[] { false, true }) {
+			PartitionEnvironment env = new PartitionEnvironment("DB2/LINUXX8664", "SQL11058", limit, null, inJvm);
+			PartitionPolicyResult pr = PartitionMaintenance
+					.plan(catalog, List.of(policy), new PartitionPlanOptions(DIALECT, env, now)).results().get(0);
+			assertEquals(PartitionPolicyResult.Status.CHANGES, pr.status(), () -> pr.issues().toString());
+			assertEquals(inJvm,
+					pr.issues().stream().anyMatch(i -> i.code() == PartitionPlanIssue.Code.IN_JVM_RUN_LOCK
+							&& i.severity() == PartitionPlanIssue.Severity.WARNING),
+					() -> pr.issues().toString());
+		}
+	}
+
+	@Test
+	void runLockUsesDbmsLockWhenTheModuleExists() throws SQLException {
+		Db2PartitionApplySupport support = new Db2PartitionApplySupport();
+		ParentTableIdentity parent = new ParentTableIdentity(43L, "APP", "EVENTS_DBMS_LOCK");
+		assertTrue(support.tryLock(lockConnection("DB2LOCK", new boolean[] { false }, true, 0, null), parent));
+		// 1: another session holds the lock
+		assertFalse(support.tryLock(lockConnection("DB2LOCK", new boolean[] { false }, true, 1, null), parent));
+	}
+
+	@Test
+	void runLockReportsALockThatIsNotReleased() throws SQLException {
+		Db2PartitionApplySupport support = new Db2PartitionApplySupport();
+		ParentTableIdentity parent = new ParentTableIdentity(92L, "APP", "EVENTS_RELEASE");
+		// 3: parameter error of DBMS_LOCK.RELEASE; the lock would stay with the session
+		java.sql.Connection failing = lockConnection("DB2LOCK", new boolean[] { false }, true, 0, 3, null);
+		assertTrue(support.tryLock(failing, parent));
+		SQLException thrown = assertThrows(SQLException.class, () -> support.transactionEnded(failing));
+		assertTrue(thrown.getMessage().contains("could not be released"), thrown.getMessage());
+		// 4: the session does not own it, so it is not held
+		java.sql.Connection notOwned = lockConnection("DB2LOCK", new boolean[] { false }, true, 0, 4, null);
+		assertTrue(support.tryLock(notOwned, parent));
+		support.runEnded(notOwned);
+	}
+
+	@Test
+	void runLockDoesNotFallBackWhenDbmsLockFails() {
+		Db2PartitionApplySupport support = new Db2PartitionApplySupport();
+		ParentTableIdentity parent = new ParentTableIdentity(44L, "APP", "EVENTS_DBMS_ERROR");
+		// a missing EXECUTE privilege fails the lock instead of turning into an in-JVM lock
+		SQLException denied = new SQLException("SQL0551N not authorized", "42501", -551);
+		SQLException thrown = assertThrows(SQLException.class,
+				() -> support.tryLock(lockConnection("DB2LOCK", new boolean[] { false }, true, 0, denied), parent));
+		assertEquals(-551, thrown.getErrorCode());
+		SQLException parameter = assertThrows(SQLException.class,
+				() -> support.tryLock(lockConnection("DB2LOCK", new boolean[] { false }, true, 3, null), parent));
+		assertTrue(parameter.getMessage().contains("returned 3"), parameter.getMessage());
+	}
+
+	@Test
+	void dbmsLockAvailabilityIsReadFromTheCatalog() throws SQLException {
+		assertTrue(Db2PartitionApplySupport
+				.isDbmsLockAvailable(lockConnection("DB2LOCK", new boolean[] { false }, true, 0, null)));
+		assertFalse(Db2PartitionApplySupport
+				.isDbmsLockAvailable(lockConnection("DB2LOCK", new boolean[] { false }, false, 0, null)));
+	}
+
+	/**
+	 * A connection for the run lock: {@code moduleExists} is what
+	 * {@code SYSCAT.MODULES} shows, {@code requestResult} what
+	 * {@code DBMS_LOCK.REQUEST} returns, and {@code callError}, when given, the
+	 * error of {@code DBMS_LOCK.ALLOCATE_UNIQUE}.
+	 */
+	private static java.sql.Connection lockConnection(String dbName, boolean[] closed, boolean moduleExists,
+			int requestResult, SQLException callError) {
+		return lockConnection(dbName, closed, moduleExists, requestResult, 0, callError);
+	}
+
+	/** As above, with {@code releaseResult} what {@code DBMS_LOCK.RELEASE} returns. */
+	private static java.sql.Connection lockConnection(String dbName, boolean[] closed, boolean moduleExists,
+			int requestResult, int releaseResult, SQLException callError) {
+		ClassLoader loader = Db2PartitionMaintenanceTest.class.getClassLoader();
+		return (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(loader,
+				new Class<?>[] { java.sql.Connection.class }, (p, m, a) -> switch (m.getName()) {
 				case "isClosed" -> closed[0];
-				case "prepareCall" -> throw new SQLException("DBMS_LOCK not granted", "42501", -551);
-				case "createStatement" -> (java.sql.Statement) java.lang.reflect.Proxy.newProxyInstance(
-						Db2PartitionMaintenanceTest.class.getClassLoader(), new Class<?>[] { java.sql.Statement.class },
-						(sp, sm, sa) -> switch (sm.getName()) {
+				case "prepareCall" -> {
+					if (callError != null) {
+						throw callError;
+					}
+					yield (java.sql.CallableStatement) java.lang.reflect.Proxy.newProxyInstance(loader,
+							new Class<?>[] { java.sql.CallableStatement.class }, (sp, sm, sa) -> switch (sm.getName()) {
+							case "setString", "registerOutParameter", "close" -> null;
+							case "execute" -> true;
+							case "getString" -> "HANDLE-1";
+							default -> throw new UnsupportedOperationException(sm.getName());
+							});
+				}
+				case "prepareStatement" -> {
+					String sql = (String) a[0];
+					int value = sql.contains("SYSCAT.MODULES") ? (moduleExists ? 1 : 0)
+							: sql.contains("DBMS_LOCK.REQUEST") ? requestResult
+									: sql.contains("DBMS_LOCK.RELEASE") ? releaseResult : -1;
+					if (value == -1 && !sql.contains("DBMS_LOCK.")) {
+						throw new UnsupportedOperationException(sql);
+					}
+					yield (java.sql.PreparedStatement) java.lang.reflect.Proxy.newProxyInstance(loader,
+							new Class<?>[] { java.sql.PreparedStatement.class }, (sp, sm, sa) -> switch (sm.getName()) {
+							case "setString", "setInt", "close" -> null;
+							case "executeQuery" -> {
+								boolean[] read = { false };
+								yield (java.sql.ResultSet) java.lang.reflect.Proxy.newProxyInstance(loader,
+										new Class<?>[] { java.sql.ResultSet.class }, (rp, rm, ra) -> switch (rm.getName()) {
+										case "next" -> !read[0] && (read[0] = true);
+										case "getInt" -> value;
+										case "close" -> null;
+										default -> throw new UnsupportedOperationException(rm.getName());
+										});
+							}
+							default -> throw new UnsupportedOperationException(sm.getName());
+							});
+				}
+				case "createStatement" -> (java.sql.Statement) java.lang.reflect.Proxy.newProxyInstance(loader,
+						new Class<?>[] { java.sql.Statement.class }, (sp, sm, sa) -> switch (sm.getName()) {
 						case "executeQuery" -> {
 							boolean[] read = { false };
-							yield (java.sql.ResultSet) java.lang.reflect.Proxy.newProxyInstance(
-									Db2PartitionMaintenanceTest.class.getClassLoader(),
+							yield (java.sql.ResultSet) java.lang.reflect.Proxy.newProxyInstance(loader,
 									new Class<?>[] { java.sql.ResultSet.class }, (rp, rm, ra) -> switch (rm.getName()) {
 									case "next" -> !read[0] && (read[0] = true);
 									case "getString" -> dbName;

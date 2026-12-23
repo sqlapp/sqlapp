@@ -142,6 +142,18 @@ File ImportはCSV Exportと対になり、NULL以外のバイナリ列に正規�
 - `PartitionPolicy`、`PartitionExpiry`、`ParentTableIdentity`、`PartitionEnvironment`、`PlannedPartition`、`PartitionRunRecorder.DetachTarget` に任意のレコードコンポーネントを追加しました（既存の互換コンストラクタは維持しています）。既存の `DETACH` ポリシーの `policyFingerprint` は変わらないため、既存の承認済みプランは引き続き有効です。
 - 既存の RDBMS ポリシーについて YAML 設定の変更は不要です（`DETACH` では引き続き `expiry.mode` が必須です）。
 
+## Schema XMLの形式バージョンと`hierarchy` {#schema-xml-format-version-and-hierarchy}
+
+書き出すSchema XMLのルート要素に`formatVersion="1"`が付くようになりました。属性のないファイルは引き続きバージョン1として読み込み、
+それ以外の値はエラーになります。確認済みのXMLスナップショットやテキスト比較では、ルート要素にこの属性が増えます。
+Schema以外の出力では`StaxWriter.setWriteFormatVersion(false)`で無効にできます。
+
+オブジェクト権限とルーチン権限の属性`hierachy`を`hierarchy`に改名し、Java APIも合わせて変更しました。
+`HierachyProperty`は`HierarchyProperty`に、`isHierachy()`/`setHierachy(...)`は`isHierarchy()`/`setHierarchy(...)`に、
+`SchemaProperties.HIERACHY`は`SchemaProperties.HIERARCHY`になりました。リーダーは旧属性名を無視するため、
+以前のリリースが書いたファイルでは`WITH HIERARCHY OPTION`付きの権限が失われます。スキーマを再エクスポートするか、
+保存済みXMLの属性名を置き換えてください（例: `sed -i 's/ hierachy=/ hierarchy=/g' Catalog.xml`）。
+
 ## TOMLのルート値 {#toml-root-values}
 
 Jackson 3.3 は、TOML出力時のルート配列を、無効なTOMLとして出力する代わりに拒否します。

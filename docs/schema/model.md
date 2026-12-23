@@ -243,6 +243,12 @@ The reader detects the XML root object type. Assign it to the expected type
 when the file contract is known, or read it as `DbCommonObject<?>` and inspect
 the type when a tool accepts several roots.
 
+The root element carries the format version, `formatVersion="1"`. The reader
+rejects any other version with an error instead of reading it with a different
+meaning, and reads a file without the attribute, such as one written by an
+earlier release, as the current version. The constants are in
+`SchemaXmlFormat`.
+
 XML is the interchange boundary used by many Gradle tasks. Keep a reviewed XML
 snapshot when documentation or SQL generation must be reproducible without a
 new database connection. See

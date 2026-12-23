@@ -37,7 +37,8 @@ public class MySqlBulkUpsertExecutor extends AbstractStagingBulkUpsertExecutor {
 	protected String createStagingSql(final String staging, final String target, final List<Column> columns,
 			final BulkUpsertOption option) {
 		return "CREATE TEMPORARY TABLE " + staging
-				+ (option.isInsertWhenNotMatched() ? " (" + quote(marker(columns)) + " TINYINT NOT NULL DEFAULT 0)" : "")
+				+ (option.isInsertWhenNotMatched() ? " (" + quote(marker(columns)) + " TINYINT NOT NULL DEFAULT 0)"
+						: "")
 				+ " AS SELECT " + list(columns, null) + " FROM " + target + " WHERE 1 = 0";
 	}
 

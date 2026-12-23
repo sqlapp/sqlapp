@@ -40,7 +40,7 @@ public class InformixObjectPrivilegeReader extends ObjectPrivilegeReader {
 							var value = new ObjectPrivilege().setCatalogName(catalog).setSchemaName(schema)
 									.setObjectName(object).setGrantorName(grantor).setGranteeName(grantee)
 									.setPrivilege(privilege.name()).setGrantable(privilege.grantable())
-									.setHierachy(false);
+									.setHierarchy(false);
 							result.add(value);
 						}
 					}

@@ -5324,10 +5324,10 @@ public enum SchemaProperties implements ISchemaProperty {
 			return null;
 		}
 	},
-	HIERACHY() {
+	HIERARCHY() {
 		@Override
 		public final Class<?> getPropertyClass() {
-			return HierachyProperty.class;
+			return HierarchyProperty.class;
 		}
 
 		@Override
@@ -5342,19 +5342,19 @@ public enum SchemaProperties implements ISchemaProperty {
 
 		@Override
 		public boolean isInstanceof(final Object obj) {
-			return obj instanceof HierachyProperty;
+			return obj instanceof HierarchyProperty;
 		}
 
 		@Override
 		protected final boolean setValueInternal(final Object obj, final Object value) {
-			((HierachyProperty<?>) obj).setHierachy(toBoolean(value));
+			((HierarchyProperty<?>) obj).setHierarchy(toBoolean(value));
 			return true;
 		}
 
 		@Override
 		public Boolean getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
-				return ((HierachyProperty<?>) obj).isHierachy();
+				return ((HierarchyProperty<?>) obj).isHierarchy();
 			}
 			return null;
 		}

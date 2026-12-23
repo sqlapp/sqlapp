@@ -15,14 +15,9 @@ class Db2I75BinaryTypeTest {
 	private final Db2I75 dialect = new Db2I75();
 
 	@ParameterizedTest(name = "{0}({1}) -> {2}")
-	@CsvSource(value = {
-			"BINARY, NULL, BINARY(1)",
-			"BINARY, 16, BINARY(16)",
-			"VARBINARY, NULL, VARBINARY(32740)",
-			"VARBINARY, 1000, VARBINARY(1000)",
-			"LONGVARBINARY, NULL, VARBINARY(32740)",
-			"LONGVARBINARY, 32740, VARBINARY(32740)",
-			"LONGVARBINARY, 40000, BLOB" }, nullValues = "NULL")
+	@CsvSource(value = { "BINARY, NULL, BINARY(1)", "BINARY, 16, BINARY(16)", "VARBINARY, NULL, VARBINARY(32740)",
+			"VARBINARY, 1000, VARBINARY(1000)", "LONGVARBINARY, NULL, VARBINARY(32740)",
+			"LONGVARBINARY, 32740, VARBINARY(32740)", "LONGVARBINARY, 40000, BLOB" }, nullValues = "NULL")
 	void binaryStringsUseNativeTypes(DataType type, Long length, String expectedSql) {
 		var column = new Column("C").setDataType(type);
 		if (length != null)

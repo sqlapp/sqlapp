@@ -23,7 +23,7 @@ import java.util.function.Supplier;
 
 import javax.xml.stream.XMLStreamException;
 
-import dev.sqlapp.data.schemas.properties.HierachyProperty;
+import dev.sqlapp.data.schemas.properties.HierarchyProperty;
 import dev.sqlapp.util.StaxWriter;
 import dev.sqlapp.util.ToStringBuilder;
 
@@ -34,7 +34,7 @@ import dev.sqlapp.util.ToStringBuilder;
  * 
  */
 public final class ObjectPrivilege extends AbstractObjectPrivilege<ObjectPrivilege>
-		implements HasParent<ObjectPrivilegeCollection>, HierachyProperty<ObjectPrivilege> {
+		implements HasParent<ObjectPrivilegeCollection>, HierarchyProperty<ObjectPrivilege> {
 	/**
 	 * serialVersionUID
 	 */
@@ -42,7 +42,7 @@ public final class ObjectPrivilege extends AbstractObjectPrivilege<ObjectPrivile
 	/**
 	 * 今後作成されるサブオブジェクトも含めてすべて権限を与える
 	 */
-	private boolean hierachy = (Boolean) SchemaProperties.HIERACHY.getDefaultValue();
+	private boolean hierarchy = (Boolean) SchemaProperties.HIERARCHY.getDefaultValue();
 
 	@Override
 	protected Supplier<ObjectPrivilege> newInstance() {
@@ -63,25 +63,25 @@ public final class ObjectPrivilege extends AbstractObjectPrivilege<ObjectPrivile
 			return false;
 		}
 		ObjectPrivilege val = (ObjectPrivilege) obj;
-		if (!equals(SchemaProperties.HIERACHY, val, equalsHandler)) {
+		if (!equals(SchemaProperties.HIERARCHY, val, equalsHandler)) {
 			return false;
 		}
 		return equalsHandler.equalsResult(this, obj);
 	}
 
-	public boolean isHierachy() {
-		return hierachy;
+	public boolean isHierarchy() {
+		return hierarchy;
 	}
 
-	public ObjectPrivilege setHierachy(boolean hierachy) {
-		this.hierachy = hierachy;
+	public ObjectPrivilege setHierarchy(boolean hierarchy) {
+		this.hierarchy = hierarchy;
 		return this;
 	}
 
 	@Override
 	protected void writeAttributeXml(StaxWriter stax) throws XMLStreamException {
 		super.writeAttributeXml(stax);
-		stax.writeAttribute(SchemaProperties.HIERACHY.getLabel(), this.isHierachy());
+		stax.writeAttribute(SchemaProperties.HIERARCHY.getLabel(), this.isHierarchy());
 	}
 
 	@Override
@@ -96,7 +96,7 @@ public final class ObjectPrivilege extends AbstractObjectPrivilege<ObjectPrivile
 	@Override
 	protected void toString(ToStringBuilder builder) {
 		super.toString(builder);
-		builder.add(SchemaProperties.HIERACHY, this.isHierachy());
+		builder.add(SchemaProperties.HIERARCHY, this.isHierarchy());
 	}
 
 	@Override

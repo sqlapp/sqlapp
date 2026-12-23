@@ -49,7 +49,7 @@ public class InformixRoutinePrivilegeReader extends RoutinePrivilegeReader {
 				privilege.getSpecifics().put("INFORMIX_ROUTINE_IDENTITY",
 						unnamed ? "PARAMETER_TYPE_IDS" : "SPECIFIC_NAME");
 				privilege.setPrivilege("EXECUTE");
-				privilege.setHierachy(false);
+				privilege.setHierarchy(false);
 				privilege.setGrantorName(InformixSecurityMetadata.required(rs, GRANTOR));
 				privilege.setGranteeName(InformixSecurityMetadata.required(rs, GRANTEE));
 				privilege.setGrantable("E".equals(auth));

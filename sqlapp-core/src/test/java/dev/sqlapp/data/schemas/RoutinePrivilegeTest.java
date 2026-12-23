@@ -10,9 +10,9 @@ class RoutinePrivilegeTest {
 	void xmlRetainsBothHierarchyValuesAndSpecificNames() throws Exception {
 		for (boolean hierarchy : new boolean[] { false, true }) {
 			for (String specific : new String[] { "P", "P_1" }) {
-				var original = privilege().setSpecificName(specific).setHierachy(hierarchy);
+				var original = privilege().setSpecificName(specific).setHierarchy(hierarchy);
 				RoutinePrivilege restored = SchemaUtils.readXml(new StringReader(original.asXml()));
-				assertEquals(hierarchy, restored.isHierachy());
+				assertEquals(hierarchy, restored.isHierarchy());
 				assertEquals(specific, restored.getSpecificName());
 				assertEquals(original, restored);
 			}
@@ -21,9 +21,9 @@ class RoutinePrivilegeTest {
 
 	@Test
 	void missingHierarchyAttributeKeepsTheLegacyDefault() throws Exception {
-		String xml = privilege().asXml().replaceAll("\\s+hierachy=\"(?:true|false)\"", "");
+		String xml = privilege().asXml().replaceAll("\\s+hierarchy=\"(?:true|false)\"", "");
 		RoutinePrivilege restored = SchemaUtils.readXml(new StringReader(xml));
-		assertTrue(restored.isHierachy());
+		assertTrue(restored.isHierarchy());
 	}
 
 	private static RoutinePrivilege privilege() {

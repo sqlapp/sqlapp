@@ -75,7 +75,7 @@ public class HsqlObjectPrivilegeReader extends ObjectPrivilegeReader {
 		obj.setGrantorName(getString(rs, GRANTOR));
 		obj.setGranteeName(getString(rs, GRANTEE));
 		obj.setGrantable("YES".equals(getString(rs, IS_GRANTABLE)));
-		obj.setHierachy("YES".equals(getString(rs, WITH_HIERARCHY)));
+		obj.setHierarchy("YES".equals(getString(rs, WITH_HIERARCHY)));
 		return obj;
 	}
 }

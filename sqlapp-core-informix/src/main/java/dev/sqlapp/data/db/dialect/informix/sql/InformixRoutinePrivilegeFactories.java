@@ -26,7 +26,7 @@ public final class InformixRoutinePrivilegeFactories {
 	}
 
 	private static String sql(RoutinePrivilege privilege, boolean grant) {
-		if (!"EXECUTE".equalsIgnoreCase(privilege.getPrivilege()) || privilege.isHierachy()
+		if (!"EXECUTE".equalsIgnoreCase(privilege.getPrivilege()) || privilege.isHierarchy()
 				|| (privilege.getState() != null && privilege.getState() != PrivilegeState.Grant))
 			throw new IllegalArgumentException("Informix routine privileges support ordinary EXECUTE grants only");
 		final String kind = privilege.getSpecifics().get("INFORMIX_ROUTINE_KIND");

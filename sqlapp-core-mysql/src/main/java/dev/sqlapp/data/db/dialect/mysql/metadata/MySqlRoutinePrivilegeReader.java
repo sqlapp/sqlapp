@@ -60,7 +60,7 @@ public class MySqlRoutinePrivilegeReader extends RoutinePrivilegeReader {
 			if ("GRANT".equals(privilege) && privileges.size() > 1)
 				continue;
 			RoutinePrivilege obj = new RoutinePrivilege();
-			obj.setHierachy(false);
+			obj.setHierarchy(false);
 			obj.setCatalogName("def");
 			obj.setSchemaName(getString(rs, "Db"));
 			obj.setObjectName(getString(rs, "Routine_name"));

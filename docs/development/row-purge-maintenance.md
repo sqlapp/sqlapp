@@ -2,11 +2,12 @@
 
 Status: proposed (2026-12-22).
 
-Implementation started (2026-12-23): the format-independent policy, structured
-filter model, typed cutoff computation/approval comparison, and strict
-`RowPurgePolicyFile` YAML reader are implemented. Metadata planning, SQL
-generation, deletion, run recording, dialect support, commands and Gradle tasks
-below remain proposed. These foundations alone cannot execute a purge.
+Implementation in progress (2026-12-24): the format-independent policy,
+structured filter model, typed cutoff computation/approval comparison, strict
+`RowPurgePolicyFile` YAML reader, and shared schema planning are implemented.
+Live metadata acquisition, row estimates, fingerprints/approved plan artifacts,
+SQL generation, deletion, run recording, dialect support, commands and Gradle
+tasks below remain proposed. These foundations alone cannot execute a purge.
 
 The Java common path is a report-only
 `new RowPurgePolicy(id, tableName, column, timeZone, retention)`; use
@@ -16,6 +17,26 @@ constructor accepts catalog/schema identity, filters, alignment, and optional
 below. `RowPurgeCutoff.compute(policy, column, baseTime)` uses the shared Schema
 `Column` type without JDBC access; `live.effectiveWithApproval(approved)` only
 compares typed bounds and does not replace the other apply safety checks.
+
+`new RowPurgePlanner().plan(policy, metadata, baseTime)` validates one policy;
+the list overload preserves policy order and checks duplicate IDs and resolved
+targets. `metadata` is a bulk collection of `RowPurgeTableMetadata` supplied by
+the future dialect inspector. Each entry contains the canonical Schema `Table`,
+an explicit table kind and optional `RowPurgeBatchStrategy`, verified range-index
+names, complete incoming FKs and DELETE-trigger names, and dialect diagnostics.
+Unknown metadata must be an error, not an empty list implying absence. The
+shared stage performs no JDBC access or SQL parsing, uses count mode `NONE`,
+and always returns `readyForExecution() == false`. It does not yet produce an
+`approvedPlanFile` artifact.
+
+Identifiers at this stage match the canonical Schema names exactly, including
+case; no case-insensitive fallback merges distinct quoted identifiers. Dialect
+input folding and quoting resolution remain part of live metadata integration.
+Resolved targets and converted filter values are retained independently of
+mutable input Tables. Shared converters retain their existing conversion policy
+(including fractional-to-integer truncation); failed or null conversions report
+`INVALID_FILTER`. JDBC temporal results become immutable `java.time` values;
+unsupported mutable converted values are rejected rather than bound unchanged.
 
 Builds on the [partition maintenance guide](../gradle-plugin/partition-maintenance.md),
 [partition retirement](partition-retirement.md), and
@@ -290,6 +311,15 @@ distinct filters emit `DUPLICATE_TABLE_TARGET` as a warning, not an error.
      `column` as a leading key (or after equality-filtered leading columns).
      Missing index reports `MISSING_INDEX` (`ERROR` when `requireIndex: true`,
      `WARNING` when `requireIndex: false`).
+     The initial shared stage accepts only enabled, unfiltered, whole-column
+     indexes whose range suitability was verified by the metadata provider.
+     Only `equals` filters satisfy leading columns; `in`, `notEquals`, and
+     null predicates do not. Expression, included, or prefix-length elements
+     cannot stand in for a leading key column. More advanced index implication
+     checks are deferred. Unique-key strategies exclude nullable, partial,
+     expression and disabled keys; constraints additionally require confirmed
+     enforcement and non-deferrability. Constraint-backed indexes with unknown
+     or deferred deferrability cannot bypass that check.
    - Incoming foreign keys:
      - `DENY`: any incoming FK is `REFERENCED_BY_FOREIGN_KEY` (`ERROR`).
      - `ALLOW_RESTRICT`: incoming FKs with `NO ACTION` or `RESTRICT` emit a
@@ -682,6 +712,13 @@ applyRowPurge {
    - Strategy-dependent unique-key requirements, including supported keyless
      tables; duplicate-target warnings after identity resolution; report-only
      status precedence and precondition versus execution failure boundaries.
+   - Exact catalog/schema/table resolution and case-distinct identifiers;
+     immutable resolved targets, filter conversion and duplicate detection
+     independent of AND filter order; unknown metadata blocks planning.
+   - Index prefixes after `equals` only, optional-index warnings, unverified
+     range suitability, nullable or partial unique keys, and deferred or
+     unenforced constraints; all incoming FK rules and explicit table/strategy
+     capability boundaries.
    - Chunk loop termination: exact multiple of `batchSize`, partial last batch,
      `maxRowsPerRun` cap, `maxDurationPerTable` cap, `LOCK_TIMEOUT` retry and
      exhaustion, `COMMIT_UNCERTAIN` connection abort, unordered `skipLocked`

@@ -33,6 +33,8 @@ import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 
+import dev.sqlapp.data.schemas.SchemaXmlFormat;
+
 public class StaxReader implements AutoCloseable {
 
 	private XMLStreamReader reader = null;
@@ -40,6 +42,11 @@ public class StaxReader implements AutoCloseable {
 	 * 読み込んでいる行番号
 	 */
 	private Location currentLocation = null;
+	/**
+	 * Whether the root element, whose Schema XML format version is checked, has
+	 * been reached.
+	 */
+	private boolean rootElementRead = false;
 	/**
 	 * Readerでサポートするイベント
 	 */
@@ -107,6 +114,8 @@ public class StaxReader implements AutoCloseable {
 	 */
 	public StaxReader(final XMLStreamReader reader) {
 		this.reader = reader;
+		// A reader that is already past the start of the document reads a fragment.
+		this.rootElementRead = reader.getEventType() != XMLStreamReader.START_DOCUMENT;
 	}
 
 	/**
@@ -265,6 +274,10 @@ public class StaxReader implements AutoCloseable {
 			if (supportEvents.contains(result)) {
 				final Location location = reader.getLocation();
 				currentLocation = location;
+				if (result == XMLStreamReader.START_ELEMENT && !rootElementRead) {
+					rootElementRead = true;
+					SchemaXmlFormat.checkVersion(this);
+				}
 				return result;
 			}
 		}

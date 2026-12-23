@@ -23,8 +23,8 @@ import static dev.sqlapp.util.CommonUtils.cast;
 import static dev.sqlapp.util.CommonUtils.eq;
 import static dev.sqlapp.util.CommonUtils.eqIgnoreCase;
 import static dev.sqlapp.util.CommonUtils.isEmpty;
+import static dev.sqlapp.util.CommonUtils.linkedMap;
 import static dev.sqlapp.util.CommonUtils.list;
-import static dev.sqlapp.util.CommonUtils.map;
 import static dev.sqlapp.util.CommonUtils.upperMap;
 
 import java.util.List;
@@ -156,12 +156,16 @@ public abstract class AbstractStaxElementHandler implements StaxElementHandler {
 
 	/**
 	 * 属性のマップの取得
+	 * <p>
+	 * The map keeps document order, so that attributes are applied in the same
+	 * order whatever their number.
+	 * </p>
 	 * 
 	 * @param reader
 	 */
 	protected Map<String, String> getAttributeMap(StaxReader reader) {
 		int size = reader.getAttributeCount();
-		Map<String, String> map = map(size, 1.0f);
+		Map<String, String> map = linkedMap(size, 1.0f);
 		for (int i = 0; i < size; i++) {
 			String key = reader.getAttributeLocalName(i);
 			String value = reader.getAttributeValue(i);

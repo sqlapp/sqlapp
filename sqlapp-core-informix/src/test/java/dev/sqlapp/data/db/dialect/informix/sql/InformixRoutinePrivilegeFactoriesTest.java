@@ -11,7 +11,7 @@ import dev.sqlapp.data.schemas.RoutinePrivilege;
 class InformixRoutinePrivilegeFactoriesTest {
 	private RoutinePrivilege privilege() {
 		var result = new RoutinePrivilege().setSchemaName("owner").setObjectName("routine")
-				.setSpecificName("specific\"name").setPrivilege("EXECUTE").setHierachy(false).setGranteeName("reader")
+				.setSpecificName("specific\"name").setPrivilege("EXECUTE").setHierarchy(false).setGranteeName("reader")
 				.setGrantorName("owner");
 		result.getSpecifics().put("INFORMIX_ROUTINE_KIND", "PROCEDURE");
 		result.getSpecifics().put("INFORMIX_ROUTINE_IDENTITY", "SPECIFIC_NAME");
@@ -119,7 +119,7 @@ class InformixRoutinePrivilegeFactoriesTest {
 		var before = new dev.sqlapp.data.schemas.Catalog("testdb");
 		var after = before.clone();
 		var table = new dev.sqlapp.data.schemas.ObjectPrivilege().setSchemaName("owner").setObjectName("items")
-				.setPrivilege("UPDATE").setGrantorName("owner").setGranteeName("table_delegate").setHierachy(false)
+				.setPrivilege("UPDATE").setGrantorName("owner").setGranteeName("table_delegate").setHierarchy(false)
 				.setGrantable(true);
 		var column = new dev.sqlapp.data.schemas.ColumnPrivilege().setSchemaName("owner").setTableName("items")
 				.setColumnName("label").setPrivilege("UPDATE").setGrantorName("table_delegate")
@@ -141,7 +141,7 @@ class InformixRoutinePrivilegeFactoriesTest {
 	void plansMixedPrivilegesAndProtectsColumnGrantsFromTableRevoke() {
 		var before = new dev.sqlapp.data.schemas.Catalog("testdb");
 		var tableGrant = new dev.sqlapp.data.schemas.ObjectPrivilege().setSchemaName("owner").setObjectName("items")
-				.setPrivilege("UPDATE").setGranteeName("reader").setGrantorName("owner").setHierachy(false)
+				.setPrivilege("UPDATE").setGranteeName("reader").setGrantorName("owner").setHierarchy(false)
 				.setGrantable(false);
 		before.getObjectPrivileges().add(tableGrant);
 		var after = before.clone();
@@ -175,7 +175,7 @@ class InformixRoutinePrivilegeFactoriesTest {
 	void removesTableGrantOptionOnlyWhenNoDownstreamGrantCanBeAffected() {
 		var before = new dev.sqlapp.data.schemas.Catalog("testdb");
 		var table = new dev.sqlapp.data.schemas.ObjectPrivilege().setSchemaName("owner").setObjectName("items")
-				.setPrivilege("UPDATE").setGrantorName("owner").setGranteeName("reader").setHierachy(false)
+				.setPrivilege("UPDATE").setGrantorName("owner").setGranteeName("reader").setHierarchy(false)
 				.setGrantable(true);
 		before.getObjectPrivileges().add(table);
 		var after = before.clone();
@@ -231,7 +231,7 @@ class InformixRoutinePrivilegeFactoriesTest {
 		before.getColumnPrivileges().getFirst().setGrantable(false);
 		after.getColumnPrivileges().clear();
 		var retained = new dev.sqlapp.data.schemas.ObjectPrivilege().setSchemaName("owner").setObjectName("items")
-				.setPrivilege("UPDATE").setGranteeName("reader").setGrantorName("owner").setHierachy(false)
+				.setPrivilege("UPDATE").setGranteeName("reader").setGrantorName("owner").setHierarchy(false)
 				.setGrantable(false);
 		before.getObjectPrivileges().add(retained);
 		after.getObjectPrivileges().add(retained.clone());
@@ -246,7 +246,7 @@ class InformixRoutinePrivilegeFactoriesTest {
 		RoutinePrivilege restored = dev.sqlapp.data.schemas.SchemaUtils
 				.readXml(new java.io.StringReader(original.asXml()));
 		assertEquals(sql(original, SqlType.GRANT), sql(restored, SqlType.GRANT));
-		assertFalse(restored.isHierachy());
+		assertFalse(restored.isHierarchy());
 	}
 
 	@Test
@@ -270,7 +270,7 @@ class InformixRoutinePrivilegeFactoriesTest {
 		assertThrows(IllegalArgumentException.class, () -> sql(privilege().setPrivilege("UPDATE"), SqlType.GRANT));
 		assertThrows(IllegalArgumentException.class,
 				() -> sql(privilege().setState(PrivilegeState.Deny), SqlType.GRANT));
-		assertThrows(IllegalArgumentException.class, () -> sql(privilege().setHierachy(true), SqlType.GRANT));
+		assertThrows(IllegalArgumentException.class, () -> sql(privilege().setHierarchy(true), SqlType.GRANT));
 		assertThrows(IllegalArgumentException.class, () -> sql(privilege().setSchemaName(null), SqlType.GRANT));
 		assertThrows(IllegalArgumentException.class,
 				() -> sql(privilege().setGranteeName("public").setGrantable(true), SqlType.GRANT));

@@ -95,7 +95,7 @@ class Db2NicknameSqlTest {
 		Table table = nickname();
 		schema.getTables().add(table);
 		catalog.getObjectPrivileges().add(new ObjectPrivilege().setSchemaName(schema.getName())
-				.setObjectName(table.getName()).setPrivilege("SELECT").setGranteeName("PUBLIC").setHierachy(false));
+				.setObjectName(table.getName()).setPrivilege("SELECT").setGranteeName("PUBLIC").setHierarchy(false));
 		var registry = DialectHolder.Db2_1215Dialect.createSqlFactoryRegistry();
 		SqlFactory<Catalog> create = registry.getSqlFactory(catalog, SqlType.CREATE);
 		var created = create.createSql(catalog).stream().map(o -> o.getSqlText()).toList();

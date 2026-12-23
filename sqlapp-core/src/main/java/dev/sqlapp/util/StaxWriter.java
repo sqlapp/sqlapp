@@ -38,6 +38,7 @@ import dev.sqlapp.data.converter.Converter;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.schemas.DbInfo;
 import dev.sqlapp.data.schemas.SchemaProperties;
+import dev.sqlapp.data.schemas.SchemaXmlFormat;
 import dev.sqlapp.util.xml.SimpleXMLStreamWriter;
 
 /**
@@ -106,7 +107,11 @@ public class StaxWriter {
 	 */
 	private boolean writePreserveSpace = true;
 	/**
-	 * 
+	 * Whether the root element gets the Schema XML format version.
+	 */
+	private boolean writeFormatVersion = true;
+	/**
+	 *
 	 */
 	private boolean writeAutoStartDocument = true;
 
@@ -126,6 +131,7 @@ public class StaxWriter {
 	public StaxWriter setHtmlMode() {
 		setWriteAutoStartDocument(false);
 		setWritePreserveSpace(false);
+		setWriteFormatVersion(false);
 		return this;
 	}
 
@@ -174,6 +180,10 @@ public class StaxWriter {
 		if (this.writeElementCount == 0) {
 			if (this.writePreserveSpace) {
 				writer.writeAttribute("xml:space", "preserve");
+			}
+			if (this.writeFormatVersion) {
+				writer.writeAttribute(SchemaXmlFormat.VERSION_ATTRIBUTE,
+						String.valueOf(SchemaXmlFormat.CURRENT_VERSION));
 			}
 		}
 		writeElementCount++;
@@ -240,6 +250,22 @@ public class StaxWriter {
 	 */
 	public StaxWriter setWritePreserveSpace(final boolean writePreserveSpace) {
 		this.writePreserveSpace = writePreserveSpace;
+		return this;
+	}
+
+	/**
+	 * @return whether the root element gets the Schema XML format version
+	 */
+	public boolean isWriteFormatVersion() {
+		return writeFormatVersion;
+	}
+
+	/**
+	 * @param writeFormatVersion whether the root element gets the Schema XML
+	 *                           format version; on by default
+	 */
+	public StaxWriter setWriteFormatVersion(final boolean writeFormatVersion) {
+		this.writeFormatVersion = writeFormatVersion;
 		return this;
 	}
 

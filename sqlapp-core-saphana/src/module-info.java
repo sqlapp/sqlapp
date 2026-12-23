@@ -24,12 +24,15 @@ module dev.sqlapp.core.saphana {
 	exports dev.sqlapp.data.db.dialect.saphana;
 	exports dev.sqlapp.data.db.dialect.saphana.bulk;
 	exports dev.sqlapp.data.db.dialect.saphana.metadata;
+	exports dev.sqlapp.data.db.dialect.saphana.model;
 	exports dev.sqlapp.data.db.dialect.saphana.partition;
 	exports dev.sqlapp.data.db.dialect.saphana.resolver;
 	provides dev.sqlapp.jdbc.bulk.BulkInsertProvider with
 			dev.sqlapp.data.db.dialect.saphana.bulk.SapHanaBulkInsertProvider;
 	provides dev.sqlapp.jdbc.bulk.BulkUpsertProvider with
 			dev.sqlapp.data.db.dialect.saphana.bulk.SapHanaBulkUpsertProvider;
+	provides dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider with
+			dev.sqlapp.data.db.dialect.saphana.model.SapHanaMigrationModelExecutorProvider;
 	provides dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with
 			dev.sqlapp.data.db.dialect.saphana.bulk.SapHanaSetBasedMigrationSnapshotProvider;
 }

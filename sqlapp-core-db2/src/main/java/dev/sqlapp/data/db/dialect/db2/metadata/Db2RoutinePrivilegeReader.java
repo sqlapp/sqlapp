@@ -70,7 +70,7 @@ public class Db2RoutinePrivilegeReader extends RoutinePrivilegeReader {
 				};
 				privilege.setObjectName(kind + " *");
 			}
-			privilege.setHierachy(true);
+			privilege.setHierarchy(true);
 		}
 		privilege.setPrivilege("EXECUTE");
 		String state = getString(rs, "EXECUTEAUTH");

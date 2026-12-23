@@ -315,7 +315,11 @@ class SpannerAlterTableFactoryTest {
 		final var rename = original.clone();
 		rename.getColumns().get("value").setName("renamed");
 		assertThrows(UnsupportedOperationException.class,
-				() -> registry.createSql(original.diff(rename, new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)), SqlType.ALTER));
+				() -> registry.createSql(
+						original.diff(rename,
+								new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
+										.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)),
+						SqlType.ALTER));
 		final var options = original.clone();
 		options.getSpecifics().put(SpannerCreateTableFactory.FULLTEXT_DICTIONARY_TABLE, true);
 		assertThrows(UnsupportedOperationException.class,

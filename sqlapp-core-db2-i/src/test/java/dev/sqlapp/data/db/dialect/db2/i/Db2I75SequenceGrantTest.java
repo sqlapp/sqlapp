@@ -100,7 +100,7 @@ class Db2I75SequenceGrantTest {
 		privilege.getSpecifics().remove("DB2_HOST_OBJECT_KIND");
 		assertThrows(IllegalArgumentException.class, () -> sql(privilege, SqlType.GRANT));
 		privilege.getSpecifics().put("DB2_HOST_OBJECT_KIND", "SEQUENCE");
-		privilege.setHierachy(true);
+		privilege.setHierarchy(true);
 		assertThrows(IllegalArgumentException.class, () -> sql(privilege, SqlType.GRANT));
 	}
 

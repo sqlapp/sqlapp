@@ -34,7 +34,7 @@ class Db2Zos13RoutineGrantTest {
 		assertEquals(catalog, restored);
 		assertEquals(2, catalog.clone().getRoutinePrivileges().size());
 		var privilege = restored.getRoutinePrivileges().get(0);
-		assertFalse(privilege.isHierachy());
+		assertFalse(privilege.isHierarchy());
 		assertTrue(privilege.isGrantable());
 		String text = sql(privilege, SqlType.GRANT);
 		assertTrue(text.contains("GRANT EXECUTE ON SPECIFIC FUNCTION \"App\".\"F1\" TO \"reader\""), text);
@@ -77,7 +77,7 @@ class Db2Zos13RoutineGrantTest {
 	@Test
 	void schemaScopesUnresolvedRoutinesAndPackageGranteesAreInventoryOnly() throws Exception {
 		var scope = read("scope");
-		assertTrue(scope.isHierachy());
+		assertTrue(scope.isHierarchy());
 		assertEquals("SCHEMA", scope.getSpecifics().get("DB2_HOST_ROUTINE_SCOPE"));
 		RoutinePrivilege restored = SchemaUtils.readXml(new StringReader(scope.asXml()));
 		assertThrows(IllegalArgumentException.class, () -> sql(restored, SqlType.GRANT));

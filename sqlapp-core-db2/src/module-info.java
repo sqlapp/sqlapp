@@ -27,6 +27,7 @@ module dev.sqlapp.core.db2mod {
 	exports dev.sqlapp.data.db.dialect.db2.common;
 	exports dev.sqlapp.data.db.dialect.db2.common.metadata;
 	exports dev.sqlapp.data.db.dialect.db2.metadata;
+	exports dev.sqlapp.data.db.dialect.db2.model;
 	exports dev.sqlapp.data.db.dialect.db2.resolver;
 	exports dev.sqlapp.data.db.dialect.db2.sql;
 	exports dev.sqlapp.data.db.dialect.db2.util;
@@ -36,6 +37,8 @@ module dev.sqlapp.core.db2mod {
 		dev.sqlapp.data.db.dialect.db2.bulk.Db2BulkUpsertProvider;
 	provides dev.sqlapp.jdbc.bulk.GeneratedKeyCounterProvider with
 		dev.sqlapp.data.db.dialect.db2.bulk.Db2GeneratedKeyCounterProvider;
+	provides dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider with
+		dev.sqlapp.data.db.dialect.db2.model.Db2MigrationModelExecutorProvider;
 	provides dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with
 		dev.sqlapp.data.db.dialect.db2.bulk.Db2SetBasedMigrationSnapshotProvider;
 }

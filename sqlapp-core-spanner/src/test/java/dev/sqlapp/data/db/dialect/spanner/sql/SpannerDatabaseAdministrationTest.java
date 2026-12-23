@@ -76,7 +76,7 @@ class SpannerDatabaseAdministrationTest {
 		final var original = new Catalog("test-db").setDialect(DialectHolder.defaultDialect);
 		final var target = original.clone().setDialect(DialectHolder.defaultDialect);
 		final var privilege = new dev.sqlapp.data.schemas.ObjectPrivilege().setObjectName("Orders")
-				.setSchemaName("Sales").setPrivilege("SELECT").setGranteeName("Reader").setHierachy(false);
+				.setSchemaName("Sales").setPrivilege("SELECT").setGranteeName("Reader").setHierarchy(false);
 		privilege.getSpecifics().put(SpannerGrantObjectPrivilegeFactory.OBJECT_TYPE, "TABLE");
 		target.getObjectPrivileges().add(privilege);
 		final var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
