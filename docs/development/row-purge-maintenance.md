@@ -96,6 +96,10 @@ partition maintenance:
    fixed `baseTime` is used.
 6. **Structured audit records**: every apply writes start and completion
    records atomically under `runDirectory` before and after DML.
+7. **Deletion performance first**: ordinary purges do not require a deletion
+   order. Prefer the dialect's simplest bounded deletion strategy and let the
+   optimizer choose the access path. Add ordering only when a concrete
+   requirement justifies its cost; v1 exposes no ordering option.
 
 ---
 
@@ -326,8 +330,12 @@ Policies run sequentially in file order. Each table runs as follows:
    - Commit the batch transaction.
    - Accumulate `deletedRows`, `completedBatches`, and elapsed time.
    - Stop conditions:
-     - `batchDeleted == 0`: all matching rows purged (`APPLIED`, or `NO_CHANGE`
-       if `deletedRows == 0`).
+     - `batchDeleted == 0` (when `skipLocked == false`): no matching rows
+       found (`APPLIED`, or `NO_CHANGE` if `deletedRows == 0`).
+     - `batchDeleted == 0` (when `skipLocked == true`): stop with
+       `stopReason: NO_UNLOCKED_ROWS` and `remainingRowsMayExist: true`.
+       Use `APPLIED` if any rows were deleted, otherwise `DEFERRED_LOCKED`;
+       this does not establish that all matching rows have been purged.
      - `batchDeleted < requestedBatchSize` (when `skipLocked == false`): all
        matching rows purged (`APPLIED`).
      - `deletedRows >= maxRowsPerRun`: cap reached (`APPLIED`,
@@ -339,8 +347,8 @@ Policies run sequentially in file order. Each table runs as follows:
 6. **Release session-level run lock** in `finally` (and restore session
    timeouts; if session state cannot be restored, discard the connection).
 7. **Write completion record**: atomically update the table record with final
-   status, `deletedRows`, `completedBatches`, `stopReason`, `elapsedMs`, and
-   any failure kind / SQLSTATE.
+   status, `deletedRows`, `completedBatches`, `stopReason`, `elapsedMs`,
+   `remainingRowsMayExist`, and any failure kind / SQLSTATE.
 
 ### Failure handling and `COMMIT_UNCERTAIN`
 
@@ -367,11 +375,12 @@ Policies run sequentially in file order. Each table runs as follows:
 
 | Status | Task succeeds? | Meaning |
 |---|---|---|
-| `APPLIED` | Yes | One or more rows deleted; completed or cleanly stopped at `maxRowsPerRun` / `maxDurationPerTable`. |
+| `APPLIED` | Yes | One or more rows deleted; completed or cleanly stopped at a cap or `NO_UNLOCKED_ROWS`. Inspect `stopReason` and `remainingRowsMayExist` for unfinished work. |
 | `NO_CHANGE` | Yes | Zero matching rows found (or report-only policy without `action`). |
 | `NOT_ALLOWED` | No | Policy requests `DELETE` but `allowedOperations` does not include `DELETE`. |
 | `NOT_APPLIED` | No | Precondition failed (plan issue, clock skew, approved plan mismatch, missing permissions). |
 | `DEFERRED_CONCURRENT` | No | Another run holds the session run lock for this table. |
+| `DEFERRED_LOCKED` | Yes | No rows deleted with `skipLocked: true`; matching locked rows may remain for a later run. |
 | `PARTIAL_FAILED` | No | Some batches committed (`deletedRows > 0`), then a later batch failed and rolled back. |
 | `FAILED` | No | Failed before any batch committed. |
 | `COMMIT_UNCERTAIN` | No | Commit outcome of a batch is unknown; connection discarded and table stopped. |
@@ -396,12 +405,17 @@ Each dialect provides a `RowPurgeSupport` implementation via
 `Dialect.createRowPurgeSupport()`. All SQL generation stays in the owning
 `sqlapp-core-{db}` module.
 
+The following strategies intentionally omit `ORDER BY`. Unique keys identify
+candidate rows where the dialect needs a subquery; they do not prescribe the
+deletion order. No keyset cursor is required. Actual throughput must be checked
+with representative indexes, data distributions, and execution plans.
+
 | Database | Batch `DELETE` strategy | Session run lock | `skipLocked` |
 |---|---|---|---|
-| **PostgreSQL** (10+) / **YugabyteDB** | `DELETE FROM s.t WHERE (pk1, ...) IN (SELECT pk1, ... FROM s.t WHERE <pred> ORDER BY pk1, ... LIMIT ? [FOR UPDATE SKIP LOCKED])` (or `ctid` for single non-partitioned table when `skipLocked` is false) | `pg_try_advisory_lock(k1, k2)` / `pg_advisory_unlock(k1, k2)` | Supported (`FOR UPDATE SKIP LOCKED`) |
-| **MySQL** (8.0+) / **MariaDB** (10.5+) | `DELETE FROM db.t WHERE <pred> ORDER BY pk1, ... LIMIT ?` (when `skipLocked: true` on MySQL 8.0.1+, two-step `SELECT pk ... FOR UPDATE SKIP LOCKED` + `DELETE WHERE (pk) IN (...)`) | `GET_LOCK(name, 0)` / `RELEASE_LOCK(name)` | Supported on MySQL 8.0.1+ (`SKIP LOCKED`) |
-| **SQL Server** (2016 SP1+) | `;WITH batch AS (SELECT TOP (?) pk1 FROM s.t WITH (ROWLOCK[, READPAST]) WHERE <pred> ORDER BY pk1) DELETE FROM batch` | `sp_getapplock(..., @LockOwner='Session', @LockTimeout=0)` / `sp_releaseapplock` | Supported (`READPAST`) |
-| **Oracle** (18c+) | `DELETE FROM s.t WHERE ROWID IN (SELECT rid FROM (SELECT ROWID AS rid FROM s.t WHERE <pred> ORDER BY pk1) WHERE ROWNUM <= ?)` | `DBMS_LOCK` (when permitted) or in-JVM cooperative lock | Deferred (requires `SELECT ... FOR UPDATE SKIP LOCKED` cursor) |
+| **PostgreSQL** (10+) / **YugabyteDB** | `DELETE FROM s.t WHERE (pk1, ...) IN (SELECT pk1, ... FROM s.t WHERE <pred> LIMIT ? [FOR UPDATE SKIP LOCKED])` (or `ctid` for single non-partitioned table when `skipLocked` is false) | `pg_try_advisory_lock(k1, k2)` / `pg_advisory_unlock(k1, k2)` | Supported (`FOR UPDATE SKIP LOCKED`) |
+| **MySQL** (8.0+) / **MariaDB** (10.5+) | `DELETE FROM db.t WHERE <pred> LIMIT ?` (when `skipLocked: true` on MySQL 8.0.1+, two-step `SELECT pk ... WHERE <pred> LIMIT ? FOR UPDATE SKIP LOCKED` + `DELETE WHERE (pk) IN (...)` in the same transaction) | `GET_LOCK(name, 0)` / `RELEASE_LOCK(name)` | Supported on MySQL 8.0.1+ (`SKIP LOCKED`) |
+| **SQL Server** (2016 SP1+) | `DELETE TOP (?) FROM s.t WHERE <pred>`; `skipLocked: true` uses `READPAST` with hints appropriate to the database's isolation settings | `sp_getapplock(..., @LockOwner='Session', @LockTimeout=0)` / `sp_releaseapplock` | Supported (`READPAST`) |
+| **Oracle** (18c+) | `DELETE FROM s.t WHERE ROWID IN (SELECT ROWID FROM s.t WHERE <pred> AND ROWNUM <= ?)` | `DBMS_LOCK` (when permitted) or in-JVM cooperative lock | Deferred (requires `SELECT ... FOR UPDATE SKIP LOCKED` cursor) |
 | **Db2 LUW** | `DELETE FROM (SELECT 1 FROM s.t WHERE <pred> FETCH FIRST ? ROWS ONLY)` | In-JVM cooperative lock (or `DBMS_LOCK`) | `SKIP LOCKED DATA` (optional) |
 | **H2** (test/embedded) | `DELETE FROM s.t WHERE <pred> LIMIT ?` | In-JVM cooperative lock | Not supported (`UNSUPPORTED_OPTION` if enabled) |
 | **ClickHouse / Vertica** | Not supported (`UNSUPPORTED`) | — | — |
@@ -412,15 +426,16 @@ When `skipLocked: true`, a batch may skip locked rows and delete fewer than
 `batchSize` rows even though more expired rows exist later in the table, or it
 may encounter only locked rows (`batchDeleted == 0`).
 
-To avoid re-scanning the same locked rows on every iteration:
+No ordering or keyset cursor is needed to terminate the loop:
 
-- Track the **keyset cursor** (the maximum PK tuple deleted in the previous
-  batch) when `skipLocked: true` and advance `WHERE <pred> AND (pk1, ...) > (?, ...)`
-  across batches within the same run.
-- Because the keyset cursor moves strictly forward, the loop is guaranteed to
-  terminate in at most `ceil(table_rows / batchSize)` iterations.
-- Any rows that were locked and skipped are naturally picked up by the next
-  scheduled run.
+- Each successful non-empty batch deletes rows and consumes the finite
+  `maxRowsPerRun` budget. `maxDurationPerTable` provides an additional soft
+  budget; statement timeouts and bounded retries also apply.
+- A partial non-empty batch continues within those budgets. A zero-row batch
+  stops immediately with `NO_UNLOCKED_ROWS`; it is not retried in a busy loop.
+- Set `remainingRowsMayExist: true` when stopping at either cap or at
+  `NO_UNLOCKED_ROWS`. Skipped rows are eligible again on the next scheduled
+  run; completion is not guaranteed while other transactions keep them locked.
 
 ---
 
@@ -489,8 +504,11 @@ applyRowPurge {
    - `policyFingerprint` and `stateFingerprint` stability and change detection.
    - Chunk loop termination: exact multiple of `batchSize`, partial last batch,
      `maxRowsPerRun` cap, `maxDurationPerTable` cap, `LOCK_TIMEOUT` retry and
-     exhaustion, `COMMIT_UNCERTAIN` connection abort, `skipLocked` keyset
-     cursor progression.
+     exhaustion, `COMMIT_UNCERTAIN` connection abort, unordered `skipLocked`
+     batches, continuation after partial batches, and immediate zero-row stop
+     with `NO_UNLOCKED_ROWS` / `DEFERRED_LOCKED` reporting.
+   - SQL generation uses bounded deletion without `ORDER BY` or a keyset
+     predicate, including SQL Server's direct `DELETE TOP (?)` strategy.
 2. **In-memory integration tests (H2)**:
    - End-to-end `PlanRowPurgeCommand` and `ApplyRowPurgeCommand` including
      composite PKs, structured `filters`, `approvedPlanFile` match/mismatch,
