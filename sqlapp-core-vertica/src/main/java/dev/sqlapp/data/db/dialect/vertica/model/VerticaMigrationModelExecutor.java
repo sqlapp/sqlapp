@@ -81,7 +81,7 @@ public final class VerticaMigrationModelExecutor extends AbstractMigrationModelE
 	static final int MAX_IDENTIFIER_BYTES = 128;
 	private static final Set<DataType> TYPES = EnumSet.of(DataType.BOOLEAN, DataType.BIGINT, DataType.DOUBLE,
 			DataType.DECIMAL, DataType.NUMERIC, DataType.CHAR, DataType.VARCHAR, DataType.LONGVARCHAR, DataType.BINARY,
-			DataType.VARBINARY, DataType.LONGVARBINARY, DataType.UUID, DataType.DATE, DataType.TIME, DataType.TIMESTAMP,
+			DataType.VARBINARY, DataType.LONGVARBINARY, DataType.DATE, DataType.TIME, DataType.TIMESTAMP,
 			DataType.TIME_WITH_TIMEZONE, DataType.TIMESTAMP_WITH_TIMEZONE);
 	private static final Set<DataType> FLOATS = EnumSet.of(DataType.REAL, DataType.FLOAT, DataType.DOUBLE);
 	/** Declared types Vertica stores as another type without loss. */
@@ -720,8 +720,9 @@ public final class VerticaMigrationModelExecutor extends AbstractMigrationModelE
 	/**
 	 * Fails when casting a value to its output type would change it. Vertica
 	 * truncates text and rounds numbers and times silently, so every value is cast
-	 * back and compared; CHAR comparisons ignore trailing blanks, so character
-	 * lengths are compared too. Text and binary lengths are bytes.
+	 * back and compared; CHAR comparisons ignore trailing blanks, so byte lengths
+	 * are compared too (CHARACTER_LENGTH does not take LONG VARCHAR). Text and
+	 * binary lengths are bytes.
 	 */
 	private void validateConversions(Connection connection, MigrationModel model, Table source, Table desired,
 			String stage) throws SQLException {
@@ -731,8 +732,8 @@ public final class VerticaMigrationModelExecutor extends AbstractMigrationModelE
 				(column, expression) -> "OCTET_LENGTH(" + expression + ") > " + column.getLength());
 		try {
 			MigrationModelStages.validateConversions(connection, model, source, desired, stage, TYPES, this::identifier,
-					(back, name) -> different(back, name) + " OR CHARACTER_LENGTH(" + back + ") <> CHARACTER_LENGTH("
-							+ name + ")",
+					(back, name) -> different(back, name) + " OR OCTET_LENGTH(" + back + ") <> OCTET_LENGTH(" + name
+							+ ")",
 					sql);
 		} catch (SQLException e) {
 			if (e.getSQLState() != null && e.getSQLState().startsWith("22"))
@@ -744,7 +745,9 @@ public final class VerticaMigrationModelExecutor extends AbstractMigrationModelE
 	}
 
 	static String different(String left, String right) {
-		return "(" + left + " IS DISTINCT FROM " + right + ")";
+		// Vertica rejects IS DISTINCT FROM inside aggregates and <=> for LONG types.
+		return "(" + left + " <> " + right + " OR " + left + " IS NULL AND " + right + " IS NOT NULL OR " + left
+				+ " IS NOT NULL AND " + right + " IS NULL)";
 	}
 
 	private void validateType(Column column) {
@@ -825,8 +828,6 @@ public final class VerticaMigrationModelExecutor extends AbstractMigrationModelE
 			return "DATE";
 		if (value instanceof java.sql.Time || value instanceof java.time.LocalTime)
 			return "TIME";
-		if (value instanceof UUID)
-			return "UUID";
 		throw new IllegalArgumentException(
 				"Unsupported Vertica model parameter type: " + value.getClass().getSimpleName());
 	}

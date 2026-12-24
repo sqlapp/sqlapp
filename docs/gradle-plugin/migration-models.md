@@ -1614,3 +1614,57 @@ and data tests commit or roll back as one transaction.
   `transactionId`; a lost commit acknowledgement must be reconciled manually.
 
 The container tests run against Informix 12.10.FC12, 14.10.FC9 and 15.0.1.0.3.
+
+## Vertica models {#vertica-models}
+
+Vertica 25.1 and later (`sqlapp-core-vertica`) run VIEW, TABLE and INCREMENTAL
+models from the same command and Gradle task. Vertica commits the open
+transaction with every DDL statement, so the run uses an auto-commit connection:
+each DDL statement commits, and the rows and incremental lineage of each model
+are published together in one model-owned DML transaction. A later model or
+data-test failure keeps the models published before it.
+
+- Without `schema`, outputs go to the current schema of the connection (the first
+  schema of its search path, for example `jdbc:vertica://host:5433/VMart?SearchPath=mart`).
+  Vertica compares names without case, also quoted ones: a model named `order`
+  refers to an existing `"Order"`.
+- Each output carries a comment such as `sqlapp-vertica-table:1 id=<hash> owner=<uuid>`
+  (`sqlapp-vertica-view:1 id=<hash>` for views). Relations without the marker,
+  or renamed ones, are refused. `CREATE OR REPLACE VIEW` drops the comment of a
+  view, so sqlapp writes the marker again after each replacement; if that fails,
+  the error names the `COMMENT ON VIEW` statement to run. Incremental lineage is
+  kept in a `SQLAPP_TRANSFORM_STATE` table in the schema of the output and changes
+  with the rows; the name is reserved.
+- `AUTO` replaces rows with DELETE and INSERT. Explicit `TRUNCATE` is rejected:
+  Vertica commits TRUNCATE at once, apart from the lineage. INCREMENTAL merges on
+  the declared primary key.
+- `lockTimeout` sets `ALTER SESSION SET LockTimeout` in whole seconds while each
+  model builds, and the session value is restored afterwards. Without it the
+  session value applies. sqlapp takes no locks between runs, so callers
+  coordinate writers of the outputs.
+- Rows are staged in local temporary tables (`ON COMMIT PRESERVE ROWS`), which
+  are dropped after each model. Values that would change when cast to the output
+  type are refused, including text Vertica would truncate and numbers or times it
+  would round.
+- Because DDL cannot be rolled back, a view whose existing columns would change is
+  refused before `CREATE OR REPLACE VIEW` runs; new trailing columns are allowed.
+  Its grants are kept. A compatible table keeps its projections, grants and
+  dependent views. Changed table columns or primary keys and view/table kind
+  changes are refused; `rebuildStructure` and tree steps are not supported.
+  Temporary, flex and external tables, tables with immutable rows, live aggregate
+  projections, identity or AUTO_INCREMENT columns, SET USING or DEFAULT USING
+  columns, incoming foreign keys or access policies are refused.
+- Supported declared types: BOOLEAN, TINYINT, SMALLINT, INT, BIGINT (all stored as
+  Vertica's 64-bit INTEGER), REAL, FLOAT, DOUBLE (stored as DOUBLE PRECISION),
+  DECIMAL, NUMERIC, CHAR, VARCHAR and BINARY, VARBINARY (at most 65000 bytes),
+  LONGVARCHAR, LONGVARBINARY, DATE, TIME, TIMESTAMP and TIME and TIMESTAMP WITH
+  TIME ZONE. Text and binary lengths are bytes and must be declared. Convert UUID
+  values to text in the model SELECT.
+  Identifiers hold 128 bytes. VIEW models need parameter-free SQL. Vertica cannot
+  describe an untyped parameter, so bound parameters are cast to a type taken
+  from their value. Names are always quoted.
+- A failed or uncertain publication raises `VerticaModelPublicationException`
+  with its outcome; review the output and its lineage before retrying.
+
+The container tests run against Vertica 25.1.0. Earlier Vertica versions are
+refused, because no public image of them is available to test against.

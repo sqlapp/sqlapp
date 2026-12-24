@@ -351,8 +351,43 @@ abstract class VerticaTransformIntegrationSupport {
 						+ " '10:00:01'::TIME AS \"t\", 'ab'::VARBINARY(4) AS \"bin\", 'x'::LONG VARCHAR(100) AS \"long\"");
 		assertEquals(java.sql.Date.valueOf("2024-01-02"), scalar("SELECT \"since\" FROM \"Typed\""));
 		assertEquals("é", scalar("SELECT \"label\" FROM \"Typed\""));
+		Object id = relationId("Typed");
+		begin(inferred).materialize(connection, inferred,
+				"SELECT 1 AS \"n\", 1.25 AS \"d\", TRUE AS \"b\", 1.5::FLOAT AS \"f\", /*since*/'2000-01-01'::DATE"
+						+ " AS \"since\", /*label*/'x' AS \"label\", '2024-01-02 03:04:05.123456'::TIMESTAMP AS \"ts\","
+						+ " '10:00:01'::TIME AS \"t\", 'ab'::VARBINARY(4) AS \"bin\", 'x'::LONG VARCHAR(100) AS \"long\"");
+		assertEquals(id, relationId("Typed"), "an inferred table matches its result on the next run");
 		assertEquals(10L, count("SELECT COUNT(*) FROM v_catalog.columns WHERE table_schema = '" + schema
 				+ "' AND table_name = 'Typed'"));
+		assertEquals(0, stages());
+	}
+
+	@Test
+	void declaredTypesBuildAndMatchTheirTableOnTheNextRun() throws Exception {
+		var typed = model("Declared", MigrationModel.Materialization.TABLE,
+				List.of(new MigrationModelColumn("id", DataType.SMALLINT, null, null, true),
+						new MigrationModelColumn("tiny", DataType.TINYINT, null, null, false),
+						new MigrationModelColumn("real", DataType.REAL, null, null, false),
+						new MigrationModelColumn("double", DataType.DOUBLE, null, null, false),
+						new MigrationModelColumn("amount", DataType.NUMERIC, 10L, 2, false),
+						new MigrationModelColumn("code", DataType.CHAR, 3L, null, false),
+						new MigrationModelColumn("bytes", DataType.BINARY, 2L, null, false),
+						new MigrationModelColumn("ttz", DataType.TIME_WITH_TIMEZONE, null, null, false),
+						new MigrationModelColumn("tstz", DataType.TIMESTAMP_WITH_TIMEZONE, null, null, false),
+						new MigrationModelColumn("text", DataType.LONGVARCHAR, 100000L, null, false),
+						new MigrationModelColumn("blob", DataType.LONGVARBINARY, 100000L, null, false)),
+				List.of("id"));
+		String query = "SELECT 1 AS \"id\", 2 AS \"tiny\", 1.5::FLOAT AS \"real\", 2.5::FLOAT AS \"double\","
+				+ " 12.34 AS \"amount\", 'ab' AS \"code\", HEX_TO_BINARY('0102') AS \"bytes\","
+				+ " '10:00:01+02'::TIMETZ AS \"ttz\","
+				+ " '2024-01-02 03:04:05+00'::TIMESTAMPTZ AS \"tstz\", REPEAT('x'::LONG VARCHAR(100000), 70000) AS"
+				+ " \"text\", HEX_TO_BINARY('ff')::LONG VARBINARY(100000) AS \"blob\"";
+		begin(typed).materialize(connection, typed, query);
+		Object id = relationId("Declared");
+		begin(typed).materialize(connection, typed, query);
+		assertEquals(id, relationId("Declared"), "the second run keeps the table");
+		assertEquals(70000L, count("SELECT OCTET_LENGTH(\"text\") FROM \"Declared\""));
+		assertEquals("ab ", scalar("SELECT \"code\" FROM \"Declared\""));
 		assertEquals(0, stages());
 	}
 

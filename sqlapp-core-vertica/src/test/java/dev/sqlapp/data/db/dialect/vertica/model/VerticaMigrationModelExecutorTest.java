@@ -114,7 +114,8 @@ class VerticaMigrationModelExecutorTest {
 		assertEquals("TIMESTAMPTZ", VerticaMigrationModelExecutor.parameterType(java.time.OffsetDateTime.now()));
 		assertEquals("DATE", VerticaMigrationModelExecutor.parameterType(java.time.LocalDate.now()));
 		assertEquals("TIME", VerticaMigrationModelExecutor.parameterType(java.time.LocalTime.now()));
-		assertEquals("UUID", VerticaMigrationModelExecutor.parameterType(UUID.randomUUID()));
+		assertThrows(IllegalArgumentException.class,
+				() -> VerticaMigrationModelExecutor.parameterType(UUID.randomUUID()));
 		assertThrows(IllegalArgumentException.class,
 				() -> VerticaMigrationModelExecutor.parameterType(new BigDecimal("1E-1025")));
 		assertThrows(IllegalArgumentException.class, () -> VerticaMigrationModelExecutor.parameterType(new Object()));
@@ -126,5 +127,7 @@ class VerticaMigrationModelExecutorTest {
 		assertEquals("NUMERIC(10,2)",
 				executor.type(new Column("c").setDataType(DataType.NUMERIC).setLength(10).setScale(2)));
 		assertEquals("BIGINT", executor.type(new Column("c").setDataType(DataType.BIGINT)));
+		assertEquals("DOUBLE PRECISION", executor.type(new Column("c").setDataType(DataType.DOUBLE)),
+				"Vertica has no type named DOUBLE");
 	}
 }

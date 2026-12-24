@@ -1188,3 +1188,50 @@ VIEW、TABLE、INCREMENTALモデルを実行できます。ログ付きデータ
   コミット応答が失われた場合は手動で突き合わせてください。
 
 コンテナテストはInformix 12.10.FC12、14.10.FC9、15.0.1.0.3で実行しています。
+
+## Verticaのモデル {#vertica-models}
+
+Vertica 25.1以降（`sqlapp-core-vertica`）では、同じコマンド・Gradleタスクから
+VIEW、TABLE、INCREMENTALモデルを実行できます。VerticaはDDL文のたびに実行中のトランザクションを
+コミットするため、実行には自動コミットの接続を使います。DDL文はそれぞれコミットされ、
+各モデルの行と増分リネージは、モデルごとのDMLトランザクション1つでまとめて公開します。
+後のモデルやデータテストが失敗しても、それより前に公開したモデルは残ります。
+
+- `schema`を省略すると、接続のカレントスキーマ（search pathの先頭のスキーマ。例:
+  `jdbc:vertica://host:5433/VMart?SearchPath=mart`）に出力します。
+  Verticaは引用符で囲んだ名前も大文字小文字を区別せずに比較するため、`order`という名前のモデルは
+  既存の`"Order"`を指します。
+- 各出力には`sqlapp-vertica-table:1 id=<hash> owner=<uuid>`のようなコメントを付けます
+  （ビューは`sqlapp-vertica-view:1 id=<hash>`）。マーカーのない関係や名前を変えた関係は拒否します。
+  `CREATE OR REPLACE VIEW`はビューのコメントを消すため、sqlappは置き換えのたびにマーカーを書き直します。
+  書き直しに失敗した場合は、実行すべき`COMMENT ON VIEW`文をエラーに示します。
+  増分リネージは出力と同じスキーマの`SQLAPP_TRANSFORM_STATE`表に保持し、行と一緒に変更します。
+  この名前は予約済みです。
+- `AUTO`はDELETEとINSERTで行を置き換えます。明示的な`TRUNCATE`は拒否します。
+  VerticaはTRUNCATEをその場でコミットし、リネージと一緒に公開できないためです。
+  INCREMENTALは宣言した主キーでMERGEします。
+- `lockTimeout`は、各モデルの構築中だけ`ALTER SESSION SET LockTimeout`を秒単位の整数で設定し、
+  構築後にセッションの値へ戻します。指定しない場合はセッションの値に従います。
+  sqlappは実行をまたいだロックを取らないため、出力への書き込みは呼び出し側で調整してください。
+- 行はローカル一時表（`ON COMMIT PRESERVE ROWS`）にステージングし、モデルごとに削除します。
+  出力の型へのキャストで値が変わる場合は拒否します。Verticaが切り詰めるテキストや、
+  丸める数値・時刻も対象です。
+- DDLはロールバックできないため、既存の列が変わるビューは`CREATE OR REPLACE VIEW`の前に拒否します
+  （末尾への列の追加は可能）。ビューの権限は残ります。互換性のある表は、プロジェクション、権限、
+  依存するビューを保ちます。表の列や主キーの変更、ビューと表の種類の変更は拒否し、
+  `rebuildStructure`とツリーステップは未対応です。一時表、フレックス表、外部表、
+  不変行（immutable rows）を持つ表、ライブ集約プロジェクション、IDENTITY・AUTO_INCREMENT列、
+  SET USING・DEFAULT USING列、参照される外部キー、アクセスポリシーを持つ表は拒否します。
+- 宣言できる型はBOOLEAN、TINYINT、SMALLINT、INT、BIGINT（いずれもVerticaの64ビットINTEGERとして格納）、
+  REAL、FLOAT、DOUBLE（DOUBLE PRECISIONとして格納）、DECIMAL、NUMERIC、CHAR、VARCHAR、BINARY、
+  VARBINARY（65000バイトまで）、LONGVARCHAR、LONGVARBINARY、DATE、TIME、TIMESTAMP、
+  タイムゾーン付きのTIMEとTIMESTAMPです。テキストとバイナリの長さはバイト数で、宣言が必要です。
+  UUIDの値はモデルのSELECTでテキストに変換してください。
+  識別子は128バイトまでです。VIEWモデルはパラメーターのないSQLが必要です。Verticaは型のない
+  パラメーターを記述できないため、バインドパラメーターは値から決めた型にキャストします。
+  名前は常に引用符で囲みます。
+- 公開に失敗した場合や結果が不確かな場合は、結果を示す`VerticaModelPublicationException`を送出します。
+  再実行の前に、出力とそのリネージを確認してください。
+
+コンテナテストはVertica 25.1.0で実行しています。テストできる公開イメージがないため、
+それより前のVerticaは拒否します。

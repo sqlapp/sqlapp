@@ -98,7 +98,7 @@ public class Vertica extends Dialect {
 			type.setColumnTypeMatcher("BIGINT", "INTEGER", "INT", "INT8", "SMALLINT");
 		});
 		// Double
-		getDbDataTypes().addDouble(type -> {
+		getDbDataTypes().addDouble("DOUBLE PRECISION", type -> {
 			type.setColumnTypeMatcher("DOUBLE", "DOUBLE PRECISION", "FLOAT", "REAL");
 		});
 		// Date
