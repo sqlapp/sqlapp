@@ -285,7 +285,9 @@ SQL を生成します。
 リーダーはキャッシュなしのシーケンスに`0`を返すようになりました。DB2 LUW、H2、SAP HANA、
 Vertica、PostgreSQL、CockroachDBではカタログの`CACHE 1`がキャッシュなしを意味し、`0`として
 読み込みます。このため既定のPostgreSQLやCockroachDBのシーケンスは`0`になります。
-サイズなしのSQL Server `CACHE`は指定なしとして読み込みます。
+サイズなしのSQL Server `CACHE`は指定なしとして読み込みます。Vertica
+のIDENTITY列も同じ規則に従い、キャッシュ`1`を`0`として読み込み、
+`identityCacheSize="0"`からはキャッシュ`1`を生成します。
 
 サイズを指定しない場合に`NO CACHE`を生成しなくなりました。Db2 11.1のCREATEは
 `NO CACHE`を出力せず、句を省略します。ALTERでサイズを指定なしに変える場合、Oracleは既定値の

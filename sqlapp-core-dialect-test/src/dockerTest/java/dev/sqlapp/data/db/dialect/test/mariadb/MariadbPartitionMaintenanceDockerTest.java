@@ -93,9 +93,14 @@ class MariadbPartitionMaintenanceDockerTest {
 		}
 	}
 
+	/**
+	 * A container in UTC. The driver asks for TLS by default, which 10.5 does not
+	 * set up by itself, so the test connections do without it.
+	 */
 	private static MariaDBContainer container(String image) {
 		return ReusableTestcontainers.configure(new MariaDBContainer(image).withCommand("--default-time-zone=+00:00")
-				.withUrlParam("connectionTimeZone", "UTC").withUrlParam("forceConnectionTimeZoneToSession", "true"));
+				.withUrlParam("connectionTimeZone", "UTC").withUrlParam("forceConnectionTimeZoneToSession", "true")
+				.withUrlParam("sslMode", "disable"));
 	}
 
 	private static void prepareArchiveDb(MariaDBContainer db) throws SQLException {
@@ -687,9 +692,7 @@ class MariadbPartitionMaintenanceDockerTest {
 	@CsvSource({ "mariadb:10.5,created,false", "mariadb:11.4,created,false", "mariadb:10.5,TO_DAYS(created),true",
 			"mariadb:11.4,TO_DAYS(created),true" })
 	void aNullKeyInTheLowestPartitionStopsTheDetach(String image, String key, boolean zeroDate) throws Exception {
-		// the driver asks for TLS, which 10.5 does not set up by itself
-		MariaDBContainer db = image.equals("mariadb:11.4") ? main
-				: (MariaDBContainer) container(image).withUrlParam("sslMode", "disable");
+		MariaDBContainer db = image.equals("mariadb:11.4") ? main : container(image);
 		if (db != main) {
 			ReusableTestcontainers.start(db);
 		}

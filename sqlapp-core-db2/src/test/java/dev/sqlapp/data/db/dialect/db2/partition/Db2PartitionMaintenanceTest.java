@@ -419,6 +419,34 @@ class Db2PartitionMaintenanceTest {
 	/** {@code getDatabaseMajorVersion()} of the lock connections. */
 	private static int majorVersion = 12;
 
+	/** {@code getAutoCommit()} of the lock connections, and their rollbacks. */
+	private static boolean autoCommit = true;
+
+	private static int rollbacks;
+
+	/**
+	 * A release in manual commit is rolled back: Db2 does not let a connection
+	 * close with the unit of work of the release open (ERRORCODE -4471).
+	 */
+	@Test
+	void releaseInManualCommitEndsItsUnitOfWork() throws SQLException {
+		Db2PartitionApplySupport support = new Db2PartitionApplySupport();
+		ParentTableIdentity parent = new ParentTableIdentity(93L, "APP", "EVENTS_UOW");
+		autoCommit = false;
+		rollbacks = 0;
+		try {
+			java.sql.Connection connection = lockConnection("DB2LOCK", new boolean[] { false }, true, 0, null);
+			assertTrue(support.tryLock(connection, parent));
+			support.transactionEnded(connection);
+			assertEquals(1, rollbacks);
+			// nothing is held: no unit of work is started
+			support.transactionEnded(connection);
+			assertEquals(1, rollbacks);
+		} finally {
+			autoCommit = true;
+		}
+	}
+
 	/**
 	 * A connection for the run lock: {@code moduleExists} is what
 	 * {@code SYSCAT.MODULES} shows, {@code requestResult} what
@@ -437,6 +465,11 @@ class Db2PartitionMaintenanceTest {
 		return (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(loader,
 				new Class<?>[] { java.sql.Connection.class }, (p, m, a) -> switch (m.getName()) {
 				case "isClosed" -> closed[0];
+				case "getAutoCommit" -> autoCommit;
+				case "rollback" -> {
+					rollbacks++;
+					yield null;
+				}
 				case "getMetaData" -> java.lang.reflect.Proxy.newProxyInstance(loader,
 						new Class<?>[] { java.sql.DatabaseMetaData.class }, (mp, mm, ma) -> switch (mm.getName()) {
 						case "getDatabaseMajorVersion" -> majorVersion;

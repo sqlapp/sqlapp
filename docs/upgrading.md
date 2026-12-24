@@ -383,7 +383,9 @@ still accepted.
 Readers now return `0` for a sequence without a cache. On DB2 LUW, H2, SAP HANA,
 Vertica, PostgreSQL and CockroachDB, catalog `CACHE 1` means no cache and reads
 as `0`; a default PostgreSQL or CockroachDB sequence therefore reads as `0`. SQL
-Server `CACHE` without a size reads as absent.
+Server `CACHE` without a size reads as absent. Vertica identity columns follow the
+same rule: a cache of `1` reads as `0`, and `identityCacheSize="0"` generates a
+cache of `1`.
 
 An unspecified size no longer generates `NO CACHE`. Db2 11.1 CREATE omits the
 clause instead of emitting `NO CACHE`. When ALTER changes a size to absent, Oracle

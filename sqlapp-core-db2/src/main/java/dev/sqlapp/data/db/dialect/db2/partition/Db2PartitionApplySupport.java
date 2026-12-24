@@ -541,12 +541,20 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 			return;
 		}
 		List<String> failed = new ArrayList<>();
+		boolean ran = false;
 		synchronized (tokens) {
 			for (LockToken token : tokens) {
+				ran |= token.dbmsHandle() != null;
 				if (!releaseToken(connection, token)) {
 					failed.add(token.name());
 				}
 			}
+		}
+		if (ran && !connection.getAutoCommit()) {
+			// the release ran in a new unit of work, which the driver does not let a
+			// connection close with (ERRORCODE -4471); a rollback keeps the release,
+			// checked on 12.1.5
+			connection.rollback();
 		}
 		if (!failed.isEmpty()) {
 			throw new SQLException("The run lock could not be released: " + failed);
