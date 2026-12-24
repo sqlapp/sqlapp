@@ -53,7 +53,7 @@ import dev.sqlapp.data.schemas.SchemaProperties;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.properties.NameProperty;
 import dev.sqlapp.data.schemas.rowiterator.DataFormat;
-import dev.sqlapp.data.schemas.rowiterator.ExcelUtils;
+import dev.sqlapp.data.db.command.util.ExcelUtils;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.data.db.command.exceptions.InvalidFileTypeException;
 import dev.sqlapp.exceptions.InvalidPropertyException;
@@ -206,7 +206,7 @@ public abstract class AbstractSchemaFileCommand extends AbstractCommand
 
 	private void readWorkbookFile(DataFormat workbookFileType, File file, InputStream is, Properties properties)
 			throws UnsupportedEncodingException, IOException, EncryptedDocumentException, InvalidFormatException {
-		Workbook workbook = DataFormat.parse(file).createWorkBook(is);
+		Workbook workbook = ExcelUtils.openWorkbook(DataFormat.parse(file), is);
 		int numberOdSheets = workbook.getNumberOfSheets();
 		for (int sheetNo = 0; sheetNo < numberOdSheets; sheetNo++) {
 			Sheet sheet = workbook.getSheetAt(sheetNo);

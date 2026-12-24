@@ -47,7 +47,7 @@ import javax.xml.stream.XMLStreamException;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.schemas.AbstractObjectXmlReaderHandler.ChildObjectHolder;
 import dev.sqlapp.data.schemas.properties.CreatedAtProperty;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor;
 import dev.sqlapp.data.schemas.properties.IdProperty;
 import dev.sqlapp.data.schemas.properties.LastAlteredAtProperty;
 import dev.sqlapp.data.schemas.properties.OrdinalProperty;
@@ -747,8 +747,8 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 		if (clone.getDialect() == null) {
 			clone.setDialect(this.getDialect());
 		}
-		final Set<ISchemaProperty> properties = SchemaUtils.getAllSchemaProperties(this.getClass());
-		for (final ISchemaProperty prop : properties) {
+		final Set<SchemaPropertyDescriptor> properties = SchemaUtils.getAllSchemaProperties(this.getClass());
+		for (final SchemaPropertyDescriptor prop : properties) {
 			final Object value = prop.getCloneValue(this);
 			prop.setValue(clone, value);
 		}
@@ -760,7 +760,7 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 				EqualsUtils.getEqualsSupplier(value, targetValue));
 	}
 
-	protected boolean equals(final ISchemaProperty props, final T target, final EqualsHandler equalsHandler) {
+	protected boolean equals(final SchemaPropertyDescriptor props, final T target, final EqualsHandler equalsHandler) {
 		return equals(props.getLabel(), target, props.getValue(this), props.getValue(target), equalsHandler);
 	}
 
@@ -769,7 +769,7 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 		return equalsHandler.valueEquals(propertyName, this, target, value, targetValue, booleanSupplier);
 	}
 
-	protected boolean equals(final ISchemaProperty props, final T target, final EqualsHandler equalsHandler,
+	protected boolean equals(final SchemaPropertyDescriptor props, final T target, final EqualsHandler equalsHandler,
 			final BooleanSupplier booleanSupplier) {
 		return equals(props.getLabel(), target, props.getValue(this), props.getValue(target), equalsHandler,
 				booleanSupplier);

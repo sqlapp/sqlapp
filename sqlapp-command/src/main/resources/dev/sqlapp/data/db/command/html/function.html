@@ -59,7 +59,7 @@ int no=1;
 						<tr>
 							<td @{renderOptions.tableBodyColAttr("#")}>@{no++}</td>
 							<td @{renderOptions.tableBodyColAttr("Name")}>@{escape(column.name)}</td>
-							<td @{renderOptions.tableBodyColAttr("Readonly")}>@{renderOptions.checkIcon(column.readonly)}</td>
+							<td @{renderOptions.tableBodyColAttr("Readonly")}>@{renderOptions.checkIcon(column.readOnly)}</td>
 							<td @{renderOptions.tableBodyColAttr("Direction")}>@{escape(column.direction)}</td>
 							<td @{renderOptions.tableBodyColAttr("DataType")}>@{coalesce(column.dataTypeName, column.dataType, "")}</td>
 							<td @{renderOptions.tableBodyColAttr("Length")}>@{escape(column.length)}</td>

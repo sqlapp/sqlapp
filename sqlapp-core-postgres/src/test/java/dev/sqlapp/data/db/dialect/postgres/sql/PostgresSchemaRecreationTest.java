@@ -75,7 +75,7 @@ class PostgresSchemaRecreationTest extends AbstractPostgresSqlFactoryTest {
 			var index = new dev.sqlapp.data.schemas.Index("active_items");
 			table.getIndexes().add(index);
 			index.getColumns().add("id", dev.sqlapp.data.schemas.Order.Desc);
-			index.getIncludes().add("label");
+			index.getIncludedColumns().add("label");
 			index.getSpecifics().put("fillfactor", "80");
 			index.setWhere("length(label) > 0");
 			String sql = registry.createSql(index, SqlType.CREATE).get(0).getSqlText();
@@ -112,7 +112,7 @@ class PostgresSchemaRecreationTest extends AbstractPostgresSqlFactoryTest {
 		var index = table.getIndexes().add("unique_code");
 		index.setUnique(true);
 		index.getColumns().add("code");
-		index.getIncludes().add("label");
+		index.getIncludedColumns().add("label");
 		index.setWhere("length(label) > 0");
 		index.getSpecifics().put(PostgresCreateIndexFactory.NULLS_NOT_DISTINCT, "true");
 		for (int major : new int[] { 11, 14, 15, 18 }) {

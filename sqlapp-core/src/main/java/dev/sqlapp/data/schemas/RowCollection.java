@@ -118,7 +118,7 @@ public final class RowCollection
 	/**
 	 * @param addDbObjectFilter the addDbObjectFilter to set
 	 */
-	public void setAddDbObjectFilter(AddDbObjectPredicate addDbObjectFilter) {
+	public void setAddDbObjectPredicate(AddDbObjectPredicate addDbObjectFilter) {
 		this.addDbObjectPredicate = addDbObjectFilter;
 	}
 

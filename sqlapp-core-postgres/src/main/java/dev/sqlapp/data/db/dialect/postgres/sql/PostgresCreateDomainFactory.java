@@ -58,7 +58,7 @@ public class PostgresCreateDomainFactory extends AbstractCreateDomainFactory<Pos
 			if (!isEmpty(obj.getCheck()))
 				builder.space()._add("CHECK (")._add(obj.getCheck())._add(")");
 			for (var check : obj.getChecks()) {
-				if (!check.isEnable() || check.getDeferrability() != null
+				if (!check.isEnabled() || check.getDeferrability() != null
 						&& check.getDeferrability() != dev.sqlapp.data.schemas.Deferrability.NotDeferrable) {
 					throw new IllegalArgumentException(
 							"PostgreSQL domain checks must be enabled and not deferrable: " + check.getName());

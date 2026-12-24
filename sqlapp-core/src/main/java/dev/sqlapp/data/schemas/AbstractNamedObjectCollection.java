@@ -32,7 +32,7 @@ import java.util.Map;
 import java.util.Set;
 
 import dev.sqlapp.data.schemas.properties.CatalogNameProperty;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor;
 import dev.sqlapp.util.CaseInsensitiveMap;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.EqualsUtils;
@@ -692,8 +692,8 @@ public abstract class AbstractNamedObjectCollection<T extends AbstractNamedObjec
 		for (int i = 0; i < size; i++) {
 			obj.add((T) this.get(i).clone());
 		}
-		final Set<ISchemaProperty> properties = SchemaUtils.getAllSchemaProperties(this.getClass());
-		for (final ISchemaProperty prop : properties) {
+		final Set<SchemaPropertyDescriptor> properties = SchemaUtils.getAllSchemaProperties(this.getClass());
+		for (final SchemaPropertyDescriptor prop : properties) {
 			final Object value = prop.getCloneValue(this);
 			prop.setValue(obj, value);
 		}

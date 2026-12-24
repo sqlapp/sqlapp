@@ -123,9 +123,9 @@ class Db2Zos13DiffTest {
 		var changed = view.clone();
 		changed.setStatement("SELECT 2 FROM SYSIBM.SYSDUMMY1");
 		assertThrows(IllegalArgumentException.class, () -> diff(view, changed));
-		var mask = new Mask("M").setSchemaName("APP").setTableName("T").setColumnName("B").setEnable(true);
+		var mask = new Mask("M").setSchemaName("APP").setTableName("T").setColumnName("B").setEnabled(true);
 		mask.setStatement("CASE WHEN 1=1 THEN B END");
-		var disabled = mask.clone().setEnable(false);
+		var disabled = mask.clone().setEnabled(false);
 		assertEquals("ALTER MASK \"APP\".\"M\" DISABLE", join(diff(mask, disabled)));
 		assertEquals("DROP MASK \"APP\".\"M\"", join(dialect.createSqlFactoryRegistry().createSql(mask, SqlType.DROP)));
 	}

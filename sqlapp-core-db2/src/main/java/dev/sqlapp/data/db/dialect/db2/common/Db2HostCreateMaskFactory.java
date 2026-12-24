@@ -57,6 +57,6 @@ public class Db2HostCreateMaskFactory extends AbstractCreateMaskFactory<Db2SqlBu
 		builder.appendIndent(1);
 		builder.lineBreak()._add(String.join("\n", mask.getStatement()).strip());
 		builder.appendIndent(-1);
-		builder.lineBreak()._add(mask.isEnable() ? "ENABLE" : "DISABLE");
+		builder.lineBreak()._add(mask.isEnabled() ? "ENABLE" : "DISABLE");
 	}
 }

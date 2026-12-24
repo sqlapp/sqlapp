@@ -19,9 +19,42 @@
 
 package dev.sqlapp.data.schemas.properties;
 
-public interface EnableProperty<T> {
+import java.util.List;
 
-	boolean isEnable();
+import dev.sqlapp.util.xml.StaxElementHandler;
 
-	T setEnable(boolean value);
+public interface SchemaPropertyDescriptor {
+
+	Class<?> getPropertyClass();
+
+	Class<?> getGetterPropertyClass();
+
+	Class<?> getSetterPropertyClass();
+
+	Class<?> getValueClass();
+
+	Object getDefaultValue();
+
+	boolean isGetterInstanceof(Object obj);
+
+	boolean isSetterInstanceof(Object obj);
+
+	boolean isInstanceof(Object obj);
+
+	boolean isValueInstanceof(Object obj);
+
+	boolean setValue(Object obj, Object value);
+
+	SchemaPropertyDescriptor getDependent();
+
+	boolean isEnabled(Object obj);
+
+	Object getValue(Object obj);
+
+	Object getCloneValue(Object obj);
+
+	List<StaxElementHandler> getXmlHandlers();
+
+	String getLabel();
+
 }

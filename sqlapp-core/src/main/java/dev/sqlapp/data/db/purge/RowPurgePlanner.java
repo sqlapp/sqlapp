@@ -205,7 +205,7 @@ public final class RowPurgePlanner {
 		constraints.sort(Comparator.comparing(UniqueConstraint::isPrimaryKey).reversed()
 				.thenComparing(UniqueConstraint::getName, Comparator.nullsFirst(Comparator.naturalOrder())));
 		for (UniqueConstraint constraint : constraints) {
-			if (!constraint.isEnable() || !Boolean.TRUE.equals(constraint.getEnforced())
+			if (!constraint.isEnabled() || !Boolean.TRUE.equals(constraint.getEnforced())
 					|| constraint.getDeferrability() != Deferrability.NotDeferrable) {
 				continue;
 			}
@@ -218,7 +218,7 @@ public final class RowPurgePlanner {
 				Comparator.nullsFirst(Comparator.naturalOrder()))).toList()) {
 			boolean deferredConstraint = constraints.stream().anyMatch(c -> Objects.equals(c.getIndexName(), index.getName())
 					&& c.getDeferrability() != Deferrability.NotDeferrable);
-			if (index.isEnable() && index.isUnique() && empty(index.getWhere()) && !deferredConstraint) {
+			if (index.isEnabled() && index.isUnique() && empty(index.getWhere()) && !deferredConstraint) {
 				List<String> names = keyColumns(table, index.getColumns(), true);
 				if (!names.isEmpty()) {
 					return names;
@@ -249,7 +249,7 @@ public final class RowPurgePlanner {
 		Set<String> equalities = new HashSet<>();
 		filters.stream().filter(f -> f.operator() == RowPurgeFilter.Operator.EQUALS).forEach(f -> equalities.add(f.column()));
 		for (Index index : metadata.table().getIndexes()) {
-			if (!index.isEnable() || !empty(index.getWhere()) || !metadata.rangeIndexNames().contains(index.getName())) {
+			if (!index.isEnabled() || !empty(index.getWhere()) || !metadata.rangeIndexNames().contains(index.getName())) {
 				continue;
 			}
 			for (ReferenceColumn column : index.getColumns()) {

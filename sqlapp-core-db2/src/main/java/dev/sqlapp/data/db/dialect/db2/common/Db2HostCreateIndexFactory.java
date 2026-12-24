@@ -48,7 +48,7 @@ public class Db2HostCreateIndexFactory extends CreateIndexFactory {
 		String where = index.getWhere() == null || index.getWhere().isBlank() ? null : index.getWhere().strip();
 		if (whereNotNull && !index.isUnique())
 			throw new IllegalArgumentException("UNIQUE WHERE NOT NULL requires a unique index: " + index.getName());
-		if (!index.getIncludes().isEmpty() && (platform != Platform.ZOS || !index.isUnique()))
+		if (!index.getIncludedColumns().isEmpty() && (platform != Platform.ZOS || !index.isUnique()))
 			throw new IllegalArgumentException(
 					"INCLUDE columns require a unique Db2 for z/OS index: " + index.getName());
 		if (where != null && platform != Platform.IBM_I)
@@ -56,7 +56,7 @@ public class Db2HostCreateIndexFactory extends CreateIndexFactory {
 		if (cluster && platform != Platform.ZOS)
 			throw new IllegalArgumentException("CLUSTER indexes require Db2 for z/OS: " + index.getName());
 		boolean withoutOverlaps = flag(index, Db2HostIndexes.BUSINESS_TIME_WITHOUT_OVERLAPS);
-		if (withoutOverlaps && (platform != Platform.ZOS || !index.isUnique() || !index.getIncludes().isEmpty()
+		if (withoutOverlaps && (platform != Platform.ZOS || !index.isUnique() || !index.getIncludedColumns().isEmpty()
 				|| !Db2HostCreateTableFactory.hasBusinessTime(table)))
 			throw new IllegalArgumentException(
 					"BUSINESS_TIME WITHOUT OVERLAPS requires a unique z/OS index on a BUSINESS_TIME table: "
@@ -79,10 +79,10 @@ public class Db2HostCreateIndexFactory extends CreateIndexFactory {
 		if (withoutOverlaps)
 			builder._add(", BUSINESS_TIME WITHOUT OVERLAPS");
 		builder._add(")");
-		if (!index.getIncludes().isEmpty()) {
+		if (!index.getIncludedColumns().isEmpty()) {
 			builder._add(" INCLUDE (");
 			count = 0;
-			for (var column : index.getIncludes()) {
+			for (var column : index.getIncludedColumns()) {
 				if (!column.getStatement().isEmpty())
 					throw new IllegalArgumentException("INCLUDE requires named columns: " + index.getName());
 				builder.comma(count++ > 0).name(column.getName());

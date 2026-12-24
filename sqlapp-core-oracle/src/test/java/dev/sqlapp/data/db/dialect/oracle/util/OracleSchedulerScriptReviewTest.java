@@ -9,7 +9,7 @@ import dev.sqlapp.data.db.dialect.oracle.util.OracleSchedulerScriptReview.Kind;
 
 class OracleSchedulerScriptReviewTest {
 	private Event job(String name) {
-		Event event = new Event(name).setSchemaName("APP").setEnable(false);
+		Event event = new Event(name).setSchemaName("APP").setEnabled(false);
 		event.getSpecifics().put("oracle.scheduler.definition",
 				"BEGIN\n -- 日本語\n dbms_scheduler.create_job('" + name + "');\nEND;\n/");
 		snapshot(event, "oracle.scheduler.", "APP", name);
@@ -58,9 +58,9 @@ class OracleSchedulerScriptReviewTest {
 	void rejectsMissingOrStaleCapturesAndEnabledObjects() {
 		assertThrows(IllegalArgumentException.class, () -> OracleSchedulerScriptReview.collect(List.of()));
 		Event event = job("J1");
-		event.setEnable(true);
+		event.setEnabled(true);
 		assertThrows(IllegalArgumentException.class, () -> OracleSchedulerScriptReview.collect(List.of(event)));
-		event.setEnable(false).setName("RENAMED");
+		event.setEnabled(false).setName("RENAMED");
 		assertThrows(IllegalArgumentException.class, () -> OracleSchedulerScriptReview.collect(List.of(event)));
 		event.setName("J1").setSchemaName("OTHER");
 		assertThrows(IllegalArgumentException.class, () -> OracleSchedulerScriptReview.collect(List.of(event)));

@@ -52,7 +52,7 @@ class Oracle10gEventReaderTest {
 		Schema restored = SchemaUtils.readXml(new java.io.StringReader(schema.asXml()));
 		assertEquals(2, restored.getEvents().size());
 		Event event = restored.getEvents().get("job.one");
-		assertFalse(event.isEnable());
+		assertFalse(event.isEnabled());
 		assertEquals(List.of("BEGIN NULL; END;"), event.getStatement());
 		assertEquals("JOB", event.getSpecifics().get("oracle.scheduler.kind"));
 		assertEquals("2026-11-01T01:30:00.123456 America/New_York -04:00",
@@ -68,7 +68,7 @@ class Oracle10gEventReaderTest {
 		Event event = new Oracle10gEventReader(DialectHolder.oracle26aiDialect).createEvent(row(Map.of("OWNER", "APP",
 				"JOB_NAME", "JOB", "ENABLED", "TRUE", "PROGRAM_OWNER", "SHARED", "PROGRAM_NAME", "PROGRAM",
 				"SCHEDULE_OWNER", "SHARED", "SCHEDULE_NAME", "SCHEDULE", "NUMBER_OF_ARGUMENTS", "2")));
-		assertTrue(event.isEnable());
+		assertTrue(event.isEnabled());
 		assertNull(event.getDefiner());
 		assertEquals("SHARED", event.getSpecifics().get("oracle.scheduler.PROGRAM_OWNER"));
 		assertEquals("SCHEDULE", event.getSpecifics().get("oracle.scheduler.SCHEDULE_NAME"));
@@ -108,7 +108,7 @@ class Oracle10gEventReaderTest {
 				assertTrue(failure.getMessage().contains("read-only"));
 			}
 			assertTrue(registry.getSqlFactory(event, SqlType.ALTER).createDiffSql(event.diff(event.clone())).isEmpty());
-			Event changed = event.clone().setEnable(false);
+			Event changed = event.clone().setEnabled(false);
 			assertThrows(IllegalArgumentException.class,
 					() -> registry.getSqlFactory(event, SqlType.ALTER).createDiffSql(event.diff(changed)));
 			Schema schema = new Schema("APP");

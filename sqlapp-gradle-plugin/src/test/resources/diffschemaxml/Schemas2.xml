@@ -2,7 +2,7 @@
 <schemas xml:space="preserve" formatVersion="1">
 	<schema name="PUBLIC" productName="HSQL Database Engine" productMajorVersion="2" productMinorVersion="7" productRevision="4" characterSemantics="Char" catalogName="PUBLIC">
 		<tables>
-			<table name="TAB1" readonly="false" tableType="Memory">
+			<table name="TAB1" readOnly="false" tableType="Memory">
 				<columns>
 					<column name="DATE_COL" dataType="DATE"/>
 					<column name="TIME_COL" dataType="TIME"/>

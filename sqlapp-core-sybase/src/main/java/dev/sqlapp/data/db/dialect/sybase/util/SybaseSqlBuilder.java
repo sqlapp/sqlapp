@@ -166,7 +166,7 @@ public class SybaseSqlBuilder extends AbstractSqlBuilder<SybaseSqlBuilder> {
 		if (!CommonUtils.isEmpty(obj.getDefaultValue())) {
 			this.space().eq().space()._add(obj.getDefaultValue());
 		}
-		if (obj.getReadonly() != null && obj.getReadonly().booleanValue()) {
+		if (obj.getReadOnly() != null && obj.getReadOnly().booleanValue()) {
 			this.space().readonly();
 		}
 	}

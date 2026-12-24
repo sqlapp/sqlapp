@@ -116,7 +116,7 @@ public class PhoenixAlterTableFactory extends AlterTableFactory {
 							"Phoenix index dependencies cannot be inferred for column deletion: " + index.getName()
 									+ "; remove the index explicitly before dropping columns");
 				if (index.getColumns().stream().anyMatch(column -> deletedNames.contains(column.getName()))
-						|| index.getIncludes().stream().anyMatch(column -> deletedNames.contains(column.getName()))) {
+						|| index.getIncludedColumns().stream().anyMatch(column -> deletedNames.contains(column.getName()))) {
 					throw new IllegalArgumentException("Phoenix target index still references a deleted column: "
 							+ index.getName() + "; remove or update that index in the target model");
 				}
@@ -208,7 +208,7 @@ public class PhoenixAlterTableFactory extends AlterTableFactory {
 	private static Table normalizeIndexFamilies(Table table) {
 		if (table == null || table.getIndexes().stream()
 				.noneMatch(index -> index.getColumns().stream().anyMatch(column -> hasRedundantFamily(column, table))
-						|| index.getIncludes().stream().anyMatch(column -> hasRedundantFamily(column, table))))
+						|| index.getIncludedColumns().stream().anyMatch(column -> hasRedundantFamily(column, table))))
 			return table;
 		final var copy = table.clone();
 		for (var index : copy.getIndexes())
@@ -221,7 +221,7 @@ public class PhoenixAlterTableFactory extends AlterTableFactory {
 			return;
 		for (var key : index.getColumns())
 			removeRedundantFamily(key, owner);
-		for (var column : index.getIncludes())
+		for (var column : index.getIncludedColumns())
 			removeRedundantFamily(column, owner);
 	}
 

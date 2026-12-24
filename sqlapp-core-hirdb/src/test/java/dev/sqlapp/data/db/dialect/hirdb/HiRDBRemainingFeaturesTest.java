@@ -85,7 +85,7 @@ class HiRDBRemainingFeaturesTest {
 			table.getColumns().add(new Column("PAYLOAD").setDataType(DataType.INT));
 			var index = new Index("IX").setIndexType(type);
 			index.getColumns().add("ID");
-			index.getIncludes().add("PAYLOAD");
+			index.getIncludedColumns().add("PAYLOAD");
 			table.getIndexes().add(index);
 			var error = assertThrows(UnsupportedOperationException.class, () -> sql(index, SqlType.CREATE));
 			assertTrue(error.getMessage().contains("included columns"));

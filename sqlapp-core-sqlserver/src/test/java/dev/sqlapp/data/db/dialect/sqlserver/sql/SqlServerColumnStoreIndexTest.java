@@ -145,7 +145,7 @@ class SqlServerColumnStoreIndexTest {
 	@Test
 	void unsupportedDefinitionsAreRejected() {
 		Index index = nonclustered(table(), "Amount");
-		index.getIncludes().add(new Column("Region"));
+		index.getIncludedColumns().add(new Column("Region"));
 		assertTrue(fails(16, index).getMessage().contains("INCLUDE"));
 		index = nonclustered(table());
 		index.getColumns().add(new Column("Amount"), Order.Desc);

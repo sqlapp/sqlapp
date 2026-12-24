@@ -59,7 +59,7 @@ final class SqlServerMetadataAuditAssertions {
 				for (var constraint : before.getConstraints()) {
 					var actual = after.getConstraints().get(constraint.getName());
 					assertNotNull(actual);
-					assertEquals(constraint.isEnable(), actual.isEnable());
+					assertEquals(constraint.isEnabled(), actual.isEnabled());
 					assertEquals(constraint.getSpecifics().get("is_not_trusted"),
 							actual.getSpecifics().get("is_not_trusted"));
 					assertEquals(constraint.getSpecifics().get("is_not_for_replication"),
@@ -80,14 +80,14 @@ final class SqlServerMetadataAuditAssertions {
 				assertEquals("false",
 						verified.getConstraints().get(prefix + "_UN").getSpecifics().get("is_not_trusted"));
 				Table disabled = verified.clone();
-				disabled.getConstraints().get(prefix + "_UN").setEnable(false);
+				disabled.getConstraints().get(prefix + "_UN").setEnabled(false);
 				disabled.getConstraints().get(prefix + "_UN").getSpecifics().put("is_not_trusted", "true");
 				for (var operation : alter.createDiffSql(verified.diff(disabled)))
 					sql.execute(operation.getSqlText());
-				assertFalse(reader.getAllFull(connection).get(0).getConstraints().get(prefix + "_UN").isEnable());
+				assertFalse(reader.getAllFull(connection).get(0).getConstraints().get(prefix + "_UN").isEnabled());
 				sql.execute("INSERT INTO dbo." + child + " VALUES (1,2,-1,-1)");
 				Table invalidTrusted = disabled.clone();
-				invalidTrusted.getConstraints().get(prefix + "_UN").setEnable(true);
+				invalidTrusted.getConstraints().get(prefix + "_UN").setEnabled(true);
 				invalidTrusted.getConstraints().get(prefix + "_UN").getSpecifics().put("is_not_trusted", "false");
 				var validate = alter.createDiffSql(disabled.diff(invalidTrusted));
 				assertThrows(java.sql.SQLException.class, () -> {
@@ -146,7 +146,7 @@ final class SqlServerMetadataAuditAssertions {
 					assertEquals(3, restored.getPartitioning().getPartitions().size());
 					assertEquals(1, restored.getIndexes().get("IX_SHARED").getColumns().size());
 					assertEquals(Order.Desc, restored.getIndexes().get("IX_FILTERED").getColumns().get(0).getOrder());
-					assertEquals("NOTE", restored.getIndexes().get("IX_FILTERED").getIncludes().get(0).getName());
+					assertEquals("NOTE", restored.getIndexes().get("IX_FILTERED").getIncludedColumns().get(0).getName());
 					assertNotNull(restored.getIndexes().get("IX_FILTERED").getWhere());
 					assertEquals(prefix + "_PS",
 							restored.getIndexes().get("IX_SHARED").getPartitioning().getPartitionSchemeName());
@@ -233,7 +233,7 @@ final class SqlServerMetadataAuditAssertions {
 				reader.setSchemaName("dbo");
 				reader.setObjectName(name);
 				Table original = reader.getAllFull(connection).get(0);
-				assertTrue(original.getSystemVersioning().isEnable());
+				assertTrue(original.getSystemVersioning().isEnabled());
 				assertEquals(history, original.getSystemVersioning().getHistoryTableName());
 				assertTrue(original.getColumns().get("VALID_FROM").isHidden());
 				assertEquals("VALID_TO", original.getTemporalPeriods().get(0).getEndColumnName());
@@ -258,13 +258,13 @@ final class SqlServerMetadataAuditAssertions {
 					sql.execute(operation.getSqlText());
 				assertFalse(reader.getAllFull(connection).get(0).getColumns().get("VALID_FROM").isHidden());
 				Table disabled = altered.clone();
-				disabled.toSystemVersioning().setEnable(false);
+				disabled.toSystemVersioning().setEnabled(false);
 				for (var operation : alterFactory.createDiffSql(altered.diff(disabled)))
 					sql.execute(operation.getSqlText());
 				Table readDisabled = reader.getAllFull(connection).get(0);
-				assertFalse(readDisabled.getSystemVersioning().isEnable());
+				assertFalse(readDisabled.getSystemVersioning().isEnabled());
 				Table reenabled = readDisabled.clone();
-				reenabled.toSystemVersioning().setEnable(true).setHistoryTableSchemaName("dbo")
+				reenabled.toSystemVersioning().setEnabled(true).setHistoryTableSchemaName("dbo")
 						.setHistoryTableName(history);
 				if (retentionSupported)
 					dev.sqlapp.data.db.dialect.sqlserver.util.SqlServerTemporalOptions
@@ -299,7 +299,7 @@ final class SqlServerMetadataAuditAssertions {
 						.setDataType(dev.sqlapp.data.db.datatype.DataType.NVARCHAR).setLength(80));
 				for (var operation : alterFactory.createDiffSql(beforeAdd.diff(withColumn)))
 					sql.execute(operation.getSqlText());
-				assertTrue(reader.getAllFull(connection).get(0).getSystemVersioning().isEnable());
+				assertTrue(reader.getAllFull(connection).get(0).getSystemVersioning().isEnabled());
 				try (var rows = sql.executeQuery("SELECT EXTRA_VALUE FROM dbo." + history)) {
 					assertTrue(rows.next());
 					assertNull(rows.getString(1));
@@ -347,7 +347,7 @@ final class SqlServerMetadataAuditAssertions {
 				temporalAgain.getSpecifics().put("temporal_type", "SYSTEM_VERSIONED_TEMPORAL_TABLE");
 				for (var operation : alterFactory.createDiffSql(readOrdinary.diff(temporalAgain)))
 					sql.execute(operation.getSqlText());
-				assertTrue(reader.getAllFull(connection).get(0).getSystemVersioning().isEnable());
+				assertTrue(reader.getAllFull(connection).get(0).getSystemVersioning().isEnabled());
 				try (var rows = sql.executeQuery("SELECT VALUE FROM dbo." + name + " WHERE ID=1")) {
 					assertTrue(rows.next());
 					assertEquals(20, rows.getInt(1));

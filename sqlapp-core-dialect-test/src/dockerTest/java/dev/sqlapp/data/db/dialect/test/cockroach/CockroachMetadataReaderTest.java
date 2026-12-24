@@ -659,7 +659,7 @@ class CockroachMetadataReaderTest {
 
 			var next = actual.clone();
 			next.getIndexes().remove("by_label");
-			next.getIndexes().add("by_payload", next.getColumns().get("id")).getIncludes().add("payload");
+			next.getIndexes().add("by_payload", next.getColumns().get("id")).getIncludedColumns().add("payload");
 			apply(c, actual.diff(next));
 			var changed = read(c, name).getTables().get("items");
 			assertNull(changed.getIndexes().get("by_label"));

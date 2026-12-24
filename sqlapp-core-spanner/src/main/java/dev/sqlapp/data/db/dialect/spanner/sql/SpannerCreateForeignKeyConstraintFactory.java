@@ -43,7 +43,7 @@ public class SpannerCreateForeignKeyConstraintFactory
 				&& delete != CascadeRule.SetNull) {
 			throw new UnsupportedOperationException("Unsupported Cloud Spanner foreign-key delete action: " + delete);
 		}
-		if (!constraint.isEnable() && delete != null && delete != CascadeRule.None) {
+		if (!constraint.isEnabled() && delete != null && delete != CascadeRule.None) {
 			throw new IllegalArgumentException(
 					"Cloud Spanner NOT ENFORCED foreign keys cannot have delete actions: " + constraint.getName());
 		}
@@ -52,7 +52,7 @@ public class SpannerCreateForeignKeyConstraintFactory
 
 	@Override
 	protected void addCascadeRule(final ForeignKeyConstraint constraint, final SpannerSqlBuilder builder) {
-		if (constraint.isEnable() && constraint.getDeleteRule() != null) {
+		if (constraint.isEnabled() && constraint.getDeleteRule() != null) {
 			builder.space()._add("ON DELETE ")
 					._add(constraint.getDeleteRule() == CascadeRule.None ? "NO ACTION" : constraint.getDeleteRule());
 		}
@@ -61,7 +61,7 @@ public class SpannerCreateForeignKeyConstraintFactory
 
 	@Override
 	protected void addAfter(final ForeignKeyConstraint constraint, final SpannerSqlBuilder builder) {
-		if (!constraint.isEnable()) {
+		if (!constraint.isEnabled()) {
 			builder.space()._add("NOT ENFORCED");
 		}
 	}

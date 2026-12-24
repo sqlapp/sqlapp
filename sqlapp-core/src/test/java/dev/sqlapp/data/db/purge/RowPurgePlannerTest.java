@@ -50,7 +50,7 @@ class RowPurgePlannerTest {
 		table.getColumns().add(new Column("id").setDataType(DataType.BIGINT).setNotNull(true));
 		table.getColumns().add(new Column("created_at").setDataType(DataType.DATE));
 		table.getColumns().add(new Column("status").setDataType(DataType.VARCHAR));
-		table.getIndexes().add(new Index("ix_expiry", table.getColumns().get("created_at")).setEnable(true));
+		table.getIndexes().add(new Index("ix_expiry", table.getColumns().get("created_at")).setEnabled(true));
 		return table;
 	}
 
@@ -97,7 +97,7 @@ class RowPurgePlannerTest {
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, KEY)), NOW), Code.NO_UNIQUE_KEY));
 		table.getColumns().add(new Column("tenant").setDataType(DataType.INT).setNotNull(true));
 		table.getIndexes().add(new Index("uk_jobs", table.getColumns().get("tenant"), table.getColumns().get("id"))
-				.setEnable(true).setUnique(true));
+				.setEnabled(true).setUnique(true));
 		RowPurgePlan plan = planner.plan(policy(), List.of(metadata(table, KEY)), NOW);
 		assertFalse(plan.hasErrors());
 		assertEquals(List.of("tenant", "id"), plan.target().rowIdentityColumns());
@@ -123,13 +123,13 @@ class RowPurgePlannerTest {
 	@Test
 	void rejectsPartialDisabledAndExpressionUniqueIndexes() {
 		Table table = table(null, "public");
-		Index unique = new Index("uk_jobs", table.getColumns().get("id")).setUnique(true).setEnable(true);
+		Index unique = new Index("uk_jobs", table.getColumns().get("id")).setUnique(true).setEnabled(true);
 		table.getIndexes().add(unique);
 		unique.setWhere("id > 0");
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, KEY)), NOW), Code.NO_UNIQUE_KEY));
-		unique.setWhere(null).setEnable(false);
+		unique.setWhere(null).setEnabled(false);
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, KEY)), NOW), Code.NO_UNIQUE_KEY));
-		unique.setEnable(true);
+		unique.setEnabled(true);
 		unique.getColumns().getFirst().setExpression("abs(id)");
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, KEY)), NOW), Code.NO_UNIQUE_KEY));
 	}
@@ -137,7 +137,7 @@ class RowPurgePlannerTest {
 	@Test
 	void aDeferredConstraintsBackingIndexCannotBypassTheKeyCheck() {
 		Table table = table(null, "public");
-		Index index = new Index("uk_jobs", table.getColumns().get("id")).setUnique(true).setEnable(true);
+		Index index = new Index("uk_jobs", table.getColumns().get("id")).setUnique(true).setEnabled(true);
 		table.getIndexes().add(index);
 		UniqueConstraint constraint = new UniqueConstraint("uk_jobs_constraint", false, table.getColumns().get("id"));
 		constraint.setIndexName("uk_jobs");
@@ -185,7 +185,7 @@ class RowPurgePlannerTest {
 		Table table = table(null, "public");
 		table.getIndexes().clear();
 		table.getIndexes().add(new Index("ix_status_expiry", table.getColumns().get("status"),
-				table.getColumns().get("created_at")).setEnable(true));
+				table.getColumns().get("created_at")).setEnabled(true));
 		for (RowPurgeFilter.Operator operator : List.of(RowPurgeFilter.Operator.IN, RowPurgeFilter.Operator.NOT_EQUALS,
 				RowPurgeFilter.Operator.EQUALS)) {
 			var filter = new RowPurgeFilter("status", operator, List.of("CLOSED"));
@@ -204,9 +204,9 @@ class RowPurgePlannerTest {
 		assertTrue(has(planner.plan(policy(), List.of(unknown), NOW), Code.MISSING_INDEX));
 		index.setWhere("status = 'CLOSED'");
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, NATIVE)), NOW), Code.MISSING_INDEX));
-		index.setWhere(null).setEnable(false);
+		index.setWhere(null).setEnabled(false);
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, NATIVE)), NOW), Code.MISSING_INDEX));
-		index.setEnable(true);
+		index.setEnabled(true);
 		index.getColumns().getFirst().setIncludedColumn(true);
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, NATIVE)), NOW), Code.MISSING_INDEX));
 		var relaxed = policy("small", null, null, List.of(), false, ForeignKeyPolicy.DENY, false);

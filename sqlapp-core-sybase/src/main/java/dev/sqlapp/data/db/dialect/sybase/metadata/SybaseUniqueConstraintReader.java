@@ -93,7 +93,7 @@ public class SybaseUniqueConstraintReader extends UniqueConstraintReader {
 		obj.setTableName(getString(rs, TABLE_NAME));
 		obj.setPrimaryKey(rs.getInt("is_primary_key") == 1);
 		obj.setIndexType(SybaseUtils.getIndexType(rs.getInt("type")));
-		obj.setEnable(rs.getInt("is_disabled") != 1);
+		obj.setEnabled(rs.getInt("is_disabled") != 1);
 		setSpecifics(rs, FILL_FACTOR, obj);
 		setSpecifics(rs, PAD_INDEX, obj);
 		setSpecifics(rs, ALLOW_ROW_LOCKS, obj);

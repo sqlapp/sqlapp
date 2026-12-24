@@ -10,7 +10,7 @@ import dev.sqlapp.data.schemas.*;
 public class FirebirdAlterIndexFactory extends SimpleSqlFactory<Index, FirebirdSqlBuilder> {
 	@Override
 	public List<SqlOperation> createSql(Index index) {
-		if (!index.isEnable() && index.getTable() != null) {
+		if (!index.isEnabled() && index.getTable() != null) {
 			for (var constraint : index.getTable().getConstraints())
 				if (index.getName().equals(constraint.getName())
 						|| index.getName().equals(constraint.getSpecifics().get("firebird.indexName")))
@@ -18,15 +18,15 @@ public class FirebirdAlterIndexFactory extends SimpleSqlFactory<Index, FirebirdS
 		}
 		List<SqlOperation> result = new ArrayList<>();
 		addSql(result, createSqlBuilder()._add("ALTER INDEX ").name(index.getName())
-				._add(index.isEnable() ? " ACTIVE" : " INACTIVE"), SqlType.ALTER, index);
+				._add(index.isEnabled() ? " ACTIVE" : " INACTIVE"), SqlType.ALTER, index);
 		return result;
 	}
 
 	@Override
 	public List<SqlOperation> createDiffSql(DbObjectDifference difference) {
-		Index target = FirebirdAlterSql.target(difference, Index.class, Set.of("enable", "remarks"));
+		Index target = FirebirdAlterSql.target(difference, Index.class, Set.of("enabled", "remarks"));
 		List<SqlOperation> result = new ArrayList<>();
-		if (difference.getChangedProperties().containsKey("enable"))
+		if (difference.getChangedProperties().containsKey("enabled"))
 			result.addAll(createSql(target));
 		if (difference.getChangedProperties().containsKey("remarks"))
 			result.addAll(getSqlFactoryRegistry().createSql(target, SqlType.SET_COMMENT));

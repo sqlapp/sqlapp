@@ -37,7 +37,7 @@ public class PhoenixAlterIndexFactory extends SimpleSqlFactory<Index, PhoenixSql
 	private static void normalizeOptions(Index index) {
 
 		// INCLUDE columns carry values only; CREATE INDEX never emits their sort order.
-		index.getIncludes().forEach(column -> column.setOrder(Order.Asc));
+		index.getIncludedColumns().forEach(column -> column.setOrder(Order.Asc));
 		if (index.getIndexType() == IndexType.BTree)
 			index.setIndexType((IndexType) null);
 		if (index.getWhere() != null && index.getWhere().isBlank())

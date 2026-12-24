@@ -210,7 +210,7 @@ public class InformixAlterCatalogFactory extends SimpleSqlFactory<Catalog, Infor
 				Table referenced = targets.get(id(foreign.getRelatedTable()));
 				var referencedNames = foreign.getRelatedColumns().stream().map(ReferenceColumn::getName).toList();
 				if (referenced.getConstraints().stream()
-						.noneMatch(constraint -> constraint instanceof UniqueConstraint key && key.isEnable() && key
+						.noneMatch(constraint -> constraint instanceof UniqueConstraint key && key.isEnabled() && key
 								.getColumns().stream().map(ReferenceColumn::getName).toList().equals(referencedNames)))
 					throw unsupported(
 							"new foreign key target must have an enabled primary or unique constraint on the referenced columns");
@@ -235,7 +235,7 @@ public class InformixAlterCatalogFactory extends SimpleSqlFactory<Catalog, Infor
 											SchemaProperties.RELATED_TABLE_NAME.getLabel(),
 											SchemaObjectProperties.RELATED_COLUMNS.getLabel(),
 											SchemaObjectProperties.COLUMN_ARRAY.getLabel(),
-											SchemaProperties.ENABLE.getLabel(), SchemaProperties.SPECIFICS.getLabel()))
+											SchemaProperties.ENABLED.getLabel(), SchemaProperties.SPECIFICS.getLabel()))
 							&& specificsWithoutMode(original).equals(specificsWithoutMode(target))))
 				throw unsupported("unsupported constraint definition change");
 		}
@@ -456,7 +456,7 @@ public class InformixAlterCatalogFactory extends SimpleSqlFactory<Catalog, Infor
 			var name = constraint.getColumnName();
 			Column column = name == null ? null : table.getColumns().get(name);
 			if (column == null || result.putIfAbsent(name, constraint) != null
-					|| constraint.isEnable() && !column.isNotNull())
+					|| constraint.isEnabled() && !column.isNotNull())
 				throw unsupported("NOT NULL constraints require a resolved column and a consistent, unique definition");
 		}
 		return result;
@@ -476,7 +476,7 @@ public class InformixAlterCatalogFactory extends SimpleSqlFactory<Catalog, Infor
 	private static CheckConstraint checkDefinitionWithoutExpressionOrMode(CheckConstraint check) {
 		var definition = (CheckConstraint) check.clone();
 		definition.setExpression(null);
-		definition.setEnable(true);
+		definition.setEnabled(true);
 		definition.getSpecifics().remove(InformixConstraintModes.MODE);
 		return definition;
 	}
@@ -603,7 +603,7 @@ public class InformixAlterCatalogFactory extends SimpleSqlFactory<Catalog, Infor
 		}
 		for (Index index : java.util.stream.Stream.concat(drops.values().stream(), creates.values().stream()).toList())
 			if (index.getName() == null || index.getName().isBlank() || index.getColumns().isEmpty()
-					|| !index.getIncludes().isEmpty())
+					|| !index.getIncludedColumns().isEmpty())
 				throw unsupported(
 						"index changes require named indexes with key columns and no included payload columns");
 		return new IndexChanges(drops, creates);
@@ -646,11 +646,11 @@ public class InformixAlterCatalogFactory extends SimpleSqlFactory<Catalog, Infor
 				if (constraint.getName() == null || constraint.getName().isBlank())
 					throw unsupported("constraints must have names for DROP");
 				if (constraint instanceof UniqueConstraint unique) {
-					if (unique.getColumns().isEmpty() || !unique.getIncludes().isEmpty() || unique.getColumns().stream()
+					if (unique.getColumns().isEmpty() || !unique.getIncludedColumns().isEmpty() || unique.getColumns().stream()
 							.anyMatch(c -> entry.getValue().getColumns().get(c.getName()) == null))
 						throw unsupported(
 								"key constraints require resolved key columns without included payload columns");
-					if (unique.isPrimaryKey() && unique.isEnable() && unique.getColumns().stream()
+					if (unique.isPrimaryKey() && unique.isEnabled() && unique.getColumns().stream()
 							.anyMatch(c -> !entry.getValue().getColumns().get(c.getName()).isNotNull()))
 						throw unsupported("enabled primary-key columns must remain NOT NULL");
 				}
@@ -666,8 +666,8 @@ public class InformixAlterCatalogFactory extends SimpleSqlFactory<Catalog, Infor
 				Table table = unique.getAncestor(Table.class);
 				Index index = table.getIndexes().get(unique.getIndexName());
 				if (index == null || index.getName().isBlank() || index.getColumns().isEmpty() || !index.isUnique()
-						|| index.getColumns().size() != unique.getColumns().size() || !index.isEnable()
-						|| !index.getIncludes().isEmpty()
+						|| index.getColumns().size() != unique.getColumns().size() || !index.isEnabled()
+						|| !index.getIncludedColumns().isEmpty()
 						|| dev.sqlapp.data.db.dialect.informix.util.InformixIndexModes.sql(index) != null)
 					throw unsupported(
 							"named backing index must be explicitly modeled, unique, enabled and match its key");

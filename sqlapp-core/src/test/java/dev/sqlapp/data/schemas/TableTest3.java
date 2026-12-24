@@ -111,7 +111,7 @@ public class TableTest3 extends AbstractTest {
 			if (SchemaProperties.TABLE_TYPE.getLabel().equals(propertyName)) {
 				return true;
 			}
-			if (SchemaProperties.READONLY.getLabel().equals(propertyName)) {
+			if (SchemaProperties.READ_ONLY.getLabel().equals(propertyName)) {
 				return true;
 			}
 			return false;

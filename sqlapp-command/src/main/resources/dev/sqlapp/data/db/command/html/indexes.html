@@ -85,7 +85,7 @@ int no=1;
 				@end{}
 				<td @{renderOptions.tableBodyColAttr("Columns")}>@{obj.columns.size()}</td>
 				@if{_prefix.includesCount>0}
-				<td @{renderOptions.tableBodyColAttr("Includes")}>@{obj.includes.size()}</td>
+				<td @{renderOptions.tableBodyColAttr("Includes")}>@{obj.includedColumns.size()}</td>
 				@end{}
 				@if{_prefix.indexTypeCount>0}
 				<td @{renderOptions.tableBodyColAttr("IndexType")}>@{escape(obj.indexType)}</td>
@@ -97,7 +97,7 @@ int no=1;
 				<td @{renderOptions.tableBodyColAttr("Partitioning")}>@{renderOptions.checkIcon(obj.partitioning!=null)}</td>
 				@end{}
 				@if{_prefix.enableCount>0}
-				<td @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(obj.enable)}</td>
+				<td @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(obj.enabled)}</td>
 				@end{}
 				@if{_prefix.whereCount>0}
 				<td @{renderOptions.tableBodyColAttr("Where")}>@{escape(obj.where)}</td>

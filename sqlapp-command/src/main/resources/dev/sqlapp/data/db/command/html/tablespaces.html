@@ -61,7 +61,7 @@ int no=1;
 				<td @{renderOptions.tableBodyColAttr("Files")}>@{zeroToEmpty(obj.tableSpaceFiles.size())}</td>
 				@end{}
 				<td @{renderOptions.tableBodyColAttr("Default")}>@{renderOptions.checkIcon(obj.default)}</td>
-				<td @{renderOptions.tableBodyColAttr("Readonly")}>@{renderOptions.checkIcon(obj.readonly)}</td>
+				<td @{renderOptions.tableBodyColAttr("Readonly")}>@{renderOptions.checkIcon(obj.readOnly)}</td>
 				<!-- include(incTableBody.html) -->
 			</tr>@end{}
 		</tbody>

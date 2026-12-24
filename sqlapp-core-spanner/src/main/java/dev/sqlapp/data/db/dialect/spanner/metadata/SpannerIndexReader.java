@@ -132,9 +132,9 @@ public class SpannerIndexReader extends IndexReader {
 				if (baseNullable && !indexNullable && !(nullFiltered && ordinal != null))
 					filters.get(index).add(columnName);
 				if (ordinal == null) {
-					if (index.getIncludes().stream().anyMatch(c -> columnName.equals(c.getName())))
+					if (index.getIncludedColumns().stream().anyMatch(c -> columnName.equals(c.getName())))
 						throw new IllegalArgumentException("Duplicate Spanner STORING column: " + columnName);
-					index.getIncludes().add(new Column(columnName));
+					index.getIncludedColumns().add(new Column(columnName));
 				} else {
 					if (ordinal <= 0 || ordinal > Integer.MAX_VALUE)
 						throw new IllegalArgumentException("Invalid Spanner index ordinal: " + name + "=" + ordinal);
@@ -152,7 +152,7 @@ public class SpannerIndexReader extends IndexReader {
 			long expected = 1;
 			final var names = new HashSet<String>();
 			final var layoutNames = new HashSet<String>();
-			index.getIncludes().forEach(c -> names.add(c.getName()));
+			index.getIncludedColumns().forEach(c -> names.add(c.getName()));
 			for (var column : keys.get(index).entrySet()) {
 				if (column.getKey() != expected++)
 					throw new IllegalArgumentException("Incomplete Spanner index key sequence: " + index.getName());

@@ -56,7 +56,7 @@
 				<column name="modelId"/>
 			</columns>
 		</primaryKeyConstraint>
-		<uniqueConstraint name="uc_dataSourceModel_1" enable="true" deferrability="NotDeferrable">
+		<uniqueConstraint name="uc_dataSourceModel_1" enabled="true" deferrability="NotDeferrable">
 			<columns>
 				<column name="name"/>
 			</columns>

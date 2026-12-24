@@ -52,7 +52,7 @@ import dev.sqlapp.data.schemas.properties.DataSourceDetailInfoProperty;
 import dev.sqlapp.data.schemas.properties.DataSourceInfoProperty;
 import dev.sqlapp.data.schemas.properties.DataSourceRowNumberProperty;
 import dev.sqlapp.data.schemas.properties.HasErrorsProperty;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor;
 import dev.sqlapp.data.schemas.properties.LastAlteredAtProperty;
 import dev.sqlapp.data.schemas.properties.RowIdProperty;
 import dev.sqlapp.util.CommonUtils;
@@ -1198,12 +1198,12 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 		return equalsHandler.valueEquals(propertyName, this, target, value, targetValue, booleanSupplier);
 	}
 
-	protected boolean equals(final ISchemaProperty props, final Row target, final Object value,
+	protected boolean equals(final SchemaPropertyDescriptor props, final Row target, final Object value,
 			final Object targetValue, final EqualsHandler equalsHandler, final BooleanSupplier booleanSupplier) {
 		return equals(props.getLabel(), target, value, targetValue, equalsHandler, booleanSupplier);
 	}
 
-	protected boolean equals(final ISchemaProperty props, final Row target, final Object value,
+	protected boolean equals(final SchemaPropertyDescriptor props, final Row target, final Object value,
 			final Object targetValue, final EqualsHandler equalsHandler) {
 		return equals(props.getLabel(), target, value, targetValue, equalsHandler);
 	}

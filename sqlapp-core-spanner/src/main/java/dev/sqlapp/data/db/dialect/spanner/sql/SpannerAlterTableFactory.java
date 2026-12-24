@@ -282,12 +282,12 @@ public class SpannerAlterTableFactory extends AbstractAlterTableFactory<SpannerS
 		final Index index = adding ? target : original;
 		final Index other = adding ? original : target;
 		SpannerIndexValidation.requireStandaloneIndex(index);
-		for (final var column : index.getIncludes()) {
+		for (final var column : index.getIncludedColumns()) {
 			final String name = column.getName();
 			if (name == null || name.isBlank() || index.getTable().getColumns().get(name) == null
 					|| index.getColumns().get(name) != null)
 				throw new IllegalArgumentException("Invalid Spanner stored column on " + index.getName() + ": " + name);
-			if (other.getIncludes().get(name) != null)
+			if (other.getIncludedColumns().get(name) != null)
 				continue;
 			final var builder = createSqlBuilder();
 			builder.alter();
@@ -386,7 +386,7 @@ public class SpannerAlterTableFactory extends AbstractAlterTableFactory<SpannerS
 					|| oldColumn.isIdentity() || column.isIdentity() || column.isNotNull()
 					|| !CommonUtils.isEmpty(column.getDefaultValue()) || !CommonUtils.isEmpty(column.getOnUpdate())
 					|| original.getIndexes().stream().anyMatch(index -> index.getColumns().get(column.getName()) != null
-							|| index.getIncludes().get(column.getName()) != null)) {
+							|| index.getIncludedColumns().get(column.getName()) != null)) {
 				throw new UnsupportedOperationException(
 						"Spanner can replace only an existing unindexed virtual column expression: "
 								+ column.getName());
@@ -543,7 +543,7 @@ public class SpannerAlterTableFactory extends AbstractAlterTableFactory<SpannerS
 										.anyMatch(column -> column.getName().equalsIgnoreCase(before.getName())))
 				|| original.getIndexes().stream()
 						.anyMatch(index -> index.getColumns().contains(before.getName())
-								|| index.getIncludes().contains(before.getName()))
+								|| index.getIncludedColumns().contains(before.getName()))
 				|| original.getColumns().stream().anyMatch(column -> !CommonUtils.isEmpty(column.getFormula())))
 			throw new UnsupportedOperationException("Spanner type migration requires removal of modeled dependencies "
 					+ "and expressions first: " + after.getName());

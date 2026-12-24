@@ -55,12 +55,12 @@ class MariadbInheritedSchemaSqlTest {
 		index.getColumns().add(table.getColumns().get("lower_code"));
 		String generated = sql(table, SqlType.CREATE);
 		assertTrue(generated.contains("INDEX ix_expression ( lower_code"), generated);
-		index.getIncludes().add(table.getColumns().get("id"));
+		index.getIncludedColumns().add(table.getColumns().get("id"));
 		assertThrows(IllegalArgumentException.class, () -> sql(table, SqlType.CREATE));
-		index.getIncludes().clear();
+		index.getIncludedColumns().clear();
 		var primary = new dev.sqlapp.data.schemas.UniqueConstraint("pk_invalid", true);
 		primary.getColumns().add(table.getColumns().get("id"));
-		primary.getIndex().setEnable(false);
+		primary.getIndex().setEnabled(false);
 		table.getConstraints().add(primary);
 		assertThrows(IllegalArgumentException.class, () -> sql(table, SqlType.CREATE));
 	}
@@ -140,7 +140,7 @@ class MariadbInheritedSchemaSqlTest {
 		event.setIntervalValue(2);
 		event.setIntervalField("HOUR");
 		event.setStarts(java.time.LocalDateTime.parse("2030-01-01T00:00:00"));
-		event.setEnable(false);
+		event.setEnabled(false);
 		event.getSpecifics().put(dev.sqlapp.data.db.dialect.mysql.sql.MySqlCreateEventFactory.STATUS,
 				"SLAVESIDE_DISABLED");
 		SqlFactory<dev.sqlapp.data.schemas.Event> factory = dialect.createSqlFactoryRegistry().getSqlFactory(event,
@@ -175,7 +175,7 @@ class MariadbInheritedSchemaSqlTest {
 		Table table = table();
 		Index index = new Index("uq_code");
 		index.setUnique(true);
-		index.setEnable(false);
+		index.setEnabled(false);
 		index.getColumns().add(table.getColumns().get("code"), Order.Desc).setLength(8L);
 		table.getIndexes().add(index);
 		String sql = sql(table, SqlType.CREATE);

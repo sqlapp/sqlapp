@@ -19,7 +19,7 @@ class PostgresCoveringConstraintTest {
 				table.getColumns().add("Payload Value", c -> c.setDataType(DataType.INT));
 				var key = new UniqueConstraint("key", primary);
 				key.getColumns().add(table.getColumns().get("id"));
-				key.getIndex().getIncludes().add("Payload Value");
+				key.getIndex().getIncludedColumns().add("Payload Value");
 				key.getSpecifics().put("nullsNotDistinct", "true");
 				key.setDeferrability(Deferrability.InitiallyDeferred);
 				table.getConstraints().add(key);

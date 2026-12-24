@@ -30,7 +30,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.VerticalAlignment;
 import org.apache.poi.ss.usermodel.Workbook;
 
-import dev.sqlapp.data.schemas.rowiterator.ExcelUtils;
+import dev.sqlapp.data.db.command.util.ExcelUtils;
 
 public class ExcelCommandUtils {
 

@@ -1179,7 +1179,7 @@ class SchemaDeclarationTest {
 	}
 
 	private static List<String> includes(final Index index) {
-		return index.getIncludes().stream().map(dev.sqlapp.data.schemas.ReferenceColumn::getName).toList();
+		return index.getIncludedColumns().stream().map(dev.sqlapp.data.schemas.ReferenceColumn::getName).toList();
 	}
 
 	@Test
@@ -1212,7 +1212,7 @@ class SchemaDeclarationTest {
 		final Table cleared = table(postgres(StaffCleared.class).build()
 				.compile(first.candidate(), first.managedScope()).candidate(), "staff");
 		assertNull(cleared.getIndexes().get("ux_staff_email").getWhere());
-		assertTrue(cleared.getIndexes().get("ix_staff_dept").getIncludes().isEmpty());
+		assertTrue(cleared.getIndexes().get("ix_staff_dept").getIncludedColumns().isEmpty());
 
 		assertError(errors(postgres(StaffRepeated.class), first.candidate(), first.managedScope()),
 				"already has the index ix_staff_dept_all");

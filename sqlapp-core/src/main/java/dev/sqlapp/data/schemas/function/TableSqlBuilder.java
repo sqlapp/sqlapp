@@ -19,12 +19,11 @@
 
 package dev.sqlapp.data.schemas.function;
 
-import java.io.Serializable;
 import java.util.function.BiConsumer;
 
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.util.AbstractSqlBuilder;
 
-public interface TableSqlBuilder<S extends AbstractSqlBuilder<?>> extends BiConsumer<Table, S>, Serializable {
+public interface TableSqlBuilder<S extends AbstractSqlBuilder<?>> extends BiConsumer<Table, S> {
 
 }

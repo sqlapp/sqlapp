@@ -17,7 +17,7 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-package dev.sqlapp.data.schemas.rowiterator;
+package dev.sqlapp.data.db.command.util;
 
 import java.io.BufferedOutputStream;
 import java.io.File;
@@ -25,6 +25,7 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -33,6 +34,10 @@ import java.util.Date;
 import java.util.Iterator;
 import java.util.function.Consumer;
 
+import org.apache.poi.hssf.usermodel.HSSFWorkbook;
+import org.apache.poi.hssf.usermodel.HSSFWorkbookFactory;
+import org.apache.poi.ooxml.POIXMLException;
+import org.apache.poi.openxml4j.util.ZipSecureFile;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -41,7 +46,6 @@ import org.apache.poi.ss.usermodel.CellValue;
 import org.apache.poi.ss.usermodel.ClientAnchor;
 import org.apache.poi.ss.usermodel.Comment;
 import org.apache.poi.ss.usermodel.CreationHelper;
-import org.apache.poi.ss.usermodel.DataFormat;
 import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Drawing;
 import org.apache.poi.ss.usermodel.Font;
@@ -53,11 +57,14 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.ss.util.CellReference;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbookFactory;
 
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.DialectUtils;
 import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.rowiterator.DataFormat;
 import dev.sqlapp.util.StringUtils;
 
 /**
@@ -117,6 +124,68 @@ public class ExcelUtils {
 	 * @param value
 	 * @return セルの幅
 	 */
+	/**
+	 * Creates an empty workbook of a workbook data format.
+	 *
+	 * @param format {@link DataFormat#EXCEL} or {@link DataFormat#EXCEL2003}
+	 * @return the workbook
+	 */
+	public static Workbook newWorkbook(final DataFormat format) {
+		return switch (requireWorkbook(format)) {
+		case EXCEL2003 -> new HSSFWorkbook();
+		default -> new XSSFWorkbook();
+		};
+	}
+
+	/**
+	 * Opens a workbook file of a workbook data format.
+	 *
+	 * @param format   {@link DataFormat#EXCEL} or {@link DataFormat#EXCEL2003}
+	 * @param file     the file
+	 * @param readOnly true to open it read-only
+	 * @return the workbook
+	 * @throws IOException when the file cannot be read
+	 */
+	public static Workbook openWorkbook(final DataFormat format, final File file, final boolean readOnly)
+			throws IOException {
+		if (requireWorkbook(format) == DataFormat.EXCEL2003) {
+			return new HSSFWorkbookFactory().create(file, null, readOnly);
+		}
+		try {
+			return new XSSFWorkbookFactory().create(file, null, readOnly);
+		} catch (final POIXMLException e) {
+			ZipSecureFile.setMinInflateRatio(0.003);
+			return new XSSFWorkbookFactory().create(file, null, readOnly);
+		}
+	}
+
+	/**
+	 * Opens a workbook of a workbook data format from a stream.
+	 *
+	 * @param format {@link DataFormat#EXCEL} or {@link DataFormat#EXCEL2003}
+	 * @param input  the stream
+	 * @return the workbook
+	 * @throws IOException when the stream cannot be read
+	 */
+	public static Workbook openWorkbook(final DataFormat format, final InputStream input) throws IOException {
+		if (requireWorkbook(format) == DataFormat.EXCEL2003) {
+			return new HSSFWorkbookFactory().create(input);
+		}
+		try {
+			return new XSSFWorkbookFactory().create(input);
+		} catch (final POIXMLException e) {
+			ZipSecureFile.setMinInflateRatio(0.003);
+			return new XSSFWorkbookFactory().create(input);
+		}
+	}
+
+	private static DataFormat requireWorkbook(final DataFormat format) {
+		if (format == null || !format.isWorkbook()) {
+			throw new IllegalArgumentException("Not a workbook format: " + format);
+		}
+		return format;
+	}
+
 	public static int getCellWidth(final String value) {
 		return StringUtils.getDisplayWidth(value);
 	}
@@ -247,52 +316,7 @@ public class ExcelUtils {
 		return value;
 	}
 
-	public static void setColumnType(final Cell cell, final Column column) {
-		switch (cell.getCellType()) {
-		case BLANK:
-			if (column.getDataType() != null && column.getDataType() != DataType.NVARCHAR) {
-				return;
-			}
-			column.setDataType(DataType.NVARCHAR);
-			column.setLength(DialectUtils.getDefaultTypeLength(null));
-			break;
-		case BOOLEAN:
-			if (column.getDataType() != null && column.getDataType() != DataType.BOOLEAN) {
-				return;
-			}
-			column.setDataType(DataType.BOOLEAN);
-			break;
-		case NUMERIC:
-			if (DateUtil.isCellDateFormatted(cell)) {
-				if (column.getDataType() != null && column.getDataType() != DataType.DATETIME) {
-					return;
-				}
-				column.setDataType(DataType.DATETIME);
-			} else {
-				if (hasDecimalPoint(cell)) {
-					column.setDataType(DataType.DOUBLE);
-				} else {
-					if (column.getDataType() != DataType.DOUBLE) {
-						column.setDataType(DataType.BIGINT);
-					}
-				}
-			}
-			break;
-		case STRING:
-			column.setDataType(DataType.NVARCHAR);
-			column.setLength(DialectUtils.getDefaultTypeLength(null));
-		default:
-			;
-		}
-	}
-
-	private static boolean hasDecimalPoint(final Cell cell) {
-		final double dbValue = cell.getNumericCellValue();
-		final double dbValue2 = Math.round(dbValue);
-		return dbValue != dbValue2;
-	}
-
-	public static Sheet getFirstOrCreateSeet(final Workbook workbook, final String sheetName) {
+	public static Sheet getFirstOrCreateSheet(final Workbook workbook, final String sheetName) {
 		Sheet sheet = workbook.getSheet(sheetName);
 		if (sheet == null) {
 			if (workbook.getNumberOfSheets() > 0) {
@@ -490,7 +514,7 @@ public class ExcelUtils {
 	private static void setDateFormat(final Workbook workbook, final Cell cell) {
 		if (0 == cell.getCellStyle().getDataFormat()) {
 			// データフォーマットが標準の場合、年月日書式に変更
-			DataFormat xssformat = workbook.createDataFormat();
+			org.apache.poi.ss.usermodel.DataFormat xssformat = workbook.createDataFormat();
 			CellStyle style = workbook.createCellStyle();
 			style.cloneStyleFrom(cell.getCellStyle());
 			style.setDataFormat(xssformat.getFormat("yyyy-mm-dd"));

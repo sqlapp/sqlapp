@@ -37,7 +37,7 @@ public class HsqlCreateDomainFactory extends AbstractCreateDomainFactory<HsqlSql
 			builder.space()._add("CHECK (VALUE IS NOT NULL)");
 		}
 		for (var check : obj.getChecks()) {
-			if (!check.isEnable()
+			if (!check.isEnabled()
 					|| check.getDeferrability() != null && check.getDeferrability() != Deferrability.NotDeferrable) {
 				throw new IllegalArgumentException(
 						"HSQLDB domain checks must be enabled and not deferrable: " + check.getName());

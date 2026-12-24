@@ -181,7 +181,7 @@ class InformixAlterCatalogFactoryTest {
 		int create = index(operations, "ADD CONSTRAINT CHECK (id > 1)");
 		assertTrue(drop >= 0 && drop < modify && modify < create, operations.toString());
 		assertTrue(sql(after, before).stream().anyMatch(s -> s.contains("ADD CONSTRAINT CHECK (id > 0)")));
-		parent(after).getConstraints().get("ck_parent").setEnable(false);
+		parent(after).getConstraints().get("ck_parent").setEnabled(false);
 		assertTrue(sql(before, after).stream().anyMatch(s -> s.contains("CHECK (id > 1)") && s.endsWith("DISABLED")));
 	}
 
@@ -199,7 +199,7 @@ class InformixAlterCatalogFactoryTest {
 		assertTrue(operations.get(0).contains("DROP CONSTRAINT \"parent_owner\".\"ck_parent\""));
 		assertTrue(operations.get(1).contains("CHECK (id > 0)") && operations.get(1).endsWith("FILTERING WITH ERROR"));
 		assertTrue(sql(after, before).stream().anyMatch(s -> s.contains("CHECK (id > 0)") && !s.contains("FILTERING")));
-		check.setEnable(false);
+		check.setEnabled(false);
 		assertThrows(IllegalArgumentException.class, () -> sql(before, after));
 	}
 
@@ -500,7 +500,7 @@ class InformixAlterCatalogFactoryTest {
 	void rejectsDisabledBackingIndexesBeforeReturningSql() {
 		var before = catalog();
 		backing(before, "ux_parent");
-		parent(before).getIndexes().get("ux_parent").setEnable(false);
+		parent(before).getIndexes().get("ux_parent").setEnabled(false);
 		var after = before.clone();
 		parent(after).getColumns().get("id").setDefaultValue("2");
 		assertThrows(UnsupportedOperationException.class, () -> sql(before, after));
@@ -651,7 +651,7 @@ class InformixAlterCatalogFactoryTest {
 		var before = catalog();
 		standalone(before, parent(before), "idx");
 		var after = before.clone();
-		parent(after).getIndexes().get("idx").setEnable(false);
+		parent(after).getIndexes().get("idx").setEnabled(false);
 		assertTrue(sql(before, after).stream().anyMatch(s -> s.contains("CREATE INDEX") && s.endsWith("DISABLED")));
 		var filtering = before.clone();
 		var index = parent(filtering).getIndexes().get("idx");
@@ -667,7 +667,7 @@ class InformixAlterCatalogFactoryTest {
 		var before = catalog();
 		standalone(before, parent(before), "idx");
 		var after = before.clone();
-		parent(after).getIndexes().get("idx").getIncludes().add(parent(after).getColumns().get("id"));
+		parent(after).getIndexes().get("idx").getIncludedColumns().add(parent(after).getColumns().get("id"));
 		assertThrows(UnsupportedOperationException.class, () -> sql(before, after));
 	}
 }

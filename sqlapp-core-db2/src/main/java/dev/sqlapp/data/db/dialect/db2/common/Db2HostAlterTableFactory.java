@@ -180,7 +180,7 @@ public class Db2HostAlterTableFactory extends AlterTableFactory {
 	protected void addCreateConstraintDefinition(Table originalTable, Table table, Constraint originalConstraint,
 			Constraint constraint, DbObjectDifference difference, List<SqlOperation> result) {
 		if (constraint.getSpecifics().get(Db2HostIndexes.BUSINESS_TIME_WITHOUT_OVERLAPS) != null
-				|| !constraint.isEnable())
+				|| !constraint.isEnabled())
 			throw new IllegalArgumentException(
 					"Adding WITHOUT OVERLAPS or non-enforced keys requires an explicit native plan: "
 							+ constraint.getName());

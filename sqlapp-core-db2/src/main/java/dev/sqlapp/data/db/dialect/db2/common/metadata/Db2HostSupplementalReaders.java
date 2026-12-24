@@ -103,7 +103,7 @@ final class Db2HostSupplementalReaders {
 							var check = new CheckConstraint(id(rs, "CONSTRAINT_NAME"), requiredText(rs, "CHECK_TEXT"));
 							check.setSchemaName(id(rs, "SCHEMA_NAME"));
 							check.setTableName(id(rs, "TABLE_NAME"));
-							check.setEnable("Y".equals(id(rs, "ENFORCED")));
+							check.setEnabled("Y".equals(id(rs, "ENFORCED")));
 							result.add(check);
 						}
 					});
@@ -229,7 +229,7 @@ final class Db2HostSupplementalReaders {
 								keyCounts.put(key, keyCount);
 								periodKeys.put(key, 0);
 							}
-							int read = index.getColumns().size() + index.getIncludes().size() + periodKeys.get(key);
+							int read = index.getColumns().size() + index.getIncludedColumns().size() + periodKeys.get(key);
 							if (!keyCount.equals(keyCounts.get(key)) || position != read + 1)
 								throw new SQLException("Incomplete or unordered index keys: " + name);
 							String order = id(rs, "COLUMN_ORDER"), column = id(rs, "COLUMN_NAME");
@@ -239,7 +239,7 @@ final class Db2HostSupplementalReaders {
 								// BUSINESS_TIME WITHOUT OVERLAPS: the period start (B) and exclusive end (C)
 								// are stored as the trailing key columns.
 								if ((!"B".equals(period) && !"C".equals(period)) || !index.isUnique()
-										|| !index.getIncludes().isEmpty())
+										|| !index.getIncludedColumns().isEmpty())
 									throw new SQLException("Unsupported index period key " + period + ": " + name);
 								index.getSpecifics().put(Db2HostIndexes.BUSINESS_TIME_WITHOUT_OVERLAPS, "Y");
 								periodKeys.merge(key, 1, Integer::sum);
@@ -250,10 +250,10 @@ final class Db2HostSupplementalReaders {
 							if ("Y".equals(optional(rs, "KEY_INCLUDE"))) {
 								if (!index.isUnique() || expression != null || column == null || column.isBlank())
 									throw new SQLException("Unsupported index INCLUDE key: " + name);
-								index.getIncludes().add(new Column(column)).setIncludedColumn(true);
+								index.getIncludedColumns().add(new Column(column)).setIncludedColumn(true);
 								return;
 							}
-							if (!index.getIncludes().isEmpty())
+							if (!index.getIncludedColumns().isEmpty())
 								throw new SQLException("Index key follows an INCLUDE column: " + name);
 							if (order == null || !List.of("A", "D").contains(order))
 								throw new SQLException("Unsupported index key order: " + order + " (" + name + ")");
@@ -271,7 +271,7 @@ final class Db2HostSupplementalReaders {
 						}
 					});
 			for (var entry : result.entrySet())
-				if (entry.getValue().getColumns().size() + entry.getValue().getIncludes().size()
+				if (entry.getValue().getColumns().size() + entry.getValue().getIncludedColumns().size()
 						+ periodKeys.get(entry.getKey()) != keyCounts.get(entry.getKey())
 						|| entry.getValue().getColumns().isEmpty()
 						|| (periodKeys.get(entry.getKey()) != 0 && periodKeys.get(entry.getKey()) != 2))

@@ -19,11 +19,10 @@
 
 package dev.sqlapp.data.schemas.function;
 
-import java.io.Serializable;
 import java.util.function.Predicate;
 
 import dev.sqlapp.data.schemas.Column;
 
-public interface ColumnPredicate extends Predicate<Column>, Serializable {
+public interface ColumnPredicate extends Predicate<Column> {
 
 }

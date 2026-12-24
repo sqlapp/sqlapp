@@ -50,7 +50,7 @@ class MySqlTriggerComponentsTest {
 		List<Consumer<Trigger>> invalid = List.of(t -> t.getTable().setName(null), t -> t.setTableName(" "),
 				t -> t.setName(" "), t -> t.setStatement(List.of()), t -> t.setStatement(" \n\t"),
 				t -> t.setActionOrientation("STATEMENT"), t -> t.setWhen("NEW.id > 0"),
-				t -> t.setActionCondition("NEW.id > 0"), t -> t.setEnable(false),
+				t -> t.setActionCondition("NEW.id > 0"), t -> t.setEnabled(false),
 				t -> t.setActionReferenceOldRow("old_row"), t -> t.setActionReferenceNewRow("new_row"), t -> {
 					t.setSchemaName("app");
 					t.setTableSchemaName("other");

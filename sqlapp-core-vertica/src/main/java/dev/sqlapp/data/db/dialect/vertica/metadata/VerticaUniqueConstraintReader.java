@@ -68,7 +68,7 @@ public class VerticaUniqueConstraintReader extends UniqueConstraintReader {
 					c.setCatalogName(catalogName);
 					c.setSchemaName(schemaName);
 					c.setTableName(tableName);
-					c.setEnable(rs.getBoolean("IS_ENABLED"));
+					c.setEnabled(rs.getBoolean("IS_ENABLED"));
 					c.setRemarks(getString(rs, "REMARKS"));
 					map.put(catalogName, schemaName, tableName, constraint_name, c);
 				}

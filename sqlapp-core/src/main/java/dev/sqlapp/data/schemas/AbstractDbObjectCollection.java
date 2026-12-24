@@ -21,7 +21,7 @@ package dev.sqlapp.data.schemas;
 
 import java.util.function.Supplier;
 
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor;
 import dev.sqlapp.util.EqualsUtils;
 
 public abstract class AbstractDbObjectCollection<T extends AbstractDbObject<? super T>>
@@ -62,7 +62,7 @@ public abstract class AbstractDbObjectCollection<T extends AbstractDbObject<? su
 		return null;
 	}
 
-	protected boolean equals(ISchemaProperty props, T element1, T element2, EqualsHandler equalsHandler) {
+	protected boolean equals(SchemaPropertyDescriptor props, T element1, T element2, EqualsHandler equalsHandler) {
 		return equals(props.getLabel(), element1, element2, props.getValue(element1), props.getValue(element2),
 				equalsHandler);
 	}

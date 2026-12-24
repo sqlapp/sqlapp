@@ -23,7 +23,7 @@ class SqlServerIndexFeatureTest {
 		table.getColumns().add(new Column("name"));
 		final Index index = new Index("ix_emp");
 		index.getColumns().add("dept_id");
-		index.getIncludes().add(includes);
+		index.getIncludedColumns().add(includes);
 		index.setWhere(where);
 		table.getIndexes().add(index);
 		return index;

@@ -96,7 +96,7 @@ public class HiRDBCreateIndexFactory extends CreateIndexFactory {
 			if (index.getTable() != null && HiRDBPhysicalSupport.fixed(index.getTable()))
 				throw new UnsupportedOperationException("HiRDB plugin indexes cannot target FIX tables");
 			if (getOptions().isCreateIfNotExists() || index.isUnique() || index.getWhere() != null
-					|| !index.getIncludes().isEmpty() || index.getColumns().size() != 1
+					|| !index.getIncludedColumns().isEmpty() || index.getColumns().size() != 1
 					|| index.getColumns().getFirst().getOrder() == dev.sqlapp.data.schemas.Order.Desc)
 				throw new IllegalArgumentException(
 						"HiRDB IXXML requires one ascending column without UNIQUE/INCLUDE/WHERE");
@@ -124,7 +124,7 @@ public class HiRDBCreateIndexFactory extends CreateIndexFactory {
 		if (getOptions().isCreateIfNotExists() || index.getWhere() != null
 				|| index.getIndexType() != null && index.getIndexType() != IndexType.BTree)
 			throw new UnsupportedOperationException("HiRDB supports only basic B-tree indexes in this dialect");
-		if (!index.getIncludes().isEmpty())
+		if (!index.getIncludedColumns().isEmpty())
 			throw new UnsupportedOperationException("HiRDB basic B-tree indexes do not support included columns");
 		if (index.getColumns().isEmpty())
 			throw new IllegalArgumentException("HiRDB index requires columns");
@@ -153,7 +153,7 @@ public class HiRDBCreateIndexFactory extends CreateIndexFactory {
 		String type = index.getSpecifics().get("hirdb.PARTIAL_TYPE");
 		String tag = index.getSpecifics().get("hirdb.PARTIAL_UNIQUE_TAG");
 		if (index.getIndexType() != IndexType.Xml || index.getColumns().size() != 1 || index.getWhere() != null
-				|| !index.getIncludes().isEmpty() || getOptions().isCreateIfNotExists()
+				|| !index.getIncludedColumns().isEmpty() || getOptions().isCreateIfNotExists()
 				|| index.getSpecifics().containsKey("hirdb.INDEX_TYPE_NAME")
 				|| index.getSpecifics().containsKey("hirdb.INDEX_TYPE_OWNER")
 				|| index.getSpecifics().containsKey("hirdb.PLUGIN_DESCRIPTION")

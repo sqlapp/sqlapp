@@ -34,7 +34,7 @@ import java.util.List;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.DbInfo;
 import dev.sqlapp.data.schemas.SchemaProperties;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor;
 
 /**
  * toStringを出力するするためのビルダー
@@ -225,7 +225,7 @@ public final class ToStringBuilder implements Serializable {
 	 * @param props
 	 * @param value
 	 */
-	public ToStringBuilder add(final ISchemaProperty props, final Object value) {
+	public ToStringBuilder add(final SchemaPropertyDescriptor props, final Object value) {
 		Object obj = props.getValue(value);
 		return add(props.getLabel(), obj != null ? obj : value);
 	}
@@ -340,7 +340,7 @@ public final class ToStringBuilder implements Serializable {
 	 * @param props
 	 * @param value
 	 */
-	public ToStringBuilder add(final ISchemaProperty props, final String value) {
+	public ToStringBuilder add(final SchemaPropertyDescriptor props, final String value) {
 		add(props.getLabel(), value);
 		return this;
 	}

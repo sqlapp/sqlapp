@@ -19,7 +19,6 @@
 
 package dev.sqlapp.data.schemas.function;
 
-import java.io.Serializable;
 import java.util.function.Predicate;
 
 import dev.sqlapp.data.schemas.RowCollection;
@@ -27,12 +26,8 @@ import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.ToStringBuilder;
 import dev.sqlapp.util.TripleKeyMap;
 
-public class RowCollectionNamePredicate implements Predicate<RowCollection>, Serializable {
+public class RowCollectionNamePredicate implements Predicate<RowCollection> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6341437679279254394L;
 	/**
 	 * includeフィルター
 	 */

@@ -223,7 +223,7 @@ public class Oracle10gEventReader extends EventReader {
 		String enabled = getString(rs, "ENABLED");
 		if (!"TRUE".equalsIgnoreCase(enabled) && !"FALSE".equalsIgnoreCase(enabled))
 			throw new SQLException("Invalid Oracle Scheduler ENABLED value for " + event.getName() + ": " + enabled);
-		event.setEnable("TRUE".equalsIgnoreCase(enabled));
+		event.setEnabled("TRUE".equalsIgnoreCase(enabled));
 		event.getSpecifics().put("oracle.scheduler.kind", "JOB");
 		for (String column : List.of("JOB_CREATOR", "JOB_TYPE", "PROGRAM_OWNER", "PROGRAM_NAME", "NUMBER_OF_ARGUMENTS",
 				"SCHEDULE_OWNER", "SCHEDULE_NAME", "REPEAT_INTERVAL", "JOB_CLASS", "AUTO_DROP", "RESTARTABLE", "STATE",

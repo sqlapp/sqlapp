@@ -35,7 +35,7 @@ import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.Test;
 
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor;
 
 public class SchemaCacheAndCompactionTest {
 
@@ -66,9 +66,9 @@ public class SchemaCacheAndCompactionTest {
 
 	@Test
 	public void cachedSchemaPropertySetsAreReadOnly() {
-		final Set<ISchemaProperty> all = SchemaUtils.getAllSchemaProperties(Table.class);
-		final Set<ISchemaProperty> props = SchemaUtils.getSchemaProperties(Table.class);
-		final Set<ISchemaProperty> objectProps = SchemaUtils.getSchemaObjectProperties(Schema.class);
+		final Set<SchemaPropertyDescriptor> all = SchemaUtils.getAllSchemaProperties(Table.class);
+		final Set<SchemaPropertyDescriptor> props = SchemaUtils.getSchemaProperties(Table.class);
+		final Set<SchemaPropertyDescriptor> objectProps = SchemaUtils.getSchemaObjectProperties(Schema.class);
 		assertFalse(all.isEmpty());
 		assertFalse(props.isEmpty());
 		assertFalse(objectProps.isEmpty());

@@ -71,7 +71,7 @@ class SpannerCheckConstraintTest {
 		table.getConstraints().add(check);
 		assertTrue(registry.createSql(table, SqlType.CREATE).get(0).getSqlText().contains("CHECK (quantity > 0 )"));
 		assertTrue(registry.createSql(check, SqlType.CREATE).get(0).getSqlText().contains("ADD CONSTRAINT"));
-		for (final var invalid : java.util.List.of(check.clone().setEnable(false),
+		for (final var invalid : java.util.List.of(check.clone().setEnabled(false),
 				check.clone().setDeferrability(Deferrability.InitiallyDeferred),
 				check.clone().setDeferrability(Deferrability.InitiallyImmediate))) {
 			table.getConstraints().clear();

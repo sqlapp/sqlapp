@@ -40,13 +40,13 @@ class MySqlIndexValidationTest {
 		assertRejected(dialect, table, index);
 		index.getColumns().clear();
 		index.getColumns().add(table.getColumns().get("code"));
-		index.setEnable(false);
+		index.setEnabled(false);
 		assertRejected(dialect, table, index);
-		index.setEnable(true);
+		index.setEnabled(true);
 		assertTrue(create(dialect, table).contains("INDEX ix"));
 		var unique = new UniqueConstraint("uq", false);
 		unique.getColumns().add(table.getColumns().get("code"));
-		unique.getIndex().setEnable(false);
+		unique.getIndex().setEnabled(false);
 		table.getConstraints().add(unique);
 		assertThrows(IllegalArgumentException.class, () -> create(dialect, table));
 	}
@@ -58,7 +58,7 @@ class MySqlIndexValidationTest {
 		Table table = table();
 		Index index = new Index("ix");
 		index.getColumns().add("lower(code)").setOrder(Order.Desc);
-		index.setEnable(false);
+		index.setEnabled(false);
 		table.getIndexes().add(index);
 		assertTrue(create(dialect, table).contains("((lower(code)) DESC ) INVISIBLE"));
 		SqlFactory<Index> factory = dialect.createSqlFactoryRegistry().getSqlFactory(index, SqlType.CREATE);
@@ -88,9 +88,9 @@ class MySqlIndexValidationTest {
 		part.setIncludedColumn(true);
 		assertRejected(dialect, table, index);
 		part.setIncludedColumn(false);
-		index.getIncludes().add(table.getColumns().get("id"));
+		index.getIncludedColumns().add(table.getColumns().get("id"));
 		assertRejected(dialect, table, index);
-		index.getIncludes().clear();
+		index.getIncludedColumns().clear();
 		index.setIndexType(IndexType.Gin);
 		assertRejected(dialect, table, index);
 		index.setIndexType(IndexType.FullText);
@@ -124,7 +124,7 @@ class MySqlIndexValidationTest {
 		index.setIndexType((IndexType) null);
 		var primary = new UniqueConstraint("pk", true);
 		primary.getColumns().add(table.getColumns().get("id"));
-		primary.getIndex().setEnable(false);
+		primary.getIndex().setEnabled(false);
 		table.getConstraints().add(primary);
 		assertThrows(IllegalArgumentException.class, () -> create(dialect, table));
 	}

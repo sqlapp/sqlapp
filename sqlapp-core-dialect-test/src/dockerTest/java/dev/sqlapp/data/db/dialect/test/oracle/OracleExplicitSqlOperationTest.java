@@ -58,7 +58,7 @@ class OracleExplicitSqlOperationTest {
 			assertState(connection, check.getName(), "ENABLED", "VALIDATED");
 			assertEquals(before, table.asXml());
 			sql.execute("ALTER TABLE \"Check Items\" DISABLE CONSTRAINT \"Positive Amount\"");
-			check.setEnable(false);
+			check.setEnabled(false);
 			assertThrows(IllegalArgumentException.class,
 					() -> registry.createSqlRequired(check, SqlType.VALIDATE_CONSTRAINT));
 			assertState(connection, check.getName(), "DISABLED", "NOT VALIDATED");

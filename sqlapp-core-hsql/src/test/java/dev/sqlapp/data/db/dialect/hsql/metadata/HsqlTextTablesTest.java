@@ -44,10 +44,10 @@ class HsqlTextTablesTest {
 				reader.setSchemaName("PUBLIC");
 				var original = reader.getAllFull(connection).get(0);
 				var target = original.clone().setTableType(dev.sqlapp.data.schemas.Table.TableType.Cache)
-						.setReadonly(true);
+						.setReadOnly(true);
 				var registry = dialect.createSqlFactoryRegistry();
 				assertTrue(registry.createSql(original.diff(original.clone()
-						.setTableType((dev.sqlapp.data.schemas.Table.TableType) null).setReadonly(null)), SqlType.ALTER)
+						.setTableType((dev.sqlapp.data.schemas.Table.TableType) null).setReadOnly(null)), SqlType.ALTER)
 						.isEmpty());
 				var forward = registry.createSql(original.diff(target), SqlType.ALTER);
 				assertEquals(2, forward.size());
@@ -90,7 +90,7 @@ class HsqlTextTablesTest {
 				var table = restored.getTables().get("T");
 				assertTrue(HsqlTextTableSources.isText(table));
 				assertTrue(HsqlTextTableSources.get(table).definition().contains("input'name.csv"));
-				assertTrue(table.getReadonly());
+				assertTrue(table.getReadOnly());
 				var registry = dialect.createSqlFactoryRegistry();
 				assertThrows(IllegalArgumentException.class, () -> registry.createSql(restored, SqlType.CREATE));
 				var factory = (HsqlCreateSchemaFactory) registry.getSqlFactory(restored, SqlType.CREATE);

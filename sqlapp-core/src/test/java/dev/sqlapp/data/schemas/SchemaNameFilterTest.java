@@ -31,7 +31,7 @@ class SchemaNameFilterTest {
 		SchemaNameFilter filter = new SchemaNameFilter();
 		Schema schema = new Schema("schemaa");
 		assertTrue(filter.test(schema));
-		filter.setExclude("schemaa");
+		filter.setExcludes("schemaa");
 		assertFalse(filter.test(schema));
 	}
 
@@ -40,9 +40,9 @@ class SchemaNameFilterTest {
 		SchemaNameFilter filter = new SchemaNameFilter();
 		Schema schema = new Schema("schemaa");
 		assertTrue(filter.test(schema));
-		filter.setInclude("schemab");
+		filter.setIncludes("schemab");
 		assertFalse(filter.test(schema));
-		filter.setInclude("schemaa");
+		filter.setIncludes("schemaa");
 		assertTrue(filter.test(schema));
 	}
 

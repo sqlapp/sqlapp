@@ -28,7 +28,7 @@ import java.util.function.Supplier;
  * 
  */
 public class CatalogCollection extends AbstractBaseDbObjectCollection<Catalog>
-		implements RowIteratorHandlerProperty, NewElement<Catalog, CatalogCollection> {
+		implements RowIteratorHandlerProperty<CatalogCollection>, NewElement<Catalog, CatalogCollection> {
 
 	/**
 	 * serialVersionUID
@@ -71,10 +71,11 @@ public class CatalogCollection extends AbstractBaseDbObjectCollection<Catalog>
 	 * (dev.sqlapp.data.schemas.RowIteratorHandler)
 	 */
 	@Override
-	public void setRowIteratorHandler(RowIteratorHandler rowIteratorHandler) {
+	public CatalogCollection setRowIteratorHandler(RowIteratorHandler rowIteratorHandler) {
 		for (Catalog catalog : this) {
 			catalog.setRowIteratorHandler(rowIteratorHandler);
 		}
+		return this;
 	}
 
 	/*

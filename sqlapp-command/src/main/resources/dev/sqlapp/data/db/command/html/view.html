@@ -169,7 +169,7 @@ int no=1;
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Index")}>@{coalesce(cons.indexName, "")}</td>
 								@end{}
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Primary")}>@{renderOptions.checkIcon(cons.primaryKey)}</td>
-								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(cons.enable)}</td>
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(cons.enabled)}</td>
 								@end{}
 								<td @{renderOptions.tableBodyColAttr("Columns")}>@{column.name}</td>
 								@code{
@@ -232,13 +232,13 @@ int no=1;
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Name")}>@{index.name}</td>
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Unique")}>@{renderOptions.checkIcon(index.unique)}</td>
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Type")}>@{coalesce(index.?indexType.?displayName, "")}</td>
-								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(index.enable)}</td>
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(index.enabled)}</td>
 								@end{}
 								<td @{renderOptions.tableBodyColAttr("Columns")}>@{column.name}</td>
 								<td @{renderOptions.tableBodyColAttr("Order")}>@{column.order}</td>
 								@if{j==0}
 								@if{_prefix.includesCount>0}
-								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Includes")}>@{escapeNamesOnly(index.includes, '<br/>')}</td>
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Includes")}>@{escapeNamesOnly(index.includedColumns, '<br/>')}</td>
 								@end{}
 								@if{_prefix.whereCount>0}
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Where")}>@{escape(index.where)}</td>

@@ -61,7 +61,7 @@ public class OracleCreateTriggerFactory extends AbstractCreateTriggerFactory<Ora
 	@Override
 	protected void addOptions(final Trigger obj, List<SqlOperation> sqlList) {
 		super.addOptions(obj, sqlList);
-		if (!obj.isEnable()) {
+		if (!obj.isEnabled()) {
 			OracleSqlBuilder builder = createSqlBuilder();
 			builder.alter().trigger().name(obj, getOptions().isDecorateSchemaName()).disable();
 			addSql(sqlList, builder, SqlType.ALTER, obj);

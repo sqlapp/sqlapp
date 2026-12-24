@@ -459,10 +459,10 @@ public class MySqlAlterTableFactory extends AbstractAlterTableFactory<MySqlSqlBu
 			Map<String, Difference<?>> changes = diff.toDifference().getChangedProperties(getDialect());
 			if (getDialect() instanceof dev.sqlapp.data.db.dialect.mysql.MySql800
 					&& "MySQL".equalsIgnoreCase(getDialect().getProductName()) && changes.size() == 1
-					&& changes.containsKey(SchemaProperties.ENABLE.getLabel())) {
+					&& changes.containsKey(SchemaProperties.ENABLED.getLabel())) {
 				MySqlIndexValidation.validate(index, table, getDialect(), false, false);
 				builder.comma(!builder.isFirstElement()).alter().index().name(index, false).space()
-						._add(index.isEnable() ? "VISIBLE" : "INVISIBLE");
+						._add(index.isEnabled() ? "VISIBLE" : "INVISIBLE");
 				builder.setFirstElement(false);
 				continue;
 			}

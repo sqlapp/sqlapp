@@ -82,7 +82,7 @@ public class PostgresUniqueConstraintReader extends UniqueConstraintReader {
 					map.put(schema_name, table_name, constraint_name, c);
 				}
 				if (rs.getBoolean("is_included")) {
-					c.getIndex().getIncludes().add(getString(rs, COLUMN_NAME));
+					c.getIndex().getIncludedColumns().add(getString(rs, COLUMN_NAME));
 					return;
 				}
 				Column column = new Column(getString(rs, COLUMN_NAME));

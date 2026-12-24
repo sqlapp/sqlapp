@@ -67,7 +67,7 @@ public class MySqlCreateTriggerFactory extends AbstractCreateTriggerFactory<MySq
 			throw new IllegalArgumentException(
 					"MySQL triggers do not support a WHEN condition; express the condition inside the trigger body");
 		}
-		if (!trigger.isEnable()) {
+		if (!trigger.isEnabled()) {
 			throw new IllegalArgumentException("MySQL cannot create a disabled trigger");
 		}
 		if ((trigger.getActionReferenceOldRow() != null && !"OLD".equalsIgnoreCase(trigger.getActionReferenceOldRow()))

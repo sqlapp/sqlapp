@@ -28,6 +28,13 @@ configurations {
 
 dependencies {
 	api project(':sqlapp-core')
+	// ExcelReader streams .xlsx sheets with POI; sqlapp-core keeps its POI use internal.
+	['poi', 'poi-ooxml'].each { name ->
+		implementation("org.apache.poi:${name}:6.0.1") {
+			exclude group: 'stax', module: 'stax-api'
+			exclude group: 'xml-apis', module: 'xml-apis'
+		}
+	}
 	beanValidationApi('jakarta.validation:jakarta.validation-api:3.1.1')
 	// Embedded engines and their dialects for facade acceptance tests.
 	testImplementation project(':sqlapp-core-h2')

@@ -304,7 +304,7 @@ class DdlRiskAnalyzerTest {
 	@Test
 	void disabledOrNotEnforcedConstraintsAreNoRisk() {
 		final DdlRiskResult disabled = analyze(
-				t -> t.getConstraints().addCheckConstraint("ck_amount", "amount > 0").setEnable(false));
+				t -> t.getConstraints().addCheckConstraint("ck_amount", "amount > 0").setEnabled(false));
 		assertEquals(RuleOutcome.NO_RISK_DETECTED, only(disabled, "DDL008").outcome());
 		assertTrue(disabled.findings().isEmpty());
 		final DdlRiskResult notEnforced = DdlRiskAnalyzer.analyze(catalog(DdlRiskAnalyzerTest::addRegion),

@@ -17,7 +17,7 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-package dev.sqlapp.data.schemas.rowiterator;
+package dev.sqlapp.data.db.command.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

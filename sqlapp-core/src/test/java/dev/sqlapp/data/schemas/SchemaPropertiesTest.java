@@ -39,7 +39,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.schemas.properties.AdminProperty;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor;
 import dev.sqlapp.util.ClassFinder;
 import dev.sqlapp.util.CommonUtils;
 
@@ -55,16 +55,16 @@ public class SchemaPropertiesTest {
 	public void testAll() throws ParseException {
 		System.out.println("*********************************************************");
 		final Table table = new Table();
-		for (final ISchemaProperty prop : SchemaProperties.values()) {
+		for (final SchemaPropertyDescriptor prop : SchemaProperties.values()) {
 			System.out.println(prop + ":" + prop.getLabel());
 			testProperties(table, prop);
 		}
 		final Schema schema = new Schema();
-		for (final ISchemaProperty prop : SchemaProperties.values()) {
+		for (final SchemaPropertyDescriptor prop : SchemaProperties.values()) {
 			testProperties(schema, prop);
 		}
 		final Column column = new Column();
-		for (final ISchemaProperty prop : SchemaProperties.values()) {
+		for (final SchemaPropertyDescriptor prop : SchemaProperties.values()) {
 			testProperties(column, prop);
 		}
 	}
@@ -97,7 +97,7 @@ public class SchemaPropertiesTest {
 		}
 	}
 
-	protected void testProperties(final Object obj, final ISchemaProperty prop) throws ParseException {
+	protected void testProperties(final Object obj, final SchemaPropertyDescriptor prop) throws ParseException {
 		if (!prop.isInstanceof(obj)) {
 			return;
 		}
@@ -254,11 +254,11 @@ public class SchemaPropertiesTest {
 		}
 	}
 
-	private String getMessage(final Object obj, final ISchemaProperty prop) {
+	private String getMessage(final Object obj, final SchemaPropertyDescriptor prop) {
 		return "property=" + prop + ", obj=" + obj + ", class=" + obj.getClass().getSimpleName();
 	}
 
-	private String getMessage(final ISchemaProperty prop) {
+	private String getMessage(final SchemaPropertyDescriptor prop) {
 		return "property=" + prop;
 	}
 
@@ -276,7 +276,7 @@ public class SchemaPropertiesTest {
 			return true;
 		});
 		final List<Class<?>> classes = finder.find(Schema.class.getPackage().getName());
-		for (final ISchemaProperty prop : SchemaProperties.values()) {
+		for (final SchemaPropertyDescriptor prop : SchemaProperties.values()) {
 			final List<Class<?>> dbObjectClasses = classes.stream().filter(c -> {
 				if (!prop.getPropertyClass().isAssignableFrom(c)) {
 					return false;
@@ -299,7 +299,7 @@ public class SchemaPropertiesTest {
 	public void testInterface() {
 		final Set<Class<?>> clazzes = getPropertyIFs();
 		if (!clazzes.isEmpty()) {
-			for (final ISchemaProperty props : SchemaProperties.values()) {
+			for (final SchemaPropertyDescriptor props : SchemaProperties.values()) {
 				assertTrue(clazzes.contains(props.getPropertyClass()),
 						"props.getPropertyClass()=" + props.getPropertyClass());
 			}

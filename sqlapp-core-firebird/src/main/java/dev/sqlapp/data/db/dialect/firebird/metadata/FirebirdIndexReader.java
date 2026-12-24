@@ -74,7 +74,7 @@ public class FirebirdIndexReader extends IndexReader {
 					index.setSchemaName(schema_name);
 					index.setTableName(trim(getString(rs, TABLE_NAME)));
 					index.setUnique(uniqueness);
-					index.setEnable(!rs.getBoolean("INDEX_INACTIVE"));
+					index.setEnabled(!rs.getBoolean("INDEX_INACTIVE"));
 					index.setRemarks(getString(rs, "DESCRIPTION"));
 					index.setWhere(normalizeCondition(trim(getString(rs, "CONDITION_SOURCE"))));
 					//

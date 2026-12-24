@@ -23,7 +23,7 @@ import java.util.function.Supplier;
 import javax.xml.stream.XMLStreamException;
 
 import dev.sqlapp.data.schemas.properties.ColumnNameProperty;
-import dev.sqlapp.data.schemas.properties.EnableProperty;
+import dev.sqlapp.data.schemas.properties.EnabledProperty;
 import dev.sqlapp.data.schemas.properties.SchemaNameProperty;
 import dev.sqlapp.data.schemas.properties.TableNameProperty;
 import dev.sqlapp.data.schemas.properties.TableSchemaNameProperty;
@@ -39,7 +39,7 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 public final class Mask extends AbstractSchemaObject<Mask>
 		implements HasParent<MaskCollection>, SchemaNameProperty<Mask>, TableSchemaNameProperty<Mask>,
-		TableNameProperty<Mask>, ColumnNameProperty<Mask>, EnableProperty<Mask> {
+		TableNameProperty<Mask>, ColumnNameProperty<Mask>, EnabledProperty<Mask> {
 	/**
 	 * serialVersionUID
 	 */
@@ -89,7 +89,7 @@ public final class Mask extends AbstractSchemaObject<Mask>
 			return false;
 		if (!equals(SchemaProperties.COLUMN_NAME, mask, equalsHandler))
 			return false;
-		if (!equals(SchemaProperties.ENABLE, mask, equalsHandler))
+		if (!equals(SchemaProperties.ENABLED, mask, equalsHandler))
 			return false;
 		return equalsHandler.equalsResult(this, obj);
 	}
@@ -130,7 +130,7 @@ public final class Mask extends AbstractSchemaObject<Mask>
 		builder.add(SchemaProperties.TABLE_SCHEMA_NAME, getTableSchemaName());
 		builder.add(SchemaProperties.TABLE_NAME, getTableName());
 		builder.add(SchemaProperties.COLUMN_NAME, getColumnName());
-		builder.add(SchemaProperties.ENABLE, isEnable());
+		builder.add(SchemaProperties.ENABLED, isEnabled());
 	}
 
 	@Override
@@ -139,8 +139,8 @@ public final class Mask extends AbstractSchemaObject<Mask>
 		stax.writeAttribute(SchemaProperties.TABLE_SCHEMA_NAME.getLabel(), getTableSchemaName());
 		stax.writeAttribute(SchemaProperties.TABLE_NAME.getLabel(), getTableName());
 		stax.writeAttribute(SchemaProperties.COLUMN_NAME.getLabel(), getColumnName());
-		if (!isEnable())
-			stax.writeAttribute(SchemaProperties.ENABLE.getLabel(), false);
+		if (!isEnabled())
+			stax.writeAttribute(SchemaProperties.ENABLED.getLabel(), false);
 	}
 
 	@Override
@@ -218,12 +218,12 @@ public final class Mask extends AbstractSchemaObject<Mask>
 	}
 
 	@Override
-	public boolean isEnable() {
+	public boolean isEnabled() {
 		return this.enable;
 	}
 
 	@Override
-	public Mask setEnable(boolean value) {
+	public Mask setEnabled(boolean value) {
 		this.enable = value;
 		return instance();
 	}

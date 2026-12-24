@@ -59,7 +59,7 @@ import dev.sqlapp.data.schemas.Sequence;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.UniqueConstraint;
 import dev.sqlapp.data.schemas.diagnostics.ExpressionTexts;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor;
 import dev.sqlapp.jdbc.client.EntityBinding.Candidate;
 import dev.sqlapp.jdbc.client.EntityBinding.TableName;
 import dev.sqlapp.jdbc.client.ManagedScope.ManagedSequence;
@@ -76,7 +76,7 @@ import dev.sqlapp.jdbc.client.SchemaDeclarationResult.Note;
 final class SchemaDeclarationCompiler {
 
 	/** Identity, position and audit values that a supplement never states. */
-	private static final Set<ISchemaProperty> IGNORED = Set.of(SchemaProperties.NAME, SchemaProperties.ID,
+	private static final Set<SchemaPropertyDescriptor> IGNORED = Set.of(SchemaProperties.NAME, SchemaProperties.ID,
 			SchemaProperties.CATALOG_NAME, SchemaProperties.SCHEMA_NAME, SchemaProperties.TABLE_NAME,
 			SchemaProperties.CREATED_AT, SchemaProperties.LAST_ALTERED_AT, SchemaProperties.IDENTITY_LAST_VALUE);
 
@@ -114,14 +114,14 @@ final class SchemaDeclarationCompiler {
 		Class<?> javaType;
 		/** Holds only the values listed in {@link #stated}. */
 		final Column values = new Column();
-		final Set<ISchemaProperty> stated = new LinkedHashSet<>();
+		final Set<SchemaPropertyDescriptor> stated = new LinkedHashSet<>();
 		DataType inferred;
 		boolean generated;
 		boolean notNullByDefault;
 		/** The sequence named by {@link DbGenerated#sequence()}, or null. */
 		String sequence;
 
-		void state(final ISchemaProperty property, final Object value) {
+		void state(final SchemaPropertyDescriptor property, final Object value) {
 			property.setValue(values, value);
 			stated.add(property);
 		}
@@ -634,7 +634,7 @@ final class SchemaDeclarationCompiler {
 			spec.columns.add(column);
 		}
 		final Column unset = new Column();
-		for (final ISchemaProperty property : SchemaUtils.getAllSchemaProperties(Column.class)) {
+		for (final SchemaPropertyDescriptor property : SchemaUtils.getAllSchemaProperties(Column.class)) {
 			if (IGNORED.contains(property) || !property.isSetterInstanceof(unset)) {
 				continue;
 			}
@@ -664,7 +664,7 @@ final class SchemaDeclarationCompiler {
 			errors.add("Conflict on " + name(spec.table) + ": Java and the supplement state different remarks");
 		}
 		final Table unset = new Table();
-		for (final ISchemaProperty property : SchemaUtils.getAllSchemaProperties(Table.class)) {
+		for (final SchemaPropertyDescriptor property : SchemaUtils.getAllSchemaProperties(Table.class)) {
 			if (IGNORED.contains(property) || !property.isSetterInstanceof(unset)) {
 				continue;
 			}
@@ -680,7 +680,7 @@ final class SchemaDeclarationCompiler {
 	/** Adds or replaces whole objects other than tables, such as views. */
 	@SuppressWarnings({ "rawtypes", "unchecked" })
 	private void supplementObjects(final Schema supplement) {
-		for (final ISchemaProperty property : SchemaUtils.getSchemaObjectProperties(Schema.class)) {
+		for (final SchemaPropertyDescriptor property : SchemaUtils.getSchemaObjectProperties(Schema.class)) {
 			if (!(property.getValue(supplement) instanceof final AbstractDbObjectCollection source) || source.isEmpty()
 					|| source == (Object) supplement.getTables()) {
 				continue;
@@ -733,7 +733,7 @@ final class SchemaDeclarationCompiler {
 			// The byte length of the old size does not describe the new one.
 			column.setOctetLength((Number) null);
 		}
-		for (final ISchemaProperty property : declared.stated) {
+		for (final SchemaPropertyDescriptor property : declared.stated) {
 			property.setValue(column, property.getCloneValue(declared.values));
 		}
 		if (created && column.isIdentity() && column.getIdentityGenerationType() == null && dialect() != null
@@ -964,7 +964,7 @@ final class SchemaDeclarationCompiler {
 		String effectiveWhere = !where.isEmpty() ? where.strip()
 				: declared.noWhere() || existing == null ? null : existing.getWhere();
 		final List<String> effectiveIncludes = includes != null ? includes
-				: declared.noIncludes() || existing == null ? List.of() : names(existing.getIncludes());
+				: declared.noIncludes() || existing == null ? List.of() : names(existing.getIncludedColumns());
 		final List<String> keys = columnNames(columns);
 		final List<String> overlap = effectiveIncludes.stream().filter(c -> contains(keys, c)).toList();
 		if (!overlap.isEmpty()) {
@@ -999,14 +999,14 @@ final class SchemaDeclarationCompiler {
 		final String finalWhere = effectiveWhere;
 		if (existing != null && existing.isUnique() == declared.unique() && names(existing.getColumns()).equals(keys)
 				&& java.util.Objects.equals(existing.getWhere(), finalWhere)
-				&& sorted(names(existing.getIncludes())).equals(sorted(effectiveIncludes))) {
+				&& sorted(names(existing.getIncludedColumns())).equals(sorted(effectiveIncludes))) {
 			spec.indexNames.add(existing.getName());
 			return;
 		}
 		table.getIndexes().stream()
 				.filter(i -> i != existing && i.isUnique() == declared.unique() && names(i.getColumns()).equals(keys)
 						&& java.util.Objects.equals(blankToNull(i.getWhere()), blankToNull(finalWhere))
-						&& sorted(names(i.getIncludes())).equals(sorted(effectiveIncludes)))
+						&& sorted(names(i.getIncludedColumns())).equals(sorted(effectiveIncludes)))
 				.findFirst().ifPresent(i -> {
 					throw duplicate("index", i.getName(), declared.name(), table);
 				});
@@ -1021,10 +1021,10 @@ final class SchemaDeclarationCompiler {
 			}
 		}
 		index.setWhere(finalWhere);
-		if (existing == null || !sorted(names(existing.getIncludes())).equals(sorted(effectiveIncludes))
+		if (existing == null || !sorted(names(existing.getIncludedColumns())).equals(sorted(effectiveIncludes))
 				|| includes != null) {
-			index.getIncludes().clear();
-			index.getIncludes().add(effectiveIncludes.toArray(String[]::new));
+			index.getIncludedColumns().clear();
+			index.getIncludedColumns().add(effectiveIncludes.toArray(String[]::new));
 		}
 		if (existing != null) {
 			table.getIndexes().remove(existing);
@@ -1036,7 +1036,7 @@ final class SchemaDeclarationCompiler {
 
 	/** Fails when the database cannot create the predicate or the included columns. */
 	private void checkIndexSql(final Table table, final Index index, final String what) {
-		if ((index.getWhere() == null || index.getWhere().isBlank()) && index.getIncludes().isEmpty()) {
+		if ((index.getWhere() == null || index.getWhere().isBlank()) && index.getIncludedColumns().isEmpty()) {
 			return;
 		}
 		final Dialect dialect = dialect();
@@ -1858,7 +1858,7 @@ final class SchemaDeclarationCompiler {
 					}
 				}
 			}
-			for (final ISchemaProperty property : SchemaUtils.getSchemaObjectProperties(Schema.class)) {
+			for (final SchemaPropertyDescriptor property : SchemaUtils.getSchemaObjectProperties(Schema.class)) {
 				if (!(property.getValue(schema) instanceof final AbstractDbObjectCollection<?> collection)
 						|| collection == (Object) schema.getTables() || collection == (Object) schema.getSequences()) {
 					continue;

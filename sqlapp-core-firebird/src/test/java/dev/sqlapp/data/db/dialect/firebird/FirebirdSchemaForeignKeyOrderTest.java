@@ -226,7 +226,7 @@ class FirebirdSchemaForeignKeyOrderTest {
 		external.getTables().get(0).getSpecifics().put("firebird.external.file", "/tmp/never-opened");
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(external, SqlType.CREATE));
 		var disabled = circular();
-		disabled.getTables().get(0).getConstraints().getForeignKeyConstraints().get(0).setEnable(false);
+		disabled.getTables().get(0).getConstraints().getForeignKeyConstraints().get(0).setEnabled(false);
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(disabled, SqlType.CREATE));
 	}
 }

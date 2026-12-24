@@ -63,7 +63,7 @@ class SqlServerExplicitSqlOperationTest {
 				assertConstraintState(connection, "sys.foreign_keys", foreignKey.getName(), false, false);
 				assertEquals(before, table.asXml());
 				statement.execute("ALTER TABLE [Sales ]] Data].[Order Items] NOCHECK CONSTRAINT [Positive ]] Amount]");
-				check.setEnable(false);
+				check.setEnabled(false);
 				assertThrows(IllegalArgumentException.class,
 						() -> registry.createSqlRequired(check, SqlType.VALIDATE_CONSTRAINT));
 				assertConstraintState(connection, "sys.check_constraints", check.getName(), true, true);

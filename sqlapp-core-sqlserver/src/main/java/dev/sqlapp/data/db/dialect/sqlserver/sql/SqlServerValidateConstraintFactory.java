@@ -19,7 +19,7 @@ public class SqlServerValidateConstraintFactory extends AbstractSqlFactory<Const
 				|| constraint.getName().isBlank())
 			throw new IllegalArgumentException(
 					"VALIDATE_CONSTRAINT requires a named constraint owned by a named Schema table.");
-		if (!constraint.isEnable() || Boolean.FALSE.equals(constraint.getEnforced()))
+		if (!constraint.isEnabled() || Boolean.FALSE.equals(constraint.getEnforced()))
 			throw new IllegalArgumentException("Enable constraint enforcement explicitly before validating it.");
 		var builder = createSqlBuilder(getDialect());
 		builder.alter().table().space().name(table, getOptions().isDecorateSchemaName()).space()

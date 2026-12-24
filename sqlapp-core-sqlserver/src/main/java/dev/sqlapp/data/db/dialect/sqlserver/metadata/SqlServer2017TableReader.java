@@ -26,7 +26,7 @@ public class SqlServer2017TableReader extends SqlServer2016TableReader {
 	@Override
 	protected Table createTable(ExResultSet rs) throws SQLException {
 		Table table = super.createTable(rs);
-		if (table.getSystemVersioning() != null && table.getSystemVersioning().isEnable()) {
+		if (table.getSystemVersioning() != null && table.getSystemVersioning().isEnabled()) {
 			String unit = getString(rs, "history_retention_period_unit_desc");
 			Object duration = rs.getObject("history_retention_period");
 			if (unit == null || duration == null)

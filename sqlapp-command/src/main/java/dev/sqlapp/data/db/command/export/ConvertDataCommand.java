@@ -63,7 +63,7 @@ import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.rowiterator.DataFormat;
 import dev.sqlapp.data.schemas.rowiterator.FileRowIteratorFactory;
-import dev.sqlapp.data.schemas.rowiterator.ExcelUtils;
+import dev.sqlapp.data.db.command.util.ExcelUtils;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.FileUtils;
 import dev.sqlapp.util.JsonConverter;
@@ -415,8 +415,8 @@ public class ConvertDataCommand extends AbstractCommand implements FilesProperty
 
 	private void writeTableAsExcel(File file, Table table, DataFormat workbookFileType)
 			throws FileNotFoundException, IOException, EncryptedDocumentException, InvalidFormatException {
-		try (Workbook workbook = workbookFileType.createWorkbook()) {
-			Sheet sheet = ExcelUtils.getFirstOrCreateSeet(workbook, this.getSheetName());
+		try (Workbook workbook = ExcelUtils.newWorkbook(workbookFileType)) {
+			Sheet sheet = ExcelUtils.getFirstOrCreateSheet(workbook, this.getSheetName());
 			int rownum = 0;
 			org.apache.poi.ss.usermodel.Row headerRow = ExcelUtils.getOrCreateRow(sheet, rownum++);
 			int cellnum = 0;

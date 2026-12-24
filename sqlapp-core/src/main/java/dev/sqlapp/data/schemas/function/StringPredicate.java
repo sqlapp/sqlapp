@@ -19,6 +19,6 @@
 
 package dev.sqlapp.data.schemas.function;
 
-public interface StringPredicate extends SerializablePredicate<String> {
+public interface StringPredicate extends java.util.function.Predicate<String> {
 
 }

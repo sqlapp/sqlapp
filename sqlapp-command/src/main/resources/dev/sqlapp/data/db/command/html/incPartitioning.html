@@ -352,7 +352,7 @@
 				<td @{renderOptions.tableBodyColAttr("Constraints")}>@{zeroToEmpty(obj.constraints.excludeConstraints.size())}</td>
 				@end{}
 				@if{_prefix.readonlyCount>0}
-				<td @{renderOptions.tableBodyColAttr("Readonly")}>@{renderOptions.checkIcon(obj.readonly)}</td>
+				<td @{renderOptions.tableBodyColAttr("Readonly")}>@{renderOptions.checkIcon(obj.readOnly)}</td>
 				@end{}
 				@if{_prefix.compressionCount>0}
 				<td @{renderOptions.tableBodyColAttr("Compression")}>@{renderOptions.checkIcon(obj.compression)}</td>

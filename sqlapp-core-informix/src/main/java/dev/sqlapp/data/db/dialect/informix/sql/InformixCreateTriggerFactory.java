@@ -27,7 +27,7 @@ public class InformixCreateTriggerFactory extends AbstractCreateTriggerFactory<I
 		// Catalog CREATE text may retain an older mode after SET TRIGGERS changes it.
 		final InformixSqlBuilder builder = createSqlBuilder();
 		builder._add("SET TRIGGERS").space().name(trigger.getName()).space()
-				._add(trigger.isEnable() ? "ENABLED" : "DISABLED");
+				._add(trigger.isEnabled() ? "ENABLED" : "DISABLED");
 		addSql(result, builder, dev.sqlapp.data.db.sql.SqlType.ALTER, trigger);
 	}
 }

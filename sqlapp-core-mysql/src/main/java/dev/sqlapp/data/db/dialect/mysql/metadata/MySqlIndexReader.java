@@ -82,11 +82,11 @@ public class MySqlIndexReader extends IndexReader {
 				}
 				String visible = getString(rs, "IS_VISIBLE");
 				if (visible != null) {
-					index.setEnable("YES".equalsIgnoreCase(visible));
+					index.setEnabled("YES".equalsIgnoreCase(visible));
 				}
 				String ignored = getString(rs, "IGNORED");
 				if (ignored != null) {
-					index.setEnable(!"YES".equalsIgnoreCase(ignored));
+					index.setEnabled(!"YES".equalsIgnoreCase(ignored));
 				}
 				// index.setCompression("DISABLED".equalsIgnoreCase(getString(rs,
 				// "COMPRESSION")));

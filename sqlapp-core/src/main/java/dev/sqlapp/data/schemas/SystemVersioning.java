@@ -9,7 +9,7 @@ import java.util.function.Supplier;
 
 import javax.xml.stream.XMLStreamException;
 
-import dev.sqlapp.data.schemas.properties.EnableProperty;
+import dev.sqlapp.data.schemas.properties.EnabledProperty;
 import dev.sqlapp.data.schemas.properties.HistoryTableNameProperty;
 import dev.sqlapp.data.schemas.properties.HistoryTableSchemaNameProperty;
 import dev.sqlapp.data.schemas.properties.ImplicitProperty;
@@ -22,13 +22,13 @@ import dev.sqlapp.util.ToStringBuilder;
  * System-versioning configuration for a table.
  */
 public class SystemVersioning extends AbstractDbObject<SystemVersioning>
-		implements HasParent<Table>, EnableProperty<SystemVersioning>, ImplicitProperty<SystemVersioning>,
+		implements HasParent<Table>, EnabledProperty<SystemVersioning>, ImplicitProperty<SystemVersioning>,
 		PeriodNameProperty<SystemVersioning>, HistoryTableSchemaNameProperty<SystemVersioning>,
 		HistoryTableNameProperty<SystemVersioning>, TransactionIdColumnNameProperty<SystemVersioning> {
 
 	private static final long serialVersionUID = 1L;
 
-	private boolean enable = (Boolean) SchemaProperties.ENABLE.getDefaultValue();
+	private boolean enable = (Boolean) SchemaProperties.ENABLED.getDefaultValue();
 	private boolean implicit = (Boolean) SchemaProperties.IMPLICIT.getDefaultValue();
 	private String periodName = (String) SchemaProperties.PERIOD_NAME.getDefaultValue();
 	private String historyTableSchemaName;
@@ -46,12 +46,12 @@ public class SystemVersioning extends AbstractDbObject<SystemVersioning>
 	}
 
 	@Override
-	public boolean isEnable() {
+	public boolean isEnabled() {
 		return enable;
 	}
 
 	@Override
-	public SystemVersioning setEnable(boolean enable) {
+	public SystemVersioning setEnabled(boolean enable) {
 		this.enable = enable;
 		return this;
 	}
@@ -114,8 +114,8 @@ public class SystemVersioning extends AbstractDbObject<SystemVersioning>
 	@Override
 	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
-		if (!this.isEnable()) {
-			stax.writeAttribute(SchemaProperties.ENABLE, this);
+		if (!this.isEnabled()) {
+			stax.writeAttribute(SchemaProperties.ENABLED, this);
 		}
 		if (this.isImplicit()) {
 			stax.writeAttribute(SchemaProperties.IMPLICIT, this);
@@ -128,7 +128,7 @@ public class SystemVersioning extends AbstractDbObject<SystemVersioning>
 
 	@Override
 	protected void toString(ToStringBuilder builder) {
-		builder.add(SchemaProperties.ENABLE, this.isEnable());
+		builder.add(SchemaProperties.ENABLED, this.isEnabled());
 		builder.add(SchemaProperties.IMPLICIT, this.isImplicit());
 		builder.add(SchemaProperties.PERIOD_NAME, this.getPeriodName());
 		builder.add(SchemaProperties.HISTORY_TABLE_SCHEMA_NAME, this.getHistoryTableSchemaName());
@@ -146,7 +146,7 @@ public class SystemVersioning extends AbstractDbObject<SystemVersioning>
 			return false;
 		}
 		SystemVersioning val = (SystemVersioning) obj;
-		if (!equals(SchemaProperties.ENABLE, val, equalsHandler)) {
+		if (!equals(SchemaProperties.ENABLED, val, equalsHandler)) {
 			return false;
 		}
 		if (!equals(SchemaProperties.IMPLICIT, val, equalsHandler)) {

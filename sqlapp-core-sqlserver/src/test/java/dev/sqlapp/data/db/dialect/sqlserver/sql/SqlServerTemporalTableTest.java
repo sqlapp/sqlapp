@@ -35,7 +35,7 @@ class SqlServerTemporalTableTest {
 		Table original = table();
 		original.getColumns().get("id").setCheckConstraint(new CheckConstraint("CK_ID", "id > 0"));
 		Table target = original.clone();
-		target.getColumns().get("id").getCheckConstraint().setEnable(false);
+		target.getColumns().get("id").getCheckConstraint().setEnabled(false);
 		SqlFactory<Table> alter = registry(16).getSqlFactory(target, SqlType.ALTER);
 		assertThrows(IllegalArgumentException.class, () -> alter.createDiffSql(original.diff(target)));
 	}
@@ -67,10 +67,10 @@ class SqlServerTemporalTableTest {
 	@Test
 	void disabledVersioningRetainsPeriodAndAnonymousHistoryNeedsNoConfiguration() {
 		Table table = table();
-		table.toSystemVersioning().setEnable(false);
+		table.toSystemVersioning().setEnabled(false);
 		assertFalse(registry(13).createSql(table, SqlType.CREATE).stream()
 				.anyMatch(operation -> operation.getSqlText().contains("SYSTEM_VERSIONING = ON")));
-		table.toSystemVersioning().setEnable(true).setHistoryTableName(null).setHistoryTableSchemaName(null);
+		table.toSystemVersioning().setEnabled(true).setHistoryTableName(null).setHistoryTableSchemaName(null);
 		var operations = registry(13).createSql(table, SqlType.CREATE);
 		assertTrue(operations.get(operations.size() - 1).getSqlText().contains("SYSTEM_VERSIONING = ON)"));
 	}
@@ -137,7 +137,7 @@ class SqlServerTemporalTableTest {
 	@Test
 	void versioningCanBeDisabledAndReenabledWithoutLosingHistoryIdentity() {
 		Table original = table(), disabled = original.clone();
-		disabled.toSystemVersioning().setEnable(false);
+		disabled.toSystemVersioning().setEnabled(false);
 		var off = alter(original, disabled);
 		assertEquals(1, off.size());
 		assertTrue(off.get(0).getSqlText().contains("SYSTEM_VERSIONING = OFF"));
@@ -158,7 +158,7 @@ class SqlServerTemporalTableTest {
 		assertTrue(sql.get(0).getSqlText().contains("DROP HIDDEN"));
 		assertTrue(sql.get(1).getSqlText().contains("ADD HIDDEN"));
 		assertFalse(sql.stream().anyMatch(operation -> operation.getSqlText().contains("SYSTEM_VERSIONING")));
-		target.toSystemVersioning().setEnable(false);
+		target.toSystemVersioning().setEnabled(false);
 		var off = alter(original, target);
 		assertTrue(off.get(0).getSqlText().contains("SYSTEM_VERSIONING = OFF"));
 		var on = alter(target, original);
@@ -168,9 +168,9 @@ class SqlServerTemporalTableTest {
 	@Test
 	void reenableRequiresExplicitHistoryAndOtherChangesFailBeforeReturningSql() {
 		Table original = table();
-		original.toSystemVersioning().setHistoryTableName(null).setHistoryTableSchemaName(null).setEnable(false);
+		original.toSystemVersioning().setHistoryTableName(null).setHistoryTableSchemaName(null).setEnabled(false);
 		Table enabled = original.clone();
-		enabled.toSystemVersioning().setEnable(true);
+		enabled.toSystemVersioning().setEnabled(true);
 		assertThrows(IllegalArgumentException.class, () -> alter(original, enabled));
 		Table current = table(), structural = current.clone();
 		structural.getColumns().add(new Column("extra").setDataType(DataType.INT).setNotNull(true));
@@ -189,10 +189,10 @@ class SqlServerTemporalTableTest {
 	@Test
 	void explicitHistoryCanBeSuppliedAfterReadingADisabledPeriod() {
 		Table original = table();
-		original.toSystemVersioning().setEnable(false).setHistoryTableName(null).setHistoryTableSchemaName(null);
+		original.toSystemVersioning().setEnabled(false).setHistoryTableName(null).setHistoryTableSchemaName(null);
 		original.getSpecifics().put("temporal_type", "NON_TEMPORAL_TABLE");
 		Table target = original.clone();
-		target.toSystemVersioning().setEnable(true).setHistoryTableSchemaName("audit").setHistoryTableName("History");
+		target.toSystemVersioning().setEnabled(true).setHistoryTableSchemaName("audit").setHistoryTableName("History");
 		target.getSpecifics().put("temporal_type", "SYSTEM_VERSIONED_TEMPORAL_TABLE");
 		var sql = alter(original, target);
 		assertEquals(1, sql.size());
@@ -232,7 +232,7 @@ class SqlServerTemporalTableTest {
 		assertTrue(sql.get(1).getSqlText().contains("DROP HIDDEN"));
 		assertTrue(sql.get(2).getSqlText().contains("DROP PERIOD FOR SYSTEM_TIME"));
 		assertFalse(sql.stream().anyMatch(operation -> operation.getSqlText().contains("DROP TABLE")));
-		original.toSystemVersioning().setEnable(false);
+		original.toSystemVersioning().setEnabled(false);
 		original.getSpecifics().put("temporal_type", "NON_TEMPORAL_TABLE");
 		assertEquals(2, alter(original, target).size());
 	}
@@ -281,7 +281,7 @@ class SqlServerTemporalTableTest {
 		mixed.getColumns().get("id").setDataType(DataType.BIGINT);
 		assertThrows(IllegalArgumentException.class, () -> alter(original, mixed));
 		Table disabled = original.clone();
-		disabled.toSystemVersioning().setEnable(false);
+		disabled.toSystemVersioning().setEnabled(false);
 		Table added = disabled.clone();
 		added.getColumns().add(new Column("extra").setDataType(DataType.INT));
 		assertThrows(IllegalArgumentException.class, () -> alter(disabled, added));
@@ -329,7 +329,7 @@ class SqlServerTemporalTableTest {
 		mixed.getColumns().get("note").setLength(80).setNotNull(true);
 		assertThrows(IllegalArgumentException.class, () -> alter(original, mixed));
 		Table disabled = original.clone();
-		disabled.toSystemVersioning().setEnable(false);
+		disabled.toSystemVersioning().setEnabled(false);
 		Table wider = disabled.clone();
 		wider.getColumns().get("note").setLength(80);
 		assertThrows(IllegalArgumentException.class, () -> alter(disabled, wider));
@@ -474,10 +474,10 @@ class SqlServerTemporalTableTest {
 	@Test
 	void retentionCanBeProvidedWhenEnablingAReadDisabledTable() {
 		Table disabled = table();
-		disabled.toSystemVersioning().setEnable(false).setHistoryTableName(null).setHistoryTableSchemaName(null);
+		disabled.toSystemVersioning().setEnabled(false).setHistoryTableName(null).setHistoryTableSchemaName(null);
 		disabled.getSpecifics().put("temporal_type", "NON_TEMPORAL_TABLE");
 		Table enabled = disabled.clone();
-		enabled.toSystemVersioning().setEnable(true).setHistoryTableSchemaName("audit").setHistoryTableName("History");
+		enabled.toSystemVersioning().setEnabled(true).setHistoryTableSchemaName("audit").setHistoryTableName("History");
 		dev.sqlapp.data.db.dialect.sqlserver.util.SqlServerTemporalOptions
 				.historyRetentionPeriod(enabled.toSystemVersioning(), "6 MONTHS");
 		SqlFactory<Table> factory = registry(14).getSqlFactory(enabled, SqlType.ALTER);
@@ -507,7 +507,7 @@ class SqlServerTemporalTableTest {
 		dev.sqlapp.data.db.dialect.sqlserver.util.SqlServerTemporalOptions
 				.historyRetentionPeriod(original.toSystemVersioning(), "6 MONTHS");
 		Table disabled = original.clone();
-		disabled.toSystemVersioning().setEnable(false).getSpecifics().remove("HISTORY_RETENTION_PERIOD");
+		disabled.toSystemVersioning().setEnabled(false).getSpecifics().remove("HISTORY_RETENTION_PERIOD");
 		SqlFactory<Table> factory = registry(14).getSqlFactory(disabled, SqlType.ALTER);
 		assertTrue(
 				factory.createDiffSql(original.diff(disabled)).get(0).getSqlText().contains("SYSTEM_VERSIONING = OFF"));
@@ -522,7 +522,7 @@ class SqlServerTemporalTableTest {
 		unknown.toSystemVersioning().getSpecifics().put("TYPO_RETENTION", "6 MONTHS");
 		assertThrows(IllegalArgumentException.class, () -> registry(14).createSql(unknown, SqlType.CREATE));
 		Table orphan = withoutPeriod(table());
-		orphan.toSystemVersioning().setEnable(false);
+		orphan.toSystemVersioning().setEnabled(false);
 		assertThrows(IllegalArgumentException.class, () -> registry(14).createSql(orphan, SqlType.CREATE));
 		Table original = table();
 		Table invalidTarget = original.clone();

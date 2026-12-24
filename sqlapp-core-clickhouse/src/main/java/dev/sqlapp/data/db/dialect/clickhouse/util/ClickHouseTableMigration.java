@@ -82,7 +82,7 @@ public final class ClickHouseTableMigration {
 			throw new IllegalArgumentException("granularity must be positive");
 		for (var index : List.copyOf(candidate.getIndexes())) {
 			List<String> names = index.getColumns().stream().map(c -> c.getName()).toList();
-			boolean supported = !index.isUnique() && index.getWhere() == null && index.getIncludes().isEmpty()
+			boolean supported = !index.isUnique() && index.getWhere() == null && index.getIncludedColumns().isEmpty()
 					&& index.getStatement().isEmpty() && !names.isEmpty()
 					&& names.stream().allMatch(name -> name != null && candidate.getColumns().get(name) != null);
 			boolean convert = mode.equals("SKIP_INDEX") && supported;

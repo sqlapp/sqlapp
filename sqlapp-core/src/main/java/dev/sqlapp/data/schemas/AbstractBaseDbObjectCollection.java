@@ -55,7 +55,7 @@ import javax.xml.stream.XMLStreamException;
 
 import dev.sqlapp.data.schemas.AbstractObjectXmlReaderHandler.ChildObjectHolder;
 import dev.sqlapp.data.schemas.function.AddDbObjectPredicate;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.EqualsUtils;
 import dev.sqlapp.util.FileUtils;
@@ -1181,7 +1181,7 @@ public abstract class AbstractBaseDbObjectCollection<T extends AbstractBaseDbObj
 				EqualsUtils.getEqualsSupplier(value, targetValue));
 	}
 
-	protected boolean equals(final ISchemaProperty props, final List<T> target, final EqualsHandler equalsHandler) {
+	protected boolean equals(final SchemaPropertyDescriptor props, final List<T> target, final EqualsHandler equalsHandler) {
 		return equals(props.getLabel(), target, props.getValue(this), props.getValue(target), equalsHandler);
 	}
 

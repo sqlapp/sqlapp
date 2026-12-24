@@ -29,7 +29,7 @@ import dev.sqlapp.data.schemas.function.AddDbObjectPredicate;
  * 
  */
 public class TableCollection extends AbstractSchemaObjectCollection<Table>
-		implements HasParent<Schema>, RowIteratorHandlerProperty, NewElement<Table, TableCollection> {
+		implements HasParent<Schema>, RowIteratorHandlerProperty<TableCollection>, NewElement<Table, TableCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -91,7 +91,7 @@ public class TableCollection extends AbstractSchemaObjectCollection<Table>
 	public void setAddDbObjectPredicate(AddDbObjectPredicate addDbObjectFilter) {
 		super.setAddDbObjectPredicate(addDbObjectFilter);
 		for (Table table : this) {
-			table.setAddDbObjectFilter(addDbObjectFilter);
+			table.setAddDbObjectPredicate(addDbObjectFilter);
 		}
 	}
 
@@ -102,10 +102,11 @@ public class TableCollection extends AbstractSchemaObjectCollection<Table>
 	 * (dev.sqlapp.data.schemas.RowIteratorHandler)
 	 */
 	@Override
-	public void setRowIteratorHandler(RowIteratorHandler rowIteratorHandler) {
+	public TableCollection setRowIteratorHandler(RowIteratorHandler rowIteratorHandler) {
 		for (Table table : this) {
 			table.setRowIteratorHandler(rowIteratorHandler);
 		}
+		return this;
 	}
 
 	/**

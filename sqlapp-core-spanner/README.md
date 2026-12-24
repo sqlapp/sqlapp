@@ -639,10 +639,10 @@ DDL generator, not a cross-table migration/dependency planner.
 Enforced foreign keys support ON DELETE CASCADE and SET NULL as well. Null or
 None update rules emit no ON UPDATE clause; other update actions fail explicitly.
 SIMPLE matching and NotDeferrable are accepted without unsupported clauses;
-FULL/PARTIAL matching and deferred constraints fail. `enable=false` preserves
+FULL/PARTIAL matching and deferred constraints fail. `enabled=false` preserves
 the reader's informational foreign-key representation as NOT ENFORCED, with no
 delete-action clause. Informational foreign keys with CASCADE/SET NULL fail.
-The default `enable=true` retains the server's enforced default.
+The default `enabled=true` retains the server's enforced default.
 
 Use the shared Schema model to resolve the referenced table, or construct the
 foreign key using columns bound to the referenced Table. Nonblank names,

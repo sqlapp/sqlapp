@@ -107,17 +107,17 @@ public abstract class GenerateSqlTask extends AbstractGenerateSqlTask<GenerateSi
 	private List<SqlOperation> filterOperations(List<SqlOperation> operations) {
 		SchemaNameFilter schemaNameFilter = new SchemaNameFilter();
 		if (getIncludeSchemas().isPresent() && !getIncludeSchemas().get().isEmpty()) {
-			schemaNameFilter.setInclude(getIncludeSchemas().get().toArray(new String[0]));
+			schemaNameFilter.setIncludes(getIncludeSchemas().get().toArray(new String[0]));
 		}
 		if (getExcludeSchemas().isPresent() && !getExcludeSchemas().get().isEmpty()) {
-			schemaNameFilter.setExclude(getExcludeSchemas().get().toArray(new String[0]));
+			schemaNameFilter.setExcludes(getExcludeSchemas().get().toArray(new String[0]));
 		}
 		TableNameFilter tableNameFilter = new TableNameFilter();
 		if (getIncludeTables().isPresent() && !getIncludeTables().get().isEmpty()) {
-			tableNameFilter.setInclude(getIncludeTables().get().toArray(new String[0]));
+			tableNameFilter.setIncludes(getIncludeTables().get().toArray(new String[0]));
 		}
 		if (getExcludeTables().isPresent() && !getExcludeTables().get().isEmpty()) {
-			tableNameFilter.setExclude(getExcludeTables().get().toArray(new String[0]));
+			tableNameFilter.setExcludes(getExcludeTables().get().toArray(new String[0]));
 		}
 		return operations.stream().filter(o -> {
 			if (o.getOriginal() != null) {

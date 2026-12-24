@@ -70,7 +70,7 @@ public class SybaseUtils extends ReaderUtils {
 		Long precision = getLong(rs, "precision");
 		Integer scale = getInteger(rs, "scale");
 		obj.setDefaultValue(getString(rs, "default_value"));
-		obj.setReadonly(getBoolean(rs, "is_readonly"));
+		obj.setReadOnly(getBoolean(rs, "is_readonly"));
 		dialect.setDbType(productDataType, getTypeLength(productDataType, max_length, precision), scale, obj);
 	}
 

@@ -58,7 +58,8 @@ dependencies {
 		, 'poi-scratchpad'
 		, 'poi-ooxml'
 	].each { name ->
-		api("org.apache.poi:${name}:6.0.1"){
+		// Reads workbooks behind DataFormat; POI types are not part of the core API.
+		implementation("org.apache.poi:${name}:6.0.1"){
 			exclude group: 'stax', module: 'stax-api'
 			exclude group: 'xml-apis', module: 'xml-apis'
 		}

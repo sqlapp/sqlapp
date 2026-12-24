@@ -142,7 +142,7 @@ generated table plans should likewise create explicit history tables first.
 The metadata readers obtain period column names and history identity with joins
 in the existing table query, without per-table queries. Hidden flags are read
 from the column query. A period retained with versioning disabled remains in the
-model with `enable=false`; a history table is read as a regular table, with
+model with `enabled=false`; a history table is read as a regular table, with
 `temporal_type=HISTORY_TABLE` retained as supplemental metadata.
 
 Table DROP disables versioning before dropping the current table, and retains
@@ -150,7 +150,7 @@ history unless its deletion is explicitly requested. For a DROP table collection
 all versioning disable operations precede the table drops. Generation does not
 execute SQL or start a transaction.
 
-Temporal ALTER supports toggling `SystemVersioning.enable` on an existing
+Temporal ALTER supports toggling `SystemVersioning.enabled` on an existing
 SYSTEM_TIME period and toggling `Column.hidden` for its start/end columns. Hidden
 changes use `ALTER COLUMN ... ADD/DROP HIDDEN` without interrupting versioning.
 Re-enabling requires an explicit history schema and table name. If the disabled

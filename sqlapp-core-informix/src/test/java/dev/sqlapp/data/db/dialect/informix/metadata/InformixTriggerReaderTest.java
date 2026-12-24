@@ -95,9 +95,9 @@ class InformixTriggerReaderTest {
 		reader.rows.add(header);
 		reader.rows.add(segment(1, "a", "A", "for each row (insert into audit values(1));"));
 		final Trigger trigger = reader.doGetAll(null, new ParametersContext(), null).get(0);
-		assertFalse(trigger.isEnable());
+		assertFalse(trigger.isEnabled());
 		final Trigger restored = SchemaUtils.readXml(new StringReader(trigger.asXml()));
-		assertFalse(restored.isEnable());
+		assertFalse(restored.isEnabled());
 		final var operations = DialectHolder.defaultDialect.createSqlFactoryRegistry().createSql(restored,
 				SqlType.CREATE);
 		assertEquals(2, operations.size());

@@ -17,7 +17,7 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-package dev.sqlapp.iterable;
+package dev.sqlapp.data.schemas.rowiterator;
 
 import java.io.File;
 import java.io.IOException;
@@ -37,8 +37,8 @@ import org.apache.poi.ss.usermodel.Workbook;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.XmlReaderOptions;
-import dev.sqlapp.data.schemas.rowiterator.DataFormat;
-import dev.sqlapp.data.schemas.rowiterator.ExcelUtils;
+import dev.sqlapp.iterable.AbstractMapIterable;
+import dev.sqlapp.iterable.VirtualThreadIterable;
 import dev.sqlapp.util.CommonUtils;
 
 /**
@@ -47,39 +47,39 @@ import dev.sqlapp.util.CommonUtils;
  * @author tatsuo satoh
  * 
  */
-public class ExcelIterable extends AbstractMapIterable {
+final class ExcelIterable extends AbstractMapIterable {
 	private final DataFormat workbookFormat;
 
-	public ExcelIterable(File file) {
+	ExcelIterable(File file) {
 		super(file);
 		this.workbookFormat = null;
 	}
 
-	public ExcelIterable(File file, DataFormat format) {
+	ExcelIterable(File file, DataFormat format) {
 		super(file);
 		this.workbookFormat = requireWorkbookFormat(format);
 	}
 
-	public ExcelIterable(Path path) {
+	ExcelIterable(Path path) {
 		super(path);
 		this.workbookFormat = null;
 	}
 
-	public ExcelIterable(Path path, DataFormat format) {
+	ExcelIterable(Path path, DataFormat format) {
 		super(path);
 		this.workbookFormat = requireWorkbookFormat(format);
 	}
 
-	public ExcelIterable(InputStream inputStream) {
+	ExcelIterable(InputStream inputStream) {
 		this(inputStream, DataFormat.EXCEL);
 	}
 
-	public ExcelIterable(InputStream inputStream, DataFormat format) {
+	ExcelIterable(InputStream inputStream, DataFormat format) {
 		super(inputStream);
 		this.workbookFormat = requireWorkbookFormat(format);
 	}
 
-	public ExcelIterable(Reader reader) {
+	ExcelIterable(Reader reader) {
 		super(reader);
 		this.workbookFormat = null;
 	}
@@ -133,7 +133,7 @@ public class ExcelIterable extends AbstractMapIterable {
 		throw new UnsupportedOperationException("iterator(Reader reader)");
 	}
 
-	public static class ExcelIterator implements Iterator<Map<String, Object>>, AutoCloseable {
+	static final class ExcelIterator implements Iterator<Map<String, Object>>, AutoCloseable {
 
 		ExcelIterator(final File file) {
 			this(file, null);
@@ -189,9 +189,9 @@ public class ExcelIterable extends AbstractMapIterable {
 			try {
 				if (file != null) {
 					final DataFormat format = workbookFormat != null ? workbookFormat : DataFormat.parse(file);
-					this.workbook = format.createWorkBook(file, null, true);
+					this.workbook = format.openWorkbook(file, null, true);
 				} else {
-					this.workbook = workbookFormat.createWorkBook(inputStream);
+					this.workbook = workbookFormat.openWorkbook(inputStream);
 				}
 			} catch (EncryptedDocumentException | InvalidFormatException | IOException e) {
 				throw new RuntimeException(e);
@@ -216,7 +216,7 @@ public class ExcelIterable extends AbstractMapIterable {
 				return;
 			}
 			headerRow.forEach(cell -> {
-				final Object obj = ExcelUtils.getCellValue(cell);
+				final Object obj = ExcelCells.getCellValue(cell);
 				if (!(obj instanceof String)) {
 					return;
 				}
@@ -233,7 +233,7 @@ public class ExcelIterable extends AbstractMapIterable {
 				if (column == null) {
 					return;
 				}
-				final Object value = ExcelUtils.getCellValue(cell);
+				final Object value = ExcelCells.getCellValue(cell);
 				if (value != null) {
 					map.put(column.getName(), value);
 				}

@@ -117,10 +117,10 @@ public class PhoenixCreateIndexFactory extends AbstractCreateIndexFactory<Phoeni
 				builder.space()._add(column.getOrder());
 		}
 		builder._add(")");
-		if (!index.getIncludes().isEmpty()) {
+		if (!index.getIncludedColumns().isEmpty()) {
 			builder.space()._add("INCLUDE (");
 			i = 0;
-			for (var column : index.getIncludes()) {
+			for (var column : index.getIncludedColumns()) {
 				builder.comma(i++ > 0);
 				appendColumnName(column, table, builder);
 			}

@@ -84,7 +84,7 @@ public class FirebirdCreateIndexFactory extends AbstractCreateIndexFactory<Fireb
 		List<SqlOperation> result = super.createSql(obj);
 		if (!result.isEmpty() && obj.getRemarks() != null)
 			result.addAll(getSqlFactoryRegistry().createSql(obj, SqlType.SET_COMMENT));
-		if (!result.isEmpty() && !obj.isEnable()) {
+		if (!result.isEmpty() && !obj.isEnabled()) {
 			var builder = createSqlBuilder();
 			builder.alter().index().space().name(obj, false).inactive();
 			addSql(result, builder, SqlType.ALTER, obj);

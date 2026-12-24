@@ -80,7 +80,7 @@ public class SqlServerCreateIndexFactory extends AbstractCreateIndexFactory<SqlS
 	private void addNativeIndex(final Index index, final Table table, final SqlServerSqlBuilder builder) {
 		if (isBefore(17))
 			throw new IllegalArgumentException("JSON and VECTOR indexes require SQL Server 2025 or later");
-		if (table == null || index.getColumns().size() != 1 || index.isUnique() || !index.getIncludes().isEmpty()
+		if (table == null || index.getColumns().size() != 1 || index.isUnique() || !index.getIncludedColumns().isEmpty()
 				|| !CommonUtils.isEmpty(index.getWhere()) || index.getPartitioning() != null)
 			throw new IllegalArgumentException("Invalid SQL Server native index definition: " + index.getName());
 		boolean json = index.getIndexType() == IndexType.Json;
@@ -186,7 +186,7 @@ public class SqlServerCreateIndexFactory extends AbstractCreateIndexFactory<SqlS
 		if (obj.isUnique()) {
 			throw new IllegalArgumentException("Columnstore indexes cannot be UNIQUE." + target);
 		}
-		if (!CommonUtils.isEmpty(obj.getIncludes())) {
+		if (!CommonUtils.isEmpty(obj.getIncludedColumns())) {
 			throw new IllegalArgumentException(
 					"Columnstore indexes do not support INCLUDE. List the columns in the index column list instead."
 							+ target);

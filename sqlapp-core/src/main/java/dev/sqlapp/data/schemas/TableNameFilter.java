@@ -106,7 +106,7 @@ public class TableNameFilter implements Predicate<DbCommonObject<?>> {
 	/**
 	 * @param includes the includes to set
 	 */
-	public void setInclude(final String... includes) {
+	public void setIncludes(final String... includes) {
 		this.includes = PropertyUtils.convertArray(includes);
 		if (this.includes != null) {
 			includesSet = CommonUtils.upperSet(includes);
@@ -118,7 +118,7 @@ public class TableNameFilter implements Predicate<DbCommonObject<?>> {
 	/**
 	 * @param excludes the excludeSchemas to set
 	 */
-	public void setExclude(final String... excludes) {
+	public void setExcludes(final String... excludes) {
 		this.excludes = PropertyUtils.convertArray(excludes);
 		if (this.excludes != null) {
 			excludesSet = CommonUtils.upperSet(excludes);

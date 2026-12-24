@@ -52,7 +52,7 @@ public class FirebirdCreateTriggerFactory extends AbstractCreateTriggerFactory<F
 			builder.for_().name(obj.getTableName());
 		}
 		builder.lineBreak();
-		if (obj.isEnable()) {
+		if (obj.isEnabled()) {
 			builder.active();
 		} else {
 			builder.inactive();

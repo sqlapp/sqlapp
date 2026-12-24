@@ -38,12 +38,12 @@ public class UniqueConstraintTest extends AbstractDbObjectTest<UniqueConstraint>
 			Column column = new Column("id").setDataType(dev.sqlapp.data.db.datatype.DataType.INT).setNullable(true);
 			table.getColumns().add(column);
 			UniqueConstraint key = new UniqueConstraint("disabled_key", primary);
-			key.setEnable(false);
+			key.setEnabled(false);
 			key.getColumns().add(column);
 			table.getConstraints().add(key);
 			org.junit.jupiter.api.Assertions.assertFalse(column.isNotNull());
 			Table restored = SchemaUtils.readXml(new java.io.StringReader(table.asXml()));
-			org.junit.jupiter.api.Assertions.assertFalse(restored.getConstraints().get("disabled_key").isEnable());
+			org.junit.jupiter.api.Assertions.assertFalse(restored.getConstraints().get("disabled_key").isEnabled());
 			org.junit.jupiter.api.Assertions.assertFalse(restored.getColumns().get("id").isNotNull());
 		}
 	}
@@ -54,13 +54,13 @@ public class UniqueConstraintTest extends AbstractDbObjectTest<UniqueConstraint>
 		Column column = new Column("id").setDataType(dev.sqlapp.data.db.datatype.DataType.INT).setNullable(true);
 		table.getColumns().add(column);
 		NotNullConstraint constraint = new NotNullConstraint("disabled_nn");
-		constraint.setEnable(false);
+		constraint.setEnabled(false);
 		constraint.setColumn(column);
 		table.getConstraints().add(constraint);
 		org.junit.jupiter.api.Assertions.assertFalse(column.isNotNull());
 		Table restored = SchemaUtils.readXml(new java.io.StringReader(table.asXml()));
 		org.junit.jupiter.api.Assertions
-				.assertFalse(restored.getConstraints().getNotNullConstraints().get(0).isEnable());
+				.assertFalse(restored.getConstraints().getNotNullConstraints().get(0).isEnabled());
 		org.junit.jupiter.api.Assertions.assertFalse(restored.getColumns().get("id").isNotNull());
 	}
 
@@ -69,21 +69,21 @@ public class UniqueConstraintTest extends AbstractDbObjectTest<UniqueConstraint>
 		for (boolean primary : new boolean[] { true, false }) {
 			UniqueConstraint key = new UniqueConstraint("covering_key", primary);
 			key.addColumn("id");
-			key.getIncludes().add("Payload Value");
+			key.getIncludedColumns().add("Payload Value");
 			UniqueConstraint restored = new UniqueConstraint();
 			restored.loadXml(new java.io.StringReader(key.asXml()));
 			org.junit.jupiter.api.Assertions.assertEquals(key, restored);
-			org.junit.jupiter.api.Assertions.assertEquals("Payload Value", restored.getIncludes().get(0).getName());
+			org.junit.jupiter.api.Assertions.assertEquals("Payload Value", restored.getIncludedColumns().get(0).getName());
 			UniqueConstraint cloned = (UniqueConstraint) key.clone();
 			org.junit.jupiter.api.Assertions.assertEquals(key, cloned);
-			cloned.getIncludes().add("other");
+			cloned.getIncludedColumns().add("other");
 			org.junit.jupiter.api.Assertions.assertNotEquals(key, cloned);
-			org.junit.jupiter.api.Assertions.assertEquals(1, key.getIncludes().size());
+			org.junit.jupiter.api.Assertions.assertEquals(1, key.getIncludedColumns().size());
 			Table table = new Table("items");
 			table.getConstraints().add(key);
 			Table restoredTable = SchemaUtils.readXml(new java.io.StringReader(table.asXml()));
 			UniqueConstraint restoredKey = (UniqueConstraint) restoredTable.getConstraints().get("covering_key");
-			org.junit.jupiter.api.Assertions.assertEquals("Payload Value", restoredKey.getIncludes().get(0).getName());
+			org.junit.jupiter.api.Assertions.assertEquals("Payload Value", restoredKey.getIncludedColumns().get(0).getName());
 		}
 	}
 

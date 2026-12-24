@@ -19,9 +19,19 @@
 
 package dev.sqlapp.data.schemas.properties;
 
-import dev.sqlapp.data.schemas.ReferenceColumnCollection;
+public interface ReadOnlyProperty<T> {
 
-public interface IncludeColumnsGetter {
+	/**
+	 * 読み込み専用を取得します
+	 * 
+	 */
+	public Boolean getReadOnly();
 
-	ReferenceColumnCollection getIncludes();
+	/**
+	 * 読み込み専用を設定します
+	 * 
+	 * @param readonly
+	 */
+	public T setReadOnly(Boolean readonly);
+
 }

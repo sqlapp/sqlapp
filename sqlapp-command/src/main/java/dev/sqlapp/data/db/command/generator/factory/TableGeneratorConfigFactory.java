@@ -37,7 +37,6 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 
 import org.apache.poi.EncryptedDocumentException;
-import org.apache.poi.openxml4j.exceptions.InvalidFormatException;
 import org.apache.poi.ss.usermodel.Workbook;
 
 import dev.sqlapp.data.converter.Converters;
@@ -48,6 +47,7 @@ import dev.sqlapp.data.db.command.generator.config.FileGeneratorConfig;
 import dev.sqlapp.data.db.command.generator.config.QueryGeneratorConfig;
 import dev.sqlapp.data.db.command.generator.config.TableGeneratorConfig;
 import dev.sqlapp.data.db.command.generator.config.strategy.ValueSelectStrategy;
+import dev.sqlapp.data.db.command.util.ExcelUtils;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.sql.SqlFactory;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
@@ -137,12 +137,12 @@ public class TableGeneratorConfigFactory {
 		}
 		final DataFormat workbookFileType = enm.getWorkbookFileType();
 		if (workbookFileType.isWorkbook()) {
-			try (Workbook wb = workbookFileType.createWorkBook(file, true)) {
+			try (Workbook wb = ExcelUtils.openWorkbook(workbookFileType, file, true)) {
 				final TableGeneratorConfig config = GeneratorConfigWorkbook.readWorkbook(wb);
 				config.setFile(file);
 				config.setFileType(enm);
 				return config;
-			} catch (EncryptedDocumentException | InvalidFormatException | IOException e) {
+			} catch (EncryptedDocumentException | IOException e) {
 				throw new RuntimeException(e);
 			}
 		} else if (workbookFileType.isJson() || workbookFileType.isYaml() || workbookFileType.isToml()) {
@@ -267,7 +267,7 @@ public class TableGeneratorConfigFactory {
 				continue;
 			}
 			List<Column> cols = fk.getColumns();
-			if (table.isAllPimaryKeyColumn(cols)) {
+			if (table.isAllPrimaryKeyColumn(cols)) {
 				fks.add(fk);
 			}
 		}
@@ -655,7 +655,7 @@ public class TableGeneratorConfigFactory {
 			writeAtomically(file, os -> os.write(bytes));
 			return file;
 		default:
-			try (Workbook wb = config.getFileType().getWorkbookFileType().createWorkbook()) {
+			try (Workbook wb = ExcelUtils.newWorkbook(config.getFileType().getWorkbookFileType())) {
 				GeneratorConfigWorkbook.Table.writeSheet(config, locale, wb);
 				GeneratorConfigWorkbook.Column.writeSheet(config, locale, wb);
 				GeneratorConfigWorkbook.Query.writeSheet(config, locale, wb);

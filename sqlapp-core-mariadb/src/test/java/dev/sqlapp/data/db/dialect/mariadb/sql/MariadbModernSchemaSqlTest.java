@@ -43,7 +43,7 @@ class MariadbModernSchemaSqlTest extends AbstractMariadbSqlFactoryTest {
 				column -> column.setDataType(DataType.VARCHAR).setLength(20).setHidden(true));
 		Index index = new Index("IDX_ORDERS_CODE");
 		index.getColumns().add(table.getColumns().get("LEGACY_CODE"));
-		index.setEnable(false);
+		index.setEnabled(false);
 		table.getIndexes().add(index);
 
 		SqlFactory<Table> factory = sqlFactoryRegistry.getSqlFactory(table, SqlType.CREATE);

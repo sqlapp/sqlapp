@@ -9,7 +9,7 @@ import dev.sqlapp.data.db.datatype.DataType;
 class MaskTest {
 	private Mask mask() {
 		return new Mask("M").setSchemaName("CONTROL").setTableSchemaName("DATA").setTableName("T").setColumnName("C")
-				.setEnable(false).setStatement("0");
+				.setEnabled(false).setStatement("0");
 	}
 
 	@Test
@@ -20,7 +20,7 @@ class MaskTest {
 			assertEquals("DATA", copy.getTableSchemaName());
 			assertEquals("T", copy.getTableName());
 			assertEquals("C", copy.getColumnName());
-			assertFalse(copy.isEnable());
+			assertFalse(copy.isEnabled());
 			assertEquals(original, copy);
 		}
 	}
@@ -28,7 +28,7 @@ class MaskTest {
 	@Test
 	void changesInEnableAndEachTargetIdentifierAreDetected() {
 		Mask original = mask();
-		assertEquals(State.Modified, original.diff(original.clone().setEnable(true)).getState());
+		assertEquals(State.Modified, original.diff(original.clone().setEnabled(true)).getState());
 		assertEquals(State.Modified, original.diff(original.clone().setColumnName("D")).getState());
 		assertEquals(State.Modified, original.diff(original.clone().setTableName("OTHER")).getState());
 		assertEquals(State.Modified, original.diff(original.clone().setTableSchemaName("OTHER")).getState());

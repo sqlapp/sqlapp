@@ -37,9 +37,9 @@ class MySqlModernSchemaSqlTest extends AbstractMySqlSqlFactoryTest {
 				column -> column.setDataType(DataType.VARCHAR).setLength(20).setHidden(true));
 		Index index = new Index("IDX_ORDERS_CODE");
 		index.getColumns().add("lower(`LEGACY_CODE`)");
-		index.setEnable(false);
+		index.setEnabled(false);
 		table.getIndexes().add(index);
-		table.getConstraints().add(new CheckConstraint("CK_ORDERS_ID", "`ID` > 0").setEnable(false));
+		table.getConstraints().add(new CheckConstraint("CK_ORDERS_ID", "`ID` > 0").setEnabled(false));
 
 		SqlFactory<Table> factory = sqlFactoryRegistry.getSqlFactory(table, SqlType.CREATE);
 		String sql = factory.createSql(table).get(0).getSqlText();

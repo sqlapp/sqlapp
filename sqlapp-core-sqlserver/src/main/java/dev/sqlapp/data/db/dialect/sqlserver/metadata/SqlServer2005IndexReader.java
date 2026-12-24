@@ -89,7 +89,7 @@ public class SqlServer2005IndexReader extends SqlServer2000IndexReader {
 					return;
 				}
 				if (included && !index.getIndexType().isColumnStore()) {
-					index.getIncludes().add(new Column(columnName));
+					index.getIncludedColumns().add(new Column(columnName));
 				} else {
 					if (rs.getInt("is_descending_key") == 1) {
 						index.getColumns().add(new Column(columnName), Order.Desc);

@@ -102,10 +102,10 @@ public class SpannerCreateIndexFactory extends AbstractCreateIndexFactory<Spanne
 			i++;
 		}
 		builder.space()._add(")");
-		if (!index.getIncludes().isEmpty()) {
+		if (!index.getIncludedColumns().isEmpty()) {
 			builder.space()._add("STORING").space()._add("(");
 			i = 0;
-			for (ReferenceColumn column : index.getIncludes()) {
+			for (ReferenceColumn column : index.getIncludedColumns()) {
 				builder.comma(i > 0).name(column);
 				i++;
 			}
@@ -148,10 +148,10 @@ public class SpannerCreateIndexFactory extends AbstractCreateIndexFactory<Spanne
 			i++;
 		}
 		builder.space()._add(")");
-		if (!index.getIncludes().isEmpty()) {
+		if (!index.getIncludedColumns().isEmpty()) {
 			builder.space()._add("STORING").space()._add("(");
 			i = 0;
-			for (ReferenceColumn column : index.getIncludes()) {
+			for (ReferenceColumn column : index.getIncludedColumns()) {
 				builder.comma(i > 0).name(column);
 				i++;
 			}
@@ -182,10 +182,10 @@ public class SpannerCreateIndexFactory extends AbstractCreateIndexFactory<Spanne
 			i++;
 		}
 		builder.space()._add(")");
-		if (!index.getIncludes().isEmpty()) {
+		if (!index.getIncludedColumns().isEmpty()) {
 			builder.space()._add("STORING").space()._add("(");
 			i = 0;
-			for (ReferenceColumn column : index.getIncludes()) {
+			for (ReferenceColumn column : index.getIncludedColumns()) {
 				builder.comma(i > 0).name(column);
 				i++;
 			}

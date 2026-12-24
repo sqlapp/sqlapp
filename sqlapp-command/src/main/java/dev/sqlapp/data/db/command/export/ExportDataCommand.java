@@ -56,7 +56,7 @@ import dev.sqlapp.data.schemas.Synonym;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.TableNameRowCollectionFilter;
 import dev.sqlapp.data.schemas.rowiterator.DataFormat;
-import dev.sqlapp.data.schemas.rowiterator.ExcelUtils;
+import dev.sqlapp.data.db.command.util.ExcelUtils;
 import dev.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.DoubleKeyMap;
@@ -328,10 +328,10 @@ public class ExportDataCommand extends AbstractExportCommand implements OutputFi
 		try (Workbook workbook = createWorkbook(workbookFileType, file)) {
 			Sheet sheet;
 			if (file.exists()) {
-				sheet = ExcelUtils.getFirstOrCreateSeet(workbook, this.getSheetName());
+				sheet = ExcelUtils.getFirstOrCreateSheet(workbook, this.getSheetName());
 				ExcelUtils.clearCellValues(sheet);
 			} else {
-				sheet = ExcelUtils.getFirstOrCreateSeet(workbook, this.getSheetName());
+				sheet = ExcelUtils.getFirstOrCreateSheet(workbook, this.getSheetName());
 			}
 			int rownum = 0;
 			final org.apache.poi.ss.usermodel.Row headerRow = ExcelUtils.getOrCreateRow(sheet, rownum++);
@@ -373,7 +373,7 @@ public class ExportDataCommand extends AbstractExportCommand implements OutputFi
 		if (file.exists()) {
 			file.delete();
 		}
-		return workbookFileType.createWorkbook();
+		return ExcelUtils.newWorkbook(workbookFileType);
 	}
 
 	protected JdbcDynamicRowIteratorHandler getRowIteratorHandler(Connection connection) {

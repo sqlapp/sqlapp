@@ -17,7 +17,7 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-package dev.sqlapp.iterable;
+package dev.sqlapp.data.schemas.rowiterator;
 
 import java.io.File;
 import java.io.InputStream;
@@ -26,33 +26,34 @@ import java.nio.file.Path;
 import java.util.Iterator;
 import java.util.Map;
 
+import dev.sqlapp.iterable.AbstractMapIterable;
 import tools.jackson.databind.ObjectReader;
 
-public class TextMapIterable extends AbstractMapIterable {
+final class TextMapIterable extends AbstractMapIterable {
 
 	private final ObjectReader objectReader;
 
-	public TextMapIterable(File file, ObjectReader objectReader) {
+	TextMapIterable(File file, ObjectReader objectReader) {
 		super(file);
 		this.objectReader = objectReader;
 	}
 
-	public TextMapIterable(Path path, ObjectReader objectReader) {
+	TextMapIterable(Path path, ObjectReader objectReader) {
 		super(path);
 		this.objectReader = objectReader;
 	}
 
-	public TextMapIterable(InputStream inputStream, ObjectReader objectReader) {
+	TextMapIterable(InputStream inputStream, ObjectReader objectReader) {
 		super(inputStream);
 		this.objectReader = objectReader;
 	}
 
-	public TextMapIterable(Reader reader, ObjectReader objectReader) {
+	TextMapIterable(Reader reader, ObjectReader objectReader) {
 		super(reader);
 		this.objectReader = objectReader;
 	}
 
-	public ObjectReader getObjectReader() {
+	ObjectReader getObjectReader() {
 		return objectReader;
 	}
 

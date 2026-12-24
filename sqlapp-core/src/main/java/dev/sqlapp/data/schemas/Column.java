@@ -492,7 +492,7 @@ public final class Column extends AbstractColumn<Column>
 
 	private boolean hasDetailedCheckConstraint() {
 		CheckConstraint check = getCheckConstraint();
-		return check != null && (!isEmpty(check.getName()) || !check.isEnable() || !check.getSpecifics().isEmpty()
+		return check != null && (!isEmpty(check.getName()) || !check.isEnabled() || !check.getSpecifics().isEmpty()
 				|| check.getDeferrability() != null || !isEmpty(check.getRemarks()));
 	}
 
@@ -692,13 +692,13 @@ public final class Column extends AbstractColumn<Column>
 			changeReferenceColumnName(origianlName, name, indexColumnsList);
 			// change index include columns
 			final List<ReferenceColumnCollection> indexIncludesColumnsList = table.getIndexes().stream().filter(obj -> {
-				for (final ReferenceColumn refColumn : obj.getIncludes()) {
+				for (final ReferenceColumn refColumn : obj.getIncludedColumns()) {
 					if (CommonUtils.eq(refColumn.getName(), origianlName)) {
 						return true;
 					}
 				}
 				return false;
-			}).map(obj -> obj.getIncludes()).collect(Collectors.toList());
+			}).map(obj -> obj.getIncludedColumns()).collect(Collectors.toList());
 			changeReferenceColumnName(origianlName, name, indexIncludesColumnsList);
 			// change unique constraint columns
 			final List<ReferenceColumnCollection> ucColumnsList = table.getConstraints().getUniqueConstraints().stream()

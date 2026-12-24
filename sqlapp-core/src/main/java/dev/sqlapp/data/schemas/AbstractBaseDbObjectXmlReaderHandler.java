@@ -25,7 +25,7 @@ import java.util.function.Supplier;
 
 import javax.xml.stream.XMLStreamException;
 
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor;
 import dev.sqlapp.util.xml.AbstractSetValue;
 import dev.sqlapp.util.xml.StaxElementHandler;
 
@@ -43,10 +43,18 @@ abstract class AbstractBaseDbObjectXmlReaderHandler<T extends AbstractBaseDbObje
 	protected void initializeSetValue() {
 		super.initializeSetValue();
 		Object obj = this.createNewInstance();
-		Set<ISchemaProperty> properties = SchemaUtils.getAllSchemaProperties(obj.getClass());
-		for (ISchemaProperty prop : properties) {
+		Set<SchemaPropertyDescriptor> properties = SchemaUtils.getAllSchemaProperties(obj.getClass());
+		for (SchemaPropertyDescriptor prop : properties) {
 			if (!isAutoRegistProp(prop)) {
 				continue;
+			}
+			final String oldAttribute = RenamedSchemaXmlNames.oldAttribute(prop);
+			if (oldAttribute != null) {
+				register(oldAttribute, RenamedSchemaXmlNames.<T>rejectAttribute(oldAttribute, prop.getLabel()));
+			}
+			final String oldElement = RenamedSchemaXmlNames.oldElement(prop);
+			if (oldElement != null) {
+				registerChild(RenamedSchemaXmlNames.rejectElement(oldElement, prop.getLabel()));
 			}
 			if (isDbObject(prop.getValueClass())) {
 				List<StaxElementHandler> handlers = prop.getXmlHandlers();
@@ -75,11 +83,11 @@ abstract class AbstractBaseDbObjectXmlReaderHandler<T extends AbstractBaseDbObje
 		}
 	}
 
-	protected boolean isAutoRegistProp(ISchemaProperty prop) {
+	protected boolean isAutoRegistProp(SchemaPropertyDescriptor prop) {
 		return true;
 	}
 
-	private static boolean isCredential(ISchemaProperty prop) {
+	private static boolean isCredential(SchemaPropertyDescriptor prop) {
 		return prop == SchemaProperties.PASSWORD || prop == SchemaProperties.PASSWORD_ENCRYPTED;
 	}
 
@@ -87,7 +95,7 @@ abstract class AbstractBaseDbObjectXmlReaderHandler<T extends AbstractBaseDbObje
 	 * Loads a credential only when {@link XmlReaderOptions#isIncludeCredentials()}
 	 * allows it, and otherwise rejects the file without echoing the value.
 	 */
-	private void registerCredentialTextHandler(ISchemaProperty prop) {
+	private void registerCredentialTextHandler(SchemaPropertyDescriptor prop) {
 		registerTextHandler(prop.getLabel(), new AbstractSetValue<T, Object>() {
 			@Override
 			public void setValue(T target, String name, Object value) throws XMLStreamException {

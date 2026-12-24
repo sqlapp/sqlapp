@@ -19,11 +19,10 @@
 
 package dev.sqlapp.data.schemas.function;
 
-import java.io.Serializable;
 import java.util.function.BiPredicate;
 
 import dev.sqlapp.data.schemas.Table;
 
-public interface TableBiPredicate<T> extends BiPredicate<Table, T>, Serializable {
+public interface TableBiPredicate<T> extends BiPredicate<Table, T> {
 
 }

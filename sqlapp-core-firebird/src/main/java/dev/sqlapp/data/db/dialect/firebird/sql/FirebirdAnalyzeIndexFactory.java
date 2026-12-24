@@ -15,7 +15,7 @@ public class FirebirdAnalyzeIndexFactory extends SimpleSqlFactory<Index, Firebir
 	@Override
 	public List<SqlOperation> createSql(Index index) {
 		FirebirdPrivilege.identifier(index.getName(), "index name");
-		if (!index.isEnable())
+		if (!index.isEnabled())
 			throw new IllegalArgumentException(
 					"Cannot analyze an inactive Firebird index; activate it explicitly first");
 		List<SqlOperation> result = new ArrayList<>();

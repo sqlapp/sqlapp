@@ -91,7 +91,7 @@ class MariadbMetadataReaderTest {
 			assertNotNull(nameIndex);
 			assertEquals("name", nameIndex.getColumns().get(0).getName());
 			assertTrue(parent.getColumns().get("secret_value").isHidden());
-			assertTrue(!parent.getIndexes().get("idx_metadata_parent_ignored").isEnable());
+			assertTrue(!parent.getIndexes().get("idx_metadata_parent_ignored").isEnabled());
 
 			var child = schema.getTables().get("metadata_child");
 			assertNotNull(child);
@@ -120,7 +120,7 @@ class MariadbMetadataReaderTest {
 			assertNotNull(partitioned.getPartitioning().getPartitions().get("pmax").getSubPartitions().get("pmaxs1"));
 			var versioned = schema.getTables().get("metadata_versioned");
 			assertNotNull(versioned.getSystemVersioning());
-			assertTrue(versioned.getSystemVersioning().isEnable());
+			assertTrue(versioned.getSystemVersioning().isEnabled());
 			assertEquals("row_start", versioned.getTemporalPeriods().get(0).getStartColumnName());
 			assertEquals("row_end", versioned.getTemporalPeriods().get(0).getEndColumnName());
 			var view = schema.getViews().get("metadata_view");
@@ -167,7 +167,7 @@ class MariadbMetadataReaderTest {
 			assertEquals("DAY", event.getIntervalField());
 			assertEquals(1, event.getIntervalValue().intValue());
 			assertEquals("PRESERVE", event.getOnCompletion());
-			assertTrue(!event.isEnable());
+			assertTrue(!event.isEnabled());
 			assertEquals("metadata event", event.getRemarks());
 			assertTrue(String.join("\n", event.getStatement()).contains("metadata_audit"));
 		}

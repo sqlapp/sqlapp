@@ -37,7 +37,7 @@ class PostgresModernSchemaSqlTest extends AbstractPostgresSqlFactoryTest {
 		Index index = table.getIndexes().add("UK_ORDERS_PRICE");
 		index.setUnique(true);
 		index.getColumns().add("PRICE");
-		index.getIncludes().add("TAXED_PRICE");
+		index.getIncludedColumns().add("TAXED_PRICE");
 		index.getSpecifics().put(PostgresCreateIndexFactory.NULLS_NOT_DISTINCT, "true");
 		SqlFactory<Index> indexFactory = sqlFactoryRegistry.getSqlFactory(index, SqlType.CREATE);
 		String indexSql = indexFactory.createSql(index).get(0).getSqlText().replace("\"", "").replaceAll("\\s+", " ")

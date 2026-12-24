@@ -128,7 +128,7 @@ public final class MviewCollection extends TableCollection {
 	public void setAddDbObjectPredicate(AddDbObjectPredicate addDbObjectFilter) {
 		super.setAddDbObjectPredicate(addDbObjectFilter);
 		for (Table table : this) {
-			table.setAddDbObjectFilter(addDbObjectFilter);
+			table.setAddDbObjectPredicate(addDbObjectFilter);
 		}
 	}
 
@@ -139,10 +139,11 @@ public final class MviewCollection extends TableCollection {
 	 * (dev.sqlapp.data.schemas.RowIteratorHandler)
 	 */
 	@Override
-	public void setRowIteratorHandler(RowIteratorHandler rowIteratorHandler) {
+	public MviewCollection setRowIteratorHandler(RowIteratorHandler rowIteratorHandler) {
 		for (Table table : this) {
 			table.setRowIteratorHandler(rowIteratorHandler);
 		}
+		return this;
 	}
 
 	/**

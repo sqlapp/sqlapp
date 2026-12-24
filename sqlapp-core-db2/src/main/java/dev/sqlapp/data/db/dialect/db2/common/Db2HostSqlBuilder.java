@@ -98,7 +98,7 @@ public class Db2HostSqlBuilder extends Db2SqlBuilder {
 
 	@Override
 	public Db2SqlBuilder cascadeRule(ForeignKeyConstraint constraint) {
-		if (!constraint.isEnable())
+		if (!constraint.isEnabled())
 			throw new IllegalArgumentException("Non-enforced Db2 host foreign keys are not supported");
 		if (constraint.getDeleteRule() != null) {
 			if (!getDialect().supportsRuleOnDelete(constraint.getDeleteRule()))

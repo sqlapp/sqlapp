@@ -69,7 +69,7 @@ public class Db2UniqueConstraintReader extends UniqueConstraintReader {
 					c.setCatalogName(catalogName);
 					c.setSchemaName(schemaName);
 					c.setTableName(tableName);
-					c.setEnable("Y".equalsIgnoreCase(getString(rs, "ENFORCED")));
+					c.setEnabled("Y".equalsIgnoreCase(getString(rs, "ENFORCED")));
 					c.setRemarks(getString(rs, REMARKS));
 					Index index = c.getIndex();
 					String indexName = getString(rs, "backing_index_name");

@@ -38,7 +38,7 @@ import dev.sqlapp.data.schemas.properties.CollationProperty;
 import dev.sqlapp.data.schemas.properties.ColumnPrivilegesProperty;
 import dev.sqlapp.data.schemas.properties.DisplayNameProperty;
 import dev.sqlapp.data.schemas.properties.DisplayRemarksProperty;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor;
 import dev.sqlapp.data.schemas.properties.NameProperty;
 import dev.sqlapp.data.schemas.properties.ProductProperties;
 import dev.sqlapp.data.schemas.properties.RemarksProperty;
@@ -80,7 +80,7 @@ public final class Catalog extends AbstractBaseDbObject<Catalog>
 		ObjectPrivilegesProperty<Catalog>, RoutinePrivilegesProperty<Catalog>, UserPrivilegesProperty<Catalog>,
 		ColumnPrivilegesProperty<Catalog>, RolePrivilegesProperty<Catalog>, SchemaPrivilegesProperty<Catalog>,
 		RoleMembersProperty<Catalog>, SettingsProperty<Catalog>, HasParent<CatalogCollection>,
-		RowIteratorHandlerProperty {
+		RowIteratorHandlerProperty<Catalog> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1L;
@@ -174,8 +174,8 @@ public final class Catalog extends AbstractBaseDbObject<Catalog>
 
 	private Map<String, AbstractDbObjectCollection> getObjectMap() {
 		Map<String, AbstractDbObjectCollection> map = linkedMap();
-		Set<ISchemaProperty> schemaProperties = SchemaUtils.getSchemaObjectProperties(this.getClass());
-		for (ISchemaProperty schemaProperty : schemaProperties) {
+		Set<SchemaPropertyDescriptor> schemaProperties = SchemaUtils.getSchemaObjectProperties(this.getClass());
+		for (SchemaPropertyDescriptor schemaProperty : schemaProperties) {
 			map.put(schemaProperty.getLabel(), (AbstractDbObjectCollection) schemaProperty.getValue(this));
 		}
 		return map;
@@ -756,19 +756,21 @@ public final class Catalog extends AbstractBaseDbObject<Catalog>
 	 * @param rowIteratorHandler the rowIteratorHandler to set
 	 */
 	@Override
-	public void setRowIteratorHandler(RowIteratorHandler rowIteratorHandler) {
+	public Catalog setRowIteratorHandler(RowIteratorHandler rowIteratorHandler) {
 		getSchemas().setRowIteratorHandler(rowIteratorHandler);
+		return this;
 	}
 
 	/**
 	 * @param addDbObjectFilter the addDbObjectFilter to set
 	 */
-	public void setAddDbObjectFilter(AddDbObjectPredicate addDbObjectFilter) {
+	public Catalog setAddDbObjectPredicate(AddDbObjectPredicate addDbObjectFilter) {
 		this.getSchemas().setAddDbObjectPredicate(addDbObjectFilter);
 		for (Map.Entry<String, AbstractDbObjectCollection> entry : this.objectMap.entrySet()) {
 			AbstractDbObjectCollection target = entry.getValue();
 			target.setAddDbObjectPredicate(addDbObjectFilter);
 		}
+		return this;
 	}
 
 	/*

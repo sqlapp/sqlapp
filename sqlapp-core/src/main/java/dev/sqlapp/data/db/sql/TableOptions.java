@@ -19,10 +19,10 @@
 
 package dev.sqlapp.data.db.sql;
 
-import java.io.Serializable;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import dev.sqlapp.data.schemas.Index;
@@ -33,8 +33,6 @@ import dev.sqlapp.data.schemas.function.ColumnPredicate;
 import dev.sqlapp.data.schemas.function.ColumnStringFunction;
 import dev.sqlapp.data.schemas.function.RowColumnStringFunction;
 import dev.sqlapp.data.schemas.function.SQLExceptionSupplier;
-import dev.sqlapp.data.schemas.function.SerializableFunction;
-import dev.sqlapp.data.schemas.function.SerializablePredicate;
 import dev.sqlapp.data.schemas.function.StringPredicate;
 import dev.sqlapp.data.schemas.function.StringSupplier;
 import dev.sqlapp.data.schemas.function.TableBiPredicate;
@@ -58,11 +56,7 @@ import lombok.ToString;
 @Data
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true)
-public class TableOptions extends AbstractBean implements Serializable {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7979457626849940402L;
+public class TableOptions extends AbstractBean {
 	/**
 	 * Foreign Key Constraintを出力するか?
 	 */
@@ -185,11 +179,11 @@ public class TableOptions extends AbstractBean implements Serializable {
 
 	private ColumnStringFunction parameterExpression = originalParameterExpression;
 
-	private SerializableFunction<String, String> ifStartExpression = (condition) -> {
+	private Function<String, String> ifStartExpression = (condition) -> {
 		return ("/*if " + condition + " */");
 	};
 
-	private SerializableFunction<String, String> isNotEmptyExpression = (condition) -> {
+	private Function<String, String> isNotEmptyExpression = (condition) -> {
 		return ("isNotEmpty(" + condition + ")");
 	};
 
@@ -225,9 +219,9 @@ public class TableOptions extends AbstractBean implements Serializable {
 		setCommitPerTable(predicate);
 	}
 
-	private SerializablePredicate<SqlType> commitPerSqlType = (sqlType) -> false;
+	private Predicate<SqlType> commitPerSqlType = (sqlType) -> false;
 
-	public void setCommitPerSqlType(final SerializablePredicate<SqlType> commitPerSqlType) {
+	public void setCommitPerSqlType(final Predicate<SqlType> commitPerSqlType) {
 		this.commitPerSqlType = commitPerSqlType;
 	}
 

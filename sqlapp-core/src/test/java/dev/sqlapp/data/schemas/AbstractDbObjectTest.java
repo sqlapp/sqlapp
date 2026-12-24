@@ -38,7 +38,7 @@ import javax.xml.stream.XMLStreamException;
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.AbstractTest;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.FileUtils;
 import dev.sqlapp.util.StaxReader;
@@ -99,8 +99,8 @@ public abstract class AbstractDbObjectTest<T extends AbstractBaseDbObject<? supe
 		final T obj = getObject();
 		final Object obj2 = obj.clone();
 		assertTrue(obj.equals(obj2, new TestEqualsHansler()), "obj.equals(obj2,new TestEqualsHansler())");
-		final Set<ISchemaProperty> props = SchemaUtils.getSchemaObjectProperties(obj.getClass());
-		for (final ISchemaProperty prop : props) {
+		final Set<SchemaPropertyDescriptor> props = SchemaUtils.getSchemaObjectProperties(obj.getClass());
+		for (final SchemaPropertyDescriptor prop : props) {
 			final Object value1 = prop.getValue(obj);
 			final Object value2 = prop.getValue(obj2);
 			if (value1 == null && value2 == null) {

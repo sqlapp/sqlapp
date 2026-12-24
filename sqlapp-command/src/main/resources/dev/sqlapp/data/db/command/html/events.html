@@ -108,7 +108,7 @@ int no=1;
 				@if{lastExecutedCount>0}
 				<td @{renderOptions.tableBodyColAttr("LastExecuted")}>@{renderOptions.formatDateTime(obj.lastExecuted)}</td>
 				@end{}
-				<td @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(obj.enable)}</td>
+				<td @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(obj.enabled)}</td>
 				<!-- include(incTableBody.html) -->
 			</tr>@end{}
 		</tbody>

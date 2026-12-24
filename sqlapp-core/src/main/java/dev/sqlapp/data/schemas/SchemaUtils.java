@@ -59,7 +59,7 @@ import dev.sqlapp.data.schemas.properties.CharacterSemanticsProperty;
 import dev.sqlapp.data.schemas.properties.CharacterSetProperty;
 import dev.sqlapp.data.schemas.properties.CollationProperty;
 import dev.sqlapp.data.schemas.properties.DataTypeNameProperty;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor;
 import dev.sqlapp.data.schemas.properties.NameProperty;
 import dev.sqlapp.data.schemas.properties.ProductProperties;
 import dev.sqlapp.data.schemas.properties.SchemaNameProperty;
@@ -1079,13 +1079,13 @@ public class SchemaUtils {
 		return builder.toString();
 	}
 
-	private static final Map<Class<?>, Set<ISchemaProperty>> ALL_SCHEMA_PROPERTIES_SET = new ConcurrentHashMap<>();
+	private static final Map<Class<?>, Set<SchemaPropertyDescriptor>> ALL_SCHEMA_PROPERTIES_SET = new ConcurrentHashMap<>();
 
-	public static Set<ISchemaProperty> getAllSchemaProperties(final Class<?> clazz) {
-		Set<ISchemaProperty> set = ALL_SCHEMA_PROPERTIES_SET.get(clazz);
+	public static Set<SchemaPropertyDescriptor> getAllSchemaProperties(final Class<?> clazz) {
+		Set<SchemaPropertyDescriptor> set = ALL_SCHEMA_PROPERTIES_SET.get(clazz);
 		if (set == null) {
-			final Set<ISchemaProperty> schemaProperties = getSchemaProperties(clazz);
-			final Set<ISchemaProperty> schemaObjectProperties = getSchemaObjectProperties(clazz);
+			final Set<SchemaPropertyDescriptor> schemaProperties = getSchemaProperties(clazz);
+			final Set<SchemaPropertyDescriptor> schemaObjectProperties = getSchemaObjectProperties(clazz);
 			set = CommonUtils.linkedSet(schemaProperties.size() + schemaObjectProperties.size());
 			set.addAll(schemaProperties);
 			set.addAll(schemaObjectProperties);
@@ -1097,13 +1097,13 @@ public class SchemaUtils {
 		return set;
 	}
 
-	private static final Map<Class<?>, Set<ISchemaProperty>> SCHEMA_PROPERTIES_SET = new ConcurrentHashMap<>();
+	private static final Map<Class<?>, Set<SchemaPropertyDescriptor>> SCHEMA_PROPERTIES_SET = new ConcurrentHashMap<>();
 
-	public static Set<ISchemaProperty> getSchemaProperties(final Class<?> clazz) {
-		Set<ISchemaProperty> set = SCHEMA_PROPERTIES_SET.get(clazz);
+	public static Set<SchemaPropertyDescriptor> getSchemaProperties(final Class<?> clazz) {
+		Set<SchemaPropertyDescriptor> set = SCHEMA_PROPERTIES_SET.get(clazz);
 		if (set == null) {
 			set = CommonUtils.linkedSet();
-			for (final ISchemaProperty prop : SchemaProperties.values()) {
+			for (final SchemaPropertyDescriptor prop : SchemaProperties.values()) {
 				if (prop.getPropertyClass().isAssignableFrom(clazz)) {
 					set.add(prop);
 				}
@@ -1116,7 +1116,7 @@ public class SchemaUtils {
 		return set;
 	}
 
-	private static final Map<Class<?>, Set<ISchemaProperty>> SETTABLE_SCHEMA_PROPERTIES_SET = new ConcurrentHashMap<>();
+	private static final Map<Class<?>, Set<SchemaPropertyDescriptor>> SETTABLE_SCHEMA_PROPERTIES_SET = new ConcurrentHashMap<>();
 
 	/**
 	 * Copies the schema properties that the target can accept from the source.
@@ -1124,11 +1124,11 @@ public class SchemaUtils {
 	 *
 	 * @return the properties applied to the target
 	 */
-	public static Set<ISchemaProperty> copySchemaProperties(final Object from, final Object to) {
-		Set<ISchemaProperty> set = SETTABLE_SCHEMA_PROPERTIES_SET.get(to.getClass());
+	public static Set<SchemaPropertyDescriptor> copySchemaProperties(final Object from, final Object to) {
+		Set<SchemaPropertyDescriptor> set = SETTABLE_SCHEMA_PROPERTIES_SET.get(to.getClass());
 		if (set == null) {
-			final Set<ISchemaProperty> settable = CommonUtils.linkedSet();
-			for (final ISchemaProperty prop : SchemaProperties.values()) {
+			final Set<SchemaPropertyDescriptor> settable = CommonUtils.linkedSet();
+			for (final SchemaPropertyDescriptor prop : SchemaProperties.values()) {
 				if (prop.isSetterInstanceof(to)) {
 					settable.add(prop);
 				}
@@ -1136,19 +1136,19 @@ public class SchemaUtils {
 			set = Collections.unmodifiableSet(settable);
 			SETTABLE_SCHEMA_PROPERTIES_SET.put(to.getClass(), set);
 		}
-		for (final ISchemaProperty prop : set) {
+		for (final SchemaPropertyDescriptor prop : set) {
 			prop.setValue(to, prop.getCloneValue(from));
 		}
 		return set;
 	}
 
-	private static final Map<Class<?>, Set<ISchemaProperty>> SCHEMA_OBJECT_PROPERTIES_SET = new ConcurrentHashMap<>();
+	private static final Map<Class<?>, Set<SchemaPropertyDescriptor>> SCHEMA_OBJECT_PROPERTIES_SET = new ConcurrentHashMap<>();
 
-	public static Set<ISchemaProperty> getSchemaObjectProperties(final Class<?> clazz) {
-		Set<ISchemaProperty> set = SCHEMA_OBJECT_PROPERTIES_SET.get(clazz);
+	public static Set<SchemaPropertyDescriptor> getSchemaObjectProperties(final Class<?> clazz) {
+		Set<SchemaPropertyDescriptor> set = SCHEMA_OBJECT_PROPERTIES_SET.get(clazz);
 		if (set == null) {
 			set = CommonUtils.linkedSet();
-			for (final ISchemaProperty prop : SchemaObjectProperties.values()) {
+			for (final SchemaPropertyDescriptor prop : SchemaObjectProperties.values()) {
 				if (prop.getPropertyClass().isAssignableFrom(clazz)) {
 					set.add(prop);
 				}

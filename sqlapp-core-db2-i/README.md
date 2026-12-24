@@ -291,7 +291,7 @@ These additions keep the bulk-query design: tables still load in six queries
 (partitions and temporal state are joined into the table query), and a full
 schema read adds one mask query and one row-permission query per schema.
 Each attribute is stored in the shared Schema model where one exists
-(`Index.where`, `Index.includes`, `ReferenceColumn.statement`,
+(`Index.where`, `Index.includedColumns`, `ReferenceColumn.statement`,
 `Table.partitioning`, `Table.temporalPeriods`, `Table.systemVersioning`,
 `Schema.masks`) and otherwise in documented specifics
 (`Db2HostIndexes`, `Db2HostTables`). All of it survives XML and clone.

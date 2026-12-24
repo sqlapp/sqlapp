@@ -31,7 +31,7 @@ class TableNameFilterTest {
 		TableNameFilter filter = new TableNameFilter();
 		Table schema = new Table("schemaa");
 		assertTrue(filter.test(schema));
-		filter.setExclude("schemaa");
+		filter.setExcludes("schemaa");
 		assertFalse(filter.test(schema));
 	}
 
@@ -40,9 +40,9 @@ class TableNameFilterTest {
 		TableNameFilter filter = new TableNameFilter();
 		Table schema = new Table("schemaa");
 		assertTrue(filter.test(schema));
-		filter.setInclude("schemab");
+		filter.setIncludes("schemab");
 		assertFalse(filter.test(schema));
-		filter.setInclude("schemaa");
+		filter.setIncludes("schemaa");
 		assertTrue(filter.test(schema));
 	}
 
@@ -51,9 +51,9 @@ class TableNameFilterTest {
 		TableNameFilter filter = new TableNameFilter();
 		Schema schema = new Schema("schemaa");
 		assertTrue(filter.test(schema.getTables()));
-		filter.setInclude("schemab");
+		filter.setIncludes("schemab");
 		assertTrue(filter.test(schema.getTables()));
-		filter.setInclude("schemaa");
+		filter.setIncludes("schemaa");
 		assertTrue(filter.test(schema.getTables()));
 	}
 

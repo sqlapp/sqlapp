@@ -81,7 +81,7 @@ public class SqlServer2005CheckConstraintReader extends SqlServer2000CheckConstr
 	@Override
 	protected CheckConstraint createCheckConstraint(ExResultSet rs) throws SQLException {
 		CheckConstraint c = super.createCheckConstraint(rs);
-		c.setEnable(rs.getInt("is_disabled") != 1);
+		c.setEnabled(rs.getInt("is_disabled") != 1);
 		setSpecifics(rs, "is_not_trusted", c);
 		setSpecifics(rs, "is_not_for_replication", c);
 		return c;

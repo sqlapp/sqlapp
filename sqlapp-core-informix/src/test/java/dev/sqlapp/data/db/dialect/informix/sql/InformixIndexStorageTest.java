@@ -28,7 +28,7 @@ class InformixIndexStorageTest {
 	void recreatesExpressionPartitionsThroughXmlBeforeTheIndexMode() throws Exception {
 		final var table = table();
 		final var index = table.getIndexes().get(0);
-		index.setEnable(false);
+		index.setEnabled(false);
 		index.setPartitioning(new Partitioning());
 		index.getPartitioning().getSpecifics().put(INFORMIX_FRAGMENT_STRATEGY, "E");
 		for (String name : java.util.List.of("quoted\"part", "\"rest\"")) {

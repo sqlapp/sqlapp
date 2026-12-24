@@ -119,8 +119,8 @@ class SpannerForeignKeyReaderTest {
 					.createSql(restoredKey, SqlType.CREATE).get(0).getSqlText();
 			assertTrue(sql.contains("( `z`, `a` )"), sql);
 			assertTrue(sql.contains("( `p2`, `p1` )"), sql);
-			assertEquals(key.isEnable(), restoredKey.isEnable());
-			assertEquals(!key.isEnable(), sql.endsWith("NOT ENFORCED"));
+			assertEquals(key.isEnabled(), restoredKey.isEnabled());
+			assertEquals(!key.isEnabled(), sql.endsWith("NOT ENFORCED"));
 		}
 	}
 

@@ -17,11 +17,11 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-package dev.sqlapp.data.schemas.function;
+package dev.sqlapp.data.schemas.properties;
 
-import java.io.Serializable;
-import java.util.function.Supplier;
+import dev.sqlapp.data.schemas.ReferenceColumnCollection;
 
-public interface SerializableSupplier<T> extends Supplier<T>, Serializable {
+public interface IncludedColumnsGetter {
 
+	ReferenceColumnCollection getIncludedColumns();
 }

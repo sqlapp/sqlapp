@@ -26,9 +26,9 @@ import java.util.List;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.schemas.properties.ColumnPrivilegesGetter;
 import dev.sqlapp.data.schemas.properties.ColumnPrivilegesProperty;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
-import dev.sqlapp.data.schemas.properties.IncludeColumnsGetter;
-import dev.sqlapp.data.schemas.properties.IncludeColumnsProperty;
+import dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor;
+import dev.sqlapp.data.schemas.properties.IncludedColumnsGetter;
+import dev.sqlapp.data.schemas.properties.IncludedColumnsProperty;
 import dev.sqlapp.data.schemas.properties.PartitioningProperty;
 import dev.sqlapp.data.schemas.properties.SchemaPrivilegesGetter;
 import dev.sqlapp.data.schemas.properties.SchemaPrivilegesProperty;
@@ -37,7 +37,7 @@ import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.StringUtils;
 import dev.sqlapp.util.xml.StaxElementHandler;
 
-public enum SchemaObjectProperties implements ISchemaProperty {
+public enum SchemaObjectProperties implements SchemaPropertyDescriptor {
 	PROJECTIONS {
 		@Override
 		public Class<?> getPropertyClass() {
@@ -1207,15 +1207,15 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 			return null;
 		}
 	},
-	INCLUDED_COLUMNS("includes") {
+	INCLUDED_COLUMNS() {
 		@Override
 		public final Class<?> getPropertyClass() {
-			return IncludeColumnsProperty.class;
+			return IncludedColumnsProperty.class;
 		}
 
 		@Override
-		public final Class<IncludeColumnsGetter> getGetterPropertyClass() {
-			return IncludeColumnsGetter.class;
+		public final Class<IncludedColumnsGetter> getGetterPropertyClass() {
+			return IncludedColumnsGetter.class;
 		}
 
 		@Override
@@ -1230,12 +1230,12 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 
 		@Override
 		public boolean isInstanceof(final Object obj) {
-			return obj instanceof IncludeColumnsProperty;
+			return obj instanceof IncludedColumnsProperty;
 		}
 
 		@Override
 		public boolean isGetterInstanceof(final Object obj) {
-			return obj instanceof IncludeColumnsGetter;
+			return obj instanceof IncludedColumnsGetter;
 		}
 
 		@Override
@@ -1250,8 +1250,8 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 				@Override
 				protected ReferenceColumnCollection getInstance(final Object parentObject, final String name,
 						final String schemaName, final ReferenceColumnCollection obj) {
-					if (parentObject instanceof IncludeColumnsGetter) {
-						return ((IncludeColumnsGetter) parentObject).getIncludes();
+					if (parentObject instanceof IncludedColumnsGetter) {
+						return ((IncludedColumnsGetter) parentObject).getIncludedColumns();
 					}
 					return obj;
 				}
@@ -1267,7 +1267,7 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 		@Override
 		public ReferenceColumnCollection getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
-				return ((IncludeColumnsGetter) obj).getIncludes();
+				return ((IncludedColumnsGetter) obj).getIncludedColumns();
 			}
 			return null;
 		}
@@ -3986,7 +3986,7 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see dev.sqlapp.data.schemas.properties.ISchemaProperty#getPropertyClass()
+	 * @see dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor#getPropertyClass()
 	 */
 	@Override
 	public Class<?> getPropertyClass() {
@@ -3997,7 +3997,7 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.ISchemaProperty#getGetterPropertyClass()
+	 * dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor#getGetterPropertyClass()
 	 */
 	@Override
 	public Class<?> getGetterPropertyClass() {
@@ -4008,7 +4008,7 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.ISchemaProperty#getSetterPropertyClass()
+	 * dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor#getSetterPropertyClass()
 	 */
 	@Override
 	public Class<?> getSetterPropertyClass() {
@@ -4018,7 +4018,7 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see dev.sqlapp.data.schemas.properties.ISchemaProperty#getValueClass()
+	 * @see dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor#getValueClass()
 	 */
 	@Override
 	public Class<?> getValueClass() {
@@ -4028,7 +4028,7 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see dev.sqlapp.data.schemas.properties.ISchemaProperty#getDefaultValue()
+	 * @see dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor#getDefaultValue()
 	 */
 	@Override
 	public Object getDefaultValue() {
@@ -4039,7 +4039,7 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.ISchemaProperty#isGetterInstanceof(java.
+	 * dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor#isGetterInstanceof(java.
 	 * lang.Object)
 	 */
 	@Override
@@ -4054,7 +4054,7 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.ISchemaProperty#isSetterInstanceof(java.
+	 * dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor#isSetterInstanceof(java.
 	 * lang.Object)
 	 */
 	@Override
@@ -4069,7 +4069,7 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.ISchemaProperty#isInstanceof(java.lang.
+	 * dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor#isInstanceof(java.lang.
 	 * Object)
 	 */
 	@Override
@@ -4084,7 +4084,7 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.ISchemaProperty#isValueInstanceof(java.
+	 * dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor#isValueInstanceof(java.
 	 * lang.Object)
 	 */
 	@Override
@@ -4099,7 +4099,7 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.ISchemaProperty#setValue(java.lang.Object,
+	 * dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor#setValue(java.lang.Object,
 	 * java.lang.Object)
 	 */
 	@Override
@@ -4115,22 +4115,22 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see dev.sqlapp.data.schemas.properties.ISchemaProperty#getDependent()
+	 * @see dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor#getDependent()
 	 */
 	@Override
-	public ISchemaProperty getDependent() {
+	public SchemaPropertyDescriptor getDependent() {
 		return null;
 	}
 
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see dev.sqlapp.data.schemas.properties.ISchemaProperty#isEnabled(java.lang.
+	 * @see dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor#isEnabled(java.lang.
 	 * Object)
 	 */
 	@Override
 	public boolean isEnabled(final Object obj) {
-		final ISchemaProperty dependent = getDependent();
+		final SchemaPropertyDescriptor dependent = getDependent();
 		if (dependent != null) {
 			return dependent.isEnabled(obj);
 		}
@@ -4141,7 +4141,7 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.ISchemaProperty#getValue(java.lang.Object)
+	 * dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor#getValue(java.lang.Object)
 	 */
 	@Override
 	public Object getValue(final Object obj) {
@@ -4152,7 +4152,7 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.ISchemaProperty#getCloneValue(java.lang.
+	 * dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor#getCloneValue(java.lang.
 	 * Object)
 	 */
 	@Override
@@ -4189,7 +4189,7 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see dev.sqlapp.data.schemas.properties.ISchemaProperty#getLabel()
+	 * @see dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor#getLabel()
 	 */
 	@Override
 	public final String getLabel() {

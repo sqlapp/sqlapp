@@ -34,6 +34,9 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.poi.hssf.usermodel.HSSFWorkbook;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -159,7 +162,7 @@ class FileIterablesTest {
 		assertFalse(DataFormat.TOML.supportsMapRows());
 		assertInstanceOf(JsonMapIterable.class, DataFormat.JSON.createMapIterable(Path.of("items.json")));
 		assertInstanceOf(XmlRowIterable.class, DataFormat.XML.createMapIterable(Path.of("items.xml")));
-		assertInstanceOf(ExcelIterable.class, DataFormat.EXCEL.createMapIterable(Path.of("items.xlsx")));
+		assertEquals("ExcelIterable", DataFormat.EXCEL.createMapIterable(Path.of("items.xlsx")).getClass().getSimpleName());
 	}
 
 	@Test
@@ -176,7 +179,7 @@ class FileIterablesTest {
 	@Test
 	void readsExcel2003WorkbookAsMaps() throws Exception {
 		final Path xls = temporaryDirectory.resolve("items.xls");
-		try (var workbook = DataFormat.EXCEL2003.createWorkbook(); OutputStream output = Files.newOutputStream(xls)) {
+		try (var workbook = new HSSFWorkbook(); OutputStream output = Files.newOutputStream(xls)) {
 			final var sheet = workbook.createSheet();
 			sheet.createRow(0).createCell(0).setCellValue("id");
 			sheet.createRow(1).createCell(0).setCellValue(1);
@@ -196,7 +199,8 @@ class FileIterablesTest {
 	void readsExcelInputStreamWithItsDeclaredFormat() throws Exception {
 		for (final DataFormat format : List.of(DataFormat.EXCEL2003, DataFormat.EXCEL)) {
 			final byte[] content;
-			try (var workbook = format.createWorkbook(); var output = new ByteArrayOutputStream()) {
+			try (Workbook workbook = format == DataFormat.EXCEL ? new XSSFWorkbook() : new HSSFWorkbook();
+					var output = new ByteArrayOutputStream()) {
 				final var sheet = workbook.createSheet();
 				sheet.createRow(0).createCell(0).setCellValue("id");
 				sheet.createRow(1).createCell(0).setCellValue(1);
@@ -216,7 +220,7 @@ class FileIterablesTest {
 	@Test
 	void declaredExcelFormatDoesNotDependOnFileExtension() throws Exception {
 		final Path file = temporaryDirectory.resolve("items.data");
-		try (var workbook = DataFormat.EXCEL2003.createWorkbook(); var output = Files.newOutputStream(file)) {
+		try (var workbook = new HSSFWorkbook(); var output = Files.newOutputStream(file)) {
 			final var sheet = workbook.createSheet();
 			sheet.createRow(0).createCell(0).setCellValue("id");
 			sheet.createRow(1).createCell(0).setCellValue(1);

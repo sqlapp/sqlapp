@@ -17,11 +17,11 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-package dev.sqlapp.data.schemas.function;
+package dev.sqlapp.data.schemas.properties;
 
-import java.io.Serializable;
-import java.util.function.Function;
+public interface EnabledProperty<T> {
 
-public interface SerializableFunction<S, T> extends Function<S, T>, Serializable {
+	boolean isEnabled();
 
+	T setEnabled(boolean value);
 }

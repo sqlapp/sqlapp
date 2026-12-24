@@ -96,7 +96,7 @@ public class MySqlEventReader extends EventReader {
 		String status = getString(rs, "STATUS");
 		if (!Set.of("ENABLED", "DISABLED", "SLAVESIDE_DISABLED").contains(status == null ? "" : status))
 			throw new SQLException("Unsupported MySQL event status: " + status);
-		obj.setEnable("ENABLED".equals(status));
+		obj.setEnabled("ENABLED".equals(status));
 		if ("SLAVESIDE_DISABLED".equals(status))
 			obj.getSpecifics().put(MySqlCreateEventFactory.STATUS, status);
 		obj.setLastExecuted(DateUtils.toLocalDateTime(rs.getTimestamp("LAST_EXECUTED")));

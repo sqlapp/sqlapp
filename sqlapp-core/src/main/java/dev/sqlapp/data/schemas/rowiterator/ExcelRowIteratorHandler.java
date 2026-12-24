@@ -78,7 +78,7 @@ public class ExcelRowIteratorHandler extends AbstractRowIteratorHandler {
 		return new ExcelIterator(c, file, workbookFormat, 0L, this.getRowValueConverter(), this.skipHeaderRowsSize);
 	}
 
-	public static class ExcelIterator extends AbstractRowIterator<org.apache.poi.ss.usermodel.Row> {
+	static class ExcelIterator extends AbstractRowIterator<org.apache.poi.ss.usermodel.Row> {
 
 		ExcelIterator(final RowCollection c, final File file, final long index, final RowValueConverter valueConverter,
 				final int skipHeaderRowsSize) {
@@ -116,7 +116,7 @@ public class ExcelRowIteratorHandler extends AbstractRowIteratorHandler {
 						"Schema columns are required when Excel header rows are not 1: " + filename);
 			}
 			final DataFormat format = workbookFormat != null ? workbookFormat : DataFormat.parse(file);
-			this.workbook = format.createWorkBook(file, null, true);
+			this.workbook = format.openWorkbook(file, null, true);
 		}
 
 		@Override
@@ -152,7 +152,7 @@ public class ExcelRowIteratorHandler extends AbstractRowIteratorHandler {
 			}
 			if (CommonUtils.isEmpty(table.getColumns())) {
 				headerRow.forEach(cell -> {
-					final Object obj = ExcelUtils.getCellValue(cell);
+					final Object obj = ExcelCells.getCellValue(cell);
 					if (!(obj instanceof String)) {
 						return;
 					}
@@ -166,7 +166,7 @@ public class ExcelRowIteratorHandler extends AbstractRowIteratorHandler {
 				final boolean[] hasType = new boolean[1];
 				hasType[0] = true;
 				headerRow.forEach(cell -> {
-					final Object obj = ExcelUtils.getCellValue(cell);
+					final Object obj = ExcelCells.getCellValue(cell);
 					if (!(obj instanceof String)) {
 						return;
 					}
@@ -194,10 +194,10 @@ public class ExcelRowIteratorHandler extends AbstractRowIteratorHandler {
 					return;
 				}
 				final Boolean fixed = columnIndexFixedTypeMap.get(cell.getColumnIndex());
-				final Object value = ExcelUtils.getCellValue(cell);
+				final Object value = ExcelCells.getCellValue(cell);
 				if (value != null) {
 					if (!fixed.booleanValue()) {
-						ExcelUtils.setColumnType(cell, column);
+						ExcelCells.setColumnType(cell, column);
 						if (value instanceof String) {
 							if (column.getLength() != null) {
 								column.setLength(Math.max(this.getTypeLength((String) value), column.getLength()));

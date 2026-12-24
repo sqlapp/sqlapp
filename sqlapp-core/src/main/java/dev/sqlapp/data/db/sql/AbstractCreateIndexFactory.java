@@ -66,7 +66,7 @@ public abstract class AbstractCreateIndexFactory<S extends AbstractSqlBuilder<?>
 	}
 
 	/**
-	 * Whether this factory writes {@link Index#getIncludes()} of the index into the
+	 * Whether this factory writes {@link Index#getIncludedColumns()} of the index into the
 	 * SQL, or rejects them with a message of its own; see
 	 * {@link #handlesWhere(Index)}.
 	 *
@@ -89,7 +89,7 @@ public abstract class AbstractCreateIndexFactory<S extends AbstractSqlBuilder<?>
 		final String what;
 		if (!CommonUtils.isEmpty(index.getWhere()) && !handlesWhere(index)) {
 			what = "a WHERE predicate";
-		} else if (!index.getIncludes().isEmpty() && !handlesIncludes(index)) {
+		} else if (!index.getIncludedColumns().isEmpty() && !handlesIncludes(index)) {
 			what = "included columns";
 		} else {
 			return;

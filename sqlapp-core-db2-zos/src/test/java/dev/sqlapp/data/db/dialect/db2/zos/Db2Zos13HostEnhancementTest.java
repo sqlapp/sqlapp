@@ -41,7 +41,7 @@ class Db2Zos13HostEnhancementTest {
 		assertEquals(Order.Desc, expression.getColumns().get(0).getOrder());
 		var include = table.getIndexes().get("IX_INC");
 		assertEquals(List.of("A"), include.getColumns().stream().map(ReferenceColumn::getName).toList());
-		assertEquals(List.of("B"), include.getIncludes().stream().map(ReferenceColumn::getName).toList());
+		assertEquals(List.of("B"), include.getIncludedColumns().stream().map(ReferenceColumn::getName).toList());
 		assertEquals("Y", include.getSpecifics().get(Db2HostIndexes.UNIQUE_WHERE_NOT_NULL));
 		assertEquals("Y", include.getSpecifics().get(Db2HostIndexes.CLUSTER));
 		assertEquals("Y", include.getSpecifics().get(Db2HostIndexes.PARTITIONED));

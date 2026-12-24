@@ -19,7 +19,6 @@
 
 package dev.sqlapp.data.schemas.function;
 
-import java.io.Serializable;
 
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
@@ -31,7 +30,7 @@ import dev.sqlapp.data.schemas.Row;
  * @param <T> Result Type
  */
 @FunctionalInterface
-public interface RowColumnValueFunction<S, T> extends Serializable {
+public interface RowColumnValueFunction<S, T> {
 	/**
 	 * Applies this function to the given arguments.
 	 *

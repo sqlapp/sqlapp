@@ -12,7 +12,7 @@ public class Db2CreateUniqueConstraintFactory extends CreateUniqueConstraintFact
 	public void addObjectDetail(UniqueConstraint constraint, Table table, AbstractSqlBuilder<?> builder) {
 		if (constraint.getColumns().isEmpty())
 			throw new IllegalArgumentException("Db2 unique constraint requires key columns");
-		if (!constraint.isEnable() && !(getDialect() instanceof Db2_1050)) {
+		if (!constraint.isEnabled() && !(getDialect() instanceof Db2_1050)) {
 			throw new IllegalArgumentException(
 					"Db2 NOT ENFORCED primary/unique constraints require Db2 LUW 10.5 or later");
 		}
@@ -31,7 +31,7 @@ public class Db2CreateUniqueConstraintFactory extends CreateUniqueConstraintFact
 			builder.comma(count++ > 0).name(column);
 		}
 		builder.space()._add(")");
-		if (!constraint.isEnable())
+		if (!constraint.isEnabled())
 			builder.space()._add("NOT ENFORCED");
 	}
 }

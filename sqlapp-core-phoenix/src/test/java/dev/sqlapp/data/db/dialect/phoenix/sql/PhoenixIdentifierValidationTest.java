@@ -44,7 +44,7 @@ class PhoenixIdentifierValidationTest {
 				final var table = new Table("events");
 				final var index = new Index("idx");
 				index.getColumns().add("id");
-				final var columns = include ? index.getIncludes() : index.getColumns();
+				final var columns = include ? index.getIncludedColumns() : index.getColumns();
 				if (!include)
 					columns.clear();
 				columns.add(blankName ? " " : "payload");
@@ -62,9 +62,9 @@ class PhoenixIdentifierValidationTest {
 		final var table = new Table("events");
 		final var index = new Index("idx");
 		index.getColumns().add("id");
-		index.getIncludes().add("payload");
+		index.getIncludedColumns().add("payload");
 		index.getColumns().get(0).getSpecifics().put(PhoenixCreateTableFactory.COLUMN_FAMILY, "a\"b");
-		index.getIncludes().get(0).getSpecifics().put(PhoenixCreateTableFactory.COLUMN_FAMILY, "case sensitive");
+		index.getIncludedColumns().get(0).getSpecifics().put(PhoenixCreateTableFactory.COLUMN_FAMILY, "case sensitive");
 		table.getIndexes().add(index);
 		final Table restored = SchemaUtils.readXml(new StringReader(table.asXml()));
 		final var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();

@@ -15,7 +15,7 @@ public class SpannerCreateCheckConstraintFactory extends AbstractCreateCheckCons
 				|| constraint.getExpression().isBlank()) {
 			throw new IllegalArgumentException("Cloud Spanner CHECK requires a name and expression");
 		}
-		if (!constraint.isEnable() || (constraint.getDeferrability() != null
+		if (!constraint.isEnabled() || (constraint.getDeferrability() != null
 				&& constraint.getDeferrability() != Deferrability.NotDeferrable)) {
 			throw new UnsupportedOperationException(
 					"Cloud Spanner CHECK does not support disabled or deferred constraints: " + constraint.getName());

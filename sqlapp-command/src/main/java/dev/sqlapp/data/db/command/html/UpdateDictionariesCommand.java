@@ -52,7 +52,7 @@ import dev.sqlapp.data.schemas.SchemaProperties;
 import dev.sqlapp.data.schemas.properties.NameProperty;
 import dev.sqlapp.data.schemas.properties.RemarksProperty;
 import dev.sqlapp.data.schemas.rowiterator.DataFormat;
-import dev.sqlapp.data.schemas.rowiterator.ExcelUtils;
+import dev.sqlapp.data.db.command.util.ExcelUtils;
 import dev.sqlapp.data.db.command.exceptions.InvalidFileTypeException;
 import dev.sqlapp.exceptions.InvalidPropertyException;
 import dev.sqlapp.util.CommonUtils;
@@ -323,7 +323,7 @@ public class UpdateDictionariesCommand extends AbstractSchemaFileCommand
 			Properties properties) throws IOException {
 		final List<String> headers = getHeaders(menuDefinition, properties);
 		try (FileOutputStream fos = new FileOutputStream(file)) {
-			Workbook workbook = workbookFileType.createWorkbook();
+			Workbook workbook = ExcelUtils.newWorkbook(workbookFileType);
 			Sheet sheet = workbook.createSheet(menuDefinition.toString());
 			sheet.setDisplayGridlines(false);
 			int rowNo = 0;

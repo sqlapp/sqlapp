@@ -21,7 +21,7 @@ package dev.sqlapp.data.parameter;
 
 import dev.sqlapp.data.schemas.DbObjects;
 import dev.sqlapp.data.schemas.SchemaProperties;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaPropertyDescriptor;
 import dev.sqlapp.jdbc.sql.SqlComparisonOperator;
 
 /**
@@ -58,7 +58,7 @@ public class ParametersContextBuilder {
 		parametersContext.put(prop.getCamelCaseNameLabel(), value);
 	}
 
-	private void put(ISchemaProperty prop, Object value) {
+	private void put(SchemaPropertyDescriptor prop, Object value) {
 		parametersContext.put(prop.getLabel(), value);
 	}
 
@@ -70,7 +70,7 @@ public class ParametersContextBuilder {
 		parametersContext.putOperatorValue(prop.getCamelCaseNameLabel(), op, arg);
 	}
 
-	private void putOperatorValues(ISchemaProperty prop, SqlComparisonOperator op, Object arg) {
+	private void putOperatorValues(SchemaPropertyDescriptor prop, SqlComparisonOperator op, Object arg) {
 		parametersContext.putOperatorValue(prop.getLabel(), op, arg);
 	}
 

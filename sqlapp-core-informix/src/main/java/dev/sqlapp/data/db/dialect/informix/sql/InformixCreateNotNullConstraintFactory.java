@@ -18,7 +18,7 @@ public class InformixCreateNotNullConstraintFactory
 		if (constraint.isNoInherit() || !constraint.isValidated())
 			throw new IllegalArgumentException("Unsupported Informix NOT NULL options: " + constraint.getName());
 		final var column = constraint.getColumn().clone();
-		column.setNotNull(constraint.isEnable());
+		column.setNotNull(constraint.isEnabled());
 		column.getSpecifics().remove(InformixConstraintModes.NOT_NULL_NAME);
 		column.getSpecifics().remove(InformixConstraintModes.NOT_NULL_OWNER);
 		column.getSpecifics().remove(InformixConstraintModes.NOT_NULL_MODE);

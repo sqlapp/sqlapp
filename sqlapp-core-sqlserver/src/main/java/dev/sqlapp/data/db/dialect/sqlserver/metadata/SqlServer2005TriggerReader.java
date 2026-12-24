@@ -104,7 +104,7 @@ public class SqlServer2005TriggerReader extends TriggerReader {
 		}
 		trigger.setClassName(getString(rs, "assembly_class"));
 		trigger.setMethodName(getString(rs, "assembly_method"));
-		trigger.setEnable(!rs.getBoolean("is_disabled"));
+		trigger.setEnabled(!rs.getBoolean("is_disabled"));
 		// trigger.setActionReferenceOldRow(getString(rs,
 		// "OLDREFERENCINGNAME"));
 		// inserted updated deleted

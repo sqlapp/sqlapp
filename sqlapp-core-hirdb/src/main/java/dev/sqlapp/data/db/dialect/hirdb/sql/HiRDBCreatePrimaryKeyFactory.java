@@ -53,7 +53,7 @@ public class HiRDBCreatePrimaryKeyFactory extends CreateUniqueConstraintFactory 
 			throw new UnsupportedOperationException("Use a unique Index for HiRDB uniqueness");
 		if (table == null || key.getColumns().isEmpty())
 			throw new IllegalArgumentException("HiRDB PRIMARY KEY requires an owning table and columns");
-		if (key.getIndexType() != null && key.getIndexType() != IndexType.Clustered || !key.getIncludes().isEmpty())
+		if (key.getIndexType() != null && key.getIndexType() != IndexType.Clustered || !key.getIncludedColumns().isEmpty())
 			throw new UnsupportedOperationException("HiRDB primary-key index options are not implemented");
 		var names = new HashSet<String>();
 		builder.space()._add(key.getIndexType() == IndexType.Clustered ? "PRIMARY CLUSTER KEY (" : "PRIMARY KEY (");
