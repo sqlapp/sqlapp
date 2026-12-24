@@ -21,7 +21,7 @@ package dev.sqlapp.data.schemas;
 
 import static dev.sqlapp.util.CommonUtils.trim;
 
-import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.function.Supplier;
 
 import javax.xml.stream.XMLStreamException;
@@ -69,13 +69,13 @@ public final class Event extends AbstractSchemaObject<Event>
 	/** onCompletion */
 	private String onCompletion = null;
 	/** 開始時刻 */
-	private Timestamp starts = null;
+	private LocalDateTime starts = null;
 	/** 終了時刻 */
-	private Timestamp ends = null;
+	private LocalDateTime ends = null;
 	/** 実行時間 */
-	private Timestamp executeAt = null;
+	private LocalDateTime executeAt = null;
 	/** 最終実行時間 */
-	private Timestamp lastExecuted = null;
+	private LocalDateTime lastExecuted = null;
 	/** イベントが有効かを表す */
 	private boolean enable = (Boolean) SchemaProperties.ENABLE.getDefaultValue();
 
@@ -266,7 +266,7 @@ public final class Event extends AbstractSchemaObject<Event>
 	 * @return the start
 	 */
 	@Override
-	public Timestamp getStarts() {
+	public LocalDateTime getStarts() {
 		return starts;
 	}
 
@@ -274,7 +274,7 @@ public final class Event extends AbstractSchemaObject<Event>
 	 * @param starts the starts to set
 	 */
 	@Override
-	public Event setStarts(Timestamp starts) {
+	public Event setStarts(LocalDateTime starts) {
 		this.starts = starts;
 		return instance();
 	}
@@ -283,7 +283,7 @@ public final class Event extends AbstractSchemaObject<Event>
 	 * @return the end
 	 */
 	@Override
-	public Timestamp getEnds() {
+	public LocalDateTime getEnds() {
 		return ends;
 	}
 
@@ -291,7 +291,7 @@ public final class Event extends AbstractSchemaObject<Event>
 	 * @param ends the ends to set
 	 */
 	@Override
-	public Event setEnds(Timestamp ends) {
+	public Event setEnds(LocalDateTime ends) {
 		this.ends = ends;
 		return this;
 	}
@@ -300,7 +300,7 @@ public final class Event extends AbstractSchemaObject<Event>
 	 * @return the executeAt
 	 */
 	@Override
-	public Timestamp getExecuteAt() {
+	public LocalDateTime getExecuteAt() {
 		return executeAt;
 	}
 
@@ -308,7 +308,7 @@ public final class Event extends AbstractSchemaObject<Event>
 	 * @param executeAt the executeAt to set
 	 */
 	@Override
-	public Event setExecuteAt(Timestamp executeAt) {
+	public Event setExecuteAt(LocalDateTime executeAt) {
 		this.executeAt = executeAt;
 		return instance();
 	}
@@ -317,7 +317,7 @@ public final class Event extends AbstractSchemaObject<Event>
 	 * @return the lastExecuted
 	 */
 	@Override
-	public Timestamp getLastExecuted() {
+	public LocalDateTime getLastExecuted() {
 		return lastExecuted;
 	}
 
@@ -325,7 +325,7 @@ public final class Event extends AbstractSchemaObject<Event>
 	 * @param lastExecuted the lastExecuted to set
 	 */
 	@Override
-	public Event setLastExecuted(Timestamp lastExecuted) {
+	public Event setLastExecuted(LocalDateTime lastExecuted) {
 		this.lastExecuted = lastExecuted;
 		return instance();
 	}

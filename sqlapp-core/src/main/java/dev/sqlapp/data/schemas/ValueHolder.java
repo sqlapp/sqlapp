@@ -19,11 +19,10 @@
 
 package dev.sqlapp.data.schemas;
 
-import java.io.Serializable;
 
 import dev.sqlapp.util.ToStringBuilder;
 
-class ValueHolder implements Serializable {
+class ValueHolder {
 	/**
 	 * serialVersionUID
 	 */

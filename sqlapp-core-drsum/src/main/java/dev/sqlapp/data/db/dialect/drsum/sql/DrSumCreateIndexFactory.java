@@ -30,7 +30,8 @@ import dev.sqlapp.util.AbstractSqlBuilder;
 
 /**
  * Dr.Sum {@code CREATE INDEX <index> ON 
- * <table>
+ * 
+<table>
  * (<column>)} (one column).
  */
 public class DrSumCreateIndexFactory extends SimpleSqlFactory<Index, AbstractSqlBuilder<?>> {

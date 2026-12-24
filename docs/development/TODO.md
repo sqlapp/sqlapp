@@ -21,6 +21,35 @@ Done (2026-12-24):
   `Sequence` and dropped the identity start value and step depending on the
   attribute order of the XML. It now copies the sequence, and attributes are
   applied in document order (`ColumnTest`).
+- [x] `FingerprintBuilder.addLegacy` is removed. Migration plans (format 10),
+  execution reports (format 4) and environment snapshots (format 2) use the
+  typed encoding and reject earlier formats (`MigrationFingerprintGoldenTest`).
+  The database connection fingerprint and the pipeline fingerprints of
+  `runMigrationPipeline` use it too; hashes of plain bytes call
+  `FingerprintBuilder.sha256`. Left as they are: the SCD2 configuration
+  fingerprint (already length-prefixed with a `null` marker), the job repair
+  plan fingerprint (it must match the one computed in sqlapp-core), bare-hex
+  `sha256sum` manifests and hashes used only for names.
+- [x] The nine date-time Schema properties (`CreatedAt`, `LastAlteredAt`,
+  `LockedAt`, `ExpiredAt`, `ExecuteAt`, `LastExecuted`, `Starts`, `Ends`,
+  `PurgeStart`) are `LocalDateTime`; the `Date` overloads are removed. Readers
+  convert with `DateUtils.toLocalDateTime`, in the JVM default time zone.
+- [x] The uncompiled `module-info.java` files are deleted; every jar is an
+  automatic module named after its artifact (`sqlapp-core-db2` is
+  `dev.sqlapp.core.db2`) by the common build convention. Services are registered
+  only in `META-INF/services` (one stale `Virtica` name existed only in
+  `module-info.java`).
+- [x] The mutable `Interval` facade, its 14 subclasses, `LegacyIntervalSupport`
+  and the legacy interval converters are removed. Every `INTERVAL*` DataType uses
+  `IntervalValue`, now a `TemporalAmount`; interval columns read canonical text,
+  qualified SQL literals and the payload of a standard qualifier, and write
+  canonical text (`IntervalValueColumnTest`).
+- [x] The Schema model is no longer `Serializable` (`DbCommonObject`, the named
+  and schema object bases, differences, `DbInfo`, `TypeStructure`;
+  `SchemaModelSerializationTest`). `BinaryUtils.toObject`/`toBinary(Object)`,
+  `FileUtils.readObject`/`writeObject` and `CommonUtils.copy` are removed, and the
+  binary converter no longer Java-serializes unknown objects. The now unused
+  `serialVersionUID` fields of model classes remain to be deleted.
 
 Decided not to do (2026-12-24):
 
@@ -32,20 +61,9 @@ Formats and persisted data:
 - [ ] Do not read or write credentials in Schema XML by default: `User.password`
   (hashes from the MySQL, Oracle and PostgreSQL readers) and the plain-text
   password of H2 table links; also leave them out of `equals` and `toString`.
-- [ ] Remove `FingerprintBuilder.addLegacy`: it cannot tell `null` from `"null"`.
-  Move `MigrationPlanArtifact` and `MigrationExecutionReport` (sqlapp-command) to
-  the typed encoding. Consider using `FingerprintBuilder` for the other
-  hand-written SHA-256 fingerprints in sqlapp-command.
-- [ ] Replace `java.sql.Timestamp` in nine Schema properties (`CreatedAt`,
-  `LastAlteredAt`, `LockedAt`, `ExpiredAt`, `ExecuteAt`, `LastExecuted`,
-  `Starts`, `Ends`, `PurgeStart`) with java.time, and drop the `Date` overloads.
 
 Public API and module boundaries:
 
-- [ ] `module-info.java` is not compiled (jars use `Automatic-Module-Name`) and
-  has drifted: 13 packages used by other modules are not exported, `uses` is
-  missing for several services, and dialect jars have no module name. Either
-  adopt JPMS with tests or delete the files and name every jar.
 - [ ] Split `dev.sqlapp.jdbc.bulk` (139 classes): keep bulk insert and upsert,
   move bulk migration jobs and Transform execution to their own packages. Class
   names stay as decided for sqlapp Transform.
@@ -57,11 +75,6 @@ Public API and module boundaries:
   SQL keeps MVEL as its expression language.
 - [ ] Make `Converters.getDefault()` (175 callers) immutable and pass custom
   instances explicitly; replace the static `DefaultSqlExecutor.setInstance`.
-- [ ] Retire the mutable `Interval` facade, its 15 subclasses and
-  `LegacyIntervalSupport` in favour of `IntervalValue` (about 55 main files).
-- [ ] Decide whether the Schema model keeps `Serializable`, and remove the public
-  helpers that deserialize without a filter (`BinaryUtils.toObject`,
-  `FileUtils.readObject`, `CommonUtils.copy`; no main callers).
 
 Cleanup and investigation:
 

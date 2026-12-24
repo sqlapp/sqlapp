@@ -34,6 +34,7 @@ import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.DoubleKeyMap;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * OracleのTYPE BODY作成クラス
@@ -78,8 +79,8 @@ public class OracleTypeBodyReader extends TypeBodyReader {
 	protected TypeBody createTypeBody(ExResultSet rs) throws SQLException {
 		TypeBody obj = new TypeBody(getString(rs, "TYPE_NAME"));
 		obj.setSchemaName(getString(rs, "OWNER"));
-		obj.setCreatedAt(rs.getTimestamp("CREATED"));
-		obj.setLastAlteredAt(rs.getTimestamp("LAST_DDL_TIME"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATED")));
+		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("LAST_DDL_TIME")));
 		if (!"VALID".equalsIgnoreCase(getString(rs, "STATUS"))) {
 			obj.setValid(false);
 		}

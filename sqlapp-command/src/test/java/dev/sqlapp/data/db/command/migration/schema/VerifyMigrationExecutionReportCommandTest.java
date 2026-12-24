@@ -15,11 +15,20 @@ class VerifyMigrationExecutionReportCommandTest {
 	Path directory;
 
 	@Test
-	void readsPreviousFormatWithoutRepeatableFields() {
+	void rejectsEarlierFormatVersions() {
 		final long now = System.currentTimeMillis();
-		final var report = new MigrationExecutionReport(2, now, now, true, true, null, null, List.of(1L), List.of(1L),
-				null);
-		final Path file = directory.resolve("version-2.json");
+		final var exception = assertThrows(IllegalArgumentException.class,
+				() -> new MigrationExecutionReport(3, now, now, true, true, null, null, List.of(1L), List.of(1L),
+						null));
+		org.junit.jupiter.api.Assertions.assertTrue(exception.getMessage().contains("formatVersion: 3"));
+	}
+
+	@Test
+	void roundTripsCurrentFormatWithoutRepeatableFields() {
+		final long now = System.currentTimeMillis();
+		final var report = new MigrationExecutionReport(MigrationExecutionReport.CURRENT_FORMAT_VERSION, now, now,
+				true, true, null, null, List.of(1L), List.of(1L), null);
+		final Path file = directory.resolve("current.json");
 		new MigrationExecutionReportIO().write(file, report);
 		assertEquals(report, new MigrationExecutionReportIO().read(file));
 	}

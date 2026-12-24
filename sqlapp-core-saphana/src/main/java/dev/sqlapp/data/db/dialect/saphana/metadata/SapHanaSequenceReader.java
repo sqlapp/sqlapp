@@ -33,6 +33,7 @@ import dev.sqlapp.data.schemas.Sequence;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * SAP HANA Sequence Reader
@@ -74,7 +75,7 @@ public class SapHanaSequenceReader extends SequenceReader {
 		sequence.setStartValue(rs.getBigDecimal("START_NUMBER"));
 		sequence.setCacheSize(rs.getInt("CACHE_SIZE"));
 		sequence.setCache(sequence.getCacheSize() > 1);
-		sequence.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
+		sequence.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 		sequence.setIncrementBy(rs.getBigDecimal("INCREMENT_BY"));
 		sequence.setCycle("TRUE".equalsIgnoreCase(rs.getString("IS_CYCLED")));
 		setSpecifics(rs, "RESET_BY_QUERY", sequence);

@@ -33,7 +33,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.Reader;
 import java.io.Writer;
-import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -96,9 +96,9 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 	protected static final String SQL_OPTION = "<SQL>";
 	protected static final String NULL_OPTION = "<NULL>";
 	/** 作成日時 */
-	private Timestamp createdAt = null;
+	private LocalDateTime createdAt = null;
 	/** 最終更新日時 */
-	private Timestamp lastAlteredAt = null;
+	private LocalDateTime lastAlteredAt = null;
 	/** Row Operation */
 	private RowOperation rowOperation = RowOperation.DEFAULT;
 	/**
@@ -1384,7 +1384,7 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 	 * @see dev.sqlapp.data.schemas.TimestampProperties#getCreated()
 	 */
 	@Override
-	public Timestamp getCreatedAt() {
+	public LocalDateTime getCreatedAt() {
 		return createdAt;
 	}
 
@@ -1392,10 +1392,10 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.TimestampProperties#setCreated(java.sql.Timestamp )
+	 * dev.sqlapp.data.schemas.TimestampProperties#setCreated(java.sql.LocalDateTime )
 	 */
 	@Override
-	public Row setCreatedAt(final Timestamp created) {
+	public Row setCreatedAt(final LocalDateTime created) {
 		this.createdAt = created;
 		return instance();
 	}
@@ -1406,7 +1406,7 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 	 * @see dev.sqlapp.data.schemas.TimestampProperties#getLastAltered()
 	 */
 	@Override
-	public Timestamp getLastAlteredAt() {
+	public LocalDateTime getLastAlteredAt() {
 		return lastAlteredAt;
 	}
 
@@ -1414,11 +1414,11 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.TimestampProperties#setLastAltered(java.sql.Timestamp
+	 * dev.sqlapp.data.schemas.TimestampProperties#setLastAltered(java.sql.LocalDateTime
 	 * )
 	 */
 	@Override
-	public Row setLastAlteredAt(final Timestamp lastAltered) {
+	public Row setLastAlteredAt(final LocalDateTime lastAltered) {
 		this.lastAlteredAt = lastAltered;
 		return instance();
 	}

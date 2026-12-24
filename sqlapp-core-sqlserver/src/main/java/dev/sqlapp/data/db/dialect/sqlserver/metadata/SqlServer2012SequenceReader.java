@@ -33,6 +33,7 @@ import dev.sqlapp.data.schemas.Sequence;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * SqlServer2012のシーケンス読み込み
@@ -90,8 +91,8 @@ public class SqlServer2012SequenceReader extends SequenceReader {
 		obj.setPrecision(getInteger(rs, "precision"));
 		obj.setScale(getInteger(rs, "scale"));
 		obj.setCacheSize(rs.getBigDecimal("cache_size"));
-		obj.setCreatedAt(rs.getTimestamp("create_date"));
-		obj.setLastAlteredAt(rs.getTimestamp("modify_date"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("create_date")));
+		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("modify_date")));
 		return obj;
 	}
 

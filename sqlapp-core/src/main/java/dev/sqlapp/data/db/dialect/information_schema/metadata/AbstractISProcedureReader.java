@@ -27,14 +27,15 @@ import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 
 import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.util.List;
+import java.time.LocalDateTime;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.ProcedureReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.Procedure;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * INFORMATION_SCHEMAのプロシージャ読み込みクラス
@@ -69,8 +70,8 @@ public abstract class AbstractISProcedureReader extends ProcedureReader {
 	}
 
 	protected Procedure createProcedure(ExResultSet rs) throws SQLException {
-		Timestamp created = rs.getTimestamp("CREATED");
-		Timestamp lastAltered = rs.getTimestamp("LAST_ALTERED");
+		LocalDateTime created = DateUtils.toLocalDateTime(rs.getTimestamp("CREATED"));
+		LocalDateTime lastAltered = DateUtils.toLocalDateTime(rs.getTimestamp("LAST_ALTERED"));
 		Procedure routine = new Procedure(getString(rs, "ROUTINE_NAME"));
 		routine.setSpecificName(getString(rs, "SPECIFIC_NAME"));
 		routine.setCatalogName(getString(rs, "ROUTINE_CATALOG"));

@@ -23,7 +23,7 @@ import java.time.temporal.ChronoField;
 import java.util.UUID;
 
 import dev.sqlapp.data.db.datatype.JdbcTypeHandler;
-import dev.sqlapp.data.interval.Interval;
+import dev.sqlapp.data.interval.IntervalValue;
 
 /**
  * JDBC bindings for DuckDB types whose generic handling loses data or is
@@ -371,7 +371,7 @@ public final class DuckDbJdbcTypeHandlers {
 		}
 	}
 
-	/** Exact interval adapter; legacy static helpers delegate to the same codec. */
+	/** Exact interval adapter; the static helpers delegate to the same codec. */
 	public static class IntervalHandler extends dev.sqlapp.data.db.dialect.duckdb.DuckDbIntervalJdbcTypeHandler {
 		private static final long serialVersionUID = 1L;
 
@@ -379,7 +379,7 @@ public final class DuckDbJdbcTypeHandlers {
 			return dev.sqlapp.data.db.dialect.duckdb.DuckDbIntervalCodec.decode(text);
 		}
 
-		public static String format(Interval value) {
+		public static String format(IntervalValue value) {
 			return dev.sqlapp.data.db.dialect.duckdb.DuckDbIntervalCodec.encode(value);
 		}
 	}

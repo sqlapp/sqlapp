@@ -5,16 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.List;
-
 import org.junit.jupiter.api.Test;
 
 class FingerprintBuilderTest {
 	@Test
-	void legacyEncodingMatchesTheShippedFormat() {
-		final FingerprintBuilder builder = new FingerprintBuilder().addLegacy(12L).addLegacy(null).addLegacy("ü")
-				.addLegacy(List.of(1L, 2L)).addLegacy(true);
-		assertEquals("2:12;4:null;1:ü;6:[1, 2];4:true;", builder.toString());
+	void typedEncodingCountsUtf16Units() {
+		assertEquals("S1:ü;S2:\uD83D\uDE00;I2:-1;B0;", new FingerprintBuilder().add("ü").add("\uD83D\uDE00")
+				.add(-1L).add(false).toString());
+		assertEquals("N;N;N;", new FingerprintBuilder().add((String) null).add((Long) null).add((Boolean) null)
+				.toString());
 	}
 
 	@Test

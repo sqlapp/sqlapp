@@ -7,11 +7,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HexFormat;
 import java.util.List;
 
 import dev.sqlapp.data.schemas.Row;
@@ -21,6 +18,7 @@ import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 import lombok.Getter;
 import lombok.Setter;
+import dev.sqlapp.data.diagnostics.FingerprintBuilder;
 
 /**
  * Builds a migration plan without creating/upgrading history or executing SQL.
@@ -209,16 +207,10 @@ public class MigrationPlanCommand extends MigrationCommand {
 	public static MigrationPlan.DatabaseIdentity databaseIdentity(final java.sql.Connection connection)
 			throws java.sql.SQLException {
 		final var metadata = connection.getMetaData();
-		final String location = String.valueOf(metadata.getURL()) + "\n" + String.valueOf(connection.getCatalog())
-				+ "\n" + String.valueOf(connection.getSchema());
-		try {
-			final String fingerprint = "sha256:" + HexFormat.of()
-					.formatHex(MessageDigest.getInstance("SHA-256").digest(location.getBytes(StandardCharsets.UTF_8)));
-			return new MigrationPlan.DatabaseIdentity(metadata.getDatabaseProductName(),
-					metadata.getDatabaseProductVersion(), fingerprint);
-		} catch (final NoSuchAlgorithmException e) {
-			throw new IllegalStateException(e);
-		}
+		final String fingerprint = new FingerprintBuilder().add(metadata.getURL()).add(connection.getCatalog())
+				.add(connection.getSchema()).sha256();
+		return new MigrationPlan.DatabaseIdentity(metadata.getDatabaseProductName(),
+				metadata.getDatabaseProductVersion(), fingerprint);
 	}
 
 	private static String blockerSummary(final MigrationPlan plan) {

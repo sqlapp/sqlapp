@@ -21,7 +21,7 @@ package dev.sqlapp.util.iterator;
 
 import java.time.Instant;
 
-import dev.sqlapp.data.interval.Interval;
+import dev.sqlapp.data.interval.IntervalValue;
 
 /**
  * For文の代わりに使用する<code>java.time.Instant</code>のIterator
@@ -29,7 +29,7 @@ import dev.sqlapp.data.interval.Interval;
  * @author satoh
  *
  */
-final class InstantIntervalIterator extends AbstractObjectIterator<Instant, Interval> {
+final class InstantIntervalIterator extends AbstractObjectIterator<Instant, IntervalValue> {
 
 	/**
 	 * serialVersionUID
@@ -43,7 +43,7 @@ final class InstantIntervalIterator extends AbstractObjectIterator<Instant, Inte
 	 * @param end   終了
 	 * @param step  ステップ
 	 */
-	public InstantIntervalIterator(final Instant start, final Instant end, final Interval step) {
+	public InstantIntervalIterator(final Instant start, final Instant end, final IntervalValue step) {
 		super(start, end, step);
 	}
 
@@ -54,12 +54,12 @@ final class InstantIntervalIterator extends AbstractObjectIterator<Instant, Inte
 	 */
 	@Override
 	public boolean hasNext() {
-		return hasNextInDirection(step.isPositive());
+		return hasNextInDirection(IntervalSteps.isPositive(step));
 	}
 
 	@Override
 	protected Instant getNext() {
-		return step.add(start, (int) this.count);
+		return IntervalSteps.add(start, step, this.count);
 	}
 
 	/*

@@ -21,7 +21,7 @@ package dev.sqlapp.util.iterator;
 
 import java.time.ZonedDateTime;
 
-import dev.sqlapp.data.interval.Interval;
+import dev.sqlapp.data.interval.IntervalValue;
 
 /**
  * For文の代わりに使用する<code>java.time.ZonedDateTime</code>のIterator
@@ -29,7 +29,7 @@ import dev.sqlapp.data.interval.Interval;
  * @author satoh
  *
  */
-final class ZonedDateTimeIntervalIterator extends AbstractObjectIterator<ZonedDateTime, Interval> {
+final class ZonedDateTimeIntervalIterator extends AbstractObjectIterator<ZonedDateTime, IntervalValue> {
 
 	/**
 	 * serialVersionUID
@@ -43,7 +43,7 @@ final class ZonedDateTimeIntervalIterator extends AbstractObjectIterator<ZonedDa
 	 * @param end   終了
 	 * @param step  ステップ
 	 */
-	public ZonedDateTimeIntervalIterator(final ZonedDateTime start, final ZonedDateTime end, final Interval step) {
+	public ZonedDateTimeIntervalIterator(final ZonedDateTime start, final ZonedDateTime end, final IntervalValue step) {
 		super(start, end, step);
 	}
 
@@ -54,12 +54,12 @@ final class ZonedDateTimeIntervalIterator extends AbstractObjectIterator<ZonedDa
 	 */
 	@Override
 	public boolean hasNext() {
-		return hasNextInDirection(step.isPositive());
+		return hasNextInDirection(IntervalSteps.isPositive(step));
 	}
 
 	@Override
 	protected ZonedDateTime getNext() {
-		return step.add(start, (int) this.count);
+		return IntervalSteps.add(start, step, this.count);
 	}
 
 	/*

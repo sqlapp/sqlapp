@@ -36,7 +36,8 @@ import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
  * Reads Dr.Sum single-column UNIQUE constraints from
  * {@code __all_tables__.column_unique}. Dr.Sum column constraints are unnamed,
  * so the constraint is named {@code 
- * <table>
+ * 
+<table>
  * _<column>_UK}. COMPOUND KEY definitions are not exposed by the documented
  * system tables and are not read.
  */

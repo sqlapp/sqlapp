@@ -34,6 +34,7 @@ import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * SqlServer2005のプロシージャ読み込みクラス
@@ -71,8 +72,8 @@ public class SqlServer2005ProcedureReader extends ProcedureReader {
 		obj.setDialect(getDialect());
 		obj.setCatalogName(getString(rs, CATALOG_NAME));
 		obj.setSchemaName(getString(rs, SCHEMA_NAME));
-		obj.setCreatedAt(rs.getTimestamp("create_date"));
-		obj.setLastAlteredAt(rs.getTimestamp("modify_date"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("create_date")));
+		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("modify_date")));
 		obj.setClassNamePrefix(getString(rs, "assembly_name"));
 		obj.setClassName(getString(rs, "assembly_class"));
 		obj.setMethodName(getString(rs, "assembly_method"));

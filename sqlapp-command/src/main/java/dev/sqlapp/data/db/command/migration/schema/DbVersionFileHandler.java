@@ -24,9 +24,6 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -44,6 +41,7 @@ import dev.sqlapp.util.ToStringBuilder;
 
 import lombok.Getter;
 import lombok.Setter;
+import dev.sqlapp.data.diagnostics.FingerprintBuilder;
 
 @Getter
 @Setter
@@ -321,12 +319,7 @@ public class DbVersionFileHandler implements EncodingProperty {
 			if (upSqlText == null) {
 				throw new IllegalStateException("SQL source unavailable for checksum: " + versionNumber);
 			}
-			try {
-				return "sha256:" + HexFormat.of().formatHex(
-						MessageDigest.getInstance("SHA-256").digest(upSqlText.getBytes(StandardCharsets.UTF_8)));
-			} catch (final NoSuchAlgorithmException e) {
-				throw new IllegalStateException(e);
-			}
+			return FingerprintBuilder.sha256(upSqlText.getBytes(StandardCharsets.UTF_8));
 		}
 
 		private List<SplitResult> downSqls = null;

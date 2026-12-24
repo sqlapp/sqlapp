@@ -35,6 +35,7 @@ import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * MySqlのProcedure作成クラス
@@ -74,8 +75,8 @@ public class MySqlProcedureReader extends ProcedureReader {
 		obj.setSchemaName(getString(rs, SCHEMA_NAME));
 		obj.setSqlDataAccess(getString(rs, SQL_DATA_ACCESS));
 		obj.setSqlSecurity(getString(rs, SECURITY_TYPE));
-		obj.setCreatedAt(rs.getTimestamp("created"));
-		obj.setLastAlteredAt(rs.getTimestamp("modified"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("created")));
+		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("modified")));
 		try {
 			obj.setStatement(MySqlUtils.readBlobAsString(rs, "body_utf8"));
 		} catch (SQLException e) {

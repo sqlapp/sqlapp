@@ -34,6 +34,7 @@ import dev.sqlapp.data.db.metadata.RoleReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.Role;
+import dev.sqlapp.util.DateUtils;
 
 public class Db2RoleReader extends RoleReader {
 
@@ -63,7 +64,7 @@ public class Db2RoleReader extends RoleReader {
 	protected Role createRole(ExResultSet rs) throws SQLException {
 		String name = getString(rs, "ROLENAME");
 		Role obj = new Role(name);
-		obj.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 		obj.setRemarks(getString(rs, REMARKS));
 		obj.setId(getString(rs, "ROLEID"));
 		return obj;

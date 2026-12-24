@@ -33,6 +33,7 @@ import dev.sqlapp.data.schemas.Synonym;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 public class SqlServer2005SynonymReader extends SynonymReader {
 
@@ -71,8 +72,8 @@ public class SqlServer2005SynonymReader extends SynonymReader {
 		obj.setCatalogName(getString(rs, CATALOG_NAME));
 		obj.setSchemaName(getString(rs, SCHEMA_NAME));
 		obj.setObjectName(getString(rs, "base_object_name"));
-		obj.setCreatedAt(rs.getTimestamp("create_date"));
-		obj.setLastAlteredAt(rs.getTimestamp("modify_date"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("create_date")));
+		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("modify_date")));
 		return obj;
 	}
 }

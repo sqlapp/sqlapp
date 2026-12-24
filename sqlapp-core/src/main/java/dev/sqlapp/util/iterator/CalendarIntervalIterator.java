@@ -21,7 +21,7 @@ package dev.sqlapp.util.iterator;
 
 import java.util.Calendar;
 
-import dev.sqlapp.data.interval.Interval;
+import dev.sqlapp.data.interval.IntervalValue;
 
 /**
  * For文の代わりに使用する<code>org.joda.util.Calendar</code>のIterator
@@ -29,7 +29,7 @@ import dev.sqlapp.data.interval.Interval;
  * @author satoh
  *
  */
-final class CalendarIntervalIterator extends AbstractObjectIterator<Calendar, Interval> {
+final class CalendarIntervalIterator extends AbstractObjectIterator<Calendar, IntervalValue> {
 
 	/**
 	 * serialVersionUID
@@ -43,7 +43,7 @@ final class CalendarIntervalIterator extends AbstractObjectIterator<Calendar, In
 	 * @param end   終了
 	 * @param step  ステップ
 	 */
-	public CalendarIntervalIterator(final Calendar start, final Calendar end, final Interval step) {
+	public CalendarIntervalIterator(final Calendar start, final Calendar end, final IntervalValue step) {
 		super(start, end, step);
 	}
 
@@ -54,12 +54,12 @@ final class CalendarIntervalIterator extends AbstractObjectIterator<Calendar, In
 	 */
 	@Override
 	public boolean hasNext() {
-		return hasNextInDirection(step.isPositive());
+		return hasNextInDirection(IntervalSteps.isPositive(step));
 	}
 
 	@Override
 	protected Calendar getNext() {
-		return step.add(start, (int) this.count);
+		return IntervalSteps.add(start, step, this.count);
 	}
 
 	/*

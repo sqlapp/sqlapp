@@ -3,7 +3,6 @@ plugins {
 }
 
 
-apply from: rootProject.file('gradle/interval-test-tasks.gradle')
 
 dependencies {
 	implementation(platform("tools.jackson:jackson-bom:3.3.1"))
@@ -108,7 +107,6 @@ dependencies {
 
 jar {
 	manifest {
-		attributes "Automatic-Module-Name": "dev.sqlapp.core"
 		attributes "Bundle-ManifestVersion": "1"
 		attributes "Bundle-Name": project.name
 		attributes "Bundle-SymbolicName": project.group + "." + project.name

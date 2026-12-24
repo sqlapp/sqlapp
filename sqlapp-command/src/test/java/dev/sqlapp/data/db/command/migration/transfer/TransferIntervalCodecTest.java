@@ -12,7 +12,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.datatype.MetaType;
-import dev.sqlapp.data.interval.IntervalDayToSecond;
 import dev.sqlapp.data.interval.IntervalValue;
 import dev.sqlapp.data.schemas.Column;
 
@@ -39,11 +38,8 @@ class TransferIntervalCodecTest {
 	}
 
 	@Test
-	void legacyValuesBridgeExplicitlyAndAllCanonicalBoundsRoundTrip() {
+	void allCanonicalBoundsRoundTrip() {
 		var column = new Column("C").setDataType(DataType.INTERVAL);
-		var old = new IntervalDayToSecond(1, 2, 3, 4, 5);
-		assertEquals(old.toIntervalValue(),
-				TransferIntervalCodec.decode(column, TransferIntervalCodec.encode(column, old)));
 		for (var value : new IntervalValue[] {
 				new IntervalValue(Long.MIN_VALUE, Long.MAX_VALUE, Duration.ofSeconds(Long.MIN_VALUE)),
 				new IntervalValue(Long.MAX_VALUE, Long.MIN_VALUE, Duration.ofSeconds(Long.MAX_VALUE, 999999999)) }) {

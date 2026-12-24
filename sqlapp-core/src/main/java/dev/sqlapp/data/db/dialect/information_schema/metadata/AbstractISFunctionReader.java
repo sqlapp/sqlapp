@@ -34,6 +34,7 @@ import dev.sqlapp.data.db.metadata.FunctionReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.Function;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * INFORMATION_SCHEMAの関数読み込みクラス
@@ -71,8 +72,8 @@ public abstract class AbstractISFunctionReader extends FunctionReader {
 		Function routine = new Function(getString(rs, "ROUTINE_NAME"));
 		routine.setCatalogName(getString(rs, "ROUTINE_CATALOG"));
 		routine.setSchemaName(getString(rs, "ROUTINE_SCHEMA"));
-		routine.setCreatedAt(rs.getTimestamp("CREATED"));
-		routine.setLastAlteredAt(rs.getTimestamp("LAST_ALTERED"));
+		routine.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATED")));
+		routine.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("LAST_ALTERED")));
 		routine.setDefinition(getString(rs, "ROUTINE_DEFINITION"));
 		return routine;
 	}

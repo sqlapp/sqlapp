@@ -15,6 +15,7 @@ import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.Synonym;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * One catalog query retains direct alias targets without resolving alias
@@ -55,8 +56,8 @@ final class Db2HostSynonymReader extends SynonymReader {
 					if (value != null)
 						synonym.getSpecifics().put("DB2_HOST_" + field, value);
 				}
-				synonym.setCreatedAt(rs.getTimestamp("CREATED_AT"));
-				synonym.setLastAlteredAt(rs.getTimestamp("ALTERED_AT"));
+				synonym.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATED_AT")));
+				synonym.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("ALTERED_AT")));
 				synonym.setRemarks(rs.getString("REMARKS"));
 				result.add(synonym);
 			}

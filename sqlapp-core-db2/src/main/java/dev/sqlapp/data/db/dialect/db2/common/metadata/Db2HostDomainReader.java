@@ -15,6 +15,7 @@ import dev.sqlapp.data.schemas.Domain;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
+import dev.sqlapp.util.DateUtils;
 
 /** DISTINCT and array types use the same Domain representation as Db2 LUW. */
 final class Db2HostDomainReader extends DomainReader {
@@ -98,7 +99,7 @@ final class Db2HostDomainReader extends DomainReader {
 					if ("A".equals(kind) && cardinality != null && cardinality > 0 && cardinality <= Integer.MAX_VALUE)
 						type.setArrayDimensionUpperBound(cardinality.intValue());
 				}
-				type.setCreatedAt(rs.getTimestamp("CREATED_AT"));
+				type.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATED_AT")));
 				type.setRemarks(rs.getString("REMARKS"));
 				result.add(type);
 			}

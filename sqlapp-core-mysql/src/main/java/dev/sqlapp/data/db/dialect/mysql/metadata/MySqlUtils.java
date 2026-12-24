@@ -39,6 +39,7 @@ import dev.sqlapp.data.schemas.NamedArgument;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.jdbc.sql.ParameterDirection;
 import dev.sqlapp.util.FileUtils;
+import dev.sqlapp.util.DateUtils;
 
 public class MySqlUtils extends ReaderUtils {
 
@@ -75,8 +76,8 @@ public class MySqlUtils extends ReaderUtils {
 		routine.setCatalogName(rs.getString("ROUTINE_CATALOG"));
 		routine.setSchemaName(rs.getString("ROUTINE_SCHEMA"));
 		routine.setRemarks(rs.getString("ROUTINE_COMMENT"));
-		routine.setCreatedAt(rs.getTimestamp("CREATED"));
-		routine.setLastAlteredAt(rs.getTimestamp("LAST_ALTERED"));
+		routine.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATED")));
+		routine.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("LAST_ALTERED")));
 		routine.setDeterministic(
 				Converters.getDefault().convertObject(rs.getString("IS_DETERMINISTIC"), Boolean.class));
 		routine.setStatement(rs.getString("ROUTINE_DEFINITION"));

@@ -33,6 +33,7 @@ import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 public class Db2_1010MaskReader extends MaskReader {
 
@@ -65,8 +66,8 @@ public class Db2_1010MaskReader extends MaskReader {
 		obj.setTableSchemaName(rs.getString("TABSCHEMA"));
 		obj.setTableName(rs.getString("TABNAME"));
 		obj.setColumnName(rs.getString("COLNAME"));
-		obj.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
-		obj.setLastAlteredAt(rs.getTimestamp("ALTER_TIME"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
+		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("ALTER_TIME")));
 		obj.setEnable("Y".equalsIgnoreCase(getString(rs, "ENABLE")));
 		obj.setValid("Y".equalsIgnoreCase(getString(rs, "VALID")));
 		obj.setStatement(rs.getString("RULETEXT"));

@@ -34,6 +34,7 @@ import dev.sqlapp.data.db.metadata.DomainReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.Domain;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * DB2のドメイン読み込みクラス
@@ -71,8 +72,8 @@ public class Db2DomainReader extends DomainReader {
 		Domain obj = new Domain(getString(rs, DOMAIN_NAME));
 		obj.setDialect(getDialect());
 		obj.setSchemaName(getString(rs, SCHEMA_NAME));
-		obj.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
-		obj.setLastAlteredAt(rs.getTimestamp("ALTER_TIME"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
+		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("ALTER_TIME")));
 		obj.setValid("Y".equalsIgnoreCase(getString(rs, "VALID")));
 		String productDataType = getString(rs, "sourcename");
 		Long length = rs.getLongValue("LENGTH");

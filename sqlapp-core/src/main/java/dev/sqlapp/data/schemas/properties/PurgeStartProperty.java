@@ -19,10 +19,7 @@
 
 package dev.sqlapp.data.schemas.properties;
 
-import java.sql.Timestamp;
-import java.util.Date;
-
-import dev.sqlapp.data.converter.Converters;
+import java.time.LocalDateTime;
 
 public interface PurgeStartProperty<T> {
 	/**
@@ -30,16 +27,12 @@ public interface PurgeStartProperty<T> {
 	 * 
 	 * @return the PurgeStart
 	 */
-	Timestamp getPurgeStart();
+	LocalDateTime getPurgeStart();
 
 	/**
 	 * set PurgeStart
 	 * 
 	 * @param value the PurgeStart to set
 	 */
-	T setPurgeStart(Timestamp value);
-
-	default T setPurgeStart(Date value) {
-		return setPurgeStart(Converters.getDefault().convertObject(value, Timestamp.class));
-	}
+	T setPurgeStart(LocalDateTime value);
 }

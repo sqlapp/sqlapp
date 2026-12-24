@@ -29,6 +29,19 @@ processResources {
 	filteringCharset = defaultEncoding
 }
 
+// sqlapp jars are automatic modules; module-info.java is not used. Every jar gets
+// a stable module name derived from its project name (sqlapp-core-db2 ->
+// dev.sqlapp.core.db2). A project may override it with its own jar manifest.
+def automaticModuleName = 'dev.' + project.name.replace('-', '.')
+if (!javax.lang.model.SourceVersion.isName(automaticModuleName)) {
+	throw new GradleException("Project name ${project.name} does not map to a valid module name: ${automaticModuleName}")
+}
+tasks.named('jar', Jar) {
+	manifest {
+		attributes 'Automatic-Module-Name': automaticModuleName
+	}
+}
+
 tasks.named('eclipseJdt') {
 	doLast {
 		File f = file('.settings/org.eclipse.core.resources.prefs')

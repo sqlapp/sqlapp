@@ -38,6 +38,7 @@ import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.FlexList;
 import dev.sqlapp.util.TripleKeyMap;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * SqlServer2005の外部キー制約作成クラス
@@ -100,8 +101,8 @@ public class SqlServer2005ForeignKeyConstraintReader extends ForeignKeyConstrain
 		c.setEnable(rs.getInt("is_disabled") != 1);
 		setSpecifics(rs, "is_not_trusted", c);
 		setSpecifics(rs, "is_not_for_replication", c);
-		c.setCreatedAt(rs.getTimestamp("create_date"));
-		c.setLastAlteredAt(rs.getTimestamp("modify_date"));
+		c.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("create_date")));
+		c.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("modify_date")));
 		return c;
 	}
 

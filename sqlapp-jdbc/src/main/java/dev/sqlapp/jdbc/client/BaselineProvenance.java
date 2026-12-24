@@ -27,8 +27,8 @@ package dev.sqlapp.jdbc.client;
 public enum BaselineProvenance {
 	/**
 	 * Exported from a database, or of unknown origin. The database may have
-	 * rewritten an expression, so a text difference that remains after the
-	 * trivial normalization fails instead of generating change SQL.
+	 * rewritten an expression, so a text difference that remains after the trivial
+	 * normalization fails instead of generating change SQL.
 	 */
 	EXPORTED_OR_UNKNOWN,
 	/**

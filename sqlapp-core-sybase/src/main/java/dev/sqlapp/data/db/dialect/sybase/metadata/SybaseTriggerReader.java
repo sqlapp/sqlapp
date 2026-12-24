@@ -24,6 +24,7 @@ import dev.sqlapp.data.schemas.Trigger;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 /** Reads ASE triggers from sysobjects and their source from syscomments. */
 public class SybaseTriggerReader extends TriggerReader {
@@ -52,7 +53,7 @@ public class SybaseTriggerReader extends TriggerReader {
 					trigger.setTableSchemaName(getString(rs, "table_schema_name"));
 					trigger.setTableName(getString(rs, TABLE_NAME));
 					trigger.setActionOrientation("STATEMENT");
-					trigger.setCreatedAt(rs.getTimestamp("created"));
+					trigger.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("created")));
 					source = new TriggerSource(trigger);
 					sources.put(id, source);
 				}

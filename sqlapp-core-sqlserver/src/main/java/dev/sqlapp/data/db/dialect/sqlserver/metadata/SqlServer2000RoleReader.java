@@ -33,6 +33,7 @@ import dev.sqlapp.data.schemas.Role;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 public class SqlServer2000RoleReader extends RoleReader {
 
@@ -64,8 +65,8 @@ public class SqlServer2000RoleReader extends RoleReader {
 		String name = getString(rs, ROLE_NAME);
 		Role obj = new Role(name);
 		obj.setCatalogName(catalog_name);
-		obj.setCreatedAt(rs.getTimestamp("create_date"));
-		obj.setLastAlteredAt(rs.getTimestamp("modify_date"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("create_date")));
+		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("modify_date")));
 		obj.setId("" + rs.getInt("principal_id"));
 		return obj;
 	}

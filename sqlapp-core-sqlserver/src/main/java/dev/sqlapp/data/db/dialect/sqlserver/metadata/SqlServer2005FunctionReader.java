@@ -38,6 +38,7 @@ import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * SqlServer2005の関数読み込みクラス
@@ -96,8 +97,8 @@ public class SqlServer2005FunctionReader extends FunctionReader {
 		} else if (this.getReaderOptions().isReadStatement()) {
 			obj.setStatement(SqlServerUtils.getFunctionStatement(definition, type));
 		}
-		obj.setCreatedAt(rs.getTimestamp("create_date"));
-		obj.setLastAlteredAt(rs.getTimestamp("modify_date"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("create_date")));
+		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("modify_date")));
 		obj.setSqlSecurity(getString(rs, "sql_security"));
 		obj.setExecuteAs(getString(rs, "execute_as"));
 		Boolean nullOnNullInput = this.getBoolean(rs, "null_on_null_input");

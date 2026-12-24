@@ -18,6 +18,7 @@ import dev.sqlapp.data.schemas.Constant;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * Global variables from SYSIBM.SYSVARIABLES (z/OS) or QSYS2.SYSVARIABLES (IBM
@@ -100,7 +101,7 @@ final class Db2HostVariableReader extends ConstantReader {
 			variable.getStatement().add(defaultSql.strip());
 		variable.setRemarks(rs.getString("REMARKS"));
 		if (Db2HostSupplementalReaders.has(rs, "CREATED_AT"))
-			variable.setCreatedAt(rs.getTimestamp("CREATED_AT"));
+			variable.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATED_AT")));
 		return variable;
 	}
 

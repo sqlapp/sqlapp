@@ -21,7 +21,6 @@ package dev.sqlapp.data.schemas;
 
 import static dev.sqlapp.util.CommonUtils.cast;
 
-import java.io.Serializable;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
@@ -36,7 +35,7 @@ import dev.sqlapp.util.HashCodeBuilder;
  * @author satoh
  * 
  */
-public final class DbInfo implements Map<String, String>, Serializable, Cloneable {
+public final class DbInfo implements Map<String, String>, Cloneable {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1;
@@ -161,7 +160,7 @@ public final class DbInfo implements Map<String, String>, Serializable, Cloneabl
 		return builder.toString();
 	}
 
-	public static class DiffValue implements Serializable, Cloneable {
+	public static class DiffValue implements Cloneable {
 		/**
 		 * serialVersionUID
 		 */

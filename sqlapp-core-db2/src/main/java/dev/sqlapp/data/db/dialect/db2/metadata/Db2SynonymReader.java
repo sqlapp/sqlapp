@@ -34,6 +34,7 @@ import dev.sqlapp.data.db.metadata.SynonymReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.Synonym;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * DB2のシノニム読み込み
@@ -84,7 +85,7 @@ public class Db2SynonymReader extends SynonymReader {
 		obj.setObjectSchemaName(getString(rs, "base_schema"));
 		obj.setObjectName(getString(rs, "base_object"));
 		obj.getSpecifics().put("ALIAS_TYPE", getString(rs, "alias_type"));
-		obj.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 		obj.setRemarks(getString(rs, REMARKS));
 		return obj;
 	}

@@ -4,19 +4,17 @@ package dev.sqlapp.data.db.command.migration.environment;
 import dev.sqlapp.data.db.command.migration.schema.MigrationPlan;
 import dev.sqlapp.data.db.command.migration.schema.Status;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
+
+import dev.sqlapp.data.diagnostics.FingerprintBuilder;
 
 /** Tamper-evident migration state captured from one environment. */
 public record MigrationEnvironmentSnapshot(int formatVersion, String fingerprint, String environmentId,
 		long capturedAtEpochMillis, MigrationPlan.DatabaseIdentity databaseIdentity, List<VersionedEntry> versioned,
 		List<RepeatableEntry> repeatables) {
-	public static final int CURRENT_FORMAT_VERSION = 1;
+	public static final int CURRENT_FORMAT_VERSION = 2;
 
 	public MigrationEnvironmentSnapshot {
 		if (formatVersion != CURRENT_FORMAT_VERSION || environmentId == null || environmentId.isBlank()
@@ -55,13 +53,23 @@ public record MigrationEnvironmentSnapshot(int formatVersion, String fingerprint
 			final List<RepeatableEntry> repeatables) {
 		Objects.requireNonNull(versioned, "versioned");
 		Objects.requireNonNull(repeatables, "repeatables");
-		final String value = environmentId + "\n" + capturedAtEpochMillis + "\n" + databaseIdentity + "\n" + versioned
-				+ "\n" + repeatables;
-		try {
-			return "sha256:" + HexFormat.of()
-					.formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
-		} catch (final NoSuchAlgorithmException e) {
-			throw new IllegalStateException(e);
+		final FingerprintBuilder value = new FingerprintBuilder();
+		value.add(environmentId).add(capturedAtEpochMillis);
+		if (databaseIdentity == null) {
+			value.addNull();
+		} else {
+			value.startList(3).add(databaseIdentity.productName()).add(databaseIdentity.productVersion())
+					.add(databaseIdentity.connectionFingerprint());
 		}
+		value.startList(versioned.size());
+		for (final VersionedEntry entry : versioned) {
+			value.add(entry.version()).add(entry.status() == null ? null : entry.status().name())
+					.add(entry.checksum());
+		}
+		value.startList(repeatables.size());
+		for (final RepeatableEntry entry : repeatables) {
+			value.add(entry.name()).add(entry.checksum());
+		}
+		return value.sha256();
 	}
 }

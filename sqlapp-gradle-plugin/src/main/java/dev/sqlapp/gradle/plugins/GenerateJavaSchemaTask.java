@@ -68,8 +68,8 @@ public abstract class GenerateJavaSchemaTask extends AbstractTask<GenerateJavaSc
 	public abstract RegularFileProperty getBaselineFile();
 
 	/**
-	 * {@code java-schema-report.json} of the run whose candidate is the
-	 * baseline; verifies that the baseline is that reviewed candidate.
+	 * {@code java-schema-report.json} of the run whose candidate is the baseline;
+	 * verifies that the baseline is that reviewed candidate.
 	 */
 	@InputFile
 	@Optional

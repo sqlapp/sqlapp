@@ -35,6 +35,7 @@ import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Order;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.UniqueConstraint;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * DB2のユニーク制約読み込みクラス
@@ -78,7 +79,7 @@ public class Db2UniqueConstraintReader extends UniqueConstraintReader {
 					if (indexSchema != null)
 						index.getSpecifics().put("INDEX_SCHEMA", indexSchema);
 					index.setIndexType(Db2Utils.getIndexType(getString(rs, "INDEXTYPE")));
-					index.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
+					index.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 					index.setRemarks(getString(rs, REMARKS));
 					index.setCompression("Y".equalsIgnoreCase(getString(rs, "COMPRESSION")));
 					setSpecifics(rs, "MINPCTUSED", index);

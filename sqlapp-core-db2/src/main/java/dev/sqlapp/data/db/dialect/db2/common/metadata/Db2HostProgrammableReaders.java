@@ -16,6 +16,7 @@ import dev.sqlapp.data.schemas.properties.DataTypeLengthProperties;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ParameterDirection;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
+import dev.sqlapp.util.DateUtils;
 
 /** Set-based host routines, triggers and explicit table/column grants. */
 final class Db2HostProgrammableReaders {
@@ -207,7 +208,7 @@ final class Db2HostProgrammableReaders {
 							if (events != null && !events.isBlank())
 								trigger.setEventManipulation(events.split(","));
 							trigger.setEnable(flag(rs, "ENABLED_FLAG"));
-							trigger.setCreatedAt(rs.getTimestamp("CREATED_AT"));
+							trigger.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATED_AT")));
 							trigger.setRemarks(rs.getString("REMARKS"));
 							String text = rs.getString("TRIGGER_TEXT");
 							if ("D".equals(id(rs, "TEXT_KIND"))) {

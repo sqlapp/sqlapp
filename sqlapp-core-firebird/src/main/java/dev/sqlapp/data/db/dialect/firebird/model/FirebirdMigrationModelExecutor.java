@@ -154,8 +154,8 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 	public String identifier(String name) {
 		String bare = dialect.unquote(name);
 		if (major < 4 ? bare.getBytes(StandardCharsets.UTF_8).length > 31 : bare.codePointCount(0, bare.length()) > 63)
-			throw new IllegalArgumentException("Firebird model identifiers must fit "
-					+ (major < 4 ? "31 bytes" : "63 characters") + ": " + name);
+			throw new IllegalArgumentException(
+					"Firebird model identifiers must fit " + (major < 4 ? "31 bytes" : "63 characters") + ": " + name);
 		return super.identifier(name);
 	}
 
@@ -251,8 +251,9 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 							.distinct().map(p -> System.lineSeparator() + "  " + p).collect(Collectors.joining()));
 		}
 		if (state != null)
-			try (var statement = connection.createStatement(); var rows = statement.executeQuery("SELECT "
-					+ identifier(OWNER) + ", " + identifier(FINGERPRINT) + " FROM " + identifier(STATE))) {
+			try (var statement = connection.createStatement();
+					var rows = statement.executeQuery("SELECT " + identifier(OWNER) + ", " + identifier(FINGERPRINT)
+							+ " FROM " + identifier(STATE))) {
 				while (rows.next())
 					fingerprints.put(rows.getString(1), rows.getString(2));
 			}
@@ -263,8 +264,9 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 	private void readContext(Connection connection) throws SQLException {
 		var metadata = connection.getMetaData();
 		if (metadata.getDatabaseMajorVersion() < 3)
-			throw new IllegalArgumentException("sqlapp Transform on Firebird requires Firebird 3.0 or later; the server is "
-					+ metadata.getDatabaseProductVersion());
+			throw new IllegalArgumentException(
+					"sqlapp Transform on Firebird requires Firebird 3.0 or later; the server is "
+							+ metadata.getDatabaseProductVersion());
 		if (connection.isReadOnly())
 			throw new IllegalArgumentException("Firebird Transform requires a writable JDBC connection");
 		major = metadata.getDatabaseMajorVersion();
@@ -331,14 +333,16 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 		if (output == null)
 			return new IncrementalState(false, null);
 		Marker marker = Marker.parse(output.comment());
-		return new IncrementalState(true, marker == null || marker.owner() == null ? null : fingerprints.get(marker.owner()));
+		return new IncrementalState(true,
+				marker == null || marker.owner() == null ? null : fingerprints.get(marker.owner()));
 	}
 
 	@Override
 	public void materialize(Connection connection, MigrationModel model, String selectSql) throws SQLException {
 		Output output = require(connection, model);
 		if (model.isIncremental())
-			throw new IllegalArgumentException("Use materializeIncremental with lineage for Firebird incremental models");
+			throw new IllegalArgumentException(
+					"Use materializeIncremental with lineage for Firebird incremental models");
 		validatedModels.remove(model);
 		if (model.materialization() == MigrationModel.Materialization.VIEW)
 			buildView(connection, model, output, selectSql);
@@ -353,8 +357,7 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 		if (!model.isIncremental())
 			throw new IllegalArgumentException("Expected a Firebird incremental model");
 		if (fingerprint == null || !LINEAGE.matcher(fingerprint).matches())
-			throw new IllegalArgumentException(
-					"Firebird lineage must be 1 to 128 letters, digits, '_', '-' or ':'");
+			throw new IllegalArgumentException("Firebird lineage must be 1 to 128 letters, digits, '_', '-' or ':'");
 		if (incremental && !fingerprint.equals(incrementalState(connection, model).fingerprint()))
 			throw new IllegalArgumentException(
 					"Firebird incremental lineage is missing or changed; use fullRefresh: " + model.name());
@@ -387,7 +390,8 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 		}
 		statement(connection, (output == null ? "CREATE VIEW " : "CREATE OR ALTER VIEW ") + relation + " AS\n" + query);
 		if (output == null)
-			comment(connection, "VIEW", relation, new Marker(true, Marker.id(dialect.unquote(model.name())), null).text());
+			comment(connection, "VIEW", relation,
+					new Marker(true, Marker.id(dialect.unquote(model.name())), null).text());
 	}
 
 	private void buildTable(Connection connection, MigrationModel model, Output output, String selectSql,
@@ -418,7 +422,8 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 				stages.add(raw);
 				String columns = source.getColumns().stream().map(c -> identifier(c.getName()))
 						.collect(Collectors.joining(", "));
-				try (var statement = connection.prepareStatement("INSERT INTO " + raw + " (" + columns + ")\n" + query)) {
+				try (var statement = connection
+						.prepareStatement("INSERT INTO " + raw + " (" + columns + ")\n" + query)) {
 					prepareParameters(evaluated);
 					evaluated.setBind(statement);
 					statement.execute();
@@ -438,26 +443,26 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 			stages.add(typed);
 			String columns = desired.getColumns().stream().map(c -> identifier(c.getName()))
 					.collect(Collectors.joining(", "));
-			statement(connection, "INSERT INTO " + typed + " (" + columns + ") SELECT " + desired.getColumns().stream()
-					.map(c -> cast(c, identifier(MigrationModelStages.find(source, c.getName()).getName())))
-					.collect(Collectors.joining(", ")) + " FROM " + raw);
+			statement(connection, "INSERT INTO " + typed + " (" + columns + ") SELECT "
+					+ desired.getColumns().stream()
+							.map(c -> cast(c, identifier(MigrationModelStages.find(source, c.getName()).getName())))
+							.collect(Collectors.joining(", "))
+					+ " FROM " + raw);
 			String owner;
 			if (output == null) {
 				owner = UUID.randomUUID().toString();
 				if (fingerprint != null)
 					ensureStateTable(connection);
 				createTable(connection, desired);
-				comment(connection, "TABLE", target,
-						new Marker(false, Marker.id(desired.getName()), owner).text());
+				comment(connection, "TABLE", target, new Marker(false, Marker.id(desired.getName()), owner).text());
 			} else {
 				owner = Marker.parse(output.comment()).owner();
 				List<String> staged = FirebirdModelCatalog.shape(connection, "SELECT * FROM " + typed, true),
 						actual = FirebirdModelCatalog.shape(connection, "SELECT * FROM " + target, true);
 				if (!staged.equals(actual) || !Set.copyOf(keys).equals(Set.copyOf(output.primaryKey())))
-					throw new IllegalArgumentException(target + ": model " + model.name() + " returns columns "
-							+ staged + " with primary key " + keys + " but its table has " + actual
-							+ " with primary key " + output.primaryKey()
-							+ "; Firebird Transform does not rebuild structure yet");
+					throw new IllegalArgumentException(target + ": model " + model.name() + " returns columns " + staged
+							+ " with primary key " + keys + " but its table has " + actual + " with primary key "
+							+ output.primaryKey() + "; Firebird Transform does not rebuild structure yet");
 				if (fingerprint != null)
 					ensureStateTable(connection);
 			}
@@ -487,10 +492,8 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 							cleanupFailure = cleanup;
 					}
 			if (failure == null && cleanupFailure != null)
-				throw published
-						? new FirebirdModelPublicationException(
-								FirebirdModelPublicationException.Outcome.PUBLISHED_CLEANUP_FAILED, target,
-								cleanupFailure)
+				throw published ? new FirebirdModelPublicationException(
+						FirebirdModelPublicationException.Outcome.PUBLISHED_CLEANUP_FAILED, target, cleanupFailure)
 						: cleanupFailure;
 		}
 	}
@@ -505,7 +508,8 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 				statement(connection, merge(target, typed, desired, keys));
 			else {
 				statement(connection, "DELETE FROM " + target);
-				statement(connection, "INSERT INTO " + target + " (" + columns + ") SELECT " + columns + " FROM " + typed);
+				statement(connection,
+						"INSERT INTO " + target + " (" + columns + ") SELECT " + columns + " FROM " + typed);
 			}
 			if (state) {
 				try (var statement = connection.prepareStatement(
@@ -572,14 +576,14 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 		String sql = "SELECT (SELECT COUNT(*) FROM " + raw + " WHERE "
 				+ names.stream().map(n -> n + " IS NULL").collect(Collectors.joining(" OR "))
 				+ "), (SELECT COUNT(*) FROM (SELECT " + list + " FROM " + raw + " WHERE "
-				+ names.stream().map(n -> n + " IS NOT NULL").collect(Collectors.joining(" AND ")) + " GROUP BY "
-				+ list + " HAVING COUNT(*) > 1) AS DUPLICATED) FROM RDB$DATABASE";
+				+ names.stream().map(n -> n + " IS NOT NULL").collect(Collectors.joining(" AND ")) + " GROUP BY " + list
+				+ " HAVING COUNT(*) > 1) AS DUPLICATED) FROM RDB$DATABASE";
 		try (var statement = connection.createStatement(); var rows = statement.executeQuery(sql)) {
 			rows.next();
 			long nulls = rows.getLong(1), duplicated = rows.getLong(2);
 			if (nulls > 0 || duplicated > 0)
-				throw new IllegalArgumentException("Rows of model " + model.name() + " do not fit primary key "
-						+ keys + ": " + nulls + " rows with a NULL key, " + duplicated
+				throw new IllegalArgumentException("Rows of model " + model.name() + " do not fit primary key " + keys
+						+ ": " + nulls + " rows with a NULL key, " + duplicated
 						+ " duplicated keys. Make the model SQL return one row per key.");
 		}
 	}
@@ -606,17 +610,19 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 	private void validateConversions(Connection connection, MigrationModel model, Table source, Table desired,
 			String stage) throws SQLException {
 		var sql = new MigrationModelStages.SqlExpressions(this::cast, FirebirdMigrationModelExecutor::different,
-				expression -> "OCTET_LENGTH(" + expression + ")", expression -> "CAST(" + expression + " AS VARCHAR(64))",
+				expression -> "OCTET_LENGTH(" + expression + ")",
+				expression -> "CAST(" + expression + " AS VARCHAR(64))",
 				(column, expression) -> "CHAR_LENGTH(" + expression + ") > " + column.getLength());
 		try {
-			MigrationModelStages.validateConversions(connection, model, source, desired, stage, TYPES,
-					this::identifier, (back, name) -> different(back, name) + " OR CHAR_LENGTH(" + back
-							+ ") <> CHAR_LENGTH(" + name + ")",
+			MigrationModelStages.validateConversions(connection, model, source, desired, stage, TYPES, this::identifier,
+					(back, name) -> different(back, name) + " OR CHAR_LENGTH(" + back + ") <> CHAR_LENGTH(" + name
+							+ ")",
 					sql);
 		} catch (SQLException e) {
 			if (e.getSQLState() != null && e.getSQLState().startsWith("22"))
 				throw new IllegalArgumentException("Model " + model.name() + " has values that do not fit its"
-						+ " declared columns (" + e.getSQLState() + "); convert them explicitly in the model SELECT", e);
+						+ " declared columns (" + e.getSQLState() + "); convert them explicitly in the model SELECT",
+						e);
 			throw e;
 		}
 	}
@@ -708,9 +714,10 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 	/** A global temporary table whose rows are private to this connection. */
 	private void declare(Connection connection, String stage, List<Column> columns, boolean notNull)
 			throws SQLException {
-		statement(connection, "CREATE GLOBAL TEMPORARY TABLE " + stage + " (" + columns.stream()
-				.map(c -> identifier(c.getName()) + " " + type(c) + (notNull && c.isNotNull() ? " NOT NULL" : ""))
-				.collect(Collectors.joining(", ")) + ") ON COMMIT PRESERVE ROWS");
+		statement(connection,
+				"CREATE GLOBAL TEMPORARY TABLE " + stage + " (" + columns.stream().map(
+						c -> identifier(c.getName()) + " " + type(c) + (notNull && c.isNotNull() ? " NOT NULL" : ""))
+						.collect(Collectors.joining(", ")) + ") ON COMMIT PRESERVE ROWS");
 	}
 
 	private void createTable(Connection connection, Table table) throws SQLException {
@@ -722,8 +729,7 @@ public final class FirebirdMigrationModelExecutor extends AbstractMigrationModel
 			statement(connection, operation.getSqlText());
 	}
 
-	private static void comment(Connection connection, String kind, String relation, String text)
-			throws SQLException {
+	private static void comment(Connection connection, String kind, String relation, String text) throws SQLException {
 		statement(connection, "COMMENT ON " + kind + " " + relation + " IS '" + text.replace("'", "''") + "'");
 	}
 

@@ -37,6 +37,7 @@ import dev.sqlapp.data.db.metadata.ViewReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * Virtica View Reader
@@ -71,7 +72,7 @@ public class VerticaViewReader extends ViewReader {
 		view.setDialect(getDialect());
 		view.setSchemaName(getString(rs, TABLE_SCHEMA));
 		view.setId(getString(rs, "TABLE_ID"));
-		view.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
+		view.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 		String statement = getString(rs, "VIEW_DEFINITION");
 		view.setStatement(statement);
 		view.setRemarks(comment);

@@ -19,7 +19,7 @@
 
 package dev.sqlapp.data.schemas.properties;
 
-import java.sql.Timestamp;
+import java.time.LocalDateTime;
 
 public interface LastAlteredAtProperty<T> {
 	/**
@@ -27,12 +27,12 @@ public interface LastAlteredAtProperty<T> {
 	 * 
 	 * @return the lastAlteredAt
 	 */
-	Timestamp getLastAlteredAt();
+	LocalDateTime getLastAlteredAt();
 
 	/**
 	 * 最終更新日時を設定します
 	 * 
 	 * @param lastAlteredAt the lastAlteredAt to set
 	 */
-	T setLastAlteredAt(Timestamp lastAlteredAt);
+	T setLastAlteredAt(LocalDateTime lastAlteredAt);
 }

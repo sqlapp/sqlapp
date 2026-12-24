@@ -11,12 +11,6 @@ dependencies {
 	testImplementation('com.h2database:h2:2.3.232')
 }
 
-jar {
-	manifest {
-		attributes "Automatic-Module-Name": "dev.sqlapp.jdbc.spring"
-	}
-}
-
 javadoc {
 	include '**/jdbc/spring/*'
 }

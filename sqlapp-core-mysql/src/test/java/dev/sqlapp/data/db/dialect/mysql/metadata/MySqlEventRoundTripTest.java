@@ -76,7 +76,7 @@ class MySqlEventRoundTripTest {
 		assertEquals("def", event.getCatalogName());
 		assertEquals("event db", event.getSchemaName());
 		assertEquals(3, event.getIntervalValue());
-		assertEquals(Timestamp.valueOf("2026-01-02 03:04:05"), event.getLastExecuted());
+		assertEquals(java.time.LocalDateTime.parse("2026-01-02T03:04:05"), event.getLastExecuted());
 		String sql = sql(dialect, event);
 		assertTrue(sql.startsWith("CREATE DEFINER = `root`@`localhost` EVENT"), sql);
 		assertTrue(sql.contains("EVENT `event db`.`nightly event`"), sql);
@@ -135,7 +135,7 @@ class MySqlEventRoundTripTest {
 		event.setIntervalValue(0);
 		assertThrows(IllegalArgumentException.class, () -> sql(dialect(), event));
 		event.setIntervalValue(1);
-		event.setExecuteAt(Timestamp.valueOf("2030-01-01 00:00:00"));
+		event.setExecuteAt(java.time.LocalDateTime.parse("2030-01-01T00:00:00"));
 		assertThrows(IllegalArgumentException.class, () -> sql(dialect(), event));
 		event.setExecuteAt(null);
 		event.setEventType(EventType.OneTime);
@@ -147,7 +147,7 @@ class MySqlEventRoundTripTest {
 		event.getSpecifics().put(MySqlCreateEventFactory.INTERVAL_VALUE, "1'; SELECT 2");
 		assertThrows(IllegalArgumentException.class, () -> sql(dialect(), event));
 		event.getSpecifics().clear();
-		event.setEnds(Timestamp.valueOf("2020-01-01 00:00:00"));
+		event.setEnds(java.time.LocalDateTime.parse("2020-01-01T00:00:00"));
 		assertThrows(IllegalArgumentException.class, () -> sql(dialect(), event));
 		event.setEnds(null);
 		event.setStatement(" ");

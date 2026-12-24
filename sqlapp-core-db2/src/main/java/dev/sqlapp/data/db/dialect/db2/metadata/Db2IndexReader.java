@@ -37,6 +37,7 @@ import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.TripleKeyMap;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * DB2のインデックス読み込みクラス
@@ -76,7 +77,7 @@ public class Db2IndexReader extends IndexReader {
 					index.setTableName(getString(rs, TABLE_NAME));
 					index.setUnique(uniqueness);
 					index.setCompression("Y".equalsIgnoreCase(getString(rs, "COMPRESSION")));
-					index.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
+					index.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 					index.setIndexType(Db2Utils.getIndexType(getString(rs, "INDEXTYPE")));
 					index.setTableSpaceName(this.getString(rs, "table_space"));
 					index.setRemarks(getString(rs, REMARKS));

@@ -51,22 +51,8 @@ import dev.sqlapp.data.geometry.Line;
 import dev.sqlapp.data.geometry.Lseg;
 import dev.sqlapp.data.geometry.Path;
 import dev.sqlapp.data.geometry.Point;
-import dev.sqlapp.data.geometry.Polygon;
-import dev.sqlapp.data.interval.Interval;
-import dev.sqlapp.data.interval.IntervalDay;
-import dev.sqlapp.data.interval.IntervalDayToHour;
-import dev.sqlapp.data.interval.IntervalDayToMinute;
-import dev.sqlapp.data.interval.IntervalDayToSecond;
-import dev.sqlapp.data.interval.IntervalHour;
-import dev.sqlapp.data.interval.IntervalHourToMinute;
-import dev.sqlapp.data.interval.IntervalHourToSecond;
-import dev.sqlapp.data.interval.IntervalMinute;
-import dev.sqlapp.data.interval.IntervalMinuteToSecond;
-import dev.sqlapp.data.interval.IntervalMonth;
-import dev.sqlapp.data.interval.IntervalSecond;
-import dev.sqlapp.data.interval.IntervalYear;
-import dev.sqlapp.data.interval.IntervalYearToDay;
-import dev.sqlapp.data.interval.IntervalYearToMonth;
+import dev.sqlapp.data.geometry.Polygon;
+import dev.sqlapp.data.interval.IntervalValue;
 import dev.sqlapp.util.CommonUtils;
 
 /**
@@ -1045,7 +1031,7 @@ public enum DataType {
 		}
 	},
 	// 期間型
-	INTERVAL(java.sql.JDBCType.OTHER, Interval.class, MetaType.INTERVAL) {
+	INTERVAL(java.sql.JDBCType.OTHER, IntervalValue.class, MetaType.INTERVAL) {
 		@Override
 		public DataType getSurrogate() {
 			return TIMESTAMP;
@@ -1058,11 +1044,11 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return new Interval();
+			return IntervalValue.ZERO;
 		}
 	},
 	// 期間型(INTERVAL_YEAR)
-	INTERVAL_YEAR(java.sql.JDBCType.OTHER, "INTERVAL YEAR", IntervalYear.class, MetaType.INTERVAL) {
+	INTERVAL_YEAR(java.sql.JDBCType.OTHER, "INTERVAL YEAR", IntervalValue.class, MetaType.INTERVAL) {
 		@Override
 		public DataType getSurrogate() {
 			return INTERVAL_YEAR_TO_MONTH;
@@ -1075,11 +1061,11 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return new IntervalYear();
+			return IntervalValue.ZERO;
 		}
 	},
 	// 期間型(INTERVAL_MONTH)
-	INTERVAL_MONTH(java.sql.JDBCType.OTHER, "INTERVAL MONTH", IntervalMonth.class, MetaType.INTERVAL) {
+	INTERVAL_MONTH(java.sql.JDBCType.OTHER, "INTERVAL MONTH", IntervalValue.class, MetaType.INTERVAL) {
 		@Override
 		public DataType getSurrogate() {
 			return INTERVAL_YEAR_TO_MONTH;
@@ -1092,11 +1078,11 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return new IntervalMonth();
+			return IntervalValue.ZERO;
 		}
 	},
 	// 期間型(INTERVAL_DAY)
-	INTERVAL_DAY(java.sql.JDBCType.OTHER, "INTERVAL DAY", IntervalDay.class, MetaType.INTERVAL) {
+	INTERVAL_DAY(java.sql.JDBCType.OTHER, "INTERVAL DAY", IntervalValue.class, MetaType.INTERVAL) {
 		@Override
 		public DataType getSurrogate() {
 			return INTERVAL_DAY_TO_SECOND;
@@ -1109,11 +1095,11 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return new IntervalDay();
+			return IntervalValue.ZERO;
 		}
 	},
 	// 期間型(INTERVAL_HOUR)
-	INTERVAL_HOUR(java.sql.JDBCType.OTHER, "INTERVAL HOUR", IntervalHour.class, MetaType.INTERVAL) {
+	INTERVAL_HOUR(java.sql.JDBCType.OTHER, "INTERVAL HOUR", IntervalValue.class, MetaType.INTERVAL) {
 		@Override
 		public DataType getSurrogate() {
 			return INTERVAL_DAY_TO_SECOND;
@@ -1126,11 +1112,11 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return new IntervalHour();
+			return IntervalValue.ZERO;
 		}
 	},
 	// 期間型(INTERVAL_MINUTE)
-	INTERVAL_MINUTE(java.sql.JDBCType.OTHER, "INTERVAL MINUTE", IntervalMinute.class, MetaType.INTERVAL) {
+	INTERVAL_MINUTE(java.sql.JDBCType.OTHER, "INTERVAL MINUTE", IntervalValue.class, MetaType.INTERVAL) {
 		@Override
 		public DataType getSurrogate() {
 			return INTERVAL_DAY_TO_SECOND;
@@ -1143,11 +1129,11 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return new IntervalMinute();
+			return IntervalValue.ZERO;
 		}
 	},
 	// 期間型(INTERVAL_SECOND)
-	INTERVAL_SECOND(java.sql.JDBCType.OTHER, "INTERVAL SECOND", IntervalSecond.class, MetaType.INTERVAL) {
+	INTERVAL_SECOND(java.sql.JDBCType.OTHER, "INTERVAL SECOND", IntervalValue.class, MetaType.INTERVAL) {
 		@Override
 		public boolean isFixedScale() {
 			return false;
@@ -1165,11 +1151,11 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return new IntervalSecond();
+			return IntervalValue.ZERO;
 		}
 	},
 	// 期間型(INTERVAL_YEAR_TO_MONTH)
-	INTERVAL_YEAR_TO_MONTH(java.sql.JDBCType.OTHER, "INTERVAL YEAR TO MONTH", IntervalYearToMonth.class,
+	INTERVAL_YEAR_TO_MONTH(java.sql.JDBCType.OTHER, "INTERVAL YEAR TO MONTH", IntervalValue.class,
 			MetaType.INTERVAL) {
 		@Override
 		public DataType getSurrogate() {
@@ -1183,11 +1169,11 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return new IntervalYearToMonth();
+			return IntervalValue.ZERO;
 		}
 	},
 	// 期間型(INTERVAL_YEAR_TO_DAY)
-	INTERVAL_YEAR_TO_DAY(java.sql.JDBCType.OTHER, "INTERVAL YEAR TO DAY", IntervalYearToDay.class, MetaType.INTERVAL) {
+	INTERVAL_YEAR_TO_DAY(java.sql.JDBCType.OTHER, "INTERVAL YEAR TO DAY", IntervalValue.class, MetaType.INTERVAL) {
 		@Override
 		public DataType getSurrogate() {
 			return INTERVAL;
@@ -1200,11 +1186,11 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return new IntervalYearToDay();
+			return IntervalValue.ZERO;
 		}
 	},
 	// 期間型(INTERVAL_DAY_TO_HOUR)
-	INTERVAL_DAY_TO_HOUR(java.sql.JDBCType.OTHER, "INTERVAL DAY TO HOUR", IntervalDayToHour.class, MetaType.INTERVAL) {
+	INTERVAL_DAY_TO_HOUR(java.sql.JDBCType.OTHER, "INTERVAL DAY TO HOUR", IntervalValue.class, MetaType.INTERVAL) {
 		@Override
 		public DataType getSurrogate() {
 			return INTERVAL_DAY_TO_SECOND;
@@ -1217,11 +1203,11 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return new IntervalDayToHour();
+			return IntervalValue.ZERO;
 		}
 	},
 	// 期間型(INTERVAL_DAY_TO_MINUTE)
-	INTERVAL_DAY_TO_MINUTE(java.sql.JDBCType.OTHER, "INTERVAL DAY TO MINUTE", IntervalDayToMinute.class,
+	INTERVAL_DAY_TO_MINUTE(java.sql.JDBCType.OTHER, "INTERVAL DAY TO MINUTE", IntervalValue.class,
 			MetaType.INTERVAL) {
 		@Override
 		public DataType getSurrogate() {
@@ -1235,11 +1221,11 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return new IntervalDayToMinute();
+			return IntervalValue.ZERO;
 		}
 	},
 	// 期間型(INTERVAL_DAY_TO_MINUTE)
-	INTERVAL_DAY_TO_SECOND(java.sql.JDBCType.OTHER, "INTERVAL DAY TO SECOND", IntervalDayToSecond.class,
+	INTERVAL_DAY_TO_SECOND(java.sql.JDBCType.OTHER, "INTERVAL DAY TO SECOND", IntervalValue.class,
 			MetaType.INTERVAL) {
 		@Override
 		public DataType getSurrogate() {
@@ -1253,11 +1239,11 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return new IntervalDayToSecond();
+			return IntervalValue.ZERO;
 		}
 	},
 	// 期間型(INTERVAL_DAY_TO_MINUTE)
-	INTERVAL_MINUTE_TO_SECOND(java.sql.JDBCType.OTHER, "INTERVAL MINUTE TO SECOND", IntervalMinuteToSecond.class,
+	INTERVAL_MINUTE_TO_SECOND(java.sql.JDBCType.OTHER, "INTERVAL MINUTE TO SECOND", IntervalValue.class,
 			MetaType.INTERVAL) {
 		@Override
 		public DataType getSurrogate() {
@@ -1271,11 +1257,11 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return new IntervalMinuteToSecond();
+			return IntervalValue.ZERO;
 		}
 	},
 	// 期間型(INTERVAL_HOUR_TO_MINUTE)
-	INTERVAL_HOUR_TO_MINUTE(java.sql.JDBCType.OTHER, "INTERVAL HOUR TO MINUTE", IntervalHourToMinute.class,
+	INTERVAL_HOUR_TO_MINUTE(java.sql.JDBCType.OTHER, "INTERVAL HOUR TO MINUTE", IntervalValue.class,
 			MetaType.INTERVAL) {
 		@Override
 		public DataType getSurrogate() {
@@ -1289,11 +1275,11 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return new IntervalHourToMinute();
+			return IntervalValue.ZERO;
 		}
 	},
 	// 期間型(INTERVAL_HOUR_TO_SECOND)
-	INTERVAL_HOUR_TO_SECOND(java.sql.JDBCType.OTHER, "INTERVAL HOUR TO SECOND", IntervalHourToSecond.class,
+	INTERVAL_HOUR_TO_SECOND(java.sql.JDBCType.OTHER, "INTERVAL HOUR TO SECOND", IntervalValue.class,
 			MetaType.INTERVAL) {
 		@Override
 		public boolean isFixedScale() {
@@ -1312,7 +1298,7 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return new IntervalHourToSecond();
+			return IntervalValue.ZERO;
 		}
 	},
 	//
@@ -2385,7 +2371,7 @@ public enum DataType {
 		classTypeMap.put(LocalDate.class, DataType.DATE);
 		classTypeMap.put(LocalTime.class, DataType.TIME);
 		classTypeMap.put(LocalDateTime.class, DataType.DATETIME);
-		classTypeMap.put(dev.sqlapp.data.interval.IntervalValue.class, DataType.INTERVAL);
+		classTypeMap.put(IntervalValue.class, DataType.INTERVAL);
 	}
 
 	protected boolean isJdbcBaseType() {

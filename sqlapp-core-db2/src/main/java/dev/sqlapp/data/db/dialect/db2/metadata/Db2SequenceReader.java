@@ -36,6 +36,7 @@ import dev.sqlapp.data.db.metadata.SequenceReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.Sequence;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * DB2のシーケンスファクトリ
@@ -84,8 +85,8 @@ public class Db2SequenceReader extends SequenceReader {
 		sequence.setCache(cacheSize != null && cacheSize.compareTo(BigDecimal.ONE) > 0);
 		// The next cache allocation boundary: never below the next value to issue.
 		sequence.setLastValue(rs.getBigDecimal("NEXTCACHEFIRSTVALUE"));
-		sequence.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
-		sequence.setLastAlteredAt(rs.getTimestamp("ALTER_TIME"));
+		sequence.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
+		sequence.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("ALTER_TIME")));
 		sequence.setRemarks(getString(rs, REMARKS));
 		int precision = rs.getInt("PRECISION");
 		switch (precision) {

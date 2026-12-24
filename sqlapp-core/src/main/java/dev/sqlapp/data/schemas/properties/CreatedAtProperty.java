@@ -19,10 +19,7 @@
 
 package dev.sqlapp.data.schemas.properties;
 
-import java.sql.Timestamp;
-import java.util.Date;
-
-import dev.sqlapp.data.converter.Converters;
+import java.time.LocalDateTime;
 
 public interface CreatedAtProperty<T> {
 	/**
@@ -30,16 +27,12 @@ public interface CreatedAtProperty<T> {
 	 * 
 	 * @return the createdAt
 	 */
-	Timestamp getCreatedAt();
+	LocalDateTime getCreatedAt();
 
 	/**
 	 * set createdAt
 	 * 
 	 * @param createdAt the createdAt to set
 	 */
-	T setCreatedAt(Timestamp createdAt);
-
-	default T setCreatedAt(Date createdAt) {
-		return setCreatedAt(Converters.getDefault().convertObject(createdAt, Timestamp.class));
-	}
+	T setCreatedAt(LocalDateTime createdAt);
 }

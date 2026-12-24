@@ -30,7 +30,7 @@ import java.time.temporal.Temporal;
 import java.util.Calendar;
 import java.util.function.Supplier;
 
-import dev.sqlapp.data.interval.Interval;
+import dev.sqlapp.data.interval.IntervalValue;
 import dev.sqlapp.util.DateUtils;
 
 /**
@@ -124,7 +124,7 @@ public class DurationConverter extends AbstractConverter<Duration> implements Su
 				}
 				return "-".equals(clock.group(1)) ? duration.negated() : duration;
 			}
-			return fromInterval(Interval.parse(text), text);
+			return fromInterval(IntervalValueConverter.parse(text.trim()));
 		}
 	}
 
@@ -143,12 +143,9 @@ public class DurationConverter extends AbstractConverter<Duration> implements Su
 	 * converted with {@link #YEAR_LENGTH} and {@link #MONTH_LENGTH} so that the
 	 * value is converted instead of being dropped.
 	 */
-	private static Duration fromInterval(final Interval interval, final Object original) {
-		final Duration duration = YEAR_LENGTH.multipliedBy(interval.getYears())
-				.plus(MONTH_LENGTH.multipliedBy(interval.getMonths())).plusDays(interval.getDays())
-				.plusHours(interval.getHours()).plusMinutes(interval.getMinutes()).plusSeconds(interval.getSeconds())
-				.plusNanos(interval.getNanos());
-		return interval.isPositive() ? duration : duration.negated();
+	private static Duration fromInterval(final IntervalValue interval) {
+		return MONTH_LENGTH.multipliedBy(interval.months() % 12).plus(YEAR_LENGTH.multipliedBy(interval.months() / 12))
+				.plusDays(interval.days()).plus(interval.timePart());
 	}
 
 	/**

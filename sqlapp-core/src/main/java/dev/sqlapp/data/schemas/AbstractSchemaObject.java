@@ -23,7 +23,6 @@ import static dev.sqlapp.util.CommonUtils.cast;
 import static dev.sqlapp.util.CommonUtils.eq;
 import static dev.sqlapp.util.CommonUtils.trim;
 
-import java.io.Serializable;
 
 import javax.xml.stream.XMLStreamException;
 
@@ -41,7 +40,7 @@ import dev.sqlapp.util.ToStringBuilder;
  * 
  */
 public abstract class AbstractSchemaObject<T extends AbstractSchemaObject<T>> extends AbstractNamedObject<T>
-		implements Serializable, Cloneable, SchemaNameProperty<T> {
+		implements Cloneable, SchemaNameProperty<T> {
 	/**
 	 * serialVersionUID
 	 */

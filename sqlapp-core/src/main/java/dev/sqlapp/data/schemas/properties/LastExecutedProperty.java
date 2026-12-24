@@ -19,10 +19,7 @@
 
 package dev.sqlapp.data.schemas.properties;
 
-import java.sql.Timestamp;
-import java.util.Date;
-
-import dev.sqlapp.data.converter.Converters;
+import java.time.LocalDateTime;
 
 public interface LastExecutedProperty<T> {
 	/**
@@ -30,16 +27,12 @@ public interface LastExecutedProperty<T> {
 	 * 
 	 * @return the LastExecuted
 	 */
-	Timestamp getLastExecuted();
+	LocalDateTime getLastExecuted();
 
 	/**
 	 * set LastExecuted
 	 * 
 	 * @param LastExecuted the LastExecuted to set
 	 */
-	T setLastExecuted(Timestamp value);
-
-	default T setLastExecuted(Date value) {
-		return setLastExecuted(Converters.getDefault().convertObject(value, Timestamp.class));
-	}
+	T setLastExecuted(LocalDateTime value);
 }

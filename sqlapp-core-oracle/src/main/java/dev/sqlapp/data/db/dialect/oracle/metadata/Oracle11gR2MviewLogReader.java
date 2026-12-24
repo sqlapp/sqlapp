@@ -25,6 +25,7 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.schemas.MviewLog;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * Oracle11gR2のマテビューログファクトリ
@@ -43,7 +44,7 @@ public class Oracle11gR2MviewLogReader extends OracleMviewLogReader {
 		obj.setPurgeInterval(getString(rs, "PURGE_INTERVAL"));
 		obj.setPurgeAsynchronous("YES".equalsIgnoreCase(getString(rs, "PURGE_ASYNCHRONOUS")));
 		obj.setPurgeDeferred("YES".equalsIgnoreCase(getString(rs, "PURGE_DEFERRED")));
-		obj.setPurgeStart(rs.getTimestamp("PURGE_START"));
+		obj.setPurgeStart(DateUtils.toLocalDateTime(rs.getTimestamp("PURGE_START")));
 		obj.setCommitScnBased("YES".equalsIgnoreCase(getString(rs, "COMMIT_SCN_BASED")));
 		this.setStatistics(rs, "LAST_PURGE_DATE", obj);
 		this.setStatistics(rs, "LAST_PURGE_STATUS", obj);

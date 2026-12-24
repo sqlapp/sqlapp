@@ -36,6 +36,7 @@ import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.CommonUtils;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * Firebirdのファイル読み込みクラス
@@ -65,7 +66,7 @@ public class FirebirdTableSpaceReader extends TableSpaceReader {
 				int extension = lastPath.lastIndexOf('.');
 				String name = splitPaths.length > 1 && extension > 0 ? lastPath.substring(0, extension) : lastPath;
 				TableSpace storageSpace = new TableSpace(name);
-				storageSpace.setCreatedAt(rs.getTimestamp("MON$CREATION_DATE"));
+				storageSpace.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("MON$CREATION_DATE")));
 				TableSpaceFile storageFile = new TableSpaceFile(path, path);
 				storageSpace.getTableSpaceFiles().add(storageFile);
 				result.add(storageSpace);

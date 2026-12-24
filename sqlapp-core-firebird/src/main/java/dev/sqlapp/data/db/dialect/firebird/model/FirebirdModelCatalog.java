@@ -23,7 +23,10 @@ final class FirebirdModelCatalog {
 	private FirebirdModelCatalog() {
 	}
 
-	/** Existing relations among the names, with their unsafe features and primary keys. */
+	/**
+	 * Existing relations among the names, with their unsafe features and primary
+	 * keys.
+	 */
 	static List<Output> read(Connection connection, List<String> names) throws SQLException {
 		String in = String.join(", ", Collections.nCopies(names.size(), "?"));
 		Map<String, List<String>> keys = new HashMap<>();
@@ -74,8 +77,8 @@ final class FirebirdModelCatalog {
 	}
 
 	/**
-	 * Column labels and types of a query, from its prepared metadata, so a
-	 * changed view is detected before any DDL.
+	 * Column labels and types of a query, from its prepared metadata, so a changed
+	 * view is detected before any DDL.
 	 */
 	static List<String> shape(Connection connection, String query, boolean nullability) throws SQLException {
 		try (var statement = connection.prepareStatement(query)) {
@@ -84,7 +87,8 @@ final class FirebirdModelCatalog {
 			for (int i = 1; i <= metadata.getColumnCount(); i++)
 				result.add(metadata.getColumnLabel(i) + ":" + metadata.getColumnTypeName(i) + "("
 						+ metadata.getPrecision(i) + "," + metadata.getScale(i) + ")"
-						+ (nullability ? metadata.isNullable(i) == ResultSetMetaData.columnNoNulls ? ":NOT NULL" : ":NULL"
+						+ (nullability
+								? metadata.isNullable(i) == ResultSetMetaData.columnNoNulls ? ":NOT NULL" : ":NULL"
 								: ""));
 			return result;
 		}

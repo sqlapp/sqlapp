@@ -473,16 +473,27 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 	}
 
 	/**
-	 * Reads whether the {@code DBMS_LOCK} module exists. Its {@code EXECUTE}
-	 * privilege is not read here: without it the lock fails with the error of Db2
-	 * rather than falling back. The inspector reads the same, so that the plan
-	 * warns exactly when the apply uses an in-JVM lock.
+	 * Reads whether the run lock uses {@code DBMS_LOCK}: on Db2 12 and later, when
+	 * the module exists. Its {@code EXECUTE} privilege is not read here: without it
+	 * the lock fails with the error of Db2 rather than falling back. The inspector
+	 * reads the same, so that the plan warns exactly when the apply uses an in-JVM
+	 * lock.
+	 * <p>
+	 * Db2 11.5 keeps the locks of {@code DBMS_LOCK} as rows of
+	 * {@code SYSTOOLS.DBMS_LOCK_DET} written in the transaction of the caller: a
+	 * lock that another session holds fails the request with SQLCODE -206 instead
+	 * of the result 1, and the lock of a session that ended without a release is
+	 * kept, since only that failing path cleans them up. Checked on 11.5.8; 12.1.5
+	 * keeps the lock with the session over a rollback and ends it with the session.
 	 *
 	 * @param connection connection
 	 * @return {@code true} when the run lock uses {@code DBMS_LOCK}
 	 * @throws SQLException when the catalog cannot be read
 	 */
 	public static boolean isDbmsLockAvailable(Connection connection) throws SQLException {
+		if (connection.getMetaData().getDatabaseMajorVersion() < 12) {
+			return false;
+		}
 		try (PreparedStatement statement = connection
 				.prepareStatement("SELECT COUNT(*) FROM SYSCAT.MODULES WHERE MODULENAME = 'DBMS_LOCK'");
 				ResultSet rs = statement.executeQuery()) {

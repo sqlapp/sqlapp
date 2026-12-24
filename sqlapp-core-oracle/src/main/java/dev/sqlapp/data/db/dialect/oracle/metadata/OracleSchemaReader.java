@@ -59,6 +59,7 @@ import dev.sqlapp.data.schemas.Setting;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * Oracleのスキーマ読み込み
@@ -103,7 +104,7 @@ public class OracleSchemaReader extends SchemaReader {
 
 	protected Schema createSchema(ExResultSet rs, boolean dba) throws SQLException {
 		Schema obj = new Schema(getString(rs, "USERNAME"));
-		obj.setCreatedAt(rs.getTimestamp("CREATED"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATED")));
 		return obj;
 	}
 

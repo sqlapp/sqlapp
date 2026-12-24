@@ -33,7 +33,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.Reader;
 import java.io.Writer;
-import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -79,9 +79,9 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 	/** オブジェクトID */
 	private String id = null;
 	/** 作成日時 */
-	private Timestamp createdAt = null;
+	private LocalDateTime createdAt = null;
 	/** 最終更新日時 */
-	private Timestamp lastAlteredAt = null;
+	private LocalDateTime lastAlteredAt = null;
 	/** DB固有の情報を格納する領域 */
 	private DbInfo specifics = new DbInfo();
 	/** 統計情報を格納する領域 */
@@ -132,7 +132,7 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 	 * @see dev.sqlapp.data.schemas.TimestampProperties#getCreated()
 	 */
 	@Override
-	public Timestamp getCreatedAt() {
+	public LocalDateTime getCreatedAt() {
 		return createdAt;
 	}
 
@@ -140,10 +140,10 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.TimestampProperties#setCreated(java.sql.Timestamp )
+	 * dev.sqlapp.data.schemas.TimestampProperties#setCreated(java.sql.LocalDateTime )
 	 */
 	@Override
-	public T setCreatedAt(final Timestamp created) {
+	public T setCreatedAt(final LocalDateTime created) {
 		this.createdAt = created;
 		return instance();
 	}
@@ -154,7 +154,7 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 	 * @see dev.sqlapp.data.schemas.TimestampProperties#getLastAltered()
 	 */
 	@Override
-	public Timestamp getLastAlteredAt() {
+	public LocalDateTime getLastAlteredAt() {
 		return lastAlteredAt;
 	}
 
@@ -162,11 +162,11 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.TimestampProperties#setLastAltered(java.sql.Timestamp
+	 * dev.sqlapp.data.schemas.TimestampProperties#setLastAltered(java.sql.LocalDateTime
 	 * )
 	 */
 	@Override
-	public T setLastAlteredAt(final Timestamp lastAltered) {
+	public T setLastAlteredAt(final LocalDateTime lastAltered) {
 		this.lastAlteredAt = lastAltered;
 		return instance();
 	}

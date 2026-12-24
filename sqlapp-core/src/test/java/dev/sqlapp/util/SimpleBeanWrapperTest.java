@@ -19,45 +19,89 @@
 
 package dev.sqlapp.util;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
-
-import dev.sqlapp.data.interval.Interval;
 
 public class SimpleBeanWrapperTest {
 
 	@Test
 	public void testSimpleBeanWrapper1() {
-		SimpleBeanWrapper utils = new SimpleBeanWrapper(dev.sqlapp.data.interval.Interval.class.getName());
-		Interval interval1 = new Interval(2011, 2, 23, 0, 0, 0, 0);
-		Interval interval2 = new Interval(0, 0, 0, 0, 0, 0, 0);
+		SimpleBeanWrapper utils = new SimpleBeanWrapper(Bean.class.getName());
+		final Bean interval1 = new Bean(2011, 2, 23);
+		final Bean interval2 = new Bean(0, 0, 0);
 		utils.setValue(interval2, "years", 2011);
 		utils.setValue(interval2, "months", 2);
 		utils.setValue(interval2, "days", 23);
-		assertTrue(interval2.equals(interval1));
+		assertEquals(interval1, interval2);
 	}
 
 	@Test
 	public void testSimpleBeanWrapper2() {
-		SimpleBeanWrapper utils = new SimpleBeanWrapper(dev.sqlapp.data.interval.Interval.class.getName());
-		Interval interval1 = new Interval(2011, 2, 23, 0, 0, 0, 0);
-		Interval interval2 = new Interval(0, 0, 0, 0, 0, 0, 0);
+		SimpleBeanWrapper utils = new SimpleBeanWrapper(Bean.class.getName());
+		final Bean interval1 = new Bean(2011, 2, 23);
+		final Bean interval2 = new Bean(0, 0, 0);
 		utils.invoke(interval2, "setYears", 2011);
 		utils.invoke(interval2, "setMonths", 2);
 		utils.invoke(interval2, "setDays", 23);
-		assertTrue(interval2.equals(interval1));
+		assertEquals(interval1, interval2);
 	}
 
 	@Test
 	public void testSimpleBeanWrapper3() {
-		SimpleBeanWrapper utils = new SimpleBeanWrapper(dev.sqlapp.data.interval.Interval.class.getName());
-		Interval interval1 = new Interval(2011, 2, 23, 0, 0, 0, 0);
-		Interval interval2 = new Interval(0, 0, 0, 0, 0, 0, 0);
+		SimpleBeanWrapper utils = new SimpleBeanWrapper(Bean.class.getName());
+		final Bean interval1 = new Bean(2011, 2, 23);
+		final Bean interval2 = new Bean(0, 0, 0);
 		utils.invoke(interval2, "setYears", "2011");
 		utils.invoke(interval2, "setMonths", 2.0d);
 		utils.invoke(interval2, "setDays", 23L);
-		assertTrue(interval2.equals(interval1));
+		assertEquals(interval1, interval2);
 	}
 
+
+	public static class Bean {
+		private int years;
+		private int months;
+		private int days;
+
+		public Bean(final int years, final int months, final int days) {
+			this.years = years;
+			this.months = months;
+			this.days = days;
+		}
+
+		public int getYears() {
+			return years;
+		}
+
+		public void setYears(final int years) {
+			this.years = years;
+		}
+
+		public int getMonths() {
+			return months;
+		}
+
+		public void setMonths(final int months) {
+			this.months = months;
+		}
+
+		public int getDays() {
+			return days;
+		}
+
+		public void setDays(final int days) {
+			this.days = days;
+		}
+
+		@Override
+		public boolean equals(final Object obj) {
+			return obj instanceof Bean other && years == other.years && months == other.months && days == other.days;
+		}
+
+		@Override
+		public int hashCode() {
+			return java.util.Objects.hash(years, months, days);
+		}
+	}
 }

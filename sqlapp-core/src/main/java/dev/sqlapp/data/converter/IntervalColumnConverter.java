@@ -3,48 +3,76 @@ package dev.sqlapp.data.converter;
 
 import java.util.Objects;
 
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.datatype.StandardIntervalCodec;
 import dev.sqlapp.data.interval.IntervalValue;
 
 /**
- * Keeps canonical values supplied by modern JDBC adapters intact, while
- * retaining the existing typed parser for old values. No database semantics are
- * applied here.
+ * Converter for interval columns. Values are {@link IntervalValue}. Text may be
+ * canonical ({@code P14M}), a qualified SQL literal, or, for a standard column
+ * qualifier such as YEAR TO MONTH, the bare SQL payload ({@code 1-2}). Output is
+ * always the canonical format. Database ranges and precisions are enforced by
+ * the dialect JDBC handlers, not here.
  */
-public final class IntervalColumnConverter extends AbstractConverter<Object> {
+public final class IntervalColumnConverter extends AbstractConverter<IntervalValue> {
 	private static final long serialVersionUID = 1L;
-	private final Converter<?> legacy;
+	private final DataType type;
+	private final StandardIntervalCodec codec;
 
-	public IntervalColumnConverter(final Converter<?> legacy) {
-		this.legacy = Objects.requireNonNull(legacy, "legacy");
+	public IntervalColumnConverter(final DataType type) {
+		this.type = Objects.requireNonNull(type, "type");
+		this.codec = standardCodec(type);
+	}
+
+	private static StandardIntervalCodec standardCodec(final DataType type) {
+		if (!type.name().startsWith("INTERVAL_")) {
+			return null;
+		}
+		try {
+			return new StandardIntervalCodec(type, 18, 9);
+		} catch (final IllegalArgumentException e) {
+			// Non-standard qualifiers such as YEAR TO DAY accept canonical text only.
+			return null;
+		}
+	}
+
+	public DataType getDataType() {
+		return type;
 	}
 
 	@Override
-	public Object convertObject(final Object value) {
+	public IntervalValue convertObject(final Object value) {
+		if (value == null || "".equals(value))
+			return getDefaultValue();
 		if (isSupplier(value))
 			return convertObject(getSupplierValue(value));
-		if (value instanceof IntervalValue)
-			return value;
-		if (value instanceof String text && (text.startsWith("P") || text.startsWith("p"))) {
-			return IntervalValue.parse(text);
+		if (value instanceof String text) {
+			final String trimmed = text.trim();
+			if (codec != null && !trimmed.isEmpty() && trimmed.charAt(0) != 'P' && trimmed.charAt(0) != 'p') {
+				return codec.parse(trimmed);
+			}
+			return IntervalValueConverter.parse(trimmed);
 		}
-		return legacy.convertObject(value);
+		return new IntervalValueConverter().convertObject(value);
 	}
 
 	@Override
-	@SuppressWarnings({ "rawtypes", "unchecked" })
-	public String format(final Object value) {
-		if (value instanceof IntervalValue interval)
-			return interval.toString();
-		return ((Converter) legacy).format(value);
+	public String format(final IntervalValue value) {
+		return value == null ? null : value.toString();
 	}
 
 	@Override
-	public Object copy(final Object value) {
-		if (isSupplier(value))
-			return copy(getSupplierValue(value));
-		if (value instanceof String text && (text.startsWith("P") || text.startsWith("p"))) {
-			return IntervalValue.parse(text);
-		}
-		return value instanceof IntervalValue ? value : legacy.copy(value);
+	public IntervalValue copy(final Object value) {
+		return convertObject(value);
+	}
+
+	@Override
+	public boolean equals(final Object obj) {
+		return obj instanceof IntervalColumnConverter other && type == other.type && super.equals(obj);
+	}
+
+	@Override
+	public int hashCode() {
+		return type.hashCode();
 	}
 }

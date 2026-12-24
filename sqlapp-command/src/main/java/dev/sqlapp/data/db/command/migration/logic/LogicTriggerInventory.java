@@ -2,11 +2,9 @@
 package dev.sqlapp.data.db.command.migration.logic;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,6 +32,7 @@ import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.Trigger;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
+import dev.sqlapp.data.diagnostics.FingerprintBuilder;
 
 /**
  * Classifies Oracle table triggers for a conversion request and infers the
@@ -446,12 +445,7 @@ final class LogicTriggerInventory {
 	}
 
 	static String sha256(final String value) {
-		try {
-			final MessageDigest digest = MessageDigest.getInstance("SHA-256");
-			return "sha256:" + HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
-		} catch (final Exception e) {
-			throw new IllegalStateException(e);
-		}
+		return FingerprintBuilder.sha256(value.getBytes(StandardCharsets.UTF_8));
 	}
 
 	private static String blankToNull(final String value) {

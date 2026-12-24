@@ -33,6 +33,7 @@ import dev.sqlapp.data.schemas.User;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * Oracleのユーザー読み込み
@@ -69,15 +70,15 @@ public class OracleUserReader extends UserReader {
 
 	protected User createUser(ExResultSet rs, boolean dba) throws SQLException {
 		User obj = new User(getString(rs, "USERNAME"));
-		obj.setCreatedAt(rs.getTimestamp("CREATED"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATED")));
 		if (!dba) {
 			return obj;
 		}
 		obj.setPassword(getString(rs, "PASSWORD"));
 		obj.setId(getString(rs, "USER_ID"));
-		obj.setCreatedAt(rs.getTimestamp("CREATED"));
-		obj.setLockedAt(rs.getTimestamp("LOCK_DATE"));
-		obj.setExpiredAt(rs.getTimestamp("EXPIRY_DATE"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATED")));
+		obj.setLockedAt(DateUtils.toLocalDateTime(rs.getTimestamp("LOCK_DATE")));
+		obj.setExpiredAt(DateUtils.toLocalDateTime(rs.getTimestamp("EXPIRY_DATE")));
 		return obj;
 	}
 }

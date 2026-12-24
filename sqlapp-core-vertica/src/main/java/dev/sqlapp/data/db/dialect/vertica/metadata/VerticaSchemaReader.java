@@ -59,6 +59,7 @@ import dev.sqlapp.data.db.metadata.XmlSchemaReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * Virtica Schema Reader
@@ -89,7 +90,7 @@ public class VerticaSchemaReader extends SchemaReader {
 
 	protected Schema createSchema(ExResultSet rs) throws SQLException {
 		Schema obj = new Schema(getString(rs, SCHEMA_NAME));
-		obj.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 		obj.setId(rs.getString("SCHEMA_ID"));
 		obj.setRemarks(this.getString(rs, "COMMENT"));
 		setSpecifics(rs, "SYSTEM_SCHEMA_CREATOR", obj);

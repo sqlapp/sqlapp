@@ -60,7 +60,7 @@ public class MySqlCreateEventFactory extends AbstractCreateEventFactory<MySqlSql
 			throw new IllegalArgumentException("MySQL event type conflicts with its schedule");
 		if (!recurring && (obj.getStarts() != null || obj.getEnds() != null || obj.getIntervalField() != null))
 			throw new IllegalArgumentException("STARTS, ENDS and interval units require a recurring MySQL event");
-		if (obj.getStarts() != null && obj.getEnds() != null && obj.getEnds().before(obj.getStarts()))
+		if (obj.getStarts() != null && obj.getEnds() != null && obj.getEnds().isBefore(obj.getStarts()))
 			throw new IllegalArgumentException("MySQL event ENDS must not precede STARTS");
 		String unit = obj.getIntervalField() == null ? null : obj.getIntervalField().trim().toUpperCase(Locale.ROOT);
 		if (recurring && (unit == null || !UNITS.contains(unit) || !interval.matches("[0-9]+(?:[- :][0-9]+)*")

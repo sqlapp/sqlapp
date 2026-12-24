@@ -190,8 +190,7 @@ class StatementTimeoutTest {
 	void unlimitedLeaseIsNotWrapped() throws Exception {
 		for (final Integer limit : new Integer[] { null, 0 }) {
 			final ConnectionProvider.ConnectionLease delegate = deadlines(() -> null).acquire();
-			final ConnectionProvider.ConnectionLease lease = StatementTimeout.provider(() -> delegate, limit)
-					.acquire();
+			final ConnectionProvider.ConnectionLease lease = StatementTimeout.provider(() -> delegate, limit).acquire();
 			try {
 				assertSame(delegate, lease, "limit " + limit);
 				assertFalse(StatementTimeout.isLimited(lease.connection()));
@@ -208,8 +207,7 @@ class StatementTimeoutTest {
 
 	@Test
 	void wrappedConnectionAndStatementEqualThemselves() throws Exception {
-		final ConnectionProvider.ConnectionLease lease = StatementTimeout.provider(deadlines(() -> 5), null)
-				.acquire();
+		final ConnectionProvider.ConnectionLease lease = StatementTimeout.provider(deadlines(() -> 5), null).acquire();
 		try {
 			final Connection connection = lease.connection();
 			assertTrue(StatementTimeout.isLimited(connection));

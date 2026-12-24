@@ -22,10 +22,10 @@ import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import dev.sqlapp.data.db.partition.ParentTableIdentity;
 
 /**
- * The run lock of partition maintenance on Db2: {@code DBMS_LOCK} when the
- * module is in {@code SYSCAT.MODULES}; otherwise an in-JVM lock that the plan
- * reports. Another session asks {@code DBMS_LOCK} for the same name, to see
- * that the lock is one of the database. See
+ * The run lock of partition maintenance on Db2: {@code DBMS_LOCK} on Db2 12 and
+ * later when the module is in {@code SYSCAT.MODULES}; otherwise, as on 11.5, an
+ * in-JVM lock that the plan reports. Another session asks {@code DBMS_LOCK} for
+ * the same name, to see that the lock is one of the database. See
  * {@code docs/gradle-plugin/partition-maintenance.md}.
  */
 class Db2PartitionRunLockDockerTest {
@@ -41,7 +41,9 @@ class Db2PartitionRunLockDockerTest {
 			String schema = container.getUsername().toUpperCase(Locale.ROOT);
 			ParentTableIdentity parent = new ParentTableIdentity(4711L, schema, "EVENTS_RUN_LOCK");
 			boolean available = Db2PartitionApplySupport.isDbmsLockAvailable(first);
-			System.out.println(image + ": DBMS_LOCK in SYSCAT.MODULES = " + available);
+			// 11.5 keeps DBMS_LOCK in a table and loses track of it; 12 holds it with the
+			// session
+			assertEquals(first.getMetaData().getDatabaseMajorVersion() >= 12, available, image);
 			assertEquals(!available, new Db2PartitionInspector().observe(first).inJvmRunLock());
 			Db2PartitionApplySupport support = new Db2PartitionApplySupport();
 			assertTrue(support.tryLock(first, parent));

@@ -70,7 +70,6 @@ jar {
 		attributes provider: 'gradle',
 		'Implementation-Title': project.name,
 		'Implementation-Version': project.version
-		attributes "Automatic-Module-Name": "dev.sqlapp.gradle.plugin"
 		attributes "Bundle-ManifestVersion": "1"
 		attributes "Bundle-Name": project.name
 		attributes "Bundle-SymbolicName": project.group + "." + project.name

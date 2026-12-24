@@ -36,6 +36,7 @@ import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.DoubleKeyMap;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * パーティション関数読み込み
@@ -128,8 +129,8 @@ public class SqlServer2005PartitionFunctionReader extends PartitionFunctionReade
 		final String name = getString(rs, PARTITION_FUNCTION_NAME);
 		final PartitionFunction obj = new PartitionFunction(name);
 		obj.setCatalogName(catalog_name);
-		obj.setCreatedAt(rs.getTimestamp("create_date"));
-		obj.setLastAlteredAt(rs.getTimestamp("modify_date"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("create_date")));
+		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("modify_date")));
 		final String productDataType = getString(rs, "type_name");
 		final Long byteLength = getLong(rs, "max_length");
 		final Long maxLength = SqlServerUtils.getMaxLength(productDataType, byteLength);

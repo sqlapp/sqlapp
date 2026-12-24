@@ -43,12 +43,6 @@ dependencies {
 	testImplementation('org.glassfish.expressly:expressly:6.0.0')
 }
 
-jar {
-	manifest {
-		attributes "Automatic-Module-Name": "dev.sqlapp.jdbc"
-	}
-}
-
 javadoc {
 	include '**/jdbc/client/*'
 }

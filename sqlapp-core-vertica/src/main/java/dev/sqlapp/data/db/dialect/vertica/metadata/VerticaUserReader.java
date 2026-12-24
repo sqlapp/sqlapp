@@ -34,6 +34,7 @@ import dev.sqlapp.data.db.metadata.UserReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.User;
+import dev.sqlapp.util.DateUtils;
 
 public class VerticaUserReader extends UserReader {
 
@@ -64,7 +65,7 @@ public class VerticaUserReader extends UserReader {
 		User obj = new User(getString(rs, USER_NAME));
 		obj.setId(getString(rs, "USER_ID"));
 		obj.setAdmin(rs.getBoolean("IS_SUPER_USER"));
-		obj.setLockedAt(getTimestamp(rs, "LOCK_TIME"));
+		obj.setLockedAt(DateUtils.toLocalDateTime(getTimestamp(rs, "LOCK_TIME")));
 		setSpecifics(rs, "PROFILE_NAME", obj);
 		setSpecifics(rs, "IS_LOCKED", obj);
 		setSpecifics(rs, "RESOURCE_POOL", obj);

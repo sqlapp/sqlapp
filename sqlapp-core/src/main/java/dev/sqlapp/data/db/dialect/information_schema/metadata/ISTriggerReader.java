@@ -34,6 +34,7 @@ import dev.sqlapp.data.db.metadata.TriggerReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.Trigger;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * INFORMATION_SCHEMAのトリガー読み込みクラス
@@ -78,7 +79,7 @@ public class ISTriggerReader extends TriggerReader {
 		trigger.setActionOrientation(getString(rs, ACTION_ORIENTATION));
 		trigger.setActionReferenceOldRow(getString(rs, ACTION_REFERENCE_OLD_ROW));
 		trigger.setActionReferenceNewRow(getString(rs, ACTION_REFERENCE_NEW_ROW));
-		trigger.setCreatedAt(rs.getTimestamp("CREATED"));
+		trigger.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATED")));
 		return trigger;
 	}
 

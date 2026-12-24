@@ -457,7 +457,7 @@ class ConverterReviewFixesTest {
 		assertEquals(java.time.Duration.ofHours(-26),
 				converters.convertObject("-0-0-1 2:0:0", java.time.Duration.class));
 		assertEquals(java.time.Duration.ofHours(26), converters
-				.convertObject(dev.sqlapp.data.interval.Interval.parse("0-0-1 2:0:0"), java.time.Duration.class));
+				.convertObject(dev.sqlapp.data.interval.IntervalValue.parse("P1DT2H"), java.time.Duration.class));
 		assertEquals(java.time.Duration.parse("-PT252H4M13S"),
 				converters.convertObject("Interval '-10 12:4:13' day to second", java.time.Duration.class));
 		assertEquals(java.time.Duration.parse("PT252H4M13S"),

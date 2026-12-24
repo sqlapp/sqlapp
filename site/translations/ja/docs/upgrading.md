@@ -154,6 +154,26 @@ Schema以外の出力では`StaxWriter.setWriteFormatVersion(false)`で無効に
 以前のリリースが書いたファイルでは`WITH HIERARCHY OPTION`付きの権限が失われます。スキーマを再エクスポートするか、
 保存済みXMLの属性名を置き換えてください（例: `sed -i 's/ hierachy=/ hierarchy=/g' Catalog.xml`）。
 
+## 移行のフィンガープリント {#migration-fingerprints}
+
+移行計画、実行レポート、環境スナップショットのフィンガープリントは、`null`と文字列`null`を区別する
+型付きの`FingerprintBuilder`エンコーディングで計算します。計画は形式バージョン10、実行レポートは形式バージョン4、
+環境スナップショットは形式バージョン2になります。それより前の形式のファイルは拒否されます。計画、レポート、
+スナップショットを作り直し、`expectedPlanFingerprint`、`expectedReportFingerprint`、
+`expectedDatabaseConnectionFingerprint`などの承認済みの値を置き換えてください。
+データベース接続のフィンガープリント、`runMigrationPipeline`の`expectedConfigurationFingerprint`で承認する
+パイプラインのフィンガープリント、そのロードとモデルのフィンガープリントも同様に変わります。
+`FingerprintBuilder.addLegacy`は削除しました。
+
+## 日時のSchemaプロパティ {#date-time-schema-properties}
+
+`createdAt`、`lastAlteredAt`、`lockedAt`、`expiredAt`、`executeAt`、`lastExecuted`、`starts`、`ends`、
+`purgeStart`は`java.sql.Timestamp`ではなく`java.time.LocalDateTime`になり、`java.util.Date`を受け取るセッターの
+オーバーロードは削除しました。`timestamp.toLocalDateTime()`や`DateUtils.toLocalDateTime(date)`などで
+`LocalDateTime`を渡してください。メタデータリーダーはドライバーの`Timestamp`を従来どおりJVMの既定のタイムゾーンで
+変換します。Schema XMLの文字列は`uuuu-MM-dd HH:mm:ss[.fraction]`のままなので、保存済みのファイルはそのまま読めます。
+これらの値の`toString`と、それを使うスキーマ差分の文字列は`2011-01-01T00:00`のようなISO形式になります。
+
 ## TOMLのルート値 {#toml-root-values}
 
 Jackson 3.3 は、TOML出力時のルート配列を、無効なTOMLとして出力する代わりに拒否します。
@@ -271,6 +291,18 @@ SQL を生成します。
 `dev.sqlapp.exceptions`からsqlapp-commandの`dev.sqlapp.data.db.command.exceptions`へ移りました。
 未使用の`InvalidFontNameException`は削除しました。`SqlappDataConversionException`は
 `SqlappException`を継承するようになったため、`catch (SqlappException e)`のブロックで変換の失敗も捕捉されます。
+
+## Java シリアライズ {#java-serialization}
+
+Schema モデル(`DbCommonObject` と、Catalog、Table、Column、Row、各コレクション型、差分、`DbInfo`、`TypeStructure`)は `java.io.Serializable` を実装しなくなりました。`ObjectOutputStream` に書き込むと `NotSerializableException` がスローされます。スキーマは Schema XML で保存し、`clone()` で複製してください。フィルタなしでデシリアライズしていた `BinaryUtils.toObject`、`BinaryUtils.toBinary(Object)`、`FileUtils.readObject`、`FileUtils.writeObject`、`CommonUtils.copy` を削除しました。バイナリコンバーターは、バイト配列、Blob、文字列、ストリーム、UUID、long、配列以外の値を、Java シリアライズのストリームとして保存せずに拒否します。
+
+## 間隔値 {#interval-values}
+
+可変クラス `dev.sqlapp.data.interval.Interval`、その 14 個の修飾子サブクラス(`IntervalYear` ... `IntervalMinuteToSecond`)、`LegacyIntervalSupport`、`Interval*Converter` と `Interval*ArrayConverter` クラス、および HSQL の間隔コンバーターを削除しました。すべての `INTERVAL*` DataType は不変の `IntervalValue` を返します。これは `java.time.temporal.TemporalAmount` でもあるため、`interval.add(temporal)` は `temporal.plus(value)` に置き換え、`Iterators.range` には `IntervalValue` のステップを渡してください。CSV、TSV、JSON、XML のデータファイルの間隔列は `P14M` のような sqlapp の正規テキストで書き込まれます。以前のテキスト形式も引き続き読み取れます。[従来 API の削除](data/interval-values.md#legacy-api-removal) を参照してください。
+
+## モジュール名 {#module-names}
+
+sqlapp の jar は自動モジュールです。コンパイルされていなかった `module-info.java` を削除し、すべての jar に成果物名から導いた `Automatic-Module-Name` を付けました(`sqlapp-core-db2` は `dev.sqlapp.core.db2`、`sqlapp-elk-svg` は `dev.sqlapp.elk.svg`)。既存の名前 `dev.sqlapp.core`、`dev.sqlapp.command`、`dev.sqlapp.gradle.plugin`、`dev.sqlapp.jdbc`、`dev.sqlapp.jdbc.spring`、`dev.sqlapp.jdbc.spring.boot` は変わりません。サービスは `META-INF/services` だけで登録します。
 
 ## 従来の Graphviz レンダラーの削除 {#legacy-graphviz-renderer-removal}
 

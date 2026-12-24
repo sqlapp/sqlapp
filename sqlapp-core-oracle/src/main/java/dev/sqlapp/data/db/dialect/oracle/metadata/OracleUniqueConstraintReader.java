@@ -36,6 +36,7 @@ import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.DoubleKeyMap;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * Oracleのユニーク制約読み込みクラス
@@ -70,7 +71,7 @@ public class OracleUniqueConstraintReader extends UniqueConstraintReader {
 					c = new UniqueConstraint(constraint_name, primary);
 					columnList = list();
 					c.setSchemaName(schema_name);
-					c.setLastAlteredAt(rs.getTimestamp("LAST_CHANGE"));
+					c.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("LAST_CHANGE")));
 					c.setTableName(table_name);
 					// CONSTRAINT_TYPE
 					String deferrable = getString(rs, "DEFERRABLE");

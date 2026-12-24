@@ -203,7 +203,7 @@ class IntervalValueTest {
 	}
 
 	@Test
-	void serializesNewValueWithoutInvolvingLegacyClasses() throws Exception {
+	void serializesValue() throws Exception {
 		final IntervalValue original = IntervalValue.parse("P14M-3DT-0.123456789S");
 		final var bytes = new ByteArrayOutputStream();
 		try (var output = new ObjectOutputStream(bytes)) {
@@ -220,5 +220,28 @@ class IntervalValueTest {
 		assertThrows(NullPointerException.class, () -> IntervalValue.parse(null));
 		assertThrows(NullPointerException.class, () -> IntervalValue.ZERO.plus(null));
 		assertThrows(NullPointerException.class, () -> IntervalValue.ZERO.minus(null));
+	}
+	@Test
+	void addsMonthsThenDaysThenExactTimeAsTemporalAmount() {
+		final IntervalValue value = IntervalValue.parse("P1M1DT1H");
+		assertEquals(java.time.LocalDateTime.of(2024, 2, 29, 1, 0),
+				java.time.LocalDateTime.of(2024, 1, 28, 0, 0).plus(value));
+		assertEquals(java.time.LocalDateTime.of(2024, 1, 28, 0, 0),
+				java.time.LocalDateTime.of(2024, 2, 29, 1, 0).minus(value));
+		assertEquals(java.time.LocalDate.of(2024, 2, 29), java.time.LocalDate.of(2024, 1, 28).plus(IntervalValue.parse("P1M1D")));
+		assertThrows(java.time.temporal.UnsupportedTemporalTypeException.class,
+				() -> java.time.LocalDate.of(2024, 1, 28).plus(value));
+		assertEquals(14, IntervalValue.parse("P1Y2M").get(java.time.temporal.ChronoUnit.MONTHS));
+		assertEquals(5, IntervalValue.parse("PT5.25S").get(java.time.temporal.ChronoUnit.SECONDS));
+		assertEquals(250_000_000, IntervalValue.parse("PT5.25S").get(java.time.temporal.ChronoUnit.NANOS));
+	}
+
+	@Test
+	void signumRequiresOneDirection() {
+		assertEquals(0, IntervalValue.ZERO.signum());
+		assertTrue(IntervalValue.ZERO.isZero());
+		assertEquals(1, IntervalValue.parse("P1MT1S").signum());
+		assertEquals(-1, IntervalValue.parse("P-1M-2D").signum());
+		assertThrows(ArithmeticException.class, () -> IntervalValue.parse("P1DT-1H").signum());
 	}
 }

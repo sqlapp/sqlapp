@@ -23,10 +23,10 @@ import static dev.sqlapp.util.CommonUtils.list;
 
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.time.LocalDateTime;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.FunctionReader;
@@ -37,6 +37,7 @@ import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * Sybase Function Reader
@@ -84,8 +85,8 @@ public class SybaseFunctionReader extends FunctionReader {
 	}
 
 	protected Function createFunction(ExResultSet rs) throws SQLException {
-		Timestamp created = rs.getTimestamp("created");
-		Timestamp lastAltered = rs.getTimestamp("last_altered");
+		LocalDateTime created = DateUtils.toLocalDateTime(rs.getTimestamp("created"));
+		LocalDateTime lastAltered = DateUtils.toLocalDateTime(rs.getTimestamp("last_altered"));
 		Function obj = new Function(getString(rs, ROUTINE_NAME));
 		obj.setSpecificName(getString(rs, SPECIFIC_NAME));
 		obj.setCatalogName(getString(rs, "specific_catalog"));

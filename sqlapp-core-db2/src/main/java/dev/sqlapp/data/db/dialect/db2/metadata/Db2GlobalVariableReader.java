@@ -12,6 +12,7 @@ import dev.sqlapp.data.schemas.Constant;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * Schema global variables use the shared named-object model and native
@@ -41,7 +42,7 @@ public class Db2GlobalVariableReader extends ConstantReader {
 		variable.setSchemaName(getString(rs, "VARSCHEMA"));
 		variable.setDialect(getDialect());
 		variable.setRemarks(rs.getString("REMARKS"));
-		variable.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
+		variable.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 		variable.getSpecifics().put("DB2_OBJECT_TYPE", "VARIABLE");
 		for (String key : List.of("TYPESCHEMA", "TYPENAME", "TYPEMODULENAME", "LENGTH", "SCALE", "CODEPAGE",
 				"TYPESTRINGUNITS", "STRINGUNITSLENGTH", "SCOPE", "READONLY", "QUALIFIER", "FUNC_PATH",

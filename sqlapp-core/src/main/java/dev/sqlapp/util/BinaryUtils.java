@@ -19,12 +19,9 @@
 
 package dev.sqlapp.util;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Base64;
@@ -47,51 +44,6 @@ public final class BinaryUtils {
 	 * コンストラクタ
 	 */
 	private BinaryUtils() {
-	}
-
-	/**
-	 * オブジェクトをbyteの配列に変換
-	 * 
-	 * @param o
-	 */
-	public static byte[] toBinary(Object o) {
-		ObjectOutputStream ostream = null;
-		ByteArrayOutputStream bstream = new ByteArrayOutputStream(BUFFER_LENGTH);
-		try {
-			ostream = new ObjectOutputStream(bstream);
-			ostream.writeObject(o);
-			return bstream.toByteArray();
-		} catch (IOException e) {
-			throw new RuntimeException(e);
-		} finally {
-			close(ostream);
-		}
-	}
-
-	/**
-	 * byteの配列をオブジェクトに変換します
-	 * 
-	 * @param binary
-	 */
-	public static Object toObject(byte[] binary) {
-		return toObject(new ByteArrayInputStream(binary));
-	}
-
-	/**
-	 * InputStreamをオブジェクトに変換します
-	 * 
-	 * @param stream
-	 */
-	public static Object toObject(InputStream stream) {
-		ObjectInputStream ostream = null;
-		try {
-			ostream = new ObjectInputStream(stream);
-			return ostream.readObject();
-		} catch (Exception e) {
-			throw new RuntimeException(e);
-		} finally {
-			close(ostream);
-		}
 	}
 
 	/**

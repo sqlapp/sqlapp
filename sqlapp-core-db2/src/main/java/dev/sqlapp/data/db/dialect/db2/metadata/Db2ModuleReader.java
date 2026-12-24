@@ -16,6 +16,7 @@ import dev.sqlapp.data.schemas.Package;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * SQL modules and PL/SQL packages; aliases belong to the existing
@@ -40,7 +41,7 @@ public class Db2ModuleReader extends PackageReader {
 				module.setSchemaName(getString(rs, "MODULESCHEMA"));
 				module.setDialect(getDialect());
 				module.setRemarks(rs.getString("REMARKS"));
-				module.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
+				module.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 				module.getSpecifics().put("DB2_OBJECT_TYPE", "MODULE");
 				for (String key : List.of("MODULETYPE", "DIALECT", "OWNER", "BASE_MODULESCHEMA", "BASE_MODULENAME",
 						"MEMBER_COUNT")) {

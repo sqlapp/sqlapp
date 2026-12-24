@@ -37,6 +37,7 @@ import dev.sqlapp.data.db.metadata.ViewReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.util.DateUtils;
 
 public class Db2ViewReader extends ViewReader {
 
@@ -69,8 +70,8 @@ public class Db2ViewReader extends ViewReader {
 		if (getDialect() instanceof dev.sqlapp.data.db.dialect.db2.Db2_1110) {
 			view.setDialect(getDialect());
 			view.setRemarks(getString(rs, REMARKS));
-			view.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
-			view.setLastAlteredAt(rs.getTimestamp("ALTER_TIME"));
+			view.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
+			view.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("ALTER_TIME")));
 			view.setValid("Y".equals(getString(rs, "VALID")));
 			view.setReadonly("Y".equals(getString(rs, "READONLY")));
 			for (String key : List.of("QUALIFIER", "FUNC_PATH", "VIEWCHECK", "READONLY", "VALID", "DB2_VIEW_TYPE")) {

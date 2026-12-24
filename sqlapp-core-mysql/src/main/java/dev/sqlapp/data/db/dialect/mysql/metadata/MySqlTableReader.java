@@ -48,6 +48,7 @@ import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.DoubleKeyMap;
+import dev.sqlapp.util.DateUtils;
 
 public class MySqlTableReader extends TableReader {
 
@@ -79,8 +80,8 @@ public class MySqlTableReader extends TableReader {
 		table.setCatalogName(getString(rs, TABLE_CATALOG));
 		table.setSchemaName(getString(rs, TABLE_SCHEMA));
 		table.setRemarks(getString(rs, "TABLE_COMMENT"));
-		table.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
-		table.setLastAlteredAt(rs.getTimestamp("UPDATE_TIME"));
+		table.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
+		table.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("UPDATE_TIME")));
 		table.setCollation(getString(rs, "TABLE_COLLATION"));
 		table.setCharacterSet(getString(rs, "TABLE_CHARACTER_SET"));
 		this.setSpecifics(rs, "ENGINE", table);
@@ -234,8 +235,8 @@ public class MySqlTableReader extends TableReader {
 
 	private void setPartitionDetails(final ExResultSet rs, final AbstractPartition<?> partition) throws SQLException {
 		partition.setRemarks(getString(rs, "PARTITION_COMMENT"));
-		partition.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
-		partition.setLastAlteredAt(rs.getTimestamp("UPDATE_TIME"));
+		partition.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
+		partition.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("UPDATE_TIME")));
 		Statistics.ROWS.setValue(rs, "TABLE_ROWS", partition);
 		Statistics.AVG_ROW_LENGTH.setValue(rs, "AVG_ROW_LENGTH", partition);
 		Statistics.DATA_LENGTH.setValue(rs, "DATA_LENGTH", partition);

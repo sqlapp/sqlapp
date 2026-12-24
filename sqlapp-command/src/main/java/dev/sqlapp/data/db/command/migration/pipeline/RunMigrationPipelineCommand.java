@@ -35,11 +35,11 @@ import dev.sqlapp.data.db.command.migration.transfer.TransferStagedReplacement;
 import dev.sqlapp.jdbc.bulk.MigrationModelTransactionEvidence;
 import dev.sqlapp.util.JsonConverter;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.util.MessageDigests;
 
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
+import dev.sqlapp.data.diagnostics.FingerprintBuilder;
 
 /**
  * Runs load, models, data tests and publish as one job: a verified transfer
@@ -168,10 +168,9 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			if (loads.size() == 1) {
 				return loads.get(0).fingerprint();
 			}
-			return "sha256:" + MessageDigests.SHA256.checksumAsString(String
-					.join("\n",
-							loads.stream().map(load -> load.file().getFileName() + " " + load.fingerprint()).toList())
-					.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+			final FingerprintBuilder builder = new FingerprintBuilder().startList(loads.size());
+			loads.forEach(load -> builder.add(load.file().getFileName().toString()).add(load.fingerprint()));
+			return builder.sha256();
 		}
 
 		/** File name by which a report names a load job. */
@@ -219,14 +218,11 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		}
 		final var models = resolveModels(pipeline.models());
 		final String modelsFingerprint = modelsFingerprint(pipeline.models(), models);
-		final String text = String.join("\n", "pipeline " + pipeline.fingerprint(),
-				"load " + (loads.isEmpty() ? "-"
-						: String.join(" ",
-								loads.stream().map(TransferJobConfigurationIO.Snapshot::fingerprint).toList())),
-				"models " + modelsFingerprint, "publish " + publish.fingerprint())
-				+ (rebuildStructure ? "\nmodels rebuildStructure" : "");
-		return new Inputs(pipeline, loads, modelsFingerprint, models, publish, "sha256:"
-				+ MessageDigests.SHA256.checksumAsString(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+		final FingerprintBuilder fingerprint = new FingerprintBuilder().add(pipeline.fingerprint())
+				.startList(loads.size());
+		loads.forEach(load -> fingerprint.add(load.fingerprint()));
+		fingerprint.add(modelsFingerprint).add(publish.fingerprint()).add(rebuildStructure);
+		return new Inputs(pipeline, loads, modelsFingerprint, models, publish, fingerprint.sha256());
 	}
 
 	private static void checkTransfer(final String step, final TransferJobConfigurationIO.Snapshot job) {
@@ -245,9 +241,8 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			final MigrationModelConfigurationResolver.Resolution models) throws IOException {
 		// The transform fingerprint covers the models and every step, with its class
 		// path digest.
-		return "sha256:" + MessageDigests.SHA256
-				.checksumAsString((MessageDigests.SHA256.checksumAsString(Files.readAllBytes(file)) + "\n"
-						+ models.transform().fingerprint()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		return new FingerprintBuilder().add(FingerprintBuilder.sha256(Files.readAllBytes(file)))
+				.add(models.transform().fingerprint()).sha256();
 	}
 
 	/**

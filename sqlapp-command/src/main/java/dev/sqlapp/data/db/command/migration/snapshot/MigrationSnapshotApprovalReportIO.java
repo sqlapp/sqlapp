@@ -7,17 +7,15 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.Objects;
 
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.JsonConverter;
+import dev.sqlapp.data.diagnostics.FingerprintBuilder;
 
 /** Reads and atomically writes review-only SCD2 approval artifacts. */
 public final class MigrationSnapshotApprovalReportIO {
@@ -186,10 +184,6 @@ public final class MigrationSnapshotApprovalReportIO {
 	}
 
 	private static String sha256(final byte[] bytes) {
-		try {
-			return "sha256:" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-		} catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException("SHA-256 is unavailable", e);
-		}
+		return FingerprintBuilder.sha256(bytes);
 	}
 }

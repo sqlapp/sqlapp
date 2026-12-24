@@ -33,6 +33,7 @@ import dev.sqlapp.data.schemas.Role;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * SAP HANA Role Reader
@@ -67,7 +68,7 @@ public class SapHanaRoleReader extends RoleReader {
 
 	protected Role createRole(ExResultSet rs) throws SQLException {
 		Role obj = new Role(getString(rs, ROLE_NAME));
-		obj.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 		setSpecifics(rs, "ROLE_MODE", obj);
 		setSpecifics(rs, "CREATOR", obj);
 		setSpecifics(rs, "GLOBAL_IDENTITY", obj);

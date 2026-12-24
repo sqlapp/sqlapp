@@ -21,7 +21,7 @@ package dev.sqlapp.util.iterator;
 
 import java.time.LocalTime;
 
-import dev.sqlapp.data.interval.Interval;
+import dev.sqlapp.data.interval.IntervalValue;
 
 /**
  * For文の代わりに使用する<code>java.time.LocalTime</code>のIterator
@@ -29,7 +29,7 @@ import dev.sqlapp.data.interval.Interval;
  * @author satoh
  *
  */
-final class LocalTimeIntervalIterator extends AbstractObjectIterator<LocalTime, Interval> {
+final class LocalTimeIntervalIterator extends AbstractObjectIterator<LocalTime, IntervalValue> {
 
 	/**
 	 * serialVersionUID
@@ -43,7 +43,7 @@ final class LocalTimeIntervalIterator extends AbstractObjectIterator<LocalTime, 
 	 * @param end   終了
 	 * @param step  ステップ
 	 */
-	public LocalTimeIntervalIterator(final LocalTime start, final LocalTime end, final Interval step) {
+	public LocalTimeIntervalIterator(final LocalTime start, final LocalTime end, final IntervalValue step) {
 		super(start, end, step);
 	}
 
@@ -54,12 +54,12 @@ final class LocalTimeIntervalIterator extends AbstractObjectIterator<LocalTime, 
 	 */
 	@Override
 	public boolean hasNext() {
-		return hasNextInDirection(step.isPositive());
+		return hasNextInDirection(IntervalSteps.isPositive(step));
 	}
 
 	@Override
 	protected LocalTime getNext() {
-		return step.add(start, (int) this.count);
+		return IntervalSteps.add(start, step, this.count);
 	}
 
 	/*

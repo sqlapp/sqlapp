@@ -35,6 +35,7 @@ import dev.sqlapp.data.db.metadata.TableSpaceReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.TableSpace;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * DB2 table space Reader
@@ -76,7 +77,7 @@ public class Db2TableSpaceReader extends TableSpaceReader {
 			tableSpace.setOwnerName(owner);
 		}
 		tableSpace.setRemarks(this.getString(rs, "REMARKS"));
-		tableSpace.setCreatedAt(this.getTimestamp(rs, "CREATE_TIME"));
+		tableSpace.setCreatedAt(DateUtils.toLocalDateTime(this.getTimestamp(rs, "CREATE_TIME")));
 		setSpecifics(rs, "EXTENTSIZE", tableSpace);
 		setSpecifics(rs, "PREFETCHSIZE", tableSpace);
 		setSpecifics(rs, "OVERHEAD", tableSpace);

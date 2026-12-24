@@ -48,6 +48,7 @@ import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.DoubleKeyMap;
+import dev.sqlapp.util.DateUtils;
 
 public class Db2TableReader extends TableReader {
 
@@ -87,8 +88,8 @@ public class Db2TableReader extends TableReader {
 							getString(rs, "nickname_wrapper_type"), getString(rs, "nickname_caching"),
 							java.util.Map.of(), java.util.Map.of()));
 		}
-		table.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
-		table.setLastAlteredAt(rs.getTimestamp("ALTER_TIME"));
+		table.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
+		table.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("ALTER_TIME")));
 		table.setTableSpaceName(getString(rs, TABLESPACE_NAME));
 		table.setIndexTableSpaceName(getString(rs, "index_" + TABLESPACE_NAME));
 		table.setLobTableSpaceName(getString(rs, "lob_" + TABLESPACE_NAME));

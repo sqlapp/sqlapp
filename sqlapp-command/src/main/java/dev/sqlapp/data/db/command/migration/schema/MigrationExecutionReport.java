@@ -13,13 +13,12 @@ public record MigrationExecutionReport(int formatVersion, String reportFingerpri
 		MigrationPlan.DatabaseIdentity databaseIdentity, String planFingerprint, List<Long> selectedVersions,
 		List<Long> committedVersions, List<String> selectedRepeatables, List<String> committedRepeatables,
 		MigrationExecutionFailure failure) {
-	public static final int CURRENT_FORMAT_VERSION = 3;
-	private static final int PREVIOUS_FORMAT_VERSION = 2;
+	public static final int CURRENT_FORMAT_VERSION = 4;
 
 	public MigrationExecutionReport {
-		if (formatVersion != PREVIOUS_FORMAT_VERSION && formatVersion != CURRENT_FORMAT_VERSION) {
-			throw new IllegalArgumentException(
-					"Unsupported migration execution report formatVersion: " + formatVersion);
+		if (formatVersion != CURRENT_FORMAT_VERSION) {
+			throw new IllegalArgumentException("Unsupported migration execution report formatVersion: "
+					+ formatVersion + "; supported: " + CURRENT_FORMAT_VERSION);
 		}
 		selectedVersions = List.copyOf(selectedVersions);
 		committedVersions = List.copyOf(committedVersions);
@@ -56,7 +55,7 @@ public record MigrationExecutionReport(int formatVersion, String reportFingerpri
 		}
 		final String expected = fingerprint(formatVersion, startedAtEpochMillis, finishedAtEpochMillis, successful,
 				executionRequested, databaseIdentity, planFingerprint, selectedVersions, committedVersions,
-				selectedRepeatables, committedRepeatables, failure, formatVersion == CURRENT_FORMAT_VERSION);
+				selectedRepeatables, committedRepeatables, failure);
 		if (!expected.equals(reportFingerprint)) {
 			throw new IllegalArgumentException("Migration execution report fingerprint mismatch");
 		}
@@ -80,68 +79,63 @@ public record MigrationExecutionReport(int formatVersion, String reportFingerpri
 		this(formatVersion,
 				fingerprint(formatVersion, startedAtEpochMillis, finishedAtEpochMillis, successful, executionRequested,
 						databaseIdentity, planFingerprint, selectedVersions, committedVersions, selectedRepeatables,
-						committedRepeatables, failure, formatVersion == CURRENT_FORMAT_VERSION),
+						committedRepeatables, failure),
 				startedAtEpochMillis, finishedAtEpochMillis, successful, executionRequested, databaseIdentity,
 				planFingerprint, selectedVersions, committedVersions, selectedRepeatables, committedRepeatables,
 				failure);
 	}
 
-	public static String fingerprint(final int formatVersion, final long startedAtEpochMillis,
-			final long finishedAtEpochMillis, final boolean successful, final boolean executionRequested,
-			final MigrationPlan.DatabaseIdentity databaseIdentity, final String planFingerprint,
-			final List<Long> selectedVersions, final List<Long> committedVersions,
-			final MigrationExecutionFailure failure) {
-		return fingerprint(formatVersion, startedAtEpochMillis, finishedAtEpochMillis, successful, executionRequested,
-				databaseIdentity, planFingerprint, selectedVersions, committedVersions, List.of(), List.of(), failure,
-				false);
-	}
-
+	/**
+	 * Fingerprint of a report, written with the typed {@link FingerprintBuilder}
+	 * encoding in record-component order.
+	 */
 	public static String fingerprint(final int formatVersion, final long startedAtEpochMillis,
 			final long finishedAtEpochMillis, final boolean successful, final boolean executionRequested,
 			final MigrationPlan.DatabaseIdentity databaseIdentity, final String planFingerprint,
 			final List<Long> selectedVersions, final List<Long> committedVersions,
 			final List<String> selectedRepeatables, final List<String> committedRepeatables,
 			final MigrationExecutionFailure failure) {
-		return fingerprint(formatVersion, startedAtEpochMillis, finishedAtEpochMillis, successful, executionRequested,
-				databaseIdentity, planFingerprint, selectedVersions, committedVersions, selectedRepeatables,
-				committedRepeatables, failure, true);
-	}
-
-	private static String fingerprint(final int formatVersion, final long startedAtEpochMillis,
-			final long finishedAtEpochMillis, final boolean successful, final boolean executionRequested,
-			final MigrationPlan.DatabaseIdentity databaseIdentity, final String planFingerprint,
-			final List<Long> selectedVersions, final List<Long> committedVersions,
-			final List<String> selectedRepeatables, final List<String> committedRepeatables,
-			final MigrationExecutionFailure failure, final boolean includeRepeatables) {
 		Objects.requireNonNull(selectedVersions, "selectedVersions");
 		Objects.requireNonNull(committedVersions, "committedVersions");
-		if (includeRepeatables) {
-			Objects.requireNonNull(selectedRepeatables, "selectedRepeatables");
-			Objects.requireNonNull(committedRepeatables, "committedRepeatables");
-		}
+		Objects.requireNonNull(selectedRepeatables, "selectedRepeatables");
+		Objects.requireNonNull(committedRepeatables, "committedRepeatables");
 		final FingerprintBuilder value = new FingerprintBuilder();
-		add(value, formatVersion);
-		add(value, startedAtEpochMillis);
-		add(value, finishedAtEpochMillis);
-		add(value, successful);
-		add(value, executionRequested);
-		add(value, databaseIdentity);
-		add(value, planFingerprint);
-		add(value, selectedVersions);
-		add(value, committedVersions);
-		if (includeRepeatables) {
-			add(value, selectedRepeatables);
-			add(value, committedRepeatables);
-		}
-		add(value, failure);
+		value.add((long) formatVersion);
+		value.add(startedAtEpochMillis);
+		value.add(finishedAtEpochMillis);
+		value.add(successful);
+		value.add(executionRequested);
+		MigrationPlanArtifact.addDatabaseIdentity(value, databaseIdentity);
+		value.add(planFingerprint);
+		MigrationPlanArtifact.addLongs(value, selectedVersions);
+		MigrationPlanArtifact.addLongs(value, committedVersions);
+		addStrings(value, selectedRepeatables);
+		addStrings(value, committedRepeatables);
+		addFailure(value, failure);
 		return value.sha256();
 	}
 
-	/**
-	 * Legacy encoding of shipped format versions; see
-	 * {@link FingerprintBuilder#addLegacy(Object)}.
-	 */
-	private static void add(final FingerprintBuilder builder, final Object value) {
-		builder.addLegacy(value);
+	private static void addStrings(final FingerprintBuilder value, final List<String> texts) {
+		value.startList(texts.size());
+		texts.forEach(value::add);
+	}
+
+	private static void addFailure(final FingerprintBuilder value, final MigrationExecutionFailure failure) {
+		if (failure == null) {
+			value.addNull();
+			return;
+		}
+		value.startList(11);
+		MigrationPlanArtifact.addName(value, failure.phase());
+		value.add(failure.version());
+		value.add(failure.source());
+		value.add((long) failure.attemptedStatement());
+		value.add((long) failure.completedStatements());
+		value.add(failure.nonTransactional());
+		MigrationPlanArtifact.addLongs(value, failure.committedVersions());
+		value.add(failure.sqlState());
+		value.add(failure.vendorErrorCode() == null ? null : Long.valueOf(failure.vendorErrorCode()));
+		MigrationPlanArtifact.addName(value, failure.rollback());
+		MigrationPlanArtifact.addName(value, failure.historyRecovery());
 	}
 }

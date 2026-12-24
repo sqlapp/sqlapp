@@ -52,10 +52,28 @@ public class DefaultJdbcTypeHandler implements Serializable, JdbcTypeHandler {
 	 */
 	public DefaultJdbcTypeHandler(DataType types) {
 		jdbcType = types.getJdbcType();
-		if (types.getDefaultClass() != null) {
+		if (types.getMetaTtype() == MetaType.INTERVAL) {
+			final Converter<?> converter = intervalConverter(types);
+			this.statementConverter = converter;
+			this.resultSetconverter = converter;
+		} else if (types.getDefaultClass() != null) {
 			Converter<?> converter = Converters.getDefault().getConverter(types.getDefaultClass());
 			this.statementConverter = converter;
 			this.resultSetconverter = converter;
+		}
+	}
+
+	/**
+	 * Interval values travel as SQL interval text: the standard payload of the
+	 * qualifier (YEAR TO MONTH binds "+1-02"). INTERVAL and the non-standard
+	 * YEAR TO DAY have no standard payload and use canonical sqlapp text.
+	 */
+	private static Converter<?> intervalConverter(final DataType type) {
+		try {
+			new StandardIntervalCodec(type, 18, 9);
+			return new dev.sqlapp.data.converter.StandardIntervalConverter(type);
+		} catch (final IllegalArgumentException e) {
+			return new dev.sqlapp.data.converter.IntervalColumnConverter(type);
 		}
 	}
 

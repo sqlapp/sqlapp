@@ -38,6 +38,7 @@ import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.FlexList;
 import dev.sqlapp.util.TripleKeyMap;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * DB2の外部キー制約読み込みクラス
@@ -79,7 +80,7 @@ public class Db2ForeignKeyConstraintReader extends ForeignKeyConstraintReader {
 					c.setTableName(fk_table_name);
 					c.setUpdateRule(rule(getString(rs, UPDATE_RULE)));
 					c.setDeleteRule(rule(getString(rs, DELETE_RULE)));
-					c.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
+					c.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 					c.setRemarks(getString(rs, REMARKS));
 					c.setEnable("Y".equals(getString(rs, "ENFORCED")));
 					// String check=getString(rs, "CHECKEXISTINGDATA");

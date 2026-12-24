@@ -19,9 +19,7 @@
 
 package dev.sqlapp.data.schemas;
 
-import java.text.ParseException;
-
-import dev.sqlapp.util.DateUtils;
+import java.time.LocalDate;
 
 public class EventTest extends AbstractDbObjectTest<Event> {
 
@@ -31,12 +29,8 @@ public class EventTest extends AbstractDbObjectTest<Event> {
 		obj.setIntervalField("YEAR");
 		obj.setRemarks("コメント");
 		obj.setEventType("ONE TIME");
-		try {
-			obj.setStarts(DateUtils.toTimestamp("2011-01-01", "yyyy-MM-dd"));
-			obj.setEnds(DateUtils.toTimestamp("2011-12-01", "yyyy-MM-dd"));
-		} catch (ParseException e) {
-			throw new RuntimeException(e);
-		}
+		obj.setStarts(LocalDate.parse("2011-01-01").atStartOfDay());
+		obj.setEnds(LocalDate.parse("2011-12-01").atStartOfDay());
 		return obj;
 	}
 
@@ -54,12 +48,8 @@ public class EventTest extends AbstractDbObjectTest<Event> {
 	protected void testDiffString(Event obj1, Event obj2) {
 		obj2.setName("b");
 		obj2.setRemarks("コメントB");
-		try {
-			obj2.setStarts(DateUtils.toTimestamp("2011-02-01", "yyyy-MM-dd"));
-			obj2.setEnds(DateUtils.toTimestamp("2011-11-01", "yyyy-MM-dd"));
-		} catch (ParseException e) {
-			throw new RuntimeException(e);
-		}
+		obj2.setStarts(LocalDate.parse("2011-02-01").atStartOfDay());
+		obj2.setEnds(LocalDate.parse("2011-11-01").atStartOfDay());
 		DbObjectDifference diff = obj1.diff(obj2);
 		this.testDiffString(diff);
 	}

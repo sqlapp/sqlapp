@@ -14,7 +14,6 @@ import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.postgres.PostgresGeometryJdbcTypeHandler;
 import dev.sqlapp.data.geometry.AbstractGeometry;
 import dev.sqlapp.data.db.dialect.postgres.PostgresIntervalCodec;
-import dev.sqlapp.data.interval.Interval;
 import dev.sqlapp.data.interval.IntervalValue;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
@@ -108,9 +107,6 @@ public class PostgresBulkDataReader extends Reader {
 	private String toText(final Object value, final Column column) {
 		if (value instanceof IntervalValue interval) {
 			return PostgresIntervalCodec.encode(interval, column);
-		}
-		if (value instanceof Interval interval) {
-			return PostgresIntervalCodec.encode(interval.toIntervalValue(), column);
 		}
 		if (value instanceof org.geolatte.geom.Geometry<?> geometry) {
 			// PostGIS geometry: the same EWKB that the regular INSERT binds, as hex text

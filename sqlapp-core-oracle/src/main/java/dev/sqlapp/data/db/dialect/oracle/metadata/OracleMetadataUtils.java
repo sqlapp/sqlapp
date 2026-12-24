@@ -57,6 +57,7 @@ import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.DoubleKeyMap;
 import dev.sqlapp.util.SqlExecuter;
+import dev.sqlapp.util.DateUtils;
 
 public class OracleMetadataUtils {
 
@@ -149,8 +150,8 @@ public class OracleMetadataUtils {
 	}
 
 	protected static void setCommonInfo(ResultSet rs, AbstractNamedObject<?> obj) throws SQLException {
-		obj.setCreatedAt(rs.getTimestamp("CREATED"));
-		obj.setLastAlteredAt(rs.getTimestamp("LAST_DDL_TIME"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATED")));
+		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("LAST_DDL_TIME")));
 		if (!"VALID".equalsIgnoreCase(rs.getString("STATUS"))) {
 			obj.setValid(false);
 		}

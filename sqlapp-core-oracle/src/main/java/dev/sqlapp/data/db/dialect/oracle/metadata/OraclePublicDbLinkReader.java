@@ -23,8 +23,8 @@ import static dev.sqlapp.util.CommonUtils.list;
 
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.util.List;
+import java.time.LocalDateTime;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.PublicDbLinkReader;
@@ -34,6 +34,7 @@ import dev.sqlapp.data.schemas.PublicDbLink;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 public class OraclePublicDbLinkReader extends PublicDbLinkReader {
 
@@ -62,7 +63,7 @@ public class OraclePublicDbLinkReader extends PublicDbLinkReader {
 
 	protected PublicDbLink createDbLink(ExResultSet rs) throws SQLException {
 		String name = getString(rs, "DB_LINK");
-		Timestamp created = rs.getTimestamp("CREATED");
+		LocalDateTime created = DateUtils.toLocalDateTime(rs.getTimestamp("CREATED"));
 		PublicDbLink dbLink = new PublicDbLink(name);
 		dbLink.setUserId(getString(rs, "USERNAME"));
 		dbLink.setDataSource(getString(rs, "HOST"));

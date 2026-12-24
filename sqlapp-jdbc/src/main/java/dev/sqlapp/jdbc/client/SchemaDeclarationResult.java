@@ -77,8 +77,8 @@ public record SchemaDeclarationResult(DbCommonObject<?> candidate, ManagedScope 
 		/** A column rename declaration was not needed. */
 		RENAME_NOT_APPLIED,
 		/**
-		 * A declared SQL expression, such as a CHECK condition, is kept as written;
-		 * the author is responsible for its column names and quoting.
+		 * A declared SQL expression, such as a CHECK condition, is kept as written; the
+		 * author is responsible for its column names and quoting.
 		 */
 		EXPRESSION_AS_WRITTEN,
 		/**
@@ -87,8 +87,8 @@ public record SchemaDeclarationResult(DbCommonObject<?> candidate, ManagedScope 
 		 */
 		EXPRESSION_ON_RENAMED_TABLE,
 		/**
-		 * A managed SQL expression of a declaration candidate baseline changes; the
-		 * SQL replaces its object.
+		 * A managed SQL expression of a declaration candidate baseline changes; the SQL
+		 * replaces its object.
 		 */
 		EXPRESSION_REPLACED
 	}

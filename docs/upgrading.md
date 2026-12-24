@@ -195,6 +195,32 @@ file written by an earlier release loses `WITH HIERARCHY OPTION` grants. Export
 the schema again, or rename the attribute in saved XML, for example with
 `sed -i 's/ hierachy=/ hierarchy=/g' Catalog.xml`.
 
+## Migration fingerprints
+
+Migration plans, execution reports and environment snapshots compute their
+fingerprints with the typed `FingerprintBuilder` encoding, which tells `null`
+from the text `null`. Plans move to format version 10, execution reports to
+format version 4 and environment snapshots to format version 2. Files written
+in an earlier format are rejected: create plans, reports and snapshots again,
+and replace approved values such as `expectedPlanFingerprint`,
+`expectedReportFingerprint` and `expectedDatabaseConnectionFingerprint`.
+The database connection fingerprint, the pipeline fingerprint approved with
+`expectedConfigurationFingerprint` of `runMigrationPipeline`, and its load and
+model fingerprints change in the same way. `FingerprintBuilder.addLegacy` is
+removed.
+
+## Date-time Schema properties
+
+`createdAt`, `lastAlteredAt`, `lockedAt`, `expiredAt`, `executeAt`,
+`lastExecuted`, `starts`, `ends` and `purgeStart` are `java.time.LocalDateTime`
+instead of `java.sql.Timestamp`, and the `java.util.Date` setter overloads are
+removed. Pass a `LocalDateTime`, for example `timestamp.toLocalDateTime()` or
+`DateUtils.toLocalDateTime(date)`. Metadata readers convert the driver's
+`Timestamp` in the JVM default time zone, as before. Schema XML keeps the same
+`uuuu-MM-dd HH:mm:ss[.fraction]` text, so saved files load unchanged; the
+`toString` of these values, and with it schema diff text, uses the ISO form,
+such as `2011-01-01T00:00`.
+
 ## TOML root values
 
 Jackson 3.3 now rejects root-level arrays when writing TOML instead of producing
@@ -364,6 +390,40 @@ from `dev.sqlapp.exceptions` in sqlapp-core to
 `InvalidFontNameException` is removed. `SqlappDataConversionException` now
 extends `SqlappException`, so a `catch (SqlappException e)` block also catches
 conversion failures.
+
+## Java serialization
+
+The Schema model (`DbCommonObject` and every Catalog, Table, Column, Row and
+collection type, differences, `DbInfo` and `TypeStructure`) no longer implements
+`java.io.Serializable`; writing it to an `ObjectOutputStream` throws
+`NotSerializableException`. Persist schemas as Schema XML and copy them with
+`clone()`. `BinaryUtils.toObject`, `BinaryUtils.toBinary(Object)`,
+`FileUtils.readObject`, `FileUtils.writeObject` and `CommonUtils.copy`, which
+deserialized without a filter, are removed. Binary converters now reject values
+other than byte arrays, Blobs, strings, streams, UUIDs, longs and arrays instead
+of storing their Java serialization stream.
+
+## Interval values
+
+The mutable `dev.sqlapp.data.interval.Interval` class, its 14 qualifier
+subclasses (`IntervalYear` ... `IntervalMinuteToSecond`), `LegacyIntervalSupport`,
+the `Interval*Converter` and `Interval*ArrayConverter` classes and the HSQL
+interval converters are removed. Every `INTERVAL*` DataType now yields the
+immutable `IntervalValue`, which is also a `java.time.temporal.TemporalAmount`:
+replace `interval.add(temporal)` with `temporal.plus(value)` and pass
+`IntervalValue` steps to `Iterators.range`. Interval columns in CSV, TSV, JSON and
+XML data files are written as canonical sqlapp text such as `P14M`; the previous
+text forms are still read. See [legacy API removal](data/interval-values.md#legacy-api-removal).
+
+## Module names
+
+sqlapp jars are automatic modules. The uncompiled `module-info.java` files are
+removed, and every jar now has an `Automatic-Module-Name` derived from its
+artifact name (`sqlapp-core-db2` is `dev.sqlapp.core.db2`, `sqlapp-elk-svg` is
+`dev.sqlapp.elk.svg`). Existing names are unchanged: `dev.sqlapp.core`,
+`dev.sqlapp.command`, `dev.sqlapp.gradle.plugin`, `dev.sqlapp.jdbc`,
+`dev.sqlapp.jdbc.spring` and `dev.sqlapp.jdbc.spring.boot`. Services are
+registered only through `META-INF/services`.
 
 ## Legacy Graphviz renderer removal
 

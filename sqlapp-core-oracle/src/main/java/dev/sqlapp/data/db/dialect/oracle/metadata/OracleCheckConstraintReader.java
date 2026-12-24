@@ -39,6 +39,7 @@ import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.DoubleKeyMap;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * Oracleのチェック制約作成クラス
@@ -82,7 +83,7 @@ public class OracleCheckConstraintReader extends CheckConstraintReader {
 					columnList = list();
 					colMap.put(schema_name, constraint_name, columnList);
 					c.setSchemaName(schema_name);
-					c.setLastAlteredAt(rs.getTimestamp("LAST_CHANGE"));
+					c.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("LAST_CHANGE")));
 					c.setTableName(table_name);
 					String deferrable = getString(rs, "DEFERRABLE");
 					String deferred = getString(rs, "DEFERRED");

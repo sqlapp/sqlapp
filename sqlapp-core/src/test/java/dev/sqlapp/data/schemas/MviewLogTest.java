@@ -19,12 +19,14 @@
 
 package dev.sqlapp.data.schemas;
 
+import java.time.LocalDateTime;
+
 public class MviewLogTest extends AbstractDbObjectTest<MviewLog> {
 
 	public static MviewLog getMviewLog(String name) {
 		MviewLog mviewLog = new MviewLog(name);
 		mviewLog.setSavePrimaryKey(true).setSaveObjectId(true);
-		mviewLog.setPurgeStart(toTimestamp("2011-02-01 22:30:35"));
+		mviewLog.setPurgeStart(LocalDateTime.parse("2011-02-01T22:30:35"));
 		mviewLog.setMasterTableName("MasterTable");
 		mviewLog.getColumns().add("ACol");
 		mviewLog.getColumns().add("BCol");

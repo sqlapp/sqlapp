@@ -33,6 +33,7 @@ import dev.sqlapp.data.schemas.User;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * SAP HANA User Reader
@@ -67,7 +68,7 @@ public class SapHanaUserReader extends UserReader {
 
 	protected User createUser(ExResultSet rs) throws SQLException {
 		User obj = new User(getString(rs, USER_NAME));
-		obj.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 		// USERS does not expose a reusable password. Replays must supply one.
 		setDbSpecificInfo(rs, obj);
 		setDbDynamicInfo(rs, obj);

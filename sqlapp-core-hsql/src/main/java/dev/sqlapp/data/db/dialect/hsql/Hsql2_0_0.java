@@ -21,22 +21,6 @@ package dev.sqlapp.data.db.dialect.hsql;
 
 import java.util.function.Supplier;
 
-import dev.sqlapp.data.converter.Converter;
-import dev.sqlapp.data.converter.DurationConverter;
-import dev.sqlapp.data.converter.IntervalDayToHourConverter;
-import dev.sqlapp.data.converter.IntervalDayToMinuteConverter;
-import dev.sqlapp.data.converter.IntervalDayToSecondConverter;
-import dev.sqlapp.data.converter.IntervalHourConverter;
-import dev.sqlapp.data.converter.IntervalHourToMinuteConverter;
-import dev.sqlapp.data.converter.IntervalHourToSecondConverter;
-import dev.sqlapp.data.converter.IntervalMinuteConverter;
-import dev.sqlapp.data.converter.IntervalMonthConverter;
-import dev.sqlapp.data.converter.IntervalSecondConverter;
-import dev.sqlapp.data.converter.IntervalYearConverter;
-import dev.sqlapp.data.converter.IntervalYearToMonthConverter;
-import dev.sqlapp.data.converter.PeriodConverter;
-import dev.sqlapp.data.db.datatype.DefaultJdbcTypeHandler;
-import dev.sqlapp.data.db.datatype.JdbcTypeHandler;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.hsql.sql.Hsql2SqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.NativeUpsertStrategy;
@@ -113,30 +97,6 @@ public class Hsql2_0_0 extends Hsql {
 			type.addColumnTypeMatcher("BINARY LARGE OBJECT");
 			type.setCreateFormat("BLOB(", ")");
 		});
-	}
-
-	/**
-	 * HSQL固有のIntervalMonthDataのコンバータを取得するためのメソッド
-	 *
-	 * @param resultSetConveter
-	 */
-	private JdbcTypeHandler getIntervalMonthConverter(final Converter<?> resultSetConveter) {
-		final DefaultJdbcTypeHandler converter = new DefaultJdbcTypeHandler(java.sql.JDBCType.OTHER);
-		converter.setResultSetconverter(resultSetConveter);
-		converter.setStatementConverter(new PeriodConverter());
-		return converter;
-	}
-
-	/**
-	 * HSQL固有のIntervalSecondのコンバータを取得するためのメソッド
-	 * 
-	 * @param resultSetConveter
-	 */
-	private JdbcTypeHandler getIntervalSecondConverter(final Converter<?> resultSetConveter) {
-		final DefaultJdbcTypeHandler converter = new DefaultJdbcTypeHandler(java.sql.JDBCType.OTHER);
-		converter.setResultSetconverter(resultSetConveter);
-		converter.setStatementConverter(new DurationConverter());
-		return converter;
 	}
 
 	/*

@@ -34,6 +34,7 @@ import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 public class SqlServer2005AssemblyReader extends AssemblyReader {
 
@@ -64,8 +65,8 @@ public class SqlServer2005AssemblyReader extends AssemblyReader {
 		Assembly obj = new Assembly(getString(rs, "name"));
 		obj.setCatalogName(getString(rs, CATALOG_NAME));
 		obj.setPermissionSet(getString(rs, "permission_set_desc"));
-		obj.setCreatedAt(rs.getTimestamp("create_date"));
-		obj.setLastAlteredAt(rs.getTimestamp("modify_date"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("create_date")));
+		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("modify_date")));
 		obj.setId("" + rs.getInt("assembly_id"));
 		// TODO clr名は従属属性だからいらない?
 		setSpecifics(rs, "clr_name", obj);

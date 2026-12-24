@@ -33,6 +33,7 @@ import dev.sqlapp.data.schemas.User;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 public class SqlServer2000UserReader extends UserReader {
 
@@ -65,8 +66,8 @@ public class SqlServer2000UserReader extends UserReader {
 		User obj = new User(name);
 		obj.setLoginUserName(getString(rs, "login_user_name"));
 		obj.setCatalogName(catalog_name);
-		obj.setCreatedAt(rs.getTimestamp("create_date"));
-		obj.setLastAlteredAt(rs.getTimestamp("modify_date"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("create_date")));
+		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("modify_date")));
 		obj.setId("" + rs.getInt("principal_id"));
 		return obj;
 	}

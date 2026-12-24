@@ -35,6 +35,7 @@ import dev.sqlapp.data.db.dialect.mysql.sql.MySqlCreateEventFactory;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * MySqlのイベント読み込みクラス
@@ -87,20 +88,20 @@ public class MySqlEventReader extends EventReader {
 		} else {
 			obj.setStatement(rs.getString("EVENT_BODY"));
 		}
-		obj.setExecuteAt(rs.getTimestamp("EXECUTE_AT"));
+		obj.setExecuteAt(DateUtils.toLocalDateTime(rs.getTimestamp("EXECUTE_AT")));
 		obj.setEventType(getString(rs, "EVENT_TYPE"));
 		obj.setOnCompletion(getString(rs, "ON_COMPLETION"));
-		obj.setStarts(rs.getTimestamp("STARTS"));
-		obj.setEnds(rs.getTimestamp("ENDS"));
+		obj.setStarts(DateUtils.toLocalDateTime(rs.getTimestamp("STARTS")));
+		obj.setEnds(DateUtils.toLocalDateTime(rs.getTimestamp("ENDS")));
 		String status = getString(rs, "STATUS");
 		if (!Set.of("ENABLED", "DISABLED", "SLAVESIDE_DISABLED").contains(status == null ? "" : status))
 			throw new SQLException("Unsupported MySQL event status: " + status);
 		obj.setEnable("ENABLED".equals(status));
 		if ("SLAVESIDE_DISABLED".equals(status))
 			obj.getSpecifics().put(MySqlCreateEventFactory.STATUS, status);
-		obj.setLastExecuted(rs.getTimestamp("LAST_EXECUTED"));
-		obj.setCreatedAt(rs.getTimestamp("CREATED"));
-		obj.setLastAlteredAt(rs.getTimestamp("LAST_ALTERED"));
+		obj.setLastExecuted(DateUtils.toLocalDateTime(rs.getTimestamp("LAST_EXECUTED")));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATED")));
+		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("LAST_ALTERED")));
 		obj.setRemarks(getString(rs, "EVENT_COMMENT"));
 		return obj;
 	}

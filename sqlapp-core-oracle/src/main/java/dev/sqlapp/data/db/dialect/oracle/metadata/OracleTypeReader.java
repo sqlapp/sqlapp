@@ -35,6 +35,7 @@ import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.DoubleKeyMap;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * Oracleのタイプ読み込みクラス
@@ -80,8 +81,8 @@ public class OracleTypeReader extends TypeReader {
 		String name = getString(rs, "TYPE_NAME");
 		Type obj = new Type(name);
 		obj.setSchemaName(getString(rs, "OWNER"));
-		obj.setCreatedAt(rs.getTimestamp("CREATED"));
-		obj.setLastAlteredAt(rs.getTimestamp("LAST_DDL_TIME"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATED")));
+		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("LAST_DDL_TIME")));
 		if (!"VALID".equalsIgnoreCase(getString(rs, "STATUS"))) {
 			obj.setValid(false);
 		}

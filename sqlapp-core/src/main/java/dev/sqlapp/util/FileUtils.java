@@ -27,17 +27,13 @@ import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Reader;
-import java.io.Serializable;
 import java.io.UnsupportedEncodingException;
 import java.net.URI;
 import java.net.URL;
@@ -449,33 +445,6 @@ public final class FileUtils {
 	}
 
 	/**
-	 * オブジェクトの読み込み
-	 * 
-	 * @param filePath 読み込むファイルのパス
-	 */
-	@SuppressWarnings("unchecked")
-	public static <T> T readObject(final String filePath) {
-		FileInputStream inFile = null;
-		ObjectInputStream inObject = null;
-		try {
-			inFile = new FileInputStream(filePath);
-		} catch (final FileNotFoundException e) {
-			throw new RuntimeException(e);
-		}
-		try {
-			inObject = new ObjectInputStream(inFile);
-			return (T) inObject.readObject();
-		} catch (final IOException e) {
-			throw new RuntimeException(e);
-		} catch (final ClassNotFoundException e) {
-			throw new RuntimeException(e);
-		} finally {
-			close(inObject);
-			close(inFile);
-		}
-	}
-
-	/**
 	 * テキストファイルの書き込み
 	 * 
 	 * @param filePath 読み込むファイルのパス
@@ -526,31 +495,6 @@ public final class FileUtils {
 			throw new RuntimeException(e);
 		} finally {
 			close(bw);
-		}
-	}
-
-	/**
-	 * テキストファイルの書き込み
-	 * 
-	 * @param filePath 読み込むファイルのパス
-	 * @param obj      書き込オブジェクト
-	 */
-	public static void writeObject(final String filePath, final Serializable obj) {
-		FileOutputStream outFile = null;
-		try {
-			outFile = new FileOutputStream(filePath);
-		} catch (final FileNotFoundException e) {
-			throw new RuntimeException(e);
-		}
-		ObjectOutputStream outObject = null;
-		try {
-			outObject = new ObjectOutputStream(outFile);
-			outObject.writeObject(obj);
-		} catch (final IOException e) {
-			throw new RuntimeException(e);
-		} finally {
-			close(outObject);
-			close(outFile);
 		}
 	}
 

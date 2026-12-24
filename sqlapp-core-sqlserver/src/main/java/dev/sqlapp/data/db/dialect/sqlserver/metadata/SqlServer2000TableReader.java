@@ -39,6 +39,7 @@ import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * SqlServer2000のテーブル読み込み
@@ -84,7 +85,7 @@ public class SqlServer2000TableReader extends TableReader {
 		Table table = super.createTable(getString(rs, TABLE_NAME));
 		table.setCatalogName(getString(rs, CATALOG_NAME));
 		table.setSchemaName(getString(rs, SCHEMA_NAME));
-		table.setCreatedAt(rs.getTimestamp("create_date"));
+		table.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("create_date")));
 		table.setId("" + rs.getInt("table_id"));
 		table.setTableSpaceName(getString(rs, "file_group_name"));
 		table.setLobTableSpaceName(getString(rs, "lob_file_group_name"));

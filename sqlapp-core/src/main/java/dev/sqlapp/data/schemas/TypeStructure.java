@@ -1,6 +1,5 @@
 package dev.sqlapp.data.schemas;
 
-import java.io.Serializable;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -12,14 +11,14 @@ import java.util.stream.Collectors;
  * UNION. This notation describes metadata; it is not executable SQL.
  */
 public record TypeStructure(Kind kind, String scalarName, List<Field> fields, List<TypeStructure> arguments,
-		Integer cardinality) implements Serializable {
+		Integer cardinality) {
 	private static final long serialVersionUID = 1L;
 
 	public enum Kind {
 		SCALAR, LIST, ARRAY, MAP, STRUCT, UNION
 	}
 
-	public record Field(String name, TypeStructure type, Boolean nullable) implements Serializable {
+	public record Field(String name, TypeStructure type, Boolean nullable) {
 		public Field {
 			Objects.requireNonNull(name, "field name");
 			Objects.requireNonNull(type, "field type");

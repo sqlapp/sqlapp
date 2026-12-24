@@ -58,6 +58,7 @@ import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 public class Db2SchemaReader extends SchemaReader {
 
@@ -88,7 +89,7 @@ public class Db2SchemaReader extends SchemaReader {
 	protected Schema createSchema(ExResultSet rs) throws SQLException {
 		Schema obj = new Schema(getString(rs, SCHEMA_NAME));
 		obj.setRemarks(getString(rs, REMARKS));
-		obj.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 		return obj;
 	}
 

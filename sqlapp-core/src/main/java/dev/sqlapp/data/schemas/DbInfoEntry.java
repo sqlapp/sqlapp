@@ -21,13 +21,12 @@ package dev.sqlapp.data.schemas;
 
 import static dev.sqlapp.util.CommonUtils.compare;
 
-import java.io.Serializable;
 import java.util.Map;
 
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.ToStringBuilder;
 
-public final class DbInfoEntry implements Serializable, Comparable<DbInfoEntry>, Cloneable {
+public final class DbInfoEntry implements Comparable<DbInfoEntry>, Cloneable {
 	/**
 	 * serialVersionUID
 	 */

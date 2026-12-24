@@ -25,7 +25,7 @@ import java.util.Iterator;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
-import dev.sqlapp.data.interval.Interval;
+import dev.sqlapp.data.interval.IntervalValue;
 import dev.sqlapp.util.ToStringBuilder;
 
 public abstract class AbstractObjectIterator<T, S> implements Iterator<T>, Serializable, Cloneable {
@@ -52,9 +52,12 @@ public abstract class AbstractObjectIterator<T, S> implements Iterator<T>, Seria
 		assert (start != null);
 		assert (end != null);
 		Objects.requireNonNull(step, "step");
-		if ((step instanceof Integer integer && integer == 0) || (step instanceof Interval interval
-				&& interval.getMonthsFull() == 0 && interval.getSecondsFull() == 0 && interval.getNanos() == 0)) {
+		if (step instanceof Integer integer && integer == 0) {
 			throw new IllegalArgumentException("step must not be 0.");
+		}
+		if (step instanceof IntervalValue interval) {
+			// rejects zero and mixed-sign steps
+			IntervalSteps.isPositive(interval);
 		}
 		this.start = start;
 		this.end = end;

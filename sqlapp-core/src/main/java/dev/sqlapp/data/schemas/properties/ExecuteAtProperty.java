@@ -19,10 +19,7 @@
 
 package dev.sqlapp.data.schemas.properties;
 
-import java.sql.Timestamp;
-import java.util.Date;
-
-import dev.sqlapp.data.converter.Converters;
+import java.time.LocalDateTime;
 
 public interface ExecuteAtProperty<T> {
 	/**
@@ -30,16 +27,12 @@ public interface ExecuteAtProperty<T> {
 	 * 
 	 * @return the ExecuteAt
 	 */
-	Timestamp getExecuteAt();
+	LocalDateTime getExecuteAt();
 
 	/**
 	 * set ExecuteAt
 	 * 
 	 * @param ExecuteAt the ExecuteAt to set
 	 */
-	T setExecuteAt(Timestamp value);
-
-	default T setExecuteAt(Date value) {
-		return setExecuteAt(Converters.getDefault().convertObject(value, Timestamp.class));
-	}
+	T setExecuteAt(LocalDateTime value);
 }

@@ -248,9 +248,10 @@ public final class Column extends AbstractColumn<Column>
 			if (this.getArrayDimension() > 0) {
 				converter = new DefaultConverter();
 			} else if (this.getDataType() != null) {
-				converter = Converters.getDefault().getConverter(this.getDataType().getDefaultClass());
 				if (this.getDataType().getMetaTtype() == MetaType.INTERVAL) {
-					converter = new IntervalColumnConverter((Converter<?>) converter);
+					converter = new IntervalColumnConverter(this.getDataType());
+				} else {
+					converter = Converters.getDefault().getConverter(this.getDataType().getDefaultClass());
 				}
 			}
 			if (converter == null) {
@@ -269,9 +270,10 @@ public final class Column extends AbstractColumn<Column>
 		}
 		if (formatter == null) {
 			if (this.getDataType() != null) {
-				formatter = Converters.getDefault().getConverter(this.getDataType().getDefaultClass());
 				if (this.getDataType().getMetaTtype() == MetaType.INTERVAL) {
-					formatter = new IntervalColumnConverter((Converter<?>) formatter);
+					formatter = new IntervalColumnConverter(this.getDataType());
+				} else {
+					formatter = Converters.getDefault().getConverter(this.getDataType().getDefaultClass());
 				}
 			}
 			if (formatter == null) {

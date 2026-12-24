@@ -37,8 +37,7 @@ import java.util.NoSuchElementException;
 
 import org.junit.jupiter.api.Test;
 
-import dev.sqlapp.data.interval.IntervalDay;
-import dev.sqlapp.data.interval.IntervalMonth;
+import dev.sqlapp.data.interval.IntervalValue;
 import dev.sqlapp.util.DateUtils;
 
 public class IteratorsTest {
@@ -55,7 +54,7 @@ public class IteratorsTest {
 		assertSingle(start, Iterators.range(start, start.minusSeconds(1), -2));
 		final LocalDate date = LocalDate.of(2026, 1, 1);
 		assertSingle(date, Iterators.range(date, date.plusDays(1)));
-		assertSingle(date, Iterators.range(date, date.plusDays(1), new IntervalDay(1)));
+		assertSingle(date, Iterators.range(date, date.plusDays(1), IntervalValue.parse("P1D")));
 		assertSingle(java.sql.Date.valueOf(date),
 				Iterators.range(java.sql.Date.valueOf(date), java.sql.Date.valueOf(date.plusDays(1))));
 		assertThrows(NoSuchElementException.class, Iterators.range(start, start, 1).iterator()::next);
@@ -66,7 +65,9 @@ public class IteratorsTest {
 		final Instant start = Instant.EPOCH;
 		assertThrows(IllegalArgumentException.class, () -> Iterators.range(start, start.minusSeconds(1), 0));
 		final LocalDate date = LocalDate.of(2026, 1, 1);
-		assertThrows(IllegalArgumentException.class, () -> Iterators.range(date, date.plusDays(1), new IntervalDay(0)));
+		assertThrows(IllegalArgumentException.class, () -> Iterators.range(date, date.plusDays(1), IntervalValue.parse("P0D")));
+		assertThrows(IllegalArgumentException.class,
+				() -> Iterators.range(date, date.plusDays(1), IntervalValue.parse("P1DT-1H")).iterator().hasNext());
 	}
 
 	@Test
@@ -351,7 +352,7 @@ public class IteratorsTest {
 		Date test = null;
 		final Date last = DateUtils.parse("20121201", "yyyyMMdd");
 		int cnt = 0;
-		for (final Date val : Iterators.range(start, end, new IntervalMonth(1))) {
+		for (final Date val : Iterators.range(start, end, IntervalValue.parse("P1M"))) {
 			if (cnt == 11) {
 				test = val;
 			}
@@ -373,7 +374,7 @@ public class IteratorsTest {
 		Date test = null;
 		final Date last_1 = DateUtils.parse("20121130", "yyyyMMdd");
 		int cnt = 0;
-		for (final Date val : Iterators.range(start, end, new IntervalMonth(1))) {
+		for (final Date val : Iterators.range(start, end, IntervalValue.parse("P1M"))) {
 			if (cnt == 10) {
 				test = val;
 			}
@@ -392,7 +393,7 @@ public class IteratorsTest {
 	public void testLocalDate1() throws ParseException {
 		int cnt = 0;
 		LocalDate start = LocalDate.of(2021, 4, 1);
-		for (final LocalDate val : Iterators.range(start, LocalDate.of(2022, 4, 1), new IntervalDay(1))) {
+		for (final LocalDate val : Iterators.range(start, LocalDate.of(2022, 4, 1), IntervalValue.parse("P1D"))) {
 			assertEquals(start.plusDays(cnt), val);
 			cnt++;
 		}
@@ -417,7 +418,7 @@ public class IteratorsTest {
 		last_1.set(2011, 10, 30, 0, 0, 0);
 		last_1.set(Calendar.MILLISECOND, 0);
 		int cnt = 0;
-		for (final Calendar val : Iterators.range(start, end, new IntervalMonth(1))) {
+		for (final Calendar val : Iterators.range(start, end, IntervalValue.parse("P1M"))) {
 			if (cnt == 10) {
 				test = val;
 			}
@@ -439,7 +440,7 @@ public class IteratorsTest {
 		LocalDateTime test = null;
 		final LocalDateTime last_1 = LocalDateTime.of(2011, 11, 30, 0, 0, 0);
 		int cnt = 0;
-		for (final LocalDateTime val : Iterators.range(start, end, new IntervalMonth(1))) {
+		for (final LocalDateTime val : Iterators.range(start, end, IntervalValue.parse("P1M"))) {
 			if (cnt == 10) {
 				test = val;
 			}

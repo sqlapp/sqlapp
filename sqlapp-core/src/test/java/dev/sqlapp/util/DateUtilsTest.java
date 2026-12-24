@@ -22,9 +22,12 @@ package dev.sqlapp.util;
 import static dev.sqlapp.util.DateUtils.format;
 import static dev.sqlapp.util.DateUtils.parse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Time;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.text.ParseException;
 import java.util.Date;
 import java.util.TimeZone;
@@ -58,6 +61,26 @@ public class DateUtilsTest {
 		assertTrue(tmNext.compareTo(tm) > 0);
 		Time tmNext2 = DateUtils.addMilliSeconds(tmNext, -1);
 		assertEquals("23:59:59.999", format(tmNext2, "HH:mm:ss.SSS"));
+	}
+
+	@Test
+	public void toLocalDateTimeKeepsTheWallClockOfJdbcValues() {
+		final Timestamp timestamp = Timestamp.valueOf("2026-12-24 10:20:30.123456789");
+		assertEquals(LocalDateTime.of(2026, 12, 24, 10, 20, 30, 123_456_789), DateUtils.toLocalDateTime(timestamp));
+		assertEquals(LocalDateTime.of(2026, 12, 24, 0, 0),
+				DateUtils.toLocalDateTime(java.sql.Date.valueOf("2026-12-24")));
+		assertEquals(LocalDateTime.of(1970, 1, 1, 10, 20, 30), DateUtils.toLocalDateTime(Time.valueOf("10:20:30")));
+		assertEquals(LocalDateTime.of(2026, 12, 24, 10, 20, 30),
+				DateUtils.toLocalDateTime(new Date(Timestamp.valueOf("2026-12-24 10:20:30").getTime())));
+		assertNull(DateUtils.toLocalDateTime(null));
+	}
+
+	@Test
+	public void formatsLocalDateTime() {
+		final LocalDateTime value = LocalDateTime.of(2026, 1, 2, 3, 4, 5);
+		assertEquals("2026-01-02 03:04:05", format(value));
+		assertEquals("2026/01/02", format(value, "uuuu/MM/dd"));
+		assertNull(format((LocalDateTime) null));
 	}
 
 	@AfterEach

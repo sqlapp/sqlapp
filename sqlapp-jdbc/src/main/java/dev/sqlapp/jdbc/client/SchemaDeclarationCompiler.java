@@ -908,8 +908,7 @@ final class SchemaDeclarationCompiler {
 	}
 
 	/** Matches a CHECK keyword written at the start of a declared expression. */
-	private static final java.util.regex.Pattern CHECK_KEYWORD = java.util.regex.Pattern
-			.compile("(?i)^\\s*CHECK\\b");
+	private static final java.util.regex.Pattern CHECK_KEYWORD = java.util.regex.Pattern.compile("(?i)^\\s*CHECK\\b");
 
 	private void overlayCheck(final TableSpec spec, final DbCheck declared) {
 		final Table table = spec.table;
@@ -965,8 +964,7 @@ final class SchemaDeclarationCompiler {
 	 * was declared rather than exported.
 	 */
 	private boolean previouslyManaged(final Table table, final Constraint constraint) {
-		return previous.find(table).map(managed -> contains(managed.constraints(), constraint.getName()))
-				.orElse(false);
+		return previous.find(table).map(managed -> contains(managed.constraints(), constraint.getName())).orElse(false);
 	}
 
 	private static List<String> columns(final Table table) {

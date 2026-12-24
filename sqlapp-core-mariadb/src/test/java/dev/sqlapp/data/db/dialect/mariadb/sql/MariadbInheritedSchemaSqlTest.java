@@ -139,7 +139,7 @@ class MariadbInheritedSchemaSqlTest {
 		event.setDefiner("event owner@localhost");
 		event.setIntervalValue(2);
 		event.setIntervalField("HOUR");
-		event.setStarts(java.sql.Timestamp.valueOf("2030-01-01 00:00:00"));
+		event.setStarts(java.time.LocalDateTime.parse("2030-01-01T00:00:00"));
 		event.setEnable(false);
 		event.getSpecifics().put(dev.sqlapp.data.db.dialect.mysql.sql.MySqlCreateEventFactory.STATUS,
 				"SLAVESIDE_DISABLED");

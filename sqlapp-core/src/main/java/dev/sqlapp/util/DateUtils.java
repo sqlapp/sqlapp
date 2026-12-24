@@ -1356,6 +1356,55 @@ public final class DateUtils {
 	}
 
 	/**
+	 * Formats a date-time with a {@link java.time.format.DateTimeFormatter}
+	 * pattern.
+	 *
+	 * @param dateTime the value, or {@code null}
+	 * @param format   the pattern
+	 * @return the text, or {@code null} for {@code null}
+	 */
+	public static String format(final java.time.LocalDateTime dateTime, final String format) {
+		if (dateTime == null) {
+			return null;
+		}
+		return java.time.format.DateTimeFormatter.ofPattern(format).format(dateTime);
+	}
+
+	/**
+	 * Formats a date-time as {@value #DEFAULT_DATETIME_FORMAT}.
+	 *
+	 * @param dateTime the value, or {@code null}
+	 * @return the text, or {@code null} for {@code null}
+	 */
+	public static String format(final java.time.LocalDateTime dateTime) {
+		return format(dateTime, DEFAULT_DATETIME_FORMAT);
+	}
+
+	/**
+	 * Converts a JDBC or legacy date to a local date-time. A value without zone
+	 * information, such as {@link Timestamp} from {@code ResultSet#getTimestamp},
+	 * is read in the JVM default time zone, as the driver created it.
+	 *
+	 * @param date the value, or {@code null}
+	 * @return the local date-time, or {@code null} for {@code null}
+	 */
+	public static java.time.LocalDateTime toLocalDateTime(final java.util.Date date) {
+		if (date == null) {
+			return null;
+		}
+		if (date instanceof Timestamp timestamp) {
+			return timestamp.toLocalDateTime();
+		}
+		if (date instanceof java.sql.Date sqlDate) {
+			return sqlDate.toLocalDate().atStartOfDay();
+		}
+		if (date instanceof java.sql.Time time) {
+			return time.toLocalTime().atDate(java.time.LocalDate.of(1970, 1, 1));
+		}
+		return java.time.LocalDateTime.ofInstant(date.toInstant(), java.time.ZoneId.systemDefault());
+	}
+
+	/**
 	 * スレッドローカルをクリアします
 	 */
 	public static final void clear() {

@@ -49,6 +49,7 @@ import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.Table.TableDataStoreType;
 import dev.sqlapp.data.schemas.Table.TableType;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * Virtica Table Reader
@@ -81,7 +82,7 @@ public class VerticaTableReader extends TableReader {
 		Table obj = createTable(getString(rs, TABLE_NAME));
 		obj.setDialect(getDialect());
 		obj.setSchemaName(getString(rs, "TABLE_SCHEMA"));
-		obj.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 		obj.setId(rs.getString("TABLE_ID"));
 		if (rs.getBoolean("IS_TEMP_TABLE")) {
 			obj.setTableType(TableType.Temporary);
@@ -90,7 +91,7 @@ public class VerticaTableReader extends TableReader {
 			obj.setTableType(TableType.Flex);
 		}
 		obj.setTableDataStoreType(TableDataStoreType.Column);
-		obj.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 		obj.setRemarks(this.getString(rs, "COMMENT"));
 		obj.getSpecifics().put("IS_TEMP_TABLE", rs.getBoolean("IS_TEMP_TABLE"));
 		obj.getSpecifics().put("IS_FLEXTABLE", rs.getBoolean("IS_FLEXTABLE"));

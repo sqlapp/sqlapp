@@ -25,7 +25,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.Reader;
-import java.io.Serializable;
 import java.io.StringWriter;
 import java.io.Writer;
 import java.nio.file.Path;
@@ -42,7 +41,7 @@ import dev.sqlapp.util.StaxWriter;
  * 
  * @param <T>
  */
-public interface DbCommonObject<T extends DbCommonObject<?>> extends Serializable, Cloneable {
+public interface DbCommonObject<T extends DbCommonObject<?>> extends Cloneable {
 	/**
 	 * 指定したハンドラーでオブジェクトと等しいかを判定します
 	 * 

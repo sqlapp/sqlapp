@@ -24,7 +24,6 @@ import static dev.sqlapp.util.CommonUtils.eq;
 import static dev.sqlapp.util.CommonUtils.isEmpty;
 import static dev.sqlapp.util.CommonUtils.trim;
 
-import java.io.Serializable;
 import java.util.List;
 
 import javax.xml.stream.XMLStreamException;
@@ -52,7 +51,7 @@ import dev.sqlapp.util.ToStringBuilder;
  * 
  */
 public abstract class AbstractNamedObject<T extends AbstractNamedObject<T>> extends AbstractDbObject<T>
-		implements Serializable, Cloneable, NameProperty<T>, DisplayNameProperty<T>, DefinitionProperty<T>,
+		implements Cloneable, NameProperty<T>, DisplayNameProperty<T>, DefinitionProperty<T>,
 		StatementProperty<T>, ErrorMessagesProperty<T>, RemarksProperty<T>, DisplayRemarksProperty<T>,
 		VirtualProperty<T>, ValidProperty<T>, CaseSensitiveProperty<T> {
 	/**

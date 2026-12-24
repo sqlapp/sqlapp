@@ -19,7 +19,6 @@
 
 package dev.sqlapp.data.schemas;
 
-import java.io.Serializable;
 
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.HashCodeBuilder;
@@ -29,7 +28,7 @@ import dev.sqlapp.util.ToStringBuilder;
  * オブジェクトの変更状態抽象クラス
  * 
  */
-public abstract class AbstractDifference<T> implements Serializable, Difference<T>, Comparable<Difference<?>> {
+public abstract class AbstractDifference<T> implements Difference<T>, Comparable<Difference<?>> {
 	/**
 	 * serialVersionUID
 	 */

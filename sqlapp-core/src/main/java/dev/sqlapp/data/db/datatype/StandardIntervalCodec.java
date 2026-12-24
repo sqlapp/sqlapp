@@ -109,7 +109,7 @@ public final class StandardIntervalCodec {
 	}
 
 	/**
-	 * Converts canonical, legacy, Period or Duration values, or destination SQL
+	 * Converts IntervalValue, canonical text, Period or Duration values, or destination SQL
 	 * text.
 	 */
 	public Result convert(Object input) {

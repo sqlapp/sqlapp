@@ -38,6 +38,7 @@ import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.CommonUtils;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * MySqlの関数作成クラス
@@ -87,8 +88,8 @@ public class MySqlFunctionReader extends FunctionReader {
 		} catch (SQLException e) {
 			obj.setStatement(MySqlUtils.readBlobAsString(rs, "body"));
 		}
-		obj.setCreatedAt(rs.getTimestamp("created"));
-		obj.setLastAlteredAt(rs.getTimestamp("modified"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("created")));
+		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("modified")));
 		String paramList = getString(rs, "param_list");
 		String[] args = paramList.split("\\s*,\\s*");
 		for (String arg : args) {

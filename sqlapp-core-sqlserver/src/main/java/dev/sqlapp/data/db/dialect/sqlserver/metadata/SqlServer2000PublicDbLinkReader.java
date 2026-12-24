@@ -23,8 +23,8 @@ import static dev.sqlapp.util.CommonUtils.list;
 
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.util.List;
+import java.time.LocalDateTime;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.PublicDbLinkReader;
@@ -34,6 +34,7 @@ import dev.sqlapp.data.schemas.PublicDbLink;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * SQLServer2000のDBリンク作成クラス
@@ -71,7 +72,7 @@ public class SqlServer2000PublicDbLinkReader extends PublicDbLinkReader {
 		String connection_catalog = getString(rs, "catalog");
 		String userName = getString(rs, "user_name");
 		String data_source = getString(rs, "data_source");
-		Timestamp modifyDate = rs.getTimestamp("modify_date");
+		LocalDateTime modifyDate = DateUtils.toLocalDateTime(rs.getTimestamp("modify_date"));
 		PublicDbLink obj = new PublicDbLink(name);
 		obj.setUserId(userName);
 		obj.setDataSource(data_source);

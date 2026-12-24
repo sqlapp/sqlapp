@@ -169,7 +169,8 @@ class ReportReviewAutoLoaderTest {
 		new MigrationPlanIO().write(files.get(ReportReviewService.Type.SCHEMA_PLAN),
 				new MigrationPlan(false, null, 30L, 0, 0, List.of(), List.of(), null));
 		new MigrationExecutionReportIO().write(files.get(ReportReviewService.Type.SCHEMA_EXECUTION),
-				new MigrationExecutionReport(3, now, now, true, false, null, null, List.of(), List.of(), null));
+				new MigrationExecutionReport(MigrationExecutionReport.CURRENT_FORMAT_VERSION, now, now, true, false,
+						null, null, List.of(), List.of(), null));
 		new BulkMigrationOperationalReportIO().write(files.get(ReportReviewService.Type.BULK_OPERATIONAL),
 				new BulkMigrationOperationalReport(3, Instant.now(), "job", "plan", true, 0, 0, 0, List.of(), List.of(),
 						null, null, List.of(), null));

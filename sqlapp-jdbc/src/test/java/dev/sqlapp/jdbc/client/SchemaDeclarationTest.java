@@ -547,8 +547,9 @@ class SchemaDeclarationTest {
 		assertTrue(sql.contains("CONSTRAINT ck_acct_balance CHECK (balance >= 0"), sql);
 		assertTrue(SchemaDeclaration.builder().declare(Account.class).build().fingerprint()
 				.equals(SchemaDeclaration.builder().declare(Account.class).build().fingerprint()));
-		assertFalse(SchemaDeclaration.builder().declare(Account.class).build().fingerprint()
-				.equals(SchemaDeclaration.builder().declare(AccountRenamed.class).build().fingerprint()),
+		assertFalse(
+				SchemaDeclaration.builder().declare(Account.class).build().fingerprint()
+						.equals(SchemaDeclaration.builder().declare(AccountRenamed.class).build().fingerprint()),
 				"CHECK declarations are part of the declaration fingerprint");
 	}
 
@@ -589,8 +590,8 @@ class SchemaDeclarationTest {
 
 	@Test
 	void invalidChecksAreRejected() {
-		assertError(errors(SchemaDeclaration.builder().declare(BlankCheck.class), null, ManagedScope.EMPTY),
-				"ck_blank", "empty expression");
+		assertError(errors(SchemaDeclaration.builder().declare(BlankCheck.class), null, ManagedScope.EMPTY), "ck_blank",
+				"empty expression");
 		assertError(errors(SchemaDeclaration.builder().declare(KeywordCheck.class), null, ManagedScope.EMPTY),
 				"ck_keyword", "CHECK keyword");
 		assertError(errors(SchemaDeclaration.builder().declare(TwiceNamedCheck.class), null, ManagedScope.EMPTY),
@@ -618,9 +619,9 @@ class SchemaDeclarationTest {
 		same.getConstraints().addCheckConstraint("ck_acct_balance", "balance >= 0");
 		final Schema agreeing = new Schema();
 		agreeing.getTables().add(same);
-		assertEquals("balance >= 0",
-				check(table(SchemaDeclaration.builder().declare(Account.class).supplement(agreeing).build().compile()
-						.candidate(), "acct"), "ck_acct_balance").getExpression());
+		assertEquals("balance >= 0", check(table(
+				SchemaDeclaration.builder().declare(Account.class).supplement(agreeing).build().compile().candidate(),
+				"acct"), "ck_acct_balance").getExpression());
 	}
 
 	@Test
@@ -669,13 +670,16 @@ class SchemaDeclarationTest {
 		assertEquals("name <> ''", check(acct, "ck_acct_name").getExpression());
 		final List<SchemaDeclarationResult.Note> replaced = result.notes().stream()
 				.filter(n -> n.code() == Code.EXPRESSION_REPLACED).toList();
-		assertEquals(List.of("acct.ck_acct_balance"), replaced.stream().map(SchemaDeclarationResult.Note::object).toList());
-		assertTrue(replaced.get(0).message().contains("balance >= 0") && replaced.get(0).message().contains("balance > 0"),
+		assertEquals(List.of("acct.ck_acct_balance"),
+				replaced.stream().map(SchemaDeclarationResult.Note::object).toList());
+		assertTrue(
+				replaced.get(0).message().contains("balance >= 0") && replaced.get(0).message().contains("balance > 0"),
 				replaced.toString());
 		assertEquals("balance >= 0", check(table(first.candidate(), "acct"), "ck_acct_balance").getExpression(),
 				"The baseline is not modified");
 
-		// The same change against an export, or an expression that the scope does not manage, fails.
+		// The same change against an export, or an expression that the scope does not
+		// manage, fails.
 		assertError(errors(SchemaDeclaration.builder().declare(AccountChanged.class), first.candidate(),
 				first.managedScope()), "differs from the baseline", "baselineReportFile");
 		assertError(assertThrows(SchemaDeclarationException.class,

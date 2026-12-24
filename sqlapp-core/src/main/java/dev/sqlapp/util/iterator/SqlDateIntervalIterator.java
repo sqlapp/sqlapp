@@ -21,7 +21,7 @@ package dev.sqlapp.util.iterator;
 
 import java.sql.Date;
 
-import dev.sqlapp.data.interval.Interval;
+import dev.sqlapp.data.interval.IntervalValue;
 
 /**
  * For文の代わりに使用する<code>java.util.Date</code>のIterator
@@ -29,7 +29,7 @@ import dev.sqlapp.data.interval.Interval;
  * @author satoh
  *
  */
-final class SqlDateIntervalIterator extends AbstractObjectIterator<Date, Interval> {
+final class SqlDateIntervalIterator extends AbstractObjectIterator<Date, IntervalValue> {
 
 	/**
 	 * serialVersionUID
@@ -43,7 +43,7 @@ final class SqlDateIntervalIterator extends AbstractObjectIterator<Date, Interva
 	 * @param end   終了
 	 * @param step  ステップ
 	 */
-	public SqlDateIntervalIterator(final Date start, final Date end, final Interval step) {
+	public SqlDateIntervalIterator(final Date start, final Date end, final IntervalValue step) {
 		super(start, end, step);
 	}
 
@@ -54,12 +54,12 @@ final class SqlDateIntervalIterator extends AbstractObjectIterator<Date, Interva
 	 */
 	@Override
 	public boolean hasNext() {
-		return hasNextInDirection(step.isPositive());
+		return hasNextInDirection(IntervalSteps.isPositive(step));
 	}
 
 	@Override
 	protected Date getNext() {
-		return step.add(start, (int) this.count);
+		return new Date(IntervalSteps.add((java.util.Date) start, step, this.count).getTime());
 	}
 
 	/*

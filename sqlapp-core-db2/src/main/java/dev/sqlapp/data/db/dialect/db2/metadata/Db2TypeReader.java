@@ -36,6 +36,7 @@ import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.Type;
 import dev.sqlapp.data.schemas.Type.MetaType;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * Db2のタイプ読み込みクラス
@@ -96,8 +97,8 @@ public class Db2TypeReader extends TypeReader {
 					if (value != null)
 						obj.getSpecifics().put("DB2_" + key, value);
 				}
-			obj.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
-			obj.setLastAlteredAt(rs.getTimestamp("ALTER_TIME"));
+			obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
+			obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("ALTER_TIME")));
 		}
 		return obj;
 	}

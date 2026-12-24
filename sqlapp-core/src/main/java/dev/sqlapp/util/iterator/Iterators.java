@@ -31,7 +31,7 @@ import java.time.ZonedDateTime;
 import java.util.Calendar;
 import java.util.Date;
 
-import dev.sqlapp.data.interval.Interval;
+import dev.sqlapp.data.interval.IntervalValue;
 
 public class Iterators {
 
@@ -165,7 +165,7 @@ public class Iterators {
 	 * @param end      終了日付(含まない)
 	 * @param interval 間隔(秒単位)
 	 */
-	public static Iterable<Calendar> range(final Calendar start, final Calendar end, final Interval interval) {
+	public static Iterable<Calendar> range(final Calendar start, final Calendar end, final IntervalValue interval) {
 		return new ObjectIterable<Calendar>(new CalendarIntervalIterator(start, end, interval));
 	}
 
@@ -176,7 +176,7 @@ public class Iterators {
 	 * @param end      終了日付(含まない)
 	 * @param interval インターバル
 	 */
-	public static Iterable<Date> range(final Date start, final Date end, final Interval interval) {
+	public static Iterable<Date> range(final Date start, final Date end, final IntervalValue interval) {
 		return new ObjectIterable<Date>(new DateIntervalIterator(start, end, interval));
 	}
 
@@ -209,7 +209,7 @@ public class Iterators {
 	 * @param interval インターバル
 	 */
 	public static Iterable<ZonedDateTime> range(final ZonedDateTime start, final ZonedDateTime end,
-			final Interval interval) {
+			final IntervalValue interval) {
 		return new ObjectIterable<ZonedDateTime>(new ZonedDateTimeIntervalIterator(start, end, interval));
 	}
 
@@ -242,7 +242,7 @@ public class Iterators {
 	 * @param interval インターバル
 	 */
 	public static Iterable<OffsetDateTime> range(final OffsetDateTime start, final OffsetDateTime end,
-			final Interval interval) {
+			final IntervalValue interval) {
 		return new ObjectIterable<OffsetDateTime>(new OffsetDateTimeIntervalIterator(start, end, interval));
 	}
 
@@ -274,7 +274,7 @@ public class Iterators {
 	 * @param end      終了日付(含まない)
 	 * @param interval インターバル
 	 */
-	public static Iterable<OffsetTime> range(final OffsetTime start, final OffsetTime end, final Interval interval) {
+	public static Iterable<OffsetTime> range(final OffsetTime start, final OffsetTime end, final IntervalValue interval) {
 		return new ObjectIterable<OffsetTime>(new OffsetTimeIntervalIterator(start, end, interval));
 	}
 
@@ -307,7 +307,7 @@ public class Iterators {
 	 * @param interval インターバル
 	 */
 	public static Iterable<LocalDateTime> range(final LocalDateTime start, final LocalDateTime end,
-			final Interval interval) {
+			final IntervalValue interval) {
 		return new ObjectIterable<LocalDateTime>(new LocalDateTimeIntervalIterator(start, end, interval));
 	}
 
@@ -339,7 +339,7 @@ public class Iterators {
 	 * @param end      終了日付(含まない)
 	 * @param interval インターバル
 	 */
-	public static Iterable<Instant> range(final Instant start, final Instant end, final Interval interval) {
+	public static Iterable<Instant> range(final Instant start, final Instant end, final IntervalValue interval) {
 		return new ObjectIterable<Instant>(new InstantIntervalIterator(start, end, interval));
 	}
 
@@ -371,7 +371,7 @@ public class Iterators {
 	 * @param end      終了日付(含まない)
 	 * @param interval インターバル
 	 */
-	public static Iterable<LocalDate> range(final LocalDate start, final LocalDate end, final Interval interval) {
+	public static Iterable<LocalDate> range(final LocalDate start, final LocalDate end, final IntervalValue interval) {
 		return new ObjectIterable<LocalDate>(new LocalDateIntervalIterator(start, end, interval));
 	}
 
@@ -403,7 +403,7 @@ public class Iterators {
 	 * @param end      終了日付(含まない)
 	 * @param interval インターバル
 	 */
-	public static Iterable<LocalTime> range(final LocalTime start, final LocalTime end, final Interval interval) {
+	public static Iterable<LocalTime> range(final LocalTime start, final LocalTime end, final IntervalValue interval) {
 		return new ObjectIterable<LocalTime>(new LocalTimeIntervalIterator(start, end, interval));
 	}
 
@@ -435,7 +435,7 @@ public class Iterators {
 	 * @param end      終了日付(含まない)
 	 * @param interval インターバル
 	 */
-	public static Iterable<Timestamp> range(final Timestamp start, final Timestamp end, final Interval interval) {
+	public static Iterable<Timestamp> range(final Timestamp start, final Timestamp end, final IntervalValue interval) {
 		return new ObjectIterable<Timestamp>(new TimestampIntervalIterator(start, end, interval));
 	}
 
@@ -467,7 +467,7 @@ public class Iterators {
 	 * @param end      終了時刻(含まない)
 	 * @param interval インターバル
 	 */
-	public static Iterable<Time> range(final java.sql.Time start, final java.sql.Time end, final Interval interval) {
+	public static Iterable<Time> range(final java.sql.Time start, final java.sql.Time end, final IntervalValue interval) {
 		return new ObjectIterable<Time>(new TimeIntervalIterator(start, end, interval));
 	}
 

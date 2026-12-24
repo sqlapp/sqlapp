@@ -19,7 +19,7 @@
 
 package dev.sqlapp.data.schemas.properties;
 
-import java.sql.Timestamp;
+import java.time.LocalDateTime;
 
 public interface LockedAtProperty<T> {
 	/**
@@ -27,12 +27,12 @@ public interface LockedAtProperty<T> {
 	 * 
 	 * @return the lockedAt
 	 */
-	Timestamp getLockedAt();
+	LocalDateTime getLockedAt();
 
 	/**
 	 * set lockedAt
 	 * 
 	 * @param lockedAt the lockedAt to set
 	 */
-	T setLockedAt(Timestamp lockedAt);
+	T setLockedAt(LocalDateTime lockedAt);
 }

@@ -24,7 +24,7 @@ import static dev.sqlapp.util.CommonUtils.trim;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.math.BigInteger;
-import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -5367,7 +5367,7 @@ public enum SchemaProperties implements ISchemaProperty {
 
 		@Override
 		public Class<?> getValueClass() {
-			return Timestamp.class;
+			return LocalDateTime.class;
 		}
 
 		@Override
@@ -5377,12 +5377,12 @@ public enum SchemaProperties implements ISchemaProperty {
 
 		@Override
 		protected final boolean setValueInternal(final Object obj, final Object value) {
-			((StartsProperty<?>) obj).setStarts(converters.convertObject(value, Timestamp.class));
+			((StartsProperty<?>) obj).setStarts(converters.convertObject(value, LocalDateTime.class));
 			return true;
 		}
 
 		@Override
-		public Timestamp getValue(final Object obj) {
+		public LocalDateTime getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
 				return ((StartsProperty<?>) obj).getStarts();
 			}
@@ -5397,7 +5397,7 @@ public enum SchemaProperties implements ISchemaProperty {
 
 		@Override
 		public Class<?> getValueClass() {
-			return Timestamp.class;
+			return LocalDateTime.class;
 		}
 
 		@Override
@@ -5407,12 +5407,12 @@ public enum SchemaProperties implements ISchemaProperty {
 
 		@Override
 		protected final boolean setValueInternal(final Object obj, final Object value) {
-			((EndsProperty<?>) obj).setEnds(converters.convertObject(value, Timestamp.class));
+			((EndsProperty<?>) obj).setEnds(converters.convertObject(value, LocalDateTime.class));
 			return true;
 		}
 
 		@Override
-		public Timestamp getValue(final Object obj) {
+		public LocalDateTime getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
 				return ((EndsProperty<?>) obj).getEnds();
 			}
@@ -5427,7 +5427,7 @@ public enum SchemaProperties implements ISchemaProperty {
 
 		@Override
 		public Class<?> getValueClass() {
-			return Timestamp.class;
+			return LocalDateTime.class;
 		}
 
 		@Override
@@ -5437,12 +5437,12 @@ public enum SchemaProperties implements ISchemaProperty {
 
 		@Override
 		protected final boolean setValueInternal(final Object obj, final Object value) {
-			((ExecuteAtProperty<?>) obj).setExecuteAt(converters.convertObject(value, Timestamp.class));
+			((ExecuteAtProperty<?>) obj).setExecuteAt(converters.convertObject(value, LocalDateTime.class));
 			return true;
 		}
 
 		@Override
-		public Timestamp getValue(final Object obj) {
+		public LocalDateTime getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
 				return ((ExecuteAtProperty<?>) obj).getExecuteAt();
 			}
@@ -5457,7 +5457,7 @@ public enum SchemaProperties implements ISchemaProperty {
 
 		@Override
 		public Class<?> getValueClass() {
-			return Timestamp.class;
+			return LocalDateTime.class;
 		}
 
 		@Override
@@ -5467,12 +5467,12 @@ public enum SchemaProperties implements ISchemaProperty {
 
 		@Override
 		protected final boolean setValueInternal(final Object obj, final Object value) {
-			((LastExecutedProperty<?>) obj).setLastExecuted(converters.convertObject(value, Timestamp.class));
+			((LastExecutedProperty<?>) obj).setLastExecuted(converters.convertObject(value, LocalDateTime.class));
 			return true;
 		}
 
 		@Override
-		public Timestamp getValue(final Object obj) {
+		public LocalDateTime getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
 				return ((LastExecutedProperty<?>) obj).getLastExecuted();
 			}
@@ -6447,8 +6447,8 @@ public enum SchemaProperties implements ISchemaProperty {
 		}
 
 		@Override
-		public Class<Timestamp> getValueClass() {
-			return Timestamp.class;
+		public Class<LocalDateTime> getValueClass() {
+			return LocalDateTime.class;
 		}
 
 		@Override
@@ -6463,7 +6463,7 @@ public enum SchemaProperties implements ISchemaProperty {
 		}
 
 		@Override
-		public Timestamp getValue(final Object obj) {
+		public LocalDateTime getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
 				return ((PurgeStartProperty<?>) obj).getPurgeStart();
 			}
@@ -7399,8 +7399,8 @@ public enum SchemaProperties implements ISchemaProperty {
 		}
 
 		@Override
-		public Class<Timestamp> getValueClass() {
-			return Timestamp.class;
+		public Class<LocalDateTime> getValueClass() {
+			return LocalDateTime.class;
 		}
 
 		@Override
@@ -7415,7 +7415,7 @@ public enum SchemaProperties implements ISchemaProperty {
 		}
 
 		@Override
-		public Timestamp getValue(final Object obj) {
+		public LocalDateTime getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
 				return ((LockedAtProperty<?>) obj).getLockedAt();
 			}
@@ -7429,8 +7429,8 @@ public enum SchemaProperties implements ISchemaProperty {
 		}
 
 		@Override
-		public Class<Timestamp> getValueClass() {
-			return Timestamp.class;
+		public Class<LocalDateTime> getValueClass() {
+			return LocalDateTime.class;
 		}
 
 		@Override
@@ -7445,7 +7445,7 @@ public enum SchemaProperties implements ISchemaProperty {
 		}
 
 		@Override
-		public Timestamp getValue(final Object obj) {
+		public LocalDateTime getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
 				return ((ExpiredAtProperty<?>) obj).getExpiredAt();
 			}
@@ -7616,8 +7616,8 @@ public enum SchemaProperties implements ISchemaProperty {
 		}
 
 		@Override
-		public Class<Timestamp> getValueClass() {
-			return Timestamp.class;
+		public Class<LocalDateTime> getValueClass() {
+			return LocalDateTime.class;
 		}
 
 		@Override
@@ -7632,7 +7632,7 @@ public enum SchemaProperties implements ISchemaProperty {
 		}
 
 		@Override
-		public Timestamp getValue(final Object obj) {
+		public LocalDateTime getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
 				return ((CreatedAtProperty<?>) obj).getCreatedAt();
 			}
@@ -7646,8 +7646,8 @@ public enum SchemaProperties implements ISchemaProperty {
 		}
 
 		@Override
-		public Class<Timestamp> getValueClass() {
-			return Timestamp.class;
+		public Class<LocalDateTime> getValueClass() {
+			return LocalDateTime.class;
 		}
 
 		@Override
@@ -7662,7 +7662,7 @@ public enum SchemaProperties implements ISchemaProperty {
 		}
 
 		@Override
-		public Timestamp getValue(final Object obj) {
+		public LocalDateTime getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
 				return ((LastAlteredAtProperty<?>) obj).getLastAlteredAt();
 			}

@@ -23,9 +23,9 @@ import static dev.sqlapp.util.CommonUtils.list;
 
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.time.LocalDateTime;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.DbLinkReader;
@@ -35,6 +35,7 @@ import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * OracleのDBリンク作成クラス
@@ -69,7 +70,7 @@ public class OracleDbLinkReader extends DbLinkReader {
 
 	protected DbLink createDbLink(ExResultSet rs) throws SQLException {
 		String name = getString(rs, "DB_LINK");
-		Timestamp created = rs.getTimestamp("CREATED");
+		LocalDateTime created = DateUtils.toLocalDateTime(rs.getTimestamp("CREATED"));
 		DbLink dbLink = new DbLink(name);
 		dbLink.setSchemaName(getString(rs, "OWNER"));
 		dbLink.setUserId(getString(rs, "USERNAME"));

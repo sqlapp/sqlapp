@@ -36,6 +36,7 @@ import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * SqlServer2005のビュー読み込み
@@ -77,8 +78,8 @@ public class SqlServer2005ViewReader extends ViewReader {
 		Table obj = super.createTable(getString(rs, TABLE_NAME));
 		obj.setCatalogName(getString(rs, CATALOG_NAME));
 		obj.setSchemaName(getString(rs, SCHEMA_NAME));
-		obj.setCreatedAt(rs.getTimestamp("create_date"));
-		obj.setLastAlteredAt(rs.getTimestamp("modify_date"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("create_date")));
+		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("modify_date")));
 		String difinition = getString(rs, "definition");
 		if (this.getReaderOptions().isReadDefinition()) {
 			obj.setDefinition(difinition);

@@ -34,6 +34,7 @@ import dev.sqlapp.data.db.metadata.TriggerReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.Trigger;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * DB2のトリガー読み込みクラス
@@ -85,7 +86,7 @@ public class Db2TriggerReader extends TriggerReader {
 		trigger.setDefinition(getString(rs, "TEXT"));
 		trigger.setActionTiming(getString(rs, ACTION_TIMING));
 		trigger.setActionOrientation(getString(rs, ACTION_ORIENTATION));
-		trigger.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
+		trigger.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 		trigger.setValid("Y".equalsIgnoreCase(getString(rs, "VALID")));
 		trigger.setRemarks(getString(rs, REMARKS));
 		return trigger;

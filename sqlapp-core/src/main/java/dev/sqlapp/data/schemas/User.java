@@ -19,7 +19,7 @@
 
 package dev.sqlapp.data.schemas;
 
-import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.function.Supplier;
 
 import javax.xml.stream.XMLStreamException;
@@ -52,9 +52,9 @@ public final class User extends Principal<User>
 	/** ログインユーザー名 */
 	private String loginUserName = null;
 	/** ロックされた日時 */
-	private Timestamp lockedAt;
+	private LocalDateTime lockedAt;
 	/** expireされた日時 */
-	private Timestamp expiredAt;
+	private LocalDateTime expiredAt;
 	/** 管理者 */
 	private boolean admin = false;
 
@@ -150,7 +150,7 @@ public final class User extends Principal<User>
 	 * @return the lockedAt
 	 */
 	@Override
-	public Timestamp getLockedAt() {
+	public LocalDateTime getLockedAt() {
 		return lockedAt;
 	}
 
@@ -158,18 +158,18 @@ public final class User extends Principal<User>
 	 * @param lockedAt the lockedAt to set
 	 */
 	@Override
-	public User setLockedAt(Timestamp lockedAt) {
+	public User setLockedAt(LocalDateTime lockedAt) {
 		this.lockedAt = lockedAt;
 		return instance();
 	}
 
 	@Override
-	public Timestamp getExpiredAt() {
+	public LocalDateTime getExpiredAt() {
 		return this.expiredAt;
 	}
 
 	@Override
-	public User setExpiredAt(Timestamp value) {
+	public User setExpiredAt(LocalDateTime value) {
 		this.expiredAt = value;
 		return instance();
 	}

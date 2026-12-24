@@ -77,6 +77,12 @@ is to convert whenever a reasonable value exists rather than reject input.
   (2026-11)
 - When migrating a value that exceeds the target type's maximum precision (for
   example `DATETIME2`), round it to the maximum precision. (2026-11)
+- The Schema model is not `java.io.Serializable`. Schema XML is its persistence
+  format and `clone()` its copy mechanism; sqlapp offers no helper that
+  deserializes without an `ObjectInputFilter`. (2026-12)
+- Interval values are `IntervalValue`. Interval columns write canonical sqlapp
+  text and read SQL interval text only where the column qualifier makes it
+  unambiguous. (2026-12)
 
 ## Migration behavior
 

@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.LocalDateTime;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.io.UnsupportedEncodingException;
@@ -80,8 +81,8 @@ public abstract class AbstractDbObjectTest<T extends AbstractBaseDbObject<? supe
 
 	@Test
 	public void testDiff() throws XMLStreamException, UnsupportedEncodingException {
-		final Timestamp created = toTimestamp("2011-01-02 10:20:11");
-		final Timestamp lastAltered = toTimestamp("2011-01-02 10:20:35");
+		final LocalDateTime created = LocalDateTime.parse("2011-01-02T10:20:11");
+		final LocalDateTime lastAltered = LocalDateTime.parse("2011-01-02T10:20:35");
 		final T obj1 = getObject();
 		obj1.setCreatedAt(created);
 		obj1.setLastAlteredAt(lastAltered);

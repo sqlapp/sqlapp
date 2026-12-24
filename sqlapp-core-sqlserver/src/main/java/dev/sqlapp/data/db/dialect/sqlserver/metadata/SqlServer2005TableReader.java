@@ -43,6 +43,7 @@ import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.DoubleKeyMap;
+import dev.sqlapp.util.DateUtils;
 
 public class SqlServer2005TableReader extends SqlServer2000TableReader {
 
@@ -164,7 +165,7 @@ public class SqlServer2005TableReader extends SqlServer2000TableReader {
 	@Override
 	protected Table createTable(final ExResultSet rs) throws SQLException {
 		final Table table = super.createTable(rs);
-		table.setLastAlteredAt(rs.getTimestamp("modify_date"));
+		table.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("modify_date")));
 		final String partitionScheme = this.getString(rs, "partition_scheme");
 		if (!CommonUtils.isEmpty(partitionScheme)) {
 			table.toPartitioning().getPartitioning().setPartitionSchemeName(partitionScheme);

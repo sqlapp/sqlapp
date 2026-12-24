@@ -30,7 +30,7 @@ import java.time.temporal.TemporalAccessor;
 import java.util.Calendar;
 import java.util.function.Supplier;
 
-import dev.sqlapp.data.interval.Interval;
+import dev.sqlapp.data.interval.IntervalValue;
 import dev.sqlapp.util.DateUtils;
 
 /**
@@ -88,8 +88,9 @@ public class PeriodConverter extends AbstractConverter<Period> implements Suppli
 		try {
 			return Period.parse(text);
 		} catch (final DateTimeParseException e) {
-			final Interval interval = Interval.parse(text);
-			return Period.of(interval.getYears(), interval.getMonths(), interval.getDays());
+			final IntervalValue interval = IntervalValueConverter.parse(text.trim());
+			return Period.of(Math.toIntExact(interval.months() / 12), (int) (interval.months() % 12),
+					Math.toIntExact(interval.days()));
 		}
 	}
 

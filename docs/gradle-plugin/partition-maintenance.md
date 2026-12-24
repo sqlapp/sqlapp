@@ -944,10 +944,15 @@ policies:
   because Db2 LUW has no metadata-only cross-schema table rename.
 - Detached standalone tables are tracked by their `(TBSPACEID, TABLEID)` pair
   in `SYSCAT.TABLES` for `DROP` retirement.
-- Run lock uses `DBMS_LOCK` when the module exists in `SYSCAT.MODULES`, read
-  once per connection; otherwise it uses an in-JVM cooperative lock, and the
-  plan warns (`IN_JVM_RUN_LOCK`). An error of `DBMS_LOCK` itself, such as a
-  missing `EXECUTE` privilege, fails the operation instead of falling back. `lockTimeout` sets
+- Run lock uses `DBMS_LOCK` on Db2 12 and later when the module exists in
+  `SYSCAT.MODULES`, read once per connection; otherwise it uses an in-JVM
+  cooperative lock, and the plan warns (`IN_JVM_RUN_LOCK`). Db2 11.5 always
+  uses the in-JVM lock: its `DBMS_LOCK` keeps locks as rows of
+  `SYSTOOLS.DBMS_LOCK_DET`, fails a request for a held lock with SQLCODE
+  `-206`, and keeps the lock of a session that ended without a release
+  (checked on 11.5.8; 12.1.5 holds the lock with the session). An error of
+  `DBMS_LOCK` itself, such as a missing `EXECUTE` privilege, fails the
+  operation instead of falling back. `lockTimeout` sets
   `SET CURRENT LOCK TIMEOUT <seconds>` (restored afterwards; SQLCODE `-911` /
   `-913` with reason code `68` is `LOCK_TIMEOUT`), and `statementTimeout` uses
   the JDBC query timeout (SQLCODE `-952` / SQLSTATE `57014` is

@@ -5,34 +5,23 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
-import java.util.List;
 
 /**
  * Builds the input of a SHA-256 fingerprint from fields in a fixed order. Each
  * value is written as {@code length:value;} and the UTF-8 bytes are hashed; the
  * result is {@code sha256:} followed by lower-case hex.
  * <p>
- * {@link #addLegacy(Object)} reproduces the encoding of artifacts that already
- * shipped, such as migration plans and execution reports: the value is
- * {@link String#valueOf(Object)}, its length counts UTF-16 units, {@code null}
- * is written as the text {@code null} and lists use {@link List#toString()}.
- * That encoding cannot tell {@code null} from the string {@code "null"} or a
- * list from its text, so new artifacts use the typed methods instead, which
- * prefix each value with a type tag. Never change either encoding: stored
- * fingerprints depend on it.
+ * Every value is prefixed with a type tag, so {@code null} differs from the
+ * string {@code "null"}, a number from its text and a list from its elements.
+ * Lengths count UTF-16 units. Lists and maps are written as their size followed
+ * by their elements. Do not change the encoding: stored fingerprints depend on
+ * it; change the artifact's format version instead.
  * </p>
  * A fingerprint is not a signature. It is compared with an expected value kept
  * elsewhere.
  */
 public final class FingerprintBuilder {
 	private final StringBuilder value = new StringBuilder();
-
-	/** Appends a value with the legacy encoding; see the class description. */
-	public FingerprintBuilder addLegacy(final Object object) {
-		final String text = String.valueOf(object);
-		value.append(text.length()).append(':').append(text).append(';');
-		return this;
-	}
 
 	/** Appends {@code null} with the typed encoding. */
 	public FingerprintBuilder addNull() {

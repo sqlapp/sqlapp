@@ -36,6 +36,7 @@ import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.CommonUtils;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * SqlServer2005のトリガー読み込み
@@ -109,8 +110,8 @@ public class SqlServer2005TriggerReader extends TriggerReader {
 		// inserted updated deleted
 		// trigger.setActionReferenceNewRow(getString(rs,
 		// "NEWREFERENCINGNAME"));
-		trigger.setCreatedAt(rs.getTimestamp("create_date"));
-		trigger.setLastAlteredAt(rs.getTimestamp("modify_date"));
+		trigger.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("create_date")));
+		trigger.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("modify_date")));
 		trigger.setStatement(SqlServerUtils.getTriggerStatement(definition));
 		setSpecifics(rs, "is_not_for_replication", trigger);
 		return trigger;

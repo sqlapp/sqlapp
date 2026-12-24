@@ -1,6 +1,6 @@
 # 間隔値: 段階的な置換 {#interval-values-staged-replacement}
 
-`sqlapp-core` は、独立した不変の値 `dev.sqlapp.data.interval.IntervalValue` を提供します。従来の `Interval*` API は、4 つの保存されたフィールドを維持しながら、値の算術演算をこのモデルに委任するようになりました。 DataType 識別子、Schema XML メタデータ、およびファイル形式の選択は変更されません。新しい依存関係は必要ありません。新しい値の PostgreSQL JDBC/COPY のサポートについては、4 ステージで説明されています。専用の移行ファイル アダプターは後の段階に残ります。
+`sqlapp-core` は、すべての間隔値を不変の `dev.sqlapp.data.interval.IntervalValue` で表します。可変の従来クラス `Interval`、その 14 個の修飾子サブクラスおよびコンバーターは削除されました([従来 API の削除](#legacy-api-removal) を参照)。DataType 識別子と Schema XML メタデータは変更されません。以下の各節は、置き換えをどのように段階的に進めたかを記録しています。
 
 ```java
 var value = IntervalValue.parse("P1Y2M-3DT4H5M6.123456789S");
@@ -9,6 +9,29 @@ value.days();     // -3
 value.timePart(); // Duration: 14706 seconds and 123456789 nanoseconds
 value.toString(); // P14M-3DT14706.123456789S
 ```
+
+## 従来 API の削除 {#legacy-api-removal}
+
+`Interval`、`IntervalYear` ... `IntervalMinuteToSecond`、`LegacyIntervalSupport`、`Interval*Converter`/`Interval*ArrayConverter` クラス、および HSQL の 4 つの間隔コンバーターを削除しました。すべての `INTERVAL*` DataType は Java クラスとして `IntervalValue` を使用し、既定値は `IntervalValue.ZERO` です。`IntervalValue[]` は配列型として登録されています。
+
+| 以前 | 現在 |
+| --- | --- |
+| `new IntervalDayToSecond(1, 2, 3, 4)` | `new IntervalValue(0, 1, Duration.parse("PT2H3M4S"))` または `IntervalValue.parse("P1DT2H3M4S")` |
+| `IntervalYearToMonth.parse("1-2")` | `new StandardIntervalCodec(DataType.INTERVAL_YEAR_TO_MONTH, 18, 9).parse("1-2")` |
+| `interval.add(localDateTime)` | `localDateTime.plus(value)`(IntervalValue は `TemporalAmount`) |
+| `Iterators.range(start, end, new IntervalMonth(1))` | `Iterators.range(start, end, IntervalValue.parse("P1M"))` |
+| `interval.toIntervalValue()` | 不要 |
+
+値の加算は、合計月数、暦日、正確な時間部分の順に適用します。対象の時間型がサポートしない成分は捨てずに失敗します。たとえば `LocalDate.plus(IntervalValue.parse("PT1H"))` は UnsupportedTemporalTypeException をスローします。Iterator のステップは 0 以外で、符号が 1 つでなければなりません。符号が混在する場合、`signum()` は ArithmeticException をスローします。
+
+間隔列は `IntervalColumnConverter` でテキストを変換します。
+
+- sqlapp の正規テキスト(`P14M`)
+- 修飾子付き SQL リテラル(`INTERVAL '1-2' YEAR TO MONTH`。引用符は省略可)
+- すべてのフィールドに 1 つの符号を持つ完全形式 `[+-]Y-M-D H:M:S[.fraction]`
+- 13 個の標準修飾子では、その修飾子の SQL ペイロード(YEAR TO MONTH の `1-2`、DAY TO SECOND の `1 02:03:04.5`)
+
+間隔列は常に sqlapp の正規テキストを出力します。そのため CSV、TSV、JSON、XML のデータファイルには、従来クラス独自のテキストの代わりに `P14M` が書き込まれます。汎用の JDBC フォールバックハンドラーは、修飾子の標準 SQL ペイロード(`+1-02`)でバインドおよび読み取りを行います。INTERVAL と非標準の YEAR TO DAY には標準ペイロードがないため、正規テキストを使用します。`known-bug` 間隔テストタスクは、従来の回帰スイートとともに削除しました。
 
 ## モデルと正確な操作 {#model-and-exact-operations}
 
@@ -45,13 +68,13 @@ digit    = "0" | "1" | ... | "9"
  | `PT-0.000000001S` | `PT-0.000000001S` | 
  | `P-0DT-0.000S` | `PT0S` | 
 
-新しいパーサーは、従来の SQL 間隔テキストを読み取りません。既存の Converter および Interval パーサーは引き続きこれらの形式を所有します。 CSV の互換性は、既存のコンバータ出力と、CsvWriter/CsvParser を介した新しい正規文字列の転送の両方についてテストされます。これは、移行転送インポーターがまだ IntervalValue をサポートしていることを意味するものではありません。 CSV では、文字列を解釈するために Schema 列タイプが必要です。
+`IntervalValue.parse` は SQL 間隔テキストを読み取りません。修飾子を知っている列コンバーターが読み取ります([従来 API の削除](#legacy-api-removal) を参照)。 CSV の互換性は、既存のコンバータ出力と、CsvWriter/CsvParser を介した新しい正規文字列の転送の両方についてテストされます。これは、移行転送インポーターがまだ IntervalValue をサポートしていることを意味するものではありません。 CSV では、文字列を解釈するために Schema 列タイプが必要です。
 
 ## 回帰タスクとレビュー段階 {#regression-tasks-and-review-stages}
 
 ステージ 1 では、互換性テストと実行可能な既知の欠陥が追加されますが、本番環境の Java は変更されません。 Frozen Base64 Java シリアル化ストリームは、既存のすべての 15 Interval クラスをカバーします。実装を変更するときにそれらを再生成しないでください。これらは、古いものから新しいものへの読み取りと現在のライターのストリーム レイアウトを固定します。既存の CSV および Schema XML テストは、既知のバグを承認することなく、現在の外部形式を固定しています。
 
-通常のコアおよび PostgreSQL `test` タスクには、`@Tag("known-bug")` が含まれません。 Java 25 および Gradle ラッパーを使用して、明示的に失敗したスイートを実行します。
+通常のコアおよび PostgreSQL `test` タスクは `@Tag("known-bug")` を除外していました。明示的に失敗するスイートは次のコマンドで実行していましたが、このコマンドは従来 API とともに削除されました。
 
 ```powershell
 .\gradlew.bat :sqlapp-core:knownBugTest :sqlapp-core-postgres:knownBugTest --continue
@@ -62,6 +85,8 @@ digit    = "0" | "1" | ... | "9"
 ステージ 2 では、IntervalValue、その形式、焦点を絞ったテスト、およびこのドキュメントのみが追加されます。既存の Interval メソッドを委任したり、そのシリアル化フィールドを変更したりすることはありません。さらなる段階では、古いセッター セマンティクス、従来の Comparable、ドライバー固有の範囲と修飾子、および完全な DB/ファイル ラウンド トリップに対処する必要があります。
 
 ## ステージ 3: 従来の API 代表団 {#stage-3-legacy-api-delegation}
+
+このステージは置き換え済みです。従来 API は後に削除されました。
 
 従来の実装にはデプロイされたコンシューマはありません。したがって、下位互換性は受け入れ要件ではありません。正確性は、古い誤った結果よりも優先されます。 4 フィールド ストレージがこの実装で保持されたのは、テストされたファサードが新しいストレージ形式を必要としないためであり、将来のステージでそれを保持する必要があるという約束ではありません。凍結ストリームおよび CSV テストは、将来の再設計の制約ではなく、引き続き有用な回帰カバレッジです。
 
@@ -173,7 +198,7 @@ SQL リテラルには明示的な宛先精度が含まれており、JDBC と�
  | マイナス 1 ナノ秒 | PT-0.000000001S | 
  | ゼロ（入力負のゼロを含む） | PT0S | 
 
-入力では、既存の sqlapp Y/H/M コンポーネントおよび ASCII 小文字指定子も受け入れます。小数は秒のみ許可され、最大 9 桁です。日時の正規化は行われません。 P1D と PT24H は異なる値を保持します。 Long の月/日の制限と両方の期間境界の往復。 null 以外の空の文字列、空白、不正な形式のテキスト、余分な小数点以下の桁、および SQL/ベンダー間隔テキストは入力に失敗します。任意の文字列やゼロにはなりません。レガシー Interval オブジェクトは明示的な IntervalValue ブリッジを介してエクスポートできますが、レガシー テキストはこの新しいコマンド形式では受け入れられません。
+入力では、既存の sqlapp Y/H/M コンポーネントおよび ASCII 小文字指定子も受け入れます。小数は秒のみ許可され、最大 9 桁です。日時の正規化は行われません。 P1D と PT24H は異なる値を保持します。 Long の月/日の制限と両方の期間境界の往復。 null 以外の空の文字列、空白、不正な形式のテキスト、余分な小数点以下の桁、および SQL/ベンダー間隔テキストは入力に失敗します。任意の文字列やゼロにはなりません。削除された Interval クラスの従来テキストは、このコマンド形式では受け入れられません。
 
 CSV および TSV は、既存の引用符、ヘッダー、エンコード、null トークン、および空フィールド ポリシーを保持します。構成された null トークンに等しい正規間隔は、他のスカラー値と同様に、エクスポート時に拒否されます。 JSONL は、オブジェクトや数値ではなく、間隔を文字列として保存し、null を JSON null として保存します。プレビュー セルでは引用符付きの正規テキストが使用されます。ステージ 7 は、以下で説明するように間隔配列を追加します。
 

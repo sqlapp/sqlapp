@@ -59,6 +59,9 @@ public class RenderOptions implements Cloneable {
 		if (obj == null) {
 			return "";
 		}
+		if (obj instanceof java.time.LocalDateTime dateTime) {
+			return DateUtils.format(dateTime, dateTimeFormat);
+		}
 		return DateUtils.format((java.util.Date) obj, dateTimeFormat);
 	}
 

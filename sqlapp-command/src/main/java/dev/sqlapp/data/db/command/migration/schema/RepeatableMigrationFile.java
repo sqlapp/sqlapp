@@ -3,12 +3,9 @@ package dev.sqlapp.data.db.command.migration.schema;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -18,6 +15,7 @@ import dev.sqlapp.data.db.dialect.util.SqlSplitter;
 import dev.sqlapp.data.db.dialect.util.SqlSplitter.SplitResult;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.FileUtils;
+import dev.sqlapp.data.diagnostics.FingerprintBuilder;
 
 /** One name-addressed SQL migration reapplied whenever its content changes. */
 public record RepeatableMigrationFile(String name, File source, List<SplitResult> statements, String checksum) {
@@ -67,11 +65,6 @@ public record RepeatableMigrationFile(String name, File source, List<SplitResult
 	}
 
 	private static String checksum(final String sql) {
-		try {
-			return "sha256:" + HexFormat.of()
-					.formatHex(MessageDigest.getInstance("SHA-256").digest(sql.getBytes(StandardCharsets.UTF_8)));
-		} catch (final NoSuchAlgorithmException e) {
-			throw new IllegalStateException(e);
-		}
+		return FingerprintBuilder.sha256(sql.getBytes(StandardCharsets.UTF_8));
 	}
 }

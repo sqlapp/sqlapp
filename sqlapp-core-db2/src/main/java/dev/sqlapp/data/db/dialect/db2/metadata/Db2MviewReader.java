@@ -16,6 +16,7 @@ import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
+import dev.sqlapp.util.DateUtils;
 
 /** Db2 LUW MQTs retain the server's full CREATE TABLE definition. */
 public class Db2MviewReader extends MviewReader {
@@ -41,8 +42,8 @@ public class Db2MviewReader extends MviewReader {
 		mview.setSchemaName(getString(rs, SCHEMA_NAME));
 		mview.setDefinition(getString(rs, "TEXT"));
 		mview.setRemarks(getString(rs, REMARKS));
-		mview.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
-		mview.setLastAlteredAt(rs.getTimestamp("ALTER_TIME"));
+		mview.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
+		mview.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("ALTER_TIME")));
 		mview.setTableSpaceName(getString(rs, "TBSPACE"));
 		mview.setIndexTableSpaceName(getString(rs, "INDEX_TBSPACE"));
 		mview.setLobTableSpaceName(getString(rs, "LONG_TBSPACE"));

@@ -19,17 +19,10 @@
 
 package dev.sqlapp.data.schemas.properties;
 
-import java.sql.Timestamp;
-import java.util.Date;
-
-import dev.sqlapp.data.converter.Converters;
+import java.time.LocalDateTime;
 
 public interface StartsProperty<T> {
-	Timestamp getStarts();
+	LocalDateTime getStarts();
 
-	T setStarts(Timestamp starts);
-
-	default T setStarts(Date starts) {
-		return setStarts(Converters.getDefault().convertObject(starts, Timestamp.class));
-	}
+	T setStarts(LocalDateTime starts);
 }

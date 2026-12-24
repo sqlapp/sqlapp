@@ -21,7 +21,7 @@ package dev.sqlapp.data.schemas;
 
 import static dev.sqlapp.util.CommonUtils.isEmpty;
 
-import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.function.Supplier;
 
 import javax.xml.stream.XMLStreamException;
@@ -93,7 +93,7 @@ public final class MviewLog extends AbstractSchemaObject<MviewLog> implements Ha
 	/**
 	 * 11gR2項目 遅延消去の場合、消去が開始された日付
 	 */
-	private Timestamp purgeStart = null;
+	private LocalDateTime purgeStart = null;
 	/**
 	 * 11gR2項目 遅延消去の場合、消去の間隔
 	 */
@@ -395,12 +395,12 @@ public final class MviewLog extends AbstractSchemaObject<MviewLog> implements Ha
 	}
 
 	@Override
-	public Timestamp getPurgeStart() {
+	public LocalDateTime getPurgeStart() {
 		return purgeStart;
 	}
 
 	@Override
-	public MviewLog setPurgeStart(Timestamp purgeStart) {
+	public MviewLog setPurgeStart(LocalDateTime purgeStart) {
 		this.purgeStart = purgeStart;
 		return this;
 	}

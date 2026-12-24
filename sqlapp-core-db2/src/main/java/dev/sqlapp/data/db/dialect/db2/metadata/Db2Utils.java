@@ -34,6 +34,7 @@ import dev.sqlapp.data.db.metadata.ReaderOptions;
 import dev.sqlapp.data.schemas.IndexType;
 import dev.sqlapp.data.schemas.Routine;
 import dev.sqlapp.jdbc.ExResultSet;
+import dev.sqlapp.util.DateUtils;
 
 public class Db2Utils {
 
@@ -80,8 +81,8 @@ public class Db2Utils {
 							.encodeToString(replayDefinition.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 			}
 		}
-		obj.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
-		obj.setLastAlteredAt(rs.getTimestamp("ALTER_TIME"));
+		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
+		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("ALTER_TIME")));
 		obj.setClassName(getString(rs, "CLASS"));
 		obj.setValid("Y".equalsIgnoreCase(getString(rs, "VALID")));
 		obj.setRemarks(getString(rs, "REMARKS"));

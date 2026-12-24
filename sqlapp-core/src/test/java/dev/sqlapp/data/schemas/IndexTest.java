@@ -19,7 +19,7 @@
 
 package dev.sqlapp.data.schemas;
 
-import static dev.sqlapp.util.CommonUtils.newTimestamp;
+import java.time.LocalDateTime;
 
 public class IndexTest extends AbstractDbObjectTest<Index> {
 
@@ -33,7 +33,7 @@ public class IndexTest extends AbstractDbObjectTest<Index> {
 		index.setUnique(true);
 		index.setCompression(true);
 		index.setTableSpaceName("tableSpaceA");
-		index.setCreatedAt(newTimestamp());
+		index.setCreatedAt(LocalDateTime.now());
 		index.setWhere("colA!=1");
 		// パーティショニング
 		final Partitioning partitioning = new Partitioning();

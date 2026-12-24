@@ -406,7 +406,18 @@ class Db2PartitionMaintenanceTest {
 				.isDbmsLockAvailable(lockConnection("DB2LOCK", new boolean[] { false }, true, 0, null)));
 		assertFalse(Db2PartitionApplySupport
 				.isDbmsLockAvailable(lockConnection("DB2LOCK", new boolean[] { false }, false, 0, null)));
+		// Db2 11.5 keeps DBMS_LOCK in a table and loses track of it: an in-JVM lock
+		majorVersion = 11;
+		try {
+			assertFalse(Db2PartitionApplySupport
+					.isDbmsLockAvailable(lockConnection("DB2LOCK", new boolean[] { false }, true, 0, null)));
+		} finally {
+			majorVersion = 12;
+		}
 	}
+
+	/** {@code getDatabaseMajorVersion()} of the lock connections. */
+	private static int majorVersion = 12;
 
 	/**
 	 * A connection for the run lock: {@code moduleExists} is what
@@ -426,6 +437,11 @@ class Db2PartitionMaintenanceTest {
 		return (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(loader,
 				new Class<?>[] { java.sql.Connection.class }, (p, m, a) -> switch (m.getName()) {
 				case "isClosed" -> closed[0];
+				case "getMetaData" -> java.lang.reflect.Proxy.newProxyInstance(loader,
+						new Class<?>[] { java.sql.DatabaseMetaData.class }, (mp, mm, ma) -> switch (mm.getName()) {
+						case "getDatabaseMajorVersion" -> majorVersion;
+						default -> throw new UnsupportedOperationException(mm.getName());
+						});
 				case "prepareCall" -> {
 					if (callError != null) {
 						throw callError;

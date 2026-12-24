@@ -259,9 +259,9 @@ class SchemaMigrationExecutionPanelTest {
 	private static SchemaMigrationExecutionService.Outcome outcome(final SchemaMigrationPlanningService.Result reviewed,
 			final boolean successful) {
 		final long now = System.currentTimeMillis();
-		final var report = new MigrationExecutionReport(3, now, now, successful, true,
-				reviewed.artifact().plan().databaseIdentity(), reviewed.artifact().planFingerprint(), List.of(1L),
-				successful ? List.of(1L) : List.of(), null);
+		final var report = new MigrationExecutionReport(MigrationExecutionReport.CURRENT_FORMAT_VERSION, now, now,
+				successful, true, reviewed.artifact().plan().databaseIdentity(), reviewed.artifact().planFingerprint(),
+				List.of(1L), successful ? List.of(1L) : List.of(), null);
 		return new SchemaMigrationExecutionService.Outcome(report, new ReportReviewService().schemaExecution(report),
 				successful ? null : "Execution failed");
 	}

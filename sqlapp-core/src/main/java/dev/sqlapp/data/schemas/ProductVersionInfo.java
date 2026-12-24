@@ -19,7 +19,6 @@
 
 package dev.sqlapp.data.schemas;
 
-import java.io.Serializable;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
@@ -32,7 +31,7 @@ import dev.sqlapp.util.CommonUtils;
  * @author tatsuo satoh
  * 
  */
-public class ProductVersionInfo extends AbstractBean implements Serializable {
+public class ProductVersionInfo extends AbstractBean {
 
 	/**
 	 * serialVersionUID

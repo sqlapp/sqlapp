@@ -19,17 +19,10 @@
 
 package dev.sqlapp.data.schemas.properties;
 
-import java.sql.Timestamp;
-import java.util.Date;
-
-import dev.sqlapp.data.converter.Converters;
+import java.time.LocalDateTime;
 
 public interface EndsProperty<T> {
-	Timestamp getEnds();
+	LocalDateTime getEnds();
 
-	T setEnds(Timestamp ends);
-
-	default T setEnds(Date ends) {
-		return setEnds(Converters.getDefault().convertObject(ends, Timestamp.class));
-	}
+	T setEnds(LocalDateTime ends);
 }

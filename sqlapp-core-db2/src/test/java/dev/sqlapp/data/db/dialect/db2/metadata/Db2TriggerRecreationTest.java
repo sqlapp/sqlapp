@@ -2,6 +2,7 @@
 package dev.sqlapp.data.db.dialect.db2.metadata;
 
 import static org.junit.jupiter.api.Assertions.*;
+import java.time.LocalDateTime;
 import java.io.StringReader;
 import java.sql.*;
 import java.util.*;
@@ -121,10 +122,10 @@ class Db2TriggerRecreationTest {
 		Schema schema = new Schema("APP");
 		Trigger later = new Trigger("A")
 				.setDefinition("CREATE TRIGGER APP.A AFTER INSERT ON APP.T FOR EACH ROW VALUES 2")
-				.setCreatedAt(Timestamp.valueOf("2026-01-02 00:00:00"));
+				.setCreatedAt(LocalDateTime.parse("2026-01-02T00:00:00"));
 		Trigger earlier = new Trigger("Z")
 				.setDefinition("CREATE TRIGGER APP.Z AFTER INSERT ON APP.T FOR EACH ROW VALUES 1")
-				.setCreatedAt(Timestamp.valueOf("2026-01-01 00:00:00"));
+				.setCreatedAt(LocalDateTime.parse("2026-01-01T00:00:00"));
 		schema.getTriggers().add(later);
 		schema.getTriggers().add(earlier);
 		Schema restored = SchemaUtils.readXml(new StringReader(schema.asXml()));

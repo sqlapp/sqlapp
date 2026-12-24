@@ -17,6 +17,25 @@
 - [x] バージョン追加の途中で見つけた不具合: `setSequenceSchemaName`が`Sequence`全体を置き換え、
   XMLの属性順によってはidentityの開始値と増分が失われていました。シーケンスを複製するようにし、
   属性は文書の順に適用します(`ColumnTest`)。
+- [x] `FingerprintBuilder.addLegacy`を削除しました。移行計画(形式10)、実行レポート(形式4)、環境スナップショット(形式2)は
+  型付きエンコーディングを使い、それより前の形式を拒否します(`MigrationFingerprintGoldenTest`)。
+  データベース接続のフィンガープリントと`runMigrationPipeline`のパイプラインのフィンガープリントも同じエンコーディングを使い、
+  バイト列だけのハッシュは`FingerprintBuilder.sha256`を呼びます。そのままにしたもの: SCD2構成のフィンガープリント
+  (すでに長さの前置きと`null`の印があります)、ジョブ修復計画のフィンガープリント(sqlapp-coreで計算する値と一致させる必要があります)、
+  16進だけの`sha256sum`マニフェスト、名前にだけ使うハッシュ。
+- [x] 9つの日時Schemaプロパティ(`CreatedAt`、`LastAlteredAt`、`LockedAt`、`ExpiredAt`、`ExecuteAt`、`LastExecuted`、
+  `Starts`、`Ends`、`PurgeStart`)を`LocalDateTime`にし、`Date`のオーバーロードを削除しました。
+  リーダーはJVMの既定のタイムゾーンで`DateUtils.toLocalDateTime`により変換します。
+- [x] コンパイルされていなかった`module-info.java`を削除しました。共通のビルド規約により、すべてのjarは成果物名から
+  名付けた自動モジュールです(`sqlapp-core-db2`は`dev.sqlapp.core.db2`)。サービスは`META-INF/services`だけで登録します
+  (誤った`Virtica`という名前は`module-info.java`にしかありませんでした)。
+- [x] 可変の`Interval`ファサード、そのサブクラス14個、`LegacyIntervalSupport`と従来の間隔コンバーターを削除しました。
+  すべての`INTERVAL*` DataTypeは`TemporalAmount`になった`IntervalValue`を使います。間隔列は正規テキスト、
+  修飾子付きSQLリテラル、標準修飾子のペイロードを読み、正規テキストを書きます(`IntervalValueColumnTest`)。
+- [x] Schemaモデルは`Serializable`ではなくなりました(`DbCommonObject`、名前付きオブジェクトとスキーマオブジェクトの基底、
+  差分、`DbInfo`、`TypeStructure`。`SchemaModelSerializationTest`)。`BinaryUtils.toObject`/`toBinary(Object)`、
+  `FileUtils.readObject`/`writeObject`、`CommonUtils.copy`を削除し、バイナリコンバーターは未知のオブジェクトを
+  Javaシリアライズしなくなりました。不要になったモデルクラスの`serialVersionUID`フィールドの削除は残っています。
 
 対応しないと決めたもの(2026-12-24):
 
@@ -27,17 +46,9 @@
 
 - [ ] Schema XMLで資格情報を既定で読み書きしない: `User.password`(MySQL、Oracle、PostgreSQLのリーダーが読むハッシュ)と
   H2テーブルリンクの平文パスワード。`equals`と`toString`からも外します。
-- [ ] `FingerprintBuilder.addLegacy`を削除する: `null`と`"null"`を区別できません。
-  `MigrationPlanArtifact`と`MigrationExecutionReport`(sqlapp-command)を型付きエンコーディングへ移します。
-  sqlapp-commandで個別に書かれた他のSHA-256フィンガープリントにも`FingerprintBuilder`を使うか検討します。
-- [ ] 9つのSchemaプロパティ(`CreatedAt`、`LastAlteredAt`、`LockedAt`、`ExpiredAt`、`ExecuteAt`、`LastExecuted`、
-  `Starts`、`Ends`、`PurgeStart`)の`java.sql.Timestamp`をjava.timeにし、`Date`のオーバーロードを削除します。
 
 公開APIとモジュール境界:
 
-- [ ] `module-info.java`はコンパイルされておらず(jarは`Automatic-Module-Name`を使用)、実態とずれています。
-  他モジュールが使う13パッケージがexportされず、いくつかのサービスの`uses`がなく、Dialectのjarにはモジュール名がありません。
-  テスト付きでJPMSを採用するか、ファイルを削除してすべてのjarに名前を付けます。
 - [ ] `dev.sqlapp.jdbc.bulk`(139クラス)を分割する: bulk insertとupsertは残し、一括移行ジョブとTransformの実行は
   専用パッケージへ移します。クラス名はsqlapp Transformの決定どおり変えません。
 - [ ] 外部ライブラリの型と依存: univocity-parsers(メンテナンス停止)の型が`CsvParser`、`TsvParser`、`FixedWidthParser`と
@@ -46,10 +57,6 @@
   2-way SQLの式言語にMVELを使い続けるか決めます。
 - [ ] `Converters.getDefault()`(呼び出し175箇所)を不変にし、カスタマイズしたインスタンスは明示的に渡します。
   静的な`DefaultSqlExecutor.setInstance`も置き換えます。
-- [ ] 可変の`Interval`ファサード、そのサブクラス15個と`LegacyIntervalSupport`を廃止し、`IntervalValue`に統一します
-  (mainで約55ファイル)。
-- [ ] Schemaモデルが`Serializable`を保つか決め、フィルタなしでデシリアライズする公開ヘルパー
-  (`BinaryUtils.toObject`、`FileUtils.readObject`、`CommonUtils.copy`。mainからの呼び出しなし)を削除します。
 
 整理と調査:
 

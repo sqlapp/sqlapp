@@ -19,10 +19,6 @@
 
 package dev.sqlapp.util;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.math.BigDecimal;
@@ -2803,26 +2799,6 @@ public final class CommonUtils {
 			return "";
 		}
 		return value.substring(i, j + 1);
-	}
-
-	/**
-	 * オブジェクトのコピー
-	 * 
-	 * @param <T>
-	 * @param targetObject
-	 */
-	public static <T> T copy(final Object targetObject) {
-		try {
-			final ByteArrayOutputStream bos = new ByteArrayOutputStream();
-			final ObjectOutputStream oos = new ObjectOutputStream(bos);
-			oos.writeObject(targetObject);
-			final ObjectInputStream ois = new ObjectInputStream(new ByteArrayInputStream(bos.toByteArray()));
-			@SuppressWarnings("unchecked")
-			final T val = (T) (ois.readObject());
-			return val;
-		} catch (final Exception e) {
-			throw new RuntimeException(e);
-		}
 	}
 
 	/**

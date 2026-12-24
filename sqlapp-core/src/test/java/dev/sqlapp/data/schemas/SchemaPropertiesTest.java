@@ -27,9 +27,9 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.math.BigInteger;
-import java.sql.Timestamp;
 import java.sql.Types;
 import java.text.ParseException;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -42,7 +42,6 @@ import dev.sqlapp.data.schemas.properties.AdminProperty;
 import dev.sqlapp.data.schemas.properties.ISchemaProperty;
 import dev.sqlapp.util.ClassFinder;
 import dev.sqlapp.util.CommonUtils;
-import dev.sqlapp.util.DateUtils;
 
 /**
  * SchemaProperties
@@ -198,13 +197,16 @@ public class SchemaPropertiesTest {
 				prop.setValue(obj, BigInteger.valueOf(2));
 				assertEquals(BigInteger.valueOf(2), prop.getValue(obj), getMessage(obj, prop));
 			}
-		} else if (Timestamp.class.equals(prop.getValueClass())) {
+		} else if (LocalDateTime.class.equals(prop.getValueClass())) {
 			final boolean bool = prop.setValue(obj, null);
 			if (bool) {
 				assertEquals(null, prop.getValue(obj), getMessage(obj, prop));
-				final Timestamp ts = DateUtils.toTimestamp("2017-01-23 10:13:40", "yyyy-MM-dd HH:mm:ss");
-				prop.setValue(obj, ts);
-				assertEquals(ts, prop.getValue(obj), getMessage(obj, prop));
+				final LocalDateTime value = LocalDateTime.of(2017, 1, 23, 10, 13, 40, 120_000_000);
+				prop.setValue(obj, value);
+				assertEquals(value, prop.getValue(obj), getMessage(obj, prop));
+				// Schema XML text
+				prop.setValue(obj, "2017-01-23 10:13:40.12");
+				assertEquals(value, prop.getValue(obj), getMessage(obj, prop));
 				prop.setValue(obj, null);
 				assertEquals(null, prop.getValue(obj), getMessage(obj, prop));
 			}

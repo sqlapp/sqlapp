@@ -19,7 +19,6 @@
 
 package dev.sqlapp.data.converter;
 
-import static dev.sqlapp.util.BinaryUtils.toBinary;
 
 import java.io.InputStream;
 import java.lang.reflect.Array;
@@ -100,7 +99,8 @@ public abstract class AbstractBinaryConverter extends AbstractConverter<byte[]> 
 			}
 			return bytes;
 		}
-		return toBinary(value);
+		// Java serialization is not a binary value format.
+		throw new ConverterException("Unsupported value for binary conversion: " + value.getClass().getName());
 	}
 
 	private static byte zero = (byte) 0;

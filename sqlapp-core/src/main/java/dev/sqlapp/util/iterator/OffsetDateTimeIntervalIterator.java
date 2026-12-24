@@ -21,7 +21,7 @@ package dev.sqlapp.util.iterator;
 
 import java.time.OffsetDateTime;
 
-import dev.sqlapp.data.interval.Interval;
+import dev.sqlapp.data.interval.IntervalValue;
 
 /**
  * For文の代わりに使用する<code>java.time.OffsetDateTime</code>のIterator
@@ -29,7 +29,7 @@ import dev.sqlapp.data.interval.Interval;
  * @author satoh
  *
  */
-final class OffsetDateTimeIntervalIterator extends AbstractObjectIterator<OffsetDateTime, Interval> {
+final class OffsetDateTimeIntervalIterator extends AbstractObjectIterator<OffsetDateTime, IntervalValue> {
 
 	/**
 	 * serialVersionUID
@@ -43,7 +43,7 @@ final class OffsetDateTimeIntervalIterator extends AbstractObjectIterator<Offset
 	 * @param end   終了
 	 * @param step  ステップ
 	 */
-	public OffsetDateTimeIntervalIterator(final OffsetDateTime start, final OffsetDateTime end, final Interval step) {
+	public OffsetDateTimeIntervalIterator(final OffsetDateTime start, final OffsetDateTime end, final IntervalValue step) {
 		super(start, end, step);
 	}
 
@@ -54,12 +54,12 @@ final class OffsetDateTimeIntervalIterator extends AbstractObjectIterator<Offset
 	 */
 	@Override
 	public boolean hasNext() {
-		return hasNextInDirection(step.isPositive());
+		return hasNextInDirection(IntervalSteps.isPositive(step));
 	}
 
 	@Override
 	protected OffsetDateTime getNext() {
-		return step.add(start, (int) this.count);
+		return IntervalSteps.add(start, step, this.count);
 	}
 
 	/*

@@ -19,7 +19,7 @@
 
 package dev.sqlapp.data.schemas.properties;
 
-import java.sql.Timestamp;
+import java.time.LocalDateTime;
 
 public interface ExpiredAtProperty<T> {
 	/**
@@ -27,12 +27,12 @@ public interface ExpiredAtProperty<T> {
 	 * 
 	 * @return the ExpiredAt
 	 */
-	Timestamp getExpiredAt();
+	LocalDateTime getExpiredAt();
 
 	/**
 	 * set value
 	 * 
 	 * @param value the value to set
 	 */
-	T setExpiredAt(Timestamp value);
+	T setExpiredAt(LocalDateTime value);
 }

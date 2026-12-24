@@ -26,10 +26,7 @@ import java.sql.SQLException;
 import java.sql.Types;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.datatype.JdbcTypeHandler;
-import dev.sqlapp.data.interval.Interval;
 import dev.sqlapp.data.interval.IntervalValue;
-import dev.sqlapp.data.interval.IntervalYearToDay;
-import dev.sqlapp.data.interval.IntervalHourToSecond;
 import dev.sqlapp.data.schemas.Column;
 
 /**
@@ -136,12 +133,11 @@ public final class HiRDBIntervalJdbcTypeHandler implements JdbcTypeHandler {
 	public BigDecimal encode(Object input) {
 		if (input instanceof BigDecimal decimal)
 			input = decode(decimal);
-		IntervalValue value = input instanceof Interval interval ? interval.toIntervalValue()
-				: input instanceof IntervalValue interval ? interval
-						: input instanceof String text ? IntervalValue.parse(text) : null;
+		IntervalValue value = input instanceof IntervalValue interval ? interval
+				: input instanceof String text ? IntervalValue.parse(text) : null;
 		if (value == null)
 			throw new IllegalArgumentException(
-					"HiRDB interval requires an Interval, IntervalValue, ISO interval text or BigDecimal");
+					"HiRDB interval requires an IntervalValue, ISO interval text or BigDecimal");
 		long nativeValue;
 		if (type == DataType.INTERVAL_YEAR_TO_DAY) {
 			if (!value.timePart().isZero() || Long.signum(value.months()) * Long.signum(value.days()) < 0)
@@ -174,27 +170,25 @@ public final class HiRDBIntervalJdbcTypeHandler implements JdbcTypeHandler {
 	 * @param value native decimal, or null
 	 * @return typed canonical interval, or null
 	 */
-	public Interval decode(BigDecimal value) {
+	public IntervalValue decode(BigDecimal value) {
 		if (value == null)
 			return null;
 		BigInteger integer = value.toBigIntegerExact();
 		long raw = integer.abs().longValueExact();
-		Interval result;
+		IntervalValue result;
 		if (type == DataType.INTERVAL_YEAR_TO_DAY) {
 			long years = raw / 10000, months = raw / 100 % 100, days = raw % 100;
 			if (years > 9999 || years * 12 + months > 9999 * 12 + 11)
 				throw new IllegalArgumentException("HiRDB YEAR TO DAY is out of range");
-			result = new IntervalYearToDay((int) years, (int) months, (int) days);
+			result = new IntervalValue(years * 12 + months, days, java.time.Duration.ZERO);
 		} else {
 			long hours = raw / 10000, minutes = raw / 100 % 100, seconds = raw % 100;
 			long total = Math.addExact(Math.addExact(Math.multiplyExact(hours, 3600), minutes * 60), seconds);
 			if (total > 99 * 3600 + 59 * 60 + 59)
 				throw new IllegalArgumentException("HiRDB HOUR TO SECOND is out of range");
-			result = new IntervalHourToSecond((int) (total / 3600), (int) (total / 60 % 60), (int) (total % 60));
+			result = new IntervalValue(0, 0, java.time.Duration.ofSeconds(total));
 		}
-		if (integer.signum() < 0)
-			result.scale(-1);
-		return result;
+		return integer.signum() < 0 ? result.negated() : result;
 	}
 
 	/**

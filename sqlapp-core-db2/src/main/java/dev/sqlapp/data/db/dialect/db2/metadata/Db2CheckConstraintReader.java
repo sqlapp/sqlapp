@@ -36,6 +36,7 @@ import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.CommonUtils;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * DB2のチェック制約作成クラス
@@ -70,7 +71,7 @@ public class Db2CheckConstraintReader extends CheckConstraintReader {
 				if (c == null) {
 					c = new CheckConstraint(name, source);
 					c.setSchemaName(schema_name);
-					c.setCreatedAt(rs.getTimestamp("CREATE_TIME"));
+					c.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 					c.setTableName(tableName);
 					cols = list();
 					tMap.put(List.of(schema_name, tableName, name), c);

@@ -58,8 +58,8 @@ class ReportReviewServiceTest {
 	void distinguishesPartialSchemaExecutionAndNoExecution() {
 		final Path file = directory.resolve("schema-execution.json");
 		final long now = System.currentTimeMillis();
-		final var report = new MigrationExecutionReport(3, now, now, false, true, null, "plan", List.of(10L, 20L),
-				List.of(10L), null);
+		final var report = new MigrationExecutionReport(MigrationExecutionReport.CURRENT_FORMAT_VERSION, now, now,
+				false, true, null, "plan", List.of(10L, 20L), List.of(10L), null);
 		new MigrationExecutionReportIO().write(file, report);
 		final var review = service.read(file, ReportReviewService.Type.SCHEMA_EXECUTION);
 		assertTrue(review.summary().contains("FAILED"));
@@ -67,7 +67,8 @@ class ReportReviewServiceTest {
 		assertEquals("NOT RECORDED AS COMMITTED", review.rows().get(1).get(1));
 
 		new MigrationExecutionReportIO().write(file,
-				new MigrationExecutionReport(3, now, now, true, false, null, null, List.of(), List.of(), null));
+				new MigrationExecutionReport(MigrationExecutionReport.CURRENT_FORMAT_VERSION, now, now, true, false,
+						null, null, List.of(), List.of(), null));
 		assertTrue(service.read(file, ReportReviewService.Type.SCHEMA_EXECUTION).summary()
 				.contains("NO EXECUTION REQUESTED"));
 	}

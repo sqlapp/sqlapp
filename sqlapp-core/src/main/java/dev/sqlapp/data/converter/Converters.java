@@ -59,22 +59,7 @@ import dev.sqlapp.data.geometry.Lseg;
 import dev.sqlapp.data.geometry.Path;
 import dev.sqlapp.data.geometry.Point;
 import dev.sqlapp.data.geometry.Polygon;
-import dev.sqlapp.data.interval.Interval;
-import dev.sqlapp.data.interval.IntervalDay;
-import dev.sqlapp.data.interval.IntervalDayToHour;
-import dev.sqlapp.data.interval.IntervalDayToMinute;
-import dev.sqlapp.data.interval.IntervalDayToSecond;
-import dev.sqlapp.data.interval.IntervalHour;
-import dev.sqlapp.data.interval.IntervalHourToMinute;
-import dev.sqlapp.data.interval.IntervalHourToSecond;
-import dev.sqlapp.data.interval.IntervalMinute;
-import dev.sqlapp.data.interval.IntervalMinuteToSecond;
-import dev.sqlapp.data.interval.IntervalMonth;
-import dev.sqlapp.data.interval.IntervalSecond;
 import dev.sqlapp.data.interval.IntervalValue;
-import dev.sqlapp.data.interval.IntervalYear;
-import dev.sqlapp.data.interval.IntervalYearToDay;
-import dev.sqlapp.data.interval.IntervalYearToMonth;
 
 /**
  * 
@@ -254,61 +239,8 @@ public class Converters implements Serializable {
 	}
 
 	protected void setIntervalConverters() {
-		// Interval
 		puts(new IntervalValueConverter(), IntervalValue.class);
-		puts(new IntervalConverter(), Interval.class);
-		puts(new IntervalArrayConverter(this.getConverter(Interval.class)), Interval[].class);
-		//
-		puts(new IntervalYearConverter(), IntervalYear.class);
-		puts(new IntervalYearArrayConverter(this.getConverter(IntervalYear.class)), IntervalYear[].class);
-		//
-		puts(new IntervalMonthConverter(), IntervalMonth.class);
-		puts(new IntervalMonthArrayConverter(this.getConverter(IntervalMonth.class)), IntervalMonth[].class);
-		//
-		puts(new IntervalDayConverter(), IntervalDay.class);
-		puts(new IntervalDayArrayConverter(this.getConverter(IntervalDay.class)), IntervalDay[].class);
-		//
-		puts(new IntervalHourConverter(), IntervalHour.class);
-		puts(new IntervalHourArrayConverter(this.getConverter(IntervalHour.class)), IntervalHour[].class);
-		//
-		puts(new IntervalMinuteConverter(), IntervalMinute.class);
-		puts(new IntervalMinuteArrayConverter(this.getConverter(IntervalMinute.class)), IntervalMinute[].class);
-		//
-		puts(new IntervalSecondConverter(), IntervalSecond.class);
-		puts(new IntervalSecondArrayConverter(this.getConverter(IntervalSecond.class)), IntervalSecond[].class);
-		//
-		puts(new IntervalYearToMonthConverter(), IntervalYearToMonth.class);
-		puts(new IntervalYearToMonthArrayConverter(this.getConverter(IntervalYearToMonth.class)),
-				IntervalYearToMonth[].class);
-		//
-		puts(new IntervalYearToDayConverter(), IntervalYearToDay.class);
-		puts(new IntervalYearToDayArrayConverter(this.getConverter(IntervalYearToDay.class)),
-				IntervalYearToDay[].class);
-		//
-		puts(new IntervalDayToHourConverter(), IntervalDayToHour.class);
-		puts(new IntervalDayToHourArrayConverter(this.getConverter(IntervalDayToHour.class)),
-				IntervalDayToHour[].class);
-		//
-		puts(new IntervalDayToMinuteConverter(), IntervalDayToMinute.class);
-		puts(new IntervalDayToMinuteArrayConverter(this.getConverter(IntervalDayToMinute.class)),
-				IntervalDayToMinute[].class);
-		//
-		puts(new IntervalDayToSecondConverter(), IntervalDayToSecond.class);
-		puts(new IntervalDayToSecondArrayConverter(this.getConverter(IntervalDayToSecond.class)),
-				IntervalDayToSecond[].class);
-		//
-		puts(new IntervalHourToMinuteConverter(), IntervalHourToMinute.class);
-		puts(new IntervalHourToMinuteArrayConverter(this.getConverter(IntervalHourToMinute.class)),
-				IntervalHourToMinute[].class);
-		//
-		puts(new IntervalHourToSecondConverter(), IntervalHourToSecond.class);
-		puts(new IntervalHourToSecondArrayConverter(this.getConverter(IntervalHourToSecond.class)),
-				IntervalHourToSecond[].class);
-		//
-		puts(new IntervalMinuteToSecondConverter(), IntervalMinuteToSecond.class);
-		puts(new IntervalMinuteToSecondArrayConverter(this.getConverter(IntervalMinuteToSecond.class)),
-				IntervalMinuteToSecond[].class);
-		//
+		puts(new IntervalValueArrayConverter(this.getConverter(IntervalValue.class)), IntervalValue[].class);
 	}
 
 	protected void setGeometryConverters() {

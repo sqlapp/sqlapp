@@ -45,8 +45,8 @@ class FirebirdMigrationModelExecutorTest {
 		assertTrue(view.view());
 		assertNull(view.owner());
 		for (String other : Arrays.asList(null, "", "my table", FirebirdMigrationModelExecutor.TABLE_PREFIX,
-				FirebirdMigrationModelExecutor.TABLE_PREFIX + " id=x", FirebirdMigrationModelExecutor.TABLE_PREFIX
-						+ " id=x owner=not-a-uuid",
+				FirebirdMigrationModelExecutor.TABLE_PREFIX + " id=x",
+				FirebirdMigrationModelExecutor.TABLE_PREFIX + " id=x owner=not-a-uuid",
 				FirebirdMigrationModelExecutor.VIEW_PREFIX + " id=x owner=" + java.util.UUID.randomUUID(),
 				FirebirdMigrationModelExecutor.VIEW_PREFIX + " id=x id=y"))
 			assertNull(Marker.parse(other), String.valueOf(other));
@@ -61,8 +61,8 @@ class FirebirdMigrationModelExecutorTest {
 
 	@Test
 	void relationsHaveNoSchemaAndIdentifiersFitTheVersion() {
-		assertEquals("\"Order\"", executor.relation(new MigrationModel("Order", null, "SELECT 1",
-				MigrationModel.Materialization.TABLE, Map.of())));
+		assertEquals("\"Order\"", executor.relation(
+				new MigrationModel("Order", null, "SELECT 1", MigrationModel.Materialization.TABLE, Map.of())));
 		assertThrows(IllegalArgumentException.class, () -> executor.relation(
 				new MigrationModel("Order", "MART", "SELECT 1", MigrationModel.Materialization.TABLE, Map.of())));
 		assertEquals("\"" + "a".repeat(63) + "\"", executor.identifier("a".repeat(63)));
@@ -71,8 +71,8 @@ class FirebirdMigrationModelExecutorTest {
 
 	@Test
 	void fixturesUseRdbDatabaseInsteadOfValues() {
-		String rows = executor.fixtureRelation(
-				MigrationModelUnitTest.Fixture.rows(List.of("id", "name"), List.of(List.of(1, "a"), List.of(2, "b'c"))));
+		String rows = executor.fixtureRelation(MigrationModelUnitTest.Fixture.rows(List.of("id", "name"),
+				List.of(List.of(1, "a"), List.of(2, "b'c"))));
 		assertTrue(rows.contains("FROM RDB$DATABASE UNION ALL SELECT"), rows);
 		assertTrue(rows.contains("'b''c'"), rows);
 		assertFalse(rows.contains("VALUES"), rows);

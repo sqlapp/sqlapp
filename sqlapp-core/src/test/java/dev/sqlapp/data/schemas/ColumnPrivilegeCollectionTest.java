@@ -3,10 +3,6 @@ package dev.sqlapp.data.schemas;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -210,20 +206,12 @@ class ColumnPrivilegeCollectionTest {
 	}
 
 	@Test
-	void cloneAndSerializationRebuildIndependentLookups() throws Exception {
+	void cloneRebuildsIndependentLookups() {
 		var original = new ColumnPrivilegeCollection();
 		var item = privilege("APP", "T", "C");
 		original.add(item);
 		assertSame(item, original.find(item.clone()));
-		var bytes = new ByteArrayOutputStream();
-		try (var output = new ObjectOutputStream(bytes)) {
-			output.writeObject(original);
-		}
-		ColumnPrivilegeCollection restored;
-		try (var input = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-			restored = (ColumnPrivilegeCollection) input.readObject();
-		}
-		for (var copy : List.of(original.clone(), restored)) {
+		for (var copy : List.of(original.clone())) {
 			var copiedItem = copy.find(item.clone());
 			assertNotNull(copiedItem);
 			assertNotSame(item, copiedItem);

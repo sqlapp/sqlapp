@@ -7,6 +7,12 @@ import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Period;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.Temporal;
+import java.time.temporal.TemporalAmount;
+import java.time.temporal.TemporalUnit;
+import java.time.temporal.UnsupportedTemporalTypeException;
+import java.util.List;
 import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -15,13 +21,14 @@ import java.util.regex.Pattern;
  * Immutable interval with independently signed months, calendar days and time.
  * Days are never exchanged for 24-hour blocks. Equality compares these three
  * components; there is deliberately no database-independent natural ordering.
- * This value is independent of the legacy {@link Interval} API and JDBC codecs.
+ * It is the only interval value type of sqlapp; JDBC and file codecs convert to
+ * and from it. As a {@link TemporalAmount} it can be added to java.time values.
  *
  * @param months   total months (years are combined into this field)
  * @param days     calendar days, separate from the time part
  * @param timePart seconds and nanoseconds, including time amounts over 24 hours
  */
-public record IntervalValue(long months, long days, Duration timePart) implements Serializable {
+public record IntervalValue(long months, long days, Duration timePart) implements Serializable, TemporalAmount {
 	private static final long serialVersionUID = 1L;
 	private static final BigInteger BILLION = BigInteger.valueOf(1_000_000_000L);
 	private static final BigInteger TWELVE = BigInteger.valueOf(12);
@@ -40,7 +47,7 @@ public record IntervalValue(long months, long days, Duration timePart) implement
 	 * Parses the sqlapp interval format based on ISO 8601, with independently
 	 * signed components. Fractions are allowed only on seconds (at most nine
 	 * digits). A D component stays in days; time components stay in timePart.
-	 * Legacy SQL interval strings are not accepted by this new parser.
+	 * SQL interval text is read by column converters that know the qualifier.
 	 *
 	 * @throws DateTimeParseException for invalid syntax
 	 * @throws ArithmeticException    if a resulting component exceeds its range
@@ -157,6 +164,82 @@ public record IntervalValue(long months, long days, Duration timePart) implement
 					"Cannot convert calendar months or days to Duration without an explicit policy");
 		}
 		return timePart;
+	}
+
+	/** Units of {@link #get(TemporalUnit)}: months, days, seconds and nanos. */
+	@Override
+	public List<TemporalUnit> getUnits() {
+		return List.of(ChronoUnit.MONTHS, ChronoUnit.DAYS, ChronoUnit.SECONDS, ChronoUnit.NANOS);
+	}
+
+	/** Returns months, days, or the seconds and nano adjustment of the time part. */
+	@Override
+	public long get(final TemporalUnit unit) {
+		if (unit == ChronoUnit.MONTHS)
+			return months;
+		if (unit == ChronoUnit.DAYS)
+			return days;
+		if (unit == ChronoUnit.SECONDS)
+			return timePart.getSeconds();
+		if (unit == ChronoUnit.NANOS)
+			return timePart.getNano();
+		throw new UnsupportedTemporalTypeException("Unsupported unit: " + unit);
+	}
+
+	/**
+	 * Adds total months, then calendar days, then the exact time part. Zero
+	 * components are skipped, so a date-only value can be added to a LocalDate. A
+	 * component the temporal does not support throws
+	 * UnsupportedTemporalTypeException instead of being dropped.
+	 */
+	@Override
+	public Temporal addTo(final Temporal temporal) {
+		Objects.requireNonNull(temporal, "temporal");
+		Temporal result = temporal;
+		if (months != 0)
+			result = result.plus(months, ChronoUnit.MONTHS);
+		if (days != 0)
+			result = result.plus(days, ChronoUnit.DAYS);
+		if (!timePart.isZero())
+			result = result.plus(timePart);
+		return result;
+	}
+
+	/** Subtracts total months, then calendar days, then the exact time part. */
+	@Override
+	public Temporal subtractFrom(final Temporal temporal) {
+		Objects.requireNonNull(temporal, "temporal");
+		Temporal result = temporal;
+		if (months != 0)
+			result = result.minus(months, ChronoUnit.MONTHS);
+		if (days != 0)
+			result = result.minus(days, ChronoUnit.DAYS);
+		if (!timePart.isZero())
+			result = result.minus(timePart);
+		return result;
+	}
+
+	/** True when every component is zero. */
+	public boolean isZero() {
+		return months == 0 && days == 0 && timePart.isZero();
+	}
+
+	/**
+	 * Returns 1 or -1 when all nonzero components share that sign and 0 for zero.
+	 *
+	 * @throws ArithmeticException for mixed signs, which have no single direction
+	 */
+	public int signum() {
+		int sign = 0;
+		for (final int next : new int[] { Long.signum(months), Long.signum(days), timePart.isZero() ? 0
+				: timePart.isNegative() ? -1 : 1 }) {
+			if (next != 0) {
+				if (sign != 0 && sign != next)
+					throw new ArithmeticException("Interval components have mixed signs: " + this);
+				sign = next;
+			}
+		}
+		return sign;
 	}
 
 	/**

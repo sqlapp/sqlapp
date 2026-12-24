@@ -21,7 +21,7 @@ package dev.sqlapp.util.iterator;
 
 import java.sql.Time;
 
-import dev.sqlapp.data.interval.Interval;
+import dev.sqlapp.data.interval.IntervalValue;
 
 /**
  * For文の代わりに使用する<code>java.sql.Time</code>のIterator
@@ -29,7 +29,7 @@ import dev.sqlapp.data.interval.Interval;
  * @author satoh
  *
  */
-final class TimeIntervalIterator extends AbstractObjectIterator<Time, Interval> {
+final class TimeIntervalIterator extends AbstractObjectIterator<Time, IntervalValue> {
 
 	/**
 	 * serialVersionUID
@@ -43,7 +43,7 @@ final class TimeIntervalIterator extends AbstractObjectIterator<Time, Interval> 
 	 * @param end   終了
 	 * @param step  ステップ
 	 */
-	public TimeIntervalIterator(final Time start, final Time end, final Interval step) {
+	public TimeIntervalIterator(final Time start, final Time end, final IntervalValue step) {
 		super(start, end, step);
 	}
 
@@ -54,12 +54,12 @@ final class TimeIntervalIterator extends AbstractObjectIterator<Time, Interval> 
 	 */
 	@Override
 	public boolean hasNext() {
-		return hasNextInDirection(step.isPositive());
+		return hasNextInDirection(IntervalSteps.isPositive(step));
 	}
 
 	@Override
 	protected Time getNext() {
-		return step.add(start, (int) this.count);
+		return new Time(IntervalSteps.add((java.util.Date) start, step, this.count).getTime());
 	}
 
 	/*
