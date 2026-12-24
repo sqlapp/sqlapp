@@ -118,6 +118,8 @@ final class SchemaDeclarationCompiler {
 		DataType inferred;
 		boolean generated;
 		boolean notNullByDefault;
+		/** The sequence named by {@link DbGenerated#sequence()}, or null. */
+		String sequence;
 
 		void state(final ISchemaProperty property, final Object value) {
 			property.setValue(values, value);
@@ -202,6 +204,14 @@ final class SchemaDeclarationCompiler {
 			if (spec.mapping != null) {
 				for (final DbSequence sequence : spec.mapping.type().getAnnotationsByType(DbSequence.class)) {
 					collect(() -> declareSequence(spec, sequence));
+				}
+			}
+		}
+		failOnErrors();
+		for (final TableSpec spec : specs) {
+			for (final ColumnSpec column : spec.columns) {
+				if (column.sequence != null) {
+					collect(() -> associateSequence(spec, column));
 				}
 			}
 		}
@@ -508,6 +518,18 @@ final class SchemaDeclarationCompiler {
 		final DbGenerated generated = property.element().getAnnotation(DbGenerated.class);
 		if (generated != null && generated.identity()) {
 			column.state(SchemaProperties.IDENTITY, true);
+		}
+		if (generated != null && !generated.sequence().isEmpty()) {
+			if (generated.identity()) {
+				throw invalid(label + " states both identity and sequence " + generated.sequence() + "; use one");
+			}
+			final String[] parts = generated.sequence().split("\\.", -1);
+			if (parts.length > 2 || Arrays.stream(parts).anyMatch(String::isBlank)) {
+				throw invalid(label + " names sequence " + generated.sequence() + "; use NAME or SCHEMA.NAME");
+			}
+			column.sequence = generated.sequence();
+			column.state(SchemaProperties.SEQUENCE_NAME, parts[parts.length - 1]);
+			column.state(SchemaProperties.SEQUENCE_SCHEMA_NAME, parts.length == 2 ? parts[0] : null);
 		}
 		return column;
 	}
@@ -1535,6 +1557,63 @@ final class SchemaDeclarationCompiler {
 		added.declared = declared;
 		added.sequence = sequence;
 		sequences.put(key(sequence), added);
+	}
+
+	/**
+	 * Resolves {@link DbGenerated#sequence()} once the declared sequences exist,
+	 * and checks that the target can generate values from it.
+	 */
+	private void associateSequence(final TableSpec spec, final ColumnSpec declared) {
+		final String label = name(spec.table) + "." + declared.name + " (" + spec.label + "." + declared.property
+				+ ")";
+		final Column column = spec.table.getColumns().get(declared.name);
+		if (column.isIdentity()) {
+			throw invalid(label + " is an identity column and names sequence " + declared.sequence + "; use one");
+		}
+		final String schemaName = declared.values.getSequenceSchemaName();
+		final String name = declared.values.getSequenceName();
+		List<Sequence> found;
+		if (schemaName != null) {
+			found = allSequences().stream().filter(s -> schemaName.equalsIgnoreCase(s.getSchemaName())).toList();
+		} else {
+			found = schemaOf(spec.table).getSequences().stream().toList();
+			if (found.stream().noneMatch(s -> name.equalsIgnoreCase(s.getName()))) {
+				found = allSequences();
+			}
+		}
+		found = found.stream().filter(s -> name.equalsIgnoreCase(s.getName())).toList();
+		if (found.size() > 1 && found.stream().filter(s -> name.equals(s.getName())).count() == 1) {
+			found = found.stream().filter(s -> name.equals(s.getName())).toList();
+		}
+		if (found.isEmpty()) {
+			throw invalid(label + " names sequence " + declared.sequence
+					+ ", which is not declared with @DbSequence and not in the baseline or a supplement");
+		}
+		if (found.size() > 1) {
+			throw invalid(label + " names sequence " + declared.sequence + ", which is ambiguous: "
+					+ found.stream().map(SchemaDeclarationCompiler::name).toList() + "; use SCHEMA.NAME");
+		}
+		final Sequence sequence = found.get(0);
+		column.setSequenceName(sequence.getName());
+		column.setSequenceSchemaName(Objects.equals(sequence.getSchemaName(), spec.table.getSchemaName()) ? null
+				: sequence.getSchemaName());
+		final Dialect dialect = dialect();
+		if (dialect != null && !dialect.supportsSequencePreallocation() && !createSqlUses(dialect, spec.table, sequence)) {
+			throw invalid(label + ": sqlapp cannot take values from sequence " + name(sequence) + " before an INSERT on "
+					+ dialect + ", and its CREATE TABLE does not use the sequence; state a defaultValue that uses it");
+		}
+	}
+
+	/** Whether the dialect's CREATE TABLE for the table names the sequence. */
+	private static boolean createSqlUses(final Dialect dialect, final Table table, final Sequence sequence) {
+		final Pattern word = Pattern.compile("(?i)(?<![\\w$])" + Pattern.quote(sequence.getName()) + "(?![\\w$])");
+		try {
+			return dialect.createSqlFactoryRegistry().createSql(table, dev.sqlapp.data.db.sql.SqlType.CREATE).stream()
+					.anyMatch(operation -> word.matcher(operation.getSqlText()).find());
+		} catch (final RuntimeException e) {
+			// The SQL is generated and reported later; do not hide that error here.
+			return true;
+		}
 	}
 
 	private Schema schemaOf(final Table table) {

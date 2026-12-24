@@ -87,6 +87,15 @@ public record Order(@DbId int id,
 稼働中のシーケンスをリスタートすることになるためです。リスタートはレビューしたマイグレーションで
 行います。増分を変えた場合は、増分を変更します。
 
+`@DbGenerated(sequence = "ORDER_NO_SEQ")` を付けると、その列は、宣言したシーケンス、またはベースラインか
+補足ファイルにあるシーケンスから値を取ります。別のスキーマのシーケンスは `SCHEMA.NAME` と書きます。
+スキーマを付けない名前は、まずテーブルのスキーマから探します。名前が曖昧な場合と見つからない場合、
+IDENTITY列にシーケンスを指定した場合はエラーです。H2、PostgreSQL、Oracle、SQL Server 2012以降のように、
+sqlappがINSERTの前にシーケンスの値を取得できるデータベースでは、sqlappがプロパティに値を入れます。
+それ以外のデータベースでは、CREATE TABLEがシーケンスを使っていない限りタスクは失敗します。
+たとえば `NEXT VALUE FOR ORDER_NO_SEQ` のような `defaultValue` で使います。ほかのプログラムが
+行を挿入する場合も、このようなDEFAULTを指定します。
+
 宣言したシーケンスは `managed-scope.yaml` に記録します。列が使っているだけのシーケンスは管理対象に
 なりません。宣言されなくなったシーケンスは残し、`dropsFile` の `kind: SEQUENCE` か
 `completeScope = true` で削除します。列、またはSchemaにあるビュー、トリガー、ルーチンがまだ

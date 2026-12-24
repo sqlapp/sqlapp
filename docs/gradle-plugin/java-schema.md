@@ -96,6 +96,17 @@ the sequence, the baseline start is kept and the report notes
 `SEQUENCE_START_KEPT`, because changing it would restart a live sequence.
 Restart one with a reviewed migration. A changed increment is changed.
 
+`@DbGenerated(sequence = "ORDER_NO_SEQ")` makes the column take its values from
+a sequence that is declared, or in the baseline or a supplement. Write
+`SCHEMA.NAME` for a sequence of another schema; an unqualified name is looked up
+in the table's schema first, and an ambiguous or unknown name is an error, as is
+a sequence on an identity column. Where sqlapp can fetch sequence values before
+an INSERT, as on H2, PostgreSQL, Oracle or SQL Server 2012 and later, it fills
+the property. On other databases the task fails unless the CREATE TABLE uses the
+sequence, for example through a `defaultValue` such as
+`NEXT VALUE FOR ORDER_NO_SEQ`. State such a default also when other programs
+insert rows.
+
 A declared sequence is recorded in `managed-scope.yaml`. A sequence that a
 column only uses is not managed. A sequence that is no longer declared is kept,
 until it is dropped with `kind: SEQUENCE` in `dropsFile` or with

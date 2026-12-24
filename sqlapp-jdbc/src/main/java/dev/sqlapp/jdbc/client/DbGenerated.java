@@ -39,4 +39,14 @@ public @interface DbGenerated {
 	 * time, where the Schema says whether the column is an identity.
 	 */
 	boolean identity() default false;
+
+	/**
+	 * Names the sequence that generates the column in a {@link SchemaDeclaration},
+	 * as {@code NAME} or {@code SCHEMA.NAME}. It is declared with
+	 * {@link DbSequence} or exists in the baseline or a supplement; an unqualified
+	 * name is looked up in the table's schema first. Not together with
+	 * {@link #identity()}. At run time the Schema's column says which sequence
+	 * it uses.
+	 */
+	String sequence() default "";
 }
