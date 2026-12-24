@@ -96,8 +96,6 @@ public class SqliteDialectResolver extends ProductNameDialectResolver {
 			if (minorVersion == 8) {
 				if (revision != null && revision >= 8)
 					return DialectHolder.sqlite388;
-				if (revision != null && revision >= 3)
-					return DialectHolder.sqlite383;
 				if (revision != null && revision >= 2)
 					return DialectHolder.sqlite382;
 				return DialectHolder.sqlite380;

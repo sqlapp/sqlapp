@@ -68,7 +68,6 @@ class HiRDBDefaultExpressionSupportTest {
 
 	@Test
 	void offersOnlyNativeKindsAndPrecisionWithinColumnCapacity() {
-		assertTrue(dialect.supportsDefaultValueFunction());
 		assertInstanceOf(HiRDBDefaultExpressionSupport.class, dialect.getDefaultExpressionSupport());
 		assertEquals(4, support.temporalCandidates(TemporalKind.DATETIME).size());
 		assertTrue(support.temporalCandidates(TemporalKind.DATETIME_WITH_TIME_ZONE).isEmpty());

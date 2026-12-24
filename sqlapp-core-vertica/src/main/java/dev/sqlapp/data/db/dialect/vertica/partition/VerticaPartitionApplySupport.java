@@ -24,8 +24,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.partition.PartitionExpiry;
 import dev.sqlapp.data.db.partition.PartitionExpiryResult;
@@ -150,7 +150,7 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public ParentTableIdentity resolveParent(Connection connection, String schemaName, String tableName)
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
 			throws SQLException {
 		if (schemaName == null || tableName == null) {
 			return null;
@@ -165,7 +165,7 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 					return null;
 				}
 				long tableId = rs.getLong(1);
-				return new ParentTableIdentity(tableId, rs.getString(2), rs.getString(3), String.valueOf(tableId));
+				return new TableIdentity(tableId, rs.getString(2), rs.getString(3), String.valueOf(tableId));
 			}
 		}
 	}
@@ -306,12 +306,12 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public boolean tryLock(Connection connection, ParentTableIdentity parent) {
+	public boolean tryLock(Connection connection, TableIdentity parent) {
 		return acquireLocalLock(connection, lockKey(connection, parent), false);
 	}
 
 	@Override
-	public boolean lock(Connection connection, ParentTableIdentity parent, Duration wait) {
+	public boolean lock(Connection connection, TableIdentity parent, Duration wait) {
 		String key = lockKey(connection, parent);
 		long deadline = System.nanoTime() + Math.max(0L, wait.toNanos());
 		while (true) {
@@ -331,12 +331,12 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public boolean tryLockSession(Connection connection, ParentTableIdentity parent) {
+	public boolean tryLockSession(Connection connection, TableIdentity parent) {
 		return acquireLocalLock(connection, lockKey(connection, parent), true);
 	}
 
 	@Override
-	public boolean unlockSession(Connection connection, ParentTableIdentity parent) {
+	public boolean unlockSession(Connection connection, TableIdentity parent) {
 		String key = lockKey(connection, parent);
 		boolean removed = LOCAL_LOCKS.remove(key, connection);
 		Set<String> held = sessionLocks.get(connection);
@@ -363,7 +363,7 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	private String lockKey(Connection connection, ParentTableIdentity parent) {
+	private String lockKey(Connection connection, TableIdentity parent) {
 		DatabaseIdentity id = identify(connection);
 		String db = id.systemIdentifier() != null ? id.systemIdentifier() : "vertica";
 		String tableId = parent.uid() != null ? parent.uid() : String.valueOf(parent.id());
@@ -409,19 +409,19 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) {
 		return PermissionCheck.granted();
 	}
 
 	@Override
-	public PermissionCheck checkDetachPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkDetachPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) throws SQLException {
 		return checkDropPermissions(connection, parent);
 	}
 
 	@Override
-	public PermissionCheck checkExpiryPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkExpiryPermissions(Connection connection, TableIdentity parent,
 			PartitionPolicy policy, String partitionSchemaName) throws SQLException {
 		if (policy == null || policy.expiry() == null || policy.expiry().action() != PartitionExpiry.Action.MOVE) {
 			return checkDropPermissions(connection, parent);
@@ -459,7 +459,7 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	private PermissionCheck checkDropPermissions(Connection connection, ParentTableIdentity parent) {
+	private PermissionCheck checkDropPermissions(Connection connection, TableIdentity parent) {
 		try {
 			if (hasTablePrivilege(connection, parent.schemaName(), parent.tableName(), "TRUNCATE")) {
 				return PermissionCheck.granted();
@@ -508,7 +508,7 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PartitionState partitionState(Connection connection, ParentTableIdentity parent, String schemaName,
+	public PartitionState partitionState(Connection connection, TableIdentity parent, String schemaName,
 			String partitionKey) throws SQLException {
 		PartitionMetrics metrics = queryPartitionMetrics(connection, parent.id(), partitionKey);
 		if (metrics.rosCount() > 0L) {
@@ -518,11 +518,11 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public String validateBeforeExpiry(Connection connection, ParentTableIdentity parent, PartitionPolicy policy,
+	public String validateBeforeExpiry(Connection connection, TableIdentity parent, PartitionPolicy policy,
 			PartitionPlan plan, PlannedPartition target) throws SQLException {
 		if (policy.expiry() != null && policy.expiry().action() == PartitionExpiry.Action.MOVE) {
 			String[] dstParts = PartitionExpiry.splitTargetTable(parent.schemaName(), policy.expiry().targetTable());
-			ParentTableIdentity dst = resolveParent(connection, dstParts[0], dstParts[1]);
+			TableIdentity dst = resolveTable(connection, dstParts[0], dstParts[1]);
 			if (dst == null || dst.uid() == null) {
 				return "MOVE target table " + dstParts[0] + "." + dstParts[1]
 						+ " no longer exists (refusing to let Vertica auto-create it)";
@@ -535,7 +535,7 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public String capturePartitionSnapshot(Connection connection, ParentTableIdentity parent, PartitionPolicy policy,
+	public String capturePartitionSnapshot(Connection connection, TableIdentity parent, PartitionPolicy policy,
 			String schemaName, String partitionKey) throws SQLException {
 		PartitionMetrics src = queryPartitionMetrics(connection, parent.id(), partitionKey);
 		if (src.rosCount() == 0L) {
@@ -545,7 +545,7 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 			return "maxRosId=" + src.maxRosId() + ";srcRows=" + src.liveRows() + ";rosCount=" + src.rosCount();
 		}
 		String[] dstParts = PartitionExpiry.splitTargetTable(parent.schemaName(), policy.expiry().targetTable());
-		ParentTableIdentity dst = resolveParent(connection, dstParts[0], dstParts[1]);
+		TableIdentity dst = resolveTable(connection, dstParts[0], dstParts[1]);
 		if (dst == null || dst.uid() == null) {
 			return null;
 		}
@@ -556,7 +556,7 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public String capturePartitionSnapshot(Connection connection, ParentTableIdentity parent, String schemaName,
+	public String capturePartitionSnapshot(Connection connection, TableIdentity parent, String schemaName,
 			String partitionKey) throws SQLException {
 		PartitionMetrics src = queryPartitionMetrics(connection, parent.id(), partitionKey);
 		if (src.rosCount() == 0L) {
@@ -566,7 +566,7 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public void executeExpiry(Connection connection, ParentTableIdentity parent, PartitionExpiry.Action action,
+	public void executeExpiry(Connection connection, TableIdentity parent, PartitionExpiry.Action action,
 			PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
 			throws SQLException {
 		for (SqlOperation op : expiry.sql()) {
@@ -613,7 +613,7 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PartitionExpiryResult.Status verifyAutoExpiry(Connection connection, ParentTableIdentity parent,
+	public PartitionExpiryResult.Status verifyAutoExpiry(Connection connection, TableIdentity parent,
 			PartitionExpiry.Action action, PartitionRunRecorder.DetachTarget target, boolean afterUncertainError)
 			throws SQLException {
 		if (!afterUncertainError) {
@@ -653,7 +653,7 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 				|| preDstRows == null) {
 			return false;
 		}
-		ParentTableIdentity currentDst = resolveParent(connection, dstSchema, dstTable);
+		TableIdentity currentDst = resolveTable(connection, dstSchema, dstTable);
 		if (currentDst == null || !dstId.equals(currentDst.uid())) {
 			return false;
 		}

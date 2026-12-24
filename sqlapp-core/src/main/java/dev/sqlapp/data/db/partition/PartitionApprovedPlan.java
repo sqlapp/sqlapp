@@ -5,6 +5,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
+
 /**
  * A plan approved before an apply. It is not the input of the SQL: the apply
  * plans again and runs only when the new plan, made under the run lock, matches
@@ -39,7 +42,7 @@ public record PartitionApprovedPlan(DatabaseIdentity identity, List<ApprovedPare
 	 *                          the partitions to detach
 	 */
 	public record ApprovedParent(String policyId, String policyFingerprint, String stateFingerprint,
-			ParentTableIdentity parent, List<ApprovedOperation> operations) {
+			TableIdentity parent, List<ApprovedOperation> operations) {
 
 		public ApprovedParent {
 			operations = operations == null ? List.of() : List.copyOf(operations);

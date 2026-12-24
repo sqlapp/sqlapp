@@ -349,23 +349,10 @@ public class MySql extends Dialect {
 	}
 
 	/**
-	 * LIMIT句のサポート
-	 */
-	@Override
-	public boolean supportsLimit() {
-		return true;
-	}
-
-	/**
 	 * Offset句のサポート
 	 */
 	@Override
 	public boolean supportsLimitOffset() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsCascadeDelete() {
 		return true;
 	}
 
@@ -407,11 +394,6 @@ public class MySql extends Dialect {
 	}
 
 	@Override
-	public boolean supportsDefaultValueFunction() {
-		return false;
-	}
-
-	@Override
 	public boolean supportsRuleOnDelete(final CascadeRule rule) {
 		if (rule == CascadeRule.None || rule == CascadeRule.SetNull || rule == CascadeRule.Cascade) {
 			return true;
@@ -420,24 +402,11 @@ public class MySql extends Dialect {
 	}
 
 	@Override
-	public boolean supportsCascadeUpdate() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsRuleOnUpdate(final CascadeRule rule) {
 		if (rule == CascadeRule.None || rule == CascadeRule.SetNull || rule == CascadeRule.Cascade) {
 			return true;
 		}
 		return false;
-	}
-
-	/**
-	 * インデックス名のテーブルスコープ
-	 */
-	@Override
-	public boolean supportsIndexNameTableScope() {
-		return true;
 	}
 
 	/**

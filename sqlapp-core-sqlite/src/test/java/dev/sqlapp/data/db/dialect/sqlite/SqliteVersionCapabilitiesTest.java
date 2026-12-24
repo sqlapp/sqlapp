@@ -37,8 +37,6 @@ class SqliteVersionCapabilitiesTest {
 		assertFalse(version(7, 16).supportsPartialIndexes());
 		boundary(8, 0, Sqlite::supportsPartialIndexes);
 		boundary(8, 2, Sqlite::supportsWithoutRowid);
-		boundary(8, 3, Sqlite::supportsWith);
-		boundary(8, 3, Sqlite::supportsWithRecursive);
 		boundary(9, 0, Sqlite::supportsViewColumnList);
 		boundary(9, 0, Sqlite::supportsExpressionIndexes);
 		boundary(15, 0, Sqlite::supportsRowValueComparison);
@@ -145,8 +143,6 @@ class SqliteVersionCapabilitiesTest {
 	@Test
 	void dateTimeExpressionsAndPagingMatchNativeSqliteSyntax() throws Exception {
 		var dialect = version(37, 0);
-		assertFalse(dialect.supportsTop());
-		assertTrue(dialect.supportsLimit());
 		assertTrue(dialect.supportsLimitOffset());
 		try (var connection = DriverManager.getConnection("jdbc:sqlite::memory:");
 				var statement = connection.createStatement();

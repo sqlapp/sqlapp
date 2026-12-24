@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import dev.sqlapp.data.db.maintenance.MaintenanceRun;
+
 /**
  * Result of {@link PartitionApplier}.
  *
@@ -15,7 +17,7 @@ import java.util.Set;
  *                        recorded
  * @param connectionState state of the connection given to the apply
  */
-public record PartitionApplyResult(PartitionRunInfo run, List<PartitionParentApplyResult> results, boolean recordFailed,
+public record PartitionApplyResult(MaintenanceRun run, List<PartitionParentApplyResult> results, boolean recordFailed,
 		ConnectionState connectionState) {
 
 	/** State of the connection given to the apply. */
@@ -32,7 +34,7 @@ public record PartitionApplyResult(PartitionRunInfo run, List<PartitionParentApp
 		DISCARDED
 	}
 
-	public PartitionApplyResult(PartitionRunInfo run, List<PartitionParentApplyResult> results, boolean recordFailed) {
+	public PartitionApplyResult(MaintenanceRun run, List<PartitionParentApplyResult> results, boolean recordFailed) {
 		this(run, results, recordFailed, ConnectionState.OPEN);
 	}
 

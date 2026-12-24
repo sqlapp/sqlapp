@@ -64,25 +64,7 @@ public final class SqliteVersions {
 		}
 	}
 
-	public static class Sqlite383 extends Sqlite382 {
-		private static final long serialVersionUID = 1L;
-
-		protected Sqlite383(Supplier<Dialect> next) {
-			super(next);
-		}
-
-		@Override
-		public boolean supportsWith() {
-			return true;
-		}
-
-		@Override
-		public boolean supportsWithRecursive() {
-			return true;
-		}
-	}
-
-	public static class Sqlite388 extends Sqlite383 {
+	public static class Sqlite388 extends Sqlite382 {
 		private static final long serialVersionUID = 1L;
 
 		protected Sqlite388(Supplier<Dialect> next) {

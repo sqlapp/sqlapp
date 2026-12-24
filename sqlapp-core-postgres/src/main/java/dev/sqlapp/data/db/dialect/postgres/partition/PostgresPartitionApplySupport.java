@@ -16,9 +16,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.partition.DefaultPartitionRows;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.partition.PartitionKey;
 
@@ -83,7 +83,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public ParentTableIdentity resolveParent(Connection connection, String schemaName, String tableName)
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
 			throws SQLException {
 		if (schemaName == null || tableName == null) {
 			return null;
@@ -97,7 +97,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 				if (!rs.next()) {
 					return null;
 				}
-				return new ParentTableIdentity(rs.getLong(1), schemaName, tableName);
+				return new TableIdentity(rs.getLong(1), schemaName, tableName);
 			}
 		}
 	}
@@ -227,16 +227,16 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public boolean tryLockSession(Connection connection, ParentTableIdentity parent) throws SQLException {
+	public boolean tryLockSession(Connection connection, TableIdentity parent) throws SQLException {
 		return lockFunction(connection, "pg_try_advisory_lock", parent);
 	}
 
 	@Override
-	public boolean unlockSession(Connection connection, ParentTableIdentity parent) throws SQLException {
+	public boolean unlockSession(Connection connection, TableIdentity parent) throws SQLException {
 		return lockFunction(connection, "pg_advisory_unlock", parent);
 	}
 
-	private static boolean lockFunction(Connection connection, String function, ParentTableIdentity parent)
+	private static boolean lockFunction(Connection connection, String function, TableIdentity parent)
 			throws SQLException {
 		try (PreparedStatement statement = connection.prepareStatement("SELECT pg_catalog." + function + "(?, ?)")) {
 			statement.setInt(1, LOCK_KEY);
@@ -297,7 +297,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public List<String> pendingDetaches(Connection connection, ParentTableIdentity parent) throws SQLException {
+	public List<String> pendingDetaches(Connection connection, TableIdentity parent) throws SQLException {
 		if (connection.getMetaData().getDatabaseMajorVersion() < 14) {
 			return List.of();
 		}
@@ -317,7 +317,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public boolean tryLock(Connection connection, ParentTableIdentity parent) throws SQLException {
+	public boolean tryLock(Connection connection, TableIdentity parent) throws SQLException {
 		try (PreparedStatement statement = connection.prepareStatement("SELECT pg_try_advisory_xact_lock(?, ?)")) {
 			statement.setInt(1, LOCK_KEY);
 			statement.setInt(2, lockKey(parent.id()));
@@ -334,7 +334,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 	 * back.
 	 */
 	@Override
-	public boolean lock(Connection connection, ParentTableIdentity parent, Duration wait) throws SQLException {
+	public boolean lock(Connection connection, TableIdentity parent, Duration wait) throws SQLException {
 		String previous = query(connection, "SELECT current_setting('lock_timeout')");
 		Savepoint savepoint = connection.getAutoCommit() ? null : connection.setSavepoint();
 		setLocal(connection, "lock_timeout", wait);
@@ -364,7 +364,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) throws SQLException {
 		return checkPermissions(connection, parent, partitionSchemaName, "CREATE");
 	}
@@ -374,7 +374,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 	 * them; the schema of a partition needs {@code USAGE} for its name to be found.
 	 */
 	@Override
-	public PermissionCheck checkDetachPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkDetachPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) throws SQLException {
 		return checkPermissions(connection, parent, partitionSchemaName, "USAGE");
 	}
@@ -389,7 +389,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PartitionState partitionState(Connection connection, ParentTableIdentity parent, String schemaName,
+	public PartitionState partitionState(Connection connection, TableIdentity parent, String schemaName,
 			String tableName) throws SQLException {
 		boolean pending = connection.getMetaData().getDatabaseMajorVersion() >= 14;
 		try (PreparedStatement statement = connection.prepareStatement("SELECT c.oid, c.relispartition, c.relkind, "
@@ -425,7 +425,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	private PermissionCheck checkPermissions(Connection connection, ParentTableIdentity parent,
+	private PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName, String schemaPrivilege) throws SQLException {
 		Savepoint savepoint = connection.getAutoCommit() ? null : connection.setSavepoint();
 		PermissionCheck result;
@@ -452,7 +452,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 		return result;
 	}
 
-	private static PermissionCheck permission(ResultSet rs, ParentTableIdentity parent, String partitionSchemaName,
+	private static PermissionCheck permission(ResultSet rs, TableIdentity parent, String partitionSchemaName,
 			String schemaPrivilege) throws SQLException {
 		if (!rs.next()) {
 			return new PermissionCheck(PermissionCheck.Result.UNKNOWN,

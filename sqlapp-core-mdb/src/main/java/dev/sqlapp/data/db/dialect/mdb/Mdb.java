@@ -189,14 +189,6 @@ public class Mdb extends Dialect {
 		return "msjet";
 	}
 
-	/**
-	 * TOP句のサポート
-	 */
-	@Override
-	public boolean supportsTop() {
-		return true;
-	}
-
 	@Override
 	public String getIdentitySelectString() {
 		return "select @@IDENTITY";
@@ -248,11 +240,6 @@ public class Mdb extends Dialect {
 	}
 
 	@Override
-	public boolean supportsDefaultValueFunction() {
-		return false;
-	}
-
-	@Override
 	protected IdentifierSyntax createIdentifierSyntax() {
 		return new IdentifierSyntax('[', ']', DefaultCase.UpperCase, true);
 	}
@@ -263,31 +250,13 @@ public class Mdb extends Dialect {
 	}
 
 	@Override
-	public boolean supportsCascadeDelete() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsRuleOnDelete(final CascadeRule rule) {
 		return rule == CascadeRule.None || rule == CascadeRule.Cascade || rule == CascadeRule.SetNull;
 	}
 
 	@Override
-	public boolean supportsCascadeUpdate() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsRuleOnUpdate(final CascadeRule rule) {
 		return rule == CascadeRule.None || rule == CascadeRule.Cascade;
-	}
-
-	/**
-	 * インデックス名のテーブルスコープ
-	 */
-	@Override
-	public boolean supportsIndexNameTableScope() {
-		return true;
 	}
 
 	@Override

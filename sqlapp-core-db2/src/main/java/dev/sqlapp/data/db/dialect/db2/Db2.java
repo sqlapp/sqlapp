@@ -221,11 +221,6 @@ public class Db2 extends Dialect {
 	}
 
 	@Override
-	public boolean supportsWith() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsMerge() {
 		return true;
 	}
@@ -320,21 +315,6 @@ public class Db2 extends Dialect {
 	}
 
 	@Override
-	public boolean supportsCascadeDelete() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsFunctionOverload() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsProcedureOverload() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsRuleOnDelete(final CascadeRule rule) {
 		if (rule == CascadeRule.None || rule == CascadeRule.Restrict || rule == CascadeRule.SetNull
 				|| rule == CascadeRule.Cascade) {
@@ -344,26 +324,11 @@ public class Db2 extends Dialect {
 	}
 
 	@Override
-	public boolean supportsCascadeUpdate() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsRuleOnUpdate(final CascadeRule rule) {
 		if (rule == CascadeRule.None || rule == CascadeRule.Restrict) {
 			return true;
 		}
 		return false;
-	}
-
-	@Override
-	public boolean supportsCascadeRestrict() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsDefaultValueFunction() {
-		return true;
 	}
 
 	/**

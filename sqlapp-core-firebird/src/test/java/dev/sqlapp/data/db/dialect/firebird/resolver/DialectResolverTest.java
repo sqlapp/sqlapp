@@ -43,7 +43,6 @@ public class DialectResolverTest {
 		for (int minor : new int[] { 1, 3 }) {
 			dialect = DialectResolver.getInstance().getDialect("Firebird", 2, minor, 0);
 			assertEquals(dev.sqlapp.data.db.dialect.firebird.Firebird21.class, dialect.getClass());
-			assertTrue(dialect.supportsWith());
 		}
 		dialect = DialectResolver.getInstance().getDialect("Firebird", 2, 5, 0);
 		System.out.println(dialect);

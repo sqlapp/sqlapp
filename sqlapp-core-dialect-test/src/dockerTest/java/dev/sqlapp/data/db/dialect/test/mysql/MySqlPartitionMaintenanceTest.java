@@ -43,7 +43,7 @@ import dev.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionApplySupport;
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplier;
 import dev.sqlapp.data.db.partition.PartitionApplyOptions;
 import dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
@@ -496,9 +496,9 @@ class MySqlPartitionMaintenanceTest {
 			String table = createTable(connection, "date", "created", month, month.plusMonths(1), false);
 			// no id of a partitioned table lasts through its maintenance, with or without
 			// PROCESS
-			assertEquals(0, support.resolveParent(connection, "test", table).id());
-			assertEquals(0, support.resolveParent(rootConnection, "test", table).id());
-			assertEquals(null, support.resolveParent(connection, "test", table + "_missing"));
+			assertEquals(0, support.resolveTable(connection, "test", table).id());
+			assertEquals(0, support.resolveTable(rootConnection, "test", table).id());
+			assertEquals(null, support.resolveTable(connection, "test", table + "_missing"));
 		}
 	}
 

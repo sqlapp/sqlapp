@@ -234,14 +234,6 @@ public class H2 extends Dialect {
 		return "h2";
 	}
 
-	/**
-	 * TOP句のサポート
-	 */
-	@Override
-	public boolean supportsTop() {
-		return true;
-	}
-
 	@Override
 	public String getSequenceNextValString(final String sequenceName) {
 		return "select " + sequenceName + ".nextval from dual";
@@ -358,38 +350,13 @@ public class H2 extends Dialect {
 	}
 
 	@Override
-	public boolean supportsCascadeDelete() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsFunctionOverload() {
-		return false;
-	}
-
-	@Override
-	public boolean supportsProcedureOverload() {
-		return false;
-	}
-
-	@Override
 	public boolean supportsRuleOnDelete(final CascadeRule rule) {
-		return true;
-	}
-
-	@Override
-	public boolean supportsCascadeUpdate() {
 		return true;
 	}
 
 	@Override
 	public boolean supportsRuleOnUpdate(final CascadeRule rule) {
 		return true;
-	}
-
-	@Override
-	public boolean supportsDefaultValueFunction() {
-		return false;
 	}
 
 	/**

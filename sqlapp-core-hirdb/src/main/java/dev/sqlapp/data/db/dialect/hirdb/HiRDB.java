@@ -482,16 +482,6 @@ public class HiRDB extends Dialect {
 	}
 
 	@Override
-	public boolean supportsSchema() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsDefaultValueFunction() {
-		return true;
-	}
-
-	@Override
 	public String getCharacterLengthExpression(dev.sqlapp.data.schemas.Column column, String expression) {
 		if (column == null || column.getDataType() == null || column.getArrayDimension() != 0)
 			return null;
@@ -506,11 +496,6 @@ public class HiRDB extends Dialect {
 		}
 		default -> null;
 		};
-	}
-
-	@Override
-	public boolean supportsFunctionOverload() {
-		return true;
 	}
 
 	@Override
@@ -530,11 +515,6 @@ public class HiRDB extends Dialect {
 			throw new IllegalArgumentException("HiRDB temporary table requires a name");
 		String name = (prefix == null ? "" : prefix) + table.getName() + (suffix == null ? "" : suffix);
 		return getObjectFullName(withSchema ? table.getSchemaName() : null, name);
-	}
-
-	@Override
-	public boolean supportsLimit() {
-		return true;
 	}
 
 	@Override
@@ -564,29 +544,14 @@ public class HiRDB extends Dialect {
 	}
 
 	@Override
-	public boolean supportsCascadeDelete() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsRuleOnDelete(dev.sqlapp.data.schemas.CascadeRule rule) {
 		return rule == dev.sqlapp.data.schemas.CascadeRule.None || rule == dev.sqlapp.data.schemas.CascadeRule.Cascade
 				|| rule == dev.sqlapp.data.schemas.CascadeRule.Restrict;
 	}
 
 	@Override
-	public boolean supportsCascadeUpdate() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsRuleOnUpdate(dev.sqlapp.data.schemas.CascadeRule rule) {
 		return supportsRuleOnDelete(rule);
-	}
-
-	@Override
-	public boolean supportsCascadeRestrict() {
-		return true;
 	}
 
 	@Override

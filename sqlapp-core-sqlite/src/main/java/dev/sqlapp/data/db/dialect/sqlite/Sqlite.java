@@ -153,19 +153,6 @@ public class Sqlite extends Dialect {
 		return "sqlite";
 	}
 
-	/**
-	 * TOP句のサポート
-	 */
-	@Override
-	public boolean supportsTop() {
-		return false;
-	}
-
-	@Override
-	public boolean supportsLimit() {
-		return true;
-	}
-
 	@Override
 	public boolean supportsLimitOffset() {
 		return true;
@@ -428,28 +415,13 @@ public class Sqlite extends Dialect {
 	}
 
 	@Override
-	public boolean supportsCascadeDelete() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsRuleOnDelete(CascadeRule rule) {
-		return true;
-	}
-
-	@Override
-	public boolean supportsCascadeUpdate() {
 		return true;
 	}
 
 	@Override
 	public boolean supportsRuleOnUpdate(CascadeRule rule) {
 		return true;
-	}
-
-	@Override
-	public boolean supportsDefaultValueFunction() {
-		return false;
 	}
 
 	public String selectRecursiveSql(Table table, boolean backTrace) {

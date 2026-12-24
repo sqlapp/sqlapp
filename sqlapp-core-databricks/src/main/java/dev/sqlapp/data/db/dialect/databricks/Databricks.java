@@ -199,27 +199,12 @@ public class Databricks extends Dialect {
 	}
 
 	@Override
-	public boolean supportsSchema() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsMerge() {
 		return true;
 	}
 
 	@Override
-	public boolean supportsWith() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsValues() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsLimit() {
 		return true;
 	}
 

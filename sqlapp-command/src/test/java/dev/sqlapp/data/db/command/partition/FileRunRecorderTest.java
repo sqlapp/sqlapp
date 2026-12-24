@@ -15,14 +15,14 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplyResult;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionDetachRecords;
 import dev.sqlapp.data.db.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.partition.PartitionRunRecorder;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
-import dev.sqlapp.data.db.partition.PartitionRunInfo;
+import dev.sqlapp.data.db.maintenance.MaintenanceRun;
 import dev.sqlapp.data.db.partition.PartitionExpiry;
 import dev.sqlapp.data.db.partition.PartitionInterval;
 import dev.sqlapp.data.db.partition.PartitionPolicy;
@@ -34,7 +34,7 @@ class FileRunRecorderTest {
 	@TempDir
 	Path directory;
 
-	private static final PartitionRunInfo RUN = new PartitionRunInfo("3f1c", Instant.parse("2026-12-06T10:15:30Z"),
+	private static final MaintenanceRun RUN = new MaintenanceRun("3f1c", Instant.parse("2026-12-06T10:15:30Z"),
 			Instant.parse("2026-12-06T10:15:30Z"), new DatabaseIdentity("1", "2", "app"));
 
 	private static List<String> files(Path path) throws IOException {
@@ -125,7 +125,7 @@ class FileRunRecorderTest {
 		write(runs.resolve("c/other.json"), STARTED.replace("\"parentId\":100", "\"parentId\":200"));
 		write(runs.resolve("c/plain.json"), "{\"status\":\"APPLIED\"}");
 		PartitionDetachRecords.Lookup lookup = new FileRunRecorder(runs).find(new DatabaseIdentity("1", "2", "app"),
-				new ParentTableIdentity(100, "public", "events"));
+				new TableIdentity(100, "public", "events"));
 		assertEquals(List.of(), lookup.problems());
 		assertEquals(1, lookup.detaches().size());
 		PartitionDetachRecords.StartedDetach started = lookup.detaches().getFirst();
@@ -143,7 +143,7 @@ class FileRunRecorderTest {
 		write(runs.resolve("a/events.json"), "{\"expiry\":");
 		write(runs.resolve("b/run.json"), "not json");
 		PartitionDetachRecords.Lookup lookup = new FileRunRecorder(runs).find(new DatabaseIdentity("1", "2", "app"),
-				new ParentTableIdentity(100, "public", "events"));
+				new TableIdentity(100, "public", "events"));
 		assertEquals(2, lookup.problems().size(), lookup.problems().toString());
 		assertTrue(lookup.detaches().isEmpty());
 	}
@@ -173,7 +173,7 @@ class FileRunRecorderTest {
 		write(runs.resolve("c/run.json"), run("1"));
 		write(runs.resolve("c/events.json"), STARTED);
 		PartitionDetachRecords.History history = new FileRunRecorder(runs)
-				.history(new DatabaseIdentity("1", "2", "app"), new ParentTableIdentity(100, "public", "events"));
+				.history(new DatabaseIdentity("1", "2", "app"), new TableIdentity(100, "public", "events"));
 		assertEquals(List.of(), history.problems());
 		assertEquals(
 				List.of("events_p202601@2026-03-01T00:00:00Z", "events_p202512@2026-02-01T00:00:00Z",
@@ -190,7 +190,7 @@ class FileRunRecorderTest {
 		write(runs.resolve("a/events.json"),
 				RETIRED.replace("\"confirmedAt\":\"2026-03-01T00:00:00Z\"", "\"confirmedAt\":null"));
 		PartitionDetachRecords.History history = new FileRunRecorder(runs)
-				.history(new DatabaseIdentity("1", "2", "app"), new ParentTableIdentity(100, "public", "events"));
+				.history(new DatabaseIdentity("1", "2", "app"), new TableIdentity(100, "public", "events"));
 		assertEquals(1, history.problems().size(), history.problems().toString());
 	}
 
@@ -204,7 +204,7 @@ class FileRunRecorderTest {
 				null, List.of("ALTER TABLE ..."), List.of("public.events_p202601"), 0,
 				List.of(new PartitionExpiryResult.Outcome(1001, "public", "events_p202601",
 						PartitionExpiryResult.Status.APPLIED, at)));
-		ParentTableIdentity parent = new ParentTableIdentity(100, "public", "events");
+		TableIdentity parent = new TableIdentity(100, "public", "events");
 		PartitionPolicy policy = new PartitionPolicy("events", "public", "events", PartitionInterval.MONTH,
 				java.time.ZoneId.of("UTC"), 1, 1, null);
 		PartitionPolicyResult plan = new PartitionPolicyResult(policy, PartitionPolicyResult.Status.NO_CHANGE, "public",

@@ -957,7 +957,6 @@ boundaries:
 | 3.7.16 | Foreign-key diagnostics (`foreign_key_check`) |
 | 3.8.0 | Partial indexes |
 | 3.8.2 | WITHOUT ROWID |
-| 3.8.3 | WITH and recursive CTEs |
 | 3.8.8 | WAL checkpoint TRUNCATE |
 | 3.9 | Expression indexes and view column lists |
 | 3.15 | Row value comparisons and IN |

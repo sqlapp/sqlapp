@@ -26,7 +26,7 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.db2.DialectHolder;
 import dev.sqlapp.data.db.partition.ExistingPartition;
 import dev.sqlapp.data.db.partition.IdentifierLimit;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
 import dev.sqlapp.data.db.partition.PartitionBound;
 import dev.sqlapp.data.db.partition.PartitionBoundValue;
@@ -306,7 +306,7 @@ class Db2PartitionMaintenanceTest {
 	@Test
 	void reclaimsStaleInJvmLockWhenOwningConnectionCloses() throws SQLException {
 		Db2PartitionApplySupport support = new Db2PartitionApplySupport();
-		dev.sqlapp.data.db.partition.ParentTableIdentity parent = new dev.sqlapp.data.db.partition.ParentTableIdentity(
+		dev.sqlapp.data.db.maintenance.TableIdentity parent = new dev.sqlapp.data.db.maintenance.TableIdentity(
 				99L, "APP", "EVENTS_STALE_LOCK");
 		boolean[] closed1 = { false };
 		java.sql.Connection conn1 = localLockConnection("DB2STALE", closed1);
@@ -350,7 +350,7 @@ class Db2PartitionMaintenanceTest {
 	@Test
 	void runLockUsesDbmsLockWhenTheModuleExists() throws SQLException {
 		Db2PartitionApplySupport support = new Db2PartitionApplySupport();
-		ParentTableIdentity parent = new ParentTableIdentity(43L, "APP", "EVENTS_DBMS_LOCK");
+		TableIdentity parent = new TableIdentity(43L, "APP", "EVENTS_DBMS_LOCK");
 		assertTrue(support.tryLock(lockConnection("DB2LOCK", new boolean[] { false }, true, 0, null), parent));
 		// 1: another session holds the lock
 		assertFalse(support.tryLock(lockConnection("DB2LOCK", new boolean[] { false }, true, 1, null), parent));
@@ -374,7 +374,7 @@ class Db2PartitionMaintenanceTest {
 	@Test
 	void runLockReportsALockThatIsNotReleased() throws SQLException {
 		Db2PartitionApplySupport support = new Db2PartitionApplySupport();
-		ParentTableIdentity parent = new ParentTableIdentity(92L, "APP", "EVENTS_RELEASE");
+		TableIdentity parent = new TableIdentity(92L, "APP", "EVENTS_RELEASE");
 		// 3: parameter error of DBMS_LOCK.RELEASE; the lock would stay with the session
 		java.sql.Connection failing = lockConnection("DB2LOCK", new boolean[] { false }, true, 0, 3, null);
 		assertTrue(support.tryLock(failing, parent));
@@ -389,7 +389,7 @@ class Db2PartitionMaintenanceTest {
 	@Test
 	void runLockDoesNotFallBackWhenDbmsLockFails() {
 		Db2PartitionApplySupport support = new Db2PartitionApplySupport();
-		ParentTableIdentity parent = new ParentTableIdentity(44L, "APP", "EVENTS_DBMS_ERROR");
+		TableIdentity parent = new TableIdentity(44L, "APP", "EVENTS_DBMS_ERROR");
 		// a missing EXECUTE privilege fails the lock instead of turning into an in-JVM lock
 		SQLException denied = new SQLException("SQL0551N not authorized", "42501", -551);
 		SQLException thrown = assertThrows(SQLException.class,
@@ -431,7 +431,7 @@ class Db2PartitionMaintenanceTest {
 	@Test
 	void releaseInManualCommitEndsItsUnitOfWork() throws SQLException {
 		Db2PartitionApplySupport support = new Db2PartitionApplySupport();
-		ParentTableIdentity parent = new ParentTableIdentity(93L, "APP", "EVENTS_UOW");
+		TableIdentity parent = new TableIdentity(93L, "APP", "EVENTS_UOW");
 		autoCommit = false;
 		rollbacks = 0;
 		try {

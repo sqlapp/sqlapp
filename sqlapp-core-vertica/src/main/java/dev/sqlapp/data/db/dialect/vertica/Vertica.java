@@ -170,11 +170,6 @@ public class Vertica extends Dialect {
 	}
 
 	@Override
-	public boolean supportsWith() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsMerge() {
 		return true;
 	}

@@ -20,8 +20,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.partition.PartitionBoundValue;
 import dev.sqlapp.data.db.partition.PartitionExpiry;
@@ -93,7 +93,7 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public ParentTableIdentity resolveParent(Connection connection, String schemaName, String tableName)
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
 			throws SQLException {
 		if (schemaName == null || tableName == null) {
 			return null;
@@ -111,7 +111,7 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 				if (uuid == null || uuid.isBlank() || ClickHousePartitionInspector.ZERO_UUID.equals(uuid)) {
 					return null;
 				}
-				return new ParentTableIdentity(0L, rs.getString(2), rs.getString(3), uuid);
+				return new TableIdentity(0L, rs.getString(2), rs.getString(3), uuid);
 			}
 		}
 	}
@@ -170,12 +170,12 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public boolean tryLock(Connection connection, ParentTableIdentity parent) {
+	public boolean tryLock(Connection connection, TableIdentity parent) {
 		return acquireLocalLock(connection, lockKey(connection, parent), false);
 	}
 
 	@Override
-	public boolean lock(Connection connection, ParentTableIdentity parent, Duration wait) {
+	public boolean lock(Connection connection, TableIdentity parent, Duration wait) {
 		String key = lockKey(connection, parent);
 		long deadline = System.nanoTime() + Math.max(0L, wait.toNanos());
 		while (true) {
@@ -195,12 +195,12 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public boolean tryLockSession(Connection connection, ParentTableIdentity parent) {
+	public boolean tryLockSession(Connection connection, TableIdentity parent) {
 		return acquireLocalLock(connection, lockKey(connection, parent), true);
 	}
 
 	@Override
-	public boolean unlockSession(Connection connection, ParentTableIdentity parent) {
+	public boolean unlockSession(Connection connection, TableIdentity parent) {
 		String key = lockKey(connection, parent);
 		boolean removed = LOCAL_LOCKS.remove(key, connection);
 		Set<String> held = sessionLocks.get(connection);
@@ -223,7 +223,7 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 		releaseLocks(connection, sessionLocks);
 	}
 
-	private String lockKey(Connection connection, ParentTableIdentity parent) {
+	private String lockKey(Connection connection, TableIdentity parent) {
 		DatabaseIdentity id = identify(connection);
 		String server = id.systemIdentifier() != null ? id.systemIdentifier() : "clickhouse";
 		String tableId = parent.uid() != null ? parent.uid() : (parent.schemaName() + "." + parent.tableName());
@@ -269,19 +269,19 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) {
 		return PermissionCheck.granted();
 	}
 
 	@Override
-	public PermissionCheck checkDetachPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkDetachPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) throws SQLException {
 		return checkDropPermissions(connection, parent);
 	}
 
 	@Override
-	public PermissionCheck checkExpiryPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkExpiryPermissions(Connection connection, TableIdentity parent,
 			PartitionPolicy policy, String partitionSchemaName) throws SQLException {
 		if (policy == null || policy.expiry() == null || policy.expiry().action() != PartitionExpiry.Action.MOVE) {
 			return checkDropPermissions(connection, parent);
@@ -320,7 +320,7 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 						+ String.join(", ", missing));
 	}
 
-	private PermissionCheck checkDropPermissions(Connection connection, ParentTableIdentity parent) {
+	private PermissionCheck checkDropPermissions(Connection connection, TableIdentity parent) {
 		String targetDb = parent.schemaName();
 		String targetTable = parent.tableName();
 		try {
@@ -555,7 +555,7 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PartitionState partitionState(Connection connection, ParentTableIdentity parent, String schemaName,
+	public PartitionState partitionState(Connection connection, TableIdentity parent, String schemaName,
 			String partitionId) throws SQLException {
 		try (PreparedStatement ps = connection.prepareStatement(
 				"SELECT count() FROM system.parts WHERE database = ? AND table = ? AND partition_id = ? AND active = 1 AND rows > 0")) {
@@ -572,7 +572,7 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public String validateBeforeExpiry(Connection connection, ParentTableIdentity parent, PartitionPolicy policy,
+	public String validateBeforeExpiry(Connection connection, TableIdentity parent, PartitionPolicy policy,
 			PartitionPlan plan, PlannedPartition target) throws SQLException {
 		PartitionBoundValue boundary = plan.retentionBoundary();
 		if (boundary == null || boundary.value() == null) {
@@ -620,7 +620,7 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 		if (policy.expiry() != null && policy.expiry().action() == PartitionExpiry.Action.MOVE) {
 			String[] dstParts = ClickHouseMoveCompatibility.splitTargetTable(parent.schemaName(),
 					policy.expiry().targetTable());
-			ParentTableIdentity dst = resolveParent(connection, dstParts[0], dstParts[1]);
+			TableIdentity dst = resolveTable(connection, dstParts[0], dstParts[1]);
 			if (dst == null || dst.uid() == null) {
 				return "MOVE target table " + dstParts[0] + "." + dstParts[1]
 						+ " no longer exists or has no valid UUID";
@@ -633,7 +633,7 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public String capturePartitionSnapshot(Connection connection, ParentTableIdentity parent, PartitionPolicy policy,
+	public String capturePartitionSnapshot(Connection connection, TableIdentity parent, PartitionPolicy policy,
 			String schemaName, String partitionId) throws SQLException {
 		if (policy == null || policy.expiry() == null || policy.expiry().action() != PartitionExpiry.Action.MOVE) {
 			return capturePartitionSnapshot(connection, parent, schemaName, partitionId);
@@ -660,7 +660,7 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 		}
 		String[] dstParts = ClickHouseMoveCompatibility.splitTargetTable(parent.schemaName(),
 				policy.expiry().targetTable());
-		ParentTableIdentity dst = resolveParent(connection, dstParts[0], dstParts[1]);
+		TableIdentity dst = resolveTable(connection, dstParts[0], dstParts[1]);
 		if (dst == null || dst.uid() == null) {
 			return null;
 		}
@@ -685,7 +685,7 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public String capturePartitionSnapshot(Connection connection, ParentTableIdentity parent, String schemaName,
+	public String capturePartitionSnapshot(Connection connection, TableIdentity parent, String schemaName,
 			String partitionId) throws SQLException {
 		try (PreparedStatement ps = connection
 				.prepareStatement("SELECT max(max_block_number), count() FROM system.parts"
@@ -703,7 +703,7 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public void executeExpiry(Connection connection, ParentTableIdentity parent, PartitionExpiry.Action action,
+	public void executeExpiry(Connection connection, TableIdentity parent, PartitionExpiry.Action action,
 			PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
 			throws SQLException {
 		long execSec = Math.max(1L, (statementTimeout.toMillis() + 999L) / 1000L);
@@ -719,7 +719,7 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PartitionExpiryResult.Status verifyAutoExpiry(Connection connection, ParentTableIdentity parent,
+	public PartitionExpiryResult.Status verifyAutoExpiry(Connection connection, TableIdentity parent,
 			PartitionExpiry.Action action, PartitionRunRecorder.DetachTarget target, boolean afterUncertainError)
 			throws SQLException {
 		// 1. Check source partition removal (absent or strictly newer late-arriving
@@ -762,7 +762,7 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 				|| preDstRows == null) {
 			return PartitionExpiryResult.Status.NEEDS_REVIEW;
 		}
-		ParentTableIdentity currentDst = resolveParent(connection, dstDb, dstTable);
+		TableIdentity currentDst = resolveTable(connection, dstDb, dstTable);
 		if (currentDst == null || !dstUuid.equals(currentDst.uid())) {
 			return PartitionExpiryResult.Status.NEEDS_REVIEW;
 		}

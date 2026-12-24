@@ -27,11 +27,6 @@ public class Firebird21 extends Firebird20 {
 	}
 
 	@Override
-	public boolean supportsWith() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsMerge() {
 		return true;
 	}

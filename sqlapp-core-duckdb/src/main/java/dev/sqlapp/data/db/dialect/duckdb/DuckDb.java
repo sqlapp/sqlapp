@@ -324,22 +324,7 @@ public class DuckDb extends Dialect {
 	}
 
 	@Override
-	public boolean supportsLimit() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsLimitOffset() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsWith() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsWithRecursive() {
 		return true;
 	}
 
@@ -364,11 +349,6 @@ public class DuckDb extends Dialect {
 
 	@Override
 	public boolean supportsCatalog() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsSchema() {
 		return true;
 	}
 
@@ -432,11 +412,6 @@ public class DuckDb extends Dialect {
 
 	@Override
 	public boolean supportsDropCascade() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsDefaultValueFunction() {
 		return true;
 	}
 

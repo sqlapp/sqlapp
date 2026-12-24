@@ -36,7 +36,7 @@ import dev.sqlapp.data.db.partition.DefaultPartitionRows;
 import dev.sqlapp.data.db.partition.DefaultRowMovePolicy;
 import dev.sqlapp.data.db.partition.ExistingPartition;
 import dev.sqlapp.data.db.partition.IdentifierLimit;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.partition.PartitionBound;
 import dev.sqlapp.data.db.partition.PartitionBoundValue;
@@ -320,7 +320,7 @@ class InformixPartitionMaintenanceTest {
 
 		Connection conn1 = mockIdentityConnection("testdb", "host1", "informix");
 		Connection conn2 = mockIdentityConnection("testdb", "host1", "informix");
-		ParentTableIdentity parent = new ParentTableIdentity(101L, "informix", "events");
+		TableIdentity parent = new TableIdentity(101L, "informix", "events");
 
 		assertTrue(support.tryLock(conn1, parent));
 		assertFalse(support.tryLock(conn2, parent));

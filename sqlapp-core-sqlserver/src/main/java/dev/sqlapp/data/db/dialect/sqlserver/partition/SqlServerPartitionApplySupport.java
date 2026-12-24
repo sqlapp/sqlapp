@@ -19,9 +19,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.partition.DefaultPartitionRows;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport;
 import dev.sqlapp.util.CommonUtils;
 
@@ -129,7 +129,7 @@ public class SqlServerPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public ParentTableIdentity resolveParent(Connection connection, String schemaName, String tableName)
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
 			throws SQLException {
 		if (schemaName == null || tableName == null) {
 			return null;
@@ -145,7 +145,7 @@ public class SqlServerPartitionApplySupport implements PartitionApplySupport {
 				if (!rs.next()) {
 					return null;
 				}
-				return new ParentTableIdentity(rs.getLong(1), rs.getString(2), rs.getString(3));
+				return new TableIdentity(rs.getLong(1), rs.getString(2), rs.getString(3));
 			}
 		}
 	}
@@ -188,17 +188,17 @@ public class SqlServerPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public boolean tryLock(Connection connection, ParentTableIdentity parent) throws SQLException {
+	public boolean tryLock(Connection connection, TableIdentity parent) throws SQLException {
 		return appLock(connection, parent, 0);
 	}
 
 	@Override
-	public boolean lock(Connection connection, ParentTableIdentity parent, Duration wait) throws SQLException {
+	public boolean lock(Connection connection, TableIdentity parent, Duration wait) throws SQLException {
 		int ms = wait == null ? 0 : (int) Math.min(Integer.MAX_VALUE, Math.max(0, wait.toMillis()));
 		return appLock(connection, parent, ms);
 	}
 
-	private static boolean appLock(Connection connection, ParentTableIdentity parent, int timeoutMs)
+	private static boolean appLock(Connection connection, TableIdentity parent, int timeoutMs)
 			throws SQLException {
 		// With SET IMPLICIT_TRANSACTIONS ON, statements that do not touch a table
 		// (such as SET LOCK_TIMEOUT) do not start a transaction; sp_getapplock with
@@ -219,7 +219,7 @@ public class SqlServerPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) throws SQLException {
 		List<String> missing = new ArrayList<>();
 		String qualified = SqlServerPartitionDdlFactory.quote(parent.schemaName()) + "."
@@ -236,7 +236,7 @@ public class SqlServerPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkDetachPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkDetachPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) throws SQLException {
 		PermissionCheck base = checkPermissions(connection, parent, partitionSchemaName);
 		List<String> missing = new ArrayList<>();
@@ -308,7 +308,7 @@ public class SqlServerPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PartitionState partitionState(Connection connection, ParentTableIdentity parent, String schemaName,
+	public PartitionState partitionState(Connection connection, TableIdentity parent, String schemaName,
 			String tableName) throws SQLException {
 		String schema = schemaName != null ? schemaName : parent.schemaName();
 		try (PreparedStatement ps = connection

@@ -148,11 +148,6 @@ public class Spanner extends Dialect {
 		return "spanner";
 	}
 
-	@Override
-	public boolean supportsWith() {
-		return true;
-	}
-
 	/**
 	 * 現在日付の取得関数
 	 */

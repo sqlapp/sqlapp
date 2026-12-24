@@ -400,7 +400,7 @@ Misspelled identifiers are renamed without aliases. Update callers and overrides
 | Before | After |
 | --- | --- |
 | `Dialect.unQuote` | `Dialect.unquote` |
-| `Dialect.supportsCascadeRistrict` | `Dialect.supportsCascadeRestrict` |
+| `Dialect.supportsCascadeRistrict` | removed; see [unused Dialect capability flags](#unused-dialect-capability-flags) |
 | `DbDataType.getColumCreateDefinition`, `DbDataTypeCollection.getColumCreateDefinition` | `getColumnCreateDefinition` |
 | `AbstractStaxElementHandler.callChilds`, `setChilds` | `callChildren`, `setChildren` |
 | `NeedsEndNode.evalChilds` | `evalChildren` |
@@ -468,6 +468,28 @@ version extends its parent version's class, as `Postgres190` extends
 `final`. Move their overrides into `createLiteralSyntax()`.
 `toStandardStringLiteral` and `checkStringLiteral` are now protected static
 methods of `LiteralSyntax`. Generated literals are unchanged.
+
+### Unused Dialect capability flags
+
+Sixteen `Dialect` flags that no sqlapp code read are removed with their
+overrides: `supportsWith`, `supportsWithRecursive`, `supportsLimit`, `supportsTop`,
+`supportsRownum`, `supportsSchema`, `supportsCascadeDelete`,
+`supportsCascadeUpdate`, `supportsCascadeRestrict`,
+`supportsDefaultValueFunction`, `supportsFunctionOverload`,
+`supportsProcedureOverload`, `supportsIndexNameTableScope`,
+`supportsColumnSequence`, `supportsBatchExecuteResult` and
+`supportsBatchUpdateCount`.
+Remove their overrides and calls. Use these instead:
+
+| Removed | Use |
+| --- | --- |
+| `supportsCascadeDelete`, `supportsCascadeUpdate`, `supportsCascadeRestrict` | `supportsRuleOnDelete(CascadeRule)`, `supportsRuleOnUpdate(CascadeRule)` |
+| `supportsLimit`, `supportsTop`, `supportsRownum` | `supportsLimitOffset`, `supportsStandardOffsetFetchRows` and the dialect's `SELECT_FOR_APP` factory (`AbstractSelectForAppFactory`) |
+| `supportsDefaultValueFunction` | `getDefaultExpressionSupport()` |
+
+`SqliteVersions.Sqlite383` and `DialectHolder.sqlite383` existed only for
+`supportsWith` and are removed; SQLite 3.8.3 to 3.8.7 resolve to `Sqlite382`.
+Generated SQL and read metadata are unchanged.
 
 ### Bulk, migration, Transform and snapshot packages
 

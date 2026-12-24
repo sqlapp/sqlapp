@@ -17,6 +17,9 @@ import java.util.Set;
 import java.util.UUID;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.MaintenanceRun;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
 import dev.sqlapp.data.db.partition.PartitionApplySupport.PermissionCheck;
 import dev.sqlapp.data.db.partition.PartitionApprovedPlan.ApprovedOperation;
@@ -108,7 +111,7 @@ public class PartitionApplier {
 		PartitionApplySupport support = dialect.createPartitionApplySupport();
 		PartitionInspector inspector = dialect.createPartitionInspector();
 		DatabaseIdentity identity = support == null ? DatabaseIdentity.UNKNOWN : support.identify(connection);
-		PartitionRunInfo run = new PartitionRunInfo(UUID.randomUUID().toString(), startedAt, baseTime, identity);
+		MaintenanceRun run = new MaintenanceRun(UUID.randomUUID().toString(), startedAt, baseTime, identity);
 		try {
 			recorder.start(run);
 		} catch (IOException e) {
@@ -252,7 +255,7 @@ public class PartitionApplier {
 		return finish(recorder, run, results, context);
 	}
 
-	private static PartitionApplyResult finish(PartitionRunRecorder recorder, PartitionRunInfo run,
+	private static PartitionApplyResult finish(PartitionRunRecorder recorder, MaintenanceRun run,
 			List<PartitionParentApplyResult> results, Context context) {
 		PartitionApplyResult.ConnectionState state = !context.discarded ? PartitionApplyResult.ConnectionState.OPEN
 				: context.released ? PartitionApplyResult.ConnectionState.DISCARDED_AND_CLOSED
@@ -275,7 +278,7 @@ public class PartitionApplier {
 		final PartitionApplyOptions options;
 		final PartitionCatalogLoader loader;
 		final PartitionRunRecorder recorder;
-		final PartitionRunInfo run;
+		final MaintenanceRun run;
 		PartitionEnvironment environment;
 		String stopReason;
 		boolean discarded;
@@ -288,7 +291,7 @@ public class PartitionApplier {
 
 		Context(Connection connection, ConnectionProvider reconnect, Dialect dialect, PartitionApplySupport support,
 				PartitionInspector inspector, PartitionApplyOptions options, PartitionCatalogLoader loader,
-				PartitionRunRecorder recorder, PartitionRunInfo run) {
+				PartitionRunRecorder recorder, MaintenanceRun run) {
 			this.connection = connection;
 			this.reconnect = reconnect;
 			this.dialect = dialect;
@@ -326,11 +329,11 @@ public class PartitionApplier {
 		if (context.options.approvedPlan() == null || !isUnchanged(planned)) {
 			return unchanged(context, policy, planned, null);
 		}
-		ParentTableIdentity parent;
+		TableIdentity parent;
 		try {
 			context.support.setTimeouts(context.connection, context.options.lockTimeout(),
 					context.options.statementTimeout());
-			parent = context.support.resolveParent(context.connection, planned.schemaName(), planned.tableName());
+			parent = context.support.resolveTable(context.connection, planned.schemaName(), planned.tableName());
 		} catch (SQLException e) {
 			endTransaction(context);
 			return result(policy, planned, null, Status.FAILED, context.support.classify(e), e.getSQLState(),
@@ -355,7 +358,7 @@ public class PartitionApplier {
 	}
 
 	private PartitionParentApplyResult unchanged(Context context, PartitionPolicy policy, PartitionPolicyResult planned,
-			ParentTableIdentity parent) {
+			TableIdentity parent) {
 		if (isUnchanged(planned)) {
 			String mismatch = approvalMismatch(context, policy, planned, parent);
 			if (mismatch != null) {
@@ -375,13 +378,13 @@ public class PartitionApplier {
 		List<String> created = new ArrayList<>();
 		Map<String, Long> movedRows = new LinkedHashMap<>();
 		PartitionPolicyResult current = planned;
-		ParentTableIdentity parent = null;
+		TableIdentity parent = null;
 		PartitionDdlFactory ddlFactory = context.dialect.createPartitionDdlFactory();
 		// DDL that commits on its own: each partition stays once it is created
 		boolean transactional = ddlFactory == null || ddlFactory.isCreateTransactional();
 		try {
 			support.setTimeouts(connection, context.options.lockTimeout(), context.options.statementTimeout());
-			parent = support.resolveParent(connection, planned.schemaName(), planned.tableName());
+			parent = support.resolveTable(connection, planned.schemaName(), planned.tableName());
 			if (parent == null) {
 				return rollback(context, result(policy, planned, null, Status.NOT_APPLIED, null, null,
 						"The table is not found", executed));
@@ -391,7 +394,7 @@ public class PartitionApplier {
 						"Another run holds the lock of the table", executed));
 			}
 			current = replan(context, connection, policy);
-			ParentTableIdentity again = support.resolveParent(connection, planned.schemaName(), planned.tableName());
+			TableIdentity again = support.resolveTable(connection, planned.schemaName(), planned.tableName());
 			if (again == null || !again.isSameTable(parent)) {
 				return rollback(context, result(policy, current, parent, Status.NOT_APPLIED, null, null,
 						"The table was replaced while the lock was taken", executed));
@@ -503,7 +506,7 @@ public class PartitionApplier {
 	 * connection.
 	 */
 	private PartitionParentApplyResult afterNonTransactionalError(Context context, PartitionPolicy policy,
-			PartitionPolicyResult current, ParentTableIdentity parent, List<String> executed, List<String> created,
+			PartitionPolicyResult current, TableIdentity parent, List<String> executed, List<String> created,
 			SQLException e) {
 		if (isBroken(context, e)) {
 			discard(context, "the result of a statement of " + policy.id() + " is not known");
@@ -612,7 +615,7 @@ public class PartitionApplier {
 	}
 
 	private static String approvalMismatch(Context context, PartitionPolicy policy, PartitionPolicyResult current,
-			ParentTableIdentity parent) {
+			TableIdentity parent) {
 		PartitionApprovedPlan approved = context.options.approvedPlan();
 		if (approved == null) {
 			return null;
@@ -720,11 +723,11 @@ public class PartitionApplier {
 		PartitionApplySupport support = context.support;
 		List<String> names = new ArrayList<>();
 		PartitionRunRecorder.DetachTarget target;
-		ParentTableIdentity parent;
+		TableIdentity parent;
 		PlannedPartition finalize;
 		try {
 			support.setTimeouts(connection, context.options.lockTimeout(), context.options.statementTimeout());
-			parent = support.resolveParent(connection, planned.schemaName(), planned.tableName());
+			parent = support.resolveTable(connection, planned.schemaName(), planned.tableName());
 			if (parent == null) {
 				endTransaction(context);
 				return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED, "The table is not found");
@@ -736,7 +739,7 @@ public class PartitionApplier {
 			}
 			session.lockedParent = parent;
 			PartitionPolicyResult current = replan(context, connection, policy);
-			ParentTableIdentity again = support.resolveParent(connection, planned.schemaName(), planned.tableName());
+			TableIdentity again = support.resolveTable(connection, planned.schemaName(), planned.tableName());
 			if (again == null || again.id() != parent.id()) {
 				endTransaction(context);
 				return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED,
@@ -845,7 +848,7 @@ public class PartitionApplier {
 	 *
 	 * @return why the detach is not finished, or {@code null}
 	 */
-	private static String matchRecords(Context context, ParentTableIdentity parent,
+	private static String matchRecords(Context context, TableIdentity parent,
 			PartitionRunRecorder.DetachTarget target, List<PartitionDetachRecords.StartedDetach> matched) {
 		PartitionDetachRecords.Lookup lookup;
 		try {
@@ -902,7 +905,7 @@ public class PartitionApplier {
 	 * under the lock must be the approved one in full, before anything changes.
 	 */
 	private static String recoveryApprovalMismatch(Context context, PartitionPolicy policy,
-			PartitionPolicyResult current, ParentTableIdentity parent) {
+			PartitionPolicyResult current, TableIdentity parent) {
 		PartitionApprovedPlan approved = context.options.approvedPlan();
 		if (approved == null) {
 			return null;
@@ -974,7 +977,7 @@ public class PartitionApplier {
 	 * runs outside a transaction.
 	 */
 	private static final class ConcurrentSession {
-		ParentTableIdentity lockedParent;
+		TableIdentity lockedParent;
 		Map<String, String> savedSettings;
 		boolean autoCommit;
 	}
@@ -1023,11 +1026,11 @@ public class PartitionApplier {
 		List<String> executed = new ArrayList<>();
 		List<String> names = new ArrayList<>();
 		int deferred = 0;
-		ParentTableIdentity parent = null;
+		TableIdentity parent = null;
 		List<PartitionRunRecorder.DetachTarget> targets = new ArrayList<>();
 		try {
 			support.setTimeouts(connection, context.options.lockTimeout(), context.options.statementTimeout());
-			parent = support.resolveParent(connection, created.schemaName(), created.tableName());
+			parent = support.resolveTable(connection, created.schemaName(), created.tableName());
 			if (parent == null) {
 				endTransaction(context);
 				return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED, "The table is not found");
@@ -1047,7 +1050,7 @@ public class PartitionApplier {
 						"Another run holds the lock of the table");
 			}
 			PartitionPolicyResult current = replan(context, connection, policy);
-			ParentTableIdentity again = support.resolveParent(connection, created.schemaName(), created.tableName());
+			TableIdentity again = support.resolveTable(connection, created.schemaName(), created.tableName());
 			if (again == null || !again.isSameTable(parent)) {
 				endTransaction(context);
 				return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED,
@@ -1216,7 +1219,7 @@ public class PartitionApplier {
 	 * partition is then pending, and no further partition is started.
 	 */
 	private PartitionExpiryResult detachConcurrently(Context context, ConcurrentSession session,
-			ParentTableIdentity parent, PartitionExpiry.Action action, List<PlannedPartition> detaches,
+			TableIdentity parent, PartitionExpiry.Action action, List<PlannedPartition> detaches,
 			List<PartitionRunRecorder.DetachTarget> targets, List<String> names, int deferred) {
 		Connection connection = context.connection;
 		PartitionApplySupport support = context.support;
@@ -1310,7 +1313,7 @@ public class PartitionApplier {
 	 * failed: through the same connection when it still works, otherwise through a
 	 * new one.
 	 */
-	private PartitionExpiryResult afterConcurrentError(Context context, ParentTableIdentity parent,
+	private PartitionExpiryResult afterConcurrentError(Context context, TableIdentity parent,
 			PartitionExpiry.Action action, PartitionRunRecorder.DetachTarget target, PartitionExpiryResult failed,
 			SQLException error) {
 		boolean autoExpiry = action == PartitionExpiry.Action.DROP_PARTITION || action == PartitionExpiry.Action.MOVE;
@@ -1436,10 +1439,10 @@ public class PartitionApplier {
 		Connection connection = context.connection;
 		PartitionApplySupport support = context.support;
 		PartitionRetirement.Plan plan;
-		ParentTableIdentity parent;
+		TableIdentity parent;
 		try {
 			support.setTimeouts(connection, context.options.lockTimeout(), context.options.statementTimeout());
-			parent = support.resolveParent(connection, result.schemaName(), result.tableName());
+			parent = support.resolveTable(connection, result.schemaName(), result.tableName());
 			String problem = null;
 			PartitionExpiryResult.Status status = PartitionExpiryResult.Status.NOT_APPLIED;
 			if (parent == null) {
@@ -1514,7 +1517,7 @@ public class PartitionApplier {
 	 * identifier, in the same order.
 	 */
 	private static String retirementApprovalMismatch(Context context, PartitionPolicy policy,
-			PartitionParentApplyResult result, ParentTableIdentity parent, PartitionRetirement.Plan plan) {
+			PartitionParentApplyResult result, TableIdentity parent, PartitionRetirement.Plan plan) {
 		PartitionApprovedPlan approved = context.options.approvedPlan();
 		if (approved == null) {
 			return null;
@@ -1541,7 +1544,7 @@ public class PartitionApplier {
 	 * stops at the first that does not succeed.
 	 */
 	private PartitionExpiryResult retireTables(Context context, PartitionParentApplyResult result,
-			ParentTableIdentity parent, List<PartitionRetirement.Operation> operations, int deferred) {
+			TableIdentity parent, List<PartitionRetirement.Operation> operations, int deferred) {
 		List<String> names = operations.stream().map(PartitionRetirement.Operation::qualifiedName).toList();
 		if (operations.isEmpty()) {
 			return new PartitionExpiryResult(PartitionExpiryResult.Status.NO_CHANGE, null, null, null, List.of(),
@@ -1577,14 +1580,14 @@ public class PartitionApplier {
 	 * start, runs the DDL and commits.
 	 */
 	private PartitionExpiryResult retireTable(Context context, PartitionParentApplyResult result,
-			ParentTableIdentity parent, PartitionRetirement.Operation operation, List<String> executed,
+			TableIdentity parent, PartitionRetirement.Operation operation, List<String> executed,
 			List<String> names, int deferred) {
 		Connection connection = context.connection;
 		PartitionApplySupport support = context.support;
 		boolean archive = operation.action() == PartitionExpiry.Action.ARCHIVE;
 		try {
 			support.setTimeouts(connection, context.options.lockTimeout(), context.options.statementTimeout());
-			ParentTableIdentity again = support.resolveParent(connection, result.schemaName(), result.tableName());
+			TableIdentity again = support.resolveTable(connection, result.schemaName(), result.tableName());
 			String problem = null;
 			PartitionExpiryResult.Status status = PartitionExpiryResult.Status.NOT_APPLIED;
 			if (again == null || again.id() != parent.id()) {
@@ -1700,7 +1703,7 @@ public class PartitionApplier {
 	 * Reads the table again through a new connection after an unknown commit
 	 * result, under the run lock, by its identifier.
 	 */
-	private PartitionExpiryResult verifyRetire(Context context, ParentTableIdentity parent,
+	private PartitionExpiryResult verifyRetire(Context context, TableIdentity parent,
 			PartitionRetirement.Operation operation, List<String> executed, List<String> names, int deferred,
 			SQLException commitError) {
 		PartitionExpiryResult uncertain = new PartitionExpiryResult(PartitionExpiryResult.Status.COMMIT_UNCERTAIN,
@@ -1799,7 +1802,7 @@ public class PartitionApplier {
 	 * run changes it.
 	 */
 	private static String expiryApprovalMismatch(Context context, PartitionPolicy policy, PartitionPolicyResult current,
-			ParentTableIdentity parent, boolean nothingCreated, List<PlannedPartition> detaches) {
+			TableIdentity parent, boolean nothingCreated, List<PlannedPartition> detaches) {
 		PartitionApprovedPlan approved = context.options.approvedPlan();
 		if (approved == null) {
 			return null;
@@ -1828,7 +1831,7 @@ public class PartitionApplier {
 		return null;
 	}
 
-	private PartitionExpiryResult verifyExpiry(Context context, ParentTableIdentity parent,
+	private PartitionExpiryResult verifyExpiry(Context context, TableIdentity parent,
 			List<PartitionRunRecorder.DetachTarget> targets, List<String> executed, List<String> names, int deferred,
 			SQLException commitError) {
 		return verifyExpiry(context, parent, PartitionExpiry.Action.DETACH, targets, executed, names, deferred,
@@ -1839,7 +1842,7 @@ public class PartitionApplier {
 	 * Reads the partitions again through a new connection after an unknown commit
 	 * result.
 	 */
-	private PartitionExpiryResult verifyExpiry(Context context, ParentTableIdentity parent,
+	private PartitionExpiryResult verifyExpiry(Context context, TableIdentity parent,
 			PartitionExpiry.Action action, List<PartitionRunRecorder.DetachTarget> targets, List<String> executed,
 			List<String> names, int deferred, SQLException commitError) {
 		PartitionExpiryResult uncertain = new PartitionExpiryResult(PartitionExpiryResult.Status.COMMIT_UNCERTAIN,
@@ -1972,7 +1975,7 @@ public class PartitionApplier {
 	}
 
 	private PartitionParentApplyResult verify(Context context, PartitionPolicy policy, PartitionPolicyResult current,
-			ParentTableIdentity parent, List<String> executed, SQLException commitError) {
+			TableIdentity parent, List<String> executed, SQLException commitError) {
 		PartitionParentApplyResult uncertain = result(policy, current, parent, Status.COMMIT_UNCERTAIN,
 				context.support.classify(commitError), commitError.getSQLState(),
 				"The commit result is not known: " + commitError.getMessage(), executed);
@@ -1995,7 +1998,7 @@ public class PartitionApplier {
 				if (!context.support.lock(connection, parent, context.options.verificationLockWait())) {
 					return uncertain;
 				}
-				ParentTableIdentity again = context.support.resolveParent(connection, current.schemaName(),
+				TableIdentity again = context.support.resolveTable(connection, current.schemaName(),
 						current.tableName());
 				if (again == null || again.id() != parent.id()) {
 					return review(uncertain, "The table was replaced after the commit");
@@ -2153,7 +2156,7 @@ public class PartitionApplier {
 	}
 
 	private static PartitionParentApplyResult result(PartitionPolicy policy, PartitionPolicyResult plan,
-			ParentTableIdentity parent, Status status, FailureKind kind, String sqlState, String message,
+			TableIdentity parent, Status status, FailureKind kind, String sqlState, String message,
 			List<String> executed) {
 		return new PartitionParentApplyResult(policy.id(), plan == null ? null : plan.schemaName(),
 				plan == null ? null : plan.tableName(), parent, status, kind, sqlState, message, executed, plan, false);

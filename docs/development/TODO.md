@@ -136,20 +136,21 @@ Cleanup and investigation:
   repeat that version hierarchy without removing any decision, and 42 flags
   take arguments or read the server version. Callers keep calling
   `dialect.supportsX()`.
-- [ ] Found during that decision: 16 of the 49 `Dialect` flags are never read
-  outside tests: `supportsWith`, `supportsWithRecursive`, `supportsLimit`,
-  `supportsTop`, `supportsRownum`, `supportsSchema`, `supportsCascadeDelete`,
+- [x] Unused capability flags (2026-12-24): the 16 `Dialect` flags that no
+  code read outside tests are removed with their 119 overrides in 19 modules:
+  `supportsWith`, `supportsWithRecursive`, `supportsLimit`, `supportsTop`,
+  `supportsRownum`, `supportsSchema`, `supportsCascadeDelete`,
   `supportsCascadeUpdate`, `supportsCascadeRestrict`,
   `supportsDefaultValueFunction`, `supportsFunctionOverload`,
   `supportsProcedureOverload`, `supportsIndexNameTableScope`,
   `supportsColumnSequence`, `supportsBatchExecuteResult` and
-  `supportsBatchUpdateCount`. They have 119 overrides in 19 modules, and some
-  of those carry version boundaries tested by name (PostgreSQL 8.4 and SQLite
-  3.8.3 for `WITH`). The cascade flags are superseded by
-  `supportsRuleOnDelete` and `supportsRuleOnUpdate`, and the paging flags by the
-  paging factories, `supportsLimitOffset` and `supportsStandardOffsetFetchRows`.
-  Remove each flag, or wire it into the code that should read it: the CTE
-  `count()` item under sqlapp-jdbc may need `supportsWith`.
+  `supportsBatchUpdateCount`. None was wired in: the cascade and paging flags
+  are superseded, and CTE `count()` does not need `supportsWith`, because a
+  query that already starts with `WITH` shows the database accepts it; the
+  conversion would keep that `WITH` in front of the count. `Sqlite383`
+  existed only for `supportsWith` and is removed; 3.8.3 to 3.8.7 resolve to
+  `Sqlite382`. `Dialect` is 1,619 lines. See
+  [upgrading](../upgrading.md#unused-dialect-capability-flags).
 - [x] `SequenceProperty.setSequenceName` renamed a `Sequence` shared with the
   Schema in place (reproduced in `ColumnTest`). It now refers to the other
   sequence and renames only a sequence that the object owns.

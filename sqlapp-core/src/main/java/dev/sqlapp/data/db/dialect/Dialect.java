@@ -551,13 +551,6 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * LIMIT句のサポート
-	 */
-	public boolean supportsLimit() {
-		return false;
-	}
-
-	/**
 	 * Offset句のサポート
 	 */
 	public boolean supportsLimitOffset() {
@@ -588,24 +581,10 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * WITHステートメントのサポート
-	 */
-	public boolean supportsWith() {
-		return false;
-	}
-
-	/**
 	 * TABLE_NAME AS alias
 	 */
 	public boolean supportsTableNameAlias() {
 		return true;
-	}
-
-	/**
-	 * WITHステートメント再帰のサポート
-	 */
-	public boolean supportsWithRecursive() {
-		return false;
 	}
 
 	/**
@@ -644,34 +623,6 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 * that cannot manage that setting must refuse explicit identity values.
 	 */
 	public boolean requiresSessionSettingForExplicitIdentityValues() {
-		return false;
-	}
-
-	/**
-	 * TOP句のサポート
-	 */
-	public boolean supportsTop() {
-		return false;
-	}
-
-	/**
-	 * ROWNUM句のサポート
-	 */
-	public boolean supportsRownum() {
-		return false;
-	}
-
-	/**
-	 * 関数オーバーロードのサポート
-	 */
-	public boolean supportsFunctionOverload() {
-		return false;
-	}
-
-	/**
-	 * プロシージャオーバーロードのサポート
-	 */
-	public boolean supportsProcedureOverload() {
 		return false;
 	}
 
@@ -740,15 +691,6 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 * @return CHAR,VARCHARよりもNCHAR,NVARCHARを推奨するか
 	 */
 	public boolean recommendsNTypeChar() {
-		return false;
-	}
-
-	/**
-	 * カラムに紐づくSEQUENCEのサポート PostgreSQLのserial4,serial8対策
-	 * 
-	 * @return カラムに紐づくSEQUENCEのサポート
-	 */
-	public boolean supportsColumnSequence() {
 		return false;
 	}
 
@@ -884,25 +826,9 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * デフォルト値で関数の使用可能
-	 * 
-	 * @return デフォルト値で関数の使用可能
-	 */
-	public boolean supportsDefaultValueFunction() {
-		return false;
-	}
-
-	/**
 	 * DROPの制約のカスケード削除のサポート
 	 */
 	public boolean supportsDropCascade() {
-		return false;
-	}
-
-	/**
-	 * カスケード削除のサポート
-	 */
-	public boolean supportsCascadeDelete() {
 		return false;
 	}
 
@@ -920,30 +846,9 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * カスケード更新のサポート
-	 */
-	public boolean supportsCascadeUpdate() {
-		return false;
-	}
-
-	/**
 	 * DBカタログのサポート
 	 */
 	public boolean supportsCatalog() {
-		return false;
-	}
-
-	/**
-	 * DBスキーマのサポート
-	 */
-	public boolean supportsSchema() {
-		return false;
-	}
-
-	/**
-	 * インデックス名のテーブルスコープ
-	 */
-	public boolean supportsIndexNameTableScope() {
 		return false;
 	}
 
@@ -960,14 +865,6 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * ON UPDATE,ON DELETEのオプションでRESTRICTをサポートしているか RESTRICTとNO ACTIONの違いは、
-	 * RESTRICTが即時チェックで、NO ACTIONがトランザクションの最後にチェック
-	 */
-	public boolean supportsCascadeRestrict() {
-		return false;
-	}
-
-	/**
 	 * Result set type of the root query of a tree session, whose cursor stays open
 	 * while child reads and writes run on the same connection. A dialect whose
 	 * driver would load the remaining rows into memory at the next statement can
@@ -976,13 +873,6 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 */
 	public dev.sqlapp.jdbc.sql.ResultSetType getTreeRootResultSetType() {
 		return dev.sqlapp.jdbc.sql.ResultSetType.TYPE_FORWARD_ONLY;
-	}
-
-	/**
-	 * executeBatch実行時の成功時件数を 個別に返す事が出来るか?
-	 */
-	public boolean supportsBatchExecuteResult() {
-		return true;
 	}
 
 	/**
@@ -1672,11 +1562,6 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 
 	public CorrelationStrategy getCorrelationStrategy() {
 		return CorrelationStrategy.BY_KEY;
-	}
-
-	public boolean supportsBatchUpdateCount() {
-		// Oracleだけfalse
-		return true;
 	}
 
 	public List<Object> getNextSequenceValues(Connection con, Sequence sequence, int count) throws SQLException {

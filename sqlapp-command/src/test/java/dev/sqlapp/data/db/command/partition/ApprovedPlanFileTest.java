@@ -14,9 +14,9 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.postgres.DialectHolder;
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.partition.IdentifierLimit;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApprovedPlan;
 import dev.sqlapp.data.db.partition.PartitionApprovedPlan.ApprovedParent;
 import dev.sqlapp.data.db.partition.PartitionEnvironment;
@@ -62,7 +62,7 @@ class ApprovedPlanFileTest {
 	@Test
 	void readsBackTheApprovedPartsOfAPlan() {
 		PartitionMaintenanceResult result = plan();
-		ParentTableIdentity parent = new ParentTableIdentity(4294967295L, "public", "events");
+		TableIdentity parent = new TableIdentity(4294967295L, "public", "events");
 		String json = PartitionPlanReport.toJson(result,
 				new PartitionPlanTargets(IDENTITY, Map.of("events-monthly", parent)));
 		PartitionApprovedPlan approved = ApprovedPlanFile.read(json);

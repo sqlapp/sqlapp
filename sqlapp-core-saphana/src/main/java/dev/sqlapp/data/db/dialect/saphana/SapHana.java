@@ -187,14 +187,6 @@ public class SapHana extends Dialect {
 		return "hana";
 	}
 
-	/**
-	 * TOP句のサポート
-	 */
-	@Override
-	public boolean supportsTop() {
-		return true;
-	}
-
 	@Override
 	public String getIdentitySelectString() {
 		return null;
@@ -231,17 +223,7 @@ public class SapHana extends Dialect {
 	}
 
 	@Override
-	public boolean supportsLimit() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsLimitOffset() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsWith() {
 		return true;
 	}
 
@@ -286,21 +268,6 @@ public class SapHana extends Dialect {
 	}
 
 	@Override
-	public boolean supportsCascadeDelete() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsCascadeUpdate() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsCascadeRestrict() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsRuleOnDelete(final CascadeRule rule) {
 		return rule != null;
 	}
@@ -308,11 +275,6 @@ public class SapHana extends Dialect {
 	@Override
 	public boolean supportsRuleOnUpdate(final CascadeRule rule) {
 		return rule != null;
-	}
-
-	@Override
-	public boolean supportsSchema() {
-		return true;
 	}
 
 	@Override
@@ -338,11 +300,6 @@ public class SapHana extends Dialect {
 	@Override
 	public String getSelectDummyTableName() {
 		return "DUMMY";
-	}
-
-	@Override
-	public boolean supportsDefaultValueFunction() {
-		return false;
 	}
 
 	/**
@@ -377,14 +334,6 @@ public class SapHana extends Dialect {
 
 	@Override
 	public boolean supportsDropCascade() {
-		return true;
-	}
-
-	/**
-	 * インデックス名のテーブルスコープ
-	 */
-	@Override
-	public boolean supportsIndexNameTableScope() {
 		return true;
 	}
 

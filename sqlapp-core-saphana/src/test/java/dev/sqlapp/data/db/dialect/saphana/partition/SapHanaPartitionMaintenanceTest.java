@@ -28,7 +28,7 @@ import dev.sqlapp.data.db.partition.DefaultPartitionRows;
 import dev.sqlapp.data.db.partition.DefaultRowMovePolicy;
 import dev.sqlapp.data.db.partition.ExistingPartition;
 import dev.sqlapp.data.db.partition.IdentifierLimit;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
 import dev.sqlapp.data.db.partition.PartitionApplySupport.PermissionCheck;
 import dev.sqlapp.data.db.partition.PartitionBound;
@@ -506,13 +506,13 @@ class SapHanaPartitionMaintenanceTest {
 		assertEquals(1, support.queryTimeoutSeconds(Duration.ofMillis(1)));
 		assertEquals(30, support.queryTimeoutSeconds(Duration.ofSeconds(30)));
 		assertEquals(PermissionCheck.Result.DENIED,
-				support.checkDetachPermissions(null, new ParentTableIdentity(1L, "APP", "ORDERS"), "APP").result());
+				support.checkDetachPermissions(null, new TableIdentity(1L, "APP", "ORDERS"), "APP").result());
 
 		// Cooperative lock evicts closed connection owners cleanly
 		AtomicBoolean closed1 = new AtomicBoolean(false);
 		Connection conn1 = stubConnection(closed1);
 		Connection conn2 = stubConnection(new AtomicBoolean(false));
-		ParentTableIdentity parent = new ParentTableIdentity(424242L, "APP", "ORDERS");
+		TableIdentity parent = new TableIdentity(424242L, "APP", "ORDERS");
 
 		assertTrue(support.tryLock(conn1, parent));
 		assertFalse(support.tryLock(conn2, parent));

@@ -216,19 +216,6 @@ public class SqlServer2000 extends Dialect {
 	}
 
 	@Override
-	public boolean supportsWith() {
-		return false;
-	}
-
-	/**
-	 * TOP句のサポート
-	 */
-	@Override
-	public boolean supportsTop() {
-		return true;
-	}
-
-	@Override
 	public String getIdentitySelectString() {
 		return "select SCOPE_IDENTITY()";
 	}
@@ -249,14 +236,6 @@ public class SqlServer2000 extends Dialect {
 	@Override
 	public boolean supportsCatalog() {
 		return true;
-	}
-
-	/**
-	 * DBスキーマのサポート
-	 */
-	@Override
-	public boolean supportsSchema() {
-		return false;
 	}
 
 	@Override
@@ -330,16 +309,6 @@ public class SqlServer2000 extends Dialect {
 	}
 
 	@Override
-	public boolean supportsCascadeDelete() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsDefaultValueFunction() {
-		return true;
-	}
-
-	@Override
 	public dev.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionSupport getDefaultExpressionSupport() {
 		return new SqlServerDefaultExpressionSupport(this);
 	}
@@ -360,16 +329,6 @@ public class SqlServer2000 extends Dialect {
 		return false;
 	}
 
-	@Override
-	public boolean supportsFunctionOverload() {
-		return false;
-	}
-
-	@Override
-	public boolean supportsProcedureOverload() {
-		return false;
-	}
-
 	/**
 	 * SQL Server 2000はNO ACTIONとCASCADEのみ(SET NULL/SET DEFAULTは2005以降)
 	 */
@@ -378,25 +337,12 @@ public class SqlServer2000 extends Dialect {
 		return rule == CascadeRule.None || rule == CascadeRule.Cascade;
 	}
 
-	@Override
-	public boolean supportsCascadeUpdate() {
-		return true;
-	}
-
 	/**
 	 * SQL Server 2000はNO ACTIONとCASCADEのみ(SET NULL/SET DEFAULTは2005以降)
 	 */
 	@Override
 	public boolean supportsRuleOnUpdate(final CascadeRule rule) {
 		return rule == CascadeRule.None || rule == CascadeRule.Cascade;
-	}
-
-	/**
-	 * インデックス名のテーブルスコープ
-	 */
-	@Override
-	public boolean supportsIndexNameTableScope() {
-		return true;
 	}
 
 	/*

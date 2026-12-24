@@ -7,198 +7,54 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+import dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
+
 /**
  * Database operations of applying partition maintenance. Each dialect that
  * supports applying returns an implementation from
  * {@link dev.sqlapp.data.db.dialect.Dialect#createPartitionApplySupport()}. The
- * SQL of these operations stays in the dialect.
+ * SQL of these operations stays in the dialect. The session operations shared
+ * with the other kinds of maintenance come from
+ * {@link MaintenanceSessionSupport}.
  */
-public interface PartitionApplySupport {
-
-	/**
-	 * @return {@code true} when the JDBC driver supports transactions
-	 *         ({@code setAutoCommit(false)}, {@code commit}, {@code rollback});
-	 *         {@code false} for non-transactional drivers such as ClickHouse HTTP
-	 *         JDBC
-	 */
-	default boolean supportsTransactions() {
-		return true;
-	}
-
-	/**
-	 * Tells whether a connection whose state is not known may be closed when its
-	 * driver cannot abort it. Some drivers commit an open transaction on close, so
-	 * the default leaves such a connection open. A database whose maintenance
-	 * statements each commit on their own has nothing left for close to commit.
-	 *
-	 * @return {@code true} when {@code close} cannot commit an unfinished change of
-	 *         the run
-	 */
-	default boolean isCloseSafeWithoutAbort() {
-		return false;
-	}
-
-	/**
-	 * @param connection connection
-	 * @return identity of the database; parts that cannot be read are {@code null}
-	 */
-	DatabaseIdentity identify(Connection connection);
-
-	/**
-	 * Called on the connection of an apply after each of its transactions ended, by
-	 * commit or rollback. A database whose run locks belong to the session rather
-	 * than to the transaction (MySQL named locks) releases them here.
-	 *
-	 * @param connection connection of the apply
-	 * @throws SQLException when the database cannot be reached
-	 */
-	default void transactionEnded(Connection connection) throws SQLException {
-	}
-
-	/**
-	 * Called once at the end of an apply on its connection, when the connection is
-	 * still in use. A database whose {@link #setTimeouts} changes the session
-	 * rather than the transaction puts the settings back here.
-	 *
-	 * @param connection connection of the apply
-	 * @throws SQLException when the database cannot be reached
-	 */
-	default void runEnded(Connection connection) throws SQLException {
-	}
-
-	/**
-	 * Checks, once at the start of an apply, that this database can be changed
-	 * safely, for example that a product built on another database runs DDL in a
-	 * transaction. A problem stops every change of the run; a plan is still made.
-	 * The connection is not in auto commit.
-	 *
-	 * @param connection connection
-	 * @return why nothing can be changed, or {@code null} when the database can be
-	 *         changed
-	 */
-	default String applyProblem(Connection connection) throws SQLException {
-		return null;
-	}
-
-	/**
-	 * @return the table, or {@code null} when it does not exist
-	 */
-	ParentTableIdentity resolveParent(Connection connection, String schemaName, String tableName) throws SQLException;
-
-	/**
-	 * Sets the time limits of the current transaction. The connection is not in
-	 * auto commit.
-	 *
-	 * @param lockTimeout      longest wait for one lock
-	 * @param statementTimeout longest time of one statement
-	 */
-	void setTimeouts(Connection connection, Duration lockTimeout, Duration statementTimeout) throws SQLException;
-
-	/**
-	 * The JDBC query timeout for the statements that create partitions, for a
-	 * database whose session setting does not limit DDL.
-	 *
-	 * @param statementTimeout longest time of one statement, or {@code null}
-	 * @return whole seconds for {@link java.sql.Statement#setQueryTimeout(int)}, or
-	 *         {@code 0} when {@link #setTimeouts} already limits the statements
-	 */
-	default int queryTimeoutSeconds(Duration statementTimeout) {
-		return 0;
-	}
-
-	/**
-	 * Takes the lock that keeps sqlapp runs on the same table apart, for the
-	 * current transaction, without waiting. It does not stop other programs.
-	 *
-	 * @return {@code false} when another run holds it
-	 */
-	boolean tryLock(Connection connection, ParentTableIdentity parent) throws SQLException;
-
-	/**
-	 * Takes the same lock as {@link #tryLock}, waiting at most {@code wait}.
-	 *
-	 * @return {@code false} when it was not taken in time
-	 */
-	boolean lock(Connection connection, ParentTableIdentity parent, Duration wait) throws SQLException;
+public interface PartitionApplySupport extends MaintenanceSessionSupport {
 
 	/**
 	 * Checks, for the user of the connection, the permissions to add partitions to
 	 * the table in the schema.
 	 */
-	PermissionCheck checkPermissions(Connection connection, ParentTableIdentity parent, String partitionSchemaName)
+	PermissionCheck checkPermissions(Connection connection, TableIdentity parent, String partitionSchemaName)
 			throws SQLException;
 
 	/**
 	 * Checks, for the user of the connection, the permissions to detach partitions
 	 * in the schema from the table.
 	 */
-	PermissionCheck checkDetachPermissions(Connection connection, ParentTableIdentity parent,
+	PermissionCheck checkDetachPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) throws SQLException;
 
 	/**
 	 * Policy-aware permission check for expiry operations (for example,
 	 * {@code MOVE} requires privileges on both source and target tables).
 	 */
-	default PermissionCheck checkExpiryPermissions(Connection connection, ParentTableIdentity parent,
+	default PermissionCheck checkExpiryPermissions(Connection connection, TableIdentity parent,
 			PartitionPolicy policy, String partitionSchemaName) throws SQLException {
 		return checkDetachPermissions(connection, parent, partitionSchemaName);
 	}
 
 	/**
-	 * @return the clock of the database when the statement runs, not when the
-	 *         transaction started
-	 */
-	Instant currentTime(Connection connection) throws SQLException;
-
-	/**
 	 * @return the state of a table as a partition of {@code parent}
 	 */
-	PartitionState partitionState(Connection connection, ParentTableIdentity parent, String schemaName,
+	PartitionState partitionState(Connection connection, TableIdentity parent, String schemaName,
 			String tableName) throws SQLException;
 
 	/**
 	 * @return names of the partitions of {@code parent} with a detach pending, as
 	 *         {@code schema.name}; empty where the database has no pending detach
 	 */
-	default List<String> pendingDetaches(Connection connection, ParentTableIdentity parent) throws SQLException {
+	default List<String> pendingDetaches(Connection connection, TableIdentity parent) throws SQLException {
 		return List.of();
-	}
-
-	/**
-	 * Takes the run lock of the table for the session, without waiting. It is the
-	 * same lock as {@link #tryLock}, held until
-	 * {@link #unlockSession(Connection, ParentTableIdentity)}, so that it lasts
-	 * over the transactions of a concurrent detach.
-	 */
-	default boolean tryLockSession(Connection connection, ParentTableIdentity parent) throws SQLException {
-		throw new UnsupportedOperationException("A session run lock is not supported");
-	}
-
-	/**
-	 * @return {@code true} when the session lock was held and is released
-	 */
-	default boolean unlockSession(Connection connection, ParentTableIdentity parent) throws SQLException {
-		throw new UnsupportedOperationException("A session run lock is not supported");
-	}
-
-	/**
-	 * Sets the timeouts for the session, outside a transaction.
-	 *
-	 * @return the settings before, to give to
-	 *         {@link #restoreSessionSettings(Connection, Map)}
-	 */
-	default Map<String, String> setSessionTimeouts(Connection connection, Duration lockTimeout,
-			Duration statementTimeout) throws SQLException {
-		throw new UnsupportedOperationException("Session timeouts are not supported");
-	}
-
-	/**
-	 * Puts session settings back and reads them again.
-	 *
-	 * @return {@code true} when every setting is back
-	 */
-	default boolean restoreSessionSettings(Connection connection, Map<String, String> settings) throws SQLException {
-		throw new UnsupportedOperationException("Session timeouts are not supported");
 	}
 
 	/**
@@ -213,7 +69,7 @@ public interface PartitionApplySupport {
 	 * @throws SQLException when a statement fails or the state does not allow the
 	 *                      next statement
 	 */
-	default void executeDetach(Connection connection, ParentTableIdentity parent, PlannedPartition detach,
+	default void executeDetach(Connection connection, TableIdentity parent, PlannedPartition detach,
 			List<String> executed) throws SQLException {
 		for (dev.sqlapp.data.db.sql.SqlOperation operation : detach.sql()) {
 			try (java.sql.Statement statement = connection.createStatement()) {
@@ -226,9 +82,9 @@ public interface PartitionApplySupport {
 	/**
 	 * Runs the SQL of an expiry operation ({@code DETACH}, {@code DROP_PARTITION},
 	 * or {@code MOVE}) outside a transaction. Defaults to
-	 * {@link #executeDetach(Connection, ParentTableIdentity, PlannedPartition, List)}.
+	 * {@link #executeDetach(Connection, TableIdentity, PlannedPartition, List)}.
 	 */
-	default void executeExpiry(Connection connection, ParentTableIdentity parent, PartitionExpiry.Action action,
+	default void executeExpiry(Connection connection, TableIdentity parent, PartitionExpiry.Action action,
 			PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
 			throws SQLException {
 		executeDetach(connection, parent, expiry, executed);
@@ -242,7 +98,7 @@ public interface PartitionApplySupport {
 	 *
 	 * @return error message stopping the operation, or {@code null} when safe
 	 */
-	default String validateBeforeExpiry(Connection connection, ParentTableIdentity parent, PartitionPolicy policy,
+	default String validateBeforeExpiry(Connection connection, TableIdentity parent, PartitionPolicy policy,
 			PartitionPlan plan, PlannedPartition target) throws SQLException {
 		return null;
 	}
@@ -254,7 +110,7 @@ public interface PartitionApplySupport {
 	 *
 	 * @return snapshot text recorded before DDL, or {@code null} when not needed
 	 */
-	default String capturePartitionSnapshot(Connection connection, ParentTableIdentity parent, String schemaName,
+	default String capturePartitionSnapshot(Connection connection, TableIdentity parent, String schemaName,
 			String partitionName) throws SQLException {
 		return null;
 	}
@@ -264,7 +120,7 @@ public interface PartitionApplySupport {
 	 * table UUID, row count, and {@code max_block_number} for arrival
 	 * verification).
 	 */
-	default String capturePartitionSnapshot(Connection connection, ParentTableIdentity parent, PartitionPolicy policy,
+	default String capturePartitionSnapshot(Connection connection, TableIdentity parent, PartitionPolicy policy,
 			String schemaName, String partitionName) throws SQLException {
 		return capturePartitionSnapshot(connection, parent, schemaName, partitionName);
 	}
@@ -279,7 +135,7 @@ public interface PartitionApplySupport {
 	 *         {@link PartitionExpiryResult.Status#VERIFIED_APPLIED}, or
 	 *         {@link PartitionExpiryResult.Status#NEEDS_REVIEW}
 	 */
-	default PartitionExpiryResult.Status verifyAutoExpiry(Connection connection, ParentTableIdentity parent,
+	default PartitionExpiryResult.Status verifyAutoExpiry(Connection connection, TableIdentity parent,
 			PartitionExpiry.Action action, PartitionRunRecorder.DetachTarget target, boolean afterUncertainError)
 			throws SQLException {
 		PartitionState state = partitionState(connection, parent, target.schemaName(), target.name());

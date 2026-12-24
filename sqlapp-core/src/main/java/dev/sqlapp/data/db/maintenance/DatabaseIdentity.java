@@ -1,4 +1,4 @@
-package dev.sqlapp.data.db.partition;
+package dev.sqlapp.data.db.maintenance;
 
 /**
  * Identifies the database a plan or an apply talks to. A part that cannot be

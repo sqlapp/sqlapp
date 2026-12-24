@@ -2,6 +2,9 @@ package dev.sqlapp.data.db.partition;
 
 import java.util.Map;
 
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
+
 /**
  * Database and tables a plan was made for, as read through the connection of
  * the plan. They are written with the plan so that an apply can check that it
@@ -12,7 +15,7 @@ import java.util.Map;
  * @param retirements archive and drop of the detached tables of each policy id,
  *                    read from the run records and the database
  */
-public record PartitionPlanTargets(DatabaseIdentity identity, Map<String, ParentTableIdentity> parents,
+public record PartitionPlanTargets(DatabaseIdentity identity, Map<String, TableIdentity> parents,
 		Map<String, PartitionRetirement.Plan> retirements) {
 
 	/** Nothing is known. */
@@ -28,7 +31,7 @@ public record PartitionPlanTargets(DatabaseIdentity identity, Map<String, Parent
 	/**
 	 * Targets without archive and drop.
 	 */
-	public PartitionPlanTargets(DatabaseIdentity identity, Map<String, ParentTableIdentity> parents) {
+	public PartitionPlanTargets(DatabaseIdentity identity, Map<String, TableIdentity> parents) {
 		this(identity, parents, null);
 	}
 

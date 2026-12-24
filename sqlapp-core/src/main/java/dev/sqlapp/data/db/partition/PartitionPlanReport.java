@@ -8,6 +8,9 @@ import java.util.Map;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
+
 /**
  * Writes a {@link PartitionMaintenanceResult} for machines (JSON) and for
  * people (text).
@@ -81,7 +84,7 @@ public final class PartitionPlanReport {
 		return map;
 	}
 
-	private static Map<String, Object> toMap(PartitionPolicyResult result, ParentTableIdentity parent,
+	private static Map<String, Object> toMap(PartitionPolicyResult result, TableIdentity parent,
 			PartitionRetirement.Plan retirement) {
 		PartitionPolicy policy = result.policy();
 		PartitionPlan plan = result.plan();

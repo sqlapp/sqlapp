@@ -14,8 +14,8 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 import dev.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionApplySupport;
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PlannedPartition;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
@@ -167,7 +167,7 @@ public class MariadbPartitionApplySupport extends MySqlPartitionApplySupport {
 	 * its database for the exchange workflow.
 	 */
 	@Override
-	public PermissionCheck checkDetachPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkDetachPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) throws SQLException {
 		if (!nativeConvert) {
 			return super.checkDetachPermissions(connection, parent, partitionSchemaName);
@@ -201,7 +201,7 @@ public class MariadbPartitionApplySupport extends MySqlPartitionApplySupport {
 	}
 
 	@Override
-	public PartitionState partitionState(Connection connection, ParentTableIdentity parent, String schemaName,
+	public PartitionState partitionState(Connection connection, TableIdentity parent, String schemaName,
 			String tableName) throws SQLException {
 		if (!nativeConvert) {
 			return super.partitionState(connection, parent, schemaName, tableName);
@@ -225,12 +225,12 @@ public class MariadbPartitionApplySupport extends MySqlPartitionApplySupport {
 	}
 
 	@Override
-	public List<String> pendingDetaches(Connection connection, ParentTableIdentity parent) throws SQLException {
+	public List<String> pendingDetaches(Connection connection, TableIdentity parent) throws SQLException {
 		return nativeConvert ? List.of() : super.pendingDetaches(connection, parent);
 	}
 
 	@Override
-	public void executeDetach(Connection connection, ParentTableIdentity parent, PlannedPartition detach,
+	public void executeDetach(Connection connection, TableIdentity parent, PlannedPartition detach,
 			List<String> executed) throws SQLException {
 		if (!nativeConvert) {
 			super.executeDetach(connection, parent, detach, executed);

@@ -192,41 +192,12 @@ public class SqlServer2005 extends SqlServer2000 {
 	}
 
 	@Override
-	public boolean supportsWith() {
-		return true;
-	}
-
-	/**
-	 * WITHステートメント再帰のサポート
-	 */
-	@Override
-	public boolean supportsWithRecursive() {
-		return true;
-	}
-
-	/**
-	 * TOP句のサポート
-	 */
-	@Override
-	public boolean supportsTop() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsRuleOnDelete(final CascadeRule rule) {
 		return true;
 	}
 
 	@Override
 	public boolean supportsRuleOnUpdate(final CascadeRule rule) {
-		return true;
-	}
-
-	/**
-	 * DBスキーマのサポート
-	 */
-	@Override
-	public boolean supportsSchema() {
 		return true;
 	}
 

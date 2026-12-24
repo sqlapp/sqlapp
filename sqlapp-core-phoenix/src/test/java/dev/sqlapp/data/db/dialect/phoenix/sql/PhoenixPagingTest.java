@@ -46,7 +46,6 @@ class PhoenixPagingTest {
 		assertFalse(DialectResolver.getInstance().getDialect("Phoenix", 4, 7, 9).supportsLimitOffset());
 		assertTrue(DialectResolver.getInstance().getDialect("Phoenix", 4, 8, 0).supportsLimitOffset());
 		for (var dialect : List.of(DialectHolder.defaultDialect, DialectHolder.defaultDialect5_3_1)) {
-			assertTrue(dialect.supportsLimit());
 			assertTrue(dialect.supportsSequence());
 			for (Object invalid : List.of(-1, "1.5", "bad", "9223372036854775808")) {
 				assertThrows(RuntimeException.class, () -> sql(dialect, invalid, null, false));

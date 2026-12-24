@@ -49,7 +49,6 @@ class ClickHouseDialectTest {
 	@Test
 	void capabilitiesDoNotPromiseRelationalGuarantees() {
 		assertFalse(dialect.supportsCatalog());
-		assertTrue(dialect.supportsSchema());
 		assertFalse(dialect.supportsIdentity());
 		assertFalse(dialect.supportsSequence());
 		assertFalse(dialect.supportsMerge());

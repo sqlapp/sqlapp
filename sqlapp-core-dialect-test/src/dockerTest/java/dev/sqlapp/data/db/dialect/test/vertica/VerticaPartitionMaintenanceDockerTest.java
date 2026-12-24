@@ -43,7 +43,7 @@ import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import dev.sqlapp.data.db.dialect.vertica.Vertica25_1;
 import dev.sqlapp.data.db.dialect.vertica.partition.VerticaPartitionApplySupport;
 import dev.sqlapp.data.db.partition.ExistingPartition;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplier;
 import dev.sqlapp.data.db.partition.PartitionApplyOptions;
 import dev.sqlapp.data.db.partition.PartitionApplyResult;
@@ -112,7 +112,7 @@ class VerticaPartitionMaintenanceDockerTest {
 
 	@FunctionalInterface
 	private interface ExpiryHook {
-		void run(VerticaPartitionApplySupport base, Connection c, ParentTableIdentity p, PartitionExpiry.Action action,
+		void run(VerticaPartitionApplySupport base, Connection c, TableIdentity p, PartitionExpiry.Action action,
 				PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
 				throws SQLException;
 	}
@@ -124,14 +124,14 @@ class VerticaPartitionMaintenanceDockerTest {
 			this.hook = hook;
 		}
 
-		void superExecuteExpiry(Connection c, ParentTableIdentity p, PartitionExpiry.Action action,
+		void superExecuteExpiry(Connection c, TableIdentity p, PartitionExpiry.Action action,
 				PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
 				throws SQLException {
 			super.executeExpiry(c, p, action, expiry, lockTimeout, statementTimeout, executed);
 		}
 
 		@Override
-		public void executeExpiry(Connection c, ParentTableIdentity p, PartitionExpiry.Action action,
+		public void executeExpiry(Connection c, TableIdentity p, PartitionExpiry.Action action,
 				PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
 				throws SQLException {
 			hook.run(this, c, p, action, expiry, lockTimeout, statementTimeout, executed);
@@ -227,7 +227,7 @@ class VerticaPartitionMaintenanceDockerTest {
 			assertEquals(expectedDropKey, pr.plan().expiries().getFirst().name());
 			assertTrue(pr.issues().stream().anyMatch(i -> i.code() == PartitionPlanIssue.Code.IN_JVM_RUN_LOCK));
 
-			ParentTableIdentity parent = support.resolveParent(conn, schema, "events");
+			TableIdentity parent = support.resolveTable(conn, schema, "events");
 			assertNotNull(parent.uid());
 			String planJson = PartitionPlanReport.toJson(planned,
 					new PartitionPlanTargets(support.identify(conn), Map.of(policy.id(), parent), Map.of()));
@@ -290,7 +290,7 @@ class VerticaPartitionMaintenanceDockerTest {
 			assertEquals(PartitionPolicyResult.Status.CHANGES, planned.results().getFirst().status(),
 					() -> planned.results().getFirst().issues().toString());
 
-			ParentTableIdentity parent = support.resolveParent(conn, schema, "src");
+			TableIdentity parent = support.resolveTable(conn, schema, "src");
 			String planJson = PartitionPlanReport.toJson(planned,
 					new PartitionPlanTargets(support.identify(conn), Map.of(policy.id(), parent), Map.of()));
 			PartitionApprovedPlan approved = ApprovedPlanFile.read(planJson);
@@ -485,7 +485,7 @@ class VerticaPartitionMaintenanceDockerTest {
 
 			Dialect dialect = DialectResolver.getInstance().getDialect(admin);
 			VerticaPartitionApplySupport support = new VerticaPartitionApplySupport();
-			ParentTableIdentity parent = support.resolveParent(admin, schema, "events");
+			TableIdentity parent = support.resolveTable(admin, schema, "events");
 			PartitionPolicy policy = new PartitionPolicy("v-pub", schema, "events", PartitionInterval.MONTH,
 					ZoneId.of("UTC"), null, 2, null, PartitionExpiry.dropPartition(1));
 
@@ -674,7 +674,7 @@ class VerticaPartitionMaintenanceDockerTest {
 			st.execute("ALTER USER pm_user DEFAULT ROLE pm_outer");
 
 			VerticaPartitionApplySupport support = new VerticaPartitionApplySupport();
-			ParentTableIdentity parent = support.resolveParent(admin, schema, "src");
+			TableIdentity parent = support.resolveTable(admin, schema, "src");
 			PartitionPolicy dropPolicy = new PartitionPolicy("priv-drop", schema, "src", PartitionInterval.MONTH,
 					ZoneId.of("UTC"), null, 2, null, PartitionExpiry.dropPartition(1));
 			PartitionPolicy movePolicy = new PartitionPolicy("priv-move", schema, "src", PartitionInterval.MONTH,

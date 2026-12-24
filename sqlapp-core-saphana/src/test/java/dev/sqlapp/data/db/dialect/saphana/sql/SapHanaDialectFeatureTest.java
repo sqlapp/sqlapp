@@ -51,10 +51,7 @@ class SapHanaDialectFeatureTest {
 			assertEquals(65535, dialect.getMaxStatementParameterCount());
 			assertTrue(dialect.supportsSequence());
 			assertEquals("SELECT SEQ1.NEXTVAL FROM DUMMY", dialect.getSequenceNextValString("SEQ1"));
-			assertTrue(dialect.supportsLimit());
 			assertTrue(dialect.supportsLimitOffset());
-			assertTrue(dialect.supportsWith());
-			assertTrue(dialect.supportsSchema());
 			assertFalse(dialect.supportsCatalog());
 			for (CascadeRule rule : CascadeRule.values()) {
 				assertTrue(dialect.supportsRuleOnDelete(rule), rule.toString());

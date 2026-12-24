@@ -21,8 +21,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport;
 import dev.sqlapp.util.CommonUtils;
 
@@ -105,7 +105,7 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public ParentTableIdentity resolveParent(Connection connection, String schemaName, String tableName)
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
 			throws SQLException {
 		if (CommonUtils.isEmpty(schemaName) || CommonUtils.isEmpty(tableName)) {
 			return null;
@@ -121,7 +121,7 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 				if (!rs.next()) {
 					return null;
 				}
-				return new ParentTableIdentity(rs.getLong(1), rs.getString(2), rs.getString(3));
+				return new TableIdentity(rs.getLong(1), rs.getString(2), rs.getString(3));
 			}
 		}
 	}
@@ -166,12 +166,12 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public boolean tryLock(Connection connection, ParentTableIdentity parent) {
+	public boolean tryLock(Connection connection, TableIdentity parent) {
 		return acquireLocalLock(connection, lockKey(connection, parent));
 	}
 
 	@Override
-	public boolean lock(Connection connection, ParentTableIdentity parent, Duration wait) {
+	public boolean lock(Connection connection, TableIdentity parent, Duration wait) {
 		String key = lockKey(connection, parent);
 		if (acquireLocalLock(connection, key)) {
 			return true;
@@ -195,7 +195,7 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) throws SQLException {
 		String user = currentUser(connection);
 		if (CommonUtils.isEmpty(user)) {
@@ -209,7 +209,7 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkDetachPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkDetachPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) throws SQLException {
 		String user = currentUser(connection);
 		if (CommonUtils.isEmpty(user)) {
@@ -268,7 +268,7 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PartitionState partitionState(Connection connection, ParentTableIdentity parent, String schemaName,
+	public PartitionState partitionState(Connection connection, TableIdentity parent, String schemaName,
 			String tableName) throws SQLException {
 		try (PreparedStatement ps = connection.prepareStatement(
 				"SELECT 1 FROM \"informix\".sysfragments" + " WHERE tabid = ? AND fragtype = 'T' AND partition = ?")) {
@@ -465,7 +465,7 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	private String lockKey(Connection connection, ParentTableIdentity parent) {
+	private String lockKey(Connection connection, TableIdentity parent) {
 		DatabaseIdentity id = identify(connection);
 		String dbId = id.systemIdentifier() != null ? id.systemIdentifier() + ":" + id.databaseName() : "informix";
 		return dbId + ":" + parent.id();

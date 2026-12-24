@@ -104,16 +104,16 @@
   バージョンのサブクラス(`Postgres84`、SQLiteやFirebirdの各バージョン)をたどって変わります。別のオブジェクトにすると
   同じバージョン階層を繰り返すだけで判断は1つも減りません。また42個のフラグは引数を取るかサーバーのバージョンを読みます。
   呼び出し元はこれまでどおり`dialect.supportsX()`を呼びます。
-- [ ] この決定の際に見つかったもの: `Dialect`の49個のフラグのうち16個は、テスト以外から読まれていません:
-  `supportsWith`、`supportsWithRecursive`、`supportsLimit`、`supportsTop`、`supportsRownum`、`supportsSchema`、
-  `supportsCascadeDelete`、`supportsCascadeUpdate`、`supportsCascadeRestrict`、`supportsDefaultValueFunction`、
-  `supportsFunctionOverload`、`supportsProcedureOverload`、`supportsIndexNameTableScope`、
-  `supportsColumnSequence`、`supportsBatchExecuteResult`、`supportsBatchUpdateCount`。19モジュールに119個の
-  オーバーライドがあり、その一部は名前を挙げたテストでバージョン境界を確かめています(`WITH`のPostgreSQL 8.4と
-  SQLite 3.8.3)。カスケードのフラグは`supportsRuleOnDelete`と`supportsRuleOnUpdate`に、ページングのフラグは
-  ページング用ファクトリー、`supportsLimitOffset`、`supportsStandardOffsetFetchRows`に置き換えられています。
-  フラグごとに、削除するか、読むべきコードにつなぎます。sqlapp-jdbcのCTEの`count()`の項目では`supportsWith`が
-  必要になるかもしれません。
+- [x] 未使用の機能フラグ(2026-12-24): テスト以外のコードから読まれていなかった`Dialect`の16個のフラグを、
+  19モジュールにある119個のオーバーライドとともに削除しました: `supportsWith`、`supportsWithRecursive`、
+  `supportsLimit`、`supportsTop`、`supportsRownum`、`supportsSchema`、`supportsCascadeDelete`、
+  `supportsCascadeUpdate`、`supportsCascadeRestrict`、`supportsDefaultValueFunction`、`supportsFunctionOverload`、
+  `supportsProcedureOverload`、`supportsIndexNameTableScope`、`supportsColumnSequence`、
+  `supportsBatchExecuteResult`、`supportsBatchUpdateCount`。どれもコードにつなぎませんでした。カスケードと
+  ページングのフラグは置き換え済みで、CTEの`count()`にも`supportsWith`は不要です。すでに`WITH`で始まるクエリは、
+  データベースがそれを受け付けることを示しており、変換ではその`WITH`をカウントの前に残すからです。
+  `Sqlite383`は`supportsWith`のためだけにあったため削除し、3.8.3から3.8.7は`Sqlite382`に解決されます。
+  `Dialect`は1,619行になりました。[アップグレード](../upgrading.md#unused-dialect-capability-flags)を参照してください。
 - [x] `SequenceProperty.setSequenceName`がSchemaと共有している`Sequence`の名前をその場で変えていました
   (`ColumnTest`で再現)。現在は別のシーケンスを参照し、そのオブジェクトが所有するシーケンスだけ名前を変えます。
 

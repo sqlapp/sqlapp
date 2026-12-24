@@ -56,7 +56,6 @@ class HiRDBContinuationTest {
 
 	@Test
 	void buildsNativePaginationAndValidatesBeforeAppending() {
-		assertTrue(dialect.supportsLimit());
 		assertTrue(dialect.supportsLimitOffset());
 		assertEquals("SELECT X LIMIT 0", dialect.createSqlBuilder()._add("SELECT X").limit(0).toString());
 		assertEquals("SELECT X LIMIT 2 OFFSET 3", dialect.createSqlBuilder()._add("SELECT X").limit(2, 3).toString());

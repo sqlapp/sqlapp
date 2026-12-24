@@ -41,7 +41,7 @@ import dev.sqlapp.data.db.command.partition.PartitionCatalogReader;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.clickhouse.partition.ClickHousePartitionApplySupport;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplier;
 import dev.sqlapp.data.db.partition.PartitionApplyOptions;
 import dev.sqlapp.data.db.partition.PartitionApplyResult;
@@ -109,7 +109,7 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 			assertEquals(expectedDropId, pr.plan().expiries().getFirst().name());
 			assertTrue(pr.issues().stream().anyMatch(i -> i.code() == PartitionPlanIssue.Code.IN_JVM_RUN_LOCK));
 
-			ParentTableIdentity parent = support.resolveParent(conn, db, "events");
+			TableIdentity parent = support.resolveTable(conn, db, "events");
 			assertNotNull(parent.uid());
 			String planJson = PartitionPlanReport.toJson(planned, new PartitionPlanTargets(support.identify(conn),
 					java.util.Map.of(policy.id(), parent), java.util.Map.of()));
@@ -274,7 +274,7 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 			// 1. In-JVM lock must contend across connections with different default
 			// databases
 			ClickHousePartitionApplySupport support = new ClickHousePartitionApplySupport();
-			ParentTableIdentity parent = support.resolveParent(admin, db, "events");
+			TableIdentity parent = support.resolveTable(admin, db, "events");
 			assertNotNull(parent);
 			String otherDbUrl = sourceUrl().replace("/default", "/" + db);
 			try (Connection cDefault = open();
@@ -448,7 +448,7 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 			Dialect realDialect = DialectResolver.getInstance().getDialect(setupConn);
 			Dialect dropFailsBeforeExec = dialectWithCustomSupport(realDialect, new ClickHousePartitionApplySupport() {
 				@Override
-				public void executeExpiry(Connection connection, ParentTableIdentity parent,
+				public void executeExpiry(Connection connection, TableIdentity parent,
 						PartitionExpiry.Action action, PlannedPartition expiry, Duration lockTimeout,
 						Duration statementTimeout, List<String> executed) throws SQLException {
 					throw new SQLNonTransientConnectionException("Simulated disconnect before DROP", "08006");
@@ -468,7 +468,7 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 				private final AtomicBoolean fired = new AtomicBoolean();
 
 				@Override
-				public void executeExpiry(Connection connection, ParentTableIdentity parent,
+				public void executeExpiry(Connection connection, TableIdentity parent,
 						PartitionExpiry.Action action, PlannedPartition expiry, Duration lockTimeout,
 						Duration statementTimeout, List<String> executed) throws SQLException {
 					super.executeExpiry(connection, parent, action, expiry, lockTimeout, statementTimeout, executed);
@@ -520,7 +520,7 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 							PartitionKey.resolver(conn, support)));
 			assertEquals(PartitionPolicyResult.Status.CHANGES, planned.results().getFirst().status(),
 					() -> planned.results().getFirst().issues().toString());
-			ParentTableIdentity parent = support.resolveParent(conn, db1, "src");
+			TableIdentity parent = support.resolveTable(conn, db1, "src");
 			PartitionApprovedPlan approved = ApprovedPlanFile.read(PartitionPlanReport.toJson(planned,
 					new PartitionPlanTargets(support.identify(conn), Map.of(samePolicy.id(), parent), Map.of())));
 
@@ -652,7 +652,7 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 			st.execute("GRANT SELECT ON system.databases TO sqlapp_mv_ok");
 			st.execute("GRANT SELECT ON system.data_skipping_indices TO sqlapp_mv_ok");
 
-			ParentTableIdentity parent = support.resolveParent(admin, db, "src");
+			TableIdentity parent = support.resolveTable(admin, db, "src");
 			PartitionPolicy okPolicy = new PartitionPolicy("mv-ok", db, "src", PartitionInterval.MONTH,
 					ZoneId.of("UTC"), null, 1, null, PartitionExpiry.move(db + ".dst_ok", 1));
 
@@ -722,7 +722,7 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 			Dialect thirdPartyDropDialect = dialectWithCustomSupport(realDialect,
 					new ClickHousePartitionApplySupport() {
 						@Override
-						public void executeExpiry(Connection connection, ParentTableIdentity parent,
+						public void executeExpiry(Connection connection, TableIdentity parent,
 								PartitionExpiry.Action action, PlannedPartition expiry, Duration lockTimeout,
 								Duration statementTimeout, List<String> executed) throws SQLException {
 							try (Statement s = connection.createStatement()) {
@@ -750,7 +750,7 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 						private final AtomicBoolean fired = new AtomicBoolean();
 
 						@Override
-						public void executeExpiry(Connection connection, ParentTableIdentity parent,
+						public void executeExpiry(Connection connection, TableIdentity parent,
 								PartitionExpiry.Action action, PlannedPartition expiry, Duration lockTimeout,
 								Duration statementTimeout, List<String> executed) throws SQLException {
 							super.executeExpiry(connection, parent, action, expiry, lockTimeout, statementTimeout,
@@ -797,7 +797,7 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 			// MOVE executes (moves 1 row)
 			Dialect dedupBeforeMove = dialectWithCustomSupport(realDialect, new ClickHousePartitionApplySupport() {
 				@Override
-				public void executeExpiry(Connection connection, ParentTableIdentity parent,
+				public void executeExpiry(Connection connection, TableIdentity parent,
 						PartitionExpiry.Action action, PlannedPartition expiry, Duration lockTimeout,
 						Duration statementTimeout, List<String> executed) throws SQLException {
 					try (Statement s = connection.createStatement()) {

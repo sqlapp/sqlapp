@@ -8,8 +8,8 @@ import java.sql.SQLException;
 import java.time.Duration;
 
 import dev.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionApplySupport;
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionKey;
 
 /**
@@ -93,7 +93,7 @@ public class YugabytePartitionApplySupport extends PostgresPartitionApplySupport
 	 * waiting lock of YugabyteDB does not end at {@code lock_timeout}.
 	 */
 	@Override
-	public boolean lock(Connection connection, ParentTableIdentity parent, Duration wait) throws SQLException {
+	public boolean lock(Connection connection, TableIdentity parent, Duration wait) throws SQLException {
 		long deadline = System.nanoTime() + wait.toNanos();
 		while (true) {
 			if (tryLock(connection, parent)) {

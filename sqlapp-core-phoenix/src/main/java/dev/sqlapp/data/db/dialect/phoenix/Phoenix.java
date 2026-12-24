@@ -291,11 +291,6 @@ public class Phoenix extends Dialect {
 	}
 
 	@Override
-	public boolean supportsLimit() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsSequence() {
 		return true;
 	}
@@ -322,11 +317,6 @@ public class Phoenix extends Dialect {
 				return super.getSqlValueDefinition(column, value);
 			}
 		};
-	}
-
-	@Override
-	public boolean supportsWith() {
-		return true;
 	}
 
 	@Override

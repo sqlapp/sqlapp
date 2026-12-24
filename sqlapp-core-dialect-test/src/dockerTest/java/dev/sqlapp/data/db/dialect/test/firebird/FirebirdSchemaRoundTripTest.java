@@ -929,7 +929,6 @@ class FirebirdSchemaRoundTripTest {
 		}
 		assertThrows(SQLException.class,
 				() -> statement.executeQuery("SELECT A FROM \"capability table\" WHERE (A,B)>(1,1)"));
-		assertTrue(dialect.supportsWith());
 		try (var rows = statement.executeQuery("WITH C AS (SELECT 1 AS V FROM RDB$DATABASE) SELECT V FROM C")) {
 			assertTrue(rows.next());
 			assertEquals(1, rows.getInt(1));

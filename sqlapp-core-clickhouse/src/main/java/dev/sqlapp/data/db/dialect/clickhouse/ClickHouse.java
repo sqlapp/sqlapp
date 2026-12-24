@@ -298,11 +298,6 @@ public class ClickHouse extends Dialect {
 	}
 
 	@Override
-	public boolean supportsSchema() {
-		return true;
-	}
-
-	@Override
 	public String defaultSchema() {
 		return "default";
 	}
@@ -341,22 +336,7 @@ public class ClickHouse extends Dialect {
 	}
 
 	@Override
-	public boolean supportsLimit() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsLimitOffset() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsWith() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsWithRecursive() {
 		return true;
 	}
 
@@ -381,22 +361,7 @@ public class ClickHouse extends Dialect {
 	}
 
 	@Override
-	public boolean supportsCascadeDelete() {
-		return false;
-	}
-
-	@Override
-	public boolean supportsCascadeUpdate() {
-		return false;
-	}
-
-	@Override
 	public boolean supportsColumnFormula() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsDefaultValueFunction() {
 		return true;
 	}
 

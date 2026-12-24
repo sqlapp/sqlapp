@@ -660,14 +660,6 @@ public class Postgres extends Dialect {
 	}
 
 	/**
-	 * LIMIT句のサポート
-	 */
-	@Override
-	public boolean supportsLimit() {
-		return true;
-	}
-
-	/**
 	 * Offset句のサポート
 	 */
 	@Override
@@ -680,26 +672,8 @@ public class Postgres extends Dialect {
 		return true;
 	}
 
-	/**
-	 * カラムに紐づくSEQUENCEのサポート PostgreSQLのserial4,serial8対策
-	 */
-	@Override
-	public boolean supportsColumnSequence() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsCascadeDelete() {
-		return true;
-	}
-
 	@Override
 	public boolean supportsRuleOnDelete(final CascadeRule rule) {
-		return true;
-	}
-
-	@Override
-	public boolean supportsCascadeUpdate() {
 		return true;
 	}
 
@@ -709,28 +683,8 @@ public class Postgres extends Dialect {
 	}
 
 	@Override
-	public boolean supportsCascadeRestrict() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsDefaultValueFunction() {
-		return true;
-	}
-
-	@Override
 	public dev.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionSupport getDefaultExpressionSupport() {
 		return new PostgresDefaultExpressionSupport(this);
-	}
-
-	@Override
-	public boolean supportsFunctionOverload() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsProcedureOverload() {
-		return true;
 	}
 
 	/**

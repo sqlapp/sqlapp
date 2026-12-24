@@ -20,7 +20,7 @@ import org.testcontainers.oracle.OracleContainer;
 import dev.sqlapp.data.db.dialect.oracle.partition.OraclePartitionApplySupport;
 import dev.sqlapp.data.db.dialect.oracle.partition.OraclePartitionInspector;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 
 /**
  * The run lock of partition maintenance on Oracle: {@code DBMS_LOCK} when the
@@ -70,7 +70,7 @@ class OraclePartitionRunLockDockerTest {
 	@Test
 	void usesDbmsLockOnlyWhenTheUserCanExecuteIt() throws Exception {
 		String user = ORACLE.getUsername().toUpperCase(Locale.ROOT);
-		ParentTableIdentity parent = new ParentTableIdentity(4711L, user, "EVENTS_RUN_LOCK");
+		TableIdentity parent = new TableIdentity(4711L, user, "EVENTS_RUN_LOCK");
 		try (Connection sys = sys(); Statement sql = sys.createStatement()) {
 			sql.execute("REVOKE EXECUTE ON SYS.DBMS_LOCK FROM " + user);
 		} catch (SQLException e) {

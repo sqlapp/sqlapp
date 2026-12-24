@@ -301,7 +301,7 @@ Vertica、PostgreSQL、CockroachDBではカタログの`CACHE 1`がキャッシ�
 | 変更前 | 変更後 |
 | --- | --- |
 | `Dialect.unQuote` | `Dialect.unquote` |
-| `Dialect.supportsCascadeRistrict` | `Dialect.supportsCascadeRestrict` |
+| `Dialect.supportsCascadeRistrict` | 削除しました。[未使用のDialectの機能フラグ](#unused-dialect-capability-flags)を参照してください |
 | `DbDataType.getColumCreateDefinition`、`DbDataTypeCollection.getColumCreateDefinition` | `getColumnCreateDefinition` |
 | `AbstractStaxElementHandler.callChilds`、`setChilds` | `callChildren`、`setChildren` |
 | `NeedsEndNode.evalChilds` | `evalChildren` |
@@ -362,6 +362,24 @@ SQLのリテラルを`Dialect`から`LiteralSyntax`へ移しました。`Dialect
 `Dialect.toStringLiteral`と`getSqlValueDefinition`は残り、`final`になりました。これらのオーバーライドは
 `createLiteralSyntax()`へ移してください。`toStandardStringLiteral`と`checkStringLiteral`は
 `LiteralSyntax`のprotected staticメソッドになりました。生成されるリテラルは変わりません。
+
+### 未使用のDialectの機能フラグ {#unused-dialect-capability-flags}
+
+sqlappのどのコードも読んでいなかった`Dialect`の16個のフラグを、そのオーバーライドとともに削除しました:
+`supportsWith`、`supportsWithRecursive`、`supportsLimit`、`supportsTop`、`supportsRownum`、`supportsSchema`、
+`supportsCascadeDelete`、`supportsCascadeUpdate`、`supportsCascadeRestrict`、`supportsDefaultValueFunction`、
+`supportsFunctionOverload`、`supportsProcedureOverload`、`supportsIndexNameTableScope`、
+`supportsColumnSequence`、`supportsBatchExecuteResult`、`supportsBatchUpdateCount`。
+これらのオーバーライドと呼び出しを削除してください。代わりに次を使います。
+
+| 削除したもの | 使うもの |
+| --- | --- |
+| `supportsCascadeDelete`、`supportsCascadeUpdate`、`supportsCascadeRestrict` | `supportsRuleOnDelete(CascadeRule)`、`supportsRuleOnUpdate(CascadeRule)` |
+| `supportsLimit`、`supportsTop`、`supportsRownum` | `supportsLimitOffset`、`supportsStandardOffsetFetchRows`と、Dialectの`SELECT_FOR_APP`ファクトリー(`AbstractSelectForAppFactory`) |
+| `supportsDefaultValueFunction` | `getDefaultExpressionSupport()` |
+
+`SqliteVersions.Sqlite383`と`DialectHolder.sqlite383`は`supportsWith`のためだけにあったため削除しました。
+SQLite 3.8.3から3.8.7は`Sqlite382`に解決されます。生成されるSQLと読み取るメタデータは変わりません。
 
 ### bulk、移行、Transform、スナップショットのパッケージ {#bulk-migration-transform-and-snapshot-packages}
 

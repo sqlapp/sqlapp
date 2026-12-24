@@ -20,7 +20,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionPlanIssue;
 import dev.sqlapp.data.schemas.PartitioningType;
 import dev.sqlapp.data.schemas.Table;
@@ -31,7 +31,7 @@ import dev.sqlapp.data.schemas.Table;
  */
 class MySqlPartitionNullKeyTest {
 
-	private static final ParentTableIdentity PARENT = new ParentTableIdentity(1, "shop", "orders");
+	private static final TableIdentity PARENT = new TableIdentity(1, "shop", "orders");
 
 	@Test
 	void refusesToDetachTheLowestPartitionWithNullKeys() {

@@ -36,8 +36,7 @@ public class DialectHolder {
 	public final static Dialect sqlite315 = new SqliteVersions.Sqlite315(() -> sqlite318);
 	public final static Dialect sqlite39 = new SqliteVersions.Sqlite39(() -> sqlite315);
 	public final static Dialect sqlite388 = new SqliteVersions.Sqlite388(() -> sqlite39);
-	public final static Dialect sqlite383 = new SqliteVersions.Sqlite383(() -> sqlite388);
-	public final static Dialect sqlite382 = new SqliteVersions.Sqlite382(() -> sqlite383);
+	public final static Dialect sqlite382 = new SqliteVersions.Sqlite382(() -> sqlite388);
 	public final static Dialect sqlite380 = new SqliteVersions.Sqlite380(() -> sqlite382);
 	public final static Dialect sqlite3716 = new SqliteVersions.Sqlite3716(() -> sqlite380);
 	public final static Dialect sqlite376 = new SqliteVersions.Sqlite376(() -> sqlite3716);

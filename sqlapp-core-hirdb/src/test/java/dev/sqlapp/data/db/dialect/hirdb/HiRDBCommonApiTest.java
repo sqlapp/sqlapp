@@ -120,8 +120,6 @@ class HiRDBCommonApiTest {
 
 	@Test
 	void capabilitiesMatchNativeReferentialActionsAndFunctionSignatures() {
-		assertTrue(dialect.supportsFunctionOverload());
-		assertFalse(dialect.supportsProcedureOverload());
 		for (var rule : dev.sqlapp.data.schemas.CascadeRule.values()) {
 			boolean supported = rule == dev.sqlapp.data.schemas.CascadeRule.None
 					|| rule == dev.sqlapp.data.schemas.CascadeRule.Cascade

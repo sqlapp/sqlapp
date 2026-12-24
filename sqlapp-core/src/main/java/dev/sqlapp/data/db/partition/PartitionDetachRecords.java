@@ -3,6 +3,9 @@ package dev.sqlapp.data.db.partition;
 import java.io.IOException;
 import java.util.List;
 
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
+
 /**
  * The start records of concurrent detaches that earlier runs wrote, read to
  * decide whether a pending detach was started by sqlapp and may be finished.
@@ -21,7 +24,7 @@ public interface PartitionDetachRecords {
 	 *         that could not be read
 	 * @throws IOException when the records cannot be listed
 	 */
-	Lookup find(DatabaseIdentity identity, ParentTableIdentity parent) throws IOException;
+	Lookup find(DatabaseIdentity identity, TableIdentity parent) throws IOException;
 
 	/**
 	 * @param detaches detaches started by earlier runs
@@ -62,7 +65,7 @@ public interface PartitionDetachRecords {
 	 * @return the history
 	 * @throws IOException when the records cannot be listed
 	 */
-	default History history(DatabaseIdentity identity, ParentTableIdentity parent) throws IOException {
+	default History history(DatabaseIdentity identity, TableIdentity parent) throws IOException {
 		return new History(List.of(), List.of(),
 				List.of("The records cannot be read for archive and drop: " + getClass().getName()));
 	}

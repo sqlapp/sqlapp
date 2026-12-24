@@ -147,27 +147,7 @@ public class DrSum extends Dialect {
 	}
 
 	@Override
-	public boolean supportsDefaultValueFunction() {
-		return false;
-	}
-
-	@Override
 	public boolean supportsDropCascade() {
-		return false;
-	}
-
-	@Override
-	public boolean supportsCascadeDelete() {
-		return false;
-	}
-
-	@Override
-	public boolean supportsCascadeUpdate() {
-		return false;
-	}
-
-	@Override
-	public boolean supportsIndexNameTableScope() {
 		return false;
 	}
 

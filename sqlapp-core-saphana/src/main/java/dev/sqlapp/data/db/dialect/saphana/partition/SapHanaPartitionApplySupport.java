@@ -23,8 +23,8 @@ import java.util.TimeZone;
 import java.util.concurrent.ConcurrentHashMap;
 
 import dev.sqlapp.data.db.dialect.saphana.metadata.SapHanaTableReader;
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.partition.PartitionKey;
 import dev.sqlapp.data.schemas.Column;
@@ -102,7 +102,7 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public ParentTableIdentity resolveParent(Connection connection, String schemaName, String tableName)
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
 			throws SQLException {
 		if (schemaName == null || tableName == null) {
 			return null;
@@ -117,7 +117,7 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 				if (!rs.next()) {
 					return null;
 				}
-				return new ParentTableIdentity(rs.getLong(1), rs.getString(2), rs.getString(3));
+				return new TableIdentity(rs.getLong(1), rs.getString(2), rs.getString(3));
 			}
 		}
 	}
@@ -143,12 +143,12 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public boolean tryLock(Connection connection, ParentTableIdentity parent) throws SQLException {
+	public boolean tryLock(Connection connection, TableIdentity parent) throws SQLException {
 		return acquireLocalLock(connection, lockKey(connection, parent));
 	}
 
 	@Override
-	public boolean lock(Connection connection, ParentTableIdentity parent, Duration wait) throws SQLException {
+	public boolean lock(Connection connection, TableIdentity parent, Duration wait) throws SQLException {
 		String key = lockKey(connection, parent);
 		if (acquireLocalLock(connection, key)) {
 			return true;
@@ -182,7 +182,7 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) throws SQLException {
 		String currentUser = queryString(connection, "SELECT CURRENT_USER FROM DUMMY");
 		if (currentUser == null || currentUser.isBlank()) {
@@ -219,7 +219,7 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkDetachPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkDetachPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) {
 		return new PermissionCheck(PermissionCheck.Result.DENIED, "SAP HANA 2.0 does not support detaching partitions");
 	}
@@ -246,7 +246,7 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PartitionState partitionState(Connection connection, ParentTableIdentity parent, String schemaName,
+	public PartitionState partitionState(Connection connection, TableIdentity parent, String schemaName,
 			String tableName) throws SQLException {
 		int level1;
 		try {
@@ -370,7 +370,7 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	private String lockKey(Connection connection, ParentTableIdentity parent) {
+	private String lockKey(Connection connection, TableIdentity parent) {
 		DatabaseIdentity id = identify(connection);
 		String dbId = id.systemIdentifier() != null ? id.systemIdentifier() + ":" + id.databaseName() : "saphana";
 		return dbId + ":" + parent.id();

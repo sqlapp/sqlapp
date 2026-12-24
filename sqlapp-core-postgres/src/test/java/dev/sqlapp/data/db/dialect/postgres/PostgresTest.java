@@ -60,18 +60,6 @@ public class PostgresTest {
 	}
 
 	@Test
-	public void testWithClauseSupportStartsAt84() {
-		assertFalse(DialectHolder.postgreSQL82.supportsWith());
-		assertFalse(DialectHolder.postgreSQL82.supportsWithRecursive());
-		assertFalse(DialectHolder.postgreSQL83.supportsWith());
-		assertFalse(DialectHolder.postgreSQL83.supportsWithRecursive());
-		assertTrue(DialectHolder.postgreSQL84.supportsWith());
-		assertTrue(DialectHolder.postgreSQL84.supportsWithRecursive());
-		assertTrue(DialectHolder.postgreSQL180.supportsWith());
-		assertTrue(DialectHolder.postgreSQL180.supportsWithRecursive());
-	}
-
-	@Test
 	public void testUuidLiteral() {
 		Column column = new Column("id").setDataType(DataType.UUID);
 		UUID uuid = UUID.fromString("a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11");

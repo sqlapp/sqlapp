@@ -23,8 +23,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.partition.PartitionKey;
 import dev.sqlapp.data.schemas.Column;
@@ -133,7 +133,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public ParentTableIdentity resolveParent(Connection connection, String schemaName, String tableName)
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
 			throws SQLException {
 		if (schemaName == null || tableName == null) {
 			return null;
@@ -150,7 +150,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 			}
 		}
 		// no id of a partitioned table lasts: see the class comment
-		return new ParentTableIdentity(0, schemaName, tableName);
+		return new TableIdentity(0, schemaName, tableName);
 	}
 
 	/**
@@ -299,12 +299,12 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public boolean tryLock(Connection connection, ParentTableIdentity parent) throws SQLException {
+	public boolean tryLock(Connection connection, TableIdentity parent) throws SQLException {
 		return getLock(connection, parent, 0, heldLocks);
 	}
 
 	@Override
-	public boolean lock(Connection connection, ParentTableIdentity parent, Duration wait) throws SQLException {
+	public boolean lock(Connection connection, TableIdentity parent, Duration wait) throws SQLException {
 		return getLock(connection, parent, wait == null ? 0 : seconds(wait), heldLocks);
 	}
 
@@ -313,12 +313,12 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	 * a transaction ends, until {@link #unlockSession}.
 	 */
 	@Override
-	public boolean tryLockSession(Connection connection, ParentTableIdentity parent) throws SQLException {
+	public boolean tryLockSession(Connection connection, TableIdentity parent) throws SQLException {
 		return getLock(connection, parent, 0, sessionLocks);
 	}
 
 	@Override
-	public boolean unlockSession(Connection connection, ParentTableIdentity parent) throws SQLException {
+	public boolean unlockSession(Connection connection, TableIdentity parent) throws SQLException {
 		String name = lockName(parent);
 		Set<String> names = sessionLocks.get(connection);
 		if (names == null || !names.remove(name)) {
@@ -332,7 +332,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	private boolean getLock(Connection connection, ParentTableIdentity parent, long seconds,
+	private boolean getLock(Connection connection, TableIdentity parent, long seconds,
 			Map<Connection, Set<String>> locks) throws SQLException {
 		String name = lockName(parent);
 		// GET_LOCK counts: a name that the session holds is not taken twice
@@ -359,7 +359,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	 * @return {@code sqlapp:partition:} and a hash of the database and table names,
 	 *         within the 64 characters of a MySQL lock name
 	 */
-	static String lockName(ParentTableIdentity parent) {
+	static String lockName(TableIdentity parent) {
 		try {
 			MessageDigest digest = MessageDigest.getInstance("SHA-256");
 			byte[] hash = digest
@@ -414,7 +414,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	 * roles are not seen and give {@code UNKNOWN}.
 	 */
 	@Override
-	public PermissionCheck checkPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) throws SQLException {
 		if (partitionSchemaName != null && !partitionSchemaName.equals(parent.schemaName())) {
 			return new PermissionCheck(PermissionCheck.Result.DENIED, "A " + productLabel()
@@ -434,7 +434,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	 * seen and give {@code UNKNOWN}.
 	 */
 	@Override
-	public PermissionCheck checkDetachPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkDetachPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) throws SQLException {
 		if (partitionSchemaName != null && !partitionSchemaName.equals(parent.schemaName())) {
 			return new PermissionCheck(PermissionCheck.Result.DENIED, "A " + productLabel()
@@ -512,7 +512,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	 * </ul>
 	 */
 	@Override
-	public PartitionState partitionState(Connection connection, ParentTableIdentity parent, String schemaName,
+	public PartitionState partitionState(Connection connection, TableIdentity parent, String schemaName,
 			String tableName) throws SQLException {
 		if (schemaName == null || !schemaName.equals(parent.schemaName())) {
 			return PartitionState.missing();
@@ -543,7 +543,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	 *         same database: a detach that started and did not finish
 	 */
 	@Override
-	public List<String> pendingDetaches(Connection connection, ParentTableIdentity parent) throws SQLException {
+	public List<String> pendingDetaches(Connection connection, TableIdentity parent) throws SQLException {
 		Set<String> tables = new java.util.HashSet<>();
 		try (PreparedStatement statement = connection
 				.prepareStatement("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?")) {
@@ -578,7 +578,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	 * </ol>
 	 */
 	@Override
-	public void executeDetach(Connection connection, ParentTableIdentity parent,
+	public void executeDetach(Connection connection, TableIdentity parent,
 			dev.sqlapp.data.db.partition.PlannedPartition detach, List<String> executed) throws SQLException {
 		List<dev.sqlapp.data.db.sql.SqlOperation> sql = detach.sql();
 		if (sql.size() != 6) {
@@ -648,7 +648,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	 * @throws SQLException when the partition holds such a row, or it cannot be
 	 *                      read
 	 */
-	protected boolean requireNoNullKeyRows(Connection connection, ParentTableIdentity parent, String name)
+	protected boolean requireNoNullKeyRows(Connection connection, TableIdentity parent, String name)
 			throws SQLException {
 		List<String> names = partitionNames(connection, parent.schemaName(), parent.tableName());
 		if (names.isEmpty() || !names.getFirst().equalsIgnoreCase(name)) {
@@ -730,7 +730,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	protected static boolean partitionExists(Connection connection, ParentTableIdentity parent, String name)
+	protected static boolean partitionExists(Connection connection, TableIdentity parent, String name)
 			throws SQLException {
 		return partitionNames(connection, parent.schemaName(), parent.tableName()).stream()
 				.anyMatch(n -> n.equalsIgnoreCase(name));
@@ -774,7 +774,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	protected String partitionKey(ParentTableIdentity parent, String partition) {
+	protected String partitionKey(TableIdentity parent, String partition) {
 		return innodbName(parent.schemaName()) + "/" + innodbName(parent.tableName()) + "#p#"
 				+ innodbName(partition).toLowerCase(java.util.Locale.ROOT);
 	}

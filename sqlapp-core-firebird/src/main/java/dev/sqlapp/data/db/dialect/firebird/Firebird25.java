@@ -34,10 +34,6 @@ import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
  * 
  */
 public class Firebird25 extends Firebird21 {
-	@Override
-	public boolean supportsWith() {
-		return true;
-	}
 
 	protected Firebird25(final Supplier<Dialect> nextVersionDialectSupplier) {
 		super(nextVersionDialectSupplier);

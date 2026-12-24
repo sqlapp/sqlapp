@@ -163,19 +163,6 @@ public class TimesTen extends Dialect {
 		return true;
 	}
 
-	@Override
-	public boolean supportsWith() {
-		return true;
-	}
-
-	/**
-	 * ROWNUM句のサポート
-	 */
-	@Override
-	public boolean supportsRownum() {
-		return true;
-	}
-
 	/**
 	 * DBカタログのサポート
 	 */
@@ -184,45 +171,9 @@ public class TimesTen extends Dialect {
 		return false;
 	}
 
-	/**
-	 * DBスキーマのサポート
-	 */
-	@Override
-	public boolean supportsSchema() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsFunctionOverload() {
-		return false;
-	}
-
-	@Override
-	public boolean supportsProcedureOverload() {
-		return false;
-	}
-
-	@Override
-	public boolean supportsCascadeDelete() {
-		return true;
-	}
-
 	@Override
 	public boolean supportsDropCascade() {
 		return true;
-	}
-
-	@Override
-	public boolean supportsDefaultValueFunction() {
-		return false;
-	}
-
-	/**
-	 * executeBatch実行時の成功時件数を 個別に返す事が出来るか?
-	 */
-	@Override
-	public boolean supportsBatchExecuteResult() {
-		return false;
 	}
 
 	@Override

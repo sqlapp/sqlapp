@@ -19,7 +19,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import dev.sqlapp.data.db.dialect.db2.partition.Db2PartitionApplySupport;
 import dev.sqlapp.data.db.dialect.db2.partition.Db2PartitionInspector;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 
 /**
  * The run lock of partition maintenance on Db2: {@code DBMS_LOCK} on Db2 12 and
@@ -39,7 +39,7 @@ class Db2PartitionRunLockDockerTest {
 				Connection second = container.createConnection("");
 				Connection other = container.createConnection("")) {
 			String schema = container.getUsername().toUpperCase(Locale.ROOT);
-			ParentTableIdentity parent = new ParentTableIdentity(4711L, schema, "EVENTS_RUN_LOCK");
+			TableIdentity parent = new TableIdentity(4711L, schema, "EVENTS_RUN_LOCK");
 			boolean available = Db2PartitionApplySupport.isDbmsLockAvailable(first);
 			// 11.5 keeps DBMS_LOCK in a table and loses track of it; 12 holds it with the
 			// session
@@ -68,10 +68,10 @@ class Db2PartitionRunLockDockerTest {
 		}
 	}
 
-	private static String lockKey(Db2PartitionApplySupport support, Connection connection, ParentTableIdentity parent)
+	private static String lockKey(Db2PartitionApplySupport support, Connection connection, TableIdentity parent)
 			throws Exception {
 		Method method = Db2PartitionApplySupport.class.getDeclaredMethod("lockKey", Connection.class,
-				ParentTableIdentity.class);
+				TableIdentity.class);
 		method.setAccessible(true);
 		return (String) method.invoke(support, connection, parent);
 	}

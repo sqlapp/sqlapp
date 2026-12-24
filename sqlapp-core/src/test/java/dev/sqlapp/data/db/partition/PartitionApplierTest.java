@@ -29,6 +29,9 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.MaintenanceRun;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
 import dev.sqlapp.data.db.partition.PartitionApplySupport.PermissionCheck;
 import dev.sqlapp.data.db.partition.PartitionApprovedPlan.ApprovedParent;
@@ -262,7 +265,7 @@ class PartitionApplierTest {
 		}
 
 		@Override
-		public ParentTableIdentity resolveParent(Connection connection, String schemaName, String tableName) {
+		public TableIdentity resolveTable(Connection connection, String schemaName, String tableName) {
 			Long oid = world.parents.get(tableName);
 			if (oid == null) {
 				return null;
@@ -270,7 +273,7 @@ class PartitionApplierTest {
 			if (world.replaceParentAfterLock && resolves++ > 0) {
 				oid = oid + 1;
 			}
-			return new ParentTableIdentity(oid, schemaName, tableName);
+			return new TableIdentity(oid, schemaName, tableName);
 		}
 
 		@Override
@@ -289,42 +292,42 @@ class PartitionApplierTest {
 		}
 
 		@Override
-		public boolean tryLock(Connection connection, ParentTableIdentity parent) {
+		public boolean tryLock(Connection connection, TableIdentity parent) {
 			world.events.add("tryLock " + parent.tableName());
 			return !world.lockedByOther;
 		}
 
 		@Override
-		public boolean lock(Connection connection, ParentTableIdentity parent, Duration wait) {
+		public boolean lock(Connection connection, TableIdentity parent, Duration wait) {
 			world.events.add("lock " + parent.tableName() + " " + wait);
 			return !world.lockedDuringVerification;
 		}
 
 		@Override
-		public PermissionCheck checkPermissions(Connection connection, ParentTableIdentity parent, String schema) {
+		public PermissionCheck checkPermissions(Connection connection, TableIdentity parent, String schema) {
 			return world.permission;
 		}
 
 		@Override
-		public PermissionCheck checkDetachPermissions(Connection connection, ParentTableIdentity parent,
+		public PermissionCheck checkDetachPermissions(Connection connection, TableIdentity parent,
 				String schema) {
 			world.events.add("detach permissions " + schema);
 			return world.detachPermission;
 		}
 
 		@Override
-		public List<String> pendingDetaches(Connection connection, ParentTableIdentity parent) {
+		public List<String> pendingDetaches(Connection connection, TableIdentity parent) {
 			return List.copyOf(world.pendingDetaches);
 		}
 
 		@Override
-		public boolean tryLockSession(Connection connection, ParentTableIdentity parent) {
+		public boolean tryLockSession(Connection connection, TableIdentity parent) {
 			world.events.add("tryLockSession " + parent.tableName());
 			return !world.sessionLockedByOther;
 		}
 
 		@Override
-		public boolean unlockSession(Connection connection, ParentTableIdentity parent) {
+		public boolean unlockSession(Connection connection, TableIdentity parent) {
 			world.events.add("unlockSession " + parent.tableName());
 			return true;
 		}
@@ -349,7 +352,7 @@ class PartitionApplierTest {
 		}
 
 		@Override
-		public PartitionState partitionState(Connection connection, ParentTableIdentity parent, String schemaName,
+		public PartitionState partitionState(Connection connection, TableIdentity parent, String schemaName,
 				String tableName) {
 			if (world.stateOverride.containsKey(tableName)) {
 				return world.stateOverride.get(tableName);
@@ -636,23 +639,23 @@ class PartitionApplierTest {
 		}
 
 		@Override
-		public void start(PartitionRunInfo run) throws IOException {
+		public void start(MaintenanceRun run) throws IOException {
 			event("start");
 		}
 
 		@Override
-		public void parentStarted(PartitionRunInfo run, PartitionPolicyResult plan, ParentTableIdentity parent)
+		public void parentStarted(MaintenanceRun run, PartitionPolicyResult plan, TableIdentity parent)
 				throws IOException {
 			event("started " + plan.policy().id());
 		}
 
 		@Override
-		public void parentFinished(PartitionRunInfo run, PartitionParentApplyResult result) throws IOException {
+		public void parentFinished(MaintenanceRun run, PartitionParentApplyResult result) throws IOException {
 			event("finished " + result.policyId() + " " + result.status());
 		}
 
 		@Override
-		public void expiryStarted(PartitionRunInfo run, PartitionPolicyResult plan, ParentTableIdentity parent,
+		public void expiryStarted(MaintenanceRun run, PartitionPolicyResult plan, TableIdentity parent,
 				List<DetachTarget> targets) throws IOException {
 			event("expiry started " + plan.policy().id() + " "
 					+ targets.stream().map(t -> t.name() + "#" + t.id()).toList());
@@ -664,24 +667,24 @@ class PartitionApplierTest {
 		}
 
 		@Override
-		public void recoveryStarted(PartitionRunInfo run, PartitionPolicyResult plan, ParentTableIdentity parent,
+		public void recoveryStarted(MaintenanceRun run, PartitionPolicyResult plan, TableIdentity parent,
 				DetachTarget target, List<PartitionDetachRecords.StartedDetach> matched) throws IOException {
 			event("recovery started " + plan.policy().id() + " " + target.name() + "#" + target.id() + " "
 					+ matched.size());
 		}
 
 		@Override
-		public Lookup find(DatabaseIdentity identity, ParentTableIdentity parent) {
+		public Lookup find(DatabaseIdentity identity, TableIdentity parent) {
 			return new Lookup(world.records, world.recordProblems);
 		}
 
 		@Override
-		public History history(DatabaseIdentity identity, ParentTableIdentity parent) {
+		public History history(DatabaseIdentity identity, TableIdentity parent) {
 			return new History(world.detachedRecords, world.retireEvents, world.historyProblems);
 		}
 
 		@Override
-		public void retireStarted(PartitionRunInfo run, PartitionParentApplyResult result, ParentTableIdentity parent,
+		public void retireStarted(MaintenanceRun run, PartitionParentApplyResult result, TableIdentity parent,
 				PartitionRetirement.Operation operation) throws IOException {
 			event("retire started " + operation.action() + " " + operation.qualifiedName() + "#" + operation.tableId());
 		}
@@ -901,7 +904,7 @@ class PartitionApplierTest {
 				.results().getFirst();
 		return new PartitionApprovedPlan(world.identity,
 				List.of(new ApprovedParent("events", planned.policyFingerprint(), planned.stateFingerprint(),
-						new ParentTableIdentity(world.parents.get("events"), "public", "events"),
+						new TableIdentity(world.parents.get("events"), "public", "events"),
 						withDetaches ? PartitionApprovedPlan.operations(planned.plan())
 								: PartitionApprovedPlan.creates(planned.plan()))));
 	}
@@ -1880,7 +1883,7 @@ class PartitionApplierTest {
 				"this-run", 100, world.detachedRecords.getLast().target(), Instant.parse("2026-02-01T00:00:00Z")));
 		PartitionRetirement.Plan plan = PartitionRetirement.plan(connection(world), new FakeSupport(world),
 				dialect(world).createPartitionDdlFactory(), retiring(ARCHIVE, null),
-				new ParentTableIdentity(100, "public", "events"), IDENTITY, new Recorder(world), NOW, "this-run");
+				new TableIdentity(100, "public", "events"), IDENTITY, new Recorder(world), NOW, "this-run");
 		assertTrue(plan.archives().isEmpty());
 		assertEquals(List.of(PartitionPlanIssue.Code.RETIRE_NEEDS_REVIEW, PartitionPlanIssue.Code.RETIRE_NEEDS_REVIEW,
 				PartitionPlanIssue.Code.RETIRE_NEEDS_REVIEW), plan.issues().stream().map(PartitionPlanIssue::code).toList());
@@ -2118,7 +2121,7 @@ class PartitionApplierTest {
 				List.of(policy), new PartitionPlanOptions(dialect(world),
 						new PartitionEnvironment("Fake", "1.0", world.identifierLimit), NOW))
 				.results().getFirst();
-		ParentTableIdentity parent = new ParentTableIdentity(100, "public", "events");
+		TableIdentity parent = new TableIdentity(100, "public", "events");
 		PartitionRetirement.Plan retirement = PartitionRetirement.plan(connection(world), new FakeSupport(world),
 				dialect(world).createPartitionDdlFactory(), policy, parent, IDENTITY, new Recorder(world), NOW, null);
 		List<PartitionApprovedPlan.ApprovedOperation> operations = new ArrayList<>(

@@ -30,8 +30,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport;
 import dev.sqlapp.util.CommonUtils;
 
@@ -120,7 +120,7 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public ParentTableIdentity resolveParent(Connection connection, String schemaName, String tableName)
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
 			throws SQLException {
 		if (CommonUtils.isEmpty(schemaName) || CommonUtils.isEmpty(tableName)) {
 			return null;
@@ -143,7 +143,7 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 				Timestamp createTime = rs.getTimestamp(5);
 				long id = (tbspaceId > 0 && tableId > 0) ? encodeTableId(tbspaceId, tableId)
 						: hashParentId(resolvedSchema, resolvedTable, createTime);
-				return new ParentTableIdentity(id, resolvedSchema, resolvedTable);
+				return new TableIdentity(id, resolvedSchema, resolvedTable);
 			}
 		}
 	}
@@ -205,18 +205,18 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public boolean tryLock(Connection connection, ParentTableIdentity parent) throws SQLException {
+	public boolean tryLock(Connection connection, TableIdentity parent) throws SQLException {
 		return acquireLock(connection, parent, 0);
 	}
 
 	@Override
-	public boolean lock(Connection connection, ParentTableIdentity parent, Duration wait) throws SQLException {
+	public boolean lock(Connection connection, TableIdentity parent, Duration wait) throws SQLException {
 		int waitSeconds = wait == null ? 0 : (int) Math.min(32767L, seconds(wait));
 		return acquireLock(connection, parent, waitSeconds);
 	}
 
 	@Override
-	public PermissionCheck checkPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) throws SQLException {
 		String user = currentUser(connection);
 		if (hasAdminAuthority(connection, user)
@@ -228,7 +228,7 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkDetachPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkDetachPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) throws SQLException {
 		String user = currentUser(connection);
 		if (hasAdminAuthority(connection, user)) {
@@ -283,7 +283,7 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PartitionState partitionState(Connection connection, ParentTableIdentity parent, String schemaName,
+	public PartitionState partitionState(Connection connection, TableIdentity parent, String schemaName,
 			String tableName) throws SQLException {
 		String targetSchema = CommonUtils.isEmpty(schemaName) ? parent.schemaName() : schemaName;
 		String partStatus = null;
@@ -439,7 +439,7 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	private boolean acquireLock(Connection connection, ParentTableIdentity parent, int waitSeconds)
+	private boolean acquireLock(Connection connection, TableIdentity parent, int waitSeconds)
 			throws SQLException {
 		String key = lockKey(connection, parent);
 		Boolean available = dbmsLockAvailable.get(connection);
@@ -621,7 +621,7 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	private String lockKey(Connection connection, ParentTableIdentity parent) {
+	private String lockKey(Connection connection, TableIdentity parent) {
 		DatabaseIdentity id = identify(connection);
 		String dbId = id.systemIdentifier() != null ? id.systemIdentifier() : "db2";
 		String raw = LOCK_PREFIX + dbId + ":" + parent.schemaName() + "." + parent.tableName();

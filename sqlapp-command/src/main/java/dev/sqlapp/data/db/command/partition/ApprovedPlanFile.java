@@ -7,8 +7,8 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApprovedPlan;
 import dev.sqlapp.data.db.partition.PartitionApprovedPlan.ApprovedOperation;
 import dev.sqlapp.data.db.partition.PartitionApprovedPlan.ApprovedParent;
@@ -63,8 +63,8 @@ public final class ApprovedPlanFile {
 		for (JsonNode policy : root.path("policies")) {
 			String id = required(policy, "id");
 			JsonNode parentNode = policy.path("target").path("parent");
-			ParentTableIdentity parent = parentNode.isObject()
-					? new ParentTableIdentity(parentNode.path("id").asLong(), text(parentNode, "schemaName"),
+			TableIdentity parent = parentNode.isObject()
+					? new TableIdentity(parentNode.path("id").asLong(), text(parentNode, "schemaName"),
 							required(parentNode, "tableName"), text(parentNode, "uid"))
 					: null;
 			List<ApprovedOperation> operations = new ArrayList<>();

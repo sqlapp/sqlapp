@@ -372,20 +372,7 @@ public class Oracle extends Dialect {
 	}
 
 	@Override
-	public boolean supportsWith() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsMerge() {
-		return true;
-	}
-
-	/**
-	 * ROWNUM句のサポート
-	 */
-	@Override
-	public boolean supportsRownum() {
 		return true;
 	}
 
@@ -397,45 +384,9 @@ public class Oracle extends Dialect {
 		return false;
 	}
 
-	/**
-	 * DBスキーマのサポート
-	 */
-	@Override
-	public boolean supportsSchema() {
-		return true;
-	}
-
-	@Override
-	public boolean supportsFunctionOverload() {
-		return false;
-	}
-
-	@Override
-	public boolean supportsProcedureOverload() {
-		return false;
-	}
-
-	@Override
-	public boolean supportsCascadeDelete() {
-		return true;
-	}
-
 	@Override
 	public boolean supportsDropCascade() {
 		return true;
-	}
-
-	@Override
-	public boolean supportsDefaultValueFunction() {
-		return false;
-	}
-
-	/**
-	 * executeBatch実行時の成功時件数を 個別に返す事が出来るか?
-	 */
-	@Override
-	public boolean supportsBatchExecuteResult() {
-		return false;
 	}
 
 	@Override
@@ -548,11 +499,6 @@ public class Oracle extends Dialect {
 
 	@Override
 	public boolean isTemporaryTableSessionDrop() {
-		return false;
-	}
-
-	@Override
-	public boolean supportsBatchUpdateCount() {
 		return false;
 	}
 

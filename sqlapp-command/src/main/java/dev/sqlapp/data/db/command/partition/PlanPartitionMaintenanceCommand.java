@@ -14,10 +14,10 @@ import java.util.Map;
 
 import dev.sqlapp.data.db.command.AbstractDataSourceCommand;
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.partition.DefaultPartitionRows;
 import dev.sqlapp.data.db.partition.PartitionKey;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.partition.PartitionEnvironment;
 import dev.sqlapp.data.db.partition.PartitionInspector;
@@ -116,12 +116,12 @@ public class PlanPartitionMaintenanceCommand extends AbstractDataSourceCommand {
 		if (support == null) {
 			return PartitionPlanTargets.UNKNOWN;
 		}
-		final Map<String, ParentTableIdentity> parents = new LinkedHashMap<>();
+		final Map<String, TableIdentity> parents = new LinkedHashMap<>();
 		for (final PartitionPolicyResult policyResult : result.results()) {
 			if (policyResult.tableName() == null) {
 				continue;
 			}
-			final ParentTableIdentity parent = support.resolveParent(connection, policyResult.schemaName(),
+			final TableIdentity parent = support.resolveTable(connection, policyResult.schemaName(),
 					policyResult.tableName());
 			if (parent != null) {
 				parents.put(policyResult.policy().id(), parent);
@@ -133,7 +133,7 @@ public class PlanPartitionMaintenanceCommand extends AbstractDataSourceCommand {
 		final Instant now = result.baseTime();
 		for (final PartitionPolicyResult policyResult : result.results()) {
 			final PartitionPolicy policy = policyResult.policy();
-			final ParentTableIdentity parent = parents.get(policy.id());
+			final TableIdentity parent = parents.get(policy.id());
 			if (policy.expiry() == null || !policy.expiry().retires() || parent == null) {
 				continue;
 			}

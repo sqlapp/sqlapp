@@ -26,8 +26,8 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.sqlserver.DialectHolder;
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionBound;
 import dev.sqlapp.data.db.partition.PartitionBoundValue;
 import dev.sqlapp.data.db.partition.PartitionExpiry;
@@ -407,7 +407,7 @@ class SqlServerPartitionMaintenanceTest {
 		}
 		default -> throw new UnsupportedOperationException(m.getName());
 		});
-		assertTrue(support.lock(conn, new ParentTableIdentity(42L, "dbo", "orders"), Duration.ofSeconds(1)));
+		assertTrue(support.lock(conn, new TableIdentity(42L, "dbo", "orders"), Duration.ofSeconds(1)));
 		assertEquals(2, executed.size());
 		assertEquals("IF @@TRANCOUNT = 0 BEGIN TRANSACTION", executed.get(0));
 		assertTrue(executed.get(1).contains("sp_getapplock"));

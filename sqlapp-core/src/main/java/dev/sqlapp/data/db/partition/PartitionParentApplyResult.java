@@ -5,6 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import dev.sqlapp.data.db.maintenance.TableIdentity;
+
 /**
  * Result of applying the plan of one table.
  *
@@ -34,7 +36,7 @@ import java.util.Map;
  *                     committed creation
  */
 public record PartitionParentApplyResult(String policyId, String schemaName, String tableName,
-		ParentTableIdentity parent, Status status, PartitionApplySupport.FailureKind failureKind, String sqlState,
+		TableIdentity parent, Status status, PartitionApplySupport.FailureKind failureKind, String sqlState,
 		String message, List<String> executedSql, PartitionPolicyResult plan, boolean recordFailed,
 		PartitionExpiryResult expiry, PartitionExpiryResult recovery, PartitionExpiryResult archive,
 		PartitionExpiryResult drop, Map<String, Long> movedRows) {
@@ -86,7 +88,7 @@ public record PartitionParentApplyResult(String policyId, String schemaName, Str
 	/**
 	 * A result without moved rows.
 	 */
-	public PartitionParentApplyResult(String policyId, String schemaName, String tableName, ParentTableIdentity parent,
+	public PartitionParentApplyResult(String policyId, String schemaName, String tableName, TableIdentity parent,
 			Status status, PartitionApplySupport.FailureKind failureKind, String sqlState, String message,
 			List<String> executedSql, PartitionPolicyResult plan, boolean recordFailed, PartitionExpiryResult expiry,
 			PartitionExpiryResult recovery, PartitionExpiryResult archive, PartitionExpiryResult drop) {
@@ -97,7 +99,7 @@ public record PartitionParentApplyResult(String policyId, String schemaName, Str
 	/**
 	 * A result without archive and drop.
 	 */
-	public PartitionParentApplyResult(String policyId, String schemaName, String tableName, ParentTableIdentity parent,
+	public PartitionParentApplyResult(String policyId, String schemaName, String tableName, TableIdentity parent,
 			Status status, PartitionApplySupport.FailureKind failureKind, String sqlState, String message,
 			List<String> executedSql, PartitionPolicyResult plan, boolean recordFailed, PartitionExpiryResult expiry,
 			PartitionExpiryResult recovery) {
@@ -108,7 +110,7 @@ public record PartitionParentApplyResult(String policyId, String schemaName, Str
 	/**
 	 * A result without a recovery.
 	 */
-	public PartitionParentApplyResult(String policyId, String schemaName, String tableName, ParentTableIdentity parent,
+	public PartitionParentApplyResult(String policyId, String schemaName, String tableName, TableIdentity parent,
 			Status status, PartitionApplySupport.FailureKind failureKind, String sqlState, String message,
 			List<String> executedSql, PartitionPolicyResult plan, boolean recordFailed, PartitionExpiryResult expiry) {
 		this(policyId, schemaName, tableName, parent, status, failureKind, sqlState, message, executedSql, plan,
@@ -118,7 +120,7 @@ public record PartitionParentApplyResult(String policyId, String schemaName, Str
 	/**
 	 * A result without expiry operations.
 	 */
-	public PartitionParentApplyResult(String policyId, String schemaName, String tableName, ParentTableIdentity parent,
+	public PartitionParentApplyResult(String policyId, String schemaName, String tableName, TableIdentity parent,
 			Status status, PartitionApplySupport.FailureKind failureKind, String sqlState, String message,
 			List<String> executedSql, PartitionPolicyResult plan, boolean recordFailed) {
 		this(policyId, schemaName, tableName, parent, status, failureKind, sqlState, message, executedSql, plan,

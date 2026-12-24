@@ -174,16 +174,6 @@ public class Firebird extends Dialect {
 	}
 
 	@Override
-	public boolean supportsWith() {
-		return false;
-	}
-
-	@Override
-	public boolean supportsLimit() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsLimitOffset() {
 		return true;
 	}
@@ -194,33 +184,13 @@ public class Firebird extends Dialect {
 	}
 
 	@Override
-	public boolean supportsCascadeDelete() {
-		return true;
-	}
-
-	@Override
 	public boolean supportsRuleOnDelete(final CascadeRule rule) {
-		return true;
-	}
-
-	@Override
-	public boolean supportsCascadeUpdate() {
 		return true;
 	}
 
 	@Override
 	public boolean supportsRuleOnUpdate(final CascadeRule rule) {
 		return true;
-	}
-
-	@Override
-	public boolean supportsFunctionOverload() {
-		return false;
-	}
-
-	@Override
-	public boolean supportsProcedureOverload() {
-		return false;
 	}
 
 	/*

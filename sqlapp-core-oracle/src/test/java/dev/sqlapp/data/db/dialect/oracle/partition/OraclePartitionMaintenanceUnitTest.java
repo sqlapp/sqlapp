@@ -239,7 +239,7 @@ class OraclePartitionMaintenanceUnitTest {
 	@Test
 	void reclaimsStaleInJvmLockWhenOwningConnectionCloses() throws SQLException {
 		OraclePartitionApplySupport support = new OraclePartitionApplySupport();
-		dev.sqlapp.data.db.partition.ParentTableIdentity parent = new dev.sqlapp.data.db.partition.ParentTableIdentity(
+		dev.sqlapp.data.db.maintenance.TableIdentity parent = new dev.sqlapp.data.db.maintenance.TableIdentity(
 				77L, "APP", "EVENTS_STALE_LOCK");
 		boolean[] closed1 = { false };
 		java.sql.Connection conn1 = oracleLocalLockConnection(closed1);
@@ -255,7 +255,7 @@ class OraclePartitionMaintenanceUnitTest {
 	@Test
 	void runLockUsesDbmsLockWhenTheUserCanExecuteIt() throws SQLException {
 		OraclePartitionApplySupport support = new OraclePartitionApplySupport();
-		dev.sqlapp.data.db.partition.ParentTableIdentity parent = new dev.sqlapp.data.db.partition.ParentTableIdentity(
+		dev.sqlapp.data.db.maintenance.TableIdentity parent = new dev.sqlapp.data.db.maintenance.TableIdentity(
 				78L, "APP", "EVENTS_DBMS_LOCK");
 		assertTrue(support.tryLock(oracleLockConnection(new boolean[] { false }, true, 0, null), parent));
 		// 1: another session holds the lock
@@ -265,7 +265,7 @@ class OraclePartitionMaintenanceUnitTest {
 	@Test
 	void runLockReportsALockThatIsNotReleased() throws SQLException {
 		OraclePartitionApplySupport support = new OraclePartitionApplySupport();
-		dev.sqlapp.data.db.partition.ParentTableIdentity parent = new dev.sqlapp.data.db.partition.ParentTableIdentity(
+		dev.sqlapp.data.db.maintenance.TableIdentity parent = new dev.sqlapp.data.db.maintenance.TableIdentity(
 				80L, "APP", "EVENTS_RELEASE");
 		// 3: parameter error of DBMS_LOCK.RELEASE; the lock would stay with the session
 		java.sql.Connection failing = oracleLockConnection(new boolean[] { false }, true, 0, 3, null);
@@ -285,7 +285,7 @@ class OraclePartitionMaintenanceUnitTest {
 	@Test
 	void runLockDoesNotFallBackWhenDbmsLockFails() {
 		OraclePartitionApplySupport support = new OraclePartitionApplySupport();
-		dev.sqlapp.data.db.partition.ParentTableIdentity parent = new dev.sqlapp.data.db.partition.ParentTableIdentity(
+		dev.sqlapp.data.db.maintenance.TableIdentity parent = new dev.sqlapp.data.db.maintenance.TableIdentity(
 				79L, "APP", "EVENTS_DBMS_ERROR");
 		// a transient error of DBMS_LOCK must not turn into an in-JVM lock
 		SQLException transientError = new SQLException("ORA-04068: existing state of packages has been discarded",
@@ -310,7 +310,7 @@ class OraclePartitionMaintenanceUnitTest {
 	@Test
 	void partitionStateReturnsPartitionIdBeforeExchangeAndTableIdAfterExchange() throws SQLException {
 		OraclePartitionApplySupport support = new OraclePartitionApplySupport();
-		dev.sqlapp.data.db.partition.ParentTableIdentity parent = new dev.sqlapp.data.db.partition.ParentTableIdentity(
+		dev.sqlapp.data.db.maintenance.TableIdentity parent = new dev.sqlapp.data.db.maintenance.TableIdentity(
 				10L, "APP", "EVENTS");
 
 		java.sql.Connection beforeExchange = oracleDetachStateConnection(1001L, 2002L, false, true);
@@ -336,7 +336,7 @@ class OraclePartitionMaintenanceUnitTest {
 	@Test
 	void checkDetachPermissionsRequiresLockPrivilegeOnOtherSchema() throws SQLException {
 		OraclePartitionApplySupport support = new OraclePartitionApplySupport();
-		dev.sqlapp.data.db.partition.ParentTableIdentity parent = new dev.sqlapp.data.db.partition.ParentTableIdentity(
+		dev.sqlapp.data.db.maintenance.TableIdentity parent = new dev.sqlapp.data.db.maintenance.TableIdentity(
 				10L, "APP", "EVENTS");
 
 		// Other user with ALTER ANY TABLE + CREATE ANY TABLE, no LOCK ANY TABLE and no
@@ -426,7 +426,7 @@ class OraclePartitionMaintenanceUnitTest {
 	@Test
 	void executeDetachLocksAndRefusesDropWhenRowsArriveAfterExchange() throws SQLException {
 		OraclePartitionApplySupport support = new OraclePartitionApplySupport();
-		dev.sqlapp.data.db.partition.ParentTableIdentity parent = new dev.sqlapp.data.db.partition.ParentTableIdentity(
+		dev.sqlapp.data.db.maintenance.TableIdentity parent = new dev.sqlapp.data.db.maintenance.TableIdentity(
 				10L, "APP", "EVENTS");
 		List<String> executedSqls = new java.util.ArrayList<>();
 		java.sql.Connection conn = oracleDetachGuardConnection(executedSqls);
@@ -452,7 +452,7 @@ class OraclePartitionMaintenanceUnitTest {
 	@Test
 	void executeDetachSkipsDuplicateExchangeForAlreadyExchangedEmptyPartition() throws SQLException {
 		OraclePartitionApplySupport support = new OraclePartitionApplySupport();
-		dev.sqlapp.data.db.partition.ParentTableIdentity parent = new dev.sqlapp.data.db.partition.ParentTableIdentity(
+		dev.sqlapp.data.db.maintenance.TableIdentity parent = new dev.sqlapp.data.db.maintenance.TableIdentity(
 				10L, "APP", "EVENTS");
 		List<String> executed = new java.util.ArrayList<>();
 		java.sql.Connection conn = oracleDetachStateConnection(2002L, 1001L, false, false);

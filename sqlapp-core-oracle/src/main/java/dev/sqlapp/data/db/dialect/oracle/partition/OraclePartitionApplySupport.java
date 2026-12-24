@@ -26,8 +26,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.partition.PlannedPartition;
 import dev.sqlapp.data.db.sql.SqlOperation;
@@ -124,7 +124,7 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public ParentTableIdentity resolveParent(Connection connection, String schemaName, String tableName)
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
 			throws SQLException {
 		if (schemaName == null || tableName == null) {
 			return null;
@@ -140,7 +140,7 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 				if (!rs.next()) {
 					return null;
 				}
-				return new ParentTableIdentity(rs.getLong(1), rs.getString(2), rs.getString(3));
+				return new TableIdentity(rs.getLong(1), rs.getString(2), rs.getString(3));
 			}
 		}
 	}
@@ -220,23 +220,23 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public boolean tryLock(Connection connection, ParentTableIdentity parent) throws SQLException {
+	public boolean tryLock(Connection connection, TableIdentity parent) throws SQLException {
 		return acquireLock(connection, parent, 0, heldLocks);
 	}
 
 	@Override
-	public boolean lock(Connection connection, ParentTableIdentity parent, Duration wait) throws SQLException {
+	public boolean lock(Connection connection, TableIdentity parent, Duration wait) throws SQLException {
 		int waitSeconds = wait == null ? 0 : (int) Math.min(Integer.MAX_VALUE, seconds(wait));
 		return acquireLock(connection, parent, waitSeconds, heldLocks);
 	}
 
 	@Override
-	public boolean tryLockSession(Connection connection, ParentTableIdentity parent) throws SQLException {
+	public boolean tryLockSession(Connection connection, TableIdentity parent) throws SQLException {
 		return acquireLock(connection, parent, 0, sessionLocks);
 	}
 
 	@Override
-	public boolean unlockSession(Connection connection, ParentTableIdentity parent) throws SQLException {
+	public boolean unlockSession(Connection connection, TableIdentity parent) throws SQLException {
 		String key = lockKey(connection, parent);
 		Set<LockToken> tokens = sessionLocks.get(connection);
 		if (tokens == null) {
@@ -262,13 +262,13 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) throws SQLException {
 		return checkTablePrivilege(connection, parent.schemaName(), "ALTER ANY TABLE");
 	}
 
 	@Override
-	public PermissionCheck checkDetachPermissions(Connection connection, ParentTableIdentity parent,
+	public PermissionCheck checkDetachPermissions(Connection connection, TableIdentity parent,
 			String partitionSchemaName) throws SQLException {
 		PermissionCheck alter = checkTablePrivilege(connection, parent.schemaName(), "ALTER ANY TABLE");
 		if (alter.result() != PermissionCheck.Result.GRANTED) {
@@ -316,7 +316,7 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PartitionState partitionState(Connection connection, ParentTableIdentity parent, String schemaName,
+	public PartitionState partitionState(Connection connection, TableIdentity parent, String schemaName,
 			String tableName) throws SQLException {
 		String owner = schemaName != null ? schemaName : parent.schemaName();
 		Long partitionSegmentId = findPartitionSegmentId(connection, parent.schemaName(), parent.tableName(),
@@ -343,7 +343,7 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public List<String> pendingDetaches(Connection connection, ParentTableIdentity parent) throws SQLException {
+	public List<String> pendingDetaches(Connection connection, TableIdentity parent) throws SQLException {
 		List<String> pending = new ArrayList<>();
 		try (PreparedStatement ps = connection
 				.prepareStatement("SELECT p.TABLE_OWNER, p.PARTITION_NAME FROM ALL_TAB_PARTITIONS p"
@@ -362,7 +362,7 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public void executeDetach(Connection connection, ParentTableIdentity parent, PlannedPartition detach,
+	public void executeDetach(Connection connection, TableIdentity parent, PlannedPartition detach,
 			List<String> executed) throws SQLException {
 		String owner = detach.schemaName() != null ? detach.schemaName() : parent.schemaName();
 		String partName = detach.name();
@@ -418,7 +418,7 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 	 * holding the partition lock across the emptiness check prevents MVCC-invisible
 	 * uncommitted inserts and catches any rows written after {@code EXCHANGE}.
 	 */
-	private static void dropEmptyPartitionGuarded(Connection connection, ParentTableIdentity parent, String partName,
+	private static void dropEmptyPartitionGuarded(Connection connection, TableIdentity parent, String partName,
 			String dropSql, Integer queryTimeout, Long lockTimeoutSecs) throws SQLException {
 		boolean prevAutoCommit = connection.getAutoCommit();
 		if (prevAutoCommit) {
@@ -530,7 +530,7 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 		return FailureKind.DDL_ERROR;
 	}
 
-	private boolean acquireLock(Connection connection, ParentTableIdentity parent, int waitSeconds,
+	private boolean acquireLock(Connection connection, TableIdentity parent, int waitSeconds,
 			Map<Connection, Set<LockToken>> store) throws SQLException {
 		String key = lockKey(connection, parent);
 		Boolean available = dbmsLockAvailable.get(connection);
@@ -668,7 +668,7 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	private String lockKey(Connection connection, ParentTableIdentity parent) {
+	private String lockKey(Connection connection, TableIdentity parent) {
 		DatabaseIdentity id = identify(connection);
 		String dbId = id.systemIdentifier() != null ? id.systemIdentifier() : "oracle";
 		String raw = LOCK_PREFIX + dbId + ":" + parent.schemaName().toUpperCase(Locale.ROOT) + "."

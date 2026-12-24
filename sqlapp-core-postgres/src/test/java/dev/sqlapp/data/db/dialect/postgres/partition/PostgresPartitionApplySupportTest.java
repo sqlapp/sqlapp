@@ -23,8 +23,8 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.postgres.DialectHolder;
 import dev.sqlapp.data.db.dialect.postgres.Postgres150;
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
 import dev.sqlapp.data.db.partition.PartitionApplySupport.PermissionCheck;
@@ -33,7 +33,7 @@ class PostgresPartitionApplySupportTest {
 
 	private final PostgresPartitionApplySupport support = new PostgresPartitionApplySupport();
 
-	private static final ParentTableIdentity EVENTS = new ParentTableIdentity(4294967295L, "public", "events");
+	private static final TableIdentity EVENTS = new TableIdentity(4294967295L, "public", "events");
 
 	/** A row answer, or an error to throw. */
 	private record Answer(Object[] row, SQLException error) {
@@ -207,11 +207,11 @@ class PostgresPartitionApplySupportTest {
 	@Test
 	void resolvesPartitionedTablesOnly() throws SQLException {
 		Scripted scripted = new Scripted((sql, p) -> p.get(1).equals("events") ? Answer.row(16400L) : Answer.none());
-		assertEquals(new ParentTableIdentity(16400, "public", "events"),
-				support.resolveParent(scripted.connection(), "public", "events"));
+		assertEquals(new TableIdentity(16400, "public", "events"),
+				support.resolveTable(scripted.connection(), "public", "events"));
 		assertTrue(scripted.log.getFirst().contains("c.relkind = 'p'"));
-		assertNull(support.resolveParent(scripted.connection(), "public", "other"));
-		assertNull(support.resolveParent(scripted.connection(), null, "events"));
+		assertNull(support.resolveTable(scripted.connection(), "public", "other"));
+		assertNull(support.resolveTable(scripted.connection(), null, "events"));
 	}
 
 	@Test

@@ -16,9 +16,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.partition.DefaultRowMove;
-import dev.sqlapp.data.db.partition.ParentTableIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplyResult;
 import dev.sqlapp.data.db.partition.PartitionApprovedPlan;
 import dev.sqlapp.data.db.partition.PartitionDetachRecords;
@@ -27,7 +27,7 @@ import dev.sqlapp.data.db.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.partition.PartitionPolicyResult;
 import dev.sqlapp.data.db.partition.PartitionRetirement;
-import dev.sqlapp.data.db.partition.PartitionRunInfo;
+import dev.sqlapp.data.db.maintenance.MaintenanceRun;
 import dev.sqlapp.data.db.partition.PartitionRunRecorder;
 import dev.sqlapp.data.db.partition.PlannedPartition;
 
@@ -95,7 +95,7 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 	}
 
 	@Override
-	public void start(PartitionRunInfo run) throws IOException {
+	public void start(MaintenanceRun run) throws IOException {
 		Files.createDirectories(runsDirectory);
 		Path directory = runsDirectory.resolve(DIRECTORY_TIME.format(run.startedAt()) + "-" + run.runId());
 		Files.createDirectory(directory);
@@ -108,7 +108,7 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 	}
 
 	@Override
-	public void parentStarted(PartitionRunInfo run, PartitionPolicyResult plan, ParentTableIdentity parent)
+	public void parentStarted(MaintenanceRun run, PartitionPolicyResult plan, TableIdentity parent)
 			throws IOException {
 		Map<String, Object> map = new LinkedHashMap<>();
 		map.put("runId", run.runId());
@@ -143,7 +143,7 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 	}
 
 	@Override
-	public void parentFinished(PartitionRunInfo run, PartitionParentApplyResult result) throws IOException {
+	public void parentFinished(MaintenanceRun run, PartitionParentApplyResult result) throws IOException {
 		PartitionPolicyResult plan = result.plan();
 		Map<String, Object> map = new LinkedHashMap<>();
 		map.put("runId", run.runId());
@@ -171,7 +171,7 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 	}
 
 	@Override
-	public void recoveryStarted(PartitionRunInfo run, PartitionPolicyResult plan, ParentTableIdentity parent,
+	public void recoveryStarted(MaintenanceRun run, PartitionPolicyResult plan, TableIdentity parent,
 			DetachTarget target, List<PartitionDetachRecords.StartedDetach> matched) throws IOException {
 		Map<String, Object> recovery = new LinkedHashMap<>();
 		recovery.put("operation", "FINALIZE");
@@ -242,7 +242,7 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 	}
 
 	@Override
-	public void retireStarted(PartitionRunInfo run, PartitionParentApplyResult result, ParentTableIdentity parent,
+	public void retireStarted(MaintenanceRun run, PartitionParentApplyResult result, TableIdentity parent,
 			PartitionRetirement.Operation operation) throws IOException {
 		PartitionPolicyResult plan = result.plan();
 		Map<String, Map<String, Object>> byOperation = retireStarts.computeIfAbsent(plan.policy().id(),
@@ -379,7 +379,7 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 	 * database and table, from runs of any outcome.
 	 */
 	@Override
-	public Lookup find(DatabaseIdentity identity, ParentTableIdentity parent) throws IOException {
+	public Lookup find(DatabaseIdentity identity, TableIdentity parent) throws IOException {
 		List<StartedDetach> detaches = new ArrayList<>();
 		List<String> problems = new ArrayList<>();
 		for (RecordFile recordFile : records(identity, problems)) {
@@ -426,7 +426,7 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 	 * when its status is APPLIED or VERIFIED_APPLIED, without a detach time.
 	 */
 	@Override
-	public History history(DatabaseIdentity identity, ParentTableIdentity parent) throws IOException {
+	public History history(DatabaseIdentity identity, TableIdentity parent) throws IOException {
 		List<DetachedTable> detached = new ArrayList<>();
 		List<RetireEvent> events = new ArrayList<>();
 		List<String> problems = new ArrayList<>();
@@ -540,7 +540,7 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 	}
 
 	@Override
-	public void expiryStarted(PartitionRunInfo run, PartitionPolicyResult plan, ParentTableIdentity parent,
+	public void expiryStarted(MaintenanceRun run, PartitionPolicyResult plan, TableIdentity parent,
 			List<DetachTarget> targets) throws IOException {
 		Map<String, Object> expiry = new LinkedHashMap<>();
 		expiry.put("operation", plan.policy().expiry().action().name());
@@ -631,7 +631,7 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 		write("run.json", map);
 	}
 
-	private Map<String, Object> runMap(PartitionRunInfo run) {
+	private Map<String, Object> runMap(MaintenanceRun run) {
 		Map<String, Object> map = new LinkedHashMap<>();
 		map.put("runId", run.runId());
 		map.put("startedAt", run.startedAt().toString());

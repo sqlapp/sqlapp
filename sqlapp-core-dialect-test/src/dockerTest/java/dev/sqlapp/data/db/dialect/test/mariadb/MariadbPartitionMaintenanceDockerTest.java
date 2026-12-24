@@ -44,7 +44,7 @@ import dev.sqlapp.data.db.dialect.mariadb.Mariadb11_80;
 import dev.sqlapp.data.db.dialect.mariadb.partition.MariadbPartitionApplySupport;
 import dev.sqlapp.data.db.dialect.mariadb.partition.MariadbPartitionDdlFactory;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
-import dev.sqlapp.data.db.partition.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
 import dev.sqlapp.data.db.partition.PartitionExpiry;
 import dev.sqlapp.data.db.partition.PartitionExpiryResult;

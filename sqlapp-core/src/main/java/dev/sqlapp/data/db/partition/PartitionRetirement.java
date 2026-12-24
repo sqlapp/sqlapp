@@ -14,6 +14,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport.ArchiveCheck;
 import dev.sqlapp.data.db.partition.PartitionApplySupport.TableState;
 import dev.sqlapp.data.db.partition.PartitionDetachRecords.DetachedTable;
@@ -151,7 +153,7 @@ public final class PartitionRetirement {
 	 * @throws SQLException when the database cannot be read
 	 */
 	public static Plan plan(Connection connection, PartitionApplySupport support, PartitionDdlFactory ddlFactory,
-			PartitionPolicy policy, ParentTableIdentity parent, DatabaseIdentity identity,
+			PartitionPolicy policy, TableIdentity parent, DatabaseIdentity identity,
 			PartitionDetachRecords records, Instant now, String currentRunId) throws SQLException {
 		PartitionExpiry expiry = policy.expiry();
 		if (expiry == null || !expiry.retires()) {

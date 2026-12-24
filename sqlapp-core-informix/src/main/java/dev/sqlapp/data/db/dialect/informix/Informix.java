@@ -202,19 +202,6 @@ public class Informix extends Dialect {
 	}
 
 	@Override
-	public boolean supportsWith() {
-		return true;
-	}
-
-	/**
-	 * TOP句のサポート
-	 */
-	@Override
-	public boolean supportsTop() {
-		return false;
-	}
-
-	@Override
 	public String getIdentitySelectString() {
 		return "SELECT DBINFO('sqlca.sqlerrd1') FROM systables WHERE tabid=1";
 	}
