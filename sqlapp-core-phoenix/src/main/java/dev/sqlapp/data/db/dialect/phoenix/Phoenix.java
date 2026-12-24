@@ -29,6 +29,7 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.datatype.util.TypeInformation;
 import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.db.dialect.phoenix.metadata.PhoenixCatalogReader;
 import dev.sqlapp.data.db.dialect.phoenix.sql.PhoenixSqlFactoryRegistry;
 import dev.sqlapp.data.db.dialect.phoenix.util.PhoenixSqlBuilder;
@@ -299,18 +300,28 @@ public class Phoenix extends Dialect {
 		return true;
 	}
 
+	/**
+	 * {@code VARBINARY_ENCODED} values are hexadecimal literals.
+	 */
 	@Override
-	public String getSqlValueDefinition(final dev.sqlapp.data.schemas.Column column, final Object value) {
-		if ("VARBINARY_ENCODED".equalsIgnoreCase(column.getDataTypeName())) {
-			if (!supportsEncodedBinary())
-				throw new UnsupportedOperationException("Phoenix VARBINARY_ENCODED requires version 5.3 or later");
-			if (value != null) {
-				if (!(value instanceof byte[] bytes))
-					throw new IllegalArgumentException("Phoenix VARBINARY_ENCODED SQL literals require byte[] values");
-				return "X'" + java.util.HexFormat.of().formatHex(bytes) + "'";
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this) {
+			@Override
+			public String getSqlValueDefinition(final dev.sqlapp.data.schemas.Column column, final Object value) {
+				if ("VARBINARY_ENCODED".equalsIgnoreCase(column.getDataTypeName())) {
+					if (!supportsEncodedBinary())
+						throw new UnsupportedOperationException(
+								"Phoenix VARBINARY_ENCODED requires version 5.3 or later");
+					if (value != null) {
+						if (!(value instanceof byte[] bytes))
+							throw new IllegalArgumentException(
+									"Phoenix VARBINARY_ENCODED SQL literals require byte[] values");
+						return "X'" + java.util.HexFormat.of().formatHex(bytes) + "'";
+					}
+				}
+				return super.getSqlValueDefinition(column, value);
 			}
-		}
-		return super.getSqlValueDefinition(column, value);
+		};
 	}
 
 	@Override

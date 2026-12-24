@@ -25,6 +25,7 @@ import java.util.function.Supplier;
 import dev.sqlapp.data.db.datatype.util.ColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.spanner.db.datatype.util.SpannerArrayColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.spanner.metadata.SpannerCatalogReader;
@@ -256,43 +257,48 @@ public class Spanner extends Dialect {
 	}
 
 	/**
-	 * GoogleSQLの文字列リテラルは {@code ''} によるエスケープを使えないため、{@code \}・{@code '}・改行などを
-	 * バックスラッシュでエスケープして出力します。
+	 * GoogleSQL string literals with backslash escapes; other control characters
+	 * are written as {@code \\uXXXX}.
 	 */
 	@Override
-	public String toStringLiteral(final String value) {
-		if (value == null) {
-			return null;
-		}
-		checkStringLiteral(value);
-		final StringBuilder builder = new StringBuilder(value.length() + 2).append('\'');
-		for (int i = 0; i < value.length(); i++) {
-			final char c = value.charAt(i);
-			switch (c) {
-			case '\\':
-				builder.append("\\\\");
-				break;
-			case '\'':
-				builder.append("\\'");
-				break;
-			case '\n':
-				builder.append("\\n");
-				break;
-			case '\r':
-				builder.append("\\r");
-				break;
-			case '\t':
-				builder.append("\\t");
-				break;
-			default:
-				if (c < 0x20 || c == 0x7f) {
-					builder.append(String.format("\\u%04x", (int) c));
-				} else {
-					builder.append(c);
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this) {
+			@Override
+			public String toStringLiteral(final String value) {
+				if (value == null) {
+					return null;
 				}
+				checkStringLiteral(value);
+				final StringBuilder builder = new StringBuilder(value.length() + 2).append('\'');
+				for (int i = 0; i < value.length(); i++) {
+					final char c = value.charAt(i);
+					switch (c) {
+					case '\\':
+						builder.append("\\\\");
+						break;
+					case '\'':
+						builder.append("\\'");
+						break;
+					case '\n':
+						builder.append("\\n");
+						break;
+					case '\r':
+						builder.append("\\r");
+						break;
+					case '\t':
+						builder.append("\\t");
+						break;
+					default:
+						if (c < 0x20 || c == 0x7f) {
+							builder.append(String.format("\\u%04x", (int) c));
+						} else {
+							builder.append(c);
+						}
+					}
+				}
+				return builder.append('\'').toString();
 			}
-		}
-		return builder.append('\'').toString();
+		};
 	}
 
 	/**

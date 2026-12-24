@@ -25,6 +25,7 @@ import static dev.sqlapp.data.db.datatype.DataType.UUID;
 import java.util.function.Supplier;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.vertica.metadata.VerticaCatalogReader;
 import dev.sqlapp.data.db.dialect.vertica.sql.VerticaSqlFactoryRegistry;
@@ -311,29 +312,34 @@ public class Vertica extends Dialect {
 				"' " + name.substring("INTERVAL".length()).strip());
 	}
 
-	@Override
-	public String getSqlValueDefinition(dev.sqlapp.data.schemas.Column column, Object value) {
-		if (column.getDataType() != null
-				&& column.getDataType().getMetaTtype() == dev.sqlapp.data.db.datatype.MetaType.INTERVAL)
-			return value == null ? "NULL"
-					: new VerticaIntervalJdbcTypeHandler(column.getDataType()).literal(value, column);
-		return super.getSqlValueDefinition(column, value);
-	}
-
 	/**
-	 * バックスラッシュを含む値は、{@code StandardConformingStrings} の設定に依存しない拡張文字列リテラル
-	 * {@code E'...'} として出力します。
+	 * A string containing a backslash is written as an {@code E'...'} literal;
+	 * interval values use the interval handler's literal.
 	 */
 	@Override
-	public String toStringLiteral(final String value) {
-		if (value == null) {
-			return null;
-		}
-		checkStringLiteral(value);
-		if (value.indexOf('\\') >= 0) {
-			return "E'" + value.replace("\\", "\\\\").replace("'", "''") + "'";
-		}
-		return toStandardStringLiteral(value);
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this) {
+			@Override
+			public String getSqlValueDefinition(final dev.sqlapp.data.schemas.Column column, final Object value) {
+				if (column.getDataType() != null
+						&& column.getDataType().getMetaTtype() == dev.sqlapp.data.db.datatype.MetaType.INTERVAL)
+					return value == null ? "NULL"
+							: new VerticaIntervalJdbcTypeHandler(column.getDataType()).literal(value, column);
+				return super.getSqlValueDefinition(column, value);
+			}
+
+			@Override
+			public String toStringLiteral(final String value) {
+				if (value == null) {
+					return null;
+				}
+				checkStringLiteral(value);
+				if (value.indexOf('\\') >= 0) {
+					return "E'" + value.replace("\\", "\\\\").replace("'", "''") + "'";
+				}
+				return toStandardStringLiteral(value);
+			}
+		};
 	}
 
 	/**

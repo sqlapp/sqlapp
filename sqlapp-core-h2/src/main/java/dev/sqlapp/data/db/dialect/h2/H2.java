@@ -27,6 +27,7 @@ import dev.sqlapp.data.db.datatype.util.LengthColumnTypeMatcher;
 import dev.sqlapp.data.db.datatype.util.PrecisionColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.h2.metadata.H2CatalogReader;
 import dev.sqlapp.data.db.dialect.h2.sql.H2SqlFactoryRegistry;
@@ -473,12 +474,9 @@ public class H2 extends Dialect {
 				: "DEFAULT";
 	}
 
-	/**
-	 * H2は文字列リテラル内のバックスラッシュを特別扱いしないため、標準SQLの文字列リテラルとして出力します。
-	 */
 	@Override
-	public String toStringLiteral(final String value) {
-		return toStandardStringLiteral(value);
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this, LiteralSyntax.Backslash.ORDINARY);
 	}
 
 	@Override

@@ -87,8 +87,13 @@
   `getObjectFullName`、`createSqlSplitter`が残り、2,017行から1,798行になりました。既定と同じ処理を繰り返していた
   11個の`doQuote`のオーバーライドは削除しました。
   [アップグレード](../upgrading.md#dialect-identifier-and-script-rules)を参照してください。
-- [ ] `Dialect`の分割の次の段階: リテラル(`toStringLiteral`、`toStandardStringLiteral`、`getSqlValueDefinition`、
-  オーバーライド31個)を同じ方式で移し、その後、識別子とスクリプト処理の移動で方式を確かめたうえで、約450個の
+- [x] `Dialect`の分割、リテラル(2026-12-24): `toStringLiteral`、`toStandardStringLiteral`、
+  `checkStringLiteral`、`getSqlValueDefinition`を`LiteralSyntax`へ移し、`createLiteralSyntax()`で作るようにしました。
+  7個のDialectは`LiteralSyntax.Backslash.ORDINARY`を渡すだけです。PostgreSQLには名前付きの
+  `PostgresLiteralSyntax`があり、`Postgres190`がそれを継承します。`Dialect`には委譲する`final`の
+  `toStringLiteral`と`getSqlValueDefinition`が残り、1,734行になりました。
+  [アップグレード](../upgrading.md#dialect-literal-rules)を参照してください。
+- [ ] `Dialect`の分割の次の段階: 識別子、スクリプト処理、リテラルの移動で方式を確かめたうえで、約450個の
   `supports*`または`requires*`の機能フラグを移すかどうかを決めます。
 - [x] `SequenceProperty.setSequenceName`がSchemaと共有している`Sequence`の名前をその場で変えていました
   (`ColumnTest`で再現)。現在は別のシーケンスを参照し、そのオブジェクトが所有するシーケンスだけ名前を変えます。

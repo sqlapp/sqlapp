@@ -1091,55 +1091,44 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * 値をSQLの文字列リテラルとして出力します。
-	 * <p>
-	 * 既定では {@code '} で囲み、{@code '} を {@code ''} にエスケープします。バックスラッシュの扱いは
-	 * データベースや接続設定によって異なるため、既定ではバックスラッシュを含む値を拒否します。 扱いが確定できるDialectはオーバーライドしてください。
-	 * </p>
-	 * 
-	 * @param value 値
-	 * @return 文字列リテラル。{@code null} の場合は {@code null}
-	 * @throws IllegalArgumentException 値がNUL文字、または既定の実装でバックスラッシュを含む場合
+	 * Renders a value as an SQL string literal; see
+	 * {@link LiteralSyntax#toStringLiteral(String)}.
+	 *
+	 * @param value value
+	 * @return string literal, or {@code null} for {@code null}
 	 */
-	public String toStringLiteral(final String value) {
-		if (value == null) {
-			return null;
-		}
-		if (value.indexOf('\\') >= 0) {
-			throw new IllegalArgumentException(
-					"Backslash in a string literal is not supported for " + getProductName() + ".");
-		}
-		return toStandardStringLiteral(value);
+	public final String toStringLiteral(final String value) {
+		return getLiteralSyntax().toStringLiteral(value);
 	}
 
 	/**
-	 * 標準SQLの文字列リテラルを作成します。{@code '} を {@code ''} にエスケープし、バックスラッシュは
-	 * 通常の文字として扱います。バックスラッシュを特別扱いしないデータベースの {@link #toStringLiteral(String)}
-	 * から使用します。
-	 * 
-	 * @param value 値
-	 * @return 文字列リテラル。{@code null} の場合は {@code null}
-	 * @throws IllegalArgumentException 値がNUL文字を含む場合
+	 * Literal rules of this dialect, created on first use by
+	 * {@link #createLiteralSyntax()}.
+	 *
+	 * @return literal rules
 	 */
-	protected String toStandardStringLiteral(final String value) {
-		if (value == null) {
-			return null;
+	public final LiteralSyntax getLiteralSyntax() {
+		LiteralSyntax syntax = literalSyntax;
+		if (syntax == null) {
+			syntax = createLiteralSyntax();
+			literalSyntax = syntax;
 		}
-		checkStringLiteral(value);
-		return "'" + value.replace("'", "''") + "'";
+		return syntax;
 	}
 
 	/**
-	 * 文字列リテラルに出力できない文字を検査します。
-	 * 
-	 * @param value 値
-	 * @throws IllegalArgumentException NUL文字を含む場合
+	 * Creates the literal rules of this dialect on first use. Concurrent first uses
+	 * may call it more than once, so it must not have side effects. Dialects whose
+	 * string literals treat a backslash as an ordinary character, use other
+	 * escapes or render some column values differently override it.
+	 *
+	 * @return literal rules
 	 */
-	protected void checkStringLiteral(final String value) {
-		if (value.indexOf('\0') >= 0) {
-			throw new IllegalArgumentException("NUL character is not supported in a string literal.");
-		}
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this);
 	}
+
+	private transient volatile LiteralSyntax literalSyntax;
 
 	/**
 	 * Removes one pair of outer quotes; see {@link IdentifierSyntax#unquote(String)}.
@@ -1218,69 +1207,15 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * カラムと値の定義からSQLでの定義を取得します。
-	 * 
-	 * @param column カラム
-	 * @param value  値
+	 * Renders a column value as an SQL literal; see
+	 * {@link LiteralSyntax#getSqlValueDefinition(Column, Object)}.
+	 *
+	 * @param column column
+	 * @param value  value
+	 * @return SQL literal
 	 */
-	@SuppressWarnings({ "unchecked", "rawtypes" })
-	public String getSqlValueDefinition(final Column column, final Object value) {
-		final DbDataType<?> dbDataType = getDbDataType(column);
-		if (dbDataType == null) {
-			column.setDataTypeName(column.getDataTypeName());
-		}
-		if (value == null) {
-			if (column.isNotNull()) {
-				if (column.getDefaultValue() != null) {
-					return column.getDefaultValue();
-				}
-			}
-			return "NULL";
-		} else {
-			ConvertObject converter = dbDataType.getConverter();
-			if (converter == null) {
-				converter = dbDataType.getConverter();
-			}
-			if (converter == null) {
-				converter = column.getConverter();
-			}
-			Formatter formatter = dbDataType.getFormatter();
-			if (formatter == null) {
-				formatter = dbDataType.getFormatter();
-			}
-			if (formatter == null) {
-				formatter = column.getFormatter();
-			}
-			String text;
-			if (column.getDataType() != null && column.getDataType().isBinary() && value instanceof String) {
-				text = (String) value;
-				return "'" + text + "'";
-			} else {
-				Object obj = converter.convertObject(value);
-				if (obj == null) {
-					text = null;
-				} else {
-					text = formatter.format(obj);
-				}
-			}
-			final StringBuilder builder = new StringBuilder();
-			if (dbDataType.getLiteralPrefix() != null) {
-				builder.append(dbDataType.getLiteralPrefix());
-			}
-			if ("'".equals(dbDataType.getLiteralPrefix()) || "N'".equalsIgnoreCase(dbDataType.getLiteralPrefix())) {
-				if ("'".equals(dbDataType.getLiteralSuffix())) {
-					builder.append(text.replace("'", "''"));
-				} else {
-					builder.append(text);
-				}
-			} else {
-				builder.append(text);
-			}
-			if (dbDataType.getLiteralSuffix() != null) {
-				builder.append(dbDataType.getLiteralSuffix());
-			}
-			return builder.toString();
-		}
+	public final String getSqlValueDefinition(final Column column, final Object value) {
+		return getLiteralSyntax().getSqlValueDefinition(column, value);
 	}
 
 	/**

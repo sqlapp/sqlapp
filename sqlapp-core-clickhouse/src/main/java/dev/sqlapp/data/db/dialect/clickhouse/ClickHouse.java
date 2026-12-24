@@ -13,6 +13,7 @@ import dev.sqlapp.data.db.datatype.util.TypeInformation;
 import dev.sqlapp.data.db.dialect.DefaultCase;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.clickhouse.metadata.ClickHouseCatalogReader;
 import dev.sqlapp.data.db.dialect.clickhouse.sql.ClickHouseSqlFactoryRegistry;
@@ -311,10 +312,32 @@ public class ClickHouse extends Dialect {
 		return new String[] { "system", "information_schema", "INFORMATION_SCHEMA" };
 	}
 
+	/**
+	 * Backslash escapes in string literals; column values use ClickHouse typed
+	 * literals, and native binary values are read through {@code RowBinary}.
+	 */
 	@Override
-	public String toStringLiteral(final String value) {
-		return "'" + value.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n").replace("\r", "\\r")
-				.replace("\t", "\\t").replace("\0", "\\0") + "'";
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this) {
+			@Override
+			public String toStringLiteral(final String value) {
+				return "'" + value.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n").replace("\r", "\\r")
+						.replace("\t", "\\t").replace("\0", "\\0") + "'";
+			}
+
+			@Override
+			public String getSqlValueDefinition(final Column column, final Object value) {
+				String type = createSqlBuilder().addTypeDefinition(column).toString();
+				if (column.getDataType() == DataType.OTHER && value instanceof byte[] bytes) {
+					var codec = dev.sqlapp.data.db.dialect.clickhouse.util.ClickHouseNativeBinaryCodec.payload(type,
+							bytes);
+					return "(SELECT _sqlapp_native_value FROM format('RowBinary', "
+							+ dev.sqlapp.data.db.dialect.clickhouse.util.ClickHouseNativeBinaryCodec.structure(type)
+							+ ", unhex('" + java.util.HexFormat.of().formatHex(codec) + "')))";
+				}
+				return ClickHouseLiterals.literal(value, type, ClickHouse.this);
+			}
+		};
 	}
 
 	@Override
@@ -410,18 +433,6 @@ public class ClickHouse extends Dialect {
 	@Override
 	public String getCurrentTimestampWithTimeZoneFunction() {
 		return "now64(9, 'UTC')";
-	}
-
-	@Override
-	public String getSqlValueDefinition(final Column column, final Object value) {
-		String type = createSqlBuilder().addTypeDefinition(column).toString();
-		if (column.getDataType() == DataType.OTHER && value instanceof byte[] bytes) {
-			var codec = dev.sqlapp.data.db.dialect.clickhouse.util.ClickHouseNativeBinaryCodec.payload(type, bytes);
-			return "(SELECT _sqlapp_native_value FROM format('RowBinary', "
-					+ dev.sqlapp.data.db.dialect.clickhouse.util.ClickHouseNativeBinaryCodec.structure(type)
-					+ ", unhex('" + java.util.HexFormat.of().formatHex(codec) + "')))";
-		}
-		return ClickHouseLiterals.literal(value, type, this);
 	}
 
 	@Override

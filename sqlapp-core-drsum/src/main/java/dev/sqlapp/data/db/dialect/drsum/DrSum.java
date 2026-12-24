@@ -23,6 +23,7 @@ import java.util.function.Supplier;
 import dev.sqlapp.data.db.dialect.DefaultCase;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.db.dialect.drsum.metadata.DrSumCatalogReader;
 import dev.sqlapp.data.db.dialect.drsum.sql.DrSumSqlFactoryRegistry;
 import dev.sqlapp.data.db.metadata.CatalogReader;
@@ -201,10 +202,15 @@ public class DrSum extends Dialect {
 	}
 
 	@Override
-	public String getSqlValueDefinition(dev.sqlapp.data.schemas.Column column, Object value) {
-		if (column.getDataType() == dev.sqlapp.data.db.datatype.DataType.INTERVAL_DAY_TO_SECOND)
-			return new DrSumIntervalJdbcTypeHandler().literal(value, column);
-		return super.getSqlValueDefinition(column, value);
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this) {
+			@Override
+			public String getSqlValueDefinition(final dev.sqlapp.data.schemas.Column column, final Object value) {
+				if (column.getDataType() == dev.sqlapp.data.db.datatype.DataType.INTERVAL_DAY_TO_SECOND)
+					return new DrSumIntervalJdbcTypeHandler().literal(value, column);
+				return super.getSqlValueDefinition(column, value);
+			}
+		};
 	}
 
 }

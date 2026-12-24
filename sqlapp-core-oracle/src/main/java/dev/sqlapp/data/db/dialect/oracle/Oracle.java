@@ -32,6 +32,7 @@ import dev.sqlapp.data.db.datatype.DbDataType;
 import dev.sqlapp.data.db.datatype.FloatType;
 import dev.sqlapp.data.db.datatype.StandardIntervalCodec;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.oracle.metadata.OracleCatalogReader;
 import dev.sqlapp.data.db.dialect.oracle.sql.OracleSqlFactoryRegistry;
@@ -345,14 +346,24 @@ public class Oracle extends Dialect {
 		type.setLiteral("INTERVAL '", "' " + qualifier);
 	}
 
+	/**
+	 * Standard string literals; interval values use the interval handler's
+	 * literal.
+	 */
 	@Override
-	public String getSqlValueDefinition(Column column, Object value) {
-		var type = column.getDataType();
-		if (type == DataType.INTERVAL_YEAR_TO_MONTH || type == DataType.INTERVAL_DAY_TO_SECOND) {
-			var handler = (OracleIntervalJdbcTypeHandler) getDbDataTypes().getDbTypeStrict(type).getJdbcTypeHandler();
-			return handler.literal(value, column);
-		}
-		return super.getSqlValueDefinition(column, value);
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this, LiteralSyntax.Backslash.ORDINARY) {
+			@Override
+			public String getSqlValueDefinition(final Column column, final Object value) {
+				var type = column.getDataType();
+				if (type == DataType.INTERVAL_YEAR_TO_MONTH || type == DataType.INTERVAL_DAY_TO_SECOND) {
+					var handler = (OracleIntervalJdbcTypeHandler) getDbDataTypes().getDbTypeStrict(type)
+							.getJdbcTypeHandler();
+					return handler.literal(value, column);
+				}
+				return super.getSqlValueDefinition(column, value);
+			}
+		};
 	}
 
 	@Override
@@ -561,14 +572,6 @@ public class Oracle extends Dialect {
 	@Override
 	public boolean supportsRowValueComparisonIn() {
 		return true;
-	}
-
-	/**
-	 * Oracleは文字列リテラル内のバックスラッシュを特別扱いしないため、標準SQLの文字列リテラルとして出力します。
-	 */
-	@Override
-	public String toStringLiteral(final String value) {
-		return toStandardStringLiteral(value);
 	}
 
 	/**

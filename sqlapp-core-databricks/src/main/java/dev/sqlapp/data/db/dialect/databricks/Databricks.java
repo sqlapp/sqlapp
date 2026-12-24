@@ -436,45 +436,52 @@ public class Databricks extends Dialect {
 		return matched;
 	}
 
+	/**
+	 * Backslash escapes in string literals; native, spatial, temporal, interval and
+	 * decimal values use their handlers' expressions.
+	 */
 	@Override
-	public String getSqlValueDefinition(dev.sqlapp.data.schemas.Column column, Object value) {
-		if (column.getDataType() == dev.sqlapp.data.db.datatype.DataType.OTHER) {
-			dev.sqlapp.data.db.dialect.databricks.util.DatabricksTypes.validate(column.getDataTypeName(), this);
-			String text = dev.sqlapp.data.db.dialect.databricks.util.DatabricksJsonHandler.prepareValue(value, column);
-			return new dev.sqlapp.data.db.dialect.databricks.util.DatabricksJsonHandler()
-					.writeExpression(text == null ? "NULL" : toStringLiteral(text), column);
-		}
-		if (column.getArrayDimension() > 0)
-			throw new IllegalArgumentException("Supply a native ARRAY type expression");
-		if (getDbDataType(column) == null)
-			throw new IllegalArgumentException("No Databricks type mapping for " + column.getDataType());
-		if (getDbDataType(column)
-				.getJdbcTypeHandler() instanceof dev.sqlapp.data.db.dialect.databricks.util.DatabricksSpatialHandler h)
-			return h.literal(value, column);
-		if (getDbDataType(column)
-				.getJdbcTypeHandler() instanceof dev.sqlapp.data.db.dialect.databricks.util.DatabricksTimeHandler h)
-			return h.writeExpression(value == null ? "NULL" : toStringLiteral(h.encode(value, column)), column);
-		if (getDbDataType(column)
-				.getJdbcTypeHandler() instanceof dev.sqlapp.data.db.dialect.databricks.util.DatabricksIntervalHandler interval)
-			return interval.literal(value, column);
-		if (getDbDataType(column)
-				.getJdbcTypeHandler() instanceof dev.sqlapp.data.db.dialect.databricks.util.DatabricksTemporalHandler h) {
-			return h.writeExpression(value == null ? "NULL" : toStringLiteral(h.encode(value)), column);
-		}
-		if (getDbDataType(column)
-				.getJdbcTypeHandler() instanceof dev.sqlapp.data.db.dialect.databricks.util.DatabricksDecimalHandler)
-			value = dev.sqlapp.data.db.dialect.databricks.util.DatabricksDecimalHandler.exact(value, column);
-		if (value != null && column.getDataType() != null && column.getDataType().isCharacter())
-			return toStringLiteral(value.toString());
-		return super.getSqlValueDefinition(column, value);
-	}
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this) {
+			@Override
+			public String getSqlValueDefinition(final dev.sqlapp.data.schemas.Column column, Object value) {
+				if (column.getDataType() == dev.sqlapp.data.db.datatype.DataType.OTHER) {
+					dev.sqlapp.data.db.dialect.databricks.util.DatabricksTypes.validate(column.getDataTypeName(),
+							Databricks.this);
+					String text = dev.sqlapp.data.db.dialect.databricks.util.DatabricksJsonHandler.prepareValue(value,
+							column);
+					return new dev.sqlapp.data.db.dialect.databricks.util.DatabricksJsonHandler()
+							.writeExpression(text == null ? "NULL" : toStringLiteral(text), column);
+				}
+				if (column.getArrayDimension() > 0)
+					throw new IllegalArgumentException("Supply a native ARRAY type expression");
+				if (getDbDataType(column) == null)
+					throw new IllegalArgumentException("No Databricks type mapping for " + column.getDataType());
+				final var handler = getDbDataType(column).getJdbcTypeHandler();
+				if (handler instanceof dev.sqlapp.data.db.dialect.databricks.util.DatabricksSpatialHandler h)
+					return h.literal(value, column);
+				if (handler instanceof dev.sqlapp.data.db.dialect.databricks.util.DatabricksTimeHandler h)
+					return h.writeExpression(value == null ? "NULL" : toStringLiteral(h.encode(value, column)), column);
+				if (handler instanceof dev.sqlapp.data.db.dialect.databricks.util.DatabricksIntervalHandler interval)
+					return interval.literal(value, column);
+				if (handler instanceof dev.sqlapp.data.db.dialect.databricks.util.DatabricksTemporalHandler h) {
+					return h.writeExpression(value == null ? "NULL" : toStringLiteral(h.encode(value)), column);
+				}
+				if (handler instanceof dev.sqlapp.data.db.dialect.databricks.util.DatabricksDecimalHandler)
+					value = dev.sqlapp.data.db.dialect.databricks.util.DatabricksDecimalHandler.exact(value, column);
+				if (value != null && column.getDataType() != null && column.getDataType().isCharacter())
+					return toStringLiteral(value.toString());
+				return super.getSqlValueDefinition(column, value);
+			}
 
-	@Override
-	public String toStringLiteral(String value) {
-		if (value == null)
-			return null;
-		return "'" + value.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n").replace("\r", "\\r")
-				.replace("\t", "\\t").replace("\0", "\\0") + "'";
+			@Override
+			public String toStringLiteral(final String value) {
+				if (value == null)
+					return null;
+				return "'" + value.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n").replace("\r", "\\r")
+						.replace("\t", "\\t").replace("\0", "\\0") + "'";
+			}
+		};
 	}
 
 	/**

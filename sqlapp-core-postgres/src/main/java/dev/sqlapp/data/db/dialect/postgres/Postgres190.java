@@ -4,6 +4,7 @@ import java.util.function.Supplier;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.schemas.properties.DataTypeLengthProperties;
 import dev.sqlapp.data.schemas.Column;
 
@@ -43,17 +44,25 @@ public class Postgres190 extends Postgres180 {
 		return matched;
 	}
 
+	/**
+	 * {@code oid8} and {@code regdatabase} values and arrays are typed literals.
+	 */
 	@Override
-	public String getSqlValueDefinition(Column column, Object value) {
-		if (value != null && column.getArrayDimension() > 0 && (column.getDataType() == DataType.UBIGINT
-				|| "regdatabase".equalsIgnoreCase(column.getDataTypeName()))) {
-			String type = column.getDataType() == DataType.UBIGINT ? "oid8" : "regdatabase";
-			return arrayLiteral(value, type) + "::" + type + "[]".repeat(column.getArrayDimension());
-		}
-		if (column.getArrayDimension() == 0 && "regdatabase".equalsIgnoreCase(column.getDataTypeName())
-				&& value != null)
-			return "'" + value.toString().replace("'", "''") + "'::regdatabase";
-		return super.getSqlValueDefinition(column, value);
+	protected LiteralSyntax createLiteralSyntax() {
+		return new PostgresLiteralSyntax(this) {
+			@Override
+			public String getSqlValueDefinition(final Column column, final Object value) {
+				if (value != null && column.getArrayDimension() > 0 && (column.getDataType() == DataType.UBIGINT
+						|| "regdatabase".equalsIgnoreCase(column.getDataTypeName()))) {
+					String type = column.getDataType() == DataType.UBIGINT ? "oid8" : "regdatabase";
+					return arrayLiteral(value, type) + "::" + type + "[]".repeat(column.getArrayDimension());
+				}
+				if (column.getArrayDimension() == 0 && "regdatabase".equalsIgnoreCase(column.getDataTypeName())
+						&& value != null)
+					return "'" + value.toString().replace("'", "''") + "'::regdatabase";
+				return super.getSqlValueDefinition(column, value);
+			}
+		};
 	}
 
 	private String arrayLiteral(Object value, String type) {

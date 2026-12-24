@@ -26,6 +26,7 @@ import java.util.function.Supplier;
 import dev.sqlapp.data.db.datatype.util.LengthColumnTypeMatcher;
 import dev.sqlapp.data.db.datatype.util.RegexColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.firebird.metadata.FirebirdCatalogReader;
 import dev.sqlapp.data.db.dialect.firebird.sql.FirebirdSqlFactoryRegistry;
@@ -315,12 +316,9 @@ public class Firebird extends Dialect {
 		return false;
 	}
 
-	/**
-	 * Firebirdは文字列リテラル内のバックスラッシュを特別扱いしないため、標準SQLの文字列リテラルとして出力します。
-	 */
 	@Override
-	public String toStringLiteral(final String value) {
-		return toStandardStringLiteral(value);
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this, LiteralSyntax.Backslash.ORDINARY);
 	}
 
 	/**

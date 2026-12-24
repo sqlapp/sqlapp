@@ -452,6 +452,23 @@ Update other callers and every override:
 
 Generated SQL, quoting and script text are unchanged.
 
+### Dialect literal rules
+
+SQL literals moved from `Dialect` to `LiteralSyntax`, from
+`Dialect.getLiteralSyntax()` and created by
+`protected LiteralSyntax createLiteralSyntax()`. A dialect whose string literals
+treat a backslash as an ordinary character passes
+`new LiteralSyntax(this, LiteralSyntax.Backslash.ORDINARY)`; the default
+`LiteralSyntax.Backslash.REJECTED` still refuses such values. A dialect with
+other escapes or type-specific column values subclasses `LiteralSyntax`; a later
+version extends its parent version's class, as `Postgres190` extends
+`PostgresLiteralSyntax`.
+
+`Dialect.toStringLiteral` and `getSqlValueDefinition` remain and are now
+`final`. Move their overrides into `createLiteralSyntax()`.
+`toStandardStringLiteral` and `checkStringLiteral` are now protected static
+methods of `LiteralSyntax`. Generated literals are unchanged.
+
 ## Text files, logging and desktop APIs in sqlapp-core
 
 - univocity-parsers is no longer part of the sqlapp-core API and is not on the

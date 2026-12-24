@@ -22,6 +22,7 @@ package dev.sqlapp.data.db.dialect.hsql;
 import java.util.function.Supplier;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.db.dialect.hsql.sql.Hsql2SqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.NativeUpsertStrategy;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
@@ -75,15 +76,23 @@ public class Hsql2_0_0 extends Hsql {
 		}
 	}
 
+	/**
+	 * Interval values use the interval handler's literal.
+	 */
 	@Override
-	public String getSqlValueDefinition(dev.sqlapp.data.schemas.Column column, Object value) {
-		if (column.getDataType() != null
-				&& column.getDataType().getMetaTtype() == dev.sqlapp.data.db.datatype.MetaType.INTERVAL) {
-			var handler = (dev.sqlapp.data.db.datatype.StandardIntervalJdbcTypeHandler) getDbDataTypes()
-					.getDbTypeStrict(column.getDataType()).getJdbcTypeHandler();
-			return handler.literal(value, column);
-		}
-		return super.getSqlValueDefinition(column, value);
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this, LiteralSyntax.Backslash.ORDINARY) {
+			@Override
+			public String getSqlValueDefinition(final dev.sqlapp.data.schemas.Column column, final Object value) {
+				if (column.getDataType() != null
+						&& column.getDataType().getMetaTtype() == dev.sqlapp.data.db.datatype.MetaType.INTERVAL) {
+					var handler = (dev.sqlapp.data.db.datatype.StandardIntervalJdbcTypeHandler) getDbDataTypes()
+							.getDbTypeStrict(column.getDataType()).getJdbcTypeHandler();
+					return handler.literal(value, column);
+				}
+				return super.getSqlValueDefinition(column, value);
+			}
+		};
 	}
 
 	private void registerLobTypes(long maximum) {

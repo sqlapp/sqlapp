@@ -35,6 +35,7 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.db.dialect.DefaultCase;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.duckdb.metadata.DuckDbCatalogReader;
 import dev.sqlapp.data.db.dialect.duckdb.sql.DuckDbSqlFactoryRegistry;
@@ -484,52 +485,54 @@ public class DuckDb extends Dialect {
 		return true;
 	}
 
-	@Override
-	public String getSqlValueDefinition(final Column column, final Object value) {
-		if (value != null && (column.getDataType() == DataType.DATE || column.getDataType() == DataType.TIME
-				|| column.getDataType() == DataType.TIME_WITH_TIMEZONE)) {
-			try {
-				final String text;
-				final String type;
-				if (column.getDataType() == DataType.DATE) {
-					text = DuckDbJdbcTypeHandlers.DateHandler.format(value);
-					type = "DATE";
-				} else if (column.getDataType() == DataType.TIME) {
-					text = DuckDbJdbcTypeHandlers.TimeHandler.format(value);
-					type = "TIME";
-				} else {
-					text = DuckDbJdbcTypeHandlers.TimeWithTimeZoneHandler.format(value);
-					type = "TIMETZ";
-				}
-				return createSqlBuilder().sqlChar(text)._add("::")._add(type).toString();
-			} catch (SQLException e) {
-				throw new IllegalArgumentException("Invalid DuckDB temporal value for " + column.getName(), e);
-			}
-		}
-		if (column.getDataType() == DataType.INTERVAL)
-			return value == null ? "NULL" : new DuckDbIntervalJdbcTypeHandler().literal(value, column);
-		if (column.getDataType() == DataType.OTHER) {
-			if (value == null) {
-				return "NULL";
-			}
-			if (!(value instanceof CharSequence) || column.getDataTypeName() == null) {
-				throw new IllegalArgumentException(
-						"DuckDB native values require a type expression and canonical text: " + column.getName());
-			}
-			final String literal = createSqlBuilder().sqlChar(value.toString()).toString();
-			final String expression = dev.sqlapp.data.db.dialect.duckdb.util.DuckDbNativeCodec.writeExpression(literal,
-					column);
-			return expression.equals(literal) ? literal + "::" + column.getDataTypeName() : expression;
-		}
-		return super.getSqlValueDefinition(column, value);
-	}
-
 	/**
-	 * DuckDBは文字列リテラル内のバックスラッシュを特別扱いしないため、標準SQLの文字列リテラルとして出力します。
+	 * Standard string literals; temporal, interval and native values are typed
+	 * casts.
 	 */
 	@Override
-	public String toStringLiteral(final String value) {
-		return toStandardStringLiteral(value);
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this, LiteralSyntax.Backslash.ORDINARY) {
+			@Override
+			public String getSqlValueDefinition(final Column column, final Object value) {
+				if (value != null && (column.getDataType() == DataType.DATE || column.getDataType() == DataType.TIME
+						|| column.getDataType() == DataType.TIME_WITH_TIMEZONE)) {
+					try {
+						final String text;
+						final String type;
+						if (column.getDataType() == DataType.DATE) {
+							text = DuckDbJdbcTypeHandlers.DateHandler.format(value);
+							type = "DATE";
+						} else if (column.getDataType() == DataType.TIME) {
+							text = DuckDbJdbcTypeHandlers.TimeHandler.format(value);
+							type = "TIME";
+						} else {
+							text = DuckDbJdbcTypeHandlers.TimeWithTimeZoneHandler.format(value);
+							type = "TIMETZ";
+						}
+						return createSqlBuilder().sqlChar(text)._add("::")._add(type).toString();
+					} catch (SQLException e) {
+						throw new IllegalArgumentException("Invalid DuckDB temporal value for " + column.getName(), e);
+					}
+				}
+				if (column.getDataType() == DataType.INTERVAL)
+					return value == null ? "NULL" : new DuckDbIntervalJdbcTypeHandler().literal(value, column);
+				if (column.getDataType() == DataType.OTHER) {
+					if (value == null) {
+						return "NULL";
+					}
+					if (!(value instanceof CharSequence) || column.getDataTypeName() == null) {
+						throw new IllegalArgumentException(
+								"DuckDB native values require a type expression and canonical text: "
+										+ column.getName());
+					}
+					final String literal = createSqlBuilder().sqlChar(value.toString()).toString();
+					final String expression = dev.sqlapp.data.db.dialect.duckdb.util.DuckDbNativeCodec
+							.writeExpression(literal, column);
+					return expression.equals(literal) ? literal + "::" + column.getDataTypeName() : expression;
+				}
+				return super.getSqlValueDefinition(column, value);
+			}
+		};
 	}
 
 	/**

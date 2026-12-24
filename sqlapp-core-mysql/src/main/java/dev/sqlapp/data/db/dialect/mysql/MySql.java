@@ -38,6 +38,7 @@ import dev.sqlapp.data.db.dialect.mysql.util.MySqlSpatialReference;
 import dev.sqlapp.data.db.dialect.DefaultCase;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.mysql.db.datatype.util.MysqlNumberColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.mysql.db.datatype.util.MysqlUnsignedNumberColumnTypeMatcher;
@@ -515,17 +516,20 @@ public class MySql extends Dialect {
 	}
 
 	/**
-	 * MySQLでは既定でバックスラッシュがエスケープ文字になるため、{@code \} を {@code \\} に、{@code '} を
-	 * {@code ''} にエスケープします。{@code NO_BACKSLASH_ESCAPES} が有効な接続でも安全ですが、その場合は
-	 * バックスラッシュが2つのまま格納されます。
+	 * A backslash in a string literal is an escape character, so it is doubled.
 	 */
 	@Override
-	public String toStringLiteral(final String value) {
-		if (value == null) {
-			return null;
-		}
-		checkStringLiteral(value);
-		return "'" + value.replace("\\", "\\\\").replace("'", "''") + "'";
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this) {
+			@Override
+			public String toStringLiteral(final String value) {
+				if (value == null) {
+					return null;
+				}
+				checkStringLiteral(value);
+				return "'" + value.replace("\\", "\\\\").replace("'", "''") + "'";
+			}
+		};
 	}
 
 	@Override

@@ -26,6 +26,7 @@ import java.util.function.Supplier;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.hsql.metadata.HsqlCatalogReader;
 import dev.sqlapp.data.db.dialect.hsql.sql.HsqlSqlFactoryRegistry;
@@ -329,11 +330,11 @@ public class Hsql extends Dialect {
 	}
 
 	/**
-	 * HSQLDBは文字列リテラル内のバックスラッシュを特別扱いしないため、標準SQLの文字列リテラルとして出力します。
+	 * HSQLDB treats a backslash in a string literal as an ordinary character.
 	 */
 	@Override
-	public String toStringLiteral(final String value) {
-		return toStandardStringLiteral(value);
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this, LiteralSyntax.Backslash.ORDINARY);
 	}
 
 	/**

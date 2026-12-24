@@ -350,6 +350,19 @@ Vertica、PostgreSQL、CockroachDBではカタログの`CACHE 1`がキャッシ�
 
 生成されるSQL、引用、スクリプトのテキストは変わりません。
 
+### Dialectのリテラルの規則 {#dialect-literal-rules}
+
+SQLのリテラルを`Dialect`から`LiteralSyntax`へ移しました。`Dialect.getLiteralSyntax()`で取得し、
+`protected LiteralSyntax createLiteralSyntax()`で作ります。文字列リテラルのバックスラッシュを通常の文字として
+扱うDialectは`new LiteralSyntax(this, LiteralSyntax.Backslash.ORDINARY)`を渡します。既定の
+`LiteralSyntax.Backslash.REJECTED`は、これまでどおりそのような値を拒否します。エスケープが異なるDialectや、
+型ごとに列の値の出力が異なるDialectは`LiteralSyntax`のサブクラスを作ります。後のバージョンは、
+`Postgres190`が`PostgresLiteralSyntax`を継承するように、前のバージョンのクラスを継承します。
+
+`Dialect.toStringLiteral`と`getSqlValueDefinition`は残り、`final`になりました。これらのオーバーライドは
+`createLiteralSyntax()`へ移してください。`toStandardStringLiteral`と`checkStringLiteral`は
+`LiteralSyntax`のprotected staticメソッドになりました。生成されるリテラルは変わりません。
+
 ## sqlapp-coreのテキストファイル、ログ、デスクトップAPI {#text-files-logging-and-desktop-apis-in-sqlapp-core}
 
 - univocity-parsersはsqlapp-coreのAPIではなくなり、依存するプロジェクトのコンパイルクラスパスにも入りません。

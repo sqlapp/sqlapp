@@ -39,6 +39,7 @@ import dev.sqlapp.data.db.dialect.DefaultCase;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.ColumnMigration;
 import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.postgres.converter.FromPGBoxConverter;
 import dev.sqlapp.data.db.dialect.postgres.converter.FromPGCircleConverter;
@@ -528,33 +529,8 @@ public class Postgres extends Dialect {
 	}
 
 	@Override
-	public String getSqlValueDefinition(final Column column, final Object value) {
-		if (column.getDataType() != null && column.getArrayDimension() > 0
-				&& column.getDataType().getMetaTtype() == dev.sqlapp.data.db.datatype.MetaType.INTERVAL) {
-			var scalar = column.clone().setArrayDimension(0);
-			return value == null ? "NULL"
-					: dev.sqlapp.data.db.datatype.IntervalArrays.literal(value,
-							dev.sqlapp.data.db.datatype.IntervalArrays.dimensions(value),
-							leaf -> getSqlValueDefinition(scalar, leaf)) + "::interval"
-							+ "[]".repeat(column.getArrayDimension());
-		}
-		if (value != null && column.getDataType() != null && column.getArrayDimension() == 0
-				&& column.getDataType().getMetaTtype() == dev.sqlapp.data.db.datatype.MetaType.INTERVAL) {
-			final var interval = PostgresIntervalCodec.decode(value);
-			if (interval != null)
-				PostgresIntervalCodec.encode(interval, column);
-			if (interval != null && PostgresIntervalBinary.required(interval)) {
-				var chunk = java.time.Duration.ofHours(Integer.MAX_VALUE);
-				if (interval.timePart().isNegative())
-					chunk = chunk.negated();
-				var first = new dev.sqlapp.data.interval.IntervalValue(interval.months(), interval.days(), chunk);
-				var second = new dev.sqlapp.data.interval.IntervalValue(0, 0, interval.timePart().minus(chunk));
-				return "(" + super.getSqlValueDefinition(column, first) + " + "
-						+ super.getSqlValueDefinition(column, second) + ")";
-			}
-			return super.getSqlValueDefinition(column, interval);
-		}
-		return super.getSqlValueDefinition(column, value);
+	protected LiteralSyntax createLiteralSyntax() {
+		return new PostgresLiteralSyntax(this);
 	}
 
 	/**
@@ -827,22 +803,6 @@ public class Postgres extends Dialect {
 			"outer", "overlaps", "placing", "primary", "references", "returning", "right", "select", "session_user",
 			"similar", "some", "symmetric", "system_user", "table", "tablesample", "then", "to", "trailing", "true",
 			"union", "unique", "user", "using", "variadic", "verbose", "when", "where", "window", "with");
-
-	/**
-	 * バックスラッシュを含む値は、{@code standard_conforming_strings} の設定に依存しないエスケープ文字列
-	 * {@code E'...'} として出力します。
-	 */
-	@Override
-	public String toStringLiteral(final String value) {
-		if (value == null) {
-			return null;
-		}
-		checkStringLiteral(value);
-		if (value.indexOf('\\') >= 0) {
-			return "E'" + value.replace("\\", "\\\\").replace("'", "''") + "'";
-		}
-		return "'" + value.replace("'", "''") + "'";
-	}
 
 	@Override
 	public PostgresJdbcHandler createJdbcHandler(final SqlNode sqlNode) {

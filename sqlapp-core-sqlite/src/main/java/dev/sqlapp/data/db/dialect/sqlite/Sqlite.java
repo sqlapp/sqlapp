@@ -26,6 +26,7 @@ import java.util.function.Supplier;
 import dev.sqlapp.data.db.dialect.DefaultCase;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.sqlite.metadata.SqliteCatalogReader;
 import dev.sqlapp.data.db.metadata.CatalogReader;
@@ -506,12 +507,9 @@ public class Sqlite extends Dialect {
 		return false;
 	}
 
-	/**
-	 * SQLiteは文字列リテラル内のバックスラッシュを特別扱いしないため、標準SQLの文字列リテラルとして出力します。
-	 */
 	@Override
-	public String toStringLiteral(final String value) {
-		return toStandardStringLiteral(value);
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this, LiteralSyntax.Backslash.ORDINARY);
 	}
 
 	/**

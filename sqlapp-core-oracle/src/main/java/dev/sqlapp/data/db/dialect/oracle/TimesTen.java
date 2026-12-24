@@ -23,6 +23,7 @@ import java.util.function.Supplier;
 
 import dev.sqlapp.data.db.datatype.util.LengthColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.db.dialect.oracle.metadata.OracleCatalogReader;
 import dev.sqlapp.data.db.metadata.CatalogReader;
 import dev.sqlapp.data.schemas.CascadeRule;
@@ -269,24 +270,26 @@ public class TimesTen extends Dialect {
 		type.setConverter(converter).setFormatter(converter).setLiteral("INTERVAL '", "' " + qualifier);
 	}
 
-	@Override
-	public String getSqlValueDefinition(dev.sqlapp.data.schemas.Column column, Object value) {
-		if (column.getDataType() != null
-				&& column.getDataType().getMetaTtype() == dev.sqlapp.data.db.datatype.MetaType.INTERVAL) {
-			var type = getDbDataTypes().getDbTypeStrict(column.getDataType());
-			if (type == null)
-				throw new IllegalArgumentException("Unsupported TimesTen interval qualifier");
-			return ((dev.sqlapp.data.db.datatype.StandardIntervalJdbcTypeHandler) type.getJdbcTypeHandler())
-					.literal(value, column);
-		}
-		return super.getSqlValueDefinition(column, value);
-	}
-
 	/**
-	 * TimesTenは文字列リテラル内のバックスラッシュを特別扱いしないため、標準SQLの文字列リテラルとして出力します。
+	 * Standard string literals; interval values use the interval handler's
+	 * literal.
 	 */
 	@Override
-	public String toStringLiteral(final String value) {
-		return toStandardStringLiteral(value);
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this, LiteralSyntax.Backslash.ORDINARY) {
+			@Override
+			public String getSqlValueDefinition(final dev.sqlapp.data.schemas.Column column, final Object value) {
+				if (column.getDataType() != null
+						&& column.getDataType().getMetaTtype() == dev.sqlapp.data.db.datatype.MetaType.INTERVAL) {
+					var type = getDbDataTypes().getDbTypeStrict(column.getDataType());
+					if (type == null)
+						throw new IllegalArgumentException("Unsupported TimesTen interval qualifier");
+					return ((dev.sqlapp.data.db.datatype.StandardIntervalJdbcTypeHandler) type.getJdbcTypeHandler())
+							.literal(value, column);
+				}
+				return super.getSqlValueDefinition(column, value);
+			}
+		};
 	}
+
 }

@@ -15,6 +15,7 @@ import dev.sqlapp.data.db.datatype.DbDataType;
 import dev.sqlapp.data.db.datatype.StandardIntervalCodec;
 import dev.sqlapp.data.db.datatype.StandardIntervalJdbcTypeHandler;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.schemas.Column;
 
 /**
@@ -58,14 +59,23 @@ public class H2_200 extends H2 {
 		return "SELECT NEXT VALUE FOR " + sequenceName;
 	}
 
+	/**
+	 * Interval values use the interval handler's literal.
+	 */
 	@Override
-	public String getSqlValueDefinition(Column column, Object value) {
-		var type = column.getDataType();
-		if (type != null && type.getMetaTtype() == dev.sqlapp.data.db.datatype.MetaType.INTERVAL) {
-			var handler = (StandardIntervalJdbcTypeHandler) getDbDataTypes().getDbTypeStrict(type).getJdbcTypeHandler();
-			return handler.literal(value, column);
-		}
-		return super.getSqlValueDefinition(column, value);
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this, LiteralSyntax.Backslash.ORDINARY) {
+			@Override
+			public String getSqlValueDefinition(final Column column, final Object value) {
+				var type = column.getDataType();
+				if (type != null && type.getMetaTtype() == dev.sqlapp.data.db.datatype.MetaType.INTERVAL) {
+					var handler = (StandardIntervalJdbcTypeHandler) getDbDataTypes().getDbTypeStrict(type)
+							.getJdbcTypeHandler();
+					return handler.literal(value, column);
+				}
+				return super.getSqlValueDefinition(column, value);
+			}
+		};
 	}
 
 	@Override

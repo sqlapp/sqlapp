@@ -40,6 +40,7 @@ import dev.sqlapp.data.db.datatype.util.ColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.DefaultCase;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.sqlserver.db.datatype.util.SqlServerNumberColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.sqlserver.metadata.SqlServer2000CatalogReader;
@@ -481,13 +482,9 @@ public class SqlServer2000 extends Dialect {
 		return true;
 	}
 
-	/**
-	 * SQL Serverは文字列リテラル内のバックスラッシュを特別扱いしないため、標準SQLの文字列リテラルとして出力します。
-	 * ただし行末のバックスラッシュは行の継続として扱われるため、バックスラッシュの直後に改行がある値は 改行が取り除かれます（リテラルの外には出ません）。
-	 */
 	@Override
-	public String toStringLiteral(final String value) {
-		return toStandardStringLiteral(value);
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this, LiteralSyntax.Backslash.ORDINARY);
 	}
 
 	/**

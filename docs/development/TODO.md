@@ -114,11 +114,16 @@ Cleanup and investigation:
   dropped from 2,017 to 1,798 lines. Eleven `doQuote` overrides that
   repeated the default were removed. See
   [upgrading](../upgrading.md#dialect-identifier-and-script-rules).
-- [ ] Splitting `Dialect`, next steps: move literals (`toStringLiteral`,
-  `toStandardStringLiteral`, `getSqlValueDefinition`, 31 overrides) the same
-  way, then decide whether the about 450 `supports*` or `requires*` capability
-  flags should move, now that the identifier and script moves have shown the
-  pattern.
+- [x] Splitting `Dialect`, literals (2026-12-24): `toStringLiteral`,
+  `toStandardStringLiteral`, `checkStringLiteral` and `getSqlValueDefinition`
+  moved to `LiteralSyntax`, created in `createLiteralSyntax()`. Seven dialects
+  only pass `LiteralSyntax.Backslash.ORDINARY`; PostgreSQL has a named
+  `PostgresLiteralSyntax` that `Postgres190` extends. `Dialect` keeps `final`
+  `toStringLiteral` and `getSqlValueDefinition` delegates and is 1,734 lines.
+  See [upgrading](../upgrading.md#dialect-literal-rules).
+- [ ] Splitting `Dialect`, next step: decide whether the about 450 `supports*`
+  or `requires*` capability flags should move, now that the identifier, script
+  and literal moves have shown the pattern.
 - [x] `SequenceProperty.setSequenceName` renamed a `Sequence` shared with the
   Schema in place (reproduced in `ColumnTest`). It now refers to the other
   sequence and renames only a sequence that the object owns.
