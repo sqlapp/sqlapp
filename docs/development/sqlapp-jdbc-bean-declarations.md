@@ -528,8 +528,11 @@ report. The report must be a `sqlapp.java-schema-report` of format version 1
 whose recorded `candidate-schema.xml` SHA-256 equals the baseline with LF line
 ends. An intended change applies only to an expression in the previous managed
 scope; an unmanaged expression of a candidate baseline is treated as exported.
-On failure nothing is written yet: the partial candidate and diagnostic report
-on failure remain to be implemented.
+On a compile or SQL failure the command writes only a `FAILED` report with
+`executablePlan: false`, the stage, errors and the notes found so far, plus
+`partial-candidate-schema.xml` when there is a candidate; it removes the earlier
+candidate, scope and SQL, and a `FAILED` report is not accepted as
+`baselineReportFile`. Configuration errors still write nothing.
 
 Using the shared classifier for general `diffSchemaXml` SQL and in `DdlRiskAnalyzer`
 is a separate follow-up decision. It changes existing diff and risk outcomes
@@ -587,6 +590,19 @@ algorithm in reports and document the one-time identity change on adoption.
 Do not serialize actor values or provider secrets.
 Equivalent inputs produce deterministic artifacts; no timestamps or personal paths
 are added to generated configuration fingerprints.
+
+Implemented (2026-12-24) for the structural part: `structuralFingerprint()` with
+`FINGERPRINT_VERSION` 2 replaces `fingerprint()`. Per mapping it hashes the type
+name, table, schema and catalog; the type's `DbTable`, `DbUnique`, `DbIndex`,
+`DbForeignKey`, `DbCheck` and `DbSequence`; and for each property that becomes a
+column, its name, Java type, mapped column name, id position, generated flag and
+its `DbColumn`, `DbId` and `DbGenerated`. Annotation values are hashed element by
+element, not by `toString()`. `DbVersion`, `DbChildren`, excluded properties'
+annotations and `describe()` are not hashed; excluding a property is hashed by
+leaving it out. Report format version 2 records `structuralFingerprint`,
+`fingerprintVersion` and `status`; version 1 reports are still accepted as
+`baselineReportFile`. The runtime-policy fingerprint arrives with the audit
+annotations of stage 2, which are its only input.
 
 ## Example
 

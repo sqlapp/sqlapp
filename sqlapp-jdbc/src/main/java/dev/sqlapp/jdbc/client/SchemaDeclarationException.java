@@ -21,6 +21,9 @@ package dev.sqlapp.jdbc.client;
 
 import java.util.List;
 
+import dev.sqlapp.data.schemas.DbCommonObject;
+import dev.sqlapp.jdbc.client.SchemaDeclarationResult.Note;
+
 /**
  * A Java schema declaration that cannot be compiled. Every problem that was
  * found is listed, not only the first one.
@@ -31,13 +34,43 @@ public class SchemaDeclarationException extends SqlappJdbcException {
 
 	private final List<String> errors;
 
+	private final transient DbCommonObject<?> partialCandidate;
+
+	private final transient List<Note> notes;
+
 	public SchemaDeclarationException(final List<String> errors) {
+		this(errors, null, List.of());
+	}
+
+	/**
+	 * @param partialCandidate the candidate as far as the compiler got, or
+	 *                         {@code null}
+	 * @param notes            the notes collected until then
+	 */
+	public SchemaDeclarationException(final List<String> errors, final DbCommonObject<?> partialCandidate,
+			final List<Note> notes) {
 		super("Invalid Java schema declaration:" + System.lineSeparator() + "  "
 				+ String.join(System.lineSeparator() + "  ", errors), (Throwable) null);
 		this.errors = List.copyOf(errors);
+		this.partialCandidate = partialCandidate;
+		this.notes = List.copyOf(notes);
 	}
 
 	public List<String> getErrors() {
 		return errors;
+	}
+
+	/**
+	 * The candidate as far as the compiler got, for diagnosis only: it is
+	 * incomplete and must not be used as a baseline. {@code null} when there is
+	 * none or the exception was deserialized.
+	 */
+	public DbCommonObject<?> getPartialCandidate() {
+		return partialCandidate;
+	}
+
+	/** The notes collected before the failure; empty after deserialization. */
+	public List<Note> getNotes() {
+		return notes == null ? List.of() : notes;
 	}
 }

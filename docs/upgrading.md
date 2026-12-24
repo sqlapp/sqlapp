@@ -47,6 +47,19 @@ one-argument constructor remains for tables only. `SchemaDrop.table()` is null
 for the new `Kind.SEQUENCE`, and a switch over `SchemaDrop.Kind` needs the new
 constant.
 
+`java-schema-report.json` moves to format version 2. It adds `status`, and
+`inputs.declarationFingerprint` is replaced by `structuralFingerprint` with
+`fingerprintVersion`. The new value differs from the old one for the same
+declarations, once: it no longer includes `@DbVersion`, `@DbChildren` or the
+annotations of excluded properties. Replace any recorded or approved value.
+`SchemaDeclaration.fingerprint()` is renamed to `structuralFingerprint()`.
+Version 1 reports are still accepted as `baselineReportFile`.
+
+A failed `generateJavaSchema` run now replaces the earlier outputs of its
+directory with a `FAILED` report and, when available,
+`partial-candidate-schema.xml`, instead of leaving them in place. Copy reviewed
+outputs out of the directory before rerunning, as before.
+
 ## sqlapp-jdbc additive schema changes and timeouts
 
 Entity update, merge and tree/session writes now operate on mapped columns even

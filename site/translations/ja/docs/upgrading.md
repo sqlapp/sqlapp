@@ -42,6 +42,17 @@ Java APIでは、`ManagedScope` に2つ目のコンポーネント `sequences` �
 コンストラクターは、テーブルだけのスコープ用に残しています。新しい `Kind.SEQUENCE` では
 `SchemaDrop.table()` はnullです。`SchemaDrop.Kind` に対するswitchには新しい定数が必要です。
 
+`java-schema-report.json` は形式バージョン2になります。`status` が加わり、`inputs.declarationFingerprint` は
+`structuralFingerprint` と `fingerprintVersion` に置き換わります。同じ宣言でも新しい値は古い値と異なりますが、
+変わるのは1回だけです。`@DbVersion`、`@DbChildren`、除外したプロパティのアノテーションを含まなくなったためです。
+記録した値や承認済みの値は置き換えてください。`SchemaDeclaration.fingerprint()` は
+`structuralFingerprint()` に名前が変わりました。バージョン1のレポートも `baselineReportFile` として
+引き続き受け付けます。
+
+`generateJavaSchema` の実行が失敗すると、出力ディレクトリにある前回の出力をそのまま残さず、
+`FAILED` のレポートと、作れる場合は `partial-candidate-schema.xml` に置き換えるようになりました。
+これまでどおり、レビューした出力は再実行の前にディレクトリの外へコピーしてください。
+
 ## sqlapp-jdbcの列追加とタイムアウト {#sqlapp-jdbc-additive-schema-changes-and-timeouts}
 
 Entityのupdate、merge、ツリー・セッション書き込みは、テーブルにほかの書き込み可能列があっても、

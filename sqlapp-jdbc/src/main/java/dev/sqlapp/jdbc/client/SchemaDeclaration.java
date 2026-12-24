@@ -20,7 +20,10 @@
 package dev.sqlapp.jdbc.client;
 
 import java.io.StringWriter;
+import java.lang.annotation.Annotation;
 import java.lang.reflect.AnnotatedElement;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -100,21 +103,43 @@ public final class SchemaDeclaration {
 	}
 
 	/**
-	 * A digest of everything that this declaration states: types, annotations,
-	 * supplements, drops, renames and settings. It does not cover the baseline and
-	 * the previous scope. Equal inputs give the same value in every run.
+	 * The version of the {@link #structuralFingerprint()} algorithm. Version 1
+	 * hashed every annotation of this package as text; version 2 hashes only what
+	 * shapes the Schema.
 	 */
-	public String fingerprint() {
-		final FingerprintBuilder builder = new FingerprintBuilder();
+	public static final int FINGERPRINT_VERSION = 2;
+
+	/** Type annotations that shape the Schema, in this order. */
+	private static final List<Class<? extends Annotation>> TYPE_ANNOTATIONS = List.of(DbTable.class, DbUnique.class,
+			DbIndex.class, DbForeignKey.class, DbCheck.class, DbSequence.class);
+
+	/** Property annotations that shape the Schema, in this order. */
+	private static final List<Class<? extends Annotation>> PROPERTY_ANNOTATIONS = List.of(DbColumn.class,
+			DbId.class, DbGenerated.class);
+
+	/**
+	 * A digest of what this declaration states about the Schema: the tables and
+	 * the columns of the declared types with their structural annotations and
+	 * mapping settings, supplements, drops, renames and settings. Runtime-only
+	 * metadata, such as {@link DbVersion}, {@link DbChildren} and excluded
+	 * properties, is left out, so changing it changes neither this value nor the
+	 * SQL. It does not cover the baseline and the previous scope. Equal inputs give
+	 * the same value in every run and on every JDK.
+	 */
+	public String structuralFingerprint() {
+		final FingerprintBuilder builder = new FingerprintBuilder().add((long) FINGERPRINT_VERSION);
 		builder.startList(mappings.size());
 		for (final EntityMapping<?> mapping : mappings) {
-			builder.add(mapping.describe());
-			addAnnotations(builder, mapping.type());
-			final List<EntityBinding.Candidate> properties = EntityBinding.candidates(mapping.type());
+			builder.add(mapping.type().getName()).add(mapping.table()).add(mapping.schema()).add(mapping.catalog());
+			addAnnotations(builder, mapping.type(), TYPE_ANNOTATIONS);
+			final List<EntityBinding.Candidate> properties = EntityBinding.candidates(mapping.type()).stream()
+					.filter(p -> !p.isExcluded(mapping) && !p.isChildren(mapping)).toList();
 			builder.startList(properties.size());
 			for (final EntityBinding.Candidate property : properties) {
-				builder.add(property.name()).add(property.type().getName());
-				addAnnotations(builder, property.element());
+				builder.add(property.name()).add(property.type().getName()).add(mapping.columns().get(property.name()))
+						.add((long) List.copyOf(mapping.ids()).indexOf(property.name()))
+						.add(mapping.generated().contains(property.name()));
+				addAnnotations(builder, property.element(), PROPERTY_ANNOTATIONS);
 			}
 		}
 		builder.startList(supplements.size());
@@ -135,12 +160,59 @@ public final class SchemaDeclaration {
 				.add((long) productMajorVersion).add((long) productMinorVersion).sha256();
 	}
 
-	private static void addAnnotations(final FingerprintBuilder builder, final AnnotatedElement element) {
-		final List<String> annotations = Arrays.stream(element.getAnnotations())
-				.filter(a -> a.annotationType().getPackage() == DbTable.class.getPackage()).map(Object::toString)
-				.sorted().toList();
-		builder.startList(annotations.size());
-		annotations.forEach(builder::add);
+	private static void addAnnotations(final FingerprintBuilder builder, final AnnotatedElement element,
+			final List<Class<? extends Annotation>> types) {
+		builder.startList(types.size());
+		for (final Class<? extends Annotation> type : types) {
+			// Declaration order: indexes and constraints are created in that order.
+			final Annotation[] annotations = element.getAnnotationsByType(type);
+			builder.startList(annotations.length);
+			for (final Annotation annotation : annotations) {
+				addAnnotation(builder, annotation);
+			}
+		}
+	}
+
+	/** Each element by name, so that the value does not depend on toString(). */
+	private static void addAnnotation(final FingerprintBuilder builder, final Annotation annotation) {
+		final Method[] elements = annotation.annotationType().getDeclaredMethods();
+		Arrays.sort(elements, java.util.Comparator.comparing(Method::getName));
+		builder.add(annotation.annotationType().getName()).startMap(elements.length);
+		for (final Method element : elements) {
+			builder.add(element.getName());
+			try {
+				addValue(builder, element.invoke(annotation));
+			} catch (final IllegalAccessException | InvocationTargetException e) {
+				throw new SqlappJdbcException("Cannot read " + annotation.annotationType().getSimpleName() + "."
+						+ element.getName() + ": " + e.getMessage(), e);
+			}
+		}
+	}
+
+	private static void addValue(final FingerprintBuilder builder, final Object value) {
+		switch (value) {
+		case null -> builder.addNull();
+		case final String text -> builder.add(text);
+		case final Boolean bool -> builder.add(bool);
+		case final Long number -> builder.add(number);
+		case final Integer number -> builder.add(number.longValue());
+		case final Short number -> builder.add(number.longValue());
+		case final Byte number -> builder.add(number.longValue());
+		case final Character character -> builder.add(String.valueOf(character));
+		case final Enum<?> constant -> builder.add(constant.getDeclaringClass().getName() + "." + constant.name());
+		case final Class<?> type -> builder.add(type.getName());
+		case final Annotation nested -> addAnnotation(builder, nested);
+		default -> {
+			if (!value.getClass().isArray()) {
+				throw new SqlappJdbcException("Unsupported annotation value " + value.getClass().getName());
+			}
+			final int length = java.lang.reflect.Array.getLength(value);
+			builder.startList(length);
+			for (int i = 0; i < length; i++) {
+				addValue(builder, java.lang.reflect.Array.get(value, i));
+			}
+		}
+		}
 	}
 
 	/** Compiles the declarations alone, for a new database. */

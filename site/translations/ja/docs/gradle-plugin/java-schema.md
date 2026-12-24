@@ -140,9 +140,21 @@ generateJavaSchema {
 | `candidate-schema.xml` | 目標のスキーマ。`generateHtmlDocs`、`diagnoseDdlRisk` など、Schema XMLを使うタスクにそのまま渡せます |
 | `schema-changes.sql` | ベースラインから目標へのSQL。差分がなければ空です |
 | `managed-scope.yaml` | Javaが管理するオブジェクト。確認後にコミットし、次回の実行に渡します |
-| `java-schema-report.json` | フィンガープリント、解決したテーブル名と列名、注意事項 |
+| `java-schema-report.json` | `status`、フィンガープリント、解決したテーブル名と列名、注意事項 |
 
 同じ入力からは、バイト単位で同じ出力ができます。入力ファイルを上書きすることはありません。
+
+宣言をコンパイルできない場合や、そのSQLを生成できない場合は、タスクは失敗します。ディレクトリには
+`java-schema-report.json` だけが残ります。このレポートには `"status": "FAILED"`、`"executablePlan": false`、
+失敗した `stage` とすべてのエラーが入ります。コンパイラーが途中まで進んでいれば、診断用に
+`partial-candidate-schema.xml` も出力します。前回の実行の候補、SQL、スコープは削除するため、古い
+`schema-changes.sql` を今回の出力と取り違えることはありません。部分的な候補は不完全なので、ベースラインには
+使わないでください。失敗したレポートは `baselineReportFile` としても拒否します。データベースが不明な場合や
+入力ファイルがない場合のような設定の誤りでは、これまでどおりディレクトリを変更しません。
+
+`inputs` の `structuralFingerprint` は、Schemaを形作るものだけを対象にします。テーブル、列とその
+アノテーション、マッピングの設定、補足ファイル、削除、名前の変更、各種の設定です。`@DbVersion`、
+`@DbChildren` などの実行時だけのメタデータでは変わりません。`fingerprintVersion` はその計算方法の版です。
 
 ## 変わるものと変わらないもの {#what-changes-and-what-does-not}
 

@@ -172,6 +172,16 @@ final class SchemaDeclarationCompiler {
 
 	SchemaDeclarationResult compile() {
 		candidate = copy(baseline);
+		try {
+			return compileCandidate();
+		} catch (final MappingException e) {
+			// A step outside collect(): report it with what was found before.
+			errors.add(e.getMessage());
+			throw new SchemaDeclarationException(errors, candidate, notes);
+		}
+	}
+
+	private SchemaDeclarationResult compileCandidate() {
 		schemas().stream().flatMap(s -> s.getSequences().stream()).map(SchemaDeclarationCompiler::baselineKey)
 				.forEach(baselineSequences::add);
 		applyDatabase();
@@ -242,7 +252,7 @@ final class SchemaDeclarationCompiler {
 
 	private void failOnErrors() {
 		if (!errors.isEmpty()) {
-			throw new SchemaDeclarationException(errors);
+			throw new SchemaDeclarationException(errors, candidate, notes);
 		}
 	}
 

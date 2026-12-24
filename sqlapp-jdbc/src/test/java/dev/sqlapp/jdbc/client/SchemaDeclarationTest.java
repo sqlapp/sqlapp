@@ -21,6 +21,7 @@ package dev.sqlapp.jdbc.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -545,11 +546,11 @@ class SchemaDeclarationTest {
 		final String sql = DialectResolver.getInstance().getDialect("PostgreSQL", 17, 0).createSqlFactoryRegistry()
 				.createSql(acct, dev.sqlapp.data.db.sql.SqlType.CREATE).get(0).getSqlText();
 		assertTrue(sql.contains("CONSTRAINT ck_acct_balance CHECK (balance >= 0"), sql);
-		assertTrue(SchemaDeclaration.builder().declare(Account.class).build().fingerprint()
-				.equals(SchemaDeclaration.builder().declare(Account.class).build().fingerprint()));
+		assertTrue(SchemaDeclaration.builder().declare(Account.class).build().structuralFingerprint()
+				.equals(SchemaDeclaration.builder().declare(Account.class).build().structuralFingerprint()));
 		assertFalse(
-				SchemaDeclaration.builder().declare(Account.class).build().fingerprint()
-						.equals(SchemaDeclaration.builder().declare(AccountRenamed.class).build().fingerprint()),
+				SchemaDeclaration.builder().declare(Account.class).build().structuralFingerprint()
+						.equals(SchemaDeclaration.builder().declare(AccountRenamed.class).build().structuralFingerprint()),
 				"CHECK declarations are part of the declaration fingerprint");
 	}
 
@@ -777,8 +778,8 @@ class SchemaDeclarationTest {
 		assertEquals(before, xml(again.candidate()));
 		assertEquals(result.managedScope(), again.managedScope());
 		assertTrue(notes(again, Code.SEQUENCE_START_KEPT).isEmpty(), again.notes().toString());
-		assertFalse(SchemaDeclaration.builder().declare(Order.class).build().fingerprint()
-				.equals(SchemaDeclaration.builder().declare(OrderDefaults.class).build().fingerprint()));
+		assertFalse(SchemaDeclaration.builder().declare(Order.class).build().structuralFingerprint()
+				.equals(SchemaDeclaration.builder().declare(OrderDefaults.class).build().structuralFingerprint()));
 	}
 
 	@Test
@@ -1061,5 +1062,46 @@ class SchemaDeclarationTest {
 		final Table orders = table(SchemaDeclaration.builder().declare(DefaultingOrder.class).build()
 				.compile(baseline, ManagedScope.EMPTY).candidate(), "ORDERS");
 		assertEquals("ORDER_NO_SEQ", orders.getColumns().get("no").getSequenceName());
+	}
+
+	// ---- structural fingerprint
+
+	record Versioned(@DbId int id, @DbColumn(length = 10) String name, Long revision) {
+	}
+
+	private static String structural(final EntityMapping<?> mapping) {
+		return SchemaDeclaration.builder().declare(mapping).build().structuralFingerprint();
+	}
+
+	@Test
+	void runtimeOnlyMetadataDoesNotChangeTheStructuralFingerprint() {
+		final String plain = structural(EntityMapping.of(Versioned.class).table("ver"));
+		assertEquals(plain, structural(EntityMapping.of(Versioned.class).table("ver").version("revision")),
+				"A version property is runtime-only");
+		assertEquals(plain, structural(EntityMapping.of(Versioned.class).table("ver")));
+
+		// Every structural setting does change it.
+		for (final EntityMapping<?> changed : List.of(EntityMapping.of(Versioned.class).table("ver2"),
+				EntityMapping.of(Versioned.class).table("ver").column("name", "full_name"),
+				EntityMapping.of(Versioned.class).table("ver").exclude("revision"),
+				EntityMapping.of(Versioned.class).table("ver").id("id", "name"))) {
+			assertNotEquals(plain, structural(changed), changed::describe);
+		}
+		final SchemaDeclarationResult first = SchemaDeclaration.builder()
+				.declare(EntityMapping.of(Versioned.class).table("ver")).build().compile();
+		final SchemaDeclarationResult versioned = SchemaDeclaration.builder()
+				.declare(EntityMapping.of(Versioned.class).table("ver").version("revision")).build()
+				.compile(first.candidate(), first.managedScope());
+		assertEquals(xml(first.candidate()), xml(versioned.candidate()), "No schema change");
+	}
+
+	@Test
+	void structuralAnnotationValuesChangeTheFingerprint() {
+		final String order = SchemaDeclaration.builder().declare(Order.class).build().structuralFingerprint();
+		assertEquals(order, SchemaDeclaration.builder().declare(Order.class).build().structuralFingerprint());
+		assertNotEquals(order, SchemaDeclaration.builder().declare(Order.class).database("H2", 2, 3).build()
+				.structuralFingerprint());
+		assertTrue(order.startsWith("sha256:"), order);
+		assertEquals(2, SchemaDeclaration.FINGERPRINT_VERSION);
 	}
 }

@@ -152,9 +152,24 @@ generateJavaSchema {
 | `candidate-schema.xml` | The desired schema, usable by `generateHtmlDocs`, `diagnoseDdlRisk` and the other Schema XML tasks |
 | `schema-changes.sql` | SQL from the baseline to the candidate; empty without differences |
 | `managed-scope.yaml` | The objects that Java manages; commit it after the review and pass it to the next run |
-| `java-schema-report.json` | Fingerprints, resolved table and column names, and notes |
+| `java-schema-report.json` | `status`, fingerprints, resolved table and column names, and notes |
 
 Equal inputs produce the same bytes. The task never overwrites its inputs.
+
+When the declarations cannot be compiled or their SQL cannot be generated, the
+task fails and the directory holds only `java-schema-report.json` with
+`"status": "FAILED"`, `"executablePlan": false`, the failing `stage` and all
+errors, and, when the compiler got that far, `partial-candidate-schema.xml` for
+diagnosis. The candidate, SQL and scope of an earlier run are removed, so a
+stale `schema-changes.sql` is never taken for this run's output. The partial
+candidate is incomplete: do not use it as a baseline. A failed report is also
+rejected as `baselineReportFile`. Configuration errors, such as an unknown
+database or a missing input file, still leave the directory unchanged.
+
+`structuralFingerprint` in `inputs` covers only what shapes the Schema: tables,
+columns and their annotations, mapping settings, supplements, drops, renames and
+settings. `@DbVersion`, `@DbChildren` and other runtime-only metadata do not
+change it. `fingerprintVersion` records the algorithm.
 
 ## What changes and what does not
 

@@ -470,7 +470,10 @@ CHECK制約について実装済み（2026-12-24）: `BaselineProvenance`、
 フォーマットバージョン1の`sqlapp.java-schema-report`で、記録された`candidate-schema.xml`の
 SHA-256が改行をLFにしたベースラインと一致する必要があります。意図した変更は前回の管理範囲にある
 式だけに適用し、候補ベースラインでも管理外の式はエクスポートとして扱います。
-失敗時はまだ何も出力しません。失敗時の部分的な候補と診断レポートは今後の実装です。
+コンパイルまたはSQL生成に失敗すると、コマンドは`FAILED`のレポートだけを書きます。レポートには
+`executablePlan: false`、段階、エラー、それまでに見つかった注意事項が入り、候補があれば
+`partial-candidate-schema.xml`も書きます。前回の候補、スコープ、SQLは削除し、`FAILED`のレポートは
+`baselineReportFile`として受け付けません。設定の誤りでは、これまでどおり何も書きません。
 
 共有の分類部品を一般の`diffSchemaXml`のSQLや`DdlRiskAnalyzer`でも使うかは、別の後続判断とします。
 Bean宣言以外の既存の差分・リスク判定の結果を変えるため、独自の互換性の説明が必要です。
@@ -515,6 +518,16 @@ DROPしません。削除には既存の明示宣言、または前回の所有�
 導入時に1回発生する識別変更を文書化します。
 実行者の値やプロバイダの秘密情報をシリアライズしません。同等入力から決定的な成果物を生成し、
 設定フィンガープリントに時刻や個人のパスを追加しません。
+
+構造の部分は実装済みです（2026-12-24）。`FINGERPRINT_VERSION` 2の`structuralFingerprint()`が
+`fingerprint()`に代わります。マッピングごとに、型名、テーブル、スキーマ、カタログ、型の`DbTable`、
+`DbUnique`、`DbIndex`、`DbForeignKey`、`DbCheck`、`DbSequence`を対象にします。列になるプロパティごとに、
+名前、Javaの型、対応する列名、IDの位置、生成列かどうか、`DbColumn`、`DbId`、`DbGenerated`を対象にします。
+アノテーションの値は`toString()`ではなく要素ごとにハッシュします。`DbVersion`、`DbChildren`、除外した
+プロパティのアノテーション、`describe()`はハッシュしません。プロパティの除外は、そのプロパティが
+含まれないことで反映されます。レポート形式のバージョン2は`structuralFingerprint`、`fingerprintVersion`、
+`status`を記録します。バージョン1のレポートも`baselineReportFile`として引き続き受け付けます。
+実行時方針のフィンガープリントは、その唯一の入力である段階2の監査アノテーションと合わせて実装します。
 
 ## 例 {#example}
 

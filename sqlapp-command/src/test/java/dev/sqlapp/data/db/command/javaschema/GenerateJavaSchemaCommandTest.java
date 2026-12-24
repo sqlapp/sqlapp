@@ -3,6 +3,7 @@ package dev.sqlapp.data.db.command.javaschema;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -202,7 +203,8 @@ class GenerateJavaSchemaCommandTest {
 		final String report = Files.readString(directory.resolve("v2/java-schema-report.json"));
 		assertTrue(report.contains("\"class\" : \"" + Employee2.class.getName() + "\""), report);
 		assertTrue(report.contains("\"fullName\" : \"FULL_NAME\""), report);
-		assertTrue(report.contains("\"declarationFingerprint\" : \"sha256:"), report);
+		assertTrue(report.contains("\"structuralFingerprint\" : \"sha256:"), report);
+		assertTrue(report.contains("\"fingerprintVersion\" : 2"), report);
 		// The reviewed state compiles to no change.
 		final GenerateJavaSchemaCommand again = command("v3", Department.class, Employee2.class);
 		again.setBaselineFile(file("v2/candidate-schema.xml"));
@@ -227,7 +229,7 @@ class GenerateJavaSchemaCommandTest {
 	}
 
 	@Test
-	void invalidInputWritesNothing() throws Exception {
+	void invalidConfigurationWritesNothing() throws Exception {
 		final GenerateJavaSchemaCommand noDatabase = command("x", Department.class);
 		assertTrue(assertThrows(CommandException.class, noDatabase::run).getMessage().contains("databaseProduct"));
 		final GenerateJavaSchemaCommand unknown = first("x");
@@ -236,10 +238,53 @@ class GenerateJavaSchemaCommandTest {
 		final GenerateJavaSchemaCommand missing = first("x");
 		missing.setManagedScopeFile(file("none.yaml"));
 		assertThrows(java.io.UncheckedIOException.class, missing::run);
+		assertFalse(file("x").exists());
+	}
+
+	@Test
+	void failedRunLeavesOnlyAFailureReport() throws Exception {
+		accounts("v1", Account.class, null).run();
+		accounts("v2", CheckedAccount.class, "v1").run();
+		// The CHECK changes against an exported baseline: indeterminate, so the run fails.
+		accounts("out", Account.class, null).run();
+		final Path out = directory.resolve("out");
+		final GenerateJavaSchemaCommand changed = accounts("out", ChangedAccount.class, "v2");
+		final SchemaDeclarationException failure = assertThrows(SchemaDeclarationException.class, changed::run);
+		assertTrue(failure.getErrors().get(0).contains("differs from the baseline"), failure::getMessage);
+		assertNotNull(failure.getPartialCandidate());
+
+		for (final String earlier : List.of(GenerateJavaSchemaCommand.CANDIDATE_FILE,
+				GenerateJavaSchemaCommand.SCOPE_FILE, GenerateJavaSchemaCommand.SQL_FILE)) {
+			assertFalse(Files.exists(out.resolve(earlier)), earlier);
+		}
+		final String report = Files.readString(out.resolve(GenerateJavaSchemaCommand.REPORT_FILE));
+		assertTrue(report.contains("\"status\" : \"FAILED\""), report);
+		assertTrue(report.contains("\"executablePlan\" : false"), report);
+		assertTrue(report.contains("\"stage\" : \"COMPILE\""), report);
+		assertTrue(report.contains("differs from the baseline"), report);
+		assertTrue(report.contains("EXPRESSION_AS_WRITTEN"), "Notes found before the failure: " + report);
+		assertTrue(report.contains("\"product\" : \"HSQL\""), report);
+		final String partial = Files.readString(out.resolve(GenerateJavaSchemaCommand.PARTIAL_CANDIDATE_FILE));
+		assertTrue(partial.contains("ACCT"), partial);
+		assertTrue(report.contains("\"" + GenerateJavaSchemaCommand.PARTIAL_CANDIDATE_FILE + "\" : \"sha256:"), report);
+
+		// A failed report is no provenance, and a later success clears the partial candidate.
+		final GenerateJavaSchemaCommand fromFailure = accounts("y", ChangedAccount.class, "v2");
+		fromFailure.setBaselineReportFile(out.resolve(GenerateJavaSchemaCommand.REPORT_FILE).toFile());
+		assertTrue(assertThrows(CommandException.class, fromFailure::run).getMessage().contains("status FAILED"));
+		accounts("out", CheckedAccount.class, "v1").run();
+		assertFalse(Files.exists(out.resolve(GenerateJavaSchemaCommand.PARTIAL_CANDIDATE_FILE)));
+		assertTrue(Files.readString(out.resolve(GenerateJavaSchemaCommand.REPORT_FILE))
+				.contains("\"status\" : \"SUCCEEDED\""));
+	}
+
+	@Test
+	void unresolvedReferenceWritesAFailureReport() throws Exception {
 		final GenerateJavaSchemaCommand incomplete = first("x");
 		incomplete.setClassNames(List.of(Employee.class.getName()));
 		assertThrows(SchemaDeclarationException.class, incomplete::run);
-		assertFalse(file("x").exists());
+		final String report = Files.readString(directory.resolve("x/" + GenerateJavaSchemaCommand.REPORT_FILE));
+		assertTrue(report.contains("\"status\" : \"FAILED\""), report);
 	}
 
 	@Test
@@ -304,7 +349,7 @@ class GenerateJavaSchemaCommandTest {
 		conflict.setBaselineFile(file("rewritten.xml"));
 		final SchemaDeclarationException e = assertThrows(SchemaDeclarationException.class, conflict::run);
 		assertTrue(e.getMessage().contains("differs from the baseline"), e.getMessage());
-		assertFalse(file("v4").exists());
+		assertFalse(file("v4/" + GenerateJavaSchemaCommand.SQL_FILE).exists(), "No plan is published");
 	}
 
 	@Test
@@ -355,7 +400,7 @@ class GenerateJavaSchemaCommandTest {
 		assertTrue(assertThrows(CommandException.class, wrongType::run).getMessage().contains("is not a"));
 		final GenerateJavaSchemaCommand newer = accounts("x", ChangedAccount.class, "v2");
 		newer.setBaselineReportFile(write("newer.json",
-				"{\"artifactType\": \"" + GenerateJavaSchemaCommand.ARTIFACT_TYPE + "\", \"formatVersion\": 2}")
+				"{\"artifactType\": \"" + GenerateJavaSchemaCommand.ARTIFACT_TYPE + "\", \"formatVersion\": 3}")
 				.toFile());
 		assertTrue(assertThrows(CommandException.class, newer::run).getMessage().contains("formatVersion"));
 		final GenerateJavaSchemaCommand noBaseline = accounts("x", ChangedAccount.class, null);
