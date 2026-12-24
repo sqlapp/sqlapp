@@ -29,13 +29,41 @@ import java.util.Optional;
  * silently lose or drop the objects it declared: pass the scope returned by one
  * {@link SchemaDeclaration#compile} to the next one.
  */
-public record ManagedScope(List<ManagedTable> tables) {
+public record ManagedScope(List<ManagedTable> tables, List<ManagedSequence> sequences) {
 
 	/** No managed objects. */
-	public static final ManagedScope EMPTY = new ManagedScope(List.of());
+	public static final ManagedScope EMPTY = new ManagedScope(List.of(), List.of());
 
 	public ManagedScope {
 		tables = List.copyOf(tables);
+		sequences = List.copyOf(sequences);
+	}
+
+	/** Managed tables and no managed sequences. */
+	public ManagedScope(final List<ManagedTable> tables) {
+		this(tables, List.of());
+	}
+
+	/**
+	 * A managed schema-level sequence, managed because a Bean declares it with
+	 * {@link DbSequence}. A column that only uses a sequence does not make it
+	 * managed.
+	 */
+	public record ManagedSequence(String catalog, String schema, String name) {
+
+		public ManagedSequence {
+			Objects.requireNonNull(name, "name");
+		}
+
+		/** The qualified name, for messages. */
+		public String displayName() {
+			return (catalog == null ? "" : catalog + ".") + (schema == null ? "" : schema + ".") + name;
+		}
+
+		boolean isFor(final dev.sqlapp.data.schemas.Sequence sequence) {
+			return Objects.equals(catalog, sequence.getCatalogName())
+					&& Objects.equals(schema, sequence.getSchemaName()) && name.equals(sequence.getName());
+		}
 	}
 
 	/**
@@ -65,5 +93,9 @@ public record ManagedScope(List<ManagedTable> tables) {
 
 	Optional<ManagedTable> find(final dev.sqlapp.data.schemas.Table table) {
 		return tables.stream().filter(t -> t.isFor(table)).findFirst();
+	}
+
+	boolean manages(final dev.sqlapp.data.schemas.Sequence sequence) {
+		return sequences.stream().anyMatch(s -> s.isFor(sequence));
 	}
 }

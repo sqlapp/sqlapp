@@ -240,6 +240,26 @@ DialectとDEFAULT生成の組み合わせが未対応なら失敗し、IDENTITY�
 行ごとのSELECT生成は行いません。宣言の開始値で稼働中のシーケンスをリセットせず、
 通常のALTER生成で変動する次回値を比較しません。
 
+実装済み（2026-12-24）: `DbSequence`、`ManagedSequence`による`ManagedScope.sequences()`、
+`SchemaDrop.Kind.SEQUENCE`と`SchemaDrop.sequence(...)`、`JavaSchemaFiles`による
+`managed-scope.yaml`と`dropsFile`のバージョン2です。利用者向けの説明は
+[JavaによるSchema宣言](../gradle-plugin/java-schema.md#sequences)にあります。
+宣言は補足の後に適用し、補足が異なる値を指定していればエラーにします。
+ベースラインにあるシーケンスに開始値を指定した場合はベースラインの値を残し、
+`SEQUENCE_START_KEPT`として記録します。新しいシーケンスで指定しなかった値は
+`SEQUENCE_DATABASE_DEFAULTS`として記録します。対応判定には`supportsSequence()`ではなく、
+DialectがCREATE SEQUENCEのSQLを生成できるかを使います。Cockroach、Firebird、HSQLDB、
+Spanner、Verticaはこのフラグをオーバーライドしていないためです。
+既知の使用は、シーケンスを指定した列、名前を含むDEFAULTと計算式、名前を含む他の
+スキーマオブジェクトの文・定義です。これらがあると削除できません。順序は本提案と異なります。
+スキーマ差分の順序はDialectごとに違い、共有の`AbstractAlterSchemaFactory`はシーケンスの変更を
+テーブルより前に出力し、PostgreSQLはすべてのDROPを先頭に移します。そのため、同じ実行で使用を
+やめる場合も削除は失敗し、利用者は次のマイグレーションでシーケンスを削除します。
+CREATEでは変更は不要で、シーケンスはすでにテーブルより前に作成されます。名前のない
+SchemaのCREATE SQL生成で、共有ファクトリが`CREATE SCHEMA`だけの文を出さないようにしました。
+`addCreateSchema`をオーバーライドしているDialectは確認していません。
+`DbGenerated(sequence)`は未実装です。
+
 ## 監査値アノテーション {#audit-value-annotations}
 
 フィールド・recordコンポーネント用の`DbCreatedAt`, `DbUpdatedAt`,

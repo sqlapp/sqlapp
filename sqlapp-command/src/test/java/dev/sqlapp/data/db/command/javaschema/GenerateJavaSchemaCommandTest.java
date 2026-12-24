@@ -364,4 +364,107 @@ class GenerateJavaSchemaCommandTest {
 				assertThrows(CommandException.class, noBaseline::run).getMessage().contains("needs the baselineFile"));
 		assertFalse(file("x").exists());
 	}
+
+	@DbTable("ORDERS")
+	@dev.sqlapp.jdbc.client.DbSequence(name = "ORDER_NO_SEQ", start = 1000, startSpecified = true)
+	public record Order(@DbId int id, @DbColumn(defaultValue = "NEXT VALUE FOR ORDER_NO_SEQ") Long no) {
+	}
+
+	@DbTable("ORDERS")
+	@dev.sqlapp.jdbc.client.DbSequence(name = "ORDER_NO_SEQ", start = 1000, startSpecified = true)
+	public record OrderWithoutNo(@DbId int id) {
+	}
+
+	@DbTable("ORDERS")
+	public record OrderWithoutSequence(@DbId int id) {
+	}
+
+	@Test
+	void sequencesAreCreatedManagedAndDroppedInTwoSteps() throws Exception {
+		accounts("v1", Order.class, null).run();
+		final List<String> created = Files.readAllLines(directory.resolve("v1/schema-changes.sql"));
+		final String sql = String.join("\n", created).toUpperCase();
+		assertTrue(sql.indexOf("CREATE SEQUENCE") >= 0 && sql.indexOf("CREATE SEQUENCE") < sql.indexOf("CREATE TABLE"),
+				sql);
+		assertTrue(sql.contains("START WITH 1000"), sql);
+		final String scope = Files.readString(directory.resolve("v1/managed-scope.yaml"));
+		assertTrue(scope.startsWith("---\nformatVersion: 2") || scope.startsWith("formatVersion: 2"), scope);
+		assertTrue(scope.contains("sequences:") && scope.contains("ORDER_NO_SEQ"), scope);
+
+		// The column goes first; the sequence, with completeScope, in the next run.
+		final GenerateJavaSchemaCommand column = accounts("v2", OrderWithoutNo.class, "v1");
+		column.setCompleteScope(true);
+		column.run();
+		assertTrue(Files.readString(directory.resolve("v2/schema-changes.sql")).toUpperCase().contains("DROP COLUMN"));
+		final GenerateJavaSchemaCommand sequence = accounts("v3", OrderWithoutSequence.class, "v2");
+		sequence.setCompleteScope(true);
+		sequence.run();
+		final String dropped = Files.readString(directory.resolve("v3/schema-changes.sql")).toUpperCase();
+		assertTrue(dropped.contains("DROP SEQUENCE") && dropped.contains("ORDER_NO_SEQ"), dropped);
+		assertFalse(Files.readString(directory.resolve("v3/managed-scope.yaml")).contains("ORDER_NO_SEQ"));
+
+		// Both at once could drop the sequence before the column that uses it.
+		final GenerateJavaSchemaCommand both = accounts("v4", OrderWithoutSequence.class, "v1");
+		both.setCompleteScope(true);
+		assertTrue(assertThrows(SchemaDeclarationException.class, both::run).getMessage()
+				.contains("in the same run that stops"));
+	}
+
+	@Test
+	void formatVersionOneFilesStayReadable() throws Exception {
+		final ManagedScope old = JavaSchemaFiles.readScope(write("v1-scope.yaml", """
+				formatVersion: 1
+				tables:
+				  - {schema: PUBLIC, name: EMP, columns: [ID], constraints: [], indexes: []}
+				""").toFile());
+		assertEquals(1, old.tables().size());
+		assertTrue(old.sequences().isEmpty());
+		final ManagedScope scope = new ManagedScope(old.tables(),
+				List.of(new ManagedScope.ManagedSequence(null, "PUBLIC", "EMP_NO_SEQ")));
+		assertEquals(scope, JavaSchemaFiles.readScope(write("v2-scope.yaml", JavaSchemaFiles.toYaml(scope)).toFile()));
+		for (final String text : List.of("""
+				formatVersion: 1
+				tables: []
+				sequences: [{name: S}]
+				""", """
+				formatVersion: 3
+				tables: []
+				""", """
+				formatVersion: 2
+				tables: []
+				""")) {
+			assertThrows(CommandException.class, () -> JavaSchemaFiles.readScope(write("bad-scope.yaml", text).toFile()),
+					text);
+		}
+
+		assertEquals(List.of(dev.sqlapp.jdbc.client.SchemaDrop.column("EMP", "STATUS")),
+				JavaSchemaFiles.readDrops(write("v1-drops.yaml", """
+						formatVersion: 1
+						drops:
+						  - {kind: COLUMN, table: EMP, name: STATUS}
+						""").toFile()));
+		assertEquals(List.of(dev.sqlapp.jdbc.client.SchemaDrop.sequence("EMP_NO_SEQ").inSchema("PUBLIC"),
+				dev.sqlapp.jdbc.client.SchemaDrop.table("OLD")), JavaSchemaFiles.readDrops(write("v2-drops.yaml", """
+						formatVersion: 2
+						drops:
+						  - {kind: SEQUENCE, schema: PUBLIC, name: EMP_NO_SEQ}
+						  - {kind: TABLE, table: OLD}
+						""").toFile()));
+		final String message = assertThrows(CommandException.class,
+				() -> JavaSchemaFiles.readDrops(write("bad-drops.yaml", """
+						formatVersion: 1
+						drops:
+						  - {kind: SEQUENCE, name: S}
+						""").toFile())).getMessage();
+		assertTrue(message.contains("drops[0]: kind SEQUENCE needs formatVersion: 2"), message);
+		final String withTable = assertThrows(CommandException.class,
+				() -> JavaSchemaFiles.readDrops(write("bad-drops.yaml", """
+						formatVersion: 2
+						drops:
+						  - {kind: SEQUENCE, table: T, name: S}
+						  - {kind: SEQUENCE}
+						""").toFile())).getMessage();
+		assertTrue(withTable.contains("drops[0]: a SEQUENCE drop has a name and no table")
+				&& withTable.contains("drops[1]: a SEQUENCE drop has a name and no table"), withTable);
+	}
 }

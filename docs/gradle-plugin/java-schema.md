@@ -71,6 +71,40 @@ ignoring CRLF line ends, and then replaces a CHECK constraint of the previous
 With an exported baseline, declare the new condition under a new name and drop
 the old constraint in `dropsFile`.
 
+### Sequences
+
+`@DbSequence` declares a schema-level sequence. It uses the schema of the
+declaring table unless it names one. Several classes may declare the same
+sequence when they state the same values; different values are an error.
+
+```java
+@DbTable("ORDERS")
+@DbSequence(name = "ORDER_NO_SEQ", start = 1000, startSpecified = true)
+public record Order(@DbId int id,
+        @DbColumn(defaultValue = "NEXT VALUE FOR ORDER_NO_SEQ") Long no) { }
+```
+
+Set `startSpecified` or `incrementSpecified` to state a value, so that `0` and
+negative values can be stated too. A value without its flag and an increment of
+`0` are errors. An unstated value of a new sequence is left to the database's
+default, and the report notes it as `SEQUENCE_DATABASE_DEFAULTS`. Bounds, cache
+and cycle settings go in a supplement file, which must agree with the stated
+values. The task fails when sqlapp cannot create sequences for the database.
+
+The start applies when the sequence is created. When the baseline already has
+the sequence, the baseline start is kept and the report notes
+`SEQUENCE_START_KEPT`, because changing it would restart a live sequence.
+Restart one with a reviewed migration. A changed increment is changed.
+
+A declared sequence is recorded in `managed-scope.yaml`. A sequence that a
+column only uses is not managed. A sequence that is no longer declared is kept,
+until it is dropped with `kind: SEQUENCE` in `dropsFile` or with
+`completeScope = true`. A drop fails while a column or a view, trigger or routine
+of the Schema still uses the sequence. It also fails when the same run stops
+those uses: some databases' SQL would drop the sequence first. Remove the uses
+in one migration, and drop the sequence in the next. SQL outside the Schema,
+such as application queries, is not checked.
+
 ## Run the task
 
 ```groovy
@@ -124,13 +158,17 @@ Equal inputs produce the same bytes. The task never overwrites its inputs.
   [column rename declarations](column-renames.md) as for `generateDiffSql`.
 
 ```yaml
-formatVersion: 1
+formatVersion: 2
 drops:
-  - kind: COLUMN      # TABLE, COLUMN, CONSTRAINT or INDEX
-    schema: public    # optional when the table name is unique
-    table: emp
+  - kind: COLUMN      # TABLE, COLUMN, CONSTRAINT, INDEX or SEQUENCE
+    schema: public    # optional when the table or sequence name is unique
+    table: emp        # not for SEQUENCE
     name: status      # not for TABLE
 ```
+
+`formatVersion: 1` files are still read, without `SEQUENCE`. The task writes
+`managed-scope.yaml` with `formatVersion: 2`, which adds `sequences`; a version 1
+scope is read as having no managed sequences.
 
 ## Add what Java cannot state
 

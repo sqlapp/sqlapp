@@ -25,23 +25,33 @@ import java.util.Objects;
  * An explicit removal in a {@link SchemaDeclaration}. Removing a Java property
  * or class never drops anything by itself.
  *
- * @param catalog catalog name, or null when the table name is unique
- * @param schema  schema name, or null when the table name is unique
- * @param table   table name
+ * @param catalog catalog name, or null when the table or sequence name is
+ *                unique
+ * @param schema  schema name, or null when the table or sequence name is
+ *                unique
+ * @param table   table name; null for a sequence, which belongs to no table
  * @param kind    what is dropped
- * @param name    name of the dropped column, constraint or index; null for a
- *                table
+ * @param name    name of the dropped column, constraint, index or sequence;
+ *                null for a table
  */
 public record SchemaDrop(String catalog, String schema, String table, Kind kind, String name) {
 
 	/** Kind of dropped object. */
 	public enum Kind {
-		TABLE, COLUMN, CONSTRAINT, INDEX
+		TABLE, COLUMN, CONSTRAINT, INDEX,
+		/** A schema-level sequence; it has no table. */
+		SEQUENCE
 	}
 
 	public SchemaDrop {
-		Objects.requireNonNull(table, "table");
 		Objects.requireNonNull(kind, "kind");
+		if (kind == Kind.SEQUENCE) {
+			if (table != null) {
+				throw new IllegalArgumentException("A sequence drop has no table");
+			}
+		} else {
+			Objects.requireNonNull(table, "table");
+		}
 		if (kind == Kind.TABLE ? name != null : name == null) {
 			throw new IllegalArgumentException(
 					kind == Kind.TABLE ? "A table drop has no object name" : "The " + kind + " name is required");
@@ -64,14 +74,23 @@ public record SchemaDrop(String catalog, String schema, String table, Kind kind,
 		return new SchemaDrop(null, null, table, Kind.INDEX, index);
 	}
 
-	/** The same drop for a table of this schema. */
+	/** Drops a sequence, which must not be used by any column any more. */
+	public static SchemaDrop sequence(final String sequence) {
+		return new SchemaDrop(null, null, null, Kind.SEQUENCE, sequence);
+	}
+
+	/** The same drop for a table or sequence of this schema. */
 	public SchemaDrop inSchema(final String schemaName) {
 		return new SchemaDrop(catalog, schemaName, table, kind, name);
 	}
 
 	@Override
 	public String toString() {
-		return "drop " + kind.name().toLowerCase(java.util.Locale.ROOT) + " " + (schema == null ? "" : schema + ".")
-				+ table + (name == null ? "" : "." + name);
+		final String prefix = "drop " + kind.name().toLowerCase(java.util.Locale.ROOT) + " "
+				+ (schema == null ? "" : schema + ".");
+		if (kind == Kind.SEQUENCE) {
+			return prefix + name;
+		}
+		return prefix + table + (name == null ? "" : "." + name);
 	}
 }

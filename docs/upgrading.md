@@ -34,6 +34,19 @@ GitHub repository URLs are unchanged. Regenerate generated code and documentatio
 that refers to the old packages. Schema XML element names and database SQL are
 unchanged by the package rename; custom class-name settings must be updated.
 
+## Java schema declarations: sequences and file version 2
+
+`generateJavaSchema` writes `managed-scope.yaml` with `formatVersion: 2`, which
+adds `sequences`. It still reads version 1 files, as having no managed sequences,
+but an older sqlapp cannot read the new file: upgrade every build that shares the
+scope together. `dropsFile` accepts version 1 and 2; `kind: SEQUENCE` needs
+version 2.
+
+In the Java API, `ManagedScope` has a second component `sequences`; the
+one-argument constructor remains for tables only. `SchemaDrop.table()` is null
+for the new `Kind.SEQUENCE`, and a switch over `SchemaDrop.Kind` needs the new
+constant.
+
 ## sqlapp-jdbc additive schema changes and timeouts
 
 Entity update, merge and tree/session writes now operate on mapped columns even

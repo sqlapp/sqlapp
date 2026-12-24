@@ -273,6 +273,27 @@ an unsupported dialect/default-generation combination fails rather than silently
 changing to identity or generating a per-row SELECT. Do not reset a live sequence
 from a declared start or diff its changing next value during normal ALTER generation.
 
+Implemented (2026-12-24): `DbSequence`, `ManagedScope.sequences()` with
+`ManagedSequence`, `SchemaDrop.Kind.SEQUENCE` and `SchemaDrop.sequence(...)`, and
+version 2 of `managed-scope.yaml` and `dropsFile` in `JavaSchemaFiles`, with the
+user guide in [Java schema declarations](../gradle-plugin/java-schema.md#sequences).
+Declarations are applied after the supplements; a value that a supplement states
+differently is an error. A specified start of a sequence in the baseline is kept
+and reported as `SEQUENCE_START_KEPT`; unstated values of a new sequence are
+reported as `SEQUENCE_DATABASE_DEFAULTS`. The capability check asks the dialect
+for CREATE SEQUENCE SQL instead of `supportsSequence()`, which Cockroach,
+Firebird, HSQLDB, Spanner and Vertica do not override. Known uses are columns
+naming the sequence, defaults and formulas mentioning its name, and statements or
+definitions of other schema objects mentioning it; they block a drop. Ordering
+differs from this proposal: dialects order schema diffs differently (the shared
+`AbstractAlterSchemaFactory` emits sequence changes before tables, and
+PostgreSQL moves every DROP first), so a drop also fails when the same run removes
+the uses, and the user drops the sequence in a following migration. CREATE needs
+no change: sequences already precede tables. Generating CREATE SQL for an unnamed
+Schema no longer emits a bare `CREATE SCHEMA` in the shared factory; dialect
+overrides of `addCreateSchema` were not reviewed. `DbGenerated(sequence)` is not
+implemented yet.
+
 ## Audit-value annotations
 
 Proposed field/record-component annotations: `DbCreatedAt`, `DbUpdatedAt`,

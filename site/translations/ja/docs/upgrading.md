@@ -31,6 +31,17 @@ GitHub リポジトリの URL は変更しません。旧パッケージを参�
 ドキュメントを再生成してください。パッケージ名の変更によって Schema XML の要素名や
 データベース SQL は変わりません。独自のクラス名設定は更新が必要です。
 
+## JavaによるSchema宣言: シーケンスとファイルのバージョン2 {#java-schema-declarations-sequences-and-file-version-2}
+
+`generateJavaSchema` は `managed-scope.yaml` を `formatVersion: 2` で書き出し、`sequences` を追加します。
+バージョン1のファイルも、管理するシーケンスがないものとして引き続き読み込みます。ただし、古いsqlappは
+新しいファイルを読めません。スコープを共有するビルドはまとめてアップグレードしてください。
+`dropsFile` はバージョン1と2を受け付けます。`kind: SEQUENCE` にはバージョン2が必要です。
+
+Java APIでは、`ManagedScope` に2つ目のコンポーネント `sequences` が加わりました。引数1つの
+コンストラクターは、テーブルだけのスコープ用に残しています。新しい `Kind.SEQUENCE` では
+`SchemaDrop.table()` はnullです。`SchemaDrop.Kind` に対するswitchには新しい定数が必要です。
+
 ## sqlapp-jdbcの列追加とタイムアウト {#sqlapp-jdbc-additive-schema-changes-and-timeouts}
 
 Entityのupdate、merge、ツリー・セッション書き込みは、テーブルにほかの書き込み可能列があっても、

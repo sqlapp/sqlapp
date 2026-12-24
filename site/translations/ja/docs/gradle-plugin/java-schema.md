@@ -62,6 +62,39 @@ H2が小文字の名前に対して行うように、生成されるDDLが列名
 新しい制約の追加では既存のすべての行を検査します。エクスポートしたベースラインの場合は、
 新しい条件を新しい名前で宣言し、古い制約を `dropsFile` で削除します。
 
+### シーケンス {#sequences}
+
+`@DbSequence` はスキーマ単位のシーケンスを宣言します。スキーマを指定しなければ、宣言したクラスの
+テーブルのスキーマを使います。値が同じなら、複数のクラスが同じシーケンスを宣言できます。
+値が違う場合はエラーです。
+
+```java
+@DbTable("ORDERS")
+@DbSequence(name = "ORDER_NO_SEQ", start = 1000, startSpecified = true)
+public record Order(@DbId int id,
+        @DbColumn(defaultValue = "NEXT VALUE FOR ORDER_NO_SEQ") Long no) { }
+```
+
+値を指定するときは `startSpecified` または `incrementSpecified` を設定します。こうすることで `0` や
+負の値も指定できます。フラグなしで値だけを書いた場合と、増分を `0` にした場合はエラーです。
+新しいシーケンスで指定しなかった値はデータベースの既定値に任せ、レポートに
+`SEQUENCE_DATABASE_DEFAULTS` として記録します。上限・下限、キャッシュ、循環の設定は補足ファイルに
+書きます。補足ファイルの値は、指定した値と一致していなければなりません。sqlappがそのデータベースの
+シーケンスを作成できない場合、タスクは失敗します。
+
+開始値はシーケンスを作成するときに使います。ベースラインにすでにシーケンスがある場合は、
+ベースラインの開始値を残し、レポートに `SEQUENCE_START_KEPT` を記録します。開始値を変えると、
+稼働中のシーケンスをリスタートすることになるためです。リスタートはレビューしたマイグレーションで
+行います。増分を変えた場合は、増分を変更します。
+
+宣言したシーケンスは `managed-scope.yaml` に記録します。列が使っているだけのシーケンスは管理対象に
+なりません。宣言されなくなったシーケンスは残し、`dropsFile` の `kind: SEQUENCE` か
+`completeScope = true` で削除します。列、またはSchemaにあるビュー、トリガー、ルーチンがまだ
+シーケンスを使っている間は、削除は失敗します。同じ実行でそれらの使用をやめる場合も失敗します。
+データベースによっては、生成されるSQLが先にシーケンスを削除するためです。使用をやめる変更を
+1つのマイグレーションで適用し、次のマイグレーションでシーケンスを削除します。アプリケーションの
+クエリなど、Schemaの外にあるSQLは確認しません。
+
 ## タスクを実行する {#run-the-task}
 
 ```groovy
@@ -112,13 +145,17 @@ generateJavaSchema {
   [列のリネーム宣言](column-renames.md)を使います。
 
 ```yaml
-formatVersion: 1
+formatVersion: 2
 drops:
-  - kind: COLUMN      # TABLE, COLUMN, CONSTRAINT or INDEX
-    schema: public    # optional when the table name is unique
-    table: emp
+  - kind: COLUMN      # TABLE, COLUMN, CONSTRAINT, INDEX or SEQUENCE
+    schema: public    # optional when the table or sequence name is unique
+    table: emp        # not for SEQUENCE
     name: status      # not for TABLE
 ```
+
+`formatVersion: 1` のファイルも、`SEQUENCE` なしで引き続き読み込めます。タスクは `managed-scope.yaml` を
+`formatVersion: 2` で書き出し、`sequences` を追加します。バージョン1のスコープは、管理するシーケンスが
+ないものとして読み込みます。
 
 ## Javaで書けないものを補う {#add-what-java-cannot-state}
 

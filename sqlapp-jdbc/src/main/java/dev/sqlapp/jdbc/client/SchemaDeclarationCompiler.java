@@ -19,6 +19,7 @@
 
 package dev.sqlapp.jdbc.client;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -31,6 +32,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.Dialect;
@@ -53,12 +55,14 @@ import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaCollection;
 import dev.sqlapp.data.schemas.SchemaProperties;
 import dev.sqlapp.data.schemas.SchemaUtils;
+import dev.sqlapp.data.schemas.Sequence;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.UniqueConstraint;
 import dev.sqlapp.data.schemas.diagnostics.ExpressionTexts;
 import dev.sqlapp.data.schemas.properties.ISchemaProperty;
 import dev.sqlapp.jdbc.client.EntityBinding.Candidate;
 import dev.sqlapp.jdbc.client.EntityBinding.TableName;
+import dev.sqlapp.jdbc.client.ManagedScope.ManagedSequence;
 import dev.sqlapp.jdbc.client.ManagedScope.ManagedTable;
 import dev.sqlapp.jdbc.client.SchemaDeclaration.NameCase;
 import dev.sqlapp.jdbc.client.SchemaDeclarationResult.Code;
@@ -148,6 +152,10 @@ final class SchemaDeclarationCompiler {
 	private final List<Note> notes = new ArrayList<>();
 	private final List<TableSpec> specs = new ArrayList<>();
 	private final Map<Class<?>, TableSpec> byType = new LinkedHashMap<>();
+	/** Declared sequences by {@link #key(Sequence)}, in declaration order. */
+	private final Map<String, SequenceSpec> sequences = new LinkedHashMap<>();
+	/** {@link #baselineKey(Sequence)} of the sequences of the baseline. */
+	private final Set<String> baselineSequences = new LinkedHashSet<>();
 	private DbCommonObject<?> candidate;
 	/** The database of the declaration, when the baseline names none. */
 	private Dialect declaredDialect;
@@ -162,6 +170,8 @@ final class SchemaDeclarationCompiler {
 
 	SchemaDeclarationResult compile() {
 		candidate = copy(baseline);
+		schemas().stream().flatMap(s -> s.getSequences().stream()).map(SchemaDeclarationCompiler::baselineKey)
+				.forEach(baselineSequences::add);
 		applyDatabase();
 		failOnErrors();
 		for (final EntityMapping<?> mapping : declaration.mappings) {
@@ -185,6 +195,15 @@ final class SchemaDeclarationCompiler {
 		}
 		for (final Schema schema : supplementSchemas()) {
 			collect(() -> supplementObjects(schema));
+		}
+		failOnErrors();
+		// After the supplements, which may state the bounds of a declared sequence.
+		for (final TableSpec spec : specs) {
+			if (spec.mapping != null) {
+				for (final DbSequence sequence : spec.mapping.type().getAnnotationsByType(DbSequence.class)) {
+					collect(() -> declareSequence(spec, sequence));
+				}
+			}
 		}
 		failOnErrors();
 		for (final TableSpec spec : specs) {
@@ -1214,11 +1233,13 @@ final class SchemaDeclarationCompiler {
 		case COLUMN -> contains(spec.columnNames(), name);
 		case CONSTRAINT -> contains(spec.constraintNames, name);
 		case INDEX -> contains(spec.indexNames, name);
+		case SEQUENCE -> false;
 		};
 	}
 
 	private void applyDrops() {
 		final List<SchemaDrop> drops = new ArrayList<>(declaration.drops);
+		drops.removeIf(d -> d.kind() == SchemaDrop.Kind.SEQUENCE);
 		if (declaration.completeScope) {
 			drops.addAll(undeclared());
 		}
@@ -1254,6 +1275,7 @@ final class SchemaDeclarationCompiler {
 			schemas().forEach(schema -> schema.getTables().removeIf(t -> t == table));
 			note(Code.DROPPED, "drop table " + name, "Removed from the candidate");
 		}
+		applySequenceDrops();
 	}
 
 	private int dropOrder(final SchemaDrop drop) {
@@ -1399,6 +1421,293 @@ final class SchemaDeclarationCompiler {
 				.map(f -> f.getTableName() + "." + f.getName()).toList();
 	}
 
+	// ---- sequences
+	// ---------------------------------------------------------------------
+
+	private static final class SequenceSpec {
+		String label;
+		DbSequence declared;
+		Sequence sequence;
+	}
+
+	private static String key(final Sequence sequence) {
+		return lower(sequence.getCatalogName()) + "." + lower(sequence.getSchemaName()) + "."
+				+ lower(sequence.getName());
+	}
+
+	/** Without the catalog, which a declaration may name for the first time. */
+	private static String baselineKey(final Sequence sequence) {
+		return lower(sequence.getSchemaName()) + "." + lower(sequence.getName());
+	}
+
+	private static String lower(final String value) {
+		return value == null ? "" : value.toLowerCase(Locale.ROOT);
+	}
+
+	private static String name(final Sequence sequence) {
+		return (sequence.getCatalogName() == null ? "" : sequence.getCatalogName() + ".")
+				+ (sequence.getSchemaName() == null ? "" : sequence.getSchemaName() + ".") + sequence.getName();
+	}
+
+	private static boolean sameValues(final DbSequence a, final DbSequence b) {
+		return a.startSpecified() == b.startSpecified() && a.start() == b.start()
+				&& a.incrementSpecified() == b.incrementSpecified() && a.increment() == b.increment();
+	}
+
+	private void declareSequence(final TableSpec spec, final DbSequence declared) {
+		if (declared.name().isBlank()) {
+			throw invalid(spec.label + " has a @DbSequence without a name");
+		}
+		final String label = spec.label + " @DbSequence(" + declared.name() + ")";
+		if (!declared.startSpecified() && declared.start() != 0) {
+			throw invalid(label + " states start " + declared.start() + " without startSpecified = true");
+		}
+		if (!declared.incrementSpecified() && declared.increment() != 0) {
+			throw invalid(
+					label + " states increment " + declared.increment() + " without incrementSpecified = true");
+		}
+		if (declared.incrementSpecified() && declared.increment() == 0) {
+			throw invalid(label + " has increment 0");
+		}
+		final Dialect dialect = dialect();
+		// The generated SQL, not supportsSequence(): several dialects with sequences do
+		// not override that flag.
+		if (dialect != null && dialect.createSqlFactoryRegistry()
+				.createSql(new Sequence(declared.name()), dev.sqlapp.data.db.sql.SqlType.CREATE).isEmpty()) {
+			throw invalid(label + ": sqlapp cannot create sequences for " + dialect);
+		}
+		final Schema schema = declared.schema().isEmpty() && declared.catalog().isEmpty() ? schemaOf(spec.table)
+				: targetSchema(declared.schema().isEmpty() ? spec.table.getSchemaName() : declared.schema(),
+						declared.catalog().isEmpty() ? spec.table.getCatalogName() : declared.catalog(), label);
+		Sequence sequence = findSequence(schema, declared.name(), label);
+		final boolean created = sequence == null;
+		if (created) {
+			sequence = new Sequence(declared.name());
+			schema.getSequences().add(sequence);
+		}
+		final SequenceSpec other = sequences.get(key(sequence));
+		if (other != null) {
+			if (!sameValues(other.declared, declared)) {
+				throw invalid(label + " and " + other.label + " state different values for sequence " + name(sequence));
+			}
+			return;
+		}
+		final boolean inBaseline = baselineSequences.contains(baselineKey(sequence));
+		final boolean supplemented = !created && isSupplemented(sequence);
+		if (declared.incrementSpecified()) {
+			final BigInteger value = BigInteger.valueOf(declared.increment());
+			final BigInteger current = sequence.getIncrementBy();
+			if (supplemented && current != null && current.compareTo(value) != 0) {
+				throw invalid(label + " states increment " + value + " but the supplemental Schema states " + current);
+			}
+			sequence.setIncrementBy(value);
+		}
+		if (declared.startSpecified()) {
+			final BigInteger value = BigInteger.valueOf(declared.start());
+			final BigInteger current = sequence.getStartValue();
+			if (supplemented && current != null && current.compareTo(value) != 0) {
+				throw invalid(label + " states start " + value + " but the supplemental Schema states " + current);
+			}
+			if (!inBaseline) {
+				sequence.setStartValue(value);
+			} else if (current == null || current.compareTo(value) != 0) {
+				note(Code.SEQUENCE_START_KEPT, name(sequence),
+						"The sequence exists, so its start " + (current == null ? "(not in the baseline)" : current)
+								+ " is kept instead of " + value
+								+ "; restart a live sequence with a reviewed migration");
+			}
+		}
+		if (created) {
+			final List<String> unstated = new ArrayList<>();
+			if (!declared.startSpecified()) {
+				unstated.add("start");
+			}
+			if (!declared.incrementSpecified()) {
+				unstated.add("increment");
+			}
+			if (!unstated.isEmpty()) {
+				note(Code.SEQUENCE_DATABASE_DEFAULTS, name(sequence),
+						"The " + String.join(" and ", unstated) + " of the new sequence follow the database default");
+			}
+		}
+		final SequenceSpec added = new SequenceSpec();
+		added.label = label;
+		added.declared = declared;
+		added.sequence = sequence;
+		sequences.put(key(sequence), added);
+	}
+
+	private Schema schemaOf(final Table table) {
+		return schemas().stream().filter(s -> s.getTables().stream().anyMatch(t -> t == table)).findFirst()
+				.orElseThrow();
+	}
+
+	private static Sequence findSequence(final Schema schema, final String name, final String label) {
+		final Sequence exact = schema.getSequences().get(name);
+		if (exact != null) {
+			return exact;
+		}
+		final List<Sequence> found = schema.getSequences().stream().filter(s -> name.equalsIgnoreCase(s.getName()))
+				.toList();
+		if (found.size() > 1) {
+			throw invalid(label + " names sequence " + name + ", which is ambiguous: "
+					+ found.stream().map(Sequence::getName).toList());
+		}
+		return found.isEmpty() ? null : found.get(0);
+	}
+
+	private boolean isSupplemented(final Sequence sequence) {
+		return supplementSchemas().stream()
+				.filter(s -> s.getName() == null || s.getName().equalsIgnoreCase(sequence.getSchemaName()))
+				.flatMap(s -> s.getSequences().stream()).anyMatch(s -> s.getName().equalsIgnoreCase(sequence.getName()));
+	}
+
+	private List<Sequence> allSequences() {
+		return schemas().stream().flatMap(s -> s.getSequences().stream()).toList();
+	}
+
+	private Sequence managedSequence(final ManagedSequence managed) {
+		return allSequences().stream().filter(managed::isFor).findFirst().orElse(null);
+	}
+
+	private static boolean matches(final SchemaDrop drop, final Sequence sequence) {
+		return (drop.catalog() == null || drop.catalog().equalsIgnoreCase(sequence.getCatalogName()))
+				&& (drop.schema() == null || drop.schema().equalsIgnoreCase(sequence.getSchemaName()))
+				&& drop.name().equalsIgnoreCase(sequence.getName());
+	}
+
+	/** Explicit sequence drops, and with completeScope the managed sequences no Bean declares. */
+	private void applySequenceDrops() {
+		final List<SchemaDrop> drops = new ArrayList<>(
+				declaration.drops.stream().filter(d -> d.kind() == SchemaDrop.Kind.SEQUENCE).toList());
+		if (declaration.completeScope) {
+			for (final ManagedSequence managed : previous.sequences()) {
+				final Sequence sequence = managedSequence(managed);
+				if (sequence != null && !sequences.containsKey(key(sequence))
+						&& drops.stream().noneMatch(d -> matches(d, sequence))) {
+					drops.add(new SchemaDrop(managed.catalog(), managed.schema(), null, SchemaDrop.Kind.SEQUENCE,
+							managed.name()));
+				}
+			}
+		}
+		for (final SchemaDrop drop : drops) {
+			collect(() -> dropSequence(drop));
+		}
+	}
+
+	private void dropSequence(final SchemaDrop drop) {
+		final List<Sequence> found = allSequences().stream().filter(s -> matches(drop, s)).toList();
+		if (found.isEmpty()) {
+			note(Code.DROP_ALREADY_APPLIED, drop.toString(), "The sequence is not in the baseline; remove the drop");
+			return;
+		}
+		if (found.size() > 1) {
+			throw invalid("Cannot " + drop + ": the name is ambiguous: " + found.stream().map(s -> name(s)).toList()
+					+ "; name the schema");
+		}
+		final Sequence sequence = found.get(0);
+		final SequenceSpec declared = sequences.get(key(sequence));
+		if (declared != null) {
+			throw invalid("Cannot " + drop + ": " + declared.label + " still declares it");
+		}
+		if (!previous.manages(sequence)) {
+			throw invalid("Cannot " + drop + ": the sequence is not managed by the Java declarations; drop it with a"
+					+ " versioned migration");
+		}
+		final List<String> users = sequenceUsers(schemas(), sequence);
+		if (!users.isEmpty()) {
+			throw invalid("Cannot " + drop + ": it is still used by " + users + "; stop using it first");
+		}
+		// Dialects order a schema diff differently, and some emit every DROP first.
+		final List<String> previousUsers = sequenceUsers(baselineSchemas(), sequence);
+		if (!previousUsers.isEmpty()) {
+			throw invalid("Cannot " + drop + " in the same run that stops " + previousUsers + " using it: the generated"
+					+ " SQL could drop the sequence first. Remove the uses in one migration and drop the sequence in"
+					+ " the next");
+		}
+		schemas().forEach(s -> s.getSequences().removeIf(q -> q == sequence));
+		note(Code.DROPPED, drop.toString(),
+				"Removed from the candidate; SQL that the Schema does not hold, such as application queries, is not"
+						+ " checked");
+	}
+
+	private List<Schema> baselineSchemas() {
+		if (baseline instanceof final Catalog catalog) {
+			return new ArrayList<>(catalog.getSchemas());
+		}
+		if (baseline instanceof final Schema schema) {
+			return List.of(schema);
+		}
+		if (baseline instanceof final SchemaCollection collection) {
+			return new ArrayList<>(collection);
+		}
+		return List.of();
+	}
+
+	/**
+	 * Columns whose sequence or default names the sequence, and SQL bodies of
+	 * views, triggers and routines that mention its name.
+	 */
+	private static List<String> sequenceUsers(final List<Schema> schemas, final Sequence sequence) {
+		final Pattern word = Pattern.compile("(?i)(?<![\\w$])" + Pattern.quote(sequence.getName()) + "(?![\\w$])");
+		final Predicate<Object> mentions = text -> {
+			final String value = ExpressionTexts.text(text);
+			return value != null && word.matcher(value).find();
+		};
+		final Set<String> users = new LinkedHashSet<>();
+		for (final Schema schema : schemas) {
+			for (final Table table : schema.getTables()) {
+				for (final Column column : table.getColumns()) {
+					if (sequence.getName().equalsIgnoreCase(column.getSequenceName())
+							|| mentions.test(column.getDefaultValue()) || mentions.test(column.getFormula())) {
+						users.add(name(table) + "." + column.getName());
+					}
+				}
+			}
+			for (final ISchemaProperty property : SchemaUtils.getSchemaObjectProperties(Schema.class)) {
+				if (!(property.getValue(schema) instanceof final AbstractDbObjectCollection<?> collection)
+						|| collection == (Object) schema.getTables() || collection == (Object) schema.getSequences()) {
+					continue;
+				}
+				for (final Object object : collection) {
+					final boolean statement = object instanceof final dev.sqlapp.data.schemas.properties.StatementGetter s
+							&& mentions.test(s.getStatement());
+					final boolean definition = object instanceof final dev.sqlapp.data.schemas.properties.DefinitionGetter d
+							&& mentions.test(d.getDefinition());
+					if (statement || definition) {
+						users.add(object.getClass().getSimpleName().toLowerCase(Locale.ROOT) + " "
+								+ (object instanceof final dev.sqlapp.data.schemas.properties.NameProperty<?> named ? named.getName() : object));
+					}
+				}
+			}
+		}
+		return List.copyOf(users);
+	}
+
+	private List<ManagedSequence> sequenceScope() {
+		final List<ManagedSequence> scope = new ArrayList<>();
+		for (final SequenceSpec spec : sequences.values()) {
+			scope.add(new ManagedSequence(spec.sequence.getCatalogName(), spec.sequence.getSchemaName(),
+					spec.sequence.getName()));
+		}
+		for (final ManagedSequence managed : previous.sequences()) {
+			final Sequence sequence = managedSequence(managed);
+			if (sequence != null && sequences.containsKey(key(sequence))) {
+				continue;
+			}
+			if (sequence != null) {
+				note(Code.NO_LONGER_DECLARED, managed.displayName(),
+						"The sequence is kept and stays managed; drop it explicitly or with completeScope");
+				scope.add(managed);
+			} else if (notes.stream().noneMatch(n -> n.code() == Code.DROPPED
+					&& n.object().equalsIgnoreCase("drop sequence " + managed.displayName()))) {
+				note(Code.NO_LONGER_EXISTS, managed.displayName(), "The managed sequence is not in the baseline");
+			}
+		}
+		scope.sort(Comparator.comparing(ManagedSequence::displayName));
+		return scope;
+	}
+
 	private ManagedScope scope() {
 		final List<ManagedTable> scope = new ArrayList<>();
 		for (final TableSpec spec : specs) {
@@ -1426,7 +1735,7 @@ final class SchemaDeclarationCompiler {
 			}
 		}
 		scope.sort(Comparator.comparing(ManagedTable::displayName));
-		return new ManagedScope(scope);
+		return new ManagedScope(scope, sequenceScope());
 	}
 
 	/** The declared names and the previously managed ones that still exist. */

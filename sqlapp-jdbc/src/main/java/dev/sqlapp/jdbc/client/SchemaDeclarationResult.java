@@ -90,7 +90,9 @@ public record SchemaDeclarationResult(DbCommonObject<?> candidate, ManagedScope 
 		 * A managed SQL expression of a declaration candidate baseline changes; the SQL
 		 * replaces its object.
 		 */
-		EXPRESSION_REPLACED
+		EXPRESSION_REPLACED,
+		SEQUENCE_DATABASE_DEFAULTS,
+		SEQUENCE_START_KEPT
 	}
 
 	/** One remark about the named object. */
