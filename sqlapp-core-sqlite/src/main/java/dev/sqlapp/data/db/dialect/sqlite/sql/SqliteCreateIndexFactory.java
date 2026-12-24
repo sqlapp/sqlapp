@@ -8,6 +8,11 @@ import dev.sqlapp.data.schemas.Table;
 
 /** SQLite qualifies the index name, while ON uses an unqualified table name. */
 public class SqliteCreateIndexFactory extends AbstractCreateIndexFactory<SqliteSqlBuilder> {
+
+	@Override
+	public boolean handlesWhere(final Index index) {
+		return true;
+	}
 	@Override
 	protected boolean createIndex(Index index) {
 		return !index.getName().toLowerCase(java.util.Locale.ROOT).startsWith("sqlite_autoindex_")
@@ -16,6 +21,7 @@ public class SqliteCreateIndexFactory extends AbstractCreateIndexFactory<SqliteS
 
 	@Override
 	public void addObjectDetail(Index index, Table table, SqliteSqlBuilder builder) {
+		checkFeatures(index);
 		String storedKeys = dev.sqlapp.data.db.dialect.sqlite.util.SqliteDdl.retainedIndexKeys(index);
 		if (getDialect() instanceof dev.sqlapp.data.db.dialect.sqlite.Sqlite sqlite) {
 			if (index.getWhere() != null && !index.getWhere().isBlank() && !sqlite.supportsPartialIndexes())

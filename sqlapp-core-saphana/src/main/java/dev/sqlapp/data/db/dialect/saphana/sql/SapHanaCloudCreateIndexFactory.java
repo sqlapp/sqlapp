@@ -29,6 +29,7 @@ public class SapHanaCloudCreateIndexFactory extends SapHanaCreateIndexFactory {
 
 	@Override
 	public void addObjectDetail(final Index index, final Table table, final SapHanaSqlBuilder builder) {
+		checkFeatures(index);
 		if (index.getIndexType() == IndexType.FullText) {
 			addFuzzySearchIndex(index, table, builder);
 			return;

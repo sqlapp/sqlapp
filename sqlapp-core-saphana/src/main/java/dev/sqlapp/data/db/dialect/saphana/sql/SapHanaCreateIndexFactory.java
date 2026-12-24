@@ -34,6 +34,7 @@ public class SapHanaCreateIndexFactory extends AbstractCreateIndexFactory<SapHan
 
 	@Override
 	public void addObjectDetail(final Index index, final Table table, final SapHanaSqlBuilder builder) {
+		checkFeatures(index);
 		if (index.getIndexType() == IndexType.FullText) {
 			addFullTextIndex(index, table, builder);
 			return;

@@ -41,6 +41,7 @@ import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.schemas.CascadeRule;
 import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.ColumnRenameDeclaration;
 import dev.sqlapp.data.schemas.ColumnRenameDeclarations;
 import dev.sqlapp.data.schemas.DbCommonObject;
@@ -1103,5 +1104,180 @@ class SchemaDeclarationTest {
 				.structuralFingerprint());
 		assertTrue(order.startsWith("sha256:"), order);
 		assertEquals(2, SchemaDeclaration.FINGERPRINT_VERSION);
+	}
+
+	// ---- index predicates and included columns
+
+	@DbTable("staff")
+	@DbIndex(name = "ux_staff_email", properties = "email", unique = true, where = "deleted_at IS NULL")
+	@DbIndex(name = "ix_staff_dept", properties = "deptId", includes = { "name", "email" })
+	@DbIndex(name = "ix_staff_dept_all", properties = "deptId")
+	record Staff(@DbId int id, Integer deptId, @DbColumn(length = 50) String name,
+			@DbColumn(length = 50) String email, @DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
+	}
+
+	/** The keys of both indexes change; nothing else is stated. */
+	@DbTable("staff")
+	@DbIndex(name = "ux_staff_email", properties = { "email", "deptId" }, unique = true)
+	@DbIndex(name = "ix_staff_dept", properties = { "deptId", "id" })
+	record StaffRekeyed(@DbId int id, Integer deptId, @DbColumn(length = 50) String name,
+			@DbColumn(length = 50) String email, @DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
+	}
+
+	@DbTable("staff")
+	@DbIndex(name = "ux_staff_email", properties = "email", unique = true, noWhere = true)
+	@DbIndex(name = "ix_staff_dept", properties = { "deptId", "name" }, noIncludes = true)
+	record StaffCleared(@DbId int id, Integer deptId, @DbColumn(length = 50) String name,
+			@DbColumn(length = 50) String email, @DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
+	}
+
+	@DbTable("staff")
+	@DbIndex(name = "ux_staff_email", properties = "email", unique = true, where = "deleted_at IS NULL AND id > 0")
+	record StaffNarrowed(@DbId int id, Integer deptId, @DbColumn(length = 50) String name,
+			@DbColumn(length = 50) String email, @DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
+	}
+
+	@DbTable("staff")
+	@DbIndex(name = "ux_staff_email", properties = "email", unique = true, where = "(deleted_at  IS NULL)")
+	record StaffSameText(@DbId int id, Integer deptId, @DbColumn(length = 50) String name,
+			@DbColumn(length = 50) String email, @DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
+	}
+
+	@DbTable("staff")
+	@DbIndex(name = "a", properties = "deptId", where = " ")
+	@DbIndex(name = "b", properties = "deptId", where = "WHERE id > 0")
+	@DbIndex(name = "c", properties = "deptId", where = "id > 0", noWhere = true)
+	@DbIndex(name = "d", properties = "deptId", includes = "name", noIncludes = true)
+	@DbIndex(name = "e", properties = "deptId", includes = "deptId")
+	@DbIndex(name = "f", properties = "deptId", includes = "missing")
+	@DbIndex(name = "g", properties = "deptId", includes = { "name", "name" })
+	record StaffInvalid(@DbId int id, Integer deptId, @DbColumn(length = 50) String name) {
+	}
+
+	/** Without its payload, ix_staff_dept would repeat ix_staff_dept_all. */
+	@DbTable("staff")
+	@DbIndex(name = "ix_staff_dept", properties = "deptId", noIncludes = true)
+	record StaffRepeated(@DbId int id, Integer deptId, @DbColumn(length = 50) String name,
+			@DbColumn(length = 50) String email, @DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
+	}
+
+	/** ix_staff_dept keeps the baseline payload "name, email" but makes name a key. */
+	@DbTable("staff")
+	@DbIndex(name = "ix_staff_dept", properties = { "deptId", "name" })
+	record StaffOverlap(@DbId int id, Integer deptId, @DbColumn(length = 50) String name,
+			@DbColumn(length = 50) String email, @DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
+	}
+
+	@DbTable("staff")
+	@DbIndex(name = "ix_one", properties = "deptId", where = "id > 0")
+	@DbIndex(name = "ix_two", properties = "deptId", where = "id > 0")
+	record StaffDuplicate(@DbId int id, Integer deptId) {
+	}
+
+	private static SchemaDeclaration.Builder postgres(final Class<?> type) {
+		return SchemaDeclaration.builder().declare(type).database("PostgreSQL", 17, 0);
+	}
+
+	private static List<String> includes(final Index index) {
+		return index.getIncludes().stream().map(dev.sqlapp.data.schemas.ReferenceColumn::getName).toList();
+	}
+
+	@Test
+	void predicatesAndIncludedColumnsReachTheIndexAndTheSql() {
+		final SchemaDeclarationResult result = postgres(Staff.class).build().compile();
+		final Table staff = table(result.candidate(), "staff");
+		assertEquals("deleted_at IS NULL", staff.getIndexes().get("ux_staff_email").getWhere());
+		assertEquals(List.of("email", "name"), includes(staff.getIndexes().get("ix_staff_dept")),
+				"Ordered by column name");
+		assertNotNull(staff.getIndexes().get("ix_staff_dept_all"), "Same keys, another payload: distinct");
+		assertTrue(codes(result).contains(Code.EXPRESSION_AS_WRITTEN), result.notes()::toString);
+		final String sql = staff.getDialect().createSqlFactoryRegistry()
+				.createSql(staff, dev.sqlapp.data.db.sql.SqlType.CREATE).stream()
+				.map(dev.sqlapp.data.db.sql.SqlOperation::getSqlText).reduce("", String::concat);
+		assertTrue(sql.contains("WHERE deleted_at IS NULL"), sql);
+		assertTrue(sql.contains("INCLUDE") && sql.contains("email") && sql.contains("name"), sql);
+	}
+
+	@Test
+	void unstatedPredicateAndPayloadSurviveKeyChanges() {
+		final SchemaDeclarationResult first = postgres(Staff.class).build().compile();
+		final SchemaDeclarationResult rekeyed = postgres(StaffRekeyed.class).build().compile(first.candidate(),
+				first.managedScope());
+		final Table staff = table(rekeyed.candidate(), "staff");
+		final Index email = staff.getIndexes().get("ux_staff_email");
+		assertEquals(List.of("email", "dept_id"), email.getColumns().stream().map(c -> c.getName()).toList());
+		assertEquals("deleted_at IS NULL", email.getWhere());
+		assertEquals(List.of("email", "name"), includes(staff.getIndexes().get("ix_staff_dept")));
+
+		final Table cleared = table(postgres(StaffCleared.class).build()
+				.compile(first.candidate(), first.managedScope()).candidate(), "staff");
+		assertNull(cleared.getIndexes().get("ux_staff_email").getWhere());
+		assertTrue(cleared.getIndexes().get("ix_staff_dept").getIncludes().isEmpty());
+
+		assertError(errors(postgres(StaffRepeated.class), first.candidate(), first.managedScope()),
+				"already has the index ix_staff_dept_all");
+		assertError(errors(postgres(StaffOverlap.class), first.candidate(), first.managedScope()), "ix_staff_dept",
+				"[name]", "also as included columns of the baseline");
+	}
+
+	@Test
+	void invalidPredicatesAndIncludedColumnsAreRejected() {
+		final List<String> errors = errors(postgres(StaffInvalid.class), null, ManagedScope.EMPTY);
+		assertError(errors, "@DbIndex a ", "blank where");
+		assertError(errors, "@DbIndex b ", "WHERE keyword");
+		assertError(errors, "@DbIndex c ", "both where and noWhere");
+		assertError(errors, "@DbIndex d ", "both includes and noIncludes");
+		assertError(errors, "@DbIndex e ", "also as included columns");
+		assertError(errors, "@DbIndex f includes", "missing");
+		assertError(errors, "@DbIndex g includes", "twice");
+		assertError(errors(postgres(StaffDuplicate.class), null, ManagedScope.EMPTY), "ix_one", "ix_two");
+	}
+
+	@Test
+	void databasesWithoutTheFeatureFailInsteadOfDroppingIt() {
+		final List<String> errors = errors(SchemaDeclaration.builder().declare(Staff.class).database("H2", 2, 3), null,
+				ManagedScope.EMPTY);
+		assertError(errors, "ux_staff_email", "cannot be created on H2", "WHERE predicate");
+		assertError(errors, "ix_staff_dept", "cannot be created on H2", "included columns");
+		// SQL Server 2008 and later write both.
+		final Table staff = table(SchemaDeclaration.builder().declare(Staff.class).database("Microsoft SQL Server", 16, 0)
+				.build().compile().candidate(), "staff");
+		assertEquals("deleted_at IS NULL", staff.getIndexes().get("ux_staff_email").getWhere());
+	}
+
+	@Test
+	void changedPredicatesFollowTheBaselineProvenance() {
+		final SchemaDeclarationResult first = postgres(Staff.class).build().compile();
+		// Exported or unknown baseline: a different text is indeterminate.
+		assertError(errors(postgres(StaffNarrowed.class), first.candidate(), first.managedScope()), "ux_staff_email",
+				"differs from the baseline predicate");
+		// The same text with other spacing keeps the baseline text.
+		final SchemaDeclarationResult same = postgres(StaffSameText.class).build().compile(first.candidate(),
+				first.managedScope());
+		assertEquals("deleted_at IS NULL", table(same.candidate(), "staff").getIndexes().get("ux_staff_email").getWhere());
+		// The previous reviewed candidate: the managed predicate is replaced.
+		final SchemaDeclarationResult changed = postgres(StaffNarrowed.class).build().compile(first.candidate(),
+				first.managedScope(), BaselineProvenance.DECLARATION_CANDIDATE);
+		assertEquals("deleted_at IS NULL AND id > 0",
+				table(changed.candidate(), "staff").getIndexes().get("ux_staff_email").getWhere());
+		assertTrue(codes(changed).contains(Code.EXPRESSION_REPLACED), changed.notes()::toString);
+	}
+
+	@DbTable("staff")
+	record StaffRenamed(@DbId int id, Integer deptId, @DbColumn(length = 50) String fullName,
+			@DbColumn(length = 50) String email, @DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
+	}
+
+	@Test
+	void renamesFollowIncludedColumnsButNotPredicates() {
+		final SchemaDeclarationResult first = postgres(Staff.class).build().compile();
+		final SchemaDeclarationResult renamed = postgres(StaffRenamed.class)
+				.columnRenames(ColumnRenameDeclarations
+						.of(List.of(new ColumnRenameDeclaration(null, null, "staff", "name", "full_name", null))))
+				.build().compile(first.candidate(), first.managedScope());
+		final Table staff = table(renamed.candidate(), "staff");
+		assertEquals(List.of("email", "full_name"), includes(staff.getIndexes().get("ix_staff_dept")).stream().sorted()
+				.toList());
+		assertTrue(codes(renamed).contains(Code.EXPRESSION_ON_RENAMED_TABLE), renamed.notes()::toString);
 	}
 }

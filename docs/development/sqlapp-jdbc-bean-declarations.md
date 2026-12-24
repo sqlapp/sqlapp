@@ -184,6 +184,38 @@ kind supports equivalent nonkey semantics and has tests. Fail unsupported target
 before emitting runnable DDL; no automatic emulation or new support claim follows
 from the annotation alone.
 
+Implemented (2026-12-24), stage 1b:
+
+- `DbIndex` has `where`, `noWhere`, `includes` and `noIncludes` with the tables
+  above. A declared index starts from a clone of the baseline index, so its kind,
+  vendor options and unstated predicate or payload survive key and uniqueness
+  changes. A new predicate is checked against the baseline like a CHECK
+  condition, with the same provenance rule and `EXPRESSION_AS_WRITTEN` and
+  `EXPRESSION_REPLACED` notes. Included columns are written in ordinal column-name
+  order. Duplicate detection compares keys, uniqueness, predicate and included
+  columns as a set.
+- `IndexCollection.find` first matches a name anywhere in the collection, then
+  falls back to the one index of the same keys, uniqueness, kind, predicate and
+  included columns; several candidates match none. It is also the duplicate check
+  of `addAll`, so same-key indexes that differ in predicate or payload are no
+  longer dropped there. `Index.equals` compares included columns as a set, so
+  their order alone changes no SQL. A column rename now also renames included
+  column references; it previously renamed the key columns a second time instead.
+- `AbstractCreateIndexFactory.handlesWhere(Index)` and `handlesIncludes(Index)`
+  state whether a factory writes or rejects the feature itself. The base
+  `createSql`, `addObjectDetail` and every dialect override of `addObjectDetail`
+  call `checkFeatures`, which rejects what the factory would leave out. This now
+  rejects instead of dropping on H2, HSQLDB, MySQL and MariaDB (predicates),
+  Oracle, SAP HANA, Informix, Access, Db2 for Linux, UNIX and Windows, PostgreSQL
+  before 11 (included columns), SQL Server 2000 (both) and 2005 (predicates), and
+  Dr.Sum (included columns);
+  dialects that already wrote or rejected a feature keep their behavior and
+  messages. The compiler generates the index SQL with the target dialect, so the
+  failure is a declaration error.
+- Deviation: no note reports that SQL Server makes an index with included columns
+  and no kind nonclustered; sqlapp leaves the kind unset and the database default
+  applies.
+
 ### CHECK constraints
 
 Proposed repeatable type annotation: `DbCheck(name, expression)`. Both elements

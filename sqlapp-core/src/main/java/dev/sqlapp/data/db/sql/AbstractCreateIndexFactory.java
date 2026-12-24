@@ -45,10 +45,58 @@ public abstract class AbstractCreateIndexFactory<S extends AbstractSqlBuilder<?>
 		if (!createIndex(obj)) {
 			return sqlList;
 		}
+		checkFeatures(obj);
 		final S builder = createSqlBuilder();
 		addCreateObject(obj, builder);
 		addSql(sqlList, builder, SqlType.CREATE, obj);
 		return sqlList;
+	}
+
+	/**
+	 * Whether this factory writes {@link Index#getWhere()} of the index into the
+	 * SQL, or rejects it with a message of its own. When {@code false},
+	 * {@link #checkFeatures(Index)} rejects a predicate, so that it is never left
+	 * out of the SQL silently.
+	 *
+	 * @param index the index to create
+	 * @return {@code true} when this factory takes care of the predicate
+	 */
+	public boolean handlesWhere(final Index index) {
+		return false;
+	}
+
+	/**
+	 * Whether this factory writes {@link Index#getIncludes()} of the index into the
+	 * SQL, or rejects them with a message of its own; see
+	 * {@link #handlesWhere(Index)}.
+	 *
+	 * @param index the index to create
+	 * @return {@code true} when this factory takes care of the included columns
+	 */
+	public boolean handlesIncludes(final Index index) {
+		return false;
+	}
+
+	/**
+	 * Fails for a predicate or included columns that this factory would leave out
+	 * of the SQL. Every override of {@link #addObjectDetail(Index, Table, AbstractSqlBuilder)}
+	 * that does not call this implementation calls it first.
+	 *
+	 * @param index the index to create
+	 * @throws IllegalArgumentException when the SQL would lose a part of the index
+	 */
+	protected void checkFeatures(final Index index) {
+		final String what;
+		if (!CommonUtils.isEmpty(index.getWhere()) && !handlesWhere(index)) {
+			what = "a WHERE predicate";
+		} else if (!index.getIncludes().isEmpty() && !handlesIncludes(index)) {
+			what = "included columns";
+		} else {
+			return;
+		}
+		throw new IllegalArgumentException("Index " + index.getName() + " has " + what + ", which sqlapp cannot"
+				+ " create for " + (getDialect() == null ? "this database" : getDialect().getProductName())
+				+ "; remove it, or create the index in a separate reviewed migration");
 	}
 
 	protected boolean createIndex(final Index obj) {
@@ -74,6 +122,7 @@ public abstract class AbstractCreateIndexFactory<S extends AbstractSqlBuilder<?>
 	 */
 	@Override
 	public void addObjectDetail(final Index obj, final Table table, final S builder) {
+		checkFeatures(obj);
 		addUnique(obj, table, builder);
 		builder.name(obj, false);
 		if (obj.getIndexType() != null && this.getDialect().supportsIndexType(table, obj, obj.getIndexType())) {

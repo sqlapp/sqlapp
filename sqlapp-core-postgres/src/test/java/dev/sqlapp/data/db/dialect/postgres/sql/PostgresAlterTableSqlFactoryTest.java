@@ -290,4 +290,29 @@ public class PostgresAlterTableSqlFactoryTest extends AbstractPostgresSqlFactory
 		org.junit.jupiter.api.Assertions.assertFalse(cleared.stream().anyMatch(text -> text.contains("IS IS")));
 	}
 
+	private static Table indexed(final String where, final String... includes) {
+		final Table table = new Table("emp");
+		table.getColumns().add(new Column("dept_id").setDataType(DataType.INT));
+		table.getColumns().add(new Column("name").setDataType(DataType.VARCHAR).setLength(10));
+		table.getColumns().add(new Column("email").setDataType(DataType.VARCHAR).setLength(10));
+		final dev.sqlapp.data.schemas.Index index = table.getIndexes().add("ix_emp_dept", table.getColumns().get("dept_id"));
+		index.setWhere(where);
+		index.getIncludes().add(includes);
+		return table;
+	}
+
+	@Test
+	public void indexPredicateAndPayloadChangesRecreateTheIndex() {
+		final String sql = String.join(";", sqlFactory.createDiffSql(indexed("name IS NULL", "email").diff(
+				indexed("name IS NOT NULL", "email"))).stream().map(SqlOperation::getSqlText).toList());
+		org.junit.jupiter.api.Assertions.assertTrue(sql.contains("DROP INDEX") && sql.contains("WHERE name IS NOT NULL")
+				&& sql.contains("INCLUDE"), sql);
+		final String payload = String.join(";", sqlFactory.createDiffSql(indexed(null, "email").diff(
+				indexed(null, "email", "name"))).stream().map(SqlOperation::getSqlText).toList());
+		org.junit.jupiter.api.Assertions.assertTrue(payload.contains("DROP INDEX") && payload.contains("INCLUDE"),
+				payload);
+		org.junit.jupiter.api.Assertions.assertEquals(State.Unchanged,
+				indexed(null, "name", "email").diff(indexed(null, "email", "name")).getState(),
+				"Order of included columns is no change");
+	}
 }

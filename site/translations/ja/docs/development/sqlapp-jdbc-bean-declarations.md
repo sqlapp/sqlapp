@@ -162,6 +162,30 @@ SQL Serverの初期対象は、任意のWHEREを併用できる行ストアの�
 未対応なら実行可能DDLの出力前に失敗させます。アノテーションの追加だけで自動代替や
 新しい対応表明は行いません。
 
+段階1bを実装しました（2026-12-24）。
+
+- `DbIndex`に`where`、`noWhere`、`includes`、`noIncludes`を追加し、上の表のとおりに扱います。
+  宣言した索引はベースラインの索引の複製から作るため、種別、製品固有のオプション、指定していない
+  条件や付加列は、キーや一意性を変えても残ります。新しい条件はCHECK制約の条件と同じように
+  ベースラインと比べ、同じ由来の規則と、`EXPRESSION_AS_WRITTEN`・`EXPRESSION_REPLACED`の注意事項を使います。
+  付加列は列名の順（大文字小文字を区別する文字コード順）で書き出します。重複の検出では、キー、一意性、
+  条件、および集合としての付加列を比べます。
+- `IndexCollection.find`は、まずコレクション全体から名前の一致を探し、なければキー、一意性、種別、条件、
+  付加列が同じ索引が1つだけの場合にそれを返します。候補が複数ならどれにも一致しません。これは`addAll`の
+  重複判定でもあるため、キーが同じで条件や付加列が違う索引が捨てられなくなりました。`Index.equals`は
+  付加列を集合として比べるため、順序だけの違いではSQLが出ません。列名の変更で付加列の参照も変わるように
+  なりました。以前は付加列の代わりにキー列をもう一度変更していました。
+- `AbstractCreateIndexFactory.handlesWhere(Index)`と`handlesIncludes(Index)`は、ファクトリがその機能を
+  自分で書き出すか拒否するかを示します。基底の`createSql`、`addObjectDetail`、Dialectによる
+  `addObjectDetail`のすべてのオーバーライドは`checkFeatures`を呼び、ファクトリが省略してしまうものを
+  拒否します。これにより、H2、HSQLDB、MySQLとMariaDB（条件）、Oracle、SAP HANA、Informix、Access、
+  Db2 for Linux, UNIX and Windows、PostgreSQL 11より前（付加列）、SQL Server 2000（両方）と2005（条件）、
+  Dr.Sum（付加列）では、
+  省略せずに拒否するようになりました。すでに書き出すか拒否していたDialectは、動作とメッセージを変えていません。
+  コンパイラーは対象Dialectで索引のSQLを生成するため、失敗は宣言のエラーになります。
+- 設計との違い: SQL Serverで付加列があり種類を指定していない索引が非クラスター化になることは、注意事項で
+  報告しません。sqlappは種類を設定せず、データベースの既定値に任せます。
+
 ### CHECK制約 {#check-constraints}
 
 型に付ける繰り返し可能なアノテーション`DbCheck(name, expression)`を提案します。

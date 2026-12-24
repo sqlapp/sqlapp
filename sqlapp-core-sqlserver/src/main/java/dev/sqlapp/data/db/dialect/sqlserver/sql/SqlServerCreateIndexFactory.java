@@ -42,7 +42,18 @@ public class SqlServerCreateIndexFactory extends AbstractCreateIndexFactory<SqlS
 		implements AddTableObjectDetailFactory<Index, SqlServerSqlBuilder> {
 
 	@Override
+	public boolean handlesWhere(final Index index) {
+		return nativeOrColumnStore(index);
+	}
+
+	@Override
+	public boolean handlesIncludes(final Index index) {
+		return nativeOrColumnStore(index);
+	}
+
+	@Override
 	public void addObjectDetail(final Index obj, final Table table, final SqlServerSqlBuilder builder) {
+		checkFeatures(obj);
 		if (obj.getIndexType() == IndexType.Json || obj.getIndexType() == IndexType.Vector) {
 			addNativeIndex(obj, table, builder);
 			return;
@@ -106,6 +117,12 @@ public class SqlServerCreateIndexFactory extends AbstractCreateIndexFactory<SqlS
 		String filegroup = index.getSpecifics().get(SqlServer2000IndexReader.FILE_GROUP_NAME);
 		if (!CommonUtils.isEmpty(filegroup))
 			builder.on().space()._add("[")._add(filegroup.replace("]", "]]"))._add("]");
+	}
+
+	/** JSON, VECTOR and columnstore indexes check WHERE and INCLUDE themselves. */
+	private static boolean nativeOrColumnStore(final Index index) {
+		return index.getIndexType() == IndexType.Json || index.getIndexType() == IndexType.Vector
+				|| isColumnStore(index);
 	}
 
 	protected static boolean isColumnStore(final Index obj) {

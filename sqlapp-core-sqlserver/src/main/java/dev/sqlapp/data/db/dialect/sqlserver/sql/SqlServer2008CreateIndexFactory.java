@@ -27,6 +27,11 @@ import dev.sqlapp.util.CommonUtils;
 public class SqlServer2008CreateIndexFactory extends SqlServer2005CreateIndexFactory {
 
 	@Override
+	public boolean handlesWhere(final Index index) {
+		return true;
+	}
+
+	@Override
 	protected void addIncludesAfter(final Index obj, final Table table, final SqlServerSqlBuilder builder) {
 		addFilter(obj, table, builder);
 	}

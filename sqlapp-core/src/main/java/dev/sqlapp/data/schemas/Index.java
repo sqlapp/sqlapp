@@ -24,6 +24,7 @@ import static dev.sqlapp.util.CommonUtils.coalesce;
 import static dev.sqlapp.util.CommonUtils.eq;
 import static dev.sqlapp.util.CommonUtils.isEmpty;
 
+import java.util.Comparator;
 import java.util.function.Supplier;
 
 import javax.xml.stream.XMLStreamException;
@@ -167,6 +168,32 @@ public final class Index extends AbstractSchemaObject<Index>
 		return getParent().getParent();
 	}
 
+	/** Comparator of included columns: by name, case-sensitive, locale-independent. */
+	static final Comparator<ReferenceColumn> INCLUDE_ORDER = Comparator.comparing(ReferenceColumn::getName,
+			Comparator.nullsFirst(Comparator.naturalOrder()));
+
+	/**
+	 * The included columns ordered by {@link #INCLUDE_ORDER}, without changing this
+	 * index; the collection itself when it is in that order.
+	 */
+	ReferenceColumnCollection sortedIncludes() {
+		if (isSorted(includes)) {
+			return includes;
+		}
+		final ReferenceColumnCollection sorted = includes.clone();
+		sorted.sort(INCLUDE_ORDER);
+		return sorted;
+	}
+
+	private static boolean isSorted(final ReferenceColumnCollection columns) {
+		for (int i = 1; i < columns.size(); i++) {
+			if (INCLUDE_ORDER.compare(columns.get(i - 1), columns.get(i)) > 0) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -193,7 +220,9 @@ public final class Index extends AbstractSchemaObject<Index>
 		if (!equals(SchemaObjectProperties.REFERENCE_COLUMNS, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaObjectProperties.INCLUDED_COLUMNS, val, equalsHandler)) {
+		// Included columns are a set: their order means nothing to the database.
+		if (!equals(SchemaObjectProperties.INCLUDED_COLUMNS.getLabel(), val, sortedIncludes(), val.sortedIncludes(),
+				equalsHandler)) {
 			return false;
 		}
 		if (!equals(SchemaProperties.WHERE, val, equalsHandler)) {

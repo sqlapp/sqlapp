@@ -42,6 +42,11 @@ import dev.sqlapp.util.CommonUtils;
  * 
  */
 public class PostgresCreateIndexFactory extends AbstractCreateIndexFactory<PostgresSqlBuilder> {
+
+	@Override
+	public boolean handlesWhere(final Index index) {
+		return true;
+	}
 	public static final String METHOD = "postgres.index.method";
 	public static final String OPTIONS = "postgres.index.options";
 	public static final String KEYS = "postgres.index.keys";
@@ -61,6 +66,7 @@ public class PostgresCreateIndexFactory extends AbstractCreateIndexFactory<Postg
 
 	@Override
 	public void addObjectDetail(final Index obj, final Table table, final PostgresSqlBuilder builder) {
+		checkFeatures(obj);
 		String keys = catalogKeys(obj);
 		if (keys == null) {
 			super.addObjectDetail(obj, table, builder);

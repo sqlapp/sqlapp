@@ -33,6 +33,11 @@ import dev.sqlapp.util.CommonUtils;
 public class Postgres110CreateIndexFactory extends Postgres95CreateIndexFactory {
 
 	@Override
+	public boolean handlesIncludes(final Index index) {
+		return true;
+	}
+
+	@Override
 	protected void addIncludes(final Index obj, final Table table, final PostgresSqlBuilder builder) {
 		if (!CommonUtils.isEmpty(obj.getIncludes())) {
 			builder.lineBreak().include().space().brackets(() -> {

@@ -35,6 +35,7 @@ public class OracleCreateIndexFactory extends AbstractCreateIndexFactory<OracleS
 
 	@Override
 	public void addObjectDetail(Index index, Table table, OracleSqlBuilder builder) {
+		checkFeatures(index);
 		String definition = dev.sqlapp.data.db.dialect.oracle.util.OracleIndexDefinition.get(index);
 		if (definition != null) {
 			builder.space()._add(definition);

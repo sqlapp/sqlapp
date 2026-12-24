@@ -37,6 +37,38 @@ column a `scale` with its fractional seconds digits, because the default differs
 between databases. All problems are reported together. Use `@DbIndex` for
 indexes, and `typeName` for a database type such as `jsonb`.
 
+### Indexes
+
+`@DbIndex` takes property names for the keys. `where` makes a partial or filtered
+index, and `includes` adds non-key columns:
+
+```java
+@DbIndex(name = "ux_employee_active_email", properties = "email",
+    unique = true, where = "deleted_at IS NULL")
+@DbIndex(name = "ix_employee_department", properties = "departmentId",
+    includes = {"name", "email"})
+```
+
+`where` is SQL as written after WHERE, without the keyword, using the database
+column names; property names are not replaced. `includes` takes property names,
+which must not be keys; their order means nothing, and sqlapp writes them ordered
+by column name. A unique partial index is unique only among the rows that satisfy
+the predicate: it is no key for merges or foreign keys.
+
+A predicate or included columns that Java does not state keep their baseline
+value, also when the keys or uniqueness change. `noWhere = true` and
+`noIncludes = true` remove them. A changed predicate follows the rule of CHECK
+conditions: a different text against an exported baseline fails, and the
+previous reviewed candidate with `baselineReportFile` allows the change. Changing
+a predicate or the included columns recreates the index.
+
+The task fails when the database cannot create the feature instead of leaving it
+out. sqlapp writes predicates for PostgreSQL, SQL Server 2008 and later, SQLite,
+Firebird 5 and later, Spanner and Db2 for i, and included columns for PostgreSQL
+11 and later, SQL Server 2005 and later, Cockroach, Spanner, Phoenix and unique
+indexes of Db2 for z/OS, each with its own restrictions. On SQL Server an index with
+included columns and no stated kind is a nonclustered rowstore index.
+
 ### CHECK constraints
 
 `@DbCheck` declares a table CHECK constraint. Write the condition without the
@@ -199,7 +231,7 @@ scope is read as having no managed sequences.
 ## Add what Java cannot state
 
 `supplementFiles` takes Schema XML files with check constraints, partitions,
-sequences, views, or further column details. A value that the supplement and Java
+sequences, views, expression or vendor-specific indexes, or further column details. A value that the supplement and Java
 state differently is an error.
 
 ## Optional settings

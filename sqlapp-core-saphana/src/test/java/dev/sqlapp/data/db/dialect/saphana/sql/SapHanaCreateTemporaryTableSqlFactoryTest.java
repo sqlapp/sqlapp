@@ -77,6 +77,15 @@ public class SapHanaCreateTemporaryTableSqlFactoryTest extends AbstractSapHanaSq
 		assertEquals(expected, operation.getSqlText());
 	}
 
+	@Test
+	public void indexPredicateIsRejectedInsteadOfDropped() {
+		Table table1 = getTable1("tableA");
+		table1.getIndexes().get("indexa").setWhere("cold>2");
+		IllegalArgumentException e = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+				() -> operation.createSql(table1));
+		org.junit.jupiter.api.Assertions.assertTrue(e.getMessage().contains("WHERE predicate"), e.getMessage());
+	}
+
 	private Table getTable(String tableName) {
 		Table table = new Table(tableName);
 		return table;
@@ -126,8 +135,6 @@ public class SapHanaCreateTemporaryTableSqlFactoryTest extends AbstractSapHanaSq
 		index.getSpecifics().put("fillfactor", 50);
 		index.getSpecifics().put("buffering", "off");
 		index.setRemarks("idx comment");
-		//
-		index.setWhere("cold>2");
 		ExcludeConstraint excludeConstraint = new ExcludeConstraint("exc1");
 		excludeConstraint.addColumn("colb", "&&");
 		table.getConstraints().add(excludeConstraint);

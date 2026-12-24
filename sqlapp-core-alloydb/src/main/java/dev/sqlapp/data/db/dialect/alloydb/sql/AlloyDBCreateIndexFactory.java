@@ -14,6 +14,7 @@ public class AlloyDBCreateIndexFactory extends Postgres150CreateIndexFactory {
 
 	@Override
 	public void addObjectDetail(Index index, Table table, PostgresSqlBuilder builder) {
+		checkFeatures(index);
 		String method = index.getSpecifics().get(METHOD);
 		if (method == null && index.getIndexType() != dev.sqlapp.data.schemas.IndexType.Vector) {
 			super.addObjectDetail(index, table, builder);

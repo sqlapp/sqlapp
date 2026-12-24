@@ -12,6 +12,16 @@ import dev.sqlapp.data.schemas.Table;
  * columns.
  */
 public class VerticaCreateIndexFactory extends AbstractCreateIndexFactory<VerticaSqlBuilder> {
+
+	@Override
+	public boolean handlesWhere(final Index index) {
+		return true;
+	}
+
+	@Override
+	public boolean handlesIncludes(final Index index) {
+		return true;
+	}
 	@Override
 	public void addCreateObject(Index index, VerticaSqlBuilder builder) {
 		if (index.getDefinition() != null && !index.getDefinition().isEmpty()) {
@@ -34,6 +44,7 @@ public class VerticaCreateIndexFactory extends AbstractCreateIndexFactory<Vertic
 
 	@Override
 	public void addObjectDetail(Index index, Table table, VerticaSqlBuilder builder) {
+		checkFeatures(index);
 		if (index.getIndexType() != IndexType.FullText || index.isUnique())
 			throw new IllegalArgumentException(
 					"Vertica supports CREATE TEXT INDEX, not ordinary/unique indexes: " + index.getName());

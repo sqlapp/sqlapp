@@ -33,6 +33,34 @@ public class Employee {
 必要です。時刻と日時の列には、小数秒の桁数を示す `scale` が必要です。既定の桁数がデータベースによって異なるためです。
 問題はまとめて報告します。索引には `@DbIndex`、`jsonb` などのデータベース固有の型には `typeName` を使います。
 
+### 索引 {#indexes}
+
+`@DbIndex` のキーはプロパティ名で指定します。`where` を指定すると部分索引（フィルター選択索引）になり、
+`includes` はキー以外の列を追加します。
+
+```java
+@DbIndex(name = "ux_employee_active_email", properties = "email",
+    unique = true, where = "deleted_at IS NULL")
+@DbIndex(name = "ix_employee_department", properties = "departmentId",
+    includes = {"name", "email"})
+```
+
+`where` はWHEREの後に書くSQLそのもので、キーワードは付けず、データベースの列名を使います。
+プロパティ名は置き換えません。`includes` にはプロパティ名を指定します。キーの列は指定できません。
+順序には意味がなく、sqlappは列名の順に書き出します。一意の部分索引は、条件を満たす行の間だけで一意です。
+マージや外部キーのキーにはなりません。
+
+Javaで指定していない条件と付加列は、キーや一意性を変えてもベースラインの値のままです。
+`noWhere = true` と `noIncludes = true` で削除します。条件の変更はCHECK制約の条件と同じ規則に従います。
+エクスポートしたベースラインと文字列が違う場合は失敗し、前回レビューした候補を `baselineReportFile` と
+合わせて指定すると変更できます。条件や付加列を変えると、索引を作り直します。
+
+データベースがその機能を作れない場合は、省略せずにタスクを失敗させます。sqlappが条件を書き出すのは
+PostgreSQL、SQL Server 2008以降、SQLite、Firebird 5以降、Spanner、Db2 for iです。付加列を書き出すのは
+PostgreSQL 11以降、SQL Server 2005以降、Cockroach、Spanner、Phoenix、Db2 for z/OSの一意索引です。
+それぞれに固有の制限があります。SQL Serverでは、付加列があり種類を指定していない索引は、
+非クラスター化のrowstore索引になります。
+
 ### CHECK制約 {#check-constraints}
 
 `@DbCheck` はテーブルのCHECK制約を宣言します。条件は `CHECK` キーワードを付けずに、
@@ -180,7 +208,7 @@ drops:
 
 ## Javaで書けないものを補う {#add-what-java-cannot-state}
 
-`supplementFiles` には、チェック制約、パーティション、シーケンス、ビュー、列の追加情報などを書いたSchema XMLを指定します。
+`supplementFiles` には、チェック制約、パーティション、シーケンス、ビュー、式やデータベース固有の索引、列の追加情報などを書いたSchema XMLを指定します。
 同じ項目の値がJavaと食い違う場合はエラーです。
 
 ## 任意の設定 {#optional-settings}

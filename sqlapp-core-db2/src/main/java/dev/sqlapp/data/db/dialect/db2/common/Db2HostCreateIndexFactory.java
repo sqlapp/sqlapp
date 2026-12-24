@@ -18,6 +18,16 @@ import dev.sqlapp.util.AbstractSqlBuilder;
  * that the target product cannot express fail instead of being dropped.
  */
 public class Db2HostCreateIndexFactory extends CreateIndexFactory {
+
+	@Override
+	public boolean handlesWhere(final Index index) {
+		return true;
+	}
+
+	@Override
+	public boolean handlesIncludes(final Index index) {
+		return true;
+	}
 	@Override
 	protected boolean createIndex(Index index) {
 		// Readers exclude constraint-owned indexes by catalog identity. An ordinary
@@ -27,6 +37,7 @@ public class Db2HostCreateIndexFactory extends CreateIndexFactory {
 
 	@Override
 	public void addObjectDetail(Index index, Table table, AbstractSqlBuilder<?> builder) {
+		checkFeatures(index);
 		Platform platform = ((AbstractDb2HostDialect) getDialect()).getPlatform();
 		if (table == null || index.getColumns().isEmpty() || !index.getDefinition().isEmpty()
 				|| index.getIndexType() != null || index.getPartitioning() != null)

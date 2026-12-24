@@ -31,6 +31,7 @@ public class Db2_1215CreateIndexFactory extends Db2CreateIndexFactory {
 
 	@Override
 	public void addObjectDetail(final Index index, final Table table, final AbstractSqlBuilder<?> builder) {
+		checkFeatures(index);
 		if (index.getIndexType() != IndexType.Vector) {
 			super.addObjectDetail(index, table, builder);
 			return;

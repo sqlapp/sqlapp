@@ -157,18 +157,38 @@ public final class IndexCollection extends AbstractSchemaObjectCollection<Index>
 	 */
 	@Override
 	public Index find(Index obj) {
-		for (Index index : this) {
-			if (!eq(index.getTableName(), obj.getTableName())) {
-				continue;
-			}
-			if (eq(index.getName(), obj.getName())) {
-				return index;
-			}
-			if (eq(index.getColumns(), obj.getColumns())) {
-				return index;
+		// A matching name anywhere in the collection wins over a same-key index before it.
+		if (obj.getName() != null) {
+			for (Index index : this) {
+				if (eq(index.getTableName(), obj.getTableName()) && eq(index.getName(), obj.getName())) {
+					return index;
+				}
 			}
 		}
-		return null;
+		// Otherwise the one index of the same structure, such as a renamed index.
+		// Indexes that differ in a predicate or included columns are different;
+		// several candidates are ambiguous and match none.
+		Index found = null;
+		for (Index index : this) {
+			if (!eq(index.getTableName(), obj.getTableName()) || !sameStructure(index, obj)) {
+				continue;
+			}
+			if (found != null) {
+				return null;
+			}
+			found = index;
+		}
+		return found;
+	}
+
+	/**
+	 * Whether two indexes have the same ordered keys, uniqueness, kind, predicate
+	 * and included columns, the latter in any order.
+	 */
+	private static boolean sameStructure(final Index index, final Index other) {
+		return index.isUnique() == other.isUnique() && eq(index.getIndexType(), other.getIndexType())
+				&& eq(index.getWhere(), other.getWhere()) && eq(index.getColumns(), other.getColumns())
+				&& eq(index.sortedIncludes(), other.sortedIncludes());
 	}
 
 	@Override

@@ -16,6 +16,11 @@ import dev.sqlapp.util.CommonUtils;
 
 /** Firebird indexes have a single direction for all keys. */
 public class FirebirdCreateIndexFactory extends AbstractCreateIndexFactory<FirebirdSqlBuilder> {
+
+	@Override
+	public boolean handlesWhere(final Index index) {
+		return true;
+	}
 	@Override
 	protected boolean createIndex(Index index) {
 		dev.sqlapp.data.db.dialect.firebird.util.FirebirdPrivilege.identifier(index.getName(), "index name");
@@ -30,6 +35,7 @@ public class FirebirdCreateIndexFactory extends AbstractCreateIndexFactory<Fireb
 
 	@Override
 	public void addObjectDetail(Index obj, Table table, FirebirdSqlBuilder builder) {
+		checkFeatures(obj);
 		if (table == null || obj.getColumns().isEmpty()) {
 			throw new IllegalArgumentException("Firebird index requires a table and at least one key");
 		}

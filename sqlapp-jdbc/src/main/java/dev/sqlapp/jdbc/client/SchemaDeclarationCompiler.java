@@ -936,26 +936,131 @@ final class SchemaDeclarationCompiler {
 		spec.constraintNames.add(unique.name());
 	}
 
-	private static void overlayIndex(final TableSpec spec, final DbIndex declared) {
+	private static final java.util.regex.Pattern WHERE_KEYWORD = java.util.regex.Pattern.compile("(?i)^\\s*WHERE\\b");
+
+	private void overlayIndex(final TableSpec spec, final DbIndex declared) {
 		final Table table = spec.table;
+		final String what = "@DbIndex " + declared.name() + " of " + spec.label;
 		final List<Column> columns = columns(spec, declared.properties(), "@DbIndex " + declared.name());
 		requireNew(spec.indexNames, declared.name(), table);
+		final String where = declared.where();
+		if (!where.isEmpty() && where.isBlank()) {
+			throw invalid(what + " has a blank where; leave it empty to keep the baseline predicate");
+		}
+		if (WHERE_KEYWORD.matcher(where).find()) {
+			throw invalid(what + " starts with the WHERE keyword; write only the predicate: " + where);
+		}
+		if (!where.isEmpty() && declared.noWhere()) {
+			throw invalid(what + " states both where and noWhere; use one");
+		}
+		if (declared.includes().length > 0 && declared.noIncludes()) {
+			throw invalid(what + " states both includes and noIncludes; use one");
+		}
+		final List<String> includes = declared.includes().length == 0 ? null
+				: columnNames(columns(spec, declared.includes(), "@DbIndex " + declared.name() + " includes"))
+						.stream().sorted().toList();
 		final Index existing = index(table, declared.name());
-		if (existing != null && existing.isUnique() == declared.unique()
-				&& names(existing.getColumns()).equals(columnNames(columns))) {
+		// The effective values: stated, cleared or kept from the baseline.
+		String effectiveWhere = !where.isEmpty() ? where.strip()
+				: declared.noWhere() || existing == null ? null : existing.getWhere();
+		final List<String> effectiveIncludes = includes != null ? includes
+				: declared.noIncludes() || existing == null ? List.of() : names(existing.getIncludes());
+		final List<String> keys = columnNames(columns);
+		final List<String> overlap = effectiveIncludes.stream().filter(c -> contains(keys, c)).toList();
+		if (!overlap.isEmpty()) {
+			throw invalid(what + " has the key columns " + overlap + " also as included columns"
+					+ (includes == null ? " of the baseline; state includes or noIncludes" : ""));
+		}
+		if (existing != null && !where.isEmpty() && existing.getWhere() != null && !existing.getWhere().isBlank()
+				&& !existing.getWhere().equals(effectiveWhere)) {
+			if (ExpressionTexts.sameText(existing.getWhere(), effectiveWhere)) {
+				// Keep the baseline text: an equal predicate needs no DDL.
+				effectiveWhere = existing.getWhere();
+			} else if (!(provenance == BaselineProvenance.DECLARATION_CANDIDATE
+					&& previouslyManagedIndex(table, existing))) {
+				throw invalid(what + " differs from the baseline predicate: baseline " + existing.getWhere()
+						+ ", declared " + effectiveWhere + ". sqlapp cannot tell a real change from the database"
+						+ " rewriting the same expression, so no change SQL is generated. If both mean the same,"
+						+ " declare the baseline text. To change the predicate, use the previous reviewed candidate"
+						+ " as the baseline with its report as baselineReportFile, or change it in a separate"
+						+ " reviewed migration");
+			} else {
+				note(Code.EXPRESSION_REPLACED, name(table) + "." + existing.getName(),
+						"The index predicate changes from " + existing.getWhere() + " to " + effectiveWhere
+								+ "; the SQL recreates the index");
+			}
+		}
+		if (!where.isEmpty()) {
+			note(Code.EXPRESSION_AS_WRITTEN, name(table) + "." + declared.name(),
+					"The index predicate is SQL as written; nameCase, property mapping and column renames do not"
+							+ " change it. It must use the final column names of the table: "
+							+ String.join(", ", columns(table)));
+		}
+		final String finalWhere = effectiveWhere;
+		if (existing != null && existing.isUnique() == declared.unique() && names(existing.getColumns()).equals(keys)
+				&& java.util.Objects.equals(existing.getWhere(), finalWhere)
+				&& sorted(names(existing.getIncludes())).equals(sorted(effectiveIncludes))) {
 			spec.indexNames.add(existing.getName());
 			return;
 		}
-		table.getIndexes().stream().filter(i -> i != existing && i.isUnique() == declared.unique()
-				&& i.getWhere() == null && names(i.getColumns()).equals(columnNames(columns))).findFirst()
-				.ifPresent(i -> {
+		table.getIndexes().stream()
+				.filter(i -> i != existing && i.isUnique() == declared.unique() && names(i.getColumns()).equals(keys)
+						&& java.util.Objects.equals(blankToNull(i.getWhere()), blankToNull(finalWhere))
+						&& sorted(names(i.getIncludes())).equals(sorted(effectiveIncludes)))
+				.findFirst().ifPresent(i -> {
 					throw duplicate("index", i.getName(), declared.name(), table);
 				});
+		// Start from the baseline index, so that unstated details such as its kind stay.
+		final Index index = existing == null ? new Index(declared.name()) : existing.clone();
+		index.setName(declared.name());
+		index.setUnique(declared.unique());
+		if (existing == null || !names(existing.getColumns()).equals(keys)) {
+			index.getColumns().clear();
+			for (final Column column : columns) {
+				index.getColumns().add(column);
+			}
+		}
+		index.setWhere(finalWhere);
+		if (existing == null || !sorted(names(existing.getIncludes())).equals(sorted(effectiveIncludes))
+				|| includes != null) {
+			index.getIncludes().clear();
+			index.getIncludes().add(effectiveIncludes.toArray(String[]::new));
+		}
 		if (existing != null) {
 			table.getIndexes().remove(existing);
 		}
-		table.getIndexes().add(declared.name(), declared.unique(), columns.toArray(Column[]::new));
+		table.getIndexes().add(index);
 		spec.indexNames.add(declared.name());
+		checkIndexSql(table, index, what);
+	}
+
+	/** Fails when the database cannot create the predicate or the included columns. */
+	private void checkIndexSql(final Table table, final Index index, final String what) {
+		if ((index.getWhere() == null || index.getWhere().isBlank()) && index.getIncludes().isEmpty()) {
+			return;
+		}
+		final Dialect dialect = dialect();
+		if (dialect == null) {
+			return;
+		}
+		try {
+			dialect.createSqlFactoryRegistry().createSql(index, dev.sqlapp.data.db.sql.SqlType.CREATE);
+		} catch (final IllegalArgumentException | UnsupportedOperationException e) {
+			throw invalid(what + " cannot be created on " + dialect.getProductName() + ": " + e.getMessage());
+		}
+	}
+
+	/** Whether the previous scope manages the index, so that its predicate was declared. */
+	private boolean previouslyManagedIndex(final Table table, final Index index) {
+		return previous.find(table).map(managed -> contains(managed.indexes(), index.getName())).orElse(false);
+	}
+
+	private static List<String> sorted(final List<String> names) {
+		return names.stream().sorted().toList();
+	}
+
+	private static String blankToNull(final String text) {
+		return text == null || text.isBlank() ? null : text;
 	}
 
 	/** Matches a CHECK keyword written at the start of a declared expression. */

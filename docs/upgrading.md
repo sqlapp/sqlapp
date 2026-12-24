@@ -34,6 +34,32 @@ GitHub repository URLs are unchanged. Regenerate generated code and documentatio
 that refers to the old packages. Schema XML element names and database SQL are
 unchanged by the package rename; custom class-name settings must be updated.
 
+## Index predicates, included columns and index matching
+
+SQL generation no longer drops an index predicate (`Index.where`) or included
+columns (`Index.getIncludes()`) that the target database cannot create; it fails
+with an error naming the index. This affects Schema XML, `generateDiffSql` and
+direct SQL generation for H2, HSQLDB, MySQL and MariaDB (predicates), Oracle, SAP
+HANA, Informix, Access and Db2 for Linux, UNIX and Windows (both), PostgreSQL
+before 11 (included columns), SQL Server 2000 (both) and 2005 (predicates), and
+Dr.Sum (included columns). Remove the feature from the Schema for such a target
+or keep the index in a separate migration. A custom `AbstractCreateIndexFactory`
+that writes these features must override `handlesWhere(Index)` or
+`handlesIncludes(Index)`; an override of `addObjectDetail` that does not call the
+base method should call `checkFeatures(index)` first.
+
+`IndexCollection.find` no longer matches an index by its key columns alone. A
+name match anywhere in the collection wins; otherwise only the one index with the
+same keys, uniqueness, kind, predicate and included columns matches. Schema diffs
+therefore drop and create an index whose predicate or included columns changed
+instead of pairing it with another same-key index, and `addAll` keeps same-key
+indexes that differ in them. The order of included columns is no longer a
+difference. Renaming a column also renames it in included columns.
+
+`@DbIndex` gains `where`, `noWhere`, `includes` and `noIncludes`. A declared
+index whose keys or uniqueness change now keeps the predicate, included columns,
+kind and options of the baseline index instead of becoming a plain index.
+
 ## Java schema declarations: sequences and file version 2
 
 `generateJavaSchema` writes `managed-scope.yaml` with `formatVersion: 2`, which
