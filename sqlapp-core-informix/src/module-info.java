@@ -23,9 +23,12 @@ module dev.sqlapp.core.informix {
 	requires dev.sqlapp.core;
 	exports dev.sqlapp.data.db.dialect.informix;
 	exports dev.sqlapp.data.db.dialect.informix.bulk;
+	exports dev.sqlapp.data.db.dialect.informix.model;
 	exports dev.sqlapp.data.db.dialect.informix.partition;
 //	exports dev.sqlapp.data.db.dialect.informix.metadata;
 	exports dev.sqlapp.data.db.dialect.informix.resolver;
+	provides dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider
+		with dev.sqlapp.data.db.dialect.informix.model.InformixMigrationModelExecutorProvider;
 	provides dev.sqlapp.jdbc.bulk.BulkInsertProvider
 		with dev.sqlapp.data.db.dialect.informix.bulk.InformixBulkInsertProvider;
 	provides dev.sqlapp.jdbc.bulk.BulkUpsertProvider

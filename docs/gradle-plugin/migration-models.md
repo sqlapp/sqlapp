@@ -1567,3 +1567,50 @@ failure keeps the models published before it.
   with its outcome; review the output and its lineage before retrying.
 
 The container tests run against Firebird 3.0.10, 4.0.2 and 5.0.
+
+## Informix models {#informix-models}
+
+IBM Informix 12.10 and later (`sqlapp-core-informix`) run VIEW, TABLE and
+INCREMENTAL models from the same command and Gradle task. In a logged database
+Informix DDL is transactional, so created outputs, ownership rows, rows, lineage
+and data tests commit or roll back as one transaction.
+
+- The database must be logged (`CREATE DATABASE ... WITH LOG`) and not MODE ANSI.
+  Connect with `DELIMIDENT=Y`, because every identifier is quoted, for example
+  `jdbc:informix-sqli://host:9088/mart:INFORMIXSERVER=informix;DELIMIDENT=Y`.
+- `schema` is the owner. Without it, outputs are owned by the connected user.
+  Table names are unique in an Informix database whatever their owner.
+- Informix has no object comments. Ownership and lineage are kept in the
+  `SQLAPP_TRANSFORM_STATE` table: one row per output with its name, the
+  `systables.tabid` sqlapp created and the incremental lineage. A relation
+  without a matching row is refused. The name is reserved.
+- The same rows are the run locks: a run locks one row per output in one order,
+  so sqlapp runs that write the same outputs exclude each other. Other writers are
+  not blocked. `lockTimeout` sets `SET LOCK MODE TO WAIT` in whole seconds
+  (3 by default); the previous lock mode is restored after the run.
+- `AUTO` replaces rows with DELETE and INSERT. Explicit `TRUNCATE` is rejected:
+  Informix allows no statement after TRUNCATE in a transaction. INCREMENTAL merges
+  on the declared primary key.
+- Rows are staged in temporary tables (`WITH NO LOG`). Values that would change
+  when cast to the output type are refused, including text Informix would
+  truncate and text whose trailing blanks it ignores in comparisons.
+- Informix has no `CREATE OR REPLACE VIEW`. A view is dropped and created again in
+  the run, with column names taken from the query. Its existing columns must stay
+  (new trailing columns are allowed), and its privileges are granted again.
+  Views with dependent views (DROP VIEW would drop them), column-level privileges,
+  or privileges granted by another user are refused.
+- Changed table columns or primary keys and view/table kind changes are refused;
+  `rebuildStructure` and tree steps are not supported. Tables with triggers,
+  incoming foreign keys, SERIAL columns, fragmentation or RAW (non-logging)
+  tables are refused.
+- Supported declared types: BOOLEAN, SMALLINT, INT, BIGINT, REAL, DOUBLE, DECIMAL,
+  NUMERIC, CHAR, VARCHAR (at most 255), LONGVARCHAR (`LVARCHAR`), NCHAR, NVARCHAR,
+  DATE, TIME, DATETIME and TIMESTAMP. Text columns need a length. A declared
+  `DECIMAL` without a scale gets scale 0, because Informix `DECIMAL(p)` is
+  floating point; undeclared floating-point decimal results are refused. VIEW
+  models need parameter-free SQL, and bound parameters are cast to a type taken
+  from their value. Identifiers hold 128 bytes.
+- Informix offers no lookup of a past transaction outcome, so evidence has no
+  `transactionId`; a lost commit acknowledgement must be reconciled manually.
+
+The container tests run against Informix 12.10.FC12, 14.10.FC9 and 15.0.1.0.3.

@@ -1147,3 +1147,44 @@ VIEW、TABLE、INCREMENTALモデルを実行できます。FirebirdはDDLをト�
   再実行の前に出力とリネージを確認してください。
 
 コンテナテストはFirebird 3.0.10、4.0.2、5.0で実行しています。
+
+## Informixのモデル {#informix-models}
+
+IBM Informix 12.10以降（`sqlapp-core-informix`）では、同じコマンド・Gradleタスクから
+VIEW、TABLE、INCREMENTALモデルを実行できます。ログ付きデータベースではInformixのDDLは
+トランザクションに含まれるため、作成した出力、所有権の行、行、リネージ、データテストを
+1つのトランザクションとしてまとめてコミットまたはロールバックします。
+
+- データベースはログ付き（`CREATE DATABASE ... WITH LOG`）で、MODE ANSIでない必要があります。
+  識別子はすべて引用符で囲むため、`DELIMIDENT=Y`で接続してください。例:
+  `jdbc:informix-sqli://host:9088/mart:INFORMIXSERVER=informix;DELIMIDENT=Y`
+- `schema`は所有者です。省略すると、接続ユーザーが出力を所有します。
+  Informixのデータベースでは、所有者が違っても表名は一意です。
+- Informixにはオブジェクトのコメントがありません。所有権とリネージは`SQLAPP_TRANSFORM_STATE`表に保持します。
+  出力ごとに、名前、sqlappが作成した`systables.tabid`、増分リネージを1行で記録します。
+  一致する行のない関係は拒否します。この名前は予約済みです。
+- 同じ行を実行のロックにも使います。実行は出力ごとに1行を一定の順序でロックするため、
+  同じ出力に書き込むsqlappの実行同士は排他されます。他の書き込みはブロックしません。
+  `lockTimeout`は`SET LOCK MODE TO WAIT`を秒単位の整数で設定し（既定は3秒）、
+  実行後に元のロックモードへ戻します。
+- `AUTO`はDELETEとINSERTで行を置き換えます。明示的な`TRUNCATE`は拒否します。
+  Informixでは、トランザクション内のTRUNCATEの後に文を実行できないためです。
+  INCREMENTALは宣言した主キーでMERGEします。
+- 行は一時表（`WITH NO LOG`）にステージングします。出力の型へのキャストで値が変わる場合は拒否します。
+  Informixが切り詰めるテキストや、比較で無視する末尾空白を持つテキストも対象です。
+- Informixには`CREATE OR REPLACE VIEW`がありません。ビューは実行内で削除してから、
+  クエリーから取った列名で作り直します。既存の列は残す必要があり（末尾への列の追加は可能）、
+  付与されていた権限は再付与します。依存するビューがあるビュー（DROP VIEWで一緒に削除されるため）、
+  列レベルの権限、別のユーザーが付与した権限を持つビューは拒否します。
+- 表の列や主キーの変更、ビューと表の種類の変更は拒否し、`rebuildStructure`とツリーステップは未対応です。
+  トリガー、参照される外部キー、SERIAL列、フラグメンテーションを持つ表とRAW（ログなし）表は拒否します。
+- 宣言できる型はBOOLEAN、SMALLINT、INT、BIGINT、REAL、DOUBLE、DECIMAL、NUMERIC、CHAR、
+  VARCHAR（255まで）、LONGVARCHAR（`LVARCHAR`）、NCHAR、NVARCHAR、DATE、TIME、DATETIME、TIMESTAMPです。
+  テキスト列には長さが必要です。Informixの`DECIMAL(p)`は浮動小数点のため、スケールなしで宣言した
+  `DECIMAL`はスケール0になり、宣言のない浮動小数点DECIMALの結果は拒否します。
+  VIEWモデルはパラメーターのないSQLが必要で、バインドパラメーターは値から決めた型にキャストします。
+  識別子は128バイトまでです。
+- Informixには完了したトランザクションの結果を照会する手段がないため、証跡に`transactionId`はありません。
+  コミット応答が失われた場合は手動で突き合わせてください。
+
+コンテナテストはInformix 12.10.FC12、14.10.FC9、15.0.1.0.3で実行しています。
