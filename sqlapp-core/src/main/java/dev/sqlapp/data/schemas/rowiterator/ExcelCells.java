@@ -13,16 +13,25 @@ import dev.sqlapp.data.db.dialect.DialectUtils;
 import dev.sqlapp.data.schemas.Column;
 
 /**
- * Cell values of the Excel readers in this package. Apache POI types stay out
- * of the public sqlapp-core API; sqlapp-command keeps its own workbook helpers
- * for writing, with the same cell value rules.
+ * Reads Excel cell values for the readers in this package and for sqlapp
+ * modules that read workbooks (sqlapp-command). It is the only public sqlapp-core
+ * class with Apache POI types in its signatures. POI is an {@code implementation}
+ * dependency of sqlapp-core, so a caller must declare POI itself.
  */
-final class ExcelCells {
+public final class ExcelCells {
 
 	private ExcelCells() {
 	}
 
-	static Object getCellValue(final Cell cell) {
+	/**
+	 * Returns the value of a cell. A formula is evaluated; a date-formatted number
+	 * is a {@link java.util.Date}; a whole number is an {@link Integer} or a
+	 * {@link Long}, any other number a {@link Double}.
+	 *
+	 * @param cell the cell, or null
+	 * @return the value, or null for a missing or blank cell
+	 */
+	public static Object getCellValue(final Cell cell) {
 		if (cell == null) {
 			return null;
 		}

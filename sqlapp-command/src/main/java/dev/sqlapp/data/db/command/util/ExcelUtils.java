@@ -42,14 +42,11 @@ import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.CellType;
-import org.apache.poi.ss.usermodel.CellValue;
 import org.apache.poi.ss.usermodel.ClientAnchor;
 import org.apache.poi.ss.usermodel.Comment;
 import org.apache.poi.ss.usermodel.CreationHelper;
-import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Drawing;
 import org.apache.poi.ss.usermodel.Font;
-import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.RichTextString;
 import org.apache.poi.ss.usermodel.Row;
@@ -65,6 +62,7 @@ import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.DialectUtils;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.rowiterator.DataFormat;
+import dev.sqlapp.data.schemas.rowiterator.ExcelCells;
 import dev.sqlapp.util.StringUtils;
 
 /**
@@ -197,43 +195,15 @@ public class ExcelUtils {
 		return cell.getStringCellValue();
 	}
 
+	/**
+	 * Returns the value of a cell with the rules of the sqlapp-core readers.
+	 *
+	 * @param cell the cell, or null
+	 * @return the value, or null for a missing or blank cell
+	 * @see ExcelCells#getCellValue(Cell)
+	 */
 	public static Object getCellValue(final Cell cell) {
-		if (cell == null) {
-			return null;
-		}
-		switch (cell.getCellType()) {
-		case BLANK:
-			return null;
-		case _NONE:
-			return null;
-		case BOOLEAN:
-			return cell.getBooleanCellValue();
-		case NUMERIC:
-			if (DateUtil.isCellDateFormatted(cell)) {
-				return cell.getDateCellValue();
-			} else {
-				return toNumber(cell.getNumericCellValue());
-			}
-		case STRING:
-			return cell.getStringCellValue();
-		case FORMULA:
-			return getFormulaCellValue(cell);
-		default:
-			;
-		}
-		return null;
-	}
-
-	private static Object toNumber(double n) {
-		int i = (int) n;
-		if (n == (double) i) {
-			return i;
-		}
-		long l = (long) n;
-		if (n == (double) l) {
-			return l;
-		}
-		return n;
+		return ExcelCells.getCellValue(cell);
 	}
 
 	/**
@@ -283,37 +253,6 @@ public class ExcelUtils {
 		Object obj = getCellValue(cell);
 		T conv = Converters.getDefault().convertObject(obj, clazz);
 		return conv;
-	}
-
-	private static Object getFormulaCellValue(final Cell cell) {
-		final CellValue value = getEvaluatedCellValue(cell);
-		switch (value.getCellType()) {
-		case BLANK:
-			return null;
-		case _NONE:
-			return null;
-		case BOOLEAN:
-			return value.getBooleanValue();
-		case NUMERIC:
-			if (DateUtil.isCellDateFormatted(cell)) {
-				return DateUtil.getJavaDate(value.getNumberValue());
-			} else {
-				return toNumber(value.getNumberValue());
-			}
-		case STRING:
-			return value.getStringValue();
-		default:
-			;
-		}
-		return null;
-	}
-
-	private static CellValue getEvaluatedCellValue(final Cell cell) {
-		final Workbook book = cell.getSheet().getWorkbook();
-		final CreationHelper helper = book.getCreationHelper();
-		final FormulaEvaluator evaluator = helper.createFormulaEvaluator();
-		final CellValue value = evaluator.evaluate(cell);
-		return value;
 	}
 
 	public static Sheet getFirstOrCreateSheet(final Workbook workbook, final String sheetName) {

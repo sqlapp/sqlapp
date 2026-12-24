@@ -522,6 +522,8 @@ Schema XMLも合わせて変わります。属性`enable`と`readonly`は`enable
 
 Apache POIとJacksonの型はsqlapp-coreのAPIではなくなり、POIはsqlapp-coreの`implementation`依存になりました。
 POIを直接使うプロジェクトは自分で依存を宣言してください(sqlapp-commandとsqlapp-jdbcは宣言しています)。
+例外は`dev.sqlapp.data.schemas.rowiterator.ExcelCells.getCellValue(Cell)`だけで、coreの読み込み処理のセル値の規則を
+sqlapp-commandに提供します。
 
 - `ExcelUtils`はsqlapp-coreの`dev.sqlapp.data.schemas.rowiterator`からsqlapp-commandの
   `dev.sqlapp.data.db.command.util`へ移りました。`getFirstOrCreateSeet`は`getFirstOrCreateSheet`に名前を変え、

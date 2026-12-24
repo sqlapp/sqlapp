@@ -665,7 +665,9 @@ no longer extend `Serializable`, and `SerializableFunction`,
 
 Apache POI and Jackson types are no longer part of the sqlapp-core API, and POI
 is an `implementation` dependency of sqlapp-core: a project that uses POI
-directly must declare it (sqlapp-command and sqlapp-jdbc do).
+directly must declare it (sqlapp-command and sqlapp-jdbc do). The one exception
+is `dev.sqlapp.data.schemas.rowiterator.ExcelCells.getCellValue(Cell)`, which
+holds the cell value rules of the core readers for sqlapp-command.
 
 - `ExcelUtils` moves from `dev.sqlapp.data.schemas.rowiterator` in sqlapp-core to
   `dev.sqlapp.data.db.command.util` in sqlapp-command. `getFirstOrCreateSeet` is

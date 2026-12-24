@@ -191,10 +191,13 @@ and [Excel and text readers](../upgrading.md#excel-and-text-readers-in-sqlapp-co
   sqlapp-command, the `DataFormat` workbook and `ObjectReader` methods are
   package-private, `ExcelIterable` and `TextMapIterable` moved into
   `rowiterator` as package-private classes, and POI is an `implementation`
-  dependency of core. sqlapp-jdbc declares POI for its streaming `ExcelReader`.
+  dependency of core. Only `ExcelCells.getCellValue(Cell)` is public, so the
+  cell value rules have one implementation for core and sqlapp-command. sqlapp-jdbc declares POI for its streaming `ExcelReader`.
 - [x] The functional interfaces in `schemas.function` no longer extend
   `Serializable`; `SerializableFunction`, `SerializablePredicate` and
   `SerializableSupplier` are removed, and `TableOptions` is not `Serializable`.
+- [x] The sqlapp-core Javadoc includes `dev.sqlapp.data.schemas` (2026-12-25);
+  `converter`, `db`, `parameter` and `util` are still excluded.
 
 Decided not to do (2026-12-25):
 
@@ -210,13 +213,6 @@ Decided not to do (2026-12-25):
   test task does not scan main classes.
 - `loadXml(String path)` stays: every `loadXml` overload reads a file, a
   stream or a reader, and `asXml()` is the only text form.
-
-Open:
-
-- [ ] `javadoc` in `sqlapp-core/build.gradle` also excludes `**/schemas/**`
-  (with `converter`, `db`, `parameter` and `util`), so the Schema model has no
-  published Javadoc. Including it is a publishing decision, not an
-  incompatible change.
 
 ## Partition maintenance
 
