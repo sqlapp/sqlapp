@@ -160,6 +160,74 @@ Cleanup and investigation:
   Schema in place (reproduced in `ColumnTest`). It now refers to the other
   sequence and renames only a sequence that the object owns.
 
+Review of `dev.sqlapp.data.schemas` (2026-12-25), from code reading; no test
+was run. Items already listed above are not repeated.
+
+Correctness:
+
+- [ ] `EqualsHandler.DEFAULT_INSTANCE` and `DefaultSchemaEqualsHandler.DEFAULT_INSTANCE`
+  are `public static final` but mutable through their setters
+  (`setComparePartitions`, `setColumnRenameDetection` and others); only Javadoc
+  warns against it. About 58 files, including commands and Gradle tasks, use
+  them, so one setter call changes every diff in the process. Make the handlers
+  immutable or return copies (`withX()`), or drop the shared instances.
+- [ ] Name wildcards in `ObjectNameHolder` and `SchemaObjectNameHolder` use
+  `replace("*", ".*")` without `Pattern.quote`, so `$`, `.`, `(` and `+` in a
+  name act as regular expressions (Oracle `BIN$*` never matches). The
+  `ObjectNameHolder(String)` constructor assigns the field directly and skips
+  `setObjectName`, so `new ObjectNameHolder("T*")` matches only the literal
+  `T*`. Fixing either changes the meaning of existing filters.
+- [ ] `Sortable.sort(Comparator)` has an empty default, so a collection that does
+  not override it ignores the call silently. `Catalog.sort` and `Schema.sort`
+  take a raw `Comparator`. Make it abstract or typed.
+
+Public API naming:
+
+- [ ] Misspellings: `Table.isPimaryKeyColumn` (two overloads),
+  `Table.isAllPimaryKeyColumn` and `ExcelUtils.getFirstOrCreateSeet`;
+  `DataFormat` mixes `createWorkbook` and `createWorkBook`.
+- [ ] `JoinProperty` has no implementation and its methods are
+  `getCommutator`/`setCommutator`; delete it.
+- [ ] Property naming and types: `EnableProperty.isEnable`/`setEnable`
+  (`isEnabled`; the Schema XML attribute `enable` changes too),
+  `ReadonlyProperty.getReadonly` (`readOnly`), the `I` prefix of
+  `ISchemaProperty`, and `Boolean` (`getReadonly`, `getStable`) next to
+  `boolean` (`isCompression`, `isUnlogged`). Included index columns have three
+  names: `IncludeColumnsProperty.getIncludes`, the label `INCLUDED_COLUMNS` and
+  `IncludedColumnProperty.isIncludedColumn`.
+- [ ] Fluent and `void` setters are mixed in one class, for example
+  `EqualsHandler.setReferenceEqualsPredicate` and `Table.setRowIteratorHandler`.
+
+Module boundaries and dependencies:
+
+- [ ] `rowiterator` exposes Apache POI and Jackson types in public methods
+  (`DataFormat.createWorkbook` returns `Workbook`, `getObjectReader` returns
+  `ObjectReader`, `ExcelUtils` takes `Workbook`, `Sheet`, `Cell` and
+  `CellStyle`), and POI is an `api` dependency of sqlapp-core. This conflicts
+  with [design principles](design-principles.md#libraries-and-dependencies).
+  Callers include `GeneratorConfigWorkbook` in sqlapp-command and
+  `dev.sqlapp.iterable`. Hide them behind sqlapp types or move the Excel support
+  out of core, and make POI an `implementation` dependency.
+- [ ] `ColumnPredicate`, `TablePredicate`, `AddDbObjectPredicate`,
+  `RowValueConverter` and `SerializableFunction`/`Predicate`/`Supplier` still
+  extend `Serializable`, which no longer means anything now that the model is
+  not `Serializable`. The `Serializable*` interfaces are used only by
+  `TableOptions`.
+- [ ] Main-source records named like tests: `MigrationDataTest`,
+  `MigrationModelUnitTest` and `MigrationTransformationTest` in
+  `schemas.migration`. Check whether YAML keys depend on the names before
+  renaming.
+
+Lower priority:
+
+- [ ] The model reads JDBC itself (`Table(ResultSet)`, `Table.read(Connection)`,
+  `TableRelationTreeHolder`).
+- [ ] `loadXml(String path)` does not say whether the string is a path or XML,
+  and loading mutates the existing object.
+- [ ] `Mview` could be `MaterializedView` (the Schema XML element changes too).
+- [ ] Not incompatible: `javadoc` in `sqlapp-core/build.gradle` excludes
+  `**/schemas/**`, so the main public API has no published Javadoc.
+
 ## Partition maintenance
 
 Status on 2026-12-12, checked against the code and the maintainer's dated notes
