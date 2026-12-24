@@ -45,4 +45,37 @@ class HsqlDdlDependenciesTest {
 		assertEquals(List.of(operations.get(0), grant),
 				HsqlDdlDependencies.order(List.of(grant, operations.get(0)), List.of(schema)));
 	}
+
+	@Test
+	void ordersAnUnnamedSchemaWithUnqualifiedNames() {
+		// An unnamed Schema generates unqualified DDL for the session's current schema.
+		var schema = new Schema();
+		var child = new Table("CHILD");
+		child.getColumns().add(new dev.sqlapp.data.schemas.Column("ID").setDataType(dev.sqlapp.data.db.datatype.DataType.INT));
+		child.getColumns().add(new dev.sqlapp.data.schemas.Column("PARENT_ID").setDataType(dev.sqlapp.data.db.datatype.DataType.INT));
+		var parent = new Table("PARENT");
+		parent.getColumns().add(new dev.sqlapp.data.schemas.Column("ID").setDataType(dev.sqlapp.data.db.datatype.DataType.INT));
+		parent.setPrimaryKey("PK_PARENT", parent.getColumns().get("ID"));
+		schema.getTables().add(child);
+		schema.getTables().add(parent);
+		child.getConstraints().addForeignKeyConstraint("FK_CHILD", child.getColumns().get("PARENT_ID"),
+				parent.getColumns().get("ID"));
+		var registry = dev.sqlapp.data.db.dialect.DialectResolver.getInstance()
+				.getDialect("HSQL Database Engine", 2, 7, null).createSqlFactoryRegistry();
+		var sql = registry.createSql(schema, SqlType.CREATE).stream().map(SqlOperation::getSqlText).toList();
+		int createParent = indexOf(sql, "CREATE TABLE PARENT");
+		int createChild = indexOf(sql, "CREATE TABLE CHILD");
+		int foreignKey = indexOf(sql, "FK_CHILD");
+		assertTrue(createParent >= 0 && createChild >= 0 && foreignKey > createParent && foreignKey > createChild,
+				String.join("\n", sql));
+		assertTrue(sql.stream().noneMatch(text -> text.contains("null.")), String.join("\n", sql));
+	}
+
+	private static int indexOf(List<String> sql, String text) {
+		for (int i = 0; i < sql.size(); i++) {
+			if (sql.get(i).replace("\"", "").contains(text))
+				return i;
+		}
+		return -1;
+	}
 }

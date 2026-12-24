@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import dev.sqlapp.data.db.sql.SqlOperation;
@@ -29,11 +30,15 @@ public final class HsqlDdlDependencies {
 	private HsqlDdlDependencies() {
 	}
 
+	/**
+	 * A dependency identity; a null schema is an unqualified object in the
+	 * session's current schema, as an unnamed Schema generates.
+	 */
 	public record ObjectId(String kind, String schema, String name) {
 		public ObjectId {
-			if (kind == null || schema == null || name == null || kind.isBlank() || schema.isBlank()
+			if (kind == null || name == null || kind.isBlank() || schema != null && schema.isBlank()
 					|| name.isBlank()) {
-				throw new IllegalArgumentException("HSQLDB dependency requires kind, schema and name");
+				throw new IllegalArgumentException("HSQLDB dependency requires kind and name, and a schema that is not blank");
 			}
 		}
 	}
@@ -66,13 +71,13 @@ public final class HsqlDdlDependencies {
 	}
 
 	private static void validate(Schema schema, Manifest manifest) {
-		if (manifest == null || manifest.format() != 1 || !schema.getName().equals(manifest.schema())
+		if (manifest == null || manifest.format() != 1 || !Objects.equals(schema.getName(), manifest.schema())
 				|| manifest.dependencies() == null) {
 			throw new IllegalArgumentException("Invalid or stale HSQLDB dependency manifest: " + schema.getName());
 		}
 		for (var edge : manifest.dependencies()) {
 			if (edge == null || edge.object() == null || edge.prerequisite() == null
-					|| !schema.getName().equals(edge.object().schema())
+					|| !Objects.equals(schema.getName(), edge.object().schema())
 					|| !Set.of("RELATION", "ROUTINE", "Sequence").contains(edge.object().kind())
 					|| !Set.of("RELATION", "ROUTINE", "Sequence").contains(edge.prerequisite().kind())) {
 				throw new IllegalArgumentException("Invalid HSQLDB dependency owner: " + schema.getName());
@@ -239,8 +244,10 @@ public final class HsqlDdlDependencies {
 				continue;
 			var prerequisites = new LinkedHashSet<>(needs.get(id));
 			prerequisites.add(id);
-			var sql = registry.getDialect().createSqlBuilder().alter().specific().space()._add("ROUTINE").space()
-					.name(id.schema())._add(".").name(id.name()).space()._add("BODY ")._add(routine.getStatement());
+			var sql = registry.getDialect().createSqlBuilder().alter().specific().space()._add("ROUTINE").space();
+			if (id.schema() != null)
+				sql.name(id.schema())._add(".");
+			sql.name(id.name()).space()._add("BODY ")._add(routine.getStatement());
 			pending.put(id, registry.createSql(stub, SqlType.CREATE).stream().<SqlOperation>map(RoutineDeclaration::new)
 					.toList());
 			var completion = new RoutineCompletion(sql.toString(), routine, prerequisites);
@@ -303,7 +310,7 @@ public final class HsqlDdlDependencies {
 			} else {
 				// Dependency ordering needs every matching overload, not a guessed signature.
 				for (var function : functions) {
-					if (schema.equals(function.getSchemaName()) && name.equals(function.getName()))
+					if (Objects.equals(schema, function.getSchemaName()) && name.equals(function.getName()))
 						needs.add(id(function));
 				}
 			}
