@@ -1,6 +1,8 @@
 plugins {
 	// Apply first so the publishing convention uses pluginMaven instead of mavenJava.
 	id 'java-gradle-plugin'
+	// The task tests under src/test/groovy are Groovy.
+	id 'groovy'
 	id ('dev.sqlapp.maven-deploy')
 	id ("com.gradle.plugin-publish") version "2.2.1"
 }
@@ -55,6 +57,7 @@ dependencies {
 	testRuntimeOnly('org.junit.platform:junit-platform-launcher')
 	
 	testImplementation gradleTestKit()
+	testImplementation localGroovy()
 }
 
 tasks.named('test') {
