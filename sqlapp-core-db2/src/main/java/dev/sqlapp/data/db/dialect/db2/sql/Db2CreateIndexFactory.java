@@ -102,6 +102,7 @@ public class Db2CreateIndexFactory extends CreateIndexFactory {
 
 	@Override
 	public void addObjectDetail(Index index, Table table, AbstractSqlBuilder<?> builder) {
+		checkFeatures(index);
 		String nativeType = index.getSpecifics().get("INDEXTYPE");
 		if (nativeType != null)
 			nativeType = nativeType.stripTrailing();

@@ -42,6 +42,7 @@ public class Oracle23aiCreateIndexFactory extends OracleCreateIndexFactory {
 
 	@Override
 	public void addObjectDetail(final Index index, final Table table, final OracleSqlBuilder builder) {
+		checkFeatures(index);
 		if (index.getSpecifics().containsKey(dev.sqlapp.data.db.dialect.oracle.util.OracleIndexDefinition.DEFINITION)) {
 			super.addObjectDetail(index, table, builder);
 			return;

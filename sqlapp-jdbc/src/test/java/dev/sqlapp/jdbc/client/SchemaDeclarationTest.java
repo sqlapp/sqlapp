@@ -21,6 +21,7 @@ package dev.sqlapp.jdbc.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -40,6 +41,7 @@ import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.schemas.CascadeRule;
 import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.ColumnRenameDeclaration;
 import dev.sqlapp.data.schemas.ColumnRenameDeclarations;
 import dev.sqlapp.data.schemas.DbCommonObject;
@@ -545,11 +547,11 @@ class SchemaDeclarationTest {
 		final String sql = DialectResolver.getInstance().getDialect("PostgreSQL", 17, 0).createSqlFactoryRegistry()
 				.createSql(acct, dev.sqlapp.data.db.sql.SqlType.CREATE).get(0).getSqlText();
 		assertTrue(sql.contains("CONSTRAINT ck_acct_balance CHECK (balance >= 0"), sql);
-		assertTrue(SchemaDeclaration.builder().declare(Account.class).build().fingerprint()
-				.equals(SchemaDeclaration.builder().declare(Account.class).build().fingerprint()));
+		assertTrue(SchemaDeclaration.builder().declare(Account.class).build().structuralFingerprint()
+				.equals(SchemaDeclaration.builder().declare(Account.class).build().structuralFingerprint()));
 		assertFalse(
-				SchemaDeclaration.builder().declare(Account.class).build().fingerprint()
-						.equals(SchemaDeclaration.builder().declare(AccountRenamed.class).build().fingerprint()),
+				SchemaDeclaration.builder().declare(Account.class).build().structuralFingerprint()
+						.equals(SchemaDeclaration.builder().declare(AccountRenamed.class).build().structuralFingerprint()),
 				"CHECK declarations are part of the declaration fingerprint");
 	}
 
@@ -688,5 +690,594 @@ class SchemaDeclarationTest {
 				.getErrors(), "differs from the baseline");
 		assertThrows(IllegalArgumentException.class, () -> SchemaDeclaration.builder().declare(Account.class).build()
 				.compile(null, ManagedScope.EMPTY, BaselineProvenance.DECLARATION_CANDIDATE));
+	}
+
+	// ---- sequences
+
+	@DbTable("orders")
+	@DbSequence(name = "order_no_seq", start = 1000, startSpecified = true, increment = 5, incrementSpecified = true)
+	record Order(@DbId int id) {
+	}
+
+	@DbTable("invoice")
+	@DbSequence(name = "order_no_seq", start = 1000, startSpecified = true, increment = 5, incrementSpecified = true)
+	record Invoice(@DbId int id) {
+	}
+
+	@DbTable("invoice")
+	@DbSequence(name = "order_no_seq", start = 1, startSpecified = true)
+	record ConflictingInvoice(@DbId int id) {
+	}
+
+	@DbTable("orders")
+	@DbSequence(name = "order_no_seq")
+	record OrderDefaults(@DbId int id) {
+	}
+
+	@DbTable("orders")
+	@DbSequence(name = "order_no_seq", start = 0, startSpecified = true, increment = -1, incrementSpecified = true)
+	record Countdown(@DbId int id) {
+	}
+
+	@DbTable("orders")
+	@DbSequence(name = "order_no_seq", start = 7)
+	record StartWithoutFlag(@DbId int id) {
+	}
+
+	@DbTable("orders")
+	@DbSequence(name = "order_no_seq", increment = 0, incrementSpecified = true)
+	record ZeroIncrement(@DbId int id) {
+	}
+
+	@DbTable("orders")
+	@DbSequence(name = "order_no_seq", start = 1, startSpecified = true, increment = 10, incrementSpecified = true)
+	record OrderRestarted(@DbId int id) {
+	}
+
+	@DbTable("orders")
+	record OrderWithout(@DbId int id) {
+	}
+
+	@DbTable("orders")
+	@DbSequence(name = "order_no_seq", start = 1000, startSpecified = true, increment = 5, incrementSpecified = true)
+	record OrderUsing(@DbId int id, @DbColumn(defaultValue = "NEXT VALUE FOR order_no_seq") Long no) {
+	}
+
+	@DbTable("orders")
+	record OrderUsingOnly(@DbId int id, @DbColumn(defaultValue = "NEXT VALUE FOR order_no_seq") Long no) {
+	}
+
+	@DbTable("ORDERS")
+	@DbSequence(name = "ORDER_NO_SEQ", start = 1000, startSpecified = true, increment = 5, incrementSpecified = true)
+	record H2Order(@DbId int id, @DbColumn(defaultValue = "NEXT VALUE FOR ORDER_NO_SEQ") Long no) {
+	}
+
+	private static dev.sqlapp.data.schemas.Sequence sequence(final DbCommonObject<?> candidate) {
+		final Schema schema = candidate instanceof final Schema s ? s : ((Catalog) candidate).getSchemas().get(0);
+		return schema.getSequences().get("order_no_seq");
+	}
+
+	private static List<String> notes(final SchemaDeclarationResult result, final Code code) {
+		return result.notes().stream().filter(n -> n.code() == code).map(n -> n.object() + ": " + n.message())
+				.toList();
+	}
+
+	@Test
+	void sequenceIsCreatedManagedAndSharedOnce() {
+		final SchemaDeclarationResult result = SchemaDeclaration.builder().declare(Order.class, Invoice.class).build()
+				.compile();
+		final dev.sqlapp.data.schemas.Sequence sequence = sequence(result.candidate());
+		assertEquals(java.math.BigInteger.valueOf(1000), sequence.getStartValue());
+		assertEquals(java.math.BigInteger.valueOf(5), sequence.getIncrementBy());
+		assertEquals(List.of("order_no_seq"),
+				result.managedScope().sequences().stream().map(ManagedScope.ManagedSequence::name).toList());
+		assertTrue(notes(result, Code.SEQUENCE_DATABASE_DEFAULTS).isEmpty(), result.notes().toString());
+
+		final String before = xml(result.candidate());
+		final SchemaDeclarationResult again = SchemaDeclaration.builder().declare(Order.class, Invoice.class).build()
+				.compile(result.candidate(), result.managedScope());
+		assertEquals(before, xml(again.candidate()));
+		assertEquals(result.managedScope(), again.managedScope());
+		assertTrue(notes(again, Code.SEQUENCE_START_KEPT).isEmpty(), again.notes().toString());
+		assertFalse(SchemaDeclaration.builder().declare(Order.class).build().structuralFingerprint()
+				.equals(SchemaDeclaration.builder().declare(OrderDefaults.class).build().structuralFingerprint()));
+	}
+
+	@Test
+	void sequenceValuesAreStatedExplicitly() {
+		assertError(errors(SchemaDeclaration.builder().declare(StartWithoutFlag.class), null, ManagedScope.EMPTY),
+				"states start 7 without startSpecified = true");
+		assertError(errors(SchemaDeclaration.builder().declare(ZeroIncrement.class), null, ManagedScope.EMPTY),
+				"has increment 0");
+		assertError(errors(SchemaDeclaration.builder().declare(Order.class, ConflictingInvoice.class), null,
+				ManagedScope.EMPTY), "state different values for sequence order_no_seq");
+		assertError(errors(SchemaDeclaration.builder().declare(Order.class).database("MySQL", 8, 0), null,
+				ManagedScope.EMPTY), "sqlapp cannot create sequences for");
+
+		final dev.sqlapp.data.schemas.Sequence countdown = sequence(
+				SchemaDeclaration.builder().declare(Countdown.class).build().compile().candidate());
+		assertEquals(java.math.BigInteger.ZERO, countdown.getStartValue());
+		assertEquals(java.math.BigInteger.valueOf(-1), countdown.getIncrementBy());
+
+		final SchemaDeclarationResult defaults = SchemaDeclaration.builder().declare(OrderDefaults.class).build()
+				.compile();
+		assertNull(sequence(defaults.candidate()).getStartValue());
+		assertNull(sequence(defaults.candidate()).getIncrementBy());
+		assertEquals(List.of("order_no_seq: The start and increment of the new sequence follow the database default"),
+				notes(defaults, Code.SEQUENCE_DATABASE_DEFAULTS));
+	}
+
+	@Test
+	void existingSequenceKeepsItsStartAndUnstatedValues() {
+		final SchemaDeclarationResult first = SchemaDeclaration.builder().declare(Order.class).build().compile();
+		final SchemaDeclarationResult restarted = SchemaDeclaration.builder().declare(OrderRestarted.class).build()
+				.compile(first.candidate(), first.managedScope());
+		assertEquals(java.math.BigInteger.valueOf(1000), sequence(restarted.candidate()).getStartValue());
+		assertEquals(java.math.BigInteger.valueOf(10), sequence(restarted.candidate()).getIncrementBy());
+		assertEquals(1, notes(restarted, Code.SEQUENCE_START_KEPT).size(), restarted.notes().toString());
+		assertTrue(notes(restarted, Code.SEQUENCE_START_KEPT).get(0).contains("start 1000 is kept instead of 1"));
+
+		final SchemaDeclarationResult unstated = SchemaDeclaration.builder().declare(OrderDefaults.class).build()
+				.compile(first.candidate(), first.managedScope());
+		assertEquals(java.math.BigInteger.valueOf(5), sequence(unstated.candidate()).getIncrementBy());
+		assertTrue(notes(unstated, Code.SEQUENCE_DATABASE_DEFAULTS).isEmpty(), unstated.notes().toString());
+		assertEquals(java.math.BigInteger.valueOf(5), sequence(first.candidate()).getIncrementBy(),
+				"The baseline is not modified");
+	}
+
+	@Test
+	void supplementStatesBoundsAndMustAgree() {
+		final Schema bounds = new Schema();
+		bounds.getSequences().add(new dev.sqlapp.data.schemas.Sequence("order_no_seq")
+				.setMaxValue(java.math.BigInteger.valueOf(99999)).setIncrementBy(java.math.BigInteger.valueOf(5)));
+		final dev.sqlapp.data.schemas.Sequence merged = sequence(
+				SchemaDeclaration.builder().declare(Order.class).supplement(bounds).build().compile().candidate());
+		assertEquals(java.math.BigInteger.valueOf(99999), merged.getMaxValue());
+		assertEquals(java.math.BigInteger.valueOf(1000), merged.getStartValue());
+
+		final Schema conflicting = new Schema();
+		conflicting.getSequences().add(
+				new dev.sqlapp.data.schemas.Sequence("order_no_seq").setIncrementBy(java.math.BigInteger.valueOf(2)));
+		assertError(errors(SchemaDeclaration.builder().declare(Order.class).supplement(conflicting), null,
+				ManagedScope.EMPTY), "states increment 5 but the supplemental Schema states 2");
+	}
+
+	@Test
+	void undeclaredSequenceIsKeptOrDroppedWithCompleteScope() {
+		final SchemaDeclarationResult first = SchemaDeclaration.builder().declare(Order.class).build().compile();
+		final SchemaDeclarationResult kept = SchemaDeclaration.builder().declare(OrderWithout.class).build()
+				.compile(first.candidate(), first.managedScope());
+		assertNotNull(sequence(kept.candidate()));
+		assertEquals(first.managedScope().sequences(), kept.managedScope().sequences());
+		assertTrue(codes(kept).contains(Code.NO_LONGER_DECLARED), kept.notes().toString());
+
+		final SchemaDeclarationResult dropped = SchemaDeclaration.builder().declare(OrderWithout.class)
+				.completeScope().build().compile(kept.candidate(), kept.managedScope());
+		assertNull(sequence(dropped.candidate()));
+		assertTrue(dropped.managedScope().sequences().isEmpty());
+		assertTrue(notes(dropped, Code.DROPPED).stream().anyMatch(n -> n.startsWith("drop sequence order_no_seq")),
+				dropped.notes().toString());
+		assertFalse(codes(dropped).contains(Code.NO_LONGER_EXISTS), dropped.notes().toString());
+		assertNotNull(sequence(kept.candidate()), "The baseline is not modified");
+
+		final SchemaDeclarationResult explicit = SchemaDeclaration.builder().declare(OrderWithout.class)
+				.drop(SchemaDrop.sequence("ORDER_NO_SEQ")).build().compile(kept.candidate(), kept.managedScope());
+		assertNull(sequence(explicit.candidate()));
+		final SchemaDeclarationResult again = SchemaDeclaration.builder().declare(OrderWithout.class)
+				.drop(SchemaDrop.sequence("order_no_seq")).build()
+				.compile(explicit.candidate(), explicit.managedScope());
+		assertTrue(codes(again).contains(Code.DROP_ALREADY_APPLIED), again.notes().toString());
+	}
+
+	@Test
+	void unsafeSequenceDropsAreRejected() {
+		final SchemaDeclarationResult first = SchemaDeclaration.builder().declare(OrderUsing.class).build().compile();
+		assertError(errors(SchemaDeclaration.builder().declare(OrderUsing.class).drop(SchemaDrop.sequence(
+				"order_no_seq")), first.candidate(), first.managedScope()), "still declares it");
+		assertError(errors(SchemaDeclaration.builder().declare(OrderUsingOnly.class).completeScope(),
+				first.candidate(), first.managedScope()), "drop sequence order_no_seq", "still used by [orders.no]");
+		// Dropping the column and the sequence together could run in the wrong order.
+		assertError(errors(SchemaDeclaration.builder().declare(OrderWithout.class).completeScope(),
+				first.candidate(), first.managedScope()), "in the same run that stops [orders.no]");
+		// Two runs: the column first, then the sequence.
+		final SchemaDeclarationResult columnDropped = SchemaDeclaration.builder().declare(Order.class)
+				.completeScope().build().compile(first.candidate(), first.managedScope());
+		assertNull(table(columnDropped.candidate(), "orders").getColumns().get("no"));
+		final SchemaDeclarationResult sequenceDropped = SchemaDeclaration.builder().declare(OrderWithout.class)
+				.completeScope().build().compile(columnDropped.candidate(), columnDropped.managedScope());
+		assertNull(sequence(sequenceDropped.candidate()));
+
+		// A sequence that no Bean declared is not managed.
+		final Schema exported = (Schema) ((Catalog) first.candidate()).getSchemas().get(0).clone();
+		exported.getSequences().add(new dev.sqlapp.data.schemas.Sequence("legacy_seq"));
+		assertError(errors(SchemaDeclaration.builder().declare(OrderUsing.class).drop(SchemaDrop.sequence(
+				"legacy_seq")), exported, first.managedScope()), "drop sequence legacy_seq", "not managed");
+
+		assertThrows(IllegalArgumentException.class,
+				() -> new SchemaDrop(null, null, "orders", SchemaDrop.Kind.SEQUENCE, "s"));
+		assertThrows(IllegalArgumentException.class, () -> SchemaDrop.sequence(null));
+		assertEquals("drop sequence app.s", SchemaDrop.sequence("s").inSchema("app").toString());
+	}
+
+	@Test
+	void sequenceGeneratesValuesOnH2() throws Exception {
+		final TestDatabase database = TestDatabase.h2();
+		try {
+			final SchemaDeclarationResult result = SchemaDeclaration.builder().declare(H2Order.class)
+					.database("H2", 2, 3).build().compile();
+			final Catalog catalog = (Catalog) result.candidate();
+			// The whole schema, so that the sequence is created before its table.
+			database.execute(DialectResolver.getInstance().getDialect("H2", 2, 3).createSqlFactoryRegistry()
+					.createSql(catalog.getSchemas().get(0), dev.sqlapp.data.db.sql.SqlType.CREATE).stream()
+					.map(dev.sqlapp.data.db.sql.SqlOperation::getSqlText).toArray(String[]::new));
+			final SqlappJdbcClient client = SqlappJdbcClient.builder(database).schema(catalog).build();
+			client.sql("insert into ORDERS (\"id\") values (1)").update();
+			client.sql("insert into ORDERS (\"id\") values (2)").update();
+			assertEquals(List.of(1000L, 1005L),
+					client.sql("select \"no\" from ORDERS order by \"id\"").query(Long.class).list());
+		} finally {
+			database.shutdown();
+		}
+	}
+
+	// ---- columns generated by a sequence
+
+	@DbTable("ORDERS")
+	@DbSequence(name = "ORDER_NO_SEQ", start = 1000, startSpecified = true, increment = 5, incrementSpecified = true)
+	record GeneratedOrder(@DbId int id, @DbGenerated(sequence = "ORDER_NO_SEQ") Long no) {
+	}
+
+	@DbTable("ORDERS")
+	record OtherSchemaOrder(@DbId int id, @DbGenerated(sequence = "OTHER.ORDER_NO_SEQ") Long no) {
+	}
+
+	@DbTable("ORDERS")
+	record UnknownSequenceOrder(@DbId int id, @DbGenerated(sequence = "MISSING_SEQ") Long no) {
+	}
+
+	@DbTable("ORDERS")
+	record IdentityAndSequence(@DbId @DbGenerated(identity = true, sequence = "ORDER_NO_SEQ") Long id) {
+	}
+
+	@DbTable("ORDERS")
+	record ThreePartSequence(@DbId int id, @DbGenerated(sequence = "A.B.C") Long no) {
+	}
+
+	@DbTable("ORDERS")
+	@DbSequence(name = "ORDER_NO_SEQ")
+	record DefaultingOrder(@DbId int id,
+			@DbGenerated(sequence = "ORDER_NO_SEQ") @DbColumn(defaultValue = "NEXT VALUE FOR ORDER_NO_SEQ") Long no) {
+	}
+
+	/** H2 without sequence preallocation, as a database where sqlapp cannot fetch values first. */
+	private static final class NoPreallocationH2 extends dev.sqlapp.data.db.dialect.h2.H2_220 {
+		NoPreallocationH2() {
+			super(() -> null);
+		}
+
+		@Override
+		public boolean supportsSequencePreallocation() {
+			return false;
+		}
+	}
+
+	@Test
+	void sequenceGeneratesThePropertyOnH2() throws Exception {
+		final SchemaDeclarationResult result = SchemaDeclaration.builder().declare(GeneratedOrder.class)
+				.database("H2", 2, 3).build().compile();
+		final Catalog catalog = (Catalog) result.candidate();
+		final Column no = catalog.getSchemas().get(0).getTables().get("ORDERS").getColumns().get("no");
+		assertEquals("ORDER_NO_SEQ", no.getSequenceName());
+		assertNull(no.getSequenceSchemaName());
+		final TestDatabase database = TestDatabase.h2();
+		try {
+			database.execute(DialectResolver.getInstance().getDialect("H2", 2, 3).createSqlFactoryRegistry()
+					.createSql(catalog.getSchemas().get(0), dev.sqlapp.data.db.sql.SqlType.CREATE).stream()
+					.map(dev.sqlapp.data.db.sql.SqlOperation::getSqlText).toArray(String[]::new));
+			final SqlappJdbcClient client = SqlappJdbcClient.builder(database).schema(catalog)
+					.register(GeneratedOrder.class).build();
+			final GeneratedOrder first = new GeneratedOrder(1, null);
+			assertEquals(1000L, client.insert(first).generatedValuesOf(first).get("no"));
+			final GeneratedOrder second = new GeneratedOrder(2, null);
+			assertEquals(1005L, client.insert(second).generatedValuesOf(second).get("no"));
+		} finally {
+			database.shutdown();
+		}
+	}
+
+	@Test
+	void sequenceInAnotherSchemaKeepsItsSchema() throws Exception {
+		final Catalog baseline = new Catalog();
+		baseline.getSchemas().add(new Schema("PUBLIC"));
+		final Schema other = new Schema("OTHER");
+		other.getSequences().add(new dev.sqlapp.data.schemas.Sequence("ORDER_NO_SEQ"));
+		baseline.getSchemas().add(other);
+		final SchemaDeclarationResult result = SchemaDeclaration.builder().declare(OtherSchemaOrder.class)
+				.defaultSchema("PUBLIC").build().compile(baseline, ManagedScope.EMPTY);
+		final Catalog catalog = (Catalog) result.candidate();
+		final Table orders = catalog.getSchemas().get("PUBLIC").getTables().get("ORDERS");
+		assertEquals("OTHER", orders.getColumns().get("no").getSequenceSchemaName());
+		assertTrue(result.managedScope().sequences().isEmpty(), "Using a sequence does not manage it");
+
+		final TestDatabase database = TestDatabase.h2();
+		try {
+			database.execute("CREATE SCHEMA OTHER", "CREATE SEQUENCE OTHER.ORDER_NO_SEQ START WITH 7",
+					"CREATE TABLE PUBLIC.ORDERS (\"id\" INTEGER PRIMARY KEY, \"no\" BIGINT)");
+			final SqlappJdbcClient client = SqlappJdbcClient.builder(database).schema(catalog)
+					.register(OtherSchemaOrder.class).build();
+			final OtherSchemaOrder order = new OtherSchemaOrder(1, null);
+			assertEquals(7L, client.insert(order).generatedValuesOf(order).get("no"));
+		} finally {
+			database.shutdown();
+		}
+	}
+
+	@Test
+	void sequenceReferencesAreResolvedOrRejected() {
+		assertError(errors(SchemaDeclaration.builder().declare(UnknownSequenceOrder.class), null, ManagedScope.EMPTY),
+				"names sequence MISSING_SEQ, which is not declared");
+		assertError(errors(SchemaDeclaration.builder().declare(IdentityAndSequence.class), null, ManagedScope.EMPTY),
+				"states both identity and sequence");
+		assertError(errors(SchemaDeclaration.builder().declare(ThreePartSequence.class), null, ManagedScope.EMPTY),
+				"use NAME or SCHEMA.NAME");
+
+		final Catalog ambiguous = new Catalog();
+		ambiguous.getSchemas().add(new Schema("PUBLIC"));
+		for (final String name : List.of("X", "Y")) {
+			final Schema schema = new Schema(name);
+			schema.getSequences().add(new dev.sqlapp.data.schemas.Sequence("S"));
+			ambiguous.getSchemas().add(schema);
+		}
+		assertError(errors(SchemaDeclaration.builder().declare(UnknownSequenceOrderS.class).defaultSchema("PUBLIC"),
+				ambiguous, ManagedScope.EMPTY), "names sequence S, which is ambiguous", "use SCHEMA.NAME");
+
+		// An identity column of the baseline cannot also name a sequence.
+		final SchemaDeclarationResult identity = SchemaDeclaration.builder().declare(IdentityOrder.class).build()
+				.compile();
+		assertError(errors(SchemaDeclaration.builder().declare(GeneratedIdentityOrder.class), identity.candidate(),
+				identity.managedScope()), "is an identity column and names sequence");
+	}
+
+	@DbTable("ORDERS")
+	record UnknownSequenceOrderS(@DbId int id, @DbGenerated(sequence = "S") Long no) {
+	}
+
+	@DbTable("ORDERS")
+	@DbSequence(name = "ORDER_NO_SEQ")
+	record IdentityOrder(@DbId int id, @DbGenerated(identity = true) Long no) {
+	}
+
+	@DbTable("ORDERS")
+	@DbSequence(name = "ORDER_NO_SEQ")
+	record GeneratedIdentityOrder(@DbId int id, @DbGenerated(sequence = "ORDER_NO_SEQ") Long no) {
+	}
+
+	@Test
+	void databaseWithoutPreallocationNeedsADefault() {
+		final Catalog baseline = new Catalog();
+		baseline.setProductName("H2").setProductMajorVersion(2).setProductMinorVersion(3)
+				.setDialect(new NoPreallocationH2());
+		assertError(errors(SchemaDeclaration.builder().declare(GeneratedOrder.class), baseline, ManagedScope.EMPTY),
+				"sqlapp cannot take values from sequence ORDER_NO_SEQ before an INSERT",
+				"state a defaultValue that uses it");
+		final Table orders = table(SchemaDeclaration.builder().declare(DefaultingOrder.class).build()
+				.compile(baseline, ManagedScope.EMPTY).candidate(), "ORDERS");
+		assertEquals("ORDER_NO_SEQ", orders.getColumns().get("no").getSequenceName());
+	}
+
+	// ---- structural fingerprint
+
+	record Versioned(@DbId int id, @DbColumn(length = 10) String name, Long revision) {
+	}
+
+	private static String structural(final EntityMapping<?> mapping) {
+		return SchemaDeclaration.builder().declare(mapping).build().structuralFingerprint();
+	}
+
+	@Test
+	void runtimeOnlyMetadataDoesNotChangeTheStructuralFingerprint() {
+		final String plain = structural(EntityMapping.of(Versioned.class).table("ver"));
+		assertEquals(plain, structural(EntityMapping.of(Versioned.class).table("ver").version("revision")),
+				"A version property is runtime-only");
+		assertEquals(plain, structural(EntityMapping.of(Versioned.class).table("ver")));
+
+		// Every structural setting does change it.
+		for (final EntityMapping<?> changed : List.of(EntityMapping.of(Versioned.class).table("ver2"),
+				EntityMapping.of(Versioned.class).table("ver").column("name", "full_name"),
+				EntityMapping.of(Versioned.class).table("ver").exclude("revision"),
+				EntityMapping.of(Versioned.class).table("ver").id("id", "name"))) {
+			assertNotEquals(plain, structural(changed), changed::describe);
+		}
+		final SchemaDeclarationResult first = SchemaDeclaration.builder()
+				.declare(EntityMapping.of(Versioned.class).table("ver")).build().compile();
+		final SchemaDeclarationResult versioned = SchemaDeclaration.builder()
+				.declare(EntityMapping.of(Versioned.class).table("ver").version("revision")).build()
+				.compile(first.candidate(), first.managedScope());
+		assertEquals(xml(first.candidate()), xml(versioned.candidate()), "No schema change");
+	}
+
+	@Test
+	void structuralAnnotationValuesChangeTheFingerprint() {
+		final String order = SchemaDeclaration.builder().declare(Order.class).build().structuralFingerprint();
+		assertEquals(order, SchemaDeclaration.builder().declare(Order.class).build().structuralFingerprint());
+		assertNotEquals(order, SchemaDeclaration.builder().declare(Order.class).database("H2", 2, 3).build()
+				.structuralFingerprint());
+		assertTrue(order.startsWith("sha256:"), order);
+		assertEquals(2, SchemaDeclaration.FINGERPRINT_VERSION);
+	}
+
+	// ---- index predicates and included columns
+
+	@DbTable("staff")
+	@DbIndex(name = "ux_staff_email", properties = "email", unique = true, where = "deleted_at IS NULL")
+	@DbIndex(name = "ix_staff_dept", properties = "deptId", includes = { "name", "email" })
+	@DbIndex(name = "ix_staff_dept_all", properties = "deptId")
+	record Staff(@DbId int id, Integer deptId, @DbColumn(length = 50) String name,
+			@DbColumn(length = 50) String email, @DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
+	}
+
+	/** The keys of both indexes change; nothing else is stated. */
+	@DbTable("staff")
+	@DbIndex(name = "ux_staff_email", properties = { "email", "deptId" }, unique = true)
+	@DbIndex(name = "ix_staff_dept", properties = { "deptId", "id" })
+	record StaffRekeyed(@DbId int id, Integer deptId, @DbColumn(length = 50) String name,
+			@DbColumn(length = 50) String email, @DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
+	}
+
+	@DbTable("staff")
+	@DbIndex(name = "ux_staff_email", properties = "email", unique = true, noWhere = true)
+	@DbIndex(name = "ix_staff_dept", properties = { "deptId", "name" }, noIncludes = true)
+	record StaffCleared(@DbId int id, Integer deptId, @DbColumn(length = 50) String name,
+			@DbColumn(length = 50) String email, @DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
+	}
+
+	@DbTable("staff")
+	@DbIndex(name = "ux_staff_email", properties = "email", unique = true, where = "deleted_at IS NULL AND id > 0")
+	record StaffNarrowed(@DbId int id, Integer deptId, @DbColumn(length = 50) String name,
+			@DbColumn(length = 50) String email, @DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
+	}
+
+	@DbTable("staff")
+	@DbIndex(name = "ux_staff_email", properties = "email", unique = true, where = "(deleted_at  IS NULL)")
+	record StaffSameText(@DbId int id, Integer deptId, @DbColumn(length = 50) String name,
+			@DbColumn(length = 50) String email, @DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
+	}
+
+	@DbTable("staff")
+	@DbIndex(name = "a", properties = "deptId", where = " ")
+	@DbIndex(name = "b", properties = "deptId", where = "WHERE id > 0")
+	@DbIndex(name = "c", properties = "deptId", where = "id > 0", noWhere = true)
+	@DbIndex(name = "d", properties = "deptId", includes = "name", noIncludes = true)
+	@DbIndex(name = "e", properties = "deptId", includes = "deptId")
+	@DbIndex(name = "f", properties = "deptId", includes = "missing")
+	@DbIndex(name = "g", properties = "deptId", includes = { "name", "name" })
+	record StaffInvalid(@DbId int id, Integer deptId, @DbColumn(length = 50) String name) {
+	}
+
+	/** Without its payload, ix_staff_dept would repeat ix_staff_dept_all. */
+	@DbTable("staff")
+	@DbIndex(name = "ix_staff_dept", properties = "deptId", noIncludes = true)
+	record StaffRepeated(@DbId int id, Integer deptId, @DbColumn(length = 50) String name,
+			@DbColumn(length = 50) String email, @DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
+	}
+
+	/** ix_staff_dept keeps the baseline payload "name, email" but makes name a key. */
+	@DbTable("staff")
+	@DbIndex(name = "ix_staff_dept", properties = { "deptId", "name" })
+	record StaffOverlap(@DbId int id, Integer deptId, @DbColumn(length = 50) String name,
+			@DbColumn(length = 50) String email, @DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
+	}
+
+	@DbTable("staff")
+	@DbIndex(name = "ix_one", properties = "deptId", where = "id > 0")
+	@DbIndex(name = "ix_two", properties = "deptId", where = "id > 0")
+	record StaffDuplicate(@DbId int id, Integer deptId) {
+	}
+
+	private static SchemaDeclaration.Builder postgres(final Class<?> type) {
+		return SchemaDeclaration.builder().declare(type).database("PostgreSQL", 17, 0);
+	}
+
+	private static List<String> includes(final Index index) {
+		return index.getIncludes().stream().map(dev.sqlapp.data.schemas.ReferenceColumn::getName).toList();
+	}
+
+	@Test
+	void predicatesAndIncludedColumnsReachTheIndexAndTheSql() {
+		final SchemaDeclarationResult result = postgres(Staff.class).build().compile();
+		final Table staff = table(result.candidate(), "staff");
+		assertEquals("deleted_at IS NULL", staff.getIndexes().get("ux_staff_email").getWhere());
+		assertEquals(List.of("email", "name"), includes(staff.getIndexes().get("ix_staff_dept")),
+				"Ordered by column name");
+		assertNotNull(staff.getIndexes().get("ix_staff_dept_all"), "Same keys, another payload: distinct");
+		assertTrue(codes(result).contains(Code.EXPRESSION_AS_WRITTEN), result.notes()::toString);
+		final String sql = staff.getDialect().createSqlFactoryRegistry()
+				.createSql(staff, dev.sqlapp.data.db.sql.SqlType.CREATE).stream()
+				.map(dev.sqlapp.data.db.sql.SqlOperation::getSqlText).reduce("", String::concat);
+		assertTrue(sql.contains("WHERE deleted_at IS NULL"), sql);
+		assertTrue(sql.contains("INCLUDE") && sql.contains("email") && sql.contains("name"), sql);
+	}
+
+	@Test
+	void unstatedPredicateAndPayloadSurviveKeyChanges() {
+		final SchemaDeclarationResult first = postgres(Staff.class).build().compile();
+		final SchemaDeclarationResult rekeyed = postgres(StaffRekeyed.class).build().compile(first.candidate(),
+				first.managedScope());
+		final Table staff = table(rekeyed.candidate(), "staff");
+		final Index email = staff.getIndexes().get("ux_staff_email");
+		assertEquals(List.of("email", "dept_id"), email.getColumns().stream().map(c -> c.getName()).toList());
+		assertEquals("deleted_at IS NULL", email.getWhere());
+		assertEquals(List.of("email", "name"), includes(staff.getIndexes().get("ix_staff_dept")));
+
+		final Table cleared = table(postgres(StaffCleared.class).build()
+				.compile(first.candidate(), first.managedScope()).candidate(), "staff");
+		assertNull(cleared.getIndexes().get("ux_staff_email").getWhere());
+		assertTrue(cleared.getIndexes().get("ix_staff_dept").getIncludes().isEmpty());
+
+		assertError(errors(postgres(StaffRepeated.class), first.candidate(), first.managedScope()),
+				"already has the index ix_staff_dept_all");
+		assertError(errors(postgres(StaffOverlap.class), first.candidate(), first.managedScope()), "ix_staff_dept",
+				"[name]", "also as included columns of the baseline");
+	}
+
+	@Test
+	void invalidPredicatesAndIncludedColumnsAreRejected() {
+		final List<String> errors = errors(postgres(StaffInvalid.class), null, ManagedScope.EMPTY);
+		assertError(errors, "@DbIndex a ", "blank where");
+		assertError(errors, "@DbIndex b ", "WHERE keyword");
+		assertError(errors, "@DbIndex c ", "both where and noWhere");
+		assertError(errors, "@DbIndex d ", "both includes and noIncludes");
+		assertError(errors, "@DbIndex e ", "also as included columns");
+		assertError(errors, "@DbIndex f includes", "missing");
+		assertError(errors, "@DbIndex g includes", "twice");
+		assertError(errors(postgres(StaffDuplicate.class), null, ManagedScope.EMPTY), "ix_one", "ix_two");
+	}
+
+	@Test
+	void databasesWithoutTheFeatureFailInsteadOfDroppingIt() {
+		final List<String> errors = errors(SchemaDeclaration.builder().declare(Staff.class).database("H2", 2, 3), null,
+				ManagedScope.EMPTY);
+		assertError(errors, "ux_staff_email", "cannot be created on H2", "WHERE predicate");
+		assertError(errors, "ix_staff_dept", "cannot be created on H2", "included columns");
+		// SQL Server 2008 and later write both.
+		final Table staff = table(SchemaDeclaration.builder().declare(Staff.class).database("Microsoft SQL Server", 16, 0)
+				.build().compile().candidate(), "staff");
+		assertEquals("deleted_at IS NULL", staff.getIndexes().get("ux_staff_email").getWhere());
+	}
+
+	@Test
+	void changedPredicatesFollowTheBaselineProvenance() {
+		final SchemaDeclarationResult first = postgres(Staff.class).build().compile();
+		// Exported or unknown baseline: a different text is indeterminate.
+		assertError(errors(postgres(StaffNarrowed.class), first.candidate(), first.managedScope()), "ux_staff_email",
+				"differs from the baseline predicate");
+		// The same text with other spacing keeps the baseline text.
+		final SchemaDeclarationResult same = postgres(StaffSameText.class).build().compile(first.candidate(),
+				first.managedScope());
+		assertEquals("deleted_at IS NULL", table(same.candidate(), "staff").getIndexes().get("ux_staff_email").getWhere());
+		// The previous reviewed candidate: the managed predicate is replaced.
+		final SchemaDeclarationResult changed = postgres(StaffNarrowed.class).build().compile(first.candidate(),
+				first.managedScope(), BaselineProvenance.DECLARATION_CANDIDATE);
+		assertEquals("deleted_at IS NULL AND id > 0",
+				table(changed.candidate(), "staff").getIndexes().get("ux_staff_email").getWhere());
+		assertTrue(codes(changed).contains(Code.EXPRESSION_REPLACED), changed.notes()::toString);
+	}
+
+	@DbTable("staff")
+	record StaffRenamed(@DbId int id, Integer deptId, @DbColumn(length = 50) String fullName,
+			@DbColumn(length = 50) String email, @DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
+	}
+
+	@Test
+	void renamesFollowIncludedColumnsButNotPredicates() {
+		final SchemaDeclarationResult first = postgres(Staff.class).build().compile();
+		final SchemaDeclarationResult renamed = postgres(StaffRenamed.class)
+				.columnRenames(ColumnRenameDeclarations
+						.of(List.of(new ColumnRenameDeclaration(null, null, "staff", "name", "full_name", null))))
+				.build().compile(first.candidate(), first.managedScope());
+		final Table staff = table(renamed.candidate(), "staff");
+		assertEquals(List.of("email", "full_name"), includes(staff.getIndexes().get("ix_staff_dept")).stream().sorted()
+				.toList());
+		assertTrue(codes(renamed).contains(Code.EXPRESSION_ON_RENAMED_TABLE), renamed.notes()::toString);
 	}
 }

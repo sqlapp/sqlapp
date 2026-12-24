@@ -33,6 +33,34 @@ public class Employee {
 必要です。時刻と日時の列には、小数秒の桁数を示す `scale` が必要です。既定の桁数がデータベースによって異なるためです。
 問題はまとめて報告します。索引には `@DbIndex`、`jsonb` などのデータベース固有の型には `typeName` を使います。
 
+### 索引 {#indexes}
+
+`@DbIndex` のキーはプロパティ名で指定します。`where` を指定すると部分索引（フィルター選択索引）になり、
+`includes` はキー以外の列を追加します。
+
+```java
+@DbIndex(name = "ux_employee_active_email", properties = "email",
+    unique = true, where = "deleted_at IS NULL")
+@DbIndex(name = "ix_employee_department", properties = "departmentId",
+    includes = {"name", "email"})
+```
+
+`where` はWHEREの後に書くSQLそのもので、キーワードは付けず、データベースの列名を使います。
+プロパティ名は置き換えません。`includes` にはプロパティ名を指定します。キーの列は指定できません。
+順序には意味がなく、sqlappは列名の順に書き出します。一意の部分索引は、条件を満たす行の間だけで一意です。
+マージや外部キーのキーにはなりません。
+
+Javaで指定していない条件と付加列は、キーや一意性を変えてもベースラインの値のままです。
+`noWhere = true` と `noIncludes = true` で削除します。条件の変更はCHECK制約の条件と同じ規則に従います。
+エクスポートしたベースラインと文字列が違う場合は失敗し、前回レビューした候補を `baselineReportFile` と
+合わせて指定すると変更できます。条件や付加列を変えると、索引を作り直します。
+
+データベースがその機能を作れない場合は、省略せずにタスクを失敗させます。sqlappが条件を書き出すのは
+PostgreSQL、SQL Server 2008以降、SQLite、Firebird 5以降、Spanner、Db2 for iです。付加列を書き出すのは
+PostgreSQL 11以降、SQL Server 2005以降、Cockroach、Spanner、Phoenix、Db2 for z/OSの一意索引です。
+それぞれに固有の制限があります。SQL Serverでは、付加列があり種類を指定していない索引は、
+非クラスター化のrowstore索引になります。
+
 ### CHECK制約 {#check-constraints}
 
 `@DbCheck` はテーブルのCHECK制約を宣言します。条件は `CHECK` キーワードを付けずに、
@@ -61,6 +89,48 @@ H2が小文字の名前に対して行うように、生成されるDDLが列名
 条件が変わったものを置き換えます。レポートには `EXPRESSION_REPLACED` として記録します。
 新しい制約の追加では既存のすべての行を検査します。エクスポートしたベースラインの場合は、
 新しい条件を新しい名前で宣言し、古い制約を `dropsFile` で削除します。
+
+### シーケンス {#sequences}
+
+`@DbSequence` はスキーマ単位のシーケンスを宣言します。スキーマを指定しなければ、宣言したクラスの
+テーブルのスキーマを使います。値が同じなら、複数のクラスが同じシーケンスを宣言できます。
+値が違う場合はエラーです。
+
+```java
+@DbTable("ORDERS")
+@DbSequence(name = "ORDER_NO_SEQ", start = 1000, startSpecified = true)
+public record Order(@DbId int id,
+        @DbColumn(defaultValue = "NEXT VALUE FOR ORDER_NO_SEQ") Long no) { }
+```
+
+値を指定するときは `startSpecified` または `incrementSpecified` を設定します。こうすることで `0` や
+負の値も指定できます。フラグなしで値だけを書いた場合と、増分を `0` にした場合はエラーです。
+新しいシーケンスで指定しなかった値はデータベースの既定値に任せ、レポートに
+`SEQUENCE_DATABASE_DEFAULTS` として記録します。上限・下限、キャッシュ、循環の設定は補足ファイルに
+書きます。補足ファイルの値は、指定した値と一致していなければなりません。sqlappがそのデータベースの
+シーケンスを作成できない場合、タスクは失敗します。
+
+開始値はシーケンスを作成するときに使います。ベースラインにすでにシーケンスがある場合は、
+ベースラインの開始値を残し、レポートに `SEQUENCE_START_KEPT` を記録します。開始値を変えると、
+稼働中のシーケンスをリスタートすることになるためです。リスタートはレビューしたマイグレーションで
+行います。増分を変えた場合は、増分を変更します。
+
+`@DbGenerated(sequence = "ORDER_NO_SEQ")` を付けると、その列は、宣言したシーケンス、またはベースラインか
+補足ファイルにあるシーケンスから値を取ります。別のスキーマのシーケンスは `SCHEMA.NAME` と書きます。
+スキーマを付けない名前は、まずテーブルのスキーマから探します。名前が曖昧な場合と見つからない場合、
+IDENTITY列にシーケンスを指定した場合はエラーです。H2、PostgreSQL、Oracle、SQL Server 2012以降のように、
+sqlappがINSERTの前にシーケンスの値を取得できるデータベースでは、sqlappがプロパティに値を入れます。
+それ以外のデータベースでは、CREATE TABLEがシーケンスを使っていない限りタスクは失敗します。
+たとえば `NEXT VALUE FOR ORDER_NO_SEQ` のような `defaultValue` で使います。ほかのプログラムが
+行を挿入する場合も、このようなDEFAULTを指定します。
+
+宣言したシーケンスは `managed-scope.yaml` に記録します。列が使っているだけのシーケンスは管理対象に
+なりません。宣言されなくなったシーケンスは残し、`dropsFile` の `kind: SEQUENCE` か
+`completeScope = true` で削除します。列、またはSchemaにあるビュー、トリガー、ルーチンがまだ
+シーケンスを使っている間は、削除は失敗します。同じ実行でそれらの使用をやめる場合も失敗します。
+データベースによっては、生成されるSQLが先にシーケンスを削除するためです。使用をやめる変更を
+1つのマイグレーションで適用し、次のマイグレーションでシーケンスを削除します。アプリケーションの
+クエリなど、Schemaの外にあるSQLは確認しません。
 
 ## タスクを実行する {#run-the-task}
 
@@ -98,9 +168,21 @@ generateJavaSchema {
 | `candidate-schema.xml` | 目標のスキーマ。`generateHtmlDocs`、`diagnoseDdlRisk` など、Schema XMLを使うタスクにそのまま渡せます |
 | `schema-changes.sql` | ベースラインから目標へのSQL。差分がなければ空です |
 | `managed-scope.yaml` | Javaが管理するオブジェクト。確認後にコミットし、次回の実行に渡します |
-| `java-schema-report.json` | フィンガープリント、解決したテーブル名と列名、注意事項 |
+| `java-schema-report.json` | `status`、フィンガープリント、解決したテーブル名と列名、注意事項 |
 
 同じ入力からは、バイト単位で同じ出力ができます。入力ファイルを上書きすることはありません。
+
+宣言をコンパイルできない場合や、そのSQLを生成できない場合は、タスクは失敗します。ディレクトリには
+`java-schema-report.json` だけが残ります。このレポートには `"status": "FAILED"`、`"executablePlan": false`、
+失敗した `stage` とすべてのエラーが入ります。コンパイラーが途中まで進んでいれば、診断用に
+`partial-candidate-schema.xml` も出力します。前回の実行の候補、SQL、スコープは削除するため、古い
+`schema-changes.sql` を今回の出力と取り違えることはありません。部分的な候補は不完全なので、ベースラインには
+使わないでください。失敗したレポートは `baselineReportFile` としても拒否します。データベースが不明な場合や
+入力ファイルがない場合のような設定の誤りでは、これまでどおりディレクトリを変更しません。
+
+`inputs` の `structuralFingerprint` は、Schemaを形作るものだけを対象にします。テーブル、列とその
+アノテーション、マッピングの設定、補足ファイル、削除、名前の変更、各種の設定です。`@DbVersion`、
+`@DbChildren` などの実行時だけのメタデータでは変わりません。`fingerprintVersion` はその計算方法の版です。
 
 ## 変わるものと変わらないもの {#what-changes-and-what-does-not}
 
@@ -112,17 +194,21 @@ generateJavaSchema {
   [列のリネーム宣言](column-renames.md)を使います。
 
 ```yaml
-formatVersion: 1
+formatVersion: 2
 drops:
-  - kind: COLUMN      # TABLE, COLUMN, CONSTRAINT or INDEX
-    schema: public    # optional when the table name is unique
-    table: emp
+  - kind: COLUMN      # TABLE, COLUMN, CONSTRAINT, INDEX or SEQUENCE
+    schema: public    # optional when the table or sequence name is unique
+    table: emp        # not for SEQUENCE
     name: status      # not for TABLE
 ```
 
+`formatVersion: 1` のファイルも、`SEQUENCE` なしで引き続き読み込めます。タスクは `managed-scope.yaml` を
+`formatVersion: 2` で書き出し、`sequences` を追加します。バージョン1のスコープは、管理するシーケンスが
+ないものとして読み込みます。
+
 ## Javaで書けないものを補う {#add-what-java-cannot-state}
 
-`supplementFiles` には、チェック制約、パーティション、シーケンス、ビュー、列の追加情報などを書いたSchema XMLを指定します。
+`supplementFiles` には、チェック制約、パーティション、シーケンス、ビュー、式やデータベース固有の索引、列の追加情報などを書いたSchema XMLを指定します。
 同じ項目の値がJavaと食い違う場合はエラーです。
 
 ## 任意の設定 {#optional-settings}

@@ -29,11 +29,17 @@ import dev.sqlapp.data.schemas.Table;
 
 public class MySqlCreateIndexFactory extends AbstractCreateIndexFactory<MySqlSqlBuilder>
 		implements AddTableObjectDetailFactory<Index, MySqlSqlBuilder> {
+
+	@Override
+	public boolean handlesIncludes(final Index index) {
+		return true;
+	}
 	/** Optional installed FULLTEXT parser plugin identifier. */
 	public static final String PARSER = "mysql_parser";
 
 	@Override
 	public void addObjectDetail(final Index obj, Table table, MySqlSqlBuilder builder) {
+		checkFeatures(obj);
 		Table indexTable = table == null ? obj.getTable() : table;
 		MySqlIndexValidation.validate(obj, indexTable, getDialect(), false, false);
 		if (obj.getIndexType() == IndexType.FullText) {

@@ -34,6 +34,11 @@ import dev.sqlapp.util.OnOffType;
 public class SqlServer2005CreateIndexFactory extends SqlServerCreateIndexFactory {
 
 	@Override
+	public boolean handlesIncludes(final Index index) {
+		return true;
+	}
+
+	@Override
 	protected void addObjectDetailAfter(final Index obj, final Table table, final SqlServerSqlBuilder builder) {
 		addIncludes(obj, table, builder);
 		addIncludesAfter(obj, table, builder);

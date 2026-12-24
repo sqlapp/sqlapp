@@ -3,6 +3,7 @@ package dev.sqlapp.data.db.command.javaschema;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -202,7 +203,8 @@ class GenerateJavaSchemaCommandTest {
 		final String report = Files.readString(directory.resolve("v2/java-schema-report.json"));
 		assertTrue(report.contains("\"class\" : \"" + Employee2.class.getName() + "\""), report);
 		assertTrue(report.contains("\"fullName\" : \"FULL_NAME\""), report);
-		assertTrue(report.contains("\"declarationFingerprint\" : \"sha256:"), report);
+		assertTrue(report.contains("\"structuralFingerprint\" : \"sha256:"), report);
+		assertTrue(report.contains("\"fingerprintVersion\" : 2"), report);
 		// The reviewed state compiles to no change.
 		final GenerateJavaSchemaCommand again = command("v3", Department.class, Employee2.class);
 		again.setBaselineFile(file("v2/candidate-schema.xml"));
@@ -227,7 +229,7 @@ class GenerateJavaSchemaCommandTest {
 	}
 
 	@Test
-	void invalidInputWritesNothing() throws Exception {
+	void invalidConfigurationWritesNothing() throws Exception {
 		final GenerateJavaSchemaCommand noDatabase = command("x", Department.class);
 		assertTrue(assertThrows(CommandException.class, noDatabase::run).getMessage().contains("databaseProduct"));
 		final GenerateJavaSchemaCommand unknown = first("x");
@@ -236,10 +238,53 @@ class GenerateJavaSchemaCommandTest {
 		final GenerateJavaSchemaCommand missing = first("x");
 		missing.setManagedScopeFile(file("none.yaml"));
 		assertThrows(java.io.UncheckedIOException.class, missing::run);
+		assertFalse(file("x").exists());
+	}
+
+	@Test
+	void failedRunLeavesOnlyAFailureReport() throws Exception {
+		accounts("v1", Account.class, null).run();
+		accounts("v2", CheckedAccount.class, "v1").run();
+		// The CHECK changes against an exported baseline: indeterminate, so the run fails.
+		accounts("out", Account.class, null).run();
+		final Path out = directory.resolve("out");
+		final GenerateJavaSchemaCommand changed = accounts("out", ChangedAccount.class, "v2");
+		final SchemaDeclarationException failure = assertThrows(SchemaDeclarationException.class, changed::run);
+		assertTrue(failure.getErrors().get(0).contains("differs from the baseline"), failure::getMessage);
+		assertNotNull(failure.getPartialCandidate());
+
+		for (final String earlier : List.of(GenerateJavaSchemaCommand.CANDIDATE_FILE,
+				GenerateJavaSchemaCommand.SCOPE_FILE, GenerateJavaSchemaCommand.SQL_FILE)) {
+			assertFalse(Files.exists(out.resolve(earlier)), earlier);
+		}
+		final String report = Files.readString(out.resolve(GenerateJavaSchemaCommand.REPORT_FILE));
+		assertTrue(report.contains("\"status\" : \"FAILED\""), report);
+		assertTrue(report.contains("\"executablePlan\" : false"), report);
+		assertTrue(report.contains("\"stage\" : \"COMPILE\""), report);
+		assertTrue(report.contains("differs from the baseline"), report);
+		assertTrue(report.contains("EXPRESSION_AS_WRITTEN"), "Notes found before the failure: " + report);
+		assertTrue(report.contains("\"product\" : \"HSQL\""), report);
+		final String partial = Files.readString(out.resolve(GenerateJavaSchemaCommand.PARTIAL_CANDIDATE_FILE));
+		assertTrue(partial.contains("ACCT"), partial);
+		assertTrue(report.contains("\"" + GenerateJavaSchemaCommand.PARTIAL_CANDIDATE_FILE + "\" : \"sha256:"), report);
+
+		// A failed report is no provenance, and a later success clears the partial candidate.
+		final GenerateJavaSchemaCommand fromFailure = accounts("y", ChangedAccount.class, "v2");
+		fromFailure.setBaselineReportFile(out.resolve(GenerateJavaSchemaCommand.REPORT_FILE).toFile());
+		assertTrue(assertThrows(CommandException.class, fromFailure::run).getMessage().contains("status FAILED"));
+		accounts("out", CheckedAccount.class, "v1").run();
+		assertFalse(Files.exists(out.resolve(GenerateJavaSchemaCommand.PARTIAL_CANDIDATE_FILE)));
+		assertTrue(Files.readString(out.resolve(GenerateJavaSchemaCommand.REPORT_FILE))
+				.contains("\"status\" : \"SUCCEEDED\""));
+	}
+
+	@Test
+	void unresolvedReferenceWritesAFailureReport() throws Exception {
 		final GenerateJavaSchemaCommand incomplete = first("x");
 		incomplete.setClassNames(List.of(Employee.class.getName()));
 		assertThrows(SchemaDeclarationException.class, incomplete::run);
-		assertFalse(file("x").exists());
+		final String report = Files.readString(directory.resolve("x/" + GenerateJavaSchemaCommand.REPORT_FILE));
+		assertTrue(report.contains("\"status\" : \"FAILED\""), report);
 	}
 
 	@Test
@@ -304,7 +349,7 @@ class GenerateJavaSchemaCommandTest {
 		conflict.setBaselineFile(file("rewritten.xml"));
 		final SchemaDeclarationException e = assertThrows(SchemaDeclarationException.class, conflict::run);
 		assertTrue(e.getMessage().contains("differs from the baseline"), e.getMessage());
-		assertFalse(file("v4").exists());
+		assertFalse(file("v4/" + GenerateJavaSchemaCommand.SQL_FILE).exists(), "No plan is published");
 	}
 
 	@Test
@@ -355,7 +400,7 @@ class GenerateJavaSchemaCommandTest {
 		assertTrue(assertThrows(CommandException.class, wrongType::run).getMessage().contains("is not a"));
 		final GenerateJavaSchemaCommand newer = accounts("x", ChangedAccount.class, "v2");
 		newer.setBaselineReportFile(write("newer.json",
-				"{\"artifactType\": \"" + GenerateJavaSchemaCommand.ARTIFACT_TYPE + "\", \"formatVersion\": 2}")
+				"{\"artifactType\": \"" + GenerateJavaSchemaCommand.ARTIFACT_TYPE + "\", \"formatVersion\": 3}")
 				.toFile());
 		assertTrue(assertThrows(CommandException.class, newer::run).getMessage().contains("formatVersion"));
 		final GenerateJavaSchemaCommand noBaseline = accounts("x", ChangedAccount.class, null);
@@ -363,5 +408,108 @@ class GenerateJavaSchemaCommandTest {
 		assertTrue(
 				assertThrows(CommandException.class, noBaseline::run).getMessage().contains("needs the baselineFile"));
 		assertFalse(file("x").exists());
+	}
+
+	@DbTable("ORDERS")
+	@dev.sqlapp.jdbc.client.DbSequence(name = "ORDER_NO_SEQ", start = 1000, startSpecified = true)
+	public record Order(@DbId int id, @DbColumn(defaultValue = "NEXT VALUE FOR ORDER_NO_SEQ") Long no) {
+	}
+
+	@DbTable("ORDERS")
+	@dev.sqlapp.jdbc.client.DbSequence(name = "ORDER_NO_SEQ", start = 1000, startSpecified = true)
+	public record OrderWithoutNo(@DbId int id) {
+	}
+
+	@DbTable("ORDERS")
+	public record OrderWithoutSequence(@DbId int id) {
+	}
+
+	@Test
+	void sequencesAreCreatedManagedAndDroppedInTwoSteps() throws Exception {
+		accounts("v1", Order.class, null).run();
+		final List<String> created = Files.readAllLines(directory.resolve("v1/schema-changes.sql"));
+		final String sql = String.join("\n", created).toUpperCase();
+		assertTrue(sql.indexOf("CREATE SEQUENCE") >= 0 && sql.indexOf("CREATE SEQUENCE") < sql.indexOf("CREATE TABLE"),
+				sql);
+		assertTrue(sql.contains("START WITH 1000"), sql);
+		final String scope = Files.readString(directory.resolve("v1/managed-scope.yaml"));
+		assertTrue(scope.startsWith("---\nformatVersion: 2") || scope.startsWith("formatVersion: 2"), scope);
+		assertTrue(scope.contains("sequences:") && scope.contains("ORDER_NO_SEQ"), scope);
+
+		// The column goes first; the sequence, with completeScope, in the next run.
+		final GenerateJavaSchemaCommand column = accounts("v2", OrderWithoutNo.class, "v1");
+		column.setCompleteScope(true);
+		column.run();
+		assertTrue(Files.readString(directory.resolve("v2/schema-changes.sql")).toUpperCase().contains("DROP COLUMN"));
+		final GenerateJavaSchemaCommand sequence = accounts("v3", OrderWithoutSequence.class, "v2");
+		sequence.setCompleteScope(true);
+		sequence.run();
+		final String dropped = Files.readString(directory.resolve("v3/schema-changes.sql")).toUpperCase();
+		assertTrue(dropped.contains("DROP SEQUENCE") && dropped.contains("ORDER_NO_SEQ"), dropped);
+		assertFalse(Files.readString(directory.resolve("v3/managed-scope.yaml")).contains("ORDER_NO_SEQ"));
+
+		// Both at once could drop the sequence before the column that uses it.
+		final GenerateJavaSchemaCommand both = accounts("v4", OrderWithoutSequence.class, "v1");
+		both.setCompleteScope(true);
+		assertTrue(assertThrows(SchemaDeclarationException.class, both::run).getMessage()
+				.contains("in the same run that stops"));
+	}
+
+	@Test
+	void formatVersionOneFilesStayReadable() throws Exception {
+		final ManagedScope old = JavaSchemaFiles.readScope(write("v1-scope.yaml", """
+				formatVersion: 1
+				tables:
+				  - {schema: PUBLIC, name: EMP, columns: [ID], constraints: [], indexes: []}
+				""").toFile());
+		assertEquals(1, old.tables().size());
+		assertTrue(old.sequences().isEmpty());
+		final ManagedScope scope = new ManagedScope(old.tables(),
+				List.of(new ManagedScope.ManagedSequence(null, "PUBLIC", "EMP_NO_SEQ")));
+		assertEquals(scope, JavaSchemaFiles.readScope(write("v2-scope.yaml", JavaSchemaFiles.toYaml(scope)).toFile()));
+		for (final String text : List.of("""
+				formatVersion: 1
+				tables: []
+				sequences: [{name: S}]
+				""", """
+				formatVersion: 3
+				tables: []
+				""", """
+				formatVersion: 2
+				tables: []
+				""")) {
+			assertThrows(CommandException.class, () -> JavaSchemaFiles.readScope(write("bad-scope.yaml", text).toFile()),
+					text);
+		}
+
+		assertEquals(List.of(dev.sqlapp.jdbc.client.SchemaDrop.column("EMP", "STATUS")),
+				JavaSchemaFiles.readDrops(write("v1-drops.yaml", """
+						formatVersion: 1
+						drops:
+						  - {kind: COLUMN, table: EMP, name: STATUS}
+						""").toFile()));
+		assertEquals(List.of(dev.sqlapp.jdbc.client.SchemaDrop.sequence("EMP_NO_SEQ").inSchema("PUBLIC"),
+				dev.sqlapp.jdbc.client.SchemaDrop.table("OLD")), JavaSchemaFiles.readDrops(write("v2-drops.yaml", """
+						formatVersion: 2
+						drops:
+						  - {kind: SEQUENCE, schema: PUBLIC, name: EMP_NO_SEQ}
+						  - {kind: TABLE, table: OLD}
+						""").toFile()));
+		final String message = assertThrows(CommandException.class,
+				() -> JavaSchemaFiles.readDrops(write("bad-drops.yaml", """
+						formatVersion: 1
+						drops:
+						  - {kind: SEQUENCE, name: S}
+						""").toFile())).getMessage();
+		assertTrue(message.contains("drops[0]: kind SEQUENCE needs formatVersion: 2"), message);
+		final String withTable = assertThrows(CommandException.class,
+				() -> JavaSchemaFiles.readDrops(write("bad-drops.yaml", """
+						formatVersion: 2
+						drops:
+						  - {kind: SEQUENCE, table: T, name: S}
+						  - {kind: SEQUENCE}
+						""").toFile())).getMessage();
+		assertTrue(withTable.contains("drops[0]: a SEQUENCE drop has a name and no table")
+				&& withTable.contains("drops[1]: a SEQUENCE drop has a name and no table"), withTable);
 	}
 }

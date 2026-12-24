@@ -34,6 +34,7 @@ import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.client.BaselineProvenance;
 import dev.sqlapp.jdbc.client.ManagedScope;
 import dev.sqlapp.jdbc.client.SchemaDeclaration;
+import dev.sqlapp.jdbc.client.SchemaDeclarationException;
 import dev.sqlapp.jdbc.client.SchemaDeclarationResult;
 import dev.sqlapp.jdbc.client.SchemaDrop;
 
@@ -54,6 +55,14 @@ import tools.jackson.databind.json.JsonMapper;
  * {@value #SQL_FILE} and {@value #REPORT_FILE}. Equal inputs produce the same
  * bytes. Files are written only after every check passed.
  * </p>
+ * <p>
+ * When the declarations cannot be compiled or their SQL cannot be generated,
+ * the run fails and the output directory holds only a {@value #REPORT_FILE}
+ * with status {@code FAILED}, the stage and the errors, and, when the compiler
+ * got that far, {@value #PARTIAL_CANDIDATE_FILE} for diagnosis. The candidate,
+ * scope and SQL of an earlier run are removed, so that they are not mistaken
+ * for the output of this run.
+ * </p>
  */
 @Getter
 @Setter
@@ -66,10 +75,19 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 	public static final String SQL_FILE = "schema-changes.sql";
 	/** Fingerprints, resolved identities and notes. */
 	public static final String REPORT_FILE = "java-schema-report.json";
+	/**
+	 * The candidate as far as a failed run got; incomplete, not a baseline. Only
+	 * a failed run writes it.
+	 */
+	public static final String PARTIAL_CANDIDATE_FILE = "partial-candidate-schema.xml";
 	/** Artifact type of the JSON report. */
 	public static final String ARTIFACT_TYPE = "sqlapp.java-schema-report";
 	/** Format version of the JSON report. */
-	public static final int REPORT_FORMAT_VERSION = 1;
+	public static final int REPORT_FORMAT_VERSION = 2;
+
+	private static final String STATUS_SUCCEEDED = "SUCCEEDED";
+
+	private static final String STATUS_FAILED = "FAILED";
 
 	private static final JsonMapper MAPPER = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
 
@@ -128,16 +146,31 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 				: JavaSchemaFiles.readScope(managedScopeFile);
 		final BaselineProvenance provenance = provenance();
 		final SchemaDeclaration declaration = declaration();
-		final SchemaDeclarationResult compiled = declaration.compile(baseline, previous, provenance);
+		final SchemaDeclarationResult compiled;
+		try {
+			compiled = declaration.compile(baseline, previous, provenance);
+		} catch (final SchemaDeclarationException e) {
+			writeFailure(outputs, declaration, provenance, "COMPILE", e.getErrors(), e.getPartialCandidate(),
+					e.getNotes());
+			throw e;
+		}
 		final DbCommonObject<?> candidate = compiled.candidate();
+		// An unknown database is a configuration error, like a missing input: nothing is written.
 		final Dialect dialect = dialect(candidate);
-		final List<SqlOperation> operations = diff(baseline == null ? empty((Catalog) candidate) : baseline, candidate);
-
 		final Map<String, String> texts = new LinkedHashMap<>();
-		texts.put(CANDIDATE_FILE, xml(candidate));
-		texts.put(SCOPE_FILE, JavaSchemaFiles.toYaml(compiled.managedScope()));
-		texts.put(SQL_FILE, sql(operations));
+		final List<SqlOperation> operations;
+		try {
+			operations = diff(baseline == null ? empty((Catalog) candidate) : baseline, candidate);
+			texts.put(CANDIDATE_FILE, xml(candidate));
+			texts.put(SCOPE_FILE, JavaSchemaFiles.toYaml(compiled.managedScope()));
+			texts.put(SQL_FILE, sql(operations));
+		} catch (final RuntimeException e) {
+			writeFailure(outputs, declaration, provenance, "SQL", List.of(String.valueOf(e.getMessage())), candidate,
+					compiled.notes());
+			throw e;
+		}
 		texts.put(REPORT_FILE, report(declaration, compiled, dialect, operations.size(), texts, provenance));
+		remove(outputs.get(PARTIAL_CANDIDATE_FILE));
 		write(outputs, texts);
 		result = compiled;
 		compiled.notes().forEach(note -> info(note));
@@ -155,7 +188,7 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 		}
 		supplementFiles.forEach(file -> inputs.add(normalize(file)));
 		final Map<String, File> outputs = new LinkedHashMap<>();
-		for (final String name : List.of(CANDIDATE_FILE, SCOPE_FILE, SQL_FILE, REPORT_FILE)) {
+		for (final String name : List.of(CANDIDATE_FILE, SCOPE_FILE, SQL_FILE, REPORT_FILE, PARTIAL_CANDIDATE_FILE)) {
 			final File file = normalize(new File(outputDirectory, name));
 			if (inputs.contains(file)) {
 				throw new CommandException("The output " + file + " would replace an input; use another"
@@ -190,9 +223,16 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 			throw new CommandException("baselineReportFile is not a " + ARTIFACT_TYPE + ": " + baselineReportFile);
 		}
 		final JsonNode version = report.path("formatVersion");
-		if (!version.isIntegralNumber() || version.asInt() != REPORT_FORMAT_VERSION) {
-			throw new CommandException("baselineReportFile has formatVersion " + version + "; " + REPORT_FORMAT_VERSION
-					+ " is required: " + baselineReportFile);
+		// Version 1 differs only in its declaration fingerprint; the candidate hash is the same.
+		if (!version.isIntegralNumber() || version.asInt() < 1 || version.asInt() > REPORT_FORMAT_VERSION) {
+			throw new CommandException("baselineReportFile has formatVersion " + version + "; 1 or "
+					+ REPORT_FORMAT_VERSION + " is required: " + baselineReportFile);
+		}
+		// Version 1 reports have no status and were written only on success.
+		final String status = report.path("status").asString(version.asInt() == 1 ? STATUS_SUCCEEDED : null);
+		if (!STATUS_SUCCEEDED.equals(status)) {
+			throw new CommandException("baselineReportFile reports status " + status + ", not " + STATUS_SUCCEEDED
+					+ ": a failed run has no candidate to use as a baseline: " + baselineReportFile);
 		}
 		final String recorded = report.path("outputSha256").path(CANDIDATE_FILE).asString(null);
 		final String actual = textSha256(baselineFile);
@@ -361,24 +401,11 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 		final Map<String, Object> report = new LinkedHashMap<>();
 		report.put("artifactType", ARTIFACT_TYPE);
 		report.put("formatVersion", REPORT_FORMAT_VERSION);
-		final Map<String, Object> database = new LinkedHashMap<>();
-		database.put("product", dialect.getProductName());
-		database.put("dialect", dialect.getClass().getName());
-		report.put("database", database);
-		report.put("scope", completeScope ? "COMPLETE" : "PARTIAL");
-		report.put("baselineProvenance", baselineFile == null ? "NONE" : provenance.name());
-		final Map<String, Object> inputs = new LinkedHashMap<>();
-		inputs.put("declarationFingerprint", declaration.fingerprint());
-		inputs.put("baselineSha256", sha256(baselineFile));
-		inputs.put("baselineReportSha256", sha256(baselineReportFile));
-		inputs.put("managedScopeSha256", sha256(managedScopeFile));
-		inputs.put("supplementSha256", supplementFiles.stream().map(GenerateJavaSchemaCommand::sha256).toList());
-		inputs.put("dropsSha256", sha256(dropsFile));
-		inputs.put("columnRenamesSha256", sha256(columnRenamesFile));
-		report.put("inputs", inputs);
-		final Map<String, Object> hashes = new LinkedHashMap<>();
-		texts.forEach(
-				(name, text) -> hashes.put(name, FingerprintBuilder.sha256(text.getBytes(StandardCharsets.UTF_8))));
+		report.put("status", STATUS_SUCCEEDED);
+		report.put("database", database(dialect));
+		putInputs(report, declaration, provenance);
+		final Map<String, String> hashes = new LinkedHashMap<>();
+		texts.forEach((name, text) -> hashes.put(name, textSha256(text)));
 		report.put("outputSha256", hashes);
 		report.put("sqlOperations", operations);
 		report.put("tables", compiled.tables().stream().map(table -> {
@@ -390,14 +417,105 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 			map.put("columns", table.columns());
 			return map;
 		}).toList());
-		report.put("notes", compiled.notes().stream().map(note -> {
+		report.put("notes", notes(compiled.notes()));
+		return json(report);
+	}
+
+	private static Map<String, Object> database(final Dialect dialect) {
+		if (dialect == null) {
+			return null;
+		}
+		final Map<String, Object> database = new LinkedHashMap<>();
+		database.put("product", dialect.getProductName());
+		database.put("dialect", dialect.getClass().getName());
+		return database;
+	}
+
+	private static List<Map<String, Object>> notes(final List<SchemaDeclarationResult.Note> notes) {
+		return notes.stream().map(note -> {
 			final Map<String, Object> map = new LinkedHashMap<>();
 			map.put("code", note.code().name());
 			map.put("object", note.object());
 			map.put("message", note.message());
 			return map;
-		}).toList());
+		}).toList();
+	}
+
+	private static String json(final Map<String, Object> report) {
 		return MAPPER.writeValueAsString(report).replace("\r\n", "\n") + "\n";
+	}
+
+	private static String textSha256(final String text) {
+		return FingerprintBuilder.sha256(text.getBytes(StandardCharsets.UTF_8));
+	}
+
+	/**
+	 * Replaces the outputs of an earlier run with a report that says that this
+	 * run failed and published no plan, and with the partial candidate if any.
+	 */
+	private void writeFailure(final Map<String, File> outputs, final SchemaDeclaration declaration,
+			final BaselineProvenance provenance, final String stage, final List<String> errors,
+			final DbCommonObject<?> partialCandidate, final List<SchemaDeclarationResult.Note> notes) {
+		final Map<String, String> texts = new LinkedHashMap<>();
+		if (partialCandidate != null) {
+			try {
+				texts.put(PARTIAL_CANDIDATE_FILE, xml(partialCandidate));
+			} catch (final RuntimeException e) {
+				// The report is more important than a partial candidate that cannot be written.
+			}
+		}
+		final Map<String, Object> report = new LinkedHashMap<>();
+		report.put("artifactType", ARTIFACT_TYPE);
+		report.put("formatVersion", REPORT_FORMAT_VERSION);
+		report.put("status", STATUS_FAILED);
+		report.put("executablePlan", false);
+		Dialect dialect = null;
+		if (partialCandidate != null) {
+			try {
+				dialect = dialect(partialCandidate);
+			} catch (final RuntimeException e) {
+				// The target database is not known yet.
+			}
+		}
+		report.put("database", database(dialect));
+		putInputs(report, declaration, provenance);
+		final Map<String, Object> failure = new LinkedHashMap<>();
+		failure.put("stage", stage);
+		failure.put("errors", errors);
+		report.put("failure", failure);
+		final Map<String, String> hashes = new LinkedHashMap<>();
+		texts.forEach((name, text) -> hashes.put(name, textSha256(text)));
+		report.put("outputSha256", hashes);
+		report.put("notes", notes(notes));
+		texts.put(REPORT_FILE, json(report));
+		for (final String name : List.of(CANDIDATE_FILE, SCOPE_FILE, SQL_FILE, PARTIAL_CANDIDATE_FILE)) {
+			remove(outputs.get(name));
+		}
+		write(outputs, texts);
+	}
+
+	private static void remove(final File file) {
+		try {
+			Files.deleteIfExists(file.toPath());
+		} catch (final IOException e) {
+			throw new UncheckedIOException("Cannot remove the earlier output " + file, e);
+		}
+	}
+
+	private void putInputs(final Map<String, Object> report, final SchemaDeclaration declaration,
+			final BaselineProvenance provenance) {
+		report.put("scope", completeScope ? "COMPLETE" : "PARTIAL");
+		report.put("baselineProvenance", baselineFile == null ? "NONE" : provenance.name());
+		final Map<String, Object> inputs = new LinkedHashMap<>();
+		inputs.put("structuralFingerprint", declaration.structuralFingerprint());
+		inputs.put("fingerprintVersion", SchemaDeclaration.FINGERPRINT_VERSION);
+		inputs.put("baselineSha256", sha256(baselineFile));
+		inputs.put("baselineReportSha256", sha256(baselineReportFile));
+		inputs.put("managedScopeSha256", sha256(managedScopeFile));
+		inputs.put("supplementSha256", supplementFiles.stream().map(GenerateJavaSchemaCommand::sha256).toList());
+		inputs.put("dropsSha256", sha256(dropsFile));
+		inputs.put("columnRenamesSha256", sha256(columnRenamesFile));
+		report.put("inputs", inputs);
 	}
 
 	private static String sha256(final File file) {

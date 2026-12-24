@@ -21,6 +21,16 @@ import dev.sqlapp.data.schemas.VectorDistanceType;
  */
 public class SpannerCreateIndexFactory extends AbstractCreateIndexFactory<SpannerSqlBuilder> {
 
+	@Override
+	public boolean handlesWhere(final Index index) {
+		return true;
+	}
+
+	@Override
+	public boolean handlesIncludes(final Index index) {
+		return true;
+	}
+
 	public static final String IS_NULL_FILTERED = "IS_NULL_FILTERED";
 	public static final String SPANNER_IS_MANAGED = "SPANNER_IS_MANAGED";
 	public static final String TREE_DEPTH = "TREE_DEPTH";
@@ -46,6 +56,7 @@ public class SpannerCreateIndexFactory extends AbstractCreateIndexFactory<Spanne
 
 	@Override
 	public void addObjectDetail(final Index index, final Table table, final SpannerSqlBuilder builder) {
+		checkFeatures(index);
 		SpannerIndexValidation.requireUserIndex(index);
 		validateLayout(index);
 		SpannerIndexValidation.identity(index);

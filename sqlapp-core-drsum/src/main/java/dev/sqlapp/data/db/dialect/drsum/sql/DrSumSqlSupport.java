@@ -148,6 +148,9 @@ public final class DrSumSqlSupport {
 		if (index.getWhere() != null) {
 			throw new IllegalArgumentException("Dr.Sum does not support partial indexes. index=" + index.getName());
 		}
+		if (!index.getIncludes().isEmpty()) {
+			throw new IllegalArgumentException("Dr.Sum does not support included columns. index=" + index.getName());
+		}
 	}
 
 	/** Whether the column is the single column of a unique or primary key. */

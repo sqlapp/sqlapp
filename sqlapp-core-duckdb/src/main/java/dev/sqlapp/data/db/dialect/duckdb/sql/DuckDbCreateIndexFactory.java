@@ -22,7 +22,13 @@ import dev.sqlapp.util.CommonUtils;
 public class DuckDbCreateIndexFactory extends AbstractCreateIndexFactory<DuckDbSqlBuilder> {
 
 	@Override
+	public boolean handlesWhere(final Index index) {
+		return true;
+	}
+
+	@Override
 	public void addObjectDetail(final Index obj, final Table table, final DuckDbSqlBuilder builder) {
+		checkFeatures(obj);
 		if (!CommonUtils.isEmpty(obj.getWhere())) {
 			throw new IllegalArgumentException("DuckDB does not support partial indexes: " + obj.getName());
 		}

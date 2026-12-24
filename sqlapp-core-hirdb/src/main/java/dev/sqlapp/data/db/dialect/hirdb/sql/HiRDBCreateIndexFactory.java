@@ -25,6 +25,16 @@ import dev.sqlapp.util.AbstractSqlBuilder;
 
 /** Generates basic HiRDB B-tree indexes. */
 public class HiRDBCreateIndexFactory extends CreateIndexFactory {
+
+	@Override
+	public boolean handlesWhere(final Index index) {
+		return true;
+	}
+
+	@Override
+	public boolean handlesIncludes(final Index index) {
+		return true;
+	}
 	/** Creates the HiRDB SQL factory. */
 	public HiRDBCreateIndexFactory() {
 	}

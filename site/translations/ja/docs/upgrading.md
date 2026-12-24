@@ -31,6 +31,48 @@ GitHub リポジトリの URL は変更しません。旧パッケージを参�
 ドキュメントを再生成してください。パッケージ名の変更によって Schema XML の要素名や
 データベース SQL は変わりません。独自のクラス名設定は更新が必要です。
 
+## 索引の条件、付加列、索引の対応付け {#index-predicates-included-columns-and-index-matching}
+
+SQL生成で、対象データベースが作れない索引の条件（`Index.where`）や付加列（`Index.getIncludes()`）を
+省略しなくなりました。代わりに、索引名を示すエラーで失敗します。Schema XML、`generateDiffSql`、
+直接のSQL生成が対象で、影響を受けるのはH2、HSQLDB、MySQLとMariaDB（条件）、Oracle、SAP HANA、Informix、
+AccessとDb2 for Linux, UNIX and Windows（両方）、PostgreSQL 11より前（付加列）、SQL Server 2000（両方）と
+2005（条件）、Dr.Sum（付加列）です。このような対象ではSchemaからその機能を外すか、索引を別の移行で
+扱ってください。これらの機能を書き出す独自の `AbstractCreateIndexFactory` は、`handlesWhere(Index)` または
+`handlesIncludes(Index)` をオーバーライドする必要があります。基底メソッドを呼ばない `addObjectDetail` の
+オーバーライドでは、最初に `checkFeatures(index)` を呼んでください。
+
+`IndexCollection.find` は、キー列だけでは索引を対応付けなくなりました。コレクションのどこかで名前が
+一致すればそれを優先し、なければキー、一意性、種別、条件、付加列が同じ索引が1つだけの場合に限り対応付けます。
+このため、条件や付加列が変わった索引は、キーが同じ別の索引と対応付けられず、Schemaの差分で削除して
+作り直します。`addAll` も、キーが同じでこれらが違う索引を残します。付加列の順序は差分になりません。
+列名を変更すると、付加列の列名も変わります。
+
+`@DbIndex` に `where`、`noWhere`、`includes`、`noIncludes` が加わりました。宣言した索引のキーや一意性が
+変わった場合も、単純な索引にはならず、ベースラインの索引の条件、付加列、種別、オプションを引き継ぎます。
+
+## JavaによるSchema宣言: シーケンスとファイルのバージョン2 {#java-schema-declarations-sequences-and-file-version-2}
+
+`generateJavaSchema` は `managed-scope.yaml` を `formatVersion: 2` で書き出し、`sequences` を追加します。
+バージョン1のファイルも、管理するシーケンスがないものとして引き続き読み込みます。ただし、古いsqlappは
+新しいファイルを読めません。スコープを共有するビルドはまとめてアップグレードしてください。
+`dropsFile` はバージョン1と2を受け付けます。`kind: SEQUENCE` にはバージョン2が必要です。
+
+Java APIでは、`ManagedScope` に2つ目のコンポーネント `sequences` が加わりました。引数1つの
+コンストラクターは、テーブルだけのスコープ用に残しています。新しい `Kind.SEQUENCE` では
+`SchemaDrop.table()` はnullです。`SchemaDrop.Kind` に対するswitchには新しい定数が必要です。
+
+`java-schema-report.json` は形式バージョン2になります。`status` が加わり、`inputs.declarationFingerprint` は
+`structuralFingerprint` と `fingerprintVersion` に置き換わります。同じ宣言でも新しい値は古い値と異なりますが、
+変わるのは1回だけです。`@DbVersion`、`@DbChildren`、除外したプロパティのアノテーションを含まなくなったためです。
+記録した値や承認済みの値は置き換えてください。`SchemaDeclaration.fingerprint()` は
+`structuralFingerprint()` に名前が変わりました。バージョン1のレポートも `baselineReportFile` として
+引き続き受け付けます。
+
+`generateJavaSchema` の実行が失敗すると、出力ディレクトリにある前回の出力をそのまま残さず、
+`FAILED` のレポートと、作れる場合は `partial-candidate-schema.xml` に置き換えるようになりました。
+これまでどおり、レビューした出力は再実行の前にディレクトリの外へコピーしてください。
+
 ## sqlapp-jdbcの列追加とタイムアウト {#sqlapp-jdbc-additive-schema-changes-and-timeouts}
 
 Entityのupdate、merge、ツリー・セッション書き込みは、テーブルにほかの書き込み可能列があっても、

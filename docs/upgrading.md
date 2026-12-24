@@ -34,6 +34,58 @@ GitHub repository URLs are unchanged. Regenerate generated code and documentatio
 that refers to the old packages. Schema XML element names and database SQL are
 unchanged by the package rename; custom class-name settings must be updated.
 
+## Index predicates, included columns and index matching
+
+SQL generation no longer drops an index predicate (`Index.where`) or included
+columns (`Index.getIncludes()`) that the target database cannot create; it fails
+with an error naming the index. This affects Schema XML, `generateDiffSql` and
+direct SQL generation for H2, HSQLDB, MySQL and MariaDB (predicates), Oracle, SAP
+HANA, Informix, Access and Db2 for Linux, UNIX and Windows (both), PostgreSQL
+before 11 (included columns), SQL Server 2000 (both) and 2005 (predicates), and
+Dr.Sum (included columns). Remove the feature from the Schema for such a target
+or keep the index in a separate migration. A custom `AbstractCreateIndexFactory`
+that writes these features must override `handlesWhere(Index)` or
+`handlesIncludes(Index)`; an override of `addObjectDetail` that does not call the
+base method should call `checkFeatures(index)` first.
+
+`IndexCollection.find` no longer matches an index by its key columns alone. A
+name match anywhere in the collection wins; otherwise only the one index with the
+same keys, uniqueness, kind, predicate and included columns matches. Schema diffs
+therefore drop and create an index whose predicate or included columns changed
+instead of pairing it with another same-key index, and `addAll` keeps same-key
+indexes that differ in them. The order of included columns is no longer a
+difference. Renaming a column also renames it in included columns.
+
+`@DbIndex` gains `where`, `noWhere`, `includes` and `noIncludes`. A declared
+index whose keys or uniqueness change now keeps the predicate, included columns,
+kind and options of the baseline index instead of becoming a plain index.
+
+## Java schema declarations: sequences and file version 2
+
+`generateJavaSchema` writes `managed-scope.yaml` with `formatVersion: 2`, which
+adds `sequences`. It still reads version 1 files, as having no managed sequences,
+but an older sqlapp cannot read the new file: upgrade every build that shares the
+scope together. `dropsFile` accepts version 1 and 2; `kind: SEQUENCE` needs
+version 2.
+
+In the Java API, `ManagedScope` has a second component `sequences`; the
+one-argument constructor remains for tables only. `SchemaDrop.table()` is null
+for the new `Kind.SEQUENCE`, and a switch over `SchemaDrop.Kind` needs the new
+constant.
+
+`java-schema-report.json` moves to format version 2. It adds `status`, and
+`inputs.declarationFingerprint` is replaced by `structuralFingerprint` with
+`fingerprintVersion`. The new value differs from the old one for the same
+declarations, once: it no longer includes `@DbVersion`, `@DbChildren` or the
+annotations of excluded properties. Replace any recorded or approved value.
+`SchemaDeclaration.fingerprint()` is renamed to `structuralFingerprint()`.
+Version 1 reports are still accepted as `baselineReportFile`.
+
+A failed `generateJavaSchema` run now replaces the earlier outputs of its
+directory with a `FAILED` report and, when available,
+`partial-candidate-schema.xml`, instead of leaving them in place. Copy reviewed
+outputs out of the directory before rerunning, as before.
+
 ## sqlapp-jdbc additive schema changes and timeouts
 
 Entity update, merge and tree/session writes now operate on mapped columns even

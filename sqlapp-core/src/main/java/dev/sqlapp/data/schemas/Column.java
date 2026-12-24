@@ -698,7 +698,7 @@ public final class Column extends AbstractColumn<Column>
 					}
 				}
 				return false;
-			}).map(obj -> obj.getColumns()).collect(Collectors.toList());
+			}).map(obj -> obj.getIncludes()).collect(Collectors.toList());
 			changeReferenceColumnName(origianlName, name, indexIncludesColumnsList);
 			// change unique constraint columns
 			final List<ReferenceColumnCollection> ucColumnsList = table.getConstraints().getUniqueConstraints().stream()

@@ -184,6 +184,38 @@ kind supports equivalent nonkey semantics and has tests. Fail unsupported target
 before emitting runnable DDL; no automatic emulation or new support claim follows
 from the annotation alone.
 
+Implemented (2026-12-24), stage 1b:
+
+- `DbIndex` has `where`, `noWhere`, `includes` and `noIncludes` with the tables
+  above. A declared index starts from a clone of the baseline index, so its kind,
+  vendor options and unstated predicate or payload survive key and uniqueness
+  changes. A new predicate is checked against the baseline like a CHECK
+  condition, with the same provenance rule and `EXPRESSION_AS_WRITTEN` and
+  `EXPRESSION_REPLACED` notes. Included columns are written in ordinal column-name
+  order. Duplicate detection compares keys, uniqueness, predicate and included
+  columns as a set.
+- `IndexCollection.find` first matches a name anywhere in the collection, then
+  falls back to the one index of the same keys, uniqueness, kind, predicate and
+  included columns; several candidates match none. It is also the duplicate check
+  of `addAll`, so same-key indexes that differ in predicate or payload are no
+  longer dropped there. `Index.equals` compares included columns as a set, so
+  their order alone changes no SQL. A column rename now also renames included
+  column references; it previously renamed the key columns a second time instead.
+- `AbstractCreateIndexFactory.handlesWhere(Index)` and `handlesIncludes(Index)`
+  state whether a factory writes or rejects the feature itself. The base
+  `createSql`, `addObjectDetail` and every dialect override of `addObjectDetail`
+  call `checkFeatures`, which rejects what the factory would leave out. This now
+  rejects instead of dropping on H2, HSQLDB, MySQL and MariaDB (predicates),
+  Oracle, SAP HANA, Informix, Access, Db2 for Linux, UNIX and Windows, PostgreSQL
+  before 11 (included columns), SQL Server 2000 (both) and 2005 (predicates), and
+  Dr.Sum (included columns);
+  dialects that already wrote or rejected a feature keep their behavior and
+  messages. The compiler generates the index SQL with the target dialect, so the
+  failure is a declaration error.
+- Deviation: no note reports that SQL Server makes an index with included columns
+  and no kind nonclustered; sqlapp leaves the kind unset and the database default
+  applies.
+
 ### CHECK constraints
 
 Proposed repeatable type annotation: `DbCheck(name, expression)`. Both elements
@@ -272,6 +304,39 @@ The association feeds the existing column/sequence model and runtime generator;
 an unsupported dialect/default-generation combination fails rather than silently
 changing to identity or generating a per-row SELECT. Do not reset a live sequence
 from a declared start or diff its changing next value during normal ALTER generation.
+
+Implemented (2026-12-24): `DbSequence`, `ManagedScope.sequences()` with
+`ManagedSequence`, `SchemaDrop.Kind.SEQUENCE` and `SchemaDrop.sequence(...)`, and
+version 2 of `managed-scope.yaml` and `dropsFile` in `JavaSchemaFiles`, with the
+user guide in [Java schema declarations](../gradle-plugin/java-schema.md#sequences).
+Declarations are applied after the supplements; a value that a supplement states
+differently is an error. A specified start of a sequence in the baseline is kept
+and reported as `SEQUENCE_START_KEPT`; unstated values of a new sequence are
+reported as `SEQUENCE_DATABASE_DEFAULTS`. The capability check asks the dialect
+for CREATE SEQUENCE SQL instead of `supportsSequence()`, which Cockroach,
+Firebird, HSQLDB, Spanner and Vertica do not override. Known uses are columns
+naming the sequence, defaults and formulas mentioning its name, and statements or
+definitions of other schema objects mentioning it; they block a drop. Ordering
+differs from this proposal: dialects order schema diffs differently (the shared
+`AbstractAlterSchemaFactory` emits sequence changes before tables, and
+PostgreSQL moves every DROP first), so a drop also fails when the same run removes
+the uses, and the user drops the sequence in a following migration. CREATE needs
+no change: sequences already precede tables. Generating CREATE SQL for an unnamed
+Schema no longer emits a bare `CREATE SCHEMA` in the shared factory. Of the
+dialect overrides, those of `addCreateObject` (ClickHouse, Cockroach, Databricks,
+MySQL, Oracle) and PostgreSQL's `addCreateSchema` go through it; Spanner and
+Informix already emit nothing; SQLite still rejects an unnamed schema with an
+actionable error, so it needs a `defaultSchema` such as `main`.
+
+`DbGenerated(sequence)` takes `NAME` or `SCHEMA.NAME`. It is resolved after the
+sequence declarations, in the table's schema first and then in all schemas, with
+an exact-case match preferred among case-insensitive ones; unknown, ambiguous and
+identity-plus-sequence references fail. The column gets `sequenceName`, and
+`sequenceSchemaName` only for another schema; `EntityWriter` now uses that schema
+when it fetches values. When the dialect has no sequence preallocation, the
+column must appear with the sequence in the dialect's CREATE TABLE SQL (a
+default, or HSQLDB's `GENERATED BY DEFAULT AS SEQUENCE`); otherwise compilation
+fails instead of inserting NULL. Preallocation does not add a database default.
 
 ## Audit-value annotations
 
@@ -495,8 +560,11 @@ report. The report must be a `sqlapp.java-schema-report` of format version 1
 whose recorded `candidate-schema.xml` SHA-256 equals the baseline with LF line
 ends. An intended change applies only to an expression in the previous managed
 scope; an unmanaged expression of a candidate baseline is treated as exported.
-On failure nothing is written yet: the partial candidate and diagnostic report
-on failure remain to be implemented.
+On a compile or SQL failure the command writes only a `FAILED` report with
+`executablePlan: false`, the stage, errors and the notes found so far, plus
+`partial-candidate-schema.xml` when there is a candidate; it removes the earlier
+candidate, scope and SQL, and a `FAILED` report is not accepted as
+`baselineReportFile`. Configuration errors still write nothing.
 
 Using the shared classifier for general `diffSchemaXml` SQL and in `DdlRiskAnalyzer`
 is a separate follow-up decision. It changes existing diff and risk outcomes
@@ -554,6 +622,19 @@ algorithm in reports and document the one-time identity change on adoption.
 Do not serialize actor values or provider secrets.
 Equivalent inputs produce deterministic artifacts; no timestamps or personal paths
 are added to generated configuration fingerprints.
+
+Implemented (2026-12-24) for the structural part: `structuralFingerprint()` with
+`FINGERPRINT_VERSION` 2 replaces `fingerprint()`. Per mapping it hashes the type
+name, table, schema and catalog; the type's `DbTable`, `DbUnique`, `DbIndex`,
+`DbForeignKey`, `DbCheck` and `DbSequence`; and for each property that becomes a
+column, its name, Java type, mapped column name, id position, generated flag and
+its `DbColumn`, `DbId` and `DbGenerated`. Annotation values are hashed element by
+element, not by `toString()`. `DbVersion`, `DbChildren`, excluded properties'
+annotations and `describe()` are not hashed; excluding a property is hashed by
+leaving it out. Report format version 2 records `structuralFingerprint`,
+`fingerprintVersion` and `status`; version 1 reports are still accepted as
+`baselineReportFile`. The runtime-policy fingerprint arrives with the audit
+annotations of stage 2, which are its only input.
 
 ## Example
 

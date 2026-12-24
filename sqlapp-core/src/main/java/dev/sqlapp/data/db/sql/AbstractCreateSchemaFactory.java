@@ -97,6 +97,10 @@ public abstract class AbstractCreateSchemaFactory<S extends AbstractSqlBuilder<?
 	}
 
 	protected void addCreateSchema(final Schema schema, final List<SqlOperation> sqlList) {
+		if (CommonUtils.isEmpty(schema.getName())) {
+			// An unnamed Schema is the session's current schema, which exists.
+			return;
+		}
 		final S builder = createSqlBuilder();
 		addCreateObject(schema, builder);
 		addSql(sqlList, builder, SqlType.CREATE, schema);

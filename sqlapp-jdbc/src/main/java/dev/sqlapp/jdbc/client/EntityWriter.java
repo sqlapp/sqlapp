@@ -831,7 +831,8 @@ final class EntityWriter {
 			return existing;
 		}
 		final Sequence sequence = new Sequence(column.getSequenceName());
-		sequence.setSchemaName(table.getSchemaName());
+		sequence.setSchemaName(
+				column.getSequenceSchemaName() != null ? column.getSequenceSchemaName() : table.getSchemaName());
 		return sequence;
 	}
 

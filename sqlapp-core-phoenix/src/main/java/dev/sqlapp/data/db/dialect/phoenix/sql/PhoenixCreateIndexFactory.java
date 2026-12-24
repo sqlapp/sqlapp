@@ -10,6 +10,16 @@ import dev.sqlapp.data.schemas.Order;
 import dev.sqlapp.data.schemas.IndexType;
 
 public class PhoenixCreateIndexFactory extends AbstractCreateIndexFactory<PhoenixSqlBuilder> {
+
+	@Override
+	public boolean handlesWhere(final Index index) {
+		return true;
+	}
+
+	@Override
+	public boolean handlesIncludes(final Index index) {
+		return true;
+	}
 	/** Catalog key names alone cannot reconstruct the original index definition. */
 	public static final String NATIVE_KEY_METADATA_ONLY = "phoenix.nativeKeyMetadataOnly";
 	/** Complete, user-supplied Phoenix CREATE INDEX statement. */
@@ -77,6 +87,7 @@ public class PhoenixCreateIndexFactory extends AbstractCreateIndexFactory<Phoeni
 
 	@Override
 	public void addObjectDetail(Index index, Table table, PhoenixSqlBuilder builder) {
+		checkFeatures(index);
 		validate(index, table);
 		if (index.isUnique())
 			throw new IllegalArgumentException("Phoenix secondary indexes do not enforce UNIQUE: " + index.getName());
