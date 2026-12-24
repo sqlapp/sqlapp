@@ -539,7 +539,7 @@ public final class RowCollection
 	 */
 	@Override
 	public boolean equals(Object obj) {
-		return this.equals(obj, EqualsHandler.DEFAULT_INSTANCE);
+		return this.equals(obj, EqualsHandler.PLAIN);
 	}
 
 	/*

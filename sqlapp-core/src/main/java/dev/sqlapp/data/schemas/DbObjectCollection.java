@@ -73,9 +73,8 @@ public interface DbObjectCollection<T extends DbObject<?>> extends DbCommonObjec
 	/**
 	 * Comparatorを渡して強制的にソートを実行します
 	 */
-	default void sort(Comparator<? super T> comparator) {
-		Sortable.super.sort(comparator);
-	}
+	@Override
+	void sort(Comparator<? super T> comparator);
 
 	/**
 	 * 全ての配下のDBオブジェクトにconsumerを適用します。

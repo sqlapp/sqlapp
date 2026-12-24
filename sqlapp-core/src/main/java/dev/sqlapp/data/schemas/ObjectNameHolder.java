@@ -37,7 +37,7 @@ public class ObjectNameHolder {
 
 	public ObjectNameHolder(String name) {
 		String[] splits = name.split("\\.");
-		objectName = CommonUtils.last(splits);
+		setObjectName(CommonUtils.last(splits));
 	}
 
 	public boolean match(String catalogName, String schemaName, String name) {
@@ -66,15 +66,7 @@ public class ObjectNameHolder {
 	 * @param objectName the objectName to set
 	 */
 	public void setObjectName(String objectName) {
-		if (objectName != null) {
-			if (objectName.contains("*")) {
-				objectNamePattern = Pattern.compile(objectName.replace("*", ".*"));
-			} else {
-				objectNamePattern = null;
-			}
-		} else {
-			objectNamePattern = null;
-		}
+		objectNamePattern = NamePatterns.compile(objectName);
 		this.objectName = objectName;
 	}
 

@@ -173,7 +173,7 @@ class PostgresPartitionChangesTest {
 		keyChanged.getTables().get("regions").getSpecifics().put("postgres.partitionBy", "LIST (lower(region))");
 		assertThrows(IllegalArgumentException.class, () -> DIALECT.createSqlFactoryRegistry()
 				.createSql(schema().diff(keyChanged, new DefaultSchemaEqualsHandler())));
-		assertFalse(DefaultSchemaEqualsHandler.DEFAULT_INSTANCE.isComparePartitions());
+		assertFalse(new DefaultSchemaEqualsHandler().isComparePartitions());
 	}
 
 	@Test
@@ -219,7 +219,7 @@ class PostgresPartitionChangesTest {
 		assertTrue(texts.get(2).startsWith("ALTER: ALTER TABLE public.events ADD COLUMN memo VARCHAR(20)"),
 				texts::toString);
 		// the shared instance is not changed
-		assertFalse(DefaultSchemaEqualsHandler.DEFAULT_INSTANCE.isSkipPartitionChanges());
+		assertFalse(new DefaultSchemaEqualsHandler().isSkipPartitionChanges());
 	}
 
 	@Test

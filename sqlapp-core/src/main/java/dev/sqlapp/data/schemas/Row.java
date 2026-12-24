@@ -1131,7 +1131,7 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 	 */
 	@Override
 	public boolean equals(final Object obj) {
-		return this.equals(obj, EqualsHandler.DEFAULT_INSTANCE);
+		return this.equals(obj, EqualsHandler.PLAIN);
 	}
 
 	/*

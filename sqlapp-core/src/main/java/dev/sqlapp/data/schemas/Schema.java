@@ -82,7 +82,7 @@ import dev.sqlapp.util.ToStringBuilder;
 @SuppressWarnings("rawtypes")
 public final class Schema extends AbstractNamedObject<Schema>
 		implements ProductProperties<Schema>, CharacterSemanticsProperty<Schema>, CollationProperty<Schema>,
-		CharacterSetProperty<Schema>, Sortable, HasParent<SchemaCollection>, Mergeable<Schema>,
+		CharacterSetProperty<Schema>, Sortable<DbObject<?>>, HasParent<SchemaCollection>, Mergeable<Schema>,
 		RowIteratorHandlerProperty, dev.sqlapp.data.schemas.properties.object.ProjectionsProperty<Schema>,
 		TablesProperty<Schema>, ViewsProperty<Schema>, MviewsProperty<Schema>, ExternalTablesProperty<Schema>,
 		MviewLogsProperty<Schema>, MasksProperty<Schema>, ProceduresProperty<Schema>, FunctionsProperty<Schema>,
@@ -1075,9 +1075,9 @@ public final class Schema extends AbstractNamedObject<Schema>
 	 * 
 	 * @see dev.sqlapp.data.schemas.Sortable#sort(java.util.Comparator)
 	 */
-	@SuppressWarnings("unchecked")
+	@SuppressWarnings({ "unchecked", "rawtypes" })
 	@Override
-	public void sort(Comparator comparator) {
+	public void sort(final Comparator<? super DbObject<?>> comparator) {
 		for (Map.Entry<String, AbstractSchemaObjectCollection> entry : this.objectMap.entrySet()) {
 			entry.getValue().sort(comparator);
 		}

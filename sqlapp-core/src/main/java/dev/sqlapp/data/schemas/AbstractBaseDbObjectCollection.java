@@ -503,7 +503,7 @@ public abstract class AbstractBaseDbObjectCollection<T extends AbstractBaseDbObj
 
 	@Override
 	public boolean equals(final Object obj) {
-		return this.equals(obj, EqualsHandler.DEFAULT_INSTANCE);
+		return this.equals(obj, EqualsHandler.PLAIN);
 	}
 
 	@Override

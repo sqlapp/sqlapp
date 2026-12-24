@@ -73,7 +73,7 @@ import dev.sqlapp.util.StaxWriter;
 public final class Catalog extends AbstractBaseDbObject<Catalog>
 		implements NameProperty<Catalog>, DisplayNameProperty<Catalog>, RemarksProperty<Catalog>,
 		DisplayRemarksProperty<Catalog>, CaseSensitiveProperty<Catalog>, ProductProperties<Catalog>,
-		CharacterSemanticsProperty<Catalog>, CharacterSetProperty<Catalog>, CollationProperty<Catalog>, Sortable,
+		CharacterSemanticsProperty<Catalog>, CharacterSetProperty<Catalog>, CollationProperty<Catalog>, Sortable<DbObject<?>>,
 		Mergeable<Catalog>, SchemasProperty<Catalog>, PublicSynonymsProperty<Catalog>, PublicDbLinksProperty<Catalog>,
 		UsersProperty<Catalog>, RolesProperty<Catalog>, TableSpacesProperty<Catalog>, DirectoriesProperty<Catalog>,
 		PartitionFunctionsProperty<Catalog>, PartitionSchemesProperty<Catalog>, AssembliesProperty<Catalog>,
@@ -728,9 +728,9 @@ public final class Catalog extends AbstractBaseDbObject<Catalog>
 	 * 
 	 * @see dev.sqlapp.data.schemas.Sortable#sort(java.util.Comparator)
 	 */
-	@SuppressWarnings("unchecked")
+	@SuppressWarnings({ "unchecked", "rawtypes" })
 	@Override
-	public void sort(Comparator comparator) {
+	public void sort(final Comparator<? super DbObject<?>> comparator) {
 		for (Map.Entry<String, AbstractDbObjectCollection> entry : this.objectMap.entrySet()) {
 			if (entry.getValue() instanceof Sortable) {
 				Sortable sortable = (Sortable) entry.getValue();

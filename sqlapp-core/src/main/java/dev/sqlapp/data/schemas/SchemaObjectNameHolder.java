@@ -108,15 +108,7 @@ public class SchemaObjectNameHolder {
 	 * @param catalogName the catalogName to set
 	 */
 	public void setCatalogName(String catalogName) {
-		if (catalogName != null) {
-			if (catalogName.contains("*")) {
-				catalogNamePattern = Pattern.compile(catalogName.replace("*", ".*"));
-			} else {
-				catalogNamePattern = null;
-			}
-		} else {
-			catalogNamePattern = null;
-		}
+		catalogNamePattern = NamePatterns.compile(catalogName);
 		this.catalogName = catalogName;
 	}
 
@@ -131,15 +123,7 @@ public class SchemaObjectNameHolder {
 	 * @param schemaName the schemaName to set
 	 */
 	public void setSchemaName(String schemaName) {
-		if (schemaName != null) {
-			if (schemaName.contains("*")) {
-				schemaNamePattern = Pattern.compile(schemaName.replace("*", ".*"));
-			} else {
-				schemaNamePattern = null;
-			}
-		} else {
-			schemaNamePattern = null;
-		}
+		schemaNamePattern = NamePatterns.compile(schemaName);
 		this.schemaName = schemaName;
 	}
 
@@ -154,15 +138,7 @@ public class SchemaObjectNameHolder {
 	 * @param objectName the objectName to set
 	 */
 	public void setObjectName(String objectName) {
-		if (objectName != null) {
-			if (objectName.contains("*")) {
-				objectNamePattern = Pattern.compile(objectName.replace("*", ".*"));
-			} else {
-				objectNamePattern = null;
-			}
-		} else {
-			objectNamePattern = null;
-		}
+		objectNamePattern = NamePatterns.compile(objectName);
 		this.objectName = objectName;
 	}
 

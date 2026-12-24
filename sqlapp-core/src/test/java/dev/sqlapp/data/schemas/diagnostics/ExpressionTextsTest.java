@@ -56,17 +56,17 @@ class ExpressionTextsTest {
 	void indexPredicateDifferences() {
 		final Comparison same = only(Target.INDEX,
 				new Index("ix").setWhere("deleted_at IS NULL").diff(new Index("ix").setWhere("(deleted_at  IS NULL)"),
-						DefaultSchemaEqualsHandler.DEFAULT_INSTANCE));
+						new DefaultSchemaEqualsHandler()));
 		assertEquals(Outcome.SAME_TEXT, same.outcome());
 
 		final Comparison rewritten = only(Target.INDEX, new Index("ix").setWhere("deleted_at IS NULL")
-				.diff(new Index("ix").setWhere("([deleted_at] IS NULL)"), DefaultSchemaEqualsHandler.DEFAULT_INSTANCE));
+				.diff(new Index("ix").setWhere("([deleted_at] IS NULL)"), new DefaultSchemaEqualsHandler()));
 		assertEquals(Outcome.TEXT_DIFFERENT, rewritten.outcome());
 		assertEquals("deleted_at IS NULL", rewritten.expected());
 		assertEquals("([deleted_at] IS NULL)", rewritten.actual());
 
 		final Comparison cleared = only(Target.INDEX, new Index("ix").setWhere("deleted_at IS NULL")
-				.diff(new Index("ix"), DefaultSchemaEqualsHandler.DEFAULT_INSTANCE));
+				.diff(new Index("ix"), new DefaultSchemaEqualsHandler()));
 		assertEquals(Outcome.NOT_EXPRESSION, cleared.outcome(), "a removed predicate is a decided change");
 		assertNull(cleared.expected());
 	}
@@ -74,11 +74,11 @@ class ExpressionTextsTest {
 	@Test
 	void checkAndColumnDifferences() {
 		final Comparison check = only(Target.CONSTRAINT, new CheckConstraint("ck", "salary >= 0")
-				.diff(new CheckConstraint("ck", "([salary]>=(0))"), DefaultSchemaEqualsHandler.DEFAULT_INSTANCE));
+				.diff(new CheckConstraint("ck", "([salary]>=(0))"), new DefaultSchemaEqualsHandler()));
 		assertEquals(Outcome.TEXT_DIFFERENT, check.outcome());
 
 		final DbObjectDifference column = new Column("status").setDefaultValue("0")
-				.diff(new Column("status").setDefaultValue("((0))"), DefaultSchemaEqualsHandler.DEFAULT_INSTANCE);
+				.diff(new Column("status").setDefaultValue("((0))"), new DefaultSchemaEqualsHandler());
 		assertEquals(Outcome.SAME_TEXT, only(Target.COLUMN, column).outcome());
 		assertEquals(Outcome.NOT_EXPRESSION, only(Target.CONSTRAINT, column).outcome(),
 				"a default is not an expression of a constraint");
