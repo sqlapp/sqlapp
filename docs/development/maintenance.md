@@ -94,10 +94,10 @@ rowPurge:
     action: DELETE
 
 indexes:
-  - id: all-tables
+  - id: all-indexes
 
 statistics:
-  - id: all-tables
+  - id: all-statistics
 ```
 
 `build.gradle`:
@@ -196,9 +196,15 @@ kinds:
 - indexes and index partitions reorganized or rebuilt, per table,
 - statistics updated, per table.
 
-Statistics maintenance uses it to skip the statistics of indexes rebuilt in the
-same run, because `REBUILD` already updates them. Reports use it to show why a
-table was selected.
+Statistics maintenance does not decide from it. Whether a rebuild updated
+statistics depends on how it ran: a non-resumable `REBUILD PARTITION = n` does
+not update the index statistics, while a resumable `REBUILD PARTITION = n`
+updates the statistics of the whole index. The statistics step therefore measures again after
+the index step and decides from live values only. A statistics object that a
+rebuild really updated has a new `last_updated` and a reset
+`modification_counter`, so it is not selected again; one that the rebuild did
+not update is still selected. Reports use the run context to show why a table
+was selected and which statistics a rebuild of the same run already updated.
 
 `planMaintenance` cannot know what earlier steps will change. Its index and
 statistics plans are measured before any deletion, and the plan says so. The
@@ -260,7 +266,9 @@ operation that removes data or blocks a table.
 | Operation | Needs `allowedOperations` | Kind |
 |---|---|---|
 | Create partitions | No | partitions |
-| `PARTITION_DETACH`, `PARTITION_FINALIZE`, `PARTITION_ARCHIVE`, `PARTITION_DROP` | Yes | partitions |
+| `PARTITION_DETACH`, `PARTITION_FINALIZE` | Yes | partitions |
+| `PARTITION_DROP`, `PARTITION_MOVE`: direct drop or move of a partition (ClickHouse, Vertica) | Yes | partitions |
+| `DETACHED_TABLE_ARCHIVE`, `DETACHED_TABLE_DROP`: tables detached earlier, see [partition retirement](partition-retirement.md) | Yes | partitions |
 | `PARTITION_DEFAULT_ROW_MOVE` | Yes | partitions |
 | `ROW_DELETE` | Yes | row purge |
 | `INDEX_REORGANIZE`, online `INDEX_REBUILD` | No | indexes |
@@ -335,7 +343,7 @@ indexes:
     rebuild:
       online: REQUIRED          # REQUIRED (default), PREFERRED, OFF
       offlineFallback: REORGANIZE   # REORGANIZE (default), SKIP
-      resumable: true           # default true where supported
+      resumable: PREFERRED      # PREFERRED (default), REQUIRED, OFF
       maxDop: 4                 # default: server setting
       sortInTempdb: false       # default false
       waitAtLowPriority:        # default: not used
@@ -351,6 +359,22 @@ indexes:
   when the task allows `INDEX_REBUILD_OFFLINE`; otherwise it uses
   `offlineFallback`.
 - `online: OFF` always rebuilds offline and needs `INDEX_REBUILD_OFFLINE`.
+- `resumable` needs `ONLINE = ON` and SQL Server 2017 or later, and is not
+  possible for every index. Known restrictions: it cannot be combined with
+  `SORT_IN_TEMPDB = ON`; it is not possible for an index with a computed or
+  `timestamp`/`rowversion` key column or with LOB columns as included columns.
+  The reader reads these facts in the same statement as the fragmentation, and
+  the implementation checks them against the Microsoft `ALTER INDEX`
+  documentation of every version it supports.
+- `resumable: PREFERRED` uses a resumable rebuild when the index allows it and
+  an ordinary online rebuild otherwise, reported with the reason. An ordinary
+  rebuild stopped by `statementTimeout` is rolled back.
+- `resumable: REQUIRED` rebuilds only indexes that allow a resumable rebuild;
+  any other index needing a rebuild is `UNSUPPORTED` with the reason.
+- Invalid combinations are policy errors (`VALIDATION_FAILED`):
+  `resumable: REQUIRED` with `sortInTempdb: true`, and `resumable: REQUIRED`
+  with `online: OFF`. With `resumable: PREFERRED`, `sortInTempdb: true` means
+  that the policy does not use resumable rebuilds, and the plan says so once.
 - sqlapp never passes `FILLFACTOR`, `PAD_INDEX` or `DATA_COMPRESSION`, so the
   rebuild keeps the stored settings of the index. Index maintenance changes no
   index definition.
@@ -364,14 +388,26 @@ index:
 SELECT s.name AS schema_name, t.name AS table_name, t.object_id,
        i.name AS index_name, i.index_id, i.type, i.is_disabled,
        i.is_hypothetical, i.allow_page_locks,
-       ps.partition_number, ps.avg_fragmentation_in_percent,
-       ps.page_count, ps.avg_page_space_used_in_percent
+       ps.partition_number, ps.index_level, ps.alloc_unit_type_desc,
+       ps.avg_fragmentation_in_percent, ps.page_count,
+       ps.avg_page_space_used_in_percent
 FROM sys.tables t
 JOIN sys.schemas s ON s.schema_id = t.schema_id
 JOIN sys.indexes i ON i.object_id = t.object_id
 CROSS APPLY sys.dm_db_index_physical_stats(DB_ID(), t.object_id, i.index_id, NULL, 'LIMITED') ps
 WHERE t.is_ms_shipped = 0
+  AND ps.index_level = 0
+  AND ps.alloc_unit_type_desc = 'IN_ROW_DATA'
 ```
+
+`dm_db_index_physical_stats` returns one row for each allocation unit
+(`IN_ROW_DATA`, `LOB_DATA`, `ROW_OVERFLOW_DATA`) and, in `DETAILED` mode, for
+each B-tree level. The decision uses exactly one row for each index partition:
+the leaf level (`index_level = 0`) of `IN_ROW_DATA`. Fragmentation, page count
+and `minPageCount` all refer to that row. `LOB_DATA` and `ROW_OVERFLOW_DATA`
+rows are not used for the decision. When more than one row remains for an index
+partition, the reader reports `VALIDATION_FAILED` for that index instead of
+planning duplicate operations.
 
 The real statement also reads the columns that decide whether an online rebuild
 is possible (LOB columns of the index or table), whether the table is
@@ -450,15 +486,18 @@ A statistics object is updated when:
 - `modification_counter >= max(minModifications, rows * modificationRatio)`, or
 - `maxAge` is set and `last_updated` is older than `maxAge`.
 
-It is skipped when it belongs to an index rebuilt in the same run (see
-[Run context](#run-context)). Each planned item keeps rows, modification counter,
+There is no rule that skips the statistics of rebuilt indexes. The apply
+measures the statistics after the index step, so statistics that a rebuild
+really updated no longer match the rules, and statistics that it did not update
+(for example after a non-resumable `REBUILD PARTITION = n`) are still selected. See
+[Run context](#run-context). Each planned item keeps rows, modification counter,
 last update time and the rule that matched.
 
 ### Statistics policy
 
 ```yaml
 statistics:
-  - id: all-tables
+  - id: all-statistics
     minModifications: 1000      # default 1000
     modificationRatio: 0.10     # default 0.10
     maxAge: P7D                 # default: not used
@@ -515,6 +554,11 @@ A run directory is kept when any of these hold:
 - it is one of the `keepLatest` latest runs,
 - the run has no completion record (an interrupted run is evidence, and its
   start records may be needed to finish a pending detach),
+- it started a resumable rebuild that was paused, and no later record shows
+  that the operation completed or was aborted. The next run resumes or aborts
+  only paused operations that a kept record owns (see
+  [Applying index operations](#applying-index-operations)), so deleting this
+  record would leave the operation to the database administrator,
 - it contains a partition detach record whose detached table has no later
   completed `DROP` record. [Partition retirement](partition-retirement.md)
   counts `drop.after` from `detachedAt` in that record, so it is needed until
@@ -574,10 +618,13 @@ These are incompatible changes, allowed before 1.0 and to be listed in
   replaced by `PlanMaintenanceCommand` and `ApplyMaintenanceCommand`.
 - `partition-policies.yaml` with root `policies` becomes the `partitions`
   section of `maintenance.yaml`. The policy keys do not change.
-- `allowedExpiryOperations` values `DETACH`, `FINALIZE`, `ARCHIVE` and `DROP`
-  become `PARTITION_DETACH`, `PARTITION_FINALIZE`, `PARTITION_ARCHIVE` and
-  `PARTITION_DROP` in `allowedOperations`; `allowDefaultRowMove = true` becomes
-  `PARTITION_DEFAULT_ROW_MOVE`.
+- `allowedExpiryOperations` becomes `allowedOperations`: `DETACH` becomes
+  `PARTITION_DETACH`, `FINALIZE` becomes `PARTITION_FINALIZE`,
+  `DROP_PARTITION` becomes `PARTITION_DROP`, `MOVE` becomes `PARTITION_MOVE`,
+  `ARCHIVE` becomes `DETACHED_TABLE_ARCHIVE` and `DROP` becomes
+  `DETACHED_TABLE_DROP`. `allowDefaultRowMove = true` becomes
+  `PARTITION_DEFAULT_ROW_MOVE`. The policy values of `expiry.action`
+  (`DETACH`, `DROP_PARTITION`, `MOVE`) do not change.
 - The default run directory changes; see [Run records](#run-records).
 - The run lock names change. During an upgrade, an old and a new version
   running at the same time do not exclude each other; do not run both.
@@ -600,8 +647,8 @@ These are incompatible changes, allowed before 1.0 and to be listed in
    shared lock, recorder and run context.
 3. **SQL Server index maintenance.** Planner, reader, SQL, apply, resumable
    handling.
-4. **SQL Server statistics maintenance**, including skipping statistics updated
-   by a rebuild in the same run.
+4. **SQL Server statistics maintenance**, measured after the index step so that
+   statistics already updated by a rebuild are not updated twice.
 5. **Housekeeping** of run records.
 6. **More databases** for indexes and statistics: PostgreSQL (`ANALYZE`,
    `REINDEX ... CONCURRENTLY` from 12, fragmentation through the `pgstattuple`
@@ -615,8 +662,10 @@ Phases 2 and 3 do not depend on each other after phase 1.
 - Planners without JDBC: threshold boundaries (exactly `reorganizeFrom`,
   exactly `rebuildFrom`, `minPageCount - 1`), every exclusion, online fallback
   for each edition and version, approval with lighter and heavier live
-  operations, statistics rules and the rebuild skip, housekeeping retention
-  rules including pending detaches and interrupted runs.
+  operations, statistics rules on values measured after rebuilds, resumable
+  capability and invalid combinations, normalization of several
+  `dm_db_index_physical_stats` rows, housekeeping retention rules including
+  pending detaches, interrupted runs and paused resumable rebuilds.
 - Policy file: every section, unknown keys, duplicate IDs across sections,
   duplicate table coverage, `only` naming a missing section, legacy run
   directory detection.
@@ -627,7 +676,11 @@ Phases 2 and 3 do not depend on each other after phase 1.
   fragmentation is measured and maintained; a disabled index stays disabled; a
   rebuild paused at `MAX_DURATION` is resumed by the next run; two concurrent
   applies on one table produce one `DEFERRED_CONCURRENT`; row purge followed by
-  index and statistics maintenance in one run.
+  index and statistics maintenance in one run; after a non-resumable
+  `REBUILD PARTITION = n`, statistics maintenance updates the index statistics;
+  after a resumable `REBUILD PARTITION = n`, it does not update them again;
+  `DETAILED` mode plans
+  one operation for each index partition.
 - Docker, SQL Server Express (`MSSQL_PID=Express`, `EngineEdition = 4`): no
   online rebuild, `offlineFallback` is used.
 - Existing partition Docker tests, migrated to the unified tasks.

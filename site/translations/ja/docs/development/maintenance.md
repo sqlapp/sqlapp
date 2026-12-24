@@ -87,10 +87,10 @@ rowPurge:
     action: DELETE
 
 indexes:
-  - id: all-tables
+  - id: all-indexes
 
 statistics:
-  - id: all-tables
+  - id: all-statistics
 ```
 
 `build.gradle`:
@@ -186,8 +186,13 @@ indexes:
 - テーブルごとの、再編成または再構築した索引と索引のパーティション
 - テーブルごとの、更新した統計
 
-統計メンテナンスはこれを使い、同じ実行で再構築した索引の統計を対象から外します。`REBUILD` が
-すでにそれらを更新しているためです。報告ではこれを使い、テーブルが選ばれた理由を示します。
+統計メンテナンスは、これを判定には使いません。再構築で統計が更新されるかどうかは実行方法によって
+変わるためです。再開可能ではない `REBUILD PARTITION = n` は索引の統計を更新しませんが、再開可能な
+`REBUILD PARTITION = n` は索引全体の統計を更新します。そのため統計の手順は、
+索引の手順の後で測り直し、実際の値だけで判定します。再構築で実際に更新された統計オブジェクトは
+`last_updated` が新しくなり `modification_counter` がリセットされるので、再び選ばれることは
+ありません。更新されなかったものは引き続き選ばれます。報告ではこの実行コンテキストを使い、
+テーブルが選ばれた理由と、同じ実行の再構築ですでに更新された統計を示します。
 
 `planMaintenance` は、前の手順が何を変えるかを知ることができません。索引と統計の計画は削除の前に
 測ったもので、計画にもそう明記します。apply は前の手順の後で測り直します。
@@ -242,7 +247,9 @@ indexes:
 | 操作 | `allowedOperations` が必要 | 種類 |
 |---|---|---|
 | パーティションの作成 | いいえ | パーティション |
-| `PARTITION_DETACH`、`PARTITION_FINALIZE`、`PARTITION_ARCHIVE`、`PARTITION_DROP` | はい | パーティション |
+| `PARTITION_DETACH`、`PARTITION_FINALIZE` | はい | パーティション |
+| `PARTITION_DROP`、`PARTITION_MOVE`: パーティションの直接の削除または移動(ClickHouse、Vertica) | はい | パーティション |
+| `DETACHED_TABLE_ARCHIVE`、`DETACHED_TABLE_DROP`: 以前に切り離したテーブル。[パーティションの引退](partition-retirement.md)を参照 | はい | パーティション |
 | `PARTITION_DEFAULT_ROW_MOVE` | はい | パーティション |
 | `ROW_DELETE` | はい | 行パージ |
 | `INDEX_REORGANIZE`、オンラインの `INDEX_REBUILD` | いいえ | 索引 |
@@ -311,7 +318,7 @@ indexes:
     rebuild:
       online: REQUIRED          # REQUIRED (default), PREFERRED, OFF
       offlineFallback: REORGANIZE   # REORGANIZE (default), SKIP
-      resumable: true           # default true where supported
+      resumable: PREFERRED      # PREFERRED (default), REQUIRED, OFF
       maxDop: 4                 # default: server setting
       sortInTempdb: false       # default false
       waitAtLowPriority:        # default: not used
@@ -326,6 +333,19 @@ indexes:
   許可している場合に限ってオフラインで再構築します。許可していなければ `offlineFallback` に
   従います。
 - `online: OFF` では常にオフラインで再構築し、`INDEX_REBUILD_OFFLINE` が必要です。
+- `resumable` には `ONLINE = ON` と SQL Server 2017 以降が必要で、どの索引でも使えるわけでは
+  ありません。分かっている制約: `SORT_IN_TEMPDB = ON` とは併用できない。計算列または
+  `timestamp`/`rowversion` のキー列を持つ索引や、LOB 列を付加列に含む索引では使えない。読み取りは
+  これらの情報を断片化と同じ文で読み、実装では対応するすべてのバージョンについて Microsoft の
+  `ALTER INDEX` のドキュメントと照らし合わせて確認します。
+- `resumable: PREFERRED` では、索引が対応していれば再開可能な再構築を使い、対応していなければ
+  通常のオンライン再構築を使って理由を報告します。通常の再構築が `statementTimeout` で止まると
+  ロールバックされます。
+- `resumable: REQUIRED` では、再開可能な再構築に対応する索引だけを再構築します。再構築が必要な
+  それ以外の索引は、理由付きで `UNSUPPORTED` になります。
+- 無効な組み合わせはポリシーのエラー(`VALIDATION_FAILED`)です: `resumable: REQUIRED` と
+  `sortInTempdb: true`、`resumable: REQUIRED` と `online: OFF`。`resumable: PREFERRED` で
+  `sortInTempdb: true` の場合、そのポリシーは再開可能な再構築を使わず、計画に一度だけそう示します。
 - sqlapp は `FILLFACTOR`、`PAD_INDEX`、`DATA_COMPRESSION` を指定しないので、再構築しても
   索引に保存されている設定は変わりません。索引メンテナンスは索引の定義を変更しません。
 
@@ -337,14 +357,25 @@ indexes:
 SELECT s.name AS schema_name, t.name AS table_name, t.object_id,
        i.name AS index_name, i.index_id, i.type, i.is_disabled,
        i.is_hypothetical, i.allow_page_locks,
-       ps.partition_number, ps.avg_fragmentation_in_percent,
-       ps.page_count, ps.avg_page_space_used_in_percent
+       ps.partition_number, ps.index_level, ps.alloc_unit_type_desc,
+       ps.avg_fragmentation_in_percent, ps.page_count,
+       ps.avg_page_space_used_in_percent
 FROM sys.tables t
 JOIN sys.schemas s ON s.schema_id = t.schema_id
 JOIN sys.indexes i ON i.object_id = t.object_id
 CROSS APPLY sys.dm_db_index_physical_stats(DB_ID(), t.object_id, i.index_id, NULL, 'LIMITED') ps
 WHERE t.is_ms_shipped = 0
+  AND ps.index_level = 0
+  AND ps.alloc_unit_type_desc = 'IN_ROW_DATA'
 ```
+
+`dm_db_index_physical_stats` は、割り当て単位(`IN_ROW_DATA`、`LOB_DATA`、
+`ROW_OVERFLOW_DATA`)ごとに 1 行を返し、`DETAILED` モードでは B-tree の階層ごとにも行を返します。
+判定には、索引のパーティションごとにちょうど 1 行、`IN_ROW_DATA` のリーフ階層
+(`index_level = 0`)を使います。断片化、ページ数、`minPageCount` はすべてその行を基準にします。
+`LOB_DATA` と `ROW_OVERFLOW_DATA` の行は判定に使いません。絞り込んだ後も 1 つの索引の
+パーティションに複数の行が残る場合、読み取りは重複した操作を計画せず、その索引について
+`VALIDATION_FAILED` を報告します。
 
 実際の文では、オンラインで再構築できるかを決める列(索引やテーブルの LOB 列)、テーブルが
 メモリ最適化テーブルかどうか、一時停止中の再開可能な操作(`sys.index_resumable_operations`、
@@ -419,14 +450,16 @@ SQL Server 2000 には `dm_db_index_physical_stats` がないので、索引メ�
 - `modification_counter >= max(minModifications, rows * modificationRatio)`
 - `maxAge` が設定されていて、`last_updated` が `maxAge` より古い
 
-同じ実行で再構築した索引に属する統計は対象から外します([実行コンテキスト](#run-context)を
-参照)。計画の各項目は、行数、変更カウンター、最終更新時刻、一致した規則を持ちます。
+再構築した索引の統計を外す規則はありません。apply は索引の手順の後で統計を測るので、再構築で
+実際に更新された統計は規則に一致しなくなり、更新されなかった統計(例えば
+再開可能ではない `REBUILD PARTITION = n` の後)は引き続き選ばれます。[実行コンテキスト](#run-context)を
+参照してください。計画の各項目は、行数、変更カウンター、最終更新時刻、一致した規則を持ちます。
 
 ### 統計のポリシー {#statistics-policy}
 
 ```yaml
 statistics:
-  - id: all-tables
+  - id: all-statistics
     minModifications: 1000      # default 1000
     modificationRatio: 0.10     # default 0.10
     maxAge: P7D                 # default: not used
@@ -481,6 +514,10 @@ housekeeping:
 - 最新の `keepLatest` 件の実行のどれか
 - その実行に完了の記録がない(中断した実行は証拠であり、その開始の記録は保留中の切り離しを
   終えるのに必要になることがある)
+- 一時停止した再開可能な再構築を始めていて、その操作が完了または中止されたことを示す後の記録が
+  ない。次の実行が再開または中止するのは、残っている記録が所有する一時停止中の操作だけです
+  ([索引の操作の適用](#applying-index-operations)を参照)。そのため、この記録を削除すると、
+  その操作はデータベース管理者に任されることになります。
 - パーティションの切り離しの記録を含み、その切り離したテーブルについて後の完了した `DROP` の
   記録がない。[パーティションの引退](partition-retirement.md)は `drop.after` をその記録の
   `detachedAt` から数えるので、テーブルを削除するまで記録が必要です。
@@ -538,10 +575,12 @@ housekeeping:
   `PlanMaintenanceCommand` と `ApplyMaintenanceCommand` に置き換えます。
 - ルートが `policies` の `partition-policies.yaml` は、`maintenance.yaml` の
   `partitions` セクションになります。ポリシーのキーは変わりません。
-- `allowedExpiryOperations` の値 `DETACH`、`FINALIZE`、`ARCHIVE`、`DROP` は、
-  `allowedOperations` の `PARTITION_DETACH`、`PARTITION_FINALIZE`、`PARTITION_ARCHIVE`、
-  `PARTITION_DROP` になります。`allowDefaultRowMove = true` は
-  `PARTITION_DEFAULT_ROW_MOVE` になります。
+- `allowedExpiryOperations` は `allowedOperations` になります: `DETACH` は
+  `PARTITION_DETACH`、`FINALIZE` は `PARTITION_FINALIZE`、`DROP_PARTITION` は
+  `PARTITION_DROP`、`MOVE` は `PARTITION_MOVE`、`ARCHIVE` は `DETACHED_TABLE_ARCHIVE`、
+  `DROP` は `DETACHED_TABLE_DROP` になります。`allowDefaultRowMove = true` は
+  `PARTITION_DEFAULT_ROW_MOVE` になります。ポリシーの `expiry.action` の値
+  (`DETACH`、`DROP_PARTITION`、`MOVE`)は変わりません。
 - 既定の実行ディレクトリが変わります。[実行記録](#run-records)を参照してください。
 - 実行ロックの名前が変わります。アップグレード中に古いバージョンと新しいバージョンを同時に実行すると
   互いに排他しないので、両方を実行しないでください。
@@ -561,7 +600,8 @@ housekeeping:
 2. **土台の上の行パージ。** [行パージのメンテナンス](row-purge-maintenance.md)のとおりの実データの
    メタデータ、適用、記録、Dialect の対応を、共有ロック、記録、実行コンテキストを使って作ります。
 3. **SQL Server の索引メンテナンス。** 計画、読み取り、SQL、適用、再開可能な操作の扱い。
-4. **SQL Server の統計メンテナンス。** 同じ実行の再構築で更新済みの統計を外す処理を含みます。
+4. **SQL Server の統計メンテナンス。** 索引の手順の後で測るので、再構築で更新済みの統計を
+   二重に更新しません。
 5. 実行記録の**後片付け**。
 6. 索引と統計の**対象データベースの追加**: PostgreSQL(`ANALYZE`、12 以降の
    `REINDEX ... CONCURRENTLY`、`pgstattuple` 拡張による断片化)、Db2
@@ -574,8 +614,9 @@ housekeeping:
 
 - JDBC を使わない計画: しきい値の境界(ちょうど `reorganizeFrom`、ちょうど `rebuildFrom`、
   `minPageCount - 1`)、すべての除外、エディションとバージョンごとのオンラインの代替、現在の操作が
-  軽い場合と重い場合の承認、統計の規則と再構築による除外、保留中の切り離しと中断した実行を含む
-  後片付けの保持規則。
+  軽い場合と重い場合の承認、再構築の後に測った値での統計の規則、再開可能かどうかの判定と無効な
+  組み合わせ、`dm_db_index_physical_stats` の複数行の正規化、保留中の切り離し・中断した実行・
+  一時停止中の再開可能な再構築を含む後片付けの保持規則。
 - ポリシーファイル: すべてのセクション、未知のキー、セクションをまたぐ ID の重複、テーブルの
   重複した対象指定、存在しないセクションを指す `only`、古い実行ディレクトリの検出。
 - SQL Server の各 Dialect クラスの、バージョン境界での SQL 生成。
@@ -583,7 +624,10 @@ housekeeping:
 - Docker、SQL Server 2017、2019、2022、2025 の Developer イメージ: 実際の断片化を測って
   メンテナンスする。無効化した索引は無効のまま残る。`MAX_DURATION` で一時停止した再構築を次の実行が
   再開する。1 つのテーブルに対する 2 つの同時 apply で `DEFERRED_CONCURRENT` が 1 つ出る。
-  1 回の実行で行パージの後に索引と統計のメンテナンスが行われる。
+  1 回の実行で行パージの後に索引と統計のメンテナンスが行われる。再開可能ではない
+  `REBUILD PARTITION = n` の後は、統計メンテナンスで索引の統計が更新される。再開可能な
+  `REBUILD PARTITION = n` の後は、統計メンテナンスで再び更新されない。`DETAILED` モードでも索引のパーティションごとに 1 つの
+  操作を計画する。
 - Docker、SQL Server Express(`MSSQL_PID=Express`、`EngineEdition = 4`): オンライン再構築が
   できず、`offlineFallback` が使われる。
 - 統合タスクに移した既存のパーティションの Docker テスト。
