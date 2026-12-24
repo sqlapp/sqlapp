@@ -157,4 +157,13 @@ class VerticaColumnReaderTest {
 		reader.cache = null;
 		assertNull(reader.createColumn(reader.row(0)).getIdentityCacheSize());
 	}
+
+	@Test
+	void readsCacheOfOneAsNoCache() throws Exception {
+		Reader reader = new Reader();
+		reader.cache = 1L;
+		assertEquals(0, reader.createColumn(reader.row(0)).getIdentityCacheSize());
+		reader.cache = 0L;
+		assertEquals(0, reader.createColumn(reader.row(0)).getIdentityCacheSize());
+	}
 }

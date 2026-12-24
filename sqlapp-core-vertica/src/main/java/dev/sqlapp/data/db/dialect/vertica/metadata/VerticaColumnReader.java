@@ -79,7 +79,8 @@ public class VerticaColumnReader extends ColumnReader {
 			Long cache = getLong(rs, "SESSION_CACHE_COUNT");
 			if (cache != null && cache < 0)
 				throw new IllegalStateException("Negative Vertica identity cache size: " + obj.getName());
-			obj.setIdentityCacheSize(cache == null ? null : Math.toIntExact(cache));
+			// Vertica stores no cache as 1, as for sequences.
+			obj.setIdentityCacheSize(cache == null ? null : cache <= 1 ? 0 : Math.toIntExact(cache));
 			obj.setIdentityMinValue(getLong(rs, "MINIMUM"));
 			obj.setIdentityMaxValue(getLong(rs, "MAXIMUM"));
 			// Distributed allocation state is not the last value issued to a row.

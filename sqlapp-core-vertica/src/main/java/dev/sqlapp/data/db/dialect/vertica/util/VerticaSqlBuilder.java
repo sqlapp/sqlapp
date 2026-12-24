@@ -97,7 +97,14 @@ public class VerticaSqlBuilder extends AbstractSqlBuilder<VerticaSqlBuilder> {
 		identity();
 		final Long start = column.getIdentityStartValue();
 		final Long step = column.getIdentityStep();
-		final Integer cache = column.getIdentityCacheSize();
+		Integer cache = column.getIdentityCacheSize();
+		if (cache != null && cache < 0) {
+			throw new IllegalArgumentException("Vertica identity cache size must not be negative: " + column.getName());
+		}
+		// 0 is no cache, which Vertica spells as a cache of 1.
+		if (cache != null && cache == 0) {
+			cache = 1;
+		}
 		if (start != null || step != null) {
 			space()._add('(')._add(start != null ? start : 1L).comma().space()._add(step != null ? step : 1L);
 			if (cache != null) {

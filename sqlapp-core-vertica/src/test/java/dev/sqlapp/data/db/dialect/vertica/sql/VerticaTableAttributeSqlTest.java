@@ -38,6 +38,23 @@ class VerticaTableAttributeSqlTest {
 		assertEquals(before, table.asXml());
 	}
 
+	@Test
+	void identityNoCacheIsWrittenAsCacheOfOne() throws Exception {
+		var registry = DialectResolver.getInstance().getDialect("Vertica", 25, 1, 0).createSqlFactoryRegistry();
+		Table table = table();
+		table.getColumns().add("id", c -> c.setDataType(dev.sqlapp.data.db.datatype.DataType.BIGINT).setIdentity(true)
+				.setIdentityStep(2L).setIdentityCacheSize(0).setNotNull(true));
+		String sql = registry.createSql(table, SqlType.CREATE).get(0).getSqlText();
+		assertTrue(sql.matches("(?s).*IDENTITY\\s*\\(1,\\s*2,\\s*1\\).*"), sql);
+		assertEquals(0, table.getColumns().get("id").getIdentityCacheSize());
+
+		Table negative = table();
+		negative.getColumns().add("id", c -> c.setDataType(dev.sqlapp.data.db.datatype.DataType.BIGINT)
+				.setIdentity(true).setIdentityCacheSize(-1));
+		org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+				() -> registry.createSql(negative, SqlType.CREATE));
+	}
+
 	private Table table() {
 		Table table = new Table("events");
 		table.getColumns().add("event day", c -> c.setDataType(dev.sqlapp.data.db.datatype.DataType.DATE));
