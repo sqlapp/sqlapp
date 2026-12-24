@@ -36,6 +36,7 @@ public abstract class PlanMaintenanceTask extends AbstractDbTask<PlanMaintenance
 
 	public PlanMaintenanceTask() {
 		getFailOnProblems().convention(true);
+		getCountMode().convention("BOUNDED");
 		getOnly().convention(java.util.Set.of());
 		getBaseDirectory().convention(getProject().getLayout().getProjectDirectory());
 	}
@@ -91,6 +92,14 @@ public abstract class PlanMaintenanceTask extends AbstractDbTask<PlanMaintenance
 	@Input
 	public abstract Property<Boolean> getFailOnProblems();
 
+	/**
+	 * How row purge counts the rows to delete: {@code BOUNDED} (default) counts up
+	 * to {@code maxRowsPerRun + 1}, {@code EXACT} counts all of them, and
+	 * {@code NONE} does not count.
+	 */
+	@Input
+	public abstract Property<String> getCountMode();
+
 	@Override
 	protected PlanMaintenanceCommand createCommand() {
 		return new PlanMaintenanceCommand();
@@ -107,6 +116,7 @@ public abstract class PlanMaintenanceTask extends AbstractDbTask<PlanMaintenance
 			command.setBaseTime(Instant.parse(getBaseTime().get()));
 		}
 		command.setFailOnProblems(getFailOnProblems().get());
+		command.setCountMode(MaintenanceTaskValues.countMode(getCountMode().get()));
 		command.setBaseDirectory(getBaseDirectory().get().getAsFile());
 		if (getRunDirectory().isPresent()) {
 			command.setRunDirectory(getRunDirectory().get().getAsFile());

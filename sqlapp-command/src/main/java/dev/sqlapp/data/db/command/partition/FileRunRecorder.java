@@ -27,6 +27,7 @@ import dev.sqlapp.data.db.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.partition.PartitionPolicyResult;
 import dev.sqlapp.data.db.partition.PartitionRetirement;
+import dev.sqlapp.data.db.command.maintenance.MaintenanceRunFiles;
 import dev.sqlapp.data.db.maintenance.MaintenanceRun;
 import dev.sqlapp.data.db.partition.PartitionRunRecorder;
 import dev.sqlapp.data.db.partition.PlannedPartition;
@@ -59,20 +60,27 @@ import tools.jackson.databind.json.JsonMapper;
  * of the confirmation ({@code outcomes[].confirmedAt}), and the archives and
  * drops started.
  * <p>
- * The run directory is created new; an existing one is never written. Each file
- * is written to a temporary file and moved over the old one in one step. The
- * records hold no password or connection URL.
+ * The run directory is {@link MaintenanceRunFiles}, which an apply of several
+ * kinds shares; the results of the partitions are in the {@code partitions}
+ * section of {@code run.json}, and the files of other kinds, such as
+ * {@code rowPurge-*.json}, are not read back. The run directory is created new;
+ * an existing one is never written. Each file is written to a temporary file and
+ * moved over the old one in one step. The records hold no password or
+ * connection URL.
  */
 public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRecords {
 
-	private static final DateTimeFormatter DIRECTORY_TIME = DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss'Z'")
-			.withZone(ZoneOffset.UTC);
-
 	private static final JsonMapper MAPPER = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
+
+	/** Prefix of the files of other kinds in a run directory, which are not read back. */
+	private static final String ROW_PURGE_PREFIX = "rowPurge-";
 
 	private final Path runsDirectory;
 
-	private Path runDirectory;
+	private final MaintenanceRunFiles files;
+
+	/** Whether this recorder ends the run, or the apply of several kinds does. */
+	private final boolean ownsRun;
 
 	private final Map<String, String> fileNames = new LinkedHashMap<>();
 
@@ -83,28 +91,41 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 	/** Archives and drops started, by policy and then by operation. */
 	private final Map<String, Map<String, Map<String, Object>>> retireStarts = new LinkedHashMap<>();
 
+	/**
+	 * A recorder of its own run, which it ends.
+	 *
+	 * @param runsDirectory directory of the run directories
+	 */
 	public FileRunRecorder(Path runsDirectory) {
-		this.runsDirectory = runsDirectory;
+		this(new MaintenanceRunFiles(runsDirectory), true);
+	}
+
+	/**
+	 * A recorder that writes into the run of an apply of several kinds; the apply
+	 * ends the run.
+	 *
+	 * @param files the run
+	 */
+	public FileRunRecorder(MaintenanceRunFiles files) {
+		this(files, false);
+	}
+
+	private FileRunRecorder(MaintenanceRunFiles files, boolean ownsRun) {
+		this.files = files;
+		this.runsDirectory = files.getRunsDirectory();
+		this.ownsRun = ownsRun;
 	}
 
 	/**
 	 * @return directory of the run, or {@code null} before the run starts
 	 */
 	public Path getRunDirectory() {
-		return runDirectory;
+		return files.getRunDirectory();
 	}
 
 	@Override
 	public void start(MaintenanceRun run) throws IOException {
-		Files.createDirectories(runsDirectory);
-		Path directory = runsDirectory.resolve(DIRECTORY_TIME.format(run.startedAt()) + "-" + run.runId());
-		Files.createDirectory(directory);
-		// the new directory itself is an entry of the runs directory
-		forceDirectory(runsDirectory);
-		this.runDirectory = directory;
-		Map<String, Object> map = runMap(run);
-		map.put("status", "STARTED");
-		write("run.json", map);
+		files.start(run);
 	}
 
 	@Override
@@ -360,7 +381,8 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 			List<Path> files;
 			try (java.util.stream.Stream<Path> list = Files.list(run)) {
 				files = list.filter(f -> f.getFileName().toString().endsWith(".json")
-						&& !f.getFileName().toString().equals("run.json")).sorted().toList();
+						&& !f.getFileName().toString().equals("run.json")
+						&& !f.getFileName().toString().startsWith(ROW_PURGE_PREFIX)).sorted().toList();
 			}
 			for (Path file : files) {
 				try {
@@ -608,8 +630,7 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 
 	@Override
 	public void finish(PartitionApplyResult result) throws IOException {
-		Map<String, Object> map = runMap(result.run());
-		map.put("status", "FINISHED");
+		Map<String, Object> map = new LinkedHashMap<>();
 		map.put("successful", result.isSuccessful());
 		map.put("connectionState", result.connectionState().name());
 		Map<String, Object> summary = new LinkedHashMap<>();
@@ -628,21 +649,10 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 			m.put("file", fileNames.get(r.policyId()));
 			return m;
 		}).toList());
-		write("run.json", map);
-	}
-
-	private Map<String, Object> runMap(MaintenanceRun run) {
-		Map<String, Object> map = new LinkedHashMap<>();
-		map.put("runId", run.runId());
-		map.put("startedAt", run.startedAt().toString());
-		map.put("baseTime", run.baseTime().toString());
-		DatabaseIdentity identity = run.identity();
-		Map<String, Object> database = new LinkedHashMap<>();
-		database.put("systemIdentifier", identity.systemIdentifier());
-		database.put("databaseId", identity.databaseId());
-		database.put("databaseName", identity.databaseName());
-		map.put("database", database);
-		return map;
+		files.updateRun(Map.of("partitions", map));
+		if (ownsRun) {
+			files.finish(result.isSuccessful());
+		}
 	}
 
 	/**
@@ -655,40 +665,6 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 	}
 
 	private void write(String name, Map<String, Object> map) throws IOException {
-		if (runDirectory == null) {
-			throw new IOException("The run has not started");
-		}
-		Path target = runDirectory.resolve(name);
-		Path temporary = Files.createTempFile(runDirectory, name, ".tmp");
-		try {
-			Files.writeString(temporary, MAPPER.writeValueAsString(map), StandardCharsets.UTF_8);
-			// a start record is written before the DDL: it must survive a crash of the
-			// machine
-			try (FileChannel channel = FileChannel.open(temporary, StandardOpenOption.WRITE)) {
-				channel.force(true);
-			}
-			try {
-				Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-			} catch (AtomicMoveNotSupportedException e) {
-				throw new IOException("The record cannot be replaced in one step: " + target, e);
-			}
-			forceDirectory(runDirectory);
-		} finally {
-			Files.deleteIfExists(temporary);
-		}
-	}
-
-	/**
-	 * Writes the entries of a directory, such as a renamed record, to the device.
-	 * Windows cannot open a directory for this; NTFS keeps the rename in its
-	 * journal, so the step is left out there.
-	 */
-	static void forceDirectory(Path directory) throws IOException {
-		if (System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).startsWith("windows")) {
-			return;
-		}
-		try (FileChannel channel = FileChannel.open(directory, StandardOpenOption.READ)) {
-			channel.force(true);
-		}
+		files.write(name, map);
 	}
 }

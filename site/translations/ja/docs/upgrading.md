@@ -33,7 +33,7 @@ GitHub リポジトリの URL は変更しません。旧パッケージを参�
 
 ## 保守タスクの統合 {#unified-maintenance-tasks}
 
-パーティションのタスクは、[データベースの保守](development/maintenance.md)の保守タスクに置き換わります。この版が対応するのは `partitions` の種類だけです。
+パーティションのタスクは、[データベースの保守](development/maintenance.md)の保守タスクに置き換わります。この版が対応するのは `partitions` と `rowPurge` の種類です。
 
 | 以前 | 現在 |
 |---|---|
@@ -50,6 +50,14 @@ GitHub リポジトリの URL は変更しません。旧パッケージを参�
 ポリシーファイルのルートキー、タスクのブロック、タスクの設定の名前を変えてください。以前のタスクが書いた計画は拒否するので、`approvedPlanFile` で適用する前に計画し直してください。実行記録の形式は変わりませんが、適用は保留中の切り離しの完了と、切り離した表の退避や削除に記録を使います。`runDirectory` の指定がなく `partition-maintenance/runs` がある場合、両方のタスクは止まり、両方のディレクトリを示します。`runDirectory` に古いディレクトリを指定するか、その中身を `maintenance/runs` に移してください。
 
 `sqlapp-core` では、`DatabaseIdentity` が `dev.sqlapp.data.db.maintenance` に移り、`ParentTableIdentity` は `TableIdentity`、`PartitionRunInfo` は `MaintenanceRun` になり、`PartitionApplySupport` のセッションのメソッドは新しい親の `MaintenanceSessionSupport` に移って、`resolveParent` は `resolveTable` という名前になります。`PartitionPolicyFile` は `partitions` のリストだけを読み、ファイル全体は `MaintenancePolicyFile` が読みます。
+
+行パージも同じタスクに加わります。[行パージ](gradle-plugin/row-purge.md)を参照してください。
+
+- `RowPurgePolicyFile` は、ルートに `policies:` のリストを持つファイルではなく、`maintenance.yaml` の `rowPurge` セクションを読みます。`read(File)` と `read(String)` は `read(JsonNode, String, List<String>)` に置き換わり、エラーの名前は `Row purge policy policies[0].batchSize` ではなく `rowPurge[0].batchSize` になります。`MaintenancePolicyFile.Policies` には 3 つ目の要素 `rowPurge` が加わります。
+- ポリシーの ID はファイルのすべてのセクションを通じて一意です。YAML のキーの重複は、どのセクションでもエラーです。
+- 1 回の適用は、すべての種類を 1 つの実行 ID と 1 つの実行ディレクトリで実行します。失敗した種類があっても後の種類は止まらず、タスクは最後に失敗します。`run.json` では、パーティションの結果(`successful`、`connectionState`、`summary`、`tables`)が `partitions` キーの下に移り、行パージは `rowPurge` を加えます。ルートの `status` と `successful` は実行全体を表します。パーティションの履歴は、実行ディレクトリの `rowPurge-*.json` を読みません。
+- `ApplyMaintenanceCommand` は、すべての種類の後にデータソースを 1 回だけ閉じます。
+- `MaintenanceKind.ROW_PURGE` は実装済みになり、`MaintenanceOperation` に `ROW_DELETE` が加わります。`planMaintenance` には、行パージが削除する行を数える `countMode`(既定は `BOUNDED`)が加わります。
 
 ## 索引の条件、付加列、索引の対応付け {#index-predicates-included-columns-and-index-matching}
 

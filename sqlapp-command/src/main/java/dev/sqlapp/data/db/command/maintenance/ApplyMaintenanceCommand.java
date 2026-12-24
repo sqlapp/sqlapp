@@ -29,6 +29,15 @@ import dev.sqlapp.data.db.partition.PartitionExpiry;
 import dev.sqlapp.data.db.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.partition.PartitionPolicy;
+import dev.sqlapp.data.db.command.purge.FileRowPurgeRecorder;
+import dev.sqlapp.data.db.command.purge.RowPurgeCatalogReader;
+import dev.sqlapp.data.db.command.purge.RowPurgePlanReport;
+import dev.sqlapp.data.db.purge.RowPurgeApplier;
+import dev.sqlapp.data.db.purge.RowPurgeApplyOptions;
+import dev.sqlapp.data.db.purge.RowPurgeApplyResult;
+import dev.sqlapp.data.db.purge.RowPurgeApprovedPlan;
+import dev.sqlapp.data.db.purge.RowPurgePolicy;
+import dev.sqlapp.data.db.purge.RowPurgeTableResult;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -48,14 +57,25 @@ import tools.jackson.databind.JsonNode;
  * the table is {@code NOT_ALLOWED}.
  * </p>
  * <p>
- * The run is recorded under {@link #getRunDirectory()}, by default
- * {@code <baseDirectory>/maintenance/runs}. When the record cannot be written,
- * nothing is applied. The command fails unless every table, and the expiry of
- * every table, is APPLIED, NO_CHANGE or VERIFIED_APPLIED and every record is
- * written. Expired partitions left for later runs by {@code maxPerRun} do not
- * fail the run; their count is shown. With an approved plan that has no
- * section for a kind, that kind is not applied and is reported as
- * {@code NOT_APPROVED}; this does not fail the run.
+ * Row purge: expired rows are deleted in batches only when the policy has
+ * {@code action: DELETE} and {@link MaintenanceOperation#ROW_DELETE} is
+ * allowed; otherwise the policy is {@code NOT_ALLOWED}, which is reported and
+ * does not fail the run. With an approved plan, the plan and its cutoff must
+ * match the live state.
+ * </p>
+ * <p>
+ * All kinds of one apply share one run directory under
+ * {@link #getRunDirectory()}, by default
+ * {@code <baseDirectory>/maintenance/runs}, and one run ID. When the record
+ * cannot be written, nothing is applied. A kind that fails does not stop the
+ * later kinds; the command fails at the end. Partitions fail the run unless
+ * every table, and the expiry of every table, is APPLIED, NO_CHANGE or
+ * VERIFIED_APPLIED and every record is written. Expired partitions left for
+ * later runs by {@code maxPerRun} do not fail the run; their count is shown.
+ * Row purge fails the run on {@code NOT_APPLIED}, {@code PARTIAL_FAILED},
+ * {@code FAILED} or {@code COMMIT_UNCERTAIN}, or a record not written. With an
+ * approved plan that has no section for a kind, that kind is not applied and is
+ * reported as {@code NOT_APPROVED}; this does not fail the run.
  * </p>
  */
 @Getter
@@ -95,6 +115,9 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 	/** Result of the partitions section, or {@code null} when it was not applied. */
 	private PartitionApplyResult partitionResult;
 
+	/** Result of the rowPurge section, or {@code null} when it was not applied. */
+	private RowPurgeApplyResult rowPurgeResult;
+
 	/** Kinds not applied because the approved plan has no section for them. */
 	private Set<MaintenanceKind> notApproved = Set.of();
 
@@ -120,19 +143,135 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 			}
 		}
 		this.notApproved = Set.copyOf(skipped);
-		if (kinds.contains(MaintenanceKind.PARTITIONS) && !skipped.contains(MaintenanceKind.PARTITIONS)) {
-			applyPartitions(policies.partitions(), records,
-					approved == null ? null
-							: ApprovedPlanFile.read(MaintenancePlanFile.section(approved, MaintenanceKind.PARTITIONS)));
+		final PartitionApprovedPlan approvedPartitions = kinds.contains(MaintenanceKind.PARTITIONS)
+				&& !skipped.contains(MaintenanceKind.PARTITIONS) && approved != null
+						? ApprovedPlanFile.read(MaintenancePlanFile.section(approved, MaintenanceKind.PARTITIONS))
+						: null;
+		final RowPurgeApprovedPlan approvedRowPurge = kinds.contains(MaintenanceKind.ROW_PURGE)
+				&& !skipped.contains(MaintenanceKind.ROW_PURGE) && approved != null
+						? RowPurgePlanReport.readApproved(MaintenancePlanFile.section(approved, MaintenanceKind.ROW_PURGE))
+						: null;
+		final MaintenanceRunFiles files = new MaintenanceRunFiles(records.toPath());
+		final List<String> failures = new java.util.ArrayList<>();
+		try {
+			if (kinds.contains(MaintenanceKind.PARTITIONS) && !skipped.contains(MaintenanceKind.PARTITIONS)) {
+				addFailure(failures, () -> applyPartitions(policies.partitions(), files, approvedPartitions));
+			}
+			if (kinds.contains(MaintenanceKind.ROW_PURGE) && !skipped.contains(MaintenanceKind.ROW_PURGE)) {
+				addFailure(failures, () -> applyRowPurge(policies.rowPurge(), files, approvedRowPurge));
+			}
+		} finally {
+			closeDataSource();
+			this.runRecordDirectory = files.getRunDirectory();
+			if (files.isStarted()) {
+				try {
+					files.finish(failures.isEmpty());
+				} catch (final java.io.IOException e) {
+					failures.add("The end of the run could not be recorded: " + e.getMessage());
+				}
+			}
+		}
+		if (failures.size() == 1) {
+			throw new CommandException(failures.getFirst());
+		}
+		if (!failures.isEmpty()) {
+			throw new CommandException("Maintenance was not fully applied: " + String.join("; ", failures));
 		}
 	}
 
-	private void applyPartitions(final List<PartitionPolicy> policies, final File records,
+	/** Runs one kind; a failure of the kind is kept, so the later kinds still run. */
+	private static void addFailure(final List<String> failures, final java.util.function.Supplier<String> kind) {
+		try {
+			final String failure = kind.get();
+			if (failure != null) {
+				failures.add(failure);
+			}
+		} catch (final CommandException e) {
+			failures.add(e.getMessage());
+		}
+	}
+
+	/**
+	 * @return why the row purge failed, or {@code null}
+	 */
+	private String applyRowPurge(final List<RowPurgePolicy> policies, final MaintenanceRunFiles files,
+			final RowPurgeApprovedPlan approved) {
+		final RowPurgeApplyOptions options = new RowPurgeApplyOptions(
+				partitionResult != null ? partitionResult.run().runId() : null, lockTimeout, statementTimeout,
+				maxClockSkew, allowedOperations.contains(MaintenanceOperation.ROW_DELETE), approved);
+		final FileRowPurgeRecorder recorder = new FileRowPurgeRecorder(files);
+		final DataSource dataSource = getDataSource();
+		Connection connection = null;
+		try {
+			connection = dataSource.getConnection();
+			final Dialect dialect = this.getDialect(connection);
+			this.rowPurgeResult = new RowPurgeApplier(clock).apply(connection, dialect, policies, options,
+					(c, p) -> RowPurgeCatalogReader.read(c, dialect, p), recorder);
+		} catch (final SQLException e) {
+			throw new CommandException("Row purge could not be applied: " + e.getMessage(), e);
+		} catch (final dev.sqlapp.data.db.purge.RowPurgeApplyException e) {
+			throw new CommandException("Row purge could not be applied: " + e.getMessage(), e);
+		} finally {
+			release(dataSource, connection, rowPurgeResult == null ? null : switch (rowPurgeResult.connectionState()) {
+			case OPEN -> PartitionApplyResult.ConnectionState.OPEN;
+			case DISCARDED_AND_CLOSED -> PartitionApplyResult.ConnectionState.DISCARDED_AND_CLOSED;
+			case DISCARDED -> PartitionApplyResult.ConnectionState.DISCARDED;
+			});
+		}
+		final RowPurgeApplyResult result = rowPurgeResult;
+		info("[" + MaintenanceKind.ROW_PURGE.sectionName() + "]" + System.lineSeparator() + summary(result));
+		if (!result.isSuccessful()) {
+			return "Row purge was not fully applied: " + result.results().stream()
+					.filter(r -> r.status().isFailure() || r.recordFailed()).map(r -> r.policyId() + "=" + r.status())
+					.toList() + (result.recordFailed() ? ", the end of the row purge could not be recorded" : "")
+					+ "; see " + files.getRunDirectory();
+		}
+		return null;
+	}
+
+	private static String summary(final RowPurgeApplyResult result) {
+		final StringBuilder builder = new StringBuilder();
+		builder.append("Row purge run ").append(result.run().runId()).append(": deleted ").append(result.deletedRows())
+				.append(" rows\n");
+		for (final RowPurgeTableResult table : result.results()) {
+			builder.append('[').append(table.status()).append("] ").append(table.policyId());
+			if (table.table() != null) {
+				builder.append(" (").append(table.table().schemaName()).append('.').append(table.table().tableName())
+						.append(')');
+			}
+			if (table.deletedRows() > 0 || table.completedBatches() > 0) {
+				builder.append(" deleted ").append(table.deletedRows()).append(" rows in ")
+						.append(table.completedBatches()).append(" batches");
+			}
+			if (table.stopReason() != null) {
+				builder.append(", stopped: ").append(table.stopReason());
+			}
+			if (table.failureKind() != null) {
+				builder.append(' ').append(table.failureKind());
+			}
+			if (table.sqlState() != null) {
+				builder.append(" SQLSTATE ").append(table.sqlState());
+			}
+			if (table.message() != null) {
+				builder.append(": ").append(table.message());
+			}
+			if (table.recordFailed()) {
+				builder.append(" (the result could not be recorded)");
+			}
+			builder.append('\n');
+		}
+		return builder.toString();
+	}
+
+	/**
+	 * @return why the partitions failed, or {@code null}
+	 */
+	private String applyPartitions(final List<PartitionPolicy> policies, final MaintenanceRunFiles files,
 			final PartitionApprovedPlan approved) {
 		final PartitionApplyOptions options = new PartitionApplyOptions(null, lockTimeout, statementTimeout, null,
 				approved, expiryActions(allowedOperations), maxClockSkew,
 				allowedOperations.contains(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE));
-		final FileRunRecorder recorder = new FileRunRecorder(records.toPath());
+		final FileRunRecorder recorder = new FileRunRecorder(files);
 		final DataSource dataSource = getDataSource();
 		Connection connection = null;
 		try {
@@ -143,14 +282,13 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 		} catch (final SQLException e) {
 			throw new CommandException("Partition maintenance could not be applied: " + e.getMessage(), e);
 		} finally {
-			this.runRecordDirectory = recorder.getRunDirectory();
-			release(dataSource, connection);
+			release(dataSource, connection, partitionResult == null ? null : partitionResult.connectionState());
 		}
 		final PartitionApplyResult result = partitionResult;
 		info("[" + MaintenanceKind.PARTITIONS.sectionName() + "]" + System.lineSeparator() + summary(result));
 		if (!result.isSuccessful()) {
 			final Map<PartitionParentApplyResult.Status, Integer> summary = result.summary();
-			throw new CommandException("Partition maintenance was not fully applied: " + summary + ", expiry "
+			return ("Partition maintenance was not fully applied: " + summary + ", expiry "
 					+ result.results().stream().map(r -> r.policyId() + "=" + r.expiry().status()).toList()
 					+ ", finish of pending detaches "
 					+ result.results().stream().map(r -> r.policyId() + "=" + r.recovery().status()).toList()
@@ -158,8 +296,9 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 					+ result.results().stream().map(r -> r.policyId() + "=" + r.archive().status()).toList() + ", drop "
 					+ result.results().stream().map(r -> r.policyId() + "=" + r.drop().status()).toList()
 					+ (result.recordFailed() ? ", the end of the run could not be recorded" : "") + "; see "
-					+ runRecordDirectory);
+					+ files.getRunDirectory());
 		}
+		return null;
 	}
 
 	/**
@@ -175,7 +314,7 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 			case PARTITION_MOVE -> actions.add(PartitionExpiry.Action.MOVE);
 			case DETACHED_TABLE_ARCHIVE -> actions.add(PartitionExpiry.Action.ARCHIVE);
 			case DETACHED_TABLE_DROP -> actions.add(PartitionExpiry.Action.DROP);
-			case PARTITION_DEFAULT_ROW_MOVE -> {
+			case PARTITION_DEFAULT_ROW_MOVE, ROW_DELETE -> {
 				// not an expiry action
 			}
 			}
@@ -184,14 +323,14 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 	}
 
 	/**
-	 * Gives the connection back and closes the data source when asked. A connection
+	 * Gives the connection back. A connection
 	 * the apply discarded is not touched: it is closed already, or it may hold an
 	 * open transaction that closing could commit. A failure to give the connection
 	 * back is a warning; it does not hide the result.
 	 */
-	private void release(final DataSource dataSource, final Connection connection) {
-		final boolean discarded = partitionResult != null
-				&& partitionResult.connectionState() != PartitionApplyResult.ConnectionState.OPEN;
+	private void release(final DataSource dataSource, final Connection connection,
+			final PartitionApplyResult.ConnectionState state) {
+		final boolean discarded = state != null && state != PartitionApplyResult.ConnectionState.OPEN;
 		if (connection != null && !discarded) {
 			try {
 				connection.close();
@@ -199,10 +338,15 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 				warn("The connection could not be closed: " + e.getMessage());
 			}
 		}
-		if (partitionResult != null && partitionResult.connectionState() == PartitionApplyResult.ConnectionState.DISCARDED) {
+		if (state == PartitionApplyResult.ConnectionState.DISCARDED) {
 			warn("The connection was discarded but could not be shown to be closed; it was left as it is");
 		}
+	}
+
+	/** Closes the data source when asked, after the last kind. */
+	private void closeDataSource() {
 		if (isCloseDataSource()) {
+			final DataSource dataSource = getDataSource();
 			try {
 				getReleaseConnectionAndCloseDataSourceHandler().accept(dataSource, null);
 			} catch (final SQLException | RuntimeException e) {

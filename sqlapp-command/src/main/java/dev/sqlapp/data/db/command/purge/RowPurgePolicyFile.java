@@ -1,13 +1,7 @@
 package dev.sqlapp.data.db.command.purge;
 
-import java.io.File;
-import java.io.IOException;
-import java.io.Reader;
-import java.io.StringReader;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.ZoneId;
@@ -23,17 +17,26 @@ import dev.sqlapp.data.db.purge.RowPurgeFilter;
 import dev.sqlapp.data.db.purge.RowPurgePolicy;
 import dev.sqlapp.data.db.purge.RowPurgeRetention;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import tools.jackson.core.JacksonException;
-import tools.jackson.core.StreamReadFeature;
-import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.dataformat.yaml.YAMLMapper;
 
 /**
- * Strict UTF-8 policy reader. Parsing performs no JDBC access; target identity,
- * column conversion, indexes, FKs and strategy prerequisites need later
- * planning. Errors identify the configuration path and never silently enable
- * deletion.
+ * Reads the {@code rowPurge} section of a maintenance policy file; see
+ * {@link dev.sqlapp.data.db.command.maintenance.MaintenancePolicyFile}.
+ *
+ * <pre>
+ * rowPurge:
+ *   - id: job-history-90d
+ *     table: public.job_history
+ *     column: created_at
+ *     timeZone: Asia/Tokyo
+ *     retention:
+ *       days: 90
+ *     action: DELETE
+ * </pre>
+ *
+ * Reading performs no JDBC access; target identity, column conversion, indexes,
+ * foreign keys and strategy prerequisites are checked by planning. Errors name
+ * their place, such as {@code rowPurge[0].batchSize}, and never enable deletion.
  */
 public final class RowPurgePolicyFile {
 
@@ -42,50 +45,37 @@ public final class RowPurgePolicyFile {
 			"pauseBetweenBatches", "requireIndex", "foreignKeyPolicy", "skipLocked", "maxRetriesPerBatch");
 	private static final Set<String> RETENTION_KEYS = Set.of("hours", "days", "months", "years");
 	private static final Set<String> FILTER_KEYS = Set.of("column", "equals", "notEquals", "in", "isNull");
-	private static final YAMLMapper MAPPER = YAMLMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
-			.enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-			.enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
 
 	private RowPurgePolicyFile() {
 	}
 
-	/** Reads UTF-8 policies in file order. */
-	public static List<RowPurgePolicy> read(File file) {
-		try (Reader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
-			return read(reader, file.getPath());
-		} catch (IOException e) {
-			throw new CommandException("Row purge policy file cannot be read: " + file, e);
-		}
-	}
-
-	/** Reads policies in text order, without connecting to a database. */
-	public static List<RowPurgePolicy> read(String yaml) {
-		return read(new StringReader(yaml), "policy text");
-	}
-
-	private static List<RowPurgePolicy> read(Reader reader, String source) {
-		JsonNode root;
-		try {
-			root = MAPPER.readTree(reader);
-		} catch (JacksonException e) {
-			throw new CommandException(
-					"Row purge policy file is not valid YAML: " + source + ": " + e.getOriginalMessage(), e);
-		}
-		mapping(root, "root");
-		keys(root, Set.of("policies"), "");
-		JsonNode list = root.get("policies");
+	/**
+	 * Reads the policies of a {@code rowPurge} section in file order. Each error is
+	 * added to {@code errors} with its place; a policy with an error is left out.
+	 *
+	 * @param list   the section
+	 * @param path   name of the section, such as {@code rowPurge}
+	 * @param errors receives the errors
+	 * @return the policies without errors
+	 */
+	public static List<RowPurgePolicy> read(JsonNode list, String path, List<String> errors) {
 		if (list == null || !list.isArray() || list.isEmpty()) {
-			throw error("policies", "a non-empty list is required");
+			errors.add(path + ": a non-empty list is required");
+			return List.of();
 		}
 		List<RowPurgePolicy> policies = new ArrayList<>();
 		Set<String> ids = new HashSet<>();
 		for (int i = 0; i < list.size(); i++) {
-			String path = "policies[" + i + "]";
-			RowPurgePolicy policy = policy(list.get(i), path);
-			if (!ids.add(policy.id())) {
-				throw error(path + ".id", "duplicate policy id: " + policy.id());
+			String itemPath = path + "[" + i + "]";
+			try {
+				RowPurgePolicy policy = policy(list.get(i), itemPath);
+				if (!ids.add(policy.id())) {
+					throw error(itemPath + ".id", "duplicate policy id: " + policy.id());
+				}
+				policies.add(policy);
+			} catch (CommandException e) {
+				errors.add(e.getMessage());
 			}
-			policies.add(policy);
 		}
 		return List.copyOf(policies);
 	}
@@ -286,6 +276,6 @@ public final class RowPurgePolicyFile {
 	}
 
 	private static CommandException error(String path, String message) {
-		return new CommandException("Row purge policy " + path + ": " + message);
+		return new CommandException(path + ": " + message);
 	}
 }

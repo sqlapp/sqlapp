@@ -41,4 +41,16 @@ final class MaintenanceTaskValues {
 		}
 		return operations;
 	}
+
+	/**
+	 * @return the count mode of row purge, such as {@code BOUNDED}
+	 */
+	static dev.sqlapp.data.db.purge.CountMode countMode(String name) {
+		try {
+			return dev.sqlapp.data.db.purge.CountMode.valueOf(name.trim().toUpperCase(java.util.Locale.ROOT));
+		} catch (IllegalArgumentException | NullPointerException e) {
+			throw new InvalidUserDataException("countMode: unknown count mode " + name + "; use one of "
+					+ Arrays.toString(dev.sqlapp.data.db.purge.CountMode.values()), e);
+		}
+	}
 }

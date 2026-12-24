@@ -11,7 +11,7 @@ public enum MaintenanceKind {
 	/** Partition DDL: create, detach, archive, drop and default-row moves. */
 	PARTITIONS("partitions", true),
 	/** Chunked deletion of expired rows. */
-	ROW_PURGE("rowPurge", false),
+	ROW_PURGE("rowPurge", true),
 	/** {@code REORGANIZE} or {@code REBUILD} of fragmented indexes. */
 	INDEXES("indexes", false),
 	/** Update of statistics with many modifications. */

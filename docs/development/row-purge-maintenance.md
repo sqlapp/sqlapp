@@ -2,12 +2,30 @@
 
 Status: proposed (2026-12-22).
 
-Implementation in progress (2026-12-24): the format-independent policy,
-structured filter model, typed cutoff computation/approval comparison, strict
-`RowPurgePolicyFile` YAML reader, and shared schema planning are implemented.
-Live metadata acquisition, row estimates, fingerprints/approved plan artifacts,
-SQL generation, deletion, run recording, dialect support, commands and Gradle
-tasks below remain proposed. These foundations alone cannot execute a purge.
+Implemented for PostgreSQL 10+ and H2 2.x (2026-12-25), as the `rowPurge`
+section of the [unified maintenance](maintenance.md) tasks `planMaintenance`
+and `applyMaintenance`; see the [row purge guide](../gradle-plugin/row-purge.md).
+Implemented: live metadata, `BOUNDED`/`EXACT`/`NONE` counts, fingerprints and
+approved plans, batch deletion, run records, the shared run lock, and the
+dialect SPI `RowPurgeSupport`. The other databases in the
+[strategy table](#dialect-specific-chunk-deletion-strategies) remain proposed.
+Differences from the text below, which keeps the original proposal:
+
+- There are no `planRowPurge` / `applyRowPurge` tasks and no `row-purge/runs`
+  directory: the policies are the `rowPurge` section of `maintenance.yaml`,
+  the records are `rowPurge-<plan id>.json` in the shared run directory, and
+  the deletion is allowed by `allowedOperations = ['ROW_DELETE']` instead of
+  `allowDelete`.
+- `NOT_ALLOWED`, `DEFERRED_CONCURRENT` and `DEFERRED_LOCKED` do not fail the
+  task, following the common status categories of
+  [maintenance](maintenance.md#statuses-and-exit-code).
+- PostgreSQL uses logical keys only; the statement-local `ctid` strategy is not
+  implemented, so a table without a usable unique key is `NO_UNIQUE_KEY`.
+- H2 uses `DELETE ... FETCH FIRST ? ROWS ONLY` and identifies a table by its
+  schema and name: a table dropped and created again under the same name is not
+  noticed.
+- `BOUNDED` reports at most `maxRowsPerRun` rows; `moreRowsExist` says whether
+  more exist.
 
 The Java common path is a report-only
 `new RowPurgePolicy(id, tableName, column, timeZone, retention)`; use
@@ -540,12 +558,12 @@ with representative indexes, data distributions, and execution plans.
 
 | Database | Batch `DELETE` strategy | Session run lock | `skipLocked` |
 |---|---|---|---|
-| **PostgreSQL** (10+) | Select a bounded set of logical keys or statement-local `ctid` values with `FOR UPDATE [SKIP LOCKED]`, then delete those rows in the same statement (see below) | `pg_try_advisory_lock(k1, k2)` / `pg_advisory_unlock(k1, k2)` | Supported (`FOR UPDATE SKIP LOCKED`) |
+| **PostgreSQL** (10+, implemented) | Select a bounded set of logical keys with `FOR UPDATE [SKIP LOCKED]`, then delete those rows in the same statement; the statement-local `ctid` alternative below is not implemented | `pg_try_advisory_lock(k1, k2)` / `pg_advisory_unlock(k1, k2)` | Supported (`FOR UPDATE SKIP LOCKED`) |
 | **MySQL** (8.0+) / **MariaDB** (10.5+) | `DELETE FROM db.t WHERE <pred> LIMIT ?`; `skipLocked: true` uses two-step bounded key selection with `FOR UPDATE SKIP LOCKED` followed by key-based deletion in the same transaction | `GET_LOCK(name, 0)` / `RELEASE_LOCK(name)` | MySQL 8.0.1+; MariaDB 10.6+ InnoDB; logging prerequisites below apply |
 | **SQL Server** (2016 SP1+) | `DELETE TOP (?) FROM s.t WHERE <pred>`; `skipLocked: true` uses the validated `READPAST` configuration below | `sp_getapplock(..., @LockOwner='Session', @LockTimeout=0)` / `sp_releaseapplock` | Supported subject to isolation and locking constraints |
 | **Oracle** (18c+, Phase 2 candidate) | Prefer direct `DELETE FROM s.t WHERE <pred> AND ROWNUM <= ?`; syntax and concurrent-update semantics require verification | Explicitly selected `DBMS_LOCK` or in-JVM cooperative lock, subject to verification | Deferred (requires `SELECT ... FOR UPDATE SKIP LOCKED` cursor) |
 | **Db2 LUW** (Phase 3 candidate) | Proposed deletable fullselect using `SELECT *` and a row limit; exact syntax and supported versions require verification | In-JVM cooperative lock; database-wide alternative unresolved | `SKIP LOCKED DATA` requires verification |
-| **H2** (test/embedded) | `DELETE FROM s.t WHERE <pred> LIMIT ?` | In-JVM cooperative lock | Not supported (`UNSUPPORTED_OPTION` if enabled) |
+| **H2** (test/embedded, implemented) | `DELETE FROM s.t WHERE <pred> FETCH FIRST ? ROWS ONLY` | In-JVM cooperative lock | Not supported (`UNSUPPORTED_OPTION` if enabled) |
 | **ClickHouse / Vertica** | Not supported (`UNSUPPORTED`) | — | — |
 | **YugabyteDB / SAP HANA / Informix** (Phase 3 candidates) | Strategy and version boundaries not yet verified; PostgreSQL behavior is not assumed for YugabyteDB | To be verified | To be verified |
 

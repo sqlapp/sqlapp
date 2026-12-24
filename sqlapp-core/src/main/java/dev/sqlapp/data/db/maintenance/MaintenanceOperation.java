@@ -20,7 +20,9 @@ public enum MaintenanceOperation {
 	/** Drop a table detached by an earlier run. */
 	DETACHED_TABLE_DROP(MaintenanceKind.PARTITIONS),
 	/** Move rows of a new partition out of the default partition. */
-	PARTITION_DEFAULT_ROW_MOVE(MaintenanceKind.PARTITIONS);
+	PARTITION_DEFAULT_ROW_MOVE(MaintenanceKind.PARTITIONS),
+	/** Delete expired rows of a row purge policy with {@code action: DELETE}. */
+	ROW_DELETE(MaintenanceKind.ROW_PURGE);
 
 	private final MaintenanceKind kind;
 

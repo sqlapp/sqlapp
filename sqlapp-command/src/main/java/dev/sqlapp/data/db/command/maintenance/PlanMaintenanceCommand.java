@@ -35,6 +35,13 @@ import dev.sqlapp.data.db.partition.PartitionPlanTargets;
 import dev.sqlapp.data.db.partition.PartitionPolicy;
 import dev.sqlapp.data.db.partition.PartitionPolicyResult;
 import dev.sqlapp.data.db.partition.PartitionRetirement;
+import dev.sqlapp.data.db.command.purge.RowPurgeCatalogReader;
+import dev.sqlapp.data.db.command.purge.RowPurgePlanReport;
+import dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport;
+import dev.sqlapp.data.db.purge.CountMode;
+import dev.sqlapp.data.db.purge.RowPurgeMaintenance;
+import dev.sqlapp.data.db.purge.RowPurgePolicy;
+import dev.sqlapp.data.db.purge.RowPurgePolicyResult;
 import dev.sqlapp.data.schemas.Catalog;
 import lombok.Getter;
 import lombok.Setter;
@@ -47,7 +54,8 @@ import lombok.Setter;
  * one section for each kind planned (see {@link MaintenancePlanFile}), and as
  * text to the console. When a policy is UNSUPPORTED or VALIDATION_FAILED the
  * command fails after writing the plan, unless {@link #isFailOnProblems()} is
- * {@code false}.
+ * {@code false}. Row purge counts the rows to delete as set by
+ * {@link #getCountMode()}: by default up to {@code maxRowsPerRun + 1} rows.
  * </p>
  */
 @Getter
@@ -79,6 +87,16 @@ public class PlanMaintenanceCommand extends AbstractDataSourceCommand {
 	 */
 	private boolean failOnProblems = true;
 
+	/**
+	 * How row purge counts the rows to delete: {@code BOUNDED} (default) counts up
+	 * to {@code maxRowsPerRun + 1}, {@code EXACT} counts all of them and
+	 * {@code NONE} does not count.
+	 */
+	private CountMode countMode = CountMode.BOUNDED;
+
+	/** Result of the rowPurge section, or {@code null} when it was not planned. */
+	private List<RowPurgePolicyResult> rowPurgeResults;
+
 	/** Result of the partitions section, or {@code null} when it was not planned. */
 	private PartitionMaintenanceResult partitionResult;
 
@@ -99,13 +117,54 @@ public class PlanMaintenanceCommand extends AbstractDataSourceCommand {
 			text.append("[").append(MaintenanceKind.PARTITIONS.sectionName()).append("]").append(System.lineSeparator())
 					.append(PartitionPlanReport.toText(partitionResult, partitionTargets));
 		}
+		if (kinds.contains(MaintenanceKind.ROW_PURGE)) {
+			sections.put(MaintenanceKind.ROW_PURGE, planRowPurge(policies.rowPurge()));
+			text.append("[").append(MaintenanceKind.ROW_PURGE.sectionName()).append("]").append(System.lineSeparator())
+					.append(RowPurgePlanReport.toText(rowPurgeResults));
+		}
 		if (outputFile != null) {
 			write(outputFile, MaintenancePlanFile.toJson(sections));
 		}
 		info(text.toString());
+		final List<String> problems = new java.util.ArrayList<>();
 		if (partitionResult != null) {
-			failOnPartitionProblems();
+			final String problem = partitionProblems();
+			if (problem != null) {
+				problems.add(problem);
+			}
 		}
+		if (failOnProblems && rowPurgeResults != null) {
+			final List<String> ids = rowPurgeResults.stream().filter(r -> r.status().isProblem())
+					.map(r -> r.policy().id() + "=" + r.status()).toList();
+			if (!ids.isEmpty()) {
+				problems.add("Row purge plan has problems: " + ids);
+			}
+		}
+		if (!problems.isEmpty()) {
+			throw new CommandException(String.join("; ", problems));
+		}
+	}
+
+	private Map<String, Object> planRowPurge(final List<RowPurgePolicy> policies) {
+		final Instant time = baseTime != null ? baseTime : Instant.now();
+		final Map<String, Object> section = new LinkedHashMap<>();
+		executeNoTran(getDataSource(), connection -> {
+			final Dialect dialect = this.getDialect(connection);
+			this.rowPurgeResults = RowPurgeMaintenance.plan(connection, dialect,
+					readRowPurgeTables(connection, dialect, policies), policies, time, countMode);
+			final MaintenanceSessionSupport session = dialect.createMaintenanceSessionSupport();
+			final DatabaseIdentity identity = session == null ? DatabaseIdentity.UNKNOWN : session.identify(connection);
+			section.putAll(RowPurgePlanReport.toMap(rowPurgeResults, identity, time, countMode));
+		});
+		return section;
+	}
+
+	/**
+	 * Reads the tables of the row purge policies; see {@link RowPurgeCatalogReader}.
+	 */
+	protected List<dev.sqlapp.data.schemas.Table> readRowPurgeTables(final Connection connection,
+			final Dialect dialect, final List<RowPurgePolicy> policies) {
+		return RowPurgeCatalogReader.read(connection, dialect, policies);
 	}
 
 	private void planPartitions(final List<PartitionPolicy> policies) {
@@ -124,17 +183,17 @@ public class PlanMaintenanceCommand extends AbstractDataSourceCommand {
 		});
 	}
 
-	private void failOnPartitionProblems() {
+	private String partitionProblems() {
 		if (failOnProblems && partitionTargets.hasRetirementErrors() && partitionResult.isSuccessful()) {
-			throw new CommandException(
-					"Partition maintenance plan has problems: the archive or drop of detached tables has errors");
+			return "Partition maintenance plan has problems: the archive or drop of detached tables has errors";
 		}
 		if (failOnProblems && !partitionResult.isSuccessful()) {
 			final Map<PartitionPolicyResult.Status, Integer> summary = partitionResult.summary();
-			throw new CommandException("Partition maintenance plan has problems: unsupported "
+			return "Partition maintenance plan has problems: unsupported "
 					+ summary.get(PartitionPolicyResult.Status.UNSUPPORTED) + ", validation failed "
-					+ summary.get(PartitionPolicyResult.Status.VALIDATION_FAILED));
+					+ summary.get(PartitionPolicyResult.Status.VALIDATION_FAILED);
 		}
+		return null;
 	}
 
 	/**

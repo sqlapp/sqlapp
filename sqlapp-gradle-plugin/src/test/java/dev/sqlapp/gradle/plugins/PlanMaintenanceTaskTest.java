@@ -36,6 +36,7 @@ class PlanMaintenanceTaskTest {
 		task.getRunDirectory().set(new File(projectDir, "records"));
 		task.getBaseTime().set("2026-12-05T00:00:00Z");
 		task.getFailOnProblems().set(false);
+		task.getCountMode().set("exact");
 		final PlanMaintenanceCommand command = task.internalCommand();
 		task.beforeRun(command);
 		assertEquals(policies, command.getPolicyFile());
@@ -44,6 +45,7 @@ class PlanMaintenanceTaskTest {
 		assertEquals(new File(projectDir, "records"), command.getRunDirectory());
 		assertEquals(Instant.parse("2026-12-05T00:00:00Z"), command.getBaseTime());
 		assertFalse(command.isFailOnProblems());
+		assertEquals(dev.sqlapp.data.db.purge.CountMode.EXACT, command.getCountMode());
 	}
 
 	@Test
@@ -57,6 +59,17 @@ class PlanMaintenanceTaskTest {
 		assertNull(command.getBaseTime());
 		assertNull(command.getOutputFile());
 		assertTrue(command.getOnly().isEmpty());
+		assertEquals(dev.sqlapp.data.db.purge.CountMode.BOUNDED, command.getCountMode());
 		assertEquals(new File(projectDir, "maintenance/runs"), command.runDirectory());
+	}
+
+	@Test
+	void rejectsAnUnknownCountMode() {
+		final PlanMaintenanceTask task = task();
+		task.getPolicyFile().set(new File(task.getProject().getProjectDir(), "maintenance.yaml"));
+		task.getCountMode().set("SOME");
+		final PlanMaintenanceCommand command = task.internalCommand();
+		org.junit.jupiter.api.Assertions.assertThrows(org.gradle.api.InvalidUserDataException.class,
+				() -> task.beforeRun(command));
 	}
 }

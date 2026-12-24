@@ -15,6 +15,8 @@ import java.util.Set;
 
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.data.db.command.partition.PartitionPolicyFile;
+import dev.sqlapp.data.db.command.purge.RowPurgePolicyFile;
+import dev.sqlapp.data.db.purge.RowPurgePolicy;
 import dev.sqlapp.data.db.maintenance.MaintenanceKind;
 import dev.sqlapp.data.db.partition.PartitionPolicy;
 
@@ -38,15 +40,20 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * </pre>
  *
  * At least one section is required. The items of {@code partitions} are read by
- * {@link PartitionPolicyFile}. The sections {@code rowPurge}, {@code indexes},
- * {@code statistics} and {@code housekeeping} are specified but not supported
- * by this version; a file with one of them is an error, so that a policy is
- * never ignored without notice. Unknown keys are errors, and every error is
- * reported with its place, such as {@code partitions[1].retention}.
+ * {@link PartitionPolicyFile}, those of {@code rowPurge} by
+ * {@link RowPurgePolicyFile}. Policy IDs are unique across the whole file. The
+ * sections {@code indexes}, {@code statistics} and {@code housekeeping} are
+ * specified but not supported by this version; a file with one of them is an
+ * error, so that a policy is never ignored without notice. Unknown and
+ * duplicate keys are errors, and every error is reported with its place, such
+ * as {@code partitions[1].retention}.
  */
 public final class MaintenancePolicyFile {
 
-	private static final YAMLMapper MAPPER = YAMLMapper.builder().build();
+	private static final YAMLMapper MAPPER = YAMLMapper.builder()
+			.enable(tools.jackson.core.StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+			.enable(tools.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+			.enable(tools.jackson.databind.DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
 
 	private MaintenancePolicyFile() {
 	}
@@ -57,12 +64,16 @@ public final class MaintenancePolicyFile {
 	 * @param kinds      the kinds that have a section in the file
 	 * @param partitions policies of the {@code partitions} section, in file order;
 	 *                   empty without that section
+	 * @param rowPurge   policies of the {@code rowPurge} section, in file order;
+	 *                   empty without that section
 	 */
-	public record Policies(Set<MaintenanceKind> kinds, List<PartitionPolicy> partitions) {
+	public record Policies(Set<MaintenanceKind> kinds, List<PartitionPolicy> partitions,
+			List<RowPurgePolicy> rowPurge) {
 
 		public Policies {
 			kinds = kinds.isEmpty() ? Set.of() : Set.copyOf(EnumSet.copyOf(kinds));
 			partitions = List.copyOf(partitions);
+			rowPurge = List.copyOf(rowPurge);
 		}
 	}
 
@@ -100,6 +111,7 @@ public final class MaintenancePolicyFile {
 		List<String> errors = new ArrayList<>();
 		Set<MaintenanceKind> kinds = EnumSet.noneOf(MaintenanceKind.class);
 		List<PartitionPolicy> partitions = new ArrayList<>();
+		List<RowPurgePolicy> rowPurge = new ArrayList<>();
 		if (root == null || root.isMissingNode() || root.isNull() || !root.isObject() || root.isEmpty()) {
 			errors.add("the file must have at least one of the sections " + sectionNames());
 		} else {
@@ -115,6 +127,16 @@ public final class MaintenancePolicyFile {
 					errors.add(name + ": this kind of maintenance is not supported by this version of sqlapp yet");
 				} else if (kind == MaintenanceKind.PARTITIONS) {
 					partitions.addAll(PartitionPolicyFile.read(root.get(name), name, errors));
+				} else if (kind == MaintenanceKind.ROW_PURGE) {
+					rowPurge.addAll(RowPurgePolicyFile.read(root.get(name), name, errors));
+				}
+			}
+			Set<String> partitionIds = new java.util.HashSet<>();
+			partitions.forEach(p -> partitionIds.add(p.id()));
+			for (RowPurgePolicy policy : rowPurge) {
+				if (partitionIds.contains(policy.id())) {
+					errors.add(MaintenanceKind.ROW_PURGE.sectionName() + ": policy id " + policy.id()
+							+ " is used in partitions too; IDs are unique across the file");
 				}
 			}
 		}
@@ -122,7 +144,7 @@ public final class MaintenancePolicyFile {
 			throw new CommandException("Maintenance policy file has errors: " + source + System.lineSeparator()
 					+ "  " + String.join(System.lineSeparator() + "  ", errors));
 		}
-		return new Policies(kinds, partitions);
+		return new Policies(kinds, partitions, rowPurge);
 	}
 
 	private static MaintenanceKind kind(String sectionName) {

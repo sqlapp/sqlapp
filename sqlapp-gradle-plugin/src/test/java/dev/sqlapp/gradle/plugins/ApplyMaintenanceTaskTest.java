@@ -52,7 +52,7 @@ class ApplyMaintenanceTaskTest {
 		task.getApprovedPlanFile().set(new File(projectDir, "build/plan.json"));
 		task.getRunDirectory().set(new File(projectDir, "records"));
 		task.getOnly().set(Set.of("partitions"));
-		task.getAllowedOperations().set(Set.of("PARTITION_DETACH", " DETACHED_TABLE_DROP"));
+		task.getAllowedOperations().set(Set.of("PARTITION_DETACH", " DETACHED_TABLE_DROP", "ROW_DELETE"));
 		task.getLockTimeout().set("PT1S");
 		task.getStatementTimeout().set("PT2M");
 		task.getMaxClockSkew().set("PT1M");
@@ -61,7 +61,8 @@ class ApplyMaintenanceTaskTest {
 		assertEquals(new File(projectDir, "build/plan.json"), command.getApprovedPlanFile());
 		assertEquals(new File(projectDir, "records"), command.getRunDirectory());
 		assertEquals(Set.of(MaintenanceKind.PARTITIONS), command.getOnly());
-		assertEquals(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP),
+		assertEquals(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP,
+				MaintenanceOperation.ROW_DELETE),
 				command.getAllowedOperations());
 		assertEquals(Duration.ofSeconds(1), command.getLockTimeout());
 		assertEquals(Duration.ofMinutes(2), command.getStatementTimeout());

@@ -3,9 +3,10 @@
 Status: proposed (2026-12-24). Phase 1 is implemented (2026-12-25) apart from
 the parts that [Phases](#phases) defers: `maintenance.yaml` with the
 `partitions` section, `planMaintenance` and `applyMaintenance` in place of the
-partition tasks, and the first shared types. The other sections are rejected as
-not supported yet. The rest of this document is not implemented, apart from the
-row purge foundations.
+partition tasks, and the first shared types. Phase 2 is implemented
+(2026-12-25): the `rowPurge` section for PostgreSQL and H2, see the
+[row purge guide](../gradle-plugin/row-purge.md). The other sections are
+rejected as not supported yet. The rest of this document is not implemented.
 
 This specification combines the operational maintenance features of sqlapp into
 one workflow, `planMaintenance` / `applyMaintenance`, with one policy file. It
@@ -667,7 +668,9 @@ These are incompatible changes, allowed before 1.0 and to be listed in
    which need them.
 2. **Row purge on the foundation.** Live metadata, apply, records and dialect
    support as in [row purge maintenance](row-purge-maintenance.md), using the
-   shared lock, recorder and run context.
+   shared lock, recorder and run context. Implemented for PostgreSQL and H2
+   (2026-12-25); one apply runs every kind in one run directory with one run
+   ID, and a failing kind no longer stops the later kinds.
 3. **SQL Server index maintenance.** Planner, reader, SQL, apply, resumable
    handling.
 4. **SQL Server statistics maintenance**, measured after the index step so that

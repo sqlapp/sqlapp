@@ -1387,6 +1387,28 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
+	 * Creates the session operations every kind of maintenance needs: identity,
+	 * timeouts, the run lock of a table and the clock. The run lock is the one of
+	 * partition maintenance, so that every kind excludes the others on a table.
+	 *
+	 * @return the operations of {@link #createPartitionApplySupport()}, or
+	 *         {@code null} when this dialect has none
+	 */
+	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return createPartitionApplySupport();
+	}
+
+	/**
+	 * Creates the database operations of row purge.
+	 *
+	 * @return the operations, or {@code null} when row purge is not supported by
+	 *         this dialect
+	 */
+	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+		return null;
+	}
+
+	/**
 	 * サポートされた型のセットを返します
 	 * 
 	 */

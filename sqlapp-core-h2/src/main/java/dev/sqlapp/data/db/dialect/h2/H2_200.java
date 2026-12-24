@@ -54,6 +54,20 @@ public class H2_200 extends H2 {
 		});
 	}
 
+	/**
+	 * Maintenance sessions with a run lock kept in this JVM; see
+	 * {@link dev.sqlapp.data.db.dialect.h2.purge.H2MaintenanceSessionSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return new dev.sqlapp.data.db.dialect.h2.purge.H2MaintenanceSessionSupport();
+	}
+
+	@Override
+	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+		return new dev.sqlapp.data.db.dialect.h2.purge.H2RowPurgeSupport(this);
+	}
+
 	@Override
 	public String getSequenceNextValString(String sequenceName) {
 		return "SELECT NEXT VALUE FOR " + sequenceName;

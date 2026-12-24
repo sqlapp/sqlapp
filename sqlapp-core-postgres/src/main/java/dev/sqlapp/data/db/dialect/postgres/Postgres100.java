@@ -109,4 +109,16 @@ public class Postgres100 extends Postgres96 {
 		}
 		return new dev.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionApplySupport();
 	}
+
+	/**
+	 * Row purge, where partition maintenance is supported: it uses the same run
+	 * lock. See {@link dev.sqlapp.data.db.dialect.postgres.purge.PostgresRowPurgeSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+		if (!supportsPartitionMaintenance()) {
+			return null;
+		}
+		return new dev.sqlapp.data.db.dialect.postgres.purge.PostgresRowPurgeSupport(this);
+	}
 }

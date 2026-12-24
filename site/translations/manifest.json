@@ -103,7 +103,7 @@
   "docs/gradle-plugin/README.md": "5249479ed036d9084d895fe3d575811bd103b2a3fd97a8cd4f84de9273251a81",
   "docs/gradle-plugin/schema-sql-and-html.md": "58b3964f4b2b1af5575e93c2704644c249ca54d39b0ca7d37e851823afb2804b",
   "docs/gradle-plugin/snapshot.md": "e4e70a5932ef4509d1dbe103dfb71d4d168a223a43e7caeb1d05a3df41b66135",
-  "docs/gradle-plugin/task-reference.md": "c2d91c84917f97c0540353499f7a9b263df63b5928152c403db4bca6a86abb89",
+  "docs/gradle-plugin/task-reference.md": "c2efa195d5b3dc516ff53b50038c61aa513677c854126b82d6029002a4bb2693",
   "docs/gradle-plugin/troubleshooting.md": "70e964b7bef310822b9f5eca693cc92490e0d27506bd868f451f52c17bd6aeb7",
   "docs/gradle-plugin/versioned-migrations.md": "11a2e2b95ac22e77971c49aa955b8b4590da503638a3b1cc781360374d0df085",
   "docs/logging-and-diagnostics.md": "f1f1e10664d0eae4a7202a57383a91ae8efa781047933da1723cf1e84c35041f",
@@ -174,5 +174,6 @@
   "docs/development/partition-sqlserver.md": "a2c271a6f15fac50597b1949aada6ba5745c6a27b22a14464674121f776edc88",
   "docs/development/sqlapp-jdbc-file-import.md": "6bd33c2000606e13bf8f97f1e77f0727676c738b37b85bb8986c742d72d8aab7",
   "docs/development/transform-dialect-status.md": "1782036e6c6eef4f8ab89e52bc74a9a899853a4897457a1ab2d23d782680e7f9",
-  "docs/development/maintenance.md": "ee08ff26e11a904251e2200dbc60b0014fa72b6947ed8ac755d03e4bd41b4915"
+  "docs/development/maintenance.md": "dce382be44c03a9bfe0009b10890789f13f4819eff05943e70fc35f82719c4e2",
+  "docs/gradle-plugin/row-purge.md": "6af7558598746a8c9768aae93b8d1573ac0948ea32c75de265a24a7cd81c2c05"
 }

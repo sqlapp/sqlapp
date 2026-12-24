@@ -37,8 +37,8 @@ unchanged by the package rename; custom class-name settings must be updated.
 ## Unified maintenance tasks
 
 The partition tasks are replaced by the maintenance tasks of
-[Database maintenance](development/maintenance.md). Only the `partitions`
-kind is supported in this version.
+[Database maintenance](development/maintenance.md). The `partitions` and
+`rowPurge` kinds are supported in this version.
 
 | Before | Now |
 |---|---|
@@ -66,6 +66,27 @@ In `sqlapp-core`, `DatabaseIdentity` moves to `dev.sqlapp.data.db.maintenance`,
 its new parent `MaintenanceSessionSupport`, where `resolveParent` is named
 `resolveTable`. `PartitionPolicyFile` reads only a `partitions` list;
 `MaintenancePolicyFile` reads the whole file.
+
+Row purge joins the same tasks; see [Row purge](gradle-plugin/row-purge.md):
+
+- `RowPurgePolicyFile` reads the `rowPurge` section of `maintenance.yaml`
+  instead of a file with a root `policies:` list; its `read(File)` and
+  `read(String)` are replaced by `read(JsonNode, String, List<String>)`, and
+  errors are named `rowPurge[0].batchSize` instead of
+  `Row purge policy policies[0].batchSize`. `MaintenancePolicyFile.Policies`
+  has a third component, `rowPurge`.
+- Policy IDs are unique across all sections of the file, and a duplicate YAML
+  key is an error in every section.
+- One apply runs all kinds with one run ID and one run directory. A failing
+  kind does not stop the later kinds; the task fails at the end. In `run.json`,
+  the results of the partitions (`successful`, `connectionState`, `summary`,
+  `tables`) move under a `partitions` key, and row purge adds `rowPurge`;
+  `status` and `successful` at the root describe the whole run. The partition
+  history ignores the `rowPurge-*.json` files of a run directory.
+- `ApplyMaintenanceCommand` closes the data source once after all kinds.
+- `MaintenanceKind.ROW_PURGE` is implemented, and `MaintenanceOperation` has
+  `ROW_DELETE`. `planMaintenance` has `countMode` (default `BOUNDED`), which
+  counts the rows row purge would delete.
 
 ## Index predicates, included columns and index matching
 

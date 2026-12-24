@@ -33,6 +33,27 @@ class MaintenancePolicyFileTest {
 	}
 
 	@Test
+	void readsTheRowPurgeSectionBesideThePartitions() {
+		MaintenancePolicyFile.Policies policies = MaintenancePolicyFile.read("""
+				partitions:
+				  - id: events-monthly
+				    table: public.events
+				    interval: MONTH
+				    timeZone: Asia/Tokyo
+				rowPurge:
+				  - id: jobs-90d
+				    table: public.job_history
+				    column: created_at
+				    timeZone: Asia/Tokyo
+				    retention: { days: 90 }
+				    action: DELETE
+				""");
+		assertEquals(Set.of(MaintenanceKind.PARTITIONS, MaintenanceKind.ROW_PURGE), policies.kinds());
+		assertEquals(1, policies.partitions().size());
+		assertEquals("jobs-90d", policies.rowPurge().getFirst().id());
+	}
+
+	@Test
 	void reportsErrorsWithTheirPlaceInTheSection() {
 		CommandException e = assertThrows(CommandException.class, () -> MaintenancePolicyFile.read("""
 				partitions:
@@ -69,7 +90,7 @@ class MaintenancePolicyFileTest {
 	/** A section of a kind that cannot run yet is never ignored. */
 	@Test
 	void rejectsTheSectionsOfKindsNotSupportedYet() {
-		for (String section : new String[] { "rowPurge", "indexes", "statistics", "housekeeping" }) {
+		for (String section : new String[] { "indexes", "statistics", "housekeeping" }) {
 			CommandException e = assertThrows(CommandException.class,
 					() -> MaintenancePolicyFile.read(section + ":\n  - id: x\n"));
 			assertTrue(e.getMessage().contains(section + ": this kind of maintenance is not supported"),

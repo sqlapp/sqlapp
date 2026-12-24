@@ -107,4 +107,12 @@ public class Yugabyte15 extends Postgres150 {
 	public NativeUpsertStrategy getNativeUpsertStrategy() {
 		return NativeUpsertStrategy.INSERT_ON_CONFLICT;
 	}
+
+	/**
+	 * Row purge is not verified on YugabyteDB; PostgreSQL behavior is not assumed.
+	 */
+	@Override
+	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+		return null;
+	}
 }
