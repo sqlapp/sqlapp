@@ -1,12 +1,5 @@
 package dev.sqlapp.data.db.command.partition;
 
-import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.Reader;
-import java.io.StringReader;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.time.DateTimeException;
 import java.time.Period;
 import java.time.ZoneId;
@@ -20,17 +13,15 @@ import dev.sqlapp.data.db.partition.DefaultRowMovePolicy;
 import dev.sqlapp.data.db.partition.PartitionInterval;
 import dev.sqlapp.data.db.partition.PartitionExpiry;
 import dev.sqlapp.data.db.partition.PartitionPolicy;
-import dev.sqlapp.data.db.command.exceptions.CommandException;
 
-import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.dataformat.yaml.YAMLMapper;
 
 /**
- * Reads partition maintenance policies from YAML.
+ * Reads the {@code partitions} section of a maintenance policy file; see
+ * {@code dev.sqlapp.data.db.command.maintenance.MaintenancePolicyFile}.
  *
  * <pre>
- * policies:
+ * partitions:
  *   - id: events-monthly
  *     table: public.events
  *     interval: MONTH
@@ -63,12 +54,11 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * that keeps more periods.
  *
  * Unknown keys, values of the wrong type and missing values are errors; every
- * error is reported with its place, such as {@code policies[1].retention}.
+ * error is reported with its place, such as {@code partitions[1].retention}.
  * Nothing is guessed.
  */
 public final class PartitionPolicyFile {
 
-	private static final Set<String> ROOT_KEYS = Set.of("policies");
 	private static final Set<String> POLICY_KEYS = Set.of("id", "table", "interval", "yearStartMonth", "timeZone",
 			"ahead", "retention", "maxPartitions", "nameTemplate", "fileGroup", "expiry", "defaultPartition");
 	private static final Set<String> DEFAULT_PARTITION_KEYS = Set.of("moveRows", "maxRows");
@@ -83,63 +73,28 @@ public final class PartitionPolicyFile {
 	/** Keys of the time after a detach before the drop. */
 	private static final Set<String> AFTER_KEYS = Set.of("days", "months");
 
-	private static final YAMLMapper MAPPER = YAMLMapper.builder().build();
-
 	private PartitionPolicyFile() {
 	}
 
 	/**
-	 * @param file YAML file, in UTF-8
-	 * @return the policies, in the order of the file
-	 * @throws CommandException when the file cannot be read or has errors
+	 * Reads the {@code partitions} section of a maintenance policy file.
+	 *
+	 * @param list   the section
+	 * @param path   place of the section in the file, such as {@code partitions}
+	 * @param errors errors found, with their places; added to
+	 * @return the policies, in the order of the section
 	 */
-	public static List<PartitionPolicy> read(File file) {
-		try (InputStream input = Files.newInputStream(file.toPath());
-				Reader reader = new java.io.InputStreamReader(input, StandardCharsets.UTF_8)) {
-			return read(reader, file.getPath());
-		} catch (IOException e) {
-			throw new CommandException("Partition policy file cannot be read: " + file + ": " + e.getMessage(), e);
-		}
-	}
-
-	/**
-	 * @param yaml YAML text
-	 * @return the policies, in the order of the text
-	 * @throws CommandException when the text has errors
-	 */
-	public static List<PartitionPolicy> read(String yaml) {
-		return read(new StringReader(yaml), "policy text");
-	}
-
-	private static List<PartitionPolicy> read(Reader reader, String source) {
-		JsonNode root;
-		try {
-			root = MAPPER.readTree(reader);
-		} catch (JacksonException e) {
-			throw new CommandException(
-					"Partition policy file is not valid YAML: " + source + ": " + e.getOriginalMessage(), e);
-		}
-		List<String> errors = new ArrayList<>();
+	public static List<PartitionPolicy> read(JsonNode list, String path, List<String> errors) {
 		List<PartitionPolicy> policies = new ArrayList<>();
-		if (root == null || root.isMissingNode() || root.isNull() || !root.isObject()) {
-			errors.add("the file must have 'policies'");
-		} else {
-			unknownKeys(root, ROOT_KEYS, "", errors);
-			JsonNode list = root.get("policies");
-			if (list == null || !list.isArray() || list.isEmpty()) {
-				errors.add("policies: a list with at least one policy is required");
-			} else {
-				for (int i = 0; i < list.size(); i++) {
-					PartitionPolicy policy = policy(list.get(i), "policies[" + i + "]", errors);
-					if (policy != null) {
-						policies.add(policy);
-					}
-				}
-			}
+		if (list == null || !list.isArray() || list.isEmpty()) {
+			errors.add(path + ": a list with at least one policy is required");
+			return policies;
 		}
-		if (!errors.isEmpty()) {
-			throw new CommandException("Partition policy file has errors: " + source + System.lineSeparator() + "  "
-					+ String.join(System.lineSeparator() + "  ", errors));
+		for (int i = 0; i < list.size(); i++) {
+			PartitionPolicy policy = policy(list.get(i), path + "[" + i + "]", errors);
+			if (policy != null) {
+				policies.add(policy);
+			}
 		}
 		return policies;
 	}

@@ -83,8 +83,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
-			throws SQLException {
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName) throws SQLException {
 		if (schemaName == null || tableName == null) {
 			return null;
 		}
@@ -364,8 +363,8 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
-			String partitionSchemaName) throws SQLException {
+	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent, String partitionSchemaName)
+			throws SQLException {
 		return checkPermissions(connection, parent, partitionSchemaName, "CREATE");
 	}
 
@@ -425,8 +424,8 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	private PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
-			String partitionSchemaName, String schemaPrivilege) throws SQLException {
+	private PermissionCheck checkPermissions(Connection connection, TableIdentity parent, String partitionSchemaName,
+			String schemaPrivilege) throws SQLException {
 		Savepoint savepoint = connection.getAutoCommit() ? null : connection.setSavepoint();
 		PermissionCheck result;
 		try (PreparedStatement statement = connection

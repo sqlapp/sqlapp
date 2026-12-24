@@ -196,6 +196,20 @@ Schema以外の出力では`StaxWriter.setWriteFormatVersion(false)`で無効に
 以前のリリースが書いたファイルでは`WITH HIERARCHY OPTION`付きの権限が失われます。スキーマを再エクスポートするか、
 保存済みXMLの属性名を置き換えてください（例: `sed -i 's/ hierachy=/ hierarchy=/g' Catalog.xml`）。
 
+## Schema XMLの資格情報 {#credentials-in-schema-xml}
+
+Schema XMLは既定で資格情報を持たなくなりました。ユーザー、データベースリンク、パブリックデータベースリンク、
+テーブルリンクの`password`属性と、リンクの`passwordEncrypted`属性は書き出されません。これらの属性を含むファイルは、
+属性名を示すエラーになり読み込めません。保存済みXMLから属性を削除するか、読み書きの両方で有効にしてください。
+`StaxWriter.setWriteCredentials(true)`で書き出し、`XmlReaderOptions.setIncludeCredentials(true)`で読み込みます。
+有効にすると、モデルが持つ平文のパスワードやハッシュがファイルに保存されます。
+
+MySQL、Oracle、PostgreSQLのユーザーリーダーはパスワードハッシュを取得・設定しなくなり、H2のテーブルリンクリーダーは
+リンクのパスワードを設定しなくなりました。ユーザーとリンクの`equals`、差分、`toString`はパスワードとその暗号化フラグを無視するため、
+パスワードだけの変更はスキーマの差分にならず、`ALTER`も生成されません。Javaのgetterとsetterは残しているので、パスワードが必要なDDLを生成するときは
+実行時に設定してください。たとえばHiRDBやSAP HANAの`CREATE USER`、EDB Postgres Advanced Serverの
+`CREATE DATABASE LINK`です。
+
 ## 移行のフィンガープリント {#migration-fingerprints}
 
 移行計画、実行レポート、環境スナップショットのフィンガープリントは、`null`と文字列`null`を区別する

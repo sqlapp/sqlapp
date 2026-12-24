@@ -105,9 +105,7 @@ public final class User extends Principal<User>
 		if (!equals(SchemaProperties.EXPIRED_AT, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.PASSWORD, val, equalsHandler)) {
-			return false;
-		}
+		// The password is a credential, not schema metadata: it is not compared.
 		if (!equals(SchemaProperties.ADMIN, val, equalsHandler)) {
 			return false;
 		}
@@ -118,7 +116,9 @@ public final class User extends Principal<User>
 	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		stax.writeAttribute(SchemaProperties.DEFAULT_SCHEMA_NAME.getLabel(), this.getDefaultSchemaName());
 		stax.writeAttribute(SchemaProperties.LOGIN_USER_NAME.getLabel(), this.getLoginUserName());
-		stax.writeAttribute(SchemaProperties.PASSWORD.getLabel(), this.getPassword());
+		if (stax.isWriteCredentials()) {
+			stax.writeAttribute(SchemaProperties.PASSWORD.getLabel(), this.getPassword());
+		}
 		stax.writeAttribute(SchemaProperties.LOCKED_AT.getLabel(), this.getLockedAt());
 		stax.writeAttribute(SchemaProperties.EXPIRED_AT.getLabel(), this.getExpiredAt());
 		stax.writeAttribute(SchemaProperties.ADMIN.getLabel(), this.isAdmin());
@@ -129,7 +129,6 @@ public final class User extends Principal<User>
 	protected void toStringDetail(ToStringBuilder builder) {
 		builder.add(SchemaProperties.DEFAULT_SCHEMA_NAME.getLabel(), this.getDefaultSchemaName());
 		builder.add(SchemaProperties.LOGIN_USER_NAME, this.getLoginUserName());
-		builder.add(SchemaProperties.PASSWORD, this.getPassword());
 		builder.add(SchemaProperties.LOCKED_AT, this.getLockedAt());
 		builder.add(SchemaProperties.EXPIRED_AT, this.getExpiredAt());
 		builder.add(SchemaProperties.ADMIN, this.isAdmin());

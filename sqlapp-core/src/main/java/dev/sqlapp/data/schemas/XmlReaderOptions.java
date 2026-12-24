@@ -35,4 +35,11 @@ public class XmlReaderOptions extends AbstractBean {
 
 	private TableRowPredicate addRow = (table, row) -> true;
 
+	/**
+	 * Whether the {@code password} and {@code passwordEncrypted} attributes of
+	 * users and links are loaded. Off by default: Schema XML that holds one of
+	 * them is rejected, so a credential is never taken from a file by accident.
+	 */
+	private boolean includeCredentials = false;
+
 }

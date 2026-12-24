@@ -70,8 +70,6 @@ public abstract class AbstractObjectLink<T extends AbstractObjectLink<T>> extend
 	@Override
 	protected void toStringDetail(ToStringBuilder builder) {
 		builder.add(SchemaProperties.USER_ID, this.getUserId());
-		builder.add(SchemaProperties.PASSWORD, this.getPassword());
-		builder.add(SchemaProperties.PASSWORD_ENCRYPTED, this.isPasswordEncrypted());
 		builder.add(SchemaProperties.DRIVER_CLASS_NAME, this.getDriverClassName());
 		builder.add(SchemaProperties.DATA_SOURCE, this.getDataSource());
 		builder.add(SchemaProperties.CONNECTION_CATALOG, this.getConnectionCatalog());
@@ -97,12 +95,8 @@ public abstract class AbstractObjectLink<T extends AbstractObjectLink<T>> extend
 		if (!equals(SchemaProperties.USER_ID, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.PASSWORD, val, equalsHandler)) {
-			return false;
-		}
-		if (!equals(SchemaProperties.PASSWORD_ENCRYPTED, val, equalsHandler)) {
-			return false;
-		}
+		// The password and its encryption flag are credentials, not schema
+		// metadata: they are not compared.
 		if (!equals(SchemaProperties.DRIVER_CLASS_NAME, val, equalsHandler)) {
 			return false;
 		}
@@ -195,9 +189,11 @@ public abstract class AbstractObjectLink<T extends AbstractObjectLink<T>> extend
 	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		stax.writeAttribute(SchemaProperties.DRIVER_CLASS_NAME.getLabel(), this.getDriverClassName());
 		stax.writeAttribute(SchemaProperties.USER_ID.getLabel(), this.getUserId());
-		stax.writeAttribute(SchemaProperties.PASSWORD.getLabel(), this.getPassword());
-		if (!isEmpty(this.getPassword())) {
-			stax.writeAttribute(SchemaProperties.PASSWORD_ENCRYPTED.getLabel(), this.isPasswordEncrypted());
+		if (stax.isWriteCredentials()) {
+			stax.writeAttribute(SchemaProperties.PASSWORD.getLabel(), this.getPassword());
+			if (!isEmpty(this.getPassword())) {
+				stax.writeAttribute(SchemaProperties.PASSWORD_ENCRYPTED.getLabel(), this.isPasswordEncrypted());
+			}
 		}
 		stax.writeAttribute(SchemaProperties.DATA_SOURCE.getLabel(), this.getDataSource());
 		stax.writeAttribute(SchemaProperties.CONNECTION_CATALOG.getLabel(), this.getConnectionCatalog());

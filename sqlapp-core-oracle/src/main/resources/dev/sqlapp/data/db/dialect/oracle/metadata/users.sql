@@ -1,5 +1,11 @@
 SELECT
-  U.*
+  U.USERNAME
+  , U.USER_ID
+  , U.CREATED
+  /*if dbaOrAll=='DBA'*/
+  , U.LOCK_DATE
+  , U.EXPIRY_DATE
+  /*end*/
 FROM /*$dbaOrAll;length=3*/ALL_USERS U
 WHERE 1=1
   /*if isNotEmpty(schemaName)*/

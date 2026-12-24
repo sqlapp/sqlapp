@@ -44,8 +44,11 @@
 
 形式と保存されるデータ:
 
-- [ ] Schema XMLで資格情報を既定で読み書きしない: `User.password`(MySQL、Oracle、PostgreSQLのリーダーが読むハッシュ)と
+- [x] Schema XMLで資格情報を既定で読み書きしない: `User.password`(MySQL、Oracle、PostgreSQLのリーダーが読むハッシュ)と
   H2テーブルリンクの平文パスワード。`equals`と`toString`からも外します。
+  2026-12-25に完了: リーダーはこれらを取得しません。ユーザーとリンクの`password`と`passwordEncrypted`は
+  `StaxWriter.setWriteCredentials(true)`のときだけ書き出し、`XmlReaderOptions.setIncludeCredentials(true)`がなければ
+  これらを含むファイルを拒否します(`SchemaXmlCredentialTest`、`H2TableLinkMetadataTest`)。
 
 公開APIとモジュール境界:
 

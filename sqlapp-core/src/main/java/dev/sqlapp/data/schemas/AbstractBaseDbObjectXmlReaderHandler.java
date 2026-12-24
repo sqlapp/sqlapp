@@ -63,6 +63,8 @@ abstract class AbstractBaseDbObjectXmlReaderHandler<T extends AbstractBaseDbObje
 						prop.setValue(target, setValue);
 					}
 				});
+			} else if (isCredential(prop)) {
+				registerCredentialTextHandler(prop);
 			} else {
 				registerTextHandler(prop);
 				List<StaxElementHandler> handlers = prop.getXmlHandlers();
@@ -75,6 +77,28 @@ abstract class AbstractBaseDbObjectXmlReaderHandler<T extends AbstractBaseDbObje
 
 	protected boolean isAutoRegistProp(ISchemaProperty prop) {
 		return true;
+	}
+
+	private static boolean isCredential(ISchemaProperty prop) {
+		return prop == SchemaProperties.PASSWORD || prop == SchemaProperties.PASSWORD_ENCRYPTED;
+	}
+
+	/**
+	 * Loads a credential only when {@link XmlReaderOptions#isIncludeCredentials()}
+	 * allows it, and otherwise rejects the file without echoing the value.
+	 */
+	private void registerCredentialTextHandler(ISchemaProperty prop) {
+		registerTextHandler(prop.getLabel(), new AbstractSetValue<T, Object>() {
+			@Override
+			public void setValue(T target, String name, Object value) throws XMLStreamException {
+				if (!getReaderOptions().isIncludeCredentials()) {
+					throw new XMLStreamException("Schema XML " + getLocalName() + " has the credential attribute '"
+							+ prop.getLabel()
+							+ "'. Remove it from the file, or set XmlReaderOptions.includeCredentials to load it.");
+				}
+				prop.setValue(target, value);
+			}
+		});
 	}
 
 	protected DbCommonObject<?> toParent(Object parentObject) {

@@ -77,12 +77,13 @@ public class H2TableLinkReader extends TableLinkReader {
 					String driverClassName = StringUtils.getGroupString(matcher, i++);
 					String host = StringUtils.getGroupString(matcher, i++);
 					String userId = StringUtils.getGroupString(matcher, i++);
-					String password = StringUtils.getGroupString(matcher, i++);
+					// The definition holds the plain-text password; it is skipped and the
+					// definition itself is not kept.
+					i++;
 					String tableName = StringUtils.getGroupString(matcher, i++);
 					tableLink.setDriverClassName(driverClassName);
 					tableLink.setDataSource(host);
 					tableLink.setUserId(userId);
-					tableLink.setPassword(password);
 					tableLink.setTableName(tableName);
 				}
 				result.add(tableLink);

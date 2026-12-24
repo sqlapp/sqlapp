@@ -47,6 +47,7 @@ public class PostgresCreateIndexFactory extends AbstractCreateIndexFactory<Postg
 	public boolean handlesWhere(final Index index) {
 		return true;
 	}
+
 	public static final String METHOD = "postgres.index.method";
 	public static final String OPTIONS = "postgres.index.options";
 	public static final String KEYS = "postgres.index.keys";

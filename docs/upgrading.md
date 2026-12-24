@@ -247,6 +247,25 @@ file written by an earlier release loses `WITH HIERARCHY OPTION` grants. Export
 the schema again, or rename the attribute in saved XML, for example with
 `sed -i 's/ hierachy=/ hierarchy=/g' Catalog.xml`.
 
+## Credentials in Schema XML
+
+Schema XML no longer holds credentials by default. The `password` attribute of
+users, database links, public database links and table links, and the
+`passwordEncrypted` attribute of links, are not written, and a file that has one
+of them fails to load with an error naming the attribute. Remove the attributes
+from saved XML, or opt in on both sides:
+`StaxWriter.setWriteCredentials(true)` writes them and
+`XmlReaderOptions.setIncludeCredentials(true)` loads them. With the option on,
+the file holds the plain-text password or hash that the model carries.
+
+The MySQL, Oracle and PostgreSQL user readers no longer select or set the
+password hash, and the H2 table link reader no longer sets the link password.
+`equals`, diff and `toString` of users and links ignore the password and its
+encryption flag, so a change of password alone is not a schema difference and
+generates no `ALTER`. The Java getters and setters remain: set a password at run
+time when generating DDL that needs one, such as `CREATE USER` for HiRDB or SAP
+HANA, or `CREATE DATABASE LINK` for EDB Postgres Advanced Server.
+
 ## Migration fingerprints
 
 Migration plans, execution reports and environment snapshots compute their

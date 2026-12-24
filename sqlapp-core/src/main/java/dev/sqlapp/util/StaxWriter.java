@@ -111,6 +111,10 @@ public class StaxWriter {
 	 */
 	private boolean writeFormatVersion = true;
 	/**
+	 * Whether Schema XML gets credentials such as user and link passwords.
+	 */
+	private boolean writeCredentials = false;
+	/**
 	 *
 	 */
 	private boolean writeAutoStartDocument = true;
@@ -266,6 +270,26 @@ public class StaxWriter {
 	 */
 	public StaxWriter setWriteFormatVersion(final boolean writeFormatVersion) {
 		this.writeFormatVersion = writeFormatVersion;
+		return this;
+	}
+
+	/**
+	 * @return whether Schema XML gets credentials (the {@code password} and
+	 *         {@code passwordEncrypted} attributes of users and links)
+	 */
+	public boolean isWriteCredentials() {
+		return writeCredentials;
+	}
+
+	/**
+	 * Off by default: users and links are written without their password. Turn
+	 * it on only when the file is meant to hold the plain-text password or hash
+	 * the model carries.
+	 *
+	 * @param writeCredentials whether Schema XML gets credentials
+	 */
+	public StaxWriter setWriteCredentials(final boolean writeCredentials) {
+		this.writeCredentials = writeCredentials;
 		return this;
 	}
 

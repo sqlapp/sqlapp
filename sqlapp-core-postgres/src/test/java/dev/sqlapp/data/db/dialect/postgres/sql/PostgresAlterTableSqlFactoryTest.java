@@ -295,7 +295,8 @@ public class PostgresAlterTableSqlFactoryTest extends AbstractPostgresSqlFactory
 		table.getColumns().add(new Column("dept_id").setDataType(DataType.INT));
 		table.getColumns().add(new Column("name").setDataType(DataType.VARCHAR).setLength(10));
 		table.getColumns().add(new Column("email").setDataType(DataType.VARCHAR).setLength(10));
-		final dev.sqlapp.data.schemas.Index index = table.getIndexes().add("ix_emp_dept", table.getColumns().get("dept_id"));
+		final dev.sqlapp.data.schemas.Index index = table.getIndexes().add("ix_emp_dept",
+				table.getColumns().get("dept_id"));
 		index.setWhere(where);
 		index.getIncludes().add(includes);
 		return table;
@@ -303,12 +304,14 @@ public class PostgresAlterTableSqlFactoryTest extends AbstractPostgresSqlFactory
 
 	@Test
 	public void indexPredicateAndPayloadChangesRecreateTheIndex() {
-		final String sql = String.join(";", sqlFactory.createDiffSql(indexed("name IS NULL", "email").diff(
-				indexed("name IS NOT NULL", "email"))).stream().map(SqlOperation::getSqlText).toList());
-		org.junit.jupiter.api.Assertions.assertTrue(sql.contains("DROP INDEX") && sql.contains("WHERE name IS NOT NULL")
-				&& sql.contains("INCLUDE"), sql);
-		final String payload = String.join(";", sqlFactory.createDiffSql(indexed(null, "email").diff(
-				indexed(null, "email", "name"))).stream().map(SqlOperation::getSqlText).toList());
+		final String sql = String.join(";",
+				sqlFactory.createDiffSql(indexed("name IS NULL", "email").diff(indexed("name IS NOT NULL", "email")))
+						.stream().map(SqlOperation::getSqlText).toList());
+		org.junit.jupiter.api.Assertions.assertTrue(
+				sql.contains("DROP INDEX") && sql.contains("WHERE name IS NOT NULL") && sql.contains("INCLUDE"), sql);
+		final String payload = String.join(";",
+				sqlFactory.createDiffSql(indexed(null, "email").diff(indexed(null, "email", "name"))).stream()
+						.map(SqlOperation::getSqlText).toList());
 		org.junit.jupiter.api.Assertions.assertTrue(payload.contains("DROP INDEX") && payload.contains("INCLUDE"),
 				payload);
 		org.junit.jupiter.api.Assertions.assertEquals(State.Unchanged,

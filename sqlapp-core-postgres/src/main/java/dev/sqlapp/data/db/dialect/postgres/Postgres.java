@@ -688,8 +688,8 @@ public class Postgres extends Dialect {
 	}
 
 	/**
-	 * Unquoted names are converted to lower case; keywords and names starting
-	 * with a digit are also quoted.
+	 * Unquoted names are converted to lower case; keywords and names starting with
+	 * a digit are also quoted.
 	 */
 	@Override
 	protected IdentifierSyntax createIdentifierSyntax() {

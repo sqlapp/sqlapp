@@ -124,8 +124,7 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
-			throws SQLException {
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName) throws SQLException {
 		if (schemaName == null || tableName == null) {
 			return null;
 		}
@@ -262,8 +261,8 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
-			String partitionSchemaName) throws SQLException {
+	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent, String partitionSchemaName)
+			throws SQLException {
 		return checkTablePrivilege(connection, parent.schemaName(), "ALTER ANY TABLE");
 	}
 

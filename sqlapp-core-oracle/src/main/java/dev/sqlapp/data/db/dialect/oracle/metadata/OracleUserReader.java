@@ -74,7 +74,6 @@ public class OracleUserReader extends UserReader {
 		if (!dba) {
 			return obj;
 		}
-		obj.setPassword(getString(rs, "PASSWORD"));
 		obj.setId(getString(rs, "USER_ID"));
 		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATED")));
 		obj.setLockedAt(DateUtils.toLocalDateTime(rs.getTimestamp("LOCK_DATE")));

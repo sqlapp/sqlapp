@@ -201,7 +201,8 @@ class PostgresMigrationModelExecutorTest {
 					});
 			var executor = new PostgresMigrationModelExecutor(DialectHolder.postgreSQL100);
 			var model = new MigrationModel("output", "SELECT 1 AS id", MigrationModel.Materialization.TABLE);
-			executor.beginRun(connection, List.of(model), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			executor.beginRun(connection, List.of(model),
+					dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
 			if (fail)
 				assertThrows(SQLException.class, () -> executor.materialize(connection, model, model.sql()));
 			else

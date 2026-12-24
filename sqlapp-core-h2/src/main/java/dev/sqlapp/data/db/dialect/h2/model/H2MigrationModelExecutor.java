@@ -355,8 +355,8 @@ public final class H2MigrationModelExecutor extends AbstractMigrationModelExecut
 
 	private void validateConversions(Connection connection, MigrationModel model, Table source, Table desired,
 			String stage) throws SQLException {
-		dev.sqlapp.jdbc.transform.MigrationModelStages.validateConversions(connection, model, source, desired, stage, TYPES,
-				this::type, this::identifier, (back, name) -> "STRINGTOUTF8(CAST(" + back
+		dev.sqlapp.jdbc.transform.MigrationModelStages.validateConversions(connection, model, source, desired, stage,
+				TYPES, this::type, this::identifier, (back, name) -> "STRINGTOUTF8(CAST(" + back
 						+ " AS VARCHAR)) IS DISTINCT FROM STRINGTOUTF8(CAST(" + name + " AS VARCHAR))");
 	}
 

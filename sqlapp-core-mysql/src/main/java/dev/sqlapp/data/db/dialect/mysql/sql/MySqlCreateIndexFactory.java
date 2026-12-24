@@ -34,6 +34,7 @@ public class MySqlCreateIndexFactory extends AbstractCreateIndexFactory<MySqlSql
 	public boolean handlesIncludes(final Index index) {
 		return true;
 	}
+
 	/** Optional installed FULLTEXT parser plugin identifier. */
 	public static final String PARSER = "mysql_parser";
 

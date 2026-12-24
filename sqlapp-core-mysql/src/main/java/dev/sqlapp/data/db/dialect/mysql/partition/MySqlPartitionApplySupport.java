@@ -133,8 +133,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
-			throws SQLException {
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName) throws SQLException {
 		if (schemaName == null || tableName == null) {
 			return null;
 		}
@@ -414,8 +413,8 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	 * roles are not seen and give {@code UNKNOWN}.
 	 */
 	@Override
-	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
-			String partitionSchemaName) throws SQLException {
+	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent, String partitionSchemaName)
+			throws SQLException {
 		if (partitionSchemaName != null && !partitionSchemaName.equals(parent.schemaName())) {
 			return new PermissionCheck(PermissionCheck.Result.DENIED, "A " + productLabel()
 					+ " partition is in the database of its table, not in " + partitionSchemaName);

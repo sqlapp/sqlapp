@@ -122,8 +122,7 @@ class MySqlPartitionDdlFactoryTest {
 	void lockNamesFitMySql() {
 		String name = MySqlPartitionApplySupport.lockName(new TableIdentity(1, "s".repeat(64), "t".repeat(64)));
 		assertEquals(57, name.length());
-		assertEquals(name,
-				MySqlPartitionApplySupport.lockName(new TableIdentity(2, "s".repeat(64), "t".repeat(64))));
+		assertEquals(name, MySqlPartitionApplySupport.lockName(new TableIdentity(2, "s".repeat(64), "t".repeat(64))));
 		assertEquals("ord@0040ers_1@3042", MySqlPartitionApplySupport.innodbName("ord@ers_1\u3042"));
 		assertEquals(1, MySqlPartitionApplySupport.seconds(java.time.Duration.ofMillis(10)));
 		assertEquals(3, MySqlPartitionApplySupport.seconds(java.time.Duration.ofMillis(2001)));

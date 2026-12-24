@@ -58,9 +58,14 @@ Decided not to do (2026-12-24):
 
 Formats and persisted data:
 
-- [ ] Do not read or write credentials in Schema XML by default: `User.password`
+- [x] Do not read or write credentials in Schema XML by default: `User.password`
   (hashes from the MySQL, Oracle and PostgreSQL readers) and the plain-text
   password of H2 table links; also leave them out of `equals` and `toString`.
+  Done 2026-12-25: the readers no longer fetch them; `password` and
+  `passwordEncrypted` of users and links are written only with
+  `StaxWriter.setWriteCredentials(true)`, and a file that has them is rejected
+  unless `XmlReaderOptions.setIncludeCredentials(true)` (`SchemaXmlCredentialTest`,
+  `H2TableLinkMetadataTest`).
 
 Public API and module boundaries:
 

@@ -62,13 +62,11 @@ public class PostgresUserReader extends UserReader {
 	protected User createUser(ExResultSet rs) throws SQLException {
 		String name = getString(rs, "usename");
 		User obj = new User(name);
-		obj.setPassword(getString(rs, "passwd"));
 		obj.setId(getString(rs, "usesysid"));
 		setSpecifics(rs, "usecreatedb", "createdb", obj);
 		setSpecifics(rs, "usesuper", "superuser", obj);
 		// TODO postgres bugs
 		// setDbSpecificInfo(rs, "usecatupd", "updatedb", obj);
-		// setDbSpecificInfo(rs, "passwd", obj);
 		setSpecifics(rs, "valuntil", "valid until", obj);
 		setSpecifics(rs, "useconfig", obj);
 		return obj;

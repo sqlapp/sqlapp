@@ -77,7 +77,6 @@ public class MySqlUserReader extends UserReader {
 		User obj = new User("MySQL".equalsIgnoreCase(getDialect().getProductName())
 				? dev.sqlapp.data.db.dialect.mysql.util.MySqlAccount.name(name, getString(rs, "Host"))
 				: name);
-		obj.setPassword(rs.getString("Password"));
 		setSpecifics(rs, "host", obj);
 		return obj;
 	}

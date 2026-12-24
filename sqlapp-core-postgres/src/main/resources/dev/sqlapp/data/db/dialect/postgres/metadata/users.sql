@@ -1,6 +1,11 @@
 SELECT
   current_database() AS catalog_name
-  , u.*
+  , u.usename
+  , u.usesysid
+  , u.usecreatedb
+  , u.usesuper
+  , u.valuntil
+  , u.useconfig
 FROM pg_catalog.pg_user u
 WHERE 1=1
   /*if isNotEmpty(userName) */

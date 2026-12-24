@@ -1,5 +1,6 @@
 SELECT
- *
+  u.User
+  , u.Host
 FROM mysql.user u
 WHERE 1=1
   /*if isNotEmpty(userName) || accountHost != null */

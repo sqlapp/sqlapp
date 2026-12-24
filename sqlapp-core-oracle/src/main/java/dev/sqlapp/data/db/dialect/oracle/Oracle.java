@@ -347,8 +347,7 @@ public class Oracle extends Dialect {
 	}
 
 	/**
-	 * Standard string literals; interval values use the interval handler's
-	 * literal.
+	 * Standard string literals; interval values use the interval handler's literal.
 	 */
 	@Override
 	protected LiteralSyntax createLiteralSyntax() {
