@@ -26,6 +26,8 @@ import java.util.function.Supplier;
 import dev.sqlapp.data.db.datatype.util.LengthColumnTypeMatcher;
 import dev.sqlapp.data.db.datatype.util.PrecisionColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.h2.metadata.H2CatalogReader;
 import dev.sqlapp.data.db.dialect.h2.sql.H2SqlFactoryRegistry;
 import dev.sqlapp.data.db.dialect.h2.util.H2SqlBuilder;
@@ -294,31 +296,19 @@ public class H2 extends Dialect {
 		return "VALUE";
 	}
 
+	/**
+	 * Also quotes names that are not plain identifiers or are keywords.
+	 */
 	@Override
-	public char getCloseQuote() {
-		return '"';
-	}
-
-	@Override
-	public char getOpenQuote() {
-		return '"';
-	}
-
-	@Override
-	protected String doQuote(final String target) {
-		return "\"" + target.replace("\"", "\"\"") + "\"";
-	}
-
-	@Override
-	public boolean needQuote(String target) {
-		return super.needQuote(target) || target != null && !target.isEmpty() && !isQuoted(target)
-				&& (!target.matches("[A-Za-z_][A-Za-z0-9_$]*")
-						|| KEYWORDS.contains(target.toUpperCase(java.util.Locale.ROOT)));
-	}
-
-	@Override
-	public String unquote(String target) {
-		return isQuoted(target) ? target.substring(1, target.length() - 1).replace("\"\"", "\"") : target;
+	protected IdentifierSyntax createIdentifierSyntax() {
+		return new IdentifierSyntax() {
+			@Override
+			public boolean needQuote(final String target) {
+				return super.needQuote(target) || target != null && !target.isEmpty() && !isQuoted(target)
+						&& (!target.matches("[A-Za-z_][A-Za-z0-9_$]*")
+								|| KEYWORDS.contains(target.toUpperCase(java.util.Locale.ROOT)));
+			}
+		};
 	}
 
 	/**
@@ -463,8 +453,8 @@ public class H2 extends Dialect {
 	}
 
 	@Override
-	public H2SqlSplitter createSqlSplitter() {
-		return new H2SqlSplitter(this);
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this, () -> new H2SqlSplitter(this));
 	}
 
 	@Override

@@ -36,8 +36,8 @@ class SqliteIdentifierQuotingTest {
 		assertEquals("CUSTOMER", dialect.quote("CUSTOMER"));
 		assertEquals("_ID", dialect.quote("_ID"));
 		assertEquals("[ORDER]", dialect.quote("[ORDER]"));
-		assertTrue(dialect.needQuote("TABLE"));
-		assertFalse(dialect.needQuote("CUSTOMER"));
+		assertTrue(dialect.getIdentifierSyntax().needQuote("TABLE"));
+		assertFalse(dialect.getIdentifierSyntax().needQuote("CUSTOMER"));
 	}
 
 	@Test

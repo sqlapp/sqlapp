@@ -22,7 +22,7 @@ class FirebirdSqlScriptTest {
 
 	private static SqlOperation operation(final Dialect dialect, final String sql) {
 		final SqlOperation operation = new SqlOperation(sql, SqlType.CREATE);
-		dialect.setChangeAndResetSqlDelimiter(sql, operation);
+		dialect.getSqlScriptSyntax().setChangeAndResetSqlDelimiter(sql, operation);
 		return operation;
 	}
 
@@ -48,7 +48,7 @@ class FirebirdSqlScriptTest {
 	@Test
 	void dialectTextSplitsBackIntoTheSameStatements() {
 		final Dialect dialect = DialectHolder.defaultDialect30;
-		final String text = dialect.toTextFromSqlOperation(
+		final String text = dialect.getSqlScriptSyntax().toTextFromSqlOperation(
 				List.of(new SqlOperation(PROCEDURE, SqlType.CREATE), new SqlOperation(SELECT, SqlType.SELECT)));
 		assertEquals("SET TERM @ ;\n" + PROCEDURE + "\n@\nSET TERM ; @\n" + SELECT + "\n;\n", text);
 		final List<String> statements = dialect.createSqlSplitter().parse(text).stream()

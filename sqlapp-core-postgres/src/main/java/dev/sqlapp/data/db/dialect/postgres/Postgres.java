@@ -38,6 +38,8 @@ import dev.sqlapp.data.db.datatype.util.RegexColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.DefaultCase;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.ColumnMigration;
+import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.postgres.converter.FromPGBoxConverter;
 import dev.sqlapp.data.db.dialect.postgres.converter.FromPGCircleConverter;
 import dev.sqlapp.data.db.dialect.postgres.converter.FromPGLineConverter;
@@ -755,20 +757,21 @@ public class Postgres extends Dialect {
 		return true;
 	}
 
+	/**
+	 * Unquoted names are converted to lower case; keywords and names starting
+	 * with a digit are also quoted.
+	 */
 	@Override
-	public DefaultCase getDefaultCase() {
-		return DefaultCase.LowerCase;
-	}
-
-	@Override
-	public String nativeCaseString(final String value) {
-		if (isEmpty(value)) {
-			return value;
-		}
-		if (isQuoted(value)) {
-			return value;
-		}
-		return value.toLowerCase();
+	protected IdentifierSyntax createIdentifierSyntax() {
+		return new IdentifierSyntax('"', '"', DefaultCase.LowerCase, false) {
+			@Override
+			public boolean needQuote(final String target) {
+				if (target == null || target.isEmpty() || isQuoted(target))
+					return false;
+				return IDENTIFIER_KEYWORDS.contains(target.toLowerCase(java.util.Locale.ROOT))
+						|| Character.isDigit(target.charAt(0)) || super.needQuote(target);
+			}
+		};
 	}
 
 	/*
@@ -807,8 +810,8 @@ public class Postgres extends Dialect {
 	}
 
 	@Override
-	public PostgresSqlSplitter createSqlSplitter() {
-		return new PostgresSqlSplitter(this);
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this, () -> new PostgresSqlSplitter(this));
 	}
 
 	// Reserved and identifier-sensitive PostgreSQL grammar words. Quoting a word
@@ -824,21 +827,6 @@ public class Postgres extends Dialect {
 			"outer", "overlaps", "placing", "primary", "references", "returning", "right", "select", "session_user",
 			"similar", "some", "symmetric", "system_user", "table", "tablesample", "then", "to", "trailing", "true",
 			"union", "unique", "user", "using", "variadic", "verbose", "when", "where", "window", "with");
-
-	@Override
-	public boolean needQuote(String target) {
-		if (target == null || target.isEmpty() || isQuoted(target))
-			return false;
-		return IDENTIFIER_KEYWORDS.contains(target.toLowerCase(java.util.Locale.ROOT))
-				|| Character.isDigit(target.charAt(0)) || super.needQuote(target);
-	}
-
-	@Override
-	protected String doQuote(final String target) {
-		final StringBuilder builder = new StringBuilder(target.length() + 2);
-		builder.append(getOpenQuote()).append(target.replace("\"", "\"\"")).append(getCloseQuote());
-		return builder.toString();
-	}
 
 	/**
 	 * バックスラッシュを含む値は、{@code standard_conforming_strings} の設定に依存しないエスケープ文字列

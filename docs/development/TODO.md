@@ -104,15 +104,21 @@ Cleanup and investigation:
   Vertica) and `n` is `CACHE n`. The readers, the sequence and identity SQL
   factories and the Schema XML attributes changed together; see
   [upgrading](../upgrading.md#sequence-and-identity-cache-size).
-- [ ] Splitting `Dialect` (2,017 lines, about 160 public or protected methods):
-  checked on 2026-12-24. Overrides by dialect modules: about 450 `supports*` or
-  `requires*` methods, `quote`/`needQuote`/`getOpenQuote`/`getCloseQuote`/
-  `unquote` 44, `toStringLiteral` and `getSqlValueDefinition` 31, and
-  `createSqlSplitter` and `setChangeAndResetSqlDelimiter` 25. Proposed order:
-  move identifiers (quote, case, full names) and script handling (splitter,
-  delimiter, comments) to composed objects that dialects create in a factory
-  method, then literals; keep capability flags on `Dialect` until the identifier
-  and script moves have shown the pattern.
+- [x] Splitting `Dialect`, first two steps (2026-12-24): identifiers (quote
+  characters, case, quoting, full names) moved to `IdentifierSyntax` and script
+  handling (splitter, delimiter switching, script rendering) to
+  `SqlScriptSyntax`. Dialects create them in `createIdentifierSyntax()` and
+  `createSqlScriptSyntax()`; the common case only passes quote characters, case
+  or a splitter to a constructor. `Dialect` keeps `final` delegates `quote`,
+  `quoteIdentifier`, `unquote`, `getObjectFullName` and `createSqlSplitter` and
+  dropped from 2,017 to 1,798 lines. Eleven `doQuote` overrides that
+  repeated the default were removed. See
+  [upgrading](../upgrading.md#dialect-identifier-and-script-rules).
+- [ ] Splitting `Dialect`, next steps: move literals (`toStringLiteral`,
+  `toStandardStringLiteral`, `getSqlValueDefinition`, 31 overrides) the same
+  way, then decide whether the about 450 `supports*` or `requires*` capability
+  flags should move, now that the identifier and script moves have shown the
+  pattern.
 - [x] `SequenceProperty.setSequenceName` renamed a `Sequence` shared with the
   Schema in place (reproduced in `ColumnTest`). It now refers to the other
   sequence and renames only a sequence that the object owns.

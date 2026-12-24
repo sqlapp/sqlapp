@@ -24,6 +24,7 @@ import static dev.sqlapp.util.CommonUtils.LEN_2GB;
 import java.util.function.Supplier;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.informix.metadata.InformixCatalogReader;
 import dev.sqlapp.data.db.dialect.informix.sql.InformixSqlFactoryRegistry;
 import dev.sqlapp.data.db.dialect.informix.util.InformixSqlBuilder;
@@ -299,8 +300,9 @@ public class Informix extends Dialect {
 	}
 
 	@Override
-	public dev.sqlapp.data.db.dialect.util.SqlSplitter createSqlSplitter() {
-		return new dev.sqlapp.data.db.dialect.informix.util.InformixSqlSplitter(this);
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this,
+				() -> new dev.sqlapp.data.db.dialect.informix.util.InformixSqlSplitter(this));
 	}
 
 	@Override

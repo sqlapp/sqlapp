@@ -26,7 +26,6 @@ import static dev.sqlapp.data.db.datatype.DataType.SMALLINT;
 import static dev.sqlapp.data.db.datatype.DataType.TINYINT;
 import static dev.sqlapp.util.CommonUtils.LEN_2GB;
 import static dev.sqlapp.util.CommonUtils.cast;
-import static dev.sqlapp.util.CommonUtils.isEmpty;
 import static dev.sqlapp.util.CommonUtils.trim;
 import static dev.sqlapp.util.DateUtils.truncateMilisecond;
 
@@ -35,16 +34,12 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
-import java.util.regex.Pattern;
 
 import dev.sqlapp.data.converter.ConvertObject;
 import dev.sqlapp.data.converter.Converter;
@@ -60,14 +55,11 @@ import dev.sqlapp.data.db.datatype.util.SimpleColumnTypeMatcher;
 import dev.sqlapp.data.db.datatype.util.TypeInformation;
 import dev.sqlapp.data.db.dialect.jdbc.metadata.JdbcCatalogReader;
 import dev.sqlapp.data.db.dialect.util.SqlSplitter;
-import dev.sqlapp.data.db.dialect.util.SqlSplitter.SplitResult;
-import dev.sqlapp.data.db.dialect.util.SqlTerminator;
 import dev.sqlapp.data.db.metadata.CatalogReader;
 import dev.sqlapp.data.db.metadata.MetadataReaderUtils;
 import dev.sqlapp.data.db.sql.SimpleSqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.NativeUpsertStrategy;
-import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.CascadeRule;
 import dev.sqlapp.data.schemas.Column;
@@ -743,20 +735,6 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * クォート開始文字
-	 */
-	public char getCloseQuote() {
-		return '"';
-	}
-
-	/**
-	 * クォート終了文字
-	 */
-	public char getOpenQuote() {
-		return '"';
-	}
-
-	/**
 	 * CHAR,VARCHARよりもNCHAR,NVARCHARを推奨するか SQL Server対策
 	 * 
 	 * @return CHAR,VARCHARよりもNCHAR,NVARCHARを推奨するか
@@ -929,15 +907,6 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * DBが入力された文字を大文字、小文字で扱う方法
-	 * 
-	 * @return DBが入力された文字を大文字、小文字で扱う方法
-	 */
-	public DefaultCase getDefaultCase() {
-		return DefaultCase.UpperCase;
-	}
-
-	/**
 	 * サポートしているDELETE時のカスケードのルールの判定
 	 * 
 	 * @param rule
@@ -1101,95 +1070,24 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * 文字列がクォートされているかの判定
-	 * 
-	 * @param target
-	 * @return 文字列がクォートされているかの判定
+	 * Quotes a name when it needs quoting; see {@link IdentifierSyntax#quote(String)}.
+	 *
+	 * @param target name
+	 * @return the name for SQL
 	 */
-	public boolean isQuoted(final String target) {
-		if (isEmpty(target)) {
-			return false;
-		}
-		if (target.length() >= 2 && target.charAt(0) == getOpenQuote()
-				&& target.charAt(target.length() - 1) == getCloseQuote()) {
-			return true;
-		}
-		return false;
-	}
-
-	private final Pattern quatePattern = Pattern.compile("[a-z_$][a-z0-9_$]*", Pattern.CASE_INSENSITIVE);
-
-	/**
-	 * クォートの必要性の判定
-	 * 
-	 * @param target
-	 * @return クォートの必要性の判定
-	 */
-	public boolean needQuote(final String target) {
-		if (isEmpty(target)) {
-			return false;
-		}
-		if (isQuoted(target)) {
-			return false;
-		}
-		final boolean ret = quatePattern.matcher(target).matches();
-		if (ret) {
-			if (getDefaultCase() == DefaultCase.LowerCase) {
-				if (CommonUtils.eq(target.toLowerCase(), target)) {
-					return false;
-				}
-			} else if (getDefaultCase() == DefaultCase.UpperCase) {
-				if (CommonUtils.eq(target.toUpperCase(), target)) {
-					return false;
-				}
-			} else {
-				return false;
-			}
-		}
-		return true;
+	public final String quote(final String target) {
+		return getIdentifierSyntax().quote(target);
 	}
 
 	/**
-	 * 必要な識別子をクォートし、内部の終了引用符をエスケープします。 既にクォートされている識別子はそのまま返します。
-	 * 
-	 * @param target
-	 * @return クォートした結果
+	 * Always quotes the whole value as one identifier; see
+	 * {@link IdentifierSyntax#quoteIdentifier(String)}.
+	 *
+	 * @param target identifier
+	 * @return quoted identifier, or {@code null} for {@code null}
 	 */
-	public String quote(final String target) {
-		if (isEmpty(target)) {
-			return target;
-		}
-		if (isQuoted(target)) {
-			return target;
-		}
-		if (!needQuote(target)) {
-			return target;
-		}
-		return doQuote(target);
-	}
-
-	protected String doQuote(final String target) {
-		final StringBuilder builder = new StringBuilder(target.length() + 2);
-		final String close = String.valueOf(getCloseQuote());
-		builder.append(getOpenQuote()).append(target.replace(close, close + close)).append(getCloseQuote());
-		return builder.toString();
-	}
-
-	/**
-	 * 値全体を1つの識別子として常にクォートし、内部の終了引用符をエスケープします。
-	 * <p>
-	 * {@link #quote(String)} と異なり、既にクォートされているように見える値や、クォートが不要な値も
-	 * そのまま返しません。信頼できない値を識別子として出力する場合に使用します。
-	 * </p>
-	 * 
-	 * @param target 識別子
-	 * @return クォートした識別子。{@code null} の場合は {@code null}
-	 */
-	public String quoteIdentifier(final String target) {
-		if (target == null) {
-			return null;
-		}
-		return doQuote(target);
+	public final String quoteIdentifier(final String target) {
+		return getIdentifierSyntax().quoteIdentifier(target);
 	}
 
 	/**
@@ -1244,53 +1142,42 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * 外側の引用符を一組だけ除去し、二重化された終了引用符を復元します。
-	 * 
-	 * @param target
-	 * @return クォートを解除した結果
+	 * Removes one pair of outer quotes; see {@link IdentifierSyntax#unquote(String)}.
+	 *
+	 * @param target name
+	 * @return the name without quotes
 	 */
-	public String unquote(final String target) {
-		if (isQuoted(target)) {
-			final String close = String.valueOf(getCloseQuote());
-			return target.substring(1, target.length() - 1).replace(close + close, close);
-		} else {
-			return target;
-		}
+	public final String unquote(final String target) {
+		return getIdentifierSyntax().unquote(target);
 	}
 
 	/**
-	 * このデータベースが、大文字小文字が混在する引用符なしの SQL 識別子を、 大文字小文字を区別しないで処理し、
-	 * 大文字小文字混在で格納するかどうかを取得します。
-	 * 
+	 * Identifier rules of this dialect, created on first use by
+	 * {@link #createIdentifierSyntax()}.
+	 *
+	 * @return identifier rules
 	 */
-	public boolean storesMixedCaseIdentifiers() {
-		return false;
+	public final IdentifierSyntax getIdentifierSyntax() {
+		IdentifierSyntax syntax = identifierSyntax;
+		if (syntax == null) {
+			syntax = createIdentifierSyntax();
+			identifierSyntax = syntax;
+		}
+		return syntax;
 	}
 
 	/**
-	 * このデータベースが、大文字小文字が混在する引用符なしの SQL 識別子を、 大文字小文字を区別しないで処理し、 小文字で格納するかどうかを取得します。
-	 * 
+	 * Creates the identifier rules of this dialect on first use. Concurrent first
+	 * uses may call it more than once, so it must not have side effects. Dialects
+	 * with other quote characters, case or quoting rules override it.
+	 *
+	 * @return identifier rules
 	 */
-	public boolean storesLowerCaseIdentifiers() {
-		return false;
+	protected IdentifierSyntax createIdentifierSyntax() {
+		return new IdentifierSyntax();
 	}
 
-	/**
-	 * 入力された文字をDBの既定の文字に変換
-	 * 
-	 */
-	public String nativeCaseString(final String value) {
-		if (isEmpty(value)) {
-			return value;
-		}
-		if (!storesMixedCaseIdentifiers()) {
-			if (storesLowerCaseIdentifiers()) {
-				return value.toLowerCase();
-			}
-			return value.toUpperCase();
-		}
-		return value;
-	}
+	private transient volatile IdentifierSyntax identifierSyntax;
 
 	/**
 	 * 楽観的ロックに使用するカラムの判定
@@ -1576,46 +1463,32 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * オブジェクトの名称を取得します
-	 * 
-	 * @param objectName
-	 * @return オブジェクトの名称
+	 * @param objectName object name
+	 * @return the name for SQL; see {@link IdentifierSyntax#getObjectFullName(String)}
 	 */
-	public String getObjectFullName(final String objectName) {
-		return quote(objectName);
+	public final String getObjectFullName(final String objectName) {
+		return getIdentifierSyntax().getObjectFullName(objectName);
 	}
 
 	/**
-	 * オブジェクトの名称を取得します
-	 * 
-	 * @param schemaName
-	 * @param objectName
-	 * @return オブジェクトの名称
+	 * @param schemaName schema name, may be empty
+	 * @param objectName object name
+	 * @return the qualified name for SQL
 	 */
-	public String getObjectFullName(final String schemaName, final String objectName) {
-		return getObjectFullName(null, schemaName, objectName);
+	public final String getObjectFullName(final String schemaName, final String objectName) {
+		return getIdentifierSyntax().getObjectFullName(schemaName, objectName);
 	}
 
 	/**
-	 * オブジェクトの名称を取得します
-	 * 
-	 * @param catalogName
-	 * @param schemaName
-	 * @param objectName
-	 * @return オブジェクトの名称
+	 * @param catalogName catalog name, may be empty
+	 * @param schemaName  schema name, may be empty
+	 * @param objectName  object name
+	 * @return the qualified name for SQL; see
+	 *         {@link IdentifierSyntax#getObjectFullName(String, String, String)}
 	 */
-	public String getObjectFullName(final String catalogName, final String schemaName, final String objectName) {
-		final StringBuilder builder = new StringBuilder();
-		if (!isEmpty(catalogName)) {
-			builder.append(quote(catalogName));
-			builder.append('.');
-		}
-		if (!isEmpty(schemaName)) {
-			builder.append(quote(schemaName));
-			builder.append('.');
-		}
-		builder.append(quote(objectName));
-		return builder.toString();
+	public final String getObjectFullName(final String catalogName, final String schemaName,
+			final String objectName) {
+		return getIdentifierSyntax().getObjectFullName(catalogName, schemaName, objectName);
 	}
 
 	/*
@@ -1743,9 +1616,42 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 		return new SqlBuilder(this);
 	}
 
-	public SqlSplitter createSqlSplitter() {
-		return new SqlSplitter(this);
+	/**
+	 * @return a new splitter of this dialect's scripts; see
+	 *         {@link SqlScriptSyntax#createSqlSplitter()}
+	 */
+	public final SqlSplitter createSqlSplitter() {
+		return getSqlScriptSyntax().createSqlSplitter();
 	}
+
+	/**
+	 * SQL script rules of this dialect, created on first use by
+	 * {@link #createSqlScriptSyntax()}.
+	 *
+	 * @return script rules
+	 */
+	public final SqlScriptSyntax getSqlScriptSyntax() {
+		SqlScriptSyntax syntax = sqlScriptSyntax;
+		if (syntax == null) {
+			syntax = createSqlScriptSyntax();
+			sqlScriptSyntax = syntax;
+		}
+		return syntax;
+	}
+
+	/**
+	 * Creates the SQL script rules of this dialect on first use. Concurrent first
+	 * uses may call it more than once, so it must not have side effects. Dialects
+	 * with their own splitter, delimiter switching or script rendering override
+	 * it.
+	 *
+	 * @return script rules
+	 */
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this);
+	}
+
+	private transient volatile SqlScriptSyntax sqlScriptSyntax;
 
 	/**
 	 * SqlNodeからJDBCハンドラーを生成します
@@ -1768,130 +1674,6 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	public JdbcHandler createJdbcHandler(final SqlNode sqlNode, ResultSetNext resultSetHandler) {
 		final JdbcHandler jdbcHandler = new JdbcHandler(sqlNode, resultSetHandler);
 		return jdbcHandler;
-	}
-
-	/**
-	 * set a change SQL Delimiter text;
-	 * 
-	 * @param sql           SQL
-	 * @param sqlTerminator SqlTerminator
-	 */
-	public void setChangeAndResetSqlDelimiter(String sql, final SqlTerminator sqlTerminator) {
-	}
-
-	/**
-	 * SQLからSQL区切り文字を生成します。
-	 * 
-	 * @param sql SQL
-	 * @return SQL区切り文字
-	 */
-	public SqlTerminator createSqlDelimiter(String sql) {
-		SqlTerminator sqlTerminator = new SqlTerminator();
-		setChangeAndResetSqlDelimiter(sql, sqlTerminator);
-		return sqlTerminator;
-	}
-
-	protected String getDelimiter(final String sql, final String[] delimiters) {
-		for (int i = 0; i < delimiters.length; i++) {
-			final String del = delimiters[i];
-			if (!sql.contains(del)) {
-				return del;
-			}
-		}
-		int len = 2;
-		while (true) {
-			final StringBuilder builder = new StringBuilder(len);
-			for (int i = 0; i < delimiters.length; i++) {
-				for (int j = 0; j < len; j++) {
-					builder.append(delimiters[i]);
-				}
-				final String del = builder.toString();
-				if (!sql.contains(del)) {
-					return del;
-				}
-			}
-			len++;
-		}
-	}
-
-	/**
-	 * SQLを分割した結果を文字列に戻します
-	 * 
-	 * @param results SQLを分割した結果
-	 * @return 文字列
-	 */
-	public String toText(final Collection<SplitResult> results) {
-		return toText(results, result -> result.getTextType() != null && result.getTextType().isComment(),
-				result -> result.getText());
-	}
-
-	/**
-	 * SQLを分割した結果を文字列に戻します
-	 * 
-	 * @param results SQLを分割した結果
-	 * @return 文字列
-	 */
-	public String toTextFromSqlOperation(final Collection<SqlOperation> results) {
-		return toText(results, result -> result.getSqlType() != null && result.getSqlType().isComment(),
-				result -> result.getSqlText());
-	}
-
-	/**
-	 * Renders statements as a script that this dialect's splitter can split again:
-	 * an optional delimiter switch, the statement, its terminator (';' unless the
-	 * dialect switches delimiters) and an optional delimiter reset. Comments and
-	 * blank text are written as they are.
-	 */
-	private <X> String toText(final Collection<X> sqls, Predicate<X> commentPredicate,
-			Function<X, String> sqlTextFunc) {
-		final StringBuilder builder = new StringBuilder();
-		if (sqls == null) {
-			return "";
-		}
-		for (final X result : sqls) {
-			if (result == null) {
-				continue;
-			}
-			final String sqlText = sqlTextFunc.apply(result);
-			if (sqlText == null) {
-				continue;
-			}
-			if (commentPredicate.test(result) || CommonUtils.isBlank(sqlText)) {
-				builder.append(sqlText).append('\n');
-				continue;
-			}
-			final SqlTerminator sqlTerminator = createSqlDelimiter(sqlText);
-			final String start = sqlTerminator.getStartStatementTerminator();
-			final String terminator = CommonUtils.isBlank(sqlTerminator.getTerminator()) ? ";"
-					: sqlTerminator.getTerminator().strip();
-			final String end = sqlTerminator.getEndStatementTerminator();
-			final String statement = sqlText.stripTrailing();
-			if (!CommonUtils.isBlank(start)) {
-				builder.append(start).append('\n');
-			}
-			builder.append(statement).append('\n');
-			if (!(";".equals(terminator) && statement.endsWith(";"))) {
-				builder.append(terminator).append('\n');
-			}
-			if (!CommonUtils.isBlank(end) && !end.strip().equals(terminator)) {
-				builder.append(end).append('\n');
-			}
-		}
-		return builder.toString();
-	}
-
-	protected boolean isSqlComment(String value) {
-		if (value == null) {
-			return false;
-		}
-		value = value.trim();
-		if (value.startsWith("--")) {
-			return true;
-		}
-		if (value.startsWith("/*") && value.endsWith("*/")) {
-			return true;
-		}
-		return false;
 	}
 
 	public boolean isDdlRollbackable() {

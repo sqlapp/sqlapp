@@ -26,7 +26,9 @@ import java.util.function.Supplier;
 
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.dialect.DefaultCase;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.IdentifierSyntax;
 import dev.sqlapp.data.db.dialect.mdb.metadata.MdbCatalogReader;
 import dev.sqlapp.data.db.dialect.mdb.sql.MdbSqlFactoryRegistry;
 import dev.sqlapp.data.db.dialect.mdb.util.MdbSqlBuilder;
@@ -251,13 +253,8 @@ public class Mdb extends Dialect {
 	}
 
 	@Override
-	public char getCloseQuote() {
-		return ']';
-	}
-
-	@Override
-	public char getOpenQuote() {
-		return '[';
+	protected IdentifierSyntax createIdentifierSyntax() {
+		return new IdentifierSyntax('[', ']', DefaultCase.UpperCase, true);
 	}
 
 	@Override
@@ -283,11 +280,6 @@ public class Mdb extends Dialect {
 	@Override
 	public boolean supportsRuleOnUpdate(final CascadeRule rule) {
 		return rule == CascadeRule.None || rule == CascadeRule.Cascade;
-	}
-
-	@Override
-	public boolean storesMixedCaseIdentifiers() {
-		return true;
 	}
 
 	/**

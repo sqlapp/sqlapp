@@ -252,7 +252,8 @@ public final class HsqlDdlDependencies {
 			pending.put(id, registry.createSql(stub, SqlType.CREATE).stream().<SqlOperation>map(RoutineDeclaration::new)
 					.toList());
 			var completion = new RoutineCompletion(sql.toString(), routine, prerequisites);
-			registry.getDialect().setChangeAndResetSqlDelimiter(completion.getSqlText(), completion);
+			registry.getDialect().getSqlScriptSyntax().setChangeAndResetSqlDelimiter(completion.getSqlText(),
+					completion);
 			pending.put(completionId(id), List.of(completion));
 			needs.put(completionId(id), prerequisites);
 			needs.get(id).removeIf(dependency -> Set.of("RELATION", "ROUTINE").contains(dependency.kind()));

@@ -23,7 +23,10 @@ import static dev.sqlapp.util.CommonUtils.LEN_2GB;
 
 import java.util.function.Supplier;
 
+import dev.sqlapp.data.db.dialect.DefaultCase;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.sqlite.metadata.SqliteCatalogReader;
 import dev.sqlapp.data.db.metadata.CatalogReader;
 import dev.sqlapp.data.db.dialect.sqlite.sql.SqliteSqlFactoryRegistry;
@@ -296,14 +299,50 @@ public class Sqlite extends Dialect {
 		return sql + "\nRETURNING " + getObjectFullName(identityColumn.getName());
 	}
 
+	/**
+	 * Bracketed names that keep their case. A name containing {@code ']'} is
+	 * double-quoted instead, because brackets cannot escape it.
+	 */
 	@Override
-	public char getCloseQuote() {
-		return ']';
-	}
+	protected IdentifierSyntax createIdentifierSyntax() {
+		return new IdentifierSyntax('[', ']', DefaultCase.UpperCase, true) {
+			@Override
+			public boolean needQuote(final String target) {
+				if (target == null || target.isEmpty() || isQuoted(target))
+					return false;
+				final char first = target.charAt(0);
+				return !(Character.isLetter(first) || first == '_')
+						|| KEYWORDS.contains(target.toUpperCase(java.util.Locale.ROOT)) || super.needQuote(target);
+			}
 
-	@Override
-	public char getOpenQuote() {
-		return '[';
+			@Override
+			public boolean isQuoted(final String target) {
+				if (super.isQuoted(target))
+					return true;
+				// Recognize the alternate form emitted by doQuote, preserving existing
+				// handling of literal names delimited by double quotes or backticks.
+				return target != null && target.length() >= 2 && target.indexOf(']') >= 0 && target.charAt(0) == '"'
+						&& target.charAt(target.length() - 1) == '"';
+			}
+
+			@Override
+			protected String doQuote(final String target) {
+				// SQLite's bracket syntax cannot escape an embedded closing bracket.
+				if (target.indexOf(']') >= 0)
+					return "\"" + target.replace("\"", "\"\"") + "\"";
+				return super.doQuote(target);
+			}
+
+			@Override
+			public String unquote(final String target) {
+				if (!isQuoted(target))
+					return target;
+				String value = target.substring(1, target.length() - 1);
+				if (target.charAt(0) == '"')
+					return value.replace("\"\"", "\"");
+				return value;
+			}
+		};
 	}
 
 	/** Keywords listed by SQLite; quoting a non-reserved one is harmless. */
@@ -322,52 +361,6 @@ public class Sqlite extends Dialect {
 			"ROWS", "SAVEPOINT", "SELECT", "SET", "TABLE", "TEMP", "TEMPORARY", "THEN", "TIES", "TO", "TRANSACTION",
 			"TRIGGER", "UNBOUNDED", "UNION", "UNIQUE", "UPDATE", "USING", "VACUUM", "VALUES", "VIEW", "VIRTUAL", "WHEN",
 			"WHERE", "WINDOW", "WITH", "WITHOUT");
-
-	/**
-	 * SQLite does not fold identifier case, so an all-uppercase name still needs
-	 * quoting when it is a keyword or cannot start an unquoted identifier.
-	 */
-	@Override
-	public boolean needQuote(final String target) {
-		if (target == null || target.isEmpty() || isQuoted(target))
-			return false;
-		final char first = target.charAt(0);
-		return !(Character.isLetter(first) || first == '_')
-				|| KEYWORDS.contains(target.toUpperCase(java.util.Locale.ROOT)) || super.needQuote(target);
-	}
-
-	@Override
-	public boolean isQuoted(final String target) {
-		if (super.isQuoted(target))
-			return true;
-		// Recognize the alternate form emitted by doQuote, preserving existing
-		// handling of literal names delimited by double quotes or backticks.
-		return target != null && target.length() >= 2 && target.indexOf(']') >= 0 && target.charAt(0) == '"'
-				&& target.charAt(target.length() - 1) == '"';
-	}
-
-	@Override
-	protected String doQuote(final String target) {
-		// SQLite's bracket syntax cannot escape an embedded closing bracket.
-		if (target.indexOf(']') >= 0)
-			return "\"" + target.replace("\"", "\"\"") + "\"";
-		return super.doQuote(target);
-	}
-
-	@Override
-	public String unquote(final String target) {
-		if (!isQuoted(target))
-			return target;
-		String value = target.substring(1, target.length() - 1);
-		if (target.charAt(0) == '"')
-			return value.replace("\"\"", "\"");
-		return value;
-	}
-
-	@Override
-	public boolean storesMixedCaseIdentifiers() {
-		return true;
-	}
 
 	@Override
 	public dev.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionSupport getDefaultExpressionSupport() {
@@ -479,8 +472,8 @@ public class Sqlite extends Dialect {
 	}
 
 	@Override
-	public SqliteSqlSplitter createSqlSplitter() {
-		return new SqliteSqlSplitter(this);
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this, () -> new SqliteSqlSplitter(this));
 	}
 
 	@Override

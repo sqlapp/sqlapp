@@ -24,7 +24,7 @@ public final class TransferSchemaSqlScript {
 			final String sql = statement.sql();
 			if (sql == null || sql.isBlank())
 				throw new IllegalArgumentException("Schema SQL statement is empty.");
-			final var delimiter = target.createSqlDelimiter(sql);
+			final var delimiter = target.getSqlScriptSyntax().createSqlDelimiter(sql);
 			final String terminator = delimiter.getTerminator() == null || delimiter.getTerminator().isBlank() ? ";"
 					: delimiter.getTerminator();
 			final String start = delimiter.getStartStatementTerminator();

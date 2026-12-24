@@ -35,6 +35,7 @@ import java.util.function.Supplier;
 
 import dev.sqlapp.data.db.datatype.util.LengthColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.db2.metadata.Db2CatalogReader;
 import dev.sqlapp.data.db.dialect.db2.sql.Db2SqlFactoryRegistry;
 import dev.sqlapp.data.db.dialect.db2.util.Db2SqlBuilder;
@@ -415,22 +416,26 @@ public class Db2 extends Dialect {
 		return new Db2SqlBuilder(this);
 	}
 
-	@Override
-	public Db2SqlSplitter createSqlSplitter() {
-		return new Db2SqlSplitter(this);
-	}
-
 	private static String[] DELIMITERS = new String[] { "@", "$", "%", "/", "!" };
 
+	/**
+	 * Statements containing ';' switch the terminator with
+	 * {@code --#SET TERMINATOR}.
+	 */
 	@Override
-	public void setChangeAndResetSqlDelimiter(final String sql, final SqlTerminator sqlTerminator) {
-		if (!sql.contains(";")) {
-			return;
-		}
-		final String del = getDelimiter(sql, DELIMITERS);
-		sqlTerminator.setStartStatementTerminator("--#SET TERMINATOR " + del);
-		sqlTerminator.setTerminator(del);
-		sqlTerminator.setEndStatementTerminator("--#SET TERMINATOR ;");
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this, () -> new Db2SqlSplitter(this)) {
+			@Override
+			public void setChangeAndResetSqlDelimiter(final String sql, final SqlTerminator sqlTerminator) {
+				if (!sql.contains(";")) {
+					return;
+				}
+				final String del = getDelimiter(sql, DELIMITERS);
+				sqlTerminator.setStartStatementTerminator("--#SET TERMINATOR " + del);
+				sqlTerminator.setTerminator(del);
+				sqlTerminator.setEndStatementTerminator("--#SET TERMINATOR ;");
+			}
+		};
 	}
 
 	@Override

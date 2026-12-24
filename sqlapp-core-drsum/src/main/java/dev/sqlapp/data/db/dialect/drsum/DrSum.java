@@ -22,6 +22,7 @@ import java.util.function.Supplier;
 
 import dev.sqlapp.data.db.dialect.DefaultCase;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.IdentifierSyntax;
 import dev.sqlapp.data.db.dialect.drsum.metadata.DrSumCatalogReader;
 import dev.sqlapp.data.db.dialect.drsum.sql.DrSumSqlFactoryRegistry;
 import dev.sqlapp.data.db.metadata.CatalogReader;
@@ -140,23 +141,8 @@ public class DrSum extends Dialect {
 	}
 
 	@Override
-	public char getOpenQuote() {
-		return '[';
-	}
-
-	@Override
-	public char getCloseQuote() {
-		return ']';
-	}
-
-	@Override
-	public DefaultCase getDefaultCase() {
-		return DefaultCase.NonConvert;
-	}
-
-	@Override
-	public boolean storesMixedCaseIdentifiers() {
-		return true;
+	protected IdentifierSyntax createIdentifierSyntax() {
+		return new IdentifierSyntax('[', ']', DefaultCase.NonConvert, true);
 	}
 
 	@Override

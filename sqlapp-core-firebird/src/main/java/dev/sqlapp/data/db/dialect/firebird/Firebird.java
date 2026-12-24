@@ -26,6 +26,7 @@ import java.util.function.Supplier;
 import dev.sqlapp.data.db.datatype.util.LengthColumnTypeMatcher;
 import dev.sqlapp.data.db.datatype.util.RegexColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.firebird.metadata.FirebirdCatalogReader;
 import dev.sqlapp.data.db.dialect.firebird.sql.FirebirdSqlFactoryRegistry;
 import dev.sqlapp.data.db.dialect.firebird.util.FirebirdSqlBuilder;
@@ -42,11 +43,6 @@ import dev.sqlapp.data.schemas.CascadeRule;
  * 
  */
 public class Firebird extends Dialect {
-	@Override
-	protected String doQuote(final String target) {
-		return "\"" + target.replace("\"", "\"\"") + "\"";
-	}
-
 	/**
 	 * serialVersionUID
 	 */
@@ -282,29 +278,27 @@ public class Firebird extends Dialect {
 		return new FirebirdSqlBuilder(this);
 	}
 
+	/**
+	 * Statements containing ';' switch the terminator with isql's
+	 * {@code SET TERM <new terminator> <current terminator>}.
+	 */
 	@Override
-	public FirebirdSqlSplitter createSqlSplitter() {
-		return new FirebirdSqlSplitter(this);
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this, () -> new FirebirdSqlSplitter(this)) {
+			@Override
+			public void setChangeAndResetSqlDelimiter(final String sql, final SqlTerminator sqlTerminator) {
+				if (!sql.contains(";")) {
+					return;
+				}
+				final String del = getDelimiter(sql, DELIMITERS);
+				sqlTerminator.setTerminator(del);
+				sqlTerminator.setStartStatementTerminator("SET TERM " + del + " ;");
+				sqlTerminator.setEndStatementTerminator("SET TERM ; " + del);
+			}
+		};
 	}
 
 	private static String[] DELIMITERS = new String[] { "@", "$", "%", "/", "!" };
-
-	/**
-	 * set a change SQL Delimiter text;
-	 * 
-	 * @param operation
-	 */
-	@Override
-	public void setChangeAndResetSqlDelimiter(final String sql, final SqlTerminator sqlTerminator) {
-		if (!sql.contains(";")) {
-			return;
-		}
-		final String del = getDelimiter(sql, DELIMITERS);
-		// isql: SET TERM <new terminator> <current terminator>
-		sqlTerminator.setTerminator(del);
-		sqlTerminator.setStartStatementTerminator("SET TERM " + del + " ;");
-		sqlTerminator.setEndStatementTerminator("SET TERM ; " + del);
-	}
 
 	@Override
 	public boolean isDdlRollbackable() {

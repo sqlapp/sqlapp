@@ -32,6 +32,7 @@ import dev.sqlapp.data.db.datatype.DbDataType;
 import dev.sqlapp.data.db.datatype.FloatType;
 import dev.sqlapp.data.db.datatype.StandardIntervalCodec;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.oracle.metadata.OracleCatalogReader;
 import dev.sqlapp.data.db.dialect.oracle.sql.OracleSqlFactoryRegistry;
 import dev.sqlapp.data.db.dialect.oracle.util.OracleSqlBuilder;
@@ -404,16 +405,6 @@ public class Oracle extends Dialect {
 	}
 
 	@Override
-	public char getCloseQuote() {
-		return '"';
-	}
-
-	@Override
-	public char getOpenQuote() {
-		return '"';
-	}
-
-	@Override
 	public boolean supportsCascadeDelete() {
 		return true;
 	}
@@ -495,18 +486,21 @@ public class Oracle extends Dialect {
 		return new OracleSqlBuilder(this);
 	}
 
+	/**
+	 * Statements containing ';' (PL/SQL blocks) end with {@code '/'}.
+	 */
 	@Override
-	public OracleSqlSplitter createSqlSplitter() {
-		return new OracleSqlSplitter(this);
-	}
-
-	@Override
-	public void setChangeAndResetSqlDelimiter(final String sql, final SqlTerminator sqlTerminator) {
-		if (!sql.contains(";")) {
-			return;
-		}
-		sqlTerminator.setTerminator("/");
-		sqlTerminator.setEndStatementTerminator("/");
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this, () -> new OracleSqlSplitter(this)) {
+			@Override
+			public void setChangeAndResetSqlDelimiter(final String sql, final SqlTerminator sqlTerminator) {
+				if (!sql.contains(";")) {
+					return;
+				}
+				sqlTerminator.setTerminator("/");
+				sqlTerminator.setEndStatementTerminator("/");
+			}
+		};
 	}
 
 	@Override

@@ -570,7 +570,7 @@ public abstract class MetadataReader<T extends DbObject<?>, S> {
 			}
 			return value;
 		} catch (final SQLException e) {
-			return this.getDialect().nativeCaseString(value);
+			return this.getDialect().getIdentifierSyntax().nativeCaseString(value);
 		}
 	}
 

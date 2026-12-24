@@ -202,16 +202,6 @@ public class TimesTen extends Dialect {
 	}
 
 	@Override
-	public char getCloseQuote() {
-		return '"';
-	}
-
-	@Override
-	public char getOpenQuote() {
-		return '"';
-	}
-
-	@Override
 	public boolean supportsCascadeDelete() {
 		return true;
 	}

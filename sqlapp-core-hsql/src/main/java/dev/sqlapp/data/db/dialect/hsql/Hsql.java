@@ -25,6 +25,8 @@ import static dev.sqlapp.util.CommonUtils.LEN_1MB;
 import java.util.function.Supplier;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.hsql.metadata.HsqlCatalogReader;
 import dev.sqlapp.data.db.dialect.hsql.sql.HsqlSqlFactoryRegistry;
 import dev.sqlapp.data.db.dialect.hsql.util.HsqlSqlBuilder;
@@ -52,9 +54,15 @@ public class Hsql extends Dialect {
 	}
 
 	/** MySQL's fixed PK name is a reserved HSQL keyword when transferred. */
+	/** MySQL's fixed PK name is a reserved HSQL keyword when transferred. */
 	@Override
-	public boolean needQuote(final String target) {
-		return "PRIMARY".equalsIgnoreCase(target) || super.needQuote(target);
+	protected IdentifierSyntax createIdentifierSyntax() {
+		return new IdentifierSyntax() {
+			@Override
+			public boolean needQuote(final String target) {
+				return "PRIMARY".equalsIgnoreCase(target) || super.needQuote(target);
+			}
+		};
 	}
 
 	/**
@@ -273,32 +281,39 @@ public class Hsql extends Dialect {
 		return new HsqlSqlBuilder(this);
 	}
 
+	/**
+	 * Every statement ends with {@code ';'} on its own line; DDL scripts are
+	 * rendered without delimiter switching.
+	 */
 	@Override
-	public HsqlSqlSplitter createSqlSplitter() {
-		return new HsqlSqlSplitter(this);
-	}
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this, () -> new HsqlSqlSplitter(this)) {
+			@Override
+			public void setChangeAndResetSqlDelimiter(final String sql,
+					final dev.sqlapp.data.db.dialect.util.SqlTerminator terminator) {
+				terminator.setStartStatementTerminator(null);
+				terminator.setTerminator(";\n");
+				terminator.setEndStatementTerminator(";");
+			}
 
-	@Override
-	public void setChangeAndResetSqlDelimiter(String sql, dev.sqlapp.data.db.dialect.util.SqlTerminator terminator) {
-		terminator.setStartStatementTerminator(null);
-		terminator.setTerminator(";\n");
-		terminator.setEndStatementTerminator(";");
-	}
+			@Override
+			public String toTextFromSqlOperation(
+					final java.util.Collection<dev.sqlapp.data.db.sql.SqlOperation> operations) {
+				// Parameterized DML templates retain the shared renderer's existing format.
+				if (operations.stream().allMatch(op -> op.getSqlType() != null && op.getSqlType().isDml())) {
+					return super.toTextFromSqlOperation(operations);
+				}
+				return script(operations, dev.sqlapp.data.db.sql.SqlOperation::getSqlText,
+						op -> op.getSqlType() != null && !op.getSqlType().isSql());
+			}
 
-	@Override
-	public String toTextFromSqlOperation(java.util.Collection<dev.sqlapp.data.db.sql.SqlOperation> operations) {
-		// Parameterized DML templates retain the shared renderer's existing format.
-		if (operations.stream().allMatch(op -> op.getSqlType() != null && op.getSqlType().isDml())) {
-			return super.toTextFromSqlOperation(operations);
-		}
-		return script(operations, dev.sqlapp.data.db.sql.SqlOperation::getSqlText,
-				op -> op.getSqlType() != null && !op.getSqlType().isSql());
-	}
-
-	@Override
-	public String toText(java.util.Collection<dev.sqlapp.data.db.dialect.util.SqlSplitter.SplitResult> results) {
-		return script(results, dev.sqlapp.data.db.dialect.util.SqlSplitter.SplitResult::getText,
-				result -> result.getTextType().isComment());
+			@Override
+			public String toText(
+					final java.util.Collection<dev.sqlapp.data.db.dialect.util.SqlSplitter.SplitResult> results) {
+				return script(results, dev.sqlapp.data.db.dialect.util.SqlSplitter.SplitResult::getText,
+						result -> result.getTextType().isComment());
+			}
+		};
 	}
 
 	private static <T> String script(java.util.Collection<T> values, java.util.function.Function<T, String> text,

@@ -321,6 +321,35 @@ Vertica、PostgreSQL、CockroachDBではカタログの`CACHE 1`がキャッシ�
 未使用の`InvalidFontNameException`は削除しました。`SqlappDataConversionException`は
 `SqlappException`を継承するようになったため、`catch (SqlappException e)`のブロックで変換の失敗も捕捉されます。
 
+### Dialectの識別子とスクリプトの規則 {#dialect-identifier-and-script-rules}
+
+識別子の引用とSQLスクリプトの処理を、`Dialect`から、各Dialectがファクトリメソッドで一度だけ作る
+2つのオブジェクトへ移しました。
+
+- `IdentifierSyntax`: `Dialect.getIdentifierSyntax()`で取得し、
+  `protected IdentifierSyntax createIdentifierSyntax()`で作ります。引用符や大文字小文字が異なるDialectは、
+  `new IdentifierSyntax('[', ']', DefaultCase.NonConvert, true)`のようにコンストラクタへ渡し、
+  引用の規則が異なる場合だけサブクラスを作ります。
+- `SqlScriptSyntax`: `Dialect.getSqlScriptSyntax()`で取得し、
+  `protected SqlScriptSyntax createSqlScriptSyntax()`で作ります。独自の分割処理を持つDialectは
+  `new SqlScriptSyntax(this, () -> new MySplitter(this))`のように渡し、区切り文字の切り替えや
+  スクリプトの出力が異なる場合はサブクラスを作ります。
+
+`Dialect.quote`、`quoteIdentifier`、`unquote`、`getObjectFullName`、`createSqlSplitter`は残り、
+`final`になりました。これらはこのオブジェクトへ委譲します。そのほかの呼び出し元とすべてのオーバーライドを
+更新してください。
+
+| 変更前 | 変更後 |
+| --- | --- |
+| `Dialect.getOpenQuote`、`getCloseQuote`、`getDefaultCase`、`storesMixedCaseIdentifiers`、`needQuote`、`isQuoted`、`nativeCaseString` | `dialect.getIdentifierSyntax()`の同名メソッド |
+| `Dialect`でのこれらのメソッド、`doQuote`、`quote`、`unquote`、`getObjectFullName`のオーバーライド | `createIdentifierSyntax()`のオーバーライド |
+| `Dialect.storesLowerCaseIdentifiers` | 削除しました。`getDefaultCase()`が`LowerCase`のとき、`nativeCaseString`が引用されていない名前を小文字にします |
+| `Dialect.setChangeAndResetSqlDelimiter`、`createSqlDelimiter`、`toText`、`toTextFromSqlOperation` | `dialect.getSqlScriptSyntax()`の同名メソッド |
+| `Dialect`でのこれらのメソッドまたは`createSqlSplitter`のオーバーライド | `createSqlScriptSyntax()`のオーバーライド |
+| `Dialect.getDelimiter`、`isSqlComment` | `SqlScriptSyntax.getDelimiter`(protected、static)。未使用の`isSqlComment`は削除しました |
+
+生成されるSQL、引用、スクリプトのテキストは変わりません。
+
 ## sqlapp-coreのテキストファイル、ログ、デスクトップAPI {#text-files-logging-and-desktop-apis-in-sqlapp-core}
 
 - univocity-parsersはsqlapp-coreのAPIではなくなり、依存するプロジェクトのコンパイルクラスパスにも入りません。

@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.IdentifierSyntax;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelSource;
@@ -115,8 +116,9 @@ public abstract class AbstractMigrationModelExecutor implements MigrationModelEx
 	public String identifier(final String name) {
 		Objects.requireNonNull(name, "name");
 		final String unquoted = dialect.unquote(name);
-		final String close = String.valueOf(dialect.getCloseQuote());
-		return dialect.getOpenQuote() + unquoted.replace(close, close + close) + close;
+		final IdentifierSyntax syntax = dialect.getIdentifierSyntax();
+		final String close = String.valueOf(syntax.getCloseQuote());
+		return syntax.getOpenQuote() + unquoted.replace(close, close + close) + close;
 	}
 
 	/** Executes one statement through the sqlapp comment-template. */

@@ -225,7 +225,7 @@ public class TableGeneratorConfigFactory {
 				? sqlFactoryRegistry.getSqlFactory(table, SqlType.INSERT_SELECT_NOT_EXISTS)
 				: sqlFactoryRegistry.getSqlFactory(table, sqlType);
 		final List<SqlOperation> operations = factory.createSql(table);
-		String sql = dialect.toTextFromSqlOperation(operations);
+		String sql = dialect.getSqlScriptSyntax().toTextFromSqlOperation(operations);
 		return sql;
 	}
 

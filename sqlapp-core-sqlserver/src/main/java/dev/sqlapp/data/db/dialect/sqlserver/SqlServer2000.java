@@ -39,6 +39,8 @@ import dev.sqlapp.data.db.datatype.FloatType;
 import dev.sqlapp.data.db.datatype.util.ColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.DefaultCase;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.sqlserver.db.datatype.util.SqlServerNumberColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.sqlserver.metadata.SqlServer2000CatalogReader;
 import dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServerSqlFactoryRegistry;
@@ -261,19 +263,35 @@ public class SqlServer2000 extends Dialect {
 		return true;
 	}
 
+	/**
+	 * Bracketed names that keep their case. Qualified names join the parts as
+	 * they are given, without quoting them.
+	 */
 	@Override
-	public char getCloseQuote() {
-		return ']';
-	}
-
-	@Override
-	public char getOpenQuote() {
-		return '[';
-	}
-
-	@Override
-	public DefaultCase getDefaultCase() {
-		return DefaultCase.NonConvert;
+	protected IdentifierSyntax createIdentifierSyntax() {
+		return new IdentifierSyntax('[', ']', DefaultCase.NonConvert, true) {
+			@Override
+			public String getObjectFullName(final String catalogName, final String schemaName,
+					final String objectName) {
+				final StringBuilder builder = new StringBuilder(
+						size(catalogName) + size(schemaName) + size(objectName) + 2);
+				if (!isEmpty(catalogName)) {
+					builder.append(catalogName);
+					builder.append('.');
+					if (!isEmpty(schemaName)) {
+						builder.append(schemaName);
+					}
+					builder.append('.');
+				} else {
+					if (!isEmpty(schemaName)) {
+						builder.append(schemaName);
+						builder.append('.');
+					}
+				}
+				builder.append(objectName);
+				return builder.toString();
+			}
+		};
 	}
 
 	@Override
@@ -383,16 +401,6 @@ public class SqlServer2000 extends Dialect {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see dev.sqlapp.data.db.dialect.DbDialect#storesMixedCaseIdentifiers()
-	 */
-	@Override
-	public boolean storesMixedCaseIdentifiers() {
-		return true;
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * 
 	 * @see
 	 * dev.sqlapp.data.db.dialect.Dialect#isOptimisticLockColumn(dev.sqlapp.data.
 	 * schemas.Column)
@@ -419,26 +427,6 @@ public class SqlServer2000 extends Dialect {
 	}
 
 	@Override
-	public String getObjectFullName(final String catalogName, final String schemaName, final String objectName) {
-		final StringBuilder builder = new StringBuilder(size(catalogName) + size(schemaName) + size(objectName) + 2);
-		if (!isEmpty(catalogName)) {
-			builder.append(catalogName);
-			builder.append('.');
-			if (!isEmpty(schemaName)) {
-				builder.append(schemaName);
-			}
-			builder.append('.');
-		} else {
-			if (!isEmpty(schemaName)) {
-				builder.append(schemaName);
-				builder.append('.');
-			}
-		}
-		builder.append(objectName);
-		return builder.toString();
-	}
-
-	@Override
 	public SqlFactoryRegistry createSqlFactoryRegistry() {
 		return new SqlServerSqlFactoryRegistry(this);
 	}
@@ -448,25 +436,21 @@ public class SqlServer2000 extends Dialect {
 		return new SqlServerSqlBuilder(this);
 	}
 
+	/**
+	 * Statements containing ';' end with the {@code GO} batch separator.
+	 */
 	@Override
-	public SqlServerSqlSplitter createSqlSplitter() {
-		return new SqlServerSqlSplitter(this);
-	}
-
-	@Override
-	protected String doQuote(final String target) {
-		final StringBuilder builder = new StringBuilder(target.length() + 2);
-		builder.append(getOpenQuote()).append(target.replace("]", "]]")).append(getCloseQuote());
-		return builder.toString();
-	}
-
-	@Override
-	public void setChangeAndResetSqlDelimiter(final String sql, final SqlTerminator sqlTerminator) {
-		if (!sql.contains(";")) {
-			return;
-		}
-		sqlTerminator.setTerminator("GO");
-		sqlTerminator.setEndStatementTerminator("GO");
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this, () -> new SqlServerSqlSplitter(this)) {
+			@Override
+			public void setChangeAndResetSqlDelimiter(final String sql, final SqlTerminator sqlTerminator) {
+				if (!sql.contains(";")) {
+					return;
+				}
+				sqlTerminator.setTerminator("GO");
+				sqlTerminator.setEndStatementTerminator("GO");
+			}
+		};
 	}
 
 	@Override

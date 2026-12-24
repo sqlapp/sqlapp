@@ -2,7 +2,7 @@
 package dev.sqlapp.data.db.dialect.db2.common;
 
 import dev.sqlapp.data.db.datatype.util.LengthColumnTypeMatcher;
-import dev.sqlapp.data.db.dialect.DefaultCase;
+import dev.sqlapp.data.db.dialect.IdentifierSyntax;
 import dev.sqlapp.data.db.dialect.db2.Db2;
 import dev.sqlapp.data.db.sql.NativeUpsertStrategy;
 import dev.sqlapp.data.db.sql.SimpleSqlFactoryRegistry;
@@ -104,9 +104,17 @@ public abstract class AbstractDb2HostDialect extends Db2 {
 		});
 	}
 
+	/**
+	 * Host Db2 names are always quoted.
+	 */
 	@Override
-	public DefaultCase getDefaultCase() {
-		return DefaultCase.UpperCase;
+	protected IdentifierSyntax createIdentifierSyntax() {
+		return new IdentifierSyntax() {
+			@Override
+			public boolean needQuote(final String name) {
+				return name != null && !name.isEmpty() && !isQuoted(name);
+			}
+		};
 	}
 
 	@Override
@@ -233,15 +241,4 @@ public abstract class AbstractDb2HostDialect extends Db2 {
 		return new Db2HostSqlBuilder(this);
 	}
 
-	@Override
-	public boolean needQuote(String name) {
-		return name != null && !name.isEmpty() && !isQuoted(name);
-	}
-
-	@Override
-	public String quote(String name) {
-		if (name == null || name.isEmpty() || isQuoted(name))
-			return name;
-		return "\"" + name.replace("\"", "\"\"") + "\"";
-	}
 }

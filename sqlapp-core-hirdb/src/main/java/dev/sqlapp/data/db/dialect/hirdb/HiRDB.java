@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.hirdb.metadata.HiRDBCatalogReader;
 import dev.sqlapp.data.db.dialect.hirdb.sql.HiRDBSqlFactoryRegistry;
 import dev.sqlapp.data.db.metadata.CatalogReader;
@@ -557,8 +558,8 @@ public class HiRDB extends Dialect {
 	}
 
 	@Override
-	public dev.sqlapp.data.db.dialect.util.SqlSplitter createSqlSplitter() {
-		return new dev.sqlapp.data.db.dialect.hirdb.util.HiRDBSqlSplitter(this);
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this, () -> new dev.sqlapp.data.db.dialect.hirdb.util.HiRDBSqlSplitter(this));
 	}
 
 	@Override

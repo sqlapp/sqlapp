@@ -25,6 +25,7 @@ import static dev.sqlapp.data.db.datatype.DataType.UUID;
 import java.util.function.Supplier;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.vertica.metadata.VerticaCatalogReader;
 import dev.sqlapp.data.db.dialect.vertica.sql.VerticaSqlFactoryRegistry;
 import dev.sqlapp.data.db.dialect.vertica.util.VerticaSqlBuilder;
@@ -242,15 +243,8 @@ public class Vertica extends Dialect {
 	}
 
 	@Override
-	public VerticaSqlSplitter createSqlSplitter() {
-		return new VerticaSqlSplitter(this);
-	}
-
-	@Override
-	protected String doQuote(final String target) {
-		final StringBuilder builder = new StringBuilder(target.length() + 2);
-		builder.append(getOpenQuote()).append(target.replace("\"", "\"\"")).append(getCloseQuote());
-		return builder.toString();
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this, () -> new VerticaSqlSplitter(this));
 	}
 
 	@Override

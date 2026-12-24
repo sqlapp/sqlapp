@@ -24,6 +24,8 @@ import java.util.function.Supplier;
 
 import dev.sqlapp.data.db.datatype.util.ColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.spanner.db.datatype.util.SpannerArrayColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.spanner.metadata.SpannerCatalogReader;
 import dev.sqlapp.data.db.dialect.spanner.sql.SpannerSqlFactoryRegistry;
@@ -200,25 +202,13 @@ public class Spanner extends Dialect {
 	}
 
 	@Override
-	public SpannerSqlSplitter createSqlSplitter() {
-		return new SpannerSqlSplitter(this);
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this, () -> new SpannerSqlSplitter(this));
 	}
 
 	@Override
-	protected String doQuote(final String target) {
-		final StringBuilder builder = new StringBuilder(target.length() + 2);
-		builder.append(getOpenQuote()).append(target.replace("`", "``")).append(getCloseQuote());
-		return builder.toString();
-	}
-
-	@Override
-	public char getOpenQuote() {
-		return '`';
-	}
-
-	@Override
-	public char getCloseQuote() {
-		return '`';
+	protected IdentifierSyntax createIdentifierSyntax() {
+		return new IdentifierSyntax('`', '`');
 	}
 
 	@Override

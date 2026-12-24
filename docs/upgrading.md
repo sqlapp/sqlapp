@@ -422,6 +422,36 @@ from `dev.sqlapp.exceptions` in sqlapp-core to
 extends `SqlappException`, so a `catch (SqlappException e)` block also catches
 conversion failures.
 
+### Dialect identifier and script rules
+
+Identifier quoting and SQL script handling moved from `Dialect` to two objects
+that each dialect creates once in a factory method:
+
+- `IdentifierSyntax`, from `Dialect.getIdentifierSyntax()`, created by
+  `protected IdentifierSyntax createIdentifierSyntax()`. A dialect with other
+  quote characters or case passes them to the constructor, for example
+  `new IdentifierSyntax('[', ']', DefaultCase.NonConvert, true)`, and subclasses
+  it only for other quoting rules.
+- `SqlScriptSyntax`, from `Dialect.getSqlScriptSyntax()`, created by
+  `protected SqlScriptSyntax createSqlScriptSyntax()`. A dialect with its own
+  splitter passes it as `new SqlScriptSyntax(this, () -> new MySplitter(this))`
+  and subclasses it for delimiter switching or another script rendering.
+
+`Dialect.quote`, `quoteIdentifier`, `unquote`, `getObjectFullName` and
+`createSqlSplitter` remain and are now `final`; they delegate to these objects.
+Update other callers and every override:
+
+| Before | After |
+| --- | --- |
+| `Dialect.getOpenQuote`, `getCloseQuote`, `getDefaultCase`, `storesMixedCaseIdentifiers`, `needQuote`, `isQuoted`, `nativeCaseString` | the same methods of `dialect.getIdentifierSyntax()` |
+| overriding those methods, `doQuote`, `quote`, `unquote` or `getObjectFullName` on a `Dialect` | overriding `createIdentifierSyntax()` |
+| `Dialect.storesLowerCaseIdentifiers` | removed; `nativeCaseString` lowers unquoted names when `getDefaultCase()` is `LowerCase` |
+| `Dialect.setChangeAndResetSqlDelimiter`, `createSqlDelimiter`, `toText`, `toTextFromSqlOperation` | the same methods of `dialect.getSqlScriptSyntax()` |
+| overriding those methods or `createSqlSplitter` on a `Dialect` | overriding `createSqlScriptSyntax()` |
+| `Dialect.getDelimiter`, `isSqlComment` | `SqlScriptSyntax.getDelimiter` (protected, static); the unused `isSqlComment` is removed |
+
+Generated SQL, quoting and script text are unchanged.
+
 ## Text files, logging and desktop APIs in sqlapp-core
 
 - univocity-parsers is no longer part of the sqlapp-core API and is not on the

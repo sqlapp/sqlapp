@@ -147,7 +147,7 @@ public class PostgresTest {
 
 	@Test
 	public void testSystemUserIsQuoted() {
-		assertTrue(DialectHolder.postgreSQL160.needQuote("system_user"));
+		assertTrue(DialectHolder.postgreSQL160.getIdentifierSyntax().needQuote("system_user"));
 	}
 
 	@Test

@@ -12,6 +12,8 @@ import dev.sqlapp.data.db.datatype.DbDataType;
 import dev.sqlapp.data.db.datatype.util.TypeInformation;
 import dev.sqlapp.data.db.dialect.DefaultCase;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.clickhouse.metadata.ClickHouseCatalogReader;
 import dev.sqlapp.data.db.dialect.clickhouse.sql.ClickHouseSqlFactoryRegistry;
 import dev.sqlapp.data.db.dialect.clickhouse.util.ClickHouseNativeType;
@@ -260,18 +262,33 @@ public class ClickHouse extends Dialect {
 	}
 
 	@Override
-	public ClickHouseSqlSplitter createSqlSplitter() {
-		return new ClickHouseSqlSplitter(this);
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this, () -> new ClickHouseSqlSplitter(this));
 	}
 
+	/**
+	 * Backquoted names, always quoted, with backslash escapes; unquoted names keep
+	 * their case.
+	 */
 	@Override
-	public DefaultCase getDefaultCase() {
-		return DefaultCase.NonConvert;
-	}
+	protected IdentifierSyntax createIdentifierSyntax() {
+		return new IdentifierSyntax('`', '`', DefaultCase.NonConvert, true) {
+			@Override
+			public boolean needQuote(final String name) {
+				return name != null && !isQuoted(name);
+			}
 
-	@Override
-	public boolean storesMixedCaseIdentifiers() {
-		return true;
+			@Override
+			protected String doQuote(final String name) {
+				return "`" + name.replace("\\", "\\\\").replace("`", "\\`") + "`";
+			}
+
+			@Override
+			public String unquote(final String name) {
+				return isQuoted(name) ? name.substring(1, name.length() - 1).replace("\\`", "`").replace("\\\\", "\\")
+						: name;
+			}
+		};
 	}
 
 	@Override
@@ -292,31 +309,6 @@ public class ClickHouse extends Dialect {
 	@Override
 	public String[] getSystemSchema() {
 		return new String[] { "system", "information_schema", "INFORMATION_SCHEMA" };
-	}
-
-	@Override
-	public char getOpenQuote() {
-		return '`';
-	}
-
-	@Override
-	public char getCloseQuote() {
-		return '`';
-	}
-
-	@Override
-	public boolean needQuote(final String name) {
-		return name != null && !isQuoted(name);
-	}
-
-	@Override
-	protected String doQuote(final String name) {
-		return "`" + name.replace("\\", "\\\\").replace("`", "\\`") + "`";
-	}
-
-	@Override
-	public String unquote(final String name) {
-		return isQuoted(name) ? name.substring(1, name.length() - 1).replace("\\`", "`").replace("\\\\", "\\") : name;
 	}
 
 	@Override

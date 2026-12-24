@@ -38,6 +38,8 @@ import dev.sqlapp.data.db.datatype.FloatType;
 import dev.sqlapp.data.db.datatype.util.LengthColumnTypeMatcher;
 import dev.sqlapp.data.db.datatype.util.ColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.sybase.db.datatype.util.SybaseNumberColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.sybase.metadata.SybaseCatalogReader;
 import dev.sqlapp.data.db.dialect.sybase.sql.SybaseSqlFactoryRegistry;
@@ -77,14 +79,45 @@ public class Sybase extends Dialect {
 		return matched;
 	}
 
+	/**
+	 * Bracketed names. Qualified names join the parts as they are given, without
+	 * quoting them.
+	 */
 	@Override
-	public String quote(final String target) {
-		// ASE local temporary table identifiers must retain their leading '#'.
-		// Quoting the complete name as [#name] is rejected as ambiguous.
-		if (target != null && target.startsWith("#")) {
-			return target;
-		}
-		return super.quote(target);
+	protected IdentifierSyntax createIdentifierSyntax() {
+		return new IdentifierSyntax('[', ']') {
+			@Override
+			public String quote(final String target) {
+				// ASE local temporary table identifiers must retain their leading '#'.
+				// Quoting the complete name as [#name] is rejected as ambiguous.
+				if (target != null && target.startsWith("#")) {
+					return target;
+				}
+				return super.quote(target);
+			}
+
+			@Override
+			public String getObjectFullName(final String catalogName, final String schemaName,
+					final String objectName) {
+				final StringBuilder builder = new StringBuilder(
+						size(catalogName) + size(schemaName) + size(objectName) + 2);
+				if (!isEmpty(catalogName)) {
+					builder.append(catalogName);
+					builder.append('.');
+					if (!isEmpty(schemaName)) {
+						builder.append(schemaName);
+					}
+					builder.append('.');
+				} else {
+					if (!isEmpty(schemaName)) {
+						builder.append(schemaName);
+						builder.append('.');
+					}
+				}
+				builder.append(objectName);
+				return builder.toString();
+			}
+		};
 	}
 
 	protected static final Function<ColumnTypeMatcher, ColumnTypeMatcher> numberColumnTypeMatcherConverter = (
@@ -222,16 +255,6 @@ public class Sybase extends Dialect {
 		getDbDataTypes().registerRecommend(SMALLDATETIME, DATETIME);
 	}
 
-	@Override
-	public char getCloseQuote() {
-		return ']';
-	}
-
-	@Override
-	public char getOpenQuote() {
-		return '[';
-	}
-
 	/**
 	 * DB製品名
 	 */
@@ -299,26 +322,6 @@ public class Sybase extends Dialect {
 		return new SybaseCatalogReader(this);
 	}
 
-	@Override
-	public String getObjectFullName(final String catalogName, final String schemaName, final String objectName) {
-		final StringBuilder builder = new StringBuilder(size(catalogName) + size(schemaName) + size(objectName) + 2);
-		if (!isEmpty(catalogName)) {
-			builder.append(catalogName);
-			builder.append('.');
-			if (!isEmpty(schemaName)) {
-				builder.append(schemaName);
-			}
-			builder.append('.');
-		} else {
-			if (!isEmpty(schemaName)) {
-				builder.append(schemaName);
-				builder.append('.');
-			}
-		}
-		builder.append(objectName);
-		return builder.toString();
-	}
-
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -344,25 +347,21 @@ public class Sybase extends Dialect {
 		return new SybaseSqlBuilder(this);
 	}
 
+	/**
+	 * Statements containing ';' end with the {@code GO} batch separator.
+	 */
 	@Override
-	public SybaseSqlSplitter createSqlSplitter() {
-		return new SybaseSqlSplitter(this);
-	}
-
-	@Override
-	protected String doQuote(final String target) {
-		final StringBuilder builder = new StringBuilder(target.length() + 2);
-		builder.append(getOpenQuote()).append(target.replace("]", "]]")).append(getCloseQuote());
-		return builder.toString();
-	}
-
-	@Override
-	public void setChangeAndResetSqlDelimiter(final String sql, final SqlTerminator sqlTerminator) {
-		if (!sql.contains(";")) {
-			return;
-		}
-		sqlTerminator.setTerminator("GO");
-		sqlTerminator.setEndStatementTerminator("GO");
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this, () -> new SybaseSqlSplitter(this)) {
+			@Override
+			public void setChangeAndResetSqlDelimiter(final String sql, final SqlTerminator sqlTerminator) {
+				if (!sql.contains(";")) {
+					return;
+				}
+				sqlTerminator.setTerminator("GO");
+				sqlTerminator.setEndStatementTerminator("GO");
+			}
+		};
 	}
 
 	@Override

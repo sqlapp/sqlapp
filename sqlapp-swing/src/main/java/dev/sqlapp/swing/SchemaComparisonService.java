@@ -71,7 +71,7 @@ final class SchemaComparisonService {
 			}
 			// Serialize the factory's SQL using the dialect's delimiter policy.
 			// The generic WriterSqlExecutor always appends ';', even for custom delimiters.
-			final var delimiter = dialect.createSqlDelimiter(sql);
+			final var delimiter = dialect.getSqlScriptSyntax().createSqlDelimiter(sql);
 			final String start = delimiter.getStartStatementTerminator();
 			final String terminator = delimiter.getTerminator() == null || delimiter.getTerminator().isBlank() ? ";"
 					: delimiter.getTerminator();

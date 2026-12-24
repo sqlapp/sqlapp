@@ -64,14 +64,6 @@ public class Databricks extends Dialect {
 								: this instanceof Databricks13_3 || this instanceof Databricks11_3 ? 3 : 4;
 	}
 
-	@Override
-	public String getObjectFullName(String catalog, String schema, String object) {
-		if (catalog != null && !catalog.isEmpty() && (catalog.isBlank() || schema == null || schema.isBlank()))
-			throw new IllegalArgumentException(
-					"Databricks catalog-qualified objects require a schema: " + catalog + "." + object);
-		return super.getObjectFullName(catalog, schema, object);
-	}
-
 	/**
 	 * Creates a connection-specific profile from current_version, never JDBC
 	 * product versions.
@@ -327,29 +319,26 @@ public class Databricks extends Dialect {
 		return false;
 	}
 
+	/**
+	 * Backquoted names, always quoted.
+	 */
 	@Override
-	public DefaultCase getDefaultCase() {
-		return DefaultCase.NonConvert;
-	}
+	protected IdentifierSyntax createIdentifierSyntax() {
+		return new IdentifierSyntax('`', '`', DefaultCase.NonConvert, false) {
+			@Override
+			public boolean needQuote(final String name) {
+				return name != null && !name.isEmpty() && !isQuoted(name);
+			}
 
-	@Override
-	public char getOpenQuote() {
-		return '`';
-	}
-
-	@Override
-	public char getCloseQuote() {
-		return '`';
-	}
-
-	@Override
-	public boolean needQuote(String name) {
-		return name != null && !name.isEmpty() && !isQuoted(name);
-	}
-
-	@Override
-	protected String doQuote(String text) {
-		return "`" + text.replace("`", "``") + "`";
+			/** A catalog-qualified name also needs a schema. */
+			@Override
+			public String getObjectFullName(final String catalog, final String schema, final String object) {
+				if (catalog != null && !catalog.isEmpty() && (catalog.isBlank() || schema == null || schema.isBlank()))
+					throw new IllegalArgumentException(
+							"Databricks catalog-qualified objects require a schema: " + catalog + "." + object);
+				return super.getObjectFullName(catalog, schema, object);
+			}
+		};
 	}
 
 	@Override
@@ -368,8 +357,9 @@ public class Databricks extends Dialect {
 	}
 
 	@Override
-	public dev.sqlapp.data.db.dialect.databricks.util.DatabricksSqlSplitter createSqlSplitter() {
-		return new dev.sqlapp.data.db.dialect.databricks.util.DatabricksSqlSplitter(this);
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this,
+				() -> new dev.sqlapp.data.db.dialect.databricks.util.DatabricksSqlSplitter(this));
 	}
 
 	@Override

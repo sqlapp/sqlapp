@@ -6,6 +6,8 @@
 package dev.sqlapp.data.db.dialect;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.util.List;
 
@@ -18,20 +20,20 @@ import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
 
 /**
- * {@link Dialect#toText(java.util.Collection)} and
- * {@link Dialect#toTextFromSqlOperation(java.util.Collection)} render a script
- * that the dialect's splitter can split back into the same statements.
+ * {@link SqlScriptSyntax#toText(java.util.Collection)} and
+ * {@link SqlScriptSyntax#toTextFromSqlOperation(java.util.Collection)} render a
+ * script that the dialect's splitter can split back into the same statements.
  */
-class DialectToTextTest {
+class SqlScriptSyntaxTest {
 
-	private static final Dialect PLAIN = new Dialect(() -> null) {
+	private static final Dialect DIALECT = new Dialect(() -> null) {
 		private static final long serialVersionUID = 1L;
 	};
 
-	/** Switches the delimiter for statements containing ';', like MySQL. */
-	private static final Dialect SWITCHING = new Dialect(() -> null) {
-		private static final long serialVersionUID = 1L;
+	private static final SqlScriptSyntax PLAIN = DIALECT.getSqlScriptSyntax();
 
+	/** Switches the delimiter for statements containing ';', like MySQL. */
+	private static final SqlScriptSyntax SWITCHING = new SqlScriptSyntax(DIALECT) {
 		@Override
 		public void setChangeAndResetSqlDelimiter(String sql, SqlTerminator terminator) {
 			if (!sql.contains(";"))
@@ -43,9 +45,7 @@ class DialectToTextTest {
 	};
 
 	/** Uses the same text for terminator and end, like Oracle's '/'. */
-	private static final Dialect SLASH = new Dialect(() -> null) {
-		private static final long serialVersionUID = 1L;
-
+	private static final SqlScriptSyntax SLASH = new SqlScriptSyntax(DIALECT) {
 		@Override
 		public void setChangeAndResetSqlDelimiter(String sql, SqlTerminator terminator) {
 			if (!sql.contains(";"))
@@ -54,6 +54,32 @@ class DialectToTextTest {
 			terminator.setEndStatementTerminator("/");
 		}
 	};
+
+	@Test
+	void defaultDialectUsesTheSharedSplitterOnce() {
+		assertSame(PLAIN, DIALECT.getSqlScriptSyntax());
+		assertEquals(dev.sqlapp.data.db.dialect.util.SqlSplitter.class, DIALECT.createSqlSplitter().getClass());
+		assertNotSame(DIALECT.createSqlSplitter(), DIALECT.createSqlSplitter());
+	}
+
+	@Test
+	void dialectFactorySuppliesTheScriptRules() {
+		var dialect = new Dialect(() -> null) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected SqlScriptSyntax createSqlScriptSyntax() {
+				return new SqlScriptSyntax(this) {
+					@Override
+					public void setChangeAndResetSqlDelimiter(String sql, SqlTerminator terminator) {
+						terminator.setTerminator("GO");
+					}
+				};
+			}
+		};
+		assertEquals("SELECT 1\nGO\n", dialect.getSqlScriptSyntax()
+				.toTextFromSqlOperation(List.of(new SqlOperation("SELECT 1", SqlType.SELECT))));
+	}
 
 	@Test
 	void emptyInputRendersEmptyText() {

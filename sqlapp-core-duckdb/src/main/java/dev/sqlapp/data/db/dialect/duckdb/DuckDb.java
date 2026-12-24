@@ -34,6 +34,8 @@ import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.db.dialect.DefaultCase;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.duckdb.metadata.DuckDbCatalogReader;
 import dev.sqlapp.data.db.dialect.duckdb.sql.DuckDbSqlFactoryRegistry;
 import dev.sqlapp.data.db.dialect.duckdb.util.DuckDbJdbcTypeHandlers;
@@ -281,8 +283,8 @@ public class DuckDb extends Dialect {
 	}
 
 	@Override
-	public DuckDbSqlSplitter createSqlSplitter() {
-		return new DuckDbSqlSplitter(this);
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this, () -> new DuckDbSqlSplitter(this));
 	}
 
 	@Override
@@ -379,42 +381,22 @@ public class DuckDb extends Dialect {
 		return SYSTEM_SCHEMA.clone();
 	}
 
+	/**
+	 * Quotes names that are not plain identifiers or are reserved keywords;
+	 * unquoted names keep their case.
+	 */
 	@Override
-	public DefaultCase getDefaultCase() {
-		return DefaultCase.NonConvert;
-	}
-
-	@Override
-	public boolean storesMixedCaseIdentifiers() {
-		return true;
-	}
-
-	@Override
-	public char getOpenQuote() {
-		return '"';
-	}
-
-	@Override
-	public char getCloseQuote() {
-		return '"';
-	}
-
-	@Override
-	public boolean needQuote(final String target) {
-		if (target == null || target.isEmpty() || isQuoted(target)) {
-			return false;
-		}
-		return !target.matches("[A-Za-z_][A-Za-z0-9_]*") || RESERVED_KEYWORDS.contains(target.toUpperCase(Locale.ROOT));
-	}
-
-	@Override
-	protected String doQuote(final String target) {
-		return "\"" + target.replace("\"", "\"\"") + "\"";
-	}
-
-	@Override
-	public String unquote(final String target) {
-		return isQuoted(target) ? target.substring(1, target.length() - 1).replace("\"\"", "\"") : target;
+	protected IdentifierSyntax createIdentifierSyntax() {
+		return new IdentifierSyntax('"', '"', DefaultCase.NonConvert, true) {
+			@Override
+			public boolean needQuote(final String target) {
+				if (target == null || target.isEmpty() || isQuoted(target)) {
+					return false;
+				}
+				return !target.matches("[A-Za-z_][A-Za-z0-9_]*")
+						|| RESERVED_KEYWORDS.contains(target.toUpperCase(Locale.ROOT));
+			}
+		};
 	}
 
 	@Override

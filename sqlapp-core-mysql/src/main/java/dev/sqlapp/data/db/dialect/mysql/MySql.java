@@ -22,7 +22,6 @@ package dev.sqlapp.data.db.dialect.mysql;
 import static dev.sqlapp.util.CommonUtils.LEN_16MB;
 import static dev.sqlapp.util.CommonUtils.LEN_4GB;
 import static dev.sqlapp.util.CommonUtils.LEN_64KB;
-import static dev.sqlapp.util.CommonUtils.isEmpty;
 
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -38,6 +37,8 @@ import dev.sqlapp.data.db.datatype.util.TypeInformation;
 import dev.sqlapp.data.db.dialect.mysql.util.MySqlSpatialReference;
 import dev.sqlapp.data.db.dialect.DefaultCase;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.mysql.db.datatype.util.MysqlNumberColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.mysql.db.datatype.util.MysqlUnsignedNumberColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.mysql.metadata.MySqlCatalogReader;
@@ -338,14 +339,12 @@ public class MySql extends Dialect {
 		return "default";
 	}
 
+	/**
+	 * Backquoted names; unquoted names are converted to lower case.
+	 */
 	@Override
-	public char getCloseQuote() {
-		return '`';
-	}
-
-	@Override
-	public char getOpenQuote() {
-		return '`';
+	protected IdentifierSyntax createIdentifierSyntax() {
+		return new IdentifierSyntax('`', '`', DefaultCase.LowerCase, false);
 	}
 
 	/**
@@ -448,21 +447,6 @@ public class MySql extends Dialect {
 		return true;
 	}
 
-	/**
-	 * 入力された文字をDBの既定の文字に変換
-	 * 
-	 */
-	@Override
-	public String nativeCaseString(final String value) {
-		if (isEmpty(value)) {
-			return value;
-		}
-		if (isQuoted(value)) {
-			return value;
-		}
-		return value.toLowerCase();
-	}
-
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -489,15 +473,6 @@ public class MySql extends Dialect {
 		return numericTinyInt1 == ((MySql) obj).numericTinyInt1;
 	}
 
-	/**
-	 * DBが入力された文字を大文字、小文字で扱う方法
-	 * 
-	 */
-	@Override
-	public DefaultCase getDefaultCase() {
-		return DefaultCase.LowerCase;
-	}
-
 	@Override
 	public SqlFactoryRegistry createSqlFactoryRegistry() {
 		return new MySqlSqlFactoryRegistry(this);
@@ -508,23 +483,26 @@ public class MySql extends Dialect {
 		return new MySqlSqlBuilder(this);
 	}
 
+	/**
+	 * Statements containing ';' switch the terminator with {@code delimiter}.
+	 */
 	@Override
-	public MySqlSqlSplitter createSqlSplitter() {
-		return new MySqlSqlSplitter(this);
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this, () -> new MySqlSqlSplitter(this)) {
+			@Override
+			public void setChangeAndResetSqlDelimiter(final String sql, final SqlTerminator sqlTerminator) {
+				if (!sql.contains(";")) {
+					return;
+				}
+				final String del = getDelimiter(sql, DELIMITERS);
+				sqlTerminator.setStartStatementTerminator("delimiter " + del);
+				sqlTerminator.setTerminator(del);
+				sqlTerminator.setEndStatementTerminator("delimiter ;");
+			}
+		};
 	}
 
 	private static String[] DELIMITERS = new String[] { "@", "$", "%", "/", "!" };
-
-	@Override
-	public void setChangeAndResetSqlDelimiter(final String sql, final SqlTerminator sqlTerminator) {
-		if (!sql.contains(";")) {
-			return;
-		}
-		final String del = getDelimiter(sql, DELIMITERS);
-		sqlTerminator.setStartStatementTerminator("delimiter " + del);
-		sqlTerminator.setTerminator(del);
-		sqlTerminator.setEndStatementTerminator("delimiter ;");
-	}
 
 	@Override
 	public boolean supportsRowValueComparison() {

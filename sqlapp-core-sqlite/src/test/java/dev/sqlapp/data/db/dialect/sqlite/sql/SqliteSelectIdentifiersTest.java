@@ -71,7 +71,7 @@ class SqliteSelectIdentifiersTest {
 					query.setString(1, name);
 					try (var result = query.executeQuery()) {
 						assertTrue(result.next());
-						assertEquals(dialect.nativeCaseString(name), result.getString(1));
+						assertEquals(dialect.getIdentifierSyntax().nativeCaseString(name), result.getString(1));
 					}
 				}
 				assertEquals(name, dialect.unquote(dialect.quote(name)));
@@ -128,7 +128,7 @@ class SqliteSelectIdentifiersTest {
 		try (var connection = DriverManager.getConnection("jdbc:sqlite::memory:");
 				var statement = connection.createStatement()) {
 			for (var quoted : List.of("[order]", "\"a]\"\"b\"")) {
-				assertTrue(dialect.isQuoted(quoted));
+				assertTrue(dialect.getIdentifierSyntax().isQuoted(quoted));
 				assertEquals(quoted, dialect.quote(quoted));
 				try (var result = statement.executeQuery("SELECT 1 AS " + quoted)) {
 					assertEquals(dialect.unquote(quoted), result.getMetaData().getColumnName(1));
@@ -136,7 +136,7 @@ class SqliteSelectIdentifiersTest {
 			}
 			assertNull(dialect.unquote(null));
 			assertEquals("", dialect.unquote(""));
-			assertFalse(dialect.isQuoted("["));
+			assertFalse(dialect.getIdentifierSyntax().isQuoted("["));
 		}
 	}
 

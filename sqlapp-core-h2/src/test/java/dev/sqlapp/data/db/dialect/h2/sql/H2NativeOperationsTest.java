@@ -167,7 +167,7 @@ class H2NativeOperationsTest {
 		assertNotNull(modern.getCatalogReader().getSchemaReader().getSynonymReader());
 		for (var dialect : List.of(old, modern))
 			for (String name : List.of("SELECT", "VALUE", "a\"b", "mixedCase", "日本語", "12NAME", "123")) {
-				assertTrue(dialect.needQuote(name));
+				assertTrue(dialect.getIdentifierSyntax().needQuote(name));
 				assertEquals(name, dialect.unquote(dialect.quote(name)));
 			}
 		var registry = modern.createSqlFactoryRegistry();

@@ -400,7 +400,7 @@ public abstract class AbstractSqlFactory<T, S extends AbstractSqlBuilder<?>> imp
 	}
 
 	protected void initialize(final SqlOperation operation) {
-		this.getDialect().setChangeAndResetSqlDelimiter(operation.getSqlText(), operation);
+		this.getDialect().getSqlScriptSyntax().setChangeAndResetSqlDelimiter(operation.getSqlText(), operation);
 	}
 
 	/**
@@ -505,7 +505,7 @@ public abstract class AbstractSqlFactory<T, S extends AbstractSqlBuilder<?>> imp
 	 * @return クォートされた名前
 	 */
 	protected String getQuoteName(final Column column) {
-		if (getDialect() != null && getDialect().needQuote(column.getName())) {
+		if (getDialect() != null && getDialect().getIdentifierSyntax().needQuote(column.getName())) {
 			if (this.getOptions().isQuateColumnName()) {
 				return getDialect().quote(column.getName());
 			} else {
@@ -522,7 +522,7 @@ public abstract class AbstractSqlFactory<T, S extends AbstractSqlBuilder<?>> imp
 	 * @param column Column
 	 */
 	protected String getQuoteName(final String prefix, final Column column) {
-		if (getDialect() != null && getDialect().needQuote(column.getName())) {
+		if (getDialect() != null && getDialect().getIdentifierSyntax().needQuote(column.getName())) {
 			if (this.getOptions().isQuateColumnName()) {
 				return combine(prefix, getDialect().quote(column.getName()));
 			} else {

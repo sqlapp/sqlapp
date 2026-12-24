@@ -35,7 +35,7 @@ final class OracleIotLocalIndexMaintenance {
 	private static String identifier(String value, Dialect dialect, OracleSqlBuilder builder) {
 		if (value == null)
 			return null;
-		if (dialect.isQuoted(value))
+		if (dialect.getIdentifierSyntax().isQuoted(value))
 			return dialect.unquote(value);
 		return builder.isQuateObjectName() ? value : value.toUpperCase(Locale.ROOT);
 	}

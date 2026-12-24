@@ -80,12 +80,16 @@
   (`NOCACHE`、`NO CACHE`、またはPostgreSQL、CockroachDB、H2、DB2、SAP HANA、Verticaの`CACHE 1`)、`n`は`CACHE n`です。
   リーダー、シーケンスと識別列のSQLファクトリ、Schema XMLの属性を同時に変えました。
   [アップグレード](../upgrading.md#sequence-and-identity-cache-size)を参照してください。
-- [ ] `Dialect`(2,017行、publicまたはprotectedのメソッド約160個)の分割: 2026-12-24に確認しました。
-  Dialectモジュールのオーバーライドは、`supports*`または`requires*`が約450、`quote`/`needQuote`/`getOpenQuote`/
-  `getCloseQuote`/`unquote`が44、`toStringLiteral`と`getSqlValueDefinition`が31、
-  `createSqlSplitter`と`setChangeAndResetSqlDelimiter`が25です。提案する順序: まず識別子(引用符、大文字小文字、完全名)と
-  スクリプト処理(分割、区切り文字、コメント)を、各Dialectがファクトリメソッドで作る部品オブジェクトへ移し、次にリテラルを移します。
-  識別子とスクリプト処理の移動で方式を確かめるまで、機能フラグは`Dialect`に残します。
+- [x] `Dialect`の分割の最初の2段階(2026-12-24): 識別子(引用符、大文字小文字、引用、完全名)を`IdentifierSyntax`へ、
+  スクリプト処理(分割、区切り文字の切り替え、スクリプトの出力)を`SqlScriptSyntax`へ移しました。
+  各Dialectは`createIdentifierSyntax()`と`createSqlScriptSyntax()`でこれらを作ります。通常は引用符、大文字小文字、
+  分割処理をコンストラクタへ渡すだけです。`Dialect`には委譲する`final`の`quote`、`quoteIdentifier`、`unquote`、
+  `getObjectFullName`、`createSqlSplitter`が残り、2,017行から1,798行になりました。既定と同じ処理を繰り返していた
+  11個の`doQuote`のオーバーライドは削除しました。
+  [アップグレード](../upgrading.md#dialect-identifier-and-script-rules)を参照してください。
+- [ ] `Dialect`の分割の次の段階: リテラル(`toStringLiteral`、`toStandardStringLiteral`、`getSqlValueDefinition`、
+  オーバーライド31個)を同じ方式で移し、その後、識別子とスクリプト処理の移動で方式を確かめたうえで、約450個の
+  `supports*`または`requires*`の機能フラグを移すかどうかを決めます。
 - [x] `SequenceProperty.setSequenceName`がSchemaと共有している`Sequence`の名前をその場で変えていました
   (`ColumnTest`で再現)。現在は別のシーケンスを参照し、そのオブジェクトが所有するシーケンスだけ名前を変えます。
 

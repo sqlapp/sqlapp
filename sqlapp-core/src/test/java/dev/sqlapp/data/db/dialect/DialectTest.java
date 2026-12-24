@@ -144,21 +144,17 @@ public class DialectTest {
 	@Test
 	public void bracketAndBacktickIdentifiersRoundTrip() {
 		for (char open : new char[] { '[', '`' }) {
+			final char close = open == '[' ? ']' : open;
 			Dialect custom = new Dialect(null) {
 				@Override
-				public char getOpenQuote() {
-					return open;
-				}
-
-				@Override
-				public char getCloseQuote() {
-					return open == '[' ? ']' : open;
+				protected IdentifierSyntax createIdentifierSyntax() {
+					return new IdentifierSyntax(open, close);
 				}
 			};
 			for (String name : new String[] { "A B", "A]B", "A`B", "1ABC" }) {
 				assertEquals(name, custom.unquote(custom.quote(name)));
 			}
-			String quoted = open + "A B" + custom.getCloseQuote();
+			String quoted = open + "A B" + close;
 			assertEquals(quoted, custom.quote(quoted));
 		}
 	}

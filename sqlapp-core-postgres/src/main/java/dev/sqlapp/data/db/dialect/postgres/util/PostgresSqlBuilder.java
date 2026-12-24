@@ -85,7 +85,8 @@ public class PostgresSqlBuilder extends AbstractSqlBuilder<PostgresSqlBuilder> {
 			argumentDirection(argument);
 		if (argument.getName() != null && !Boolean.parseBoolean(argument.getSpecifics().get("UNNAMED_ARGUMENT"))) {
 			String name = argument.getName();
-			_add(isQuateObjectName() && getDialect().needQuote(name) ? getDialect().quote(name) : name).space();
+			_add(isQuateObjectName() && getDialect().getIdentifierSyntax().needQuote(name) ? getDialect().quote(name)
+					: name).space();
 		}
 		typeDefinition(argument);
 		if (argument.getDirection() != ParameterDirection.Output && argument.getDefaultValue() != null)

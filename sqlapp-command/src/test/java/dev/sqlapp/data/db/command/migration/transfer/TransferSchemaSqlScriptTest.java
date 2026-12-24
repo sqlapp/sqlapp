@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.util.SqlTerminator;
 
 class TransferSchemaSqlScriptTest {
@@ -32,12 +33,15 @@ class TransferSchemaSqlScriptTest {
 	void honorsStartTerminatorAndResetFromActualTargetPolicy() {
 		var dialect = new Dialect(null) {
 			@Override
-			public SqlTerminator createSqlDelimiter(String sql) {
-				var result = new SqlTerminator();
-				result.setStartStatementTerminator("DELIMITER $$");
-				result.setTerminator("$$");
-				result.setEndStatementTerminator("DELIMITER ;");
-				return result;
+			protected SqlScriptSyntax createSqlScriptSyntax() {
+				return new SqlScriptSyntax(this) {
+					@Override
+					public void setChangeAndResetSqlDelimiter(String sql, SqlTerminator result) {
+						result.setStartStatementTerminator("DELIMITER $$");
+						result.setTerminator("$$");
+						result.setEndStatementTerminator("DELIMITER ;");
+					}
+				};
 			}
 		};
 		var plan = new TransferSchemaPreparation.Plan("plan",
@@ -59,10 +63,13 @@ class TransferSchemaSqlScriptTest {
 	void batchSeparatorIsNotMistakenForTheSuffixOfAnIdentifier() {
 		var dialect = new Dialect(null) {
 			@Override
-			public SqlTerminator createSqlDelimiter(String sql) {
-				var result = new SqlTerminator();
-				result.setTerminator("GO");
-				return result;
+			protected SqlScriptSyntax createSqlScriptSyntax() {
+				return new SqlScriptSyntax(this) {
+					@Override
+					public void setChangeAndResetSqlDelimiter(String sql, SqlTerminator result) {
+						result.setTerminator("GO");
+					}
+				};
 			}
 		};
 		var plan = new TransferSchemaPreparation.Plan("plan",

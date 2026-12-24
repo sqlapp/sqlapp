@@ -668,7 +668,7 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Seri
 	protected T appendQuoteName(final String name) {
 		if (forceQuoteNames && getDialect() != null && isQuateObjectName())
 			return appendElement(getDialect().quoteIdentifier(name));
-		if (getDialect() != null && getDialect().needQuote(name)) {
+		if (getDialect() != null && getDialect().getIdentifierSyntax().needQuote(name)) {
 			if (this.isQuateObjectName()) {
 				appendElement(getDialect().quote(name));
 			} else {
@@ -692,7 +692,7 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Seri
 		}
 		if (forceQuoteNames && getDialect() != null && isQuateObjectName())
 			return appendElement(prefix + getDialect().quoteIdentifier(name));
-		if (getDialect() != null && getDialect().needQuote(name)) {
+		if (getDialect() != null && getDialect().getIdentifierSyntax().needQuote(name)) {
 			if (this.isQuateObjectName()) {
 				appendElement(prefix + getDialect().quote(name));
 			} else {
@@ -723,7 +723,7 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Seri
 		final String _pre = prefix == null ? "" : prefix;
 		if (forceQuoteNames && getDialect() != null && isQuateColumnName())
 			return appendElement(_pre + getDialect().quoteIdentifier(name));
-		if (getDialect() != null && getDialect().needQuote(name)) {
+		if (getDialect() != null && getDialect().getIdentifierSyntax().needQuote(name)) {
 			if (this.isQuateColumnName()) {
 				appendElement(_pre + getDialect().quote(name));
 			} else {

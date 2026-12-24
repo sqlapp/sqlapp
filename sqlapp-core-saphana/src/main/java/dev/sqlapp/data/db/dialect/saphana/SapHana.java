@@ -24,6 +24,8 @@ import static dev.sqlapp.util.CommonUtils.LEN_2GB;
 import java.util.function.Supplier;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.SqlScriptSyntax;
 import dev.sqlapp.data.db.dialect.saphana.metadata.SapHanaCatalogReader;
 import dev.sqlapp.data.db.dialect.saphana.partition.SapHanaPartitionApplySupport;
 import dev.sqlapp.data.db.dialect.saphana.partition.SapHanaPartitionDdlFactory;
@@ -342,14 +344,21 @@ public class SapHana extends Dialect {
 		return false;
 	}
 
+	/**
+	 * Keywords and names not starting with a letter are also quoted.
+	 */
 	@Override
-	public char getCloseQuote() {
-		return '"';
-	}
-
-	@Override
-	public char getOpenQuote() {
-		return '"';
+	protected IdentifierSyntax createIdentifierSyntax() {
+		return new IdentifierSyntax() {
+			@Override
+			public boolean needQuote(final String target) {
+				if (target == null || target.isEmpty() || isQuoted(target)) {
+					return false;
+				}
+				return IDENTIFIER_KEYWORDS.contains(target.toUpperCase(java.util.Locale.ROOT))
+						|| !Character.isLetter(target.charAt(0)) || super.needQuote(target);
+			}
+		};
 	}
 
 	private static final java.util.Set<String> IDENTIFIER_KEYWORDS = java.util.Set.of("ALL", "ALTER", "ARRAY", "AS",
@@ -364,20 +373,6 @@ public class SapHana extends Dialect {
 			"SELECT", "SESSION_USER", "SET", "SQL", "START", "SYSUUID", "TABLE", "TABLESAMPLE", "TO", "TOP", "TRAILING",
 			"TRUE", "UNION", "UNKNOWN", "UNNEST", "USING", "UTCTIMESTAMP", "VALUES", "WHEN", "WHERE", "WHILE", "WINDOW",
 			"WITH", "WITHIN");
-
-	@Override
-	public boolean needQuote(final String target) {
-		if (target == null || target.isEmpty() || isQuoted(target)) {
-			return false;
-		}
-		return IDENTIFIER_KEYWORDS.contains(target.toUpperCase(java.util.Locale.ROOT))
-				|| !Character.isLetter(target.charAt(0)) || super.needQuote(target);
-	}
-
-	@Override
-	protected String doQuote(final String target) {
-		return "\"" + target.replace("\"", "\"\"") + "\"";
-	}
 
 	@Override
 	public boolean supportsDropCascade() {
@@ -431,8 +426,8 @@ public class SapHana extends Dialect {
 	}
 
 	@Override
-	public SapHanaSqlSplitter createSqlSplitter() {
-		return new SapHanaSqlSplitter(this);
+	protected SqlScriptSyntax createSqlScriptSyntax() {
+		return new SqlScriptSyntax(this, () -> new SapHanaSqlSplitter(this));
 	}
 
 	@Override

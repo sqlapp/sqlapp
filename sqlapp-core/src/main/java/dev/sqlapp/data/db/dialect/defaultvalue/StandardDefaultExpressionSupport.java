@@ -111,7 +111,7 @@ public class StandardDefaultExpressionSupport implements DefaultExpressionSuppor
 
 	/** Case of an unquoted identifier as this dialect stores it. */
 	protected String fold(final String identifier) {
-		return switch (getDialect().getDefaultCase()) {
+		return switch (getDialect().getIdentifierSyntax().getDefaultCase()) {
 		case UpperCase -> identifier.toUpperCase(java.util.Locale.ROOT);
 		case LowerCase -> identifier.toLowerCase(java.util.Locale.ROOT);
 		default -> identifier;

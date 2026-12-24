@@ -28,6 +28,7 @@ import java.util.function.Supplier;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.datatype.util.TypeInformation;
+import dev.sqlapp.data.db.dialect.IdentifierSyntax;
 import dev.sqlapp.data.db.dialect.phoenix.metadata.PhoenixCatalogReader;
 import dev.sqlapp.data.db.dialect.phoenix.sql.PhoenixSqlFactoryRegistry;
 import dev.sqlapp.data.db.dialect.phoenix.util.PhoenixSqlBuilder;
@@ -88,16 +89,19 @@ public class Phoenix extends Dialect {
 		}
 	}
 
+	/**
+	 * Phoenix exposes tenant identity as JDBC catalog metadata, but selects it on
+	 * the connection, so qualified names have no catalog.
+	 */
 	@Override
-	public String getObjectFullName(String catalogName, String schemaName, String objectName) {
-		// Phoenix exposes tenant identity as JDBC catalog metadata, but selects it on
-		// the connection.
-		return super.getObjectFullName(null, schemaName, objectName);
-	}
-
-	@Override
-	protected String doQuote(final String target) {
-		return getOpenQuote() + target.replace("\"", "\"\"") + getCloseQuote();
+	protected IdentifierSyntax createIdentifierSyntax() {
+		return new IdentifierSyntax() {
+			@Override
+			public String getObjectFullName(final String catalogName, final String schemaName,
+					final String objectName) {
+				return super.getObjectFullName(null, schemaName, objectName);
+			}
+		};
 	}
 
 	/**
