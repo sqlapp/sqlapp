@@ -36,4 +36,20 @@ class PostgresSequenceRestartSqlTest {
 		assertEquals("ALTER SEQUENCE s NO MAXVALUE CACHE 1 RESTART WITH 9", sql.get(0).getSqlText());
 		assertEquals("COMMENT ON SEQUENCE s IS NULL", sql.get(1).getSqlText());
 	}
+
+	@Test
+	void noCacheIsCacheOneAndNegativeSizesFail() {
+		var registry = DialectHolder.postgreSQL180.createSqlFactoryRegistry();
+		var sequence = new Sequence("s");
+		assertFalse(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText().contains("CACHE"));
+		sequence.setCacheSize(0);
+		assertTrue(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText().endsWith(" CACHE 1"));
+		sequence.setCacheSize(20);
+		assertTrue(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText().endsWith(" CACHE 20"));
+		var difference = sequence.diff(sequence.clone().setCacheSize(0), new DefaultSchemaEqualsHandler());
+		assertEquals("ALTER SEQUENCE s CACHE 1",
+				registry.getSqlFactory(difference).createDiffSql(difference).get(0).getSqlText());
+		sequence.setCacheSize(-1);
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(sequence, SqlType.CREATE));
+	}
 }

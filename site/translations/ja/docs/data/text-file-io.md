@@ -2,7 +2,21 @@
 
 [データ処理](README.md)
 
-`dev.sqlapp.util.file` は、CSV、TSV、および固定幅のテキスト リーダーおよびライターを提供します。 try-with-resources を使用してパーサーとライターを閉じます。 `CsvParser`、`TsvParser`、または `FixedWidthParser` で `read()` を呼び出すと、自動的に解析が開始されます。後続の呼び出しは現在の位置から続行され、EOF で `null` を返します。明示的な `beginParsing()` 呼び出しは引き続きサポートされます。
+`dev.sqlapp.util.file` は、CSV と TSV のリーダーとライター、および固定バイト長レコードのリーダーとライターを提供します。 try-with-resources を使用してパーサーとライターを閉じます。 `CsvParser` または `TsvParser` で `read()` を呼び出すと、自動的に解析が開始されます。後続の呼び出しは現在の位置から続行され、EOF で `null` を返します。明示的な `beginParsing()` 呼び出しは引き続きサポートされます。
+
+コンストラクターは設定を変えるコールバックを受け取ります。既定のままでよければ空にします。
+
+```java
+try (var parser = new CsvParser(reader, settings -> {
+	settings.setDelimiter(';');
+	settings.setLineSeparatorDetection(false);
+	settings.setLineSeparator("\n");
+})) {
+	parser.readAll((row, index) -> System.out.println(String.join("|", row)));
+}
+```
+
+設定の型は `CsvParserSettings`、`TsvParserSettings`、`CsvWriterSettings`、`TsvWriterSettings` です。設定しない項目は既定値のままです。 `CsvParser` は既定で Excel が書く形式を読みます。行区切りを検出し、`""` を空文字列、空のフィールドを `null` として読み、空白を残し、コメント行はなく、quoted 値の中のエスケープされていない引用符はエラーです。 `TsvParser` は `\t`、`\n`、`\r`、`\\` をデコードし、値の前後の空白を除き、`#` で始まる行を読み飛ばします。パーサーは `setMaxCharsPerColumn` と `setMaxColumns` を設定しない限り、4096 文字を超える値と 512 個を超える値を持つレコードをエラーにします。ライターはこれらを制限しません。 `FileType.CSV`、`SSV`(セミコロン区切り)、`TSV` は既定の設定でパーサーとライターを作ります。
 
 `FixedByteLengthParser` は、設定されたフィールドのバイト長とエンコードされた `lineBreak` バイト (既定では LF) を使用してレコードを読み取ります。 `readAll()` は、改行バイトを含む各完全なレコードをゼロから始まるインデックスとともに配信します。 `readAllRecord()` は、完全なレコードを Schema 行に変換します。どちらのメソッドも短いストリーム読み取りを蓄積し、最後に設定された改行が欠落している場合など、レコードの途中で EOF が発生した場合は `EOFException` をスローします。障害以前の完全な記録はすでに提供されています。行区切り文字のないレコードの場合は、`lineBreak` を空の文字列に設定します。
 

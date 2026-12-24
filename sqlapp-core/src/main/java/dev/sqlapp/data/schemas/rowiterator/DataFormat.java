@@ -158,14 +158,12 @@ public enum DataFormat {
 
 		@Override
 		public TextFileWriter createCsvListWriter(final Writer writer) {
-			return new TextFileWriter(getFileType(), writer, setting -> {
-			});
+			return new TextFileWriter(getFileType(), writer);
 		}
 
 		@Override
 		public TextFileReader createCsvListReader(final Reader reader) {
-			return new TextFileReader(getFileType(), reader, setting -> {
-			});
+			return new TextFileReader(getFileType(), reader);
 		}
 
 		@Override
@@ -196,14 +194,12 @@ public enum DataFormat {
 
 		@Override
 		public TextFileWriter createCsvListWriter(final Writer writer) {
-			return new TextFileWriter(getFileType(), writer, setting -> {
-			});
+			return new TextFileWriter(getFileType(), writer);
 		}
 
 		@Override
 		public TextFileReader createCsvListReader(final Reader reader) {
-			return new TextFileReader(getFileType(), reader, setting -> {
-			});
+			return new TextFileReader(getFileType(), reader);
 		}
 
 		@Override
@@ -234,14 +230,12 @@ public enum DataFormat {
 
 		@Override
 		public TextFileWriter createCsvListWriter(final Writer writer) {
-			return new TextFileWriter(getFileType(), writer, setting -> {
-			});
+			return new TextFileWriter(getFileType(), writer);
 		}
 
 		@Override
 		public TextFileReader createCsvListReader(final Reader reader) {
-			return new TextFileReader(getFileType(), reader, setting -> {
-			});
+			return new TextFileReader(getFileType(), reader);
 		}
 
 		@Override

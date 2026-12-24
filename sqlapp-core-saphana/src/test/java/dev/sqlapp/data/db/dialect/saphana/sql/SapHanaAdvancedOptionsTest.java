@@ -232,7 +232,7 @@ class SapHanaAdvancedOptionsTest {
 	void altersSequenceWithoutImplicitRestartOnDiff() {
 		var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
 		var original = new Sequence("S").setStartValue(10).setIncrementBy(2).setCacheSize(5);
-		var target = original.clone().setCache(false).setCycle(false);
+		var target = original.clone().setCacheSize(0).setCycle(false);
 		String sql = registry.createSql(original.diff(target), SqlType.ALTER).getFirst().getSqlText();
 		assertTrue(sql.contains("NO CACHE"), sql);
 		assertFalse(sql.contains("RESTART"), sql);

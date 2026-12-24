@@ -45,7 +45,7 @@ public class SapHanaAlterSequenceFactory extends AbstractAlterSequenceFactory<Sa
 		if (sequence.getMaxValue() != null)
 			builder._add(" MAXVALUE ")._add(sequence.getMaxValue());
 		builder._add(sequence.isCycle() ? " CYCLE" : " NO CYCLE");
-		if (!sequence.isCache() || sequence.getCacheSize() != null && sequence.getCacheSize() <= 1)
+		if (sequence.getCacheSize() != null && sequence.getCacheSize() <= 1)
 			builder._add(" NO CACHE");
 		else if (sequence.getCacheSize() != null)
 			builder._add(" CACHE ")._add(sequence.getCacheSize());

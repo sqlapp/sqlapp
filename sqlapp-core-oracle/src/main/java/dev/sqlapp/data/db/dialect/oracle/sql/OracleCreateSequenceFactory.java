@@ -69,8 +69,6 @@ public class OracleCreateSequenceFactory extends AbstractCreateSequenceFactory<O
 		if (Boolean.parseBoolean(sequence.getSpecifics().get("EXTEND"))
 				&& !Boolean.parseBoolean(sequence.getSpecifics().get("SCALE")))
 			throw new IllegalArgumentException("Sequence EXTEND requires SCALE");
-		if (!sequence.isCache() && sequence.getCacheSize() == null)
-			builder.space()._add("NOCACHE");
 		if (sequence.isOrder())
 			builder.space()._add("ORDER");
 	}

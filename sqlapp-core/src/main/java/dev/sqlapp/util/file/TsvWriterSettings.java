@@ -17,11 +17,14 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-package dev.sqlapp.data.schemas.properties;
+package dev.sqlapp.util.file;
 
-public interface CacheProperty<T> {
+/**
+ * Settings of a {@link TsvWriter}. A tab, a line break or a backslash in a value
+ * is written as {@code \t}, {@code \n}, {@code \r} or {@code \\}.
+ */
+public final class TsvWriterSettings extends TextWriterSettings {
 
-	boolean isCache();
-
-	T setCache(boolean value);
+	TsvWriterSettings() {
+	}
 }

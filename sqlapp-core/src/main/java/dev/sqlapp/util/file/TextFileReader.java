@@ -17,6 +17,7 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
+
 package dev.sqlapp.util.file;
 
 import java.io.File;
@@ -24,44 +25,33 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
 import java.nio.charset.Charset;
-import java.util.function.Consumer;
-
-import com.univocity.parsers.common.AbstractParser;
-import com.univocity.parsers.common.CommonParserSettings;
-import com.univocity.parsers.common.Format;
 
 public class TextFileReader implements AutoCloseable {
 
-	private final AbstractFileParser<? extends AbstractParser<?>, ? extends CommonParserSettings<?>> fileParser;
+	private final AbstractFileParser fileParser;
 
-	public TextFileReader(
-			final AbstractFileParser<? extends AbstractParser<?>, ? extends CommonParserSettings<?>> fileParser) {
+	public TextFileReader(final AbstractFileParser fileParser) {
 		this.fileParser = fileParser;
 	}
 
-	public <X extends CommonParserSettings<? extends Format>> TextFileReader(final FileType fileType,
-			final Reader reader, final Consumer<X> setting) {
-		this.fileParser = fileType.createParser(reader, setting);
+	public TextFileReader(final FileType fileType, final Reader reader) {
+		this.fileParser = fileType.createParser(reader);
 	}
 
-	public <X extends CommonParserSettings<? extends Format>> TextFileReader(final FileType fileType, final File file,
-			final Charset charset, final Consumer<X> setting) {
-		this.fileParser = fileType.createParser(file, charset, setting);
+	public TextFileReader(final FileType fileType, final File file, final Charset charset) {
+		this.fileParser = fileType.createParser(file, charset);
 	}
 
-	public <X extends CommonParserSettings<? extends Format>> TextFileReader(final FileType fileType,
-			final InputStream is, final Charset charset, final Consumer<X> setting) {
-		this.fileParser = fileType.createParser(is, charset, setting);
+	public TextFileReader(final FileType fileType, final InputStream is, final Charset charset) {
+		this.fileParser = fileType.createParser(is, charset);
 	}
 
-	public <X extends CommonParserSettings<? extends Format>> TextFileReader(final FileType fileType, final File file,
-			final String charset, final Consumer<X> setting) {
-		this.fileParser = fileType.createParser(file, charset, setting);
+	public TextFileReader(final FileType fileType, final File file, final String charset) {
+		this.fileParser = fileType.createParser(file, charset);
 	}
 
-	public <X extends CommonParserSettings<? extends Format>> TextFileReader(final FileType fileType,
-			final InputStream is, final String charset, final Consumer<X> setting) {
-		this.fileParser = fileType.createParser(is, charset, setting);
+	public TextFileReader(final FileType fileType, final InputStream is, final String charset) {
+		this.fileParser = fileType.createParser(is, charset);
 	}
 
 	/**

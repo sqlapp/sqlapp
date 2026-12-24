@@ -9,9 +9,11 @@ import dev.sqlapp.data.db.sql.SqlType;
 
 class H2SequenceRoundTripTest {
 	@Test
-	void supportsExplicitNoCacheWithoutASizeAndRejectsNegativeSizes() {
+	void zeroCacheIsNoCacheAndNegativeSizesFail() {
 		var registry = dev.sqlapp.data.db.dialect.h2.DialectHolder.defaultDialect200.createSqlFactoryRegistry();
-		var sequence = new dev.sqlapp.data.schemas.Sequence("audit_seq").setCache(false);
+		var sequence = new dev.sqlapp.data.schemas.Sequence("audit_seq");
+		assertFalse(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText().contains("CACHE"));
+		sequence.setCacheSize(0);
 		assertTrue(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText().contains("NO CACHE"));
 		sequence.setCacheSize(-1);
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(sequence, SqlType.CREATE));
@@ -33,7 +35,7 @@ class H2SequenceRoundTripTest {
 				assertEquals(cycle, sequence.isCycle());
 				assertEquals(5, sequence.getMinValue().intValue());
 				assertEquals(1000, sequence.getMaxValue().intValue());
-				assertFalse(sequence.isCache());
+				assertEquals(0, sequence.getCacheSize());
 				var ddl = dialect.createSqlFactoryRegistry().createSql(sequence, SqlType.CREATE);
 				statement.execute("DROP SEQUENCE AUDIT_SEQ");
 				for (var sql : ddl) {
@@ -46,7 +48,7 @@ class H2SequenceRoundTripTest {
 				assertEquals(sequence.getMaxValue(), recreated.getMaxValue());
 				assertEquals(sequence.getIncrementBy(), recreated.getIncrementBy());
 				assertEquals(cycle, recreated.isCycle());
-				assertFalse(recreated.isCache());
+				assertEquals(0, recreated.getCacheSize());
 				statement.execute("DROP SEQUENCE AUDIT_SEQ");
 			}
 		}

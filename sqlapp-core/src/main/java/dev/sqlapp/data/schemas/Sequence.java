@@ -27,7 +27,6 @@ import javax.xml.stream.XMLStreamException;
 import dev.sqlapp.data.converter.Converter;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.datatype.DataType;
-import dev.sqlapp.data.schemas.properties.CacheProperty;
 import dev.sqlapp.data.schemas.properties.CacheSizeProperty;
 import dev.sqlapp.data.schemas.properties.CycleProperty;
 import dev.sqlapp.data.schemas.properties.DataTypeProperties;
@@ -53,7 +52,7 @@ public final class Sequence extends AbstractSchemaObject<Sequence>
 		implements HasParent<SequenceCollection>, DataTypeProperties<Sequence>, PrecisionProperty<Sequence>,
 		ScaleProperty<Sequence>, MinValueProperty<Sequence>, MaxValueProperty<Sequence>, IncrementByProperty<Sequence>,
 		CacheSizeProperty<Sequence>, StartValueProperty<Sequence>, LastValueProperty<Sequence>, CycleProperty<Sequence>,
-		CacheProperty<Sequence>, SequenceOrderProperty<Sequence> {
+		SequenceOrderProperty<Sequence> {
 	/**
 	 * serialVersionUID
 	 */
@@ -72,7 +71,10 @@ public final class Sequence extends AbstractSchemaObject<Sequence>
 	private BigInteger maxValue = null;
 	/** ステップ */
 	private BigInteger incrementBy = null;
-	/** キャッシュサイズ */
+	/**
+	 * キャッシュサイズ。nullはDBの既定値、0はキャッシュなし(NOCACHE、NO CACHE、またはCACHE 1をキャッシュなしとするDBのCACHE
+	 * 1)、nはCACHE n。
+	 */
 	private Integer cacheSize = null;
 	/** 開始番号 */
 	private BigInteger startValue = null;
@@ -87,8 +89,6 @@ public final class Sequence extends AbstractSchemaObject<Sequence>
 	private static final Converter<BigInteger> converter = Converters.getDefault().getConverter(BigInteger.class);
 	/** サイクル */
 	private boolean cycle = (Boolean) SchemaProperties.CYCLE.getDefaultValue();
-	/** キャッシュ */
-	private boolean cache = (Boolean) SchemaProperties.CACHE.getDefaultValue();
 	/** 順番 */
 	private boolean order = (Boolean) SchemaProperties.SEQUENCE_ORDER.getDefaultValue();
 	/** DECIMAL指定時の桁 */
@@ -213,7 +213,6 @@ public final class Sequence extends AbstractSchemaObject<Sequence>
 		if (this.cycle) {
 			builder.add(SchemaProperties.CYCLE, this.isCycle());
 		}
-		builder.add(SchemaProperties.CACHE, this.isCache());
 		if (this.order) {
 			builder.add(SchemaProperties.SEQUENCE_ORDER, this.isOrder());
 		}
@@ -261,9 +260,6 @@ public final class Sequence extends AbstractSchemaObject<Sequence>
 		if (!equals(SchemaProperties.LAST_VALUE, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.CACHE, val, equalsHandler)) {
-			return false;
-		}
 		if (!equals(SchemaProperties.CYCLE, val, equalsHandler)) {
 			return false;
 		}
@@ -288,8 +284,18 @@ public final class Sequence extends AbstractSchemaObject<Sequence>
 		if (this.cycle) {
 			stax.writeAttribute(SchemaProperties.CYCLE.getLabel(), isCycle());
 		}
-		stax.writeAttribute(SchemaProperties.CACHE.getLabel(), isCache());
 		stax.writeAttribute(SchemaProperties.SEQUENCE_ORDER.getLabel(), isOrder());
+	}
+
+	@Override
+	protected AbstractNamedObjectXmlReaderHandler<Sequence> getDbObjectXmlReaderHandler() {
+		return new AbstractNamedObjectXmlReaderHandler<Sequence>(this.newInstance()) {
+			@Override
+			protected void initializeSetValue() {
+				super.initializeSetValue();
+				register("cache", new RemovedCacheFlag<Sequence>(SchemaProperties.CACHE_SIZE.getLabel()));
+			}
+		};
 	}
 
 	/*
@@ -372,17 +378,6 @@ public final class Sequence extends AbstractSchemaObject<Sequence>
 	@Override
 	public Sequence setCycle(boolean cycle) {
 		this.cycle = cycle;
-		return instance();
-	}
-
-	@Override
-	public boolean isCache() {
-		return cache;
-	}
-
-	@Override
-	public Sequence setCache(boolean cache) {
-		this.cache = cache;
 		return instance();
 	}
 

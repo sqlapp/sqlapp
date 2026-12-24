@@ -81,8 +81,9 @@ public class Db2SequenceReader extends SequenceReader {
 		sequence.setMinValue(rs.getBigDecimal("MINVALUE"));
 		sequence.setMaxValue(rs.getBigDecimal("MAXVALUE"));
 		sequence.setIncrementBy(rs.getBigDecimal("INCREMENT"));
-		sequence.setCacheSize(cacheSize);
-		sequence.setCache(cacheSize != null && cacheSize.compareTo(BigDecimal.ONE) > 0);
+		// The catalog stores NO CACHE as 1.
+		sequence.setCacheSize(
+				cacheSize != null && cacheSize.compareTo(BigDecimal.ONE) <= 0 ? BigDecimal.ZERO : cacheSize);
 		// The next cache allocation boundary: never below the next value to issue.
 		sequence.setLastValue(rs.getBigDecimal("NEXTCACHEFIRSTVALUE"));
 		sequence.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));

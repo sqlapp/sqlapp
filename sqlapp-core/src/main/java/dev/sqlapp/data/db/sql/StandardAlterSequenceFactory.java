@@ -27,7 +27,7 @@ public class StandardAlterSequenceFactory<S extends AbstractSqlBuilder<?>> exten
 
 	private static final Set<String> ALTERABLE = Set.of(SchemaProperties.LAST_VALUE.getLabel(),
 			SchemaProperties.INCREMENT_BY.getLabel(), SchemaProperties.MIN_VALUE.getLabel(),
-			SchemaProperties.MAX_VALUE.getLabel(), SchemaProperties.CYCLE.getLabel(), SchemaProperties.CACHE.getLabel(),
+			SchemaProperties.MAX_VALUE.getLabel(), SchemaProperties.CYCLE.getLabel(),
 			SchemaProperties.CACHE_SIZE.getLabel());
 
 	private static final String REMARKS = SchemaProperties.REMARKS.getLabel();
@@ -43,7 +43,6 @@ public class StandardAlterSequenceFactory<S extends AbstractSqlBuilder<?>> exten
 		unsupported.removeAll(ALTERABLE);
 		unsupported.remove(REMARKS);
 		if (!isCacheAlterable()) {
-			unsupported.remove(SchemaProperties.CACHE.getLabel());
 			unsupported.remove(SchemaProperties.CACHE_SIZE.getLabel());
 		}
 		if (!unsupported.isEmpty()) {
@@ -67,8 +66,7 @@ public class StandardAlterSequenceFactory<S extends AbstractSqlBuilder<?>> exten
 		if (changed.contains(SchemaProperties.CYCLE.getLabel())) {
 			addCycle(target, builder);
 		}
-		if (isCacheAlterable() && (changed.contains(SchemaProperties.CACHE.getLabel())
-				|| changed.contains(SchemaProperties.CACHE_SIZE.getLabel()))) {
+		if (isCacheAlterable() && changed.contains(SchemaProperties.CACHE_SIZE.getLabel())) {
 			addCache(target, builder);
 		}
 		if (changed.contains(SchemaProperties.LAST_VALUE.getLabel())) {
@@ -145,9 +143,17 @@ public class StandardAlterSequenceFactory<S extends AbstractSqlBuilder<?>> exten
 		builder.space()._add(sequence.isCycle() ? "CYCLE" : "NO CYCLE");
 	}
 
+	/**
+	 * Emits the cache clause: {@code 0} (and {@code 1}) is NO CACHE. A cache size
+	 * of {@code null} is the database default, which has no portable ALTER form, so
+	 * it fails unless the dialect knows the default.
+	 */
 	protected void addCache(final Sequence sequence, final S builder) {
-		final Integer size = sequence.getCacheSize();
-		if (!sequence.isCache() || size == null || size <= 1) {
+		final Integer size = requireValue(sequence, sequence.getCacheSize(), "cacheSize");
+		if (size < 0) {
+			throw new IllegalArgumentException("Sequence " + sequence.getName() + " cacheSize must not be negative");
+		}
+		if (size <= 1) {
 			builder.space()._add("NO CACHE");
 		} else {
 			builder.space()._add("CACHE ")._add(size);

@@ -752,7 +752,8 @@ class CockroachMetadataReaderTest {
 			sql.execute("CREATE SEQUENCE " + name + ".seq START 10 INCREMENT 3 MINVALUE 1 MAXVALUE 1000");
 			var original = read(c, name).getSequences().get("seq");
 			assertEquals(java.math.BigInteger.TEN, original.getStartValue());
-			assertEquals(1, original.getCacheSize());
+			// The default CACHE 1 caches nothing.
+			assertEquals(0, original.getCacheSize());
 			try (var rows = sql.executeQuery("SELECT nextval('" + name + ".seq')")) {
 				assertTrue(rows.next());
 				assertEquals(10, rows.getInt(1));

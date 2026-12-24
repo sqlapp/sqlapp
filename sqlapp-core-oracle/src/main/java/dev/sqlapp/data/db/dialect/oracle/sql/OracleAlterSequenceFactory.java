@@ -41,10 +41,16 @@ public class OracleAlterSequenceFactory extends StandardAlterSequenceFactory<Ora
 		builder.space()._add(sequence.isCycle() ? "CYCLE" : "NOCYCLE");
 	}
 
+	/** Oracle caches 20 values when neither CACHE nor NOCACHE is given. */
+	private static final int DEFAULT_CACHE_SIZE = 20;
+
 	@Override
 	protected void addCache(final Sequence sequence, final OracleSqlBuilder builder) {
-		final Integer size = sequence.getCacheSize();
-		if (!sequence.isCache() || size == null || size <= 1) {
+		final Integer size = sequence.getCacheSize() == null ? DEFAULT_CACHE_SIZE : sequence.getCacheSize();
+		if (size < 0) {
+			throw new IllegalArgumentException("Sequence " + sequence.getName() + " cacheSize must not be negative");
+		}
+		if (size <= 1) {
 			builder.space()._add("NOCACHE");
 		} else {
 			builder.space()._add("CACHE ")._add(size);

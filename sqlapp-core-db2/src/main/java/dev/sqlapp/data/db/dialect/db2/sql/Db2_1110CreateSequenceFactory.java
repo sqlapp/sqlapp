@@ -69,8 +69,6 @@ public class Db2_1110CreateSequenceFactory extends Db2CreateSequenceFactory {
 		builder._add(sequence.isCycle() ? " CYCLE" : " NO CYCLE");
 		if (sequence.getCacheSize() != null)
 			addCache(sequence, builder);
-		else
-			builder._add(" NO CACHE");
 		builder._add(sequence.isOrder() ? " ORDER" : " NO ORDER");
 	}
 

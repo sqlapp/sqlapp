@@ -43,10 +43,14 @@ class OracleSequenceRestartSqlTest {
 		var original = new Sequence("S").setMaxValue(BigInteger.TEN).setCycle(true);
 		original.setCacheSize(20);
 		var target = original.clone().setMaxValue((java.math.BigInteger) null).setCycle(false);
-		target.setCacheSize((Integer) null);
+		target.setCacheSize(0);
 		var difference = original.diff(target, new DefaultSchemaEqualsHandler());
 		var sql = DialectHolder.oracle12cDialect.createSqlFactoryRegistry().getSqlFactory(difference)
 				.createDiffSql(difference);
 		assertEquals("ALTER SEQUENCE S NOMAXVALUE NOCYCLE NOCACHE", sql.get(0).getSqlText());
+		// An unspecified cache size is the Oracle default of 20.
+		var reset = original.diff(original.clone().setCacheSize((Integer) null), new DefaultSchemaEqualsHandler());
+		assertEquals("ALTER SEQUENCE S CACHE 20", DialectHolder.oracle12cDialect.createSqlFactoryRegistry()
+				.getSqlFactory(reset).createDiffSql(reset).get(0).getSqlText());
 	}
 }

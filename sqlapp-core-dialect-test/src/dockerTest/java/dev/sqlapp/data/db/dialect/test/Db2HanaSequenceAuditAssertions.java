@@ -41,9 +41,8 @@ public final class Db2HanaSequenceAuditAssertions {
 				var registry = dialect.createSqlFactoryRegistry();
 				registry.getOptions().setDecorateSchemaName(true);
 				for (var original : sequences) {
-					assertEquals(original.getName().endsWith("0"), original.isCache(),
-							"cache size=" + original.getCacheSize());
-					assertEquals(original.getName().endsWith("0") ? 7 : 1, original.getCacheSize());
+					// The catalogs store NO CACHE as 1.
+					assertEquals(original.getName().endsWith("0") ? 7 : 0, original.getCacheSize());
 					assertEquals(db2, original.isOrder());
 					Sequence restored = SchemaUtils.readXml(new java.io.StringReader(original.asXml()));
 					statement.execute("DROP SEQUENCE " + owner + "." + original.getName());
@@ -62,7 +61,6 @@ public final class Db2HanaSequenceAuditAssertions {
 					assertEquals(1, count.get());
 					assertEquals(original.getStartValue(), after.getStartValue());
 					assertEquals(original.getCacheSize(), after.getCacheSize());
-					assertEquals(original.isCache(), after.isCache());
 					assertEquals(original.isOrder(), after.isOrder());
 					assertEquals(original.getIncrementBy(), after.getIncrementBy());
 					assertEquals(original.getMinValue(), after.getMinValue());

@@ -3036,46 +3036,6 @@ public enum SchemaProperties implements ISchemaProperty {
 			return null;
 		}
 	},
-	IDENTITY_CACHE() {
-		@Override
-		public final Class<?> getPropertyClass() {
-			return IdentityCacheProperty.class;
-		}
-
-		@Override
-		public final Class<?> getValueClass() {
-			return boolean.class;
-		}
-
-		@Override
-		public final boolean isInstanceof(final Object obj) {
-			return obj instanceof IdentityCacheProperty;
-		}
-
-		@Override
-		public final Boolean getDefaultValue() {
-			return Boolean.TRUE;
-		}
-
-		@Override
-		public final SchemaProperties getDependent() {
-			return IDENTITY;
-		}
-
-		@Override
-		protected final boolean setValueInternal(final Object obj, final Object value) {
-			((IdentityCacheProperty<?>) obj).setIdentityCache(toBoolean(value));
-			return true;
-		}
-
-		@Override
-		public Boolean getValue(final Object obj) {
-			if (isGetterInstanceof(obj)) {
-				return ((IdentityCacheProperty<?>) obj).isIdentityCache();
-			}
-			return null;
-		}
-	},
 	IDENTITY_CACHE_SIZE() {
 		@Override
 		public final Class<?> getPropertyClass() {
@@ -4247,41 +4207,6 @@ public enum SchemaProperties implements ISchemaProperty {
 		public Boolean getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
 				return ((CycleProperty<?>) obj).isCycle();
-			}
-			return null;
-		}
-	},
-	CACHE() {
-		@Override
-		public final Class<?> getPropertyClass() {
-			return CacheProperty.class;
-		}
-
-		@Override
-		public Class<?> getValueClass() {
-			return boolean.class;
-		}
-
-		@Override
-		public Boolean getDefaultValue() {
-			return Boolean.TRUE;
-		}
-
-		@Override
-		public boolean isInstanceof(final Object obj) {
-			return obj instanceof CacheProperty;
-		}
-
-		@Override
-		protected final boolean setValueInternal(final Object obj, final Object value) {
-			((CacheProperty<?>) obj).setCache(toBoolean(value));
-			return true;
-		}
-
-		@Override
-		public Boolean getValue(final Object obj) {
-			if (isGetterInstanceof(obj)) {
-				return ((CacheProperty<?>) obj).isCache();
 			}
 			return null;
 		}

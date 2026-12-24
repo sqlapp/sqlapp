@@ -150,8 +150,8 @@ public final class Db2HostAlterFactories {
 	public static class AlterSequence extends Base<Sequence> {
 		private static final Set<String> SUPPORTED = Set.of(SchemaProperties.INCREMENT_BY.getLabel(),
 				SchemaProperties.MIN_VALUE.getLabel(), SchemaProperties.MAX_VALUE.getLabel(),
-				SchemaProperties.CYCLE.getLabel(), SchemaProperties.CACHE.getLabel(),
-				SchemaProperties.CACHE_SIZE.getLabel(), SchemaProperties.SEQUENCE_ORDER.getLabel(), REMARKS);
+				SchemaProperties.CYCLE.getLabel(), SchemaProperties.CACHE_SIZE.getLabel(),
+				SchemaProperties.SEQUENCE_ORDER.getLabel(), REMARKS);
 
 		@Override
 		List<SqlOperation> modified(Sequence before, Sequence after, Set<String> changed) {
@@ -174,10 +174,13 @@ public final class Db2HostAlterFactories {
 				clauses.add(after.getMaxValue() == null ? "NO MAXVALUE" : "MAXVALUE " + after.getMaxValue());
 			if (changed.contains(SchemaProperties.CYCLE.getLabel()))
 				clauses.add(after.isCycle() ? "CYCLE" : "NO CYCLE");
-			if (changed.contains(SchemaProperties.CACHE.getLabel())
-					|| changed.contains(SchemaProperties.CACHE_SIZE.getLabel())) {
+			if (changed.contains(SchemaProperties.CACHE_SIZE.getLabel())) {
 				Integer size = after.getCacheSize();
-				clauses.add(!after.isCache() || size == null || size == 0 ? "NO CACHE" : "CACHE " + size);
+				if (size == null)
+					throw new IllegalArgumentException(
+							"Db2 host ALTER SEQUENCE needs an explicit cache size (0 for NO CACHE): "
+									+ after.getName());
+				clauses.add(size == 0 ? "NO CACHE" : "CACHE " + size);
 			}
 			if (changed.contains(SchemaProperties.SEQUENCE_ORDER.getLabel()))
 				clauses.add(after.isOrder() ? "ORDER" : "NO ORDER");

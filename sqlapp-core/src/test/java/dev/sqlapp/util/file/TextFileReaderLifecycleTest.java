@@ -25,8 +25,7 @@ class TextFileReaderLifecycleTest {
 				throw failure;
 			}
 		};
-		final TextFileReader fileReader = new TextFileReader(FileType.CSV, reader, settings -> {
-		});
+		final TextFileReader fileReader = new TextFileReader(FileType.CSV, reader);
 
 		final IllegalStateException thrown = assertThrows(IllegalStateException.class, fileReader::close);
 

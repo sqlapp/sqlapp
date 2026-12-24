@@ -57,14 +57,14 @@ class InformixBulkInsertTest {
 				var reader = dialect.getCatalogReader().getSchemaReader().getSequenceReader();
 				reader.setObjectName("sqlapp_cache_audit");
 				var sequence = reader.getAll(connection).get(0);
-				org.junit.jupiter.api.Assertions.assertFalse(sequence.isCache());
+				assertEquals(0, sequence.getCacheSize());
 				statement.execute("DROP SEQUENCE sqlapp_cache_audit");
 				for (var sql : dialect.createSqlFactoryRegistry().createSql(sequence,
 						dev.sqlapp.data.db.sql.SqlType.CREATE)) {
 					statement.execute(sql.getSqlText());
 				}
 				var recreated = reader.getAll(connection).get(0);
-				org.junit.jupiter.api.Assertions.assertFalse(recreated.isCache());
+				assertEquals(0, recreated.getCacheSize());
 				assertEquals(sequence.getMinValue(), recreated.getMinValue());
 				assertEquals(sequence.getMaxValue(), recreated.getMaxValue());
 				assertEquals(sequence.getIncrementBy(), recreated.getIncrementBy());

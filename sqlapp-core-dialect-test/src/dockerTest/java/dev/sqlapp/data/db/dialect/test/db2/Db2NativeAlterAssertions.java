@@ -92,7 +92,7 @@ final class Db2NativeAlterAssertions {
 					first = rows.getBigDecimal(1).toBigIntegerExact();
 				}
 				Schema after = SchemaUtils.readXml(new java.io.StringReader(before.asXml()));
-				after.getSequences().get("S").setIncrementBy(BigInteger.TWO).setCache(false).setOrder(true)
+				after.getSequences().get("S").setIncrementBy(BigInteger.TWO).setCacheSize(0).setOrder(true)
 						.setRemarks("sequence changed");
 				after.getTables().get("T").getIndexes().get("I").setCompression(true).setRemarks("index changed");
 				after.getViews().get("V").setRemarks("view changed");
@@ -108,7 +108,7 @@ final class Db2NativeAlterAssertions {
 				Schema actual = reader.getAllFull(connection).stream().filter(s -> schemaName.equals(s.getName()))
 						.findFirst().orElseThrow();
 				assertEquals(BigInteger.TWO, actual.getSequences().get("S").getIncrementBy());
-				assertFalse(actual.getSequences().get("S").isCache());
+				assertEquals(0, actual.getSequences().get("S").getCacheSize());
 				assertTrue(actual.getSequences().get("S").isOrder());
 				assertTrue(actual.getTables().get("T").getIndexes().get("I").isCompression());
 				assertEquals("index changed", actual.getTables().get("T").getIndexes().get("I").getRemarks());

@@ -34,17 +34,15 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 
-import com.univocity.parsers.common.AbstractParser;
-import com.univocity.parsers.common.CommonParserSettings;
-import com.univocity.parsers.csv.CsvParser;
-import com.univocity.parsers.csv.CsvParserSettings;
-import com.univocity.parsers.csv.UnescapedQuoteHandling;
-import com.univocity.parsers.tsv.TsvParser;
-import com.univocity.parsers.tsv.TsvParserSettings;
+import dev.sqlapp.util.file.AbstractFileParser;
+import dev.sqlapp.util.file.CsvParser;
+import dev.sqlapp.util.file.CsvParserSettings;
+import dev.sqlapp.util.file.TextParserSettings;
+import dev.sqlapp.util.file.TsvParser;
 
 /**
- * Reads CSV and TSV with univocity-parsers, set up to keep every value as it is
- * in the file: spaces and lines starting with {@code #} are data.
+ * Reads CSV and TSV with the sqlapp-core parsers, set up to keep every value as
+ * it is in the file: spaces and lines starting with {@code #} are data.
  */
 final class DelimitedReader implements ImportReader {
 
@@ -57,11 +55,9 @@ final class DelimitedReader implements ImportReader {
 
 	private final ImportFormat format;
 	private final MessageDigest digest;
-	private final Reader reader;
-	private final AbstractParser<?> parser;
+	private final AbstractFileParser parser;
 	/** Line breaks before the next record. */
 	private long lines;
-	private boolean started;
 	private boolean ended;
 
 	DelimitedReader(final Path path, final Charset charset, final ImportFormat format) throws IOException {
@@ -74,46 +70,37 @@ final class DelimitedReader implements ImportReader {
 		} catch (final NoSuchAlgorithmException e) {
 			throw new IllegalStateException(e);
 		}
-		this.parser = format == ImportFormat.CSV ? csv() : tsv();
 		final Reader text = new InputStreamReader(new DigestInputStream(Files.newInputStream(path), digest),
 				charset.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
 						.onUnmappableCharacter(CodingErrorAction.REPORT));
-		this.reader = format == ImportFormat.CSV ? text : new LineBreakReader(text);
+		this.parser = format == ImportFormat.CSV ? new CsvParser(text, DelimitedReader::csv)
+				: new TsvParser(new LineBreakReader(text), DelimitedReader::keepValues);
 	}
 
-	private static CsvParser csv() {
-		final CsvParserSettings settings = new CsvParserSettings();
+	/** An unescaped quote in a quoted value is an error by default. */
+	private static void csv(final CsvParserSettings settings) {
 		keepValues(settings);
 		settings.setIgnoreLeadingWhitespacesInQuotes(false);
 		settings.setIgnoreTrailingWhitespacesInQuotes(false);
 		settings.setNormalizeLineEndingsWithinQuotes(false);
-		settings.setUnescapedQuoteHandling(UnescapedQuoteHandling.RAISE_ERROR);
 		// The quotes tell a line break in a value from the CR of a CR LF, and "" from
 		// an empty field.
 		settings.setKeepQuotes(true);
 		settings.setEmptyValue("\"\"");
-		return new CsvParser(settings);
 	}
 
-	private static TsvParser tsv() {
-		final TsvParserSettings settings = new TsvParserSettings();
-		keepValues(settings);
-		return new TsvParser(settings);
-	}
-
-	private static void keepValues(final CommonParserSettings<?> settings) {
+	private static void keepValues(final TextParserSettings settings) {
 		settings.setIgnoreLeadingWhitespaces(false);
 		settings.setIgnoreTrailingWhitespaces(false);
 		settings.setSkipEmptyLines(false);
-		settings.setCommentProcessingEnabled(false);
-		settings.setReadInputOnSeparateThread(false);
+		settings.setCommentProcessing(false);
 		settings.setMaxCharsPerColumn(MAX_FIELD_LENGTH);
 		settings.setMaxColumns(MAX_COLUMNS);
 		// Values can be personal data and do not belong in messages.
 		settings.setErrorContentLength(0);
 		// A detected separator would break files with mixed line breaks.
-		settings.setLineSeparatorDetectionEnabled(false);
-		settings.getFormat().setLineSeparator("\n");
+		settings.setLineSeparatorDetection(false);
+		settings.setLineSeparator("\n");
 	}
 
 	@Override
@@ -121,11 +108,7 @@ final class DelimitedReader implements ImportReader {
 		final long start = lines + 1;
 		final String[] texts;
 		try {
-			if (!started) {
-				started = true;
-				parser.beginParsing(reader);
-			}
-			texts = ended ? null : parser.parseNext();
+			texts = ended ? null : parser.read();
 		} catch (final RuntimeException e) {
 			throw failure(e, start);
 		}
@@ -202,7 +185,14 @@ final class DelimitedReader implements ImportReader {
 
 	@Override
 	public void close() throws IOException {
-		reader.close();
+		try {
+			parser.close();
+		} catch (final IllegalStateException e) {
+			if (e.getCause() instanceof final IOException io) {
+				throw io;
+			}
+			throw e;
+		}
 	}
 
 	/**

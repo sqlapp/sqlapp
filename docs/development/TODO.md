@@ -67,12 +67,19 @@ Public API and module boundaries:
 - [ ] Split `dev.sqlapp.jdbc.bulk` (139 classes): keep bulk insert and upsert,
   move bulk migration jobs and Transform execution to their own packages. Class
   names stay as decided for sqlapp Transform.
-- [ ] Third-party types and dependencies: univocity-parsers (unmaintained) types
-  appear in `CsvParser`, `TsvParser`, `FixedWidthParser` and the writers;
-  `log4j-core` and `log4j-jcl` are `api` dependencies although core does not use
-  log4j-core; `java.desktop` is needed only for `FontUtils` and
-  `Point.toJava2D()` (`InvalidFontNameException` is unused). Decide whether 2-way
-  SQL keeps MVEL as its expression language.
+- [x] Third-party types and dependencies: `dev.sqlapp.util.file` has its own
+  settings types and univocity-parsers is an `implementation` dependency;
+  sqlapp-jdbc and sqlapp-command read and write through these classes. The
+  univocity fixed-width classes are removed. Core depends on `log4j-api` only;
+  `FontUtils` moved to sqlapp-command and `Point.toJava2D()` is removed. 2-way SQL
+  keeps MVEL ([design principles](design-principles.md#libraries-and-dependencies));
+  see [upgrading](../upgrading.md#text-files-logging-and-desktop-apis-in-sqlapp-core).
+- [ ] Replace univocity-parsers (unmaintained) behind `dev.sqlapp.util.file`:
+  Jackson CSV (already a dependency) for CSV, and a small parser of our own for
+  TSV, whose backslash escapes Jackson does not decode in the same way (not yet
+  checked). Repeat the comparison of
+  [the import parser settings](sqlapp-jdbc-file-import.md#parser-settings) on random
+  inputs before switching, because the sqlapp-jdbc import relies on its error cases.
 - [ ] Make `Converters.getDefault()` (175 callers) immutable and pass custom
   instances explicitly; replace the static `DefaultSqlExecutor.setInstance`.
 
@@ -90,17 +97,13 @@ Cleanup and investigation:
   `SqlappException`; `CommandException`, `InvalidFileTypeException` and
   `InvalidValueException` moved to `dev.sqlapp.data.db.command.exceptions` in
   sqlapp-command, and the unused `InvalidFontNameException` was removed.
-- [ ] Merge `CACHE` and `CACHE_SIZE` (sequences) and `IDENTITY_CACHE` and
-  `IDENTITY_CACHE_SIZE` (columns) into one size each. Checked on 2026-12-24: no
-  dialect uses the flag for anything but "no cache", so it is derivable. Proposed
-  meaning: `null` is the database default (also SQL Server `CACHE` without a size),
-  `0` is no cache (`NOCACHE`, `NO CACHE`, or `CACHE 1` on PostgreSQL, H2, DB2,
-  SAP HANA and Vertica), and `n` is `CACHE n`. Readers set both today (Oracle,
-  DB2, H2, Informix, MariaDB, SAP HANA, SQL Server, Vertica); PostgreSQL,
-  CockroachDB, Phoenix and the information-schema reader set only the size, so
-  `CACHE 1` reads as cached. Change the readers, the sequence and identity SQL
-  factories and the Schema XML attributes together. The wrong instance check of
-  `IDENTITY_CACHE_SIZE` was fixed.
+- [x] Merged `CACHE` and `CACHE_SIZE` (sequences) and `IDENTITY_CACHE` and
+  `IDENTITY_CACHE_SIZE` (columns) into one size each: `null` is the database
+  default (also SQL Server `CACHE` without a size), `0` is no cache (`NOCACHE`,
+  `NO CACHE`, or `CACHE 1` on PostgreSQL, CockroachDB, H2, DB2, SAP HANA and
+  Vertica) and `n` is `CACHE n`. The readers, the sequence and identity SQL
+  factories and the Schema XML attributes changed together; see
+  [upgrading](../upgrading.md#sequence-and-identity-cache-size).
 - [ ] Splitting `Dialect` (2,017 lines, about 160 public or protected methods):
   checked on 2026-12-24. Overrides by dialect modules: about 450 `supports*` or
   `requires*` methods, `quote`/`needQuote`/`getOpenQuote`/`getCloseQuote`/

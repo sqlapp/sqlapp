@@ -93,7 +93,7 @@ public class MariadbSequence11_50Reader extends SequenceReader {
 								"Missing or negative MariaDB sequence cache size: " + batch.get(id).getName());
 					}
 					int size = value.intValueExact();
-					batch.get(id).setCacheSize(size).setCache(size > 0);
+					batch.get(id).setCacheSize(size);
 					batch.get(id).setLastValue(MariadbSequence10_30Reader.nextValue(batch.get(id),
 							rs.getBigDecimal("next_not_cached_value")));
 				}

@@ -68,7 +68,7 @@ class SapHanaMetadataReaderTest {
 			statement.execute("CREATE COLUMN TABLE HANA_RESET_TEST.T(ID INTEGER)");
 			statement.execute("INSERT INTO HANA_RESET_TEST.T VALUES(10)");
 			var sequence = new dev.sqlapp.data.schemas.Sequence("S").setSchemaName("HANA_RESET_TEST").setStartValue(1)
-					.setCache(false);
+					.setCacheSize(0);
 			sequence.getSpecifics().put("RESET_BY_QUERY", "SELECT COALESCE(MAX(ID),0)+1 FROM HANA_RESET_TEST.T");
 			var registry = DialectResolver.getInstance().getDialect(connection).createSqlFactoryRegistry();
 			registry.getOptions().setDecorateSchemaName(true);
@@ -1002,7 +1002,7 @@ class SapHanaMetadataReaderTest {
 					assertTrue(rs.next());
 					assertEquals(10, rs.getInt(1));
 				}
-				var target = sequence.clone().setIncrementBy(3).setCache(false);
+				var target = sequence.clone().setIncrementBy(3).setCacheSize(0);
 				for (var operation : registry.createSql(sequence.diff(target), SqlType.ALTER))
 					statement.execute(operation.getSqlText());
 				try (var rs = statement.executeQuery("SELECT HANA_ADV_SEQ.NEXTVAL FROM DUMMY")) {

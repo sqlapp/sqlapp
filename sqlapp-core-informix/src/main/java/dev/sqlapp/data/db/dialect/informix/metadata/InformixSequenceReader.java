@@ -46,7 +46,6 @@ public class InformixSequenceReader extends SequenceReader {
 					throw new IllegalStateException("Unknown Informix sequence cycle option: " + cycle);
 				sequence.setCycle("1".equals(cycle));
 				sequence.setCacheSize(rs.getLong("cache_size"));
-				sequence.setCache(sequence.getCacheSize() > 0);
 				final String order = getString(rs, "order_option");
 				if (!"0".equals(order) && !"1".equals(order))
 					throw new IllegalStateException("Unknown Informix sequence order option: " + order);

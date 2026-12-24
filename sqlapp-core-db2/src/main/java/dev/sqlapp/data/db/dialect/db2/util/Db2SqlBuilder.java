@@ -337,7 +337,7 @@ public class Db2SqlBuilder extends AbstractSqlBuilder<Db2SqlBuilder> {
 		if (max != null)
 			options.add("MAXVALUE " + max);
 		options.add(column.isIdentityCycle() ? "CYCLE" : "NO CYCLE");
-		if (!column.isIdentityCache() || (cache != null && cache == 0))
+		if (cache != null && cache == 0)
 			options.add("NO CACHE");
 		else if (cache != null)
 			options.add("CACHE " + cache);

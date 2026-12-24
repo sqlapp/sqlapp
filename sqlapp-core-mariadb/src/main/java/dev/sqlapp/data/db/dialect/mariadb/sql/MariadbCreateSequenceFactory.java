@@ -17,10 +17,8 @@ public class MariadbCreateSequenceFactory extends AbstractCreateSequenceFactory<
 	@Override
 	protected void addCache(Sequence obj, MySqlSqlBuilder builder) {
 		int size = obj.getCacheSize();
-		if (size < 0 || (!obj.isCache() && size > 0)) {
-			throw new IllegalArgumentException(
-					"MariaDB sequence cache size must be nonnegative and cannot be positive when cache=false: "
-							+ obj.getName());
+		if (size < 0) {
+			throw new IllegalArgumentException("MariaDB sequence cache size must be nonnegative: " + obj.getName());
 		}
 		if (size == 0) {
 			builder.space()._add("NOCACHE");
@@ -31,9 +29,6 @@ public class MariadbCreateSequenceFactory extends AbstractCreateSequenceFactory<
 
 	@Override
 	protected void addOptions(Sequence obj, MySqlSqlBuilder builder) {
-		if (!obj.isCache() && obj.getCacheSize() == null) {
-			builder.space()._add("NOCACHE");
-		}
 		String engine = obj.getSpecifics().get("ENGINE");
 		if (engine != null) {
 			if (!engine.matches("[A-Za-z][A-Za-z0-9_]*")) {

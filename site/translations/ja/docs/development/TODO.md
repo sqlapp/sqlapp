@@ -51,10 +51,15 @@
 
 - [ ] `dev.sqlapp.jdbc.bulk`(139クラス)を分割する: bulk insertとupsertは残し、一括移行ジョブとTransformの実行は
   専用パッケージへ移します。クラス名はsqlapp Transformの決定どおり変えません。
-- [ ] 外部ライブラリの型と依存: univocity-parsers(メンテナンス停止)の型が`CsvParser`、`TsvParser`、`FixedWidthParser`と
-  各Writerに出ています。coreはlog4j-coreを使っていないのに`log4j-core`と`log4j-jcl`が`api`依存です。
-  `java.desktop`が必要なのは`FontUtils`と`Point.toJava2D()`だけです(`InvalidFontNameException`は未使用)。
-  2-way SQLの式言語にMVELを使い続けるか決めます。
+- [x] 外部ライブラリの型と依存: `dev.sqlapp.util.file`は独自の設定型を持ち、univocity-parsersは`implementation`依存に
+  なりました。sqlapp-jdbcとsqlapp-commandもこれらのクラスで読み書きします。univocityの固定長クラスは削除しました。
+  coreは`log4j-api`にだけ依存します。`FontUtils`はsqlapp-commandへ移し、`Point.toJava2D()`は削除しました。
+  2-way SQLはMVELを使い続けます([設計方針](design-principles.md#libraries-and-dependencies))。
+  [アップグレード](../upgrading.md#text-files-logging-and-desktop-apis-in-sqlapp-core)を参照してください。
+- [ ] `dev.sqlapp.util.file`の裏のunivocity-parsers(メンテナンス停止)を置き換える: CSVは既存依存のJackson CSV、
+  TSVは小さな自前のパーサーにします。TSVのバックスラッシュエスケープをJacksonが同じようにデコードするかは
+  未確認です。sqlapp-jdbcのインポートはエラーになる場合に依存しているため、切り替える前に
+  [インポートのパーサー設定](sqlapp-jdbc-file-import.md#parser-settings)の比較をランダム入力でやり直します。
 - [ ] `Converters.getDefault()`(呼び出し175箇所)を不変にし、カスタマイズしたインスタンスは明示的に渡します。
   静的な`DefaultSqlExecutor.setInstance`も置き換えます。
 
@@ -70,14 +75,11 @@
 - [x] 例外の階層: `SqlappDataConversionException`は`SqlappException`を継承します。
   `CommandException`、`InvalidFileTypeException`、`InvalidValueException`はsqlapp-commandの
   `dev.sqlapp.data.db.command.exceptions`へ移し、未使用の`InvalidFontNameException`は削除しました。
-- [ ] `CACHE`と`CACHE_SIZE`(シーケンス)、`IDENTITY_CACHE`と`IDENTITY_CACHE_SIZE`(列)を、それぞれ1つのサイズに統合します。
-  2026-12-24に確認しました。どのDialectもフラグを「キャッシュなし」以外に使っていないため、サイズから導けます。
-  提案する意味: `null`はデータベースの既定値(サイズなしのSQL Server `CACHE`も含む)、`0`はキャッシュなし
-  (`NOCACHE`、`NO CACHE`、またはPostgreSQL、H2、DB2、SAP HANA、Verticaの`CACHE 1`)、`n`は`CACHE n`です。
-  現在、両方を設定するリーダーはOracle、DB2、H2、Informix、MariaDB、SAP HANA、SQL Server、Verticaです。
-  PostgreSQL、CockroachDB、Phoenixとinformation schemaのリーダーはサイズだけを設定するため、`CACHE 1`が
-  キャッシュありとして読まれます。リーダー、シーケンスと識別列のSQLファクトリ、Schema XMLの属性を同時に変えます。
-  `IDENTITY_CACHE_SIZE`の誤ったインスタンス判定は修正しました。
+- [x] `CACHE`と`CACHE_SIZE`(シーケンス)、`IDENTITY_CACHE`と`IDENTITY_CACHE_SIZE`(列)を、それぞれ1つのサイズに統合しました。
+  `null`はデータベースの既定値(サイズなしのSQL Server `CACHE`も含む)、`0`はキャッシュなし
+  (`NOCACHE`、`NO CACHE`、またはPostgreSQL、CockroachDB、H2、DB2、SAP HANA、Verticaの`CACHE 1`)、`n`は`CACHE n`です。
+  リーダー、シーケンスと識別列のSQLファクトリ、Schema XMLの属性を同時に変えました。
+  [アップグレード](../upgrading.md#sequence-and-identity-cache-size)を参照してください。
 - [ ] `Dialect`(2,017行、publicまたはprotectedのメソッド約160個)の分割: 2026-12-24に確認しました。
   Dialectモジュールのオーバーライドは、`supports*`または`requires*`が約450、`quote`/`needQuote`/`getOpenQuote`/
   `getCloseQuote`/`unquote`が44、`toStringLiteral`と`getSqlValueDefinition`が31、

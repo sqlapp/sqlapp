@@ -500,8 +500,13 @@ class CockroachDialectTest {
 				.endsWith(" PER SESSION CACHE 1"));
 		assertThrows(IllegalArgumentException.class,
 				() -> registry.createSql(original.diff(original.clone().setCacheSize(null))));
+		// No cache (0) is CACHE 1: CockroachDB has no NO CACHE.
+		assertTrue(registry.createSql(original.diff(original.clone().setCacheSize(0))).getFirst().getSqlText()
+				.endsWith(" PER SESSION CACHE 1"));
 		assertThrows(IllegalArgumentException.class,
-				() -> registry.createSql(original.diff(original.clone().setCacheSize(0))));
+				() -> registry.createSql(original.diff(original.clone().setCacheSize(-1))));
+		assertTrue(registry.createSql(new Sequence("seq").setCacheSize(0), SqlType.CREATE).getFirst().getSqlText()
+				.endsWith(" CACHE 1"));
 		assertThrows(UnsupportedOperationException.class, () -> registry
 				.createSql(original.diff(target.clone().setDefinition(definition.replace("PER SESSION", "PER NODE")))));
 	}

@@ -36,8 +36,8 @@ class TransferIntervalFileTest {
 		} else {
 			try (var writer = new dev.sqlapp.util.file.CsvWriter(Files.newBufferedWriter(path), options -> {
 				options.setQuoteAllFields(true);
-				options.getFormat().setDelimiter(format == FileFormat.TSV ? '\t' : ',');
-				options.getFormat().setLineSeparator("\n");
+				options.setDelimiter(format == FileFormat.TSV ? '\t' : ',');
+				options.setLineSeparator("\n");
 			})) {
 				writer.writeHeader(new String[] { "ID", "C" });
 				writer.writeRow(new String[] { "1", text });

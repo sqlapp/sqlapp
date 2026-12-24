@@ -62,7 +62,6 @@ public final class SequenceMetadataAuditAssertions {
 					existing.add(original.getName());
 					reader.setObjectName(original.getName());
 					var after = reader.getAllFull(connection).get(0);
-					assertEquals(original.isCache(), after.isCache());
 					assertEquals(original.getCacheSize(), after.getCacheSize());
 					assertEquals(original.isOrder(), after.isOrder());
 					assertEquals(original.isCycle(), after.isCycle());

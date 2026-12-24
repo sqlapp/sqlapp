@@ -20,6 +20,10 @@
 package dev.sqlapp.data.schemas;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigInteger;
 
@@ -74,6 +78,32 @@ public class SequenceTest extends AbstractDbObjectTest<Sequence> {
 		obj2.setCycle(false);
 		DbObjectDifference diff = obj1.diff(obj2);
 		this.testDiffString(diff);
+	}
+
+	@Test
+	void cacheSizeAloneKeepsDefaultNoCacheAndSizeThroughXml() throws Exception {
+		for (Integer size : new Integer[] { null, 0, 1, 20 }) {
+			Sequence sequence = new Sequence("S").setCacheSize(size);
+			String xml = sequence.asXml();
+			assertFalse(xml.contains(" cache="), xml);
+			Sequence restored = SchemaUtils.readXml(new java.io.StringReader(xml));
+			assertEquals(size, restored.getCacheSize());
+			assertTrue(sequence.equals(restored));
+		}
+		assertFalse(new Sequence("S").equals(new Sequence("S").setCacheSize(0)));
+	}
+
+	@Test
+	void removedCacheFlagFailsUnlessItStatesTheDefault() throws Exception {
+		Sequence legacy = SchemaUtils
+				.readXml(new java.io.StringReader("<sequence name=\"S\" cache=\"true\"/>"));
+		assertNull(legacy.getCacheSize());
+		for (String value : new String[] { "false", "x" }) {
+			var e = assertThrows(Exception.class, () -> SchemaUtils.readXml(
+					new java.io.StringReader("<sequence name=\"S\" cache=\"" + value + "\" cacheSize=\"20\"/>")));
+			assertTrue(String.valueOf(IdentityColumnOptionsTest.rootCause(e).getMessage())
+					.contains("cacheSize=\"0\""), e::toString);
+		}
 	}
 
 	@Test

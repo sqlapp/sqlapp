@@ -17,6 +17,7 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
+
 package dev.sqlapp.util.file;
 
 import java.io.File;
@@ -25,37 +26,36 @@ import java.io.Reader;
 import java.nio.charset.Charset;
 import java.util.function.Consumer;
 
-import com.univocity.parsers.tsv.TsvParserSettings;
-
-public class TsvParser extends AbstractFileParser<com.univocity.parsers.tsv.TsvParser, TsvParserSettings> {
+/**
+ * Reads TSV. See {@link TsvParserSettings} for the defaults.
+ */
+public class TsvParser extends AbstractFileParser {
 
 	public TsvParser(final Reader reader, final Consumer<TsvParserSettings> settingsConsumer) {
-		super(new TsvParserSettings(), settingsConsumer, (settings) -> {
-			return new com.univocity.parsers.tsv.TsvParser(settings);
-		}, reader);
+		super(create(settingsConsumer), reader);
 	}
 
 	public TsvParser(final File file, final Charset charset, final Consumer<TsvParserSettings> settingsConsumer) {
-		super(new TsvParserSettings(), settingsConsumer, (settings) -> {
-			return new com.univocity.parsers.tsv.TsvParser(settings);
-		}, file, charset);
+		super(create(settingsConsumer), reader(file, charset));
 	}
 
 	public TsvParser(final InputStream is, final Charset charset, final Consumer<TsvParserSettings> settingsConsumer) {
-		super(new TsvParserSettings(), settingsConsumer, settings -> {
-			return new com.univocity.parsers.tsv.TsvParser(settings);
-		}, is, charset);
+		super(create(settingsConsumer), reader(is, charset));
 	}
 
 	public TsvParser(final File file, final String charset, final Consumer<TsvParserSettings> settingsConsumer) {
-		super(new TsvParserSettings(), settingsConsumer, settings -> {
-			return new com.univocity.parsers.tsv.TsvParser(settings);
-		}, file, charset);
+		super(create(settingsConsumer), reader(file, charset));
 	}
 
 	public TsvParser(final InputStream is, final String charset, final Consumer<TsvParserSettings> settingsConsumer) {
-		super(new TsvParserSettings(), settingsConsumer, settings -> {
-			return new com.univocity.parsers.tsv.TsvParser(settings);
-		}, is, charset);
+		super(create(settingsConsumer), reader(is, charset));
+	}
+
+	private static com.univocity.parsers.tsv.TsvParser create(final Consumer<TsvParserSettings> settingsConsumer) {
+		final TsvParserSettings settings = new TsvParserSettings();
+		settingsConsumer.accept(settings);
+		final com.univocity.parsers.tsv.TsvParserSettings parserSettings = new com.univocity.parsers.tsv.TsvParserSettings();
+		settings.applyTo(parserSettings);
+		return new com.univocity.parsers.tsv.TsvParser(parserSettings);
 	}
 }

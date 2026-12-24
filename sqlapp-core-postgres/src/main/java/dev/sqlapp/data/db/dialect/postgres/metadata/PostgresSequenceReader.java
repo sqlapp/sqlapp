@@ -72,7 +72,7 @@ public class PostgresSequenceReader extends SequenceReader {
 					sequence.setMinValue(rs.getBigDecimal("min_value"));
 					sequence.setMaxValue(rs.getBigDecimal("max_value"));
 					sequence.setIncrementBy(rs.getBigDecimal("increment_by"));
-					sequence.setCacheSize(rs.getBigDecimal("cache_size"));
+					sequence.setCacheSize(cacheSize(rs.getBigDecimal("cache_size")));
 					sequence.setCycle(rs.getBoolean("cycle"));
 					// last_value is the last value written (possibly ahead of the last one
 					// handed out with caching); the model holds the next value to issue.
@@ -84,6 +84,14 @@ public class PostgresSequenceReader extends SequenceReader {
 			}
 		});
 		return result;
+	}
+
+	/**
+	 * PostgreSQL has no NO CACHE: CACHE 1, the minimum and default, caches nothing
+	 * and is read as {@code 0}.
+	 */
+	private static java.math.BigDecimal cacheSize(final java.math.BigDecimal value) {
+		return value != null && value.compareTo(java.math.BigDecimal.ONE) <= 0 ? java.math.BigDecimal.ZERO : value;
 	}
 
 	protected SqlNode getSqlSqlNode(ProductVersionInfo version) {
@@ -118,7 +126,7 @@ public class PostgresSequenceReader extends SequenceReader {
 				sequence.setMaxValue(rows.getBigDecimal("max_value"));
 				sequence.setStartValue(rows.getBigDecimal("start_value"));
 				sequence.setIncrementBy(rows.getBigDecimal("increment_by"));
-				sequence.setCacheSize(rows.getBigDecimal("cache_value"));
+				sequence.setCacheSize(cacheSize(rows.getBigDecimal("cache_value")));
 				sequence.setCycle(rows.getBoolean("is_cycled"));
 				// Before the first nextval (is_called=false) last_value is itself the next
 				// value.

@@ -138,7 +138,7 @@ class MariadbSequenceReaderTest {
 		assertEquals(1, empty.queries);
 		var zero = new Reader();
 		zero.cache = BigDecimal.ZERO;
-		assertFalse(zero.doGetAll(null, new ParametersContext(), null).get(0).isCache());
+		assertEquals(0, zero.doGetAll(null, new ParametersContext(), null).get(0).getCacheSize());
 		for (String value : new String[] { "1.5", "2147483648" }) {
 			var reader = new Reader();
 			reader.cache = new BigDecimal(value);

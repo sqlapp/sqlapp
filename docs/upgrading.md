@@ -362,6 +362,35 @@ also have corrected behavior. Collection clones now have independent bind
 parameter containers; their values and stream references remain shared.
 Public method signatures and Schema XML formats are preserved.
 
+## Sequence and identity cache size
+
+The boolean `cache` (sequences) and `identityCache` (identity columns) properties
+are removed. `cacheSize` and `identityCacheSize` alone hold the setting:
+
+| Value | Meaning |
+| --- | --- |
+| absent (`null`) | Database default; CREATE emits no cache clause |
+| `0` | No cache: `NOCACHE`, `NO CACHE`, or `CACHE 1` on PostgreSQL and CockroachDB |
+| `n` | `CACHE n` |
+
+Replace `setCache(false)` and `setIdentityCache(false)` with `setCacheSize(0)` and
+`setIdentityCacheSize(0)`, and `isCache()` with a check of the size. In Schema XML,
+replace `cache="false"` with `cacheSize="0"`. Reading `cache="false"` or
+`identityCache="false"` fails with that hint instead of silently enabling the
+cache; `cache="true"`, written by earlier versions, only stated the default and is
+still accepted.
+
+Readers now return `0` for a sequence without a cache. On DB2 LUW, H2, SAP HANA,
+Vertica, PostgreSQL and CockroachDB, catalog `CACHE 1` means no cache and reads
+as `0`; a default PostgreSQL or CockroachDB sequence therefore reads as `0`. SQL
+Server `CACHE` without a size reads as absent.
+
+An unspecified size no longer generates `NO CACHE`. Db2 11.1 CREATE omits the
+clause instead of emitting `NO CACHE`. When ALTER changes a size to absent, Oracle
+emits its default `CACHE 20` and PostgreSQL `CACHE 1`, SAP HANA leaves the cache
+unchanged, and the shared factory (used by H2 and DuckDB), Db2 and CockroachDB
+fail and ask for an explicit size.
+
 ## Renamed and removed Java APIs
 
 Misspelled identifiers are renamed without aliases. Update callers and overrides:
@@ -390,6 +419,37 @@ from `dev.sqlapp.exceptions` in sqlapp-core to
 `InvalidFontNameException` is removed. `SqlappDataConversionException` now
 extends `SqlappException`, so a `catch (SqlappException e)` block also catches
 conversion failures.
+
+## Text files, logging and desktop APIs in sqlapp-core
+
+- univocity-parsers is no longer part of the sqlapp-core API and is not on the
+  compile classpath of dependent projects. `CsvParser`, `TsvParser`, `CsvWriter`
+  and `TsvWriter` take `Consumer<CsvParserSettings>` and so on from
+  `dev.sqlapp.util.file`; these have only the settings sqlapp uses. Replace
+  `settings.getFormat().setDelimiter(c)` and `setLineSeparator(s)` with
+  `settings.setDelimiter(c)` and `settings.setLineSeparator(s)`, and
+  `setLineSeparatorDetectionEnabled` and `setCommentProcessingEnabled` with
+  `setLineSeparatorDetection` and `setCommentProcessing`. Field selection,
+  header extraction and the univocity `Record` (`parseNextRecord`,
+  `readAllRecord` on `AbstractFileParser`) are removed. Parsers always read on
+  the calling thread. A project that uses univocity directly must declare it.
+- `FixedWidthParser`, `FixedWidthWriter` and `FileType.FIXED_WIDTH` are removed;
+  they needed univocity field settings. Use `FixedByteLengthParser` and
+  `FixedByteLengthWriter`.
+- `FileType.createParser` and `createWriter`, and the `TextFileReader` and
+  `TextFileWriter` constructors that take a `FileType`, no longer take a settings
+  callback. `AbstractFileParser` and `AbstractFileWriter` have no type parameters.
+- Reading a file of a transfer job (`TransferCsvSource`) now rejects an
+  unescaped quote in a quoted value and reads a line that starts with `#` as
+  data. Files that sqlapp exports are not affected.
+- sqlapp-core depends on `log4j-api` only. `log4j-core` and `log4j-jcl` are no
+  longer transitive; add a Log4j backend to the application, see
+  [Log4j 2 configuration](logging-and-diagnostics.md#log4j-2-configuration). The
+  Gradle plugin and the desktop application keep log4j-core.
+- `FontUtils` moves from `dev.sqlapp.util` in sqlapp-core to
+  `dev.sqlapp.data.db.command.util` in sqlapp-command. `Point.toJava2D()` is
+  removed and `PointConverter` no longer accepts `java.awt.Point`. sqlapp-core no
+  longer uses `java.desktop`.
 
 ## Java serialization
 

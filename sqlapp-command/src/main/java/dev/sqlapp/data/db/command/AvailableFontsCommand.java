@@ -20,7 +20,7 @@
 package dev.sqlapp.data.db.command;
 
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.util.FontUtils;
+import dev.sqlapp.data.db.command.util.FontUtils;
 import dev.sqlapp.util.OutputTextBuilder;
 
 public class AvailableFontsCommand extends AbstractCommand {

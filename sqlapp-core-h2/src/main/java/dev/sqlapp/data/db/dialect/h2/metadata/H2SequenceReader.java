@@ -77,7 +77,9 @@ public class H2SequenceReader extends SequenceReader {
 		obj.setLastValue(rs.getBigDecimal("CURRENT_VALUE"));
 		obj.setIncrementBy(rs.getBigDecimal("INCREMENT"));
 		obj.setCacheSize(rs.getBigDecimal("CACHE"));
-		obj.setCache(obj.getCacheSize() != null && obj.getCacheSize() > 1);
+		// H2 stores NO CACHE as 1.
+		if (obj.getCacheSize() != null && obj.getCacheSize() <= 1)
+			obj.setCacheSize(0);
 		this.setStatistics(rs, "IS_GENERATED", obj);
 		if (modern) {
 			obj.setDataTypeName(getString(rs, "DATA_TYPE"));

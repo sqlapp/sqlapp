@@ -73,8 +73,9 @@ public class SapHanaSequenceReader extends SequenceReader {
 		sequence.setMinValue(rs.getBigDecimal("MIN_VALUE"));
 		sequence.setMaxValue(rs.getBigDecimal("MAX_VALUE"));
 		sequence.setStartValue(rs.getBigDecimal("START_NUMBER"));
-		sequence.setCacheSize(rs.getInt("CACHE_SIZE"));
-		sequence.setCache(sequence.getCacheSize() > 1);
+		// SAP HANA stores NO CACHE as 1.
+		final int cacheSize = rs.getInt("CACHE_SIZE");
+		sequence.setCacheSize(cacheSize <= 1 ? 0 : cacheSize);
 		sequence.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 		sequence.setIncrementBy(rs.getBigDecimal("INCREMENT_BY"));
 		sequence.setCycle("TRUE".equalsIgnoreCase(rs.getString("IS_CYCLED")));

@@ -50,7 +50,7 @@ class SapHanaSequenceMetadataTest {
 			}
 		});
 		assertEquals(start.toBigIntegerExact(), sequence.getStartValue());
-		assertFalse(sequence.isCache());
-		assertEquals(1, sequence.getCacheSize());
+		// SAP HANA stores NO CACHE as 1.
+		assertEquals(0, sequence.getCacheSize());
 	}
 }

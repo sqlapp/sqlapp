@@ -82,14 +82,14 @@ class TransferFileExportServiceTest {
 		final var table = exported.manifest().tables().getFirst();
 		assertEquals(3, table.rows());
 		assertEquals(java.util.List.of("ID", "NAME", "AMOUNT"), table.columns());
-		final var settings = new com.univocity.parsers.csv.CsvParserSettings();
-		settings.setEmptyValue("");
-		settings.setNormalizeLineEndingsWithinQuotes(false);
-		settings.setIgnoreLeadingWhitespaces(false);
-		settings.setIgnoreTrailingWhitespaces(false);
-		final java.util.List<String[]> rows;
-		try (var reader = Files.newBufferedReader(exported.file().getParent().resolve(table.file()))) {
-			rows = new com.univocity.parsers.csv.CsvParser(settings).parseAll(reader);
+		final java.util.List<String[]> rows = new java.util.ArrayList<>();
+		try (var parser = new dev.sqlapp.util.file.CsvParser(
+				Files.newBufferedReader(exported.file().getParent().resolve(table.file())), settings -> {
+					settings.setNormalizeLineEndingsWithinQuotes(false);
+					settings.setLineSeparatorDetection(false);
+					settings.setLineSeparator("\n");
+				})) {
+			parser.readAll((row, index) -> rows.add(row));
 		}
 		assertEquals(4, rows.size());
 		assertEquals("\\N", rows.get(1)[1]);

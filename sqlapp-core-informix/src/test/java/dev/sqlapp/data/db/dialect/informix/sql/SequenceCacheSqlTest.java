@@ -12,7 +12,7 @@ class SequenceCacheSqlTest {
 	void retainsExplicitOrderAcrossXml() throws Exception {
 		var registry = DialectResolver.getInstance().getDialect("Informix", 12, 10).createSqlFactoryRegistry();
 		for (boolean ordered : java.util.List.of(true, false)) {
-			var sequence = new Sequence("ids").setOrder(ordered).setCache(false);
+			var sequence = new Sequence("ids").setOrder(ordered).setCacheSize(0);
 			Sequence restored = dev.sqlapp.data.schemas.SchemaUtils.readXml(new java.io.StringReader(sequence.asXml()));
 			assertTrue(registry.createSql(restored, SqlType.CREATE).get(0).getSqlText()
 					.endsWith(ordered ? " ORDER" : " NOORDER"));
@@ -23,15 +23,10 @@ class SequenceCacheSqlTest {
 	void preservesCacheSettingsAndRejectsInvalidSizes() {
 		var registry = DialectResolver.getInstance().getDialect("Informix", 14, 10).createSqlFactoryRegistry();
 		var sequence = new Sequence("audit_seq");
-		sequence.setCache(false);
-		assertTrue(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText().contains("NOCACHE"));
-		sequence.setCache(true);
+		assertFalse(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText().contains("CACHE"));
 		sequence.setCacheSize(0);
 		assertTrue(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText().contains("NOCACHE"));
 		sequence.setCacheSize(20);
-		sequence.setCache(false);
-		assertTrue(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText().contains("NOCACHE"));
-		sequence.setCache(true);
 		assertTrue(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText().contains("CACHE 20"));
 		sequence.setCacheSize(1);
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(sequence, SqlType.CREATE));

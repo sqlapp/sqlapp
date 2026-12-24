@@ -13,11 +13,10 @@ import dev.sqlapp.data.schemas.Sequence;
  * PostgreSQL ALTER SEQUENCE: CACHE has no NO form and comments use COMMENT ON.
  */
 public class PostgresAlterSequenceFactory extends StandardAlterSequenceFactory<PostgresSqlBuilder> {
+	/** No cache (0) and the database default (null) are both CACHE 1. */
 	@Override
 	protected void addCache(final Sequence sequence, final PostgresSqlBuilder builder) {
-		final Integer size = sequence.getCacheSize();
-		builder.space()._add("CACHE ")
-				._add(!sequence.isCache() || size == null || size < 1 ? Integer.valueOf(1) : size);
+		builder.space()._add("CACHE ")._add(PostgresCreateSequenceFactory.cacheClauseSize(sequence));
 	}
 
 	@Override

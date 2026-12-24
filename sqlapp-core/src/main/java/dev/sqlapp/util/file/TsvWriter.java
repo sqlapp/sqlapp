@@ -17,6 +17,7 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
+
 package dev.sqlapp.util.file;
 
 import java.io.File;
@@ -25,38 +26,38 @@ import java.io.Writer;
 import java.nio.charset.Charset;
 import java.util.function.Consumer;
 
-import com.univocity.parsers.tsv.TsvWriterSettings;
-
-public class TsvWriter extends AbstractFileWriter<com.univocity.parsers.tsv.TsvWriter, TsvWriterSettings> {
+/**
+ * Writes TSV. See {@link TsvWriterSettings} for the defaults.
+ */
+public class TsvWriter extends AbstractFileWriter {
 
 	public TsvWriter(final Writer writer, final Consumer<TsvWriterSettings> settingsConsumer) {
-		super(new TsvWriterSettings(), settingsConsumer, settings -> {
-			return new com.univocity.parsers.tsv.TsvWriter(writer, settings);
-		});
+		super(new com.univocity.parsers.tsv.TsvWriter(writer, settings(settingsConsumer)));
 	}
 
 	public TsvWriter(final File file, final Charset charset, final Consumer<TsvWriterSettings> settingsConsumer) {
-		super(new TsvWriterSettings(), settingsConsumer, settings -> {
-			return new com.univocity.parsers.tsv.TsvWriter(file, charset, settings);
-		});
-	}
-
-	public TsvWriter(final File file, final String charset, final Consumer<TsvWriterSettings> settingsConsumer) {
-		super(new TsvWriterSettings(), settingsConsumer, settings -> {
-			return new com.univocity.parsers.tsv.TsvWriter(file, charset, settings);
-		});
+		super(new com.univocity.parsers.tsv.TsvWriter(file, charset, settings(settingsConsumer)));
 	}
 
 	public TsvWriter(final OutputStream os, final Charset charset, final Consumer<TsvWriterSettings> settingsConsumer) {
-		super(new TsvWriterSettings(), settingsConsumer, settings -> {
-			return new com.univocity.parsers.tsv.TsvWriter(os, charset, settings);
-		});
+		super(new com.univocity.parsers.tsv.TsvWriter(os, charset, settings(settingsConsumer)));
+	}
+
+	public TsvWriter(final File file, final String charset, final Consumer<TsvWriterSettings> settingsConsumer) {
+		super(new com.univocity.parsers.tsv.TsvWriter(file, charset, settings(settingsConsumer)));
 	}
 
 	public TsvWriter(final OutputStream os, final String charset, final Consumer<TsvWriterSettings> settingsConsumer) {
-		super(new TsvWriterSettings(), settingsConsumer, settings -> {
-			return new com.univocity.parsers.tsv.TsvWriter(os, charset, settings);
-		});
+		super(new com.univocity.parsers.tsv.TsvWriter(os, charset, settings(settingsConsumer)));
+	}
+
+	private static com.univocity.parsers.tsv.TsvWriterSettings settings(
+			final Consumer<TsvWriterSettings> settingsConsumer) {
+		final TsvWriterSettings settings = new TsvWriterSettings();
+		settingsConsumer.accept(settings);
+		final com.univocity.parsers.tsv.TsvWriterSettings writerSettings = new com.univocity.parsers.tsv.TsvWriterSettings();
+		settings.applyTo(writerSettings);
+		return writerSettings;
 	}
 
 }

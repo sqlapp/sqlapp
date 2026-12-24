@@ -17,6 +17,7 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
+
 package dev.sqlapp.util.file;
 
 import java.io.File;
@@ -25,38 +26,38 @@ import java.io.Writer;
 import java.nio.charset.Charset;
 import java.util.function.Consumer;
 
-import com.univocity.parsers.csv.CsvWriterSettings;
-
-public class CsvWriter extends AbstractFileWriter<com.univocity.parsers.csv.CsvWriter, CsvWriterSettings> {
+/**
+ * Writes CSV. See {@link CsvWriterSettings} for the defaults.
+ */
+public class CsvWriter extends AbstractFileWriter {
 
 	public CsvWriter(final Writer writer, final Consumer<CsvWriterSettings> settingsConsumer) {
-		super(new CsvWriterSettings(), settingsConsumer, settings -> {
-			return new com.univocity.parsers.csv.CsvWriter(writer, settings);
-		});
+		super(new com.univocity.parsers.csv.CsvWriter(writer, settings(settingsConsumer)));
 	}
 
 	public CsvWriter(final File file, final Charset charset, final Consumer<CsvWriterSettings> settingsConsumer) {
-		super(new CsvWriterSettings(), settingsConsumer, settings -> {
-			return new com.univocity.parsers.csv.CsvWriter(file, charset, settings);
-		});
+		super(new com.univocity.parsers.csv.CsvWriter(file, charset, settings(settingsConsumer)));
 	}
 
 	public CsvWriter(final OutputStream os, final Charset charset, final Consumer<CsvWriterSettings> settingsConsumer) {
-		super(new CsvWriterSettings(), settingsConsumer, settings -> {
-			return new com.univocity.parsers.csv.CsvWriter(os, charset, settings);
-		});
+		super(new com.univocity.parsers.csv.CsvWriter(os, charset, settings(settingsConsumer)));
 	}
 
 	public CsvWriter(final File file, final String charset, final Consumer<CsvWriterSettings> settingsConsumer) {
-		super(new CsvWriterSettings(), settingsConsumer, settings -> {
-			return new com.univocity.parsers.csv.CsvWriter(file, charset, settings);
-		});
+		super(new com.univocity.parsers.csv.CsvWriter(file, charset, settings(settingsConsumer)));
 	}
 
 	public CsvWriter(final OutputStream os, final String charset, final Consumer<CsvWriterSettings> settingsConsumer) {
-		super(new CsvWriterSettings(), settingsConsumer, settings -> {
-			return new com.univocity.parsers.csv.CsvWriter(os, charset, settings);
-		});
+		super(new com.univocity.parsers.csv.CsvWriter(os, charset, settings(settingsConsumer)));
+	}
+
+	private static com.univocity.parsers.csv.CsvWriterSettings settings(
+			final Consumer<CsvWriterSettings> settingsConsumer) {
+		final CsvWriterSettings settings = new CsvWriterSettings();
+		settingsConsumer.accept(settings);
+		final com.univocity.parsers.csv.CsvWriterSettings writerSettings = new com.univocity.parsers.csv.CsvWriterSettings();
+		settings.applyTo(writerSettings);
+		return writerSettings;
 	}
 
 }

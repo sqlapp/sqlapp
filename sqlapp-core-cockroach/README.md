@@ -98,7 +98,8 @@ existing schema. Execute it on a connection to the intended database.
 
 Change `Sequence.cacheSize` on a cloned sequence for a cache-only change. The generated
 SQL preserves an explicit PER SESSION or PER NODE clause from the source
-definition. Use 1 to disable caching. Changing the scope requires explicit SQL.
+definition. Use 0 to disable caching; it is emitted as CACHE 1, which the reader
+also returns as 0. Changing the scope requires explicit SQL.
 Column ownership can be set or cleared with a separate sequence definition
 diff. Keep the same CREATE SEQUENCE body and edit only its trailing
 `OWNED BY schema.table.column` clause. Use `OWNED BY NONE` to detach.

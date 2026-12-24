@@ -77,8 +77,8 @@ public class VerticaSequenceReader extends SequenceReader {
 		if (cacheSize < 0) {
 			throw new IllegalStateException("Negative Vertica sequence cache size: " + obj.getName());
 		}
-		obj.setCacheSize(cacheSize);
-		obj.setCache(obj.getCacheSize() > 1);
+		// Vertica stores NO CACHE as 1.
+		obj.setCacheSize(cacheSize <= 1 ? 0 : cacheSize);
 		// CURRENT_VALUE counts distributed allocations, not the last value issued.
 		obj.getSpecifics().put("CURRENT_VALUE", rs.getLong("CURRENT_VALUE"));
 		obj.setCycle(rs.getBoolean("ALLOW_CYCLE"));

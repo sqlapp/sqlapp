@@ -111,7 +111,7 @@ final class TransferCsvSource implements BulkMigrationKeysetSource {
 
 	private final class Rows implements Iterator<Row>, AutoCloseable {
 		private final java.io.Reader reader;
-		private final com.univocity.parsers.csv.CsvParser parser;
+		private final dev.sqlapp.util.file.CsvParser parser;
 		private String seek;
 		private Row next;
 		private Row previous;
@@ -128,22 +128,22 @@ final class TransferCsvSource implements BulkMigrationKeysetSource {
 				parser = null;
 				return;
 			}
-			final var options = new com.univocity.parsers.csv.CsvParserSettings();
-			options.setEmptyValue("");
-			options.setIgnoreLeadingWhitespaces(false);
-			options.setIgnoreTrailingWhitespaces(false);
-			options.setIgnoreLeadingWhitespacesInQuotes(false);
-			options.setIgnoreTrailingWhitespacesInQuotes(false);
-			options.setNormalizeLineEndingsWithinQuotes(false);
-			options.setMaxCharsPerColumn(1_048_576);
-			options.setMaxColumns(table.getColumns().size());
-			options.setReadInputOnSeparateThread(false);
-			options.setSkipEmptyLines(false);
-			options.getFormat().setLineSeparator("\n");
-			options.getFormat().setDelimiter(settings.format() == TransferJobConfiguration.FileFormat.TSV ? '\t' : ',');
-			parser = new com.univocity.parsers.csv.CsvParser(options);
+			parser = new dev.sqlapp.util.file.CsvParser(reader, options -> {
+				options.setEmptyValue("");
+				options.setIgnoreLeadingWhitespaces(false);
+				options.setIgnoreTrailingWhitespaces(false);
+				options.setIgnoreLeadingWhitespacesInQuotes(false);
+				options.setIgnoreTrailingWhitespacesInQuotes(false);
+				options.setNormalizeLineEndingsWithinQuotes(false);
+				options.setMaxCharsPerColumn(1_048_576);
+				options.setMaxColumns(table.getColumns().size());
+				options.setSkipEmptyLines(false);
+				options.setLineSeparatorDetection(false);
+				options.setLineSeparator("\n");
+				options.setDelimiter(settings.format() == TransferJobConfiguration.FileFormat.TSV ? '\t' : ',');
+			});
 			try {
-				parser.beginParsing(reader);
+				parser.beginParsing();
 				if (settings.headerMode() != TransferJobConfiguration.HeaderMode.NONE) {
 					final String[] header = parser.parseNext();
 					if (header == null)
@@ -223,7 +223,7 @@ final class TransferCsvSource implements BulkMigrationKeysetSource {
 		public void close() throws java.io.IOException {
 			try {
 				if (parser != null)
-					parser.stopParsing();
+					parser.close();
 			} finally {
 				reader.close();
 			}

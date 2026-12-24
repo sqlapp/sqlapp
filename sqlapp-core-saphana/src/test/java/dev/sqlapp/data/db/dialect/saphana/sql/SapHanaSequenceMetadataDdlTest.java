@@ -9,9 +9,9 @@ import dev.sqlapp.data.schemas.Sequence;
 
 class SapHanaSequenceMetadataDdlTest extends AbstractSapHanaSqlFactoryTest {
 	@Test
-	void zeroAndDisabledCacheUseNoCache() {
-		for (Sequence sequence : java.util.List.of(new Sequence("S").setCacheSize(0), new Sequence("S").setCache(false),
-				new Sequence("S").setCache(false).setCacheSize(20))) {
+	void zeroAndOneCacheUseNoCache() {
+		for (Sequence sequence : java.util.List.of(new Sequence("S").setCacheSize(0),
+				new Sequence("S").setCacheSize(1))) {
 			String text = sql(sequence);
 			assertTrue(text.contains("NO CACHE"), text);
 			assertFalse(text.contains("CACHE 0"), text);
@@ -21,6 +21,12 @@ class SapHanaSequenceMetadataDdlTest extends AbstractSapHanaSqlFactoryTest {
 	@Test
 	void retainsPositiveCacheSize() {
 		assertTrue(sql(new Sequence("S").setCacheSize(7)).contains("CACHE 7"));
+	}
+
+	@Test
+	void unspecifiedCacheKeepsTheDatabaseDefault() {
+		String text = sql(new Sequence("S"));
+		assertFalse(text.contains("CACHE"), text);
 	}
 
 	@Test

@@ -38,7 +38,8 @@ public final class HsqlDdlDependencies {
 		public ObjectId {
 			if (kind == null || name == null || kind.isBlank() || schema != null && schema.isBlank()
 					|| name.isBlank()) {
-				throw new IllegalArgumentException("HSQLDB dependency requires kind and name, and a schema that is not blank");
+				throw new IllegalArgumentException(
+						"HSQLDB dependency requires kind and name, and a schema that is not blank");
 			}
 		}
 	}

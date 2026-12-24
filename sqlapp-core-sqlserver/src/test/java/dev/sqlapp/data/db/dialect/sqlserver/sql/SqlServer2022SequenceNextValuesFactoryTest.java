@@ -45,7 +45,6 @@ public class SqlServer2022SequenceNextValuesFactoryTest extends AbstractSqlServe
 	@Test
 	public void testGetDdl() {
 		final Sequence obj = new Sequence("SEQA");
-		obj.setCache(true);
 		obj.setStartValue(10);
 		obj.setIncrementBy(3);
 		final List<SqlOperation> list = operationfactory.createSql(obj);

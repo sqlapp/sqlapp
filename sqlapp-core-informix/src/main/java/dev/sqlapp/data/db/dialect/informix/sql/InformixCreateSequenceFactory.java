@@ -17,7 +17,7 @@ public class InformixCreateSequenceFactory extends AbstractCreateSequenceFactory
 		if (obj.getCacheSize() < 0) {
 			throw new IllegalArgumentException("Sequence cache size must not be negative");
 		}
-		if (!obj.isCache() || obj.getCacheSize() == 0) {
+		if (obj.getCacheSize() == 0) {
 			builder.space()._add("NOCACHE");
 		} else if (obj.getCacheSize() == 1) {
 			throw new IllegalArgumentException("Informix sequence cache size must be at least 2, or 0 for NOCACHE");
@@ -28,9 +28,6 @@ public class InformixCreateSequenceFactory extends AbstractCreateSequenceFactory
 
 	@Override
 	protected void addOptions(final Sequence obj, AbstractSqlBuilder<?> builder) {
-		if (!obj.isCache() && obj.getCacheSize() == null) {
-			builder.space()._add("NOCACHE");
-		}
 		builder.space()._add(obj.isOrder() ? "ORDER" : "NOORDER");
 	}
 

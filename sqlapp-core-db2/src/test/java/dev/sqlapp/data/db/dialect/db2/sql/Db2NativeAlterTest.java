@@ -21,13 +21,13 @@ class Db2NativeAlterTest {
 	private Sequence sequence() {
 		return new Sequence("S\"Q").setSchemaName("A.Q").setDataType(DataType.BIGINT).setStartValue(BigInteger.ONE)
 				.setIncrementBy(BigInteger.ONE).setMinValue(BigInteger.ONE).setMaxValue(BigInteger.valueOf(1000))
-				.setCacheSize(20).setCache(true).setCycle(false).setOrder(false);
+				.setCacheSize(20).setCycle(false).setOrder(false);
 	}
 
 	@Test
 	void sequenceSettingsChangeWithoutCreateDropOrRestartThroughSchemaDiff() {
 		Sequence before = sequence(), after = before.clone().setIncrementBy(BigInteger.TWO)
-				.setMinValue((BigInteger) null).setMaxValue((BigInteger) null).setCycle(true).setCache(false)
+				.setMinValue((BigInteger) null).setMaxValue((BigInteger) null).setCycle(true).setCacheSize(0)
 				.setOrder(true).setRemarks("new's comment");
 		var expected = List.of(
 				"ALTER SEQUENCE \"A.Q\".\"S\"\"Q\" INCREMENT BY 2 NO MINVALUE NO MAXVALUE CYCLE NO CACHE ORDER",

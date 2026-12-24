@@ -10,7 +10,7 @@ class OracleIndexPlacementRegressionTest {
 	@Test
 	void noCacheAndOrderedSequenceUseOracleSyntax() {
 		var registry = dev.sqlapp.data.db.dialect.oracle.DialectHolder.oracle10gDialect.createSqlFactoryRegistry();
-		var sequence = new Sequence("SEQ").setCache(false).setCacheSize(0).setOrder(true);
+		var sequence = new Sequence("SEQ").setCacheSize(0).setOrder(true);
 		String sql = registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText();
 		assertTrue(sql.contains("NOCACHE"));
 		assertFalse(sql.contains("CACHE 0"));

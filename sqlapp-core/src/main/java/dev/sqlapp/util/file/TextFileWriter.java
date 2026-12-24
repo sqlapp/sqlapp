@@ -17,50 +17,40 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
+
 package dev.sqlapp.util.file;
 
 import java.io.File;
 import java.io.OutputStream;
 import java.io.Writer;
 import java.nio.charset.Charset;
-import java.util.function.Consumer;
-
-import com.univocity.parsers.common.AbstractWriter;
-import com.univocity.parsers.common.CommonWriterSettings;
-import com.univocity.parsers.common.Format;
 
 public class TextFileWriter implements AutoCloseable {
 
-	private final AbstractFileWriter<? extends AbstractWriter<?>, ? extends CommonWriterSettings<?>> fileWriter;
+	private final AbstractFileWriter fileWriter;
 
-	public TextFileWriter(
-			final AbstractFileWriter<? extends AbstractWriter<?>, ? extends CommonWriterSettings<?>> fileWriter) {
+	public TextFileWriter(final AbstractFileWriter fileWriter) {
 		this.fileWriter = fileWriter;
 	}
 
-	public <X extends CommonWriterSettings<? extends Format>> TextFileWriter(final FileType fileType,
-			final Writer writer, final Consumer<X> setting) {
-		this.fileWriter = fileType.createWriter(writer, setting);
+	public TextFileWriter(final FileType fileType, final Writer writer) {
+		this.fileWriter = fileType.createWriter(writer);
 	}
 
-	public <X extends CommonWriterSettings<? extends Format>> TextFileWriter(final FileType fileType, final File file,
-			final Charset charset, final Consumer<X> setting) {
-		this.fileWriter = fileType.createWriter(file, charset, setting);
+	public TextFileWriter(final FileType fileType, final File file, final Charset charset) {
+		this.fileWriter = fileType.createWriter(file, charset);
 	}
 
-	public <X extends CommonWriterSettings<? extends Format>> TextFileWriter(final FileType fileType,
-			final OutputStream os, final Charset charset, final Consumer<X> setting) {
-		this.fileWriter = fileType.createWriter(os, charset, setting);
+	public TextFileWriter(final FileType fileType, final OutputStream os, final Charset charset) {
+		this.fileWriter = fileType.createWriter(os, charset);
 	}
 
-	public <X extends CommonWriterSettings<? extends Format>> TextFileWriter(final FileType fileType, final File file,
-			final String charset, final Consumer<X> setting) {
-		this.fileWriter = fileType.createWriter(file, charset, setting);
+	public TextFileWriter(final FileType fileType, final File file, final String charset) {
+		this.fileWriter = fileType.createWriter(file, charset);
 	}
 
-	public <X extends CommonWriterSettings<? extends Format>> TextFileWriter(final FileType fileType,
-			final OutputStream os, final String charset, final Consumer<X> setting) {
-		this.fileWriter = fileType.createWriter(os, charset, setting);
+	public TextFileWriter(final FileType fileType, final OutputStream os, final String charset) {
+		this.fileWriter = fileType.createWriter(os, charset);
 	}
 
 	@Override

@@ -23,8 +23,14 @@ class SqlServerMetadataDdlRegressionTest {
 	void noCacheSequenceRemainsUncached() {
 		var registry = dev.sqlapp.data.db.dialect.sqlserver.resolver.SqlServerDialectResolver.getInstance()
 				.getDialect(11, 0).createSqlFactoryRegistry();
-		var sequence = new dev.sqlapp.data.schemas.Sequence("SEQ").setCache(false);
-		assertTrue(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText().contains("NO CACHE"));
+		var sequence = new dev.sqlapp.data.schemas.Sequence("SEQ").setCacheSize(0);
+		String sql = registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText();
+		assertTrue(sql.contains("NO CACHE"), sql);
+		assertFalse(sql.contains("CACHE 0"), sql);
+		sequence.setCacheSize(50);
+		assertTrue(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText().endsWith(" CACHE 50"));
+		sequence.setCacheSize(-1);
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(sequence, SqlType.CREATE));
 	}
 
 	@Test

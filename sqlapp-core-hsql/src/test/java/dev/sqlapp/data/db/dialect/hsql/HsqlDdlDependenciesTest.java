@@ -51,10 +51,13 @@ class HsqlDdlDependenciesTest {
 		// An unnamed Schema generates unqualified DDL for the session's current schema.
 		var schema = new Schema();
 		var child = new Table("CHILD");
-		child.getColumns().add(new dev.sqlapp.data.schemas.Column("ID").setDataType(dev.sqlapp.data.db.datatype.DataType.INT));
-		child.getColumns().add(new dev.sqlapp.data.schemas.Column("PARENT_ID").setDataType(dev.sqlapp.data.db.datatype.DataType.INT));
+		child.getColumns()
+				.add(new dev.sqlapp.data.schemas.Column("ID").setDataType(dev.sqlapp.data.db.datatype.DataType.INT));
+		child.getColumns().add(
+				new dev.sqlapp.data.schemas.Column("PARENT_ID").setDataType(dev.sqlapp.data.db.datatype.DataType.INT));
 		var parent = new Table("PARENT");
-		parent.getColumns().add(new dev.sqlapp.data.schemas.Column("ID").setDataType(dev.sqlapp.data.db.datatype.DataType.INT));
+		parent.getColumns()
+				.add(new dev.sqlapp.data.schemas.Column("ID").setDataType(dev.sqlapp.data.db.datatype.DataType.INT));
 		parent.setPrimaryKey("PK_PARENT", parent.getColumns().get("ID"));
 		schema.getTables().add(child);
 		schema.getTables().add(parent);

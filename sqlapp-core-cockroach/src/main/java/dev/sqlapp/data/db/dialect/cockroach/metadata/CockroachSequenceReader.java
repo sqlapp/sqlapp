@@ -35,7 +35,10 @@ public class CockroachSequenceReader extends SequenceReader {
 							.setIncrementBy(new java.math.BigInteger(rows.getString(6)))
 							.setCycle("YES".equals(rows.getString(7)));
 					String definition = CockroachMetadata.definition(definitions, schema, name);
-					object.setDefinition(definition).setCacheSize(CockroachSequenceOptions.cache(definition).size());
+					// CACHE 1, the minimum and default, caches nothing.
+					Integer cache = CockroachSequenceOptions.cache(definition).size();
+					object.setDefinition(definition)
+							.setCacheSize(cache != null && cache <= 1 ? Integer.valueOf(0) : cache);
 					result.add(object);
 				}
 			}

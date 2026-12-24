@@ -2,7 +2,7 @@
 
 [Documentation index](../README.md) · [Development index](README.md)
 
-Status: living record of maintainer decisions. Updated: 2026-12-11.
+Status: living record of maintainer decisions. Updated: 2026-12-24.
 
 This page records cross-cutting rules and decisions that are not obvious from the
 code. Humans and AI agents should read it before changing behavior. Where a rule
@@ -154,6 +154,20 @@ is to convert whenever a reasonable value exists rather than reject input.
   transaction-status lookup. This does not remove older PostgreSQL Dialects or
   their metadata/SQL support; implement and report the feature gate separately.
   (2026-12)
+
+## Libraries and dependencies
+
+- MVEL stays the expression language of 2-way SQL. It is also the language of
+  generator values, `conversion` mappings and HTML templates, and one language
+  across these keeps user-authored expressions consistent; replacing it would
+  change YAML, Excel rules and templates that users have written. Keep
+  MVEL-specific behavior documented, such as the overload chosen at the first
+  evaluation of a call. (2026-12)
+- Library modules depend on `log4j-api` only. Applications, the Gradle plugin and
+  the desktop application choose the logging backend. (2026-12)
+- Types of third-party parsers do not appear in the public sqlapp-core API:
+  `dev.sqlapp.util.file` has its own settings types, so the parser behind them can
+  change. sqlapp-core does not use `java.desktop`. (2026-12)
 
 ## Supported version boundaries
 

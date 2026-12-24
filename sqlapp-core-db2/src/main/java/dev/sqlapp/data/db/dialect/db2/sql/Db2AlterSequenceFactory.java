@@ -47,8 +47,8 @@ public class Db2AlterSequenceFactory extends Db2_1110CreateSequenceFactory {
 			Set<String> changed = settings.getChangedProperties().keySet();
 			Set<String> supported = new HashSet<>();
 			for (SchemaProperties property : List.of(SchemaProperties.INCREMENT_BY, SchemaProperties.MIN_VALUE,
-					SchemaProperties.MAX_VALUE, SchemaProperties.CYCLE, SchemaProperties.CACHE,
-					SchemaProperties.CACHE_SIZE, SchemaProperties.SEQUENCE_ORDER, SchemaProperties.REMARKS))
+					SchemaProperties.MAX_VALUE, SchemaProperties.CYCLE, SchemaProperties.CACHE_SIZE,
+					SchemaProperties.SEQUENCE_ORDER, SchemaProperties.REMARKS))
 				supported.add(property.getLabel());
 			if (!supported.containsAll(changed))
 				throw new IllegalArgumentException(
@@ -73,14 +73,13 @@ public class Db2AlterSequenceFactory extends Db2_1110CreateSequenceFactory {
 				clauses.append(after.getMaxValue() == null ? " NO MAXVALUE" : " MAXVALUE " + after.getMaxValue());
 			if (changed.contains(SchemaProperties.CYCLE.getLabel()))
 				clauses.append(after.isCycle() ? " CYCLE" : " NO CYCLE");
-			if (changed.contains(SchemaProperties.CACHE.getLabel())
-					|| changed.contains(SchemaProperties.CACHE_SIZE.getLabel())) {
-				if (!after.isCache())
+			if (changed.contains(SchemaProperties.CACHE_SIZE.getLabel())) {
+				if (Integer.valueOf(0).equals(after.getCacheSize()))
 					clauses.append(" NO CACHE");
 				else {
 					if (after.getCacheSize() == null || after.getCacheSize() < 2)
 						throw new IllegalArgumentException(
-								"Db2 ALTER SEQUENCE CACHE requires an explicit size of at least 2");
+								"Db2 ALTER SEQUENCE CACHE requires 0 for NO CACHE or an explicit size of at least 2");
 					clauses.append(" CACHE ").append(after.getCacheSize());
 				}
 			}

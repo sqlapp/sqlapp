@@ -147,7 +147,6 @@ class MariadbLegacySequenceReaderTest {
 		assertThrows(IllegalStateException.class, () -> reader.doGetAll(null, new ParametersContext(), null));
 		reader.cache = BigDecimal.ZERO;
 		Sequence sequence = reader.doGetAll(null, new ParametersContext(), null).get(0);
-		assertFalse(sequence.isCache());
 		assertEquals(0, sequence.getCacheSize());
 		reader.start = new BigDecimal("1.5");
 		assertThrows(ArithmeticException.class, () -> reader.doGetAll(null, new ParametersContext(), null));

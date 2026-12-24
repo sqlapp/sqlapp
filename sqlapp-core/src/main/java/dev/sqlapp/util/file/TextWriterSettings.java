@@ -17,20 +17,32 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-package dev.sqlapp.util;
+package dev.sqlapp.util.file;
 
-import org.junit.jupiter.api.Test;
+import com.univocity.parsers.common.CommonWriterSettings;
 
-import dev.sqlapp.data.schemas.Table;
+/**
+ * Settings shared by the CSV and TSV writers. A writer does not limit the length
+ * of a value or the number of values in a record.
+ */
+public abstract class TextWriterSettings extends TextFileSettings {
 
-public class FontUtilsTest {
+	private String emptyValue;
+	private boolean emptyValueSet;
 
-	@Test
-	public void testGetFonts() {
-		Table table = FontUtils.getFontsAsTable();
-		OutputTextBuilder builder = new OutputTextBuilder();
-		builder.append(table);
-		System.out.println(builder.toString());
+	TextWriterSettings() {
 	}
 
+	/** What an empty string is written as. */
+	public void setEmptyValue(final String emptyValue) {
+		this.emptyValue = emptyValue;
+		this.emptyValueSet = true;
+	}
+
+	void applyTo(final CommonWriterSettings<?> settings) {
+		super.applyTo(settings);
+		if (emptyValueSet) {
+			settings.setEmptyValue(emptyValue);
+		}
+	}
 }

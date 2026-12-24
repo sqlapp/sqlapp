@@ -33,14 +33,11 @@ public class VerticaAlterSequenceFactory extends AbstractAlterSequenceFactory<Ve
 			if (obj.getCacheSize() < 0) {
 				throw new IllegalArgumentException("Sequence cache size must not be negative");
 			}
-			if (!obj.isCache() || obj.getCacheSize() <= 1) {
+			if (obj.getCacheSize() <= 1) {
 				builder.space()._add("NO CACHE");
 			} else {
 				builder.cache().space()._add(obj.getCacheSize());
 			}
-		}
-		if (!obj.isCache() && obj.getCacheSize() == null) {
-			builder.space()._add("NO CACHE");
 		}
 		if (obj.isCycle()) {
 			builder.cycle();

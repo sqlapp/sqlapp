@@ -22,6 +22,10 @@ package dev.sqlapp.data.schemas.properties;
 import dev.sqlapp.data.converter.Converters;
 
 /**
+ * Number of values a sequence caches. {@code null} is the database default,
+ * {@code 0} is no cache ({@code NOCACHE}, {@code NO CACHE}, or {@code CACHE 1}
+ * on databases where one cached value means no cache) and {@code n} is
+ * {@code CACHE n}.
  * 
  * @author satoh
  * 

@@ -50,7 +50,7 @@ class Db2SequenceMetadataTest {
 			}
 		});
 		assertEquals(start.toBigIntegerExact(), sequence.getStartValue());
-		assertFalse(sequence.isCache());
-		assertEquals(1, sequence.getCacheSize());
+		// The catalog stores NO CACHE as 1.
+		assertEquals(0, sequence.getCacheSize());
 	}
 }

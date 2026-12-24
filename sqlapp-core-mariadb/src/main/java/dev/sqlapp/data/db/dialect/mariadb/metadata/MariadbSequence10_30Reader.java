@@ -78,7 +78,6 @@ class MariadbSequence10_30Reader extends SequenceReader {
 					if (cache < 0)
 						throw new IllegalStateException("Negative MariaDB sequence cache size: " + sequence.getName());
 					sequence.setCacheSize(cache);
-					sequence.setCache(cache > 0);
 					sequence.setCycle(rs.getInt("cycle_option") != 0);
 					sequence.setLastValue(nextValue(sequence, rs.getBigDecimal("next_not_cached_value")));
 				}

@@ -33,6 +33,23 @@ public class PostgresCreateSequenceFactory extends AbstractCreateSequenceFactory
 	protected void addDataType(final Sequence obj, PostgresSqlBuilder builder) {
 	}
 
+	/** PostgreSQL has no NO CACHE: no cache (0) is CACHE 1. */
+	@Override
+	protected void addCache(final Sequence obj, PostgresSqlBuilder builder) {
+		builder.cache().space()._add(cacheClauseSize(obj));
+	}
+
+	/**
+	 * @return the CACHE value for the sequence: 1, the minimum and default, for no
+	 *         cache ({@code 0}) or the database default ({@code null})
+	 */
+	static int cacheClauseSize(final Sequence sequence) {
+		final Integer size = sequence.getCacheSize();
+		if (size != null && size < 0)
+			throw new IllegalArgumentException("Sequence " + sequence.getName() + " cacheSize must not be negative");
+		return size == null || size < 1 ? 1 : size;
+	}
+
 	@Override
 	protected void addOptions(final Sequence obj, List<SqlOperation> sqlList) {
 		if (obj.getRemarks() != null) {

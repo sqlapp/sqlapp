@@ -104,7 +104,7 @@ class Db2Zos13DiffTest {
 	@Test
 	void sequenceAlterNeverRestarts() {
 		var before = sequence();
-		var after = sequence().setIncrementBy(5).setCacheSize(0).setCache(false);
+		var after = sequence().setIncrementBy(5).setCacheSize(0);
 		String sql = join(diff(before, after));
 		assertTrue(sql.startsWith("ALTER SEQUENCE \"APP\".\"S\" INCREMENT BY 5"), sql);
 		assertTrue(sql.contains("NO CACHE"), sql);
@@ -141,7 +141,7 @@ class Db2Zos13DiffTest {
 	private static Sequence sequence() {
 		var sequence = new Sequence("S").setSchemaName("APP");
 		sequence.setDataType(DataType.INT).setStartValue(1).setIncrementBy(1).setMinValue(1).setMaxValue(1000)
-				.setCacheSize(20).setCache(true);
+				.setCacheSize(20);
 		return sequence;
 	}
 

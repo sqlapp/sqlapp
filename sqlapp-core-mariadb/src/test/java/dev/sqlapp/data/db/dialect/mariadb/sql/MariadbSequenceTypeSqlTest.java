@@ -40,9 +40,9 @@ class MariadbSequenceTypeSqlTest {
 	}
 
 	@Test
-	void cacheSettingsSurviveXmlAndRejectContradictions() throws Exception {
+	void cacheSettingsSurviveXmlAndRejectNegativeSizes() throws Exception {
 		for (int[] version : new int[][] { { 10, 3 }, { 11, 4 }, { 11, 5 }, { 12, 1 } }) {
-			Sequence disabled = new Sequence("seq").setCache(false);
+			Sequence disabled = new Sequence("seq").setCacheSize(0);
 			Sequence restored = dev.sqlapp.data.schemas.SchemaUtils.readXml(new java.io.StringReader(disabled.asXml()));
 			assertTrue(sql(version[0], version[1], restored).contains("NOCACHE"));
 			assertTrue(sql(version[0], version[1], new Sequence("seq").setCacheSize(0)).contains("NOCACHE"));
@@ -50,8 +50,6 @@ class MariadbSequenceTypeSqlTest {
 			assertFalse(sql(version[0], version[1], new Sequence("seq")).contains("CACHE"));
 			assertThrows(IllegalArgumentException.class,
 					() -> sql(version[0], version[1], new Sequence("seq").setCacheSize(-1)));
-			assertThrows(IllegalArgumentException.class,
-					() -> sql(version[0], version[1], new Sequence("seq").setCache(false).setCacheSize(50)));
 		}
 	}
 

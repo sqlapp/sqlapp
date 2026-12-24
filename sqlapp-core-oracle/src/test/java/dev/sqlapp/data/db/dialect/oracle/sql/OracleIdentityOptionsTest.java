@@ -16,7 +16,7 @@ class OracleIdentityOptionsTest {
 						.setIdentityGenerationType(IdentityGenerationType.Always).setIdentityStartValue(100)
 						.setIdentityStep(1));
 		var sequence = table.getColumns().get(0).getSequence();
-		sequence.setCacheSize(20).setCache(true).setOrder(false);
+		sequence.setCacheSize(20).setOrder(false);
 		return table;
 	}
 
@@ -48,8 +48,7 @@ class OracleIdentityOptionsTest {
 		before.getColumns().get(0).getSequence().setMinValue(1).setMaxValue(1000);
 		Table after = before.clone();
 		var sequence = after.getColumns().get(0).getSequence();
-		sequence.setMinValue((java.math.BigInteger) null).setMaxValue((java.math.BigInteger) null).setCacheSize(0)
-				.setCache(false);
+		sequence.setMinValue((java.math.BigInteger) null).setMaxValue((java.math.BigInteger) null).setCacheSize(0);
 		String sql = diff(before, after);
 		assertTrue(sql.contains("NOMINVALUE NOMAXVALUE NOCACHE"), sql);
 	}

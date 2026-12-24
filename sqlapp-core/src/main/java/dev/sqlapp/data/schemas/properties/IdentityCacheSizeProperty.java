@@ -19,6 +19,11 @@
 
 package dev.sqlapp.data.schemas.properties;
 
+/**
+ * Number of values an identity column caches, with the meaning of
+ * {@link CacheSizeProperty}: {@code null} is the database default, {@code 0} is
+ * no cache and {@code n} is {@code CACHE n}.
+ */
 public interface IdentityCacheSizeProperty<T> {
 	Integer getIdentityCacheSize();
 

@@ -17,24 +17,20 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
+
 package dev.sqlapp.util.file;
 
-import java.util.function.Consumer;
-import java.util.function.Function;
-
 import com.univocity.parsers.common.AbstractWriter;
-import com.univocity.parsers.common.CommonWriterSettings;
 
-public abstract class AbstractFileWriter<T extends AbstractWriter<?>, S extends CommonWriterSettings<?>>
-		implements AutoCloseable {
+/**
+ * Writes records of a text file. Close it to flush and close the output.
+ */
+public abstract class AbstractFileWriter implements AutoCloseable {
 
-	private final T writer;
+	private final AbstractWriter<?> writer;
 
-	public AbstractFileWriter(final S settings, final Consumer<S> settingsConsumer,
-			final Function<S, T> writerFunction) {
-		initialize(settings);
-		settingsConsumer.accept(settings);
-		this.writer = writerFunction.apply(settings);
+	AbstractFileWriter(final AbstractWriter<?> writer) {
+		this.writer = writer;
 	}
 
 	@Override
@@ -52,9 +48,5 @@ public abstract class AbstractFileWriter<T extends AbstractWriter<?>, S extends 
 
 	public void writeEmptyRow() {
 		this.writer.writeEmptyRow();
-	}
-
-	protected void initialize(final S settings) {
-		settings.setMaxCharsPerColumn(8192);
 	}
 }

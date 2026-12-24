@@ -64,7 +64,7 @@ class InformixSequenceSynonymReaderTest {
 			assertEquals(java.math.BigInteger.valueOf(-9000000000L), sequence.getMinValue());
 			assertEquals(i % 2 == 1, sequence.isCycle());
 			assertEquals(i % 2 == 1, sequence.isOrder());
-			assertEquals(i % 2 == 1, sequence.isCache());
+			assertEquals(i % 2 == 1 ? 20 : 0, sequence.getCacheSize());
 		}
 		data.rows.get(0).put("order_option", "?");
 		assertThrows(IllegalStateException.class, () -> reader.doGetAll(null, new ParametersContext(), null));

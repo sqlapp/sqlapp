@@ -17,11 +17,16 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-package dev.sqlapp.data.schemas.properties;
+package dev.sqlapp.util.file;
 
-public interface IdentityCacheProperty<T> {
+/**
+ * Settings of a {@link TsvParser}. TSV has no quotes: a tab, a line break or a
+ * backslash in a value is written as {@code \t}, {@code \n}, {@code \r} or
+ * {@code \\}, and the parser decodes them. By default spaces around a value are
+ * removed and a line starting with {@code #} is a comment.
+ */
+public final class TsvParserSettings extends TextParserSettings {
 
-	boolean isIdentityCache();
-
-	T setIdentityCache(boolean value);
+	TsvParserSettings() {
+	}
 }

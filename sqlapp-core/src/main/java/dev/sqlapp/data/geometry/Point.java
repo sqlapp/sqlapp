@@ -77,14 +77,6 @@ public class Point extends AbstractPoint2D {
 		return 2;
 	}
 
-	/**
-	 * java.awt.Pointへ変換します
-	 */
-	public java.awt.Point toJava2D() {
-		java.awt.Point point = new java.awt.Point((int) this.getX(), (int) this.getY());
-		return point;
-	}
-
 	/*
 	 * (non-Javadoc)
 	 * 

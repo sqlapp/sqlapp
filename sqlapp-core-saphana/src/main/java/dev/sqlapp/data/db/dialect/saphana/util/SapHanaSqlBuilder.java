@@ -139,7 +139,7 @@ public class SapHanaSqlBuilder extends AbstractSqlBuilder<SapHanaSqlBuilder> {
 			throw new IllegalArgumentException(
 					"SAP HANA identity cache size must not be negative: " + column.getName());
 		}
-		if (!column.isIdentityCache() || cacheSize != null && cacheSize <= 1) {
+		if (cacheSize != null && cacheSize <= 1) {
 			options.add("NO CACHE");
 		} else if (cacheSize != null) {
 			options.add("CACHE " + cacheSize);

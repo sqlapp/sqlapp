@@ -175,8 +175,6 @@ public final class FileExport {
 							charset.newEncoder().onMalformedInput(CodingErrorAction.REPORT)
 									.onUnmappableCharacter(CodingErrorAction.REPORT));
 					var csv = new CsvWriter(text, settings -> {
-						settings.setMaxCharsPerColumn(DelimitedReader.MAX_FIELD_LENGTH);
-						settings.setMaxColumns(4096);
 						settings.setQuoteAllFields(true);
 						settings.setQuoteNulls(false);
 						settings.setNullValue("");
@@ -186,7 +184,7 @@ public final class FileExport {
 						settings.setIgnoreTrailingWhitespaces(false);
 						settings.setSkipEmptyLines(false);
 						settings.setErrorContentLength(0);
-						settings.getFormat().setLineSeparator("\n");
+						settings.setLineSeparator("\n");
 					});
 					var stream = query.stream(value -> profile[0] = value)) {
 				csv.writeHeader(names.toArray(String[]::new));

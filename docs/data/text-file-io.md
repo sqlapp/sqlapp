@@ -2,11 +2,36 @@
 
 [Data processing](README.md)
 
-`dev.sqlapp.util.file` provides CSV, TSV and fixed-width text readers and writers.
+`dev.sqlapp.util.file` provides CSV and TSV readers and writers, and readers and
+writers for records of fixed byte length.
 Use try-with-resources to close parsers and writers. Calling `read()` on a
-`CsvParser`, `TsvParser` or `FixedWidthParser` starts parsing automatically;
-subsequent calls continue from the current position and return `null` at EOF.
-An explicit `beginParsing()` call remains supported.
+`CsvParser` or `TsvParser` starts parsing automatically; subsequent calls
+continue from the current position and return `null` at EOF. An explicit
+`beginParsing()` call remains supported.
+
+The constructors take a callback that changes the settings; leave it empty for
+the defaults:
+
+```java
+try (var parser = new CsvParser(reader, settings -> {
+	settings.setDelimiter(';');
+	settings.setLineSeparatorDetection(false);
+	settings.setLineSeparator("\n");
+})) {
+	parser.readAll((row, index) -> System.out.println(String.join("|", row)));
+}
+```
+
+The settings types are `CsvParserSettings`, `TsvParserSettings`,
+`CsvWriterSettings` and `TsvWriterSettings`. A setting that is not set keeps the
+default. By default `CsvParser` reads what Excel writes: it detects the line
+separator, reads `""` as an empty string and an empty field as `null`, keeps
+spaces, has no comment lines, and rejects an unescaped quote in a quoted value.
+`TsvParser` decodes `\t`, `\n`, `\r` and `\\`, removes spaces around values
+and skips lines that start with `#`. Parsers reject a value longer than 4096
+characters or a record with more than 512 values unless `setMaxCharsPerColumn`
+and `setMaxColumns` say otherwise; writers do not limit them. `FileType.CSV`,
+`SSV` (semicolons) and `TSV` create parsers and writers with the defaults.
 
 `FixedByteLengthParser` reads records using the configured field byte lengths
 plus the encoded `lineBreak` bytes (LF by default). `readAll()` delivers each

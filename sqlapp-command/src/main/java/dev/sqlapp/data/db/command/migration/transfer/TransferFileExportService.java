@@ -149,9 +149,8 @@ public final class TransferFileExportService {
 								settings.setNormalizeLineEndingsWithinQuotes(false);
 								settings.setIgnoreLeadingWhitespaces(false);
 								settings.setIgnoreTrailingWhitespaces(false);
-								settings.setMaxCharsPerColumn(MAX_FIELD_CHARS);
-								settings.getFormat().setLineSeparator("\n");
-								settings.getFormat().setDelimiter(
+								settings.setLineSeparator("\n");
+								settings.setDelimiter(
 										configuration.files().format() == TransferJobConfiguration.FileFormat.TSV ? '\t'
 												: ',');
 							})) {

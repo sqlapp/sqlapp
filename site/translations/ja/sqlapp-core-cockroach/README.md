@@ -70,7 +70,7 @@ ALTERは、現在値をリセットせず、増分、範囲、開始値、キャ
 [CockroachDBのALTER SEQUENCEリファレンス](https://www.cockroachlabs.com/docs/v24.3/alter-sequence)
 
 キャッシュだけの変更では、クローンしたシーケンスの`Sequence.cacheSize`を変更します。
-生成SQLは、元の定義に明示されたPER SESSIONまたはPER NODE句を保持します。キャッシュを無効にするには1を使います。範囲の変更には明示的なSQLが必要です。
+生成SQLは、元の定義に明示されたPER SESSIONまたはPER NODE句を保持します。キャッシュを無効にするには0を使います。0はCACHE 1として出力され、リーダーもCACHE 1を0として返します。範囲の変更には明示的なSQLが必要です。
 列による所有は、シーケンス定義の個別の差分で設定・解除できます。同じCREATE SEQUENCE本体を保ち、末尾の`OWNED BY schema.table.column`句だけを編集してください。
 解除には`OWNED BY NONE`を使います。レジストリはモデル化されたシーケンスを対象に1つのALTER文を生成します。
 所有先の参照では、大文字小文字が混在する識別子や特殊な識別子を引用してください。所有先の表を作成した後に使います。

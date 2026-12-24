@@ -27,7 +27,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Iterator;
 import java.util.List;
-import java.util.function.Consumer;
 
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Column;
@@ -36,8 +35,6 @@ import dev.sqlapp.data.schemas.RowCollection;
 import dev.sqlapp.data.schemas.function.RowValueConverter;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.file.AbstractFileParser;
-import com.univocity.parsers.common.CommonParserSettings;
-import com.univocity.parsers.common.Format;
 
 /**
  * CSVの行のIterator
@@ -176,26 +173,23 @@ public class FileTypeRowIteratorHandler extends AbstractRowIteratorHandler {
 		private final DataFormat workbookFileType;
 		private final String charset;
 		private Reader reader;
-		private AbstractFileParser<?, ?> fileReader;
+		private AbstractFileParser fileReader;
 		private String filename;
 		private List<ColumnPosition> columns;
 		private String[] current = null;
 		private final int skipHeaderRowsSize;
 
-		private final Consumer<CommonParserSettings<? extends Format>> settingConsumer = s -> {
-		};
-
 		@Override
 		protected void preInitialize() throws Exception {
 			if (file != null) {
-				this.fileReader = workbookFileType.getFileType().createParser(file, charset, settingConsumer);
+				this.fileReader = workbookFileType.getFileType().createParser(file, charset);
 				this.filename = file.getAbsolutePath();
 			} else if (path != null) {
 				reader = Files.newBufferedReader(path, Charset.forName(charset));
-				this.fileReader = workbookFileType.getFileType().createParser(reader, settingConsumer);
+				this.fileReader = workbookFileType.getFileType().createParser(reader);
 				this.filename = path.toFile().getAbsolutePath();
 			} else {
-				this.fileReader = workbookFileType.getFileType().createParser(reader, settingConsumer);
+				this.fileReader = workbookFileType.getFileType().createParser(reader);
 				this.filename = null;
 			}
 			this.fileReader.beginParsing();
@@ -300,7 +294,7 @@ public class FileTypeRowIteratorHandler extends AbstractRowIteratorHandler {
 
 		@Override
 		protected void doClose() {
-			final AbstractFileParser<?, ?> currentFileReader = this.fileReader;
+			final AbstractFileParser currentFileReader = this.fileReader;
 			final Reader currentReader = this.reader;
 			this.fileReader = null;
 			this.reader = null;

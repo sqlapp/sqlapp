@@ -57,13 +57,11 @@ class CsvParserWriterTest {
 			System.out.println(text);
 			System.out.println("===========================");
 			try (CsvParser parser = new CsvParser(file, charset, settings -> {
-				// settings.setHeaderExtractionEnabled(true);
-				settings.selectFields("ah", "bh", "ch");
 			})) {
 				final int[] cnt = new int[1];
 				parser.readAll((row, no) -> {
 					cnt[0]++;
-					assertEquals(3, row.length);
+					assertEquals(4, row.length);
 					System.out.println(Arrays.toString(row));
 				});
 				assertEquals(5, cnt[0]);

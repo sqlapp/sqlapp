@@ -62,7 +62,11 @@ Gradle オプションを個別に使用します。
 
 ## Log4j 2 構成 {#log4j-2-configuration}
 
-sqlapp クラスは Log4j 2 API を使用します。アプリケーションは、Log4j 構成を通じてアペンダー、形式、宛先、保持、およびロガー レベルを制御します。最小限の `src/main/resources/log4j2.xml` は次のとおりです。
+sqlapp クラスは Log4j 2 API を使用します。アプリケーションは、Log4j 構成を通じてアペンダー、形式、宛先、保持、およびロガー レベルを制御します。
+
+sqlapp のライブラリは `log4j-api` にだけ依存し、ログの出力先（バックエンド）は含みません。アプリケーションに追加してください。たとえば Log4j Core なら `runtimeOnly("org.apache.logging.log4j:log4j-core:2.26.1")`、SLF4J と Logback に送るなら `log4j-to-slf4j` です。バックエンドがないと、Log4j API は警告を出し、エラーだけをコンソールに書きます。sqlapp の Gradle プラグインとデスクトップアプリケーションには log4j-core が含まれています。
+
+最小限の `src/main/resources/log4j2.xml` は次のとおりです。
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>

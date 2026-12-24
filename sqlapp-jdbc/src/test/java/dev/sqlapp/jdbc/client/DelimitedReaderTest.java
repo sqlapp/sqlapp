@@ -173,10 +173,10 @@ class DelimitedReaderTest {
 		assertEquals(expected, withoutNumbers(read(ImportFormat.TSV, text.toString())));
 	}
 
-	private static void keep(final com.univocity.parsers.common.CommonWriterSettings<?> settings) {
+	private static void keep(final dev.sqlapp.util.file.TextWriterSettings settings) {
 		settings.setIgnoreLeadingWhitespaces(false);
 		settings.setIgnoreTrailingWhitespaces(false);
-		settings.getFormat().setLineSeparator("\n");
+		settings.setLineSeparator("\n");
 	}
 
 	private static List<ImportReader.Line> withoutNumbers(final List<ImportReader.Line> lines) {

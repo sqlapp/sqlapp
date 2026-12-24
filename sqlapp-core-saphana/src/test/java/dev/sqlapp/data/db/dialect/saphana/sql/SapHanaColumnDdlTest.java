@@ -48,7 +48,7 @@ class SapHanaColumnDdlTest {
 					.setIdentityMaxValue(999).setIdentityCacheSize(20).setIdentityCycle(true);
 			String sql = dialect.createSqlBuilder().definition(column).toString();
 			assertTrue(sql.contains("MINVALUE 1 MAXVALUE 999 CYCLE CACHE 20"), sql);
-			column.setIdentityCache(false);
+			column.setIdentityCacheSize(0);
 			assertTrue(dialect.createSqlBuilder().definition(column).toString().contains("NO CACHE"));
 			column.setIdentityCacheSize(-1);
 			assertThrows(IllegalArgumentException.class, () -> dialect.createSqlBuilder().definition(column));

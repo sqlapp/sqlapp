@@ -28,7 +28,7 @@ public class SapHanaCreateSequenceFactory extends AbstractCreateSequenceFactory<
 	protected void addCache(final Sequence obj, SapHanaSqlBuilder builder) {
 		if (obj.getCacheSize() < 0)
 			throw new IllegalArgumentException("SAP HANA sequence cache size must not be negative");
-		if (!obj.isCache() || obj.getCacheSize() <= 1) {
+		if (obj.getCacheSize() <= 1) {
 			builder.no().cache();
 		} else {
 			super.addCache(obj, builder);
@@ -37,9 +37,6 @@ public class SapHanaCreateSequenceFactory extends AbstractCreateSequenceFactory<
 
 	@Override
 	protected void addOptions(final Sequence obj, SapHanaSqlBuilder builder) {
-		if (!obj.isCache() && obj.getCacheSize() == null) {
-			builder.no().cache();
-		}
 		final String resetQuery = obj.getSpecifics().get("RESET_BY_QUERY");
 		if (resetQuery != null && !resetQuery.isBlank()) {
 			builder.space()._add("RESET BY ")._add(resetQuery);

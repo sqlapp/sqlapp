@@ -44,8 +44,12 @@ public class SqlServer2012CreateSequenceFactory extends AbstractCreateSequenceFa
 	}
 
 	@Override
-	protected void addOptions(final Sequence sequence, SqlServerSqlBuilder builder) {
-		if (!sequence.isCache() && sequence.getCacheSize() == null)
+	protected void addCache(final Sequence sequence, SqlServerSqlBuilder builder) {
+		if (sequence.getCacheSize() < 0)
+			throw new IllegalArgumentException("SQL Server sequence cache size must not be negative");
+		if (sequence.getCacheSize() == 0)
 			builder.space()._add("NO CACHE");
+		else
+			super.addCache(sequence, builder);
 	}
 }

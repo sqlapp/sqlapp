@@ -20,8 +20,7 @@ final class OracleIdentityOptions {
 			throw new IllegalArgumentException("Identity sequence options require both original and target sequences");
 		Sequence allowed = before.clone();
 		allowed.setIncrementBy(after.getIncrementBy()).setMinValue(after.getMinValue()).setMaxValue(after.getMaxValue())
-				.setCacheSize(after.getCacheSize()).setCache(after.isCache()).setCycle(after.isCycle())
-				.setOrder(after.isOrder());
+				.setCacheSize(after.getCacheSize()).setCycle(after.isCycle()).setOrder(after.isOrder());
 		if (!allowed.equals(after))
 			throw new IllegalArgumentException(
 					"Identity start/current value, identity sequence name and other sequence changes are not supported");
@@ -46,8 +45,8 @@ final class OracleIdentityOptions {
 			result.add(after.isCycle() ? "CYCLE" : "NOCYCLE");
 		if (before.isOrder() != after.isOrder())
 			result.add(after.isOrder() ? "ORDER" : "NOORDER");
-		if (!Objects.equals(before.getCacheSize(), after.getCacheSize()) || before.isCache() != after.isCache()) {
-			if (!after.isCache() || Integer.valueOf(0).equals(after.getCacheSize()))
+		if (!Objects.equals(before.getCacheSize(), after.getCacheSize())) {
+			if (Integer.valueOf(0).equals(after.getCacheSize()))
 				result.add("NOCACHE");
 			else {
 				if (after.getCacheSize() == null)

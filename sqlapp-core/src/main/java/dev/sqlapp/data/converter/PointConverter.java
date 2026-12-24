@@ -48,9 +48,6 @@ public class PointConverter extends AbstractConverter<Point> implements Supplier
 			return SpatialGeometryConversions.fromSpatial(geometry, Point.class);
 		} else if (value instanceof Point) {
 			return (Point) value;
-		} else if (value instanceof java.awt.Point) {
-			java.awt.Point ap = (java.awt.Point) value;
-			return new Point(ap.getX(), ap.getY());
 		}
 		Point obj = new Point();
 		obj.setValue(value.toString());

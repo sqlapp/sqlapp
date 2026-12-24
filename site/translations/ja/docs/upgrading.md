@@ -265,6 +265,33 @@ SQL を生成します。
 
 ハンドラー コンストラクターで提供される生成キー コールバックは、通常のコンテキストベースの実行で実行されるようになりました。 SQL レジストリの単一文字列登録、キャッシュ ロード、インクルード拡張、条件分岐、混合 JDBC 結果、および INOUT バインディングの動作も修正されました。コレクション クローンには独立したバインド パラメーター コンテナーが含まれるようになりました。それらの値とストリーム参照は共有されたままになります。パブリック メソッドのシグネチャと Schema XML 形式は保持されます。
 
+## シーケンスとIDENTITYのキャッシュサイズ {#sequence-and-identity-cache-size}
+
+真偽値の`cache`(シーケンス)と`identityCache`(IDENTITY列)プロパティを削除しました。
+設定は`cacheSize`と`identityCacheSize`だけで表します。
+
+| 値 | 意味 |
+| --- | --- |
+| 指定なし(`null`) | データベースの既定値。CREATEはキャッシュ句を出力しません |
+| `0` | キャッシュなし。`NOCACHE`、`NO CACHE`、またはPostgreSQLとCockroachDBでは`CACHE 1` |
+| `n` | `CACHE n` |
+
+`setCache(false)`と`setIdentityCache(false)`は`setCacheSize(0)`と
+`setIdentityCacheSize(0)`に、`isCache()`はサイズの判定に置き換えてください。Schema XMLでは
+`cache="false"`を`cacheSize="0"`に置き換えます。`cache="false"`または
+`identityCache="false"`を読み込むと、キャッシュを黙って有効にせず、この置き換えを示して失敗します。
+以前のバージョンが出力した`cache="true"`は既定値を示すだけなので、引き続き受け付けます。
+
+リーダーはキャッシュなしのシーケンスに`0`を返すようになりました。DB2 LUW、H2、SAP HANA、
+Vertica、PostgreSQL、CockroachDBではカタログの`CACHE 1`がキャッシュなしを意味し、`0`として
+読み込みます。このため既定のPostgreSQLやCockroachDBのシーケンスは`0`になります。
+サイズなしのSQL Server `CACHE`は指定なしとして読み込みます。
+
+サイズを指定しない場合に`NO CACHE`を生成しなくなりました。Db2 11.1のCREATEは
+`NO CACHE`を出力せず、句を省略します。ALTERでサイズを指定なしに変える場合、Oracleは既定値の
+`CACHE 20`、PostgreSQLは`CACHE 1`を出力し、SAP HANAはキャッシュを変更しません。
+共通のファクトリ(H2とDuckDBが使用)、Db2、CockroachDBは失敗し、サイズの明示を求めます。
+
 ## 名前を変えた・削除したJava API {#renamed-and-removed-java-apis}
 
 綴りの誤った識別子は別名を残さずに改名しました。呼び出し元とオーバーライドを更新してください。
@@ -291,6 +318,29 @@ SQL を生成します。
 `dev.sqlapp.exceptions`からsqlapp-commandの`dev.sqlapp.data.db.command.exceptions`へ移りました。
 未使用の`InvalidFontNameException`は削除しました。`SqlappDataConversionException`は
 `SqlappException`を継承するようになったため、`catch (SqlappException e)`のブロックで変換の失敗も捕捉されます。
+
+## sqlapp-coreのテキストファイル、ログ、デスクトップAPI {#text-files-logging-and-desktop-apis-in-sqlapp-core}
+
+- univocity-parsersはsqlapp-coreのAPIではなくなり、依存するプロジェクトのコンパイルクラスパスにも入りません。
+  `CsvParser`、`TsvParser`、`CsvWriter`、`TsvWriter`は`dev.sqlapp.util.file`の`Consumer<CsvParserSettings>`などを
+  受け取ります。これらの型にはsqlappが使う設定だけがあります。`settings.getFormat().setDelimiter(c)`と
+  `setLineSeparator(s)`は`settings.setDelimiter(c)`と`settings.setLineSeparator(s)`に、
+  `setLineSeparatorDetectionEnabled`と`setCommentProcessingEnabled`は`setLineSeparatorDetection`と
+  `setCommentProcessing`に置き換えます。列の選択、ヘッダーの抽出、univocityの`Record`
+  (`AbstractFileParser`の`parseNextRecord`、`readAllRecord`)は削除しました。パーサーは常に呼び出し元のスレッドで
+  読みます。univocityを直接使うプロジェクトは自分で依存を宣言してください。
+- `FixedWidthParser`、`FixedWidthWriter`、`FileType.FIXED_WIDTH`を削除しました。univocityの列設定が必要でした。
+  `FixedByteLengthParser`と`FixedByteLengthWriter`を使ってください。
+- `FileType.createParser`と`createWriter`、`FileType`を受け取る`TextFileReader`と`TextFileWriter`のコンストラクターは
+  設定のコールバックを受け取らなくなりました。`AbstractFileParser`と`AbstractFileWriter`には型パラメーターがありません。
+- 転送ジョブのファイルの読み込み(`TransferCsvSource`)は、quoted値の中のエスケープされていない引用符をエラーにし、
+  `#`で始まる行をデータとして読むようになりました。sqlappが書き出すファイルには影響しません。
+- sqlapp-coreは`log4j-api`にだけ依存します。`log4j-core`と`log4j-jcl`は推移的に入らなくなったので、
+  アプリケーションにLog4jのバックエンドを追加してください。[Log4j 2 構成](logging-and-diagnostics.md#log4j-2-configuration)を
+  参照してください。Gradleプラグインとデスクトップアプリケーションはlog4j-coreを含みます。
+- `FontUtils`はsqlapp-coreの`dev.sqlapp.util`からsqlapp-commandの`dev.sqlapp.data.db.command.util`へ移りました。
+  `Point.toJava2D()`を削除し、`PointConverter`は`java.awt.Point`を受け付けなくなりました。sqlapp-coreは
+  `java.desktop`を使わなくなりました。
 
 ## Java シリアライズ {#java-serialization}
 

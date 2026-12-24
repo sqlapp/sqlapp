@@ -51,7 +51,7 @@ public class Db2CreateSequenceFactory extends AbstractCreateSequenceFactory<Db2S
 	protected void addCache(final Sequence obj, Db2SqlBuilder builder) {
 		if (obj.getCacheSize() < 0)
 			throw new IllegalArgumentException("Db2 sequence cache size must not be negative");
-		if (!obj.isCache() || obj.getCacheSize() <= 1) {
+		if (obj.getCacheSize() <= 1) {
 			builder.no().cache();
 		} else {
 			super.addCache(obj, builder);
@@ -60,9 +60,6 @@ public class Db2CreateSequenceFactory extends AbstractCreateSequenceFactory<Db2S
 
 	@Override
 	protected void addOptions(final Sequence obj, Db2SqlBuilder builder) {
-		if (!obj.isCache() && obj.getCacheSize() == null) {
-			builder.no().cache();
-		}
 		if (obj.isOrder()) {
 			builder.order();
 		}

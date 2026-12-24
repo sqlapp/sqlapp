@@ -57,7 +57,7 @@ public class H2CreateSequenceFactory extends AbstractCreateSequenceFactory<H2Sql
 		if (obj.getCacheSize() < 0) {
 			throw new IllegalArgumentException("Sequence cache size must not be negative");
 		}
-		if (!obj.isCache() || obj.getCacheSize() <= 1) {
+		if (obj.getCacheSize() <= 1) {
 			builder.space()._add("NO CACHE");
 		} else {
 			super.addCache(obj, builder);
@@ -66,13 +66,6 @@ public class H2CreateSequenceFactory extends AbstractCreateSequenceFactory<H2Sql
 
 	@Override
 	protected void addOrder(final Sequence obj, H2SqlBuilder builder) {
-	}
-
-	@Override
-	protected void addOptions(final Sequence obj, H2SqlBuilder builder) {
-		if (!obj.isCache() && obj.getCacheSize() == null) {
-			builder.space()._add("NO CACHE");
-		}
 	}
 
 }

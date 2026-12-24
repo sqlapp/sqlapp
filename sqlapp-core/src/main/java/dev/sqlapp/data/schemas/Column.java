@@ -554,6 +554,8 @@ public final class Column extends AbstractColumn<Column>
 					}
 				});
 				registerChild(new CheckConstraint().getDbObjectXmlReaderHandler().setSetParent(false));
+				register("identityCache",
+						new RemovedCacheFlag<Column>(SchemaProperties.IDENTITY_CACHE_SIZE.getLabel()));
 				// Other
 				final String keyName = Column.EXTENDED_PROPERTIES;
 				register(keyName, new AbstractSetValue<Column, Map<String, Object>>() {

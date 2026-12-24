@@ -160,7 +160,6 @@ final class Db2HostSupplementalReaders {
 							if (cache == null || cache < 0)
 								throw new SQLException("Invalid sequence cache: " + cache);
 							sequence.setCacheSize(cache);
-							sequence.setCache(cache > 0);
 							sequence.setRemarks(rs.getString("REMARKS"));
 							result.add(sequence);
 						}

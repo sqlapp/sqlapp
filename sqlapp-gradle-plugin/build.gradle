@@ -19,7 +19,8 @@ configurations.configureEach {
 }
 
 dependencies {
-	//logging
+	//logging: sqlapp libraries use log4j-api only; the plugin keeps log4j-core as backend.
+	runtimeOnly('org.apache.logging.log4j:log4j-core:2.26.1')
 	//JDBC
 	api('com.zaxxer:HikariCP:7.0.2')
 

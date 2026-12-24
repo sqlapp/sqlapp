@@ -12,17 +12,14 @@ class SequenceCacheSqlTest {
 	void preservesCacheSettingsAndRejectsInvalidSizes() {
 		var registry = DialectResolver.getInstance().getDialect("Vertica", 25, 1).createSqlFactoryRegistry();
 		var sequence = new Sequence("audit_seq");
-		sequence.setCache(false);
-		assertTrue(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText().contains("NO CACHE"));
-		assertTrue(registry.createSql(sequence, SqlType.ALTER).get(0).getSqlText().contains("NO CACHE"));
-		sequence.setCache(true);
-		sequence.setCacheSize(0);
-		assertTrue(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText().contains("NO CACHE"));
+		assertFalse(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText().contains("CACHE"));
+		assertFalse(registry.createSql(sequence, SqlType.ALTER).get(0).getSqlText().contains("CACHE"));
+		for (int none : new int[] { 0, 1 }) {
+			sequence.setCacheSize(none);
+			assertTrue(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText().contains("NO CACHE"));
+			assertTrue(registry.createSql(sequence, SqlType.ALTER).get(0).getSqlText().contains("NO CACHE"));
+		}
 		sequence.setCacheSize(20);
-		sequence.setCache(false);
-		assertTrue(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText().contains("NO CACHE"));
-		assertTrue(registry.createSql(sequence, SqlType.ALTER).get(0).getSqlText().contains("NO CACHE"));
-		sequence.setCache(true);
 		assertTrue(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText().contains("CACHE 20"));
 		sequence.setCacheSize(-1);
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(sequence, SqlType.CREATE));

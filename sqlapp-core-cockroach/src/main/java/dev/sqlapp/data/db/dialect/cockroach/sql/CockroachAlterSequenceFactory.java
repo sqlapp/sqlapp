@@ -72,9 +72,12 @@ public class CockroachAlterSequenceFactory extends SimpleSqlFactory<Sequence, Po
 			case CYCLE -> builder._add(target.isCycle() ? " CYCLE" : " NO CYCLE");
 			case CACHE_SIZE -> {
 				Integer cache = target.getCacheSize();
-				if (cache == null || cache < 1)
+				if (cache == null || cache < 0)
 					throw new IllegalArgumentException(
-							"CockroachDB sequence CACHE must be positive; use 1 to disable caching");
+							"CockroachDB sequence CACHE needs an explicit size; use 0 to disable caching");
+				// CockroachDB has no NO CACHE: CACHE 1 caches nothing.
+				if (cache == 0)
+					cache = 1;
 				String keyword = cacheKeyword(original);
 				if (!keyword.equals(cacheKeyword(target)))
 					throw new UnsupportedOperationException(
