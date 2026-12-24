@@ -11,8 +11,8 @@ import java.util.NoSuchElementException;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.BulkMigrationKeysetSource;
-import dev.sqlapp.jdbc.bulk.DefaultBulkMigrationKeysetCodec;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationKeysetSource;
+import dev.sqlapp.jdbc.bulk.migration.DefaultBulkMigrationKeysetCodec;
 
 /**
  * Package-owned CSV/TSV/JSONL source; no database access. Numeric keys have a

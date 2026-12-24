@@ -14,8 +14,8 @@ import java.util.Map;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint;
-import dev.sqlapp.jdbc.bulk.DefaultBulkMigrationKeysetCodec;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint;
+import dev.sqlapp.jdbc.bulk.migration.DefaultBulkMigrationKeysetCodec;
 import dev.sqlapp.util.JsonUtils;
 import dev.sqlapp.util.MessageDigests;
 

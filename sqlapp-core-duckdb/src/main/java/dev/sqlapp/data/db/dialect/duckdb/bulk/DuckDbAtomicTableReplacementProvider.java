@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.duckdb.DuckDb;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.AtomicTableReplacementProvider;
+import dev.sqlapp.jdbc.bulk.migration.AtomicTableReplacementProvider;
 
 /**
  * DuckDB staged replacement. DuckDB has no table locks: its optimistic MVCC

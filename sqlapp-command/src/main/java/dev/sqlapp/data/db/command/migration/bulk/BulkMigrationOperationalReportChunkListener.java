@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.command.migration.bulk;
 
 import java.util.Objects;
 
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationListener;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationProgress;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationListener;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationProgress;
 
 /** Refreshes an operational report after each checkpoint-durable chunk. */
 public final class BulkMigrationOperationalReportChunkListener implements ChunkedBulkMigrationListener {

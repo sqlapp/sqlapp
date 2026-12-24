@@ -7,7 +7,7 @@ import java.util.*;
 import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.migration.*;
-import dev.sqlapp.jdbc.bulk.*;
+import dev.sqlapp.jdbc.transform.*;
 
 class HsqlMigrationModelExecutorTest {
 	private Connection open() throws SQLException {

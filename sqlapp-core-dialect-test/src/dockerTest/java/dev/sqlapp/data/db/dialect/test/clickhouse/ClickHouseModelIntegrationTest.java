@@ -20,7 +20,7 @@ import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
 import dev.sqlapp.data.schemas.migration.MigrationModelPlan;
 import dev.sqlapp.data.schemas.migration.MigrationModelSource;
 import dev.sqlapp.data.db.datatype.DataType;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 /** Uses only explicitly authorized disposable servers and random databases. */
 class ClickHouseModelIntegrationTest extends ClickHouseDockerTestSupport {

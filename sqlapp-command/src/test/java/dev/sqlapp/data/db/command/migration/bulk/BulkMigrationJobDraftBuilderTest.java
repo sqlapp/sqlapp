@@ -16,7 +16,7 @@ import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode;
 import dev.sqlapp.util.MessageDigests;
 
 class BulkMigrationJobDraftBuilderTest {

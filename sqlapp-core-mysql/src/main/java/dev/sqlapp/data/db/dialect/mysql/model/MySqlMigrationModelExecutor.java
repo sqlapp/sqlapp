@@ -2,7 +2,7 @@
 package dev.sqlapp.data.db.dialect.mysql.model;
 
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.jdbc.bulk.MigrationModelPublicationException;
+import dev.sqlapp.jdbc.transform.MigrationModelPublicationException;
 
 /** MySQL 8.0.19+ staged validation and per-model InnoDB publication. */
 public final class MySqlMigrationModelExecutor extends AbstractMySqlFamilyMigrationModelExecutor {

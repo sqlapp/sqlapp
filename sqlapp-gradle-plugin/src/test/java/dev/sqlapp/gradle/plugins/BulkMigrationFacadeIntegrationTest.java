@@ -32,13 +32,13 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskState;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobListener;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseManager;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseUnavailableException;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationListener;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationProgress;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationJobLeaseStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTaskState;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobListener;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseManager;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseUnavailableException;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationListener;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationProgress;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationJobLeaseStore;
 
 class BulkMigrationFacadeIntegrationTest {
 	@TempDir

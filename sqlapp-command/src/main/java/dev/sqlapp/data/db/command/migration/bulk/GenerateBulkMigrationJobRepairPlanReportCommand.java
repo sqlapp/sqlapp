@@ -5,7 +5,7 @@ import java.io.File;
 
 import dev.sqlapp.data.db.command.AbstractCommand;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairPlan;
 
 import lombok.Getter;
 import lombok.Setter;

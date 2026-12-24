@@ -13,18 +13,18 @@ import java.time.Instant;
 
 import dev.sqlapp.data.db.command.migration.bulk.FileBulkMigrationCheckpointStore;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointStore;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceState;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceStatus;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMode;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationExecutor;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationListener;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationOption;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationPausedException;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationCheckpointStore;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationMaintenanceStateStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceState;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceStatus;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationExecutor;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationListener;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationOption;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationPausedException;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationMaintenanceStateStore;
 
 /** Shared real-database assertions for atomic data/checkpoint commits. */
 public final class BulkMigrationTransactionAssertions {
@@ -193,7 +193,7 @@ public final class BulkMigrationTransactionAssertions {
 				.build();
 		final var pauseAfterFirstCommit = new ChunkedBulkMigrationListener() {
 			@Override
-			public boolean pauseAfterChunk(final dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationProgress progress) {
+			public boolean pauseAfterChunk(final dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationProgress progress) {
 				return progress.getChunkIndex() == 0;
 			}
 		};

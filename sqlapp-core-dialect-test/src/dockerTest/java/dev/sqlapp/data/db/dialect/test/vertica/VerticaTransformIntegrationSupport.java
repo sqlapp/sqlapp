@@ -31,9 +31,9 @@ import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import dev.sqlapp.data.db.dialect.vertica.model.VerticaMigrationModelExecutor;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 /**
  * Vertica Transform against a disposable Vertica container. Every test owns a

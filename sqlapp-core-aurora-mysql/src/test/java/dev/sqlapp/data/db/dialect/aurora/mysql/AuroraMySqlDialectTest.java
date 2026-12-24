@@ -9,6 +9,7 @@ import dev.sqlapp.data.db.dialect.*;
 import dev.sqlapp.data.db.dialect.aurora.mysql.resolver.AuroraMySqlDialectResolver;
 import dev.sqlapp.data.db.dialect.mysql.bulk.*;
 import dev.sqlapp.jdbc.bulk.*;
+import dev.sqlapp.jdbc.snapshot.*;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.sql.SqlType;

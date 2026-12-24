@@ -15,12 +15,12 @@ import dev.sqlapp.data.db.command.migration.bulk.FileBulkMigrationCheckpointStor
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointStore;
 import dev.sqlapp.jdbc.bulk.BulkUpsertDuplicateKeyStrategy;
 import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationExecutor;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationOption;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationExecutor;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationOption;
 
 /** Shared real-database assertions for sustained chunk and LOB loads. */
 public final class BulkMigrationLoadAssertions {
@@ -90,7 +90,7 @@ public final class BulkMigrationLoadAssertions {
 		table.getRows().clear();
 	}
 
-	private static dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationResult execute(final Connection connection,
+	private static dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationResult execute(final Connection connection,
 			final Table table, final ChunkedBulkMigrationOption options,
 			final BulkMigrationCheckpointStore checkpointStore) throws SQLException {
 		return checkpointStore == null ? ChunkedBulkMigrationExecutor.execute(connection, table, options)

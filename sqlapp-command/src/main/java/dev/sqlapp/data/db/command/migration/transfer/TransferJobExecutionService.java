@@ -19,11 +19,11 @@ import dev.sqlapp.data.db.command.migration.bulk.ExecuteBulkMigrationJobCommand;
 import dev.sqlapp.data.db.command.migration.internal.BoundedMigrationFile;
 import dev.sqlapp.data.db.command.migration.schema.MigrationPlan.DatabaseIdentity;
 import dev.sqlapp.data.db.command.migration.schema.MigrationPlanCommand;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobListener;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobVerificationResult;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationListener;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationProgress;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobListener;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobVerificationResult;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationListener;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationProgress;
 
 /**
  * Shared explicit review/execute entry; uses existing copy and verification
@@ -221,11 +221,11 @@ public final class TransferJobExecutionService {
 				|| review.prepared().job().configuration()
 						.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.INCREMENTAL)
 			throw failed(new Outcome(review.prepared(), Phase.REVALIDATION, null, null, List.of(), Map.of(), null));
-		final dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan[] executedPlan = { null };
+		final dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan[] executedPlan = { null };
 		final var command = new ExecuteBulkMigrationJobCommand() {
 			@Override
-			protected dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan prepareExecutionPlan(Connection source,
-					Connection target, dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan plan) throws SQLException {
+			protected dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan prepareExecutionPlan(Connection source,
+					Connection target, dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan plan) throws SQLException {
 				try {
 					return executedPlan[0] = TransferIntervalProjection.captured(plan)
 							? TransferIntervalProjection.restoreChecked(plan, target)
@@ -308,7 +308,7 @@ public final class TransferJobExecutionService {
 				}
 
 				@Override
-				public void onTaskCompleted(String taskId, dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationResult result,
+				public void onTaskCompleted(String taskId, dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationResult result,
 						int index, int count) {
 					completed.add(taskId);
 					activeTask[0] = null;

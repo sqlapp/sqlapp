@@ -7,8 +7,8 @@ package dev.sqlapp.data.db.dialect.postgres.model;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.postgres.Postgres100;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 /**
  * PostgreSQL 10+ model executor provider (sqlapp Transform). The dialect itself

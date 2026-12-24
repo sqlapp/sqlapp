@@ -12,10 +12,10 @@ import javax.sql.DataSource;
 
 import dev.sqlapp.data.db.command.AbstractDataSourceCommand;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairExecutor;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobVerificationResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairExecutor;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairException;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobVerificationResult;
 
 import lombok.Getter;
 import lombok.Setter;

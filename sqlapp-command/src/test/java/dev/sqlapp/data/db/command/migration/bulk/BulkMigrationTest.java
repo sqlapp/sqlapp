@@ -33,15 +33,15 @@ import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.MigrationFreshnessCheck;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskState;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLifecycle;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobVerificationResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceState;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceStatus;
-import dev.sqlapp.jdbc.bulk.InMemoryBulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTaskState;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLifecycle;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobVerificationResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceState;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceStatus;
+import dev.sqlapp.jdbc.bulk.migration.InMemoryBulkMigrationCheckpointStore;
 import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
 
 class BulkMigrationTest {
@@ -599,7 +599,7 @@ class BulkMigrationTest {
 		assertEquals(null, migration.dryRun().maintenance());
 		assertEquals(0, migration.execute().getProcessedRows());
 		final var report = migration.dryRun();
-		assertEquals(dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceStatus.COMPLETE, report.maintenance().status());
+		assertEquals(dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceStatus.COMPLETE, report.maintenance().status());
 		assertEquals(BulkMigrationJobTaskState.COMPLETE, migration.status().getTasks().get(0).getState());
 		final var published = new BulkMigrationOperationalReportIO().read(directory.resolve("running.json"));
 		assertEquals(BulkMigrationMaintenanceStatus.COMPLETE, published.maintenance().status());
@@ -629,7 +629,7 @@ class BulkMigrationTest {
 			assertFalse(tableExists(connection, "SQLAPP_FACADE_MAINTENANCE"));
 		}
 		assertEquals(0, migration.execute().getProcessedRows());
-		assertEquals(dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceStatus.COMPLETE,
+		assertEquals(dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceStatus.COMPLETE,
 				migration.dryRun().maintenance().status());
 		try (var connection = target.getConnection()) {
 			assertTrue(tableExists(connection, "SQLAPP_FACADE_MAINTENANCE"));
@@ -639,7 +639,7 @@ class BulkMigrationTest {
 				result.next();
 				assertEquals("database-maintenance-job", result.getString(1));
 			}
-			final var store = new dev.sqlapp.jdbc.bulk.JdbcBulkMigrationMaintenanceStateStore(connection,
+			final var store = new dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationMaintenanceStateStore(connection,
 					"SQLAPP_FACADE_MAINTENANCE");
 			store.save(
 					new BulkMigrationMaintenanceState("database-maintenance-job", migration.dryRun().planFingerprint(),
@@ -670,7 +670,7 @@ class BulkMigrationTest {
 				.databaseMaintenance("SQLAPP_FACADE_MAINTENANCE")
 				.operationalReport(directory.resolve("database-failed.json")).build();
 		assertThrows(SQLException.class, failing::execute);
-		assertEquals(dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceStatus.RESTORED,
+		assertEquals(dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceStatus.RESTORED,
 				failing.dryRun().maintenance().status());
 		final var failedReport = new BulkMigrationOperationalReportIO().read(directory.resolve("database-failed.json"));
 		assertEquals(BulkMigrationMaintenanceStatus.RESTORED, failedReport.maintenance().status());

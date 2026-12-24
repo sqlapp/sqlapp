@@ -59,7 +59,7 @@ class DataMigrationExecutionPanelTest {
 						control.configurePause(true);
 						control.jobListener().onTaskStarted("items", 0, 1);
 						control.chunkListener().onChunkCompleted(
-								new dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationProgress("items", 2, 5, 10, 15));
+								new dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationProgress("items", 2, 5, 10, 15));
 						copying.countDown();
 						secrets.set(new char[][] { sourcePassword, targetPassword });
 						try {

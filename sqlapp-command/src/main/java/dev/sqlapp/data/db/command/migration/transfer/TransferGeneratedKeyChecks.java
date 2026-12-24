@@ -3,7 +3,7 @@ package dev.sqlapp.data.db.command.migration.transfer;
 
 import java.util.ArrayList;
 import java.util.List;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan;
 
 /**
  * Per-column follow-up diagnostics derived from the canonical selected Schema.

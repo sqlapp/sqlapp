@@ -13,7 +13,7 @@ import dev.sqlapp.data.db.dialect.test.MySqlFamilyTransformIntegrationSupport;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModel.Materialization;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 /**
  * Each class owns a disposable MariaDB; no external connection settings are

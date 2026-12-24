@@ -11,8 +11,8 @@ import java.util.Objects;
 
 import dev.sqlapp.data.db.command.migration.internal.AtomicMigrationFile;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobResult;
 import dev.sqlapp.util.JsonConverter;
 
 /** Creates and atomically persists committed migration execution summaries. */

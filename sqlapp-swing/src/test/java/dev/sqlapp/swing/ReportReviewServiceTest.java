@@ -23,9 +23,9 @@ import dev.sqlapp.data.db.command.migration.schema.MigrationExecutionReportIO;
 import dev.sqlapp.data.db.command.migration.schema.MigrationPlan;
 import dev.sqlapp.data.db.command.migration.schema.MigrationPlanIO;
 import dev.sqlapp.data.db.command.migration.schema.Status;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskState;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTaskState;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode;
 import dev.sqlapp.util.JsonConverter;
 
 class ReportReviewServiceTest {

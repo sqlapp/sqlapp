@@ -9,7 +9,7 @@ import java.util.Map;
 import javax.swing.*;
 import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.command.migration.transfer.*;
-import dev.sqlapp.jdbc.bulk.*;
+import dev.sqlapp.jdbc.bulk.migration.*;
 
 class TransferVerificationTabsTest {
 	static BulkMigrationVerificationResult comparison(int size, int badIndex, boolean unordered) {

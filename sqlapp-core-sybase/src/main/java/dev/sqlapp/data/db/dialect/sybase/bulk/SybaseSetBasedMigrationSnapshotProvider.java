@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.sybase.bulk;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.sybase.Sybase;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotExecutor;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotProvider;
 
 /** SAP ASE local-temporary-table SCD2 provider. */
 public class SybaseSetBasedMigrationSnapshotProvider implements SetBasedMigrationSnapshotProvider {

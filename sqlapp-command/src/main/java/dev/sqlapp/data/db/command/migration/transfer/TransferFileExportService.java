@@ -125,8 +125,8 @@ public final class TransferFileExportService {
 								new dev.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler(connection));
 						rows = view.getRows().iterator();
 					} else
-						rows = new dev.sqlapp.jdbc.bulk.JdbcBulkMigrationKeysetSource(connection, view,
-								((dev.sqlapp.jdbc.bulk.JdbcBulkMigrationKeysetSource) task.getKeysetSource())
+						rows = new dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationKeysetSource(connection, view,
+								((dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationKeysetSource) task.getKeysetSource())
 										.getKeyColumnNames()) {
 							@Override
 							protected Object readColumn(java.sql.ResultSet rows, int index,

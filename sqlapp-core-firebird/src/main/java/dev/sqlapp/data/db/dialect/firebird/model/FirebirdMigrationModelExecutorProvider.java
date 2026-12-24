@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.firebird.model;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.firebird.Firebird30;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 /**
  * Firebird 3.0+ model executor provider (sqlapp Transform). The dialect itself

@@ -9,7 +9,7 @@ import java.util.List;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.informix.Informix;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.AtomicTableReplacementProvider;
+import dev.sqlapp.jdbc.bulk.migration.AtomicTableReplacementProvider;
 
 /**
  * Logged DELETE/INSERT replacement under transaction-scoped exclusive table

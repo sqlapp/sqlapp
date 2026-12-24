@@ -11,7 +11,7 @@ import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.alloydb.AlloyDB15;
 import dev.sqlapp.data.db.dialect.alloydb.AlloyDB17;
 import dev.sqlapp.data.db.dialect.postgres.model.PostgresMigrationModelExecutorProvider;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 class AlloyDBMigrationModelExecutorTest {
 	@SuppressWarnings("unchecked")

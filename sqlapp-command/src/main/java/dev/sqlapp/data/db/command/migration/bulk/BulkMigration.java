@@ -43,44 +43,44 @@ import dev.sqlapp.data.schemas.migration.MigrationNodeSelection;
 import dev.sqlapp.data.schemas.migration.MigrationNodeStateSelector;
 import dev.sqlapp.data.schemas.migration.MigrationTransformationTest;
 import dev.sqlapp.data.schemas.migration.SchemaCompatibilityReport;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobExecutor;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobCheckpointManager;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobCheckpointResetResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointStore;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobListener;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseManager;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLifecycle;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlanner;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairExecutor;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairPlan;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairPlanner;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairTask;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobStatus;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobStatusInspector;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTask;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskVerificationResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobVerificationResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationIncrementalStrategy;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceRecoveryResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRetryOption;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRepairOption;
-import dev.sqlapp.jdbc.bulk.BulkMigrationVerifier;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobExecutor;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobCheckpointManager;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobCheckpointResetResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobListener;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseManager;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLifecycle;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlanner;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairExecutor;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairPlanner;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairTask;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobStatus;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobStatusInspector;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTask;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTaskVerificationResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobVerificationResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationIncrementalStrategy;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceRecoveryResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRetryOption;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairOption;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerifier;
 import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
 import dev.sqlapp.jdbc.bulk.BulkOption;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationOption;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationListener;
-import dev.sqlapp.jdbc.bulk.CompositeBulkMigrationJobListener;
-import dev.sqlapp.jdbc.bulk.DurableBulkMigrationJobLifecycle;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationCheckpointStore;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationJobLeaseStore;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationMaintenanceStateStore;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationKeysetSource;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationOption;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationListener;
+import dev.sqlapp.jdbc.bulk.migration.CompositeBulkMigrationJobListener;
+import dev.sqlapp.jdbc.bulk.migration.DurableBulkMigrationJobLifecycle;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationJobLeaseStore;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationMaintenanceStateStore;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationKeysetSource;
 
 import lombok.Builder;
 
@@ -958,7 +958,7 @@ public final class BulkMigration {
 				: CompositeBulkMigrationJobListener.of(jobListener, report);
 	}
 
-	private static dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceState maintenanceStateUnchecked(
+	private static dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceState maintenanceStateUnchecked(
 			final BulkMigrationJobPlan plan) {
 		try {
 			return maintenanceState(plan);
@@ -1235,7 +1235,7 @@ public final class BulkMigration {
 					|| !migration.getPlanFingerprint().equals(verification.getPlanFingerprint())) {
 				throw new IllegalArgumentException("Migration and verification results must identify the same plan");
 			}
-			if (!migration.getTasks().stream().map(dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskResult::getTaskId).toList()
+			if (!migration.getTasks().stream().map(dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTaskResult::getTaskId).toList()
 					.equals(verification.getTasks().stream().map(BulkMigrationJobTaskVerificationResult::getTaskId)
 							.toList())) {
 				throw new IllegalArgumentException(
@@ -1355,7 +1355,7 @@ public final class BulkMigration {
 		return lifecycle;
 	}
 
-	private static dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceState maintenanceState(final BulkMigrationJobPlan plan)
+	private static dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceState maintenanceState(final BulkMigrationJobPlan plan)
 			throws SQLException {
 		if (plan.getLifecycle() instanceof DurableBulkMigrationJobLifecycle durable) {
 			return durable.inspect(plan).orElse(null);

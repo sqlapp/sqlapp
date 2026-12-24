@@ -26,11 +26,11 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.IndexType;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
-import dev.sqlapp.jdbc.bulk.AbstractMigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
-import dev.sqlapp.jdbc.bulk.MigrationModelOutputColumns;
-import dev.sqlapp.jdbc.bulk.MigrationModelStages;
-import dev.sqlapp.jdbc.bulk.MigrationModelTransactionEvidence;
+import dev.sqlapp.jdbc.transform.AbstractMigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
+import dev.sqlapp.jdbc.transform.MigrationModelOutputColumns;
+import dev.sqlapp.jdbc.transform.MigrationModelStages;
+import dev.sqlapp.jdbc.transform.MigrationModelTransactionEvidence;
 import dev.sqlapp.jdbc.sql.SqlParser;
 
 /** SQL Server 2016+ model builds inside a caller-owned transaction. */
@@ -205,7 +205,7 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 	}
 
 	private record Rebuild(List<SqlServerModelRebuild.Node> dropped,
-			dev.sqlapp.jdbc.bulk.MigrationModelRebuildPlan summary) {
+			dev.sqlapp.jdbc.transform.MigrationModelRebuildPlan summary) {
 	}
 
 	private Rebuild rebuildPlan(SqlServerModelRebuild snapshot, MigrationModel model) {
@@ -237,7 +237,7 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 				losses.add(relation + ": " + loss);
 		}
 		return new Rebuild(dropped,
-				new dev.sqlapp.jdbc.bulk.MigrationModelRebuildPlan(target(output), views, losses, refusals));
+				new dev.sqlapp.jdbc.transform.MigrationModelRebuildPlan(target(output), views, losses, refusals));
 	}
 
 	private void rebuild(Connection connection, MigrationModel model, String reason) throws SQLException {

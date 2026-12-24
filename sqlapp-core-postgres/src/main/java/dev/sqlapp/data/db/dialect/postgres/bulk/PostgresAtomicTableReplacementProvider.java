@@ -6,7 +6,7 @@ import java.util.List;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.postgres.Postgres;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.AtomicTableReplacementProvider;
+import dev.sqlapp.jdbc.bulk.migration.AtomicTableReplacementProvider;
 
 /** PostgreSQL transactional DELETE and table locks, including empty tables. */
 public final class PostgresAtomicTableReplacementProvider implements AtomicTableReplacementProvider {

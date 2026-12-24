@@ -11,7 +11,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.migration.*;
-import dev.sqlapp.jdbc.bulk.*;
+import dev.sqlapp.jdbc.transform.*;
 
 /** Opt-in Oracle; unique model names in an explicitly authorized test owner. */
 @EnabledIfEnvironmentVariable(named = "SQLAPP_TEST_ORACLE_MODELS_URL", matches = ".+")

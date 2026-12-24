@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.oracle.DialectHolder;
 import dev.sqlapp.jdbc.bulk.BulkInsertResolver;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotResolver;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotResolver;
 
 class OracleBulkInsertProviderTest {
 	@Test

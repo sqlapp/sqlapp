@@ -148,8 +148,8 @@ class DuckDbReviewRegressionTest {
 			history.getColumns().add(new Column("is_current").setDataType(DataType.BOOLEAN));
 			final var definition = new dev.sqlapp.data.schemas.migration.MigrationSnapshotDefinition("source",
 					"history", List.of("id"), List.of("v"), "valid_from", "valid_to", "is_current", true);
-			final var result = dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotResolver.resolve(target).execute(target,
-					history, definition, java.time.Instant.parse("2026-01-01T00:00:00Z"),
+			final var result = dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotResolver.resolve(target).execute(
+					target, history, definition, java.time.Instant.parse("2026-01-01T00:00:00Z"),
 					List.of(java.util.Map.of("id", 1, "v", portable)), 2);
 			assertEquals(1, result.insertedRows());
 			assertEquals(List.of("INT32"), values(target, "SELECT variant_typeof(v) FROM history"));

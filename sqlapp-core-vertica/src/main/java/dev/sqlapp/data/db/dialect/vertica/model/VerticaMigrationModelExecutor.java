@@ -31,12 +31,12 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
-import dev.sqlapp.jdbc.bulk.AbstractMigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
-import dev.sqlapp.jdbc.bulk.MigrationModelOutputColumns;
-import dev.sqlapp.jdbc.bulk.MigrationModelQuery;
-import dev.sqlapp.jdbc.bulk.MigrationModelStages;
-import dev.sqlapp.jdbc.bulk.MigrationModelTransactions;
+import dev.sqlapp.jdbc.transform.AbstractMigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
+import dev.sqlapp.jdbc.transform.MigrationModelOutputColumns;
+import dev.sqlapp.jdbc.transform.MigrationModelQuery;
+import dev.sqlapp.jdbc.transform.MigrationModelStages;
+import dev.sqlapp.jdbc.transform.MigrationModelTransactions;
 import dev.sqlapp.jdbc.sql.SqlParser;
 
 /**

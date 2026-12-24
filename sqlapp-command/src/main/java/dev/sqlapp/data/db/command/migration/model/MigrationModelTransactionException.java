@@ -7,7 +7,7 @@ package dev.sqlapp.data.db.command.migration.model;
 
 import java.sql.SQLException;
 
-import dev.sqlapp.jdbc.bulk.MigrationModelTransactionEvidence;
+import dev.sqlapp.jdbc.transform.MigrationModelTransactionEvidence;
 
 /**
  * A model run transaction ended without a normal result. For

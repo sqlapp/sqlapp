@@ -364,14 +364,14 @@ public class JdbcTreeDataCopySession implements AutoCloseable {
 					projected.setLength(column.getLength());
 					projected.setScale(column.getScale());
 				}
-				conversions = dev.sqlapp.jdbc.bulk.BulkMigrationColumnConversions.of(source, logical,
+				conversions = dev.sqlapp.jdbc.bulk.migration.BulkMigrationColumnConversions.of(source, logical,
 						mapping.getConversions());
 			}
 		}
 
 		private final List<Column> sourceColumns = CommonUtils.list();
 		private final List<Column> columns = CommonUtils.list();
-		private final dev.sqlapp.jdbc.bulk.BulkMigrationColumnConversions conversions;
+		private final dev.sqlapp.jdbc.bulk.migration.BulkMigrationColumnConversions conversions;
 
 		public void copyValue(Row source, Row row) {
 			if (conversions == null) {

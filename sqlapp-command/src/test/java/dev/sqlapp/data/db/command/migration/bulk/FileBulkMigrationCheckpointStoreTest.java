@@ -11,7 +11,7 @@ import java.nio.file.Files;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint;
 
 class FileBulkMigrationCheckpointStoreTest {
 	@TempDir

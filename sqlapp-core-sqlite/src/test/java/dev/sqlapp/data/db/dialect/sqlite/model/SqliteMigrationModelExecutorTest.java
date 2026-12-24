@@ -16,9 +16,9 @@ import org.sqlite.Function;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 class SqliteMigrationModelExecutorTest {
 	private Connection open() throws SQLException {

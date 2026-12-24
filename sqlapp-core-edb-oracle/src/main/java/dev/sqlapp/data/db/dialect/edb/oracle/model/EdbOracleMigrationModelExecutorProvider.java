@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.edb.oracle.model;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.edb.oracle.EdbOracle;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 /**
  * EDB Postgres Advanced Server 14–18 Transform, distinct from the PostgreSQL

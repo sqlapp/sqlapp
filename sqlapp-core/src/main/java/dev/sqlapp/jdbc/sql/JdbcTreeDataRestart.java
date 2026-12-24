@@ -4,8 +4,8 @@ package dev.sqlapp.jdbc.sql;
 import java.util.List;
 import java.util.Objects;
 
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint;
-import dev.sqlapp.jdbc.bulk.TransactionalBulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint;
+import dev.sqlapp.jdbc.bulk.migration.TransactionalBulkMigrationCheckpointStore;
 
 /**
  * How a {@link JdbcTreeDataSession} continues after periodic commits and after

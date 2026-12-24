@@ -6,7 +6,7 @@ import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.command.migration.model.ExecuteMigrationModelsCommand;
 import dev.sqlapp.data.db.command.migration.pipeline.RunMigrationPipelineCommand;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement;
 
 class MigrationModelReplacementTaskTest {
 	@Test

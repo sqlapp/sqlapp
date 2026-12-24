@@ -4,9 +4,9 @@ package dev.sqlapp.data.db.command.migration.bulk;
 import java.nio.file.Path;
 import java.time.Duration;
 
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLease;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationJobLeaseStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLease;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseMode;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationJobLeaseStore;
 
 /** Validated configuration for a built-in migration job lease store. */
 public record BulkMigrationJobLeaseConfiguration(BulkMigrationJobLeaseMode mode, String ownerId, Duration duration,

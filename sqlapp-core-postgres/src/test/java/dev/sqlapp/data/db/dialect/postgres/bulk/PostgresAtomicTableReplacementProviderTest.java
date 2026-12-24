@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.postgres.DialectHolder;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.AtomicTableReplacementProvider;
+import dev.sqlapp.jdbc.bulk.migration.AtomicTableReplacementProvider;
 
 class PostgresAtomicTableReplacementProviderTest {
 	@Test

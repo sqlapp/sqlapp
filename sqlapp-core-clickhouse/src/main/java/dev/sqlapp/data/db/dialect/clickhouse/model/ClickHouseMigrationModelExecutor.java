@@ -23,7 +23,7 @@ import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
 import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
-import dev.sqlapp.jdbc.bulk.AbstractMigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.AbstractMigrationModelExecutor;
 
 /**
  * Builds isolated stages and publishes one relation at a time in an Atomic
@@ -50,7 +50,7 @@ public final class ClickHouseMigrationModelExecutor extends AbstractMigrationMod
 	@Override
 	public String describeFailure(SQLException failure) {
 		return failure instanceof ClickHouseModelPublicationException ? failure.getMessage()
-				: dev.sqlapp.jdbc.bulk.MigrationModelFailures.category(failure, null);
+				: dev.sqlapp.jdbc.transform.MigrationModelFailures.category(failure, null);
 	}
 
 	@Override
@@ -256,7 +256,7 @@ public final class ClickHouseMigrationModelExecutor extends AbstractMigrationMod
 				table.setDialect(dialect);
 				if (fingerprint != null)
 					table.setRemarks(FINGERPRINT_PREFIX + fingerprint);
-				dev.sqlapp.jdbc.bulk.MigrationModelOutputColumns.populate(model, table);
+				dev.sqlapp.jdbc.transform.MigrationModelOutputColumns.populate(model, table);
 				if (!model.primaryKey().isEmpty())
 					table.getSpecifics().put("clickhouse.order_by", "tuple("
 							+ keyNames(model).stream().map(this::identifier).collect(Collectors.joining(",")) + ")");
@@ -458,7 +458,7 @@ public final class ClickHouseMigrationModelExecutor extends AbstractMigrationMod
 			while (rs.next())
 				sources.put(rs.getString(1), rs.getString(2));
 		}
-		dev.sqlapp.jdbc.bulk.MigrationModelOutputColumns.validate(model, new ArrayList<>(sources.keySet()), true);
+		dev.sqlapp.jdbc.transform.MigrationModelOutputColumns.validate(model, new ArrayList<>(sources.keySet()), true);
 		List<Rule> rules = new ArrayList<>();
 		for (var column : model.columns()) {
 			String name = identifier(column.name()), target = type(column), source = sources.get(column.name());

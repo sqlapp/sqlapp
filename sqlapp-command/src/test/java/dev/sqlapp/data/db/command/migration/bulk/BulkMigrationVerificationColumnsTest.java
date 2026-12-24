@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode;
 import dev.sqlapp.jdbc.bulk.BulkOption;
 import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
 

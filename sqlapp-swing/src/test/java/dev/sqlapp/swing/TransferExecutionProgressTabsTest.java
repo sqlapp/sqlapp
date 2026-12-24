@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.*;
 import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.command.migration.transfer.*;
-import dev.sqlapp.jdbc.bulk.*;
+import dev.sqlapp.jdbc.bulk.migration.*;
 
 class TransferExecutionProgressTabsTest {
 	private static final List<TransferSchemaPreparation.Statement> SQL = List.of(

@@ -25,7 +25,7 @@ import dev.sqlapp.data.schemas.migration.MigrationTreeStep;
 import dev.sqlapp.data.schemas.migration.MigrationTreeStep.Replacement;
 import dev.sqlapp.data.schemas.migration.MigrationTreeStep.TableName;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult.TransactionOutcome;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
 import com.zaxxer.hikari.HikariDataSource;
 
 /**

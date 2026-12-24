@@ -119,8 +119,8 @@ class FileTransferPanelTest {
 				manifest, draft);
 		var outcome = new TransferFileImportService.Outcome(HASH, HASH, TransferJobExecutionService.Phase.COMPLETE,
 				null, true,
-				Map.of("task", new dev.sqlapp.jdbc.bulk.BulkMigrationVerificationResult(1, 1, 1,
-						List.of(new dev.sqlapp.jdbc.bulk.BulkMigrationVerificationChunk(0, 1, 1, "same", "same")))),
+				Map.of("task", new dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerificationResult(1, 1, 1,
+						List.of(new dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerificationChunk(0, 1, 1, "same", "same")))),
 				Map.of(), null, directory.resolve("import-result.json"),
 				new TransferSchemaPreparation.Progress(statements, 1, null));
 		var ref = new AtomicReference<FileTransferPanel>();

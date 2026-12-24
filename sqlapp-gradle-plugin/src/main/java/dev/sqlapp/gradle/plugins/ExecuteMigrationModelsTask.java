@@ -128,7 +128,7 @@ public abstract class ExecuteMigrationModelsTask extends AbstractDbTask<ExecuteM
 		command.setTestOnly(getTestOnly().get());
 		command.setDataTestsEnabled(getDataTestsEnabled().get());
 		command.setFullRefresh(getFullRefresh().get());
-		command.setReplacement(dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement
+		command.setReplacement(dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement
 				.valueOf(getReplacement().get().trim().toUpperCase(java.util.Locale.ROOT)));
 		command.setLockTimeout(getLockTimeout().isPresent() ? java.time.Duration.parse(getLockTimeout().get()) : null);
 		command.setStrictReferences(getStrictReferences().get());

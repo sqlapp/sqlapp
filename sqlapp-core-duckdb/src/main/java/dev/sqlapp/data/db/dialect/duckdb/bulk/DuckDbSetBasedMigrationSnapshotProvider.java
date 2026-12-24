@@ -7,8 +7,8 @@ package dev.sqlapp.data.db.dialect.duckdb.bulk;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.duckdb.DuckDb;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotExecutor;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotProvider;
 
 /** DuckDB set-based SCD2 snapshot provider. */
 public class DuckDbSetBasedMigrationSnapshotProvider implements SetBasedMigrationSnapshotProvider {

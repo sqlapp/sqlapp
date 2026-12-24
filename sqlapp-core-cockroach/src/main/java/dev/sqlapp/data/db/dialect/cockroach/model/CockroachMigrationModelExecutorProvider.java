@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.cockroach.model;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.cockroach.CockroachDB;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 public class CockroachMigrationModelExecutorProvider implements MigrationModelExecutorProvider {
 	@Override

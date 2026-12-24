@@ -8,7 +8,7 @@ import java.util.List;
 import javax.sql.DataSource;
 
 import dev.sqlapp.data.db.dialect.DialectResolver;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan;
 import dev.sqlapp.jdbc.bulk.GeneratedKeyCounters;
 
 /**

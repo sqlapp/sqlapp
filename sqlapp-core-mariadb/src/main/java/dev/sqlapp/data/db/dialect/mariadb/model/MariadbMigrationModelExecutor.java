@@ -9,7 +9,7 @@ import dev.sqlapp.data.db.dialect.mysql.model.AbstractMySqlFamilyMigrationModelE
 import dev.sqlapp.data.db.dialect.mysql.model.MySqlModelSqlBuilder;
 import dev.sqlapp.data.db.dialect.mysql.sql.MySqlCreateTableFactory;
 import dev.sqlapp.data.db.dialect.mysql.util.MySqlSqlBuilder;
-import dev.sqlapp.jdbc.bulk.MigrationModelPublicationException;
+import dev.sqlapp.jdbc.transform.MigrationModelPublicationException;
 
 /**
  * MariaDB 10.5+ with native NO PAD keys and MariaDB catalog/default semantics.

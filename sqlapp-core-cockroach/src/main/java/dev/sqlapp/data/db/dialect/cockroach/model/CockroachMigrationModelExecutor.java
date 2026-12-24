@@ -8,8 +8,8 @@ import java.util.Map;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.postgres.model.PostgresMigrationModelExecutor;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
-import dev.sqlapp.jdbc.bulk.MigrationModelTransactionEvidence;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
+import dev.sqlapp.jdbc.transform.MigrationModelTransactionEvidence;
 
 /**
  * CockroachDB 24.3+; serializable conflicts abort the run, never retry model

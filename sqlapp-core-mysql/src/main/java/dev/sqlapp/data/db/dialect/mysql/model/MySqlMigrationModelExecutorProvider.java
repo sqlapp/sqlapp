@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.mysql.model;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.mysql.MySql8019;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 /**
  * MySQL 8.0.19+ only; compatible products require their own verified providers.

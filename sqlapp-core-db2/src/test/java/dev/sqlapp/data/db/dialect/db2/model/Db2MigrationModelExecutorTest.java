@@ -23,9 +23,9 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
 import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 class Db2MigrationModelExecutorTest {
 	@SuppressWarnings("unchecked")

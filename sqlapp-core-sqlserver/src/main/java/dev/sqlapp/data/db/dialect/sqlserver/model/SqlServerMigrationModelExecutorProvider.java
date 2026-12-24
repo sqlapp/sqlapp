@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.sqlserver.model;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.sqlserver.SqlServer2000;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 /** Runtime preflight enforces the SQL Server 2016+ Transform feature gate. */
 public final class SqlServerMigrationModelExecutorProvider implements MigrationModelExecutorProvider {

@@ -31,8 +31,8 @@ import dev.sqlapp.data.schemas.migration.MigrationSnapshotDefinition;
 import dev.sqlapp.jdbc.bulk.BulkInsertResolver;
 import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
 import dev.sqlapp.jdbc.bulk.BulkUpsertResolver;
-import dev.sqlapp.jdbc.bulk.MigrationSnapshotExecutionResult;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotResolver;
+import dev.sqlapp.jdbc.snapshot.MigrationSnapshotExecutionResult;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotResolver;
 
 class DuckDbBulkTest {
 

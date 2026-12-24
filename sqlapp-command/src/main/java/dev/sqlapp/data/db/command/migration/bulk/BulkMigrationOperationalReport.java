@@ -5,11 +5,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobOperationPhase;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskState;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceStatus;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobOperationPhase;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTaskState;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceStatus;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode;
 
 /** Stable, read-only operational snapshot for a bulk migration job. */
 public record BulkMigrationOperationalReport(int formatVersion, Instant generatedAt, String jobId,
@@ -128,7 +128,7 @@ public record BulkMigrationOperationalReport(int formatVersion, Instant generate
 				throw new IllegalArgumentException("execution processedRows is required for " + event);
 			}
 			if (leaseAcquisitionId != null && (leaseAcquisitionId.isBlank()
-					|| leaseAcquisitionId.length() > dev.sqlapp.jdbc.bulk.BulkMigrationJobLease.ID_MAX_LENGTH)) {
+					|| leaseAcquisitionId.length() > dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLease.ID_MAX_LENGTH)) {
 				throw new IllegalArgumentException("execution leaseAcquisitionId is invalid");
 			}
 			if (event == ExecutionEvent.JOB_REJECTED && leaseAcquisitionId != null) {

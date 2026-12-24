@@ -6,8 +6,8 @@ import dev.sqlapp.data.db.dialect.aurora.postgres.AuroraPostgres14;
 import dev.sqlapp.data.db.dialect.aurora.postgres.AuroraPostgres15;
 import dev.sqlapp.data.db.dialect.aurora.postgres.AuroraPostgres16;
 import dev.sqlapp.data.db.dialect.aurora.postgres.AuroraPostgres17;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 /**
  * Separate Aurora identity, retaining the module's declared 14–17 baselines.

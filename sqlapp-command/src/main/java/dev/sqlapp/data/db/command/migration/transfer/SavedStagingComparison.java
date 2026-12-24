@@ -15,11 +15,11 @@ import javax.xml.stream.XMLStreamException;
 import dev.sqlapp.data.db.command.migration.bulk.BulkMigrationJobConfigurationEditorIO;
 import dev.sqlapp.data.db.command.migration.internal.BoundedMigrationFile;
 import dev.sqlapp.data.db.command.migration.schema.MigrationPlan.DatabaseIdentity;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskVerificationResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobVerificationResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationUnorderedVerifier;
-import dev.sqlapp.jdbc.bulk.BulkMigrationVerificationChunk;
-import dev.sqlapp.jdbc.bulk.BulkMigrationVerificationResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTaskVerificationResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobVerificationResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationUnorderedVerifier;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerificationChunk;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerificationResult;
 
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.JsonNode;
@@ -45,7 +45,7 @@ final class SavedStagingComparison {
 
 	@FunctionalInterface
 	interface PlanResolver {
-		dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan resolve(java.sql.Connection connection) throws Exception;
+		dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan resolve(java.sql.Connection connection) throws Exception;
 	}
 
 	private record Report(JsonNode document, String fingerprint) {
@@ -219,7 +219,7 @@ final class SavedStagingComparison {
 			targets.add(new TransferStagedReplacement.Target(text(value, "taskId"), optionalText(value, "catalog"),
 					text(value, "schema"), text(value, "table"), text(value, "stageTable"),
 					value.path("window").isObject()
-							? new dev.sqlapp.jdbc.bulk.BulkMigrationRowFilter(text(value.path("window"), "columnName"),
+							? new dev.sqlapp.jdbc.bulk.migration.BulkMigrationRowFilter(text(value.path("window"), "columnName"),
 									text(value.path("window"), "lowerBound"))
 							: null));
 		return targets;

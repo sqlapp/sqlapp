@@ -6,10 +6,10 @@ import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationIncrementalStrategy;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationIncrementalStrategy;
 import dev.sqlapp.jdbc.bulk.BulkUpsertDuplicateKeyStrategy;
 
 import lombok.Getter;
@@ -72,7 +72,7 @@ public class BulkMigrationJobConfiguration {
 		/**
 		 * Optional {@code column >= lowerBound} limit of the rows that are copied and
 		 * verified, on the source and on the target; see
-		 * {@link dev.sqlapp.jdbc.bulk.BulkMigrationRowFilter}.
+		 * {@link dev.sqlapp.jdbc.bulk.migration.BulkMigrationRowFilter}.
 		 */
 		private RowFilter rowFilter;
 		private String migrationId;

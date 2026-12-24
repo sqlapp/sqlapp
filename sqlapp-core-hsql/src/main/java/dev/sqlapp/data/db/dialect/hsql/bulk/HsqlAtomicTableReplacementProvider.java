@@ -6,7 +6,7 @@ import java.util.List;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.hsql.Hsql2_0_0;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.AtomicTableReplacementProvider;
+import dev.sqlapp.jdbc.bulk.migration.AtomicTableReplacementProvider;
 
 /**
  * HSQLDB 2.x locking transactions; MVCC's LOCK TABLE is not an exclusion lock.

@@ -19,8 +19,8 @@ import dev.sqlapp.data.db.command.migration.model.MigrationModelDataTest.Severit
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelPlan;
 import dev.sqlapp.data.schemas.migration.MigrationTreeStep;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 /**
  * Runs data tests against built models. Only the number of failing rows is
@@ -191,7 +191,7 @@ public final class MigrationModelDataTests {
 	 * {@link MigrationModelExecutor#describeFailure}.
 	 */
 	static String errorMessage(final Exception e, final MigrationModelExecutor executor) {
-		return "test query failed: " + dev.sqlapp.jdbc.bulk.MigrationModelFailures.describe(e, executor);
+		return "test query failed: " + dev.sqlapp.jdbc.transform.MigrationModelFailures.describe(e, executor);
 	}
 
 	private static Status failed(final MigrationModelDataTest test) {

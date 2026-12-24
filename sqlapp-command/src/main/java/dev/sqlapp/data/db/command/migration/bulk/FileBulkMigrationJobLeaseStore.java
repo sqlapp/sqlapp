@@ -22,8 +22,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.locks.ReentrantLock;
 
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLease;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLease;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseStore;
 
 /**
  * Cross-process migration job leases stored by locked atomic file replacement.

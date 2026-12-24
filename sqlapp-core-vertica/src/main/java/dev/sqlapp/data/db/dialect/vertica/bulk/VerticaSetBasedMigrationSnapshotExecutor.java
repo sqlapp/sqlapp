@@ -3,7 +3,7 @@ package dev.sqlapp.data.db.dialect.vertica.bulk;
 
 import java.util.List;
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.jdbc.bulk.AbstractStagingMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.AbstractStagingMigrationSnapshotExecutor;
 
 /** Vertica local-temporary-table SCD2 flow. */
 public final class VerticaSetBasedMigrationSnapshotExecutor extends AbstractStagingMigrationSnapshotExecutor {

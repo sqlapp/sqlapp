@@ -216,7 +216,7 @@ class InformixMetadataDockerTest {
 						.insertMethod(dev.sqlapp.jdbc.bulk.BulkInsertMethod.NATIVE).keepNulls(true).keepIdentity(true)
 						.build();
 				assertEquals(3, dev.sqlapp.jdbc.bulk.BulkInsertResolver.execute(connection, target, bulk));
-				final var provider = dev.sqlapp.jdbc.bulk.AtomicTableReplacementProvider.resolve(dialect);
+				final var provider = dev.sqlapp.jdbc.bulk.migration.AtomicTableReplacementProvider.resolve(dialect);
 				provider.validate(connection);
 				provider.validateTables(connection, List.of(target));
 				assertThrows(IllegalArgumentException.class, () -> provider.validateTables(connection,

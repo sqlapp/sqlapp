@@ -13,26 +13,26 @@ import javax.sql.DataSource;
 
 import dev.sqlapp.data.db.command.AbstractDataSourceCommand;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobExecutor;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseManager;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobListener;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlanner;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTask;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairPlanner;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairTask;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRepairOption;
-import dev.sqlapp.jdbc.bulk.BulkMigrationTargetValidator;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationCheckpointStore;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationKeysetSource;
-import dev.sqlapp.jdbc.bulk.BulkMigrationVerifier;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobVerificationResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskVerificationResult;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationListener;
-import dev.sqlapp.jdbc.bulk.CompositeBulkMigrationJobListener;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobExecutor;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseManager;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobListener;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlanner;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTask;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairPlanner;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairTask;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairOption;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationTargetValidator;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationKeysetSource;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerifier;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobVerificationResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTaskVerificationResult;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationListener;
+import dev.sqlapp.jdbc.bulk.migration.CompositeBulkMigrationJobListener;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -342,7 +342,7 @@ public class ExecuteBulkMigrationJobCommand extends AbstractDataSourceCommand {
 		return io.writeSnapshot(targetFile, io.fromPlan(repairPlan), null).fingerprint();
 	}
 
-	static dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairPlan repairPlan(final BulkMigrationJobPlan plan,
+	static dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairPlan repairPlan(final BulkMigrationJobPlan plan,
 			final Connection targetConnection, final BulkMigrationJobVerificationResult verification)
 			throws SQLException {
 		verification.validateAgainst(plan);
@@ -393,7 +393,7 @@ public class ExecuteBulkMigrationJobCommand extends AbstractDataSourceCommand {
 						new dev.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler(targetConnection));
 				final List<String> columns = columnsByTask.getOrDefault(task.getTaskId(),
 						defaultVerificationColumns(task));
-				final var verification = dev.sqlapp.jdbc.bulk.BulkMigrationUnorderedVerifier.verify(
+				final var verification = dev.sqlapp.jdbc.bulk.migration.BulkMigrationUnorderedVerifier.verify(
 						task.getEffectiveSourceTable(), task.getEffectiveSourceTable().getRows().iterator(), actual,
 						actual.getRows().iterator(), columns, columns.stream().map(task::getTargetColumnName).toList(),
 						chunkSize);

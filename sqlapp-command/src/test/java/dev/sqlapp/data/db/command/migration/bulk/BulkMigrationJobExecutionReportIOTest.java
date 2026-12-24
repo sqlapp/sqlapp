@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlanner;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlanner;
 
 class BulkMigrationJobExecutionReportIOTest {
 	@TempDir

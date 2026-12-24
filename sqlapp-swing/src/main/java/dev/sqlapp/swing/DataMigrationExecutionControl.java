@@ -3,12 +3,12 @@ package dev.sqlapp.swing;
 
 import java.util.concurrent.atomic.AtomicReference;
 
-import dev.sqlapp.jdbc.bulk.BulkMigrationCancellationListener;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCancellationToken;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobListener;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobResult;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationListener;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationProgress;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCancellationListener;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCancellationToken;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobListener;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobResult;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationListener;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationProgress;
 
 /** A bounded progress snapshot shared by the worker and Swing event thread. */
 final class DataMigrationExecutionControl {

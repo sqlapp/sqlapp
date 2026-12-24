@@ -29,9 +29,9 @@ import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.informix.model.InformixMigrationModelExecutor;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 /**
  * Informix Transform against a disposable container per version. Each test uses

@@ -15,10 +15,10 @@ import java.util.Objects;
 import java.util.Set;
 
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseStore;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskState;
-import dev.sqlapp.jdbc.bulk.BulkMigrationProgressSnapshot;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTaskState;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationProgressSnapshot;
 import dev.sqlapp.util.JsonConverter;
 
 /** Atomically writes bulk migration operational reports as UTF-8 JSON. */
@@ -216,7 +216,7 @@ public final class BulkMigrationOperationalReportIO {
 				throw new CommandException("Bulk migration report maintenance postdates report generation");
 			}
 			try {
-				new dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceState(report.jobId(),
+				new dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceState(report.jobId(),
 						report.maintenance().planFingerprint(), report.maintenance().status(),
 						report.maintenance().updatedAt(), report.maintenance().failureMessage());
 			} catch (IllegalArgumentException | NullPointerException e) {
@@ -229,7 +229,7 @@ public final class BulkMigrationOperationalReportIO {
 		}
 		if (report.execution() != null && report.execution().leaseAcquisitionId() != null
 				&& (report.execution().leaseAcquisitionId().isBlank() || report.execution().leaseAcquisitionId()
-						.length() > dev.sqlapp.jdbc.bulk.BulkMigrationJobLease.ID_MAX_LENGTH)) {
+						.length() > dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLease.ID_MAX_LENGTH)) {
 			throw new CommandException("Bulk migration report execution leaseAcquisitionId is invalid");
 		}
 		if (report.execution() != null && report.execution().occurredAt().isAfter(report.generatedAt())) {

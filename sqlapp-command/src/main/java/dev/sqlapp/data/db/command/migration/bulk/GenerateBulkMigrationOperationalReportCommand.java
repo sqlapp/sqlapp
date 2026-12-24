@@ -5,10 +5,10 @@ import java.io.File;
 
 import dev.sqlapp.data.db.command.AbstractCommand;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobStatus;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceState;
-import dev.sqlapp.jdbc.bulk.BulkMigrationProgressSnapshot;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobStatus;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceState;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationProgressSnapshot;
 
 import lombok.Getter;
 import lombok.Setter;

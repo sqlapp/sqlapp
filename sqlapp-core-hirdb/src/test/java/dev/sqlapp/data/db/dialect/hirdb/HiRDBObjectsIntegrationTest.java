@@ -56,13 +56,13 @@ class HiRDBObjectsIntegrationTest {
 			f.cleanup.push("DROP TABLE " + f.name("TRANSFORM"));
 			var executor = new dev.sqlapp.data.db.dialect.hirdb.model.HiRDBMigrationModelExecutor(f.dialect);
 			executor.beginRun(f.connection, List.of(model),
-					dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT);
+					dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
 			executor.materialize(f.connection, model, model.sql());
 			assertEquals(1, f.scalar(
 					"SELECT COUNT(*) FROM " + f.name("TRANSFORM") + " WHERE ID=1 AND CODE=10 AND LABEL='first'"));
 
 			executor.beginRun(f.connection, List.of(model),
-					dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT);
+					dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
 			f.execute("DELETE FROM " + f.name("TRANSFORM_SRC"));
 			f.execute("INSERT INTO " + f.name("TRANSFORM_SRC") + " VALUES (2,20,'second')");
 			f.connection.commit();
@@ -76,7 +76,7 @@ class HiRDBObjectsIntegrationTest {
 							"LABEL", DataType.CHAR, 12L, null, false)),
 					List.of("ID"));
 			executor.beginRun(f.connection, List.of(incompatible),
-					dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT);
+					dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
 			assertThrows(IllegalArgumentException.class,
 					() -> executor.materialize(f.connection, incompatible, incompatible.sql()));
 			assertEquals(1, f.scalar(
@@ -91,7 +91,7 @@ class HiRDBObjectsIntegrationTest {
 					dev.sqlapp.data.schemas.migration.MigrationModel.Materialization.TABLE, Map.of(), columns,
 					List.of("ID"));
 			executor.beginRun(f.connection, List.of(firstInRun, later),
-					dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT);
+					dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
 			f.execute("DELETE FROM " + f.name("TRANSFORM_SRC"));
 			f.execute("INSERT INTO " + f.name("TRANSFORM_SRC") + " VALUES (3,30,'bad')");
 			f.execute("INSERT INTO " + f.name("TRANSFORM_SRC") + " VALUES (3,31,'duplicate')");

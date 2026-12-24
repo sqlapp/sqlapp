@@ -21,7 +21,7 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode;
 import dev.sqlapp.util.MessageDigests;
 import dev.sqlapp.util.YamlConverter;
 import com.zaxxer.hikari.HikariConfig;

@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.command.migration.model.MigrationModelRunner;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelPlan;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 /** Only owned disposable databases; no external connection configuration. */
 class ClickHousePublicationPreflightIntegrationTest extends ClickHouseDockerTestSupport {

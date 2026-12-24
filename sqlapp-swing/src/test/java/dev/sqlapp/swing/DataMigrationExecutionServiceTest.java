@@ -22,10 +22,10 @@ import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskState;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTaskState;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationCheckpointStore;
 import dev.sqlapp.util.MessageDigests;
 import dev.sqlapp.util.YamlConverter;
 
@@ -65,7 +65,7 @@ class DataMigrationExecutionServiceTest {
 	@Test
 	void executesReviewedMappingsWithDatabaseLeaseAndSavesStandardAudit() throws Exception {
 		final var lease = new BulkMigrationJobConfiguration.Lease();
-		lease.setMode(dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode.DATABASE);
+		lease.setMode(dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseMode.DATABASE);
 		lease.setOwnerId("desktop-test");
 		configuration.setLease(lease);
 		final var verification = new BulkMigrationJobConfiguration.Verification();
@@ -159,7 +159,7 @@ class DataMigrationExecutionServiceTest {
 	private void pauseAndResume(BulkMigrationCheckpointMode mode) throws Exception {
 		final var task = configuration.getTasks().getFirst();
 		task.setChunkSize(1);
-		task.setMode(dev.sqlapp.jdbc.bulk.BulkMigrationMode.INSERT);
+		task.setMode(dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode.INSERT);
 		task.setCheckpointMode(mode);
 		if (mode == BulkMigrationCheckpointMode.FILE)
 			task.setCheckpointDirectory("checkpoints");

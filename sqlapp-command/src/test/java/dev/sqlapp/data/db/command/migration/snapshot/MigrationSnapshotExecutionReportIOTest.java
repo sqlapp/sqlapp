@@ -90,7 +90,7 @@ class MigrationSnapshotExecutionReportIOTest {
 				Instant.parse("2026-09-16T00:59:00Z"), "customer", "sha256:" + "0".repeat(64), null, null,
 				"PUBLIC.CUSTOMER", "PUBLIC.CUSTOMER_HISTORY", List.of("ID"), List.of("NAME"), true,
 				Instant.parse("2026-09-16T00:00:00Z"), 1000, 500, null,
-				new MigrationSnapshotLeaseEvidence(dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode.FILE, "worker-1",
+				new MigrationSnapshotLeaseEvidence(dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseMode.FILE, "worker-1",
 						java.time.Duration.ofMinutes(5), null, "C:\\leases"),
 				"acquisition-1", "HSQL Database Engine", "2.7", "example.Executor", true, 2, 2, 1);
 	}

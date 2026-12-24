@@ -4,8 +4,8 @@ package dev.sqlapp.data.db.command.migration.bulk;
 import java.util.Objects;
 
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobVerificationResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobVerificationResult;
 
 /**
  * Raised when a caller explicitly requires a matching migration verification.

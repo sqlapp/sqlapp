@@ -19,8 +19,8 @@ import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.MigrationSnapshotDefinition;
-import dev.sqlapp.jdbc.bulk.MigrationSnapshotExecutionResult;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotResolver;
+import dev.sqlapp.jdbc.snapshot.MigrationSnapshotExecutionResult;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotResolver;
 
 class HsqlSetBasedMigrationSnapshotExecutorTest {
 

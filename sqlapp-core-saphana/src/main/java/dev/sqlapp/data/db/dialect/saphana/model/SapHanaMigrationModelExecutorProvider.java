@@ -4,8 +4,8 @@ package dev.sqlapp.data.db.dialect.saphana.model;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.saphana.SapHana;
 import dev.sqlapp.data.db.dialect.saphana.SapHanaCloud;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 /**
  * SAP HANA 2.0 model executor provider (sqlapp Transform). SAP HANA Cloud is

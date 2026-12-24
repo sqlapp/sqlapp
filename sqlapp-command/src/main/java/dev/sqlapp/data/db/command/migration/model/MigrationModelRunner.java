@@ -26,10 +26,10 @@ import dev.sqlapp.data.schemas.migration.MigrationTransformationTest;
 import dev.sqlapp.data.schemas.migration.MigrationTransformPlan;
 import dev.sqlapp.data.schemas.migration.MigrationTreeStep;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataSession;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
-import dev.sqlapp.jdbc.bulk.MigrationModelTransactionEvidence;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
+import dev.sqlapp.jdbc.transform.MigrationModelTransactionEvidence;
 
 /**
  * Builds models in dependency order inside the connected engine, checks them
@@ -267,7 +267,7 @@ public final class MigrationModelRunner {
 					} catch (SQLException | RuntimeException failure) {
 						failed = "step " + node.name();
 						results.add(new ModelResult(node.name(), null, Status.FAILED, elapsedMillis(started),
-								dev.sqlapp.jdbc.bulk.MigrationModelFailures.describe(failure, executor),
+								dev.sqlapp.jdbc.transform.MigrationModelFailures.describe(failure, executor),
 								dev.sqlapp.jdbc.sql.JdbcTreeDataExecutionFailure.result(failure).orElse(null)));
 					}
 					continue;
@@ -283,7 +283,7 @@ public final class MigrationModelRunner {
 					failed = "model " + model.name();
 					results.add(new ModelResult(model.name(), model.materialization(), Status.FAILED,
 							elapsedMillis(started),
-							dev.sqlapp.jdbc.bulk.MigrationModelFailures.describe(failure, executor)));
+							dev.sqlapp.jdbc.transform.MigrationModelFailures.describe(failure, executor)));
 				}
 			}
 			if (failed == null && !options.dataTests().isEmpty()) {
@@ -378,7 +378,7 @@ public final class MigrationModelRunner {
 				: new RuntimeException(failure.getClass().getName());
 		final SQLException sql = failure instanceof SQLException e ? e : null;
 		final SQLException copy = new SQLException(
-				dev.sqlapp.jdbc.bulk.MigrationModelFailures.describe(exception, executor),
+				dev.sqlapp.jdbc.transform.MigrationModelFailures.describe(exception, executor),
 				sql == null ? null : sql.getSQLState(), sql == null ? 0 : sql.getErrorCode());
 		copy.setStackTrace(failure.getStackTrace());
 		for (final Throwable suppressed : failure.getSuppressed()) {

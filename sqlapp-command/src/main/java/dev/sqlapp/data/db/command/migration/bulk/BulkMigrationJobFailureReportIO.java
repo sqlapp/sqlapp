@@ -7,10 +7,10 @@ import java.util.HashSet;
 import java.util.List;
 
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPausedException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobException;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPausedException;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobResult;
 
 /**
  * Builds failure summaries and persists them through the bounded

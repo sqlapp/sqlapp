@@ -18,7 +18,7 @@ import dev.sqlapp.data.db.dialect.vertica.model.VerticaMigrationModelExecutor.Ma
 import dev.sqlapp.data.db.dialect.vertica.model.VerticaModelCatalog.Key;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 class VerticaMigrationModelExecutorTest {
 	private final VerticaMigrationModelExecutor executor = new VerticaMigrationModelExecutor(

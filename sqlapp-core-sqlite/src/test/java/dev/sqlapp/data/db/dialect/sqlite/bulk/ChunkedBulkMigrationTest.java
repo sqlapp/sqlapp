@@ -20,44 +20,44 @@ import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointStore;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCancellationListener;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCancellationToken;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobCheckpointManager;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobExecutor;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobListener;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPausedException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlanner;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairExecutor;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairPlan;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairPlanner;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairTask;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobStatusInspector;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTask;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskState;
-import dev.sqlapp.jdbc.bulk.BulkMigrationKeysetSource;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRepairExecutor;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRepairOption;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRepairPlanner;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRetryOption;
-import dev.sqlapp.jdbc.bulk.BulkMigrationVerifier;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCancellationListener;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCancellationToken;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobCheckpointManager;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobException;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobExecutor;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobListener;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPausedException;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlanner;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairExecutor;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairException;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairPlanner;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairTask;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobStatusInspector;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTask;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTaskState;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationKeysetSource;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairExecutor;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairOption;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairPlanner;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRetryOption;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerifier;
 import dev.sqlapp.jdbc.bulk.BulkUpsertDuplicateKeyStrategy;
 import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationExecutor;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationListener;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationOption;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationPausedException;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationProgress;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationResult;
-import dev.sqlapp.jdbc.bulk.InMemoryBulkMigrationCheckpointStore;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationCheckpointStore;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationKeysetSource;
-import dev.sqlapp.jdbc.bulk.TransactionalBulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationExecutor;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationListener;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationOption;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationPausedException;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationProgress;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationResult;
+import dev.sqlapp.jdbc.bulk.migration.InMemoryBulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationKeysetSource;
+import dev.sqlapp.jdbc.bulk.migration.TransactionalBulkMigrationCheckpointStore;
 
 class ChunkedBulkMigrationTest {
 	@Test
@@ -1568,13 +1568,13 @@ class ChunkedBulkMigrationTest {
 				}
 
 				@Override
-				public java.util.Optional<dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint> load(String id)
+				public java.util.Optional<dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint> load(String id)
 						throws SQLException {
 					return delegate.load(id);
 				}
 
 				@Override
-				public void save(dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint checkpoint) throws SQLException {
+				public void save(dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint checkpoint) throws SQLException {
 					saves[0]++;
 					delegate.save(checkpoint);
 					throw new java.sql.SQLTransientException("injected checkpoint failure", "40001");
@@ -1637,13 +1637,13 @@ class ChunkedBulkMigrationTest {
 				}
 
 				@Override
-				public java.util.Optional<dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint> load(String id)
+				public java.util.Optional<dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint> load(String id)
 						throws SQLException {
 					return delegate.load(id);
 				}
 
 				@Override
-				public void save(dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint checkpoint) throws SQLException {
+				public void save(dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint checkpoint) throws SQLException {
 					saves[0]++;
 					delegate.save(checkpoint);
 				}

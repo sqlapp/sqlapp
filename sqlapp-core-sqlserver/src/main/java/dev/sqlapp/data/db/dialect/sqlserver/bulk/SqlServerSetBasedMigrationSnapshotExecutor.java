@@ -3,7 +3,7 @@ package dev.sqlapp.data.db.dialect.sqlserver.bulk;
 
 import java.util.List;
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.jdbc.bulk.AbstractStagingMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.AbstractStagingMigrationSnapshotExecutor;
 
 /** SQL Server-specific local-temp-table and UPDATE FROM SCD2 flow. */
 public final class SqlServerSetBasedMigrationSnapshotExecutor extends AbstractStagingMigrationSnapshotExecutor {

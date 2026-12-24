@@ -7,7 +7,7 @@ import java.util.*;
 import java.util.function.Consumer;
 import javax.swing.*;
 import dev.sqlapp.data.db.command.migration.transfer.*;
-import dev.sqlapp.jdbc.bulk.*;
+import dev.sqlapp.jdbc.bulk.migration.*;
 
 /** Retained task evidence, not inferred scheduling state or a restart plan. */
 final class TransferExecutionProgressTabs {

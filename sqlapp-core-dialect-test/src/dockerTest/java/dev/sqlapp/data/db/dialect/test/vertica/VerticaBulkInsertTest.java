@@ -28,7 +28,7 @@ import dev.sqlapp.data.db.dialect.test.BulkMigrationTransactionAssertions;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.bulk.BulkInsertResolver;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode;
 import dev.sqlapp.jdbc.bulk.BulkOption;
 import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
 import dev.sqlapp.jdbc.bulk.BulkUpsertResolver;

@@ -28,8 +28,8 @@ import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModel.Materialization;
 import dev.sqlapp.data.schemas.migration.MigrationModelSource;
 import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest.Fixture;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 class DuckDbMigrationModelExecutorTest {
 

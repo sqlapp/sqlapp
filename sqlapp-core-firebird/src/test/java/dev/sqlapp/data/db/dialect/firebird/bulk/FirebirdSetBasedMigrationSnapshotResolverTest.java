@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.firebird.DialectHolder;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotResolver;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotResolver;
 
 class FirebirdSetBasedMigrationSnapshotResolverTest {
 	@Test

@@ -4,8 +4,8 @@ package dev.sqlapp.data.db.command.migration.bulk;
 import java.time.Instant;
 import java.util.Objects;
 
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLease;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskState;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLease;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTaskState;
 import dev.sqlapp.data.db.command.migration.bulk.BulkMigrationOperationalReport.ExecutionEvent;
 
 /** Makes a conservative, read-only resume decision from a validated report. */

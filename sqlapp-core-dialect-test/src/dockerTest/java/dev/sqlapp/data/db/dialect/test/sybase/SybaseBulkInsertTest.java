@@ -28,11 +28,11 @@ import dev.sqlapp.data.db.dialect.test.BulkMigrationTransactionAssertions;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.bulk.BulkInsertResolver;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode;
 import dev.sqlapp.jdbc.bulk.BulkOption;
 import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
 import dev.sqlapp.jdbc.bulk.BulkUpsertResolver;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationCheckpointStore;
 
 /** Exercises streaming JDBC batches against Sybase ASE 16.0 SP03. */
 class SybaseBulkInsertTest {
@@ -79,7 +79,7 @@ class SybaseBulkInsertTest {
 							+ "PROCESSED_ROWS DECIMAL(19,0) NOT NULL, " + "COMPLETED_CHUNKS DECIMAL(19,0) NOT NULL, "
 							+ "LAST_CHUNK_HASH VARCHAR(64) NULL, COMPLETE_FLAG CHAR(1) NOT NULL)");
 			final var store = new JdbcBulkMigrationCheckpointStore(connection, "SQLAPP_BMC_LEGACY_ASE");
-			store.save(dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint.builder().migrationId("legacy-ase").processedRows(1)
+			store.save(dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint.builder().migrationId("legacy-ase").processedRows(1)
 					.completedChunks(1).chunkSize(1).lastChunkHash("checkpoint-hash").resumeToken("token-ase")
 					.complete(false).build());
 			assertEquals("token-ase", store.load("legacy-ase").orElseThrow().getResumeToken());

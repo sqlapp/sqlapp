@@ -23,8 +23,8 @@ import dev.sqlapp.data.db.command.migration.schema.MigrationPlanCommand;
 final class DataMigrationExecutionService {
 	record Outcome(BulkMigrationJobExecutionReport execution, BulkMigrationJobFailureReport failure,
 			ReportReviewService.Review review, String operationFailure,
-			dev.sqlapp.jdbc.bulk.BulkMigrationJobResult result,
-			dev.sqlapp.jdbc.bulk.BulkMigrationJobVerificationResult verificationResult,
+			dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobResult result,
+			dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobVerificationResult verificationResult,
 			dev.sqlapp.data.db.command.migration.bulk.BulkMigrationVerificationReport verificationReport) {
 		Outcome(BulkMigrationJobExecutionReport execution, BulkMigrationJobFailureReport failure,
 				ReportReviewService.Review review, String operationFailure) {
@@ -33,8 +33,8 @@ final class DataMigrationExecutionService {
 
 		Outcome(BulkMigrationJobExecutionReport execution, BulkMigrationJobFailureReport failure,
 				ReportReviewService.Review review, String operationFailure,
-				dev.sqlapp.jdbc.bulk.BulkMigrationJobResult result,
-				dev.sqlapp.jdbc.bulk.BulkMigrationJobVerificationResult verificationResult) {
+				dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobResult result,
+				dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobVerificationResult verificationResult) {
 			this(execution, failure, review, operationFailure, result, verificationResult, null);
 		}
 

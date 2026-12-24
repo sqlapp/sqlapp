@@ -25,8 +25,8 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.MigrationSnapshotExecutionResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseUnavailableException;
+import dev.sqlapp.jdbc.snapshot.MigrationSnapshotExecutionResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseUnavailableException;
 
 class ExecuteMigrationSnapshotCommandTest {
 	@TempDir
@@ -73,7 +73,7 @@ class ExecuteMigrationSnapshotCommandTest {
 		assertEquals(2, report.expiredRows());
 		assertEquals(2, report.insertedRows());
 		assertEquals(1, report.unchangedRows());
-		assertEquals(dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode.FILE, report.lease().mode());
+		assertEquals(dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseMode.FILE, report.lease().mode());
 		assertEquals("command-test", report.lease().ownerId());
 		assertFalse(report.leaseAcquisitionId().isBlank());
 		assertEquals(command.getLeaseAcquisitionId(), report.leaseAcquisitionId());
@@ -127,7 +127,7 @@ class ExecuteMigrationSnapshotCommandTest {
 		assertFalse(Files.exists(directory.resolve("snapshot-result.json")));
 		final var failure = new MigrationSnapshotFailureReportIO().read(directory.resolve("snapshot-failure.json"));
 		assertEquals(MigrationSnapshotFailurePhase.DATABASE_EXECUTION, failure.phase());
-		assertEquals(dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode.FILE, failure.lease().mode());
+		assertEquals(dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseMode.FILE, failure.lease().mode());
 		assertFalse(failure.leaseAcquisitionId().isBlank());
 		assertEquals(command.getLeaseAcquisitionId(), failure.leaseAcquisitionId());
 		assertEquals("CUSTOMER", failure.snapshotId());

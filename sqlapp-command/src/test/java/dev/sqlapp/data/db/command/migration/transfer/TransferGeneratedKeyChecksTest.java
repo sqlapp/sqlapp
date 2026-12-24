@@ -7,7 +7,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.*;
-import dev.sqlapp.jdbc.bulk.*;
+import dev.sqlapp.jdbc.bulk.migration.*;
 
 class TransferGeneratedKeyChecksTest {
 	@ParameterizedTest

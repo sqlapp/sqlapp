@@ -10,8 +10,8 @@ import java.util.*;
 import org.junit.jupiter.api.*;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.migration.*;
-import dev.sqlapp.jdbc.bulk.*;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement;
+import dev.sqlapp.jdbc.transform.*;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement;
 
 /**
  * Shared native Transform assertions for owned disposable PostgreSQL-family

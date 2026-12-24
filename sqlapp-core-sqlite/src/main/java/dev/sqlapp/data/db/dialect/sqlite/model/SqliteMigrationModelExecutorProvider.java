@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.sqlite.model;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.sqlite.Sqlite;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 /** The executor enforces its SQLite 3.37+ feature minimum on the connection. */
 public final class SqliteMigrationModelExecutorProvider implements MigrationModelExecutorProvider {

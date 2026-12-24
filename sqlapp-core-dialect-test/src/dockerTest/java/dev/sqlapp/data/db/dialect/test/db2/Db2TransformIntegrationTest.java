@@ -22,8 +22,8 @@ import dev.sqlapp.data.db.dialect.db2.model.Db2MigrationModelExecutor;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 /**
  * Db2 LUW Transform against a disposable Db2 Community container. Each test

@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
 
 class MigrationModelStorageTest {
 	private MigrationModel model(MigrationModel.Storage storage) {

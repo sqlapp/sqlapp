@@ -22,8 +22,8 @@ import dev.sqlapp.data.db.dialect.postgres.model.PostgresMigrationModelExecutor;
 import dev.sqlapp.data.db.dialect.postgres.model.PostgresMigrationModelExecutorProvider;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 class EdbOracleMigrationModelExecutorTest {
 	@SuppressWarnings("unchecked")

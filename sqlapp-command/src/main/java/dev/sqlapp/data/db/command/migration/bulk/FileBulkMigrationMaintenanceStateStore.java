@@ -16,9 +16,9 @@ import java.util.HexFormat;
 import java.util.Optional;
 import java.util.Properties;
 
-import dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceState;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceStateStore;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceStatus;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceState;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceStateStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceStatus;
 
 /** Atomically replaced file storage for migration maintenance state. */
 public class FileBulkMigrationMaintenanceStateStore implements BulkMigrationMaintenanceStateStore {

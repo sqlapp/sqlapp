@@ -14,7 +14,7 @@ import java.util.Objects;
 
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRepairPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairPlan;
 import dev.sqlapp.util.JsonConverter;
 
 /** Reads and atomically writes reviewable repair-plan JSON snapshots. */

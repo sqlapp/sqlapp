@@ -26,8 +26,8 @@ import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
-import dev.sqlapp.jdbc.bulk.AbstractMigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelOutputColumns;
+import dev.sqlapp.jdbc.transform.AbstractMigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelOutputColumns;
 
 /**
  * H2 2.x models. Existing tables retain identity and schema. Rows and lineage
@@ -308,7 +308,7 @@ public final class H2MigrationModelExecutor extends AbstractMigrationModelExecut
 	private void publish(Connection connection, MigrationModel model, String stage, String columns, String owner,
 			boolean incremental, String fingerprint) throws SQLException {
 		String relation = target(connection, model);
-		dev.sqlapp.jdbc.bulk.MigrationModelTransactions.publish(connection, () -> {
+		dev.sqlapp.jdbc.transform.MigrationModelTransactions.publish(connection, () -> {
 			if (incremental) {
 				String keys = model
 						.primaryKey().stream().map(key -> model.columns().stream()
@@ -346,16 +346,16 @@ public final class H2MigrationModelExecutor extends AbstractMigrationModelExecut
 	}
 
 	private Table readStage(Connection connection, String relation) throws SQLException {
-		return dev.sqlapp.jdbc.bulk.MigrationModelStages.read(connection, dialect, relation);
+		return dev.sqlapp.jdbc.transform.MigrationModelStages.read(connection, dialect, relation);
 	}
 
 	private static Column find(Table table, String name) {
-		return dev.sqlapp.jdbc.bulk.MigrationModelStages.find(table, name);
+		return dev.sqlapp.jdbc.transform.MigrationModelStages.find(table, name);
 	}
 
 	private void validateConversions(Connection connection, MigrationModel model, Table source, Table desired,
 			String stage) throws SQLException {
-		dev.sqlapp.jdbc.bulk.MigrationModelStages.validateConversions(connection, model, source, desired, stage, TYPES,
+		dev.sqlapp.jdbc.transform.MigrationModelStages.validateConversions(connection, model, source, desired, stage, TYPES,
 				this::type, this::identifier, (back, name) -> "STRINGTOUTF8(CAST(" + back
 						+ " AS VARCHAR)) IS DISTINCT FROM STRINGTOUTF8(CAST(" + name + " AS VARCHAR))");
 	}

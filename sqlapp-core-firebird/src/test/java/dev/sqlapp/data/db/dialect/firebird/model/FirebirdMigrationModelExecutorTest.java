@@ -14,7 +14,7 @@ import dev.sqlapp.data.db.dialect.firebird.DialectHolder;
 import dev.sqlapp.data.db.dialect.firebird.model.FirebirdMigrationModelExecutor.Marker;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 class FirebirdMigrationModelExecutorTest {
 	private final FirebirdMigrationModelExecutor executor = new FirebirdMigrationModelExecutor(

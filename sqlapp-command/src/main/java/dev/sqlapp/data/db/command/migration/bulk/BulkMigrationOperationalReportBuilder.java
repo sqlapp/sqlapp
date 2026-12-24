@@ -7,11 +7,11 @@ import java.util.Objects;
 import java.util.Map;
 
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobStatus;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceState;
-import dev.sqlapp.jdbc.bulk.BulkMigrationProgressSnapshot;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobStatus;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceState;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationProgressSnapshot;
 
 /** Builds an operational report without changing migration state. */
 public final class BulkMigrationOperationalReportBuilder {

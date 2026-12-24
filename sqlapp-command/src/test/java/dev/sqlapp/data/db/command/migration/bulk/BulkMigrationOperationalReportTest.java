@@ -28,27 +28,27 @@ import org.junit.jupiter.api.io.TempDir;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointStore;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLifecycle;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLease;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobOperation;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobOperationPhase;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlanner;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobStatus;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTask;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskState;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskStatus;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceState;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceStatus;
-import dev.sqlapp.jdbc.bulk.BulkMigrationProgressSnapshot;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationOption;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationResult;
-import dev.sqlapp.jdbc.bulk.InMemoryBulkMigrationCheckpointStore;
-import dev.sqlapp.jdbc.bulk.InMemoryBulkMigrationJobLeaseStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLifecycle;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLease;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobOperation;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobOperationPhase;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlanner;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobStatus;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTask;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTaskResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTaskState;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTaskStatus;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceState;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceStatus;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationProgressSnapshot;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationOption;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationResult;
+import dev.sqlapp.jdbc.bulk.migration.InMemoryBulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.InMemoryBulkMigrationJobLeaseStore;
 import dev.sqlapp.util.JsonConverter;
 import dev.sqlapp.data.db.command.migration.bulk.BulkMigrationOperationalReport.ExecutionEvent;
 
@@ -608,7 +608,7 @@ class BulkMigrationOperationalReportTest {
 				.lastChunkHash("durable-hash").complete(false).build());
 		latest.set(new BulkMigrationProgressSnapshot("顧客移行", 25, 100L, Duration.ofSeconds(5), 5, 0.25,
 				Duration.ofSeconds(15)));
-		chunkListener.onChunkCompleted(new dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationProgress("顧客移行", 0, 25, 0, 25));
+		chunkListener.onChunkCompleted(new dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationProgress("顧客移行", 0, 25, 0, 25));
 
 		final Map<String, Object> json = new JsonConverter().fromJsonString(target.toFile(), Map.class);
 		final Map<String, Object> progress = (Map<String, Object>) json.get("progress");
@@ -618,7 +618,7 @@ class BulkMigrationOperationalReportTest {
 		final Map<String, Object> execution = (Map<String, Object>) json.get("execution");
 		assertEquals("JOB_STARTED", execution.get("event"));
 		assertThrows(IllegalArgumentException.class, () -> chunkListener
-				.onChunkCompleted(new dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationProgress("foreign", 0, 1, 0, 1)));
+				.onChunkCompleted(new dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationProgress("foreign", 0, 1, 0, 1)));
 		assertThrows(NullPointerException.class, () -> chunkListener.onChunkCompleted(null));
 		assertEquals(ExecutionEvent.JOB_STARTED,
 				new BulkMigrationOperationalReportIO().read(target).execution().event());
@@ -649,7 +649,7 @@ class BulkMigrationOperationalReportTest {
 				"previous-acquisition", Instant.now().plusSeconds(60)));
 		listener.onJobStarted(plan.getFingerprint(), 1);
 
-		final var conflict = new dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseUnavailableException(plan.getJobId());
+		final var conflict = new dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseUnavailableException(plan.getJobId());
 		listener.onLeaseAcquisitionFailed(plan.getFingerprint(), conflict);
 		listener.onJobRejected(plan.getFingerprint(), conflict);
 

@@ -8,7 +8,7 @@ import javax.sql.DataSource;
 
 import dev.sqlapp.data.db.command.AbstractDataSourceCommand;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationTargetValidator;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationTargetValidator;
 
 import lombok.Getter;
 import lombok.Setter;

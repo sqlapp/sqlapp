@@ -4,7 +4,7 @@ package dev.sqlapp.data.db.command.migration.bulk;
 import java.util.Objects;
 
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobResult;
 
 /**
  * Raised when migration committed but a following verification operation

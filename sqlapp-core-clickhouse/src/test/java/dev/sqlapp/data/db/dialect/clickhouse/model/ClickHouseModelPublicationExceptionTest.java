@@ -7,7 +7,7 @@ import java.sql.SQLException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.dialect.clickhouse.DialectHolder;
-import dev.sqlapp.jdbc.bulk.MigrationModelFailures;
+import dev.sqlapp.jdbc.transform.MigrationModelFailures;
 
 class ClickHouseModelPublicationExceptionTest {
 	@Test

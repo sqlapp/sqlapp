@@ -8,11 +8,11 @@ import java.sql.Connection;
 import java.util.List;
 
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRepairExecutor;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRepairOption;
-import dev.sqlapp.jdbc.bulk.BulkMigrationVerifier;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairExecutor;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairOption;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerifier;
 import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationKeysetSource;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationKeysetSource;
 
 /** Shared real-database assertions for boundary-based repair. */
 public final class BulkMigrationRepairAssertions {

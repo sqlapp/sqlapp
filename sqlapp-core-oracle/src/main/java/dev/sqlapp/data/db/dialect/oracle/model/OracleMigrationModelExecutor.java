@@ -15,7 +15,7 @@ import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.*;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
-import dev.sqlapp.jdbc.bulk.*;
+import dev.sqlapp.jdbc.transform.*;
 import dev.sqlapp.jdbc.sql.SqlParser;
 
 /**

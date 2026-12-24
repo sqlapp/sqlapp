@@ -16,9 +16,9 @@ import org.gradle.work.DisableCachingByDefault;
 
 import dev.sqlapp.data.db.command.migration.bulk.BulkMigrationJobLeaseConfiguration;
 import dev.sqlapp.data.db.command.migration.bulk.ExecuteBulkMigrationJobCommand;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobListener;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationListener;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobListener;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationListener;
 import dev.sqlapp.gradle.plugins.extension.DataSourceExtension;
 
 /** Executes a programmatically assembled bulk migration job. */

@@ -178,10 +178,10 @@ class JdbcTreeDataSessionBorrowedTransactionTest {
 	}
 
 	/** A checkpoint store that fails if the session ever uses it. */
-	private static dev.sqlapp.jdbc.bulk.TransactionalBulkMigrationCheckpointStore untouchedStore() {
-		return (dev.sqlapp.jdbc.bulk.TransactionalBulkMigrationCheckpointStore) Proxy.newProxyInstance(
+	private static dev.sqlapp.jdbc.bulk.migration.TransactionalBulkMigrationCheckpointStore untouchedStore() {
+		return (dev.sqlapp.jdbc.bulk.migration.TransactionalBulkMigrationCheckpointStore) Proxy.newProxyInstance(
 				JdbcTreeDataSessionBorrowedTransactionTest.class.getClassLoader(),
-				new Class<?>[] { dev.sqlapp.jdbc.bulk.TransactionalBulkMigrationCheckpointStore.class },
+				new Class<?>[] { dev.sqlapp.jdbc.bulk.migration.TransactionalBulkMigrationCheckpointStore.class },
 				(proxy, method, args) -> {
 					throw new AssertionError("checkpoint store used: " + method.getName());
 				});

@@ -3,7 +3,7 @@ package dev.sqlapp.data.db.dialect.h2.bulk;
 
 import java.util.List;
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.jdbc.bulk.AbstractStagingMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.AbstractStagingMigrationSnapshotExecutor;
 
 /** H2-specific local-temporary-table SCD2 flow. */
 public final class H2SetBasedMigrationSnapshotExecutor extends AbstractStagingMigrationSnapshotExecutor {

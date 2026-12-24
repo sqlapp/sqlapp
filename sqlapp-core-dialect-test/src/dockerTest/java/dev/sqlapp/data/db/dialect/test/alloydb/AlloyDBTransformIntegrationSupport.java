@@ -16,8 +16,8 @@ import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.alloydb.model.AlloyDBMigrationModelExecutor;
 import dev.sqlapp.data.db.dialect.postgres.model.PostgresMigrationModelExecutor;
 import dev.sqlapp.data.db.dialect.test.postgres.PostgresTransformIntegrationSupport;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 /**
  * Official Omni engines with real automatic identification; no product-name

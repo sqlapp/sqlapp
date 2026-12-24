@@ -14,10 +14,10 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
 import dev.sqlapp.jdbc.bulk.BulkUpsertResolver;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRepairExecutor;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRepairOption;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRepairPlanner;
-import dev.sqlapp.jdbc.bulk.BulkMigrationVerifier;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairExecutor;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairOption;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairPlanner;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerifier;
 
 class HsqlBulkUpsertProviderTest {
 	@Test

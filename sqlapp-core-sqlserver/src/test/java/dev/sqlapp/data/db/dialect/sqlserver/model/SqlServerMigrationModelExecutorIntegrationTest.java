@@ -13,9 +13,9 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 /** Opt-in real SQL Server; all objects use a unique test schema. */
 @EnabledIfEnvironmentVariable(named = "SQLAPP_TEST_SQLSERVER_MODELS_URL", matches = ".+")

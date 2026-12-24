@@ -11,8 +11,6 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.vertica.DialectHolder;
-import dev.sqlapp.data.db.dialect.vertica.bulk.VerticaBulkDataInputStream;
-import dev.sqlapp.data.db.dialect.vertica.bulk.VerticaBulkInsertExecutor;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.bulk.BulkInsertResolver;

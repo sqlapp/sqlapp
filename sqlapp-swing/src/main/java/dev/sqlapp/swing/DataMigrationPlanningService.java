@@ -15,12 +15,12 @@ import dev.sqlapp.data.db.command.migration.bulk.BulkMigrationOperationalReport;
 import dev.sqlapp.data.db.command.migration.bulk.BulkMigrationOperationalReportBuilder;
 import dev.sqlapp.data.db.command.migration.bulk.BulkMigrationOperationalReportIO;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlanner;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobStatusInspector;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTask;
-import dev.sqlapp.jdbc.bulk.BulkMigrationTargetValidator;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlanner;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobStatusInspector;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTask;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationTargetValidator;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationCheckpointStore;
 
 /**
  * Resolves existing job YAML and reads target/checkpoint state without
@@ -135,7 +135,7 @@ final class DataMigrationPlanningService {
 													: null;
 			final String pauseRestriction = configuration.getTasks().stream().allMatch(task -> task.isResume()
 					&& task.isUseTransaction()
-					&& (task.getMode() != dev.sqlapp.jdbc.bulk.BulkMigrationMode.UPSERT || task
+					&& (task.getMode() != dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode.UPSERT || task
 							.getDuplicateKeyStrategy() == dev.sqlapp.jdbc.bulk.BulkUpsertDuplicateKeyStrategy.KEEP_LAST))
 									? null
 									: "Pause requires resume and transactions for every task; UPSERT also requires duplicateKeyStrategy: KEEP_LAST.";

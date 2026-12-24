@@ -12,7 +12,7 @@ import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModel.Materialization;
 import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 /**
  * Explicit opt-in disposable containers only. No external credentials or
@@ -193,16 +193,16 @@ public abstract class MySqlFamilyTransformIntegrationSupport {
 						"SELECT 2 AS id,'new' AS label", false, "new"));
 				assertFalse(executor.describeFailure(failure).contains("secret-row"));
 				if (fault.equals("rollback")) {
-					assertEquals(dev.sqlapp.jdbc.bulk.MigrationModelPublicationException.Outcome.ROLLBACK_UNCONFIRMED,
-							assertInstanceOf(dev.sqlapp.jdbc.bulk.MigrationModelPublicationException.class, failure)
+					assertEquals(dev.sqlapp.jdbc.transform.MigrationModelPublicationException.Outcome.ROLLBACK_UNCONFIRMED,
+							assertInstanceOf(dev.sqlapp.jdbc.transform.MigrationModelPublicationException.class, failure)
 									.outcome());
 					assertFalse(connection.getAutoCommit());
 					assertEquals(0, cleanup.get());
 					connection.rollback();
 					connection.setAutoCommit(true);
 				} else if (fault.equals("commit")) {
-					assertEquals(dev.sqlapp.jdbc.bulk.MigrationModelPublicationException.Outcome.COMMIT_UNCERTAIN,
-							assertInstanceOf(dev.sqlapp.jdbc.bulk.MigrationModelPublicationException.class, failure)
+					assertEquals(dev.sqlapp.jdbc.transform.MigrationModelPublicationException.Outcome.COMMIT_UNCERTAIN,
+							assertInstanceOf(dev.sqlapp.jdbc.transform.MigrationModelPublicationException.class, failure)
 									.outcome());
 				}
 				assertEquals(fault.equals("commit") ? 2 : 1, integer(connection, "SELECT id FROM " + model.name()));

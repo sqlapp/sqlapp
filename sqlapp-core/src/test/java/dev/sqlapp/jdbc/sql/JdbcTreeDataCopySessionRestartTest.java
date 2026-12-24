@@ -21,7 +21,7 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationCheckpointStore;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataCopySession.HoldCursorStrategy;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataSession.TableOperationMode;
 

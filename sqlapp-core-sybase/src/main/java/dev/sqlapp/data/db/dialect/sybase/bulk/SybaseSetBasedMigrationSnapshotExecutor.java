@@ -4,7 +4,7 @@ package dev.sqlapp.data.db.dialect.sybase.bulk;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.jdbc.bulk.AbstractStagingMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.AbstractStagingMigrationSnapshotExecutor;
 
 /** SAP ASE local-temporary-table SCD2 flow. */
 public final class SybaseSetBasedMigrationSnapshotExecutor extends AbstractStagingMigrationSnapshotExecutor {

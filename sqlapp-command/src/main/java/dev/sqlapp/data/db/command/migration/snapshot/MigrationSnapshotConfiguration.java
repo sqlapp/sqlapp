@@ -8,7 +8,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseMode;
 
 import lombok.Getter;
 import lombok.Setter;

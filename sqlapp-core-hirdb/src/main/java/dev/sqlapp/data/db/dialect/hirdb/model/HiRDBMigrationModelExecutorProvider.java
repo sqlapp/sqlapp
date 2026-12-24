@@ -12,8 +12,8 @@ package dev.sqlapp.data.db.dialect.hirdb.model;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.hirdb.HiRDB;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 /** HiRDB V10 model execution provider. */
 public final class HiRDBMigrationModelExecutorProvider implements MigrationModelExecutorProvider {

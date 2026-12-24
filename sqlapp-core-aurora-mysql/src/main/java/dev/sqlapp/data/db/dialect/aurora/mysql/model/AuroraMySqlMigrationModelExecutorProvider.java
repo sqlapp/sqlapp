@@ -4,8 +4,8 @@ package dev.sqlapp.data.db.dialect.aurora.mysql.model;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.aurora.mysql.AuroraMySql80;
 import dev.sqlapp.data.db.dialect.aurora.mysql.AuroraMySql84;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 /**
  * Separate provider to keep ordinary MySQL and Aurora product resolution

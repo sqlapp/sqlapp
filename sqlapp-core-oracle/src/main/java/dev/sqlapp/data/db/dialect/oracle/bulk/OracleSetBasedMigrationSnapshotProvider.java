@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.oracle.bulk;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.oracle.Oracle18c;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotExecutor;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotProvider;
 
 /** Oracle 18c+ private-temporary-table SCD2 provider. */
 public class OracleSetBasedMigrationSnapshotProvider implements SetBasedMigrationSnapshotProvider {

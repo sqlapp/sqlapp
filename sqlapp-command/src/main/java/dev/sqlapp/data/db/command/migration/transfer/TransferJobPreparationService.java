@@ -600,7 +600,7 @@ public final class TransferJobPreparationService {
 			if (frames.length == 0)
 				return null;
 			final String owner = frames[0].getClassName();
-			if (!owner.equals("dev.sqlapp.jdbc.bulk.BulkMigrationTargetValidator")
+			if (!owner.equals("dev.sqlapp.jdbc.bulk.migration.BulkMigrationTargetValidator")
 					&& !owner.equals("dev.sqlapp.data.db.command.migration.bulk.BulkMigrationJobConfigurationResolver"))
 				return null;
 			final String message = failure.getMessage();

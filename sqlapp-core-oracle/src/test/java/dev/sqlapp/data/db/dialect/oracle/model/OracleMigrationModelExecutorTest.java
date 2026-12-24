@@ -8,7 +8,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.oracle.DialectHolder;
-import dev.sqlapp.jdbc.bulk.*;
+import dev.sqlapp.jdbc.transform.*;
 
 class OracleMigrationModelExecutorTest {
 	@Test

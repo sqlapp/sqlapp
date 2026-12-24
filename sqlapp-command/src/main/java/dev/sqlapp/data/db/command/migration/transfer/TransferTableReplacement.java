@@ -7,7 +7,7 @@ import java.util.*;
 import javax.sql.DataSource;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.db.command.migration.bulk.BulkMigrationJobConfigurationEditorIO;
-import dev.sqlapp.jdbc.bulk.*;
+import dev.sqlapp.jdbc.bulk.migration.*;
 import static dev.sqlapp.data.db.command.migration.transfer.TransferJobExecutionService.*;
 
 /**

@@ -3,7 +3,7 @@ package dev.sqlapp.data.db.dialect.postgres.bulk;
 
 import java.util.List;
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.jdbc.bulk.AbstractStagingMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.AbstractStagingMigrationSnapshotExecutor;
 
 /**
  * PostgreSQL-specific temporary-table syntax for the shared set-based SCD2

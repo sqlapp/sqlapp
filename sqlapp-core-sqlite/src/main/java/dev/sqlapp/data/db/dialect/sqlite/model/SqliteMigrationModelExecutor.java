@@ -27,9 +27,9 @@ import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelSource;
 import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
-import dev.sqlapp.jdbc.bulk.AbstractMigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
-import dev.sqlapp.jdbc.bulk.MigrationModelOutputColumns;
+import dev.sqlapp.jdbc.transform.AbstractMigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
+import dev.sqlapp.jdbc.transform.MigrationModelOutputColumns;
 import dev.sqlapp.jdbc.sql.SqlParser;
 
 /**

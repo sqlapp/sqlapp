@@ -18,6 +18,7 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.bulk.*;
+import dev.sqlapp.jdbc.bulk.migration.*;
 import dev.sqlapp.util.iterator.IteratorCloseUtils;
 
 /**
@@ -313,7 +314,7 @@ final class TransferIntervalProjection {
 				}
 
 				@Override
-				public dev.sqlapp.jdbc.bulk.BulkMigrationRowFilter getRowFilter() {
+				public dev.sqlapp.jdbc.bulk.migration.BulkMigrationRowFilter getRowFilter() {
 					return task.getKeysetSource().getRowFilter();
 				}
 

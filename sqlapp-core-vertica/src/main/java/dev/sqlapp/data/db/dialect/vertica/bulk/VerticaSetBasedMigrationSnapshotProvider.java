@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.vertica.bulk;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.vertica.Vertica;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotExecutor;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotProvider;
 
 /** Vertica staging-table SCD2 provider (legacy module spelling retained). */
 public class VerticaSetBasedMigrationSnapshotProvider implements SetBasedMigrationSnapshotProvider {

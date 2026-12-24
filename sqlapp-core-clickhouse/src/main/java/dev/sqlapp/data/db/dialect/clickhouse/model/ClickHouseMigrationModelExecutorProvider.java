@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.clickhouse.model;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.clickhouse.ClickHouse;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 /** ClickHouse model materialization SPI. */
 public class ClickHouseMigrationModelExecutorProvider implements MigrationModelExecutorProvider {

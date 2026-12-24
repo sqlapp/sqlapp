@@ -1,7 +1,7 @@
 /* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.data.db.dialect.clickhouse.bulk;
 
-import static dev.sqlapp.jdbc.bulk.TablePublicationProvider.identity;
+import static dev.sqlapp.jdbc.bulk.migration.TablePublicationProvider.identity;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -9,7 +9,7 @@ import java.util.*;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.clickhouse.ClickHouse;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.TablePublicationProvider;
+import dev.sqlapp.jdbc.bulk.migration.TablePublicationProvider;
 import dev.sqlapp.util.MessageDigests;
 
 /**

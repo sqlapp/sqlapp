@@ -13,9 +13,9 @@ import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.assessment.ResolvedMigrationTargetMapping;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseMode;
 import dev.sqlapp.util.JsonConverter;
 import dev.sqlapp.util.YamlConverter;
 
@@ -121,7 +121,7 @@ public class GenerateAccessBulkMigrationJobConfigurationCommand extends Abstract
 			final String sourceTableName = qualified(table.sourceTable().catalog(), table.sourceTable().schema(),
 					table.sourceTable().name());
 			final String taskId = "access:" + sourceTableName;
-			if (taskId.length() > dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint.ID_MAX_LENGTH) {
+			if (taskId.length() > dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint.ID_MAX_LENGTH) {
 				throw new CommandException(
 						"Mapped Access table name is too long for a checkpoint ID: " + sourceTableName);
 			}
@@ -130,7 +130,7 @@ public class GenerateAccessBulkMigrationJobConfigurationCommand extends Abstract
 			}
 			task.setId(taskId);
 			final String migrationId = effectiveJobId + ":" + sourceTableName;
-			if (migrationId.length() > dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint.ID_MAX_LENGTH) {
+			if (migrationId.length() > dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint.ID_MAX_LENGTH) {
 				throw new CommandException(
 						"jobId and mapped Access table name are too long for a checkpoint ID: " + sourceTableName);
 			}
@@ -153,7 +153,7 @@ public class GenerateAccessBulkMigrationJobConfigurationCommand extends Abstract
 					.toList());
 			try {
 				// Fail while generating rather than when the reviewed job first runs.
-				dev.sqlapp.jdbc.bulk.BulkMigrationColumnConversions.mvel(sourceTable, task.getColumnConversions())
+				dev.sqlapp.jdbc.bulk.migration.BulkMigrationColumnConversions.mvel(sourceTable, task.getColumnConversions())
 						.requireUnconverted(task.getKeysetColumns(), "primary key");
 			} catch (final IllegalArgumentException e) {
 				throw new CommandException(e.getMessage(), e);
@@ -287,9 +287,9 @@ public class GenerateAccessBulkMigrationJobConfigurationCommand extends Abstract
 			throw new CommandException("checkpointDirectory requires checkpointMode=FILE");
 		}
 		if (leaseOwnerId != null && !leaseOwnerId.isBlank()) {
-			if (leaseOwnerId.length() > dev.sqlapp.jdbc.bulk.BulkMigrationJobLease.ID_MAX_LENGTH) {
+			if (leaseOwnerId.length() > dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLease.ID_MAX_LENGTH) {
 				throw new CommandException("leaseOwnerId must not exceed "
-						+ dev.sqlapp.jdbc.bulk.BulkMigrationJobLease.ID_MAX_LENGTH + " characters");
+						+ dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLease.ID_MAX_LENGTH + " characters");
 			}
 			if (leaseDurationSeconds <= 0) {
 				throw new CommandException("leaseDurationSeconds must be greater than zero");

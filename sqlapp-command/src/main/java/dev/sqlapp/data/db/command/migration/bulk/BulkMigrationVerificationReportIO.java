@@ -12,7 +12,7 @@ import java.util.HashSet;
 import java.util.Objects;
 
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobVerificationResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobVerificationResult;
 import dev.sqlapp.util.JsonConverter;
 
 /** Atomically writes a bounded verification summary. */

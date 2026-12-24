@@ -35,10 +35,10 @@ import dev.sqlapp.jdbc.bulk.BulkUpsertResolver;
 import dev.sqlapp.jdbc.bulk.BulkOption;
 import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
 import dev.sqlapp.jdbc.bulk.BulkUpsertDuplicateKeyStrategy;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationKeysetSource;
-import dev.sqlapp.jdbc.bulk.BulkMigrationVerifier;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRepairExecutor;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRepairOption;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationKeysetSource;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerifier;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairExecutor;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairOption;
 
 /**
  * Disposable local YSQL integration test, enabled only by the dockerTest task.

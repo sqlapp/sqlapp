@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.command.migration.transfer.*;
-import dev.sqlapp.jdbc.bulk.*;
+import dev.sqlapp.jdbc.bulk.migration.*;
 
 class FileTransferSummaryTest {
 	private static final String HASH = "sha256:" + "a".repeat(64);

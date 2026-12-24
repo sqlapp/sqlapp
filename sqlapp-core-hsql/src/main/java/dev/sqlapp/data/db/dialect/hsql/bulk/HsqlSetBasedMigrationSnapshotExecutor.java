@@ -3,7 +3,7 @@ package dev.sqlapp.data.db.dialect.hsql.bulk;
 
 import java.util.List;
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.jdbc.bulk.AbstractStagingMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.AbstractStagingMigrationSnapshotExecutor;
 
 /** HSQL-specific temporary-table syntax for the shared set-based SCD2 flow. */
 public final class HsqlSetBasedMigrationSnapshotExecutor extends AbstractStagingMigrationSnapshotExecutor {

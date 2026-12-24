@@ -5,7 +5,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.mysql.model.AbstractMySqlFamilyMigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelPublicationException;
+import dev.sqlapp.jdbc.transform.MigrationModelPublicationException;
 
 /**
  * Experimental Aurora MySQL 3.x/8.4 Transform using the compatible InnoDB path.

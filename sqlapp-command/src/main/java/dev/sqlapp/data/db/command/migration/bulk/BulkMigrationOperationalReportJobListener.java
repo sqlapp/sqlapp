@@ -10,16 +10,16 @@ import java.util.function.Consumer;
 import java.util.Map;
 
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobListener;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLease;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobStatusInspector;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceState;
-import dev.sqlapp.jdbc.bulk.BulkMigrationProgressSnapshot;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationProgress;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobListener;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLease;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobException;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobStatusInspector;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceState;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationProgressSnapshot;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationProgress;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationResult;
 import dev.sqlapp.data.db.command.migration.bulk.BulkMigrationOperationalReport.ExecutionEvent;
 
 /** Publishes a fresh read-only JSON report at job task boundaries. */

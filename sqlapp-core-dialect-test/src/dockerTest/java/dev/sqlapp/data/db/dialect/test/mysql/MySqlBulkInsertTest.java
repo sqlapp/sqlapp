@@ -26,10 +26,10 @@ import dev.sqlapp.jdbc.bulk.BulkInsertResolver;
 import dev.sqlapp.jdbc.bulk.BulkOption;
 import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
 import dev.sqlapp.jdbc.bulk.BulkUpsertResolver;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRepairExecutor;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRepairOption;
-import dev.sqlapp.jdbc.bulk.BulkMigrationVerifier;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationKeysetSource;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairExecutor;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairOption;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerifier;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationKeysetSource;
 
 /** Exercises Connector/J LOAD DATA LOCAL INFILE against MySQL 8.4. */
 class MySqlBulkInsertTest {

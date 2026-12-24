@@ -5,7 +5,7 @@ import dev.sqlapp.data.db.command.migration.bulk.BulkMigrationJobLeaseConfigurat
 
 import java.time.Duration;
 
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseMode;
 
 /** Resolved operational lease settings recorded in snapshot audit artifacts. */
 public record MigrationSnapshotLeaseEvidence(BulkMigrationJobLeaseMode mode, String ownerId, Duration duration,

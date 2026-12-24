@@ -11,7 +11,7 @@ import org.gradle.api.tasks.OutputFile;
 import org.gradle.work.DisableCachingByDefault;
 
 import dev.sqlapp.data.db.command.migration.bulk.GenerateBulkMigrationJobRepairPlanReportCommand;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairPlan;
 
 /**
  * Writes a review-only JSON snapshot for a programmatically assembled repair

@@ -11,9 +11,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import dev.sqlapp.data.db.command.migration.bulk.BulkMigrationJobConfiguration;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseMode;
 import dev.sqlapp.util.YamlConverter;
 
 class GenerateAccessBulkMigrationJobConfigurationCommandTest {

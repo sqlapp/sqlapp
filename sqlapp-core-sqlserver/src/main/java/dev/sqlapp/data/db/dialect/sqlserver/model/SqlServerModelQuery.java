@@ -4,7 +4,7 @@ package dev.sqlapp.data.db.dialect.sqlserver.model;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.jdbc.bulk.MigrationModelQuery;
+import dev.sqlapp.jdbc.transform.MigrationModelQuery;
 
 /**
  * SQL Server places INSERT after the CTE prefix and before the outer SELECT.

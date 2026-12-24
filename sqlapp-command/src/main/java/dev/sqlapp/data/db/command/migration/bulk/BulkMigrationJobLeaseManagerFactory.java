@@ -5,9 +5,9 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Objects;
 
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseManager;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseStore;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationJobLeaseStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseManager;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseStore;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationJobLeaseStore;
 
 /**
  * Creates a lease manager from the validated database-or-file configuration.

@@ -15,10 +15,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteConfig;
 
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseChunkListener;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseManager;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseUnavailableException;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationJobLeaseStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseChunkListener;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseManager;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseUnavailableException;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationJobLeaseStore;
 
 /**
  * SQLite admits one writer: the commit fence must not renew through a second

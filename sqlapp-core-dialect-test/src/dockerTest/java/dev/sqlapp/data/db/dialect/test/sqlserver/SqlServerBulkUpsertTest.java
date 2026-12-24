@@ -27,22 +27,22 @@ import dev.sqlapp.data.db.dialect.test.BulkMigrationLoadAssertions;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.bulk.BulkOption;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobCheckpointManager;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobExecutor;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlanner;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobStatusInspector;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTask;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskState;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRepairExecutor;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRepairOption;
-import dev.sqlapp.jdbc.bulk.BulkMigrationVerifier;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobCheckpointManager;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobExecutor;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlanner;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobStatusInspector;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTask;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTaskState;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairExecutor;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairOption;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerifier;
 import dev.sqlapp.jdbc.bulk.BulkUpsertDuplicateKeyStrategy;
 import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
 import dev.sqlapp.jdbc.bulk.BulkUpsertResolver;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationExecutor;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationOption;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationCheckpointStore;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationKeysetSource;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationExecutor;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationOption;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationKeysetSource;
 
 /** Exercises staging-table bulk upsert against SQL Server 2022. */
 class SqlServerBulkUpsertTest {
@@ -97,7 +97,7 @@ class SqlServerBulkUpsertTest {
 					+ "PROCESSED_ROWS DECIMAL(19,0) NOT NULL, " + "COMPLETED_CHUNKS DECIMAL(19,0) NOT NULL, "
 					+ "LAST_CHUNK_HASH VARCHAR(64), COMPLETE_FLAG CHAR(1) NOT NULL)");
 			final var store = new JdbcBulkMigrationCheckpointStore(connection, "SQLAPP_BMC_LEGACY_SQLSERVER");
-			store.save(dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint.builder().migrationId("legacy-sqlserver")
+			store.save(dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint.builder().migrationId("legacy-sqlserver")
 					.processedRows(1).completedChunks(1).chunkSize(1).lastChunkHash("checkpoint-hash")
 					.resumeToken("token-sqlserver").build());
 

@@ -3,7 +3,7 @@ package dev.sqlapp.data.db.dialect.mysql.bulk;
 
 import java.util.List;
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.jdbc.bulk.AbstractStagingMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.AbstractStagingMigrationSnapshotExecutor;
 
 /** MySQL-specific temporary-table and null-safe-comparison SCD2 flow. */
 public final class MySqlSetBasedMigrationSnapshotExecutor extends AbstractStagingMigrationSnapshotExecutor {

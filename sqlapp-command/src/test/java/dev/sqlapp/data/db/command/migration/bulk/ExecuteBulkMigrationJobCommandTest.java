@@ -29,15 +29,15 @@ import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.db.command.test.AbstractDbCommandTest;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlanner;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobListener;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationCheckpointStore;
-import dev.sqlapp.jdbc.bulk.BulkMigrationTargetValidator;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlanner;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobListener;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationTargetValidator;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.MessageDigests;
 import dev.sqlapp.util.YamlConverter;
@@ -487,11 +487,11 @@ class ExecuteBulkMigrationJobCommandTest extends AbstractDbCommandTest {
 					repairArtifact.tasks().stream().map(BulkMigrationJobRepairPlanReport.Task::taskId).toList());
 			assertEquals(0, repairArtifact.estimatedReplayRows());
 
-			final var twoMismatches = new dev.sqlapp.jdbc.bulk.BulkMigrationVerificationResult(1, 2, 2,
-					List.of(new dev.sqlapp.jdbc.bulk.BulkMigrationVerificationChunk(0, 1, 1, "a", "b"),
-							new dev.sqlapp.jdbc.bulk.BulkMigrationVerificationChunk(1, 1, 1, "c", "d")));
-			final var cappedResult = new dev.sqlapp.jdbc.bulk.BulkMigrationJobVerificationResult(
-					List.of(new dev.sqlapp.jdbc.bulk.BulkMigrationJobTaskVerificationResult("items", List.of("ID"),
+			final var twoMismatches = new dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerificationResult(1, 2, 2,
+					List.of(new dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerificationChunk(0, 1, 1, "a", "b"),
+							new dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerificationChunk(1, 1, 1, "c", "d")));
+			final var cappedResult = new dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobVerificationResult(
+					List.of(new dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTaskVerificationResult("items", List.of("ID"),
 							twoMismatches)));
 			final Path cappedFile = temporaryDirectory.resolve("reports/capped.json");
 			new BulkMigrationVerificationReportIO().write(cappedFile, "plan",

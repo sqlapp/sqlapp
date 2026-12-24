@@ -17,7 +17,7 @@ import dev.sqlapp.data.db.dialect.mysql.model.MySqlMigrationModelExecutor;
 import dev.sqlapp.data.db.dialect.test.mysql.MySqlTransformIntegrationSupport;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModel.Materialization;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 /**
  * Upstream compatibility only: JDBC identity is overridden; this is not AWS

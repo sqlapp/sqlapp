@@ -17,7 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import dev.sqlapp.data.db.command.migration.bulk.BulkMigrationJobConfigurationEditorIO;
 import dev.sqlapp.data.db.command.migration.bulk.BulkMigrationJobConfigurationResolver;
-import dev.sqlapp.jdbc.bulk.BulkMigrationTargetValidator;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationTargetValidator;
 
 /**
  * Uses disposable embedded HSQLDB only; no external database or copy execution.

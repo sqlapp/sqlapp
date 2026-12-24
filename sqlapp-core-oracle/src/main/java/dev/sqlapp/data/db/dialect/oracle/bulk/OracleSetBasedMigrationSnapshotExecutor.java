@@ -3,7 +3,7 @@ package dev.sqlapp.data.db.dialect.oracle.bulk;
 
 import java.util.List;
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.jdbc.bulk.AbstractStagingMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.AbstractStagingMigrationSnapshotExecutor;
 
 /** Oracle 18c+ transaction-private-table SCD2 flow. */
 public final class OracleSetBasedMigrationSnapshotExecutor extends AbstractStagingMigrationSnapshotExecutor {

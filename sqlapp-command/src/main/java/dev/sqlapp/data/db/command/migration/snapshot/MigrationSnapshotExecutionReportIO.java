@@ -10,7 +10,7 @@ import java.util.HashSet;
 import java.util.Objects;
 
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLease;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLease;
 import dev.sqlapp.util.JsonConverter;
 
 /** Reads and atomically writes completed SCD2 execution reports. */

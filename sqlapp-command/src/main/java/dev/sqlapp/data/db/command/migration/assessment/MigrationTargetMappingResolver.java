@@ -185,7 +185,7 @@ final class MigrationTargetMappingResolver {
 			return;
 		}
 		try {
-			final var conversions = dev.sqlapp.jdbc.bulk.BulkMigrationColumnConversions.mvel(table,
+			final var conversions = dev.sqlapp.jdbc.bulk.migration.BulkMigrationColumnConversions.mvel(table,
 					java.util.Map.of(column.getName(), value));
 			if (table.getPrimaryKeyConstraint() != null) {
 				conversions.requireUnconverted(table.getPrimaryKeyConstraint().getColumns().stream()

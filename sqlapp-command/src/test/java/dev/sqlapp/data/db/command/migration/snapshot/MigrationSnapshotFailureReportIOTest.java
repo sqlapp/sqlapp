@@ -76,7 +76,7 @@ class MigrationSnapshotFailureReportIOTest {
 				Instant.parse("2026-09-16T01:00:00Z"), Instant.parse("2026-09-16T00:59:00Z"),
 				MigrationSnapshotFailurePhase.DATABASE_EXECUTION, "customer", "sha256:" + "0".repeat(64), null, null,
 				"PUBLIC.CUSTOMER", "PUBLIC.CUSTOMER_HISTORY", Instant.parse("2026-09-16T00:00:00Z"),
-				new MigrationSnapshotLeaseEvidence(dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode.DATABASE, "worker-1",
+				new MigrationSnapshotLeaseEvidence(dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseMode.DATABASE, "worker-1",
 						java.time.Duration.ofMinutes(5), "SQLAPP_BULK_MIGRATION_LEASE", null),
 				"acquisition-1", "java.sql.SQLException", message);
 	}

@@ -4,6 +4,8 @@ package dev.sqlapp.jdbc.bulk;
 import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 import dev.sqlapp.AbstractDbTest;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationOption;
 
 class BulkInsertMethodTest extends AbstractDbTest {
 	@Test

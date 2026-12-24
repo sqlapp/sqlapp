@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.mysql.bulk;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.mysql.MySql;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotExecutor;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotProvider;
 
 /** MySQL staging-table SCD2 provider. */
 public class MySqlSetBasedMigrationSnapshotProvider implements SetBasedMigrationSnapshotProvider {

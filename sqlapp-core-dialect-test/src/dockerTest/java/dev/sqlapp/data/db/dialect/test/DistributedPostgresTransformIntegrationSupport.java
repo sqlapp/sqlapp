@@ -7,7 +7,7 @@ import java.util.*;
 import org.junit.jupiter.api.*;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.migration.*;
-import dev.sqlapp.jdbc.bulk.*;
+import dev.sqlapp.jdbc.transform.*;
 import dev.sqlapp.data.db.command.migration.model.MigrationModelRunner;
 
 /**

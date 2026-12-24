@@ -6,10 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.vertica.DialectHolder;
-import dev.sqlapp.data.db.dialect.vertica.bulk.VerticaBulkUpsertExecutor;
-import dev.sqlapp.data.db.dialect.vertica.bulk.VerticaSetBasedMigrationSnapshotExecutor;
 import dev.sqlapp.jdbc.bulk.BulkUpsertResolver;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotResolver;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotResolver;
 
 class VerticaBulkUpsertProviderTest {
 	@Test

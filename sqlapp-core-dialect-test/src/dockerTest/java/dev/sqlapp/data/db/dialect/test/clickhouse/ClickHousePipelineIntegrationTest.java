@@ -252,18 +252,18 @@ class ClickHousePipelineIntegrationTest extends ClickHouseDockerTestSupport {
 			fixture.execute(fixture.engine,
 					"CREATE TABLE NATIVE(ID Int32, NAME String, INDEX by_name NAME TYPE bloom_filter GRANULARITY 1, PROJECTION by_id (SELECT ID ORDER BY ID)) ENGINE=MergeTree ORDER BY ID",
 					"INSERT INTO NATIVE VALUES(99,'old')");
-			var provider = dev.sqlapp.jdbc.bulk.TablePublicationProvider
+			var provider = dev.sqlapp.jdbc.bulk.migration.TablePublicationProvider
 					.resolve(dev.sqlapp.data.db.dialect.clickhouse.DialectHolder.defaultDialect);
 			var table = new dev.sqlapp.data.schemas.Table("NATIVE").setSchemaName(fixture.database);
 			var stage = new dev.sqlapp.data.schemas.Table("STAGE").setSchemaName(fixture.database);
 			var original = provider.inspect(connection, java.util.List.of(table))
-					.get(dev.sqlapp.jdbc.bulk.TablePublicationProvider.identity(table));
+					.get(dev.sqlapp.jdbc.bulk.migration.TablePublicationProvider.identity(table));
 			provider.createStage(connection, table, stage);
 			String ddl = fixture.scalar(fixture.engine, "SHOW CREATE TABLE STAGE");
 			assertTrue(ddl.contains("by_name"), ddl);
 			assertTrue(ddl.contains("by_id"), ddl);
 			var stageSnapshot = provider.inspect(connection, java.util.List.of(stage))
-					.get(dev.sqlapp.jdbc.bulk.TablePublicationProvider.identity(stage));
+					.get(dev.sqlapp.jdbc.bulk.migration.TablePublicationProvider.identity(stage));
 			assertThrows(IllegalStateException.class, () -> provider.dropStage(connection, stage, original.objectId()));
 			provider.publish(connection, table, stage, original, stageSnapshot);
 			assertEquals("0", fixture.scalar(fixture.engine, "SELECT count() FROM NATIVE"));
@@ -499,25 +499,25 @@ class ClickHousePipelineIntegrationTest extends ClickHouseDockerTestSupport {
 							throw failure.getCause();
 						}
 					});
-			var tasks = new java.util.ArrayList<dev.sqlapp.jdbc.bulk.BulkMigrationJobTask>();
+			var tasks = new java.util.ArrayList<dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTask>();
 			for (String name : java.util.List.of("EMPTY_A", "EMPTY_B")) {
 				var table = new dev.sqlapp.data.schemas.Table(name).setSchemaName(fixture.database);
 				table.getColumns().add(
 						new dev.sqlapp.data.schemas.Column("ID").setDataType(dev.sqlapp.data.db.datatype.DataType.INT));
 				tasks.add(
-						dev.sqlapp.jdbc.bulk.BulkMigrationJobTask.builder().taskId(name).sourceTable(table)
+						dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTask.builder().taskId(name).sourceTable(table)
 								.fullScan(true).requireEmptyTarget(true)
-								.options(dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationOption.builder().migrationId(name)
-										.mode(dev.sqlapp.jdbc.bulk.BulkMigrationMode.INSERT).resume(false).build())
+								.options(dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationOption.builder().migrationId(name)
+										.mode(dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode.INSERT).resume(false).build())
 								.build());
 			}
-			dev.sqlapp.jdbc.bulk.BulkMigrationTargetValidator.validate(recording,
-					dev.sqlapp.jdbc.bulk.BulkMigrationJobPlanner.plan(tasks.subList(0, 1)));
+			dev.sqlapp.jdbc.bulk.migration.BulkMigrationTargetValidator.validate(recording,
+					dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlanner.plan(tasks.subList(0, 1)));
 			int one = queries.size();
 			assertTrue(one > 0);
 			queries.clear();
-			dev.sqlapp.jdbc.bulk.BulkMigrationTargetValidator.validate(recording,
-					dev.sqlapp.jdbc.bulk.BulkMigrationJobPlanner.plan(tasks));
+			dev.sqlapp.jdbc.bulk.migration.BulkMigrationTargetValidator.validate(recording,
+					dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlanner.plan(tasks));
 			assertEquals(one, queries.size(), queries.toString());
 		}
 	}

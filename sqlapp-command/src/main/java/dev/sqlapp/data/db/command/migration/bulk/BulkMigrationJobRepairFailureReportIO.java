@@ -10,9 +10,9 @@ import java.util.Objects;
 
 import dev.sqlapp.data.db.command.migration.internal.AtomicMigrationFile;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairResult;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobVerificationResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairException;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobVerificationResult;
 import dev.sqlapp.util.JsonConverter;
 
 /** Atomically reads and writes unsuccessful job-repair evidence. */

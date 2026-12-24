@@ -15,8 +15,8 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.dialect.edb.oracle.model.EdbOracleMigrationModelExecutor;
 import dev.sqlapp.data.db.dialect.postgres.model.PostgresMigrationModelExecutor;
 import dev.sqlapp.data.db.dialect.test.postgres.PostgresTransformIntegrationSupport;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 /**
  * Upstream PostgreSQL with an explicit test-only EPAS JDBC identity. It checks

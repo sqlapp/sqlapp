@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.h2.bulk;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.h2.H2;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotExecutor;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotProvider;
 
 /** H2 temporary-table SCD2 provider. */
 public class H2SetBasedMigrationSnapshotProvider implements SetBasedMigrationSnapshotProvider {

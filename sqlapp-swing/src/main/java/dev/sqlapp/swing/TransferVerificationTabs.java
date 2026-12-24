@@ -8,7 +8,7 @@ import java.util.Map;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import dev.sqlapp.data.db.command.migration.transfer.TransferFileImportService;
-import dev.sqlapp.jdbc.bulk.BulkMigrationVerificationResult;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerificationResult;
 
 /**
  * Bounded, read-only views of recorded comparisons; never reruns verification.

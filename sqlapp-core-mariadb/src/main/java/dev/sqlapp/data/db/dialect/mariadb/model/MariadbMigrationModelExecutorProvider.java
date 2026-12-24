@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.mariadb.model;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.mariadb.Mariadb10_50;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 /** Enabled only for the explicitly supported MariaDB version family. */
 public class MariadbMigrationModelExecutorProvider implements MigrationModelExecutorProvider {

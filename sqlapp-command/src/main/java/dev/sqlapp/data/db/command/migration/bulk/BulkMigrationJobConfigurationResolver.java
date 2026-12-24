@@ -22,18 +22,18 @@ import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.TableCollection;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationColumnConversions;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlanner;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobTask;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpoint;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRetryOption;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationColumnConversions;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlanner;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTask;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRetryOption;
 import dev.sqlapp.jdbc.bulk.BulkOption;
 import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
-import dev.sqlapp.jdbc.bulk.ChunkedBulkMigrationOption;
-import dev.sqlapp.jdbc.bulk.ConvertingJdbcBulkMigrationKeysetSource;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationKeysetSource;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationJobLeaseStore;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationOption;
+import dev.sqlapp.jdbc.bulk.migration.ConvertingJdbcBulkMigrationKeysetSource;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationKeysetSource;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationJobLeaseStore;
 import dev.sqlapp.util.MessageDigests;
 import dev.sqlapp.util.YamlConverter;
 
@@ -175,7 +175,7 @@ public class BulkMigrationJobConfigurationResolver {
 			final var builder = BulkMigrationJobTask.builder().taskId(task.getId()).fullScan(task.isFullScan())
 					.targetTable(targetTable).columnMappings(task.getColumnMappings())
 					.requireEmptyTarget(task.isRequireEmptyTarget()).options(options);
-			final dev.sqlapp.jdbc.bulk.BulkMigrationRowFilter rowFilter = rowFilter(task);
+			final dev.sqlapp.jdbc.bulk.migration.BulkMigrationRowFilter rowFilter = rowFilter(task);
 			if (rowFilter != null && (task.isFullScan()
 					|| task.getColumnConversions() != null
 							&& task.getColumnConversions().containsKey(rowFilter.columnName())
@@ -183,7 +183,7 @@ public class BulkMigrationJobConfigurationResolver {
 				throw new CommandException(
 						"rowFilter requires a keyset task and a column without conversion: " + task.getId());
 			if (task.isFullScan()) {
-				if (options.getMode() != dev.sqlapp.jdbc.bulk.BulkMigrationMode.INSERT || options.isResume()
+				if (options.getMode() != dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode.INSERT || options.isResume()
 						|| !task.isRequireEmptyTarget() || task.getIncrementalStrategy() != null
 						|| task.getKeysetColumns() != null && !task.getKeysetColumns().isEmpty()
 						|| configuration.getVerification() != null
@@ -213,14 +213,14 @@ public class BulkMigrationJobConfigurationResolver {
 					throw new CommandException(e.getMessage() + " Task: " + task.getId(), e);
 				}
 			}
-			if (task.getCheckpointMode() == dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode.FILE) {
+			if (task.getCheckpointMode() == dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode.FILE) {
 				if (task.getCheckpointDirectory() == null || task.getCheckpointDirectory().isBlank()) {
 					throw new CommandException(
 							"checkpointDirectory is required for FILE " + "checkpoint mode: " + task.getId());
 				}
 				builder.checkpointStore(new FileBulkMigrationCheckpointStore(
 						resolve(configurationFile, task.getCheckpointDirectory()).toPath()));
-			} else if (task.getCheckpointMode() == dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode.CUSTOM) {
+			} else if (task.getCheckpointMode() == dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode.CUSTOM) {
 				throw new CommandException(
 						"CUSTOM checkpoint mode is only available for " + "programmatic plans: " + task.getId());
 			} else if (task.getCheckpointDirectory() != null && !task.getCheckpointDirectory().isBlank()) {
@@ -525,7 +525,7 @@ public class BulkMigrationJobConfigurationResolver {
 		} catch (ArithmeticException e) {
 			throw new CommandException("lease.durationSeconds is out of range.", e);
 		}
-		if (value.getMode() == dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode.DATABASE) {
+		if (value.getMode() == dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseMode.DATABASE) {
 			final String tableName = value.getTableName() == null || value.getTableName().isBlank()
 					? JdbcBulkMigrationJobLeaseStore.DEFAULT_TABLE_NAME
 					: value.getTableName();
@@ -668,13 +668,13 @@ public class BulkMigrationJobConfigurationResolver {
 		return actual != null && actual.equalsIgnoreCase(expected);
 	}
 
-	private static dev.sqlapp.jdbc.bulk.BulkMigrationRowFilter rowFilter(
+	private static dev.sqlapp.jdbc.bulk.migration.BulkMigrationRowFilter rowFilter(
 			final BulkMigrationJobConfiguration.Task task) {
 		final var filter = task.getRowFilter();
 		if (filter == null)
 			return null;
 		try {
-			return new dev.sqlapp.jdbc.bulk.BulkMigrationRowFilter(filter.getColumn(), filter.getLowerBound());
+			return new dev.sqlapp.jdbc.bulk.migration.BulkMigrationRowFilter(filter.getColumn(), filter.getLowerBound());
 		} catch (IllegalArgumentException | NullPointerException e) {
 			throw new CommandException("rowFilter needs column and lowerBound: " + task.getId(), e);
 		}

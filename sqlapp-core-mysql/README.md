@@ -124,7 +124,7 @@ lineage and reports before a reviewed retry/resume. No automatic recovery is add
 ### Verification
 
 Publication outcomes now use the shared
-`dev.sqlapp.jdbc.bulk.MigrationModelPublicationException.Outcome` enum.
+`dev.sqlapp.jdbc.transform.MigrationModelPublicationException.Outcome` enum.
 `MySqlModelPublicationException` remains the MySQL-specific exception subtype,
 and `outcome()`/`target()` retain their meaning. Recompile clients using the old
 nested enum binary name together with the updated modules.

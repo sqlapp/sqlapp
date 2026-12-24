@@ -14,10 +14,10 @@ import org.junit.jupiter.api.io.TempDir;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairPlanner;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobRepairTask;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRepairOption;
-import dev.sqlapp.jdbc.bulk.BulkMigrationVerifier;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairPlanner;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobRepairTask;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairOption;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerifier;
 import dev.sqlapp.util.MessageDigests;
 
 class GenerateBulkMigrationJobRepairPlanReportCommandTest {

@@ -11,6 +11,7 @@ import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.*;
 import dev.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler;
 import dev.sqlapp.jdbc.bulk.*;
+import dev.sqlapp.jdbc.bulk.migration.*;
 import static dev.sqlapp.data.db.command.migration.transfer.TransferJobExecutionService.*;
 
 /**
@@ -28,12 +29,12 @@ public final class TransferStagedReplacement {
 	 *               column; null replaces every row
 	 */
 	public record Target(String taskId, String catalog, String schema, String table, String stageTable,
-			dev.sqlapp.jdbc.bulk.BulkMigrationRowFilter window) {
+			dev.sqlapp.jdbc.bulk.migration.BulkMigrationRowFilter window) {
 		public Target(String taskId, String catalog, String schema, String table, String stageTable) {
 			this(taskId, catalog, schema, table, stageTable, null);
 		}
 
-		Target withWindow(dev.sqlapp.jdbc.bulk.BulkMigrationRowFilter value) {
+		Target withWindow(dev.sqlapp.jdbc.bulk.migration.BulkMigrationRowFilter value) {
 			return new Target(taskId, catalog, schema, table, stageTable, value);
 		}
 	}
@@ -310,11 +311,11 @@ public final class TransferStagedReplacement {
 				new BulkMigrationJobConfigurationEditorIO().validate(review.prepared().dataJob().text()).getTasks()
 						.forEach(task -> reviewed.put(task.getId(), task));
 				// INCREMENTAL: the reviewed window of each task, on the target column.
-				var windows = new LinkedHashMap<String, dev.sqlapp.jdbc.bulk.BulkMigrationRowFilter>();
+				var windows = new LinkedHashMap<String, dev.sqlapp.jdbc.bulk.migration.BulkMigrationRowFilter>();
 				for (var task : original.getTasks()) {
 					var filter = reviewed.get(task.getTaskId()).getRowFilter();
 					if (filter != null) {
-						windows.put(task.getTaskId(), new dev.sqlapp.jdbc.bulk.BulkMigrationRowFilter(
+						windows.put(task.getTaskId(), new dev.sqlapp.jdbc.bulk.migration.BulkMigrationRowFilter(
 								task.getTargetColumnName(filter.getColumn()), filter.getLowerBound()));
 						// The staging job selects the same tables in the same order: same task ids.
 						stagedWindows.put(task.getTaskId(),
@@ -389,7 +390,7 @@ public final class TransferStagedReplacement {
 	 *                replaces every row
 	 */
 	static TargetPlan prepareTargets(Connection target, BulkMigrationJobPlan original, String inputFingerprint,
-			TransferJobConfiguration configuration, Map<String, dev.sqlapp.jdbc.bulk.BulkMigrationRowFilter> windows)
+			TransferJobConfiguration configuration, Map<String, dev.sqlapp.jdbc.bulk.migration.BulkMigrationRowFilter> windows)
 			throws SQLException {
 		var dialect = TransferJobPreparationService.dialect(target);
 		var provider = AtomicTableReplacementProvider.resolve(dialect);
@@ -828,8 +829,8 @@ public final class TransferStagedReplacement {
 					actual.getRows().iterator(), columns, columns, chunkSize);
 		// Only the window of the target is the stage; the rows below it stay. Both
 		// sides are read the same way.
-		var staged = new dev.sqlapp.jdbc.bulk.JdbcBulkMigrationKeysetSource(stageConnection, stage).iterator(null);
-		var window = new dev.sqlapp.jdbc.bulk.JdbcBulkMigrationKeysetSource(targetConnection, actual)
+		var staged = new dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationKeysetSource(stageConnection, stage).iterator(null);
+		var window = new dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationKeysetSource(targetConnection, actual)
 				.rowFilter(names.window()).iterator(null);
 		try {
 			return BulkMigrationUnorderedVerifier.verify(stage, staged, actual, window, columns, columns, chunkSize);

@@ -7,8 +7,8 @@ package dev.sqlapp.data.db.dialect.duckdb.model;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.duckdb.DuckDb;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 /** DuckDB model executor provider. */
 public class DuckDbMigrationModelExecutorProvider implements MigrationModelExecutorProvider {

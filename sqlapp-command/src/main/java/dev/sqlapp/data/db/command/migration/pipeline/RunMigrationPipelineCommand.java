@@ -32,7 +32,7 @@ import dev.sqlapp.data.db.command.migration.transfer.TransferJobConfiguration;
 import dev.sqlapp.data.db.command.migration.transfer.TransferJobConfigurationIO;
 import dev.sqlapp.data.db.command.migration.transfer.TransferNameMappingIO;
 import dev.sqlapp.data.db.command.migration.transfer.TransferStagedReplacement;
-import dev.sqlapp.jdbc.bulk.MigrationModelTransactionEvidence;
+import dev.sqlapp.jdbc.transform.MigrationModelTransactionEvidence;
 import dev.sqlapp.util.JsonConverter;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 
@@ -110,7 +110,7 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	 * Replacement of existing model tables in the MODELS step; see
 	 * {@link ExecuteMigrationModelsCommand#setReplacement}.
 	 */
-	private dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement replacement = dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement.AUTO;
+	private dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement replacement = dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement.AUTO;
 	/**
 	 * Lock wait limit of the MODELS step, or null for the engine default; see
 	 * {@link ExecuteMigrationModelsCommand#setLockTimeout}.
@@ -315,7 +315,7 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		}
 		final String engineIdentity;
 		try (var connection = getDataSource().getConnection()) {
-			final var executor = dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver.resolve(connection);
+			final var executor = dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver.resolve(connection);
 			if (!inputs.models().transform().steps().isEmpty() && !executor.supportsTreeSteps()) {
 				throw new IllegalArgumentException(
 						"The model YAML has tree steps, which this engine does not run;" + " use a PostgreSQL engine.");
@@ -476,7 +476,7 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		}
 		try (var connection = getDataSource().getConnection()) {
 			modelRebuildReview = MigrationModelRunner.review(connection, inputs.models().plan().models(),
-					new dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings(replacement, lockTimeout, true));
+					new dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings(replacement, lockTimeout, true));
 		} catch (java.sql.SQLException e) {
 			throw new CommandException(
 					"Model rebuild review failed (" + e.getClass().getName() + ", SQLSTATE " + e.getSQLState() + ").",
@@ -884,7 +884,7 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 				+ "; if it committed or aborted, resume again, otherwise investigate before running again.";
 		String status;
 		try (var connection = getDataSource().getConnection()) {
-			final var executor = dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver.resolve(connection);
+			final var executor = dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver.resolve(connection);
 			status = executor.transactionStatus(connection, commit.evidence());
 		} catch (java.sql.SQLException | RuntimeException e) {
 			throw new IllegalArgumentException("The outcome of the MODELS commit of run " + earlier.runId()

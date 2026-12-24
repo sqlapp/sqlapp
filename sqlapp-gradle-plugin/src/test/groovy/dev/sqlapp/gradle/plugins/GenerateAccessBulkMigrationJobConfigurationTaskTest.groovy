@@ -4,7 +4,7 @@ package dev.sqlapp.gradle.plugins
 import static org.junit.jupiter.api.Assertions.*
 
 import org.junit.jupiter.api.Test
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode
 
 class GenerateAccessBulkMigrationJobConfigurationTaskTest extends AbstractTaskTest {
 	@Test

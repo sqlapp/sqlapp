@@ -1,7 +1,7 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.data.db.dialect.mysql.model;
 
-import dev.sqlapp.jdbc.bulk.MigrationModelPublicationException;
+import dev.sqlapp.jdbc.transform.MigrationModelPublicationException;
 
 /** Safe publication evidence without driver messages or row values. */
 public final class MySqlModelPublicationException extends MigrationModelPublicationException {

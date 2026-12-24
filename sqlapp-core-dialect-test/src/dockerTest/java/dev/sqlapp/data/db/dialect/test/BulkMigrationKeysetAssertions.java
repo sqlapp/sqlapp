@@ -8,7 +8,7 @@ import java.sql.Connection;
 
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationKeysetSource;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationKeysetSource;
 
 /** Shared real-database assertions for portable composite keyset SQL. */
 public final class BulkMigrationKeysetAssertions {

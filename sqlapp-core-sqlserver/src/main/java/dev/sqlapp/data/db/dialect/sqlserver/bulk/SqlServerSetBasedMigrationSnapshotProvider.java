@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.sqlserver.bulk;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.sqlserver.SqlServer2000;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotExecutor;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotProvider;
 
 /** SQL Server temporary-table SCD2 provider. */
 public class SqlServerSetBasedMigrationSnapshotProvider implements SetBasedMigrationSnapshotProvider {

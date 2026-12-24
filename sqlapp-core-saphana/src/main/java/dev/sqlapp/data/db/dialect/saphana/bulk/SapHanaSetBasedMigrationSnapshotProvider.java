@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.saphana.bulk;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.saphana.SapHana;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotExecutor;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotProvider;
 
 /** SAP HANA local-temporary-table SCD2 provider. */
 public class SapHanaSetBasedMigrationSnapshotProvider implements SetBasedMigrationSnapshotProvider {

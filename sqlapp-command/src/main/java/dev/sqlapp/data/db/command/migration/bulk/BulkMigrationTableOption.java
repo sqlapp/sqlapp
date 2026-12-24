@@ -6,9 +6,9 @@ import java.util.List;
 import java.util.Map;
 
 import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
-import dev.sqlapp.jdbc.bulk.BulkMigrationRetryOption;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRetryOption;
 import dev.sqlapp.jdbc.bulk.BulkOption;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointStore;
 
 import lombok.Builder;
 import lombok.Value;

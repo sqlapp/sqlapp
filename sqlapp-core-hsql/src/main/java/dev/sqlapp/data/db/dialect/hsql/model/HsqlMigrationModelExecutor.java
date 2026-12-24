@@ -26,8 +26,8 @@ import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
-import dev.sqlapp.jdbc.bulk.AbstractMigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelOutputColumns;
+import dev.sqlapp.jdbc.transform.AbstractMigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelOutputColumns;
 
 /**
  * HSQLDB 2.7+ models. Existing tables retain identity and schema. Rows and
@@ -147,8 +147,8 @@ public final class HsqlMigrationModelExecutor extends AbstractMigrationModelExec
 
 	@Override
 	public void beginRun(Connection connection, List<MigrationModel> models,
-			dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings settings) throws SQLException {
-		if (settings.replacement() == dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement.TRUNCATE
+			dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings settings) throws SQLException {
+		if (settings.replacement() == dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement.TRUNCATE
 				|| settings.lockTimeout() != null)
 			throw new IllegalArgumentException(
 					"HSQLDB Transform supports AUTO/DELETE replacement and the native default lock wait only");
@@ -357,7 +357,7 @@ public final class HsqlMigrationModelExecutor extends AbstractMigrationModelExec
 	private void publish(Connection connection, MigrationModel model, String stage, String columns, String owner,
 			boolean incremental, String fingerprint) throws SQLException {
 		String relation = target(connection, model);
-		dev.sqlapp.jdbc.bulk.MigrationModelTransactions.publish(connection, () -> {
+		dev.sqlapp.jdbc.transform.MigrationModelTransactions.publish(connection, () -> {
 			if (incremental) {
 				execute(connection, mergeSql(model, relation, stage, columns), Map.of());
 			} else {
@@ -397,7 +397,7 @@ public final class HsqlMigrationModelExecutor extends AbstractMigrationModelExec
 			try (var statement = evaluated.createStatement(connection)) {
 				// Metadata is independent of bound values; do not consume stream parameters
 				// here.
-				var table = dev.sqlapp.jdbc.bulk.MigrationModelStages.describe(dialect, statement.getMetaData());
+				var table = dev.sqlapp.jdbc.transform.MigrationModelStages.describe(dialect, statement.getMetaData());
 				table.setName(name).setSchemaName("SESSION");
 				for (var column : table.getColumns()) {
 					column.setNullable(true).setIdentity(false).setDefaultValue(null);
@@ -423,12 +423,12 @@ public final class HsqlMigrationModelExecutor extends AbstractMigrationModelExec
 	}
 
 	private static Column find(Table table, String name) {
-		return dev.sqlapp.jdbc.bulk.MigrationModelStages.find(table, name);
+		return dev.sqlapp.jdbc.transform.MigrationModelStages.find(table, name);
 	}
 
 	private void validateConversions(Connection connection, MigrationModel model, Table source, Table desired,
 			String stage) throws SQLException {
-		dev.sqlapp.jdbc.bulk.MigrationModelStages.validateConversions(connection, model, source, desired, stage, TYPES,
+		dev.sqlapp.jdbc.transform.MigrationModelStages.validateConversions(connection, model, source, desired, stage, TYPES,
 				this::type, this::identifier,
 				(back, name) -> "CAST(" + back + " AS VARCHAR(2147483647)) IS DISTINCT FROM CAST(" + name
 						+ " AS VARCHAR(2147483647)) OR CHAR_LENGTH(" + back + ") IS DISTINCT FROM CHAR_LENGTH(" + name

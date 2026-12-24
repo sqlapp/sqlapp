@@ -32,11 +32,11 @@ import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
-import dev.sqlapp.jdbc.bulk.AbstractMigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
-import dev.sqlapp.jdbc.bulk.MigrationModelOutputColumns;
-import dev.sqlapp.jdbc.bulk.MigrationModelStages;
-import dev.sqlapp.jdbc.bulk.MigrationModelTransactions;
+import dev.sqlapp.jdbc.transform.AbstractMigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
+import dev.sqlapp.jdbc.transform.MigrationModelOutputColumns;
+import dev.sqlapp.jdbc.transform.MigrationModelStages;
+import dev.sqlapp.jdbc.transform.MigrationModelTransactions;
 
 /**
  * HiRDB V10 table models. Each model's row publication is transactional; DDL

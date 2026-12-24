@@ -3,7 +3,7 @@ package dev.sqlapp.data.db.dialect.cockroach.model;
 
 import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 class CockroachMigrationModelExecutorTest {
 	@Test

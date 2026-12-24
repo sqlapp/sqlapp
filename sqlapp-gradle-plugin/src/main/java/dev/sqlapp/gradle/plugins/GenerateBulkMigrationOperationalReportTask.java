@@ -11,10 +11,10 @@ import org.gradle.api.tasks.OutputFile;
 import org.gradle.work.DisableCachingByDefault;
 
 import dev.sqlapp.data.db.command.migration.bulk.GenerateBulkMigrationOperationalReportCommand;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobStatus;
-import dev.sqlapp.jdbc.bulk.BulkMigrationMaintenanceState;
-import dev.sqlapp.jdbc.bulk.BulkMigrationProgressSnapshot;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobStatus;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationMaintenanceState;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationProgressSnapshot;
 
 /** Writes a JSON operational snapshot for a programmatically assembled plan. */
 @DisableCachingByDefault(because = "Migration status is read from mutable external stores")

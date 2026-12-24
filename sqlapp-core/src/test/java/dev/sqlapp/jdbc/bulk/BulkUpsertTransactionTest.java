@@ -296,39 +296,36 @@ class BulkUpsertTransactionTest {
 	}
 
 	@Test
-	void retryPolicyCannotRetryFailedRollbackEvenForTransientOriginalError() throws Exception {
+	void failedRollbackIsCompletionFailureEvenForTransientOriginalError() throws Exception {
 		failRollback = true;
 		var failure = new SQLTransientException("checkpoint failed", "40001", 41);
 		try (var tx = BulkUpsertTransaction.begin(connection(), true)) {
 			tx.rollback(failure);
 		}
-		var retry = BulkMigrationRetryOption.builder().maxRetries(2).sqlState("40001").errorCode(41).build();
-		assertFalse(retry.shouldRetry(failure, 0));
+		assertTrue(BulkUpsertTransaction.hasCompletionFailure(failure));
 	}
 
 	@Test
-	void retryPolicyCannotRetryUnknownCommitEvenForExplicitSqlState() throws Exception {
+	void unknownCommitIsCompletionFailureThroughCausesAndChains() throws Exception {
 		failCommit = true;
 		try (var tx = BulkUpsertTransaction.begin(connection(), true)) {
 			var failure = assertThrows(SQLException.class, tx::commit);
 			tx.rollback(failure);
-			var retry = BulkMigrationRetryOption.builder().maxRetries(2).sqlState("08006").errorCode(19).build();
-			assertFalse(retry.shouldRetry(failure, 0));
+			assertTrue(BulkUpsertTransaction.hasCompletionFailure(failure));
 			var wrapped = new SQLTransientException("wrapped completion failure");
 			wrapped.initCause(failure);
-			assertFalse(retry.shouldRetry(wrapped, 0));
+			assertTrue(BulkUpsertTransaction.hasCompletionFailure(wrapped));
 			var chained = new SQLTransientException("chained completion failure");
 			chained.setNextException(failure);
-			assertFalse(retry.shouldRetry(chained, 0));
+			assertTrue(BulkUpsertTransaction.hasCompletionFailure(chained));
 		}
 	}
 
 	@Test
-	void failedBeginWithUnknownConnectionModeCannotBeRetried() {
+	void failedBeginWithUnknownConnectionModeIsCompletionFailure() {
 		failStart = true;
 		var failure = assertThrows(SQLException.class, () -> BulkUpsertTransaction.begin(connection(), true));
-		var retry = BulkMigrationRetryOption.builder().maxRetries(2).sqlState("08006").build();
-		assertFalse(retry.shouldRetry(failure, 0));
+		assertTrue(BulkUpsertTransaction.hasCompletionFailure(failure));
 		assertFalse(autoCommit);
 		assertEquals(List.of("auto=false"), calls);
 	}

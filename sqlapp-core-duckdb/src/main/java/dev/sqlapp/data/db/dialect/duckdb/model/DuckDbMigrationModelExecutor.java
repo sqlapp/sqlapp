@@ -19,7 +19,7 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
 import dev.sqlapp.data.schemas.migration.MigrationModelSource;
-import dev.sqlapp.jdbc.bulk.AbstractMigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.AbstractMigrationModelExecutor;
 
 /**
  * Builds models inside DuckDB. Tables are replaced with
@@ -105,13 +105,13 @@ public final class DuckDbMigrationModelExecutor extends AbstractMigrationModelEx
 		final String message = failure.getMessage();
 		final var matcher = message == null ? null : ERROR_KIND.matcher(message);
 		if (matcher == null || !matcher.find()) {
-			return dev.sqlapp.jdbc.bulk.MigrationModelFailures.category(failure, null);
+			return dev.sqlapp.jdbc.transform.MigrationModelFailures.category(failure, null);
 		}
 		final String kind = matcher.group(1);
 		if (SQL_ONLY_ERRORS.contains(kind)) {
 			return message.length() > 2000 ? message.substring(0, 2000) + "..." : message;
 		}
-		return dev.sqlapp.jdbc.bulk.MigrationModelFailures.category(failure, kind);
+		return dev.sqlapp.jdbc.transform.MigrationModelFailures.category(failure, kind);
 	}
 
 	@Override
@@ -179,7 +179,7 @@ public final class DuckDbMigrationModelExecutor extends AbstractMigrationModelEx
 				parameters);
 		try {
 			final Map<String, String> resultTypes = resultTypes(connection);
-			dev.sqlapp.jdbc.bulk.MigrationModelOutputColumns.validate(model, new ArrayList<>(resultTypes.keySet()),
+			dev.sqlapp.jdbc.transform.MigrationModelOutputColumns.validate(model, new ArrayList<>(resultTypes.keySet()),
 					false);
 			checkLosslessConversion(connection, model, resultTypes);
 		} catch (final SQLException | RuntimeException e) {

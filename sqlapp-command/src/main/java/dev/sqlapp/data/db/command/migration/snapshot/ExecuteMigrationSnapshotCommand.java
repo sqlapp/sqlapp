@@ -14,11 +14,11 @@ import dev.sqlapp.data.db.command.AbstractDataSourceCommand;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.JdbcBatchMigrationSnapshotExecutor;
-import dev.sqlapp.jdbc.bulk.JdbcStreamingMigrationSnapshotExecutor;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode;
-import dev.sqlapp.jdbc.bulk.MigrationSnapshotExecutionResult;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotResolver;
+import dev.sqlapp.jdbc.snapshot.JdbcBatchMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.JdbcStreamingMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseMode;
+import dev.sqlapp.jdbc.snapshot.MigrationSnapshotExecutionResult;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotResolver;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -98,7 +98,7 @@ public class ExecuteMigrationSnapshotCommand extends AbstractDataSourceCommand {
 		final var lease = resolved.leaseConfiguration();
 		if (lease == null) {
 			return executeSnapshot(source, target, resolved,
-					dev.sqlapp.jdbc.bulk.MigrationSnapshotExecutionGuard.NO_OP);
+					dev.sqlapp.jdbc.snapshot.MigrationSnapshotExecutionGuard.NO_OP);
 		}
 		if (lease.mode() == BulkMigrationJobLeaseMode.FILE) {
 			return executeSnapshotWithLease(source, target, resolved,
@@ -113,7 +113,7 @@ public class ExecuteMigrationSnapshotCommand extends AbstractDataSourceCommand {
 
 	private MigrationSnapshotExecutionResult executeSnapshotWithLease(final java.sql.Connection source,
 			final java.sql.Connection target, final MigrationSnapshotConfigurationResolver.Resolution resolved,
-			final dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseManager manager) throws java.sql.SQLException {
+			final dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseManager manager) throws java.sql.SQLException {
 		try (var handle = manager.acquire(resolved.definition().id(), resolved.configurationFingerprint());
 				var heartbeat = handle.startHeartbeat()) {
 			leaseAcquisitionId = handle.getLease().acquisitionId();
@@ -126,7 +126,7 @@ public class ExecuteMigrationSnapshotCommand extends AbstractDataSourceCommand {
 
 	private static MigrationSnapshotExecutionResult executeSnapshot(final java.sql.Connection source,
 			final java.sql.Connection target, final MigrationSnapshotConfigurationResolver.Resolution resolved,
-			final dev.sqlapp.jdbc.bulk.MigrationSnapshotExecutionGuard guard) throws java.sql.SQLException {
+			final dev.sqlapp.jdbc.snapshot.MigrationSnapshotExecutionGuard guard) throws java.sql.SQLException {
 		return JdbcStreamingMigrationSnapshotExecutor.execute(source, target, resolved.sourceTable(),
 				resolved.targetTable(), resolved.definition(), resolved.effectiveAt(), resolved.fetchSize(),
 				resolved.batchSize(), guard);

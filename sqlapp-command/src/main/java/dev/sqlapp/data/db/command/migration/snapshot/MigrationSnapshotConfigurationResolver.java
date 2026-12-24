@@ -19,8 +19,8 @@ import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.TableCollection;
 import dev.sqlapp.data.schemas.migration.MigrationSnapshotDefinition;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.jdbc.bulk.BulkMigrationJobLeaseMode;
-import dev.sqlapp.jdbc.bulk.JdbcBulkMigrationJobLeaseStore;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobLeaseMode;
+import dev.sqlapp.jdbc.bulk.migration.JdbcBulkMigrationJobLeaseStore;
 import dev.sqlapp.util.YamlConverter;
 
 /** Resolves snapshot YAML names against the canonical Schema model. */

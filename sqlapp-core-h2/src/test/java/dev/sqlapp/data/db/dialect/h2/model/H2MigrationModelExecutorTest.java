@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.dialect.h2.DialectHolder;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModel.Materialization;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 class H2MigrationModelExecutorTest {
 	private MigrationModel view(String name, String sql) {

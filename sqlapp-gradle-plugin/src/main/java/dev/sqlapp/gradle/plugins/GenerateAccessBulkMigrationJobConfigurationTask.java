@@ -13,7 +13,7 @@ import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
 
 import dev.sqlapp.data.db.command.migration.assessment.GenerateAccessBulkMigrationJobConfigurationCommand;
-import dev.sqlapp.jdbc.bulk.BulkMigrationCheckpointMode;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpointMode;
 
 /** Generates an executeBulkMigrationJob YAML file from an Access assessment. */
 @DisableCachingByDefault(because = "Command execution has not been validated for build caching")

@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.mariadb.DialectHolder;
 import dev.sqlapp.jdbc.bulk.BulkInsertResolver;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotResolver;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotResolver;
 import dev.sqlapp.data.db.dialect.mysql.bulk.MySqlSetBasedMigrationSnapshotExecutor;
 
 class MariadbBulkInsertProviderTest {

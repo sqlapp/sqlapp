@@ -8,7 +8,7 @@ package dev.sqlapp.data.db.dialect.duckdb.bulk;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.jdbc.bulk.AbstractStagingMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.AbstractStagingMigrationSnapshotExecutor;
 
 /** DuckDB temporary-table staging for set-based SCD2 snapshots. */
 public final class DuckDbSetBasedMigrationSnapshotExecutor extends AbstractStagingMigrationSnapshotExecutor {

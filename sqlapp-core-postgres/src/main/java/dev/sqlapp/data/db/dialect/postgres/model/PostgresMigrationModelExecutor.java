@@ -28,9 +28,9 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
 import dev.sqlapp.data.schemas.migration.MigrationTreeStep;
-import dev.sqlapp.jdbc.bulk.AbstractMigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
-import dev.sqlapp.jdbc.bulk.MigrationModelTransactionEvidence;
+import dev.sqlapp.jdbc.transform.AbstractMigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
+import dev.sqlapp.jdbc.transform.MigrationModelTransactionEvidence;
 
 /**
  * PostgreSQL 10+ model materialization inside a Runner-owned transaction
@@ -987,8 +987,8 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 	 * @param refusals reasons the rebuild must not run
 	 */
 	private record RebuildPlan(String relation, List<Dropped> dropped, List<String> losses, List<String> refusals) {
-		private dev.sqlapp.jdbc.bulk.MigrationModelRebuildPlan summary() {
-			return new dev.sqlapp.jdbc.bulk.MigrationModelRebuildPlan(relation, views(), losses, refusals);
+		private dev.sqlapp.jdbc.transform.MigrationModelRebuildPlan summary() {
+			return new dev.sqlapp.jdbc.transform.MigrationModelRebuildPlan(relation, views(), losses, refusals);
 		}
 
 		void requireAllowed() {

@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.yugabyte.model;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.yugabyte.Yugabyte15;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 /** Older PG11 YSQL dialects retain metadata support without Transform. */
 public class YugabyteMigrationModelExecutorProvider implements MigrationModelExecutorProvider {

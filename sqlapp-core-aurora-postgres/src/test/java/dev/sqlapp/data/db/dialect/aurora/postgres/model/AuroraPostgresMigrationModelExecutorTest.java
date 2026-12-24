@@ -11,7 +11,7 @@ import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.aurora.postgres.AuroraPostgres14;
 import dev.sqlapp.data.db.dialect.aurora.postgres.AuroraPostgres17;
 import dev.sqlapp.data.db.dialect.postgres.model.PostgresMigrationModelExecutorProvider;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 class AuroraPostgresMigrationModelExecutorTest {
 	@SuppressWarnings("unchecked")

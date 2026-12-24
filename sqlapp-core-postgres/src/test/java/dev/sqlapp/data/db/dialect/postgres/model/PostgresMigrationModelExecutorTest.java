@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.dialect.postgres.DialectHolder;
 import dev.sqlapp.data.db.dialect.postgres.resolver.PostgresDialectResolver.PostgresVersionResolver;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 class PostgresMigrationModelExecutorTest {
 	@Test
@@ -87,7 +87,7 @@ class PostgresMigrationModelExecutorTest {
 					default -> throw new AssertionError("Unexpected JDBC call: " + method.getName());
 					});
 			assertThrows(IllegalArgumentException.class, () -> executor.beginRun(connection, List.of(),
-					dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT));
+					dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT));
 		}
 	}
 
@@ -201,7 +201,7 @@ class PostgresMigrationModelExecutorTest {
 					});
 			var executor = new PostgresMigrationModelExecutor(DialectHolder.postgreSQL100);
 			var model = new MigrationModel("output", "SELECT 1 AS id", MigrationModel.Materialization.TABLE);
-			executor.beginRun(connection, List.of(model), dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT);
+			executor.beginRun(connection, List.of(model), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
 			if (fail)
 				assertThrows(SQLException.class, () -> executor.materialize(connection, model, model.sql()));
 			else

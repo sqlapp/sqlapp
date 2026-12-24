@@ -22,6 +22,7 @@ import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.bulk.*;
+import dev.sqlapp.jdbc.bulk.migration.*;
 
 /**
  * Target-only review/import of a completed CSV/TSV/JSONL package; never
@@ -338,7 +339,7 @@ public final class TransferFileImportService {
 		int completedDdl = 0;
 		Integer attemptedDdl = null;
 		List<String> schemaWarnings = List.of();
-		dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan copied = null;
+		dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan copied = null;
 		try {
 			if (workspace == null || !Files.isDirectory(workspace) || !Files.isWritable(workspace))
 				throw new IllegalArgumentException("Choose an existing writable import workspace.");
@@ -498,7 +499,7 @@ public final class TransferFileImportService {
 		TransferFailureDiagnostic diagnostic = null;
 		boolean failed = false;
 		boolean counterFailure = false;
-		dev.sqlapp.jdbc.bulk.BulkMigrationJobPlan originalPlan = null;
+		dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlan originalPlan = null;
 		List<dev.sqlapp.jdbc.bulk.GeneratedKeyCounters.Result> counters = List.of();
 		try {
 			if (!staged(loaded) || review.staging() == null)

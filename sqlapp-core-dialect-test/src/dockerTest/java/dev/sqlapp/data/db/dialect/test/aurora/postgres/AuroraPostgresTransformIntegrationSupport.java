@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.dialect.aurora.postgres.model.AuroraPostgresMigrationModelExecutor;
 import dev.sqlapp.data.db.dialect.postgres.model.PostgresMigrationModelExecutor;
 import dev.sqlapp.data.db.dialect.test.postgres.PostgresTransformIntegrationSupport;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 /**
  * Upstream PostgreSQL with explicit test-only JDBC identity; no AWS emulation.
@@ -79,7 +79,7 @@ abstract class AuroraPostgresTransformIntegrationSupport extends PostgresTransfo
 		assertEquals("kept", scalar("SELECT value FROM " + relation()));
 		sql("DROP TABLE " + relation());
 		postgres.beginRun(nativeConnection, List.of(model),
-				dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT);
+				dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
 		postgres.materialize(nativeConnection, model, "SELECT 2 AS id, 'native'::text AS value");
 		assertThrows(IllegalArgumentException.class, () -> begin(model));
 		assertEquals("native", scalar("SELECT value FROM " + relation()));
@@ -91,7 +91,7 @@ abstract class AuroraPostgresTransformIntegrationSupport extends PostgresTransfo
 		sql("SET TRANSACTION READ ONLY");
 		var executor = MigrationModelExecutorResolver.resolve(connection);
 		assertThrows(IllegalArgumentException.class, () -> executor.beginRun(connection, List.of(declared()),
-				dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT));
+				dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT));
 		assertEquals("on", scalar("SHOW transaction_read_only"));
 		assertNull(scalar("SELECT to_regnamespace('" + schema + "')"));
 	}
@@ -116,7 +116,7 @@ abstract class AuroraPostgresTransformIntegrationSupport extends PostgresTransfo
 				});
 		var model = declared();
 		var executor = MigrationModelExecutorResolver.resolve(switched);
-		executor.beginRun(switched, List.of(model), dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT);
+		executor.beginRun(switched, List.of(model), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
 		reader.set(true);
 		assertThrows(IllegalArgumentException.class,
 				() -> executor.materialize(switched, model, "SELECT 1 AS id, 'x' AS value"));

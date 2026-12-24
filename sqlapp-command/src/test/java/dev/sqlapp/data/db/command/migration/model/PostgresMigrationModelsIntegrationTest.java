@@ -282,7 +282,7 @@ class PostgresMigrationModelsIntegrationTest {
 			try (var real = database.getConnection()) {
 				var connection = failing(real, committed, true, false, calls);
 				var options = new MigrationModelRunner.Options(false, List.of(),
-						dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT, attempts::add);
+						dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT, attempts::add);
 				var failure = assertThrows(MigrationModelTransactionException.class,
 						() -> MigrationModelRunner.run(connection, plan, plan.models(), options));
 				assertEquals(MigrationModelTransactionException.Outcome.COMMIT_UNCERTAIN, failure.outcome());
@@ -325,11 +325,11 @@ class PostgresMigrationModelsIntegrationTest {
 	@Test
 	void commandReplacesWithDeleteAndReportsTransaction() throws Exception {
 		var command = command(yaml("value", 1));
-		command.setReplacement(dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement.DELETE);
+		command.setReplacement(dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement.DELETE);
 		command.setLockTimeout(java.time.Duration.ofSeconds(1));
 		command.setStateFile(directory.resolve("state.json").toFile());
 		command.run();
-		assertEquals(dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement.DELETE,
+		assertEquals(dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement.DELETE,
 				command.getResult().evidence().replacement());
 		assertEquals(1000L, command.getResult().evidence().lockTimeoutMillis());
 		assertTrue(Files.exists(directory.resolve("state.json")));
@@ -510,8 +510,8 @@ class PostgresMigrationModelsIntegrationTest {
 			var refused = assertThrows(IllegalArgumentException.class,
 					() -> MigrationModelRunner.run(connection, changed));
 			assertTrue(refused.getMessage().contains("rebuildStructure"), refused.getMessage());
-			var rebuild = new dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings(
-					dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement.AUTO, null, true);
+			var rebuild = new dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings(
+					dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement.AUTO, null, true);
 			var result = MigrationModelRunner.run(connection, changed, changed.models(),
 					new MigrationModelRunner.Options(false, List.of(), rebuild, null));
 			assertTrue(result.isSuccess());

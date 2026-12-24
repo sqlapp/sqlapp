@@ -6,7 +6,7 @@ import java.util.*;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.bulk.*;
+import dev.sqlapp.jdbc.bulk.migration.*;
 
 /**
  * Read-only planning of missing tables and optional selected-table differences.

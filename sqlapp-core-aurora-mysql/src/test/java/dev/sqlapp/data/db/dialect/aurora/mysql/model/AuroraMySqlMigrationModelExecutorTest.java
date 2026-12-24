@@ -10,8 +10,8 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.dialect.aurora.mysql.AuroraMySql80;
 import dev.sqlapp.data.db.dialect.aurora.mysql.AuroraMySql84;
 import dev.sqlapp.data.db.dialect.mysql.MySqlTinyInt1Mapping;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
-import dev.sqlapp.jdbc.bulk.MigrationModelPublicationException;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
+import dev.sqlapp.jdbc.transform.MigrationModelPublicationException;
 
 class AuroraMySqlMigrationModelExecutorTest {
 	@SuppressWarnings("unchecked")

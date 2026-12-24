@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.sqlite.bulk;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.sqlite.Sqlite;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotExecutor;
-import dev.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotExecutor;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotProvider;
 
 /** SQLite staging-table SCD2 provider. */
 public class SqliteSetBasedMigrationSnapshotProvider implements SetBasedMigrationSnapshotProvider {

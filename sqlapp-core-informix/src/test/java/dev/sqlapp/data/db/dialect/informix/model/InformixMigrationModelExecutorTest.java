@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.informix.DialectHolder;
 import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 class InformixMigrationModelExecutorTest {
 	private final InformixMigrationModelExecutor executor = new InformixMigrationModelExecutor(

@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.oracle.model;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.oracle.Oracle;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutor;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 public final class OracleMigrationModelExecutorProvider implements MigrationModelExecutorProvider {
 	@Override

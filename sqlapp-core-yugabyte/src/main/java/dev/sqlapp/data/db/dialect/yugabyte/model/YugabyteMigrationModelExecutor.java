@@ -7,8 +7,8 @@ import java.util.List;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.postgres.model.PostgresMigrationModelExecutor;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
-import dev.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
-import dev.sqlapp.jdbc.bulk.MigrationModelTransactionEvidence;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
+import dev.sqlapp.jdbc.transform.MigrationModelTransactionEvidence;
 
 /** YSQL PG15 with transactional DDL and advisory locks enabled. */
 public final class YugabyteMigrationModelExecutor extends PostgresMigrationModelExecutor {
