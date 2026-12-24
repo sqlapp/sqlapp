@@ -34,10 +34,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.testcontainers.oracle.OracleContainer;
 
-import dev.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
-import dev.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
+import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
+import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
+import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
 import dev.sqlapp.data.db.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.partition.PartitionPolicyResult;
@@ -111,7 +111,7 @@ class OraclePartitionMaintenanceDockerTest {
 
 				File policyFile = workDir.resolve("policy.yaml").toFile();
 				Files.writeString(policyFile.toPath(), """
-						policies:
+						partitions:
 						  - id: orders-monthly
 						    table: %s.PM_ORDERS
 						    interval: MONTH
@@ -135,27 +135,27 @@ class OraclePartitionMaintenanceDockerTest {
 				File runDir = workDir.resolve("runs").toFile();
 
 				// 1. Plan: creates current + next month, detaches pOld
-				PlanPartitionMaintenanceCommand planCmd = new PlanPartitionMaintenanceCommand();
+				PlanMaintenanceCommand planCmd = new PlanMaintenanceCommand();
 				planCmd.setDataSource(ds);
 				planCmd.setPolicyFile(policyFile);
 				planCmd.setOutputFile(planFile);
 				planCmd.setRunDirectory(runDir);
 				planCmd.run();
-				PartitionPolicyResult pr = planCmd.getResult().results().getFirst();
+				PartitionPolicyResult pr = planCmd.getPartitionResult().results().getFirst();
 				assertEquals(PartitionPolicyResult.Status.CHANGES, pr.status(), () -> pr.issues().toString());
 				assertEquals(2, pr.plan().creates().size(), () -> pr.plan().creates().toString());
 				assertEquals(1, pr.plan().expiries().size(), () -> pr.plan().expiries().toString());
 				assertEquals(pOld, pr.plan().expiries().getFirst().name());
 
 				// 2. Apply: create + detach via FOR EXCHANGE + EXCHANGE + DROP PARTITION
-				ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();
+				ApplyMaintenanceCommand applyCmd = new ApplyMaintenanceCommand();
 				applyCmd.setDataSource(ds);
 				applyCmd.setPolicyFile(policyFile);
 				applyCmd.setApprovedPlanFile(planFile);
 				applyCmd.setRunDirectory(runDir);
-				applyCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+				applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 				applyCmd.run();
-				PartitionParentApplyResult applyResult = applyCmd.getResult().results().getFirst();
+				PartitionParentApplyResult applyResult = applyCmd.getPartitionResult().results().getFirst();
 				assertEquals(PartitionParentApplyResult.Status.APPLIED, applyResult.status(),
 						() -> applyResult.toString());
 				assertNotNull(applyResult.expiry());
@@ -170,19 +170,19 @@ class OraclePartitionMaintenanceDockerTest {
 
 				// 3. Re-plan & Apply DROP retirement of pOld
 				File planFile2 = workDir.resolve("plan2.json").toFile();
-				PlanPartitionMaintenanceCommand planCmd2 = new PlanPartitionMaintenanceCommand();
+				PlanMaintenanceCommand planCmd2 = new PlanMaintenanceCommand();
 				planCmd2.setDataSource(ds);
 				planCmd2.setPolicyFile(policyFile);
 				planCmd2.setOutputFile(planFile2);
 				planCmd2.setRunDirectory(runDir);
 				planCmd2.run();
 
-				ApplyPartitionMaintenanceCommand dropCmd = new ApplyPartitionMaintenanceCommand();
+				ApplyMaintenanceCommand dropCmd = new ApplyMaintenanceCommand();
 				dropCmd.setDataSource(ds);
 				dropCmd.setPolicyFile(policyFile);
 				dropCmd.setApprovedPlanFile(planFile2);
 				dropCmd.setRunDirectory(runDir);
-				dropCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+				dropCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 				dropCmd.run();
 				assertFalse(tableExists(sql, pOld), "Detached table should have been dropped");
 			} finally {
@@ -216,7 +216,7 @@ class OraclePartitionMaintenanceDockerTest {
 
 				File policyFile = workDir.resolve("policy.yaml").toFile();
 				Files.writeString(policyFile.toPath(), """
-						policies:
+						partitions:
 						  - id: split-monthly
 						    table: %s.PM_SPLIT
 						    interval: MONTH
@@ -237,23 +237,22 @@ class OraclePartitionMaintenanceDockerTest {
 				File planFile = workDir.resolve("plan.json").toFile();
 				File runDir = workDir.resolve("runs").toFile();
 
-				PlanPartitionMaintenanceCommand planCmd = new PlanPartitionMaintenanceCommand();
+				PlanMaintenanceCommand planCmd = new PlanMaintenanceCommand();
 				planCmd.setDataSource(ds);
 				planCmd.setPolicyFile(policyFile);
 				planCmd.setOutputFile(planFile);
 				planCmd.setRunDirectory(runDir);
 				planCmd.run();
 
-				ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();
+				ApplyMaintenanceCommand applyCmd = new ApplyMaintenanceCommand();
 				applyCmd.setDataSource(ds);
 				applyCmd.setPolicyFile(policyFile);
 				applyCmd.setApprovedPlanFile(planFile);
 				applyCmd.setRunDirectory(runDir);
-				applyCmd.setAllowDefaultRowMove(true);
-				applyCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+				applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE, MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 				applyCmd.run();
 
-				PartitionParentApplyResult result = applyCmd.getResult().results().getFirst();
+				PartitionParentApplyResult result = applyCmd.getPartitionResult().results().getFirst();
 				assertEquals(PartitionParentApplyResult.Status.APPLIED, result.status(), () -> result.toString());
 				// Row 2 was moved out of PMAX into pCur; row 1 was detached into pOld
 				assertEquals(1, count(sql, "SELECT COUNT(*) FROM PM_SPLIT PARTITION (" + pCur + ")"));
@@ -296,7 +295,7 @@ class OraclePartitionMaintenanceDockerTest {
 
 				File policyFile = workDir.resolve("policy.yaml").toFile();
 				Files.writeString(policyFile.toPath(), """
-						policies:
+						partitions:
 						  - id: deferred-monthly
 						    table: %s.PM_DEFERRED
 						    interval: MONTH
@@ -318,22 +317,22 @@ class OraclePartitionMaintenanceDockerTest {
 				File planFile = workDir.resolve("plan.json").toFile();
 				File runDir = workDir.resolve("runs").toFile();
 
-				PlanPartitionMaintenanceCommand planCmd = new PlanPartitionMaintenanceCommand();
+				PlanMaintenanceCommand planCmd = new PlanMaintenanceCommand();
 				planCmd.setDataSource(ds);
 				planCmd.setPolicyFile(policyFile);
 				planCmd.setOutputFile(planFile);
 				planCmd.setRunDirectory(runDir);
 				planCmd.run();
 
-				ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();
+				ApplyMaintenanceCommand applyCmd = new ApplyMaintenanceCommand();
 				applyCmd.setDataSource(ds);
 				applyCmd.setPolicyFile(policyFile);
 				applyCmd.setApprovedPlanFile(planFile);
 				applyCmd.setRunDirectory(runDir);
-				applyCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+				applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 				applyCmd.run();
 
-				PartitionParentApplyResult applyResult = applyCmd.getResult().results().getFirst();
+				PartitionParentApplyResult applyResult = applyCmd.getPartitionResult().results().getFirst();
 				assertEquals(PartitionParentApplyResult.Status.APPLIED, applyResult.status(),
 						() -> applyResult.toString());
 				assertNotNull(applyResult.expiry());
@@ -347,19 +346,19 @@ class OraclePartitionMaintenanceDockerTest {
 				// table
 				ageRecords(runDir.toPath());
 				File planFile2 = workDir.resolve("plan2.json").toFile();
-				PlanPartitionMaintenanceCommand planCmd2 = new PlanPartitionMaintenanceCommand();
+				PlanMaintenanceCommand planCmd2 = new PlanMaintenanceCommand();
 				planCmd2.setDataSource(ds);
 				planCmd2.setPolicyFile(policyFile);
 				planCmd2.setOutputFile(planFile2);
 				planCmd2.setRunDirectory(runDir);
 				planCmd2.run();
 
-				ApplyPartitionMaintenanceCommand dropCmd = new ApplyPartitionMaintenanceCommand();
+				ApplyMaintenanceCommand dropCmd = new ApplyMaintenanceCommand();
 				dropCmd.setDataSource(ds);
 				dropCmd.setPolicyFile(policyFile);
 				dropCmd.setApprovedPlanFile(planFile2);
 				dropCmd.setRunDirectory(runDir);
-				dropCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+				dropCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 				dropCmd.run();
 				assertFalse(tableExists(sql, pOld), "Empty deferred-segment detached table should have been dropped");
 			} finally {
@@ -470,7 +469,7 @@ class OraclePartitionMaintenanceDockerTest {
 	private static File interruptPolicy(Connection conn, Path workDir) throws Exception {
 		Path policyFile = workDir.resolve("policy.yaml");
 		Files.writeString(policyFile, """
-				policies:
+				partitions:
 				  - id: interrupted
 				    table: %s.PM_INT
 				    interval: MONTH
@@ -489,19 +488,19 @@ class OraclePartitionMaintenanceDockerTest {
 	}
 
 	private static PartitionParentApplyResult applyInterrupt(DataSource ds, File policyFile, Path workDir) {
-		ApplyPartitionMaintenanceCommand apply = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand apply = new ApplyMaintenanceCommand();
 		apply.setDataSource(ds);
 		apply.setPolicyFile(policyFile);
 		apply.setRunDirectory(workDir.resolve("runs").toFile());
 		apply.setLockTimeout(Duration.ofSeconds(1));
-		apply.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.FINALIZE));
+		apply.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.PARTITION_FINALIZE));
 		try {
 			apply.run();
 		} catch (CommandException e) {
 			// the caller asserts the result of a run that did not succeed
 		}
-		assertNotNull(apply.getResult());
-		return apply.getResult().results().getFirst();
+		assertNotNull(apply.getPartitionResult());
+		return apply.getPartitionResult().results().getFirst();
 	}
 
 	private static long partitions(Statement sql, String name) throws SQLException {

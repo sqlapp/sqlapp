@@ -1,15 +1,18 @@
 # Partition maintenance
 
-sqlapp keeps date partitions of a table ready ahead of time. A YAML policy says
-how the table is partitioned over time; `planPartitionMaintenance` compares the
-policy with the database and reports what is missing, and
-`applyPartitionMaintenance` creates the missing partitions. When a policy and
-the task both allow it, the apply also detaches expired partitions.
+sqlapp keeps date partitions of a table ready ahead of time. The `partitions`
+section of the maintenance policy file `maintenance.yaml` says how each table
+is partitioned over time; `planMaintenance` compares the policies with the
+database and reports what is missing, and `applyMaintenance` creates the
+missing partitions. When a policy and the task both allow it, the apply also
+detaches expired partitions. The other sections of the file are specified in
+[Database maintenance](../development/maintenance.md); this version supports
+only `partitions`, and a file with another section is an error.
 
 | Task | What it does | Database effect |
 |---|---|---|
-| `planPartitionMaintenance` | Plans the partitions of the current period and the coming periods, lists expired partitions and reports what cannot be done | Read-only |
-| `applyPartitionMaintenance` | Creates the missing partitions of the current and coming periods, and runs allowed expiry operations (detach, archive, drop, or direct partition drop/move) | Creates partitions; detaches, archives, drops, or moves expired partitions only when both the policy and the task allow it |
+| `planMaintenance` | Plans the partitions of the current period and the coming periods, lists expired partitions and reports what cannot be done | Read-only |
+| `applyMaintenance` | Creates the missing partitions of the current and coming periods, and runs allowed expiry operations (detach, archive, drop, or direct partition drop/move) | Creates partitions; detaches, archives, drops, or moves expired partitions only when both the policy and the task allow it |
 
 Without an `expiry` setting, expired partitions are only reported. With `expiry`,
 a detached partition stays as an ordinary table with its rows unless `archive`
@@ -19,10 +22,10 @@ or `drop` is also configured and allowed by the task. See
 
 ## Minimal example
 
-`partition-policies.yaml`:
+`maintenance.yaml`:
 
 ```yaml
-policies:
+partitions:
   - id: events-monthly
     table: public.events
     interval: MONTH
@@ -35,28 +38,28 @@ policies:
 `build.gradle`:
 
 ```groovy
-planPartitionMaintenance {
+planMaintenance {
     dataSource {
         jdbcUrl = providers.environmentVariable('SQLAPP_JDBC_URL')
         username = providers.environmentVariable('SQLAPP_DB_USER')
         password = providers.environmentVariable('SQLAPP_DB_PASSWORD')
     }
-    policyFile = file('partition-policies.yaml')
-    outputFile = layout.buildDirectory.file('partition/plan.json')
+    policyFile = file('maintenance.yaml')
+    outputFile = layout.buildDirectory.file('maintenance/plan.json')
 }
 
-applyPartitionMaintenance {
+applyMaintenance {
     dataSource {
         jdbcUrl = providers.environmentVariable('SQLAPP_JDBC_URL')
         username = providers.environmentVariable('SQLAPP_DB_USER')
         password = providers.environmentVariable('SQLAPP_DB_PASSWORD')
     }
-    policyFile = file('partition-policies.yaml')
+    policyFile = file('maintenance.yaml')
 }
 ```
 
-`gradlew planPartitionMaintenance` writes the plan to `build/partition/plan.json`
-and a summary to the console. `gradlew applyPartitionMaintenance` plans again
+`gradlew planMaintenance` writes the plan to `build/maintenance/plan.json`
+and a summary to the console. `gradlew applyMaintenance` plans again
 and creates the missing partitions. See [Getting started](getting-started.md)
 for the plugin and JDBC driver setup.
 
@@ -190,7 +193,8 @@ partition cannot be read, the whole table is stopped (`stopped: true`):
 nothing is planned for it, and the issues name the affected periods. Other
 tables are still planned.
 
-The JSON plan (`formatVersion: 1`) holds:
+The JSON plan (`formatVersion: 1`) has one section for each kind planned under
+`kinds`. Its `kinds.partitions` section has its own `formatVersion` and holds:
 
 | Part | Contents |
 |---|---|
@@ -219,13 +223,13 @@ policy moves them.
 | `planId` | Identity of the plan: both fingerprints, the base time and the resolved operations |
 | `baseTime` | Repeats decisions that depend on time |
 
-`planPartitionMaintenance` accepts `baseTime`, an ISO-8601 instant such as
+`planMaintenance` accepts `baseTime`, an ISO-8601 instant such as
 `2026-12-05T00:00:00Z`, to plan for another time. The same `baseTime` gives the
 same plan only with the same policy, database state and sqlapp version.
 
 ## Applying
 
-`applyPartitionMaintenance` plans again at the time it runs and, for each
+`applyMaintenance` plans again at the time it runs and, for each
 table in its own transaction:
 
 1. sets the lock and statement timeouts,
@@ -242,14 +246,14 @@ is never run again automatically.
 
 | Setting | Meaning |
 |---|---|
-| `policyFile` | Required. The policy file. |
-| `approvedPlanFile` | Optional. A JSON plan written by `planPartitionMaintenance` to apply against. |
-| `runDirectory` | Directory of the run records. Default `<project directory>/partition-maintenance/runs`. |
+| `policyFile` | Required. The maintenance policy file. |
+| `only` | Kinds to apply, by section name such as `partitions`. Default: every section of the file. |
+| `approvedPlanFile` | Optional. A JSON plan written by `planMaintenance` to apply against. |
+| `runDirectory` | Directory of the run records. Default `<project directory>/maintenance/runs`. When it is not set and `<project directory>/partition-maintenance/runs` of an earlier version exists, the task stops; set `runDirectory` to the old directory, or move its records. |
 | `lockTimeout` | Longest wait for one lock, as an ISO-8601 duration. Default `PT3S`. |
-| `statementTimeout` | Longest time of one statement, as an ISO-8601 duration. Default `PT30S`. |
-| `allowedExpiryOperations` | Expiry operations the task may run: `DETACH`, `FINALIZE` to finish a pending detach, and `ARCHIVE` and `DROP` for [detached tables](#archiving-and-dropping-detached-partitions). Default none. |
+| `statementTimeout` | Longest time of one statement of partition maintenance, as an ISO-8601 duration. Default `PT30S`. |
+| `allowedOperations` | Operations the task may run that remove data or block a table: `PARTITION_DETACH`, `PARTITION_FINALIZE` to finish a pending detach, `DETACHED_TABLE_ARCHIVE` and `DETACHED_TABLE_DROP` for [detached tables](#archiving-and-dropping-detached-partitions), `PARTITION_DROP` and `PARTITION_MOVE` for the direct expiry of [ClickHouse](#clickhouse) and [Vertica](#vertica), and `PARTITION_DEFAULT_ROW_MOVE` to move rows out of the default partition when a policy asks for it. Default none. |
 | `maxClockSkew` | Largest difference between the clocks of the database and the task for new detaches to run, as an ISO-8601 duration. Default `PT5M`; it cannot be turned off. Finishing an already pending detach does not use this clock check. |
-| `allowDefaultRowMove` | Allows moving rows out of the default partition when a policy asks for it. Default `false`. |
 
 Timeouts are from 1 millisecond to one day; one day is a limit of this
 version. They apply to each lock and each statement, so a table with several
@@ -264,7 +268,7 @@ SQLSTATE.
 | `APPLIED` | The partitions were created and committed. |
 | `NO_CHANGE` | Nothing to create. |
 | `NOT_APPLIED` | Not applied: a plan issue, an unconfirmed precondition, a permission, an approved plan or a replaced table. |
-| `NOT_ALLOWED` | Not applied: the plan moves rows out of the default partition and `allowDefaultRowMove` is not set. Nothing is created for the table. |
+| `NOT_ALLOWED` | Not applied: the plan moves rows out of the default partition and `allowedOperations` does not have `PARTITION_DEFAULT_ROW_MOVE`. Nothing is created for the table. |
 | `DEFERRED_CONCURRENT` | Not applied: another run holds the run lock of the table. The next run plans again. |
 | `FAILED` | The DDL or a read failed and was rolled back. |
 | `COMMIT_UNCERTAIN` | The commit was sent, but its result is not known and could not be checked. |
@@ -288,7 +292,7 @@ commit an open transaction with some drivers.
 ### Run records
 
 ```text
-partition-maintenance/runs/
+maintenance/runs/
   20261206T101530Z-<run id>/
     run.json
     <plan id>.json
@@ -309,7 +313,7 @@ database.
 
 ### Applying an approved plan
 
-To apply only what was reviewed, keep the JSON from `planPartitionMaintenance`
+To apply only what was reviewed, keep the JSON from `planMaintenance`
 and pass it as `approvedPlanFile`. The approved plan is not the input of the
 SQL: the task plans again under the run lock and applies only when the new plan
 matches the approved one in the database identity, the table OID,
@@ -320,7 +324,10 @@ detach to finish must be in the approved plan, and after it is finished the
 creation and the detaches are compared as described in
 [Finishing a pending detach](#finishing-a-pending-detach).
 When anything differs, for example after the next month starts, nothing is
-applied for that table; make a new plan.
+applied for that table; make a new plan. An approved plan without a
+`kinds.partitions` section applies no partition maintenance and reports
+`NOT_APPROVED`, which does not fail the task. A plan of the earlier
+`planPartitionMaintenance` task is rejected; make the plan again.
 
 The database identity is the PostgreSQL `system_identifier`, the database OID
 and the database name. `system_identifier` comes from `pg_control_system()`;
@@ -337,7 +344,7 @@ applies through another, and connections of one run may reach different nodes.
 An `expiry` setting detaches expired partitions:
 
 ```yaml
-policies:
+partitions:
   - id: events-monthly
     table: public.events
     interval: MONTH
@@ -352,9 +359,9 @@ policies:
 ```
 
 ```groovy
-applyPartitionMaintenance {
+applyMaintenance {
     // ...
-    allowedExpiryOperations = ['DETACH']
+    allowedOperations = ['PARTITION_DETACH']
 }
 ```
 
@@ -366,7 +373,7 @@ applyPartitionMaintenance {
 | `finalizePending` | `true` to finish, before anything else, a concurrent detach that sqlapp started and that was interrupted. Default `false`. See [Finishing a pending detach](#finishing-a-pending-detach). |
 
 Both sides must allow an operation: the policy with `expiry`, and the task with
-`allowedExpiryOperations`. A policy operation that the task does not allow is
+`allowedOperations`. A policy operation that the task does not allow is
 `NOT_ALLOWED` and fails the task; nothing is detached.
 
 - The oldest partitions go first, by upper bound, then schema and name. Expired
@@ -401,7 +408,7 @@ Both sides must allow an operation: the policy with `expiry`, and the task with
 A pending detach is finished with `ALTER TABLE ... DETACH PARTITION ... FINALIZE`. sqlapp does it only when all of these hold:
 
 1. the policy has `finalizePending: true`,
-2. the task allows `FINALIZE` in `allowedExpiryOperations`,
+2. the task allows `PARTITION_FINALIZE` in `allowedOperations`,
 3. a start record of a concurrent detach by sqlapp is found under the same
    `runDirectory`, of the same database, table OID, partition OID, name and
    bounds; records of runs that did not finish or whose result is not known
@@ -476,9 +483,9 @@ A detached partition stays as an ordinary table. `archive` and `drop` in
 ```
 
 ```groovy
-applyPartitionMaintenance {
+applyMaintenance {
     // ...
-    allowedExpiryOperations = ['DETACH', 'ARCHIVE', 'DROP']
+    allowedOperations = ['PARTITION_DETACH', 'DETACHED_TABLE_ARCHIVE', 'DETACHED_TABLE_DROP']
 }
 ```
 
@@ -512,7 +519,7 @@ applyPartitionMaintenance {
   connection, the identity, the run lock, then the table by OID.
 - Records whose archive or drop did not finish, or whose result is not known,
   stop the table for review (`RETIRE_NEEDS_REVIEW`).
-- `planPartitionMaintenance` reads the same records (its `runDirectory`, with
+- `planMaintenance` reads the same records (its `runDirectory`, with
   the same default as the apply) and lists
   `ARCHIVE_TABLE` and `DROP_TABLE` with the table OID. An approved plan must list
   the same operations.
@@ -536,9 +543,9 @@ allow it:
 ```
 
 ```groovy
-applyPartitionMaintenance {
+applyMaintenance {
     // ...
-    allowDefaultRowMove = true
+    allowedOperations = ['PARTITION_DEFAULT_ROW_MOVE']
 }
 ```
 
@@ -610,7 +617,7 @@ Other keys, several key columns and subpartitions are `UNSUPPORTED_KEY`.
   (`DEFAULT_PARTITION_PRESENT`). Keep it empty by creating partitions ahead.
   When it has rows, it is handled like a default partition (see
   [Moving rows out of the default partition](#moving-rows-out-of-the-default-partition)):
-  `moveRows`, `maxRows` and `allowDefaultRowMove` are needed, and `maxRows`
+  `moveRows`, `maxRows` and `PARTITION_DEFAULT_ROW_MOVE` are needed, and `maxRows`
   counts all its rows, because all of them are copied.
 - The lowest partition takes every older value, `NULL` included.
 - Each DDL statement commits on its own. When one fails, the partitions created
@@ -646,7 +653,7 @@ Other keys, several key columns and subpartitions are `UNSUPPORTED_KEY`.
 - The statements of a detach commit one by one. A detach that stops part way
   leaves a table with the name of the partition while the partition exists; it
   is reported as pending (`DETACH_PENDING`), and nothing else is detached until
-  it is finished. With `finalizePending: true` and `FINALIZE` allowed, the next
+  it is finished. With `finalizePending: true` and `PARTITION_FINALIZE` allowed, the next
   run finishes it from the run records, running only the steps not done yet.
 - `ARCHIVE` moves a detached table with `RENAME TABLE`; `DROP` drops it with
   `DROP TABLE`. A table that a view uses is neither moved nor dropped, and a
@@ -705,7 +712,7 @@ archive (`ALTER SCHEMA ... TRANSFER`) and drop (`DROP TABLE`). Name the table
 `schema.table`.
 
 ```yaml
-policies:
+partitions:
   - id: orders-monthly
     table: dbo.orders
     interval: MONTH
@@ -737,7 +744,7 @@ policies:
   highest boundary are reported (`PERIODS_MISSING`) and not filled.
 - The last partition holds every value at or above the highest boundary. Rows at
   or above the new boundary are counted with `TOP (maxRows + 1)`; without
-  `defaultPartition.moveRows`, `maxRows` and `allowDefaultRowMove`, non-empty
+  `defaultPartition.moveRows`, `maxRows` and `PARTITION_DEFAULT_ROW_MOVE`, non-empty
   splits stop the table (`DEFAULT_PARTITION_HAS_ROWS`).
 - Expiry runs in one transaction (`mode: NORMAL`; `CONCURRENTLY` and `FINALIZE`
   are not offered because there is no pending state): creates staging table
@@ -773,7 +780,7 @@ Oracle 18c (12.2+ dialect model) and later (verified in Docker on Oracle 18c XE
 retirement (`DROP TABLE ... PURGE`). Name the table `SCHEMA.TABLE`.
 
 ```yaml
-policies:
+partitions:
   - id: orders-monthly
     table: APP.ORDERS
     interval: MONTH
@@ -805,7 +812,7 @@ policies:
   `UPDATE INDEXES`, or `UPDATE GLOBAL INDEXES` on index-organized tables). Rows
   in the `MAXVALUE` partition are counted with `ROWNUM <= maxRows + 1`; when
   rows are present, `defaultPartition.moveRows`, `maxRows` and
-  `allowDefaultRowMove` are required (`DEFAULT_PARTITION_HAS_ROWS` otherwise).
+  `PARTITION_DEFAULT_ROW_MOVE` are required (`DEFAULT_PARTITION_HAS_ROWS` otherwise).
 - Each Oracle DDL statement auto-commits, so creation and detach run outside a
   database transaction.
 - `expiry` supports `mode: NORMAL` only (`CONCURRENTLY` is not offered) and
@@ -817,7 +824,7 @@ policies:
   3. `ALTER TABLE schema.parent DROP PARTITION p UPDATE [GLOBAL] INDEXES`
   An interrupted detach leaves a standalone table with the partition's name
   while the partition still exists (`DETACH_PENDING`). With
-  `finalizePending: true` and `FINALIZE` allowed, the next run checks live state
+  `finalizePending: true` and `PARTITION_FINALIZE` allowed, the next run checks live state
   and finishes only the remaining steps from run records (stopping if both the
   partition and the standalone table contain rows).
 - Detached tables are tracked by `DATA_OBJECT_ID` (falling back to `OBJECT_ID`)
@@ -846,7 +853,7 @@ SAP HANA 2.0 and later supports planning, creating missing RANGE partitions
 reporting expired partitions with `retention`. Name the table `SCHEMA.TABLE`.
 
 ```yaml
-policies:
+partitions:
   - id: orders-monthly
     table: APP.ORDERS
     interval: MONTH
@@ -878,7 +885,7 @@ policies:
   matching rows out of `OTHERS` into the new partition during `ADD PARTITION`.
   The plan counts rows in each new range with `LIMIT (maxRows + 1)` in one query
   against `DUMMY`; when rows are present, `defaultPartition.moveRows`, `maxRows`
-  and `allowDefaultRowMove` are required (`DEFAULT_PARTITION_HAS_ROWS`
+  and `PARTITION_DEFAULT_ROW_MOVE` are required (`DEFAULT_PARTITION_HAS_ROWS`
   otherwise).
 - SAP HANA DDL auto-commits, so creation runs outside a database transaction.
   The SAP HANA driver does not support `abort`; because nothing is left to
@@ -907,7 +914,7 @@ IBM Db2 LUW 11.5 and 12.1 (`Db2_1150` and later) support planning, creation via
 retirement (`DROP TABLE`). Name the table `SCHEMA.TABLE`.
 
 ```yaml
-policies:
+partitions:
   - id: events-monthly
     table: APP.EVENTS
     interval: MONTH
@@ -974,7 +981,7 @@ and `DROP` retirement (`DROP TABLE`) on `FRAGMENT BY EXPRESSION` tables. Name
 the table `owner.table`.
 
 ```yaml
-policies:
+partitions:
   - id: events-monthly
     table: informix.events
     interval: MONTH
@@ -1007,7 +1014,7 @@ policies:
   natively moves matching rows out of `REMAINDER` into the new fragment. The
   plan counts rows per new range with `SELECT FIRST (maxRows + 1) 1` against
   `sysmaster:sysdual`; when rows are present, `defaultPartition.moveRows`,
-  `maxRows` and `allowDefaultRowMove` are required (`DEFAULT_PARTITION_HAS_ROWS`
+  `maxRows` and `PARTITION_DEFAULT_ROW_MOVE` are required (`DEFAULT_PARTITION_HAS_ROWS`
   otherwise).
 - Creation, detach and drop run inside an Informix transaction; the connected
   database must be transaction-logged (`is_logging = 1` in
@@ -1042,7 +1049,7 @@ ClickHouse plans and applies retention-based **`DROP_PARTITION`** and **`MOVE`**
 (`ALTER TABLE ... MOVE PARTITION ID '...' TO TABLE ...`):
 
 ```yaml
-policies:
+partitions:
   - id: events-monthly
     table: analytics.events
     interval: MONTH
@@ -1055,12 +1062,12 @@ policies:
       maxPerRun: 1
 ```
 
-To apply `DROP_PARTITION` or `MOVE`, the task must explicitly allow the action:
+To apply `DROP_PARTITION` or `MOVE`, the task must explicitly allow `PARTITION_DROP` or `PARTITION_MOVE`:
 
 ```groovy
-applyPartitionMaintenance {
-    policyFile = file('partition-policies.yaml')
-    allowedExpiryOperations = ['MOVE'] // or ['DROP_PARTITION']
+applyMaintenance {
+    policyFile = file('maintenance.yaml')
+    allowedOperations = ['PARTITION_MOVE'] // or ['PARTITION_DROP']
 }
 ```
 
@@ -1125,7 +1132,7 @@ Partition maintenance on Vertica plans and applies retention-based
 (`SELECT MOVE_PARTITIONS_TO_TABLE(..., false)`):
 
 ```yaml
-policies:
+partitions:
   - id: events-monthly
     table: analytics.events
     interval: MONTH
@@ -1138,12 +1145,12 @@ policies:
       maxPerRun: 1
 ```
 
-To apply `DROP_PARTITION` or `MOVE`, the task must explicitly allow the action:
+To apply `DROP_PARTITION` or `MOVE`, the task must explicitly allow `PARTITION_DROP` or `PARTITION_MOVE`:
 
 ```groovy
-applyPartitionMaintenance {
-    policyFile = file('partition-policies.yaml')
-    allowedExpiryOperations = ['MOVE'] // or ['DROP_PARTITION']
+applyMaintenance {
+    policyFile = file('maintenance.yaml')
+    allowedOperations = ['PARTITION_MOVE'] // or ['PARTITION_DROP']
 }
 ```
 
@@ -1222,7 +1229,7 @@ applyPartitionMaintenance {
 | Operations | Creating missing partitions of the current and coming periods, moving their rows out of the default partition when allowed (PostgreSQL 11 or later); detaching expired ordinary partitions; finishing a pending detach that sqlapp started; archiving and dropping tables that sqlapp detached |
 | Not done | Creating the partitioned table, splitting partitions, moving rows of expired periods or of no period out of a default partition, archiving or dropping tables detached by hand, restoring an archived table, detaching default, foreign or sub-partitioned partitions |
 
-- `planPartitionMaintenance` changes nothing in the database.
+- `planMaintenance` changes nothing in the database.
 - Schema comparisons (`diffSchemaXml`, `generateDiffSql`) leave the partitions
   of an existing partitioned table out by default, so they do not drop the
   partitions that the maintenance created. See
@@ -1253,14 +1260,14 @@ applyPartitionMaintenance {
 Both tasks always run; they are never `UP-TO-DATE`.
 
 ```text
-15 3 * * * cd /opt/app && ./gradlew --no-daemon applyPartitionMaintenance >> /var/log/partition-maintenance.log 2>&1
+15 3 * * * cd /opt/app && ./gradlew --no-daemon applyMaintenance >> /var/log/maintenance.log 2>&1
 ```
 
-- `planPartitionMaintenance` writes the plan, then fails when a policy is
+- `planMaintenance` writes the plan, then fails when a policy is
   `UNSUPPORTED` or `VALIDATION_FAILED`. Set `failOnProblems = false` to keep
   the task successful in that case; connection and output failures still fail
   it.
-- `applyPartitionMaintenance` fails unless every table succeeded, as described
+- `applyMaintenance` fails unless every table succeeded, as described
   in [Results](#results).
 - A failed task makes Gradle exit with a non-zero code; check `$?` in the cron
   job or the log, and the run directory for the details of each table.
@@ -1269,10 +1276,11 @@ Both tasks always run; they are never `UP-TO-DATE`.
 
 ## Java and command APIs
 
-The tasks call `PlanPartitionMaintenanceCommand` and
-`ApplyPartitionMaintenanceCommand` in `sqlapp-command`. Without the command
+The tasks call `PlanMaintenanceCommand` and
+`ApplyMaintenanceCommand` in `sqlapp-command`, which read `maintenance.yaml`
+with `MaintenancePolicyFile`. Without the command
 classes, `PartitionMaintenance.plan(catalog, policies, options)` plans from a
 read `Catalog`, and `PartitionApplier` applies with a connection, a
 `PartitionCatalogLoader` and a `PartitionRunRecorder`. A command run without a
-`runDirectory` records under `partition-maintenance/runs` next to the policy
-file; a program using `PartitionApplier` directly gives its own recorder.
+`runDirectory` or `baseDirectory` records under `maintenance/runs` next to the
+policy file; a program using `PartitionApplier` directly gives its own recorder.

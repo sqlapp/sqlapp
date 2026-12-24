@@ -23,9 +23,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.postgresql.ds.PGSimpleDataSource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-import dev.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
-import dev.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
+import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
+import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
+import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 
@@ -80,7 +80,7 @@ class PostgresForeignPartitionTest {
 				}
 				Path policy = directory.resolve("policies.yaml");
 				Files.writeString(policy, """
-						policies:
+						partitions:
 						  - id: events
 						    table: public.events
 						    interval: MONTH
@@ -92,7 +92,7 @@ class PostgresForeignPartitionTest {
 						      mode: NORMAL
 						""", StandardCharsets.UTF_8);
 
-				PlanPartitionMaintenanceCommand plan = new PlanPartitionMaintenanceCommand();
+				PlanMaintenanceCommand plan = new PlanMaintenanceCommand();
 				plan.setDataSource(dataSource);
 				plan.setPolicyFile(policy.toFile());
 				File output = directory.resolve("plan.json").toFile();
@@ -104,14 +104,14 @@ class PostgresForeignPartitionTest {
 				assertTrue(json.contains("events_p202608 is a FOREIGN"), json);
 				assertFalse(json.contains("CREATE TABLE public.events_p202612"), json);
 
-				ApplyPartitionMaintenanceCommand apply = new ApplyPartitionMaintenanceCommand();
+				ApplyMaintenanceCommand apply = new ApplyMaintenanceCommand();
 				apply.setDataSource(dataSource);
 				apply.setPolicyFile(policy.toFile());
 				apply.setRunDirectory(directory.resolve("runs").toFile());
-				apply.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH));
+				apply.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH));
 				apply.setLockTimeout(Duration.ofMillis(500));
 				apply.run();
-				PartitionParentApplyResult result = apply.getResult().results().getFirst();
+				PartitionParentApplyResult result = apply.getPartitionResult().results().getFirst();
 				assertEquals(PartitionExpiryResult.Status.APPLIED, result.expiry().status(), result.expiry().message());
 				// the oldest ordinary partition is detached; the foreign ones stay attached
 				assertEquals("false", query(connection,

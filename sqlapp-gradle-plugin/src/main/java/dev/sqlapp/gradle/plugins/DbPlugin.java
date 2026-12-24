@@ -61,10 +61,10 @@ public class DbPlugin implements Plugin<Project> {
 				"Checks whether a database or Schema XML snapshot still matches the expected Schema XML.");
 		registerTask(project, "rehearseDdl", RehearseDdlTask.class, GROUP_SCHEMA,
 				"Rehearses a migration on an empty, disposable database and compares the result.");
-		registerTask(project, "planPartitionMaintenance", PlanPartitionMaintenanceTask.class, GROUP_SCHEMA,
-				"Plans partition maintenance from a policy file without changing the database.");
-		registerTask(project, "applyPartitionMaintenance", ApplyPartitionMaintenanceTask.class, GROUP_SCHEMA,
-				"Creates the missing partitions planned from a policy file.");
+		registerTask(project, "planMaintenance", PlanMaintenanceTask.class, GROUP_SCHEMA,
+				"Plans database maintenance from a maintenance policy file without changing the database.");
+		registerTask(project, "applyMaintenance", ApplyMaintenanceTask.class, GROUP_SCHEMA,
+				"Applies the database maintenance planned from a maintenance policy file.");
 		registerTask(project, "generateSql", GenerateSqlTask.class, GROUP_SCHEMA, "Generates SQL from Schema XML.");
 		registerTask(project, "generateHtmlDocs", GenerateHtmlDocsTask.class, GROUP_SCHEMA,
 				"Generates HTML documentation and ER diagrams from Schema XML.");

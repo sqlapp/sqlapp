@@ -32,9 +32,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.PortBinding;
 import com.github.dockerjava.api.model.Ports.Binding;
-import dev.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
-import dev.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
+import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
+import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
+import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult.Status;
 import dev.sqlapp.data.db.partition.PartitionPlanIssue;
@@ -83,7 +83,7 @@ class PostgresPartitionIntervalTest {
 	}
 
 	private PartitionPolicyResult plan(PGSimpleDataSource dataSource, File policy, boolean failing) {
-		PlanPartitionMaintenanceCommand command = new PlanPartitionMaintenanceCommand();
+		PlanMaintenanceCommand command = new PlanMaintenanceCommand();
 		command.setDataSource(dataSource);
 		command.setPolicyFile(policy);
 		command.setRunDirectory(directory.resolve("runs").toFile());
@@ -92,19 +92,18 @@ class PostgresPartitionIntervalTest {
 		} else {
 			command.run();
 		}
-		return command.getResult().results().getFirst();
+		return command.getPartitionResult().results().getFirst();
 	}
 
 	private PartitionParentApplyResult apply(PGSimpleDataSource dataSource, File policy) {
-		ApplyPartitionMaintenanceCommand command = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand command = new ApplyMaintenanceCommand();
 		command.setDataSource(dataSource);
 		command.setPolicyFile(policy);
 		command.setRunDirectory(directory.resolve("runs").toFile());
-		command.setAllowDefaultRowMove(true);
-		command.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH));
+		command.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE, MaintenanceOperation.PARTITION_DETACH));
 		command.setLockTimeout(Duration.ofMillis(500));
 		command.run();
-		return command.getResult().results().getFirst();
+		return command.getPartitionResult().results().getFirst();
 	}
 
 	private static void execute(Connection connection, String... statements) throws SQLException {

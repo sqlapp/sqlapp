@@ -31,8 +31,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import dev.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
-import dev.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
+import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
+import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
+import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.db2.Db2_1150;
@@ -41,7 +42,6 @@ import dev.sqlapp.data.db.dialect.test.LostConnection;
 import dev.sqlapp.data.db.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.partition.PartitionBound;
 import dev.sqlapp.data.db.partition.PartitionBoundValue;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
 import dev.sqlapp.data.db.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.partition.PartitionPolicyResult;
@@ -127,27 +127,27 @@ class Db2PartitionMaintenanceDockerTest {
 				+ "        after:\n" + "          months: 1\n";
 		Files.writeString(policyFile, yaml, StandardCharsets.UTF_8);
 
-		PlanPartitionMaintenanceCommand planCmd = new PlanPartitionMaintenanceCommand();
+		PlanMaintenanceCommand planCmd = new PlanMaintenanceCommand();
 		planCmd.setDataSource(ds);
 		planCmd.setPolicyFile(policyFile.toFile());
 		planCmd.run();
-		PartitionPolicyResult planned = planCmd.getResult().results().get(0);
+		PartitionPolicyResult planned = planCmd.getPartitionResult().results().get(0);
 		assertEquals(PartitionPolicyResult.Status.CHANGES, planned.status(), () -> planned.issues().toString());
 		assertEquals(2, planned.plan().creates().size());
 		assertEquals(1, planned.plan().expiries().size());
 		assertEquals(pOld, planned.plan().expiries().get(0).name());
 
 		Path runDir = workDir.resolve("runs");
-		ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand applyCmd = new ApplyMaintenanceCommand();
 		applyCmd.setDataSource(ds);
 		applyCmd.setPolicyFile(policyFile.toFile());
 		applyCmd.setRunDirectory(runDir.toFile());
-		applyCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+		applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 		applyCmd.setLockTimeout(Duration.ofSeconds(5));
 		applyCmd.setStatementTimeout(Duration.ofSeconds(30));
 		applyCmd.run();
 
-		PartitionParentApplyResult applied = applyCmd.getResult().results().get(0);
+		PartitionParentApplyResult applied = applyCmd.getPartitionResult().results().get(0);
 		assertEquals(PartitionParentApplyResult.Status.APPLIED, applied.status(), applied::message);
 		assertEquals(PartitionExpiryResult.Status.APPLIED, applied.expiry().status(), () -> applied.expiry().message());
 
@@ -193,11 +193,11 @@ class Db2PartitionMaintenanceDockerTest {
 
 		// Age detach record past drop.after (1 month) and run DROP retirement
 		ageRecords(runDir);
-		ApplyPartitionMaintenanceCommand dropCmd = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand dropCmd = new ApplyMaintenanceCommand();
 		dropCmd.setDataSource(ds);
 		dropCmd.setPolicyFile(policyFile.toFile());
 		dropCmd.setRunDirectory(runDir.toFile());
-		dropCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+		dropCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 		dropCmd.run();
 
 		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
@@ -238,7 +238,7 @@ class Db2PartitionMaintenanceDockerTest {
 
 			Path policyFile = workDir.resolve("multi-policies.yaml");
 			Files.writeString(policyFile, """
-					policies:
+					partitions:
 					  - id: db2-multi
 					    table: %s.%s
 					    interval: MONTH
@@ -254,16 +254,16 @@ class Db2PartitionMaintenanceDockerTest {
 					""".formatted(schema, table, table), StandardCharsets.UTF_8);
 
 			Path runDir = workDir.resolve("runs");
-			ApplyPartitionMaintenanceCommand apply = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand apply = new ApplyMaintenanceCommand();
 			apply.setDataSource(ds);
 			apply.setPolicyFile(policyFile.toFile());
 			apply.setRunDirectory(runDir.toFile());
-			apply.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH));
+			apply.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH));
 			apply.setLockTimeout(Duration.ofSeconds(5));
 			apply.setStatementTimeout(Duration.ofSeconds(30));
 			apply.run();
 
-			PartitionParentApplyResult result = apply.getResult().results().getFirst();
+			PartitionParentApplyResult result = apply.getPartitionResult().results().getFirst();
 			assertEquals(PartitionExpiryResult.Status.APPLIED, result.expiry().status(), () -> result.toString());
 			assertEquals(2, result.expiry().partitions().size(), () -> result.toString());
 			assertEquals(2, result.expiry().outcomes().size(), () -> result.toString());
@@ -272,15 +272,15 @@ class Db2PartitionMaintenanceDockerTest {
 			assertEquals("3", idsDetached(st, "SELECT ID FROM " + schema + "." + p3 + " ORDER BY ID"));
 			assertEquals("0,1", ids(st, "SELECT ID FROM " + schema + "." + table + " ORDER BY ID"));
 
-			ApplyPartitionMaintenanceCommand second = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand second = new ApplyMaintenanceCommand();
 			second.setDataSource(ds);
 			second.setPolicyFile(policyFile.toFile());
 			second.setRunDirectory(runDir.toFile());
-			second.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH));
+			second.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH));
 			second.run();
 			assertEquals(PartitionExpiryResult.Status.NO_CHANGE,
-					second.getResult().results().getFirst().expiry().status(),
-					() -> second.getResult().results().getFirst().toString());
+					second.getPartitionResult().results().getFirst().expiry().status(),
+					() -> second.getPartitionResult().results().getFirst().toString());
 		} finally {
 			try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
 				dropQuietly(st, schema + "." + p4);
@@ -334,12 +334,12 @@ class Db2PartitionMaintenanceDockerTest {
 				+ "_P{start:yyyyMM}\"\n";
 		Files.writeString(policyFile, yaml, StandardCharsets.UTF_8);
 
-		ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand applyCmd = new ApplyMaintenanceCommand();
 		applyCmd.setDataSource(ds);
 		applyCmd.setPolicyFile(policyFile.toFile());
 		applyCmd.setRunDirectory(workDir.resolve("runs").toFile());
 		applyCmd.run();
-		assertEquals(PartitionParentApplyResult.Status.APPLIED, applyCmd.getResult().results().get(0).status());
+		assertEquals(PartitionParentApplyResult.Status.APPLIED, applyCmd.getPartitionResult().results().get(0).status());
 
 		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
 			st.execute("INSERT INTO " + schema + "." + table + " VALUES (1, '" + currentMonth + "-12.30.00.000000')");
@@ -441,7 +441,7 @@ class Db2PartitionMaintenanceDockerTest {
 
 	private static Path lostPolicy(String schema, Path workDir) throws Exception {
 		return Files.writeString(workDir.resolve("policies.yaml"), """
-				policies:
+				partitions:
 				  - id: db2-lost
 				    table: %s.PM_LOST
 				    interval: MONTH
@@ -459,11 +459,11 @@ class Db2PartitionMaintenanceDockerTest {
 
 	private static PartitionParentApplyResult applyLost(DataSource ds, Path policyFile, Path workDir,
 			Duration statementTimeout) {
-		ApplyPartitionMaintenanceCommand apply = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand apply = new ApplyMaintenanceCommand();
 		apply.setDataSource(ds);
 		apply.setPolicyFile(policyFile.toFile());
 		apply.setRunDirectory(workDir.resolve("runs").toFile());
-		apply.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH));
+		apply.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH));
 		apply.setLockTimeout(Duration.ofSeconds(60));
 		apply.setStatementTimeout(statementTimeout);
 		try {
@@ -471,7 +471,7 @@ class Db2PartitionMaintenanceDockerTest {
 		} catch (CommandException e) {
 			// the caller asserts the result of a run that did not succeed
 		}
-		return apply.getResult().results().getFirst();
+		return apply.getPartitionResult().results().getFirst();
 	}
 
 	/**

@@ -1,9 +1,5 @@
 package dev.sqlapp.data.db.command.partition;
 
-import java.io.File;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -21,7 +17,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Reads a plan written by {@link PlanPartitionMaintenanceCommand} as an
+ * Reads the {@code partitions} section of a plan written by
+ * {@code dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand} as an
  * approved plan. The plan is not the input of the SQL: the apply plans again
  * and checks the new plan against it.
  */
@@ -32,14 +29,10 @@ public final class ApprovedPlanFile {
 	private ApprovedPlanFile() {
 	}
 
-	public static PartitionApprovedPlan read(File file) {
-		try {
-			return read(Files.readString(file.toPath(), StandardCharsets.UTF_8));
-		} catch (IOException e) {
-			throw new CommandException("Approved plan cannot be read: " + file + ": " + e.getMessage(), e);
-		}
-	}
-
+	/**
+	 * @param json the {@code partitions} section of a maintenance plan, as JSON
+	 * @return the approved plan
+	 */
 	public static PartitionApprovedPlan read(String json) {
 		JsonNode root;
 		try {
@@ -47,6 +40,14 @@ public final class ApprovedPlanFile {
 		} catch (JacksonException e) {
 			throw new CommandException("Approved plan is not valid JSON: " + e.getOriginalMessage(), e);
 		}
+		return read(root);
+	}
+
+	/**
+	 * @param root the {@code partitions} section of a maintenance plan
+	 * @return the approved plan
+	 */
+	public static PartitionApprovedPlan read(JsonNode root) {
 		if (root == null || !root.isObject()
 				|| root.path("formatVersion").asInt(-1) != PartitionPlanReport.FORMAT_VERSION) {
 			throw new CommandException(

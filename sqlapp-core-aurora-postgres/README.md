@@ -15,8 +15,8 @@ distinguishes the PostgreSQL dialect from Aurora MySQL.
 
 ## Partition maintenance (experimental)
 
-Aurora PostgreSQL 14–17 enables `planPartitionMaintenance` and
-`applyPartitionMaintenance` as **experimental**, reusing PostgreSQL 14+
+Aurora PostgreSQL 14–17 enables `planMaintenance` and
+`applyMaintenance` as **experimental**, reusing PostgreSQL 14+
 declarative partition maintenance (creation, default-partition row move,
 `DETACH` / `DETACH CONCURRENTLY` / `FINALIZE`, `ARCHIVE` and `DROP`). Real
 Aurora PostgreSQL execution remains unverified.

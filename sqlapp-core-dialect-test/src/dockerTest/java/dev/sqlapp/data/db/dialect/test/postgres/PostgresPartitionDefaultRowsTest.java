@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Set;
 import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -35,16 +36,18 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.PortBinding;
 import com.github.dockerjava.api.model.Ports.Binding;
-import dev.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
+import dev.sqlapp.data.db.command.maintenance.MaintenancePolicyFile;
+import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
+import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
 import dev.sqlapp.data.db.command.partition.FileRunRecorder;
 import dev.sqlapp.data.db.command.partition.PartitionCatalogReader;
-import dev.sqlapp.data.db.command.partition.PartitionPolicyFile;
+
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.partition.PartitionApplier;
 import dev.sqlapp.data.db.partition.PartitionApplyOptions;
 import dev.sqlapp.data.db.partition.PartitionPolicy;
-import dev.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
+import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult.Status;
@@ -137,7 +140,7 @@ class PostgresPartitionDefaultRowsTest {
 	private File policy(String table, String defaultPartition) throws Exception {
 		Path file = directory.resolve("policies-" + table + ".yaml");
 		Files.writeString(file, """
-				policies:
+				partitions:
 				  - id: %s
 				    table: public.%s
 				    interval: MONTH
@@ -146,26 +149,26 @@ class PostgresPartitionDefaultRowsTest {
 		return file.toFile();
 	}
 
-	private ApplyPartitionMaintenanceCommand apply(PGSimpleDataSource dataSource, File policy, boolean allow) {
-		ApplyPartitionMaintenanceCommand command = new ApplyPartitionMaintenanceCommand();
+	private ApplyMaintenanceCommand apply(PGSimpleDataSource dataSource, File policy, boolean allow) {
+		ApplyMaintenanceCommand command = new ApplyMaintenanceCommand();
 		command.setDataSource(dataSource);
 		command.setPolicyFile(policy);
 		command.setRunDirectory(directory.resolve("runs").toFile());
-		command.setAllowDefaultRowMove(allow);
+		command.setAllowedOperations(allow ? Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE) : Set.of());
 		command.setLockTimeout(Duration.ofMillis(500));
 		return command;
 	}
 
 	private PartitionParentApplyResult run(PGSimpleDataSource dataSource, File policy, boolean allow) {
-		ApplyPartitionMaintenanceCommand command = apply(dataSource, policy, allow);
+		ApplyMaintenanceCommand command = apply(dataSource, policy, allow);
 		command.run();
-		return command.getResult().results().getFirst();
+		return command.getPartitionResult().results().getFirst();
 	}
 
 	private PartitionParentApplyResult runFailing(PGSimpleDataSource dataSource, File policy, boolean allow) {
-		ApplyPartitionMaintenanceCommand command = apply(dataSource, policy, allow);
+		ApplyMaintenanceCommand command = apply(dataSource, policy, allow);
 		assertThrows(CommandException.class, command::run);
-		return command.getResult().results().getFirst();
+		return command.getPartitionResult().results().getFirst();
 	}
 
 	private PartitionPolicyResult plan(PGSimpleDataSource dataSource, File policy, boolean failing) {
@@ -173,7 +176,7 @@ class PostgresPartitionDefaultRowsTest {
 	}
 
 	private PartitionPolicyResult plan(PGSimpleDataSource dataSource, File policy, boolean failing, File output) {
-		PlanPartitionMaintenanceCommand command = new PlanPartitionMaintenanceCommand();
+		PlanMaintenanceCommand command = new PlanMaintenanceCommand();
 		command.setDataSource(dataSource);
 		command.setPolicyFile(policy);
 		command.setOutputFile(output);
@@ -183,7 +186,7 @@ class PostgresPartitionDefaultRowsTest {
 		} else {
 			command.run();
 		}
-		return command.getResult().results().getFirst();
+		return command.getPartitionResult().results().getFirst();
 	}
 
 	private static long count(Connection connection, String sql) throws SQLException {
@@ -233,10 +236,10 @@ class PostgresPartitionDefaultRowsTest {
 				try (Statement sql = connection.createStatement()) {
 					sql.execute("INSERT INTO " + table + " (created) VALUES ('" + thisMonth().plusDays(4) + "')");
 				}
-				ApplyPartitionMaintenanceCommand command = apply(dataSource, policy, true);
+				ApplyMaintenanceCommand command = apply(dataSource, policy, true);
 				command.setApprovedPlanFile(approved);
 				command.run();
-				PartitionParentApplyResult result = command.getResult().results().getFirst();
+				PartitionParentApplyResult result = command.getPartitionResult().results().getFirst();
 				assertEquals(Status.APPLIED, result.status(), result.message());
 				String current = partition(table, thisMonth());
 				String next = partition(table, thisMonth().plusMonths(1));
@@ -433,7 +436,7 @@ class PostgresPartitionDefaultRowsTest {
 					}
 				});
 		Dialect dialect = DialectResolver.getInstance().getDialect(real);
-		List<PartitionPolicy> policies = PartitionPolicyFile.read(policy);
+		List<PartitionPolicy> policies = MaintenancePolicyFile.read(policy).partitions();
 		PartitionApplyOptions options = new PartitionApplyOptions(null, Duration.ofMillis(500), null, null, null, null,
 				null, true);
 		try {

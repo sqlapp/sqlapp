@@ -27,7 +27,7 @@ ClickHouse supports table-level `TTL ... DELETE` and `TTL ... TO VOLUME`.
 sqlapp does not replace native TTL; it adds operational controls that native
 TTL does not provide in one cross-database workflow:
 
-- One YAML policy and `planPartitionMaintenance` / `applyPartitionMaintenance`
+- One YAML policy and `planMaintenance` / `applyMaintenance`
   flow shared with PostgreSQL, MySQL, Oracle, SQL Server, Db2, Informix and SAP HANA.
 - Explicit approval (`approvedPlanFile`), clock-skew guard (`maxClockSkew`),
   `maxPerRun` blast-radius cap, and structured audit records (`FileRunRecorder`).
@@ -113,12 +113,12 @@ When `isAutoPartitioned(parent)` is `true`:
 `PartitionExpiry.Action` gains two actions distinct from existing retirement
 actions:
 
-| Action | Meaning | Policy YAML | Apply gate (`allowedExpiryOperations`) |
+| Action | Meaning | Policy YAML | Apply gate (`allowedOperations`) |
 |---|---|---|---|
-| `DETACH` | Existing RDBMS detach to standalone table | `action: DETACH` | `DETACH` |
-| `MOVE` | Move expired partition directly into an existing archive table | `action: MOVE` + `targetTable: schema.table` | `MOVE` |
-| `DROP_PARTITION` | Immediately drop an expired partition from the active table | `action: DROP_PARTITION` | `DROP_PARTITION` |
-| `ARCHIVE` / `DROP` | Existing two-stage retirement of already-detached tables | `expiry.archive` / `expiry.drop` | `ARCHIVE` / `DROP` |
+| `DETACH` | Existing RDBMS detach to standalone table | `action: DETACH` | `PARTITION_DETACH` |
+| `MOVE` | Move expired partition directly into an existing archive table | `action: MOVE` + `targetTable: schema.table` | `PARTITION_MOVE` |
+| `DROP_PARTITION` | Immediately drop an expired partition from the active table | `action: DROP_PARTITION` | `PARTITION_DROP` |
+| `ARCHIVE` / `DROP` | Existing two-stage retirement of already-detached tables | `expiry.archive` / `expiry.drop` | `DETACHED_TABLE_ARCHIVE` / `DETACHED_TABLE_DROP` |
 
 Separating `DROP_PARTITION` from retirement `DROP` prevents an operator who
 allows delayed retirement of already-detached tables (`DROP`) from accidentally

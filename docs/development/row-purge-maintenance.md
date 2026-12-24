@@ -44,7 +44,7 @@ Builds on the [partition maintenance guide](../gradle-plugin/partition-maintenan
 
 ## Problem and scope
 
-Partition maintenance (`planPartitionMaintenance` / `applyPartitionMaintenance`)
+Partition maintenance (`planMaintenance` / `applyMaintenance`)
 manages lifecycle retention for RANGE-partitioned tables by detaching, moving,
 or dropping whole partitions. Many operational tables, however, cannot or should
 not be partitioned:

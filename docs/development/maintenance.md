@@ -1,8 +1,11 @@
 # Database maintenance: one workflow for partitions, row purge, indexes and statistics
 
-Status: proposed (2026-12-24). Nothing in this document is implemented yet,
-except the existing partition maintenance and the row purge foundations that it
-builds on.
+Status: proposed (2026-12-24). Phase 1 is implemented (2026-12-25) apart from
+the parts that [Phases](#phases) defers: `maintenance.yaml` with the
+`partitions` section, `planMaintenance` and `applyMaintenance` in place of the
+partition tasks, and the first shared types. The other sections are rejected as
+not supported yet. The rest of this document is not implemented, apart from the
+row purge foundations.
 
 This specification combines the operational maintenance features of sqlapp into
 one workflow, `planMaintenance` / `applyMaintenance`, with one policy file. It
@@ -177,8 +180,16 @@ and row purge packages keep their own planning and execution logic.
 | `MaintenanceSessionSupport` | the session part of `PartitionApplySupport` | Dialect operations every kind needs: `identify`, `applyProblem` (for example a read-only database), `resolveTable`, `setTimeouts`, `tryLock`/`lock` and their session-scoped variants, `currentTime`, `transactionEnded`, `runEnded` |
 | `MaintenanceRunRecorder` | generalizes `PartitionRunRecorder` | Start and completion of the run and of each step, with a kind-specific payload |
 | `MaintenanceRunContext` | new | What earlier steps of the same run did to each table |
-| `MaintenanceKind` | new | One kind: plans its policies and applies its plan |
+| `MaintenanceKind` | new | The kinds, in the order they run, with their section names |
+| `MaintenanceOperation` | task-level names of `PartitionExpiry.Action` | The operations of [Allowed operations](#allowed-operations), each with its kind |
+| `MaintenanceWorkflow` | new | One kind: plans its policies and applies its plan |
 | `MaintenanceStatus.Category` | new | Common status category of every kind-specific status |
+
+Phase 1 adds `DatabaseIdentity`, `MaintenanceRun`, `TableIdentity`,
+`MaintenanceSessionSupport`, `MaintenanceKind` and `MaintenanceOperation`. The
+recorder, the run context, the workflow and the status category come with the
+first kind that needs them, so that they are shaped by two users rather than
+one.
 
 `PartitionApplySupport` extends `MaintenanceSessionSupport` and keeps only the
 partition operations. `Dialect` gets `createMaintenanceSessionSupport()`; each
@@ -240,6 +251,8 @@ retried by the next run.
 - There is one run lock namespace for all kinds, keyed on the table identity.
   It replaces the current partition lock name and the separate row purge
   namespace proposed in [row purge maintenance](row-purge-maintenance.md).
+  Phase 1 keeps the partition lock names; the shared namespace comes with row
+  purge in phase 2.
 - A kind takes the lock of a table only while it works on that table, never for
   the whole run, so a long index run blocks only the table it is working on.
 - The lock is taken without waiting, as partition maintenance does today. A
@@ -252,10 +265,12 @@ retried by the next run.
   hashed), and the existing implementations of the other dialects.
 
 Timeouts differ too much between kinds to share one default. `lockTimeout`
-(default `PT3S`) is shared. `statementTimeout` is set per kind in the policy
-(default `PT30S` for partitions as today, the row purge defaults for row purge,
-`PT2H` for indexes and `PT1H` for statistics). A run-level `maxDuration`
-(default none) stops every kind from starting new operations once it is used up.
+(default `PT3S`) is shared. `statementTimeout` of `applyMaintenance` (default `PT30S`, as
+today) applies to partitions, whose statements are short. Row purge keeps its
+own defaults, and index and statistics policies set their own (default `PT2H`
+for indexes and `PT1H` for statistics), because one rebuild can take hours. A
+run-level `maxDuration` (default none), added with index maintenance, stops
+every kind from starting new operations once it is used up.
 
 ## Allowed operations
 
@@ -298,12 +313,14 @@ contains:
 
 ## Run records
 
-- `runDirectory` defaults to `<project directory>/maintenance/runs`. One run
-  writes one directory, as partition maintenance does today.
+- `runDirectory` defaults to `maintenance/runs` under the project directory for
+  the Gradle tasks, and under `baseDirectory` or else the directory of the
+  policy file for the commands. One run writes one directory, as partition
+  maintenance does today.
 - The partition records keep their current content, so pending detaches,
   `FINALIZE` and retirement still find them.
-- When the old default directory `<project directory>/partition-maintenance/runs`
-  exists and `runDirectory` is not set, plan and apply stop with an error that
+- When the old default directory `partition-maintenance/runs` exists in the
+  same base directory and `runDirectory` is not set, plan and apply stop with an error that
   names both directories. Starting with an empty directory would leave pending
   detaches unfinished without notice.
 - A record that cannot be written stops the step before it changes the
@@ -586,10 +603,11 @@ No module dependency is added.
 | Setting | Meaning |
 |---|---|
 | `policyFile` | Required. `maintenance.yaml`. |
-| `outputFile` | JSON plan. Default `build/maintenance/plan.json`. |
+| `outputFile` | JSON plan. Optional; without it only the summary is printed. |
 | `only` | Kinds to plan: `partitions`, `rowPurge`, `indexes`, `statistics`, `housekeeping`. Default: every section of the file. |
 | `runDirectory` | Run records to read. Default `<project directory>/maintenance/runs`. |
 | `baseTime` | Optional fixed base time for reproducible planning. |
+| `failOnProblems` | Fail after writing the plan when a policy cannot be applied. Default `true`. |
 
 `applyMaintenance`:
 
@@ -600,8 +618,9 @@ No module dependency is added.
 | `only` | Kinds to apply, for different schedules (for example partitions daily, indexes weekly). Default: every section. |
 | `runDirectory` | Default `<project directory>/maintenance/runs`. |
 | `allowedOperations` | See [Allowed operations](#allowed-operations). Default none. |
-| `maxDuration` | Run budget. Default none. |
+| `maxDuration` | Run budget. Default none. Added with index maintenance. |
 | `lockTimeout` | Default `PT3S`. |
+| `statementTimeout` | Default `PT30S`; used by partitions. See [Locks and timeouts](#locks-and-timeouts). |
 | `maxClockSkew` | Default `PT5M`, cannot be turned off; used by partition expiry and row purge. |
 
 `only` naming a kind without a section in the file is an error.
@@ -626,7 +645,9 @@ These are incompatible changes, allowed before 1.0 and to be listed in
   `PARTITION_DEFAULT_ROW_MOVE`. The policy values of `expiry.action`
   (`DETACH`, `DROP_PARTITION`, `MOVE`) do not change.
 - The default run directory changes; see [Run records](#run-records).
-- The run lock names change. During an upgrade, an old and a new version
+- A plan written by `planPartitionMaintenance` is rejected by
+  `applyMaintenance`; plan again.
+- The run lock names change with phase 2. During an upgrade, an old and a new version
   running at the same time do not exclude each other; do not run both.
 - Java types: `PartitionRunInfo` becomes `MaintenanceRun`,
   `ParentTableIdentity` becomes `TableIdentity`, `DatabaseIdentity` moves to
@@ -642,6 +663,8 @@ These are incompatible changes, allowed before 1.0 and to be listed in
    the partition tasks in the same change. Behavior of partition maintenance
    does not change apart from the items in [Compatibility](#compatibility).
    Every existing partition unit and Docker test must pass unchanged in meaning.
+   The shared lock namespace and `maxDuration` are left to phases 2 and 3,
+   which need them.
 2. **Row purge on the foundation.** Live metadata, apply, records and dialect
    support as in [row purge maintenance](row-purge-maintenance.md), using the
    shared lock, recorder and run context.

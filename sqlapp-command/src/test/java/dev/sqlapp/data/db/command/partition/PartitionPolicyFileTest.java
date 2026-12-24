@@ -11,6 +11,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import dev.sqlapp.data.db.command.maintenance.MaintenancePolicyFile;
 import dev.sqlapp.data.db.partition.DefaultRowMovePolicy;
 import dev.sqlapp.data.db.partition.PartitionExpiry;
 import dev.sqlapp.data.db.partition.PartitionInterval;
@@ -21,8 +22,8 @@ class PartitionPolicyFileTest {
 
 	@Test
 	void readsThePoliciesOfTheSpecification() {
-		List<PartitionPolicy> policies = PartitionPolicyFile.read("""
-				policies:
+		List<PartitionPolicy> policies = read("""
+				partitions:
 				  - id: events-monthly
 				    table: public.events
 				    interval: MONTH
@@ -56,8 +57,8 @@ class PartitionPolicyFileTest {
 
 	@Test
 	void reportsEveryErrorWithItsPlace() {
-		CommandException e = assertThrows(CommandException.class, () -> PartitionPolicyFile.read("""
-				policies:
+		CommandException e = assertThrows(CommandException.class, () -> read("""
+				partitions:
 				  - id: a
 				    table: a.b.c
 				    interval: WEEK
@@ -78,25 +79,25 @@ class PartitionPolicyFileTest {
 				      days: 0
 				"""));
 		String message = e.getMessage();
-		for (String expected : List.of("policies[0].table", "policies[0].interval", "policies[0].timeZone",
-				"policies[0].ahead", "policies[0].retentoin: unknown key", "policies[1].retention",
-				"policies[2].id: required", "policies[2].retention.days")) {
+		for (String expected : List.of("partitions[0].table", "partitions[0].interval", "partitions[0].timeZone",
+				"partitions[0].ahead", "partitions[0].retentoin: unknown key", "partitions[1].retention",
+				"partitions[2].id: required", "partitions[2].retention.days")) {
 			assertTrue(message.contains(expected), expected + " in " + message);
 		}
 	}
 
 	@Test
 	void rejectsFilesWithoutPolicies() {
-		assertThrows(CommandException.class, () -> PartitionPolicyFile.read("policies: []"));
-		assertThrows(CommandException.class, () -> PartitionPolicyFile.read("other: 1"));
-		assertThrows(CommandException.class, () -> PartitionPolicyFile.read(""));
-		assertThrows(CommandException.class, () -> PartitionPolicyFile.read("policies: [ {"));
+		assertThrows(CommandException.class, () -> read("partitions: []"));
+		assertThrows(CommandException.class, () -> read("other: 1"));
+		assertThrows(CommandException.class, () -> read(""));
+		assertThrows(CommandException.class, () -> read("partitions: [ {"));
 	}
 
 	@Test
 	void rejectsValuesOfTheWrongType() {
-		CommandException e = assertThrows(CommandException.class, () -> PartitionPolicyFile.read("""
-				policies:
+		CommandException e = assertThrows(CommandException.class, () -> read("""
+				partitions:
 				  - id: 1
 				    table: events
 				    interval: MONTH
@@ -106,15 +107,15 @@ class PartitionPolicyFileTest {
 				      months: 1
 				      days: 1
 				"""));
-		assertTrue(e.getMessage().contains("policies[0].id"), e.getMessage());
-		assertTrue(e.getMessage().contains("policies[0].ahead"), e.getMessage());
-		assertTrue(e.getMessage().contains("policies[0].retention"), e.getMessage());
+		assertTrue(e.getMessage().contains("partitions[0].id"), e.getMessage());
+		assertTrue(e.getMessage().contains("partitions[0].ahead"), e.getMessage());
+		assertTrue(e.getMessage().contains("partitions[0].retention"), e.getMessage());
 	}
 
 	@Test
 	void readsAnExpiryOperation() {
-		List<PartitionPolicy> policies = PartitionPolicyFile.read("""
-				policies:
+		List<PartitionPolicy> policies = read("""
+				partitions:
 				  - id: events
 				    table: public.events
 				    interval: MONTH
@@ -145,8 +146,8 @@ class PartitionPolicyFileTest {
 
 	@Test
 	void rejectsExpiryErrors() {
-		CommandException e = assertThrows(CommandException.class, () -> PartitionPolicyFile.read("""
-				policies:
+		CommandException e = assertThrows(CommandException.class, () -> read("""
+				partitions:
 				  - id: a
 				    table: a
 				    interval: MONTH
@@ -177,18 +178,18 @@ class PartitionPolicyFileTest {
 				      mode: LATER
 				"""));
 		String message = e.getMessage();
-		assertTrue(message.contains("policies[0].expiry: an expiry operation needs a retention"), message);
-		assertTrue(message.contains("policies[1].expiry.action"), message);
-		assertTrue(message.contains("policies[1].expiry.maxPerRun"), message);
-		assertTrue(message.contains("policies[1].expiry.when: unknown key"), message);
-		assertTrue(message.contains("policies[1].expiry.finalizePending"), message);
-		assertTrue(message.contains("policies[2].expiry.mode: one of [NORMAL, CONCURRENTLY]"), message);
+		assertTrue(message.contains("partitions[0].expiry: an expiry operation needs a retention"), message);
+		assertTrue(message.contains("partitions[1].expiry.action"), message);
+		assertTrue(message.contains("partitions[1].expiry.maxPerRun"), message);
+		assertTrue(message.contains("partitions[1].expiry.when: unknown key"), message);
+		assertTrue(message.contains("partitions[1].expiry.finalizePending"), message);
+		assertTrue(message.contains("partitions[2].expiry.mode: one of [NORMAL, CONCURRENTLY]"), message);
 	}
 
 	@Test
 	void readsArchiveAndDrop() {
-		List<PartitionPolicy> policies = PartitionPolicyFile.read("""
-				policies:
+		List<PartitionPolicy> policies = read("""
+				partitions:
 				  - id: events
 				    table: public.events
 				    interval: MONTH
@@ -213,8 +214,8 @@ class PartitionPolicyFileTest {
 
 	@Test
 	void rejectsArchiveAndDropErrors() {
-		CommandException e = assertThrows(CommandException.class, () -> PartitionPolicyFile.read("""
-				policies:
+		CommandException e = assertThrows(CommandException.class, () -> read("""
+				partitions:
 				  - id: a
 				    table: a
 				    interval: MONTH
@@ -242,18 +243,18 @@ class PartitionPolicyFileTest {
 				      drop: {}
 				"""));
 		String message = e.getMessage();
-		assertTrue(message.contains("policies[0].expiry.archive.schema: required"), message);
-		assertTrue(message.contains("policies[0].expiry.archive.maxPerRun"), message);
-		assertTrue(message.contains("policies[0].expiry.archive.into: unknown key"), message);
-		assertTrue(message.contains("policies[0].expiry.drop.after.weeks: unknown key"), message);
-		assertTrue(message.contains("policies[1].expiry.action: ARCHIVE is allowed by the apply only"), message);
-		assertTrue(message.contains("policies[1].expiry.drop.after: required"), message);
+		assertTrue(message.contains("partitions[0].expiry.archive.schema: required"), message);
+		assertTrue(message.contains("partitions[0].expiry.archive.maxPerRun"), message);
+		assertTrue(message.contains("partitions[0].expiry.archive.into: unknown key"), message);
+		assertTrue(message.contains("partitions[0].expiry.drop.after.weeks: unknown key"), message);
+		assertTrue(message.contains("partitions[1].expiry.action: ARCHIVE is allowed by the apply only"), message);
+		assertTrue(message.contains("partitions[1].expiry.drop.after: required"), message);
 	}
 
 	@Test
 	void readsTheMoveOfDefaultRows() {
-		PartitionPolicy policy = PartitionPolicyFile.read("""
-				policies:
+		PartitionPolicy policy = read("""
+				partitions:
 				  - id: events
 				    table: public.events
 				    interval: MONTH
@@ -268,8 +269,8 @@ class PartitionPolicyFileTest {
 
 	@Test
 	void requiresMaxRowsToMoveDefaultRows() {
-		CommandException e = assertThrows(CommandException.class, () -> PartitionPolicyFile.read("""
-				policies:
+		CommandException e = assertThrows(CommandException.class, () -> read("""
+				partitions:
 				  - id: a
 				    table: events
 				    interval: MONTH
@@ -286,17 +287,17 @@ class PartitionPolicyFileTest {
 				      limit: 3
 				"""));
 		String message = e.getMessage();
-		for (String expected : List.of("policies[0].defaultPartition.maxRows: required with moveRows",
-				"policies[1].defaultPartition.moveRows: true or false", "policies[1].defaultPartition.maxRows",
-				"policies[1].defaultPartition.limit: unknown key")) {
+		for (String expected : List.of("partitions[0].defaultPartition.maxRows: required with moveRows",
+				"partitions[1].defaultPartition.moveRows: true or false", "partitions[1].defaultPartition.maxRows",
+				"partitions[1].defaultPartition.limit: unknown key")) {
 			assertTrue(message.contains(expected), expected + " in " + message);
 		}
 	}
 
 	@Test
 	void readsHourAndYearPolicies() {
-		List<PartitionPolicy> policies = PartitionPolicyFile.read("""
-				policies:
+		List<PartitionPolicy> policies = read("""
+				partitions:
 				  - id: log-hourly
 				    table: access_log
 				    interval: HOUR
@@ -328,8 +329,8 @@ class PartitionPolicyFileTest {
 
 	@Test
 	void reportsErrorsOfHourAndYearPolicies() {
-		CommandException e = assertThrows(CommandException.class, () -> PartitionPolicyFile.read("""
-				policies:
+		CommandException e = assertThrows(CommandException.class, () -> read("""
+				partitions:
 				  - id: a
 				    table: a
 				    interval: MONTH
@@ -353,17 +354,17 @@ class PartitionPolicyFileTest {
 				    maxPartitions: 0
 				"""));
 		String message = e.getMessage();
-		for (String expected : List.of("policies[0].yearStartMonth: only a YEAR policy",
-				"policies[1].yearStartMonth: a month of 1 to 12",
-				"policies[2].retention: a HOUR policy keeps its partitions in hours", "policies[3].maxPartitions")) {
+		for (String expected : List.of("partitions[0].yearStartMonth: only a YEAR policy",
+				"partitions[1].yearStartMonth: a month of 1 to 12",
+				"partitions[2].retention: a HOUR policy keeps its partitions in hours", "partitions[3].maxPartitions")) {
 			assertTrue(message.contains(expected), expected + " in " + message);
 		}
 	}
 
 	@Test
 	void detachStillRequiresModeWhileDropPartitionAllowsOmittingMode() {
-		CommandException e = assertThrows(CommandException.class, () -> PartitionPolicyFile.read("""
-				policies:
+		CommandException e = assertThrows(CommandException.class, () -> read("""
+				partitions:
 				  - id: detach-no-mode
 				    table: public.events
 				    interval: MONTH
@@ -373,10 +374,10 @@ class PartitionPolicyFileTest {
 				    expiry:
 				      action: DETACH
 				"""));
-		assertTrue(e.getMessage().contains("policies[0].expiry.mode: required"), e.getMessage());
+		assertTrue(e.getMessage().contains("partitions[0].expiry.mode: required"), e.getMessage());
 
-		List<PartitionPolicy> policies = PartitionPolicyFile.read("""
-				policies:
+		List<PartitionPolicy> policies = read("""
+				partitions:
 				  - id: ch-drop
 				    table: analytics.events
 				    interval: MONTH
@@ -391,8 +392,8 @@ class PartitionPolicyFileTest {
 
 		// Invalid targetTable formats (3+ parts or blank parts) rejected in YAML and
 		// PartitionExpiry
-		CommandException badTarget = assertThrows(CommandException.class, () -> PartitionPolicyFile.read("""
-				policies:
+		CommandException badTarget = assertThrows(CommandException.class, () -> read("""
+				partitions:
 				  - id: ch-bad-move
 				    table: analytics.events
 				    interval: MONTH
@@ -403,14 +404,14 @@ class PartitionPolicyFileTest {
 				      action: MOVE
 				      targetTable: x.y.z
 				"""));
-		assertTrue(badTarget.getMessage().contains("policies[0].expiry.targetTable: use 'table' or 'schema.table'"),
+		assertTrue(badTarget.getMessage().contains("partitions[0].expiry.targetTable: use 'table' or 'schema.table'"),
 				badTarget.getMessage());
 		assertThrows(IllegalArgumentException.class, () -> PartitionExpiry.move("x.y.z", 1));
 		assertThrows(IllegalArgumentException.class, () -> PartitionExpiry.move(".events", 1));
 		assertThrows(IllegalArgumentException.class, () -> PartitionExpiry.move("db.", 1));
 
-		List<PartitionPolicy> quotedMove = PartitionPolicyFile.read("""
-				policies:
+		List<PartitionPolicy> quotedMove = read("""
+				partitions:
 				  - id: quoted-move
 				    table: analytics.events
 				    interval: MONTH
@@ -422,5 +423,9 @@ class PartitionPolicyFileTest {
 				      targetTable: '"My.Schema"."My.Tbl"'
 				""");
 		assertEquals("\"My.Schema\".\"My.Tbl\"", quotedMove.getFirst().expiry().targetTable());
+	}
+
+	private static List<PartitionPolicy> read(String yaml) {
+		return MaintenancePolicyFile.read(yaml).partitions();
 	}
 }

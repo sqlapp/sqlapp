@@ -1,4 +1,4 @@
-package dev.sqlapp.data.db.command.partition;
+package dev.sqlapp.data.db.command.maintenance;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -31,7 +31,7 @@ import com.zaxxer.hikari.HikariDataSource;
  * Runs the command on HSQLDB, which has no partition maintenance: the tables
  * are read and resolved, and the plan reports what is not supported.
  */
-class PlanPartitionMaintenanceCommandTest extends AbstractDbCommandTest {
+class PlanMaintenanceCommandTest extends AbstractDbCommandTest {
 
 	@TempDir
 	Path directory;
@@ -42,8 +42,8 @@ class PlanPartitionMaintenanceCommandTest extends AbstractDbCommandTest {
 		return file.toFile();
 	}
 
-	private PlanPartitionMaintenanceCommand command(File policyFile) {
-		PlanPartitionMaintenanceCommand command = new PlanPartitionMaintenanceCommand();
+	private PlanMaintenanceCommand command(File policyFile) {
+		PlanMaintenanceCommand command = new PlanMaintenanceCommand();
 		command.setDataSource(newDataSource());
 		command.setPolicyFile(policyFile);
 		command.setOutputFile(directory.resolve("out/plan.json").toFile());
@@ -58,7 +58,7 @@ class PlanPartitionMaintenanceCommandTest extends AbstractDbCommandTest {
 			this.dropTables(ds, "PART_EVENTS");
 			this.executeSql(ds, "CREATE TABLE PART_EVENTS (ID INT PRIMARY KEY, CREATED DATE)");
 			File file = policies("""
-					policies:
+					partitions:
 					  - id: events
 					    table: PUBLIC.PART_EVENTS
 					    interval: MONTH
@@ -68,14 +68,19 @@ class PlanPartitionMaintenanceCommandTest extends AbstractDbCommandTest {
 					    interval: MONTH
 					    timeZone: Asia/Tokyo
 					""");
-			PlanPartitionMaintenanceCommand command = command(file);
+			PlanMaintenanceCommand command = command(file);
 			CommandException e = assertThrows(CommandException.class, command::run);
 			assertTrue(e.getMessage().contains("unsupported 1, validation failed 1"), e.getMessage());
 			// the table is read and resolved; HSQLDB has no partition maintenance
-			assertEquals(Status.UNSUPPORTED, command.getResult().results().get(0).status());
-			assertEquals("PUBLIC", command.getResult().results().get(0).schemaName());
-			assertEquals(Status.VALIDATION_FAILED, command.getResult().results().get(1).status());
+			assertEquals(Status.UNSUPPORTED, command.getPartitionResult().results().get(0).status());
+			assertEquals("PUBLIC", command.getPartitionResult().results().get(0).schemaName());
+			assertEquals(Status.VALIDATION_FAILED, command.getPartitionResult().results().get(1).status());
 			String json = Files.readString(directory.resolve("out/plan.json"), StandardCharsets.UTF_8);
+			tools.jackson.databind.JsonNode plan = MaintenancePlanFile.read(json);
+			tools.jackson.databind.JsonNode partitions = MaintenancePlanFile.section(plan,
+					dev.sqlapp.data.db.maintenance.MaintenanceKind.PARTITIONS);
+			assertEquals(1, partitions.path("formatVersion").asInt());
+			assertEquals(1, plan.path("kinds").size());
 			assertTrue(json.contains("\"baseTime\" : \"2026-12-05T01:00:00Z\""), json);
 			assertTrue(json.contains("\"code\" : \"TABLE_NOT_FOUND\""), json);
 			assertTrue(json.contains("\"productName\" : \"HSQL Database Engine\""), json);
@@ -95,7 +100,7 @@ class PlanPartitionMaintenanceCommandTest extends AbstractDbCommandTest {
 			this.executeSql(ds, "CREATE TABLE PART_EVENTS (ID INT PRIMARY KEY, CREATED DATE)");
 			PartitionPolicy policy = new PartitionPolicy("events", "PUBLIC", "PART_EVENTS", PartitionInterval.MONTH,
 					ZoneId.of("UTC"), null, null, null);
-			Catalog catalog = new PlanPartitionMaintenanceCommand().readCatalog(connection,
+			Catalog catalog = new PlanMaintenanceCommand().readCatalog(connection,
 					DialectResolver.getInstance().getDialect(connection), List.of(policy));
 			Table child = catalog.getSchemas().get("PART_CHILDREN").getTables().get("PART_CHILD");
 			assertNotNull(child);
@@ -113,30 +118,30 @@ class PlanPartitionMaintenanceCommandTest extends AbstractDbCommandTest {
 	@Test
 	void doesNotFailWhenAskedNotTo() throws Exception {
 		File file = policies("""
-				policies:
+				partitions:
 				  - id: missing
 				    table: PUBLIC.PART_MISSING
 				    interval: DAY
 				    timeZone: UTC
 				""");
-		PlanPartitionMaintenanceCommand command = command(file);
+		PlanMaintenanceCommand command = command(file);
 		command.setFailOnProblems(false);
 		command.run();
-		assertEquals(Status.VALIDATION_FAILED, command.getResult().results().get(0).status());
+		assertEquals(Status.VALIDATION_FAILED, command.getPartitionResult().results().get(0).status());
 	}
 
 	@Test
 	void doesNotConnectWhenThePolicyFileHasErrors() throws Exception {
 		File file = policies("""
-				policies:
+				partitions:
 				  - id: bad
 				    table: events
 				    interval: WEEK
 				    timeZone: UTC
 				""");
-		PlanPartitionMaintenanceCommand command = new PlanPartitionMaintenanceCommand();
+		PlanMaintenanceCommand command = new PlanMaintenanceCommand();
 		command.setPolicyFile(file);
 		CommandException e = assertThrows(CommandException.class, command::run);
-		assertTrue(e.getMessage().contains("policies[0].interval"), e.getMessage());
+		assertTrue(e.getMessage().contains("partitions[0].interval"), e.getMessage());
 	}
 }

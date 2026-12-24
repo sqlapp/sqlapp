@@ -30,9 +30,9 @@ import org.testcontainers.containers.Network;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
 
-import dev.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
-import dev.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
+import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
+import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
+import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 
@@ -51,8 +51,8 @@ class YugabytePartitionMultiNodeTest {
 			+ "enable_object_locking_for_table_locks=true,"
 			+ "allowed_preview_flags_csv={ysql_yb_ddl_transaction_block_enabled,enable_object_locking_for_table_locks}";
 
-	private static final Set<PartitionExpiry.Action> ALL = Set.of(PartitionExpiry.Action.DETACH,
-			PartitionExpiry.Action.ARCHIVE, PartitionExpiry.Action.DROP);
+	private static final Set<MaintenanceOperation> ALL = Set.of(MaintenanceOperation.PARTITION_DETACH,
+			MaintenanceOperation.DETACHED_TABLE_ARCHIVE, MaintenanceOperation.DETACHED_TABLE_DROP);
 
 	private static Network network;
 
@@ -181,7 +181,7 @@ class YugabytePartitionMultiNodeTest {
 	private File policy(String table) throws Exception {
 		Path file = directory.resolve("policies-" + table + ".yaml");
 		Files.writeString(file, """
-				policies:
+				partitions:
 				  - id: %s
 				    table: public.%s
 				    interval: MONTH
@@ -200,20 +200,20 @@ class YugabytePartitionMultiNodeTest {
 		return file.toFile();
 	}
 
-	private ApplyPartitionMaintenanceCommand apply(javax.sql.DataSource dataSource, File policy) {
-		ApplyPartitionMaintenanceCommand command = new ApplyPartitionMaintenanceCommand();
+	private ApplyMaintenanceCommand apply(javax.sql.DataSource dataSource, File policy) {
+		ApplyMaintenanceCommand command = new ApplyMaintenanceCommand();
 		command.setDataSource(dataSource);
 		command.setPolicyFile(policy);
 		command.setRunDirectory(directory.resolve("runs").toFile());
-		command.setAllowedExpiryOperations(ALL);
+		command.setAllowedOperations(ALL);
 		command.setLockTimeout(Duration.ofSeconds(2));
 		return command;
 	}
 
 	private PartitionParentApplyResult run(javax.sql.DataSource dataSource, File policy) {
-		ApplyPartitionMaintenanceCommand command = apply(dataSource, policy);
+		ApplyMaintenanceCommand command = apply(dataSource, policy);
 		command.run();
-		return command.getResult().results().getFirst();
+		return command.getPartitionResult().results().getFirst();
 	}
 
 	/**
@@ -258,7 +258,7 @@ class YugabytePartitionMultiNodeTest {
 			createTable(sql, "planned");
 			File policy = policy("planned");
 			File output = directory.resolve("plan.json").toFile();
-			PlanPartitionMaintenanceCommand plan = new PlanPartitionMaintenanceCommand();
+			PlanMaintenanceCommand plan = new PlanMaintenanceCommand();
 			plan.setDataSource(SOURCES.getFirst());
 			plan.setPolicyFile(policy);
 			plan.setRunDirectory(directory.resolve("runs").toFile());
@@ -268,10 +268,10 @@ class YugabytePartitionMultiNodeTest {
 				assertNotEquals(query(connection, "SELECT system_identifier::text FROM pg_control_system()"),
 						query(other, "SELECT system_identifier::text FROM pg_control_system()"));
 			}
-			ApplyPartitionMaintenanceCommand command = apply(SOURCES.get(1), policy);
+			ApplyMaintenanceCommand command = apply(SOURCES.get(1), policy);
 			command.setApprovedPlanFile(output);
 			command.run();
-			PartitionParentApplyResult result = command.getResult().results().getFirst();
+			PartitionParentApplyResult result = command.getPartitionResult().results().getFirst();
 			assertEquals(PartitionExpiryResult.Status.APPLIED, result.expiry().status(), result.expiry().message());
 			assertEquals("false", partitionOf(connection, "planned_p202608"));
 		}

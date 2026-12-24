@@ -34,14 +34,14 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
 
-import dev.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
-import dev.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
+import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
+import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
+import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.informix.Informix;
 import dev.sqlapp.data.db.dialect.test.LostConnection;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
 import dev.sqlapp.data.db.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.partition.PartitionPlanIssue;
@@ -143,27 +143,27 @@ class InformixPartitionMaintenanceDockerTest {
 				+ "        after:\n" + "          months: 1\n";
 		Files.writeString(policyFile, yaml, StandardCharsets.UTF_8);
 
-		PlanPartitionMaintenanceCommand planCmd = new PlanPartitionMaintenanceCommand();
+		PlanMaintenanceCommand planCmd = new PlanMaintenanceCommand();
 		planCmd.setDataSource(ds);
 		planCmd.setPolicyFile(policyFile.toFile());
 		planCmd.run();
-		PartitionPolicyResult planned = planCmd.getResult().results().getFirst();
+		PartitionPolicyResult planned = planCmd.getPartitionResult().results().getFirst();
 		assertEquals(PartitionPolicyResult.Status.CHANGES, planned.status(), () -> planned.issues().toString());
 		assertEquals(2, planned.plan().creates().size());
 		assertEquals(1, planned.plan().expiries().size());
 		assertEquals(pOld, planned.plan().expiries().getFirst().name());
 
 		Path runDir = workDir.resolve("runs");
-		ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand applyCmd = new ApplyMaintenanceCommand();
 		applyCmd.setDataSource(ds);
 		applyCmd.setPolicyFile(policyFile.toFile());
 		applyCmd.setRunDirectory(runDir.toFile());
-		applyCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+		applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 		applyCmd.setLockTimeout(Duration.ofSeconds(5));
 		applyCmd.setStatementTimeout(Duration.ofSeconds(30));
 		applyCmd.run();
 
-		PartitionParentApplyResult applied = applyCmd.getResult().results().getFirst();
+		PartitionParentApplyResult applied = applyCmd.getPartitionResult().results().getFirst();
 		assertEquals(PartitionParentApplyResult.Status.APPLIED, applied.status(), applied::message);
 		assertEquals(PartitionExpiryResult.Status.APPLIED, applied.expiry().status(), () -> applied.expiry().message());
 
@@ -175,11 +175,11 @@ class InformixPartitionMaintenanceDockerTest {
 
 		// Age detach record past drop.after (1 month) and run DROP retirement
 		ageRecords(runDir);
-		ApplyPartitionMaintenanceCommand dropCmd = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand dropCmd = new ApplyMaintenanceCommand();
 		dropCmd.setDataSource(ds);
 		dropCmd.setPolicyFile(policyFile.toFile());
 		dropCmd.setRunDirectory(runDir.toFile());
-		dropCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+		dropCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 		dropCmd.run();
 
 		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
@@ -210,18 +210,18 @@ class InformixPartitionMaintenanceDockerTest {
 						+ "_p{start:yyyyMM}\"\n",
 				StandardCharsets.UTF_8);
 
-		PlanPartitionMaintenanceCommand blockedPlan = new PlanPartitionMaintenanceCommand();
+		PlanMaintenanceCommand blockedPlan = new PlanMaintenanceCommand();
 		blockedPlan.setDataSource(ds);
 		blockedPlan.setPolicyFile(noMovePolicy.toFile());
 		blockedPlan.setFailOnProblems(false);
 		blockedPlan.run();
-		PartitionPolicyResult blocked = blockedPlan.getResult().results().getFirst();
+		PartitionPolicyResult blocked = blockedPlan.getPartitionResult().results().getFirst();
 		assertEquals(PartitionPolicyResult.Status.VALIDATION_FAILED, blocked.status(),
 				() -> blocked.issues().toString());
 		assertTrue(blocked.issues().stream()
 				.anyMatch(i -> i.code() == PartitionPlanIssue.Code.DEFAULT_PARTITION_HAS_ROWS));
 
-		// With moveRows + allowDefaultRowMove -> ADD PARTITION ... BEFORE remainder
+		// With moveRows + PARTITION_DEFAULT_ROW_MOVE -> ADD PARTITION ... BEFORE remainder
 		// moves the row
 		Path movePolicy = workDir.resolve("move.yaml");
 		Files.writeString(movePolicy,
@@ -231,14 +231,14 @@ class InformixPartitionMaintenanceDockerTest {
 						+ "      maxRows: 100\n",
 				StandardCharsets.UTF_8);
 
-		ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand applyCmd = new ApplyMaintenanceCommand();
 		applyCmd.setDataSource(ds);
 		applyCmd.setPolicyFile(movePolicy.toFile());
 		applyCmd.setRunDirectory(workDir.resolve("runs").toFile());
-		applyCmd.setAllowDefaultRowMove(true);
+		applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE));
 		applyCmd.run();
-		assertEquals(PartitionParentApplyResult.Status.APPLIED, applyCmd.getResult().results().getFirst().status(),
-				() -> applyCmd.getResult().results().getFirst().message());
+		assertEquals(PartitionParentApplyResult.Status.APPLIED, applyCmd.getPartitionResult().results().getFirst().status(),
+				() -> applyCmd.getPartitionResult().results().getFirst().message());
 
 		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
 			assertEquals(1, count(st, "SELECT COUNT(*) FROM informix." + table));
@@ -270,13 +270,13 @@ class InformixPartitionMaintenanceDockerTest {
 						+ "_p{start:yyyyMM}\"\n",
 				StandardCharsets.UTF_8);
 
-		ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand applyCmd = new ApplyMaintenanceCommand();
 		applyCmd.setDataSource(ds);
 		applyCmd.setPolicyFile(policyFile.toFile());
 		applyCmd.setRunDirectory(workDir.resolve("runs").toFile());
 		applyCmd.run();
-		assertEquals(PartitionParentApplyResult.Status.APPLIED, applyCmd.getResult().results().getFirst().status(),
-				() -> applyCmd.getResult().results().getFirst().message());
+		assertEquals(PartitionParentApplyResult.Status.APPLIED, applyCmd.getPartitionResult().results().getFirst().status(),
+				() -> applyCmd.getPartitionResult().results().getFirst().message());
 
 		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
 			st.execute("INSERT INTO informix." + table + " VALUES (1, DATETIME(" + currentMonth
@@ -296,12 +296,12 @@ class InformixPartitionMaintenanceDockerTest {
 		Files.writeString(policyFile, "policies:\n" + "  - id: ifx-auto\n" + "    table: informix." + table + "\n"
 				+ "    interval: MONTH\n" + "    timeZone: UTC\n" + "    ahead: 1\n", StandardCharsets.UTF_8);
 
-		PlanPartitionMaintenanceCommand planCmd = new PlanPartitionMaintenanceCommand();
+		PlanMaintenanceCommand planCmd = new PlanMaintenanceCommand();
 		planCmd.setDataSource(ds);
 		planCmd.setPolicyFile(policyFile.toFile());
 		planCmd.setFailOnProblems(false);
 		planCmd.run();
-		assertEquals(PartitionPolicyResult.Status.UNSUPPORTED, planCmd.getResult().results().getFirst().status());
+		assertEquals(PartitionPolicyResult.Status.UNSUPPORTED, planCmd.getPartitionResult().results().getFirst().status());
 	}
 
 	private void verifyLostDetach(DataSource ds, boolean applied, Path workDir) throws Exception {
@@ -330,7 +330,7 @@ class InformixPartitionMaintenanceDockerTest {
 
 			Path policyFile = workDir.resolve("lost-policy.yaml");
 			Files.writeString(policyFile, """
-					policies:
+					partitions:
 					  - id: ifx-lost
 					    table: informix.%s
 					    interval: MONTH
@@ -367,11 +367,11 @@ class InformixPartitionMaintenanceDockerTest {
 	}
 
 	private static PartitionParentApplyResult applyLost(DataSource ds, Path policyFile, Path workDir) {
-		ApplyPartitionMaintenanceCommand apply = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand apply = new ApplyMaintenanceCommand();
 		apply.setDataSource(ds);
 		apply.setPolicyFile(policyFile.toFile());
 		apply.setRunDirectory(workDir.resolve("runs").toFile());
-		apply.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH));
+		apply.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH));
 		apply.setLockTimeout(Duration.ofSeconds(5));
 		apply.setStatementTimeout(Duration.ofSeconds(30));
 		try {
@@ -379,7 +379,7 @@ class InformixPartitionMaintenanceDockerTest {
 		} catch (CommandException e) {
 			// caller asserts the result of a run that did not succeed
 		}
-		return apply.getResult().results().getFirst();
+		return apply.getPartitionResult().results().getFirst();
 	}
 
 	private static void dropQuietly(Statement st, String qualified) {

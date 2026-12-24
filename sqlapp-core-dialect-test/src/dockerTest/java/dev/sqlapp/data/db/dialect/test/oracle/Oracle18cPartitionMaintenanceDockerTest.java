@@ -31,15 +31,15 @@ import org.junit.jupiter.api.io.TempDir;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 
-import dev.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
-import dev.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
+import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
+import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
+import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.oracle.Oracle18c;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
 import dev.sqlapp.data.db.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.partition.PartitionPolicyResult;
@@ -119,7 +119,7 @@ class Oracle18cPartitionMaintenanceDockerTest {
 
 				File policyFile = workDir.resolve("policy.yaml").toFile();
 				Files.writeString(policyFile.toPath(), """
-						policies:
+						partitions:
 						  - id: orders-18c
 						    table: %s.PM18_ORDERS
 						    interval: MONTH
@@ -144,25 +144,24 @@ class Oracle18cPartitionMaintenanceDockerTest {
 				File planFile = workDir.resolve("plan.json").toFile();
 				File runDir = workDir.resolve("runs").toFile();
 
-				PlanPartitionMaintenanceCommand planCmd = new PlanPartitionMaintenanceCommand();
+				PlanMaintenanceCommand planCmd = new PlanMaintenanceCommand();
 				planCmd.setDataSource(ds);
 				planCmd.setPolicyFile(policyFile);
 				planCmd.setOutputFile(planFile);
 				planCmd.setRunDirectory(runDir);
 				planCmd.run();
-				PartitionPolicyResult pr = planCmd.getResult().results().getFirst();
+				PartitionPolicyResult pr = planCmd.getPartitionResult().results().getFirst();
 				assertEquals(PartitionPolicyResult.Status.CHANGES, pr.status(), () -> pr.issues().toString());
 
-				ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();
+				ApplyMaintenanceCommand applyCmd = new ApplyMaintenanceCommand();
 				applyCmd.setDataSource(ds);
 				applyCmd.setPolicyFile(policyFile);
 				applyCmd.setApprovedPlanFile(planFile);
 				applyCmd.setRunDirectory(runDir);
-				applyCmd.setAllowDefaultRowMove(true);
-				applyCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+				applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE, MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 				applyCmd.run();
 
-				PartitionParentApplyResult applyResult = applyCmd.getResult().results().getFirst();
+				PartitionParentApplyResult applyResult = applyCmd.getPartitionResult().results().getFirst();
 				assertEquals(PartitionParentApplyResult.Status.APPLIED, applyResult.status(),
 						() -> applyResult.toString());
 				assertNotNull(applyResult.expiry());
@@ -175,19 +174,19 @@ class Oracle18cPartitionMaintenanceDockerTest {
 				// Age detach record and run DROP retirement
 				ageRecords(runDir.toPath());
 				File planFile2 = workDir.resolve("plan2.json").toFile();
-				PlanPartitionMaintenanceCommand planCmd2 = new PlanPartitionMaintenanceCommand();
+				PlanMaintenanceCommand planCmd2 = new PlanMaintenanceCommand();
 				planCmd2.setDataSource(ds);
 				planCmd2.setPolicyFile(policyFile);
 				planCmd2.setOutputFile(planFile2);
 				planCmd2.setRunDirectory(runDir);
 				planCmd2.run();
 
-				ApplyPartitionMaintenanceCommand dropCmd = new ApplyPartitionMaintenanceCommand();
+				ApplyMaintenanceCommand dropCmd = new ApplyMaintenanceCommand();
 				dropCmd.setDataSource(ds);
 				dropCmd.setPolicyFile(policyFile);
 				dropCmd.setApprovedPlanFile(planFile2);
 				dropCmd.setRunDirectory(runDir);
-				dropCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+				dropCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 				dropCmd.run();
 				assertFalse(tableExists(sql, pOld));
 

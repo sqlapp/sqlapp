@@ -47,8 +47,8 @@ class DbPluginTaskGroupTest {
 		assertTrue(byGroup.get(DbPlugin.GROUP_MIGRATION_MODEL).contains("runMigrationPipeline"));
 		assertTrue(byGroup.get(DbPlugin.GROUP_MIGRATION).contains("migration"));
 		assertTrue(byGroup.get(DbPlugin.GROUP_SCHEMA).contains("exportSchemaXml"));
-		assertTrue(byGroup.get(DbPlugin.GROUP_SCHEMA).contains("planPartitionMaintenance"));
-		assertTrue(byGroup.get(DbPlugin.GROUP_SCHEMA).contains("applyPartitionMaintenance"));
+		assertTrue(byGroup.get(DbPlugin.GROUP_SCHEMA).contains("planMaintenance"));
+		assertTrue(byGroup.get(DbPlugin.GROUP_SCHEMA).contains("applyMaintenance"));
 		assertTrue(byGroup.get(DbPlugin.GROUP_SCHEMA).contains("rehearseDdl"));
 		assertTrue(byGroup.get(DbPlugin.GROUP_BULK_MIGRATION).contains("executeBulkMigrationJob"));
 		assertTrue(byGroup.get(DbPlugin.GROUP_TRANSFER).contains("transferDatabase"));

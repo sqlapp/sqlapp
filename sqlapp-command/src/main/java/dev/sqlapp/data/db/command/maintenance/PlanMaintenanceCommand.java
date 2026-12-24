@@ -1,4 +1,4 @@
-package dev.sqlapp.data.db.command.partition;
+package dev.sqlapp.data.db.command.maintenance;
 
 import java.io.File;
 import java.io.IOException;
@@ -8,19 +8,25 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import dev.sqlapp.data.db.command.AbstractDataSourceCommand;
+import dev.sqlapp.data.db.command.exceptions.CommandException;
+import dev.sqlapp.data.db.command.partition.FileRunRecorder;
+import dev.sqlapp.data.db.command.partition.PartitionCatalogReader;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
-import dev.sqlapp.data.db.partition.DefaultPartitionRows;
-import dev.sqlapp.data.db.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.MaintenanceKind;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
+import dev.sqlapp.data.db.partition.DefaultPartitionRows;
 import dev.sqlapp.data.db.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.partition.PartitionEnvironment;
 import dev.sqlapp.data.db.partition.PartitionInspector;
+import dev.sqlapp.data.db.partition.PartitionKey;
 import dev.sqlapp.data.db.partition.PartitionMaintenance;
 import dev.sqlapp.data.db.partition.PartitionMaintenanceResult;
 import dev.sqlapp.data.db.partition.PartitionPlanOptions;
@@ -30,36 +36,42 @@ import dev.sqlapp.data.db.partition.PartitionPolicy;
 import dev.sqlapp.data.db.partition.PartitionPolicyResult;
 import dev.sqlapp.data.db.partition.PartitionRetirement;
 import dev.sqlapp.data.schemas.Catalog;
-import dev.sqlapp.data.db.command.exceptions.CommandException;
-
 import lombok.Getter;
 import lombok.Setter;
 
 /**
- * Plans partition maintenance from a policy file. It reads the database and
- * applies nothing.
+ * Plans database maintenance from a maintenance policy file. It reads the
+ * database and applies nothing.
  * <p>
- * The plan is written as JSON to {@link #getOutputFile()} when it is set, and
- * as text to the console. When a policy is UNSUPPORTED or VALIDATION_FAILED the
+ * The plan is written as JSON to {@link #getOutputFile()} when it is set, with
+ * one section for each kind planned (see {@link MaintenancePlanFile}), and as
+ * text to the console. When a policy is UNSUPPORTED or VALIDATION_FAILED the
  * command fails after writing the plan, unless {@link #isFailOnProblems()} is
  * {@code false}.
  * </p>
  */
 @Getter
 @Setter
-public class PlanPartitionMaintenanceCommand extends AbstractDataSourceCommand {
+public class PlanMaintenanceCommand extends AbstractDataSourceCommand {
 
-	/** YAML policy file. */
+	/** YAML maintenance policy file. */
 	private File policyFile;
 	/** JSON plan to write, or {@code null}. */
 	private File outputFile;
+	/** Kinds to plan; empty for every section of the policy file. */
+	private Set<MaintenanceKind> only = Set.of();
 	/** Time to plan for, or {@code null} for the current time. */
 	private Instant baseTime;
 	/**
 	 * Directory of the apply records, read to plan the archive and drop of detached
-	 * tables, or {@code null} for the default of the apply.
+	 * tables, or {@code null} for {@code <baseDirectory>/maintenance/runs}.
 	 */
 	private File runDirectory;
+	/**
+	 * Directory the default run directory is under, or {@code null} for the
+	 * directory of the policy file.
+	 */
+	private File baseDirectory;
 
 	/**
 	 * Fails when a policy is UNSUPPORTED or VALIDATION_FAILED, or an archive or
@@ -67,39 +79,58 @@ public class PlanPartitionMaintenanceCommand extends AbstractDataSourceCommand {
 	 */
 	private boolean failOnProblems = true;
 
-	private PartitionMaintenanceResult result;
+	/** Result of the partitions section, or {@code null} when it was not planned. */
+	private PartitionMaintenanceResult partitionResult;
 
-	private PartitionPlanTargets targets = PartitionPlanTargets.UNKNOWN;
+	private PartitionPlanTargets partitionTargets = PartitionPlanTargets.UNKNOWN;
 
 	@Override
 	protected void doRun() {
 		if (policyFile == null) {
 			throw new CommandException("policyFile is required");
 		}
-		final List<PartitionPolicy> policies = PartitionPolicyFile.read(policyFile);
+		final MaintenancePolicyFile.Policies policies = MaintenancePolicyFile.read(policyFile);
+		final Set<MaintenanceKind> kinds = MaintenanceKinds.select(policies, only);
+		final Map<MaintenanceKind, Map<String, Object>> sections = new EnumMap<>(MaintenanceKind.class);
+		final StringBuilder text = new StringBuilder();
+		if (kinds.contains(MaintenanceKind.PARTITIONS)) {
+			planPartitions(policies.partitions());
+			sections.put(MaintenanceKind.PARTITIONS, PartitionPlanReport.toMap(partitionResult, partitionTargets));
+			text.append("[").append(MaintenanceKind.PARTITIONS.sectionName()).append("]").append(System.lineSeparator())
+					.append(PartitionPlanReport.toText(partitionResult, partitionTargets));
+		}
+		if (outputFile != null) {
+			write(outputFile, MaintenancePlanFile.toJson(sections));
+		}
+		info(text.toString());
+		if (partitionResult != null) {
+			failOnPartitionProblems();
+		}
+	}
+
+	private void planPartitions(final List<PartitionPolicy> policies) {
 		executeNoTran(getDataSource(), connection -> {
 			final Dialect dialect = this.getDialect(connection);
 			final PartitionInspector inspector = dialect.createPartitionInspector();
 			final PartitionEnvironment environment = inspector != null ? inspector.observe(connection)
 					: observe(connection);
 			final Catalog catalog = readCatalog(connection, dialect, policies);
-			this.result = PartitionMaintenance.plan(catalog, policies,
+			this.partitionResult = PartitionMaintenance.plan(catalog, policies,
 					new PartitionPlanOptions(dialect, environment, baseTime,
 							DefaultPartitionRows.reader(connection, dialect.createPartitionApplySupport(),
 									dialect.createPartitionDdlFactory()),
 							PartitionKey.resolver(connection, dialect.createPartitionApplySupport())));
-			this.targets = targets(connection, dialect, result);
+			this.partitionTargets = targets(connection, dialect, partitionResult);
 		});
-		if (outputFile != null) {
-			write(outputFile, PartitionPlanReport.toJson(result, targets));
-		}
-		info(PartitionPlanReport.toText(result, targets));
-		if (failOnProblems && targets.hasRetirementErrors() && result.isSuccessful()) {
+	}
+
+	private void failOnPartitionProblems() {
+		if (failOnProblems && partitionTargets.hasRetirementErrors() && partitionResult.isSuccessful()) {
 			throw new CommandException(
 					"Partition maintenance plan has problems: the archive or drop of detached tables has errors");
 		}
-		if (failOnProblems && !result.isSuccessful()) {
-			final Map<PartitionPolicyResult.Status, Integer> summary = result.summary();
+		if (failOnProblems && !partitionResult.isSuccessful()) {
+			final Map<PartitionPolicyResult.Status, Integer> summary = partitionResult.summary();
 			throw new CommandException("Partition maintenance plan has problems: unsupported "
 					+ summary.get(PartitionPolicyResult.Status.UNSUPPORTED) + ", validation failed "
 					+ summary.get(PartitionPolicyResult.Status.VALIDATION_FAILED));
@@ -144,15 +175,11 @@ public class PlanPartitionMaintenanceCommand extends AbstractDataSourceCommand {
 	}
 
 	/**
-	 * @return directory of the apply records: the one set, or the default of the
-	 *         apply under the directory of the policy file
+	 * @return directory of the apply records: the one set, or
+	 *         {@code <baseDirectory>/maintenance/runs}
 	 */
 	public File runDirectory() {
-		if (runDirectory != null) {
-			return runDirectory;
-		}
-		return new File(policyFile.getAbsoluteFile().getParentFile(),
-				ApplyPartitionMaintenanceCommand.DEFAULT_RUN_DIRECTORY);
+		return MaintenanceRunDirectory.resolve(runDirectory, baseDirectory, policyFile);
 	}
 
 	private static PartitionEnvironment observe(Connection connection) throws SQLException {
@@ -176,7 +203,7 @@ public class PlanPartitionMaintenanceCommand extends AbstractDataSourceCommand {
 			}
 			Files.writeString(file.toPath(), text, StandardCharsets.UTF_8);
 		} catch (final IOException e) {
-			throw new CommandException("Partition maintenance plan cannot be written: " + file, e);
+			throw new CommandException("Maintenance plan cannot be written: " + file, e);
 		}
 	}
 }

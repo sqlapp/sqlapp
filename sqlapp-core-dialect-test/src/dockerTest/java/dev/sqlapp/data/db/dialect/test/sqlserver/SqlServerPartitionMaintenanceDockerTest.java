@@ -24,18 +24,17 @@ import java.util.UUID;
 
 import javax.sql.DataSource;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.testcontainers.mssqlserver.MSSQLServerContainer;
 
 import com.microsoft.sqlserver.jdbc.SQLServerDataSource;
-import dev.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
-import dev.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
+import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
+import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
+import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.dialect.test.LostConnection;
 import dev.sqlapp.data.db.partition.PartitionApplySupport;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
 import dev.sqlapp.data.db.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.partition.PartitionPlanIssue;
@@ -111,7 +110,7 @@ class SqlServerPartitionMaintenanceDockerTest {
 
 			File policyFile = workDir.resolve("policy.yaml").toFile();
 			Files.writeString(policyFile.toPath(), """
-					policies:
+					partitions:
 					  - id: orders-monthly
 					    table: dbo.orders
 					    interval: MONTH
@@ -132,27 +131,27 @@ class SqlServerPartitionMaintenanceDockerTest {
 			Instant now = Instant.now();
 
 			// 1. Plan
-			PlanPartitionMaintenanceCommand planCmd = new PlanPartitionMaintenanceCommand();
+			PlanMaintenanceCommand planCmd = new PlanMaintenanceCommand();
 			planCmd.setDataSource(ds);
 			planCmd.setPolicyFile(policyFile);
 			planCmd.setOutputFile(planFile);
 			planCmd.setRunDirectory(runDir);
 			planCmd.setBaseTime(now);
 			planCmd.run();
-			PartitionPolicyResult pr = planCmd.getResult().results().getFirst();
+			PartitionPolicyResult pr = planCmd.getPartitionResult().results().getFirst();
 			assertEquals(PartitionPolicyResult.Status.CHANGES, pr.status(), () -> pr.issues().toString());
 			assertEquals(2, pr.plan().creates().size(), () -> pr.plan().creates().toString());
 			assertEquals(1, pr.plan().expiries().size(), () -> pr.plan().expiries().toString());
 
 			// 2. Apply (create + detach via SWITCH & MERGE)
-			ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand applyCmd = new ApplyMaintenanceCommand();
 			applyCmd.setDataSource(ds);
 			applyCmd.setPolicyFile(policyFile);
 			applyCmd.setApprovedPlanFile(planFile);
 			applyCmd.setRunDirectory(runDir);
-			applyCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.ARCHIVE));
+			applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_ARCHIVE));
 			applyCmd.run();
-			PartitionParentApplyResult applyResult = applyCmd.getResult().results().getFirst();
+			PartitionParentApplyResult applyResult = applyCmd.getPartitionResult().results().getFirst();
 			assertEquals(PartitionParentApplyResult.Status.APPLIED, applyResult.status(), () -> applyResult.toString());
 			assertNotNull(applyResult.expiry());
 			assertEquals(PartitionExpiryResult.Status.APPLIED, applyResult.expiry().status(),
@@ -165,20 +164,20 @@ class SqlServerPartitionMaintenanceDockerTest {
 
 			// 3. Re-plan and ARCHIVE
 			File planFile2 = workDir.resolve("plan2.json").toFile();
-			PlanPartitionMaintenanceCommand planCmd2 = new PlanPartitionMaintenanceCommand();
+			PlanMaintenanceCommand planCmd2 = new PlanMaintenanceCommand();
 			planCmd2.setDataSource(ds);
 			planCmd2.setPolicyFile(policyFile);
 			planCmd2.setOutputFile(planFile2);
 			planCmd2.setRunDirectory(runDir);
 			planCmd2.run();
 
-			ApplyPartitionMaintenanceCommand archiveCmd = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand archiveCmd = new ApplyMaintenanceCommand();
 			archiveCmd.setDataSource(ds);
 			archiveCmd.setPolicyFile(policyFile);
 			archiveCmd.setApprovedPlanFile(planFile2);
 			archiveCmd.setRunDirectory(runDir);
 			archiveCmd
-					.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.ARCHIVE));
+					.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_ARCHIVE));
 			archiveCmd.run();
 			assertEquals(1, queryLong(sql, "SELECT COUNT(*) FROM archive." + expiredStaging));
 		}
@@ -204,7 +203,7 @@ class SqlServerPartitionMaintenanceDockerTest {
 
 			File policyFile = workDir.resolve("multi-policy.yaml").toFile();
 			Files.writeString(policyFile.toPath(), """
-					policies:
+					partitions:
 					  - id: multi-monthly
 					    table: dbo.multi
 					    interval: MONTH
@@ -217,13 +216,13 @@ class SqlServerPartitionMaintenanceDockerTest {
 					      mode: NORMAL
 					      maxPerRun: 2
 					""", StandardCharsets.UTF_8);
-			ApplyPartitionMaintenanceCommand apply = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand apply = new ApplyMaintenanceCommand();
 			apply.setDataSource(ds);
 			apply.setPolicyFile(policyFile);
 			apply.setRunDirectory(workDir.resolve("multi-runs").toFile());
-			apply.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH));
+			apply.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH));
 			apply.run();
-			PartitionParentApplyResult result = apply.getResult().results().getFirst();
+			PartitionParentApplyResult result = apply.getPartitionResult().results().getFirst();
 			assertEquals(PartitionExpiryResult.Status.APPLIED, result.expiry().status(), () -> result.toString());
 			assertEquals(2, result.expiry().partitions().size(), () -> result.toString());
 
@@ -270,19 +269,19 @@ class SqlServerPartitionMaintenanceDockerTest {
 			// Without moveRows, future row stops events_dt2 with DEFAULT_PARTITION_HAS_ROWS
 			File noMovePolicy = workDir.resolve("no-move.yaml").toFile();
 			Files.writeString(noMovePolicy.toPath(), """
-					policies:
+					partitions:
 					  - id: dt2-monthly
 					    table: dbo.events_dt2
 					    interval: MONTH
 					    timeZone: Asia/Tokyo
 					    ahead: 1
 					""", StandardCharsets.UTF_8);
-			PlanPartitionMaintenanceCommand blockedPlan = new PlanPartitionMaintenanceCommand();
+			PlanMaintenanceCommand blockedPlan = new PlanMaintenanceCommand();
 			blockedPlan.setDataSource(ds);
 			blockedPlan.setPolicyFile(noMovePolicy);
 			blockedPlan.setFailOnProblems(false);
 			blockedPlan.run();
-			PartitionPolicyResult blocked = blockedPlan.getResult().results().getFirst();
+			PartitionPolicyResult blocked = blockedPlan.getPartitionResult().results().getFirst();
 			assertEquals(PartitionPolicyResult.Status.VALIDATION_FAILED, blocked.status(),
 					() -> blocked.issues().toString());
 			assertTrue(blocked.issues().stream()
@@ -292,7 +291,7 @@ class SqlServerPartitionMaintenanceDockerTest {
 			// datetimeoffset succeed
 			File movePolicy = workDir.resolve("move.yaml").toFile();
 			Files.writeString(movePolicy.toPath(), """
-					policies:
+					partitions:
 					  - id: dt2-monthly
 					    table: dbo.events_dt2
 					    interval: MONTH
@@ -309,21 +308,21 @@ class SqlServerPartitionMaintenanceDockerTest {
 					""", StandardCharsets.UTF_8);
 			File planFile = workDir.resolve("move-plan.json").toFile();
 			File runDir = workDir.resolve("move-runs").toFile();
-			PlanPartitionMaintenanceCommand planCmd = new PlanPartitionMaintenanceCommand();
+			PlanMaintenanceCommand planCmd = new PlanMaintenanceCommand();
 			planCmd.setDataSource(ds);
 			planCmd.setPolicyFile(movePolicy);
 			planCmd.setOutputFile(planFile);
 			planCmd.setRunDirectory(runDir);
 			planCmd.run();
 
-			ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand applyCmd = new ApplyMaintenanceCommand();
 			applyCmd.setDataSource(ds);
 			applyCmd.setPolicyFile(movePolicy);
 			applyCmd.setApprovedPlanFile(planFile);
 			applyCmd.setRunDirectory(runDir);
-			applyCmd.setAllowDefaultRowMove(true);
+			applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE));
 			applyCmd.run();
-			for (PartitionParentApplyResult r : applyCmd.getResult().results()) {
+			for (PartitionParentApplyResult r : applyCmd.getPartitionResult().results()) {
 				assertEquals(PartitionParentApplyResult.Status.APPLIED, r.status(), () -> r.toString());
 			}
 			assertEquals(1, queryLong(sql, "SELECT COUNT(*) FROM dbo.events_dt2"));
@@ -342,7 +341,7 @@ class SqlServerPartitionMaintenanceDockerTest {
 		}
 		File policyFile = workDir.resolve("lock-policy.yaml").toFile();
 		Files.writeString(policyFile.toPath(), """
-				policies:
+				partitions:
 				  - id: lock-monthly
 				    table: dbo.lock_test
 				    interval: MONTH
@@ -351,7 +350,7 @@ class SqlServerPartitionMaintenanceDockerTest {
 				""", StandardCharsets.UTF_8);
 		File planFile = workDir.resolve("lock-plan.json").toFile();
 		File runDir = workDir.resolve("lock-runs").toFile();
-		PlanPartitionMaintenanceCommand planCmd = new PlanPartitionMaintenanceCommand();
+		PlanMaintenanceCommand planCmd = new PlanMaintenanceCommand();
 		planCmd.setDataSource(ds);
 		planCmd.setPolicyFile(policyFile);
 		planCmd.setOutputFile(planFile);
@@ -365,7 +364,7 @@ class SqlServerPartitionMaintenanceDockerTest {
 			try (Statement st = blocker.createStatement()) {
 				st.execute("UPDATE dbo.lock_test SET id = id WHERE id = 1");
 			}
-			ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand applyCmd = new ApplyMaintenanceCommand();
 			applyCmd.setDataSource(ds);
 			applyCmd.setPolicyFile(policyFile);
 			applyCmd.setApprovedPlanFile(planFile);
@@ -376,7 +375,7 @@ class SqlServerPartitionMaintenanceDockerTest {
 			} catch (Exception ignored) {
 				// Expected CommandException when apply fails with LOCK_TIMEOUT
 			}
-			PartitionParentApplyResult r = applyCmd.getResult().results().getFirst();
+			PartitionParentApplyResult r = applyCmd.getPartitionResult().results().getFirst();
 			assertEquals(PartitionParentApplyResult.Status.FAILED, r.status(), () -> r.toString());
 			assertEquals(PartitionApplySupport.FailureKind.LOCK_TIMEOUT, r.failureKind(), () -> r.toString());
 			blocker.rollback();
@@ -395,7 +394,7 @@ class SqlServerPartitionMaintenanceDockerTest {
 				st.execute("EXEC sp_getapplock @Resource = 'sqlapp:partition:" + objectId
 						+ "', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 0");
 			}
-			ApplyPartitionMaintenanceCommand concurrentCmd = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand concurrentCmd = new ApplyMaintenanceCommand();
 			concurrentCmd.setDataSource(ds);
 			concurrentCmd.setPolicyFile(policyFile);
 			concurrentCmd.setApprovedPlanFile(planFile);
@@ -405,7 +404,7 @@ class SqlServerPartitionMaintenanceDockerTest {
 			} catch (Exception ignored) {
 				// Expected CommandException when deferred
 			}
-			PartitionParentApplyResult r = concurrentCmd.getResult().results().getFirst();
+			PartitionParentApplyResult r = concurrentCmd.getPartitionResult().results().getFirst();
 			assertEquals(PartitionParentApplyResult.Status.DEFERRED_CONCURRENT, r.status(), () -> r.toString());
 			holder.rollback();
 		}
@@ -435,7 +434,7 @@ class SqlServerPartitionMaintenanceDockerTest {
 
 			File policyFile = workDir.resolve("fg-policy.yaml").toFile();
 			Files.writeString(policyFile.toPath(), """
-					policies:
+					partitions:
 					  - id: fg-monthly
 					    table: dbo.fg_orders
 					    interval: MONTH
@@ -455,19 +454,19 @@ class SqlServerPartitionMaintenanceDockerTest {
 
 			File planFile = workDir.resolve("fg-plan.json").toFile();
 			File runDir = workDir.resolve("fg-runs").toFile();
-			PlanPartitionMaintenanceCommand planCmd = new PlanPartitionMaintenanceCommand();
+			PlanMaintenanceCommand planCmd = new PlanMaintenanceCommand();
 			planCmd.setDataSource(ds);
 			planCmd.setPolicyFile(policyFile);
 			planCmd.setOutputFile(planFile);
 			planCmd.setRunDirectory(runDir);
 			planCmd.run();
 
-			ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand applyCmd = new ApplyMaintenanceCommand();
 			applyCmd.setDataSource(ds);
 			applyCmd.setPolicyFile(policyFile);
 			applyCmd.setApprovedPlanFile(planFile);
 			applyCmd.setRunDirectory(runDir);
-			applyCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+			applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 			applyCmd.run();
 
 			// Verify new partition landed on FG_CUSTOM
@@ -495,19 +494,19 @@ class SqlServerPartitionMaintenanceDockerTest {
 			}
 
 			File planFile2 = workDir.resolve("fg-plan2.json").toFile();
-			PlanPartitionMaintenanceCommand planCmd2 = new PlanPartitionMaintenanceCommand();
+			PlanMaintenanceCommand planCmd2 = new PlanMaintenanceCommand();
 			planCmd2.setDataSource(ds);
 			planCmd2.setPolicyFile(policyFile);
 			planCmd2.setOutputFile(planFile2);
 			planCmd2.setRunDirectory(runDir);
 			planCmd2.run();
 
-			ApplyPartitionMaintenanceCommand dropCmd = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand dropCmd = new ApplyMaintenanceCommand();
 			dropCmd.setDataSource(ds);
 			dropCmd.setPolicyFile(policyFile);
 			dropCmd.setApprovedPlanFile(planFile2);
 			dropCmd.setRunDirectory(runDir);
-			dropCmd.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.DROP));
+			dropCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 			dropCmd.run();
 
 			// Verify staging table was dropped
@@ -541,7 +540,7 @@ class SqlServerPartitionMaintenanceDockerTest {
 
 			File policyFile = workDir.resolve("lost-policy.yaml").toFile();
 			Files.writeString(policyFile.toPath(), """
-					policies:
+					partitions:
 					  - id: lost-monthly
 					    table: dbo.lost_orders
 					    interval: MONTH
@@ -581,17 +580,17 @@ class SqlServerPartitionMaintenanceDockerTest {
 	}
 
 	private static PartitionParentApplyResult applyLost(DataSource ds, File policyFile, Path workDir) {
-		ApplyPartitionMaintenanceCommand apply = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand apply = new ApplyMaintenanceCommand();
 		apply.setDataSource(ds);
 		apply.setPolicyFile(policyFile);
 		apply.setRunDirectory(workDir.resolve("runs").toFile());
-		apply.setAllowedExpiryOperations(Set.of(PartitionExpiry.Action.DETACH));
+		apply.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH));
 		try {
 			apply.run();
 		} catch (CommandException e) {
 			// caller asserts the result of a run that did not succeed
 		}
-		return apply.getResult().results().getFirst();
+		return apply.getPartitionResult().results().getFirst();
 	}
 
 	private static long queryLong(Statement sql, String query) throws SQLException {

@@ -34,6 +34,39 @@ GitHub repository URLs are unchanged. Regenerate generated code and documentatio
 that refers to the old packages. Schema XML element names and database SQL are
 unchanged by the package rename; custom class-name settings must be updated.
 
+## Unified maintenance tasks
+
+The partition tasks are replaced by the maintenance tasks of
+[Database maintenance](development/maintenance.md). Only the `partitions`
+kind is supported in this version.
+
+| Before | Now |
+|---|---|
+| `planPartitionMaintenance`, `PlanPartitionMaintenanceTask` | `planMaintenance`, `PlanMaintenanceTask` |
+| `applyPartitionMaintenance`, `ApplyPartitionMaintenanceTask` | `applyMaintenance`, `ApplyMaintenanceTask` |
+| `PlanPartitionMaintenanceCommand`, `ApplyPartitionMaintenanceCommand` | `PlanMaintenanceCommand`, `ApplyMaintenanceCommand` in `dev.sqlapp.data.db.command.maintenance` |
+| Policy file root `policies:` | Section `partitions:` of `maintenance.yaml`; a file with another root key is an error |
+| `allowedExpiryOperations`: `DETACH`, `FINALIZE`, `DROP_PARTITION`, `MOVE`, `ARCHIVE`, `DROP` | `allowedOperations`: `PARTITION_DETACH`, `PARTITION_FINALIZE`, `PARTITION_DROP`, `PARTITION_MOVE`, `DETACHED_TABLE_ARCHIVE`, `DETACHED_TABLE_DROP` |
+| `allowDefaultRowMove = true` | `PARTITION_DEFAULT_ROW_MOVE` in `allowedOperations` |
+| Default run directory `partition-maintenance/runs` | `maintenance/runs` |
+| Plan JSON with `policies` at the root | Plan JSON with the partition plan under `kinds.partitions` |
+| `getResult()`, `getTargets()` of the commands | `getPartitionResult()`, `getPartitionTargets()` |
+
+Rename the root key of the policy file, the task blocks and the task settings.
+Plans written by the old task are rejected: plan again before an apply with
+`approvedPlanFile`. The run records keep their format, but the apply needs them
+to finish pending detaches and to archive or drop detached tables; when
+`runDirectory` is not set and `partition-maintenance/runs` exists, both tasks
+stop and name both directories. Either set `runDirectory` to the old directory
+or move its contents to `maintenance/runs`.
+
+In `sqlapp-core`, `DatabaseIdentity` moves to `dev.sqlapp.data.db.maintenance`,
+`ParentTableIdentity` becomes `TableIdentity`, `PartitionRunInfo` becomes
+`MaintenanceRun`, and the session methods of `PartitionApplySupport` move to
+its new parent `MaintenanceSessionSupport`, where `resolveParent` is named
+`resolveTable`. `PartitionPolicyFile` reads only a `partitions` list;
+`MaintenancePolicyFile` reads the whole file.
+
 ## Index predicates, included columns and index matching
 
 SQL generation no longer drops an index predicate (`Index.where`) or included

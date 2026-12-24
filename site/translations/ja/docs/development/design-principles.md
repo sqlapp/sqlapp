@@ -81,8 +81,8 @@
   rename にします。DB から出力した Schema XML には宣言を入れられないため、
   Schema XML には書きません。[列の rename の宣言](../gradle-plugin/column-renames.md)
   を参照してください。(2026-12)
-- パーティションはスキーマ差分ではなく、パーティションポリシー（`planPartitionMaintenance`、
-  `applyPartitionMaintenance`）で保守します。スキーマ差分は既定で、両側にあるパーティション分割された
+- パーティションはスキーマ差分ではなく、パーティションポリシー（`planMaintenance`、
+  `applyMaintenance`）で保守します。スキーマ差分は既定で、両側にあるパーティション分割された
   表のパーティションを比較から外すので、作成も変更も削除もしません。`DefaultSchemaEqualsHandler` の
   `comparePartitions` で比較できます。新しいパーティション分割された表はパーティションごと作成し、
   パーティションキーは引き続き比較します。(2026-12)

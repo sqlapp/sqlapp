@@ -33,8 +33,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.testcontainers.mysql.MySQLContainer;
 
 import com.mysql.cj.jdbc.MysqlDataSource;
-import dev.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
+import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
+import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
 import dev.sqlapp.data.db.partition.PartitionExpiryResult.Status;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
@@ -52,11 +52,11 @@ class MySqlPartitionExpiryTest {
 
 	private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyyMM");
 
-	private static final Set<PartitionExpiry.Action> ALL = Set.of(PartitionExpiry.Action.DETACH,
-			PartitionExpiry.Action.ARCHIVE, PartitionExpiry.Action.DROP);
+	private static final Set<MaintenanceOperation> ALL = Set.of(MaintenanceOperation.PARTITION_DETACH,
+			MaintenanceOperation.DETACHED_TABLE_ARCHIVE, MaintenanceOperation.DETACHED_TABLE_DROP);
 
-	private static final Set<PartitionExpiry.Action> WITH_FINALIZE = Set.of(PartitionExpiry.Action.DETACH,
-			PartitionExpiry.Action.FINALIZE);
+	private static final Set<MaintenanceOperation> WITH_FINALIZE = Set.of(MaintenanceOperation.PARTITION_DETACH,
+			MaintenanceOperation.PARTITION_FINALIZE);
 
 	@TempDir
 	Path directory;
@@ -141,7 +141,7 @@ class MySqlPartitionExpiryTest {
 	private File policy(String table, String extra) throws Exception {
 		Path file = directory.resolve("policies-" + table + ".yaml");
 		Files.writeString(file, """
-				policies:
+				partitions:
 				  - id: %s
 				    table: test.%s
 				    interval: MONTH
@@ -155,29 +155,29 @@ class MySqlPartitionExpiryTest {
 		return file.toFile();
 	}
 
-	private ApplyPartitionMaintenanceCommand apply(MysqlDataSource dataSource, File policy,
-			Set<PartitionExpiry.Action> allowed) {
-		ApplyPartitionMaintenanceCommand command = new ApplyPartitionMaintenanceCommand();
+	private ApplyMaintenanceCommand apply(MysqlDataSource dataSource, File policy,
+			Set<MaintenanceOperation> allowed) {
+		ApplyMaintenanceCommand command = new ApplyMaintenanceCommand();
 		command.setDataSource(dataSource);
 		command.setPolicyFile(policy);
 		command.setRunDirectory(directory.resolve("runs").toFile());
-		command.setAllowedExpiryOperations(allowed);
+		command.setAllowedOperations(allowed);
 		command.setLockTimeout(Duration.ofSeconds(1));
 		return command;
 	}
 
 	private PartitionParentApplyResult run(MysqlDataSource dataSource, File policy,
-			Set<PartitionExpiry.Action> allowed) {
-		ApplyPartitionMaintenanceCommand command = apply(dataSource, policy, allowed);
+			Set<MaintenanceOperation> allowed) {
+		ApplyMaintenanceCommand command = apply(dataSource, policy, allowed);
 		command.run();
-		return command.getResult().results().getFirst();
+		return command.getPartitionResult().results().getFirst();
 	}
 
 	private PartitionParentApplyResult runFailing(MysqlDataSource dataSource, File policy,
-			Set<PartitionExpiry.Action> allowed) {
-		ApplyPartitionMaintenanceCommand command = apply(dataSource, policy, allowed);
+			Set<MaintenanceOperation> allowed) {
+		ApplyMaintenanceCommand command = apply(dataSource, policy, allowed);
 		assertThrows(CommandException.class, command::run);
-		return command.getResult().results().getFirst();
+		return command.getPartitionResult().results().getFirst();
 	}
 
 	/**

@@ -79,7 +79,7 @@ ALTER TABLE shop.orders LOCK=SHARED,
 
 - `MAXVALUE` パーティションがある計画はすべて警告し（`DEFAULT_PARTITION_PRESENT`）、分割の前にその行を `maxRows + 1` まで数えます（`NO_UNBOUNDED_ROWS`）。
 - 空の `MAXVALUE` パーティションは、オプションなしで分割します。コピーは空です。
-- 行のある `MAXVALUE` パーティションには、PostgreSQL と同じく既存のポリシーオプション `defaultPartition: {moveRows: true, maxRows: n}` とタスクオプション `allowDefaultRowMove` が必要です。すべての行がコピーされるので、`maxRows` は `MAXVALUE` パーティションの全行を制限します（超えると `DEFAULT_ROWS_OVER_LIMIT`）。
+- 行のある `MAXVALUE` パーティションには、PostgreSQL と同じく既存のポリシーオプション `defaultPartition: {moveRows: true, maxRows: n}` とタスクの操作 `PARTITION_DEFAULT_ROW_MOVE` が必要です。すべての行がコピーされるので、`maxRows` は `MAXVALUE` パーティションの全行を制限します（超えると `DEFAULT_ROWS_OVER_LIMIT`）。
 
 ### 期限切れ {#expiry}
 

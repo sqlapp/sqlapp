@@ -7,11 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Set;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -40,8 +40,9 @@ import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.utility.DockerImageName;
 
 import com.sap.db.jdbcext.DataSourceSAP;
-import dev.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
-import dev.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
+import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
+import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
+import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.dialect.test.LostConnection;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
@@ -105,7 +106,7 @@ class SapHanaPartitionMaintenanceDockerTest {
 
 			File policyNoMove = directory.resolve("policy-nomove.yaml").toFile();
 			Files.writeString(policyNoMove.toPath(), """
-					policies:
+					partitions:
 					  - id: orders-monthly
 					    table: HANA_PART_MAINT.ORDERS
 					    interval: MONTH
@@ -115,12 +116,12 @@ class SapHanaPartitionMaintenanceDockerTest {
 					      months: 1
 					""");
 
-			PlanPartitionMaintenanceCommand planBlocked = new PlanPartitionMaintenanceCommand();
+			PlanMaintenanceCommand planBlocked = new PlanMaintenanceCommand();
 			planBlocked.setDataSource(ds);
 			planBlocked.setPolicyFile(policyNoMove);
 			planBlocked.setFailOnProblems(false);
 			planBlocked.run();
-			PartitionPolicyResult blocked = planBlocked.getResult().results().getFirst();
+			PartitionPolicyResult blocked = planBlocked.getPartitionResult().results().getFirst();
 			assertEquals(PartitionPolicyResult.Status.VALIDATION_FAILED, blocked.status());
 			assertTrue(blocked.issues().stream()
 					.anyMatch(i -> i.code() == PartitionPlanIssue.Code.DEFAULT_PARTITION_HAS_ROWS));
@@ -128,7 +129,7 @@ class SapHanaPartitionMaintenanceDockerTest {
 
 			File policyMove = directory.resolve("policy-move.yaml").toFile();
 			Files.writeString(policyMove.toPath(), """
-					policies:
+					partitions:
 					  - id: orders-monthly
 					    table: HANA_PART_MAINT.ORDERS
 					    interval: MONTH
@@ -141,13 +142,13 @@ class SapHanaPartitionMaintenanceDockerTest {
 					      maxRows: 100
 					""");
 
-			ApplyPartitionMaintenanceCommand apply = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand apply = new ApplyMaintenanceCommand();
 			apply.setDataSource(ds);
 			apply.setPolicyFile(policyMove);
 			apply.setRunDirectory(directory.resolve("runs").toFile());
-			apply.setAllowDefaultRowMove(true);
+			apply.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE));
 			apply.run();
-			PartitionParentApplyResult applied = apply.getResult().results().getFirst();
+			PartitionParentApplyResult applied = apply.getPartitionResult().results().getFirst();
 			assertEquals(PartitionParentApplyResult.Status.APPLIED, applied.status());
 			assertEquals(2, applied.executedSql().size());
 
@@ -157,13 +158,13 @@ class SapHanaPartitionMaintenanceDockerTest {
 					"SELECT COUNT(*) FROM TABLE_PARTITIONS WHERE SCHEMA_NAME = 'HANA_PART_MAINT' AND TABLE_NAME = 'ORDERS'"));
 
 			// Re-planning should be NO_CHANGE
-			PlanPartitionMaintenanceCommand replan = new PlanPartitionMaintenanceCommand();
+			PlanMaintenanceCommand replan = new PlanMaintenanceCommand();
 			replan.setDataSource(ds);
 			replan.setPolicyFile(policyMove);
 			replan.run();
-			assertEquals(PartitionPolicyResult.Status.NO_CHANGE, replan.getResult().results().getFirst().status());
+			assertEquals(PartitionPolicyResult.Status.NO_CHANGE, replan.getPartitionResult().results().getFirst().status());
 			assertNotNull(mPlus1);
-			assertFalse(replan.getResult().results().getFirst().plan().expired().isEmpty());
+			assertFalse(replan.getPartitionResult().results().getFirst().plan().expired().isEmpty());
 		} finally {
 			try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
 				dropQuietly(sql, "DROP SCHEMA HANA_PART_MAINT CASCADE");
@@ -202,19 +203,19 @@ class SapHanaPartitionMaintenanceDockerTest {
 
 				File hourPolicy = directory.resolve("bare-hour-" + type + ".yaml").toFile();
 				Files.writeString(hourPolicy.toPath(), """
-						policies:
+						partitions:
 						  - id: bare-hour-%s
 						    table: HANA_PART_EXPR.%s
 						    interval: HOUR
 						    timeZone: UTC
 						    ahead: 1
 						""".formatted(type.toLowerCase(Locale.ROOT), tableName));
-				PlanPartitionMaintenanceCommand hourPlan = new PlanPartitionMaintenanceCommand();
+				PlanMaintenanceCommand hourPlan = new PlanMaintenanceCommand();
 				hourPlan.setDataSource(ds);
 				hourPlan.setPolicyFile(hourPolicy);
 				hourPlan.setFailOnProblems(false);
 				hourPlan.run();
-				PartitionPolicyResult hourRes = hourPlan.getResult().results().getFirst();
+				PartitionPolicyResult hourRes = hourPlan.getPartitionResult().results().getFirst();
 				assertEquals(PartitionPolicyResult.Status.UNSUPPORTED, hourRes.status(),
 						() -> hourRes.issues().toString());
 				assertTrue(hourRes.issues().stream()
@@ -222,20 +223,20 @@ class SapHanaPartitionMaintenanceDockerTest {
 
 				File monthPolicy = directory.resolve("bare-month-" + type + ".yaml").toFile();
 				Files.writeString(monthPolicy.toPath(), """
-						policies:
+						partitions:
 						  - id: bare-month-%s
 						    table: HANA_PART_EXPR.%s
 						    interval: MONTH
 						    timeZone: UTC
 						    ahead: 1
 						""".formatted(type.toLowerCase(Locale.ROOT), tableName));
-				ApplyPartitionMaintenanceCommand apply = new ApplyPartitionMaintenanceCommand();
+				ApplyMaintenanceCommand apply = new ApplyMaintenanceCommand();
 				apply.setDataSource(ds);
 				apply.setPolicyFile(monthPolicy);
 				apply.setRunDirectory(directory.resolve("runs-" + type).toFile());
 				apply.run();
 				assertEquals(PartitionParentApplyResult.Status.APPLIED,
-						apply.getResult().results().getFirst().status());
+						apply.getPartitionResult().results().getFirst().status());
 				sql.execute("INSERT INTO HANA_PART_EXPR." + tableName + " VALUES (1, '"
 						+ ts.format(currentMonth.atTime(12, 34, 56)) + "')");
 				assertEquals(1L, queryLong(sql, "SELECT COUNT(*) FROM HANA_PART_EXPR." + tableName));
@@ -251,7 +252,7 @@ class SapHanaPartitionMaintenanceDockerTest {
 
 			File hourExprPolicy = directory.resolve("expr-hour.yaml").toFile();
 			Files.writeString(hourExprPolicy.toPath(), """
-					policies:
+					partitions:
 					  - id: hourly-expr
 					    table: HANA_PART_EXPR.HOURLY_EVENTS
 					    interval: HOUR
@@ -261,24 +262,24 @@ class SapHanaPartitionMaintenanceDockerTest {
 					      moveRows: true
 					      maxRows: 100
 					""");
-			ApplyPartitionMaintenanceCommand applyHour = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand applyHour = new ApplyMaintenanceCommand();
 			applyHour.setDataSource(ds);
 			applyHour.setPolicyFile(hourExprPolicy);
 			applyHour.setRunDirectory(directory.resolve("runs-hour").toFile());
-			applyHour.setAllowDefaultRowMove(true);
+			applyHour.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE));
 			applyHour.run();
-			PartitionParentApplyResult hourApplied = applyHour.getResult().results().getFirst();
+			PartitionParentApplyResult hourApplied = applyHour.getPartitionResult().results().getFirst();
 			assertEquals(PartitionParentApplyResult.Status.APPLIED, hourApplied.status(), hourApplied::toString);
 			assertEquals(2, hourApplied.executedSql().size());
 			assertEquals(1L, queryLong(sql, "SELECT COUNT(*) FROM HANA_PART_EXPR.HOURLY_EVENTS WHERE ID = 1"));
 			assertEquals(4L, queryLong(sql,
 					"SELECT COUNT(*) FROM TABLE_PARTITIONS WHERE SCHEMA_NAME = 'HANA_PART_EXPR' AND TABLE_NAME = 'HOURLY_EVENTS'"));
 
-			PlanPartitionMaintenanceCommand replanHour = new PlanPartitionMaintenanceCommand();
+			PlanMaintenanceCommand replanHour = new PlanMaintenanceCommand();
 			replanHour.setDataSource(ds);
 			replanHour.setPolicyFile(hourExprPolicy);
 			replanHour.run();
-			assertEquals(PartitionPolicyResult.Status.NO_CHANGE, replanHour.getResult().results().getFirst().status());
+			assertEquals(PartitionPolicyResult.Status.NO_CHANGE, replanHour.getPartitionResult().results().getFirst().status());
 
 			// 3. MONTH(CREATED_AT) expression key on DATE
 			sql.execute("CREATE COLUMN TABLE HANA_PART_EXPR.MONTHLY_ORDERS"
@@ -286,28 +287,28 @@ class SapHanaPartitionMaintenanceDockerTest {
 					+ "PARTITION " + ym.format(prevMonth) + " <= VALUES < " + ym.format(currentMonth) + ")");
 			File monthExprPolicy = directory.resolve("expr-month.yaml").toFile();
 			Files.writeString(monthExprPolicy.toPath(), """
-					policies:
+					partitions:
 					  - id: monthly-expr
 					    table: HANA_PART_EXPR.MONTHLY_ORDERS
 					    interval: MONTH
 					    timeZone: UTC
 					    ahead: 1
 					""");
-			ApplyPartitionMaintenanceCommand applyMonth = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand applyMonth = new ApplyMaintenanceCommand();
 			applyMonth.setDataSource(ds);
 			applyMonth.setPolicyFile(monthExprPolicy);
 			applyMonth.setRunDirectory(directory.resolve("runs-month").toFile());
 			applyMonth.run();
 			assertEquals(PartitionParentApplyResult.Status.APPLIED,
-					applyMonth.getResult().results().getFirst().status());
+					applyMonth.getPartitionResult().results().getFirst().status());
 			sql.execute("INSERT INTO HANA_PART_EXPR.MONTHLY_ORDERS VALUES (1, '" + currentMonth.plusDays(2) + "')");
 			assertEquals(1L, queryLong(sql, "SELECT COUNT(*) FROM HANA_PART_EXPR.MONTHLY_ORDERS"));
 
-			PlanPartitionMaintenanceCommand replanMonth = new PlanPartitionMaintenanceCommand();
+			PlanMaintenanceCommand replanMonth = new PlanMaintenanceCommand();
 			replanMonth.setDataSource(ds);
 			replanMonth.setPolicyFile(monthExprPolicy);
 			replanMonth.run();
-			assertEquals(PartitionPolicyResult.Status.NO_CHANGE, replanMonth.getResult().results().getFirst().status());
+			assertEquals(PartitionPolicyResult.Status.NO_CHANGE, replanMonth.getPartitionResult().results().getFirst().status());
 
 			// 4. YEAR(CREATED_AT) expression key on DATE
 			int currentYear = currentMonth.getYear();
@@ -316,28 +317,28 @@ class SapHanaPartitionMaintenanceDockerTest {
 					+ "PARTITION " + (currentYear - 1) + " <= VALUES < " + currentYear + ")");
 			File yearExprPolicy = directory.resolve("expr-year.yaml").toFile();
 			Files.writeString(yearExprPolicy.toPath(), """
-					policies:
+					partitions:
 					  - id: yearly-expr
 					    table: HANA_PART_EXPR.YEARLY_ORDERS
 					    interval: YEAR
 					    timeZone: UTC
 					    ahead: 1
 					""");
-			ApplyPartitionMaintenanceCommand applyYear = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand applyYear = new ApplyMaintenanceCommand();
 			applyYear.setDataSource(ds);
 			applyYear.setPolicyFile(yearExprPolicy);
 			applyYear.setRunDirectory(directory.resolve("runs-year").toFile());
 			applyYear.run();
 			assertEquals(PartitionParentApplyResult.Status.APPLIED,
-					applyYear.getResult().results().getFirst().status());
+					applyYear.getPartitionResult().results().getFirst().status());
 			sql.execute("INSERT INTO HANA_PART_EXPR.YEARLY_ORDERS VALUES (1, '" + currentMonth + "')");
 			assertEquals(1L, queryLong(sql, "SELECT COUNT(*) FROM HANA_PART_EXPR.YEARLY_ORDERS"));
 
-			PlanPartitionMaintenanceCommand replanYear = new PlanPartitionMaintenanceCommand();
+			PlanMaintenanceCommand replanYear = new PlanMaintenanceCommand();
 			replanYear.setDataSource(ds);
 			replanYear.setPolicyFile(yearExprPolicy);
 			replanYear.run();
-			assertEquals(PartitionPolicyResult.Status.NO_CHANGE, replanYear.getResult().results().getFirst().status());
+			assertEquals(PartitionPolicyResult.Status.NO_CHANGE, replanYear.getPartitionResult().results().getFirst().status());
 		} finally {
 			try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
 				dropQuietly(sql, "DROP SCHEMA HANA_PART_EXPR CASCADE");
@@ -365,7 +366,7 @@ class SapHanaPartitionMaintenanceDockerTest {
 			Path work = Files.createTempDirectory(directory, "lost-");
 			File policyFile = work.resolve("policy.yaml").toFile();
 			Files.writeString(policyFile.toPath(), """
-					policies:
+					partitions:
 					  - id: orders-lost
 					    table: HANA_PART_LOST.ORDERS
 					    interval: MONTH
@@ -427,7 +428,7 @@ class SapHanaPartitionMaintenanceDockerTest {
 				Path work = Files.createTempDirectory(directory, "daily-");
 				File policyFile = work.resolve("policy.yaml").toFile();
 				Files.writeString(policyFile.toPath(), """
-						policies:
+						partitions:
 						  - id: events-daily
 						    table: HANA_PART_DAILY.EVENTS
 						    interval: DAY
@@ -446,7 +447,7 @@ class SapHanaPartitionMaintenanceDockerTest {
 	}
 
 	private static PartitionParentApplyResult applyLost(DataSource ds, File policyFile, Path work) {
-		ApplyPartitionMaintenanceCommand apply = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand apply = new ApplyMaintenanceCommand();
 		apply.setDataSource(ds);
 		apply.setPolicyFile(policyFile);
 		apply.setRunDirectory(work.resolve("runs").toFile());
@@ -455,7 +456,7 @@ class SapHanaPartitionMaintenanceDockerTest {
 		} catch (CommandException e) {
 			// the caller asserts the result of a run that did not succeed
 		}
-		return apply.getResult().results().getFirst();
+		return apply.getPartitionResult().results().getFirst();
 	}
 
 	private static DataSourceSAP dataSource() {

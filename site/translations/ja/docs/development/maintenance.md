@@ -1,7 +1,9 @@
 # データベースのメンテナンス: パーティション、行パージ、索引、統計を 1 つのワークフローで {#database-maintenance-one-workflow-for-partitions-row-purge-indexes-and-statistics}
 
-状態: 提案(2026-12-24)。既存のパーティションメンテナンスと、その上に作っている行パージの
-基礎部分を除き、この文書の内容はまだ実装されていません。
+状態: 提案(2026-12-24)。フェーズ 1 は、[フェーズ](#phases)が後に回した部分を除いて実装済みです
+(2026-12-25): `partitions` セクションを持つ `maintenance.yaml`、パーティションのタスクに代わる
+`planMaintenance` と `applyMaintenance`、最初の共通の型です。ほかのセクションは、まだ対応して
+いないものとして拒否します。行パージの基礎部分を除き、この文書の残りはまだ実装されていません。
 
 この仕様は、sqlapp の運用メンテナンス機能を 1 つのワークフロー
 `planMaintenance` / `applyMaintenance` と 1 つのポリシーファイルにまとめます。あわせて、
@@ -168,8 +170,15 @@ indexes:
 | `MaintenanceSessionSupport` | `PartitionApplySupport` のセッション部分 | どの種類にも必要な Dialect の操作: `identify`、`applyProblem`(例: 読み取り専用のデータベース)、`resolveTable`、`setTimeouts`、`tryLock`/`lock` とそのセッション単位の版、`currentTime`、`transactionEnded`、`runEnded` |
 | `MaintenanceRunRecorder` | `PartitionRunRecorder` を一般化 | 実行と各手順の開始と完了を、種類ごとの内容とともに記録 |
 | `MaintenanceRunContext` | 新規 | 同じ実行の前の手順が各テーブルに何をしたか |
-| `MaintenanceKind` | 新規 | 1 つの種類: ポリシーを計画し、その計画を適用する |
+| `MaintenanceKind` | 新規 | 実行する順に並べた種類と、そのセクション名 |
+| `MaintenanceOperation` | タスクの設定での `PartitionExpiry.Action` の名前 | [許可する操作](#allowed-operations)の操作と、それぞれの種類 |
+| `MaintenanceWorkflow` | 新規 | 1 つの種類: ポリシーを計画し、その計画を適用する |
 | `MaintenanceStatus.Category` | 新規 | 種類ごとのすべての状態に共通の分類 |
+
+フェーズ 1 では `DatabaseIdentity`、`MaintenanceRun`、`TableIdentity`、
+`MaintenanceSessionSupport`、`MaintenanceKind`、`MaintenanceOperation` を追加します。記録、
+実行コンテキスト、ワークフロー、状態の分類は、それを必要とする最初の種類とともに追加し、使う側が
+1 つではなく 2 つある状態で形を決めます。
 
 `PartitionApplySupport` は `MaintenanceSessionSupport` を継承し、パーティションの操作だけを
 残します。`Dialect` には `createMaintenanceSessionSupport()` を追加します。新しい種類には
@@ -223,7 +232,8 @@ indexes:
 
 - 実行ロックの名前空間は全種類で 1 つにし、テーブルの識別をキーにします。これは、いまの
   パーティションのロック名と、[行パージのメンテナンス](row-purge-maintenance.md)で提案している
-  別の名前空間を置き換えます。
+  別の名前空間を置き換えます。フェーズ 1 はパーティションのロック名を変えず、共有の名前空間は
+  フェーズ 2 の行パージとともに追加します。
 - 各種類は、そのテーブルを処理している間だけテーブルのロックを取り、実行全体では持ちません。
   そのため、長い索引の実行が止めるのは、処理中のテーブルだけです。
 - ロックは、いまのパーティションメンテナンスと同じく待たずに取ります。ロックを持たれていた
@@ -234,9 +244,11 @@ indexes:
   MySQL は `GET_LOCK`(64 文字を超える名前はハッシュにする)、その他の Dialect は既存の実装です。
 
 タイムアウトは種類ごとの違いが大きく、1 つの既定値を共有できません。`lockTimeout`
-(既定 `PT3S`)は共有します。`statementTimeout` はポリシーで種類ごとに設定します(既定は、
-パーティションがいまと同じ `PT30S`、行パージは行パージの既定値、索引は `PT2H`、統計は `PT1H`)。
-実行全体の `maxDuration`(既定なし)を使い切ると、どの種類も新しい操作を始めません。
+(既定 `PT3S`)は共有します。`applyMaintenance` の `statementTimeout`(既定は
+いまと同じ `PT30S`)は、文が短いパーティションに使います。行パージは行パージの既定値を持ち、
+索引と統計はポリシーで独自に設定します(既定は索引が `PT2H`、統計が `PT1H`)。1 回の再構築に
+何時間もかかることがあるためです。索引メンテナンスとともに追加する実行全体の `maxDuration`
+(既定なし)を使い切ると、どの種類も新しい操作を始めません。
 
 ## 許可する操作 {#allowed-operations}
 
@@ -277,11 +289,12 @@ indexes:
 
 ## 実行記録 {#run-records}
 
-- `runDirectory` の既定は `<project directory>/maintenance/runs` です。いまの
-  パーティションメンテナンスと同じく、1 回の実行が 1 つのディレクトリを書きます。
+- `runDirectory` の既定は、Gradle のタスクではプロジェクトディレクトリの下、コマンドでは
+  `baseDirectory`、それがなければポリシーファイルのディレクトリの下の `maintenance/runs` です。
+  いまのパーティションメンテナンスと同じく、1 回の実行が 1 つのディレクトリを書きます。
 - パーティションの記録はいまの内容のままなので、保留中の切り離し、`FINALIZE`、引退は引き続き
   それらを見つけられます。
-- 古い既定のディレクトリ `<project directory>/partition-maintenance/runs` が存在し、
+- 古い既定のディレクトリ `partition-maintenance/runs` が同じ基準のディレクトリに存在し、
   `runDirectory` を設定していない場合、plan と apply は両方のディレクトリを示すエラーで止まります。
   空のディレクトリで始めると、保留中の切り離しが知らないうちに終わらないまま残るためです。
 - 記録を書けない場合は、これまでどおり、その手順はデータベースを変更する前に止まります。
@@ -544,10 +557,11 @@ housekeeping:
 | 設定 | 意味 |
 |---|---|
 | `policyFile` | 必須。`maintenance.yaml`。 |
-| `outputFile` | JSON の計画。既定 `build/maintenance/plan.json`。 |
+| `outputFile` | JSON の計画。省略可能で、ないときは要約だけを出力する。 |
 | `only` | 計画する種類: `partitions`、`rowPurge`、`indexes`、`statistics`、`housekeeping`。既定はファイルのすべてのセクション。 |
 | `runDirectory` | 読む実行記録。既定 `<project directory>/maintenance/runs`。 |
 | `baseTime` | 再現できる計画のための、省略可能な固定の基準時刻。 |
+| `failOnProblems` | 適用できないポリシーがあるとき、計画を書いた後に失敗する。既定 `true`。 |
 
 `applyMaintenance`:
 
@@ -558,8 +572,9 @@ housekeeping:
 | `only` | 適用する種類。予定を分けるため(例: パーティションは毎日、索引は毎週)。既定はすべてのセクション。 |
 | `runDirectory` | 既定 `<project directory>/maintenance/runs`。 |
 | `allowedOperations` | [許可する操作](#allowed-operations)を参照。既定なし。 |
-| `maxDuration` | 実行の予算。既定なし。 |
+| `maxDuration` | 実行の予算。既定なし。索引メンテナンスとともに追加する。 |
 | `lockTimeout` | 既定 `PT3S`。 |
+| `statementTimeout` | 既定 `PT30S`。パーティションが使う。[ロックとタイムアウト](#locks-and-timeouts)を参照。 |
 | `maxClockSkew` | 既定 `PT5M`。無効にはできない。パーティションの期限切れと行パージが使う。 |
 
 ファイルにセクションがない種類を `only` に指定するとエラーです。
@@ -582,7 +597,8 @@ housekeeping:
   `PARTITION_DEFAULT_ROW_MOVE` になります。ポリシーの `expiry.action` の値
   (`DETACH`、`DROP_PARTITION`、`MOVE`)は変わりません。
 - 既定の実行ディレクトリが変わります。[実行記録](#run-records)を参照してください。
-- 実行ロックの名前が変わります。アップグレード中に古いバージョンと新しいバージョンを同時に実行すると
+- `planPartitionMaintenance` が書いた計画は `applyMaintenance` が拒否します。計画し直してください。
+- 実行ロックの名前はフェーズ 2 で変わります。アップグレード中に古いバージョンと新しいバージョンを同時に実行すると
   互いに排他しないので、両方を実行しないでください。
 - Java の型: `PartitionRunInfo` は `MaintenanceRun` に、`ParentTableIdentity` は
   `TableIdentity` になり、`DatabaseIdentity` は `dev.sqlapp.data.db.maintenance` に移り、
@@ -597,6 +613,7 @@ housekeeping:
    `planMaintenance`、`applyMaintenance` を追加し、同じ変更でパーティションのタスクを削除します。
    パーティションメンテナンスの動作は、[互換性](#compatibility)の項目以外は変わりません。既存の
    パーティションの単体テストと Docker テストは、意味を変えずにすべて通る必要があります。
+   共有のロックの名前空間と `maxDuration` は、それを必要とするフェーズ 2 と 3 に回します。
 2. **土台の上の行パージ。** [行パージのメンテナンス](row-purge-maintenance.md)のとおりの実データの
    メタデータ、適用、記録、Dialect の対応を、共有ロック、記録、実行コンテキストを使って作ります。
 3. **SQL Server の索引メンテナンス。** 計画、読み取り、SQL、適用、再開可能な操作の扱い。

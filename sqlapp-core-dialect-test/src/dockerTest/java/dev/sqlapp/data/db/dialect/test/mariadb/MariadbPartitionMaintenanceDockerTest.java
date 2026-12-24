@@ -34,8 +34,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mariadb.jdbc.MariaDbDataSource;
 import org.testcontainers.mariadb.MariaDBContainer;
 
-import dev.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
-import dev.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
+import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
+import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
+import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.mariadb.Mariadb10_50;
@@ -46,7 +47,6 @@ import dev.sqlapp.data.db.dialect.mariadb.partition.MariadbPartitionDdlFactory;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
 import dev.sqlapp.data.db.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult.Status;
@@ -66,11 +66,11 @@ class MariadbPartitionMaintenanceDockerTest {
 
 	private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyyMM");
 
-	private static final Set<PartitionExpiry.Action> ALL_EXPIRY = Set.of(PartitionExpiry.Action.DETACH,
-			PartitionExpiry.Action.ARCHIVE, PartitionExpiry.Action.DROP);
+	private static final Set<MaintenanceOperation> ALL_EXPIRY = Set.of(MaintenanceOperation.PARTITION_DETACH,
+			MaintenanceOperation.DETACHED_TABLE_ARCHIVE, MaintenanceOperation.DETACHED_TABLE_DROP);
 
-	private static final Set<PartitionExpiry.Action> DETACH_AND_FINALIZE = Set.of(PartitionExpiry.Action.DETACH,
-			PartitionExpiry.Action.FINALIZE);
+	private static final Set<MaintenanceOperation> DETACH_AND_FINALIZE = Set.of(MaintenanceOperation.PARTITION_DETACH,
+			MaintenanceOperation.PARTITION_FINALIZE);
 
 	@TempDir
 	Path directory;
@@ -243,7 +243,7 @@ class MariadbPartitionMaintenanceDockerTest {
 
 			Path runs = directory.resolve("runs-" + image.replace(':', '-'));
 			File policy = writePolicy("""
-					policies:
+					partitions:
 					  - id: orders-monthly
 					    table: test.%s
 					    interval: MONTH
@@ -266,7 +266,7 @@ class MariadbPartitionMaintenanceDockerTest {
 
 			// 1. Plan & write approved plan, then apply creation + detach
 			Path planFile = directory.resolve("plan-" + image.replace(':', '-') + ".json");
-			PlanPartitionMaintenanceCommand planCmd = new PlanPartitionMaintenanceCommand();
+			PlanMaintenanceCommand planCmd = new PlanMaintenanceCommand();
 			planCmd.setDataSource(ds);
 			planCmd.setPolicyFile(policy);
 			planCmd.setOutputFile(planFile.toFile());
@@ -274,15 +274,15 @@ class MariadbPartitionMaintenanceDockerTest {
 			planCmd.run();
 			assertTrue(Files.exists(planFile));
 
-			ApplyPartitionMaintenanceCommand apply1 = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand apply1 = new ApplyMaintenanceCommand();
 			apply1.setDataSource(ds);
 			apply1.setPolicyFile(policy);
 			apply1.setApprovedPlanFile(planFile.toFile());
 			apply1.setRunDirectory(runs.toFile());
-			apply1.setAllowedExpiryOperations(ALL_EXPIRY);
+			apply1.setAllowedOperations(ALL_EXPIRY);
 			apply1.run();
 
-			PartitionParentApplyResult res1 = apply1.getResult().results().get(0);
+			PartitionParentApplyResult res1 = apply1.getPartitionResult().results().get(0);
 			assertEquals(Status.APPLIED, res1.status(), res1.message());
 			assertEquals(PartitionExpiryResult.Status.APPLIED, res1.expiry().status(), res1.expiry().message());
 			if (expectNativeConvert) {
@@ -304,14 +304,14 @@ class MariadbPartitionMaintenanceDockerTest {
 			}
 
 			// 2. Next run archives the detached table to arch
-			ApplyPartitionMaintenanceCommand apply2 = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand apply2 = new ApplyMaintenanceCommand();
 			apply2.setDataSource(ds);
 			apply2.setPolicyFile(policy);
 			apply2.setRunDirectory(runs.toFile());
-			apply2.setAllowedExpiryOperations(ALL_EXPIRY);
+			apply2.setAllowedOperations(ALL_EXPIRY);
 			apply2.run();
 
-			PartitionParentApplyResult res2 = apply2.getResult().results().get(0);
+			PartitionParentApplyResult res2 = apply2.getPartitionResult().results().get(0);
 			assertEquals(Status.NO_CHANGE, res2.status());
 			assertEquals(PartitionExpiryResult.Status.APPLIED, res2.archive().status(), res2.archive().message());
 
@@ -323,14 +323,14 @@ class MariadbPartitionMaintenanceDockerTest {
 
 			// 3. Age confirmation record back and run drop
 			ageRecordsBackDays(runs, 5);
-			ApplyPartitionMaintenanceCommand apply3 = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand apply3 = new ApplyMaintenanceCommand();
 			apply3.setDataSource(ds);
 			apply3.setPolicyFile(policy);
 			apply3.setRunDirectory(runs.toFile());
-			apply3.setAllowedExpiryOperations(ALL_EXPIRY);
+			apply3.setAllowedOperations(ALL_EXPIRY);
 			apply3.run();
 
-			PartitionParentApplyResult res3 = apply3.getResult().results().get(0);
+			PartitionParentApplyResult res3 = apply3.getPartitionResult().results().get(0);
 			assertEquals(PartitionExpiryResult.Status.APPLIED, res3.drop().status(), res3.drop().message());
 			try (Connection c = ds.getConnection()) {
 				assertFalse(tableExists(c, "arch", oldPart));
@@ -371,7 +371,7 @@ class MariadbPartitionMaintenanceDockerTest {
 		}
 
 		File policy = writePolicy("""
-				policies:
+				partitions:
 				  - id: key-test
 				    table: test.%s
 				    interval: %s
@@ -379,13 +379,13 @@ class MariadbPartitionMaintenanceDockerTest {
 				    ahead: 1
 				""".formatted(table, interval, timeZone));
 
-		ApplyPartitionMaintenanceCommand cmd = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand cmd = new ApplyMaintenanceCommand();
 		cmd.setDataSource(ds);
 		cmd.setPolicyFile(policy);
 		cmd.setRunDirectory(directory.resolve("runs-key-" + table).toFile());
 		cmd.run();
 
-		PartitionParentApplyResult res = cmd.getResult().results().get(0);
+		PartitionParentApplyResult res = cmd.getPartitionResult().results().get(0);
 		assertEquals(Status.APPLIED, res.status(), res.message());
 		assertEquals(2, res.executedSql().size(), "Expected current + 1 ahead: " + res.executedSql());
 	}
@@ -405,23 +405,23 @@ class MariadbPartitionMaintenanceDockerTest {
 
 		// Without moveRows -> NOT_APPLIED with DEFAULT_PARTITION_HAS_ROWS
 		File strictPolicy = writePolicy("""
-				policies:
+				partitions:
 				  - id: maxval
 				    table: test.%s
 				    interval: MONTH
 				    timeZone: UTC
 				    ahead: 1
 				""".formatted(table));
-		ApplyPartitionMaintenanceCommand cmd1 = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand cmd1 = new ApplyMaintenanceCommand();
 		cmd1.setDataSource(ds);
 		cmd1.setPolicyFile(strictPolicy);
 		cmd1.setRunDirectory(directory.resolve("runs-maxval-1").toFile());
 		assertThrows(CommandException.class, cmd1::run);
-		assertEquals(Status.NOT_APPLIED, cmd1.getResult().results().get(0).status());
+		assertEquals(Status.NOT_APPLIED, cmd1.getPartitionResult().results().get(0).status());
 
-		// With moveRows + allowDefaultRowMove -> APPLIED
+		// With moveRows + PARTITION_DEFAULT_ROW_MOVE -> APPLIED
 		File movePolicy = writePolicy("""
-				policies:
+				partitions:
 				  - id: maxval
 				    table: test.%s
 				    interval: MONTH
@@ -431,13 +431,13 @@ class MariadbPartitionMaintenanceDockerTest {
 				      moveRows: true
 				      maxRows: 10
 				""".formatted(table));
-		ApplyPartitionMaintenanceCommand cmd2 = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand cmd2 = new ApplyMaintenanceCommand();
 		cmd2.setDataSource(ds);
 		cmd2.setPolicyFile(movePolicy);
 		cmd2.setRunDirectory(directory.resolve("runs-maxval-2").toFile());
-		cmd2.setAllowDefaultRowMove(true);
+		cmd2.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE));
 		cmd2.run();
-		assertEquals(Status.APPLIED, cmd2.getResult().results().get(0).status());
+		assertEquals(Status.APPLIED, cmd2.getPartitionResult().results().get(0).status());
 
 		try (Connection c = ds.getConnection()) {
 			assertEquals(1L, countRows(c, "test." + table));
@@ -481,7 +481,7 @@ class MariadbPartitionMaintenanceDockerTest {
 		// Verify lock_wait_timeout triggers LOCK_TIMEOUT when another transaction holds
 		// metadata lock
 		File policy = writePolicy("""
-				policies:
+				partitions:
 				  - id: lock-test
 				    table: test.%s
 				    interval: MONTH
@@ -493,14 +493,14 @@ class MariadbPartitionMaintenanceDockerTest {
 			try (Statement st = blocker.createStatement()) {
 				st.executeQuery("SELECT COUNT(*) FROM " + table).close();
 			}
-			ApplyPartitionMaintenanceCommand cmd = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand cmd = new ApplyMaintenanceCommand();
 			cmd.setDataSource(ds);
 			cmd.setPolicyFile(policy);
 			cmd.setRunDirectory(directory.resolve("runs-lock").toFile());
 			cmd.setLockTimeout(Duration.ofSeconds(1));
 			cmd.setStatementTimeout(Duration.ofSeconds(10));
 			assertThrows(CommandException.class, cmd::run);
-			PartitionParentApplyResult res = cmd.getResult().results().get(0);
+			PartitionParentApplyResult res = cmd.getPartitionResult().results().get(0);
 			assertEquals(Status.FAILED, res.status());
 			assertEquals(FailureKind.LOCK_TIMEOUT, res.failureKind(), res.message());
 			blocker.rollback();
@@ -524,7 +524,7 @@ class MariadbPartitionMaintenanceDockerTest {
 
 		Path runs = directory.resolve("runs-view-priv");
 		File policy = writePolicy("""
-				policies:
+				partitions:
 				  - id: view-test
 				    table: test.%s
 				    interval: MONTH
@@ -543,22 +543,22 @@ class MariadbPartitionMaintenanceDockerTest {
 				""".formatted(table));
 
 		// User without PROCESS cannot detach
-		ApplyPartitionMaintenanceCommand noPriv = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand noPriv = new ApplyMaintenanceCommand();
 		noPriv.setDataSource(user(main));
 		noPriv.setPolicyFile(policy);
 		noPriv.setRunDirectory(runs.toFile());
-		noPriv.setAllowedExpiryOperations(ALL_EXPIRY);
+		noPriv.setAllowedOperations(ALL_EXPIRY);
 		assertThrows(CommandException.class, noPriv::run);
-		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, noPriv.getResult().results().get(0).expiry().status());
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, noPriv.getPartitionResult().results().get(0).expiry().status());
 
 		// Root detaches successfully
-		ApplyPartitionMaintenanceCommand detach = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand detach = new ApplyMaintenanceCommand();
 		detach.setDataSource(ds);
 		detach.setPolicyFile(policy);
 		detach.setRunDirectory(runs.toFile());
-		detach.setAllowedExpiryOperations(ALL_EXPIRY);
+		detach.setAllowedOperations(ALL_EXPIRY);
 		detach.run();
-		assertEquals(PartitionExpiryResult.Status.APPLIED, detach.getResult().results().get(0).expiry().status());
+		assertEquals(PartitionExpiryResult.Status.APPLIED, detach.getPartitionResult().results().get(0).expiry().status());
 
 		// Create view referencing the detached table -> drop must be refused
 		String viewName = "v_" + oldPart;
@@ -567,13 +567,13 @@ class MariadbPartitionMaintenanceDockerTest {
 		}
 		ageRecordsBackDays(runs, 5);
 
-		ApplyPartitionMaintenanceCommand dropBlocked = new ApplyPartitionMaintenanceCommand();
+		ApplyMaintenanceCommand dropBlocked = new ApplyMaintenanceCommand();
 		dropBlocked.setDataSource(ds);
 		dropBlocked.setPolicyFile(policy);
 		dropBlocked.setRunDirectory(runs.toFile());
-		dropBlocked.setAllowedExpiryOperations(ALL_EXPIRY);
+		dropBlocked.setAllowedOperations(ALL_EXPIRY);
 		assertThrows(CommandException.class, dropBlocked::run);
-		PartitionExpiryResult dropRes = dropBlocked.getResult().results().get(0).drop();
+		PartitionExpiryResult dropRes = dropBlocked.getPartitionResult().results().get(0).drop();
 		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, dropRes.status(), dropRes.message());
 		assertTrue(dropRes.message().contains(viewName), dropRes.message());
 
@@ -604,7 +604,7 @@ class MariadbPartitionMaintenanceDockerTest {
 
 			Path runs = directory.resolve("runs-105-finalize");
 			File policyNoFinalize = writePolicy("""
-					policies:
+					partitions:
 					  - id: finalize-test
 					    table: test.%s
 					    interval: MONTH
@@ -625,31 +625,31 @@ class MariadbPartitionMaintenanceDockerTest {
 				try (Statement st = blocker.createStatement()) {
 					st.executeQuery("SELECT COUNT(*) FROM " + table).close();
 				}
-				ApplyPartitionMaintenanceCommand interrupted = new ApplyPartitionMaintenanceCommand();
+				ApplyMaintenanceCommand interrupted = new ApplyMaintenanceCommand();
 				interrupted.setDataSource(ds);
 				interrupted.setPolicyFile(policyNoFinalize);
 				interrupted.setRunDirectory(runs.toFile());
 				interrupted.setLockTimeout(Duration.ofSeconds(1));
 				interrupted.setStatementTimeout(Duration.ofSeconds(5));
-				interrupted.setAllowedExpiryOperations(DETACH_AND_FINALIZE);
+				interrupted.setAllowedOperations(DETACH_AND_FINALIZE);
 				assertThrows(CommandException.class, interrupted::run);
 				assertEquals(PartitionExpiryResult.Status.PENDING_DETACH,
-						interrupted.getResult().results().get(0).expiry().status());
+						interrupted.getPartitionResult().results().get(0).expiry().status());
 				blocker.rollback();
 			}
 
 			// Plan reports DETACH_PENDING
-			PlanPartitionMaintenanceCommand planPending = new PlanPartitionMaintenanceCommand();
+			PlanMaintenanceCommand planPending = new PlanMaintenanceCommand();
 			planPending.setDataSource(ds);
 			planPending.setPolicyFile(policyNoFinalize);
 			planPending.setRunDirectory(runs.toFile());
 			planPending.run();
-			assertTrue(planPending.getResult().results().get(0).issues().stream()
+			assertTrue(planPending.getPartitionResult().results().get(0).issues().stream()
 					.anyMatch(i -> i.code() == PartitionPlanIssue.Code.DETACH_PENDING));
 
 			// Now finish with finalizePending: true and FINALIZE allowed
 			File policyFinalize = writePolicy("""
-					policies:
+					partitions:
 					  - id: finalize-test
 					    table: test.%s
 					    interval: MONTH
@@ -663,14 +663,14 @@ class MariadbPartitionMaintenanceDockerTest {
 					      maxPerRun: 1
 					      finalizePending: true
 					""".formatted(table));
-			ApplyPartitionMaintenanceCommand finalize = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand finalize = new ApplyMaintenanceCommand();
 			finalize.setDataSource(ds);
 			finalize.setPolicyFile(policyFinalize);
 			finalize.setRunDirectory(runs.toFile());
-			finalize.setAllowedExpiryOperations(DETACH_AND_FINALIZE);
+			finalize.setAllowedOperations(DETACH_AND_FINALIZE);
 			finalize.run();
 
-			PartitionParentApplyResult res = finalize.getResult().results().get(0);
+			PartitionParentApplyResult res = finalize.getPartitionResult().results().get(0);
 			assertEquals(PartitionExpiryResult.Status.APPLIED, res.recovery().status(), res.recovery().message());
 			try (Connection c = ds.getConnection()) {
 				assertFalse(partitionNames(c, table).contains(oldPart));
@@ -718,7 +718,7 @@ class MariadbPartitionMaintenanceDockerTest {
 				assertEquals(2, countRows(c, "test." + table + " PARTITION (" + oldPart + ")"));
 			}
 			File policy = writePolicy("""
-					policies:
+					partitions:
 					  - id: %s
 					    table: test.%s
 					    interval: MONTH
@@ -731,13 +731,13 @@ class MariadbPartitionMaintenanceDockerTest {
 					      mode: NORMAL
 					""".formatted(table, table));
 			Path runs = directory.resolve("runs-" + table);
-			ApplyPartitionMaintenanceCommand stopped = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand stopped = new ApplyMaintenanceCommand();
 			stopped.setDataSource(ds);
 			stopped.setPolicyFile(policy);
 			stopped.setRunDirectory(runs.toFile());
-			stopped.setAllowedExpiryOperations(ALL_EXPIRY);
+			stopped.setAllowedOperations(ALL_EXPIRY);
 			assertThrows(CommandException.class, stopped::run);
-			PartitionExpiryResult failed = stopped.getResult().results().get(0).expiry();
+			PartitionExpiryResult failed = stopped.getPartitionResult().results().get(0).expiry();
 			assertEquals(PartitionExpiryResult.Status.FAILED, failed.status(), failed.message());
 			assertTrue(failed.message().contains("partition key is NULL"), failed.message());
 			try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
@@ -749,13 +749,13 @@ class MariadbPartitionMaintenanceDockerTest {
 				st.execute("INSERT INTO test." + table + " VALUES (3, '" + oldMonth.plusDays(5) + "')");
 				st.execute("DELETE FROM test." + table + " WHERE id IN (2, 3)");
 			}
-			ApplyPartitionMaintenanceCommand applied = new ApplyPartitionMaintenanceCommand();
+			ApplyMaintenanceCommand applied = new ApplyMaintenanceCommand();
 			applied.setDataSource(ds);
 			applied.setPolicyFile(policy);
 			applied.setRunDirectory(runs.toFile());
-			applied.setAllowedExpiryOperations(ALL_EXPIRY);
+			applied.setAllowedOperations(ALL_EXPIRY);
 			applied.run();
-			PartitionExpiryResult detached = applied.getResult().results().get(0).expiry();
+			PartitionExpiryResult detached = applied.getPartitionResult().results().get(0).expiry();
 			assertEquals(PartitionExpiryResult.Status.APPLIED, detached.status(), detached.message());
 			if (db == main && !columns) {
 				// the key is read under the lock of the conversion

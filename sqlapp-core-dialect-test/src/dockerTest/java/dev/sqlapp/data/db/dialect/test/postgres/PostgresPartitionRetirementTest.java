@@ -32,10 +32,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.PortBinding;
 import com.github.dockerjava.api.model.Ports.Binding;
-import dev.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
-import dev.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
+import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
+import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
+import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
 import dev.sqlapp.data.db.partition.PartitionExpiryResult.Status;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
@@ -49,8 +49,8 @@ import dev.sqlapp.data.db.command.exceptions.CommandException;
  */
 class PostgresPartitionRetirementTest {
 
-	private static final Set<PartitionExpiry.Action> ALL = Set.of(PartitionExpiry.Action.DETACH,
-			PartitionExpiry.Action.ARCHIVE, PartitionExpiry.Action.DROP);
+	private static final Set<MaintenanceOperation> ALL = Set.of(MaintenanceOperation.PARTITION_DETACH,
+			MaintenanceOperation.DETACHED_TABLE_ARCHIVE, MaintenanceOperation.DETACHED_TABLE_DROP);
 
 	@TempDir
 	Path directory;
@@ -113,7 +113,7 @@ class PostgresPartitionRetirementTest {
 	private File policy(String table, String expiryExtra) throws Exception {
 		Path file = directory.resolve("policies-" + table + ".yaml");
 		Files.writeString(file, """
-				policies:
+				partitions:
 				  - id: %s
 				    table: public.%s
 				    interval: MONTH
@@ -127,29 +127,29 @@ class PostgresPartitionRetirementTest {
 		return file.toFile();
 	}
 
-	private ApplyPartitionMaintenanceCommand apply(PGSimpleDataSource dataSource, File policy) {
-		ApplyPartitionMaintenanceCommand command = new ApplyPartitionMaintenanceCommand();
+	private ApplyMaintenanceCommand apply(PGSimpleDataSource dataSource, File policy) {
+		ApplyMaintenanceCommand command = new ApplyMaintenanceCommand();
 		command.setDataSource(dataSource);
 		command.setPolicyFile(policy);
 		command.setRunDirectory(directory.resolve("runs").toFile());
-		command.setAllowedExpiryOperations(ALL);
+		command.setAllowedOperations(ALL);
 		command.setLockTimeout(Duration.ofMillis(500));
 		return command;
 	}
 
 	private PartitionParentApplyResult run(PGSimpleDataSource dataSource, File policy) {
-		ApplyPartitionMaintenanceCommand command = apply(dataSource, policy);
+		ApplyMaintenanceCommand command = apply(dataSource, policy);
 		command.run();
-		return command.getResult().results().getFirst();
+		return command.getPartitionResult().results().getFirst();
 	}
 
 	private PartitionParentApplyResult runFailing(PGSimpleDataSource dataSource, File policy, String approved) {
-		ApplyPartitionMaintenanceCommand command = apply(dataSource, policy);
+		ApplyMaintenanceCommand command = apply(dataSource, policy);
 		if (approved != null) {
 			command.setApprovedPlanFile(new File(approved));
 		}
 		assertThrows(CommandException.class, command::run);
-		return command.getResult().results().getFirst();
+		return command.getPartitionResult().results().getFirst();
 	}
 
 	/**
@@ -265,7 +265,7 @@ class PostgresPartitionRetirementTest {
 					""");
 			run(dataSource, policy);
 			sql.execute("CREATE TABLE archive.clash_p202608_pkey (x int)");
-			PlanPartitionMaintenanceCommand plan = new PlanPartitionMaintenanceCommand();
+			PlanMaintenanceCommand plan = new PlanMaintenanceCommand();
 			plan.setDataSource(dataSource);
 			plan.setPolicyFile(policy);
 			plan.setRunDirectory(directory.resolve("runs").toFile());
@@ -294,7 +294,7 @@ class PostgresPartitionRetirementTest {
 					""");
 			run(dataSource, policy);
 			File output = directory.resolve("approved-plan.json").toFile();
-			PlanPartitionMaintenanceCommand plan = new PlanPartitionMaintenanceCommand();
+			PlanMaintenanceCommand plan = new PlanMaintenanceCommand();
 			plan.setDataSource(dataSource);
 			plan.setPolicyFile(policy);
 			plan.setRunDirectory(directory.resolve("runs").toFile());
@@ -312,16 +312,16 @@ class PostgresPartitionRetirementTest {
 			assertEquals("public", schemaOf(connection, "approved_kept"));
 			sql.execute("ALTER TABLE public.approved_kept RENAME TO approved_p202608");
 			// the rejected run detached the next partition, so plan again
-			plan = new PlanPartitionMaintenanceCommand();
+			plan = new PlanMaintenanceCommand();
 			plan.setDataSource(dataSource);
 			plan.setPolicyFile(policy);
 			plan.setRunDirectory(directory.resolve("runs").toFile());
 			plan.setOutputFile(output);
 			plan.run();
-			ApplyPartitionMaintenanceCommand command = apply(dataSource, policy);
+			ApplyMaintenanceCommand command = apply(dataSource, policy);
 			command.setApprovedPlanFile(output);
 			command.run();
-			assertEquals(Status.APPLIED, command.getResult().results().getFirst().archive().status());
+			assertEquals(Status.APPLIED, command.getPartitionResult().results().getFirst().archive().status());
 			assertEquals("archive", schemaOf(connection, "approved_p202608"));
 		}
 	}
@@ -379,7 +379,7 @@ class PostgresPartitionRetirementTest {
 			sql.execute("ALTER TABLE owned.shared_p202608 OWNER TO retire_child");
 			Path file = directory.resolve("owned.yaml");
 			Files.writeString(file, """
-					policies:
+					partitions:
 					  - id: shared
 					    table: owned.shared
 					    interval: MONTH

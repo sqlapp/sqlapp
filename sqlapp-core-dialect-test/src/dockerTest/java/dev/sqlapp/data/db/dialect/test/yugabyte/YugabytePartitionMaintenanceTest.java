@@ -28,10 +28,10 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
 
-import dev.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
-import dev.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
+import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
+import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
+import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
 import dev.sqlapp.data.db.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
@@ -52,8 +52,8 @@ class YugabytePartitionMaintenanceTest {
 
 	private static final String LOCK_FLAG = "enable_object_locking_for_table_locks=true";
 
-	private static final Set<PartitionExpiry.Action> ALL = Set.of(PartitionExpiry.Action.DETACH,
-			PartitionExpiry.Action.ARCHIVE, PartitionExpiry.Action.DROP);
+	private static final Set<MaintenanceOperation> ALL = Set.of(MaintenanceOperation.PARTITION_DETACH,
+			MaintenanceOperation.DETACHED_TABLE_ARCHIVE, MaintenanceOperation.DETACHED_TABLE_DROP);
 
 	@TempDir
 	Path directory;
@@ -115,7 +115,7 @@ class YugabytePartitionMaintenanceTest {
 	private File policy(String table) throws Exception {
 		Path file = directory.resolve("policies-" + table + ".yaml");
 		Files.writeString(file, """
-				policies:
+				partitions:
 				  - id: %s
 				    table: public.%s
 				    interval: MONTH
@@ -134,26 +134,26 @@ class YugabytePartitionMaintenanceTest {
 		return file.toFile();
 	}
 
-	private ApplyPartitionMaintenanceCommand apply(PGSimpleDataSource dataSource, File policy) {
-		ApplyPartitionMaintenanceCommand command = new ApplyPartitionMaintenanceCommand();
+	private ApplyMaintenanceCommand apply(PGSimpleDataSource dataSource, File policy) {
+		ApplyMaintenanceCommand command = new ApplyMaintenanceCommand();
 		command.setDataSource(dataSource);
 		command.setPolicyFile(policy);
 		command.setRunDirectory(directory.resolve("runs").toFile());
-		command.setAllowedExpiryOperations(ALL);
+		command.setAllowedOperations(ALL);
 		command.setLockTimeout(Duration.ofMillis(500));
 		return command;
 	}
 
 	private PartitionParentApplyResult run(PGSimpleDataSource dataSource, File policy) {
-		ApplyPartitionMaintenanceCommand command = apply(dataSource, policy);
+		ApplyMaintenanceCommand command = apply(dataSource, policy);
 		command.run();
-		return command.getResult().results().getFirst();
+		return command.getPartitionResult().results().getFirst();
 	}
 
 	private PartitionParentApplyResult runFailing(PGSimpleDataSource dataSource, File policy) {
-		ApplyPartitionMaintenanceCommand command = apply(dataSource, policy);
+		ApplyMaintenanceCommand command = apply(dataSource, policy);
 		assertThrows(CommandException.class, command::run);
-		return command.getResult().results().getFirst();
+		return command.getPartitionResult().results().getFirst();
 	}
 
 	/**
@@ -204,7 +204,7 @@ class YugabytePartitionMaintenanceTest {
 	private File movePolicy(String table) throws Exception {
 		Path file = directory.resolve("policies-" + table + ".yaml");
 		Files.writeString(file, """
-				policies:
+				partitions:
 				  - id: %s
 				    table: public.%s
 				    interval: MONTH
@@ -217,14 +217,14 @@ class YugabytePartitionMaintenanceTest {
 	}
 
 	private PartitionParentApplyResult move(PGSimpleDataSource dataSource, File policy, boolean failing) {
-		ApplyPartitionMaintenanceCommand command = apply(dataSource, policy);
-		command.setAllowDefaultRowMove(true);
+		ApplyMaintenanceCommand command = apply(dataSource, policy);
+		command.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE));
 		if (failing) {
 			assertThrows(CommandException.class, command::run);
 		} else {
 			command.run();
 		}
-		return command.getResult().results().getFirst();
+		return command.getPartitionResult().results().getFirst();
 	}
 
 	@Test
@@ -329,7 +329,7 @@ class YugabytePartitionMaintenanceTest {
 				createTable(sql, "events");
 				File policy = policy("events");
 				// a plan is still made
-				PlanPartitionMaintenanceCommand plan = new PlanPartitionMaintenanceCommand();
+				PlanMaintenanceCommand plan = new PlanMaintenanceCommand();
 				plan.setDataSource(dataSource);
 				plan.setPolicyFile(policy);
 				plan.setRunDirectory(directory.resolve("runs").toFile());

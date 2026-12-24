@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Set;
 import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -35,11 +36,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.testcontainers.mysql.MySQLContainer;
 
 import com.mysql.cj.jdbc.MysqlDataSource;
-import dev.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
+import dev.sqlapp.data.db.command.maintenance.MaintenancePolicyFile;
+import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
+import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
 import dev.sqlapp.data.db.command.partition.FileRunRecorder;
 import dev.sqlapp.data.db.command.partition.PartitionCatalogReader;
-import dev.sqlapp.data.db.command.partition.PartitionPolicyFile;
-import dev.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
+
+import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionApplySupport;
@@ -137,7 +140,7 @@ class MySqlPartitionMaintenanceTest {
 	private File policy(String table, String interval, int ahead, String extra) throws Exception {
 		Path file = directory.resolve("policies-" + table + ".yaml");
 		Files.writeString(file, """
-				policies:
+				partitions:
 				  - id: %s
 				    table: test.%s
 				    interval: %s
@@ -147,30 +150,30 @@ class MySqlPartitionMaintenanceTest {
 		return file.toFile();
 	}
 
-	private ApplyPartitionMaintenanceCommand apply(MysqlDataSource dataSource, File policy, boolean allow) {
-		ApplyPartitionMaintenanceCommand command = new ApplyPartitionMaintenanceCommand();
+	private ApplyMaintenanceCommand apply(MysqlDataSource dataSource, File policy, boolean allow) {
+		ApplyMaintenanceCommand command = new ApplyMaintenanceCommand();
 		command.setDataSource(dataSource);
 		command.setPolicyFile(policy);
 		command.setRunDirectory(directory.resolve("runs").toFile());
-		command.setAllowDefaultRowMove(allow);
+		command.setAllowedOperations(allow ? Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE) : Set.of());
 		command.setLockTimeout(Duration.ofMillis(500));
 		return command;
 	}
 
 	private PartitionParentApplyResult run(MysqlDataSource dataSource, File policy, boolean allow) {
-		ApplyPartitionMaintenanceCommand command = apply(dataSource, policy, allow);
+		ApplyMaintenanceCommand command = apply(dataSource, policy, allow);
 		command.run();
-		return command.getResult().results().getFirst();
+		return command.getPartitionResult().results().getFirst();
 	}
 
 	private PartitionParentApplyResult runFailing(MysqlDataSource dataSource, File policy, boolean allow) {
-		ApplyPartitionMaintenanceCommand command = apply(dataSource, policy, allow);
+		ApplyMaintenanceCommand command = apply(dataSource, policy, allow);
 		assertThrows(CommandException.class, command::run);
-		return command.getResult().results().getFirst();
+		return command.getPartitionResult().results().getFirst();
 	}
 
 	private PartitionPolicyResult plan(MysqlDataSource dataSource, File policy, boolean failing) {
-		PlanPartitionMaintenanceCommand command = new PlanPartitionMaintenanceCommand();
+		PlanMaintenanceCommand command = new PlanMaintenanceCommand();
 		command.setDataSource(dataSource);
 		command.setPolicyFile(policy);
 		command.setRunDirectory(directory.resolve("runs").toFile());
@@ -179,7 +182,7 @@ class MySqlPartitionMaintenanceTest {
 		} else {
 			command.run();
 		}
-		return command.getResult().results().getFirst();
+		return command.getPartitionResult().results().getFirst();
 	}
 
 	private static List<String> partitions(Connection connection, String table) throws SQLException {
@@ -301,7 +304,7 @@ class MySqlPartitionMaintenanceTest {
 			}
 			Path file = directory.resolve("policies-" + table + ".yaml");
 			Files.writeString(file, """
-					policies:
+					partitions:
 					  - id: %s
 					    table: test.%s
 					    interval: MONTH
@@ -426,13 +429,13 @@ class MySqlPartitionMaintenanceTest {
 			reader.setAutoCommit(false);
 			try (Statement sql = reader.createStatement()) {
 				sql.executeQuery("SELECT COUNT(*) FROM " + table).close();
-				ApplyPartitionMaintenanceCommand command = apply(dataSource, policy(table, "MONTH", 2, ""), false);
+				ApplyMaintenanceCommand command = apply(dataSource, policy(table, "MONTH", 2, ""), false);
 				// the lock wait would go on for 20 seconds; the statement stops after 1
 				command.setLockTimeout(Duration.ofSeconds(20));
 				command.setStatementTimeout(Duration.ofSeconds(1));
 				long start = System.nanoTime();
 				assertThrows(CommandException.class, command::run);
-				PartitionParentApplyResult result = command.getResult().results().getFirst();
+				PartitionParentApplyResult result = command.getPartitionResult().results().getFirst();
 				assertTrue(Duration.ofNanos(System.nanoTime() - start).toSeconds() < 15, result.message());
 				assertEquals(FailureKind.STATEMENT_TIMEOUT, result.failureKind(), result.message());
 			} finally {
@@ -543,7 +546,7 @@ class MySqlPartitionMaintenanceTest {
 					}
 				});
 		Dialect dialect = DialectResolver.getInstance().getDialect(real);
-		List<PartitionPolicy> policies = PartitionPolicyFile.read(policy);
+		List<PartitionPolicy> policies = MaintenancePolicyFile.read(policy).partitions();
 		PartitionApplyOptions options = new PartitionApplyOptions(null, Duration.ofSeconds(1), null, null, null, null,
 				null, false);
 		try {
@@ -625,7 +628,7 @@ class MySqlPartitionMaintenanceTest {
 				File policyFile = policy(table, "MONTH", 1, "");
 				File planFile = directory.resolve("gr-plan.json").toFile();
 
-				PlanPartitionMaintenanceCommand planCmd = new PlanPartitionMaintenanceCommand();
+				PlanMaintenanceCommand planCmd = new PlanMaintenanceCommand();
 				planCmd.setDataSource(root);
 				planCmd.setPolicyFile(policyFile);
 				planCmd.setOutputFile(planFile);
@@ -634,15 +637,15 @@ class MySqlPartitionMaintenanceTest {
 				String planJson = Files.readString(planFile.toPath(), StandardCharsets.UTF_8);
 				assertTrue(planJson.contains("\"mysql-group:" + groupName + "\""), planJson);
 
-				ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();
+				ApplyMaintenanceCommand applyCmd = new ApplyMaintenanceCommand();
 				applyCmd.setDataSource(root);
 				applyCmd.setPolicyFile(policyFile);
 				applyCmd.setApprovedPlanFile(planFile);
 				applyCmd.setRunDirectory(directory.resolve("gr-runs").toFile());
 				applyCmd.run();
-				PartitionParentApplyResult applied = applyCmd.getResult().results().getFirst();
+				PartitionParentApplyResult applied = applyCmd.getPartitionResult().results().getFirst();
 				assertEquals(Status.APPLIED, applied.status(), applied.message());
-				assertEquals("mysql-group:" + groupName, applyCmd.getResult().run().identity().systemIdentifier());
+				assertEquals("mysql-group:" + groupName, applyCmd.getPartitionResult().run().identity().systemIdentifier());
 			}
 		}
 	}

@@ -40,8 +40,8 @@ that a database was initialized in Oracle compatibility mode.
   declared DATE columns while `edb_redwood_date = on`. Structural rebuilds and tree
   steps are not enabled. See
   [EDB Postgres Advanced Server models](../docs/gradle-plugin/migration-models.md#edb-postgres-advanced-server-models).
-- Experimental partition maintenance (`planPartitionMaintenance` and
-  `applyPartitionMaintenance`) for EPAS 14–18, reusing PostgreSQL 14+ native
+- Experimental partition maintenance (`planMaintenance` and
+  `applyMaintenance`) for EPAS 14–18, reusing PostgreSQL 14+ native
   declarative partitioning (creation, default-partition row move, `DETACH` /
   `DETACH CONCURRENTLY` / `FINALIZE`, `ARCHIVE` and `DROP`). Real EPAS
   execution and EDB-specific partition extensions remain unverified.

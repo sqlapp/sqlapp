@@ -31,6 +31,26 @@ GitHub リポジトリの URL は変更しません。旧パッケージを参�
 ドキュメントを再生成してください。パッケージ名の変更によって Schema XML の要素名や
 データベース SQL は変わりません。独自のクラス名設定は更新が必要です。
 
+## 保守タスクの統合 {#unified-maintenance-tasks}
+
+パーティションのタスクは、[データベースの保守](development/maintenance.md)の保守タスクに置き換わります。この版が対応するのは `partitions` の種類だけです。
+
+| 以前 | 現在 |
+|---|---|
+| `planPartitionMaintenance`、`PlanPartitionMaintenanceTask` | `planMaintenance`、`PlanMaintenanceTask` |
+| `applyPartitionMaintenance`、`ApplyPartitionMaintenanceTask` | `applyMaintenance`、`ApplyMaintenanceTask` |
+| `PlanPartitionMaintenanceCommand`、`ApplyPartitionMaintenanceCommand` | `dev.sqlapp.data.db.command.maintenance` の `PlanMaintenanceCommand`、`ApplyMaintenanceCommand` |
+| ポリシーファイルのルート `policies:` | `maintenance.yaml` の `partitions:` セクション。ほかのルートキーがあるファイルはエラー |
+| `allowedExpiryOperations`：`DETACH`、`FINALIZE`、`DROP_PARTITION`、`MOVE`、`ARCHIVE`、`DROP` | `allowedOperations`：`PARTITION_DETACH`、`PARTITION_FINALIZE`、`PARTITION_DROP`、`PARTITION_MOVE`、`DETACHED_TABLE_ARCHIVE`、`DETACHED_TABLE_DROP` |
+| `allowDefaultRowMove = true` | `allowedOperations` の `PARTITION_DEFAULT_ROW_MOVE` |
+| 実行記録の既定のディレクトリ `partition-maintenance/runs` | `maintenance/runs` |
+| ルートに `policies` がある計画の JSON | パーティションの計画を `kinds.partitions` の下に持つ計画の JSON |
+| コマンドの `getResult()`、`getTargets()` | `getPartitionResult()`、`getPartitionTargets()` |
+
+ポリシーファイルのルートキー、タスクのブロック、タスクの設定の名前を変えてください。以前のタスクが書いた計画は拒否するので、`approvedPlanFile` で適用する前に計画し直してください。実行記録の形式は変わりませんが、適用は保留中の切り離しの完了と、切り離した表の退避や削除に記録を使います。`runDirectory` の指定がなく `partition-maintenance/runs` がある場合、両方のタスクは止まり、両方のディレクトリを示します。`runDirectory` に古いディレクトリを指定するか、その中身を `maintenance/runs` に移してください。
+
+`sqlapp-core` では、`DatabaseIdentity` が `dev.sqlapp.data.db.maintenance` に移り、`ParentTableIdentity` は `TableIdentity`、`PartitionRunInfo` は `MaintenanceRun` になり、`PartitionApplySupport` のセッションのメソッドは新しい親の `MaintenanceSessionSupport` に移って、`resolveParent` は `resolveTable` という名前になります。`PartitionPolicyFile` は `partitions` のリストだけを読み、ファイル全体は `MaintenancePolicyFile` が読みます。
+
 ## 索引の条件、付加列、索引の対応付け {#index-predicates-included-columns-and-index-matching}
 
 SQL生成で、対象データベースが作れない索引の条件（`Index.where`）や付加列（`Index.getIncludes()`）を

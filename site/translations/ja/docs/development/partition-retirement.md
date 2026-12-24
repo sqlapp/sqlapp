@@ -30,7 +30,7 @@ expiry:
 ```
 
 `archive` と `drop` は任意で、互いに独立しています。適用側でも許可が必要で、
-`allowedExpiryOperations` に `ARCHIVE` と `DROP` を指定します。設定した操作を適用側が
+`allowedOperations` に `DETACHED_TABLE_ARCHIVE` と `DETACHED_TABLE_DROP` を指定します。設定した操作を適用側が
 許可していなければ `NOT_ALLOWED` になり、実行は失敗します。
 
 ## 対象になる表 {#eligible-tables}
@@ -110,8 +110,8 @@ ARCHIVE はできますが DROP はできません(警告)。
 
 ## 計画と承認 {#plan-and-approval}
 
-`planPartitionMaintenance` は同じ記録ディレクトリ(既定は
-`partition-maintenance/runs`。適用と同じく、コマンドではポリシーファイルの隣、
+`planMaintenance` は同じ記録ディレクトリ(既定は
+`maintenance/runs`。適用と同じく、コマンドではポリシーファイルの隣、
 Gradle タスクではプロジェクトディレクトリ)を読み、切り離しの後に
 `ARCHIVE_TABLE` と `DROP_TABLE` の操作を、表の OID、現在のスキーマと名前、記録した境界とともに
 出力します。承認済みの計画があると、適用はこれらの操作を厳密に比べます。計画の後に期限が来た

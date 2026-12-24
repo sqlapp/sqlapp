@@ -6,44 +6,45 @@ import org.gradle.api.Action;
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.provider.Property;
+import org.gradle.api.provider.SetProperty;
 import org.gradle.api.tasks.Input;
-import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.InputFile;
+import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.Optional;
 import org.gradle.api.tasks.OutputFile;
 import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.work.DisableCachingByDefault;
 
-import dev.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
-import dev.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
+import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 
 /**
- * Plans partition maintenance from a YAML policy file. The database is read and
- * not changed.
+ * Plans database maintenance from a maintenance policy file. The database is
+ * read and not changed.
  *
  * <pre>
- * planPartitionMaintenance {
+ * planMaintenance {
  *     dataSource { ... }
- *     policyFile = file("partition-policies.yaml")
- *     outputFile = layout.buildDirectory.file("partition/plan.json")
+ *     policyFile = file("maintenance.yaml")
+ *     outputFile = layout.buildDirectory.file("maintenance/plan.json")
+ *     // only = ["partitions"]
  * }
  * </pre>
  */
 @DisableCachingByDefault(because = "Reads live database state")
-public abstract class PlanPartitionMaintenanceTask extends AbstractDbTask<PlanPartitionMaintenanceCommand> {
+public abstract class PlanMaintenanceTask extends AbstractDbTask<PlanMaintenanceCommand> {
 
-	public PlanPartitionMaintenanceTask() {
+	public PlanMaintenanceTask() {
 		getFailOnProblems().convention(true);
-		getRunDirectory().convention(getProject().getLayout().getProjectDirectory()
-				.dir(ApplyPartitionMaintenanceCommand.DEFAULT_RUN_DIRECTORY));
+		getOnly().convention(java.util.Set.of());
+		getBaseDirectory().convention(getProject().getLayout().getProjectDirectory());
 	}
 
-	public void call(Action<PlanPartitionMaintenanceTask> action) {
+	public void call(Action<PlanMaintenanceTask> action) {
 		action.execute(this);
 	}
 
-	/** YAML policy file. */
+	/** YAML maintenance policy file. */
 	@InputFile
 	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getPolicyFile();
@@ -52,6 +53,13 @@ public abstract class PlanPartitionMaintenanceTask extends AbstractDbTask<PlanPa
 	@OutputFile
 	@Optional
 	public abstract RegularFileProperty getOutputFile();
+
+	/**
+	 * Kinds to plan, by section name such as {@code partitions}; every section of
+	 * the policy file when empty.
+	 */
+	@Input
+	public abstract SetProperty<String> getOnly();
 
 	/**
 	 * Time to plan for, as an ISO-8601 instant such as 2026-12-05T00:00:00Z; the
@@ -63,10 +71,18 @@ public abstract class PlanPartitionMaintenanceTask extends AbstractDbTask<PlanPa
 
 	/**
 	 * Directory of the apply records, read to plan the archive and drop of tables
-	 * detached by earlier runs; the default of applyPartitionMaintenance.
+	 * detached by earlier runs; {@code <project directory>/maintenance/runs} when
+	 * not set.
 	 */
 	@Internal
 	public abstract DirectoryProperty getRunDirectory();
+
+	/**
+	 * Directory the default run directory is under; the project directory by
+	 * default.
+	 */
+	@Internal
+	public abstract DirectoryProperty getBaseDirectory();
 
 	/**
 	 * Fails when a policy is UNSUPPORTED or VALIDATION_FAILED, or the archive or
@@ -76,20 +92,24 @@ public abstract class PlanPartitionMaintenanceTask extends AbstractDbTask<PlanPa
 	public abstract Property<Boolean> getFailOnProblems();
 
 	@Override
-	protected PlanPartitionMaintenanceCommand createCommand() {
-		return new PlanPartitionMaintenanceCommand();
+	protected PlanMaintenanceCommand createCommand() {
+		return new PlanMaintenanceCommand();
 	}
 
 	@Override
-	protected void beforeRun(PlanPartitionMaintenanceCommand command) {
+	protected void beforeRun(PlanMaintenanceCommand command) {
 		command.setPolicyFile(getPolicyFile().get().getAsFile());
 		if (getOutputFile().isPresent()) {
 			command.setOutputFile(getOutputFile().get().getAsFile());
 		}
+		command.setOnly(MaintenanceTaskValues.kinds(getOnly().get()));
 		if (getBaseTime().isPresent()) {
 			command.setBaseTime(Instant.parse(getBaseTime().get()));
 		}
 		command.setFailOnProblems(getFailOnProblems().get());
-		command.setRunDirectory(getRunDirectory().get().getAsFile());
+		command.setBaseDirectory(getBaseDirectory().get().getAsFile());
+		if (getRunDirectory().isPresent()) {
+			command.setRunDirectory(getRunDirectory().get().getAsFile());
+		}
 	}
 }

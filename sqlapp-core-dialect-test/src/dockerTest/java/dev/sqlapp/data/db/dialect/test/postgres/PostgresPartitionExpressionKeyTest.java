@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.EnumSet;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -37,13 +38,13 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.PortBinding;
 import com.github.dockerjava.api.model.Ports.Binding;
-import dev.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
-import dev.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
+import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
+import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
+import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.dialect.postgres.DialectHolder;
 import dev.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionDdlFactory;
 import dev.sqlapp.data.db.partition.PartitionBound;
 import dev.sqlapp.data.db.partition.PartitionBoundValue;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
 import dev.sqlapp.data.db.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.partition.PartitionInterval;
 import dev.sqlapp.data.db.partition.PartitionKey;
@@ -91,7 +92,7 @@ class PostgresPartitionExpressionKeyTest {
 	private File policy(String table, String interval, String zone, String more) throws Exception {
 		Path file = directory.resolve("policies-" + table + ".yaml");
 		Files.writeString(file, """
-				policies:
+				partitions:
 				  - id: %s
 				    table: public.%s
 				    interval: %s
@@ -107,7 +108,7 @@ class PostgresPartitionExpressionKeyTest {
 			""";
 
 	private PartitionPolicyResult plan(PGSimpleDataSource dataSource, File policy, boolean failing) {
-		PlanPartitionMaintenanceCommand command = new PlanPartitionMaintenanceCommand();
+		PlanMaintenanceCommand command = new PlanMaintenanceCommand();
 		command.setDataSource(dataSource);
 		command.setPolicyFile(policy);
 		command.setRunDirectory(directory.resolve("runs").toFile());
@@ -116,21 +117,22 @@ class PostgresPartitionExpressionKeyTest {
 		} else {
 			command.run();
 		}
-		return command.getResult().results().getFirst();
+		return command.getPartitionResult().results().getFirst();
 	}
 
 	private PartitionParentApplyResult apply(PGSimpleDataSource dataSource, File policy) {
-		return apply(dataSource, policy, Clock.systemUTC(), Set.of(PartitionExpiry.Action.DETACH));
+		return apply(dataSource, policy, Clock.systemUTC(), Set.of(MaintenanceOperation.PARTITION_DETACH));
 	}
 
 	private PartitionParentApplyResult apply(PGSimpleDataSource dataSource, File policy, Clock clock,
-			Set<PartitionExpiry.Action> allowed) {
-		ApplyPartitionMaintenanceCommand command = new ApplyPartitionMaintenanceCommand();
+			Set<MaintenanceOperation> allowed) {
+		ApplyMaintenanceCommand command = new ApplyMaintenanceCommand();
 		command.setDataSource(dataSource);
 		command.setPolicyFile(policy);
 		command.setRunDirectory(directory.resolve("runs").toFile());
-		command.setAllowDefaultRowMove(true);
-		command.setAllowedExpiryOperations(allowed);
+		Set<MaintenanceOperation> operations = EnumSet.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE);
+		operations.addAll(allowed);
+		command.setAllowedOperations(operations);
 		command.setLockTimeout(Duration.ofMillis(500));
 		command.setStatementTimeout(Duration.ofSeconds(10));
 		command.setClock(clock);
@@ -139,7 +141,7 @@ class PostgresPartitionExpressionKeyTest {
 		} catch (CommandException e) {
 			// the result is still read below
 		}
-		return command.getResult().results().getFirst();
+		return command.getPartitionResult().results().getFirst();
 	}
 
 	private static void execute(Connection connection, String... statements) throws SQLException {
@@ -596,7 +598,7 @@ class PostgresPartitionExpressionKeyTest {
 						  mode: CONCURRENTLY
 						  finalizePending: true
 						""";
-				Set<PartitionExpiry.Action> detach = Set.of(PartitionExpiry.Action.DETACH);
+				Set<MaintenanceOperation> detach = Set.of(MaintenanceOperation.PARTITION_DETACH);
 				PartitionParentApplyResult calm = apply(dataSource, policy("calm", "MONTH", expiry), Clock.systemUTC(),
 						detach);
 				assertEquals(Status.APPLIED, calm.status(), calm.message());
@@ -627,7 +629,7 @@ class PostgresPartitionExpressionKeyTest {
 				PartitionParentApplyResult refused = apply(dataSource, busy, Clock.systemUTC(), detach);
 				assertFalse(refused.status() == Status.APPLIED, refused.message());
 				PartitionParentApplyResult finished = apply(dataSource, busy, Clock.systemUTC(),
-						Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.FINALIZE));
+						Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.PARTITION_FINALIZE));
 				assertEquals(PartitionExpiryResult.Status.APPLIED, finished.recovery().status(),
 						finished.recovery().message());
 				assertEquals(0,
