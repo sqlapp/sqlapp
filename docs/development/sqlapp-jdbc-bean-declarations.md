@@ -135,7 +135,7 @@ for this stage. INCLUDE columns are specified below independently of predicates.
 Extend `DbIndex` with `String[] includes() default {}` and
 `boolean noIncludes() default false`. Entries are Java property names, resolved
 to columns of the same table using the same rules as `properties`. Use existing
-`Index.getIncludes()` for nonkey columns; do not append them to key columns or
+`Index.getIncludedColumns()` for nonkey columns; do not append them to key columns or
 introduce another model. The current annotation lacks these elements, while the
 Schema model and SQL Server index factory already support included columns.
 

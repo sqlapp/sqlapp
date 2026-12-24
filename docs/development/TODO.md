@@ -160,73 +160,63 @@ Cleanup and investigation:
   Schema in place (reproduced in `ColumnTest`). It now refers to the other
   sequence and renames only a sequence that the object owns.
 
-Review of `dev.sqlapp.data.schemas` (2026-12-25), from code reading; no test
-was run. Items already listed above are not repeated.
+Review of `dev.sqlapp.data.schemas` (2026-12-25). Done the same day; see
+[upgrading](../upgrading.md#schema-model-names-equality-handlers-and-name-filters)
+and [Excel and text readers](../upgrading.md#excel-and-text-readers-in-sqlapp-core):
 
-Correctness:
+- [x] `EqualsHandler.DEFAULT_INSTANCE` and `DefaultSchemaEqualsHandler.DEFAULT_INSTANCE`
+  are removed: they were public and mutable, so one setter call changed every
+  diff in the process. `equals(Object)` uses a package-private instance.
+- [x] Name filters quote everything but the `*` wildcard (`NamePatterns`), so
+  `$ . ( ) +` in names match themselves; `ObjectNameHolder(String)` no longer
+  skips the wildcard (`NamePatternsTest`).
+- [x] `Sortable.sort(Comparator)` is abstract instead of a silent no-op;
+  `Catalog` and `Schema` implement `Sortable<DbObject<?>>`.
+- [x] Renamed: `isPimaryKeyColumn`, `EnableProperty`/`isEnable` (Schema XML
+  `enable`), `ReadonlyProperty`/`getReadonly` (`readonly`), `ISchemaProperty`
+  (`SchemaPropertyDescriptor`, because `SchemaProperty` is taken),
+  `IncludeColumnsProperty`/`getIncludes` (element `includes`), the
+  `setAddDbObjectFilter`/`setAddDbObjectPredicate` pair and
+  `setInclude`/`setIncludes` on the name filters. The old Schema XML names
+  `enable` and `includes` fail with a message instead of loading defaults;
+  `readonly` still reads, because attribute names match without case
+  (`RenamedSchemaXmlNamesTest`).
+- [x] `JoinProperty` (no implementation) is deleted.
+- [x] Setters that returned `void` next to fluent ones return `this`
+  (`EqualsHandler` predicates, `setRowIteratorHandler`, `setAddDbObjectPredicate`
+  on `Catalog`, `Schema` and `Table`).
+- [x] `Boolean` stays for `getReadOnly` and `getStable`: `null` means not read or
+  not specified, and dialects test it (`HsqlAlterTableFactory`).
+- [x] POI and Jackson types left the public core API: `ExcelUtils` moved to
+  sqlapp-command, the `DataFormat` workbook and `ObjectReader` methods are
+  package-private, `ExcelIterable` and `TextMapIterable` moved into
+  `rowiterator` as package-private classes, and POI is an `implementation`
+  dependency of core. sqlapp-jdbc declares POI for its streaming `ExcelReader`.
+- [x] The functional interfaces in `schemas.function` no longer extend
+  `Serializable`; `SerializableFunction`, `SerializablePredicate` and
+  `SerializableSupplier` are removed, and `TableOptions` is not `Serializable`.
 
-- [ ] `EqualsHandler.DEFAULT_INSTANCE` and `DefaultSchemaEqualsHandler.DEFAULT_INSTANCE`
-  are `public static final` but mutable through their setters
-  (`setComparePartitions`, `setColumnRenameDetection` and others); only Javadoc
-  warns against it. About 58 files, including commands and Gradle tasks, use
-  them, so one setter call changes every diff in the process. Make the handlers
-  immutable or return copies (`withX()`), or drop the shared instances.
-- [ ] Name wildcards in `ObjectNameHolder` and `SchemaObjectNameHolder` use
-  `replace("*", ".*")` without `Pattern.quote`, so `$`, `.`, `(` and `+` in a
-  name act as regular expressions (Oracle `BIN$*` never matches). The
-  `ObjectNameHolder(String)` constructor assigns the field directly and skips
-  `setObjectName`, so `new ObjectNameHolder("T*")` matches only the literal
-  `T*`. Fixing either changes the meaning of existing filters.
-- [ ] `Sortable.sort(Comparator)` has an empty default, so a collection that does
-  not override it ignores the call silently. `Catalog.sort` and `Schema.sort`
-  take a raw `Comparator`. Make it abstract or typed.
+Decided not to do (2026-12-25):
 
-Public API naming:
+- Renaming `Mview` to `MaterializedView`: the abbreviation is used consistently
+  in more than 160 files (dialect readers and factories, Schema XML, HTML
+  templates and message keys), and the rename would change names only.
+- Moving the JDBC reading of `Table` (`Table(String, ResultSet)`,
+  `read(Connection)`, `readMetaData`, `readData`) and `TableRelationTreeHolder`
+  out of the model: `java.sql` is part of the JDK, not a third-party API.
+- Renaming `MigrationDataTest`, `MigrationModelUnitTest` and
+  `MigrationTransformationTest`: they follow dbt's data tests and unit tests
+  ([design principles](design-principles.md#sqlapp-transform)), and the Gradle
+  test task does not scan main classes.
+- `loadXml(String path)` stays: every `loadXml` overload reads a file, a
+  stream or a reader, and `asXml()` is the only text form.
 
-- [ ] Misspellings: `Table.isPimaryKeyColumn` (two overloads),
-  `Table.isAllPimaryKeyColumn` and `ExcelUtils.getFirstOrCreateSeet`;
-  `DataFormat` mixes `createWorkbook` and `createWorkBook`.
-- [ ] `JoinProperty` has no implementation and its methods are
-  `getCommutator`/`setCommutator`; delete it.
-- [ ] Property naming and types: `EnableProperty.isEnable`/`setEnable`
-  (`isEnabled`; the Schema XML attribute `enable` changes too),
-  `ReadonlyProperty.getReadonly` (`readOnly`), the `I` prefix of
-  `ISchemaProperty`, and `Boolean` (`getReadonly`, `getStable`) next to
-  `boolean` (`isCompression`, `isUnlogged`). Included index columns have three
-  names: `IncludeColumnsProperty.getIncludes`, the label `INCLUDED_COLUMNS` and
-  `IncludedColumnProperty.isIncludedColumn`.
-- [ ] Fluent and `void` setters are mixed in one class, for example
-  `EqualsHandler.setReferenceEqualsPredicate` and `Table.setRowIteratorHandler`.
+Open:
 
-Module boundaries and dependencies:
-
-- [ ] `rowiterator` exposes Apache POI and Jackson types in public methods
-  (`DataFormat.createWorkbook` returns `Workbook`, `getObjectReader` returns
-  `ObjectReader`, `ExcelUtils` takes `Workbook`, `Sheet`, `Cell` and
-  `CellStyle`), and POI is an `api` dependency of sqlapp-core. This conflicts
-  with [design principles](design-principles.md#libraries-and-dependencies).
-  Callers include `GeneratorConfigWorkbook` in sqlapp-command and
-  `dev.sqlapp.iterable`. Hide them behind sqlapp types or move the Excel support
-  out of core, and make POI an `implementation` dependency.
-- [ ] `ColumnPredicate`, `TablePredicate`, `AddDbObjectPredicate`,
-  `RowValueConverter` and `SerializableFunction`/`Predicate`/`Supplier` still
-  extend `Serializable`, which no longer means anything now that the model is
-  not `Serializable`. The `Serializable*` interfaces are used only by
-  `TableOptions`.
-- [ ] Main-source records named like tests: `MigrationDataTest`,
-  `MigrationModelUnitTest` and `MigrationTransformationTest` in
-  `schemas.migration`. Check whether YAML keys depend on the names before
-  renaming.
-
-Lower priority:
-
-- [ ] The model reads JDBC itself (`Table(ResultSet)`, `Table.read(Connection)`,
-  `TableRelationTreeHolder`).
-- [ ] `loadXml(String path)` does not say whether the string is a path or XML,
-  and loading mutates the existing object.
-- [ ] `Mview` could be `MaterializedView` (the Schema XML element changes too).
-- [ ] Not incompatible: `javadoc` in `sqlapp-core/build.gradle` excludes
-  `**/schemas/**`, so the main public API has no published Javadoc.
+- [ ] `javadoc` in `sqlapp-core/build.gradle` also excludes `**/schemas/**`
+  (with `converter`, `db`, `parameter` and `util`), so the Schema model has no
+  published Javadoc. Including it is a publishing decision, not an
+  incompatible change.
 
 ## Partition maintenance
 

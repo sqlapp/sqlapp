@@ -33,7 +33,7 @@ GitHub リポジトリの URL は変更しません。旧パッケージを参�
 
 ## 索引の条件、付加列、索引の対応付け {#index-predicates-included-columns-and-index-matching}
 
-SQL生成で、対象データベースが作れない索引の条件（`Index.where`）や付加列（`Index.getIncludes()`）を
+SQL生成で、対象データベースが作れない索引の条件（`Index.where`）や付加列（`Index.getIncludedColumns()`）を
 省略しなくなりました。代わりに、索引名を示すエラーで失敗します。Schema XML、`generateDiffSql`、
 直接のSQL生成が対象で、影響を受けるのはH2、HSQLDB、MySQLとMariaDB（条件）、Oracle、SAP HANA、Informix、
 AccessとDb2 for Linux, UNIX and Windows（両方）、PostgreSQL 11より前（付加列）、SQL Server 2000（両方）と
@@ -476,6 +476,64 @@ publicになりました。
 - `FontUtils`はsqlapp-coreの`dev.sqlapp.util`からsqlapp-commandの`dev.sqlapp.data.db.command.util`へ移りました。
   `Point.toJava2D()`を削除し、`PointConverter`は`java.awt.Point`を受け付けなくなりました。sqlapp-coreは
   `java.desktop`を使わなくなりました。
+
+## Schemaモデルの名前、等価ハンドラー、名前フィルター {#schema-model-names-equality-handlers-and-name-filters}
+
+SchemaモデルのAPIの名前を揃えました。別名は残していません。
+
+| 変更前 | 変更後 |
+| --- | --- |
+| `EnableProperty`、`isEnable()`、`setEnable(boolean)`、`SchemaProperties.ENABLE` | `EnabledProperty`、`isEnabled()`、`setEnabled(boolean)`、`SchemaProperties.ENABLED` |
+| `ReadonlyProperty`、`getReadonly()`、`setReadonly(Boolean)`、`SchemaProperties.READONLY` | `ReadOnlyProperty`、`getReadOnly()`、`setReadOnly(Boolean)`、`SchemaProperties.READ_ONLY` |
+| `IncludeColumnsProperty`、`IncludeColumnsGetter`、`Index.getIncludes()`、`UniqueConstraint.getIncludes()` | `IncludedColumnsProperty`、`IncludedColumnsGetter`、`getIncludedColumns()` |
+| `ISchemaProperty` | `SchemaPropertyDescriptor` |
+| `Table.isPimaryKeyColumn`、`isAllPimaryKeyColumn` | `isPrimaryKeyColumn`、`isAllPrimaryKeyColumn` |
+| `Catalog`、`Schema`、`Table`、`RowCollection`の`setAddDbObjectFilter` | コレクションと同じ`setAddDbObjectPredicate` |
+| `SchemaNameFilter`、`TableNameFilter`の`setInclude`、`setExclude` | `SchemaObjectFilter`と同じ`setIncludes`、`setExcludes` |
+| `JoinProperty` | 削除。実装がありませんでした |
+
+Schema XMLも合わせて変わります。属性`enable`と`readonly`は`enabled`と`readOnly`に、索引の付加列の要素は
+`includes`から`includedColumns`になりました。属性名は大文字と小文字を区別せずに照合するため、`readonly`は引き続き読めます。
+`enable`や`includes`を読むと、新しい名前を示すメッセージで失敗します。読み込みは知らない名前を無視するため、
+そのままでは既定値(有効、付加列なし)で読まれてしまうからです。Schema XMLを書き出し直すか、属性と要素の名前を変えてください。HTMLドキュメントのテンプレートは`enabled`、
+`readOnly`、`includedColumns`を読みます。
+
+`EqualsHandler.DEFAULT_INSTANCE`と`DefaultSchemaEqualsHandler.DEFAULT_INSTANCE`を削除しました。共有された
+変更可能なインスタンスだったため、setterを1回呼ぶとプロセス内のすべての比較が変わりました。
+`new DefaultSchemaEqualsHandler()`を渡すか、通常の等価ならハンドラーを省略してください。
+`setReferenceEqualsPredicate`、`setValueEqualsPredicate`、`setEqualsLastPredicate`はハンドラーを返します。
+`Catalog`、`Schema`、`Table`とそのコレクションの`setRowIteratorHandler`はオブジェクト自身を返し、
+`RowIteratorHandlerProperty`には型パラメーターがあります。
+
+名前フィルター(`SchemaObjectFilter`、`NamedObjectFilter`、メタデータ読み込みの`includes`/`excludes`)は
+`*`だけをワイルドカードとして扱います。ほかの文字はその文字自身に一致するため、`BIN$*`と`A.B*`は`BIN$`や`A.B`で
+始まる名前に一致します。以前は`$`、`.`、`(`、`+`が正規表現の文字として働いていました。正規表現に頼っていた
+フィルターは名前を列挙してください。`new ObjectNameHolder("T*")`も`setObjectName`と同じくワイルドカードを適用します。
+
+`Sortable.sort(Comparator)`は何もしないdefaultメソッドではなく抽象メソッドになりました。`Catalog`と`Schema`は
+`Sortable<DbObject<?>>`を実装します。
+
+`dev.sqlapp.data.schemas.function`の関数型インターフェース(たとえば`TablePredicate`、`ColumnPredicate`、
+`AddDbObjectPredicate`、`RowValueConverter`)は`Serializable`を継承しなくなり、`SerializableFunction`、
+`SerializablePredicate`、`SerializableSupplier`を削除しました。`java.util.function`の型を使ってください。
+`TableOptions`も`Serializable`ではなくなりました。
+
+## sqlapp-coreのExcelとテキストの読み込み {#excel-and-text-readers-in-sqlapp-core}
+
+Apache POIとJacksonの型はsqlapp-coreのAPIではなくなり、POIはsqlapp-coreの`implementation`依存になりました。
+POIを直接使うプロジェクトは自分で依存を宣言してください(sqlapp-commandとsqlapp-jdbcは宣言しています)。
+
+- `ExcelUtils`はsqlapp-coreの`dev.sqlapp.data.schemas.rowiterator`からsqlapp-commandの
+  `dev.sqlapp.data.db.command.util`へ移りました。`getFirstOrCreateSeet`は`getFirstOrCreateSheet`に名前を変え、
+  `setColumnType`はcoreの読み込み処理の内部に残しました。
+- `DataFormat.createWorkbook()`と`createWorkBook(...)`の各オーバーロードは、sqlapp-commandの
+  `ExcelUtils.newWorkbook(DataFormat)`、`ExcelUtils.openWorkbook(DataFormat, File, boolean)`、
+  `openWorkbook(DataFormat, InputStream)`に置き換わりました。
+- `DataFormat.getObjectReader()`は公開されなくなりました。行は`DataFormat.createMapIterable(...)`か
+  `createRowIteratorHandler(...)`で読んでください。
+- `dev.sqlapp.iterable.ExcelIterable`と`TextMapIterable`は`dev.sqlapp.data.schemas.rowiterator`の内部クラスに
+  なりました。`DataFormat.createMapIterable(...)`はこれらを`Iterable<Map<String, Object>>`として返します。
+  `ExcelRowIteratorHandler.ExcelIterator`もパッケージプライベートになりました。
 
 ## Java シリアライズ {#java-serialization}
 

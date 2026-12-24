@@ -118,7 +118,7 @@ Javaプロパティ、SQLテンプレート、バインドは使いません。W
 `DbIndex`に`String[] includes() default {}`と
 `boolean noIncludes() default false`を追加します。Javaプロパティ名で指定し、
 `properties`と同じ規則で同一テーブルの列に解決します。非キー列には既存の
-`Index.getIncludes()`を使い、キー列への追加や別モデルの導入は行いません。
+`Index.getIncludedColumns()`を使い、キー列への追加や別モデルの導入は行いません。
 現在のアノテーションにはこれらの要素はありませんが、SchemaモデルとSQL Serverの索引ファクトリには
 INCLUDE列の対応があります。
 

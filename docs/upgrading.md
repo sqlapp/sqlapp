@@ -37,7 +37,7 @@ unchanged by the package rename; custom class-name settings must be updated.
 ## Index predicates, included columns and index matching
 
 SQL generation no longer drops an index predicate (`Index.where`) or included
-columns (`Index.getIncludes()`) that the target database cannot create; it fails
+columns (`Index.getIncludedColumns()`) that the target database cannot create; it fails
 with an error naming the index. This affects Schema XML, `generateDiffSql` and
 direct SQL generation for H2, HSQLDB, MySQL and MariaDB (predicates), Oracle, SAP
 HANA, Informix, Access and Db2 for Linux, UNIX and Windows (both), PostgreSQL
@@ -611,6 +611,76 @@ now public.
   `dev.sqlapp.data.db.command.util` in sqlapp-command. `Point.toJava2D()` is
   removed and `PointConverter` no longer accepts `java.awt.Point`. sqlapp-core no
   longer uses `java.desktop`.
+
+## Schema model names, equality handlers and name filters
+
+The Schema model API is renamed for consistent names; there are no aliases.
+
+| Before | After |
+| --- | --- |
+| `EnableProperty`, `isEnable()`, `setEnable(boolean)`, `SchemaProperties.ENABLE` | `EnabledProperty`, `isEnabled()`, `setEnabled(boolean)`, `SchemaProperties.ENABLED` |
+| `ReadonlyProperty`, `getReadonly()`, `setReadonly(Boolean)`, `SchemaProperties.READONLY` | `ReadOnlyProperty`, `getReadOnly()`, `setReadOnly(Boolean)`, `SchemaProperties.READ_ONLY` |
+| `IncludeColumnsProperty`, `IncludeColumnsGetter`, `Index.getIncludes()`, `UniqueConstraint.getIncludes()` | `IncludedColumnsProperty`, `IncludedColumnsGetter`, `getIncludedColumns()` |
+| `ISchemaProperty` | `SchemaPropertyDescriptor` |
+| `Table.isPimaryKeyColumn`, `isAllPimaryKeyColumn` | `isPrimaryKeyColumn`, `isAllPrimaryKeyColumn` |
+| `Catalog`, `Schema`, `Table` and `RowCollection` `setAddDbObjectFilter` | `setAddDbObjectPredicate`, as on the collections |
+| `SchemaNameFilter`, `TableNameFilter` `setInclude`, `setExclude` | `setIncludes`, `setExcludes`, as on `SchemaObjectFilter` |
+| `JoinProperty` | removed; it had no implementation |
+
+Schema XML changes with them: the attributes `enable` and `readonly` are now
+`enabled` and `readOnly`, and the element of included index columns is
+`includedColumns` instead of `includes`. Attribute names match without case, so
+`readonly` is still read. Reading `enable` or `includes` fails with a message
+that names the new name, because the reader ignores unknown names and would
+otherwise load the defaults (enabled, no included columns). Export the Schema XML
+again, or rename the attribute and the element.
+HTML documentation templates read `enabled`, `readOnly` and
+`includedColumns`.
+
+`EqualsHandler.DEFAULT_INSTANCE` and `DefaultSchemaEqualsHandler.DEFAULT_INSTANCE`
+are removed. They were shared and mutable, so a setter call on them changed every
+comparison in the process. Pass `new DefaultSchemaEqualsHandler()`, or omit the
+handler for plain equality. `setReferenceEqualsPredicate`,
+`setValueEqualsPredicate` and `setEqualsLastPredicate` return the handler.
+`setRowIteratorHandler` returns the object on `Catalog`, `Schema`, `Table` and
+their collections; `RowIteratorHandlerProperty` has a type parameter.
+
+Name filters (`SchemaObjectFilter`, `NamedObjectFilter` and the metadata reader
+`includes`/`excludes`) treat `*` as the only wildcard. Every other character
+matches itself, so `BIN$*` and `A.B*` match names that start with `BIN$` or
+`A.B`; before, `$`, `.`, `(` and `+` acted as regular expression characters. A
+filter that relied on a regular expression must list the names instead.
+`new ObjectNameHolder("T*")` now applies the wildcard like `setObjectName`.
+
+`Sortable.sort(Comparator)` is abstract instead of a default that did nothing;
+`Catalog` and `Schema` implement `Sortable<DbObject<?>>`.
+
+The functional interfaces in `dev.sqlapp.data.schemas.function` (for example
+`TablePredicate`, `ColumnPredicate`, `AddDbObjectPredicate`, `RowValueConverter`)
+no longer extend `Serializable`, and `SerializableFunction`,
+`SerializablePredicate` and `SerializableSupplier` are removed; use the
+`java.util.function` types. `TableOptions` is no longer `Serializable`.
+
+## Excel and text readers in sqlapp-core
+
+Apache POI and Jackson types are no longer part of the sqlapp-core API, and POI
+is an `implementation` dependency of sqlapp-core: a project that uses POI
+directly must declare it (sqlapp-command and sqlapp-jdbc do).
+
+- `ExcelUtils` moves from `dev.sqlapp.data.schemas.rowiterator` in sqlapp-core to
+  `dev.sqlapp.data.db.command.util` in sqlapp-command. `getFirstOrCreateSeet` is
+  renamed `getFirstOrCreateSheet`; `setColumnType` stays internal to the core
+  readers.
+- `DataFormat.createWorkbook()` and the `createWorkBook(...)` overloads are
+  replaced by `ExcelUtils.newWorkbook(DataFormat)` and
+  `ExcelUtils.openWorkbook(DataFormat, File, boolean)` and
+  `openWorkbook(DataFormat, InputStream)` in sqlapp-command.
+- `DataFormat.getObjectReader()` is no longer public. Read rows with
+  `DataFormat.createMapIterable(...)` or `createRowIteratorHandler(...)`.
+- `dev.sqlapp.iterable.ExcelIterable` and `TextMapIterable` are internal to
+  `dev.sqlapp.data.schemas.rowiterator`; `DataFormat.createMapIterable(...)`
+  returns them as `Iterable<Map<String, Object>>`. `ExcelRowIteratorHandler.ExcelIterator`
+  is package-private too.
 
 ## Java serialization
 
