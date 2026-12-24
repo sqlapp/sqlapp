@@ -58,8 +58,8 @@ import dev.sqlapp.jdbc.sql.SqlParser;
  * granted again. Views with dependent views are refused, because DROP VIEW
  * drops them too.</li>
  * </ul>
- * The connection needs {@code DELIMIDENT=Y}; the database must be logged and not
- * MODE ANSI. Create one executor per run, as the shared Runner does.
+ * The connection needs {@code DELIMIDENT=Y}; the database must be logged and
+ * not MODE ANSI. Create one executor per run, as the shared Runner does.
  */
 public final class InformixMigrationModelExecutor extends AbstractMigrationModelExecutor {
 	/** Ownership, lineage and lock rows of outputs; reserved as a model name. */
@@ -69,7 +69,10 @@ public final class InformixMigrationModelExecutor extends AbstractMigrationModel
 	/** Lineage text, such as {@code sha256:<hex>}. */
 	static final Pattern LINEAGE = Pattern.compile("[A-Za-z0-9_:-]{1,128}");
 	private static final int MAX_VARCHAR = 255, MAX_LVARCHAR = 32739, MAX_PRECISION = 32;
-	/** Informix lock conflicts: -243..-246 positioning/reading, -263, -271, -288/-289 table locks. */
+	/**
+	 * Informix lock conflicts: -243..-246 positioning/reading, -263, -271,
+	 * -288/-289 table locks.
+	 */
 	private static final Set<Integer> LOCK_ERRORS = Set.of(-243, -244, -245, -246, -263, -271, -288, -289);
 	private static final int UNIQUE_VIOLATION = -268;
 	private static final Set<DataType> TYPES = EnumSet.of(DataType.BOOLEAN, DataType.SMALLINT, DataType.INT,
@@ -115,8 +118,8 @@ public final class InformixMigrationModelExecutor extends AbstractMigrationModel
 	}
 
 	/**
-	 * After {@link #validateModels}, a model without a schema is qualified with
-	 * the connected user, who owns the relations sqlapp creates.
+	 * After {@link #validateModels}, a model without a schema is qualified with the
+	 * connected user, who owns the relations sqlapp creates.
 	 */
 	@Override
 	public String relation(MigrationModel model) {
@@ -166,8 +169,7 @@ public final class InformixMigrationModelExecutor extends AbstractMigrationModel
 		} catch (SQLException e) {
 			if (lockConflict(e))
 				throw new IllegalStateException("Another sqlapp Transform run holds the ownership rows of "
-						+ models.stream().map(MigrationModel::name).toList()
-						+ "; run again after it ends", e);
+						+ models.stream().map(MigrationModel::name).toList() + "; run again after it ends", e);
 			throw e;
 		}
 	}
@@ -180,8 +182,7 @@ public final class InformixMigrationModelExecutor extends AbstractMigrationModel
 				throw new IllegalArgumentException("Reserved Informix Transform relation: " + STATE);
 			relation(model);
 			if (model.materialization() == MigrationModel.Materialization.VIEW && !model.parameters().isEmpty())
-				throw new IllegalArgumentException(
-						"Informix VIEW models require parameter-free SQL: " + model.name());
+				throw new IllegalArgumentException("Informix VIEW models require parameter-free SQL: " + model.name());
 			for (var column : model.columns()) {
 				validateType(declared(new Column(column.name()).setDataType(column.dataType())
 						.setLength(column.length()).setScale(column.scale())));
@@ -273,8 +274,8 @@ public final class InformixMigrationModelExecutor extends AbstractMigrationModel
 			return where + " exists but was not created by sqlapp Transform (no ownership row in " + STATE + ")."
 					+ " Keep, move or drop it after review; it is never taken over automatically";
 		if (!relation.owner().equals(owner(model)))
-			return where + " is owned by " + relation.owner() + " but model " + model.name() + " writes "
-					+ owner(model) + "; Informix table names are unique in a database";
+			return where + " is owned by " + relation.owner() + " but model " + model.name() + " writes " + owner(model)
+					+ "; Informix table names are unique in a database";
 		var unsafe = relation.unsafe().stream()
 				.filter(flag -> relation.view() || !InformixModelCatalog.FLAGS.subList(5, 8).contains(flag)).toList();
 		if (!unsafe.isEmpty())
@@ -304,8 +305,9 @@ public final class InformixMigrationModelExecutor extends AbstractMigrationModel
 		int seconds = lockTimeoutSeconds(settings.lockTimeout());
 		readContext(connection);
 		Integer original;
-		try (var statement = connection.createStatement(); var rows = statement.executeQuery(
-				"SELECT SQS_LOCKMODE FROM SYSMASTER:SYSSQLSTAT WHERE SQS_SESSIONID = DBINFO('sessionid')")) {
+		try (var statement = connection.createStatement();
+				var rows = statement.executeQuery(
+						"SELECT SQS_LOCKMODE FROM SYSMASTER:SYSSQLSTAT WHERE SQS_SESSIONID = DBINFO('sessionid')")) {
 			original = rows.next() ? rows.getInt(1) : null;
 		}
 		statement(connection, "SET LOCK MODE TO WAIT " + seconds);
@@ -356,24 +358,28 @@ public final class InformixMigrationModelExecutor extends AbstractMigrationModel
 			return;
 		try {
 			// Row locks: the rows are the run locks of the outputs.
-			statement(connection, "CREATE TABLE " + stateTable()
-					+ " (\"RELATION\" VARCHAR(128) NOT NULL, \"TAB_ID\" INTEGER, \"FINGERPRINT\" VARCHAR(128),"
-					+ " PRIMARY KEY (\"RELATION\") CONSTRAINT \"PK_" + uuid() + "\") LOCK MODE ROW");
+			statement(connection,
+					"CREATE TABLE " + stateTable()
+							+ " (\"RELATION\" VARCHAR(128) NOT NULL, \"TAB_ID\" INTEGER, \"FINGERPRINT\" VARCHAR(128),"
+							+ " PRIMARY KEY (\"RELATION\") CONSTRAINT \"PK_" + uuid() + "\") LOCK MODE ROW");
 		} catch (SQLException e) {
 			if (e.getErrorCode() == -310)
-				throw new IllegalStateException("Another sqlapp Transform run created " + STATE
-						+ " at the same time; run again", e);
+				throw new IllegalStateException(
+						"Another sqlapp Transform run created " + STATE + " at the same time; run again", e);
 			throw e;
 		}
 		stateExists = true;
 	}
 
-	/** Locks the output's state row until the end of the transaction, adding it once. */
+	/**
+	 * Locks the output's state row until the end of the transaction, adding it
+	 * once.
+	 */
 	private void lockOutput(Connection connection, String relation) throws SQLException {
 		if (touchStateRow(connection, relation) == 1)
 			return;
-		try (var statement = connection.prepareStatement(
-				"INSERT INTO " + stateTable() + " (\"RELATION\", \"TAB_ID\", \"FINGERPRINT\") VALUES (?, NULL, NULL)")) {
+		try (var statement = connection.prepareStatement("INSERT INTO " + stateTable()
+				+ " (\"RELATION\", \"TAB_ID\", \"FINGERPRINT\") VALUES (?, NULL, NULL)")) {
 			statement.setString(1, relation);
 			statement.executeUpdate();
 		} catch (SQLException e) {
@@ -384,17 +390,16 @@ public final class InformixMigrationModelExecutor extends AbstractMigrationModel
 	}
 
 	private int touchStateRow(Connection connection, String relation) throws SQLException {
-		try (var statement = connection.prepareStatement("UPDATE " + stateTable()
-				+ " SET \"RELATION\" = \"RELATION\" WHERE \"RELATION\" = ?")) {
+		try (var statement = connection.prepareStatement(
+				"UPDATE " + stateTable() + " SET \"RELATION\" = \"RELATION\" WHERE \"RELATION\" = ?")) {
 			statement.setString(1, relation);
 			return statement.executeUpdate();
 		}
 	}
 
-	private void writeState(Connection connection, String relation, int tabId, String fingerprint)
-			throws SQLException {
-		try (var statement = connection.prepareStatement("UPDATE " + stateTable()
-				+ " SET \"TAB_ID\" = ?, \"FINGERPRINT\" = ? WHERE \"RELATION\" = ?")) {
+	private void writeState(Connection connection, String relation, int tabId, String fingerprint) throws SQLException {
+		try (var statement = connection.prepareStatement(
+				"UPDATE " + stateTable() + " SET \"TAB_ID\" = ?, \"FINGERPRINT\" = ? WHERE \"RELATION\" = ?")) {
 			statement.setInt(1, tabId);
 			statement.setString(2, fingerprint);
 			statement.setString(3, relation);
@@ -477,8 +482,7 @@ public final class InformixMigrationModelExecutor extends AbstractMigrationModel
 		String query;
 		try (var evaluated = SqlParser.getInstance().parse(dialect, selectSql).eval(new ParametersContext())) {
 			if (!evaluated.getBindParameters().isEmpty())
-				throw new IllegalArgumentException(
-						"Informix VIEW models require parameter-free SQL: " + model.name());
+				throw new IllegalArgumentException("Informix VIEW models require parameter-free SQL: " + model.name());
 			query = MigrationModelQuery.select(dialect, evaluated.getSql());
 		} catch (java.io.IOException failure) {
 			throw new SQLException("Could not close Informix query parameters", failure);
@@ -521,7 +525,9 @@ public final class InformixMigrationModelExecutor extends AbstractMigrationModel
 				.equals(right.stream().map(g -> String.join("\u0000", g)).sorted().toList());
 	}
 
-	/** Grants one systabauth row again; upper case letters carry WITH GRANT OPTION. */
+	/**
+	 * Grants one systabauth row again; upper case letters carry WITH GRANT OPTION.
+	 */
 	private void grant(Connection connection, String relation, String[] grant) throws SQLException {
 		String grantee = "public".equals(grant[1]) ? "PUBLIC" : "'" + grant[1].replace("'", "''") + "'";
 		for (boolean option : new boolean[] { false, true }) {
@@ -587,18 +593,23 @@ public final class InformixMigrationModelExecutor extends AbstractMigrationModel
 			stages.add(typed);
 			String columns = desired.getColumns().stream().map(c -> identifier(c.getName()))
 					.collect(Collectors.joining(", "));
-			statement(connection, "INSERT INTO " + typed + " (" + columns + ") SELECT " + desired.getColumns().stream()
-					.map(c -> cast(c, identifier(MigrationModelStages.find(source, c.getName()).getName())))
-					.collect(Collectors.joining(", ")) + " FROM " + raw);
+			statement(connection, "INSERT INTO " + typed + " (" + columns + ") SELECT "
+					+ desired.getColumns().stream()
+							.map(c -> cast(c, identifier(MigrationModelStages.find(source, c.getName()).getName())))
+							.collect(Collectors.joining(", "))
+					+ " FROM " + raw);
 			String target = relation(model);
 			int tabId;
 			if (output == null) {
 				createTable(connection, desired);
-				statement(connection, "INSERT INTO " + target + " (" + columns + ") SELECT " + columns + " FROM " + typed);
+				statement(connection,
+						"INSERT INTO " + target + " (" + columns + ") SELECT " + columns + " FROM " + typed);
 				tabId = InformixModelCatalog.tabId(connection, name(model));
 			} else {
-				// Temporary tables report every column as nullable: take nullability from the model.
-				List<String> types = InformixModelCatalog.shape(connection, "SELECT * FROM " + typed), staged = new ArrayList<>(),
+				// Temporary tables report every column as nullable: take nullability from the
+				// model.
+				List<String> types = InformixModelCatalog.shape(connection, "SELECT * FROM " + typed),
+						staged = new ArrayList<>(),
 						actual = InformixModelCatalog.shape(connection, "SELECT * FROM " + target);
 				for (int i = 0; i < types.size(); i++) {
 					String type = types.get(i);
@@ -606,10 +617,9 @@ public final class InformixMigrationModelExecutor extends AbstractMigrationModel
 							+ (desired.getColumns().get(i).isNotNull() ? "NOT NULL" : "NULL"));
 				}
 				if (!staged.equals(actual) || !Set.copyOf(keys).equals(Set.copyOf(output.relation().primaryKey())))
-					throw new IllegalArgumentException(target + ": model " + model.name() + " returns columns "
-							+ staged + " with primary key " + keys + " but its table has " + actual
-							+ " with primary key " + output.relation().primaryKey()
-							+ "; Informix Transform does not rebuild structure yet");
+					throw new IllegalArgumentException(target + ": model " + model.name() + " returns columns " + staged
+							+ " with primary key " + keys + " but its table has " + actual + " with primary key "
+							+ output.relation().primaryKey() + "; Informix Transform does not rebuild structure yet");
 				if (incremental)
 					statement(connection, merge(target, typed, desired, keys));
 				else {
@@ -679,14 +689,14 @@ public final class InformixMigrationModelExecutor extends AbstractMigrationModel
 		String sql = "SELECT (SELECT COUNT(*) FROM " + raw + " WHERE "
 				+ names.stream().map(n -> n + " IS NULL").collect(Collectors.joining(" OR "))
 				+ "), (SELECT COUNT(*) FROM (SELECT " + list + " FROM " + raw + " WHERE "
-				+ names.stream().map(n -> n + " IS NOT NULL").collect(Collectors.joining(" AND ")) + " GROUP BY "
-				+ list + " HAVING COUNT(*) > 1) D) FROM SYSTABLES WHERE TABID = 1";
+				+ names.stream().map(n -> n + " IS NOT NULL").collect(Collectors.joining(" AND ")) + " GROUP BY " + list
+				+ " HAVING COUNT(*) > 1) D) FROM SYSTABLES WHERE TABID = 1";
 		try (var statement = connection.createStatement(); var rows = statement.executeQuery(sql)) {
 			rows.next();
 			long nulls = rows.getLong(1), duplicated = rows.getLong(2);
 			if (nulls > 0 || duplicated > 0)
-				throw new IllegalArgumentException("Rows of model " + model.name() + " do not fit primary key "
-						+ keys + ": " + nulls + " rows with a NULL key, " + duplicated
+				throw new IllegalArgumentException("Rows of model " + model.name() + " do not fit primary key " + keys
+						+ ": " + nulls + " rows with a NULL key, " + duplicated
 						+ " duplicated keys. Make the model SQL return one row per key.");
 		}
 	}
@@ -717,9 +727,9 @@ public final class InformixMigrationModelExecutor extends AbstractMigrationModel
 				expression -> "CAST(" + expression + " AS VARCHAR(64))",
 				(column, expression) -> "CHAR_LENGTH(" + expression + ") > " + column.getLength());
 		try {
-			MigrationModelStages.validateConversions(connection, model, source, desired, stage, TYPES,
-					this::identifier, (back, name) -> different(back, name) + " OR CHAR_LENGTH(" + back
-							+ ") <> CHAR_LENGTH(" + name + ")",
+			MigrationModelStages.validateConversions(connection, model, source, desired, stage, TYPES, this::identifier,
+					(back, name) -> different(back, name) + " OR CHAR_LENGTH(" + back + ") <> CHAR_LENGTH(" + name
+							+ ")",
 					sql);
 		} catch (SQLException e) {
 			if ("22003".equals(e.getSQLState()) || e.getErrorCode() == -1226)
@@ -767,8 +777,8 @@ public final class InformixMigrationModelExecutor extends AbstractMigrationModel
 	}
 
 	/**
-	 * Type of a bound parameter: Informix cannot prepare an untyped parameter in
-	 * a select list.
+	 * Type of a bound parameter: Informix cannot prepare an untyped parameter in a
+	 * select list.
 	 */
 	static String parameterType(Object value) {
 		if (value == null)
@@ -818,9 +828,10 @@ public final class InformixMigrationModelExecutor extends AbstractMigrationModel
 	/** A temporary table, private to the session and dropped after the model. */
 	private void declare(Connection connection, String stage, List<Column> columns, boolean notNull)
 			throws SQLException {
-		statement(connection, "CREATE TEMP TABLE " + stage + " (" + columns.stream()
-				.map(c -> identifier(c.getName()) + " " + type(c) + (notNull && c.isNotNull() ? " NOT NULL" : ""))
-				.collect(Collectors.joining(", ")) + ") WITH NO LOG");
+		statement(connection,
+				"CREATE TEMP TABLE " + stage + " (" + columns.stream().map(
+						c -> identifier(c.getName()) + " " + type(c) + (notNull && c.isNotNull() ? " NOT NULL" : ""))
+						.collect(Collectors.joining(", ")) + ") WITH NO LOG");
 	}
 
 	private void createTable(Connection connection, Table table) throws SQLException {

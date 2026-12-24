@@ -20,8 +20,8 @@ import java.util.stream.IntStream;
 final class InformixModelCatalog {
 	/** Features whose write effects sqlapp Transform does not model. */
 	static final List<String> FLAGS = List.of("triggers", "incoming foreign keys", "serial columns",
-			"table fragmentation", "a RAW (non-logging) table", "dependent views",
-			"column-level privileges", "privileges granted by another user");
+			"table fragmentation", "a RAW (non-logging) table", "dependent views", "column-level privileges",
+			"privileges granted by another user");
 
 	private InformixModelCatalog() {
 	}
@@ -33,14 +33,17 @@ final class InformixModelCatalog {
 		}
 	}
 
-	/** Existing relations among the names, with their unsafe features and primary keys. */
+	/**
+	 * Existing relations among the names, with their unsafe features and primary
+	 * keys.
+	 */
 	static Map<String, Relation> read(Connection connection, List<String> names, String user) throws SQLException {
 		String in = String.join(", ", Collections.nCopies(names.size(), "?"));
 		Map<String, List<String>> keys = new HashMap<>();
 		String parts = IntStream.rangeClosed(1, 16).mapToObj(n -> "ABS(I.PART" + n + ")")
 				.collect(Collectors.joining(", "));
-		String position = IntStream.rangeClosed(1, 16)
-				.mapToObj(n -> "WHEN ABS(I.PART" + n + ") = C.COLNO THEN " + n).collect(Collectors.joining(" "));
+		String position = IntStream.rangeClosed(1, 16).mapToObj(n -> "WHEN ABS(I.PART" + n + ") = C.COLNO THEN " + n)
+				.collect(Collectors.joining(" "));
 		try (var statement = connection.prepareStatement("""
 				SELECT TRIM(T.TABNAME), TRIM(C.COLNAME), CASE %s END AS POSITION
 				FROM SYSCONSTRAINTS K JOIN SYSTABLES T ON T.TABID = K.TABID
@@ -84,12 +87,15 @@ final class InformixModelCatalog {
 		return result;
 	}
 
-	/** Ownership rows of the state table for the names: tab id and lineage by relation. */
+	/**
+	 * Ownership rows of the state table for the names: tab id and lineage by
+	 * relation.
+	 */
 	static Map<String, Object[]> state(Connection connection, String table, List<String> names) throws SQLException {
 		Map<String, Object[]> result = new HashMap<>();
-		try (var statement = connection.prepareStatement("SELECT \"RELATION\", \"TAB_ID\", \"FINGERPRINT\" FROM "
-				+ table + " WHERE \"RELATION\" IN (" + String.join(", ", Collections.nCopies(names.size(), "?"))
-				+ ")")) {
+		try (var statement = connection.prepareStatement(
+				"SELECT \"RELATION\", \"TAB_ID\", \"FINGERPRINT\" FROM " + table + " WHERE \"RELATION\" IN ("
+						+ String.join(", ", Collections.nCopies(names.size(), "?")) + ")")) {
 			bind(statement, names, 1);
 			try (var rows = statement.executeQuery()) {
 				while (rows.next()) {
@@ -101,7 +107,10 @@ final class InformixModelCatalog {
 		return result;
 	}
 
-	/** Explicit privileges on a view: grantee, privilege string, without the owner's own row. */
+	/**
+	 * Explicit privileges on a view: grantee, privilege string, without the owner's
+	 * own row.
+	 */
 	static List<String[]> grants(Connection connection, int tabId) throws SQLException {
 		List<String[]> result = new ArrayList<>();
 		try (var statement = connection.prepareStatement("SELECT TRIM(GRANTOR), TRIM(GRANTEE), TABAUTH FROM"

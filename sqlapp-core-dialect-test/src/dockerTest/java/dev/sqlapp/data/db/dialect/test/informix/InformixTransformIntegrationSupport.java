@@ -58,8 +58,8 @@ abstract class InformixTransformIntegrationSupport {
 		container = new GenericContainer<>(DockerImageName.parse(image())).withEnv("LICENSE", "accept")
 				.withEnv("STORAGE", "local").withEnv("SIZE", "small").withExposedPorts(9088)
 				.waitingFor(Wait
-						.forSuccessfulCommand(
-								"sh -c '" + INFORMIX_ENVIRONMENT + "\"$INFORMIXDIR/bin/dbaccess\" sysmaster - </dev/null'")
+						.forSuccessfulCommand("sh -c '" + INFORMIX_ENVIRONMENT
+								+ "\"$INFORMIXDIR/bin/dbaccess\" sysmaster - </dev/null'")
 						.withStartupTimeout(Duration.ofMinutes(5)));
 		container.start();
 		try (var setup = raw("sysmaster")) {
@@ -201,8 +201,8 @@ abstract class InformixTransformIntegrationSupport {
 	}
 
 	private String lineage(String name) throws SQLException {
-		return (String) scalar("SELECT \"FINGERPRINT\" FROM \"SQLAPP_TRANSFORM_STATE\" WHERE \"RELATION\" = '"
-				+ name + "'");
+		return (String) scalar(
+				"SELECT \"FINGERPRINT\" FROM \"SQLAPP_TRANSFORM_STATE\" WHERE \"RELATION\" = '" + name + "'");
 	}
 
 	private long lockMode() throws SQLException {
@@ -216,7 +216,8 @@ abstract class InformixTransformIntegrationSupport {
 		var executor = begin(table, view);
 		assertTrue(executor.supportsTransactions());
 		assertEquals(3, lockMode());
-		executor.materialize(connection, table, "SELECT 1 AS \"id\", 'first' AS \"value\" FROM systables WHERE tabid = 1");
+		executor.materialize(connection, table,
+				"SELECT 1 AS \"id\", 'first' AS \"value\" FROM systables WHERE tabid = 1");
 		executor.materialize(connection, view, "SELECT \"id\", \"value\" FROM \"Order\"");
 		commit(executor);
 		assertEquals(0, lockMode(), "the previous lock mode is restored");
@@ -227,15 +228,18 @@ abstract class InformixTransformIntegrationSupport {
 		sql("GRANT SELECT ON \"Summary\" TO PUBLIC");
 
 		executor = begin(table, view);
-		executor.materialize(connection, table, "SELECT 2 AS \"id\", 'second' AS \"value\" FROM systables WHERE tabid = 1");
+		executor.materialize(connection, table,
+				"SELECT 2 AS \"id\", 'second' AS \"value\" FROM systables WHERE tabid = 1");
 		executor.materialize(connection, view, "SELECT \"id\", \"value\", 1 AS \"extra\" FROM \"Order\"");
 		commit(executor);
 		assertEquals(id, tabId("Order"));
 		assertEquals("second", scalar("SELECT \"value\" FROM \"Summary\""));
 		assertEquals(2, count("SELECT \"id\" FROM \"Dependent\""));
 		assertEquals(1, count("SELECT COUNT(*) FROM sysindexes WHERE idxname = 'ix_value'"));
-		assertEquals(2, count("SELECT COUNT(*) FROM systabauth a JOIN systables t ON t.tabid = a.tabid"
-				+ " WHERE t.tabname = 'Summary' AND TRIM(a.grantor) <> ''"), "view privileges are granted again");
+		assertEquals(2,
+				count("SELECT COUNT(*) FROM systabauth a JOIN systables t ON t.tabid = a.tabid"
+						+ " WHERE t.tabname = 'Summary' AND TRIM(a.grantor) <> ''"),
+				"view privileges are granted again");
 		assertEquals("S--------", ((String) scalar("SELECT tabauth FROM systabauth a JOIN systables t ON"
 				+ " t.tabid = a.tabid WHERE t.tabname = 'Summary' AND TRIM(a.grantee) = 'someone'")).strip());
 	}
@@ -274,9 +278,10 @@ abstract class InformixTransformIntegrationSupport {
 		assertEquals("b", scalar("SELECT \"value\" FROM \"Fact\" WHERE \"part\" = 1"));
 
 		var changed = begin(fact);
-		assertThrows(IllegalArgumentException.class, () -> changed.materializeIncremental(connection, fact,
-				"SELECT 1 AS \"id\", 1 AS \"part\", 'x' AS \"value\" FROM systables WHERE tabid = 1", true,
-				"sha256:lineage2"));
+		assertThrows(IllegalArgumentException.class,
+				() -> changed.materializeIncremental(connection, fact,
+						"SELECT 1 AS \"id\", 1 AS \"part\", 'x' AS \"value\" FROM systables WHERE tabid = 1", true,
+						"sha256:lineage2"));
 		rollback(changed);
 		executor = begin(fact);
 		executor.materializeIncremental(connection, fact,
@@ -342,9 +347,10 @@ abstract class InformixTransformIntegrationSupport {
 		var executor = begin(table);
 		assertThrows(IllegalArgumentException.class, () -> executor.materialize(connection, table,
 				"SELECT 1 AS \"id\", 'longer than ten' AS \"value\" FROM systables WHERE tabid = 1"));
-		assertThrows(IllegalArgumentException.class, () -> executor.materialize(connection, table,
-				"SELECT 1 AS \"id\", 'a' AS \"value\" FROM systables WHERE tabid = 1 UNION ALL"
-						+ " SELECT 1, 'b' FROM systables WHERE tabid = 1"));
+		assertThrows(IllegalArgumentException.class,
+				() -> executor.materialize(connection, table,
+						"SELECT 1 AS \"id\", 'a' AS \"value\" FROM systables WHERE tabid = 1 UNION ALL"
+								+ " SELECT 1, 'b' FROM systables WHERE tabid = 1"));
 		var rounded = model("Amount", MigrationModel.Materialization.TABLE,
 				List.of(new MigrationModelColumn("amount", DataType.DECIMAL, 10L, 2, false)), List.of());
 		rollback(executor);
@@ -366,8 +372,8 @@ abstract class InformixTransformIntegrationSupport {
 		first.materialize(connection, view, "SELECT 1 AS \"id\" FROM systables WHERE tabid = 1");
 		commit(first);
 		var changed = begin(view);
-		var refused = assertThrows(IllegalArgumentException.class, () -> changed.materialize(connection, view,
-				"SELECT 'x' AS \"id\" FROM systables WHERE tabid = 1"));
+		var refused = assertThrows(IllegalArgumentException.class,
+				() -> changed.materialize(connection, view, "SELECT 'x' AS \"id\" FROM systables WHERE tabid = 1"));
 		assertTrue(refused.getMessage().contains("rolled back"), refused.getMessage());
 		rollback(changed);
 		assertEquals(1, count("SELECT \"id\" FROM \"Summary\""));

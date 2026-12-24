@@ -147,7 +147,7 @@ These modules already have Docker-based test support under `sqlapp-core-dialect-
 1. **Provider & SPI**
    - Implement `<Db>MigrationModelExecutorProvider` with both `instanceof` and exact `getProductName()` matching, plus version gate.
    - Register in `src/main/resources/META-INF/services/dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider`.
-   - If the module has `src/module-info.java`, add the `provides` directive.
+   - The service file is the only registration: sqlapp jars are automatic modules without `module-info.java`.
 2. **Executor**
    - Decide `supportsTransactions()` honestly (must be `false` with `auto-commit` required whenever DDL cannot roll back).
    - Implement `validateModels`: version/session checks, supported types, reserved names, ownership markers, and safety guards (incoming FKs, triggers, policies, etc.).

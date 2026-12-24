@@ -124,7 +124,7 @@
   "docs/schema/projections.md": "be9054b0e97000e04527765fd6ac41c12504a8af9ef067aac59830dbff4ac6d2",
   "docs/upgrading.md": "76e73024960ab26806f0271a13db30e508bc760496a0da665606746885087084",
   "docs/development/analytical-schema.md": "485b347e224c5022dafcb0a91bf03c819e2119f1fc6487e31d3d3f466e10edd2",
-  "docs/gradle-plugin/partition-maintenance.md": "8dbb6aeb95cbe7c28acd6bee908982e320f05bfe7351352eee630b7355286ea8",
+  "docs/gradle-plugin/partition-maintenance.md": "5a915ab456b1261badcb5753b4c07e828ad55e995e4271de570e9e5c290d5e64",
   "docs/development/clickhouse-migration-target.md": "3f34b77007472f10c6842274c2ae3d2ee8b4ef4fdb511f3dda775f76c23fb48f",
   "docs/development/ddl-rehearsal-design.md": "2c22d0734585be59d3962c8eb2f754f981bf9adde0480137182f2a19e02b3ecc",
   "docs/development/ddl-risk-diagnostics-design.md": "9ff2ce5f249d50f6eec7b9d07f2d865e031e4e75d2be99d9b9fbb2cfe5486a7e",
@@ -173,5 +173,5 @@
   "docs/development/partition-mariadb.md": "a7abd852a21e21c28976946e159f0f9775833b4f0ec840f1af6ba4dee8718a26",
   "docs/development/partition-sqlserver.md": "a2c271a6f15fac50597b1949aada6ba5745c6a27b22a14464674121f776edc88",
   "docs/development/sqlapp-jdbc-file-import.md": "6bd33c2000606e13bf8f97f1e77f0727676c738b37b85bb8986c742d72d8aab7",
-  "docs/development/transform-dialect-status.md": "b36caec53d195d8eff7f4d404f8ff6ff426a182e109c970f0dae2cdda7e15646"
+  "docs/development/transform-dialect-status.md": "0cec2972066bab81f7211d274f25a89b0003bda89d0f29066cfb919aa653896b"
 }

@@ -147,7 +147,7 @@
 1. **Provider と SPI 登録**
    - `<Db>MigrationModelExecutorProvider` を実装（`instanceof` と `getProductName()` の厳密一致 + バージョンゲート）。
    - `src/main/resources/META-INF/services/dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider` を追加。
-   - `src/module-info.java` がある場合は `provides` 宣言を追加。
+   - 登録はサービスファイルのみです。sqlapp の jar は `module-info.java` を持たない自動モジュールです。
 2. **Executor 実装**
    - `supportsTransactions()` を正確に決定（DDL がロールバックできない場合は必ず `false` とし `auto-commit` を要求）。
    - `validateModels`: バージョン・セッション設定・対応型・予約名・所有権マーカー・安全性制約（被参照 FK、トリガ、ポリシー等）を検証。
