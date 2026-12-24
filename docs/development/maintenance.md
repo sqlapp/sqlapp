@@ -1,0 +1,641 @@
+# Database maintenance: one workflow for partitions, row purge, indexes and statistics
+
+Status: proposed (2026-12-24). Nothing in this document is implemented yet,
+except the existing partition maintenance and the row purge foundations that it
+builds on.
+
+This specification combines the operational maintenance features of sqlapp into
+one workflow, `planMaintenance` / `applyMaintenance`, with one policy file. It
+adds index maintenance that switches between `REORGANIZE` and `REBUILD` by
+fragmentation, statistics maintenance, and housekeeping of sqlapp's own run
+records. SQL Server is the first database for the new kinds; the shared model
+keeps them open for other databases.
+
+Builds on the [partition maintenance guide](../gradle-plugin/partition-maintenance.md),
+[row purge maintenance](row-purge-maintenance.md),
+[partition retirement](partition-retirement.md) and
+[design principles](design-principles.md).
+
+## Decisions
+
+Agreed on 2026-12-24:
+
+- **One workflow.** `planMaintenance` and `applyMaintenance` replace
+  `planPartitionMaintenance` and `applyPartitionMaintenance`. The planned
+  `planRowPurge` and `applyRowPurge` tasks are not added. A user who wants to
+  rebuild indexes after deleting rows runs one task, not two tasks that must be
+  scheduled in the right order.
+- **One policy file.** `maintenance.yaml` has one section for each kind of
+  maintenance.
+- **SQL Server first.** Index and statistics maintenance start with SQL Server.
+  The shared model contains no SQL Server terms, so other dialects can be added
+  by implementing the dialect interfaces.
+- **One table lock for every kind.** Partition DDL, row deletion, index
+  maintenance and statistics updates on the same table exclude each other.
+
+## Kinds of maintenance
+
+| Kind | YAML section | What it changes | First databases |
+|---|---|---|---|
+| Partitions | `partitions` | Partition DDL: create, detach, archive, drop, default-row move | Existing: PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, SAP HANA, Db2, Informix, ClickHouse, Vertica |
+| Row purge | `rowPurge` | Chunked `DELETE` of expired rows | As specified in [row purge maintenance](row-purge-maintenance.md) |
+| Indexes | `indexes` | `ALTER INDEX ... REORGANIZE` or `REBUILD` by fragmentation | SQL Server 2005 and later |
+| Statistics | `statistics` | `UPDATE STATISTICS` for statistics with many modifications | SQL Server 2008 R2 SP2, 2012 SP1 and later |
+| Housekeeping | `housekeeping` | Deletes old sqlapp run records from the local run directory | Every database (local files only) |
+
+The kinds always run in this order in one apply:
+
+1. partitions
+2. row purge
+3. indexes
+4. statistics
+5. housekeeping
+
+Rows are deleted before fragmentation is measured, and indexes are rebuilt
+before statistics are chosen, so that each step works on the result of the
+steps before it. Housekeeping runs last because it reads the records the run has
+just written.
+
+Out of scope for this specification; candidates for later phases:
+
+- identity and sequence exhaustion checks (read-only),
+- revalidation of untrusted constraints (`WITH CHECK CHECK CONSTRAINT`,
+  `VALIDATE CONSTRAINT`),
+- space reclamation (`VACUUM`, `OPTIMIZE TABLE`, `SHRINK SPACE`, heap rebuild),
+- recompilation of invalid objects,
+- reports of unused and duplicate indexes (never dropped automatically),
+- integrity checks (`DBCC CHECKDB`, `amcheck`) and capacity monitoring,
+- PostgreSQL transaction ID wraparound monitoring and `VACUUM FREEZE`.
+
+Read-only checks will need a status category for "check failed" and SARIF
+output; they are not designed here.
+
+## Minimal example
+
+`maintenance.yaml`:
+
+```yaml
+partitions:
+  - id: events-monthly
+    table: dbo.events
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    retention:
+      months: 12
+
+rowPurge:
+  - id: audit-log
+    table: dbo.audit_log
+    column: created_at
+    timeZone: Asia/Tokyo
+    retention:
+      days: 90
+    action: DELETE
+
+indexes:
+  - id: all-tables
+
+statistics:
+  - id: all-tables
+```
+
+`build.gradle`:
+
+```groovy
+planMaintenance {
+    dataSource {
+        jdbcUrl = providers.environmentVariable('SQLAPP_JDBC_URL')
+        username = providers.environmentVariable('SQLAPP_DB_USER')
+        password = providers.environmentVariable('SQLAPP_DB_PASSWORD')
+    }
+    policyFile = file('maintenance.yaml')
+    outputFile = layout.buildDirectory.file('maintenance/plan.json')
+}
+
+applyMaintenance {
+    dataSource {
+        jdbcUrl = providers.environmentVariable('SQLAPP_JDBC_URL')
+        username = providers.environmentVariable('SQLAPP_DB_USER')
+        password = providers.environmentVariable('SQLAPP_DB_PASSWORD')
+    }
+    policyFile = file('maintenance.yaml')
+    allowedOperations = ['ROW_DELETE']
+}
+```
+
+With this file, `applyMaintenance` creates missing partitions, deletes expired
+audit rows, reorganizes or rebuilds fragmented indexes online, and updates stale
+statistics. It detaches no partition and takes no table offline, because those
+operations are not in `allowedOperations`.
+
+## Policy file
+
+- The root has the sections `partitions`, `rowPurge`, `indexes`, `statistics`
+  and `housekeeping`. At least one must be present. Unknown keys are errors.
+- Each section except `housekeeping` is a non-empty list of policies.
+  `housekeeping` is a single mapping.
+- Every policy has an `id`. IDs are unique across the whole file, so a plan,
+  record or report can name a policy without its kind.
+- The items of `partitions` have exactly the keys of the items of the current
+  `partition-policies.yaml` `policies` list. The items of `rowPurge` have the
+  keys of the current `RowPurgePolicyFile` `policies` list. Only the root key
+  changes.
+
+### Table selection for indexes and statistics
+
+```yaml
+indexes:
+  - id: sales
+    tables: [dbo.orders, dbo.order_lines]   # optional; default: every user table
+    excludeTables: [dbo.staging_*]           # optional
+```
+
+- `tables` is optional. Without it the policy covers every user table of the
+  connected database (`is_ms_shipped = 0` on SQL Server).
+- Names are `schema.table`, or `table` when it resolves to one schema. An
+  ambiguous or missing name is an error, as in the other kinds.
+- `excludeTables` accepts names and `*` patterns. A pattern that matches nothing
+  is reported as a warning, not an error, because tables come and go.
+- A table may be covered by one `indexes` policy and one `statistics` policy.
+  Two policies of the same kind covering one table are an error
+  (`DUPLICATE_POLICY_TABLE`), as in partition maintenance.
+- Viewpoint selection (`viewpoint: sales`) is a candidate for later and is not
+  part of this specification.
+
+## Shared foundation
+
+The concepts that partition maintenance owns today become a shared foundation in
+the new package `dev.sqlapp.data.db.maintenance` of `sqlapp-core`. The partition
+and row purge packages keep their own planning and execution logic.
+
+| Shared type | Replaces or reuses | Purpose |
+|---|---|---|
+| `DatabaseIdentity` | moved from `dev.sqlapp.data.db.partition` | Identity of the database in plans and records |
+| `MaintenanceRun` | `PartitionRunInfo` | Run ID, start time, base time, database identity |
+| `TableIdentity` | `ParentTableIdentity` | Object ID, schema, name and UID of a table |
+| `MaintenanceSessionSupport` | the session part of `PartitionApplySupport` | Dialect operations every kind needs: `identify`, `applyProblem` (for example a read-only database), `resolveTable`, `setTimeouts`, `tryLock`/`lock` and their session-scoped variants, `currentTime`, `transactionEnded`, `runEnded` |
+| `MaintenanceRunRecorder` | generalizes `PartitionRunRecorder` | Start and completion of the run and of each step, with a kind-specific payload |
+| `MaintenanceRunContext` | new | What earlier steps of the same run did to each table |
+| `MaintenanceKind` | new | One kind: plans its policies and applies its plan |
+| `MaintenanceStatus.Category` | new | Common status category of every kind-specific status |
+
+`PartitionApplySupport` extends `MaintenanceSessionSupport` and keeps only the
+partition operations. `Dialect` gets `createMaintenanceSessionSupport()`; each
+new kind gets one factory method that returns `null` when the dialect does not
+support it (`createIndexMaintenanceSupport()`,
+`createStatisticsMaintenanceSupport()`), like the existing partition methods.
+
+### Run context
+
+`MaintenanceRunContext` is filled while the run goes on and is read by later
+kinds:
+
+- partitions changed by DDL, per table,
+- rows deleted directly by row purge, per table,
+- indexes and index partitions reorganized or rebuilt, per table,
+- statistics updated, per table.
+
+Statistics maintenance uses it to skip the statistics of indexes rebuilt in the
+same run, because `REBUILD` already updates them. Reports use it to show why a
+table was selected.
+
+`planMaintenance` cannot know what earlier steps will change. Its index and
+statistics plans are measured before any deletion, and the plan says so. The
+apply measures again after the earlier steps.
+
+### Statuses and exit code
+
+Each kind keeps its own detailed statuses (for example
+`VERIFIED_APPLIED` in partition maintenance). Each status belongs to one common
+category:
+
+| Category | Meaning | Task fails |
+|---|---|---|
+| `APPLIED` | Everything planned was done and verified | No |
+| `NOTHING_TO_DO` | No change was needed | No |
+| `DEFERRED` | Left for a later run: lock held by another run (`DEFERRED_CONCURRENT`) or budget used up (`DEFERRED_BUDGET`) | No, except a partition deferral that leaves no future partition |
+| `NOT_ALLOWED` | The operation is not in `allowedOperations` | No |
+| `NOT_APPROVED` | Not in the approved plan, or changed since the approval (`DRIFTED`) | No |
+| `UNSUPPORTED` | The dialect, version or edition cannot do it | No |
+| `VALIDATION_FAILED` | The policy or the database metadata is invalid | Yes |
+| `FAILED` | An operation failed | Yes |
+
+A table that fails does not stop the other tables or later kinds. The task fails
+at the end when any result is in a failing category, so a failure is never
+hidden by later successes.
+
+A partition deferral fails the task when no partition would exist for the next
+interval (the `ahead` buffer is used up). Otherwise a partition deferral is
+retried by the next run.
+
+## Locks and timeouts
+
+- There is one run lock namespace for all kinds, keyed on the table identity.
+  It replaces the current partition lock name and the separate row purge
+  namespace proposed in [row purge maintenance](row-purge-maintenance.md).
+- A kind takes the lock of a table only while it works on that table, never for
+  the whole run, so a long index run blocks only the table it is working on.
+- The lock is taken without waiting, as partition maintenance does today. A
+  table whose lock is held is `DEFERRED_CONCURRENT`.
+- Locks are session-scoped where a kind uses several transactions per table
+  (row purge batches, index operations); otherwise they are
+  transaction-scoped as today.
+- Implementations stay in the dialects: `sp_getapplock` on SQL Server, advisory
+  locks on PostgreSQL, `GET_LOCK` on MySQL (names longer than 64 characters are
+  hashed), and the existing implementations of the other dialects.
+
+Timeouts differ too much between kinds to share one default. `lockTimeout`
+(default `PT3S`) is shared. `statementTimeout` is set per kind in the policy
+(default `PT30S` for partitions as today, the row purge defaults for row purge,
+`PT2H` for indexes and `PT1H` for statistics). A run-level `maxDuration`
+(default none) stops every kind from starting new operations once it is used up.
+
+## Allowed operations
+
+`allowedOperations` on `applyMaintenance` replaces `allowedExpiryOperations` and
+`allowDefaultRowMove`. As before, a policy and the task must both allow an
+operation that removes data or blocks a table.
+
+| Operation | Needs `allowedOperations` | Kind |
+|---|---|---|
+| Create partitions | No | partitions |
+| `PARTITION_DETACH`, `PARTITION_FINALIZE`, `PARTITION_ARCHIVE`, `PARTITION_DROP` | Yes | partitions |
+| `PARTITION_DEFAULT_ROW_MOVE` | Yes | partitions |
+| `ROW_DELETE` | Yes | row purge |
+| `INDEX_REORGANIZE`, online `INDEX_REBUILD` | No | indexes |
+| `INDEX_REBUILD_OFFLINE` | Yes | indexes |
+| `STATISTICS_UPDATE` | No | statistics |
+| `RUN_RECORD_DELETE` | Yes | housekeeping |
+
+An operation that the plan needs but the task does not allow is reported as
+`NOT_ALLOWED`; nothing else is changed for that table by that kind.
+
+## Plans and approved plans
+
+`planMaintenance` is read-only. It writes one JSON plan with one section for each
+kind that ran. Each section has its own fingerprint, so an approval can cover
+some kinds and not others.
+
+With `approvedPlanFile`, `applyMaintenance` applies only what the approved plan
+contains:
+
+- A kind without a section in the approved plan is `NOT_APPROVED` as a whole.
+- Partitions and row purge keep their current approval rules.
+- For indexes and statistics the approved plan is an allow-list of
+  (target, operation) pairs. The apply measures again; a target whose live
+  operation is the approved one or a lighter one (`REORGANIZE` instead of an
+  approved `REBUILD`, or no operation) is applied. A heavier operation, or a
+  target not in the plan, is `NOT_APPROVED` with `DRIFTED`.
+
+## Run records
+
+- `runDirectory` defaults to `<project directory>/maintenance/runs`. One run
+  writes one directory, as partition maintenance does today.
+- The partition records keep their current content, so pending detaches,
+  `FINALIZE` and retirement still find them.
+- When the old default directory `<project directory>/partition-maintenance/runs`
+  exists and `runDirectory` is not set, plan and apply stop with an error that
+  names both directories. Starting with an empty directory would leave pending
+  detaches unfinished without notice.
+- A record that cannot be written stops the step before it changes the
+  database, as today.
+
+## Index maintenance
+
+### Index decision
+
+Thresholds are half-open, as in every other sqlapp range:
+
+| Fragmentation | Operation |
+|---|---|
+| `< reorganizeFrom` | none |
+| `>= reorganizeFrom` and `< rebuildFrom` | `REORGANIZE` |
+| `>= rebuildFrom` | `REBUILD` |
+
+An index, or index partition, with fewer than `minPageCount` pages is never
+maintained. The decision is made for each partition of a partitioned index.
+
+Every planned item keeps its evidence: measured fragmentation, page count, page
+density when measured, the rule that matched, and the reason for any fallback or
+exclusion. Older Microsoft guidance used 5% and 30%, closed at 30%; recent
+guidance does not recommend fixed thresholds at all. The defaults below are a
+starting point, and the evidence lets users tune them.
+
+### Index policy
+
+```yaml
+indexes:
+  - id: sales
+    tables: [dbo.orders, dbo.order_lines]
+    minPageCount: 1000          # default 1000
+    reorganizeFrom: 10          # percent, default 10
+    rebuildFrom: 30             # percent, default 30
+    scanMode: LIMITED           # LIMITED (default), SAMPLED, DETAILED
+    rebuild:
+      online: REQUIRED          # REQUIRED (default), PREFERRED, OFF
+      offlineFallback: REORGANIZE   # REORGANIZE (default), SKIP
+      resumable: true           # default true where supported
+      maxDop: 4                 # default: server setting
+      sortInTempdb: false       # default false
+      waitAtLowPriority:        # default: not used
+        maxDuration: PT5M
+        abortAfterWait: SELF    # NONE, SELF, BLOCKERS
+    statementTimeout: PT2H
+```
+
+- `online: REQUIRED` never runs an offline rebuild. When a rebuild cannot be
+  online, `offlineFallback` decides: `REORGANIZE` or `SKIP`, reported with the
+  reason.
+- `online: PREFERRED` runs an offline rebuild when online is not possible, only
+  when the task allows `INDEX_REBUILD_OFFLINE`; otherwise it uses
+  `offlineFallback`.
+- `online: OFF` always rebuilds offline and needs `INDEX_REBUILD_OFFLINE`.
+- sqlapp never passes `FILLFACTOR`, `PAD_INDEX` or `DATA_COMPRESSION`, so the
+  rebuild keeps the stored settings of the index. Index maintenance changes no
+  index definition.
+
+### Reading indexes on SQL Server
+
+One statement reads every target index; there is no statement per table or
+index:
+
+```sql
+SELECT s.name AS schema_name, t.name AS table_name, t.object_id,
+       i.name AS index_name, i.index_id, i.type, i.is_disabled,
+       i.is_hypothetical, i.allow_page_locks,
+       ps.partition_number, ps.avg_fragmentation_in_percent,
+       ps.page_count, ps.avg_page_space_used_in_percent
+FROM sys.tables t
+JOIN sys.schemas s ON s.schema_id = t.schema_id
+JOIN sys.indexes i ON i.object_id = t.object_id
+CROSS APPLY sys.dm_db_index_physical_stats(DB_ID(), t.object_id, i.index_id, NULL, 'LIMITED') ps
+WHERE t.is_ms_shipped = 0
+```
+
+The real statement also reads the columns that decide whether an online rebuild
+is possible (LOB columns of the index or table), whether the table is
+memory-optimized, and the paused resumable operations
+(`sys.index_resumable_operations`, 2017 and later). `avg_page_space_used_in_percent`
+is `NULL` in `LIMITED` mode; page density rules need `SAMPLED` or `DETAILED`.
+
+The plan checks the permissions it needs: `VIEW DATABASE STATE` (or
+`VIEW DATABASE PERFORMANCE STATE` on 2022 and later) to read, and `ALTER` on each
+table to apply.
+
+### Index exclusions
+
+| Index | Handling | Reason |
+|---|---|---|
+| Disabled (`is_disabled = 1`) | Excluded | `REBUILD` would enable it again |
+| Hypothetical | Excluded | Not a real index |
+| Heap (`index_id = 0`) | Excluded | Not an index; heap rebuild is space reclamation, a later candidate |
+| Memory-optimized table | Excluded | No fragmentation in this sense |
+| Columnstore | Excluded | Needs row-group rules (`sys.dm_db_column_store_row_group_physical_stats`); later phase |
+| XML, spatial, full-text, vector, JSON | Excluded | Different maintenance rules |
+| `ALLOW_PAGE_LOCKS = OFF` | `REORGANIZE` is not possible: a needed `REORGANIZE` becomes `REBUILD` when that is allowed, otherwise `SKIP` | `REORGANIZE` fails without page locks |
+
+Every exclusion is reported with its reason; none is silent.
+
+### Index operations and versions on SQL Server
+
+```sql
+ALTER INDEX [ix] ON [dbo].[orders] REORGANIZE [PARTITION = 3];
+ALTER INDEX [ix] ON [dbo].[orders] REBUILD [PARTITION = 3]
+    WITH (ONLINE = ON [(WAIT_AT_LOW_PRIORITY (...))], RESUMABLE = ON,
+          MAX_DURATION = 30 MINUTES, MAXDOP = 4);
+```
+
+| Feature | Available from | Dialect class |
+|---|---|---|
+| `dm_db_index_physical_stats`, `REORGANIZE`, `REBUILD`, `PARTITION = n` | 2005 | `SqlServer2005` |
+| `ONLINE = ON` | Enterprise, Developer and Evaluation (`SERVERPROPERTY('EngineEdition') = 3`), Azure SQL Database (5), Azure SQL Managed Instance (8) | checked at run time |
+| Online rebuild of an index with `varchar(max)`, `nvarchar(max)`, `varbinary(max)` or `xml` columns | 2012 (`text`, `ntext` and `image` never) | `SqlServer2012` |
+| Online rebuild of a single partition, `WAIT_AT_LOW_PRIORITY` | 2014 | `SqlServer2014` |
+| `RESUMABLE = ON` and `MAX_DURATION` for rebuild | 2017 | `SqlServer2017` |
+| `VIEW DATABASE PERFORMANCE STATE` | 2022 | `SqlServer2022` |
+
+SQL Server 2000 has no `dm_db_index_physical_stats`; index maintenance reports
+`UNSUPPORTED` there. On 2005 to 2012 a single partition cannot be rebuilt
+online, so with `online: REQUIRED` such a rebuild uses `offlineFallback`.
+
+### Applying index operations
+
+For each table, under the table lock:
+
+1. measure again the target indexes of the table,
+2. compare with the approved plan when one is given,
+3. record the start of the step,
+4. run the operations one by one, each in its own statement, and record each
+   result.
+
+- `REORGANIZE` keeps the work it has done when it is stopped, so a statement
+  timeout loses nothing.
+- When `resumable` is used, `MAX_DURATION` is the smaller of the remaining run
+  budget and `statementTimeout`. A rebuild that reaches it is paused, not rolled
+  back, and is `DEFERRED_BUDGET`.
+- At the start of each table, a paused resumable rebuild that sqlapp recorded is
+  resumed when the index still needs a rebuild, and aborted otherwise. A paused
+  operation that sqlapp did not start is reported and left alone.
+- A database that cannot be written (for example a readable secondary replica)
+  is refused before any step (`applyProblem`).
+
+## Statistics maintenance
+
+### Statistics decision
+
+A statistics object is updated when:
+
+- it has never been updated and its table has rows, or
+- `modification_counter >= max(minModifications, rows * modificationRatio)`, or
+- `maxAge` is set and `last_updated` is older than `maxAge`.
+
+It is skipped when it belongs to an index rebuilt in the same run (see
+[Run context](#run-context)). Each planned item keeps rows, modification counter,
+last update time and the rule that matched.
+
+### Statistics policy
+
+```yaml
+statistics:
+  - id: all-tables
+    minModifications: 1000      # default 1000
+    modificationRatio: 0.10     # default 0.10
+    maxAge: P7D                 # default: not used
+    sample: DEFAULT             # DEFAULT (default), FULLSCAN, RESAMPLE, or a percent such as 20
+    statementTimeout: PT1H
+```
+
+`sample: DEFAULT` sends no sampling option, so the server's default sampling,
+including a persisted sample percent, is used.
+
+### Statistics on SQL Server
+
+One statement reads every target statistics object:
+
+```sql
+SELECT s.name AS schema_name, t.name AS table_name, st.name AS stats_name,
+       st.stats_id, st.is_temporary, sp.rows, sp.modification_counter,
+       sp.last_updated
+FROM sys.tables t
+JOIN sys.schemas s ON s.schema_id = t.schema_id
+JOIN sys.stats st ON st.object_id = t.object_id
+CROSS APPLY sys.dm_db_stats_properties(st.object_id, st.stats_id) sp
+WHERE t.is_ms_shipped = 0
+```
+
+```sql
+UPDATE STATISTICS [dbo].[orders] ([stats_name]) [WITH FULLSCAN | SAMPLE 20 PERCENT | RESAMPLE];
+```
+
+- `sys.dm_db_stats_properties` exists from SQL Server 2008 R2 SP2 and 2012 SP1.
+  The reader checks the product version and reports `UNSUPPORTED` before that;
+  there is no fallback to `sysindexes.rowmodctr` in this specification.
+- Temporary statistics (`is_temporary = 1`, created on readable secondaries),
+  memory-optimized tables and incremental per-partition statistics are
+  excluded and reported.
+- One statement runs per statistics object of a table, under the table lock.
+
+## Housekeeping
+
+```yaml
+housekeeping:
+  runRecords:
+    keep: {days: 90}            # required: days or months
+    keepLatest: 10              # default 10
+```
+
+Housekeeping deletes old run directories under `runDirectory`. It does not touch
+the database. The plan lists the directories it would delete; deleting needs
+`RUN_RECORD_DELETE`.
+
+A run directory is kept when any of these hold:
+
+- it is newer than `keep`,
+- it is one of the `keepLatest` latest runs,
+- the run has no completion record (an interrupted run is evidence, and its
+  start records may be needed to finish a pending detach),
+- it contains a partition detach record whose detached table has no later
+  completed `DROP` record. [Partition retirement](partition-retirement.md)
+  counts `drop.after` from `detachedAt` in that record, so it is needed until
+  the table is dropped.
+
+Housekeeping takes a lock file in `runDirectory` so that two runs do not delete
+and write records at the same time. It deletes the oldest directories first.
+
+## Modules
+
+| Module | Changes |
+|---|---|
+| `sqlapp-core` | `dev.sqlapp.data.db.maintenance` (foundation, `MaintenanceKind`, unified planning and applying); `dev.sqlapp.data.db.maintenance.index` and `dev.sqlapp.data.db.maintenance.statistics` (policies, normalized measurements, planners without JDBC, dialect interfaces); partition and row purge adapted to the foundation; new `Dialect` factory methods |
+| `sqlapp-core-sqlserver` | Session support, index and statistics readers and SQL, with version boundaries in the `SqlServer2005`, `2012`, `2014` and `2017` dialect classes |
+| Other `sqlapp-core-{db}` with partition support | `PartitionApplySupport` implementations split into session and partition parts; lock names changed |
+| `sqlapp-command` | `maintenance.yaml` reader, `PlanMaintenanceCommand`, `ApplyMaintenanceCommand`, file run recorder and housekeeping; the partition commands are removed |
+| `sqlapp-gradle-plugin` | `PlanMaintenanceTask` and `ApplyMaintenanceTask` exposing properties only; the partition tasks are removed |
+
+No module dependency is added.
+
+## Task settings
+
+`planMaintenance`:
+
+| Setting | Meaning |
+|---|---|
+| `policyFile` | Required. `maintenance.yaml`. |
+| `outputFile` | JSON plan. Default `build/maintenance/plan.json`. |
+| `only` | Kinds to plan: `partitions`, `rowPurge`, `indexes`, `statistics`, `housekeeping`. Default: every section of the file. |
+| `runDirectory` | Run records to read. Default `<project directory>/maintenance/runs`. |
+| `baseTime` | Optional fixed base time for reproducible planning. |
+
+`applyMaintenance`:
+
+| Setting | Meaning |
+|---|---|
+| `policyFile` | Required. |
+| `approvedPlanFile` | Optional approved plan. |
+| `only` | Kinds to apply, for different schedules (for example partitions daily, indexes weekly). Default: every section. |
+| `runDirectory` | Default `<project directory>/maintenance/runs`. |
+| `allowedOperations` | See [Allowed operations](#allowed-operations). Default none. |
+| `maxDuration` | Run budget. Default none. |
+| `lockTimeout` | Default `PT3S`. |
+| `maxClockSkew` | Default `PT5M`, cannot be turned off; used by partition expiry and row purge. |
+
+`only` naming a kind without a section in the file is an error.
+
+## Compatibility
+
+These are incompatible changes, allowed before 1.0 and to be listed in
+`docs/upgrading.md` when implemented:
+
+- `planPartitionMaintenance` and `applyPartitionMaintenance` are removed. Use
+  `planMaintenance` and `applyMaintenance`, with `only = ['partitions']` for the
+  same scope.
+- `PlanPartitionMaintenanceCommand` and `ApplyPartitionMaintenanceCommand` are
+  replaced by `PlanMaintenanceCommand` and `ApplyMaintenanceCommand`.
+- `partition-policies.yaml` with root `policies` becomes the `partitions`
+  section of `maintenance.yaml`. The policy keys do not change.
+- `allowedExpiryOperations` values `DETACH`, `FINALIZE`, `ARCHIVE` and `DROP`
+  become `PARTITION_DETACH`, `PARTITION_FINALIZE`, `PARTITION_ARCHIVE` and
+  `PARTITION_DROP` in `allowedOperations`; `allowDefaultRowMove = true` becomes
+  `PARTITION_DEFAULT_ROW_MOVE`.
+- The default run directory changes; see [Run records](#run-records).
+- The run lock names change. During an upgrade, an old and a new version
+  running at the same time do not exclude each other; do not run both.
+- Java types: `PartitionRunInfo` becomes `MaintenanceRun`,
+  `ParentTableIdentity` becomes `TableIdentity`, `DatabaseIdentity` moves to
+  `dev.sqlapp.data.db.maintenance`, and `PartitionApplySupport` is split.
+- Row purge: `RowPurgePolicyFile` reads the `rowPurge` section instead of a root
+  `policies` list. The [row purge specification](row-purge-maintenance.md) is
+  updated for the shared lock and the unified tasks.
+
+## Phases
+
+1. **Foundation and unified tasks for partitions.** Extract the shared types,
+   add `maintenance.yaml`, `planMaintenance` and `applyMaintenance`, and remove
+   the partition tasks in the same change. Behavior of partition maintenance
+   does not change apart from the items in [Compatibility](#compatibility).
+   Every existing partition unit and Docker test must pass unchanged in meaning.
+2. **Row purge on the foundation.** Live metadata, apply, records and dialect
+   support as in [row purge maintenance](row-purge-maintenance.md), using the
+   shared lock, recorder and run context.
+3. **SQL Server index maintenance.** Planner, reader, SQL, apply, resumable
+   handling.
+4. **SQL Server statistics maintenance**, including skipping statistics updated
+   by a rebuild in the same run.
+5. **Housekeeping** of run records.
+6. **More databases** for indexes and statistics: PostgreSQL (`ANALYZE`,
+   `REINDEX ... CONCURRENTLY` from 12, fragmentation through the `pgstattuple`
+   extension), Db2 (`REORG INDEXES ... CLEANUP` or full `REORG INDEXES`,
+   `RUNSTATS`), Oracle (`COALESCE` or `REBUILD ONLINE`, `DBMS_STATS`).
+
+Phases 2 and 3 do not depend on each other after phase 1.
+
+## Tests
+
+- Planners without JDBC: threshold boundaries (exactly `reorganizeFrom`,
+  exactly `rebuildFrom`, `minPageCount - 1`), every exclusion, online fallback
+  for each edition and version, approval with lighter and heavier live
+  operations, statistics rules and the rebuild skip, housekeeping retention
+  rules including pending detaches and interrupted runs.
+- Policy file: every section, unknown keys, duplicate IDs across sections,
+  duplicate table coverage, `only` naming a missing section, legacy run
+  directory detection.
+- SQL generation for each SQL Server dialect class at its version boundaries.
+- Query counts: one metadata statement for indexes and one for statistics,
+  whatever the number of tables.
+- Docker, SQL Server 2017, 2019, 2022 and 2025 Developer images: real
+  fragmentation is measured and maintained; a disabled index stays disabled; a
+  rebuild paused at `MAX_DURATION` is resumed by the next run; two concurrent
+  applies on one table produce one `DEFERRED_CONCURRENT`; row purge followed by
+  index and statistics maintenance in one run.
+- Docker, SQL Server Express (`MSSQL_PID=Express`, `EngineEdition = 4`): no
+  online rebuild, `offlineFallback` is used.
+- Existing partition Docker tests, migrated to the unified tasks.
+
+## Open questions
+
+- Whether the partition and row purge packages should later move under
+  `dev.sqlapp.data.db.maintenance`. This specification keeps them where they
+  are to limit churn.
+- Default thresholds and timeouts after the first real use.
+- Whether a policy should be able to select tables through a viewpoint.

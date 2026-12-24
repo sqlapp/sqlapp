@@ -206,7 +206,7 @@ AlloyDBではAUTOをTRUNCATEへ、YugabyteDBとCockroachDBではDELETEへ解決�
 ## Transformの公開結果 {#transform-publication-outcomes}
 
 MySQLとMariaDBのTransform公開例外は、
-`dev.sqlapp.jdbc.bulk.MigrationModelPublicationException.Outcome`を共有するようになりました。
+`dev.sqlapp.jdbc.transform.MigrationModelPublicationException.Outcome`を共有するようになりました。
 MySQL固有の例外クラスと`outcome()`／`target()`の意味は維持しますが、enumのバイナリ名と
 `outcome()`の戻り値型は`MySqlModelPublicationException.Outcome`から共通型へ移動しました。
 明示的なimportを共通enumへ変更し、更新したsqlappモジュールと一緒に再コンパイルしてください。
@@ -362,6 +362,23 @@ SQLのリテラルを`Dialect`から`LiteralSyntax`へ移しました。`Dialect
 `Dialect.toStringLiteral`と`getSqlValueDefinition`は残り、`final`になりました。これらのオーバーライドは
 `createLiteralSyntax()`へ移してください。`toStandardStringLiteral`と`checkStringLiteral`は
 `LiteralSyntax`のprotected staticメソッドになりました。生成されるリテラルは変わりません。
+
+### bulk、移行、Transform、スナップショットのパッケージ {#bulk-migration-transform-and-snapshot-packages}
+
+`dev.sqlapp.jdbc.bulk`には一括INSERTとUPSERT(`BulkInsert*`、`BulkUpsert*`、`BulkOption`、
+`StagedBulkUpsert`、`StagingBulkUpsertExecutor`、`JdbcBatchBulkInsertExecutor`、`GeneratedKeyCounter*`)が
+残ります。その他のクラスは名前を変えずに移動しました。
+
+| クラス | 新しいパッケージ |
+| --- | --- |
+| `BulkMigration*`、`ChunkedBulkMigration*`とそのストア、リスナー、ライフサイクル。`AtomicTableReplacementProvider`、`TablePublicationProvider` | `dev.sqlapp.jdbc.bulk.migration` |
+| `MigrationModel*`、`AbstractMigrationModelExecutor`(Transform) | `dev.sqlapp.jdbc.transform` |
+| `*MigrationSnapshot*`(SCD2スナップショット) | `dev.sqlapp.jdbc.snapshot` |
+
+importを更新し、独自のプロバイダーの`META-INF/services`ファイルの名前を変えてください。たとえば
+`dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider`は`dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider`
+になります。古い名前のプロバイダーファイルは見つからなくなります。`BulkUpsertTransaction.hasCompletionFailure`は
+publicになりました。
 
 ## sqlapp-coreのテキストファイル、ログ、デスクトップAPI {#text-files-logging-and-desktop-apis-in-sqlapp-core}
 

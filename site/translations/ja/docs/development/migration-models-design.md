@@ -27,7 +27,7 @@ dbt スタイルの変換を sqlapp 移行に追加します: 明示的な参照
  | レイヤー | 種類 | 
 |---|---|
  | `sqlapp-core`, `dev.sqlapp.data.schemas.migration` | `MigrationModel`, `MigrationModelSource`, `MigrationModelReferences`, `MigrationModelPlan`, `MigrationModelUnitTest` |
- | `sqlapp-core`, `dev.sqlapp.jdbc.bulk` | `MigrationModelExecutor`, `AbstractMigrationModelExecutor`, `MigrationModelExecutorProvider`, `MigrationModelExecutorResolver` |
+ | `sqlapp-core`, `dev.sqlapp.jdbc.transform` | `MigrationModelExecutor`, `AbstractMigrationModelExecutor`, `MigrationModelExecutorProvider`, `MigrationModelExecutorResolver` |
  | `sqlapp-core-duckdb` | `DuckDbMigrationModelExecutor` とそのプロバイダー | 
  | `sqlapp-command`, `...command.migration.model` | `MigrationModelConfiguration`, `MigrationModelConfigurationResolver`, `MigrationModelRunner`, `ExecuteMigrationModelsCommand` | 
  | `sqlapp-command`, `...command.migration.pipeline` | `MigrationPipelineConfiguration`, `MigrationPipelineReport`, `RunMigrationPipelineCommand` | 

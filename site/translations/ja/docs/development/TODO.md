@@ -49,8 +49,10 @@
 
 公開APIとモジュール境界:
 
-- [ ] `dev.sqlapp.jdbc.bulk`(139クラス)を分割する: bulk insertとupsertは残し、一括移行ジョブとTransformの実行は
-  専用パッケージへ移します。クラス名はsqlapp Transformの決定どおり変えません。
+- [x] `dev.sqlapp.jdbc.bulk`(139クラス)を分割した: bulk insertとupsert(20クラス)は残し、一括移行ジョブは
+  `dev.sqlapp.jdbc.bulk.migration`、Transformの実行は`dev.sqlapp.jdbc.transform`、SCD2スナップショットは
+  `dev.sqlapp.jdbc.snapshot`へ移しました。クラス名は変えていません。
+  [アップグレード](../upgrading.md#bulk-migration-transform-and-snapshot-packages)を参照してください。
 - [x] 外部ライブラリの型と依存: `dev.sqlapp.util.file`は独自の設定型を持ち、univocity-parsersは`implementation`依存に
   なりました。sqlapp-jdbcとsqlapp-commandもこれらのクラスで読み書きします。univocityの固定長クラスは削除しました。
   coreは`log4j-api`にだけ依存します。`FontUtils`はsqlapp-commandへ移し、`Point.toJava2D()`は削除しました。
@@ -93,8 +95,25 @@
   `PostgresLiteralSyntax`があり、`Postgres190`がそれを継承します。`Dialect`には委譲する`final`の
   `toStringLiteral`と`getSqlValueDefinition`が残り、1,734行になりました。
   [アップグレード](../upgrading.md#dialect-literal-rules)を参照してください。
-- [ ] `Dialect`の分割の次の段階: 識別子、スクリプト処理、リテラルの移動で方式を確かめたうえで、約450個の
-  `supports*`または`requires*`の機能フラグを移すかどうかを決めます。
+- [x] `Dialect`の分割、機能フラグ(2026-12-24に決定): フラグは`Dialect`に残し、機能用のオブジェクトは作りません。
+  Dialectモジュールにある約450個の`supports*`または`requires*`メソッドのうち、`Dialect`が宣言する49個のフラグを
+  オーバーライドしているのは316個だけです。残りはDialect固有のもの(例: `SqliteVersions`)か、型ハンドラー、
+  ファクトリー、バルクプロバイダーのもので、移す対象になりません。これまでの移動に効果があったのは、状態
+  (引用符、大文字小文字、分割処理、バックスラッシュの扱い)を移し、多くのオーバーライドがコンストラクタ引数1つに
+  なったからです。フラグには状態がありません。442個の本体のうち384個は`return true`か`return false`で、
+  バージョンのサブクラス(`Postgres84`、SQLiteやFirebirdの各バージョン)をたどって変わります。別のオブジェクトにすると
+  同じバージョン階層を繰り返すだけで判断は1つも減りません。また42個のフラグは引数を取るかサーバーのバージョンを読みます。
+  呼び出し元はこれまでどおり`dialect.supportsX()`を呼びます。
+- [ ] この決定の際に見つかったもの: `Dialect`の49個のフラグのうち16個は、テスト以外から読まれていません:
+  `supportsWith`、`supportsWithRecursive`、`supportsLimit`、`supportsTop`、`supportsRownum`、`supportsSchema`、
+  `supportsCascadeDelete`、`supportsCascadeUpdate`、`supportsCascadeRestrict`、`supportsDefaultValueFunction`、
+  `supportsFunctionOverload`、`supportsProcedureOverload`、`supportsIndexNameTableScope`、
+  `supportsColumnSequence`、`supportsBatchExecuteResult`、`supportsBatchUpdateCount`。19モジュールに119個の
+  オーバーライドがあり、その一部は名前を挙げたテストでバージョン境界を確かめています(`WITH`のPostgreSQL 8.4と
+  SQLite 3.8.3)。カスケードのフラグは`supportsRuleOnDelete`と`supportsRuleOnUpdate`に、ページングのフラグは
+  ページング用ファクトリー、`supportsLimitOffset`、`supportsStandardOffsetFetchRows`に置き換えられています。
+  フラグごとに、削除するか、読むべきコードにつなぎます。sqlapp-jdbcのCTEの`count()`の項目では`supportsWith`が
+  必要になるかもしれません。
 - [x] `SequenceProperty.setSequenceName`がSchemaと共有している`Sequence`の名前をその場で変えていました
   (`ColumnTest`で再現)。現在は別のシーケンスを参照し、そのオブジェクトが所有するシーケンスだけ名前を変えます。
 

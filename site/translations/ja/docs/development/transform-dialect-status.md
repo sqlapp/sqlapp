@@ -7,9 +7,9 @@
 本ドキュメントは、sqlapp の全 30 Dialect モジュールにおける `MigrationModelExecutorProvider` の対応状況、実装パターン、既存 Executor の機能ギャップ、および今後のエンハンス候補をまとめたものです。
 
 対象 SPI:
-- `sqlapp-core/src/main/java/dev/sqlapp/jdbc/bulk/MigrationModelExecutorProvider.java`
-- `sqlapp-core/src/main/java/dev/sqlapp/jdbc/bulk/MigrationModelExecutor.java`
-- `sqlapp-core/src/main/java/dev/sqlapp/jdbc/bulk/MigrationModelExecutorResolver.java`
+- `sqlapp-core/src/main/java/dev/sqlapp/jdbc/transform/MigrationModelExecutorProvider.java`
+- `sqlapp-core/src/main/java/dev/sqlapp/jdbc/transform/MigrationModelExecutor.java`
+- `sqlapp-core/src/main/java/dev/sqlapp/jdbc/transform/MigrationModelExecutorResolver.java`
 
 ## サマリー {#summary}
 
@@ -79,7 +79,7 @@
 
 ## 共通基盤と実装パターン {#shared-utilities-and-implementation-patterns}
 
-`sqlapp-core` (`dev.sqlapp.jdbc.bulk`) に整備済みの共通ユーティリティ:
+`sqlapp-core` (`dev.sqlapp.jdbc.transform`) に整備済みの共通ユーティリティ:
 - `AbstractMigrationModelExecutor`: 識別子クォート、フィクスチャ SQL 生成（`VALUES` / `UNION ALL`）、コメントテンプレート評価
 - `MigrationModelQuery`, `MigrationModelStages`, `MigrationModelOutputColumns`: ステージング SQL・宣言列契約検証
 - `MigrationModelRebuildPlan`: 構造再構築（Delivery 1b）の共通計画モデル
@@ -147,7 +147,7 @@
 
 1. **Provider と SPI 登録**
    - `<Db>MigrationModelExecutorProvider` を実装（`instanceof` と `getProductName()` の厳密一致 + バージョンゲート）。
-   - `src/main/resources/META-INF/services/dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider` を追加。
+   - `src/main/resources/META-INF/services/dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider` を追加。
    - 登録はサービスファイルのみです。sqlapp の jar は `module-info.java` を持たない自動モジュールです。
 2. **Executor 実装**
    - `supportsTransactions()` を正確に決定（DDL がロールバックできない場合は必ず `false` とし `auto-commit` を要求）。

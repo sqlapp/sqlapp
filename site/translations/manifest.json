@@ -59,7 +59,7 @@
   "docs/development/h2-dialect-parity.md": "5c673f30826c0757d61c5191b8dea465730224eb791f2e873b88267863c5eb60",
   "docs/development/hsqldb-dialect-parity.md": "f3999c9999b61bdff53b3845f139f5f403bdfc8fdd44b8b486d789f134197204",
   "docs/development/jdbc-tree-data-real-db-verification.md": "9105f881cae720702577933960aba725052b509b5dc038c709955aa3bfd886f0",
-  "docs/development/migration-models-design.md": "6c672b502c49adb8bb6426cb718ebefcad3401df62ec78454ab4d20c1dd0781a",
+  "docs/development/migration-models-design.md": "2a47c829cee61c96dffe33bc0b855a8da5111f55e0ee7d4485e6e2f4ba1c8ba6",
   "docs/development/mysql-bulk-upsert-match-keys.md": "8e6422f67bc4a1fd88646d923b851a17808b081f45dbf0ff804ff2930713e08b",
   "docs/development/mysql-dialect-parity.md": "e35668b9d56867749ee2ba7a5ec320116cfebc4751174152d5c5b9418a29dc52",
   "docs/development/mysql-independent-sql-fixes.md": "8cfb51e39c7d0f80aff911dffecd494345ef7cbac4277fa42ca90e4fcda17b07",
@@ -129,7 +129,7 @@
   "docs/development/ddl-rehearsal-design.md": "2c22d0734585be59d3962c8eb2f754f981bf9adde0480137182f2a19e02b3ecc",
   "docs/development/ddl-risk-diagnostics-design.md": "9ff2ce5f249d50f6eec7b9d07f2d865e031e4e75d2be99d9b9fbb2cfe5486a7e",
   "docs/development/sqlapp-transform-spec.md": "34f56c34c79fe5be13b8af0fec07ae04fdad4b28a18a479fd2006772c5fa646f",
-  "docs/development/ai-guide.md": "90480320e6add822b41eeab188c2cb3546f569a44e2585953c009cc806f1cb8e",
+  "docs/development/ai-guide.md": "9a9032c8e1550731cf15a8519289aec49089a78658af001632a4dc790dd402b9",
   "docs/development/design-principles.md": "b0b549daac5cd10ea0184d28dbb8c34cb83f1589c2580f2e27a47c3e80fd9c59",
   "docs/development/oracle-dialect-parity-history.md": "49861d06b9ebf57e53dcaabc5c65405903d2690186924de73ba1e8a6dddb1a21",
   "docs/development/db2-dialect-parity-history.md": "6b8d1c83d576e4726044f5e6274a53ef22f9faadf1c4838c911cb10172fb0888",
@@ -173,5 +173,6 @@
   "docs/development/partition-mariadb.md": "a7abd852a21e21c28976946e159f0f9775833b4f0ec840f1af6ba4dee8718a26",
   "docs/development/partition-sqlserver.md": "a2c271a6f15fac50597b1949aada6ba5745c6a27b22a14464674121f776edc88",
   "docs/development/sqlapp-jdbc-file-import.md": "6bd33c2000606e13bf8f97f1e77f0727676c738b37b85bb8986c742d72d8aab7",
-  "docs/development/transform-dialect-status.md": "6fe8da819365065fb41397da7c7ca59a004d3a7b23113ae9eab85b545f219410"
+  "docs/development/transform-dialect-status.md": "1782036e6c6eef4f8ab89e52bc74a9a899853a4897457a1ab2d23d782680e7f9",
+  "docs/development/maintenance.md": "863d74aa719d2f74af7722dffd8fab849e693ed03592cd59ac5bf60a67c41317"
 }

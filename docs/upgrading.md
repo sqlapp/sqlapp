@@ -263,7 +263,7 @@ the default lock timeout; an explicit replacement is an override.
 ## Transform publication outcomes
 
 MySQL and MariaDB Transform publication exceptions now share
-`dev.sqlapp.jdbc.bulk.MigrationModelPublicationException.Outcome`. The
+`dev.sqlapp.jdbc.transform.MigrationModelPublicationException.Outcome`. The
 MySQL-specific exception class and the meaning of `outcome()` and `target()`
 are retained, but the enum's binary name and the return type of `outcome()`
 have moved from `MySqlModelPublicationException.Outcome` to the shared type.
@@ -468,6 +468,25 @@ version extends its parent version's class, as `Postgres190` extends
 `final`. Move their overrides into `createLiteralSyntax()`.
 `toStandardStringLiteral` and `checkStringLiteral` are now protected static
 methods of `LiteralSyntax`. Generated literals are unchanged.
+
+### Bulk, migration, Transform and snapshot packages
+
+`dev.sqlapp.jdbc.bulk` keeps bulk INSERT and UPSERT (`BulkInsert*`,
+`BulkUpsert*`, `BulkOption`, `StagedBulkUpsert`, `StagingBulkUpsertExecutor`,
+`JdbcBatchBulkInsertExecutor` and `GeneratedKeyCounter*`). The other classes
+move without renaming:
+
+| Classes | New package |
+| --- | --- |
+| `BulkMigration*`, `ChunkedBulkMigration*` and their stores, listeners and lifecycles; `AtomicTableReplacementProvider`, `TablePublicationProvider` | `dev.sqlapp.jdbc.bulk.migration` |
+| `MigrationModel*`, `AbstractMigrationModelExecutor` (Transform) | `dev.sqlapp.jdbc.transform` |
+| `*MigrationSnapshot*` (SCD2 snapshots) | `dev.sqlapp.jdbc.snapshot` |
+
+Update imports, and rename `META-INF/services` files of your own providers, for
+example `dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider` to
+`dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider`. A provider file under
+the old name is no longer found. `BulkUpsertTransaction.hasCompletionFailure` is
+now public.
 
 ## Text files, logging and desktop APIs in sqlapp-core
 

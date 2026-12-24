@@ -7,9 +7,9 @@ Status snapshot as of 2026-12-24.
 This document summarizes `MigrationModelExecutorProvider` coverage across all 30 sqlapp dialect modules, implementation patterns, capability gaps in existing executors, and enhancement priorities for upcoming iterations.
 
 SPI references:
-- `sqlapp-core/src/main/java/dev/sqlapp/jdbc/bulk/MigrationModelExecutorProvider.java`
-- `sqlapp-core/src/main/java/dev/sqlapp/jdbc/bulk/MigrationModelExecutor.java`
-- `sqlapp-core/src/main/java/dev/sqlapp/jdbc/bulk/MigrationModelExecutorResolver.java`
+- `sqlapp-core/src/main/java/dev/sqlapp/jdbc/transform/MigrationModelExecutorProvider.java`
+- `sqlapp-core/src/main/java/dev/sqlapp/jdbc/transform/MigrationModelExecutor.java`
+- `sqlapp-core/src/main/java/dev/sqlapp/jdbc/transform/MigrationModelExecutorResolver.java`
 
 ## Summary {#summary}
 
@@ -79,7 +79,7 @@ SPI references:
 
 ## Shared utilities and implementation patterns {#shared-utilities-and-implementation-patterns}
 
-Shared building blocks in `sqlapp-core` (`dev.sqlapp.jdbc.bulk`):
+Shared building blocks in `sqlapp-core` (`dev.sqlapp.jdbc.transform`):
 - `AbstractMigrationModelExecutor`: identifier quoting, inline fixture SQL (`VALUES` / `UNION ALL`), comment-template evaluation
 - `MigrationModelQuery`, `MigrationModelStages`, `MigrationModelOutputColumns`: staging SQL and declared-column contract verification
 - `MigrationModelRebuildPlan`: shared structural rebuild plan model (Delivery 1b)
@@ -147,7 +147,7 @@ These modules already have Docker-based test support under `sqlapp-core-dialect-
 
 1. **Provider & SPI**
    - Implement `<Db>MigrationModelExecutorProvider` with both `instanceof` and exact `getProductName()` matching, plus version gate.
-   - Register in `src/main/resources/META-INF/services/dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider`.
+   - Register in `src/main/resources/META-INF/services/dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider`.
    - The service file is the only registration: sqlapp jars are automatic modules without `module-info.java`.
 2. **Executor**
    - Decide `supportsTransactions()` honestly (must be `false` with `auto-commit` required whenever DDL cannot roll back).

@@ -64,9 +64,11 @@ Formats and persisted data:
 
 Public API and module boundaries:
 
-- [ ] Split `dev.sqlapp.jdbc.bulk` (139 classes): keep bulk insert and upsert,
-  move bulk migration jobs and Transform execution to their own packages. Class
-  names stay as decided for sqlapp Transform.
+- [x] Split `dev.sqlapp.jdbc.bulk` (139 classes): it keeps bulk insert and upsert
+  (20 classes); bulk migration jobs moved to `dev.sqlapp.jdbc.bulk.migration`,
+  Transform execution to `dev.sqlapp.jdbc.transform` and SCD2 snapshots to
+  `dev.sqlapp.jdbc.snapshot`. Class names are unchanged; see
+  [upgrading](../upgrading.md#bulk-migration-transform-and-snapshot-packages).
 - [x] Third-party types and dependencies: `dev.sqlapp.util.file` has its own
   settings types and univocity-parsers is an `implementation` dependency;
   sqlapp-jdbc and sqlapp-command read and write through these classes. The
@@ -121,9 +123,33 @@ Cleanup and investigation:
   `PostgresLiteralSyntax` that `Postgres190` extends. `Dialect` keeps `final`
   `toStringLiteral` and `getSqlValueDefinition` delegates and is 1,734 lines.
   See [upgrading](../upgrading.md#dialect-literal-rules).
-- [ ] Splitting `Dialect`, next step: decide whether the about 450 `supports*`
-  or `requires*` capability flags should move, now that the identifier, script
-  and literal moves have shown the pattern.
+- [x] Splitting `Dialect`, capability flags (decided 2026-12-24): the flags
+  stay on `Dialect`, with no capabilities object. Of the about 450 `supports*`
+  or `requires*` methods in dialect modules, only 316 override the 49 flags
+  that `Dialect` declares. The rest belong to the dialect itself (for example
+  `SqliteVersions`) or to type handlers, factories and bulk providers, and
+  would not move. The earlier moves paid off because they took state (quote
+  characters, case, splitter, backslash mode) and most overrides shrank to a
+  constructor argument. Flags have no state: 384 of the 442 bodies are
+  `return true` or `return false`, and they change down the version subclasses
+  (`Postgres84`, the SQLite and Firebird versions). A separate object would
+  repeat that version hierarchy without removing any decision, and 42 flags
+  take arguments or read the server version. Callers keep calling
+  `dialect.supportsX()`.
+- [ ] Found during that decision: 16 of the 49 `Dialect` flags are never read
+  outside tests: `supportsWith`, `supportsWithRecursive`, `supportsLimit`,
+  `supportsTop`, `supportsRownum`, `supportsSchema`, `supportsCascadeDelete`,
+  `supportsCascadeUpdate`, `supportsCascadeRestrict`,
+  `supportsDefaultValueFunction`, `supportsFunctionOverload`,
+  `supportsProcedureOverload`, `supportsIndexNameTableScope`,
+  `supportsColumnSequence`, `supportsBatchExecuteResult` and
+  `supportsBatchUpdateCount`. They have 119 overrides in 19 modules, and some
+  of those carry version boundaries tested by name (PostgreSQL 8.4 and SQLite
+  3.8.3 for `WITH`). The cascade flags are superseded by
+  `supportsRuleOnDelete` and `supportsRuleOnUpdate`, and the paging flags by the
+  paging factories, `supportsLimitOffset` and `supportsStandardOffsetFetchRows`.
+  Remove each flag, or wire it into the code that should read it: the CTE
+  `count()` item under sqlapp-jdbc may need `supportsWith`.
 - [x] `SequenceProperty.setSequenceName` renamed a `Sequence` shared with the
   Schema in place (reproduced in `ColumnTest`). It now refers to the other
   sequence and renames only a sequence that the object owns.
