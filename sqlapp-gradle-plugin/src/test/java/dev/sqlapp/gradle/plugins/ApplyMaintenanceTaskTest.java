@@ -45,6 +45,10 @@ class ApplyMaintenanceTaskTest {
 		assertTrue(command.getOnly().isEmpty());
 		assertNull(command.getApprovedPlanFile());
 		assertNull(command.getOutputFile());
+		assertEquals("sqlapp-applyMaintenance", task.getDataSource().getApplicationName().get());
+		task.getDataSource().getJdbcUrl().set("jdbc:postgresql://localhost:5432/app");
+		assertEquals("sqlapp-applyMaintenance",
+				task.getDataSource().toConfig().getDataSourceProperties().getProperty("ApplicationName"));
 	}
 
 	@Test

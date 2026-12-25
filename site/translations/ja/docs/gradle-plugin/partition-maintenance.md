@@ -676,7 +676,8 @@ applyMaintenance {
 15 3 * * * cd /opt/app && flock -n /var/lock/sqlapp-maintenance.lock ./gradlew --no-daemon --console=plain --offline applyMaintenance --output-file=/var/lib/sqlapp/latest-apply.json >> /var/log/maintenance.log 2>&1
 ```
 
-- 定期実行では、Gradle デーモンを常駐させない `--no-daemon`、ログファイルに ANSI 制御文字を混ぜない `--console=plain`、依存関係キャッシュ済みホストでの外部参照を防ぐ `--offline` の併用を推奨します。
+- 定期実行では、Gradle デーモンを常駐させない `--no-daemon`、ログファイルに ANSI 制御文字を混ぜない `--console=plain`、設定フェーズを再利用する `--configuration-cache`、依存関係キャッシュ済みホストでの外部参照を防ぐ `--offline` の併用を推奨します。
+- `planMaintenance` / `applyMaintenance` は `dataSource.applicationName` の既定値に `sqlapp-planMaintenance` / `sqlapp-applyMaintenance` を設定するため（URL やドライバプロパティに明示指定がない対応 JDBC ドライバへ自動反映）、DB 側のセッション監視ビューから保守ジョブを識別しやすくなります。
 - `planMaintenance` と `applyMaintenance` はどちらも Gradle のタスク CLI オプションに対応しています（一覧は `./gradlew help --task applyMaintenance` / `./gradlew help --task planMaintenance` で確認できます）。`--only=partitions,rowPurge`、`--allowed-operations=ROW_DELETE`、`--approved-plan-file=...`、`--output-file=...`、`--run-directory=...`、`--max-duration=PT30M` などで一時的な上書きが可能です。
 - コマンド出力は Gradle のロガーに橋渡しされるため、タスクに `consoleOutputLevel` を明示していない場合は Gradle の `--quiet` や `--debug` がコンソール出力レベルに反映されます。また `applyMaintenance` は実行ディレクトリ内の `run.json` の隣にタイムスタンプ付きの `run.log` を自動で保存します。
 - 後続スクリプトから Slack・メール・監視システムへ通知する場合は、`applyMaintenance` に `outputFile` を設定すると、タイムスタンプ付きディレクトリを探さずに固定パスから最新結果の JSON サマリー（`successful`、`attentionRequired`、`attentionReasons`、`runDirectory`、`logFile`、`notApproved`、`failures`）を参照できます。

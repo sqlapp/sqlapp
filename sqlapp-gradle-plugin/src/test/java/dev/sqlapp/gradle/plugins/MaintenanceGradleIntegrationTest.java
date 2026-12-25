@@ -73,6 +73,41 @@ class MaintenanceGradleIntegrationTest {
 		assertTrue(planHelp.getOutput().contains("--count-mode"), planHelp.getOutput());
 	}
 
+	@Test
+	void supportsGradleConfigurationCacheForMaintenanceTasks() throws IOException {
+		Files.writeString(projectDir.resolve("settings.gradle"), "rootProject.name = 'maintenance-cc-test'\n",
+				StandardCharsets.UTF_8);
+		Files.writeString(projectDir.resolve("maintenance.yaml"), """
+				housekeeping:
+				  runRecords:
+				    keep: { days: 30 }
+				    keepLatest: 0
+				""", StandardCharsets.UTF_8);
+		Files.writeString(projectDir.resolve("build.gradle"), """
+				plugins {
+				    id 'dev.sqlapp.db'
+				}
+				planMaintenance {
+				    policyFile = file('maintenance.yaml')
+				    outputFile = layout.buildDirectory.file('maintenance/plan.json')
+				}
+				applyMaintenance {
+				    policyFile = file('maintenance.yaml')
+				    outputFile = layout.buildDirectory.file('maintenance/apply-summary.json')
+				}
+				""", StandardCharsets.UTF_8);
+
+		final BuildResult first = GradleRunner.create().withProjectDir(projectDir.toFile()).withPluginClasspath()
+				.withArguments("planMaintenance", "applyMaintenance", "--configuration-cache").build();
+		assertTrue(first.getOutput().contains("Configuration cache entry stored."), first.getOutput());
+		assertTrue(Files.isRegularFile(projectDir.resolve("build/maintenance/plan.json")));
+		assertTrue(Files.isRegularFile(projectDir.resolve("build/maintenance/apply-summary.json")));
+
+		final BuildResult second = GradleRunner.create().withProjectDir(projectDir.toFile()).withPluginClasspath()
+				.withArguments("planMaintenance", "applyMaintenance", "--configuration-cache").build();
+		assertTrue(second.getOutput().contains("Reusing configuration cache."), second.getOutput());
+	}
+
 	private static Logger logger(final boolean debug, final boolean lifecycle, final boolean warn) {
 		return (Logger) Proxy.newProxyInstance(Logger.class.getClassLoader(), new Class<?>[] { Logger.class },
 				(proxy, method, args) -> switch (method.getName()) {

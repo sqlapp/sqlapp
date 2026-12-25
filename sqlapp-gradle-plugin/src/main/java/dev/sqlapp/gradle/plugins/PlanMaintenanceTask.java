@@ -3,8 +3,11 @@ package dev.sqlapp.gradle.plugins;
 import java.time.Instant;
 import java.util.List;
 
+import javax.inject.Inject;
+
 import org.gradle.api.Action;
 import org.gradle.api.file.DirectoryProperty;
+import org.gradle.api.file.ProjectLayout;
 import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.provider.SetProperty;
@@ -19,6 +22,7 @@ import org.gradle.api.tasks.options.Option;
 import org.gradle.work.DisableCachingByDefault;
 
 import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
+import dev.sqlapp.gradle.plugins.properties.OptionalDataSourceTaskProperty;
 
 /**
  * Plans database maintenance from a maintenance policy file. The database is
@@ -34,13 +38,18 @@ import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
  * </pre>
  */
 @DisableCachingByDefault(because = "Reads live database state")
-public abstract class PlanMaintenanceTask extends AbstractDbTask<PlanMaintenanceCommand> {
+public abstract class PlanMaintenanceTask extends AbstractDbTask<PlanMaintenanceCommand>
+		implements OptionalDataSourceTaskProperty {
+
+	@Inject
+	protected abstract ProjectLayout getProjectLayout();
 
 	public PlanMaintenanceTask() {
 		getFailOnProblems().convention(true);
 		getCountMode().convention("BOUNDED");
 		getOnly().convention(java.util.Set.of());
-		getBaseDirectory().convention(getProject().getLayout().getProjectDirectory());
+		getBaseDirectory().convention(getProjectLayout().getProjectDirectory());
+		getDataSource().getApplicationName().convention("sqlapp-" + getName());
 	}
 
 	public void call(Action<PlanMaintenanceTask> action) {
@@ -59,17 +68,17 @@ public abstract class PlanMaintenanceTask extends AbstractDbTask<PlanMaintenance
 
 	@Option(option = "policy-file", description = "YAML maintenance policy file")
 	public void setPolicyFileOption(String path) {
-		getPolicyFile().set(getProject().file(path));
+		getPolicyFile().set(getProjectLayout().getProjectDirectory().file(path));
 	}
 
 	@Option(option = "output-file", description = "JSON plan file to write")
 	public void setOutputFileOption(String path) {
-		getOutputFile().set(getProject().file(path));
+		getOutputFile().set(getProjectLayout().getProjectDirectory().file(path));
 	}
 
 	@Option(option = "run-directory", description = "Directory of earlier apply records to inspect")
 	public void setRunDirectoryOption(String path) {
-		getRunDirectory().set(getProject().file(path));
+		getRunDirectory().set(getProjectLayout().getProjectDirectory().dir(path));
 	}
 
 	@Option(option = "only", description = "Maintenance sections to plan (repeatable or comma-separated, e.g. partitions,rowPurge)")

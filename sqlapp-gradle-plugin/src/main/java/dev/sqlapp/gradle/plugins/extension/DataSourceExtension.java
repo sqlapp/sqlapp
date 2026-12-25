@@ -36,6 +36,7 @@ import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
 
 import dev.sqlapp.data.db.command.datasource.DataSourceConfigFiles;
+import dev.sqlapp.data.db.command.datasource.JdbcApplicationName;
 import dev.sqlapp.gradle.plugins.util.CreatedDataSources;
 import dev.sqlapp.jdbc.SqlappDataSource;
 import com.zaxxer.hikari.HikariConfig;
@@ -231,6 +232,14 @@ public abstract class DataSourceExtension {
 	public abstract Property<String> getPoolName();
 
 	/**
+	 * Session application name reported to supported databases (for example
+	 * PostgreSQL {@code ApplicationName} or SQL Server {@code applicationName}).
+	 */
+	@Input
+	@Optional
+	public abstract Property<String> getApplicationName();
+
+	/**
 	 * コネクション初期化時のSQL
 	 */
 	@Input
@@ -376,6 +385,9 @@ public abstract class DataSourceExtension {
 		}
 		if (getValidationTimeout().isPresent()) {
 			config.setValidationTimeout(getValidationTimeout().get());
+		}
+		if (getApplicationName().isPresent()) {
+			JdbcApplicationName.apply(config, getApplicationName().get());
 		}
 	}
 

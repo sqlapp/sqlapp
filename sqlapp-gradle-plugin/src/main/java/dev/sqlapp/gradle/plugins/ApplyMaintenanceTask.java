@@ -4,8 +4,11 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 
+import javax.inject.Inject;
+
 import org.gradle.api.Action;
 import org.gradle.api.file.DirectoryProperty;
+import org.gradle.api.file.ProjectLayout;
 import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.provider.SetProperty;
@@ -20,6 +23,7 @@ import org.gradle.api.tasks.options.Option;
 import org.gradle.work.DisableCachingByDefault;
 
 import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
+import dev.sqlapp.gradle.plugins.properties.OptionalDataSourceTaskProperty;
 
 /**
  * Applies database maintenance from a maintenance policy file. For partitions
@@ -42,15 +46,20 @@ import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
  * {@code <project directory>/maintenance/runs}.
  */
 @DisableCachingByDefault(because = "Changes live database state")
-public abstract class ApplyMaintenanceTask extends AbstractDbTask<ApplyMaintenanceCommand> {
+public abstract class ApplyMaintenanceTask extends AbstractDbTask<ApplyMaintenanceCommand>
+		implements OptionalDataSourceTaskProperty {
+
+	@Inject
+	protected abstract ProjectLayout getProjectLayout();
 
 	public ApplyMaintenanceTask() {
 		getOnly().convention(Set.of());
-		getBaseDirectory().convention(getProject().getLayout().getProjectDirectory());
+		getBaseDirectory().convention(getProjectLayout().getProjectDirectory());
 		getLockTimeout().convention(Duration.ofSeconds(3).toString());
 		getStatementTimeout().convention(Duration.ofSeconds(30).toString());
 		getAllowedOperations().convention(Set.of());
 		getMaxClockSkew().convention(Duration.ofMinutes(5).toString());
+		getDataSource().getApplicationName().convention("sqlapp-" + getName());
 	}
 
 	public void call(Action<ApplyMaintenanceTask> action) {
@@ -75,22 +84,22 @@ public abstract class ApplyMaintenanceTask extends AbstractDbTask<ApplyMaintenan
 
 	@Option(option = "policy-file", description = "YAML maintenance policy file")
 	public void setPolicyFileOption(String path) {
-		getPolicyFile().set(getProject().file(path));
+		getPolicyFile().set(getProjectLayout().getProjectDirectory().file(path));
 	}
 
 	@Option(option = "approved-plan-file", description = "Approved plan JSON file written by planMaintenance")
 	public void setApprovedPlanFileOption(String path) {
-		getApprovedPlanFile().set(getProject().file(path));
+		getApprovedPlanFile().set(getProjectLayout().getProjectDirectory().file(path));
 	}
 
 	@Option(option = "output-file", description = "Fixed JSON summary output file for monitoring or notifications")
 	public void setOutputFileOption(String path) {
-		getOutputFile().set(getProject().file(path));
+		getOutputFile().set(getProjectLayout().getProjectDirectory().file(path));
 	}
 
 	@Option(option = "run-directory", description = "Directory where run records and run.log are stored")
 	public void setRunDirectoryOption(String path) {
-		getRunDirectory().set(getProject().file(path));
+		getRunDirectory().set(getProjectLayout().getProjectDirectory().dir(path));
 	}
 
 	@Option(option = "only", description = "Maintenance sections to apply (repeatable or comma-separated, e.g. partitions,rowPurge)")

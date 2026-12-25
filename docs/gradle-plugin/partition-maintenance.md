@@ -1266,8 +1266,13 @@ Both tasks always run; they are never `UP-TO-DATE`.
 ```
 
 - Use `--no-daemon` to avoid leaving a Gradle daemon running between scheduled
-  runs, `--console=plain` to omit ANSI control codes from log files, and
+  runs, `--console=plain` to omit ANSI control codes from log files,
+  `--configuration-cache` to reuse the task configuration across runs, and
   `--offline` once dependencies are cached on the host.
+- `planMaintenance` and `applyMaintenance` default `dataSource.applicationName`
+  to `sqlapp-planMaintenance` / `sqlapp-applyMaintenance` (applied to
+  supported JDBC drivers when not already specified in the URL or driver
+  properties) so sessions are easy to identify in database activity views.
 - Both `planMaintenance` and `applyMaintenance` support Gradle CLI task options
   for one-off overrides (run `./gradlew help --task applyMaintenance` or
   `./gradlew help --task planMaintenance` to list them), such as
