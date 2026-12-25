@@ -31,7 +31,7 @@ class CockroachMetadataReaderTest {
 	}
 
 	private static final GenericContainer<?> DB = new GenericContainer<>(
-			DockerImageName.parse(System.getProperty("sqlapp.test.cockroach.image", "cockroachdb/cockroach:v25.4.0")))
+			DockerImageName.parse(System.getProperty("sqlapp.test.cockroach.image", "cockroachdb/cockroach:v25.4.24")))
 			.withCreateContainerCmdModifier(cmd -> cmd.withEntrypoint("/cockroach/cockroach")).withExposedPorts(26257)
 			.withCommand("start-single-node", "--insecure", "--listen-addr=0.0.0.0:26257",
 					"--locality=region=sqlapp-region,zone=sqlapp-zone", "--store=type=mem,size=0.25", "--cache=64MiB",

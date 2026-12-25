@@ -574,8 +574,10 @@ docker task:
 ```
 
 The tasks use owned disposable single-node containers for
-`cockroachdb/cockroach:v24.3.0` and `cockroachdb/cockroach:v25.4.0`.
-Each baseline passes 31 cases: product resolution, Schema/XML/DDL recreation,
+`cockroachdb/cockroach:v24.3.39` and `cockroachdb/cockroach:v25.4.24`, the
+current patch releases: v24.3.0 and v25.4.0 reject the `OPERATOR(pg_catalog.~)`
+catalog queries of PostgreSQL JDBC 42.7.15.
+Each baseline passes 40 cases: product resolution, Schema/XML/DDL recreation,
 constraints, STORING/predicate indexes, sharded keys, families, hidden/generated
 columns, enums and quoted identifiers, overloaded SQL/PLpgSQL functions, typed
 COPY/UPSERT, caller rollback and atomic failure, serialization SQLSTATE,

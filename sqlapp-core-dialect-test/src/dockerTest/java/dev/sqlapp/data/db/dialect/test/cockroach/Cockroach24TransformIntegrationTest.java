@@ -4,6 +4,6 @@ package dev.sqlapp.data.db.dialect.test.cockroach;
 class Cockroach24TransformIntegrationTest extends CockroachTransformIntegrationTest {
 	@Override
 	protected String image() {
-		return "cockroachdb/cockroach:v24.3.0";
+		return "cockroachdb/cockroach:v24.3.39";
 	}
 }

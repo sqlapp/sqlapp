@@ -27,8 +27,15 @@ Dialect dialect = DialectResolver.getInstance()
 ## Verified scope
 
 The minimum release is 24.3. The disposable single-node qualification matrix
-uses **v24.3.0** and **v25.4.0**, with 31 real-engine tests per image. Later
+uses **v24.3.39** and **v25.4.24**, with 40 real-engine tests per image. Later
 releases resolve to the same baseline but need separate qualification.
+
+Use a current patch release with PostgreSQL JDBC 42.7.15 or later. That driver
+qualifies the operators in its catalog queries as `OPERATOR(pg_catalog.~)` to
+fix CVE-2026-134844, and v24.3.0 and v25.4.0 reject that syntax, so
+`DatabaseMetaData.getTables` and `getColumns` fail there. v24.3.39, v25.4.24,
+v26.2.15 and v26.4.3 accept it. Older drivers avoid the syntax but carry the
+vulnerabilities 42.7.15 fixes.
 
 The current database's user schemas, tables, columns, primary/unique/check and
 foreign-key constraints, indexes, views, sequences, enum types and SQL/PLpgSQL
