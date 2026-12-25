@@ -38,7 +38,9 @@ public final class RowPurgePlanner {
 		return plan(List.of(policy), metadata, baseTime).getFirst();
 	}
 
-	/** Resolves all policies against one metadata set and preserves policy order. */
+	/**
+	 * Resolves all policies against one metadata set and preserves policy order.
+	 */
 	public List<RowPurgePlan> plan(List<RowPurgePolicy> policies, Collection<RowPurgeTableMetadata> metadata,
 			Instant baseTime) {
 		Objects.requireNonNull(baseTime, "baseTime");
@@ -47,8 +49,8 @@ public final class RowPurgePlanner {
 		for (RowPurgeTableMetadata item : List.copyOf(metadata)) {
 			byName.computeIfAbsent(item.table().getName(), ignored -> new ArrayList<>()).add(item);
 		}
-		Map<String, Long> idCounts = inputs.stream().collect(java.util.stream.Collectors.groupingBy(
-				RowPurgePolicy::id, java.util.stream.Collectors.counting()));
+		Map<String, Long> idCounts = inputs.stream().collect(
+				java.util.stream.Collectors.groupingBy(RowPurgePolicy::id, java.util.stream.Collectors.counting()));
 		List<RowPurgePlan> plans = new ArrayList<>();
 		for (RowPurgePolicy policy : inputs) {
 			plans.add(planOne(policy, byName.getOrDefault(policy.tableName(), List.of()), baseTime,
@@ -61,13 +63,15 @@ public final class RowPurgePlanner {
 			}
 		}
 		return plans.stream().map(plan -> {
-			if (plan.target() == null || plan.hasErrors() || duplicates.getOrDefault(new DuplicateTarget(plan), 0L) < 2) {
+			if (plan.target() == null || plan.hasErrors()
+					|| duplicates.getOrDefault(new DuplicateTarget(plan), 0L) < 2) {
 				return plan;
 			}
 			List<RowPurgePlanIssue> issues = new ArrayList<>(plan.issues());
 			issues.add(issue(Severity.WARNING, Code.DUPLICATE_TABLE_TARGET,
 					"Another policy targets the same resolved table and filters"));
-			return new RowPurgePlan(plan.policy(), baseTime, plan.status(), plan.target(), plan.cutoff(), plan.filters(), issues);
+			return new RowPurgePlan(plan.policy(), baseTime, plan.status(), plan.target(), plan.cutoff(),
+					plan.filters(), issues);
 		}).toList();
 	}
 
@@ -77,7 +81,8 @@ public final class RowPurgePlanner {
 		if (duplicateId) {
 			issues.add(issue(Severity.ERROR, Code.DUPLICATE_POLICY_ID, "Duplicate policy id: " + policy.id()));
 		}
-		List<RowPurgeTableMetadata> matches = candidates.stream().filter(item -> matches(policy, item.table())).toList();
+		List<RowPurgeTableMetadata> matches = candidates.stream().filter(item -> matches(policy, item.table()))
+				.toList();
 		if (matches.size() != 1) {
 			issues.add(issue(Severity.ERROR, matches.isEmpty() ? Code.TABLE_NOT_FOUND : Code.AMBIGUOUS_TABLE,
 					"Expected exactly one table for " + policy.tableName() + "; found " + matches.size()));
@@ -99,7 +104,8 @@ public final class RowPurgePlanner {
 		if (expiry != null) {
 			try {
 				if (expiry.getDataType() == null) {
-					throw new RowPurgeValidationException(Code.UNSUPPORTED_COLUMN_TYPE, "Expiry column type is unknown");
+					throw new RowPurgeValidationException(Code.UNSUPPORTED_COLUMN_TYPE,
+							"Expiry column type is unknown");
 				}
 				cutoff = RowPurgeCutoff.compute(policy, expiry, now);
 			} catch (RowPurgeValidationException e) {
@@ -110,22 +116,24 @@ public final class RowPurgePlanner {
 		}
 		List<RowPurgeResolvedFilter> filters = resolveFilters(policy, table, issues);
 		List<String> key = strategy != null && strategy.identity() == RowPurgeBatchStrategy.Identity.UNIQUE_KEY
-				? uniqueKey(table) : List.of();
+				? uniqueKey(table)
+				: List.of();
 		if (strategy != null && strategy.identity() == RowPurgeBatchStrategy.Identity.UNIQUE_KEY && key.isEmpty()) {
-			issues.add(issue(Severity.ERROR, Code.NO_UNIQUE_KEY, "The selected batch strategy requires a non-null unique key"));
+			issues.add(issue(Severity.ERROR, Code.NO_UNIQUE_KEY,
+					"The selected batch strategy requires a non-null unique key"));
 		}
 		if (expiry != null && !hasRangeIndex(metadata, expiry.getName(), filters)) {
-			issues.add(issue(policy.execution().requireIndex() ? Severity.ERROR : Severity.WARNING,
-					Code.MISSING_INDEX, "No verified usable index has an expiry-column prefix after equality filters"));
+			issues.add(issue(policy.execution().requireIndex() ? Severity.ERROR : Severity.WARNING, Code.MISSING_INDEX,
+					"No verified usable index has an expiry-column prefix after equality filters"));
 		}
 		foreignKeys(policy, metadata, issues);
 		for (String trigger : metadata.deleteTriggerNames()) {
 			issues.add(issue(Severity.WARNING, Code.DELETE_TRIGGER_PRESENT,
 					"DELETE trigger " + trigger + ": side effects are outside direct-row caps"));
 		}
-		RowPurgePlan.Target target = new RowPurgePlan.Target(table.getCatalogName(), table.getSchemaName(), table.getName(),
-				table.getId(), expiry == null ? null : expiry.getName(), expiry == null ? null : expiry.getDataType(),
-				strategy == null ? null : strategy.id(), key);
+		RowPurgePlan.Target target = new RowPurgePlan.Target(table.getCatalogName(), table.getSchemaName(),
+				table.getName(), table.getId(), expiry == null ? null : expiry.getName(),
+				expiry == null ? null : expiry.getDataType(), strategy == null ? null : strategy.id(), key);
 		return result(policy, now, target, cutoff, filters, issues);
 	}
 
@@ -136,7 +144,7 @@ public final class RowPurgePlanner {
 				|| i.code() == Code.UNSUPPORTED_COLUMN_TYPE || i.code() == Code.UNSUPPORTED_OPTION));
 		RowPurgePlan.Status status = unsupported ? RowPurgePlan.Status.UNSUPPORTED
 				: errors ? RowPurgePlan.Status.VALIDATION_FAILED
-				: policy.action() == null ? RowPurgePlan.Status.REPORT_ONLY : RowPurgePlan.Status.CHANGES;
+						: policy.action() == null ? RowPurgePlan.Status.REPORT_ONLY : RowPurgePlan.Status.CHANGES;
 		return new RowPurgePlan(policy, now, status, target, cutoff, filters, issues);
 	}
 
@@ -150,8 +158,8 @@ public final class RowPurgePlanner {
 		if (matches.size() == 1) {
 			return matches.getFirst();
 		}
-		issues.add(issue(Severity.ERROR, filter ? Code.INVALID_FILTER
-				: matches.isEmpty() ? Code.COLUMN_NOT_FOUND : Code.AMBIGUOUS_COLUMN,
+		issues.add(issue(Severity.ERROR,
+				filter ? Code.INVALID_FILTER : matches.isEmpty() ? Code.COLUMN_NOT_FOUND : Code.AMBIGUOUS_COLUMN,
 				"Expected one column named " + name + "; found " + matches.size()));
 		return null;
 	}
@@ -176,9 +184,11 @@ public final class RowPurgePlanner {
 					}
 					converted.add(immutableTemporal(value));
 				}
-				result.add(new RowPurgeResolvedFilter(column.getName(), column.getDataType(), filter.operator(), converted));
+				result.add(new RowPurgeResolvedFilter(column.getName(), column.getDataType(), filter.operator(),
+						converted));
 			} catch (RuntimeException e) {
-				issues.add(issue(Severity.ERROR, Code.INVALID_FILTER, "Filter on " + filter.column() + ": " + e.getMessage()));
+				issues.add(issue(Severity.ERROR, Code.INVALID_FILTER,
+						"Filter on " + filter.column() + ": " + e.getMessage()));
 			}
 		}
 		return List.copyOf(result);
@@ -214,10 +224,12 @@ public final class RowPurgePlanner {
 				return names;
 			}
 		}
-		for (Index index : table.getIndexes().stream().sorted(Comparator.comparing(Index::getName,
-				Comparator.nullsFirst(Comparator.naturalOrder()))).toList()) {
-			boolean deferredConstraint = constraints.stream().anyMatch(c -> Objects.equals(c.getIndexName(), index.getName())
-					&& c.getDeferrability() != Deferrability.NotDeferrable);
+		for (Index index : table.getIndexes().stream()
+				.sorted(Comparator.comparing(Index::getName, Comparator.nullsFirst(Comparator.naturalOrder())))
+				.toList()) {
+			boolean deferredConstraint = constraints.stream()
+					.anyMatch(c -> Objects.equals(c.getIndexName(), index.getName())
+							&& c.getDeferrability() != Deferrability.NotDeferrable);
 			if (index.isEnabled() && index.isUnique() && empty(index.getWhere()) && !deferredConstraint) {
 				List<String> names = keyColumns(table, index.getColumns(), true);
 				if (!names.isEmpty()) {
@@ -247,9 +259,11 @@ public final class RowPurgePlanner {
 	private static boolean hasRangeIndex(RowPurgeTableMetadata metadata, String expiry,
 			List<RowPurgeResolvedFilter> filters) {
 		Set<String> equalities = new HashSet<>();
-		filters.stream().filter(f -> f.operator() == RowPurgeFilter.Operator.EQUALS).forEach(f -> equalities.add(f.column()));
+		filters.stream().filter(f -> f.operator() == RowPurgeFilter.Operator.EQUALS)
+				.forEach(f -> equalities.add(f.column()));
 		for (Index index : metadata.table().getIndexes()) {
-			if (!index.isEnabled() || !empty(index.getWhere()) || !metadata.rangeIndexNames().contains(index.getName())) {
+			if (!index.isEnabled() || !empty(index.getWhere())
+					|| !metadata.rangeIndexNames().contains(index.getName())) {
 				continue;
 			}
 			for (ReferenceColumn column : index.getColumns()) {
@@ -275,20 +289,22 @@ public final class RowPurgePlanner {
 		return value == null || value.isBlank();
 	}
 
-	private static void foreignKeys(RowPurgePolicy policy, RowPurgeTableMetadata metadata, List<RowPurgePlanIssue> issues) {
+	private static void foreignKeys(RowPurgePolicy policy, RowPurgeTableMetadata metadata,
+			List<RowPurgePlanIssue> issues) {
 		for (ForeignKeyConstraint fk : metadata.incomingForeignKeys()) {
 			String description = "Incoming FK " + fk.getName() + " from " + fk.getCatalogName() + "."
 					+ fk.getSchemaName() + "." + fk.getTableName();
 			if (policy.execution().foreignKeyPolicy() == ForeignKeyPolicy.DENY) {
 				issues.add(issue(Severity.ERROR, Code.REFERENCED_BY_FOREIGN_KEY, description));
 			} else if (fk.getDeleteRule() == null) {
-				issues.add(issue(Severity.ERROR, Code.FOREIGN_KEY_RULE_UNKNOWN, description + ": DELETE rule is unknown"));
+				issues.add(
+						issue(Severity.ERROR, Code.FOREIGN_KEY_RULE_UNKNOWN, description + ": DELETE rule is unknown"));
 			} else if (policy.execution().foreignKeyPolicy() == ForeignKeyPolicy.ALLOW_RESTRICT
 					&& fk.getDeleteRule() != CascadeRule.None && fk.getDeleteRule() != CascadeRule.Restrict) {
 				issues.add(issue(Severity.ERROR, Code.FOREIGN_KEY_CASCADE_DISALLOWED, description));
 			} else {
-				issues.add(issue(Severity.WARNING, Code.FOREIGN_KEY_PRESENT, description
-						+ ": restrictions may fail a batch; indirect changes are outside direct-row caps"));
+				issues.add(issue(Severity.WARNING, Code.FOREIGN_KEY_PRESENT,
+						description + ": restrictions may fail a batch; indirect changes are outside direct-row caps"));
 			}
 		}
 	}
@@ -299,7 +315,8 @@ public final class RowPurgePlanner {
 
 	private record DuplicateTarget(String catalog, String schema, String table, Set<RowPurgeResolvedFilter> filters) {
 		DuplicateTarget(RowPurgePlan plan) {
-			this(plan.target().catalogName(), plan.target().schemaName(), plan.target().tableName(), new HashSet<>(plan.filters()));
+			this(plan.target().catalogName(), plan.target().schemaName(), plan.target().tableName(),
+					new HashSet<>(plan.filters()));
 		}
 	}
 }

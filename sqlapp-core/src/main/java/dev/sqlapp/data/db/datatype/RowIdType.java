@@ -30,8 +30,6 @@ import dev.sqlapp.data.converter.StringConverter;
  */
 public class RowIdType extends AbstractNoSizeType<RowIdType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */

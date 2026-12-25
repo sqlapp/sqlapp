@@ -84,6 +84,11 @@ is to convert whenever a reasonable value exists rather than reject input.
   text and read SQL interval text only where the column qualifier makes it
   unambiguous. (2026-12)
 
+- Named Schema collection bulk lookups require every requested name to exist;
+  skipping missing objects must be explicit. They preserve request order and
+  repeated names. Ordinary name searches respect collection case sensitivity;
+  ignoring case must be explicit. (2026-12)
+
 ## Migration behavior
 
 - The schema diff never infers a column rename by default

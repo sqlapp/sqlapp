@@ -142,7 +142,8 @@ public final class RowPurgeApplier {
 		boolean autoCommit = connection.getAutoCommit();
 		connection.setAutoCommit(false);
 		try {
-			context.run = new MaintenanceRun(runId(options), startedAt, startedAt, context.session.identify(connection));
+			context.run = new MaintenanceRun(runId(options), startedAt, startedAt,
+					context.session.identify(connection));
 			List<RowPurgePolicyResult> initial = RowPurgeMaintenance.plan(connection, dialect,
 					loader.load(connection, policies), policies, clock.instant(), CountMode.NONE);
 			String problem = context.session.applyProblem(connection);
@@ -150,8 +151,8 @@ public final class RowPurgeApplier {
 			try {
 				recorder.start(context.run);
 			} catch (IOException e) {
-				throw new RowPurgeApplyException("The row purge run cannot be recorded; nothing is deleted: "
-						+ e.getMessage(), e);
+				throw new RowPurgeApplyException(
+						"The row purge run cannot be recorded; nothing is deleted: " + e.getMessage(), e);
 			}
 			List<RowPurgeTableResult> results = new ArrayList<>();
 			for (int i = 0; i < policies.size(); i++) {
@@ -172,7 +173,8 @@ public final class RowPurgeApplier {
 							discard(context);
 						}
 						result = RowPurgeTableResult.notRun(first.policy().id(), Status.NOT_APPLIED, first,
-								first.table(), kind, e.getSQLState(), "The table could not be checked: " + e.getMessage());
+								first.table(), kind, e.getSQLState(),
+								"The table could not be checked: " + e.getMessage());
 					}
 				}
 				try {
@@ -216,16 +218,14 @@ public final class RowPurgeApplier {
 		RowPurgePolicy policy = first.policy();
 		String id = policy.id();
 		if (first.status() == RowPurgePolicyResult.Status.UNSUPPORTED) {
-			return RowPurgeTableResult.notRun(id, Status.UNSUPPORTED, first, first.table(), null, null,
-					issues(first));
+			return RowPurgeTableResult.notRun(id, Status.UNSUPPORTED, first, first.table(), null, null, issues(first));
 		}
 		if (policy.action() == null) {
 			return RowPurgeTableResult.notRun(id, Status.NO_CHANGE, first, first.table(), null, null,
 					"Report only: the policy has no action");
 		}
 		if (first.hasErrors()) {
-			return RowPurgeTableResult.notRun(id, Status.NOT_APPLIED, first, first.table(), null, null,
-					issues(first));
+			return RowPurgeTableResult.notRun(id, Status.NOT_APPLIED, first, first.table(), null, null, issues(first));
 		}
 		if (!context.options.allowDelete()) {
 			return RowPurgeTableResult.notRun(id, Status.NOT_ALLOWED, first, first.table(), null, null,
@@ -399,14 +399,15 @@ public final class RowPurgeApplier {
 						discard(context);
 					} else if ((kind == FailureKind.LOCK_TIMEOUT || kind == FailureKind.DEADLOCK)
 							&& attempt < execution.maxRetriesPerBatch()) {
-						if (sleeper.sleep(Duration.ofMillis(BACKOFF_MILLIS[Math.min(attempt, BACKOFF_MILLIS.length - 1)]))) {
+						if (sleeper.sleep(
+								Duration.ofMillis(BACKOFF_MILLIS[Math.min(attempt, BACKOFF_MILLIS.length - 1)]))) {
 							attempt++;
 							continue;
 						}
 					}
 					return failed(live, table, deleted, batches, startedMillis, effective, approvedCutoff,
-							approvedPlanId, kind, e.getSQLState(), "The batch failed and was rolled back: "
-									+ e.getMessage());
+							approvedPlanId, kind, e.getSQLState(),
+							"The batch failed and was rolled back: " + e.getMessage());
 				}
 				try {
 					connection.commit();
@@ -414,9 +415,10 @@ public final class RowPurgeApplier {
 					FailureKind kind = context.support.classify(e);
 					if (kind == FailureKind.CONNECTION || isClosed(connection)) {
 						discard(context);
-						return new RowPurgeTableResult(live.policy().id(), Status.COMMIT_UNCERTAIN, live, table, deleted,
-								batches, StopReason.COMMIT_UNCERTAIN, false, true, clock.millis() - startedMillis,
-								live.cutoff(), approvedCutoff, effective, approvedPlanId, kind, e.getSQLState(),
+						return new RowPurgeTableResult(live.policy().id(), Status.COMMIT_UNCERTAIN, live, table,
+								deleted, batches, StopReason.COMMIT_UNCERTAIN, false, true,
+								clock.millis() - startedMillis, live.cutoff(), approvedCutoff, effective,
+								approvedPlanId, kind, e.getSQLState(),
 								"The commit of a batch of " + rows + " rows was sent, but its result is not known; "
 										+ "the connection was discarded: " + e.getMessage(),
 								false);
@@ -425,8 +427,8 @@ public final class RowPurgeApplier {
 						discard(context);
 					}
 					return failed(live, table, deleted, batches, startedMillis, effective, approvedCutoff,
-							approvedPlanId, kind, e.getSQLState(), "The commit of a batch was rejected: "
-									+ e.getMessage());
+							approvedPlanId, kind, e.getSQLState(),
+							"The commit of a batch was rejected: " + e.getMessage());
 				}
 				break;
 			}
@@ -446,9 +448,9 @@ public final class RowPurgeApplier {
 				boolean deferred = stop == StopReason.MAX_ROWS_REACHED || stop == StopReason.MAX_DURATION_REACHED;
 				Status status = deleted > 0 ? Status.APPLIED
 						: stop == StopReason.NO_UNLOCKED_ROWS ? Status.DEFERRED_LOCKED : Status.NO_CHANGE;
-				return new RowPurgeTableResult(live.policy().id(), status, live, table, deleted, batches, stop, deferred,
-						true, clock.millis() - startedMillis, live.cutoff(), approvedCutoff, effective, approvedPlanId,
-						null, null, null, false);
+				return new RowPurgeTableResult(live.policy().id(), status, live, table, deleted, batches, stop,
+						deferred, true, clock.millis() - startedMillis, live.cutoff(), approvedCutoff, effective,
+						approvedPlanId, null, null, null, false);
 			}
 		}
 	}
@@ -462,9 +464,9 @@ public final class RowPurgeApplier {
 	}
 
 	/**
-	 * Puts the session settings back and releases the run lock. When either
-	 * cannot be shown, the connection is discarded, because it would keep a lock
-	 * or a setting of the run.
+	 * Puts the session settings back and releases the run lock. When either cannot
+	 * be shown, the connection is discarded, because it would keep a lock or a
+	 * setting of the run.
 	 */
 	private static void release(Context context, TableIdentity table, Map<String, String> saved) {
 		Connection connection = context.connection;

@@ -40,10 +40,6 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 public final class ColumnPrivilege extends AbstractObjectPrivilege<ColumnPrivilege> implements
 		HasParent<ColumnPrivilegeCollection>, TableNameProperty<ColumnPrivilege>, ColumnNameProperty<ColumnPrivilege> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 	/** カラム名 */
 	private String columnName;
 

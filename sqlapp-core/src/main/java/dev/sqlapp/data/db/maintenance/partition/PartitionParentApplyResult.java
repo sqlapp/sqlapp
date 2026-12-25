@@ -35,11 +35,11 @@ import dev.sqlapp.data.db.maintenance.TableIdentity;
  *                     counted by the statement that moved them; only for a
  *                     committed creation
  */
-public record PartitionParentApplyResult(String policyId, String schemaName, String tableName,
-		TableIdentity parent, Status status, PartitionApplySupport.FailureKind failureKind, String sqlState,
-		String message, List<String> executedSql, PartitionPolicyResult plan, boolean recordFailed,
-		PartitionExpiryResult expiry, PartitionExpiryResult recovery, PartitionExpiryResult archive,
-		PartitionExpiryResult drop, Map<String, Long> movedRows) {
+public record PartitionParentApplyResult(String policyId, String schemaName, String tableName, TableIdentity parent,
+		Status status, PartitionApplySupport.FailureKind failureKind, String sqlState, String message,
+		List<String> executedSql, PartitionPolicyResult plan, boolean recordFailed, PartitionExpiryResult expiry,
+		PartitionExpiryResult recovery, PartitionExpiryResult archive, PartitionExpiryResult drop,
+		Map<String, Long> movedRows) {
 
 	/** Result of a table. */
 	public enum Status {

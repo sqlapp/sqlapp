@@ -34,10 +34,6 @@ import dev.sqlapp.util.ToStringBuilder;
 
 abstract class AbstractObjectPrivilege<T extends AbstractObjectPrivilege<T>> extends AbstractPrivilege<T>
 		implements SchemaNameProperty<T>, SpecificNameProperty<T>, ObjectNameProperty<T> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 	/** スキーマ名 */
 	private String schemaName;
 	/** オブジェクト名 */

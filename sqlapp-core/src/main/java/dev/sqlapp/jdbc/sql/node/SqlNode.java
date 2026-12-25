@@ -30,11 +30,6 @@ import dev.sqlapp.util.CommonUtils;
 
 public class SqlNode extends Node {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
-
 	public SqlNode(Dialect dialect) {
 		this.sqlType = null;
 		this.setDialect(dialect);

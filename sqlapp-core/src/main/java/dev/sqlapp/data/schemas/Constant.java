@@ -30,10 +30,6 @@ import dev.sqlapp.util.ToStringBuilder;
  * 
  */
 public final class Constant extends AbstractSchemaObject<Constant> implements HasParent<ConstantCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	/**
 	 * コンストラクタ

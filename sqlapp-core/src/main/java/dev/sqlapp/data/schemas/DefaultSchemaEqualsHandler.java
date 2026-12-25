@@ -31,8 +31,8 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	 * Next sequence/identity values. They advance with every insert, so comparing
 	 * them by default would report a difference between any two live databases.
 	 */
-	private static final java.util.Set<String> SEQUENCE_VALUE_PROPERTIES = java.util.Set.of(
-			SchemaProperties.LAST_VALUE.getLabel(), SchemaProperties.IDENTITY_LAST_VALUE.getLabel());
+	private static final java.util.Set<String> SEQUENCE_VALUE_PROPERTIES = java.util.Set
+			.of(SchemaProperties.LAST_VALUE.getLabel(), SchemaProperties.IDENTITY_LAST_VALUE.getLabel());
 
 	/** Whether next sequence/identity values are compared. */
 	private boolean compareSequenceValues = false;
@@ -57,8 +57,8 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	}
 
 	/**
-	 * @return true when {@code lastValue} and {@code identityLastValue} take part in
-	 *         the comparison. Defaults to false.
+	 * @return true when {@code lastValue} and {@code identityLastValue} take part
+	 *         in the comparison. Defaults to false.
 	 */
 	public boolean isCompareSequenceValues() {
 		return compareSequenceValues;
@@ -85,17 +85,17 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 
 	/**
 	 * Includes the partitions of partitioned tables in the comparison, so that a
-	 * schema difference adds, changes and drops them. By default they are left
-	 * out: partitions are maintained with a partition policy
-	 * ({@code planPartitionMaintenance} and {@code applyPartitionMaintenance}),
-	 * and a difference against a fixed schema would otherwise drop the partitions
-	 * that the maintenance created, with their rows.
+	 * schema difference adds, changes and drops them. By default they are left out:
+	 * partitions are maintained with a partition policy
+	 * ({@code planPartitionMaintenance} and {@code applyPartitionMaintenance}), and
+	 * a difference against a fixed schema would otherwise drop the partitions that
+	 * the maintenance created, with their rows.
 	 * <p>
-	 * Left out are, for a partitioned table on both sides, its partitions as
-	 * tables (PostgreSQL {@code PARTITION OF}) and the {@link Partition} and
+	 * Left out are, for a partitioned table on both sides, its partitions as tables
+	 * (PostgreSQL {@code PARTITION OF}) and the {@link Partition} and
 	 * {@link SubPartition} elements of its {@link Partitioning}. A new partitioned
-	 * table is still created with its partitions, and the partition key of a
-	 * table is still compared.
+	 * table is still created with its partitions, and the partition key of a table
+	 * is still compared.
 	 * </p>
 	 *
 	 * @param comparePartitions true to compare partitions
@@ -109,8 +109,8 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	/**
 	 * @param difference a difference
 	 * @return true when the difference was computed with a
-	 *         {@link DefaultSchemaEqualsHandler} that compares partitions, or
-	 *         with another equals handler
+	 *         {@link DefaultSchemaEqualsHandler} that compares partitions, or with
+	 *         another equals handler
 	 */
 	public static boolean isComparePartitions(final DbObjectDifference difference) {
 		return difference == null || !(difference.getUsedEqualsHandler() instanceof DefaultSchemaEqualsHandler handler)
@@ -174,9 +174,9 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	}
 
 	/**
-	 * @return true when partition changes that SQL cannot be generated for, such
-	 *         as a changed partition bound, are left out with a warning. Defaults
-	 *         to false: the SQL generation stops with an
+	 * @return true when partition changes that SQL cannot be generated for, such as
+	 *         a changed partition bound, are left out with a warning. Defaults to
+	 *         false: the SQL generation stops with an
 	 *         {@link IllegalArgumentException} that lists the changes.
 	 */
 	public boolean isSkipPartitionChanges() {

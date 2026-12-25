@@ -114,6 +114,25 @@ for (Column column : orders.getColumns()) {
 }
 ```
 
+Named object collections use the following lookup rules:
+
+- `get(name)` returns one object, or null when missing. It looks up a specific
+  name first and then an ordinary name.
+- `getAll(...)` resolves every requested name using the same lookup rules,
+  preserving request order and repeated names. All array, list and collection
+  overloads throw `IllegalArgumentException` identifying the first missing name.
+- `getAllPresent(...)` explicitly skips missing names, preserving request order
+  and repeated names. Bulk lookups reject null inputs and null name elements.
+- `find(name)` returns all ordinary-name matches in collection order and respects
+  `caseSensitive`, as do single and bulk lookups. `findIgnoreCase(name)` explicitly
+  ignores case regardless of that setting. These searches do not match specific
+  names; use them to enumerate routine overloads sharing an ordinary name.
+
+Single and bulk lookups retain their existing specific-name-first selection;
+when selecting a routine overload, pass its specific name rather than relying
+on an ordinary name shared by multiple routines. `Row.getAll(...)` also rejects
+missing column names, while retaining null values of existing columns.
+
 Identifier case and quoting rules differ between databases. Preserve the names
 reported by metadata when round-tripping an existing database, and let the
 selected dialect handle SQL identifier quoting.

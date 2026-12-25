@@ -23,8 +23,6 @@ public class TemporalPeriod extends AbstractSchemaObject<TemporalPeriod>
 		implements HasParent<TemporalPeriodCollection>, PeriodTypeProperty<TemporalPeriod>,
 		StartColumnNameProperty<TemporalPeriod>, EndColumnNameProperty<TemporalPeriod> {
 
-	private static final long serialVersionUID = 1L;
-
 	private TemporalPeriodType periodType = (TemporalPeriodType) SchemaProperties.PERIOD_TYPE.getDefaultValue();
 	private String startColumnName;
 	private String endColumnName;

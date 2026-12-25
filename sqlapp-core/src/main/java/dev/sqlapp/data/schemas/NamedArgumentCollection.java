@@ -28,10 +28,6 @@ import java.util.function.Supplier;
  */
 public class NamedArgumentCollection<T extends ArgumentRoutine<?>> extends AbstractSchemaObjectCollection<NamedArgument>
 		implements UnOrdered, HasParent<T>, NewElement<NamedArgument, NamedArgumentCollection<T>> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	/**
 	 * コンストラクタ

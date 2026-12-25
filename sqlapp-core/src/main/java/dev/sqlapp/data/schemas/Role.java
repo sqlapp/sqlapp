@@ -34,8 +34,6 @@ import dev.sqlapp.util.ToStringBuilder;
  * 
  */
 public final class Role extends Principal<Role> implements HasParent<RoleCollection>, GrantableProperty<Role> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1L;
 
 	private boolean grantable = (Boolean) SchemaProperties.GRANTABLE.getDefaultValue();
 

@@ -26,9 +26,11 @@ import static dev.sqlapp.util.CommonUtils.eqIgnoreCase;
 import static dev.sqlapp.util.CommonUtils.list;
 import static dev.sqlapp.util.CommonUtils.map;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import dev.sqlapp.data.schemas.properties.CatalogNameProperty;
@@ -41,10 +43,6 @@ import dev.sqlapp.util.SeparatedStringBuilder;
 public abstract class AbstractNamedObjectCollection<T extends AbstractNamedObject<? super T>>
 		extends AbstractDbObjectCollection<T> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 4540018510759477211L;
 	/**
 	 * 名称アクセスのためのマップ
 	 */
@@ -189,15 +187,31 @@ public abstract class AbstractNamedObjectCollection<T extends AbstractNamedObjec
 	}
 
 	/**
-	 * 名前を指定して値を取得する 名称とユニーク名称が異なる場合は、名称の一致する複数のオブジェクトを返す
-	 * 
-	 * @param name
+	 * Returns all objects with the given name, in collection order, respecting
+	 * {@link #isCaseSensitive()}. This can return multiple routine overloads;
+	 * specific names are not matched.
+	 *
+	 * @param name object name
 	 */
 	public List<T> find(final String name) {
+		return findByName(name, false);
+	}
+
+	/**
+	 * Returns all objects with the given name, in collection order, ignoring case
+	 * regardless of {@link #isCaseSensitive()}. Specific names are not matched.
+	 *
+	 * @param name object name
+	 */
+	public List<T> findIgnoreCase(final String name) {
+		return findByName(name, true);
+	}
+
+	private List<T> findByName(final String name, final boolean ignoreCase) {
 		final List<T> result = list();
 		for (int i = 0; i < this.size(); i++) {
 			final T obj = this.get(i);
-			if (equalsIgnoreCase(obj.getName(), name)) {
+			if (ignoreCase ? eqIgnoreCase(obj.getName(), name) : equalsIgnoreCase(obj.getName(), name)) {
 				result.add(obj);
 			}
 		}
@@ -205,44 +219,71 @@ public abstract class AbstractNamedObjectCollection<T extends AbstractNamedObjec
 	}
 
 	/**
-	 * 名前(複数)で値のリストを取得します
-	 * 
-	 * @param names
+	 * Resolves every name using {@link #get(String)}, preserving request order and
+	 * repeated names. Missing names are rejected rather than returned as null.
+	 *
+	 * @param names non-null object names
+	 * @throws IllegalArgumentException if a name is missing
+	 * @throws NullPointerException     if names or an element is null
 	 */
 	public List<T> getAll(final String... names) {
-		final int size = names.length;
-		final List<T> list = list(size);
-		for (int i = 0; i < size; i++) {
-			list.add(this.get(names[i]));
-		}
-		return list;
+		return resolveAll(Arrays.asList(names), false);
 	}
 
 	/**
-	 * 名前(複数)で値のリストを取得します
-	 * 
-	 * @param names
+	 * Resolves every name with the same semantics as {@link #getAll(String...)}.
+	 *
+	 * @param names non-null object names
+	 * @throws IllegalArgumentException if a name is missing
+	 * @throws NullPointerException     if names or an element is null
 	 */
 	public List<T> getAll(final List<String> names) {
-		final int size = names.size();
-		final List<T> list = list(size);
-		for (int i = 0; i < size; i++) {
-			list.add(this.get(names.get(i)));
-		}
-		return list;
+		return resolveAll(names, false);
 	}
 
 	/**
-	 * 名前(複数)で値のリストを取得します
-	 * 
-	 * @param names
+	 * Resolves every name with the same semantics as {@link #getAll(String...)}.
+	 *
+	 * @param names non-null object names
+	 * @throws IllegalArgumentException if a name is missing
+	 * @throws NullPointerException     if names or an element is null
 	 */
 	public List<T> getAll(final Collection<String> names) {
+		return resolveAll(names, false);
+	}
+
+	/**
+	 * Resolves names using {@link #get(String)}, skipping missing names while
+	 * preserving request order and repeated names.
+	 *
+	 * @param names non-null object names
+	 * @throws NullPointerException if names or an element is null
+	 */
+	public List<T> getAllPresent(final String... names) {
+		return resolveAll(Arrays.asList(names), true);
+	}
+
+	/**
+	 * Resolves present names with the same semantics as
+	 * {@link #getAllPresent(String...)}.
+	 *
+	 * @param names non-null object names
+	 * @throws NullPointerException if names or an element is null
+	 */
+	public List<T> getAllPresent(final Collection<String> names) {
+		return resolveAll(names, true);
+	}
+
+	private List<T> resolveAll(final Collection<String> names, final boolean skipMissing) {
+		Objects.requireNonNull(names, "names");
 		final List<T> list = list(names.size());
 		for (final String name : names) {
-			final T t = this.get(name);
+			final T t = this.get(Objects.requireNonNull(name, "name"));
 			if (t != null) {
 				list.add(t);
+			} else if (!skipMissing) {
+				throw new IllegalArgumentException(
+						"No " + getType().getSimpleName() + " named '" + name + "' in " + getClass().getSimpleName());
 			}
 		}
 		return list;
@@ -297,8 +338,8 @@ public abstract class AbstractNamedObjectCollection<T extends AbstractNamedObjec
 	 * Return {@code true} only when the validation of the existing elements does
 	 * not depend on the appended element, or when
 	 * {@link #validateAppended(AbstractNamedObject)} re-establishes every such
-	 * dependency. Merges into an existing element and positional inserts always
-	 * use the full refresh.
+	 * dependency. Merges into an existing element and positional inserts always use
+	 * the full refresh.
 	 *
 	 * @return {@code false} by default
 	 */
@@ -703,7 +744,7 @@ public abstract class AbstractNamedObjectCollection<T extends AbstractNamedObjec
 	}
 
 	/**
-	 * 大文字小文字を無視した比較を行います
+	 * Compares names according to {@link #isCaseSensitive()}.
 	 * 
 	 * @param obj1
 	 * @param obj2

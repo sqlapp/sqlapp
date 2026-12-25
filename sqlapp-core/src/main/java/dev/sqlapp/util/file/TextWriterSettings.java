@@ -22,8 +22,8 @@ package dev.sqlapp.util.file;
 import com.univocity.parsers.common.CommonWriterSettings;
 
 /**
- * Settings shared by the CSV and TSV writers. A writer does not limit the length
- * of a value or the number of values in a record.
+ * Settings shared by the CSV and TSV writers. A writer does not limit the
+ * length of a value or the number of values in a record.
  */
 public abstract class TextWriterSettings extends TextFileSettings {
 

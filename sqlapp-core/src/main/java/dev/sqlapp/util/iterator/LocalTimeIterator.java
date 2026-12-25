@@ -32,11 +32,6 @@ import dev.sqlapp.util.JavaTimeUtils;
 final class LocalTimeIterator extends AbstractObjectIterator<LocalTime, Integer> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
-
-	/**
 	 * 開始、終了、ステップを指定するコンストラクタ
 	 * 
 	 * @param start

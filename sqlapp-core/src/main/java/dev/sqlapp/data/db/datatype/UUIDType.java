@@ -37,8 +37,6 @@ import static dev.sqlapp.util.CommonUtils.*;
  */
 public class UUIDType extends AbstractNoSizeType<UUIDType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * UUIDのコンバータ
 	 */
@@ -91,9 +89,6 @@ public class UUIDType extends AbstractNoSizeType<UUIDType> {
 			super(jdbcType, converter);
 		}
 
-		/** serialVersionUID */
-		private static final long serialVersionUID = -3446371652551511555L;
-
 		@Override
 		public void setObject(PreparedStatement stmt, int parameterIndex, Object x) throws SQLException {
 			if (x == null) {
@@ -115,9 +110,6 @@ public class UUIDType extends AbstractNoSizeType<UUIDType> {
 		public UuidBinaryTypeHandler(java.sql.JDBCType jdbcType, Converter<?> converter) {
 			super(jdbcType, converter);
 		}
-
-		/** serialVersionUID */
-		private static final long serialVersionUID = -3446371652551511555L;
 
 		@Override
 		public void setObject(PreparedStatement stmt, int parameterIndex, Object x) throws SQLException {

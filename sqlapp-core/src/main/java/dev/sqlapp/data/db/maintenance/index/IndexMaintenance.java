@@ -15,9 +15,9 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 
 /**
- * Plans index maintenance on a connection: resolves the tables of the
- * policies, measures their indexes with one statement for each scan mode, and
- * decides with {@link IndexPlanner}. It changes nothing.
+ * Plans index maintenance on a connection: resolves the tables of the policies,
+ * measures their indexes with one statement for each scan mode, and decides
+ * with {@link IndexPlanner}. It changes nothing.
  */
 public final class IndexMaintenance {
 
@@ -38,13 +38,13 @@ public final class IndexMaintenance {
 		}
 	}
 
-	public static Plan plan(Connection connection, Dialect dialect, List<IndexPolicy> policies)
-			throws SQLException {
+	public static Plan plan(Connection connection, Dialect dialect, List<IndexPolicy> policies) throws SQLException {
 		IndexMaintenanceSupport support = dialect.createIndexMaintenanceSupport();
 		if (support == null) {
-			return new Plan(null, policies.stream()
-					.map(p -> IndexPlanner.unsupported(p, dialect.getProductName() + " has no index maintenance"))
-					.toList());
+			return new Plan(null,
+					policies.stream().map(
+							p -> IndexPlanner.unsupported(p, dialect.getProductName() + " has no index maintenance"))
+							.toList());
 		}
 		IndexEnvironment environment = support.environment(connection);
 		String permission = support.readPermissionProblem(connection);
@@ -76,8 +76,8 @@ public final class IndexMaintenance {
 			throws SQLException {
 		Map<IndexPolicy.ScanMode, Set<Long>> ids = new EnumMap<>(IndexPolicy.ScanMode.class);
 		for (IndexPolicy policy : policies) {
-			selected.getOrDefault(policy.id(), List.of()).forEach(
-					t -> ids.computeIfAbsent(policy.scanMode(), k -> new LinkedHashSet<>()).add(t.id()));
+			selected.getOrDefault(policy.id(), List.of())
+					.forEach(t -> ids.computeIfAbsent(policy.scanMode(), k -> new LinkedHashSet<>()).add(t.id()));
 		}
 		Map<IndexPolicy.ScanMode, Map<Long, List<IndexMeasurement>>> result = new EnumMap<>(IndexPolicy.ScanMode.class);
 		for (Map.Entry<IndexPolicy.ScanMode, Set<Long>> entry : ids.entrySet()) {

@@ -46,8 +46,8 @@ public record IntervalValue(long months, long days, Duration timePart) implement
 	/**
 	 * Parses the sqlapp interval format based on ISO 8601, with independently
 	 * signed components. Fractions are allowed only on seconds (at most nine
-	 * digits). A D component stays in days; time components stay in timePart.
-	 * SQL interval text is read by column converters that know the qualifier.
+	 * digits). A D component stays in days; time components stay in timePart. SQL
+	 * interval text is read by column converters that know the qualifier.
 	 *
 	 * @throws DateTimeParseException for invalid syntax
 	 * @throws ArithmeticException    if a resulting component exceeds its range
@@ -172,7 +172,9 @@ public record IntervalValue(long months, long days, Duration timePart) implement
 		return List.of(ChronoUnit.MONTHS, ChronoUnit.DAYS, ChronoUnit.SECONDS, ChronoUnit.NANOS);
 	}
 
-	/** Returns months, days, or the seconds and nano adjustment of the time part. */
+	/**
+	 * Returns months, days, or the seconds and nano adjustment of the time part.
+	 */
 	@Override
 	public long get(final TemporalUnit unit) {
 		if (unit == ChronoUnit.MONTHS)
@@ -231,8 +233,8 @@ public record IntervalValue(long months, long days, Duration timePart) implement
 	 */
 	public int signum() {
 		int sign = 0;
-		for (final int next : new int[] { Long.signum(months), Long.signum(days), timePart.isZero() ? 0
-				: timePart.isNegative() ? -1 : 1 }) {
+		for (final int next : new int[] { Long.signum(months), Long.signum(days),
+				timePart.isZero() ? 0 : timePart.isNegative() ? -1 : 1 }) {
 			if (next != 0) {
 				if (sign != 0 && sign != next)
 					throw new ArithmeticException("Interval components have mixed signs: " + this);

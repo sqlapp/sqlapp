@@ -9,7 +9,6 @@ package dev.sqlapp.data.db.datatype;
  * Database multirange type.
  */
 public class MultirangeType extends AbstractNoSizeType<MultirangeType> {
-	private static final long serialVersionUID = 1L;
 
 	public MultirangeType() {
 		this(DataType.MULTIRANGE.getTypeName());

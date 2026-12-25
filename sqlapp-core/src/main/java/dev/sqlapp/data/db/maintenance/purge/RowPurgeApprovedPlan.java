@@ -26,8 +26,8 @@ public record RowPurgeApprovedPlan(DatabaseIdentity database, Map<String, Entry>
 	 * @param action            approved action, or {@code null}
 	 * @param cutoff            approved cutoff
 	 */
-	public record Entry(String planId, long tableId, String tableUid, String policyFingerprint,
-			String stateFingerprint, RowPurgeAction action, RowPurgeCutoff cutoff) {
+	public record Entry(String planId, long tableId, String tableUid, String policyFingerprint, String stateFingerprint,
+			RowPurgeAction action, RowPurgeCutoff cutoff) {
 	}
 
 	public RowPurgeApprovedPlan {

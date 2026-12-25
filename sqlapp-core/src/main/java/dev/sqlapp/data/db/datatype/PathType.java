@@ -31,8 +31,6 @@ import dev.sqlapp.data.geometry.Path;
  */
 public class PathType extends AbstractNoSizeType<PathType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */

@@ -56,10 +56,10 @@ public class SequenceGenerator implements Closeable {
 	}
 
 	/**
-	 * @param nextValues a {@link SqlType#SEQUENCE_NEXT_VALUES} node that the dialect
-	 *                   generated for this sequence, so that a caller that keeps it
-	 *                   does not generate it for every connection; null to generate
-	 *                   it on first use
+	 * @param nextValues a {@link SqlType#SEQUENCE_NEXT_VALUES} node that the
+	 *                   dialect generated for this sequence, so that a caller that
+	 *                   keeps it does not generate it for every connection; null to
+	 *                   generate it on first use
 	 */
 	public SequenceGenerator(Connection connection, Dialect dialect, Sequence sequence, SqlNode nextValues) {
 		this.connection = connection;

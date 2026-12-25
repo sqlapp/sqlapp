@@ -38,8 +38,6 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 public final class SchemaPrivilege extends AbstractPrivilege<SchemaPrivilege>
 		implements SchemaNameProperty<SchemaPrivilege>, HasParent<SchemaPrivilegeCollection> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1L;
 	/** スキーマ名 */
 	private String schemaName;
 

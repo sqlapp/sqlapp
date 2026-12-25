@@ -28,10 +28,6 @@ import java.util.function.Supplier;
 public class DimensionHierarchyJoinKeyCollection extends AbstractDbObjectCollection<DimensionHierarchyJoinKey>
 		implements HasParent<DimensionHierarchy>,
 		NewElement<DimensionHierarchyJoinKey, DimensionHierarchyJoinKeyCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	/**
 	 * コンストラクタ

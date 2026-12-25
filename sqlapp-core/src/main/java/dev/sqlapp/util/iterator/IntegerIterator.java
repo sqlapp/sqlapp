@@ -19,15 +19,12 @@
 
 package dev.sqlapp.util.iterator;
 
-import java.io.Serializable;
 import java.util.Iterator;
 import java.util.NoSuchElementException;
 
 import dev.sqlapp.util.ToStringBuilder;
 
-class IntegerIterator implements Iterator<Integer>, Serializable, Cloneable {
-
-	private static final long serialVersionUID = 1L;
+class IntegerIterator implements Iterator<Integer>, Cloneable {
 
 	private final int start;
 	private final int end;

@@ -54,8 +54,8 @@ public abstract class TextFileSettings {
 	}
 
 	/**
-	 * How many characters of the input an error message shows. {@code 0} leaves
-	 * the values out, for example when they can be personal data.
+	 * How many characters of the input an error message shows. {@code 0} leaves the
+	 * values out, for example when they can be personal data.
 	 */
 	public void setErrorContentLength(final int errorContentLength) {
 		this.errorContentLength = errorContentLength;

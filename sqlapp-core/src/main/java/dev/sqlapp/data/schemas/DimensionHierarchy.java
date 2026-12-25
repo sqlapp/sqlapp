@@ -40,11 +40,6 @@ public class DimensionHierarchy extends AbstractSchemaObject<DimensionHierarchy>
 		implements HasParent<DimensionHierarchyCollection>, DimensionHierarchyLevelsProperty<DimensionHierarchy>,
 		DimensionHierarchyJoinKeysProperty<DimensionHierarchy> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -766487951195992327L;
-
 	private DimensionHierarchyLevelCollection levels = new DimensionHierarchyLevelCollection(this);
 
 	private DimensionHierarchyJoinKeyCollection joinKeys = new DimensionHierarchyJoinKeyCollection(this);

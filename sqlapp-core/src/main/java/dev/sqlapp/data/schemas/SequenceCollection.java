@@ -29,10 +29,6 @@ import java.util.function.Supplier;
  */
 public final class SequenceCollection extends AbstractSchemaObjectCollection<Sequence>
 		implements HasParent<Schema>, NewElement<Sequence, SequenceCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -1317229769901885557L;
 
 	/**
 	 * コンストラクタ

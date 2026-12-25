@@ -31,11 +31,6 @@ public final class MaskCollection extends AbstractSchemaObjectCollection<Mask>
 		implements HasParent<Schema>, NewElement<Mask, MaskCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -5713369502766824420L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected MaskCollection() {

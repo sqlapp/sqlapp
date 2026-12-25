@@ -19,7 +19,6 @@
 
 package dev.sqlapp.util.iterator;
 
-import java.io.Serializable;
 import java.util.Iterator;
 import java.util.NoSuchElementException;
 
@@ -31,9 +30,7 @@ import dev.sqlapp.util.ToStringBuilder;
  * @author satoh
  *
  */
-class LongIterator implements Iterator<Long>, Serializable, Cloneable {
-
-	private static final long serialVersionUID = 1L;
+class LongIterator implements Iterator<Long>, Cloneable {
 
 	private final long start;
 	private final long end;

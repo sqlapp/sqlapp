@@ -46,8 +46,6 @@ import dev.sqlapp.util.SimpleBeanUtils;
  */
 public class ForNode extends NeedsEndNode implements Cloneable {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -1261063598891910651L;
 	/**
 	 * 変数名
 	 */

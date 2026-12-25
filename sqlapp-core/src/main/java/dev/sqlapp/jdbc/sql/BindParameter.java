@@ -22,7 +22,6 @@ package dev.sqlapp.jdbc.sql;
 import static dev.sqlapp.util.CommonUtils.eq;
 
 import java.io.Closeable;
-import java.io.Serializable;
 
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Column;
@@ -37,11 +36,7 @@ import dev.sqlapp.util.ToStringBuilder;
  * @author satoh
  *
  */
-public final class BindParameter implements Serializable, Cloneable, Closeable, Comparable<BindParameter> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 802393409053455937L;
+public final class BindParameter implements Cloneable, Closeable, Comparable<BindParameter> {
 	/**
 	 * パラメタ名
 	 */

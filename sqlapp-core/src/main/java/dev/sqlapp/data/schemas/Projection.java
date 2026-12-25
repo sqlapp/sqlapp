@@ -43,7 +43,6 @@ public final class Projection extends AbstractSchemaObject<Projection>
 		return this;
 	}
 
-	private static final long serialVersionUID = 1L;
 	private String tableName;
 	private String tableSchemaName;
 	private ReferenceColumnCollection columns = new ReferenceColumnCollection(this);

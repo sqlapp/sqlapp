@@ -11,8 +11,6 @@ package dev.sqlapp.data.db.datatype;
  */
 public class VectorType extends AbstractNoSizeType<VectorType> {
 
-	private static final long serialVersionUID = 1L;
-
 	public VectorType() {
 		this(DataType.VECTOR.getTypeName());
 	}

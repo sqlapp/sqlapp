@@ -41,8 +41,6 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 public class Assembly extends AbstractNamedObject<Assembly>
 		implements HasParent<AssemblyCollection>, PermissionSetProperty<Assembly>, AssemblyFilesProperty<Assembly> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1L;
 
 	/** アセンブリファイルコレクション */
 	private AssemblyFileCollection assemblyFiles = new AssemblyFileCollection(this);

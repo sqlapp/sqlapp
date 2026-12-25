@@ -75,10 +75,6 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 		return () -> new Row();
 	}
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -765221600151712239L;
 	/** 値の配列 */
 	private Object[] values = null;
 	/** 値の配列 */
@@ -618,10 +614,13 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 	}
 
 	/**
-	 * 指定したカラムの行の値の取得
-	 * 
-	 * @param columnNames
-	 * @return 指定したカラムの行の値
+	 * Returns values in the requested column order, preserving null values and
+	 * repeated columns. Column names follow the table's column lookup rules.
+	 *
+	 * @param columnNames non-null column names
+	 * @return values of the requested columns
+	 * @throws IllegalArgumentException if a column is missing
+	 * @throws NullPointerException     if columnNames or an element is null
 	 */
 	public List<Object> getAll(final String... columnNames) {
 		return getAll(parent.getParent().getColumns().getAll(columnNames));
@@ -1389,7 +1388,8 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.TimestampProperties#setCreated(java.sql.LocalDateTime )
+	 * dev.sqlapp.data.schemas.TimestampProperties#setCreated(java.sql.LocalDateTime
+	 * )
 	 */
 	@Override
 	public Row setCreatedAt(final LocalDateTime created) {
@@ -1410,9 +1410,8 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * dev.sqlapp.data.schemas.TimestampProperties#setLastAltered(java.sql.LocalDateTime
-	 * )
+	 * @see dev.sqlapp.data.schemas.TimestampProperties#setLastAltered(java.sql.
+	 * LocalDateTime )
 	 */
 	@Override
 	public Row setLastAlteredAt(final LocalDateTime lastAltered) {

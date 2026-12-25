@@ -40,10 +40,6 @@ import dev.sqlapp.util.xml.StaxElementHandler;
 public final class Rule extends AbstractSchemaObject<Rule>
 		implements HasParent<RuleCollection>, TableNameProperty<Rule> {
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 4010444838360519766L;
-	/**
 	 * ルールを設定するテーブル、ビュー名
 	 */
 	private Table table = null;

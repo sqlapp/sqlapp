@@ -31,11 +31,6 @@ public final class OperatorClassCollection extends AbstractSchemaObjectCollectio
 		implements HasParent<Schema>, NewElement<OperatorClass, OperatorClassCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -3484209833472149870L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected OperatorClassCollection() {

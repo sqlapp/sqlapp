@@ -29,7 +29,6 @@ import static dev.sqlapp.util.CommonUtils.cast;
 import static dev.sqlapp.util.CommonUtils.trim;
 import static dev.sqlapp.util.DateUtils.truncateMillisecond;
 
-import java.io.Serializable;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -87,7 +86,7 @@ import dev.sqlapp.util.SqlBuilder;
  * @author satoh
  * 
  */
-public class Dialect implements Serializable, Comparable<Dialect> {
+public class Dialect implements Comparable<Dialect> {
 	/**
 	 * Maps native MySQL-family TIMESTAMP to this dialect's registered instant type.
 	 * A null default expression leaves current-time defaults for manual review.
@@ -155,8 +154,8 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 *
 	 * @param dataType {@link DataType#CHAR} or {@link DataType#VARCHAR}
 	 * @return {@code Char} when lengths count characters, {@code Byte} when they
-	 *         count bytes, {@code null} when a database setting decides or the
-	 *         unit is not known
+	 *         count bytes, {@code null} when a database setting decides or the unit
+	 *         is not known
 	 */
 	public dev.sqlapp.data.schemas.CharacterSemantics getDefaultCharacterSemantics(final DataType dataType) {
 		switch (getCharacterLengthSupport(dataType)) {
@@ -193,11 +192,6 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	public dev.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionSupport getDefaultExpressionSupport() {
 		return new dev.sqlapp.data.db.dialect.defaultvalue.StandardDefaultExpressionSupport(this);
 	}
-
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -6651943701544804926L;
 
 	public static final String COLUMN_SIZE = "SIZE";
 	public static final String COLUMN_PRECISION = "PRECISION";
@@ -241,15 +235,15 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 
 	/**
 	 * The product identity a Schema model read through this dialect records, so
-	 * that Schema XML resolves back to this dialect without a connection.
-	 * Metadata readers keep using the reported identity.
+	 * that Schema XML resolves back to this dialect without a connection. Metadata
+	 * readers keep using the reported identity.
 	 * <p>
 	 * The default records the identity the JDBC driver reports when it resolves
 	 * back to this dialect. A derived product whose driver reports its upstream
 	 * database (for example {@code PostgreSQL} for YugabyteDB) does not; the
-	 * default then records {@link #getProductName()} with the reported version
-	 * when that resolves back to this dialect. A product whose explicit
-	 * resolution takes a release that the driver does not report overrides this.
+	 * default then records {@link #getProductName()} with the reported version when
+	 * that resolves back to this dialect. A product whose explicit resolution takes
+	 * a release that the driver does not report overrides this.
 	 *
 	 * @param reported the identity the JDBC driver reports
 	 * @return the identity to record
@@ -580,7 +574,7 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 * The column is the source declaration; the expression is already quoted.
 	 * Existing dialects retain their function-name implementation by default.
 	 *
-	 * @param column source column, or null when its declaration is unavailable
+	 * @param column     source column, or null when its declaration is unavailable
 	 * @param expression quoted column expression
 	 * @return SQL that counts characters, never bytes
 	 */
@@ -664,9 +658,9 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * Whether inserting explicit values into an identity column requires a
-	 * session setting (for example SQL Server {@code SET IDENTITY_INSERT}). Callers
-	 * that cannot manage that setting must refuse explicit identity values.
+	 * Whether inserting explicit values into an identity column requires a session
+	 * setting (for example SQL Server {@code SET IDENTITY_INSERT}). Callers that
+	 * cannot manage that setting must refuse explicit identity values.
 	 */
 	public boolean requiresSessionSettingForExplicitIdentityValues() {
 		return false;
@@ -793,8 +787,8 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * Whether the JDBC driver accepts {@code prepareStatement(sql, String[])}
-	 * to request specific generated key columns instead of
+	 * Whether the JDBC driver accepts {@code prepareStatement(sql, String[])} to
+	 * request specific generated key columns instead of
 	 * {@link java.sql.Statement#RETURN_GENERATED_KEYS}.
 	 */
 	public boolean supportsGeneratedKeyColumnNames() {
@@ -1006,7 +1000,8 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * Quotes a name when it needs quoting; see {@link IdentifierSyntax#quote(String)}.
+	 * Quotes a name when it needs quoting; see
+	 * {@link IdentifierSyntax#quote(String)}.
 	 *
 	 * @param target name
 	 * @return the name for SQL
@@ -1055,8 +1050,8 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	/**
 	 * Creates the literal rules of this dialect on first use. Concurrent first uses
 	 * may call it more than once, so it must not have side effects. Dialects whose
-	 * string literals treat a backslash as an ordinary character, use other
-	 * escapes or render some column values differently override it.
+	 * string literals treat a backslash as an ordinary character, use other escapes
+	 * or render some column values differently override it.
 	 *
 	 * @return literal rules
 	 */
@@ -1067,7 +1062,8 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	private transient volatile LiteralSyntax literalSyntax;
 
 	/**
-	 * Removes one pair of outer quotes; see {@link IdentifierSyntax#unquote(String)}.
+	 * Removes one pair of outer quotes; see
+	 * {@link IdentifierSyntax#unquote(String)}.
 	 *
 	 * @param target name
 	 * @return the name without quotes
@@ -1191,9 +1187,9 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	/**
 	 * table定義からTEMPテーブル名を取得します。
 	 * 
-	 * @param table     テーブル定義からTEMPテーブル名を取得します
-	 * @param prefix    TEMPテーブル名のPREFIX
-	 * @param suffix    TEMPテーブル名のSUFFIX
+	 * @param table      テーブル定義からTEMPテーブル名を取得します
+	 * @param prefix     TEMPテーブル名のPREFIX
+	 * @param suffix     TEMPテーブル名のSUFFIX
 	 * @param withSchema SCHEMA名の付与
 	 * @return TEMPテーブル名
 	 */
@@ -1335,7 +1331,8 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 
 	/**
 	 * @param objectName object name
-	 * @return the name for SQL; see {@link IdentifierSyntax#getObjectFullName(String)}
+	 * @return the name for SQL; see
+	 *         {@link IdentifierSyntax#getObjectFullName(String)}
 	 */
 	public final String getObjectFullName(final String objectName) {
 		return getIdentifierSyntax().getObjectFullName(objectName);
@@ -1357,8 +1354,7 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 * @return the qualified name for SQL; see
 	 *         {@link IdentifierSyntax#getObjectFullName(String, String, String)}
 	 */
-	public final String getObjectFullName(final String catalogName, final String schemaName,
-			final String objectName) {
+	public final String getObjectFullName(final String catalogName, final String schemaName, final String objectName) {
 		return getIdentifierSyntax().getObjectFullName(catalogName, schemaName, objectName);
 	}
 
@@ -1384,7 +1380,6 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 		}
 
 		/** serialVersionUID */
-		private static final long serialVersionUID = -3446371652551511555L;
 
 		@Override
 		public void setObject(final PreparedStatement stmt, final int parameterIndex, final Object x)
@@ -1545,8 +1540,7 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	/**
 	 * Creates the SQL script rules of this dialect on first use. Concurrent first
 	 * uses may call it more than once, so it must not have side effects. Dialects
-	 * with their own splitter, delimiter switching or script rendering override
-	 * it.
+	 * with their own splitter, delimiter switching or script rendering override it.
 	 *
 	 * @return script rules
 	 */
@@ -1609,12 +1603,13 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * Validates dialect-specific JDBC batch transaction prerequisites before any row
-	 * is written. The default imposes no additional requirement.
+	 * Validates dialect-specific JDBC batch transaction prerequisites before any
+	 * row is written. The default imposes no additional requirement.
 	 *
 	 * @param connection caller-owned destination connection
-	 * @param table canonical destination table
-	 * @throws SQLException if the target cannot meet the requested connection semantics
+	 * @param table      canonical destination table
+	 * @throws SQLException if the target cannot meet the requested connection
+	 *                      semantics
 	 */
 	public void validateJdbcBatchInsert(final Connection connection, final Table table) throws SQLException {
 	}

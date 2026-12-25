@@ -30,11 +30,6 @@ import java.time.ZonedDateTime;
 final class ZonedDateTimeIterator extends AbstractObjectIterator<ZonedDateTime, Integer> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
-
-	/**
 	 * 開始、終了、ステップを指定するコンストラクタ
 	 * 
 	 * @param start

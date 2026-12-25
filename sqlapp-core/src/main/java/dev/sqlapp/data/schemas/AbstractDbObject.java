@@ -35,10 +35,6 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 public abstract class AbstractDbObject<T extends AbstractDbObject<T>> extends AbstractBaseDbObject<T>
 		implements CatalogNameProperty<T> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 210101856540540272L;
 	/** カタログ名 */
 	private String catalogName = null;
 

@@ -40,8 +40,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class PartitionScheme extends AbstractNamedObject<PartitionScheme>
 		implements HasParent<PartitionSchemeCollection>, DefaultProperty<PartitionScheme>,
 		PartitionFunctionProperty<PartitionScheme>, ReferenceTableSpacesProperty<PartitionScheme> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1L;
 
 	public PartitionScheme() {
 	}

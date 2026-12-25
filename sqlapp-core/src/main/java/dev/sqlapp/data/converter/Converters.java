@@ -691,7 +691,7 @@ public class Converters implements Serializable {
 	 * type lookup caches. Configure before starting conversion work; concurrent
 	 * reconfiguration is not supported.
 	 *
-	 * @param clazz non-null registered type
+	 * @param clazz     non-null registered type
 	 * @param converter non-null converter
 	 * @return this registry
 	 */

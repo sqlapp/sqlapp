@@ -36,11 +36,6 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
  */
 public class BindVariableNode extends AbstractColumnNode {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1700573849729755073L;
-
 	private BindParameter bindParameter = new BindParameter();
 
 	@Override

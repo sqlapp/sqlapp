@@ -69,11 +69,6 @@ import dev.sqlapp.util.xml.ResultHandler;
 public final class RowCollection
 		implements DbObjectCollection<Row>, Sortable<Row>, HasParent<Table>, NewElement<Row, RowCollection> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -185783147817960268L;
-
 	protected Supplier<RowCollection> newInstance() {
 		return () -> new RowCollection();
 	}
@@ -800,9 +795,8 @@ public final class RowCollection
 	}
 
 	/*
-
-	/*
-	 * (non-Javadoc)
+	 * 
+	 * /* (non-Javadoc)
 	 * 
 	 * @see dev.sqlapp.data.schemas.DbCommonObject#readXml(java.io.File)
 	 */

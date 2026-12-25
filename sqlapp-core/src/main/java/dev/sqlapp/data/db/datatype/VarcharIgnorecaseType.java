@@ -29,8 +29,6 @@ import dev.sqlapp.data.converter.UpperStringConverter;
  */
 public class VarcharIgnorecaseType extends AbstractLengthType<VarcharIgnorecaseType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * Stringのコンバータ
 	 */

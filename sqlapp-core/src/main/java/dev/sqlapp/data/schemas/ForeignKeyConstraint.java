@@ -57,11 +57,6 @@ public final class ForeignKeyConstraint extends AbstractColumnConstraint<Foreign
 		dev.sqlapp.data.schemas.properties.RelatedTableCatalogNameProperty,
 		RelatedColumnsProperty<ForeignKeyConstraint>, MatchOptionProperty<ForeignKeyConstraint> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -2991007538747094902L;
-
 	private String relatedTableSchemaName = null;
 
 	private String relatedTableName = null;

@@ -19,7 +19,6 @@
 
 package dev.sqlapp.data.db.sql;
 
-import java.io.Serializable;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.function.Function;
@@ -56,11 +55,7 @@ import lombok.ToString;
 @Data
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true)
-public class TableOptions extends AbstractBean implements Serializable {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7979457626849940402L;
+public class TableOptions extends AbstractBean {
 	/**
 	 * Foreign Key Constraintを出力するか?
 	 */

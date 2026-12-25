@@ -20,10 +20,54 @@
 package dev.sqlapp.data.schemas;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Collection;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
 public class ReferenceColumnCollectionTest {
+	@Test
+	void bulkLookupsRefreshReferencedNamesAndUseTheSameMissingNamePolicy() {
+		final ReferenceColumnCollection columns = new ReferenceColumnCollection();
+		final Column column = new Column("OLD");
+		final ReferenceColumn reference = new ReferenceColumn(column);
+		columns.add(reference);
+		assertSame(reference, columns.get("OLD"));
+		column.setName("NEW");
+		assertEquals(List.of(reference), columns.getAll("NEW"));
+		assertEquals(List.of(reference), columns.getAll(List.of("NEW")));
+		assertEquals(List.of(reference), columns.getAll((Collection<String>) List.of("NEW")));
+		assertThrows(IllegalArgumentException.class, () -> columns.getAll("OLD"));
+		assertThrows(IllegalArgumentException.class, () -> columns.getAll(List.of("OLD")));
+		assertThrows(IllegalArgumentException.class, () -> columns.getAll((Collection<String>) List.of("OLD")));
+		column.setName("LATEST");
+		assertEquals(List.of(reference), columns.getAllPresent("NEW", "LATEST"));
+		column.setName("FINAL");
+		assertEquals(List.of(reference), columns.getAllPresent(List.of("LATEST", "FINAL")));
+	}
+
+	@Test
+	void caseOnlyRenameDoesNotLeaveAnExactLookupUnderTheOldName() {
+		final ReferenceColumnCollection columns = new ReferenceColumnCollection();
+		final Column column = new Column("NAME");
+		final ReferenceColumn reference = new ReferenceColumn(column);
+		columns.add(reference);
+		assertSame(reference, columns.get("NAME"));
+		column.setName("name");
+		assertNull(columns.get("NAME"));
+		assertSame(reference, columns.get("name"));
+		assertThrows(IllegalArgumentException.class, () -> columns.getAll("NAME"));
+		assertTrue(columns.getAllPresent("NAME").isEmpty());
+		assertTrue(columns.find("NAME").isEmpty());
+		assertEquals(List.of(reference), columns.findIgnoreCase("NAME"));
+		columns.setCaseSensitive(false);
+		assertEquals(List.of(reference), columns.getAll("NAME"));
+	}
 
 	@Test
 	public void testGetString() {

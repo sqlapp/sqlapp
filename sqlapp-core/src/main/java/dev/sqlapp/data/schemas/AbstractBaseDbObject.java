@@ -72,10 +72,6 @@ import dev.sqlapp.util.xml.ResultHandler;
 abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 		implements DbObject<T>, IdProperty<T>, Comparable<T>, OrdinalProperty<T>, CreatedAtProperty<T>,
 		LastAlteredAtProperty<T>, SpecificsProperty<T>, StatisticsProperty<T>, DialectGetter {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 210101856540540272L;
 	/** オブジェクトID */
 	private String id = null;
 	/** 作成日時 */
@@ -140,7 +136,8 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.TimestampProperties#setCreated(java.sql.LocalDateTime )
+	 * dev.sqlapp.data.schemas.TimestampProperties#setCreated(java.sql.LocalDateTime
+	 * )
 	 */
 	@Override
 	public T setCreatedAt(final LocalDateTime created) {
@@ -161,9 +158,8 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * dev.sqlapp.data.schemas.TimestampProperties#setLastAltered(java.sql.LocalDateTime
-	 * )
+	 * @see dev.sqlapp.data.schemas.TimestampProperties#setLastAltered(java.sql.
+	 * LocalDateTime )
 	 */
 	@Override
 	public T setLastAlteredAt(final LocalDateTime lastAltered) {

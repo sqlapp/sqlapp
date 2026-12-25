@@ -29,9 +29,6 @@ import dev.sqlapp.data.converter.HexBinaryConverter;
  */
 public class VarBinaryType extends AbstractLengthType<VarBinaryType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
-
 	/**
 	 * コンストラクタ
 	 */

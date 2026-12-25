@@ -91,8 +91,8 @@ public final class CharacterLengths {
 	 * Effective length unit of a {@code CHAR} or {@code VARCHAR} column.
 	 *
 	 * @param column        the column
-	 * @param sourceDialect dialect whose default applies when the Schema records
-	 *                      no unit, or {@code null}
+	 * @param sourceDialect dialect whose default applies when the Schema records no
+	 *                      unit, or {@code null}
 	 * @return the unit, or {@code null} when not known or not applicable
 	 */
 	public static CharacterSemantics semantics(final Column column, final Dialect sourceDialect) {
@@ -170,9 +170,9 @@ public final class CharacterLengths {
 					? " Values are no longer padded to a fixed length."
 					: "";
 			return new Result(Treatment.NATIONAL_TYPE, sourceType, targetType,
-					sourceType + " is created as " + targetType + " on " + product + ", because " + product + " "
-							+ type + " lengths count bytes while national character types count characters."
-							+ fixed + " National types use two bytes per character for most text.");
+					sourceType + " is created as " + targetType + " on " + product + ", because " + product + " " + type
+							+ " lengths count bytes while national character types count characters." + fixed
+							+ " National types use two bytes per character for most text.");
 		}
 		case BYTES:
 			return notRepresentable(column, sourceType, target, product + " " + type + " lengths count bytes",
@@ -184,10 +184,10 @@ public final class CharacterLengths {
 	}
 
 	/**
-	 * The column to render in a type definition: a copy converted for the
-	 * builder's dialect when the column's length counts characters and the dialect
-	 * needs a national type or a declared unit, otherwise the column itself. The
-	 * dialect of the column's Schema is the source when it is another product.
+	 * The column to render in a type definition: a copy converted for the builder's
+	 * dialect when the column's length counts characters and the dialect needs a
+	 * national type or a declared unit, otherwise the column itself. The dialect of
+	 * the column's Schema is the source when it is another product.
 	 *
 	 * @param column the column to render
 	 * @param target dialect of the SQL builder
@@ -231,9 +231,9 @@ public final class CharacterLengths {
 			return new Result(Treatment.NOT_REPRESENTABLE, sourceType, null, null);
 		}
 		final String targetType = render(target, column);
-		return new Result(Treatment.NOT_REPRESENTABLE, sourceType, targetType,
-				sourceType + " is created as " + targetType + " on " + target.getProductName() + ": " + reason
-						+ ", so values with multibyte characters may not fit. Enlarge the length (UTF-8 needs up to 4 bytes per character) or choose another type before copying.");
+		return new Result(Treatment.NOT_REPRESENTABLE, sourceType, targetType, sourceType + " is created as "
+				+ targetType + " on " + target.getProductName() + ": " + reason
+				+ ", so values with multibyte characters may not fit. Enlarge the length (UTF-8 needs up to 4 bytes per character) or choose another type before copying.");
 	}
 
 	/**

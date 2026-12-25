@@ -25,11 +25,6 @@ public abstract class AbstractSchemaObjectCollection<T extends AbstractSchemaObj
 		extends AbstractNamedObjectCollection<T> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 4540018510759477211L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected AbstractSchemaObjectCollection() {

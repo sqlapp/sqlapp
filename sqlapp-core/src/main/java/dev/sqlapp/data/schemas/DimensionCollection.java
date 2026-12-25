@@ -31,11 +31,6 @@ public final class DimensionCollection extends AbstractSchemaObjectCollection<Di
 		implements HasParent<Schema>, NewElement<Dimension, DimensionCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -486906552731963408L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected DimensionCollection() {

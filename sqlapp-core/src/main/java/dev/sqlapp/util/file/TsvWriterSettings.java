@@ -20,8 +20,8 @@
 package dev.sqlapp.util.file;
 
 /**
- * Settings of a {@link TsvWriter}. A tab, a line break or a backslash in a value
- * is written as {@code \t}, {@code \n}, {@code \r} or {@code \\}.
+ * Settings of a {@link TsvWriter}. A tab, a line break or a backslash in a
+ * value is written as {@code \t}, {@code \n}, {@code \r} or {@code \\}.
  */
 public final class TsvWriterSettings extends TextWriterSettings {
 

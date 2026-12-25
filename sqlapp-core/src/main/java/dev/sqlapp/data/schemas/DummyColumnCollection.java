@@ -58,11 +58,6 @@ final class DummyColumnCollection extends AbstractNamedObjectCollection<DummyCol
 	}
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 4500961268819976110L;
-
-	/**
 	 * 指定した名称のカラムを追加します
 	 * 
 	 * @param columnName カラム名

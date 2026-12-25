@@ -7,19 +7,20 @@ import java.util.Objects;
 import dev.sqlapp.data.db.datatype.DataType;
 
 /**
- * Read-only schema planning result for one policy, using count mode NONE.
- * This initial planning stage does not generate SQL, estimate rows or issue an
- * approval artifact. Passing it is necessary, but not sufficient, for execution.
+ * Read-only schema planning result for one policy, using count mode NONE. This
+ * initial planning stage does not generate SQL, estimate rows or issue an
+ * approval artifact. Passing it is necessary, but not sufficient, for
+ * execution.
  */
-public record RowPurgePlan(RowPurgePolicy policy, Instant baseTime, Status status, Target target,
-		RowPurgeCutoff cutoff, List<RowPurgeResolvedFilter> filters, List<RowPurgePlanIssue> issues) {
+public record RowPurgePlan(RowPurgePolicy policy, Instant baseTime, Status status, Target target, RowPurgeCutoff cutoff,
+		List<RowPurgeResolvedFilter> filters, List<RowPurgePlanIssue> issues) {
 
 	public enum Status {
 		CHANGES, REPORT_ONLY, UNSUPPORTED, VALIDATION_FAILED
 	}
 
-	public record Target(String catalogName, String schemaName, String tableName, String tableId,
-			String expiryColumn, DataType expiryType, String batchStrategy, List<String> rowIdentityColumns) {
+	public record Target(String catalogName, String schemaName, String tableName, String tableId, String expiryColumn,
+			DataType expiryType, String batchStrategy, List<String> rowIdentityColumns) {
 		public Target {
 			rowIdentityColumns = List.copyOf(rowIdentityColumns);
 		}

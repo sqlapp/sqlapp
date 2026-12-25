@@ -30,10 +30,6 @@ import dev.sqlapp.util.ToStringBuilder;
  * 
  */
 public final class XmlSchema extends AbstractSchemaObject<XmlSchema> implements HasParent<XmlSchemaCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	/**
 	 * コンストラクタ

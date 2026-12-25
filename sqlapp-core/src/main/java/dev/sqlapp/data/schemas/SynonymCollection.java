@@ -31,11 +31,6 @@ public final class SynonymCollection extends AbstractSchemaObjectCollection<Syno
 		implements HasParent<Schema>, NewElement<Synonym, SynonymCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -486906552731963408L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected SynonymCollection() {

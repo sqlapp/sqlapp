@@ -30,9 +30,6 @@ import java.util.function.Supplier;
 public final class SettingCollection extends AbstractNamedObjectCollection<Setting>
 		implements HasParent<Catalog>, NewElement<Setting, SettingCollection> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1;
-
 	/**
 	 * コンストラクタ
 	 */

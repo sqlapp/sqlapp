@@ -33,8 +33,6 @@ import dev.sqlapp.data.converter.Converter;
  */
 public class RowVersionType extends AbstractNoSizeType<RowVersionType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */
@@ -67,9 +65,6 @@ public class RowVersionType extends AbstractNoSizeType<RowVersionType> {
 		public VersionBinaryTypeHandler(java.sql.JDBCType jdbcType, Converter<byte[]> converter) {
 			super(jdbcType, converter);
 		}
-
-		/** serialVersionUID */
-		private static final long serialVersionUID = -3446371652551511555L;
 
 		@Override
 		public void setObject(PreparedStatement stmt, int parameterIndex, Object x) throws SQLException {

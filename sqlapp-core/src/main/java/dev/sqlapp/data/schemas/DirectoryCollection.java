@@ -30,9 +30,6 @@ import java.util.function.Supplier;
 public final class DirectoryCollection extends AbstractNamedObjectCollection<Directory>
 		implements HasParent<Catalog>, NewElement<Directory, DirectoryCollection> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1;
-
 	/**
 	 * コンストラクタ
 	 */

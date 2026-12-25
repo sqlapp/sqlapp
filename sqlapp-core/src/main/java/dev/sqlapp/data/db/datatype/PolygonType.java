@@ -31,8 +31,6 @@ import dev.sqlapp.data.geometry.Polygon;
  */
 public class PolygonType extends AbstractNoSizeType<PolygonType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */

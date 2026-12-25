@@ -41,8 +41,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class TableSpaceFile extends AbstractNamedObject<TableSpaceFile>
 		implements HasParent<TableSpaceFileCollection>, TableSpaceNameProperty<TableSpaceFile>,
 		FilePathProperty<TableSpaceFile>, AutoExtensibleProperty<TableSpaceFile> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = 5364113040918889046L;
 	/** テーブルスペース名 */
 	private String tableSpaceName = null;
 	/** ファイルパス */

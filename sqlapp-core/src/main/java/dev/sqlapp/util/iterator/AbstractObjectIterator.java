@@ -19,7 +19,6 @@
 
 package dev.sqlapp.util.iterator;
 
-import java.io.Serializable;
 import java.util.Iterator;
 
 import java.util.NoSuchElementException;
@@ -28,11 +27,7 @@ import java.util.Objects;
 import dev.sqlapp.data.interval.IntervalValue;
 import dev.sqlapp.util.ToStringBuilder;
 
-public abstract class AbstractObjectIterator<T, S> implements Iterator<T>, Serializable, Cloneable {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
+public abstract class AbstractObjectIterator<T, S> implements Iterator<T>, Cloneable {
 	protected final T start;
 	protected final T end;
 	protected final S step;

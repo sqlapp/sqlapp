@@ -22,7 +22,6 @@ package dev.sqlapp.data.db.datatype;
 import static dev.sqlapp.util.CommonUtils.enumMap;
 import static dev.sqlapp.util.CommonUtils.set;
 
-import java.io.Serializable;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -37,11 +36,7 @@ import dev.sqlapp.util.DoubleKeyMap;
 /**
  * DBのデータ型のコレクション
  */
-public class DbDataTypeCollection implements Serializable {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -3422158399668303563L;
+public class DbDataTypeCollection {
 
 	/**
 	 * 推奨型のマップ

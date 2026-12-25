@@ -66,8 +66,6 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 		IdentityCacheSizeProperty<T>, IdentityCycleProperty<T>, IdentityOrderProperty<T>,
 		IdentityGenerationTypeProperty<T>, StringUnitsProperty<T>, FormulaProperty<T>, FormulaPersistedProperty<T>,
 		VectorElementDataTypeProperty<T>, VectorDimensionProperty<T>, TypeStructureProperty<T> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = 8775419796577781694L;
 
 	protected AbstractColumn() {
 	}

@@ -46,10 +46,6 @@ public final class OperatorClass extends AbstractSchemaObject<OperatorClass>
 		DefaultProperty<OperatorClass>, OperatorFamiliesProperty<OperatorClass>,
 		FunctionFamiliesProperty<OperatorClass>, IndexTypeProperty<OperatorClass> {
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -7288255390207070306L;
-	/**
 	 * java.sql.Types(VARCHAR,CHAR…)
 	 */
 	private DataType dataType = null;

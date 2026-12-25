@@ -27,10 +27,6 @@ import java.util.function.Supplier;
  */
 public class OperatorBindingCollection extends AbstractDbObjectCollection<OperatorBinding>
 		implements UnOrdered, HasParent<Operator>, NewElement<OperatorBinding, OperatorBindingCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	/**
 	 * コンストラクタ

@@ -158,7 +158,7 @@ public interface DefaultExpressionSupport {
 	 * A Boolean DEFAULT in the target column's selected representation, or null
 	 * when it is unsupported. Dialects may opt explicit numeric flag mappings in.
 	 *
-	 * @param value logical value
+	 * @param value  logical value
 	 * @param column target column after type migration
 	 * @return SQL literal, or null
 	 */

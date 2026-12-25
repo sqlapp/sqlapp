@@ -27,10 +27,6 @@ import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.ToStringBuilder;
 
 public final class DbInfoEntry implements Comparable<DbInfoEntry>, Cloneable {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 2480796638330528618L;
 	private String productName = null;
 
 	private Map<String, String> keyValues = CommonUtils.treeMap();

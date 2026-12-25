@@ -79,8 +79,9 @@ public abstract class AbstractCreateIndexFactory<S extends AbstractSqlBuilder<?>
 
 	/**
 	 * Fails for a predicate or included columns that this factory would leave out
-	 * of the SQL. Every override of {@link #addObjectDetail(Index, Table, AbstractSqlBuilder)}
-	 * that does not call this implementation calls it first.
+	 * of the SQL. Every override of
+	 * {@link #addObjectDetail(Index, Table, AbstractSqlBuilder)} that does not call
+	 * this implementation calls it first.
 	 *
 	 * @param index the index to create
 	 * @throws IllegalArgumentException when the SQL would lose a part of the index

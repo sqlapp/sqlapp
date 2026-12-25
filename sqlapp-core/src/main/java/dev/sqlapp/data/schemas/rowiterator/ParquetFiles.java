@@ -80,9 +80,8 @@ final class ParquetFiles {
 			temporary = Files.createTempFile(target.getParent(), ".parquet-", ".tmp");
 			Files.delete(temporary);
 			long count = 0;
-			try (var writer = ParquetFileWriter.create(OutputFile.of(temporary), schema,
-					WriterConfig.builder().compression(Compression.uncompressed())
-							.rowGroupBufferTargetBytes(16L * 1024 * 1024).build())) {
+			try (var writer = ParquetFileWriter.create(OutputFile.of(temporary), schema, WriterConfig.builder()
+					.compression(Compression.uncompressed()).rowGroupBufferTargetBytes(16L * 1024 * 1024).build())) {
 				final var rowWriter = writer.rowWriter();
 				if (first != null) {
 					final Row initial = first;
@@ -152,8 +151,7 @@ final class ParquetFiles {
 		case BOOLEAN -> physical = PhysicalType.BOOLEAN;
 		case TINYINT, SMALLINT, INT -> {
 			physical = PhysicalType.INT32;
-			logical = LogicalType.intType(type == DataType.TINYINT ? 8 : type == DataType.SMALLINT ? 16 : 32,
-					true);
+			logical = LogicalType.intType(type == DataType.TINYINT ? 8 : type == DataType.SMALLINT ? 16 : 32, true);
 		}
 		case BIGINT -> physical = PhysicalType.INT64;
 		case REAL -> physical = PhysicalType.FLOAT;
@@ -277,8 +275,7 @@ final class ParquetFiles {
 			if (!i.isSigned())
 				throw unsupported(c, "unsigned integers are unsupported");
 			c.setDataType(i.bitWidth() == 8 ? DataType.TINYINT
-					: i.bitWidth() == 16 ? DataType.SMALLINT
-							: i.bitWidth() == 32 ? DataType.INT : DataType.BIGINT);
+					: i.bitWidth() == 16 ? DataType.SMALLINT : i.bitWidth() == 32 ? DataType.INT : DataType.BIGINT);
 		} else {
 			if (annotation != null)
 				throw unsupported(c, "unsupported logical type " + annotation);
@@ -342,14 +339,15 @@ final class ParquetFiles {
 					record.setInt(i, Math.toIntExact(date.toEpochDay()));
 				} else if (annotation instanceof LogicalType.TimeType) {
 					LocalTime time = v instanceof java.sql.Time t ? t.toLocalTime() : (LocalTime) v;
-					if (time.getNano() != 0
-							|| (v instanceof java.sql.Time t && Math.floorMod(t.getTime(), 1000) != 0))
+					if (time.getNano() != 0 || (v instanceof java.sql.Time t && Math.floorMod(t.getTime(), 1000) != 0))
 						throw unsupported(c, "fractional TIME cannot be preserved by the Schema TIME model");
 					record.setLong(i, time.toNanoOfDay());
 				} else if (annotation instanceof LogicalType.TimestampType) {
 					LocalDateTime t = v instanceof java.sql.Timestamp ts ? ts.toLocalDateTime() : (LocalDateTime) v;
-					record.setLong(i, BigInteger.valueOf(t.toEpochSecond(ZoneOffset.UTC))
-							.multiply(BigInteger.valueOf(1_000_000_000L)).add(BigInteger.valueOf(t.getNano())).longValueExact());
+					record.setLong(i,
+							BigInteger.valueOf(t.toEpochSecond(ZoneOffset.UTC))
+									.multiply(BigInteger.valueOf(1_000_000_000L)).add(BigInteger.valueOf(t.getNano()))
+									.longValueExact());
 				} else
 					switch (field.type()) {
 					case BOOLEAN -> record.setBoolean(i, (Boolean) v);
@@ -361,8 +359,9 @@ final class ParquetFiles {
 					default -> throw unsupported(c, "unsupported physical type");
 					}
 			} catch (ArithmeticException | ClassCastException e) {
-				throw new IllegalArgumentException("Parquet column '" + c.getName()
-						+ "' cannot preserve the value as " + c.getDataType() + ".", e);
+				throw new IllegalArgumentException(
+						"Parquet column '" + c.getName() + "' cannot preserve the value as " + c.getDataType() + ".",
+						e);
 			}
 		}
 	}

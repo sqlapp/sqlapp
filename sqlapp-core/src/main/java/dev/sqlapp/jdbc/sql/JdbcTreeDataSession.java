@@ -138,16 +138,15 @@ public class JdbcTreeDataSession implements AutoCloseable {
 	};
 
 	/**
-	 * Runs after a root batch and all its descendant rows were executed, before
-	 * the batch commits (when periodic commits apply) and before its rows are
-	 * released. Generated keys are assigned to the rows at this point. A failure
-	 * fails the execution.
+	 * Runs after a root batch and all its descendant rows were executed, before the
+	 * batch commits (when periodic commits apply) and before its rows are released.
+	 * Generated keys are assigned to the rows at this point. A failure fails the
+	 * execution.
 	 *
 	 * @param afterTreeBatchHandler receives the root rows of the batch
 	 */
 	public void setAfterTreeBatchHandler(SQLConsumer<List<Row>> afterTreeBatchHandler) {
-		this.afterTreeBatchHandler = java.util.Objects.requireNonNull(afterTreeBatchHandler,
-				"afterTreeBatchHandler");
+		this.afterTreeBatchHandler = java.util.Objects.requireNonNull(afterTreeBatchHandler, "afterTreeBatchHandler");
 	}
 
 	public void setBeforeCommitEveryRootBatchesHandler(BiConsumer<Long, Row> beforeCommitEveryRootBatchesHandler) {
@@ -1562,9 +1561,9 @@ public class JdbcTreeDataSession implements AutoCloseable {
 								column = match;
 							}
 							if (column != null && !seen.add(column)) {
-								throw new SQLException("Duplicate column '" + column.getName()
-										+ "' in SELECT result for table " + table.getName()
-										+ "; use explicit column aliases");
+								throw new SQLException(
+										"Duplicate column '" + column.getName() + "' in SELECT result for table "
+												+ table.getName() + "; use explicit column aliases");
 							}
 							resolvedColumns[i - 1] = column;
 						}

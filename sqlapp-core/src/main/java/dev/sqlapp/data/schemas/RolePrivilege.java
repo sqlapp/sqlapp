@@ -34,8 +34,6 @@ import dev.sqlapp.util.StaxWriter;
  */
 public final class RolePrivilege extends AbstractPrivilege<RolePrivilege>
 		implements AdminProperty<RolePrivilege>, HasParent<RolePrivilegeCollection> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1L;
 	/** admin */
 	private boolean admin = false;
 

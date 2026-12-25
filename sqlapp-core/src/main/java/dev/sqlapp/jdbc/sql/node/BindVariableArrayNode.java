@@ -37,17 +37,13 @@ import dev.sqlapp.util.CommonUtils;
  *
  */
 public class BindVariableArrayNode extends AbstractColumnNode {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 8430153028619529776L;
 
 	private BindParameter bindParameter = new BindParameter();
 
 	/**
 	 * Text captured in front of the column that opens an outer group, such as the
-	 * parenthesis in <code>(col IN (...) OR ...)</code>. It is written once even when
-	 * the condition is repeated.
+	 * parenthesis in <code>(col IN (...) OR ...)</code>. It is written once even
+	 * when the condition is repeated.
 	 */
 	private String groupPrefix = "";
 

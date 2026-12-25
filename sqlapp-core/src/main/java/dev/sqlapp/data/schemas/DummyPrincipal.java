@@ -25,9 +25,6 @@ import dev.sqlapp.util.ToStringBuilder;
 
 class DummyPrincipal extends Principal<DummyPrincipal> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1L;
-
 	protected DummyPrincipal() {
 	}
 

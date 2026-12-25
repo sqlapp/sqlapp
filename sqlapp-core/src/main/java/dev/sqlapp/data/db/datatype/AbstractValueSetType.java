@@ -24,11 +24,6 @@ import dev.sqlapp.data.db.datatype.util.ValueSetColumnTypeMatcher;
 public abstract class AbstractValueSetType<T extends DbDataType<T>> extends DbDataType<T> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -388123344808557284L;
-
-	/**
 	 * 初期化
 	 * 
 	 * @param dataTypeName dataTypeName

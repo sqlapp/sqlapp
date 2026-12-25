@@ -39,10 +39,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class Function extends ArgumentRoutine<Function>
 		implements HasParent<FunctionCollection>, FunctionTypeProperty<Function>, StableProperty<Function>,
 		OnNullCallProperty<Function>, FunctionReturningProperty<Function> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1587998127886007525L;
 	/** FunctionType */
 	private FunctionType functionType = FunctionType.Scalar;
 	/** ON_NULL_CALL */

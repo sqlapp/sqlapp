@@ -848,8 +848,8 @@ public class PartitionApplier {
 	 *
 	 * @return why the detach is not finished, or {@code null}
 	 */
-	private static String matchRecords(Context context, TableIdentity parent,
-			PartitionRunRecorder.DetachTarget target, List<PartitionDetachRecords.StartedDetach> matched) {
+	private static String matchRecords(Context context, TableIdentity parent, PartitionRunRecorder.DetachTarget target,
+			List<PartitionDetachRecords.StartedDetach> matched) {
 		PartitionDetachRecords.Lookup lookup;
 		try {
 			lookup = context.records.find(context.run.identity(), parent);
@@ -1218,8 +1218,8 @@ public class PartitionApplier {
 	 * that ends with an error may have finished its first transaction: the
 	 * partition is then pending, and no further partition is started.
 	 */
-	private PartitionExpiryResult detachConcurrently(Context context, ConcurrentSession session,
-			TableIdentity parent, PartitionExpiry.Action action, List<PlannedPartition> detaches,
+	private PartitionExpiryResult detachConcurrently(Context context, ConcurrentSession session, TableIdentity parent,
+			PartitionExpiry.Action action, List<PlannedPartition> detaches,
 			List<PartitionRunRecorder.DetachTarget> targets, List<String> names, int deferred) {
 		Connection connection = context.connection;
 		PartitionApplySupport support = context.support;
@@ -1543,8 +1543,8 @@ public class PartitionApplier {
 	 * Archives or drops tables one at a time, each in its own transaction, and
 	 * stops at the first that does not succeed.
 	 */
-	private PartitionExpiryResult retireTables(Context context, PartitionParentApplyResult result,
-			TableIdentity parent, List<PartitionRetirement.Operation> operations, int deferred) {
+	private PartitionExpiryResult retireTables(Context context, PartitionParentApplyResult result, TableIdentity parent,
+			List<PartitionRetirement.Operation> operations, int deferred) {
 		List<String> names = operations.stream().map(PartitionRetirement.Operation::qualifiedName).toList();
 		if (operations.isEmpty()) {
 			return new PartitionExpiryResult(PartitionExpiryResult.Status.NO_CHANGE, null, null, null, List.of(),
@@ -1579,9 +1579,8 @@ public class PartitionApplier {
 	 * identifier, locks it, checks it again with the permissions, records the
 	 * start, runs the DDL and commits.
 	 */
-	private PartitionExpiryResult retireTable(Context context, PartitionParentApplyResult result,
-			TableIdentity parent, PartitionRetirement.Operation operation, List<String> executed,
-			List<String> names, int deferred) {
+	private PartitionExpiryResult retireTable(Context context, PartitionParentApplyResult result, TableIdentity parent,
+			PartitionRetirement.Operation operation, List<String> executed, List<String> names, int deferred) {
 		Connection connection = context.connection;
 		PartitionApplySupport support = context.support;
 		boolean archive = operation.action() == PartitionExpiry.Action.ARCHIVE;
@@ -1842,9 +1841,9 @@ public class PartitionApplier {
 	 * Reads the partitions again through a new connection after an unknown commit
 	 * result.
 	 */
-	private PartitionExpiryResult verifyExpiry(Context context, TableIdentity parent,
-			PartitionExpiry.Action action, List<PartitionRunRecorder.DetachTarget> targets, List<String> executed,
-			List<String> names, int deferred, SQLException commitError) {
+	private PartitionExpiryResult verifyExpiry(Context context, TableIdentity parent, PartitionExpiry.Action action,
+			List<PartitionRunRecorder.DetachTarget> targets, List<String> executed, List<String> names, int deferred,
+			SQLException commitError) {
 		PartitionExpiryResult uncertain = new PartitionExpiryResult(PartitionExpiryResult.Status.COMMIT_UNCERTAIN,
 				context.support.classify(commitError), commitError.getSQLState(),
 				"The commit result is not known: " + commitError.getMessage(), executed, names, deferred);

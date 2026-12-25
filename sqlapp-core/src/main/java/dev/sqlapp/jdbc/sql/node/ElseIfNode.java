@@ -28,11 +28,6 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
  */
 public class ElseIfNode extends NeedsEndNode implements Cloneable {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
-
 	@Override
 	public void setExpression(String expression) {
 		super.setExpression(expression);

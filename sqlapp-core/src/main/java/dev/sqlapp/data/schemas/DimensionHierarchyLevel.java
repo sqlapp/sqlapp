@@ -36,11 +36,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public class DimensionHierarchyLevel extends AbstractNamedObject<DimensionHierarchyLevel>
 		implements HasParent<DimensionHierarchyLevelCollection>, UnOrdered {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -766487951195992327L;
-
 	private DimensionLevel level;
 
 	protected DimensionHierarchyLevel() {

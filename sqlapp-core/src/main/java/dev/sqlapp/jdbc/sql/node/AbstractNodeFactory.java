@@ -89,8 +89,8 @@ public abstract class AbstractNodeFactory<T extends Node> implements Factory<T> 
 	}
 
 	/**
-	 * Finds the matches of a pattern in one SQL text. An override may skip text that
-	 * cannot start a match, but has to find the same matches as
+	 * Finds the matches of a pattern in one SQL text. An override may skip text
+	 * that cannot start a match, but has to find the same matches as
 	 * {@link Matcher#find()}.
 	 */
 	protected MatchFinder matchFinder(Pattern pattern, String sql) {

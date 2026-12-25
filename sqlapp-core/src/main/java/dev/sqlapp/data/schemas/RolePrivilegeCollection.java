@@ -27,10 +27,6 @@ import java.util.function.Supplier;
  */
 public final class RolePrivilegeCollection extends AbstractDbObjectCollection<RolePrivilege>
 		implements HasParent<Catalog>, NewElement<RolePrivilege, RolePrivilegeCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	/**
 	 * コンストラクタ

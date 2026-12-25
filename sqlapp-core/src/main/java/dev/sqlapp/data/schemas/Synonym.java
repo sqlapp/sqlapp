@@ -40,10 +40,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class Synonym extends AbstractSchemaObject<Synonym>
 		implements HasParent<SynonymCollection>, SynonymProperties<Synonym>, ObjectSchemaNameProperty<Synonym>,
 		ObjectNameProperty<Synonym>, DbLinkNameProperty<Synonym> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4906000020243009507L;
 	/** オブジェクトのスキーマ */
 	private String objectSchemaName = null;
 	/** オブジェクト名 */

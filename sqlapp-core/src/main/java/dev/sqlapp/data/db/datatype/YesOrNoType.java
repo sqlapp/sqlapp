@@ -27,9 +27,6 @@ package dev.sqlapp.data.db.datatype;
  */
 public class YesOrNoType extends AbstractNoSizeType<YesOrNoType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = 5478484781389269214L;
-
 	/**
 	 * コンストラクタ
 	 */

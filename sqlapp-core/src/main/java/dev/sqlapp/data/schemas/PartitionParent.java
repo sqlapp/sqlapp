@@ -41,10 +41,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class PartitionParent extends AbstractDbObject<PartitionParent> implements
 		SchemaNameProperty<PartitionParent>, TableNameProperty<PartitionParent>, TableProperty<PartitionParent>,
 		LowValueProperty<PartitionParent>, HighValueProperty<PartitionParent>, HasParent<Table> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 	private Table table = new Table();
 	/** Partition lowValue */
 	private String lowValue = null;

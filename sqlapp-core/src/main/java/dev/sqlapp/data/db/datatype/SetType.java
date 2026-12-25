@@ -30,10 +30,6 @@ import dev.sqlapp.data.converter.StringConverter;
 public class SetType extends AbstractValueSetType<SetType> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -8356115270582233611L;
-	/**
 	 * Stringのコンバータ
 	 */
 	protected StringConverter converter = new StringConverter();

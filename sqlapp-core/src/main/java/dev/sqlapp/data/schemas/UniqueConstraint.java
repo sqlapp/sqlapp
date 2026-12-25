@@ -47,10 +47,6 @@ public final class UniqueConstraint extends Constraint
 		ReferenceColumnsProperty<UniqueConstraint>, IndexTypeProperty<UniqueConstraint>,
 		dev.sqlapp.data.schemas.properties.IncludedColumnsProperty<UniqueConstraint> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 	@SuppressWarnings("unused")
 	private final Index index = new Index();
 	/** プライマリキー */

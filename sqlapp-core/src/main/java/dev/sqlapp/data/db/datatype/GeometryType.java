@@ -30,8 +30,6 @@ import dev.sqlapp.data.converter.GeometryConverter;
  */
 public class GeometryType extends AbstractNoSizeType<GeometryType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */

@@ -31,11 +31,6 @@ public final class TableLinkCollection extends AbstractSchemaObjectCollection<Ta
 		implements HasParent<Schema>, NewElement<TableLink, TableLinkCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -3353496481973619985L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected TableLinkCollection() {

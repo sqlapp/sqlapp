@@ -4,46 +4,45 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * One index partition as the dialect measured it: the leaf level of its
- * in-row data, with the facts that decide whether and how it can be
- * maintained. An index that is not measured, such as a disabled one, has
+ * One index partition as the dialect measured it: the leaf level of its in-row
+ * data, with the facts that decide whether and how it can be maintained. An
+ * index that is not measured, such as a disabled one, has
  * {@code measured == false} and no fragmentation.
  *
- * @param schemaName             schema of the table
- * @param tableName              table
- * @param tableId                object ID of the table
- * @param indexName              index, or {@code null} for a heap
- * @param indexId                ID of the index in its table
- * @param kind                   kind of the index
- * @param partitionNumber        partition, from 1
- * @param partitionCount         partitions of the index
- * @param measured               whether fragmentation was measured
- * @param fragmentation          percent of logical fragmentation
- * @param pageCount              leaf pages
- * @param pageDensity            percent of page space used, or {@code null}
- *                               ({@code LIMITED} mode)
- * @param measurementRows        rows the measurement had for this partition
- *                               after normalization; more than 1 is an error
- * @param disabled               the index is disabled
- * @param hypothetical           the index is hypothetical
- * @param allowPageLocks         {@code ALLOW_PAGE_LOCKS}
- * @param memoryOptimized        the table is memory-optimized
- * @param legacyLob              the index has {@code text}, {@code ntext} or
- *                               {@code image} data, which no online rebuild
- *                               allows
- * @param maxLob                 the index has {@code (max)} or {@code xml}
- *                               data, which an online rebuild allows from
- *                               SQL Server 2012
- * @param resumableRestriction   why the index cannot be rebuilt resumably, or
- *                               {@code null}
- * @param paused                 a paused resumable rebuild of the index, or
- *                               {@code null}
+ * @param schemaName           schema of the table
+ * @param tableName            table
+ * @param tableId              object ID of the table
+ * @param indexName            index, or {@code null} for a heap
+ * @param indexId              ID of the index in its table
+ * @param kind                 kind of the index
+ * @param partitionNumber      partition, from 1
+ * @param partitionCount       partitions of the index
+ * @param measured             whether fragmentation was measured
+ * @param fragmentation        percent of logical fragmentation
+ * @param pageCount            leaf pages
+ * @param pageDensity          percent of page space used, or {@code null}
+ *                             ({@code LIMITED} mode)
+ * @param measurementRows      rows the measurement had for this partition after
+ *                             normalization; more than 1 is an error
+ * @param disabled             the index is disabled
+ * @param hypothetical         the index is hypothetical
+ * @param allowPageLocks       {@code ALLOW_PAGE_LOCKS}
+ * @param memoryOptimized      the table is memory-optimized
+ * @param legacyLob            the index has {@code text}, {@code ntext} or
+ *                             {@code image} data, which no online rebuild
+ *                             allows
+ * @param maxLob               the index has {@code (max)} or {@code xml} data,
+ *                             which an online rebuild allows from SQL Server
+ *                             2012
+ * @param resumableRestriction why the index cannot be rebuilt resumably, or
+ *                             {@code null}
+ * @param paused               a paused resumable rebuild of the index, or
+ *                             {@code null}
  */
 public record IndexMeasurement(String schemaName, String tableName, long tableId, String indexName, int indexId,
-		IndexKind kind, int partitionNumber, int partitionCount, boolean measured, double fragmentation,
-		long pageCount, Double pageDensity, int measurementRows, boolean disabled, boolean hypothetical,
-		boolean allowPageLocks, boolean memoryOptimized, boolean legacyLob, boolean maxLob,
-		String resumableRestriction, PausedRebuild paused) {
+		IndexKind kind, int partitionNumber, int partitionCount, boolean measured, double fragmentation, long pageCount,
+		Double pageDensity, int measurementRows, boolean disabled, boolean hypothetical, boolean allowPageLocks,
+		boolean memoryOptimized, boolean legacyLob, boolean maxLob, String resumableRestriction, PausedRebuild paused) {
 
 	public IndexMeasurement {
 		Objects.requireNonNull(schemaName, "schemaName");

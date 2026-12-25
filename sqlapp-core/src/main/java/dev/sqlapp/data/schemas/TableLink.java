@@ -38,8 +38,6 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 public final class TableLink extends AbstractObjectLink<TableLink>
 		implements HasParent<TableLinkCollection>, TableNameProperty<TableLink> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = -2088739233867759868L;
 	/** リンク先のテーブル名 */
 	private String tableName = null;
 

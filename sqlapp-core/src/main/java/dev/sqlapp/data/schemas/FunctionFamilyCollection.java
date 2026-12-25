@@ -27,10 +27,6 @@ import java.util.function.Supplier;
  */
 public class FunctionFamilyCollection extends AbstractDbObjectCollection<FunctionFamily>
 		implements UnOrdered, HasParent<OperatorClass>, NewElement<FunctionFamily, FunctionFamilyCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	/**
 	 * コンストラクタ

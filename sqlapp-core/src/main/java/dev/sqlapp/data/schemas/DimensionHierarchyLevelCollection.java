@@ -29,10 +29,6 @@ import dev.sqlapp.util.SeparatedStringBuilder;
  */
 public class DimensionHierarchyLevelCollection extends AbstractNamedObjectCollection<DimensionHierarchyLevel> implements
 		HasParent<DimensionHierarchy>, NewElement<DimensionHierarchyLevel, DimensionHierarchyLevelCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	/**
 	 * コンストラクタ

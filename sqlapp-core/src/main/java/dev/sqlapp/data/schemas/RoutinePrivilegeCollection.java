@@ -27,10 +27,6 @@ import java.util.function.Supplier;
  */
 public final class RoutinePrivilegeCollection extends AbstractDbObjectCollection<RoutinePrivilege>
 		implements HasParent<Catalog>, NewElement<RoutinePrivilege, RoutinePrivilegeCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	/**
 	 * コンストラクタ

@@ -30,10 +30,6 @@ import dev.sqlapp.util.SeparatedStringBuilder;
  */
 public class DimensionLevelColumnCollection extends AbstractSchemaObjectCollection<DimensionLevelColumn>
 		implements HasParent<DimensionLevel>, NewElement<DimensionLevelColumn, DimensionLevelColumnCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	/**
 	 * コンストラクタ

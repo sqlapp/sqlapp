@@ -33,11 +33,6 @@ import dev.sqlapp.util.CommonUtils;
  */
 public class IncludeNode extends CommentNode {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -2951149147210439845L;
-
 	@Override
 	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
 		if (getSqlRegistry() == null) {

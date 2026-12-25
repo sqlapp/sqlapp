@@ -27,9 +27,6 @@ package dev.sqlapp.data.db.datatype;
  */
 public class HugeIntType extends AbstractNoSizeType<HugeIntType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
-
 	/**
 	 * コンストラクタ
 	 */

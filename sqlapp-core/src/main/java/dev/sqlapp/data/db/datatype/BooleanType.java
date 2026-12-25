@@ -35,8 +35,6 @@ import dev.sqlapp.data.converter.Converter;
  */
 public class BooleanType extends AbstractNoSizeType<BooleanType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * Booleanのコンバータ
 	 */
@@ -90,9 +88,6 @@ public class BooleanType extends AbstractNoSizeType<BooleanType> {
 			super(jdbcType, converter);
 		}
 
-		/** serialVersionUID */
-		private static final long serialVersionUID = -3446371652551511555L;
-
 		@Override
 		public void setObject(PreparedStatement stmt, int parameterIndex, Object x) throws SQLException {
 			if (x == null) {
@@ -117,9 +112,6 @@ public class BooleanType extends AbstractNoSizeType<BooleanType> {
 		public BitNumericTypeHandler(java.sql.JDBCType jdbcType, Converter<Boolean> converter) {
 			super(jdbcType, converter);
 		}
-
-		/** serialVersionUID */
-		private static final long serialVersionUID = -3446371652551511555L;
 
 		@Override
 		public void setObject(PreparedStatement stmt, int parameterIndex, Object x) throws SQLException {

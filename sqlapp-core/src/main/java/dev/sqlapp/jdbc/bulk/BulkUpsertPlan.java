@@ -35,7 +35,8 @@ public final class BulkUpsertPlan {
 		this.table = java.util.Objects.requireNonNull(table, "table");
 		this.option = java.util.Objects.requireNonNull(option, "option");
 		if (option.getBulkOption().getInsertMethod() == BulkInsertMethod.NATIVE)
-			throw new IllegalArgumentException("NATIVE insertMethod requires INSERT, not UPSERT; use AUTO or JDBC_BATCH.");
+			throw new IllegalArgumentException(
+					"NATIVE insertMethod requires INSERT, not UPSERT; use AUTO or JDBC_BATCH.");
 		if (!option.isUpdateWhenMatched() && !option.isInsertWhenNotMatched())
 			throw new IllegalArgumentException("At least one upsert action must be enabled");
 		option.validateDuplicateKeyStrategy();

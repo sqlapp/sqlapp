@@ -34,11 +34,6 @@ import dev.sqlapp.util.StaxWriter;
 public final class InheritCollection extends AbstractSchemaObjectCollection<Table> implements HasParent<Table> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -9212319248422513405L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected InheritCollection() {

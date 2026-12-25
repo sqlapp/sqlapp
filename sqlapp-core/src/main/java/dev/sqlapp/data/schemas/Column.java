@@ -60,11 +60,6 @@ public final class Column extends AbstractColumn<Column>
 		implements HasParent<ColumnCollection>, TableNameProperty<Column>, HiddenProperty<Column>,
 		OnUpdateProperty<Column>, PrimaryKeyGetter, CheckProperty<Column>, MaskingFunctionProperty<Column> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7183150115593442021L;
-
 	public Column() {
 	}
 

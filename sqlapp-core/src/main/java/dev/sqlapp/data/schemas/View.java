@@ -30,11 +30,6 @@ import java.util.function.Supplier;
 public class View extends Table {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6046986932957158585L;
-
-	/**
 	 * デフォルトコンストラクタ
 	 */
 	public View() {

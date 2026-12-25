@@ -30,11 +30,6 @@ import java.util.function.Supplier;
 public class CatalogCollection extends AbstractBaseDbObjectCollection<Catalog>
 		implements RowIteratorHandlerProperty<CatalogCollection>, NewElement<Catalog, CatalogCollection> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7610072723986900125L;
-
 	@Override
 	protected Supplier<CatalogCollection> newInstance() {
 		return () -> new CatalogCollection();

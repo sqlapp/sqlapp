@@ -68,8 +68,6 @@ public final class FunctionReturningReferenceTable extends AbstractNamedObject<F
 		PartitioningProperty<FunctionReturningReferenceTable>, ReadOnlyProperty<FunctionReturningReferenceTable>,
 		CompressionProperty<FunctionReturningReferenceTable> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -6483603161537304602L;
 	/**
 	 * テーブル
 	 */

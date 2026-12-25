@@ -39,11 +39,6 @@ public class DimensionLevelColumn extends AbstractSchemaObject<DimensionLevelCol
 		implements UnOrdered, HasParent<DimensionLevelColumnCollection>, SchemaNameProperty<DimensionLevelColumn>,
 		TableNameProperty<DimensionLevelColumn> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -766487951195992327L;
-
 	private Column column = null;
 
 	public DimensionLevelColumn() {

@@ -9,7 +9,6 @@ package dev.sqlapp.data.db.datatype;
  * Database range type.
  */
 public class RangeType extends AbstractNoSizeType<RangeType> {
-	private static final long serialVersionUID = 1L;
 
 	public RangeType() {
 		this(DataType.RANGE.getTypeName());

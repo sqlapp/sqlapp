@@ -18,7 +18,6 @@ import dev.sqlapp.util.ToStringBuilder;
  * Named NOT NULL constraint on one table column.
  */
 public final class NotNullConstraint extends Constraint implements ReferenceColumnsProperty<NotNullConstraint> {
-	private static final long serialVersionUID = 1L;
 	private static final String NO_INHERIT = "noInherit";
 	private static final String VALIDATED = "validated";
 	private final ReferenceColumnCollection columns = new ReferenceColumnCollection();

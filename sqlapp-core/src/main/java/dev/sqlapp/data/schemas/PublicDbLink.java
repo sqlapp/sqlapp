@@ -37,10 +37,6 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 public final class PublicDbLink extends AbstractNamedObject<PublicDbLink>
 		implements HasParent<PublicDbLinkCollection>, ObjectLinkProperties<PublicDbLink> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -5594263228976491676L;
 	/** ドライバクラス名 */
 	private String driverClassName = null;
 	/** ユーザーID */

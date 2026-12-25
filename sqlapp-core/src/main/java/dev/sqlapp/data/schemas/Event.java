@@ -49,8 +49,6 @@ public final class Event extends AbstractSchemaObject<Event>
 		implements HasParent<EventCollection>, DefinerProperty<Event>, EventTypeProperty<Event>,
 		IntervalValueProperty<Event>, IntervalFieldProperty<Event>, OnCompletionProperty<Event>, StartsProperty<Event>,
 		EndsProperty<Event>, ExecuteAtProperty<Event>, LastExecutedProperty<Event>, EnabledProperty<Event> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = 2944673540434794114L;
 	/** 実行するユーザー */
 	private String definer = null;
 	/** 繰り返し回数 */

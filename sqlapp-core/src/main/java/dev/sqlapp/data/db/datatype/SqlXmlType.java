@@ -31,8 +31,6 @@ import dev.sqlapp.data.converter.StringConverter;
  */
 public class SqlXmlType extends AbstractLengthType<SqlXmlType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */

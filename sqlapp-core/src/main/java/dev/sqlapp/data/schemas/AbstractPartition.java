@@ -45,10 +45,6 @@ public abstract class AbstractPartition<T extends AbstractPartition<T>> extends 
 		implements CompressionProperty<T>, CompressionTypeProperty<T>, LowValueProperty<T>, HighValueProperty<T>,
 		LowValueInclusiveProperty<T>, HighValueInclusiveProperty<T>, TableSpaceProperty<T>, IndexTableSpaceProperty<T>,
 		LobTableSpaceProperty<T> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -3887238098717065317L;
 
 	/**
 	 * コンストラクタ

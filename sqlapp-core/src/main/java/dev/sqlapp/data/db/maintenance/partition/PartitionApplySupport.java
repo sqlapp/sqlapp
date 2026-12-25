@@ -31,23 +31,23 @@ public interface PartitionApplySupport extends MaintenanceSessionSupport {
 	 * Checks, for the user of the connection, the permissions to detach partitions
 	 * in the schema from the table.
 	 */
-	PermissionCheck checkDetachPermissions(Connection connection, TableIdentity parent,
-			String partitionSchemaName) throws SQLException;
+	PermissionCheck checkDetachPermissions(Connection connection, TableIdentity parent, String partitionSchemaName)
+			throws SQLException;
 
 	/**
 	 * Policy-aware permission check for expiry operations (for example,
 	 * {@code MOVE} requires privileges on both source and target tables).
 	 */
-	default PermissionCheck checkExpiryPermissions(Connection connection, TableIdentity parent,
-			PartitionPolicy policy, String partitionSchemaName) throws SQLException {
+	default PermissionCheck checkExpiryPermissions(Connection connection, TableIdentity parent, PartitionPolicy policy,
+			String partitionSchemaName) throws SQLException {
 		return checkDetachPermissions(connection, parent, partitionSchemaName);
 	}
 
 	/**
 	 * @return the state of a table as a partition of {@code parent}
 	 */
-	PartitionState partitionState(Connection connection, TableIdentity parent, String schemaName,
-			String tableName) throws SQLException;
+	PartitionState partitionState(Connection connection, TableIdentity parent, String schemaName, String tableName)
+			throws SQLException;
 
 	/**
 	 * @return names of the partitions of {@code parent} with a detach pending, as

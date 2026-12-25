@@ -29,10 +29,6 @@ import java.util.function.Supplier;
  */
 public final class MviewLogCollection extends AbstractSchemaObjectCollection<MviewLog>
 		implements HasParent<Schema>, NewElement<MviewLog, MviewLogCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7065951157128256590L;
 
 	/**
 	 * コンストラクタ

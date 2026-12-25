@@ -197,8 +197,8 @@ final class LiveDataChecks {
 	private static Plan plan(final String findingId, final String ruleId, final String changeId, final Table table,
 			final List<Spec> specs) {
 		final Column lengthColumn = specs.stream().filter(spec -> spec.op() == Op.MAX_LENGTH)
-				.map(spec -> table.getColumns().get(spec.columns().getFirst())).filter(Objects::nonNull)
-				.findFirst().map(Column::clone).orElse(null);
+				.map(spec -> table.getColumns().get(spec.columns().getFirst())).filter(Objects::nonNull).findFirst()
+				.map(Column::clone).orElse(null);
 		return new Plan(findingId, ruleId, changeId, table.getCatalogName(), table.getSchemaName(), table.getName(),
 				specs, lengthColumn);
 	}
@@ -522,8 +522,8 @@ final class LiveDataChecks {
 		case SCALE_LOSS ->
 			"SELECT COUNT(*) FROM " + table + " WHERE " + first + " <> ROUND(" + first + ", " + spec.number() + ")";
 		case MAX_LENGTH -> "SELECT COUNT(*) FROM " + table + " WHERE "
-				+ Objects.requireNonNull(dialect.getCharacterLengthExpression(plan.lengthColumn(), first))
-				+ " > " + spec.number();
+				+ Objects.requireNonNull(dialect.getCharacterLengthExpression(plan.lengthColumn(), first)) + " > "
+				+ spec.number();
 		case ORPHANS -> {
 			final String alias = "c.";
 			final List<String> child = columns.stream().map(column -> alias + column).toList();

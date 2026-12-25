@@ -58,10 +58,6 @@ public final class Trigger extends Routine<Trigger> implements HasParent<Trigger
 		ActionReferenceNewRowProperty<Trigger>, ActionConditionProperty<Trigger>, ActionOrientationProperty<Trigger>,
 		ActionTimingProperty<Trigger>, WhenProperty<Trigger> {
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4906000020243009507L;
-	/**
 	 * トリガーを起動する内容(INSERT UPDATE DELETE)
 	 */
 	private final Set<String> eventManipulation = CommonUtils.upperTreeSet();

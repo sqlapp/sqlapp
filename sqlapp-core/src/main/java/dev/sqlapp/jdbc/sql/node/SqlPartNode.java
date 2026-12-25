@@ -24,10 +24,6 @@ import static dev.sqlapp.util.CommonUtils.isBlank;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 
 public class SqlPartNode extends Node implements Cloneable {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -6390623757464617918L;
 
 	@Override
 	public boolean eval(Object context, SqlParameterCollection sqlParameters) {

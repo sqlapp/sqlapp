@@ -274,7 +274,8 @@ public class Iterators {
 	 * @param end      終了日付(含まない)
 	 * @param interval インターバル
 	 */
-	public static Iterable<OffsetTime> range(final OffsetTime start, final OffsetTime end, final IntervalValue interval) {
+	public static Iterable<OffsetTime> range(final OffsetTime start, final OffsetTime end,
+			final IntervalValue interval) {
 		return new ObjectIterable<OffsetTime>(new OffsetTimeIntervalIterator(start, end, interval));
 	}
 
@@ -467,7 +468,8 @@ public class Iterators {
 	 * @param end      終了時刻(含まない)
 	 * @param interval インターバル
 	 */
-	public static Iterable<Time> range(final java.sql.Time start, final java.sql.Time end, final IntervalValue interval) {
+	public static Iterable<Time> range(final java.sql.Time start, final java.sql.Time end,
+			final IntervalValue interval) {
 		return new ObjectIterable<Time>(new TimeIntervalIterator(start, end, interval));
 	}
 

@@ -109,8 +109,8 @@ public final class StandardIntervalCodec {
 	}
 
 	/**
-	 * Converts IntervalValue, canonical text, Period or Duration values, or destination SQL
-	 * text.
+	 * Converts IntervalValue, canonical text, Period or Duration values, or
+	 * destination SQL text.
 	 */
 	public Result convert(Object input) {
 		Objects.requireNonNull(input, "input");

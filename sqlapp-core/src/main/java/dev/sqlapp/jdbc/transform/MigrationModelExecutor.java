@@ -72,7 +72,8 @@ public interface MigrationModelExecutor {
 			MigrationModelExecutionSettings settings) throws SQLException {
 		if (!settings.isDefault()) {
 			throw new IllegalArgumentException(
-					"This model engine does not support the replacement mode, lock timeout or structural rebuild settings: " + settings);
+					"This model engine does not support the replacement mode, lock timeout or structural rebuild settings: "
+							+ settings);
 		}
 	}
 
@@ -141,8 +142,8 @@ public interface MigrationModelExecutor {
 	 *
 	 * @return {@code committed}, {@code aborted} or {@code in progress}, or null
 	 *         when the server no longer keeps the status
-	 * @throws UnsupportedOperationException when the engine offers no lookup or
-	 *                                       the evidence names no transaction
+	 * @throws UnsupportedOperationException when the engine offers no lookup or the
+	 *                                       evidence names no transaction
 	 */
 	default String transactionStatus(Connection connection, MigrationModelTransactionEvidence evidence)
 			throws SQLException {
@@ -175,7 +176,9 @@ public interface MigrationModelExecutor {
 		return "'" + value.toString().replace("'", "''") + "'";
 	}
 
-	/** Predicate selecting false or unknown, preserving three-valued test semantics. */
+	/**
+	 * Predicate selecting false or unknown, preserving three-valued test semantics.
+	 */
 	default String predicateNotTrue(String expression) {
 		return "(" + expression + ") IS NOT TRUE";
 	}

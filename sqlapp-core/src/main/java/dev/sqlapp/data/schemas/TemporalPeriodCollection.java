@@ -13,8 +13,6 @@ import java.util.function.Supplier;
 public class TemporalPeriodCollection extends AbstractSchemaObjectCollection<TemporalPeriod>
 		implements HasParent<Table>, NewElement<TemporalPeriod, TemporalPeriodCollection> {
 
-	private static final long serialVersionUID = 1L;
-
 	protected TemporalPeriodCollection() {
 	}
 

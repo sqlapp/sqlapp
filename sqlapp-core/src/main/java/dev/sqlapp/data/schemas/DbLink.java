@@ -28,10 +28,6 @@ import java.util.function.Supplier;
  * 
  */
 public final class DbLink extends AbstractObjectLink<DbLink> implements HasParent<DbLinkCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -5594263228976491676L;
 
 	/**
 	 * コンストラクタ

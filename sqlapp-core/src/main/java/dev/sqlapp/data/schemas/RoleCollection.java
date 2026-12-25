@@ -30,9 +30,6 @@ import java.util.function.Supplier;
 public final class RoleCollection extends AbstractNamedObjectCollection<Role>
 		implements HasParent<Catalog>, NewElement<Role, RoleCollection> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1L;
-
 	/**
 	 * コンストラクタ
 	 */

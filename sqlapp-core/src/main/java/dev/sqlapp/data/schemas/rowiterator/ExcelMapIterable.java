@@ -41,8 +41,8 @@ import dev.sqlapp.util.CommonUtils;
 
 /**
  * Map rows of the first sheet of a workbook, created by
- * {@link DataFormat#createMapIterable(File)}. Package-private so that Apache POI
- * types stay out of the public API.
+ * {@link DataFormat#createMapIterable(File)}. Package-private so that Apache
+ * POI types stay out of the public API.
  * 
  * @author tatsuo satoh
  * 

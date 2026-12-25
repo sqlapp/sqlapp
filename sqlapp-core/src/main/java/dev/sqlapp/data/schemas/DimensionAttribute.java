@@ -38,11 +38,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public class DimensionAttribute extends AbstractSchemaObject<DimensionAttribute>
 		implements HasParent<DimensionAttributeCollection>, DimensionAttributeColumnsProperty<DimensionAttribute> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -766487951195992327L;
-
 	private DimensionAttributeColumnCollection columns = new DimensionAttributeColumnCollection(this);
 
 	public DimensionAttribute() {

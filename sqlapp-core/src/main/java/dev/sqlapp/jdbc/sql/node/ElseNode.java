@@ -22,10 +22,6 @@ package dev.sqlapp.jdbc.sql.node;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 
 public class ElseNode extends CommentNode implements Cloneable {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6298944681738721037L;
 
 	@Override
 	public boolean eval(Object context, SqlParameterCollection sqlParameters) {

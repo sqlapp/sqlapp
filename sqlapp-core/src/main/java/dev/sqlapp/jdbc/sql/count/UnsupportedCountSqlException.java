@@ -20,9 +20,8 @@
 package dev.sqlapp.jdbc.sql.count;
 
 /**
- * Thrown when an evaluated query cannot be converted into a count query
- * without risking a change of its cardinality. Use an explicit count query
- * instead.
+ * Thrown when an evaluated query cannot be converted into a count query without
+ * risking a change of its cardinality. Use an explicit count query instead.
  */
 public class UnsupportedCountSqlException extends RuntimeException {
 

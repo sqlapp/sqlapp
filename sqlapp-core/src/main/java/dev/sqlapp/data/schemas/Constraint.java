@@ -41,10 +41,6 @@ public abstract class Constraint extends AbstractSchemaObject<Constraint>
 		implements Comparable<Constraint>, TableNameProperty<Constraint>, EnabledProperty<Constraint>,
 		DeferrabilityProperty<Constraint>, EnforcedProperty<Constraint>, HasParent<ConstraintCollection> {
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -5534603682647428950L;
-	/**
 	 * テーブル名
 	 */
 	private String tableName = null;

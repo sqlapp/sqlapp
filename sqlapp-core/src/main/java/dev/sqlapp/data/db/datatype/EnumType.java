@@ -30,10 +30,6 @@ import dev.sqlapp.data.converter.StringConverter;
 public class EnumType extends AbstractValueSetType<EnumType> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -1207996917012407555L;
-	/**
 	 * Stringのコンバータ
 	 */
 	protected StringConverter converter = new StringConverter();

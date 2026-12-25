@@ -16,8 +16,8 @@ public interface RowPurgeRunRecorder {
 	void start(MaintenanceRun run) throws IOException;
 
 	/**
-	 * Records that the batches of a table are about to run, with the plan under
-	 * the run lock and the cutoff they delete with. No batch runs when it fails.
+	 * Records that the batches of a table are about to run, with the plan under the
+	 * run lock and the cutoff they delete with. No batch runs when it fails.
 	 */
 	void tableStarted(MaintenanceRun run, RowPurgePolicyResult plan, TableIdentity table,
 			RowPurgeCutoff effectiveCutoff, RowPurgeCutoff approvedCutoff) throws IOException;

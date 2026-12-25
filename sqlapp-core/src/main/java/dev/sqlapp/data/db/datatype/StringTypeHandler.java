@@ -26,10 +26,6 @@ import dev.sqlapp.data.converter.Converter;
 import dev.sqlapp.data.converter.Formatter;
 
 public class StringTypeHandler extends DefaultJdbcTypeHandler {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -2753153458114456111L;
 
 	/**
 	 * コンストラクタ

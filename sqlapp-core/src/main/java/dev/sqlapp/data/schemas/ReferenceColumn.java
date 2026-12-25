@@ -42,14 +42,11 @@ import dev.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class ReferenceColumn extends AbstractNamedObject<ReferenceColumn>
-		implements HasParent<ReferenceColumnCollection>, SchemaNameProperty<ReferenceColumn>,
-		TableNameProperty<ReferenceColumn>, OrderProperty<ReferenceColumn>, LengthProperty<ReferenceColumn>,
-		NullsOrderProperty<ReferenceColumn>, IncludedColumnProperty<ReferenceColumn>, WithProperty<ReferenceColumn>,
-		ExpressionProperty<ReferenceColumn> {
+public final class ReferenceColumn extends AbstractNamedObject<ReferenceColumn> implements
+		HasParent<ReferenceColumnCollection>, SchemaNameProperty<ReferenceColumn>, TableNameProperty<ReferenceColumn>,
+		OrderProperty<ReferenceColumn>, LengthProperty<ReferenceColumn>, NullsOrderProperty<ReferenceColumn>,
+		IncludedColumnProperty<ReferenceColumn>, WithProperty<ReferenceColumn>, ExpressionProperty<ReferenceColumn> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -6483603161537304602L;
 	/**
 	 * schema name
 	 */
@@ -397,9 +394,10 @@ public final class ReferenceColumn extends AbstractNamedObject<ReferenceColumn>
 	}
 
 	/**
-	 * Makes this element an expression, such as {@code date_trunc('month', created)}
-	 * in a partition key. Its name becomes the same text, so that it keeps its
-	 * place in a {@link ReferenceColumnCollection}; it refers to no column.
+	 * Makes this element an expression, such as
+	 * {@code date_trunc('month', created)} in a partition key. Its name becomes the
+	 * same text, so that it keeps its place in a {@link ReferenceColumnCollection};
+	 * it refers to no column.
 	 *
 	 * @param expression SQL expression, or {@code null} for a column
 	 * @return this

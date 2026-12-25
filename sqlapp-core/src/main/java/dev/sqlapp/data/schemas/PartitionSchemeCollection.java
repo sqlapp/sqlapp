@@ -24,9 +24,6 @@ import java.util.function.Supplier;
 public final class PartitionSchemeCollection extends AbstractNamedObjectCollection<PartitionScheme>
 		implements HasParent<Catalog>, NewElement<PartitionScheme, PartitionSchemeCollection> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1L;
-
 	/**
 	 * コンストラクタ
 	 */

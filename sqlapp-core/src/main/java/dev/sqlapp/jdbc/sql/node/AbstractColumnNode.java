@@ -31,10 +31,6 @@ import dev.sqlapp.util.CommonUtils;
  *
  */
 public abstract class AbstractColumnNode extends CommentNode implements Cloneable {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 8430153028619529776L;
 	/** カラム */
 	private String column = null;
 	/** 式の前の演算子 */

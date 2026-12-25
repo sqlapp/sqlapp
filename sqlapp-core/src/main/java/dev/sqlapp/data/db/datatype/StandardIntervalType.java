@@ -5,7 +5,6 @@ import dev.sqlapp.data.converter.StandardIntervalConverter;
 
 /** SQL-standard qualifier with independent leading and fractional precision. */
 public final class StandardIntervalType extends AbstractPrecisionScaleType<StandardIntervalType> {
-	private static final long serialVersionUID = 1L;
 
 	public StandardIntervalType(DataType type, int maximumPrecision, int maximumScale) {
 		this(type, maximumPrecision, maximumScale, 32);

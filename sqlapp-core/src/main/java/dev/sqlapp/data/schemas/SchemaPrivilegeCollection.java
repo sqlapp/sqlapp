@@ -27,10 +27,6 @@ import java.util.function.Supplier;
  */
 public final class SchemaPrivilegeCollection extends AbstractDbObjectCollection<SchemaPrivilege>
 		implements HasParent<Catalog>, NewElement<SchemaPrivilege, SchemaPrivilegeCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	/**
 	 * コンストラクタ

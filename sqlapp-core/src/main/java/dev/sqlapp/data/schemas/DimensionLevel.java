@@ -40,11 +40,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public class DimensionLevel extends AbstractSchemaObject<DimensionLevel> implements HasParent<DimensionLevelCollection>,
 		DimensionLevelColumnsProperty<DimensionLevel>, SkipWhenNullProperty<DimensionLevel> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -766487951195992327L;
-
 	public DimensionLevel() {
 
 	}

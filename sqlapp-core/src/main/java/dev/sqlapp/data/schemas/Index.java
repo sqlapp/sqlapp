@@ -56,10 +56,6 @@ public final class Index extends AbstractSchemaObject<Index>
 		ReferenceColumnsProperty<Index>, IncludedColumnsProperty<Index>, CompressionProperty<Index>,
 		CompressionTypeProperty<Index>, IndexTypeProperty<Index>, PartitioningProperty<Index>, WhereProperty<Index>,
 		VectorDistanceTypeProperty<Index>, TableSpaceProperty<Index> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 259457460807208400L;
 	/** ユニーク */
 	private boolean unique = (Boolean) SchemaProperties.UNIQUE.getDefaultValue();
 	/** インデックスタイプ */
@@ -168,7 +164,9 @@ public final class Index extends AbstractSchemaObject<Index>
 		return getParent().getParent();
 	}
 
-	/** Comparator of included columns: by name, case-sensitive, locale-independent. */
+	/**
+	 * Comparator of included columns: by name, case-sensitive, locale-independent.
+	 */
 	static final Comparator<ReferenceColumn> INCLUDE_ORDER = Comparator.comparing(ReferenceColumn::getName,
 			Comparator.nullsFirst(Comparator.naturalOrder()));
 

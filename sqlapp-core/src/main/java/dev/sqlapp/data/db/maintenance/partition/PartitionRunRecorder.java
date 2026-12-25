@@ -29,15 +29,15 @@ public interface PartitionRunRecorder {
 	 * tables they are for as found under the run lock. The DDL does not run when it
 	 * fails.
 	 */
-	void expiryStarted(MaintenanceRun run, PartitionPolicyResult plan, TableIdentity parent,
-			List<DetachTarget> targets) throws IOException;
+	void expiryStarted(MaintenanceRun run, PartitionPolicyResult plan, TableIdentity parent, List<DetachTarget> targets)
+			throws IOException;
 
 	/**
 	 * Records that a pending detach is about to be finished, with the start records
 	 * it was matched with. The DDL does not run when it fails.
 	 */
-	void recoveryStarted(MaintenanceRun run, PartitionPolicyResult plan, TableIdentity parent,
-			DetachTarget target, List<PartitionDetachRecords.StartedDetach> matched) throws IOException;
+	void recoveryStarted(MaintenanceRun run, PartitionPolicyResult plan, TableIdentity parent, DetachTarget target,
+			List<PartitionDetachRecords.StartedDetach> matched) throws IOException;
 
 	/**
 	 * A partition about to be detached, dropped or moved.

@@ -476,8 +476,8 @@ public final class DdlRiskAnalyzer {
 		private void attachPartition(final Table before, final Table after) {
 			final DiagnosticTarget target = tableTarget(after);
 			final String changeId = inScope(SchemaChangeKind.ATTACH_PARTITION, target, null,
-					List.of(SchemaObjectProperties.PARTITION_PARENT.getLabel()), "(not a partition)",
-					parentName(after), null);
+					List.of(SchemaObjectProperties.PARTITION_PARENT.getLabel()), "(not a partition)", parentName(after),
+					null);
 			risk(DdlRiskRules.ATTACH_PARTITION, changeId, target,
 					"Attaching checks every row of the table against the bound of the partition, and fails when a row "
 							+ "is outside it. While it runs, the partitioned table is locked; on some products a "
@@ -874,8 +874,7 @@ public final class DdlRiskAnalyzer {
 	}
 
 	private static boolean isPartition(final Table table) {
-		return table != null && table.getPartitionParent() != null
-				&& table.getPartitionParent().getTableName() != null;
+		return table != null && table.getPartitionParent() != null && table.getPartitionParent().getTableName() != null;
 	}
 
 	private static String parentName(final Table table) {

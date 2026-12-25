@@ -25,11 +25,6 @@ import dev.sqlapp.util.CommonUtils;
 public abstract class AbstractScaleType<T extends DbDataType<T>> extends DbDataType<T> implements ScaleProperties<T> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 8982873757752848020L;
-
-	/**
 	 * 初期化
 	 * 
 	 * @param typeName

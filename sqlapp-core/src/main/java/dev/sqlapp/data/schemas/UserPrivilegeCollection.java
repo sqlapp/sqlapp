@@ -29,10 +29,6 @@ import java.util.ArrayList;
  */
 public final class UserPrivilegeCollection extends AbstractDbObjectCollection<UserPrivilege>
 		implements HasParent<Catalog>, NewElement<UserPrivilege, UserPrivilegeCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	/**
 	 * コンストラクタ

@@ -92,11 +92,11 @@ public interface DbCommonObject<T extends DbCommonObject<?>> extends Cloneable {
 	 * ReaderからXMLを読み込みます
 	 * <p>
 	 * Every {@code loadXml} method reads the XML into this object: the values in
-	 * the XML replace or are added to its current state. To read a new object,
-	 * use {@link SchemaUtils#readXml(java.nio.file.Path)} or create an empty object
-	 * and load into it. A location is given as a {@link Path} or {@link File};
-	 * there is no overload that takes a {@code String}, because a string could be
-	 * a file path, a class path resource, a URL or the XML itself.
+	 * the XML replace or are added to its current state. To read a new object, use
+	 * {@link SchemaUtils#readXml(java.nio.file.Path)} or create an empty object and
+	 * load into it. A location is given as a {@link Path} or {@link File}; there is
+	 * no overload that takes a {@code String}, because a string could be a file
+	 * path, a class path resource, a URL or the XML itself.
 	 * </p>
 	 * 
 	 * @param stream

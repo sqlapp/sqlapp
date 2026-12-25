@@ -41,11 +41,6 @@ public class DimensionHierarchyJoinKey extends AbstractDbObject<DimensionHierarc
 		implements HasParent<DimensionHierarchyJoinKeyCollection>, LevelNameProperty<DimensionHierarchyJoinKey>,
 		DimensionHierarchyJoinKeyColumnsProperty<DimensionLevel> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -766487951195992327L;
-
 	private DimensionLevel level;
 
 	private DimensionHierarchyJoinKeyColumnCollection columns = new DimensionHierarchyJoinKeyColumnCollection(this);

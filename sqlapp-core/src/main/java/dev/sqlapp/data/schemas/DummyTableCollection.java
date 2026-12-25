@@ -26,10 +26,6 @@ import java.util.function.Supplier;
  * 
  */
 final class DummyTableCollection extends AbstractDbObjectCollection<DummyTable> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	/**
 	 * コンストラクタ

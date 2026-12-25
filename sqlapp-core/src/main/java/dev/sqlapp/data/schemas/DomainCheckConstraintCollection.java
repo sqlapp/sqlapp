@@ -9,7 +9,6 @@ import java.util.function.Supplier;
  */
 public final class DomainCheckConstraintCollection extends AbstractSchemaObjectCollection<DomainCheckConstraint>
 		implements HasParent<Domain>, NewElement<DomainCheckConstraint, DomainCheckConstraintCollection> {
-	private static final long serialVersionUID = 1L;
 
 	public DomainCheckConstraintCollection() {
 	}

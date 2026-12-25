@@ -32,18 +32,14 @@ import dev.sqlapp.data.interval.IntervalValue;
 final class OffsetDateTimeIntervalIterator extends AbstractObjectIterator<OffsetDateTime, IntervalValue> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
-
-	/**
 	 * 開始、終了、ステップを指定するコンストラクタ
 	 * 
 	 * @param start 開始
 	 * @param end   終了
 	 * @param step  ステップ
 	 */
-	public OffsetDateTimeIntervalIterator(final OffsetDateTime start, final OffsetDateTime end, final IntervalValue step) {
+	public OffsetDateTimeIntervalIterator(final OffsetDateTime start, final OffsetDateTime end,
+			final IntervalValue step) {
 		super(start, end, step);
 	}
 

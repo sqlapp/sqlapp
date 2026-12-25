@@ -36,8 +36,6 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 public final class TypeColumn extends AbstractColumn<TypeColumn>
 		implements HasParent<TypeColumnCollection>, TypeNameProperty<TypeColumn>, CheckProperty<TypeColumn> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = 8775419796577781694L;
 
 	public TypeColumn() {
 	}

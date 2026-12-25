@@ -21,7 +21,6 @@ package dev.sqlapp.data.parameter;
 
 import static dev.sqlapp.util.CommonUtils.map;
 
-import java.io.Serializable;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
@@ -40,11 +39,7 @@ import dev.sqlapp.util.ToStringBuilder;
  * @author SATOH
  * 
  */
-public class ParametersContext implements Serializable, javax.script.Bindings, Cloneable {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -6927591564842130376L;
+public class ParametersContext implements javax.script.Bindings, Cloneable {
 
 	private Map<String, Object> internalMap = map();
 

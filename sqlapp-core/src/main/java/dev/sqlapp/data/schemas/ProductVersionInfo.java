@@ -19,7 +19,6 @@
 
 package dev.sqlapp.data.schemas;
 
-
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.sql.AbstractBean;
@@ -33,10 +32,6 @@ import dev.sqlapp.util.CommonUtils;
  */
 public class ProductVersionInfo extends AbstractBean {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6913182598920630655L;
 	/**
 	 * 製品名
 	 */

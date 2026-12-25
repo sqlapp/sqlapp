@@ -12,8 +12,8 @@ public enum BoundaryAlignment {
 		if (this == DAY_START && retention.unit() == RowPurgeRetention.Unit.HOUR
 				|| this == HOUR_START && (retention.unit() == RowPurgeRetention.Unit.MONTH
 						|| retention.unit() == RowPurgeRetention.Unit.YEAR)) {
-			throw new IllegalArgumentException("boundaryAlignment: UNSUPPORTED_ALIGNMENT: " + this
-					+ " with retention " + retention.unit());
+			throw new IllegalArgumentException(
+					"boundaryAlignment: UNSUPPORTED_ALIGNMENT: " + this + " with retention " + retention.unit());
 		}
 	}
 }

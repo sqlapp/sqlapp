@@ -43,8 +43,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class TableSpace extends AbstractNamedObject<TableSpace>
 		implements HasParent<TableSpaceCollection>, ReadOnlyProperty<TableSpace>, OwnerProperty<TableSpace>,
 		DefaultProperty<TableSpace>, LocationProperty<TableSpace>, TableSpaceFilesProperty<TableSpace> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = 3891888286502076232L;
 	/**
 	 * テーブルスペースのロケーション(Postgresの場合ディレクトリ)
 	 */

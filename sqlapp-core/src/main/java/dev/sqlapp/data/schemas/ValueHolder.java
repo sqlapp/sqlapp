@@ -19,14 +19,9 @@
 
 package dev.sqlapp.data.schemas;
 
-
 import dev.sqlapp.util.ToStringBuilder;
 
 class ValueHolder {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 2865632109589488258L;
 
 	private static final String UNSET = new String();
 

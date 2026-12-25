@@ -27,11 +27,6 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
  */
 public class InputStreamNode extends CommentNode {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1700573849729755073L;
-
 	@Override
 	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
 		Object val = evalExpression(this.getExpression(), context);

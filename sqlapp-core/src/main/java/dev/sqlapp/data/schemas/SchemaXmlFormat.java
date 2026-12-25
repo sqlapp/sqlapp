@@ -12,9 +12,9 @@ import dev.sqlapp.util.StaxReader;
  * <p>
  * Writers always write {@link #CURRENT_VERSION}. Readers accept a document
  * without the attribute as the current version, so that documents written
- * before the attribute existed still load, and reject any other version with
- * an error instead of reading it with the wrong meaning. Increase the version
- * when a change to the format would make an older reader misread a document.
+ * before the attribute existed still load, and reject any other version with an
+ * error instead of reading it with the wrong meaning. Increase the version when
+ * a change to the format would make an older reader misread a document.
  * </p>
  */
 public final class SchemaXmlFormat {
@@ -29,8 +29,7 @@ public final class SchemaXmlFormat {
 	}
 
 	/**
-	 * Checks the format version of the root element the reader is positioned
-	 * on.
+	 * Checks the format version of the root element the reader is positioned on.
 	 *
 	 * @param reader reader positioned on the root start element
 	 * @throws XMLStreamException when the version is not supported
@@ -49,8 +48,9 @@ public final class SchemaXmlFormat {
 		if (String.valueOf(CURRENT_VERSION).equals(value == null ? null : value.trim())) {
 			return;
 		}
-		throw new XMLStreamException("Unsupported Schema XML " + VERSION_ATTRIBUTE + " \"" + value
-				+ "\"; this sqlapp reads version " + CURRENT_VERSION
-				+ ". Use the sqlapp release that wrote the file, or export the schema again.", location);
+		throw new XMLStreamException(
+				"Unsupported Schema XML " + VERSION_ATTRIBUTE + " \"" + value + "\"; this sqlapp reads version "
+						+ CURRENT_VERSION + ". Use the sqlapp release that wrote the file, or export the schema again.",
+				location);
 	}
 }

@@ -39,10 +39,6 @@ import dev.sqlapp.util.ToStringBuilder;
  * 
  */
 public class DbObjectDifferenceCollection extends AbstractDifference<DbObjectCollection<?>> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6634332562149007807L;
 
 	/**
 	 * 子供の比較オブジェクト

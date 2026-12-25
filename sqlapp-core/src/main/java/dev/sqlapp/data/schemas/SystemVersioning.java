@@ -26,8 +26,6 @@ public class SystemVersioning extends AbstractDbObject<SystemVersioning>
 		PeriodNameProperty<SystemVersioning>, HistoryTableSchemaNameProperty<SystemVersioning>,
 		HistoryTableNameProperty<SystemVersioning>, TransactionIdColumnNameProperty<SystemVersioning> {
 
-	private static final long serialVersionUID = 1L;
-
 	private boolean enable = (Boolean) SchemaProperties.ENABLED.getDefaultValue();
 	private boolean implicit = (Boolean) SchemaProperties.IMPLICIT.getDefaultValue();
 	private String periodName = (String) SchemaProperties.PERIOD_NAME.getDefaultValue();

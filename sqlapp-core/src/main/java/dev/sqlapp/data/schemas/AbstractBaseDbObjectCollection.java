@@ -70,10 +70,6 @@ public abstract class AbstractBaseDbObjectCollection<T extends AbstractBaseDbObj
 		implements DbObjectCollection<T> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 4540018510759477211L;
-	/**
 	 * 内部のリスト
 	 */
 	protected ArrayList<T> inner = new ArrayList<T>();
@@ -631,9 +627,8 @@ public abstract class AbstractBaseDbObjectCollection<T extends AbstractBaseDbObj
 	}
 
 	/*
-
-	/*
-	 * (non-Javadoc)
+	 * 
+	 * /* (non-Javadoc)
 	 * 
 	 * @see dev.sqlapp.data.schemas.DbCommonObject#loadXml(java.io.File)
 	 */

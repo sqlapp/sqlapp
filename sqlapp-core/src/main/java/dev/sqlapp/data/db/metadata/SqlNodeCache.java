@@ -25,7 +25,6 @@ import static dev.sqlapp.util.FileUtils.readText;
 
 import java.io.FileNotFoundException;
 import java.io.InputStream;
-import java.io.Serializable;
 import java.util.concurrent.ConcurrentMap;
 
 import dev.sqlapp.jdbc.sql.SqlParser;
@@ -33,9 +32,8 @@ import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.FileUtils;
 
-public class SqlNodeCache implements Serializable {
+public class SqlNodeCache {
 	/** serialVersionUID */
-	private static final long serialVersionUID = 396963923069427429L;
 
 	private ConcurrentMap<String, SqlNode> sqlMap = CommonUtils.concurrentMap();
 

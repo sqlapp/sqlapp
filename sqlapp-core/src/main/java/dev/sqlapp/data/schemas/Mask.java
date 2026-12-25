@@ -40,10 +40,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class Mask extends AbstractSchemaObject<Mask>
 		implements HasParent<MaskCollection>, SchemaNameProperty<Mask>, TableSchemaNameProperty<Mask>,
 		TableNameProperty<Mask>, ColumnNameProperty<Mask>, EnabledProperty<Mask> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -233129040207248096L;
 
 	private Column column = null;
 

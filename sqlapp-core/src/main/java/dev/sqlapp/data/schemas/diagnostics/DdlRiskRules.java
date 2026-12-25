@@ -40,10 +40,10 @@ public final class DdlRiskRules {
 			"Foreign key is added to an existing table", true, List.of("ORPHAN_COUNT"));
 	public static final DiagnosticRule ADD_CHECK = new DiagnosticRule("DDL008", 1, DiagnosticSeverity.WARNING,
 			"CHECK constraint is added to an existing table", true, List.of("CHECK_VIOLATION_COUNT"));
-	public static final DiagnosticRule ATTACH_PARTITION = new DiagnosticRule("DDL009", 1,
-			DiagnosticSeverity.WARNING, "Existing table becomes a partition", false, List.of());
-	public static final DiagnosticRule DETACH_PARTITION = new DiagnosticRule("DDL010", 1,
-			DiagnosticSeverity.WARNING, "Partition becomes a table of its own", false, List.of());
+	public static final DiagnosticRule ATTACH_PARTITION = new DiagnosticRule("DDL009", 1, DiagnosticSeverity.WARNING,
+			"Existing table becomes a partition", false, List.of());
+	public static final DiagnosticRule DETACH_PARTITION = new DiagnosticRule("DDL010", 1, DiagnosticSeverity.WARNING,
+			"Partition becomes a table of its own", false, List.of());
 	public static final DiagnosticRule SHARE_PARTITION_FUNCTION = new DiagnosticRule("DDL011", 1,
 			DiagnosticSeverity.WARNING, "Table shares a partition function with another table", false, List.of());
 	/** All rules in ID order. */

@@ -32,11 +32,6 @@ import dev.sqlapp.data.interval.IntervalValue;
 final class CalendarIntervalIterator extends AbstractObjectIterator<Calendar, IntervalValue> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
-
-	/**
 	 * 開始、終了、ステップを指定するコンストラクタ
 	 * 
 	 * @param start 開始

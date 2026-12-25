@@ -42,7 +42,9 @@ public record RowPurgePolicyResult(RowPurgePolicy policy, RowPurgePlan plan, Sta
 		/** The policy or the table failed a safety check. */
 		VALIDATION_FAILED;
 
-		/** @return {@code true} for {@link #UNSUPPORTED} and {@link #VALIDATION_FAILED} */
+		/**
+		 * @return {@code true} for {@link #UNSUPPORTED} and {@link #VALIDATION_FAILED}
+		 */
 		public boolean isProblem() {
 			return this == UNSUPPORTED || this == VALIDATION_FAILED;
 		}

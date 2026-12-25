@@ -31,11 +31,6 @@ public final class RuleCollection extends AbstractSchemaObjectCollection<Rule>
 		implements HasParent<Schema>, NewElement<Rule, RuleCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -5713369502766824420L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected RuleCollection() {

@@ -30,9 +30,6 @@ import java.util.function.Supplier;
 public final class PartitionFunctionCollection extends AbstractNamedObjectCollection<PartitionFunction>
 		implements HasParent<Catalog>, NewElement<PartitionFunction, PartitionFunctionCollection> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1;
-
 	/**
 	 * コンストラクタ
 	 */

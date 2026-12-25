@@ -24,7 +24,6 @@ import static dev.sqlapp.util.CommonUtils.isEmpty;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.io.Serializable;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -55,11 +54,7 @@ import dev.sqlapp.util.function.TriFunction;
  * @author SATOH
  *
  */
-public class SqlParameterCollection implements Serializable, Closeable, Cloneable {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4215029691132143165L;
+public class SqlParameterCollection implements Closeable, Cloneable {
 	/**
 	 * パラメタ
 	 */
@@ -248,7 +243,9 @@ public class SqlParameterCollection implements Serializable, Closeable, Cloneabl
 		}
 	}
 
-	/** Shares the signature of another collection without creating a deferred one. */
+	/**
+	 * Shares the signature of another collection without creating a deferred one.
+	 */
 	public void shareSqlSignature(SqlParameterCollection source) {
 		this.sqlSignature = source.sqlSignature;
 	}

@@ -31,11 +31,6 @@ public final class DbLinkCollection extends AbstractSchemaObjectCollection<DbLin
 		implements HasParent<Schema>, NewElement<DbLink, DbLinkCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -3353496481973619985L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected DbLinkCollection() {

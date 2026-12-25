@@ -14,18 +14,18 @@ import dev.sqlapp.data.interval.IntervalValue;
 /**
  * Converts to {@link IntervalValue}. Text is either the canonical sqlapp format
  * ({@code P1Y2M}) or a qualified SQL literal ({@code INTERVAL '1-2' YEAR TO
- * MONTH}; the quotes may be omitted). The complete form {@code [+-]years-months-days
+ * MONTH}; the quotes may be omitted). The complete form
+ * {@code [+-]years-months-days
  * hours:minutes:seconds[.fraction]}, with one sign for every field, is also
  * read. Other unqualified SQL payloads such as {@code 1-2} need the column
- * qualifier and are read by {@link IntervalColumnConverter}. Output is always the
- * canonical format.
+ * qualifier and are read by {@link IntervalColumnConverter}. Output is always
+ * the canonical format.
  */
 public class IntervalValueConverter extends AbstractConverter<IntervalValue> {
 	private static final long serialVersionUID = 1L;
-	private static final Pattern LITERAL = Pattern.compile(
-			"INTERVAL\\s+([+-]?)(?:'([^']*)'|([^'\\s]+))\\s+([A-Z]+)(?:\\s*\\([0-9\\s,]+\\))?"
-					+ "(?:\\s+TO\\s+([A-Z]+)(?:\\s*\\([0-9\\s]+\\))?)?",
-			Pattern.CASE_INSENSITIVE);
+	private static final Pattern LITERAL = Pattern
+			.compile("INTERVAL\\s+([+-]?)(?:'([^']*)'|([^'\\s]+))\\s+([A-Z]+)(?:\\s*\\([0-9\\s,]+\\))?"
+					+ "(?:\\s+TO\\s+([A-Z]+)(?:\\s*\\([0-9\\s]+\\))?)?", Pattern.CASE_INSENSITIVE);
 	private static final Pattern COMPLETE = Pattern
 			.compile("([+-]?)([0-9]+)-([0-9]+)-([0-9]+)\\s+([0-9]+):([0-9]+):([0-9]+(?:\\.[0-9]{1,9})?)");
 

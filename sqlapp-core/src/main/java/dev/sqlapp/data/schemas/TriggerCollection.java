@@ -31,11 +31,6 @@ public final class TriggerCollection extends AbstractSchemaObjectCollection<Trig
 		implements HasParent<Schema>, NewElement<Trigger, TriggerCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -8049569701384530756L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected TriggerCollection() {

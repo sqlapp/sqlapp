@@ -35,10 +35,6 @@ import dev.sqlapp.util.ToStringBuilder;
  * 
  */
 public final class SubPartition extends AbstractPartition<SubPartition> implements HasParent<SubPartitionCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -3887238098717065317L;
 
 	/**
 	 * コンストラクタ

@@ -27,10 +27,6 @@ import java.util.function.Supplier;
  */
 public class DimensionLevelCollection extends AbstractSchemaObjectCollection<DimensionLevel>
 		implements HasParent<Dimension>, NewElement<DimensionLevel, DimensionLevelCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	/**
 	 * コンストラクタ

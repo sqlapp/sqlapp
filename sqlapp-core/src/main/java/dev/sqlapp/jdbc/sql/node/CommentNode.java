@@ -35,10 +35,6 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
  */
 public class CommentNode extends Node {
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -2382715829576494053L;
-	/**
 	 * 要素に正規表現でマッチした値
 	 */
 	private String matchText = null;

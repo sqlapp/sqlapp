@@ -31,11 +31,6 @@ public class OperatorFamilyCollection extends AbstractDbObjectCollection<Operato
 		implements UnOrdered, HasParent<OperatorClass>, NewElement<OperatorFamily, OperatorFamilyCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected OperatorFamilyCollection() {

@@ -43,10 +43,6 @@ import dev.sqlapp.util.ToStringBuilder;
  * 
  */
 public class DbObjectPropertyDifference extends AbstractDifference<Object> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6634332562149007807L;
 
 	protected DbObjectPropertyDifference(String propertyName, DbCommonObject<?> original, DbCommonObject<?> target) {
 		this(propertyName, original, target, new EqualsHandler());

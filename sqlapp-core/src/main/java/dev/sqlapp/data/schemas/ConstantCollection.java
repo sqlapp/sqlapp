@@ -31,11 +31,6 @@ public final class ConstantCollection extends AbstractSchemaObjectCollection<Con
 		implements Cloneable, HasParent<Schema>, NewElement<Constant, ConstantCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected ConstantCollection() {

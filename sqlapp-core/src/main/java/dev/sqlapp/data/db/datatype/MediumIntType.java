@@ -29,8 +29,6 @@ import dev.sqlapp.data.converter.IntegerConverter;
  */
 public class MediumIntType extends AbstractNoSizeType<MediumIntType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * Integerのコンバータ
 	 */

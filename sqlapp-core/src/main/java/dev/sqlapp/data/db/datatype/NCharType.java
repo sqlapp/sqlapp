@@ -29,8 +29,6 @@ import dev.sqlapp.data.converter.RtrimStringConverter;
  */
 public class NCharType extends AbstractLengthType<NCharType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * Byteのコンバータ
 	 */

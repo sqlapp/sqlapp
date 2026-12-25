@@ -22,7 +22,6 @@ package dev.sqlapp.util;
 import static dev.sqlapp.util.CommonUtils.eq;
 import static dev.sqlapp.util.CommonUtils.eqIgnoreCase;
 
-import java.io.Serializable;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
@@ -35,11 +34,7 @@ import dev.sqlapp.data.converter.Converters;
  * @author satoh
  * 
  */
-public class DiffStringBuilder implements Serializable {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -2873994302982754793L;
+public class DiffStringBuilder {
 	/**
 	 * クラス名
 	 */

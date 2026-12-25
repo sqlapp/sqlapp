@@ -19,17 +19,15 @@
 
 package dev.sqlapp.data.db.dialect.util;
 
-import java.io.Serializable;
 import java.util.function.BiPredicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import dev.sqlapp.exceptions.InvalidTextException;
 
-public class StringHolder implements Cloneable, Serializable {
+public class StringHolder implements Cloneable {
 
 	/** serialVersionUID */
-	private static final long serialVersionUID = 1L;
 
 	private final String context;
 

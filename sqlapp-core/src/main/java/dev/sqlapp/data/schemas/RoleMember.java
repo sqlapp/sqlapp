@@ -41,8 +41,6 @@ import dev.sqlapp.util.StaxWriter;
 public final class RoleMember extends AbstractDbObject<RoleMember>
 		implements AdminProperty<RoleMember>, Comparable<RoleMember>, HasParent<RoleMemberCollection>,
 		MemberRoleProperty<RoleMember>, GranteeNameProperty<RoleMember>, DefaultProperty<RoleMember> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1L;
 	/** 権限を受け取るユーザーまたはロール */
 	private Principal<?> grantee = null;
 	/** 付与されたロール */

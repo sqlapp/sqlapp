@@ -45,10 +45,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public abstract class AbstractColumnConstraint<T extends AbstractColumnConstraint<T>> extends Constraint
 		implements ColumnArrayProperty<T> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6581080845961436973L;
 	/** テーブルのカラム */
 	private final List<Column> columns = CommonUtils.list();
 

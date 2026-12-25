@@ -100,8 +100,8 @@ final class NamedReferenceRenames {
 	}
 
 	/**
-	 * Visits the projections of {@code table}: those that name it, with its
-	 * schema or, without one, from its schema.
+	 * Visits the projections of {@code table}: those that name it, with its schema
+	 * or, without one, from its schema.
 	 */
 	private static void forEachProjection(final Table table, final Consumer<Projection> consumer) {
 		final Schema tableSchema = table.getAncestor(Schema.class);

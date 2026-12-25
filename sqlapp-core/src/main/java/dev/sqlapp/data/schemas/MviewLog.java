@@ -60,10 +60,6 @@ public final class MviewLog extends AbstractSchemaObject<MviewLog> implements Ha
 		SaveFilterColumnsProperty<MviewLog>, SaveSequenceProperty<MviewLog>, IncludeNewValuesProperty<MviewLog>,
 		TableSpaceProperty<MviewLog>, PurgeAsynchronousProperty<MviewLog>, PurgeDeferredProperty<MviewLog>,
 		PurgeStartProperty<MviewLog>, PurgeIntervalProperty<MviewLog>, CommitScnBasedProperty<MviewLog> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -2636864307288766192L;
 	/** カラム名の一覧 */
 	private ReferenceColumnCollection columns = new ReferenceColumnCollection(this);
 	/** 元になるテーブル */

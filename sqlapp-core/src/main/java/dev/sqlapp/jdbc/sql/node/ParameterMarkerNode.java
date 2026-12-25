@@ -33,10 +33,6 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 public class ParameterMarkerNode extends CommentNode {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1700573849729755073L;
-	/**
 	 * パラメータ名
 	 */
 	private String parameterName;

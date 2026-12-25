@@ -39,11 +39,6 @@ public class DimensionAttributeColumn extends AbstractSchemaObject<DimensionAttr
 		implements UnOrdered, HasParent<DimensionAttributeColumnCollection>,
 		SchemaNameProperty<DimensionAttributeColumn>, TableNameProperty<DimensionAttributeColumn> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -766487951195992327L;
-
 	private Column column = null;
 
 	public DimensionAttributeColumn() {

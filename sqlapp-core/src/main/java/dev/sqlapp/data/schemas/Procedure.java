@@ -28,10 +28,6 @@ import java.util.function.Supplier;
  * 
  */
 public final class Procedure extends ArgumentRoutine<Procedure> implements HasParent<ProcedureCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -235245367287317519L;
 
 	/**
 	 * コンストラクタ

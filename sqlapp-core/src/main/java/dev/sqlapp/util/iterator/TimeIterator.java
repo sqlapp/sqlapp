@@ -32,11 +32,6 @@ import java.sql.Time;
 final class TimeIterator extends AbstractObjectIterator<Time, Integer> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
-
-	/**
 	 * 開始、終了、ステップを指定するコンストラクタ
 	 * 
 	 * @param start

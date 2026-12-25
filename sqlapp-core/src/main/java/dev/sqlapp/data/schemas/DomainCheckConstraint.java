@@ -13,7 +13,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class DomainCheckConstraint extends AbstractSchemaObject<DomainCheckConstraint>
 		implements HasParent<DomainCheckConstraintCollection>, ExpressionProperty<DomainCheckConstraint>,
 		DeferrabilityProperty<DomainCheckConstraint>, EnabledProperty<DomainCheckConstraint> {
-	private static final long serialVersionUID = 1L;
 	private String expression;
 	private Deferrability deferrability;
 	private boolean enable = true;

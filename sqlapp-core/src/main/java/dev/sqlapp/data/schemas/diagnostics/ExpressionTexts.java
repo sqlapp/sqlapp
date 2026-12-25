@@ -74,8 +74,8 @@ public final class ExpressionTexts {
 		/** Both texts are equal after the trivial normalization: no difference. */
 		SAME_TEXT,
 		/**
-		 * The texts still differ. Without normalization by a database this is
-		 * neither a change nor an equality.
+		 * The texts still differ. Without normalization by a database this is neither a
+		 * change nor an equality.
 		 */
 		TEXT_DIFFERENT
 	}
@@ -103,8 +103,8 @@ public final class ExpressionTexts {
 	/**
 	 * Judges one changed property of a schema difference.
 	 *
-	 * @param target     the kind of object that owns the property, or
-	 *                   {@code null} for an object without expression properties
+	 * @param target     the kind of object that owns the property, or {@code null}
+	 *                   for an object without expression properties
 	 * @param property   the property label
 	 * @param difference the difference of the property
 	 * @return the judgment; {@link Outcome#NOT_EXPRESSION} unless both sides hold

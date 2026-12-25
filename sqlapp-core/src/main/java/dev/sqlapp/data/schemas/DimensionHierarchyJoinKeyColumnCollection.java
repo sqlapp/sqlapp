@@ -31,10 +31,6 @@ import dev.sqlapp.util.SeparatedStringBuilder;
 public class DimensionHierarchyJoinKeyColumnCollection extends
 		AbstractDbObjectCollection<DimensionHierarchyJoinKeyColumn> implements HasParent<DimensionHierarchyJoinKey>,
 		NewElement<DimensionHierarchyJoinKeyColumn, DimensionHierarchyJoinKeyColumnCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	/**
 	 * コンストラクタ

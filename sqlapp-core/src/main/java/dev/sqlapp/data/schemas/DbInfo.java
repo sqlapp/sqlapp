@@ -37,9 +37,6 @@ import dev.sqlapp.util.HashCodeBuilder;
  */
 public final class DbInfo implements Map<String, String>, Cloneable {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1;
-
 	private Map<String, String> innerMap = CommonUtils.caseInsensitiveTreeMap();
 
 	/**
@@ -161,10 +158,6 @@ public final class DbInfo implements Map<String, String>, Cloneable {
 	}
 
 	public static class DiffValue implements Cloneable {
-		/**
-		 * serialVersionUID
-		 */
-		private static final long serialVersionUID = 1L;
 		/** 変更元の値 */
 		private final String original;
 		/** 変更後の値 */

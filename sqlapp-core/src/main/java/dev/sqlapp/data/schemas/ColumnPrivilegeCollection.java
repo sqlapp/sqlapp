@@ -36,10 +36,6 @@ import java.util.function.Supplier;
  */
 public final class ColumnPrivilegeCollection extends AbstractDbObjectCollection<ColumnPrivilege>
 		implements HasParent<Catalog>, NewElement<ColumnPrivilege, ColumnPrivilegeCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	// Rebuild lazily after identity changes, replacement, removal or reordering.
 	private transient Map<ColumnIdentity, List<ColumnPrivilege>> lookupIndex;

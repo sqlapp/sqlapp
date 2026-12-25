@@ -3986,7 +3986,8 @@ public enum SchemaObjectProperties implements SchemaModelProperty {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see dev.sqlapp.data.schemas.properties.SchemaModelProperty#getPropertyClass()
+	 * @see
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#getPropertyClass()
 	 */
 	@Override
 	public Class<?> getPropertyClass() {
@@ -3997,7 +3998,8 @@ public enum SchemaObjectProperties implements SchemaModelProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#getGetterPropertyClass()
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#getGetterPropertyClass
+	 * ()
 	 */
 	@Override
 	public Class<?> getGetterPropertyClass() {
@@ -4008,7 +4010,8 @@ public enum SchemaObjectProperties implements SchemaModelProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#getSetterPropertyClass()
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#getSetterPropertyClass
+	 * ()
 	 */
 	@Override
 	public Class<?> getSetterPropertyClass() {
@@ -4039,8 +4042,8 @@ public enum SchemaObjectProperties implements SchemaModelProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#isGetterInstanceof(java.
-	 * lang.Object)
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#isGetterInstanceof(
+	 * java. lang.Object)
 	 */
 	@Override
 	public boolean isGetterInstanceof(final Object obj) {
@@ -4054,8 +4057,8 @@ public enum SchemaObjectProperties implements SchemaModelProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#isSetterInstanceof(java.
-	 * lang.Object)
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#isSetterInstanceof(
+	 * java. lang.Object)
 	 */
 	@Override
 	public boolean isSetterInstanceof(final Object obj) {
@@ -4069,8 +4072,8 @@ public enum SchemaObjectProperties implements SchemaModelProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#isInstanceof(java.lang.
-	 * Object)
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#isInstanceof(java.
+	 * lang. Object)
 	 */
 	@Override
 	public boolean isInstanceof(final Object obj) {
@@ -4084,8 +4087,8 @@ public enum SchemaObjectProperties implements SchemaModelProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#isValueInstanceof(java.
-	 * lang.Object)
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#isValueInstanceof(
+	 * java. lang.Object)
 	 */
 	@Override
 	public boolean isValueInstanceof(final Object obj) {
@@ -4099,8 +4102,8 @@ public enum SchemaObjectProperties implements SchemaModelProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#setValue(java.lang.Object,
-	 * java.lang.Object)
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#setValue(java.lang.
+	 * Object, java.lang.Object)
 	 */
 	@Override
 	public boolean setValue(final Object obj, final Object value) {
@@ -4125,7 +4128,8 @@ public enum SchemaObjectProperties implements SchemaModelProperty {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see dev.sqlapp.data.schemas.properties.SchemaModelProperty#isEnabled(java.lang.
+	 * @see
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#isEnabled(java.lang.
 	 * Object)
 	 */
 	@Override
@@ -4141,7 +4145,8 @@ public enum SchemaObjectProperties implements SchemaModelProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#getValue(java.lang.Object)
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#getValue(java.lang.
+	 * Object)
 	 */
 	@Override
 	public Object getValue(final Object obj) {
@@ -4152,8 +4157,8 @@ public enum SchemaObjectProperties implements SchemaModelProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#getCloneValue(java.lang.
-	 * Object)
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#getCloneValue(java.
+	 * lang. Object)
 	 */
 	@Override
 	public Object getCloneValue(final Object obj) {

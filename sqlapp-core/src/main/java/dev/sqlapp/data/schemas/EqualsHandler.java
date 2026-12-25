@@ -32,8 +32,7 @@ public class EqualsHandler implements Cloneable {
 
 	/**
 	 * The handler behind {@code equals(Object)} of the model. Package-private so
-	 * that no caller can change it: create a new handler to configure a
-	 * comparison.
+	 * that no caller can change it: create a new handler to configure a comparison.
 	 */
 	static final EqualsHandler DEFAULT = new EqualsHandler();
 

@@ -28,7 +28,10 @@ public record RowPurgeCutoff(DataType dataType, Object value) {
 		}
 	}
 
-	/** Computes a bound using the expiry column's Schema type; performs no JDBC access. */
+	/**
+	 * Computes a bound using the expiry column's Schema type; performs no JDBC
+	 * access.
+	 */
 	public static RowPurgeCutoff compute(RowPurgePolicy policy, Column column, Instant baseTime) {
 		Objects.requireNonNull(policy, "policy");
 		Objects.requireNonNull(column, "column");
@@ -59,8 +62,8 @@ public record RowPurgeCutoff(DataType dataType, Object value) {
 
 	/**
 	 * Returns the approved (narrower) bound, or this live bound without approval.
-	 * Zoned values compare by instant, not by their formatted offset. This does
-	 * not replace database, policy, state, action, or live-clock validation.
+	 * Zoned values compare by instant, not by their formatted offset. This does not
+	 * replace database, policy, state, action, or live-clock validation.
 	 */
 	public RowPurgeCutoff effectiveWithApproval(RowPurgeCutoff approved) {
 		if (approved == null) {
@@ -71,8 +74,8 @@ public record RowPurgeCutoff(DataType dataType, Object value) {
 		}
 		int comparison = switch (dataType) {
 		case DATE -> ((LocalDate) approved.value).compareTo((LocalDate) value);
-		case TIMESTAMP_WITH_TIMEZONE -> ((OffsetDateTime) approved.value).toInstant()
-				.compareTo(((OffsetDateTime) value).toInstant());
+		case TIMESTAMP_WITH_TIMEZONE ->
+			((OffsetDateTime) approved.value).toInstant().compareTo(((OffsetDateTime) value).toInstant());
 		default -> ((LocalDateTime) approved.value).compareTo((LocalDateTime) value);
 		};
 		if (comparison > 0) {

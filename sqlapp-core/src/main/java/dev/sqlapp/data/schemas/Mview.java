@@ -58,11 +58,6 @@ public class Mview extends Table implements OwnerNameProperty<Mview> {
 	}
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6046986932957158585L;
-
-	/**
 	 * デフォルトコンストラクタ
 	 */
 	public Mview() {

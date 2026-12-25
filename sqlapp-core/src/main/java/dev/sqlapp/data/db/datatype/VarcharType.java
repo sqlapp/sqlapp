@@ -29,9 +29,6 @@ import dev.sqlapp.data.db.datatype.util.LengthColumnTypeMatcher;
  */
 public class VarcharType extends AbstractLengthType<VarcharType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
-
 	/**
 	 * コンストラクタ
 	 */

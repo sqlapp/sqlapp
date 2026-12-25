@@ -44,9 +44,6 @@ public abstract class Routine<T extends Routine<T>> extends AbstractSchemaObject
 		implements ClassNamePrefixProperty<T>, ClassNameProperty<T>, MethodNameProperty<T>, SpecificNameProperty<T>,
 		LanguageProperty<T> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = 8421121636119616875L;
-
 	/**
 	 * コンストラクタ
 	 */

@@ -23,9 +23,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.text.ParseException;
+import java.util.Arrays;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -35,6 +37,19 @@ import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.util.DateUtils;
 
 public class RowTest {
+	@Test
+	void getAllByColumnNamesPreservesNullValuesButRejectsMissingColumns() {
+		final Table table = new Table("T");
+		table.getColumns().add(new Column("A").setDataType(DataType.INT));
+		table.getColumns().add(new Column("B").setDataType(DataType.INT));
+		final Row row = table.newRow();
+		row.put("A", 10);
+		row.put("B", null);
+		assertEquals(Arrays.asList(10, null, 10), row.getAll("A", "B", "A"));
+		final IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+				() -> row.getAll("A", "MISSING"));
+		assertTrue(failure.getMessage().contains("MISSING"));
+	}
 
 	/**
 	 * Supplierテスト

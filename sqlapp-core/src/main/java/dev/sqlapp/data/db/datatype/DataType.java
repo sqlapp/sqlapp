@@ -51,7 +51,8 @@ import dev.sqlapp.data.geometry.Line;
 import dev.sqlapp.data.geometry.Lseg;
 import dev.sqlapp.data.geometry.Path;
 import dev.sqlapp.data.geometry.Point;
-import dev.sqlapp.data.geometry.Polygon;
+import dev.sqlapp.data.geometry.Polygon;
+
 import dev.sqlapp.data.interval.IntervalValue;
 import dev.sqlapp.util.CommonUtils;
 
@@ -1155,8 +1156,7 @@ public enum DataType {
 		}
 	},
 	// 期間型(INTERVAL_YEAR_TO_MONTH)
-	INTERVAL_YEAR_TO_MONTH(java.sql.JDBCType.OTHER, "INTERVAL YEAR TO MONTH", IntervalValue.class,
-			MetaType.INTERVAL) {
+	INTERVAL_YEAR_TO_MONTH(java.sql.JDBCType.OTHER, "INTERVAL YEAR TO MONTH", IntervalValue.class, MetaType.INTERVAL) {
 		@Override
 		public DataType getSurrogate() {
 			return INTERVAL;
@@ -1207,8 +1207,7 @@ public enum DataType {
 		}
 	},
 	// 期間型(INTERVAL_DAY_TO_MINUTE)
-	INTERVAL_DAY_TO_MINUTE(java.sql.JDBCType.OTHER, "INTERVAL DAY TO MINUTE", IntervalValue.class,
-			MetaType.INTERVAL) {
+	INTERVAL_DAY_TO_MINUTE(java.sql.JDBCType.OTHER, "INTERVAL DAY TO MINUTE", IntervalValue.class, MetaType.INTERVAL) {
 		@Override
 		public DataType getSurrogate() {
 			return INTERVAL_DAY_TO_SECOND;
@@ -1225,8 +1224,7 @@ public enum DataType {
 		}
 	},
 	// 期間型(INTERVAL_DAY_TO_MINUTE)
-	INTERVAL_DAY_TO_SECOND(java.sql.JDBCType.OTHER, "INTERVAL DAY TO SECOND", IntervalValue.class,
-			MetaType.INTERVAL) {
+	INTERVAL_DAY_TO_SECOND(java.sql.JDBCType.OTHER, "INTERVAL DAY TO SECOND", IntervalValue.class, MetaType.INTERVAL) {
 		@Override
 		public DataType getSurrogate() {
 			return INTERVAL;

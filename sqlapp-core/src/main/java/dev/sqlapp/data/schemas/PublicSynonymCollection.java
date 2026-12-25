@@ -31,11 +31,6 @@ public final class PublicSynonymCollection extends AbstractNamedObjectCollection
 		implements HasParent<Catalog>, NewElement<PublicSynonym, PublicSynonymCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -486906552731963408L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected PublicSynonymCollection() {

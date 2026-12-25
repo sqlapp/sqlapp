@@ -34,13 +34,8 @@ import dev.sqlapp.util.StaxWriter;
  * @author satoh
  * 
  */
-public class SchemaCollection extends AbstractNamedObjectCollection<Schema>
-		implements HasParent<Catalog>, RowIteratorHandlerProperty<SchemaCollection>, NewElement<Schema, SchemaCollection> {
-
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 4540018510759477211L;
+public class SchemaCollection extends AbstractNamedObjectCollection<Schema> implements HasParent<Catalog>,
+		RowIteratorHandlerProperty<SchemaCollection>, NewElement<Schema, SchemaCollection> {
 
 	/**
 	 * コンストラクタ

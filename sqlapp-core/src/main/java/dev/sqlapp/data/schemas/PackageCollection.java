@@ -31,11 +31,6 @@ public final class PackageCollection extends AbstractSchemaObjectCollection<Pack
 		implements HasParent<Schema>, NewElement<Package, PackageCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -5713369502766824420L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected PackageCollection() {

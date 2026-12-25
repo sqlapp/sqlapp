@@ -26,9 +26,6 @@ import java.util.ArrayList;
 public final class ReferenceTableSpaceCollection extends AbstractDbObjectCollection<TableSpace>
 		implements HasParent<PartitionScheme>, NewElement<TableSpace, ReferenceTableSpaceCollection> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -4339668632731453446L;
-
 	/**
 	 * コンストラクタ
 	 */

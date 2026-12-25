@@ -36,10 +36,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class ObjectPrivilege extends AbstractObjectPrivilege<ObjectPrivilege>
 		implements HasParent<ObjectPrivilegeCollection>, HierarchyProperty<ObjectPrivilege> {
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
-	/**
 	 * 今後作成されるサブオブジェクトも含めてすべて権限を与える
 	 */
 	private boolean hierarchy = (Boolean) SchemaProperties.HIERARCHY.getDefaultValue();

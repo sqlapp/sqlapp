@@ -23,7 +23,6 @@ import static dev.sqlapp.util.CommonUtils.eq;
 import static dev.sqlapp.util.CommonUtils.list;
 import static dev.sqlapp.util.CommonUtils.map;
 
-import java.io.Serializable;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -58,15 +57,11 @@ import dev.sqlapp.util.ToStringBuilder;
  * 
  * @param <T>
  */
-public abstract class DbDataType<T extends DbDataType<? super T>> implements Serializable, Cloneable {
+public abstract class DbDataType<T extends DbDataType<? super T>> implements Cloneable {
 	public static final String LENGTH_REPLACE = "{l}";
 	public static final String PRECISION_REPLACE = "{p}";
 	public static final String SCALE_REPLACE = "{s}";
 	public static final String VALUESET_REPLACE = "{v}";
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -3972508957738381730L;
 
 	/**
 	 * コンストラクタ

@@ -31,11 +31,6 @@ public final class ExternalTableCollection extends AbstractSchemaObjectCollectio
 		implements HasParent<Schema>, NewElement<ExternalTable, ExternalTableCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected ExternalTableCollection() {

@@ -30,9 +30,6 @@ import java.util.function.Supplier;
 public class AssemblyCollection extends AbstractNamedObjectCollection<Assembly>
 		implements HasParent<Catalog>, NewElement<Assembly, AssemblyCollection> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1L;
-
 	/**
 	 * コンストラクタ
 	 */

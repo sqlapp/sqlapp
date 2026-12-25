@@ -28,10 +28,6 @@ import java.util.function.Supplier;
  */
 public final class TypeColumnCollection extends AbstractSchemaObjectCollection<TypeColumn>
 		implements HasParent<Type>, NewElement<TypeColumn, TypeColumnCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 4500961268819976110L;
 
 	/**
 	 * コンストラクタ

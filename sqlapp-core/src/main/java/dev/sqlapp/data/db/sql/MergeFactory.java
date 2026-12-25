@@ -35,8 +35,8 @@ public class MergeFactory extends AbstractMergeFactory<AbstractSqlBuilder<?>> {
 	@Override
 	public List<SqlOperation> createSql(final Table table) {
 		if (!getDialect().supportsMerge()) {
-			throw new UnsupportedOperationException(getDialect() + " has no MERGE statement; table " + table.getName()
-					+ " needs INSERT and UPDATE");
+			throw new UnsupportedOperationException(
+					getDialect() + " has no MERGE statement; table " + table.getName() + " needs INSERT and UPDATE");
 		}
 		return super.createSql(table);
 	}

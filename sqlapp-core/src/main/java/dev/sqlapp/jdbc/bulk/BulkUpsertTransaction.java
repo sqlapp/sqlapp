@@ -121,8 +121,8 @@ public final class BulkUpsertTransaction implements AutoCloseable {
 	/**
 	 * Whether beginning, committing, rolling back or restoring autocommit of a bulk
 	 * transaction failed anywhere in the failure chain, including causes,
-	 * suppressed exceptions and chained SQL exceptions. Such failures must veto retries
-	 * even when suppressed by the original error.
+	 * suppressed exceptions and chained SQL exceptions. Such failures must veto
+	 * retries even when suppressed by the original error.
 	 */
 	public static boolean hasCompletionFailure(final Throwable failure) {
 		final var visited = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Throwable, Boolean>());

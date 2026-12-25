@@ -35,10 +35,6 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 public abstract class AbstractObjectLink<T extends AbstractObjectLink<T>> extends AbstractSchemaObject<T>
 		implements ObjectLinkProperties<T> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4906000020243009507L;
 	/** ドライバクラス名 */
 	private String driverClassName = null;
 	/** ユーザーID */

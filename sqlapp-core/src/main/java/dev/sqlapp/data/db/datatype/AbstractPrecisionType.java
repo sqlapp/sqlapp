@@ -29,11 +29,6 @@ public abstract class AbstractPrecisionType<T extends DbDataType<T>> extends DbD
 		implements PrecisionProperties<T> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 8982873757752848020L;
-
-	/**
 	 * 初期化
 	 * 
 	 * @param typeName

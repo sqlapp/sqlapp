@@ -98,8 +98,8 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 	}
 
 	/**
-	 * @param dialect dialect of the database that the rows are read from and written
-	 *                to, or null to use the dialect of each table
+	 * @param dialect dialect of the database that the rows are read from and
+	 *                written to, or null to use the dialect of each table
 	 */
 	public TableRelationTreeHolder(Collection<Table> tables, Predicate<ForeignKeyConstraint> foreignKeyPredicate,
 			Dialect dialect) {
@@ -421,8 +421,7 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 			 * is read. Starts again when indexed rows were removed or replaced.
 			 */
 			private void indexNewRows() {
-				if (indexedCount > rows.size()
-						|| indexedCount > 0 && rows.get(indexedCount - 1) != lastIndexedRow) {
+				if (indexedCount > rows.size() || indexedCount > 0 && rows.get(indexedCount - 1) != lastIndexedRow) {
 					clearIndex();
 				}
 				for (; indexedCount < rows.size(); indexedCount++) {
@@ -541,9 +540,9 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 							column = match;
 						}
 						if (column != null && !seen.add(column)) {
-							throw new SQLException("Duplicate column '" + column.getName()
-									+ "' in SELECT result for table " + table.getName()
-									+ "; use explicit column aliases");
+							throw new SQLException(
+									"Duplicate column '" + column.getName() + "' in SELECT result for table "
+											+ table.getName() + "; use explicit column aliases");
 						}
 						resultSetColumns.add(column);
 					}

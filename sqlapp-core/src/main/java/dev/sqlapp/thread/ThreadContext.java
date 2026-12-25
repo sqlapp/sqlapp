@@ -19,7 +19,6 @@
 
 package dev.sqlapp.thread;
 
-import java.io.Serializable;
 import java.util.Iterator;
 import java.util.Map;
 
@@ -35,9 +34,8 @@ import dev.sqlapp.util.CommonUtils;
  * 
  * @author tatsuo satoh
  */
-public class ThreadContext implements Serializable {
+public class ThreadContext {
 
-	private static final long serialVersionUID = 7286837483883803285L;
 	// オブジェクト入出力操作用ハンドラ
 	private static ObjectHandler objectHandler = new ObjectHandler();
 	// 文字列入出力用のハンドラー

@@ -54,10 +54,6 @@ public final class Sequence extends AbstractSchemaObject<Sequence>
 		CacheSizeProperty<Sequence>, StartValueProperty<Sequence>, LastValueProperty<Sequence>, CycleProperty<Sequence>,
 		SequenceOrderProperty<Sequence> {
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -2636864307288766192L;
-	/**
 	 * java.sql.Types(VARCHAR,CHAR…)
 	 */
 	private DataType dataType = null;

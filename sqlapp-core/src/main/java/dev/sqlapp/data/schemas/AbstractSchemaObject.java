@@ -23,7 +23,6 @@ import static dev.sqlapp.util.CommonUtils.cast;
 import static dev.sqlapp.util.CommonUtils.eq;
 import static dev.sqlapp.util.CommonUtils.trim;
 
-
 import javax.xml.stream.XMLStreamException;
 
 import dev.sqlapp.data.schemas.properties.SchemaNameGetter;
@@ -41,10 +40,6 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 public abstract class AbstractSchemaObject<T extends AbstractSchemaObject<T>> extends AbstractNamedObject<T>
 		implements Cloneable, SchemaNameProperty<T> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 210101856540540272L;
 	/** スキーマ名 */
 	protected String schemaName = null;
 

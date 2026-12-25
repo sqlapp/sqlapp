@@ -153,8 +153,8 @@ public final class PartitionRetirement {
 	 * @throws SQLException when the database cannot be read
 	 */
 	public static Plan plan(Connection connection, PartitionApplySupport support, PartitionDdlFactory ddlFactory,
-			PartitionPolicy policy, TableIdentity parent, DatabaseIdentity identity,
-			PartitionDetachRecords records, Instant now, String currentRunId) throws SQLException {
+			PartitionPolicy policy, TableIdentity parent, DatabaseIdentity identity, PartitionDetachRecords records,
+			Instant now, String currentRunId) throws SQLException {
 		PartitionExpiry expiry = policy.expiry();
 		if (expiry == null || !expiry.retires()) {
 			return Plan.EMPTY;

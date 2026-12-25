@@ -27,9 +27,6 @@ package dev.sqlapp.data.db.datatype;
  */
 public class IntervalYearToDayType extends AbstractPrecisionType<IntervalYearToDayType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
-
 	/**
 	 * コンストラクタ
 	 */

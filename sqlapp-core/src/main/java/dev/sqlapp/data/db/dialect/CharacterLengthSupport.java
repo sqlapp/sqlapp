@@ -27,8 +27,8 @@ public enum CharacterLengthSupport {
 	 */
 	NATIONAL_TYPES,
 	/**
-	 * Lengths count bytes and no type of the dialect counts characters, for
-	 * example Vertica {@code VARCHAR(10)}.
+	 * Lengths count bytes and no type of the dialect counts characters, for example
+	 * Vertica {@code VARCHAR(10)}.
 	 */
 	BYTES,
 	/** The length unit of the dialect is not known. */

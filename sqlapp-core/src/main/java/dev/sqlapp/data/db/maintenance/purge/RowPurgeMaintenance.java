@@ -119,8 +119,7 @@ public final class RowPurgeMaintenance {
 		}
 		RowPurgePolicyResult.Status status = status(plan, issues, estimate);
 		String policyFingerprint = policyFingerprint(plan.policy());
-		String stateFingerprint = inspection == null ? null
-				: stateFingerprint(product, inspection, plan, settings);
+		String stateFingerprint = inspection == null ? null : stateFingerprint(product, inspection, plan, settings);
 		String planId = sha256(String.join("\n", policyFingerprint, String.valueOf(stateFingerprint),
 				canonical(plan.cutoff()), String.valueOf(sql), String.valueOf(plan.policy().action())));
 		return new RowPurgePolicyResult(plan.policy(), plan, status, table, estimate, sql, settings, policyFingerprint,
@@ -157,8 +156,7 @@ public final class RowPurgeMaintenance {
 					long max = plan.policy().execution().maxRowsPerRun();
 					return new RowPurgePolicyResult.Estimate(mode, Math.min(rows, max), rows > max);
 				}
-				return new RowPurgePolicyResult.Estimate(mode, rows,
-						rows > plan.policy().execution().maxRowsPerRun());
+				return new RowPurgePolicyResult.Estimate(mode, rows, rows > plan.policy().execution().maxRowsPerRun());
 			}
 		}
 	}

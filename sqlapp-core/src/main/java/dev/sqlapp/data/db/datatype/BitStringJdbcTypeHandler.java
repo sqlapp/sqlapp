@@ -19,7 +19,6 @@
 
 package dev.sqlapp.data.db.datatype;
 
-import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.PreparedStatement;
@@ -36,9 +35,7 @@ import java.util.BitSet;
  * DB固有の設定方法が必要な場合は{@link #setBitString(PreparedStatement, int, String)}を上書きします。
  * </p>
  */
-public class BitStringJdbcTypeHandler implements JdbcTypeHandler, Serializable {
-
-	private static final long serialVersionUID = 1L;
+public class BitStringJdbcTypeHandler implements JdbcTypeHandler {
 
 	@Override
 	public Object getObject(final ResultSet rs, final int columnIndex) throws SQLException {

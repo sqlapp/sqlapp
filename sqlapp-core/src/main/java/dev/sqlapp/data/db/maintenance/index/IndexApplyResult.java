@@ -21,7 +21,9 @@ public record IndexApplyResult(MaintenanceRun run, List<IndexItemResult> results
 		results = List.copyOf(results);
 	}
 
-	/** @return {@code true} when no result is a failure and every record was written */
+	/**
+	 * @return {@code true} when no result is a failure and every record was written
+	 */
 	public boolean isSuccessful() {
 		return !recordFailed && results.stream().noneMatch(r -> r.status().isFailure());
 	}

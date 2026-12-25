@@ -12,9 +12,9 @@ import java.util.Map;
  * A migration invariant. Custom SQL is a normal sqlapp comment-template and
  * must return one row per failure.
  */
-public record MigrationDataTestDefinition(String id, Type type, Severity severity, String catalogName, String schemaName,
-		String tableName, List<String> columns, String sql, Map<String, Object> parameters, long warnIf, long errorIf,
-		int maximumSamples) {
+public record MigrationDataTestDefinition(String id, Type type, Severity severity, String catalogName,
+		String schemaName, String tableName, List<String> columns, String sql, Map<String, Object> parameters,
+		long warnIf, long errorIf, int maximumSamples) {
 
 	public MigrationDataTestDefinition {
 		if (id == null || id.isBlank()) {

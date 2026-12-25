@@ -152,8 +152,7 @@ public class StatementHolder implements Closeable {
 
 	private static boolean supportsHoldCursorsOverCommit(final Connection connection) {
 		try {
-			return connection.getMetaData()
-					.supportsResultSetHoldability(java.sql.ResultSet.HOLD_CURSORS_OVER_COMMIT);
+			return connection.getMetaData().supportsResultSetHoldability(java.sql.ResultSet.HOLD_CURSORS_OVER_COMMIT);
 		} catch (final SQLException | RuntimeException e) {
 			return true;
 		}

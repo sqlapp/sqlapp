@@ -12,9 +12,9 @@ import java.util.Objects;
  * themselves. Apply must independently allow {@link RowPurgeAction#DELETE}.
  * Schema and catalog names are resolved against the Schema model by planning.
  */
-public record RowPurgePolicy(String id, String catalogName, String schemaName, String tableName,
-		String column, ZoneId timeZone, RowPurgeRetention retention, BoundaryAlignment boundaryAlignment,
-		List<RowPurgeFilter> filters, RowPurgeAction action, Execution execution) {
+public record RowPurgePolicy(String id, String catalogName, String schemaName, String tableName, String column,
+		ZoneId timeZone, RowPurgeRetention retention, BoundaryAlignment boundaryAlignment, List<RowPurgeFilter> filters,
+		RowPurgeAction action, Execution execution) {
 
 	public RowPurgePolicy {
 		required(id, "id");
@@ -34,7 +34,10 @@ public record RowPurgePolicy(String id, String catalogName, String schemaName, S
 		execution = execution == null ? Execution.DEFAULT : execution;
 	}
 
-	/** A report-only policy for an unqualified table, with default execution settings. */
+	/**
+	 * A report-only policy for an unqualified table, with default execution
+	 * settings.
+	 */
 	public RowPurgePolicy(String id, String tableName, String column, ZoneId timeZone, RowPurgeRetention retention) {
 		this(id, null, null, tableName, column, timeZone, retention, null, List.of(), null, null);
 	}
@@ -56,11 +59,11 @@ public record RowPurgePolicy(String id, String catalogName, String schemaName, S
 	 * cascade and trigger effects remain outside them. The time budget is soft.
 	 */
 	public record Execution(int batchSize, long maxRowsPerRun, Duration maxDurationPerTable,
-			Duration pauseBetweenBatches, boolean requireIndex, ForeignKeyPolicy foreignKeyPolicy,
-			boolean skipLocked, int maxRetriesPerBatch) {
+			Duration pauseBetweenBatches, boolean requireIndex, ForeignKeyPolicy foreignKeyPolicy, boolean skipLocked,
+			int maxRetriesPerBatch) {
 
-		public static final Execution DEFAULT = new Execution(1000, 100000, Duration.ofMinutes(10),
-				Duration.ZERO, true, ForeignKeyPolicy.DENY, false, 0);
+		public static final Execution DEFAULT = new Execution(1000, 100000, Duration.ofMinutes(10), Duration.ZERO, true,
+				ForeignKeyPolicy.DENY, false, 0);
 
 		public Execution {
 			if (batchSize < 1 || batchSize > 100000) {

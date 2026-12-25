@@ -42,10 +42,6 @@ import dev.sqlapp.util.SqlBuilder;
  *
  */
 public class RowComparisonOperatorBindVariableNode extends CommentNode {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 8430153028619529776L;
 
 	private String target;
 

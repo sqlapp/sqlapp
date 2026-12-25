@@ -16,8 +16,8 @@ import java.util.Objects;
  * @param allowDelete      whether {@link RowPurgeAction#DELETE} is allowed
  * @param approved         approved plan to apply against, or {@code null}
  */
-public record RowPurgeApplyOptions(String runId, Duration lockTimeout, Duration statementTimeout,
-		Duration maxClockSkew, boolean allowDelete, RowPurgeApprovedPlan approved) {
+public record RowPurgeApplyOptions(String runId, Duration lockTimeout, Duration statementTimeout, Duration maxClockSkew,
+		boolean allowDelete, RowPurgeApprovedPlan approved) {
 
 	public static final Duration DEFAULT_LOCK_TIMEOUT = Duration.ofSeconds(3);
 

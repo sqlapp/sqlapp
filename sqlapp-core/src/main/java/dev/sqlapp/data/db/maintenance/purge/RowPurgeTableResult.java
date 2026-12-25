@@ -6,9 +6,9 @@ import java.util.Objects;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 
 /**
- * The result of one row purge policy in an apply. Row counts are rows the
- * batch {@code DELETE} reported for the target table; cascaded deletes and
- * trigger effects are not in them.
+ * The result of one row purge policy in an apply. Row counts are rows the batch
+ * {@code DELETE} reported for the target table; cascaded deletes and trigger
+ * effects are not in them.
  *
  * @param policyId              policy
  * @param status                result
@@ -19,8 +19,8 @@ import dev.sqlapp.data.db.maintenance.TableIdentity;
  * @param completedBatches      committed batches
  * @param stopReason            why the batches stopped, or {@code null}
  * @param deferredByLimit       whether a row or time budget stopped them
- * @param remainingRowsMayExist {@code true} unless matching rows were shown to be
- *                              gone; a zero-row batch does not show it
+ * @param remainingRowsMayExist {@code true} unless matching rows were shown to
+ *                              be gone; a zero-row batch does not show it
  * @param elapsedMillis         time of the batches
  * @param liveCutoff            cutoff of the plan under the run lock
  * @param approvedCutoff        cutoff of the approved plan, or {@code null}
@@ -34,8 +34,8 @@ import dev.sqlapp.data.db.maintenance.TableIdentity;
 public record RowPurgeTableResult(String policyId, Status status, RowPurgePolicyResult plan, TableIdentity table,
 		long deletedRows, int completedBatches, StopReason stopReason, boolean deferredByLimit,
 		boolean remainingRowsMayExist, long elapsedMillis, RowPurgeCutoff liveCutoff, RowPurgeCutoff approvedCutoff,
-		RowPurgeCutoff effectiveCutoff, String approvedPlanId, RowPurgeSupport.FailureKind failureKind,
-		String sqlState, String message, boolean recordFailed) {
+		RowPurgeCutoff effectiveCutoff, String approvedPlanId, RowPurgeSupport.FailureKind failureKind, String sqlState,
+		String message, boolean recordFailed) {
 
 	/** Result of a policy. */
 	public enum Status {

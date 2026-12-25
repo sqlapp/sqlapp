@@ -41,8 +41,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class Domain extends AbstractColumn<Domain>
 		implements HasParent<DomainCollection>, OnUpdateProperty<Domain>, DeferrabilityProperty<Domain>,
 		CheckProperty<Domain>, DomainChecksProperty<Domain>, DomainColumnsProperty<Domain> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1L;
 
 	public Domain() {
 	}

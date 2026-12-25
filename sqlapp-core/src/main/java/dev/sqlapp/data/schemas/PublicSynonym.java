@@ -36,10 +36,6 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 public final class PublicSynonym extends AbstractNamedObject<PublicSynonym> implements
 		HasParent<PublicSynonymCollection>, SynonymProperties<PublicSynonym>, DbLinkNameProperty<PublicSynonym> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4906000020243009507L;
 	/** オブジェクトのスキーマ */
 	private String objectSchemaName = null;
 	/** オブジェクト名 */

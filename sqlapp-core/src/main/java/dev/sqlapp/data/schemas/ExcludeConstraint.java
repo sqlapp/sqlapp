@@ -44,10 +44,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class ExcludeConstraint extends Constraint implements IndexTypeProperty<ExcludeConstraint>,
 		IndexProperty<ExcludeConstraint>, ReferenceColumnsProperty<ExcludeConstraint> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 	private Index index = new Index();
 
 	/**

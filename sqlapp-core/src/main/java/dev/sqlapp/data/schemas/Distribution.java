@@ -17,7 +17,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class Distribution extends AbstractDbObject<Distribution>
 		implements OrderedReferenceColumns, HasParent<DbCommonObject<?>>, ReferenceColumnsProperty<Distribution>,
 		ExpressionProperty<Distribution>, DistributionTypeProperty<Distribution>, BucketCountProperty<Distribution> {
-	private static final long serialVersionUID = 1L;
 	private final ReferenceColumnCollection columns = new ReferenceColumnCollection(this);
 	private String expression;
 	private DistributionType distributionType = null;

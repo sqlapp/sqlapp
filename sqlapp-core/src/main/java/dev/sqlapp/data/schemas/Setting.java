@@ -38,8 +38,6 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 public final class Setting extends AbstractNamedObject<Setting> implements HasParent<SettingCollection>,
 		ValueProperty<Setting>, DisplayValueProperty<Setting>, DefaultValueProperty<Setting>, DefaultProperty<Setting> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = 2944673540434794114L;
 	/** 値 */
 	private String value = null;
 	/** 表示値 */

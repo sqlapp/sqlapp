@@ -14,8 +14,8 @@ import dev.sqlapp.data.schemas.Table;
 public interface StagingBulkUpsertExecutor extends BulkUpsertExecutor {
 
 	/**
-	 * Why this database cannot create a staging table, or empty when nothing is known
-	 * to prevent it. Reads the catalog only.
+	 * Why this database cannot create a staging table, or empty when nothing is
+	 * known to prevent it. Reads the catalog only.
 	 */
 	default Optional<String> stagingUnavailable(final Connection connection) throws SQLException {
 		return Optional.empty();

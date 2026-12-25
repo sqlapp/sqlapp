@@ -31,10 +31,6 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 public final class Package extends AbstractSchemaObject<Package>
 		implements HasParent<PackageCollection>, Body<PackageBody> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -233129040207248096L;
 
 	/**
 	 * コンストラクタ

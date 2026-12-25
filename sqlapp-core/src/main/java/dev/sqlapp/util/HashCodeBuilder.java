@@ -19,7 +19,6 @@
 
 package dev.sqlapp.util;
 
-import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
 
@@ -29,12 +28,7 @@ import java.util.List;
  * @author satoh
  *
  */
-public class HashCodeBuilder implements Serializable {
-
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1752507174479245520L;
+public class HashCodeBuilder {
 
 	private int multiplier = 37;
 

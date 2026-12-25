@@ -51,10 +51,6 @@ public final class Operator extends AbstractSchemaObject<Operator> implements Ha
 		OperatorLeftArgumentProperty<Operator>, OperatorRightArgumentProperty<Operator>,
 		OperatorBindingsProperty<Operator> {
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 4636603027166503574L;
-	/**
 	 * 交代演算子 for Postgres
 	 */
 	@SuppressWarnings("unused")

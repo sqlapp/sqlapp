@@ -37,8 +37,8 @@ public enum NativeUpsertStrategy {
 	 */
 	MERGE_STATEMENT(false, true),
 	/**
-	 * {@code INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE}; requires the match
-	 * key to be a named primary-key or unique constraint.
+	 * {@code INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE}; requires the
+	 * match key to be a named primary-key or unique constraint.
 	 */
 	INSERT_ON_CONFLICT(false, true),
 	/**
@@ -62,16 +62,16 @@ public enum NativeUpsertStrategy {
 	}
 
 	/**
-	 * True when the database matches every primary or unique key of the table,
-	 * so a specific match key cannot be selected.
+	 * True when the database matches every primary or unique key of the table, so a
+	 * specific match key cannot be selected.
 	 */
 	public boolean matchesAnyUniqueKey() {
 		return matchesAnyUniqueKey;
 	}
 
 	/**
-	 * True when the JDBC affected count is the number of inserted or updated
-	 * rows; false when the database encodes the branch in the count.
+	 * True when the JDBC affected count is the number of inserted or updated rows;
+	 * false when the database encodes the branch in the count.
 	 */
 	public boolean affectedCountIsRowCount() {
 		return affectedCountIsRowCount;

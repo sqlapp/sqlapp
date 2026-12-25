@@ -16,7 +16,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class Clustering extends AbstractDbObject<Clustering>
 		implements OrderedReferenceColumns, HasParent<DbCommonObject<?>>, ReferenceColumnsProperty<Clustering>,
 		ExpressionProperty<Clustering>, ClusteringModeProperty<Clustering>, ClusteringMethodProperty<Clustering> {
-	private static final long serialVersionUID = 1L;
 	private final ReferenceColumnCollection columns = new ReferenceColumnCollection(this);
 	private String expression;
 	private ClusteringMode clusteringMode = ClusteringMode.EXPLICIT;

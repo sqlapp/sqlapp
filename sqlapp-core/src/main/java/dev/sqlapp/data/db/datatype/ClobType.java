@@ -38,8 +38,6 @@ import dev.sqlapp.data.converter.StringConverter;
  */
 public class ClobType extends AbstractLengthType<ClobType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */
@@ -74,9 +72,6 @@ public class ClobType extends AbstractLengthType<ClobType> {
 		public CLOBTypeHandler(java.sql.JDBCType jdbcType, Converter<?> converter) {
 			super(jdbcType, converter);
 		}
-
-		/** serialVersionUID */
-		private static final long serialVersionUID = -3446371652551511555L;
 
 		@Override
 		public void setObject(PreparedStatement stmt, int parameterIndex, Object x) throws SQLException {

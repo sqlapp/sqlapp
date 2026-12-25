@@ -36,10 +36,6 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 class DummyTable extends AbstractDbObject<DummyTable> implements SchemaNameProperty<DummyTable>,
 		dev.sqlapp.data.schemas.properties.CatalogNameProperty<DummyTable>, NameProperty<DummyTable> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7120013699239800425L;
 
 	/** カラムのコレクション */
 	private DummyColumnCollection columns = new DummyColumnCollection(this);

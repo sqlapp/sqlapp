@@ -146,11 +146,6 @@ public class Table extends AbstractSchemaObject<Table>
 		return this;
 	}
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7120013699239800425L;
-
 	/** Column collection */
 	private ColumnCollection columns = new ColumnCollection(this);
 	/** Row collection */

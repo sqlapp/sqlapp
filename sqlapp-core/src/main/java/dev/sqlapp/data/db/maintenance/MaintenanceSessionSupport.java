@@ -132,8 +132,8 @@ public interface MaintenanceSessionSupport {
 	/**
 	 * Takes the run lock of the table for the session, without waiting. It is the
 	 * same lock as {@link #tryLock}, held until
-	 * {@link #unlockSession(Connection, TableIdentity)}, so that it lasts
-	 * over several transactions, such as those of a concurrent detach.
+	 * {@link #unlockSession(Connection, TableIdentity)}, so that it lasts over
+	 * several transactions, such as those of a concurrent detach.
 	 */
 	default boolean tryLockSession(Connection connection, TableIdentity table) throws SQLException {
 		throw new UnsupportedOperationException("A session run lock is not supported");

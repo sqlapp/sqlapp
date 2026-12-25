@@ -45,11 +45,6 @@ public class FunctionFamily extends AbstractDbObject<FunctionFamily> implements 
 		FunctionProperty<FunctionFamily>, SchemaNameProperty<FunctionFamily>, OperatorClassNameProperty<FunctionFamily>,
 		SupportNumberProperty<FunctionFamily> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -5692492571670996675L;
-
 	public FunctionFamily() {
 
 	}

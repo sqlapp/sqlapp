@@ -27,7 +27,9 @@ public enum UnsupportedCountStructure {
 	UNSUPPORTED_DIALECT("the dialect declares no automatic count conversion"),
 	/** The SQL text is empty. */
 	EMPTY_SQL("the evaluated SQL is empty"),
-	/** A string literal, quoted identifier, comment or parenthesis is not closed. */
+	/**
+	 * A string literal, quoted identifier, comment or parenthesis is not closed.
+	 */
 	MALFORMED_SQL("the SQL contains an unterminated literal, quoted identifier, comment or parenthesis"),
 	/** More than one statement. */
 	MULTIPLE_STATEMENTS("the SQL contains more than one statement"),
@@ -37,7 +39,9 @@ public enum UnsupportedCountStructure {
 	COMMON_TABLE_EXPRESSION("WITH (common table expression) queries are not converted automatically"),
 	/** SELECT ... INTO creates or writes objects. */
 	SELECT_INTO("SELECT ... INTO is not a side-effect-free read query"),
-	/** FOR UPDATE, FOR SHARE, FOR XML/JSON, LOCK IN SHARE MODE and similar clauses. */
+	/**
+	 * FOR UPDATE, FOR SHARE, FOR XML/JSON, LOCK IN SHARE MODE and similar clauses.
+	 */
 	LOCKING_OR_FOR_CLAUSE("locking or FOR clauses cannot be preserved inside a count query"),
 	/** Optimizer hints. */
 	HINT("optimizer hints cannot be preserved inside a count query"),
@@ -45,9 +49,15 @@ public enum UnsupportedCountStructure {
 	OUTPUT_CLAUSE("RETURNING/OUTPUT clauses are not read-only"),
 	/** An ORDER BY appears before a set operator at the outer level. */
 	AMBIGUOUS_ORDER_BY("an outer ORDER BY precedes a set operator"),
-	/** An outer ORDER BY that cannot be removed and is not legal in a derived table. */
-	ORDER_BY_NOT_REMOVABLE("the outer ORDER BY contains bind parameters and the dialect forbids ORDER BY in a derived table without row limiting"),
-	/** Unnamed projection expression where the dialect requires derived columns to be named. */
+	/**
+	 * An outer ORDER BY that cannot be removed and is not legal in a derived table.
+	 */
+	ORDER_BY_NOT_REMOVABLE(
+			"the outer ORDER BY contains bind parameters and the dialect forbids ORDER BY in a derived table without row limiting"),
+	/**
+	 * Unnamed projection expression where the dialect requires derived columns to
+	 * be named.
+	 */
 	UNNAMED_COLUMN("a projection expression has no column name, which the dialect forbids in a derived table"),
 	/** Duplicate projection names. */
 	DUPLICATE_COLUMN("the projection contains duplicate column names, which the dialect forbids in a derived table");

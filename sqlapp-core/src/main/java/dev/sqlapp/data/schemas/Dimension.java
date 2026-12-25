@@ -40,10 +40,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class Dimension extends AbstractSchemaObject<Dimension>
 		implements HasParent<DimensionCollection>, DimensionLevelsProperty<Dimension>,
 		DimensionHierarchiesProperty<Dimension>, DimensionAttributesProperty<Dimension> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	/**
 	 * コンストラクタ

@@ -36,10 +36,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class RoutinePrivilege extends AbstractObjectPrivilege<RoutinePrivilege>
 		implements HasParent<RoutinePrivilegeCollection>, HierarchyProperty<RoutinePrivilege> {
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
-	/**
 	 * 今後作成されるサブオブジェクトも含めてすべて権限を与える
 	 */
 	private boolean hierarchy = (Boolean) SchemaProperties.HIERARCHY.getDefaultValue();

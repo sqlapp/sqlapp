@@ -17,7 +17,6 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package dev.sqlapp.util.file;
 
 import com.univocity.parsers.common.AbstractWriter;

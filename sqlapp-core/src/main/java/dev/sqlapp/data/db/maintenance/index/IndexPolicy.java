@@ -5,11 +5,11 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * A policy of index maintenance: which tables, and when an index is
- * reorganized or rebuilt. Thresholds are half-open percentages of
- * fragmentation: below {@code reorganizeFrom} nothing is done, from
- * {@code reorganizeFrom} up to (not including) {@code rebuildFrom} the index is
- * reorganized, and from {@code rebuildFrom} it is rebuilt.
+ * A policy of index maintenance: which tables, and when an index is reorganized
+ * or rebuilt. Thresholds are half-open percentages of fragmentation: below
+ * {@code reorganizeFrom} nothing is done, from {@code reorganizeFrom} up to
+ * (not including) {@code rebuildFrom} the index is reorganized, and from
+ * {@code rebuildFrom} it is rebuilt.
  *
  * @param id               unique in the policy file
  * @param tables           {@code schema.table} or {@code table} names; empty
@@ -56,7 +56,8 @@ public record IndexPolicy(String id, List<String> tables, List<String> excludeTa
 		scanMode = scanMode == null ? ScanMode.LIMITED : scanMode;
 		rebuild = rebuild == null ? Rebuild.DEFAULT : rebuild;
 		statementTimeout = statementTimeout == null ? DEFAULT_STATEMENT_TIMEOUT : statementTimeout;
-		if (statementTimeout.compareTo(Duration.ofSeconds(1)) < 0 || statementTimeout.compareTo(Duration.ofDays(1)) > 0) {
+		if (statementTimeout.compareTo(Duration.ofSeconds(1)) < 0
+				|| statementTimeout.compareTo(Duration.ofDays(1)) > 0) {
 			throw new IllegalArgumentException("statementTimeout: must be from PT1S to P1D");
 		}
 	}
@@ -133,16 +134,17 @@ public record IndexPolicy(String id, List<String> tables, List<String> excludeTa
 		public LowPriority {
 			Objects.requireNonNull(maxDuration, "maxDuration");
 			if (maxDuration.toMinutes() < 1 || !maxDuration.equals(Duration.ofMinutes(maxDuration.toMinutes()))) {
-				throw new IllegalArgumentException("waitAtLowPriority.maxDuration: whole minutes, from PT1M, are required");
+				throw new IllegalArgumentException(
+						"waitAtLowPriority.maxDuration: whole minutes, from PT1M, are required");
 			}
 			abortAfterWait = abortAfterWait == null ? AbortAfterWait.NONE : abortAfterWait;
 		}
 	}
 
 	/**
-	 * How a rebuild runs. sqlapp never passes {@code FILLFACTOR},
-	 * {@code PAD_INDEX} or {@code DATA_COMPRESSION}: a rebuild keeps the stored
-	 * settings of the index.
+	 * How a rebuild runs. sqlapp never passes {@code FILLFACTOR}, {@code PAD_INDEX}
+	 * or {@code DATA_COMPRESSION}: a rebuild keeps the stored settings of the
+	 * index.
 	 *
 	 * @param online            online or offline
 	 * @param offlineFallback   what a rebuild that cannot run becomes

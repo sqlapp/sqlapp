@@ -35,8 +35,6 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 public final class Directory extends AbstractNamedObject<Directory>
 		implements HasParent<DirectoryCollection>, DirectoryPathProperty<Directory> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = 2944673540434794114L;
 	/** ディレクトリパス */
 	private String directoryPath = null;
 

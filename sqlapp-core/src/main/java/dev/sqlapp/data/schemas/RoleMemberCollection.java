@@ -27,10 +27,6 @@ import java.util.function.Supplier;
  */
 public final class RoleMemberCollection extends AbstractDbObjectCollection<RoleMember>
 		implements HasParent<Catalog>, NewElement<RoleMember, RoleMemberCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	/**
 	 * コンストラクタ

@@ -30,11 +30,6 @@ import dev.sqlapp.data.converter.JsonStringConverter;
 public class JsonType extends AbstractLengthType<JsonType> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -7557508564028953908L;
-
-	/**
 	 * コンストラクタ
 	 */
 	public JsonType() {

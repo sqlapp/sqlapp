@@ -35,8 +35,7 @@ public abstract class TextParserSettings extends TextFileSettings {
 	}
 
 	/**
-	 * The longest value in characters, 4096 by default; a longer value is an
-	 * error.
+	 * The longest value in characters, 4096 by default; a longer value is an error.
 	 */
 	public void setMaxCharsPerColumn(final int maxCharsPerColumn) {
 		this.maxCharsPerColumn = maxCharsPerColumn;

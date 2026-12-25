@@ -32,11 +32,6 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
  */
 public class IfNode extends NeedsEndNode {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -2951149147210439845L;
-
 	private List<ElseIfNode> elseIfNodes = list();
 
 	private ElseNode elseNode = null;

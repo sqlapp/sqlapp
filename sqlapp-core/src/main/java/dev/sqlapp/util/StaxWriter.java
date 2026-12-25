@@ -265,8 +265,8 @@ public class StaxWriter {
 	}
 
 	/**
-	 * @param writeFormatVersion whether the root element gets the Schema XML
-	 *                           format version; on by default
+	 * @param writeFormatVersion whether the root element gets the Schema XML format
+	 *                           version; on by default
 	 */
 	public StaxWriter setWriteFormatVersion(final boolean writeFormatVersion) {
 		this.writeFormatVersion = writeFormatVersion;
@@ -282,9 +282,9 @@ public class StaxWriter {
 	}
 
 	/**
-	 * Off by default: users and links are written without their password. Turn
-	 * it on only when the file is meant to hold the plain-text password or hash
-	 * the model carries.
+	 * Off by default: users and links are written without their password. Turn it
+	 * on only when the file is meant to hold the plain-text password or hash the
+	 * model carries.
 	 *
 	 * @param writeCredentials whether Schema XML gets credentials
 	 */

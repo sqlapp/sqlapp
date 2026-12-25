@@ -40,7 +40,9 @@ public abstract class AbstractColumnNodeFactory<T extends AbstractColumnNode> ex
 
 	private static final String EXPRESSION_PATTERN = "/\\*(?<expression>[^+*#$\\s][\\S]*?)\\*/";
 
-	/** The bind comment and sample value of each match pattern, without the column. */
+	/**
+	 * The bind comment and sample value of each match pattern, without the column.
+	 */
 	private final Map<Pattern, Pattern> valuePatterns = new IdentityHashMap<>();
 
 	/**
@@ -57,10 +59,10 @@ public abstract class AbstractColumnNodeFactory<T extends AbstractColumnNode> ex
 
 	/**
 	 * Searches from the places where a match can start. Trying the column at every
-	 * character takes time quadratic in the longest text without whitespace, such as
-	 * a select list. A match always contains a bind comment, so its earliest start is
-	 * found by walking back from each comment. The pattern itself still decides the
-	 * match.
+	 * character takes time quadratic in the longest text without whitespace, such
+	 * as a select list. A match always contains a bind comment, so its earliest
+	 * start is found by walking back from each comment. The pattern itself still
+	 * decides the match.
 	 */
 	@Override
 	protected MatchFinder matchFinder(Pattern pattern, String sql) {

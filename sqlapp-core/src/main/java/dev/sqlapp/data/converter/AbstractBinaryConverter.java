@@ -19,7 +19,6 @@
 
 package dev.sqlapp.data.converter;
 
-
 import java.io.InputStream;
 import java.lang.reflect.Array;
 import java.sql.Blob;

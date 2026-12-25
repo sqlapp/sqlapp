@@ -19,7 +19,6 @@
 
 package dev.sqlapp.data.schemas;
 
-
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.HashCodeBuilder;
 import dev.sqlapp.util.ToStringBuilder;
@@ -29,10 +28,6 @@ import dev.sqlapp.util.ToStringBuilder;
  * 
  */
 public abstract class AbstractDifference<T> implements Difference<T>, Comparable<Difference<?>> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -200061059583091166L;
 	/**
 	 * 比較元のオブジェクト
 	 */

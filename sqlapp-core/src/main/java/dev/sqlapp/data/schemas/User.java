@@ -42,8 +42,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class User extends Principal<User>
 		implements HasParent<UserCollection>, PasswordProperty<User>, AdminProperty<User>, LockedAtProperty<User>,
 		ExpiredAtProperty<User>, DefaultSchemaProperty<User>, LoginUserNameProperty<User> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1L;
 	/** パスワード */
 	private String password = null;
 	/** デフォルトスキーマ */

@@ -46,11 +46,6 @@ public final class ConstraintCollection extends AbstractSchemaObjectCollection<C
 		implements Cloneable, HasParent<Table> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6835895264159969740L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected ConstraintCollection() {

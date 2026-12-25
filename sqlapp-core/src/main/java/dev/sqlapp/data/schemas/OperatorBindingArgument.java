@@ -38,9 +38,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public class OperatorBindingArgument extends AbstractDbObject<OperatorBindingArgument>
 		implements HasParent<OperatorBindingArgumentCollection>, DataTypeProperties<OperatorBindingArgument> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = 8186027542736225676L;
-
 	public OperatorBindingArgument() {
 	}
 

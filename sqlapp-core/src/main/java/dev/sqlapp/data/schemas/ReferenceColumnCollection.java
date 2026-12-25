@@ -19,7 +19,6 @@
 
 package dev.sqlapp.data.schemas;
 
-import static dev.sqlapp.util.CommonUtils.eqIgnoreCase;
 import static dev.sqlapp.util.CommonUtils.list;
 
 import java.util.Collection;
@@ -44,7 +43,6 @@ public final class ReferenceColumnCollection extends AbstractNamedObjectCollecti
 		NewElement<ReferenceColumn, ReferenceColumnCollection> {
 
 	/** ReferenceColumn */
-	private static final long serialVersionUID = 8912043724651049178L;
 
 	/**
 	 * コンストラクタ
@@ -95,7 +93,7 @@ public final class ReferenceColumnCollection extends AbstractNamedObjectCollecti
 	public ReferenceColumn get(final String name) {
 		final ReferenceColumn column = super.get(name);
 		if (column != null) {
-			if (eqIgnoreCase(name, column.getName())) {
+			if (equalsIgnoreCase(name, column.getName())) {
 				return column;
 			}
 		}
@@ -134,6 +132,18 @@ public final class ReferenceColumnCollection extends AbstractNamedObjectCollecti
 	public List<ReferenceColumn> getAll(final Collection<String> names) {
 		super.renew();
 		return super.getAll(names);
+	}
+
+	@Override
+	public List<ReferenceColumn> getAllPresent(final String... names) {
+		super.renew();
+		return super.getAllPresent(names);
+	}
+
+	@Override
+	public List<ReferenceColumn> getAllPresent(final Collection<String> names) {
+		super.renew();
+		return super.getAllPresent(names);
 	}
 
 	/*
@@ -194,12 +204,12 @@ public final class ReferenceColumnCollection extends AbstractNamedObjectCollecti
 	}
 
 	/**
-	 * Keeps every element of a partition key, and every expression element, at
-	 * its own position: a key may use the same column or the same expression
-	 * twice, such as {@code RANGE (a, a)} or
-	 * {@code RANGE (date_trunc('month', created), date_trunc('month', created))}
-	 * on PostgreSQL, so an element equal to an earlier one is added rather than
-	 * merged into the first.
+	 * Keeps every element of a partition key, and every expression element, at its
+	 * own position: a key may use the same column or the same expression twice,
+	 * such as {@code RANGE (a, a)} or
+	 * {@code RANGE (date_trunc('month', created), date_trunc('month', created))} on
+	 * PostgreSQL, so an element equal to an earlier one is added rather than merged
+	 * into the first.
 	 */
 	@Override
 	protected boolean addSimple(final ReferenceColumn e) {

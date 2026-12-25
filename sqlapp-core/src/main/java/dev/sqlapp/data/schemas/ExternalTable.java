@@ -50,10 +50,6 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 		TypeNameProperty<ExternalTable>, DefaultDirectoryNameProperty<ExternalTable>,
 		DirectoryNameProperty<ExternalTable>, LocationProperty<ExternalTable>, RejectLimitProperty<ExternalTable>,
 		AccessTypeProperty<ExternalTable>, AccessParametersProperty<ExternalTable>, PropertyProperty<ExternalTable> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 	/** 外部表アクセス・ドライバの実装タイプ */
 	private Type type = null;
 	/**

@@ -35,10 +35,6 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 public class QueryNode extends CommentNode {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
-	/**
 	 * JDBCのフェッチサイズ
 	 */
 	private Integer fetchSize = 1024;

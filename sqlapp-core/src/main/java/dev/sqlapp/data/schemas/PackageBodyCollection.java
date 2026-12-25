@@ -31,11 +31,6 @@ public final class PackageBodyCollection extends AbstractSchemaObjectCollection<
 		implements HasParent<Schema>, NewElement<PackageBody, PackageBodyCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 3561415704574253482L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected PackageBodyCollection() {

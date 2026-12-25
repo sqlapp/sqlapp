@@ -30,8 +30,6 @@ import dev.sqlapp.data.converter.DefaultConverter;
  */
 public class AnyDataType extends AbstractNoSizeType<AnyDataType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = 3482143666332678443L;
 	/**
 	 * コンバータ
 	 */

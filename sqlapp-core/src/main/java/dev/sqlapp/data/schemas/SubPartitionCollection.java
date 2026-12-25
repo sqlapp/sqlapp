@@ -31,11 +31,6 @@ public final class SubPartitionCollection extends AbstractSchemaObjectCollection
 		implements HasParent<Partition>, NewElement<SubPartition, SubPartitionCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4116997309234290247L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected SubPartitionCollection() {

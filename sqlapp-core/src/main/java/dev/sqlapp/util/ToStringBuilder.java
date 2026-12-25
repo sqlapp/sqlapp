@@ -22,7 +22,6 @@ package dev.sqlapp.util;
 import static dev.sqlapp.util.BinaryUtils.toHexString;
 import static dev.sqlapp.util.CommonUtils.isEmpty;
 
-import java.io.Serializable;
 import java.math.BigDecimal;
 import java.sql.Time;
 import java.util.Arrays;
@@ -42,11 +41,7 @@ import dev.sqlapp.data.schemas.properties.SchemaModelProperty;
  * @author satoh
  * 
  */
-public final class ToStringBuilder implements Serializable {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -5691665855745766445L;
+public final class ToStringBuilder {
 	/**
 	 * クラス名
 	 */

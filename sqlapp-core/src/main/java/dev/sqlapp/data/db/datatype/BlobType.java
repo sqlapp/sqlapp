@@ -39,8 +39,6 @@ import dev.sqlapp.data.converter.HexBinaryConverter;
  */
 public class BlobType extends AbstractLengthType<BlobType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */
@@ -75,9 +73,6 @@ public class BlobType extends AbstractLengthType<BlobType> {
 		public BlobTypeHandler(java.sql.JDBCType jdbcType, Converter<?> converter) {
 			super(jdbcType, converter);
 		}
-
-		/** serialVersionUID */
-		private static final long serialVersionUID = -3446371652551511555L;
 
 		@Override
 		public void setObject(PreparedStatement stmt, int parameterIndex, Object x) throws SQLException {

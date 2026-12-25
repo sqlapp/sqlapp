@@ -17,7 +17,6 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package dev.sqlapp.util.file;
 
 import java.io.BufferedReader;
@@ -32,7 +31,8 @@ import com.univocity.parsers.common.AbstractParser;
 import com.univocity.parsers.common.ArgumentUtils;
 
 /**
- * Reads records of a text file as arrays of values. Close it to close the input.
+ * Reads records of a text file as arrays of values. Close it to close the
+ * input.
  */
 public abstract class AbstractFileParser implements AutoCloseable {
 

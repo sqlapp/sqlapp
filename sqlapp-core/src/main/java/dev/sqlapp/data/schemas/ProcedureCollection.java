@@ -31,11 +31,6 @@ public final class ProcedureCollection extends AbstractSchemaObjectCollection<Pr
 		implements HasParent<Schema>, NewElement<Procedure, ProcedureCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4124416182970544003L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected ProcedureCollection() {

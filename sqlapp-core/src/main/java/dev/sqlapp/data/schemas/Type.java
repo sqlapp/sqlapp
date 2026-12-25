@@ -42,8 +42,6 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 public final class Type extends AbstractSchemaObject<Type> implements HasParent<TypeCollection>,
 		CollationProperty<Type>, MetaTypeProperty<Type>, TypeColumnsProperty<Type>, Body<TypeBody> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = -6503734410877376997L;
 	/** メタタイプ */
 	private MetaType metaType = MetaType.Default;
 	/** TypeColumnのコレクション */

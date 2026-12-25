@@ -30,9 +30,6 @@ import java.util.function.Supplier;
 public final class TypeCollection extends AbstractSchemaObjectCollection<Type>
 		implements HasParent<Schema>, NewElement<Type, TypeCollection> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -4182124769415199205L;
-
 	/**
 	 * コンストラクタ
 	 */

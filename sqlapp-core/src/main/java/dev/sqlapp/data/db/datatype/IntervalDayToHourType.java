@@ -27,9 +27,6 @@ package dev.sqlapp.data.db.datatype;
  */
 public class IntervalDayToHourType extends AbstractPrecisionType<IntervalDayToHourType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
-
 	/**
 	 * コンストラクタ
 	 */

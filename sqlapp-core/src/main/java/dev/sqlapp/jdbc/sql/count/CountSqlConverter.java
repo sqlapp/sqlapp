@@ -27,8 +27,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Converts an evaluated single read query into a query returning its row
- * count.
+ * Converts an evaluated single read query into a query returning its row count.
  * <p>
  * The query is wrapped in a derived table so that projection, DISTINCT,
  * grouping, HAVING, joins and set operations keep their cardinality. Only an
@@ -246,9 +245,9 @@ public final class CountSqlConverter {
 		for (; index < body.size(); index++) {
 			final Token token = body.get(index);
 			if (token.depth == 0 && token.type == TokenType.WORD
-					&& ("FROM".equals(token.upper) || SET_OPERATORS.contains(token.upper)
-							|| "WHERE".equals(token.upper) || "ORDER".equals(token.upper)
-							|| "GROUP".equals(token.upper) || "LIMIT".equals(token.upper))) {
+					&& ("FROM".equals(token.upper) || SET_OPERATORS.contains(token.upper) || "WHERE".equals(token.upper)
+							|| "ORDER".equals(token.upper) || "GROUP".equals(token.upper)
+							|| "LIMIT".equals(token.upper))) {
 				break;
 			}
 			if (token.depth == 0 && token.isSymbol(',')) {
@@ -267,8 +266,7 @@ public final class CountSqlConverter {
 			final String name = columnName(item);
 			if (name == null) {
 				if (!syntax.isUnnamedColumnsAllowed()) {
-					throw new UnsupportedCountSqlException(UnsupportedCountStructure.UNNAMED_COLUMN,
-							joinText(item));
+					throw new UnsupportedCountSqlException(UnsupportedCountStructure.UNNAMED_COLUMN, joinText(item));
 				}
 				continue;
 			}
@@ -300,17 +298,16 @@ public final class CountSqlConverter {
 		} else if (index < body.size()) {
 			index++;
 		}
-		while (index < body.size() && body.get(index).type == TokenType.WORD
-				&& ("PERCENT".equals(body.get(index).upper) || "WITH".equals(body.get(index).upper)
-						|| "TIES".equals(body.get(index).upper))) {
+		while (index < body.size() && body.get(index).type == TokenType.WORD && ("PERCENT".equals(body.get(index).upper)
+				|| "WITH".equals(body.get(index).upper) || "TIES".equals(body.get(index).upper))) {
 			index++;
 		}
 		return index;
 	}
 
 	/**
-	 * Returns the output column name of a projection item, "*" for a wildcard,
-	 * or null when the item is an unnamed expression.
+	 * Returns the output column name of a projection item, "*" for a wildcard, or
+	 * null when the item is an unnamed expression.
 	 */
 	private static String columnName(final List<Token> item) {
 		final Token last = item.get(item.size() - 1);
@@ -450,8 +447,7 @@ public final class CountSqlConverter {
 					pos++;
 					quoted('\'', true);
 					add(TokenType.STRING, start, depth);
-				} else if ((c == 'N' || c == 'n' || c == 'X' || c == 'x' || c == 'B' || c == 'b')
-						&& peek(1) == '\'') {
+				} else if ((c == 'N' || c == 'n' || c == 'X' || c == 'x' || c == 'B' || c == 'b') && peek(1) == '\'') {
 					pos++;
 					quoted('\'', syntax.isBackslashEscapes());
 					add(TokenType.STRING, start, depth);

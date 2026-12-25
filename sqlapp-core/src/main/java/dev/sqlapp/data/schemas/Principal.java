@@ -26,8 +26,6 @@ package dev.sqlapp.data.schemas;
  *
  */
 public abstract class Principal<T extends Principal<T>> extends AbstractNamedObject<T> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1L;
 
 	public Principal() {
 	}

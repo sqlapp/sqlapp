@@ -30,9 +30,6 @@ import java.util.function.Supplier;
 public final class EventCollection extends AbstractSchemaObjectCollection<Event>
 		implements HasParent<Schema>, NewElement<Event, EventCollection> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1;
-
 	/**
 	 * コンストラクタ
 	 */

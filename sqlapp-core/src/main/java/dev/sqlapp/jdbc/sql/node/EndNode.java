@@ -20,10 +20,6 @@
 package dev.sqlapp.jdbc.sql.node;
 
 public class EndNode extends CommentNode implements Cloneable {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 3994127423056726880L;
 
 	/*
 	 * (non-Javadoc)

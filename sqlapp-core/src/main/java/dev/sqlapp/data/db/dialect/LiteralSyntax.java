@@ -43,8 +43,8 @@ public class LiteralSyntax {
 	 */
 	public enum Backslash {
 		/**
-		 * Not known, because it depends on the database or connection settings:
-		 * values containing a backslash are refused.
+		 * Not known, because it depends on the database or connection settings: values
+		 * containing a backslash are refused.
 		 */
 		REJECTED,
 		/** An ordinary character, as in standard SQL. */
@@ -91,14 +91,14 @@ public class LiteralSyntax {
 	 * Renders a value as an SQL string literal.
 	 * <p>
 	 * The default encloses the value in {@code '} and doubles {@code '}. With
-	 * {@link Backslash#REJECTED} a value containing a backslash is refused,
-	 * because its meaning depends on the database or connection.
+	 * {@link Backslash#REJECTED} a value containing a backslash is refused, because
+	 * its meaning depends on the database or connection.
 	 * </p>
 	 *
 	 * @param value value
 	 * @return string literal, or {@code null} for {@code null}
-	 * @throws IllegalArgumentException when the value contains a NUL character,
-	 *                                  or a backslash that is refused
+	 * @throws IllegalArgumentException when the value contains a NUL character, or
+	 *                                  a backslash that is refused
 	 */
 	public String toStringLiteral(final String value) {
 		if (value == null) {
@@ -141,9 +141,8 @@ public class LiteralSyntax {
 
 	/**
 	 * Renders a column value as an SQL literal with the converter, formatter and
-	 * literal prefix and suffix of the column's data type. {@code null} becomes
-	 * the column default of a NOT NULL column that has one, otherwise
-	 * {@code NULL}.
+	 * literal prefix and suffix of the column's data type. {@code null} becomes the
+	 * column default of a NOT NULL column that has one, otherwise {@code NULL}.
 	 *
 	 * @param column column
 	 * @param value  value

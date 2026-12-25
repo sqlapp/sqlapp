@@ -19,7 +19,6 @@
 
 package dev.sqlapp.jdbc.sql.node;
 
-import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
@@ -49,11 +48,7 @@ import dev.sqlapp.util.SeparatedStringBuilder;
 import dev.sqlapp.util.eval.CachedEvaluator;
 import dev.sqlapp.util.eval.mvel.CachedMvelEvaluator;
 
-public abstract class Node implements Comparator<Node>, Serializable, Cloneable, Comparable<Node> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 2889174869094179897L;
+public abstract class Node implements Comparator<Node>, Cloneable, Comparable<Node> {
 
 	private Dialect dialect;
 

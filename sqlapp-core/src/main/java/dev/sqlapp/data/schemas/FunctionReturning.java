@@ -49,10 +49,6 @@ public class FunctionReturning extends AbstractDbObject<FunctionReturning>
 		implements HasParent<Function>, DataTypeSetProperties<FunctionReturning>, NameProperty<FunctionReturning>,
 		DefinitionProperty<FunctionReturning>, FunctionReturningReferenceTableProperty<FunctionReturning> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 5048992706883015188L;
 	/** 変数名 */
 	private String name = null;
 	/** 最大長 */

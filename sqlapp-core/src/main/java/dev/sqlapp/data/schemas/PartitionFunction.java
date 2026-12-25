@@ -48,8 +48,6 @@ public final class PartitionFunction extends AbstractNamedObject<PartitionFuncti
 		implements HasParent<PartitionFunctionCollection>, DataTypeLengthProperties<PartitionFunction>,
 		PrecisionProperty<PartitionFunction>, BoundaryValueOnRightProperty<PartitionFunction>,
 		PartitionFunctionValuesProperty<PartitionFunction> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1L;
 	/**
 	 * java.sql.Types(VARCHAR,CHAR…)
 	 */

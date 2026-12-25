@@ -21,7 +21,6 @@ package dev.sqlapp.util;
 
 import static dev.sqlapp.util.CommonUtils.isEmpty;
 
-import java.io.Serializable;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
@@ -65,12 +64,7 @@ import dev.sqlapp.jdbc.sql.ParameterDirection;
  * @author satoh
  * 
  */
-public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Serializable, Cloneable {
-
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 8626853738386921275L;
+public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Cloneable {
 
 	private StringBuilder builder = new StringBuilder(256);
 	/**
@@ -101,7 +95,9 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Seri
 	private boolean appendAutoSpace = true;
 	private boolean forceQuoteNames;
 
-	/** Always quote raw names, including reserved words; do not pass quoted tokens. */
+	/**
+	 * Always quote raw names, including reserved words; do not pass quoted tokens.
+	 */
 	public T setForceQuoteNames(boolean forceQuoteNames) {
 		this.forceQuoteNames = forceQuoteNames;
 		return instance();

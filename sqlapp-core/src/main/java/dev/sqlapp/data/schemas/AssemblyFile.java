@@ -43,8 +43,6 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 public final class AssemblyFile extends AbstractNamedObject<AssemblyFile>
 		implements HasParent<AssemblyFileCollection>, ContentProperty<AssemblyFile> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = 5364113040918889046L;
 	/** ファイルのバイナリ */
 	private byte[] content = null;
 

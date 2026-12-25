@@ -26,6 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -33,6 +35,107 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
 public class AbstractNamedObjectCollectionTest {
+	@Test
+	void getAllOverloadsPreserveRequestOrderAndRepeatedNames() {
+		final TableCollection tables = new TableCollection();
+		final Table a = new Table("A");
+		final Table b = new Table("B");
+		tables.addAll(List.of(a, b));
+		final List<String> names = List.of("B", "A", "B");
+		final List<Table> expected = List.of(b, a, b);
+		assertEquals(expected, tables.getAll("B", "A", "B"));
+		assertEquals(expected, tables.getAll(names));
+		assertEquals(expected, tables.getAll((Collection<String>) names));
+		assertSame(b, tables.getAll(names).get(0));
+		assertTrue(tables.getAll().isEmpty());
+		assertTrue(tables.getAll(List.of()).isEmpty());
+		assertTrue(tables.getAll((Collection<String>) List.<String>of()).isEmpty());
+	}
+
+	@Test
+	void everyGetAllOverloadReportsTheMissingName() {
+		final TableCollection tables = new TableCollection();
+		tables.add(new Table("A"));
+		final List<String> names = List.of("A", "MISSING");
+		final List<IllegalArgumentException> failures = List.of(
+				assertThrows(IllegalArgumentException.class, () -> tables.getAll("A", "MISSING")),
+				assertThrows(IllegalArgumentException.class, () -> tables.getAll(names)),
+				assertThrows(IllegalArgumentException.class, () -> tables.getAll((Collection<String>) names)));
+		for (final IllegalArgumentException failure : failures) {
+			assertTrue(failure.getMessage().contains("MISSING"));
+			assertTrue(failure.getMessage().contains("TableCollection"));
+		}
+		assertEquals(List.of("A"), names(tables));
+	}
+
+	@Test
+	void getAllPresentSkipsOnlyMissingNamesAndPreservesOrderAndDuplicates() {
+		final TableCollection tables = new TableCollection();
+		final Table a = new Table("A");
+		final Table b = new Table("B");
+		tables.addAll(List.of(a, b));
+		final List<String> names = List.of("B", "MISSING", "A", "B");
+		final List<Table> expected = List.of(b, a, b);
+		assertEquals(expected, tables.getAllPresent("B", "MISSING", "A", "B"));
+		assertEquals(expected, tables.getAllPresent(names));
+		assertEquals(expected, tables.getAllPresent((Collection<String>) names));
+		assertTrue(tables.getAllPresent().isEmpty());
+		assertTrue(tables.getAllPresent(List.of()).isEmpty());
+		assertTrue(tables.getAllPresent("MISSING").isEmpty());
+	}
+
+	@Test
+	void bulkLookupsRejectNullInputsAndNamesEvenWhenUnnamedObjectsExist() {
+		final TableCollection tables = new TableCollection();
+		tables.add(new Table());
+		assertThrows(NullPointerException.class, () -> tables.getAll((String[]) null));
+		assertThrows(NullPointerException.class, () -> tables.getAll((List<String>) null));
+		assertThrows(NullPointerException.class, () -> tables.getAll((Collection<String>) null));
+		assertThrows(NullPointerException.class, () -> tables.getAll((String) null));
+		assertThrows(NullPointerException.class, () -> tables.getAll(Arrays.asList((String) null)));
+		assertThrows(NullPointerException.class,
+				() -> tables.getAll((Collection<String>) Arrays.asList((String) null)));
+		assertThrows(NullPointerException.class, () -> tables.getAllPresent((String[]) null));
+		assertThrows(NullPointerException.class, () -> tables.getAllPresent((Collection<String>) null));
+		assertThrows(NullPointerException.class, () -> tables.getAllPresent((String) null));
+		assertThrows(NullPointerException.class, () -> tables.getAllPresent(Arrays.asList((String) null)));
+	}
+
+	@Test
+	void nameLookupsRespectCaseSensitivityAndIgnoreCaseSearchIsExplicit() {
+		final TableCollection tables = new TableCollection();
+		final Table table = new Table("ORDERS");
+		tables.add(table);
+		assertTrue(tables.find("orders").isEmpty());
+		assertEquals(List.of(table), tables.find("ORDERS"));
+		assertEquals(List.of(table), tables.findIgnoreCase("orders"));
+		assertTrue(tables.getAllPresent("orders").isEmpty());
+		assertThrows(IllegalArgumentException.class, () -> tables.getAll("orders"));
+		tables.setCaseSensitive(false);
+		assertEquals(List.of(table), tables.find("orders"));
+		assertEquals(List.of(table), tables.getAll("orders"));
+		assertEquals(List.of(table), tables.getAllPresent("orders"));
+		tables.setCaseSensitive(true);
+		assertTrue(tables.find("orders").isEmpty());
+		assertThrows(IllegalArgumentException.class, () -> tables.getAll("orders"));
+		assertEquals(List.of(table), tables.findIgnoreCase("orders"));
+		assertTrue(tables.findIgnoreCase("MISSING").isEmpty());
+	}
+
+	@Test
+	void findReturnsEveryRoutineOverloadAndBulkLookupAcceptsSpecificNames() {
+		final FunctionCollection functions = new FunctionCollection();
+		final Function first = new Function("F").setSpecificNameLiteral("F_INT");
+		final Function second = new Function("F").setSpecificNameLiteral("F_TEXT");
+		functions.addAll(List.of(first, second));
+		assertEquals(List.of(first, second), functions.find("F"));
+		assertTrue(functions.find("f").isEmpty());
+		assertEquals(List.of(first, second), functions.findIgnoreCase("f"));
+		assertTrue(functions.find("F_INT").isEmpty());
+		assertTrue(functions.findIgnoreCase("f_int").isEmpty());
+		assertEquals(List.of(second, first, second), functions.getAll("F_TEXT", "F_INT", "F_TEXT"));
+		assertEquals(List.of(first), functions.getAllPresent("F_INT", "MISSING"));
+	}
 
 	@Test
 	public void setCaseSensitiveRebuildsNameLookupAfterMapsWereBuilt() {

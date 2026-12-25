@@ -3,9 +3,11 @@ package dev.sqlapp.jdbc.transform;
 
 import java.util.List;
 
-/** Read-only explanation and safety checks shared by structural model rebuilds. */
-public record MigrationModelRebuildPlan(String relation, List<String> dependentViews,
-		List<String> losses, List<String> refusals) {
+/**
+ * Read-only explanation and safety checks shared by structural model rebuilds.
+ */
+public record MigrationModelRebuildPlan(String relation, List<String> dependentViews, List<String> losses,
+		List<String> refusals) {
 	public MigrationModelRebuildPlan {
 		java.util.Objects.requireNonNull(relation);
 		dependentViews = List.copyOf(dependentViews);
@@ -15,14 +17,13 @@ public record MigrationModelRebuildPlan(String relation, List<String> dependentV
 
 	public void requireAllowed() {
 		if (!refusals.isEmpty())
-			throw new IllegalArgumentException("Structural rebuild of " + relation
-					+ " is refused; nothing was changed:" + refusals.stream()
-							.map(reason -> System.lineSeparator() + "  " + reason)
+			throw new IllegalArgumentException("Structural rebuild of " + relation + " is refused; nothing was changed:"
+					+ refusals.stream().map(reason -> System.lineSeparator() + "  " + reason)
 							.collect(java.util.stream.Collectors.joining()));
 	}
 
 	public String describe(String reason) {
-		return "rebuild " + relation + " (" + reason + "); recreates views " + dependentViews
-				+ "; loses " + (losses.isEmpty() ? "nothing sqlapp knows of" : losses.toString());
+		return "rebuild " + relation + " (" + reason + "); recreates views " + dependentViews + "; loses "
+				+ (losses.isEmpty() ? "nothing sqlapp knows of" : losses.toString());
 	}
 }

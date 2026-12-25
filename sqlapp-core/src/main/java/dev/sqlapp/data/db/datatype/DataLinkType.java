@@ -32,8 +32,6 @@ import dev.sqlapp.data.converter.URLConverter;
  */
 public class DataLinkType extends AbstractNoSizeType<DataLinkType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */

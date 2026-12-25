@@ -46,11 +46,6 @@ public class OperatorFamily extends AbstractDbObject<OperatorFamily> implements 
 		SchemaNameProperty<OperatorFamily>, OperatorClassNameProperty<OperatorFamily>, OperatorProperty<OperatorFamily>,
 		StrategyNumberProperty<OperatorFamily> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -3913177606695063831L;
-
 	public OperatorFamily() {
 
 	}

@@ -36,8 +36,7 @@ import java.util.regex.Pattern;
  */
 public class IdentifierSyntax {
 
-	private static final Pattern PLAIN_IDENTIFIER = Pattern.compile("[a-z_$][a-z0-9_$]*",
-			Pattern.CASE_INSENSITIVE);
+	private static final Pattern PLAIN_IDENTIFIER = Pattern.compile("[a-z_$][a-z0-9_$]*", Pattern.CASE_INSENSITIVE);
 
 	private final char openQuote;
 
@@ -66,12 +65,11 @@ public class IdentifierSyntax {
 
 	/**
 	 * @param openQuote       opening quote character
-	 * @param closeQuote      closing quote character, doubled inside a quoted
-	 *                        name
+	 * @param closeQuote      closing quote character, doubled inside a quoted name
 	 * @param defaultCase     case the database gives unquoted names
-	 * @param storesMixedCase whether unquoted names keep the case they were
-	 *                        written in, so {@link #nativeCaseString(String)}
-	 *                        leaves them unchanged
+	 * @param storesMixedCase whether unquoted names keep the case they were written
+	 *                        in, so {@link #nativeCaseString(String)} leaves them
+	 *                        unchanged
 	 */
 	public IdentifierSyntax(final char openQuote, final char closeQuote, final DefaultCase defaultCase,
 			final boolean storesMixedCase) {
@@ -211,10 +209,9 @@ public class IdentifierSyntax {
 	}
 
 	/**
-	 * Converts an unquoted name to the case the database stores it in. Names
-	 * are unchanged when the database {@link #storesMixedCaseIdentifiers() keeps
-	 * their case}; with {@link DefaultCase#LowerCase} a quoted name is also
-	 * unchanged.
+	 * Converts an unquoted name to the case the database stores it in. Names are
+	 * unchanged when the database {@link #storesMixedCaseIdentifiers() keeps their
+	 * case}; with {@link DefaultCase#LowerCase} a quoted name is also unchanged.
 	 *
 	 * @param value name
 	 * @return the name in the stored case

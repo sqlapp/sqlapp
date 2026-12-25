@@ -24,9 +24,6 @@ import java.util.function.Supplier;
 public final class AssemblyFileCollection extends AbstractNamedObjectCollection<AssemblyFile>
 		implements HasParent<Assembly>, NewElement<AssemblyFile, AssemblyFileCollection> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -1098985877736989046L;
-
 	/**
 	 * コンストラクタ
 	 */

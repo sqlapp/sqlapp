@@ -47,7 +47,8 @@ public final class IndexPlanner {
 		for (IndexPolicy policy : policies) {
 			List<IndexPlanIssue> list = issues.computeIfAbsent(policy.id(), k -> new ArrayList<>());
 			if (result.containsKey(policy.id())) {
-				list.add(IndexPlanIssue.error(IndexPlanIssue.Code.DUPLICATE_POLICY_ID, "duplicate policy id " + policy.id()));
+				list.add(IndexPlanIssue.error(IndexPlanIssue.Code.DUPLICATE_POLICY_ID,
+						"duplicate policy id " + policy.id()));
 				continue;
 			}
 			List<TableIdentity> selected = new ArrayList<>();
@@ -95,10 +96,13 @@ public final class IndexPlanner {
 		String table = dot < 0 ? name : name.substring(dot + 1);
 		List<TableIdentity> exact = tables.stream()
 				.filter(t -> t.tableName().equals(table) && (schema == null || t.schemaName().equals(schema))).toList();
-		List<TableIdentity> found = exact.isEmpty() ? tables.stream()
-				.filter(t -> t.tableName().equalsIgnoreCase(table)
-						&& (schema == null || t.schemaName().equalsIgnoreCase(schema)))
-				.toList() : exact;
+		List<TableIdentity> found = exact
+				.isEmpty()
+						? tables.stream()
+								.filter(t -> t.tableName().equalsIgnoreCase(table)
+										&& (schema == null || t.schemaName().equalsIgnoreCase(schema)))
+								.toList()
+						: exact;
 		if (found.isEmpty()) {
 			issues.add(IndexPlanIssue.error(IndexPlanIssue.Code.TABLE_NOT_FOUND, "table " + name + " is not found"));
 			return null;
@@ -153,9 +157,8 @@ public final class IndexPlanner {
 						measurement.key() + ": " + String.join("; ", item.reasons())));
 			}
 			if (measurement.paused() != null) {
-				all.add(IndexPlanIssue.warning(IndexPlanIssue.Code.PAUSED_REBUILD,
-						measurement.target() + " has a paused resumable rebuild ("
-								+ measurement.paused().percentComplete() + "% done)"));
+				all.add(IndexPlanIssue.warning(IndexPlanIssue.Code.PAUSED_REBUILD, measurement.target()
+						+ " has a paused resumable rebuild (" + measurement.paused().percentComplete() + "% done)"));
 			}
 			items.add(item);
 		}
@@ -245,8 +248,8 @@ public final class IndexPlanner {
 		boolean resumable = false;
 		if (settings.resumable() != Resumable.OFF && !settings.sortInTempdb()) {
 			String resumableProblem = !online ? "the rebuild is offline"
-					: !environment.resumable() ? environment.product() + " " + environment.majorVersion()
-							+ " has no resumable rebuild"
+					: !environment.resumable()
+							? environment.product() + " " + environment.majorVersion() + " has no resumable rebuild"
 							: m.resumableRestriction();
 			if (resumableProblem == null) {
 				resumable = true;
@@ -271,8 +274,8 @@ public final class IndexPlanner {
 			return "the index has text, ntext or image data";
 		}
 		if (m.maxLob() && !environment.onlineMaxLob()) {
-			return "the index has (max) or xml data, which " + environment.product() + " "
-					+ environment.majorVersion() + " cannot rebuild online";
+			return "the index has (max) or xml data, which " + environment.product() + " " + environment.majorVersion()
+					+ " cannot rebuild online";
 		}
 		if (m.partitioned() && !environment.onlineSinglePartition()) {
 			return environment.product() + " " + environment.majorVersion()

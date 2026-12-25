@@ -50,11 +50,6 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 public class OutputVariableNode extends CommentNode implements Cloneable {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1700573849729755073L;
-
-	/**
 	 * 出力方法
 	 */
 	public enum OutputMode {

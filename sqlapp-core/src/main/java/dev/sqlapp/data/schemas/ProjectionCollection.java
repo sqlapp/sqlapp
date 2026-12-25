@@ -6,7 +6,6 @@ import java.util.function.Supplier;
 /** Schema-owned physical projections, separate from views and indexes. */
 public final class ProjectionCollection extends AbstractSchemaObjectCollection<Projection>
 		implements HasParent<Schema>, NewElement<Projection, ProjectionCollection> {
-	private static final long serialVersionUID = 1L;
 
 	protected ProjectionCollection() {
 	}

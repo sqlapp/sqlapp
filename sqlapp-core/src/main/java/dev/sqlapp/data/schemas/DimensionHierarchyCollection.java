@@ -27,10 +27,6 @@ import java.util.function.Supplier;
  */
 public class DimensionHierarchyCollection extends AbstractSchemaObjectCollection<DimensionHierarchy>
 		implements HasParent<Dimension>, NewElement<DimensionHierarchy, DimensionHierarchyCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 
 	/**
 	 * コンストラクタ

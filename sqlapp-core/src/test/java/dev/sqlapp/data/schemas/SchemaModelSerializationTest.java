@@ -9,11 +9,36 @@ import java.io.NotSerializableException;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
 
+import dev.sqlapp.data.db.datatype.BitStringJdbcTypeHandler;
+import dev.sqlapp.data.db.datatype.DbDataType;
+import dev.sqlapp.data.db.datatype.DbDataTypeCollection;
+import dev.sqlapp.data.db.datatype.DefaultJdbcTypeHandler;
+import dev.sqlapp.data.db.datatype.JavaTimeJdbcTypeHandler;
+import dev.sqlapp.data.db.datatype.StandardIntervalJdbcTypeHandler;
+import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.resolver.VersionResolver;
+import dev.sqlapp.data.db.dialect.util.StringHolder;
+import dev.sqlapp.data.db.metadata.ReaderOptions;
+import dev.sqlapp.data.db.metadata.SqlNodeCache;
+import dev.sqlapp.data.db.sql.TableOptions;
+import dev.sqlapp.data.parameter.ParametersContext;
+import dev.sqlapp.jdbc.bulk.BulkUpsertDuplicateRowSelector;
+import dev.sqlapp.jdbc.sql.BindParameter;
+import dev.sqlapp.jdbc.sql.SqlParameterCollection;
+import dev.sqlapp.jdbc.sql.node.Node;
+import dev.sqlapp.thread.ThreadContext;
+import dev.sqlapp.util.AbstractSqlBuilder;
+import dev.sqlapp.util.DiffStringBuilder;
+import dev.sqlapp.util.HashCodeBuilder;
+import dev.sqlapp.util.SeparatedStringBuilder;
+import dev.sqlapp.util.ToStringBuilder;
+import dev.sqlapp.util.iterator.AbstractObjectIterator;
+
 import org.junit.jupiter.api.Test;
 
 /**
- * The Schema model is not Java-serializable; Schema XML is its persistence
- * format and clone() its copy mechanism.
+ * The Schema model and runtime/dialect/builder types are not Java-serializable;
+ * Schema XML is the persistence format and clone() the copy mechanism.
  */
 class SchemaModelSerializationTest {
 
@@ -23,6 +48,19 @@ class SchemaModelSerializationTest {
 				Column.class, Index.class, Row.class, RowCollection.class, ColumnCollection.class,
 				ColumnPrivilegeCollection.class, DbInfo.class, DbInfoEntry.class, ProductVersionInfo.class,
 				TypeStructure.class, AbstractDifference.class }) {
+			assertFalse(Serializable.class.isAssignableFrom(type), type.getName());
+		}
+	}
+
+	@Test
+	void dialectRuntimeBuilderAndIteratorTypesAreNotSerializable() {
+		for (final Class<?> type : new Class<?>[] { Dialect.class, VersionResolver.class, StringHolder.class,
+				DbDataType.class, DbDataTypeCollection.class, BitStringJdbcTypeHandler.class,
+				DefaultJdbcTypeHandler.class, JavaTimeJdbcTypeHandler.class, StandardIntervalJdbcTypeHandler.class,
+				ReaderOptions.class, SqlNodeCache.class, TableOptions.class, ParametersContext.class,
+				BulkUpsertDuplicateRowSelector.class, BindParameter.class, SqlParameterCollection.class, Node.class,
+				ThreadContext.class, AbstractSqlBuilder.class, DiffStringBuilder.class, HashCodeBuilder.class,
+				SeparatedStringBuilder.class, ToStringBuilder.class, AbstractObjectIterator.class }) {
 			assertFalse(Serializable.class.isAssignableFrom(type), type.getName());
 		}
 	}

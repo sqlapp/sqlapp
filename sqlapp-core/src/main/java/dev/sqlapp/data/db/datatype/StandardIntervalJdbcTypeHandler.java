@@ -13,8 +13,7 @@ import dev.sqlapp.data.schemas.Column;
  * Exact text-based JDBC interval handling; vendor subclasses own binding
  * strategy and limits.
  */
-public class StandardIntervalJdbcTypeHandler implements IntervalTypeHandler, java.io.Serializable {
-	private static final long serialVersionUID = 1L;
+public class StandardIntervalJdbcTypeHandler implements IntervalTypeHandler {
 	private final DataType type;
 	private final int minimumPrecision;
 	private final int maximumPrecision;

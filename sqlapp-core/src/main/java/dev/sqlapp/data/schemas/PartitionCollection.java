@@ -29,10 +29,6 @@ import java.util.function.Supplier;
  */
 public final class PartitionCollection extends AbstractSchemaObjectCollection<Partition>
 		implements HasParent<Partitioning>, NewElement<Partition, PartitionCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4116997309234290247L;
 
 	/**
 	 * コンストラクタ

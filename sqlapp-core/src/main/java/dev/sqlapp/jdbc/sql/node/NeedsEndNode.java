@@ -24,11 +24,6 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 public abstract class NeedsEndNode extends CommentNode {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 8777526137788125662L;
-
-	/**
 	 * 子供の全要素のevalを実施する
 	 * 
 	 * @param context

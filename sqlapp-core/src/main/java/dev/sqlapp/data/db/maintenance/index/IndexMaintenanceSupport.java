@@ -8,9 +8,9 @@ import java.util.List;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 
 /**
- * Dialect operations of index maintenance. All catalog reads are set-based:
- * one statement measures every index of the requested tables. The session
- * lock and timeouts come from
+ * Dialect operations of index maintenance. All catalog reads are set-based: one
+ * statement measures every index of the requested tables. The session lock and
+ * timeouts come from
  * {@link dev.sqlapp.data.db.dialect.Dialect#createMaintenanceSessionSupport()}.
  */
 public interface IndexMaintenanceSupport {
@@ -26,10 +26,10 @@ public interface IndexMaintenanceSupport {
 	List<TableIdentity> tables(Connection connection) throws SQLException;
 
 	/**
-	 * Measures every index partition of the tables, normalized to the leaf level
-	 * of the in-row data. An index that is not measured (disabled, heap,
-	 * columnstore and so on) is returned with {@code measured == false}, so that
-	 * its exclusion is reported.
+	 * Measures every index partition of the tables, normalized to the leaf level of
+	 * the in-row data. An index that is not measured (disabled, heap, columnstore
+	 * and so on) is returned with {@code measured == false}, so that its exclusion
+	 * is reported.
 	 *
 	 * @param tableIds object IDs of the tables
 	 * @param mode     scan mode
@@ -43,8 +43,7 @@ public interface IndexMaintenanceSupport {
 	String readPermissionProblem(Connection connection) throws SQLException;
 
 	/**
-	 * @return why the user cannot alter the indexes of the table, or
-	 *         {@code null}
+	 * @return why the user cannot alter the indexes of the table, or {@code null}
 	 */
 	String alterPermissionProblem(Connection connection, TableIdentity table) throws SQLException;
 
@@ -54,8 +53,7 @@ public interface IndexMaintenanceSupport {
 	/**
 	 * @param item               a {@code REBUILD} item
 	 * @param settings           the rebuild settings of the policy
-	 * @param maxDurationMinutes {@code MAX_DURATION} of a resumable rebuild, from
-	 *                           1
+	 * @param maxDurationMinutes {@code MAX_DURATION} of a resumable rebuild, from 1
 	 * @return {@code ALTER INDEX ... REBUILD} of the index partition
 	 */
 	String rebuild(IndexPlanItem item, IndexPolicy.Rebuild settings, long maxDurationMinutes);

@@ -34,11 +34,6 @@ public final class IndexCollection extends AbstractSchemaObjectCollection<Index>
 		implements Cloneable, HasParent<Table>, NewElement<Index, IndexCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6007580646027193828L;
-
-	/**
 	 * コンストラクタ
 	 * 
 	 * @param jobTable
@@ -157,7 +152,8 @@ public final class IndexCollection extends AbstractSchemaObjectCollection<Index>
 	 */
 	@Override
 	public Index find(Index obj) {
-		// A matching name anywhere in the collection wins over a same-key index before it.
+		// A matching name anywhere in the collection wins over a same-key index before
+		// it.
 		if (obj.getName() != null) {
 			for (Index index : this) {
 				if (eq(index.getTableName(), obj.getTableName()) && eq(index.getName(), obj.getName())) {

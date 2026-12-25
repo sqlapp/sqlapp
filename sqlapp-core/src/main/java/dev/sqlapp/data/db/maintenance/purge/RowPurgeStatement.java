@@ -6,8 +6,8 @@ import java.util.Objects;
 import java.util.function.UnaryOperator;
 
 /**
- * One statement of row purge with its parameters in bind order. A parameter is a
- * value, {@link Marker#CUTOFF} for the effective cutoff of the run, or
+ * One statement of row purge with its parameters in bind order. A parameter is
+ * a value, {@link Marker#CUTOFF} for the effective cutoff of the run, or
  * {@link Marker#LIMIT} for the row limit of the batch or the count.
  */
 public record RowPurgeStatement(String sql, List<Object> parameters) {

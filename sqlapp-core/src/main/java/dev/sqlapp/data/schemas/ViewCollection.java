@@ -29,10 +29,6 @@ import dev.sqlapp.data.schemas.function.AddDbObjectPredicate;
  * 
  */
 public final class ViewCollection extends TableCollection {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -2475015269706867532L;
 
 	/**
 	 * コンストラクタ

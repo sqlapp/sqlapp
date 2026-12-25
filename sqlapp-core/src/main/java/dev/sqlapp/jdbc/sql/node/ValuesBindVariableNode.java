@@ -42,10 +42,6 @@ import dev.sqlapp.util.SeparatedStringBuilder;
  *
  */
 public class ValuesBindVariableNode extends NeedsEndNode {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 8430153028619529776L;
 
 	@Override
 	public void setExpression(final String expression) {

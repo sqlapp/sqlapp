@@ -28,11 +28,6 @@ public abstract class AbstractDbObjectCollection<T extends AbstractDbObject<? su
 		extends AbstractBaseDbObjectCollection<T> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 4540018510759477211L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected AbstractDbObjectCollection() {

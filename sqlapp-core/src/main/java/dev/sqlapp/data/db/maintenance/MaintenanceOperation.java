@@ -13,7 +13,9 @@ public enum MaintenanceOperation {
 	PARTITION_FINALIZE(MaintenanceKind.PARTITIONS),
 	/** Drop an expired partition directly (ClickHouse, Vertica). */
 	PARTITION_DROP(MaintenanceKind.PARTITIONS),
-	/** Move an expired partition to another table directly (ClickHouse, Vertica). */
+	/**
+	 * Move an expired partition to another table directly (ClickHouse, Vertica).
+	 */
 	PARTITION_MOVE(MaintenanceKind.PARTITIONS),
 	/** Move a table detached by an earlier run to the archive schema. */
 	DETACHED_TABLE_ARCHIVE(MaintenanceKind.PARTITIONS),

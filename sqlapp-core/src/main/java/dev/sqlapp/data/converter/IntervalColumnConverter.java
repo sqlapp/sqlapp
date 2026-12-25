@@ -10,9 +10,9 @@ import dev.sqlapp.data.interval.IntervalValue;
 /**
  * Converter for interval columns. Values are {@link IntervalValue}. Text may be
  * canonical ({@code P14M}), a qualified SQL literal, or, for a standard column
- * qualifier such as YEAR TO MONTH, the bare SQL payload ({@code 1-2}). Output is
- * always the canonical format. Database ranges and precisions are enforced by
- * the dialect JDBC handlers, not here.
+ * qualifier such as YEAR TO MONTH, the bare SQL payload ({@code 1-2}). Output
+ * is always the canonical format. Database ranges and precisions are enforced
+ * by the dialect JDBC handlers, not here.
  */
 public final class IntervalColumnConverter extends AbstractConverter<IntervalValue> {
 	private static final long serialVersionUID = 1L;

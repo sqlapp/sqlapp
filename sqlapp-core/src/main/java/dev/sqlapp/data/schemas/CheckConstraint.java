@@ -35,10 +35,6 @@ import dev.sqlapp.util.ToStringBuilder;
  * 
  */
 public class CheckConstraint extends Constraint implements ExpressionProperty<CheckConstraint> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -3296514394919641856L;
 	/** 制約式 */
 	private String expression = null;
 

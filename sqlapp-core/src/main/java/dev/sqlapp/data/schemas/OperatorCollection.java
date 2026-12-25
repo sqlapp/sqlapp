@@ -29,10 +29,6 @@ import java.util.function.Supplier;
  */
 public final class OperatorCollection extends AbstractSchemaObjectCollection<Operator>
 		implements HasParent<Schema>, NewElement<Operator, OperatorCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1162358906606468831L;
 
 	/**
 	 * コンストラクタ

@@ -23,8 +23,8 @@ public final class BulkUpsertResolver {
 	}
 
 	public static BulkUpsertExecutor resolve(final Dialect dialect) {
-		return find(dialect).orElseThrow(() -> new IllegalArgumentException(
-				"No bulk upsert provider supports: " + dialect.getProductName()));
+		return find(dialect).orElseThrow(
+				() -> new IllegalArgumentException("No bulk upsert provider supports: " + dialect.getProductName()));
 	}
 
 	/** The executor for the dialect, or empty when no provider supports it. */

@@ -19,7 +19,6 @@
 
 package dev.sqlapp.data.db.datatype;
 
-import java.io.Serializable;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -30,11 +29,7 @@ import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.converter.DefaultConverter;
 import dev.sqlapp.data.converter.JdbcConvertObject;
 
-public class DefaultJdbcTypeHandler implements Serializable, JdbcTypeHandler {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7620601581332242273L;
+public class DefaultJdbcTypeHandler implements JdbcTypeHandler {
 	/**
 	 * 取得するオブジェクトのjava.sql.Types
 	 */
@@ -65,8 +60,8 @@ public class DefaultJdbcTypeHandler implements Serializable, JdbcTypeHandler {
 
 	/**
 	 * Interval values travel as SQL interval text: the standard payload of the
-	 * qualifier (YEAR TO MONTH binds "+1-02"). INTERVAL and the non-standard
-	 * YEAR TO DAY have no standard payload and use canonical sqlapp text.
+	 * qualifier (YEAR TO MONTH binds "+1-02"). INTERVAL and the non-standard YEAR
+	 * TO DAY have no standard payload and use canonical sqlapp text.
 	 */
 	private static Converter<?> intervalConverter(final DataType type) {
 		try {

@@ -19,7 +19,6 @@
 
 package dev.sqlapp.data.schemas.function;
 
-
 public interface RowColumnStringFunction extends RowColumnValueFunction<String, String> {
 
 }

@@ -46,9 +46,6 @@ public abstract class ArgumentRoutine<T extends ArgumentRoutine<T>> extends Rout
 		SpecificNameProperty<T>, DeterministicProperty<T>, ParallelProperty<T>, SqlDataAccessProperty<T>,
 		SqlSecurityProperty<T>, SavepointLevelProperty<T>, MaxDynamicResultSetsProperty<T>, ArgumentsProperty<T> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = 8421121636119616875L;
-
 	/**
 	 * コンストラクタ
 	 */

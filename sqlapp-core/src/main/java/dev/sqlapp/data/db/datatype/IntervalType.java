@@ -26,8 +26,6 @@ package dev.sqlapp.data.db.datatype;
  *
  */
 public class IntervalType extends AbstractPrecisionType<IntervalType> {
-	/** serialVersionUID */
-	private static final long serialVersionUID = -7497350633746969197L;
 
 	/**
 	 * コンストラクタ

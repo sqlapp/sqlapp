@@ -31,10 +31,6 @@ import dev.sqlapp.util.CommonUtils;
  */
 public class TableCollection extends AbstractSchemaObjectCollection<Table>
 		implements HasParent<Schema>, RowIteratorHandlerProperty<TableCollection>, NewElement<Table, TableCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -2475015269706867532L;
 
 	/**
 	 * コンストラクタ

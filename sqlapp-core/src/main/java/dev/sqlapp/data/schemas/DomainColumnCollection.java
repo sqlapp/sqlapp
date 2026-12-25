@@ -5,7 +5,6 @@ import java.util.function.Supplier;
 
 public final class DomainColumnCollection extends AbstractSchemaObjectCollection<DomainColumn>
 		implements HasParent<Domain>, NewElement<DomainColumn, DomainColumnCollection> {
-	private static final long serialVersionUID = 1L;
 
 	public DomainColumnCollection() {
 	}

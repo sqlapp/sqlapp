@@ -31,11 +31,6 @@ public final class PublicDbLinkCollection extends AbstractNamedObjectCollection<
 		implements HasParent<Catalog>, NewElement<PublicDbLink, PublicDbLinkCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -3353496481973619985L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected PublicDbLinkCollection() {

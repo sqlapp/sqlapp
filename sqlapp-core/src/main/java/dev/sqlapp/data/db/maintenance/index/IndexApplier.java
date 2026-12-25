@@ -23,19 +23,19 @@ import dev.sqlapp.data.db.maintenance.index.IndexPlanItem.Action;
 /**
  * Applies index maintenance table by table. For each table, under the shared
  * session run lock of the table, it measures the indexes again, decides,
- * compares with the approved plan, records the start and runs each operation
- * in its own statement with the {@code statementTimeout} of the policy.
+ * compares with the approved plan, records the start and runs each operation in
+ * its own statement with the {@code statementTimeout} of the policy.
  * <ul>
  * <li>No operation starts after the deadline of the run; the rest is
  * {@code DEFERRED_BUDGET}.</li>
  * <li>A resumable rebuild gets {@code MAX_DURATION} from the smaller of the
- * remaining run budget and {@code statementTimeout}; one that is paused at it is
- * {@code DEFERRED_BUDGET}, not rolled back.</li>
+ * remaining run budget and {@code statementTimeout}; one that is paused at it
+ * is {@code DEFERRED_BUDGET}, not rolled back.</li>
  * <li>A paused resumable rebuild that sqlapp started is resumed when the index
  * still needs a rebuild and aborted otherwise. One that sqlapp did not start is
  * reported and left alone, and the index is not touched.</li>
- * <li>An offline rebuild runs only with {@code INDEX_REBUILD_OFFLINE}; otherwise
- * its fallback runs, or it is {@code NOT_ALLOWED}.</li>
+ * <li>An offline rebuild runs only with {@code INDEX_REBUILD_OFFLINE};
+ * otherwise its fallback runs, or it is {@code NOT_ALLOWED}.</li>
  * </ul>
  * Each statement runs in auto-commit mode. A failed operation does not stop the
  * other indexes and tables.
@@ -78,7 +78,8 @@ public class IndexApplier {
 			MaintenanceRun run = new MaintenanceRun(runId, startedAt, startedAt,
 					dev.sqlapp.data.db.maintenance.DatabaseIdentity.UNKNOWN);
 			List<IndexItemResult> results = policies.stream().map(p -> new IndexItemResult(p.id(), null, null,
-					Status.UNSUPPORTED, null, 0, null, dialect.getProductName() + " has no index maintenance")).toList();
+					Status.UNSUPPORTED, null, 0, null, dialect.getProductName() + " has no index maintenance"))
+					.toList();
 			return new IndexApplyResult(run, results, false);
 		}
 		boolean autoCommit = connection.getAutoCommit();
@@ -101,8 +102,8 @@ public class IndexApplier {
 			}
 			if (problem != null) {
 				for (IndexPolicy policy : policies) {
-					context.results.add(new IndexItemResult(policy.id(), null, null, Status.NOT_APPLIED, null, 0, null,
-							problem));
+					context.results.add(
+							new IndexItemResult(policy.id(), null, null, Status.NOT_APPLIED, null, 0, null, problem));
 				}
 			} else {
 				context.environment = context.support.environment(connection);
@@ -134,8 +135,8 @@ public class IndexApplier {
 	private void applyPolicy(Context context, IndexPolicy policy, List<TableIdentity> tables,
 			List<IndexPlanIssue> issues) throws SQLException {
 		String invalid = policy.invalidCombination();
-		List<String> errors = new ArrayList<>(issues.stream()
-				.filter(i -> i.severity() == IndexPlanIssue.Severity.ERROR).map(IndexPlanIssue::message).toList());
+		List<String> errors = new ArrayList<>(issues.stream().filter(i -> i.severity() == IndexPlanIssue.Severity.ERROR)
+				.map(IndexPlanIssue::message).toList());
 		if (invalid != null) {
 			errors.add(invalid);
 		}
@@ -151,8 +152,8 @@ public class IndexApplier {
 		}
 		for (TableIdentity table : tables) {
 			if (budgetUsedUp(context)) {
-				context.results.add(new IndexItemResult(policy.id(), table, null, Status.DEFERRED_BUDGET, null, 0,
-						null, "the run budget is used up"));
+				context.results.add(new IndexItemResult(policy.id(), table, null, Status.DEFERRED_BUDGET, null, 0, null,
+						"the run budget is used up"));
 				continue;
 			}
 			applyTable(context, policy, table);
@@ -166,8 +167,8 @@ public class IndexApplier {
 	private void applyTable(Context context, IndexPolicy policy, TableIdentity table) throws SQLException {
 		Connection connection = context.connection;
 		if (!context.session.tryLockSession(connection, table)) {
-			context.results.add(new IndexItemResult(policy.id(), table, null, Status.DEFERRED_CONCURRENT, null, 0,
-					null, "another run holds the lock of the table"));
+			context.results.add(new IndexItemResult(policy.id(), table, null, Status.DEFERRED_CONCURRENT, null, 0, null,
+					"another run holds the lock of the table"));
 			return;
 		}
 		Map<String, String> saved = null;
@@ -176,8 +177,8 @@ public class IndexApplier {
 					policy.statementTimeout());
 			String permission = context.support.alterPermissionProblem(connection, table);
 			if (permission != null) {
-				context.results.add(new IndexItemResult(policy.id(), table, null, Status.NOT_APPLIED, null, 0, null,
-						permission));
+				context.results.add(
+						new IndexItemResult(policy.id(), table, null, Status.NOT_APPLIED, null, 0, null, permission));
 				return;
 			}
 			List<IndexMeasurement> measurements = context.support.measure(connection, List.of(table.id()),
@@ -225,7 +226,8 @@ public class IndexApplier {
 								+ m.paused().percentComplete() + "% done)");
 			}
 			if (!pausedHandled.add(m.indexId())) {
-				return result(policy, table, item, Status.NO_CHANGE, null, "the paused rebuild of the index was handled");
+				return result(policy, table, item, Status.NO_CHANGE, null,
+						"the paused rebuild of the index was handled");
 			}
 			if (budgetUsedUp(context)) {
 				return result(policy, table, item, Status.DEFERRED_BUDGET, null, "the run budget is used up");
@@ -314,8 +316,8 @@ public class IndexApplier {
 			IndexPlanItem pausedItem = new IndexPlanItem(item.measurement().withPaused(paused), item.action(),
 					item.online(), item.resumable(), item.fallback(), item.rule(), item.reasons());
 			return new IndexItemResult(policy.id(), table, pausedItem, Status.DEFERRED_BUDGET, sql, elapsed,
-					failure == null ? null : failure.getSQLState(),
-					"the resumable rebuild was paused" + (failure == null ? " at MAX_DURATION" : ": " + failure.getMessage()));
+					failure == null ? null : failure.getSQLState(), "the resumable rebuild was paused"
+							+ (failure == null ? " at MAX_DURATION" : ": " + failure.getMessage()));
 		}
 		if (failure != null) {
 			return new IndexItemResult(policy.id(), table, item, Status.FAILED, sql, elapsed, failure.getSQLState(),

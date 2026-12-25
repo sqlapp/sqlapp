@@ -31,8 +31,6 @@ import dev.sqlapp.data.geometry.Circle;
  */
 public class CircleType extends AbstractNoSizeType<CircleType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */

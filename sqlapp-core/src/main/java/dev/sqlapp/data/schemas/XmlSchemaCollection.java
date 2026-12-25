@@ -31,11 +31,6 @@ public final class XmlSchemaCollection extends AbstractSchemaObjectCollection<Xm
 		implements HasParent<Schema>, NewElement<XmlSchema, XmlSchemaCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected XmlSchemaCollection() {

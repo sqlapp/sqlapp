@@ -36,10 +36,6 @@ import dev.sqlapp.util.ToStringBuilder;
 abstract class AbstractPrivilege<T extends AbstractPrivilege<T>> extends AbstractDbObject<T>
 		implements Comparable<T>, GrantorNameProperty<T>, GranteeNameProperty<T>, PrivilegeProperty<T>,
 		GrantableProperty<T>, PrivilegeStateProperty<T> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
 	/** 権限付与を実行したユーザー */
 	private User grantor;
 	/** アクセス権を付与されたユーザーまたはロール */

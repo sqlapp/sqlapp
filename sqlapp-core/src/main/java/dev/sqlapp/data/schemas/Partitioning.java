@@ -78,11 +78,6 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 	}
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 8518120516204639184L;
-
-	/**
 	 * デフォルトコンストラクタ
 	 */
 	public Partitioning() {

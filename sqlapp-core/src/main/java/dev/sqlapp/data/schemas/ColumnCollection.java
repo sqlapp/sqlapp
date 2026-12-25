@@ -54,11 +54,6 @@ public final class ColumnCollection extends AbstractSchemaObjectCollection<Colum
 	}
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 4500961268819976110L;
-
-	/**
 	 * 指定した名称のカラムを追加します
 	 * 
 	 * @param name カラム名

@@ -19,8 +19,6 @@
 
 package dev.sqlapp.data.db.metadata;
 
-import java.io.Serializable;
-
 import dev.sqlapp.data.db.sql.AbstractBean;
 
 import lombok.Data;
@@ -34,11 +32,7 @@ import lombok.ToString;
 @Data
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true)
-public class ReaderOptions extends AbstractBean implements Serializable {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -2915653831151929039L;
+public class ReaderOptions extends AbstractBean {
 	/**
 	 * definitionを読み込める場合は読み込みを行うフラグ
 	 */

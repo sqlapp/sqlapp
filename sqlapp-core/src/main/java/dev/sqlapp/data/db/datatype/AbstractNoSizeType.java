@@ -23,11 +23,6 @@ import dev.sqlapp.data.db.datatype.util.SimpleColumnTypeMatcher;
 
 public abstract class AbstractNoSizeType<T extends DbDataType<T>> extends DbDataType<T> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 8982873757752848020L;
-
 	protected AbstractNoSizeType() {
 	}
 

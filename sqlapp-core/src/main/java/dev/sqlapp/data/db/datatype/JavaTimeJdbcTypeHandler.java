@@ -5,7 +5,6 @@
  */
 package dev.sqlapp.data.db.datatype;
 
-import java.io.Serializable;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -31,9 +30,7 @@ import dev.sqlapp.data.converter.Converter;
  *
  * @param <T> java.time value class
  */
-public class JavaTimeJdbcTypeHandler<T> implements Serializable, JdbcTypeHandler {
-
-	private static final long serialVersionUID = 1L;
+public class JavaTimeJdbcTypeHandler<T> implements JdbcTypeHandler {
 
 	private final java.sql.JDBCType jdbcType;
 	private final Class<T> valueClass;

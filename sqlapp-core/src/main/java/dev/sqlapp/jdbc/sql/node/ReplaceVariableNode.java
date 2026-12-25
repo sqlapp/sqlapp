@@ -34,10 +34,6 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
  */
 public class ReplaceVariableNode extends CommentNode {
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7741989233299651746L;
-	/**
 	 * 置換する文字列の長さ
 	 */
 	private Integer length = null;

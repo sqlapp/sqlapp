@@ -27,10 +27,6 @@ import java.util.function.Supplier;
  */
 public final class DomainCollection extends AbstractSchemaObjectCollection<Domain>
 		implements HasParent<Schema>, NewElement<Domain, DomainCollection> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 4500961268819976110L;
 
 	/**
 	 * コンストラクタ

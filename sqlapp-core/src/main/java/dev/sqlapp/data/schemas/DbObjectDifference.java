@@ -44,10 +44,6 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 public class DbObjectDifference extends AbstractDifference<DbObject<?>> {
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6634332562149007807L;
-	/**
 	 * 変更されたプロパティ
 	 */
 	private Map<String, Difference<?>> properties = CommonUtils.caseInsensitiveTreeMap();

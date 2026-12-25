@@ -19,11 +19,9 @@
 
 package dev.sqlapp.data.db.dialect.resolver;
 
-import java.io.Serializable;
-
 import dev.sqlapp.data.db.dialect.Dialect;
 
-public interface VersionResolver extends Serializable {
+public interface VersionResolver {
 
 	/**
 	 * バージョン番号に従ってDialectを返す

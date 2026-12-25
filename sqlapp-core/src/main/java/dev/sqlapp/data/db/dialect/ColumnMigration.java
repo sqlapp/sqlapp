@@ -23,8 +23,7 @@ public final class ColumnMigration {
 	 */
 	public static final String CHARACTER_LENGTH_NATIONAL_TYPE = "CHARACTER_LENGTH_NATIONAL_TYPE";
 	/**
-	 * Code of findings where a character-counted length counts bytes on the
-	 * target.
+	 * Code of findings where a character-counted length counts bytes on the target.
 	 */
 	public static final String CHARACTER_LENGTH_BYTES = "CHARACTER_LENGTH_BYTES";
 
@@ -88,8 +87,8 @@ public final class ColumnMigration {
 			diagnostics.addAll(typed.diagnostics());
 		}
 		candidate.setDefaultValue(null).setOnUpdate(null);
-		final CharacterLengths.Result length = CharacterLengths.convert(withSourceUnit(source, sourceDialect, candidate),
-				sourceDialect, target);
+		final CharacterLengths.Result length = CharacterLengths
+				.convert(withSourceUnit(source, sourceDialect, candidate), sourceDialect, target);
 		if (length.reported()) {
 			diagnostics.add(new MigrationDiagnostic(Severity.WARNING,
 					length.typeChanged() ? CHARACTER_LENGTH_NATIONAL_TYPE : CHARACTER_LENGTH_BYTES,

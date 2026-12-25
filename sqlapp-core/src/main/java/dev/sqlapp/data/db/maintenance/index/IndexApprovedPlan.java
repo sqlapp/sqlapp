@@ -15,8 +15,7 @@ import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
  * @param operations approved action by policy ID, then by
  *                   {@link IndexMeasurement#key()}
  */
-public record IndexApprovedPlan(DatabaseIdentity database,
-		Map<String, Map<String, IndexPlanItem.Action>> operations) {
+public record IndexApprovedPlan(DatabaseIdentity database, Map<String, Map<String, IndexPlanItem.Action>> operations) {
 
 	public IndexApprovedPlan {
 		Objects.requireNonNull(database, "database");

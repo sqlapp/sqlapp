@@ -31,11 +31,6 @@ public final class FunctionCollection extends AbstractSchemaObjectCollection<Fun
 		implements HasParent<Schema>, NewElement<Function, FunctionCollection> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4124416182970544003L;
-
-	/**
 	 * コンストラクタ
 	 */
 	protected FunctionCollection() {

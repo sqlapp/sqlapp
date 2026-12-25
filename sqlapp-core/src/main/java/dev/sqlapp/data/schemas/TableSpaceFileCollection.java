@@ -24,9 +24,6 @@ import java.util.function.Supplier;
 public final class TableSpaceFileCollection extends AbstractNamedObjectCollection<TableSpaceFile>
 		implements HasParent<TableSpace>, NewElement<TableSpaceFile, TableSpaceFileCollection> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -1098985877736989046L;
-
 	/**
 	 * コンストラクタ
 	 */

@@ -27,9 +27,6 @@ package dev.sqlapp.data.db.datatype;
  */
 public class SqlIdentifierType extends AbstractNoSizeType<SqlIdentifierType> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -3588433078566536346L;
-
 	/**
 	 * コンストラクタ
 	 */

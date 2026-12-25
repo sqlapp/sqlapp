@@ -40,11 +40,6 @@ public class DimensionHierarchyJoinKeyColumn extends AbstractDbObject<DimensionH
 		UnOrdered, HasParent<DimensionHierarchyJoinKeyColumnCollection>, NameProperty<DimensionHierarchyJoinKeyColumn>,
 		SchemaNameProperty<DimensionHierarchyJoinKeyColumn>, TableNameProperty<DimensionHierarchyJoinKeyColumn> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -766487951195992327L;
-
 	private Column column = null;
 
 	public DimensionHierarchyJoinKeyColumn() {

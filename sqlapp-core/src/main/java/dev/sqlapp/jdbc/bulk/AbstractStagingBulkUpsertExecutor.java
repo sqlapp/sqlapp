@@ -63,11 +63,11 @@ public abstract class AbstractStagingBulkUpsertExecutor implements StagingBulkUp
 	}
 
 	/**
-	 * Fails unless both names are confirmed to be different ordinary tables that share
-	 * no rows. The rows of the staging table are deleted at the end, so a synonym, a
-	 * view or a partition of the target must not pass. The database has to resolve the
-	 * names, because they depend on the session. Required for executors that support an
-	 * existing staging table.
+	 * Fails unless both names are confirmed to be different ordinary tables that
+	 * share no rows. The rows of the staging table are deleted at the end, so a
+	 * synonym, a view or a partition of the target must not pass. The database has
+	 * to resolve the names, because they depend on the session. Required for
+	 * executors that support an existing staging table.
 	 *
 	 * @param target  the target as it is written in SQL
 	 * @param staging the existing staging table as it is written in SQL
@@ -79,8 +79,8 @@ public abstract class AbstractStagingBulkUpsertExecutor implements StagingBulkUp
 	}
 
 	/**
-	 * Loads with the direct load of the database. Empty when it cannot be used; then
-	 * nothing was written and the rows can be read again.
+	 * Loads with the direct load of the database. Empty when it cannot be used;
+	 * then nothing was written and the rows can be read again.
 	 */
 	protected OptionalLong loadDirect(final Connection connection, final Table staging, final BulkOption option)
 			throws SQLException {
@@ -95,8 +95,8 @@ public abstract class AbstractStagingBulkUpsertExecutor implements StagingBulkUp
 			try {
 				phases.create();
 				dropStagingSql(phases.stagingSql).forEach(scope::addCleanupSql);
-				BulkInsertResolver.resolve(dialect, phases.insertMethod())
-						.execute(connection, phases.staging, phases.bulkOption());
+				BulkInsertResolver.resolve(dialect, phases.insertMethod()).execute(connection, phases.staging,
+						phases.bulkOption());
 				final long affected = phases.apply();
 				scope.commit();
 				return affected;

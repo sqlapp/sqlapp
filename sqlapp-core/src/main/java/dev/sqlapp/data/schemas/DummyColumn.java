@@ -33,11 +33,6 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 final class DummyColumn extends AbstractNamedObject<DummyColumn> implements HasParent<DummyColumnCollection> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7183150115593442021L;
-
 	protected DummyColumn() {
 	}
 

@@ -92,10 +92,6 @@ public final class Schema extends AbstractNamedObject<Schema>
 		EventsProperty<Schema>, XmlSchemasProperty<Schema>, OperatorsProperty<Schema>, OperatorClassesProperty<Schema>,
 		DimensionsProperty<Schema>, TableSpaceProperty<Table>, IndexTableSpaceProperty<Table>,
 		LobTableSpaceProperty<Table>, TemporaryTableSpaceProperty<Table> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 9009394768890692341L;
 	/** テーブルのコレクション */
 	private TableCollection tables = new TableCollection(this);
 	private ProjectionCollection projections = new ProjectionCollection(this);

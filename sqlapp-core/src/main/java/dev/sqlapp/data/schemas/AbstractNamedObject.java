@@ -51,13 +51,9 @@ import dev.sqlapp.util.ToStringBuilder;
  * 
  */
 public abstract class AbstractNamedObject<T extends AbstractNamedObject<T>> extends AbstractDbObject<T>
-		implements Cloneable, NameProperty<T>, DisplayNameProperty<T>, DefinitionProperty<T>,
-		StatementProperty<T>, ErrorMessagesProperty<T>, RemarksProperty<T>, DisplayRemarksProperty<T>,
-		VirtualProperty<T>, ValidProperty<T>, CaseSensitiveProperty<T> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 210101856540540272L;
+		implements Cloneable, NameProperty<T>, DisplayNameProperty<T>, DefinitionProperty<T>, StatementProperty<T>,
+		ErrorMessagesProperty<T>, RemarksProperty<T>, DisplayRemarksProperty<T>, VirtualProperty<T>, ValidProperty<T>,
+		CaseSensitiveProperty<T> {
 	/** name */
 	private String name = null;
 	/** displayName */

@@ -73,17 +73,15 @@ import dev.sqlapp.util.StaxWriter;
 public final class Catalog extends AbstractBaseDbObject<Catalog>
 		implements NameProperty<Catalog>, DisplayNameProperty<Catalog>, RemarksProperty<Catalog>,
 		DisplayRemarksProperty<Catalog>, CaseSensitiveProperty<Catalog>, ProductProperties<Catalog>,
-		CharacterSemanticsProperty<Catalog>, CharacterSetProperty<Catalog>, CollationProperty<Catalog>, Sortable<DbObject<?>>,
-		Mergeable<Catalog>, SchemasProperty<Catalog>, PublicSynonymsProperty<Catalog>, PublicDbLinksProperty<Catalog>,
-		UsersProperty<Catalog>, RolesProperty<Catalog>, TableSpacesProperty<Catalog>, DirectoriesProperty<Catalog>,
-		PartitionFunctionsProperty<Catalog>, PartitionSchemesProperty<Catalog>, AssembliesProperty<Catalog>,
-		ObjectPrivilegesProperty<Catalog>, RoutinePrivilegesProperty<Catalog>, UserPrivilegesProperty<Catalog>,
-		ColumnPrivilegesProperty<Catalog>, RolePrivilegesProperty<Catalog>, SchemaPrivilegesProperty<Catalog>,
-		RoleMembersProperty<Catalog>, SettingsProperty<Catalog>, HasParent<CatalogCollection>,
-		RowIteratorHandlerProperty<Catalog> {
+		CharacterSemanticsProperty<Catalog>, CharacterSetProperty<Catalog>, CollationProperty<Catalog>,
+		Sortable<DbObject<?>>, Mergeable<Catalog>, SchemasProperty<Catalog>, PublicSynonymsProperty<Catalog>,
+		PublicDbLinksProperty<Catalog>, UsersProperty<Catalog>, RolesProperty<Catalog>, TableSpacesProperty<Catalog>,
+		DirectoriesProperty<Catalog>, PartitionFunctionsProperty<Catalog>, PartitionSchemesProperty<Catalog>,
+		AssembliesProperty<Catalog>, ObjectPrivilegesProperty<Catalog>, RoutinePrivilegesProperty<Catalog>,
+		UserPrivilegesProperty<Catalog>, ColumnPrivilegesProperty<Catalog>, RolePrivilegesProperty<Catalog>,
+		SchemaPrivilegesProperty<Catalog>, RoleMembersProperty<Catalog>, SettingsProperty<Catalog>,
+		HasParent<CatalogCollection>, RowIteratorHandlerProperty<Catalog> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = 1L;
 	/** name */
 	private String name = null;
 	/** displayName */

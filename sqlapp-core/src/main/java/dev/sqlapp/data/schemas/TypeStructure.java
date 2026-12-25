@@ -12,7 +12,6 @@ import java.util.stream.Collectors;
  */
 public record TypeStructure(Kind kind, String scalarName, List<Field> fields, List<TypeStructure> arguments,
 		Integer cardinality) {
-	private static final long serialVersionUID = 1L;
 
 	public enum Kind {
 		SCALAR, LIST, ARRAY, MAP, STRUCT, UNION

@@ -38,9 +38,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public class NamedArgument extends AbstractColumn<NamedArgument> implements HasParent<NamedArgumentCollection<?>>,
 		ReadOnlyProperty<NamedArgument>, DirectionProperty<NamedArgument> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -3927630688300024633L;
-
 	public NamedArgument() {
 
 	}

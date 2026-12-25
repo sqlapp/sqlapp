@@ -46,9 +46,6 @@ public class OperatorBinding extends AbstractDbObject<OperatorBinding>
 		TypeSchemaNameProperty<OperatorBinding>, ImplementationTypeProperty<OperatorBinding>,
 		OperatorBindingArgumentsProperty<OperatorBinding>, PropertyProperty<OperatorBinding> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = 8186027542736225676L;
-
 	public OperatorBinding() {
 	}
 
