@@ -59,7 +59,7 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 	public static final RowPurgeBatchStrategy STRATEGY = new RowPurgeBatchStrategy("postgres-key-for-update",
 			RowPurgeBatchStrategy.Identity.UNIQUE_KEY, true, true);
 
-	private static final String TARGETS = "JOIN pg_catalog.unnest(?::text[], ?::text[]) AS w(s, t) "
+	private static final String TARGETS = "JOIN ROWS FROM (pg_catalog.unnest(?::text[]), pg_catalog.unnest(?::text[])) AS w(s, t) "
 			+ "ON n.nspname = w.s AND c.relname = w.t ";
 
 	private final Dialect dialect;
