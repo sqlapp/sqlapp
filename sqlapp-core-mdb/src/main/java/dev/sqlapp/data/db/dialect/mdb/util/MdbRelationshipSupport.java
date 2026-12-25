@@ -40,7 +40,7 @@ public final class MdbRelationshipSupport {
 			parent.getColumns().add(column);
 			key.addRelatedColumn(column);
 		}
-		key.setEnable(source.hasReferentialIntegrity());
+		key.setEnabled(source.hasReferentialIntegrity());
 		key.setUpdateRule(source.cascadeUpdates() ? CascadeRule.Cascade : CascadeRule.None);
 		key.setDeleteRule(source.cascadeNullOnDelete() ? CascadeRule.SetNull
 				: source.cascadeDeletes() ? CascadeRule.Cascade : CascadeRule.None);
@@ -55,7 +55,7 @@ public final class MdbRelationshipSupport {
 		}
 		final RelationshipBuilder builder = new RelationshipBuilder(key.getRelatedTableName(), key.getTable().getName())
 				.withName(key.getName());
-		if (key.isEnable()) {
+		if (key.isEnabled()) {
 			builder.withReferentialIntegrity();
 		}
 		for (int i = 0; i < key.getColumns().size(); i++) {

@@ -79,9 +79,9 @@ class SybaseBulkInsertTest {
 							+ "PROCESSED_ROWS DECIMAL(19,0) NOT NULL, " + "COMPLETED_CHUNKS DECIMAL(19,0) NOT NULL, "
 							+ "LAST_CHUNK_HASH VARCHAR(64) NULL, COMPLETE_FLAG CHAR(1) NOT NULL)");
 			final var store = new JdbcBulkMigrationCheckpointStore(connection, "SQLAPP_BMC_LEGACY_ASE");
-			store.save(dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint.builder().migrationId("legacy-ase").processedRows(1)
-					.completedChunks(1).chunkSize(1).lastChunkHash("checkpoint-hash").resumeToken("token-ase")
-					.complete(false).build());
+			store.save(dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint.builder().migrationId("legacy-ase")
+					.processedRows(1).completedChunks(1).chunkSize(1).lastChunkHash("checkpoint-hash")
+					.resumeToken("token-ase").complete(false).build());
 			assertEquals("token-ase", store.load("legacy-ase").orElseThrow().getResumeToken());
 		}
 	}

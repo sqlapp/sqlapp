@@ -20,12 +20,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import dev.sqlapp.data.db.purge.BoundaryAlignment;
-import dev.sqlapp.data.db.purge.ForeignKeyPolicy;
-import dev.sqlapp.data.db.purge.RowPurgeAction;
-import dev.sqlapp.data.db.purge.RowPurgeFilter;
-import dev.sqlapp.data.db.purge.RowPurgePolicy;
-import dev.sqlapp.data.db.purge.RowPurgeRetention;
+import dev.sqlapp.data.db.maintenance.purge.BoundaryAlignment;
+import dev.sqlapp.data.db.maintenance.purge.ForeignKeyPolicy;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeAction;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeFilter;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicy;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeRetention;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.data.db.command.maintenance.MaintenancePolicyFile;
 

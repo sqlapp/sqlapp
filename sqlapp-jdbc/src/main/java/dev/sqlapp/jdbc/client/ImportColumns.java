@@ -65,6 +65,13 @@ final class ImportColumns {
 		this.settings = settings;
 		this.operation = operation;
 		this.table = binding.table();
+		if (binding.hasApplicationAudit()) {
+			throw unsupported("File import and Java bulk input do not set audit values, and " + binding.type().getName()
+					+ " has audit properties "
+					+ binding.audited().stream().filter(p -> p.audit().application()).map(PropertyBinding::name)
+							.toList()
+					+ " that the application sets; import with a type of the same table without them");
+		}
 		final UniqueConstraint key = table.getPrimaryKeyConstraint();
 		this.primaryKey = key == null ? Set.of()
 				: new java.util.LinkedHashSet<>(key.getColumns().stream().map(c -> c.getName()).toList());
@@ -232,6 +239,10 @@ final class ImportColumns {
 		final String name = column.getName();
 		if (column.isHidden() || column.getFormula() != null) {
 			return "The database computes the column; ignore it";
+		}
+		final PropertyBinding property = binding.propertyForColumn(name);
+		if (property != null && property.audit() != null) {
+			return "The database sets this audit column; ignore it";
 		}
 		final boolean matched = matchKey.contains(name);
 		if (operation == ImportOperation.UPDATE) {

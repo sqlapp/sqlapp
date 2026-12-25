@@ -64,8 +64,9 @@ class ApplyMaintenanceTaskTest {
 		assertEquals(new File(projectDir, "build/plan.json"), command.getApprovedPlanFile());
 		assertEquals(new File(projectDir, "records"), command.getRunDirectory());
 		assertEquals(Set.of(MaintenanceKind.PARTITIONS), command.getOnly());
-		assertEquals(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP,
-				MaintenanceOperation.ROW_DELETE, MaintenanceOperation.INDEX_REBUILD_OFFLINE),
+		assertEquals(
+				Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP,
+						MaintenanceOperation.ROW_DELETE, MaintenanceOperation.INDEX_REBUILD_OFFLINE),
 				command.getAllowedOperations());
 		assertEquals(Duration.ofSeconds(1), command.getLockTimeout());
 		assertEquals(Duration.ofMinutes(2), command.getStatementTimeout());

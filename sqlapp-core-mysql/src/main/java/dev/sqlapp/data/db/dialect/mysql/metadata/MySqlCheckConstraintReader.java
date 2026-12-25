@@ -49,7 +49,7 @@ public class MySqlCheckConstraintReader extends CheckConstraintReader {
 				constraint.setTableName(tableName);
 				String enforced = getString(rs, "ENFORCED");
 				if (enforced != null) {
-					constraint.setEnable("YES".equalsIgnoreCase(enforced));
+					constraint.setEnabled("YES".equalsIgnoreCase(enforced));
 				}
 				result.add(constraint);
 			}

@@ -61,7 +61,7 @@ import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.SubPartition;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.properties.ArrayDimensionProperties;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaModelProperty;
 import dev.sqlapp.data.schemas.properties.NameProperty;
 import dev.sqlapp.data.schemas.properties.SchemaNameProperty;
 import dev.sqlapp.data.schemas.properties.SpecificNameProperty;
@@ -629,11 +629,11 @@ public class HtmlUtils {
 		return context;
 	}
 
-	private static void putContextParam(ISchemaProperty prop, List<?> list, ParametersContext context) {
+	private static void putContextParam(SchemaModelProperty prop, List<?> list, ParametersContext context) {
 		context.put(prop.getLabel(), getMapValues(prop, c -> c, list));
 	}
 
-	private static void putContextBodyParam(ISchemaProperty prop, List<?> list, ParametersContext context) {
+	private static void putContextBodyParam(SchemaModelProperty prop, List<?> list, ParametersContext context) {
 		context.put(prop.getLabel() + "Body", getMapValues(prop, c -> {
 			if (c instanceof Body) {
 				return ((Body<?>) c).getBody();
@@ -643,7 +643,7 @@ public class HtmlUtils {
 		}, list));
 	}
 
-	private static Map<String, DbValueInfo> getMapValues(ISchemaProperty prop, Function<Object, Object> func,
+	private static Map<String, DbValueInfo> getMapValues(SchemaModelProperty prop, Function<Object, Object> func,
 			List<?> list) {
 		Map<String, DbValueInfo> result = CommonUtils.treeMap();
 		for (Object obj : list) {

@@ -9,14 +9,14 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
-import dev.sqlapp.data.db.partition.ExistingPartition;
-import dev.sqlapp.data.db.partition.PartitionBound;
-import dev.sqlapp.data.db.partition.PartitionEnvironment;
-import dev.sqlapp.data.db.partition.PartitionInspector;
-import dev.sqlapp.data.db.partition.PartitionKey;
-import dev.sqlapp.data.db.partition.PartitionPlanIssue;
-import dev.sqlapp.data.db.partition.PartitionPlanIssue.Code;
-import dev.sqlapp.data.db.partition.PartitionPlanIssue.Severity;
+import dev.sqlapp.data.db.maintenance.partition.ExistingPartition;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
+import dev.sqlapp.data.db.maintenance.partition.PartitionEnvironment;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue.Code;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue.Severity;
 import dev.sqlapp.data.schemas.Table;
 
 /**
@@ -82,10 +82,10 @@ public class ClickHousePartitionInspector implements PartitionInspector {
 	}
 
 	@Override
-	public List<PartitionPlanIssue> validateExpiry(Table parent, dev.sqlapp.data.db.partition.PartitionPolicy policy,
+	public List<PartitionPlanIssue> validateExpiry(Table parent, dev.sqlapp.data.db.maintenance.partition.PartitionPolicy policy,
 			Collection<Table> tables) {
 		if (policy == null || policy.expiry() == null
-				|| policy.expiry().action() != dev.sqlapp.data.db.partition.PartitionExpiry.Action.MOVE) {
+				|| policy.expiry().action() != dev.sqlapp.data.db.maintenance.partition.PartitionExpiry.Action.MOVE) {
 			return List.of();
 		}
 		Table target = ClickHouseMoveCompatibility.resolveTarget(parent, policy, tables);
@@ -101,7 +101,7 @@ public class ClickHousePartitionInspector implements PartitionInspector {
 	}
 
 	@Override
-	public String moveTargetFingerprint(Table parent, dev.sqlapp.data.db.partition.PartitionPolicy policy,
+	public String moveTargetFingerprint(Table parent, dev.sqlapp.data.db.maintenance.partition.PartitionPolicy policy,
 			Collection<Table> tables) {
 		Table target = ClickHouseMoveCompatibility.resolveTarget(parent, policy, tables);
 		return ClickHouseMoveCompatibility.targetFingerprint(target);

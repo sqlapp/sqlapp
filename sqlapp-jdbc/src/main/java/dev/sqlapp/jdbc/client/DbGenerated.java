@@ -45,8 +45,8 @@ public @interface DbGenerated {
 	 * as {@code NAME} or {@code SCHEMA.NAME}. It is declared with
 	 * {@link DbSequence} or exists in the baseline or a supplement; an unqualified
 	 * name is looked up in the table's schema first. Not together with
-	 * {@link #identity()}. At run time the Schema's column says which sequence
-	 * it uses.
+	 * {@link #identity()}. At run time the Schema's column says which sequence it
+	 * uses.
 	 */
 	String sequence() default "";
 }

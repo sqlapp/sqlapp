@@ -89,7 +89,7 @@ public abstract class AbstractCreateIndexFactory<S extends AbstractSqlBuilder<?>
 		final String what;
 		if (!CommonUtils.isEmpty(index.getWhere()) && !handlesWhere(index)) {
 			what = "a WHERE predicate";
-		} else if (!index.getIncludes().isEmpty() && !handlesIncludes(index)) {
+		} else if (!index.getIncludedColumns().isEmpty() && !handlesIncludes(index)) {
 			what = "included columns";
 		} else {
 			return;

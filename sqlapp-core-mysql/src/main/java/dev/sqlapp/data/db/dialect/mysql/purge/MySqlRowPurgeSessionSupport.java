@@ -18,8 +18,8 @@ import dev.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionApplySupport;
  * <p>
  * {@link #setSessionTimeouts} also sets {@code innodb_lock_wait_timeout}, which
  * limits the wait for InnoDB row locks of a {@code DELETE};
- * {@code lock_wait_timeout} limits only metadata locks. The statement timeout of
- * a {@code DELETE} is the JDBC query timeout of the driver, because
+ * {@code lock_wait_timeout} limits only metadata locks. The statement timeout
+ * of a {@code DELETE} is the JDBC query timeout of the driver, because
  * {@code max_execution_time} limits only {@code SELECT}. Both settings are put
  * back by {@link #restoreSessionSettings}.
  * </p>
@@ -32,8 +32,8 @@ public class MySqlRowPurgeSessionSupport extends MySqlPartitionApplySupport {
 	@Override
 	public Map<String, String> setSessionTimeouts(Connection connection, Duration lockTimeout,
 			Duration statementTimeout) throws SQLException {
-		Map<String, String> saved = new LinkedHashMap<>(super.setSessionTimeouts(connection, lockTimeout,
-				statementTimeout));
+		Map<String, String> saved = new LinkedHashMap<>(
+				super.setSessionTimeouts(connection, lockTimeout, statementTimeout));
 		setInnodbLockWait(connection, saved, lockTimeout);
 		return saved;
 	}

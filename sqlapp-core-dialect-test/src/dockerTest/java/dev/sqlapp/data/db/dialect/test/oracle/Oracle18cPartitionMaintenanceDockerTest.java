@@ -40,9 +40,9 @@ import dev.sqlapp.data.db.dialect.oracle.Oracle18c;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
-import dev.sqlapp.data.db.partition.PartitionExpiryResult;
-import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
-import dev.sqlapp.data.db.partition.PartitionPolicyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult;
 import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
 import dev.sqlapp.data.schemas.Partition;
 import dev.sqlapp.data.schemas.Schema;
@@ -158,7 +158,8 @@ class Oracle18cPartitionMaintenanceDockerTest {
 				applyCmd.setPolicyFile(policyFile);
 				applyCmd.setApprovedPlanFile(planFile);
 				applyCmd.setRunDirectory(runDir);
-				applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE, MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
+				applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE,
+						MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 				applyCmd.run();
 
 				PartitionParentApplyResult applyResult = applyCmd.getPartitionResult().results().getFirst();
@@ -186,7 +187,8 @@ class Oracle18cPartitionMaintenanceDockerTest {
 				dropCmd.setPolicyFile(policyFile);
 				dropCmd.setApprovedPlanFile(planFile2);
 				dropCmd.setRunDirectory(runDir);
-				dropCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
+				dropCmd.setAllowedOperations(
+						Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 				dropCmd.run();
 				assertFalse(tableExists(sql, pOld));
 

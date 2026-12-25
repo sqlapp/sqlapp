@@ -82,7 +82,7 @@ public class Db2ForeignKeyConstraintReader extends ForeignKeyConstraintReader {
 					c.setDeleteRule(rule(getString(rs, DELETE_RULE)));
 					c.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 					c.setRemarks(getString(rs, REMARKS));
-					c.setEnable("Y".equals(getString(rs, "ENFORCED")));
+					c.setEnabled("Y".equals(getString(rs, "ENFORCED")));
 					// String check=getString(rs, "CHECKEXISTINGDATA");
 					// c.setDeferrability(Deferrability.parse(rs.getInt("DEFERRABILITY")));
 					colList = new FlexList<ColumnPair>();

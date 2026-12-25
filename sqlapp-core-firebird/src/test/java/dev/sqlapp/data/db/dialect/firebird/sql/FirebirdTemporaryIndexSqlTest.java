@@ -12,7 +12,7 @@ class FirebirdTemporaryIndexSqlTest {
 		Table table = new Table("quoted table").setRemarks("table remark");
 		table.getColumns().add(new Column("V").setDataType(dev.sqlapp.data.db.datatype.DataType.INT).setNotNull(true)
 				.setRemarks("column remark"));
-		Index index = new Index("index name").setEnable(false).setRemarks("index remark");
+		Index index = new Index("index name").setEnabled(false).setRemarks("index remark");
 		index.getColumns().add("V");
 		table.getIndexes().add(index);
 		return table;
@@ -44,7 +44,7 @@ class FirebirdTemporaryIndexSqlTest {
 	@Test
 	void doesNotDuplicateNamedConstraintIndexes() {
 		Table table = table();
-		table.getIndexes().get(0).setEnable(true);
+		table.getIndexes().get(0).setEnabled(true);
 		UniqueConstraint key = new UniqueConstraint("pk", true);
 		key.getColumns().add("V");
 		key.getSpecifics().put("firebird.indexName", "index name");

@@ -138,7 +138,7 @@ public final class Db2ObjectPrivileges {
 					String owner = index.getSpecifics().get("INDEX_SCHEMA");
 					if (owner == null)
 						owner = table.getSchemaName();
-					if (constraint.isEnable() && owner != null && index.getName() != null) {
+					if (constraint.isEnabled() && owner != null && index.getName() != null) {
 						generatedIndexes.add(List.of(owner, index.getName()));
 					}
 				}

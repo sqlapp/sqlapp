@@ -13,7 +13,9 @@ import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 
-/** MySQL has no partial indexes: CREATE TABLE fails instead of dropping WHERE. */
+/**
+ * MySQL has no partial indexes: CREATE TABLE fails instead of dropping WHERE.
+ */
 class MySqlIndexFeatureTest {
 
 	@Test

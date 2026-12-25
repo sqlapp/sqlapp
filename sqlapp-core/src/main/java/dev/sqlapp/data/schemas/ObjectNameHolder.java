@@ -37,7 +37,33 @@ public class ObjectNameHolder {
 
 	public ObjectNameHolder(String name) {
 		String[] splits = name.split("\\.");
-		objectName = CommonUtils.last(splits);
+		setObjectName(CommonUtils.last(splits));
+	}
+
+	/**
+	 * Compiles a name with {@code *} wildcards. Every other character matches
+	 * itself, so {@code BIN$*} matches names that start with {@code BIN$}.
+	 *
+	 * @param name a name that may contain {@code *}
+	 * @return the pattern, or {@code null} when the name has no wildcard
+	 */
+	static Pattern wildcardPattern(final String name) {
+		if (name == null || name.indexOf('*') < 0) {
+			return null;
+		}
+		final StringBuilder regex = new StringBuilder();
+		int start = 0;
+		for (int i = name.indexOf('*'); i >= 0; i = name.indexOf('*', start)) {
+			if (i > start) {
+				regex.append(Pattern.quote(name.substring(start, i)));
+			}
+			regex.append(".*");
+			start = i + 1;
+		}
+		if (start < name.length()) {
+			regex.append(Pattern.quote(name.substring(start)));
+		}
+		return Pattern.compile(regex.toString());
 	}
 
 	public boolean match(String catalogName, String schemaName, String name) {
@@ -46,7 +72,7 @@ public class ObjectNameHolder {
 
 	private boolean matchObjectName(String name) {
 		if (objectNamePattern != null) {
-			return objectNamePattern.matcher(name).matches();
+			return name != null && objectNamePattern.matcher(name).matches();
 		}
 		return CommonUtils.eq(getObjectName(), name);
 	}
@@ -66,15 +92,7 @@ public class ObjectNameHolder {
 	 * @param objectName the objectName to set
 	 */
 	public void setObjectName(String objectName) {
-		if (objectName != null) {
-			if (objectName.contains("*")) {
-				objectNamePattern = Pattern.compile(objectName.replace("*", ".*"));
-			} else {
-				objectNamePattern = null;
-			}
-		} else {
-			objectNamePattern = null;
-		}
+		objectNamePattern = wildcardPattern(objectName);
 		this.objectName = objectName;
 	}
 

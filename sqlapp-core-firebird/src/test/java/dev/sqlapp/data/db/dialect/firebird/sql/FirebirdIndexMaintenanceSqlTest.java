@@ -42,12 +42,12 @@ class FirebirdIndexMaintenanceSqlTest {
 
 	@Test
 	void rebuildActivatesAnIndexWithoutChangingTheModel() {
-		Index index = index().setEnable(false);
+		Index index = index().setEnabled(false);
 		var registry = DialectHolder.defaultDialect25.createSqlFactoryRegistry();
 		var sql = registry.createSql(index, SqlType.REBUILD);
 		assertEquals(1, sql.size());
 		assertEquals("ALTER INDEX \"quoted \"\" index\" ACTIVE", sql.get(0).getSqlText());
-		assertFalse(index.isEnable());
+		assertFalse(index.isEnabled());
 		assertThrows(IllegalArgumentException.class,
 				() -> registry.createSql(index.diff(index.clone().setUnique(true)), SqlType.REBUILD));
 	}
@@ -61,7 +61,7 @@ class FirebirdIndexMaintenanceSqlTest {
 		var registry = DialectHolder.defaultDialect25.createSqlFactoryRegistry();
 		assertTrue(registry.createSql(index, SqlType.ALTER).get(0).getSqlText().endsWith(" ACTIVE"));
 		assertTrue(registry.createSql(index, SqlType.REBUILD).get(0).getSqlText().endsWith(" ACTIVE"));
-		index.setEnable(false);
+		index.setEnabled(false);
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(index, SqlType.ALTER));
 	}
 
@@ -76,7 +76,7 @@ class FirebirdIndexMaintenanceSqlTest {
 		Index primary = new Index("pk index");
 		primary.getColumns().add("V");
 		table.getIndexes().add(primary);
-		Index ordinary = new Index("ordinary").setEnable(false).setRemarks("remark");
+		Index ordinary = new Index("ordinary").setEnabled(false).setRemarks("remark");
 		ordinary.getColumns().add("V");
 		table.getIndexes().add(ordinary);
 		var sql = DialectHolder.defaultDialect25.createSqlFactoryRegistry().createSql(table, SqlType.CREATE);

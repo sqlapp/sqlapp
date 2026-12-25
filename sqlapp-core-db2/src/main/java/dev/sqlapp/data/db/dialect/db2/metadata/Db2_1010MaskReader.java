@@ -68,7 +68,7 @@ public class Db2_1010MaskReader extends MaskReader {
 		obj.setColumnName(rs.getString("COLNAME"));
 		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("ALTER_TIME")));
-		obj.setEnable("Y".equalsIgnoreCase(getString(rs, "ENABLE")));
+		obj.setEnabled("Y".equalsIgnoreCase(getString(rs, "ENABLE")));
 		obj.setValid("Y".equalsIgnoreCase(getString(rs, "VALID")));
 		obj.setStatement(rs.getString("RULETEXT"));
 		obj.setRemarks(getString(rs, REMARKS));

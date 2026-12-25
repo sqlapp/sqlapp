@@ -11,9 +11,9 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import dev.sqlapp.data.db.partition.ExistingPartition;
-import dev.sqlapp.data.db.partition.PartitionBound;
-import dev.sqlapp.data.db.partition.PartitionBoundValue;
+import dev.sqlapp.data.db.maintenance.partition.ExistingPartition;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBoundValue;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.schemas.Partition;
 import dev.sqlapp.data.schemas.PartitioningType;
@@ -60,7 +60,7 @@ class MySqlPartitionDdlFactoryTest {
 	void detachesByExchangeIntoATableOfTheSameName() {
 		List<String> sql = factory
 				.detachPartition(parent(), new Table("orders_p202401"),
-						dev.sqlapp.data.db.partition.PartitionDdlFactory.DetachMode.NORMAL)
+						dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory.DetachMode.NORMAL)
 				.stream().map(dev.sqlapp.data.db.sql.SqlOperation::getSqlText).toList();
 		assertEquals(List.of("CREATE TABLE `shop`.`orders_p202401` LIKE `shop`.`orders`",
 				"ALTER TABLE `shop`.`orders_p202401` REMOVE PARTITIONING",
@@ -70,12 +70,12 @@ class MySqlPartitionDdlFactoryTest {
 		// the finish of an interrupted detach lists the same statements
 		assertEquals(sql,
 				factory.detachPartition(parent(), new Table("orders_p202401"),
-						dev.sqlapp.data.db.partition.PartitionDdlFactory.DetachMode.FINALIZE).stream()
+						dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory.DetachMode.FINALIZE).stream()
 						.map(dev.sqlapp.data.db.sql.SqlOperation::getSqlText).toList());
 		assertThrows(IllegalArgumentException.class, () -> factory.detachPartition(parent(), new Table("p"),
-				dev.sqlapp.data.db.partition.PartitionDdlFactory.DetachMode.CONCURRENTLY));
+				dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory.DetachMode.CONCURRENTLY));
 		assertEquals(true,
-				factory.requiresNoTransaction(dev.sqlapp.data.db.partition.PartitionDdlFactory.DetachMode.NORMAL));
+				factory.requiresNoTransaction(dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory.DetachMode.NORMAL));
 		assertEquals(true, factory.finishesPendingDetaches());
 	}
 
@@ -134,11 +134,11 @@ class MySqlPartitionDdlFactoryTest {
 		MySqlPartitionApplySupport support = new MySqlPartitionApplySupport();
 		assertEquals(0, support.queryTimeoutSeconds(null));
 		assertEquals(2, support.queryTimeoutSeconds(java.time.Duration.ofMillis(1500)));
-		assertEquals(dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind.STATEMENT_TIMEOUT,
+		assertEquals(dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.FailureKind.STATEMENT_TIMEOUT,
 				support.classify(new java.sql.SQLTimeoutException("Statement cancelled due to timeout", "70100")));
-		assertEquals(dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind.LOCK_TIMEOUT,
+		assertEquals(dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.FailureKind.LOCK_TIMEOUT,
 				support.classify(new java.sql.SQLException("Lock wait timeout exceeded", "HY000", 1205)));
-		assertEquals(dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind.CONNECTION,
+		assertEquals(dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.FailureKind.CONNECTION,
 				support.classify(new java.sql.SQLException("Communications link failure", "08S01")));
 	}
 }

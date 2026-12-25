@@ -35,8 +35,8 @@ import org.testcontainers.mysql.MySQLContainer;
 import com.mysql.cj.jdbc.MysqlDataSource;
 import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
 import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
-import dev.sqlapp.data.db.partition.PartitionExpiryResult.Status;
-import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult.Status;
+import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
@@ -155,8 +155,7 @@ class MySqlPartitionExpiryTest {
 		return file.toFile();
 	}
 
-	private ApplyMaintenanceCommand apply(MysqlDataSource dataSource, File policy,
-			Set<MaintenanceOperation> allowed) {
+	private ApplyMaintenanceCommand apply(MysqlDataSource dataSource, File policy, Set<MaintenanceOperation> allowed) {
 		ApplyMaintenanceCommand command = new ApplyMaintenanceCommand();
 		command.setDataSource(dataSource);
 		command.setPolicyFile(policy);
@@ -166,8 +165,7 @@ class MySqlPartitionExpiryTest {
 		return command;
 	}
 
-	private PartitionParentApplyResult run(MysqlDataSource dataSource, File policy,
-			Set<MaintenanceOperation> allowed) {
+	private PartitionParentApplyResult run(MysqlDataSource dataSource, File policy, Set<MaintenanceOperation> allowed) {
 		ApplyMaintenanceCommand command = apply(dataSource, policy, allowed);
 		command.run();
 		return command.getPartitionResult().results().getFirst();

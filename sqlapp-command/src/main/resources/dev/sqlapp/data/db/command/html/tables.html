@@ -40,7 +40,7 @@ int no=1;
 				<th rowspan="2" @{renderOptions.tableHeaderColAttr("Indexes")}>@{getMessage("Indexes")}</th>
 				<th colspan="2" @{renderOptions.tableHeaderColAttr("Relationships")}>@{getMessage("Relationships")}</th>
 				<th colspan="@{constraintsColspan}" @{renderOptions.tableHeaderColAttr("Constraints")}>@{getMessage("Constraints")}</th>
-				@if{_prefix.readonlyCount>0}
+				@if{_prefix.readOnlyCount>0}
 				<th rowspan="2" @{renderOptions.tableHeaderColAttr("Readonly")}>@{getMessage("Readonly")}</th>
 				@end{}
 				@if{_prefix.compressionCount>0}
@@ -99,8 +99,8 @@ int no=1;
 				@if{excludeConsCount>0}
 				<td @{renderOptions.tableHeaderColAttr("Constraints")}>@{zeroToEmpty(excludeConsCount)}</td>
 				@end{}
-				@if{_prefix.readonlyCount>0}
-				<td @{renderOptions.tableHeaderColAttr("Readonly")}>@{zeroToEmpty(readonlyCount)}</td>
+				@if{_prefix.readOnlyCount>0}
+				<td @{renderOptions.tableHeaderColAttr("Readonly")}>@{zeroToEmpty(readOnlyCount)}</td>
 				@end{}
 				@if{_prefix.compressionCount>0}
 				<td @{renderOptions.tableHeaderColAttr("Compression")}>@{zeroToEmpty(compressionCount)}</td>
@@ -143,8 +143,8 @@ int no=1;
 				@if{excludeConsCount>0}
 				<td @{renderOptions.tableBodyColAttr("Constraints")}>@{zeroToEmpty(obj.constraints.excludeConstraints.size())}</td>
 				@end{}
-				@if{_prefix.readonlyCount>0}
-				<td @{renderOptions.tableBodyColAttr("Readonly")}>@{renderOptions.checkIcon(obj.readonly)}</td>
+				@if{_prefix.readOnlyCount>0}
+				<td @{renderOptions.tableBodyColAttr("Readonly")}>@{renderOptions.checkIcon(obj.readOnly)}</td>
 				@end{}
 				@if{_prefix.compressionCount>0}
 				<td @{renderOptions.tableBodyColAttr("Compression")}>@{renderOptions.checkIcon(obj.compression)}</td>

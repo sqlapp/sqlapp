@@ -95,7 +95,7 @@ class FirebirdObjectAlterSqlTest {
 		Trigger original = new Trigger("t").setTableName("table").setActionTiming("BEFORE")
 				.setEventManipulation("INSERT").setStatement("BEGIN END").setRemarks("remark");
 		original.getSpecifics().put("POSITION", "7");
-		Trigger target = original.clone().setEnable(false);
+		Trigger target = original.clone().setEnabled(false);
 		target.getSpecifics().put("POSITION", "0");
 		var sql = DialectHolder.defaultDialect25.createSqlFactoryRegistry().createSql(original.diff(target),
 				SqlType.ALTER);
@@ -129,7 +129,7 @@ class FirebirdObjectAlterSqlTest {
 	@Test
 	void indexesAlterOnlyStateAndComments() {
 		Index original = new Index("i");
-		Index target = original.clone().setEnable(false).setRemarks("inactive");
+		Index target = original.clone().setEnabled(false).setRemarks("inactive");
 		var registry = DialectHolder.defaultDialect25.createSqlFactoryRegistry();
 		assertEquals("ALTER INDEX \"i\" INACTIVE",
 				registry.createSql(original.diff(target), SqlType.ALTER).get(0).getSqlText());
@@ -138,7 +138,7 @@ class FirebirdObjectAlterSqlTest {
 				() -> registry.createSql(original.diff(target), SqlType.ALTER));
 		Table table = new Table("table");
 		table.getConstraints().add(new UniqueConstraint("pk", true));
-		table.getIndexes().add(new Index("pk").setEnable(false));
+		table.getIndexes().add(new Index("pk").setEnabled(false));
 		assertThrows(IllegalArgumentException.class,
 				() -> registry.createSql(table.getIndexes().get("pk"), SqlType.ALTER));
 	}

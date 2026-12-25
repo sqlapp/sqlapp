@@ -13,15 +13,15 @@ import java.util.Map;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
-import dev.sqlapp.data.db.purge.CountMode;
-import dev.sqlapp.data.db.purge.RowPurgeAction;
-import dev.sqlapp.data.db.purge.RowPurgeApprovedPlan;
-import dev.sqlapp.data.db.purge.RowPurgeCutoff;
-import dev.sqlapp.data.db.purge.RowPurgeFilter;
-import dev.sqlapp.data.db.purge.RowPurgeMaintenance;
-import dev.sqlapp.data.db.purge.RowPurgePlanIssue;
-import dev.sqlapp.data.db.purge.RowPurgePolicy;
-import dev.sqlapp.data.db.purge.RowPurgePolicyResult;
+import dev.sqlapp.data.db.maintenance.purge.CountMode;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeAction;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeApprovedPlan;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeCutoff;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeFilter;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeMaintenance;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicy;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicyResult;
 import tools.jackson.databind.JsonNode;
 
 /**

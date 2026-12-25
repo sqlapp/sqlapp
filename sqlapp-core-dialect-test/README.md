@@ -38,6 +38,32 @@ VIEW/TABLE/INCREMENTAL, YAML commands and PUBLISH, ownership separation and
 reader rejection after cached preflight. It does not connect to AWS or emulate
 Aurora service behavior. See the [Aurora MySQL guide](../sqlapp-core-aurora-mysql/README.md).
 
+## OceanBase MySQL mode
+
+```shell
+./gradlew :sqlapp-core-dialect-test:oceanbaseMySqlCompatibilityTest
+```
+
+Runs every class in `dev.sqlapp.data.db.dialect.test.oceanbase` against one
+disposable single-observer `oceanbase/oceanbase-ce:4.3.5-lts` container
+(`MODE=mini`; about four minutes and 4 GB). Each class creates and drops its own
+database in the `test` tenant. The classes cover identification, metadata and DDL
+recreation, bulk insert and upsert (including the caller-transaction refusal),
+sequences (including an unprivileged reader), and the MySQL-family Transform
+scenarios. The `OceanBaseConnectorJ*` classes repeat the compatibility and
+Transform scenarios through OceanBase Connector/J, a test-only `dockerTest`
+dependency (`com.oceanbase:oceanbase-client`). Its driver accepts only
+`jdbc:oceanbase:` URLs, so the other Docker tests keep their own drivers.
+
+- `-PoceanbaseTestImage=oceanbase/oceanbase-ce:4.2.5-lts` selects another image.
+  On 4.2, the tests assert the missing INVISIBLE columns and temporary tables
+  instead, and the Transform classes are skipped.
+- `-PoceanbaseProxy=true` routes every connection through a disposable obproxy
+  container (`-PoceanbaseProxyImage=...`, default
+  `oceanbase/obproxy-ce:4.3.5.0-3`) with `root@test#obcluster` logins.
+
+See the [OceanBase guide](../sqlapp-core-oceanbase-mysql/README.md).
+
 ## Aurora PostgreSQL Transform: upstream compatibility only
 
 ```shell

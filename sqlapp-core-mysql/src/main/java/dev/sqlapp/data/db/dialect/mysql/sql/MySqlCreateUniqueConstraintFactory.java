@@ -57,7 +57,7 @@ public class MySqlCreateUniqueConstraintFactory extends AbstractCreateUniqueCons
 		if (obj.getRemarks() != null) {
 			builder.comment().space().sqlChar(obj.getRemarks());
 		}
-		if (!obj.getIndex().isEnable()) {
+		if (!obj.getIndex().isEnabled()) {
 			builder.space()._add("MariaDB".equalsIgnoreCase(getDialect().getProductName()) ? "IGNORED" : "INVISIBLE");
 		}
 	}

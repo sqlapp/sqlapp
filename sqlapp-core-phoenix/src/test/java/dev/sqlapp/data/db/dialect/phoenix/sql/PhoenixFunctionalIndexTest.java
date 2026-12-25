@@ -24,7 +24,7 @@ class PhoenixFunctionalIndexTest {
 		final var index = new Index("upper_name").setIndexType(IndexType.Function);
 		index.getColumns().add("UPPER(\"details\".\"Name\" || ' 日本語')", Order.Desc);
 		index.getColumns().add("ID");
-		index.getIncludes().add("Name");
+		index.getIncludedColumns().add("Name");
 		return index;
 	}
 

@@ -13,13 +13,14 @@ import org.junit.jupiter.api.Test;
 
 class MigrationTreeStepFingerprintTest {
 	private MigrationTransformPlan plan(final Map<String, Object> parameters) {
-		var models = MigrationModelPlan.of(List.of(
-				new MigrationModel("summary", "SELECT * FROM /*$source('orders')*/x",
+		var models = MigrationModelPlan.of(
+				List.of(new MigrationModel("summary", "SELECT * FROM /*$source('orders')*/x",
 						MigrationModel.Materialization.VIEW)),
 				List.of(MigrationModelSource.table("orders", "mart", "orders")));
 		var step = new MigrationTreeStep("populate", "1", List.of(),
-				List.of(MigrationTreeStep.TableName.of("mart", "orders")),
-				MigrationTreeStep.Replacement.APPEND, List.of(), (session, context) -> {}, parameters, null);
+				List.of(MigrationTreeStep.TableName.of("mart", "orders")), MigrationTreeStep.Replacement.APPEND,
+				List.of(), (session, context) -> {
+				}, parameters, null);
 		return MigrationTransformPlan.of(models, List.of(step));
 	}
 

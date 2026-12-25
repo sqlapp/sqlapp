@@ -37,7 +37,7 @@ public class ExcludeFilterEqualsHandler extends EqualsHandler {
 	/**
 	 * 名称以外を比較するハンドラー
 	 */
-	public static final ExcludeFilterEqualsHandler EQUALS_WITHOUT_NAME_HANDLER = new ExcludeFilterEqualsHandler(
+	static final ExcludeFilterEqualsHandler EQUALS_WITHOUT_NAME_HANDLER = new ExcludeFilterEqualsHandler(
 			SchemaProperties.NAME.getLabel(), SchemaProperties.SPECIFIC_NAME.getLabel(),
 			SchemaProperties.CREATED_AT.getLabel(), SchemaProperties.LAST_ALTERED_AT.getLabel());
 
@@ -65,8 +65,9 @@ public class ExcludeFilterEqualsHandler extends EqualsHandler {
 		return super.valueEquals(propertyName, object1, object2, value1, value2, p);
 	}
 
-	public void setExcludeProperties(String... names) {
+	public ExcludeFilterEqualsHandler setExcludeProperties(String... names) {
 		this.excludeProperties = CommonUtils.set(names);
+		return this;
 	}
 
 	@Override

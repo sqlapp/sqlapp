@@ -148,7 +148,7 @@ class MdbRelationshipMetadataTest {
 	private void verify(final Schema schema) {
 		final var key = (ForeignKeyConstraint) schema.getTables().get("子 Table").getConstraints().get("FK 複合");
 		assertNotNull(key, schema.getTables().get("子 Table").getConstraints().toString());
-		assertTrue(key.isEnable());
+		assertTrue(key.isEnabled());
 		assertEquals(CascadeRule.SetNull, key.getDeleteRule());
 		assertEquals(CascadeRule.Cascade, key.getUpdateRule());
 		assertEquals("親 Table", key.getRelatedTableName());
@@ -160,7 +160,7 @@ class MdbRelationshipMetadataTest {
 		assertSame(schema.getTables().get("子 Table").getColumns().get("P B"), key.getColumns().getFirst());
 		final var loose = (ForeignKeyConstraint) schema.getTables().get("Loose").getConstraints().get("FK Loose");
 		assertNotNull(loose);
-		assertFalse(loose.isEnable());
+		assertFalse(loose.isEnabled());
 		assertEquals(CascadeRule.None, loose.getDeleteRule());
 	}
 

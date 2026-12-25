@@ -91,7 +91,7 @@ class Db2Zos13ProgrammableTest {
 		}
 		assertTrue(sql(dialect.createSqlFactoryRegistry().createSql(trigger, SqlType.CREATE))
 				.contains("SET N.A = 1; SET N.B = 2;"));
-		trigger.setEnable(false);
+		trigger.setEnabled(false);
 		assertThrows(IllegalArgumentException.class,
 				() -> dialect.createSqlFactoryRegistry().createSql(trigger, SqlType.CREATE));
 	}

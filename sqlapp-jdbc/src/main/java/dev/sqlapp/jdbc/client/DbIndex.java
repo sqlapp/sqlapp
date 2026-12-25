@@ -56,10 +56,10 @@ public @interface DbIndex {
 	boolean unique() default false;
 
 	/**
-	 * The predicate of a partial or filtered index: trusted SQL after WHERE, without
-	 * the keyword, using the database column names with any quoting they need.
-	 * Neither Java property names nor bind parameters are replaced. Empty keeps
-	 * the baseline predicate.
+	 * The predicate of a partial or filtered index: trusted SQL after WHERE,
+	 * without the keyword, using the database column names with any quoting they
+	 * need. Neither Java property names nor bind parameters are replaced. Empty
+	 * keeps the baseline predicate.
 	 */
 	String where() default "";
 

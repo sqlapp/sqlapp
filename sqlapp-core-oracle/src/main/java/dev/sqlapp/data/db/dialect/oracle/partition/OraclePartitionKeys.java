@@ -10,7 +10,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import dev.sqlapp.data.db.datatype.DataType;
-import dev.sqlapp.data.db.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Partitioning;
 import dev.sqlapp.data.schemas.PartitioningType;
@@ -54,7 +54,7 @@ public final class OraclePartitionKeys {
 
 		/**
 		 * Parses an Oracle {@code HIGH_VALUE} expression into a canonical ISO literal
-		 * accepted by {@link dev.sqlapp.data.db.partition.StrictPartitionValueParser}.
+		 * accepted by {@link dev.sqlapp.data.db.maintenance.partition.StrictPartitionValueParser}.
 		 */
 		public String toLiteral(String highValue) {
 			if (highValue == null) {

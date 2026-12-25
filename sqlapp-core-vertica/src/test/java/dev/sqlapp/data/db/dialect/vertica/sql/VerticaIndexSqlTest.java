@@ -84,9 +84,9 @@ class VerticaIndexSqlTest {
 		index.setUnique(true);
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(index, SqlType.CREATE));
 		index.setUnique(false);
-		index.getIncludes().add("id");
+		index.getIncludedColumns().add("id");
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(index, SqlType.CREATE));
-		index.getIncludes().clear();
+		index.getIncludedColumns().clear();
 		index.getColumns().get(0).setOrder(Order.Desc);
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(index, SqlType.CREATE));
 		index.getColumns().get(0).setOrder(Order.Asc);

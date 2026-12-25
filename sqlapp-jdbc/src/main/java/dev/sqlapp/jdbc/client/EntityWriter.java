@@ -134,14 +134,17 @@ final class EntityWriter {
 		boolean sessionStateUnknown;
 		/** The SQL of the first failed statement, or null. */
 		String failedSql;
-		private final List<VersionUpdate> versions = new ArrayList<>();
+		private final List<PropertyUpdate> writeBacks = new ArrayList<>();
+		/** The input's audit values were not reported because its count is unknown. */
+		boolean auditCountUnknown;
 
 		/**
-		 * Sets the new versions on mutable inputs. They are set only after the whole
-		 * write succeeded, so that a failed one leaves the versions that were read.
+		 * Sets the new versions and the audit values on mutable inputs. They are set
+		 * only after the whole write succeeded, so that a failed one leaves the values
+		 * that were read.
 		 */
-		void writeVersions() {
-			versions.forEach(v -> v.property().set(v.input(), v.value()));
+		void writeBack() {
+			writeBacks.forEach(v -> v.property().set(v.input(), v.value()));
 		}
 
 		/** Names the write in the SQL log. */
@@ -176,8 +179,8 @@ final class EntityWriter {
 		}
 	}
 
-	/** A version to set on an input once the write has succeeded. */
-	private record VersionUpdate(PropertyBinding property, Object input, Object value) {
+	/** A version or audit value to set on an input once the write has succeeded. */
+	private record PropertyUpdate(PropertyBinding property, Object input, Object value) {
 	}
 
 	private static WriteFailure invalid(final String message) {
@@ -192,6 +195,7 @@ final class EntityWriter {
 
 	static void validateOptions(final EntityBinding binding, final WriteOperation operation, final WriteOptions options,
 			final Set<String> updateProperties) {
+		validateAudit(binding, operation, options, updateProperties);
 		if (!options.getUpdateColumns().isEmpty()) {
 			if (operation != WriteOperation.MERGE) {
 				throw invalid(
@@ -249,6 +253,52 @@ final class EntityWriter {
 		}
 	}
 
+	/**
+	 * The audit rules, checked before a connection is acquired or an audit value is
+	 * taken.
+	 */
+	private static void validateAudit(final EntityBinding binding, final WriteOperation operation,
+			final WriteOptions options, final Set<String> updateProperties) {
+		if (!binding.hasAudit()) {
+			return;
+		}
+		if (operation == WriteOperation.MERGE || operation == WriteOperation.INSERT_NOT_EXISTS) {
+			throw unsupported((operation == WriteOperation.MERGE ? "merge" : "insertNotExists") + " refuses "
+					+ binding.type().getName() + ", whose audit properties "
+					+ binding.audited().stream().map(PropertyBinding::name).toList()
+					+ " need to know whether a row is inserted; use insert and update");
+		}
+		for (final String name : options.getUseDatabaseDefault()) {
+			final PropertyBinding property = binding.property(name);
+			if (property != null && property.audit() != null && property.audit().application()) {
+				throw invalid("useDatabaseDefault cannot name " + name + ", whose audit value the application sets;"
+						+ " use AuditSource.DATABASE when the database sets it");
+			}
+		}
+		for (final String name : options.getDefaultWhenNull()) {
+			final PropertyBinding property = binding.property(name);
+			if (property != null && property.audit() != null) {
+				throw invalid("defaultWhenNull cannot name audit property " + name
+						+ "; its source decides who sets it, not the value of the input");
+			}
+		}
+		if (updateProperties != null) {
+			for (final String name : updateProperties) {
+				final PropertyBinding property = binding.property(name);
+				if (property == null || property.audit() == null) {
+					continue;
+				}
+				if (!property.audit().application()) {
+					throw invalid("updateColumns cannot name " + name + ", whose audit value the database sets");
+				}
+				if (property.audit().role().created) {
+					throw invalid("updateColumns cannot change " + property.audit().role().label() + " property " + name
+							+ "; an update keeps the stored value");
+				}
+			}
+		}
+	}
+
 	private static PropertyBinding requireProperty(final EntityBinding binding, final String property,
 			final String option) {
 		final PropertyBinding found = binding.property(property);
@@ -262,8 +312,8 @@ final class EntityWriter {
 	// ---- execution --------------------------------------------------------------
 
 	<T> void execute(final Run<T> run, final Connection connection, final Dialect dialect, final List<T> inputs,
-			final WriteOptions options, final Set<String> updateProperties, final boolean ownsConnection)
-			throws SQLException {
+			final WriteOptions options, final Set<String> updateProperties, final AuditValues.Capture audit,
+			final boolean ownsConnection) throws SQLException {
 		final EntityBinding binding = run.binding;
 		run.dialect = dialect.toString();
 		run.inputCount = inputs.size();
@@ -277,6 +327,8 @@ final class EntityWriter {
 					sequenceProperties));
 		}
 		countDiagnostics(run, dialect);
+		final List<Map<String, Object>> audits = audit.values(binding, run.operation, dialect, inputs);
+		auditDiagnostics(run);
 		if (shapes.stream().anyMatch(s -> needsIdentityInsert(run.operation, dialect, s.written()))) {
 			if (!ownsConnection && !options.isIdentityInsertInitiallyOff()) {
 				throw unsupported(dialect + " needs IDENTITY_INSERT for explicit identity values, and the session state"
@@ -327,13 +379,15 @@ final class EntityWriter {
 				previous = plan;
 				final T input = inputs.get(i);
 				final Map<String, Object> allocated = preallocated.get(i);
+				final Map<String, Object> auditValues = audits.get(i);
 				final Row row = plan.projection().newRow();
 				for (final PropertyBinding property : plan.written()) {
 					final String col = property.column().getName();
 					final Object value = allocated.containsKey(col) ? allocated.get(col)
-							: run.operation == WriteOperation.INSERT && versions.get(i).containsKey(col)
-									? versions.get(i).get(col)
-									: property.get(input);
+							: auditValues.containsKey(col) ? auditValues.get(col)
+									: run.operation == WriteOperation.INSERT && versions.get(i).containsKey(col)
+											? versions.get(i).get(col)
+											: property.get(input);
 					row.put(col, value);
 				}
 				final SqlParameterCollection parameters = plan.node().eval(row);
@@ -343,7 +397,8 @@ final class EntityWriter {
 								: !plan.generatedToRead().isEmpty() ? WriteStrategy.JDBC_BATCH_WITH_GENERATED_KEYS
 										: dynamic ? WriteStrategy.DYNAMIC_SHAPE_BATCH : WriteStrategy.JDBC_BATCH;
 				run.strategies.add(strategy);
-				batch.add(i, input, plan, parameters, combineGenerated(allocated, versions.get(i)),
+				batch.add(i, input, plan, parameters,
+						combineGenerated(combineGenerated(allocated, versions.get(i)), auditValues),
 						single || perRowKeys, options);
 			}
 			batch.flush(options);
@@ -513,6 +568,26 @@ final class EntityWriter {
 		return keys.size();
 	}
 
+	private static void auditDiagnostics(final Run<?> run) {
+		final EntityBinding binding = run.binding;
+		if (!binding.hasAudit() || run.operation == WriteOperation.DELETE) {
+			return;
+		}
+		final List<String> application = binding.audited().stream().filter(
+				p -> p.audit().application() && (run.operation == WriteOperation.INSERT || !p.audit().role().created))
+				.map(p -> p.column().getName()).toList();
+		if (!application.isEmpty()) {
+			run.diagnostics.add("Audit values of " + application + " are set by the client, one time and actor for"
+					+ " the call; they are not database commit times");
+		}
+		final List<String> database = binding.audited().stream().filter(p -> !p.audit().application())
+				.map(p -> p.column().getName()).toList();
+		if (!database.isEmpty()) {
+			run.diagnostics.add("Audit columns " + database + " are left to the database and not read back;"
+					+ " read the row again for their values");
+		}
+	}
+
 	private static void countDiagnostics(final Run<?> run, final Dialect dialect) {
 		if (run.operation == WriteOperation.UPDATE) {
 			run.diagnostics.add("Affected count 0 means no row matched or, for drivers that report changed rather"
@@ -546,7 +621,7 @@ final class EntityWriter {
 		case INSERT:
 		case INSERT_NOT_EXISTS:
 			for (final PropertyBinding property : binding.properties()) {
-				if (!property.writable()) {
+				if (!property.writable() || property.audit() != null && !property.audit().application()) {
 					continue;
 				}
 				if (options.getUseDatabaseDefault().contains(property.name())) {
@@ -623,6 +698,11 @@ final class EntityWriter {
 			for (final PropertyBinding property : binding.properties()) {
 				if (property.key() || property.version()) {
 					written.add(property);
+				} else if (property.audit() != null) {
+					// Created values are kept; the database sets its own audit columns.
+					if (property.audit().application() && !property.audit().role().created) {
+						written.add(property);
+					}
 				} else if (updateProperties != null ? updateProperties.contains(property.name())
 						: property.writable() && !property.generated()) {
 					written.add(property);
@@ -1078,12 +1158,29 @@ final class EntityWriter {
 
 		private void addEntry(final Pending<T> item, final int count, final Map<String, Object> generated) {
 			final PropertyBinding version = run.binding.version();
-			// An update that matched no row has no new version.
-			final Map<String, Object> values = version != null && checksVersion() && count != 1 ? Map.of() : generated;
+			// An update that matched no row, or an unknown number, has no new version
+			// or audit values.
+			final boolean unconfirmed = (run.operation == WriteOperation.UPDATE || checksVersion()) && count != 1;
+			final Map<String, Object> values = unconfirmed ? Map.of() : generated;
+			if (unconfirmed && count == Statement.SUCCESS_NO_INFO && run.binding.hasApplicationAudit()
+					&& !run.auditCountUnknown) {
+				run.auditCountUnknown = true;
+				run.diagnostics.add("The driver did not report affected counts, so audit values of those updates are"
+						+ " neither reported nor set on the inputs");
+			}
 			run.entries.add(new WriteResult.Entry<>(item.ordinal(), item.input(),
 					count == Statement.SUCCESS_NO_INFO ? OptionalLong.empty() : OptionalLong.of(count), values));
-			if (version != null && !run.binding.isRecord() && values.containsKey(version.column().getName())) {
-				run.versions.add(new VersionUpdate(version, item.input(), values.get(version.column().getName())));
+			if (run.binding.isRecord()) {
+				return;
+			}
+			if (version != null && values.containsKey(version.column().getName())) {
+				run.writeBacks.add(new PropertyUpdate(version, item.input(), values.get(version.column().getName())));
+			}
+			for (final PropertyBinding audit : run.binding.audited()) {
+				final String column = audit.column().getName();
+				if (audit.audit().application() && values.containsKey(column)) {
+					run.writeBacks.add(new PropertyUpdate(audit, item.input(), values.get(column)));
+				}
 			}
 		}
 

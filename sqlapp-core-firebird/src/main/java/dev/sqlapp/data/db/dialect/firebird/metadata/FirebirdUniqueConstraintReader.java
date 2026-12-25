@@ -71,7 +71,7 @@ public class FirebirdUniqueConstraintReader extends UniqueConstraintReader {
 					c.setCatalogName(catalog_name);
 					c.setSchemaName(schema_name);
 					c.setTableName(table_name);
-					c.setEnable(!rs.getBoolean("INDEX_INACTIVE"));
+					c.setEnabled(!rs.getBoolean("INDEX_INACTIVE"));
 					String indexName = trim(getString(rs, INDEX_NAME));
 					if (indexName != null && !indexName.startsWith("RDB$"))
 						c.getSpecifics().put("firebird.indexName", indexName);

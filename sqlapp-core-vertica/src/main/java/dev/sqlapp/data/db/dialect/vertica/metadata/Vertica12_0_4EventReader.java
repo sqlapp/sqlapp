@@ -50,7 +50,7 @@ public class Vertica12_0_4EventReader extends EventReader {
 		event.setDefiner(getString(rs, "OWNER"));
 		boolean triggerEnabled = rs.getBoolean("TRIGGER_ENABLED");
 		boolean scheduleEnabled = rs.getBoolean("SCHEDULE_ENABLED");
-		event.setEnable(triggerEnabled && scheduleEnabled);
+		event.setEnabled(triggerEnabled && scheduleEnabled);
 		event.getSpecifics().put("TRIGGER_ENABLED", triggerEnabled);
 		event.getSpecifics().put("SCHEDULE_ENABLED", scheduleEnabled);
 		// A DATE_TIME_LIST can contain multiple instants and has no faithful

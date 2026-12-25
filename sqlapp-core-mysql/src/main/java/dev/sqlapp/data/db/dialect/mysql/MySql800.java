@@ -62,17 +62,17 @@ public class MySql800 extends MySql570 {
 	 * {@code docs/development/partition-mysql.md}.
 	 */
 	@Override
-	public dev.sqlapp.data.db.partition.PartitionDdlFactory createPartitionDdlFactory() {
+	public dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory createPartitionDdlFactory() {
 		return new dev.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionDdlFactory();
 	}
 
 	@Override
-	public dev.sqlapp.data.db.partition.PartitionInspector createPartitionInspector() {
+	public dev.sqlapp.data.db.maintenance.partition.PartitionInspector createPartitionInspector() {
 		return new dev.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionInspector();
 	}
 
 	@Override
-	public dev.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
+	public dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport createPartitionApplySupport() {
 		return new dev.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionApplySupport();
 	}
 
@@ -90,7 +90,7 @@ public class MySql800 extends MySql570 {
 	 * {@link dev.sqlapp.data.db.dialect.mysql.purge.MySqlRowPurgeSupport}.
 	 */
 	@Override
-	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return new dev.sqlapp.data.db.dialect.mysql.purge.MySqlRowPurgeSupport(this);
 	}
 }

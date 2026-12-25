@@ -36,12 +36,12 @@ import javax.sql.DataSource;
 
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.data.schemas.migration.MigrationDataTest;
+import dev.sqlapp.data.schemas.migration.MigrationDataTestDefinition;
 import dev.sqlapp.data.schemas.migration.MigrationFreshnessCheck;
 import dev.sqlapp.data.schemas.migration.MigrationNodeManifest;
 import dev.sqlapp.data.schemas.migration.MigrationNodeSelection;
 import dev.sqlapp.data.schemas.migration.MigrationNodeStateSelector;
-import dev.sqlapp.data.schemas.migration.MigrationTransformationTest;
+import dev.sqlapp.data.schemas.migration.MigrationTransformationTestDefinition;
 import dev.sqlapp.data.schemas.migration.SchemaCompatibilityReport;
 import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobExecutor;
 import dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobCheckpointManager;
@@ -1007,7 +1007,7 @@ public final class BulkMigration {
 	 * Runs supplied invariants against the current target. Custom SQL uses the
 	 * standard sqlapp comment-template syntax.
 	 */
-	public List<MigrationDataTestResult> testTarget(final List<MigrationDataTest> tests) throws SQLException {
+	public List<MigrationDataTestResult> testTarget(final List<MigrationDataTestDefinition> tests) throws SQLException {
 		try (Connection connection = target.getConnection()) {
 			return MigrationDataTestRunner.run(connection, List.copyOf(tests));
 		}
@@ -1015,7 +1015,7 @@ public final class BulkMigration {
 
 	/** Runs SQL transformation fixtures against the source without mutation. */
 	public List<MigrationTransformationTestResult> testSourceTransformations(
-			final List<MigrationTransformationTest> tests) throws SQLException {
+			final List<MigrationTransformationTestDefinition> tests) throws SQLException {
 		try (Connection connection = source.getConnection()) {
 			return MigrationTransformationTestRunner.run(connection, List.copyOf(tests));
 		}
@@ -1026,10 +1026,10 @@ public final class BulkMigration {
 	 * normal verified migration and target data invariants. Transformation SQL uses
 	 * the standard sqlapp comment-template syntax.
 	 */
-	public ComprehensiveValidatedExecution runWithValidation(final List<MigrationTransformationTest> transformations,
-			final List<MigrationDataTest> dataTests) throws SQLException {
-		final List<MigrationTransformationTest> immutableTransformations = List.copyOf(transformations);
-		final List<MigrationDataTest> immutableDataTests = List.copyOf(dataTests);
+	public ComprehensiveValidatedExecution runWithValidation(final List<MigrationTransformationTestDefinition> transformations,
+			final List<MigrationDataTestDefinition> dataTests) throws SQLException {
+		final List<MigrationTransformationTestDefinition> immutableTransformations = List.copyOf(transformations);
+		final List<MigrationDataTestDefinition> immutableDataTests = List.copyOf(dataTests);
 		final List<MigrationTransformationTestResult> transformationResults;
 		final List<MigrationDataTestResult> preflight;
 		try (Connection sourceConnection = source.getConnection();
@@ -1050,8 +1050,8 @@ public final class BulkMigration {
 	 * Runs source preflight tests, the usual safe migration workflow, then target
 	 * postflight tests. An ERROR result prevents execution or completion.
 	 */
-	public ValidatedExecution runWithDataTests(final List<MigrationDataTest> tests) throws SQLException {
-		final List<MigrationDataTest> immutable = List.copyOf(tests);
+	public ValidatedExecution runWithDataTests(final List<MigrationDataTestDefinition> tests) throws SQLException {
+		final List<MigrationDataTestDefinition> immutable = List.copyOf(tests);
 		final List<MigrationDataTestResult> preflight;
 		try (Connection sourceConnection = source.getConnection();
 				Connection targetConnection = target.getConnection()) {

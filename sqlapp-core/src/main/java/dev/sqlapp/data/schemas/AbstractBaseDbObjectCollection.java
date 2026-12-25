@@ -55,7 +55,7 @@ import javax.xml.stream.XMLStreamException;
 
 import dev.sqlapp.data.schemas.AbstractObjectXmlReaderHandler.ChildObjectHolder;
 import dev.sqlapp.data.schemas.function.AddDbObjectPredicate;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaModelProperty;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.EqualsUtils;
 import dev.sqlapp.util.FileUtils;
@@ -503,7 +503,7 @@ public abstract class AbstractBaseDbObjectCollection<T extends AbstractBaseDbObj
 
 	@Override
 	public boolean equals(final Object obj) {
-		return this.equals(obj, EqualsHandler.DEFAULT_INSTANCE);
+		return this.equals(obj, EqualsHandler.DEFAULT);
 	}
 
 	@Override
@@ -631,26 +631,6 @@ public abstract class AbstractBaseDbObjectCollection<T extends AbstractBaseDbObj
 	}
 
 	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see dev.sqlapp.data.schemas.DbCommonObject#loadXml(java.lang.String)
-	 */
-	@Override
-	public void loadXml(final String path, final XmlReaderOptions options)
-			throws XMLStreamException, FileNotFoundException {
-		InputStream stream = null;
-		BufferedInputStream bis = null;
-		try {
-			stream = FileUtils.getInputStream(path);
-			if (stream == null) {
-				throw new FileNotFoundException("path=" + path);
-			}
-			bis = new BufferedInputStream(stream);
-			loadXml(bis, options);
-		} finally {
-			close(stream);
-		}
-	}
 
 	/*
 	 * (non-Javadoc)
@@ -1181,7 +1161,7 @@ public abstract class AbstractBaseDbObjectCollection<T extends AbstractBaseDbObj
 				EqualsUtils.getEqualsSupplier(value, targetValue));
 	}
 
-	protected boolean equals(final ISchemaProperty props, final List<T> target, final EqualsHandler equalsHandler) {
+	protected boolean equals(final SchemaModelProperty props, final List<T> target, final EqualsHandler equalsHandler) {
 		return equals(props.getLabel(), target, props.getValue(this), props.getValue(target), equalsHandler);
 	}
 

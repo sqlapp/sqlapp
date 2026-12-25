@@ -100,7 +100,7 @@ public class Db2_1010TableReader extends Db2_980TableReader {
 			}
 			table.toSystemVersioning().setPeriodName(period.getName())
 					.setHistoryTableSchemaName(getString(rs, "HISTORY_TABLE_SCHEMA_NAME"))
-					.setHistoryTableName(historyTableName).setEnable(true);
+					.setHistoryTableName(historyTableName).setEnabled(true);
 			for (final Column column : table.getColumns()) {
 				if ("Y".equalsIgnoreCase(String.valueOf(column.getSpecifics().get("TRANSACTIONSTARTID")))) {
 					table.getSystemVersioning().setTransactionIdColumnName(column.getName());

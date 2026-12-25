@@ -12,9 +12,9 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
-import dev.sqlapp.data.db.purge.RowPurgePlanIssue;
-import dev.sqlapp.data.db.purge.RowPurgeSupport.FailureKind;
-import dev.sqlapp.data.db.purge.RowPurgeTableMetadata;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport.FailureKind;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeTableMetadata;
 
 /**
  * Version boundaries and the differences from MySQL of row purge on MariaDB,

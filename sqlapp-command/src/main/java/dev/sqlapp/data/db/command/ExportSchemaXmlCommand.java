@@ -146,7 +146,7 @@ public class ExportSchemaXmlCommand extends AbstractSchemaDataSourceCommand
 				final RowIteratorHandler rowIteratorHandler = getRowIteratorHandler(connection);
 				for (final DbObject object : list) {
 					if (object instanceof RowIteratorHandlerProperty) {
-						((RowIteratorHandlerProperty) object).setRowIteratorHandler(rowIteratorHandler);
+						((RowIteratorHandlerProperty<?>) object).setRowIteratorHandler(rowIteratorHandler);
 					}
 				}
 			}

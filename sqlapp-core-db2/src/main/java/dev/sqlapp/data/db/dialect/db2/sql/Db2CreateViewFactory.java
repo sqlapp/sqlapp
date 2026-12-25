@@ -41,7 +41,7 @@ public class Db2CreateViewFactory extends Db2CreateTableFactory {
 			builder.as().space()._add(view.getStatement());
 			String check = view.getSpecifics().get("VIEWCHECK");
 			if (check != null && !"N".equals(check)) {
-				if (!Set.of("L", "C").contains(check) || Boolean.TRUE.equals(view.getReadonly()))
+				if (!Set.of("L", "C").contains(check) || Boolean.TRUE.equals(view.getReadOnly()))
 					throw new IllegalArgumentException(
 							"Invalid Db2 view CHECK OPTION or read-only view: " + view.getName());
 				builder._add(" WITH " + ("L".equals(check) ? "LOCAL" : "CASCADED") + " CHECK OPTION");

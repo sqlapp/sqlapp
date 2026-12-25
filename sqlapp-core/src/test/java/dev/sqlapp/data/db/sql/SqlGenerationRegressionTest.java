@@ -27,7 +27,6 @@ class SqlGenerationRegressionTest extends AbstractStandardFactoryTest {
 		return new SimpleSqlFactoryRegistry(new StandardMergeDialect());
 	}
 
-
 	@Test
 	void explicitUniqueIndexStrategyRejectsMissingAndPartialKeys() {
 		Table table = table("target");

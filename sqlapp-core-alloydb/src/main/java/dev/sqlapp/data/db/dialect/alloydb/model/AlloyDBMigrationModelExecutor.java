@@ -25,4 +25,19 @@ public final class AlloyDBMigrationModelExecutor extends PostgresMigrationModelE
 	protected void validateExecutionConnection(Connection connection) throws SQLException {
 		PostgresModelConnections.requireWriter(connection, dialect.getProductName());
 	}
+
+	/**
+	 * Verified on AlloyDB Omni 15, 16 and 17: DROP and CREATE roll back with the
+	 * run.
+	 */
+	@Override
+	protected boolean supportsStructuralRebuild() {
+		return true;
+	}
+
+	/** Verified on AlloyDB Omni 15, 16 and 17 through the Runner. */
+	@Override
+	public boolean supportsTreeSteps() {
+		return true;
+	}
 }

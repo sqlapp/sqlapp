@@ -14,7 +14,8 @@ class MigrationModelRebuildPlanTest {
 		losses.clear();
 		assertEquals(List.of("index extra"), plan.losses());
 		assertTrue(plan.describe("columns changed").contains("recreates views [summary]; loses [index extra]"));
-		assertTrue(assertThrows(IllegalArgumentException.class, plan::requireAllowed).getMessage().contains("unmanaged view"));
+		assertTrue(assertThrows(IllegalArgumentException.class, plan::requireAllowed).getMessage()
+				.contains("unmanaged view"));
 	}
 
 	@Test

@@ -18,13 +18,13 @@ import java.util.Set;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
-import dev.sqlapp.data.db.purge.CountMode;
-import dev.sqlapp.data.db.purge.RowPurgeBatchStrategy;
-import dev.sqlapp.data.db.purge.RowPurgePlan;
-import dev.sqlapp.data.db.purge.RowPurgePlanIssue;
-import dev.sqlapp.data.db.purge.RowPurgeStatement;
-import dev.sqlapp.data.db.purge.RowPurgeSupport;
-import dev.sqlapp.data.db.purge.RowPurgeTableMetadata;
+import dev.sqlapp.data.db.maintenance.purge.CountMode;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeBatchStrategy;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlan;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeStatement;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeTableMetadata;
 import dev.sqlapp.data.schemas.CascadeRule;
 import dev.sqlapp.data.schemas.Deferrability;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint;
@@ -63,12 +63,15 @@ public class H2RowPurgeSupport implements RowPurgeSupport {
 		Map<String, List<ForeignKeyConstraint>> incoming = new HashMap<>();
 		Map<String, List<String>> triggers = new HashMap<>();
 		String in = in(tables.size());
-		query(connection, "SELECT TABLE_SCHEMA, TABLE_NAME, TABLE_TYPE FROM INFORMATION_SCHEMA.TABLES WHERE "
-				+ "(TABLE_SCHEMA, TABLE_NAME) IN " + in, tables, rs -> types.put(key(rs.getString(1), rs.getString(2)),
-						rs.getString(3)));
+		query(connection,
+				"SELECT TABLE_SCHEMA, TABLE_NAME, TABLE_TYPE FROM INFORMATION_SCHEMA.TABLES WHERE "
+						+ "(TABLE_SCHEMA, TABLE_NAME) IN " + in,
+				tables, rs -> types.put(key(rs.getString(1), rs.getString(2)), rs.getString(3)));
 		// every H2 index but a hash index is ordered and can serve a range
-		query(connection, "SELECT TABLE_SCHEMA, TABLE_NAME, INDEX_NAME, INDEX_TYPE_NAME FROM INFORMATION_SCHEMA.INDEXES "
-				+ "WHERE (TABLE_SCHEMA, TABLE_NAME) IN " + in, tables, rs -> {
+		query(connection,
+				"SELECT TABLE_SCHEMA, TABLE_NAME, INDEX_NAME, INDEX_TYPE_NAME FROM INFORMATION_SCHEMA.INDEXES "
+						+ "WHERE (TABLE_SCHEMA, TABLE_NAME) IN " + in,
+				tables, rs -> {
 					String type = rs.getString(4);
 					if (type == null || !type.toUpperCase(java.util.Locale.ROOT).contains("HASH")) {
 						indexes.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new HashSet<>())
@@ -88,9 +91,10 @@ public class H2RowPurgeSupport implements RowPurgeSupport {
 					fk.setDeleteRule(CascadeRule.parse(rs.getString(6)));
 					incoming.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>()).add(fk);
 				});
-		query(connection, "SELECT EVENT_OBJECT_SCHEMA, EVENT_OBJECT_TABLE, TRIGGER_NAME FROM INFORMATION_SCHEMA.TRIGGERS "
-				+ "WHERE EVENT_MANIPULATION = 'DELETE' AND (EVENT_OBJECT_SCHEMA, EVENT_OBJECT_TABLE) IN " + in, tables,
-				rs -> triggers.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
+		query(connection,
+				"SELECT EVENT_OBJECT_SCHEMA, EVENT_OBJECT_TABLE, TRIGGER_NAME FROM INFORMATION_SCHEMA.TRIGGERS "
+						+ "WHERE EVENT_MANIPULATION = 'DELETE' AND (EVENT_OBJECT_SCHEMA, EVENT_OBJECT_TABLE) IN " + in,
+				tables, rs -> triggers.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
 						.add(rs.getString(3)));
 		List<Inspection> result = new ArrayList<>();
 		for (Table table : tables) {
@@ -132,8 +136,8 @@ public class H2RowPurgeSupport implements RowPurgeSupport {
 		RowPurgeStatement predicate = RowPurgeStatement.predicate(plan, dialect::quoteIdentifier);
 		List<Object> parameters = new ArrayList<>(predicate.parameters());
 		parameters.add(RowPurgeStatement.Marker.LIMIT);
-		return new RowPurgeStatement("DELETE FROM " + table(plan) + " WHERE " + predicate.sql()
-				+ " FETCH FIRST ? ROWS ONLY", parameters);
+		return new RowPurgeStatement(
+				"DELETE FROM " + table(plan) + " WHERE " + predicate.sql() + " FETCH FIRST ? ROWS ONLY", parameters);
 	}
 
 	@Override

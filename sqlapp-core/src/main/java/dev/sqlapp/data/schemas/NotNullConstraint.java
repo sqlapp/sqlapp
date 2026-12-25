@@ -63,7 +63,7 @@ public final class NotNullConstraint extends Constraint implements ReferenceColu
 		columns.clear();
 		if (column != null) {
 			columns.add(new ReferenceColumn(column));
-			if (isEnable())
+			if (isEnabled())
 				column.setNotNull(true);
 		}
 		return this;
@@ -97,7 +97,7 @@ public final class NotNullConstraint extends Constraint implements ReferenceColu
 
 	void resetColumn(Table table) {
 		columns.setTable(table);
-		if (isEnable() && getColumn() != null) {
+		if (isEnabled() && getColumn() != null) {
 			getColumn().setNotNull(true);
 		}
 	}

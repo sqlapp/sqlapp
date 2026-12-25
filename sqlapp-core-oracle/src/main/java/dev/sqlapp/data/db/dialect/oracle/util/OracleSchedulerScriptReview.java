@@ -56,7 +56,7 @@ public final class OracleSchedulerScriptReview {
 		Map<List<String>, Script> objects = new LinkedHashMap<>();
 		List<JobMetadata> jobs = new ArrayList<>();
 		for (Event event : events) {
-			if (event == null || event.isEnable())
+			if (event == null || event.isEnabled())
 				throw new IllegalArgumentException("Scheduler script review requires disabled jobs");
 			String owner = required(event.getSchemaName(), "job owner");
 			String name = required(event.getName(), "job name");

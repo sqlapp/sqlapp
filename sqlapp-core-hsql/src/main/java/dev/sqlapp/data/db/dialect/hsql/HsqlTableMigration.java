@@ -732,7 +732,7 @@ public final class HsqlTableMigration {
 			List<HsqlDdlDependencies.ObjectId> routines) {
 		var functions = routines.stream().map(id -> routine(catalog, id))
 				.filter(r -> r instanceof dev.sqlapp.data.schemas.Function).toList();
-		var complete = original.clone().setReadonly(false);
+		var complete = original.clone().setReadOnly(false);
 		var checks = complete.getConstraints().getCheckConstraints().stream()
 				.filter(c -> callsRoutine(c.getExpression(), original.getSchemaName(), functions)).toList();
 		if (!checks.isEmpty() && !dev.sqlapp.util.CommonUtils.isEmpty(original.getDefinition()))
@@ -909,7 +909,7 @@ public final class HsqlTableMigration {
 	}
 
 	private List<Command> createWithoutKeys(Table original, boolean recovering) {
-		var copy = original.clone().setReadonly(false);
+		var copy = original.clone().setReadOnly(false);
 		copy.getConstraints().removeIf(c -> c instanceof dev.sqlapp.data.schemas.ForeignKeyConstraint);
 		return commands(createTable(copy, recovering));
 	}
@@ -931,7 +931,7 @@ public final class HsqlTableMigration {
 		}
 		var factory = (dev.sqlapp.data.db.dialect.hsql.sql.HsqlCreateTableFactory) registry.getSqlFactory(table,
 				SqlType.CREATE);
-		return factory.createSql(table.clone().setReadonly(true),
+		return factory.createSql(table.clone().setReadOnly(true),
 				java.util.Map.of(HsqlTextTableSources.id(table), source));
 	}
 
@@ -1172,7 +1172,7 @@ public final class HsqlTableMigration {
 			replace.add(new Command(change.target().createSql(), SqlType.CREATE));
 			replace.addAll(change.grants());
 		}
-		replace.addAll(commands(createTable(desired.clone().setReadonly(false), false)));
+		replace.addAll(commands(createTable(desired.clone().setReadOnly(false), false)));
 		var restore = new ArrayList<Command>();
 		assertEmptyTextSource(restore, desired);
 		enableTextWrites(restore, desired);
@@ -1187,7 +1187,7 @@ public final class HsqlTableMigration {
 				HsqlTextTableSources.isText(original) || HsqlTextTableSources.isText(desired));
 		for (var change : typeReplacements)
 			addTypeRecovery(recovery, change);
-		recovery.addAll(commands(createTable(original.clone().setReadonly(false), true)));
+		recovery.addAll(commands(createTable(original.clone().setReadOnly(false), true)));
 		if (HsqlTextTableSources.isText(original))
 			recovery.add(assertZero(backupVerification, "Original TEXT source differs from the verified backup"));
 		else
@@ -1700,7 +1700,7 @@ public final class HsqlTableMigration {
 		for (var p : catalog.getColumnPrivileges())
 			if (matches(p, table.getSchemaName(), table.getName()))
 				result.addAll(commands(registry.createSql(p, SqlType.GRANT)));
-		if (Boolean.TRUE.equals(table.getReadonly()))
+		if (Boolean.TRUE.equals(table.getReadOnly()))
 			result.add(new Command("SET TABLE " + name(table) + " READ ONLY", SqlType.ALTER));
 		else
 			enableTextWrites(result, table);

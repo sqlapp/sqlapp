@@ -46,11 +46,11 @@ import dev.sqlapp.data.db.dialect.mariadb.partition.MariadbPartitionApplySupport
 import dev.sqlapp.data.db.dialect.mariadb.partition.MariadbPartitionDdlFactory;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
-import dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
-import dev.sqlapp.data.db.partition.PartitionExpiryResult;
-import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
-import dev.sqlapp.data.db.partition.PartitionParentApplyResult.Status;
-import dev.sqlapp.data.db.partition.PartitionPlanIssue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.FailureKind;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult.Status;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
@@ -549,7 +549,8 @@ class MariadbPartitionMaintenanceDockerTest {
 		noPriv.setRunDirectory(runs.toFile());
 		noPriv.setAllowedOperations(ALL_EXPIRY);
 		assertThrows(CommandException.class, noPriv::run);
-		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, noPriv.getPartitionResult().results().get(0).expiry().status());
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED,
+				noPriv.getPartitionResult().results().get(0).expiry().status());
 
 		// Root detaches successfully
 		ApplyMaintenanceCommand detach = new ApplyMaintenanceCommand();
@@ -558,7 +559,8 @@ class MariadbPartitionMaintenanceDockerTest {
 		detach.setRunDirectory(runs.toFile());
 		detach.setAllowedOperations(ALL_EXPIRY);
 		detach.run();
-		assertEquals(PartitionExpiryResult.Status.APPLIED, detach.getPartitionResult().results().get(0).expiry().status());
+		assertEquals(PartitionExpiryResult.Status.APPLIED,
+				detach.getPartitionResult().results().get(0).expiry().status());
 
 		// Create view referencing the detached table -> drop must be refused
 		String viewName = "v_" + oldPart;

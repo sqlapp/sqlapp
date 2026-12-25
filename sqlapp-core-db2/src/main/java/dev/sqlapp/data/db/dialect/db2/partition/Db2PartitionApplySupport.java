@@ -32,7 +32,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
-import dev.sqlapp.data.db.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
 import dev.sqlapp.util.CommonUtils;
 
 /**
@@ -124,8 +124,7 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
-			throws SQLException {
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName) throws SQLException {
 		if (CommonUtils.isEmpty(schemaName) || CommonUtils.isEmpty(tableName)) {
 			return null;
 		}
@@ -227,8 +226,8 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
-			String partitionSchemaName) throws SQLException {
+	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent, String partitionSchemaName)
+			throws SQLException {
 		String user = currentUser(connection);
 		if (hasAdminAuthority(connection, user)
 				|| hasAlterOnTable(connection, user, parent.schemaName(), parent.tableName())) {
@@ -457,8 +456,7 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	private boolean acquireLock(Connection connection, TableIdentity parent, int waitSeconds)
-			throws SQLException {
+	private boolean acquireLock(Connection connection, TableIdentity parent, int waitSeconds) throws SQLException {
 		LockToken token = acquireToken(connection, lockKey(connection, parent), waitSeconds);
 		if (token == null) {
 			return false;
@@ -468,8 +466,7 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 	}
 
 	/**
-	 * @return the lock, or {@code null} when another session or connection holds
-	 *         it
+	 * @return the lock, or {@code null} when another session or connection holds it
 	 */
 	private LockToken acquireToken(Connection connection, String key, int waitSeconds) throws SQLException {
 		Boolean available = dbmsLockAvailable.get(connection);
@@ -498,9 +495,9 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 	/**
 	 * Takes the same run lock as {@link #tryLock}, held over the transactions of
 	 * the session until {@link #unlockSession}. On Db2 12 and later
-	 * {@code DBMS_LOCK} keeps it over a rollback, so that it lasts over the
-	 * batches of a row purge; otherwise it is the in-JVM lock. It is not released
-	 * by {@link #transactionEnded}, only by {@link #unlockSession} or
+	 * {@code DBMS_LOCK} keeps it over a rollback, so that it lasts over the batches
+	 * of a row purge; otherwise it is the in-JVM lock. It is not released by
+	 * {@link #transactionEnded}, only by {@link #unlockSession} or
 	 * {@link #runEnded}.
 	 */
 	@Override

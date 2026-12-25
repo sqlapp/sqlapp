@@ -56,10 +56,10 @@ public class HsqlAlterTableFactory extends AbstractAlterTableFactory<HsqlSqlBuil
 			builder._add(target.getTableType() == Table.TableType.Cache ? "TYPE CACHED" : "TYPE MEMORY");
 			add(result, createOperation(builder.toString(), SqlType.ALTER, original, target));
 		}
-		if (target.getReadonly() != null && !CommonUtils.eq(original.getReadonly(), target.getReadonly())) {
+		if (target.getReadOnly() != null && !CommonUtils.eq(original.getReadOnly(), target.getReadOnly())) {
 			var builder = createSqlBuilder();
 			builder.set().table().name(target, getOptions().isDecorateSchemaName()).space();
-			builder._add(Boolean.TRUE.equals(target.getReadonly()) ? "READ ONLY" : "READ WRITE");
+			builder._add(Boolean.TRUE.equals(target.getReadOnly()) ? "READ ONLY" : "READ WRITE");
 			add(result, createOperation(builder.toString(), SqlType.ALTER, original, target));
 		}
 	}

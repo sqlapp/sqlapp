@@ -24,8 +24,8 @@ import dev.sqlapp.data.db.maintenance.index.IndexPolicy;
  * Index maintenance on SQL Server 2005 and later and Azure SQL.
  * <p>
  * One statement measures every index partition of up to 1000 tables with
- * {@code sys.dm_db_index_physical_stats}, normalized to exactly one row for each
- * index partition: the leaf level ({@code index_level = 0}) of
+ * {@code sys.dm_db_index_physical_stats}, normalized to exactly one row for
+ * each index partition: the leaf level ({@code index_level = 0}) of
  * {@code IN_ROW_DATA}. The same statement reads the facts of online and
  * resumable rebuilds (LOB data, computed and {@code timestamp} key columns, LOB
  * included columns), memory-optimized tables (2014 and later) and paused
@@ -65,8 +65,8 @@ public class SqlServerIndexMaintenanceSupport implements IndexMaintenanceSupport
 		boolean azure = engineEdition == 5 || engineEdition == 8;
 		int major = major(productVersion);
 		int effective = azure ? Integer.MAX_VALUE : major;
-		return new IndexEnvironment(azure ? "Azure SQL" : "SQL Server", major,
-				engineEdition == 3 || azure, effective >= 11, effective >= 12, effective >= 12, effective >= 14);
+		return new IndexEnvironment(azure ? "Azure SQL" : "SQL Server", major, engineEdition == 3 || azure,
+				effective >= 11, effective >= 12, effective >= 12, effective >= 14);
 	}
 
 	static int major(String productVersion) {
@@ -100,8 +100,8 @@ public class SqlServerIndexMaintenanceSupport implements IndexMaintenanceSupport
 	}
 
 	@Override
-	public List<IndexMeasurement> measure(Connection connection, Collection<Long> tableIds,
-			IndexPolicy.ScanMode mode) throws SQLException {
+	public List<IndexMeasurement> measure(Connection connection, Collection<Long> tableIds, IndexPolicy.ScanMode mode)
+			throws SQLException {
 		if (environment == null) {
 			environment(connection);
 		}
@@ -158,8 +158,10 @@ public class SqlServerIndexMaintenanceSupport implements IndexMaintenanceSupport
 				+ "FROM sys.index_columns ic JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id "
 				+ "JOIN sys.types ty ON ty.user_type_id = c.user_type_id "
 				+ "WHERE ic.object_id = i.object_id AND ic.index_id = i.index_id) k "
-				+ (resumable ? "OUTER APPLY (SELECT TOP 1 r.start_time, r.percent_complete FROM sys.index_resumable_operations r "
-						+ "WHERE r.object_id = i.object_id AND r.index_id = i.index_id AND r.state = 1) ro " : "")
+				+ (resumable
+						? "OUTER APPLY (SELECT TOP 1 r.start_time, r.percent_complete FROM sys.index_resumable_operations r "
+								+ "WHERE r.object_id = i.object_id AND r.index_id = i.index_id AND r.state = 1) ro "
+						: "")
 				+ "WHERE t.is_ms_shipped = 0 AND t.object_id IN (" + in + ") "
 				+ "ORDER BY s.name, t.name, i.index_id, p.partition_number";
 	}
@@ -197,8 +199,8 @@ public class SqlServerIndexMaintenanceSupport implements IndexMaintenanceSupport
 				rs.getString("index_name"), rs.getInt("index_id"), kind, rs.getInt("partition_number"),
 				rs.getInt("partition_count"), measured, fragmentation, pages, pageDensity, measured ? rows : 1,
 				rs.getBoolean("is_disabled"), rs.getBoolean("is_hypothetical"), rs.getBoolean("allow_page_locks"),
-				rs.getBoolean("memory_optimized"), rs.getInt("legacy_lob") == 1, rs.getInt("max_lob") == 1,
-				restriction, paused);
+				rs.getBoolean("memory_optimized"), rs.getInt("legacy_lob") == 1, rs.getInt("max_lob") == 1, restriction,
+				paused);
 	}
 
 	@Override

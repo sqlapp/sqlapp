@@ -34,11 +34,11 @@ import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
 import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
 import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.dialect.test.LostConnection;
-import dev.sqlapp.data.db.partition.PartitionApplySupport;
-import dev.sqlapp.data.db.partition.PartitionExpiryResult;
-import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
-import dev.sqlapp.data.db.partition.PartitionPlanIssue;
-import dev.sqlapp.data.db.partition.PartitionPolicyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
@@ -149,7 +149,8 @@ class SqlServerPartitionMaintenanceDockerTest {
 			applyCmd.setPolicyFile(policyFile);
 			applyCmd.setApprovedPlanFile(planFile);
 			applyCmd.setRunDirectory(runDir);
-			applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_ARCHIVE));
+			applyCmd.setAllowedOperations(
+					Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_ARCHIVE));
 			applyCmd.run();
 			PartitionParentApplyResult applyResult = applyCmd.getPartitionResult().results().getFirst();
 			assertEquals(PartitionParentApplyResult.Status.APPLIED, applyResult.status(), () -> applyResult.toString());
@@ -176,8 +177,8 @@ class SqlServerPartitionMaintenanceDockerTest {
 			archiveCmd.setPolicyFile(policyFile);
 			archiveCmd.setApprovedPlanFile(planFile2);
 			archiveCmd.setRunDirectory(runDir);
-			archiveCmd
-					.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_ARCHIVE));
+			archiveCmd.setAllowedOperations(
+					Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_ARCHIVE));
 			archiveCmd.run();
 			assertEquals(1, queryLong(sql, "SELECT COUNT(*) FROM archive." + expiredStaging));
 		}
@@ -466,7 +467,8 @@ class SqlServerPartitionMaintenanceDockerTest {
 			applyCmd.setPolicyFile(policyFile);
 			applyCmd.setApprovedPlanFile(planFile);
 			applyCmd.setRunDirectory(runDir);
-			applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
+			applyCmd.setAllowedOperations(
+					Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 			applyCmd.run();
 
 			// Verify new partition landed on FG_CUSTOM
@@ -506,7 +508,8 @@ class SqlServerPartitionMaintenanceDockerTest {
 			dropCmd.setPolicyFile(policyFile);
 			dropCmd.setApprovedPlanFile(planFile2);
 			dropCmd.setRunDirectory(runDir);
-			dropCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
+			dropCmd.setAllowedOperations(
+					Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 			dropCmd.run();
 
 			// Verify staging table was dropped

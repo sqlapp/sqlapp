@@ -26,14 +26,14 @@ import java.util.regex.Pattern;
 
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
-import dev.sqlapp.data.db.partition.PartitionApplySupport;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
-import dev.sqlapp.data.db.partition.PartitionExpiryResult;
-import dev.sqlapp.data.db.partition.PartitionKey;
-import dev.sqlapp.data.db.partition.PartitionPlan;
-import dev.sqlapp.data.db.partition.PartitionPolicy;
-import dev.sqlapp.data.db.partition.PartitionRunRecorder;
-import dev.sqlapp.data.db.partition.PlannedPartition;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiry;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlan;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PartitionRunRecorder;
+import dev.sqlapp.data.db.maintenance.partition.PlannedPartition;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.SchemaProperties;
@@ -150,8 +150,7 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
-			throws SQLException {
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName) throws SQLException {
 		if (schemaName == null || tableName == null) {
 			return null;
 		}
@@ -409,8 +408,7 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
-			String partitionSchemaName) {
+	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent, String partitionSchemaName) {
 		return PermissionCheck.granted();
 	}
 
@@ -421,8 +419,8 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkExpiryPermissions(Connection connection, TableIdentity parent,
-			PartitionPolicy policy, String partitionSchemaName) throws SQLException {
+	public PermissionCheck checkExpiryPermissions(Connection connection, TableIdentity parent, PartitionPolicy policy,
+			String partitionSchemaName) throws SQLException {
 		if (policy == null || policy.expiry() == null || policy.expiry().action() != PartitionExpiry.Action.MOVE) {
 			return checkDropPermissions(connection, parent);
 		}

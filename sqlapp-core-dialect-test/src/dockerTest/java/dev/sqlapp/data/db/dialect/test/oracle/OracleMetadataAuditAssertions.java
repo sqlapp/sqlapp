@@ -59,11 +59,11 @@ final class OracleMetadataAuditAssertions {
 					String name = prefix + i;
 					Table table = tables.stream().filter(t -> t.getName().equals(name)).findFirst().orElseThrow();
 					Table restored = SchemaUtils.readXml(new java.io.StringReader(table.asXml()));
-					assertTrue(restored.getConstraints().get(name + "_UK").isEnable());
+					assertTrue(restored.getConstraints().get(name + "_UK").isEnabled());
 					assertEquals(Deferrability.InitiallyDeferred,
 							((UniqueConstraint) restored.getConstraints().get(name + "_UK")).getDeferrability());
-					assertFalse(restored.getConstraints().get(name + "_CK").isEnable());
-					assertFalse(restored.getConstraints().get(name + "_FK").isEnable());
+					assertFalse(restored.getConstraints().get(name + "_CK").isEnabled());
+					assertFalse(restored.getConstraints().get(name + "_FK").isEnabled());
 					assertEquals("ID", restored.getPartitioning().getPartitioningColumns().get(0).getName());
 					assertEquals("REGION", restored.getPartitioning().getSubPartitioningColumns().get(0).getName());
 					assertEquals(2, restored.getPartitioning().getPartitions().size());

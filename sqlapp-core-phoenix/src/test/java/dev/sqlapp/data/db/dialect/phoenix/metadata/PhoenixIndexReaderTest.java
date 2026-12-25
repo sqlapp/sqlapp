@@ -134,7 +134,7 @@ class PhoenixIndexReaderTest {
 			assertEquals("value", index.getColumns().get(0).getName());
 			assertEquals(Order.Desc, index.getColumns().get(0).getOrder());
 			assertEquals(Order.Asc, index.getColumns().get(1).getOrder());
-			assertEquals(1, index.getIncludes().size());
+			assertEquals(1, index.getIncludedColumns().size());
 			final var table = new Table(index.getTableName()).setCatalogName(index.getCatalogName())
 					.setSchemaName(index.getSchemaName());
 			table.getIndexes().add(index);

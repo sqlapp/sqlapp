@@ -97,7 +97,7 @@ class ClickHouseFunctionAlterTest {
 				new NamedArgument("x").setDataType(dev.sqlapp.data.db.datatype.DataType.INT),
 				new NamedArgument("x").setDefaultValue("1"),
 				new NamedArgument("x").setDirection(ParameterDirection.Output),
-				new NamedArgument("x").setNullable(false), new NamedArgument("x").setReadonly(true))) {
+				new NamedArgument("x").setNullable(false), new NamedArgument("x").setReadOnly(true))) {
 			var after = before.clone().setStatement("x*2");
 			after.getArguments().clear();
 			after.getArguments().add(argument);

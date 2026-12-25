@@ -12,9 +12,9 @@ import java.util.regex.Pattern;
 
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.informix.metadata.InformixTableReader;
-import dev.sqlapp.data.db.partition.PartitionBound;
-import dev.sqlapp.data.db.partition.PartitionBoundValue;
-import dev.sqlapp.data.db.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBoundValue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Partition;
 import dev.sqlapp.data.schemas.Partitioning;

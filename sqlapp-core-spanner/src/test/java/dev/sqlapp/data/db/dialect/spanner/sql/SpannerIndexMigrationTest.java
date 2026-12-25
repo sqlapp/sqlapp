@@ -22,7 +22,7 @@ class SpannerIndexMigrationTest {
 		final var target = original.clone();
 		final var index = new Index("by value").setIndexType(IndexType.BTree).setUnique(true);
 		index.getColumns().add("a", Order.Desc);
-		index.getIncludes().add("b");
+		index.getIncludedColumns().add("b");
 		index.setWhere("a IS NOT NULL");
 		index.getSpecifics().put(SpannerCreateIndexFactory.IS_NULL_FILTERED, true);
 		target.getIndexes().add(index);
@@ -110,10 +110,10 @@ class SpannerIndexMigrationTest {
 			final var original = table();
 			final var index = new Index("idx").setIndexType(type);
 			index.getColumns().add("a");
-			index.getIncludes().add("b");
+			index.getIncludedColumns().add("b");
 			original.getIndexes().add(index);
 			final var target = original.clone();
-			target.getIndexes().getFirst().getIncludes().clear();
+			target.getIndexes().getFirst().getIncludedColumns().clear();
 			target.getColumns().remove("b");
 			final Table restored = SchemaUtils.readXml(new java.io.StringReader(target.asXml()));
 			final var operations = registry.createSql(original.diff(restored), SqlType.ALTER);
@@ -136,11 +136,11 @@ class SpannerIndexMigrationTest {
 		index.getColumns().add("a");
 		original.getIndexes().add(index);
 		final var invalid = original.clone();
-		invalid.getIndexes().getFirst().getIncludes().add("missing");
+		invalid.getIndexes().getFirst().getIncludedColumns().add("missing");
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(original.diff(invalid), SqlType.ALTER));
 		index.getSpecifics().put(SpannerCreateIndexFactory.SPANNER_IS_MANAGED, true);
 		final var target = original.clone();
-		target.getIndexes().getFirst().getIncludes().add("b");
+		target.getIndexes().getFirst().getIncludedColumns().add("b");
 		assertThrows(UnsupportedOperationException.class,
 				() -> registry.createSql(original.diff(target), SqlType.ALTER));
 	}

@@ -64,14 +64,14 @@ public class SchemaObjectNameHolder {
 
 	private boolean matchObjectName(String name) {
 		if (objectNamePattern != null) {
-			return objectNamePattern.matcher(name).matches();
+			return name != null && objectNamePattern.matcher(name).matches();
 		}
 		return CommonUtils.eq(getObjectName(), name);
 	}
 
 	private boolean matchSchemaName(String name) {
 		if (schemaNamePattern != null) {
-			return schemaNamePattern.matcher(name).matches();
+			return name != null && schemaNamePattern.matcher(name).matches();
 		}
 		if (getSchemaName() == null || CommonUtils.eq(getSchemaName(), name)) {
 			return true;
@@ -81,7 +81,7 @@ public class SchemaObjectNameHolder {
 
 	private boolean matchCatalogName(String name) {
 		if (catalogNamePattern != null) {
-			return catalogNamePattern.matcher(name).matches();
+			return name != null && catalogNamePattern.matcher(name).matches();
 		}
 		if (getCatalogName() == null || CommonUtils.eq(getCatalogName(), name)) {
 			return true;
@@ -108,15 +108,7 @@ public class SchemaObjectNameHolder {
 	 * @param catalogName the catalogName to set
 	 */
 	public void setCatalogName(String catalogName) {
-		if (catalogName != null) {
-			if (catalogName.contains("*")) {
-				catalogNamePattern = Pattern.compile(catalogName.replace("*", ".*"));
-			} else {
-				catalogNamePattern = null;
-			}
-		} else {
-			catalogNamePattern = null;
-		}
+		catalogNamePattern = ObjectNameHolder.wildcardPattern(catalogName);
 		this.catalogName = catalogName;
 	}
 
@@ -131,15 +123,7 @@ public class SchemaObjectNameHolder {
 	 * @param schemaName the schemaName to set
 	 */
 	public void setSchemaName(String schemaName) {
-		if (schemaName != null) {
-			if (schemaName.contains("*")) {
-				schemaNamePattern = Pattern.compile(schemaName.replace("*", ".*"));
-			} else {
-				schemaNamePattern = null;
-			}
-		} else {
-			schemaNamePattern = null;
-		}
+		schemaNamePattern = ObjectNameHolder.wildcardPattern(schemaName);
 		this.schemaName = schemaName;
 	}
 
@@ -154,15 +138,7 @@ public class SchemaObjectNameHolder {
 	 * @param objectName the objectName to set
 	 */
 	public void setObjectName(String objectName) {
-		if (objectName != null) {
-			if (objectName.contains("*")) {
-				objectNamePattern = Pattern.compile(objectName.replace("*", ".*"));
-			} else {
-				objectNamePattern = null;
-			}
-		} else {
-			objectNamePattern = null;
-		}
+		objectNamePattern = ObjectNameHolder.wildcardPattern(objectName);
 		this.objectName = objectName;
 	}
 

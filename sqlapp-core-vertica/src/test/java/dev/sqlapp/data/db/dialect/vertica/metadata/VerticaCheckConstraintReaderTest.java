@@ -66,7 +66,7 @@ class VerticaCheckConstraintReaderTest {
 				Table restored = SchemaUtils.readXml(new java.io.StringReader(table.asXml()));
 				var restoredCheck = restored.getConstraints().getCheckConstraints().get(0);
 				assertEquals("amount > " + i, restoredCheck.getExpression());
-				assertEquals(i == 0, restoredCheck.isEnable());
+				assertEquals(i == 0, restoredCheck.isEnabled());
 				String sql = DialectResolver.getInstance().getDialect("Vertica", major, major == 7 ? 2 : 0, 0)
 						.createSqlFactoryRegistry().createSql(restored, dev.sqlapp.data.db.sql.SqlType.CREATE).get(0)
 						.getSqlText();

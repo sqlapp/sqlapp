@@ -19,11 +19,10 @@
 
 package dev.sqlapp.data.schemas.function;
 
-import java.io.Serializable;
 import java.util.function.BiFunction;
 
 import dev.sqlapp.data.schemas.Column;
 
-public interface ColumnValueFunction<S, T> extends BiFunction<Column, S, T>, Serializable {
+public interface ColumnValueFunction<S, T> extends BiFunction<Column, S, T> {
 
 }

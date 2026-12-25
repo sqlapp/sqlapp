@@ -10,7 +10,7 @@ import java.util.ServiceLoader;
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.informix.DialectHolder;
-import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
+import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 class InformixMigrationModelExecutorTest {
@@ -55,13 +55,14 @@ class InformixMigrationModelExecutorTest {
 
 	@Test
 	void fixturesUseSystablesInsteadOfValues() {
-		String rows = executor.fixtureRelation(MigrationModelUnitTest.Fixture.rows(List.of("id", "flag", "name"),
-				List.of(List.of(1, true, "a"), List.of(2, false, "b'c"))));
+		String rows = executor.fixtureRelation(MigrationModelUnitTestDefinition.Fixture
+				.rows(List.of("id", "flag", "name"), List.of(List.of(1, true, "a"), List.of(2, false, "b'c"))));
 		assertTrue(rows.contains("FROM SYSTABLES WHERE TABID = 1 UNION ALL SELECT"), rows);
 		assertTrue(rows.contains("'t'::BOOLEAN") && rows.contains("'f'::BOOLEAN"), rows);
 		assertTrue(rows.contains("'b''c'"), rows);
 		assertFalse(rows.contains("VALUES"), rows);
-		String empty = executor.fixtureRelation(MigrationModelUnitTest.Fixture.rows(List.of("id"), List.of()));
+		String empty = executor
+				.fixtureRelation(MigrationModelUnitTestDefinition.Fixture.rows(List.of("id"), List.of()));
 		assertTrue(empty.endsWith("WHERE TABID = 1 AND 1=0)"), empty);
 		assertEquals("CASE WHEN (x > 0) THEN 0 ELSE 1 END = 1", executor.predicateNotTrue("x > 0"));
 	}

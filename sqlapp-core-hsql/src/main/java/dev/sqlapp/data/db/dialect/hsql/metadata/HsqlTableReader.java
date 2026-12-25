@@ -95,7 +95,7 @@ public class HsqlTableReader extends TableReader {
 			table.setTableType((Table.TableType) null);
 			table.getSpecifics().put(HsqlTextTableSources.TABLE_TYPE_KEY, "TEXT");
 		}
-		table.setReadonly(rs.getBoolean("read_only"));
+		table.setReadOnly(rs.getBoolean("read_only"));
 		setSpecifics(rs, "commit_action", table);
 		return table;
 	}

@@ -113,7 +113,7 @@ class HsqlMigrationModelExecutorTest {
 			e.materialize(c, m, m.sql());
 			e.materialize(c, m, m.sql().replace("CAST(NULL AS VARCHAR(8))", "NULL"));
 			assertEquals(7, number(c, "SELECT \"id\" FROM \"Order\""));
-			var empty = MigrationModelUnitTest.Fixture.rows(List.of("id"), List.of());
+			var empty = MigrationModelUnitTestDefinition.Fixture.rows(List.of("id"), List.of());
 			assertEquals(0, number(c, "SELECT count(*) FROM " + e.fixtureRelation(empty) + " x"));
 		}
 	}

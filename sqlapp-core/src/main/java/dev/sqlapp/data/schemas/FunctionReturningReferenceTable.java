@@ -35,7 +35,7 @@ import dev.sqlapp.data.schemas.properties.CompressionProperty;
 import dev.sqlapp.data.schemas.properties.IndexTableSpaceNameProperty;
 import dev.sqlapp.data.schemas.properties.LobTableSpaceNameProperty;
 import dev.sqlapp.data.schemas.properties.PartitioningProperty;
-import dev.sqlapp.data.schemas.properties.ReadonlyProperty;
+import dev.sqlapp.data.schemas.properties.ReadOnlyProperty;
 import dev.sqlapp.data.schemas.properties.SchemaNameProperty;
 import dev.sqlapp.data.schemas.properties.TableDataStoreTypeProperty;
 import dev.sqlapp.data.schemas.properties.TableSpaceNameProperty;
@@ -65,7 +65,7 @@ public final class FunctionReturningReferenceTable extends AbstractNamedObject<F
 		IndexTableSpaceNameProperty<FunctionReturningReferenceTable>,
 		LobTableSpaceNameProperty<FunctionReturningReferenceTable>, TableTypeProperty<FunctionReturningReferenceTable>,
 		TableDataStoreTypeProperty<FunctionReturningReferenceTable>,
-		PartitioningProperty<FunctionReturningReferenceTable>, ReadonlyProperty<FunctionReturningReferenceTable>,
+		PartitioningProperty<FunctionReturningReferenceTable>, ReadOnlyProperty<FunctionReturningReferenceTable>,
 		CompressionProperty<FunctionReturningReferenceTable> {
 
 	/** serialVersionUID */
@@ -246,13 +246,13 @@ public final class FunctionReturningReferenceTable extends AbstractNamedObject<F
 	}
 
 	@Override
-	public Boolean getReadonly() {
-		return this.getTable().getReadonly();
+	public Boolean getReadOnly() {
+		return this.getTable().getReadOnly();
 	}
 
 	@Override
-	public FunctionReturningReferenceTable setReadonly(Boolean readonly) {
-		this.getTable().setReadonly(readonly);
+	public FunctionReturningReferenceTable setReadOnly(Boolean readonly) {
+		this.getTable().setReadOnly(readonly);
 		return instance();
 	}
 

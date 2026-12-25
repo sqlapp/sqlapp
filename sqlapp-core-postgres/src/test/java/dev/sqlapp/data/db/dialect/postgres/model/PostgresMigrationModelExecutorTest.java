@@ -44,7 +44,7 @@ class PostgresMigrationModelExecutorTest {
 	@Test
 	void fixtureEscapingDoesNotDependOnSessionStringSettings() {
 		var executor = new PostgresMigrationModelExecutor(DialectHolder.postgreSQL95);
-		var fixture = dev.sqlapp.data.schemas.migration.MigrationModelUnitTest.Fixture.rows(List.of("s"),
+		var fixture = dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition.Fixture.rows(List.of("s"),
 				List.of(List.of("a'\\b")));
 		assertTrue(executor.fixtureRelation(fixture).contains("E'a''\\\\b'"));
 	}

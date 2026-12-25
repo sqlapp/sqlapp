@@ -20,26 +20,26 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
-import dev.sqlapp.data.db.purge.CountMode;
-import dev.sqlapp.data.db.purge.ForeignKeyPolicy;
-import dev.sqlapp.data.db.purge.RowPurgeAction;
-import dev.sqlapp.data.db.purge.RowPurgeFilter;
-import dev.sqlapp.data.db.purge.RowPurgePlan;
-import dev.sqlapp.data.db.purge.RowPurgePlanIssue;
-import dev.sqlapp.data.db.purge.RowPurgePlanner;
-import dev.sqlapp.data.db.purge.RowPurgePolicy;
-import dev.sqlapp.data.db.purge.RowPurgeRetention;
-import dev.sqlapp.data.db.purge.RowPurgeStatement;
-import dev.sqlapp.data.db.purge.RowPurgeSupport.FailureKind;
-import dev.sqlapp.data.db.purge.RowPurgeTableMetadata;
+import dev.sqlapp.data.db.maintenance.purge.CountMode;
+import dev.sqlapp.data.db.maintenance.purge.ForeignKeyPolicy;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeAction;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeFilter;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlan;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanner;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicy;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeRetention;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeStatement;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport.FailureKind;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeTableMetadata;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Deferrability;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.UniqueConstraint;
 
 /**
- * SQL, table kinds and failure classification of row purge on SAP HANA,
- * without a database.
+ * SQL, table kinds and failure classification of row purge on SAP HANA, without
+ * a database.
  */
 class SapHanaRowPurgeSupportTest {
 
@@ -86,8 +86,9 @@ class SapHanaRowPurgeSupportTest {
 				List.of(new RowPurgeFilter("STATUS", RowPurgeFilter.Operator.EQUALS, List.of("CLOSED"))));
 		assertFalse(plan.hasErrors(), plan.issues().toString());
 		RowPurgeStatement statement = support.deleteStatement(plan);
-		assertEquals("DELETE FROM \"APP\".\"JOBS\" WHERE \"ID\" IN (SELECT \"ID\" FROM \"APP\".\"JOBS\" WHERE "
-				+ "\"CREATED_AT\" < ? AND \"STATUS\" = ? LIMIT ?) AND \"CREATED_AT\" < ? AND \"STATUS\" = ?",
+		assertEquals(
+				"DELETE FROM \"APP\".\"JOBS\" WHERE \"ID\" IN (SELECT \"ID\" FROM \"APP\".\"JOBS\" WHERE "
+						+ "\"CREATED_AT\" < ? AND \"STATUS\" = ? LIMIT ?) AND \"CREATED_AT\" < ? AND \"STATUS\" = ?",
 				statement.sql());
 		assertEquals(List.of(RowPurgeStatement.Marker.CUTOFF, "CLOSED", RowPurgeStatement.Marker.LIMIT,
 				RowPurgeStatement.Marker.CUTOFF, "CLOSED"), statement.parameters());
@@ -99,8 +100,9 @@ class SapHanaRowPurgeSupportTest {
 	void compositeKeysAreComparedAsARow() {
 		RowPurgePlan plan = plan(table("TENANT", "ID"), false, List.of());
 		assertFalse(plan.hasErrors(), plan.issues().toString());
-		assertEquals("DELETE FROM \"APP\".\"JOBS\" WHERE (\"TENANT\", \"ID\") IN (SELECT \"TENANT\", \"ID\" FROM "
-				+ "\"APP\".\"JOBS\" WHERE \"CREATED_AT\" < ? LIMIT ?) AND \"CREATED_AT\" < ?",
+		assertEquals(
+				"DELETE FROM \"APP\".\"JOBS\" WHERE (\"TENANT\", \"ID\") IN (SELECT \"TENANT\", \"ID\" FROM "
+						+ "\"APP\".\"JOBS\" WHERE \"CREATED_AT\" < ? LIMIT ?) AND \"CREATED_AT\" < ?",
 				support.deleteStatement(plan).sql());
 	}
 
@@ -127,7 +129,8 @@ class SapHanaRowPurgeSupportTest {
 				support.kind("COLUMN", "FALSE", null, "FALSE", "FALSE", false, issues));
 		assertEquals(RowPurgeTableMetadata.Kind.PARTITIONED,
 				support.kind("COLUMN", "FALSE", null, "FALSE", "FALSE", true, issues));
-		assertEquals(RowPurgeTableMetadata.Kind.REGULAR, support.kind("ROW", "FALSE", null, "FALSE", "FALSE", false, issues));
+		assertEquals(RowPurgeTableMetadata.Kind.REGULAR,
+				support.kind("ROW", "FALSE", null, "FALSE", "FALSE", false, issues));
 		assertTrue(issues.isEmpty());
 		assertEquals(RowPurgeTableMetadata.Kind.UNSUPPORTED,
 				support.kind("VIRTUAL", "FALSE", null, "FALSE", "FALSE", false, issues));

@@ -20,9 +20,9 @@ import java.util.List;
 import java.util.Map;
 
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
-import dev.sqlapp.data.db.partition.DefaultPartitionRows;
+import dev.sqlapp.data.db.maintenance.partition.DefaultPartitionRows;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
-import dev.sqlapp.data.db.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
 import dev.sqlapp.util.CommonUtils;
 
 /**
@@ -129,8 +129,7 @@ public class SqlServerPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
-			throws SQLException {
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName) throws SQLException {
 		if (schemaName == null || tableName == null) {
 			return null;
 		}
@@ -198,8 +197,7 @@ public class SqlServerPartitionApplySupport implements PartitionApplySupport {
 		return appLock(connection, parent, ms);
 	}
 
-	private static boolean appLock(Connection connection, TableIdentity parent, int timeoutMs)
-			throws SQLException {
+	private static boolean appLock(Connection connection, TableIdentity parent, int timeoutMs) throws SQLException {
 		// With SET IMPLICIT_TRANSACTIONS ON, statements that do not touch a table
 		// (such as SET LOCK_TIMEOUT) do not start a transaction; sp_getapplock with
 		// @LockOwner = 'Transaction' requires an active transaction (e.g. during
@@ -219,8 +217,8 @@ public class SqlServerPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
-			String partitionSchemaName) throws SQLException {
+	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent, String partitionSchemaName)
+			throws SQLException {
 		List<String> missing = new ArrayList<>();
 		String qualified = SqlServerPartitionDdlFactory.quote(parent.schemaName()) + "."
 				+ SqlServerPartitionDdlFactory.quote(parent.tableName());

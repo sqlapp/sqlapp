@@ -40,8 +40,8 @@ ImportResult result = jdbc.importFile(Path.of("products.csv"))
   `javax.validation` annotations are not evaluated.
 - The rule "do not infer DDL from Bean Validation" applies to `sqlapp-jdbc`
   (`SchemaDeclaration` and `@DbColumn`). It does not change `sqlapp-core`'s
-  existing `SimpleBeanUtils` behavior, which currently uses
-  `javax.validation:validation-api:2.0.1`.
+  existing `SimpleBeanUtils` behavior, which also uses
+  `jakarta.validation:jakarta.validation-api:3.1.1`.
 
 ## Placement and dependencies
 

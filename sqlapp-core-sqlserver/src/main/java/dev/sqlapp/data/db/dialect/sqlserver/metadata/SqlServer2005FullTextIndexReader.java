@@ -87,7 +87,7 @@ public class SqlServer2005FullTextIndexReader extends IndexReader {
 		index.setSchemaName(getString(rs, SCHEMA_NAME));
 		index.setTableName(getString(rs, TABLE_NAME));
 		index.setIndexType(IndexType.FullText);
-		index.setEnable(rs.getBoolean("is_enabled"));
+		index.setEnabled(rs.getBoolean("is_enabled"));
 		setSpecifics(rs, FULL_TEXT_CATALOG_NAME, index);
 		setSpecifics(rs, "language_name", index);
 		setSpecifics(rs, "unique_index_name", index);

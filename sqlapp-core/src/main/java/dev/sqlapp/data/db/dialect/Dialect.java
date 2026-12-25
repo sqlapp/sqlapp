@@ -27,7 +27,7 @@ import static dev.sqlapp.data.db.datatype.DataType.TINYINT;
 import static dev.sqlapp.util.CommonUtils.LEN_2GB;
 import static dev.sqlapp.util.CommonUtils.cast;
 import static dev.sqlapp.util.CommonUtils.trim;
-import static dev.sqlapp.util.DateUtils.truncateMilisecond;
+import static dev.sqlapp.util.DateUtils.truncateMillisecond;
 
 import java.io.Serializable;
 import java.sql.Connection;
@@ -1394,7 +1394,7 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 				return;
 			}
 			final java.util.Date val = cast(this.statementConverter.convertObject(x));
-			stmt.setObject(parameterIndex, truncateMilisecond(val), java.sql.JDBCType.TIMESTAMP);
+			stmt.setObject(parameterIndex, truncateMillisecond(val), java.sql.JDBCType.TIMESTAMP);
 		}
 	}
 
@@ -1408,7 +1408,7 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 * @return the factory, or {@code null} when partition maintenance is not
 	 *         supported by this dialect
 	 */
-	public dev.sqlapp.data.db.partition.PartitionDdlFactory createPartitionDdlFactory() {
+	public dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory createPartitionDdlFactory() {
 		return null;
 	}
 
@@ -1418,7 +1418,7 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 * @return the inspector, or {@code null} when partition maintenance is not
 	 *         supported by this dialect
 	 */
-	public dev.sqlapp.data.db.partition.PartitionInspector createPartitionInspector() {
+	public dev.sqlapp.data.db.maintenance.partition.PartitionInspector createPartitionInspector() {
 		return null;
 	}
 
@@ -1428,7 +1428,7 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 * @return the operations, or {@code null} when applying is not supported by
 	 *         this dialect
 	 */
-	public dev.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
+	public dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport createPartitionApplySupport() {
 		return null;
 	}
 
@@ -1450,7 +1450,7 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 * @return the operations, or {@code null} when row purge is not supported by
 	 *         this dialect
 	 */
-	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return null;
 	}
 

@@ -165,66 +165,81 @@ was run. Items already listed above are not repeated.
 
 Correctness:
 
-- [ ] `EqualsHandler.DEFAULT_INSTANCE` and `DefaultSchemaEqualsHandler.DEFAULT_INSTANCE`
-  are `public static final` but mutable through their setters
-  (`setComparePartitions`, `setColumnRenameDetection` and others); only Javadoc
-  warns against it. About 58 files, including commands and Gradle tasks, use
-  them, so one setter call changes every diff in the process. Make the handlers
-  immutable or return copies (`withX()`), or drop the shared instances.
-- [ ] Name wildcards in `ObjectNameHolder` and `SchemaObjectNameHolder` use
-  `replace("*", ".*")` without `Pattern.quote`, so `$`, `.`, `(` and `+` in a
-  name act as regular expressions (Oracle `BIN$*` never matches). The
-  `ObjectNameHolder(String)` constructor assigns the field directly and skips
-  `setObjectName`, so `new ObjectNameHolder("T*")` matches only the literal
-  `T*`. Fixing either changes the meaning of existing filters.
-- [ ] `Sortable.sort(Comparator)` has an empty default, so a collection that does
-  not override it ignores the call silently. `Catalog.sort` and `Schema.sort`
-  take a raw `Comparator`. Make it abstract or typed.
+- [x] Shared equals handlers (2026-12-25): `EqualsHandler.DEFAULT_INSTANCE` and
+  `DefaultSchemaEqualsHandler.DEFAULT_INSTANCE` are removed; callers create a
+  handler per comparison. The instance behind `equals(Object)` and the name
+  handlers are package-private.
+- [x] Name wildcards (2026-12-25): `ObjectNameHolder` and `SchemaObjectNameHolder`
+  quote everything but `*`, and the `ObjectNameHolder(String)` constructor applies
+  the wildcard (`ObjectNameHolderWildcardTest`).
+- [x] `Sortable.sort(Comparator)` (2026-12-25) is abstract; `Catalog.sort` and
+  `Schema.sort` take `Comparator<? super DbObject<?>>`. `RowCollection.sort`
+  sorted a copy and discarded it; it now sorts the rows.
 
 Public API naming:
 
-- [ ] Misspellings: `Table.isPimaryKeyColumn` (two overloads),
-  `Table.isAllPimaryKeyColumn` and `ExcelUtils.getFirstOrCreateSeet`;
-  `DataFormat` mixes `createWorkbook` and `createWorkBook`.
-- [ ] `JoinProperty` has no implementation and its methods are
-  `getCommutator`/`setCommutator`; delete it.
-- [ ] Property naming and types: `EnableProperty.isEnable`/`setEnable`
-  (`isEnabled`; the Schema XML attribute `enable` changes too),
-  `ReadonlyProperty.getReadonly` (`readOnly`), the `I` prefix of
-  `ISchemaProperty`, and `Boolean` (`getReadonly`, `getStable`) next to
-  `boolean` (`isCompression`, `isUnlogged`). Included index columns have three
-  names: `IncludeColumnsProperty.getIncludes`, the label `INCLUDED_COLUMNS` and
-  `IncludedColumnProperty.isIncludedColumn`.
-- [ ] Fluent and `void` setters are mixed in one class, for example
-  `EqualsHandler.setReferenceEqualsPredicate` and `Table.setRowIteratorHandler`.
+- [x] Misspellings (2026-12-25): `isPrimaryKeyColumn`, `isAllPrimaryKeyColumn`,
+  `getFirstOrCreateSheet`; the `DataFormat` workbook methods are no longer public.
+- [x] `JoinProperty` is deleted (2026-12-25).
+- [x] Property naming (2026-12-25): `EnabledProperty.isEnabled` (Schema XML
+  `enabled`), `ReadOnlyProperty.getReadOnly` (`readOnly`), `SchemaModelProperty`
+  (`SchemaProperty` is taken by the schema-name property), and
+  `IncludedColumnsProperty`/`getIncludedColumns()` with the label and Schema XML
+  element `includedColumns`. `Boolean getReadOnly`/`getStable` stay nullable next
+  to `boolean isCompression`/`isUnlogged`: null means "not specified" and is used
+  (HSQLDB `ALTER TABLE ... READ ONLY` only when set, PostgreSQL volatility with a
+  nullable `deterministic`). The rule is `Boolean getX` for a tri-state value and
+  `boolean isX` for a two-state value; needs maintainer confirmation.
+- [x] Mixed setters (2026-12-25): the `void` setters of classes with fluent
+  setters return the object (`setRowIteratorHandler`, `setAddDbObjectFilter`,
+  `Row.setParentRow`, `Rule.setTable`, the `EqualsHandler` predicates,
+  `setExcludeProperties`).
 
 Module boundaries and dependencies:
 
-- [ ] `rowiterator` exposes Apache POI and Jackson types in public methods
-  (`DataFormat.createWorkbook` returns `Workbook`, `getObjectReader` returns
-  `ObjectReader`, `ExcelUtils` takes `Workbook`, `Sheet`, `Cell` and
-  `CellStyle`), and POI is an `api` dependency of sqlapp-core. This conflicts
-  with [design principles](design-principles.md#libraries-and-dependencies).
-  Callers include `GeneratorConfigWorkbook` in sqlapp-command and
-  `dev.sqlapp.iterable`. Hide them behind sqlapp types or move the Excel support
-  out of core, and make POI an `implementation` dependency.
-- [ ] `ColumnPredicate`, `TablePredicate`, `AddDbObjectPredicate`,
-  `RowValueConverter` and `SerializableFunction`/`Predicate`/`Supplier` still
-  extend `Serializable`, which no longer means anything now that the model is
-  not `Serializable`. The `Serializable*` interfaces are used only by
-  `TableOptions`.
-- [ ] Main-source records named like tests: `MigrationDataTest`,
-  `MigrationModelUnitTest` and `MigrationTransformationTest` in
-  `schemas.migration`. Check whether YAML keys depend on the names before
-  renaming.
+- [x] POI (2026-12-25): sqlapp-core declares POI as `implementation`. Workbook
+  opening, `getObjectReader`, the Excel iterators and the cell reader
+  (`ExcelCellValues`) are package-private; `ExcelIterable` moved to
+  `rowiterator.ExcelMapIterable`. The workbook helpers moved to
+  `dev.sqlapp.data.db.command.util.ExcelUtils`; sqlapp-jdbc declares POI for
+  `ExcelReader`. `DataFormatPublicApiTest` checks the public API. Still open:
+  `TextMapIterable` takes a Jackson `ObjectReader` in public constructors, and
+  the Jackson-free form of it is not designed yet.
+- [x] Zip bomb check (2026-12-25): the XLSX retry that lowered
+  `ZipSecureFile.setMinInflateRatio` process-wide is removed. Its cause was a
+  workbook with one cell style per cell: generator workbooks were fixed in
+  2026-06, and `ExcelUtils.setCell` still created a style per date cell (2,000
+  date cells gave a `styles.xml` ratio of 0.006 against POI's 0.01). Styles and
+  fonts are now reused (`CellUtil.setCellStyleProperty`,
+  `ExcelUtils.getOrCreateFont`); a workbook from an earlier version fails with
+  a message that asks to export it again (`ExcelUtilsStyleReuseTest`,
+  `ExcelZipBombCheckTest`).
+- [x] `Serializable` (2026-12-25) is removed from every interface of
+  `schemas.function`; the `Serializable*` interfaces are deleted.
+- [x] Records named like tests (2026-12-25) are `MigrationDataTestDefinition`,
+  `MigrationModelUnitTestDefinition` and `MigrationTransformationTestDefinition`.
+  YAML is bound by record components, so no key changes.
 
 Lower priority:
 
 - [ ] The model reads JDBC itself (`Table(ResultSet)`, `Table.read(Connection)`,
   `TableRelationTreeHolder`).
-- [ ] `loadXml(String path)` does not say whether the string is a path or XML,
-  and loading mutates the existing object.
-- [ ] `Mview` could be `MaterializedView` (the Schema XML element changes too).
+- [x] `loadXml(String)` (2026-12-25) is removed; `loadXml` takes a `Path`,
+  `File`, stream or reader and documents that it reads into the object, and
+  `SchemaUtils.readXml(Path)` returns a new object. Still open:
+  `SchemaUtils.readXml(String)` (class path resource, file or URL; about 800
+  test calls).
+- [x] `Mview` (decided 2026-12-25): kept as `Mview` (not renamed to
+  `MaterializedView`) to avoid churning Schema XML elements and all dialect
+  readers/fixtures.
+- [x] `SimpleBeanUtils.toTable` (2026-12-25): migrated from `javax.persistence`
+  and `javax.validation` to `jakarta.persistence:jakarta.persistence-api:3.2.0`
+  and `jakarta.validation:jakarta.validation-api:3.1.1`.
+- [x] Additional misspellings and maintenance packages (2026-12-25): renamed
+  `PartitionFunction.PatitionFunctionValues` to `PartitionFunctionValues`,
+  `truncateMilisecond` to `truncateMillisecond` (`DateUtils`, `JavaTimeUtils`,
+  `MvelUtils`), and moved `dev.sqlapp.data.db.partition` and
+  `dev.sqlapp.data.db.purge` under `dev.sqlapp.data.db.maintenance.*`.
 - [ ] Not incompatible: `javadoc` in `sqlapp-core/build.gradle` excludes
   `**/schemas/**`, so the main public API has no published Javadoc.
 
@@ -507,3 +522,13 @@ Open:
   default. Decide whether to change this for `ImportDataCommand` too.
 - [ ] Deferred features from the specification: Schema-to-Java entity
   generation, and arbitrary multi-parent object graphs.
+- [x] Audit values, stage 2 of [Bean declarations](sqlapp-jdbc-bean-declarations.md):
+  `@DbCreatedAt`, `@DbUpdatedAt`, `@DbCreatedBy`, `@DbUpdatedBy`, programmatic roles,
+  `auditClock` and `auditActorProvider` for single and batch object writes. Done
+  2026-12-25; verified on H2/HSQLDB only.
+- [x] Audit values, stage 3: tree writes and entity sessions per root batch, Spring
+  transaction behavior and the `DATABASE_AUDIT_VALUE` report note. Done 2026-12-25;
+  verified on H2/HSQLDB only.
+- [ ] Verify audit application timestamps on external databases, especially servers
+  that normalize `TIMESTAMP WITH TIME ZONE` offsets (PostgreSQL), with explicit
+  authorization.

@@ -35,17 +35,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
-import org.apache.poi.EncryptedDocumentException;
 import org.apache.poi.ooxml.POIXMLException;
-import org.apache.poi.openxml4j.exceptions.InvalidFormatException;
-import org.apache.poi.openxml4j.util.ZipSecureFile;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookProvider;
 
 import dev.sqlapp.data.schemas.RowIteratorHandler;
 import dev.sqlapp.data.schemas.function.RowValueConverter;
 import dev.sqlapp.iterable.JsonMapIterable;
-import dev.sqlapp.iterable.ExcelIterable;
 import dev.sqlapp.iterable.TextMapIterable;
 import dev.sqlapp.iterable.XmlRowIterable;
 import dev.sqlapp.util.JsonConverter;
@@ -70,25 +66,18 @@ public enum DataFormat {
 		}
 
 		@Override
-		public Workbook createWorkbook() {
-			return new org.apache.poi.hssf.usermodel.HSSFWorkbook();
-		}
-
-		@Override
 		public boolean isWorkbook() {
 			return true;
 		}
 
 		@Override
-		public Workbook createWorkBook(final File file, final String password, final boolean readonly)
-				throws EncryptedDocumentException, InvalidFormatException, IOException {
+		Workbook openWorkbook(final File file) throws IOException {
 			WorkbookProvider factory = new org.apache.poi.hssf.usermodel.HSSFWorkbookFactory();
-			return factory.create(file, password, readonly);
+			return factory.create(file, null, true);
 		}
 
 		@Override
-		public Workbook createWorkBook(final InputStream is)
-				throws EncryptedDocumentException, InvalidFormatException, IOException {
+		Workbook openWorkbook(final InputStream is) throws IOException {
 			WorkbookProvider factory = new org.apache.poi.hssf.usermodel.HSSFWorkbookFactory();
 			return factory.create(is);
 		}
@@ -100,38 +89,25 @@ public enum DataFormat {
 		}
 
 		@Override
-		public Workbook createWorkbook() {
-			return new org.apache.poi.xssf.usermodel.XSSFWorkbook();
-		}
-
-		@Override
 		public boolean isWorkbook() {
 			return true;
 		}
 
 		@Override
-		public Workbook createWorkBook(final File file, final String password, final boolean readonly)
-				throws EncryptedDocumentException, InvalidFormatException, IOException {
+		Workbook openWorkbook(final File file) throws IOException {
 			try {
-				WorkbookProvider factory = new org.apache.poi.xssf.usermodel.XSSFWorkbookFactory();
-				return factory.create(file, password, readonly);
-			} catch (POIXMLException e) {
-				ZipSecureFile.setMinInflateRatio(0.003);
-				WorkbookProvider factory = new org.apache.poi.xssf.usermodel.XSSFWorkbookFactory();
-				return factory.create(file, password, readonly);
+				return new org.apache.poi.xssf.usermodel.XSSFWorkbookFactory().create(file, null, true);
+			} catch (final POIXMLException | IOException e) {
+				throw explainZipBomb(String.valueOf(file), e);
 			}
 		}
 
 		@Override
-		public Workbook createWorkBook(final InputStream is)
-				throws EncryptedDocumentException, InvalidFormatException, IOException {
+		Workbook openWorkbook(final InputStream is) throws IOException {
 			try {
-				WorkbookProvider factory = new org.apache.poi.xssf.usermodel.XSSFWorkbookFactory();
-				return factory.create(is);
-			} catch (POIXMLException e) {
-				ZipSecureFile.setMinInflateRatio(0.003);
-				WorkbookProvider factory = new org.apache.poi.xssf.usermodel.XSSFWorkbookFactory();
-				return factory.create(is);
+				return new org.apache.poi.xssf.usermodel.XSSFWorkbookFactory().create(is);
+			} catch (final POIXMLException | IOException e) {
+				throw explainZipBomb("input stream", e);
 			}
 		}
 	},
@@ -152,7 +128,7 @@ public enum DataFormat {
 		}
 
 		@Override
-		public ObjectReader getObjectReader() {
+		ObjectReader getObjectReader() {
 			return TSV_READER;
 		}
 
@@ -188,7 +164,7 @@ public enum DataFormat {
 		}
 
 		@Override
-		public ObjectReader getObjectReader() {
+		ObjectReader getObjectReader() {
 			return CSV_READER;
 		}
 
@@ -224,7 +200,7 @@ public enum DataFormat {
 		}
 
 		@Override
-		public ObjectReader getObjectReader() {
+		ObjectReader getObjectReader() {
 			return SSV_READER;
 		}
 
@@ -298,7 +274,7 @@ public enum DataFormat {
 		}
 
 		@Override
-		public ObjectReader getObjectReader() {
+		ObjectReader getObjectReader() {
 			return JSONL_READER;
 		}
 
@@ -350,7 +326,7 @@ public enum DataFormat {
 		}
 
 		@Override
-		public ObjectReader getObjectReader() {
+		ObjectReader getObjectReader() {
 			return YAML_READER;
 		}
 
@@ -404,7 +380,7 @@ public enum DataFormat {
 			return new XmlRowIterable(file);
 		}
 		if (isWorkbook()) {
-			return new ExcelIterable(file, this);
+			return new ExcelMapIterable(file, this);
 		}
 		return null;
 	}
@@ -427,7 +403,7 @@ public enum DataFormat {
 			return new XmlRowIterable(path);
 		}
 		if (isWorkbook()) {
-			return new ExcelIterable(path, this);
+			return new ExcelMapIterable(path, this);
 		}
 		return null;
 	}
@@ -461,7 +437,7 @@ public enum DataFormat {
 			return new XmlRowIterable(inputStream);
 		}
 		if (isWorkbook()) {
-			return new ExcelIterable(inputStream, this);
+			return new ExcelMapIterable(inputStream, this);
 		}
 		return null;
 	}
@@ -595,13 +571,6 @@ public enum DataFormat {
 		throw new IllegalStateException("Unsupported data format: " + this);
 	}
 
-	/**
-	 * ワークブックを作成します。
-	 */
-	public Workbook createWorkbook() {
-		return null;
-	}
-
 	public FileType getFileType() {
 		return null;
 	}
@@ -622,7 +591,11 @@ public enum DataFormat {
 	private static final ObjectReader JSONL_READER = JSON_MAPPER.readerFor(new TypeReference<Map<String, Object>>() {
 	});
 
-	public ObjectReader getObjectReader() {
+	/**
+	 * The Jackson reader of a text format with map rows. Package-private: Jackson
+	 * types are not part of the public API; use {@link #createMapIterable(File)}.
+	 */
+	ObjectReader getObjectReader() {
 		return null;
 	}
 
@@ -671,107 +644,44 @@ public enum DataFormat {
 	}
 
 	/**
-	 * Create Workbook
-	 * 
-	 * @param file File
-	 * @return Workbook
-	 * @throws EncryptedDocumentException
-	 * @throws InvalidFormatException
-	 * @throws IOException
+	 * Keeps the zip bomb protection of Apache POI: it is not relaxed, because a
+	 * process-wide lower inflate ratio would also accept a hostile file. sqlapp
+	 * writes workbooks that pass the check; an earlier sqlapp version wrote a cell
+	 * style for every date cell, and such a workbook is rejected with this hint.
 	 */
-	public Workbook createWorkBook(final File file)
-			throws EncryptedDocumentException, InvalidFormatException, IOException {
-		return createWorkBook(file, null, false);
+	static IOException explainZipBomb(final String source, final Exception e) {
+		for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+			final String message = cause.getMessage();
+			if (message != null && message.contains("Zip bomb")) {
+				return new IOException(source + " is rejected by the zip bomb check of Apache POI: an entry"
+						+ " expands far more than ordinary workbook data. A workbook exported by an earlier"
+						+ " sqlapp version can repeat one cell style for every date cell; export it again.", e);
+			}
+		}
+		return e instanceof IOException io ? io : new IOException(source + ": " + e.getMessage(), e);
 	}
 
 	/**
-	 * Create Workbook
-	 * 
-	 * @param path Path
-	 * @return Workbook
-	 * @throws EncryptedDocumentException
-	 * @throws InvalidFormatException
-	 * @throws IOException
+	 * Opens a workbook file read-only. Only the workbook formats implement it; it
+	 * is package-private so that Apache POI types stay out of the public API.
+	 *
+	 * @param file the file
+	 * @return the workbook
+	 * @throws IOException when the file cannot be read
 	 */
-	public Workbook createWorkBook(final Path path)
-			throws EncryptedDocumentException, InvalidFormatException, IOException {
-		return createWorkBook(path.toFile(), null, false);
+	Workbook openWorkbook(final File file) throws IOException {
+		throw new IllegalStateException("Not a workbook format: " + this);
 	}
 
 	/**
-	 * Create Workbook
-	 * 
-	 * @param file     File
-	 * @param password password
-	 * @param readonly read only
-	 * @return Workbook
-	 * @throws EncryptedDocumentException
-	 * @throws InvalidFormatException
-	 * @throws IOException
+	 * Opens a workbook from a stream; see {@link #openWorkbook(File)}.
+	 *
+	 * @param is the stream
+	 * @return the workbook
+	 * @throws IOException when the stream cannot be read
 	 */
-	public Workbook createWorkBook(final File file, final String password, final boolean readonly)
-			throws EncryptedDocumentException, InvalidFormatException, IOException {
-		return null;
-	}
-
-	/**
-	 * Create Workbook
-	 * 
-	 * @param path     Path
-	 * @param password password
-	 * @param readonly read only
-	 * @return Workbook
-	 * @throws EncryptedDocumentException
-	 * @throws InvalidFormatException
-	 * @throws IOException
-	 */
-	public Workbook createWorkBook(final Path path, final String password, final boolean readonly)
-			throws EncryptedDocumentException, InvalidFormatException, IOException {
-		return createWorkBook(path.toFile(), password, readonly);
-	}
-
-	/**
-	 * Create Workbook
-	 * 
-	 * @param file     File
-	 * @param readonly read only
-	 * @return Workbook
-	 * @throws EncryptedDocumentException
-	 * @throws InvalidFormatException
-	 * @throws IOException
-	 */
-	public Workbook createWorkBook(final File file, final boolean readonly)
-			throws EncryptedDocumentException, InvalidFormatException, IOException {
-		return createWorkBook(file, null, readonly);
-	}
-
-	/**
-	 * Create Workbook
-	 * 
-	 * @param path     Path
-	 * @param readonly read only
-	 * @return Workbook
-	 * @throws EncryptedDocumentException
-	 * @throws InvalidFormatException
-	 * @throws IOException
-	 */
-	public Workbook createWorkBook(final Path path, final boolean readonly)
-			throws EncryptedDocumentException, InvalidFormatException, IOException {
-		return createWorkBook(path.toFile(), null, readonly);
-	}
-
-	/**
-	 * Create Workbook
-	 * 
-	 * @param is InputStream
-	 * @return Workbook
-	 * @throws EncryptedDocumentException
-	 * @throws InvalidFormatException
-	 * @throws IOException
-	 */
-	public Workbook createWorkBook(final InputStream is)
-			throws EncryptedDocumentException, InvalidFormatException, IOException {
-		return null;
+	Workbook openWorkbook(final InputStream is) throws IOException {
+		throw new IllegalStateException("Not a workbook format: " + this);
 	}
 
 	public boolean match(final String text) {

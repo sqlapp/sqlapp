@@ -304,7 +304,7 @@ class DdlRiskAnalyzerTest {
 	@Test
 	void disabledOrNotEnforcedConstraintsAreNoRisk() {
 		final DdlRiskResult disabled = analyze(
-				t -> t.getConstraints().addCheckConstraint("ck_amount", "amount > 0").setEnable(false));
+				t -> t.getConstraints().addCheckConstraint("ck_amount", "amount > 0").setEnabled(false));
 		assertEquals(RuleOutcome.NO_RISK_DETECTED, only(disabled, "DDL008").outcome());
 		assertTrue(disabled.findings().isEmpty());
 		final DdlRiskResult notEnforced = DdlRiskAnalyzer.analyze(catalog(DdlRiskAnalyzerTest::addRegion),
@@ -528,7 +528,9 @@ class DdlRiskAnalyzerTest {
 				() -> DdlRiskAnalyzer.analyze(catalog, catalog.getSchemas().getFirst()));
 	}
 
-	/** customer as a table of its own (false) or as a partition of events (true). */
+	/**
+	 * customer as a table of its own (false) or as a partition of events (true).
+	 */
 	static Catalog partitioned(final boolean partition) {
 		return catalog(t -> {
 			final Table events = new Table("events");
@@ -543,8 +545,9 @@ class DdlRiskAnalyzerTest {
 	}
 
 	static DdlRiskResult partitionChange(final boolean before, final boolean after) {
-		return DdlRiskAnalyzer.analyze(partitioned(before), partitioned(after), DdlRiskOptions.defaults()
-				.withEqualsHandler(new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setComparePartitions(true)));
+		return DdlRiskAnalyzer.analyze(partitioned(before), partitioned(after),
+				DdlRiskOptions.defaults().withEqualsHandler(
+						new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setComparePartitions(true)));
 	}
 
 	@Test
@@ -555,8 +558,8 @@ class DdlRiskAnalyzerTest {
 		assertEquals(DiagnosticSeverity.WARNING, finding.effectiveSeverity());
 		assertEquals(new DiagnosticTarget("app", "public", "TABLE", null, "customer"), finding.target());
 		assertEquals(1, result.findings().size(), () -> result.findings().toString());
-		final SchemaChange change = result.changes().stream()
-				.filter(c -> c.kind() == SchemaChangeKind.ATTACH_PARTITION).findFirst().orElseThrow();
+		final SchemaChange change = result.changes().stream().filter(c -> c.kind() == SchemaChangeKind.ATTACH_PARTITION)
+				.findFirst().orElseThrow();
 		assertEquals("public.events", change.after());
 		assertTrue(result.changes().stream().noneMatch(c -> c.kind() == SchemaChangeKind.MODIFY_OBJECT),
 				() -> result.changes().toString());

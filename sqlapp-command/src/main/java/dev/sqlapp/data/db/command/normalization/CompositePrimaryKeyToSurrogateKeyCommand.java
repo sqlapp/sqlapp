@@ -260,7 +260,7 @@ public class CompositePrimaryKeyToSurrogateKeyCommand extends AbstractCommand
 		}
 		for (Index index : plan.table.getIndexes()) {
 			if (index.getColumns().toColumns().stream().anyMatch(column -> names.contains(column.getName()))
-					|| index.getIncludes().toColumns().stream().anyMatch(column -> names.contains(column.getName()))) {
+					|| index.getIncludedColumns().toColumns().stream().anyMatch(column -> names.contains(column.getName()))) {
 				throw new CommandException("An index references a replaced foreign-key column: table="
 						+ plan.table.getName() + ", index=" + index.getName());
 			}

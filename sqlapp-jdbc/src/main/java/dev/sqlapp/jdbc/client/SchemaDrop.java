@@ -27,8 +27,7 @@ import java.util.Objects;
  *
  * @param catalog catalog name, or null when the table or sequence name is
  *                unique
- * @param schema  schema name, or null when the table or sequence name is
- *                unique
+ * @param schema  schema name, or null when the table or sequence name is unique
  * @param table   table name; null for a sequence, which belongs to no table
  * @param kind    what is dropped
  * @param name    name of the dropped column, constraint, index or sequence;

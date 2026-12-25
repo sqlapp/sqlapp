@@ -86,9 +86,9 @@ class PostgresBulkUpsertTest {
 					+ "\"PROCESSED_ROWS\" NUMERIC(19,0) NOT NULL, " + "\"COMPLETED_CHUNKS\" NUMERIC(19,0) NOT NULL, "
 					+ "\"LAST_CHUNK_HASH\" VARCHAR(64), \"COMPLETE_FLAG\" CHAR(1) NOT NULL)");
 			final var store = new JdbcBulkMigrationCheckpointStore(connection, "SQLAPP_BMC_LEGACY_PG");
-			store.save(dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint.builder().migrationId("legacy-pg").processedRows(1)
-					.completedChunks(1).chunkSize(1).lastChunkHash("checkpoint-hash").resumeToken("token-pg")
-					.complete(false).build());
+			store.save(dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint.builder().migrationId("legacy-pg")
+					.processedRows(1).completedChunks(1).chunkSize(1).lastChunkHash("checkpoint-hash")
+					.resumeToken("token-pg").complete(false).build());
 			assertEquals("token-pg", store.load("legacy-pg").orElseThrow().getResumeToken());
 		}
 	}

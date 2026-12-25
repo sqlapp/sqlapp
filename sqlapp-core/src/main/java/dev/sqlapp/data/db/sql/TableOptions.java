@@ -33,8 +33,6 @@ import dev.sqlapp.data.schemas.function.ColumnPredicate;
 import dev.sqlapp.data.schemas.function.ColumnStringFunction;
 import dev.sqlapp.data.schemas.function.RowColumnStringFunction;
 import dev.sqlapp.data.schemas.function.SQLExceptionSupplier;
-import dev.sqlapp.data.schemas.function.SerializableFunction;
-import dev.sqlapp.data.schemas.function.SerializablePredicate;
 import dev.sqlapp.data.schemas.function.StringPredicate;
 import dev.sqlapp.data.schemas.function.StringSupplier;
 import dev.sqlapp.data.schemas.function.TableBiPredicate;
@@ -185,11 +183,11 @@ public class TableOptions extends AbstractBean implements Serializable {
 
 	private ColumnStringFunction parameterExpression = originalParameterExpression;
 
-	private SerializableFunction<String, String> ifStartExpression = (condition) -> {
+	private java.util.function.Function<String, String> ifStartExpression = (condition) -> {
 		return ("/*if " + condition + " */");
 	};
 
-	private SerializableFunction<String, String> isNotEmptyExpression = (condition) -> {
+	private java.util.function.Function<String, String> isNotEmptyExpression = (condition) -> {
 		return ("isNotEmpty(" + condition + ")");
 	};
 
@@ -225,9 +223,9 @@ public class TableOptions extends AbstractBean implements Serializable {
 		setCommitPerTable(predicate);
 	}
 
-	private SerializablePredicate<SqlType> commitPerSqlType = (sqlType) -> false;
+	private java.util.function.Predicate<SqlType> commitPerSqlType = (sqlType) -> false;
 
-	public void setCommitPerSqlType(final SerializablePredicate<SqlType> commitPerSqlType) {
+	public void setCommitPerSqlType(final java.util.function.Predicate<SqlType> commitPerSqlType) {
 		this.commitPerSqlType = commitPerSqlType;
 	}
 

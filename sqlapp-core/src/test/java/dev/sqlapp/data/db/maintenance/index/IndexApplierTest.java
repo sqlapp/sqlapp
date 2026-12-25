@@ -279,10 +279,8 @@ class IndexApplierTest {
 		assertEquals(List.of("REBUILD ix OFFLINE"), executed);
 
 		executed.clear();
-		IndexPolicy skip = new IndexPolicy("p", List.of(), List.of(), 1000, 10, 30, null,
-				new IndexPolicy.Rebuild(IndexPolicy.Online.PREFERRED, IndexPolicy.OfflineFallback.SKIP, null, null,
-						false, null),
-				null);
+		IndexPolicy skip = new IndexPolicy("p", List.of(), List.of(), 1000, 10, 30, null, new IndexPolicy.Rebuild(
+				IndexPolicy.Online.PREFERRED, IndexPolicy.OfflineFallback.SKIP, null, null, false, null), null);
 		IndexApplyResult notAllowed = apply(skip, options(false, null));
 		assertEquals(List.of(), executed);
 		assertEquals(Status.NOT_ALLOWED, notAllowed.results().getFirst().status());

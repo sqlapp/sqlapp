@@ -68,12 +68,12 @@ public class Yugabyte15 extends Postgres150 {
 	}
 
 	@Override
-	public dev.sqlapp.data.db.partition.PartitionDdlFactory createPartitionDdlFactory() {
+	public dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory createPartitionDdlFactory() {
 		return new dev.sqlapp.data.db.dialect.yugabyte.partition.YugabytePartitionDdlFactory(this);
 	}
 
 	@Override
-	public dev.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
+	public dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport createPartitionApplySupport() {
 		return new dev.sqlapp.data.db.dialect.yugabyte.partition.YugabytePartitionApplySupport();
 	}
 
@@ -112,7 +112,7 @@ public class Yugabyte15 extends Postgres150 {
 	 * Row purge is not verified on YugabyteDB; PostgreSQL behavior is not assumed.
 	 */
 	@Override
-	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return null;
 	}
 }

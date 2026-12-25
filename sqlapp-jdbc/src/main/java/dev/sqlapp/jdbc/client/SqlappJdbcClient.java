@@ -118,6 +118,7 @@ public final class SqlappJdbcClient {
 	private final ConcurrentMap<Class<?>, EntityBinding> bindingLookup;
 	private final EntityWriter writer;
 	private final EntityReader reader;
+	private final AuditValues auditValues;
 	private final Map<EntityBinding, List<TreePlan.Relationship>> relationships;
 	private final ConcurrentMap<EntityBinding, TreePlan> treePlans;
 
@@ -143,6 +144,7 @@ public final class SqlappJdbcClient {
 		this.bindingLookup = parent.bindingLookup;
 		this.writer = parent.writer;
 		this.reader = parent.reader;
+		this.auditValues = parent.auditValues;
 		this.relationships = parent.relationships;
 		this.treePlans = parent.treePlans;
 	}
@@ -163,6 +165,7 @@ public final class SqlappJdbcClient {
 		this.textNodes = new SqlTextCache(builder.sqlTextCacheSize);
 		this.includeRegistry = builder.includeRegistry;
 		this.converters = builder.converters;
+		this.auditValues = new AuditValues(builder.auditClock, builder.auditActorProvider, builder.converters);
 		this.exceptionTranslator = builder.exceptionTranslator;
 		this.sqlLog = new SqlLog(builder.logParameterValues);
 		final List<Table> tables = !builder.schemaConfigured && !builder.mappings.isEmpty() ? withConnection(
@@ -968,6 +971,12 @@ public final class SqlappJdbcClient {
 				connection.setAutoCommit(false);
 				restoreAutoCommit = true;
 			}
+			final Map<EntityBinding.PropertyBinding, Integer> auditDigits;
+			try {
+				auditDigits = AuditValues.digits(plan.bindings(), dialect(lease));
+			} catch (final EntityWriter.WriteFailure e) {
+				throw new TreeWriteException(e.getMessage(), e.reason, null, null);
+			}
 			final dev.sqlapp.jdbc.sql.JdbcTreeDataSession tree = new dev.sqlapp.jdbc.sql.JdbcTreeDataSession(connection,
 					plan.tables(), plan::selects, dialect(lease));
 			tree.setRootBatchSize(options.getBatchSize());
@@ -981,8 +990,10 @@ public final class SqlappJdbcClient {
 			tree.setVersionColumn(
 					table -> plan.bindings().stream().filter(b -> b.table() == table && b.version() != null)
 							.map(b -> b.version().column()).findFirst().orElse(null));
-			final EntitySession entitySession = new EntitySession(this, plan, tree, connection, diagnostics);
+			final EntitySession entitySession = new EntitySession(this, plan, tree, connection, diagnostics,
+					auditValues, auditDigits);
 			session = entitySession;
+			tree.setBeforeRootBatchHandler((batch, table, rows) -> entitySession.assignAudit());
 			tree.setAfterTreeBatchHandler(rows -> entitySession.writeBack());
 			final dev.sqlapp.jdbc.function.SQLConsumer<dev.sqlapp.jdbc.sql.JdbcTreeDataSession> treeWork = t -> {
 				entitySession.open();
@@ -1153,7 +1164,9 @@ public final class SqlappJdbcClient {
 				connection.setAutoCommit(false);
 				restoreAutoCommit = true;
 			}
-			writer.execute(run, connection, dialect(lease), inputs, options, updateProperties,
+			// Inside the transaction, on the calling thread, before any SQL.
+			final AuditValues.Capture audit = auditValues.capture(binding, operation, inputs);
+			writer.execute(run, connection, dialect(lease), inputs, options, updateProperties, audit,
 					owns || lease instanceof TransactionScope);
 			if (owns) {
 				committing = true;
@@ -1192,10 +1205,11 @@ public final class SqlappJdbcClient {
 		}
 		if (completed != null) {
 			try {
-				run.writeVersions();
+				run.writeBack();
 			} catch (final RuntimeException e) {
 				failure = new WriteException(
-						"The write completed, but a new version could not be set on its input: " + e.getMessage(),
+						"The write completed, but a new version or audit value could not be set on its input: "
+								+ e.getMessage(),
 						WriteException.Reason.GENERATED_VALUES, completed, e);
 			}
 		}
@@ -1491,6 +1505,8 @@ public final class SqlappJdbcClient {
 		private SqlRegistry includeRegistry;
 		private Converters converters = Converters.getDefault();
 		private ExceptionTranslator exceptionTranslator = ExceptionTranslator.NONE;
+		private java.time.Clock auditClock = java.time.Clock.systemDefaultZone();
+		private java.util.function.Supplier<?> auditActorProvider;
 		private boolean logParameterValues;
 		private boolean schemaConfigured;
 		private final List<Table> tables = new ArrayList<>();
@@ -1578,6 +1594,33 @@ public final class SqlappJdbcClient {
 		/** Value converters used for result mapping. */
 		public Builder converters(final Converters converters) {
 			this.converters = Objects.requireNonNull(converters, "converters");
+			return this;
+		}
+
+		/**
+		 * Clock of the times that the client sets in audit properties such as
+		 * {@link DbCreatedAt}; its zone gives {@code LocalDateTime} and
+		 * {@code OffsetDateTime} values. The default,
+		 * {@code Clock.systemDefaultZone()}, uses the JVM default zone when the client
+		 * is built, so local times can differ between hosts: configure the clock when
+		 * they must not. A write call, or a tree root batch, takes one time for all its
+		 * entities.
+		 */
+		public Builder auditClock(final java.time.Clock clock) {
+			this.auditClock = Objects.requireNonNull(clock, "clock");
+			return this;
+		}
+
+		/**
+		 * Supplies the actor that the client sets in {@link DbCreatedBy} and
+		 * {@link DbUpdatedBy} properties, converted to the property type. It is called
+		 * once per write call or tree root batch, on the calling thread inside the
+		 * write's transaction, and only when an entity needs the actor. A write that
+		 * needs an actor fails before it executes SQL when no provider is configured,
+		 * it returns null or the value cannot be converted.
+		 */
+		public Builder auditActorProvider(final java.util.function.Supplier<?> provider) {
+			this.auditActorProvider = Objects.requireNonNull(provider, "provider");
 			return this;
 		}
 

@@ -49,7 +49,7 @@ public class Postgres90CreateTriggerFactory extends PostgresCreateTriggerFactory
 		if (mode != null && !mode.equals("ALWAYS") && !mode.equals("REPLICA")) {
 			throw new IllegalArgumentException("TRIGGER_FIRING_MODE must be ALWAYS or REPLICA: " + mode);
 		}
-		if (obj.isEnable() && mode == null)
+		if (obj.isEnabled() && mode == null)
 			return;
 		if (CommonUtils.isEmpty(obj.getTableName())) {
 			throw new IllegalArgumentException("Trigger state restoration requires tableName: " + obj.getName());
@@ -59,7 +59,7 @@ public class Postgres90CreateTriggerFactory extends PostgresCreateTriggerFactory
 		PostgresSqlBuilder builder = createSqlBuilder();
 		builder.alter().table().space().name(table,
 				getOptions().isDecorateSchemaName() || !CommonUtils.eq(schemaName, obj.getSchemaName()));
-		builder.space()._add(obj.isEnable() ? "ENABLE " + mode + " TRIGGER" : "DISABLE TRIGGER");
+		builder.space()._add(obj.isEnabled() ? "ENABLE " + mode + " TRIGGER" : "DISABLE TRIGGER");
 		builder.space().name(obj, false);
 		addSql(sqlList, builder, SqlType.ALTER, obj);
 	}

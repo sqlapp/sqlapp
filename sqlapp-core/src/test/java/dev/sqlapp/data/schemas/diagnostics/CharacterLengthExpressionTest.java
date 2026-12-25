@@ -21,8 +21,8 @@ class CharacterLengthExpressionTest {
 			}
 		};
 		var table = table();
-		var plan = LiveDataChecks.typeChange("finding", "DDL003", "change", table,
-				table.getColumns().getFirst(), table.getColumns().getFirst().clone().setLength(2));
+		var plan = LiveDataChecks.typeChange("finding", "DDL003", "change", table, table.getColumns().getFirst(),
+				table.getColumns().getFirst().clone().setLength(2));
 		assertEquals("CHAR_LENGTH(NAME)", dialect.getCharacterLengthExpression(null, "NAME"));
 		assertEquals("SELECT COUNT(*) FROM T WHERE CHAR_LENGTH(NAME) > 2",
 				LiveDataChecks.sql(dialect, dialect.getCharacterLengthFunction(), plan, plan.specs().getFirst()));
@@ -39,8 +39,7 @@ class CharacterLengthExpressionTest {
 		};
 		var table = table();
 		var before = table.getColumns().getFirst();
-		var plan = LiveDataChecks.typeChange("finding", "DDL003", "change", table, before,
-				before.clone().setLength(2));
+		var plan = LiveDataChecks.typeChange("finding", "DDL003", "change", table, before, before.clone().setLength(2));
 		before.setDataType(DataType.INT);
 		assertNull(dialect.getCharacterLengthFunction());
 		assertEquals("SELECT COUNT(*) FROM T WHERE CHAR_LENGTH(CAST(NAME AS VARCHAR(100))) > 2",

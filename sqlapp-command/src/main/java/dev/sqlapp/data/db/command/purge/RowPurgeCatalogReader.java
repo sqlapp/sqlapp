@@ -8,7 +8,7 @@ import java.util.Set;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.SchemaReader;
 import dev.sqlapp.data.db.metadata.TableReader;
-import dev.sqlapp.data.db.purge.RowPurgePolicy;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicy;
 import dev.sqlapp.jdbc.sql.SqlComparisonOperator;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.parameter.ParametersContextBuilder;

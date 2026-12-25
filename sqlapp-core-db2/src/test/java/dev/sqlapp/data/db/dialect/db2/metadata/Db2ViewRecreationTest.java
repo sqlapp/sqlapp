@@ -34,7 +34,7 @@ class Db2ViewRecreationTest {
 		Table view = new Db2ViewReader(DialectHolder.Db2_1110Dialect).createTable(Db2MetadataParityTest.row(fields()));
 		assertInstanceOf(View.class, view);
 		assertTrue(view.isValid());
-		assertEquals(Boolean.FALSE, view.getReadonly());
+		assertEquals(Boolean.FALSE, view.getReadOnly());
 		assertEquals("L", view.getSpecifics().get("VIEWCHECK"));
 		view.getColumns().add("ID", c -> c.setRemarks("column's comment"));
 		var sql = create(view);
@@ -92,9 +92,9 @@ class Db2ViewRecreationTest {
 		view.getSpecifics().put("VIEWCHECK", "?");
 		assertThrows(IllegalArgumentException.class, () -> create(view));
 		view.getSpecifics().put("VIEWCHECK", "L");
-		view.setReadonly(true);
+		view.setReadOnly(true);
 		assertThrows(IllegalArgumentException.class, () -> create(view));
-		view.setReadonly(false);
+		view.setReadOnly(false);
 		view.getSpecifics().put("FUNC_PATH", "\"unterminated");
 		assertThrows(IllegalArgumentException.class, () -> create(view));
 		view.getSpecifics().clear();

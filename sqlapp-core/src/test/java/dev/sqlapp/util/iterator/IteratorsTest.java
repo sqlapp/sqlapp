@@ -65,7 +65,8 @@ public class IteratorsTest {
 		final Instant start = Instant.EPOCH;
 		assertThrows(IllegalArgumentException.class, () -> Iterators.range(start, start.minusSeconds(1), 0));
 		final LocalDate date = LocalDate.of(2026, 1, 1);
-		assertThrows(IllegalArgumentException.class, () -> Iterators.range(date, date.plusDays(1), IntervalValue.parse("P0D")));
+		assertThrows(IllegalArgumentException.class,
+				() -> Iterators.range(date, date.plusDays(1), IntervalValue.parse("P0D")));
 		assertThrows(IllegalArgumentException.class,
 				() -> Iterators.range(date, date.plusDays(1), IntervalValue.parse("P1DT-1H")).iterator().hasNext());
 	}

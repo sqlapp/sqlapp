@@ -22,6 +22,7 @@ public class VerticaCreateIndexFactory extends AbstractCreateIndexFactory<Vertic
 	public boolean handlesIncludes(final Index index) {
 		return true;
 	}
+
 	@Override
 	public void addCreateObject(Index index, VerticaSqlBuilder builder) {
 		if (index.getDefinition() != null && !index.getDefinition().isEmpty()) {
@@ -62,7 +63,7 @@ public class VerticaCreateIndexFactory extends AbstractCreateIndexFactory<Vertic
 						+ " requires a function input signature unavailable in TEXT_INDICES; supply vendor DDL separately: "
 						+ index.getName());
 		}
-		if (!index.getIncludes().isEmpty() || index.getWhere() != null)
+		if (!index.getIncludedColumns().isEmpty() || index.getWhere() != null)
 			throw new IllegalArgumentException(
 					"Vertica text index payload columns belong after the text column; INCLUDE/WHERE are unsupported: "
 							+ index.getName());

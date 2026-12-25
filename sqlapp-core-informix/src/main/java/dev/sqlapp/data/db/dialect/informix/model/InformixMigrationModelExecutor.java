@@ -27,7 +27,7 @@ import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
-import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
+import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition;
 import dev.sqlapp.jdbc.transform.AbstractMigrationModelExecutor;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
 import dev.sqlapp.jdbc.transform.MigrationModelOutputColumns;
@@ -130,7 +130,7 @@ public final class InformixMigrationModelExecutor extends AbstractMigrationModel
 
 	/** Informix has no VALUES table constructor and needs a FROM clause. */
 	@Override
-	public String fixtureRelation(MigrationModelUnitTest.Fixture fixture) {
+	public String fixtureRelation(MigrationModelUnitTestDefinition.Fixture fixture) {
 		if (fixture.sql() != null)
 			return super.fixtureRelation(fixture);
 		if (fixture.rows().isEmpty())

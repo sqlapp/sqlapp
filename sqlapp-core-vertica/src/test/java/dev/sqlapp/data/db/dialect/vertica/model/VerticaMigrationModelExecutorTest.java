@@ -17,7 +17,7 @@ import dev.sqlapp.data.db.dialect.vertica.DialectHolder;
 import dev.sqlapp.data.db.dialect.vertica.model.VerticaMigrationModelExecutor.Marker;
 import dev.sqlapp.data.db.dialect.vertica.model.VerticaModelCatalog.Key;
 import dev.sqlapp.data.schemas.Column;
-import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
+import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 class VerticaMigrationModelExecutorTest {
@@ -76,12 +76,13 @@ class VerticaMigrationModelExecutorTest {
 
 	@Test
 	void fixturesNeedNoValuesOrFrom() {
-		String rows = executor.fixtureRelation(MigrationModelUnitTest.Fixture.rows(List.of("id", "name"),
+		String rows = executor.fixtureRelation(MigrationModelUnitTestDefinition.Fixture.rows(List.of("id", "name"),
 				List.of(List.of(1, "a"), List.of(2, "b'c"))));
 		assertTrue(rows.contains(" UNION ALL SELECT "), rows);
 		assertTrue(rows.contains("'b''c'"), rows);
 		assertFalse(rows.contains("VALUES"), rows);
-		String empty = executor.fixtureRelation(MigrationModelUnitTest.Fixture.rows(List.of("id"), List.of()));
+		String empty = executor
+				.fixtureRelation(MigrationModelUnitTestDefinition.Fixture.rows(List.of("id"), List.of()));
 		assertTrue(empty.endsWith("WHERE 1=0)"), empty);
 	}
 

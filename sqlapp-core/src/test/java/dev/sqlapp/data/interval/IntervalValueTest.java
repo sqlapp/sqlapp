@@ -221,6 +221,7 @@ class IntervalValueTest {
 		assertThrows(NullPointerException.class, () -> IntervalValue.ZERO.plus(null));
 		assertThrows(NullPointerException.class, () -> IntervalValue.ZERO.minus(null));
 	}
+
 	@Test
 	void addsMonthsThenDaysThenExactTimeAsTemporalAmount() {
 		final IntervalValue value = IntervalValue.parse("P1M1DT1H");
@@ -228,7 +229,8 @@ class IntervalValueTest {
 				java.time.LocalDateTime.of(2024, 1, 28, 0, 0).plus(value));
 		assertEquals(java.time.LocalDateTime.of(2024, 1, 28, 0, 0),
 				java.time.LocalDateTime.of(2024, 2, 29, 1, 0).minus(value));
-		assertEquals(java.time.LocalDate.of(2024, 2, 29), java.time.LocalDate.of(2024, 1, 28).plus(IntervalValue.parse("P1M1D")));
+		assertEquals(java.time.LocalDate.of(2024, 2, 29),
+				java.time.LocalDate.of(2024, 1, 28).plus(IntervalValue.parse("P1M1D")));
 		assertThrows(java.time.temporal.UnsupportedTemporalTypeException.class,
 				() -> java.time.LocalDate.of(2024, 1, 28).plus(value));
 		assertEquals(14, IntervalValue.parse("P1Y2M").get(java.time.temporal.ChronoUnit.MONTHS));

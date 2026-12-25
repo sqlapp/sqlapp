@@ -5,7 +5,7 @@ import java.util.Set;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionDdlFactory;
-import dev.sqlapp.data.db.partition.PartitionOperation;
+import dev.sqlapp.data.db.maintenance.partition.PartitionOperation;
 
 /**
  * Partition DDL of YugabyteDB YSQL. A concurrent detach is not offered: its

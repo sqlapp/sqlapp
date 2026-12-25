@@ -79,7 +79,7 @@ SQL Server では索引メンテナンスも加わります。[索引メンテ�
 
 ## 索引の条件、付加列、索引の対応付け {#index-predicates-included-columns-and-index-matching}
 
-SQL生成で、対象データベースが作れない索引の条件（`Index.where`）や付加列（`Index.getIncludes()`）を
+SQL生成で、対象データベースが作れない索引の条件（`Index.where`）や付加列（`Index.getIncludedColumns()`）を
 省略しなくなりました。代わりに、索引名を示すエラーで失敗します。Schema XML、`generateDiffSql`、
 直接のSQL生成が対象で、影響を受けるのはH2、HSQLDB、MySQLとMariaDB（条件）、Oracle、SAP HANA、Informix、
 AccessとDb2 for Linux, UNIX and Windows（両方）、PostgreSQL 11より前（付加列）、SQL Server 2000（両方）と
@@ -374,6 +374,17 @@ SQL を生成します。
 
 部分的な一意のインデックスは、共有 SQL ファクトリによって無条件の行キーとして使用されなくなりました。キー付き UPDATE、DELETE、MERGE、または INSERT SELECT NOT EXISTS ステートメントを生成するときに、主キーまたは完全なテーブルの一意のキーを指定します。 UPDATE 生成では、更新可能な非キー列が残っていない場合、空の SET 句を含む SQL を返すのではなく、`IllegalArgumentException` をスローするようになりました。テーブルの違いは、作成と削除の外部キーの依存関係の順序に従います。列の名前変更と定義の変更を組み合わせると、最初に列の名前が変更されます。パブリック メソッドのシグネチャと Schema XML 形式は変更されません。
 
+## SAP ASEの日付・時刻型 {#sap-ase-date-and-time-types}
+
+SAP ASEのDialect（`sqlapp-core-sybase`）は、ASEの日付・時刻型をモデル化するようになりました。
+メタデータでは`date`をDATE、`time`を小数秒3桁のTIME、`bigtime`を小数秒6桁でネイティブ名
+`BIGTIME`のTIME、`bigdatetime`を小数秒6桁のTIMESTAMPとして読み取ります。これまではOTHERでした。
+生成するDDLもそれに合わせて変わります。可搬なDATEは`DATE`、TIMEは`TIME`（小数秒が3桁を超える場合は
+`BIGTIME`）になります。どちらも以前は`DATETIME`でした。可搬なTIMESTAMPは、1/300秒しか保持しない
+`DATETIME`ではなく`BIGDATETIME`になります。DATETIMEとSMALLDATETIMEは変わりません。
+BIGTIMEとBIGDATETIMEにはASE 15.5以降が必要です。これらの列をOTHERとして保存したSchema XMLも
+読み込めます。新しい型にするにはメタデータを読み直し、TIMESTAMP列の生成DDLは適用前に確認してください。
+
 ## JDBC SQL テンプレートの実行 {#jdbc-sql-template-execution}
 
 `JdbcBatchUpdateHandler` は、最初の行の SQL 構造を後の行に再利用するのではなく、既定の高速バッチ パスで動的テンプレートを拒否するようになりました。 SQL が `reEval()` を使用し続ける問題を修正しました。条件、ループ、可変長バインド リスト、SQL 置換/出力、インクルード、カスタム ノード、またはパラメーター演算子のオーバーライドを使用する場合は、`evaluateSqlPerRow` から `setEvaluateSqlPerRow(true)` を設定します。例とトランザクション境界については、[JDBC SQL テンプレート](data/jdbc-sql.md) を参照してください。バッチ サイズ 1 以下では、すでにすべての行が独立して評価されています。
@@ -408,6 +419,71 @@ Vertica、PostgreSQL、CockroachDBではカタログの`CACHE 1`がキャッシ�
 `NO CACHE`を出力せず、句を省略します。ALTERでサイズを指定なしに変える場合、Oracleは既定値の
 `CACHE 20`、PostgreSQLは`CACHE 1`を出力し、SAP HANAはキャッシュを変更しません。
 共通のファクトリ(H2とDuckDBが使用)、Db2、CockroachDBは失敗し、サイズの明示を求めます。
+
+## Schemaモデル API の整理 {#schema-model-api-cleanup}
+
+Schema XML の名前が変わります。古い名前を使う保存済み Schema XML は書き換えてください。
+古い名前は読み込まれません。
+
+| 変更前 | 変更後 |
+| --- | --- |
+| 属性 `enable`（制約、索引、トリガー、イベント、マスク、システムバージョニング） | `enabled` |
+| 属性 `readonly`（テーブル、ビュー、表領域、引数） | `readOnly` |
+| 要素 `<includes>`（索引と一意制約の INCLUDE 列） | `<includedColumns>` |
+
+同じ名前が `DbObject.toMap()` のキー、差分の変更プロパティのキー、HTML テンプレートの値
+（`enabledCount`、`readOnlyCount`、`includedColumnsCount`）にも使われます。
+
+`dev.sqlapp.data.schemas` の Java API の変更（別名はありません）:
+
+| 変更前 | 変更後 |
+| --- | --- |
+| `EnableProperty.isEnable`, `setEnable`; `SchemaProperties.ENABLE` | `EnabledProperty.isEnabled`, `setEnabled`; `SchemaProperties.ENABLED` |
+| `ReadonlyProperty.getReadonly`, `setReadonly`; `SchemaProperties.READONLY` | `ReadOnlyProperty.getReadOnly`, `setReadOnly`; `SchemaProperties.READ_ONLY` |
+| `IncludeColumnsProperty`, `IncludeColumnsGetter`, `Index.getIncludes()`, `UniqueConstraint.getIncludes()` | `IncludedColumnsProperty`, `IncludedColumnsGetter`, `getIncludedColumns()` |
+| `ISchemaProperty` | `SchemaModelProperty` |
+| `Table.isPimaryKeyColumn`, `isAllPimaryKeyColumn` | `isPrimaryKeyColumn`, `isAllPrimaryKeyColumn` |
+| `MigrationDataTest`, `MigrationModelUnitTest`, `MigrationTransformationTest` | `MigrationDataTestDefinition`, `MigrationModelUnitTestDefinition`, `MigrationTransformationTestDefinition`（YAML キーは変更なし） |
+| `JoinProperty` | 削除（実装がありませんでした） |
+| `SerializableFunction`, `SerializablePredicate`, `SerializableSupplier` | 削除。`java.util.function` を使います |
+
+- `EqualsHandler.DEFAULT_INSTANCE` と `DefaultSchemaEqualsHandler.DEFAULT_INSTANCE`
+  を削除しました。setter を呼ぶとプロセス内のすべての比較が変わったためです。比較ごとに
+  `new DefaultSchemaEqualsHandler().setComparePartitions(true)` のようにハンドラーを作成します。
+  `IncludeFilterEqualsHandler.EQUALS_NAME_HANDLER` と
+  `ExcludeFilterEqualsHandler.EQUALS_WITHOUT_NAME_HANDLER` は public でなくなりました。
+- 名前フィルター（`NamedObjectFilter`、`SchemaObjectFilter`、メタデータ読み込みのフィルター）は
+  `*` だけをワイルドカードとして扱います。`$`、`.`、`+`、`(` などの文字はその文字自身に一致するため、
+  `BIN$*` が Oracle のごみ箱の名前に一致するようになりました。名前の中で正規表現に頼っていたフィルターは
+  書き換えが必要です。`new ObjectNameHolder("T*")` もワイルドカードを適用します。
+- `Sortable.sort(Comparator)` の空のデフォルト実装はなくなりました。実装してください。`Catalog.sort` と
+  `Schema.sort` は `Comparator<? super DbObject<?>>` を受け取ります。
+  `RowCollection.sort(Comparator)` は行を並べ替えるようになりました（以前は何もしませんでした）。
+- fluent な setter と並んで `void` を返していた setter はオブジェクトを返します:
+  `setRowIteratorHandler`（`Catalog`、`Schema`、`Table` とそのコレクション。
+  `RowIteratorHandlerProperty` は総称型になりました）、`setAddDbObjectFilter`、
+  `Row.setParentRow`、`Rule.setTable`、`EqualsHandler.setReferenceEqualsPredicate`、
+  `setValueEqualsPredicate`、`setEqualsLastPredicate`、
+  `ExcludeFilterEqualsHandler.setExcludeProperties`。
+- `loadXml(String)` と `loadXml(String, XmlReaderOptions)` を削除しました。文字列がファイルパス、
+  クラスパスのリソース、URL のどれかを区別できなかったためです。`Path` か `File` を渡してください。
+  `loadXml` は既存のオブジェクトに読み込みます。新しいオブジェクトは `SchemaUtils.readXml(Path)` が返します。
+- `ColumnPredicate`、`TablePredicate`、`AddDbObjectPredicate`、`RowValueConverter` など
+  `dev.sqlapp.data.schemas.function` のインタフェースは `Serializable` を継承しなくなりました。
+
+Apache POI は sqlapp-core の API に含まれなくなり、sqlapp-core は POI を `implementation`
+依存として宣言します。POI を使うコードは自分で依存を宣言してください。
+`DataFormat.createWorkbook`、`createWorkBook`、`getObjectReader`、
+`dev.sqlapp.data.schemas.rowiterator.ExcelUtils`、`dev.sqlapp.iterable.ExcelIterable`
+は公開 API から削除しました。ワークブックは `DataFormat.createMapIterable` または
+`createRowIteratorHandler` で読み込みます。コマンドが使うワークブックの補助メソッドは sqlapp-command の
+`dev.sqlapp.data.db.command.util.ExcelUtils` にあります（`getFirstOrCreateSeet` は `getFirstOrCreateSheet`）。
+
+XLSX のワークブックを読み込むとき、失敗後に Apache POI の zip bomb 判定の上限
+（`ZipSecureFile.setMinInflateRatio`）をプロセス全体で下げる処理はなくなりました。エクスポートは日付セルごとに
+新しいセルスタイルを書き込んでおり、日付セルがおよそ 2,000 個以上あるワークブックは zip bomb として拒否されていました。
+日付は 1 つのスタイルを共有するようになりました。以前のバージョンでエクスポートしたワークブックは、エクスポートし直すよう
+求めるメッセージで失敗します。
 
 ## 名前を変えた・削除したJava API {#renamed-and-removed-java-apis}
 

@@ -117,7 +117,7 @@ class MySqlPhysicalOptionsTest {
 		index.getColumns().add(original.getColumns().get("code"));
 		original.getIndexes().add(index);
 		Table target = original.clone();
-		target.getIndexes().get("ix_code").setEnable(false);
+		target.getIndexes().get("ix_code").setEnabled(false);
 		assertEquals("ALTER TABLE t ALTER INDEX ix_code INVISIBLE", alter(dialect, original, target));
 		assertEquals("ALTER TABLE t ALTER INDEX ix_code VISIBLE", alter(dialect, target, original));
 		target.getIndexes().get("ix_code").setRemarks("changed");

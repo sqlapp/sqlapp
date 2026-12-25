@@ -95,14 +95,13 @@ public class SequenceTest extends AbstractDbObjectTest<Sequence> {
 
 	@Test
 	void removedCacheFlagFailsUnlessItStatesTheDefault() throws Exception {
-		Sequence legacy = SchemaUtils
-				.readXml(new java.io.StringReader("<sequence name=\"S\" cache=\"true\"/>"));
+		Sequence legacy = SchemaUtils.readXml(new java.io.StringReader("<sequence name=\"S\" cache=\"true\"/>"));
 		assertNull(legacy.getCacheSize());
 		for (String value : new String[] { "false", "x" }) {
 			var e = assertThrows(Exception.class, () -> SchemaUtils.readXml(
 					new java.io.StringReader("<sequence name=\"S\" cache=\"" + value + "\" cacheSize=\"20\"/>")));
-			assertTrue(String.valueOf(IdentityColumnOptionsTest.rootCause(e).getMessage())
-					.contains("cacheSize=\"0\""), e::toString);
+			assertTrue(String.valueOf(IdentityColumnOptionsTest.rootCause(e).getMessage()).contains("cacheSize=\"0\""),
+					e::toString);
 		}
 	}
 

@@ -14,7 +14,9 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Table;
 
-/** WHERE needs SQL Server 2008 and INCLUDE 2005; earlier versions reject them. */
+/**
+ * WHERE needs SQL Server 2008 and INCLUDE 2005; earlier versions reject them.
+ */
 class SqlServerIndexFeatureTest {
 
 	private static Index index(final String where, final String... includes) {
@@ -23,7 +25,7 @@ class SqlServerIndexFeatureTest {
 		table.getColumns().add(new Column("name"));
 		final Index index = new Index("ix_emp");
 		index.getColumns().add("dept_id");
-		index.getIncludes().add(includes);
+		index.getIncludedColumns().add(includes);
 		index.setWhere(where);
 		table.getIndexes().add(index);
 		return index;

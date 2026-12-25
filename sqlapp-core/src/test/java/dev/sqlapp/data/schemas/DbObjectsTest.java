@@ -26,7 +26,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaModelProperty;
 import dev.sqlapp.util.ToStringBuilder;
 
 public class DbObjectsTest {
@@ -47,8 +47,8 @@ public class DbObjectsTest {
 
 	@Test
 	public void testCatalog() {
-		Set<ISchemaProperty> props = SchemaUtils.getSchemaObjectProperties(Catalog.class);
-		for (ISchemaProperty prop : props) {
+		Set<SchemaModelProperty> props = SchemaUtils.getSchemaObjectProperties(Catalog.class);
+		for (SchemaModelProperty prop : props) {
 			boolean find = false;
 			for (DbObjects enm : DbObjects.values()) {
 				if (prop.getValueClass().equals(enm.getType())) {
@@ -62,8 +62,8 @@ public class DbObjectsTest {
 
 	@Test
 	public void testSchema() {
-		Set<ISchemaProperty> props = SchemaUtils.getSchemaObjectProperties(Schema.class);
-		for (ISchemaProperty prop : props) {
+		Set<SchemaModelProperty> props = SchemaUtils.getSchemaObjectProperties(Schema.class);
+		for (SchemaModelProperty prop : props) {
 			boolean find = false;
 			for (DbObjects enm : DbObjects.values()) {
 				if (prop.getValueClass().equals(enm.getType())) {

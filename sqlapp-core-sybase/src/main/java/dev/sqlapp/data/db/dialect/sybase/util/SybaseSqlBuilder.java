@@ -64,6 +64,15 @@ public class SybaseSqlBuilder extends AbstractSqlBuilder<SybaseSqlBuilder> {
 			throw new IllegalArgumentException(
 					"ASE has no generic VARIANT type; select a concrete Schema data type or domain");
 		String nativeName = column.getDataTypeName();
+		if (type == DataType.TIME) {
+			// TIME keeps 1/300 second; more fractional digits need BIGTIME.
+			if (precision != null && (precision < 0 || precision > 6))
+				throw new IllegalArgumentException("ASE time precision must be 0..6");
+			return _add(
+					"BIGTIME".equalsIgnoreCase(nativeName) || precision != null && precision > 3 ? "BIGTIME" : "TIME");
+		}
+		if (type == DataType.TIMESTAMP && precision != null && (precision < 0 || precision > 6))
+			throw new IllegalArgumentException("ASE BIGDATETIME precision must be 0..6");
 		if (type == DataType.NCHAR && "UNICHAR".equalsIgnoreCase(nativeName)
 				|| type == DataType.NVARCHAR && "UNIVARCHAR".equalsIgnoreCase(nativeName)) {
 			long length = precision == null ? 1 : precision;
@@ -166,7 +175,7 @@ public class SybaseSqlBuilder extends AbstractSqlBuilder<SybaseSqlBuilder> {
 		if (!CommonUtils.isEmpty(obj.getDefaultValue())) {
 			this.space().eq().space()._add(obj.getDefaultValue());
 		}
-		if (obj.getReadonly() != null && obj.getReadonly().booleanValue()) {
+		if (obj.getReadOnly() != null && obj.getReadOnly().booleanValue()) {
 			this.space().readonly();
 		}
 	}

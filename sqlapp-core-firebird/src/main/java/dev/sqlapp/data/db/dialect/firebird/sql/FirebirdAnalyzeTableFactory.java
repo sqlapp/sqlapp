@@ -22,7 +22,7 @@ public class FirebirdAnalyzeTableFactory extends SimpleSqlFactory<Table, Firebir
 		var inactive = new LinkedHashSet<String>();
 		for (Index index : table.getIndexes()) {
 			FirebirdPrivilege.identifier(index.getName(), "index name");
-			if (index.isEnable())
+			if (index.isEnabled())
 				names.add(index.getName());
 			else
 				inactive.add(index.getName());
@@ -30,7 +30,7 @@ public class FirebirdAnalyzeTableFactory extends SimpleSqlFactory<Table, Firebir
 		for (Constraint constraint : table.getConstraints()) {
 			if (!(constraint instanceof UniqueConstraint || constraint instanceof ForeignKeyConstraint))
 				continue;
-			if (!constraint.isEnable())
+			if (!constraint.isEnabled())
 				throw new IllegalArgumentException(
 						"Firebird indexed constraints cannot be disabled: " + constraint.getName());
 			String name = constraint.getSpecifics().get("firebird.indexName");

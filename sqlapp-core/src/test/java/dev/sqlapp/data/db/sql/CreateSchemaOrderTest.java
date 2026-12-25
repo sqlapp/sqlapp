@@ -36,17 +36,15 @@ class CreateSchemaOrderTest {
 	void unnamedSchemaCreatesOnlyItsObjects() {
 		final dev.sqlapp.data.schemas.Schema schema = new dev.sqlapp.data.schemas.Schema();
 		final dev.sqlapp.data.schemas.Table table = new dev.sqlapp.data.schemas.Table("t");
-		table.getColumns().add(new dev.sqlapp.data.schemas.Column("id")
-				.setDataType(dev.sqlapp.data.db.datatype.DataType.INT));
+		table.getColumns()
+				.add(new dev.sqlapp.data.schemas.Column("id").setDataType(dev.sqlapp.data.db.datatype.DataType.INT));
 		schema.getTables().add(table);
 		final List<String> sql = new dev.sqlapp.data.db.dialect.Dialect(null) {
-		}.createSqlFactoryRegistry()
-				.createSql(schema, SqlType.CREATE).stream().map(SqlOperation::getSqlText).toList();
+		}.createSqlFactoryRegistry().createSql(schema, SqlType.CREATE).stream().map(SqlOperation::getSqlText).toList();
 		assertTrue(sql.stream().noneMatch(text -> text.startsWith("CREATE SCHEMA")), sql.toString());
 		assertTrue(sql.stream().anyMatch(text -> text.startsWith("CREATE TABLE")), sql.toString());
 		schema.setName("app");
 		assertTrue(new dev.sqlapp.data.db.dialect.Dialect(null) {
-		}.createSqlFactoryRegistry()
-				.createSql(schema, SqlType.CREATE).get(0).getSqlText().startsWith("CREATE SCHEMA"));
+		}.createSqlFactoryRegistry().createSql(schema, SqlType.CREATE).get(0).getSqlText().startsWith("CREATE SCHEMA"));
 	}
 }

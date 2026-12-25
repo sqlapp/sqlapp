@@ -42,28 +42,28 @@ import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import dev.sqlapp.data.db.dialect.vertica.Vertica25_1;
 import dev.sqlapp.data.db.dialect.vertica.partition.VerticaPartitionApplySupport;
-import dev.sqlapp.data.db.partition.ExistingPartition;
+import dev.sqlapp.data.db.maintenance.partition.ExistingPartition;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
-import dev.sqlapp.data.db.partition.PartitionApplier;
-import dev.sqlapp.data.db.partition.PartitionApplyOptions;
-import dev.sqlapp.data.db.partition.PartitionApplyResult;
-import dev.sqlapp.data.db.partition.PartitionApplySupport;
-import dev.sqlapp.data.db.partition.PartitionApprovedPlan;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
-import dev.sqlapp.data.db.partition.PartitionExpiryResult;
-import dev.sqlapp.data.db.partition.PartitionInspector;
-import dev.sqlapp.data.db.partition.PartitionInterval;
-import dev.sqlapp.data.db.partition.PartitionKey;
-import dev.sqlapp.data.db.partition.PartitionMaintenance;
-import dev.sqlapp.data.db.partition.PartitionMaintenanceResult;
-import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
-import dev.sqlapp.data.db.partition.PartitionPlanIssue;
-import dev.sqlapp.data.db.partition.PartitionPlanOptions;
-import dev.sqlapp.data.db.partition.PartitionPlanReport;
-import dev.sqlapp.data.db.partition.PartitionPlanTargets;
-import dev.sqlapp.data.db.partition.PartitionPolicy;
-import dev.sqlapp.data.db.partition.PartitionPolicyResult;
-import dev.sqlapp.data.db.partition.PlannedPartition;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplier;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplyOptions;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApprovedPlan;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiry;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInterval;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionMaintenance;
+import dev.sqlapp.data.db.maintenance.partition.PartitionMaintenanceResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanOptions;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanReport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanTargets;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult;
+import dev.sqlapp.data.db.maintenance.partition.PlannedPartition;
 import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.Table;
 
@@ -124,16 +124,14 @@ class VerticaPartitionMaintenanceDockerTest {
 			this.hook = hook;
 		}
 
-		void superExecuteExpiry(Connection c, TableIdentity p, PartitionExpiry.Action action,
-				PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
-				throws SQLException {
+		void superExecuteExpiry(Connection c, TableIdentity p, PartitionExpiry.Action action, PlannedPartition expiry,
+				Duration lockTimeout, Duration statementTimeout, List<String> executed) throws SQLException {
 			super.executeExpiry(c, p, action, expiry, lockTimeout, statementTimeout, executed);
 		}
 
 		@Override
-		public void executeExpiry(Connection c, TableIdentity p, PartitionExpiry.Action action,
-				PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
-				throws SQLException {
+		public void executeExpiry(Connection c, TableIdentity p, PartitionExpiry.Action action, PlannedPartition expiry,
+				Duration lockTimeout, Duration statementTimeout, List<String> executed) throws SQLException {
 			hook.run(this, c, p, action, expiry, lockTimeout, statementTimeout, executed);
 		}
 	}

@@ -203,7 +203,7 @@ class OracleSchemaParityRegressionTest {
 		fk.setUpdateRule(CascadeRule.None);
 		for (Constraint constraint : List.of(check, unique, fk)) {
 			constraint.setDeferrability(Deferrability.InitiallyDeferred);
-			constraint.setEnable(false);
+			constraint.setEnabled(false);
 			constraint.getSpecifics().put("VALIDATED", "NOT VALIDATED");
 			constraint.getSpecifics().put("RELY", "RELY");
 			table.getConstraints().add(constraint);
@@ -299,7 +299,7 @@ class OracleSchemaParityRegressionTest {
 		for (Constraint constraint : List.of(check, unique, fk)) {
 			assertEquals("NOT VALIDATED", constraint.getSpecifics().get("VALIDATED"));
 			assertEquals("RELY", constraint.getSpecifics().get("RELY"));
-			assertFalse(constraint.isEnable());
+			assertFalse(constraint.isEnabled());
 			assertEquals(Deferrability.InitiallyDeferred, constraint.getDeferrability());
 		}
 		assertEquals(3, calls.get());

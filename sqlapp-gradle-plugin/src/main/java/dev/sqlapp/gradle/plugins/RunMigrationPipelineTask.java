@@ -88,9 +88,9 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 	/**
 	 * Let the MODELS step drop and recreate outputs whose kind or structure
 	 * changed, with the selected sqlapp-managed views that depend on them
-	 * (PostgreSQL only). It is part of the configuration fingerprint; in review
-	 * only, with the engine dataSource, the known rebuilds and what they lose are
-	 * listed. Default false.
+	 * (PostgreSQL, AlloyDB and SQL Server only). It is part of the configuration
+	 * fingerprint; in review only, with the engine dataSource, the known rebuilds
+	 * and what they lose are listed. Default false.
 	 */
 	@Input
 	public abstract Property<Boolean> getRebuildStructure();

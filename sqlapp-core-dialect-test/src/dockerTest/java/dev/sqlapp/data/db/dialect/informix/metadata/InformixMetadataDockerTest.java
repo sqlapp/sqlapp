@@ -400,7 +400,7 @@ class InformixMetadataDockerTest {
 				statement.execute("DROP TABLE " + parent.getName());
 				for (var table : restored.getTables()) {
 					for (var constraint : table.getConstraints())
-						assertFalse(constraint.isEnable(), constraint.getName());
+						assertFalse(constraint.isEnabled(), constraint.getName());
 					for (var operation : DialectHolder.defaultDialect.createSqlFactoryRegistry().createSql(table,
 							SqlType.CREATE))
 						statement.execute(operation.getSqlText());
@@ -1528,7 +1528,7 @@ class InformixMetadataDockerTest {
 				}
 				assertEquals(2, schema.getTables().get("parent").getColumns().size());
 				assertFalse(schema.getTables().get("child").getColumns().get("n").isNotNull());
-				assertFalse(schema.getTables().get("child").getIndexes().get("child_ix").isEnable());
+				assertFalse(schema.getTables().get("child").getIndexes().get("child_ix").isEnabled());
 				assertEquals(1, schema.getTables().get("child").getConstraints().getForeignKeyConstraints().size());
 				final dev.sqlapp.data.schemas.Schema restored = SchemaUtils.readXml(new StringReader(schema.asXml()));
 				statement.execute("DROP VIEW fixture.summary");
@@ -1634,8 +1634,8 @@ class InformixMetadataDockerTest {
 					assertEquals(2, queries.get());
 					assertEquals(2, table.getIndexes().size());
 					final Table restored = SchemaUtils.readXml(new StringReader(table.asXml()));
-					assertEquals(!state.equals("D"), restored.getIndexes().get(prefix + "_ix").isEnable());
-					assertFalse(restored.getIndexes().get(prefix + "_non").isEnable());
+					assertEquals(!state.equals("D"), restored.getIndexes().get(prefix + "_ix").isEnabled());
+					assertFalse(restored.getIndexes().get(prefix + "_non").isEnabled());
 					for (var index : restored.getIndexes()) {
 						statement.execute("DROP INDEX " + index.getName());
 						final var operations = DialectHolder.defaultDialect.createSqlFactoryRegistry().createSql(index,
@@ -1699,7 +1699,7 @@ class InformixMetadataDockerTest {
 					context.put("triggerName", prefix + "_tr");
 					final var triggers = reader.doGetAll(connection, context, null);
 					assertEquals(1, triggers.size());
-					assertEquals(enabled, triggers.get(0).isEnable());
+					assertEquals(enabled, triggers.get(0).isEnabled());
 					final dev.sqlapp.data.schemas.Trigger restored = SchemaUtils
 							.readXml(new StringReader(triggers.get(0).asXml()));
 					statement.execute("DROP TRIGGER " + prefix + "_tr");
@@ -1982,13 +1982,13 @@ class InformixMetadataDockerTest {
 					assertEquals(1, rows.getInt(1));
 				}
 				statement.execute("DROP INDEX text_idx");
-				restored.getIndexes().get(0).setEnable(false);
+				restored.getIndexes().get(0).setEnabled(false);
 				for (var operation : DialectHolder.defaultDialect.createSqlFactoryRegistry()
 						.createSql(restored.getIndexes().get(0), SqlType.CREATE))
 					statement.execute(operation.getSqlText());
 				final var disabled = reader.doGetAll(connection, context, null);
 				assertEquals(1, disabled.size());
-				assertFalse(disabled.get(0).isEnable());
+				assertFalse(disabled.get(0).isEnabled());
 				assertEquals("bts", disabled.get(0).getSpecifics().get(InformixIndexReader.INFORMIX_ACCESS_METHOD));
 				statement.execute("CREATE TABLE documents_frag(id INTEGER,txt VARCHAR(200))");
 				statement.execute(

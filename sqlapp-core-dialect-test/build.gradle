@@ -125,6 +125,7 @@ dependencies {
 	implementation project(':sqlapp-core-postgres')
 	implementation project(':sqlapp-core-aurora-postgres')
 	implementation project(':sqlapp-core-aurora-mysql')
+	implementation project(':sqlapp-core-oceanbase-mysql')
 	implementation project(':sqlapp-core-edb-oracle')
 	implementation project(':sqlapp-core-alloydb')
 	implementation project(':sqlapp-core-yugabyte')
@@ -173,6 +174,8 @@ dependencies {
 	dockerTestImplementation('org.testcontainers:testcontainers-db2')
 	dockerTestImplementation('org.testcontainers:testcontainers-mariadb')
 	dockerTestImplementation('org.testcontainers:testcontainers-mysql')
+	// OceanBase Connector/J, only to verify the OceanBase dialect with the vendor driver.
+	dockerTestImplementation('com.oceanbase:oceanbase-client:2.4.19')
 	dockerTestImplementation('org.testcontainers:testcontainers-mssqlserver')
 	dockerTestImplementation('org.testcontainers:testcontainers-oracle-free')
 	dockerTestImplementation('org.testcontainers:testcontainers-postgresql')
@@ -442,6 +445,34 @@ tasks.register('auroraMySqlCompatibilityTest') {
 	group = 'verification'
 	description = 'Runs upstream MySQL 8.0/8.4 checks for Aurora MySQL. Does not connect to AWS.'
 	dependsOn tasks.named('auroraMySql80CompatibilityTest'), tasks.named('auroraMySql84CompatibilityTest')
+}
+
+// OceanBase CE single-observer MySQL-mode tenant; boots in several minutes and
+// uses about 4 GB of container memory. Distributed placement is not covered.
+tasks.register('oceanbaseMySqlCompatibilityTest', Test) {
+	group = 'verification'
+	description = 'Checks the OceanBase MySQL-mode dialect on a disposable OceanBase CE container.'
+	testClassesDirs = sourceSets.dockerTest.output.classesDirs
+	classpath = sourceSets.dockerTest.runtimeClasspath
+	useJUnitPlatform()
+	filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.oceanbase.*'
+	systemProperty 'sqlapp.test.oceanbase.image', providers.gradleProperty('oceanbaseTestImage')
+		.orElse('oceanbase/oceanbase-ce:4.3.5-lts').get()
+	// -PoceanbaseProxy=true routes every connection through a disposable obproxy container.
+	systemProperty 'sqlapp.test.oceanbase.proxy', providers.gradleProperty('oceanbaseProxy').orElse('false').get()
+	systemProperty 'sqlapp.test.oceanbase.proxyImage', providers.gradleProperty('oceanbaseProxyImage')
+		.orElse('oceanbase/obproxy-ce:4.3.5.0-3').get()
+	def testcontainersReuse = providers.gradleProperty('testcontainersReuse').map { it.toBoolean() }.orElse(false)
+	systemProperty 'sqlapp.testcontainers.reuse', testcontainersReuse.get()
+	if (testcontainersReuse.get()) {
+		environment 'TESTCONTAINERS_REUSE_ENABLE', 'true'
+	}
+	if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') && !System.getenv('DOCKER_HOST')) {
+		environment 'DOCKER_HOST', 'npipe:////./pipe/docker_engine'
+	}
+	jvmArgs '--add-opens', 'java.base/java.lang=ALL-UNNAMED', '--add-opens', 'java.base/java.util=ALL-UNNAMED'
+	outputs.upToDateWhen { false }
+	testLogging { events 'passed', 'skipped', 'failed'; showStandardStreams = true; exceptionFormat = 'full' }
 }
 
 // Fixed ClickHouse matrix; each class owns its disposable servers and cleanup.

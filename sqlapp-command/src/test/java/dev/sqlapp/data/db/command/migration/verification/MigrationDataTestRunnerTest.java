@@ -13,7 +13,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import dev.sqlapp.data.schemas.migration.MigrationDataTest;
+import dev.sqlapp.data.schemas.migration.MigrationDataTestDefinition;
 
 class MigrationDataTestRunnerTest {
 
@@ -24,11 +24,11 @@ class MigrationDataTestRunnerTest {
 				statement.execute("CREATE TABLE CUSTOMER(ID BIGINT, STATUS VARCHAR(20))");
 				statement.execute("INSERT INTO CUSTOMER VALUES (1, 'ACTIVE'), (2, NULL), (3, 'INVALID')");
 			}
-			final var notNull = new MigrationDataTest("customer-status-not-null", MigrationDataTest.Type.NOT_NULL,
-					MigrationDataTest.Severity.ERROR, null, null, "CUSTOMER", List.of("STATUS"), null, Map.of(), 0, 0,
+			final var notNull = new MigrationDataTestDefinition("customer-status-not-null", MigrationDataTestDefinition.Type.NOT_NULL,
+					MigrationDataTestDefinition.Severity.ERROR, null, null, "CUSTOMER", List.of("STATUS"), null, Map.of(), 0, 0,
 					10);
-			final var accepted = new MigrationDataTest("customer-status-accepted", MigrationDataTest.Type.CUSTOM_SQL,
-					MigrationDataTest.Severity.ERROR, null, null, "CUSTOMER", List.of("STATUS"),
+			final var accepted = new MigrationDataTestDefinition("customer-status-accepted", MigrationDataTestDefinition.Type.CUSTOM_SQL,
+					MigrationDataTestDefinition.Severity.ERROR, null, null, "CUSTOMER", List.of("STATUS"),
 					"SELECT ID, STATUS FROM CUSTOMER WHERE STATUS NOT IN /*values*/('ACTIVE')",
 					Map.of("values", List.of("ACTIVE", "INACTIVE")), 0, 0, 10);
 

@@ -725,12 +725,12 @@ public final class DdlRiskAnalyzer {
 
 		/** Records NO_RISK_DETECTED for a disabled or not-enforced constraint. */
 		private boolean notEnforced(final Constraint constraint, final String changeId, final DiagnosticRule rule) {
-			if (constraint.isEnable() && !Boolean.FALSE.equals(constraint.getEnforced())) {
+			if (constraint.isEnabled() && !Boolean.FALSE.equals(constraint.getEnforced())) {
 				return false;
 			}
 			evaluations.add(new RuleEvaluation(rule.id(), rule.version(), changeId, RuleOutcome.NO_RISK_DETECTED,
 					EvidenceMethod.STATIC_SCHEMA, List.of(),
-					"The constraint is " + (constraint.isEnable() ? "not enforced" : "disabled")
+					"The constraint is " + (constraint.isEnabled() ? "not enforced" : "disabled")
 							+ "; the database does not validate existing rows."));
 			return true;
 		}

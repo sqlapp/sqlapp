@@ -35,7 +35,7 @@ import dev.sqlapp.data.schemas.properties.ActionOrientationProperty;
 import dev.sqlapp.data.schemas.properties.ActionReferenceNewRowProperty;
 import dev.sqlapp.data.schemas.properties.ActionReferenceOldRowProperty;
 import dev.sqlapp.data.schemas.properties.ActionTimingProperty;
-import dev.sqlapp.data.schemas.properties.EnableProperty;
+import dev.sqlapp.data.schemas.properties.EnabledProperty;
 import dev.sqlapp.data.schemas.properties.EventManipulationProperty;
 import dev.sqlapp.data.schemas.properties.WhenProperty;
 import dev.sqlapp.data.schemas.properties.complex.TableProperty;
@@ -53,7 +53,7 @@ import dev.sqlapp.util.xml.UpperSetHandler;
  * @author satoh
  * 
  */
-public final class Trigger extends Routine<Trigger> implements HasParent<TriggerCollection>, EnableProperty<Trigger>,
+public final class Trigger extends Routine<Trigger> implements HasParent<TriggerCollection>, EnabledProperty<Trigger>,
 		TableProperty<Trigger>, EventManipulationProperty<Trigger>, ActionReferenceOldRowProperty<Trigger>,
 		ActionReferenceNewRowProperty<Trigger>, ActionConditionProperty<Trigger>, ActionOrientationProperty<Trigger>,
 		ActionTimingProperty<Trigger>, WhenProperty<Trigger> {
@@ -74,7 +74,7 @@ public final class Trigger extends Routine<Trigger> implements HasParent<Trigger
 	 */
 	private String actionReferenceNewRow = null;
 	/** トリガーが有効かを表す */
-	private boolean enable = (Boolean) SchemaProperties.ENABLE.getDefaultValue();
+	private boolean enable = (Boolean) SchemaProperties.ENABLED.getDefaultValue();
 	/** テーブル名 */
 	private final Table table = null;
 	/**
@@ -122,7 +122,7 @@ public final class Trigger extends Routine<Trigger> implements HasParent<Trigger
 		builder.add(SchemaProperties.ACTION_ORIENTATION, this.getActionOrientation());
 		builder.add(SchemaProperties.ACTION_REFERENCE_OLD_ROW, this.getActionReferenceOldRow());
 		builder.add(SchemaProperties.ACTION_REFERENCE_NEW_ROW, this.getActionReferenceNewRow());
-		builder.add(SchemaProperties.ENABLE, this.isEnable());
+		builder.add(SchemaProperties.ENABLED, this.isEnabled());
 		builder.add(SchemaProperties.TABLE_SCHEMA_NAME, this.getTableSchemaName());
 		builder.add(SchemaProperties.TABLE_NAME, this.getTableName());
 		builder.add(SchemaProperties.WHEN, this.getWhen());
@@ -164,7 +164,7 @@ public final class Trigger extends Routine<Trigger> implements HasParent<Trigger
 				.getEqualsIgnoreCaseSupplier(this.getActionReferenceNewRow(), val.getActionReferenceNewRow()))) {
 			return false;
 		}
-		if (!equals(SchemaProperties.ENABLE, val, equalsHandler)) {
+		if (!equals(SchemaProperties.ENABLED, val, equalsHandler)) {
 			return false;
 		}
 		if (!equals(SchemaProperties.TABLE_SCHEMA_NAME, val, equalsHandler)) {
@@ -200,8 +200,8 @@ public final class Trigger extends Routine<Trigger> implements HasParent<Trigger
 		stax.writeAttribute(SchemaProperties.ACTION_ORIENTATION.getLabel(), this.getActionOrientation());
 		stax.writeAttribute(SchemaProperties.ACTION_REFERENCE_OLD_ROW.getLabel(), this.getActionReferenceOldRow());
 		stax.writeAttribute(SchemaProperties.ACTION_REFERENCE_NEW_ROW.getLabel(), this.getActionReferenceNewRow());
-		if (!this.isEnable()) {
-			stax.writeAttribute(SchemaProperties.ENABLE.getLabel(), this.isEnable());
+		if (!this.isEnabled()) {
+			stax.writeAttribute(SchemaProperties.ENABLED.getLabel(), this.isEnabled());
 		}
 		stax.writeAttribute(SchemaProperties.TABLE_SCHEMA_NAME.getLabel(), this.getTableSchemaName());
 		stax.writeAttribute(SchemaProperties.TABLE_NAME.getLabel(), this.getTableName());
@@ -409,7 +409,7 @@ public final class Trigger extends Routine<Trigger> implements HasParent<Trigger
 	 * @return the active
 	 */
 	@Override
-	public boolean isEnable() {
+	public boolean isEnabled() {
 		return enable;
 	}
 
@@ -417,7 +417,7 @@ public final class Trigger extends Routine<Trigger> implements HasParent<Trigger
 	 * @param enable the enable to set
 	 */
 	@Override
-	public Trigger setEnable(final boolean enable) {
+	public Trigger setEnabled(final boolean enable) {
 		this.enable = enable;
 		return this;
 	}

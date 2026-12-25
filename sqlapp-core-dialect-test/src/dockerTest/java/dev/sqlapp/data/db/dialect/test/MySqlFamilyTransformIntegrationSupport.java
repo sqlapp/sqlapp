@@ -193,17 +193,18 @@ public abstract class MySqlFamilyTransformIntegrationSupport {
 						"SELECT 2 AS id,'new' AS label", false, "new"));
 				assertFalse(executor.describeFailure(failure).contains("secret-row"));
 				if (fault.equals("rollback")) {
-					assertEquals(dev.sqlapp.jdbc.transform.MigrationModelPublicationException.Outcome.ROLLBACK_UNCONFIRMED,
-							assertInstanceOf(dev.sqlapp.jdbc.transform.MigrationModelPublicationException.class, failure)
-									.outcome());
+					assertEquals(
+							dev.sqlapp.jdbc.transform.MigrationModelPublicationException.Outcome.ROLLBACK_UNCONFIRMED,
+							assertInstanceOf(dev.sqlapp.jdbc.transform.MigrationModelPublicationException.class,
+									failure).outcome());
 					assertFalse(connection.getAutoCommit());
 					assertEquals(0, cleanup.get());
 					connection.rollback();
 					connection.setAutoCommit(true);
 				} else if (fault.equals("commit")) {
 					assertEquals(dev.sqlapp.jdbc.transform.MigrationModelPublicationException.Outcome.COMMIT_UNCERTAIN,
-							assertInstanceOf(dev.sqlapp.jdbc.transform.MigrationModelPublicationException.class, failure)
-									.outcome());
+							assertInstanceOf(dev.sqlapp.jdbc.transform.MigrationModelPublicationException.class,
+									failure).outcome());
 				}
 				assertEquals(fault.equals("commit") ? 2 : 1, integer(connection, "SELECT id FROM " + model.name()));
 				assertEquals(fault.equals("commit") ? "new" : "old", MigrationModelExecutorResolver.resolve(connection)
@@ -254,7 +255,7 @@ public abstract class MySqlFamilyTransformIntegrationSupport {
 			var executor = MigrationModelExecutorResolver.resolve(connection);
 			String text = "日本語😀'\\\n";
 			String fixture = executor.fixtureRelation(
-					new dev.sqlapp.data.schemas.migration.MigrationModelUnitTest.Fixture(List.of("text"),
+					new dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition.Fixture(List.of("text"),
 							List.of(List.of(text)), null));
 			try (var statement = connection.createStatement();
 					var rows = statement.executeQuery("SELECT * FROM " + fixture + " AS fixture_rows")) {

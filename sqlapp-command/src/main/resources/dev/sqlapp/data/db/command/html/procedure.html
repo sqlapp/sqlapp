@@ -58,7 +58,7 @@ int j=0;
 						<tr>
 							<td @{renderOptions.tableBodyColAttr("#")}>@{no++}</td>
 							<td @{renderOptions.tableBodyColAttr("Name")}>@{column.name}</td>
-							<td @{renderOptions.tableBodyColAttr("Readonly")}>@{renderOptions.checkIcon(column.readonly)}</td>
+							<td @{renderOptions.tableBodyColAttr("Readonly")}>@{renderOptions.checkIcon(column.readOnly)}</td>
 							<td @{renderOptions.tableBodyColAttr("Direction")}>@{coalesce(column.direction, "")}</td>
 							<td @{renderOptions.tableBodyColAttr("Data Type")}>@{coalesce(column.dataTypeName, column.dataType, "")}</td>
 							<td @{renderOptions.tableBodyColAttr("Length")}>@{coalesce(column.length, "")}</td>

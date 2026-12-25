@@ -70,7 +70,7 @@ class HsqlTextMigrationTest {
 						assertTrue(HsqlTextTableSources.get(read(c).getSchemas().get("APP").getTables().get("T"))
 								.definition().contains(fail ? "input.csv" : "output.csv"));
 						assertFalse(Boolean.TRUE
-								.equals(read(c).getSchemas().get("APP").getTables().get("T").getReadonly()));
+								.equals(read(c).getSchemas().get("APP").getTables().get("T").getReadOnly()));
 					} finally {
 						s.execute("SHUTDOWN");
 					}

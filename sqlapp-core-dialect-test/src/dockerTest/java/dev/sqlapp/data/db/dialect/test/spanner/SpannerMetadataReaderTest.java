@@ -1149,14 +1149,14 @@ class SpannerMetadataReaderTest {
 			var filteredIndex = child.getIndexes().get("idx_metadata_child_filtered");
 			assertNotNull(filteredIndex);
 			assertEquals(Boolean.TRUE, filteredIndex.getSpecifics().get("is_null_filtered", Boolean.class));
-			assertEquals("parent_id", filteredIndex.getIncludes().get(0).getName());
+			assertEquals("parent_id", filteredIndex.getIncludedColumns().get(0).getName());
 			var foreignKey = child.getConstraints().stream().filter(ForeignKeyConstraint.class::isInstance)
 					.map(ForeignKeyConstraint.class::cast)
 					.filter(constraint -> "fk_metadata_child_parent".equals(constraint.getName())).findFirst()
 					.orElseThrow();
 			assertEquals("parent_id", foreignKey.getColumns().get(0).getName());
 			assertEquals("id", foreignKey.getRelatedColumns().get(0).getName());
-			assertTrue(!foreignKey.isEnable());
+			assertTrue(!foreignKey.isEnabled());
 			assertNotNull(foreignKey.getSpecifics().get("spanner_state"));
 			var compositeForeignKey = child.getConstraints().stream().filter(ForeignKeyConstraint.class::isInstance)
 					.map(ForeignKeyConstraint.class::cast)
@@ -1167,7 +1167,7 @@ class SpannerMetadataReaderTest {
 			assertEquals("tenant_id", compositeForeignKey.getRelatedColumns().get(0).getName());
 			assertEquals("parent_id", compositeForeignKey.getRelatedColumns().get(1).getName());
 			assertEquals(CascadeRule.Cascade, compositeForeignKey.getDeleteRule());
-			assertTrue(compositeForeignKey.isEnable());
+			assertTrue(compositeForeignKey.isEnabled());
 			var interleaved = schema.getTables().get("metadata_interleaved_child");
 			assertNotNull(interleaved);
 			assertEquals("metadata_parent", interleaved.getSpecifics().get("parent_table_name"));
@@ -1408,7 +1408,7 @@ class SpannerMetadataReaderTest {
 					.get(SpannerSqlBuilder.VECTOR_LENGTH, Integer.class));
 			final var recreatedVector = recreatedChild.getIndexes().get("roundtrip_vector");
 			assertEquals(IndexType.Vector, recreatedVector.getIndexType());
-			assertEquals("label", recreatedVector.getIncludes().get(0).getName());
+			assertEquals("label", recreatedVector.getIncludedColumns().get(0).getName());
 			assertTrue(recreatedVector.getWhere().contains("IS NOT NULL"));
 			final var jdbc = target.unwrap(CloudSpannerJdbcConnection.class);
 			final String vectorDdl = jdbc.getSpanner().getDatabaseAdminClient()
@@ -1422,14 +1422,14 @@ class SpannerMetadataReaderTest {
 			final Table withStoredColumn = recreatedChild.clone();
 			withStoredColumn.getColumns().add(new Column("stored_note").setDataType(DataType.BIGINT));
 			withStoredColumn.getIndexes().stream().filter(index -> index.getIndexType() != IndexType.FullText)
-					.forEach(index -> index.getIncludes().add("stored_note"));
+					.forEach(index -> index.getIncludedColumns().add("stored_note"));
 			final var addStored = registry.createSql(recreatedChild.diff(withStoredColumn), SqlType.ALTER);
 			assertEquals(3, addStored.size());
 			for (final var operation : addStored)
 				targetSql.execute(operation.getSqlText());
 			final Table withStoredMetadata = readRoundTripSchema(target).getTables().get("roundtrip_child");
 			assertEquals(2, withStoredMetadata.getIndexes().stream()
-					.filter(index -> index.getIncludes().get("stored_note") != null).count());
+					.filter(index -> index.getIncludedColumns().get("stored_note") != null).count());
 			final var dropStored = registry.createSql(withStoredMetadata.diff(recreatedChild), SqlType.ALTER);
 			assertEquals(3, dropStored.size());
 			for (final var operation : dropStored)

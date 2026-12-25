@@ -12,10 +12,10 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.command.maintenance.MaintenancePolicyFile;
-import dev.sqlapp.data.db.partition.DefaultRowMovePolicy;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
-import dev.sqlapp.data.db.partition.PartitionInterval;
-import dev.sqlapp.data.db.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.DefaultRowMovePolicy;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiry;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInterval;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 class PartitionPolicyFileTest {

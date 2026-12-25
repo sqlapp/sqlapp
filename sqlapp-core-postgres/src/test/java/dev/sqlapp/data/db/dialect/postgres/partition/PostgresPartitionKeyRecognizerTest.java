@@ -15,8 +15,8 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionKeyRecognizer.Attribute;
 import dev.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionKeyRecognizer.Catalog;
-import dev.sqlapp.data.db.partition.PartitionInterval;
-import dev.sqlapp.data.db.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInterval;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 
 /**
  * Recognition of expression keys from node trees that PostgreSQL 10.23, 16.16

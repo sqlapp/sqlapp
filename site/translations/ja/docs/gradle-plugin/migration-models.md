@@ -724,8 +724,9 @@ executeMigrationModels {
 ものはモデルの結果にだけ示されます。必要なもの（権限や索引など）は実行後に作り直すか、
 後続のマイグレーションで管理してください。
 
-再構築が必要な増分モデルには`fullRefresh`も必要です。YugabyteDB、CockroachDB、
-Aurora PostgreSQL、AlloyDBは、検証されるまで`rebuildStructure`を拒否します。
+再構築が必要な増分モデルには`fullRefresh`も必要です。AlloyDBも`rebuildStructure`に
+対応しており、AlloyDB Omni 15、16、17で検証済みです。YugabyteDB、CockroachDB、
+Aurora PostgreSQLは、検証されるまでこれを拒否します。
 
 ### 権限 {#privileges}
 
@@ -822,8 +823,10 @@ MigrationModelRunner.run(connection, plan, MigrationModelRunner.Options.DEFAULT)
   セーブポイント内で実行します。
 - `MigrationTransformPlan.selectWithDownstream`は、ステップやモデルとその下流をすべて選択します。
 
-ツリーステップはPostgreSQLでのみ動作します。YugabyteDB、CockroachDB、Aurora PostgreSQL、
-AlloyDBを含む他のエンジンは、ステップを含む計画を変更前に拒否します。モデルYAML、
+ツリーステップはPostgreSQL、AlloyDB、SQL Serverで動作します。AlloyDBはAlloyDB Omni 15、16、17で、
+SQL ServerはSQL Server 2022で検証済みです（[SQL Serverモデル](#sql-server-models)を参照）。
+YugabyteDB、CockroachDB、Aurora PostgreSQLを含む他のエンジンは、
+ステップを含む計画を変更前に拒否します。モデルYAML、
 `executeMigrationModels`、`runMigrationPipeline`でもステップを宣言できます。
 [YAMLのツリーステップ](#tree-steps-in-yaml)を参照してください。
 
@@ -972,6 +975,14 @@ models:
 データテストの失敗を含め、DDL・行・差分フィンガープリントは実行全体でコミットまたはロールバックします。既存の出力にはsqlappの所有権拡張プロパティが必要です。TABLEの既定はDELETE／INSERTで、TRUNCATEも明示指定できます。INCREMENTALは排他的なテーブルロックの下でUPDATEの後にINSERTを実行します。スキーマのアプリケーションロックでsqlapp間の実行を直列化し、テーブルロックで通常の書き込みを待機させます。ロックの待機時間は既定で3秒です。必要なセッションSETオプションと待機時間は、コミットまたはロールバックの確定後に復元します。結果が不明な場合は接続を破棄してください。サーバートランザクションIDや確定的な結果照会は提供しません。
 
 接続にはデータベースのVIEW DEFINITION、および入力の読み取り、出力の作成／変更、拡張プロパティ管理の権限が必要です。未管理のオブジェクト、トリガー、外部キー、行レベルセキュリティ、temporal／graph／ledgerなど未対応の出力機能は公開前に拒否します。構造変更には `rebuildStructure` の明示指定が必要で、差分モデルでは `fullRefresh` も必要です。削除・再作成できる依存ビューは、今回選択されていて後から構築する管理対象のビューだけです。追加索引、CHECK制約、権限、コメント、統計情報、明示的な所有者、独自のストレージ設定は復元しないため、報告される損失を確認してください。ステージの検証を終えてからDROPし、データテストの失敗時は元のオブジェクトとメタデータへロールバックします。依存関係の確認範囲は現在のデータベース内で、ローカルのシノニムと現在のDBを指定した3部名も含みます。外部DDL、別DBからの参照、動的SQLは網羅的に検出できないため、別途調整してください。意図的な丸め、文字コードの変更、バイナリと非バイナリの相互変換はSELECT内に明示してください。情報が失われる暗黙の出力キャストは拒否します。実装の範囲と任意実行のテストについては[Dialectリファレンス](../../sqlapp-core-sqlserver/README.md#sqlapp-transform)を参照してください。
+
+ツリーステップもSQL Serverで動作し、実行のトランザクション内で実行します。ステップが書き込むスキーマと表は、
+実行のスキーマロックと排他テーブルロックに加わり、変更前に確認します。各表は既存のユーザー表で、
+同じ実行のどのモデルも構築しないものでなければならず、メモリ最適化テーブルは拒否します。
+`REPLACE`は子から順に行を削除します。削除が他の表に及ぶ場合や行が残る場合は拒否します。
+対象は、ステップが書き込まない表からの外部キー、トリガー、セキュリティポリシー、システムバージョン管理、
+FileTable、台帳テーブル、書き込む表どうしの外部キーの循環です。ここではステップごとのセーブポイントを使いません。
+`XACT_ABORT`によりエンジンのエラーでトランザクションが終了し、失敗したステップは実行全体をロールバックします。
 
 fixtureを使った単体テストとデータテストはSQL Serverの構文を使用し、Unicodeと真偽値の許容値に対応します。条件式テストはfalseとNULLの両方を失敗として扱います。
 
@@ -1235,3 +1246,146 @@ VIEW、TABLE、INCREMENTALモデルを実行できます。VerticaはDDL文の�
 
 コンテナテストはVertica 25.1.0で実行しています。テストできる公開イメージがないため、
 それより前のVerticaは拒否します。
+
+## SAP ASEのモデル {#sap-ase-models}
+
+SAP ASE 16.0以降（`sqlapp-core-sybase`）では、同じコマンド・Gradleタスクから
+VIEW、TABLE、INCREMENTALモデルを実行できます。ASEはデータベースオプション`ddl in tran`を
+設定した場合にしかDDLをロールバックしないため、実行には自動コミットの接続を使います。
+DDL文はそれぞれコミットされ、各モデルの行、所有記録、増分リネージは、モデルごとの
+DMLトランザクション1つでまとめて公開します。後のモデルやデータテストが失敗しても、
+それより前に公開したモデルは残ります。
+
+- 出力は、接続先のカレントデータベースにある接続ユーザーの表とビューです（例:
+  `jdbc:jtds:sybase://host:5000/mart`）。`schema`を指定したモデルは拒否し、`tempdb`も拒否します。
+- ASEには表のコメントがありません。所有と増分リネージは`SQLAPP_TRANSFORM_STATE`表に保持します。
+  出力ごとに1行で、名前、sqlappが作成した`sysobjects.id`、種類、増分リネージを記録します。
+  一致する行のない関係は拒否します。sqlapp以外で削除して作り直した関係も、新しいidになるため拒否します。
+  この名前は予約済みです。
+- `AUTO`はDELETEとINSERTで行を置き換えます。明示的な`TRUNCATE`は拒否します。
+  INCREMENTALは宣言した主キーでMERGEします。
+- `lockTimeout`は、実行中だけ`set lock wait`を秒単位の整数で設定し、実行後にセッションの値へ戻します。
+  sqlappは実行をまたいだロックを取らないため、出力への書き込みは呼び出し側で調整してください。
+- モデルのSELECTは導出表として1回だけ実行し、セッションの一時表（`#...`）に格納します。
+  そのためORDER BYで終わることはできません。出力は行の順序を保持しません。一時表はモデルごとに削除します。
+  出力の型へのキャストで値が変わる場合は拒否します。ASEが切り詰めるテキストや、丸める10進数も対象です。
+  ASEはVARCHARの末尾の空白とVARBINARYの末尾のゼロバイトを格納時に取り除くため、
+  そのような値も拒否します。モデルのSELECTで取り除くか、CHARやBINARYに変換してください。
+- DDLはロールバックできないため、既存の列が変わるビューは`CREATE OR REPLACE VIEW`の前に拒否します
+  （末尾への列の追加は可能）。置き換えたビューはオブジェクトidを保ちます。互換性のある表は、
+  インデックス、権限、依存するビューを保ちます。表の列や主キーの変更、ビューと表の種類の変更は拒否し、
+  `rebuildStructure`とツリーステップは未対応です。トリガー、参照される外部キー、IDENTITY列や
+  計算列を持つ表は拒否します。
+- 宣言できる型はBOOLEAN（`BIT`。ASEはNOT NULLとして保持するため、宣言するBOOLEAN列は
+  `notNull`が必要）、TINYINT、SMALLINT、INT、BIGINTとそれぞれの符号なし型、REAL、FLOAT、DOUBLE、
+  DECIMAL、NUMERIC、MONEY、SMALLMONEY、CHAR、VARCHAR、NCHAR、NVARCHAR、BINARY、VARBINARY、DATE、
+  TIME（`TIME`。小数秒が3桁を超える場合は`BIGTIME`）、DATETIME、SMALLDATETIME、
+  TIMESTAMP（`BIGDATETIME`）です。テキストとバイナリの列は長さが必要です。宣言しない列は、
+  `UNIVARCHAR`や`BIGTIME`など結果のASEの型をそのまま保ちます。識別子は255文字までで、
+  角括弧を含めることはできません。VIEWモデルはパラメーターのないSQLが必要です。
+  バインドパラメーターは値から決めた型にキャストします。
+- 公開に失敗した場合や結果が不確かな場合は、結果を示す`SybaseModelPublicationException`を送出します。
+  再実行の前に、出力とその所有記録を確認してください。
+
+コンテナテストはSAP ASE 16.0 SP03とjTDS 1.3.1で実行しています。それより前のASEには
+`CREATE OR REPLACE VIEW`がないため拒否します。
+
+## Cloud Spannerのモデル {#cloud-spanner-models}
+
+Cloud SpannerのGoogleSQLデータベース（`sqlapp-core-spanner`）では、同じコマンド・Gradleタスクから
+VIEW、TABLE、INCREMENTALモデルを実行できます。SpannerはDDLをトランザクションの外で実行するため、
+実行にはauto-commit接続を使います。sqlappはまず出力を作成し、その行、所有記録、インクリメンタルの
+リネージを、モデルごとに1つの読み書きトランザクションで公開します。後のモデルやデータテストが
+失敗しても、それより前に公開したモデルはそのまま残ります。
+
+- 出力はJDBC URLのデータベースのデフォルトスキーマに作成します。`schema`を指定したモデルは拒否し、
+  PostgreSQLインターフェースのデータベースも拒否します。名前は大文字小文字を区別せず、
+  128文字以内で、バッククォートを含めることはできません。
+- Spannerにはコメントもオブジェクトidもありません。所有記録とリネージは
+  `SQLAPP_TRANSFORM_STATE`テーブルに出力ごとに1行で保持します。さらに、sqlappが作成するテーブルには、
+  その行が記録する作成トークンにちなんだ`HIDDEN`列を1つ加えます。主キーのないモデルでは
+  生成されるUUIDキーの`SQLAPP_ROW_<token>`、それ以外では`SQLAPP_TABLE_<token>`です。
+  `SELECT *`はこの列を返しません。対応する行のないテーブルは拒否し、sqlappの外で削除して
+  作り直したテーブルも拒否します。ビューにはこの列がないため、ビューの所有は行だけで判定します。
+  これらの名前は予約済みです。
+- Spannerには一時テーブルがありません。TABLEのビルドは同じトランザクションの中で行を削除し、
+  モデルのクエリを`INSERT ... SELECT`で1回だけ実行します。INCREMENTALは宣言した主キーで
+  `INSERT OR UPDATE`によりマージします。そのため、行をステージングすることはありません。
+  明示的な`TRUNCATE`と`lockTimeout`は拒否します。Spannerはロックを待たず、競合したトランザクションを
+  中止して再試行するためです。sqlappは実行と実行の間にロックを取りません。
+- **ミューテーション上限。** Spannerは1つのトランザクションで最大80,000ミューテーションを
+  コミットでき、セカンダリインデックスの分も含みます。sqlappは各ビルドのミューテーション数を、
+  削除した行と書き込んだ行から見積もります。削除した行は1回と、セカンダリインデックスごとに1回を
+  数えます。書き込んだ行はその列数と、各インデックスのキー列と格納列を数えます。見積もりが上限を
+  超えるとビルドを拒否し、トランザクションをロールバックします。1つのモデルを複数のコミットに
+  分割することはしません。1回のビルドの行・列・インデックスを減らすか、モデルを分割してください。
+  最初のビルドが失敗した新しいテーブルは再び削除します。
+- 宣言した型への変換で値が変わる場合は、`ERROR()`でトランザクションを止めます。たとえば
+  NUMERICのスケールの丸め、範囲外のINT、NUMERICが丸めるFLOAT64です。列より長い文字列やバイト列、
+  NOT NULL列へのNULL、重複したキーはSpanner自身が拒否します。この検査の中で、
+  クエリが揮発性の式を再評価することがあります。
+- Spannerはビューのクエリをstrict name resolutionモードで解決するため、VIEWモデルの列はすべて
+  `t.id`のようにテーブル名か別名で修飾する必要があります。ビューは`SQL SECURITY INVOKER`で作成します。
+  DDLはロールバックできないため、既存の列が変わるビューは`CREATE OR REPLACE VIEW`を実行する前に
+  拒否します。末尾への列の追加は許可します。VIEWモデルにはパラメータのないSQLが必要です。
+- テーブルの列や主キーの変更、ビューとテーブルの種類の変更は拒否します。`rebuildStructure`と
+  ツリーステップには対応していません。インターリーブされたテーブル、インターリーブされた子テーブルを
+  持つテーブル、外部キーで参照されるテーブル、行削除ポリシーを持つテーブル、生成列やidentity列を
+  持つテーブルは拒否します。
+- 宣言できる型: BOOLEAN（`BOOL`）、TINYINT、SMALLINT、INT、BIGINT（`INT64`、範囲を検査）、
+  REAL（`FLOAT32`）、FLOATとDOUBLE（`FLOAT64`）、DECIMALとNUMERIC（`NUMERIC`、整数部29桁・小数部9桁まで）、
+  VARCHARとNVARCHAR（`STRING`）、VARBINARY（`BYTES`）、DATE、TIMESTAMP、JSON（キーにはできません）。
+  宣言しない列はNULL可となり、結果のSpannerの型を保ちます。STRINGとBYTESは`STRING(MAX)`と
+  `BYTES(MAX)`になります。ARRAY、STRUCTなどの型は拒否します。バインドするパラメータは、
+  値から決めた型にキャストします。
+- 失敗した公開や結果が不確定な公開は、その結果を持つ`SpannerModelPublicationException`になります。
+  再実行の前に、出力とその所有記録を確認してください。
+
+コンテナテストはCloud Spannerエミュレーターだけで実行しています。エミュレーターはミューテーション上限を
+適用せず、読み書きトランザクションを一度に1つしか実行しません。上限とインデックスのミューテーションの
+数え方はSpannerのドキュメントに従っていますが、実際のサービスでは検証していません。
+
+## Databricksのモデル {#databricks-models}
+
+Databricks Runtime 13.3以降とDatabricks SQLウェアハウス（`sqlapp-core-databricks`）では、
+同じコマンド・Gradleタスクから、Unity CatalogのDeltaテーブルでVIEW、TABLE、INCREMENTALモデルを
+実行できます。通常のDeltaテーブルには文をまたぐトランザクションがないため、実行にはauto-commit
+接続を使い、各モデルを1つの文で公開します。Deltaはその文をアトミックにコミットします。
+後のモデルやデータテストが失敗しても、それより前に公開したモデルはそのまま残ります。
+
+- 出力は現在のカタログの、モデルの`schema`または接続の現在のスキーマに作成します。
+  名前は大文字小文字を区別しません。
+- 所有記録とインクリメンタルのリネージは、`sqlapp-transform:1:`で始まる出力のコメントに保持します。
+  これがないリレーションは拒否します。sqlappは管理する出力のコメントを置き換えます。
+- 列を宣言しない新しいテーブルは`CREATE TABLE ... AS SELECT`で作成します。列を宣言した新しい
+  テーブルはまず作成し、最初のビルドが失敗したら再び削除します。既存のテーブルは1つの
+  `INSERT OVERWRITE`で置き換え、権限、プロパティ、制約、履歴はそのまま残ります。INCREMENTALは
+  宣言した主キーで1つの`MERGE`によりマージします。明示的な`DELETE`・`TRUNCATE`による置き換えと
+  `lockTimeout`は拒否します。競合するDeltaのコミットは待たずに失敗します。sqlappは実行と実行の間に
+  ロックを取らないため、出力に書き込む処理は呼び出し側で調整してください。
+- Deltaは、より狭い列に値を格納するときに小数を丸め、端数を切り捨てます。sqlappは宣言した列を
+  すべて文の中で変換し、戻した値が元の値と一致しない場合や、文字列・バイナリが宣言した長さを
+  超える場合は`raise_error`で文を止めます。Unity Catalogの主キーは情報提供だけなので、重複したキーでも
+  文を止めます。NOT NULL列へのNULLはDeltaが拒否します。この検査の中で、クエリが揮発性の式を
+  再評価することがあります。
+- インクリメンタルテーブルのフルリフレッシュでは、まずリネージを消し、行を公開した後に新しい
+  リネージを記録します。その間で失敗した場合は行が残り、フルリフレッシュが成功するまで次の
+  インクリメンタル実行は拒否されます。
+- Databricksはビューを読むときにその列を解決するため、既存の列を変えるビューの置き換えは、
+  依存するビューをエラーなしで壊します。そのようなビューは`CREATE OR REPLACE VIEW`を実行する前に
+  拒否します。末尾への列の追加は許可します。VIEWモデルにはパラメータのないSQLが必要です。
+- テーブルの列の変更と、ビューとテーブルの種類の変更は拒否します。`rebuildStructure`とツリーステップには
+  対応していません。Delta以外のテーブル、マテリアライズドビュー、ストリーミングテーブル、identity列や
+  生成列を持つテーブルは拒否します。
+- 宣言できる型: BOOLEAN、TINYINT、SMALLINT、INT、BIGINT、REAL（`FLOAT`）、FLOATとDOUBLE（`DOUBLE`）、
+  DECIMALとNUMERIC（`DECIMAL`、既定の精度10・スケール0）、VARCHAR、NVARCHAR、CLOB、NCLOB（`STRING`、
+  宣言した長さを検査）、VARBINARY、BINARY、BLOB（`BINARY`）、DATE、TIMESTAMP（`TIMESTAMP_NTZ`）、
+  TIMESTAMP WITH TIME ZONE（`TIMESTAMP`）。宣言しない列はクエリ結果の型を保ちます。バインドする
+  パラメータは、値から決めた型にキャストします。
+- 接続の切断やタイムアウトなど、サーバーからの応答なしに失敗した文はコミットされている可能性が
+  あります。その場合は結果`COMMIT_UNCERTAIN`の`DatabricksModelPublicationException`になります。
+  行の公開後にリネージのコメントを書けなかった場合は、結果`PUBLISHED_CLEANUP_FAILED`になります。
+  再実行の前に出力を確認してください。
+
+ライブテストはDatabricks SQLのサーバーレスウェアハウス（DBSQL 2026.49）で、テストごとに新しい
+使い捨てスキーマを作って実行しています。モジュールのREADMEを参照してください。

@@ -81,34 +81,39 @@ class SqlServerIndexMaintenanceDockerTest {
 			planner.run();
 			IndexPolicyResult planned = planner.getIndexResults().getFirst();
 			assertEquals(IndexPolicyResult.Status.CHANGES, planned.status());
-			IndexPlanItem pk = planned.items().stream()
-					.filter(i -> "pk_orders".equals(i.measurement().indexName())).findFirst().orElseThrow();
+			IndexPlanItem pk = planned.items().stream().filter(i -> "pk_orders".equals(i.measurement().indexName()))
+					.findFirst().orElseThrow();
 			assertEquals(IndexPlanItem.Action.REBUILD, pk.action());
 			assertTrue(pk.online());
 			assertTrue(pk.resumable());
-			assertTrue(planned.items().stream().anyMatch(i -> i.measurement().indexName() == null
-					&& i.action() == IndexPlanItem.Action.EXCLUDED), "the heap is excluded");
+			assertTrue(
+					planned.items().stream().anyMatch(
+							i -> i.measurement().indexName() == null && i.action() == IndexPlanItem.Action.EXCLUDED),
+					"the heap is excluded");
 
 			// another run holds the lock of the table
 			try (Connection other = ds.getConnection()) {
 				assertTrue(appLock(other, "dbo.orders"));
 				ApplyMaintenanceCommand locked = apply(ds, policy, plan, directory.resolve(dbName + "-runs-1"));
 				assertEquals(List.of(IndexItemResult.Status.DEFERRED_CONCURRENT),
-						locked.getIndexResult().results().stream().filter(r -> r.table() != null
-								&& r.table().tableName().equals("orders")).map(IndexItemResult::status).toList());
+						locked.getIndexResult().results().stream()
+								.filter(r -> r.table() != null && r.table().tableName().equals("orders"))
+								.map(IndexItemResult::status).toList());
 			}
 
 			ApplyMaintenanceCommand applied = apply(ds, policy, plan, directory.resolve(dbName + "-runs-2"));
 			IndexItemResult rebuilt = applied.getIndexResult().results().stream()
-					.filter(r -> r.item() != null && "pk_orders".equals(r.item().measurement().indexName()))
-					.findFirst().orElseThrow();
+					.filter(r -> r.item() != null && "pk_orders".equals(r.item().measurement().indexName())).findFirst()
+					.orElseThrow();
 			assertEquals(IndexItemResult.Status.APPLIED, rebuilt.status(), rebuilt.message());
-			assertTrue(rebuilt.executedSql().contains("ONLINE = ON") && rebuilt.executedSql().contains("RESUMABLE = ON")
-					&& rebuilt.executedSql().matches(".*MAX_DURATION = (59|60) MINUTES.*"), rebuilt.executedSql());
+			assertTrue(
+					rebuilt.executedSql().contains("ONLINE = ON") && rebuilt.executedSql().contains("RESUMABLE = ON")
+							&& rebuilt.executedSql().matches(".*MAX_DURATION = (59|60) MINUTES.*"),
+					rebuilt.executedSql());
 			double after = fragmentation(ds);
 			assertTrue(after < 10, "fragmentation after the rebuild " + after);
-			assertTrue(Files.list(applied.getRunRecordDirectory()).anyMatch(
-					f -> f.getFileName().toString().startsWith("indexes-")));
+			assertTrue(Files.list(applied.getRunRecordDirectory())
+					.anyMatch(f -> f.getFileName().toString().startsWith("indexes-")));
 		}
 	}
 
@@ -124,7 +129,8 @@ class SqlServerIndexMaintenanceDockerTest {
 	}
 
 	private static double fragmentation(SQLServerDataSource ds) throws SQLException {
-		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement();
+		try (Connection conn = ds.getConnection();
+				Statement sql = conn.createStatement();
 				ResultSet rs = sql.executeQuery("SELECT avg_fragmentation_in_percent FROM "
 						+ "sys.dm_db_index_physical_stats(DB_ID(), OBJECT_ID('dbo.orders'), 1, NULL, 'LIMITED') "
 						+ "WHERE index_level = 0 AND alloc_unit_type_desc = 'IN_ROW_DATA'")) {
@@ -133,7 +139,9 @@ class SqlServerIndexMaintenanceDockerTest {
 		}
 	}
 
-	/** Takes the run lock of the table for the session, as another sqlapp run would. */
+	/**
+	 * Takes the run lock of the table for the session, as another sqlapp run would.
+	 */
 	private static boolean appLock(Connection connection, String table) throws SQLException {
 		long id;
 		try (Statement st = connection.createStatement();

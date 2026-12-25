@@ -114,17 +114,17 @@ public final class SchemaDeclaration {
 			DbIndex.class, DbForeignKey.class, DbCheck.class, DbSequence.class);
 
 	/** Property annotations that shape the Schema, in this order. */
-	private static final List<Class<? extends Annotation>> PROPERTY_ANNOTATIONS = List.of(DbColumn.class,
-			DbId.class, DbGenerated.class);
+	private static final List<Class<? extends Annotation>> PROPERTY_ANNOTATIONS = List.of(DbColumn.class, DbId.class,
+			DbGenerated.class);
 
 	/**
-	 * A digest of what this declaration states about the Schema: the tables and
-	 * the columns of the declared types with their structural annotations and
-	 * mapping settings, supplements, drops, renames and settings. Runtime-only
-	 * metadata, such as {@link DbVersion}, {@link DbChildren} and excluded
-	 * properties, is left out, so changing it changes neither this value nor the
-	 * SQL. It does not cover the baseline and the previous scope. Equal inputs give
-	 * the same value in every run and on every JDK.
+	 * A digest of what this declaration states about the Schema: the tables and the
+	 * columns of the declared types with their structural annotations and mapping
+	 * settings, supplements, drops, renames and settings. Runtime-only metadata,
+	 * such as {@link DbVersion}, {@link DbChildren} and excluded properties, is
+	 * left out, so changing it changes neither this value nor the SQL. It does not
+	 * cover the baseline and the previous scope. Equal inputs give the same value
+	 * in every run and on every JDK.
 	 */
 	public String structuralFingerprint() {
 		final FingerprintBuilder builder = new FingerprintBuilder().add((long) FINGERPRINT_VERSION);

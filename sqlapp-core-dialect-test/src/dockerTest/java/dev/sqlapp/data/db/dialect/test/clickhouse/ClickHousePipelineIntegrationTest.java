@@ -504,12 +504,11 @@ class ClickHousePipelineIntegrationTest extends ClickHouseDockerTestSupport {
 				var table = new dev.sqlapp.data.schemas.Table(name).setSchemaName(fixture.database);
 				table.getColumns().add(
 						new dev.sqlapp.data.schemas.Column("ID").setDataType(dev.sqlapp.data.db.datatype.DataType.INT));
-				tasks.add(
-						dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTask.builder().taskId(name).sourceTable(table)
-								.fullScan(true).requireEmptyTarget(true)
-								.options(dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationOption.builder().migrationId(name)
-										.mode(dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode.INSERT).resume(false).build())
-								.build());
+				tasks.add(dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTask.builder().taskId(name).sourceTable(table)
+						.fullScan(true).requireEmptyTarget(true)
+						.options(dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationOption.builder().migrationId(name)
+								.mode(dev.sqlapp.jdbc.bulk.migration.BulkMigrationMode.INSERT).resume(false).build())
+						.build());
 			}
 			dev.sqlapp.jdbc.bulk.migration.BulkMigrationTargetValidator.validate(recording,
 					dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobPlanner.plan(tasks.subList(0, 1)));

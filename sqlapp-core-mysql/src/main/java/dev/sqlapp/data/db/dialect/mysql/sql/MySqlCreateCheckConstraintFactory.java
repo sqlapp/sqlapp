@@ -16,7 +16,7 @@ public class MySqlCreateCheckConstraintFactory extends AbstractCreateCheckConstr
 
 	@Override
 	protected void addCheckConstraintAfter(CheckConstraint constraint, MySqlSqlBuilder builder) {
-		if (!constraint.isEnable() && "MySQL".equalsIgnoreCase(getDialect().getProductName())) {
+		if (!constraint.isEnabled() && "MySQL".equalsIgnoreCase(getDialect().getProductName())) {
 			builder.space().not().space()._add("ENFORCED");
 		}
 	}

@@ -31,8 +31,8 @@ import javax.xml.stream.XMLStreamException;
 
 import dev.sqlapp.data.schemas.properties.CompressionProperty;
 import dev.sqlapp.data.schemas.properties.CompressionTypeProperty;
-import dev.sqlapp.data.schemas.properties.EnableProperty;
-import dev.sqlapp.data.schemas.properties.IncludeColumnsProperty;
+import dev.sqlapp.data.schemas.properties.EnabledProperty;
+import dev.sqlapp.data.schemas.properties.IncludedColumnsProperty;
 import dev.sqlapp.data.schemas.properties.IndexTypeProperty;
 import dev.sqlapp.data.schemas.properties.PartitioningProperty;
 import dev.sqlapp.data.schemas.properties.TableNameProperty;
@@ -52,8 +52,8 @@ import dev.sqlapp.util.ToStringBuilder;
  * 
  */
 public final class Index extends AbstractSchemaObject<Index>
-		implements HasParent<IndexCollection>, TableNameProperty<Index>, UniqueProperty<Index>, EnableProperty<Index>,
-		ReferenceColumnsProperty<Index>, IncludeColumnsProperty<Index>, CompressionProperty<Index>,
+		implements HasParent<IndexCollection>, TableNameProperty<Index>, UniqueProperty<Index>, EnabledProperty<Index>,
+		ReferenceColumnsProperty<Index>, IncludedColumnsProperty<Index>, CompressionProperty<Index>,
 		CompressionTypeProperty<Index>, IndexTypeProperty<Index>, PartitioningProperty<Index>, WhereProperty<Index>,
 		VectorDistanceTypeProperty<Index>, TableSpaceProperty<Index> {
 	/**
@@ -83,7 +83,7 @@ public final class Index extends AbstractSchemaObject<Index>
 	/** テーブルスペース */
 	private final TableSpace tableSpace = null;
 	/** インデックスが有効かを表す */
-	private boolean enable = (Boolean) SchemaProperties.ENABLE.getDefaultValue();
+	private boolean enable = (Boolean) SchemaProperties.ENABLED.getDefaultValue();
 
 	protected Index() {
 	}
@@ -114,12 +114,12 @@ public final class Index extends AbstractSchemaObject<Index>
 	}
 
 	@Override
-	public boolean isEnable() {
+	public boolean isEnabled() {
 		return enable;
 	}
 
 	@Override
-	public Index setEnable(final boolean enable) {
+	public Index setEnabled(final boolean enable) {
 		this.enable = enable;
 		return instance();
 	}
@@ -228,7 +228,7 @@ public final class Index extends AbstractSchemaObject<Index>
 		if (!equals(SchemaProperties.WHERE, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.ENABLE, val, equalsHandler)) {
+		if (!equals(SchemaProperties.ENABLED, val, equalsHandler)) {
 			return false;
 		}
 		if (!equals(SchemaProperties.COMPRESSION, val, equalsHandler)) {
@@ -272,11 +272,11 @@ public final class Index extends AbstractSchemaObject<Index>
 		if (!CommonUtils.isEmpty(this.getColumns())) {
 			builder.add(SchemaObjectProperties.REFERENCE_COLUMNS, this.getColumns().toStringSimple());
 		}
-		if (!CommonUtils.isEmpty(this.getIncludes())) {
-			builder.add(SchemaObjectProperties.INCLUDED_COLUMNS, this.getIncludes().toStringSimple());
+		if (!CommonUtils.isEmpty(this.getIncludedColumns())) {
+			builder.add(SchemaObjectProperties.INCLUDED_COLUMNS, this.getIncludedColumns().toStringSimple());
 		}
 		builder.add(SchemaProperties.WHERE, this.getWhere());
-		builder.add(SchemaProperties.ENABLE, this.isEnable());
+		builder.add(SchemaProperties.ENABLED, this.isEnabled());
 		builder.add(SchemaProperties.COMPRESSION, this.isCompression());
 		builder.add(SchemaProperties.COMPRESSION_TYPE, this.getCompressionType());
 		builder.add(SchemaProperties.TABLE_SPACE_NAME, this.getTableSpaceName());
@@ -297,11 +297,11 @@ public final class Index extends AbstractSchemaObject<Index>
 	}
 
 	@Override
-	public ReferenceColumnCollection getIncludes() {
+	public ReferenceColumnCollection getIncludedColumns() {
 		return includes;
 	}
 
-	protected Index setIncludes(final ReferenceColumnCollection includes) {
+	protected Index setIncludedColumns(final ReferenceColumnCollection includes) {
 		if (includes != null) {
 			includes.setParent(this);
 		}
@@ -427,8 +427,8 @@ public final class Index extends AbstractSchemaObject<Index>
 		}
 		stax.writeAttribute(SchemaProperties.WHERE.getLabel(), this.getWhere());
 		stax.writeAttribute(SchemaProperties.TABLE_SPACE_NAME.getLabel(), this.getTableSpaceName());
-		if (!this.isEnable()) {
-			stax.writeAttribute(SchemaProperties.ENABLE.getLabel(), this.isEnable());
+		if (!this.isEnabled()) {
+			stax.writeAttribute(SchemaProperties.ENABLED.getLabel(), this.isEnabled());
 		}
 	}
 

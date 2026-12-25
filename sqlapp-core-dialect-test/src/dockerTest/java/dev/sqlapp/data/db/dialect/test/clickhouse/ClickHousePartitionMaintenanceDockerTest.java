@@ -42,25 +42,25 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.clickhouse.partition.ClickHousePartitionApplySupport;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
-import dev.sqlapp.data.db.partition.PartitionApplier;
-import dev.sqlapp.data.db.partition.PartitionApplyOptions;
-import dev.sqlapp.data.db.partition.PartitionApplyResult;
-import dev.sqlapp.data.db.partition.PartitionApplySupport;
-import dev.sqlapp.data.db.partition.PartitionApprovedPlan;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
-import dev.sqlapp.data.db.partition.PartitionExpiryResult;
-import dev.sqlapp.data.db.partition.PartitionInspector;
-import dev.sqlapp.data.db.partition.PartitionInterval;
-import dev.sqlapp.data.db.partition.PartitionKey;
-import dev.sqlapp.data.db.partition.PartitionMaintenance;
-import dev.sqlapp.data.db.partition.PartitionMaintenanceResult;
-import dev.sqlapp.data.db.partition.PartitionPlanIssue;
-import dev.sqlapp.data.db.partition.PartitionPlanOptions;
-import dev.sqlapp.data.db.partition.PartitionPlanReport;
-import dev.sqlapp.data.db.partition.PartitionPlanTargets;
-import dev.sqlapp.data.db.partition.PartitionPolicy;
-import dev.sqlapp.data.db.partition.PartitionPolicyResult;
-import dev.sqlapp.data.db.partition.PlannedPartition;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplier;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplyOptions;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApprovedPlan;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiry;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInterval;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionMaintenance;
+import dev.sqlapp.data.db.maintenance.partition.PartitionMaintenanceResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanOptions;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanReport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanTargets;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult;
+import dev.sqlapp.data.db.maintenance.partition.PlannedPartition;
 import dev.sqlapp.data.schemas.Catalog;
 
 /**
@@ -448,9 +448,9 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 			Dialect realDialect = DialectResolver.getInstance().getDialect(setupConn);
 			Dialect dropFailsBeforeExec = dialectWithCustomSupport(realDialect, new ClickHousePartitionApplySupport() {
 				@Override
-				public void executeExpiry(Connection connection, TableIdentity parent,
-						PartitionExpiry.Action action, PlannedPartition expiry, Duration lockTimeout,
-						Duration statementTimeout, List<String> executed) throws SQLException {
+				public void executeExpiry(Connection connection, TableIdentity parent, PartitionExpiry.Action action,
+						PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
+						throws SQLException {
 					throw new SQLNonTransientConnectionException("Simulated disconnect before DROP", "08006");
 				}
 			});
@@ -468,9 +468,9 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 				private final AtomicBoolean fired = new AtomicBoolean();
 
 				@Override
-				public void executeExpiry(Connection connection, TableIdentity parent,
-						PartitionExpiry.Action action, PlannedPartition expiry, Duration lockTimeout,
-						Duration statementTimeout, List<String> executed) throws SQLException {
+				public void executeExpiry(Connection connection, TableIdentity parent, PartitionExpiry.Action action,
+						PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
+						throws SQLException {
 					super.executeExpiry(connection, parent, action, expiry, lockTimeout, statementTimeout, executed);
 					if (fired.compareAndSet(false, true)) {
 						throw new SQLNonTransientConnectionException("Simulated disconnect after DROP", "08006");
@@ -797,9 +797,9 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 			// MOVE executes (moves 1 row)
 			Dialect dedupBeforeMove = dialectWithCustomSupport(realDialect, new ClickHousePartitionApplySupport() {
 				@Override
-				public void executeExpiry(Connection connection, TableIdentity parent,
-						PartitionExpiry.Action action, PlannedPartition expiry, Duration lockTimeout,
-						Duration statementTimeout, List<String> executed) throws SQLException {
+				public void executeExpiry(Connection connection, TableIdentity parent, PartitionExpiry.Action action,
+						PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
+						throws SQLException {
 					try (Statement s = connection.createStatement()) {
 						s.execute("SYSTEM START MERGES " + db + ".src");
 						s.execute("OPTIMIZE TABLE " + db + ".src PARTITION ID '202401' FINAL");

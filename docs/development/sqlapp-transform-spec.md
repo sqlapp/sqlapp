@@ -320,8 +320,9 @@ refuses before the first change. An incompatible VIEW replacement and a changed
 result of a TABLE without declared columns are found when the model is built;
 they are planned and checked at that point, before their first change, and any
 refusal rolls the run back. `buildNote` adds the actual rebuild and losses to the
-model result. Only `PostgresMigrationModelExecutor` itself enables the option;
-products built on it reject it until verified.
+model result. `PostgresMigrationModelExecutor` itself and
+`AlloyDBMigrationModelExecutor`, verified on AlloyDB Omni 15, 16 and 17, enable
+the option; other products built on it reject it until verified.
 
 #### Restart after an uncertain commit
 
@@ -493,8 +494,9 @@ without row values. A failure is redacted like a model failure.
 the steps and the mixed order;
 `MigrationModelRunner.run(connection, MigrationTransformPlan, ...)` builds the
 nodes; the executor SPI gained
-`beginRun(..., steps, ...)` and `buildTreeStep`, which only
-`PostgresMigrationModelExecutor` itself implements. Beyond the review items,
+`beginRun(..., steps, ...)` and `buildTreeStep`, which
+`PostgresMigrationModelExecutor` implements, enabled for PostgreSQL and AlloyDB,
+and `SqlServerMigrationModelExecutor` implements for SQL Server. Beyond the review items,
 `REPLACE` also refuses row security and inheritance children on the written
 tables, since a delete would then not empty them, and the plan rejects an
 incremental model downstream of a step, because its lineage cannot cover the
@@ -522,7 +524,8 @@ existing approvals and state files stay valid. The guide is
 Scope: tree steps become usable from the model YAML, from `executeMigrationModels`
 and from `runMigrationPipeline`, and they can have data tests. The business logic stays
 Java: the YAML only names it and declares what it reads and writes. Tree steps
-stay PostgreSQL only, as in delivery 2.
+stay on the engines that support them in delivery 2: PostgreSQL, and AlloyDB
+and SQL Server since they were verified on AlloyDB Omni and SQL Server 2022.
 
 **YAML form.** A new top-level `steps` list sits beside `models` and `sources`:
 

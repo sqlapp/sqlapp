@@ -232,7 +232,7 @@ class MdbSchemaMigrationTest {
 					final var table = schema.getTables().get("ITEMS");
 					final var index = new dev.sqlapp.data.schemas.Index("IX_TXT");
 					index.getColumns().add("TXT");
-					index.setEnable(false);
+					index.setEnabled(false);
 					table.getIndexes().add(index);
 				}));
 		assertEquals(target, failure.plan().target());

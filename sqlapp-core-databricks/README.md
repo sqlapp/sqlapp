@@ -444,6 +444,19 @@ VARIANT/spatial MAP data expressions (an engine restriction). These limits do no
 table/view/function and data-operation paths. Sequence/index/temporary-table
 generation and transformation extensions remain outside this completion scope.
 
+## Transform models
+
+`DatabricksMigrationModelExecutor` runs sqlapp Transform VIEW, TABLE and
+INCREMENTAL models on Unity Catalog Delta tables through an auto-commit
+connection, on Databricks Runtime 13.3 and later and SQL warehouses. Each model
+is published with one atomic Delta statement (`CREATE TABLE ... AS SELECT`,
+`INSERT OVERWRITE`, `MERGE` or `CREATE [OR REPLACE] VIEW`); declared conversions
+and duplicate keys are checked in that statement. Ownership and lineage are kept
+in the relation comment. See
+[Databricks models](../docs/gradle-plugin/migration-models.md#databricks-models).
+`DatabricksTransformIntegrationTest` is a live test: run it with
+`--tests '*DatabricksTransformIntegrationTest*'` and the settings below.
+
 ## Verification
 
 Offline tests do not require credentials or access an external database:

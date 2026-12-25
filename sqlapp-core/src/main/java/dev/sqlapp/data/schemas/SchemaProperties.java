@@ -36,7 +36,7 @@ import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Assembly.PermissionSet;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint.MatchOption;
-import dev.sqlapp.data.schemas.PartitionFunction.PatitionFunctionValues;
+import dev.sqlapp.data.schemas.PartitionFunction.PartitionFunctionValues;
 import dev.sqlapp.data.schemas.Table.TableDataStoreType;
 import dev.sqlapp.data.schemas.Table.TableType;
 import dev.sqlapp.data.schemas.Type.MetaType;
@@ -49,7 +49,7 @@ import dev.sqlapp.util.xml.SetHandler;
 import dev.sqlapp.util.xml.StaxElementHandler;
 import dev.sqlapp.util.xml.ValueHandler;
 
-public enum SchemaProperties implements ISchemaProperty {
+public enum SchemaProperties implements SchemaModelProperty {
 	ID() {
 		@Override
 		public final Class<?> getPropertyClass() {
@@ -2174,10 +2174,10 @@ public enum SchemaProperties implements ISchemaProperty {
 			return null;
 		}
 	},
-	READONLY() {
+	READ_ONLY() {
 		@Override
 		public final Class<?> getPropertyClass() {
-			return ReadonlyProperty.class;
+			return ReadOnlyProperty.class;
 		}
 
 		@Override
@@ -2187,19 +2187,19 @@ public enum SchemaProperties implements ISchemaProperty {
 
 		@Override
 		public boolean isInstanceof(final Object obj) {
-			return obj instanceof ReadonlyProperty;
+			return obj instanceof ReadOnlyProperty;
 		}
 
 		@Override
 		protected final boolean setValueInternal(final Object obj, final Object value) {
-			((ReadonlyProperty<?>) obj).setReadonly(converters.convertObject(value, Boolean.class));
+			((ReadOnlyProperty<?>) obj).setReadOnly(converters.convertObject(value, Boolean.class));
 			return true;
 		}
 
 		@Override
 		public Boolean getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
-				return ((ReadonlyProperty<?>) obj).getReadonly();
+				return ((ReadOnlyProperty<?>) obj).getReadOnly();
 			}
 			return null;
 		}
@@ -4574,12 +4574,12 @@ public enum SchemaProperties implements ISchemaProperty {
 
 		@Override
 		public Class<?> getValueClass() {
-			return PatitionFunctionValues.class;
+			return PartitionFunctionValues.class;
 		}
 
 		@Override
-		public PatitionFunctionValues getDefaultValue() {
-			return new PatitionFunctionValues();
+		public PartitionFunctionValues getDefaultValue() {
+			return new PartitionFunctionValues();
 		}
 
 		@Override
@@ -4588,8 +4588,8 @@ public enum SchemaProperties implements ISchemaProperty {
 		}
 
 		@Override
-		public PatitionFunctionValues getCloneValue(final Object obj) {
-			final PatitionFunctionValues value = getValue(obj);
+		public PartitionFunctionValues getCloneValue(final Object obj) {
+			final PartitionFunctionValues value = getValue(obj);
 			if (value == null) {
 				return null;
 			}
@@ -4627,7 +4627,7 @@ public enum SchemaProperties implements ISchemaProperty {
 		}
 
 		@Override
-		public PatitionFunctionValues getValue(final Object obj) {
+		public PartitionFunctionValues getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
 				return ((PartitionFunctionValuesProperty<?>) obj).getValues();
 			}
@@ -5778,10 +5778,10 @@ public enum SchemaProperties implements ISchemaProperty {
 			return null;
 		}
 	},
-	ENABLE() {
+	ENABLED() {
 		@Override
 		public final Class<?> getPropertyClass() {
-			return EnableProperty.class;
+			return EnabledProperty.class;
 		}
 
 		@Override
@@ -5796,19 +5796,19 @@ public enum SchemaProperties implements ISchemaProperty {
 
 		@Override
 		public boolean isInstanceof(final Object obj) {
-			return obj instanceof EnableProperty;
+			return obj instanceof EnabledProperty;
 		}
 
 		@Override
 		protected final boolean setValueInternal(final Object obj, final Object value) {
-			((EnableProperty<?>) obj).setEnable(toBoolean(value));
+			((EnabledProperty<?>) obj).setEnabled(toBoolean(value));
 			return true;
 		}
 
 		@Override
 		public Boolean getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
-				return ((EnableProperty<?>) obj).isEnable();
+				return ((EnabledProperty<?>) obj).isEnabled();
 			}
 			return null;
 		}
@@ -7614,7 +7614,7 @@ public enum SchemaProperties implements ISchemaProperty {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see dev.sqlapp.data.schemas.properties.ISchemaProperty#getPropertyClass()
+	 * @see dev.sqlapp.data.schemas.properties.SchemaModelProperty#getPropertyClass()
 	 */
 	@Override
 	public Class<?> getPropertyClass() {
@@ -7625,7 +7625,7 @@ public enum SchemaProperties implements ISchemaProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.ISchemaProperty#getGetterPropertyClass()
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#getGetterPropertyClass()
 	 */
 	@Override
 	public Class<?> getGetterPropertyClass() {
@@ -7636,7 +7636,7 @@ public enum SchemaProperties implements ISchemaProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.ISchemaProperty#getSetterPropertyClass()
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#getSetterPropertyClass()
 	 */
 	@Override
 	public Class<?> getSetterPropertyClass() {
@@ -7646,7 +7646,7 @@ public enum SchemaProperties implements ISchemaProperty {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see dev.sqlapp.data.schemas.properties.ISchemaProperty#getValueClass()
+	 * @see dev.sqlapp.data.schemas.properties.SchemaModelProperty#getValueClass()
 	 */
 	@Override
 	public Class<?> getValueClass() {
@@ -7656,7 +7656,7 @@ public enum SchemaProperties implements ISchemaProperty {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see dev.sqlapp.data.schemas.properties.ISchemaProperty#getDefaultValue()
+	 * @see dev.sqlapp.data.schemas.properties.SchemaModelProperty#getDefaultValue()
 	 */
 	@Override
 	public Object getDefaultValue() {
@@ -7667,7 +7667,7 @@ public enum SchemaProperties implements ISchemaProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.ISchemaProperty#isGetterInstanceof(java.
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#isGetterInstanceof(java.
 	 * lang.Object)
 	 */
 	@Override
@@ -7682,7 +7682,7 @@ public enum SchemaProperties implements ISchemaProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.ISchemaProperty#isSetterInstanceof(java.
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#isSetterInstanceof(java.
 	 * lang.Object)
 	 */
 	@Override
@@ -7697,7 +7697,7 @@ public enum SchemaProperties implements ISchemaProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.ISchemaProperty#isInstanceof(java.lang.
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#isInstanceof(java.lang.
 	 * Object)
 	 */
 	@Override
@@ -7712,7 +7712,7 @@ public enum SchemaProperties implements ISchemaProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.ISchemaProperty#isValueInstanceof(java.
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#isValueInstanceof(java.
 	 * lang.Object)
 	 */
 	@Override
@@ -7727,7 +7727,7 @@ public enum SchemaProperties implements ISchemaProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.ISchemaProperty#setValue(java.lang.Object,
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#setValue(java.lang.Object,
 	 * java.lang.Object)
 	 */
 	@Override
@@ -7743,22 +7743,22 @@ public enum SchemaProperties implements ISchemaProperty {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see dev.sqlapp.data.schemas.properties.ISchemaProperty#getDependent()
+	 * @see dev.sqlapp.data.schemas.properties.SchemaModelProperty#getDependent()
 	 */
 	@Override
-	public ISchemaProperty getDependent() {
+	public SchemaModelProperty getDependent() {
 		return null;
 	}
 
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see dev.sqlapp.data.schemas.properties.ISchemaProperty#isEnabled(java.lang.
+	 * @see dev.sqlapp.data.schemas.properties.SchemaModelProperty#isEnabled(java.lang.
 	 * Object)
 	 */
 	@Override
 	public boolean isEnabled(final Object obj) {
-		final ISchemaProperty dependent = getDependent();
+		final SchemaModelProperty dependent = getDependent();
 		if (dependent != null) {
 			return dependent.isEnabled(obj);
 		}
@@ -7769,7 +7769,7 @@ public enum SchemaProperties implements ISchemaProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.ISchemaProperty#getValue(java.lang.Object)
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#getValue(java.lang.Object)
 	 */
 	@Override
 	public Object getValue(final Object obj) {
@@ -7780,7 +7780,7 @@ public enum SchemaProperties implements ISchemaProperty {
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * dev.sqlapp.data.schemas.properties.ISchemaProperty#getCloneValue(java.lang.
+	 * dev.sqlapp.data.schemas.properties.SchemaModelProperty#getCloneValue(java.lang.
 	 * Object)
 	 */
 	@Override
@@ -7814,7 +7814,7 @@ public enum SchemaProperties implements ISchemaProperty {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see dev.sqlapp.data.schemas.properties.ISchemaProperty#getXmlHandlers()
+	 * @see dev.sqlapp.data.schemas.properties.SchemaModelProperty#getXmlHandlers()
 	 */
 	@Override
 	public List<StaxElementHandler> getXmlHandlers() {
@@ -7831,7 +7831,7 @@ public enum SchemaProperties implements ISchemaProperty {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see dev.sqlapp.data.schemas.properties.ISchemaProperty#getLabel()
+	 * @see dev.sqlapp.data.schemas.properties.SchemaModelProperty#getLabel()
 	 */
 	@Override
 	public final String getLabel() {

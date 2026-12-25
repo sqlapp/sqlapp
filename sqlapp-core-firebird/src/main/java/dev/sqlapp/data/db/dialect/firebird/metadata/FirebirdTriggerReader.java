@@ -66,7 +66,7 @@ public class FirebirdTriggerReader extends TriggerReader {
 					trigger.setActionReferenceOldRow("OLD");
 					trigger.setActionReferenceNewRow("NEW");
 				}
-				trigger.setEnable(0 == inactive);
+				trigger.setEnabled(0 == inactive);
 				if (getReaderOptions().isReadStatement()) {
 					trigger.setStatement(getStatement(rs));
 				}

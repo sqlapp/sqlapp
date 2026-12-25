@@ -47,7 +47,7 @@ import javax.xml.stream.XMLStreamException;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.schemas.AbstractObjectXmlReaderHandler.ChildObjectHolder;
 import dev.sqlapp.data.schemas.properties.CreatedAtProperty;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaModelProperty;
 import dev.sqlapp.data.schemas.properties.IdProperty;
 import dev.sqlapp.data.schemas.properties.LastAlteredAtProperty;
 import dev.sqlapp.data.schemas.properties.OrdinalProperty;
@@ -314,7 +314,7 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 	 */
 	@Override
 	public boolean equals(final Object obj) {
-		return this.equals(obj, EqualsHandler.DEFAULT_INSTANCE);
+		return this.equals(obj, EqualsHandler.DEFAULT);
 	}
 
 	@Override
@@ -551,30 +551,6 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 	/**
 	 * 指定したパスからXMLを読み込みます
 	 * 
-	 * @param path ファイルパス
-	 * @throws XMLStreamException
-	 * @throws FileNotFoundException
-	 */
-	@Override
-	public void loadXml(final String path, final XmlReaderOptions options)
-			throws XMLStreamException, FileNotFoundException {
-		InputStream stream = null;
-		BufferedInputStream bis = null;
-		try {
-			stream = FileUtils.getInputStream(path);
-			if (stream == null) {
-				throw new FileNotFoundException(path);
-			}
-			bis = new BufferedInputStream(stream);
-			loadXml(bis, options);
-		} finally {
-			close(stream);
-		}
-	}
-
-	/**
-	 * 指定したパスからXMLを読み込みます
-	 * 
 	 * @param file ファイルパス
 	 * @throws XMLStreamException
 	 * @throws FileNotFoundException
@@ -747,8 +723,8 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 		if (clone.getDialect() == null) {
 			clone.setDialect(this.getDialect());
 		}
-		final Set<ISchemaProperty> properties = SchemaUtils.getAllSchemaProperties(this.getClass());
-		for (final ISchemaProperty prop : properties) {
+		final Set<SchemaModelProperty> properties = SchemaUtils.getAllSchemaProperties(this.getClass());
+		for (final SchemaModelProperty prop : properties) {
 			final Object value = prop.getCloneValue(this);
 			prop.setValue(clone, value);
 		}
@@ -760,7 +736,7 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 				EqualsUtils.getEqualsSupplier(value, targetValue));
 	}
 
-	protected boolean equals(final ISchemaProperty props, final T target, final EqualsHandler equalsHandler) {
+	protected boolean equals(final SchemaModelProperty props, final T target, final EqualsHandler equalsHandler) {
 		return equals(props.getLabel(), target, props.getValue(this), props.getValue(target), equalsHandler);
 	}
 
@@ -769,7 +745,7 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 		return equalsHandler.valueEquals(propertyName, this, target, value, targetValue, booleanSupplier);
 	}
 
-	protected boolean equals(final ISchemaProperty props, final T target, final EqualsHandler equalsHandler,
+	protected boolean equals(final SchemaModelProperty props, final T target, final EqualsHandler equalsHandler,
 			final BooleanSupplier booleanSupplier) {
 		return equals(props.getLabel(), target, props.getValue(this), props.getValue(target), equalsHandler,
 				booleanSupplier);

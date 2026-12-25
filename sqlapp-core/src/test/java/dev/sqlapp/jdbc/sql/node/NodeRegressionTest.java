@@ -125,12 +125,14 @@ class NodeRegressionTest {
 		for (String[] parts : new String[][] { { "(", "id" }, { "((", "id" }, { "AND(", "t.id" }, { "", "UPPER(id)" },
 				{ "(", "UPPER(id)" }, { "(", "\"a(b\"" } }) {
 			final String column = parts[1];
-			final String sql = parts[0] + column + " IN /*ids*/(0) OR x=1" + ")".repeat(parts[0].replace("AND", "").length());
+			final String sql = parts[0] + column + " IN /*ids*/(0) OR x=1"
+					+ ")".repeat(parts[0].replace("AND", "").length());
 			final ParametersContext context = new ParametersContext();
 			context.put("ids", values);
 			final String expected = parts[0] + "(" + column + " IN (" + marks + ") OR " + column + " IN (" + marks
 					+ ") OR " + column + " IN (?)) OR x=1" + ")".repeat(parts[0].replace("AND", "").length());
-			assertEquals(compact(expected), compact(SqlParser.getInstance().parse(dialect, sql).eval(context).getSql()));
+			assertEquals(compact(expected),
+					compact(SqlParser.getInstance().parse(dialect, sql).eval(context).getSql()));
 		}
 	}
 

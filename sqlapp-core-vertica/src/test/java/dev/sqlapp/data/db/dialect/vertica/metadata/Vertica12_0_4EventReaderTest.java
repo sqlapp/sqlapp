@@ -71,7 +71,7 @@ class Vertica12_0_4EventReaderTest {
 		assertEquals(4, events.size());
 		for (int i = 0; i < 4; i++) {
 			Event event = SchemaUtils.readXml(new java.io.StringReader(events.get(i).asXml()));
-			assertEquals(i == 3, event.isEnable());
+			assertEquals(i == 3, event.isEnabled());
 			assertEquals(i % 2 == 1, event.getSpecifics().get("TRIGGER_ENABLED", Boolean.class));
 			assertEquals(i >= 2, event.getSpecifics().get("SCHEDULE_ENABLED", Boolean.class));
 			assertEquals("schedule" + i, event.getSpecifics().get("SCHEDULE_NAME"));

@@ -30,7 +30,6 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.VerticalAlignment;
 import org.apache.poi.ss.usermodel.Workbook;
 
-import dev.sqlapp.data.schemas.rowiterator.ExcelUtils;
 
 public class ExcelCommandUtils {
 
@@ -41,8 +40,6 @@ public class ExcelCommandUtils {
 		cellStyle.setAlignment(HorizontalAlignment.CENTER);
 		cellStyle.setVerticalAlignment(VerticalAlignment.CENTER);
 		cellStyle.setFont(getFont(sheet.getWorkbook()));
-		Font font = getFont(sheet.getWorkbook());
-		cellStyle.setFont(font);
 		return cellStyle;
 	}
 
@@ -81,10 +78,6 @@ public class ExcelCommandUtils {
 	}
 
 	private static Font getFont(Workbook wb) {
-		Font font = wb.createFont();
-		// font.setFontName("Arial");
-		font.setFontHeightInPoints((short) 11);
-		font.setTypeOffset(Font.SS_NONE);
-		return font;
+		return ExcelUtils.getOrCreateFont(wb, (short) 11, Font.COLOR_NORMAL);
 	}
 }

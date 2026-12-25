@@ -39,12 +39,12 @@ import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.db2.Db2_1150;
 import dev.sqlapp.data.db.dialect.db2.partition.Db2PartitionDdlFactory;
 import dev.sqlapp.data.db.dialect.test.LostConnection;
-import dev.sqlapp.data.db.partition.PartitionApplySupport;
-import dev.sqlapp.data.db.partition.PartitionBound;
-import dev.sqlapp.data.db.partition.PartitionBoundValue;
-import dev.sqlapp.data.db.partition.PartitionExpiryResult;
-import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
-import dev.sqlapp.data.db.partition.PartitionPolicyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBoundValue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
@@ -142,7 +142,8 @@ class Db2PartitionMaintenanceDockerTest {
 		applyCmd.setDataSource(ds);
 		applyCmd.setPolicyFile(policyFile.toFile());
 		applyCmd.setRunDirectory(runDir.toFile());
-		applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
+		applyCmd.setAllowedOperations(
+				Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 		applyCmd.setLockTimeout(Duration.ofSeconds(5));
 		applyCmd.setStatementTimeout(Duration.ofSeconds(30));
 		applyCmd.run();
@@ -197,7 +198,8 @@ class Db2PartitionMaintenanceDockerTest {
 		dropCmd.setDataSource(ds);
 		dropCmd.setPolicyFile(policyFile.toFile());
 		dropCmd.setRunDirectory(runDir.toFile());
-		dropCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
+		dropCmd.setAllowedOperations(
+				Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 		dropCmd.run();
 
 		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
@@ -339,7 +341,8 @@ class Db2PartitionMaintenanceDockerTest {
 		applyCmd.setPolicyFile(policyFile.toFile());
 		applyCmd.setRunDirectory(workDir.resolve("runs").toFile());
 		applyCmd.run();
-		assertEquals(PartitionParentApplyResult.Status.APPLIED, applyCmd.getPartitionResult().results().get(0).status());
+		assertEquals(PartitionParentApplyResult.Status.APPLIED,
+				applyCmd.getPartitionResult().results().get(0).status());
 
 		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
 			st.execute("INSERT INTO " + schema + "." + table + " VALUES (1, '" + currentMonth + "-12.30.00.000000')");

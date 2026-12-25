@@ -160,7 +160,7 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 			if (table.getPartitioning() != null && table.getPartitioning().getSubPartitioningType() != null
 					&& index.getColumns().size() < 2)
 				throw new IllegalArgumentException("HiRDB matrix CLUSTER KEY requires multiple columns");
-			if (index.getColumns().isEmpty() || index.getWhere() != null || !index.getIncludes().isEmpty())
+			if (index.getColumns().isEmpty() || index.getWhere() != null || !index.getIncludedColumns().isEmpty())
 				throw new IllegalArgumentException(
 						"HiRDB CLUSTER KEY requires plain key columns without INCLUDE/WHERE");
 			builder.lineBreak().comma()._add(index.isUnique() ? "UNIQUE CLUSTER KEY (" : "CLUSTER KEY (");

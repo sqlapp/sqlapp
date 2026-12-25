@@ -44,7 +44,7 @@ public class VerticaCheckConstraintReader extends CheckConstraintReader {
 					constraint = new CheckConstraint(name, getString(rs, "PREDICATE"));
 					constraint.setSchemaName(schemaName);
 					constraint.setTableName(tableName);
-					constraint.setEnable(rs.getBoolean("IS_ENABLED"));
+					constraint.setEnabled(rs.getBoolean("IS_ENABLED"));
 					constraint.setRemarks(getString(rs, "REMARKS"));
 					map.put(null, schemaName, tableName, name, constraint);
 				}

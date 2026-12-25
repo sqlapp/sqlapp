@@ -18,13 +18,13 @@ import java.util.Set;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
-import dev.sqlapp.data.db.purge.CountMode;
-import dev.sqlapp.data.db.purge.RowPurgeBatchStrategy;
-import dev.sqlapp.data.db.purge.RowPurgePlan;
-import dev.sqlapp.data.db.purge.RowPurgePlanIssue;
-import dev.sqlapp.data.db.purge.RowPurgeStatement;
-import dev.sqlapp.data.db.purge.RowPurgeSupport;
-import dev.sqlapp.data.db.purge.RowPurgeTableMetadata;
+import dev.sqlapp.data.db.maintenance.purge.CountMode;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeBatchStrategy;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlan;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeStatement;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeTableMetadata;
 import dev.sqlapp.data.schemas.CascadeRule;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint;
 import dev.sqlapp.data.schemas.Index;
@@ -111,24 +111,29 @@ public class MySqlRowPurgeSupport implements RowPurgeSupport {
 		}
 		String in = in(tables.size());
 		Map<String, String[]> found = new HashMap<>();
-		query(connection, "SELECT TABLE_SCHEMA, TABLE_NAME, TABLE_TYPE, ENGINE, CREATE_OPTIONS "
-				+ "FROM information_schema.TABLES WHERE (TABLE_SCHEMA, TABLE_NAME) IN " + in, tables,
-				rs -> found.put(key(rs.getString(1), rs.getString(2)),
+		query(connection,
+				"SELECT TABLE_SCHEMA, TABLE_NAME, TABLE_TYPE, ENGINE, CREATE_OPTIONS "
+						+ "FROM information_schema.TABLES WHERE (TABLE_SCHEMA, TABLE_NAME) IN " + in,
+				tables, rs -> found.put(key(rs.getString(1), rs.getString(2)),
 						new String[] { rs.getString(3), rs.getString(4), rs.getString(5) }));
 		// an index is usable when each of its key parts is in a visible B-tree
 		Map<String, Set<String>> btree = new HashMap<>();
 		Map<String, Set<String>> other = new HashMap<>();
-		query(connection, "SELECT TABLE_SCHEMA, TABLE_NAME, INDEX_NAME, INDEX_TYPE, "
-				+ indexVisibleExpression(connection) + " FROM information_schema.STATISTICS "
-				+ "WHERE (TABLE_SCHEMA, TABLE_NAME) IN " + in, tables, rs -> {
+		query(connection,
+				"SELECT TABLE_SCHEMA, TABLE_NAME, INDEX_NAME, INDEX_TYPE, " + indexVisibleExpression(connection)
+						+ " FROM information_schema.STATISTICS " + "WHERE (TABLE_SCHEMA, TABLE_NAME) IN " + in,
+				tables, rs -> {
 					String key = key(rs.getString(1), rs.getString(2));
-					boolean usable = "BTREE".equalsIgnoreCase(rs.getString(4)) && "YES".equalsIgnoreCase(rs.getString(5));
+					boolean usable = "BTREE".equalsIgnoreCase(rs.getString(4))
+							&& "YES".equalsIgnoreCase(rs.getString(5));
 					(usable ? btree : other).computeIfAbsent(key, k -> new HashSet<>()).add(rs.getString(3));
 				});
 		Map<String, List<ForeignKeyConstraint>> incoming = new HashMap<>();
-		query(connection, "SELECT UNIQUE_CONSTRAINT_SCHEMA, REFERENCED_TABLE_NAME, CONSTRAINT_NAME, "
-				+ "CONSTRAINT_SCHEMA, TABLE_NAME, DELETE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS "
-				+ "WHERE (UNIQUE_CONSTRAINT_SCHEMA, REFERENCED_TABLE_NAME) IN " + in, tables, rs -> {
+		query(connection,
+				"SELECT UNIQUE_CONSTRAINT_SCHEMA, REFERENCED_TABLE_NAME, CONSTRAINT_NAME, "
+						+ "CONSTRAINT_SCHEMA, TABLE_NAME, DELETE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS "
+						+ "WHERE (UNIQUE_CONSTRAINT_SCHEMA, REFERENCED_TABLE_NAME) IN " + in,
+				tables, rs -> {
 					ForeignKeyConstraint fk = new ForeignKeyConstraint(rs.getString(3));
 					fk.setSchemaName(rs.getString(4));
 					fk.setTableName(rs.getString(5));
@@ -136,9 +141,10 @@ public class MySqlRowPurgeSupport implements RowPurgeSupport {
 					incoming.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>()).add(fk);
 				});
 		Map<String, List<String>> triggers = new HashMap<>();
-		query(connection, "SELECT EVENT_OBJECT_SCHEMA, EVENT_OBJECT_TABLE, TRIGGER_NAME FROM information_schema.TRIGGERS "
-				+ "WHERE EVENT_MANIPULATION = 'DELETE' AND (EVENT_OBJECT_SCHEMA, EVENT_OBJECT_TABLE) IN " + in, tables,
-				rs -> triggers.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
+		query(connection,
+				"SELECT EVENT_OBJECT_SCHEMA, EVENT_OBJECT_TABLE, TRIGGER_NAME FROM information_schema.TRIGGERS "
+						+ "WHERE EVENT_MANIPULATION = 'DELETE' AND (EVENT_OBJECT_SCHEMA, EVENT_OBJECT_TABLE) IN " + in,
+				tables, rs -> triggers.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
 						.add(rs.getString(3)));
 		List<Inspection> result = new ArrayList<>();
 		for (Table table : tables) {
@@ -174,8 +180,7 @@ public class MySqlRowPurgeSupport implements RowPurgeSupport {
 	 * @param issues  diagnostics to add to
 	 * @return the kind of the table
 	 */
-	public RowPurgeTableMetadata.Kind kind(String type, String engine, String options,
-			List<RowPurgePlanIssue> issues) {
+	public RowPurgeTableMetadata.Kind kind(String type, String engine, String options, List<RowPurgePlanIssue> issues) {
 		if (!"BASE TABLE".equalsIgnoreCase(type)) {
 			issues.add(error(RowPurgePlanIssue.Code.UNSUPPORTED,
 					"Row purge deletes only from base tables, not from a " + type));
@@ -237,8 +242,9 @@ public class MySqlRowPurgeSupport implements RowPurgeSupport {
 		}
 		List<Object> parameters = new ArrayList<>(predicate.parameters());
 		parameters.add(RowPurgeStatement.Marker.LIMIT);
-		return new RowPurgeStatement("SELECT COUNT(*) FROM (SELECT 1 FROM " + table(plan) + " WHERE " + predicate.sql()
-				+ " LIMIT ?) s", parameters);
+		return new RowPurgeStatement(
+				"SELECT COUNT(*) FROM (SELECT 1 FROM " + table(plan) + " WHERE " + predicate.sql() + " LIMIT ?) s",
+				parameters);
 	}
 
 	/**
@@ -282,7 +288,9 @@ public class MySqlRowPurgeSupport implements RowPurgeSupport {
 		return List.of();
 	}
 
-	/** {@code ON}, {@code 1} and {@code true} become {@code 1}, others {@code 0}. */
+	/**
+	 * {@code ON}, {@code 1} and {@code true} become {@code 1}, others {@code 0}.
+	 */
 	private static String normalize(String value) {
 		if (value == null) {
 			return null;

@@ -46,7 +46,7 @@ class Oracle23aiEventReaderTest {
 	}
 
 	private Event event(String name) {
-		Event event = new Event(name).setSchemaName("APP").setEnable(false);
+		Event event = new Event(name).setSchemaName("APP").setEnabled(false);
 		event.setStatement("BEGIN NULL; END;");
 		for (String kind : List.of("PROGRAM", "SCHEDULE")) {
 			event.getSpecifics().put("oracle.scheduler." + kind + "_OWNER", "SHARED");
@@ -120,7 +120,7 @@ class Oracle23aiEventReaderTest {
 				restored.getSpecifics().get("oracle.scheduler.schedule.definition"));
 		assertEquals(first.getSpecifics().get("oracle.scheduler.program.definition"),
 				second.getSpecifics().get("oracle.scheduler.program.definition"));
-		assertFalse(restored.isEnable());
+		assertFalse(restored.isEnabled());
 		assertEquals(dev.sqlapp.data.db.dialect.oracle.util.OracleSchedulerDefinition.fingerprint(restored), restored
 				.getSpecifics().get(dev.sqlapp.data.db.dialect.oracle.util.OracleSchedulerDefinition.FINGERPRINT));
 		assertThrows(IllegalArgumentException.class,

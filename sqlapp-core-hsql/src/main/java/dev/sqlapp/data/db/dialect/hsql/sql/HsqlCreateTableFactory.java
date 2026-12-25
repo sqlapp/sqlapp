@@ -59,7 +59,7 @@ public class HsqlCreateTableFactory extends AbstractCreateTableFactory<HsqlSqlBu
 			var create = operations.stream().filter(o -> o.getSqlType() == SqlType.CREATE).findFirst().orElseThrow();
 			create.setSqlText(create.getSqlText() + " ON COMMIT " + action + " ROWS");
 		}
-		if (Boolean.TRUE.equals(table.getReadonly())) {
+		if (Boolean.TRUE.equals(table.getReadOnly())) {
 			var builder = createSqlBuilder().set().table().name(table, getOptions().isDecorateSchemaName()).space()
 					._add("READ ONLY");
 			addSql(operations, builder, SqlType.ALTER, table);

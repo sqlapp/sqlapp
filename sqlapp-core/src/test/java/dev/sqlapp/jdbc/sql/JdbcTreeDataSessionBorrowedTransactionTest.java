@@ -149,8 +149,8 @@ class JdbcTreeDataSessionBorrowedTransactionTest {
 				});
 				assertEquals(14, sum(raw), "1 incremented to 6, 2 deleted, 3 inserted with 8");
 				for (Integer stale : java.util.Arrays.asList(5, null)) {
-					var conflict = assertThrows(OptimisticLockException.class, () -> session
-							.executeInTransaction(active -> version(active, table, 1, stale).update()));
+					var conflict = assertThrows(OptimisticLockException.class,
+							() -> session.executeInTransaction(active -> version(active, table, 1, stale).update()));
 					assertEquals(1, conflict.getRows().size());
 				}
 				assertThrows(SQLException.class,

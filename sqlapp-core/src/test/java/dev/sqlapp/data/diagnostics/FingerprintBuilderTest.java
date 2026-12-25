@@ -10,10 +10,10 @@ import org.junit.jupiter.api.Test;
 class FingerprintBuilderTest {
 	@Test
 	void typedEncodingCountsUtf16Units() {
-		assertEquals("S1:ü;S2:\uD83D\uDE00;I2:-1;B0;", new FingerprintBuilder().add("ü").add("\uD83D\uDE00")
-				.add(-1L).add(false).toString());
-		assertEquals("N;N;N;", new FingerprintBuilder().add((String) null).add((Long) null).add((Boolean) null)
-				.toString());
+		assertEquals("S1:ü;S2:\uD83D\uDE00;I2:-1;B0;",
+				new FingerprintBuilder().add("ü").add("\uD83D\uDE00").add(-1L).add(false).toString());
+		assertEquals("N;N;N;",
+				new FingerprintBuilder().add((String) null).add((Long) null).add((Boolean) null).toString());
 	}
 
 	@Test

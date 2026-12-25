@@ -11,9 +11,9 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.vertica.partition.VerticaPartitionApplySupport;
 import dev.sqlapp.data.db.dialect.vertica.partition.VerticaPartitionDdlFactory;
 import dev.sqlapp.data.db.dialect.vertica.partition.VerticaPartitionInspector;
-import dev.sqlapp.data.db.partition.PartitionApplySupport;
-import dev.sqlapp.data.db.partition.PartitionDdlFactory;
-import dev.sqlapp.data.db.partition.PartitionInspector;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
 
 /**
  * Vertica 25.1+. Adds verified retention-based partition maintenance support.

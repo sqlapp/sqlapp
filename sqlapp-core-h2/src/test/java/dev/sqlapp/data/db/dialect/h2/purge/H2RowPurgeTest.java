@@ -28,22 +28,22 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.maintenance.MaintenanceRun;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
-import dev.sqlapp.data.db.purge.CountMode;
-import dev.sqlapp.data.db.purge.ForeignKeyPolicy;
-import dev.sqlapp.data.db.purge.RowPurgeAction;
-import dev.sqlapp.data.db.purge.RowPurgeApplier;
-import dev.sqlapp.data.db.purge.RowPurgeApplyOptions;
-import dev.sqlapp.data.db.purge.RowPurgeApplyResult;
-import dev.sqlapp.data.db.purge.RowPurgeApprovedPlan;
-import dev.sqlapp.data.db.purge.RowPurgeCutoff;
-import dev.sqlapp.data.db.purge.RowPurgeFilter;
-import dev.sqlapp.data.db.purge.RowPurgeMaintenance;
-import dev.sqlapp.data.db.purge.RowPurgePlanIssue;
-import dev.sqlapp.data.db.purge.RowPurgePolicy;
-import dev.sqlapp.data.db.purge.RowPurgePolicyResult;
-import dev.sqlapp.data.db.purge.RowPurgeRetention;
-import dev.sqlapp.data.db.purge.RowPurgeRunRecorder;
-import dev.sqlapp.data.db.purge.RowPurgeTableResult;
+import dev.sqlapp.data.db.maintenance.purge.CountMode;
+import dev.sqlapp.data.db.maintenance.purge.ForeignKeyPolicy;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeAction;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeApplier;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeApplyOptions;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeApplyResult;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeApprovedPlan;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeCutoff;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeFilter;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeMaintenance;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicy;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicyResult;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeRetention;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeRunRecorder;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeTableResult;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.parameter.ParametersContextBuilder;
 import dev.sqlapp.data.schemas.Table;
@@ -143,8 +143,8 @@ class H2RowPurgeTest {
 		assertTrue(result.sqlTemplate().contains("FETCH FIRST ? ROWS ONLY"), result.sqlTemplate());
 		assertEquals(H2RowPurgeSupport.STRATEGY.id(), result.target().batchStrategy());
 		assertTrue(result.issues().stream().anyMatch(i -> i.code() == RowPurgePlanIssue.Code.IN_JVM_RUN_LOCK));
-		assertEquals(25L, plan(policy(RowPurgeAction.DELETE, execution(4, 10)), CountMode.EXACT).estimate()
-				.estimatedRows());
+		assertEquals(25L,
+				plan(policy(RowPurgeAction.DELETE, execution(4, 10)), CountMode.EXACT).estimate().estimatedRows());
 		assertNull(plan(policy(RowPurgeAction.DELETE, execution(4, 10)), CountMode.NONE).estimate().estimatedRows());
 	}
 
@@ -167,8 +167,7 @@ class H2RowPurgeTest {
 		assertEquals(RowPurgeApplyResult.ConnectionState.OPEN, result.connectionState());
 		assertEquals(15, count("CREATED_AT < TIMESTAMP '2021-01-01 00:00:00'"));
 		assertEquals(5, count("CREATED_AT > TIMESTAMP '2021-01-01 00:00:00'"));
-		assertEquals(List.of("start run-1", "tableStarted jobs", "tableFinished jobs APPLIED", "finish true"),
-				records);
+		assertEquals(List.of("start run-1", "tableStarted jobs", "tableFinished jobs APPLIED", "finish true"), records);
 		// a later run deletes the rest and stops on an empty batch
 		RowPurgeTableResult rest = apply(policy(RowPurgeAction.DELETE, execution(100, 1000)), true, null).results()
 				.getFirst();
@@ -204,8 +203,8 @@ class H2RowPurgeTest {
 		RowPurgeApprovedPlan.Entry entry = new RowPurgeApprovedPlan.Entry(planned.planId(), planned.table().id(),
 				planned.table().uid(), planned.policyFingerprint(), planned.stateFingerprint(), RowPurgeAction.DELETE,
 				planned.cutoff());
-		RowPurgeApprovedPlan approved = new RowPurgeApprovedPlan(
-				new H2MaintenanceSessionSupport().identify(connection), Map.of("jobs", entry));
+		RowPurgeApprovedPlan approved = new RowPurgeApprovedPlan(new H2MaintenanceSessionSupport().identify(connection),
+				Map.of("jobs", entry));
 		RowPurgeTableResult applied = apply(policy, true, approved).results().getFirst();
 		assertEquals(RowPurgeTableResult.Status.APPLIED, applied.status(), applied.message());
 		assertEquals(planned.cutoff(), applied.approvedCutoff());
@@ -219,8 +218,8 @@ class H2RowPurgeTest {
 		assertTrue(refused.message().contains("differs from the approved plan"), refused.message());
 		assertEquals(20, count("1 = 1"));
 
-		RowPurgeTableResult missing = apply(policy, true,
-				new RowPurgeApprovedPlan(approved.database(), Map.of())).results().getFirst();
+		RowPurgeTableResult missing = apply(policy, true, new RowPurgeApprovedPlan(approved.database(), Map.of()))
+				.results().getFirst();
 		assertEquals(RowPurgeTableResult.Status.NOT_APPLIED, missing.status());
 	}
 
@@ -230,8 +229,8 @@ class H2RowPurgeTest {
 		TableIdentity table = session.resolveTable(connection, "PUBLIC", "JOB_HISTORY");
 		try (Connection other = DriverManager.getConnection(connection.getMetaData().getURL())) {
 			assertTrue(session.tryLockSession(other, table));
-			RowPurgeTableResult result = apply(policy(RowPurgeAction.DELETE, execution(4, 10)), true, null)
-					.results().getFirst();
+			RowPurgeTableResult result = apply(policy(RowPurgeAction.DELETE, execution(4, 10)), true, null).results()
+					.getFirst();
 			assertEquals(RowPurgeTableResult.Status.DEFERRED_CONCURRENT, result.status());
 			assertFalse(result.status().isFailure());
 			assertTrue(session.unlockSession(other, table));

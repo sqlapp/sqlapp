@@ -124,7 +124,7 @@ final class LogicTriggerInventory {
 					match == null || match.table() == null ? null : tableIdentity(match.table()),
 					match == null || match.table() == null ? null : match.resolution(), acquisition, fingerprint,
 					eligibility, reason, trigger.getActionTiming(), trigger.getActionOrientation(), events,
-					trigger.isEnable()));
+					trigger.isEnabled()));
 		}
 		final List<Diagnostic> diagnostics = new ArrayList<>();
 		for (final ObjectIdentity identity : excluded.keySet()) {

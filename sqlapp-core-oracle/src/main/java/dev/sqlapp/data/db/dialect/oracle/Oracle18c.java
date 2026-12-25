@@ -12,9 +12,9 @@ import dev.sqlapp.data.db.dialect.oracle.partition.OraclePartitionApplySupport;
 import dev.sqlapp.data.db.dialect.oracle.partition.OraclePartitionDdlFactory;
 import dev.sqlapp.data.db.dialect.oracle.partition.OraclePartitionInspector;
 import dev.sqlapp.data.db.dialect.oracle.sql.Oracle18cSqlFactoryRegistry;
-import dev.sqlapp.data.db.partition.PartitionApplySupport;
-import dev.sqlapp.data.db.partition.PartitionDdlFactory;
-import dev.sqlapp.data.db.partition.PartitionInspector;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 
 /**
@@ -58,7 +58,7 @@ public class Oracle18c extends Oracle12c {
 	 * {@link dev.sqlapp.data.db.dialect.oracle.purge.OracleRowPurgeSupport}.
 	 */
 	@Override
-	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return new dev.sqlapp.data.db.dialect.oracle.purge.OracleRowPurgeSupport(this);
 	}
 }

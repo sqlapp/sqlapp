@@ -19,8 +19,7 @@
 
 package dev.sqlapp.data.schemas.function;
 
-import java.io.Serializable;
 
-public interface RowColumnStringFunction extends RowColumnValueFunction<String, String>, Serializable {
+public interface RowColumnStringFunction extends RowColumnValueFunction<String, String> {
 
 }

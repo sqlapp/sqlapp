@@ -28,7 +28,7 @@ public class IndexTest extends AbstractDbObjectTest<Index> {
 		final Index index = new Index("indexA");
 		index.getColumns().add("colA", Order.Asc);
 		index.getColumns().add("colB", Order.Desc);
-		index.getIncludes().add("colC", Order.Desc);
+		index.getIncludedColumns().add("colC", Order.Desc);
 		index.setRemarks("インデックスコメント");
 		index.setUnique(true);
 		index.setCompression(true);

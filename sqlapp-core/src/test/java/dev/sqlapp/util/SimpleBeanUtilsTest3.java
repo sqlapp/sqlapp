@@ -25,10 +25,10 @@ import java.math.BigDecimal;
 import java.util.Date;
 import java.util.UUID;
 
-import javax.persistence.GeneratedValue;
-import javax.persistence.GenerationType;
-import javax.validation.constraints.NotNull;
-import javax.validation.constraints.Size;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import org.junit.jupiter.api.Test;
 
@@ -183,13 +183,13 @@ public class SimpleBeanUtilsTest3 {
 		//
 	}
 
-	@javax.persistence.Table(name = "DUMMY_CLASS")
+	@jakarta.persistence.Table(name = "DUMMY_CLASS")
 	static class DummyClass {
 		@GeneratedValue(strategy = GenerationType.IDENTITY)
 		public int id;
 		@Size(max = 16)
 		public String name;
-		@javax.persistence.Column(name = "VAL1", length = 128, unique = true)
+		@jakarta.persistence.Column(name = "VAL1", length = 128, unique = true)
 		public String value;
 		public boolean enable;
 		public Boolean enableWrapper;
@@ -199,7 +199,7 @@ public class SimpleBeanUtilsTest3 {
 		public byte byteData;
 		public byte[] binaryData;
 		public UUID uuid;
-		@javax.persistence.Column(name = "dec_1")
+		@jakarta.persistence.Column(name = "dec_1")
 		public BigDecimal dec;
 	}
 
@@ -208,7 +208,7 @@ public class SimpleBeanUtilsTest3 {
 		public int id;
 		@Size(max = 16)
 		public String entityName;
-		@javax.persistence.Column(length = 128, unique = true)
+		@jakarta.persistence.Column(length = 128, unique = true)
 		public String value;
 		public boolean enable;
 		public Boolean enableWrapper;

@@ -45,7 +45,7 @@ class PlanMaintenanceTaskTest {
 		assertEquals(new File(projectDir, "records"), command.getRunDirectory());
 		assertEquals(Instant.parse("2026-12-05T00:00:00Z"), command.getBaseTime());
 		assertFalse(command.isFailOnProblems());
-		assertEquals(dev.sqlapp.data.db.purge.CountMode.EXACT, command.getCountMode());
+		assertEquals(dev.sqlapp.data.db.maintenance.purge.CountMode.EXACT, command.getCountMode());
 	}
 
 	@Test
@@ -59,7 +59,7 @@ class PlanMaintenanceTaskTest {
 		assertNull(command.getBaseTime());
 		assertNull(command.getOutputFile());
 		assertTrue(command.getOnly().isEmpty());
-		assertEquals(dev.sqlapp.data.db.purge.CountMode.BOUNDED, command.getCountMode());
+		assertEquals(dev.sqlapp.data.db.maintenance.purge.CountMode.BOUNDED, command.getCountMode());
 		assertEquals(new File(projectDir, "maintenance/runs"), command.runDirectory());
 	}
 

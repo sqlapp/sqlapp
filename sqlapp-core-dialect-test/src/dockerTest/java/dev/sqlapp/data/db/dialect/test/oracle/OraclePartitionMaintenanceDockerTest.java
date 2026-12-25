@@ -38,9 +38,9 @@ import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
 import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
 import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
-import dev.sqlapp.data.db.partition.PartitionExpiryResult;
-import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
-import dev.sqlapp.data.db.partition.PartitionPolicyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 import oracle.jdbc.pool.OracleDataSource;
@@ -153,7 +153,8 @@ class OraclePartitionMaintenanceDockerTest {
 				applyCmd.setPolicyFile(policyFile);
 				applyCmd.setApprovedPlanFile(planFile);
 				applyCmd.setRunDirectory(runDir);
-				applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
+				applyCmd.setAllowedOperations(
+						Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 				applyCmd.run();
 				PartitionParentApplyResult applyResult = applyCmd.getPartitionResult().results().getFirst();
 				assertEquals(PartitionParentApplyResult.Status.APPLIED, applyResult.status(),
@@ -182,7 +183,8 @@ class OraclePartitionMaintenanceDockerTest {
 				dropCmd.setPolicyFile(policyFile);
 				dropCmd.setApprovedPlanFile(planFile2);
 				dropCmd.setRunDirectory(runDir);
-				dropCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
+				dropCmd.setAllowedOperations(
+						Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 				dropCmd.run();
 				assertFalse(tableExists(sql, pOld), "Detached table should have been dropped");
 			} finally {
@@ -249,7 +251,8 @@ class OraclePartitionMaintenanceDockerTest {
 				applyCmd.setPolicyFile(policyFile);
 				applyCmd.setApprovedPlanFile(planFile);
 				applyCmd.setRunDirectory(runDir);
-				applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE, MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
+				applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE,
+						MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 				applyCmd.run();
 
 				PartitionParentApplyResult result = applyCmd.getPartitionResult().results().getFirst();
@@ -329,7 +332,8 @@ class OraclePartitionMaintenanceDockerTest {
 				applyCmd.setPolicyFile(policyFile);
 				applyCmd.setApprovedPlanFile(planFile);
 				applyCmd.setRunDirectory(runDir);
-				applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
+				applyCmd.setAllowedOperations(
+						Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 				applyCmd.run();
 
 				PartitionParentApplyResult applyResult = applyCmd.getPartitionResult().results().getFirst();
@@ -358,7 +362,8 @@ class OraclePartitionMaintenanceDockerTest {
 				dropCmd.setPolicyFile(policyFile);
 				dropCmd.setApprovedPlanFile(planFile2);
 				dropCmd.setRunDirectory(runDir);
-				dropCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
+				dropCmd.setAllowedOperations(
+						Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 				dropCmd.run();
 				assertFalse(tableExists(sql, pOld), "Empty deferred-segment detached table should have been dropped");
 			} finally {
@@ -493,7 +498,8 @@ class OraclePartitionMaintenanceDockerTest {
 		apply.setPolicyFile(policyFile);
 		apply.setRunDirectory(workDir.resolve("runs").toFile());
 		apply.setLockTimeout(Duration.ofSeconds(1));
-		apply.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.PARTITION_FINALIZE));
+		apply.setAllowedOperations(
+				Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.PARTITION_FINALIZE));
 		try {
 			apply.run();
 		} catch (CommandException e) {

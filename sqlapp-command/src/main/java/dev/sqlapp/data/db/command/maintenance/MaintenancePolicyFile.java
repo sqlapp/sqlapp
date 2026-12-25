@@ -16,10 +16,10 @@ import java.util.Set;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.data.db.command.partition.PartitionPolicyFile;
 import dev.sqlapp.data.db.command.purge.RowPurgePolicyFile;
-import dev.sqlapp.data.db.purge.RowPurgePolicy;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicy;
 import dev.sqlapp.data.db.maintenance.index.IndexPolicy;
 import dev.sqlapp.data.db.maintenance.MaintenanceKind;
-import dev.sqlapp.data.db.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;

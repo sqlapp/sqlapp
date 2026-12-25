@@ -45,9 +45,9 @@ import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
 import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.dialect.test.LostConnection;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
-import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
-import dev.sqlapp.data.db.partition.PartitionPlanIssue;
-import dev.sqlapp.data.db.partition.PartitionPolicyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**
@@ -162,7 +162,8 @@ class SapHanaPartitionMaintenanceDockerTest {
 			replan.setDataSource(ds);
 			replan.setPolicyFile(policyMove);
 			replan.run();
-			assertEquals(PartitionPolicyResult.Status.NO_CHANGE, replan.getPartitionResult().results().getFirst().status());
+			assertEquals(PartitionPolicyResult.Status.NO_CHANGE,
+					replan.getPartitionResult().results().getFirst().status());
 			assertNotNull(mPlus1);
 			assertFalse(replan.getPartitionResult().results().getFirst().plan().expired().isEmpty());
 		} finally {
@@ -279,7 +280,8 @@ class SapHanaPartitionMaintenanceDockerTest {
 			replanHour.setDataSource(ds);
 			replanHour.setPolicyFile(hourExprPolicy);
 			replanHour.run();
-			assertEquals(PartitionPolicyResult.Status.NO_CHANGE, replanHour.getPartitionResult().results().getFirst().status());
+			assertEquals(PartitionPolicyResult.Status.NO_CHANGE,
+					replanHour.getPartitionResult().results().getFirst().status());
 
 			// 3. MONTH(CREATED_AT) expression key on DATE
 			sql.execute("CREATE COLUMN TABLE HANA_PART_EXPR.MONTHLY_ORDERS"
@@ -308,7 +310,8 @@ class SapHanaPartitionMaintenanceDockerTest {
 			replanMonth.setDataSource(ds);
 			replanMonth.setPolicyFile(monthExprPolicy);
 			replanMonth.run();
-			assertEquals(PartitionPolicyResult.Status.NO_CHANGE, replanMonth.getPartitionResult().results().getFirst().status());
+			assertEquals(PartitionPolicyResult.Status.NO_CHANGE,
+					replanMonth.getPartitionResult().results().getFirst().status());
 
 			// 4. YEAR(CREATED_AT) expression key on DATE
 			int currentYear = currentMonth.getYear();
@@ -338,7 +341,8 @@ class SapHanaPartitionMaintenanceDockerTest {
 			replanYear.setDataSource(ds);
 			replanYear.setPolicyFile(yearExprPolicy);
 			replanYear.run();
-			assertEquals(PartitionPolicyResult.Status.NO_CHANGE, replanYear.getPartitionResult().results().getFirst().status());
+			assertEquals(PartitionPolicyResult.Status.NO_CHANGE,
+					replanYear.getPartitionResult().results().getFirst().status());
 		} finally {
 			try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
 				dropQuietly(sql, "DROP SCHEMA HANA_PART_EXPR CASCADE");

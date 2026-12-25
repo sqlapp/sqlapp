@@ -67,7 +67,7 @@ class Mariadb114MetadataReaderTest {
 			var versioned = schema.getTables().get("metadata114_versioned");
 			assertNotNull(versioned);
 			assertNotNull(versioned.getSystemVersioning());
-			assertTrue(versioned.getSystemVersioning().isEnable());
+			assertTrue(versioned.getSystemVersioning().isEnabled());
 			assertEquals(1, versioned.getTemporalPeriods().size());
 			assertEquals("row_start", versioned.getTemporalPeriods().get(0).getStartColumnName());
 			assertEquals("row_end", versioned.getTemporalPeriods().get(0).getEndColumnName());

@@ -35,7 +35,10 @@ import dev.sqlapp.data.db.maintenance.TableIdentity;
  */
 public class H2MaintenanceSessionSupport implements MaintenanceSessionSupport {
 
-	/** Run locks of this JVM, by database and table, with the connection holding them. */
+	/**
+	 * Run locks of this JVM, by database and table, with the connection holding
+	 * them.
+	 */
 	private static final ConcurrentHashMap<String, Connection> LOCKS = new ConcurrentHashMap<>();
 
 	/** Locks taken by {@link #tryLock} for the transaction, by connection. */
@@ -64,8 +67,8 @@ public class H2MaintenanceSessionSupport implements MaintenanceSessionSupport {
 		if (schemaName == null || tableName == null) {
 			return null;
 		}
-		try (PreparedStatement statement = connection.prepareStatement("SELECT TABLE_TYPE FROM INFORMATION_SCHEMA.TABLES "
-				+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?")) {
+		try (PreparedStatement statement = connection.prepareStatement(
+				"SELECT TABLE_TYPE FROM INFORMATION_SCHEMA.TABLES " + "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?")) {
 			statement.setString(1, schemaName);
 			statement.setString(2, tableName);
 			try (ResultSet rs = statement.executeQuery()) {

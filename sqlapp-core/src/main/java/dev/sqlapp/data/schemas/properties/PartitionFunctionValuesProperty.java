@@ -19,19 +19,19 @@
 
 package dev.sqlapp.data.schemas.properties;
 
-import dev.sqlapp.data.schemas.PartitionFunction.PatitionFunctionValues;
+import dev.sqlapp.data.schemas.PartitionFunction.PartitionFunctionValues;
 
 public interface PartitionFunctionValuesProperty<T> {
 
 	/**
 	 * @return the values
 	 */
-	PatitionFunctionValues getValues();
+	PartitionFunctionValues getValues();
 
 	/**
 	 * @param values the values to set
 	 */
-	T setValues(PatitionFunctionValues values);
+	T setValues(PartitionFunctionValues values);
 
 	T addValue(String val);
 

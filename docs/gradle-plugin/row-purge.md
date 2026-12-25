@@ -13,10 +13,11 @@ Row purge never deletes by default. A policy deletes only with
 would be deleted.
 
 Supported databases: PostgreSQL 10 and later, MySQL 8.0 and later, MariaDB
-10.5 and later, Oracle Database 18c and later, Db2 LUW 11.5 and later, SAP HANA
-2.0 and later (each with regular and partitioned tables) and H2 2.x (tests and
-embedded use). Other databases, including CockroachDB, Aurora MySQL, YugabyteDB,
-Informix and SQL Server, are reported as `UNSUPPORTED`. The design, including the databases planned next, is in
+10.5 and later, Oracle Database 18c and later, SQL Server 2016 SP1 and later,
+Db2 LUW 11.5 and later, SAP HANA 2.0 and later (each with regular and
+partitioned tables) and H2 2.x (tests and embedded use). Other databases,
+including CockroachDB, Aurora MySQL, YugabyteDB and Informix, are reported as
+`UNSUPPORTED`. The design, including the databases planned next, is in
 [row purge maintenance](../development/row-purge-maintenance.md).
 
 ## Minimal example
@@ -176,6 +177,14 @@ When the start record cannot be written, the table is not purged.
   lock is stopped by `statementTimeout` only. The user needs `DELETE` and
   `SELECT` on the table. The run lock is `DBMS_LOCK` when the user can execute
   it; otherwise it is kept in the JVM, with an `IN_JVM_RUN_LOCK` warning.
+- **SQL Server**: `DELETE TOP (?)`; no unique key is needed. `skipLocked` is
+  refused with `UNSUPPORTED_OPTION`. `READPAST` skips only the locks of the
+  index it reads, so an update of other columns would still block the batch.
+  A locked row makes the batch wait up to `lockTimeout`; set
+  `maxRetriesPerBatch` to retry it. System-versioned temporal, history, memory-optimized, external and FileTable
+  tables are not supported. The user needs `DELETE` and `SELECT` on the table.
+  The run lock is the session application lock shared with partition and index
+  maintenance.
 - **Db2 LUW**: `DELETE ... FETCH FIRST CAST(? AS INTEGER) ROWS ONLY`; no unique
   key is needed and no `skipLocked`. System-period temporal tables are not
   supported, because their deleted rows move to the history table.

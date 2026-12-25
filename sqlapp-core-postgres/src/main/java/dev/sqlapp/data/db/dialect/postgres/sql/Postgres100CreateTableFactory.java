@@ -7,7 +7,7 @@ import dev.sqlapp.data.db.dialect.postgres.DialectHolder;
 import dev.sqlapp.data.db.dialect.postgres.metadata.Postgres100TableReader;
 import dev.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionBoundParser;
 import dev.sqlapp.data.db.dialect.postgres.util.PostgresSqlBuilder;
-import dev.sqlapp.data.db.partition.PartitionBound;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Column;

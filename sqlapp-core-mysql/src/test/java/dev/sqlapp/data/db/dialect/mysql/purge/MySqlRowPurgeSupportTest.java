@@ -20,18 +20,18 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
-import dev.sqlapp.data.db.purge.CountMode;
-import dev.sqlapp.data.db.purge.ForeignKeyPolicy;
-import dev.sqlapp.data.db.purge.RowPurgeAction;
-import dev.sqlapp.data.db.purge.RowPurgeFilter;
-import dev.sqlapp.data.db.purge.RowPurgePlan;
-import dev.sqlapp.data.db.purge.RowPurgePlanIssue;
-import dev.sqlapp.data.db.purge.RowPurgePlanner;
-import dev.sqlapp.data.db.purge.RowPurgePolicy;
-import dev.sqlapp.data.db.purge.RowPurgeRetention;
-import dev.sqlapp.data.db.purge.RowPurgeStatement;
-import dev.sqlapp.data.db.purge.RowPurgeSupport.FailureKind;
-import dev.sqlapp.data.db.purge.RowPurgeTableMetadata;
+import dev.sqlapp.data.db.maintenance.purge.CountMode;
+import dev.sqlapp.data.db.maintenance.purge.ForeignKeyPolicy;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeAction;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeFilter;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlan;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanner;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicy;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeRetention;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeStatement;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport.FailureKind;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeTableMetadata;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 
@@ -55,7 +55,7 @@ class MySqlRowPurgeSupportTest {
 	}
 
 	static RowPurgePlan plan(Table table, boolean skipLocked, List<RowPurgeFilter> filters,
-			dev.sqlapp.data.db.purge.RowPurgeBatchStrategy strategy) {
+			dev.sqlapp.data.db.maintenance.purge.RowPurgeBatchStrategy strategy) {
 		RowPurgePolicy policy = new RowPurgePolicy("jobs", null, "app", "jobs", "created_at", ZoneId.of("UTC"),
 				new RowPurgeRetention(RowPurgeRetention.Unit.DAY, 90), null, filters, RowPurgeAction.DELETE,
 				new RowPurgePolicy.Execution(1000, 100000, Duration.ofMinutes(10), Duration.ZERO, false,
@@ -83,8 +83,7 @@ class MySqlRowPurgeSupportTest {
 		RowPurgePlan plan = plan(List.of(new RowPurgeFilter("status", RowPurgeFilter.Operator.IN, List.of("A", "B"))));
 		assertTrue(!plan.hasErrors(), plan.issues().toString());
 		RowPurgeStatement statement = support.deleteStatement(plan);
-		assertEquals("DELETE FROM `app`.`jobs` WHERE `created_at` < ? AND `status` IN (?, ?) LIMIT ?",
-				statement.sql());
+		assertEquals("DELETE FROM `app`.`jobs` WHERE `created_at` < ? AND `status` IN (?, ?) LIMIT ?", statement.sql());
 		assertEquals(List.of(RowPurgeStatement.Marker.CUTOFF, "A", "B", RowPurgeStatement.Marker.LIMIT),
 				statement.parameters());
 	}
@@ -113,8 +112,9 @@ class MySqlRowPurgeSupportTest {
 		// MySQL TIMESTAMP is read as TIMESTAMPVERSION; DATETIME as TIMESTAMP
 		RowPurgePlan timestamp = plan(table(DataType.TIMESTAMPVERSION), false, List.of(),
 				MySqlRowPurgeSupport.STRATEGY);
-		assertTrue(timestamp.issues().stream()
-				.anyMatch(i -> i.code() == RowPurgePlanIssue.Code.UNSUPPORTED_COLUMN_TYPE), timestamp.issues().toString());
+		assertTrue(
+				timestamp.issues().stream().anyMatch(i -> i.code() == RowPurgePlanIssue.Code.UNSUPPORTED_COLUMN_TYPE),
+				timestamp.issues().toString());
 		assertTrue(!plan(List.of()).hasErrors());
 	}
 
@@ -144,7 +144,8 @@ class MySqlRowPurgeSupportTest {
 	void onlyInnodbBaseTablesAreSupportedAndPartitioningIsRead() {
 		List<RowPurgePlanIssue> issues = new ArrayList<>();
 		assertEquals(RowPurgeTableMetadata.Kind.REGULAR, support.kind("BASE TABLE", "InnoDB", "", issues));
-		assertEquals(RowPurgeTableMetadata.Kind.PARTITIONED, support.kind("BASE TABLE", "InnoDB", "partitioned", issues));
+		assertEquals(RowPurgeTableMetadata.Kind.PARTITIONED,
+				support.kind("BASE TABLE", "InnoDB", "partitioned", issues));
 		assertTrue(issues.isEmpty());
 		assertEquals(RowPurgeTableMetadata.Kind.UNSUPPORTED, support.kind("BASE TABLE", "MyISAM", "", issues));
 		assertEquals(RowPurgeTableMetadata.Kind.UNSUPPORTED, support.kind("VIEW", null, null, issues));

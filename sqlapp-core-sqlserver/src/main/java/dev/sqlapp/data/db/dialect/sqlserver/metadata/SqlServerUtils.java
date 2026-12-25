@@ -272,7 +272,7 @@ public class SqlServerUtils extends ReaderUtils {
 			scale = null;
 		}
 		obj.setDefaultValue(getString(rs, "default_value"));
-		obj.setReadonly(getBoolean(rs, "is_readonly"));
+		obj.setReadOnly(getBoolean(rs, "is_readonly"));
 		obj.getDialect().setDbType(productDataType, temporal ? maxLength : notZero(maxLength, precision), scale, obj);
 	}
 

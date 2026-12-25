@@ -28,8 +28,8 @@ final class OracleConstraintState {
 			throw new IllegalArgumentException("Invalid constraint VALIDATED: " + constraint.getName());
 		if (rely != null)
 			builder.space()._add(rely);
-		if (!constraint.isEnable() || validated != null)
-			builder.space()._add(constraint.isEnable() ? "ENABLE" : "DISABLE");
+		if (!constraint.isEnabled() || validated != null)
+			builder.space()._add(constraint.isEnabled() ? "ENABLE" : "DISABLE");
 		if (validated != null)
 			builder.space()._add("VALIDATED".equals(validated) ? "VALIDATE" : "NOVALIDATE");
 	}

@@ -5,7 +5,7 @@ import java.util.Collection;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionInspector;
-import dev.sqlapp.data.db.partition.ExistingPartition;
+import dev.sqlapp.data.db.maintenance.partition.ExistingPartition;
 import dev.sqlapp.data.schemas.Table;
 
 /**

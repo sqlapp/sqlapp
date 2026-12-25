@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest.Fixture;
+import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition.Fixture;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 import dev.sqlapp.data.db.dialect.clickhouse.model.ClickHouseMigrationModelExecutor;
 

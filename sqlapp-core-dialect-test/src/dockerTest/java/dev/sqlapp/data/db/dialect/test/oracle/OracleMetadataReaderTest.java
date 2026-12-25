@@ -125,7 +125,7 @@ class OracleMetadataReaderTest {
 					dev.sqlapp.data.schemas.Event job = dev.sqlapp.data.schemas.SchemaUtils
 							.readXml(new java.io.StringReader(source.asXml()));
 					assertCapturedSchedulerScript(source, job);
-					org.junit.jupiter.api.Assertions.assertFalse(job.isEnable());
+					org.junit.jupiter.api.Assertions.assertFalse(job.isEnabled());
 					assertEquals("AVAILABLE", job.getSpecifics().get("oracle.scheduler.program.status"));
 					assertEquals("AVAILABLE", job.getSpecifics().get("oracle.scheduler.schedule.status"));
 					assertEquals("AVAILABLE", job.getSpecifics().get("oracle.scheduler.program.definitionStatus"));
@@ -158,7 +158,7 @@ class OracleMetadataReaderTest {
 					assertEquals(first.equals(job.getName()), result.completedOperations().contains("SET_ARGUMENT_1"));
 					var restored = reader.getAllFull(connection).stream()
 							.filter(candidate -> job.getName().equals(candidate.getName())).findFirst().orElseThrow();
-					org.junit.jupiter.api.Assertions.assertFalse(restored.isEnable());
+					org.junit.jupiter.api.Assertions.assertFalse(restored.isEnabled());
 					for (String field : java.util.List.of("PROGRAM_NAME", "SCHEDULE_NAME", "argumentCount",
 							"argument.1.value", "program.argument.1.defaultValue", "program.ENABLED",
 							"schedule.START_DATE_TEXT", "schedule.REPEAT_INTERVAL"))
@@ -206,7 +206,7 @@ class OracleMetadataReaderTest {
 					droppedForRestore.remove(namedProgram ? program : schedule);
 					var restored = reader.getAllFull(connection).stream()
 							.filter(candidate -> job.getName().equals(candidate.getName())).findFirst().orElseThrow();
-					org.junit.jupiter.api.Assertions.assertFalse(restored.isEnable());
+					org.junit.jupiter.api.Assertions.assertFalse(restored.isEnabled());
 					assertEquals(job.getStatement(), restored.getStatement());
 					for (String field : java.util.List.of("PROGRAM_NAME", "SCHEDULE_NAME", "START_DATE_TEXT",
 							"REPEAT_INTERVAL", "program.argument.1.defaultValue"))
@@ -301,7 +301,7 @@ class OracleMetadataReaderTest {
 				dev.sqlapp.data.schemas.Event job = dev.sqlapp.data.schemas.SchemaUtils
 						.readXml(new java.io.StringReader(jobs.get(0).asXml()));
 				assertCapturedSchedulerScript(jobs.get(0), job);
-				org.junit.jupiter.api.Assertions.assertFalse(job.isEnable());
+				org.junit.jupiter.api.Assertions.assertFalse(job.isEnabled());
 				assertEquals("2", job.getSpecifics().get("oracle.scheduler.NUMBER_OF_ARGUMENTS"));
 				assertEquals("2", job.getSpecifics().get("oracle.scheduler.argumentCount"));
 				assertEquals(text, job.getSpecifics().get("oracle.scheduler.argument.1.value"));
@@ -332,7 +332,7 @@ class OracleMetadataReaderTest {
 						"VERIFY_ARGUMENTS", "VERIFY_DISABLED"), result.completedOperations());
 				var recreated = reader.getAllFull(connection);
 				assertEquals(1, recreated.size());
-				org.junit.jupiter.api.Assertions.assertFalse(recreated.getFirst().isEnable());
+				org.junit.jupiter.api.Assertions.assertFalse(recreated.getFirst().isEnabled());
 				assertEquals(job.getStatement(), recreated.getFirst().getStatement());
 				for (String field : java.util.List.of("JOB_TYPE", "NUMBER_OF_ARGUMENTS", "argumentCount", "NLS_ENV",
 						"argument.1.value", "argument.2.value", "argument.1.representation",
@@ -409,7 +409,7 @@ class OracleMetadataReaderTest {
 				assertCapturedSchedulerScript(jobs.get(0), job);
 				assertEquals(name, job.getName());
 				assertEquals("0", job.getSpecifics().get("oracle.scheduler.argumentCount"));
-				org.junit.jupiter.api.Assertions.assertFalse(job.isEnable());
+				org.junit.jupiter.api.Assertions.assertFalse(job.isEnabled());
 				assertEquals("PLSQL_BLOCK", job.getSpecifics().get("oracle.scheduler.JOB_TYPE"));
 				assertEquals("FREQ=DAILY;BYHOUR=10", job.getSpecifics().get("oracle.scheduler.REPEAT_INTERVAL"));
 				assertTrue(job.getSpecifics().get("oracle.scheduler.START_DATE_TEXT").toUpperCase(Locale.ROOT)
@@ -430,7 +430,7 @@ class OracleMetadataReaderTest {
 						result.completedOperations());
 				var recreated = reader.getAllFull(connection);
 				assertEquals(1, recreated.size());
-				org.junit.jupiter.api.Assertions.assertFalse(recreated.getFirst().isEnable());
+				org.junit.jupiter.api.Assertions.assertFalse(recreated.getFirst().isEnabled());
 				assertEquals(job.getStatement(), recreated.getFirst().getStatement());
 				for (String field : java.util.List.of("JOB_TYPE", "NUMBER_OF_ARGUMENTS", "argumentCount",
 						"START_DATE_TEXT", "END_DATE_TEXT", "REPEAT_INTERVAL", "JOB_CLASS", "AUTO_DROP", "NLS_ENV"))
@@ -676,7 +676,7 @@ class OracleMetadataReaderTest {
 			assertNotNull(child.getConstraints().get("CK_METADATA_CHILD_AMOUNT"));
 			ForeignKeyConstraint foreignKey = assertInstanceOf(ForeignKeyConstraint.class,
 					child.getConstraints().get("FK_METADATA_CHILD_PARENT"));
-			assertTrue(foreignKey.isEnable());
+			assertTrue(foreignKey.isEnabled());
 			assertEquals("PARENT_ID", foreignKey.getColumns().get(0).getName());
 			assertEquals("ID", foreignKey.getRelatedColumns().get(0).getName());
 

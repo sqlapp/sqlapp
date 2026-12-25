@@ -28,10 +28,10 @@ import com.github.dockerjava.api.model.Ports.Binding;
 import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
 import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
-import dev.sqlapp.data.db.purge.CountMode;
-import dev.sqlapp.data.db.purge.RowPurgePlanIssue;
-import dev.sqlapp.data.db.purge.RowPurgePolicyResult;
-import dev.sqlapp.data.db.purge.RowPurgeTableResult;
+import dev.sqlapp.data.db.maintenance.purge.CountMode;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicyResult;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeTableResult;
 
 /**
  * Row purge through the plan and apply commands on PostgreSQL: regular and
@@ -52,9 +52,8 @@ class PostgresRowPurgeTest {
 
 	@BeforeAll
 	static void start() {
-		db = new PostgreSQLContainer("postgres:18.4").withDatabaseName("sqlapp_row_purge")
-				.withUsername("sqlapp_test").withPassword(UUID.randomUUID().toString())
-				.withCreateContainerCmdModifier(cmd -> cmd.getHostConfig()
+		db = new PostgreSQLContainer("postgres:18.4").withDatabaseName("sqlapp_row_purge").withUsername("sqlapp_test")
+				.withPassword(UUID.randomUUID().toString()).withCreateContainerCmdModifier(cmd -> cmd.getHostConfig()
 						.withPortBindings(new PortBinding(Binding.bindIp("127.0.0.1"), new ExposedPort(5432))));
 		db.start();
 		dataSource = new PGSimpleDataSource();
@@ -79,7 +78,8 @@ class PostgresRowPurgeTest {
 	}
 
 	private static long count(String table) throws SQLException {
-		try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement();
+		try (Connection connection = dataSource.getConnection();
+				Statement statement = connection.createStatement();
 				ResultSet rs = statement.executeQuery("SELECT count(*) FROM public." + table)) {
 			rs.next();
 			return rs.getLong(1);
@@ -164,8 +164,8 @@ class PostgresRowPurgeTest {
 				+ "CREATE TABLE public.%t_old PARTITION OF public.%t FOR VALUES FROM ('2019-01-01') TO ('2021-01-01'); "
 				+ "CREATE TABLE public.%t_new PARTITION OF public.%t DEFAULT; "
 				+ "CREATE INDEX %t_created ON public.%t (created_at)");
-		RowPurgeTableResult result = apply(policies(table, "    filters:\n      - column: status\n        equals: CLOSED\n"),
-				null);
+		RowPurgeTableResult result = apply(
+				policies(table, "    filters:\n      - column: status\n        equals: CLOSED\n"), null);
 		assertEquals(RowPurgeTableResult.Status.APPLIED, result.status(), result.message());
 		assertEquals(20, result.deletedRows());
 		assertEquals(10, count(table));
@@ -188,8 +188,9 @@ class PostgresRowPurgeTest {
 
 	@Test
 	void refusesATableWithoutAKeyOrReferencedByAForeignKey() throws Exception {
-		String keyless = table("CREATE TABLE public.%t (id bigint, created_at timestamp NOT NULL, status text NOT NULL); "
-				+ "CREATE INDEX %t_created ON public.%t (created_at)");
+		String keyless = table(
+				"CREATE TABLE public.%t (id bigint, created_at timestamp NOT NULL, status text NOT NULL); "
+						+ "CREATE INDEX %t_created ON public.%t (created_at)");
 		RowPurgePolicyResult result = plan(policies(keyless, ""), null).getRowPurgeResults().getFirst();
 		assertEquals(RowPurgePolicyResult.Status.VALIDATION_FAILED, result.status());
 		assertTrue(result.issues().stream().anyMatch(i -> i.code() == RowPurgePlanIssue.Code.NO_UNIQUE_KEY),

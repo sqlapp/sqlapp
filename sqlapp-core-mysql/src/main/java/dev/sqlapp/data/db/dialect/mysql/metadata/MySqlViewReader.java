@@ -52,7 +52,7 @@ public class MySqlViewReader extends AbstractISViewReader {
 		table.setSchemaName(getString(rs, TABLE_SCHEMA));
 		Boolean updatable = toBoolean(getString(rs, "IS_UPDATABLE"));
 		if (updatable != null) {
-			table.setReadonly(!updatable.booleanValue());
+			table.setReadOnly(!updatable.booleanValue());
 		}
 		table.setStatement(getString(rs, "VIEW_DEFINITION"));
 		MySqlDefiner.read(table.getSpecifics(), rs.getString("DEFINER"));

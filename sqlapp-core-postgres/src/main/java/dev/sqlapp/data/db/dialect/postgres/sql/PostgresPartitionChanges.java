@@ -16,11 +16,11 @@ import dev.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionBoundParse
 import dev.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionDdlFactory;
 import dev.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionKeyParser;
 import dev.sqlapp.data.db.dialect.postgres.util.PostgresSqlBuilder;
-import dev.sqlapp.data.db.partition.PartitionDdlFactory;
-import dev.sqlapp.data.db.partition.PartitionBound;
-import dev.sqlapp.data.db.partition.PartitionBoundValue;
-import dev.sqlapp.data.db.partition.PartitionKeyTypes;
-import dev.sqlapp.data.db.partition.StrictPartitionValueParser;
+import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBoundValue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKeyTypes;
+import dev.sqlapp.data.db.maintenance.partition.StrictPartitionValueParser;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Catalog;

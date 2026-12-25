@@ -71,24 +71,24 @@ public class SqlServer2016AlterTableFactory extends SqlServer2014AlterTableFacto
 		// Permit only the changes generated below. Never let the generic ALTER path
 		// silently discard other temporal properties or alter only the current table.
 		Table normalized = target.clone();
-		var oldConfig = original.getSystemVersioning() == null ? new SystemVersioning().setEnable(false)
+		var oldConfig = original.getSystemVersioning() == null ? new SystemVersioning().setEnabled(false)
 				: original.getSystemVersioning();
-		var nextConfig = target.getSystemVersioning() == null ? new SystemVersioning().setEnable(false)
+		var nextConfig = target.getSystemVersioning() == null ? new SystemVersioning().setEnabled(false)
 				: target.getSystemVersioning();
 		if (original.getSystemVersioning() != null && target.getSystemVersioning() == null)
 			throw unsupported(target,
-					"Removing systemVersioning configuration while keeping its period; set enable=false instead");
-		var normalizedConfig = nextConfig.clone().setEnable(oldConfig.isEnable());
+					"Removing systemVersioning configuration while keeping its period; set enabled=false instead");
+		var normalizedConfig = nextConfig.clone().setEnabled(oldConfig.isEnabled());
 		// A reader cannot resolve the former history relationship once versioning
 		// is off. Allow the caller to provide that explicit identity for re-enable.
-		if (!oldConfig.isEnable() && nextConfig.isEnable() && oldConfig.getHistoryTableName() == null
+		if (!oldConfig.isEnabled() && nextConfig.isEnabled() && oldConfig.getHistoryTableName() == null
 				&& oldConfig.getHistoryTableSchemaName() == null) {
 			normalizedConfig.setHistoryTableName(null).setHistoryTableSchemaName(null);
 		}
 		String oldRetention = SqlServerTemporalSupport.retention(original, getDialect());
 		String nextRetention = SqlServerTemporalSupport.retention(target, getDialect());
-		boolean enabling = !oldConfig.isEnable() && nextConfig.isEnable();
-		boolean disabling = oldConfig.isEnable() && !nextConfig.isEnable();
+		boolean enabling = !oldConfig.isEnabled() && nextConfig.isEnabled();
+		boolean disabling = oldConfig.isEnabled() && !nextConfig.isEnabled();
 		if (enabling || disabling && nextRetention == null) {
 			String key = SqlServerTemporalOptions.HISTORY_RETENTION_PERIOD;
 			if (oldConfig.getSpecifics().containsKey(key))
@@ -103,8 +103,8 @@ public class SqlServer2016AlterTableFactory extends SqlServer2014AlterTableFacto
 		normalized.setSystemVersioning(original.getSystemVersioning() == null ? null : oldConfig.clone());
 		String oldType = original.getSpecifics().get("temporal_type");
 		String nextType = target.getSpecifics().get("temporal_type");
-		if (expectedTemporalType(oldType, oldConfig.isEnable())
-				&& expectedTemporalType(nextType, nextConfig.isEnable())) {
+		if (expectedTemporalType(oldType, oldConfig.isEnabled())
+				&& expectedTemporalType(nextType, nextConfig.isEnabled())) {
 			if (oldType == null)
 				normalized.getSpecifics().remove("temporal_type");
 			else

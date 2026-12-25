@@ -4,7 +4,7 @@
 	<schemas>
 		<schema name="PUBLIC">
 			<tables>
-				<table name="ACCOUNTS_RECEIVABLE" readonly="false" tableType="Memory">
+				<table name="ACCOUNTS_RECEIVABLE" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="CUSTOMER_ID" dataType="BIGINT"/>
 						<column name="BALANCE_AMOUNT" dataType="DECIMAL" length="15" notNull="true"/>
@@ -41,7 +41,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="CUSTOMERS" readonly="false" tableType="Memory">
+				<table name="CUSTOMERS" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="CUSTOMER_ID" dataType="BIGINT" notNull="true" identity="true"/>
 						<column name="CUSTOMER_CODE" dataType="VARCHAR" length="20" notNull="true"/>
@@ -75,7 +75,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="INVENTORY_BALANCES" readonly="false" tableType="Memory">
+				<table name="INVENTORY_BALANCES" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="WAREHOUSE_ID" dataType="BIGINT" notNull="true"/>
 						<column name="PRODUCT_ID" dataType="BIGINT" notNull="true"/>
@@ -129,7 +129,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="INVENTORY_TRANSACTIONS" readonly="false" tableType="Memory">
+				<table name="INVENTORY_TRANSACTIONS" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="INVENTORY_TRANSACTION_ID" dataType="BIGINT" notNull="true" identity="true"/>
 						<column name="WAREHOUSE_ID" dataType="BIGINT" notNull="true"/>
@@ -184,7 +184,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="INVOICES" readonly="false" tableType="Memory">
+				<table name="INVOICES" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="INVOICE_ID" dataType="BIGINT" notNull="true" identity="true"/>
 						<column name="INVOICE_NO" dataType="VARCHAR" length="30" notNull="true"/>
@@ -233,7 +233,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="INVOICE_DETAILS" readonly="false" tableType="Memory">
+				<table name="INVOICE_DETAILS" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="INVOICE_DETAIL_ID" dataType="BIGINT" notNull="true" identity="true"/>
 						<column name="INVOICE_ID" dataType="BIGINT" notNull="true"/>
@@ -286,7 +286,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="ORDERS" readonly="false" tableType="Memory">
+				<table name="ORDERS" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="ORDER_ID" dataType="BIGINT" notNull="true" identity="true"/>
 						<column name="ORDER_NO" dataType="VARCHAR" length="30" notNull="true"/>
@@ -335,7 +335,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="ORDER_DETAILS" readonly="false" tableType="Memory">
+				<table name="ORDER_DETAILS" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="ORDER_DETAIL_ID" dataType="BIGINT" notNull="true" identity="true"/>
 						<column name="ORDER_ID" dataType="BIGINT" notNull="true"/>
@@ -403,7 +403,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="PAYMENT_TERMS" readonly="false" tableType="Memory">
+				<table name="PAYMENT_TERMS" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="PAYMENT_TERM_ID" dataType="BIGINT" notNull="true" identity="true"/>
 						<column name="CLOSING_DAY" dataType="INT"/>
@@ -426,7 +426,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="PRODUCTS" readonly="false" tableType="Memory">
+				<table name="PRODUCTS" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="PRODUCT_ID" dataType="BIGINT" notNull="true" identity="true"/>
 						<column name="PRODUCT_CODE" dataType="VARCHAR" length="30" notNull="true"/>
@@ -460,7 +460,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="PRODUCT_PRICES" readonly="false" tableType="Memory">
+				<table name="PRODUCT_PRICES" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="PRODUCT_PRICE_ID" dataType="BIGINT" notNull="true" identity="true"/>
 						<column name="PRODUCT_ID" dataType="BIGINT" notNull="true"/>
@@ -499,7 +499,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="RECEIPTS" readonly="false" tableType="Memory">
+				<table name="RECEIPTS" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="RECEIPT_ID" dataType="BIGINT" notNull="true" identity="true"/>
 						<column name="RECEIPT_NO" dataType="VARCHAR" length="30" notNull="true"/>
@@ -548,7 +548,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="RECEIPT_ALLOCATIONS" readonly="false" tableType="Memory">
+				<table name="RECEIPT_ALLOCATIONS" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="RECEIPT_ALLOCATION_ID" dataType="BIGINT" notNull="true" identity="true"/>
 						<column name="RECEIPT_ID" dataType="BIGINT" notNull="true"/>
@@ -601,7 +601,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="SALES_RETURNS" readonly="false" tableType="Memory">
+				<table name="SALES_RETURNS" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="SALES_RETURN_ID" dataType="BIGINT" notNull="true" identity="true"/>
 						<column name="CUSTOMER_ID" dataType="BIGINT" notNull="true"/>
@@ -638,7 +638,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="SALES_RETURN_DETAILS" readonly="false" tableType="Memory">
+				<table name="SALES_RETURN_DETAILS" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="SALES_RETURN_DETAIL_ID" dataType="BIGINT" notNull="true" identity="true"/>
 						<column name="SALES_RETURN_ID" dataType="BIGINT" notNull="true"/>
@@ -691,7 +691,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="SHIPMENTS" readonly="false" tableType="Memory">
+				<table name="SHIPMENTS" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="SHIPMENT_ID" dataType="BIGINT" notNull="true" identity="true"/>
 						<column name="SHIPMENT_NO" dataType="VARCHAR" length="30" notNull="true"/>
@@ -723,7 +723,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="SHIPMENT_DETAILS" readonly="false" tableType="Memory">
+				<table name="SHIPMENT_DETAILS" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="SHIPMENT_DETAIL_ID" dataType="BIGINT" notNull="true" identity="true"/>
 						<column name="SHIPMENT_ID" dataType="BIGINT" notNull="true"/>
@@ -776,7 +776,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="TAX_RATES" readonly="false" tableType="Memory">
+				<table name="TAX_RATES" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="TAX_RATE_ID" dataType="BIGINT" notNull="true" identity="true"/>
 						<column name="TAX_CODE" dataType="VARCHAR" length="20" notNull="true"/>
@@ -800,7 +800,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="WAREHOUSES" readonly="false" tableType="Memory">
+				<table name="WAREHOUSES" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="WAREHOUSE_ID" dataType="BIGINT" notNull="true" identity="true"/>
 						<column name="WAREHOUSE_CODE" dataType="VARCHAR" length="20"/>
@@ -832,7 +832,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="changelog" readonly="false" tableType="Memory">
+				<table name="changelog" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="change_number" dataType="BIGINT" notNull="true"/>
 						<column name="applied_by" dataType="VARCHAR" length="255"/>

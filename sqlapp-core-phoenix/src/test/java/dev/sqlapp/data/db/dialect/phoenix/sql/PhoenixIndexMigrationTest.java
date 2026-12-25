@@ -79,11 +79,11 @@ class PhoenixIndexMigrationTest {
 			final var index = new Index("idx");
 			index.getColumns().add(include ? "a" : "b");
 			if (include)
-				index.getIncludes().add("b");
+				index.getIncludedColumns().add("b");
 			original.getIndexes().add(index);
 			final var target = original.clone();
 			final var updated = target.getIndexes().get(0);
-			final var reference = (include ? updated.getIncludes() : updated.getColumns()).get(0);
+			final var reference = (include ? updated.getIncludedColumns() : updated.getColumns()).get(0);
 			reference.getSpecifics().put(PhoenixCreateTableFactory.COLUMN_FAMILY, "details");
 			final var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
 			assertTrue(registry.createSql(original.diff(target), SqlType.ALTER).isEmpty());
@@ -119,14 +119,14 @@ class PhoenixIndexMigrationTest {
 		final var original = table();
 		final var index = new Index("idx");
 		index.getColumns().add("a", Order.Asc);
-		index.getIncludes().add("b");
+		index.getIncludedColumns().add("b");
 		original.getIndexes().add(index);
 		final var target = original.clone();
 		final var updated = target.getIndexes().get(0);
-		updated.getIncludes().get(0).setOrder(Order.Desc);
+		updated.getIncludedColumns().get(0).setOrder(Order.Desc);
 		final var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
 		assertTrue(registry.createSql(original.diff(target), SqlType.ALTER).isEmpty());
-		assertEquals(Order.Desc, updated.getIncludes().get(0).getOrder());
+		assertEquals(Order.Desc, updated.getIncludedColumns().get(0).getOrder());
 		updated.getColumns().get(0).setOrder(Order.Desc);
 		final var operations = registry.createSql(original.diff(target), SqlType.ALTER);
 		assertEquals(2, operations.size());
@@ -212,7 +212,7 @@ class PhoenixIndexMigrationTest {
 			final var target = original.clone();
 			final var index = new Index("by_value");
 			index.getColumns().add("b", Order.Desc);
-			index.getIncludes().add("a");
+			index.getIncludedColumns().add("a");
 			index.getSpecifics().put("phoenix.indexType", "LOCAL");
 			target.getIndexes().add(index);
 			final Table restored = SchemaUtils.readXml(new java.io.StringReader(target.asXml()));
@@ -309,7 +309,7 @@ class PhoenixIndexMigrationTest {
 			final var index = new Index("idx");
 			index.getColumns().add(include ? "b" : "a");
 			if (include)
-				index.getIncludes().add("a");
+				index.getIncludedColumns().add("a");
 			original.getIndexes().add(index);
 			final var target = original.clone();
 			target.getColumns().remove("a");

@@ -858,6 +858,99 @@ get their new version when their root batch has run, also when a later batch fai
 SQL that you write yourself must check and increment the version itself. With Spring,
 a conflict becomes an `OptimisticLockingFailureException`.
 
+### Audit values
+
+Mark the properties that record when and by whom a row was written. The client sets
+them on `insert`, `update` and their batch forms:
+
+```java
+public class Employee {
+    @DbId
+    private Long id;
+    private String name;
+    @DbCreatedAt
+    private LocalDateTime createdAt;
+    @DbUpdatedAt
+    private LocalDateTime updatedAt;
+    @DbCreatedBy
+    private String createdBy;
+    @DbUpdatedBy
+    private String updatedBy;
+    // getters and setters
+}
+
+SqlappJdbcClient jdbc = SqlappJdbcClient.builder(dataSource)
+        .auditClock(Clock.system(ZoneId.of("Asia/Tokyo")))
+        .auditActorProvider(() -> currentUser.id())
+        .register(Employee.class)
+        .build();
+```
+
+Without annotations, use `EntityMapping.createdAt("createdAt")`, `updatedAt(...)`,
+`createdBy(...)` and `updatedBy(...)`; a programmatic role replaces the annotation of
+that role. A type has at most one property per role and a property at most one role.
+
+| Operation | `@DbCreatedAt`, `@DbCreatedBy` | `@DbUpdatedAt`, `@DbUpdatedBy` |
+|---|---|---|
+| `insert`, `batchInsert` | Set only when the property is null | Always set |
+| `update`, `updateColumns`, `batchUpdate` | Left out of the SET; the stored value stays | Always set, also when `updateColumns` does not name them |
+| `delete`, `batchDelete` | Not set | Not set |
+| `merge`, `insertNotExists` and their batch forms | Refused | Refused |
+
+One call takes one time and one actor for all its inputs. The clock and the provider
+are called only when an input needs their value, so a delete calls neither. Times are
+`Instant`, `OffsetDateTime` or `LocalDateTime`; the clock's zone gives the local and
+offset values, and the default `Clock.systemDefaultZone()` uses the JVM zone, which can
+differ between hosts. A `LocalDateTime` maps a `TIMESTAMP` column and the other two a
+`TIMESTAMP WITH TIME ZONE` column. A time is rounded half up to the fractional seconds
+of the column, from the Schema or else the dialect's default, carrying into the next
+second, so that the value set is the value stored. Times are the client's, not commit
+times. Actors are `String`, `UUID`, `Byte`, `Short`, `Integer`, `Long`, `BigInteger` or
+`BigDecimal`, converted from the provider's value. A missing provider, a null actor or
+a value that does not convert fails with `INVALID_INPUT` before any SQL runs; no actor
+is invented. The clock and the provider run on the calling thread after the transaction
+check, so with Spring they run inside the current transaction and a provider can read
+thread-bound context, such as the authenticated user.
+
+Mutable entities receive the values after the write succeeded, like a new
+[version](#optimistic-locking); records keep theirs, and
+`result.generatedValuesOf(entity)` has them in both cases. A failed write sets nothing.
+An update that matched no row, or whose count the driver did not report, reports no
+audit values. `useDatabaseDefault` and `defaultWhenNull` cannot name these properties,
+and `updateColumns` cannot name created ones.
+
+With `source = AuditSource.DATABASE`, for example
+`@DbCreatedAt(source = AuditSource.DATABASE)`, the client leaves the column out of
+INSERT and UPDATE so that a column default or trigger sets it. The value is not read
+back and the property is not changed: read the row again when you need it. The annotation creates neither the
+default nor the trigger; the Java schema declaration reports `DATABASE_AUDIT_VALUE` as
+a reminder.
+
+[Object trees](#object-trees) and [tree sessions](#tree-session) set the values of
+inserted and updated entities, with one time and actor for each root batch: its roots
+and all their descendants share them, and the next batch takes new ones. An entity
+receives its values when its root batch has run, and keeps them when a later batch
+fails. A tree update without a version property does not detect that it matched no
+row, so check such updates with a version when the reported values must be stored ones.
+
+With Spring, a write inside a transaction that Spring later rolls back keeps the values
+in memory; read the rows again before you retry. With Spring Boot, configure the clock
+and the provider with a `SqlappJdbcClientCustomizer` bean:
+
+```java
+@Bean
+SqlappJdbcClientCustomizer auditValues(Clock clock) {
+    return builder -> builder.auditClock(clock)
+            .auditActorProvider(() -> SecurityContextHolder.getContext().getAuthentication().getName());
+}
+```
+
+To keep historical values, for example in a data migration, write them with a second
+class of the same table that has no audit roles. [Bulk input](#bulk-input-from-java)
+and [file imports](#importing-files) refuse a type whose audit values the application
+sets, and leave database-set audit columns to the database. SQL that you write yourself
+sets no audit values.
+
 ### Merge (UPSERT)
 
 `merge(entity)` and `batchMerge(entities)` insert or update with the dialect's

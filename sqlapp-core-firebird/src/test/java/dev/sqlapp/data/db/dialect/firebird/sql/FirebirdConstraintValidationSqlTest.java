@@ -18,7 +18,7 @@ class FirebirdConstraintValidationSqlTest {
 	@Test
 	void checksRejectDisabledDeferredAndEmptyExpressionsAcrossEntryPoints() {
 		var registry = DialectHolder.defaultDialect25.createSqlFactoryRegistry();
-		for (CheckConstraint check : new CheckConstraint[] { new CheckConstraint("ck", "ID>0").setEnable(false),
+		for (CheckConstraint check : new CheckConstraint[] { new CheckConstraint("ck", "ID>0").setEnabled(false),
 				new CheckConstraint("ck", "ID>0").setDeferrability(Deferrability.InitiallyDeferred),
 				new CheckConstraint("ck", " ") }) {
 			Table table = table("t");
@@ -33,7 +33,7 @@ class FirebirdConstraintValidationSqlTest {
 	void inlineChecksAndAlterUseTheSameValidation() {
 		Table original = table("t");
 		Table target = original.clone();
-		target.getColumns().get(0).setCheckConstraint(new CheckConstraint("inline", "ID>0").setEnable(false));
+		target.getColumns().get(0).setCheckConstraint(new CheckConstraint("inline", "ID>0").setEnabled(false));
 		var registry = DialectHolder.defaultDialect25.createSqlFactoryRegistry();
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(target, SqlType.CREATE));
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(original.diff(target), SqlType.ALTER));

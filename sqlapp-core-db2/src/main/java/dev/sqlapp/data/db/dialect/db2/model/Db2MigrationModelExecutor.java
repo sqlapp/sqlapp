@@ -28,7 +28,7 @@ import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
-import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
+import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition;
 import dev.sqlapp.jdbc.transform.AbstractMigrationModelExecutor;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
 import dev.sqlapp.jdbc.transform.MigrationModelOutputColumns;
@@ -165,7 +165,7 @@ public final class Db2MigrationModelExecutor extends AbstractMigrationModelExecu
 
 	/** Db2 needs a FROM clause and has no untyped NULL in a select list. */
 	@Override
-	public String fixtureRelation(MigrationModelUnitTest.Fixture fixture) {
+	public String fixtureRelation(MigrationModelUnitTestDefinition.Fixture fixture) {
 		if (fixture.sql() == null && fixture.rows().isEmpty())
 			return "(SELECT " + fixture.columns().stream().map(c -> "CAST(NULL AS VARCHAR(1)) AS " + identifier(c))
 					.collect(Collectors.joining(", ")) + " FROM SYSIBM.SYSDUMMY1 WHERE 1=0)";

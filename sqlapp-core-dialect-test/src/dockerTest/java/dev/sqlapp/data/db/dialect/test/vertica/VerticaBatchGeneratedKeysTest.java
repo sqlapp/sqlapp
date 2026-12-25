@@ -191,7 +191,7 @@ class VerticaBatchGeneratedKeysTest {
 			var check = table.getConstraints().stream().filter(CheckConstraint.class::isInstance)
 					.map(CheckConstraint.class::cast).findFirst().orElseThrow();
 			assertEquals("ck_metadata_table_code", check.getName());
-			assertTrue(check.isEnable());
+			assertTrue(check.isEnabled());
 			assertTrue(table.getSpecifics().get("PARTITION_EXPRESSION").toLowerCase().contains("id"));
 			var child = schema.getTables().stream().filter(t -> "metadata_child".equalsIgnoreCase(t.getName()))
 					.findFirst().orElseThrow();
@@ -246,7 +246,7 @@ class VerticaBatchGeneratedKeysTest {
 			assertNotNull(textIndex.getSpecifics().get("TOKENIZER_NAME"));
 			var event = schema.getEvents().stream()
 					.filter(e -> "metadata_schedule_trigger".equalsIgnoreCase(e.getName())).findFirst().orElseThrow();
-			assertTrue(event.isEnable());
+			assertTrue(event.isEnabled());
 			assertEquals(EventType.Recurring, event.getEventType());
 			assertEquals("metadata_scheduled_procedure", event.getSpecifics().get("PROCEDURE_NAME"));
 			assertEquals("metadata_schedule", event.getSpecifics().get("SCHEDULE_NAME"));

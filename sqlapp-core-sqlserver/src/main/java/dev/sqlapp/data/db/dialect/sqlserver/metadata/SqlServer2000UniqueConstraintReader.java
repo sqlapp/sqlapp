@@ -89,7 +89,7 @@ public class SqlServer2000UniqueConstraintReader extends UniqueConstraintReader 
 		obj.setTableName(getString(rs, TABLE_NAME));
 		obj.setPrimaryKey(rs.getInt("is_primary_key") == 1);
 		obj.setIndexType(SqlServerUtils.getIndexType(rs.getInt("type")));
-		obj.setEnable(rs.getInt("is_disabled") != 1);
+		obj.setEnabled(rs.getInt("is_disabled") != 1);
 		SqlServerIndexOptions.setAllUniqueConstraint(rs, obj);
 		setSpecifics(rs, FILE_GROUP_NAME, obj);
 		return obj;

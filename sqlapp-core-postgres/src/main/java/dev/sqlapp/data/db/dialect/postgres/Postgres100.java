@@ -87,7 +87,7 @@ public class Postgres100 extends Postgres96 {
 	}
 
 	@Override
-	public dev.sqlapp.data.db.partition.PartitionDdlFactory createPartitionDdlFactory() {
+	public dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory createPartitionDdlFactory() {
 		if (!supportsPartitionMaintenance()) {
 			return null;
 		}
@@ -95,7 +95,7 @@ public class Postgres100 extends Postgres96 {
 	}
 
 	@Override
-	public dev.sqlapp.data.db.partition.PartitionInspector createPartitionInspector() {
+	public dev.sqlapp.data.db.maintenance.partition.PartitionInspector createPartitionInspector() {
 		if (!supportsPartitionMaintenance()) {
 			return null;
 		}
@@ -103,7 +103,7 @@ public class Postgres100 extends Postgres96 {
 	}
 
 	@Override
-	public dev.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
+	public dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport createPartitionApplySupport() {
 		if (!supportsPartitionMaintenance()) {
 			return null;
 		}
@@ -112,10 +112,11 @@ public class Postgres100 extends Postgres96 {
 
 	/**
 	 * Row purge, where partition maintenance is supported: it uses the same run
-	 * lock. See {@link dev.sqlapp.data.db.dialect.postgres.purge.PostgresRowPurgeSupport}.
+	 * lock. See
+	 * {@link dev.sqlapp.data.db.dialect.postgres.purge.PostgresRowPurgeSupport}.
 	 */
 	@Override
-	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		if (!supportsPartitionMaintenance()) {
 			return null;
 		}

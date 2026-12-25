@@ -26,7 +26,7 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelSource;
-import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
+import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition;
 import dev.sqlapp.jdbc.transform.AbstractMigrationModelExecutor;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
 import dev.sqlapp.jdbc.transform.MigrationModelOutputColumns;
@@ -59,7 +59,7 @@ public final class SqliteMigrationModelExecutor extends AbstractMigrationModelEx
 	}
 
 	@Override
-	public String fixtureRelation(MigrationModelUnitTest.Fixture fixture) {
+	public String fixtureRelation(MigrationModelUnitTestDefinition.Fixture fixture) {
 		return unionFixtureRelation(fixture);
 	}
 

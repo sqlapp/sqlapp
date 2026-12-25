@@ -21,8 +21,8 @@ import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelPlan;
 import dev.sqlapp.data.schemas.migration.MigrationModelReferences;
 import dev.sqlapp.data.schemas.migration.MigrationModelReferences.Kind;
-import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
-import dev.sqlapp.data.schemas.migration.MigrationTransformationTest;
+import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition;
+import dev.sqlapp.data.schemas.migration.MigrationTransformationTestDefinition;
 import dev.sqlapp.data.schemas.migration.MigrationTransformPlan;
 import dev.sqlapp.data.schemas.migration.MigrationTreeStep;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataSession;
@@ -571,14 +571,14 @@ public final class MigrationModelRunner {
 	 * and source referenced by the tested model must have a fixture.
 	 */
 	public static List<MigrationTransformationTestResult> test(final Connection connection,
-			final MigrationModelPlan plan, final List<MigrationModelUnitTest> unitTests) throws SQLException {
+			final MigrationModelPlan plan, final List<MigrationModelUnitTestDefinition> unitTests) throws SQLException {
 		Objects.requireNonNull(plan, "plan");
 		if (unitTests.isEmpty()) {
 			return List.of();
 		}
 		final MigrationModelExecutor executor = MigrationModelExecutorResolver.resolve(connection);
-		final List<MigrationTransformationTest> tests = new ArrayList<>();
-		for (final MigrationModelUnitTest unitTest : unitTests) {
+		final List<MigrationTransformationTestDefinition> tests = new ArrayList<>();
+		for (final MigrationModelUnitTestDefinition unitTest : unitTests) {
 			final MigrationModel model = plan.model(unitTest.model());
 			final java.util.Map<String, String> fixtures = new java.util.LinkedHashMap<>();
 			final String body = MigrationModelReferences.resolve(model.sql(), reference -> {
@@ -589,7 +589,7 @@ public final class MigrationModelRunner {
 					// rendered when the test builds from all rows.
 					return executor.identifier(name);
 				}
-				final MigrationModelUnitTest.Fixture fixture = unitTest.given().entrySet().stream()
+				final MigrationModelUnitTestDefinition.Fixture fixture = unitTest.given().entrySet().stream()
 						.filter(entry -> entry.getKey().equalsIgnoreCase(name)).map(java.util.Map.Entry::getValue)
 						.findFirst().orElseThrow(() -> new IllegalArgumentException("Unit test " + unitTest.id()
 								+ " has no fixture for " + name + ", which model " + model.name() + " reads."));
@@ -609,7 +609,7 @@ public final class MigrationModelRunner {
 			if (model.isIncremental()) {
 				parameters.put(MigrationModel.INCREMENTAL_PARAMETER, unitTest.incremental());
 			}
-			tests.add(new MigrationTransformationTest(unitTest.id(), sql, parameters, unitTest.expectedRows(),
+			tests.add(new MigrationTransformationTestDefinition(unitTest.id(), sql, parameters, unitTest.expectedRows(),
 					unitTest.ordered()));
 		}
 		return MigrationTransformationTestRunner.run(connection, tests, executor::prepareParameters);

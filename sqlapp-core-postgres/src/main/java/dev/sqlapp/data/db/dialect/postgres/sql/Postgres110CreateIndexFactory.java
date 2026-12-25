@@ -39,10 +39,10 @@ public class Postgres110CreateIndexFactory extends Postgres95CreateIndexFactory 
 
 	@Override
 	protected void addIncludes(final Index obj, final Table table, final PostgresSqlBuilder builder) {
-		if (!CommonUtils.isEmpty(obj.getIncludes())) {
+		if (!CommonUtils.isEmpty(obj.getIncludedColumns())) {
 			builder.lineBreak().include().space().brackets(() -> {
 				builder.space();
-				builder.names(obj.getIncludes());
+				builder.names(obj.getIncludedColumns());
 				builder.space();
 			});
 		}

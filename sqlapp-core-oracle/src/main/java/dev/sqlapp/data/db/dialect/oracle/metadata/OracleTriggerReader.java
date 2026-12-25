@@ -97,7 +97,7 @@ public class OracleTriggerReader extends TriggerReader {
 			trigger.setActionTiming("INSTEAD OF");
 		}
 		trigger.setActionCondition(actionCondition);
-		trigger.setEnable("ENABLED".equalsIgnoreCase(status));
+		trigger.setEnabled("ENABLED".equalsIgnoreCase(status));
 		trigger.setActionReferenceOldRow(":OLD");
 		trigger.setActionReferenceNewRow(":NEW");
 		trigger.setTableSchemaName(tableOwner);

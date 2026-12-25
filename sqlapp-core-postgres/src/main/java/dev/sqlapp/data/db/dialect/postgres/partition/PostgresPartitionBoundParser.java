@@ -3,8 +3,8 @@ package dev.sqlapp.data.db.dialect.postgres.partition;
 import java.util.ArrayList;
 import java.util.List;
 
-import dev.sqlapp.data.db.partition.PartitionBound;
-import dev.sqlapp.data.db.partition.PartitionBoundValue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBoundValue;
 
 /**
  * Reads a partition bound written by {@code pg_get_expr(relpartbound, oid)}.

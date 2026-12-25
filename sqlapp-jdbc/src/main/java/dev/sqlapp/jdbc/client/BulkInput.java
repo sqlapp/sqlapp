@@ -146,12 +146,15 @@ public final class BulkInput<T> extends InputSettings {
 		final List<Column> columns = selected != null ? selected.stream().map(this::resolve).toList()
 				: binding.table().getColumns().stream().filter(column -> {
 					final var property = binding.propertyForColumn(column.getName());
-					return property != null && property.writable() && !column.isHidden()
+					return property != null && property.writable() && !column.isHidden() && property.audit() == null
 							&& (column.isIdentity() ? keepIdentity : !property.generated());
 				}).toList();
 		for (final Column column : columns) {
 			if (binding.propertyForColumn(column.getName()) == null)
 				throw new IllegalArgumentException("Bulk column is not mapped: " + column.getName());
+			if (binding.propertyForColumn(column.getName()).audit() != null)
+				throw ImportColumns.unsupported(
+						"The database sets audit column " + column.getName() + "; leave it out of the bulk columns");
 			if (column.getArrayDimension() > 0)
 				throw ImportColumns.unsupported("Java bulk array columns are not supported: " + column.getName());
 		}

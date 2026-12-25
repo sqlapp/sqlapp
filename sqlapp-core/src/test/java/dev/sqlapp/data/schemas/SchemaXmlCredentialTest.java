@@ -27,8 +27,8 @@ class SchemaXmlCredentialTest {
 	private static Catalog catalog() {
 		Catalog catalog = new Catalog("C");
 		catalog.getUsers().add(new User("U").setPassword(SECRET));
-		catalog.getPublicDbLinks().add(new PublicDbLink("P").setUserId("pu").setPassword(SECRET)
-				.setPasswordEncrypted(true));
+		catalog.getPublicDbLinks()
+				.add(new PublicDbLink("P").setUserId("pu").setPassword(SECRET).setPasswordEncrypted(true));
 		Schema schema = new Schema("S");
 		catalog.getSchemas().add(schema);
 		schema.getDbLinks().add(new DbLink("D").setUserId("du").setPassword(SECRET).setPasswordEncrypted(true));
@@ -74,10 +74,8 @@ class SchemaXmlCredentialTest {
 				{ "dbLink", "passwordEncrypted=\"true\"", "schema" }, { "tableLink", "password=\"x\"", "schema" } };
 		for (String[] c : cases) {
 			String element = "<" + c[0] + "s><" + c[0] + " name=\"X\" " + c[1] + "/></" + c[0] + "s>";
-			String input = "<catalog name=\"C\">"
-					+ (c[2].equals("catalog") ? element
-							: "<schemas><schema name=\"S\">" + element + "</schema></schemas>")
-					+ "</catalog>";
+			String input = "<catalog name=\"C\">" + (c[2].equals("catalog") ? element
+					: "<schemas><schema name=\"S\">" + element + "</schema></schemas>") + "</catalog>";
 			assertThrows(XMLStreamException.class, () -> load(input, false), input);
 			load(input, true);
 		}

@@ -63,14 +63,14 @@ public class PostgresTriggerFactoryTest extends AbstractPostgresSqlFactoryTest {
 		Trigger trigger = getTrigger("triggerA").setSchemaName("tenant");
 		sqlFactoryRegistry.getOptions().setDecorateSchemaName(true);
 		assertEquals(1, sqlFactoryRegistry.createSql(trigger, SqlType.CREATE).size());
-		trigger.setEnable(false);
+		trigger.setEnabled(false);
 		var disabled = sqlFactoryRegistry.createSql(trigger, SqlType.CREATE);
 		assertEquals(2, disabled.size());
 		assertTrue(disabled.get(1).getSqlText().contains("DISABLE TRIGGER"));
 		assertTrue(disabled.get(1).getSqlText().contains("tenant."));
 		assertTrue(disabled.get(1).getSqlText().contains("tableA"));
 		for (String mode : List.of("ALWAYS", "REPLICA")) {
-			trigger.setEnable(true);
+			trigger.setEnabled(true);
 			trigger.getSpecifics().put(Postgres90CreateTriggerFactory.FIRING_MODE, mode);
 			var enabled = sqlFactoryRegistry.createSql(trigger, SqlType.CREATE);
 			assertEquals(2, enabled.size());
@@ -79,14 +79,14 @@ public class PostgresTriggerFactoryTest extends AbstractPostgresSqlFactoryTest {
 		trigger.getSpecifics().put(Postgres90CreateTriggerFactory.FIRING_MODE, "invalid");
 		assertThrows(IllegalArgumentException.class, () -> sqlFactoryRegistry.createSql(trigger, SqlType.CREATE));
 		trigger.getSpecifics().clear();
-		Trigger missingTable = new Trigger("missing").setEnable(false);
+		Trigger missingTable = new Trigger("missing").setEnabled(false);
 		assertThrows(IllegalArgumentException.class, () -> sqlFactoryRegistry.createSql(missingTable, SqlType.CREATE));
 	}
 
 	@Test
 	void recreatesTriggerCommentWithQuotedIdentifiersAndEscapedText() {
 		Trigger trigger = getTrigger("Trigger Name").setSchemaName("tenant");
-		trigger.setRemarks("日本語 'quoted'").setEnable(false);
+		trigger.setRemarks("日本語 'quoted'").setEnabled(false);
 		sqlFactoryRegistry.getOptions().setDecorateSchemaName(true);
 		var operations = sqlFactoryRegistry.createSql(trigger, SqlType.CREATE);
 		assertEquals(3, operations.size());
@@ -99,7 +99,7 @@ public class PostgresTriggerFactoryTest extends AbstractPostgresSqlFactoryTest {
 //	public void testAlter1() {
 //		Trigger obj1 = getTrigger("triggerA");
 //		Trigger obj2 = getTrigger("triggerB");
-//		obj2.setEnable(false);
+//		obj2.setEnabled(false);
 //		DbObjectDifference diff=obj1.diff(obj2);
 //		List<SqlOperation> list = sqlFactoryRegistry.createSql(diff);
 //		SqlOperation operation = CommonUtils.first(list);
@@ -111,7 +111,7 @@ public class PostgresTriggerFactoryTest extends AbstractPostgresSqlFactoryTest {
 	private Trigger getTrigger(String name) {
 		Trigger obj = new Trigger(name);
 		obj.setTableName("tableA");
-		obj.setEnable(true);
+		obj.setEnabled(true);
 		obj.setStatement(getResource("trigger_statement1.sql"));
 		return obj;
 	}

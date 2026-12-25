@@ -52,7 +52,7 @@ public final class Db2HostDefinitionFactories {
 		@Override
 		public List<SqlOperation> createSql(Trigger trigger) {
 			requireDefinition(trigger.getDefinition(), "TRIGGER", trigger.getName());
-			if (!trigger.isEnable())
+			if (!trigger.isEnabled())
 				throw new IllegalArgumentException(
 						"Disabled host trigger requires an explicit enable/disable restore plan: " + trigger.getName());
 			return super.createSql(trigger);

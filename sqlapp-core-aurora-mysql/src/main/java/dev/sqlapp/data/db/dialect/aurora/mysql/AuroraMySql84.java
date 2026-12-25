@@ -3,9 +3,9 @@ package dev.sqlapp.data.db.dialect.aurora.mysql;
 
 import dev.sqlapp.data.db.dialect.mysql.MySql840;
 import dev.sqlapp.data.db.dialect.mysql.MySqlTinyInt1Mapping;
-import dev.sqlapp.data.db.partition.PartitionApplySupport;
-import dev.sqlapp.data.db.partition.PartitionDdlFactory;
-import dev.sqlapp.data.db.partition.PartitionInspector;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
 
 /** Experimental Aurora MySQL 8.4 baseline. */
 public class AuroraMySql84 extends MySql840 implements AuroraMySQL {
@@ -56,7 +56,7 @@ public class AuroraMySql84 extends MySql840 implements AuroraMySQL {
 
 	/** Row purge is not verified on Aurora MySQL; MySQL behavior is not assumed. */
 	@Override
-	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return null;
 	}
 }

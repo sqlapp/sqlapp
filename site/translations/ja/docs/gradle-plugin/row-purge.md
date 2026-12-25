@@ -11,8 +11,9 @@
 計画も適用も、削除される行を報告するだけです。
 
 対応するデータベース: PostgreSQL 10 以降、MySQL 8.0 以降、MariaDB 10.5 以降、Oracle Database 18c 以降、
-Db2 LUW 11.5 以降、SAP HANA 2.0 以降(いずれも通常の表とパーティション表)と H2 2.x(テストと組み込み用)。
-CockroachDB、Aurora MySQL、YugabyteDB、Informix、SQL Server を含むほかのデータベースは `UNSUPPORTED` と報告します。次に対応する予定のデータベースを含む設計は
+SQL Server 2016 SP1 以降、Db2 LUW 11.5 以降、SAP HANA 2.0 以降(いずれも通常の表とパーティション表)と
+H2 2.x(テストと組み込み用)。CockroachDB、Aurora MySQL、YugabyteDB、Informix を含むほかのデータベースは
+`UNSUPPORTED` と報告します。次に対応する予定のデータベースを含む設計は
 [行パージのメンテナンス](../development/row-purge-maintenance.md)にあります。
 
 ## 最小の例 {#minimal-example}
@@ -159,6 +160,12 @@ maintenance/runs/20261225T030000Z-<run id>/
   ロックタイムアウトがないため、行ロックを待つバッチを止めるのは `statementTimeout` だけです。ユーザーには表の
   `DELETE` と `SELECT` が必要です。実行ロックは、ユーザーが実行できれば `DBMS_LOCK`、できなければ JVM の中だけに
   あり、`IN_JVM_RUN_LOCK` の警告を出します。
+- **SQL Server**: `DELETE TOP (?)`。一意キーは不要です。`skipLocked` は `UNSUPPORTED_OPTION` で拒否します。
+  `READPAST` が飛ばすのは読む索引のロックだけなので、ほかの列を更新したトランザクションのロックではバッチが待ちます。
+  ロックされた行があるとバッチは `lockTimeout` まで待ちます。再試行するには `maxRetriesPerBatch` を設定してください。
+  システム バージョン管理のテンポラル表、履歴表、メモリ最適化表、外部表、FileTable には対応しません。ユーザーには
+  表の `DELETE` と `SELECT` が必要です。実行ロックは、パーティション保守・索引保守と共通のセッション アプリケーション
+  ロックです。
 - **Db2 LUW**: `DELETE ... FETCH FIRST CAST(? AS INTEGER) ROWS ONLY`。一意キーは不要で、`skipLocked` には
   対応しません。削除した行が履歴表に移るため、システム期間テンポラル表には対応しません。`lockTimeout` は
   `SET CURRENT LOCK TIMEOUT` です。実行ロックは Db2 12 以降では `DBMS_LOCK`、Db2 11.5 では JVM の中だけにあり、

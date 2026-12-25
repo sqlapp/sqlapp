@@ -22,19 +22,19 @@ class FirebirdAnalyzeSqlTest {
 	@Test
 	void rejectsInactiveMissingAndDiffIndexTargets() {
 		var registry = DialectHolder.defaultDialect50.createSqlFactoryRegistry();
-		Index index = new Index("inactive").setEnable(false);
+		Index index = new Index("inactive").setEnabled(false);
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(index, SqlType.ANALYZE));
-		assertFalse(index.isEnable());
+		assertFalse(index.isEnabled());
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(new Index(" "), SqlType.ANALYZE));
 		assertThrows(IllegalArgumentException.class,
-				() -> registry.createSql(index.diff(index.clone().setEnable(true)), SqlType.ANALYZE));
+				() -> registry.createSql(index.diff(index.clone().setEnabled(true)), SqlType.ANALYZE));
 	}
 
 	@Test
 	void tableComposesActiveIndexesAndConstraintIndexesExactlyOnce() {
 		Table table = new Table("table");
 		table.getIndexes().add(new Index("same index"));
-		table.getIndexes().add(new Index("inactive").setEnable(false));
+		table.getIndexes().add(new Index("inactive").setEnabled(false));
 		table.getIndexes().add(new Index("IX"));
 		table.getIndexes().add(new Index("ix"));
 		var unique = new UniqueConstraint("unique constraint", false);
@@ -48,7 +48,7 @@ class FirebirdAnalyzeSqlTest {
 				java.util.List.of("SET STATISTICS INDEX \"same index\"", "SET STATISTICS INDEX IX",
 						"SET STATISTICS INDEX \"ix\"", "SET STATISTICS INDEX RDB$FOREIGN1"),
 				sql.stream().map(operation -> operation.getSqlText()).toList());
-		assertFalse(table.getIndexes().get("inactive").isEnable());
+		assertFalse(table.getIndexes().get("inactive").isEnabled());
 	}
 
 	@Test
@@ -64,7 +64,7 @@ class FirebirdAnalyzeSqlTest {
 	@Test
 	void allInactiveIndexesProduceNoStatementsAndConflictingConstraintStateFails() {
 		Table table = new Table("table");
-		table.getIndexes().add(new Index("inactive").setEnable(false));
+		table.getIndexes().add(new Index("inactive").setEnabled(false));
 		var registry = DialectHolder.defaultDialect50.createSqlFactoryRegistry();
 		assertTrue(registry.createSql(table, SqlType.ANALYZE).isEmpty());
 		var constraint = new UniqueConstraint("constraint", true);

@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 import dev.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionApplySupport;
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
-import dev.sqlapp.data.db.partition.PlannedPartition;
+import dev.sqlapp.data.db.maintenance.partition.PlannedPartition;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
 

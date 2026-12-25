@@ -11,9 +11,9 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.mariadb.partition.MariadbPartitionApplySupport;
 import dev.sqlapp.data.db.dialect.mariadb.partition.MariadbPartitionDdlFactory;
 import dev.sqlapp.data.db.dialect.mariadb.partition.MariadbPartitionInspector;
-import dev.sqlapp.data.db.partition.PartitionApplySupport;
-import dev.sqlapp.data.db.partition.PartitionDdlFactory;
-import dev.sqlapp.data.db.partition.PartitionInspector;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
 
 /**
  * MariaDB 10.7 dialect. Adds native atomic

@@ -18,13 +18,13 @@ import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.oracle.partition.OraclePartitionApplySupport;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
-import dev.sqlapp.data.db.purge.CountMode;
-import dev.sqlapp.data.db.purge.RowPurgeBatchStrategy;
-import dev.sqlapp.data.db.purge.RowPurgePlan;
-import dev.sqlapp.data.db.purge.RowPurgePlanIssue;
-import dev.sqlapp.data.db.purge.RowPurgeStatement;
-import dev.sqlapp.data.db.purge.RowPurgeSupport;
-import dev.sqlapp.data.db.purge.RowPurgeTableMetadata;
+import dev.sqlapp.data.db.maintenance.purge.CountMode;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeBatchStrategy;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlan;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeStatement;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeTableMetadata;
 import dev.sqlapp.data.schemas.CascadeRule;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint;
 import dev.sqlapp.data.schemas.Index;
@@ -34,13 +34,13 @@ import dev.sqlapp.data.schemas.Table;
  * Row purge on Oracle Database 12.2 (18c dialect) and later.
  * <p>
  * A batch is {@code DELETE FROM s.t WHERE <predicate> AND ROWNUM <= ?}: the
- * predicate is on the deleted rows themselves, so no unique key is needed.
- * When a row changes under a waiting {@code DELETE}, Oracle restarts the
- * statement with the current values (write consistency), so a row that no
- * longer matches is not deleted. Regular and partitioned heap and
- * index-organized tables are supported; temporary, nested, external tables and
- * the container tables of materialized views are {@code UNSUPPORTED}.
- * {@code skipLocked} is not supported.
+ * predicate is on the deleted rows themselves, so no unique key is needed. When
+ * a row changes under a waiting {@code DELETE}, Oracle restarts the statement
+ * with the current values (write consistency), so a row that no longer matches
+ * is not deleted. Regular and partitioned heap and index-organized tables are
+ * supported; temporary, nested, external tables and the container tables of
+ * materialized views are {@code UNSUPPORTED}. {@code skipLocked} is not
+ * supported.
  * </p>
  * <p>
  * The cutoff of a {@code DATE} column ({@link DataType#DATETIME}) is bound as
@@ -121,21 +121,23 @@ public class OracleRowPurgeSupport implements RowPurgeSupport {
 					+ "WHERE s.INDEX_OWNER = i.OWNER AND s.INDEX_NAME = i.INDEX_NAME AND s.STATUS = 'UNUSABLE')", chunk,
 					rs -> indexes.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new HashSet<>())
 							.add(rs.getString(3)));
-			query(connection, "SELECT p.OWNER, p.TABLE_NAME, c.CONSTRAINT_NAME, c.OWNER, c.TABLE_NAME, c.DELETE_RULE "
-					+ "FROM ALL_CONSTRAINTS c JOIN ALL_CONSTRAINTS p ON p.OWNER = c.R_OWNER "
-					+ "AND p.CONSTRAINT_NAME = c.R_CONSTRAINT_NAME WHERE c.CONSTRAINT_TYPE = 'R' "
-					+ "AND (p.OWNER, p.TABLE_NAME) IN " + in, chunk, rs -> {
+			query(connection,
+					"SELECT p.OWNER, p.TABLE_NAME, c.CONSTRAINT_NAME, c.OWNER, c.TABLE_NAME, c.DELETE_RULE "
+							+ "FROM ALL_CONSTRAINTS c JOIN ALL_CONSTRAINTS p ON p.OWNER = c.R_OWNER "
+							+ "AND p.CONSTRAINT_NAME = c.R_CONSTRAINT_NAME WHERE c.CONSTRAINT_TYPE = 'R' "
+							+ "AND (p.OWNER, p.TABLE_NAME) IN " + in,
+					chunk, rs -> {
 						ForeignKeyConstraint fk = new ForeignKeyConstraint(rs.getString(3));
 						fk.setSchemaName(rs.getString(4));
 						fk.setTableName(rs.getString(5));
 						fk.setDeleteRule(deleteRule(rs.getString(6)));
-						incoming.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
-								.add(fk);
+						incoming.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>()).add(fk);
 					});
-			query(connection, "SELECT TABLE_OWNER, TABLE_NAME, TRIGGER_NAME FROM ALL_TRIGGERS "
-					+ "WHERE TRIM(BASE_OBJECT_TYPE) = 'TABLE' AND TRIGGERING_EVENT LIKE '%DELETE%' "
-					+ "AND (TABLE_OWNER, TABLE_NAME) IN " + in, chunk,
-					rs -> triggers.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
+			query(connection,
+					"SELECT TABLE_OWNER, TABLE_NAME, TRIGGER_NAME FROM ALL_TRIGGERS "
+							+ "WHERE TRIM(BASE_OBJECT_TYPE) = 'TABLE' AND TRIGGERING_EVENT LIKE '%DELETE%' "
+							+ "AND (TABLE_OWNER, TABLE_NAME) IN " + in,
+					chunk, rs -> triggers.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
 							.add(rs.getString(3)));
 		}
 		List<Inspection> result = new ArrayList<>();
@@ -157,7 +159,8 @@ public class OracleRowPurgeSupport implements RowPurgeSupport {
 			RowPurgeTableMetadata metadata = new RowPurgeTableMetadata(table, kind,
 					kind == RowPurgeTableMetadata.Kind.UNSUPPORTED ? null : STRATEGY, rangeIndexes,
 					incoming.getOrDefault(key, List.of()), triggers.getOrDefault(key, List.of()), issues);
-			result.add(new Inspection(metadata, new TableIdentity((Long) row[4], table.getSchemaName(), table.getName())));
+			result.add(
+					new Inspection(metadata, new TableIdentity((Long) row[4], table.getSchemaName(), table.getName())));
 		}
 		return result;
 	}

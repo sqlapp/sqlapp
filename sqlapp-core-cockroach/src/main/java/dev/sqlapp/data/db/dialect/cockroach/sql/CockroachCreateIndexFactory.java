@@ -8,8 +8,8 @@ import dev.sqlapp.data.schemas.Index;
 public class CockroachCreateIndexFactory extends Postgres110CreateIndexFactory {
 	@Override
 	protected void addIncludes(Index index, dev.sqlapp.data.schemas.Table table, PostgresSqlBuilder builder) {
-		if (!index.getIncludes().isEmpty())
-			builder._add(" STORING (").names(index.getIncludes())._add(")");
+		if (!index.getIncludedColumns().isEmpty())
+			builder._add(" STORING (").names(index.getIncludedColumns())._add(")");
 	}
 
 	@Override

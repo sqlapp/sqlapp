@@ -45,10 +45,10 @@ class SqlServerValidateConstraintTest {
 				() -> registry.createSqlRequired(check, SqlType.VALIDATE_CONSTRAINT));
 		var table = new Table("t");
 		table.getConstraints().add(check);
-		check.setEnable(false);
+		check.setEnabled(false);
 		assertThrows(IllegalArgumentException.class,
 				() -> registry.createSqlRequired(check, SqlType.VALIDATE_CONSTRAINT));
-		check.setEnable(true);
+		check.setEnabled(true);
 		check.setEnforced(false);
 		assertThrows(IllegalArgumentException.class,
 				() -> registry.createSqlRequired(check, SqlType.VALIDATE_CONSTRAINT));

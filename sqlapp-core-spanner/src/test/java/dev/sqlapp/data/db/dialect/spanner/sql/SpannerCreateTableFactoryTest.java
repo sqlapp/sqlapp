@@ -138,7 +138,7 @@ class SpannerCreateTableFactoryTest extends SpannerSqlFactoryTest {
 		table.getColumns().add(email);
 		table.getColumns().add(displayName);
 		final Index index = new Index("IDX_USERS_EMAIL", email).setUnique(true);
-		index.getIncludes().add(displayName);
+		index.getIncludedColumns().add(displayName);
 		index.getSpecifics().put(SpannerCreateIndexFactory.IS_NULL_FILTERED, true);
 		table.getIndexes().add(index);
 
@@ -241,7 +241,7 @@ class SpannerCreateTableFactoryTest extends SpannerSqlFactoryTest {
 		table.getColumns().add(category);
 		final Index index = new Index("IDX_DOCUMENTS_EMBEDDING", embedding).setIndexType(IndexType.Vector)
 				.setVectorDistanceType(VectorDistanceType.Cosine).setWhere("EMBEDDING IS NOT NULL");
-		index.getIncludes().add(category);
+		index.getIncludedColumns().add(category);
 		index.getSpecifics().put(SpannerCreateIndexFactory.TREE_DEPTH, 3);
 		index.getSpecifics().put(SpannerCreateIndexFactory.NUM_BRANCHES, 100);
 		index.getSpecifics().put(SpannerCreateIndexFactory.NUM_LEAVES, 1000);
@@ -290,7 +290,7 @@ class SpannerCreateTableFactoryTest extends SpannerSqlFactoryTest {
 		table.getColumns().add(title);
 		final Index index = new Index("IDX_ARTICLES_SEARCH", bodyTokens).setIndexType(IndexType.FullText)
 				.setWhere("BODY_TOKENS IS NOT NULL");
-		index.getIncludes().add(title);
+		index.getIncludedColumns().add(title);
 		index.getSpecifics().put(SpannerCreateIndexFactory.SORT_ORDER_SHARDING, false);
 		table.getIndexes().add(index);
 

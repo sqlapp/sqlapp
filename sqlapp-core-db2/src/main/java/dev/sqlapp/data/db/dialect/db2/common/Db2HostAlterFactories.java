@@ -122,12 +122,12 @@ public final class Db2HostAlterFactories {
 	public static class AlterMask extends Base<Mask> {
 		@Override
 		List<SqlOperation> modified(Mask before, Mask after, Set<String> changed) {
-			Set<String> inPlace = Set.of(REMARKS, SchemaProperties.ENABLE.getLabel());
+			Set<String> inPlace = Set.of(REMARKS, SchemaProperties.ENABLED.getLabel());
 			if (!inPlace.containsAll(changed))
 				throw plan(after.getName(), changed);
 			List<SqlOperation> result = new ArrayList<>();
-			if (changed.contains(SchemaProperties.ENABLE.getLabel()))
-				result.add(createOperation("ALTER MASK " + name(after) + (after.isEnable() ? " ENABLE" : " DISABLE"),
+			if (changed.contains(SchemaProperties.ENABLED.getLabel()))
+				result.add(createOperation("ALTER MASK " + name(after) + (after.isEnabled() ? " ENABLE" : " DISABLE"),
 						SqlType.ALTER, after));
 			if (changed.contains(REMARKS))
 				result.add(comment("MASK " + name(after), after.getRemarks(), after));

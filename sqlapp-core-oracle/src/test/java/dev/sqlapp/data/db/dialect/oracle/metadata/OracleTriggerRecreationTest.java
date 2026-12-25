@@ -42,7 +42,7 @@ class OracleTriggerRecreationTest {
 						}
 					});
 			assertEquals("APP", trigger.getSchemaName());
-			assertFalse(trigger.isEnable());
+			assertFalse(trigger.isEnabled());
 			if (type.equals("INSTEAD OF"))
 				assertEquals("INSTEAD OF", trigger.getActionTiming());
 			var operations = DialectHolder.oracle19cDialect.createSqlFactoryRegistry().createSql(trigger,

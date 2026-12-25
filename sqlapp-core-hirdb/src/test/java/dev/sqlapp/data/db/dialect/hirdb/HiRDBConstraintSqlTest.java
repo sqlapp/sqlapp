@@ -150,7 +150,7 @@ class HiRDBConstraintSqlTest {
 		f.key().getSpecifics().put("hirdb.CHECK_PEND", "C");
 		assertThrows(UnsupportedOperationException.class, () -> sql(dialect, f.child(), SqlType.CREATE));
 		f.key().getSpecifics().clear();
-		f.key().setEnable(false);
+		f.key().setEnabled(false);
 		assertThrows(UnsupportedOperationException.class, () -> sql(dialect, f.child(), SqlType.CREATE));
 	}
 

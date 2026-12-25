@@ -22,19 +22,19 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.postgres.DialectHolder;
 import dev.sqlapp.data.db.dialect.postgres.metadata.Postgres100TableReader;
-import dev.sqlapp.data.db.partition.IdentifierLimit;
-import dev.sqlapp.data.db.partition.PartitionEnvironment;
-import dev.sqlapp.data.db.partition.PartitionInterval;
-import dev.sqlapp.data.db.partition.PartitionMaintenance;
-import dev.sqlapp.data.db.partition.PartitionMaintenanceResult;
-import dev.sqlapp.data.db.partition.PartitionPlanIssue.Code;
-import dev.sqlapp.data.db.partition.PartitionPlanOptions;
-import dev.sqlapp.data.db.partition.PartitionPlanReport;
-import dev.sqlapp.data.db.partition.PartitionPolicy;
-import dev.sqlapp.data.db.partition.PartitionPolicyResult;
-import dev.sqlapp.data.db.partition.PartitionPolicyResult.Status;
-import dev.sqlapp.data.db.partition.PartitionPrecondition;
-import dev.sqlapp.data.db.partition.PlannedPartition;
+import dev.sqlapp.data.db.maintenance.partition.IdentifierLimit;
+import dev.sqlapp.data.db.maintenance.partition.PartitionEnvironment;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInterval;
+import dev.sqlapp.data.db.maintenance.partition.PartitionMaintenance;
+import dev.sqlapp.data.db.maintenance.partition.PartitionMaintenanceResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue.Code;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanOptions;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanReport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult.Status;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPrecondition;
+import dev.sqlapp.data.db.maintenance.partition.PlannedPartition;
 import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.ReferenceColumn;
@@ -261,14 +261,14 @@ class PostgresPartitionMaintenanceTest {
 		Table ordinary = child("events_o", "'2026-03-01 00:00:00+00'", "'2026-04-01 00:00:00+00'");
 		ordinary.getSpecifics()
 				.put(dev.sqlapp.data.db.dialect.postgres.metadata.PostgresTableReader.DETACH_PENDING_SPECIFIC, "true");
-		java.util.List<dev.sqlapp.data.db.partition.ExistingPartition> found = new PostgresPartitionInspector()
+		java.util.List<dev.sqlapp.data.db.maintenance.partition.ExistingPartition> found = new PostgresPartitionInspector()
 				.partitionsOf(parent(), java.util.List.of(foreign, partitioned, ordinary));
 		org.junit.jupiter.api.Assertions.assertEquals(
-				java.util.List.of(dev.sqlapp.data.db.partition.ExistingPartition.Kind.FOREIGN_TABLE,
-						dev.sqlapp.data.db.partition.ExistingPartition.Kind.PARTITIONED_TABLE,
-						dev.sqlapp.data.db.partition.ExistingPartition.Kind.TABLE),
-				found.stream().map(dev.sqlapp.data.db.partition.ExistingPartition::kind).toList());
+				java.util.List.of(dev.sqlapp.data.db.maintenance.partition.ExistingPartition.Kind.FOREIGN_TABLE,
+						dev.sqlapp.data.db.maintenance.partition.ExistingPartition.Kind.PARTITIONED_TABLE,
+						dev.sqlapp.data.db.maintenance.partition.ExistingPartition.Kind.TABLE),
+				found.stream().map(dev.sqlapp.data.db.maintenance.partition.ExistingPartition::kind).toList());
 		org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(false, false, true),
-				found.stream().map(dev.sqlapp.data.db.partition.ExistingPartition::detachPending).toList());
+				found.stream().map(dev.sqlapp.data.db.maintenance.partition.ExistingPartition::detachPending).toList());
 	}
 }

@@ -32,7 +32,7 @@ import java.util.Map;
 import java.util.Set;
 
 import dev.sqlapp.data.schemas.properties.CatalogNameProperty;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaModelProperty;
 import dev.sqlapp.util.CaseInsensitiveMap;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.EqualsUtils;
@@ -270,13 +270,51 @@ public abstract class AbstractNamedObjectCollection<T extends AbstractNamedObjec
 		}
 		final boolean added = addSimple(e);
 		initializeSchemaInfo(e);
-		if (this.isValidateAtChange()) {
+		final boolean appended = added && supportsIncrementalAppend() && !this.inner.isEmpty()
+				&& this.inner.get(this.inner.size() - 1) == e;
+		if (appended) {
+			// addSimple already registered the names; only the ordinal is new.
+			e.setOrdinal(this.inner.size() - 1);
+		} else if (this.isValidateAtChange()) {
 			renew();
 		}
 		afterAdd(e);
 		e.validate();
-		validate();
+		if (appended) {
+			validateAppended(e);
+		} else {
+			validate();
+		}
 		return added;
+	}
+
+	/**
+	 * Whether {@link #add(AbstractNamedObject)} may refresh the collection
+	 * incrementally when it appends a new last element, instead of renewing and
+	 * validating every element. A full refresh per add makes adding n elements one
+	 * at a time O(n&sup2;).
+	 * <p>
+	 * Return {@code true} only when the validation of the existing elements does
+	 * not depend on the appended element, or when
+	 * {@link #validateAppended(AbstractNamedObject)} re-establishes every such
+	 * dependency. Merges into an existing element and positional inserts always
+	 * use the full refresh.
+	 *
+	 * @return {@code false} by default
+	 */
+	protected boolean supportsIncrementalAppend() {
+		return false;
+	}
+
+	/**
+	 * Re-establishes the relations between the existing elements and an element
+	 * that {@link #add(AbstractNamedObject)} appended incrementally. The appended
+	 * element itself is already validated. Called only when
+	 * {@link #supportsIncrementalAppend()} returns {@code true}.
+	 *
+	 * @param e the appended element
+	 */
+	protected void validateAppended(final T e) {
 	}
 
 	/**
@@ -692,8 +730,8 @@ public abstract class AbstractNamedObjectCollection<T extends AbstractNamedObjec
 		for (int i = 0; i < size; i++) {
 			obj.add((T) this.get(i).clone());
 		}
-		final Set<ISchemaProperty> properties = SchemaUtils.getAllSchemaProperties(this.getClass());
-		for (final ISchemaProperty prop : properties) {
+		final Set<SchemaModelProperty> properties = SchemaUtils.getAllSchemaProperties(this.getClass());
+		for (final SchemaModelProperty prop : properties) {
 			final Object value = prop.getCloneValue(this);
 			prop.setValue(obj, value);
 		}

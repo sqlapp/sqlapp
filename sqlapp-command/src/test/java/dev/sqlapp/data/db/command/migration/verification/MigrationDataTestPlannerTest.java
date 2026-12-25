@@ -13,7 +13,7 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.data.schemas.migration.MigrationDataTest;
+import dev.sqlapp.data.schemas.migration.MigrationDataTestDefinition;
 
 class MigrationDataTestPlannerTest {
 
@@ -29,7 +29,7 @@ class MigrationDataTestPlannerTest {
 		final var tests = MigrationDataTestPlanner.infer(schema);
 
 		assertEquals(2, tests.size());
-		assertEquals(MigrationDataTest.Type.NOT_NULL, tests.get(0).type());
-		assertEquals(MigrationDataTest.Type.UNIQUE, tests.get(1).type());
+		assertEquals(MigrationDataTestDefinition.Type.NOT_NULL, tests.get(0).type());
+		assertEquals(MigrationDataTestDefinition.Type.UNIQUE, tests.get(1).type());
 	}
 }

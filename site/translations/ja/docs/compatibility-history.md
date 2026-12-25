@@ -226,7 +226,7 @@ YSQL は、遅延 PRIMARY KEY または UNIQUE 制約ではなく、遅延外部
 
 PostgreSQL 11+ 制約メタデータは、pg_index.indnkeyatts を使用してキー位置と INCLUDE ペイロード位置を区別するようになりました。 PostgreSQL 15+ は、UNIQUE NULLS NOT DISTINCT と区別できない indnull を読み取ります。専用の 11 および 15 クエリにより、これらのカタログ フィールドが以前のブランチから除外されます。同じバージョン境界がスタンドアロンとインライン制約の生成に適用され、INCLUDE は DEFERRABLE よりも前であり、NULLS NOT DISTINCT は、PRIMARY KEY ではなく、UNIQUE に制限されます。 PostgreSQL 18 のテンポラル ファクトリは同じオプションを構成します。以前のブランチでは、既存のインデックス生成と一貫して、表現できないオプションの以前の省略が保持されます。 [PostgreSQL 15 CREATE TABLE](https://www.postgresql.org/docs/15/sql-createtable.html)を参照してください。
 
-正規の Schema モデルは、ペイロード列をバッキング インデックスに保存します。 UniqueConstraint は、そのコレクションの既存の IncludeColumnsProperty/getIncludes ビューを公開し、スタンドアロン制約 XML およびテーブル PRIMARY KEY XML 内の既存のオプションの include 要素を永続化するようになりました。ペイロード列は、キー列から分離されたままで、等価、クローン、および差分の処理に参加します。インクルードのない既存の XML は変更されずに受け入れられます。古いバイナリは、新しく永続化された制約ペイロード メタデータを保持する保証はありません。依存関係の変更やベンダー固有のフィールドはコアに追加されませんでした。
+正規の Schema モデルは、ペイロード列をバッキング インデックスに保存します。 UniqueConstraint は、そのコレクションの既存の IncludedColumnsProperty/getIncludes ビューを公開し、スタンドアロン制約 XML およびテーブル PRIMARY KEY XML 内の既存のオプションの include 要素を永続化するようになりました。ペイロード列は、キー列から分離されたままで、等価、クローン、および差分の処理に参加します。インクルードのない既存の XML は変更されずに受け入れられます。古いバイナリは、新しく永続化された制約ペイロード メタデータを保持する保証はありません。依存関係の変更やベンダー固有のフィールドはコアに追加されませんでした。
 
 ローカルの YSQL テストは、引用符で囲まれたペイロード名を持つ逆複合キーを読み取り、Schema XML をラウンドトリップし、PRIMARY KEY/UNIQUE テーブルとスタンドアロン UNIQUE 制約を再作成し、異なるペイロードがキーの一意性をバイパスできないことを検証します。 YSQL 11 および NULLS NOT DISTINCT での通常の NULL 特有の動作、YSQL 15 での動作をチェックします。過去の PostgreSQL エンジンと PostgreSQL 18 の時間的な組み合わせは、この実際のエンジン マトリックスの外に残ります。
 

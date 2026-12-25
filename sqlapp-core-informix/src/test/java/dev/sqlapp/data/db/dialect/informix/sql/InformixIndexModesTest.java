@@ -24,7 +24,7 @@ class InformixIndexModesTest {
 			table.getIndexes().add(index);
 			final Table restored = SchemaUtils.readXml(new StringReader(table.asXml()));
 			final Index copy = restored.getIndexes().get(0);
-			assertEquals(!state.equals("D"), copy.isEnable());
+			assertEquals(!state.equals("D"), copy.isEnabled());
 			final var operations = DialectHolder.defaultDialect.createSqlFactoryRegistry().createSql(copy,
 					SqlType.CREATE);
 			assertEquals(1, operations.size());
@@ -42,9 +42,9 @@ class InformixIndexModesTest {
 		assertThrows(IllegalStateException.class, () -> InformixIndexModes.apply(index, "F"));
 		index.setUnique(true);
 		InformixIndexModes.apply(index, "G");
-		index.setEnable(false);
+		index.setEnabled(false);
 		assertThrows(IllegalArgumentException.class, () -> InformixIndexModes.sql(index));
-		index.setEnable(true).setUnique(false);
+		index.setEnabled(true).setUnique(false);
 		assertThrows(IllegalArgumentException.class, () -> InformixIndexModes.sql(index));
 		index.setUnique(true);
 		index.getSpecifics().put(InformixIndexModes.MODE, "invalid");

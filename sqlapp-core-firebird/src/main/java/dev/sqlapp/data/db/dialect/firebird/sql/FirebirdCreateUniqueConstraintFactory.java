@@ -21,7 +21,7 @@ public class FirebirdCreateUniqueConstraintFactory extends AbstractCreateUniqueC
 
 	@Override
 	public void addObjectDetail(UniqueConstraint constraint, Table table, FirebirdSqlBuilder builder) {
-		if (!constraint.isEnable())
+		if (!constraint.isEnabled())
 			throw new IllegalArgumentException("Firebird primary/unique constraints cannot be disabled");
 		if (constraint.getColumns().isEmpty())
 			throw new IllegalArgumentException("Firebird primary/unique constraint requires columns");

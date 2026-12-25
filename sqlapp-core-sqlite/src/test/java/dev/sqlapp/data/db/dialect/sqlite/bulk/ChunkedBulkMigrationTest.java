@@ -1574,7 +1574,8 @@ class ChunkedBulkMigrationTest {
 				}
 
 				@Override
-				public void save(dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint checkpoint) throws SQLException {
+				public void save(dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint checkpoint)
+						throws SQLException {
 					saves[0]++;
 					delegate.save(checkpoint);
 					throw new java.sql.SQLTransientException("injected checkpoint failure", "40001");
@@ -1643,7 +1644,8 @@ class ChunkedBulkMigrationTest {
 				}
 
 				@Override
-				public void save(dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint checkpoint) throws SQLException {
+				public void save(dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint checkpoint)
+						throws SQLException {
 					saves[0]++;
 					delegate.save(checkpoint);
 				}

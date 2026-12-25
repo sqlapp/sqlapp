@@ -35,9 +35,9 @@ import dev.sqlapp.data.db.dialect.saphana.sql.SapHanaSqlFactoryRegistry;
 import dev.sqlapp.data.db.dialect.saphana.util.SapHanaSqlBuilder;
 import dev.sqlapp.data.db.dialect.saphana.util.SapHanaSqlSplitter;
 import dev.sqlapp.data.db.metadata.CatalogReader;
-import dev.sqlapp.data.db.partition.PartitionApplySupport;
-import dev.sqlapp.data.db.partition.PartitionDdlFactory;
-import dev.sqlapp.data.db.partition.PartitionInspector;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
 import dev.sqlapp.data.db.sql.NativeUpsertStrategy;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.schemas.CascadeRule;
@@ -430,7 +430,7 @@ public class SapHana extends Dialect {
 	 * {@link dev.sqlapp.data.db.dialect.saphana.purge.SapHanaRowPurgeSupport}.
 	 */
 	@Override
-	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return new dev.sqlapp.data.db.dialect.saphana.purge.SapHanaRowPurgeSupport(this);
 	}
 }

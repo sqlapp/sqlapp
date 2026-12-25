@@ -473,7 +473,7 @@ verified against a live server. The older published 15.0.0.0 tag returned
   column whose name resembles an expression remains quoted. INDEXKEYARRAY is
   parsed directly instead of truncating keys/arguments to the old 16-column view.
 - Standalone index modes are joined from `sysobjstate` in the existing header
-  query: DISABLED uses `Index.enable=false`, while FILTERING WITHOUT ERROR and
+  query: DISABLED uses `Index.enabled=false`, while FILTERING WITHOUT ERROR and
   FILTERING WITH ERROR use `INFORMIX_INDEX_MODE` in index specifics. Filtering
   requires an enabled UNIQUE index; unknown or contradictory modes fail
   explicitly. Missing catalog mode rows retain the existing enabled default.
@@ -554,7 +554,7 @@ verified against a live server. The older published 15.0.0.0 tag returned
   trailing `CONSTRAINT name` syntax. Foreign keys support `ON DELETE CASCADE`;
   unsupported update/delete actions fail explicitly.
 - Constraint modes are read from `sysobjstate` in the same bulk owner query.
-  DISABLED maps to the existing `enable=false`; FILTERING WITH ERROR and
+  DISABLED maps to the existing `enabled=false`; FILTERING WITH ERROR and
   FILTERING WITHOUT ERROR use `INFORMIX_CONSTRAINT_MODE` in constraint specifics.
   CREATE TABLE and individual constraint CREATE operations retain these modes.
   Named NOT NULL uses the shared `NotNullConstraint` model; individual creation
@@ -597,7 +597,7 @@ verified against a live server. The older published 15.0.0.0 tag returned
   interval policy when data is loaded.
 - Date/time defaults and dummy-table queries use native Informix expressions.
 - Trigger enabled/disabled modes are joined from `sysobjstate` in the existing
-  trigger text SELECT and stored in `Trigger.enable`, including when SQL text
+  trigger text SELECT and stored in `Trigger.enabled`, including when SQL text
   reading is disabled. Unknown modes fail explicitly. Trigger CREATE returns
   the complete CREATE statement followed by SET TRIGGERS with the modeled mode;
   execute both operations before loading data. This also handles a trigger whose
@@ -720,7 +720,7 @@ literal quoting, trailing spaces, empty strings or dynamic default semantics.
 Re-read constraint metadata from older artifacts that omitted disabled/filtering
 modes or named NOT NULL constraints; those states cannot be recovered from XML
 that did not store them. The XML format and existing default enabled state remain
-compatible; the existing optional `enable` attribute is now also written for a
+compatible; the existing optional `enabled` attribute is now also written for a
 disabled primary key.
 Re-read standalone index metadata from artifacts that omitted disabled or
 filtering modes; the existing default enabled state remains compatible.

@@ -30,7 +30,7 @@ public class FirebirdAlterTriggerFactory extends SimpleSqlFactory<Trigger, Fireb
 	@Override
 	public List<SqlOperation> createDiffSql(DbObjectDifference difference) {
 		Trigger target = FirebirdAlterSql.target(difference, Trigger.class,
-				Set.of("statement", "enable", "actionTiming", "eventManipulation", "specifics", "remarks"));
+				Set.of("statement", "enabled", "actionTiming", "eventManipulation", "specifics", "remarks"));
 		Trigger original = (Trigger) difference.getOriginal();
 		boolean clearSecurity = original.getSpecifics().containsKey("firebird.sqlSecurity")
 				&& !target.getSpecifics().containsKey("firebird.sqlSecurity");

@@ -13,7 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import dev.sqlapp.data.db.dialect.clickhouse.util.ClickHouseDdlParser;
-import dev.sqlapp.data.db.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Table;
@@ -58,7 +58,7 @@ public final class ClickHouseMoveCompatibility {
 	 * {@code defaultSchema}.
 	 */
 	public static String[] splitTargetTable(String defaultSchema, String targetTable) {
-		return dev.sqlapp.data.db.partition.PartitionExpiry.splitTargetTable(defaultSchema, targetTable);
+		return dev.sqlapp.data.db.maintenance.partition.PartitionExpiry.splitTargetTable(defaultSchema, targetTable);
 	}
 
 	/**

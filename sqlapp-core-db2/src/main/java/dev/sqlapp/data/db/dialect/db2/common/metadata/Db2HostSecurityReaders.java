@@ -49,7 +49,7 @@ final class Db2HostSecurityReaders {
 					mask.setTableSchemaName(id(rs, "TABLE_SCHEMA"));
 					mask.setTableName(id(rs, "TABLE_NAME"));
 					mask.setColumnName(id(rs, "COLUMN_NAME"));
-					mask.setEnable(flag(rs, "ENABLE_FLAG"));
+					mask.setEnabled(flag(rs, "ENABLE_FLAG"));
 					mask.getSpecifics().put("SOURCE_VALID", flag(rs, "VALID_FLAG") ? "Y" : "N");
 					String correlation = id(rs, "CORRELATION_NAME");
 					if (correlation != null && !correlation.isBlank())

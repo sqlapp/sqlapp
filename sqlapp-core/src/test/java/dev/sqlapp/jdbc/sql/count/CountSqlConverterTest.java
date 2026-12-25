@@ -76,8 +76,8 @@ class CountSqlConverterTest {
 	@Test
 	void retainsOrderingUsedByRowLimits() {
 		for (final String sql : new String[] { "SELECT a FROM t ORDER BY a LIMIT ? OFFSET ?",
-				"SELECT a FROM t ORDER BY a OFFSET 10 ROWS FETCH NEXT 5 ROWS ONLY",
-				"SELECT TOP 5 a FROM t ORDER BY a", "SELECT a FROM t WHERE ROWNUM <= 3 ORDER BY a" }) {
+				"SELECT a FROM t ORDER BY a OFFSET 10 ROWS FETCH NEXT 5 ROWS ONLY", "SELECT TOP 5 a FROM t ORDER BY a",
+				"SELECT a FROM t WHERE ROWNUM <= 3 ORDER BY a" }) {
 			final CountSqlConversion conversion = convert(sql);
 			assertEquals(CountSqlStrategy.DERIVED_TABLE_ORDER_BY_RETAINED, conversion.strategy(), sql);
 			assertTrue(conversion.sql().contains(sql), sql);
@@ -122,8 +122,7 @@ class CountSqlConverterTest {
 	@Test
 	void removesOrderByAfterSetOperation() {
 		final CountSqlConversion conversion = convert("SELECT a FROM t UNION SELECT a FROM u ORDER BY 1");
-		assertEquals("SELECT COUNT(*) FROM (\nSELECT a FROM t UNION SELECT a FROM u\n) sqlapp_count",
-				conversion.sql());
+		assertEquals("SELECT COUNT(*) FROM (\nSELECT a FROM t UNION SELECT a FROM u\n) sqlapp_count", conversion.sql());
 	}
 
 	@Test
@@ -135,8 +134,7 @@ class CountSqlConverterTest {
 		assertEquals(UnsupportedCountStructure.NOT_A_QUERY, refused("DELETE FROM t", STANDARD));
 		assertEquals(UnsupportedCountStructure.NOT_A_QUERY, refused("VALUES (1)", STANDARD));
 		assertEquals(UnsupportedCountStructure.SELECT_INTO, refused("SELECT a INTO u FROM t", STANDARD));
-		assertEquals(UnsupportedCountStructure.LOCKING_OR_FOR_CLAUSE,
-				refused("SELECT a FROM t FOR UPDATE", STANDARD));
+		assertEquals(UnsupportedCountStructure.LOCKING_OR_FOR_CLAUSE, refused("SELECT a FROM t FOR UPDATE", STANDARD));
 		assertEquals(UnsupportedCountStructure.LOCKING_OR_FOR_CLAUSE,
 				refused("SELECT a FROM t LOCK IN SHARE MODE", STANDARD));
 		assertEquals(UnsupportedCountStructure.HINT, refused("SELECT /*+ INDEX(t) */ a FROM t", STANDARD));
@@ -166,8 +164,7 @@ class CountSqlConverterTest {
 	void refusesDuplicateProjectionNames() {
 		assertEquals(UnsupportedCountStructure.DUPLICATE_COLUMN,
 				refused("SELECT t.id, u.id FROM t JOIN u ON t.id = u.id", STANDARD));
-		assertEquals(UnsupportedCountStructure.DUPLICATE_COLUMN,
-				refused("SELECT a AS x, b x FROM t", STANDARD));
+		assertEquals(UnsupportedCountStructure.DUPLICATE_COLUMN, refused("SELECT a AS x, b x FROM t", STANDARD));
 		// Distinct aliases resolve the duplicate.
 		convert("SELECT t.id AS t_id, u.id AS u_id FROM t JOIN u ON t.id = u.id");
 		final CountSqlSyntax lenient = CountSqlSyntax.builder().duplicateColumnNamesAllowed(true).build();
@@ -185,8 +182,8 @@ class CountSqlConverterTest {
 
 	@Test
 	void dialectLexicalRules() {
-		final CountSqlSyntax mysql = CountSqlSyntax.builder().backslashEscapes(true)
-				.backtickQuotedIdentifiers(true).hashLineComments(true).build();
+		final CountSqlSyntax mysql = CountSqlSyntax.builder().backslashEscapes(true).backtickQuotedIdentifiers(true)
+				.hashLineComments(true).build();
 		CountSqlConversion conversion = CountSqlConverter
 				.convert("SELECT `order` FROM t WHERE a = 'x\\' ORDER BY y' # ORDER BY\nORDER BY `order`", mysql);
 		assertEquals(CountSqlStrategy.DERIVED_TABLE_ORDER_BY_REMOVED, conversion.strategy());

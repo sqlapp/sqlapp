@@ -37,7 +37,7 @@ import dev.sqlapp.data.schemas.function.AddDbObjectPredicate;
 import dev.sqlapp.data.schemas.properties.CharacterSemanticsProperty;
 import dev.sqlapp.data.schemas.properties.CharacterSetProperty;
 import dev.sqlapp.data.schemas.properties.CollationProperty;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaModelProperty;
 import dev.sqlapp.data.schemas.properties.ProductProperties;
 import dev.sqlapp.data.schemas.properties.complex.IndexTableSpaceProperty;
 import dev.sqlapp.data.schemas.properties.complex.LobTableSpaceProperty;
@@ -82,8 +82,8 @@ import dev.sqlapp.util.ToStringBuilder;
 @SuppressWarnings("rawtypes")
 public final class Schema extends AbstractNamedObject<Schema>
 		implements ProductProperties<Schema>, CharacterSemanticsProperty<Schema>, CollationProperty<Schema>,
-		CharacterSetProperty<Schema>, Sortable, HasParent<SchemaCollection>, Mergeable<Schema>,
-		RowIteratorHandlerProperty, dev.sqlapp.data.schemas.properties.object.ProjectionsProperty<Schema>,
+		CharacterSetProperty<Schema>, Sortable<DbObject<?>>, HasParent<SchemaCollection>, Mergeable<Schema>,
+		RowIteratorHandlerProperty<Schema>, dev.sqlapp.data.schemas.properties.object.ProjectionsProperty<Schema>,
 		TablesProperty<Schema>, ViewsProperty<Schema>, MviewsProperty<Schema>, ExternalTablesProperty<Schema>,
 		MviewLogsProperty<Schema>, MasksProperty<Schema>, ProceduresProperty<Schema>, FunctionsProperty<Schema>,
 		PackagesProperty<Schema>, PackageBodiesProperty<Schema>, TriggersProperty<Schema>, SequencesProperty<Schema>,
@@ -189,10 +189,11 @@ public final class Schema extends AbstractNamedObject<Schema>
 	/**
 	 * @param addDbObjectFilter the addDbObjectFilter to set
 	 */
-	public void setAddDbObjectFilter(AddDbObjectPredicate addDbObjectFilter) {
+	public Schema setAddDbObjectFilter(AddDbObjectPredicate addDbObjectFilter) {
 		for (Map.Entry<String, AbstractSchemaObjectCollection> entry : this.objectMap.entrySet()) {
 			entry.getValue().setAddDbObjectPredicate(addDbObjectFilter);
 		}
+		return this;
 	}
 
 	/**
@@ -201,8 +202,8 @@ public final class Schema extends AbstractNamedObject<Schema>
 	 */
 	public Map<String, AbstractSchemaObjectCollection> getChildObjectCollectionMap() {
 		Map<String, AbstractSchemaObjectCollection> map = linkedMap();
-		Set<ISchemaProperty> props = SchemaUtils.getSchemaObjectProperties(this.getClass());
-		for (ISchemaProperty prop : props) {
+		Set<SchemaModelProperty> props = SchemaUtils.getSchemaObjectProperties(this.getClass());
+		for (SchemaModelProperty prop : props) {
 			map.put(prop.getLabel(), (AbstractSchemaObjectCollection) prop.getValue(this));
 		}
 		return map;
@@ -1098,7 +1099,7 @@ public final class Schema extends AbstractNamedObject<Schema>
 	 */
 	@SuppressWarnings("unchecked")
 	@Override
-	public void sort(Comparator comparator) {
+	public void sort(final Comparator<? super DbObject<?>> comparator) {
 		for (Map.Entry<String, AbstractSchemaObjectCollection> entry : this.objectMap.entrySet()) {
 			entry.getValue().sort(comparator);
 		}
@@ -1113,10 +1114,11 @@ public final class Schema extends AbstractNamedObject<Schema>
 	 * @param rowIteratorHandler the rowIteratorHandler to set
 	 */
 	@Override
-	public void setRowIteratorHandler(RowIteratorHandler rowIteratorHandler) {
+	public Schema setRowIteratorHandler(RowIteratorHandler rowIteratorHandler) {
 		getTables().setRowIteratorHandler(rowIteratorHandler);
 		getViews().setRowIteratorHandler(rowIteratorHandler);
 		getMviews().setRowIteratorHandler(rowIteratorHandler);
+		return this;
 	}
 
 	/*

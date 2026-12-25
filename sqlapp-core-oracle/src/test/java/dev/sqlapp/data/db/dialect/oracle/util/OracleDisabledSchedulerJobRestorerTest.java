@@ -11,7 +11,7 @@ import dev.sqlapp.data.schemas.Event;
 
 class OracleDisabledSchedulerJobRestorerTest {
 	private Event job() {
-		Event event = new Event("J\"1").setSchemaName("APP").setEnable(false);
+		Event event = new Event("J\"1").setSchemaName("APP").setEnabled(false);
 		event.setStatement("BEGIN NULL; END;");
 		String p = "oracle.scheduler.";
 		for (String[] entry : new String[][] { { "kind", "JOB" }, { "argumentCount", "0" },

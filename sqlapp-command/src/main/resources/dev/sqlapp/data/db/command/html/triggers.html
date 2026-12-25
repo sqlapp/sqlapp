@@ -46,7 +46,7 @@ int no=1;
 			<tr>
 				<!-- include(incTableSchemaFooter.html) -->
 				<td @{renderOptions.tableHeaderColAttr("Event Manipulation")}></td>
-				<td @{renderOptions.tableHeaderColAttr("Enable")}>@{zeroToEmpty(enableCount)}</td>
+				<td @{renderOptions.tableHeaderColAttr("Enable")}>@{zeroToEmpty(enabledCount)}</td>
 				@if{tableDisplayNameCount>0}
 				<td @{renderOptions.tableHeaderColAttr("TableDisplayName)")}></td>
 				@end{}
@@ -66,7 +66,7 @@ int no=1;
 			<tr>
 				<!-- include(incTableSchemaBody.html) -->
 				<td @{renderOptions.tableBodyColAttr("Event Manipulation")}>@{coalesce(obj.eventManipulation, "")}</td>
-				<td @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(obj.enable)}</td>
+				<td @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(obj.enabled)}</td>
 				@if{tableDisplayNameCount>0}
 					@if{obj.table!=null&&obj.table.parent!=null}
 					<td @{renderOptions.tableBodyColAttr("TableDisplayName)")}><a href="tables/@{objectFullPath(obj.table)}.html">@{obj.table.displayName}</a></td>

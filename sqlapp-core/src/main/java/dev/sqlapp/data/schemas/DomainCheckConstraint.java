@@ -4,7 +4,7 @@ package dev.sqlapp.data.schemas;
 import java.util.function.Supplier;
 import javax.xml.stream.XMLStreamException;
 import dev.sqlapp.data.schemas.properties.DeferrabilityProperty;
-import dev.sqlapp.data.schemas.properties.EnableProperty;
+import dev.sqlapp.data.schemas.properties.EnabledProperty;
 import dev.sqlapp.data.schemas.properties.ExpressionProperty;
 import dev.sqlapp.util.StaxWriter;
 import dev.sqlapp.util.ToStringBuilder;
@@ -12,7 +12,7 @@ import dev.sqlapp.util.ToStringBuilder;
 /** A named CHECK belonging to a domain rather than a table. */
 public final class DomainCheckConstraint extends AbstractSchemaObject<DomainCheckConstraint>
 		implements HasParent<DomainCheckConstraintCollection>, ExpressionProperty<DomainCheckConstraint>,
-		DeferrabilityProperty<DomainCheckConstraint>, EnableProperty<DomainCheckConstraint> {
+		DeferrabilityProperty<DomainCheckConstraint>, EnabledProperty<DomainCheckConstraint> {
 	private static final long serialVersionUID = 1L;
 	private String expression;
 	private Deferrability deferrability;
@@ -54,12 +54,12 @@ public final class DomainCheckConstraint extends AbstractSchemaObject<DomainChec
 	}
 
 	@Override
-	public boolean isEnable() {
+	public boolean isEnabled() {
 		return enable;
 	}
 
 	@Override
-	public DomainCheckConstraint setEnable(boolean value) {
+	public DomainCheckConstraint setEnabled(boolean value) {
 		enable = value;
 		return this;
 	}
@@ -73,7 +73,7 @@ public final class DomainCheckConstraint extends AbstractSchemaObject<DomainChec
 	protected void toStringDetail(ToStringBuilder builder) {
 		builder.add(SchemaProperties.EXPRESSION, expression);
 		builder.add(SchemaProperties.DEFERRABILITY, deferrability);
-		builder.add(SchemaProperties.ENABLE, enable);
+		builder.add(SchemaProperties.ENABLED, enable);
 	}
 
 	@Override
@@ -82,7 +82,7 @@ public final class DomainCheckConstraint extends AbstractSchemaObject<DomainChec
 			return false;
 		return equals(SchemaProperties.EXPRESSION, other, handler)
 				&& equals(SchemaProperties.DEFERRABILITY, other, handler)
-				&& equals(SchemaProperties.ENABLE, other, handler) && handler.equalsResult(this, obj);
+				&& equals(SchemaProperties.ENABLED, other, handler) && handler.equalsResult(this, obj);
 	}
 
 	@Override
@@ -91,6 +91,6 @@ public final class DomainCheckConstraint extends AbstractSchemaObject<DomainChec
 		stax.writeAttribute(SchemaProperties.EXPRESSION, this);
 		stax.writeAttribute(SchemaProperties.DEFERRABILITY, this);
 		if (!enable)
-			stax.writeAttribute(SchemaProperties.ENABLE, this);
+			stax.writeAttribute(SchemaProperties.ENABLED, this);
 	}
 }

@@ -2,8 +2,11 @@
 
 [Development index](README.md) · [Java schema declarations](../gradle-plugin/java-schema.md) · [sqlapp-jdbc specification](sqlapp-jdbc-spec.md)
 
-Status: proposed (2026-12-21). This specifies extensions, not implemented APIs.
-The existing Java declaration compiler and CREATE/diff SQL command remain the
+Status: stages 1a, 1b, 2 and 3 are implemented (2026-12-25) and verified on
+embedded H2 and HSQLDB only; external databases are unverified. See
+[stage 2 implementation notes](#stage-2-implementation-notes) for decisions made
+while implementing audit values. Text written as a proposal describes the design
+before implementation. The existing Java declaration compiler and CREATE/diff SQL command remain the
 entry points. Pagination, full-table SQL guards, logical deletion and tenant
 filtering are separate future proposals, not delivery requirements here.
 
@@ -135,7 +138,7 @@ for this stage. INCLUDE columns are specified below independently of predicates.
 Extend `DbIndex` with `String[] includes() default {}` and
 `boolean noIncludes() default false`. Entries are Java property names, resolved
 to columns of the same table using the same rules as `properties`. Use existing
-`Index.getIncludes()` for nonkey columns; do not append them to key columns or
+`Index.getIncludedColumns()` for nonkey columns; do not append them to key columns or
 introduce another model. The current annotation lacks these elements, while the
 Schema model and SQL Server index factory already support included columns.
 
@@ -758,6 +761,53 @@ or populated-table data validity. Keep SQL-only preparation behavior unchanged.
 CHECK and sequence generation must be recreatable on each claimed dialect/version;
 embedded tests do not certify other engines. External DB tests need explicit
 authorization and remain separately reported.
+
+### Stage 2 implementation notes
+
+Stages 2 and 3 were implemented on 2026-12-25 and verified on embedded H2 and
+HSQLDB only (`AuditH2Test`, `AuditHsqlTest`, `AuditTreeH2Test`, `AuditTreeHsqlTest`,
+`AuditDeclarationTest`, `SpringAuditTest` and `GenerateJavaSchemaCommandTest`).
+Decisions:
+
+- No dialect had a bind-time fractional-seconds policy. The client rounds an
+  application timestamp half up, with carry, to the column's fractional digits:
+  `Column.length` capped at the dialect type's maximum, or else the dialect type's
+  default. When neither is known, the write fails with `UNSUPPORTED` before any SQL.
+  Binding a value that the column can hold exactly makes the reported value the
+  stored value regardless of the database's own rounding.
+- Application timestamps require `LocalDateTime` on a `TIMESTAMP` column and
+  `Instant`/`OffsetDateTime` on a `TIMESTAMP_WITH_TIMEZONE` column, checked when the
+  client is built. Vendor `DATETIME`-family types and zone-less `Instant` columns are
+  rejected rather than relying on implicit JVM-zone conversion. Database-source roles
+  have no column-type restriction.
+- Servers that normalize the offset of `TIMESTAMP WITH TIME ZONE` (for example
+  PostgreSQL) store the same instant but return another offset; the reported
+  `OffsetDateTime` keeps the clock's offset. This route is not verified.
+- The actor provider is `Builder.auditActorProvider(Supplier<?>)`. For object writes
+  the clock and the provider run once per call on the calling thread, after the
+  transaction check and before any SQL, so a missing transaction is reported as
+  `TRANSACTION_REQUIRED` without calling the provider, and with Spring the provider
+  runs inside the transaction. Their failures report the transaction outcome like
+  other write failures (`ROLLED_BACK` on an owned connection, `PENDING` on a
+  borrowed or Spring one). Precision is resolved after the dialect is known, before
+  sequence preallocation or any statement.
+- Updates whose affected count is not exactly 1, including `SUCCESS_NO_INFO`,
+  publish and write back no audit values.
+- Tree writes and entity sessions capture one time and actor per root batch in the
+  tree executor's before-root-batch hook, when every row of the batch is sealed, and
+  set the values on entities after the batch, like new versions. Created audit
+  columns are left out of tree UPDATEs and database-source columns out of tree
+  INSERTs and UPDATEs. Tree UPDATEs without a version do not check affected counts
+  (existing tree behavior), so their reported audit values are not confirmed per row.
+- File Import and Java bulk input refuse application-audited mappings;
+  database-source audit columns are refused as import input and left out of default
+  bulk columns.
+- Spring Boot gets no new properties: the clock and the provider are configured with
+  a `SqlappJdbcClientCustomizer` bean. Spring exception translation is unchanged;
+  audit failures have no SQLException and stay `WriteException`/`TreeWriteException`.
+- No separate runtime-policy fingerprint was added: none existed, and the structural
+  fingerprint already excludes audit annotations and programmatic audit roles.
+  Database-source roles add the `DATABASE_AUDIT_VALUE` declaration note.
 
 ## Compatibility and limits
 

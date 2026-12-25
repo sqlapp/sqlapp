@@ -503,7 +503,7 @@ JSON レポートは同じ formatVersion のままフィールドを追加する
 | `DDL008` | 既存テーブルへの CHECK 制約の追加、またはその式の変更 | WARNING | 式が偽になる既存行があると変更が失敗する |
 
 - 新しいテーブルの制約は従来どおり範囲外（`NEW_OBJECT`）。
-- モデルが無効（`enable` が false）または強制しない（`enforced` が false）と記録した
+- モデルが無効（`enabled` が false）または強制しない（`enforced` が false）と記録した
   制約は、その理由付きで `NO_RISK_DETECTED` とする。DB が既存行を検証しないため。
   後から検証する製品の仕組み（PostgreSQL の `NOT VALID` と `VALIDATE CONSTRAINT` など）は
   モデル化しておらず、推測もしない。

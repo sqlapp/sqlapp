@@ -2221,7 +2221,7 @@ class YugabyteMetadataReaderTest {
 					var key = (dev.sqlapp.data.schemas.UniqueConstraint) model.getConstraints().get("covering_key");
 					assertEquals(List.of("b", "a"), key.getColumns().stream().map(c -> c.getName()).toList());
 					assertEquals(List.of("Payload Value"),
-							key.getIndex().getIncludes().stream().map(c -> c.getName()).toList());
+							key.getIndex().getIncludedColumns().stream().map(c -> c.getName()).toList());
 					assertEquals(!primary && nullsNotDistinct ? "true" : null,
 							key.getSpecifics().get("nullsNotDistinct"));
 					Table restored = dev.sqlapp.data.schemas.SchemaUtils
@@ -2229,7 +2229,7 @@ class YugabyteMetadataReaderTest {
 					var restoredKey = (dev.sqlapp.data.schemas.UniqueConstraint) restored.getConstraints()
 							.get("covering_key");
 					assertEquals(List.of("Payload Value"),
-							restoredKey.getIndex().getIncludes().stream().map(c -> c.getName()).toList());
+							restoredKey.getIndex().getIncludedColumns().stream().map(c -> c.getName()).toList());
 					statement.execute("DROP TABLE " + qualified);
 					for (var operation : registry.createSql(restored, SqlType.CREATE))
 						statement.execute(operation.getSqlText());
@@ -3535,7 +3535,7 @@ class YugabyteMetadataReaderTest {
 					var schema = reader.getAllFull(connection).stream().filter(v -> schemaName.equals(v.getName()))
 							.findFirst().orElseThrow();
 					var row = schema.getTriggers().get("row_log");
-					assertEquals(!mode.equals("D"), row.isEnable());
+					assertEquals(!mode.equals("D"), row.isEnabled());
 					assertEquals("row note", row.getRemarks());
 					assertEquals(mode.equals("A") ? "ALWAYS" : mode.equals("R") ? "REPLICA" : null,
 							row.getSpecifics().get("TRIGGER_FIRING_MODE"));
@@ -3598,7 +3598,7 @@ class YugabyteMetadataReaderTest {
 				assertEquals(1, index.getColumns().size());
 				assertEquals("code", index.getColumns().get(0).getName());
 				assertEquals(dev.sqlapp.data.schemas.Order.Desc, index.getColumns().get(0).getOrder());
-				assertNotNull(index.getIncludes().get("label"));
+				assertNotNull(index.getIncludedColumns().get("label"));
 				assertTrue(index.getWhere().contains("length(label)"), index.getWhere());
 				statement.execute("DROP INDEX " + schemaName + ".active_code");
 				var registry = dialect.createSqlFactoryRegistry();

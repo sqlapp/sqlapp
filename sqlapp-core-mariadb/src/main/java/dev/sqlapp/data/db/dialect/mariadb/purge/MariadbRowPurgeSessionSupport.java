@@ -30,8 +30,8 @@ public class MariadbRowPurgeSessionSupport extends MariadbPartitionApplySupport 
 	@Override
 	public Map<String, String> setSessionTimeouts(Connection connection, Duration lockTimeout,
 			Duration statementTimeout) throws SQLException {
-		Map<String, String> saved = new LinkedHashMap<>(super.setSessionTimeouts(connection, lockTimeout,
-				statementTimeout));
+		Map<String, String> saved = new LinkedHashMap<>(
+				super.setSessionTimeouts(connection, lockTimeout, statementTimeout));
 		MySqlRowPurgeSessionSupport.setInnodbLockWait(connection, saved, lockTimeout);
 		return saved;
 	}

@@ -33,7 +33,7 @@ public class DatabricksCreateFunctionFactory extends CreateFunctionFactory {
 			if (argument.getArrayDimension() > 0
 					|| argument.getDirection() != null
 							&& argument.getDirection() != dev.sqlapp.jdbc.sql.ParameterDirection.Input
-					|| Boolean.TRUE.equals(argument.getReadonly()))
+					|| Boolean.TRUE.equals(argument.getReadOnly()))
 				throw new UnsupportedOperationException(
 						"Databricks function arguments require IN parameters and native ARRAY type expressions");
 			if (argument.getName() == null || argument.getName().isBlank())

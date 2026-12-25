@@ -22,12 +22,13 @@ final class MySqlIndexValidation {
 	}
 
 	static void validate(Index index, Table table, Dialect dialect, boolean primary, boolean constraint) {
-		boolean mysql8 = dialect instanceof MySql800 && "MySQL".equalsIgnoreCase(dialect.getProductName());
+		boolean mysql8 = dialect instanceof MySql800 && ("MySQL".equalsIgnoreCase(dialect.getProductName())
+				|| dialect instanceof dev.sqlapp.data.db.dialect.mysql.MySqlModernIndexSupport);
 		boolean maria = "MariaDB".equalsIgnoreCase(dialect.getProductName());
 		if (index.getColumns().isEmpty()) {
 			throw new IllegalArgumentException("Index requires at least one key part: " + index.getName());
 		}
-		if (!index.getIncludes().isEmpty()) {
+		if (!index.getIncludedColumns().isEmpty()) {
 			throw new IllegalArgumentException(
 					"MySQL/MariaDB indexes do not support INCLUDE columns: " + index.getName());
 		}
@@ -46,7 +47,7 @@ final class MySqlIndexValidation {
 			throw new IllegalArgumentException(
 					"FULLTEXT/SPATIAL cannot be a unique or primary index: " + index.getName());
 		}
-		if (!index.isEnable()) {
+		if (!index.isEnabled()) {
 			if (primary) {
 				throw new IllegalArgumentException(
 						"A primary index cannot be INVISIBLE or IGNORED: " + index.getName());
@@ -88,6 +89,9 @@ final class MySqlIndexValidation {
 									+ column.getName());
 				}
 			}
+		}
+		if (dialect instanceof dev.sqlapp.data.db.dialect.mysql.MySqlIndexRestrictions restrictions) {
+			restrictions.validateIndex(index, table, primary, constraint);
 		}
 	}
 }

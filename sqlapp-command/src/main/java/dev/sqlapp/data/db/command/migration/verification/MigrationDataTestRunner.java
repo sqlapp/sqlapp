@@ -17,7 +17,7 @@ import java.util.List;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.parameter.ParametersContext;
-import dev.sqlapp.data.schemas.migration.MigrationDataTest;
+import dev.sqlapp.data.schemas.migration.MigrationDataTestDefinition;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.JdbcQueryHandler;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
@@ -31,17 +31,17 @@ public final class MigrationDataTestRunner {
 	private MigrationDataTestRunner() {
 	}
 
-	public static List<MigrationDataTestResult> run(final Connection connection, final List<MigrationDataTest> tests)
+	public static List<MigrationDataTestResult> run(final Connection connection, final List<MigrationDataTestDefinition> tests)
 			throws SQLException {
 		final Dialect dialect = DialectResolver.getInstance().getDialect(connection);
 		final List<MigrationDataTestResult> results = new ArrayList<>();
-		for (final MigrationDataTest test : tests) {
+		for (final MigrationDataTestDefinition test : tests) {
 			results.add(run(connection, dialect, test));
 		}
 		return List.copyOf(results);
 	}
 
-	static MigrationDataTestResult run(final Connection connection, final Dialect dialect, final MigrationDataTest test)
+	static MigrationDataTestResult run(final Connection connection, final Dialect dialect, final MigrationDataTestDefinition test)
 			throws SQLException {
 		final String sql = sql(dialect, test);
 		final ParametersContext context = new ParametersContext();
@@ -68,8 +68,8 @@ public final class MigrationDataTestRunner {
 				failures[0], samples);
 	}
 
-	private static MigrationDataTestResult.Status status(final MigrationDataTest test, final long failures) {
-		if (failures > test.errorIf() && test.severity() == MigrationDataTest.Severity.ERROR) {
+	private static MigrationDataTestResult.Status status(final MigrationDataTestDefinition test, final long failures) {
+		if (failures > test.errorIf() && test.severity() == MigrationDataTestDefinition.Severity.ERROR) {
 			return MigrationDataTestResult.Status.ERROR;
 		}
 		if (failures > test.warnIf()) {
@@ -78,8 +78,8 @@ public final class MigrationDataTestRunner {
 		return MigrationDataTestResult.Status.PASS;
 	}
 
-	private static String sql(final Dialect dialect, final MigrationDataTest test) {
-		if (test.type() == MigrationDataTest.Type.CUSTOM_SQL) {
+	private static String sql(final Dialect dialect, final MigrationDataTestDefinition test) {
+		if (test.type() == MigrationDataTestDefinition.Type.CUSTOM_SQL) {
 			return test.sql();
 		}
 		final String table = dialect.getObjectFullName(test.catalogName(), test.schemaName(), test.tableName());
