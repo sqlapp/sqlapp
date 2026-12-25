@@ -29,6 +29,7 @@ dependencies {
     runtimeOnly project(':sqlapp-core-aurora-postgres')
     runtimeOnly project(':sqlapp-core-aurora-mysql')
     runtimeOnly project(':sqlapp-core-oceanbase-mysql')
+    runtimeOnly project(':sqlapp-core-tidb')
     runtimeOnly project(':sqlapp-core-edb-oracle')
     runtimeOnly project(':sqlapp-core-alloydb')
     runtimeOnly project(':sqlapp-core-yugabyte')

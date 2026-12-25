@@ -15,7 +15,7 @@ import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 
 /**
- * Reads TiDB check constraints from
+ * Reads TiDB 7.6 and later check constraints from
  * {@code information_schema.TIDB_CHECK_CONSTRAINTS}. TiDB does not list CHECK
  * constraints in {@code TABLE_CONSTRAINTS}, which the MySQL reader joins, and
  * reports no {@code ENFORCED} state.

@@ -13,6 +13,18 @@ import dev.sqlapp.data.schemas.UniqueConstraint;
  * primary key.
  */
 public class TiDbCreateUniqueConstraintFactory extends MySqlCreateUniqueConstraintFactory {
+	/**
+	 * Omits the name of a primary key. TiDB rejects the name {@code PRIMARY}
+	 * that MySQL reports for every primary key and, like MySQL, discards any
+	 * other name, so omitting it changes nothing on the server.
+	 */
+	@Override
+	protected void addConstraintName(final UniqueConstraint obj, final MySqlSqlBuilder builder) {
+		if (!obj.isPrimaryKey()) {
+			super.addConstraintName(obj, builder);
+		}
+	}
+
 	@Override
 	protected void addAfter(final UniqueConstraint obj, final MySqlSqlBuilder builder) {
 		super.addAfter(obj, builder);

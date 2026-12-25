@@ -22,7 +22,9 @@ package dev.sqlapp.data.db.dialect.mysql.util;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.schemas.AbstractColumn;
+import dev.sqlapp.data.schemas.CascadeRule;
 import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.ForeignKeyConstraint;
 import dev.sqlapp.data.schemas.FunctionReturning;
 import dev.sqlapp.data.schemas.NamedArgument;
 import dev.sqlapp.data.schemas.ReferenceColumn;
@@ -48,6 +50,25 @@ public class MySqlSqlBuilder extends AbstractSqlBuilder<MySqlSqlBuilder> {
 
 	public MySqlSqlBuilder(Dialect dialect) {
 		super(dialect);
+	}
+
+	/**
+	 * Writes the referential actions. The MySQL family reports {@code NO ACTION},
+	 * read as {@link CascadeRule#None}, but rejects {@code NONE} in DDL.
+	 */
+	@Override
+	public MySqlSqlBuilder cascadeRule(final ForeignKeyConstraint constraint) {
+		if (constraint.getDeleteRule() != null) {
+			space().on().space().delete().space()._add(referentialAction(constraint.getDeleteRule()));
+		}
+		if (constraint.getUpdateRule() != null) {
+			space().on().space().update().space()._add(referentialAction(constraint.getUpdateRule()));
+		}
+		return instance();
+	}
+
+	private static String referentialAction(final CascadeRule rule) {
+		return rule == CascadeRule.None ? "NO ACTION" : rule.getSqlValue();
 	}
 
 	@Override

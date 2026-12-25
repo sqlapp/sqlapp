@@ -29,6 +29,25 @@ public abstract class AbstractStagingBulkUpsertExecutor implements StagingBulkUp
 	protected abstract String createStagingSql(String staging, String target, List<Column> columns,
 			BulkUpsertOption option);
 
+	/**
+	 * Creates the staging table. Override this when the statement needs catalog
+	 * information from the connection; the default writes
+	 * {@link #createStagingSql(String, String, List, BulkUpsertOption)}.
+	 *
+	 * @param connection connection
+	 * @param table      target model
+	 * @param staging    staging table name as SQL
+	 * @param target     target table name as SQL
+	 * @param columns    staged columns
+	 * @param option     upsert option
+	 * @return the CREATE statement
+	 * @throws SQLException when the catalog cannot be read
+	 */
+	protected String createStagingSql(final Connection connection, final Table table, final String staging,
+			final String target, final List<Column> columns, final BulkUpsertOption option) throws SQLException {
+		return createStagingSql(staging, target, columns, option);
+	}
+
 	/** Options for loading the staging table. */
 	protected abstract BulkOption stagingBulkOption(BulkOption source);
 
@@ -179,7 +198,8 @@ public abstract class AbstractStagingBulkUpsertExecutor implements StagingBulkUp
 		@Override
 		public void create() throws SQLException {
 			if (!existing) {
-				execute(createStagingSql(stagingSql, target, plan.getStagingColumns(), plan.getOption()));
+				execute(createStagingSql(connection, table, stagingSql, target, plan.getStagingColumns(),
+						plan.getOption()));
 				return;
 			}
 			verifyExistingStaging(connection, target, stagingSql);

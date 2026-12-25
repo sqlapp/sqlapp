@@ -126,6 +126,7 @@ dependencies {
 	implementation project(':sqlapp-core-aurora-postgres')
 	implementation project(':sqlapp-core-aurora-mysql')
 	implementation project(':sqlapp-core-oceanbase-mysql')
+	implementation project(':sqlapp-core-tidb')
 	implementation project(':sqlapp-core-edb-oracle')
 	implementation project(':sqlapp-core-alloydb')
 	implementation project(':sqlapp-core-yugabyte')
@@ -462,6 +463,30 @@ tasks.register('oceanbaseMySqlCompatibilityTest', Test) {
 	systemProperty 'sqlapp.test.oceanbase.proxy', providers.gradleProperty('oceanbaseProxy').orElse('false').get()
 	systemProperty 'sqlapp.test.oceanbase.proxyImage', providers.gradleProperty('oceanbaseProxyImage')
 		.orElse('oceanbase/obproxy-ce:4.3.5.0-3').get()
+	def testcontainersReuse = providers.gradleProperty('testcontainersReuse').map { it.toBoolean() }.orElse(false)
+	systemProperty 'sqlapp.testcontainers.reuse', testcontainersReuse.get()
+	if (testcontainersReuse.get()) {
+		environment 'TESTCONTAINERS_REUSE_ENABLE', 'true'
+	}
+	if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') && !System.getenv('DOCKER_HOST')) {
+		environment 'DOCKER_HOST', 'npipe:////./pipe/docker_engine'
+	}
+	jvmArgs '--add-opens', 'java.base/java.lang=ALL-UNNAMED', '--add-opens', 'java.base/java.util=ALL-UNNAMED'
+	outputs.upToDateWhen { false }
+	testLogging { events 'passed', 'skipped', 'failed'; showStandardStreams = true; exceptionFormat = 'full' }
+}
+
+// TiDB single-process server (unistore storage); starts in seconds. TiKV, PD,
+// TiFlash and multi-node placement are not covered.
+tasks.register('tidbCompatibilityTest', Test) {
+	group = 'verification'
+	description = 'Checks the TiDB dialect on a disposable TiDB container.'
+	testClassesDirs = sourceSets.dockerTest.output.classesDirs
+	classpath = sourceSets.dockerTest.runtimeClasspath
+	useJUnitPlatform()
+	filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.tidb.*'
+	systemProperty 'sqlapp.test.tidb.image', providers.gradleProperty('tidbTestImage')
+		.orElse('pingcap/tidb:v8.5.4').get()
 	def testcontainersReuse = providers.gradleProperty('testcontainersReuse').map { it.toBoolean() }.orElse(false)
 	systemProperty 'sqlapp.testcontainers.reuse', testcontainersReuse.get()
 	if (testcontainersReuse.get()) {

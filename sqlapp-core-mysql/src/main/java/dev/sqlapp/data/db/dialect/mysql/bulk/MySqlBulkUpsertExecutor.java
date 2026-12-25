@@ -66,7 +66,7 @@ public class MySqlBulkUpsertExecutor extends AbstractStagingBulkUpsertExecutor {
 	}
 
 	/** Name of the column that says whether a staged row matches the target. */
-	private String marker(final List<Column> columns) {
+	protected String marker(final List<Column> columns) {
 		String marker = "sqlapp_bulk_matched";
 		for (int suffix = 1; containsName(columns, marker); suffix++)
 			marker = "sqlapp_bulk_matched_" + suffix;

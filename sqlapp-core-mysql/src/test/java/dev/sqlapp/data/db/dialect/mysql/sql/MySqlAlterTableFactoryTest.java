@@ -93,6 +93,19 @@ public class MySqlAlterTableFactoryTest extends AbstractMySqlSqlFactoryTest {
 	}
 
 	@Test
+	public void testForeignKeyNoActionIsWrittenAsNoAction() {
+		Table parent = getTable1("tableA");
+		Table child = getTable1("tableB");
+		ForeignKeyConstraint fk = child.getConstraints().addForeignKeyConstraint("tableA_tableb_fk",
+				new Column[] { child.getColumns().get("cola") }, new Column[] { parent.getColumns().get("cola") });
+		fk.setDeleteRule("CASCADE");
+		fk.setUpdateRule("NO ACTION");
+		String sql = this.sqlFactoryRegistry.createSql(child, dev.sqlapp.data.db.sql.SqlType.CREATE).getFirst()
+				.getSqlText();
+		org.junit.jupiter.api.Assertions.assertTrue(sql.contains("ON DELETE CASCADE ON UPDATE NO ACTION"), sql);
+	}
+
+	@Test
 	public void testForeinfKey2() {
 		Table table1 = getTable1("tableB");
 		Table table2 = getTable1("tableB");

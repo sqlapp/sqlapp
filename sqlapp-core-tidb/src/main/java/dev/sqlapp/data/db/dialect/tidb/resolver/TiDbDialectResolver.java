@@ -11,6 +11,7 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.mysql.MySqlTinyInt1Mapping;
 import dev.sqlapp.data.db.dialect.resolver.ProductNameDialectResolver;
 import dev.sqlapp.data.db.dialect.tidb.TiDb75;
+import dev.sqlapp.data.db.dialect.tidb.TiDb76;
 
 /**
  * Resolves TiDB by its own release, not by the MySQL version it reports.
@@ -23,8 +24,10 @@ import dev.sqlapp.data.db.dialect.tidb.TiDb75;
 public class TiDbDialectResolver extends ProductNameDialectResolver {
 	/** Full server version, for example {@code 8.0.11-TiDB-v8.5.4}. */
 	private static final Pattern VERSION = Pattern.compile("-TiDB-v(\\d+)\\.(\\d+)", Pattern.CASE_INSENSITIVE);
-	private static final Dialect TIDB = new TiDb75();
-	private static final Dialect TIDB_NUMERIC = new TiDb75(MySqlTinyInt1Mapping.NUMERIC);
+	private static final Dialect TIDB75 = new TiDb75();
+	private static final Dialect TIDB75_NUMERIC = new TiDb75(MySqlTinyInt1Mapping.NUMERIC);
+	private static final Dialect TIDB76 = new TiDb76();
+	private static final Dialect TIDB76_NUMERIC = new TiDb76(MySqlTinyInt1Mapping.NUMERIC);
 
 	/** Creates the resolver for TiDB 7.5 LTS and later 7.x and 8.x releases. */
 	public TiDbDialectResolver() {
@@ -32,8 +35,11 @@ public class TiDbDialectResolver extends ProductNameDialectResolver {
 	}
 
 	private static Dialect release(final int major, final int minor) {
-		if (major == 7 && minor >= 5 || major == 8) {
-			return TIDB;
+		if (major == 7 && minor == 5) {
+			return TIDB75;
+		}
+		if (major == 7 && minor > 5 || major == 8) {
+			return TIDB76;
 		}
 		throw new IllegalArgumentException("Unsupported TiDB release: " + major + "." + minor
 				+ ". Expected TiDB 7.5 or a later 7.x or 8.x release; supply the TiDB release, "
@@ -46,8 +52,11 @@ public class TiDbDialectResolver extends ProductNameDialectResolver {
 		if (mapping == null) {
 			return dialect;
 		}
+		if (dialect instanceof TiDb76) {
+			return mapping == MySqlTinyInt1Mapping.NUMERIC ? TIDB76_NUMERIC : TIDB76;
+		}
 		if (dialect instanceof TiDb75) {
-			return mapping == MySqlTinyInt1Mapping.NUMERIC ? TIDB_NUMERIC : TIDB;
+			return mapping == MySqlTinyInt1Mapping.NUMERIC ? TIDB75_NUMERIC : TIDB75;
 		}
 		throw new IllegalArgumentException("Not a TiDB dialect: " + dialect);
 	}

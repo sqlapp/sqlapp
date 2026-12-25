@@ -44,6 +44,17 @@ public class MySqlBulkInsertExecutor implements BulkInsertExecutor {
 		return null;
 	}
 
+	/**
+	 * Whether the column that carries the abort guard is read into a user
+	 * variable instead of being named in the column list. MySQL accepts a column
+	 * both in the list and in the SET clause; TiDB rejects that.
+	 *
+	 * @return true to read the guarded column through a variable
+	 */
+	protected boolean readsGuardedColumnThroughVariable() {
+		return false;
+	}
+
 	/** Driver-specific stream binding; MariaDB overrides only this operation. */
 	protected void bindInput(java.sql.Statement statement, java.io.InputStream input) throws SQLException {
 		statement.unwrap(JdbcStatement.class).setLocalInfileInputStream(input);
@@ -178,9 +189,10 @@ public class MySqlBulkInsertExecutor implements BulkInsertExecutor {
 					}
 					final var column = input.getColumns().get(i);
 					final String value;
-					if (isVariableColumn(column)) {
+					if (isVariableColumn(column) || (i == 0 && abort != null && readsGuardedColumnThroughVariable())) {
 						sql.append("@sqlapp_bulk_").append(i);
-						value = column.getDataType() == DataType.BIT
+						value = !isVariableColumn(column) ? "@sqlapp_bulk_" + i
+								: column.getDataType() == DataType.BIT
 								? "CAST(CONV(@sqlapp_bulk_" + i + ",2,10) AS UNSIGNED)"
 								: "UNHEX(@sqlapp_bulk_" + i + ")";
 					} else {

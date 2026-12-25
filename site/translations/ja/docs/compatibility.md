@@ -60,6 +60,7 @@
  | Aurora PostgreSQL | `sqlapp-core-aurora-postgres` | PostgreSQL エンジン 14、15、16、17 | アップストリーム PostgreSQL 互換性マトリックス。 Aurora は実行されません | 実験的;実際の Aurora のロール/拡張機能/サービスの動作は未検証のままです。 [範囲とテスト](../sqlapp-core-aurora-postgres/README.md)を参照してください。 | 
  | Aurora MySQL | `sqlapp-core-aurora-mysql` | Aurora 3.x (MySQL 8.0) および 8.4 | 上流 MySQL 8.0.46 / 8.4.11 コンテナ。 Aurora は実行されません | 実験的; [範囲とテスト](../sqlapp-core-aurora-mysql/README.md)。 | 
  | OceanBase (MySQL モード) | `sqlapp-core-oceanbase-mysql` | OceanBase 4.2 以降の 4.x MySQL モードテナント。 3.x、 5.x、 Oracle モードは拒否 | OceanBase CE 4.3.5.6 (直接接続と obproxy 4.3.5.0 経由) と 4.2.5.5 の単一 observer コンテナ、 MySQL Connector/J と OceanBase Connector/J、実行ごとに実エンジンテスト 49 件 | 実験的; ステージング UPSERT、 Transform、 INVISIBLE 列は 4.3 以降が必要。シーケンスに対応。複数ノード、 Enterprise 版は未検証。パーティション保守と行パージは未対応。 [範囲とテスト](../sqlapp-core-oceanbase-mysql/README.md)。 | 
+ | TiDB | `sqlapp-core-tidb` | TiDB 7.5 LTS 以降の 7.x と 8.x。それ以前と 9.x は拒否 | TiDB v8.5.4 と v7.5.6 の単一プロセス (unistore) コンテナでのテスト | 実験的。ストアドプログラム、 INVISIBLE 列、空間型は非対応。 TiDB が無視する FULLTEXT、 HASH、 DESC のインデックスキーは拒否。 CHECK には `tidb_enable_check_constraint` が必要。シーケンスの現在位置は読み取らない。パーティション保守、行パージ、 Transform は非対応。 [範囲とテスト](../sqlapp-core-tidb/README.md) を参照 |
  | PostgreSQL | `sqlapp-core-postgres` | 8.2 から 18 までの明示的な分岐 | PostgreSQL 14 および 18.4 テスト イメージ | 履歴ブランチは保存されますが、現在のコンテナーはメジャー リリースごとに再実行されるわけではありません。 | 
  | SAP HANA | `sqlapp-core-saphana` | プラットフォームとHANAクラウドの分割 | SAP HANA エクスプレス 2.0 (`2.00.088`) 画像 | HANA クラウド ベクトル インデックスおよびファジー検索カタログの動作には、HANA クラウド テナントが必要です。 | 
  | Google Cloud Spanner | `sqlapp-core-spanner` | 汎用 Cloud Spanner リゾルバ | Cloud Spannerエミュレータ | 検索/ベクトル インデックス、ローカリティ/ストレージ、および一部のサービス専用メタデータには、実際のサービス環境が必要です。 | 
@@ -96,6 +97,7 @@
  | Aurora PostgreSQL | `sqlapp-core-aurora-postgres` | PostgreSQL エンジン 14、15、16、17 | アップストリーム PostgreSQL 互換性マトリックス。 Aurora は実行されません | 実験的;実際の Aurora のロール/拡張機能/サービスの動作は未検証のままです。 [範囲とテスト](../sqlapp-core-aurora-postgres/README.md)を参照してください。 | 
  | Aurora MySQL | `sqlapp-core-aurora-mysql` | Aurora 3.x (MySQL 8.0) および 8.4 | 上流 MySQL 8.0.46 / 8.4.11 コンテナ。 Aurora は実行されません | 実験的; [範囲とテスト](../sqlapp-core-aurora-mysql/README.md)。 | 
  | OceanBase (MySQL モード) | `sqlapp-core-oceanbase-mysql` | OceanBase 4.2 以降の 4.x MySQL モードテナント。 3.x、 5.x、 Oracle モードは拒否 | OceanBase CE 4.3.5.6 (直接接続と obproxy 4.3.5.0 経由) と 4.2.5.5 の単一 observer コンテナ、 MySQL Connector/J と OceanBase Connector/J、実行ごとに実エンジンテスト 49 件 | 実験的; ステージング UPSERT、 Transform、 INVISIBLE 列は 4.3 以降が必要。シーケンスに対応。複数ノード、 Enterprise 版は未検証。パーティション保守と行パージは未対応。 [範囲とテスト](../sqlapp-core-oceanbase-mysql/README.md)。 | 
+ | TiDB | `sqlapp-core-tidb` | TiDB 7.5 LTS 以降の 7.x と 8.x。それ以前と 9.x は拒否 | TiDB v8.5.4 と v7.5.6 の単一プロセス (unistore) コンテナでのテスト | 実験的。ストアドプログラム、 INVISIBLE 列、空間型は非対応。 TiDB が無視する FULLTEXT、 HASH、 DESC のインデックスキーは拒否。 CHECK には `tidb_enable_check_constraint` が必要。シーケンスの現在位置は読み取らない。パーティション保守、行パージ、 Transform は非対応。 [範囲とテスト](../sqlapp-core-tidb/README.md) を参照 |
  | PostgreSQL | `org.postgresql:postgresql:42.7.11` | 
  | SAP HANA | `com.sap.cloud.db.jdbc:ngdbc:2.29.7` | 
  | Cloud Spanner | `com.google.cloud:google-cloud-spanner-jdbc:2.41.0` | 

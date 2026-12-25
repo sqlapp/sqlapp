@@ -17,7 +17,7 @@ public class TiDbCreateTableFactory extends MySqlCreateTableFactory {
 				throw new IllegalArgumentException(
 						"Invalid TiDB " + TiDB.SHARD_ROW_ID_BITS + " '" + bits + "' of table " + table.getName());
 			}
-			builder.space()._add(TiDB.SHARD_ROW_ID_BITS).eq()._add(bits.trim());
+			builder.space().property(TiDB.SHARD_ROW_ID_BITS, Integer.valueOf(bits.trim()));
 		}
 	}
 }

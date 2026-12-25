@@ -122,7 +122,14 @@ public class TiDbTableReader extends MySqlTable800Reader {
 	}
 
 	@Override
+	protected dev.sqlapp.data.db.metadata.ColumnReader newColumnReader() {
+		return getDialect() instanceof dev.sqlapp.data.db.dialect.tidb.TiDb76 ? super.newColumnReader()
+				: new TiDb75ColumnReader(getDialect());
+	}
+
+	@Override
 	protected CheckConstraintReader newCheckConstraintReader() {
-		return new TiDbCheckConstraintReader(getDialect());
+		return getDialect() instanceof dev.sqlapp.data.db.dialect.tidb.TiDb76 ? new TiDbCheckConstraintReader(getDialect())
+				: new TiDb75CheckConstraintReader(getDialect());
 	}
 }

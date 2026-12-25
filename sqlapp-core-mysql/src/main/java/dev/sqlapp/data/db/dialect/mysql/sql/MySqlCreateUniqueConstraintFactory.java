@@ -37,7 +37,7 @@ public class MySqlCreateUniqueConstraintFactory extends AbstractCreateUniqueCons
 	public void addObjectDetail(UniqueConstraint obj, Table table, MySqlSqlBuilder builder) {
 		MySqlIndexValidation.validate(obj.getIndex(), table == null ? obj.getTable() : table, getDialect(),
 				obj.isPrimaryKey(), true);
-		builder.constraint().space().name(obj, false);
+		addConstraintName(obj, builder);
 		if (obj.isPrimaryKey()) {
 			builder.primaryKey();
 		} else {
@@ -50,6 +50,16 @@ public class MySqlCreateUniqueConstraintFactory extends AbstractCreateUniqueCons
 		builder.space()._add("(").names(obj.getColumns()).space()._add(")");
 		addDeferrability(obj, builder);
 		addAfter(obj, builder);
+	}
+
+	/**
+	 * Writes {@code CONSTRAINT name} before the key type.
+	 *
+	 * @param obj     constraint
+	 * @param builder builder
+	 */
+	protected void addConstraintName(UniqueConstraint obj, MySqlSqlBuilder builder) {
+		builder.constraint().space().name(obj, false);
 	}
 
 	@Override

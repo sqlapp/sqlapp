@@ -216,6 +216,7 @@ Gradle プラグインは通常、`plugins` ブロックとともに適用する
  | Aurora PostgreSQL (実験的) | `sqlapp-core-aurora-postgres` | `sqlapp-core-postgres` を再利用します。追加のドライバーは必要ありません。 [Aurora の実行は未検証です](../sqlapp-core-aurora-postgres/README.md) | 
  | Aurora MySQL (実験的) | `sqlapp-core-aurora-mysql` | `sqlapp-core-mysql` を再利用します。追加のドライバーは必要ありません。 [Aurora の実行は未検証です](../sqlapp-core-aurora-mysql/README.md) | 
  | OceanBase MySQL モード (実験的) | `sqlapp-core-oceanbase-mysql` | `sqlapp-core-mysql` を再利用します。 MySQL Connector/J または OceanBase Connector/J を使用します。 [範囲と制限](../sqlapp-core-oceanbase-mysql/README.md) | 
+ | TiDB (実験的) | `sqlapp-core-tidb` | `sqlapp-core-mysql` を再利用します。 MySQL Connector/J を使用します。 [範囲と制限](../sqlapp-core-tidb/README.md) |
  | YugabyteDB YSQL | `sqlapp-core-yugabyte` | `sqlapp-core-postgres` を再利用します。追加のドライバーはありません | 
  | openGauss | `sqlapp-core-opengauss` | `sqlapp-core-postgres` とその PostgreSQL JDBC ドライバーを再利用します。[md5 認証が必要です](../sqlapp-core-opengauss/README.md) | 
  | CockroachDB | `sqlapp-core-cockroach` | `sqlapp-core-postgres` を再利用します。追加のドライバーはありません | 
