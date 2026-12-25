@@ -5,8 +5,12 @@ the parts that [Phases](#phases) defers: `maintenance.yaml` with the
 `partitions` section, `planMaintenance` and `applyMaintenance` in place of the
 partition tasks, and the first shared types. Phase 2 is implemented
 (2026-12-25): the `rowPurge` section for PostgreSQL and H2, see the
-[row purge guide](../gradle-plugin/row-purge.md). The other sections are
-rejected as not supported yet. The rest of this document is not implemented.
+[row purge guide](../gradle-plugin/row-purge.md). Phase 3 is implemented
+(2026-12-25): the `indexes` section for SQL Server 2005 and later and Azure
+SQL, see the [index maintenance guide](../gradle-plugin/index-maintenance.md)
+and [Implementation notes](#index-implementation-notes). The `statistics` and
+`housekeeping` sections are rejected as not supported yet. The rest of this
+document is not implemented.
 
 This specification combines the operational maintenance features of sqlapp into
 one workflow, `planMaintenance` / `applyMaintenance`, with one policy file. It
@@ -494,6 +498,48 @@ For each table, under the table lock:
 - A database that cannot be written (for example a readable secondary replica)
   is refused before any step (`applyProblem`).
 
+### Implementation notes {#index-implementation-notes}
+
+Phase 3 implements this section with these decisions and deviations:
+
+- **Versions at run time.** `SqlServer2005` creates the index support for every
+  later version. The features of the table in
+  [Index operations and versions](#index-operations-and-versions-on-sql-server)
+  are decided from `SERVERPROPERTY('EngineEdition')` and `ProductVersion`, not
+  from the dialect class, because Azure SQL always reports version 12 and has
+  every feature. SQL Server 2000 has no index support (`UNSUPPORTED`).
+- **One statement per measurement.** The plan measures every table of a scan
+  mode in one statement, with up to 1000 tables per statement. The apply
+  measures each table again under its lock, in one statement per table; the
+  lock is per table, so a statement per table is required. Indexes that are not
+  maintained are listed without calling `dm_db_index_physical_stats`, so that
+  their exclusion is reported.
+- **Run lock.** The apply takes the application lock
+  `sqlapp:partition:<object id>`, the lock partition maintenance takes, for the
+  session (`@LockOwner = 'Session'`), so every kind excludes the others on the
+  same table. A table that is locked is `DEFERRED_CONCURRENT`.
+- **A table in two index policies** is a `VALIDATION_FAILED` error
+  (`DUPLICATE_POLICY_TABLE`) of the later policy.
+- **Paused rebuilds.** After a resumable rebuild, the apply reads
+  `sys.index_resumable_operations`. A rebuild that is paused is
+  `DEFERRED_BUDGET`, and its record keeps the start time the server gave it. A
+  later run treats a paused rebuild as its own only when an earlier record on
+  the same database has that table, index and start time. A rebuild whose run
+  ended without such a record, for example after a crash, is reported and left
+  alone; abort or resume it by hand.
+- **Query timeout.** Each statement has the query timeout `statementTimeout`; a
+  resumable rebuild gets 5 minutes more, because it pauses itself at
+  `MAX_DURATION`.
+- **`maxDuration`.** The run budget starts when the apply starts and is used by
+  index maintenance only. No index operation starts after it.
+- **Offline rebuilds** leave `ONLINE` out, since `OFF` is the default and a
+  single-partition rebuild before 2014 does not accept the option.
+- **Statuses that do not fail the run:** `NO_CHANGE`, `EXCLUDED`, `NOT_ALLOWED`,
+  `NOT_APPROVED`, `DEFERRED_CONCURRENT`, `DEFERRED_BUDGET` and `UNSUPPORTED`.
+  `VALIDATION_FAILED`, `NOT_APPLIED` and `FAILED` fail it.
+- **Records** are `indexes-<object id>.json` in the shared run directory, plus an
+  `indexes` section in `run.json`.
+
 ## Statistics maintenance
 
 ### Statistics decision
@@ -672,7 +718,8 @@ These are incompatible changes, allowed before 1.0 and to be listed in
    (2026-12-25); one apply runs every kind in one run directory with one run
    ID, and a failing kind no longer stops the later kinds.
 3. **SQL Server index maintenance.** Planner, reader, SQL, apply, resumable
-   handling.
+   handling. Implemented (2026-12-25); see
+   [Implementation notes](#index-implementation-notes).
 4. **SQL Server statistics maintenance**, measured after the index step so that
    statistics already updated by a rebuild are not updated twice.
 5. **Housekeeping** of run records.

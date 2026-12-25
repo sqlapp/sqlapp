@@ -256,4 +256,23 @@ public class SqlServer2005 extends SqlServer2000 {
 			}
 		}
 	}
+
+	/**
+	 * Maintenance sessions with the shared run lock {@code sp_getapplock} for
+	 * the session; see
+	 * {@link dev.sqlapp.data.db.dialect.sqlserver.maintenance.SqlServerMaintenanceSessionSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return new dev.sqlapp.data.db.dialect.sqlserver.maintenance.SqlServerMaintenanceSessionSupport();
+	}
+
+	/**
+	 * Index maintenance from SQL Server 2005, the first version with
+	 * {@code sys.dm_db_index_physical_stats}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.index.IndexMaintenanceSupport createIndexMaintenanceSupport() {
+		return new dev.sqlapp.data.db.dialect.sqlserver.maintenance.SqlServerIndexMaintenanceSupport();
+	}
 }

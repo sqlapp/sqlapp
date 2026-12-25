@@ -103,7 +103,7 @@
   "docs/gradle-plugin/README.md": "5249479ed036d9084d895fe3d575811bd103b2a3fd97a8cd4f84de9273251a81",
   "docs/gradle-plugin/schema-sql-and-html.md": "58b3964f4b2b1af5575e93c2704644c249ca54d39b0ca7d37e851823afb2804b",
   "docs/gradle-plugin/snapshot.md": "e4e70a5932ef4509d1dbe103dfb71d4d168a223a43e7caeb1d05a3df41b66135",
-  "docs/gradle-plugin/task-reference.md": "c2efa195d5b3dc516ff53b50038c61aa513677c854126b82d6029002a4bb2693",
+  "docs/gradle-plugin/task-reference.md": "92715c000fef4ce693731e73967115377b7cb1ace0dbc00b42c0252b1021a080",
   "docs/gradle-plugin/troubleshooting.md": "70e964b7bef310822b9f5eca693cc92490e0d27506bd868f451f52c17bd6aeb7",
   "docs/gradle-plugin/versioned-migrations.md": "11a2e2b95ac22e77971c49aa955b8b4590da503638a3b1cc781360374d0df085",
   "docs/logging-and-diagnostics.md": "f1f1e10664d0eae4a7202a57383a91ae8efa781047933da1723cf1e84c35041f",
@@ -124,7 +124,7 @@
   "docs/schema/projections.md": "be9054b0e97000e04527765fd6ac41c12504a8af9ef067aac59830dbff4ac6d2",
   "docs/upgrading.md": "4192a7f0fa0f7a8d348452f582b2972fc689afb4a4b0cf28d297f2781c8f9d4c",
   "docs/development/analytical-schema.md": "485b347e224c5022dafcb0a91bf03c819e2119f1fc6487e31d3d3f466e10edd2",
-  "docs/gradle-plugin/partition-maintenance.md": "de1c6ac7ada244c03d14000f351f775b4d86a908c6b06ecb4e7392dfec8c58ec",
+  "docs/gradle-plugin/partition-maintenance.md": "19c4290fa4825ed2b8ccd77d4c22b61b4aa04ebaabd001040c082a636f5f9a3d",
   "docs/development/clickhouse-migration-target.md": "3f34b77007472f10c6842274c2ae3d2ee8b4ef4fdb511f3dda775f76c23fb48f",
   "docs/development/ddl-rehearsal-design.md": "2c22d0734585be59d3962c8eb2f754f981bf9adde0480137182f2a19e02b3ecc",
   "docs/development/ddl-risk-diagnostics-design.md": "9ff2ce5f249d50f6eec7b9d07f2d865e031e4e75d2be99d9b9fbb2cfe5486a7e",
@@ -174,6 +174,7 @@
   "docs/development/partition-sqlserver.md": "a2c271a6f15fac50597b1949aada6ba5745c6a27b22a14464674121f776edc88",
   "docs/development/sqlapp-jdbc-file-import.md": "6bd33c2000606e13bf8f97f1e77f0727676c738b37b85bb8986c742d72d8aab7",
   "docs/development/transform-dialect-status.md": "1782036e6c6eef4f8ab89e52bc74a9a899853a4897457a1ab2d23d782680e7f9",
-  "docs/development/maintenance.md": "dce382be44c03a9bfe0009b10890789f13f4819eff05943e70fc35f82719c4e2",
-  "docs/gradle-plugin/row-purge.md": "6af7558598746a8c9768aae93b8d1573ac0948ea32c75de265a24a7cd81c2c05"
+  "docs/development/maintenance.md": "c6d2c85f5dbf3669eb070adef1920eb1dcf95dcbcf0de845c3b11b97366c7b6f",
+  "docs/gradle-plugin/row-purge.md": "6af7558598746a8c9768aae93b8d1573ac0948ea32c75de265a24a7cd81c2c05",
+  "docs/gradle-plugin/index-maintenance.md": "5aa9bd8a41f5835ff197e2d34a6dcb5c00d999801c8a3615827b6f1dae25a04d"
 }

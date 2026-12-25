@@ -1409,6 +1409,16 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
+	 * Creates the database operations of index maintenance.
+	 *
+	 * @return the operations, or {@code null} when index maintenance is not
+	 *         supported by this dialect
+	 */
+	public dev.sqlapp.data.db.maintenance.index.IndexMaintenanceSupport createIndexMaintenanceSupport() {
+		return null;
+	}
+
+	/**
 	 * サポートされた型のセットを返します
 	 * 
 	 */

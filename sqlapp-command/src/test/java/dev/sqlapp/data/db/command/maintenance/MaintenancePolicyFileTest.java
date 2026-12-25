@@ -4,12 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.data.db.maintenance.MaintenanceKind;
+import dev.sqlapp.data.db.maintenance.index.IndexPolicy;
 
 class MaintenancePolicyFileTest {
 
@@ -54,6 +57,91 @@ class MaintenancePolicyFileTest {
 	}
 
 	@Test
+	void readsTheIndexesSection() {
+		MaintenancePolicyFile.Policies policies = MaintenancePolicyFile.read("""
+				indexes:
+				  - id: sales
+				    tables: [dbo.orders, order_lines]
+				    excludeTables: [dbo.staging_*]
+				    minPageCount: 500
+				    reorganizeFrom: 5.5
+				    rebuildFrom: 40
+				    scanMode: sampled
+				    rebuild:
+				      online: PREFERRED
+				      offlineFallback: SKIP
+				      resumable: OFF
+				      maxDop: 4
+				      sortInTempdb: true
+				      waitAtLowPriority: { maxDuration: PT5M, abortAfterWait: SELF }
+				    statementTimeout: PT30M
+				  - id: everything
+				""");
+		assertEquals(Set.of(MaintenanceKind.INDEXES), policies.kinds());
+		IndexPolicy sales = policies.indexes().getFirst();
+		assertEquals(List.of("dbo.orders", "order_lines"), sales.tables());
+		assertEquals(List.of("dbo.staging_*"), sales.excludeTables());
+		assertEquals(500, sales.minPageCount());
+		assertEquals(5.5, sales.reorganizeFrom());
+		assertEquals(40, sales.rebuildFrom());
+		assertEquals(IndexPolicy.ScanMode.SAMPLED, sales.scanMode());
+		assertEquals(IndexPolicy.Online.PREFERRED, sales.rebuild().online());
+		assertEquals(IndexPolicy.OfflineFallback.SKIP, sales.rebuild().offlineFallback());
+		assertEquals(IndexPolicy.Resumable.OFF, sales.rebuild().resumable());
+		assertEquals(4, sales.rebuild().maxDop());
+		assertTrue(sales.rebuild().sortInTempdb());
+		assertEquals(Duration.ofMinutes(5), sales.rebuild().waitAtLowPriority().maxDuration());
+		assertEquals(IndexPolicy.AbortAfterWait.SELF, sales.rebuild().waitAtLowPriority().abortAfterWait());
+		assertEquals(Duration.ofMinutes(30), sales.statementTimeout());
+		IndexPolicy everything = policies.indexes().get(1);
+		assertEquals(List.of(), everything.tables());
+		assertEquals(IndexPolicy.DEFAULT_MIN_PAGE_COUNT, everything.minPageCount());
+		assertEquals(IndexPolicy.Rebuild.DEFAULT, everything.rebuild());
+	}
+
+	@Test
+	void reportsIndexErrorsWithTheirPlace() {
+		CommandException e = assertThrows(CommandException.class, () -> MaintenancePolicyFile.read("""
+				indexes:
+				  - id: a
+				    rebuildFrom: 120
+				  - id: b
+				    reorganizeFrom: 50
+				    rebuildFrom: 30
+				  - id: c
+				    rebuild: { online: SOMETIMES }
+				  - id: d
+				    rebuild: { waitAtLowPriority: { maxDuration: PT90S } }
+				  - id: e
+				    fillFactor: 80
+				  - id: f
+				    tables: [a.b.c]
+				"""));
+		String message = e.getMessage();
+		assertTrue(message.contains("indexes[0].rebuildFrom"), message);
+		assertTrue(message.contains("indexes[1].reorganizeFrom"), message);
+		assertTrue(message.contains("indexes[2].rebuild.online"), message);
+		assertTrue(message.contains("indexes[3].rebuild.waitAtLowPriority.maxDuration"), message);
+		assertTrue(message.contains("indexes[4].fillFactor: unknown key"), message);
+		assertTrue(message.contains("indexes[5].tables[0]"), message);
+	}
+
+	@Test
+	void policyIdsAreUniqueAcrossSections() {
+		CommandException e = assertThrows(CommandException.class, () -> MaintenancePolicyFile.read("""
+				rowPurge:
+				  - id: shared
+				    table: public.job_history
+				    column: created_at
+				    timeZone: UTC
+				    retention: { days: 90 }
+				indexes:
+				  - id: shared
+				"""));
+		assertTrue(e.getMessage().contains("indexes: policy id shared is used in rowPurge too"), e.getMessage());
+	}
+
+	@Test
 	void reportsErrorsWithTheirPlaceInTheSection() {
 		CommandException e = assertThrows(CommandException.class, () -> MaintenancePolicyFile.read("""
 				partitions:
@@ -90,7 +178,7 @@ class MaintenancePolicyFileTest {
 	/** A section of a kind that cannot run yet is never ignored. */
 	@Test
 	void rejectsTheSectionsOfKindsNotSupportedYet() {
-		for (String section : new String[] { "indexes", "statistics", "housekeeping" }) {
+		for (String section : new String[] { "statistics", "housekeeping" }) {
 			CommandException e = assertThrows(CommandException.class,
 					() -> MaintenancePolicyFile.read(section + ":\n  - id: x\n"));
 			assertTrue(e.getMessage().contains(section + ": this kind of maintenance is not supported"),

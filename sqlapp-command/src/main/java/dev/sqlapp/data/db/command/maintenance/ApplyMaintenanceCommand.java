@@ -38,6 +38,12 @@ import dev.sqlapp.data.db.purge.RowPurgeApplyResult;
 import dev.sqlapp.data.db.purge.RowPurgeApprovedPlan;
 import dev.sqlapp.data.db.purge.RowPurgePolicy;
 import dev.sqlapp.data.db.purge.RowPurgeTableResult;
+import dev.sqlapp.data.db.maintenance.index.IndexApplier;
+import dev.sqlapp.data.db.maintenance.index.IndexApplyOptions;
+import dev.sqlapp.data.db.maintenance.index.IndexApplyResult;
+import dev.sqlapp.data.db.maintenance.index.IndexApprovedPlan;
+import dev.sqlapp.data.db.maintenance.index.IndexItemResult;
+import dev.sqlapp.data.db.maintenance.index.IndexPolicy;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -74,6 +80,11 @@ import tools.jackson.databind.JsonNode;
  * later runs by {@code maxPerRun} do not fail the run; their count is shown.
  * Row purge fails the run on {@code NOT_APPLIED}, {@code PARTIAL_FAILED},
  * {@code FAILED} or {@code COMMIT_UNCERTAIN}, or a record not written. With an
+ * Indexes fail the run on {@code VALIDATION_FAILED}, {@code NOT_APPLIED} or
+ * {@code FAILED}; an offline rebuild runs only with
+ * {@link MaintenanceOperation#INDEX_REBUILD_OFFLINE}. No index operation starts
+ * after {@link #getMaxDuration()} from the start of the apply; resumable
+ * rebuilds pause at it. With an
  * approved plan that has no section for a kind, that kind is not applied and is
  * reported as {@code NOT_APPROVED}; this does not fail the run.
  * </p>
@@ -110,6 +121,13 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 	 */
 	private Duration maxClockSkew = PartitionApplyOptions.DEFAULT_MAX_CLOCK_SKEW;
 
+	/**
+	 * Longest time of the whole apply for the kinds made of long statements
+	 * (indexes): no operation starts after it, and a resumable rebuild pauses at
+	 * it. {@code null} (default) for no limit.
+	 */
+	private Duration maxDuration;
+
 	private Clock clock = Clock.systemUTC();
 
 	/** Result of the partitions section, or {@code null} when it was not applied. */
@@ -117,6 +135,9 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 
 	/** Result of the rowPurge section, or {@code null} when it was not applied. */
 	private RowPurgeApplyResult rowPurgeResult;
+
+	/** Result of the indexes section, or {@code null} when it was not applied. */
+	private IndexApplyResult indexResult;
 
 	/** Kinds not applied because the approved plan has no section for them. */
 	private Set<MaintenanceKind> notApproved = Set.of();
@@ -151,6 +172,14 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 				&& !skipped.contains(MaintenanceKind.ROW_PURGE) && approved != null
 						? RowPurgePlanReport.readApproved(MaintenancePlanFile.section(approved, MaintenanceKind.ROW_PURGE))
 						: null;
+		final IndexApprovedPlan approvedIndexes = kinds.contains(MaintenanceKind.INDEXES)
+				&& !skipped.contains(MaintenanceKind.INDEXES) && approved != null
+						? IndexPlanReport.readApproved(MaintenancePlanFile.section(approved, MaintenanceKind.INDEXES))
+						: null;
+		if (maxDuration != null && (maxDuration.isNegative() || maxDuration.isZero())) {
+			throw new CommandException("maxDuration must be positive: " + maxDuration);
+		}
+		final java.time.Instant deadline = maxDuration == null ? null : clock.instant().plus(maxDuration);
 		final MaintenanceRunFiles files = new MaintenanceRunFiles(records.toPath());
 		final List<String> failures = new java.util.ArrayList<>();
 		try {
@@ -159,6 +188,9 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 			}
 			if (kinds.contains(MaintenanceKind.ROW_PURGE) && !skipped.contains(MaintenanceKind.ROW_PURGE)) {
 				addFailure(failures, () -> applyRowPurge(policies.rowPurge(), files, approvedRowPurge));
+			}
+			if (kinds.contains(MaintenanceKind.INDEXES) && !skipped.contains(MaintenanceKind.INDEXES)) {
+				addFailure(failures, () -> applyIndexes(policies.indexes(), files, approvedIndexes, deadline));
 			}
 		} finally {
 			closeDataSource();
@@ -227,6 +259,78 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 					+ "; see " + files.getRunDirectory();
 		}
 		return null;
+	}
+
+	/** @return the run ID of a kind applied before, or {@code null} */
+	private String earlierRunId() {
+		if (partitionResult != null) {
+			return partitionResult.run().runId();
+		}
+		return rowPurgeResult != null ? rowPurgeResult.run().runId() : null;
+	}
+
+	/**
+	 * @return why the index maintenance failed, or {@code null}
+	 */
+	private String applyIndexes(final List<IndexPolicy> policies, final MaintenanceRunFiles files,
+			final IndexApprovedPlan approved, final java.time.Instant deadline) {
+		final FileIndexRecorder recorder = new FileIndexRecorder(files);
+		final DataSource dataSource = getDataSource();
+		Connection connection = null;
+		try {
+			connection = dataSource.getConnection();
+			final Dialect dialect = this.getDialect(connection);
+			final dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport session = dialect
+					.createMaintenanceSessionSupport();
+			java.util.Set<String> own = java.util.Set.of();
+			if (session != null) {
+				final List<String> problems = new java.util.ArrayList<>();
+				own = FileIndexRecorder.ownPausedRebuilds(files.getRunsDirectory(), session.identify(connection),
+						problems);
+				problems.forEach(p -> warn("An earlier index record cannot be read: " + p));
+			}
+			final IndexApplyOptions options = new IndexApplyOptions(earlierRunId(), lockTimeout, deadline,
+					allowedOperations.contains(MaintenanceOperation.INDEX_REBUILD_OFFLINE), approved, own);
+			this.indexResult = new IndexApplier(clock).apply(connection, dialect, policies, options, recorder);
+		} catch (final SQLException | java.io.IOException e) {
+			throw new CommandException("Index maintenance could not be applied: " + e.getMessage(), e);
+		} finally {
+			release(dataSource, connection, null);
+		}
+		final IndexApplyResult result = indexResult;
+		info("[" + MaintenanceKind.INDEXES.sectionName() + "]" + System.lineSeparator() + summary(result));
+		if (!result.isSuccessful()) {
+			return "Index maintenance was not fully applied: " + result.results().stream()
+					.filter(r -> r.status().isFailure()).map(r -> r.policyId() + "=" + r.status()).toList()
+					+ (result.recordFailed() ? ", a record could not be written" : "") + "; see "
+					+ files.getRunDirectory();
+		}
+		return null;
+	}
+
+	private static String summary(final IndexApplyResult result) {
+		final StringBuilder builder = new StringBuilder();
+		builder.append("Index maintenance run ").append(result.run().runId()).append(": ").append(result.summary())
+				.append('\n');
+		for (final IndexItemResult item : FileIndexRecorder.notable(result.results())) {
+			builder.append('[').append(item.status()).append("] ").append(item.policyId());
+			if (item.item() != null) {
+				builder.append(' ').append(item.item().measurement().key()).append(' ').append(item.item().action());
+			} else if (item.table() != null) {
+				builder.append(' ').append(item.table().schemaName()).append('.').append(item.table().tableName());
+			}
+			if (item.sqlState() != null) {
+				builder.append(" SQLSTATE ").append(item.sqlState());
+			}
+			if (item.message() != null) {
+				builder.append(": ").append(item.message());
+			}
+			builder.append('\n');
+			if (item.executedSql() != null) {
+				builder.append("  ").append(item.executedSql()).append('\n');
+			}
+		}
+		return builder.toString();
 	}
 
 	private static String summary(final RowPurgeApplyResult result) {
@@ -314,7 +418,7 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 			case PARTITION_MOVE -> actions.add(PartitionExpiry.Action.MOVE);
 			case DETACHED_TABLE_ARCHIVE -> actions.add(PartitionExpiry.Action.ARCHIVE);
 			case DETACHED_TABLE_DROP -> actions.add(PartitionExpiry.Action.DROP);
-			case PARTITION_DEFAULT_ROW_MOVE, ROW_DELETE -> {
+			case PARTITION_DEFAULT_ROW_MOVE, ROW_DELETE, INDEX_REBUILD_OFFLINE -> {
 				// not an expiry action
 			}
 			}

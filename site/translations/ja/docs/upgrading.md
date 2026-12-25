@@ -33,7 +33,7 @@ GitHub リポジトリの URL は変更しません。旧パッケージを参�
 
 ## 保守タスクの統合 {#unified-maintenance-tasks}
 
-パーティションのタスクは、[データベースの保守](development/maintenance.md)の保守タスクに置き換わります。この版が対応するのは `partitions` と `rowPurge` の種類です。
+パーティションのタスクは、[データベースの保守](development/maintenance.md)の保守タスクに置き換わります。この版が対応するのは `partitions`、`rowPurge`、`indexes` の種類です。
 
 | 以前 | 現在 |
 |---|---|
@@ -58,6 +58,13 @@ GitHub リポジトリの URL は変更しません。旧パッケージを参�
 - 1 回の適用は、すべての種類を 1 つの実行 ID と 1 つの実行ディレクトリで実行します。失敗した種類があっても後の種類は止まらず、タスクは最後に失敗します。`run.json` では、パーティションの結果(`successful`、`connectionState`、`summary`、`tables`)が `partitions` キーの下に移り、行パージは `rowPurge` を加えます。ルートの `status` と `successful` は実行全体を表します。パーティションの履歴は、実行ディレクトリの `rowPurge-*.json` を読みません。
 - `ApplyMaintenanceCommand` は、すべての種類の後にデータソースを 1 回だけ閉じます。
 - `MaintenanceKind.ROW_PURGE` は実装済みになり、`MaintenanceOperation` に `ROW_DELETE` が加わります。`planMaintenance` には、行パージが削除する行を数える `countMode`(既定は `BOUNDED`)が加わります。
+
+SQL Server では索引メンテナンスも加わります。[索引メンテナンス](gradle-plugin/index-maintenance.md)を参照してください。
+
+- `maintenance.yaml` の `indexes` セクションは、未対応として拒否されるのではなく読まれるようになります。`MaintenancePolicyFile.Policies` には 4 つ目の要素 `indexes` が加わります。
+- `MaintenanceKind.INDEXES` は実装済みになり、`MaintenanceOperation` に `INDEX_REBUILD_OFFLINE` が加わります。`applyMaintenance` には `maxDuration`(既定はなし)が加わります。
+- SQL Server 2005 以降では、`Dialect.createMaintenanceSessionSupport()` は、セッションに対する実行ロックも取る `SqlServerMaintenanceSessionSupport` を返します。パーティションメンテナンスは引き続き `createPartitionApplySupport()` を使います。
+- パーティションの履歴は、実行ディレクトリの `indexes-*.json` も読みません。
 
 ## 索引の条件、付加列、索引の対応付け {#index-predicates-included-columns-and-index-matching}
 

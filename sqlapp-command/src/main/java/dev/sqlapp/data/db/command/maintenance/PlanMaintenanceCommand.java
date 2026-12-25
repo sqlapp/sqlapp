@@ -39,6 +39,9 @@ import dev.sqlapp.data.db.command.purge.RowPurgeCatalogReader;
 import dev.sqlapp.data.db.command.purge.RowPurgePlanReport;
 import dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport;
 import dev.sqlapp.data.db.purge.CountMode;
+import dev.sqlapp.data.db.maintenance.index.IndexMaintenance;
+import dev.sqlapp.data.db.maintenance.index.IndexPolicy;
+import dev.sqlapp.data.db.maintenance.index.IndexPolicyResult;
 import dev.sqlapp.data.db.purge.RowPurgeMaintenance;
 import dev.sqlapp.data.db.purge.RowPurgePolicy;
 import dev.sqlapp.data.db.purge.RowPurgePolicyResult;
@@ -94,6 +97,9 @@ public class PlanMaintenanceCommand extends AbstractDataSourceCommand {
 	 */
 	private CountMode countMode = CountMode.BOUNDED;
 
+	/** Result of the indexes section, or {@code null} when it was not planned. */
+	private List<IndexPolicyResult> indexResults;
+
 	/** Result of the rowPurge section, or {@code null} when it was not planned. */
 	private List<RowPurgePolicyResult> rowPurgeResults;
 
@@ -122,6 +128,11 @@ public class PlanMaintenanceCommand extends AbstractDataSourceCommand {
 			text.append("[").append(MaintenanceKind.ROW_PURGE.sectionName()).append("]").append(System.lineSeparator())
 					.append(RowPurgePlanReport.toText(rowPurgeResults));
 		}
+		if (kinds.contains(MaintenanceKind.INDEXES)) {
+			sections.put(MaintenanceKind.INDEXES, planIndexes(policies.indexes()));
+			text.append("[").append(MaintenanceKind.INDEXES.sectionName()).append("]").append(System.lineSeparator())
+					.append(IndexPlanReport.toText(indexResults));
+		}
 		if (outputFile != null) {
 			write(outputFile, MaintenancePlanFile.toJson(sections));
 		}
@@ -140,9 +151,31 @@ public class PlanMaintenanceCommand extends AbstractDataSourceCommand {
 				problems.add("Row purge plan has problems: " + ids);
 			}
 		}
+		if (failOnProblems && indexResults != null) {
+			final List<String> ids = indexResults.stream()
+					.filter(r -> r.status() == IndexPolicyResult.Status.UNSUPPORTED
+							|| r.status() == IndexPolicyResult.Status.VALIDATION_FAILED)
+					.map(r -> r.policy().id() + "=" + r.status()).toList();
+			if (!ids.isEmpty()) {
+				problems.add("Index maintenance plan has problems: " + ids);
+			}
+		}
 		if (!problems.isEmpty()) {
 			throw new CommandException(String.join("; ", problems));
 		}
+	}
+
+	private Map<String, Object> planIndexes(final List<IndexPolicy> policies) {
+		final Map<String, Object> section = new LinkedHashMap<>();
+		executeNoTran(getDataSource(), connection -> {
+			final Dialect dialect = this.getDialect(connection);
+			final IndexMaintenance.Plan plan = IndexMaintenance.plan(connection, dialect, policies);
+			this.indexResults = plan.results();
+			final MaintenanceSessionSupport session = dialect.createMaintenanceSessionSupport();
+			final DatabaseIdentity identity = session == null ? DatabaseIdentity.UNKNOWN : session.identify(connection);
+			section.putAll(IndexPlanReport.toMap(indexResults, identity, plan.environment()));
+		});
+		return section;
 	}
 
 	private Map<String, Object> planRowPurge(final List<RowPurgePolicy> policies) {

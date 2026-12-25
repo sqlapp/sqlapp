@@ -17,6 +17,7 @@ import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.data.db.command.partition.PartitionPolicyFile;
 import dev.sqlapp.data.db.command.purge.RowPurgePolicyFile;
 import dev.sqlapp.data.db.purge.RowPurgePolicy;
+import dev.sqlapp.data.db.maintenance.index.IndexPolicy;
 import dev.sqlapp.data.db.maintenance.MaintenanceKind;
 import dev.sqlapp.data.db.partition.PartitionPolicy;
 
@@ -41,8 +42,9 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  *
  * At least one section is required. The items of {@code partitions} are read by
  * {@link PartitionPolicyFile}, those of {@code rowPurge} by
- * {@link RowPurgePolicyFile}. Policy IDs are unique across the whole file. The
- * sections {@code indexes}, {@code statistics} and {@code housekeeping} are
+ * {@link RowPurgePolicyFile}, those of {@code indexes} by
+ * {@link IndexPolicyFile}. Policy IDs are unique across the whole file. The
+ * sections {@code statistics} and {@code housekeeping} are
  * specified but not supported by this version; a file with one of them is an
  * error, so that a policy is never ignored without notice. Unknown and
  * duplicate keys are errors, and every error is reported with its place, such
@@ -66,14 +68,17 @@ public final class MaintenancePolicyFile {
 	 *                   empty without that section
 	 * @param rowPurge   policies of the {@code rowPurge} section, in file order;
 	 *                   empty without that section
+	 * @param indexes    policies of the {@code indexes} section, in file order;
+	 *                   empty without that section
 	 */
 	public record Policies(Set<MaintenanceKind> kinds, List<PartitionPolicy> partitions,
-			List<RowPurgePolicy> rowPurge) {
+			List<RowPurgePolicy> rowPurge, List<IndexPolicy> indexes) {
 
 		public Policies {
 			kinds = kinds.isEmpty() ? Set.of() : Set.copyOf(EnumSet.copyOf(kinds));
 			partitions = List.copyOf(partitions);
 			rowPurge = List.copyOf(rowPurge);
+			indexes = List.copyOf(indexes);
 		}
 	}
 
@@ -112,6 +117,7 @@ public final class MaintenancePolicyFile {
 		Set<MaintenanceKind> kinds = EnumSet.noneOf(MaintenanceKind.class);
 		List<PartitionPolicy> partitions = new ArrayList<>();
 		List<RowPurgePolicy> rowPurge = new ArrayList<>();
+		List<IndexPolicy> indexes = new ArrayList<>();
 		if (root == null || root.isMissingNode() || root.isNull() || !root.isObject() || root.isEmpty()) {
 			errors.add("the file must have at least one of the sections " + sectionNames());
 		} else {
@@ -129,22 +135,31 @@ public final class MaintenancePolicyFile {
 					partitions.addAll(PartitionPolicyFile.read(root.get(name), name, errors));
 				} else if (kind == MaintenanceKind.ROW_PURGE) {
 					rowPurge.addAll(RowPurgePolicyFile.read(root.get(name), name, errors));
+				} else if (kind == MaintenanceKind.INDEXES) {
+					indexes.addAll(IndexPolicyFile.read(root.get(name), name, errors));
 				}
 			}
-			Set<String> partitionIds = new java.util.HashSet<>();
-			partitions.forEach(p -> partitionIds.add(p.id()));
-			for (RowPurgePolicy policy : rowPurge) {
-				if (partitionIds.contains(policy.id())) {
-					errors.add(MaintenanceKind.ROW_PURGE.sectionName() + ": policy id " + policy.id()
-							+ " is used in partitions too; IDs are unique across the file");
-				}
-			}
+			java.util.Map<String, String> owners = new java.util.HashMap<>();
+			partitions.forEach(p -> owners.putIfAbsent(p.id(), MaintenanceKind.PARTITIONS.sectionName()));
+			unique(owners, MaintenanceKind.ROW_PURGE, rowPurge.stream().map(RowPurgePolicy::id).toList(), errors);
+			unique(owners, MaintenanceKind.INDEXES, indexes.stream().map(IndexPolicy::id).toList(), errors);
 		}
 		if (!errors.isEmpty()) {
 			throw new CommandException("Maintenance policy file has errors: " + source + System.lineSeparator()
 					+ "  " + String.join(System.lineSeparator() + "  ", errors));
 		}
-		return new Policies(kinds, partitions, rowPurge);
+		return new Policies(kinds, partitions, rowPurge, indexes);
+	}
+
+	private static void unique(java.util.Map<String, String> owners, MaintenanceKind kind, List<String> ids,
+			List<String> errors) {
+		for (String id : ids) {
+			String owner = owners.putIfAbsent(id, kind.sectionName());
+			if (owner != null) {
+				errors.add(kind.sectionName() + ": policy id " + id + " is used in " + owner
+						+ " too; IDs are unique across the file");
+			}
+		}
 	}
 
 	private static MaintenanceKind kind(String sectionName) {

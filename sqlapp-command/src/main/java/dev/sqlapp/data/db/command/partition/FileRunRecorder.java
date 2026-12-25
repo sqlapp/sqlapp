@@ -63,7 +63,7 @@ import tools.jackson.databind.json.JsonMapper;
  * The run directory is {@link MaintenanceRunFiles}, which an apply of several
  * kinds shares; the results of the partitions are in the {@code partitions}
  * section of {@code run.json}, and the files of other kinds, such as
- * {@code rowPurge-*.json}, are not read back. The run directory is created new;
+ * {@code rowPurge-*.json} and {@code indexes-*.json}, are not read back. The run directory is created new;
  * an existing one is never written. Each file is written to a temporary file and
  * moved over the old one in one step. The records hold no password or
  * connection URL.
@@ -74,6 +74,8 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 
 	/** Prefix of the files of other kinds in a run directory, which are not read back. */
 	private static final String ROW_PURGE_PREFIX = "rowPurge-";
+
+	private static final String INDEXES_PREFIX = "indexes-";
 
 	private final Path runsDirectory;
 
@@ -382,7 +384,8 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 			try (java.util.stream.Stream<Path> list = Files.list(run)) {
 				files = list.filter(f -> f.getFileName().toString().endsWith(".json")
 						&& !f.getFileName().toString().equals("run.json")
-						&& !f.getFileName().toString().startsWith(ROW_PURGE_PREFIX)).sorted().toList();
+						&& !f.getFileName().toString().startsWith(ROW_PURGE_PREFIX)
+						&& !f.getFileName().toString().startsWith(INDEXES_PREFIX)).sorted().toList();
 			}
 			for (Path file : files) {
 				try {

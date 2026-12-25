@@ -4,8 +4,10 @@
 (2026-12-25): `partitions` セクションを持つ `maintenance.yaml`、パーティションのタスクに代わる
 `planMaintenance` と `applyMaintenance`、最初の共通の型です。フェーズ 2 も実装済みです
 (2026-12-25): PostgreSQL と H2 の `rowPurge` セクションです。[行パージのガイド](../gradle-plugin/row-purge.md)
-を参照してください。ほかのセクションは、まだ対応していないものとして拒否します。この文書の残りは
-まだ実装されていません。
+を参照してください。フェーズ 3 も実装済みです(2026-12-25): SQL Server 2005 以降と Azure SQL の
+`indexes` セクションです。[索引メンテナンスのガイド](../gradle-plugin/index-maintenance.md)と
+[実装上の注記](#index-implementation-notes)を参照してください。`statistics` と `housekeeping` の
+セクションは、まだ対応していないものとして拒否します。この文書の残りはまだ実装されていません。
 
 この仕様は、sqlapp の運用メンテナンス機能を 1 つのワークフロー
 `planMaintenance` / `applyMaintenance` と 1 つのポリシーファイルにまとめます。あわせて、
@@ -455,6 +457,42 @@ SQL Server 2000 には `dm_db_index_physical_stats` がないので、索引メ�
 - 書き込めないデータベース(例: 読み取り可能なセカンダリレプリカ)は、どの手順よりも前に拒否します
   (`applyProblem`)。
 
+### 実装上の注記 {#index-implementation-notes}
+
+フェーズ 3 は、この節を次の判断と相違点のもとで実装しています。
+
+- **バージョンは実行時に判定します。** `SqlServer2005` が、それ以降のすべてのバージョンの索引の
+  サポートを作ります。[索引の操作とバージョン](#index-operations-and-versions-on-sql-server)の表の
+  機能は、Dialect のクラスではなく `SERVERPROPERTY('EngineEdition')` と `ProductVersion` から
+  判定します。Azure SQL は常にバージョン 12 を返し、すべての機能を持つためです。SQL Server 2000 には
+  索引のサポートがありません(`UNSUPPORTED`)。
+- **測定は 1 つの文で行います。** 計画は、スキャンモードごとにすべてのテーブルを 1 つの文で測ります
+  (1 つの文で最大 1000 テーブル)。適用は、各テーブルをそのロックを取った状態で、テーブルごとに
+  1 つの文で測り直します。ロックがテーブルごとなので、テーブルごとの文が必要です。メンテナンス
+  しない索引は `dm_db_index_physical_stats` を呼ばずに一覧に入れ、除外を報告します。
+- **実行ロック。** 適用は、パーティションメンテナンスと同じアプリケーションロック
+  `sqlapp:partition:<object id>` をセッションに対して(`@LockOwner = 'Session'`)取ります。
+  そのため同じテーブルでは、どの種類もほかの種類を排除します。ロックされているテーブルは
+  `DEFERRED_CONCURRENT` です。
+- **2 つの索引ポリシーに入るテーブル**は、後のポリシーの `VALIDATION_FAILED` のエラー
+  (`DUPLICATE_POLICY_TABLE`)です。
+- **一時停止中の再構築。** 再開可能な再構築の後、適用は `sys.index_resumable_operations` を
+  読みます。一時停止した再構築は `DEFERRED_BUDGET` で、その記録はサーバーが付けた開始時刻を
+  残します。後の実行は、同じデータベースの以前の記録にそのテーブル、索引、開始時刻があるときに
+  限り、一時停止中の再構築を自分のものとして扱います。そのような記録を残さずに終わった実行の
+  再構築(例: クラッシュの後)は、報告するだけで手を付けません。手作業で中止または再開してください。
+- **クエリのタイムアウト。** 各文のクエリのタイムアウトは `statementTimeout` です。再開可能な
+  再構築は `MAX_DURATION` で自分で一時停止するので、5 分を足します。
+- **`maxDuration`。** 実行の予算は適用の開始から数え、いまは索引メンテナンスだけが使います。
+  予算を過ぎた後は、索引の操作を始めません。
+- **オフラインの再構築**では `ONLINE` を書きません。既定が `OFF` で、2014 より前の単一パーティションの
+  再構築はこのオプションを受け付けないためです。
+- **実行を失敗にしない状態:** `NO_CHANGE`、`EXCLUDED`、`NOT_ALLOWED`、`NOT_APPROVED`、
+  `DEFERRED_CONCURRENT`、`DEFERRED_BUDGET`、`UNSUPPORTED`。`VALIDATION_FAILED`、`NOT_APPLIED`、
+  `FAILED` は実行を失敗にします。
+- **記録**は、共有の実行ディレクトリの `indexes-<object id>.json` と、`run.json` の `indexes`
+  セクションです。
+
 ## 統計メンテナンス {#statistics-maintenance}
 
 ### 統計の判定 {#statistics-decision}
@@ -621,6 +659,7 @@ housekeeping:
    PostgreSQL と H2 について実装済みです(2026-12-25)。1 回の適用はすべての種類を 1 つの実行
    ディレクトリと 1 つの実行 ID で実行し、失敗した種類があっても後の種類を止めません。
 3. **SQL Server の索引メンテナンス。** 計画、読み取り、SQL、適用、再開可能な操作の扱い。
+   実装済みです(2026-12-25)。[実装上の注記](#index-implementation-notes)を参照してください。
 4. **SQL Server の統計メンテナンス。** 索引の手順の後で測るので、再構築で更新済みの統計を
    二重に更新しません。
 5. 実行記録の**後片付け**。

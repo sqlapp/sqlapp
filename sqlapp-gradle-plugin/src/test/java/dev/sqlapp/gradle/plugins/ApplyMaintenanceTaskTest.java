@@ -39,6 +39,7 @@ class ApplyMaintenanceTaskTest {
 		assertEquals(Duration.ofSeconds(3), command.getLockTimeout());
 		assertEquals(Duration.ofSeconds(30), command.getStatementTimeout());
 		assertEquals(Duration.ofMinutes(5), command.getMaxClockSkew());
+		assertNull(command.getMaxDuration());
 		assertTrue(command.getAllowedOperations().isEmpty());
 		assertTrue(command.getOnly().isEmpty());
 		assertNull(command.getApprovedPlanFile());
@@ -52,21 +53,24 @@ class ApplyMaintenanceTaskTest {
 		task.getApprovedPlanFile().set(new File(projectDir, "build/plan.json"));
 		task.getRunDirectory().set(new File(projectDir, "records"));
 		task.getOnly().set(Set.of("partitions"));
-		task.getAllowedOperations().set(Set.of("PARTITION_DETACH", " DETACHED_TABLE_DROP", "ROW_DELETE"));
+		task.getAllowedOperations()
+				.set(Set.of("PARTITION_DETACH", " DETACHED_TABLE_DROP", "ROW_DELETE", "INDEX_REBUILD_OFFLINE"));
 		task.getLockTimeout().set("PT1S");
 		task.getStatementTimeout().set("PT2M");
 		task.getMaxClockSkew().set("PT1M");
+		task.getMaxDuration().set("PT2H");
 		final ApplyMaintenanceCommand command = task.internalCommand();
 		task.beforeRun(command);
 		assertEquals(new File(projectDir, "build/plan.json"), command.getApprovedPlanFile());
 		assertEquals(new File(projectDir, "records"), command.getRunDirectory());
 		assertEquals(Set.of(MaintenanceKind.PARTITIONS), command.getOnly());
 		assertEquals(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP,
-				MaintenanceOperation.ROW_DELETE),
+				MaintenanceOperation.ROW_DELETE, MaintenanceOperation.INDEX_REBUILD_OFFLINE),
 				command.getAllowedOperations());
 		assertEquals(Duration.ofSeconds(1), command.getLockTimeout());
 		assertEquals(Duration.ofMinutes(2), command.getStatementTimeout());
 		assertEquals(Duration.ofMinutes(1), command.getMaxClockSkew());
+		assertEquals(Duration.ofHours(2), command.getMaxDuration());
 	}
 
 	@Test

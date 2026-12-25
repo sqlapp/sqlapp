@@ -37,8 +37,8 @@ unchanged by the package rename; custom class-name settings must be updated.
 ## Unified maintenance tasks
 
 The partition tasks are replaced by the maintenance tasks of
-[Database maintenance](development/maintenance.md). The `partitions` and
-`rowPurge` kinds are supported in this version.
+[Database maintenance](development/maintenance.md). The `partitions`,
+`rowPurge` and `indexes` kinds are supported in this version.
 
 | Before | Now |
 |---|---|
@@ -87,6 +87,21 @@ Row purge joins the same tasks; see [Row purge](gradle-plugin/row-purge.md):
 - `MaintenanceKind.ROW_PURGE` is implemented, and `MaintenanceOperation` has
   `ROW_DELETE`. `planMaintenance` has `countMode` (default `BOUNDED`), which
   counts the rows row purge would delete.
+
+Index maintenance joins them for SQL Server; see
+[Index maintenance](gradle-plugin/index-maintenance.md):
+
+- The `indexes` section of `maintenance.yaml` is read instead of being rejected
+  as not supported. `MaintenancePolicyFile.Policies` has a fourth component,
+  `indexes`.
+- `MaintenanceKind.INDEXES` is implemented, and `MaintenanceOperation` has
+  `INDEX_REBUILD_OFFLINE`. `applyMaintenance` has `maxDuration` (default none).
+- On SQL Server 2005 and later, `Dialect.createMaintenanceSessionSupport()`
+  returns `SqlServerMaintenanceSessionSupport`, which also takes the run lock
+  for a session; partition maintenance still uses
+  `createPartitionApplySupport()`.
+- The partition history also ignores the `indexes-*.json` files of a run
+  directory.
 
 ## Index predicates, included columns and index matching
 

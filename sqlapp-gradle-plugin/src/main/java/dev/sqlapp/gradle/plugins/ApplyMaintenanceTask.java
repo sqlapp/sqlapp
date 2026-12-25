@@ -100,8 +100,8 @@ public abstract class ApplyMaintenanceTask extends AbstractDbTask<ApplyMaintenan
 	/**
 	 * Operations the apply may run that remove data or block a table:
 	 * PARTITION_DETACH, PARTITION_FINALIZE, PARTITION_DROP, PARTITION_MOVE,
-	 * DETACHED_TABLE_ARCHIVE, DETACHED_TABLE_DROP and PARTITION_DEFAULT_ROW_MOVE;
-	 * none by default.
+	 * DETACHED_TABLE_ARCHIVE, DETACHED_TABLE_DROP, PARTITION_DEFAULT_ROW_MOVE,
+	 * ROW_DELETE and INDEX_REBUILD_OFFLINE; none by default.
 	 */
 	@Input
 	public abstract SetProperty<String> getAllowedOperations();
@@ -112,6 +112,15 @@ public abstract class ApplyMaintenanceTask extends AbstractDbTask<ApplyMaintenan
 	 */
 	@Input
 	public abstract Property<String> getMaxClockSkew();
+
+	/**
+	 * Longest time of the whole apply for index maintenance, as an ISO-8601
+	 * duration such as PT2H: no index operation starts after it, and a resumable
+	 * rebuild pauses at it. No limit by default.
+	 */
+	@Input
+	@Optional
+	public abstract Property<String> getMaxDuration();
 
 	@Override
 	protected ApplyMaintenanceCommand createCommand() {
@@ -133,5 +142,8 @@ public abstract class ApplyMaintenanceTask extends AbstractDbTask<ApplyMaintenan
 		command.setStatementTimeout(Duration.parse(getStatementTimeout().get()));
 		command.setAllowedOperations(MaintenanceTaskValues.operations(getAllowedOperations().get()));
 		command.setMaxClockSkew(Duration.parse(getMaxClockSkew().get()));
+		if (getMaxDuration().isPresent()) {
+			command.setMaxDuration(Duration.parse(getMaxDuration().get()));
+		}
 	}
 }

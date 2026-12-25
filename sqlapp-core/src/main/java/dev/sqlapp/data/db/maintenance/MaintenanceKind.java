@@ -13,7 +13,7 @@ public enum MaintenanceKind {
 	/** Chunked deletion of expired rows. */
 	ROW_PURGE("rowPurge", true),
 	/** {@code REORGANIZE} or {@code REBUILD} of fragmented indexes. */
-	INDEXES("indexes", false),
+	INDEXES("indexes", true),
 	/** Update of statistics with many modifications. */
 	STATISTICS("statistics", false),
 	/** Deletion of old run records. */

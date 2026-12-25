@@ -22,7 +22,9 @@ public enum MaintenanceOperation {
 	/** Move rows of a new partition out of the default partition. */
 	PARTITION_DEFAULT_ROW_MOVE(MaintenanceKind.PARTITIONS),
 	/** Delete expired rows of a row purge policy with {@code action: DELETE}. */
-	ROW_DELETE(MaintenanceKind.ROW_PURGE);
+	ROW_DELETE(MaintenanceKind.ROW_PURGE),
+	/** Rebuild an index offline, which blocks the table. */
+	INDEX_REBUILD_OFFLINE(MaintenanceKind.INDEXES);
 
 	private final MaintenanceKind kind;
 
