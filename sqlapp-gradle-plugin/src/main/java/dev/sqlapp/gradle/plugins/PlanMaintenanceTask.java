@@ -1,6 +1,7 @@
 package dev.sqlapp.gradle.plugins;
 
 import java.time.Instant;
+import java.util.List;
 
 import org.gradle.api.Action;
 import org.gradle.api.file.DirectoryProperty;
@@ -14,6 +15,7 @@ import org.gradle.api.tasks.Optional;
 import org.gradle.api.tasks.OutputFile;
 import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
+import org.gradle.api.tasks.options.Option;
 import org.gradle.work.DisableCachingByDefault;
 
 import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
@@ -54,6 +56,41 @@ public abstract class PlanMaintenanceTask extends AbstractDbTask<PlanMaintenance
 	@OutputFile
 	@Optional
 	public abstract RegularFileProperty getOutputFile();
+
+	@Option(option = "policy-file", description = "YAML maintenance policy file")
+	public void setPolicyFileOption(String path) {
+		getPolicyFile().set(getProject().file(path));
+	}
+
+	@Option(option = "output-file", description = "JSON plan file to write")
+	public void setOutputFileOption(String path) {
+		getOutputFile().set(getProject().file(path));
+	}
+
+	@Option(option = "run-directory", description = "Directory of earlier apply records to inspect")
+	public void setRunDirectoryOption(String path) {
+		getRunDirectory().set(getProject().file(path));
+	}
+
+	@Option(option = "only", description = "Maintenance sections to plan (repeatable or comma-separated, e.g. partitions,rowPurge)")
+	public void setOnlyOption(List<String> kinds) {
+		getOnly().set(MaintenanceTaskValues.splitOptionValues(kinds));
+	}
+
+	@Option(option = "base-time", description = "Time to plan for, as an ISO-8601 instant such as 2026-12-05T00:00:00Z")
+	public void setBaseTimeOption(String instant) {
+		getBaseTime().set(instant);
+	}
+
+	@Option(option = "fail-on-problems", description = "Whether to fail when a policy has validation or unsupported problems")
+	public void setFailOnProblemsOption(boolean failOnProblems) {
+		getFailOnProblems().set(failOnProblems);
+	}
+
+	@Option(option = "count-mode", description = "How row purge counts rows to delete: BOUNDED, EXACT or NONE")
+	public void setCountModeOption(String countMode) {
+		getCountMode().set(countMode);
+	}
 
 	/**
 	 * Kinds to plan, by section name such as {@code partitions}; every section of

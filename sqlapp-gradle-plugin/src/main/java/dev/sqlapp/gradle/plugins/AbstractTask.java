@@ -20,11 +20,13 @@
 package dev.sqlapp.gradle.plugins;
 
 import java.io.File;
+import java.io.PrintStream;
 import java.util.Set;
 
 import org.gradle.api.DefaultTask;
 import org.gradle.api.artifacts.Configuration;
 import org.gradle.api.file.ConfigurableFileCollection;
+import org.gradle.api.logging.Logger;
 import org.gradle.api.provider.Property;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.Classpath;
@@ -33,12 +35,14 @@ import org.gradle.api.tasks.TaskAction;
 import org.gradle.work.DisableCachingByDefault;
 
 import dev.sqlapp.data.db.command.AbstractCommand;
+import dev.sqlapp.data.db.command.ConsoleOutputLevel;
 import dev.sqlapp.gradle.plugins.properties.ConsoleOutputLevelTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.ContextTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.DebugTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.TaskPropertiesEnum;
 import dev.sqlapp.gradle.plugins.util.ClassLoaderCacheService;
 import dev.sqlapp.gradle.plugins.util.CreatedDataSources;
+import dev.sqlapp.gradle.plugins.util.GradleLoggerPrintStream;
 import dev.sqlapp.gradle.plugins.util.JarNameUtils;
 
 @DisableCachingByDefault
@@ -85,8 +89,22 @@ public abstract class AbstractTask<T extends AbstractCommand> extends DefaultTas
 		// A disabled task never reaches its action; Gradle reports it as SKIPPED.
 		final ClassLoader createCls = getClassLoaderCache().get().getClassLoader(getRuntimeClasspath().getFiles());
 		final ClassLoader cls = Thread.currentThread().getContextClassLoader();
+		final PrintStream originalOut = command.getOut();
+		final PrintStream originalErr = command.getErr();
+		final GradleLoggerPrintStream bridgedOut = originalOut == System.out
+				? new GradleLoggerPrintStream(getLogger()::lifecycle)
+				: null;
+		final GradleLoggerPrintStream bridgedErr = originalErr == System.err
+				? new GradleLoggerPrintStream(getLogger()::error)
+				: null;
 		try {
 			Thread.currentThread().setContextClassLoader(createCls);
+			if (bridgedOut != null) {
+				command.setOut(bridgedOut);
+			}
+			if (bridgedErr != null) {
+				command.setErr(bridgedErr);
+			}
 			// Failures propagate to Gradle, which reports them once.
 			try (CreatedDataSources.Scope dataSources = CreatedDataSources.open()) {
 				initializeCommand(command);
@@ -94,6 +112,14 @@ public abstract class AbstractTask<T extends AbstractCommand> extends DefaultTas
 				command.run();
 			}
 		} finally {
+			if (bridgedOut != null) {
+				bridgedOut.flushRemaining();
+				command.setOut(originalOut);
+			}
+			if (bridgedErr != null) {
+				bridgedErr.flushRemaining();
+				command.setErr(originalErr);
+			}
 			Thread.currentThread().setContextClassLoader(cls);
 		}
 	}
@@ -102,6 +128,22 @@ public abstract class AbstractTask<T extends AbstractCommand> extends DefaultTas
 		// Extensionがない場合は自分自身のを使用する
 		TaskPropertiesEnum.setDebugProperties(this, command);
 		TaskPropertiesEnum.setAllProperties(this, command);
+		if (!getConsoleOutputLevel().isPresent()) {
+			final ConsoleOutputLevel level = resolveDefaultConsoleOutputLevel(getLogger());
+			if (level != null) {
+				command.setConsoleOutputLevel(level);
+			}
+		}
+	}
+
+	static ConsoleOutputLevel resolveDefaultConsoleOutputLevel(final Logger gradleLogger) {
+		if (gradleLogger.isDebugEnabled()) {
+			return ConsoleOutputLevel.DEBUG;
+		}
+		if (!gradleLogger.isLifecycleEnabled() && !gradleLogger.isWarnEnabled()) {
+			return ConsoleOutputLevel.ERROR;
+		}
+		return null;
 	}
 
 	protected void beforeRun(T command) {

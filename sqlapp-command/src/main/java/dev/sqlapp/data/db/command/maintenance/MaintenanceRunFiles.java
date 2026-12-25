@@ -98,6 +98,11 @@ public class MaintenanceRunFiles {
 		write("run.json", run);
 	}
 
+	/** @return a shallow copy of the current {@code run.json} contents */
+	public Map<String, Object> runSnapshot() {
+		return new LinkedHashMap<>(run);
+	}
+
 	/** The run, its start and the database, as {@code run.json} holds them. */
 	public static Map<String, Object> runMap(MaintenanceRun run) {
 		Map<String, Object> map = new LinkedHashMap<>();
@@ -115,13 +120,18 @@ public class MaintenanceRunFiles {
 
 	/** Writes one file of the run in one step. */
 	public void write(String name, Map<String, Object> map) throws IOException {
+		writeText(name, MAPPER.writeValueAsString(map));
+	}
+
+	/** Writes one UTF-8 text file of the run in one step. */
+	public void writeText(String name, String text) throws IOException {
 		if (runDirectory == null) {
 			throw new IOException("The run has not started");
 		}
 		Path target = runDirectory.resolve(name);
 		Path temporary = Files.createTempFile(runDirectory, name, ".tmp");
 		try {
-			Files.writeString(temporary, MAPPER.writeValueAsString(map), StandardCharsets.UTF_8);
+			Files.writeString(temporary, text, StandardCharsets.UTF_8);
 			// a start record is written before the change: it must survive a crash of
 			// the machine
 			try (FileChannel channel = FileChannel.open(temporary, StandardOpenOption.WRITE)) {
@@ -133,6 +143,30 @@ public class MaintenanceRunFiles {
 				throw new IOException("The record cannot be replaced in one step: " + target, e);
 			}
 			forceDirectory(runDirectory);
+		} finally {
+			Files.deleteIfExists(temporary);
+		}
+	}
+
+	/**
+	 * Writes a JSON document to an arbitrary file path, creating parent
+	 * directories as needed and replacing any existing file via a temporary file.
+	 */
+	public static void writeJsonAtomically(Path target, Map<String, Object> map) throws IOException {
+		Path absolute = target.toAbsolutePath().normalize();
+		Path parent = absolute.getParent();
+		if (parent != null) {
+			Files.createDirectories(parent);
+		}
+		Path temporary = Files.createTempFile(parent != null ? parent : Path.of("."), absolute.getFileName().toString(),
+				".tmp");
+		try {
+			Files.writeString(temporary, MAPPER.writeValueAsString(map), StandardCharsets.UTF_8);
+			try {
+				Files.move(temporary, absolute, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+			} catch (AtomicMoveNotSupportedException e) {
+				Files.move(temporary, absolute, StandardCopyOption.REPLACE_EXISTING);
+			}
 		} finally {
 			Files.deleteIfExists(temporary);
 		}

@@ -114,14 +114,14 @@ public abstract class AbstractCommand
 	/**
 	 * @return the out
 	 */
-	protected PrintStream getOut() {
+	public PrintStream getOut() {
 		return out;
 	}
 
 	/**
 	 * @return the err
 	 */
-	protected PrintStream getErr() {
+	public PrintStream getErr() {
 		return err;
 	}
 

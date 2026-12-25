@@ -1,6 +1,7 @@
 package dev.sqlapp.gradle.plugins;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 
 import org.gradle.api.Action;
@@ -12,8 +13,10 @@ import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputFile;
 import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.Optional;
+import org.gradle.api.tasks.OutputFile;
 import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
+import org.gradle.api.tasks.options.Option;
 import org.gradle.work.DisableCachingByDefault;
 
 import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
@@ -64,6 +67,61 @@ public abstract class ApplyMaintenanceTask extends AbstractDbTask<ApplyMaintenan
 	@Optional
 	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getApprovedPlanFile();
+
+	/** Optional fixed JSON summary output file for monitoring or notifications. */
+	@OutputFile
+	@Optional
+	public abstract RegularFileProperty getOutputFile();
+
+	@Option(option = "policy-file", description = "YAML maintenance policy file")
+	public void setPolicyFileOption(String path) {
+		getPolicyFile().set(getProject().file(path));
+	}
+
+	@Option(option = "approved-plan-file", description = "Approved plan JSON file written by planMaintenance")
+	public void setApprovedPlanFileOption(String path) {
+		getApprovedPlanFile().set(getProject().file(path));
+	}
+
+	@Option(option = "output-file", description = "Fixed JSON summary output file for monitoring or notifications")
+	public void setOutputFileOption(String path) {
+		getOutputFile().set(getProject().file(path));
+	}
+
+	@Option(option = "run-directory", description = "Directory where run records and run.log are stored")
+	public void setRunDirectoryOption(String path) {
+		getRunDirectory().set(getProject().file(path));
+	}
+
+	@Option(option = "only", description = "Maintenance sections to apply (repeatable or comma-separated, e.g. partitions,rowPurge)")
+	public void setOnlyOption(List<String> kinds) {
+		getOnly().set(MaintenanceTaskValues.splitOptionValues(kinds));
+	}
+
+	@Option(option = "allowed-operations", description = "Allowed destructive or blocking operations (repeatable or comma-separated)")
+	public void setAllowedOperationsOption(List<String> operations) {
+		getAllowedOperations().set(MaintenanceTaskValues.splitOptionValues(operations));
+	}
+
+	@Option(option = "lock-timeout", description = "Longest wait for one lock, as an ISO-8601 duration such as PT3S")
+	public void setLockTimeoutOption(String duration) {
+		getLockTimeout().set(duration);
+	}
+
+	@Option(option = "statement-timeout", description = "Longest time of one statement, as an ISO-8601 duration such as PT30S")
+	public void setStatementTimeoutOption(String duration) {
+		getStatementTimeout().set(duration);
+	}
+
+	@Option(option = "max-clock-skew", description = "Largest clock skew for expiry operations, as an ISO-8601 duration such as PT5M")
+	public void setMaxClockSkewOption(String duration) {
+		getMaxClockSkew().set(duration);
+	}
+
+	@Option(option = "max-duration", description = "Longest time of the whole apply for index maintenance, as an ISO-8601 duration such as PT2H")
+	public void setMaxDurationOption(String duration) {
+		getMaxDuration().set(duration);
+	}
 
 	/**
 	 * Kinds to apply, by section name such as {@code partitions}; every section of
@@ -132,6 +190,9 @@ public abstract class ApplyMaintenanceTask extends AbstractDbTask<ApplyMaintenan
 		command.setPolicyFile(getPolicyFile().get().getAsFile());
 		if (getApprovedPlanFile().isPresent()) {
 			command.setApprovedPlanFile(getApprovedPlanFile().get().getAsFile());
+		}
+		if (getOutputFile().isPresent()) {
+			command.setOutputFile(getOutputFile().get().getAsFile());
 		}
 		command.setOnly(MaintenanceTaskValues.kinds(getOnly().get()));
 		command.setBaseDirectory(getBaseDirectory().get().getAsFile());

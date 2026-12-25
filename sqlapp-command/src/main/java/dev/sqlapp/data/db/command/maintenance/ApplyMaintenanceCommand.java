@@ -97,6 +97,8 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 	private File policyFile;
 	/** Approved plan, written by {@link PlanMaintenanceCommand}, or {@code null}. */
 	private File approvedPlanFile;
+	/** Optional fixed JSON summary output file for monitoring or notifications. */
+	private File outputFile;
 	/** Kinds to apply; empty for every section of the policy file. */
 	private Set<MaintenanceKind> only = Set.of();
 	/** Directory of the records, or {@code null} for the default. */
@@ -144,11 +146,20 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 
 	private Path runRecordDirectory;
 
+	private Path runLogFile;
+
+	@Getter(lombok.AccessLevel.NONE)
+	@Setter(lombok.AccessLevel.NONE)
+	private StringBuilder runLog;
+
 	@Override
 	protected void doRun() {
 		if (policyFile == null) {
 			throw new CommandException("policyFile is required");
 		}
+		this.runRecordDirectory = null;
+		this.runLogFile = null;
+		this.runLog = new StringBuilder();
 		final MaintenancePolicyFile.Policies policies = MaintenancePolicyFile.read(policyFile);
 		final Set<MaintenanceKind> kinds = MaintenanceKinds.select(policies, only);
 		final File records = runDirectory();
@@ -201,7 +212,27 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 				} catch (final java.io.IOException e) {
 					failures.add("The end of the run could not be recorded: " + e.getMessage());
 				}
+				if (runLog != null) {
+					for (final String failure : failures) {
+						appendRunLog("ERROR", failure);
+					}
+					try {
+						files.writeText("run.log", runLog.toString());
+						this.runLogFile = files.getRunDirectory().resolve("run.log");
+					} catch (final java.io.IOException e) {
+						warn("The run log could not be written: " + e.getMessage());
+					}
+				}
 			}
+			if (outputFile != null) {
+				try {
+					MaintenanceRunFiles.writeJsonAtomically(outputFile.toPath(),
+							buildSummaryOutput(files, failures));
+				} catch (final java.io.IOException e) {
+					failures.add("The summary output could not be written: " + e.getMessage());
+				}
+			}
+			this.runLog = null;
 		}
 		if (failures.size() == 1) {
 			throw new CommandException(failures.getFirst());
@@ -465,6 +496,121 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 	 */
 	public File runDirectory() {
 		return MaintenanceRunDirectory.resolve(runDirectory, baseDirectory, policyFile);
+	}
+
+	private Map<String, Object> buildSummaryOutput(final MaintenanceRunFiles files, final List<String> failures) {
+		final Map<String, Object> summary = new java.util.LinkedHashMap<>();
+		summary.put("formatVersion", MaintenancePlanFile.FORMAT_VERSION);
+		if (files.isStarted()) {
+			summary.putAll(files.runSnapshot());
+			summary.put("runDirectory", files.getRunDirectory().toAbsolutePath().normalize().toString());
+		} else {
+			summary.put("startedAt", clock.instant().toString());
+			summary.put("status", failures.isEmpty() ? "FINISHED" : "FAILED");
+			summary.put("successful", failures.isEmpty());
+		}
+		if (runLogFile != null) {
+			summary.put("logFile", runLogFile.toAbsolutePath().normalize().toString());
+		}
+		if (!notApproved.isEmpty()) {
+			summary.put("notApproved", notApproved.stream().map(MaintenanceKind::sectionName).toList());
+		}
+		if (!failures.isEmpty()) {
+			summary.put("failures", List.copyOf(failures));
+		}
+		return summary;
+	}
+
+	@Override
+	protected void debug(final Object obj) {
+		appendRunLog("DEBUG", obj == null ? null : obj.toString());
+		super.debug(obj);
+	}
+
+	@Override
+	protected void debug(final Object... args) {
+		appendRunLog("DEBUG", joinArgs(args));
+		super.debug(args);
+	}
+
+	@Override
+	protected void info(final Object obj) {
+		appendRunLog("INFO", obj == null ? null : obj.toString());
+		super.info(obj);
+	}
+
+	@Override
+	protected void info(final Object... args) {
+		appendRunLog("INFO", joinArgs(args));
+		super.info(args);
+	}
+
+	@Override
+	protected void warn(final String message) {
+		if (message == null) {
+			return;
+		}
+		appendRunLog("WARN", message);
+		logger.warn(message);
+		super.info("[WARN] " + message);
+	}
+
+	@Override
+	protected void error(final Object... args) {
+		appendRunLog("ERROR", joinArgs(args));
+		super.error(args);
+	}
+
+	@Override
+	protected void error(final Throwable t, final Object... args) {
+		final StringBuilder message = new StringBuilder();
+		final String text = joinArgs(args);
+		if (text != null && !text.isEmpty()) {
+			message.append(text);
+		}
+		if (t != null) {
+			if (!message.isEmpty()) {
+				message.append(": ");
+			}
+			message.append(t.getClass().getName());
+			if (t.getMessage() != null) {
+				message.append(": ").append(t.getMessage());
+			}
+		}
+		appendRunLog("ERROR", message.toString());
+		super.error(t, args);
+	}
+
+	private void appendRunLog(final String level, final String message) {
+		if (runLog == null || message == null) {
+			return;
+		}
+		final String timestamp = clock.instant().toString();
+		final String normalized = message.replace("\r\n", "\n").replace('\r', '\n');
+		final String[] lines = normalized.split("\n", -1);
+		int end = lines.length;
+		while (end > 1 && lines[end - 1].isEmpty()) {
+			end--;
+		}
+		for (int i = 0; i < end; i++) {
+			runLog.append('[').append(timestamp).append("] [").append(level).append("] ").append(lines[i])
+					.append('\n');
+		}
+	}
+
+	private static String joinArgs(final Object... args) {
+		if (args == null || args.length == 0) {
+			return "";
+		}
+		final StringBuilder builder = new StringBuilder();
+		for (final Object arg : args) {
+			if (arg instanceof java.time.LocalDateTime localDateTime) {
+				builder.append(dev.sqlapp.util.JavaTimeUtils.format(localDateTime, "yyyy-MM-dd HH:mm:ss"));
+			} else if (arg != null) {
+				builder.append(arg);
+			}
+		}
+		return builder.toString();
 	}
 
 	private static void retirement(final StringBuilder builder, final String kind, final PartitionExpiryResult retire) {

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 
 import org.gradle.api.InvalidUserDataException;
@@ -43,6 +44,7 @@ class ApplyMaintenanceTaskTest {
 		assertTrue(command.getAllowedOperations().isEmpty());
 		assertTrue(command.getOnly().isEmpty());
 		assertNull(command.getApprovedPlanFile());
+		assertNull(command.getOutputFile());
 	}
 
 	@Test
@@ -51,6 +53,7 @@ class ApplyMaintenanceTaskTest {
 		final File projectDir = task.getProject().getProjectDir();
 		task.getPolicyFile().set(new File(projectDir, "maintenance.yaml"));
 		task.getApprovedPlanFile().set(new File(projectDir, "build/plan.json"));
+		task.getOutputFile().set(new File(projectDir, "build/apply-summary.json"));
 		task.getRunDirectory().set(new File(projectDir, "records"));
 		task.getOnly().set(Set.of("partitions"));
 		task.getAllowedOperations()
@@ -62,6 +65,7 @@ class ApplyMaintenanceTaskTest {
 		final ApplyMaintenanceCommand command = task.internalCommand();
 		task.beforeRun(command);
 		assertEquals(new File(projectDir, "build/plan.json"), command.getApprovedPlanFile());
+		assertEquals(new File(projectDir, "build/apply-summary.json"), command.getOutputFile());
 		assertEquals(new File(projectDir, "records"), command.getRunDirectory());
 		assertEquals(Set.of(MaintenanceKind.PARTITIONS), command.getOnly());
 		assertEquals(
@@ -98,5 +102,35 @@ class ApplyMaintenanceTaskTest {
 		task.getPolicyFile().set(new File(task.getProject().getProjectDir(), "maintenance.yaml"));
 		task.getLockTimeout().set("3s");
 		assertThrows(RuntimeException.class, () -> task.beforeRun(task.internalCommand()));
+	}
+
+	@Test
+	void appliesCliOptionsToProperties() {
+		final ApplyMaintenanceTask task = task();
+		final File projectDir = task.getProject().getProjectDir();
+		task.setPolicyFileOption("config/maintenance.yaml");
+		task.setApprovedPlanFileOption("build/plan.json");
+		task.setOutputFileOption("build/apply-summary.json");
+		task.setRunDirectoryOption("var/runs");
+		task.setOnlyOption(List.of("partitions,rowPurge", "indexes"));
+		task.setAllowedOperationsOption(List.of("ROW_DELETE, PARTITION_DETACH"));
+		task.setLockTimeoutOption("PT2S");
+		task.setStatementTimeoutOption("PT45S");
+		task.setMaxClockSkewOption("PT3M");
+		task.setMaxDurationOption("PT30M");
+		final ApplyMaintenanceCommand command = task.internalCommand();
+		task.beforeRun(command);
+		assertEquals(new File(projectDir, "config/maintenance.yaml"), command.getPolicyFile());
+		assertEquals(new File(projectDir, "build/plan.json"), command.getApprovedPlanFile());
+		assertEquals(new File(projectDir, "build/apply-summary.json"), command.getOutputFile());
+		assertEquals(new File(projectDir, "var/runs"), command.getRunDirectory());
+		assertEquals(Set.of(MaintenanceKind.PARTITIONS, MaintenanceKind.ROW_PURGE, MaintenanceKind.INDEXES),
+				command.getOnly());
+		assertEquals(Set.of(MaintenanceOperation.ROW_DELETE, MaintenanceOperation.PARTITION_DETACH),
+				command.getAllowedOperations());
+		assertEquals(Duration.ofSeconds(2), command.getLockTimeout());
+		assertEquals(Duration.ofSeconds(45), command.getStatementTimeout());
+		assertEquals(Duration.ofMinutes(3), command.getMaxClockSkew());
+		assertEquals(Duration.ofMinutes(30), command.getMaxDuration());
 	}
 }

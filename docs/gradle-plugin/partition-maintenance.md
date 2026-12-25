@@ -249,7 +249,8 @@ is never run again automatically.
 | `policyFile` | Required. The maintenance policy file. |
 | `only` | Kinds to apply, by section name such as `partitions`. Default: every section of the file. |
 | `approvedPlanFile` | Optional. A JSON plan written by `planMaintenance` to apply against. |
-| `runDirectory` | Directory of the run records. Default `<project directory>/maintenance/runs`. When it is not set and `<project directory>/partition-maintenance/runs` of an earlier version exists, the task stops; set `runDirectory` to the old directory, or move its records. |
+| `outputFile` | Optional. Fixed path for a JSON summary of the latest run (status, `runDirectory`, `logFile`, section summaries, `notApproved` and `failures`; no password or JDBC URL), useful for monitoring and notifications. |
+| `runDirectory` | Directory of the run records (`run.json`, per-table records and timestamped `run.log`). Default `<project directory>/maintenance/runs`. When it is not set and `<project directory>/partition-maintenance/runs` of an earlier version exists, the task stops; set `runDirectory` to the old directory, or move its records. |
 | `lockTimeout` | Longest wait for one lock, as an ISO-8601 duration. Default `PT3S`. |
 | `statementTimeout` | Longest time of one statement of partition maintenance, as an ISO-8601 duration. Default `PT30S`. |
 | `allowedOperations` | Operations the task may run that remove data or block a table: `PARTITION_DETACH`, `PARTITION_FINALIZE` to finish a pending detach, `DETACHED_TABLE_ARCHIVE` and `DETACHED_TABLE_DROP` for [detached tables](#archiving-and-dropping-detached-partitions), `PARTITION_DROP` and `PARTITION_MOVE` for the direct expiry of [ClickHouse](#clickhouse) and [Vertica](#vertica), `PARTITION_DEFAULT_ROW_MOVE` to move rows out of the default partition when a policy asks for it, `ROW_DELETE` for [row purge](row-purge.md) and `INDEX_REBUILD_OFFLINE` for [index maintenance](index-maintenance.md). Default none. |
@@ -1261,9 +1262,28 @@ applyMaintenance {
 Both tasks always run; they are never `UP-TO-DATE`.
 
 ```text
-15 3 * * * cd /opt/app && ./gradlew --no-daemon applyMaintenance >> /var/log/maintenance.log 2>&1
+15 3 * * * cd /opt/app && flock -n /var/lock/sqlapp-maintenance.lock ./gradlew --no-daemon --console=plain --offline applyMaintenance --output-file=/var/lib/sqlapp/latest-apply.json >> /var/log/maintenance.log 2>&1
 ```
 
+- Use `--no-daemon` to avoid leaving a Gradle daemon running between scheduled
+  runs, `--console=plain` to omit ANSI control codes from log files, and
+  `--offline` once dependencies are cached on the host.
+- Both `planMaintenance` and `applyMaintenance` support Gradle CLI task options
+  for one-off overrides (run `./gradlew help --task applyMaintenance` or
+  `./gradlew help --task planMaintenance` to list them), such as
+  `--only=partitions,rowPurge`, `--allowed-operations=ROW_DELETE`,
+  `--approved-plan-file=...`, `--output-file=...`, `--run-directory=...` and
+  `--max-duration=PT30M`.
+- Command output is bridged to Gradle's logger, so Gradle's `--quiet` and
+  `--debug` flags control console verbosity when `consoleOutputLevel` is not
+  explicitly set on the task. `applyMaintenance` also writes a timestamped
+  `run.log` next to `run.json` inside each run directory.
+- Set `outputFile` on `applyMaintenance` when a post-step script sends Slack,
+  email or monitoring alerts: it writes a stable JSON summary (including
+  `successful`, `runDirectory`, `logFile`, `notApproved` and `failures`)
+  without searching timestamped run directories.
+- In containers or ephemeral workspaces, point `runDirectory` to persistent
+  storage so pending-detach and archive/drop records are preserved across runs.
 - `planMaintenance` writes the plan, then fails when a policy is
   `UNSUPPORTED` or `VALIDATION_FAILED`. Set `failOnProblems = false` to keep
   the task successful in that case; connection and output failures still fail
@@ -1273,7 +1293,8 @@ Both tasks always run; they are never `UP-TO-DATE`.
 - A failed task makes Gradle exit with a non-zero code; check `$?` in the cron
   job or the log, and the run directory for the details of each table.
 - A run that finds another run holding a table reports `DEFERRED_CONCURRENT`
-  and fails; when runs can overlap, schedule them further apart.
+  and fails; use a host-level lock such as `flock -n` or schedule runs further
+  apart when runs can overlap.
 
 ## Java and command APIs
 

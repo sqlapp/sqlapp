@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 
 import org.gradle.api.Project;
@@ -71,5 +72,27 @@ class PlanMaintenanceTaskTest {
 		final PlanMaintenanceCommand command = task.internalCommand();
 		org.junit.jupiter.api.Assertions.assertThrows(org.gradle.api.InvalidUserDataException.class,
 				() -> task.beforeRun(command));
+	}
+
+	@Test
+	void appliesCliOptionsToProperties() {
+		final PlanMaintenanceTask task = task();
+		final File projectDir = task.getProject().getProjectDir();
+		task.setPolicyFileOption("config/maintenance.yaml");
+		task.setOutputFileOption("build/plan.json");
+		task.setRunDirectoryOption("var/runs");
+		task.setOnlyOption(List.of("partitions,rowPurge"));
+		task.setBaseTimeOption("2026-12-26T00:00:00Z");
+		task.setFailOnProblemsOption(false);
+		task.setCountModeOption("none");
+		final PlanMaintenanceCommand command = task.internalCommand();
+		task.beforeRun(command);
+		assertEquals(new File(projectDir, "config/maintenance.yaml"), command.getPolicyFile());
+		assertEquals(new File(projectDir, "build/plan.json"), command.getOutputFile());
+		assertEquals(new File(projectDir, "var/runs"), command.getRunDirectory());
+		assertEquals(Set.of(MaintenanceKind.PARTITIONS, MaintenanceKind.ROW_PURGE), command.getOnly());
+		assertEquals(Instant.parse("2026-12-26T00:00:00Z"), command.getBaseTime());
+		assertFalse(command.isFailOnProblems());
+		assertEquals(dev.sqlapp.data.db.maintenance.purge.CountMode.NONE, command.getCountMode());
 	}
 }

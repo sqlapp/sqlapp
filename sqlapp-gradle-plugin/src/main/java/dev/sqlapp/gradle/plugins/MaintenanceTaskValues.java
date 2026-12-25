@@ -2,6 +2,8 @@ package dev.sqlapp.gradle.plugins;
 
 import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.gradle.api.InvalidUserDataException;
@@ -40,6 +42,29 @@ final class MaintenanceTaskValues {
 			}
 		}
 		return operations;
+	}
+
+	/**
+	 * Splits repeated or comma-separated CLI option values into trimmed non-empty
+	 * items while preserving order.
+	 */
+	static Set<String> splitOptionValues(List<String> values) {
+		Set<String> result = new LinkedHashSet<>();
+		if (values == null) {
+			return result;
+		}
+		for (String value : values) {
+			if (value == null) {
+				continue;
+			}
+			for (String part : value.split(",")) {
+				String trimmed = part.trim();
+				if (!trimmed.isEmpty()) {
+					result.add(trimmed);
+				}
+			}
+		}
+		return result;
 	}
 
 	/**

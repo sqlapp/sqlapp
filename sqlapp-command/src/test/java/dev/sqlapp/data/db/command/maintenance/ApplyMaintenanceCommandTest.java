@@ -177,14 +177,56 @@ class ApplyMaintenanceCommandTest extends AbstractDbCommandTest {
 	@Test
 	void appliesNoKindThatTheApprovedPlanHasNoSectionFor() throws Exception {
 		Path plan = directory.resolve("plan.json");
+		Path summary = directory.resolve("out/summary.json");
 		Files.writeString(plan, "{\"formatVersion\": 1, \"kinds\": {}}", StandardCharsets.UTF_8);
 		ApplyMaintenanceCommand command = new ApplyMaintenanceCommand();
 		command.setDataSource(newDataSource());
 		command.setPolicyFile(policies());
 		command.setApprovedPlanFile(plan.toFile());
+		command.setOutputFile(summary.toFile());
 		command.run();
 		assertNull(command.getPartitionResult());
 		assertEquals(Set.of(MaintenanceKind.PARTITIONS), command.getNotApproved());
+		assertTrue(Files.isRegularFile(summary));
+		String json = Files.readString(summary, StandardCharsets.UTF_8);
+		assertTrue(json.contains("\"successful\" : true"), json);
+		assertTrue(json.contains("\"notApproved\""), json);
+		assertTrue(json.contains("\"partitions\""), json);
+	}
+
+	@Test
+	void writesRunLogAndSummaryOutputFileOnRun() throws Exception {
+		HikariDataSource ds = newInternalDataSource();
+		try {
+			this.dropTables(ds, "PART_APPLY_EVENTS");
+			this.executeSql(ds, "CREATE TABLE PART_APPLY_EVENTS (ID INT PRIMARY KEY, CREATED DATE)");
+			Path summary = directory.resolve("reports/latest-apply.json");
+			ApplyMaintenanceCommand command = new ApplyMaintenanceCommand();
+			command.setDataSource(newDataSource());
+			command.setPolicyFile(policies());
+			command.setOutputFile(summary.toFile());
+			assertThrows(CommandException.class, command::run);
+
+			Path runLog = command.getRunLogFile();
+			assertTrue(runLog != null && Files.isRegularFile(runLog), "run.log should be written");
+			assertEquals(command.getRunRecordDirectory().resolve("run.log"), runLog);
+			String logText = Files.readString(runLog, StandardCharsets.UTF_8);
+			assertTrue(logText.contains("[INFO] [partitions]"), logText);
+			assertTrue(logText.contains("[ERROR] Partition maintenance was not fully applied"), logText);
+
+			assertTrue(Files.isRegularFile(summary), "summary outputFile should be written");
+			String json = Files.readString(summary, StandardCharsets.UTF_8);
+			assertTrue(json.contains("\"formatVersion\" : 1"), json);
+			assertTrue(json.contains("\"status\" : \"FINISHED\""), json);
+			assertTrue(json.contains("\"successful\" : false"), json);
+			assertTrue(json.contains("\"runDirectory\""), json);
+			assertTrue(json.contains("\"logFile\""), json);
+			assertTrue(json.contains("\"failures\""), json);
+			assertFalse(json.contains("jdbc:"), json);
+		} finally {
+			this.dropTables(ds, "PART_APPLY_EVENTS");
+			ds.close();
+		}
 	}
 
 	@Test
