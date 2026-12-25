@@ -8,16 +8,22 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.mysql.metadata.MySqlColumn800Reader;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.jdbc.ExResultSet;
+import dev.sqlapp.util.CommonUtils;
 
 /**
- * Restores the fractional-second precision of {@code CURRENT_TIMESTAMP}
- * defaults.
+ * OceanBase MySQL-mode column reader.
  * <p>
- * OceanBase 4.x reports {@code COLUMN_DEFAULT} as {@code CURRENT_TIMESTAMP} for
- * {@code DATETIME(6) DEFAULT CURRENT_TIMESTAMP(6)}, while MySQL reports
- * {@code CURRENT_TIMESTAMP(6)}; the precision-less default would be rejected
- * when the column is recreated. {@code ON UPDATE} in {@code EXTRA} already
- * carries the precision.
+ * Restores the fractional-second precision of {@code CURRENT_TIMESTAMP}
+ * defaults: OceanBase 4.x reports {@code COLUMN_DEFAULT} as
+ * {@code CURRENT_TIMESTAMP} for {@code DATETIME(6) DEFAULT CURRENT_TIMESTAMP(6)},
+ * while MySQL reports {@code CURRENT_TIMESTAMP(6)}; the precision-less default
+ * would be rejected when the column is recreated. {@code ON UPDATE} in
+ * {@code EXTRA} already carries the precision.
+ * <p>
+ * Also clears {@code defaultValue} on generated columns: OceanBase reports the
+ * generation expression in {@code COLUMN_DEFAULT} as well as
+ * {@code GENERATION_EXPRESSION}, whereas MySQL reports {@code NULL} in
+ * {@code COLUMN_DEFAULT}; keeping both would fail DDL generation.
  */
 public class OceanBaseMySqlColumnReader extends MySqlColumn800Reader {
 	/**
@@ -27,6 +33,15 @@ public class OceanBaseMySqlColumnReader extends MySqlColumn800Reader {
 	 */
 	protected OceanBaseMySqlColumnReader(final Dialect dialect) {
 		super(dialect);
+	}
+
+	@Override
+	protected Column createColumn(final Connection connection, final ExResultSet rs) throws SQLException {
+		final Column column = super.createColumn(connection, rs);
+		if (!CommonUtils.isEmpty(column.getFormula())) {
+			column.setDefaultValue(null);
+		}
+		return column;
 	}
 
 	@Override

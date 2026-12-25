@@ -64,6 +64,7 @@ All of these were observed on OceanBase CE 4.3.5.6 and 4.2.5.5:
 | No `performance_schema.global_variables` | Settings are read from `information_schema.GLOBAL_VARIABLES`. |
 | `STATISTICS.COLUMN_NAME` of a functional key part is a hidden `SYS_NC…$` column | `EXPRESSION` takes precedence (shared MySQL reader fix; MySQL reports `NULL` there). |
 | `COLUMN_DEFAULT` is `CURRENT_TIMESTAMP` for `DATETIME(6) DEFAULT CURRENT_TIMESTAMP(6)` | The precision is restored from `DATETIME_PRECISION`. |
+| `COLUMN_DEFAULT` on generated columns carries the generation expression | `defaultValue` is cleared when `GENERATION_EXPRESSION` is present so DDL generation does not reject the column. |
 | `TRIGGERS.ACTION_STATEMENT` contains the whole `trigger … for each row` header | The header is removed. An unrecognized header fails instead of producing broken DDL. |
 | `ROUTINES.DEFINER` is quoted (`'root'@'%'`) | Converted to the MySQL `root@%` form. |
 | `VIEWS.SECURITY_TYPE` is `NONE`; `CREATE VIEW` rejects `DEFINER` | Neither is kept, and views are recreated with the server default. `SQL SECURITY` is not preserved. |
@@ -213,9 +214,11 @@ The suite covers:
 - JDBC identification (one query, no transaction change), native/portable types
   through column metadata and regenerated DDL, and per-table index reading.
 - Recreating tables (PK, UNIQUE, CHECK, FK, prefix, descending and functional
-  indexes, invisible and AUTO_INCREMENT columns, comments,
-  `CURRENT_TIMESTAMP(6)`), views, functions, procedures and triggers from the
-  Schema model, and checking that the recreated constraints are enforced.
+  indexes, invisible, generated (`STORED`/`VIRTUAL`) and AUTO_INCREMENT columns,
+  hash-partitioned tables, comments, `CURRENT_TIMESTAMP(6)`), views, functions,
+  procedures and triggers from the Schema model, checking that the recreated
+  constraints are enforced, and running DML (`INSERT ... AS alias ON DUPLICATE
+  KEY UPDATE` and `LIMIT ... OFFSET`).
 - Bulk insert escapes/NULL/empty/binary values, insert inside a caller
   transaction, upsert refusal in a caller transaction, owned-transaction upsert,
   and the `DROP TEMPORARY TABLE` commit behavior that the refusal depends on.
@@ -223,8 +226,8 @@ The suite covers:
   database at or above the next value, `ALTER` and restart, and an unprivileged
   reader that skips sequences and storage options but still reads tables.
 - Table storage options: reading with a query count independent of the number
-  of tables, recreation in another database, and `ALTER` to new options and
-  back to the defaults.
+  of tables (including partitioned tables with `WITH COLUMN GROUP`), recreation
+  in another database, and `ALTER` to new options and back to the defaults.
 - The shared MySQL-family Transform scenarios.
 - The compatibility and Transform scenarios again through OceanBase Connector/J
   2.4.19, plus its URL handling and `useCompatibleMetadata=true`.
@@ -232,16 +235,16 @@ The suite covers:
 On 4.2 the tests assert the missing INVISIBLE columns, temporary tables, upsert
 and Transform providers instead, and the Transform classes are skipped.
 
-### Executed validation (2026-12-25)
+### Executed validation (2026-12-26)
 
 Java 25 / repository Gradle Wrapper, MySQL Connector/J 9.7.0 and OceanBase
-Connector/J 2.4.19, fresh containers (storage-option runs on 2026-12-26):
+Connector/J 2.4.19, fresh containers:
 
 | Image | Observed server | Route | Tests | Failures / errors / skips |
 | --- | --- | --- | ---: | --- |
-| `oceanbase/oceanbase-ce:4.3.5-lts` | `OceanBase_CE 4.3.5.6` | Direct | 51 | 0 / 0 / 0 |
-| `oceanbase/oceanbase-ce:4.3.5-lts` | `OceanBase_CE 4.3.5.6` | `oceanbase/obproxy-ce:4.3.5.0-3` | 49 (before the storage-option tests) | 0 / 0 / 0 |
-| `oceanbase/oceanbase-ce:4.2.5-lts` | `OceanBase_CE 4.2.5.5` | Direct | 51 | 0 / 0 / 26 (Transform, needs 4.3) |
+| `oceanbase/oceanbase-ce:4.3.5-lts` | `OceanBase_CE 4.3.5.6` | Direct | 53 | 0 / 0 / 0 |
+| `oceanbase/oceanbase-ce:4.3.5-lts` | `OceanBase_CE 4.3.5.6` | `oceanbase/obproxy-ce:4.3.5.0-3` | 53 | 0 / 0 / 0 |
+| `oceanbase/oceanbase-ce:4.2.5-lts` | `OceanBase_CE 4.2.5.5` | Direct | 53 | 0 / 0 / 26 (Transform, needs 4.3) |
 
 Tags may move; the 4.3.5 image digest observed earlier was
 `sha256:31086a6900c21c479c2bcd942b6a28c53b17a51f4e9b9eb8eafcc596adfcd2e3`.
@@ -265,8 +268,8 @@ MySQL Connector/JとOceanBase Connector/J(`com.oceanbase:oceanbase-client`)の�
   このドライバーは接続パラメーターをURLデコードしないため、`sessionVariables`はURLではなく
   接続プロパティで指定してください。トランザクション状態やMySQLの製品名キャッシュは変更しません。
 - **カタログ差異。** 設定の読取り元、関数インデックスの式、`CURRENT_TIMESTAMP(n)`の精度、
-  トリガー本体、ルーチンのDEFINERを補正しています。ビューの`SQL SECURITY`と`DEFINER`は
-  OceanBaseが保持・受理しないため再現されません。
+  生成列の`COLUMN_DEFAULT`除去、トリガー本体、ルーチンのDEFINERを補正しています。ビューの
+  `SQL SECURITY`と`DEFINER`はOceanBaseが保持・受理しないため再現されません。
 - **バルク。** `LOAD DATA`の`SET`句が使えないため、バルクINSERTはJDBCバッチ(`AUTO`)で実行し、
   `NATIVE`は明示的に失敗します。`DROP TEMPORARY TABLE`が暗黙コミットするため、バルクUPSERT(4.3以降)は
   呼出し元のトランザクション内(autocommit無効)では実行を拒否します。
@@ -297,6 +300,6 @@ MySQL Connector/JとOceanBase Connector/J(`com.oceanbase:oceanbase-client`)の�
   `client_session_id_version = 2`、プロキシごとに一意な`proxy_id`を設定しないと一時テーブルが作成できず、
   バルクUPSERTとTransformはSQLエラー1235で失敗します。検証したもの以外のODPのバージョンや設定は未検証です。
 
-検証は使い捨ての単一observerコンテナで実行しました。OceanBase CE 4.3.5.6の直接接続で
-51件すべて成功し(obproxy 4.3.5.0経由はストレージオプションのテスト追加前の49件がすべて成功)、4.2.5.5では
-25件成功・Transformの26件は4.3以降が必要なためスキップしました。
+検証は使い捨ての単一observerコンテナで実行しました。OceanBase CE 4.3.5.6の直接接続および
+obproxy 4.3.5.0経由でそれぞれ53件すべて成功し、4.2.5.5では27件成功・Transformの26件は
+4.3以降が必要なためスキップしました。

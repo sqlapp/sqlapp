@@ -13,6 +13,9 @@ import dev.sqlapp.data.schemas.Sequence;
  * values are BIGINT, and values outside BIGINT fail instead of being clamped.
  */
 public class OceanBaseMySqlCreateSequenceFactory extends AbstractCreateSequenceFactory<MySqlSqlBuilder> {
+	/** Creates the factory. */
+	public OceanBaseMySqlCreateSequenceFactory() {
+	}
 	@Override
 	protected void addCreateObject(final Sequence obj, final MySqlSqlBuilder builder) {
 		OceanBaseMySqlSequences.requireBigint(obj);

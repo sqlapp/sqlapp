@@ -27,17 +27,27 @@ import dev.sqlapp.data.schemas.Table;
  * place, and the change fails.
  */
 public class OceanBaseMySqlAlterTableFactory extends MySqlAlterTableFactory {
+	/** Creates the factory. */
+	public OceanBaseMySqlAlterTableFactory() {
+	}
 
 	@Override
 	public List<SqlOperation> createDiffSql(final DbObjectDifference difference) {
 		final Table original = difference.getOriginal(Table.class);
 		final Table target = difference.getTarget(Table.class);
-		if (!(getDialect() instanceof OceanBaseMySql43))
+		if (!(getDialect() instanceof OceanBaseMySql43)) {
+			requireRelease43(original);
 			requireRelease43(target);
-		if (original != null && target != null && !Objects.equals(organization(value(original, ORGANIZATION)),
-				organization(value(target, ORGANIZATION))))
-			throw new UnsupportedOperationException(
-					"Changing the OceanBase table organization requires recreating the table: " + target.getName());
+		}
+		if (original != null && target != null) {
+			final String orgBefore = Objects.requireNonNullElse(organization(value(original, ORGANIZATION)),
+					DEFAULT_ORGANIZATION);
+			final String orgAfter = Objects.requireNonNullElse(organization(value(target, ORGANIZATION)),
+					DEFAULT_ORGANIZATION);
+			if (!orgBefore.equals(orgAfter))
+				throw new UnsupportedOperationException(
+						"Changing the OceanBase table organization requires recreating the table: " + target.getName());
+		}
 		final List<SqlOperation> result = super.createDiffSql(difference);
 		final String before = columnGroup(value(original, COLUMN_GROUP));
 		final String after = columnGroup(value(target, COLUMN_GROUP));
@@ -61,23 +71,46 @@ public class OceanBaseMySqlAlterTableFactory extends MySqlAlterTableFactory {
 	@Override
 	protected void addTableOptions(final Map<String, Difference<?>> allDiff, final MySqlSqlBuilder builder) {
 		super.addTableOptions(allDiff, builder);
-		if (allDiff.containsKey(COMPRESSION))
-			option(builder, "COMPRESSION",
-					literal(Objects.requireNonNullElse(compression(target(allDiff, COMPRESSION)), DEFAULT_COMPRESSION)));
-		if (allDiff.containsKey(BLOCK_SIZE))
-			option(builder, "BLOCK_SIZE",
-					String.valueOf(Objects.requireNonNullElse(blockSize(target(allDiff, BLOCK_SIZE)), DEFAULT_BLOCK_SIZE)));
-		if (allDiff.containsKey(TABLEGROUP)) {
-			final String tablegroup = target(allDiff, TABLEGROUP);
-			option(builder, "TABLEGROUP",
-					tablegroup == null || tablegroup.isEmpty() ? "''" : getDialect().quote(tablegroup));
+		if (allDiff.containsKey(COMPRESSION)) {
+			final String before = Objects.requireNonNullElse(compression(original(allDiff, COMPRESSION)),
+					DEFAULT_COMPRESSION);
+			final String after = Objects.requireNonNullElse(compression(target(allDiff, COMPRESSION)),
+					DEFAULT_COMPRESSION);
+			if (!before.equals(after))
+				option(builder, "COMPRESSION", literal(after));
 		}
-		if (allDiff.containsKey(TABLE_MODE))
-			option(builder, "TABLE_MODE",
-					literal(Objects.requireNonNullElse(tableMode(target(allDiff, TABLE_MODE)), DEFAULT_TABLE_MODE)));
-		if (allDiff.containsKey(DUPLICATE_SCOPE))
-			option(builder, "DUPLICATE_SCOPE", literal(
-					Objects.requireNonNullElse(duplicateScope(target(allDiff, DUPLICATE_SCOPE)), DEFAULT_DUPLICATE_SCOPE)));
+		if (allDiff.containsKey(BLOCK_SIZE)) {
+			final int before = Objects.requireNonNullElse(blockSize(original(allDiff, BLOCK_SIZE)),
+					DEFAULT_BLOCK_SIZE);
+			final int after = Objects.requireNonNullElse(blockSize(target(allDiff, BLOCK_SIZE)), DEFAULT_BLOCK_SIZE);
+			if (before != after)
+				option(builder, "BLOCK_SIZE", String.valueOf(after));
+		}
+		if (allDiff.containsKey(TABLEGROUP)) {
+			final String before = Objects.requireNonNullElse(original(allDiff, TABLEGROUP), "");
+			final String after = Objects.requireNonNullElse(target(allDiff, TABLEGROUP), "");
+			if (!before.equals(after))
+				option(builder, "TABLEGROUP", after.isEmpty() ? "''" : getDialect().quote(after));
+		}
+		if (allDiff.containsKey(TABLE_MODE)) {
+			final String before = Objects.requireNonNullElse(tableMode(original(allDiff, TABLE_MODE)),
+					DEFAULT_TABLE_MODE);
+			final String after = Objects.requireNonNullElse(tableMode(target(allDiff, TABLE_MODE)), DEFAULT_TABLE_MODE);
+			if (!before.equals(after))
+				option(builder, "TABLE_MODE", literal(after));
+		}
+		if (allDiff.containsKey(DUPLICATE_SCOPE)) {
+			final String before = Objects.requireNonNullElse(duplicateScope(original(allDiff, DUPLICATE_SCOPE)),
+					DEFAULT_DUPLICATE_SCOPE);
+			final String after = Objects.requireNonNullElse(duplicateScope(target(allDiff, DUPLICATE_SCOPE)),
+					DEFAULT_DUPLICATE_SCOPE);
+			if (!before.equals(after))
+				option(builder, "DUPLICATE_SCOPE", literal(after));
+		}
+	}
+
+	private static String original(final Map<String, Difference<?>> allDiff, final String key) {
+		return allDiff.get(key).getOriginal(String.class);
 	}
 
 	private static String target(final Map<String, Difference<?>> allDiff, final String key) {

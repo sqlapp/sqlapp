@@ -16,6 +16,11 @@ import dev.sqlapp.jdbc.transform.MigrationModelPublicationException;
  * their definition.
  */
 public final class OceanBaseMySqlMigrationModelExecutor extends AbstractMySqlFamilyMigrationModelExecutor {
+	/**
+	 * Creates the executor.
+	 *
+	 * @param dialect OceanBase 4.3+ MySQL-mode dialect
+	 */
 	public OceanBaseMySqlMigrationModelExecutor(Dialect dialect) {
 		super(dialect);
 	}

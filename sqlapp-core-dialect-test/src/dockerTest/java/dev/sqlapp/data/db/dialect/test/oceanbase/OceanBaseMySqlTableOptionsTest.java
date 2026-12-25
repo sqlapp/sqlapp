@@ -118,6 +118,10 @@ class OceanBaseMySqlTableOptionsTest {
 					TABLE_MODE, "QUEUING"));
 			execute(connection, "CREATE TABLE o_dup(id INT PRIMARY KEY) DUPLICATE_SCOPE='cluster' TABLE_MODE='extreme'");
 			expected.put("o_dup", Map.of(DUPLICATE_SCOPE, "CLUSTER", TABLE_MODE, "EXTREME"));
+			execute(connection, "CREATE TABLE o_part(id INT PRIMARY KEY, v INT) COMPRESSION='lz4_1.0'"
+					+ " PARTITION BY HASH(id) PARTITIONS 4" + (release43 ? " WITH COLUMN GROUP(each column)" : ""));
+			expected.put("o_part", release43 ? Map.of(COMPRESSION, "lz4_1.0", COLUMN_GROUP, "each column")
+					: Map.of(COMPRESSION, "lz4_1.0"));
 			if (release43) {
 				execute(connection, "CREATE TABLE o_cols(id INT PRIMARY KEY, a INT) WITH COLUMN GROUP(each column)");
 				expected.put("o_cols", Map.of(COLUMN_GROUP, "each column"));

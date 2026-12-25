@@ -15,6 +15,8 @@ import dev.sqlapp.data.db.dialect.oceanbase.mysql.OceanBaseMySql43;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
+import dev.sqlapp.data.schemas.Partitioning;
+import dev.sqlapp.data.schemas.PartitioningType;
 import dev.sqlapp.data.schemas.Table;
 
 class OceanBaseMySqlTableOptionsSqlTest {
@@ -52,6 +54,20 @@ class OceanBaseMySqlTableOptionsSqlTest {
 				+ " TABLE_MODE = 'QUEUING' DUPLICATE_SCOPE = 'CLUSTER'"), sql);
 		assertTrue(sql.endsWith(" WITH COLUMN GROUP(all columns, each column)"), sql);
 
+		var partitioned = table();
+		var partitioning = new Partitioning(PartitioningType.Hash);
+		partitioning.getPartitioningColumns().add(partitioned.getColumns().get("id"));
+		partitioning.setPartitionSize(4);
+		partitioned.setPartitioning(partitioning);
+		partitioned.getSpecifics().put(COMPRESSION, "lz4_1.0");
+		partitioned.getSpecifics().put(COLUMN_GROUP, "each column");
+		String partitionedSql = create(dialect, partitioned);
+		int compressionPos = partitionedSql.indexOf("COMPRESSION = 'lz4_1.0'");
+		int partitionPos = partitionedSql.indexOf("PARTITION BY");
+		int columnGroupPos = partitionedSql.indexOf("WITH COLUMN GROUP(each column)");
+		assertTrue(compressionPos > 0 && partitionPos > compressionPos && columnGroupPos > partitionPos,
+				partitionedSql);
+
 		var plain = create(dialect, table());
 		for (String option : List.of("COMPRESSION", "BLOCK_SIZE", "TABLEGROUP", "TABLE_MODE", "DUPLICATE_SCOPE",
 				"ORGANIZATION", "COLUMN GROUP"))
@@ -88,6 +104,13 @@ class OceanBaseMySqlTableOptionsSqlTest {
 		table.getSpecifics().put(COMPRESSION, "lz4_1.0");
 		table.getSpecifics().put(TABLE_MODE, "QUEUING");
 		assertTrue(create(release42, table).contains("COMPRESSION = 'lz4_1.0' TABLE_MODE = 'QUEUING'"));
+
+		var originalColumns = table();
+		originalColumns.getSpecifics().put(COLUMN_GROUP, "each column");
+		var diff = originalColumns.diff(table(), new DefaultSchemaEqualsHandler());
+		var alterError = assertThrows(IllegalArgumentException.class,
+				() -> release42.createSqlFactoryRegistry().getSqlFactory(diff).createDiffSql(diff));
+		assertTrue(alterError.getMessage().contains("OceanBase 4.3"), alterError.getMessage());
 	}
 
 	@Test
@@ -124,6 +147,35 @@ class OceanBaseMySqlTableOptionsSqlTest {
 		heap.getSpecifics().put(ORGANIZATION, "HEAP");
 		var e = assertThrows(UnsupportedOperationException.class, () -> alter(row, heap));
 		assertTrue(e.getMessage().contains("organization"), e.getMessage());
+
+		// Default organization (INDEX) and case-only differences are no-ops.
+		var explicitIndex = table();
+		explicitIndex.getSpecifics().put(ORGANIZATION, "index");
+		assertEquals(List.of(), alter(row, explicitIndex));
+		assertEquals(List.of(), alter(explicitIndex, row));
+		var heapLower = table();
+		heapLower.getSpecifics().put(ORGANIZATION, "heap");
+		assertEquals(List.of(), alter(heap, heapLower));
+
+		// Explicit defaults and case-only option differences emit no ALTER statement.
+		var explicitDefaults = table();
+		explicitDefaults.getSpecifics().put(COMPRESSION, "ZSTD_1.3.8");
+		explicitDefaults.getSpecifics().put(BLOCK_SIZE, "16384");
+		explicitDefaults.getSpecifics().put(TABLEGROUP, "");
+		explicitDefaults.getSpecifics().put(TABLE_MODE, "normal");
+		explicitDefaults.getSpecifics().put(DUPLICATE_SCOPE, "none");
+		assertEquals(List.of(), alter(row, explicitDefaults));
+		assertEquals(List.of(), alter(explicitDefaults, row));
+
+		var upper = table();
+		upper.getSpecifics().put(COMPRESSION, "LZ4_1.0");
+		upper.getSpecifics().put(TABLE_MODE, "queuing");
+		upper.getSpecifics().put(DUPLICATE_SCOPE, "cluster");
+		var lower = table();
+		lower.getSpecifics().put(COMPRESSION, "lz4_1.0");
+		lower.getSpecifics().put(TABLE_MODE, "QUEUING");
+		lower.getSpecifics().put(DUPLICATE_SCOPE, "CLUSTER");
+		assertEquals(List.of(), alter(upper, lower));
 	}
 
 	@Test

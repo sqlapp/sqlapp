@@ -15,6 +15,9 @@ import dev.sqlapp.data.schemas.Sequence;
  * next value changes in place with {@code RESTART START WITH}.
  */
 public class OceanBaseMySqlAlterSequenceFactory extends StandardAlterSequenceFactory<MySqlSqlBuilder> {
+	/** Creates the factory. */
+	public OceanBaseMySqlAlterSequenceFactory() {
+	}
 	/** OceanBase caches 20 values when neither CACHE nor NOCACHE is given. */
 	private static final int DEFAULT_CACHE_SIZE = 20;
 

@@ -71,8 +71,11 @@ public class OceanBaseMySqlTableReader extends MySqlTable800Reader {
 	}
 
 	/**
+	 * Applies OceanBase storage options from a catalog row to the table.
+	 *
 	 * @param rs    a row of the table options query
 	 * @param table the table it describes
+	 * @throws SQLException if reading the result set fails
 	 */
 	protected void setStorageOptions(final ExResultSet rs, final Table table) throws SQLException {
 		try {

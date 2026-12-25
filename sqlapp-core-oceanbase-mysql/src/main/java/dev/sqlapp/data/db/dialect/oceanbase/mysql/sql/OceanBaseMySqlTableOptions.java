@@ -45,6 +45,8 @@ public final class OceanBaseMySqlTableOptions {
 	public static final String DEFAULT_TABLE_MODE = "NORMAL";
 	/** The OceanBase default duplicate scope. */
 	public static final String DEFAULT_DUPLICATE_SCOPE = "NONE";
+	/** The OceanBase default table organization. */
+	public static final String DEFAULT_ORGANIZATION = "INDEX";
 
 	/** {@code __all_table.table_mode} low byte; index is the code, 2 is internal. */
 	private static final List<String> TABLE_MODES = java.util.Arrays.asList("NORMAL", "QUEUING", null, "MODERATE",
@@ -59,6 +61,8 @@ public final class OceanBaseMySqlTableOptions {
 	}
 
 	/**
+	 * Decodes the OceanBase table mode from {@code __all_table.table_mode}.
+	 *
 	 * @param tableMode {@code __all_table.table_mode}
 	 * @return the table mode name
 	 * @throws IllegalStateException for a mode this module does not know
@@ -72,6 +76,8 @@ public final class OceanBaseMySqlTableOptions {
 	}
 
 	/**
+	 * Decodes the OceanBase table organization from {@code __all_table.table_mode}.
+	 *
 	 * @param tableMode {@code __all_table.table_mode}
 	 * @return {@code HEAP} or {@code INDEX}
 	 */
@@ -80,6 +86,8 @@ public final class OceanBaseMySqlTableOptions {
 	}
 
 	/**
+	 * Decodes the OceanBase duplicate scope from {@code __all_table.duplicate_scope}.
+	 *
 	 * @param code {@code __all_table.duplicate_scope}
 	 * @return the duplicate scope name
 	 * @throws IllegalStateException for a scope this module does not know
@@ -93,6 +101,8 @@ public final class OceanBaseMySqlTableOptions {
 	}
 
 	/**
+	 * Formats the OceanBase {@code WITH COLUMN GROUP} specification from catalog counts.
+	 *
 	 * @param allColumns  number of {@code all columns} groups (type 1)
 	 * @param eachColumn  number of single-column groups (type 3)
 	 * @param otherGroups number of groups of other types

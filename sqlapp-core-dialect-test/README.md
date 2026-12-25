@@ -48,7 +48,8 @@ Runs every class in `dev.sqlapp.data.db.dialect.test.oceanbase` against one
 disposable single-observer `oceanbase/oceanbase-ce:4.3.5-lts` container
 (`MODE=mini`; about four minutes and 4 GB). Each class creates and drops its own
 database in the `test` tenant. The classes cover identification, metadata and DDL
-recreation, bulk insert and upsert (including the caller-transaction refusal),
+recreation (including generated columns and partitioned tables), table storage
+options, bulk insert and upsert (including the caller-transaction refusal),
 sequences (including an unprivileged reader), and the MySQL-family Transform
 scenarios. The `OceanBaseConnectorJ*` classes repeat the compatibility and
 Transform scenarios through OceanBase Connector/J, a test-only `dockerTest`

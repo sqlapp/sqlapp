@@ -63,8 +63,11 @@ public class OceanBaseMySqlSequenceReader extends SequenceReader {
 	}
 
 	/**
+	 * Creates a sequence from a row of {@code sequences.sql}.
+	 *
 	 * @param rs a row of {@code sequences.sql}
 	 * @return the sequence
+	 * @throws SQLException if reading the result set fails
 	 */
 	protected Sequence createSequence(final ExResultSet rs) throws SQLException {
 		final Sequence sequence = new Sequence(getString(rs, "SEQUENCE_NAME"));

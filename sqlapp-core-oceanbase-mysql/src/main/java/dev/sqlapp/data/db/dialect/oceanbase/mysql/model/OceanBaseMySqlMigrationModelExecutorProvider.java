@@ -11,6 +11,9 @@ import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
  * executors and ownership namespaces.
  */
 public class OceanBaseMySqlMigrationModelExecutorProvider implements MigrationModelExecutorProvider {
+	/** Creates the provider. */
+	public OceanBaseMySqlMigrationModelExecutorProvider() {
+	}
 	@Override
 	public boolean supports(Dialect dialect) {
 		return dialect instanceof OceanBaseMySql43 && "OceanBase MySQL".equalsIgnoreCase(dialect.getProductName());

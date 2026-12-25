@@ -14,6 +14,9 @@ import dev.sqlapp.data.schemas.Table;
  * partition clause, as OceanBase requires.
  */
 public class OceanBaseMySqlCreateTableFactory extends MySqlCreateTableFactory {
+	/** Creates the factory. */
+	public OceanBaseMySqlCreateTableFactory() {
+	}
 
 	@Override
 	protected void addOption(final Table table, final MySqlSqlBuilder builder) {
