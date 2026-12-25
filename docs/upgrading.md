@@ -8,6 +8,22 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Named object collection lookups
+
+All `AbstractNamedObjectCollection.getAll(...)` overloads now require every name
+to exist and throw `IllegalArgumentException` with the missing name. Previously,
+array and list inputs retained nulls, while collection inputs silently skipped
+missing names. Use `getAllPresent(...)` when skipping missing objects is intended.
+Both bulk APIs preserve request order and repeated names, and reject null inputs
+and null name elements. `Row.getAll(...)` now also rejects missing column names;
+null values in existing columns are retained.
+
+`find(name)` continues to respect the collection's case sensitivity.
+Use `findIgnoreCase(name)` to ignore case explicitly. Reference-column lookups
+also respect case sensitivity after a referenced column is renamed only by case;
+the old spelling no longer resolves in case-sensitive collections.
+Schema XML structure and single-lookup specific-name priority are unchanged.
+
 ## Converter registry mutations
 
 `Converters.getConverterMap()` now returns an unmodifiable snapshot instead of
@@ -816,7 +832,12 @@ now public.
 The Schema model (`DbCommonObject` and every Catalog, Table, Column, Row and
 collection type, differences, `DbInfo` and `TypeStructure`) no longer implements
 `java.io.Serializable`; writing it to an `ObjectOutputStream` throws
-`NotSerializableException`. Persist schemas as Schema XML and copy them with
+`NotSerializableException`. `Dialect`, `VersionResolver`, `DbDataType`,
+`DbDataTypeCollection`, JDBC type handlers, `ReaderOptions`, `TableOptions`,
+`SqlNodeCache`, `BindParameter`, `SqlParameterCollection`, `Node`,
+`ParametersContext`, `ThreadContext`, `BulkUpsertDuplicateRowSelector`,
+`AbstractSqlBuilder`, string/hash builders and iterators in `dev.sqlapp.util.iterator`
+also no longer implement `java.io.Serializable`. Persist schemas as Schema XML and copy them with
 `clone()`. `BinaryUtils.toObject`, `BinaryUtils.toBinary(Object)`,
 `FileUtils.readObject`, `FileUtils.writeObject` and `CommonUtils.copy`, which
 deserialized without a filter, are removed. Binary converters now reject values
