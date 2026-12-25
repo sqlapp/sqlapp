@@ -151,6 +151,9 @@ public abstract class CatalogReader extends MetadataReader<Catalog, CatalogColle
 	 */
 	protected static void setProductInfo(Connection connection, Dialect dialect, ProductProperties<?> productInfo) {
 		ProductVersionInfo productVersionInfo = DbUtils.getProductVersionInfo(connection);
+		if (dialect != null) {
+			productVersionInfo = dialect.getRecordedProductVersionInfo(productVersionInfo);
+		}
 		productInfo.setProductName(productVersionInfo.getName());
 		productInfo.setProductMajorVersion(productVersionInfo.getMajorVersion());
 		productInfo.setProductMinorVersion(productVersionInfo.getMinorVersion());

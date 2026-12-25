@@ -239,6 +239,52 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 		return Map.of();
 	}
 
+	/**
+	 * The product identity a Schema model read through this dialect records, so
+	 * that Schema XML resolves back to this dialect without a connection.
+	 * Metadata readers keep using the reported identity.
+	 * <p>
+	 * The default records the identity the JDBC driver reports when it resolves
+	 * back to this dialect. A derived product whose driver reports its upstream
+	 * database (for example {@code PostgreSQL} for YugabyteDB) does not; the
+	 * default then records {@link #getProductName()} with the reported version
+	 * when that resolves back to this dialect. A product whose explicit
+	 * resolution takes a release that the driver does not report overrides this.
+	 *
+	 * @param reported the identity the JDBC driver reports
+	 * @return the identity to record
+	 */
+	public dev.sqlapp.data.schemas.ProductVersionInfo getRecordedProductVersionInfo(
+			final dev.sqlapp.data.schemas.ProductVersionInfo reported) {
+		if (reported == null || reported.getName() == null || reported.getMajorVersion() == null
+				|| getProductName() == null || getProductName().equalsIgnoreCase(reported.getName())
+				|| sameDialect(resolveExplicitly(reported))) {
+			return reported;
+		}
+		final dev.sqlapp.data.schemas.ProductVersionInfo own = new dev.sqlapp.data.schemas.ProductVersionInfo()
+				.setName(getProductName()).setMajorVersion(reported.getMajorVersion())
+				.setMinorVersion(reported.getMinorVersion()).setRevision(reported.getRevision());
+		return sameDialect(resolveExplicitly(own)) ? own : reported;
+	}
+
+	/**
+	 * Whether a dialect resolved from an identity is this dialect. Classes are
+	 * compared: dialect options are stored and restored separately.
+	 */
+	private boolean sameDialect(final Dialect resolved) {
+		return resolved != null && resolved.getClass() == getClass();
+	}
+
+	private static Dialect resolveExplicitly(final dev.sqlapp.data.schemas.ProductVersionInfo version) {
+		try {
+			return DialectResolver.getInstance().getDialect(version.getName(), version.getMajorVersion(),
+					version.getMinorVersion() == null ? 0 : version.getMinorVersion(), version.getRevision());
+		} catch (final IllegalArgumentException e) {
+			// The explicit form rejects this version; the identity is not usable.
+			return null;
+		}
+	}
+
 	/** Register the supported data types. */
 	protected void registerDataType() {
 		// CHAR

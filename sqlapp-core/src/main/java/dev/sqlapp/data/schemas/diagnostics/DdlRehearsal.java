@@ -333,14 +333,18 @@ public final class DdlRehearsal {
 
 		private <T extends DbCommonObject<?>> T product(final T object) throws SQLException {
 			final DatabaseMetaData metaData = connection.getMetaData();
+			final var reported = new dev.sqlapp.data.schemas.ProductVersionInfo()
+					.setName(metaData.getDatabaseProductName()).setMajorVersion(metaData.getDatabaseMajorVersion())
+					.setMinorVersion(metaData.getDatabaseMinorVersion());
+			final var recorded = dialect == null ? reported : dialect.getRecordedProductVersionInfo(reported);
 			if (object instanceof Catalog catalog) {
-				catalog.setProductName(metaData.getDatabaseProductName());
-				catalog.setProductMajorVersion(metaData.getDatabaseMajorVersion());
-				catalog.setProductMinorVersion(metaData.getDatabaseMinorVersion());
+				catalog.setProductName(recorded.getName());
+				catalog.setProductMajorVersion(recorded.getMajorVersion());
+				catalog.setProductMinorVersion(recorded.getMinorVersion());
 			} else if (object instanceof Schema schema && schema.getProductName() == null) {
-				schema.setProductName(metaData.getDatabaseProductName());
-				schema.setProductMajorVersion(metaData.getDatabaseMajorVersion());
-				schema.setProductMinorVersion(metaData.getDatabaseMinorVersion());
+				schema.setProductName(recorded.getName());
+				schema.setProductMajorVersion(recorded.getMajorVersion());
+				schema.setProductMinorVersion(recorded.getMinorVersion());
 			}
 			return object;
 		}
