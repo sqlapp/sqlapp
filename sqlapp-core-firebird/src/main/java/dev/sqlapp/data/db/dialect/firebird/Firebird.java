@@ -44,6 +44,12 @@ import dev.sqlapp.data.schemas.CascadeRule;
  * 
  */
 public class Firebird extends Dialect {
+
+	/**
+	 * The fixed fractional seconds digits of TIME and TIMESTAMP, with or without
+	 * time zone: Firebird stores 100-microsecond units and truncates the rest.
+	 */
+	static final int FRACTIONAL_DIGITS = 4;
 	/**
 	 * serialVersionUID
 	 */
@@ -132,14 +138,16 @@ public class Firebird extends Dialect {
 		getDbDataTypes().addDate(type -> {
 			type.setLiteral("'", "'").setDefaultValueLiteral(getCurrentDateFunction());
 		});
-		// Time
+		// Time: fractional seconds are always 4 digits (100 microseconds), truncated.
 		getDbDataTypes().addTime(type -> {
-			type.setLiteral("'", "'").setCreateFormat("TIME").setDefaultValueLiteral(getCurrentTimeFunction());
+			type.setLiteral("'", "'").setCreateFormat("TIME").setDefaultValueLiteral(getCurrentTimeFunction())
+					.setDefaultPrecision(FRACTIONAL_DIGITS).setMaxPrecision(FRACTIONAL_DIGITS);
 		});
-		// Timestamp
+		// Timestamp: fractional seconds are always 4 digits (100 microseconds),
+		// truncated.
 		getDbDataTypes().addTimestamp(type -> {
-			type.setLiteral("'", "'").setCreateFormat("TIMESTAMP")
-					.setDefaultValueLiteral(getCurrentTimestampFunction());
+			type.setLiteral("'", "'").setCreateFormat("TIMESTAMP").setDefaultValueLiteral(getCurrentTimestampFunction())
+					.setDefaultPrecision(FRACTIONAL_DIGITS).setMaxPrecision(FRACTIONAL_DIGITS);
 		});
 	}
 

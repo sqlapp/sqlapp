@@ -64,9 +64,10 @@ public class Firebird40 extends Firebird30 {
 				new RegexColumnTypeMatcher("(?:FLOAT|REAL)|FLOAT\\s*\\(\\s*(?:[1-9]|1[0-9]|2[0-4])\\s*\\)"));
 		getDbDataTypes().getDbType(DataType.DOUBLE).setColumnTypeMatcher("DOUBLE", "DOUBLE PRECISION")
 				.addColumnTypeMatcher(new RegexColumnTypeMatcher("FLOAT\\s*\\(\\s*(?:2[5-9]|[34][0-9]|5[0-3])\\s*\\)"));
-		getDbDataTypes().addTimeWithTimeZone("TIME WITH TIME ZONE",
-				type -> type.setCreateFormat("TIME WITH TIME ZONE"));
+		getDbDataTypes().addTimeWithTimeZone("TIME WITH TIME ZONE", type -> type.setCreateFormat("TIME WITH TIME ZONE")
+				.setDefaultPrecision(FRACTIONAL_DIGITS).setMaxPrecision(FRACTIONAL_DIGITS));
 		getDbDataTypes().addTimestampWithTimeZone("TIMESTAMP WITH TIME ZONE",
-				type -> type.setCreateFormat("TIMESTAMP WITH TIME ZONE"));
+				type -> type.setCreateFormat("TIMESTAMP WITH TIME ZONE").setDefaultPrecision(FRACTIONAL_DIGITS)
+						.setMaxPrecision(FRACTIONAL_DIGITS));
 	}
 }

@@ -66,6 +66,32 @@ class FirebirdDataTypeMatrixTest {
 		}
 	}
 
+	/**
+	 * Writers round to these digits so that the value written is the value stored.
+	 */
+	@Test
+	void timesHaveFourFixedFractionalDigits() {
+		for (int[] version : new int[][] { { 2, 5 }, { 3, 0 }, { 4, 0 }, { 5, 0 } }) {
+			var dialect = DialectResolver.getInstance().getDialect("Firebird", version[0], version[1], null);
+			var types = version[0] >= 4
+					? new DataType[] { DataType.TIME, DataType.TIMESTAMP, DataType.TIME_WITH_TIMEZONE,
+							DataType.TIMESTAMP_WITH_TIMEZONE }
+					: new DataType[] { DataType.TIME, DataType.TIMESTAMP };
+			for (DataType type : types) {
+				var column = new Column("VALUE").setDataType(type).setLength(6);
+				var precision = (dev.sqlapp.data.db.datatype.PrecisionProperties<?>) dialect.getDbDataType(column);
+				assertEquals(4, precision.getMaxPrecision(), type + " on " + dialect);
+				var read = new Column("R");
+				dialect.setDbType(type.name().replace("_WITH_TIMEZONE", " WITH TIME ZONE").toLowerCase(), null, null,
+						read);
+				System.out.println("READ_LENGTH " + type + " " + read.getLength());
+				assertEquals(4, precision.getDefaultPrecision(), type + " on " + dialect);
+				assertEquals(type.name().replace("_WITH_TIMEZONE", " WITH TIME ZONE"),
+						dialect.createSqlBuilder().addTypeDefinition(column).toString(), "the DDL has no precision");
+			}
+		}
+	}
+
 	@Test
 	void generatesPortableDoubleAndLobsWithoutSourceNames() {
 		for (int major : new int[] { 2, 3, 4, 5 }) {
