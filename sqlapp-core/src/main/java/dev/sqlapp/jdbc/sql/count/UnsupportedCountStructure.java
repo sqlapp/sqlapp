@@ -35,8 +35,16 @@ public enum UnsupportedCountStructure {
 	MULTIPLE_STATEMENTS("the SQL contains more than one statement"),
 	/** Not a read query that starts with SELECT or a parenthesized SELECT. */
 	NOT_A_QUERY("only a single SELECT query can be converted"),
-	/** Common table expressions are not converted automatically yet. */
-	COMMON_TABLE_EXPRESSION("WITH (common table expression) queries are not converted automatically"),
+	/**
+	 * A WITH clause whose end could not be found, or a WITH clause inside
+	 * parentheses. Marking the main query with
+	 * {@link CountSqlConverter#COUNT_MARKER} resolves the first case.
+	 */
+	COMMON_TABLE_EXPRESSION("the WITH clause could not be separated from the main query"),
+	/** A common table expression that inserts, updates, deletes or merges. */
+	DATA_MODIFYING_CTE("a common table expression changes data and would run again for the count"),
+	/** The count marker comment is misplaced or repeated. */
+	INVALID_COUNT_MARKER("the " + CountSqlConverter.COUNT_MARKER + " comment is misplaced"),
 	/** SELECT ... INTO creates or writes objects. */
 	SELECT_INTO("SELECT ... INTO is not a side-effect-free read query"),
 	/**

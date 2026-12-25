@@ -293,8 +293,32 @@ UNION/UNION ALL の意味は保たれ、1行を返す集約クエリーは1件�
 CockroachDB 25.4、YugabyteDB、Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、
 Informix 14.10、SAP HANA 2.0 です。
 
-CTE、複数文、`SELECT ... INTO`、ロックや `FOR` 句、オプティマイザーヒント、射影の名前の重複、
-括弧などの不整合があるSQLは、SQLを実行する前に自動変換を拒否します。理由は
+先頭の `WITH` 句は件数SQLの先頭に残し、本体のクエリーだけを包みます。そのため、導出表の中に
+`WITH` を書けない SQL Server でも有効なSQLになります。
+
+```sql
+WITH staff AS (SELECT employee_id FROM employee WHERE department_id = ?)
+SELECT COUNT(*) FROM (
+SELECT employee_id FROM staff
+) sqlapp_count
+```
+
+自動で認識するのは
+`WITH [RECURSIVE] name [(columns)] AS [[NOT] MATERIALIZED] (query), ...` の形です。
+`SEARCH` 句や `CYCLE` 句、Oracle の `WITH FUNCTION` などそれ以外の形では、本体のクエリーの前に
+コメント `/*%count*/` を書きます。その前の部分はそのまま残ります。このコメント自体は件数SQLから
+除かれ、`list()` やSQLクライアントでは何もしません。
+
+```sql
+WITH RECURSIVE tree (id, parent_id) AS (...) SEARCH DEPTH FIRST BY id SET ordinal
+/*%count*/
+SELECT id FROM tree ORDER BY ordinal
+```
+
+挿入・更新・削除・マージを行うCTE（件数取得で再実行されるため）、分離できない `WITH` 句、
+位置が誤っているか重複した `/*%count*/`、複数文、`SELECT ... INTO`、ロックや `FOR` 句、
+オプティマイザーヒント、射影の名前の重複、括弧などの不整合があるSQLは、SQLを実行する前に
+自動変換を拒否します。理由は
 `CountQueryException#getStructure()` で分かります。その場合は完全な件数SQLを指定します。
 指定した件数SQLが優先され、同じパラメーターを使います。`list()` と `stream()` は検索SQLのままです。
 

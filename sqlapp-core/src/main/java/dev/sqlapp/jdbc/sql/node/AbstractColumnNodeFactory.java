@@ -38,7 +38,12 @@ public abstract class AbstractColumnNodeFactory<T extends AbstractColumnNode> ex
 
 	private static final String[] OPERATORS = { "in", ">=", "<=", "<>", ">", "<", "=", "like", "REGEXP", "!=" };
 
-	private static final String EXPRESSION_PATTERN = "/\\*(?<expression>[^+*#$\\s][\\S]*?)\\*/";
+	/**
+	 * A bind comment. Comments starting with {@code +} (hints), {@code *},
+	 * {@code #}, {@code $} or {@code %} (directives such as the count marker of
+	 * {@code CountSqlConverter}) are never bind comments.
+	 */
+	private static final String EXPRESSION_PATTERN = "/\\*(?<expression>[^+*#$%\\s][\\S]*?)\\*/";
 
 	/**
 	 * The bind comment and sample value of each match pattern, without the column.

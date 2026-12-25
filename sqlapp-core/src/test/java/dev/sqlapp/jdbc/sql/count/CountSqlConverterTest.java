@@ -126,9 +126,106 @@ class CountSqlConverterTest {
 	}
 
 	@Test
-	void refusesUnsupportedStructures() {
+	void keepsWithClauseAndWrapsMainQuery() {
+		final CountSqlConversion conversion = convert(
+				"WITH x AS (SELECT a FROM t WHERE b = ?) SELECT a FROM x WHERE a > ? ORDER BY a;");
+		assertEquals("WITH x AS (SELECT a FROM t WHERE b = ?)\nSELECT COUNT(*) FROM (\nSELECT a FROM x WHERE a > ?\n)"
+				+ " sqlapp_count", conversion.sql());
+		assertEquals(CountSqlStrategy.DERIVED_TABLE_ORDER_BY_REMOVED, conversion.strategy());
+		assertTrue(conversion.diagnostics().contains("Kept the WITH clause and counted the main query."),
+				conversion.diagnostics().toString());
+	}
+
+	@Test
+	void parsesRecursiveColumnListsMaterializationAndSeveralExpressions() {
+		final String withClause = "WITH RECURSIVE r (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < ?),"
+				+ " \"q\" AS NOT MATERIALIZED (SELECT n FROM r), m AS MATERIALIZED ((SELECT n FROM q))";
+		final CountSqlConversion conversion = convert(withClause + " (SELECT n FROM m) UNION SELECT 0 ORDER BY 1");
+		assertEquals(withClause + "\nSELECT COUNT(*) FROM (\n(SELECT n FROM m) UNION SELECT 0\n) sqlapp_count",
+				conversion.sql());
+		assertEquals("WITH v AS (VALUES (1))\nSELECT COUNT(*) FROM (\nSELECT * FROM v\n) sqlapp_count",
+				convert("WITH v AS (VALUES (1)) SELECT * FROM v").sql());
+	}
+
+	@Test
+	void checksTheMainQueryAfterTheWithClause() {
+		assertEquals(UnsupportedCountStructure.LOCKING_OR_FOR_CLAUSE,
+				refused("WITH x AS (SELECT a FROM t) SELECT a FROM x FOR UPDATE", STANDARD));
+		assertEquals(UnsupportedCountStructure.DUPLICATE_COLUMN,
+				refused("WITH x AS (SELECT a FROM t) SELECT a, a FROM x", STANDARD));
+		assertEquals(UnsupportedCountStructure.NOT_A_QUERY,
+				refused("WITH x AS (SELECT a FROM t) DELETE FROM t WHERE a IN (SELECT a FROM x)", STANDARD));
+		assertEquals(UnsupportedCountStructure.MULTIPLE_STATEMENTS,
+				refused("WITH x AS (SELECT a FROM t) SELECT a FROM x; SELECT 1", STANDARD));
 		assertEquals(UnsupportedCountStructure.COMMON_TABLE_EXPRESSION,
-				refused("WITH x AS (SELECT 1 a) SELECT a FROM x", STANDARD));
+				refused("(WITH x AS (SELECT a FROM t) SELECT a FROM x)", STANDARD));
+		// Duplicate names inside a common table expression are not projected by the count.
+		assertEquals("WITH x AS (SELECT a, a FROM t)\nSELECT COUNT(*) FROM (\nSELECT 1 v FROM x\n) sqlapp_count",
+				convert("WITH x AS (SELECT a, a FROM t) SELECT 1 v FROM x").sql());
+	}
+
+	@Test
+	void refusesDataModifyingCommonTableExpressions() {
+		for (final String sql : new String[] {
+				"WITH d AS (DELETE FROM t WHERE a = ? RETURNING a) SELECT a FROM d",
+				"WITH d AS ((UPDATE t SET a = 1 RETURNING a)) SELECT a FROM d",
+				"WITH x AS (SELECT a FROM t), d AS (INSERT INTO u SELECT a FROM x RETURNING a) SELECT a FROM d",
+				"WITH d AS (DELETE FROM t RETURNING a) /*%count*/ SELECT a FROM d",
+				"WITH x AS (SELECT a FROM (DELETE FROM t RETURNING a) y) /*%count*/ SELECT a FROM x" }) {
+			assertEquals(UnsupportedCountStructure.DATA_MODIFYING_CTE, refused(sql, STANDARD), sql);
+		}
+	}
+
+	@Test
+	void refusesWithClausesItCannotSeparate() {
+		for (final String sql : new String[] {
+				"WITH r (n) AS (SELECT 1 FROM t) SEARCH DEPTH FIRST BY n SET o SELECT n FROM r",
+				"WITH FUNCTION f(x NUMBER) RETURN NUMBER IS BEGIN RETURN x END SELECT f(1) v FROM dual",
+				"WITH x AS (TABLE t) SELECT * FROM x", "WITH x (SELECT 1) SELECT 1", "WITH x AS (SELECT 1 a)" }) {
+			final UnsupportedCountSqlException failure = assertThrows(UnsupportedCountSqlException.class,
+					() -> convert(sql), sql);
+			if (failure.getStructure() == UnsupportedCountStructure.COMMON_TABLE_EXPRESSION) {
+				assertTrue(failure.getMessage().contains("/*%count*/"), failure.getMessage());
+			} else {
+				assertEquals(UnsupportedCountStructure.NOT_A_QUERY, failure.getStructure(), sql);
+			}
+		}
+	}
+
+	@Test
+	void countMarkerSeparatesWithClausesThatAreNotParsed() {
+		final String withClause = "WITH r (n) AS (SELECT 1 FROM t WHERE c = ? UNION ALL SELECT n + 1 FROM r)"
+				+ " SEARCH DEPTH FIRST BY n SET o";
+		final CountSqlConversion conversion = convert(
+				withClause + "\n/*%COUNT*/\nSELECT n FROM r WHERE n < ? ORDER BY o");
+		assertEquals(withClause + "\nSELECT COUNT(*) FROM (\nSELECT n FROM r WHERE n < ?\n) sqlapp_count",
+				conversion.sql());
+		assertEquals(2, markers(conversion.sql()));
+		// The marker also confirms a WITH clause that would be parsed anyway.
+		assertEquals("WITH x AS (SELECT a FROM t)\nSELECT COUNT(*) FROM (\nSELECT a FROM x\n) sqlapp_count",
+				convert("WITH x AS (SELECT a FROM t) /*%count*/ SELECT a FROM x").sql());
+		// At the start of the statement the marker changes nothing.
+		assertEquals(convert("SELECT a FROM t").sql(), convert("/*%count*/ SELECT a FROM t").sql());
+		// A marker inside a string or a quoted identifier is not a marker.
+		assertEquals(UnsupportedCountStructure.COMMON_TABLE_EXPRESSION,
+				refused("WITH r AS (SELECT '/*%count*/' s) CYCLE s SET c SELECT s FROM r", STANDARD));
+	}
+
+	@Test
+	void refusesMisplacedCountMarkers() {
+		for (final String sql : new String[] { "SELECT a FROM t /*%count*/ WHERE a = 1",
+				"WITH x AS (SELECT a FROM t) /*%count*/ SELECT a FROM x /*%count*/",
+				"WITH x AS (/*%count*/ SELECT a FROM t) SELECT a FROM x", "WITH x AS (SELECT a FROM t) /*%count*/" }) {
+			assertEquals(UnsupportedCountStructure.INVALID_COUNT_MARKER, refused(sql, STANDARD), sql);
+		}
+		assertEquals(UnsupportedCountStructure.MULTIPLE_STATEMENTS,
+				refused("WITH x AS (SELECT a FROM t); DELETE FROM t /*%count*/ SELECT 1", STANDARD));
+		assertEquals(UnsupportedCountStructure.NOT_A_QUERY,
+				refused("WITH x AS (SELECT a FROM t) /*%count*/ DELETE FROM t", STANDARD));
+	}
+
+	@Test
+	void refusesUnsupportedStructures() {
 		assertEquals(UnsupportedCountStructure.MULTIPLE_STATEMENTS,
 				refused("SELECT a FROM t; SELECT b FROM u", STANDARD));
 		assertEquals(UnsupportedCountStructure.NOT_A_QUERY, refused("DELETE FROM t", STANDARD));

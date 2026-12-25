@@ -65,8 +65,9 @@ class DialectCountSyntaxTest {
 		assertEquals(UnsupportedCountStructure.ORDER_BY_NOT_REMOVABLE,
 				refused(sqlServer, "SELECT id FROM t ORDER BY CASE WHEN id = ? THEN 0 END"));
 		assertEquals(UnsupportedCountStructure.UNNAMED_COLUMN, refused(sqlServer, "SELECT COUNT(*) FROM t"));
-		assertEquals(UnsupportedCountStructure.COMMON_TABLE_EXPRESSION,
-				refused(sqlServer, "WITH x AS (SELECT 1 a) SELECT a FROM x"));
+		// A WITH clause is not allowed in a derived table: it stays at the start.
+		assertEquals("WITH x AS (SELECT 1 a)\nSELECT COUNT_BIG(*) FROM (\nSELECT a FROM x\n) sqlapp_count",
+				convert(sqlServer, "WITH x AS (SELECT 1 a) SELECT a FROM x ORDER BY a").sql());
 		assertEquals(UnsupportedCountStructure.LOCKING_OR_FOR_CLAUSE,
 				refused(sqlServer, "SELECT id FROM t FOR XML PATH"));
 	}

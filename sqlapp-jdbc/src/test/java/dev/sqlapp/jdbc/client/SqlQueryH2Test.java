@@ -340,11 +340,45 @@ class SqlQueryH2Test {
 	}
 
 	@Test
+	void countKeepsTheWithClause() {
+		final SqlQuery<Integer> query = jdbc.sql("""
+				WITH staff AS (
+				  SELECT employee_id, department_id FROM employee
+				  WHERE 1 = 1
+				  /*if departmentId != null*/
+				    AND department_id = /*departmentId*/0
+				  /*end*/
+				), one (n) AS (SELECT 1)
+				SELECT s.employee_id FROM staff s, one o
+				WHERE s.employee_id >= /*minId*/0
+				ORDER BY s.employee_id
+				""").param("departmentId", 10).param("minId", 2).query(Integer.class);
+		assertEquals(List.of(2), query.list());
+		assertEquals(1L, query.count());
+		final PreparedCountSql prepared = query.prepareCount();
+		assertTrue(prepared.sql().startsWith("WITH staff AS"), prepared.sql());
+		assertEquals(2, prepared.binds().size());
+		assertTrue(prepared.diagnostics().contains("Kept the WITH clause and counted the main query."),
+				prepared.diagnostics().toString());
+	}
+
+	@Test
+	void countMarkerSeparatesTheMainQuery() {
+		final SqlQuery<Integer> query = jdbc.sql("""
+				WITH RECURSIVE n (v) AS (SELECT 1 UNION ALL SELECT v + 1 FROM n WHERE v < /*max*/3)
+				/*%count*/
+				SELECT v FROM n WHERE v > /*min*/0 ORDER BY v
+				""").param("max", 5).param("min", 1).query(Integer.class);
+		assertEquals(List.of(2, 3, 4, 5), query.list());
+		assertEquals(4L, query.count());
+		assertFalse(query.prepareCount().sql().contains("/*%count*/"), query.prepareCount().sql());
+	}
+
+	@Test
 	void unsupportedConversionFailsBeforeExecutionWithGuidance() {
-		final SqlQuery<Integer> query = jdbc.sql("WITH x AS (SELECT employee_id FROM employee) SELECT * FROM x")
-				.query(Integer.class);
+		final SqlQuery<Integer> query = jdbc.sql("SELECT employee_id FROM employee FOR UPDATE").query(Integer.class);
 		final CountQueryException failure = assertThrows(CountQueryException.class, query::count);
-		assertEquals(dev.sqlapp.jdbc.sql.count.UnsupportedCountStructure.COMMON_TABLE_EXPRESSION,
+		assertEquals(dev.sqlapp.jdbc.sql.count.UnsupportedCountStructure.LOCKING_OR_FOR_CLAUSE,
 				failure.getStructure());
 		assertTrue(failure.getMessage().contains("countSql"), failure.getMessage());
 		assertEquals(4L, query.countSql("SELECT COUNT(*) FROM employee").count(), "explicit override recovers");

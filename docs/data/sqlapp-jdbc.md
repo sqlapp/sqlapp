@@ -326,7 +326,33 @@ Execution is tested with H2, HSQLDB, SQLite, DuckDB, PostgreSQL 17, MySQL 8.4,
 MariaDB 11.8, CockroachDB 25.4, YugabyteDB, Oracle 23ai, SQL Server 2022,
 Db2 11.5, Firebird 5.0, Informix 14.10 and SAP HANA 2.0.
 
-Automatic conversion is refused, before any SQL runs, for CTEs, multiple
+A leading `WITH` clause stays at the start of the count statement and only the
+main query is wrapped, so the result is also valid on SQL Server, which does not
+allow `WITH` inside a derived table:
+
+```sql
+WITH staff AS (SELECT employee_id FROM employee WHERE department_id = ?)
+SELECT COUNT(*) FROM (
+SELECT employee_id FROM staff
+) sqlapp_count
+```
+
+The clause is recognized when it has the form
+`WITH [RECURSIVE] name [(columns)] AS [[NOT] MATERIALIZED] (query), ...`. For other
+forms, such as `SEARCH` or `CYCLE` clauses or Oracle `WITH FUNCTION`, put the
+comment `/*%count*/` before the main query. Everything before it is kept unchanged;
+the comment itself is left out of the count statement and does nothing in `list()`
+or in an SQL client:
+
+```sql
+WITH RECURSIVE tree (id, parent_id) AS (...) SEARCH DEPTH FIRST BY id SET ordinal
+/*%count*/
+SELECT id FROM tree ORDER BY ordinal
+```
+
+Automatic conversion is refused, before any SQL runs, for common table expressions
+that insert, update, delete or merge (they would run again for the count), a `WITH`
+clause it cannot separate, a misplaced or repeated `/*%count*/`, multiple
 statements, `SELECT ... INTO`, locking and `FOR` clauses, optimizer hints,
 duplicate projection names and unbalanced SQL. `CountQueryException#getStructure()`
 names the reason. Supply a complete count query instead; it takes precedence and

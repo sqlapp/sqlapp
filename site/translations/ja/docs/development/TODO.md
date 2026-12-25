@@ -367,7 +367,11 @@ YugabyteDB、Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 
 - [ ] MERGE対応の残りのDialect（Sybase / SAP ASE、Vertica、Spanner、Databricks、Db2 for i / z/OS）で
   `getNativeUpsertStrategy()` / `getCountSqlSyntax()` を検証・有効化する。
 - [ ] 最初の4サーバー以外に追加したDBで、ストリーミング取得モードと大きい結果のメモリ使用量を測定する。
-- [ ] CTE（`WITH ...`）の自動 `count()` と、対応Dialectの `merge()` からの生成値返却を検討する。
+- [x] CTE（`WITH ...`）の自動 `count()`。2026-12-26に対応: WITH句は件数SQLの前に残し、本体の
+  クエリーだけを包む。WITH句を解析できない場合は `/*%count*/` で本体のクエリーを示し、データを
+  変更するCTEは拒否する（`CountSqlConverterTest`、`SqlQueryH2Test`）。実行確認はH2のみで、
+  オプトインのDockerデータベースは未実行。
+- [ ] 対応Dialectの `merge()` からの生成値返却を検討する。
 - [ ] ファイルインポート: Excel（第2段階）とステージング行のSQL処理（第3段階）。
   [ファイルインポート](sqlapp-jdbc-file-import.md)参照。CSV・TSVは実装済み。
 - [x] 大規模インポートの時間とメモリ、MySQLの `local_infile` 有効時、`stagingCommitRows` の既定を測定する。

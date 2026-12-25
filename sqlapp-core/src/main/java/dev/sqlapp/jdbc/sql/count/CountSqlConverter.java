@@ -30,7 +30,10 @@ import java.util.Set;
  * Converts an evaluated single read query into a query returning its row count.
  * <p>
  * The query is wrapped in a derived table so that projection, DISTINCT,
- * grouping, HAVING, joins and set operations keep their cardinality. Only an
+ * grouping, HAVING, joins and set operations keep their cardinality. A leading
+ * WITH clause stays at the start of the count statement and only the main
+ * query is wrapped; when the clause cannot be separated automatically,
+ * {@value #COUNT_MARKER} before the main query marks where it starts. Only an
  * outer ORDER BY that is irrelevant to cardinality and carries no bind
  * parameters is removed. Structures that could change cardinality, have side
  * effects or are not yet verified are refused with
@@ -56,6 +59,16 @@ public final class CountSqlConverter {
 	private static final Set<String> OPERATORS = Set.of("AND", "OR", "NOT", "IS", "LIKE", "BETWEEN", "COLLATE");
 
 	private static final Set<String> SELECT_MODIFIERS = Set.of("DISTINCT", "ALL", "DISTINCTROW", "UNIQUE");
+
+	/** Statements that change data and must not run again for a count. */
+	private static final Set<String> DATA_CHANGE_KEYWORDS = Set.of("INSERT", "UPDATE", "DELETE", "MERGE");
+
+	/**
+	 * Comment that marks the start of the query to count after a WITH clause,
+	 * case ignored. Everything before it is kept unchanged at the start of the
+	 * count statement.
+	 */
+	public static final String COUNT_MARKER = "/*%count*/";
 
 	private CountSqlConverter() {
 	}
@@ -96,10 +109,13 @@ public final class CountSqlConverter {
 				throw new UnsupportedCountSqlException(UnsupportedCountStructure.EMPTY_SQL, null);
 			}
 		}
-		final List<Token> body = significant.subList(0, end);
+		final List<Token> statement = significant.subList(0, end);
+		final int mainIndex = mainQueryIndex(tokens, statement, bodyEndOffset, diagnostics);
+		final List<Token> body = statement.subList(mainIndex, statement.size());
 		final Token first = body.get(0);
 		if (first.isWord("WITH")) {
-			throw new UnsupportedCountSqlException(UnsupportedCountStructure.COMMON_TABLE_EXPRESSION, null);
+			throw new UnsupportedCountSqlException(UnsupportedCountStructure.COMMON_TABLE_EXPRESSION,
+					"nested WITH clause");
 		}
 		if (!(first.isWord("SELECT") || first.isSymbol('('))) {
 			throw new UnsupportedCountSqlException(UnsupportedCountStructure.NOT_A_QUERY, first.text);
@@ -162,7 +178,7 @@ public final class CountSqlConverter {
 		if (first.isWord("SELECT")) {
 			checkProjection(body, syntax);
 		}
-		String bodySql = sql.substring(significant.get(0).start, bodyEndOffset).strip();
+		String bodySql = sql.substring(first.start, bodyEndOffset).strip();
 		CountSqlStrategy strategy = CountSqlStrategy.DERIVED_TABLE;
 		if (orderByIndex >= 0) {
 			final int orderEnd = orderByEnd(body, orderByIndex);
@@ -178,12 +194,170 @@ public final class CountSqlConverter {
 				diagnostics.add("Retained the outer ORDER BY because it contains bind parameters.");
 			} else {
 				// Without row limiting the ORDER BY extends to the end of the statement.
-				bodySql = sql.substring(significant.get(0).start, body.get(orderByIndex).start).strip();
+				bodySql = sql.substring(first.start, body.get(orderByIndex).start).strip();
 				strategy = CountSqlStrategy.DERIVED_TABLE_ORDER_BY_REMOVED;
 				diagnostics.add("Removed the outer ORDER BY because it does not affect the row count.");
 			}
 		}
-		return new CountSqlConversion(syntax.wrap(bodySql), strategy, syntax, diagnostics);
+		String countSql = syntax.wrap(bodySql);
+		if (mainIndex > 0) {
+			final int prefixEnd = Math.min(first.start, markerStart(tokens, bodyEndOffset));
+			countSql = sql.substring(statement.get(0).start, prefixEnd).strip() + "\n" + countSql;
+		}
+		return new CountSqlConversion(countSql, strategy, syntax, diagnostics);
+	}
+
+	/**
+	 * Returns the index of the first token of the query to count: 0 for a query
+	 * without a WITH clause, otherwise the main query after the WITH clause. The
+	 * WITH clause stays at the start of the count statement, where every dialect
+	 * accepts it, and only the main query is wrapped.
+	 */
+	private static int mainQueryIndex(final List<Token> tokens, final List<Token> statement, final int bodyEndOffset,
+			final List<String> diagnostics) {
+		final Token marker = countMarker(tokens, bodyEndOffset);
+		if (marker != null) {
+			int index = 0;
+			while (index < statement.size() && statement.get(index).start < marker.start) {
+				index++;
+			}
+			if (index == 0) {
+				diagnostics.add("Ignored " + COUNT_MARKER + " at the start of the statement.");
+				return 0;
+			}
+			if (!statement.get(0).isWord("WITH")) {
+				throw new UnsupportedCountSqlException(UnsupportedCountStructure.INVALID_COUNT_MARKER,
+						COUNT_MARKER + " must follow a WITH clause");
+			}
+			if (index >= statement.size()) {
+				throw new UnsupportedCountSqlException(UnsupportedCountStructure.INVALID_COUNT_MARKER,
+						"no query follows " + COUNT_MARKER);
+			}
+			checkWithClause(statement.subList(0, index));
+			diagnostics.add("Kept the WITH clause before " + COUNT_MARKER + " and counted the query after it.");
+			return index;
+		}
+		if (!statement.get(0).isWord("WITH")) {
+			return 0;
+		}
+		final int index = parseWithClause(statement);
+		checkWithClause(statement.subList(0, index));
+		diagnostics.add("Kept the WITH clause and counted the main query.");
+		return index;
+	}
+
+	/**
+	 * Returns the count marker comment, or null. More than one marker, or one
+	 * inside parentheses, is refused.
+	 */
+	private static Token countMarker(final List<Token> tokens, final int bodyEndOffset) {
+		Token marker = null;
+		for (final Token token : tokens) {
+			if (token.type != TokenType.COMMENT || !COUNT_MARKER.equalsIgnoreCase(token.text)
+					|| token.start >= bodyEndOffset) {
+				continue;
+			}
+			if (marker != null) {
+				throw new UnsupportedCountSqlException(UnsupportedCountStructure.INVALID_COUNT_MARKER,
+						"more than one " + COUNT_MARKER);
+			}
+			if (token.depth != 0) {
+				throw new UnsupportedCountSqlException(UnsupportedCountStructure.INVALID_COUNT_MARKER,
+						COUNT_MARKER + " inside parentheses");
+			}
+			marker = token;
+		}
+		return marker;
+	}
+
+	private static int markerStart(final List<Token> tokens, final int bodyEndOffset) {
+		final Token marker = countMarker(tokens, bodyEndOffset);
+		return marker == null ? Integer.MAX_VALUE : marker.start;
+	}
+
+	/**
+	 * Parses {@code WITH [RECURSIVE] name [(columns)] AS [[NOT] MATERIALIZED]
+	 * (query) [, ...]} and returns the index of the main query.
+	 */
+	private static int parseWithClause(final List<Token> statement) {
+		int index = 1;
+		if (index < statement.size() && statement.get(index).isWord("RECURSIVE")) {
+			index++;
+		}
+		while (true) {
+			if (index >= statement.size() || !(statement.get(index).type == TokenType.WORD
+					|| statement.get(index).type == TokenType.QUOTED_IDENTIFIER)) {
+				throw unparsedWith(statement, index);
+			}
+			index++;
+			if (index < statement.size() && statement.get(index).isSymbol('(')) {
+				index = skipParentheses(statement, index);
+			}
+			if (index >= statement.size() || !statement.get(index).isWord("AS")) {
+				throw unparsedWith(statement, index);
+			}
+			index++;
+			if (index < statement.size() && statement.get(index).isWord("NOT")) {
+				index++;
+				if (index >= statement.size() || !statement.get(index).isWord("MATERIALIZED")) {
+					throw unparsedWith(statement, index);
+				}
+			}
+			if (index < statement.size() && statement.get(index).isWord("MATERIALIZED")) {
+				index++;
+			}
+			if (index >= statement.size() || !statement.get(index).isSymbol('(')) {
+				throw unparsedWith(statement, index);
+			}
+			final Token query = firstWordAfterParentheses(statement.subList(index, statement.size()));
+			if (query == null || !(query.isWord("SELECT") || query.isWord("WITH") || query.isWord("VALUES"))) {
+				if (query != null && DATA_CHANGE_KEYWORDS.contains(query.upper)) {
+					throw new UnsupportedCountSqlException(UnsupportedCountStructure.DATA_MODIFYING_CTE, query.text);
+				}
+				throw unparsedWith(statement, index + 1);
+			}
+			index = skipParentheses(statement, index);
+			if (index < statement.size() && statement.get(index).isSymbol(',')) {
+				index++;
+				continue;
+			}
+			break;
+		}
+		if (index >= statement.size()) {
+			throw new UnsupportedCountSqlException(UnsupportedCountStructure.NOT_A_QUERY, null);
+		}
+		final Token main = statement.get(index);
+		if (main.type == TokenType.WORD && DATA_CHANGE_KEYWORDS.contains(main.upper)) {
+			throw new UnsupportedCountSqlException(UnsupportedCountStructure.NOT_A_QUERY, main.text);
+		}
+		if (!(main.isWord("SELECT") || main.isSymbol('('))) {
+			throw unparsedWith(statement, index);
+		}
+		return index;
+	}
+
+	private static UnsupportedCountSqlException unparsedWith(final List<Token> statement, final int index) {
+		final String found = index < statement.size() ? describe(statement, index) : "end of statement";
+		return new UnsupportedCountSqlException(UnsupportedCountStructure.COMMON_TABLE_EXPRESSION,
+				"unexpected " + found + "; put " + COUNT_MARKER + " before the main query");
+	}
+
+	/**
+	 * Refuses a WITH clause that changes data or contains more than one statement.
+	 * The clause runs again for the count, so a data-changing common table
+	 * expression would change data twice.
+	 */
+	private static void checkWithClause(final List<Token> prefix) {
+		for (int i = 0; i < prefix.size(); i++) {
+			final Token token = prefix.get(i);
+			if (token.depth == 0 && token.isSymbol(';')) {
+				throw new UnsupportedCountSqlException(UnsupportedCountStructure.MULTIPLE_STATEMENTS, null);
+			}
+			if (token.type == TokenType.WORD && DATA_CHANGE_KEYWORDS.contains(token.upper) && i > 0
+					&& prefix.get(i - 1).isSymbol('(')) {
+				throw new UnsupportedCountSqlException(UnsupportedCountStructure.DATA_MODIFYING_CTE, token.text);
+			}
+		}
 	}
 
 	private static Token firstWordAfterParentheses(final List<Token> body) {

@@ -343,7 +343,14 @@ the transformed SQL, excluding removed order-only binds and retaining all others
 | Other dialects | Add tested support for the wrapper/count type or return an unsupported-conversion diagnostic. The explicit count override remains available. |
 
 Start with ordinary single SELECTs, removable outer ordering and structurally
-supported DISTINCT, GROUP BY/HAVING and set-operation queries. CTEs, nested paging,
+supported DISTINCT, GROUP BY/HAVING and set-operation queries. A leading WITH
+clause stays before the count and only the main query is wrapped; no dialect
+capability flag is needed, because a query that starts with WITH already shows that
+the database accepts it there. The clause is parsed only in the form
+`WITH [RECURSIVE] name [(columns)] AS [[NOT] MATERIALIZED] (query), ...`; for other
+forms the template marks the main query with the comment `/*%count*/`, and the
+converter keeps the text before it unchanged. Data-changing common table expressions
+are refused, because the count would run them again. Nested paging,
 duplicate/unnamed derived columns, locking clauses, hints, output clauses and other
 vendor syntax need explicit capability tests before automatic support. Preserve
 cardinality or refuse conversion; never silently remove a limit, lock or hint.
