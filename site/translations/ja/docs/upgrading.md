@@ -257,6 +257,19 @@ Jackson 3.3 は、TOML出力時のルート配列を、無効なTOMLとして出
 リストを名前付きキーの下に配置してください。コマンドの行エクスポート形式は既に
 オブジェクトをルートに使うため、設定変更は不要です。
 
+## Schema XMLに記録する派生製品の製品情報 {#product-identity-of-derived-databases-in-schema-xml}
+
+JDBCドライバーが上流の製品名を返すデータベースから読み込んだSchema XMLは、派生製品の製品情報を記録するようになりました。これにより、後で接続なしで生成するSQLは、PostgreSQLやMySQLそのものではなくその製品のDialectを使います。
+
+| データベース | 従来の記録 | 新しい記録 |
+|---|---|---|
+| YugabyteDB、AlloyDB、EDB Postgres Advanced Server、Aurora PostgreSQL | `PostgreSQL`とエンジンのバージョン | 製品名とエンジンのバージョン |
+| Aurora MySQL | `MySQL`とエンジンのバージョン | `Aurora MySQL`とエンジンのバージョン |
+| CockroachDB | `PostgreSQL 13`（互換対象のバージョン） | `CockroachDB`とリリース |
+| openGauss | `PostgreSQL 9.2` | `openGauss`、リリース、`opengauss.sqlCompatibility` |
+
+メタデータの読み込みは変わりません。以前のバージョンでこれらのデータベースから書き出したSchema XMLは上流のDialectに解決されるため、書き出し直してください。その他のデータベースは従来どおりドライバーが返す製品情報を記録します。`new CockroachDB()`などリゾルバーを経由しないDialectはリリースを持たないため、ドライバーが返す製品情報を記録します。
+
 ## Apache POI 6 {#apache-poi-6}
 
 `sqlapp-core` と `sqlapp-command` が公開する Apache POI を 5.5.1 から 6.0.1 へ更新しました。

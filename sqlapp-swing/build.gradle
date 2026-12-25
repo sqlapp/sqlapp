@@ -31,6 +31,7 @@ dependencies {
     runtimeOnly project(':sqlapp-core-edb-oracle')
     runtimeOnly project(':sqlapp-core-alloydb')
     runtimeOnly project(':sqlapp-core-yugabyte')
+    runtimeOnly project(':sqlapp-core-opengauss')
     runtimeOnly project(':sqlapp-core-cockroach')
     runtimeOnly project(':sqlapp-core-saphana')
     runtimeOnly project(':sqlapp-core-spanner')

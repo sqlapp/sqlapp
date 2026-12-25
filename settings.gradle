@@ -46,6 +46,7 @@ include(
 , 'sqlapp-core-edb-oracle'
 , 'sqlapp-core-alloydb'
 , 'sqlapp-core-yugabyte'
+, 'sqlapp-core-opengauss'
 , 'sqlapp-core-cockroach'
 , 'sqlapp-core-saphana'
 , 'sqlapp-core-spanner'

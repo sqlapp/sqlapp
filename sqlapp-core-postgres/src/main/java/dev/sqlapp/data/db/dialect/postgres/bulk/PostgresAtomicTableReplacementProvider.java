@@ -37,6 +37,7 @@ public final class PostgresAtomicTableReplacementProvider implements AtomicTable
 		var metadata = connection.getMetaData();
 		int major = metadata.getDatabaseMajorVersion();
 		boolean hasRowSecurity = major >= 10 || major == 9 && metadata.getDatabaseMinorVersion() >= 5;
+		// openGauss reports 9.2 and keeps row-level security as the enable_rowsecurity storage option.
 		var selected = new java.util.HashSet<List<String>>();
 		for (var table : tables)
 			selected.add(List.of(table.getSchemaName(), table.getName()));
@@ -46,6 +47,7 @@ public final class PostgresAtomicTableReplacementProvider implements AtomicTable
 						  AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_inherits i WHERE i.inhparent = c.oid OR i.inhrelid = c.oid)
 						  AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_trigger t WHERE t.tgrelid = c.oid AND NOT t.tgisinternal)
 						  AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_rewrite r WHERE r.ev_class = c.oid)
+						  AND NOT COALESCE('enable_rowsecurity=true' = ANY (c.reloptions), false)
 						"""
 						+ (hasRowSecurity ? " AND NOT c.relrowsecurity\n" : "") + """
 								FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
