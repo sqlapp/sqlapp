@@ -56,12 +56,12 @@
 				<column name="modelId"/>
 			</columns>
 		</primaryKeyConstraint>
-		<uniqueConstraint name="uc_dataSourceModel_1" enable="true" deferrability="NotDeferrable">
+		<uniqueConstraint name="uc_dataSourceModel_1" enabled="true" deferrability="NotDeferrable">
 			<columns>
 				<column name="name"/>
 			</columns>
 		</uniqueConstraint>
-		<foreignKeyConstraint name="FC_entityModel_0" enable="true" deferrability="NotDeferrable" updateRule="None" deleteRule="None">
+		<foreignKeyConstraint name="FC_entityModel_0" enabled="true" deferrability="NotDeferrable" updateRule="None" deleteRule="None">
 			<columns>
 				<column name="modelId"/>
 			</columns>

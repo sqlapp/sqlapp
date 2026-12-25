@@ -169,7 +169,7 @@ class SqlServerMetadataReaderTest {
 			assertEquals("PARENT_REGION", index.getColumns().get(1).getName());
 			assertEquals(Order.Asc, index.getColumns().get(1).getOrder());
 			assertTrue(index.getWhere().contains("AMOUNT"), index.getWhere());
-			assertNotNull(index.getIncludes().get("CODE"));
+			assertNotNull(index.getIncludedColumns().get("CODE"));
 			assertEquals("true", index.getSpecifics().get("OPTIMIZE_FOR_SEQUENTIAL_KEY"));
 			Index columnStoreIndex = parent.getIndexes().get("IDX_METADATA_PARENT_COLUMNSTORE");
 			assertNotNull(columnStoreIndex);

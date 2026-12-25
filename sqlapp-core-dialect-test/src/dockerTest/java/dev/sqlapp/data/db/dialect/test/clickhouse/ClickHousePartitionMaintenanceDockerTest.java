@@ -448,9 +448,9 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 			Dialect realDialect = DialectResolver.getInstance().getDialect(setupConn);
 			Dialect dropFailsBeforeExec = dialectWithCustomSupport(realDialect, new ClickHousePartitionApplySupport() {
 				@Override
-				public void executeExpiry(Connection connection, TableIdentity parent,
-						PartitionExpiry.Action action, PlannedPartition expiry, Duration lockTimeout,
-						Duration statementTimeout, List<String> executed) throws SQLException {
+				public void executeExpiry(Connection connection, TableIdentity parent, PartitionExpiry.Action action,
+						PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
+						throws SQLException {
 					throw new SQLNonTransientConnectionException("Simulated disconnect before DROP", "08006");
 				}
 			});
@@ -468,9 +468,9 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 				private final AtomicBoolean fired = new AtomicBoolean();
 
 				@Override
-				public void executeExpiry(Connection connection, TableIdentity parent,
-						PartitionExpiry.Action action, PlannedPartition expiry, Duration lockTimeout,
-						Duration statementTimeout, List<String> executed) throws SQLException {
+				public void executeExpiry(Connection connection, TableIdentity parent, PartitionExpiry.Action action,
+						PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
+						throws SQLException {
 					super.executeExpiry(connection, parent, action, expiry, lockTimeout, statementTimeout, executed);
 					if (fired.compareAndSet(false, true)) {
 						throw new SQLNonTransientConnectionException("Simulated disconnect after DROP", "08006");
@@ -797,9 +797,9 @@ class ClickHousePartitionMaintenanceDockerTest extends ClickHouseDockerTestSuppo
 			// MOVE executes (moves 1 row)
 			Dialect dedupBeforeMove = dialectWithCustomSupport(realDialect, new ClickHousePartitionApplySupport() {
 				@Override
-				public void executeExpiry(Connection connection, TableIdentity parent,
-						PartitionExpiry.Action action, PlannedPartition expiry, Duration lockTimeout,
-						Duration statementTimeout, List<String> executed) throws SQLException {
+				public void executeExpiry(Connection connection, TableIdentity parent, PartitionExpiry.Action action,
+						PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
+						throws SQLException {
 					try (Statement s = connection.createStatement()) {
 						s.execute("SYSTEM START MERGES " + db + ".src");
 						s.execute("OPTIMIZE TABLE " + db + ".src PARTITION ID '202401' FINAL");

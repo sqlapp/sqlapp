@@ -22,7 +22,7 @@ import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
-import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
+import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
@@ -220,9 +220,9 @@ class Db2MigrationModelExecutorTest {
 	void fixturesPredicatesAndTypesUseDb2Syntax() {
 		var executor = executor();
 		assertEquals("(SELECT CAST(NULL AS VARCHAR(1)) AS \"a\", CAST(NULL AS VARCHAR(1)) AS \"b\" FROM SYSIBM.SYSDUMMY1 WHERE 1=0)",
-				executor.fixtureRelation(new MigrationModelUnitTest.Fixture(List.of("a", "b"), List.of(), null)));
+				executor.fixtureRelation(new MigrationModelUnitTestDefinition.Fixture(List.of("a", "b"), List.of(), null)));
 		assertEquals("(SELECT * FROM (VALUES (1, 'O''Reilly')) AS fixture(\"a\", \"b\"))", executor.fixtureRelation(
-				new MigrationModelUnitTest.Fixture(List.of("a", "b"), List.of(List.of(1, "O'Reilly")), null)));
+				new MigrationModelUnitTestDefinition.Fixture(List.of("a", "b"), List.of(List.of(1, "O'Reilly")), null)));
 		assertEquals("CASE WHEN (x > 0) THEN 0 ELSE 1 END = 1", executor.predicateNotTrue("x > 0"));
 		assertEquals("DECIMAL(12,2)", executor.type(new Column("c").setDataType(DataType.DECIMAL).setLength(12L).setScale(2)));
 		assertEquals("VARCHAR(10)", executor.type(new Column("c").setDataType(DataType.VARCHAR).setLength(10L)));

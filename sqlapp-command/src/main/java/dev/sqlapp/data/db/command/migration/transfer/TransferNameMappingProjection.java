@@ -5,7 +5,7 @@ import java.util.*;
 import dev.sqlapp.data.db.command.migration.bulk.BulkMigrationColumnType;
 import dev.sqlapp.data.schemas.*;
 import dev.sqlapp.data.schemas.properties.object.ReferenceColumnsProperty;
-import dev.sqlapp.data.schemas.properties.IncludeColumnsProperty;
+import dev.sqlapp.data.schemas.properties.IncludedColumnsProperty;
 
 /**
  * Projects selected table definitions without changing the canonical source.
@@ -192,9 +192,9 @@ final class TransferNameMappingProjection {
 				if (original instanceof ReferenceColumnsProperty<?> refs
 						&& copied instanceof ReferenceColumnsProperty<?> output)
 					references(refs.getColumns(), output.getColumns(), target, names);
-				if (original instanceof IncludeColumnsProperty<?> refs
-						&& copied instanceof IncludeColumnsProperty<?> output)
-					references(refs.getIncludes(), output.getIncludes(), target, names);
+				if (original instanceof IncludedColumnsProperty<?> refs
+						&& copied instanceof IncludedColumnsProperty<?> output)
+					references(refs.getIncludedColumns(), output.getIncludedColumns(), target, names);
 				if (original instanceof ForeignKeyConstraint fk && copied instanceof ForeignKeyConstraint output) {
 					if (!Objects.equals(fk.getRelatedTableSchemaName(), source.getName())
 							&& fk.getRelatedTableSchemaName() != null && !fk.getRelatedTableSchemaName().isBlank())
@@ -214,7 +214,7 @@ final class TransferNameMappingProjection {
 				var index = table.getIndexes().get(i);
 				var copy = target.getIndexes().get(i);
 				references(index.getColumns(), copy.getColumns(), target, names);
-				references(index.getIncludes(), copy.getIncludes(), target, names);
+				references(index.getIncludedColumns(), copy.getIncludedColumns(), target, names);
 				copy.setWhere(renamed(index.getWhere(), names, quote));
 			}
 		}

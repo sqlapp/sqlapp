@@ -22,7 +22,7 @@ import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
-import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
+import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
@@ -242,10 +242,11 @@ class SapHanaMigrationModelExecutorTest {
 		var executor = executor();
 		assertEquals(
 				"(SELECT CAST(NULL AS NVARCHAR(1)) AS \"a\", CAST(NULL AS NVARCHAR(1)) AS \"b\" FROM DUMMY WHERE 1=0)",
-				executor.fixtureRelation(new MigrationModelUnitTest.Fixture(List.of("a", "b"), List.of(), null)));
+				executor.fixtureRelation(
+						new MigrationModelUnitTestDefinition.Fixture(List.of("a", "b"), List.of(), null)));
 		assertEquals(
 				"(SELECT 1 AS \"a\", N'O''Reilly' AS \"b\" FROM DUMMY UNION ALL SELECT NULL AS \"a\", TRUE AS \"b\" FROM DUMMY)",
-				executor.fixtureRelation(new MigrationModelUnitTest.Fixture(List.of("a", "b"),
+				executor.fixtureRelation(new MigrationModelUnitTestDefinition.Fixture(List.of("a", "b"),
 						List.of(List.of(1, "O'Reilly"), java.util.Arrays.asList(null, true)), null)));
 		assertEquals("CASE WHEN (x > 0) THEN 0 ELSE 1 END = 1", executor.predicateNotTrue("x > 0"));
 		assertEquals("DECIMAL(12,2)",

@@ -177,7 +177,7 @@ boolean first=true;
 								<td @{renderOptions.tableBodyColAttr("#")}>@{no++}</td>
 								<td @{renderOptions.tableBodyColAttr("Name")}>@{escape(cons.name)}</td>
 								<td @{renderOptions.tableBodyColAttr("Columns")}>@{escape(cons.columnName)}</td>
-								<td @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(cons.enable)}</td>
+								<td @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(cons.enabled)}</td>
 								<td @{renderOptions.tableBodyColAttr("NoInherit")}>@{renderOptions.checkIcon(cons.noInherit)}</td>
 								<td @{renderOptions.tableBodyColAttr("Validated")}>@{renderOptions.checkIcon(cons.validated)}</td>
 							</tr>
@@ -230,7 +230,7 @@ boolean first=true;
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Index")}>@{escape(cons.indexName)}</td>
 								@end{}
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Primary")}>@{renderOptions.checkIcon(cons.primaryKey)}</td>
-								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(cons.enable)}</td>
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(cons.enabled)}</td>
 								@end{}
 								<td @{renderOptions.tableBodyColAttr("Columns")}>@{escape(column.name)}</td>
 								@if{first}
@@ -292,7 +292,7 @@ boolean first=true;
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("CascadeRule")}>@{escape(cons.?deleteRule.?displayName)}</td>
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("CascadeRule")}>@{escape(cons.?updateRule.?displayName)}</td>
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("MatchOption")}>@{escape(cons.?matchOption.?displayName)}</td>
-								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(cons.enable)}</td>
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(cons.enabled)}</td>
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Virtual")}>@{renderOptions.checkIcon(cons.virtual)}</td>
 								@end{}
 								<td @{renderOptions.tableBodyColAttr("Columns")}>@{escape(column.name)}</td>
@@ -354,7 +354,7 @@ boolean first=true;
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("MatchOption")}>@{escape(cons.?deleteRule.?displayName)}</td>
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("MatchOption")}>@{escape(cons.?updateRule.?displayName)}</td>
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("MatchOption")}>@{escape(cons.?matchOption.?displayName)}</td>
-								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(cons.enable)}</td>
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(cons.enabled)}</td>
 								@end{}
 								<td @{renderOptions.tableBodyColAttr("Columns")}>@{escape(column.name)}</td>
 								<!-- include(incTableBody.html).replace("obj.", "cons.") -->
@@ -386,7 +386,7 @@ boolean first=true;
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Enable")}>@{getMessage("Enable")}</th>
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Columns")}>@{getMessage("Columns")}</th>
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Order")}>@{getMessage("Order")}</th>
-								@if{_prefix.includesCount>0}
+								@if{_prefix.includedColumnsCount>0}
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Includes")}>@{getMessage("Includes")}</th>
 								@end{}
 								@if{_prefix.whereCount>0}
@@ -414,13 +414,13 @@ boolean first=true;
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Name")}>@{index.name}</td>
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Unique")}>@{renderOptions.checkIcon(index.unique)}</td>
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Type")}>@{escape(index.?indexType.?displayName)}</td>
-								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(index.enable)}</td>
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(index.enabled)}</td>
 								@end{}
 								<td @{renderOptions.tableBodyColAttr("Columns")}>@{escape(column.name)}</td>
 								<td @{renderOptions.tableBodyColAttr("Order")}>@{escape(column.order)}</td>
 								@if{j==0}
-								@if{_prefix.includesCount>0}
-								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Includes")}>@{escapeNamesOnly(index.includes, '<br/>')}</td>
+								@if{_prefix.includedColumnsCount>0}
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Includes")}>@{escapeNamesOnly(index.includedColumns, '<br/>')}</td>
 								@end{}
 								@if{_prefix.whereCount>0}
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Where")}>@{escape(index.where)}</td>
@@ -532,7 +532,7 @@ boolean first=true;
 						</thead>
 						<tbody class="tbody_class">
 							<tr>
-								<td @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(obj.systemVersioning.enable)}</td>
+								<td @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(obj.systemVersioning.enabled)}</td>
 								<td @{renderOptions.tableBodyColAttr("Implicit")}>@{renderOptions.checkIcon(obj.systemVersioning.implicit)}</td>
 								<td @{renderOptions.tableBodyColAttr("PeriodName")}>@{escape(obj.systemVersioning.periodName)}</td>
 								<td @{renderOptions.tableBodyColAttr("HistoryTableName")}>@{escape(obj.systemVersioning.historyTableName)}</td>

@@ -35,10 +35,9 @@ import dev.sqlapp.data.db.purge.RowPurgeTableResult;
  * Row purge through the plan and apply commands on SQL Server 2017 and 2022:
  * {@code DELETE TOP (?)} batches on a regular and a partitioned table, the
  * approved plan, the cast of a {@code datetime} cutoff, the refusal of
- * {@code skipLocked}, the
- * run lock shared with partition and index maintenance, and the refusal of a
- * referenced table and of a system-versioned temporal table. See
- * {@code docs/gradle-plugin/row-purge.md}.
+ * {@code skipLocked}, the run lock shared with partition and index maintenance,
+ * and the refusal of a referenced table and of a system-versioned temporal
+ * table. See {@code docs/gradle-plugin/row-purge.md}.
  */
 class SqlServerRowPurgeDockerTest {
 
@@ -120,9 +119,9 @@ class SqlServerRowPurgeDockerTest {
 	}
 
 	/**
-	 * READPAST skips only the locks of the index that the statement reads, so a
-	 * row locked by an update of another column is not skipped: skipLocked is
-	 * refused instead.
+	 * READPAST skips only the locks of the index that the statement reads, so a row
+	 * locked by an update of another column is not skipped: skipLocked is refused
+	 * instead.
 	 */
 	private void refusesSkipLocked() throws Exception {
 		String table = regular("datetime2");
@@ -156,8 +155,7 @@ class SqlServerRowPurgeDockerTest {
 
 		String temporal = next();
 		execute("CREATE TABLE dbo." + temporal + " (id bigint NOT NULL PRIMARY KEY, created_at datetime2 NOT NULL, "
-				+ "status varchar(10) NOT NULL, "
-				+ "valid_from datetime2 GENERATED ALWAYS AS ROW START NOT NULL, "
+				+ "status varchar(10) NOT NULL, " + "valid_from datetime2 GENERATED ALWAYS AS ROW START NOT NULL, "
 				+ "valid_to datetime2 GENERATED ALWAYS AS ROW END NOT NULL, PERIOD FOR SYSTEM_TIME (valid_from, valid_to)) "
 				+ "WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo." + temporal + "_history))",
 				"CREATE INDEX " + temporal + "_created ON dbo." + temporal + " (created_at)");
@@ -171,7 +169,10 @@ class SqlServerRowPurgeDockerTest {
 		return "purge_" + ++tables;
 	}
 
-	/** A table with an index on the expiry column, 25 expired rows, 20 of them closed, and 5 current rows. */
+	/**
+	 * A table with an index on the expiry column, 25 expired rows, 20 of them
+	 * closed, and 5 current rows.
+	 */
 	private String regular(String expiryType) throws SQLException {
 		String table = next();
 		execute("CREATE TABLE dbo." + table + " (id bigint NOT NULL PRIMARY KEY, created_at " + expiryType
@@ -196,7 +197,8 @@ class SqlServerRowPurgeDockerTest {
 	}
 
 	private long count(String table) throws SQLException {
-		try (Connection connection = ds.getConnection(); Statement statement = connection.createStatement();
+		try (Connection connection = ds.getConnection();
+				Statement statement = connection.createStatement();
 				ResultSet rs = statement.executeQuery("SELECT COUNT_BIG(*) FROM dbo." + table)) {
 			rs.next();
 			return rs.getLong(1);
@@ -242,7 +244,9 @@ class SqlServerRowPurgeDockerTest {
 		return command;
 	}
 
-	/** Takes the run lock of the table for the session, as another sqlapp run would. */
+	/**
+	 * Takes the run lock of the table for the session, as another sqlapp run would.
+	 */
 	private static boolean appLock(Connection connection, String table) throws SQLException {
 		long id;
 		try (Statement st = connection.createStatement();

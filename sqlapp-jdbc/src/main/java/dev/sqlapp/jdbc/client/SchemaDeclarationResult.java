@@ -90,9 +90,12 @@ public record SchemaDeclarationResult(DbCommonObject<?> candidate, ManagedScope 
 		 * A managed SQL expression of a declaration candidate baseline changes; the SQL
 		 * replaces its object.
 		 */
-		EXPRESSION_REPLACED,
-		SEQUENCE_DATABASE_DEFAULTS,
-		SEQUENCE_START_KEPT
+		EXPRESSION_REPLACED, SEQUENCE_DATABASE_DEFAULTS, SEQUENCE_START_KEPT,
+		/**
+		 * An audit property has {@link AuditSource#DATABASE}: the database must set the
+		 * column with a default or trigger, which the declaration does not create.
+		 */
+		DATABASE_AUDIT_VALUE
 	}
 
 	/** One remark about the named object. */

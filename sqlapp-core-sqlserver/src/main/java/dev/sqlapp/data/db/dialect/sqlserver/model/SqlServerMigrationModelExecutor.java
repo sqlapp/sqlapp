@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.sqlserver.model.SqlServerModelCatalog.Output;
+import dev.sqlapp.data.db.dialect.sqlserver.model.SqlServerModelTreeSteps.StepTable;
 import dev.sqlapp.data.db.sql.SqlFactory;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.parameter.ParametersContext;
@@ -26,11 +27,13 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.IndexType;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
+import dev.sqlapp.data.schemas.migration.MigrationTreeStep;
 import dev.sqlapp.jdbc.transform.AbstractMigrationModelExecutor;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
 import dev.sqlapp.jdbc.transform.MigrationModelOutputColumns;
 import dev.sqlapp.jdbc.transform.MigrationModelStages;
 import dev.sqlapp.jdbc.transform.MigrationModelTransactionEvidence;
+import dev.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult;
 import dev.sqlapp.jdbc.sql.SqlParser;
 
 /** SQL Server 2016+ model builds inside a caller-owned transaction. */
@@ -77,6 +80,8 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 	private final Map<MigrationModel, String> knownRebuilds = new java.util.LinkedHashMap<>();
 	private final Map<MigrationModel, String> notes = new HashMap<>();
 	private final Set<MigrationModel> built = new java.util.HashSet<>();
+	/** The written tables of each step, children first for REPLACE. */
+	private final Map<String, List<StepTable>> stepTables = new HashMap<>();
 
 	public SqlServerMigrationModelExecutor(Dialect dialect) {
 		super(dialect);
@@ -280,9 +285,25 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 	}
 
 	@Override
+	public boolean supportsTreeSteps() {
+		return true;
+	}
+
+	@Override
 	public void beginRun(Connection connection, List<MigrationModel> models, MigrationModelExecutionSettings settings)
 			throws SQLException {
+		beginRun(connection, models, List.of(), settings);
+	}
+
+	/**
+	 * The schemas and tables that tree steps write join the locks of the outputs,
+	 * in one order, and are checked again under them before any change.
+	 */
+	@Override
+	public void beginRun(Connection connection, List<MigrationModel> models, List<MigrationTreeStep> steps,
+			MigrationModelExecutionSettings settings) throws SQLException {
 		active = null;
+		stepTables.clear();
 		rebuildAllowed = settings.rebuildStructure();
 		notes.clear();
 		built.clear();
@@ -290,6 +311,15 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 		if (connection.getAutoCommit())
 			throw new IllegalArgumentException("SQL Server Transform requires a caller-owned transaction");
 		validateModels(connection, models);
+		var schemaIds = new java.util.TreeSet<Integer>();
+		outputs.values().forEach(output -> schemaIds.add(output.schemaId));
+		// Step tables are locked in object id order, after the outputs.
+		var stepRelations = new java.util.TreeMap<Integer, String>();
+		for (var tables : checkSteps(connection, steps).values())
+			for (var table : tables) {
+				schemaIds.add(table.schemaId());
+				stepRelations.put(table.id(), table.relation());
+			}
 		try (var statement = connection.createStatement();
 				var rows = statement.executeQuery("SELECT @@OPTIONS,@@LOCK_TIMEOUT")) {
 			rows.next();
@@ -303,7 +333,7 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 				? MigrationModelExecutionSettings.Replacement.DELETE
 				: settings.replacement();
 		sessionExecute(connection, sessionSql(true));
-		for (int schemaId : outputs.values().stream().map(o -> o.schemaId).distinct().sorted().toList())
+		for (int schemaId : schemaIds)
 			try (var statement = connection.prepareStatement(
 					"DECLARE @result int; EXEC @result=sys.sp_getapplock @Resource=?,@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=?; SELECT @result")) {
 				statement.setString(1, "sqlapp-transform-schema:" + schemaId);
@@ -321,6 +351,8 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 				execute(connection,
 						"SELECT TOP(1) 1 FROM " + qualified(output.schema, output.name) + " WITH(TABLOCKX,HOLDLOCK)",
 						Map.of());
+		for (String relation : stepRelations.values())
+			execute(connection, "SELECT TOP(1) 1 FROM " + relation + " WITH(TABLOCKX,HOLDLOCK)", Map.of());
 		// Recheck features and ownership after acquiring locks against external DDL.
 		validateModels(connection, models);
 		if (!knownRebuilds.isEmpty()) {
@@ -328,7 +360,67 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 			for (var model : knownRebuilds.keySet())
 				rebuildPlan(snapshot, model).summary().requireAllowed();
 		}
+		stepTables.putAll(checkSteps(connection, steps));
 		active = connection;
+	}
+
+	/**
+	 * Resolves the tables of each step and refuses, before any change, a table that
+	 * is missing, a model output or, for REPLACE, one whose delete would reach
+	 * other tables.
+	 */
+	private Map<String, List<StepTable>> checkSteps(Connection connection, List<MigrationTreeStep> steps)
+			throws SQLException {
+		Map<String, List<StepTable>> result = new java.util.LinkedHashMap<>();
+		for (var step : steps) {
+			List<String> problems = new ArrayList<>();
+			var tables = SqlServerModelTreeSteps.resolve(connection, step, context.schema(), this::qualified, problems);
+			for (var table : tables)
+				for (var entry : outputs.entrySet()) {
+					var output = entry.getValue();
+					boolean same = output.id != 0 ? output.id == table.id()
+							: table.schema().equalsIgnoreCase(output.schema)
+									&& table.name().equalsIgnoreCase(output.name);
+					if (same)
+						problems.add(table.relation() + " is the output of model " + entry.getKey().name()
+								+ "; a table has one writer");
+				}
+			if (step.replacement() == MigrationTreeStep.Replacement.REPLACE && problems.isEmpty())
+				tables = SqlServerModelTreeSteps.replacementOrder(connection, tables, context.major(), problems);
+			if (!problems.isEmpty())
+				throw new IllegalArgumentException("Tree step " + step.name() + " cannot run; nothing was changed:"
+						+ problems.stream().map(p -> System.lineSeparator() + "  " + p).collect(Collectors.joining()));
+			result.put(step.name(), tables);
+		}
+		return result;
+	}
+
+	/**
+	 * Runs a step in the run transaction. REPLACE first deletes the rows of the
+	 * written tables, children first. A failure is not undone here: XACT_ABORT ends
+	 * the transaction on an engine error, and the caller rolls back the run.
+	 */
+	@Override
+	public JdbcTreeDataExecutionResult buildTreeStep(Connection connection, MigrationTreeStep step, TreeStepWork work)
+			throws SQLException {
+		if (active != connection || connection.getAutoCommit())
+			throw new IllegalStateException(
+					"Call beginRun in the owning transaction before building SQL Server tree steps");
+		var tables = stepTables.get(step.name());
+		if (tables == null)
+			throw new IllegalStateException("Tree step " + step.name() + " was not checked by beginRun");
+		if (step.replacement() == MigrationTreeStep.Replacement.REPLACE) {
+			// The table locks keep other writers out, not DDL in this run: check again.
+			List<String> problems = new ArrayList<>();
+			var order = SqlServerModelTreeSteps.replacementOrder(connection, tables, context.major(), problems);
+			if (!problems.isEmpty())
+				throw new IllegalArgumentException("Tree step " + step.name()
+						+ " cannot replace its tables any more; the run is rolled back:"
+						+ problems.stream().map(p -> System.lineSeparator() + "  " + p).collect(Collectors.joining()));
+			for (var table : order)
+				execute(connection, "DELETE FROM " + table.relation(), Map.of());
+		}
+		return work.run();
 	}
 
 	private String sessionSql(boolean configure) {

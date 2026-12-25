@@ -65,7 +65,10 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 	/** Lock keys held by each connection. */
 	private final Map<Connection, Set<String>> heldLocks = Collections.synchronizedMap(new IdentityHashMap<>());
 
-	/** Lock keys held by each connection over its transactions; see {@link #tryLockSession}. */
+	/**
+	 * Lock keys held by each connection over its transactions; see
+	 * {@link #tryLockSession}.
+	 */
 	private final Map<Connection, Set<String>> sessionLocks = Collections.synchronizedMap(new IdentityHashMap<>());
 
 	/**
@@ -105,8 +108,7 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
-			throws SQLException {
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName) throws SQLException {
 		if (schemaName == null || tableName == null) {
 			return null;
 		}
@@ -233,8 +235,8 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
-			String partitionSchemaName) throws SQLException {
+	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent, String partitionSchemaName)
+			throws SQLException {
 		String currentUser = queryString(connection, "SELECT CURRENT_USER FROM DUMMY");
 		if (currentUser == null || currentUser.isBlank()) {
 			return new PermissionCheck(PermissionCheck.Result.UNKNOWN, "Could not determine CURRENT_USER");

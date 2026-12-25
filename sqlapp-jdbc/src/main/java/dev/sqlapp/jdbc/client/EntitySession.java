@@ -66,6 +66,11 @@ import dev.sqlapp.jdbc.sql.JdbcTreeDataSession;
  * fails before any query runs. Other drivers are not rejected.
  * </p>
  * <p>
+ * <b>Audit values.</b> Inserted and updated entities with audit properties,
+ * such as {@link DbUpdatedAt}, receive one time and actor per root batch, taken
+ * just before the batch runs; they are set on mutable entities after it ran.
+ * </p>
+ * <p>
  * The session must not escape the callback, be used from another thread or be
  * used reentrantly.
  * </p>
@@ -100,6 +105,10 @@ public final class EntitySession {
 		Mark mark = Mark.NONE;
 		/** Captured replacement values of a record update, by column. */
 		Map<String, Object> replacement;
+		/** Created audit values that an inserted entity supplied when it was sealed. */
+		Map<PropertyBinding, Object> suppliedAudit;
+		/** Audit values written by its root batch, by column. */
+		Map<String, Object> audit;
 
 		Node(final Object entity, final EntityBinding binding, final Row row, final Node parent,
 				final boolean selected) {
@@ -127,6 +136,12 @@ public final class EntitySession {
 	private final List<Node> pendingWriteBack = new ArrayList<>();
 	/** Updated mutable entities whose version must be incremented. */
 	private final List<Node> pendingVersions = new ArrayList<>();
+	/** Sealed nodes of the next root batch that need application audit values. */
+	private final List<Node> pendingAudit = new ArrayList<>();
+	/** Nodes of the executed root batch whose audit values are set after it. */
+	private final List<Node> pendingAuditWriteBack = new ArrayList<>();
+	private final AuditValues auditValues;
+	private final Map<PropertyBinding, Integer> auditDigits;
 	private final Map<Object, Map<String, Object>> generated = new IdentityHashMap<>();
 	private final Set<EntityBinding> selections = Collections.newSetFromMap(new IdentityHashMap<>());
 	private final Map<EntityBinding, Node> current = new IdentityHashMap<>();
@@ -141,7 +156,10 @@ public final class EntitySession {
 	private int deleteCount;
 
 	EntitySession(final SqlappJdbcClient client, final TreePlan plan, final JdbcTreeDataSession tree,
-			final Connection connection, final List<String> diagnostics) {
+			final Connection connection, final List<String> diagnostics, final AuditValues auditValues,
+			final Map<PropertyBinding, Integer> auditDigits) {
+		this.auditValues = auditValues;
+		this.auditDigits = auditDigits;
 		this.client = client;
 		this.plan = plan;
 		this.tree = tree;
@@ -569,7 +587,56 @@ public final class EntitySession {
 			}
 		}
 		pendingWriteBack.clear();
+		for (final Node node : pendingAuditWriteBack) {
+			generated.computeIfAbsent(node.entity, entity -> new LinkedHashMap<>()).putAll(node.audit);
+			if (node.binding.isRecord()) {
+				continue;
+			}
+			for (final PropertyBinding property : node.binding.audited()) {
+				if (node.audit.containsKey(property.column().getName())) {
+					try {
+						property.set(node.entity, node.audit.get(property.column().getName()));
+					} catch (final RuntimeException e) {
+						throw new SessionFailure(WriteException.Reason.GENERATED_VALUES,
+								"Cannot set the audit value " + property.name() + " of "
+										+ node.binding.type().getSimpleName() + ": " + e.getMessage(),
+								e);
+					}
+				}
+			}
+		}
+		pendingAuditWriteBack.clear();
 		release();
+	}
+
+	/**
+	 * Sets the application audit values of the root batch that is about to run,
+	 * with one time and actor for all its roots and descendants. Called by the tree
+	 * executor before each root batch, when every row of the batch is sealed.
+	 */
+	void assignAudit() {
+		if (pendingAudit.isEmpty()) {
+			return;
+		}
+		final List<AuditValues.Input> inputs = new ArrayList<>(pendingAudit.size());
+		for (final Node node : pendingAudit) {
+			final Map<PropertyBinding, Object> supplied = node.suppliedAudit == null ? Map.of() : node.suppliedAudit;
+			inputs.add(new AuditValues.Input(node.binding,
+					node.selected ? WriteOperation.UPDATE : WriteOperation.INSERT, supplied::get));
+		}
+		final AuditValues.Capture capture;
+		try {
+			capture = auditValues.capture(inputs);
+		} catch (final EntityWriter.WriteFailure e) {
+			throw new SessionFailure(e.reason, e.getMessage(), e.getCause());
+		}
+		for (int i = 0; i < inputs.size(); i++) {
+			final Node node = pendingAudit.get(i);
+			node.audit = capture.values(inputs.get(i), auditDigits);
+			node.audit.forEach(node.row::put);
+			pendingAuditWriteBack.add(node);
+		}
+		pendingAudit.clear();
 	}
 
 	/**
@@ -702,7 +769,9 @@ public final class EntitySession {
 		final List<String> missing = new ArrayList<>();
 		final Set<String> required = new java.util.LinkedHashSet<>(foreignKeyColumns(node.binding));
 		for (final PropertyBinding property : node.binding.properties()) {
-			if (property.key() || property.version() || property.writable() && !property.generated()) {
+			// Audit columns are set by the client or the database, or kept.
+			if (property.key() || property.version()
+					|| property.writable() && !property.generated() && property.audit() == null) {
 				required.add(property.column().getName());
 			}
 		}
@@ -824,6 +893,9 @@ public final class EntitySession {
 			if (node.binding.version() != null && !node.binding.isRecord()) {
 				pendingVersions.add(node);
 			}
+			if (node.binding.hasApplicationAudit()) {
+				pendingAudit.add(node);
+			}
 		}
 		case DELETE -> node.row.delete();
 		case NONE -> {
@@ -862,6 +934,16 @@ public final class EntitySession {
 				continue;
 			}
 			node.row.put(column, value == null && property.version() ? property.initialVersion() : value);
+		}
+		if (node.binding.hasApplicationAudit()) {
+			final Map<PropertyBinding, Object> supplied = new java.util.HashMap<>();
+			for (final PropertyBinding property : node.binding.audited()) {
+				if (property.audit().role().created) {
+					supplied.put(property, property.get(node.entity));
+				}
+			}
+			node.suppliedAudit = supplied;
+			pendingAudit.add(node);
 		}
 		node.row.insert();
 	}

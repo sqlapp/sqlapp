@@ -124,16 +124,14 @@ class VerticaPartitionMaintenanceDockerTest {
 			this.hook = hook;
 		}
 
-		void superExecuteExpiry(Connection c, TableIdentity p, PartitionExpiry.Action action,
-				PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
-				throws SQLException {
+		void superExecuteExpiry(Connection c, TableIdentity p, PartitionExpiry.Action action, PlannedPartition expiry,
+				Duration lockTimeout, Duration statementTimeout, List<String> executed) throws SQLException {
 			super.executeExpiry(c, p, action, expiry, lockTimeout, statementTimeout, executed);
 		}
 
 		@Override
-		public void executeExpiry(Connection c, TableIdentity p, PartitionExpiry.Action action,
-				PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
-				throws SQLException {
+		public void executeExpiry(Connection c, TableIdentity p, PartitionExpiry.Action action, PlannedPartition expiry,
+				Duration lockTimeout, Duration statementTimeout, List<String> executed) throws SQLException {
 			hook.run(this, c, p, action, expiry, lockTimeout, statementTimeout, executed);
 		}
 	}

@@ -43,7 +43,7 @@ public class OracleAlterTriggerFactory extends AbstractAlterTriggerFactory<Oracl
 	@Override
 	protected List<SqlOperation> doCreateDiffSql(DbObjectDifference difference, Map<String, Difference<?>> allDiff) {
 		Difference<?> nameDiff = allDiff.get(SchemaProperties.NAME.getLabel());
-		Difference<?> enableDiff = allDiff.get(SchemaProperties.ENABLE.getLabel());
+		Difference<?> enableDiff = allDiff.get(SchemaProperties.ENABLED.getLabel());
 		if (nameDiff == null && enableDiff == null) {
 			return super.doCreateDiffSql(difference, allDiff);
 		}
@@ -54,7 +54,7 @@ public class OracleAlterTriggerFactory extends AbstractAlterTriggerFactory<Oracl
 			if (SchemaProperties.SPECIFIC_NAME.getLabel().equals(e.getKey())) {
 				return false;
 			}
-			if (SchemaProperties.ENABLE.getLabel().equals(e.getKey())) {
+			if (SchemaProperties.ENABLED.getLabel().equals(e.getKey())) {
 				return false;
 			}
 			return true;

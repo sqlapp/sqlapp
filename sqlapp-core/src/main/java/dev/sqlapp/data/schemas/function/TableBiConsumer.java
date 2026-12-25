@@ -19,11 +19,10 @@
 
 package dev.sqlapp.data.schemas.function;
 
-import java.io.Serializable;
 import java.util.function.BiConsumer;
 
 import dev.sqlapp.data.schemas.Table;
 
-public interface TableBiConsumer<T> extends BiConsumer<Table, T>, Serializable {
+public interface TableBiConsumer<T> extends BiConsumer<Table, T> {
 
 }

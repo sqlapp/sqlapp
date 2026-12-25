@@ -98,7 +98,7 @@ public class SqlServer2005ForeignKeyConstraintReader extends ForeignKeyConstrain
 		c.setTableName(getString(rs, TABLE_NAME));
 		c.setUpdateRule(CascadeRule.parse(getString(rs, "update_referential_action_desc")));
 		c.setDeleteRule(CascadeRule.parse(getString(rs, "delete_referential_action_desc")));
-		c.setEnable(rs.getInt("is_disabled") != 1);
+		c.setEnabled(rs.getInt("is_disabled") != 1);
 		setSpecifics(rs, "is_not_trusted", c);
 		setSpecifics(rs, "is_not_for_replication", c);
 		c.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("create_date")));

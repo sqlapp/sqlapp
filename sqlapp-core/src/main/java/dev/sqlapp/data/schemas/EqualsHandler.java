@@ -30,7 +30,12 @@ import java.util.function.BooleanSupplier;
  */
 public class EqualsHandler implements Cloneable {
 
-	public static final EqualsHandler DEFAULT_INSTANCE = new EqualsHandler();
+	/**
+	 * The handler behind {@code equals(Object)} of the model. Package-private so
+	 * that no caller can change it: create a new handler to configure a
+	 * comparison.
+	 */
+	static final EqualsHandler DEFAULT = new EqualsHandler();
 
 	private BiPredicate<Object, Object> referenceEqualsPredicate = (object1, object2) -> {
 		if (object1 == object2) {
@@ -61,8 +66,7 @@ public class EqualsHandler implements Cloneable {
 	}
 
 	/**
-	 * Sets whether the diff infers column renames. Do not change a shared instance
-	 * such as {@link #DEFAULT_INSTANCE}; use a new instance instead.
+	 * Sets whether the diff infers column renames.
 	 *
 	 * @param columnRenameDetection NONE, INFER or EXPLICIT
 	 * @return this
@@ -118,9 +122,11 @@ public class EqualsHandler implements Cloneable {
 
 	/**
 	 * @param referenceEqualsPredicate the referenceEqualsPredicate to set
+	 * @return this
 	 */
-	public void setReferenceEqualsPredicate(BiPredicate<Object, Object> referenceEqualsPredicate) {
+	public EqualsHandler setReferenceEqualsPredicate(BiPredicate<Object, Object> referenceEqualsPredicate) {
 		this.referenceEqualsPredicate = referenceEqualsPredicate;
+		return this;
 	}
 
 	/**
@@ -132,9 +138,11 @@ public class EqualsHandler implements Cloneable {
 
 	/**
 	 * @param valueEqualsPredicate the valueEqualsPredicate to set
+	 * @return this
 	 */
-	public void setValueEqualsPredicate(EqualsPredicate valueEqualsPredicate) {
+	public EqualsHandler setValueEqualsPredicate(EqualsPredicate valueEqualsPredicate) {
 		this.valueEqualsPredicate = valueEqualsPredicate;
+		return this;
 	}
 
 	/**
@@ -146,9 +154,11 @@ public class EqualsHandler implements Cloneable {
 
 	/**
 	 * @param equalsLastPredicate the equalsLastPredicate to set
+	 * @return this
 	 */
-	public void setEqualsLastPredicate(BiPredicate<Object, Object> equalsLastPredicate) {
+	public EqualsHandler setEqualsLastPredicate(BiPredicate<Object, Object> equalsLastPredicate) {
 		this.equalsLastPredicate = equalsLastPredicate;
+		return this;
 	}
 
 	@FunctionalInterface

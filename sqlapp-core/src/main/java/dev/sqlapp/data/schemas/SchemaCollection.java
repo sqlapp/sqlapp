@@ -35,7 +35,7 @@ import dev.sqlapp.util.StaxWriter;
  * 
  */
 public class SchemaCollection extends AbstractNamedObjectCollection<Schema>
-		implements HasParent<Catalog>, RowIteratorHandlerProperty, NewElement<Schema, SchemaCollection> {
+		implements HasParent<Catalog>, RowIteratorHandlerProperty<SchemaCollection>, NewElement<Schema, SchemaCollection> {
 
 	/**
 	 * serialVersionUID
@@ -148,10 +148,11 @@ public class SchemaCollection extends AbstractNamedObjectCollection<Schema>
 	 * (dev.sqlapp.data.schemas.RowIteratorHandler)
 	 */
 	@Override
-	public void setRowIteratorHandler(RowIteratorHandler rowIteratorHandler) {
+	public SchemaCollection setRowIteratorHandler(RowIteratorHandler rowIteratorHandler) {
 		for (Schema schema : this) {
 			schema.setRowIteratorHandler(rowIteratorHandler);
 		}
+		return this;
 	}
 
 	@Override

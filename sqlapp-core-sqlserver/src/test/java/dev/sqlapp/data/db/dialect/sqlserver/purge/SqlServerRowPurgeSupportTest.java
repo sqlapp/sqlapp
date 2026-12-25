@@ -37,12 +37,13 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 
 /**
- * SQL, isolation checks, table kinds and failure classification of row purge
- * on SQL Server, without a database.
+ * SQL, isolation checks, table kinds and failure classification of row purge on
+ * SQL Server, without a database.
  */
 class SqlServerRowPurgeSupportTest {
 
-	private static final Dialect DIALECT = DialectResolver.getInstance().getDialect("Microsoft SQL Server", 15, 0, 2000);
+	private static final Dialect DIALECT = DialectResolver.getInstance().getDialect("Microsoft SQL Server", 15, 0,
+			2000);
 
 	private final SqlServerRowPurgeSupport support = new SqlServerRowPurgeSupport(DIALECT);
 
@@ -65,10 +66,12 @@ class SqlServerRowPurgeSupportTest {
 	void dialectsFrom2016Sp1CreateRowPurgeWithTheSessionApplicationLock() {
 		assertInstanceOf(SqlServerRowPurgeSupport.class, DIALECT.createRowPurgeSupport());
 		assertInstanceOf(SqlServerMaintenanceSessionSupport.class, DIALECT.createMaintenanceSessionSupport());
-		assertInstanceOf(SqlServerRowPurgeSupport.class, DialectResolver.getInstance()
-				.getDialect("Microsoft SQL Server", 13, 0, 4001).createRowPurgeSupport());
-		assertNull(DialectResolver.getInstance().getDialect("Microsoft SQL Server", 13, 0, 1601).createRowPurgeSupport());
-		assertNull(DialectResolver.getInstance().getDialect("Microsoft SQL Server", 12, 0, 2000).createRowPurgeSupport());
+		assertInstanceOf(SqlServerRowPurgeSupport.class,
+				DialectResolver.getInstance().getDialect("Microsoft SQL Server", 13, 0, 4001).createRowPurgeSupport());
+		assertNull(
+				DialectResolver.getInstance().getDialect("Microsoft SQL Server", 13, 0, 1601).createRowPurgeSupport());
+		assertNull(
+				DialectResolver.getInstance().getDialect("Microsoft SQL Server", 12, 0, 2000).createRowPurgeSupport());
 	}
 
 	@Test
@@ -77,8 +80,7 @@ class SqlServerRowPurgeSupportTest {
 				List.of(new RowPurgeFilter("status", RowPurgeFilter.Operator.IN, List.of("A", "B"))));
 		assertFalse(plan.hasErrors(), plan.issues().toString());
 		RowPurgeStatement statement = support.deleteStatement(plan);
-		assertEquals("DELETE TOP (?) FROM [app].[jobs] WHERE [created_at] < ? AND [status] IN (?, ?)",
-				statement.sql());
+		assertEquals("DELETE TOP (?) FROM [app].[jobs] WHERE [created_at] < ? AND [status] IN (?, ?)", statement.sql());
 		assertEquals(List.of(RowPurgeStatement.Marker.LIMIT, RowPurgeStatement.Marker.CUTOFF, "A", "B"),
 				statement.parameters());
 		assertEquals("SELECT COUNT_BIG(*) FROM (SELECT TOP (?) 1 AS x FROM [app].[jobs] WHERE [created_at] < ? "

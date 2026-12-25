@@ -12,7 +12,7 @@ import java.util.List;
 
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.parameter.ParametersContext;
-import dev.sqlapp.data.schemas.migration.MigrationTransformationTest;
+import dev.sqlapp.data.schemas.migration.MigrationTransformationTestDefinition;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.JdbcQueryHandler;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
@@ -28,20 +28,20 @@ public final class MigrationTransformationTestRunner {
 	}
 
 	public static List<MigrationTransformationTestResult> run(final Connection connection,
-			final List<MigrationTransformationTest> tests) throws SQLException {
+			final List<MigrationTransformationTestDefinition> tests) throws SQLException {
 		return run(connection, tests, parameters -> {
 		});
 	}
 
 	/** Runs model fixtures with the executor's native parameter encoding. */
 	public static List<MigrationTransformationTestResult> run(final Connection connection,
-			final List<MigrationTransformationTest> tests,
+			final List<MigrationTransformationTestDefinition> tests,
 			final java.util.function.Consumer<dev.sqlapp.jdbc.sql.SqlParameterCollection> prepareParameters)
 			throws SQLException {
 		java.util.Objects.requireNonNull(prepareParameters, "prepareParameters");
 		final var dialect = DialectResolver.getInstance().getDialect(connection);
 		final List<MigrationTransformationTestResult> results = new ArrayList<>();
-		for (final MigrationTransformationTest test : tests) {
+		for (final MigrationTransformationTestDefinition test : tests) {
 			final ParametersContext context = new ParametersContext();
 			context.putAll(test.parameters());
 			final List<List<String>> actual = new ArrayList<>();

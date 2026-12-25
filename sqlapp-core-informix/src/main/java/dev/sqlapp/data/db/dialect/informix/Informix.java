@@ -289,8 +289,7 @@ public class Informix extends Dialect {
 
 	@Override
 	protected SqlScriptSyntax createSqlScriptSyntax() {
-		return new SqlScriptSyntax(this,
-				() -> new dev.sqlapp.data.db.dialect.informix.util.InformixSqlSplitter(this));
+		return new SqlScriptSyntax(this, () -> new dev.sqlapp.data.db.dialect.informix.util.InformixSqlSplitter(this));
 	}
 
 	@Override

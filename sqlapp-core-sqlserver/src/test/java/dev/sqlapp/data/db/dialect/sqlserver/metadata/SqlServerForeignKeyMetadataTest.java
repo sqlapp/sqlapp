@@ -36,14 +36,14 @@ class SqlServerForeignKeyMetadataTest {
 					return values.containsKey(label);
 				}
 			});
-			assertEquals(!flag, constraint.isEnable());
+			assertEquals(!flag, constraint.isEnabled());
 			assertEquals(Boolean.toString(flag), constraint.getSpecifics().get("is_not_trusted"));
 			assertEquals(Boolean.toString(flag), constraint.getSpecifics().get("is_not_for_replication"));
 			var table = new dev.sqlapp.data.schemas.Table("child");
 			table.getConstraints().add(constraint);
 			dev.sqlapp.data.schemas.Table restored = SchemaUtils.readXml(new java.io.StringReader(table.asXml()));
 			assertEquals(constraint.getSpecifics(), restored.getConstraints().get(0).getSpecifics());
-			assertEquals(constraint.isEnable(), restored.getConstraints().get(0).isEnable());
+			assertEquals(constraint.isEnabled(), restored.getConstraints().get(0).isEnabled());
 		}
 	}
 

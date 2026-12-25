@@ -22,6 +22,7 @@ package dev.sqlapp.data.schemas;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.text.ParseException;
@@ -249,4 +250,63 @@ public class RowTest {
 		return table;
 	}
 
+	private static Table remarksTable() {
+		Table table = new Table("t");
+		table.getColumns().add(new Column("a").setDataType(DataType.VARCHAR));
+		table.getColumns().add(new Column("b").setDataType(DataType.VARCHAR));
+		return table;
+	}
+
+	private static Object field(Row row, String name) throws ReflectiveOperationException {
+		java.lang.reflect.Field field = Row.class.getDeclaredField(name);
+		field.setAccessible(true);
+		return field.get(row);
+	}
+
+	@Test
+	public void putAllocatesRemarksAndOptionsOnlyWhenWritten() throws ReflectiveOperationException {
+		Table table = remarksTable();
+		Row row = table.newRow();
+		row.put(table.getColumns().get("a"), "x");
+		row.put(table.getColumns().get("b"), "y");
+		assertNull(row.getRemarks(table.getColumns().get("a")));
+		assertNull(row.getOption(table.getColumns().get("b")));
+		assertNull(field(row, "remarks"));
+		assertNull(field(row, "options"));
+		row.putRemarks(table.getColumns().get("b"), "note");
+		row.putOption(table.getColumns().get("a"), "opt");
+		assertEquals("note", row.getRemarks(table.getColumns().get("b")));
+		assertNull(row.getRemarks(table.getColumns().get("a")));
+		assertEquals("opt", row.getOption(table.getColumns().get("a")));
+		assertNull(row.getOption(table.getColumns().get("b")));
+	}
+
+	@Test
+	public void remarksGrowWithAddedColumns() {
+		Table table = remarksTable();
+		Row row = table.newRow();
+		row.putRemarks(table.getColumns().get("a"), "note");
+		table.getColumns().add(new Column("c").setDataType(DataType.VARCHAR));
+		row.put(table.getColumns().get("c"), "z");
+		row.putRemarks(table.getColumns().get("c"), "late");
+		assertEquals("note", row.getRemarks(table.getColumns().get("a")));
+		assertEquals("late", row.getRemarks(table.getColumns().get("c")));
+	}
+
+	@Test
+	public void missingRemarksEqualRemarksThatAreAllNull() {
+		Table table = remarksTable();
+		Row plain = table.newRow();
+		plain.put(table.getColumns().get("a"), "x");
+		Row cleared = table.newRow();
+		cleared.put(table.getColumns().get("a"), "x");
+		cleared.putRemarks(table.getColumns().get("a"), null);
+		cleared.putOption(table.getColumns().get("b"), null);
+		assertTrue(plain.equals(cleared));
+		assertTrue(cleared.equals(plain));
+		Row noted = table.newRow();
+		noted.put(table.getColumns().get("a"), "x");
+		noted.putRemarks(table.getColumns().get("a"), "note");
+		assertNotEquals(plain, noted);
+	}
 }

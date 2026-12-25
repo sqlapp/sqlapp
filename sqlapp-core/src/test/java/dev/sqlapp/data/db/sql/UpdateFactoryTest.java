@@ -66,8 +66,7 @@ public class UpdateFactoryTest extends AbstractStandardFactoryTest {
 					AND "lock_version" = COALESCE( /*lock_version*/0, "lock_version", 0 )""";
 		assertEquals(expected, commandText.getSqlText());
 		operationfactory.getTableOptions().setStrictOptimisticLock(true);
-		assertEquals(
-				expected.replace("COALESCE( /*lock_version*/0, \"lock_version\", 0 )", "/*lock_version*/0"),
+		assertEquals(expected.replace("COALESCE( /*lock_version*/0, \"lock_version\", 0 )", "/*lock_version*/0"),
 				CommonUtils.first(operationfactory.createSql(table)).getSqlText());
 	}
 

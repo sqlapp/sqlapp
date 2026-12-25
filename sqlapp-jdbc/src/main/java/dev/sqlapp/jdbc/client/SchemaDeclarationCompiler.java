@@ -59,7 +59,7 @@ import dev.sqlapp.data.schemas.Sequence;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.UniqueConstraint;
 import dev.sqlapp.data.schemas.diagnostics.ExpressionTexts;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaModelProperty;
 import dev.sqlapp.jdbc.client.EntityBinding.Candidate;
 import dev.sqlapp.jdbc.client.EntityBinding.TableName;
 import dev.sqlapp.jdbc.client.ManagedScope.ManagedSequence;
@@ -76,7 +76,7 @@ import dev.sqlapp.jdbc.client.SchemaDeclarationResult.Note;
 final class SchemaDeclarationCompiler {
 
 	/** Identity, position and audit values that a supplement never states. */
-	private static final Set<ISchemaProperty> IGNORED = Set.of(SchemaProperties.NAME, SchemaProperties.ID,
+	private static final Set<SchemaModelProperty> IGNORED = Set.of(SchemaProperties.NAME, SchemaProperties.ID,
 			SchemaProperties.CATALOG_NAME, SchemaProperties.SCHEMA_NAME, SchemaProperties.TABLE_NAME,
 			SchemaProperties.CREATED_AT, SchemaProperties.LAST_ALTERED_AT, SchemaProperties.IDENTITY_LAST_VALUE);
 
@@ -114,14 +114,14 @@ final class SchemaDeclarationCompiler {
 		Class<?> javaType;
 		/** Holds only the values listed in {@link #stated}. */
 		final Column values = new Column();
-		final Set<ISchemaProperty> stated = new LinkedHashSet<>();
+		final Set<SchemaModelProperty> stated = new LinkedHashSet<>();
 		DataType inferred;
 		boolean generated;
 		boolean notNullByDefault;
 		/** The sequence named by {@link DbGenerated#sequence()}, or null. */
 		String sequence;
 
-		void state(final ISchemaProperty property, final Object value) {
+		void state(final SchemaModelProperty property, final Object value) {
 			property.setValue(values, value);
 			stated.add(property);
 		}
@@ -471,9 +471,17 @@ final class SchemaDeclarationCompiler {
 	private void declareColumns(final TableSpec spec) {
 		final EntityMapping<?> mapping = spec.mapping;
 		final Map<ColumnSpec, Integer> keyOrder = new LinkedHashMap<>();
-		for (final Candidate property : EntityBinding.candidates(mapping.type())) {
+		final List<Candidate> candidates = EntityBinding.candidates(mapping.type());
+		final Map<String, AuditValues.Audit> audits = new LinkedHashMap<>();
+		collect(() -> audits.putAll(AuditValues.roles(mapping, candidates)));
+		for (final Candidate property : candidates) {
 			if (property.isExcluded(mapping) || property.isChildren(mapping)) {
 				continue;
+			}
+			final AuditValues.Audit audit = audits.get(property.name());
+			if (audit != null && !audit.application()) {
+				note(Code.DATABASE_AUDIT_VALUE, spec.label + "." + property.name(), audit.role().label()
+						+ " is set by the database; create its default or trigger, the declaration creates neither");
 			}
 			collect(() -> {
 				final ColumnSpec column = declareColumn(spec, property);
@@ -634,7 +642,7 @@ final class SchemaDeclarationCompiler {
 			spec.columns.add(column);
 		}
 		final Column unset = new Column();
-		for (final ISchemaProperty property : SchemaUtils.getAllSchemaProperties(Column.class)) {
+		for (final SchemaModelProperty property : SchemaUtils.getAllSchemaProperties(Column.class)) {
 			if (IGNORED.contains(property) || !property.isSetterInstanceof(unset)) {
 				continue;
 			}
@@ -664,7 +672,7 @@ final class SchemaDeclarationCompiler {
 			errors.add("Conflict on " + name(spec.table) + ": Java and the supplement state different remarks");
 		}
 		final Table unset = new Table();
-		for (final ISchemaProperty property : SchemaUtils.getAllSchemaProperties(Table.class)) {
+		for (final SchemaModelProperty property : SchemaUtils.getAllSchemaProperties(Table.class)) {
 			if (IGNORED.contains(property) || !property.isSetterInstanceof(unset)) {
 				continue;
 			}
@@ -680,7 +688,7 @@ final class SchemaDeclarationCompiler {
 	/** Adds or replaces whole objects other than tables, such as views. */
 	@SuppressWarnings({ "rawtypes", "unchecked" })
 	private void supplementObjects(final Schema supplement) {
-		for (final ISchemaProperty property : SchemaUtils.getSchemaObjectProperties(Schema.class)) {
+		for (final SchemaModelProperty property : SchemaUtils.getSchemaObjectProperties(Schema.class)) {
 			if (!(property.getValue(supplement) instanceof final AbstractDbObjectCollection source) || source.isEmpty()
 					|| source == (Object) supplement.getTables()) {
 				continue;
@@ -733,7 +741,7 @@ final class SchemaDeclarationCompiler {
 			// The byte length of the old size does not describe the new one.
 			column.setOctetLength((Number) null);
 		}
-		for (final ISchemaProperty property : declared.stated) {
+		for (final SchemaModelProperty property : declared.stated) {
 			property.setValue(column, property.getCloneValue(declared.values));
 		}
 		if (created && column.isIdentity() && column.getIdentityGenerationType() == null && dialect() != null
@@ -957,14 +965,14 @@ final class SchemaDeclarationCompiler {
 			throw invalid(what + " states both includes and noIncludes; use one");
 		}
 		final List<String> includes = declared.includes().length == 0 ? null
-				: columnNames(columns(spec, declared.includes(), "@DbIndex " + declared.name() + " includes"))
-						.stream().sorted().toList();
+				: columnNames(columns(spec, declared.includes(), "@DbIndex " + declared.name() + " includes")).stream()
+						.sorted().toList();
 		final Index existing = index(table, declared.name());
 		// The effective values: stated, cleared or kept from the baseline.
 		String effectiveWhere = !where.isEmpty() ? where.strip()
 				: declared.noWhere() || existing == null ? null : existing.getWhere();
 		final List<String> effectiveIncludes = includes != null ? includes
-				: declared.noIncludes() || existing == null ? List.of() : names(existing.getIncludes());
+				: declared.noIncludes() || existing == null ? List.of() : names(existing.getIncludedColumns());
 		final List<String> keys = columnNames(columns);
 		final List<String> overlap = effectiveIncludes.stream().filter(c -> contains(keys, c)).toList();
 		if (!overlap.isEmpty()) {
@@ -999,18 +1007,19 @@ final class SchemaDeclarationCompiler {
 		final String finalWhere = effectiveWhere;
 		if (existing != null && existing.isUnique() == declared.unique() && names(existing.getColumns()).equals(keys)
 				&& java.util.Objects.equals(existing.getWhere(), finalWhere)
-				&& sorted(names(existing.getIncludes())).equals(sorted(effectiveIncludes))) {
+				&& sorted(names(existing.getIncludedColumns())).equals(sorted(effectiveIncludes))) {
 			spec.indexNames.add(existing.getName());
 			return;
 		}
 		table.getIndexes().stream()
 				.filter(i -> i != existing && i.isUnique() == declared.unique() && names(i.getColumns()).equals(keys)
 						&& java.util.Objects.equals(blankToNull(i.getWhere()), blankToNull(finalWhere))
-						&& sorted(names(i.getIncludes())).equals(sorted(effectiveIncludes)))
+						&& sorted(names(i.getIncludedColumns())).equals(sorted(effectiveIncludes)))
 				.findFirst().ifPresent(i -> {
 					throw duplicate("index", i.getName(), declared.name(), table);
 				});
-		// Start from the baseline index, so that unstated details such as its kind stay.
+		// Start from the baseline index, so that unstated details such as its kind
+		// stay.
 		final Index index = existing == null ? new Index(declared.name()) : existing.clone();
 		index.setName(declared.name());
 		index.setUnique(declared.unique());
@@ -1021,10 +1030,10 @@ final class SchemaDeclarationCompiler {
 			}
 		}
 		index.setWhere(finalWhere);
-		if (existing == null || !sorted(names(existing.getIncludes())).equals(sorted(effectiveIncludes))
+		if (existing == null || !sorted(names(existing.getIncludedColumns())).equals(sorted(effectiveIncludes))
 				|| includes != null) {
-			index.getIncludes().clear();
-			index.getIncludes().add(effectiveIncludes.toArray(String[]::new));
+			index.getIncludedColumns().clear();
+			index.getIncludedColumns().add(effectiveIncludes.toArray(String[]::new));
 		}
 		if (existing != null) {
 			table.getIndexes().remove(existing);
@@ -1034,9 +1043,11 @@ final class SchemaDeclarationCompiler {
 		checkIndexSql(table, index, what);
 	}
 
-	/** Fails when the database cannot create the predicate or the included columns. */
+	/**
+	 * Fails when the database cannot create the predicate or the included columns.
+	 */
 	private void checkIndexSql(final Table table, final Index index, final String what) {
-		if ((index.getWhere() == null || index.getWhere().isBlank()) && index.getIncludes().isEmpty()) {
+		if ((index.getWhere() == null || index.getWhere().isBlank()) && index.getIncludedColumns().isEmpty()) {
 			return;
 		}
 		final Dialect dialect = dialect();
@@ -1050,7 +1061,10 @@ final class SchemaDeclarationCompiler {
 		}
 	}
 
-	/** Whether the previous scope manages the index, so that its predicate was declared. */
+	/**
+	 * Whether the previous scope manages the index, so that its predicate was
+	 * declared.
+	 */
 	private boolean previouslyManagedIndex(final Table table, final Index index) {
 		return previous.find(table).map(managed -> contains(managed.indexes(), index.getName())).orElse(false);
 	}
@@ -1600,8 +1614,7 @@ final class SchemaDeclarationCompiler {
 			throw invalid(label + " states start " + declared.start() + " without startSpecified = true");
 		}
 		if (!declared.incrementSpecified() && declared.increment() != 0) {
-			throw invalid(
-					label + " states increment " + declared.increment() + " without incrementSpecified = true");
+			throw invalid(label + " states increment " + declared.increment() + " without incrementSpecified = true");
 		}
 		if (declared.incrementSpecified() && declared.increment() == 0) {
 			throw invalid(label + " has increment 0");
@@ -1679,8 +1692,7 @@ final class SchemaDeclarationCompiler {
 	 * and checks that the target can generate values from it.
 	 */
 	private void associateSequence(final TableSpec spec, final ColumnSpec declared) {
-		final String label = name(spec.table) + "." + declared.name + " (" + spec.label + "." + declared.property
-				+ ")";
+		final String label = name(spec.table) + "." + declared.name + " (" + spec.label + "." + declared.property + ")";
 		final Column column = spec.table.getColumns().get(declared.name);
 		if (column.isIdentity()) {
 			throw invalid(label + " is an identity column and names sequence " + declared.sequence + "; use one");
@@ -1710,12 +1722,14 @@ final class SchemaDeclarationCompiler {
 		}
 		final Sequence sequence = found.get(0);
 		column.setSequenceName(sequence.getName());
-		column.setSequenceSchemaName(Objects.equals(sequence.getSchemaName(), spec.table.getSchemaName()) ? null
-				: sequence.getSchemaName());
+		column.setSequenceSchemaName(
+				Objects.equals(sequence.getSchemaName(), spec.table.getSchemaName()) ? null : sequence.getSchemaName());
 		final Dialect dialect = dialect();
-		if (dialect != null && !dialect.supportsSequencePreallocation() && !createSqlUses(dialect, spec.table, sequence)) {
-			throw invalid(label + ": sqlapp cannot take values from sequence " + name(sequence) + " before an INSERT on "
-					+ dialect + ", and its CREATE TABLE does not use the sequence; state a defaultValue that uses it");
+		if (dialect != null && !dialect.supportsSequencePreallocation()
+				&& !createSqlUses(dialect, spec.table, sequence)) {
+			throw invalid(label + ": sqlapp cannot take values from sequence " + name(sequence)
+					+ " before an INSERT on " + dialect
+					+ ", and its CREATE TABLE does not use the sequence; state a defaultValue that uses it");
 		}
 	}
 
@@ -1753,7 +1767,8 @@ final class SchemaDeclarationCompiler {
 	private boolean isSupplemented(final Sequence sequence) {
 		return supplementSchemas().stream()
 				.filter(s -> s.getName() == null || s.getName().equalsIgnoreCase(sequence.getSchemaName()))
-				.flatMap(s -> s.getSequences().stream()).anyMatch(s -> s.getName().equalsIgnoreCase(sequence.getName()));
+				.flatMap(s -> s.getSequences().stream())
+				.anyMatch(s -> s.getName().equalsIgnoreCase(sequence.getName()));
 	}
 
 	private List<Sequence> allSequences() {
@@ -1770,7 +1785,10 @@ final class SchemaDeclarationCompiler {
 				&& drop.name().equalsIgnoreCase(sequence.getName());
 	}
 
-	/** Explicit sequence drops, and with completeScope the managed sequences no Bean declares. */
+	/**
+	 * Explicit sequence drops, and with completeScope the managed sequences no Bean
+	 * declares.
+	 */
 	private void applySequenceDrops() {
 		final List<SchemaDrop> drops = new ArrayList<>(
 				declaration.drops.stream().filter(d -> d.kind() == SchemaDrop.Kind.SEQUENCE).toList());
@@ -1858,7 +1876,7 @@ final class SchemaDeclarationCompiler {
 					}
 				}
 			}
-			for (final ISchemaProperty property : SchemaUtils.getSchemaObjectProperties(Schema.class)) {
+			for (final SchemaModelProperty property : SchemaUtils.getSchemaObjectProperties(Schema.class)) {
 				if (!(property.getValue(schema) instanceof final AbstractDbObjectCollection<?> collection)
 						|| collection == (Object) schema.getTables() || collection == (Object) schema.getSequences()) {
 					continue;
@@ -1870,7 +1888,9 @@ final class SchemaDeclarationCompiler {
 							&& mentions.test(d.getDefinition());
 					if (statement || definition) {
 						users.add(object.getClass().getSimpleName().toLowerCase(Locale.ROOT) + " "
-								+ (object instanceof final dev.sqlapp.data.schemas.properties.NameProperty<?> named ? named.getName() : object));
+								+ (object instanceof final dev.sqlapp.data.schemas.properties.NameProperty<?> named
+										? named.getName()
+										: object));
 					}
 				}
 			}

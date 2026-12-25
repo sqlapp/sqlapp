@@ -8,7 +8,7 @@
 
 `Constraint.getEnforced()`はnullableな`Boolean`を返します。`true`はDBが制約を強制し、
 `false`は情報として宣言される制約、`null`は不明または未指定です。
-`enable`、`deferrability`とは独立しています。既存データの検証済み状態や、
+`enabled`、`deferrability`とは独立しています。既存データの検証済み状態や、
 オプティマイザが信頼できる状態は表しません。キー宣言だけから強制状態を推定しません。
 
 DatabricksのPK/FK Readerは`enforced=false`を設定します。DatabricksのSQL生成は、

@@ -19,7 +19,6 @@
 
 package dev.sqlapp.data.schemas.function;
 
-import java.io.Serializable;
 import java.util.function.BiPredicate;
 
 import dev.sqlapp.data.schemas.DbObject;
@@ -31,6 +30,6 @@ import dev.sqlapp.data.schemas.DbObjectCollection;
  * @author tatsuo satoh
  * 
  */
-public interface AddDbObjectPredicate extends BiPredicate<DbObjectCollection<?>, DbObject<?>>, Serializable {
+public interface AddDbObjectPredicate extends BiPredicate<DbObjectCollection<?>, DbObject<?>> {
 
 }

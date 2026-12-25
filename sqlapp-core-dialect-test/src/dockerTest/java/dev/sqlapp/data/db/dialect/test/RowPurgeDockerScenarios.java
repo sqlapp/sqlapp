@@ -32,8 +32,8 @@ import dev.sqlapp.data.db.purge.RowPurgePolicyResult;
 import dev.sqlapp.data.db.purge.RowPurgeTableResult;
 
 /**
- * Row purge scenarios through the plan and apply commands, shared by the
- * Docker tests of the dialects. A test table has the columns {@code id},
+ * Row purge scenarios through the plan and apply commands, shared by the Docker
+ * tests of the dialects. A test table has the columns {@code id},
  * {@code created_at} and {@code status} and holds 25 expired rows, 20 of them
  * {@code CLOSED}, and 5 current {@code CLOSED} rows.
  *
@@ -122,7 +122,8 @@ public record RowPurgeDockerScenarios(DataSource dataSource, Path directory, boo
 	}
 
 	public long count(String table) throws SQLException {
-		try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement();
+		try (Connection connection = dataSource.getConnection();
+				Statement statement = connection.createStatement();
 				ResultSet rs = statement.executeQuery("SELECT COUNT(*) FROM " + table)) {
 			rs.next();
 			return rs.getLong(1);

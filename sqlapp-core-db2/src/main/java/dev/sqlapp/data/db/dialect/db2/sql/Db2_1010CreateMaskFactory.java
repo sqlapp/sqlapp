@@ -65,6 +65,6 @@ public class Db2_1010CreateMaskFactory extends AbstractCreateMaskFactory<Db2SqlB
 		builder.appendIndent(1);
 		builder.lineBreak()._add(obj.getStatement());
 		builder.appendIndent(-1);
-		builder.lineBreak().enable(obj.isEnable()).disable(!obj.isEnable());
+		builder.lineBreak().enable(obj.isEnabled()).disable(!obj.isEnabled());
 	}
 }

@@ -62,7 +62,7 @@ public class SqlServerCreateIndexFactoryTest extends AbstractSqlServer11SqlFacto
 		index.getSpecifics().put(SqlServerIndexOptions.ALLOW_ROW_LOCKS.toString(), "ON");
 		index.getSpecifics().put(SqlServerIndexOptions.ALLOW_PAGE_LOCKS.toString(), "ON");
 		index.getSpecifics().put("ONLINE", "ON");
-		index.getIncludes().add("colB");
+		index.getIncludedColumns().add("colB");
 		index.toPartitioning(p -> {
 			p.setPartitionSchemeName("PF_FUNC1");
 			p.getPartitioningColumns().add("colB");

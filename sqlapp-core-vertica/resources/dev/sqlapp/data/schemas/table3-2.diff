@@ -17,4 +17,4 @@ C:table[name=dataSourceModel, catalogName=(PUBLIC -> null), schemaName=(PUBLIC -
 	C:column[name=enabled, dataType=(BIT -> BOOLEAN), dataTypeName=(BIT -> BOOLEAN)]
 	C:column[name=jmxEnabled, dataType=(BIT -> BOOLEAN), dataTypeName=(BIT -> BOOLEAN)]
 	C:column[name=name, characterSemantics=(null -> Char)], 
-	-:foreignKeyConstraint[name=FC_entityModel_0, columns=(modelId), relatedTableName=entityModel, relatedColumns=(dataSourceId)], readonly=(false -> null), tableType=(Memory -> null)]
+	-:foreignKeyConstraint[name=FC_entityModel_0, columns=(modelId), relatedTableName=entityModel, relatedColumns=(dataSourceId)], readOnly=(false -> null), tableType=(Memory -> null)]

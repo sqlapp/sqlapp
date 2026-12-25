@@ -623,7 +623,7 @@ additions were out of scope with `RULE_NOT_IMPLEMENTED`.
 | `DDL008` | Adding a CHECK constraint to an existing table, or changing its expression | WARNING | Existing rows for which the expression is false make the change fail |
 
 - A constraint of a new table stays out of scope (`NEW_OBJECT`), as before.
-- A constraint that the model records as disabled (`enable` false) or not enforced
+- A constraint that the model records as disabled (`enabled` false) or not enforced
   (`enforced` false) is `NO_RISK_DETECTED` with that reason: the database does not
   validate existing rows. Product rules for validating later (such as PostgreSQL
   `NOT VALID` and `VALIDATE CONSTRAINT`) are not modeled and are not inferred.

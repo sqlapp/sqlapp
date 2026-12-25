@@ -94,34 +94,37 @@ public class SqlServerRowPurgeSupport implements RowPurgeSupport {
 			String names = names(chunk.size());
 			String target = "FROM sys.tables t JOIN sys.schemas s ON s.schema_id = t.schema_id JOIN " + names
 					+ " ON w.s = s.name AND w.t = t.name ";
-			query(connection, "SELECT s.name, t.name, t.object_id, t.temporal_type, t.is_memory_optimized, "
-					+ "t.is_external, t.is_filetable, CASE WHEN EXISTS (SELECT 1 FROM sys.indexes i "
-					+ "JOIN sys.partition_schemes ps ON ps.data_space_id = i.data_space_id "
-					+ "WHERE i.object_id = t.object_id AND i.index_id IN (0, 1)) THEN 1 ELSE 0 END " + target, chunk,
-					rs -> found.put(key(rs.getString(1), rs.getString(2)),
-							new Object[] { rs.getLong(3), rs.getInt(4), rs.getBoolean(5), rs.getBoolean(6),
-									rs.getBoolean(7), rs.getInt(8) == 1 }));
+			query(connection,
+					"SELECT s.name, t.name, t.object_id, t.temporal_type, t.is_memory_optimized, "
+							+ "t.is_external, t.is_filetable, CASE WHEN EXISTS (SELECT 1 FROM sys.indexes i "
+							+ "JOIN sys.partition_schemes ps ON ps.data_space_id = i.data_space_id "
+							+ "WHERE i.object_id = t.object_id AND i.index_id IN (0, 1)) THEN 1 ELSE 0 END " + target,
+					chunk, rs -> found.put(key(rs.getString(1), rs.getString(2)), new Object[] { rs.getLong(3),
+							rs.getInt(4), rs.getBoolean(5), rs.getBoolean(6), rs.getBoolean(7), rs.getInt(8) == 1 }));
 			// enabled, unfiltered rowstore B-tree indexes
-			query(connection, "SELECT s.name, t.name, i.name " + target + "JOIN sys.indexes i ON i.object_id = t.object_id "
+			query(connection, "SELECT s.name, t.name, i.name " + target
+					+ "JOIN sys.indexes i ON i.object_id = t.object_id "
 					+ "WHERE i.type IN (1, 2) AND i.is_disabled = 0 AND i.is_hypothetical = 0 AND i.has_filter = 0",
 					chunk, rs -> indexes.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new HashSet<>())
 							.add(rs.getString(3)));
 			// enabled foreign keys only: a disabled one is neither checked nor cascaded
-			query(connection, "SELECT s.name, t.name, fk.name, cs.name, c.name, fk.delete_referential_action_desc "
-					+ target + "JOIN sys.foreign_keys fk ON fk.referenced_object_id = t.object_id "
-					+ "JOIN sys.tables c ON c.object_id = fk.parent_object_id "
-					+ "JOIN sys.schemas cs ON cs.schema_id = c.schema_id WHERE fk.is_disabled = 0", chunk, rs -> {
+			query(connection,
+					"SELECT s.name, t.name, fk.name, cs.name, c.name, fk.delete_referential_action_desc " + target
+							+ "JOIN sys.foreign_keys fk ON fk.referenced_object_id = t.object_id "
+							+ "JOIN sys.tables c ON c.object_id = fk.parent_object_id "
+							+ "JOIN sys.schemas cs ON cs.schema_id = c.schema_id WHERE fk.is_disabled = 0",
+					chunk, rs -> {
 						ForeignKeyConstraint fk = new ForeignKeyConstraint(rs.getString(3));
 						fk.setSchemaName(rs.getString(4));
 						fk.setTableName(rs.getString(5));
 						fk.setDeleteRule(deleteRule(rs.getString(6)));
-						incoming.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
-								.add(fk);
+						incoming.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>()).add(fk);
 					});
-			query(connection, "SELECT s.name, t.name, tr.name " + target
-					+ "JOIN sys.triggers tr ON tr.parent_id = t.object_id JOIN sys.trigger_events te "
-					+ "ON te.object_id = tr.object_id WHERE te.type_desc = 'DELETE' AND tr.is_disabled = 0", chunk,
-					rs -> triggers.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
+			query(connection,
+					"SELECT s.name, t.name, tr.name " + target
+							+ "JOIN sys.triggers tr ON tr.parent_id = t.object_id JOIN sys.trigger_events te "
+							+ "ON te.object_id = tr.object_id WHERE te.type_desc = 'DELETE' AND tr.is_disabled = 0",
+					chunk, rs -> triggers.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
 							.add(rs.getString(3)));
 		}
 		List<Inspection> result = new ArrayList<>();
@@ -145,7 +148,8 @@ public class SqlServerRowPurgeSupport implements RowPurgeSupport {
 					kind == RowPurgeTableMetadata.Kind.UNSUPPORTED ? null : STRATEGY, rangeIndexes,
 					incoming.getOrDefault(key, List.of()), triggers.getOrDefault(key, List.of()), issues);
 			// the id is the object_id, which names the run lock
-			result.add(new Inspection(metadata, new TableIdentity((Long) row[0], table.getSchemaName(), table.getName())));
+			result.add(
+					new Inspection(metadata, new TableIdentity((Long) row[0], table.getSchemaName(), table.getName())));
 		}
 		return result;
 	}
@@ -210,8 +214,7 @@ public class SqlServerRowPurgeSupport implements RowPurgeSupport {
 		List<Object> parameters = new ArrayList<>();
 		parameters.add(RowPurgeStatement.Marker.LIMIT);
 		parameters.addAll(predicate.parameters());
-		return new RowPurgeStatement("DELETE TOP (?) FROM " + table(plan) + " WHERE " + predicate.sql(),
-				parameters);
+		return new RowPurgeStatement("DELETE TOP (?) FROM " + table(plan) + " WHERE " + predicate.sql(), parameters);
 	}
 
 	@Override

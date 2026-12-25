@@ -89,7 +89,7 @@ public class SqlServerCreateProcedureTest extends AbstractSqlServerSqlFactoryTes
 		NamedArgument arg = obj.getArguments().newArgument("@Name");
 		arg.setDataTypeName("varchar(30)");
 		arg.setDefaultValue("'%'");
-		arg.setReadonly(true);
+		arg.setReadOnly(true);
 		obj.getArguments().add(arg);
 		String statement = getResource("create_procedure_statement3.sql");
 		obj.setStatement(statement);

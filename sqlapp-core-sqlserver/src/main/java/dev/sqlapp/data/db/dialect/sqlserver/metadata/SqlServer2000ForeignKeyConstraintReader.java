@@ -78,7 +78,7 @@ public class SqlServer2000ForeignKeyConstraintReader extends ForeignKeyConstrain
 					c.setTableName(pk_table_name);
 					c.setUpdateRule(getCascadeRule(rs.getInt("IsUpdateCascade") == 1));
 					c.setDeleteRule(getCascadeRule(rs.getInt("IsDeleteCascade") == 1));
-					c.setEnable(rs.getInt("IsDisabled") != 1);
+					c.setEnabled(rs.getInt("IsDisabled") != 1);
 					colList = new FlexList<ColumnPair>();
 					tCMap.put(pk_table_catalog, pk_table_schema, fk_name, c);
 					tColMap.put(pk_table_catalog, pk_table_schema, fk_name, colList);

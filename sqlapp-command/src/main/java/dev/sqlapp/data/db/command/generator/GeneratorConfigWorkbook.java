@@ -48,7 +48,7 @@ import dev.sqlapp.data.db.command.generator.config.TableGeneratorConfig;
 import dev.sqlapp.data.db.command.generator.config.strategy.ValueSelectStrategy;
 import dev.sqlapp.data.db.command.util.ExcelCommandUtils;
 import dev.sqlapp.data.db.datatype.DataType;
-import dev.sqlapp.data.schemas.rowiterator.ExcelUtils;
+import dev.sqlapp.data.db.command.util.ExcelUtils;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.SeparatedStringBuilder;
 

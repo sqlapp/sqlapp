@@ -73,6 +73,18 @@ class GenerateJavaSchemaCommandTest {
 	public record ChangedAccount(@DbId int id, @DbColumn(length = 10, scale = 2) java.math.BigDecimal balance) {
 	}
 
+	@DbTable("LOG")
+	public record PlainLog(@DbId int id, @DbColumn(scale = 6) java.time.LocalDateTime createdAt,
+			@DbColumn(length = 20) String updatedBy) {
+	}
+
+	@DbTable("LOG")
+	public record AuditedLog(@DbId int id,
+			@dev.sqlapp.jdbc.client.DbCreatedAt(source = dev.sqlapp.jdbc.client.AuditSource.DATABASE)
+			@DbColumn(scale = 6) java.time.LocalDateTime createdAt,
+			@dev.sqlapp.jdbc.client.DbUpdatedBy @DbColumn(length = 20) String updatedBy) {
+	}
+
 	@TempDir
 	private Path directory;
 
@@ -213,6 +225,22 @@ class GenerateJavaSchemaCommandTest {
 		assertEquals("", Files.readString(directory.resolve("v3/schema-changes.sql")));
 		assertEquals(Files.readString(directory.resolve("v2/managed-scope.yaml")),
 				Files.readString(directory.resolve("v3/managed-scope.yaml")));
+	}
+
+	@Test
+	void auditRolesAreReportedButGenerateNoSql() throws Exception {
+		for (final var entry : java.util.Map.of("plain", PlainLog.class, "audited", AuditedLog.class).entrySet()) {
+			final GenerateJavaSchemaCommand command = command(entry.getKey(), entry.getValue());
+			command.setDatabaseProduct("HSQL Database Engine");
+			command.setDatabaseVersion("2.7");
+			command.run();
+		}
+		assertEquals(Files.readString(directory.resolve("plain/schema-changes.sql")),
+				Files.readString(directory.resolve("audited/schema-changes.sql")));
+		final String report = Files.readString(directory.resolve("audited/java-schema-report.json"));
+		assertTrue(report.contains("DATABASE_AUDIT_VALUE"), report);
+		assertFalse(Files.readString(directory.resolve("plain/java-schema-report.json"))
+				.contains("DATABASE_AUDIT_VALUE"));
 	}
 
 	@Test

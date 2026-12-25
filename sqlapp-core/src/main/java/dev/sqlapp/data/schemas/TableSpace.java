@@ -28,7 +28,7 @@ import javax.xml.stream.XMLStreamException;
 
 import dev.sqlapp.data.schemas.properties.DefaultProperty;
 import dev.sqlapp.data.schemas.properties.LocationProperty;
-import dev.sqlapp.data.schemas.properties.ReadonlyProperty;
+import dev.sqlapp.data.schemas.properties.ReadOnlyProperty;
 import dev.sqlapp.data.schemas.properties.complex.OwnerProperty;
 import dev.sqlapp.data.schemas.properties.object.TableSpaceFilesProperty;
 import dev.sqlapp.util.StaxWriter;
@@ -41,7 +41,7 @@ import dev.sqlapp.util.ToStringBuilder;
  * 
  */
 public final class TableSpace extends AbstractNamedObject<TableSpace>
-		implements HasParent<TableSpaceCollection>, ReadonlyProperty<TableSpace>, OwnerProperty<TableSpace>,
+		implements HasParent<TableSpaceCollection>, ReadOnlyProperty<TableSpace>, OwnerProperty<TableSpace>,
 		DefaultProperty<TableSpace>, LocationProperty<TableSpace>, TableSpaceFilesProperty<TableSpace> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = 3891888286502076232L;
@@ -57,7 +57,7 @@ public final class TableSpace extends AbstractNamedObject<TableSpace>
 	/** デフォルトスペース */
 	private boolean _default = (Boolean) SchemaProperties.DEFAULT.getDefaultValue();
 	/** 読み込み専用 */
-	private Boolean readonly = (Boolean) SchemaProperties.READONLY.getDefaultValue();
+	private Boolean readonly = (Boolean) SchemaProperties.READ_ONLY.getDefaultValue();
 
 	@Override
 	public boolean isDefault() {
@@ -71,12 +71,12 @@ public final class TableSpace extends AbstractNamedObject<TableSpace>
 	}
 
 	@Override
-	public Boolean getReadonly() {
+	public Boolean getReadOnly() {
 		return readonly;
 	}
 
 	@Override
-	public TableSpace setReadonly(final Boolean readonly) {
+	public TableSpace setReadOnly(final Boolean readonly) {
 		this.readonly = readonly;
 		return this;
 	}
@@ -132,7 +132,7 @@ public final class TableSpace extends AbstractNamedObject<TableSpace>
 		if (this.isDefault()) {
 			stax.writeAttribute(SchemaProperties.DEFAULT.getLabel(), this.isDefault());
 		}
-		stax.writeAttribute(SchemaProperties.READONLY.getLabel(), this.getReadonly());
+		stax.writeAttribute(SchemaProperties.READ_ONLY.getLabel(), this.getReadOnly());
 		super.writeXmlOptionalAttributes(stax);
 	}
 
@@ -167,7 +167,7 @@ public final class TableSpace extends AbstractNamedObject<TableSpace>
 		if (!equals(SchemaProperties.DEFAULT, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.READONLY, val, equalsHandler)) {
+		if (!equals(SchemaProperties.READ_ONLY, val, equalsHandler)) {
 			return false;
 		}
 		if (!equals(SchemaObjectProperties.TABLE_SPACE_FILES, val, equalsHandler)) {
@@ -181,7 +181,7 @@ public final class TableSpace extends AbstractNamedObject<TableSpace>
 		builder.add(SchemaProperties.OWNER_NAME, this.getOwnerName());
 		builder.add(SchemaProperties.LOCATION, this.getLocation());
 		builder.add(SchemaProperties.DEFAULT, this.isDefault());
-		builder.add(SchemaProperties.READONLY, this.getOwnerName());
+		builder.add(SchemaProperties.READ_ONLY, this.getOwnerName());
 		builder.add(SchemaObjectProperties.TABLE_SPACE_FILES, this.getTableSpaceFiles());
 	}
 

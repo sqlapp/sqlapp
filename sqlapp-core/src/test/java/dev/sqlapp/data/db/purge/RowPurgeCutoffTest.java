@@ -48,10 +48,12 @@ class RowPurgeCutoffTest {
 
 	@Test
 	void handlesMonthEndsAndLeapYearsWithCalendarArithmetic() {
-		assertEquals(LocalDate.of(2028, 2, 29), compute(policy("UTC", RowPurgeRetention.Unit.MONTH, 1, null),
-				DataType.DATE, "2028-03-31T12:00:00Z").value());
-		assertEquals(LocalDate.of(2027, 2, 28), compute(policy("UTC", RowPurgeRetention.Unit.YEAR, 1, null),
-				DataType.DATE, "2028-02-29T12:00:00Z").value());
+		assertEquals(LocalDate.of(2028, 2, 29),
+				compute(policy("UTC", RowPurgeRetention.Unit.MONTH, 1, null), DataType.DATE, "2028-03-31T12:00:00Z")
+						.value());
+		assertEquals(LocalDate.of(2027, 2, 28),
+				compute(policy("UTC", RowPurgeRetention.Unit.YEAR, 1, null), DataType.DATE, "2028-02-29T12:00:00Z")
+						.value());
 	}
 
 	@Test
@@ -65,9 +67,8 @@ class RowPurgeCutoffTest {
 				() -> compute(exact, DataType.DATE, "2026-12-23T12:00:00Z")).getMessage()
 				.contains("UNSUPPORTED_ALIGNMENT"));
 		for (DataType type : List.of(DataType.VARCHAR, DataType.TIME, DataType.TIMESTAMPVERSION)) {
-			assertTrue(assertThrows(IllegalArgumentException.class,
-					() -> compute(exact, type, "2026-12-23T12:00:00Z")).getMessage()
-					.contains("UNSUPPORTED_COLUMN_TYPE"));
+			assertTrue(assertThrows(IllegalArgumentException.class, () -> compute(exact, type, "2026-12-23T12:00:00Z"))
+					.getMessage().contains("UNSUPPORTED_COLUMN_TYPE"));
 		}
 	}
 
@@ -110,8 +111,8 @@ class RowPurgeCutoffTest {
 		assertSame(approved, live.effectiveWithApproval(approved));
 		assertSame(live, live.effectiveWithApproval(null));
 		assertSame(live, live.effectiveWithApproval(live));
-		assertTrue(assertThrows(IllegalArgumentException.class,
-				() -> approved.effectiveWithApproval(live)).getMessage().contains("APPROVED_CUTOFF_IN_FUTURE"));
+		assertTrue(assertThrows(IllegalArgumentException.class, () -> approved.effectiveWithApproval(live)).getMessage()
+				.contains("APPROVED_CUTOFF_IN_FUTURE"));
 	}
 
 	@Test

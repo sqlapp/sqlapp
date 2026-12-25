@@ -656,7 +656,7 @@ retain their previous omission of options they cannot express, consistently
 with existing index generation. See [PostgreSQL 15 CREATE TABLE](https://www.postgresql.org/docs/15/sql-createtable.html).
 
 The canonical Schema model stores payload columns in the backing Index.
-UniqueConstraint now exposes the existing IncludeColumnsProperty/getIncludes
+UniqueConstraint now exposes the existing IncludedColumnsProperty/getIncludes
 view of that collection and persists the existing optional includes element
 in standalone constraint XML and table PRIMARY KEY XML. Payload columns take
 part in equality, clone and difference processing while remaining separate

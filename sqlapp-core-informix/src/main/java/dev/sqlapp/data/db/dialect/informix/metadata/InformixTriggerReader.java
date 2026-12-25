@@ -48,7 +48,7 @@ public class InformixTriggerReader extends TriggerReader {
 					final String state = getString(rs, "trigger_state");
 					if (state != null && !"E".equals(state) && !"D".equals(state))
 						throw new IllegalStateException("Unknown Informix trigger mode: " + state);
-					trigger.setEnable(!"D".equals(state));
+					trigger.setEnabled(!"D".equals(state));
 					setEvent(trigger, getString(rs, "trigger_event"));
 					trigger.setActionReferenceOldRow(getString(rs, "old_reference"));
 					trigger.setActionReferenceNewRow(getString(rs, "new_reference"));

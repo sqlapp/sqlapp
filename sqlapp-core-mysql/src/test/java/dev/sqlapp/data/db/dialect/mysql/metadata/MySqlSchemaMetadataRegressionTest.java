@@ -176,7 +176,7 @@ class MySqlSchemaMetadataRegressionTest {
 				if (!"NONE".equals(check)) {
 					assertTrue(sql.contains("WITH " + check + " CHECK OPTION"), sql);
 				}
-				assertFalse(view.getReadonly());
+				assertFalse(view.getReadOnly());
 				assertFalse(view.getSpecifics()
 						.containsKey(dev.sqlapp.data.db.dialect.mysql.sql.MySqlCreateViewFactory.ALGORITHM));
 			}

@@ -24,13 +24,13 @@ class InformixConstraintModesTest {
 		table.getColumns().add("id", c -> c.setDataType(DataType.INT));
 		table.getColumns().add("value", c -> c.setDataType(DataType.INT));
 		table.setPrimaryKey("items_pk", table.getColumns().get("id"));
-		table.getConstraints().getPrimaryKeyConstraint().setEnable(false);
+		table.getConstraints().getPrimaryKeyConstraint().setEnabled(false);
 		final var unique = new dev.sqlapp.data.schemas.UniqueConstraint("items_uq", false);
 		unique.getColumns().add(table.getColumns().get("value"));
-		unique.setEnable(false);
+		unique.setEnabled(false);
 		table.getConstraints().add(unique);
 		final var check = new CheckConstraint("items_ck", "value>0");
-		check.setEnable(false);
+		check.setEnabled(false);
 		table.getConstraints().add(check);
 		final Table restored = SchemaUtils.readXml(new StringReader(table.asXml()));
 		final String create = sql(restored).replace("\"", "");
@@ -42,7 +42,7 @@ class InformixConstraintModesTest {
 		child.getColumns().add("id", c -> c.setDataType(DataType.INT));
 		child.getConstraints()
 				.addForeignKeyConstraint("child_fk", child.getColumns().get("id"), restored.getColumns().get("id"))
-				.setEnable(false);
+				.setEnabled(false);
 		assertTrue(
 				sql(child.getConstraints().get("child_fk")).replace("\"", "").contains("CONSTRAINT child_fk DISABLED"));
 	}
@@ -56,7 +56,7 @@ class InformixConstraintModesTest {
 			InformixConstraintModes.apply(check, state);
 			table.getConstraints().add(check);
 			final Table restored = SchemaUtils.readXml(new StringReader(table.asXml()));
-			assertEquals(!"D".equals(state), restored.getConstraints().get("ck").isEnable());
+			assertEquals(!"D".equals(state), restored.getConstraints().get("ck").isEnabled());
 			if (!"E".equals(state))
 				assertTrue(sql(restored).contains(InformixConstraintModes.decode(state)));
 		}
@@ -75,7 +75,7 @@ class InformixConstraintModesTest {
 		assertFalse(restored.getColumns().get(0).isNotNull());
 		assertTrue(sql(restored).contains("NOT NULL CONSTRAINT \"other\".\"quoted\"\"nn\" DISABLED"), sql(restored));
 		final var constraint = new dev.sqlapp.data.schemas.NotNullConstraint("named_nn");
-		constraint.setEnable(false);
+		constraint.setEnabled(false);
 		constraint.setColumn(restored.getColumns().get(0));
 		constraint.getSpecifics().put(dev.sqlapp.data.db.dialect.informix.Informix.OBJECT_OWNER, "other");
 		restored.getConstraints().add(constraint);
@@ -89,7 +89,7 @@ class InformixConstraintModesTest {
 		final Table table = new Table("items");
 		table.getColumns().add("value", c -> c.setDataType(DataType.INT).setDefaultValue("42"));
 		final var constraint = new dev.sqlapp.data.schemas.NotNullConstraint("nn");
-		constraint.setEnable(false);
+		constraint.setEnabled(false);
 		constraint.setColumn(table.getColumns().get(0));
 		table.getConstraints().add(constraint);
 		assertEquals("ALTER TABLE items MODIFY ( value INTEGER DEFAULT 42 NOT NULL CONSTRAINT nn DISABLED)",
@@ -105,7 +105,7 @@ class InformixConstraintModesTest {
 		check.getSpecifics().put(InformixConstraintModes.MODE, "invalid");
 		assertThrows(IllegalArgumentException.class, () -> InformixConstraintModes.sql(check));
 		InformixConstraintModes.apply(check, "F");
-		check.setEnable(false);
+		check.setEnabled(false);
 		assertThrows(IllegalArgumentException.class, () -> InformixConstraintModes.sql(check));
 		assertEquals("ENABLED", InformixConstraintModes.decode(null));
 	}

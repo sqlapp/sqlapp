@@ -40,9 +40,10 @@ class ColumnNodeSearchTest {
 
 	private static String describe(final AbstractColumnNodeFactory<?> factory, final String sql) {
 		final StringBuilder builder = new StringBuilder();
-		factory.parseSql(sql).forEach(
-				(index, node) -> builder.append(index).append('|').append(node.getColumn()).append('|').append(node.getOperator())
-						.append('|').append(node.getExpression()).append('|').append(node.getSql()).append('\n'));
+		factory.parseSql(sql)
+				.forEach((index, node) -> builder.append(index).append('|').append(node.getColumn()).append('|')
+						.append(node.getOperator()).append('|').append(node.getExpression()).append('|')
+						.append(node.getSql()).append('\n'));
 		return builder.toString();
 	}
 
@@ -74,10 +75,10 @@ class ColumnNodeSearchTest {
 
 	@Test
 	void findsTheSameMatchesInRandomText() {
-		final String[] tokens = { " ", " ", "\n", "\t", "a", "b.c", "col", "in", "IN", "like", "Like", "regexp", "=", ">", "<",
-				"!", "^", "!=", ">=", "<=", "<>", ",", "(", ")", "'", "'x'", "N'y'", "1", "true", "%", "{", "}", "/*", "*/",
-				"/*p*/", "/*q*/1", "/*r*/(1,2)", "/*s*/'v'", "/*#t*/", "/*$u*/w", "/*if x*/", "/*end*/", "--", "date '2020'",
-				"interval '1' day", "/", "*", "+", "\uD83D\uDE00" };
+		final String[] tokens = { " ", " ", "\n", "\t", "a", "b.c", "col", "in", "IN", "like", "Like", "regexp", "=",
+				">", "<", "!", "^", "!=", ">=", "<=", "<>", ",", "(", ")", "'", "'x'", "N'y'", "1", "true", "%", "{",
+				"}", "/*", "*/", "/*p*/", "/*q*/1", "/*r*/(1,2)", "/*s*/'v'", "/*#t*/", "/*$u*/w", "/*if x*/",
+				"/*end*/", "--", "date '2020'", "interval '1' day", "/", "*", "+", "\uD83D\uDE00" };
 		final Random random = new Random(20261220);
 		int matched = 0;
 		for (int i = 0; i < 60_000; i++) {

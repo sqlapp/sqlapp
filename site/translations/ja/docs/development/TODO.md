@@ -306,3 +306,11 @@ YugabyteDB、Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 
   2026-12-20に[測定済み](sqlapp-jdbc-file-import.md#measurements)。
 - [ ] `TsvParser` は既定で `#` 行と値の外側の空白を除く。`ImportDataCommand` でも変更するか判断する。
 - [ ] 仕様で延期したSchemaからJava Entityの生成、任意の複数親オブジェクトグラフ。
+- [x] [Bean宣言](sqlapp-jdbc-bean-declarations.md)の段階2の監査値:
+  `@DbCreatedAt`、`@DbUpdatedAt`、`@DbCreatedBy`、`@DbUpdatedBy`、プログラムによる役割の指定、
+  単一とバッチのオブジェクト書き込みでの `auditClock` と `auditActorProvider`。2026-12-25に完了。
+  検証はH2とHSQLDBのみです。
+- [x] 監査値の段階3: ルートのバッチごとのツリー書き込みとエンティティセッション、Springのトランザクションでの動作、
+  レポートの注記 `DATABASE_AUDIT_VALUE`。2026-12-25に完了。検証はH2とHSQLDBのみです。
+- [ ] 外部データベース、特に `TIMESTAMP WITH TIME ZONE` のオフセットを正規化するサーバー（PostgreSQL）で、
+  明示的な許可を得て、アプリケーションが設定する監査の時刻を検証します。

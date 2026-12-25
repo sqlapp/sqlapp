@@ -75,11 +75,11 @@ public class MySqlUniqueConstraintReader extends UniqueConstraintReader {
 					c.setRemarks(getString(rs, "INDEX_COMMENT"));
 					String visible = getString(rs, "IS_VISIBLE");
 					if (visible != null) {
-						c.getIndex().setEnable("YES".equalsIgnoreCase(visible));
+						c.getIndex().setEnabled("YES".equalsIgnoreCase(visible));
 					}
 					String ignored = getString(rs, "IGNORED");
 					if (ignored != null) {
-						c.getIndex().setEnable(!"YES".equalsIgnoreCase(ignored));
+						c.getIndex().setEnabled(!"YES".equalsIgnoreCase(ignored));
 					}
 					// CONSTRAINT_TYPE
 					result.add(c);

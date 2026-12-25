@@ -71,7 +71,7 @@ public class HsqlViewReader extends ViewReader {
 		view.setSchemaName(getString(rs, TABLE_SCHEMA));
 		String statement = getString(rs, "VIEW_DEFINITION");
 		view.setStatement(HsqlUtils.normalizeStatement(view, statement));
-		view.setReadonly(!toBoolean(getString(rs, "IS_UPDATABLE")).booleanValue());
+		view.setReadOnly(!toBoolean(getString(rs, "IS_UPDATABLE")).booleanValue());
 		view.setRemarks(comment);
 		return view;
 	}

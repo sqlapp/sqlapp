@@ -53,6 +53,8 @@ final class EntityBinding {
 	private final PropertyBinding version;
 	private final List<DeclaredChildren> declaredChildren;
 	private final Set<String> nonColumnProperties;
+	private final List<PropertyBinding> audited;
+	private final boolean applicationAudit;
 
 	private EntityBinding(final Class<?> type, final Table table, final List<PropertyBinding> properties,
 			final List<PropertyBinding> keys, final List<DeclaredChildren> declaredChildren,
@@ -73,6 +75,8 @@ final class EntityBinding {
 		this.byColumn = Collections.unmodifiableMap(c);
 		this.keys = List.copyOf(keys);
 		this.version = properties.stream().filter(PropertyBinding::version).findFirst().orElse(null);
+		this.audited = properties.stream().filter(b -> b.audit() != null).toList();
+		this.applicationAudit = audited.stream().anyMatch(b -> b.audit().application());
 	}
 
 	Class<?> type() {
@@ -107,6 +111,21 @@ final class EntityBinding {
 	/** The version property for optimistic locking, or null. */
 	PropertyBinding version() {
 		return version;
+	}
+
+	/** Properties with an audit role, in property order. */
+	List<PropertyBinding> audited() {
+		return audited;
+	}
+
+	/** Whether a property has an audit role. */
+	boolean hasAudit() {
+		return !audited.isEmpty();
+	}
+
+	/** Whether a property has an audit role whose value the application sets. */
+	boolean hasApplicationAudit() {
+		return applicationAudit;
 	}
 
 	/** Child relationships declared on this type, in declaration order. */
@@ -220,9 +239,9 @@ final class EntityBinding {
 		return builder.append(table.getName()).toString();
 	}
 
-	/** One mapped property. */
+	/** One mapped property; {@code audit} is null without an audit role. */
 	record PropertyBinding(String name, Class<?> javaType, Column column, Accessor accessor, boolean key,
-			boolean generated, boolean writable, boolean version) {
+			boolean generated, boolean writable, boolean version, AuditValues.Audit audit) {
 
 		Object get(final Object entity) {
 			return accessor.get(entity);
@@ -364,6 +383,7 @@ final class EntityBinding {
 		final Class<?> type = mapping.type();
 		final Table table = resolveTable(mapping, tables);
 		final List<Candidate> candidates = candidates(type);
+		final Map<String, AuditValues.Audit> audits = AuditValues.roles(mapping, candidates);
 		final Set<String> known = candidates.stream().map(Candidate::name).collect(Collectors.toSet());
 		for (final Set<String> names : List.of(mapping.columns().keySet(), mapping.ids(), mapping.generated(),
 				mapping.excluded(), mapping.childrenProperties().keySet(),
@@ -383,6 +403,11 @@ final class EntityBinding {
 		final List<DeclaredChildren> declaredChildren = new ArrayList<>();
 		final Set<String> nonColumnProperties = new HashSet<>();
 		for (final Candidate candidate : candidates) {
+			if (audits.containsKey(candidate.name())
+					&& (candidate.isExcluded(mapping) || candidate.isChildren(mapping))) {
+				throw new MappingException("Audit property " + type.getName() + "." + candidate.name()
+						+ " must map a column; it is excluded or a child collection");
+			}
 			if (candidate.isExcluded(mapping)) {
 				nonColumnProperties.add(candidate.name());
 				continue;
@@ -411,9 +436,10 @@ final class EntityBinding {
 					|| candidate.isGenerated(mapping);
 			final boolean writable = column.getFormula() == null;
 			properties.add(new PropertyBinding(candidate.name(), candidate.type(), column, candidate.accessor(), key,
-					generated, writable, candidate.isVersion(mapping)));
+					generated, writable, candidate.isVersion(mapping), audits.get(candidate.name())));
 		}
 		checkVersion(type, table, mapping, properties);
+		properties.stream().filter(p -> p.audit() != null).forEach(p -> AuditValues.check(type, p));
 		if (!declaredIds.isEmpty() && !declaredIds.equals(new HashSet<>(pkColumns))) {
 			throw new MappingException("Declared id properties of " + type.getName() + " map columns " + declaredIds
 					+ " but the Schema primary key of " + table.getName() + " is " + pkColumns);

@@ -194,18 +194,18 @@ class ParquetTableIOTest {
 	void rejectsTimezoneNestedAndFractionalTimeInsteadOfGuessing() throws Exception {
 		Path utc = fixture(FileSchema.builder("data")
 				.primitive("TS", LogicalType.timestamp(true, LogicalType.TimeUnit.MICROS), RepetitionType.OPTIONAL)
-				.build(),
-				row -> row.setLong("TS", 0L));
+				.build(), row -> row.setLong("TS", 0L));
 		assertThrows(RuntimeException.class, () -> read(utc).getRows().iterator().hasNext());
-		Path nested = fixture(FileSchema.builder("data")
-				.struct("N", RepetitionType.OPTIONAL,
-						fields -> fields.primitive("ID", PhysicalType.INT32, RepetitionType.OPTIONAL))
-				.build(), row -> {
+		Path nested = fixture(
+				FileSchema.builder("data")
+						.struct("N", RepetitionType.OPTIONAL,
+								fields -> fields.primitive("ID", PhysicalType.INT32, RepetitionType.OPTIONAL))
+						.build(),
+				row -> {
 				});
 		assertThrows(RuntimeException.class, () -> read(nested).getRows().iterator().hasNext());
 		Path fractional = fixture(FileSchema.builder("data")
-				.primitive("T", LogicalType.time(false, LogicalType.TimeUnit.NANOS), RepetitionType.OPTIONAL)
-				.build(),
+				.primitive("T", LogicalType.time(false, LogicalType.TimeUnit.NANOS), RepetitionType.OPTIONAL).build(),
 				row -> row.setLong("T", 1L));
 		var iterator = read(fractional).getRows().iterator();
 		assertTrue(iterator.hasNext());
@@ -215,8 +215,8 @@ class ParquetTableIOTest {
 
 	@Test
 	void rejectsTargetDecimalLossAndDoesNotChangeTargetDefinition() throws Exception {
-		Path file = fixture(FileSchema.builder("data")
-				.primitive("D", LogicalType.decimal(9, 2), RepetitionType.OPTIONAL).build(),
+		Path file = fixture(
+				FileSchema.builder("data").primitive("D", LogicalType.decimal(9, 2), RepetitionType.OPTIONAL).build(),
 				row -> row.setInt("D", 12345));
 		Table target = new Table("target");
 		Column decimal = column(target, "D", DataType.DECIMAL).setLength(4).setScale(1);
@@ -263,9 +263,9 @@ class ParquetTableIOTest {
 
 	@Test
 	void rejectsAmbiguousNamesInCaseInsensitiveSchema() throws Exception {
-		Path file = fixture(FileSchema.builder("data")
-				.primitive("ID", PhysicalType.INT32, RepetitionType.OPTIONAL)
-				.primitive("id", PhysicalType.INT32, RepetitionType.OPTIONAL).build(),
+		Path file = fixture(
+				FileSchema.builder("data").primitive("ID", PhysicalType.INT32, RepetitionType.OPTIONAL)
+						.primitive("id", PhysicalType.INT32, RepetitionType.OPTIONAL).build(),
 				row -> row.setInt("ID", 1).setInt("id", 2));
 		Table target = read(file);
 		target.getColumns().setCaseSensitive(false);
@@ -293,8 +293,7 @@ class ParquetTableIOTest {
 		assertFalse(iterator.hasNext());
 	}
 
-	private Path fixture(FileSchema schema, java.util.function.Consumer<StructBuilder> populate)
-			throws Exception {
+	private Path fixture(FileSchema schema, java.util.function.Consumer<StructBuilder> populate) throws Exception {
 		Path file = directory.resolve(java.util.UUID.randomUUID() + ".parquet");
 		try (var writer = ParquetFileWriter.create(OutputFile.of(file), schema,
 				WriterConfig.builder().compression(Compression.uncompressed()).build())) {

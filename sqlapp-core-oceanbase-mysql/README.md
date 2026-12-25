@@ -1,0 +1,256 @@
+# OceanBase MySQL-mode dialect (experimental)
+
+`sqlapp-core-oceanbase-mysql` supports MySQL-mode tenants of OceanBase 4.2 and
+later 4.x releases. Oracle-mode tenants, OceanBase 3.x and earlier, and 5.x are
+not supported. Verification uses OceanBase Community Edition 4.2.5 and 4.3.5 in
+single-observer containers; see [Validation](#validation).
+
+## Use
+
+Add `dev.sqlapp:sqlapp-core-oceanbase-mysql` at the same version as other
+sqlapp artifacts. The module reuses the `sqlapp-core-mysql` Schema model,
+readers and SQL factories. Connect with MySQL Connector/J or with OceanBase
+Connector/J (`com.oceanbase:oceanbase-client`); neither is a dependency of this
+module.
+
+```java
+Dialect dialect = DialectResolver.getInstance().getDialect(connection);
+// Offline: supply the OceanBase release, not the MySQL version the server reports.
+Dialect offline = DialectResolver.getInstance().getDialect("OceanBase MySQL", 4, 3, null);
+```
+
+Aliases: `OceanBase MySQL`, `oceanbase-mysql`. The `mysql.tinyInt1Mapping`
+dialect option works as for MySQL and keeps the release.
+
+| OceanBase release | Dialect | Differences |
+| --- | --- | --- |
+| 4.2 | `OceanBaseMySql42` | No INVISIBLE columns (generation fails naming the column) and no MySQL-compatible temporary tables, so no staging bulk upsert and no Transform models |
+| 4.3 and later 4.x | `OceanBaseMySql43` | Everything in this guide |
+
+Both extend `MySql8019`: OceanBase 4.x reports MySQL 5.7, but it accepts the
+MySQL 8.0 syntax that dialect generates, including CHECK constraints, invisible,
+functional and descending index keys and `INSERT ... AS alias ON DUPLICATE KEY
+UPDATE`.
+
+### Identification
+
+With MySQL Connector/J, OceanBase reports product `MySQL` version `5.7.25`.
+When the driver exposes the full server version
+(`5.7.25-OceanBase_CE-v4.3.5.6`), identification uses it without a query.
+Otherwise, installing this module adds one read-only
+`SHOW VARIABLES WHERE Variable_name = 'version_comment'` query to
+connection-based resolution of JDBC product `MySQL`. A comment that does not
+start with `OceanBase` falls back to MySQL.
+
+OceanBase Connector/J accepts only `jdbc:oceanbase:` URLs and reports product
+`OceanBase` with the OceanBase release (`4.3.5.6`) for MySQL- and Oracle-mode
+tenants alike. Identification then reads `ob_compatibility_mode` with one
+read-only query and resolves only `MYSQL` tenants. With
+`useCompatibleMetadata=true` the driver reports product `MySQL`, and the
+`version_comment` path applies. The driver does not URL-decode connection
+parameters: pass `sessionVariables` as a connection property, not in the URL.
+
+An OceanBase server with an unsupported or unrecognized release fails clearly,
+as do SQL errors and missing connections. Identification does not change
+autocommit, commit or roll back, and does not change the ordinary MySQL
+product-name cache.
+
+## OceanBase catalog differences handled
+
+All of these were observed on OceanBase CE 4.3.5.6 and 4.2.5.5:
+
+| OceanBase behavior | Handling |
+|---|---|
+| No `performance_schema.global_variables` | Settings are read from `information_schema.GLOBAL_VARIABLES`. |
+| `STATISTICS.COLUMN_NAME` of a functional key part is a hidden `SYS_NC…$` column | `EXPRESSION` takes precedence (shared MySQL reader fix; MySQL reports `NULL` there). |
+| `COLUMN_DEFAULT` is `CURRENT_TIMESTAMP` for `DATETIME(6) DEFAULT CURRENT_TIMESTAMP(6)` | The precision is restored from `DATETIME_PRECISION`. |
+| `TRIGGERS.ACTION_STATEMENT` contains the whole `trigger … for each row` header | The header is removed. An unrecognized header fails instead of producing broken DDL. |
+| `ROUTINES.DEFINER` is quoted (`'root'@'%'`) | Converted to the MySQL `root@%` form. |
+| `VIEWS.SECURITY_TYPE` is `NONE`; `CREATE VIEW` rejects `DEFINER` | Neither is kept, and views are recreated with the server default. `SQL SECURITY` is not preserved. |
+
+## Bulk data
+
+- **Insert.** OceanBase rejects the `SET` clause of `LOAD DATA`, which the MySQL
+  loader needs for binary/BIT decoding and its abort guard. The module
+  registers no native insert provider: `insertMethod` `AUTO` (the default) uses
+  JDBC batches, and `NATIVE` fails with "No bulk insert provider supports".
+- **Upsert (4.3+).** The MySQL staging upsert is reused, with JDBC-batch staging.
+  OceanBase implicitly commits the open transaction on
+  `DROP TEMPORARY TABLE`. `execute` therefore refuses a connection with
+  autocommit off before sending any SQL. On an autocommit connection, the upsert
+  owns its transaction and drops the staging table only after it has committed
+  or rolled back. With the staged API (`stage`), `drop()` also commits any open
+  transaction. OceanBase 4.2 has no MySQL-compatible temporary tables, so no
+  bulk upsert provider supports it ("No bulk upsert provider supports").
+
+## Sequences
+
+OceanBase `CREATE SEQUENCE` objects are read, compared and generated.
+
+- **Reading.** One query on `oceanbase.DBA_SEQUENCES` per schema read. That view
+  needs a privileged account (for example `root`). For other accounts OceanBase
+  answers SELECT command denied: the reader logs a warning, reads no sequences
+  and keeps the rest of the catalog.
+- **Next value.** `lastValue` is the catalog `LAST_NUMBER`. That is the cache
+  boundary at or above the next value, so a recreated sequence never repeats a
+  value but may skip up to one cache. A cache size of 1 (`NOCACHE`) is read as
+  0. `MINVALUE` and `MAXVALUE` are kept within the BIGINT range, so models read
+  after `ALTER ... NOMAXVALUE` remain recreatable.
+- **DDL.** `CREATE SEQUENCE IF NOT EXISTS` starts at `lastValue` when it is set,
+  otherwise at `startValue`. Changes use `ALTER SEQUENCE` with `NOMINVALUE`,
+  `NOMAXVALUE`, `NOCACHE` and `RESTART START WITH n`. OceanBase silently clamps
+  values outside BIGINT, so generation rejects them instead.
+- **Use.** The next value expression is `seq.NEXTVAL`. OceanBase cannot use a
+  sequence as a column `DEFAULT`, and OceanBase 4.2 does not accept
+  `NEXTVAL(db.seq)`.
+
+## Transform models (4.3+)
+
+`executeMigrationModels` uses the MySQL-family executor with OceanBase
+specifics: the output collation `utf8mb4_0900_bin` (NO PAD), the ownership
+namespace `sqlapp-oceanbase-mysql`, no `ENGINE=` clause (OceanBase warns about
+it), managed views with `SECURITY_TYPE` `NONE` (OceanBase always reports it), and
+view columns compared through `INFORMATION_SCHEMA.COLUMNS` (`SHOW COLUMNS` on an
+OceanBase view reports no collations and can report the wrong nullability).
+Runs publish model by model, as on MySQL.
+
+The tenant default `sql_mode` (`STRICT_ALL_TABLES,NO_ZERO_IN_DATE,
+NO_AUTO_CREATE_USER`) lacks modes Transform requires, and validation refuses it.
+Set the session mode, for example through Connector/J `sessionVariables`:
+
+```text
+sql_mode='STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'
+```
+
+OceanBase ignores `ENGINE=MyISAM` and creates InnoDB tables, so the MySQL
+non-InnoDB refusal never applies. OceanBase 4.2 has no Transform provider.
+
+## obproxy (ODP)
+
+Connections through obproxy use the `user@tenant#cluster` login and otherwise
+behave as direct connections. Through ODP, OceanBase creates MySQL-mode
+temporary tables only when the proxy sets `server_protocol = 'OceanBase 2.0'`,
+`client_session_id_version = 2` and a `proxy_id` that is unique per proxy.
+Otherwise the staging upsert and Transform models fail with SQL error 1235
+("obproxy version is too old or config not right, create temporary table not
+supported"):
+
+```sql
+ALTER proxyconfig SET server_protocol = 'OceanBase 2.0';
+ALTER proxyconfig SET client_session_id_version = 2;
+ALTER proxyconfig SET proxy_id = 1;
+```
+
+## Not supported
+
+- Partition maintenance and row purge (`planMaintenance` / `applyMaintenance`)
+  are disabled. On OceanBase CE 4.3.5, `REORGANIZE PARTITION` fails when the
+  partition key is not a primary-key prefix (the usual `PRIMARY KEY (id, d)`
+  layout), `EXCHANGE PARTITION ... WITHOUT VALIDATION` is a syntax error,
+  `INFORMATION_SCHEMA.INNODB_TABLES` and `sql_log_bin` do not exist, and lock
+  waits are bounded by `ob_trx_lock_timeout`, not `lock_wait_timeout`. The MySQL
+  implementations depend on all of these.
+- The MySQL SCD2 migration snapshot uses `CREATE TEMPORARY TABLE`, so it fails
+  on OceanBase 4.2 with SQL error 1235.
+- OceanBase storage and distribution options shown by `SHOW CREATE TABLE`
+  (`COMPRESSION`, `REPLICA_NUM`, `BLOCK_SIZE`, tablegroups, primary zones and so
+  on) are not modeled.
+- Unverified: multi-observer or multi-zone clusters, Enterprise Edition and
+  Oracle mode (Enterprise only), and obproxy (ODP) versions or settings other than the tested ones.
+
+OceanBase tenants default to `lower_case_table_names = 1`, so table and
+sequence names are stored in lowercase.
+
+## Validation
+
+```shell
+./gradlew :sqlapp-core-oceanbase-mysql:test
+./gradlew :sqlapp-core-dialect-test:oceanbaseMySqlCompatibilityTest
+# Other image: -PoceanbaseTestImage=oceanbase/oceanbase-ce:4.2.5-lts
+# Through obproxy: -PoceanbaseProxy=true [-PoceanbaseProxyImage=oceanbase/obproxy-ce:<tag>]
+```
+
+The second command starts a disposable `oceanbase/oceanbase-ce:4.3.5-lts`
+container in `MODE=mini`. Boot takes about four minutes and uses about 4 GB of
+memory. Each test class creates and drops its own database in the `test` tenant.
+The suite covers:
+
+- JDBC identification (one query, no transaction change), native/portable types
+  through column metadata and regenerated DDL, and per-table index reading.
+- Recreating tables (PK, UNIQUE, CHECK, FK, prefix, descending and functional
+  indexes, invisible and AUTO_INCREMENT columns, comments,
+  `CURRENT_TIMESTAMP(6)`), views, functions, procedures and triggers from the
+  Schema model, and checking that the recreated constraints are enforced.
+- Bulk insert escapes/NULL/empty/binary values, insert inside a caller
+  transaction, upsert refusal in a caller transaction, owned-transaction upsert,
+  and the `DROP TEMPORARY TABLE` commit behavior that the refusal depends on.
+- Sequences: reading with one query, XML round trip, recreation in another
+  database at or above the next value, `ALTER` and restart, and an unprivileged
+  reader that skips sequences but still reads tables.
+- The shared MySQL-family Transform scenarios.
+- The compatibility and Transform scenarios again through OceanBase Connector/J
+  2.4.19, plus its URL handling and `useCompatibleMetadata=true`.
+
+On 4.2 the tests assert the missing INVISIBLE columns, temporary tables, upsert
+and Transform providers instead, and the Transform classes are skipped.
+
+### Executed validation (2026-12-25)
+
+Java 25 / repository Gradle Wrapper, MySQL Connector/J 9.7.0 and OceanBase
+Connector/J 2.4.19, fresh containers:
+
+| Image | Observed server | Route | Tests | Failures / errors / skips |
+| --- | --- | --- | ---: | --- |
+| `oceanbase/oceanbase-ce:4.3.5-lts` | `OceanBase_CE 4.3.5.6` | Direct | 49 | 0 / 0 / 0 |
+| `oceanbase/oceanbase-ce:4.3.5-lts` | `OceanBase_CE 4.3.5.6` | `oceanbase/obproxy-ce:4.3.5.0-3` | 49 | 0 / 0 / 0 |
+| `oceanbase/oceanbase-ce:4.2.5-lts` | `OceanBase_CE 4.2.5.5` | Direct | 49 | 0 / 0 / 26 (Transform, needs 4.3) |
+
+Tags may move; the 4.3.5 image digest observed earlier was
+`sha256:31086a6900c21c479c2bcd942b6a28c53b17a51f4e9b9eb8eafcc596adfcd2e3`.
+
+### 日本語
+
+OceanBase 4.2以降の4.x系のMySQLモードテナントを対象とする実験的なDialectです。Oracleモード、
+3.x以前、5.xは対象外です。`sqlapp-core-mysql`のSchemaモデル・読取り・SQL生成を再利用します。
+MySQL Connector/JとOceanBase Connector/J(`com.oceanbase:oceanbase-client`)のどちらでも接続でき、
+どちらもこのモジュールの依存関係ではありません。オフライン解決ではOceanBaseのリリース番号(例: 4.3)を
+指定してください。
+
+- **リリース別のDialect。** 4.2は`OceanBaseMySql42`、4.3以降は`OceanBaseMySql43`です。4.2には
+  INVISIBLE列とMySQL互換の一時テーブルがないため、INVISIBLE列の生成は列名を示して失敗し、
+  ステージング方式のバルクUPSERTとTransformモデルは提供しません。
+- **識別。** MySQL Connector/Jでは製品名`MySQL`・バージョン`5.7.25`が返るため、完全なサーバー
+  バージョンが得られない場合は`version_comment`を読む読取り専用クエリを1回だけ発行します。
+  OceanBase Connector/Jは`jdbc:oceanbase:`のURLのみを受け付け、製品名`OceanBase`とリリース番号を
+  返すため、`ob_compatibility_mode`を1回読み、`MYSQL`テナントのみを解決します。
+  `useCompatibleMetadata=true`では製品名`MySQL`となり、`version_comment`による識別になります。
+  このドライバーは接続パラメーターをURLデコードしないため、`sessionVariables`はURLではなく
+  接続プロパティで指定してください。トランザクション状態やMySQLの製品名キャッシュは変更しません。
+- **カタログ差異。** 設定の読取り元、関数インデックスの式、`CURRENT_TIMESTAMP(n)`の精度、
+  トリガー本体、ルーチンのDEFINERを補正しています。ビューの`SQL SECURITY`と`DEFINER`は
+  OceanBaseが保持・受理しないため再現されません。
+- **バルク。** `LOAD DATA`の`SET`句が使えないため、バルクINSERTはJDBCバッチ(`AUTO`)で実行し、
+  `NATIVE`は明示的に失敗します。`DROP TEMPORARY TABLE`が暗黙コミットするため、バルクUPSERT(4.3以降)は
+  呼出し元のトランザクション内(autocommit無効)では実行を拒否します。
+- **シーケンス。** `oceanbase.DBA_SEQUENCES`から1クエリで読み取ります。このビューには特権ユーザーが
+  必要で、権限がない場合は警告を記録してシーケンスのみ読み飛ばします。`lastValue`は次の値以上の
+  キャッシュ境界(`LAST_NUMBER`)で、再作成したシーケンスは値を重複させませんが、最大で1キャッシュ分
+  飛ぶことがあります。生成は`CREATE SEQUENCE IF NOT EXISTS`と`ALTER SEQUENCE ... RESTART START WITH n`
+  を使い、OceanBaseが黙って丸めるBIGINT範囲外の値は拒否します。次の値は`seq.NEXTVAL`で、列の
+  `DEFAULT`には使えません。
+- **Transform(4.3以降)。** MySQL系のExecutorに、照合順序`utf8mb4_0900_bin`、`ENGINE=`句なし、
+  `SECURITY_TYPE`が`NONE`の管理ビュー、`INFORMATION_SCHEMA.COLUMNS`によるビュー列比較を
+  組み合わせています。テナント既定の`sql_mode`には必要なモードが不足し検証で拒否されるため、
+  セッションで`STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION`
+  を設定してください。
+- **未対応。** パーティション保守と行パージは無効です(主キー先頭でないパーティションキーでの
+  `REORGANIZE PARTITION`失敗、`EXCHANGE PARTITION ... WITHOUT VALIDATION`の構文エラー、
+  `INFORMATION_SCHEMA.INNODB_TABLES`と`sql_log_bin`の欠如、`ob_trx_lock_timeout`によるロック待ち)。
+  MySQLのSCD2スナップショットは一時テーブルを使うため4.2ではSQLエラー1235で失敗します。
+  ストレージ・分散オプションはモデル化していません。複数observer・複数ゾーン構成、Enterprise版と
+  Oracleモードは未検証です。obproxy経由では、ODPで`server_protocol = 'OceanBase 2.0'`、
+  `client_session_id_version = 2`、プロキシごとに一意な`proxy_id`を設定しないと一時テーブルが作成できず、
+  バルクUPSERTとTransformはSQLエラー1235で失敗します。検証したもの以外のODPのバージョンや設定は未検証です。
+
+検証は使い捨ての単一observerコンテナで実行しました。OceanBase CE 4.3.5.6(直接接続とobproxy 4.3.5.0経由)で
+49件すべて成功し、4.2.5.5では23件成功・Transformの26件は4.3以降が必要なためスキップしました。

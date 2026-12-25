@@ -36,8 +36,8 @@ class OracleMigrationModelExecutorTest {
 	@Test
 	void fixtureAndPredicateUseOracleSyntax() {
 		var executor = new OracleMigrationModelExecutor(DialectHolder.oracle19cDialect);
-		var fixture = dev.sqlapp.data.schemas.migration.MigrationModelUnitTest.Fixture.rows(List.of("id", "name"),
-				List.of(List.of(1, "O'Neil")));
+		var fixture = dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition.Fixture
+				.rows(List.of("id", "name"), List.of(List.of(1, "O'Neil")));
 		assertTrue(executor.fixtureRelation(fixture).contains("FROM DUAL"));
 		assertTrue(executor.fixtureRelation(fixture).contains("N'O''Neil'"));
 		assertEquals("CASE WHEN (x>0) THEN 0 ELSE 1 END=1", executor.predicateNotTrue("x>0"));

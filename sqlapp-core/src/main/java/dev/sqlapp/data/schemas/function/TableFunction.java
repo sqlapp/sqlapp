@@ -19,11 +19,10 @@
 
 package dev.sqlapp.data.schemas.function;
 
-import java.io.Serializable;
 import java.util.function.Function;
 
 import dev.sqlapp.data.schemas.Table;
 
-public interface TableFunction<T> extends Function<Table, T>, Serializable {
+public interface TableFunction<T> extends Function<Table, T> {
 
 }

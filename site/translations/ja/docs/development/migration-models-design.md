@@ -18,7 +18,7 @@ dbt スタイルの変換を sqlapp 移行に追加します: 明示的な参照
  | 基準解像度 | テンプレートパーサーの前に、コメント・文字列・引用符付き識別子・ドル引用文字列をスキップする字句処理 | 互換性重視の共有テンプレート パーサーに変更はありません。コメントアウトした参照は依存関係にしません |
  | Dialect SQL | `MigrationModelExecutor` `sqlapp-core` の SPI、Dialectごとに実装 | CREATE/REPLACE セマンティクスとファイル リーダーは製品によって異なり、Dialectモジュールに属します。 | 
  | 状態の選択 | `MigrationNodeManifest` と `MigrationNodeStateSelector` を再利用します | バルク移行タスクと同じ成果物とセマンティクス | 
- | 単体テスト | `MigrationTransformationTest` に解決され、既存のランナーによって実行されます | すべての変換テストに対する 1 つの比較ルール | 
+ | 単体テスト | `MigrationTransformationTestDefinition` に解決され、既存のランナーによって実行されます | すべての変換テストに対する 1 つの比較ルール | 
  | 取引 | モデルごとに 1 つのコミット。障害の下流はスキップされます | フルリフレッシュ テーブルは他のテーブルから独立しています。部分的な進行状況は引き続き検査可能 | 
  | DBTの互換性 | なし: Jinja なし、dbt プロジェクト ファイルなし、パッケージなし | コストが高く、Schemaモデル中心の設計が異なる | 
 
@@ -26,7 +26,7 @@ dbt スタイルの変換を sqlapp 移行に追加します: 明示的な参照
 
  | レイヤー | 種類 | 
 |---|---|
- | `sqlapp-core`, `dev.sqlapp.data.schemas.migration` | `MigrationModel`, `MigrationModelSource`, `MigrationModelReferences`, `MigrationModelPlan`, `MigrationModelUnitTest` |
+ | `sqlapp-core`, `dev.sqlapp.data.schemas.migration` | `MigrationModel`, `MigrationModelSource`, `MigrationModelReferences`, `MigrationModelPlan`, `MigrationModelUnitTestDefinition` |
  | `sqlapp-core`, `dev.sqlapp.jdbc.transform` | `MigrationModelExecutor`, `AbstractMigrationModelExecutor`, `MigrationModelExecutorProvider`, `MigrationModelExecutorResolver` |
  | `sqlapp-core-duckdb` | `DuckDbMigrationModelExecutor` とそのプロバイダー | 
  | `sqlapp-command`, `...command.migration.model` | `MigrationModelConfiguration`, `MigrationModelConfigurationResolver`, `MigrationModelRunner`, `ExecuteMigrationModelsCommand` | 
@@ -55,7 +55,7 @@ dbt スタイルの変換を sqlapp 移行に追加します: 明示的な参照
    - 増分モデル (2026-11-23 と決定され、dbt に 2 つの追加が続く): `materialized: incremental` は、宣言された主キー (`INSERT ... ON CONFLICT DO UPDATE`) によってステージングされた行をマージします。 SQL は `/*if isIncremental*/` 内の行を選択し、自己参照を通じて独自のテーブルを読み取ります。 dbt への追加: (A) モデル、すべての上流モデル、およびすべての参照ソース定義のリネージ フィンガープリント。ビルド トランザクションでバージョン管理されたテーブル コメントとして記録されます。フィンガープリントが見つからない、読み取れない、または異なる場合は、`fullRefresh` まで実行が停止するため、古い定義によって計算された古い行がサイレントに混合されることはなく、完全な再構築が自動的に行われることはありません (ソースに存在しない行が削除される可能性があります)。コメントにはテンプレート ディレクティブが含まれるため、SQL は正規化されません。 (C) NULL と新しい行の重複キーは、同じステージングされた行でマージ前に失敗します。未採用: 宣言的ルックバック (SQL として文書化)、完全な再構築との比較 (高価でノイズが多い)、削除、マイクロバッチ、増分読み込み。パブリッシュではモデル テーブルの完全な STAGED_REPLACE が維持されるため、パブリッシュが失敗する前にマージされた行は次回の実行でパブリッシュされます。
    - パブリッシュ失敗後のステージングの保持 (2026-11-27 と決定): dbt は、次の実行の開始時に独自の一時的な関係を削除し、証拠を保持しません。 sqlapp は、未確認のコミットのためにそれらを保持します。妥協: パイプラインは、記録された状態が解決された場合 (開始、ロールバック、失敗したクリーンアップでコミットされていない場合) にのみ、最後に失敗したパブリッシュのステージを削除します。名前は記録されたジョブのフィンガープリントから取得され、接続は記録されたデータベースに到達します。 COMMIT_UNCERTAINとROLLBACK_FAILEDはまだ点検のため止まっています。 `TransferStagedReplacement.releaseSettledStage` として実装されます。
 2. **種類。** 宣言された列は、テーブル モデルのターゲット タイプをカバーします。まだオープンです: バイト長ターゲット (長さは文字単位でチェックされます)、CHAR パディング、タイム ゾーン、およびビューの宣言された列。
-3. **構成内のテスト。** モデル YAML 内の既存の `MigrationDataTest` (null ではない、一意、関係、許容値、カスタム SQL) と `MigrationFreshnessCheck` を公開し、ビルド後に実行します。
+3. **構成内のテスト。** モデル YAML 内の既存の `MigrationDataTestDefinition` (null ではない、一意、関係、許容値、カスタム SQL) と `MigrationFreshnessCheck` を公開し、ビルド後に実行します。
 4. **増分具体化。** DuckDB でデルタを生成し、それを既存の UPSERT パスに適用します。次に、残りの `BulkMigrationIncrementalStrategy` 値、DELETE_INSERT および FULL_REPLACE を最初に実装します。
 5. **ターゲットエンジン。** モデルごとに選択された、ターゲット データベース内で実行されるモデルの 2 番目の `MigrationModelExecutor`。
 6. **ドキュメントとGUI。** HTML ドキュメントのモデル系統。 sqlapp-swing でのモデル リスト、依存関係ビュー、およびプレビューの実行。

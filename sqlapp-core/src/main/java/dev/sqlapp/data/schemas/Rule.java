@@ -130,11 +130,12 @@ public final class Rule extends AbstractSchemaObject<Rule>
 	/**
 	 * @param table the table to set
 	 */
-	public void setTable(Table table) {
+	public Rule setTable(Table table) {
 		if (table != null) {
 			table.setSchemaName(this.getSchemaName());
 		}
 		this.table = getTableFromParent(table);
+		return this;
 	}
 
 	protected Table getTableFromParent(Table table) {

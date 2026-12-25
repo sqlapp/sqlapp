@@ -33,7 +33,7 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.View;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
-import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
+import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition;
 import dev.sqlapp.jdbc.transform.AbstractMigrationModelExecutor;
 import dev.sqlapp.jdbc.transform.MigrationModelOutputColumns;
 import dev.sqlapp.jdbc.transform.MigrationModelTransactions;
@@ -84,6 +84,33 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 
 	protected String columnDefaultExpression() {
 		return "COLUMN_DEFAULT";
+	}
+
+	/**
+	 * {@code INFORMATION_SCHEMA.VIEWS.SECURITY_TYPE} values a managed view may
+	 * report. Managed views are created with {@code SQL SECURITY INVOKER}; an
+	 * engine that does not record the clause overrides this.
+	 */
+	protected Set<String> managedViewSecurityTypes() {
+		return Set.of("INVOKER");
+	}
+
+	/**
+	 * Storage engine named in stage and output DDL, or {@code null} to omit the
+	 * clause for an engine that warns on it but still reports InnoDB.
+	 */
+	protected String tableEngine() {
+		return "InnoDB";
+	}
+
+	/**
+	 * Whether {@code SHOW FULL COLUMNS} of a view agrees with
+	 * {@code INFORMATION_SCHEMA.COLUMNS}. When it does not, the columns of a staged
+	 * view are read from {@code INFORMATION_SCHEMA.COLUMNS}, the source of the
+	 * existing output.
+	 */
+	protected boolean showColumnsDescribesViews() {
+		return true;
 	}
 
 	protected String connectionSettingsHint() {
@@ -137,7 +164,7 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 	}
 
 	@Override
-	public String fixtureRelation(MigrationModelUnitTest.Fixture fixture) {
+	public String fixtureRelation(MigrationModelUnitTestDefinition.Fixture fixture) {
 		return unionFixtureRelation(fixture);
 	}
 
@@ -234,7 +261,8 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 				names.add(new Name(name(model).database(), STATE));
 		}
 		names = names.stream().distinct().toList();
-		outputs = MySqlModelCatalog.read(connection, names, fold, columnDefaultExpression());
+		outputs = MySqlModelCatalog.read(connection, names, fold, columnDefaultExpression(),
+				managedViewSecurityTypes());
 		for (var model : models) {
 			Output output = outputs.get(name(model));
 			if (output == null)
@@ -328,8 +356,9 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 				throw warning;
 			}
 			Output existing = outputs.get(name(model));
-			if (existing != null
-					&& !Set.copyOf(existing.columns).equals(Set.copyOf(readStage(connection, stage, null).columns())))
+			if (existing != null && !Set.copyOf(existing.columns)
+					.equals(Set.copyOf(showColumnsDescribesViews() ? readStage(connection, stage, null).columns()
+							: catalogColumns(connection, name(model).database(), stageName))))
 				throw new IllegalArgumentException("Existing " + dialect.getProductName()
 						+ " VIEW columns changed; preserve or move the view aside: " + relation(model));
 			try {
@@ -353,6 +382,22 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 								relation(model), cleanup);
 				}
 		}
+	}
+
+	private List<ColumnInfo> catalogColumns(Connection connection, String database, String name) throws SQLException {
+		List<ColumnInfo> columns = new ArrayList<>();
+		try (var statement = connection.prepareStatement(
+				"SELECT COLUMN_NAME,COLUMN_TYPE,COLLATION_NAME,IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS"
+						+ " WHERE TABLE_SCHEMA=? AND TABLE_NAME=? ORDER BY ORDINAL_POSITION")) {
+			statement.setString(1, database);
+			statement.setString(2, name);
+			try (var rows = statement.executeQuery()) {
+				while (rows.next())
+					columns.add(new ColumnInfo(rows.getString(1), rows.getString(2), rows.getString(3),
+							"YES".equals(rows.getString(4))));
+			}
+		}
+		return columns;
 	}
 
 	private void createView(Connection connection, String name, String database, String query, boolean replace)
@@ -394,7 +439,8 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 			try {
 				execute(connection,
 						"CREATE TEMPORARY TABLE " + raw + " (" + identifier(ordinal)
-								+ " BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY) ENGINE=InnoDB AS\n" + selectSql,
+								+ " BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY)"
+								+ (tableEngine() == null ? "" : " ENGINE=" + tableEngine()) + " AS\n" + selectSql,
 						parameters);
 			} catch (ModelWarning warning) {
 				stages.add(raw);
@@ -641,7 +687,8 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 		Table table = new Table(name).setSchemaName(database);
 		table.setDialect(dialect);
 		table.setCharacterSet("utf8mb4").setCollation(outputCollation());
-		table.getSpecifics().put("ENGINE", "InnoDB");
+		if (tableEngine() != null)
+			table.getSpecifics().put("ENGINE", tableEngine());
 		return table;
 	}
 

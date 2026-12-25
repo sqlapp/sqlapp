@@ -77,7 +77,7 @@ public class PostgresTriggerReader extends TriggerReader {
 		obj.addEventManipulation(getString(rs, "is_delete"));
 		obj.setRemarks(getString(rs, "remarks"));
 		// A:常にトリガーが起動、O:起点モードとローカルモードでトリガが起動、D:無効、R:replicaモード
-		obj.setEnable(!"D".equalsIgnoreCase(getString(rs, "tgenabled")));
+		obj.setEnabled(!"D".equalsIgnoreCase(getString(rs, "tgenabled")));
 		return obj;
 	}
 

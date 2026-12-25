@@ -27,8 +27,6 @@ package dev.sqlapp.data.schemas;
  */
 public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 
-	public static final DefaultSchemaEqualsHandler DEFAULT_INSTANCE = new DefaultSchemaEqualsHandler();
-
 	/**
 	 * Next sequence/identity values. They advance with every insert, so comparing
 	 * them by default would report a difference between any two live databases.
@@ -68,8 +66,7 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 
 	/**
 	 * Includes the next sequence/identity values in the comparison, for example to
-	 * verify a migration or to generate RESTART statements. Do not change the
-	 * shared {@link #DEFAULT_INSTANCE}; use a new instance instead.
+	 * verify a migration or to generate RESTART statements.
 	 *
 	 * @param compareSequenceValues true to compare next values
 	 */
@@ -98,8 +95,7 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	 * tables (PostgreSQL {@code PARTITION OF}) and the {@link Partition} and
 	 * {@link SubPartition} elements of its {@link Partitioning}. A new partitioned
 	 * table is still created with its partitions, and the partition key of a
-	 * table is still compared. Do not change the shared
-	 * {@link #DEFAULT_INSTANCE}; use a new instance instead.
+	 * table is still compared.
 	 * </p>
 	 *
 	 * @param comparePartitions true to compare partitions
@@ -192,8 +188,7 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	 * changed bound or parent of a partition, or a changed partition key of a
 	 * partitioned table. The differences still appear in the comparison; the
 	 * dialect writes a warning ({@code SqlType.COMMENT}) for each of them instead
-	 * of stopping the SQL generation. Do not change the shared
-	 * {@link #DEFAULT_INSTANCE}; use a new instance instead.
+	 * of stopping the SQL generation.
 	 *
 	 * @param skipPartitionChanges true to leave the changes out with a warning
 	 * @return this

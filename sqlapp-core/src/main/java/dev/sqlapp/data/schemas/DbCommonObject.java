@@ -90,6 +90,14 @@ public interface DbCommonObject<T extends DbCommonObject<?>> extends Cloneable {
 
 	/**
 	 * ReaderからXMLを読み込みます
+	 * <p>
+	 * Every {@code loadXml} method reads the XML into this object: the values in
+	 * the XML replace or are added to its current state. To read a new object,
+	 * use {@link SchemaUtils#readXml(java.nio.file.Path)} or create an empty object
+	 * and load into it. A location is given as a {@link Path} or {@link File};
+	 * there is no overload that takes a {@code String}, because a string could be
+	 * a file path, a class path resource, a URL or the XML itself.
+	 * </p>
 	 * 
 	 * @param stream
 	 * @throws XMLStreamException
@@ -123,26 +131,6 @@ public interface DbCommonObject<T extends DbCommonObject<?>> extends Cloneable {
 	 * @throws XMLStreamException
 	 */
 	void loadXml(InputStream stream, XmlReaderOptions options) throws XMLStreamException;
-
-	/**
-	 * 指定したパスからXMLを読み込みます
-	 * 
-	 * @param path ファイルパス
-	 * @throws XMLStreamException
-	 * @throws FileNotFoundException
-	 */
-	default void loadXml(String path) throws XMLStreamException, FileNotFoundException {
-		loadXml(path, null);
-	}
-
-	/**
-	 * 指定したパスからXMLを読み込みます
-	 * 
-	 * @param path ファイルパス
-	 * @throws XMLStreamException
-	 * @throws FileNotFoundException
-	 */
-	void loadXml(String path, XmlReaderOptions options) throws XMLStreamException, FileNotFoundException;
 
 	/**
 	 * 指定したパスからXMLを読み込みます

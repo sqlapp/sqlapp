@@ -37,7 +37,7 @@ public class IncludeFilterEqualsHandler extends EqualsHandler {
 	/**
 	 * 名称を比較するハンドラー
 	 */
-	public static final IncludeFilterEqualsHandler EQUALS_NAME_HANDLER = new IncludeFilterEqualsHandler(
+	static final IncludeFilterEqualsHandler EQUALS_NAME_HANDLER = new IncludeFilterEqualsHandler(
 			SchemaProperties.NAME.getLabel(), SchemaProperties.SPECIFIC_NAME.getLabel());
 
 	/**

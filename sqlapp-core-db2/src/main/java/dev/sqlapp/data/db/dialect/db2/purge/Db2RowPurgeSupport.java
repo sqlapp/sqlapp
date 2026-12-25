@@ -42,9 +42,9 @@ import dev.sqlapp.data.schemas.Table;
  * {@code UNSUPPORTED}. {@code skipLocked} is not supported.
  * </p>
  * <p>
- * {@code lockTimeout} is {@code SET CURRENT LOCK TIMEOUT}, which also limits row
- * locks; {@code statementTimeout} is the JDBC query timeout. The run lock is
- * {@code DBMS_LOCK} on Db2 12 and later, and otherwise a lock in this JVM,
+ * {@code lockTimeout} is {@code SET CURRENT LOCK TIMEOUT}, which also limits
+ * row locks; {@code statementTimeout} is the JDBC query timeout. The run lock
+ * is {@code DBMS_LOCK} on Db2 12 and later, and otherwise a lock in this JVM,
  * reported as {@code IN_JVM_RUN_LOCK}; see {@link Db2PartitionApplySupport}.
  * Privileges are not checked in advance: they can come from groups and roles
  * that the catalog does not resolve for the user, so a missing privilege fails
@@ -94,32 +94,34 @@ public class Db2RowPurgeSupport implements RowPurgeSupport {
 					+ "WHERE e.TABSCHEMA = t.TABSCHEMA AND e.TABNAME = t.TABNAME) THEN 1 ELSE 0 END "
 					+ "FROM SYSCAT.TABLES t WHERE " + names("t.TABSCHEMA", "t.TABNAME", chunk.size()), chunk,
 					rs -> found.put(key(rs.getString(1), rs.getString(2)),
-							new Object[] { trim(rs.getString(3)), trim(rs.getString(4)),
-									identity(rs.getString(1), rs.getString(2), rs.getInt(5), rs.getInt(6),
-											rs.getTimestamp(7)),
+							new Object[] {
+									trim(rs.getString(3)), trim(rs.getString(4)), identity(rs.getString(1),
+											rs.getString(2), rs.getInt(5), rs.getInt(6), rs.getTimestamp(7)),
 									rs.getInt(8) == 1 }));
 			// regular and clustering B-tree indexes; block, dimension, XML and text
 			// indexes are not range indexes on a column
-			query(connection, "SELECT TRIM(TABSCHEMA), TRIM(TABNAME), TRIM(INDNAME) FROM SYSCAT.INDEXES "
-					+ "WHERE INDEXTYPE IN ('REG', 'CLUS') AND " + names("TABSCHEMA", "TABNAME", chunk.size()), chunk,
-					rs -> indexes.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new HashSet<>())
+			query(connection,
+					"SELECT TRIM(TABSCHEMA), TRIM(TABNAME), TRIM(INDNAME) FROM SYSCAT.INDEXES "
+							+ "WHERE INDEXTYPE IN ('REG', 'CLUS') AND " + names("TABSCHEMA", "TABNAME", chunk.size()),
+					chunk, rs -> indexes.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new HashSet<>())
 							.add(rs.getString(3)));
-			query(connection, "SELECT TRIM(REFTABSCHEMA), TRIM(REFTABNAME), TRIM(CONSTNAME), TRIM(TABSCHEMA), "
-					+ "TRIM(TABNAME), DELETERULE FROM SYSCAT.REFERENCES WHERE "
-					+ names("REFTABSCHEMA", "REFTABNAME", chunk.size()),
+			query(connection,
+					"SELECT TRIM(REFTABSCHEMA), TRIM(REFTABNAME), TRIM(CONSTNAME), TRIM(TABSCHEMA), "
+							+ "TRIM(TABNAME), DELETERULE FROM SYSCAT.REFERENCES WHERE "
+							+ names("REFTABSCHEMA", "REFTABNAME", chunk.size()),
 					chunk, rs -> {
 						ForeignKeyConstraint fk = new ForeignKeyConstraint(rs.getString(3));
 						fk.setSchemaName(rs.getString(4));
 						fk.setTableName(rs.getString(5));
 						fk.setDeleteRule(deleteRule(rs.getString(6)));
-						incoming.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
-								.add(fk);
+						incoming.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>()).add(fk);
 					});
 			// TRIGEVENT 'M' is a trigger of several events
-			query(connection, "SELECT TRIM(TABSCHEMA), TRIM(TABNAME), TRIM(TRIGNAME) FROM SYSCAT.TRIGGERS "
-					+ "WHERE (TRIGEVENT = 'D' OR TRIGEVENT = 'M' AND EVENTDELETE = 'Y') AND "
-					+ names("TABSCHEMA", "TABNAME", chunk.size()), chunk,
-					rs -> triggers.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
+			query(connection,
+					"SELECT TRIM(TABSCHEMA), TRIM(TABNAME), TRIM(TRIGNAME) FROM SYSCAT.TRIGGERS "
+							+ "WHERE (TRIGEVENT = 'D' OR TRIGEVENT = 'M' AND EVENTDELETE = 'Y') AND "
+							+ names("TABSCHEMA", "TABNAME", chunk.size()),
+					chunk, rs -> triggers.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
 							.add(rs.getString(3)));
 		}
 		List<Inspection> result = new ArrayList<>();
@@ -141,7 +143,8 @@ public class Db2RowPurgeSupport implements RowPurgeSupport {
 			RowPurgeTableMetadata metadata = new RowPurgeTableMetadata(table, kind,
 					kind == RowPurgeTableMetadata.Kind.UNSUPPORTED ? null : STRATEGY, rangeIndexes,
 					incoming.getOrDefault(key, List.of()), triggers.getOrDefault(key, List.of()), issues);
-			result.add(new Inspection(metadata, new TableIdentity((Long) row[2], table.getSchemaName(), table.getName())));
+			result.add(
+					new Inspection(metadata, new TableIdentity((Long) row[2], table.getSchemaName(), table.getName())));
 		}
 		return result;
 	}
@@ -199,11 +202,9 @@ public class Db2RowPurgeSupport implements RowPurgeSupport {
 			statement.setString(1, schemaName);
 			statement.setString(2, tableName);
 			try (ResultSet rs = statement.executeQuery()) {
-				return rs.next()
-						? new TableIdentity(
-								identity(rs.getString(1), rs.getString(2), rs.getInt(3), rs.getInt(4), rs.getTimestamp(5)),
-								rs.getString(1), rs.getString(2))
-						: null;
+				return rs.next() ? new TableIdentity(
+						identity(rs.getString(1), rs.getString(2), rs.getInt(3), rs.getInt(4), rs.getTimestamp(5)),
+						rs.getString(1), rs.getString(2)) : null;
 			}
 		}
 	}
@@ -226,8 +227,8 @@ public class Db2RowPurgeSupport implements RowPurgeSupport {
 		}
 		List<Object> parameters = new ArrayList<>(predicate.parameters());
 		parameters.add(RowPurgeStatement.Marker.LIMIT);
-		return new RowPurgeStatement("SELECT COUNT(*) FROM (SELECT 1 FROM " + table(plan) + " WHERE "
-				+ predicate.sql() + " FETCH FIRST CAST(? AS INTEGER) ROWS ONLY) s", parameters);
+		return new RowPurgeStatement("SELECT COUNT(*) FROM (SELECT 1 FROM " + table(plan) + " WHERE " + predicate.sql()
+				+ " FETCH FIRST CAST(? AS INTEGER) ROWS ONLY) s", parameters);
 	}
 
 	/**
@@ -293,8 +294,8 @@ public class Db2RowPurgeSupport implements RowPurgeSupport {
 		if (message == null) {
 			return null;
 		}
-		java.util.regex.Matcher m = java.util.regex.Pattern
-				.compile("(?i)(?:SQLERRMC=|reason code[ =]\"?)(\\d+)").matcher(message);
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)(?:SQLERRMC=|reason code[ =]\"?)(\\d+)")
+				.matcher(message);
 		return m.find() ? m.group(1) : null;
 	}
 
@@ -312,8 +313,8 @@ public class Db2RowPurgeSupport implements RowPurgeSupport {
 	}
 
 	/**
-	 * {@code (schema = ? AND table = ?) OR ...} in parentheses: Db2 rejects a
-	 * list of row values after {@code IN} (SQLCODE -104).
+	 * {@code (schema = ? AND table = ?) OR ...} in parentheses: Db2 rejects a list
+	 * of row values after {@code IN} (SQLCODE -104).
 	 */
 	static String names(String schema, String table, int count) {
 		StringBuilder builder = new StringBuilder("(");

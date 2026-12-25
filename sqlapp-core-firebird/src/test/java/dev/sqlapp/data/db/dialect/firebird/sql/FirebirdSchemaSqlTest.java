@@ -110,7 +110,7 @@ class FirebirdSchemaSqlTest {
 		index.getColumns().add("b", Order.Asc);
 		assertThrows(IllegalArgumentException.class, () -> sql(DialectHolder.defaultDialect50, index));
 		index.getColumns().get(1).setOrder(Order.Desc);
-		index.setEnable(false);
+		index.setEnabled(false);
 		var operations = DialectHolder.defaultDialect50.createSqlFactoryRegistry().createSql(index, SqlType.CREATE);
 		assertEquals(2, operations.size());
 		assertTrue(operations.get(1).getSqlText().contains("INACTIVE"));

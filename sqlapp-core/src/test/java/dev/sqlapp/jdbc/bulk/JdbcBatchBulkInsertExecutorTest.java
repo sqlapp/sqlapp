@@ -36,6 +36,7 @@ class JdbcBatchBulkInsertExecutorTest extends AbstractDbTest {
 		assertEquals(failure, assertThrows(java.sql.SQLException.class,
 				() -> new JdbcBatchBulkInsertExecutor(dialect).execute(connection, table, BulkOption.defaults())));
 	}
+
 	@Test
 	void copiesAuditTimestampsAndVersionCountersVerbatimIncludingNulls() throws Exception {
 		testDb(connection -> {

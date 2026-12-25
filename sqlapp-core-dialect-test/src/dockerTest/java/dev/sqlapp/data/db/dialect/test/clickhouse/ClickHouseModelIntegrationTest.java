@@ -444,9 +444,9 @@ class ClickHouseModelIntegrationTest extends ClickHouseDockerTestSupport {
 					MigrationModel.Materialization.TABLE,
 					Map.of("amount", amount, "large", large, "binary", new byte[] { 0, (byte) 255, 32 }));
 			MigrationModelExecutorResolver.resolve(connection).materialize(connection, model, model.sql());
-			var unit = new dev.sqlapp.data.schemas.migration.MigrationModelUnitTest("parameter-unit", model.name(),
-					Map.of(), List.of(List.of(amount.toPlainString(), large.toString(), "UInt256", "00FF20", "?")),
-					true);
+			var unit = new dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition("parameter-unit",
+					model.name(), Map.of(),
+					List.of(List.of(amount.toPlainString(), large.toString(), "UInt256", "00FF20", "?")), true);
 			assertTrue(MigrationModelRunner
 					.test(connection, MigrationModelPlan.of(List.of(model), List.of()), List.of(unit)).getFirst()
 					.match());
@@ -619,9 +619,9 @@ class ClickHouseModelIntegrationTest extends ClickHouseDockerTestSupport {
 			var executor = MigrationModelExecutorResolver.resolve(connection);
 			var integer = java.math.BigInteger.ONE.shiftLeft(256).subtract(java.math.BigInteger.ONE);
 			var decimal = new java.math.BigDecimal("123456789012345678901234567890.12345678901234567890");
-			String fixture = executor.fixtureRelation(
-					new dev.sqlapp.data.schemas.migration.MigrationModelUnitTest.Fixture(List.of("s", "n", "d"),
-							List.of(List.of("a'\\b", integer, decimal)), null));
+			String fixture = executor
+					.fixtureRelation(new dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition.Fixture(
+							List.of("s", "n", "d"), List.of(List.of("a'\\b", integer, decimal)), null));
 			try (var statement = connection.createStatement();
 					var rs = statement
 							.executeQuery("SELECT hex(s),toString(n),toString(d),toTypeName(d) FROM " + fixture)) {
@@ -631,8 +631,8 @@ class ClickHouseModelIntegrationTest extends ClickHouseDockerTestSupport {
 				assertEquals(0, decimal.compareTo(new java.math.BigDecimal(rs.getString(3))));
 				assertEquals("Decimal(76,20)", rs.getString(4).replace(" ", ""));
 			}
-			String empty = executor
-					.fixtureRelation(new dev.sqlapp.data.schemas.migration.MigrationModelUnitTest.Fixture(List.of("s"),
+			String empty = executor.fixtureRelation(
+					new dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition.Fixture(List.of("s"),
 							List.of(), null));
 			assertEquals("0", scalar(connection, "SELECT count() FROM " + empty));
 		});

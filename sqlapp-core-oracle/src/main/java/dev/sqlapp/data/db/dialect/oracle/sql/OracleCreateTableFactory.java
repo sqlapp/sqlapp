@@ -42,7 +42,7 @@ public class OracleCreateTableFactory extends AbstractCreateTableFactory<OracleS
 		// Enabled inline PK/UNIQUE constraints create their backing index already.
 		// PostgreSQL metadata models both objects; emitting both fails on Oracle.
 		boolean backing = table.getConstraints().getUniqueConstraints().stream()
-				.anyMatch(constraint -> constraint.isEnable()
+				.anyMatch(constraint -> constraint.isEnabled()
 						&& (java.util.Objects.equals(index.getName(), constraint.getIndexName())
 								|| java.util.Objects.equals(index.getName(), constraint.getName()))
 						&& constraint.getColumns().stream().map(column -> column.getName()).toList()
@@ -132,7 +132,7 @@ public class OracleCreateTableFactory extends AbstractCreateTableFactory<OracleS
 			if (table.getConstraints().getPrimaryKeyConstraint() == null)
 				throw new IllegalArgumentException("Index-organized table requires a primary key: " + table.getName());
 			var primary = table.getConstraints().getPrimaryKeyConstraint();
-			if (!primary.isEnable() || primary.getDeferrability() != null
+			if (!primary.isEnabled() || primary.getDeferrability() != null
 					&& primary.getDeferrability() != dev.sqlapp.data.schemas.Deferrability.NotDeferrable)
 				throw new IllegalArgumentException(
 						"IOT requires an enabled, nondeferrable primary key: " + table.getName());

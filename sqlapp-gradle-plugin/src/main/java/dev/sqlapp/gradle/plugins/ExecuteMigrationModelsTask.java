@@ -103,9 +103,10 @@ public abstract class ExecuteMigrationModelsTask extends AbstractDbTask<ExecuteM
 	/**
 	 * Drop and recreate a model output whose kind or structure changed, together
 	 * with the selected sqlapp-managed views that depend on it, inside the run
-	 * transaction (PostgreSQL only). Indexes, grants, comments and other objects
-	 * that sqlapp does not recreate are lost; they are logged before the run.
-	 * Default false: such a change fails before any output changes.
+	 * transaction (PostgreSQL, AlloyDB and SQL Server only). Indexes, grants,
+	 * comments and other objects that sqlapp does not recreate are lost; they are
+	 * logged before the run. Default false: such a change fails before any output
+	 * changes.
 	 */
 	@Input
 	public abstract Property<Boolean> getRebuildStructure();

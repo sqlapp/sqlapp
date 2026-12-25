@@ -100,7 +100,7 @@ class PhoenixDdlOptionsTest {
 		table.getColumns().add(payload);
 		final var index = new Index("idx");
 		index.getColumns().add("payload", Order.Desc);
-		index.getIncludes().add("id");
+		index.getIncludedColumns().add("id");
 		index.getSpecifics().put(PhoenixDdlOptions.SALT_BUCKETS, "0");
 		table.getIndexes().add(index);
 		final Table restored = SchemaUtils.readXml(new java.io.StringReader(table.asXml()));
@@ -112,8 +112,8 @@ class PhoenixDdlOptionsTest {
 		final var reversed = restored.getIndexes().get(0);
 		reversed.getColumns().clear();
 		reversed.getColumns().add("id");
-		reversed.getIncludes().clear();
-		reversed.getIncludes().add("payload");
+		reversed.getIncludedColumns().clear();
+		reversed.getIncludedColumns().add("payload");
 		final String include = registry.createSql(reversed, SqlType.CREATE).get(0).getSqlText();
 		assertTrue(include.matches("(?s).*INCLUDE \\(\\s*\"details\"\\.\"payload\"\\s*\\).*"), include);
 	}

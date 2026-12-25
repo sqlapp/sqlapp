@@ -372,7 +372,7 @@ public class FirstNormalFormCommand extends AbstractCommand
 		});
 		for (Index index : table.getIndexes()) {
 			if (referencesAnyReference(index.getColumns(), removedColumnNames)
-					|| referencesAnyReference(index.getIncludes(), removedColumnNames)) {
+					|| referencesAnyReference(index.getIncludedColumns(), removedColumnNames)) {
 				throw new CommandException("An index references a repeating column: table=" + table.getName()
 						+ ", index=" + index.getName());
 			}

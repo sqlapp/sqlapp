@@ -645,7 +645,8 @@ class MySqlPartitionMaintenanceTest {
 				applyCmd.run();
 				PartitionParentApplyResult applied = applyCmd.getPartitionResult().results().getFirst();
 				assertEquals(Status.APPLIED, applied.status(), applied.message());
-				assertEquals("mysql-group:" + groupName, applyCmd.getPartitionResult().run().identity().systemIdentifier());
+				assertEquals("mysql-group:" + groupName,
+						applyCmd.getPartitionResult().run().identity().systemIdentifier());
 			}
 		}
 	}

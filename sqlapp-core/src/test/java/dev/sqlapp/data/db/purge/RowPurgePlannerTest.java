@@ -50,20 +50,22 @@ class RowPurgePlannerTest {
 		table.getColumns().add(new Column("id").setDataType(DataType.BIGINT).setNotNull(true));
 		table.getColumns().add(new Column("created_at").setDataType(DataType.DATE));
 		table.getColumns().add(new Column("status").setDataType(DataType.VARCHAR));
-		table.getIndexes().add(new Index("ix_expiry", table.getColumns().get("created_at")).setEnable(true));
+		table.getIndexes().add(new Index("ix_expiry", table.getColumns().get("created_at")).setEnabled(true));
 		return table;
 	}
 
 	private static RowPurgeTableMetadata metadata(Table table, RowPurgeBatchStrategy strategy) {
 		return new RowPurgeTableMetadata(table, RowPurgeTableMetadata.Kind.REGULAR, strategy,
-				table.getIndexes().stream().map(Index::getName).collect(Collectors.toSet()), List.of(), List.of(), List.of());
+				table.getIndexes().stream().map(Index::getName).collect(Collectors.toSet()), List.of(), List.of(),
+				List.of());
 	}
 
 	private static RowPurgePolicy policy(String id, String catalog, String schema, List<RowPurgeFilter> filters,
 			boolean requireIndex, ForeignKeyPolicy fk, boolean skipLocked) {
 		return new RowPurgePolicy(id, catalog, schema, "jobs", "created_at", ZoneId.of("UTC"),
 				new RowPurgeRetention(RowPurgeRetention.Unit.DAY, 90), null, filters, RowPurgeAction.DELETE,
-				new RowPurgePolicy.Execution(1000, 100000, Duration.ofMinutes(10), Duration.ZERO, requireIndex, fk, skipLocked, 0));
+				new RowPurgePolicy.Execution(1000, 100000, Duration.ofMinutes(10), Duration.ZERO, requireIndex, fk,
+						skipLocked, 0));
 	}
 
 	private static RowPurgePolicy policy() {
@@ -97,7 +99,7 @@ class RowPurgePlannerTest {
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, KEY)), NOW), Code.NO_UNIQUE_KEY));
 		table.getColumns().add(new Column("tenant").setDataType(DataType.INT).setNotNull(true));
 		table.getIndexes().add(new Index("uk_jobs", table.getColumns().get("tenant"), table.getColumns().get("id"))
-				.setEnable(true).setUnique(true));
+				.setEnabled(true).setUnique(true));
 		RowPurgePlan plan = planner.plan(policy(), List.of(metadata(table, KEY)), NOW);
 		assertFalse(plan.hasErrors());
 		assertEquals(List.of("tenant", "id"), plan.target().rowIdentityColumns());
@@ -112,7 +114,8 @@ class RowPurgePlannerTest {
 		primary.setEnforced(true);
 		primary.setDeferrability(Deferrability.NotDeferrable);
 		table.getConstraints().add(primary);
-		assertEquals(List.of("id"), planner.plan(policy(), List.of(metadata(table, KEY)), NOW).target().rowIdentityColumns());
+		assertEquals(List.of("id"),
+				planner.plan(policy(), List.of(metadata(table, KEY)), NOW).target().rowIdentityColumns());
 		primary.setEnforced(null);
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, KEY)), NOW), Code.NO_UNIQUE_KEY));
 		primary.setEnforced(true);
@@ -123,13 +126,13 @@ class RowPurgePlannerTest {
 	@Test
 	void rejectsPartialDisabledAndExpressionUniqueIndexes() {
 		Table table = table(null, "public");
-		Index unique = new Index("uk_jobs", table.getColumns().get("id")).setUnique(true).setEnable(true);
+		Index unique = new Index("uk_jobs", table.getColumns().get("id")).setUnique(true).setEnabled(true);
 		table.getIndexes().add(unique);
 		unique.setWhere("id > 0");
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, KEY)), NOW), Code.NO_UNIQUE_KEY));
-		unique.setWhere(null).setEnable(false);
+		unique.setWhere(null).setEnabled(false);
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, KEY)), NOW), Code.NO_UNIQUE_KEY));
-		unique.setEnable(true);
+		unique.setEnabled(true);
 		unique.getColumns().getFirst().setExpression("abs(id)");
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, KEY)), NOW), Code.NO_UNIQUE_KEY));
 	}
@@ -137,7 +140,7 @@ class RowPurgePlannerTest {
 	@Test
 	void aDeferredConstraintsBackingIndexCannotBypassTheKeyCheck() {
 		Table table = table(null, "public");
-		Index index = new Index("uk_jobs", table.getColumns().get("id")).setUnique(true).setEnable(true);
+		Index index = new Index("uk_jobs", table.getColumns().get("id")).setUnique(true).setEnabled(true);
 		table.getIndexes().add(index);
 		UniqueConstraint constraint = new UniqueConstraint("uk_jobs_constraint", false, table.getColumns().get("id"));
 		constraint.setIndexName("uk_jobs");
@@ -184,8 +187,9 @@ class RowPurgePlannerTest {
 	void onlyEqualityFiltersCanPrecedeTheExpiryColumnInAnIndex() {
 		Table table = table(null, "public");
 		table.getIndexes().clear();
-		table.getIndexes().add(new Index("ix_status_expiry", table.getColumns().get("status"),
-				table.getColumns().get("created_at")).setEnable(true));
+		table.getIndexes().add(
+				new Index("ix_status_expiry", table.getColumns().get("status"), table.getColumns().get("created_at"))
+						.setEnabled(true));
 		for (RowPurgeFilter.Operator operator : List.of(RowPurgeFilter.Operator.IN, RowPurgeFilter.Operator.NOT_EQUALS,
 				RowPurgeFilter.Operator.EQUALS)) {
 			var filter = new RowPurgeFilter("status", operator, List.of("CLOSED"));
@@ -199,14 +203,14 @@ class RowPurgePlannerTest {
 	void doesNotAssumeUnknownPartialDisabledOrIncludedIndexesAreUsable() {
 		Table table = table(null, "public");
 		Index index = table.getIndexes().getFirst();
-		var unknown = new RowPurgeTableMetadata(table, RowPurgeTableMetadata.Kind.REGULAR, NATIVE,
-				Set.of(), List.of(), List.of(), List.of());
+		var unknown = new RowPurgeTableMetadata(table, RowPurgeTableMetadata.Kind.REGULAR, NATIVE, Set.of(), List.of(),
+				List.of(), List.of());
 		assertTrue(has(planner.plan(policy(), List.of(unknown), NOW), Code.MISSING_INDEX));
 		index.setWhere("status = 'CLOSED'");
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, NATIVE)), NOW), Code.MISSING_INDEX));
-		index.setWhere(null).setEnable(false);
+		index.setWhere(null).setEnabled(false);
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, NATIVE)), NOW), Code.MISSING_INDEX));
-		index.setEnable(true);
+		index.setEnabled(true);
 		index.getColumns().getFirst().setIncludedColumn(true);
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, NATIVE)), NOW), Code.MISSING_INDEX));
 		var relaxed = policy("small", null, null, List.of(), false, ForeignKeyPolicy.DENY, false);
@@ -221,7 +225,8 @@ class RowPurgePlannerTest {
 		var valid = new RowPurgeFilter("id", RowPurgeFilter.Operator.EQUALS, List.of(new BigDecimal("10.9")));
 		var invalid = new RowPurgeFilter("id", RowPurgeFilter.Operator.EQUALS, List.of("invalid-integer"));
 		var first = policy("first", null, null, List.of(valid), true, ForeignKeyPolicy.DENY, false);
-		assertEquals(List.of(10L), planner.plan(first, List.of(metadata(table, NATIVE)), NOW).filters().getFirst().values());
+		assertEquals(List.of(10L),
+				planner.plan(first, List.of(metadata(table, NATIVE)), NOW).filters().getFirst().values());
 		var second = policy("second", null, null, List.of(invalid), true, ForeignKeyPolicy.DENY, false);
 		assertTrue(has(planner.plan(second, List.of(metadata(table, NATIVE)), NOW), Code.INVALID_FILTER));
 		table.getColumns().get("id").setConverter(value -> null);
@@ -232,13 +237,15 @@ class RowPurgePlannerTest {
 	void rejectsMissingExpiryAndFilterColumnsAndUnsupportedTypes() {
 		Table table = table(null, "public");
 		table.getColumns().get("created_at").setDataType(DataType.TIME);
-		assertEquals(RowPurgePlan.Status.UNSUPPORTED, planner.plan(policy(), List.of(metadata(table, NATIVE)), NOW).status());
+		assertEquals(RowPurgePlan.Status.UNSUPPORTED,
+				planner.plan(policy(), List.of(metadata(table, NATIVE)), NOW).status());
 		table.getColumns().remove("created_at");
 		RowPurgePlan plan = planner.plan(policy(), List.of(metadata(table, NATIVE)), NOW);
 		assertTrue(has(plan, Code.COLUMN_NOT_FOUND));
 		assertNull(plan.cutoff());
-		var missing = policy("x", null, null, List.of(new RowPurgeFilter("missing", RowPurgeFilter.Operator.IS_NULL, List.of())),
-				true, ForeignKeyPolicy.DENY, false);
+		var missing = policy("x", null, null,
+				List.of(new RowPurgeFilter("missing", RowPurgeFilter.Operator.IS_NULL, List.of())), true,
+				ForeignKeyPolicy.DENY, false);
 		assertTrue(has(planner.plan(missing, List.of(metadata(table, NATIVE)), NOW), Code.INVALID_FILTER));
 	}
 
@@ -249,11 +256,12 @@ class RowPurgePlannerTest {
 		Table child = new Table("child");
 		child.setSchemaName("public");
 		child.getColumns().add(new Column("job_id").setDataType(DataType.BIGINT));
-		ForeignKeyConstraint fk = new ForeignKeyConstraint("fk_job", child.getColumns().get("job_id"), table.getColumns().get("id"));
+		ForeignKeyConstraint fk = new ForeignKeyConstraint("fk_job", child.getColumns().get("job_id"),
+				table.getColumns().get("id"));
 		fk.setDeleteRule(rule);
 		child.getConstraints().add(fk);
-		var meta = new RowPurgeTableMetadata(table, RowPurgeTableMetadata.Kind.REGULAR, NATIVE,
-				Set.of("ix_expiry"), List.of(fk), List.of(), List.of());
+		var meta = new RowPurgeTableMetadata(table, RowPurgeTableMetadata.Kind.REGULAR, NATIVE, Set.of("ix_expiry"),
+				List.of(fk), List.of(), List.of());
 		assertTrue(has(planner.plan(policy(), List.of(meta), NOW), Code.REFERENCED_BY_FOREIGN_KEY));
 		var restrict = policy("r", null, null, List.of(), true, ForeignKeyPolicy.ALLOW_RESTRICT, false);
 		boolean cascade = rule != CascadeRule.None && rule != CascadeRule.Restrict;
@@ -262,15 +270,17 @@ class RowPurgePlannerTest {
 		RowPurgePlan allowed = planner.plan(allow, List.of(meta), NOW);
 		assertFalse(allowed.hasErrors());
 		assertTrue(has(allowed, Code.FOREIGN_KEY_PRESENT));
-		assertTrue(allowed.issues().stream().anyMatch(i -> i.message().contains("child") && i.message().contains("direct-row caps")));
+		assertTrue(allowed.issues().stream()
+				.anyMatch(i -> i.message().contains("child") && i.message().contains("direct-row caps")));
 	}
 
 	@Test
 	void retainsMetadataErrorsAndTriggerWarningsAndDoesNotInferCapabilities() {
 		Table table = table(null, "public");
-		RowPurgePlanIssue unknown = new RowPurgePlanIssue(Severity.ERROR, Code.UNSUPPORTED, "Trigger metadata unavailable");
-		var meta = new RowPurgeTableMetadata(table, RowPurgeTableMetadata.Kind.REGULAR, NATIVE,
-				Set.of("ix_expiry"), List.of(), List.of("audit_delete"), List.of(unknown));
+		RowPurgePlanIssue unknown = new RowPurgePlanIssue(Severity.ERROR, Code.UNSUPPORTED,
+				"Trigger metadata unavailable");
+		var meta = new RowPurgeTableMetadata(table, RowPurgeTableMetadata.Kind.REGULAR, NATIVE, Set.of("ix_expiry"),
+				List.of(), List.of("audit_delete"), List.of(unknown));
 		RowPurgePlan plan = planner.plan(policy(), List.of(meta), NOW);
 		assertTrue(plan.hasErrors());
 		assertTrue(has(plan, Code.DELETE_TRIGGER_PRESENT));
@@ -278,7 +288,8 @@ class RowPurgePlannerTest {
 		var skip = policy("s", null, null, List.of(), true, ForeignKeyPolicy.DENY, true);
 		assertTrue(has(planner.plan(skip, List.of(metadata(table, NATIVE)), NOW), Code.UNSUPPORTED_OPTION));
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, null)), NOW), Code.UNSUPPORTED));
-		var locator = new RowPurgeBatchStrategy("locator", RowPurgeBatchStrategy.Identity.STATEMENT_ROW_LOCATOR, true, false);
+		var locator = new RowPurgeBatchStrategy("locator", RowPurgeBatchStrategy.Identity.STATEMENT_ROW_LOCATOR, true,
+				false);
 		var partitioned = new RowPurgeTableMetadata(table, RowPurgeTableMetadata.Kind.PARTITIONED, locator,
 				Set.of("ix_expiry"), List.of(), List.of(), List.of());
 		assertTrue(has(planner.plan(policy(), List.of(partitioned), NOW), Code.UNSUPPORTED));
@@ -289,8 +300,8 @@ class RowPurgePlannerTest {
 		Table table = table(null, "public");
 		ForeignKeyConstraint fk = new ForeignKeyConstraint("fk_unknown");
 		fk.setDeleteRule((CascadeRule) null);
-		var meta = new RowPurgeTableMetadata(table, RowPurgeTableMetadata.Kind.REGULAR, NATIVE,
-				Set.of("ix_expiry"), List.of(fk), List.of(), List.of());
+		var meta = new RowPurgeTableMetadata(table, RowPurgeTableMetadata.Kind.REGULAR, NATIVE, Set.of("ix_expiry"),
+				List.of(fk), List.of(), List.of());
 		var allow = policy("c", null, null, List.of(), true, ForeignKeyPolicy.ALLOW_CASCADE, false);
 		assertTrue(has(planner.plan(allow, List.of(meta), NOW), Code.FOREIGN_KEY_RULE_UNKNOWN));
 		var unsupported = new RowPurgeTableMetadata(table, RowPurgeTableMetadata.Kind.UNSUPPORTED, NATIVE,
@@ -337,10 +348,12 @@ class RowPurgePlannerTest {
 
 	@Test
 	void distinctResolvedFiltersAreNotDuplicateTargets() {
-		var closed = policy("closed", null, null, List.of(new RowPurgeFilter("status", RowPurgeFilter.Operator.EQUALS,
-				List.of("CLOSED"))), true, ForeignKeyPolicy.DENY, false);
-		var cancelled = policy("cancelled", null, null, List.of(new RowPurgeFilter("status", RowPurgeFilter.Operator.EQUALS,
-				List.of("CANCELLED"))), true, ForeignKeyPolicy.DENY, false);
+		var closed = policy("closed", null, null,
+				List.of(new RowPurgeFilter("status", RowPurgeFilter.Operator.EQUALS, List.of("CLOSED"))), true,
+				ForeignKeyPolicy.DENY, false);
+		var cancelled = policy("cancelled", null, null,
+				List.of(new RowPurgeFilter("status", RowPurgeFilter.Operator.EQUALS, List.of("CANCELLED"))), true,
+				ForeignKeyPolicy.DENY, false);
 		var plans = planner.plan(List.of(closed, cancelled), List.of(metadata(table(null, "public"), NATIVE)), NOW);
 		assertTrue(plans.stream().allMatch(p -> !has(p, Code.DUPLICATE_TABLE_TARGET) && !p.hasErrors()));
 	}

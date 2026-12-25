@@ -185,8 +185,8 @@ public class CheckConstraint extends Constraint implements ExpressionProperty<Ch
 	}
 
 	@Override
-	public CheckConstraint setEnable(boolean bool) {
-		super.setEnable(bool);
+	public CheckConstraint setEnabled(boolean bool) {
+		super.setEnabled(bool);
 		return instance();
 	}
 

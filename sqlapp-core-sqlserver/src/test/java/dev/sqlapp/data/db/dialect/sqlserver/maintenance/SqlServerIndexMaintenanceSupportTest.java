@@ -97,9 +97,8 @@ class SqlServerIndexMaintenanceSupportTest {
 				support.rebuild(item, IndexPolicy.Rebuild.DEFAULT, 60));
 		IndexPolicy.Rebuild sort = new IndexPolicy.Rebuild(IndexPolicy.Online.OFF, null, IndexPolicy.Resumable.OFF,
 				null, true, null);
-		assertEquals("ALTER INDEX [ix_orders] ON [dbo].[order]]s] REBUILD WITH (SORT_IN_TEMPDB = ON)",
-				support.rebuild(new IndexPlanItem(index(1, 1), Action.REBUILD, false, false, null, null, List.of()),
-						sort, 60));
+		assertEquals("ALTER INDEX [ix_orders] ON [dbo].[order]]s] REBUILD WITH (SORT_IN_TEMPDB = ON)", support.rebuild(
+				new IndexPlanItem(index(1, 1), Action.REBUILD, false, false, null, null, List.of()), sort, 60));
 	}
 
 	@Test
@@ -121,16 +120,16 @@ class SqlServerIndexMaintenanceSupportTest {
 
 	@Test
 	void measureIsOneStatementWithVersionSpecificColumns() throws ReflectiveOperationException {
-		String sql2022 = support(SqlServerIndexMaintenanceSupport.environment(3, "16.0"))
-				.measureSql(List.of(1L, 2L), IndexPolicy.ScanMode.LIMITED);
+		String sql2022 = support(SqlServerIndexMaintenanceSupport.environment(3, "16.0")).measureSql(List.of(1L, 2L),
+				IndexPolicy.ScanMode.LIMITED);
 		assertTrue(sql2022.contains("t.object_id IN (1, 2)"), sql2022);
 		assertTrue(sql2022.contains("'LIMITED'"));
 		assertTrue(sql2022.contains("x.index_level = 0 AND x.alloc_unit_type_desc = 'IN_ROW_DATA'"));
 		assertTrue(sql2022.contains("sys.index_resumable_operations"));
 		assertTrue(sql2022.contains("t.is_memory_optimized"));
 
-		String sql2008 = support(SqlServerIndexMaintenanceSupport.environment(3, "10.0"))
-				.measureSql(List.of(1L), IndexPolicy.ScanMode.SAMPLED);
+		String sql2008 = support(SqlServerIndexMaintenanceSupport.environment(3, "10.0")).measureSql(List.of(1L),
+				IndexPolicy.ScanMode.SAMPLED);
 		assertFalse(sql2008.contains("sys.index_resumable_operations"));
 		assertFalse(sql2008.contains("is_memory_optimized"));
 		assertTrue(sql2008.contains("'SAMPLED'"));

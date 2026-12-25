@@ -63,7 +63,7 @@ public class OracleTriggerFactoryTest extends AbstractOracleSqlFactoryTest {
 	public void testAlter1() {
 		Trigger obj1 = getTrigger("triggerA");
 		Trigger obj2 = getTrigger("triggerB");
-		obj2.setEnable(false);
+		obj2.setEnabled(false);
 		DbObjectDifference diff = obj1.diff(obj2);
 		List<SqlOperation> list = sqlFactoryRegistry.createSql(diff);
 		SqlOperation operation = CommonUtils.first(list);
@@ -76,7 +76,7 @@ public class OracleTriggerFactoryTest extends AbstractOracleSqlFactoryTest {
 	private Trigger getTrigger(String name) {
 		Trigger obj = new Trigger(name);
 		obj.setTableName("tableA");
-		obj.setEnable(true);
+		obj.setEnabled(true);
 		obj.setStatement(getResource("trigger_statement1.sql"));
 		return obj;
 	}

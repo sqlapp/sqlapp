@@ -13,6 +13,6 @@ public class VerticaCreateUniqueConstraintFactory extends AbstractCreateUniqueCo
 	@Override
 	protected void addAfter(UniqueConstraint constraint, VerticaSqlBuilder builder) {
 		if (getDialect() instanceof dev.sqlapp.data.db.dialect.vertica.Vertica72)
-			builder.space()._add(constraint.isEnable() ? "ENABLED" : "DISABLED");
+			builder.space()._add(constraint.isEnabled() ? "ENABLED" : "DISABLED");
 	}
 }

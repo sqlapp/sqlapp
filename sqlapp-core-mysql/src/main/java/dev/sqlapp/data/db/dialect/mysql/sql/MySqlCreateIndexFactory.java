@@ -90,7 +90,7 @@ public class MySqlCreateIndexFactory extends AbstractCreateIndexFactory<MySqlSql
 		if (obj.getRemarks() != null) {
 			builder.comment().space().sqlChar(obj.getRemarks());
 		}
-		if (!obj.isEnable()) {
+		if (!obj.isEnabled()) {
 			if ("MariaDB".equalsIgnoreCase(getDialect().getProductName())) {
 				builder.space()._add("IGNORED");
 			} else {

@@ -162,6 +162,15 @@ public final class ColumnCollection extends AbstractSchemaObjectCollection<Colum
 		column.validate();
 	}
 
+	/**
+	 * A column validates only itself (its data type and domain), so an appended
+	 * column needs no validation of the existing columns.
+	 */
+	@Override
+	protected boolean supportsIncrementalAppend() {
+		return true;
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 

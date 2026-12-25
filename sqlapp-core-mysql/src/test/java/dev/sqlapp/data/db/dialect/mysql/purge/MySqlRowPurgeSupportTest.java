@@ -83,8 +83,7 @@ class MySqlRowPurgeSupportTest {
 		RowPurgePlan plan = plan(List.of(new RowPurgeFilter("status", RowPurgeFilter.Operator.IN, List.of("A", "B"))));
 		assertTrue(!plan.hasErrors(), plan.issues().toString());
 		RowPurgeStatement statement = support.deleteStatement(plan);
-		assertEquals("DELETE FROM `app`.`jobs` WHERE `created_at` < ? AND `status` IN (?, ?) LIMIT ?",
-				statement.sql());
+		assertEquals("DELETE FROM `app`.`jobs` WHERE `created_at` < ? AND `status` IN (?, ?) LIMIT ?", statement.sql());
 		assertEquals(List.of(RowPurgeStatement.Marker.CUTOFF, "A", "B", RowPurgeStatement.Marker.LIMIT),
 				statement.parameters());
 	}
@@ -113,8 +112,9 @@ class MySqlRowPurgeSupportTest {
 		// MySQL TIMESTAMP is read as TIMESTAMPVERSION; DATETIME as TIMESTAMP
 		RowPurgePlan timestamp = plan(table(DataType.TIMESTAMPVERSION), false, List.of(),
 				MySqlRowPurgeSupport.STRATEGY);
-		assertTrue(timestamp.issues().stream()
-				.anyMatch(i -> i.code() == RowPurgePlanIssue.Code.UNSUPPORTED_COLUMN_TYPE), timestamp.issues().toString());
+		assertTrue(
+				timestamp.issues().stream().anyMatch(i -> i.code() == RowPurgePlanIssue.Code.UNSUPPORTED_COLUMN_TYPE),
+				timestamp.issues().toString());
 		assertTrue(!plan(List.of()).hasErrors());
 	}
 
@@ -144,7 +144,8 @@ class MySqlRowPurgeSupportTest {
 	void onlyInnodbBaseTablesAreSupportedAndPartitioningIsRead() {
 		List<RowPurgePlanIssue> issues = new ArrayList<>();
 		assertEquals(RowPurgeTableMetadata.Kind.REGULAR, support.kind("BASE TABLE", "InnoDB", "", issues));
-		assertEquals(RowPurgeTableMetadata.Kind.PARTITIONED, support.kind("BASE TABLE", "InnoDB", "partitioned", issues));
+		assertEquals(RowPurgeTableMetadata.Kind.PARTITIONED,
+				support.kind("BASE TABLE", "InnoDB", "partitioned", issues));
 		assertTrue(issues.isEmpty());
 		assertEquals(RowPurgeTableMetadata.Kind.UNSUPPORTED, support.kind("BASE TABLE", "MyISAM", "", issues));
 		assertEquals(RowPurgeTableMetadata.Kind.UNSUPPORTED, support.kind("VIEW", null, null, issues));

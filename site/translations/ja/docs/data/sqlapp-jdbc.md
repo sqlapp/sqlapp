@@ -762,6 +762,90 @@ try {
 自分で書いたSQLでは、バージョンの検査と加算もSQLに書く必要があります。Springでは、競合は
 `OptimisticLockingFailureException` になります。
 
+### 監査値 {#audit-values}
+
+行をいつ、誰が書き込んだかを記録するプロパティに注釈を付けます。クライアントは `insert`、`update` と
+それぞれのバッチ版で値を設定します。
+
+```java
+public class Employee {
+    @DbId
+    private Long id;
+    private String name;
+    @DbCreatedAt
+    private LocalDateTime createdAt;
+    @DbUpdatedAt
+    private LocalDateTime updatedAt;
+    @DbCreatedBy
+    private String createdBy;
+    @DbUpdatedBy
+    private String updatedBy;
+    // getters and setters
+}
+
+SqlappJdbcClient jdbc = SqlappJdbcClient.builder(dataSource)
+        .auditClock(Clock.system(ZoneId.of("Asia/Tokyo")))
+        .auditActorProvider(() -> currentUser.id())
+        .register(Employee.class)
+        .build();
+```
+
+注釈を使わない場合は `EntityMapping.createdAt("createdAt")`、`updatedAt(...)`、`createdBy(...)`、
+`updatedBy(...)` を使います。プログラムで指定した役割は、その役割の注釈より優先します。1つの型が持てるのは
+役割ごとに1つのプロパティだけで、1つのプロパティが持てる役割も1つだけです。
+
+| 操作 | `@DbCreatedAt`、`@DbCreatedBy` | `@DbUpdatedAt`、`@DbUpdatedBy` |
+|---|---|---|
+| `insert`、`batchInsert` | プロパティがnullのときだけ設定します | 常に設定します |
+| `update`、`updateColumns`、`batchUpdate` | SETに含めず、保存済みの値を残します | 常に設定します。`updateColumns` で指定しなくても設定します |
+| `delete`、`batchDelete` | 設定しません | 設定しません |
+| `merge`、`insertNotExists` とそのバッチ版 | 拒否します | 拒否します |
+
+1回の呼び出しでは、すべての入力に同じ時刻と同じ実行者を使います。時計と提供関数は、値が必要な入力が
+あるときだけ呼び出すので、削除ではどちらも呼び出しません。時刻の型は `Instant`、`OffsetDateTime`、
+`LocalDateTime` です。ローカル時刻とオフセット付き時刻には時計のタイムゾーンを使います。既定の
+`Clock.systemDefaultZone()` はJVMのタイムゾーンを使うので、ホストによって値が変わることがあります。
+`LocalDateTime` は `TIMESTAMP` 列に、ほかの2つは `TIMESTAMP WITH TIME ZONE` 列に対応付けます。
+時刻は列の小数秒の桁数（Schemaの値、なければ方言の既定値）に四捨五入し、繰り上がりは次の秒に進めます。
+これにより、設定した値と保存される値が一致します。この時刻はクライアントの時刻で、コミット時刻では
+ありません。実行者の型は `String`、`UUID`、`Byte`、`Short`、`Integer`、`Long`、`BigInteger`、
+`BigDecimal` で、提供関数の値から変換します。提供関数がない、実行者がnull、または値を変換できない場合は、
+SQLを実行する前に `INVALID_INPUT` で失敗します。実行者を勝手に補うことはありません。時計と提供関数は、
+トランザクションの確認の後に呼び出し元のスレッドで実行します。そのためSpringでは現在のトランザクションの中で実行され、
+提供関数は認証済みユーザーなど、スレッドに結び付いた情報を読み取れます。
+
+可変エンティティには、[バージョン](#optimistic-locking)と同じように書き込みが成功した後で値を設定します。
+レコードの値は変わりません。どちらの場合も `result.generatedValuesOf(entity)` で値を読み取れます。
+失敗した書き込みでは何も設定しません。一致する行がなかった更新や、ドライバーが影響行数を返さなかった更新では、
+監査値を報告しません。`useDatabaseDefault` と `defaultWhenNull` にはこれらのプロパティを指定できず、
+`updateColumns` には作成時の役割のプロパティを指定できません。
+
+`@DbCreatedAt(source = AuditSource.DATABASE)` のように `source = AuditSource.DATABASE` を指定すると、
+クライアントはその列をINSERTとUPDATEに含めず、列の既定値やトリガーに値を設定させます。値は読み戻さず、
+プロパティも変更しないので、必要なときは行を読み直してください。注釈は既定値もトリガーも作りません。
+Javaスキーマ宣言は、確認を促すために `DATABASE_AUDIT_VALUE` を報告します。
+
+[オブジェクトツリー](#object-trees)と[ツリーセッション](#tree-session)は、挿入と更新をするエンティティに値を設定し、
+ルートのバッチごとに1つの時刻と実行者を使います。バッチのルートとそのすべての子孫が同じ値を使い、次のバッチは新しい値を
+取得します。エンティティにはルートのバッチを実行した時点で値を設定し、後のバッチが失敗しても元に戻しません。
+バージョンのプロパティがないツリーの更新は、一致する行がなかったことを検出しません。報告する値が保存された値であることを
+保証したい場合は、バージョンを使って更新を検査してください。
+
+Springでは、後でSpringがロールバックしたトランザクションの中で書き込んだ場合も、メモリー上の値は残ります。
+再試行する前に行を読み直してください。Spring Bootでは、`SqlappJdbcClientCustomizer` のBeanで時計と提供関数を設定します。
+
+```java
+@Bean
+SqlappJdbcClientCustomizer auditValues(Clock clock) {
+    return builder -> builder.auditClock(clock)
+            .auditActorProvider(() -> SecurityContextHolder.getContext().getAuthentication().getName());
+}
+```
+
+データ移行などで過去の値を残すときは、監査の役割を持たない、同じテーブルの別のクラスで書き込みます。
+[JavaデータからのBulk投入](#bulk-input-from-java)と[ファイルの取り込み](#importing-files)は、アプリケーションが
+監査値を設定する型を拒否し、データベースが設定する監査列をデータベースに任せます。自分で書いたSQLでは監査値を設定しません。
+
 ### マージ（UPSERT） {#merge-upsert}
 
 `merge(entity)` と `batchMerge(entities)` は、ダイアレクトのネイティブな単一文UPSERTで、主キー

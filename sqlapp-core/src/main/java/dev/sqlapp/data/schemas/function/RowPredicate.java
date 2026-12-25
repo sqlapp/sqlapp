@@ -21,6 +21,6 @@ package dev.sqlapp.data.schemas.function;
 
 import dev.sqlapp.data.schemas.Row;
 
-public interface RowPredicate extends SerializablePredicate<Row> {
+public interface RowPredicate extends java.util.function.Predicate<Row> {
 
 }

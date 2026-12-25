@@ -492,7 +492,7 @@ public final class Column extends AbstractColumn<Column>
 
 	private boolean hasDetailedCheckConstraint() {
 		CheckConstraint check = getCheckConstraint();
-		return check != null && (!isEmpty(check.getName()) || !check.isEnable() || !check.getSpecifics().isEmpty()
+		return check != null && (!isEmpty(check.getName()) || !check.isEnabled() || !check.getSpecifics().isEmpty()
 				|| check.getDeferrability() != null || !isEmpty(check.getRemarks()));
 	}
 
@@ -666,7 +666,7 @@ public final class Column extends AbstractColumn<Column>
 			table.getConstraints().getForeignKeyConstraints().forEach(fk -> bindColumns(originalName, fk.getColumns()));
 			table.getIndexes().forEach(index -> {
 				references.add(index.getColumns());
-				references.add(index.getIncludes());
+				references.add(index.getIncludedColumns());
 				addPartitioningColumns(index.getPartitioning(), references);
 			});
 			table.getConstraints().getUniqueConstraints().forEach(c -> references.add(c.getColumns()));

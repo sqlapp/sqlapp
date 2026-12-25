@@ -244,8 +244,8 @@ public class SqlServer2000 extends Dialect {
 	}
 
 	/**
-	 * Bracketed names that keep their case. Qualified names join the parts as
-	 * they are given, without quoting them.
+	 * Bracketed names that keep their case. Qualified names join the parts as they
+	 * are given, without quoting them.
 	 */
 	@Override
 	protected IdentifierSyntax createIdentifierSyntax() {

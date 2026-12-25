@@ -50,6 +50,7 @@ ext.mavenPublishedModules = [
 	':sqlapp-core-postgres',
 	':sqlapp-core-aurora-postgres',
 	':sqlapp-core-aurora-mysql',
+	':sqlapp-core-oceanbase-mysql',
 	':sqlapp-core-edb-oracle',
 	':sqlapp-core-alloydb',
 	':sqlapp-core-yugabyte',

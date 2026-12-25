@@ -21,10 +21,10 @@ import dev.sqlapp.data.db.maintenance.TableIdentity;
  * Session operations of maintenance on SQL Server 2005 and later and Azure SQL.
  * <p>
  * The run lock of a table is the application lock
- * {@code sqlapp:partition:<object id>}, the one partition maintenance takes
- * for a transaction; kinds that work in several statements take it for the
- * session ({@code @LockOwner = 'Session'}), so every kind excludes the others
- * on the same table. Session timeouts are {@code SET LOCK_TIMEOUT}, restored
+ * {@code sqlapp:partition:<object id>}, the one partition maintenance takes for
+ * a transaction; kinds that work in several statements take it for the session
+ * ({@code @LockOwner = 'Session'}), so every kind excludes the others on the
+ * same table. Session timeouts are {@code SET LOCK_TIMEOUT}, restored
  * afterwards. A read-only database, such as a readable secondary replica, is
  * refused.
  * </p>
@@ -41,8 +41,8 @@ public class SqlServerMaintenanceSessionSupport implements MaintenanceSessionSup
 	@Override
 	public String applyProblem(Connection connection) throws SQLException {
 		try (Statement st = connection.createStatement();
-				ResultSet rs = st.executeQuery(
-						"SELECT CAST(DATABASEPROPERTYEX(DB_NAME(), 'Updateability') AS nvarchar(32))")) {
+				ResultSet rs = st
+						.executeQuery("SELECT CAST(DATABASEPROPERTYEX(DB_NAME(), 'Updateability') AS nvarchar(32))")) {
 			if (rs.next() && "READ_ONLY".equalsIgnoreCase(rs.getString(1))) {
 				return "The database is read-only; maintenance needs a writable database";
 			}
@@ -51,8 +51,7 @@ public class SqlServerMaintenanceSessionSupport implements MaintenanceSessionSup
 	}
 
 	@Override
-	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
-			throws SQLException {
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName) throws SQLException {
 		if (schemaName == null || tableName == null) {
 			return null;
 		}

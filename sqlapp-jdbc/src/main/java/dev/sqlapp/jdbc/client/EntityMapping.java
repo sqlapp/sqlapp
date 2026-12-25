@@ -21,6 +21,7 @@ package dev.sqlapp.jdbc.client;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -32,10 +33,10 @@ import java.util.Set;
  * Programmatic persistence mapping of a Java type to a registered Schema table.
  * <p>
  * Annotations ({@link DbTable}, {@link DbColumn}, {@link DbId},
- * {@link DbGenerated}, {@link DbVersion}, {@link DbTransient}) and this builder
- * compile to the same binding and validation. Settings made here override the
- * annotations of the type. The Schema table, its columns and primary key stay
- * authoritative.
+ * {@link DbGenerated}, {@link DbVersion}, {@link DbTransient}, the audit
+ * annotations such as {@link DbCreatedAt}) and this builder compile to the same
+ * binding and validation. Settings made here override the annotations of the
+ * type. The Schema table, its columns and primary key stay authoritative.
  * </p>
  *
  * <pre>{@code
@@ -58,6 +59,11 @@ public final class EntityMapping<T> {
 	private String version;
 	private final Map<String, String> children = new LinkedHashMap<>();
 	private final Map<Class<?>, String> childTypes = new LinkedHashMap<>();
+	private final Map<AuditValues.Role, AuditSetting> audits = new EnumMap<>(AuditValues.Role.class);
+
+	/** A programmatic audit role. */
+	record AuditSetting(String property, AuditSource source) {
+	}
 
 	private EntityMapping(final Class<T> type) {
 		this.type = Objects.requireNonNull(type, "type");
@@ -151,12 +157,77 @@ public final class EntityMapping<T> {
 		return this;
 	}
 
+	/**
+	 * Declares the property that records when a row was inserted, like
+	 * {@link DbCreatedAt}, set by the application. It replaces the annotation of
+	 * this role.
+	 */
+	public EntityMapping<T> createdAt(final String property) {
+		return createdAt(property, AuditSource.APPLICATION);
+	}
+
+	/** Declares the created-time property with the source of its value. */
+	public EntityMapping<T> createdAt(final String property, final AuditSource source) {
+		return audit(AuditValues.Role.CREATED_AT, property, source);
+	}
+
+	/**
+	 * Declares the property that records when a row was last written, like
+	 * {@link DbUpdatedAt}, set by the application. It replaces the annotation of
+	 * this role.
+	 */
+	public EntityMapping<T> updatedAt(final String property) {
+		return updatedAt(property, AuditSource.APPLICATION);
+	}
+
+	/** Declares the updated-time property with the source of its value. */
+	public EntityMapping<T> updatedAt(final String property, final AuditSource source) {
+		return audit(AuditValues.Role.UPDATED_AT, property, source);
+	}
+
+	/**
+	 * Declares the property that records who inserted a row, like
+	 * {@link DbCreatedBy}, set by the application. It replaces the annotation of
+	 * this role.
+	 */
+	public EntityMapping<T> createdBy(final String property) {
+		return createdBy(property, AuditSource.APPLICATION);
+	}
+
+	/** Declares the creator property with the source of its value. */
+	public EntityMapping<T> createdBy(final String property, final AuditSource source) {
+		return audit(AuditValues.Role.CREATED_BY, property, source);
+	}
+
+	/**
+	 * Declares the property that records who last wrote a row, like
+	 * {@link DbUpdatedBy}, set by the application. It replaces the annotation of
+	 * this role.
+	 */
+	public EntityMapping<T> updatedBy(final String property) {
+		return updatedBy(property, AuditSource.APPLICATION);
+	}
+
+	/** Declares the last-writer property with the source of its value. */
+	public EntityMapping<T> updatedBy(final String property, final AuditSource source) {
+		return audit(AuditValues.Role.UPDATED_BY, property, source);
+	}
+
+	private EntityMapping<T> audit(final AuditValues.Role role, final String property, final AuditSource source) {
+		audits.put(role, new AuditSetting(requireName(property, "property"), Objects.requireNonNull(source, "source")));
+		return this;
+	}
+
 	/** Everything stated by this mapping, for fingerprints. */
 	String describe() {
 		final Map<String, String> childNames = new LinkedHashMap<>();
 		childTypes.forEach((child, foreignKey) -> childNames.put(child.getName(), foreignKey));
 		return java.util.Arrays.asList(type.getName(), table, schema, catalog, columns, ids, generated, excluded,
-				children, childNames, version).toString();
+				children, childNames, version, audits).toString();
+	}
+
+	Map<AuditValues.Role, AuditSetting> audits() {
+		return Collections.unmodifiableMap(audits);
 	}
 
 	Map<String, String> childrenProperties() {

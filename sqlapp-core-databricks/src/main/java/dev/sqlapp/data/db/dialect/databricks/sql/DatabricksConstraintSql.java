@@ -32,7 +32,7 @@ final class DatabricksConstraintSql {
 		if (c instanceof CheckConstraint ? Boolean.FALSE.equals(enforced) : Boolean.TRUE.equals(enforced))
 			throw new UnsupportedOperationException(
 					"Databricks enforces CHECK constraints but does not enforce PK/FK/UNIQUE constraints");
-		if (!c.isEnable() || c.getDeferrability() != null)
+		if (!c.isEnabled() || c.getDeferrability() != null)
 			throw new UnsupportedOperationException("Disabled/deferrable constraints require explicit Databricks DDL");
 		if (!(c instanceof CheckConstraint)
 				&& !((dev.sqlapp.data.db.dialect.databricks.Databricks) b.getDialect()).supportsKeyConstraints())

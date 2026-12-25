@@ -19,13 +19,12 @@
 
 package dev.sqlapp.data.schemas.function;
 
-import java.io.Serializable;
 
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
 
 @FunctionalInterface
-public interface RowValueConverter extends Serializable {
+public interface RowValueConverter {
 	/**
 	 * Applies this function to the given arguments.
 	 *

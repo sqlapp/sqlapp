@@ -637,7 +637,7 @@ payload.getSpecifics().put("phoenix.columnFamily", "details");
 table.getColumns().add(payload);
 Index index = new Index("idx_events");
 index.getColumns().add("created_at", Order.Desc);
-index.getIncludes().add("payload");
+index.getIncludedColumns().add("payload");
 table.getIndexes().add(index);
 ```
 

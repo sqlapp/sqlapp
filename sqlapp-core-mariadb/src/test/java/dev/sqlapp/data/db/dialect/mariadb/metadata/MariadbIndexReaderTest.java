@@ -83,7 +83,7 @@ class MariadbIndexReaderTest {
 		assertEquals(2, indexes.size());
 		assertNotEquals(indexes.get(0).getTableName(), indexes.get(1).getTableName());
 		for (Index index : indexes) {
-			assertFalse(index.isEnable());
+			assertFalse(index.isEnabled());
 			assertEquals("payload", index.getColumns().get(0).getName());
 			assertEquals(Order.Desc, index.getColumns().get(0).getOrder());
 			assertEquals(12L, index.getColumns().get(0).getLength());
@@ -95,7 +95,7 @@ class MariadbIndexReaderTest {
 			table.getIndexes().add(index);
 			Table restored = SchemaUtils.readXml(new java.io.StringReader(table.asXml()));
 			Index restoredIndex = restored.getIndexes().get(0);
-			assertFalse(restoredIndex.isEnable());
+			assertFalse(restoredIndex.isEnabled());
 			String ddl = DialectResolver.getInstance().getDialect("MariaDB", 10, 8, 0).createSqlFactoryRegistry()
 					.createSql(restoredIndex, SqlType.CREATE).get(0).getSqlText();
 			assertTrue(ddl.contains("IGNORED"), ddl);
@@ -107,7 +107,7 @@ class MariadbIndexReaderTest {
 	@Test
 	void absentLegacyIgnoredColumnAndExplicitNoKeepIndexEnabled() {
 		for (Reader reader : List.of(new Reader(5, null), new Reader(6, "NO"))) {
-			assertTrue(reader.read().stream().allMatch(Index::isEnable));
+			assertTrue(reader.read().stream().allMatch(Index::isEnabled));
 			assertEquals(1, reader.queries);
 		}
 	}

@@ -550,8 +550,8 @@ class SchemaDeclarationTest {
 		assertTrue(SchemaDeclaration.builder().declare(Account.class).build().structuralFingerprint()
 				.equals(SchemaDeclaration.builder().declare(Account.class).build().structuralFingerprint()));
 		assertFalse(
-				SchemaDeclaration.builder().declare(Account.class).build().structuralFingerprint()
-						.equals(SchemaDeclaration.builder().declare(AccountRenamed.class).build().structuralFingerprint()),
+				SchemaDeclaration.builder().declare(Account.class).build().structuralFingerprint().equals(
+						SchemaDeclaration.builder().declare(AccountRenamed.class).build().structuralFingerprint()),
 				"CHECK declarations are part of the declaration fingerprint");
 	}
 
@@ -758,8 +758,7 @@ class SchemaDeclarationTest {
 	}
 
 	private static List<String> notes(final SchemaDeclarationResult result, final Code code) {
-		return result.notes().stream().filter(n -> n.code() == code).map(n -> n.object() + ": " + n.message())
-				.toList();
+		return result.notes().stream().filter(n -> n.code() == code).map(n -> n.object() + ": " + n.message()).toList();
 	}
 
 	@Test
@@ -851,8 +850,8 @@ class SchemaDeclarationTest {
 		assertEquals(first.managedScope().sequences(), kept.managedScope().sequences());
 		assertTrue(codes(kept).contains(Code.NO_LONGER_DECLARED), kept.notes().toString());
 
-		final SchemaDeclarationResult dropped = SchemaDeclaration.builder().declare(OrderWithout.class)
-				.completeScope().build().compile(kept.candidate(), kept.managedScope());
+		final SchemaDeclarationResult dropped = SchemaDeclaration.builder().declare(OrderWithout.class).completeScope()
+				.build().compile(kept.candidate(), kept.managedScope());
 		assertNull(sequence(dropped.candidate()));
 		assertTrue(dropped.managedScope().sequences().isEmpty());
 		assertTrue(notes(dropped, Code.DROPPED).stream().anyMatch(n -> n.startsWith("drop sequence order_no_seq")),
@@ -872,16 +871,18 @@ class SchemaDeclarationTest {
 	@Test
 	void unsafeSequenceDropsAreRejected() {
 		final SchemaDeclarationResult first = SchemaDeclaration.builder().declare(OrderUsing.class).build().compile();
-		assertError(errors(SchemaDeclaration.builder().declare(OrderUsing.class).drop(SchemaDrop.sequence(
-				"order_no_seq")), first.candidate(), first.managedScope()), "still declares it");
-		assertError(errors(SchemaDeclaration.builder().declare(OrderUsingOnly.class).completeScope(),
-				first.candidate(), first.managedScope()), "drop sequence order_no_seq", "still used by [orders.no]");
+		assertError(
+				errors(SchemaDeclaration.builder().declare(OrderUsing.class).drop(SchemaDrop.sequence("order_no_seq")),
+						first.candidate(), first.managedScope()),
+				"still declares it");
+		assertError(errors(SchemaDeclaration.builder().declare(OrderUsingOnly.class).completeScope(), first.candidate(),
+				first.managedScope()), "drop sequence order_no_seq", "still used by [orders.no]");
 		// Dropping the column and the sequence together could run in the wrong order.
-		assertError(errors(SchemaDeclaration.builder().declare(OrderWithout.class).completeScope(),
-				first.candidate(), first.managedScope()), "in the same run that stops [orders.no]");
+		assertError(errors(SchemaDeclaration.builder().declare(OrderWithout.class).completeScope(), first.candidate(),
+				first.managedScope()), "in the same run that stops [orders.no]");
 		// Two runs: the column first, then the sequence.
-		final SchemaDeclarationResult columnDropped = SchemaDeclaration.builder().declare(Order.class)
-				.completeScope().build().compile(first.candidate(), first.managedScope());
+		final SchemaDeclarationResult columnDropped = SchemaDeclaration.builder().declare(Order.class).completeScope()
+				.build().compile(first.candidate(), first.managedScope());
 		assertNull(table(columnDropped.candidate(), "orders").getColumns().get("no"));
 		final SchemaDeclarationResult sequenceDropped = SchemaDeclaration.builder().declare(OrderWithout.class)
 				.completeScope().build().compile(columnDropped.candidate(), columnDropped.managedScope());
@@ -890,8 +891,10 @@ class SchemaDeclarationTest {
 		// A sequence that no Bean declared is not managed.
 		final Schema exported = (Schema) ((Catalog) first.candidate()).getSchemas().get(0).clone();
 		exported.getSequences().add(new dev.sqlapp.data.schemas.Sequence("legacy_seq"));
-		assertError(errors(SchemaDeclaration.builder().declare(OrderUsing.class).drop(SchemaDrop.sequence(
-				"legacy_seq")), exported, first.managedScope()), "drop sequence legacy_seq", "not managed");
+		assertError(
+				errors(SchemaDeclaration.builder().declare(OrderUsing.class).drop(SchemaDrop.sequence("legacy_seq")),
+						exported, first.managedScope()),
+				"drop sequence legacy_seq", "not managed");
 
 		assertThrows(IllegalArgumentException.class,
 				() -> new SchemaDrop(null, null, "orders", SchemaDrop.Kind.SEQUENCE, "s"));
@@ -949,7 +952,10 @@ class SchemaDeclarationTest {
 			@DbGenerated(sequence = "ORDER_NO_SEQ") @DbColumn(defaultValue = "NEXT VALUE FOR ORDER_NO_SEQ") Long no) {
 	}
 
-	/** H2 without sequence preallocation, as a database where sqlapp cannot fetch values first. */
+	/**
+	 * H2 without sequence preallocation, as a database where sqlapp cannot fetch
+	 * values first.
+	 */
 	private static final class NoPreallocationH2 extends dev.sqlapp.data.db.dialect.h2.H2_220 {
 		NoPreallocationH2() {
 			super(() -> null);
@@ -1100,8 +1106,8 @@ class SchemaDeclarationTest {
 	void structuralAnnotationValuesChangeTheFingerprint() {
 		final String order = SchemaDeclaration.builder().declare(Order.class).build().structuralFingerprint();
 		assertEquals(order, SchemaDeclaration.builder().declare(Order.class).build().structuralFingerprint());
-		assertNotEquals(order, SchemaDeclaration.builder().declare(Order.class).database("H2", 2, 3).build()
-				.structuralFingerprint());
+		assertNotEquals(order,
+				SchemaDeclaration.builder().declare(Order.class).database("H2", 2, 3).build().structuralFingerprint());
 		assertTrue(order.startsWith("sha256:"), order);
 		assertEquals(2, SchemaDeclaration.FINGERPRINT_VERSION);
 	}
@@ -1112,8 +1118,8 @@ class SchemaDeclarationTest {
 	@DbIndex(name = "ux_staff_email", properties = "email", unique = true, where = "deleted_at IS NULL")
 	@DbIndex(name = "ix_staff_dept", properties = "deptId", includes = { "name", "email" })
 	@DbIndex(name = "ix_staff_dept_all", properties = "deptId")
-	record Staff(@DbId int id, Integer deptId, @DbColumn(length = 50) String name,
-			@DbColumn(length = 50) String email, @DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
+	record Staff(@DbId int id, Integer deptId, @DbColumn(length = 50) String name, @DbColumn(length = 50) String email,
+			@DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
 	}
 
 	/** The keys of both indexes change; nothing else is stated. */
@@ -1161,7 +1167,9 @@ class SchemaDeclarationTest {
 			@DbColumn(length = 50) String email, @DbColumn(scale = 6) java.time.LocalDateTime deletedAt) {
 	}
 
-	/** ix_staff_dept keeps the baseline payload "name, email" but makes name a key. */
+	/**
+	 * ix_staff_dept keeps the baseline payload "name, email" but makes name a key.
+	 */
 	@DbTable("staff")
 	@DbIndex(name = "ix_staff_dept", properties = { "deptId", "name" })
 	record StaffOverlap(@DbId int id, Integer deptId, @DbColumn(length = 50) String name,
@@ -1179,7 +1187,7 @@ class SchemaDeclarationTest {
 	}
 
 	private static List<String> includes(final Index index) {
-		return index.getIncludes().stream().map(dev.sqlapp.data.schemas.ReferenceColumn::getName).toList();
+		return index.getIncludedColumns().stream().map(dev.sqlapp.data.schemas.ReferenceColumn::getName).toList();
 	}
 
 	@Test
@@ -1209,10 +1217,11 @@ class SchemaDeclarationTest {
 		assertEquals("deleted_at IS NULL", email.getWhere());
 		assertEquals(List.of("email", "name"), includes(staff.getIndexes().get("ix_staff_dept")));
 
-		final Table cleared = table(postgres(StaffCleared.class).build()
-				.compile(first.candidate(), first.managedScope()).candidate(), "staff");
+		final Table cleared = table(
+				postgres(StaffCleared.class).build().compile(first.candidate(), first.managedScope()).candidate(),
+				"staff");
 		assertNull(cleared.getIndexes().get("ux_staff_email").getWhere());
-		assertTrue(cleared.getIndexes().get("ix_staff_dept").getIncludes().isEmpty());
+		assertTrue(cleared.getIndexes().get("ix_staff_dept").getIncludedColumns().isEmpty());
 
 		assertError(errors(postgres(StaffRepeated.class), first.candidate(), first.managedScope()),
 				"already has the index ix_staff_dept_all");
@@ -1240,8 +1249,8 @@ class SchemaDeclarationTest {
 		assertError(errors, "ux_staff_email", "cannot be created on H2", "WHERE predicate");
 		assertError(errors, "ix_staff_dept", "cannot be created on H2", "included columns");
 		// SQL Server 2008 and later write both.
-		final Table staff = table(SchemaDeclaration.builder().declare(Staff.class).database("Microsoft SQL Server", 16, 0)
-				.build().compile().candidate(), "staff");
+		final Table staff = table(SchemaDeclaration.builder().declare(Staff.class)
+				.database("Microsoft SQL Server", 16, 0).build().compile().candidate(), "staff");
 		assertEquals("deleted_at IS NULL", staff.getIndexes().get("ux_staff_email").getWhere());
 	}
 
@@ -1254,7 +1263,8 @@ class SchemaDeclarationTest {
 		// The same text with other spacing keeps the baseline text.
 		final SchemaDeclarationResult same = postgres(StaffSameText.class).build().compile(first.candidate(),
 				first.managedScope());
-		assertEquals("deleted_at IS NULL", table(same.candidate(), "staff").getIndexes().get("ux_staff_email").getWhere());
+		assertEquals("deleted_at IS NULL",
+				table(same.candidate(), "staff").getIndexes().get("ux_staff_email").getWhere());
 		// The previous reviewed candidate: the managed predicate is replaced.
 		final SchemaDeclarationResult changed = postgres(StaffNarrowed.class).build().compile(first.candidate(),
 				first.managedScope(), BaselineProvenance.DECLARATION_CANDIDATE);
@@ -1276,8 +1286,8 @@ class SchemaDeclarationTest {
 						.of(List.of(new ColumnRenameDeclaration(null, null, "staff", "name", "full_name", null))))
 				.build().compile(first.candidate(), first.managedScope());
 		final Table staff = table(renamed.candidate(), "staff");
-		assertEquals(List.of("email", "full_name"), includes(staff.getIndexes().get("ix_staff_dept")).stream().sorted()
-				.toList());
+		assertEquals(List.of("email", "full_name"),
+				includes(staff.getIndexes().get("ix_staff_dept")).stream().sorted().toList());
 		assertTrue(codes(renamed).contains(Code.EXPRESSION_ON_RENAMED_TABLE), renamed.notes()::toString);
 	}
 }

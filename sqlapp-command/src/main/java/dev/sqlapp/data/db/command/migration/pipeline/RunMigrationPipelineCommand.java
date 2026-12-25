@@ -318,7 +318,8 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			final var executor = dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver.resolve(connection);
 			if (!inputs.models().transform().steps().isEmpty() && !executor.supportsTreeSteps()) {
 				throw new IllegalArgumentException(
-						"The model YAML has tree steps, which this engine does not run;" + " use a PostgreSQL engine.");
+						"The model YAML has tree steps, which this engine does not run;"
+								+ " use PostgreSQL, AlloyDB or SQL Server.");
 			}
 			if (!executor.supportsTransactions()) {
 				executor.validateModels(connection, inputs.models().plan().models());

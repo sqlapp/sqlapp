@@ -4,21 +4,21 @@
 	<schemas>
 		<schema name="INFORMATION_SCHEMA">
 			<views>
-				<view name="ADMINISTRABLE_ROLE_AUTHORIZATIONS" readonly="true">
+				<view name="ADMINISTRABLE_ROLE_AUTHORIZATIONS" readOnly="true">
 					<columns>
 						<column name="GRANTEE" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="ROLE_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="IS_GRANTABLE" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="APPLICABLE_ROLES" readonly="true">
+				<view name="APPLICABLE_ROLES" readOnly="true">
 					<columns>
 						<column name="GRANTEE" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="ROLE_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="IS_GRANTABLE" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="ASSERTIONS" readonly="true">
+				<view name="ASSERTIONS" readOnly="true">
 					<columns>
 						<column name="CONSTRAINT_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="CONSTRAINT_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -27,13 +27,13 @@
 						<column name="INITIALLY_DEFERRED" dataType="DOMAIN" dataTypeName="YES_OR_NO"/>
 					</columns>
 				</view>
-				<view name="AUTHORIZATIONS" readonly="true">
+				<view name="AUTHORIZATIONS" readOnly="true">
 					<columns>
 						<column name="AUTHORIZATION_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="AUTHORIZATION_TYPE" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="CHARACTER_SETS" readonly="true">
+				<view name="CHARACTER_SETS" readOnly="true">
 					<columns>
 						<column name="CHARACTER_SET_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="CHARACTER_SET_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -45,7 +45,7 @@
 						<column name="DEFAULT_COLLATE_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="CHECK_CONSTRAINTS" readonly="true">
+				<view name="CHECK_CONSTRAINTS" readOnly="true">
 					<columns>
 						<column name="CONSTRAINT_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="CONSTRAINT_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -53,7 +53,7 @@
 						<column name="CHECK_CLAUSE" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="CHECK_CONSTRAINT_ROUTINE_USAGE" readonly="true">
+				<view name="CHECK_CONSTRAINT_ROUTINE_USAGE" readOnly="true">
 					<columns>
 						<column name="CONSTRAINT_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="CONSTRAINT_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -63,7 +63,7 @@
 						<column name="SPECIFIC_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="COLLATIONS" readonly="true">
+				<view name="COLLATIONS" readOnly="true">
 					<columns>
 						<column name="COLLATION_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="COLLATION_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -71,7 +71,7 @@
 						<column name="PAD_ATTRIBUTE" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="COLUMNS" readonly="true">
+				<view name="COLUMNS" readOnly="true">
 					<columns>
 						<column name="TABLE_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TABLE_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -125,7 +125,7 @@
 						<column name="DECLARED_NUMERIC_SCALE" dataType="DOMAIN" dataTypeName="CARDINAL_NUMBER"/>
 					</columns>
 				</view>
-				<view name="COLUMN_COLUMN_USAGE" readonly="true">
+				<view name="COLUMN_COLUMN_USAGE" readOnly="true">
 					<columns>
 						<column name="TABLE_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TABLE_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -134,7 +134,7 @@
 						<column name="DEPENDENT_COLUMN" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="COLUMN_DOMAIN_USAGE" readonly="true">
+				<view name="COLUMN_DOMAIN_USAGE" readOnly="true">
 					<columns>
 						<column name="DOMAIN_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="DOMAIN_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -145,7 +145,7 @@
 						<column name="COLUMN_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="COLUMN_PRIVILEGES" readonly="true">
+				<view name="COLUMN_PRIVILEGES" readOnly="true">
 					<columns>
 						<column name="GRANTOR" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="GRANTEE" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -157,7 +157,7 @@
 						<column name="IS_GRANTABLE" dataType="DOMAIN" dataTypeName="YES_OR_NO"/>
 					</columns>
 				</view>
-				<view name="COLUMN_UDT_USAGE" readonly="true">
+				<view name="COLUMN_UDT_USAGE" readOnly="true">
 					<columns>
 						<column name="UDT_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="UDT_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -168,7 +168,7 @@
 						<column name="COLUMN_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="CONSTRAINT_COLUMN_USAGE" readonly="true">
+				<view name="CONSTRAINT_COLUMN_USAGE" readOnly="true">
 					<columns>
 						<column name="TABLE_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TABLE_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -179,7 +179,7 @@
 						<column name="CONSTRAINT_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="CONSTRAINT_PERIOD_USAGE" readonly="true">
+				<view name="CONSTRAINT_PERIOD_USAGE" readOnly="true">
 					<columns>
 						<column name="TABLE_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TABLE_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -190,7 +190,7 @@
 						<column name="CONSTRAINT_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="CONSTRAINT_TABLE_USAGE" readonly="true">
+				<view name="CONSTRAINT_TABLE_USAGE" readOnly="true">
 					<columns>
 						<column name="TABLE_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TABLE_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -200,7 +200,7 @@
 						<column name="CONSTRAINT_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="DATA_TYPE_PRIVILEGES" readonly="true">
+				<view name="DATA_TYPE_PRIVILEGES" readOnly="true">
 					<columns>
 						<column name="OBJECT_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="OBJECT_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -209,7 +209,7 @@
 						<column name="DTD_IDENTIFIER" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="DOMAINS" readonly="true">
+				<view name="DOMAINS" readOnly="true">
 					<columns>
 						<column name="DOMAIN_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="DOMAIN_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -237,7 +237,7 @@
 						<column name="DECLARED_NUMERIC_SCALE" dataType="DOMAIN" dataTypeName="CARDINAL_NUMBER"/>
 					</columns>
 				</view>
-				<view name="DOMAIN_CONSTRAINTS" readonly="true">
+				<view name="DOMAIN_CONSTRAINTS" readOnly="true">
 					<columns>
 						<column name="CONSTRAINT_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="CONSTRAINT_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -249,7 +249,7 @@
 						<column name="INITIALLY_DEFERRED" dataType="DOMAIN" dataTypeName="YES_OR_NO"/>
 					</columns>
 				</view>
-				<view name="ELEMENT_TYPES" readonly="true">
+				<view name="ELEMENT_TYPES" readOnly="true">
 					<columns>
 						<column name="OBJECT_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="OBJECT_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -284,17 +284,17 @@
 						<column name="DECLARED_NUMERIC_SCALE" dataType="DOMAIN" dataTypeName="CARDINAL_NUMBER"/>
 					</columns>
 				</view>
-				<view name="ENABLED_ROLES" readonly="true">
+				<view name="ENABLED_ROLES" readOnly="true">
 					<columns>
 						<column name="ROLE_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="INFORMATION_SCHEMA_CATALOG_NAME" readonly="true">
+				<view name="INFORMATION_SCHEMA_CATALOG_NAME" readOnly="true">
 					<columns>
 						<column name="CATALOG_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="JARS" readonly="true">
+				<view name="JARS" readOnly="true">
 					<columns>
 						<column name="JAR_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="JAR_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -302,7 +302,7 @@
 						<column name="JAR_PATH" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="JAR_JAR_USAGE" readonly="true">
+				<view name="JAR_JAR_USAGE" readOnly="true">
 					<columns>
 						<column name="PATH_JAR_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="PATH_JAR_SCHAMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -312,7 +312,7 @@
 						<column name="JAR_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="KEY_COLUMN_USAGE" readonly="true">
+				<view name="KEY_COLUMN_USAGE" readOnly="true">
 					<columns>
 						<column name="CONSTRAINT_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="CONSTRAINT_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -325,7 +325,7 @@
 						<column name="POSITION_IN_UNIQUE_CONSTRAINT" dataType="DOMAIN" dataTypeName="CARDINAL_NUMBER"/>
 					</columns>
 				</view>
-				<view name="KEY_PERIOD_USAGE" readonly="true">
+				<view name="KEY_PERIOD_USAGE" readOnly="true">
 					<columns>
 						<column name="CONSTRAINT_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="CONSTRAINT_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -336,7 +336,7 @@
 						<column name="PERIOD_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="PARAMETERS" readonly="true">
+				<view name="PARAMETERS" readOnly="true">
 					<columns>
 						<column name="SPECIFIC_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="SPECIFIC_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -380,7 +380,7 @@
 						<column name="DECLARED_NUMERIC_SCALE" dataType="DOMAIN" dataTypeName="CARDINAL_NUMBER"/>
 					</columns>
 				</view>
-				<view name="PERIODS" readonly="true">
+				<view name="PERIODS" readOnly="true">
 					<columns>
 						<column name="TABLE_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TABLE_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -390,7 +390,7 @@
 						<column name="END_COLUMN_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="REFERENTIAL_CONSTRAINTS" readonly="true">
+				<view name="REFERENTIAL_CONSTRAINTS" readOnly="true">
 					<columns>
 						<column name="CONSTRAINT_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="CONSTRAINT_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -403,7 +403,7 @@
 						<column name="DELETE_RULE" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="ROLE_AUTHORIZATION_DESCRIPTORS" readonly="true">
+				<view name="ROLE_AUTHORIZATION_DESCRIPTORS" readOnly="true">
 					<columns>
 						<column name="ROLE_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="GRANTEE" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -411,7 +411,7 @@
 						<column name="IS_GRANTABLE" dataType="DOMAIN" dataTypeName="YES_OR_NO"/>
 					</columns>
 				</view>
-				<view name="ROLE_COLUMN_GRANTS" readonly="true">
+				<view name="ROLE_COLUMN_GRANTS" readOnly="true">
 					<columns>
 						<column name="GRANTOR" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="GRANTEE" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -423,7 +423,7 @@
 						<column name="IS_GRANTABLE" dataType="DOMAIN" dataTypeName="YES_OR_NO"/>
 					</columns>
 				</view>
-				<view name="ROLE_ROUTINE_GRANTS" readonly="true">
+				<view name="ROLE_ROUTINE_GRANTS" readOnly="true">
 					<columns>
 						<column name="GRANTOR" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="GRANTEE" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -437,7 +437,7 @@
 						<column name="IS_GRANTABLE" dataType="DOMAIN" dataTypeName="YES_OR_NO"/>
 					</columns>
 				</view>
-				<view name="ROLE_TABLE_GRANTS" readonly="true">
+				<view name="ROLE_TABLE_GRANTS" readOnly="true">
 					<columns>
 						<column name="GRANTOR" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="GRANTEE" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -449,7 +449,7 @@
 						<column name="WITH_HIERARCHY" dataType="DOMAIN" dataTypeName="YES_OR_NO"/>
 					</columns>
 				</view>
-				<view name="ROLE_UDT_GRANTS" readonly="true">
+				<view name="ROLE_UDT_GRANTS" readOnly="true">
 					<columns>
 						<column name="GRANTOR" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="GRANTEE" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -460,7 +460,7 @@
 						<column name="IS_GRANTABLE" dataType="DOMAIN" dataTypeName="YES_OR_NO"/>
 					</columns>
 				</view>
-				<view name="ROLE_USAGE_GRANTS" readonly="true">
+				<view name="ROLE_USAGE_GRANTS" readOnly="true">
 					<columns>
 						<column name="GRANTOR" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="GRANTEE" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -472,7 +472,7 @@
 						<column name="IS_GRANTABLE" dataType="DOMAIN" dataTypeName="YES_OR_NO"/>
 					</columns>
 				</view>
-				<view name="ROUTINES" readonly="true">
+				<view name="ROUTINES" readOnly="true">
 					<columns>
 						<column name="SPECIFIC_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="SPECIFIC_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -564,7 +564,7 @@
 						<column name="RESULT_CAST_DECLARED_NUMERIC_SCALE" dataType="DOMAIN" dataTypeName="CARDINAL_NUMBER"/>
 					</columns>
 				</view>
-				<view name="ROUTINE_COLUMN_USAGE" readonly="true">
+				<view name="ROUTINE_COLUMN_USAGE" readOnly="true">
 					<columns>
 						<column name="SPECIFIC_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="SPECIFIC_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -578,7 +578,7 @@
 						<column name="COLUMN_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="ROUTINE_JAR_USAGE" readonly="true">
+				<view name="ROUTINE_JAR_USAGE" readOnly="true">
 					<columns>
 						<column name="SPECIFIC_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="SPECIFIC_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -588,7 +588,7 @@
 						<column name="JAR_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="ROUTINE_PERIOD_USAGE" readonly="true">
+				<view name="ROUTINE_PERIOD_USAGE" readOnly="true">
 					<columns>
 						<column name="SPECIFIC_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="SPECIFIC_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -602,7 +602,7 @@
 						<column name="PERIOD_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="ROUTINE_PRIVILEGES" readonly="true">
+				<view name="ROUTINE_PRIVILEGES" readOnly="true">
 					<columns>
 						<column name="GRANTOR" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="GRANTEE" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -616,7 +616,7 @@
 						<column name="IS_GRANTABLE" dataType="DOMAIN" dataTypeName="YES_OR_NO"/>
 					</columns>
 				</view>
-				<view name="ROUTINE_ROUTINE_USAGE" readonly="true">
+				<view name="ROUTINE_ROUTINE_USAGE" readOnly="true">
 					<columns>
 						<column name="SPECIFIC_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="SPECIFIC_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -626,7 +626,7 @@
 						<column name="ROUTINE_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="ROUTINE_SEQUENCE_USAGE" readonly="true">
+				<view name="ROUTINE_SEQUENCE_USAGE" readOnly="true">
 					<columns>
 						<column name="SPECIFIC_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="SPECIFIC_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -636,7 +636,7 @@
 						<column name="SEQUENCE_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="ROUTINE_TABLE_USAGE" readonly="true">
+				<view name="ROUTINE_TABLE_USAGE" readOnly="true">
 					<columns>
 						<column name="SPECIFIC_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="SPECIFIC_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -649,7 +649,7 @@
 						<column name="TABLE_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="SCHEMATA" readonly="true">
+				<view name="SCHEMATA" readOnly="true">
 					<columns>
 						<column name="CATALOG_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="SCHEMA_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -660,7 +660,7 @@
 						<column name="SQL_PATH" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="SEQUENCES" readonly="true">
+				<view name="SEQUENCES" readOnly="true">
 					<columns>
 						<column name="SEQUENCE_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="SEQUENCE_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -681,7 +681,7 @@
 						<column name="NEXT_VALUE" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="SQL_FEATURES" readonly="true">
+				<view name="SQL_FEATURES" readOnly="true">
 					<columns>
 						<column name="FEATURE_ID" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 						<column name="FEATURE_NAME" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
@@ -692,7 +692,7 @@
 						<column name="COMMENTS" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="SQL_IMPLEMENTATION_INFO" readonly="true">
+				<view name="SQL_IMPLEMENTATION_INFO" readOnly="true">
 					<columns>
 						<column name="IMPLEMENTATION_INFO_ID" dataType="DOMAIN" dataTypeName="CARDINAL_NUMBER"/>
 						<column name="IMPLEMENTATION_INFO_NAME" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
@@ -701,7 +701,7 @@
 						<column name="COMMENTS" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="SQL_PACKAGES" readonly="true">
+				<view name="SQL_PACKAGES" readOnly="true">
 					<columns>
 						<column name="ID" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 						<column name="NAME" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
@@ -710,7 +710,7 @@
 						<column name="COMMENTS" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="SQL_PARTS" readonly="true">
+				<view name="SQL_PARTS" readOnly="true">
 					<columns>
 						<column name="PART" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 						<column name="NAME" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
@@ -719,7 +719,7 @@
 						<column name="COMMENTS" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="SQL_SIZING" readonly="true">
+				<view name="SQL_SIZING" readOnly="true">
 					<columns>
 						<column name="SIZING_ID" dataType="DOMAIN" dataTypeName="CARDINAL_NUMBER"/>
 						<column name="SIZING_NAME" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
@@ -727,7 +727,7 @@
 						<column name="COMMENTS" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="SQL_SIZING_PROFILES" readonly="true">
+				<view name="SQL_SIZING_PROFILES" readOnly="true">
 					<columns>
 						<column name="SIZING_ID" dataType="DOMAIN" dataTypeName="CARDINAL_NUMBER"/>
 						<column name="SIZING_NAME" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
@@ -737,7 +737,7 @@
 						<column name="COMMENTS" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_BESTROWIDENTIFIER" readonly="true">
+				<view name="SYSTEM_BESTROWIDENTIFIER" readOnly="true">
 					<columns>
 						<column name="SCOPE" dataType="SMALLINT"/>
 						<column name="COLUMN_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -754,7 +754,7 @@
 						<column name="IN_KEY" dataType="BOOLEAN"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_CACHEINFO" readonly="true">
+				<view name="SYSTEM_CACHEINFO" readOnly="true">
 					<columns>
 						<column name="CACHE_FILE" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 						<column name="MAX_CACHE_COUNT" dataType="DOMAIN" dataTypeName="CARDINAL_NUMBER"/>
@@ -765,7 +765,7 @@
 						<column name="FILE_FREE_POS" dataType="DOMAIN" dataTypeName="CARDINAL_NUMBER"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_COLUMNS" readonly="true">
+				<view name="SYSTEM_COLUMNS" readOnly="true">
 					<columns>
 						<column name="TABLE_CAT" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TABLE_SCHEM" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -793,7 +793,7 @@
 						<column name="IS_GENERATEDCOLUMN" dataType="DOMAIN" dataTypeName="YES_OR_NO"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_COLUMN_SEQUENCE_USAGE" readonly="true">
+				<view name="SYSTEM_COLUMN_SEQUENCE_USAGE" readOnly="true">
 					<columns>
 						<column name="TABLE_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TABLE_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -804,7 +804,7 @@
 						<column name="SEQUENCE_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_COMMENTS" readonly="true">
+				<view name="SYSTEM_COMMENTS" readOnly="true">
 					<columns>
 						<column name="OBJECT_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="OBJECT_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -814,7 +814,7 @@
 						<column name="COMMENT" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_CONNECTION_PROPERTIES" readonly="true">
+				<view name="SYSTEM_CONNECTION_PROPERTIES" readOnly="true">
 					<columns>
 						<column name="NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="MAX_LEN" dataType="INT"/>
@@ -822,7 +822,7 @@
 						<column name="DESCRIPTION" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_CROSSREFERENCE" readonly="true">
+				<view name="SYSTEM_CROSSREFERENCE" readOnly="true">
 					<columns>
 						<column name="PKTABLE_CAT" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="PKTABLE_SCHEM" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -840,7 +840,7 @@
 						<column name="DEFERRABILITY" dataType="SMALLINT"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_INDEXINFO" readonly="true">
+				<view name="SYSTEM_INDEXINFO" readOnly="true">
 					<columns>
 						<column name="TABLE_CAT" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TABLE_SCHEM" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -858,7 +858,7 @@
 						<column name="ROW_CARDINALITY" dataType="INT"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_INDEXSTATS" readonly="true">
+				<view name="SYSTEM_INDEXSTATS" readOnly="true">
 					<columns>
 						<column name="TABLE_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TABLE_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -874,7 +874,7 @@
 						<column name="VERSION" dataType="DOMAIN" dataTypeName="CARDINAL_NUMBER"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_KEY_INDEX_USAGE" readonly="true">
+				<view name="SYSTEM_KEY_INDEX_USAGE" readOnly="true">
 					<columns>
 						<column name="CONSTRAINT_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="CONSTRAINT_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -884,7 +884,7 @@
 						<column name="INDEX_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_PRIMARYKEYS" readonly="true">
+				<view name="SYSTEM_PRIMARYKEYS" readOnly="true">
 					<columns>
 						<column name="TABLE_CAT" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TABLE_SCHEM" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -894,7 +894,7 @@
 						<column name="PK_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_PROCEDURECOLUMNS" readonly="true">
+				<view name="SYSTEM_PROCEDURECOLUMNS" readOnly="true">
 					<columns>
 						<column name="PROCEDURE_CAT" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="PROCEDURE_SCHEM" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -918,7 +918,7 @@
 						<column name="SPECIFIC_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_PROCEDURES" readonly="true">
+				<view name="SYSTEM_PROCEDURES" readOnly="true">
 					<columns>
 						<column name="PROCEDURE_CAT" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="PROCEDURE_SCHEM" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -932,7 +932,7 @@
 						<column name="FUNCTION_TYPE" dataType="INT"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_PROPERTIES" readonly="true">
+				<view name="SYSTEM_PROPERTIES" readOnly="true">
 					<columns>
 						<column name="PROPERTY_SCOPE" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 						<column name="PROPERTY_NAMESPACE" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
@@ -941,14 +941,14 @@
 						<column name="PROPERTY_CLASS" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_SCHEMAS" readonly="true">
+				<view name="SYSTEM_SCHEMAS" readOnly="true">
 					<columns>
 						<column name="TABLE_SCHEM" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TABLE_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="IS_DEFAULT" dataType="BOOLEAN"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_SEQUENCES" readonly="true">
+				<view name="SYSTEM_SEQUENCES" readOnly="true">
 					<columns>
 						<column name="SEQUENCE_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="SEQUENCE_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -968,13 +968,13 @@
 						<column name="NEXT_VALUE" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_SESSIONINFO" readonly="true">
+				<view name="SYSTEM_SESSIONINFO" readOnly="true">
 					<columns>
 						<column name="KEY" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 						<column name="VALUE" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_SESSIONS" readonly="true">
+				<view name="SYSTEM_SESSIONS" readOnly="true">
 					<columns>
 						<column name="SESSION_ID" dataType="DOMAIN" dataTypeName="CARDINAL_NUMBER"/>
 						<column name="CONNECTED" dataType="DOMAIN" dataTypeName="TIME_STAMP"/>
@@ -992,7 +992,7 @@
 						<column name="LATCH_COUNT" dataType="DOMAIN" dataTypeName="CARDINAL_NUMBER"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_SYNONYMS" readonly="true">
+				<view name="SYSTEM_SYNONYMS" readOnly="true">
 					<columns>
 						<column name="SYNONYM_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="SYNONYM_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1003,7 +1003,7 @@
 						<column name="OBJECT_TYPE" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_TABLES" readonly="true">
+				<view name="SYSTEM_TABLES" readOnly="true">
 					<columns>
 						<column name="TABLE_CAT" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TABLE_SCHEM" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1020,7 +1020,7 @@
 						<column name="COMMIT_ACTION" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_TABLESTATS" readonly="true">
+				<view name="SYSTEM_TABLESTATS" readOnly="true">
 					<columns>
 						<column name="TABLE_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TABLE_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1033,12 +1033,12 @@
 						<column name="USED_MEMORY" dataType="DOMAIN" dataTypeName="CARDINAL_NUMBER"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_TABLETYPES" readonly="true">
+				<view name="SYSTEM_TABLETYPES" readOnly="true">
 					<columns>
 						<column name="TABLE_TYPE" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_TEXTTABLES" readonly="true">
+				<view name="SYSTEM_TEXTTABLES" readOnly="true">
 					<columns>
 						<column name="TABLE_CAT" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TABLE_SCHEM" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1055,7 +1055,7 @@
 						<column name="IS_DESC" dataType="BOOLEAN"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_TYPEINFO" readonly="true">
+				<view name="SYSTEM_TYPEINFO" readOnly="true">
 					<columns>
 						<column name="TYPE_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="DATA_TYPE" dataType="SMALLINT"/>
@@ -1078,7 +1078,7 @@
 						<column name="INTERVAL_PRECISION" dataType="INT"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_UDTATTRIBUTES" readonly="true">
+				<view name="SYSTEM_UDTATTRIBUTES" readOnly="true">
 					<columns>
 						<column name="TYPE_CAT" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TYPE_SCHEM" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1103,7 +1103,7 @@
 						<column name="SOURCE_DATA_TYPE" dataType="SMALLINT"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_UDTS" readonly="true">
+				<view name="SYSTEM_UDTS" readOnly="true">
 					<columns>
 						<column name="TYPE_CAT" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TYPE_SCHEM" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1114,7 +1114,7 @@
 						<column name="BASE_TYPE" dataType="SMALLINT"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_USERS" readonly="true">
+				<view name="SYSTEM_USERS" readOnly="true">
 					<columns>
 						<column name="USER_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="ADMIN" dataType="BOOLEAN"/>
@@ -1123,7 +1123,7 @@
 						<column name="PASSWORD_DIGEST" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="SYSTEM_VERSIONCOLUMNS" readonly="true">
+				<view name="SYSTEM_VERSIONCOLUMNS" readOnly="true">
 					<columns>
 						<column name="SCOPE" dataType="INT"/>
 						<column name="COLUMN_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1138,7 +1138,7 @@
 						<column name="TABLE_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="TABLES" readonly="true">
+				<view name="TABLES" readOnly="true">
 					<columns>
 						<column name="TABLE_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TABLE_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1154,7 +1154,7 @@
 						<column name="COMMIT_ACTION" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="TABLE_CONSTRAINTS" readonly="true">
+				<view name="TABLE_CONSTRAINTS" readOnly="true">
 					<columns>
 						<column name="CONSTRAINT_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="CONSTRAINT_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1167,7 +1167,7 @@
 						<column name="INITIALLY_DEFERRED" dataType="DOMAIN" dataTypeName="YES_OR_NO"/>
 					</columns>
 				</view>
-				<view name="TABLE_PRIVILEGES" readonly="true">
+				<view name="TABLE_PRIVILEGES" readOnly="true">
 					<columns>
 						<column name="GRANTOR" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="GRANTEE" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1179,7 +1179,7 @@
 						<column name="WITH_HIERARCHY" dataType="DOMAIN" dataTypeName="YES_OR_NO"/>
 					</columns>
 				</view>
-				<view name="TRANSLATIONS" readonly="true">
+				<view name="TRANSLATIONS" readOnly="true">
 					<columns>
 						<column name="TRANSLATION_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TRANSLATION_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1195,7 +1195,7 @@
 						<column name="TRANSLATION_SOURCE_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="TRIGGERED_UPDATE_COLUMNS" readonly="true">
+				<view name="TRIGGERED_UPDATE_COLUMNS" readOnly="true">
 					<columns>
 						<column name="TRIGGER_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TRIGGER_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1206,7 +1206,7 @@
 						<column name="EVENT_OBJECT_COLUMN" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="TRIGGERS" readonly="true">
+				<view name="TRIGGERS" readOnly="true">
 					<columns>
 						<column name="TRIGGER_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TRIGGER_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1227,7 +1227,7 @@
 						<column name="CREATED" dataType="DOMAIN" dataTypeName="TIME_STAMP"/>
 					</columns>
 				</view>
-				<view name="TRIGGER_COLUMN_USAGE" readonly="true">
+				<view name="TRIGGER_COLUMN_USAGE" readOnly="true">
 					<columns>
 						<column name="TRIGGER_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TRIGGER_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1238,7 +1238,7 @@
 						<column name="COLUMN_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="TRIGGER_PERIOD_USAGE" readonly="true">
+				<view name="TRIGGER_PERIOD_USAGE" readOnly="true">
 					<columns>
 						<column name="TRIGGER_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TRIGGER_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1249,7 +1249,7 @@
 						<column name="PERIOD_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="TRIGGER_ROUTINE_USAGE" readonly="true">
+				<view name="TRIGGER_ROUTINE_USAGE" readOnly="true">
 					<columns>
 						<column name="TRIGGER_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TRIGGER_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1259,7 +1259,7 @@
 						<column name="SPECIFIC_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="TRIGGER_SEQUENCE_USAGE" readonly="true">
+				<view name="TRIGGER_SEQUENCE_USAGE" readOnly="true">
 					<columns>
 						<column name="TRIGGER_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TRIGGER_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1269,7 +1269,7 @@
 						<column name="SEQUENCE_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="TRIGGER_TABLE_USAGE" readonly="true">
+				<view name="TRIGGER_TABLE_USAGE" readOnly="true">
 					<columns>
 						<column name="TRIGGER_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TRIGGER_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1279,7 +1279,7 @@
 						<column name="TABLE_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="UDT_PRIVILEGES" readonly="true">
+				<view name="UDT_PRIVILEGES" readOnly="true">
 					<columns>
 						<column name="GRANTOR" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="GRANTEE" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1290,7 +1290,7 @@
 						<column name="IS_GRANTABLE" dataType="DOMAIN" dataTypeName="YES_OR_NO"/>
 					</columns>
 				</view>
-				<view name="USAGE_PRIVILEGES" readonly="true">
+				<view name="USAGE_PRIVILEGES" readOnly="true">
 					<columns>
 						<column name="GRANTOR" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="GRANTEE" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1302,7 +1302,7 @@
 						<column name="IS_GRANTABLE" dataType="DOMAIN" dataTypeName="YES_OR_NO"/>
 					</columns>
 				</view>
-				<view name="USER_DEFINED_TYPES" readonly="true">
+				<view name="USER_DEFINED_TYPES" readOnly="true">
 					<columns>
 						<column name="USER_DEFINED_TYPE_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="USER_DEFINED_TYPE_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1342,7 +1342,7 @@
 						<column name="JAVA_INTERFACE" dataType="DOMAIN" dataTypeName="CHARACTER_DATA"/>
 					</columns>
 				</view>
-				<view name="VIEWS" readonly="true">
+				<view name="VIEWS" readOnly="true">
 					<columns>
 						<column name="TABLE_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="TABLE_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1356,7 +1356,7 @@
 						<column name="IS_TRIGGER_INSERTABLE_INTO" dataType="DOMAIN" dataTypeName="YES_OR_NO"/>
 					</columns>
 				</view>
-				<view name="VIEW_COLUMN_USAGE" readonly="true">
+				<view name="VIEW_COLUMN_USAGE" readOnly="true">
 					<columns>
 						<column name="VIEW_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="VIEW_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1367,7 +1367,7 @@
 						<column name="COLUMN_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="VIEW_PERIOD_USAGE" readonly="true">
+				<view name="VIEW_PERIOD_USAGE" readOnly="true">
 					<columns>
 						<column name="VIEW_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="VIEW_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1378,7 +1378,7 @@
 						<column name="PERIOD_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="VIEW_ROUTINE_USAGE" readonly="true">
+				<view name="VIEW_ROUTINE_USAGE" readOnly="true">
 					<columns>
 						<column name="VIEW_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="VIEW_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1388,7 +1388,7 @@
 						<column name="SPECIFIC_NAME" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 					</columns>
 				</view>
-				<view name="VIEW_TABLE_USAGE" readonly="true">
+				<view name="VIEW_TABLE_USAGE" readOnly="true">
 					<columns>
 						<column name="VIEW_CATALOG" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
 						<column name="VIEW_SCHEMA" dataType="DOMAIN" dataTypeName="SQL_IDENTIFIER"/>
@@ -1411,7 +1411,7 @@
 		</schema>
 		<schema name="PUBLIC">
 			<tables>
-				<table name="changelog" readonly="false" tableType="Memory">
+				<table name="changelog" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="change_number" dataType="BIGINT" notNull="true"/>
 						<column name="applied_by" dataType="VARCHAR" length="255"/>
@@ -1440,7 +1440,7 @@
 		</schema>
 		<schema name="SYSTEM_LOBS">
 			<tables>
-				<table name="BLOCKS" readonly="false" tableType="Memory">
+				<table name="BLOCKS" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="BLOCK_ADDR" dataType="INT"/>
 						<column name="BLOCK_COUNT" dataType="INT" notNull="true"/>
@@ -1467,7 +1467,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="LOBS" readonly="false" tableType="Memory">
+				<table name="LOBS" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="BLOCK_ADDR" dataType="INT" notNull="true"/>
 						<column name="BLOCK_COUNT" dataType="INT" notNull="true"/>
@@ -1502,7 +1502,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="LOB_IDS" readonly="false" tableType="Memory">
+				<table name="LOB_IDS" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="LOB_ID" dataType="BIGINT"/>
 						<column name="LOB_LENGTH" dataType="BIGINT" notNull="true"/>
@@ -1530,7 +1530,7 @@
 					</indexes>
 					<rows/>
 				</table>
-				<table name="PARTS" readonly="false" tableType="Memory">
+				<table name="PARTS" readOnly="false" tableType="Memory">
 					<columns>
 						<column name="BLOCK_COUNT" dataType="INT" notNull="true"/>
 						<column name="BLOCK_OFFSET" dataType="INT"/>

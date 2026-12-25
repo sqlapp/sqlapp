@@ -549,7 +549,8 @@ class MariadbPartitionMaintenanceDockerTest {
 		noPriv.setRunDirectory(runs.toFile());
 		noPriv.setAllowedOperations(ALL_EXPIRY);
 		assertThrows(CommandException.class, noPriv::run);
-		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, noPriv.getPartitionResult().results().get(0).expiry().status());
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED,
+				noPriv.getPartitionResult().results().get(0).expiry().status());
 
 		// Root detaches successfully
 		ApplyMaintenanceCommand detach = new ApplyMaintenanceCommand();
@@ -558,7 +559,8 @@ class MariadbPartitionMaintenanceDockerTest {
 		detach.setRunDirectory(runs.toFile());
 		detach.setAllowedOperations(ALL_EXPIRY);
 		detach.run();
-		assertEquals(PartitionExpiryResult.Status.APPLIED, detach.getPartitionResult().results().get(0).expiry().status());
+		assertEquals(PartitionExpiryResult.Status.APPLIED,
+				detach.getPartitionResult().results().get(0).expiry().status());
 
 		// Create view referencing the detached table -> drop must be refused
 		String viewName = "v_" + oldPart;

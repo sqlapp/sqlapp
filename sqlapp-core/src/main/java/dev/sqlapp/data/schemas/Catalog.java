@@ -38,7 +38,7 @@ import dev.sqlapp.data.schemas.properties.CollationProperty;
 import dev.sqlapp.data.schemas.properties.ColumnPrivilegesProperty;
 import dev.sqlapp.data.schemas.properties.DisplayNameProperty;
 import dev.sqlapp.data.schemas.properties.DisplayRemarksProperty;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaModelProperty;
 import dev.sqlapp.data.schemas.properties.NameProperty;
 import dev.sqlapp.data.schemas.properties.ProductProperties;
 import dev.sqlapp.data.schemas.properties.RemarksProperty;
@@ -73,14 +73,14 @@ import dev.sqlapp.util.StaxWriter;
 public final class Catalog extends AbstractBaseDbObject<Catalog>
 		implements NameProperty<Catalog>, DisplayNameProperty<Catalog>, RemarksProperty<Catalog>,
 		DisplayRemarksProperty<Catalog>, CaseSensitiveProperty<Catalog>, ProductProperties<Catalog>,
-		CharacterSemanticsProperty<Catalog>, CharacterSetProperty<Catalog>, CollationProperty<Catalog>, Sortable,
+		CharacterSemanticsProperty<Catalog>, CharacterSetProperty<Catalog>, CollationProperty<Catalog>, Sortable<DbObject<?>>,
 		Mergeable<Catalog>, SchemasProperty<Catalog>, PublicSynonymsProperty<Catalog>, PublicDbLinksProperty<Catalog>,
 		UsersProperty<Catalog>, RolesProperty<Catalog>, TableSpacesProperty<Catalog>, DirectoriesProperty<Catalog>,
 		PartitionFunctionsProperty<Catalog>, PartitionSchemesProperty<Catalog>, AssembliesProperty<Catalog>,
 		ObjectPrivilegesProperty<Catalog>, RoutinePrivilegesProperty<Catalog>, UserPrivilegesProperty<Catalog>,
 		ColumnPrivilegesProperty<Catalog>, RolePrivilegesProperty<Catalog>, SchemaPrivilegesProperty<Catalog>,
 		RoleMembersProperty<Catalog>, SettingsProperty<Catalog>, HasParent<CatalogCollection>,
-		RowIteratorHandlerProperty {
+		RowIteratorHandlerProperty<Catalog> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1L;
@@ -174,8 +174,8 @@ public final class Catalog extends AbstractBaseDbObject<Catalog>
 
 	private Map<String, AbstractDbObjectCollection> getObjectMap() {
 		Map<String, AbstractDbObjectCollection> map = linkedMap();
-		Set<ISchemaProperty> schemaProperties = SchemaUtils.getSchemaObjectProperties(this.getClass());
-		for (ISchemaProperty schemaProperty : schemaProperties) {
+		Set<SchemaModelProperty> schemaProperties = SchemaUtils.getSchemaObjectProperties(this.getClass());
+		for (SchemaModelProperty schemaProperty : schemaProperties) {
 			map.put(schemaProperty.getLabel(), (AbstractDbObjectCollection) schemaProperty.getValue(this));
 		}
 		return map;
@@ -716,10 +716,7 @@ public final class Catalog extends AbstractBaseDbObject<Catalog>
 	@Override
 	public void sort() {
 		for (Map.Entry<String, AbstractDbObjectCollection> entry : this.objectMap.entrySet()) {
-			if (entry.getValue() instanceof Sortable) {
-				Sortable sortable = (Sortable) entry.getValue();
-				sortable.sort();
-			}
+			entry.getValue().sort();
 		}
 	}
 
@@ -730,12 +727,9 @@ public final class Catalog extends AbstractBaseDbObject<Catalog>
 	 */
 	@SuppressWarnings("unchecked")
 	@Override
-	public void sort(Comparator comparator) {
+	public void sort(final Comparator<? super DbObject<?>> comparator) {
 		for (Map.Entry<String, AbstractDbObjectCollection> entry : this.objectMap.entrySet()) {
-			if (entry.getValue() instanceof Sortable) {
-				Sortable sortable = (Sortable) entry.getValue();
-				sortable.sort(comparator);
-			}
+			entry.getValue().sort(comparator);
 		}
 	}
 
@@ -756,19 +750,21 @@ public final class Catalog extends AbstractBaseDbObject<Catalog>
 	 * @param rowIteratorHandler the rowIteratorHandler to set
 	 */
 	@Override
-	public void setRowIteratorHandler(RowIteratorHandler rowIteratorHandler) {
+	public Catalog setRowIteratorHandler(RowIteratorHandler rowIteratorHandler) {
 		getSchemas().setRowIteratorHandler(rowIteratorHandler);
+		return this;
 	}
 
 	/**
 	 * @param addDbObjectFilter the addDbObjectFilter to set
 	 */
-	public void setAddDbObjectFilter(AddDbObjectPredicate addDbObjectFilter) {
+	public Catalog setAddDbObjectFilter(AddDbObjectPredicate addDbObjectFilter) {
 		this.getSchemas().setAddDbObjectPredicate(addDbObjectFilter);
 		for (Map.Entry<String, AbstractDbObjectCollection> entry : this.objectMap.entrySet()) {
 			AbstractDbObjectCollection target = entry.getValue();
 			target.setAddDbObjectPredicate(addDbObjectFilter);
 		}
+		return this;
 	}
 
 	/*

@@ -30,10 +30,11 @@ class IndexPlannerTest {
 			true);
 
 	/** SQL Server 2022 Standard: no online rebuild. */
-	static final IndexEnvironment STANDARD_2022 = new IndexEnvironment("SQL Server", 16, false, true, true, true,
-			true);
+	static final IndexEnvironment STANDARD_2022 = new IndexEnvironment("SQL Server", 16, false, true, true, true, true);
 
-	/** SQL Server 2012 Enterprise: online, no single partition online, no resumable. */
+	/**
+	 * SQL Server 2012 Enterprise: online, no single partition online, no resumable.
+	 */
 	static final IndexEnvironment ENTERPRISE_2012 = new IndexEnvironment("SQL Server", 11, true, true, false, false,
 			false);
 
@@ -71,14 +72,14 @@ class IndexPlannerTest {
 	void indexesThatAreNotMaintainedAreExcludedWithAReason() {
 		IndexPolicy policy = new IndexPolicy("p");
 		IndexMeasurement base = index(90, 5000);
-		IndexMeasurement heap = new IndexMeasurement("dbo", "orders", 100, null, 0, IndexKind.HEAP, 1, 1, false, 0,
-				0, null, 1, false, false, true, false, false, false, null, null);
-		IndexMeasurement columnstore = new IndexMeasurement("dbo", "orders", 100, "cci", 1, IndexKind.COLUMNSTORE, 1,
-				1, false, 0, 0, null, 1, false, false, true, false, false, false, null, null);
+		IndexMeasurement heap = new IndexMeasurement("dbo", "orders", 100, null, 0, IndexKind.HEAP, 1, 1, false, 0, 0,
+				null, 1, false, false, true, false, false, false, null, null);
+		IndexMeasurement columnstore = new IndexMeasurement("dbo", "orders", 100, "cci", 1, IndexKind.COLUMNSTORE, 1, 1,
+				false, 0, 0, null, 1, false, false, true, false, false, false, null, null);
 		IndexMeasurement disabled = new IndexMeasurement("dbo", "orders", 100, "ix", 2, IndexKind.NONCLUSTERED, 1, 1,
 				false, 0, 0, null, 1, true, false, true, false, false, false, null, null);
-		IndexMeasurement memory = new IndexMeasurement("dbo", "orders", 100, "ix", 2, IndexKind.HASH, 1, 1, false, 0,
-				0, null, 1, false, false, true, true, false, false, null, null);
+		IndexMeasurement memory = new IndexMeasurement("dbo", "orders", 100, "ix", 2, IndexKind.HASH, 1, 1, false, 0, 0,
+				null, 1, false, false, true, true, false, false, null, null);
 		for (IndexMeasurement m : List.of(heap, columnstore, disabled, memory)) {
 			IndexPlanItem item = IndexPlanner.decide(policy, ENTERPRISE_2022, m);
 			assertEquals(Action.EXCLUDED, item.action(), m.kind().name());
@@ -89,8 +90,8 @@ class IndexPlannerTest {
 
 	@Test
 	void moreThanOneMeasurementRowIsInvalid() {
-		IndexMeasurement twice = new IndexMeasurement("dbo", "orders", 100, "ix", 2, IndexKind.NONCLUSTERED, 1, 1,
-				true, 50, 5000, null, 2, false, false, true, false, false, false, null, null);
+		IndexMeasurement twice = new IndexMeasurement("dbo", "orders", 100, "ix", 2, IndexKind.NONCLUSTERED, 1, 1, true,
+				50, 5000, null, 2, false, false, true, false, false, false, null, null);
 		IndexPolicyResult result = IndexPlanner.plan(new IndexPolicy("p"), ENTERPRISE_2022,
 				List.of(new TableIdentity(100, "dbo", "orders")), List.of(twice), List.of());
 		assertEquals(Action.INVALID, result.items().getFirst().action());
@@ -104,8 +105,9 @@ class IndexPlannerTest {
 		assertEquals(Action.REORGANIZE, item.action());
 		assertTrue(item.reasons().getFirst().contains("no online rebuild"), item.reasons().toString());
 
-		IndexPlanItem skipped = IndexPlanner.decide(policy(new Rebuild(Online.REQUIRED, OfflineFallback.SKIP, null,
-				null, false, null)), STANDARD_2022, index(50, 5000));
+		IndexPlanItem skipped = IndexPlanner.decide(
+				policy(new Rebuild(Online.REQUIRED, OfflineFallback.SKIP, null, null, false, null)), STANDARD_2022,
+				index(50, 5000));
 		assertEquals(Action.SKIPPED, skipped.action());
 	}
 
@@ -122,8 +124,9 @@ class IndexPlannerTest {
 
 	@Test
 	void onlineOffIsOfflineWithoutFallback() {
-		IndexPlanItem item = IndexPlanner.decide(policy(new Rebuild(Online.OFF, null, Resumable.OFF, null, false,
-				null)), ENTERPRISE_2022, index(50, 5000));
+		IndexPlanItem item = IndexPlanner.decide(
+				policy(new Rebuild(Online.OFF, null, Resumable.OFF, null, false, null)), ENTERPRISE_2022,
+				index(50, 5000));
 		assertEquals(Action.REBUILD, item.action());
 		assertTrue(item.offlineRebuild());
 		assertNull(item.fallback());
@@ -131,8 +134,8 @@ class IndexPlannerTest {
 
 	@Test
 	void reorganizeWithoutPageLocksBecomesAnOnlineRebuildOrIsSkipped() {
-		IndexMeasurement noPageLocks = new IndexMeasurement("dbo", "orders", 100, "ix", 2, IndexKind.NONCLUSTERED, 1,
-				1, true, 20, 5000, null, 1, false, false, false, false, false, false, null, null);
+		IndexMeasurement noPageLocks = new IndexMeasurement("dbo", "orders", 100, "ix", 2, IndexKind.NONCLUSTERED, 1, 1,
+				true, 20, 5000, null, 1, false, false, false, false, false, false, null, null);
 		IndexPlanItem online = IndexPlanner.decide(new IndexPolicy("p"), ENTERPRISE_2022, noPageLocks);
 		assertEquals(Action.REBUILD, online.action());
 		assertTrue(online.online());
@@ -148,14 +151,14 @@ class IndexPlannerTest {
 		assertTrue(item2012.online());
 		assertFalse(item2012.resumable());
 		// 2012: one partition cannot be rebuilt online
-		IndexMeasurement partition = new IndexMeasurement("dbo", "orders", 100, "ix", 2, IndexKind.NONCLUSTERED, 3,
-				12, true, 50, 5000, null, 1, false, false, true, false, false, false, null, null);
+		IndexMeasurement partition = new IndexMeasurement("dbo", "orders", 100, "ix", 2, IndexKind.NONCLUSTERED, 3, 12,
+				true, 50, 5000, null, 1, false, false, true, false, false, false, null, null);
 		assertEquals(Action.REORGANIZE, IndexPlanner.decide(new IndexPolicy("p"), ENTERPRISE_2012, partition).action());
 		assertEquals(Action.REBUILD, IndexPlanner.decide(new IndexPolicy("p"), ENTERPRISE_2022, partition).action());
 		// 2008 R2: (max) data cannot be rebuilt online
 		IndexEnvironment r2 = new IndexEnvironment("SQL Server", 10, true, false, false, false, false);
-		IndexMeasurement max = new IndexMeasurement("dbo", "orders", 100, "pk", 1, IndexKind.CLUSTERED, 1, 1, true,
-				50, 5000, null, 1, false, false, true, false, false, true, null, null);
+		IndexMeasurement max = new IndexMeasurement("dbo", "orders", 100, "pk", 1, IndexKind.CLUSTERED, 1, 1, true, 50,
+				5000, null, 1, false, false, true, false, false, true, null, null);
 		assertEquals(Action.REORGANIZE, IndexPlanner.decide(new IndexPolicy("p"), r2, max).action());
 		assertTrue(IndexPlanner.decide(new IndexPolicy("p"), ENTERPRISE_2012, max).online());
 	}
@@ -187,8 +190,8 @@ class IndexPlannerTest {
 	void lowPriorityNeedsWholeMinutes() {
 		assertThrows(IllegalArgumentException.class,
 				() -> new IndexPolicy.LowPriority(Duration.ofSeconds(90), IndexPolicy.AbortAfterWait.SELF));
-		assertEquals(IndexPolicy.AbortAfterWait.NONE, new IndexPolicy.LowPriority(Duration.ofMinutes(5), null)
-				.abortAfterWait());
+		assertEquals(IndexPolicy.AbortAfterWait.NONE,
+				new IndexPolicy.LowPriority(Duration.ofMinutes(5), null).abortAfterWait());
 	}
 
 	@Test
@@ -200,16 +203,17 @@ class IndexPlannerTest {
 		Map<String, List<TableIdentity>> selected = IndexPlanner.select(List.of(
 				new IndexPolicy("all", List.of(), List.of("dbo.staging_*", "nothing_*"), 1000, 10, 30, null, null,
 						null),
-				new IndexPolicy("named", List.of("customers", "orders", "missing"), List.of(), 1000, 10, 30, null,
-						null, null)),
+				new IndexPolicy("named", List.of("customers", "orders", "missing"), List.of(), 1000, 10, 30, null, null,
+						null)),
 				tables, issues);
 		assertEquals(List.of(4L, 1L, 3L), selected.get("all").stream().map(TableIdentity::id).toList());
 		assertEquals(List.of(IndexPlanIssue.Code.EXCLUDE_MATCHES_NOTHING),
 				issues.get("all").stream().map(IndexPlanIssue::code).toList());
 		// customers matches case-insensitively; orders is in two schemas
 		assertEquals(List.of(4L), selected.get("named").stream().map(TableIdentity::id).toList());
-		assertEquals(List.of(IndexPlanIssue.Code.AMBIGUOUS_TABLE, IndexPlanIssue.Code.TABLE_NOT_FOUND,
-				IndexPlanIssue.Code.DUPLICATE_POLICY_TABLE),
+		assertEquals(
+				List.of(IndexPlanIssue.Code.AMBIGUOUS_TABLE, IndexPlanIssue.Code.TABLE_NOT_FOUND,
+						IndexPlanIssue.Code.DUPLICATE_POLICY_TABLE),
 				issues.get("named").stream().map(IndexPlanIssue::code).toList());
 	}
 
@@ -221,8 +225,8 @@ class IndexPlannerTest {
 		assertNull(plan.drift("p", m, Action.REORGANIZE));
 		assertNull(plan.drift("p", m, Action.NONE));
 		assertTrue(plan.drift("p", m, Action.REBUILD).startsWith("DRIFTED"));
-		IndexMeasurement other = new IndexMeasurement("dbo", "orders", 100, "ix_new", 3, IndexKind.NONCLUSTERED, 1,
-				1, true, 50, 5000, null, 1, false, false, true, false, false, false, null, null);
+		IndexMeasurement other = new IndexMeasurement("dbo", "orders", 100, "ix_new", 3, IndexKind.NONCLUSTERED, 1, 1,
+				true, 50, 5000, null, 1, false, false, true, false, false, false, null, null);
 		assertNull(plan.drift("p", other, Action.NONE));
 		assertTrue(plan.drift("p", other, Action.REORGANIZE).startsWith("DRIFTED"));
 		assertTrue(plan.drift("q", m, Action.NONE) != null);

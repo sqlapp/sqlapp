@@ -375,7 +375,8 @@ class SpannerIndexOptionsReaderTest {
 		assertEquals(2, reader.queries);
 		for (var index : indexes) {
 			assertEquals(List.of("first", "later"), index.getColumns().stream().map(ReferenceColumn::getName).toList());
-			assertEquals(List.of("payload"), index.getIncludes().stream().map(ReferenceColumn::getName).toList());
+			assertEquals(List.of("payload"),
+					index.getIncludedColumns().stream().map(ReferenceColumn::getName).toList());
 			final var table = new Table(index.getTableName()).setSchemaName(index.getSchemaName());
 			table.getIndexes().add(index);
 			final Table restored = SchemaUtils.readXml(new java.io.StringReader(table.asXml()));

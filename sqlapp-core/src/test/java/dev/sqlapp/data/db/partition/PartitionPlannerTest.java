@@ -303,8 +303,8 @@ class PartitionPlannerTest {
 	void validatesThePolicy() {
 		assertThrows(IllegalArgumentException.class, () -> monthly(-1, null));
 		assertThrows(IllegalArgumentException.class, () -> monthly(1, 0));
-		assertThrows(IllegalArgumentException.class, () -> new PartitionPolicy("p", null, "events",
-				PartitionInterval.MONTH, TOKYO, 1, -1, null));
+		assertThrows(IllegalArgumentException.class,
+				() -> new PartitionPolicy("p", null, "events", PartitionInterval.MONTH, TOKYO, 1, -1, null));
 		assertThrows(IllegalArgumentException.class,
 				() -> new PartitionPolicy(" ", null, "events", PartitionInterval.DAY, TOKYO, 1, null, null));
 		assertThrows(IllegalArgumentException.class,
@@ -332,8 +332,7 @@ class PartitionPlannerTest {
 	}
 
 	private static PartitionPolicy expiring(Integer maxPerRun) {
-		return new PartitionPolicy("events-monthly", null, "events", PartitionInterval.MONTH, TOKYO, 0,
-				2, null,
+		return new PartitionPolicy("events-monthly", null, "events", PartitionInterval.MONTH, TOKYO, 0, 2, null,
 				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, maxPerRun));
 	}
 
@@ -453,8 +452,7 @@ class PartitionPlannerTest {
 	}
 
 	private static PartitionPolicy concurrentPolicy() {
-		return new PartitionPolicy("events-monthly", null, "events", PartitionInterval.MONTH, TOKYO, 0,
-				2, null,
+		return new PartitionPolicy("events-monthly", null, "events", PartitionInterval.MONTH, TOKYO, 0, 2, null,
 				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.CONCURRENTLY, null));
 	}
 
@@ -527,8 +525,7 @@ class PartitionPlannerTest {
 	}
 
 	private static PartitionPolicy finalizing(int maxPerRun) {
-		return new PartitionPolicy("events-monthly", null, "events", PartitionInterval.MONTH, TOKYO, 0,
-				2, null,
+		return new PartitionPolicy("events-monthly", null, "events", PartitionInterval.MONTH, TOKYO, 0, 2, null,
 				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.CONCURRENTLY, maxPerRun, true));
 	}
 

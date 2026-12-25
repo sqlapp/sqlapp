@@ -151,21 +151,32 @@ final class TreePlan {
 		return plan;
 	}
 
-	/** Columns supplied by Java values or by parent-key propagation. */
+	/**
+	 * Columns supplied by Java values or by parent-key propagation; audit columns
+	 * that the database sets are left out.
+	 */
 	boolean inserts(final Column column) {
 		return bindings.stream().filter(b -> b.table() == column.getTable()).anyMatch(b -> {
 			final var property = b.propertyForColumn(column.getName());
 			final var parent = parentOf(b);
-			return property != null && property.writable()
+			return property != null && property.writable() && !databaseAudit(property)
 					|| parent != null && parent.childColumns().contains(column.getName());
 		});
 	}
 
-	/** Never write an unmapped column back from a selected database row. */
+	/**
+	 * Never write an unmapped column back from a selected database row. Created
+	 * audit values are kept and database audit columns are left to the database.
+	 */
 	boolean updates(final Column column) {
 		return bindings.stream().filter(b -> b.table() == column.getTable()).anyMatch(b -> {
 			final var property = b.propertyForColumn(column.getName());
-			return property != null && property.writable() && !property.generated();
+			return property != null && property.writable() && !property.generated() && !databaseAudit(property)
+					&& (property.audit() == null || !property.audit().role().created);
 		});
+	}
+
+	private static boolean databaseAudit(final EntityBinding.PropertyBinding property) {
+		return property.audit() != null && !property.audit().application();
 	}
 }

@@ -134,7 +134,7 @@ class PhoenixNativeDdlTest {
 		final var index = new Index("idx_events");
 		index.getColumns().add("created", Order.Desc);
 		index.getColumns().add("id", Order.Asc);
-		index.getIncludes().add("payload");
+		index.getIncludedColumns().add("payload");
 		table.getIndexes().add(index);
 		final Table restored = SchemaUtils.readXml(new java.io.StringReader(table.asXml()));
 		final var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();

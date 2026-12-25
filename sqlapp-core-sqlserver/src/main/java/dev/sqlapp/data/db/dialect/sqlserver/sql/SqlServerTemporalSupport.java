@@ -23,7 +23,7 @@ final class SqlServerTemporalSupport {
 	}
 
 	static boolean enabled(Table table) {
-		return table != null && table.getSystemVersioning() != null && table.getSystemVersioning().isEnable();
+		return table != null && table.getSystemVersioning() != null && table.getSystemVersioning().isEnabled();
 	}
 
 	static TemporalPeriod period(Table table) {

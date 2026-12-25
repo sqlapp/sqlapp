@@ -46,8 +46,7 @@ class PartitionExpressionKeyPlannerTest {
 	}
 
 	private static PartitionPolicy policy(PartitionInterval interval, ZoneId zone, int ahead, Integer retentionMonths) {
-		return new PartitionPolicy("events-monthly", null, "events", interval, zone, ahead,
-				retentionMonths, null);
+		return new PartitionPolicy("events-monthly", null, "events", interval, zone, ahead, retentionMonths, null);
 	}
 
 	private static PartitionKey local(PartitionInterval unit, ZoneId zone) {
@@ -142,8 +141,8 @@ class PartitionExpressionKeyPlannerTest {
 
 	@Test
 	void theUnitOfTheKeyMustBeTheInterval() {
-		PartitionPlan plan = plan(policy(PartitionInterval.DAY, TOKYO, 1, null), parent(DataType.TIMESTAMP),
-				List.of(), new Resolver(local(PartitionInterval.MONTH, null)));
+		PartitionPlan plan = plan(policy(PartitionInterval.DAY, TOKYO, 1, null), parent(DataType.TIMESTAMP), List.of(),
+				new Resolver(local(PartitionInterval.MONTH, null)));
 		assertTrue(plan.stopped());
 		assertEquals(1, count(plan, Code.KEY_UNIT_MISMATCH));
 	}

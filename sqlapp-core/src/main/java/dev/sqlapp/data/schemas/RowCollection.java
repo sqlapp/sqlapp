@@ -539,7 +539,7 @@ public final class RowCollection
 	 */
 	@Override
 	public boolean equals(Object obj) {
-		return this.equals(obj, EqualsHandler.DEFAULT_INSTANCE);
+		return this.equals(obj, EqualsHandler.DEFAULT);
 	}
 
 	/*
@@ -680,9 +680,8 @@ public final class RowCollection
 	 * @see dev.sqlapp.data.schemas.Sortable#sort(java.util.Comparator)
 	 */
 	@Override
-	public void sort(Comparator<? super Row> comparator) {
-		List<Row> result = CommonUtils.list(this.inner);
-		Collections.sort(result, comparator);
+	public void sort(final Comparator<? super Row> comparator) {
+		this.inner.sort(comparator);
 	}
 
 	/**
@@ -801,26 +800,6 @@ public final class RowCollection
 	}
 
 	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see dev.sqlapp.data.schemas.DbCommonObject#readXml(java.lang.String)
-	 */
-	@Override
-	public void loadXml(String path, XmlReaderOptions options) throws XMLStreamException, FileNotFoundException {
-		InputStream stream = null;
-		BufferedInputStream bis = null;
-		try {
-			stream = FileUtils.getInputStream(path);
-			if (stream == null) {
-				throw new FileNotFoundException(path);
-			}
-			bis = new BufferedInputStream(stream);
-			loadXml(bis, options);
-		} finally {
-			close(bis);
-			close(stream);
-		}
-	}
 
 	/*
 	 * (non-Javadoc)

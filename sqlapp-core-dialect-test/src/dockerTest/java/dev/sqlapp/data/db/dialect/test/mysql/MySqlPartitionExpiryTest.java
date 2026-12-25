@@ -155,8 +155,7 @@ class MySqlPartitionExpiryTest {
 		return file.toFile();
 	}
 
-	private ApplyMaintenanceCommand apply(MysqlDataSource dataSource, File policy,
-			Set<MaintenanceOperation> allowed) {
+	private ApplyMaintenanceCommand apply(MysqlDataSource dataSource, File policy, Set<MaintenanceOperation> allowed) {
 		ApplyMaintenanceCommand command = new ApplyMaintenanceCommand();
 		command.setDataSource(dataSource);
 		command.setPolicyFile(policy);
@@ -166,8 +165,7 @@ class MySqlPartitionExpiryTest {
 		return command;
 	}
 
-	private PartitionParentApplyResult run(MysqlDataSource dataSource, File policy,
-			Set<MaintenanceOperation> allowed) {
+	private PartitionParentApplyResult run(MysqlDataSource dataSource, File policy, Set<MaintenanceOperation> allowed) {
 		ApplyMaintenanceCommand command = apply(dataSource, policy, allowed);
 		command.run();
 		return command.getPartitionResult().results().getFirst();

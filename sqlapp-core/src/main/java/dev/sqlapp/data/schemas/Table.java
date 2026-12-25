@@ -68,7 +68,7 @@ import dev.sqlapp.data.schemas.properties.CollationProperty;
 import dev.sqlapp.data.schemas.properties.CompressionProperty;
 import dev.sqlapp.data.schemas.properties.CompressionTypeProperty;
 import dev.sqlapp.data.schemas.properties.PartitioningProperty;
-import dev.sqlapp.data.schemas.properties.ReadonlyProperty;
+import dev.sqlapp.data.schemas.properties.ReadOnlyProperty;
 import dev.sqlapp.data.schemas.properties.TableDataStoreTypeProperty;
 import dev.sqlapp.data.schemas.properties.TableTypeProperty;
 import dev.sqlapp.data.schemas.properties.StorageManagementProperty;
@@ -100,11 +100,11 @@ import dev.sqlapp.util.ToStringBuilder;
  */
 public class Table extends AbstractSchemaObject<Table>
 		implements CollationProperty<Table>, CharacterSetProperty<Table>, CharacterSemanticsProperty<Table>,
-		HasParent<TableCollection>, Mergeable<Table>, RowIteratorHandlerProperty, ColumnsProperty<Table>,
+		HasParent<TableCollection>, Mergeable<Table>, RowIteratorHandlerProperty<Table>, ColumnsProperty<Table>,
 		RowsProperty<Table>, ConstraintsProperty<Table>, IndexesProperty<Table>, InheritsProperty<Table>,
 		TableSpaceProperty<Table>, IndexTableSpaceProperty<Table>, LobTableSpaceProperty<Table>,
 		TableTypeProperty<Table>, TableDataStoreTypeProperty<Table>, PartitioningProperty<Table>,
-		ReadonlyProperty<Table>, CompressionProperty<Table>, CompressionTypeProperty<Table>, UnloggedProperty<Table>,
+		ReadOnlyProperty<Table>, CompressionProperty<Table>, CompressionTypeProperty<Table>, UnloggedProperty<Table>,
 		PartitionParentProperty<Table>, TemporalPeriodsProperty<Table>, SystemVersioningProperty<Table>,
 		StorageManagementProperty<Table>, TableFormatProperty<Table>, FileFormatProperty<Table>,
 		StorageLocationProperty<Table>, ClusteringProperty<Table>, DistributionProperty<Table> {
@@ -397,7 +397,7 @@ public class Table extends AbstractSchemaObject<Table>
 		if (!equals(SchemaObjectProperties.CONSTRAINTS, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.READONLY, val, equalsHandler)) {
+		if (!equals(SchemaProperties.READ_ONLY, val, equalsHandler)) {
 			return false;
 		}
 		if (!equals(SchemaProperties.TABLE_TYPE, val, equalsHandler)) {
@@ -466,7 +466,7 @@ public class Table extends AbstractSchemaObject<Table>
 		if (this.isUnlogged()) {
 			builder.add(SchemaProperties.UNLOGGED, this.isUnlogged());
 		}
-		builder.add(SchemaProperties.READONLY, this.getReadonly());
+		builder.add(SchemaProperties.READ_ONLY, this.getReadOnly());
 		builder.add(SchemaProperties.TABLE_TYPE, this.getTableType());
 		builder.add(SchemaProperties.TABLE_DATA_STORE_TYPE, this.getTableDataStoreType());
 		builder.add(SchemaObjectProperties.INHERITS, this.getInherits());
@@ -496,7 +496,7 @@ public class Table extends AbstractSchemaObject<Table>
 	 * @return the readOnly
 	 */
 	@Override
-	public Boolean getReadonly() {
+	public Boolean getReadOnly() {
 		return readonly;
 	}
 
@@ -504,7 +504,7 @@ public class Table extends AbstractSchemaObject<Table>
 	 * @param readOnly the readOnly to set
 	 */
 	@Override
-	public Table setReadonly(final Boolean readOnly) {
+	public Table setReadOnly(final Boolean readOnly) {
 		this.readonly = readOnly;
 		return instance();
 	}
@@ -1024,7 +1024,7 @@ public class Table extends AbstractSchemaObject<Table>
 		return instance();
 	}
 
-	public boolean isPimaryKeyColumn(Column column) {
+	public boolean isPrimaryKeyColumn(Column column) {
 		if (column == null) {
 			return false;
 		}
@@ -1034,19 +1034,19 @@ public class Table extends AbstractSchemaObject<Table>
 		return getPrimaryKeyConstraint().getColumns().contains(column.getName());
 	}
 
-	public boolean isAllPimaryKeyColumn(List<Column> columns) {
+	public boolean isAllPrimaryKeyColumn(List<Column> columns) {
 		if (columns == null || columns.size() == 0) {
 			return false;
 		}
 		for (Column column : columns) {
-			if (!isPimaryKeyColumn(column)) {
+			if (!isPrimaryKeyColumn(column)) {
 				return false;
 			}
 		}
 		return true;
 	}
 
-	public boolean isPimaryKeyColumn(ReferenceColumn column) {
+	public boolean isPrimaryKeyColumn(ReferenceColumn column) {
 		if (column == null) {
 			return false;
 		}
@@ -1170,7 +1170,7 @@ public class Table extends AbstractSchemaObject<Table>
 		stax.writeAttribute(SchemaProperties.TABLE_FORMAT.getLabel(), this.getTableFormat());
 		stax.writeAttribute(SchemaProperties.STORAGE_MANAGEMENT.getLabel(), this.getStorageManagement());
 		super.writeXmlOptionalAttributes(stax);
-		stax.writeAttribute(SchemaProperties.READONLY.getLabel(), this.getReadonly());
+		stax.writeAttribute(SchemaProperties.READ_ONLY.getLabel(), this.getReadOnly());
 		stax.writeAttribute(SchemaProperties.TABLE_TYPE.getLabel(), this.getTableType());
 		stax.writeAttribute(SchemaProperties.TABLE_DATA_STORE_TYPE.getLabel(), this.getTableDataStoreType());
 		stax.writeAttribute(SchemaProperties.TABLE_SPACE_NAME.getLabel(), this.getTableSpaceName());
@@ -1551,8 +1551,9 @@ public class Table extends AbstractSchemaObject<Table>
 	 * @param rowIteratorHandler the rowIteratorHandler to set
 	 */
 	@Override
-	public void setRowIteratorHandler(final RowIteratorHandler rowIteratorHandler) {
+	public Table setRowIteratorHandler(final RowIteratorHandler rowIteratorHandler) {
 		this.getRows().setRowIteratorHandler(rowIteratorHandler);
+		return this;
 	}
 
 	public RowCollection getRows(final RowIteratorHandler rowIteratorHandler) {
@@ -1567,11 +1568,12 @@ public class Table extends AbstractSchemaObject<Table>
 	/**
 	 * @param addDbObjectFilter the addDbObjectFilter to set
 	 */
-	public void setAddDbObjectFilter(final AddDbObjectPredicate addDbObjectFilter) {
+	public Table setAddDbObjectFilter(final AddDbObjectPredicate addDbObjectFilter) {
 		this.getColumns().setAddDbObjectPredicate(addDbObjectFilter);
 		this.getRows().setAddDbObjectFilter(addDbObjectFilter);
 		this.getConstraints().setAddDbObjectPredicate(addDbObjectFilter);
 		this.getIndexes().setAddDbObjectPredicate(addDbObjectFilter);
+		return this;
 	}
 
 	/*

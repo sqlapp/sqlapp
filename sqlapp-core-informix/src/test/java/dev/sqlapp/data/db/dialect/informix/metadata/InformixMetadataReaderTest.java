@@ -384,7 +384,7 @@ class InformixMetadataReaderTest {
 		assertEquals(1, reader.queries);
 		assertEquals("actual_owner",
 				constraint.getSpecifics().get(dev.sqlapp.data.db.dialect.informix.Informix.OBJECT_OWNER));
-		assertFalse(constraint.isEnable());
+		assertFalse(constraint.isEnabled());
 	}
 
 	@Test
@@ -402,7 +402,7 @@ class InformixMetadataReaderTest {
 		assertEquals(2, reader.queries);
 		assertEquals(5, indexes.size());
 		for (int i = 0; i < indexes.size(); i++) {
-			assertEquals(i != 1, indexes.get(i).isEnable());
+			assertEquals(i != 1, indexes.get(i).isEnabled());
 			final String mode = indexes.get(i).getSpecifics()
 					.get(dev.sqlapp.data.db.dialect.informix.util.InformixIndexModes.MODE);
 			if (i == 2)

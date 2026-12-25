@@ -11,14 +11,14 @@ class DomainChecksTest {
 	void xmlCloneOwnershipAndDifferencesRetainNamedChecks() throws Exception {
 		Domain domain = new Domain("RANGE").setDataType(DataType.INT);
 		domain.getChecks().add(new DomainCheckConstraint("LOWER", "VALUE > 0")
-				.setDeferrability(Deferrability.InitiallyDeferred).setEnable(false));
+				.setDeferrability(Deferrability.InitiallyDeferred).setEnabled(false));
 		domain.getChecks().add(new DomainCheckConstraint("UPPER", "VALUE < 100"));
 		Domain restored = SchemaUtils.readXml(new StringReader(domain.asXml()));
 		assertEquals(domain, restored);
 		assertEquals(2, restored.getChecks().size());
 		assertSame(restored, restored.getChecks().getParent());
 		assertSame(restored.getChecks(), restored.getChecks().get(0).getParent());
-		assertFalse(restored.getChecks().get(0).isEnable());
+		assertFalse(restored.getChecks().get(0).isEnabled());
 		assertEquals(Deferrability.InitiallyDeferred, restored.getChecks().get(0).getDeferrability());
 		Domain clone = domain.clone();
 		assertEquals(domain, clone);

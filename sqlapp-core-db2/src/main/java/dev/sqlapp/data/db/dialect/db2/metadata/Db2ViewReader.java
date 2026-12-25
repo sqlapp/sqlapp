@@ -73,7 +73,7 @@ public class Db2ViewReader extends ViewReader {
 			view.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 			view.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("ALTER_TIME")));
 			view.setValid("Y".equals(getString(rs, "VALID")));
-			view.setReadonly("Y".equals(getString(rs, "READONLY")));
+			view.setReadOnly("Y".equals(getString(rs, "READONLY")));
 			for (String key : List.of("QUALIFIER", "FUNC_PATH", "VIEWCHECK", "READONLY", "VALID", "DB2_VIEW_TYPE")) {
 				String value = getString(rs, key);
 				if (value != null)

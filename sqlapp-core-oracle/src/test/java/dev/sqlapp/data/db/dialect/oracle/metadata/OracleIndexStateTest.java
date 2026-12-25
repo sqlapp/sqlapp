@@ -61,7 +61,7 @@ class OracleIndexStateTest {
 		Table restored = SchemaUtils.readXml(new StringReader(index.getTable().asXml()));
 		String sql = create(restored.getIndexes().get("IX"));
 		assertTrue(sql.endsWith("INVISIBLE UNUSABLE"), sql);
-		assertTrue(index.isEnable(), "UNUSABLE must not be mapped to constraint enablement");
+		assertTrue(index.isEnabled(), "UNUSABLE must not be mapped to constraint enablement");
 	}
 
 	@Test

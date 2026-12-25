@@ -24,7 +24,7 @@ import java.util.function.Supplier;
 import javax.xml.stream.XMLStreamException;
 
 import dev.sqlapp.data.schemas.properties.DirectionProperty;
-import dev.sqlapp.data.schemas.properties.ReadonlyProperty;
+import dev.sqlapp.data.schemas.properties.ReadOnlyProperty;
 import dev.sqlapp.jdbc.sql.ParameterDirection;
 import dev.sqlapp.util.StaxWriter;
 import dev.sqlapp.util.ToStringBuilder;
@@ -36,7 +36,7 @@ import dev.sqlapp.util.ToStringBuilder;
  * 
  */
 public class NamedArgument extends AbstractColumn<NamedArgument> implements HasParent<NamedArgumentCollection<?>>,
-		ReadonlyProperty<NamedArgument>, DirectionProperty<NamedArgument> {
+		ReadOnlyProperty<NamedArgument>, DirectionProperty<NamedArgument> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -3927630688300024633L;
@@ -107,7 +107,7 @@ public class NamedArgument extends AbstractColumn<NamedArgument> implements HasP
 	protected void toStringDetail(ToStringBuilder builder) {
 		super.toStringDetail(builder);
 		builder.add(SchemaProperties.DIRECTION, this.getDirection());
-		builder.add(SchemaProperties.READONLY, this.getReadonly());
+		builder.add(SchemaProperties.READ_ONLY, this.getReadOnly());
 	}
 
 	/*
@@ -127,7 +127,7 @@ public class NamedArgument extends AbstractColumn<NamedArgument> implements HasP
 		if (!equals(SchemaProperties.DIRECTION, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.READONLY, val, equalsHandler)) {
+		if (!equals(SchemaProperties.READ_ONLY, val, equalsHandler)) {
 			return false;
 		}
 		return equalsHandler.equalsResult(this, obj);
@@ -137,7 +137,7 @@ public class NamedArgument extends AbstractColumn<NamedArgument> implements HasP
 	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.DIRECTION.getLabel(), this.getDirection());
-		stax.writeAttribute(SchemaProperties.READONLY.getLabel(), this.getReadonly());
+		stax.writeAttribute(SchemaProperties.READ_ONLY.getLabel(), this.getReadOnly());
 	}
 
 	private static final String SIMPLE_NAME = SchemaUtils.getSingularName(SchemaObjectProperties.ARGUMENTS.getLabel());
@@ -179,7 +179,7 @@ public class NamedArgument extends AbstractColumn<NamedArgument> implements HasP
 	 * @see dev.sqlapp.data.schemas.ReadOnlyProperty#getReadOnly()
 	 */
 	@Override
-	public Boolean getReadonly() {
+	public Boolean getReadOnly() {
 		return readonly;
 	}
 
@@ -189,7 +189,7 @@ public class NamedArgument extends AbstractColumn<NamedArgument> implements HasP
 	 * @see dev.sqlapp.data.schemas.ReadOnlyProperty#setReadOnly(java.lang.Boolean)
 	 */
 	@Override
-	public NamedArgument setReadonly(Boolean readOnly) {
+	public NamedArgument setReadOnly(Boolean readOnly) {
 		this.readonly = readOnly;
 		return this;
 	}

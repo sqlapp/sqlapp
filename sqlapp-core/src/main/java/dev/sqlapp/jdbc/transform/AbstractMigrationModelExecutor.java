@@ -13,7 +13,7 @@ import dev.sqlapp.data.db.dialect.IdentifierSyntax;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelSource;
-import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
+import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition;
 import dev.sqlapp.jdbc.sql.SqlParser;
 
 /**
@@ -49,7 +49,7 @@ public abstract class AbstractMigrationModelExecutor implements MigrationModelEx
 	}
 
 	@Override
-	public String fixtureRelation(final MigrationModelUnitTest.Fixture fixture) {
+	public String fixtureRelation(final MigrationModelUnitTestDefinition.Fixture fixture) {
 		if (fixture.sql() != null) {
 			return "(" + fixture.sql().strip() + ")";
 		}
@@ -95,7 +95,7 @@ public abstract class AbstractMigrationModelExecutor implements MigrationModelEx
 	}
 
 	/** Fixtures for engines without the shared VALUES table-constructor syntax. */
-	protected String unionFixtureRelation(final MigrationModelUnitTest.Fixture fixture) {
+	protected String unionFixtureRelation(final MigrationModelUnitTestDefinition.Fixture fixture) {
 		if (fixture.sql() != null)
 			return "(" + fixture.sql().strip() + ")";
 		final List<String> rows = new java.util.ArrayList<>();

@@ -21,7 +21,8 @@ class SybaseDataTypeMatrixTest {
 			"binary(12), BINARY, BINARY(12)", "varbinary(12), VARBINARY, VARBINARY(12)", "text, LONGVARCHAR, TEXT",
 			"image, BLOB, IMAGE", "bit, BOOLEAN, BIT", "unichar(12), NCHAR, UNICHAR(12)",
 			"univarchar(12), NVARCHAR, UNIVARCHAR(12)", "unichar ( 12 ), NCHAR, UNICHAR(12)", "unitext, NCLOB, UNITEXT",
-			"datetime, DATETIME, DATETIME", "timestamp, ROWVERSION, TIMESTAMP",
+			"datetime, DATETIME, DATETIME", "timestamp, ROWVERSION, TIMESTAMP", "date, DATE, DATE", "time, TIME, TIME",
+			"bigtime, TIME, BIGTIME", "bigdatetime, TIMESTAMP, BIGDATETIME",
 			"unsigned smallint, USMALLINT, UNSIGNED SMALLINT", "unsigned int, UINT, UNSIGNED INT",
 			"unsigned bigint, UBIGINT, UNSIGNED BIGINT", "usmallint, USMALLINT, UNSIGNED SMALLINT",
 			"uint, UINT, UNSIGNED INT", "ubigint, UBIGINT, UNSIGNED BIGINT" })
@@ -54,12 +55,32 @@ class SybaseDataTypeMatrixTest {
 				.addTypeDefinition(new Column("VALUE").setDataType(DataType.UUID)).toString());
 		assertEquals("UNITEXT", dialect.createSqlBuilder()
 				.addTypeDefinition(new Column("VALUE").setDataType(DataType.LONGNVARCHAR)).toString());
-		for (String name : new String[] { null, "TIMESTAMP", "DATETIME" })
-			assertEquals("DATETIME",
+		// TIMESTAMP keeps microseconds in BIGDATETIME; DATETIME keeps 1/300 second.
+		for (String name : new String[] { null, "TIMESTAMP", "BIGDATETIME" })
+			assertEquals("BIGDATETIME",
 					dialect.createSqlBuilder()
 							.addTypeDefinition(
 									new Column("VALUE").setDataType(DataType.TIMESTAMP).setDataTypeName(name))
 							.toString());
+		assertEquals("DATE", dialect.createSqlBuilder()
+				.addTypeDefinition(new Column("VALUE").setDataType(DataType.DATE)).toString());
+		assertEquals("TIME", dialect.createSqlBuilder()
+				.addTypeDefinition(new Column("VALUE").setDataType(DataType.TIME)).toString());
+		assertEquals("BIGTIME", dialect.createSqlBuilder()
+				.addTypeDefinition(new Column("VALUE").setDataType(DataType.TIME).setLength(6)).toString());
+	}
+
+	@Test
+	void catalogByteWidthsOfTemporalTypesBecomeFractionalDigits() {
+		var dialect = DialectHolder.defaultDialect;
+		for (String[] row : new String[][] { { "date", "4", null }, { "time", "4", "3" }, { "bigtime", "8", "6" },
+				{ "bigdatetime", "8", "6" } }) {
+			var column = new Column("VALUE");
+			assertTrue(dialect.setDbType(row[0], Long.valueOf(row[1]), null, column), row[0]);
+			assertEquals(row[2] == null ? null : Long.valueOf(row[2]), column.getLength(), row[0]);
+		}
+		var time = new Column("VALUE").setDataType(DataType.TIME).setLength(7);
+		assertThrows(IllegalArgumentException.class, () -> dialect.createSqlBuilder().addTypeDefinition(time));
 	}
 
 	@Test

@@ -82,17 +82,19 @@ public class MySqlIndexReader extends IndexReader {
 				}
 				String visible = getString(rs, "IS_VISIBLE");
 				if (visible != null) {
-					index.setEnable("YES".equalsIgnoreCase(visible));
+					index.setEnabled("YES".equalsIgnoreCase(visible));
 				}
 				String ignored = getString(rs, "IGNORED");
 				if (ignored != null) {
-					index.setEnable(!"YES".equalsIgnoreCase(ignored));
+					index.setEnabled(!"YES".equalsIgnoreCase(ignored));
 				}
 				// index.setCompression("DISABLED".equalsIgnoreCase(getString(rs,
 				// "COMPRESSION")));
 				// setDbSpecificInfo(rs, "LOGGING", index);
 				dev.sqlapp.data.schemas.ReferenceColumn referenceColumn;
-				if (columnName == null && expression != null) {
+				// A functional key part: MySQL reports no COLUMN_NAME, OceanBase its
+				// hidden SYS_NC column.
+				if (expression != null) {
 					referenceColumn = index.getColumns().add(expression);
 					referenceColumn.setOrder(Order.parse(getString(rs, "ASC_OR_DESC")));
 				} else {

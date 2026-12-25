@@ -11,6 +11,18 @@ newer column metadata is obtained from `col.*` without explicitly naming newer
 physical catalog columns. UNIQUE index names honor schema decoration. Live
 service compatibility is not certified by the local tests.
 
+## Transform models
+
+`SpannerMigrationModelExecutor` runs sqlapp Transform VIEW, TABLE and
+INCREMENTAL models on GoogleSQL databases through an auto-commit connection.
+Each model is published in one read-write transaction, without stage tables, and
+a build estimated above Spanner's 80,000 mutations per commit is refused and
+rolled back. Ownership is kept in `SQLAPP_TRANSFORM_STATE` and in one hidden
+token column per created table. See
+[Cloud Spanner models](../docs/gradle-plugin/migration-models.md#cloud-spanner-models).
+`SpannerTransformIntegrationTest` in `sqlapp-core-dialect-test` runs against the
+emulator, which does not enforce the mutation limit.
+
 ## Emulator verification
 
 The opt-in integration test reads a schema through JDBC, round-trips it
@@ -639,10 +651,10 @@ DDL generator, not a cross-table migration/dependency planner.
 Enforced foreign keys support ON DELETE CASCADE and SET NULL as well. Null or
 None update rules emit no ON UPDATE clause; other update actions fail explicitly.
 SIMPLE matching and NotDeferrable are accepted without unsupported clauses;
-FULL/PARTIAL matching and deferred constraints fail. `enable=false` preserves
+FULL/PARTIAL matching and deferred constraints fail. `enabled=false` preserves
 the reader's informational foreign-key representation as NOT ENFORCED, with no
 delete-action clause. Informational foreign keys with CASCADE/SET NULL fail.
-The default `enable=true` retains the server's enforced default.
+The default `enabled=true` retains the server's enforced default.
 
 Use the shared Schema model to resolve the referenced table, or construct the
 foreign key using columns bound to the referenced Table. Nonblank names,

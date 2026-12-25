@@ -158,7 +158,8 @@ class InformixPartitionMaintenanceDockerTest {
 		applyCmd.setDataSource(ds);
 		applyCmd.setPolicyFile(policyFile.toFile());
 		applyCmd.setRunDirectory(runDir.toFile());
-		applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
+		applyCmd.setAllowedOperations(
+				Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 		applyCmd.setLockTimeout(Duration.ofSeconds(5));
 		applyCmd.setStatementTimeout(Duration.ofSeconds(30));
 		applyCmd.run();
@@ -179,7 +180,8 @@ class InformixPartitionMaintenanceDockerTest {
 		dropCmd.setDataSource(ds);
 		dropCmd.setPolicyFile(policyFile.toFile());
 		dropCmd.setRunDirectory(runDir.toFile());
-		dropCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
+		dropCmd.setAllowedOperations(
+				Set.of(MaintenanceOperation.PARTITION_DETACH, MaintenanceOperation.DETACHED_TABLE_DROP));
 		dropCmd.run();
 
 		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
@@ -221,7 +223,8 @@ class InformixPartitionMaintenanceDockerTest {
 		assertTrue(blocked.issues().stream()
 				.anyMatch(i -> i.code() == PartitionPlanIssue.Code.DEFAULT_PARTITION_HAS_ROWS));
 
-		// With moveRows + PARTITION_DEFAULT_ROW_MOVE -> ADD PARTITION ... BEFORE remainder
+		// With moveRows + PARTITION_DEFAULT_ROW_MOVE -> ADD PARTITION ... BEFORE
+		// remainder
 		// moves the row
 		Path movePolicy = workDir.resolve("move.yaml");
 		Files.writeString(movePolicy,
@@ -237,7 +240,8 @@ class InformixPartitionMaintenanceDockerTest {
 		applyCmd.setRunDirectory(workDir.resolve("runs").toFile());
 		applyCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE));
 		applyCmd.run();
-		assertEquals(PartitionParentApplyResult.Status.APPLIED, applyCmd.getPartitionResult().results().getFirst().status(),
+		assertEquals(PartitionParentApplyResult.Status.APPLIED,
+				applyCmd.getPartitionResult().results().getFirst().status(),
 				() -> applyCmd.getPartitionResult().results().getFirst().message());
 
 		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
@@ -275,7 +279,8 @@ class InformixPartitionMaintenanceDockerTest {
 		applyCmd.setPolicyFile(policyFile.toFile());
 		applyCmd.setRunDirectory(workDir.resolve("runs").toFile());
 		applyCmd.run();
-		assertEquals(PartitionParentApplyResult.Status.APPLIED, applyCmd.getPartitionResult().results().getFirst().status(),
+		assertEquals(PartitionParentApplyResult.Status.APPLIED,
+				applyCmd.getPartitionResult().results().getFirst().status(),
 				() -> applyCmd.getPartitionResult().results().getFirst().message());
 
 		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
@@ -301,7 +306,8 @@ class InformixPartitionMaintenanceDockerTest {
 		planCmd.setPolicyFile(policyFile.toFile());
 		planCmd.setFailOnProblems(false);
 		planCmd.run();
-		assertEquals(PartitionPolicyResult.Status.UNSUPPORTED, planCmd.getPartitionResult().results().getFirst().status());
+		assertEquals(PartitionPolicyResult.Status.UNSUPPORTED,
+				planCmd.getPartitionResult().results().getFirst().status());
 	}
 
 	private void verifyLostDetach(DataSource ds, boolean applied, Path workDir) throws Exception {

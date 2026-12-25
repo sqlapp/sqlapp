@@ -56,7 +56,7 @@ class RenamePropagationTest {
 		parent.setPrimaryKey("PK_P", id);
 		parent.getConstraints().addUniqueConstraint("UK_P", code);
 		parent.getConstraints().addNotNullConstraint("NN_P", code);
-		parent.getIndexes().add("IX_P", code).getIncludes().add(new ReferenceColumn(id));
+		parent.getIndexes().add("IX_P", code).getIncludedColumns().add(new ReferenceColumn(id));
 		parent.toPartitioning(p -> p.setPartitioningType(PartitioningType.Range).getPartitioningColumns().add(id));
 
 		Table child = new Table("C");
@@ -118,7 +118,7 @@ class RenamePropagationTest {
 								.getName()),
 				() -> assertEquals("CODE2", parent.getConstraints().getNotNullConstraints().get(0).getColumnName()),
 				() -> assertEquals("CODE2", index.getColumns().get(0).getName()),
-				() -> assertEquals("ID2", index.getIncludes().get(0).getName()),
+				() -> assertEquals("ID2", index.getIncludedColumns().get(0).getName()),
 				() -> assertEquals("ID2", parent.getPartitioning().getPartitioningColumns().get(0).getName()),
 				() -> assertEquals("PID2", fk.getColumns().getFirst().getName()),
 				() -> assertEquals("ID2", fk.getRelatedColumns().get(0).getName()),

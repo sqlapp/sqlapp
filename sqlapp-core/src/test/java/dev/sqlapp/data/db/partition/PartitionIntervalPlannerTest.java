@@ -45,8 +45,8 @@ class PartitionIntervalPlannerTest {
 
 	private static PartitionPolicy policy(PartitionInterval interval, ZoneId zone, int ahead, Integer retention,
 			String nameTemplate, Integer maxPartitions) {
-		return new PartitionPolicy("events", null, "events", interval, zone, ahead, retention, nameTemplate, null,
-				null, maxPartitions);
+		return new PartitionPolicy("events", null, "events", interval, zone, ahead, retention, nameTemplate, null, null,
+				maxPartitions);
 	}
 
 	private static PartitionPlan plan(PartitionPolicy policy, DataType keyType, PartitionDdlFactory factory,
@@ -90,14 +90,16 @@ class PartitionIntervalPlannerTest {
 	void floorsAndAddsHoursAndYears() {
 		LocalDateTime time = LocalDateTime.of(2028, 2, 29, 23, 59, 59, 999_999_000);
 		assertEquals(LocalDateTime.of(2028, 2, 29, 23, 0), PartitionInterval.HOUR.floor(time));
-		assertEquals(LocalDateTime.of(2028, 3, 1, 0, 0), PartitionInterval.HOUR.plus(LocalDateTime.of(2028, 2, 29, 23, 0), 1));
+		assertEquals(LocalDateTime.of(2028, 3, 1, 0, 0),
+				PartitionInterval.HOUR.plus(LocalDateTime.of(2028, 2, 29, 23, 0), 1));
 		assertEquals(LocalDateTime.of(2028, 1, 1, 0, 0), PartitionInterval.YEAR.floor(time));
 		assertEquals(LocalDateTime.of(2027, 4, 1, 0, 0), PartitionInterval.year(4).floor(time));
 		assertEquals(LocalDateTime.of(2028, 4, 1, 0, 0),
 				PartitionInterval.year(4).floor(LocalDateTime.of(2028, 4, 1, 0, 0)));
 		assertEquals(LocalDateTime.of(2027, 4, 1, 0, 0),
 				PartitionInterval.year(4).floor(LocalDateTime.of(2028, 3, 31, 23, 59)));
-		assertEquals(LocalDateTime.of(2029, 4, 1, 0, 0), PartitionInterval.year(4).plus(LocalDateTime.of(2027, 4, 1, 0, 0), 2));
+		assertEquals(LocalDateTime.of(2029, 4, 1, 0, 0),
+				PartitionInterval.year(4).plus(LocalDateTime.of(2027, 4, 1, 0, 0), 2));
 		assertEquals("PT168H", PartitionInterval.HOUR.retentionText(168));
 		assertEquals("P7Y", PartitionInterval.YEAR.retentionText(7));
 		assertEquals("P12M", PartitionInterval.MONTH.retentionText(12));
@@ -187,7 +189,6 @@ class PartitionIntervalPlannerTest {
 		assertTrue(stopped.stopped());
 		assertTrue(stopped.hasErrors());
 		assertEquals(1, count(stopped, Code.MANY_PARTITIONS));
-		assertThrows(IllegalArgumentException.class,
-				() -> policy(PartitionInterval.HOUR, TOKYO, 1, null, null, 0));
+		assertThrows(IllegalArgumentException.class, () -> policy(PartitionInterval.HOUR, TOKYO, 1, null, null, 0));
 	}
 }

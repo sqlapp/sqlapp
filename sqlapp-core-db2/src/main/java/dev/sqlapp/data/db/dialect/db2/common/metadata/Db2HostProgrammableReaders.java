@@ -207,7 +207,7 @@ final class Db2HostProgrammableReaders {
 							String events = id(rs, "EVENT_NAMES");
 							if (events != null && !events.isBlank())
 								trigger.setEventManipulation(events.split(","));
-							trigger.setEnable(flag(rs, "ENABLED_FLAG"));
+							trigger.setEnabled(flag(rs, "ENABLED_FLAG"));
 							trigger.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATED_AT")));
 							trigger.setRemarks(rs.getString("REMARKS"));
 							String text = rs.getString("TRIGGER_TEXT");

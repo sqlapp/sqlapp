@@ -6,7 +6,7 @@ import java.sql.SQLException;
 
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelSource;
-import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
+import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition;
 
 /**
  * Dialect-owned SQL for building SELECT-defined models inside one database
@@ -166,7 +166,7 @@ public interface MigrationModelExecutor {
 	String sourceRelation(MigrationModelSource source);
 
 	/** Inline relation expression for a unit-test fixture. */
-	String fixtureRelation(MigrationModelUnitTest.Fixture fixture);
+	String fixtureRelation(MigrationModelUnitTestDefinition.Fixture fixture);
 
 	/** SQL literal for an accepted-values data test. */
 	default String dataTestLiteral(Object value) {

@@ -535,8 +535,8 @@ public final class ForeignKeyConstraint extends AbstractColumnConstraint<Foreign
 	}
 
 	@Override
-	public ForeignKeyConstraint setEnable(boolean bool) {
-		super.setEnable(bool);
+	public ForeignKeyConstraint setEnabled(boolean bool) {
+		super.setEnabled(bool);
 		return instance();
 	}
 

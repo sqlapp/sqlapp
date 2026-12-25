@@ -22,7 +22,7 @@ import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
-import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
+import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition;
 import dev.sqlapp.jdbc.transform.AbstractMigrationModelExecutor;
 
 /**
@@ -581,7 +581,7 @@ public final class ClickHouseMigrationModelExecutor extends AbstractMigrationMod
 	}
 
 	@Override
-	public String fixtureRelation(MigrationModelUnitTest.Fixture fixture) {
+	public String fixtureRelation(MigrationModelUnitTestDefinition.Fixture fixture) {
 		return unionFixtureRelation(fixture);
 	}
 }

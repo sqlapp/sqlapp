@@ -13,6 +13,7 @@ public class SqliteCreateIndexFactory extends AbstractCreateIndexFactory<SqliteS
 	public boolean handlesWhere(final Index index) {
 		return true;
 	}
+
 	@Override
 	protected boolean createIndex(Index index) {
 		return !index.getName().toLowerCase(java.util.Locale.ROOT).startsWith("sqlite_autoindex_")

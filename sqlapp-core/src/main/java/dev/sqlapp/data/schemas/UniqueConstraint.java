@@ -45,7 +45,7 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class UniqueConstraint extends Constraint
 		implements PrimaryKeyProperty<UniqueConstraint>, IndexProperty<UniqueConstraint>,
 		ReferenceColumnsProperty<UniqueConstraint>, IndexTypeProperty<UniqueConstraint>,
-		dev.sqlapp.data.schemas.properties.IncludeColumnsProperty<UniqueConstraint> {
+		dev.sqlapp.data.schemas.properties.IncludedColumnsProperty<UniqueConstraint> {
 
 	/**
 	 * serialVersionUID
@@ -246,8 +246,8 @@ public final class UniqueConstraint extends Constraint
 		if (!isEmpty(getColumns())) {
 			getColumns().writeXml(stax);
 		}
-		if (!isEmpty(getIncludes())) {
-			getIncludes().writeXml(SchemaObjectProperties.INCLUDED_COLUMNS.getLabel(), stax);
+		if (!isEmpty(getIncludedColumns())) {
+			getIncludedColumns().writeXml(SchemaObjectProperties.INCLUDED_COLUMNS.getLabel(), stax);
 		}
 	}
 
@@ -259,8 +259,8 @@ public final class UniqueConstraint extends Constraint
 		stax.indent();
 		stax.writeStartElement(PRIMARY_KEY_CONSTRAINT);
 		writeName(stax);
-		if (!isEnable())
-			stax.writeAttribute(SchemaProperties.ENABLE.getLabel(), false);
+		if (!isEnabled())
+			stax.writeAttribute(SchemaProperties.ENABLED.getLabel(), false);
 		stax.writeAttribute(SchemaProperties.ENFORCED.getLabel(), this.getEnforced());
 		stax.writeAttribute(SchemaProperties.DEFERRABILITY.getLabel(), this.getDeferrability());
 		stax.writeAttribute(SchemaProperties.INDEX_TYPE.getLabel(), this.getIndexType());
@@ -270,8 +270,8 @@ public final class UniqueConstraint extends Constraint
 			getColumns().writeXml(stax);
 		}
 		writeCommonValue(stax);
-		if (!isEmpty(getIncludes())) {
-			getIncludes().writeXml(SchemaObjectProperties.INCLUDED_COLUMNS.getLabel(), stax);
+		if (!isEmpty(getIncludedColumns())) {
+			getIncludedColumns().writeXml(SchemaObjectProperties.INCLUDED_COLUMNS.getLabel(), stax);
 		}
 		stax.addIndentLevel(-1);
 		stax.newLine();
@@ -327,8 +327,8 @@ public final class UniqueConstraint extends Constraint
 
 	/** Payload columns of the backing index, excluded from the unique key. */
 	@Override
-	public ReferenceColumnCollection getIncludes() {
-		return getIndex().getIncludes();
+	public ReferenceColumnCollection getIncludedColumns() {
+		return getIndex().getIncludedColumns();
 	}
 
 	@Override
@@ -401,8 +401,8 @@ public final class UniqueConstraint extends Constraint
 	}
 
 	@Override
-	public UniqueConstraint setEnable(final boolean bool) {
-		super.setEnable(bool);
+	public UniqueConstraint setEnabled(final boolean bool) {
+		super.setEnabled(bool);
 		return instance();
 	}
 

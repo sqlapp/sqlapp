@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /** Bulk preflight of persistent outputs; private stages use SHOW metadata. */
 final class MySqlModelCatalog {
@@ -40,8 +41,8 @@ final class MySqlModelCatalog {
 	private MySqlModelCatalog() {
 	}
 
-	static Map<Name, Output> read(Connection connection, List<Name> names, boolean fold, String columnDefaultExpression)
-			throws SQLException {
+	static Map<Name, Output> read(Connection connection, List<Name> names, boolean fold, String columnDefaultExpression,
+			Set<String> viewSecurityTypes) throws SQLException {
 		Map<Name, Output> result = new LinkedHashMap<>();
 		query(connection,
 				"SELECT t.TABLE_SCHEMA,t.TABLE_NAME,t.TABLE_TYPE,t.TABLE_COMMENT,t.ENGINE,v.VIEW_DEFINITION,v.SECURITY_TYPE,v.CHECK_OPTION "
@@ -50,8 +51,8 @@ final class MySqlModelCatalog {
 				names, rows -> {
 					var output = new Output(rows.getString(3), rows.getString(4), rows.getString(6));
 					output.unsafe = "BASE TABLE".equals(output.type) && !"InnoDB".equalsIgnoreCase(rows.getString(5));
-					output.unsafe |= "VIEW".equals(output.type)
-							&& (!"INVOKER".equals(rows.getString(7)) || !"NONE".equals(rows.getString(8)));
+					output.unsafe |= "VIEW".equals(output.type) && (rows.getString(7) == null
+							|| !viewSecurityTypes.contains(rows.getString(7)) || !"NONE".equals(rows.getString(8)));
 					result.put(new Name(rows.getString(1), rows.getString(2)).normalized(fold), output);
 				});
 		query(connection, "SELECT TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,COLLATION_NAME,IS_NULLABLE,"

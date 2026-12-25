@@ -70,6 +70,8 @@ class AlloyDBMigrationModelExecutorTest {
 				List.of("SELECT pg_catalog.pg_is_in_recovery(), pg_catalog.current_setting('transaction_read_only')"),
 				queries);
 		assertTrue(executor.supportsTransactions());
+		assertTrue(executor.supportsStructuralRebuild());
+		assertTrue(executor.supportsTreeSteps());
 		assertEquals("sqlapp-alloydb-transform:1", executor.managementMarkerPrefix());
 	}
 

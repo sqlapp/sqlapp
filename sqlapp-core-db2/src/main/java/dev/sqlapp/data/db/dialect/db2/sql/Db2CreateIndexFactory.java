@@ -93,7 +93,8 @@ public class Db2CreateIndexFactory extends CreateIndexFactory {
 			return true;
 		if (table != null) {
 			for (var constraint : table.getConstraints().getUniqueConstraints()) {
-				if (constraint.isEnable() && java.util.Objects.equals(index.getName(), constraint.getIndex().getName()))
+				if (constraint.isEnabled()
+						&& java.util.Objects.equals(index.getName(), constraint.getIndex().getName()))
 					return false;
 			}
 		}

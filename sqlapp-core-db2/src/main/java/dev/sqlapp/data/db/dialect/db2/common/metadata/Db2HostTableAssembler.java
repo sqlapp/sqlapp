@@ -259,7 +259,7 @@ final class Db2HostTableAssembler {
 			table.toSystemVersioning().setPeriodName(SYSTEM_TIME)
 					.setHistoryTableSchemaName(
 							pending.historySchema == null ? table.getSchemaName() : pending.historySchema)
-					.setHistoryTableName(pending.historyTable).setEnable(true);
+					.setHistoryTableName(pending.historyTable).setEnabled(true);
 			if (pending.extraRow)
 				table.getSpecifics().put(Db2HostTables.VERSIONING_EXTRA_ROW, "Y");
 		}

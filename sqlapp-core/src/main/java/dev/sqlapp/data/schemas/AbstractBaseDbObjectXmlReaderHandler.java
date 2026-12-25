@@ -25,7 +25,7 @@ import java.util.function.Supplier;
 
 import javax.xml.stream.XMLStreamException;
 
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaModelProperty;
 import dev.sqlapp.util.xml.AbstractSetValue;
 import dev.sqlapp.util.xml.StaxElementHandler;
 
@@ -43,8 +43,8 @@ abstract class AbstractBaseDbObjectXmlReaderHandler<T extends AbstractBaseDbObje
 	protected void initializeSetValue() {
 		super.initializeSetValue();
 		Object obj = this.createNewInstance();
-		Set<ISchemaProperty> properties = SchemaUtils.getAllSchemaProperties(obj.getClass());
-		for (ISchemaProperty prop : properties) {
+		Set<SchemaModelProperty> properties = SchemaUtils.getAllSchemaProperties(obj.getClass());
+		for (SchemaModelProperty prop : properties) {
 			if (!isAutoRegistProp(prop)) {
 				continue;
 			}
@@ -75,11 +75,11 @@ abstract class AbstractBaseDbObjectXmlReaderHandler<T extends AbstractBaseDbObje
 		}
 	}
 
-	protected boolean isAutoRegistProp(ISchemaProperty prop) {
+	protected boolean isAutoRegistProp(SchemaModelProperty prop) {
 		return true;
 	}
 
-	private static boolean isCredential(ISchemaProperty prop) {
+	private static boolean isCredential(SchemaModelProperty prop) {
 		return prop == SchemaProperties.PASSWORD || prop == SchemaProperties.PASSWORD_ENCRYPTED;
 	}
 
@@ -87,7 +87,7 @@ abstract class AbstractBaseDbObjectXmlReaderHandler<T extends AbstractBaseDbObje
 	 * Loads a credential only when {@link XmlReaderOptions#isIncludeCredentials()}
 	 * allows it, and otherwise rejects the file without echoing the value.
 	 */
-	private void registerCredentialTextHandler(ISchemaProperty prop) {
+	private void registerCredentialTextHandler(SchemaModelProperty prop) {
 		registerTextHandler(prop.getLabel(), new AbstractSetValue<T, Object>() {
 			@Override
 			public void setValue(T target, String name, Object value) throws XMLStreamException {

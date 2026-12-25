@@ -21,7 +21,7 @@ package dev.sqlapp.data.schemas;
 
 import javax.xml.stream.XMLStreamException;
 
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaModelProperty;
 import dev.sqlapp.util.StaxReader;
 import dev.sqlapp.util.xml.StaxElementHandler;
 
@@ -38,7 +38,7 @@ class SubPartitionXmlReaderHandler extends AbstractNamedObjectXmlReaderHandler<S
 	}
 
 	@Override
-	protected boolean isAutoRegistProp(ISchemaProperty prop) {
+	protected boolean isAutoRegistProp(SchemaModelProperty prop) {
 		if (prop == SchemaObjectProperties.SUB_PARTITIONS) {
 			return false;
 		}

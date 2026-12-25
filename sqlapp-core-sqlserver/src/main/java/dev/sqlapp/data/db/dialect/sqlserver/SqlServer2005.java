@@ -258,8 +258,8 @@ public class SqlServer2005 extends SqlServer2000 {
 	}
 
 	/**
-	 * Maintenance sessions with the shared run lock {@code sp_getapplock} for
-	 * the session; see
+	 * Maintenance sessions with the shared run lock {@code sp_getapplock} for the
+	 * session; see
 	 * {@link dev.sqlapp.data.db.dialect.sqlserver.maintenance.SqlServerMaintenanceSessionSupport}.
 	 */
 	@Override

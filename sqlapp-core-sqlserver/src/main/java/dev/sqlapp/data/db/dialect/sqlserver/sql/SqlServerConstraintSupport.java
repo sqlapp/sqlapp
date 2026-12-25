@@ -28,10 +28,10 @@ final class SqlServerConstraintSupport {
 	static boolean untrusted(Constraint constraint) {
 		boolean untrusted = flag(constraint, "is_not_trusted");
 		flag(constraint, "is_not_for_replication");
-		if (!constraint.isEnable() && constraint.getSpecifics().containsKey("is_not_trusted") && !untrusted)
+		if (!constraint.isEnabled() && constraint.getSpecifics().containsKey("is_not_trusted") && !untrusted)
 			throw new IllegalArgumentException(
 					"Disabled constraints cannot be marked trusted: " + constraint.getName());
-		return untrusted || !constraint.isEnable();
+		return untrusted || !constraint.isEnabled();
 	}
 
 	static void replication(Constraint constraint, SqlServerSqlBuilder builder) {
@@ -60,7 +60,7 @@ final class SqlServerConstraintSupport {
 
 	static boolean stateOnly(Constraint original, Constraint target) {
 		Constraint normalized = target.clone();
-		normalized.setEnable(original.isEnable());
+		normalized.setEnabled(original.isEnabled());
 		if (original.getSpecifics().containsKey("is_not_trusted"))
 			normalized.getSpecifics().put("is_not_trusted", original.getSpecifics().get("is_not_trusted"));
 		else
@@ -87,12 +87,12 @@ final class SqlServerConstraintSupport {
 			return;
 		if (constraint.getName() == null || constraint.getName().isBlank())
 			throw new IllegalArgumentException("A named constraint is required to restore disabled or untrusted state");
-		if (inline || !constraint.isEnable()) {
+		if (inline || !constraint.isEnabled()) {
 			builder.alter().table().name(table(constraint), decorate).space()._add("NOCHECK CONSTRAINT ")
 					.name(constraint.getName());
 			result.add(new SqlOperation(builder.toString(), SqlType.ALTER, null, constraint));
 		}
-		if (inline && constraint.isEnable()) {
+		if (inline && constraint.isEnabled()) {
 			builder = (SqlServerSqlBuilder) builder.getDialect().createSqlBuilder();
 			builder.alter().table().name(table(constraint), decorate).space()._add("CHECK CONSTRAINT ")
 					.name(constraint.getName());

@@ -36,8 +36,8 @@ import dev.sqlapp.data.schemas.UniqueConstraint;
  * Row purge on SAP HANA 2.0 and later.
  * <p>
  * The {@code DELETE} of SAP HANA has no row limit, so a batch selects at most
- * {@code batchSize} keys and deletes those rows, checking the predicate again on
- * them:
+ * {@code batchSize} keys and deletes those rows, checking the predicate again
+ * on them:
  * {@code DELETE FROM s.t WHERE k IN (SELECT k FROM s.t WHERE <predicate> LIMIT ?) AND <predicate>}.
  * The table needs a primary key or a unique key of not null columns; the
  * primary and unique keys of SAP HANA are always enforced and not deferrable.
@@ -46,11 +46,11 @@ import dev.sqlapp.data.schemas.UniqueConstraint;
  * {@code skipLocked} is not supported.
  * </p>
  * <p>
- * SAP HANA has no named server lock: the run lock is kept in this JVM, which the
- * plan reports as {@code IN_JVM_RUN_LOCK}. {@code lockTimeout} is
+ * SAP HANA has no named server lock: the run lock is kept in this JVM, which
+ * the plan reports as {@code IN_JVM_RUN_LOCK}. {@code lockTimeout} is
  * {@code SET TRANSACTION LOCK WAIT TIMEOUT}, set for each batch;
- * {@code statementTimeout} is the JDBC query timeout. Privileges are not checked
- * in advance.
+ * {@code statementTimeout} is the JDBC query timeout. Privileges are not
+ * checked in advance.
  * </p>
  * <p>
  * The metadata of every table is read with four catalog queries for each 300
@@ -114,9 +114,11 @@ public class SapHanaRowPurgeSupport implements RowPurgeSupport {
 									.add(rs.getString(3));
 						}
 					});
-			query(connection, "SELECT DISTINCT REFERENCED_SCHEMA_NAME, REFERENCED_TABLE_NAME, CONSTRAINT_NAME, "
-					+ "SCHEMA_NAME, TABLE_NAME, DELETE_RULE FROM REFERENTIAL_CONSTRAINTS "
-					+ "WHERE (REFERENCED_SCHEMA_NAME, REFERENCED_TABLE_NAME) IN " + in, chunk, rs -> {
+			query(connection,
+					"SELECT DISTINCT REFERENCED_SCHEMA_NAME, REFERENCED_TABLE_NAME, CONSTRAINT_NAME, "
+							+ "SCHEMA_NAME, TABLE_NAME, DELETE_RULE FROM REFERENTIAL_CONSTRAINTS "
+							+ "WHERE (REFERENCED_SCHEMA_NAME, REFERENCED_TABLE_NAME) IN " + in,
+					chunk, rs -> {
 						ForeignKeyConstraint fk = new ForeignKeyConstraint(rs.getString(3));
 						fk.setSchemaName(rs.getString(4));
 						fk.setTableName(rs.getString(5));
@@ -157,7 +159,8 @@ public class SapHanaRowPurgeSupport implements RowPurgeSupport {
 					List.copyOf(incoming.getOrDefault(key, Map.of()).values()), triggers.getOrDefault(key, List.of()),
 					issues);
 			// the id is TABLE_OID, as in partition maintenance, whose run lock it names
-			result.add(new Inspection(metadata, new TableIdentity((Long) row[0], table.getSchemaName(), table.getName())));
+			result.add(
+					new Inspection(metadata, new TableIdentity((Long) row[0], table.getSchemaName(), table.getName())));
 		}
 		return result;
 	}
@@ -237,8 +240,9 @@ public class SapHanaRowPurgeSupport implements RowPurgeSupport {
 		}
 		List<Object> parameters = new ArrayList<>(predicate.parameters());
 		parameters.add(RowPurgeStatement.Marker.LIMIT);
-		return new RowPurgeStatement("SELECT COUNT(*) FROM (SELECT 1 FROM " + table(plan) + " WHERE " + predicate.sql()
-				+ " LIMIT ?) s", parameters);
+		return new RowPurgeStatement(
+				"SELECT COUNT(*) FROM (SELECT 1 FROM " + table(plan) + " WHERE " + predicate.sql() + " LIMIT ?) s",
+				parameters);
 	}
 
 	/** The run lock is always in the JVM. */

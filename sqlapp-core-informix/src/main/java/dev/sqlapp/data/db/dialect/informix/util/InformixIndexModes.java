@@ -20,7 +20,7 @@ public final class InformixIndexModes {
 		};
 		if (mode.startsWith("FILTERING ") && !index.isUnique())
 			throw new IllegalStateException("Filtering mode requires a unique Informix index: " + index.getName());
-		index.setEnable(!"DISABLED".equals(mode));
+		index.setEnabled(!"DISABLED".equals(mode));
 		index.getSpecifics().remove(MODE);
 		if (mode.startsWith("FILTERING "))
 			index.getSpecifics().put(MODE, mode);
@@ -29,8 +29,8 @@ public final class InformixIndexModes {
 	public static String sql(final Index index) {
 		final String mode = index.getSpecifics().get(MODE);
 		if (mode == null)
-			return index.isEnable() ? null : "DISABLED";
-		if (!index.isEnable() || !index.isUnique())
+			return index.isEnabled() ? null : "DISABLED";
+		if (!index.isEnabled() || !index.isUnique())
 			throw new IllegalArgumentException(
 					"Filtering mode requires an enabled unique Informix index: " + index.getName());
 		if (!java.util.Set.of("FILTERING WITHOUT ERROR", "FILTERING WITH ERROR").contains(mode))

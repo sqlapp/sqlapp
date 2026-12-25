@@ -111,8 +111,8 @@ class PartitionMaintenanceTest {
 		PartitionPolicy defaulted = new PartitionPolicy("events", "sales", "events", PartitionInterval.MONTH, TOKYO, 1,
 				12, "{table}_p{start:yyyyMM}");
 		assertEquals(PartitionMaintenance.policyFingerprint(a), PartitionMaintenance.policyFingerprint(defaulted));
-		PartitionPolicy other = new PartitionPolicy("events", "sales", "events", PartitionInterval.MONTH, TOKYO, 2,
-				12, null);
+		PartitionPolicy other = new PartitionPolicy("events", "sales", "events", PartitionInterval.MONTH, TOKYO, 2, 12,
+				null);
 		assertNotEquals(PartitionMaintenance.policyFingerprint(a), PartitionMaintenance.policyFingerprint(other));
 		PartitionMaintenanceResult result = PartitionMaintenance.plan(catalog(), List.of(policy("x", null, "missing")),
 				options());

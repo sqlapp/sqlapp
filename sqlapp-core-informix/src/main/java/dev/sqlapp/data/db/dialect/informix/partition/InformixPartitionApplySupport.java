@@ -105,8 +105,7 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
-			throws SQLException {
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName) throws SQLException {
 		if (CommonUtils.isEmpty(schemaName) || CommonUtils.isEmpty(tableName)) {
 			return null;
 		}
@@ -195,8 +194,8 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
-			String partitionSchemaName) throws SQLException {
+	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent, String partitionSchemaName)
+			throws SQLException {
 		String user = currentUser(connection);
 		if (CommonUtils.isEmpty(user)) {
 			return new PermissionCheck(PermissionCheck.Result.UNKNOWN, "Could not determine current Informix USER");

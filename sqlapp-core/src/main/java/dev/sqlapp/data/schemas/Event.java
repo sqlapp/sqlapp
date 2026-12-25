@@ -27,7 +27,7 @@ import java.util.function.Supplier;
 import javax.xml.stream.XMLStreamException;
 
 import dev.sqlapp.data.schemas.properties.DefinerProperty;
-import dev.sqlapp.data.schemas.properties.EnableProperty;
+import dev.sqlapp.data.schemas.properties.EnabledProperty;
 import dev.sqlapp.data.schemas.properties.EndsProperty;
 import dev.sqlapp.data.schemas.properties.EventTypeProperty;
 import dev.sqlapp.data.schemas.properties.ExecuteAtProperty;
@@ -48,7 +48,7 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class Event extends AbstractSchemaObject<Event>
 		implements HasParent<EventCollection>, DefinerProperty<Event>, EventTypeProperty<Event>,
 		IntervalValueProperty<Event>, IntervalFieldProperty<Event>, OnCompletionProperty<Event>, StartsProperty<Event>,
-		EndsProperty<Event>, ExecuteAtProperty<Event>, LastExecutedProperty<Event>, EnableProperty<Event> {
+		EndsProperty<Event>, ExecuteAtProperty<Event>, LastExecutedProperty<Event>, EnabledProperty<Event> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = 2944673540434794114L;
 	/** 実行するユーザー */
@@ -77,7 +77,7 @@ public final class Event extends AbstractSchemaObject<Event>
 	/** 最終実行時間 */
 	private LocalDateTime lastExecuted = null;
 	/** イベントが有効かを表す */
-	private boolean enable = (Boolean) SchemaProperties.ENABLE.getDefaultValue();
+	private boolean enable = (Boolean) SchemaProperties.ENABLED.getDefaultValue();
 
 	public Event() {
 	}
@@ -132,7 +132,7 @@ public final class Event extends AbstractSchemaObject<Event>
 		if (!equals(SchemaProperties.LAST_EXECUTED, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.ENABLE, val, equalsHandler)) {
+		if (!equals(SchemaProperties.ENABLED, val, equalsHandler)) {
 			return false;
 		}
 		return equalsHandler.equalsResult(this, obj);
@@ -149,8 +149,8 @@ public final class Event extends AbstractSchemaObject<Event>
 		stax.writeAttribute(SchemaProperties.ENDS.getLabel(), this.getEnds());
 		stax.writeAttribute(SchemaProperties.EXECUTE_AT.getLabel(), this.getExecuteAt());
 		stax.writeAttribute(SchemaProperties.LAST_EXECUTED.getLabel(), this.getLastExecuted());
-		if (!this.isEnable()) {
-			stax.writeAttribute(SchemaProperties.ENABLE.getLabel(), this.isEnable());
+		if (!this.isEnabled()) {
+			stax.writeAttribute(SchemaProperties.ENABLED.getLabel(), this.isEnabled());
 		}
 		super.writeXmlOptionalAttributes(stax);
 	}
@@ -166,7 +166,7 @@ public final class Event extends AbstractSchemaObject<Event>
 		builder.add(SchemaProperties.ENDS, this.getEnds());
 		builder.add(SchemaProperties.EXECUTE_AT, this.getExecuteAt());
 		builder.add(SchemaProperties.LAST_EXECUTED, this.getLastExecuted());
-		builder.add(SchemaProperties.ENABLE, this.isEnable());
+		builder.add(SchemaProperties.ENABLED, this.isEnabled());
 	}
 
 	@Override
@@ -333,14 +333,14 @@ public final class Event extends AbstractSchemaObject<Event>
 	/**
 	 * @return the enable
 	 */
-	public boolean isEnable() {
+	public boolean isEnabled() {
 		return enable;
 	}
 
 	/**
 	 * @param enable the enable to set
 	 */
-	public Event setEnable(boolean enable) {
+	public Event setEnabled(boolean enable) {
 		this.enable = enable;
 		return instance();
 	}

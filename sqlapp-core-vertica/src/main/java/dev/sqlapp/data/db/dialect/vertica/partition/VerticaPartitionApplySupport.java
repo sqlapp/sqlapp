@@ -150,8 +150,7 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName)
-			throws SQLException {
+	public TableIdentity resolveTable(Connection connection, String schemaName, String tableName) throws SQLException {
 		if (schemaName == null || tableName == null) {
 			return null;
 		}
@@ -409,8 +408,7 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent,
-			String partitionSchemaName) {
+	public PermissionCheck checkPermissions(Connection connection, TableIdentity parent, String partitionSchemaName) {
 		return PermissionCheck.granted();
 	}
 
@@ -421,8 +419,8 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public PermissionCheck checkExpiryPermissions(Connection connection, TableIdentity parent,
-			PartitionPolicy policy, String partitionSchemaName) throws SQLException {
+	public PermissionCheck checkExpiryPermissions(Connection connection, TableIdentity parent, PartitionPolicy policy,
+			String partitionSchemaName) throws SQLException {
 		if (policy == null || policy.expiry() == null || policy.expiry().action() != PartitionExpiry.Action.MOVE) {
 			return checkDropPermissions(connection, parent);
 		}

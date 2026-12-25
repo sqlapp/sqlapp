@@ -100,7 +100,8 @@ class PostgresPartitionIntervalTest {
 		command.setDataSource(dataSource);
 		command.setPolicyFile(policy);
 		command.setRunDirectory(directory.resolve("runs").toFile());
-		command.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE, MaintenanceOperation.PARTITION_DETACH));
+		command.setAllowedOperations(
+				Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE, MaintenanceOperation.PARTITION_DETACH));
 		command.setLockTimeout(Duration.ofMillis(500));
 		command.run();
 		return command.getPartitionResult().results().getFirst();

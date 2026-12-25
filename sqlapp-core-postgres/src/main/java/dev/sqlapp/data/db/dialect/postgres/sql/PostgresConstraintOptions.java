@@ -57,8 +57,9 @@ public final class PostgresConstraintOptions {
 	}
 
 	static void appendIncludes(dev.sqlapp.data.schemas.UniqueConstraint constraint, AbstractSqlBuilder<?> builder) {
-		if (!constraint.getIndex().getIncludes().isEmpty()) {
-			builder.space()._add("INCLUDE").space().brackets(() -> builder.names(constraint.getIndex().getIncludes()));
+		if (!constraint.getIndex().getIncludedColumns().isEmpty()) {
+			builder.space()._add("INCLUDE").space()
+					.brackets(() -> builder.names(constraint.getIndex().getIncludedColumns()));
 		}
 	}
 

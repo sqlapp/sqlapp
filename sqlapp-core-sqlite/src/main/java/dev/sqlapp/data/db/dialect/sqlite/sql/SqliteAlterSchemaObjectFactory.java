@@ -54,7 +54,7 @@ public class SqliteAlterSchemaObjectFactory extends AbstractAlterNamedObjectFact
 				|| target.getName().indexOf('\0') >= 0 || original.getSchemaName().indexOf('\0') >= 0
 				|| target.getSchemaName().indexOf('\0') >= 0)
 			throw new IllegalArgumentException("SQLite view/trigger replacement requires nonempty names without NUL");
-		if (changes.containsKey("catalogName") || changes.containsKey("enable"))
+		if (changes.containsKey("catalogName") || changes.containsKey("enabled"))
 			throw new IllegalArgumentException(
 					"SQLite view/trigger replacement cannot change catalog or enabled status");
 		if (target instanceof View view && !view.getDefinition().isEmpty() && !changes.containsKey("definition")

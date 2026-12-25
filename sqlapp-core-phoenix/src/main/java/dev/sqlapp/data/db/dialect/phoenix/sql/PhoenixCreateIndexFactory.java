@@ -20,6 +20,7 @@ public class PhoenixCreateIndexFactory extends AbstractCreateIndexFactory<Phoeni
 	public boolean handlesIncludes(final Index index) {
 		return true;
 	}
+
 	/** Catalog key names alone cannot reconstruct the original index definition. */
 	public static final String NATIVE_KEY_METADATA_ONLY = "phoenix.nativeKeyMetadataOnly";
 	/** Complete, user-supplied Phoenix CREATE INDEX statement. */
@@ -117,10 +118,10 @@ public class PhoenixCreateIndexFactory extends AbstractCreateIndexFactory<Phoeni
 				builder.space()._add(column.getOrder());
 		}
 		builder._add(")");
-		if (!index.getIncludes().isEmpty()) {
+		if (!index.getIncludedColumns().isEmpty()) {
 			builder.space()._add("INCLUDE (");
 			i = 0;
-			for (var column : index.getIncludes()) {
+			for (var column : index.getIncludedColumns()) {
 				builder.comma(i++ > 0);
 				appendColumnName(column, table, builder);
 			}

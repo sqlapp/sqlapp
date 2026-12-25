@@ -62,7 +62,7 @@ public class Db2HostCreateTableFactory extends Db2CreateTableFactory {
 		if (table.getTableSpaceName() != null && table.getSpecifics().get(Db2HostTables.DATABASE) == null)
 			throw new IllegalArgumentException("A z/OS table space requires its database: " + table.getName());
 		for (var constraint : table.getConstraints()) {
-			if (!constraint.isEnable())
+			if (!constraint.isEnabled())
 				throw new IllegalArgumentException(
 						"Non-enforced constraints require extended Db2 host support: " + constraint.getName());
 		}
@@ -253,7 +253,7 @@ public class Db2HostCreateTableFactory extends Db2CreateTableFactory {
 			addSql(result, builder, SqlType.ALTER, table);
 		}
 		var versioning = table.getSystemVersioning();
-		if (versioning == null || !versioning.isEnable())
+		if (versioning == null || !versioning.isEnabled())
 			return;
 		Db2SqlBuilder builder = createSqlBuilder();
 		builder._add("ALTER TABLE ").name(table, true)._add(" ADD VERSIONING USE HISTORY TABLE ");
@@ -296,7 +296,7 @@ public class Db2HostCreateTableFactory extends Db2CreateTableFactory {
 				.getTemporalPeriods().size())
 			throw new IllegalArgumentException("Duplicate period: " + table.getName());
 		var versioning = table.getSystemVersioning();
-		if (versioning != null && versioning.isEnable() && (system == null || blank(versioning.getHistoryTableName())
+		if (versioning != null && versioning.isEnabled() && (system == null || blank(versioning.getHistoryTableName())
 				|| (versioning.getPeriodName() != null && !SYSTEM_TIME.equals(versioning.getPeriodName()))))
 			throw new IllegalArgumentException(
 					"System-period versioning requires SYSTEM_TIME and a history table: " + table.getName());

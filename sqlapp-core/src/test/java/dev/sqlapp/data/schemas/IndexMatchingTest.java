@@ -17,7 +17,7 @@ class IndexMatchingTest {
 		final Index index = new Index(name);
 		index.setTableName("emp");
 		index.getColumns().add("dept_id");
-		index.getIncludes().add(includes);
+		index.getIncludedColumns().add(includes);
 		index.setWhere(where);
 		return index;
 	}
@@ -34,9 +34,8 @@ class IndexMatchingTest {
 	@Test
 	void sameKeysWithAnotherPredicateOrPayloadAreDistinct() {
 		final Table table = new Table("emp");
-		table.getIndexes()
-				.addAll(List.of(index("ix_all", null), index("ix_active", "deleted_at IS NULL"), index("ix_cover", null,
-						"name")));
+		table.getIndexes().addAll(List.of(index("ix_all", null), index("ix_active", "deleted_at IS NULL"),
+				index("ix_cover", null, "name")));
 		assertEquals(List.of("ix_all", "ix_active", "ix_cover"),
 				table.getIndexes().stream().map(Index::getName).toList(), "None hides another");
 	}
@@ -71,7 +70,8 @@ class IndexMatchingTest {
 		final Index before = index("ix", null, "name", "email");
 		final Index after = index("ix", null, "email", "name");
 		assertTrue(before.equals(after), "Order of included columns means nothing");
-		assertEquals(List.of("name", "email"), before.getIncludes().stream().map(ReferenceColumn::getName).toList(),
+		assertEquals(List.of("name", "email"),
+				before.getIncludedColumns().stream().map(ReferenceColumn::getName).toList(),
 				"Comparison does not reorder the index");
 		assertFalse(before.equals(index("ix", null, "email")));
 		assertFalse(before.equals(index("ix", null, "email", "name", "phone")));
@@ -89,7 +89,7 @@ class IndexMatchingTest {
 		table.getColumns().add(new Column("name"));
 		table.getColumns().get("name").setName("full_name");
 		assertEquals(List.of("full_name"),
-				table.getIndexes().get("ix").getIncludes().stream().map(ReferenceColumn::getName).toList());
+				table.getIndexes().get("ix").getIncludedColumns().stream().map(ReferenceColumn::getName).toList());
 		assertEquals(List.of("dept_id"),
 				table.getIndexes().get("ix").getColumns().stream().map(ReferenceColumn::getName).toList());
 	}

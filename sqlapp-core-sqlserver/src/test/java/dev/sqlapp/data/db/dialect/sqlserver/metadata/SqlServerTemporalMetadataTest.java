@@ -73,14 +73,14 @@ class SqlServerTemporalMetadataTest {
 		Column column = new Column("X").setDataType(dev.sqlapp.data.db.datatype.DataType.INT)
 				.setCheckConstraint(new CheckConstraint("CK_X", "X > 0"));
 		table.getColumns().add(column);
-		CheckConstraint complete = new CheckConstraint("CK_X", "X > 0").setEnable(false);
+		CheckConstraint complete = new CheckConstraint("CK_X", "X > 0").setEnabled(false);
 		complete.getSpecifics().put("is_not_trusted", "true");
 		complete.getSpecifics().put("is_not_for_replication", "true");
 		table.getConstraints().add(complete);
 		new SqlServer2005TableReader(DialectHolder.defaultDialect2005).retainTableCheckConstraints(table);
 		assertNull(column.getCheckConstraint());
 		assertSame(complete, table.getConstraints().get("CK_X"));
-		assertFalse(complete.isEnable());
+		assertFalse(complete.isEnabled());
 	}
 
 	@Test
@@ -89,7 +89,7 @@ class SqlServerTemporalMetadataTest {
 		Table table = reader.createTable(row(Map.of("table_name", "Current", "schema_name", "dbo", "temporal_type",
 				"SYSTEM_VERSIONED_TEMPORAL_TABLE", "period_start_column", "Start", "period_end_column", "End",
 				"history_schema_name", "audit", "history_table_name", "History")));
-		assertTrue(table.getSystemVersioning().isEnable());
+		assertTrue(table.getSystemVersioning().isEnabled());
 		assertEquals(TemporalPeriodType.SYSTEM_TIME, table.getTemporalPeriods().get(0).getPeriodType());
 		Table restored = SchemaUtils.readXml(new java.io.StringReader(table.asXml()));
 		assertEquals("Start", restored.getTemporalPeriods().get(0).getStartColumnName());
@@ -103,7 +103,7 @@ class SqlServerTemporalMetadataTest {
 		var reader = new SqlServer2016TableReader(DialectHolder.defaultDialect2016);
 		Table disabled = reader.createTable(row(Map.of("table_name", "Disabled", "temporal_type", "NON_TEMPORAL_TABLE",
 				"period_start_column", "Start", "period_end_column", "End")));
-		assertFalse(disabled.getSystemVersioning().isEnable());
+		assertFalse(disabled.getSystemVersioning().isEnabled());
 		Table history = reader.createTable(row(Map.of("table_name", "History", "temporal_type", "HISTORY_TABLE")));
 		assertNull(history.getSystemVersioning());
 		assertTrue(history.getTemporalPeriods().isEmpty());

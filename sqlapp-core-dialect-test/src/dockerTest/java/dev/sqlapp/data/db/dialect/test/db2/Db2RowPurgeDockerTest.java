@@ -37,8 +37,10 @@ class Db2RowPurgeDockerTest {
 					Files.createTempDirectory(directory, "db2"), true);
 
 			String regular = schema + "." + prefix + "_R";
-			db.execute("CREATE TABLE " + regular + " (id BIGINT NOT NULL PRIMARY KEY, created_at TIMESTAMP NOT NULL, "
-					+ "status VARCHAR(10) NOT NULL)", "CREATE INDEX " + regular + "_C ON " + regular + " (created_at)");
+			db.execute(
+					"CREATE TABLE " + regular + " (id BIGINT NOT NULL PRIMARY KEY, created_at TIMESTAMP NOT NULL, "
+							+ "status VARCHAR(10) NOT NULL)",
+					"CREATE INDEX " + regular + "_C ON " + regular + " (created_at)");
 			db.insertRows(regular);
 			db.assertApprovedBatches(regular, regular, "FETCH FIRST CAST(? AS INTEGER) ROWS ONLY");
 
@@ -52,10 +54,11 @@ class Db2RowPurgeDockerTest {
 			db.assertFilteredDelete(partitioned, partitioned);
 
 			String parent = schema + "." + prefix + "_F";
-			db.execute("CREATE TABLE " + parent + " (id BIGINT NOT NULL PRIMARY KEY, created_at TIMESTAMP NOT NULL, "
-					+ "status VARCHAR(10) NOT NULL)", "CREATE INDEX " + parent + "_C ON " + parent + " (created_at)",
-					"CREATE TABLE " + parent + "_K (id BIGINT NOT NULL PRIMARY KEY, parent_id BIGINT REFERENCES "
-							+ parent + " (id))");
+			db.execute(
+					"CREATE TABLE " + parent + " (id BIGINT NOT NULL PRIMARY KEY, created_at TIMESTAMP NOT NULL, "
+							+ "status VARCHAR(10) NOT NULL)",
+					"CREATE INDEX " + parent + "_C ON " + parent + " (created_at)", "CREATE TABLE " + parent
+							+ "_K (id BIGINT NOT NULL PRIMARY KEY, parent_id BIGINT REFERENCES " + parent + " (id))");
 			db.insertRows(parent);
 			db.assertRefused(parent, parent, "", RowPurgePlanIssue.Code.REFERENCED_BY_FOREIGN_KEY);
 		} finally {

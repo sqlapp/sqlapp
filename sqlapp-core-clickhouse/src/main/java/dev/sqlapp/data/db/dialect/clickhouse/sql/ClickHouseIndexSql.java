@@ -11,7 +11,7 @@ final class ClickHouseIndexSql {
 	}
 
 	static void definition(Index index, ClickHouseSqlBuilder builder) {
-		if (index.isUnique() || index.getWhere() != null || !index.getIncludes().isEmpty())
+		if (index.isUnique() || index.getWhere() != null || !index.getIncludedColumns().isEmpty())
 			throw new IllegalArgumentException(
 					"ClickHouse skipping indexes do not support UNIQUE, WHERE or INCLUDE: " + index.getName());
 		String type = index.getSpecifics().get("clickhouse.type");

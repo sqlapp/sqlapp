@@ -90,7 +90,7 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 	 * not recreate, such as indexes, grants and comments, are lost; they are logged
 	 * before the run (see {@link #getRebuildReview()}) and in the model results.
 	 * Off by default: such a change then fails before any output changes.
-	 * PostgreSQL only.
+	 * PostgreSQL, AlloyDB and SQL Server only.
 	 */
 	private boolean rebuildStructure;
 

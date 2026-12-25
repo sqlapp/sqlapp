@@ -21,7 +21,7 @@ import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
 import dev.sqlapp.data.schemas.migration.MigrationModelPlan;
 import dev.sqlapp.data.schemas.migration.MigrationModelReferences;
 import dev.sqlapp.data.schemas.migration.MigrationModelSource;
-import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
+import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition;
 import dev.sqlapp.data.schemas.migration.MigrationTransformPlan;
 import dev.sqlapp.data.schemas.migration.MigrationTreeStep;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
@@ -50,13 +50,13 @@ public final class MigrationModelConfigurationResolver {
 	 * @param strictReferences whether the YAML turns reads without references into
 	 *                         errors
 	 */
-	public record Resolution(MigrationModelPlan plan, List<MigrationModelUnitTest> unitTests,
+	public record Resolution(MigrationModelPlan plan, List<MigrationModelUnitTestDefinition> unitTests,
 			List<MigrationModelDataTest> dataTests, boolean strictReferences, MigrationTransformPlan transform) {
-		public Resolution(final MigrationModelPlan plan, final List<MigrationModelUnitTest> unitTests) {
+		public Resolution(final MigrationModelPlan plan, final List<MigrationModelUnitTestDefinition> unitTests) {
 			this(plan, unitTests, List.of());
 		}
 
-		public Resolution(final MigrationModelPlan plan, final List<MigrationModelUnitTest> unitTests,
+		public Resolution(final MigrationModelPlan plan, final List<MigrationModelUnitTestDefinition> unitTests,
 				final List<MigrationModelDataTest> dataTests) {
 			this(plan, unitTests, dataTests, false, MigrationTransformPlan.of(plan));
 		}
@@ -95,10 +95,10 @@ public final class MigrationModelConfigurationResolver {
 				models.add(model(configurationFile, model));
 			}
 			final MigrationModelPlan plan = MigrationModelPlan.of(models, sources);
-			final List<MigrationModelUnitTest> unitTests = new ArrayList<>();
+			final List<MigrationModelUnitTestDefinition> unitTests = new ArrayList<>();
 			final Map<String, Boolean> ids = new LinkedHashMap<>();
 			for (final var test : nullToEmpty(value.getUnitTests())) {
-				final MigrationModelUnitTest unitTest = unitTest(test);
+				final MigrationModelUnitTestDefinition unitTest = unitTest(test);
 				if (unitTest.incremental() && !plan.model(unitTest.model()).isIncremental()) {
 					throw new IllegalArgumentException("Unit test " + unitTest.id() + " sets incremental, but model "
 							+ unitTest.model() + " is not incremental.");
@@ -334,8 +334,8 @@ public final class MigrationModelConfigurationResolver {
 		return new MigrationModelSource(value.getName(), schema, table, null, value.getFormat());
 	}
 
-	private static MigrationModelUnitTest unitTest(final MigrationModelConfiguration.UnitTest value) {
-		final Map<String, MigrationModelUnitTest.Fixture> given = new LinkedHashMap<>();
+	private static MigrationModelUnitTestDefinition unitTest(final MigrationModelConfiguration.UnitTest value) {
+		final Map<String, MigrationModelUnitTestDefinition.Fixture> given = new LinkedHashMap<>();
 		for (final var entry : value.getGiven() == null ? Map.<String, MigrationModelConfiguration.Given>of().entrySet()
 				: value.getGiven().entrySet()) {
 			final var fixture = entry.getValue();
@@ -345,7 +345,7 @@ public final class MigrationModelConfigurationResolver {
 			}
 			try {
 				given.put(entry.getKey(),
-						new MigrationModelUnitTest.Fixture(fixture.getColumns(), fixture.getRows(), fixture.getSql()));
+						new MigrationModelUnitTestDefinition.Fixture(fixture.getColumns(), fixture.getRows(), fixture.getSql()));
 			} catch (IllegalArgumentException e) {
 				throw new IllegalArgumentException(
 						"Unit test " + value.getName() + ", given " + entry.getKey() + ": " + e.getMessage());
@@ -362,7 +362,7 @@ public final class MigrationModelConfigurationResolver {
 			}
 			expected.add(canonical);
 		}
-		return new MigrationModelUnitTest(value.getName(), value.getModel(), given, expected, value.isOrdered(),
+		return new MigrationModelUnitTestDefinition(value.getName(), value.getModel(), given, expected, value.isOrdered(),
 				value.isIncremental());
 	}
 

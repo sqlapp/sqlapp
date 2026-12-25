@@ -74,7 +74,7 @@ public abstract class AbstractISViewReader extends ViewReader {
 		// TODO
 		// table.setCheckOption(getString(rs, "CHECK_OPTION"));
 		Boolean updatable = toBoolean(getString(rs, "IS_UPDATABLE"));
-		table.setReadonly(!updatable.booleanValue());
+		table.setReadOnly(!updatable.booleanValue());
 		table.setDefinition(getString(rs, "VIEW_DEFINITION"));
 		return table;
 	}

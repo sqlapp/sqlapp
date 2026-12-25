@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.dialect.firebird.DialectHolder;
 import dev.sqlapp.data.db.dialect.firebird.model.FirebirdMigrationModelExecutor.Marker;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
-import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest;
+import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 class FirebirdMigrationModelExecutorTest {
@@ -71,12 +71,13 @@ class FirebirdMigrationModelExecutorTest {
 
 	@Test
 	void fixturesUseRdbDatabaseInsteadOfValues() {
-		String rows = executor.fixtureRelation(MigrationModelUnitTest.Fixture.rows(List.of("id", "name"),
+		String rows = executor.fixtureRelation(MigrationModelUnitTestDefinition.Fixture.rows(List.of("id", "name"),
 				List.of(List.of(1, "a"), List.of(2, "b'c"))));
 		assertTrue(rows.contains("FROM RDB$DATABASE UNION ALL SELECT"), rows);
 		assertTrue(rows.contains("'b''c'"), rows);
 		assertFalse(rows.contains("VALUES"), rows);
-		String empty = executor.fixtureRelation(MigrationModelUnitTest.Fixture.rows(List.of("id"), List.of()));
+		String empty = executor
+				.fixtureRelation(MigrationModelUnitTestDefinition.Fixture.rows(List.of("id"), List.of()));
 		assertTrue(empty.endsWith("FROM RDB$DATABASE WHERE 1=0)"), empty);
 		assertEquals("CASE WHEN (x > 0) THEN 0 ELSE 1 END = 1", executor.predicateNotTrue("x > 0"));
 	}

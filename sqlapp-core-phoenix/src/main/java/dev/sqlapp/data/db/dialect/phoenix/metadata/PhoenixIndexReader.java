@@ -124,7 +124,7 @@ public class PhoenixIndexReader extends IndexReader {
 							"Repeated Phoenix index source names require a richer column identity: "
 									+ column.getName());
 			source.keys().values().forEach(c -> source.index().getColumns().add(c));
-			source.includes().values().forEach(c -> source.index().getIncludes().add(c));
+			source.includes().values().forEach(c -> source.index().getIncludedColumns().add(c));
 			result.add(source.index());
 		}
 		return result;

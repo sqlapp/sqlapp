@@ -49,7 +49,7 @@ class CreateIndexFeatureCheckTest {
 		assertTrue(where.contains("ix_active") && where.contains("WHERE predicate"), where);
 
 		final Index covering = new Index("ix_cover");
-		covering.getIncludes().add("name");
+		covering.getIncludedColumns().add("name");
 		table(covering);
 		final String includes = assertThrows(IllegalArgumentException.class, () -> factory.createSql(covering))
 				.getMessage();

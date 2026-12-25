@@ -73,7 +73,7 @@ public class MySqlCreateEventFactory extends AbstractCreateEventFactory<MySqlSql
 			throw new IllegalArgumentException("MySQL event ON COMPLETION requires PRESERVE or NOT PRESERVE");
 		String status = obj.getSpecifics().get(STATUS);
 		if (status != null && (!Set.of("ENABLED", "DISABLED", "SLAVESIDE_DISABLED").contains(status)
-				|| obj.isEnable() != "ENABLED".equals(status)))
+				|| obj.isEnabled() != "ENABLED".equals(status)))
 			throw new IllegalArgumentException("MySQL event status must agree with its enable flag");
 		builder.create();
 		MySqlDefiner.append(builder, obj.getSpecifics(), obj.getDefiner());
@@ -104,7 +104,7 @@ public class MySqlCreateEventFactory extends AbstractCreateEventFactory<MySqlSql
 			builder.lineBreak();
 			builder.on().completion().space()._add(completion);
 		}
-		if (obj.isEnable()) {
+		if (obj.isEnabled()) {
 			builder.lineBreak();
 			builder.enable();
 		} else {

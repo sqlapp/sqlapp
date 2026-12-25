@@ -1,5 +1,5 @@
 
-<table xml:space="preserve" formatVersion="1" name="TAB1" readonly="false" tableType="Memory" catalogName="PUBLIC" schemaName="PUBLIC">
+<table xml:space="preserve" formatVersion="1" name="TAB1" readOnly="false" tableType="Memory" catalogName="PUBLIC" schemaName="PUBLIC">
 	<columns>
 		<column name="ID" dataType="INT" notNull="true" identity="true"/>
 		<column name="CODE" dataType="CHAR" length="5"/>

@@ -18,8 +18,9 @@ class MaintenanceKindTest {
 
 	@Test
 	void runsTheKindsInTheAgreedOrder() {
-		assertEquals(java.util.List.of(MaintenanceKind.PARTITIONS, MaintenanceKind.ROW_PURGE,
-				MaintenanceKind.INDEXES, MaintenanceKind.STATISTICS, MaintenanceKind.HOUSEKEEPING),
+		assertEquals(
+				java.util.List.of(MaintenanceKind.PARTITIONS, MaintenanceKind.ROW_PURGE, MaintenanceKind.INDEXES,
+						MaintenanceKind.STATISTICS, MaintenanceKind.HOUSEKEEPING),
 				java.util.List.of(MaintenanceKind.values()));
 	}
 }

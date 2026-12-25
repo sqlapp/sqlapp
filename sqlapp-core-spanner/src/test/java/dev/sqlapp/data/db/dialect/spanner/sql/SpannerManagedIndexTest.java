@@ -57,7 +57,7 @@ class SpannerManagedIndexTest {
 			final var target = original.clone();
 			switch (mode) {
 			case 0 -> target.getIndexes().remove("server_backing");
-			case 1 -> target.getIndexes().get("server_backing").getIncludes().add("extra");
+			case 1 -> target.getIndexes().get("server_backing").getIncludedColumns().add("extra");
 			case 2 -> target.getIndexes().get("server_backing").getSpecifics()
 					.put(SpannerCreateIndexFactory.SPANNER_IS_MANAGED, false);
 			}

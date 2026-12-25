@@ -27,7 +27,7 @@ import org.junit.jupiter.api.io.TempDir;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModel.Materialization;
 import dev.sqlapp.data.schemas.migration.MigrationModelSource;
-import dev.sqlapp.data.schemas.migration.MigrationModelUnitTest.Fixture;
+import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition.Fixture;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 

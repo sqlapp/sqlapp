@@ -51,21 +51,21 @@ class RowPurgePolicyTest {
 		assertThrows(IllegalArgumentException.class,
 				() -> new RowPurgeFilter("status", RowPurgeFilter.Operator.IN, List.of()));
 		for (Object value : new Object[] { null, Double.NaN, Double.POSITIVE_INFINITY, new StringBuilder("CLOSED") }) {
-			assertThrows(IllegalArgumentException.class, () -> new RowPurgeFilter("status",
-					RowPurgeFilter.Operator.EQUALS, java.util.Arrays.asList(value)));
+			assertThrows(IllegalArgumentException.class,
+					() -> new RowPurgeFilter("status", RowPurgeFilter.Operator.EQUALS, java.util.Arrays.asList(value)));
 		}
-		assertThrows(IllegalArgumentException.class, () -> new RowPurgeFilter("status",
-				RowPurgeFilter.Operator.IS_NULL, List.of("unused")));
+		assertThrows(IllegalArgumentException.class,
+				() -> new RowPurgeFilter("status", RowPurgeFilter.Operator.IS_NULL, List.of("unused")));
 	}
 
 	@Test
 	void aBudgetSmallerThanOneBatchIsValidButAnUnboundedBudgetIsNot() {
-		RowPurgePolicy.Execution execution = new RowPurgePolicy.Execution(1000, 1, Duration.ofSeconds(1),
-				Duration.ZERO, true, ForeignKeyPolicy.DENY, false, 0);
+		RowPurgePolicy.Execution execution = new RowPurgePolicy.Execution(1000, 1, Duration.ofSeconds(1), Duration.ZERO,
+				true, ForeignKeyPolicy.DENY, false, 0);
 		assertEquals(1, execution.maxRowsPerRun());
-		assertThrows(IllegalArgumentException.class, () -> new RowPurgePolicy.Execution(1000, 0,
-				Duration.ofSeconds(1), Duration.ZERO, true, ForeignKeyPolicy.DENY, false, 0));
-		assertThrows(IllegalArgumentException.class, () -> new RowPurgePolicy.Execution(1000, 1,
-				Duration.ZERO, Duration.ZERO, true, ForeignKeyPolicy.DENY, false, 0));
+		assertThrows(IllegalArgumentException.class, () -> new RowPurgePolicy.Execution(1000, 0, Duration.ofSeconds(1),
+				Duration.ZERO, true, ForeignKeyPolicy.DENY, false, 0));
+		assertThrows(IllegalArgumentException.class, () -> new RowPurgePolicy.Execution(1000, 1, Duration.ZERO,
+				Duration.ZERO, true, ForeignKeyPolicy.DENY, false, 0));
 	}
 }

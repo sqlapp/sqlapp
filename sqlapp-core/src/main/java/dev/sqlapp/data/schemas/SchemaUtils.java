@@ -59,7 +59,7 @@ import dev.sqlapp.data.schemas.properties.CharacterSemanticsProperty;
 import dev.sqlapp.data.schemas.properties.CharacterSetProperty;
 import dev.sqlapp.data.schemas.properties.CollationProperty;
 import dev.sqlapp.data.schemas.properties.DataTypeNameProperty;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaModelProperty;
 import dev.sqlapp.data.schemas.properties.NameProperty;
 import dev.sqlapp.data.schemas.properties.ProductProperties;
 import dev.sqlapp.data.schemas.properties.SchemaNameProperty;
@@ -172,8 +172,28 @@ public class SchemaUtils {
 	public static <V extends DbCommonObject<?>> V readXml(final String path)
 			throws FileNotFoundException, XMLStreamException {
 		final V obj = getByXml(path);
-		obj.loadXml(path);
+		final InputStream stream = FileUtils.getInputStream(path);
+		if (stream == null) {
+			throw new FileNotFoundException(path);
+		}
+		try (InputStream is = new java.io.BufferedInputStream(stream)) {
+			obj.loadXml(is);
+		} catch (final IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
 		return obj;
+	}
+
+	/**
+	 * Reads a new DB object from a Schema XML file; the root element decides its
+	 * type.
+	 *
+	 * @param path the file
+	 * @return the object
+	 * @throws IOException when the file cannot be read
+	 */
+	public static <V extends DbCommonObject<?>> V readXml(final java.nio.file.Path path) throws IOException {
+		return readXml(path.toFile());
 	}
 
 	/**
@@ -1079,13 +1099,13 @@ public class SchemaUtils {
 		return builder.toString();
 	}
 
-	private static final Map<Class<?>, Set<ISchemaProperty>> ALL_SCHEMA_PROPERTIES_SET = new ConcurrentHashMap<>();
+	private static final Map<Class<?>, Set<SchemaModelProperty>> ALL_SCHEMA_PROPERTIES_SET = new ConcurrentHashMap<>();
 
-	public static Set<ISchemaProperty> getAllSchemaProperties(final Class<?> clazz) {
-		Set<ISchemaProperty> set = ALL_SCHEMA_PROPERTIES_SET.get(clazz);
+	public static Set<SchemaModelProperty> getAllSchemaProperties(final Class<?> clazz) {
+		Set<SchemaModelProperty> set = ALL_SCHEMA_PROPERTIES_SET.get(clazz);
 		if (set == null) {
-			final Set<ISchemaProperty> schemaProperties = getSchemaProperties(clazz);
-			final Set<ISchemaProperty> schemaObjectProperties = getSchemaObjectProperties(clazz);
+			final Set<SchemaModelProperty> schemaProperties = getSchemaProperties(clazz);
+			final Set<SchemaModelProperty> schemaObjectProperties = getSchemaObjectProperties(clazz);
 			set = CommonUtils.linkedSet(schemaProperties.size() + schemaObjectProperties.size());
 			set.addAll(schemaProperties);
 			set.addAll(schemaObjectProperties);
@@ -1097,13 +1117,13 @@ public class SchemaUtils {
 		return set;
 	}
 
-	private static final Map<Class<?>, Set<ISchemaProperty>> SCHEMA_PROPERTIES_SET = new ConcurrentHashMap<>();
+	private static final Map<Class<?>, Set<SchemaModelProperty>> SCHEMA_PROPERTIES_SET = new ConcurrentHashMap<>();
 
-	public static Set<ISchemaProperty> getSchemaProperties(final Class<?> clazz) {
-		Set<ISchemaProperty> set = SCHEMA_PROPERTIES_SET.get(clazz);
+	public static Set<SchemaModelProperty> getSchemaProperties(final Class<?> clazz) {
+		Set<SchemaModelProperty> set = SCHEMA_PROPERTIES_SET.get(clazz);
 		if (set == null) {
 			set = CommonUtils.linkedSet();
-			for (final ISchemaProperty prop : SchemaProperties.values()) {
+			for (final SchemaModelProperty prop : SchemaProperties.values()) {
 				if (prop.getPropertyClass().isAssignableFrom(clazz)) {
 					set.add(prop);
 				}
@@ -1116,7 +1136,7 @@ public class SchemaUtils {
 		return set;
 	}
 
-	private static final Map<Class<?>, Set<ISchemaProperty>> SETTABLE_SCHEMA_PROPERTIES_SET = new ConcurrentHashMap<>();
+	private static final Map<Class<?>, Set<SchemaModelProperty>> SETTABLE_SCHEMA_PROPERTIES_SET = new ConcurrentHashMap<>();
 
 	/**
 	 * Copies the schema properties that the target can accept from the source.
@@ -1124,11 +1144,11 @@ public class SchemaUtils {
 	 *
 	 * @return the properties applied to the target
 	 */
-	public static Set<ISchemaProperty> copySchemaProperties(final Object from, final Object to) {
-		Set<ISchemaProperty> set = SETTABLE_SCHEMA_PROPERTIES_SET.get(to.getClass());
+	public static Set<SchemaModelProperty> copySchemaProperties(final Object from, final Object to) {
+		Set<SchemaModelProperty> set = SETTABLE_SCHEMA_PROPERTIES_SET.get(to.getClass());
 		if (set == null) {
-			final Set<ISchemaProperty> settable = CommonUtils.linkedSet();
-			for (final ISchemaProperty prop : SchemaProperties.values()) {
+			final Set<SchemaModelProperty> settable = CommonUtils.linkedSet();
+			for (final SchemaModelProperty prop : SchemaProperties.values()) {
 				if (prop.isSetterInstanceof(to)) {
 					settable.add(prop);
 				}
@@ -1136,19 +1156,19 @@ public class SchemaUtils {
 			set = Collections.unmodifiableSet(settable);
 			SETTABLE_SCHEMA_PROPERTIES_SET.put(to.getClass(), set);
 		}
-		for (final ISchemaProperty prop : set) {
+		for (final SchemaModelProperty prop : set) {
 			prop.setValue(to, prop.getCloneValue(from));
 		}
 		return set;
 	}
 
-	private static final Map<Class<?>, Set<ISchemaProperty>> SCHEMA_OBJECT_PROPERTIES_SET = new ConcurrentHashMap<>();
+	private static final Map<Class<?>, Set<SchemaModelProperty>> SCHEMA_OBJECT_PROPERTIES_SET = new ConcurrentHashMap<>();
 
-	public static Set<ISchemaProperty> getSchemaObjectProperties(final Class<?> clazz) {
-		Set<ISchemaProperty> set = SCHEMA_OBJECT_PROPERTIES_SET.get(clazz);
+	public static Set<SchemaModelProperty> getSchemaObjectProperties(final Class<?> clazz) {
+		Set<SchemaModelProperty> set = SCHEMA_OBJECT_PROPERTIES_SET.get(clazz);
 		if (set == null) {
 			set = CommonUtils.linkedSet();
-			for (final ISchemaProperty prop : SchemaObjectProperties.values()) {
+			for (final SchemaModelProperty prop : SchemaObjectProperties.values()) {
 				if (prop.getPropertyClass().isAssignableFrom(clazz)) {
 					set.add(prop);
 				}

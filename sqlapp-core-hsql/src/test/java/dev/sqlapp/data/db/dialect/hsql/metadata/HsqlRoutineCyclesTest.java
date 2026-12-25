@@ -59,9 +59,8 @@ class HsqlRoutineCyclesTest {
 			var script = dev.sqlapp.data.db.sql.SqlOperation.toText(operations);
 			var split = dialect.createSqlSplitter().parse(script);
 			assertEquals(operations.size(), split.size());
-			assertEquals(operations.size(),
-					dialect.createSqlSplitter()
-							.parse(dialect.getSqlScriptSyntax().toTextFromSqlOperation(operations)).size());
+			assertEquals(operations.size(), dialect.createSqlSplitter()
+					.parse(dialect.getSqlScriptSyntax().toTextFromSqlOperation(operations)).size());
 			try (var target = DriverManager.getConnection("jdbc:hsqldb:mem:routine-cycles-target-" + crossSchema, "SA",
 					""); var statement = target.createStatement()) {
 				boolean checked = false;

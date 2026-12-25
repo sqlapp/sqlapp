@@ -76,7 +76,7 @@ public class Db2_1010CreateTableFactory extends Db2CreateTableFactory {
 	protected void addOtherDefinitions(final Table table, final List<SqlOperation> result) {
 		super.addOtherDefinitions(table, result);
 		final SystemVersioning versioning = table.getSystemVersioning();
-		if (versioning == null || !versioning.isEnable() || CommonUtils.isEmpty(versioning.getHistoryTableName())) {
+		if (versioning == null || !versioning.isEnabled() || CommonUtils.isEmpty(versioning.getHistoryTableName())) {
 			return;
 		}
 		final Db2SqlBuilder builder = createSqlBuilder();

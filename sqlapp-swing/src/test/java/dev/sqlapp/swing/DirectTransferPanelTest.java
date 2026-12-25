@@ -764,8 +764,9 @@ class DirectTransferPanelTest {
 		var prepared = reviewed().review().prepared();
 		var verification = new dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobVerificationResult(
 				List.of(new dev.sqlapp.jdbc.bulk.migration.BulkMigrationJobTaskVerificationResult("task", List.of("ID"),
-						new dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerificationResult(1, 1, 1, List.of(
-								new dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerificationChunk(0, 1, 1, "same", "same"))))));
+						new dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerificationResult(1, 1, 1,
+								List.of(new dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerificationChunk(0, 1, 1,
+										"same", "same"))))));
 		return new DirectTransferDesktopService.Executed(new TransferJobExecutionService.Outcome(prepared, phase, null,
 				verification, List.of(), Map.of(), null,
 				new TransferSchemaPreparation.Progress(List.of(), 0, null, prepared.warnings()),

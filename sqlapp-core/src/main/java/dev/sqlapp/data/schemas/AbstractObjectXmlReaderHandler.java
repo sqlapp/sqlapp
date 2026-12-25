@@ -27,7 +27,7 @@ import java.util.function.Supplier;
 
 import javax.xml.stream.XMLStreamException;
 
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaModelProperty;
 import dev.sqlapp.util.StaxReader;
 import dev.sqlapp.util.xml.AbstractStaxElementHandler;
 import dev.sqlapp.util.xml.EmptyTextSkipHandler;
@@ -71,7 +71,7 @@ abstract class AbstractObjectXmlReaderHandler<T> extends AbstractStaxElementHand
 		registerTransparent(name, new NotEmptyTextHandler());
 	}
 
-	protected void registerTextHandler(ISchemaProperty schemaProperty) {
+	protected void registerTextHandler(SchemaModelProperty schemaProperty) {
 		setValueMap.put(schemaProperty.getLabel(), (target, name, value) -> schemaProperty.setValue(target, value));
 		registerTransparent(schemaProperty.getLabel(), new NotEmptyTextHandler());
 	}

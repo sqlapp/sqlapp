@@ -34,13 +34,13 @@ import dev.sqlapp.data.schemas.Table;
  * Row purge on Oracle Database 12.2 (18c dialect) and later.
  * <p>
  * A batch is {@code DELETE FROM s.t WHERE <predicate> AND ROWNUM <= ?}: the
- * predicate is on the deleted rows themselves, so no unique key is needed.
- * When a row changes under a waiting {@code DELETE}, Oracle restarts the
- * statement with the current values (write consistency), so a row that no
- * longer matches is not deleted. Regular and partitioned heap and
- * index-organized tables are supported; temporary, nested, external tables and
- * the container tables of materialized views are {@code UNSUPPORTED}.
- * {@code skipLocked} is not supported.
+ * predicate is on the deleted rows themselves, so no unique key is needed. When
+ * a row changes under a waiting {@code DELETE}, Oracle restarts the statement
+ * with the current values (write consistency), so a row that no longer matches
+ * is not deleted. Regular and partitioned heap and index-organized tables are
+ * supported; temporary, nested, external tables and the container tables of
+ * materialized views are {@code UNSUPPORTED}. {@code skipLocked} is not
+ * supported.
  * </p>
  * <p>
  * The cutoff of a {@code DATE} column ({@link DataType#DATETIME}) is bound as
@@ -121,21 +121,23 @@ public class OracleRowPurgeSupport implements RowPurgeSupport {
 					+ "WHERE s.INDEX_OWNER = i.OWNER AND s.INDEX_NAME = i.INDEX_NAME AND s.STATUS = 'UNUSABLE')", chunk,
 					rs -> indexes.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new HashSet<>())
 							.add(rs.getString(3)));
-			query(connection, "SELECT p.OWNER, p.TABLE_NAME, c.CONSTRAINT_NAME, c.OWNER, c.TABLE_NAME, c.DELETE_RULE "
-					+ "FROM ALL_CONSTRAINTS c JOIN ALL_CONSTRAINTS p ON p.OWNER = c.R_OWNER "
-					+ "AND p.CONSTRAINT_NAME = c.R_CONSTRAINT_NAME WHERE c.CONSTRAINT_TYPE = 'R' "
-					+ "AND (p.OWNER, p.TABLE_NAME) IN " + in, chunk, rs -> {
+			query(connection,
+					"SELECT p.OWNER, p.TABLE_NAME, c.CONSTRAINT_NAME, c.OWNER, c.TABLE_NAME, c.DELETE_RULE "
+							+ "FROM ALL_CONSTRAINTS c JOIN ALL_CONSTRAINTS p ON p.OWNER = c.R_OWNER "
+							+ "AND p.CONSTRAINT_NAME = c.R_CONSTRAINT_NAME WHERE c.CONSTRAINT_TYPE = 'R' "
+							+ "AND (p.OWNER, p.TABLE_NAME) IN " + in,
+					chunk, rs -> {
 						ForeignKeyConstraint fk = new ForeignKeyConstraint(rs.getString(3));
 						fk.setSchemaName(rs.getString(4));
 						fk.setTableName(rs.getString(5));
 						fk.setDeleteRule(deleteRule(rs.getString(6)));
-						incoming.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
-								.add(fk);
+						incoming.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>()).add(fk);
 					});
-			query(connection, "SELECT TABLE_OWNER, TABLE_NAME, TRIGGER_NAME FROM ALL_TRIGGERS "
-					+ "WHERE TRIM(BASE_OBJECT_TYPE) = 'TABLE' AND TRIGGERING_EVENT LIKE '%DELETE%' "
-					+ "AND (TABLE_OWNER, TABLE_NAME) IN " + in, chunk,
-					rs -> triggers.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
+			query(connection,
+					"SELECT TABLE_OWNER, TABLE_NAME, TRIGGER_NAME FROM ALL_TRIGGERS "
+							+ "WHERE TRIM(BASE_OBJECT_TYPE) = 'TABLE' AND TRIGGERING_EVENT LIKE '%DELETE%' "
+							+ "AND (TABLE_OWNER, TABLE_NAME) IN " + in,
+					chunk, rs -> triggers.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
 							.add(rs.getString(3)));
 		}
 		List<Inspection> result = new ArrayList<>();
@@ -157,7 +159,8 @@ public class OracleRowPurgeSupport implements RowPurgeSupport {
 			RowPurgeTableMetadata metadata = new RowPurgeTableMetadata(table, kind,
 					kind == RowPurgeTableMetadata.Kind.UNSUPPORTED ? null : STRATEGY, rangeIndexes,
 					incoming.getOrDefault(key, List.of()), triggers.getOrDefault(key, List.of()), issues);
-			result.add(new Inspection(metadata, new TableIdentity((Long) row[4], table.getSchemaName(), table.getName())));
+			result.add(
+					new Inspection(metadata, new TableIdentity((Long) row[4], table.getSchemaName(), table.getName())));
 		}
 		return result;
 	}

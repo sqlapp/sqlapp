@@ -136,7 +136,7 @@ public class Oracle23aiCreateDomainFactory extends OracleCreateDomainFactory {
 				}
 				builder.space()._add(rely);
 			}
-			builder.space()._add(check.isEnable() ? "ENABLE" : "DISABLE");
+			builder.space()._add(check.isEnabled() ? "ENABLE" : "DISABLE");
 			String validated = check.getSpecifics().get(VALIDATED);
 			if (validated != null) {
 				if (!"VALIDATED".equals(validated) && !"NOT VALIDATED".equals(validated)) {

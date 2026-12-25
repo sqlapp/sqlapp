@@ -52,7 +52,7 @@ class MigrationModelStorageTest {
 				return source.tableName();
 			}
 
-			public String fixtureRelation(MigrationModelUnitTest.Fixture fixture) {
+			public String fixtureRelation(MigrationModelUnitTestDefinition.Fixture fixture) {
 				return fixture.sql();
 			}
 

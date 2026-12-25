@@ -298,7 +298,7 @@ public class PostgresAlterTableSqlFactoryTest extends AbstractPostgresSqlFactory
 		final dev.sqlapp.data.schemas.Index index = table.getIndexes().add("ix_emp_dept",
 				table.getColumns().get("dept_id"));
 		index.setWhere(where);
-		index.getIncludes().add(includes);
+		index.getIncludedColumns().add(includes);
 		return table;
 	}
 

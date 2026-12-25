@@ -112,8 +112,8 @@ class JdbcTreeDataSessionBatchCostTest {
 	}
 
 	private static <T> T proxy(final Class<T> type, final Object target, final Interceptor interceptor) {
-		return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type },
-				(proxy, method, args) -> {
+		return type
+				.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type }, (proxy, method, args) -> {
 					try {
 						return interceptor.after(method.getName(), method.invoke(target, args));
 					} catch (InvocationTargetException e) {

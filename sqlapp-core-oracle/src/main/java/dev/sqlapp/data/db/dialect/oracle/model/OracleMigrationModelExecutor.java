@@ -86,7 +86,7 @@ public final class OracleMigrationModelExecutor extends AbstractMigrationModelEx
 	}
 
 	@Override
-	public String fixtureRelation(dev.sqlapp.data.schemas.migration.MigrationModelUnitTest.Fixture fixture) {
+	public String fixtureRelation(dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition.Fixture fixture) {
 		if (fixture.sql() != null)
 			return "(" + fixture.sql() + ")";
 		var rows = new ArrayList<String>();

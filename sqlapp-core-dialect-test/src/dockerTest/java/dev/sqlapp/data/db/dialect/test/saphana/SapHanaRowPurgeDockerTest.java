@@ -92,21 +92,25 @@ class SapHanaRowPurgeDockerTest {
 
 	@Test
 	void deletesFromAPartitionedTable() throws Exception {
-		String table = table("CREATE COLUMN TABLE %t (id BIGINT NOT NULL, created_at TIMESTAMP NOT NULL, "
-				+ "status NVARCHAR(10) NOT NULL, PRIMARY KEY (id, created_at)) PARTITION BY RANGE (created_at) "
-				+ "(PARTITION '2019-01-01' <= VALUES < '2021-01-01', PARTITION OTHERS)",
+		String table = table(
+				"CREATE COLUMN TABLE %t (id BIGINT NOT NULL, created_at TIMESTAMP NOT NULL, "
+						+ "status NVARCHAR(10) NOT NULL, PRIMARY KEY (id, created_at)) PARTITION BY RANGE (created_at) "
+						+ "(PARTITION '2019-01-01' <= VALUES < '2021-01-01', PARTITION OTHERS)",
 				"CREATE INDEX %t_C ON %t (created_at)");
 		db.assertFilteredDelete(table, table);
 	}
 
 	@Test
 	void refusesTablesWithoutAUniqueKeyOrReferencedByAForeignKey() throws Exception {
-		String keyless = table("CREATE COLUMN TABLE %t (id BIGINT, created_at TIMESTAMP NOT NULL, "
-				+ "status NVARCHAR(10) NOT NULL)", "CREATE INDEX %t_C ON %t (created_at)");
+		String keyless = table(
+				"CREATE COLUMN TABLE %t (id BIGINT, created_at TIMESTAMP NOT NULL, " + "status NVARCHAR(10) NOT NULL)",
+				"CREATE INDEX %t_C ON %t (created_at)");
 		db.assertRefused(keyless, keyless, "", RowPurgePlanIssue.Code.NO_UNIQUE_KEY);
 
-		String parent = table("CREATE COLUMN TABLE %t (id BIGINT PRIMARY KEY, created_at TIMESTAMP NOT NULL, "
-				+ "status NVARCHAR(10) NOT NULL)", "CREATE INDEX %t_C ON %t (created_at)",
+		String parent = table(
+				"CREATE COLUMN TABLE %t (id BIGINT PRIMARY KEY, created_at TIMESTAMP NOT NULL, "
+						+ "status NVARCHAR(10) NOT NULL)",
+				"CREATE INDEX %t_C ON %t (created_at)",
 				"CREATE COLUMN TABLE %t_K (id BIGINT PRIMARY KEY, parent_id BIGINT REFERENCES %t (id))");
 		db.assertRefused(parent, parent, "", RowPurgePlanIssue.Code.REFERENCED_BY_FOREIGN_KEY);
 	}

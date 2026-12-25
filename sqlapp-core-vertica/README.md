@@ -226,7 +226,7 @@ temporary views are emitted without schema qualification or inheritance clauses,
 matching their separate syntax.
 
 Scheduled-event metadata (12.0.4+) retains TRIGGER_ENABLED and SCHEDULE_ENABLED
-independently, in addition to the effective Event.enable conjunction. CRON maps
+independently, in addition to the effective Event.enabled conjunction. CRON maps
 to Recurring. DATE_TIME_LIST and unknown formats retain their raw specifics and
 leave EventType unset rather than pretending they are a single OneTime event.
 The reader still uses one joined query. Schedule/trigger CREATE is not implemented:

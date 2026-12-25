@@ -70,7 +70,7 @@ public class SybaseUtils extends ReaderUtils {
 		Long precision = getLong(rs, "precision");
 		Integer scale = getInteger(rs, "scale");
 		obj.setDefaultValue(getString(rs, "default_value"));
-		obj.setReadonly(getBoolean(rs, "is_readonly"));
+		obj.setReadOnly(getBoolean(rs, "is_readonly"));
 		dialect.setDbType(productDataType, getTypeLength(productDataType, max_length, precision), scale, obj);
 	}
 
@@ -282,7 +282,7 @@ public class SybaseUtils extends ReaderUtils {
 		return statement;
 	}
 
-	static Long getTypeLength(String productDataType, Long length, Long precision) {
+	public static Long getTypeLength(String productDataType, Long length, Long precision) {
 		if (productDataType != null)
 			productDataType = productDataType.strip();
 		if (productDataType != null && java.util.Set.of("TEXT", "UNITEXT", "IMAGE", "NTEXT")

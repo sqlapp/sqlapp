@@ -52,7 +52,7 @@ import dev.sqlapp.data.schemas.properties.DataSourceDetailInfoProperty;
 import dev.sqlapp.data.schemas.properties.DataSourceInfoProperty;
 import dev.sqlapp.data.schemas.properties.DataSourceRowNumberProperty;
 import dev.sqlapp.data.schemas.properties.HasErrorsProperty;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaModelProperty;
 import dev.sqlapp.data.schemas.properties.LastAlteredAtProperty;
 import dev.sqlapp.data.schemas.properties.RowIdProperty;
 import dev.sqlapp.util.CommonUtils;
@@ -133,8 +133,9 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 
 	private static final Object UNSET = new Object();
 
-	public void setParentRow(Row parentRow) {
+	public Row setParentRow(Row parentRow) {
 		this.parentRow = parentRow;
+		return this;
 	}
 
 	public Row getParentRow() {
@@ -357,19 +358,13 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 			}
 			this.values = vals;
 		}
-		if (CommonUtils.size(this.remarks) < size) {
-			final String[] vals = new String[size];
-			if (!CommonUtils.isEmpty(this.remarks)) {
-				System.arraycopy(this.remarks, 0, vals, 0, this.remarks.length);
-			}
-			this.remarks = vals;
+		// Remarks and options are rare: allocate them on first write, grow them only
+		// once they exist.
+		if (this.remarks != null && this.remarks.length < size) {
+			this.remarks = Arrays.copyOf(this.remarks, size);
 		}
-		if (CommonUtils.size(this.options) < size) {
-			final String[] vals = new String[size];
-			if (!CommonUtils.isEmpty(this.options)) {
-				System.arraycopy(this.options, 0, vals, 0, this.options.length);
-			}
-			this.options = vals;
+		if (this.options != null && this.options.length < size) {
+			this.options = Arrays.copyOf(this.options, size);
 		}
 	}
 
@@ -453,11 +448,12 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 	}
 
 	private String[] getRemarksArray() {
+		final int length = CommonUtils.size(this.values);
 		if (this.remarks == null) {
-			this.remarks = new String[values.length];
+			this.remarks = new String[length];
 		} else {
-			if (this.remarks.length < values.length) {
-				final String[] array = new String[values.length];
+			if (this.remarks.length < length) {
+				final String[] array = new String[length];
 				System.arraycopy(this.remarks, 0, array, 0, this.remarks.length);
 				this.remarks = array;
 			}
@@ -472,6 +468,9 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 	 * @return コメントの値
 	 */
 	public String getRemarks(final int index) {
+		if (this.remarks == null) {
+			return null;
+		}
 		return getRemarksArray()[index];
 	}
 
@@ -530,11 +529,12 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 	}
 
 	private String[] getOptionArray() {
+		final int length = CommonUtils.size(this.values);
 		if (this.options == null) {
-			this.options = new String[values.length];
+			this.options = new String[length];
 		} else {
-			if (this.options.length < values.length) {
-				final String[] array = new String[values.length];
+			if (this.options.length < length) {
+				final String[] array = new String[length];
 				System.arraycopy(this.options, 0, array, 0, this.options.length);
 				this.options = array;
 			}
@@ -549,6 +549,9 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 	 * @return オプションの値
 	 */
 	public String getOption(final int index) {
+		if (this.options == null) {
+			return null;
+		}
 		return getOptionArray()[index];
 	}
 
@@ -1021,30 +1024,6 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 		resultHandler.handle(staxReader, holder);
 	}
 
-	/**
-	 * 指定したパスからXMLを読み込みます
-	 * 
-	 * @param path ファイルパス
-	 * @throws XMLStreamException
-	 * @throws FileNotFoundException
-	 */
-	@Override
-	public void loadXml(final String path, final XmlReaderOptions options)
-			throws XMLStreamException, FileNotFoundException {
-		InputStream stream = null;
-		BufferedInputStream bis = null;
-		try {
-			stream = FileUtils.getInputStream(path);
-			if (stream == null) {
-				throw new FileNotFoundException(path);
-			}
-			bis = new BufferedInputStream(stream);
-			loadXml(bis, options);
-		} finally {
-			close(stream);
-		}
-	}
-
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -1101,6 +1080,18 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 		writeXml(stax);
 	}
 
+	private static String[] nullIfAllNull(final String[] array) {
+		if (array == null) {
+			return null;
+		}
+		for (final String value : array) {
+			if (value != null) {
+				return array;
+			}
+		}
+		return null;
+	}
+
 	/**
 	 * マップでプロパティの値を取得します
 	 * 
@@ -1131,7 +1122,7 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 	 */
 	@Override
 	public boolean equals(final Object obj) {
-		return this.equals(obj, EqualsHandler.DEFAULT_INSTANCE);
+		return this.equals(obj, EqualsHandler.DEFAULT);
 	}
 
 	/*
@@ -1156,12 +1147,18 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 				EqualsUtils.getEqualsSupplier(values, targetValues))) {
 			return false;
 		}
-		if (!equals(SchemaProperties.REMARKS, val, this.remarks, val.remarks, equalsHandler,
-				EqualsUtils.getEqualsSupplier(this.remarks, val.remarks))) {
+		// Arrays are allocated on first write, so a missing array equals one that
+		// holds only nulls.
+		final String[] remarks = nullIfAllNull(this.remarks);
+		final String[] targetRemarks = nullIfAllNull(val.remarks);
+		if (!equals(SchemaProperties.REMARKS, val, remarks, targetRemarks, equalsHandler,
+				EqualsUtils.getEqualsSupplier(remarks, targetRemarks))) {
 			return false;
 		}
-		if (!equals(OPTIONS, val, this.options, val.options, equalsHandler,
-				EqualsUtils.getEqualsSupplier(this.options, val.options))) {
+		final String[] options = nullIfAllNull(this.options);
+		final String[] targetOptions = nullIfAllNull(val.options);
+		if (!equals(OPTIONS, val, options, targetOptions, equalsHandler,
+				EqualsUtils.getEqualsSupplier(options, targetOptions))) {
 			return false;
 		}
 		if (!equals(SchemaProperties.DATA_SOURCE_ROW_NUMBER, val, this.getDataSourceRowNumber(),
@@ -1198,12 +1195,12 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 		return equalsHandler.valueEquals(propertyName, this, target, value, targetValue, booleanSupplier);
 	}
 
-	protected boolean equals(final ISchemaProperty props, final Row target, final Object value,
+	protected boolean equals(final SchemaModelProperty props, final Row target, final Object value,
 			final Object targetValue, final EqualsHandler equalsHandler, final BooleanSupplier booleanSupplier) {
 		return equals(props.getLabel(), target, value, targetValue, equalsHandler, booleanSupplier);
 	}
 
-	protected boolean equals(final ISchemaProperty props, final Row target, final Object value,
+	protected boolean equals(final SchemaModelProperty props, final Row target, final Object value,
 			final Object targetValue, final EqualsHandler equalsHandler) {
 		return equals(props.getLabel(), target, value, targetValue, equalsHandler);
 	}

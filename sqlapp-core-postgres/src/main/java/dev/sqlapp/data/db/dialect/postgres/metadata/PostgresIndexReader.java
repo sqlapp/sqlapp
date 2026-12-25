@@ -158,7 +158,7 @@ public class PostgresIndexReader extends IndexReader {
 				}
 				String columnName = getString(rs, COLUMN_NAME);
 				if (rs.getInt("num") > rs.getInt("indnkeyatts")) {
-					index.getIncludes().add(columnName);
+					index.getIncludedColumns().add(columnName);
 					return;
 				}
 				String keySql = getString(rs, "key_sql");

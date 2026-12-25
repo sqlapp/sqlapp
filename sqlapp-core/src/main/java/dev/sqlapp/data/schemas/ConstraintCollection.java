@@ -297,7 +297,7 @@ public final class ConstraintCollection extends AbstractSchemaObjectCollection<C
 				this.inner.remove(pk);
 			}
 		}
-		if (uc.isPrimaryKey() && uc.isEnable()) {
+		if (uc.isPrimaryKey() && uc.isEnabled()) {
 			for (final ReferenceColumn column : uc.getColumns()) {
 				if (column.getColumn() != null) {
 					column.getColumn().setNotNull(true);

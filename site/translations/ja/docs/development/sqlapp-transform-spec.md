@@ -282,7 +282,8 @@ DROPして再作成します。オプションがなければ、1aの拒否の�
 列宣言のないTABLEの結果列の変化は、そのモデルの構築時に判明します。その時点で、最初の
 変更より前に計画と確認を行い、拒否すれば実行全体を巻き戻します。`buildNote`は実際の
 再構築と消失をモデル結果に加えます。オプションを有効にするのは
-`PostgresMigrationModelExecutor`自身だけで、これを基にした製品は検証されるまで拒否します。
+`PostgresMigrationModelExecutor`自身と、AlloyDB Omni 15、16、17で検証した
+`AlloyDBMigrationModelExecutor`です。これを基にした他の製品は検証されるまで拒否します。
 
 #### コミット結果不明後の再開 {#restart-after-an-uncertain-commit}
 
@@ -429,8 +430,9 @@ Aurora PostgreSQL、AlloyDB、HSQLDB、H2、ClickHouse、MySQL系はツリース
 
 **実装。** `MigrationTreeStep`と`MigrationTransformPlan`（core）がステップと混在した順序を
 持ち、`MigrationModelRunner.run(connection, MigrationTransformPlan, ...)`がノードを構築します。
-ExecutorのSPIには`beginRun(..., steps, ...)`と`buildTreeStep`を追加し、実装しているのは
-`PostgresMigrationModelExecutor`自身だけです。レビュー項目に加えて、`REPLACE`は書き込み先の
+ExecutorのSPIには`beginRun(..., steps, ...)`と`buildTreeStep`を追加し、
+`PostgresMigrationModelExecutor`が実装してPostgreSQLとAlloyDBで有効にし、SQL Serverでは
+`SqlServerMigrationModelExecutor`が実装しています。レビュー項目に加えて、`REPLACE`は書き込み先の
 行セキュリティと継承の子も拒否します（削除しても空にならないため）。また、ステップの下流にある
 増分モデルは、リネージがJavaのロジックを扱えないため計画で拒否します。部分選択は
 `MigrationTransformPlan.selectWithDownstream`です。`modifiedOnly`と状態ファイルはYAMLの
@@ -454,7 +456,8 @@ ExecutorのSPIには`supportsTreeSteps()`を追加し、パイプラインはLOA
 範囲：ツリーステップをモデルYAML、`executeMigrationModels`、`runMigrationPipeline`から
 使えるようにし、データテストも付けられるようにします。業務ロジックはJavaのままです。
 YAMLはそれを名前で指定し、何を読み、何に書くかを宣言するだけです。ツリーステップは
-第2段階と同じくPostgreSQL専用です。
+第2段階で対応したエンジン、つまりPostgreSQLと、AlloyDB OmniとSQL Server 2022で検証したAlloyDBと
+SQL Serverでのみ動作します。
 
 **YAML形式。** `models`と`sources`の横に、最上位の`steps`リストを追加します。
 

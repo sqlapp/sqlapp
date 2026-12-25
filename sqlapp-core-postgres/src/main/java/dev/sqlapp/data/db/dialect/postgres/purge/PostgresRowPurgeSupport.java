@@ -36,8 +36,8 @@ import dev.sqlapp.data.schemas.UniqueConstraint;
 /**
  * Row purge on PostgreSQL 10 and later.
  * <p>
- * A batch selects at most {@code batchSize} keys of matching rows and locks them
- * with {@code FOR UPDATE} ({@code FOR UPDATE SKIP LOCKED} with
+ * A batch selects at most {@code batchSize} keys of matching rows and locks
+ * them with {@code FOR UPDATE} ({@code FOR UPDATE SKIP LOCKED} with
  * {@code skipLocked}), and deletes those rows in the same statement while
  * checking the predicate again on them:
  * </p>
@@ -47,11 +47,11 @@ import dev.sqlapp.data.schemas.UniqueConstraint;
  *   WHERE &lt;predicate on c&gt; LIMIT ? FOR UPDATE OF c) AND &lt;predicate on d&gt;
  * </pre>
  *
- * A row whose expiry or filter values change before it is locked is not deleted.
- * The key is the primary key or another enforced, not deferrable unique key of
- * not null columns; a table without one is {@code NO_UNIQUE_KEY}. Regular and
- * partitioned tables are supported. All metadata is read with five catalog
- * queries, whatever the number of tables.
+ * A row whose expiry or filter values change before it is locked is not
+ * deleted. The key is the primary key or another enforced, not deferrable
+ * unique key of not null columns; a table without one is {@code NO_UNIQUE_KEY}.
+ * Regular and partitioned tables are supported. All metadata is read with five
+ * catalog queries, whatever the number of tables.
  */
 public class PostgresRowPurgeSupport implements RowPurgeSupport {
 
@@ -74,9 +74,11 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 			return List.of();
 		}
 		Map<String, Object[]> found = new HashMap<>();
-		query(connection, "SELECT n.nspname, c.relname, c.oid, c.relkind::text FROM pg_catalog.pg_class c "
-				+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace " + TARGETS, tables,
-				rs -> found.put(key(rs.getString(1), rs.getString(2)), new Object[] { rs.getLong(3), rs.getString(4) }));
+		query(connection,
+				"SELECT n.nspname, c.relname, c.oid, c.relkind::text FROM pg_catalog.pg_class c "
+						+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace " + TARGETS,
+				tables, rs -> found.put(key(rs.getString(1), rs.getString(2)),
+						new Object[] { rs.getLong(3), rs.getString(4) }));
 		Map<String, Set<String>> indexes = new HashMap<>();
 		query(connection, "SELECT n.nspname, c.relname, i.relname FROM pg_catalog.pg_index x "
 				+ "JOIN pg_catalog.pg_class c ON c.oid = x.indrelid "
@@ -109,14 +111,16 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 				+ "UNION ALL SELECT n.nspname, c.relname, 'rule ' || r.rulename FROM pg_catalog.pg_rewrite r "
 				+ "JOIN pg_catalog.pg_class c ON c.oid = r.ev_class "
 				+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace " + TARGETS + "WHERE r.ev_type = '4'",
-				tables, tables, rs -> triggers.computeIfAbsent(key(rs.getString(1), rs.getString(2)),
-						k -> new ArrayList<>()).add(rs.getString(3)));
+				tables, tables,
+				rs -> triggers.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
+						.add(rs.getString(3)));
 		Map<String, Deferrability> deferrability = new HashMap<>();
-		query(connection, "SELECT n.nspname, c.relname, k.conname, k.condeferrable, k.condeferred "
-				+ "FROM pg_catalog.pg_constraint k JOIN pg_catalog.pg_class c ON c.oid = k.conrelid "
-				+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace " + TARGETS
-				+ "WHERE k.contype IN ('p', 'u')", tables,
-				rs -> deferrability.put(key(rs.getString(1), rs.getString(2)) + "\n" + rs.getString(3),
+		query(connection,
+				"SELECT n.nspname, c.relname, k.conname, k.condeferrable, k.condeferred "
+						+ "FROM pg_catalog.pg_constraint k JOIN pg_catalog.pg_class c ON c.oid = k.conrelid "
+						+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace " + TARGETS
+						+ "WHERE k.contype IN ('p', 'u')",
+				tables, rs -> deferrability.put(key(rs.getString(1), rs.getString(2)) + "\n" + rs.getString(3),
 						Deferrability.getDeferrability(rs.getBoolean(4), rs.getBoolean(5))));
 		List<Inspection> result = new ArrayList<>();
 		for (Table table : tables) {
@@ -150,7 +154,8 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 					tableKind == RowPurgeTableMetadata.Kind.UNSUPPORTED ? null : STRATEGY, rangeIndexes,
 					incoming.getOrDefault(key, List.of()), triggers.getOrDefault(key, List.of()),
 					List.<RowPurgePlanIssue>of());
-			result.add(new Inspection(metadata, new TableIdentity((Long) row[0], table.getSchemaName(), table.getName())));
+			result.add(
+					new Inspection(metadata, new TableIdentity((Long) row[0], table.getSchemaName(), table.getName())));
 		}
 		return result;
 	}
@@ -216,8 +221,8 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 	}
 
 	/**
-	 * Needs {@code SELECT} and {@code DELETE} on the table, and {@code UPDATE} on
-	 * a column of it for the row locks of {@code FOR UPDATE}.
+	 * Needs {@code SELECT} and {@code DELETE} on the table, and {@code UPDATE} on a
+	 * column of it for the row locks of {@code FOR UPDATE}.
 	 */
 	@Override
 	public String permissionProblem(Connection connection, TableIdentity table) throws SQLException {

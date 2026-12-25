@@ -208,9 +208,9 @@ public class ColumnTest extends AbstractDbObjectTest<Column> {
 		assertNotSame(column.getCheckConstraint(), copied);
 		org.junit.jupiter.api.Assertions.assertSame(original, column.getCheckConstraint().getTable());
 		org.junit.jupiter.api.Assertions.assertSame(copy, copied.getTable());
-		copied.setEnable(false);
+		copied.setEnabled(false);
 		copied.getSpecifics().put("is_not_trusted", "true");
-		org.junit.jupiter.api.Assertions.assertTrue(column.getCheckConstraint().isEnable());
+		org.junit.jupiter.api.Assertions.assertTrue(column.getCheckConstraint().isEnabled());
 		assertEquals("false", column.getCheckConstraint().getSpecifics().get("is_not_trusted"));
 		org.junit.jupiter.api.Assertions.assertFalse(original.equals(copy));
 		assertEquals(State.Modified, original.diff(copy).getState());
@@ -226,7 +226,7 @@ public class ColumnTest extends AbstractDbObjectTest<Column> {
 		Table table = new Table("T");
 		table.getColumns().add(legacy);
 		legacy.getCheckConstraint().setName("CK");
-		legacy.getCheckConstraint().setEnable(false);
+		legacy.getCheckConstraint().setEnabled(false);
 		legacy.getCheckConstraint().getSpecifics().put("is_not_trusted", "true");
 		org.junit.jupiter.api.Assertions.assertTrue(table.asXml().contains("<checkConstraint"));
 		Table restoredTable = SchemaUtils.readXml(new StringReader(table.asXml()));

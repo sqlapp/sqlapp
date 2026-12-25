@@ -23,13 +23,14 @@ import java.util.List;
 import java.util.function.Supplier;
 
 import dev.sqlapp.data.schemas.function.AddDbObjectPredicate;
+import dev.sqlapp.util.CommonUtils;
 
 /**
  * Tableのコレクション
  * 
  */
 public class TableCollection extends AbstractSchemaObjectCollection<Table>
-		implements HasParent<Schema>, RowIteratorHandlerProperty, NewElement<Table, TableCollection> {
+		implements HasParent<Schema>, RowIteratorHandlerProperty<TableCollection>, NewElement<Table, TableCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -102,10 +103,11 @@ public class TableCollection extends AbstractSchemaObjectCollection<Table>
 	 * (dev.sqlapp.data.schemas.RowIteratorHandler)
 	 */
 	@Override
-	public void setRowIteratorHandler(RowIteratorHandler rowIteratorHandler) {
+	public TableCollection setRowIteratorHandler(RowIteratorHandler rowIteratorHandler) {
 		for (Table table : this) {
 			table.setRowIteratorHandler(rowIteratorHandler);
 		}
+		return this;
 	}
 
 	/**
@@ -138,6 +140,53 @@ public class TableCollection extends AbstractSchemaObjectCollection<Table>
 	@Override
 	public Table newElement() {
 		return super.newElementInternal();
+	}
+
+	/**
+	 * A table validates only its own objects. The only effect an appended table has
+	 * on the existing tables is that their foreign keys can now resolve to it,
+	 * which {@link #validateAppended(Table)} registers.
+	 */
+	@Override
+	protected boolean supportsIncrementalAppend() {
+		return true;
+	}
+
+	/**
+	 * Registers the foreign keys of the existing tables that resolve to the
+	 * appended table as its child relations, as validating those tables would.
+	 */
+	@Override
+	protected void validateAppended(Table table) {
+		final int size = this.inner.size();
+		for (int i = 0; i < size; i++) {
+			final Table other = this.inner.get(i);
+			if (other == table || other.getConstraints() == null) {
+				continue;
+			}
+			for (final Constraint constraint : other.getConstraints()) {
+				if (constraint instanceof ForeignKeyConstraint fk && resolvesTo(fk, table)) {
+					if (table.getChildRelations() == null) {
+						table.setChildRelations(CommonUtils.list());
+					}
+					table.addChildRelation(fk);
+				}
+			}
+		}
+	}
+
+	private static boolean resolvesTo(ForeignKeyConstraint fk, Table table) {
+		final ReferenceColumnCollection relatedColumns = fk.getRelatedColumns();
+		if (CommonUtils.isEmpty(relatedColumns)) {
+			return false;
+		}
+		// Cheap name check first; getRelatedTable() walks up to the schema.
+		final String name = fk.getRelatedTableName();
+		if (relatedColumns.getTable() != table && !CommonUtils.eqIgnoreCase(name, table.getName())
+				&& !CommonUtils.eqIgnoreCase(name, table.getSpecificName())) {
+			return false;
+		}
+		return fk.getRelatedTable() == table;
 	}
 
 	@Override

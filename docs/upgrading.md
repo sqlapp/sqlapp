@@ -106,7 +106,7 @@ Index maintenance joins them for SQL Server; see
 ## Index predicates, included columns and index matching
 
 SQL generation no longer drops an index predicate (`Index.where`) or included
-columns (`Index.getIncludes()`) that the target database cannot create; it fails
+columns (`Index.getIncludedColumns()`) that the target database cannot create; it fails
 with an error naming the index. This affects Schema XML, `generateDiffSql` and
 direct SQL generation for H2, HSQLDB, MySQL and MariaDB (predicates), Oracle, SAP
 HANA, Informix, Access and Db2 for Linux, UNIX and Windows (both), PostgreSQL
@@ -485,6 +485,20 @@ Table differences follow foreign-key dependency order for creation and deletion;
 combined column renames and definition changes rename the column first.
 Public method signatures and Schema XML formats are unchanged.
 
+## SAP ASE date and time types
+
+The SAP ASE dialect (`sqlapp-core-sybase`) now models the ASE date and time
+types. Metadata reads `date` as DATE, `time` as TIME with 3 fractional digits,
+`bigtime` as TIME with 6 fractional digits and the native name `BIGTIME`, and
+`bigdatetime` as TIMESTAMP with 6 fractional digits; they were OTHER before.
+Generated DDL changes accordingly: portable DATE is `DATE` and TIME is `TIME`
+(`BIGTIME` with more than 3 fractional digits), where both were `DATETIME`, and
+portable TIMESTAMP is `BIGDATETIME` instead of `DATETIME`, which kept only 1/300
+second. DATETIME and SMALLDATETIME are unchanged. BIGTIME and BIGDATETIME need
+ASE 15.5 or later. Schema XML saved with OTHER for these columns still loads;
+read the metadata again to get the new types, and review generated DDL for
+TIMESTAMP columns before applying it.
+
 ## JDBC SQL template execution
 
 `JdbcBatchUpdateHandler` now rejects dynamic templates on its default fast batch
@@ -532,6 +546,78 @@ clause instead of emitting `NO CACHE`. When ALTER changes a size to absent, Orac
 emits its default `CACHE 20` and PostgreSQL `CACHE 1`, SAP HANA leaves the cache
 unchanged, and the shared factory (used by H2 and DuckDB), Db2 and CockroachDB
 fail and ask for an explicit size.
+
+## Schema model API cleanup
+
+Schema XML names change. Saved Schema XML that uses the old names must be
+updated; the old names are not read:
+
+| Before | After |
+| --- | --- |
+| attribute `enable` (constraints, indexes, triggers, events, masks, system versioning) | `enabled` |
+| attribute `readonly` (tables, views, tablespaces, arguments) | `readOnly` |
+| element `<includes>` (included columns of indexes and unique constraints) | `<includedColumns>` |
+
+The same names are the keys of `DbObject.toMap()`, of the changed properties of
+a difference and of the HTML template values (`enabledCount`, `readOnlyCount`,
+`includedColumnsCount`).
+
+Java API changes in `dev.sqlapp.data.schemas`, without aliases:
+
+| Before | After |
+| --- | --- |
+| `EnableProperty.isEnable`, `setEnable`; `SchemaProperties.ENABLE` | `EnabledProperty.isEnabled`, `setEnabled`; `SchemaProperties.ENABLED` |
+| `ReadonlyProperty.getReadonly`, `setReadonly`; `SchemaProperties.READONLY` | `ReadOnlyProperty.getReadOnly`, `setReadOnly`; `SchemaProperties.READ_ONLY` |
+| `IncludeColumnsProperty`, `IncludeColumnsGetter`, `Index.getIncludes()`, `UniqueConstraint.getIncludes()` | `IncludedColumnsProperty`, `IncludedColumnsGetter`, `getIncludedColumns()` |
+| `ISchemaProperty` | `SchemaModelProperty` |
+| `Table.isPimaryKeyColumn`, `isAllPimaryKeyColumn` | `isPrimaryKeyColumn`, `isAllPrimaryKeyColumn` |
+| `MigrationDataTest`, `MigrationModelUnitTest`, `MigrationTransformationTest` | `MigrationDataTestDefinition`, `MigrationModelUnitTestDefinition`, `MigrationTransformationTestDefinition` (YAML keys unchanged) |
+| `JoinProperty` | removed; it had no implementation |
+| `SerializableFunction`, `SerializablePredicate`, `SerializableSupplier` | removed; use `java.util.function` |
+
+- `EqualsHandler.DEFAULT_INSTANCE` and `DefaultSchemaEqualsHandler.DEFAULT_INSTANCE`
+  are removed, because a setter call on them changed every comparison in the
+  process. Create a handler for each comparison, for example
+  `new DefaultSchemaEqualsHandler().setComparePartitions(true)`.
+  `IncludeFilterEqualsHandler.EQUALS_NAME_HANDLER` and
+  `ExcludeFilterEqualsHandler.EQUALS_WITHOUT_NAME_HANDLER` are no longer public.
+- Name filters (`NamedObjectFilter`, `SchemaObjectFilter` and the metadata reader
+  filters) treat only `*` as a wildcard. Other characters, such as `$`, `.`, `+`
+  and `(`, match themselves, so `BIN$*` now matches Oracle recycle bin names. A
+  filter that relied on regular expressions inside a name must be rewritten.
+  `new ObjectNameHolder("T*")` now applies the wildcard.
+- `Sortable.sort(Comparator)` has no empty default; implement it. `Catalog.sort`
+  and `Schema.sort` take a `Comparator<? super DbObject<?>>`.
+  `RowCollection.sort(Comparator)` now sorts the rows; it did nothing before.
+- Setters that returned `void` next to fluent setters now return the object:
+  `setRowIteratorHandler` (`Catalog`, `Schema`, `Table` and their collections;
+  `RowIteratorHandlerProperty` is generic), `setAddDbObjectFilter`,
+  `Row.setParentRow`, `Rule.setTable`, `EqualsHandler.setReferenceEqualsPredicate`,
+  `setValueEqualsPredicate`, `setEqualsLastPredicate` and
+  `ExcludeFilterEqualsHandler.setExcludeProperties`.
+- `loadXml(String)` and `loadXml(String, XmlReaderOptions)` are removed: the string
+  could be a file path, a class path resource or a URL. Pass a `Path` or `File`.
+  `loadXml` reads into the existing object; `SchemaUtils.readXml(Path)` returns a
+  new one.
+- `ColumnPredicate`, `TablePredicate`, `AddDbObjectPredicate`,
+  `RowValueConverter` and the other interfaces of `dev.sqlapp.data.schemas.function`
+  no longer extend `Serializable`.
+
+Apache POI is no longer part of the sqlapp-core API, and sqlapp-core declares it as
+an `implementation` dependency. Code that uses POI must declare it itself.
+`DataFormat.createWorkbook`, `createWorkBook` and `getObjectReader`,
+`dev.sqlapp.data.schemas.rowiterator.ExcelUtils` and
+`dev.sqlapp.iterable.ExcelIterable` are removed from the public API. Read
+workbooks with `DataFormat.createMapIterable` or `createRowIteratorHandler`. The
+workbook helpers used by the commands are in `dev.sqlapp.data.db.command.util.ExcelUtils`
+of sqlapp-command (`getFirstOrCreateSeet` is `getFirstOrCreateSheet`).
+
+Reading an XLSX workbook no longer lowers the zip bomb limit of Apache POI
+(`ZipSecureFile.setMinInflateRatio`) for the whole process after a failure.
+Exports wrote a new cell style for every date cell, and a workbook with about
+2,000 date cells or more was then rejected as a zip bomb; dates now share one
+style. A workbook exported by an earlier version fails with a message that asks
+to export it again.
 
 ## Renamed and removed Java APIs
 

@@ -37,7 +37,7 @@ public class AlloyDBCreateIndexFactory extends Postgres150CreateIndexFactory {
 		}
 		if (keys.isBlank())
 			throw new IllegalArgumentException("ScaNN requires non-empty " + KEYS);
-		if (table == null || index.isUnique() || !index.getIncludes().isEmpty())
+		if (table == null || index.isUnique() || !index.getIncludedColumns().isEmpty())
 			throw new IllegalArgumentException("ScaNN requires a table and a non-unique index without INCLUDE columns");
 		addUnique(index, table, builder);
 		builder.name(index, false).on().name(table, getOptions().isDecorateSchemaName()).space()._add("USING scann (")

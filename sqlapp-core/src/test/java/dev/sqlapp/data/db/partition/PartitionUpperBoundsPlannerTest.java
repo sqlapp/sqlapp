@@ -73,8 +73,8 @@ class PartitionUpperBoundsPlannerTest {
 		@Override
 		public List<SqlOperation> splitUnboundedPartition(Table parent, Table partition, PartitionBound bound,
 				String unbounded) {
-			return List.of(new SqlOperation("SPLIT " + unbounded + " " + partition.getName() + " < "
-					+ bound.upper().get(0)));
+			return List.of(
+					new SqlOperation("SPLIT " + unbounded + " " + partition.getName() + " < " + bound.upper().get(0)));
 		}
 
 		@Override
@@ -83,7 +83,9 @@ class PartitionUpperBoundsPlannerTest {
 		}
 	};
 
-	/** Partitions by month up to the given months, the lowest without a lower bound. */
+	/**
+	 * Partitions by month up to the given months, the lowest without a lower bound.
+	 */
 	private static List<ExistingPartition> months(String... uppers) {
 		List<ExistingPartition> result = new ArrayList<>();
 		PartitionBoundValue lower = PartitionBoundValue.minValue();
@@ -93,8 +95,8 @@ class PartitionUpperBoundsPlannerTest {
 			// a partition is named after the month it holds, the one before its upper bound
 			String name = upper.equals("MAXVALUE") ? "pmax"
 					: "orders_p" + LocalDate.parse(upper).minusMonths(1).toString().substring(0, 7).replace("-", "");
-			result.add(new ExistingPartition("shop", name, PartitionBound.range(List.of(lower), List.of(value),
-					"VALUES LESS THAN (" + upper + ")")));
+			result.add(new ExistingPartition("shop", name,
+					PartitionBound.range(List.of(lower), List.of(value), "VALUES LESS THAN (" + upper + ")")));
 			lower = value;
 		}
 		return result;
@@ -143,7 +145,8 @@ class PartitionUpperBoundsPlannerTest {
 	void createsTheMissingPeriodsBelowTheCurrentOne() {
 		PartitionPlan plan = plan(policy(1, null, null), months("2026-09-01", "2026-10-01"), null);
 		assertFalse(plan.stopped(), plan.issues()::toString);
-		assertEquals(List.of("orders_p202610", "orders_p202611", "orders_p202612", "orders_p202701"), names(plan), plan.issues()::toString);
+		assertEquals(List.of("orders_p202610", "orders_p202611", "orders_p202612", "orders_p202701"), names(plan),
+				plan.issues()::toString);
 		assertEquals(LocalDate.of(2026, 10, 1), plan.creates().get(0).bound().lower().get(0).value());
 	}
 
@@ -210,8 +213,8 @@ class PartitionUpperBoundsPlannerTest {
 	void createsNothingAboveAPeriodThatIsNotCreated() {
 		// the name of December is used by another table
 		PartitionPlan plan = new PartitionPlanner().plan(policy(1, null, null), parent(),
-				months("2026-11-01", "2026-12-01"), List.of("orders_p202612"), FACTORY,
-				IdentifierLimit.characters(64), NOW);
+				months("2026-11-01", "2026-12-01"), List.of("orders_p202612"), FACTORY, IdentifierLimit.characters(64),
+				NOW);
 		assertTrue(has(plan, Code.NAME_IN_USE), plan.issues()::toString);
 		assertTrue(has(plan, Code.PERIODS_MISSING), plan.issues()::toString);
 		assertTrue(plan.creates().isEmpty());

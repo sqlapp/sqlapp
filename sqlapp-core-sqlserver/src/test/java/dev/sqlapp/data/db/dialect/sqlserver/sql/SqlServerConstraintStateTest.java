@@ -28,7 +28,7 @@ class SqlServerConstraintStateTest {
 			for (boolean enabled : new boolean[] { false, true }) {
 				Table original = table(), target = original.clone();
 				CheckConstraint check = new CheckConstraint("Check Data]", "ID > 0");
-				check.setEnable(enabled);
+				check.setEnabled(enabled);
 				check.getSpecifics().put("is_not_trusted", "true");
 				check.getSpecifics().put("is_not_for_replication", "1");
 				target.getConstraints().add(check);
@@ -72,7 +72,7 @@ class SqlServerConstraintStateTest {
 				parent.getColumns().get(0));
 		fk.setDeleteRule(CascadeRule.Cascade);
 		fk.setUpdateRule(CascadeRule.None);
-		fk.setEnable(false);
+		fk.setEnabled(false);
 		fk.getSpecifics().put("is_not_for_replication", "true");
 		child.getConstraints().add(fk);
 		String sql = text(registry.createSql(fk, SqlType.CREATE));
@@ -112,7 +112,7 @@ class SqlServerConstraintStateTest {
 		original.getColumns().get(0).setCheckConstraint(new CheckConstraint("Column Check", "ID > 0"));
 		Table target = original.clone();
 		var check = target.getColumns().get(0).getCheckConstraint();
-		check.setEnable(false);
+		check.setEnabled(false);
 		check.getSpecifics().put("is_not_trusted", "true");
 		SqlFactory<Table> alter = registry.getSqlFactory(target, SqlType.ALTER);
 		String sql = text(alter.createDiffSql(original.diff(target)));
@@ -144,11 +144,11 @@ class SqlServerConstraintStateTest {
 		var registry = SqlServerDialectResolver.getInstance().getDialect(16, 0).createSqlFactoryRegistry();
 		Table original = table();
 		CheckConstraint check = new CheckConstraint("CK", "ID > 0");
-		check.setEnable(false);
+		check.setEnabled(false);
 		check.getSpecifics().put("is_not_trusted", "true");
 		original.getConstraints().add(check);
 		Table target = original.clone();
-		target.getConstraints().get("CK").setEnable(true);
+		target.getConstraints().get("CK").setEnabled(true);
 		target.getConstraints().get("CK").getSpecifics().put("is_not_trusted", "false");
 		SqlFactory<Table> alter = registry.getSqlFactory(target, SqlType.ALTER);
 		String sql = text(alter.createDiffSql(original.diff(target)));
@@ -170,7 +170,7 @@ class SqlServerConstraintStateTest {
 		Table table = table();
 		CheckConstraint check = new CheckConstraint("CK", "ID > 0");
 		table.getConstraints().add(check);
-		check.setEnable(false);
+		check.setEnabled(false);
 		check.getSpecifics().put("is_not_trusted", "false");
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(check, SqlType.CREATE));
 		check.getSpecifics().remove("is_not_trusted");

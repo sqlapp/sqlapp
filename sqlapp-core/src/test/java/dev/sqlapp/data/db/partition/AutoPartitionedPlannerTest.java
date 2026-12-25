@@ -89,9 +89,7 @@ class AutoPartitionedPlannerTest {
 				OffsetDateTime.class, "toYYYYMM(ts)", PartitionInterval.MONTH, ZoneId.of("UTC")));
 		PartitionPolicy policy = new PartitionPolicy("p1", "analytics", "events", PartitionInterval.MONTH,
 				ZoneId.of("UTC"), null, 12, null, PartitionExpiry.dropPartition(1));
-		List<ExistingPartition> existing = List.of(
-				monthPart("202502", 2025, 2),
-				monthPart("202503", 2025, 3),
+		List<ExistingPartition> existing = List.of(monthPart("202502", 2025, 2), monthPart("202503", 2025, 3),
 				monthPart("202604", 2026, 4));
 
 		PartitionPlan plan = planner.plan(policy, table, existing, List.of(), autoDdlFactory(), null, NOW, null,
@@ -118,7 +116,8 @@ class AutoPartitionedPlannerTest {
 
 		PartitionMaintenanceResult r1 = runAutoMaintenance(policy, resolver,
 				List.of(monthPart("202502", 2025, 2), monthPart("202604", 2026, 4)));
-		// Adding a new active/future partition (202605) does not invalidate stateFingerprint
+		// Adding a new active/future partition (202605) does not invalidate
+		// stateFingerprint
 		PartitionMaintenanceResult r2 = runAutoMaintenance(policy, resolver,
 				List.of(monthPart("202502", 2025, 2), monthPart("202604", 2026, 4), monthPart("202605", 2026, 5)));
 		// Adding a new expired partition (202503) invalidates stateFingerprint

@@ -14,9 +14,9 @@ import dev.sqlapp.data.db.dialect.test.RowPurgeDockerScenarios;
 import dev.sqlapp.data.db.purge.RowPurgePlanIssue;
 
 /**
- * Row purge through the plan and apply commands on MariaDB 10.5, before
- * ignored indexes, and 11.4: {@code DELETE ... LIMIT ?} on regular and
- * partitioned tables and the refusal of referenced tables. See
+ * Row purge through the plan and apply commands on MariaDB 10.5, before ignored
+ * indexes, and 11.4: {@code DELETE ... LIMIT ?} on regular and partitioned
+ * tables and the refusal of referenced tables. See
  * {@code docs/gradle-plugin/row-purge.md}.
  */
 class MariadbRowPurgeDockerTest {
@@ -48,8 +48,9 @@ class MariadbRowPurgeDockerTest {
 			db.insertRows("purge_2");
 			db.assertFilteredDelete("purge_2", "purge_2");
 
-			db.execute("CREATE TABLE purge_3 (id bigint PRIMARY KEY, created_at datetime NOT NULL, "
-					+ "status varchar(10) NOT NULL, INDEX purge_3_created (created_at))",
+			db.execute(
+					"CREATE TABLE purge_3 (id bigint PRIMARY KEY, created_at datetime NOT NULL, "
+							+ "status varchar(10) NOT NULL, INDEX purge_3_created (created_at))",
 					"CREATE TABLE purge_3_child (id bigint PRIMARY KEY, parent_id bigint, "
 							+ "FOREIGN KEY (parent_id) REFERENCES purge_3 (id))");
 			db.insertRows("purge_3");

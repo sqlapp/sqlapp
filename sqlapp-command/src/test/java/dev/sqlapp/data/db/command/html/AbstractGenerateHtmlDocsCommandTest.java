@@ -35,7 +35,7 @@ import dev.sqlapp.data.schemas.DbCommonObject;
 import dev.sqlapp.data.schemas.DbInfo;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaProperties;
-import dev.sqlapp.data.schemas.properties.ISchemaProperty;
+import dev.sqlapp.data.schemas.properties.SchemaModelProperty;
 import dev.sqlapp.util.DateUtils;
 
 public abstract class AbstractGenerateHtmlDocsCommandTest {
@@ -66,7 +66,7 @@ public abstract class AbstractGenerateHtmlDocsCommandTest {
 	}
 
 	protected void setValues(DbCommonObject<?> obj) {
-		for (ISchemaProperty prop : SchemaProperties.values()) {
+		for (SchemaModelProperty prop : SchemaProperties.values()) {
 			if (!prop.isInstanceof(obj)) {
 				continue;
 			}
@@ -74,7 +74,7 @@ public abstract class AbstractGenerateHtmlDocsCommandTest {
 		}
 	}
 
-	protected void setValue(DbCommonObject<?> obj, ISchemaProperty prop) {
+	protected void setValue(DbCommonObject<?> obj, SchemaModelProperty prop) {
 		// Vendor storage metadata requires a matching dialect; this fixture uses
 		// the generic SQL factory.
 		if (prop == SchemaProperties.STORAGE_MANAGEMENT || prop == SchemaProperties.TABLE_FORMAT

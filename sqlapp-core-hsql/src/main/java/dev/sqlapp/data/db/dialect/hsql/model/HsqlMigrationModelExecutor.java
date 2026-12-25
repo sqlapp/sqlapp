@@ -157,7 +157,7 @@ public final class HsqlMigrationModelExecutor extends AbstractMigrationModelExec
 	}
 
 	@Override
-	public String fixtureRelation(dev.sqlapp.data.schemas.migration.MigrationModelUnitTest.Fixture fixture) {
+	public String fixtureRelation(dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition.Fixture fixture) {
 		if (fixture.sql() != null || !fixture.rows().isEmpty())
 			return super.fixtureRelation(fixture);
 		return "(SELECT "
@@ -428,8 +428,8 @@ public final class HsqlMigrationModelExecutor extends AbstractMigrationModelExec
 
 	private void validateConversions(Connection connection, MigrationModel model, Table source, Table desired,
 			String stage) throws SQLException {
-		dev.sqlapp.jdbc.transform.MigrationModelStages.validateConversions(connection, model, source, desired, stage, TYPES,
-				this::type, this::identifier,
+		dev.sqlapp.jdbc.transform.MigrationModelStages.validateConversions(connection, model, source, desired, stage,
+				TYPES, this::type, this::identifier,
 				(back, name) -> "CAST(" + back + " AS VARCHAR(2147483647)) IS DISTINCT FROM CAST(" + name
 						+ " AS VARCHAR(2147483647)) OR CHAR_LENGTH(" + back + ") IS DISTINCT FROM CHAR_LENGTH(" + name
 						+ ")");

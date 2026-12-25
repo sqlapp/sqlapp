@@ -66,7 +66,10 @@ INCREMENTAL upserts complete declared primary keys, preserves absent keys and
 supports composite/key-only models and empty deltas. Parameters, fixtures,
 data tests and fullRefresh follow PostgreSQL semantics. VIEW uses compatible
 CREATE OR REPLACE. Structural/PK/kind changes and incompatible view columns
-are refused, including with fullRefresh.
+are refused, including with fullRefresh, unless `rebuildStructure` is set; the
+rebuild drops and recreates the output and its managed dependent views inside
+the run transaction, as on PostgreSQL. Tree steps are supported too. Both are
+verified on AlloyDB Omni 15, 16 and 17 (`AlloyDB1xTransformIntegrationTest`).
 
 Management/lineage comments use `sqlapp-alloydb-transform:1`, including resolved
 model/schema/relation names. Existing PostgreSQL and Aurora markers are not

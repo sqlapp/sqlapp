@@ -61,7 +61,9 @@ class PartitionDefaultRowsPlannerTest {
 		return new PartitionDdlFactory() {
 			@Override
 			public Set<PartitionOperation> supportedOperations() {
-				return moves ? EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS)
+				return moves
+						? EnumSet.of(PartitionOperation.CREATE_RANGE,
+								PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS)
 						: EnumSet.of(PartitionOperation.CREATE_RANGE);
 			}
 
@@ -155,8 +157,9 @@ class PartitionDefaultRowsPlannerTest {
 		assertEquals(10, move.maxRows());
 		assertEquals(42, move.id());
 		assertEquals("public.events_default", move.qualifiedName());
-		assertEquals(List.of("LOCK events_default", "LIKE events_p202612", "CHECK events_p202612",
-				"MOVE created [id, created]", "ATTACH events_p202612", "UNCHECK events_p202612"),
+		assertEquals(
+				List.of("LOCK events_default", "LIKE events_p202612", "CHECK events_p202612",
+						"MOVE created [id, created]", "ATTACH events_p202612", "UNCHECK events_p202612"),
 				december.sql().stream().map(SqlOperation::getSqlText).toList());
 		assertTrue(december.isReady());
 		assertTrue(december.preconditions().stream()

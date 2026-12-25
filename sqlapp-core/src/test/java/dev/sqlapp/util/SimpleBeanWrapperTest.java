@@ -58,7 +58,6 @@ public class SimpleBeanWrapperTest {
 		assertEquals(interval1, interval2);
 	}
 
-
 	public static class Bean {
 		private int years;
 		private int months;

@@ -32,9 +32,10 @@ import java.lang.annotation.Target;
  * not owned by its table, and several classes may declare the same sequence
  * with the same values.
  * <p>
- * A declared sequence is managed: with {@link SchemaDeclaration.Builder#completeScope()}
- * it is dropped once no class declares it, unless a column still uses it. A
- * sequence that a column only uses is not managed.
+ * A declared sequence is managed: with
+ * {@link SchemaDeclaration.Builder#completeScope()} it is dropped once no class
+ * declares it, unless a column still uses it. A sequence that a column only
+ * uses is not managed.
  * </p>
  * <p>
  * The start applies when the sequence is created. For a sequence that exists in

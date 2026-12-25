@@ -1201,7 +1201,7 @@ class FirebirdSchemaRoundTripTest {
 		Index primary = new Index("temp pk index");
 		primary.getColumns().add("ID");
 		table.getIndexes().add(primary);
-		Index unique = new Index("temp unique index").setUnique(true).setEnable(false)
+		Index unique = new Index("temp unique index").setUnique(true).setEnabled(false)
 				.setRemarks("temporary 日本語 ' index");
 		unique.getColumns().add("column name");
 		table.getIndexes().add(unique);
@@ -1220,7 +1220,7 @@ class FirebirdSchemaRoundTripTest {
 		assertEquals(table.getColumns().get("column name").getRemarks(),
 				restored.getColumns().get("column name").getRemarks());
 		assertEquals(unique.getRemarks(), restored.getIndexes().get("temp unique index").getRemarks());
-		assertFalse(restored.getIndexes().get("temp unique index").isEnable());
+		assertFalse(restored.getIndexes().get("temp unique index").isEnabled());
 		if (major >= 4)
 			assertEquals("INVOKER", restored.getSpecifics().get("firebird.sqlSecurity"));
 		execute(statement, dialect, restored.getIndexes().get("temp unique index"), SqlType.REBUILD);
@@ -1272,7 +1272,7 @@ class FirebirdSchemaRoundTripTest {
 			assertEquals(1.0, rows.getDouble(1), 0.000001);
 		}
 		Table reread = reader.getAllFull(connection).get(0);
-		assertFalse(reread.getIndexes().get("statistics inactive").isEnable());
+		assertFalse(reread.getIndexes().get("statistics inactive").isEnabled());
 		assertEquals("statistics 日本語", reread.getIndexes().get("statistics \" idx").getRemarks());
 		assertEquals(table.getIndexes().get("statistics expression").getColumns().get(0).getName(),
 				reread.getIndexes().get("statistics expression").getColumns().get(0).getName());
@@ -1294,7 +1294,7 @@ class FirebirdSchemaRoundTripTest {
 		Index keyIndex = new Index("pk rebuild");
 		keyIndex.getColumns().add("ID");
 		model.getIndexes().add(keyIndex);
-		Index unique = new Index("unique rebuild").setUnique(true).setEnable(false).setRemarks("maintenance 日本語");
+		Index unique = new Index("unique rebuild").setUnique(true).setEnabled(false).setRemarks("maintenance 日本語");
 		unique.getColumns().add("V");
 		model.getIndexes().add(unique);
 		execute(statement, dialect, model, SqlType.CREATE);
@@ -1311,17 +1311,17 @@ class FirebirdSchemaRoundTripTest {
 		execute(statement, dialect, primary, SqlType.REBUILD);
 		execute(statement, dialect, primary, SqlType.ALTER);
 		assertThrows(SQLException.class, () -> statement.execute("INSERT INTO \"index maintenance\" VALUES(1,30)"));
-		assertFalse(table.getIndexes().get("unique rebuild").isEnable());
+		assertFalse(table.getIndexes().get("unique rebuild").isEnabled());
 		assertEquals(unique.getRemarks(), table.getIndexes().get("unique rebuild").getRemarks());
 		statement.execute("INSERT INTO \"index maintenance\" VALUES(3,10)");
 		String rebuild = registry.createSql(unique, SqlType.REBUILD).get(0).getSqlText();
 		assertThrows(SQLException.class, () -> statement.execute(rebuild));
-		assertFalse(reader.getAllFull(connection).get(0).getIndexes().get("unique rebuild").isEnable());
+		assertFalse(reader.getAllFull(connection).get(0).getIndexes().get("unique rebuild").isEnabled());
 		statement.execute("DELETE FROM \"index maintenance\" WHERE ID=3");
 		statement.execute(rebuild);
 		statement.execute(rebuild); // Already-active indexes can also be rebuilt.
 		Index restored = reader.getAllFull(connection).get(0).getIndexes().get("unique rebuild");
-		assertTrue(restored.isEnable());
+		assertTrue(restored.isEnabled());
 		assertTrue(restored.isUnique());
 		assertEquals(unique.getRemarks(), restored.getRemarks());
 		assertThrows(SQLException.class, () -> statement.execute("INSERT INTO \"index maintenance\" VALUES(3,10)"));
@@ -1645,7 +1645,7 @@ class FirebirdSchemaRoundTripTest {
 		for (Index index : table.getIndexes()) {
 			Index actual = recreated.getIndexes().get(index.getName());
 			assertEquals(index.getIndexType(), actual.getIndexType());
-			assertEquals(index.isEnable(), actual.isEnable());
+			assertEquals(index.isEnabled(), actual.isEnabled());
 			assertEquals(index.getWhere(), actual.getWhere());
 			assertEquals(index.getColumns().get(0).getOrder(), actual.getColumns().get(0).getOrder());
 		}
@@ -1865,7 +1865,7 @@ class FirebirdSchemaRoundTripTest {
 			statement.execute("DROP TRIGGER FB_UDR_TRIGGER");
 			execute(statement, dialect, trigger, SqlType.CREATE);
 			Trigger restored = triggers.getAll(connection).get(0);
-			assertFalse(restored.isEnable());
+			assertFalse(restored.isEnabled());
 			assertEquals(trigger.getSpecifics().get("firebird.external.entrypoint"),
 					restored.getSpecifics().get("firebird.external.entrypoint"));
 		}
@@ -2309,23 +2309,23 @@ class FirebirdSchemaRoundTripTest {
 		var tables = schema.getTableReader();
 		tables.setObjectName("FB_ALTER_TABLE");
 		Index index = tables.getAllFull(connection).get(0).getIndexes().get("FB_ALTER_INDEX");
-		Index inactive = index.clone().setEnable(false).setRemarks("index changed");
+		Index inactive = index.clone().setEnabled(false).setRemarks("index changed");
 		for (var operation : dialect.createSqlFactoryRegistry().createSql(index.diff(inactive), SqlType.ALTER))
 			statement.execute(operation.getSqlText());
 		Index rereadIndex = tables.getAllFull(connection).get(0).getIndexes().get("FB_ALTER_INDEX");
-		assertFalse(rereadIndex.isEnable());
+		assertFalse(rereadIndex.isEnabled());
 		assertEquals("index changed", rereadIndex.getRemarks());
-		Index active = rereadIndex.clone().setEnable(true);
+		Index active = rereadIndex.clone().setEnabled(true);
 		for (var operation : dialect.createSqlFactoryRegistry().createSql(rereadIndex.diff(active), SqlType.ALTER))
 			statement.execute(operation.getSqlText());
-		assertTrue(tables.getAllFull(connection).get(0).getIndexes().get("FB_ALTER_INDEX").isEnable());
+		assertTrue(tables.getAllFull(connection).get(0).getIndexes().get("FB_ALTER_INDEX").isEnabled());
 		statement.execute("CREATE TRIGGER FB_ALTER_TRIGGER FOR FB_ALTER_TABLE ACTIVE BEFORE INSERT POSITION 7 "
 				+ (major >= 4 ? "SQL SECURITY DEFINER " : "") + "AS BEGIN NEW.ID=NEW.ID+1; END");
 		statement.execute("GRANT SELECT ON FB_ALTER_TABLE TO TRIGGER FB_ALTER_TRIGGER");
 		var triggers = schema.getTriggerReader();
 		triggers.setObjectName("FB_ALTER_TRIGGER");
 		Trigger trigger = triggers.getAll(connection).get(0);
-		Trigger changedTrigger = trigger.clone().setEnable(false).setStatement("BEGIN NEW.ID=NEW.ID+2; END")
+		Trigger changedTrigger = trigger.clone().setEnabled(false).setStatement("BEGIN NEW.ID=NEW.ID+2; END")
 				.setRemarks("trigger changed");
 		changedTrigger.getSpecifics().put("POSITION", "0");
 		if (major >= 4) {
@@ -2338,13 +2338,13 @@ class FirebirdSchemaRoundTripTest {
 		for (var operation : dialect.createSqlFactoryRegistry().createSql(trigger.diff(changedTrigger), SqlType.ALTER))
 			statement.execute(operation.getSqlText());
 		Trigger rereadTrigger = triggers.getAll(connection).get(0);
-		assertFalse(rereadTrigger.isEnable());
+		assertFalse(rereadTrigger.isEnabled());
 		assertEquals("0", rereadTrigger.getSpecifics().get("POSITION"));
 		assertEquals("trigger changed", rereadTrigger.getRemarks());
 		if (major >= 4)
 			assertNull(rereadTrigger.getSpecifics().get("firebird.sqlSecurity"));
 		statement.execute("INSERT INTO FB_ALTER_TABLE VALUES(20,7)");
-		Trigger enabled = rereadTrigger.clone().setEnable(true);
+		Trigger enabled = rereadTrigger.clone().setEnabled(true);
 		for (var operation : dialect.createSqlFactoryRegistry().createSql(rereadTrigger.diff(enabled), SqlType.ALTER))
 			statement.execute(operation.getSqlText());
 		statement.execute("INSERT INTO FB_ALTER_TABLE VALUES(30,7)");
@@ -2482,13 +2482,13 @@ class FirebirdSchemaRoundTripTest {
 		statement.execute("CREATE DOMAIN FB_COLUMN_DOMAIN AS BIGINT DEFAULT 11 CHECK (VALUE>0)");
 		Table domainTarget = restored.clone();
 		domainTarget.getColumns().get("renamed value").setDomainName("FB_COLUMN_DOMAIN").setDefaultValue(null);
-		domainTarget.getIndexes().get("IX_COLUMN_ALTER").setEnable(false);
+		domainTarget.getIndexes().get("IX_COLUMN_ALTER").setEnabled(false);
 		for (var operation : dialect.createSqlFactoryRegistry().createSql(restored.diff(domainTarget), SqlType.ALTER))
 			statement.execute(operation.getSqlText());
 		Table domainRestored = reader.getAllFull(connection).get(0);
 		assertEquals("FB_COLUMN_DOMAIN", domainRestored.getColumns().get("renamed value").getDomainName());
 		assertNull(domainRestored.getColumns().get("renamed value").getDefaultValue());
-		assertFalse(domainRestored.getIndexes().get("IX_COLUMN_ALTER").isEnable());
+		assertFalse(domainRestored.getIndexes().get("IX_COLUMN_ALTER").isEnabled());
 		statement.execute("INSERT INTO FB_COLUMN_ALTER(ID) VALUES(3)");
 		try (var rows = statement.executeQuery("SELECT \"renamed value\" FROM FB_COLUMN_ALTER WHERE ID=3")) {
 			assertTrue(rows.next());

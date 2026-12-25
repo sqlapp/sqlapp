@@ -91,7 +91,7 @@ class MySqlMetadataReaderTest {
 			var nameIndex = parent.getIndexes().get("idx_metadata_parent_name");
 			assertNotNull(nameIndex);
 			assertEquals("name", nameIndex.getColumns().get(0).getName());
-			assertTrue(!parent.getIndexes().get("idx_metadata_parent_invisible").isEnable());
+			assertTrue(!parent.getIndexes().get("idx_metadata_parent_invisible").isEnabled());
 			var functionalIndex = parent.getIndexes().get("idx_metadata_parent_lower_name");
 			assertNotNull(functionalIndex);
 			assertTrue(functionalIndex.getColumns().get(0).getName().toLowerCase().contains("lower"));
@@ -161,7 +161,7 @@ class MySqlMetadataReaderTest {
 			assertEquals("DAY", event.getIntervalField());
 			assertEquals(1, event.getIntervalValue().intValue());
 			assertEquals("PRESERVE", event.getOnCompletion());
-			assertTrue(!event.isEnable());
+			assertTrue(!event.isEnabled());
 			assertEquals("metadata event", event.getRemarks());
 			assertTrue(String.join("\n", event.getStatement()).contains("metadata_audit"));
 		}

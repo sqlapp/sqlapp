@@ -61,7 +61,7 @@ class MariadbObjectIntegrationTest extends MariadbContainerTest {
 				assertTrue(recreated.getColumns().get("doubled").isFormulaPersisted());
 				assertEquals(original.getColumns().get("doubled").getFormula(),
 						recreated.getColumns().get("doubled").getFormula());
-				assertFalse(recreated.getIndexes().get("idx_payload").isEnable());
+				assertFalse(recreated.getIndexes().get("idx_payload").isEnabled());
 			}
 		}
 	}

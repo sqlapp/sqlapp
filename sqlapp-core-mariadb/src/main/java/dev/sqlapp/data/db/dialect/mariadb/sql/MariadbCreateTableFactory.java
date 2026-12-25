@@ -43,7 +43,7 @@ public class MariadbCreateTableFactory extends MySqlCreateTableFactory {
 	@Override
 	protected void addOption(Table table, MySqlSqlBuilder builder) {
 		addTableOption(table, builder);
-		if (table.getSystemVersioning() != null && table.getSystemVersioning().isEnable()) {
+		if (table.getSystemVersioning() != null && table.getSystemVersioning().isEnabled()) {
 			builder.space()._add("WITH SYSTEM VERSIONING");
 		}
 		addPartitionByDefinition(table, builder);

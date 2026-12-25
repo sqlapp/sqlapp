@@ -19,6 +19,6 @@
 
 package dev.sqlapp.data.schemas;
 
-public interface RowIteratorHandlerProperty {
-	void setRowIteratorHandler(RowIteratorHandler rowIteratorHandler);
+public interface RowIteratorHandlerProperty<T> {
+	T setRowIteratorHandler(RowIteratorHandler rowIteratorHandler);
 }
