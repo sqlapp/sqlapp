@@ -27,7 +27,15 @@ public class CockroachAlterIndexFactory extends SimpleSqlFactory<Index, Postgres
 					.anyMatch(c -> c.getIndex() != null && c.getIndex().getName().equals(before.getName())))
 				throw new UnsupportedOperationException(
 						"Alter the owning constraint rather than its backing CockroachDB index");
-			result.addAll(getSqlFactoryRegistry().createSql(before, SqlType.DROP));
+			if (before.getTable() == null && after.getTable() != null) {
+				// The original was taken out of its table, which also took its schema
+				// (and, for a model not read from the database, its table name). An ALTER
+				// compares two versions of the index of one table, so the target names it.
+				var builder = createSqlBuilder().drop().index().space();
+				CockroachDropIndexFactory.name(before.getName(), after, builder, getOptions().isDecorateSchemaName());
+				addSql(result, builder, SqlType.DROP, before);
+			} else
+				result.addAll(getSqlFactoryRegistry().createSql(before, SqlType.DROP));
 			result.addAll(getSqlFactoryRegistry().createSql(after, SqlType.CREATE));
 		} else if (!difference.getChangedProperties().isEmpty()) {
 			var builder = createSqlBuilder().comment().on().index().space();
