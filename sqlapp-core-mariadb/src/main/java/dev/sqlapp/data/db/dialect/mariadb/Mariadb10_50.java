@@ -51,4 +51,22 @@ public class Mariadb10_50 extends Mariadb10_30 {
 	public dev.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
 		return new dev.sqlapp.data.db.dialect.mariadb.partition.MariadbPartitionApplySupport(false);
 	}
+
+	/**
+	 * The session operations of partition maintenance, with the same run lock, and
+	 * {@code innodb_lock_wait_timeout} for the row locks of row purge.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return new dev.sqlapp.data.db.dialect.mariadb.purge.MariadbRowPurgeSessionSupport(false);
+	}
+
+	/**
+	 * Row purge on MariaDB 10.5 and later. See
+	 * {@link dev.sqlapp.data.db.dialect.mariadb.purge.MariadbRowPurgeSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+		return new dev.sqlapp.data.db.dialect.mariadb.purge.MariadbRowPurgeSupport(this);
+	}
 }

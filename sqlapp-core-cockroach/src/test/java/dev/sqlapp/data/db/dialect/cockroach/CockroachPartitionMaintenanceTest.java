@@ -12,4 +12,9 @@ class CockroachPartitionMaintenanceTest {
 		assertNull(new CockroachDB().createPartitionInspector());
 		assertNull(new CockroachDB().createPartitionApplySupport());
 	}
+
+	@Test
+	void doesNotInheritPostgresRowPurge() {
+		assertNull(new CockroachDB().createRowPurgeSupport());
+	}
 }

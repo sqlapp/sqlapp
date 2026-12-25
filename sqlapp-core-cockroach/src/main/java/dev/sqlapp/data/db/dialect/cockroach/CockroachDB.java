@@ -172,4 +172,13 @@ public class CockroachDB extends Postgres110 {
 	public dev.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
 		return null;
 	}
+
+	/**
+	 * Row purge is not verified on CockroachDB: its row locking, statement limits
+	 * and advisory locks differ from PostgreSQL, whose behavior is not assumed.
+	 */
+	@Override
+	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+		return null;
+	}
 }

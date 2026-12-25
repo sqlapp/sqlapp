@@ -75,4 +75,22 @@ public class MySql800 extends MySql570 {
 	public dev.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
 		return new dev.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionApplySupport();
 	}
+
+	/**
+	 * The session operations of partition maintenance, with the same run lock, and
+	 * {@code innodb_lock_wait_timeout} for the row locks of row purge.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return new dev.sqlapp.data.db.dialect.mysql.purge.MySqlRowPurgeSessionSupport();
+	}
+
+	/**
+	 * Row purge on MySQL 8.0 and later. See
+	 * {@link dev.sqlapp.data.db.dialect.mysql.purge.MySqlRowPurgeSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+		return new dev.sqlapp.data.db.dialect.mysql.purge.MySqlRowPurgeSupport(this);
+	}
 }

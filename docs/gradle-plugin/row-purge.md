@@ -12,9 +12,10 @@ Row purge never deletes by default. A policy deletes only with
 `ROW_DELETE`. Without both, the plan and the apply only report the rows that
 would be deleted.
 
-Supported databases: PostgreSQL 10 and later (regular and partitioned tables)
-and H2 2.x (tests and embedded use). Other databases are reported as
-`UNSUPPORTED`. The design, including the databases planned next, is in
+Supported databases: PostgreSQL 10 and later, MySQL 8.0 and later, MariaDB
+10.5 and later, Oracle Database 18c and later (each with regular and
+partitioned tables) and H2 2.x (tests and embedded use). Other databases,
+including CockroachDB and Aurora MySQL, are reported as `UNSUPPORTED`. The design, including the databases planned next, is in
 [row purge maintenance](../development/row-purge-maintenance.md).
 
 ## Minimal example
@@ -161,6 +162,19 @@ When the start record cannot be written, the table is not purged.
   kept in the JVM only and does not exclude other processes; the plan says so
   with an `IN_JVM_RUN_LOCK` warning. A table dropped and created again under the
   same name is not noticed between the plan and the apply.
+- **MySQL / MariaDB**: `DELETE ... LIMIT ?` on InnoDB tables; other engines,
+  views and system-versioned tables are not supported. No unique key is needed
+  and no `skipLocked`. When the session writes the binary log in `STATEMENT`
+  format, the plan fails with `UNSAFE_EXECUTION_SETTING`, because an unordered
+  `DELETE ... LIMIT` is unsafe for statement-based replication; use `ROW` or
+  `MIXED`. An expiry column of type `TIMESTAMP` is not supported; use
+  `DATETIME` or `DATE`. `lockTimeout` also sets `innodb_lock_wait_timeout`.
+  The run lock is `GET_LOCK`, shared with partition maintenance.
+- **Oracle**: `DELETE ... AND ROWNUM <= ?`; no unique key is needed and no
+  `skipLocked`. Oracle has no lock timeout for DML: a batch waiting for a row
+  lock is stopped by `statementTimeout` only. The user needs `DELETE` and
+  `SELECT` on the table. The run lock is `DBMS_LOCK` when the user can execute
+  it; otherwise it is kept in the JVM, with an `IN_JVM_RUN_LOCK` warning.
 
 ## Java and command APIs
 

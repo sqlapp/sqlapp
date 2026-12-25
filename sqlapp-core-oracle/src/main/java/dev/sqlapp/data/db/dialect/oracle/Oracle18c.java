@@ -51,4 +51,14 @@ public class Oracle18c extends Oracle12c {
 	public PartitionApplySupport createPartitionApplySupport() {
 		return new OraclePartitionApplySupport();
 	}
+
+	/**
+	 * Row purge on Oracle 12.2 (18c dialect) and later, with the run lock of
+	 * partition maintenance. See
+	 * {@link dev.sqlapp.data.db.dialect.oracle.purge.OracleRowPurgeSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+		return new dev.sqlapp.data.db.dialect.oracle.purge.OracleRowPurgeSupport(this);
+	}
 }

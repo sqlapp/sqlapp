@@ -10,7 +10,8 @@
 適用が削除するのは `allowedOperations` に `ROW_DELETE` がある場合だけです。両方がそろわなければ、
 計画も適用も、削除される行を報告するだけです。
 
-対応するデータベース: PostgreSQL 10 以降(通常の表とパーティション表)と H2 2.x(テストと組み込み用)。
+対応するデータベース: PostgreSQL 10 以降、MySQL 8.0 以降、MariaDB 10.5 以降、Oracle Database 18c 以降
+(いずれも通常の表とパーティション表)と H2 2.x(テストと組み込み用)。CockroachDB と Aurora MySQL を含む
 ほかのデータベースは `UNSUPPORTED` と報告します。次に対応する予定のデータベースを含む設計は
 [行パージのメンテナンス](../development/row-purge-maintenance.md)にあります。
 
@@ -148,6 +149,16 @@ maintenance/runs/20261225T030000Z-<run id>/
 - **H2**: `DELETE ... FETCH FIRST ? ROWS ONLY`。`skipLocked` には対応しません。実行ロックは JVM の中だけに
   あり、ほかのプロセスを排除しません。計画は `IN_JVM_RUN_LOCK` の警告でこれを示します。計画と適用の間に
   同じ名前で削除・再作成された表には気づきません。
+- **MySQL / MariaDB**: InnoDB の表に `DELETE ... LIMIT ?`。ほかのストレージエンジン、ビュー、システムバージョン管理表には
+  対応しません。一意キーは不要で、`skipLocked` には対応しません。セッションがバイナリログを `STATEMENT` 形式で
+  書くときは、順序のない `DELETE ... LIMIT` が文ベースのレプリケーションで安全でないため、計画は
+  `UNSAFE_EXECUTION_SETTING` で失敗します。`ROW` か `MIXED` を使ってください。`TIMESTAMP` 型の期限列には
+  対応しません。`DATETIME` か `DATE` を使ってください。`lockTimeout` は `innodb_lock_wait_timeout` も設定します。
+  実行ロックはパーティション保守と共通の `GET_LOCK` です。
+- **Oracle**: `DELETE ... AND ROWNUM <= ?`。一意キーは不要で、`skipLocked` には対応しません。Oracle には DML の
+  ロックタイムアウトがないため、行ロックを待つバッチを止めるのは `statementTimeout` だけです。ユーザーには表の
+  `DELETE` と `SELECT` が必要です。実行ロックは、ユーザーが実行できれば `DBMS_LOCK`、できなければ JVM の中だけに
+  あり、`IN_JVM_RUN_LOCK` の警告を出します。
 
 ## Java とコマンドの API {#java-and-command-apis}
 

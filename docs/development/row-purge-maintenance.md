@@ -559,12 +559,13 @@ with representative indexes, data distributions, and execution plans.
 | Database | Batch `DELETE` strategy | Session run lock | `skipLocked` |
 |---|---|---|---|
 | **PostgreSQL** (10+, implemented) | Select a bounded set of logical keys with `FOR UPDATE [SKIP LOCKED]`, then delete those rows in the same statement; the statement-local `ctid` alternative below is not implemented | `pg_try_advisory_lock(k1, k2)` / `pg_advisory_unlock(k1, k2)` | Supported (`FOR UPDATE SKIP LOCKED`) |
-| **MySQL** (8.0+) / **MariaDB** (10.5+) | `DELETE FROM db.t WHERE <pred> LIMIT ?`; `skipLocked: true` uses two-step bounded key selection with `FOR UPDATE SKIP LOCKED` followed by key-based deletion in the same transaction | `GET_LOCK(name, 0)` / `RELEASE_LOCK(name)` | MySQL 8.0.1+; MariaDB 10.6+ InnoDB; logging prerequisites below apply |
+| **MySQL** (8.0+, implemented) / **MariaDB** (10.5+, implemented) | `DELETE FROM db.t WHERE <pred> LIMIT ?` on InnoDB tables; logging prerequisites below apply | `GET_LOCK(name, 0)` / `RELEASE_LOCK(name)`, shared with partition maintenance | Not supported in v1 (`UNSUPPORTED_OPTION`); the two-step strategy below is deferred |
 | **SQL Server** (2016 SP1+) | `DELETE TOP (?) FROM s.t WHERE <pred>`; `skipLocked: true` uses the validated `READPAST` configuration below | `sp_getapplock(..., @LockOwner='Session', @LockTimeout=0)` / `sp_releaseapplock` | Supported subject to isolation and locking constraints |
-| **Oracle** (18c+, Phase 2 candidate) | Prefer direct `DELETE FROM s.t WHERE <pred> AND ROWNUM <= ?`; syntax and concurrent-update semantics require verification | Explicitly selected `DBMS_LOCK` or in-JVM cooperative lock, subject to verification | Deferred (requires `SELECT ... FOR UPDATE SKIP LOCKED` cursor) |
+| **Oracle** (18c dialect+, implemented) | `DELETE FROM s.t WHERE <pred> AND ROWNUM <= ?`; concurrent-update behavior is not yet verified on a live database | `DBMS_LOCK` when executable, otherwise in-JVM cooperative lock with `IN_JVM_RUN_LOCK`; shared with partition maintenance | Deferred (requires `SELECT ... FOR UPDATE SKIP LOCKED` cursor) |
 | **Db2 LUW** (Phase 3 candidate) | Proposed deletable fullselect using `SELECT *` and a row limit; exact syntax and supported versions require verification | In-JVM cooperative lock; database-wide alternative unresolved | `SKIP LOCKED DATA` requires verification |
 | **H2** (test/embedded, implemented) | `DELETE FROM s.t WHERE <pred> FETCH FIRST ? ROWS ONLY` | In-JVM cooperative lock | Not supported (`UNSUPPORTED_OPTION` if enabled) |
 | **ClickHouse / Vertica** | Not supported (`UNSUPPORTED`) | — | — |
+| **CockroachDB / Aurora MySQL** | Not supported (`createRowPurgeSupport()` returns `null`); PostgreSQL and MySQL behavior is not assumed | — | — |
 | **YugabyteDB / SAP HANA / Informix** (Phase 3 candidates) | Strategy and version boundaries not yet verified; PostgreSQL behavior is not assumed for YugabyteDB | To be verified | To be verified |
 
 ### Strategy prerequisites and verification boundaries
@@ -605,19 +606,39 @@ unlocked candidate query.
 `@@SESSION.binlog_format` on the planning connection and again on the actual
 DML connection. A GLOBAL binlog-format default cannot substitute for the
 executing session's value. When binary logging is enabled for that session,
-reject `STATEMENT` with `UNSAFE_BINLOG_FORMAT`; allow
+reject `STATEMENT` with `UNSAFE_EXECUTION_SETTING`; allow
 `ROW` or `MIXED`, which logs unsafe statements in row format. Failure to
 establish the effective settings is a validation error. Do not change server
 logging settings automatically or add ordering as an implicit fallback.
 Record the logging prerequisites in the state fingerprint.
 [MySQL documents unordered LIMIT as unsafe for statement-based replication](https://dev.mysql.com/doc/mysql-replication-excerpt/8.0/en/replication-features-limit.html).
-MariaDB must verify its logging behavior separately before advertising support.
-For MariaDB, `skipLocked` requires 10.6+ and InnoDB; 10.5 rejects it with
-`UNSUPPORTED_OPTION`.
-[MariaDB 10.6 introduced SKIP LOCKED for InnoDB](https://mariadb.com/docs/release-notes/community-server/10.6/what-is-mariadb-106).
-The two-step locking strategy requires a unique key and retains candidate
-locks until deletion and commit; the native `DELETE ... LIMIT` strategy does
-not require a unique key.
+MariaDB applies the same check; its logging behavior with an unordered
+`DELETE ... LIMIT` is not yet verified on a live database.
+The native `DELETE ... LIMIT` strategy does not require a unique key.
+
+As implemented (`MySqlRowPurgeSupport`, `MariadbRowPurgeSupport`):
+
+- Only InnoDB base tables, regular or partitioned, are supported. Other
+  engines cannot roll back a failed batch, and views, system-versioned tables
+  and sequences are not base tables; all of them are `UNSUPPORTED`.
+- `skipLocked` is rejected with `UNSUPPORTED_OPTION`. A two-step strategy
+  (select keys with `FOR UPDATE SKIP LOCKED`, then delete them in the same
+  transaction) needs two statements per batch, which the shared applier does
+  not run. It would need MySQL 8.0.1+ or MariaDB 10.6+ with InnoDB
+  ([MariaDB 10.6 introduced SKIP LOCKED for InnoDB](https://mariadb.com/docs/release-notes/community-server/10.6/what-is-mariadb-106)).
+- An expiry column of MySQL type `TIMESTAMP` (read as `TIMESTAMPVERSION`) is
+  rejected with `UNSUPPORTED_COLUMN_TYPE`: it stores an instant, and a local
+  cutoff would be read in the session time zone. Use `DATETIME` or `DATE`.
+- `lockTimeout` sets both `lock_wait_timeout` (metadata locks) and
+  `innodb_lock_wait_timeout` (row locks), in whole seconds rounded up. MySQL
+  `max_execution_time` applies only to `SELECT`, so a batch `DELETE` is bounded
+  by the JDBC query timeout of `statementTimeout`; MariaDB also sets
+  `max_statement_time`.
+- An index counts as a range index when it is a B-tree index that is visible
+  (MySQL) or not ignored (MariaDB 10.6+).
+- `permissionProblem` is not checked in advance: privileges granted through
+  roles are not visible in `information_schema`, so a missing privilege
+  surfaces as the failure of the first batch.
 
 **SQL Server:** v1 supports `skipLocked` using `READPAST` under
 `READ COMMITTED` or `REPEATABLE READ`. For `READ COMMITTED` with
@@ -632,8 +653,23 @@ Lock escalation must be tested for representative row widths, indexes, and
 batch sizes before claiming operational safety at the maximum batch size.
 
 **Oracle / Db2:** Oracle's direct `DELETE ... WHERE <pred> AND ROWNUM <= ?`
-is the first candidate to verify before Phase 2 delivery because it keeps the
-predicate on the delete target and avoids a separate locator-only match.
+is implemented (`OracleRowPurgeSupport`) because it keeps the predicate on the
+delete target and avoids a separate locator-only match. Its behavior under
+concurrent updates still needs verification on a live database. Details:
+
+- Regular and partitioned heap and index-organized tables are supported;
+  temporary, nested and external tables, tables in the recycle bin and the
+  container tables of materialized views are `UNSUPPORTED`.
+- The cutoff of a `DATE` column is bound as `CAST(? AS DATE)`, so that the
+  column is not implicitly converted to `TIMESTAMP` and its index stays usable.
+- Oracle has no lock timeout for DML. `lockTimeout` sets only
+  `DDL_LOCK_TIMEOUT`; a batch waiting for a row lock is bounded by the JDBC
+  query timeout of `statementTimeout` and fails as `STATEMENT_TIMEOUT`.
+- `permissionProblem` checks `DELETE` and `SELECT`/`READ` through ownership,
+  `ALL_TAB_PRIVS` (the user, `PUBLIC` and enabled roles) or the
+  `DELETE ANY TABLE` and `SELECT ANY TABLE` system privileges.
+- The `ALL_` dictionary views show only what the user can access: a foreign key
+  or trigger in an inaccessible schema is not reported by the plan.
 Do not assume `ROWID IN (subquery)` protects against concurrent eligibility
 changes; any alternative must meet the same verified predicate-protection rule.
 Decide and

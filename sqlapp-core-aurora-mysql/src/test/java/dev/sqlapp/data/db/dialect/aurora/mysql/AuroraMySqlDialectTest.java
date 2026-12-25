@@ -153,4 +153,12 @@ class AuroraMySqlDialectTest {
 			assertNull(dialect.createPartitionApplySupport(), dialect.toString());
 		}
 	}
+
+	@Test
+	void disablesRowPurgeAndMaintenanceSessionsUntilVerified() {
+		for (Dialect dialect : List.of(new AuroraMySql80(), new AuroraMySql84())) {
+			assertNull(dialect.createRowPurgeSupport(), dialect.toString());
+			assertNull(dialect.createMaintenanceSessionSupport(), dialect.toString());
+		}
+	}
 }

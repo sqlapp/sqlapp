@@ -47,4 +47,16 @@ public class AuroraMySql80 extends MySql8019 implements AuroraMySQL {
 	public PartitionApplySupport createPartitionApplySupport() {
 		return null;
 	}
+
+	/** Maintenance is not verified on Aurora MySQL, as for partitions. */
+	@Override
+	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return null;
+	}
+
+	/** Row purge is not verified on Aurora MySQL; MySQL behavior is not assumed. */
+	@Override
+	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+		return null;
+	}
 }
