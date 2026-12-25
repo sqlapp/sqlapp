@@ -60,4 +60,14 @@ public class SqlServer2016Sp1 extends SqlServer2016 {
 		return new dev.sqlapp.data.db.dialect.sqlserver.partition.SqlServerPartitionApplySupport();
 	}
 
+	/**
+	 * Row purge on SQL Server 2016 SP1 and later, with the session run lock of
+	 * {@link #createMaintenanceSessionSupport()}. See
+	 * {@link dev.sqlapp.data.db.dialect.sqlserver.purge.SqlServerRowPurgeSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+		return new dev.sqlapp.data.db.dialect.sqlserver.purge.SqlServerRowPurgeSupport(this);
+	}
+
 }

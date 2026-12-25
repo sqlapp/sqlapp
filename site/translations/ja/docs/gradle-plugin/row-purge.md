@@ -11,8 +11,9 @@
 計画も適用も、削除される行を報告するだけです。
 
 対応するデータベース: PostgreSQL 10 以降、MySQL 8.0 以降、MariaDB 10.5 以降、Oracle Database 18c 以降、
-Db2 LUW 11.5 以降、SAP HANA 2.0 以降(いずれも通常の表とパーティション表)と H2 2.x(テストと組み込み用)。
-CockroachDB、Aurora MySQL、YugabyteDB、Informix、SQL Server を含むほかのデータベースは `UNSUPPORTED` と報告します。次に対応する予定のデータベースを含む設計は
+SQL Server 2016 SP1 以降、Db2 LUW 11.5 以降、SAP HANA 2.0 以降(いずれも通常の表とパーティション表)と
+H2 2.x(テストと組み込み用)。CockroachDB、Aurora MySQL、YugabyteDB、Informix を含むほかのデータベースは
+`UNSUPPORTED` と報告します。次に対応する予定のデータベースを含む設計は
 [行パージのメンテナンス](../development/row-purge-maintenance.md)にあります。
 
 ## 最小の例 {#minimal-example}
@@ -65,7 +66,7 @@ tasks.named('applyMaintenance') {
 | `pauseBetweenBatches` | `PT0S` | コミットしたバッチごとの休止。`PT60S` まで。 |
 | `requireIndex` | `true` | 期限の列で始まる索引、または等価のフィルターの列に続いて期限の列を持つ索引を必須にします。 |
 | `foreignKeyPolicy` | `DENY` | 外部キーから参照される表を拒否します。`ALLOW_RESTRICT` は `RESTRICT` と `NO ACTION` のキーを許可し、違反するとバッチが失敗します。`ALLOW_CASCADE` は `CASCADE`、`SET NULL`、`SET DEFAULT` も許可します。 |
-| `skipLocked` | `false` | ほかのトランザクションがロックしている行を飛ばします(PostgreSQL)。 |
+| `skipLocked` | `false` | ほかのトランザクションがロックしている行を飛ばします(PostgreSQL、SQL Server)。 |
 | `maxRetriesPerBatch` | `0` | ロックのタイムアウトやデッドロックの後にバッチを再試行する回数。5 回まで。 |
 
 `DELETE` のトリガーやルール、許可した外部キーがあると、計画に警告が出ます。その影響は行数の上限の
@@ -159,6 +160,12 @@ maintenance/runs/20261225T030000Z-<run id>/
   ロックタイムアウトがないため、行ロックを待つバッチを止めるのは `statementTimeout` だけです。ユーザーには表の
   `DELETE` と `SELECT` が必要です。実行ロックは、ユーザーが実行できれば `DBMS_LOCK`、できなければ JVM の中だけに
   あり、`IN_JVM_RUN_LOCK` の警告を出します。
+- **SQL Server**: `DELETE TOP (?)`。一意キーは不要です。`skipLocked` は `WITH (READPAST, READCOMMITTEDLOCK)` を
+  加え、セッションが `READ COMMITTED` か `REPEATABLE READ` であることを必要とします。そうでなければ計画は
+  `UNSAFE_EXECUTION_SETTING` で失敗します。`READPAST` が飛ばすのはロックされた行で、ロックされたページではありません。
+  システム バージョン管理のテンポラル表、履歴表、メモリ最適化表、外部表、FileTable には対応しません。ユーザーには
+  表の `DELETE` と `SELECT` が必要です。実行ロックは、パーティション保守・索引保守と共通のセッション アプリケーション
+  ロックです。
 - **Db2 LUW**: `DELETE ... FETCH FIRST CAST(? AS INTEGER) ROWS ONLY`。一意キーは不要で、`skipLocked` には
   対応しません。削除した行が履歴表に移るため、システム期間テンポラル表には対応しません。`lockTimeout` は
   `SET CURRENT LOCK TIMEOUT` です。実行ロックは Db2 12 以降では `DBMS_LOCK`、Db2 11.5 では JVM の中だけにあり、
