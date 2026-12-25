@@ -50,7 +50,7 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  *     name: STATUS      # not for TABLE
  * </pre>
  */
-public final class JavaSchemaFiles {
+final class JavaSchemaFiles {
 
 	private static final YAMLMapper MAPPER = YAMLMapper.builder().build();
 

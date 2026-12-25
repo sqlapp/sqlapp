@@ -536,7 +536,7 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 		return holder;
 	}
 
-	public static String toIframeStyle(SVGResult svgResult) {
+	private static String toIframeStyle(SVGResult svgResult) {
 		// ② width / height fallback
 		int width = (int) svgResult.getTotalWidth();
 		int height = (int) svgResult.getTotalHeight();

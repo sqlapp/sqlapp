@@ -20,7 +20,7 @@
 package dev.sqlapp.jdbc.client;
 
 /** The file has errors, so nothing was written. */
-public class ImportValidationException extends SqlappJdbcException {
+public class ImportValidationException extends ImportException {
 
 	private static final long serialVersionUID = 1L;
 
@@ -29,7 +29,7 @@ public class ImportValidationException extends SqlappJdbcException {
 	private final transient ImportReport report;
 
 	ImportValidationException(final ImportReport report) {
-		super(message(report));
+		super(message(report), Reason.VALIDATION, null, null);
 		this.report = report;
 	}
 

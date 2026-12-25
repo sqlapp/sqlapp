@@ -32,7 +32,6 @@ import com.github.difflib.patch.Patch;
 import dev.sqlapp.data.schemas.DbInfo.DiffValue;
 import dev.sqlapp.util.AbstractIterator;
 import dev.sqlapp.util.CommonUtils;
-import dev.sqlapp.util.DeltaUtils;
 import dev.sqlapp.util.SeparatedStringBuilder;
 import dev.sqlapp.util.ToStringBuilder;
 

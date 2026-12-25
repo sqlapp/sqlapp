@@ -42,7 +42,7 @@ import dev.sqlapp.data.schemas.CascadeRule;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.util.TextWidthUtils;
+import dev.sqlapp.elk.util.TextWidthUtils;
 
 /**
  * Structural tests for relation lines and labels. They compare positions only

@@ -9,7 +9,7 @@ import java.util.List;
  */
 public final class BulkInputException extends ImportException {
 	private static final long serialVersionUID = 1L;
-	private final List<ImportError> errors;
+	private final transient List<ImportError> errors;
 
 	BulkInputException(final String message, final Reason reason, final ImportResult result, final Throwable cause,
 			final List<ImportError> errors) {

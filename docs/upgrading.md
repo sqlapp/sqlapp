@@ -8,6 +8,44 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Module API dependencies, exception hierarchy and command context
+
+- `dev.sqlapp.util.TextWidthUtils` moved from `sqlapp-core` to
+  `dev.sqlapp.elk.util.TextWidthUtils` in `sqlapp-elk-svg`. `sqlapp-core` no
+  longer depends on `com.ibm.icu:icu4j`, and `sqlapp-elk-svg` declares `icu4j`
+  and `org.eclipse.xtext:org.eclipse.xtext.xbase.lib` as `implementation`
+  dependencies.
+- `dev.sqlapp.util.DeltaUtils` is no longer part of the public `sqlapp-core` API
+  (moved to package-private `dev.sqlapp.data.schemas.DeltaUtils`), and
+  `io.github.java-diff-utils:java-diff-utils` is now an `implementation`
+  dependency of `sqlapp-core`.
+- `sqlapp-command` declares `sqlapp-elk-svg`, `sqlapp-jdbc`, and Apache POI
+  (`poi`, `poi-ooxml`) as `implementation` dependencies and drops the unused
+  `poi-scratchpad` dependency. `GenerateHtmlDocsCommand.toIframeStyle` is now
+  private and `JavaSchemaFiles` is package-private.
+- `sqlapp-gradle-plugin` removes the unused `ConfigUtils` class along with its
+  `groovy-yaml` and Jackson 2 dependencies and the unused
+  `jakarta.activation-api` dependency, and aligns `HikariCP` to `7.1.0` as an
+  `implementation` dependency.
+- `SqlappJdbcException` now extends `SqlappException`, `ImportValidationException`
+  extends `ImportException` (with `Reason.VALIDATION`), and `DdlRiskFileException`
+  extends `CommandException`. `ExportException.partialFile` and
+  `BulkInputException.errors` are now `transient`.
+- `AbstractCommand.initializeContext()` no longer overwrites explicit caller
+  context entries (including explicit `null` values) with environment variables
+  or JVM system properties.
+
+
+## sqlapp-jdbc writes on drivers that keep auto-commit
+
+sqlapp-jdbc now refuses writes with `UNSUPPORTED`, before any SQL, when a connection
+still reports auto-commit after the client disabled it, as the Databricks JDBC driver
+does. Before, such writes ran with every statement committing on its own and reported
+`COMMITTED`, or `ROLLED_BACK` after a failure that left earlier rows in place. Reads
+are unchanged. Write to these databases with their own tools or the bulk and
+migration commands that support them. See
+[Transactions](data/sqlapp-jdbc.md#transactions).
+
 ## Firebird and SAP HANA fractional seconds
 
 The Firebird dialect now states that `TIME` and `TIMESTAMP`, and from Firebird 4.0

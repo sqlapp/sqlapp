@@ -263,17 +263,17 @@ Confirmed defects (highest priority):
   `getConnection()` failed, even with `closeDataSource = false`. It now calls the
   selected release handler, and a failure of that handler no longer replaces the
   connection failure (2026-12-26, `ConnectionAcquisitionFailureTest`).
-- [ ] `AbstractCommand.initializeContext()` runs at the start of `run()` and
-  overwrites context values set by the caller with environment variables, and
-  those with JVM system properties. Explicit values must win. All environment
-  variables also become visible to MVEL and SQL templates; decide separately
-  whether that stays.
-- [ ] Five bundled HTML assets are committed with CRLF, so their hashes do not match
-  `SOURCES.sha256` and `GenerateHtmlDocsCommandTest` fails (reproduced 2026-12-26):
-  `NOTICE.txt`, `prism/9000.0.1/LICENSE`, and `LICENSE`, `highlight.min.js` and
-  `styles/github.min.css` of `highlight.js/11.11.1`. With LF all five match. Commit
-  them with LF together with the `-text` rule in `.gitattributes`; the rule alone
-  does not change the committed bytes.
+- [x] `AbstractCommand.initializeContext()` runs at the start of `run()` and
+  no longer overwrites context values set by the caller (including explicit
+  `null` values) with environment variables or JVM system properties; precedence
+  is now caller > JVM system properties > environment variables (2026-12-26,
+  `AbstractCommandContextTest`). Still open: decide separately whether all
+  environment variables should remain visible to MVEL and SQL templates.
+- [x] Five bundled HTML assets normalized to LF (`NOTICE.txt`,
+  `prism/9000.0.1/LICENSE`, and `LICENSE`, `highlight.min.js` and
+  `styles/github.min.css` of `highlight.js/11.11.1`) so their hashes match
+  `SOURCES.sha256` alongside the `-text` rule in `.gitattributes` (2026-12-26,
+  `GenerateHtmlDocsCommandTest`).
 
 Design improvements (incompatible), high priority:
 
@@ -289,27 +289,31 @@ Design improvements (incompatible), high priority:
   file with new keys. Configuration files that reject unknown keys and have no
   version (`MaintenancePolicyFile`, `DdlRiskConfigurationFile`,
   `SchemaDriftConfigurationFile`) need the same decision.
-- [ ] Remove icu4j from `sqlapp-core`: only `TextWidthUtils` uses it, and only
-  `sqlapp-elk-svg` calls that class, so move it there.
-- [ ] Third-party types in public APIs and `api` dependencies: java-diff-utils
-  (`DeltaUtils`; its caller `DbObjectPropertyDifference` is in another package, so
-  package-private access is not enough), ELK and Xtext in `sqlapp-elk-svg`, POI,
-  HikariCP and Jackson `JsonNode` in `sqlapp-command`, and HikariCP,
-  `jakarta.activation-api` and `groovy-yaml` in `sqlapp-gradle-plugin`. No caller
-  in this repository does not prove that a public API is unused. HikariCP is
-  declared as 7.0.2 in the plugin and 7.1.0 elsewhere; the resolved version was
-  not checked.
+- [x] Removed icu4j from `sqlapp-core`: moved `TextWidthUtils` (and its test) to
+  `dev.sqlapp.elk.util` in `sqlapp-elk-svg`, where `icu4j` is now an
+  `implementation` dependency (2026-12-26, `TextWidthUtilsTest`, `sqlapp-elk-svg:test`).
+- [ ] Third-party types in public APIs and `api` dependencies:
+  - Done (2026-12-26): moved `DeltaUtils` to package-private in
+    `dev.sqlapp.data.schemas` and changed `java-diff-utils` to `implementation`
+    in `sqlapp-core` (`DiffUtilTest`); changed `xtext.xbase.lib` and `icu4j` to
+    `implementation` in `sqlapp-elk-svg`; changed `sqlapp-elk-svg`, `sqlapp-jdbc`
+    and `poi`/`poi-ooxml` to `implementation` in `sqlapp-command`, dropped unused
+    `poi-scratchpad`, made `GenerateHtmlDocsCommand.toIframeStyle` private and
+    `JavaSchemaFiles` package-private; removed unused `jakarta.activation-api`,
+    `ConfigUtils`, `groovy-yaml` and Jackson 2 floors from `sqlapp-gradle-plugin`
+    and aligned `HikariCP` to `7.1.0` (`implementation`).
+  - Still open: ELK types in `sqlapp-elk-svg` public API, `HikariCP` (`DataSourceConfigFiles` / `DataSourceExtension.toConfig()`) and Jackson `JsonNode` overloads in `sqlapp-command`.
 - [ ] `sqlapp-core-tidb` applies the publishing plugin but is not in
   `mavenPublishedModules` of the root `build.gradle` (BOM and Maven Central).
   Confirm whether that is intended.
 
 Design improvements (incompatible), medium priority:
 
-- [ ] Exceptions: `ImportValidationException` is not an `ImportException`, so
-  `catch (ImportException)` misses it; `SqlappJdbcException` and
-  `DdlRiskFileException` extend `RuntimeException` directly; `ExportException` and
-  `BulkInputException` hold non-transient fields of types that are not
-  `Serializable`.
+- [x] Exceptions (2026-12-26, `ExceptionHierarchyTest`):
+  `ImportValidationException` now extends `ImportException` (with
+  `Reason.VALIDATION`), `SqlappJdbcException` extends `SqlappException`,
+  `DdlRiskFileException` extends `CommandException`, and
+  `ExportException.partialFile` and `BulkInputException.errors` are `transient`.
 - [ ] Remaining `Serializable` types (for example `SqlOperation`, `BulkOption`,
   `Converters` and the `*JdbcTypeHandler` classes of several dialects).
 - [ ] Mutable static state: `MvelUtils`, `CommandDefaultUtils` and
@@ -633,9 +637,10 @@ Open:
 - [x] Verify audit values on Databricks (`DatabricksAuditIntegrationTest`, SQL
   Warehouse, Databricks18_2). Done 2026-12-26: single-entity insert and update store
   the values set; `TIMESTAMP` (instant) values come back in UTC.
-- [ ] Decide how sqlapp-jdbc writes behave when the driver ignores
-  `setAutoCommit(false)`, as the Databricks driver does: every statement commits on
-  its own, yet a write reports `COMMITTED` and a failed batch would report
-  `ROLLED_BACK` while earlier rows stay. Refuse such connections or report an honest
-  outcome. Tree writes already refuse them, but with an `IllegalStateException`
-  from `JdbcTreeDataSession` instead of a `TreeWriteException`.
+- [x] Refuse sqlapp-jdbc writes when the driver ignores `setAutoCommit(false)`, as
+  the Databricks driver does, instead of reporting `COMMITTED` or `ROLLED_BACK` for
+  statements that committed on their own. Done 2026-12-26: `UNSUPPORTED` before any
+  SQL for entity, tree, SQL-update and `useTransaction` writes
+  (`AutoCommitIgnoredH2Test`, `DatabricksJdbcWriteIntegrationTest`).
+- [ ] Consider an explicit opt-in for non-atomic writes on databases without
+  transactions, such as Databricks, if users need sqlapp-jdbc writes there.

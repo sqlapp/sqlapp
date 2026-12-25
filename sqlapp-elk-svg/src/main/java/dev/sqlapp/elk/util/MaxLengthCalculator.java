@@ -20,7 +20,6 @@
 package dev.sqlapp.elk.util;
 
 import dev.sqlapp.util.CommonUtils;
-import dev.sqlapp.util.TextWidthUtils;
 
 public class MaxLengthCalculator {
 	private double current;

@@ -32,10 +32,10 @@ import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.elk.NameMode;
 import dev.sqlapp.elk.TableSvgCreator;
 import dev.sqlapp.elk.util.MaxLengthCalculator;
+import dev.sqlapp.elk.util.TextWidthUtils;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.EmojiUtils;
 import dev.sqlapp.util.EmojiUtils.ColumnEmojiHolder;
-import dev.sqlapp.util.TextWidthUtils;
 
 import lombok.Getter;
 

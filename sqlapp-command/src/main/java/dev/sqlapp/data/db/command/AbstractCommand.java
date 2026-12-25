@@ -103,9 +103,15 @@ public abstract class AbstractCommand
 	}
 
 	protected void initializeContext() {
-		context.putAll(System.getenv());
+		Map<String, Object> defaults = CommonUtils.linkedMap();
+		defaults.putAll(System.getenv());
 		System.getProperties().forEach((k, v) -> {
-			context.put(converters.convertString(k), converters.convertString(v));
+			defaults.put(converters.convertString(k), converters.convertString(v));
+		});
+		defaults.forEach((k, v) -> {
+			if (!context.containsKey(k)) {
+				context.put(k, v);
+			}
 		});
 	}
 

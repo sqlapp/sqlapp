@@ -17,23 +17,26 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-package dev.sqlapp.util;
+package dev.sqlapp.data.schemas;
 
 import com.github.difflib.patch.AbstractDelta;
 import com.github.difflib.patch.ChangeDelta;
 import com.github.difflib.patch.DeleteDelta;
 import com.github.difflib.patch.InsertDelta;
-import dev.sqlapp.data.schemas.DbCommonObject;
+import dev.sqlapp.util.CommonUtils;
 
-public class DeltaUtils {
+final class DeltaUtils {
+
+	private DeltaUtils() {
+	}
 
 	/**
 	 * 差分を行数表示形式の文字列にします。
-	 * 
+	 *
 	 * @param delta 差分
 	 * @return 行数表示形式の文字列
 	 */
-	public static String toStringLine(AbstractDelta<?> delta) {
+	static String toStringLine(AbstractDelta<?> delta) {
 		if (delta == null) {
 			return "";
 		}
@@ -42,11 +45,11 @@ public class DeltaUtils {
 
 	/**
 	 * 差分を行数表示形式の文字列にします。
-	 * 
+	 *
 	 * @param delta 差分
 	 * @return 行数表示形式の文字列
 	 */
-	public static String toStringLineNumber(AbstractDelta<?> delta, int size) {
+	static String toStringLineNumber(AbstractDelta<?> delta, int size) {
 		if (delta == null) {
 			return "";
 		}
@@ -81,7 +84,6 @@ public class DeltaUtils {
 					builder.append(((DbCommonObject<?>) obj).toStringSimple());
 				} else {
 					builder.append(obj);
-
 				}
 			}
 		}
@@ -101,17 +103,16 @@ public class DeltaUtils {
 	}
 
 	private static StringBuilder getBuilder2(AbstractDelta<?> delta) {
-		StringBuilder builder = new StringBuilder(256);
-		return builder;
+		return new StringBuilder(256);
 	}
 
 	/**
 	 * 差分をユニファイド形式の文字列にします。
-	 * 
+	 *
 	 * @param delta 差分
 	 * @return ユニファイド形式の文字列
 	 */
-	public static String toString(AbstractDelta<?> delta) {
+	static String toString(AbstractDelta<?> delta) {
 		if (delta == null) {
 			return "";
 		}

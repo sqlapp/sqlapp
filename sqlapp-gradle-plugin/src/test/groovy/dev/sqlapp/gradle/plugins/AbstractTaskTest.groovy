@@ -26,7 +26,6 @@ import java.util.function.Consumer
 
 import javax.sql.DataSource
 
-import org.apache.commons.io.FileUtils;
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.testfixtures.ProjectBuilder
@@ -56,7 +55,9 @@ abstract class AbstractTaskTest {
 
 	protected Project createProject(File targetDir, Consumer<ProjectBuilder> cons) {
 		ProjectBuilder projectBuilder=ProjectBuilder.builder();
-		FileUtils.createParentDirectories(targetDir);
+		if (targetDir.getParentFile() != null) {
+			targetDir.getParentFile().mkdirs();
+		}
 		projectBuilder.withProjectDir(targetDir);
 		if (cons!=null) {
 			cons.accept(projectBuilder);

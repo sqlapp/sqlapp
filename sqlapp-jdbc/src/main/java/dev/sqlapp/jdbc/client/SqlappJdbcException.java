@@ -19,6 +19,8 @@
 
 package dev.sqlapp.jdbc.client;
 
+import dev.sqlapp.exceptions.SqlappException;
+
 /**
  * Unchecked failure raised by the sqlapp-jdbc client.
  * <p>
@@ -29,7 +31,7 @@ package dev.sqlapp.jdbc.client;
  * exception messages to the users of an application.
  * </p>
  */
-public class SqlappJdbcException extends RuntimeException {
+public class SqlappJdbcException extends SqlappException {
 
 	private static final long serialVersionUID = 1L;
 

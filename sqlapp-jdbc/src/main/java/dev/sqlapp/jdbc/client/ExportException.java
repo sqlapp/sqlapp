@@ -8,7 +8,7 @@ import java.nio.file.Path;
  */
 public final class ExportException extends SqlappJdbcException {
 	private static final long serialVersionUID = 1L;
-	private final Path partialFile;
+	private final transient Path partialFile;
 
 	ExportException(final Throwable cause, final Path partialFile) {
 		super("CSV export failed" + (partialFile == null ? "" : "; partial file remains: " + partialFile), cause);
