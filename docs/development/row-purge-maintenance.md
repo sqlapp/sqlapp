@@ -561,7 +561,7 @@ with representative indexes, data distributions, and execution plans.
 | **PostgreSQL** (10+, implemented) | Select a bounded set of logical keys with `FOR UPDATE [SKIP LOCKED]`, then delete those rows in the same statement; the statement-local `ctid` alternative below is not implemented | `pg_try_advisory_lock(k1, k2)` / `pg_advisory_unlock(k1, k2)` | Supported (`FOR UPDATE SKIP LOCKED`) |
 | **MySQL** (8.0+, implemented) / **MariaDB** (10.5+, implemented) | `DELETE FROM db.t WHERE <pred> LIMIT ?` on InnoDB tables; logging prerequisites below apply; verified on MySQL 8.4 and MariaDB 10.5 and 11.4 | `GET_LOCK(name, 0)` / `RELEASE_LOCK(name)`, shared with partition maintenance | Not supported in v1 (`UNSUPPORTED_OPTION`); the two-step strategy below is deferred |
 | **SQL Server** (2016 SP1+, implemented) | `DELETE TOP (?) FROM s.t WHERE <pred>`; `skipLocked` is refused, see below; verified on SQL Server 2017 and 2022 | `sp_getapplock(..., @LockOwner='Session', @LockTimeout=0)` / `sp_releaseapplock` | Not supported (`UNSUPPORTED_OPTION`): `READPAST` skips only the locks of the index read |
-| **Oracle** (18c dialect+, implemented) | `DELETE FROM s.t WHERE <pred> AND ROWNUM <= ?`; verified on Oracle 23ai, including concurrent updates | `DBMS_LOCK` when executable, otherwise in-JVM cooperative lock with `IN_JVM_RUN_LOCK`; shared with partition maintenance | Deferred (requires `SELECT ... FOR UPDATE SKIP LOCKED` cursor) |
+| **Oracle** (18c dialect+, implemented) | `DELETE FROM s.t WHERE <pred> AND ROWNUM <= ?`; verified on Oracle 18c XE and 23ai, including concurrent updates | `DBMS_LOCK` when executable, otherwise in-JVM cooperative lock with `IN_JVM_RUN_LOCK`; shared with partition maintenance | Deferred (requires `SELECT ... FOR UPDATE SKIP LOCKED` cursor) |
 | **Db2 LUW** (11.5+, implemented) | Searched `DELETE FROM s.t WHERE <pred> FETCH FIRST CAST(? AS INTEGER) ROWS ONLY`; verified on Db2 11.5 and 12.1 | `DBMS_LOCK` on Db2 12+, otherwise in-JVM cooperative lock with `IN_JVM_RUN_LOCK`; shared with partition maintenance | Not supported in v1 (`UNSUPPORTED_OPTION`) |
 | **SAP HANA** (2.0+, implemented) | `DELETE FROM s.t WHERE k IN (SELECT k FROM s.t WHERE <pred> LIMIT ?) AND <pred>`; needs a unique key; verified on SAP HANA express 2.0, including concurrent updates | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`; shared with partition maintenance | Not supported in v1 (`UNSUPPORTED_OPTION`) |
 | **Informix** | Not supported (`createRowPurgeSupport()` returns `null`): its `DELETE` has no row limit, `FIRST` is rejected in an `IN` subquery (error -944), and a temporary-table strategy needs two statements per batch | — | — |
@@ -614,9 +614,10 @@ establish the effective settings is a validation error. Do not change server
 logging settings automatically or add ordering as an implicit fallback.
 Record the logging prerequisites in the state fingerprint.
 [MySQL documents unordered LIMIT as unsafe for statement-based replication](https://dev.mysql.com/doc/mysql-replication-excerpt/8.0/en/replication-features-limit.html).
-MariaDB applies the same check. The Docker test verifies that MySQL 8.4 refuses
-a session with `binlog_format=STATEMENT`; MariaDB's logging of an unordered
-`DELETE ... LIMIT` is not tested.
+MariaDB applies the same check. `MySqlFamilyRowPurgeBinlogDockerTest` verifies
+on MySQL 8.4 and MariaDB 10.5 and 11.4, with `binlog_format=MIXED`, that each
+batch is logged as `Delete_rows` row events and never as a `DELETE` statement,
+and that a session with `binlog_format=STATEMENT` is refused.
 The native `DELETE ... LIMIT` strategy does not require a unique key.
 
 As implemented (`MySqlRowPurgeSupport`, `MariadbRowPurgeSupport`):
@@ -692,7 +693,7 @@ As implemented (`SqlServerRowPurgeSupport`, 2016 SP1+):
 is implemented (`OracleRowPurgeSupport`) because it keeps the predicate on the
 delete target and avoids a separate locator-only match. Batches, partitioned
 tables, the foreign-key check and predicate protection under concurrent
-updates pass on Oracle 23ai. Details:
+updates pass on Oracle 18c XE and 23ai. Details:
 
 - Regular and partitioned heap and index-organized tables are supported;
   temporary, nested and external tables, tables in the recycle bin and the
@@ -858,20 +859,24 @@ applyRowPurge {
 3. **Real-database verification (Docker, opt-in)**:
    - Done: `*RowPurgeDockerTest` (and `PostgresRowPurgeTest`) in
      `sqlapp-core-dialect-test` run plan and apply on PostgreSQL 18, MySQL 8.4,
-     MariaDB 10.5 and 11.4, SQL Server 2017 and 2022, Oracle 23ai, Db2 11.5 and
-     12.1 and SAP HANA express 2.0: batches under `maxRowsPerRun` with an
+     MariaDB 10.5 and 11.4, SQL Server 2017 and 2022, Oracle 18c XE and 23ai,
+     Db2 11.5 and 12.1 and SAP HANA express 2.0: batches under `maxRowsPerRun` with an
      approved plan, partitioned tables, filters, refusal of referenced tables,
      MySQL `STATEMENT` logging, SAP HANA tables without a unique key, and on
      SQL Server the `datetime` cast, the lock timeout, the shared run lock and
      temporal tables.
    - Done: predicate protection under concurrent updates on MySQL 8.4,
      MariaDB 10.5 and 11.4, SQL Server 2022 with `READ_COMMITTED_SNAPSHOT` off
-     and on, Oracle 23ai, Db2 11.5 and 12.1 and SAP HANA express 2.0. Another
+     and on, Oracle 18c XE and 23ai, Db2 11.5 and 12.1 and SAP HANA express
+     2.0. Another
      transaction locks an expired row and changes either its expiry column to
      now or its filter column out of the filter, then commits while the batch
      waits for the row lock. The batch must keep that row and delete the other
      expired rows (`RowPurgeDockerScenarios.assertConcurrentUpdatesKeepTheRows`,
-     `SqlServerRowPurgeConcurrencyDockerTest`). The items below remain open.
+     `SqlServerRowPurgeConcurrencyDockerTest`).
+   - Done: the binary log on MySQL 8.4 and MariaDB 10.5 and 11.4 with
+     `MIXED`: row events only, and `STATEMENT` sessions refused
+     (`MySqlFamilyRowPurgeBinlogDockerTest`). The items below remain open.
    - PostgreSQL, MySQL, MariaDB, SQL Server, Oracle: verify session lock
      concurrency (`DEFERRED_CONCURRENT`), `lockTimeout` / `statementTimeout`
      enforcement, `skipLocked` with a concurrent transaction holding a row
@@ -886,9 +891,7 @@ applyRowPurge {
      Reject PostgreSQL `ctid` strategies for partitioned targets in v1.
    - FK restriction failures across repeated runs and cascade/trigger effects
      outside direct-row counts; no claim that pre-counts bound these effects.
-   - MySQL binary logging disabled and enabled with `STATEMENT`, `MIXED`, and
-     `ROW`; validate the executing session and verify replica consistency.
-     Verify MariaDB behavior independently and its 10.5/10.6 option boundary.
+   - Replica consistency with a running replica.
    - SQL Server `READPAST` under supported isolation/RCSI combinations,
      rejection of unsupported combinations, page-lock blocking and escalation.
      Oracle/Db2 syntax and lock strategies remain delivery gates for their
