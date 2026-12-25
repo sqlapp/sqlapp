@@ -1,0 +1,67 @@
+/* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
+package dev.sqlapp.data.db.dialect.test.db2;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
+
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
+import dev.sqlapp.data.db.dialect.test.RowPurgeDockerScenarios;
+import dev.sqlapp.data.db.purge.RowPurgePlanIssue;
+
+/**
+ * Row purge through the plan and apply commands on Db2 LUW 11.5 and 12.1:
+ * {@code DELETE ... FETCH FIRST CAST(? AS INTEGER) ROWS ONLY} on regular and
+ * range-partitioned tables, and the refusal of referenced tables. See
+ * {@code docs/gradle-plugin/row-purge.md}.
+ */
+class Db2RowPurgeDockerTest {
+
+	@TempDir
+	Path directory;
+
+	@ParameterizedTest
+	@ValueSource(strings = { "icr.io/db2_community/db2:11.5.8.0", "icr.io/db2_community/db2:12.1.5.0" })
+	void deletesInBatchesAndRefusesReferencedTables(String image) throws Exception {
+		SqlReadyDb2Container container = new SqlReadyDb2Container(image);
+		container.start();
+		try {
+			String schema = container.getUsername().toUpperCase(Locale.ROOT);
+			String prefix = "RP" + System.nanoTime() % 1_000_000L;
+			RowPurgeDockerScenarios db = new RowPurgeDockerScenarios(
+					RowPurgeDockerScenarios.dataSource(() -> container.createConnection("")),
+					Files.createTempDirectory(directory, "db2"), true);
+
+			String regular = schema + "." + prefix + "_R";
+			db.execute("CREATE TABLE " + regular + " (id BIGINT NOT NULL PRIMARY KEY, created_at TIMESTAMP NOT NULL, "
+					+ "status VARCHAR(10) NOT NULL)", "CREATE INDEX " + regular + "_C ON " + regular + " (created_at)");
+			db.insertRows(regular);
+			db.assertApprovedBatches(regular, regular, "FETCH FIRST CAST(? AS INTEGER) ROWS ONLY");
+
+			String partitioned = schema + "." + prefix + "_P";
+			db.execute("CREATE TABLE " + partitioned + " (id BIGINT NOT NULL, created_at TIMESTAMP NOT NULL, "
+					+ "status VARCHAR(10) NOT NULL, PRIMARY KEY (id, created_at)) PARTITION BY RANGE (created_at) "
+					+ "(STARTING ('2019-01-01') ENDING ('2021-01-01') EXCLUSIVE, "
+					+ "STARTING ('2021-01-01') ENDING ('2100-01-01') EXCLUSIVE)",
+					"CREATE INDEX " + partitioned + "_C ON " + partitioned + " (created_at)");
+			db.insertRows(partitioned);
+			db.assertFilteredDelete(partitioned, partitioned);
+
+			String parent = schema + "." + prefix + "_F";
+			db.execute("CREATE TABLE " + parent + " (id BIGINT NOT NULL PRIMARY KEY, created_at TIMESTAMP NOT NULL, "
+					+ "status VARCHAR(10) NOT NULL)", "CREATE INDEX " + parent + "_C ON " + parent + " (created_at)",
+					"CREATE TABLE " + parent + "_K (id BIGINT NOT NULL PRIMARY KEY, parent_id BIGINT REFERENCES "
+							+ parent + " (id))");
+			db.insertRows(parent);
+			db.assertRefused(parent, parent, "", RowPurgePlanIssue.Code.REFERENCED_BY_FOREIGN_KEY);
+		} finally {
+			if (!ReusableTestcontainers.isReuseEnabled()) {
+				container.stop();
+			}
+		}
+	}
+}

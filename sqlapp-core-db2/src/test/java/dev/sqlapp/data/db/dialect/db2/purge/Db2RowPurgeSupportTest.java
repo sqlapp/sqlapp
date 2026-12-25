@@ -130,4 +130,10 @@ class Db2RowPurgeSupportTest {
 		assertEquals(FailureKind.CONNECTION, support.classify(new SQLException("link", "08001", -4499)));
 		assertEquals(FailureKind.OTHER, support.classify(new SQLException("denied", "42501", -551)));
 	}
+
+	@Test
+	void namesTheTablesOfACatalogQueryWithoutRowValueLists() {
+		assertEquals("((TABSCHEMA = ? AND TABNAME = ?) OR (TABSCHEMA = ? AND TABNAME = ?))",
+				Db2RowPurgeSupport.names("TABSCHEMA", "TABNAME", 2));
+	}
 }

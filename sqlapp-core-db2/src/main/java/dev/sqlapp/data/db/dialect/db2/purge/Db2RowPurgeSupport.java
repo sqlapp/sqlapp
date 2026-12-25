@@ -89,11 +89,10 @@ public class Db2RowPurgeSupport implements RowPurgeSupport {
 		Map<String, List<String>> triggers = new HashMap<>();
 		for (int from = 0; from < tables.size(); from += CHUNK) {
 			List<Table> chunk = tables.subList(from, Math.min(tables.size(), from + CHUNK));
-			String in = in(chunk.size());
 			query(connection, "SELECT TRIM(t.TABSCHEMA), TRIM(t.TABNAME), t.TYPE, t.TEMPORALTYPE, t.TBSPACEID, "
 					+ "t.TABLEID, t.CREATE_TIME, CASE WHEN EXISTS (SELECT 1 FROM SYSCAT.DATAPARTITIONEXPRESSION e "
 					+ "WHERE e.TABSCHEMA = t.TABSCHEMA AND e.TABNAME = t.TABNAME) THEN 1 ELSE 0 END "
-					+ "FROM SYSCAT.TABLES t WHERE (t.TABSCHEMA, t.TABNAME) IN " + in, chunk,
+					+ "FROM SYSCAT.TABLES t WHERE " + names("t.TABSCHEMA", "t.TABNAME", chunk.size()), chunk,
 					rs -> found.put(key(rs.getString(1), rs.getString(2)),
 							new Object[] { trim(rs.getString(3)), trim(rs.getString(4)),
 									identity(rs.getString(1), rs.getString(2), rs.getInt(5), rs.getInt(6),
@@ -102,11 +101,12 @@ public class Db2RowPurgeSupport implements RowPurgeSupport {
 			// regular and clustering B-tree indexes; block, dimension, XML and text
 			// indexes are not range indexes on a column
 			query(connection, "SELECT TRIM(TABSCHEMA), TRIM(TABNAME), TRIM(INDNAME) FROM SYSCAT.INDEXES "
-					+ "WHERE INDEXTYPE IN ('REG', 'CLUS') AND (TABSCHEMA, TABNAME) IN " + in, chunk,
+					+ "WHERE INDEXTYPE IN ('REG', 'CLUS') AND " + names("TABSCHEMA", "TABNAME", chunk.size()), chunk,
 					rs -> indexes.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new HashSet<>())
 							.add(rs.getString(3)));
 			query(connection, "SELECT TRIM(REFTABSCHEMA), TRIM(REFTABNAME), TRIM(CONSTNAME), TRIM(TABSCHEMA), "
-					+ "TRIM(TABNAME), DELETERULE FROM SYSCAT.REFERENCES WHERE (REFTABSCHEMA, REFTABNAME) IN " + in,
+					+ "TRIM(TABNAME), DELETERULE FROM SYSCAT.REFERENCES WHERE "
+					+ names("REFTABSCHEMA", "REFTABNAME", chunk.size()),
 					chunk, rs -> {
 						ForeignKeyConstraint fk = new ForeignKeyConstraint(rs.getString(3));
 						fk.setSchemaName(rs.getString(4));
@@ -117,8 +117,8 @@ public class Db2RowPurgeSupport implements RowPurgeSupport {
 					});
 			// TRIGEVENT 'M' is a trigger of several events
 			query(connection, "SELECT TRIM(TABSCHEMA), TRIM(TABNAME), TRIM(TRIGNAME) FROM SYSCAT.TRIGGERS "
-					+ "WHERE (TRIGEVENT = 'D' OR TRIGEVENT = 'M' AND EVENTDELETE = 'Y') AND (TABSCHEMA, TABNAME) IN "
-					+ in, chunk,
+					+ "WHERE (TRIGEVENT = 'D' OR TRIGEVENT = 'M' AND EVENTDELETE = 'Y') AND "
+					+ names("TABSCHEMA", "TABNAME", chunk.size()), chunk,
 					rs -> triggers.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
 							.add(rs.getString(3)));
 		}
@@ -311,10 +311,15 @@ public class Db2RowPurgeSupport implements RowPurgeSupport {
 		return trim(schema) + "\n" + trim(table);
 	}
 
-	private static String in(int count) {
+	/**
+	 * {@code (schema = ? AND table = ?) OR ...} in parentheses: Db2 rejects a
+	 * list of row values after {@code IN} (SQLCODE -104).
+	 */
+	static String names(String schema, String table, int count) {
 		StringBuilder builder = new StringBuilder("(");
 		for (int i = 0; i < count; i++) {
-			builder.append(i == 0 ? "(?, ?)" : ", (?, ?)");
+			builder.append(i == 0 ? "" : " OR ").append('(').append(schema).append(" = ? AND ").append(table)
+					.append(" = ?)");
 		}
 		return builder.append(')').toString();
 	}
