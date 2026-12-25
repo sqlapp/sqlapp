@@ -46,7 +46,7 @@ class CockroachTransformIntegrationTest extends DistributedPostgresTransformInte
 	}
 
 	protected String image() {
-		return "cockroachdb/cockroach:v25.4.0";
+		return "cockroachdb/cockroach:v25.4.24";
 	}
 
 	@Test

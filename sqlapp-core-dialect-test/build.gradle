@@ -224,7 +224,7 @@ tasks.register('yugabyteCompatibilityTest') {
 }
 
 // CockroachDB integration is opt-in and only uses owned disposable containers.
-['24': 'cockroachdb/cockroach:v24.3.0', '25': 'cockroachdb/cockroach:v25.4.0'].each { baseline, image ->
+['24': 'cockroachdb/cockroach:v24.3.39', '25': 'cockroachdb/cockroach:v25.4.24'].each { baseline, image ->
 	tasks.register("cockroach${baseline}CompatibilityTest", Test) {
 		description = "Verifies CockroachDB ${baseline} schema/XML/DDL and bulk compatibility."
 		group = 'verification'

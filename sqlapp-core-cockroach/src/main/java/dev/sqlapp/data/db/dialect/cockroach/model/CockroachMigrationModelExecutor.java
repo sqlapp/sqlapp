@@ -148,8 +148,10 @@ public final class CockroachMigrationModelExecutor extends PostgresMigrationMode
 		}
 	}
 
+	// The Runner calls this overload, and the one without steps delegates to it.
 	@Override
-	public void beginRun(Connection connection, List<MigrationModel> models, MigrationModelExecutionSettings settings)
+	public void beginRun(Connection connection, List<MigrationModel> models,
+			List<dev.sqlapp.data.schemas.migration.MigrationTreeStep> steps, MigrationModelExecutionSettings settings)
 			throws SQLException {
 		if (connection.getAutoCommit())
 			throw new IllegalArgumentException("CockroachDB Transform requires a Runner-owned transaction");
@@ -160,7 +162,7 @@ public final class CockroachMigrationModelExecutor extends PostgresMigrationMode
 			sql.execute("SET LOCAL autocommit_before_ddl=off");
 			sql.execute("SET LOCAL default_int_size=4");
 		}
-		super.beginRun(connection, models, settings);
+		super.beginRun(connection, models, steps, settings);
 	}
 
 	@Override

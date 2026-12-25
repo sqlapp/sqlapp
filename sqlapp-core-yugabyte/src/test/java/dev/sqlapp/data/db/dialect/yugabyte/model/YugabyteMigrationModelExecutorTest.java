@@ -27,6 +27,23 @@ class YugabyteMigrationModelExecutorTest {
 		}
 	}
 
+	@Test
+	void rejectsTruncateOnTheOverloadTheRunnerCalls() {
+		// The connection is not touched: the replacement is checked first.
+		var connection = (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { java.sql.Connection.class }, (p, m, a) -> {
+					throw new AssertionError(m);
+				});
+		var executor = new YugabyteMigrationModelExecutor(new dev.sqlapp.data.db.dialect.yugabyte.Yugabyte15());
+		var truncate = new dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings(
+				dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement.TRUNCATE,
+				java.time.Duration.ofSeconds(10));
+		for (var run : java.util.List.<org.junit.jupiter.api.function.Executable>of(
+				() -> executor.beginRun(connection, java.util.List.of(), java.util.List.of(), truncate),
+				() -> executor.beginRun(connection, java.util.List.of(), truncate)))
+			assertTrue(assertThrows(IllegalArgumentException.class, run).getMessage().contains("TRUNCATE"));
+	}
+
 	private void assertRejected(String[] settings) throws Exception {
 		var rows = (java.sql.ResultSet) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
 				new Class<?>[] { java.sql.ResultSet.class }, (p, m, a) -> switch (m.getName()) {
