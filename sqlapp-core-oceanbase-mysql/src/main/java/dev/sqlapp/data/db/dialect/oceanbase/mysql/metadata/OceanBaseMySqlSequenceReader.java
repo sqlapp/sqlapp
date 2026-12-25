@@ -7,10 +7,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Set;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.SequenceReader;
@@ -35,9 +32,6 @@ import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
  * read, as Oracle does for {@code DBMS_METADATA}.
  */
 public class OceanBaseMySqlSequenceReader extends SequenceReader {
-	/** ER_TABLEACCESS_DENIED_ERROR and ER_DBACCESS_DENIED_ERROR. */
-	private static final Set<Integer> DENIED = Set.of(1142, 1044);
-
 	/**
 	 * Creates the reader.
 	 *
@@ -59,7 +53,7 @@ public class OceanBaseMySqlSequenceReader extends SequenceReader {
 				}
 			});
 		} catch (RuntimeException error) {
-			if (!isDenied(error, Collections.newSetFromMap(new IdentityHashMap<>())))
+			if (!OceanBaseMySqlCatalogAccess.isDenied(error))
 				throw error;
 			logger.warn("OceanBase oceanbase.DBA_SEQUENCES access denied; sequences are skipped,"
 					+ " the rest of the schema is read. Grant SELECT on oceanbase.DBA_SEQUENCES to read them.");
@@ -100,17 +94,5 @@ public class OceanBaseMySqlSequenceReader extends SequenceReader {
 
 	private static BigInteger integer(final BigDecimal value) {
 		return value == null ? null : value.toBigIntegerExact();
-	}
-
-	private static boolean isDenied(final Throwable error, final Set<Throwable> seen) {
-		if (error == null || !seen.add(error))
-			return false;
-		if (error instanceof SQLException sql) {
-			if (DENIED.contains(sql.getErrorCode()))
-				return true;
-			if (isDenied(sql.getNextException(), seen))
-				return true;
-		}
-		return isDenied(error.getCause(), seen);
 	}
 }

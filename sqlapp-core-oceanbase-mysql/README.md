@@ -104,6 +104,43 @@ OceanBase `CREATE SEQUENCE` objects are read, compared and generated.
   sequence as a column `DEFAULT`, and OceanBase 4.2 does not accept
   `NEXTVAL(db.seq)`.
 
+## Table storage options
+
+OceanBase storage options are read, compared and generated through table
+specifics. Only values that differ from the OceanBase built-in defaults are
+kept, so a table without them follows the defaults of the tenant it is created
+in.
+
+| Specifics key | OceanBase clause | Default | Release |
+| --- | --- | --- | --- |
+| `OB_COMPRESSION` | `COMPRESSION = 'lz4_1.0'` | `zstd_1.3.8` | 4.2+ |
+| `OB_BLOCK_SIZE` | `BLOCK_SIZE = 32768` | 16384 | 4.2+ |
+| `OB_TABLEGROUP` | `TABLEGROUP = name` | none | 4.2+ |
+| `OB_TABLE_MODE` | `TABLE_MODE = 'QUEUING'` (or `MODERATE`, `SUPER`, `EXTREME`) | `NORMAL` | 4.2+ |
+| `OB_DUPLICATE_SCOPE` | `DUPLICATE_SCOPE = 'CLUSTER'` | `NONE` | 4.2+ |
+| `OB_COLUMN_GROUP` | `WITH COLUMN GROUP(all columns, each column)` and its parts | row store | 4.3+ |
+| `OB_ORGANIZATION` | `ORGANIZATION HEAP` | `INDEX` | 4.3+ |
+
+- **Reading.** `INFORMATION_SCHEMA` has none of these options, and
+  `SHOW CREATE TABLE` would need one query per table. The reader issues one query
+  for the requested table set on the internal `oceanbase.__all_table` catalog,
+  joined with the tablegroups and, on 4.3, `__all_column_group`. These internal
+  tables are not a documented interface and need privileges. Without privileges
+  the reader logs a warning, skips the options and still reads the tables. A
+  table mode, duplicate scope or column group this module does not know fails
+  the read and names the table.
+- **DDL.** `CREATE TABLE` emits the options and puts `WITH COLUMN GROUP` after
+  the partition clause, as OceanBase requires. `ALTER TABLE` sets changed options
+  and resets removed ones to the built-in defaults (`TABLEGROUP = ''`). A
+  changed column group is dropped and added in separate statements; each one
+  rewrites the table data. Changing the organization fails, because OceanBase
+  cannot change it in place. OceanBase refuses `DUPLICATE_SCOPE` changes for a
+  table in a tablegroup. Invalid values fail before any SQL is sent. On 4.2,
+  column groups and heap tables fail generation.
+- **Not modeled.** `REPLICA_NUM` (deprecated), `PCTFREE`, `TABLET_SIZE`,
+  `PROGRESSIVE_MERGE_NUM`, bloom filter options, merge engines and tenant-level
+  placement (`PRIMARY_ZONE`, `LOCALITY`).
+
 ## Transform models (4.3+)
 
 `executeMigrationModels` uses the MySQL-family executor with OceanBase
@@ -152,9 +189,7 @@ ALTER proxyconfig SET proxy_id = 1;
   implementations depend on all of these.
 - The MySQL SCD2 migration snapshot uses `CREATE TEMPORARY TABLE`, so it fails
   on OceanBase 4.2 with SQL error 1235.
-- OceanBase storage and distribution options shown by `SHOW CREATE TABLE`
-  (`COMPRESSION`, `REPLICA_NUM`, `BLOCK_SIZE`, tablegroups, primary zones and so
-  on) are not modeled.
+- The storage options listed under [Not modeled](#table-storage-options).
 - Unverified: multi-observer or multi-zone clusters, Enterprise Edition and
   Oracle mode (Enterprise only), and obproxy (ODP) versions or settings other than the tested ones.
 
@@ -186,7 +221,10 @@ The suite covers:
   and the `DROP TEMPORARY TABLE` commit behavior that the refusal depends on.
 - Sequences: reading with one query, XML round trip, recreation in another
   database at or above the next value, `ALTER` and restart, and an unprivileged
-  reader that skips sequences but still reads tables.
+  reader that skips sequences and storage options but still reads tables.
+- Table storage options: reading with a query count independent of the number
+  of tables, recreation in another database, and `ALTER` to new options and
+  back to the defaults.
 - The shared MySQL-family Transform scenarios.
 - The compatibility and Transform scenarios again through OceanBase Connector/J
   2.4.19, plus its URL handling and `useCompatibleMetadata=true`.
@@ -197,13 +235,13 @@ and Transform providers instead, and the Transform classes are skipped.
 ### Executed validation (2026-12-25)
 
 Java 25 / repository Gradle Wrapper, MySQL Connector/J 9.7.0 and OceanBase
-Connector/J 2.4.19, fresh containers:
+Connector/J 2.4.19, fresh containers (storage-option runs on 2026-12-26):
 
 | Image | Observed server | Route | Tests | Failures / errors / skips |
 | --- | --- | --- | ---: | --- |
-| `oceanbase/oceanbase-ce:4.3.5-lts` | `OceanBase_CE 4.3.5.6` | Direct | 49 | 0 / 0 / 0 |
-| `oceanbase/oceanbase-ce:4.3.5-lts` | `OceanBase_CE 4.3.5.6` | `oceanbase/obproxy-ce:4.3.5.0-3` | 49 | 0 / 0 / 0 |
-| `oceanbase/oceanbase-ce:4.2.5-lts` | `OceanBase_CE 4.2.5.5` | Direct | 49 | 0 / 0 / 26 (Transform, needs 4.3) |
+| `oceanbase/oceanbase-ce:4.3.5-lts` | `OceanBase_CE 4.3.5.6` | Direct | 51 | 0 / 0 / 0 |
+| `oceanbase/oceanbase-ce:4.3.5-lts` | `OceanBase_CE 4.3.5.6` | `oceanbase/obproxy-ce:4.3.5.0-3` | 49 (before the storage-option tests) | 0 / 0 / 0 |
+| `oceanbase/oceanbase-ce:4.2.5-lts` | `OceanBase_CE 4.2.5.5` | Direct | 51 | 0 / 0 / 26 (Transform, needs 4.3) |
 
 Tags may move; the 4.3.5 image digest observed earlier was
 `sha256:31086a6900c21c479c2bcd942b6a28c53b17a51f4e9b9eb8eafcc596adfcd2e3`.
@@ -238,6 +276,13 @@ MySQL Connector/JとOceanBase Connector/J(`com.oceanbase:oceanbase-client`)の�
   飛ぶことがあります。生成は`CREATE SEQUENCE IF NOT EXISTS`と`ALTER SEQUENCE ... RESTART START WITH n`
   を使い、OceanBaseが黙って丸めるBIGINT範囲外の値は拒否します。次の値は`seq.NEXTVAL`で、列の
   `DEFAULT`には使えません。
+- **ストレージオプション。** `COMPRESSION`、`BLOCK_SIZE`、`TABLEGROUP`、`TABLE_MODE`、`DUPLICATE_SCOPE`、
+  4.3以降の`WITH COLUMN GROUP`と`ORGANIZATION HEAP`を、OceanBase既定値と異なる場合だけ`OB_`で始まる
+  specificsとして保持します。`INFORMATION_SCHEMA`には無く、テーブルごとの`SHOW CREATE TABLE`を避けるため、
+  非公開の内部カタログ`oceanbase.__all_table`(4.3では`__all_column_group`も)を1クエリで読みます。
+  権限がない場合は警告を記録してオプションだけ読み飛ばします。ALTERは変更したオプションを設定し、削除した
+  オプションは既定値に戻します。列グループの変更は別の文でDROPとADDを行い、データを書き換えます。
+  ORGANIZATIONの変更は失敗します。
 - **Transform(4.3以降)。** MySQL系のExecutorに、照合順序`utf8mb4_0900_bin`、`ENGINE=`句なし、
   `SECURITY_TYPE`が`NONE`の管理ビュー、`INFORMATION_SCHEMA.COLUMNS`によるビュー列比較を
   組み合わせています。テナント既定の`sql_mode`には必要なモードが不足し検証で拒否されるため、
@@ -247,10 +292,11 @@ MySQL Connector/JとOceanBase Connector/J(`com.oceanbase:oceanbase-client`)の�
   `REORGANIZE PARTITION`失敗、`EXCHANGE PARTITION ... WITHOUT VALIDATION`の構文エラー、
   `INFORMATION_SCHEMA.INNODB_TABLES`と`sql_log_bin`の欠如、`ob_trx_lock_timeout`によるロック待ち)。
   MySQLのSCD2スナップショットは一時テーブルを使うため4.2ではSQLエラー1235で失敗します。
-  ストレージ・分散オプションはモデル化していません。複数observer・複数ゾーン構成、Enterprise版と
+  `REPLICA_NUM`、`PCTFREE`、`TABLET_SIZE`などは対象外です。複数observer・複数ゾーン構成、Enterprise版と
   Oracleモードは未検証です。obproxy経由では、ODPで`server_protocol = 'OceanBase 2.0'`、
   `client_session_id_version = 2`、プロキシごとに一意な`proxy_id`を設定しないと一時テーブルが作成できず、
   バルクUPSERTとTransformはSQLエラー1235で失敗します。検証したもの以外のODPのバージョンや設定は未検証です。
 
-検証は使い捨ての単一observerコンテナで実行しました。OceanBase CE 4.3.5.6(直接接続とobproxy 4.3.5.0経由)で
-49件すべて成功し、4.2.5.5では23件成功・Transformの26件は4.3以降が必要なためスキップしました。
+検証は使い捨ての単一observerコンテナで実行しました。OceanBase CE 4.3.5.6の直接接続で
+51件すべて成功し(obproxy 4.3.5.0経由はストレージオプションのテスト追加前の49件がすべて成功)、4.2.5.5では
+25件成功・Transformの26件は4.3以降が必要なためスキップしました。

@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.OceanBaseMySql42;
+import dev.sqlapp.data.db.dialect.oceanbase.mysql.sql.OceanBaseMySqlTableOptions;
 import dev.sqlapp.data.db.dialect.test.CountingJdbc;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
@@ -169,10 +170,10 @@ class OceanBaseMySqlSequenceTest {
 	}
 
 	@Test
-	void unprivilegedUsersSkipSequencesAndStillReadTables() throws Exception {
+	void unprivilegedUsersSkipSequencesAndStorageOptionsAndStillReadTables() throws Exception {
 		String user = "sqlapp_ob_" + Long.toHexString(System.nanoTime());
 		try (var admin = OceanBaseTestServer.connect(source, null)) {
-			execute(admin, "CREATE TABLE ob_visible(id INT PRIMARY KEY)");
+			execute(admin, "CREATE TABLE ob_visible(id INT PRIMARY KEY) COMPRESSION='lz4_1.0'");
 			execute(admin, "CREATE SEQUENCE ob_hidden");
 			execute(admin, "CREATE USER '" + user + "' IDENTIFIED BY 'sqlapp-test'");
 			execute(admin, "GRANT ALL ON `" + source + "`.* TO '" + user + "'");
@@ -187,7 +188,10 @@ class OceanBaseMySqlSequenceTest {
 					reader.setSchemaName(source);
 					var schema = reader.getAllFull(limited).stream().filter(s -> source.equalsIgnoreCase(s.getName()))
 							.findFirst().orElseThrow();
-					assertNotNull(schema.getTables().get("ob_visible"));
+					var visible = schema.getTables().get("ob_visible");
+					assertNotNull(visible);
+					assertNull(visible.getSpecifics().get(OceanBaseMySqlTableOptions.COMPRESSION),
+							"The internal catalog needs privileges; options are skipped with a warning");
 					assertTrue(schema.getSequences().isEmpty(), schema.getSequences().toString());
 				}
 			} finally {

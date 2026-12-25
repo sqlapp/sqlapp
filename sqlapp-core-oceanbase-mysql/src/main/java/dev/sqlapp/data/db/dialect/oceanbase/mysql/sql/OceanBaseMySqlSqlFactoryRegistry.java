@@ -6,8 +6,9 @@ import dev.sqlapp.data.db.dialect.mysql.sql.MySql565SqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Sequence;
 import dev.sqlapp.data.schemas.State;
+import dev.sqlapp.data.schemas.Table;
 
-/** MySQL SQL factories plus OceanBase MySQL-mode sequences. */
+/** MySQL SQL factories plus OceanBase MySQL-mode sequences and table storage options. */
 public class OceanBaseMySqlSqlFactoryRegistry extends MySql565SqlFactoryRegistry {
 	/**
 	 * Creates the registry.
@@ -29,5 +30,7 @@ public class OceanBaseMySqlSqlFactoryRegistry extends MySql565SqlFactoryRegistry
 		super.initializeAllSqls();
 		registerSqlFactory(Sequence.class, SqlType.CREATE, OceanBaseMySqlCreateSequenceFactory.class);
 		registerSqlFactory(Sequence.class, SqlType.ALTER, OceanBaseMySqlAlterSequenceFactory.class);
+		registerSqlFactory(Table.class, SqlType.CREATE, OceanBaseMySqlCreateTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.ALTER, OceanBaseMySqlAlterTableFactory.class);
 	}
 }
