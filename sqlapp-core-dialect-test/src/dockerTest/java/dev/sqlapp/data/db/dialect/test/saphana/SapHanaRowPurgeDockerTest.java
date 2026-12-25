@@ -114,4 +114,11 @@ class SapHanaRowPurgeDockerTest {
 				"CREATE COLUMN TABLE %t_K (id BIGINT PRIMARY KEY, parent_id BIGINT REFERENCES %t (id))");
 		db.assertRefused(parent, parent, "", RowPurgePlanIssue.Code.REFERENCED_BY_FOREIGN_KEY);
 	}
+
+	@Test
+	void aConcurrentUpdateThatEndsTheMatchKeepsTheRow() throws Exception {
+		db.assertConcurrentUpdatesKeepTheRows(() -> table("CREATE COLUMN TABLE %t (id BIGINT PRIMARY KEY, "
+				+ "created_at TIMESTAMP NOT NULL, status NVARCHAR(10) NOT NULL)", "CREATE INDEX %t_C ON %t (created_at)"),
+				table -> table);
+	}
 }

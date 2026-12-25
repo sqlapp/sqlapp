@@ -96,4 +96,11 @@ class OracleRowPurgeDockerTest {
 				"CREATE TABLE %t_K (id NUMBER(19) PRIMARY KEY, parent_id NUMBER(19) REFERENCES %t (id))");
 		db.assertRefused(table, schema + "." + table, "", RowPurgePlanIssue.Code.REFERENCED_BY_FOREIGN_KEY);
 	}
+
+	@Test
+	void aConcurrentUpdateThatEndsTheMatchKeepsTheRow() throws Exception {
+		db.assertConcurrentUpdatesKeepTheRows(() -> table("CREATE TABLE %t (id NUMBER(19) PRIMARY KEY, "
+				+ "created_at DATE NOT NULL, status VARCHAR2(10) NOT NULL)", "CREATE INDEX %t_C ON %t (created_at)"),
+				table -> schema + "." + table);
+	}
 }

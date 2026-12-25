@@ -16,7 +16,8 @@ import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
 /**
  * Row purge through the plan and apply commands on Db2 LUW 11.5 and 12.1:
  * {@code DELETE ... FETCH FIRST CAST(? AS INTEGER) ROWS ONLY} on regular and
- * range-partitioned tables, and the refusal of referenced tables. See
+ * range-partitioned tables, the refusal of referenced tables and the protection
+ * of rows that a concurrent transaction changes. See
  * {@code docs/gradle-plugin/row-purge.md}.
  */
 class Db2RowPurgeDockerTest {
@@ -26,7 +27,7 @@ class Db2RowPurgeDockerTest {
 
 	@ParameterizedTest
 	@ValueSource(strings = { "icr.io/db2_community/db2:11.5.8.0", "icr.io/db2_community/db2:12.1.5.0" })
-	void deletesInBatchesAndRefusesReferencedTables(String image) throws Exception {
+	void deletesInBatchesRefusesReferencedTablesAndKeepsConcurrentlyChangedRows(String image) throws Exception {
 		SqlReadyDb2Container container = new SqlReadyDb2Container(image);
 		container.start();
 		try {
@@ -61,6 +62,15 @@ class Db2RowPurgeDockerTest {
 							+ "_K (id BIGINT NOT NULL PRIMARY KEY, parent_id BIGINT REFERENCES " + parent + " (id))");
 			db.insertRows(parent);
 			db.assertRefused(parent, parent, "", RowPurgePlanIssue.Code.REFERENCED_BY_FOREIGN_KEY);
+
+			int[] tables = { 0 };
+			db.assertConcurrentUpdatesKeepTheRows(() -> {
+				String table = schema + "." + prefix + "_U" + ++tables[0];
+				db.execute("CREATE TABLE " + table + " (id BIGINT NOT NULL PRIMARY KEY, created_at TIMESTAMP NOT NULL, "
+						+ "status VARCHAR(10) NOT NULL)", "CREATE INDEX " + table + "_C ON " + table + " (created_at)");
+				db.insertRows(table);
+				return table;
+			}, table -> table);
 		} finally {
 			if (!ReusableTestcontainers.isReuseEnabled()) {
 				container.stop();

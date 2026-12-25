@@ -106,4 +106,9 @@ class MySqlRowPurgeDockerTest {
 				+ "FOREIGN KEY (parent_id) REFERENCES " + parent + " (id))");
 		db.assertRefused(parent, parent, "", RowPurgePlanIssue.Code.REFERENCED_BY_FOREIGN_KEY);
 	}
+
+	@Test
+	void aConcurrentUpdateThatEndsTheMatchKeepsTheRow() throws Exception {
+		db.assertConcurrentUpdatesKeepTheRows(this::regular, table -> table);
+	}
 }

@@ -16,7 +16,8 @@ import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
 /**
  * Row purge through the plan and apply commands on MariaDB 10.5, before ignored
  * indexes, and 11.4: {@code DELETE ... LIMIT ?} on regular and partitioned
- * tables and the refusal of referenced tables. See
+ * tables, the refusal of referenced tables and the protection of rows that a
+ * concurrent transaction changes. See
  * {@code docs/gradle-plugin/row-purge.md}.
  */
 class MariadbRowPurgeDockerTest {
@@ -26,7 +27,7 @@ class MariadbRowPurgeDockerTest {
 
 	@ParameterizedTest
 	@ValueSource(strings = { "mariadb:10.5", "mariadb:11.4" })
-	void deletesInBatchesAndRefusesReferencedTables(String image) throws Exception {
+	void deletesInBatchesRefusesReferencedTablesAndKeepsConcurrentlyChangedRows(String image) throws Exception {
 		try (MariaDBContainer container = new MariaDBContainer(image).withUrlParam("sslMode", "disable")) {
 			container.start();
 			MariaDbDataSource dataSource = new MariaDbDataSource();
@@ -55,6 +56,15 @@ class MariadbRowPurgeDockerTest {
 							+ "FOREIGN KEY (parent_id) REFERENCES purge_3 (id))");
 			db.insertRows("purge_3");
 			db.assertRefused("purge_3", "purge_3", "", RowPurgePlanIssue.Code.REFERENCED_BY_FOREIGN_KEY);
+
+			int[] tables = { 3 };
+			db.assertConcurrentUpdatesKeepTheRows(() -> {
+				String table = "purge_" + ++tables[0];
+				db.execute("CREATE TABLE " + table + " (id bigint PRIMARY KEY, created_at datetime NOT NULL, "
+						+ "status varchar(10) NOT NULL, INDEX " + table + "_created (created_at))");
+				db.insertRows(table);
+				return table;
+			}, table -> table);
 		}
 	}
 }

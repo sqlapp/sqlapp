@@ -16,10 +16,15 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import javax.sql.DataSource;
 
@@ -167,7 +172,18 @@ public record RowPurgeDockerScenarios(DataSource dataSource, Path directory, boo
 	}
 
 	public RowPurgeTableResult apply(File policies, File approved) throws Exception {
+		return apply(policies, approved, null);
+	}
+
+	/**
+	 * @param lockTimeout the lock timeout of the run, or {@code null} for the
+	 *                    default
+	 */
+	public RowPurgeTableResult apply(File policies, File approved, Duration lockTimeout) throws Exception {
 		ApplyMaintenanceCommand command = new ApplyMaintenanceCommand();
+		if (lockTimeout != null) {
+			command.setLockTimeout(lockTimeout);
+		}
 		command.setDataSource(dataSource);
 		command.setCloseDataSource(false);
 		command.setPolicyFile(policies);
@@ -221,5 +237,73 @@ public record RowPurgeDockerScenarios(DataSource dataSource, Path directory, boo
 		assertTrue(result.issues().stream().anyMatch(i -> i.code() == code), result.issues().toString());
 		assertEquals(30, count(table));
 		return result;
+	}
+
+	/**
+	 * Another transaction changes the expired row {@code id = 1} so that it no
+	 * longer matches, and commits while the purge waits for its row lock. The
+	 * purge must not delete it: the predicate is checked on the current row, not
+	 * only on the version that the batch first read.
+	 *
+	 * @param table    the table in SQL
+	 * @param policy   the table as the policy names it
+	 * @param extra    further lines of the policy
+	 * @param column   the column that the other transaction changes
+	 * @param value    the new value, which makes the row no longer match
+	 * @param expected the rows deleted by the purge
+	 * @return whether the purge was still waiting when the other transaction
+	 *         committed
+	 */
+	public boolean assertConcurrentUpdateKeepsTheRow(String table, String policy, String extra, String column,
+			Object value, long expected) throws Exception {
+		File policies = policies(policy, extra);
+		ExecutorService executor = Executors.newSingleThreadExecutor();
+		try (Connection holder = dataSource.getConnection()) {
+			holder.setAutoCommit(false);
+			try (PreparedStatement update = holder
+					.prepareStatement("UPDATE " + table + " SET " + name(column) + " = ? WHERE id = 1")) {
+				update.setObject(1, value);
+				assertEquals(1, update.executeUpdate());
+			}
+			Future<RowPurgeTableResult> purge = executor.submit(() -> apply(policies, null, Duration.ofSeconds(60)));
+			// the purge reaches the locked row long before this
+			Thread.sleep(3000);
+			boolean waiting = !purge.isDone();
+			holder.commit();
+			RowPurgeTableResult result = purge.get(2, TimeUnit.MINUTES);
+			assertEquals(RowPurgeTableResult.Status.APPLIED, result.status(), result.message());
+			assertEquals(1, count(table + " WHERE id = 1"), "the changed row is kept");
+			assertEquals(expected, result.deletedRows());
+			assertEquals(30 - expected, count(table));
+			return waiting;
+		} finally {
+			executor.shutdownNow();
+		}
+	}
+
+	/**
+	 * {@link #assertConcurrentUpdateKeepsTheRow} for a change of the expiry
+	 * column to now and, on a second table, of {@code status} out of the
+	 * {@code CLOSED} filter.
+	 *
+	 * @param tables  makes a new test table with the rows and returns its name in
+	 *                SQL
+	 * @param policy  the name of the policy of a table in SQL
+	 */
+	public void assertConcurrentUpdatesKeepTheRows(TableFactory tables, java.util.function.UnaryOperator<String> policy)
+			throws Exception {
+		String expiry = tables.create();
+		boolean waited = assertConcurrentUpdateKeepsTheRow(expiry, policy.apply(expiry), "", "created_at",
+				Timestamp.valueOf(LocalDateTime.now(ZoneOffset.UTC).withNano(0)), 24);
+		String filtered = tables.create();
+		waited &= assertConcurrentUpdateKeepsTheRow(filtered, policy.apply(filtered), closedFilter(), "status", "OPEN",
+				19);
+		assertTrue(waited, "the purge waited for the row lock of the other transaction");
+	}
+
+	/** Makes a test table with its rows. */
+	@FunctionalInterface
+	public interface TableFactory {
+		String create() throws Exception;
 	}
 }
