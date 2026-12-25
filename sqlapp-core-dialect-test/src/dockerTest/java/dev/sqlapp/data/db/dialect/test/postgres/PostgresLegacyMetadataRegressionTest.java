@@ -23,6 +23,43 @@ class PostgresLegacyMetadataRegressionTest {
 		}
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = { "postgres:9.6.24", "postgres:10.23-bullseye" })
+	void readsAndRecreatesStorageParametersAcross10Boundary(String image) throws Exception {
+		try (var db = new PostgreSQLContainer(image)) {
+			db.start();
+			try (var c = db.createConnection(""); var sql = c.createStatement()) {
+				var dialect = DialectResolver.getInstance().getDialect(c);
+				sql.execute("CREATE SCHEMA storage");
+				sql.execute("CREATE TABLE storage.options (id integer)"
+						+ " WITH (fillfactor=70, autovacuum_enabled=false, autovacuum_vacuum_threshold=123)");
+				var table = readOptionsTable(c, dialect);
+				org.junit.jupiter.api.Assertions.assertEquals("70", table.getSpecifics().get("fillfactor"));
+				org.junit.jupiter.api.Assertions.assertEquals("false",
+						table.getSpecifics().get("autovacuum_enabled"));
+				org.junit.jupiter.api.Assertions.assertEquals("123",
+						table.getSpecifics().get("autovacuum_vacuum_threshold"));
+				dev.sqlapp.data.schemas.Table restored = dev.sqlapp.data.schemas.SchemaUtils.readXml(new java.io.StringReader(table.asXml()));
+				sql.execute("DROP TABLE storage.options");
+				for (var operation : dialect.createSqlFactoryRegistry().createSql(restored,
+						dev.sqlapp.data.db.sql.SqlType.CREATE))
+					sql.execute(operation.getSqlText());
+				// CREATE TABLE writes only fillfactor back.
+				org.junit.jupiter.api.Assertions.assertEquals("70",
+						readOptionsTable(c, dialect).getSpecifics().get("fillfactor"));
+			}
+		}
+	}
+
+	private dev.sqlapp.data.schemas.Table readOptionsTable(java.sql.Connection connection,
+			dev.sqlapp.data.db.dialect.Dialect dialect) throws Exception {
+		var reader = dialect.getCatalogReader().getSchemaReader().getTableReader();
+		reader.setSchemaName("storage");
+		reader.setObjectName("options");
+		return reader.getAllFull(connection).stream().filter(t -> t.getName().equals("options")).findFirst()
+				.orElseThrow();
+	}
+
 	private void verifyObjectAlter(java.sql.Connection connection, dev.sqlapp.data.db.dialect.Dialect dialect,
 			dev.sqlapp.data.db.dialect.postgres.metadata.PostgresSchemaObjectReader reader) throws Exception {
 		try (var statement = connection.createStatement()) {

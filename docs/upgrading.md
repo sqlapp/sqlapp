@@ -351,6 +351,17 @@ databases record what the driver reports, as before. `new CockroachDB()` and
 dialects not obtained from the resolver have no release and keep the reported
 identity.
 
+## PostgreSQL 8.2–9.6 table storage parameters {#postgresql-82-96-table-storage-parameters}
+
+Tables read from PostgreSQL 8.2 through 9.6 now keep `fillfactor` and the
+`autovacuum_*` storage parameters set on the table as Schema specifics, under
+the names PostgreSQL 10 and later already use. Earlier versions dropped them, so
+a recreated table lost its `fillfactor`; `CREATE TABLE` now writes it back as
+`WITH (fillfactor = ...)`. Before 10 only values set on the table are recorded,
+while 10 and later also record the server's autovacuum settings. Re-export Schema
+XML read from these versions to pick up the parameters. Reading 10 and later is
+unchanged.
+
 ## Apache POI 6
 
 `sqlapp-core` and `sqlapp-command` now expose Apache POI 6.0.1 instead of 5.5.1.
