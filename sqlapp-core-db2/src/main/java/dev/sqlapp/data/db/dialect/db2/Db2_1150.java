@@ -40,4 +40,14 @@ public class Db2_1150 extends Db2_1110 {
 	public PartitionApplySupport createPartitionApplySupport() {
 		return new Db2PartitionApplySupport();
 	}
+
+	/**
+	 * Row purge on Db2 LUW 11.5 and later, with the run lock of partition
+	 * maintenance. See
+	 * {@link dev.sqlapp.data.db.dialect.db2.purge.Db2RowPurgeSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+		return new dev.sqlapp.data.db.dialect.db2.purge.Db2RowPurgeSupport(this);
+	}
 }

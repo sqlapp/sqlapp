@@ -423,4 +423,14 @@ public class SapHana extends Dialect {
 	public PartitionApplySupport createPartitionApplySupport() {
 		return new SapHanaPartitionApplySupport();
 	}
+
+	/**
+	 * Row purge on SAP HANA 2.0 and later, with the run lock of partition
+	 * maintenance. See
+	 * {@link dev.sqlapp.data.db.dialect.saphana.purge.SapHanaRowPurgeSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+		return new dev.sqlapp.data.db.dialect.saphana.purge.SapHanaRowPurgeSupport(this);
+	}
 }

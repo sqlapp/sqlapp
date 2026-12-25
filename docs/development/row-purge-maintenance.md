@@ -562,11 +562,13 @@ with representative indexes, data distributions, and execution plans.
 | **MySQL** (8.0+, implemented) / **MariaDB** (10.5+, implemented) | `DELETE FROM db.t WHERE <pred> LIMIT ?` on InnoDB tables; logging prerequisites below apply | `GET_LOCK(name, 0)` / `RELEASE_LOCK(name)`, shared with partition maintenance | Not supported in v1 (`UNSUPPORTED_OPTION`); the two-step strategy below is deferred |
 | **SQL Server** (2016 SP1+) | `DELETE TOP (?) FROM s.t WHERE <pred>`; `skipLocked: true` uses the validated `READPAST` configuration below | `sp_getapplock(..., @LockOwner='Session', @LockTimeout=0)` / `sp_releaseapplock` | Supported subject to isolation and locking constraints |
 | **Oracle** (18c dialect+, implemented) | `DELETE FROM s.t WHERE <pred> AND ROWNUM <= ?`; concurrent-update behavior is not yet verified on a live database | `DBMS_LOCK` when executable, otherwise in-JVM cooperative lock with `IN_JVM_RUN_LOCK`; shared with partition maintenance | Deferred (requires `SELECT ... FOR UPDATE SKIP LOCKED` cursor) |
-| **Db2 LUW** (Phase 3 candidate) | Proposed deletable fullselect using `SELECT *` and a row limit; exact syntax and supported versions require verification | In-JVM cooperative lock; database-wide alternative unresolved | `SKIP LOCKED DATA` requires verification |
+| **Db2 LUW** (11.5+, implemented) | Searched `DELETE FROM s.t WHERE <pred> FETCH FIRST CAST(? AS INTEGER) ROWS ONLY`; not yet verified on a live database | `DBMS_LOCK` on Db2 12+, otherwise in-JVM cooperative lock with `IN_JVM_RUN_LOCK`; shared with partition maintenance | Not supported in v1 (`UNSUPPORTED_OPTION`) |
+| **SAP HANA** (2.0+, implemented) | `DELETE FROM s.t WHERE k IN (SELECT k FROM s.t WHERE <pred> LIMIT ?) AND <pred>`; needs a unique key; not yet verified on a live database | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`; shared with partition maintenance | Not supported in v1 (`UNSUPPORTED_OPTION`) |
+| **Informix** | Not supported (`createRowPurgeSupport()` returns `null`): its `DELETE` has no row limit, `FIRST` is rejected in an `IN` subquery (error -944), and a temporary-table strategy needs two statements per batch | — | — |
 | **H2** (test/embedded, implemented) | `DELETE FROM s.t WHERE <pred> FETCH FIRST ? ROWS ONLY` | In-JVM cooperative lock | Not supported (`UNSUPPORTED_OPTION` if enabled) |
 | **ClickHouse / Vertica** | Not supported (`UNSUPPORTED`) | — | — |
 | **CockroachDB / Aurora MySQL** | Not supported (`createRowPurgeSupport()` returns `null`); PostgreSQL and MySQL behavior is not assumed | — | — |
-| **YugabyteDB / SAP HANA / Informix** (Phase 3 candidates) | Strategy and version boundaries not yet verified; PostgreSQL behavior is not assumed for YugabyteDB | To be verified | To be verified |
+| **YugabyteDB** (Phase 3 candidate) | Not supported (`createRowPurgeSupport()` returns `null`); PostgreSQL behavior is not assumed | To be verified | To be verified |
 
 ### Strategy prerequisites and verification boundaries
 
@@ -674,9 +676,37 @@ Do not assume `ROWID IN (subquery)` protects against concurrent eligibility
 changes; any alternative must meet the same verified predicate-protection rule.
 Decide and
 record the run lock strategy explicitly; permission failure must not silently
-weaken its scope. Db2's deletable fullselect, parameterized row limit, lock
-mechanism, and `SKIP LOCKED DATA` remain Phase 3 verification items; no
-`DBMS_LOCK` availability is assumed.
+weaken its scope.
+
+Db2 LUW (`Db2RowPurgeSupport`, 11.5+) uses the fetch clause of a searched
+delete, which Db2 11.5 documents with an expression as the row count; the
+parameter is cast to `INTEGER`. Whether a parameter marker is accepted there
+still needs a live database. Regular and range-partitioned tables are
+supported; views, nicknames, materialized query tables, temporary tables and
+system-period temporal tables (whose deleted rows move to the history table)
+are `UNSUPPORTED`. `lockTimeout` is `SET CURRENT LOCK TIMEOUT`, which also
+limits row locks; SQLCODE -911/-913 is a lock timeout with reason code 68 and
+a deadlock with reason code 2. The session run lock is `DBMS_LOCK` on Db2 12
+and later, which keeps it over a rollback; Db2 11.5 keeps `DBMS_LOCK` locks in
+the transaction of the caller, so it uses the in-JVM lock. Privileges are not
+checked in advance, because group and role grants are not resolved for the
+user from the catalog. `SKIP LOCKED DATA` remains unverified and unsupported.
+
+SAP HANA (`SapHanaRowPurgeSupport`, 2.0+) has no row limit on `DELETE`, so a
+batch selects at most `batchSize` keys with `LIMIT` and repeats the predicate
+on the delete target, which the predicate-protection rule above accepts. Its
+behavior under concurrent updates of the candidate rows still needs a live
+database. The table needs a primary key or unique key of not null columns;
+SAP HANA keys are always enforced and not deferrable. Temporary, insert-only,
+replica, virtual and temporal tables are `UNSUPPORTED`. The run lock is
+in-JVM only, as for partition maintenance, and `lockTimeout` is
+`SET TRANSACTION LOCK WAIT TIMEOUT`, set for each batch.
+
+Informix is not supported: `DELETE` has no row limit, `FIRST` and `LIMIT` are
+not allowed in an `IN` subquery (error -944), and a subquery on the table being
+deleted from is restricted (error -360). The documented workaround, selecting
+candidates into a temporary table, needs two statements per batch, which the
+shared applier does not run.
 
 ### Handling `skipLocked: true` without infinite loops
 

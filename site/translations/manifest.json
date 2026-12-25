@@ -175,6 +175,6 @@
   "docs/development/sqlapp-jdbc-file-import.md": "6bd33c2000606e13bf8f97f1e77f0727676c738b37b85bb8986c742d72d8aab7",
   "docs/development/transform-dialect-status.md": "1782036e6c6eef4f8ab89e52bc74a9a899853a4897457a1ab2d23d782680e7f9",
   "docs/development/maintenance.md": "c6d2c85f5dbf3669eb070adef1920eb1dcf95dcbcf0de845c3b11b97366c7b6f",
-  "docs/gradle-plugin/row-purge.md": "3332368854a5db28b030c20a175d45316ceaaac19809cd73701b1aabd99eb390",
+  "docs/gradle-plugin/row-purge.md": "ccd7582f6771450e798c139c6f1532f5f16c1d30ffcad3113d52e098b37b6ce9",
   "docs/gradle-plugin/index-maintenance.md": "5aa9bd8a41f5835ff197e2d34a6dcb5c00d999801c8a3615827b6f1dae25a04d"
 }

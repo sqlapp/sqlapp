@@ -13,9 +13,10 @@ Row purge never deletes by default. A policy deletes only with
 would be deleted.
 
 Supported databases: PostgreSQL 10 and later, MySQL 8.0 and later, MariaDB
-10.5 and later, Oracle Database 18c and later (each with regular and
-partitioned tables) and H2 2.x (tests and embedded use). Other databases,
-including CockroachDB and Aurora MySQL, are reported as `UNSUPPORTED`. The design, including the databases planned next, is in
+10.5 and later, Oracle Database 18c and later, Db2 LUW 11.5 and later, SAP HANA
+2.0 and later (each with regular and partitioned tables) and H2 2.x (tests and
+embedded use). Other databases, including CockroachDB, Aurora MySQL, YugabyteDB,
+Informix and SQL Server, are reported as `UNSUPPORTED`. The design, including the databases planned next, is in
 [row purge maintenance](../development/row-purge-maintenance.md).
 
 ## Minimal example
@@ -175,6 +176,17 @@ When the start record cannot be written, the table is not purged.
   lock is stopped by `statementTimeout` only. The user needs `DELETE` and
   `SELECT` on the table. The run lock is `DBMS_LOCK` when the user can execute
   it; otherwise it is kept in the JVM, with an `IN_JVM_RUN_LOCK` warning.
+- **Db2 LUW**: `DELETE ... FETCH FIRST CAST(? AS INTEGER) ROWS ONLY`; no unique
+  key is needed and no `skipLocked`. System-period temporal tables are not
+  supported, because their deleted rows move to the history table.
+  `lockTimeout` is `SET CURRENT LOCK TIMEOUT`. The run lock is `DBMS_LOCK` on
+  Db2 12 and later; on Db2 11.5 it is kept in the JVM, with an
+  `IN_JVM_RUN_LOCK` warning.
+- **SAP HANA**: a batch deletes the rows of at most `batchSize` keys selected
+  with `LIMIT`, checking the predicate again on them; the table needs a primary
+  key or a unique key of not null columns. No `skipLocked`. Temporary,
+  insert-only, replica, virtual and temporal tables are not supported. The run
+  lock is kept in the JVM only, with an `IN_JVM_RUN_LOCK` warning.
 
 ## Java and command APIs
 

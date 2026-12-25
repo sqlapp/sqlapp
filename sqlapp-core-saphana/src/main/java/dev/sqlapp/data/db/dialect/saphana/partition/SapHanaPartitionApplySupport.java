@@ -65,6 +65,9 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 	/** Lock keys held by each connection. */
 	private final Map<Connection, Set<String>> heldLocks = Collections.synchronizedMap(new IdentityHashMap<>());
 
+	/** Lock keys held by each connection over its transactions; see {@link #tryLockSession}. */
+	private final Map<Connection, Set<String>> sessionLocks = Collections.synchronizedMap(new IdentityHashMap<>());
+
 	/**
 	 * The SAP HANA driver does not support {@code abort} and reports a lost
 	 * connection as open. DDL commits on its own, so close has nothing to commit.
@@ -179,6 +182,54 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 	@Override
 	public void runEnded(Connection connection) {
 		releaseLocks(connection);
+		Set<String> keys = sessionLocks.remove(connection);
+		if (keys != null) {
+			synchronized (keys) {
+				for (String key : keys) {
+					LOCAL_LOCKS.remove(key, connection);
+				}
+			}
+		}
+	}
+
+	/**
+	 * Takes the same in-JVM run lock as {@link #tryLock}, held over the
+	 * transactions of the session until {@link #unlockSession} or
+	 * {@link #runEnded}; {@link #transactionEnded} does not release it.
+	 */
+	@Override
+	public boolean tryLockSession(Connection connection, TableIdentity table) throws SQLException {
+		String key = lockKey(connection, table);
+		Set<String> held = sessionLocks.computeIfAbsent(connection,
+				c -> Collections.synchronizedSet(new LinkedHashSet<>()));
+		if (held.contains(key)) {
+			return true;
+		}
+		while (true) {
+			Connection existing = LOCAL_LOCKS.putIfAbsent(key, connection);
+			if (existing == null || existing == connection) {
+				held.add(key);
+				return true;
+			}
+			if (isClosedQuietly(existing) && LOCAL_LOCKS.remove(key, existing)) {
+				continue;
+			}
+			return false;
+		}
+	}
+
+	@Override
+	public boolean unlockSession(Connection connection, TableIdentity table) throws SQLException {
+		Set<String> held = sessionLocks.get(connection);
+		String key = lockKey(connection, table);
+		if (held == null || !held.remove(key)) {
+			return false;
+		}
+		Set<String> transactionLocks = heldLocks.get(connection);
+		if (transactionLocks == null || !transactionLocks.contains(key)) {
+			LOCAL_LOCKS.remove(key, connection);
+		}
+		return true;
 	}
 
 	@Override
@@ -363,9 +414,13 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 		if (keys == null) {
 			return;
 		}
+		Set<String> session = sessionLocks.getOrDefault(connection, Set.of());
 		synchronized (keys) {
 			for (String key : keys) {
-				LOCAL_LOCKS.remove(key, connection);
+				// a session lock of the same key stays held
+				if (!session.contains(key)) {
+					LOCAL_LOCKS.remove(key, connection);
+				}
 			}
 		}
 	}

@@ -87,6 +87,10 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 
 	private final Map<Connection, Set<LockToken>> heldLocks = Collections.synchronizedMap(new IdentityHashMap<>());
 
+	/** Run locks of the session, by lock name; see {@link #tryLockSession}. */
+	private final Map<Connection, Map<String, LockToken>> sessionLocks = Collections
+			.synchronizedMap(new IdentityHashMap<>());
+
 	@Override
 	public DatabaseIdentity identify(Connection connection) {
 		String dbName = queryQuietly(connection, "SELECT TRIM(CURRENT SERVER) FROM SYSIBM.SYSDUMMY1");
@@ -183,10 +187,17 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 
 	@Override
 	public void runEnded(Connection connection) throws SQLException {
-		dbmsLockAvailable.remove(connection);
 		try {
+			Map<String, LockToken> session = sessionLocks.remove(connection);
+			if (session != null) {
+				synchronized (session) {
+					heldLocks.computeIfAbsent(connection, c -> Collections.synchronizedSet(new LinkedHashSet<>()))
+							.addAll(session.values());
+				}
+			}
 			releaseLocks(connection);
 		} finally {
+			dbmsLockAvailable.remove(connection);
 			if (savedLockTimeouts.containsKey(connection)) {
 				Integer saved = savedLockTimeouts.remove(connection);
 				try (Statement st = connection.createStatement()) {
@@ -408,7 +419,10 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 				|| message.contains("Reason code \"68\"") || message.contains(" 68.");
 	}
 
-	static long encodeTableId(int tbspaceId, int tableId) {
+	/**
+	 * @return the identity of a table that has its own table space entry
+	 */
+	public static long encodeTableId(int tbspaceId, int tableId) {
 		return (((long) tbspaceId) << 32) | (tableId & 0xFFFFFFFFL);
 	}
 
@@ -420,7 +434,11 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 		return (int) encoded;
 	}
 
-	static long hashParentId(String schema, String table, Timestamp createTime) {
+	/**
+	 * @return the identity of a range-partitioned table, which has no table space
+	 *         entry of its own
+	 */
+	public static long hashParentId(String schema, String table, Timestamp createTime) {
 		try {
 			MessageDigest md = MessageDigest.getInstance("SHA-256");
 			md.update((schema == null ? "" : schema).getBytes(StandardCharsets.UTF_8));
@@ -441,7 +459,19 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 
 	private boolean acquireLock(Connection connection, TableIdentity parent, int waitSeconds)
 			throws SQLException {
-		String key = lockKey(connection, parent);
+		LockToken token = acquireToken(connection, lockKey(connection, parent), waitSeconds);
+		if (token == null) {
+			return false;
+		}
+		heldLocks.computeIfAbsent(connection, c -> Collections.synchronizedSet(new LinkedHashSet<>())).add(token);
+		return true;
+	}
+
+	/**
+	 * @return the lock, or {@code null} when another session or connection holds
+	 *         it
+	 */
+	private LockToken acquireToken(Connection connection, String key, int waitSeconds) throws SQLException {
 		Boolean available = dbmsLockAvailable.get(connection);
 		if (available == null) {
 			available = isDbmsLockAvailable(connection);
@@ -449,27 +479,59 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 		}
 		if (available) {
 			String dbmsHandle = requestDbmsLock(connection, key, waitSeconds);
-			if (dbmsHandle == null) {
-				return false;
-			}
-			heldLocks.computeIfAbsent(connection, c -> Collections.synchronizedSet(new LinkedHashSet<>()))
-					.add(new LockToken(key, dbmsHandle));
-			return true;
+			return dbmsHandle == null ? null : new LockToken(key, dbmsHandle);
 		}
 		while (true) {
 			Connection existing = LOCAL_LOCKS.putIfAbsent(key, connection);
 			if (existing == null || existing == connection) {
-				heldLocks.computeIfAbsent(connection, c -> Collections.synchronizedSet(new LinkedHashSet<>()))
-						.add(new LockToken(key, null));
-				return true;
+				return new LockToken(key, null);
 			}
 			if (isClosedQuietly(existing)) {
 				if (LOCAL_LOCKS.remove(key, existing)) {
 					continue;
 				}
 			}
+			return null;
+		}
+	}
+
+	/**
+	 * Takes the same run lock as {@link #tryLock}, held over the transactions of
+	 * the session until {@link #unlockSession}. On Db2 12 and later
+	 * {@code DBMS_LOCK} keeps it over a rollback, so that it lasts over the
+	 * batches of a row purge; otherwise it is the in-JVM lock. It is not released
+	 * by {@link #transactionEnded}, only by {@link #unlockSession} or
+	 * {@link #runEnded}.
+	 */
+	@Override
+	public boolean tryLockSession(Connection connection, TableIdentity table) throws SQLException {
+		String key = lockKey(connection, table);
+		Map<String, LockToken> held = sessionLocks.computeIfAbsent(connection,
+				c -> Collections.synchronizedMap(new LinkedHashMap<>()));
+		if (held.containsKey(key)) {
+			return true;
+		}
+		LockToken token = acquireToken(connection, key, 0);
+		if (token == null) {
 			return false;
 		}
+		held.put(key, token);
+		return true;
+	}
+
+	@Override
+	public boolean unlockSession(Connection connection, TableIdentity table) throws SQLException {
+		Map<String, LockToken> held = sessionLocks.get(connection);
+		LockToken token = held == null ? null : held.remove(lockKey(connection, table));
+		if (token == null) {
+			return false;
+		}
+		boolean released = releaseToken(connection, token);
+		if (token.dbmsHandle() != null && !connection.getAutoCommit()) {
+			// as in releaseLocks: the release ran in a new unit of work
+			connection.rollback();
+		}
+		return released;
 	}
 
 	/**
@@ -542,8 +604,13 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 		}
 		List<String> failed = new ArrayList<>();
 		boolean ran = false;
+		Map<String, LockToken> session = sessionLocks.getOrDefault(connection, Map.of());
 		synchronized (tokens) {
 			for (LockToken token : tokens) {
+				if (session.containsKey(token.name())) {
+					// the same lock is held for the session; see tryLockSession
+					continue;
+				}
 				ran |= token.dbmsHandle() != null;
 				if (!releaseToken(connection, token)) {
 					failed.add(token.name());
