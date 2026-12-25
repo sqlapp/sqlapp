@@ -78,7 +78,7 @@ class PostgresPartitionIntervalTest {
 
 	private File policy(String id, String body) throws Exception {
 		Path file = directory.resolve("policies-" + id + ".yaml");
-		Files.writeString(file, "policies:\n  - id: " + id + "\n" + body.indent(4), StandardCharsets.UTF_8);
+		Files.writeString(file, "partitions:\n  - id: " + id + "\n" + body.indent(4), StandardCharsets.UTF_8);
 		return file.toFile();
 	}
 

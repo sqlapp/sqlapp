@@ -120,7 +120,7 @@ class Db2PartitionMaintenanceDockerTest {
 		}
 
 		Path policyFile = workDir.resolve("policies.yaml");
-		String yaml = "policies:\n" + "  - id: db2-events\n" + "    table: " + schema + "." + table + "\n"
+		String yaml = "partitions:\n" + "  - id: db2-events\n" + "    table: " + schema + "." + table + "\n"
 				+ "    interval: MONTH\n" + "    timeZone: UTC\n" + "    ahead: 1\n" + "    nameTemplate: \"" + table
 				+ "_P{start:yyyyMM}\"\n" + "    retention:\n" + "      months: 2\n" + "    expiry:\n"
 				+ "      action: DETACH\n" + "      mode: NORMAL\n" + "      maxPerRun: 1\n" + "      drop:\n"
@@ -331,7 +331,7 @@ class Db2PartitionMaintenanceDockerTest {
 		}
 
 		Path policyFile = workDir.resolve("ts-policies.yaml");
-		String yaml = "policies:\n" + "  - id: db2-logs\n" + "    table: " + schema + "." + table + "\n"
+		String yaml = "partitions:\n" + "  - id: db2-logs\n" + "    table: " + schema + "." + table + "\n"
 				+ "    interval: MONTH\n" + "    timeZone: UTC\n" + "    ahead: 1\n" + "    nameTemplate: \"" + table
 				+ "_P{start:yyyyMM}\"\n";
 		Files.writeString(policyFile, yaml, StandardCharsets.UTF_8);

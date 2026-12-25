@@ -136,7 +136,7 @@ class InformixPartitionMaintenanceDockerTest {
 		}
 
 		Path policyFile = workDir.resolve("policies.yaml");
-		String yaml = "policies:\n" + "  - id: ifx-events\n" + "    table: informix." + table + "\n"
+		String yaml = "partitions:\n" + "  - id: ifx-events\n" + "    table: informix." + table + "\n"
 				+ "    interval: MONTH\n" + "    timeZone: UTC\n" + "    ahead: 1\n" + "    nameTemplate: \"" + table
 				+ "_p{start:yyyyMM}\"\n" + "    retention:\n" + "      months: 2\n" + "    expiry:\n"
 				+ "      action: DETACH\n" + "      mode: NORMAL\n" + "      maxPerRun: 1\n" + "      drop:\n"
@@ -207,7 +207,7 @@ class InformixPartitionMaintenanceDockerTest {
 		// Without moveRows -> blocked by DEFAULT_PARTITION_HAS_ROWS
 		Path noMovePolicy = workDir.resolve("no-move.yaml");
 		Files.writeString(noMovePolicy,
-				"policies:\n" + "  - id: ifx-rem\n" + "    table: informix." + table + "\n" + "    interval: MONTH\n"
+				"partitions:\n" + "  - id: ifx-rem\n" + "    table: informix." + table + "\n" + "    interval: MONTH\n"
 						+ "    timeZone: UTC\n" + "    ahead: 0\n" + "    nameTemplate: \"" + table
 						+ "_p{start:yyyyMM}\"\n",
 				StandardCharsets.UTF_8);
@@ -228,7 +228,7 @@ class InformixPartitionMaintenanceDockerTest {
 		// moves the row
 		Path movePolicy = workDir.resolve("move.yaml");
 		Files.writeString(movePolicy,
-				"policies:\n" + "  - id: ifx-rem\n" + "    table: informix." + table + "\n" + "    interval: MONTH\n"
+				"partitions:\n" + "  - id: ifx-rem\n" + "    table: informix." + table + "\n" + "    interval: MONTH\n"
 						+ "    timeZone: UTC\n" + "    ahead: 0\n" + "    nameTemplate: \"" + table
 						+ "_p{start:yyyyMM}\"\n" + "    defaultPartition:\n" + "      moveRows: true\n"
 						+ "      maxRows: 100\n",
@@ -269,7 +269,7 @@ class InformixPartitionMaintenanceDockerTest {
 
 		Path policyFile = workDir.resolve("dt-policies.yaml");
 		Files.writeString(policyFile,
-				"policies:\n" + "  - id: ifx-logs\n" + "    table: informix." + table + "\n" + "    interval: MONTH\n"
+				"partitions:\n" + "  - id: ifx-logs\n" + "    table: informix." + table + "\n" + "    interval: MONTH\n"
 						+ "    timeZone: UTC\n" + "    ahead: 1\n" + "    nameTemplate: \"" + table
 						+ "_p{start:yyyyMM}\"\n",
 				StandardCharsets.UTF_8);
@@ -298,7 +298,7 @@ class InformixPartitionMaintenanceDockerTest {
 					+ " PARTITION p0 VALUES < MDY(1, 1, 2026) IN rootdbs");
 		}
 		Path policyFile = workDir.resolve("interval-policy.yaml");
-		Files.writeString(policyFile, "policies:\n" + "  - id: ifx-auto\n" + "    table: informix." + table + "\n"
+		Files.writeString(policyFile, "partitions:\n" + "  - id: ifx-auto\n" + "    table: informix." + table + "\n"
 				+ "    interval: MONTH\n" + "    timeZone: UTC\n" + "    ahead: 1\n", StandardCharsets.UTF_8);
 
 		PlanMaintenanceCommand planCmd = new PlanMaintenanceCommand();
