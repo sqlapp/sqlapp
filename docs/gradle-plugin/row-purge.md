@@ -71,7 +71,7 @@ earlier than midnight in Asia/Tokyo 90 days ago: the bound is half-open,
 | `pauseBetweenBatches` | `PT0S` | Pause after each committed batch, up to `PT60S`. |
 | `requireIndex` | `true` | Requires an index that starts with the expiry column, or with equality filter columns and then the expiry column. |
 | `foreignKeyPolicy` | `DENY` | Tables referenced by a foreign key are refused. `ALLOW_RESTRICT` allows `RESTRICT` and `NO ACTION` keys, whose violations fail the batch; `ALLOW_CASCADE` also allows `CASCADE`, `SET NULL` and `SET DEFAULT`. |
-| `skipLocked` | `false` | Skips rows locked by other transactions (PostgreSQL, SQL Server). |
+| `skipLocked` | `false` | Skips rows locked by other transactions (PostgreSQL). |
 | `maxRetriesPerBatch` | `0` | Retries of a batch after a lock timeout or a deadlock, up to 5. |
 
 A `DELETE` trigger or rule, or an allowed foreign key, gives a warning in the
@@ -177,11 +177,11 @@ When the start record cannot be written, the table is not purged.
   lock is stopped by `statementTimeout` only. The user needs `DELETE` and
   `SELECT` on the table. The run lock is `DBMS_LOCK` when the user can execute
   it; otherwise it is kept in the JVM, with an `IN_JVM_RUN_LOCK` warning.
-- **SQL Server**: `DELETE TOP (?)`; no unique key is needed. `skipLocked` adds
-  `WITH (READPAST, READCOMMITTEDLOCK)` and needs the session to be
-  `READ COMMITTED` or `REPEATABLE READ`; otherwise the plan fails with
-  `UNSAFE_EXECUTION_SETTING`. `READPAST` skips locked rows, not locked pages.
-  System-versioned temporal, history, memory-optimized, external and FileTable
+- **SQL Server**: `DELETE TOP (?)`; no unique key is needed. `skipLocked` is
+  refused with `UNSUPPORTED_OPTION`. `READPAST` skips only the locks of the
+  index it reads, so an update of other columns would still block the batch.
+  A locked row makes the batch wait up to `lockTimeout`; set
+  `maxRetriesPerBatch` to retry it. System-versioned temporal, history, memory-optimized, external and FileTable
   tables are not supported. The user needs `DELETE` and `SELECT` on the table.
   The run lock is the session application lock shared with partition and index
   maintenance.

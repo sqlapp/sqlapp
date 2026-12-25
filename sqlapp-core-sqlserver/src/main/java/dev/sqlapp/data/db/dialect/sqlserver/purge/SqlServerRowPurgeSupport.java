@@ -6,11 +6,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.SQLTimeoutException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -43,14 +41,12 @@ import dev.sqlapp.data.schemas.Table;
  * memory-optimized, external and FileTable tables are {@code UNSUPPORTED}.
  * </p>
  * <p>
- * {@code skipLocked: true} adds {@code WITH (READPAST, READCOMMITTEDLOCK)}:
- * {@code READPAST} needs locking read committed, which
- * {@code READCOMMITTEDLOCK} gives also when the database reads committed data
- * from row versions. {@code READPAST} skips locked rows, not locked pages, and
- * is allowed only under {@code READ COMMITTED} and {@code REPEATABLE READ}: the
- * plan fails with {@code UNSAFE_EXECUTION_SETTING} for another isolation level
- * of the session. The isolation level is read on the planning connection and
- * again on the connection of the apply.
+ * {@code skipLocked} is unsupported: {@code READPAST} skips only the locks on
+ * the index that the statement reads. Through the index on the expiry column it
+ * does not see the row lock of a transaction that updated other columns, and
+ * the delete waits for it; verified on SQL Server 2022 with and without
+ * {@code READ_COMMITTED_SNAPSHOT}. A locked row makes the batch wait up to
+ * {@code lockTimeout}, and {@code maxRetriesPerBatch} retries it.
  * </p>
  * <p>
  * The cutoff of a {@code datetime} or {@code smalldatetime} column is cast to
@@ -69,13 +65,7 @@ public class SqlServerRowPurgeSupport implements RowPurgeSupport {
 
 	/** The batch strategy of SQL Server. */
 	public static final RowPurgeBatchStrategy STRATEGY = new RowPurgeBatchStrategy("sqlserver-delete-top",
-			RowPurgeBatchStrategy.Identity.NATIVE_LIMIT, true, true);
-
-	/** Names of {@link #executionSettings}. */
-	static final String ISOLATION = "transactionIsolationLevel";
-	static final String READ_COMMITTED_SNAPSHOT = "readCommittedSnapshot";
-	/** Set instead of the settings when they cannot be read. */
-	static final String READ_ERROR = "readError";
+			RowPurgeBatchStrategy.Identity.NATIVE_LIMIT, false, true);
 
 	/** Tables of one catalog query; SQL Server allows 2,100 parameters. */
 	static final int CHUNK = 300;
@@ -220,8 +210,7 @@ public class SqlServerRowPurgeSupport implements RowPurgeSupport {
 		List<Object> parameters = new ArrayList<>();
 		parameters.add(RowPurgeStatement.Marker.LIMIT);
 		parameters.addAll(predicate.parameters());
-		String hints = plan.policy().execution().skipLocked() ? " WITH (READPAST, READCOMMITTEDLOCK)" : "";
-		return new RowPurgeStatement("DELETE TOP (?) FROM " + table(plan) + hints + " WHERE " + predicate.sql(),
+		return new RowPurgeStatement("DELETE TOP (?) FROM " + table(plan) + " WHERE " + predicate.sql(),
 				parameters);
 	}
 
@@ -256,66 +245,6 @@ public class SqlServerRowPurgeSupport implements RowPurgeSupport {
 		}
 		return new RowPurgeStatement(dialect.quoteIdentifier(plan.target().expiryColumn()) + " < CAST(? AS " + type
 				+ ")" + predicate.sql().substring(expiry.length()), predicate.parameters());
-	}
-
-	/**
-	 * Reads the isolation level of the session and whether the database reads
-	 * committed data from row versions.
-	 */
-	@Override
-	public Map<String, String> executionSettings(Connection connection, RowPurgePlan plan) throws SQLException {
-		Map<String, String> settings = new LinkedHashMap<>();
-		try (Statement statement = connection.createStatement();
-				ResultSet rs = statement.executeQuery("SELECT es.transaction_isolation_level, "
-						+ "(SELECT d.is_read_committed_snapshot_on FROM sys.databases d WHERE d.database_id = DB_ID()) "
-						+ "FROM sys.dm_exec_sessions es WHERE es.session_id = @@SPID")) {
-			if (!rs.next()) {
-				return Map.of(READ_ERROR, "the session is not visible in sys.dm_exec_sessions");
-			}
-			settings.put(ISOLATION, isolationName(rs.getInt(1)));
-			settings.put(READ_COMMITTED_SNAPSHOT, Boolean.toString(rs.getBoolean(2)));
-		} catch (SQLException e) {
-			if (e.getSQLState() != null && e.getSQLState().startsWith("08")) {
-				throw e;
-			}
-			return Map.of(READ_ERROR, String.valueOf(e.getMessage()));
-		}
-		return settings;
-	}
-
-	static String isolationName(int level) {
-		return switch (level) {
-		case 1 -> "READ UNCOMMITTED";
-		case 2 -> "READ COMMITTED";
-		case 3 -> "REPEATABLE READ";
-		case 4 -> "SERIALIZABLE";
-		case 5 -> "SNAPSHOT";
-		default -> "UNSPECIFIED";
-		};
-	}
-
-	/**
-	 * {@code UNSAFE_EXECUTION_SETTING} when {@code skipLocked} is set and the
-	 * session is not {@code READ COMMITTED} or {@code REPEATABLE READ}, or when
-	 * the settings could not be read.
-	 */
-	@Override
-	public List<RowPurgePlanIssue> executionIssues(Map<String, String> settings, RowPurgePlan plan) {
-		if (!plan.policy().execution().skipLocked()) {
-			return List.of();
-		}
-		if (settings.containsKey(READ_ERROR)) {
-			return List.of(new RowPurgePlanIssue(RowPurgePlanIssue.Severity.ERROR,
-					RowPurgePlanIssue.Code.UNSAFE_EXECUTION_SETTING,
-					"The isolation level of the session could not be read for skipLocked: " + settings.get(READ_ERROR)));
-		}
-		String isolation = settings.get(ISOLATION);
-		if (!"READ COMMITTED".equals(isolation) && !"REPEATABLE READ".equals(isolation)) {
-			return List.of(new RowPurgePlanIssue(RowPurgePlanIssue.Severity.ERROR,
-					RowPurgePlanIssue.Code.UNSAFE_EXECUTION_SETTING, "skipLocked uses READPAST, which SQL Server "
-							+ "allows only under READ COMMITTED or REPEATABLE READ; the session is " + isolation));
-		}
-		return List.of();
 	}
 
 	/**

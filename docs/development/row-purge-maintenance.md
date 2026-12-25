@@ -560,7 +560,7 @@ with representative indexes, data distributions, and execution plans.
 |---|---|---|---|
 | **PostgreSQL** (10+, implemented) | Select a bounded set of logical keys with `FOR UPDATE [SKIP LOCKED]`, then delete those rows in the same statement; the statement-local `ctid` alternative below is not implemented | `pg_try_advisory_lock(k1, k2)` / `pg_advisory_unlock(k1, k2)` | Supported (`FOR UPDATE SKIP LOCKED`) |
 | **MySQL** (8.0+, implemented) / **MariaDB** (10.5+, implemented) | `DELETE FROM db.t WHERE <pred> LIMIT ?` on InnoDB tables; logging prerequisites below apply | `GET_LOCK(name, 0)` / `RELEASE_LOCK(name)`, shared with partition maintenance | Not supported in v1 (`UNSUPPORTED_OPTION`); the two-step strategy below is deferred |
-| **SQL Server** (2016 SP1+, implemented) | `DELETE TOP (?) FROM s.t WHERE <pred>`; `skipLocked: true` adds `WITH (READPAST, READCOMMITTEDLOCK)` under the isolation check below; not yet verified on a live database | `sp_getapplock(..., @LockOwner='Session', @LockTimeout=0)` / `sp_releaseapplock` | Supported subject to isolation and locking constraints |
+| **SQL Server** (2016 SP1+, implemented) | `DELETE TOP (?) FROM s.t WHERE <pred>`; `skipLocked` is refused, see below; verified on SQL Server 2017 and 2022 | `sp_getapplock(..., @LockOwner='Session', @LockTimeout=0)` / `sp_releaseapplock` | Supported subject to isolation and locking constraints |
 | **Oracle** (18c dialect+, implemented) | `DELETE FROM s.t WHERE <pred> AND ROWNUM <= ?`; concurrent-update behavior is not yet verified on a live database | `DBMS_LOCK` when executable, otherwise in-JVM cooperative lock with `IN_JVM_RUN_LOCK`; shared with partition maintenance | Deferred (requires `SELECT ... FOR UPDATE SKIP LOCKED` cursor) |
 | **Db2 LUW** (11.5+, implemented) | Searched `DELETE FROM s.t WHERE <pred> FETCH FIRST CAST(? AS INTEGER) ROWS ONLY`; not yet verified on a live database | `DBMS_LOCK` on Db2 12+, otherwise in-JVM cooperative lock with `IN_JVM_RUN_LOCK`; shared with partition maintenance | Not supported in v1 (`UNSUPPORTED_OPTION`) |
 | **SAP HANA** (2.0+, implemented) | `DELETE FROM s.t WHERE k IN (SELECT k FROM s.t WHERE <pred> LIMIT ?) AND <pred>`; needs a unique key; not yet verified on a live database | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`; shared with partition maintenance | Not supported in v1 (`UNSUPPORTED_OPTION`) |
@@ -660,11 +660,18 @@ As implemented (`SqlServerRowPurgeSupport`, 2016 SP1+):
   data modification with locks on the current committed rows, also when
   `READ_COMMITTED_SNAPSHOT` is on, so the predicate is checked on the deleted
   rows themselves.
-- `skipLocked: true` always adds `READCOMMITTEDLOCK` with `READPAST`, so the
-  statement does not depend on the `READ_COMMITTED_SNAPSHOT` setting. The
-  isolation level of the session is read from `sys.dm_exec_sessions` on the
-  planning and on the apply connection; anything but `READ COMMITTED` or
-  `REPEATABLE READ` fails with `UNSAFE_EXECUTION_SETTING`.
+- `skipLocked` is refused with `UNSUPPORTED_OPTION`. The `READPAST` design
+  above failed on a live SQL Server 2022 with `READ_COMMITTED_SNAPSHOT` on,
+  and the same result was found on 2017. `READPAST` skips only the locks of the
+  index that the statement reads. Through the index on the expiry column,
+  `SELECT TOP (4) ... WITH (READPAST)` returned rows whose clustered keys
+  another transaction held under `X` locks after an `UPDATE` of a non-indexed
+  column. `DELETE TOP (?) ... WITH (READPAST, READCOMMITTEDLOCK)` then waited
+  and failed with error 1222. Rows were skipped only when the other
+  transaction also changed the index entries, as a `DELETE` does. Forcing the
+  clustered index would scan the table in every batch, so a locked row makes
+  the batch wait up to `lockTimeout` instead, and `maxRetriesPerBatch` retries
+  it.
 - Regular and partitioned disk-based tables are supported; system-versioned
   temporal tables, their history tables, memory-optimized, external and
   FileTable tables are `UNSUPPORTED`. Only enabled, unfiltered rowstore

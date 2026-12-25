@@ -66,7 +66,7 @@ tasks.named('applyMaintenance') {
 | `pauseBetweenBatches` | `PT0S` | コミットしたバッチごとの休止。`PT60S` まで。 |
 | `requireIndex` | `true` | 期限の列で始まる索引、または等価のフィルターの列に続いて期限の列を持つ索引を必須にします。 |
 | `foreignKeyPolicy` | `DENY` | 外部キーから参照される表を拒否します。`ALLOW_RESTRICT` は `RESTRICT` と `NO ACTION` のキーを許可し、違反するとバッチが失敗します。`ALLOW_CASCADE` は `CASCADE`、`SET NULL`、`SET DEFAULT` も許可します。 |
-| `skipLocked` | `false` | ほかのトランザクションがロックしている行を飛ばします(PostgreSQL、SQL Server)。 |
+| `skipLocked` | `false` | ほかのトランザクションがロックしている行を飛ばします(PostgreSQL)。 |
 | `maxRetriesPerBatch` | `0` | ロックのタイムアウトやデッドロックの後にバッチを再試行する回数。5 回まで。 |
 
 `DELETE` のトリガーやルール、許可した外部キーがあると、計画に警告が出ます。その影響は行数の上限の
@@ -160,9 +160,9 @@ maintenance/runs/20261225T030000Z-<run id>/
   ロックタイムアウトがないため、行ロックを待つバッチを止めるのは `statementTimeout` だけです。ユーザーには表の
   `DELETE` と `SELECT` が必要です。実行ロックは、ユーザーが実行できれば `DBMS_LOCK`、できなければ JVM の中だけに
   あり、`IN_JVM_RUN_LOCK` の警告を出します。
-- **SQL Server**: `DELETE TOP (?)`。一意キーは不要です。`skipLocked` は `WITH (READPAST, READCOMMITTEDLOCK)` を
-  加え、セッションが `READ COMMITTED` か `REPEATABLE READ` であることを必要とします。そうでなければ計画は
-  `UNSAFE_EXECUTION_SETTING` で失敗します。`READPAST` が飛ばすのはロックされた行で、ロックされたページではありません。
+- **SQL Server**: `DELETE TOP (?)`。一意キーは不要です。`skipLocked` は `UNSUPPORTED_OPTION` で拒否します。
+  `READPAST` が飛ばすのは読む索引のロックだけなので、ほかの列を更新したトランザクションのロックではバッチが待ちます。
+  ロックされた行があるとバッチは `lockTimeout` まで待ちます。再試行するには `maxRetriesPerBatch` を設定してください。
   システム バージョン管理のテンポラル表、履歴表、メモリ最適化表、外部表、FileTable には対応しません。ユーザーには
   表の `DELETE` と `SELECT` が必要です。実行ロックは、パーティション保守・索引保守と共通のセッション アプリケーション
   ロックです。

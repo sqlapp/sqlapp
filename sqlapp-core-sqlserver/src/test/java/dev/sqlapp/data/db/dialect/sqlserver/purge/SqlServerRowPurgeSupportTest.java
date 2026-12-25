@@ -13,7 +13,6 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -89,40 +88,16 @@ class SqlServerRowPurgeSupportTest {
 	}
 
 	@Test
-	void skipLockedReadsPastLockedRowsWithLockingReadCommitted() {
+	void skipLockedIsUnsupportedAsReadpastSkipsOnlyTheLocksOfTheReadIndex() {
 		RowPurgePlan plan = plan(DataType.TIMESTAMP, true, List.of());
-		assertFalse(plan.hasErrors(), plan.issues().toString());
-		assertEquals("DELETE TOP (?) FROM [app].[jobs] WITH (READPAST, READCOMMITTEDLOCK) WHERE [created_at] < ?",
-				support.deleteStatement(plan).sql());
+		assertTrue(plan.issues().stream().anyMatch(i -> i.code() == RowPurgePlanIssue.Code.UNSUPPORTED_OPTION),
+				plan.issues().toString());
 	}
 
 	@Test
 	void castsTheCutoffOfDatetimeColumnsToTheirType() {
 		assertEquals("DELETE TOP (?) FROM [app].[jobs] WHERE [created_at] < CAST(? AS datetime)",
 				support.deleteStatement(plan(DataType.DATETIME, false, List.of())).sql());
-	}
-
-	@Test
-	void skipLockedNeedsReadCommittedOrRepeatableRead() {
-		RowPurgePlan skipping = plan(DataType.TIMESTAMP, true, List.of());
-		for (String allowed : List.of("READ COMMITTED", "REPEATABLE READ")) {
-			assertEquals(List.of(), support.executionIssues(settings(allowed, "true"), skipping));
-		}
-		for (String refused : List.of("SNAPSHOT", "SERIALIZABLE", "READ UNCOMMITTED")) {
-			List<RowPurgePlanIssue> issues = support.executionIssues(settings(refused, "false"), skipping);
-			assertEquals(RowPurgePlanIssue.Code.UNSAFE_EXECUTION_SETTING, issues.getFirst().code(), refused);
-			assertTrue(issues.getFirst().isError());
-		}
-		assertTrue(support.executionIssues(Map.of(SqlServerRowPurgeSupport.READ_ERROR, "denied"), skipping).getFirst()
-				.isError());
-		// without skipLocked any isolation level works
-		assertEquals(List.of(),
-				support.executionIssues(settings("SNAPSHOT", "false"), plan(DataType.TIMESTAMP, false, List.of())));
-	}
-
-	private static Map<String, String> settings(String isolation, String rcsi) {
-		return Map.of(SqlServerRowPurgeSupport.ISOLATION, isolation, SqlServerRowPurgeSupport.READ_COMMITTED_SNAPSHOT,
-				rcsi);
 	}
 
 	@Test
