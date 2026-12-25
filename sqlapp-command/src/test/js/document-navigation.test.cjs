@@ -5,7 +5,7 @@ const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { runInNewContext } = require('node:vm');
 const template = readFileSync(resolve(__dirname,
-    '../../main/resources/com/sqlapp/data/db/command/html/incNavigationScript.html'), 'utf8');
+    '../../main/resources/dev/sqlapp/data/db/command/html/incNavigationScript.html'), 'utf8');
 const script = template.match(/<script>([\s\S]*)<\/script>/)[1];
 
 class Element {

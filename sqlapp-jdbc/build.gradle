@@ -1,5 +1,5 @@
 plugins {
-	id ('com.sqlapp.maven-deploy')
+	id ('dev.sqlapp.maven-deploy')
 }
 
 java {
@@ -41,12 +41,8 @@ dependencies {
 	testImplementation('org.hsqldb:hsqldb:2.7.4')
 	testImplementation('org.hibernate.validator:hibernate-validator:9.0.1.Final')
 	testImplementation('org.glassfish.expressly:expressly:6.0.0')
-}
-
-jar {
-	manifest {
-		attributes "Automatic-Module-Name": "com.sqlapp.jdbc"
-	}
+	// SqlDiagnosticsTest captures log events with a log4j-core appender.
+	testImplementation('org.apache.logging.log4j:log4j-core:2.26.1')
 }
 
 javadoc {
@@ -68,7 +64,7 @@ tasks.register('testWithoutBeanValidation', Test) {
 		!name.startsWith('jakarta.el-api-')
 	}
 	filter {
-		includeTestsMatching 'com.sqlapp.jdbc.client.BeanValidationClasspathIsolationTest'
+		includeTestsMatching 'dev.sqlapp.jdbc.client.BeanValidationClasspathIsolationTest'
 	}
 }
 
@@ -86,14 +82,14 @@ tasks.register('testWithoutBeanValidationProvider', Test) {
 		!name.startsWith('jakarta.el-api-')
 	}
 	filter {
-		includeTestsMatching 'com.sqlapp.jdbc.client.BeanValidationNoProviderTest'
+		includeTestsMatching 'dev.sqlapp.jdbc.client.BeanValidationNoProviderTest'
 	}
 }
 
 tasks.named('test') {
 	filter {
-		excludeTestsMatching 'com.sqlapp.jdbc.client.BeanValidationClasspathIsolationTest'
-		excludeTestsMatching 'com.sqlapp.jdbc.client.BeanValidationNoProviderTest'
+		excludeTestsMatching 'dev.sqlapp.jdbc.client.BeanValidationClasspathIsolationTest'
+		excludeTestsMatching 'dev.sqlapp.jdbc.client.BeanValidationNoProviderTest'
 	}
 }
 
@@ -108,7 +104,7 @@ tasks.register('fileImportBenchmark', JavaExec) {
 	description = 'Measures complete CSV merge into embedded H2 (including validation and commit).'
 	dependsOn testClasses
 	classpath = sourceSets.test.runtimeClasspath
-	mainClass = 'com.sqlapp.jdbc.client.FileImportBenchmark'
+	mainClass = 'dev.sqlapp.jdbc.client.FileImportBenchmark'
 	maxHeapSize = '512m'
 	args providers.gradleProperty('importRows').getOrElse('100000')
 }

@@ -291,7 +291,7 @@ The Docker suite includes a round-trip test for INTEGER and DATE overloads
 that checks that a generated REVOKE removes only the intended overload grant.
 Hand-authored grants normally require
 `INFORMIX_ROUTINE_KIND`, the SPECIFIC_NAME identity marker, a specific name, owner,
-grantee, `privilege=EXECUTE` and `hierachy=false`. XML preserves these fields.
+grantee, `privilege=EXECUTE` and `hierarchy=false`. XML preserves these fields.
 This SQL addresses the connected database; catalogName remains context.
 
 User factories now generate connected-database authorization SQL for `CREATE` /
@@ -321,7 +321,7 @@ for SELECT, UPDATE, INSERT, DELETE, REFERENCES, INDEX, ALTER and UNDER. They pre
 the owner-qualified object, grantor (`AS`), recipient and grant option. ColumnPrivilege
 supports SELECT, UPDATE and REFERENCES grants, with a quoted single column per
 model object. PUBLIC is emitted as a keyword; grant options to PUBLIC or a modeled
-Role are rejected. Hand-authored ObjectPrivilege values must set `hierachy=false`;
+Role are rejected. Hand-authored ObjectPrivilege values must set `hierarchy=false`;
 the shared model defaults it to true, but Informix has no WITH HIERARCHY clause.
 DENY, unsupported privilege names, and routine-specific identities are rejected.
 
@@ -735,7 +735,7 @@ Use Java 25 and the repository Gradle Wrapper:
 
 ```powershell
 .\gradlew.bat :sqlapp-core-informix:test
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests com.sqlapp.data.db.dialect.informix.metadata.InformixMetadataDockerTest
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests dev.sqlapp.data.db.dialect.informix.metadata.InformixMetadataDockerTest
 ```
 
 The second command explicitly starts disposable local Informix containers using
@@ -804,7 +804,7 @@ names, malformed keys, missing identities and unknown policy flags.
 The metadata test image can be selected without changing dependency versions:
 
 ```powershell
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests com.sqlapp.data.db.dialect.informix.metadata.InformixMetadataDockerTest -PinformixTestImage=ibmcom/informix-developer-database:12.10.FC12W1DE
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests dev.sqlapp.data.db.dialect.informix.metadata.InformixMetadataDockerTest -PinformixTestImage=ibmcom/informix-developer-database:12.10.FC12W1DE
 ```
 
 This property selects the image for `InformixMetadataDockerTest`; the older bulk
@@ -815,7 +815,7 @@ version-specific log message.
 For Informix 15, quote the complete property argument in PowerShell:
 
 ```powershell
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests com.sqlapp.data.db.dialect.informix.metadata.InformixMetadataDockerTest '-PinformixTestImage=icr.io/informix/informix-developer-database:15.0.1.0.3'
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests dev.sqlapp.data.db.dialect.informix.metadata.InformixMetadataDockerTest '-PinformixTestImage=icr.io/informix/informix-developer-database:15.0.1.0.3'
 ```
 
 The fixture detects both the older direct installation and the versioned

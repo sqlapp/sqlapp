@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const resources = '../../sqlapp-command/src/main/resources/com/sqlapp/data/db/command/html/';
+const resources = '../../sqlapp-command/src/main/resources/dev/sqlapp/data/db/command/html/';
 
 function group(ids) {
   const panels = ids.map(id => ({ id, contains: () => false, setAttribute() {} }));

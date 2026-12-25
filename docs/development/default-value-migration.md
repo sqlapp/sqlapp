@@ -313,7 +313,7 @@ Updated: 2026-11-27. Core foundation and the SQL Server to PostgreSQL path.
 
 Implemented:
 
-- `com.sqlapp.data.db.dialect.defaultvalue`: conversion-local expression model
+- `dev.sqlapp.data.db.dialect.defaultvalue`: conversion-local expression model
   (`DefaultExpression`, `TemporalSemantics`), a bounded tokenizer, the
   `DefaultExpressionSupport` dialect extension point with
   `StandardDefaultExpressionSupport`, and `DefaultValueMigration`

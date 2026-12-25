@@ -340,10 +340,10 @@ command instead of producing an empty or misleading tab.
 
 ## Implementation and test references
 
-- [ExportSchemaXmlTask](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/ExportSchemaXmlTask.java)
-  and [export test](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/ExportSchemaXmlTaskTest.groovy)
-- [GenerateSqlTask](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/GenerateSqlTask.java)
-  and [SQL generation test](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/GenerateSqlTaskTest.groovy)
-- [GenerateDiffSqlTask](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/GenerateDiffSqlTask.java)
-- [GenerateHtmlDocsTask](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/GenerateHtmlDocsTask.java)
-  and [HTML generation test](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/GenerateHtmlDocsTaskTest.groovy)
+- [ExportSchemaXmlTask](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/ExportSchemaXmlTask.java)
+  and [export test](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/ExportSchemaXmlTaskTest.groovy)
+- [GenerateSqlTask](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/GenerateSqlTask.java)
+  and [SQL generation test](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/GenerateSqlTaskTest.groovy)
+- [GenerateDiffSqlTask](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/GenerateDiffSqlTask.java)
+- [GenerateHtmlDocsTask](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/GenerateHtmlDocsTask.java)
+  and [HTML generation test](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/GenerateHtmlDocsTaskTest.groovy)

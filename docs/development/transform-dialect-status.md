@@ -2,26 +2,26 @@
 
 [Development index](README.md) · [sqlapp Transform specification](sqlapp-transform-spec.md) · [Migration models guide](../gradle-plugin/migration-models.md)
 
-Status snapshot as of 2026-12-20.
+Status snapshot as of 2026-12-24.
 
 This document summarizes `MigrationModelExecutorProvider` coverage across all 30 sqlapp dialect modules, implementation patterns, capability gaps in existing executors, and enhancement priorities for upcoming iterations.
 
 SPI references:
-- `sqlapp-core/src/main/java/com/sqlapp/jdbc/bulk/MigrationModelExecutorProvider.java`
-- `sqlapp-core/src/main/java/com/sqlapp/jdbc/bulk/MigrationModelExecutor.java`
-- `sqlapp-core/src/main/java/com/sqlapp/jdbc/bulk/MigrationModelExecutorResolver.java`
+- `sqlapp-core/src/main/java/dev/sqlapp/jdbc/transform/MigrationModelExecutorProvider.java`
+- `sqlapp-core/src/main/java/dev/sqlapp/jdbc/transform/MigrationModelExecutor.java`
+- `sqlapp-core/src/main/java/dev/sqlapp/jdbc/transform/MigrationModelExecutorResolver.java`
 
 ## Summary {#summary}
 
-- **Supported: 16 / 30 dialects** (15 support `VIEW`, `TABLE`, and `INCREMENTAL`; **HiRDB** currently supports `TABLE` only)
-  - **Transactional run (`supportsTransactions() = true`)**: 8 dialects (`PostgreSQL`, `Aurora PostgreSQL`, `AlloyDB`, `YugabyteDB`, `CockroachDB`, `SQL Server`, `DuckDB`, `SQLite`)
-  - **Auto-commit / per-model publication (`supportsTransactions() = false`)**: 8 dialects (`Oracle`, `MySQL`, `Aurora MySQL`, `MariaDB`, `ClickHouse`, `H2`, `HSQLDB`, `HiRDB`)
-- **Not yet supported: 14 / 30 dialects**
-  - **8 dialects** already have Docker test harnesses under `sqlapp-core-dialect-test/src/dockerTest`
+- **Supported: 22 / 30 dialects** (21 support `VIEW`, `TABLE`, and `INCREMENTAL`; **HiRDB** currently supports `TABLE` only)
+  - **Transactional run (`supportsTransactions() = true`)**: 12 dialects (`PostgreSQL`, `Aurora PostgreSQL`, `AlloyDB`, `YugabyteDB`, `CockroachDB`, `EDB Postgres Advanced Server`, `SQL Server`, `Db2 (LUW)`, `SAP HANA`, `Informix`, `DuckDB`, `SQLite`)
+  - **Auto-commit / per-model publication (`supportsTransactions() = false`)**: 10 dialects (`Oracle`, `MySQL`, `Aurora MySQL`, `MariaDB`, `ClickHouse`, `H2`, `HSQLDB`, `Firebird`, `Vertica`, `HiRDB`)
+- **Not yet supported: 8 / 30 dialects**
+  - **2 dialects** already have Docker test harnesses under `sqlapp-core-dialect-test/src/dockerTest`
   - **6 dialects** do not have Docker test harnesses (cloud, mainframe, legacy, or embedded)
 - **Strict resolution**: Every provider checks both `dialect instanceof ...` and `dialect.getProductName()`, so derived dialects (for example `sqlapp-core-edb-oracle`) are never accidentally resolved by a parent provider.
 
-## Supported dialects (16) {#supported-dialects}
+## Supported dialects (22) {#supported-dialects}
 
 ### Provider gates and base architecture {#provider-gates-and-base-architecture}
 
@@ -32,7 +32,11 @@ SPI references:
 | **AlloyDB** | `sqlapp-core-alloydb` | `AlloyDB15..17` && `"AlloyDB"` | major >= 10 + writer check | `PostgresMigrationModelExecutor` | Yes | `COMMENT ON` (product prefix) | `src/test` + `dockerTest` |
 | **YugabyteDB** | `sqlapp-core-yugabyte` | `Yugabyte15` && `"YugabyteDB"` | PG15 + transactional DDL & advisory locks enabled | `PostgresMigrationModelExecutor` | Yes | `COMMENT ON` (product prefix) | `src/test` + `dockerTest` |
 | **CockroachDB** | `sqlapp-core-cockroach` | `CockroachDB` && `"CockroachDB"` | `SERIALIZABLE` + `autocommit_before_ddl=off` | `PostgresMigrationModelExecutor` | Yes | TABLE: `COMMENT ON` / VIEW: `_sqlapp_transform_views` | `src/test` + `dockerTest` |
+| **EDB Postgres Advanced Server** | `sqlapp-core-edb-oracle` | `EdbOracle` && `"EDB Postgres Advanced Server"` | EPAS 14–18 + PgJDBC + `edb_stmt_level_tx=off` | `PostgresMigrationModelExecutor` | Yes | `COMMENT ON` (product prefix) | `src/test` + `dockerTest` (upstream PostgreSQL control) |
 | **SQL Server** | `sqlapp-core-sqlserver` | `SqlServer2000` && `"Microsoft SQL Server"` | major >= 13 (SQL Server 2016+) | `AbstractMigrationModelExecutor` | Yes | Extended Property | `src/test` (integration) |
+| **Db2 (LUW)** | `sqlapp-core-db2` | `Db2_1150` && `"DB2"` | 11.5+ + user temporary table space | `AbstractMigrationModelExecutor` | Yes | `COMMENT ON` (hashed identity) + `SQLAPP_TRANSFORM_LOCK` rows | `src/test` + `dockerTest` |
+| **SAP HANA** | `sqlapp-core-saphana` | `SapHana` (not `SapHanaCloud`) && `"SAP HANA"` | HANA 2.0 (major 2); DDL auto-commit turned off for the run | `AbstractMigrationModelExecutor` | Yes | Table/view comment (hashed identity) + `SQLAPP_TRANSFORM_LOCK` rows | `src/test` + `dockerTest` |
+| **Informix** | `sqlapp-core-informix` | `Informix` && `"Informix Dynamic Server"` | 12.10+ + logged non-ANSI database + `DELIMIDENT=Y` | `AbstractMigrationModelExecutor` | Yes | `SQLAPP_TRANSFORM_STATE` rows (name + `tabid`, also run locks) | `src/test` + `dockerTest` (12.10 / 14.10 / 15.0) |
 | **Oracle** | `sqlapp-core-oracle` | `Oracle` && `"Oracle"` (`create` requires `Oracle12c`) | 12.2+ | `AbstractMigrationModelExecutor` | No | `COMMENT ON` + `SQLAPP_TRANSFORM_STATE` | `src/test` (unit + integration) |
 | **MySQL** | `sqlapp-core-mysql` | `MySql8019` && `"MySQL"` | 8.0.19+ | `AbstractMySqlFamilyMigrationModelExecutor` | No | `_sqlapp_transform_state` | `src/test` + `dockerTest` |
 | **Aurora MySQL** | `sqlapp-core-aurora-mysql` | `AuroraMySql80/84` && `"Aurora MySQL"` | `innodb_read_only=0` (writer) | `AbstractMySqlFamilyMigrationModelExecutor` | No | `_sqlapp_transform_state` | `src/test` + `dockerTest` |
@@ -42,6 +46,8 @@ SPI references:
 | **SQLite** | `sqlapp-core-sqlite` | `Sqlite` && `"SQLite"` | 3.37+ (`STRICT ANY` required) | `AbstractMigrationModelExecutor` | Yes | `main._sqlapp_transform_state` | `src/test` (real DB) |
 | **H2** | `sqlapp-core-h2` | `H2_200` && `"H2"` | 2.x + `CASE_INSENSITIVE_IDENTIFIERS=false` | `AbstractMigrationModelExecutor` | No | `_sqlapp_transform_state` | `src/test` (real DB) |
 | **HSQLDB** | `sqlapp-core-hsql` | `Hsql2_4_0` && `"HSQL"` | 2.7+ + `SQL_TEXT` / `ignore_case=false` | `AbstractMigrationModelExecutor` | No | `_sqlapp_transform_state` | `src/test` (real DB) |
+| **Firebird** | `sqlapp-core-firebird` | `Firebird30` && `"Firebird"` | 3.0+ + UTF8 default character set + auto-commit | `AbstractMigrationModelExecutor` | No | Relation comment + `SQLAPP_TRANSFORM_STATE` | `src/test` + `dockerTest` (3.0 / 4.0 / 5.0) |
+| **Vertica** | `sqlapp-core-vertica` | `Vertica25_1` && `"Vertica"` | 25.1+ + auto-commit + current schema | `AbstractMigrationModelExecutor` | No | Relation comment + `SQLAPP_TRANSFORM_STATE` per schema | `src/test` + `dockerTest` (25.1) |
 | **HiRDB** | `sqlapp-core-hirdb` | `HiRDB` && `"HiRDB"` | V10 (`major == 10`), `TABLE` only, 1 schema/run | `AbstractMigrationModelExecutor` | No | `COMMENT ON` (`MASTER.SQL_TABLES`) | `src/test` |
 
 ### Capability matrix {#capability-matrix}
@@ -53,7 +59,11 @@ SPI references:
 | **AlloyDB** | `TRUNCATE` (default) / `DELETE` | Yes (default 3s) | `pg_advisory_xact_lock` | No | No | Yes / Yes | No | No |
 | **YugabyteDB** | `DELETE` only | Yes (default 3s) | `pg_try_advisory_xact_lock` polling | No | No | Yes (no XID) / No | No | No |
 | **CockroachDB** | `DELETE` only | Yes (default 3s) | None (`SERIALIZABLE` conflict detection) | No | No | Yes (no XID) / No | No | No |
+| **EDB Postgres Advanced Server** | `TRUNCATE` (default) / `DELETE` | Yes (default 3s) | `pg_advisory_xact_lock` | No | No | Yes / Yes | No | No |
 | **SQL Server** | `DELETE` (default) / `TRUNCATE` | Yes (default 3s) | `sp_getapplock` + `TABLOCKX` | Yes | No | Yes (no XID) / No | Yes | No |
+| **Db2 (LUW)** | `AUTO` / `DELETE` only | Yes (whole seconds, default 3s) | Lock-table rows + `CURRENT LOCK TIMEOUT` | No | No | No / No | No | No |
+| **SAP HANA** | `DELETE` (default) / `TRUNCATE` | Yes (milliseconds, default 3s) | Lock-table rows + session lock wait timeout | No | No | No / No | Yes (`ROWSTORE` / `COLUMNSTORE`) | No |
+| **Informix** | `AUTO` / `DELETE` only | Yes (whole seconds, default 3s) | State-table rows + `SET LOCK MODE TO WAIT` | No | No | No / No | No | No |
 | **Oracle** | `AUTO` / `DELETE` only | Yes (whole seconds, default 3s) | Table lock wait timeout | No | No | No / No | No | No |
 | **MySQL** | Default only (overrides rejected) | No | Per-model publication | No | No | No / No | No | No |
 | **Aurora MySQL** | Default only | No | Per-model publication | No | No | No / No | No | No |
@@ -63,11 +73,13 @@ SPI references:
 | **SQLite** | `AUTO` / `DELETE` only | No | Early writer lock via `UPDATE` | No | No | No / No | No | No |
 | **H2** | Default only | No | Caller coordination | No | No | No / No | No | No |
 | **HSQLDB** | `AUTO` / `DELETE` only | No | Caller coordination | No | No | No / No | No | No |
+| **Firebird** | `AUTO` / `DELETE` only | No (Jaybird TPB) | Caller coordination | No | No | No / No | No | No |
+| **Vertica** | `AUTO` / `DELETE` only | Yes (whole seconds, set while each model builds) | Caller coordination | No | No | No / No | No | No |
 | **HiRDB** | `AUTO` / `DELETE` only (`TABLE` only) | No | Per-model DML transaction | No | No | No / No | No | No |
 
 ## Shared utilities and implementation patterns {#shared-utilities-and-implementation-patterns}
 
-Shared building blocks in `sqlapp-core` (`com.sqlapp.jdbc.bulk`):
+Shared building blocks in `sqlapp-core` (`dev.sqlapp.jdbc.transform`):
 - `AbstractMigrationModelExecutor`: identifier quoting, inline fixture SQL (`VALUES` / `UNION ALL`), comment-template evaluation
 - `MigrationModelQuery`, `MigrationModelStages`, `MigrationModelOutputColumns`: staging SQL and declared-column contract verification
 - `MigrationModelRebuildPlan`: shared structural rebuild plan model (Delivery 1b)
@@ -76,33 +88,27 @@ Shared building blocks in `sqlapp-core` (`com.sqlapp.jdbc.bulk`):
 ### Four reference patterns {#four-reference-patterns}
 
 1. **Pattern A: Transactional DDL + parent executor inheritance**
-   - Examples: Aurora PostgreSQL, AlloyDB, YugabyteDB, CockroachDB extending `PostgresMigrationModelExecutor`.
+   - Examples: Aurora PostgreSQL, AlloyDB, YugabyteDB, CockroachDB, EDB Postgres Advanced Server extending `PostgresMigrationModelExecutor`.
    - `supportsStructuralRebuild()` and `supportsTreeSteps()` in `PostgresMigrationModelExecutor` are guarded by `getClass() == PostgresMigrationModelExecutor.class` so subclasses must explicitly verify and opt in.
 2. **Pattern B: Transactional DDL + standalone catalog and rebuild**
-   - Examples: `SqlServerMigrationModelExecutor`, `SqliteMigrationModelExecutor`.
+   - Examples: `SqlServerMigrationModelExecutor`, `SqliteMigrationModelExecutor`, `Db2MigrationModelExecutor`, `SapHanaMigrationModelExecutor`, `InformixMigrationModelExecutor`.
    - `SqlServerMigrationModelExecutor` is the reference for `MigrationModelRebuildPlan` (1b) and `MigrationModel.Storage` support.
 3. **Pattern C: Non-transactional DDL (`auto-commit`) + state table + per-model DML transaction**
-   - Examples: `OracleMigrationModelExecutor`, `AbstractMySqlFamilyMigrationModelExecutor`, `H2MigrationModelExecutor`, `HsqlMigrationModelExecutor`.
+   - Examples: `OracleMigrationModelExecutor`, `AbstractMySqlFamilyMigrationModelExecutor`, `H2MigrationModelExecutor`, `HsqlMigrationModelExecutor`, `FirebirdMigrationModelExecutor`, `VerticaMigrationModelExecutor`.
    - Sets `supportsTransactions() = false` and surfaces partial/uncertain outcomes via `MigrationModelPublicationException`.
 4. **Pattern D: Analytical / OLAP engine-specific publication**
    - Examples: `DuckDbMigrationModelExecutor` (direct CSV/Parquet file sources), `ClickHouseMigrationModelExecutor` (Atomic DB stage swap).
 
-## Unsupported dialects (14) and enhancement candidates {#unsupported-dialects}
+## Unsupported dialects (8) and enhancement candidates {#unsupported-dialects}
 
-### With existing Docker test harness in `sqlapp-core-dialect-test` (8) {#unsupported-with-docker-tests}
+### With existing Docker test harness in `sqlapp-core-dialect-test` (2) {#unsupported-with-docker-tests}
 
 These modules already have Docker-based test support under `sqlapp-core-dialect-test/src/dockerTest`, making end-to-end verification practical.
 
 | Dialect | Module | Expected pattern | Key design considerations |
 |---|---|---|---|
-| **Db2 (LUW)** | `sqlapp-core-db2` | Pattern B (transactional DDL) | Transactional DDL, `GLOBAL TEMPORARY TABLE`, `SYSCAT` catalog, `MERGE`, `COMMENT ON`. High enterprise priority. |
-| **EDB Postgres Advanced Server** | `sqlapp-core-edb-oracle` | Pattern A (PostgreSQL inheritance) | Lowest implementation cost by extending `PostgresMigrationModelExecutor`, but requires verification of Oracle-compatibility semantics (empty string vs `NULL`, `DATE` with time, vendor types). |
-| **SAP HANA** | `sqlapp-core-saphana` | Pattern C (non-transactional DDL) | `LOCAL TEMPORARY COLUMN TABLE`, `UPSERT`/`MERGE`, candidate for `Storage` (`ROWSTORE`/`COLUMNSTORE`). |
-| **Firebird** | `sqlapp-core-firebird` | Pattern B or C | Careful handling of uncommitted DDL visibility rules within the same transaction. |
 | **Google Cloud Spanner** | `sqlapp-core-spanner` | Pattern C (non-transactional DDL) | Separate DDL lifecycle, temporary table limitations, mandatory primary keys, emulator differences. |
-| **Informix** | `sqlapp-core-informix` | Pattern B or C | Logging-mode-dependent transaction behavior (ANSI vs buffered), `TEMP TABLE` syntax. |
 | **Sybase (SAP ASE)** | `sqlapp-core-sybase` | Pattern C (`ddl in tran` off by default) | `ddl in tran` dependency, `#tmp` tables, T-SQL dialect differences vs SQL Server. |
-| **Vertica** | `sqlapp-core-vertica` | Pattern C / D (analytical) | Projections, `CREATE LOCAL TEMPORARY TABLE`, `MERGE`, implicit commit on DDL. |
 
 ### Without Docker test harness (6) {#unsupported-without-docker-tests}
 
@@ -115,7 +121,7 @@ These modules already have Docker-based test support under `sqlapp-core-dialect-
 | **Dr.Sum** | `sqlapp-core-drsum` | Commercial analytical DB; no local test target. |
 | **MS Access (MDB)** | `sqlapp-core-mdb` | Limited SQL/DDL capabilities; low priority for Transform execution. |
 
-## Capability gaps across existing 16 dialects {#capability-gaps}
+## Capability gaps across existing 22 dialects {#capability-gaps}
 
 1. **Materialization parity on HiRDB**
    - `HiRDBMigrationModelExecutor` currently supports parameter-free `TABLE` models only (`VIEW`, `INCREMENTAL`, and parameterized `TABLE` models are not yet supported).
@@ -126,20 +132,23 @@ These modules already have Docker-based test support under `sqlapp-core-dialect-
    - Currently enabled only on **PostgreSQL**.
    - Next candidates: **Aurora PostgreSQL**, **AlloyDB**, and **SQL Server**.
 4. **Storage layout (`supportsStorage`: `ROWSTORE` / `COLUMNSTORE`)**
-   - Currently enabled only on **SQL Server**.
-   - Future candidates: **SAP HANA** (when added), **MariaDB** (ColumnStore).
+   - Currently enabled on **SQL Server** and **SAP HANA** (row or column table).
+   - Future candidate: **MariaDB** (ColumnStore).
 5. **Transaction evidence and status lookup**
    - Status lookup is currently implemented only on **PostgreSQL**, **Aurora PostgreSQL**, and **AlloyDB**.
    - **SQL Server**, **YugabyteDB**, and **CockroachDB** return version/settings evidence without a lookupable transaction ID.
 6. **Documentation alignment**
-   - The introductory summary in [migration-models.md](../gradle-plugin/migration-models.md) currently lists only DuckDB, ClickHouse, PostgreSQL, and SQL Server, whereas 16 dialects are implemented.
+   - The introductory summary in [migration-models.md](../gradle-plugin/migration-models.md) currently lists only DuckDB, ClickHouse, PostgreSQL, and SQL Server, whereas 22 dialects are implemented.
+
+7. **Real-engine evidence for EPAS**
+   - `Db2TransformIntegrationTest` passes against Db2 12.1.5 Community Edition. `EdbOracleTransformIntegrationTest` passes, but it runs upstream PostgreSQL with an EPAS JDBC identity; EPAS Oracle-compatibility settings (`edb_redwood_date`, `edb_stmt_level_tx`, empty-string handling) still need a real EPAS server.
 
 ## Checklist for adding a new dialect provider {#new-dialect-checklist}
 
 1. **Provider & SPI**
    - Implement `<Db>MigrationModelExecutorProvider` with both `instanceof` and exact `getProductName()` matching, plus version gate.
-   - Register in `src/main/resources/META-INF/services/com.sqlapp.jdbc.bulk.MigrationModelExecutorProvider`.
-   - If the module has `src/module-info.java`, add the `provides` directive.
+   - Register in `src/main/resources/META-INF/services/dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider`.
+   - The service file is the only registration: sqlapp jars are automatic modules without `module-info.java`.
 2. **Executor**
    - Decide `supportsTransactions()` honestly (must be `false` with `auto-commit` required whenever DDL cannot roll back).
    - Implement `validateModels`: version/session checks, supported types, reserved names, ownership markers, and safety guards (incoming FKs, triggers, policies, etc.).

@@ -31,7 +31,7 @@ flowchart LR
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-duckdb:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-duckdb:<sqlapp-version>'
     runtimeOnly 'org.duckdb:duckdb_jdbc:<duckdb-version>'
 }
 
@@ -147,7 +147,7 @@ DuckDBの実行は1つのトランザクションです。モデルは依存関�
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-clickhouse:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-clickhouse:<sqlapp-version>'
     runtimeOnly 'com.clickhouse:clickhouse-jdbc:<clickhouse-jdbc-version>:all'
 }
 
@@ -608,7 +608,7 @@ PostgreSQL 10以降のVIEW、TABLE、INCREMENTALに、`sqlapp-core-postgres`で�
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
 }
 
 executeMigrationModels {
@@ -878,7 +878,7 @@ Gradleがタスクの実行前にソースをコンパイルするので、編�
 sourceSets { transform }                              // src/transform/java
 
 dependencies {
-    transformCompileOnly "com.sqlapp:sqlapp-core:$sqlappVersion"   // MigrationTreeStep, JdbcTreeDataSession
+    transformCompileOnly "dev.sqlapp:sqlapp-core:$sqlappVersion"   // MigrationTreeStep, JdbcTreeDataSession
 }
 
 executeMigrationModels {
@@ -1014,3 +1014,224 @@ advisory lockは取得せず、競合する実行はSQLSTATE 40001で失敗す�
 トランザクションIDから分散コミットの成否を推定しないでください。サーバーの要件、
 検証したバージョン、権限の制約は、[YSQLガイド](../../sqlapp-core-yugabyte/README.md#sqlapp-transform)と
 [CockroachDBガイド](../../sqlapp-core-cockroach/README.md#sqlapp-transform)を参照してください。
+
+## Db2のモデル {#db2-models}
+
+Db2 for Linux, UNIX and Windows 11.5以降では、`sqlapp-core-db2` と同じコマンド・Gradleタスクから
+VIEW、TABLE、INCREMENTALモデルを実行できます。Db2 for z/OSとDb2 for iには対応していません。
+Db2のDDLはトランザクション内で実行されるため、作成した出力、所有権のコメント、リネージ、
+データテストを含む実行全体をまとめてコミットまたはロールバックします。
+
+- 行は宣言済みグローバル一時表にステージするため、ユーザーが使用できるユーザー一時表スペースが必要です。
+  例: `CREATE USER TEMPORARY TABLESPACE ... MANAGED BY AUTOMATIC STORAGE`
+- 出力には `sqlapp-db2-transform:1 id=<hash>` のような表コメントを付け、差分モデルではリネージの
+  フィンガープリントも記録します。Db2のコメントは254バイトまでのため、スキーマ名とリレーション名は
+  ハッシュで識別します。マーカーのないリレーション、名前の変更や移動をしたリレーションは拒否します。
+- `AUTO` の置き換えはDELETEとINSERTを使います。Db2のTRUNCATEは作業単位の最初の文でしか
+  実行できないため、明示的なTRUNCATEは拒否します。INCREMENTALは宣言した主キーでMERGEします。
+- 実行時、出力スキーマごとに初回だけ `SQLAPP_TRANSFORM_LOCK` 表を作成し、出力ごとに1行を
+  一定の順序でロックします。これにより、同じ出力に書き込むsqlappの実行どうしを排他します。
+  ほかのプログラムは止めません。`SQLAPP_TRANSFORM_LOCK` はモデル名として予約されています。
+- `lockTimeout` は `CURRENT LOCK TIMEOUT` を秒単位の整数で設定し（既定は3秒）、コミットまたは
+  ロールバックの確定後に元へ戻します。Db2のロックタイムアウトは作業単位全体をロールバックし、実行は失敗します。
+- 列や主キーの変更、既存の列が変わるビュー、ビューとテーブルの種類の変更は拒否します。
+  `rebuildStructure` とツリーステップには対応していません。参照される外部キー、トリガー、
+  行・列アクセス制御、セキュリティーポリシー、テンポラル、ID列・生成列・隠し列、データパーティション、
+  通常以外の状態のいずれかを持つテーブルは拒否します。
+- 宣言できる型はBOOLEAN、SMALLINT、INT、BIGINT、REAL、DOUBLE、DECIMAL、NUMERIC、CHAR、VARCHAR、
+  BINARY、VARBINARY、DATE、TIME、TIMESTAMPです。VIEWモデルにはパラメーターのないSQLが必要です。
+  名前は常に引用符で囲むため、列は使いたい大文字小文字で宣言・別名指定してください。
+  引用符のないSELECTの別名はDb2では大文字になり、宣言した名前とは大文字小文字を区別せずに対応付けます。
+- Db2には過去のトランザクション結果を照会する手段がないため、証跡に `transactionId` はありません。
+  コミット応答が失われた場合は手動で照合してください。
+
+## EDB Postgres Advanced Serverのモデル {#edb-postgres-advanced-server-models}
+
+EDB Postgres Advanced Server（EPAS）14～18では、`sqlapp-core-edb-oracle` からVIEW、TABLE、
+INCREMENTALモデルを実行できます。動作は[PostgreSQLのモデル](#postgresql-models)と同じで、
+1つのトランザクション、出力のadvisory lock、`lock_timeout`、TRUNCATE（既定）またはDELETEによる置き換え、
+トランザクション状態の照会を使います。違いは次のとおりです。
+
+- 所有権マーカーの接頭辞は `sqlapp-edb-oracle-transform:1` です。PostgreSQLの実行器とEPASの出力を、
+  互いに引き継ぐことはありません。
+- PostgreSQL JDBCドライバー（`org.postgresql`）で接続してください。EDB独自のJDBCドライバーは
+  検証していないため拒否します。
+- `edb_stmt_level_tx = on` は拒否します。文単位のロールバックは共通のトランザクション処理で検証していません。
+- `edb_redwood_date = on` の場合、EPASはDATE列をTIMESTAMP(0)として作成するため、宣言したDATE列を拒否します。
+  代わりにTIMESTAMP(0)を宣言するか、Transformのセッションでこの設定を無効にしてください。
+- `rebuildStructure` とツリーステップにはまだ対応していません。
+
+コンテナテストは、EPASのJDBC識別情報を付けた通常のPostgreSQLを使います。EPAS本体や
+Oracle互換の設定は検証していません。
+
+## SAP HANAのモデル {#sap-hana-models}
+
+SAP HANA 2.0（`sqlapp-core-saphana`）では、同じコマンド・Gradleタスクから
+VIEW、TABLE、INCREMENTALモデルを実行できます。SAP HANA Cloudは動作を検証していないため、まだ対象外です。
+実行中はDDLの自動コミットを無効にする（`SET TRANSACTION AUTOCOMMIT DDL OFF`）ため、
+作成した出力、所有権のコメント、行、リネージ、データテストをまとめてコミットまたはロールバックします。
+元のDDL自動コミットとロック待機時間は、コミットまたはロールバックの確定後に復元します。
+
+```yaml
+models:
+  - name: sales
+    schema: MART
+    materialized: incremental
+    storage: rowstore
+    columns:
+      - {name: id, type: BIGINT, notNull: true}
+      - {name: amount, type: DECIMAL(18,2)}
+    primaryKey: [id]
+    query: SELECT "id", "amount" FROM "RAW"."SALES"
+```
+
+- 出力は既定で列テーブルです。`storage: rowstore` または `columnstore` を指定すると行テーブルまたは
+  列テーブルを作成します。既存のテーブルの格納方式が異なる場合は拒否します。
+- 出力には `sqlapp-hana-transform:1 id=<hash>` のようなコメントを付け、差分モデルではリネージの
+  フィンガープリントも記録します。マーカーのないリレーション、名前の変更や移動をしたリレーションは拒否します。
+- `AUTO` の置き換えはDELETEとINSERTを使います。明示的な `TRUNCATE` にも対応し、実行と一緒に
+  ロールバックされます。INCREMENTALは宣言した主キーでMERGEします。
+- 実行時、出力スキーマごとに初回だけ `SQLAPP_TRANSFORM_LOCK` 表を作成し、出力ごとに1行を
+  一定の順序でロックします。これにより、同じ出力に書き込むsqlappの実行どうしを排他します。
+  ほかのプログラムは止めません。この名前は予約されています。
+- `lockTimeout` はセッションのロック待機時間をミリ秒単位で設定します（既定は3秒）。HANAのロック待機
+  タイムアウトやデッドロックはトランザクション全体をロールバックし、実行は失敗します。
+- 行はローカル一時列テーブルにステージします。出力の型へのキャストで値が変わる場合は拒否します。
+  宣言していない浮動小数点の `DECIMAL` 列や、HANAが比較で無視する末尾の空白を含む文字列も対象です。
+  `DECIMAL` 列には精度を宣言してください。
+- 列や主キーの変更、既存の列が変わるビュー、ビューとテーブルの種類の変更は拒否します。
+  `rebuildStructure` とツリーステップには対応していません。被参照外部キー、ユーザートリガー、
+  システムバージョニングやアプリケーション時間の期間、構造化権限チェック、マスク列・生成列・ID列・
+  隠し列、シリーズデータ、スキーマの柔軟性、レプリケーションのいずれかを持つテーブルは拒否します。
+  計算ビュー、列ビュー、パラメーター付きのビュー、キャッシュ付きのビューも拒否します。
+- 宣言できる型はBOOLEAN、TINYINT、SMALLINT、INT、BIGINT、REAL、DOUBLE、DECIMAL、NUMERIC、VARCHAR、
+  NVARCHAR、VARBINARY、DATE、TIME、SECONDDATE、TIMESTAMPです。VIEWモデルにはパラメーターのない
+  SQLが必要です。文字列のモデルパラメーターは5000文字までです。名前は常に引用符で囲みます。
+- SAP HANAには完了したトランザクションを照会する手段がないため、証跡に `transactionId` はありません。
+  コミット応答が失われた場合は手動で照合してください。
+
+## Firebirdのモデル {#firebird-models}
+
+Firebird 3.0以降（`sqlapp-core-firebird`）では、同じコマンド・Gradleタスクから
+VIEW、TABLE、INCREMENTALモデルを実行できます。FirebirdはDDLをトランザクションとともに確定し、
+同じトランザクション内で先に作成した表、ビュー、列を後の文から使えません。
+そのため自動コミット接続で実行し、DDLは文ごとに確定します。各モデルの行と増分リネージは、
+モデル単位の1つのDMLトランザクションでまとめて公開します。後続のモデルやデータテストが失敗しても、
+それより前に公開したモデルは残ります。
+
+- Firebirdにはスキーマがないため、`schema`を指定したモデルは拒否します。
+  データベースの既定文字セットはUTF8である必要があります。
+- 各出力には`sqlapp-firebird-table:1 id=<hash> owner=<uuid>`のようなコメント
+  （ビューは`sqlapp-firebird-view:1 id=<hash>`）を付けます。マーカーのない関係や
+  名前を変えた関係は拒否します。増分リネージは`SQLAPP_TRANSFORM_STATE`表に保持し、
+  行と一緒に変更します。この名前は予約済みです。
+- FirebirdにはTRUNCATEがありません。`AUTO`はDELETEとINSERTで行を置き換え、
+  明示的な`TRUNCATE`は拒否します。INCREMENTALは宣言した主キーでMERGEします。
+- `lockTimeout`は拒否します。ロック待機は接続のJaybirdトランザクションパラメーター
+  （例: `isc_tpb_lock_timeout`）に従います。sqlappは実行間のロックを取らないため、
+  出力への書き込みは呼び出し側で調整してください。
+- 行は接続ごとに内容が分かれるグローバル一時表（`ON COMMIT PRESERVE ROWS`）にステージングし、
+  モデルごとに削除します。出力の型へのキャストで値が変わる場合は拒否します。
+  Firebirdが比較で無視する末尾空白を持つテキストも対象です。
+- DDLはロールバックできないため、既存の列が変わるビューは`CREATE OR ALTER VIEW`の実行前に拒否します。
+  末尾への列の追加は許可します。表の列や主キーの変更、ビューと表の種類の変更は拒否し、
+  `rebuildStructure`とツリーステップは未対応です。ユーザートリガー、参照される外部キー、
+  計算列・識別列、外部ファイルを持つ表は拒否します。
+- 宣言できる型はBOOLEAN、SMALLINT、INT、BIGINT、REAL、DOUBLE、DECIMAL、NUMERIC、
+  CHAR、VARCHAR、VARBINARY、DATE、TIME、TIMESTAMPで、Firebird 4.0以降では
+  TIME / TIMESTAMP WITH TIME ZONEも使えます。テキストとバイナリの列には長さが必要です。
+  識別子はFirebird 3.0では31バイト、4.0以降では63文字までです。VIEWモデルはパラメーターのないSQLが必要です。
+  Firebirdは型のないパラメーターを記述できないため、バインドパラメーターは値から決めた型にキャストします。
+  名前は常に引用符で囲みます。
+- 公開に失敗した場合や結果が不確定な場合は、結果種別付きの`FirebirdModelPublicationException`を送出します。
+  再実行の前に出力とリネージを確認してください。
+
+コンテナテストはFirebird 3.0.10、4.0.2、5.0で実行しています。
+
+## Informixのモデル {#informix-models}
+
+IBM Informix 12.10以降（`sqlapp-core-informix`）では、同じコマンド・Gradleタスクから
+VIEW、TABLE、INCREMENTALモデルを実行できます。ログ付きデータベースではInformixのDDLは
+トランザクションに含まれるため、作成した出力、所有権の行、行、リネージ、データテストを
+1つのトランザクションとしてまとめてコミットまたはロールバックします。
+
+- データベースはログ付き（`CREATE DATABASE ... WITH LOG`）で、MODE ANSIでない必要があります。
+  識別子はすべて引用符で囲むため、`DELIMIDENT=Y`で接続してください。例:
+  `jdbc:informix-sqli://host:9088/mart:INFORMIXSERVER=informix;DELIMIDENT=Y`
+- `schema`は所有者です。省略すると、接続ユーザーが出力を所有します。
+  Informixのデータベースでは、所有者が違っても表名は一意です。
+- Informixにはオブジェクトのコメントがありません。所有権とリネージは`SQLAPP_TRANSFORM_STATE`表に保持します。
+  出力ごとに、名前、sqlappが作成した`systables.tabid`、増分リネージを1行で記録します。
+  一致する行のない関係は拒否します。この名前は予約済みです。
+- 同じ行を実行のロックにも使います。実行は出力ごとに1行を一定の順序でロックするため、
+  同じ出力に書き込むsqlappの実行同士は排他されます。他の書き込みはブロックしません。
+  `lockTimeout`は`SET LOCK MODE TO WAIT`を秒単位の整数で設定し（既定は3秒）、
+  実行後に元のロックモードへ戻します。
+- `AUTO`はDELETEとINSERTで行を置き換えます。明示的な`TRUNCATE`は拒否します。
+  Informixでは、トランザクション内のTRUNCATEの後に文を実行できないためです。
+  INCREMENTALは宣言した主キーでMERGEします。
+- 行は一時表（`WITH NO LOG`）にステージングします。出力の型へのキャストで値が変わる場合は拒否します。
+  Informixが切り詰めるテキストや、比較で無視する末尾空白を持つテキストも対象です。
+- Informixには`CREATE OR REPLACE VIEW`がありません。ビューは実行内で削除してから、
+  クエリーから取った列名で作り直します。既存の列は残す必要があり（末尾への列の追加は可能）、
+  付与されていた権限は再付与します。依存するビューがあるビュー（DROP VIEWで一緒に削除されるため）、
+  列レベルの権限、別のユーザーが付与した権限を持つビューは拒否します。
+- 表の列や主キーの変更、ビューと表の種類の変更は拒否し、`rebuildStructure`とツリーステップは未対応です。
+  トリガー、参照される外部キー、SERIAL列、フラグメンテーションを持つ表とRAW（ログなし）表は拒否します。
+- 宣言できる型はBOOLEAN、SMALLINT、INT、BIGINT、REAL、DOUBLE、DECIMAL、NUMERIC、CHAR、
+  VARCHAR（255まで）、LONGVARCHAR（`LVARCHAR`）、NCHAR、NVARCHAR、DATE、TIME、DATETIME、TIMESTAMPです。
+  テキスト列には長さが必要です。Informixの`DECIMAL(p)`は浮動小数点のため、スケールなしで宣言した
+  `DECIMAL`はスケール0になり、宣言のない浮動小数点DECIMALの結果は拒否します。
+  VIEWモデルはパラメーターのないSQLが必要で、バインドパラメーターは値から決めた型にキャストします。
+  識別子は128バイトまでです。
+- Informixには完了したトランザクションの結果を照会する手段がないため、証跡に`transactionId`はありません。
+  コミット応答が失われた場合は手動で突き合わせてください。
+
+コンテナテストはInformix 12.10.FC12、14.10.FC9、15.0.1.0.3で実行しています。
+
+## Verticaのモデル {#vertica-models}
+
+Vertica 25.1以降（`sqlapp-core-vertica`）では、同じコマンド・Gradleタスクから
+VIEW、TABLE、INCREMENTALモデルを実行できます。VerticaはDDL文のたびに実行中のトランザクションを
+コミットするため、実行には自動コミットの接続を使います。DDL文はそれぞれコミットされ、
+各モデルの行と増分リネージは、モデルごとのDMLトランザクション1つでまとめて公開します。
+後のモデルやデータテストが失敗しても、それより前に公開したモデルは残ります。
+
+- `schema`を省略すると、接続のカレントスキーマ（search pathの先頭のスキーマ。例:
+  `jdbc:vertica://host:5433/VMart?SearchPath=mart`）に出力します。
+  Verticaは引用符で囲んだ名前も大文字小文字を区別せずに比較するため、`order`という名前のモデルは
+  既存の`"Order"`を指します。
+- 各出力には`sqlapp-vertica-table:1 id=<hash> owner=<uuid>`のようなコメントを付けます
+  （ビューは`sqlapp-vertica-view:1 id=<hash>`）。マーカーのない関係や名前を変えた関係は拒否します。
+  `CREATE OR REPLACE VIEW`はビューのコメントを消すため、sqlappは置き換えのたびにマーカーを書き直します。
+  書き直しに失敗した場合は、実行すべき`COMMENT ON VIEW`文をエラーに示します。
+  増分リネージは出力と同じスキーマの`SQLAPP_TRANSFORM_STATE`表に保持し、行と一緒に変更します。
+  この名前は予約済みです。
+- `AUTO`はDELETEとINSERTで行を置き換えます。明示的な`TRUNCATE`は拒否します。
+  VerticaはTRUNCATEをその場でコミットし、リネージと一緒に公開できないためです。
+  INCREMENTALは宣言した主キーでMERGEします。
+- `lockTimeout`は、各モデルの構築中だけ`ALTER SESSION SET LockTimeout`を秒単位の整数で設定し、
+  構築後にセッションの値へ戻します。指定しない場合はセッションの値に従います。
+  sqlappは実行をまたいだロックを取らないため、出力への書き込みは呼び出し側で調整してください。
+- 行はローカル一時表（`ON COMMIT PRESERVE ROWS`）にステージングし、モデルごとに削除します。
+  出力の型へのキャストで値が変わる場合は拒否します。Verticaが切り詰めるテキストや、
+  丸める数値・時刻も対象です。
+- DDLはロールバックできないため、既存の列が変わるビューは`CREATE OR REPLACE VIEW`の前に拒否します
+  （末尾への列の追加は可能）。ビューの権限は残ります。互換性のある表は、プロジェクション、権限、
+  依存するビューを保ちます。表の列や主キーの変更、ビューと表の種類の変更は拒否し、
+  `rebuildStructure`とツリーステップは未対応です。一時表、フレックス表、外部表、
+  不変行（immutable rows）を持つ表、ライブ集約プロジェクション、IDENTITY・AUTO_INCREMENT列、
+  SET USING・DEFAULT USING列、参照される外部キー、アクセスポリシーを持つ表は拒否します。
+- 宣言できる型はBOOLEAN、TINYINT、SMALLINT、INT、BIGINT（いずれもVerticaの64ビットINTEGERとして格納）、
+  REAL、FLOAT、DOUBLE（DOUBLE PRECISIONとして格納）、DECIMAL、NUMERIC、CHAR、VARCHAR、BINARY、
+  VARBINARY（65000バイトまで）、LONGVARCHAR、LONGVARBINARY、DATE、TIME、TIMESTAMP、
+  タイムゾーン付きのTIMEとTIMESTAMPです。テキストとバイナリの長さはバイト数で、宣言が必要です。
+  UUIDの値はモデルのSELECTでテキストに変換してください。
+  識別子は128バイトまでです。VIEWモデルはパラメーターのないSQLが必要です。Verticaは型のない
+  パラメーターを記述できないため、バインドパラメーターは値から決めた型にキャストします。
+  名前は常に引用符で囲みます。
+- 公開に失敗した場合や結果が不確かな場合は、結果を示す`VerticaModelPublicationException`を送出します。
+  再実行の前に、出力とそのリネージを確認してください。
+
+コンテナテストはVertica 25.1.0で実行しています。テストできる公開イメージがないため、
+それより前のVerticaは拒否します。

@@ -6,17 +6,17 @@ import java.util.UUID;
 
 import org.hsqldb.jdbc.JDBCDataSource;
 
-import com.sqlapp.data.db.command.migration.bulk.BulkMigration;
-import com.sqlapp.data.db.dialect.DialectResolver;
-import com.sqlapp.data.db.sql.SqlType;
-import com.sqlapp.data.schemas.Catalog;
-import com.sqlapp.data.schemas.Schema;
-import com.sqlapp.data.schemas.SchemaUtils;
-import com.sqlapp.data.schemas.Table;
-import com.sqlapp.jdbc.bulk.BulkInsertResolver;
-import com.sqlapp.jdbc.bulk.BulkOption;
-import com.sqlapp.jdbc.bulk.BulkUpsertOption;
-import com.sqlapp.jdbc.bulk.BulkUpsertResolver;
+import dev.sqlapp.data.db.command.migration.bulk.BulkMigration;
+import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Catalog;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.SchemaUtils;
+import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.bulk.BulkInsertResolver;
+import dev.sqlapp.jdbc.bulk.BulkOption;
+import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
+import dev.sqlapp.jdbc.bulk.BulkUpsertResolver;
 
 /** Runs only against two newly created, process-local HSQL memory databases. */
 public class MigrateDemo {

@@ -62,7 +62,7 @@ command.run();
 var report = command.getReport();
 ```
 
-`com.sqlapp.data.db.command.migration.assessment` からコマンドをインポートします。 `getReport()` は各実行の開始時にリセットされ、レポートが書き込まれた後にのみ設定されます。その後ブロッカー ゲートが失敗した場合でも、引き続き利用できます。
+`dev.sqlapp.data.db.command.migration.assessment` からコマンドをインポートします。 `getReport()` は各実行の開始時にリセットされ、レポートが書き込まれた後にのみ設定されます。その後ブロッカー ゲートが失敗した場合でも、引き続き利用できます。
 
 以前の `assessAccessOracleMigration` タスクと `AssessAccessOracleMigrationCommand` は、同じ汎用実装の Oracle プリセット互換性エイリアスのままです。
 

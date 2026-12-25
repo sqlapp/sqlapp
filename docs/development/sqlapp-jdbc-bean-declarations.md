@@ -184,6 +184,38 @@ kind supports equivalent nonkey semantics and has tests. Fail unsupported target
 before emitting runnable DDL; no automatic emulation or new support claim follows
 from the annotation alone.
 
+Implemented (2026-12-24), stage 1b:
+
+- `DbIndex` has `where`, `noWhere`, `includes` and `noIncludes` with the tables
+  above. A declared index starts from a clone of the baseline index, so its kind,
+  vendor options and unstated predicate or payload survive key and uniqueness
+  changes. A new predicate is checked against the baseline like a CHECK
+  condition, with the same provenance rule and `EXPRESSION_AS_WRITTEN` and
+  `EXPRESSION_REPLACED` notes. Included columns are written in ordinal column-name
+  order. Duplicate detection compares keys, uniqueness, predicate and included
+  columns as a set.
+- `IndexCollection.find` first matches a name anywhere in the collection, then
+  falls back to the one index of the same keys, uniqueness, kind, predicate and
+  included columns; several candidates match none. It is also the duplicate check
+  of `addAll`, so same-key indexes that differ in predicate or payload are no
+  longer dropped there. `Index.equals` compares included columns as a set, so
+  their order alone changes no SQL. A column rename now also renames included
+  column references; it previously renamed the key columns a second time instead.
+- `AbstractCreateIndexFactory.handlesWhere(Index)` and `handlesIncludes(Index)`
+  state whether a factory writes or rejects the feature itself. The base
+  `createSql`, `addObjectDetail` and every dialect override of `addObjectDetail`
+  call `checkFeatures`, which rejects what the factory would leave out. This now
+  rejects instead of dropping on H2, HSQLDB, MySQL and MariaDB (predicates),
+  Oracle, SAP HANA, Informix, Access, Db2 for Linux, UNIX and Windows, PostgreSQL
+  before 11 (included columns), SQL Server 2000 (both) and 2005 (predicates), and
+  Dr.Sum (included columns);
+  dialects that already wrote or rejected a feature keep their behavior and
+  messages. The compiler generates the index SQL with the target dialect, so the
+  failure is a declaration error.
+- Deviation: no note reports that SQL Server makes an index with included columns
+  and no kind nonclustered; sqlapp leaves the kind unset and the database default
+  applies.
+
 ### CHECK constraints
 
 Proposed repeatable type annotation: `DbCheck(name, expression)`. Both elements
@@ -193,6 +225,20 @@ the author's responsibility inside the expression. Store it in the existing CHEC
 constraint model; the dialect generates surrounding DDL. Do not execute expressions
 while compiling or claim cross-database equivalence. Duplicate names, conflicting
 supplements and unsupported target capabilities fail with object-specific diagnostics.
+
+Implemented (2026-12-24): `DbCheck`, compiled by `SchemaDeclarationCompiler` into
+`CheckConstraint`, with the report codes `EXPRESSION_AS_WRITTEN` and
+`EXPRESSION_ON_RENAMED_TABLE` and the user guide in
+[Java schema declarations](../gradle-plugin/java-schema.md#check-constraints).
+A leading CHECK keyword is rejected. A baseline CHECK of the same name is kept when
+`ExpressionTexts` judges the text `SAME_TEXT`; `TEXT_DIFFERENT` or a baseline
+without an expression fails. With a verified `baselineReportFile`
+(`BaselineProvenance.DECLARATION_CANDIDATE`), a `TEXT_DIFFERENT` condition of a
+constraint that the previous scope manages replaces the constraint and reports
+`EXPRESSION_REPLACED`; any other baseline is exported/unknown. No dialect
+capability check exists yet: generation relies on the SQL factories, and products
+that accept but do not enforce CHECK (for example MySQL before 8.0.16) are not
+detected.
 
 SQL predicate and CHECK expression text is preserved as authored. `nameCase`,
 property-to-column mapping and column rename declarations do not rewrite identifiers
@@ -258,6 +304,39 @@ The association feeds the existing column/sequence model and runtime generator;
 an unsupported dialect/default-generation combination fails rather than silently
 changing to identity or generating a per-row SELECT. Do not reset a live sequence
 from a declared start or diff its changing next value during normal ALTER generation.
+
+Implemented (2026-12-24): `DbSequence`, `ManagedScope.sequences()` with
+`ManagedSequence`, `SchemaDrop.Kind.SEQUENCE` and `SchemaDrop.sequence(...)`, and
+version 2 of `managed-scope.yaml` and `dropsFile` in `JavaSchemaFiles`, with the
+user guide in [Java schema declarations](../gradle-plugin/java-schema.md#sequences).
+Declarations are applied after the supplements; a value that a supplement states
+differently is an error. A specified start of a sequence in the baseline is kept
+and reported as `SEQUENCE_START_KEPT`; unstated values of a new sequence are
+reported as `SEQUENCE_DATABASE_DEFAULTS`. The capability check asks the dialect
+for CREATE SEQUENCE SQL instead of `supportsSequence()`, which Cockroach,
+Firebird, HSQLDB, Spanner and Vertica do not override. Known uses are columns
+naming the sequence, defaults and formulas mentioning its name, and statements or
+definitions of other schema objects mentioning it; they block a drop. Ordering
+differs from this proposal: dialects order schema diffs differently (the shared
+`AbstractAlterSchemaFactory` emits sequence changes before tables, and
+PostgreSQL moves every DROP first), so a drop also fails when the same run removes
+the uses, and the user drops the sequence in a following migration. CREATE needs
+no change: sequences already precede tables. Generating CREATE SQL for an unnamed
+Schema no longer emits a bare `CREATE SCHEMA` in the shared factory. Of the
+dialect overrides, those of `addCreateObject` (ClickHouse, Cockroach, Databricks,
+MySQL, Oracle) and PostgreSQL's `addCreateSchema` go through it; Spanner and
+Informix already emit nothing; SQLite still rejects an unnamed schema with an
+actionable error, so it needs a `defaultSchema` such as `main`.
+
+`DbGenerated(sequence)` takes `NAME` or `SCHEMA.NAME`. It is resolved after the
+sequence declarations, in the table's schema first and then in all schemas, with
+an exact-case match preferred among case-insensitive ones; unknown, ambiguous and
+identity-plus-sequence references fail. The column gets `sequenceName`, and
+`sequenceSchemaName` only for another schema; `EntityWriter` now uses that schema
+when it fetches values. When the dialect has no sequence preallocation, the
+column must appear with the sequence in the dialect's CREATE TABLE SQL (a
+default, or HSQLDB's `GENERATED BY DEFAULT AS SEQUENCE`); otherwise compilation
+fails instead of inserting NULL. Preallocation does not add a database default.
 
 ## Audit-value annotations
 
@@ -440,12 +519,13 @@ text as `INDETERMINATE`, not proof of semantic drift. That is verification behav
 not SQL normalization and not a rule currently used by diff SQL generation.
 Do not claim the DDL risk analyzer or ordinary diff already suppresses such changes.
 
-Move that classification into one shared sqlapp-core component. Given a baseline
-and a candidate object, it separates decided property differences from text-only
-DEFAULT, CHECK, index-predicate and view-statement differences. `SchemaDriftAnalyzer`
-uses it with unchanged findings, and the Bean generation rules below use the same
-component, so verification and generation agree on what an expression-text
-difference is. Do not add a second classifier in sqlapp-jdbc or sqlapp-command.
+That classification is the shared sqlapp-core component `ExpressionTexts`
+(implemented). For a changed property of a column, constraint, index or view it
+returns `NOT_EXPRESSION`, `SAME_TEXT` or `TEXT_DIFFERENT` with both texts.
+`SchemaDriftAnalyzer` uses it with unchanged findings, and the Bean generation
+rules below must use the same component, so verification and generation agree on
+what an expression-text difference is. Do not add a second classifier in
+sqlapp-jdbc or sqlapp-command.
 
 When managing existing WHERE or CHECK expressions, use the previous reviewed
 declaration candidate as the baseline for change generation. Introduce optional
@@ -473,6 +553,19 @@ unchanged declaration candidate must emit no DDL even if the server rewrote the
 expression. This is a Bean-generation boundary rule, not a global change to diff
 semantics or proof that live text differences are harmless.
 
+Implemented (2026-12-24) for CHECK constraints: `BaselineProvenance`,
+`SchemaDeclaration.compile(baseline, scope, provenance)`, the command/task
+`baselineReportFile`, and `baselineProvenance` plus `baselineReportSha256` in the
+report. The report must be a `sqlapp.java-schema-report` of format version 1
+whose recorded `candidate-schema.xml` SHA-256 equals the baseline with LF line
+ends. An intended change applies only to an expression in the previous managed
+scope; an unmanaged expression of a candidate baseline is treated as exported.
+On a compile or SQL failure the command writes only a `FAILED` report with
+`executablePlan: false`, the stage, errors and the notes found so far, plus
+`partial-candidate-schema.xml` when there is a candidate; it removes the earlier
+candidate, scope and SQL, and a `FAILED` report is not accepted as
+`baselineReportFile`. Configuration errors still write nothing.
+
 Using the shared classifier for general `diffSchemaXml` SQL and in `DdlRiskAnalyzer`
 is a separate follow-up decision. It changes existing diff and risk outcomes
 outside Bean declarations and needs its own compatibility notes. Until then, the
@@ -487,9 +580,12 @@ product, major/minor version and declared-text fingerprint. With that record, a
 text-only difference becomes a decided equal or changed outcome for both
 generation and drift verification. Its accuracy depends on each reader returning
 expressions without loss, so per-dialect read-back tests on real engines are the
-main cost; they need explicit authorization. If this delivery normalizes text
-offline at all, limit it to whitespace outside literals, quoted identifiers and
-comments. Do not strip parentheses, change case or rewrite literals or casts offline.
+main cost; they need explicit authorization. Offline normalization stays the
+existing trivial one: whitespace outside single- or double-quoted text, whitespace
+next to parentheses and commas, and parentheses enclosing the whole expression.
+It does not recognize comments or bracket/backtick identifiers. Do not add further
+offline rules such as removing inner parentheses, changing case or rewriting
+literals or casts.
 
 Preserve undeclared objects and unspecified attributes. Removing an annotation,
 property or class alone is not a DROP. Drops use existing explicit declarations
@@ -526,6 +622,19 @@ algorithm in reports and document the one-time identity change on adoption.
 Do not serialize actor values or provider secrets.
 Equivalent inputs produce deterministic artifacts; no timestamps or personal paths
 are added to generated configuration fingerprints.
+
+Implemented (2026-12-24) for the structural part: `structuralFingerprint()` with
+`FINGERPRINT_VERSION` 2 replaces `fingerprint()`. Per mapping it hashes the type
+name, table, schema and catalog; the type's `DbTable`, `DbUnique`, `DbIndex`,
+`DbForeignKey`, `DbCheck` and `DbSequence`; and for each property that becomes a
+column, its name, Java type, mapped column name, id position, generated flag and
+its `DbColumn`, `DbId` and `DbGenerated`. Annotation values are hashed element by
+element, not by `toString()`. `DbVersion`, `DbChildren`, excluded properties'
+annotations and `describe()` are not hashed; excluding a property is hashed by
+leaving it out. Report format version 2 records `structuralFingerprint`,
+`fingerprintVersion` and `status`; version 1 reports are still accepted as
+`baselineReportFile`. The runtime-policy fingerprint arrives with the audit
+annotations of stage 2, which are its only input.
 
 ## Example
 
@@ -633,8 +742,8 @@ engines, separately authorized; fixture text alone is not real-engine evidence.
 Test the shared expression-text classifier directly, verify that existing
 `SchemaDriftAnalyzerTest` findings stay unchanged after the move, and verify that
 Bean generation and drift verification classify the same fixtures identically.
-If offline whitespace normalization is added, cover whitespace inside literals,
-quoted identifiers and comments, which must stay significant.
+Keep whitespace inside quoted literals and double-quoted identifiers significant,
+and keep case and inner-parenthesis differences as `TEXT_DIFFERENT`.
 Test sequence flag/value combinations including explicit zero start, negative
 start/increment, invalid zero increment and unstated baseline preservation.
 Stage 2 tests combined-role rejection, historical DTO insertion preserving audit

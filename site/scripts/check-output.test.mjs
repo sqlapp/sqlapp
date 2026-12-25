@@ -14,24 +14,24 @@ test('check base path, missing assets, fragment targets and relative demo naviga
     const script = path.join(root, 'scripts/check-output.mjs');
     fs.copyFileSync(new URL('./check-output.mjs', import.meta.url), script);
     const page = path.join(dist, 'index.html');
-    fs.writeFileSync(page, '<h1 id="start">Start</h1><a href="/sqlapp/demos/index.html">Demo</a>');
+    fs.writeFileSync(page, '<h1 id="start">Start</h1><a href="/demos/index.html">Demo</a>');
     fs.writeFileSync(path.join(dist, 'demos/index.html'), '<a href="../index.html#start">Home</a>');
     const run = () => spawnSync(process.execPath, [script], { encoding: 'utf8' });
     assert.equal(run().status, 0);
-    fs.appendFileSync(page, '<img src="/sqlapp/missing.svg">');
-    assert.match(run().stderr, /missing \/sqlapp\/missing.svg/);
+    fs.appendFileSync(page, '<img src="/missing.svg">');
+    assert.match(run().stderr, /missing \/missing.svg/);
     fs.writeFileSync(page, '<a href="/wrong/">Wrong base</a>');
-    assert.match(run().stderr, /outside base/);
+    assert.match(run().stderr, /missing \/wrong\//);
     fs.writeFileSync(page, '<a href="#missing">Bad fragment</a>');
     assert.match(run().stderr, /missing anchor/);
     fs.writeFileSync(page, `
       <template class="diagram-source">&lt;a href='../tables/missing.html'&gt;Example&lt;/a&gt;</template>
       <p>href="missing-text.html"</p>
       <!-- <a href="missing-comment.html">Comment</a> -->
-      <script src="/sqlapp/existing.js">const example = '<a href="missing-script.html">';</script>
+      <script src="/existing.js">const example = '<a href="missing-script.html">';</script>
       <style>.example::before { content: 'src="missing-style.svg"'; }</style>
       <textarea><a href="missing-textarea.html">Source</a></textarea>
-      <a title='href="missing-title.html" >' href="/sqlapp/demos/index.html">Real link</a>
+      <a title='href="missing-title.html" >' href="/demos/index.html">Real link</a>
       <h1 id="start">Start</h1>
     `);
     fs.writeFileSync(path.join(dist, 'existing.js'), '');

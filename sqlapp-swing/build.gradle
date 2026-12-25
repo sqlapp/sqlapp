@@ -1,5 +1,7 @@
+import dev.sqlapp.build.LicenseBundle
+
 plugins {
-    id 'com.sqlapp.java-library-conventions'
+    id 'dev.sqlapp.java-library-conventions'
     id 'application'
 }
 
@@ -8,6 +10,8 @@ dependencies {
     // Desktop-only appearance and syntax editing; do not leak into command/core APIs.
     implementation 'com.formdev:flatlaf:3.7.2'
     implementation 'com.fifesoft:rsyntaxtextarea:4.0.1'
+    // sqlapp libraries use log4j-api only; the application provides the backend.
+    runtimeOnly 'org.apache.logging.log4j:log4j-core:2.26.1'
     // Bundle every production dialect for metadata, comparison and planning.
     // Keep the existing bundled drivers; additional JDBC drivers are installed through the UI.
     runtimeOnly project(':sqlapp-core-db2')
@@ -27,6 +31,7 @@ dependencies {
     runtimeOnly project(':sqlapp-core-edb-oracle')
     runtimeOnly project(':sqlapp-core-alloydb')
     runtimeOnly project(':sqlapp-core-yugabyte')
+    runtimeOnly project(':sqlapp-core-opengauss')
     runtimeOnly project(':sqlapp-core-cockroach')
     runtimeOnly project(':sqlapp-core-saphana')
     runtimeOnly project(':sqlapp-core-spanner')
@@ -49,11 +54,11 @@ dependencies {
 }
 
 application {
-    mainClass = 'com.sqlapp.swing.MigrationApplication'
+    mainClass = 'dev.sqlapp.swing.MigrationApplication'
     // FlatLaf loads native libraries from the classpath (JDK 24+ restricted JNI access).
     applicationDefaultJvmArgs = ['--enable-native-access=ALL-UNNAMED']
 }
 
 // Applied scripts have their own classloader; pass the convention helper explicitly.
-ext.licenseBundle = com.sqlapp.build.LicenseBundle
+ext.licenseBundle = LicenseBundle
 apply from: 'gradle/packaging.gradle'

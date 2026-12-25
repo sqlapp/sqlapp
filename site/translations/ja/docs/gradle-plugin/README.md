@@ -1,6 +1,6 @@
 # Gradle プラグイン タスク ガイド {#gradle-plugin-task-guide}
 
-`com.sqlapp.db` プラグインは、sqlapp コマンドを Gradle タスクとして公開します。このドキュメントはワークフローのインデックスです。 [タスクリファレンス](task-reference.md) は、タスク名、タイプ、入力、出力、およびデータベース効果を所有します。実行可能なプロジェクト構成は、[`sqlapp-gradle-example`](../../examples/gradle/README.md) で維持されます。このガイドの例は、そのプロジェクトの `build.gradle.kts` および `gradle.properties` レイアウトに対してもチェックされています。
+`dev.sqlapp.db` プラグインは、sqlapp コマンドを Gradle タスクとして公開します。このドキュメントはワークフローのインデックスです。 [タスクリファレンス](task-reference.md) は、タスク名、タイプ、入力、出力、およびデータベース効果を所有します。実行可能なプロジェクト構成は、[`sqlapp-gradle-example`](../../examples/gradle/README.md) で維持されます。このガイドの例は、そのプロジェクトの `build.gradle.kts` および `gradle.properties` レイアウトに対してもチェックされています。
 
 ## ドキュメントマップ {#documentation-map}
 
@@ -59,7 +59,7 @@
 
 ```groovy
 plugins {
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 ```
 

@@ -1,10 +1,10 @@
 # 公開された成果物と依存関係の選択 {#published-artifacts-and-dependency-selection}
 
-sqlapp は、Maven グループ `com.sqlapp` で、用途ごとに分かれた成果物として公開されます。必要な API とデータベースの動作を提供する最小の組み合わせを使用します。サポートされる別の組み合わせがリリース ノートに明示的に記載されていない限り、すべての sqlapp 成果物を同じバージョンに保持してください。
+sqlapp は、Maven グループ `dev.sqlapp` で、用途ごとに分かれた成果物として公開されます。必要な API とデータベースの動作を提供する最小の組み合わせを使用します。サポートされる別の組み合わせがリリース ノートに明示的に記載されていない限り、すべての sqlapp 成果物を同じバージョンに保持してください。
 
 バージョンを変更する場合は、レビュー済みのベースラインを更新する前に、[sqlapp のアップグレード](upgrading.md) に従って、解決された依存関係グラフ、Schema XML、生成された SQL、およびデータベース変更ワークフローを確認してください。
 
-このページの例では`<sqlapp-version>`プレースホルダー(Maven XMLでは`YOUR_SQLAPP_VERSION`)を使っています。公開済みのバージョンに置き換えてください。
+このページの主な例では`<sqlapp-version>`プレースホルダー(Maven XMLでは`YOUR_SQLAPP_VERSION`)を使っています。公開済みのバージョンに置き換えてください。
 
 ## ユースケースで選ぶ {#choose-by-use-case}
 
@@ -16,7 +16,7 @@ sqlapp は、Maven グループ `com.sqlapp` で、用途ごとに分かれた�
  | Java から SQL とオブジェクトの書き込みを実行します (実験的) | `sqlapp-jdbc` と必要なDialectおよび JDBC ドライバー | 
  | Spring または Spring Boot アプリケーションで同じことを行います | `sqlapp-jdbc-spring` または `sqlapp-jdbc-spring-boot-starter` | 
  | Parquetファイルを読み書きする | `sqlapp-core`（`sqlapp-jdbc` にも含まれます） |
- | Gradle タスクを使用する | `com.sqlapp.db` を適用し、必要なDialectと JDBC ドライバーをタスク ランタイム クラスパスに追加します。 | 
+ | Gradle タスクを使用する | `dev.sqlapp.db` を適用し、必要なDialectと JDBC ドライバーをタスク ランタイム クラスパスに追加します。 |
  | 現在の ELK ベースの ER 図を直接生成します | `sqlapp-elk-svg` | 
  | sqlapp テスト ヘルパーを再利用する | `sqlapp-core-test` テスト構成のみ | 
 
@@ -24,7 +24,7 @@ sqlapp は、Maven グループ `com.sqlapp` で、用途ごとに分かれた�
 
 ## モジュール用に公開されたファイル {#files-published-for-a-module}
 
-リポジトリの Maven 公開規則を使用する各モジュールは、Java コンポーネントから構築され、同じ `com.sqlapp` グループとプロジェクト バージョンを公開します。リリースには次の内容が含まれます。
+リポジトリの Maven 公開規則を使用する各モジュールは、Java コンポーネントから構築され、同じ `dev.sqlapp` グループとプロジェクト バージョンを公開します。リリースには次の内容が含まれます。
 
  | ファイル | 目的 | 
 |---|---|
@@ -37,7 +37,57 @@ sqlapp は、Maven グループ `com.sqlapp` で、用途ごとに分かれた�
 
 ソースと Javadoc アーカイブは添付ファイルであり、実行時に必要な依存関係ではありません。 IDE は通常、オンデマンドでそれらをダウンロードします。通常の JAR は、Dialectとプロバイダーの検出に使用される `META-INF/services` リソースを保持します。
 
-リポジトリのセントラル ポータルの集約には、コア、コマンド、`sqlapp-jdbc` とその Spring モジュール、テスト サポート、データベース Dialect、レンダラー、および `sqlapp-gradle-plugin` が含まれます。内部の `sqlapp-core-dialect-test` 統合プロジェクトは意図的に除外されています。
+リポジトリのセントラル ポータルの集約には、`sqlapp-bom`、コア、コマンド、`sqlapp-jdbc` とその Spring モジュール、テスト サポート、データベース Dialect、レンダラー、および `sqlapp-gradle-plugin` が含まれます。内部の `sqlapp-core-dialect-test` 統合プロジェクトは意図的に除外されています。
+
+### BOMでバージョンを揃える {#align-versions-with-the-bom}
+
+`dev.sqlapp:sqlapp-bom` をインポートすると、公開対象の全sqlappモジュールで同じバージョンを選べます。
+必要なモジュールだけを追加してください。BOMが提供するのはバージョン制約であり、実行時依存関係ではありません。
+BOM自身、内部の統合テスト、デスクトップアプリケーションは対象外です。
+外部のJDBCドライバーとGradleプラグインIDのバージョンも管理しません。
+
+Gradle:
+
+```groovy
+dependencies {
+    implementation platform('dev.sqlapp:sqlapp-bom:0.1.0')
+    implementation 'dev.sqlapp:sqlapp-core'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres'
+    runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
+}
+```
+
+Maven:
+
+```xml
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>dev.sqlapp</groupId>
+            <artifactId>sqlapp-bom</artifactId>
+            <version>0.1.0</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+<dependencies>
+    <dependency>
+        <groupId>dev.sqlapp</groupId>
+        <artifactId>sqlapp-core</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>dev.sqlapp</groupId>
+        <artifactId>sqlapp-core-postgres</artifactId>
+        <scope>runtime</scope>
+    </dependency>
+</dependencies>
+```
+
+BOMはPOMとGradleモジュールメタデータ、および署名とチェックサムを公開します。
+バイナリ、ソース、JavadocのJARはありません。以下の例のように各モジュールへ明示的に
+バージョンを指定する方法も引き続き使えます。利用するリポジトリで取得できるリリースの
+BOMバージョンを指定してください。`0.1.0` が新しい名前空間のリリース系列の開始です。
 
 ### Gradle プラグインの公開 {#gradle-plugin-publication}
 
@@ -45,7 +95,7 @@ sqlapp は、Maven グループ `com.sqlapp` で、用途ごとに分かれた�
 
 ```groovy
 plugins {
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 ```
 
@@ -65,7 +115,7 @@ plugins {
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
+    implementation 'dev.sqlapp:sqlapp-core:<sqlapp-version>'
 }
 ```
 
@@ -75,8 +125,8 @@ dependencies {
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    implementation 'dev.sqlapp:sqlapp-core:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -87,8 +137,8 @@ dependencies {
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-command:<sqlapp-version>'
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    implementation 'dev.sqlapp:sqlapp-command:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -100,11 +150,11 @@ dependencies {
 ```groovy
 plugins {
     id 'java'
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -115,7 +165,7 @@ sqlapp タスクは、Java プロジェクトの `runtimeClasspath` を使用し
 
 ```groovy
 dependencies {
-    testImplementation 'com.sqlapp:sqlapp-core-test:<sqlapp-version>'
+    testImplementation 'dev.sqlapp:sqlapp-core-test:<sqlapp-version>'
 }
 ```
 
@@ -125,16 +175,17 @@ dependencies {
 
  | 成果物 | 目的 | 重要な推移的な sqlapp 依存関係 | 
 |---|---|---|
+| `sqlapp-bom` | Maven BOMまたはGradleプラットフォームによるバージョンの統一 | なし。制約のみ |
  | `sqlapp-core` | Schema モデル、共通コンバータ、JDBC および SQL 基盤 | なし | 
  | `sqlapp-command` | ファイル処理、HTML、データ、生成、同期、移行コマンド | `sqlapp-core`, `sqlapp-jdbc`, `sqlapp-elk-svg` |
  | `sqlapp-jdbc` | [SQLクライアント](data/sqlapp-jdbc.md)と Java による Schema 宣言 (実験的) | `sqlapp-core` | 
  | `sqlapp-jdbc-spring` | `sqlapp-jdbc` 用の Spring トランザクションと例外変換 | `sqlapp-jdbc` | 
  | `sqlapp-jdbc-spring-boot-starter` | クライアントの Spring Boot 自動構成 | `sqlapp-jdbc-spring` | 
- | `sqlapp-gradle-plugin` | ID `com.sqlapp.db` のプラグイン実装 | `sqlapp-command`; MDB、SQLite、DuckDB、ClickHouse Dialectも含まれます | 
+ | `sqlapp-gradle-plugin` | ID `dev.sqlapp.db` のプラグイン実装 | `sqlapp-command`; MDB、SQLite、DuckDB、ClickHouse Dialectも含まれます |
  | `sqlapp-elk-svg` | 現在の ELK ベースの SVG ER レンダラー | `sqlapp-core` | 
  | `sqlapp-core-test` | 共有テストフィクスチャとユーティリティ | `sqlapp-core` | 
 
-Gradle プラグインは通常、`plugins` ブロックとともに適用する必要があります。 `com.sqlapp:sqlapp-gradle-plugin` への直接の依存関係は、通常のビルド構成ではなく、プラグイン開発または高度な埋め込みを目的としています。
+Gradle プラグインは通常、`plugins` ブロックとともに適用する必要があります。 `dev.sqlapp:sqlapp-gradle-plugin` への直接の依存関係は、通常のビルド構成ではなく、プラグイン開発または高度な埋め込みを目的としています。
 
 ## データベースDialect成果物 {#database-dialect-artifacts}
 
@@ -165,6 +216,7 @@ Gradle プラグインは通常、`plugins` ブロックとともに適用する
  | Aurora PostgreSQL (実験的) | `sqlapp-core-aurora-postgres` | `sqlapp-core-postgres` を再利用します。追加のドライバーは必要ありません。 [Aurora の実行は未検証です](../sqlapp-core-aurora-postgres/README.md) | 
  | Aurora MySQL (実験的) | `sqlapp-core-aurora-mysql` | `sqlapp-core-mysql` を再利用します。追加のドライバーは必要ありません。 [Aurora の実行は未検証です](../sqlapp-core-aurora-mysql/README.md) | 
  | YugabyteDB YSQL | `sqlapp-core-yugabyte` | `sqlapp-core-postgres` を再利用します。追加のドライバーはありません | 
+ | openGauss | `sqlapp-core-opengauss` | `sqlapp-core-postgres` とその PostgreSQL JDBC ドライバーを再利用します。[md5 認証が必要です](../sqlapp-core-opengauss/README.md) | 
  | CockroachDB | `sqlapp-core-cockroach` | `sqlapp-core-postgres` を再利用します。追加のドライバーはありません | 
  | PostgreSQL | `sqlapp-core-postgres` | PostgreSQL JDBC ドライバー | 
  | SAP HANA | `sqlapp-core-saphana` | なし | 
@@ -192,12 +244,12 @@ Maven での同じ PostgreSQL Java API セットアップは次のとおりで�
 ```xml
 <dependencies>
   <dependency>
-    <groupId>com.sqlapp</groupId>
+    <groupId>dev.sqlapp</groupId>
     <artifactId>sqlapp-core</artifactId>
     <version>YOUR_SQLAPP_VERSION</version>
   </dependency>
   <dependency>
-    <groupId>com.sqlapp</groupId>
+    <groupId>dev.sqlapp</groupId>
     <artifactId>sqlapp-core-postgres</artifactId>
     <version>YOUR_SQLAPP_VERSION</version>
     <scope>runtime</scope>

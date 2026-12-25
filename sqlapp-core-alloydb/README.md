@@ -18,8 +18,8 @@ but the tested public registry had neither `18.3.0` nor `18.1.0`; no unexecuted
 
 ### Partition maintenance (experimental)
 
-AlloyDB / AlloyDB Omni 15–17 enables `planPartitionMaintenance` and
-`applyPartitionMaintenance` as **experimental**, reusing PostgreSQL 15+
+AlloyDB / AlloyDB Omni 15–17 enables `planMaintenance` and
+`applyMaintenance` as **experimental**, reusing PostgreSQL 15+
 declarative partition maintenance (creation, default-partition row move,
 `DETACH` / `DETACH CONCURRENTLY` / `FINALIZE`, `ARCHIVE` and `DROP`). Real
 AlloyDB / AlloyDB Omni partition maintenance execution remains unverified.
@@ -156,7 +156,7 @@ lineageコメントをrollbackします。TABLEは管理表の実体・索引・
 
 ### Dialect selection
 
-Add `com.sqlapp:sqlapp-core-alloydb` at the same version as the other sqlapp
+Add `dev.sqlapp:sqlapp-core-alloydb` at the same version as the other sqlapp
 artifacts. Continue using the existing high-level entry point:
 
 ```java

@@ -61,6 +61,9 @@ tasks.register('dockerTest', Test) {
 	def yugabyteTestImage = providers.gradleProperty('yugabyteTestImage')
 		.orElse('yugabytedb/yugabyte:2026.1.2.0-b137')
 	systemProperty 'sqlapp.test.yugabyte.image', yugabyteTestImage.get()
+	def openGaussTestImage = providers.gradleProperty('openGaussTestImage')
+		.orElse('opengauss/opengauss-server:7.0.0-RC3.B025')
+	systemProperty 'sqlapp.test.opengauss.image', openGaussTestImage.get()
 	// Opt-in measurement of sqlapp-jdbc file imports: -PimportRows=1000000,200000
 	if (providers.gradleProperty('importRows').present) {
 		systemProperty 'sqlapp.test.import.rows', providers.gradleProperty('importRows').get()
@@ -125,6 +128,7 @@ dependencies {
 	implementation project(':sqlapp-core-edb-oracle')
 	implementation project(':sqlapp-core-alloydb')
 	implementation project(':sqlapp-core-yugabyte')
+	implementation project(':sqlapp-core-opengauss')
 	implementation project(':sqlapp-core-cockroach')
 	implementation project(':sqlapp-core-saphana')
 	implementation project(':sqlapp-core-spanner')
@@ -192,7 +196,7 @@ javadoc {
 		testClassesDirs = sourceSets.dockerTest.output.classesDirs
 		classpath = sourceSets.dockerTest.runtimeClasspath
 		useJUnitPlatform()
-		filter.includeTestsMatching 'com.sqlapp.data.db.dialect.test.yugabyte.YugabyteMetadataReaderTest'
+		filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.yugabyte.YugabyteMetadataReaderTest'
 		systemProperty 'sqlapp.test.yugabyte.image', image
 		systemProperty 'sqlapp.test.yugabyte.expectedEngineMajor', engine
 		systemProperty 'sqlapp.testcontainers.reuse', false
@@ -223,7 +227,7 @@ tasks.register('yugabyteCompatibilityTest') {
 		testClassesDirs = sourceSets.dockerTest.output.classesDirs
 		classpath = sourceSets.dockerTest.runtimeClasspath
 		useJUnitPlatform()
-		filter.includeTestsMatching 'com.sqlapp.data.db.dialect.test.cockroach.CockroachMetadataReaderTest'
+		filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.cockroach.CockroachMetadataReaderTest'
 		systemProperty 'sqlapp.test.cockroach.image', image
 		systemProperty 'sqlapp.test.cockroach.expectedVersion', image.substring(image.lastIndexOf(':') + 1)
 		if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') && !System.getenv('DOCKER_HOST')) {
@@ -248,7 +252,7 @@ tasks.register('cockroachCompatibilityTest') {
 		testClassesDirs = sourceSets.dockerTest.output.classesDirs
 		classpath = sourceSets.dockerTest.runtimeClasspath
 		useJUnitPlatform()
-		filter.includeTestsMatching 'com.sqlapp.data.db.dialect.test.aurora.postgres.AuroraPostgresCompatibilityTest'
+		filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.aurora.postgres.AuroraPostgresCompatibilityTest'
 		systemProperty 'sqlapp.test.aurora.postgresImage', image
 		if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') && !System.getenv('DOCKER_HOST')) {
 			environment 'DOCKER_HOST', 'npipe:////./pipe/docker_engine'
@@ -270,7 +274,7 @@ tasks.register('auroraExternalTest', Test) {
 	testClassesDirs = sourceSets.dockerTest.output.classesDirs
 	classpath = sourceSets.dockerTest.runtimeClasspath
 	useJUnitPlatform()
-	filter.includeTestsMatching 'com.sqlapp.data.db.dialect.test.aurora.postgres.AuroraExternalTest'
+	filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.aurora.postgres.AuroraExternalTest'
 	outputs.upToDateWhen { false }
 	doFirst {
 		if (System.getenv('SQLAPP_AURORA_ALLOW_DESTRUCTIVE_TESTS') != 'true') {
@@ -287,7 +291,7 @@ tasks.register('auroraExternalTest', Test) {
 		testClassesDirs = sourceSets.dockerTest.output.classesDirs
 		classpath = sourceSets.dockerTest.runtimeClasspath
 		useJUnitPlatform()
-		filter.includeTestsMatching 'com.sqlapp.data.db.dialect.test.alloydb.AlloyDBOmniCompatibilityTest'
+		filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.alloydb.AlloyDBOmniCompatibilityTest'
 		systemProperty 'sqlapp.test.alloydb.image', image
 		systemProperty 'sqlapp.test.alloydb.expectedEngineMajor', engine
 		if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') && !System.getenv('DOCKER_HOST')) {
@@ -304,7 +308,7 @@ tasks.register('alloydbPostgresControlTest', Test) {
 	testClassesDirs = sourceSets.dockerTest.output.classesDirs
 	classpath = sourceSets.dockerTest.runtimeClasspath
 	useJUnitPlatform()
-	filter.includeTestsMatching 'com.sqlapp.data.db.dialect.test.alloydb.AlloyDBPostgresControlTest'
+	filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.alloydb.AlloyDBPostgresControlTest'
 	if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') && !System.getenv('DOCKER_HOST')) {
 		environment 'DOCKER_HOST', 'npipe:////./pipe/docker_engine'
 	}
@@ -325,7 +329,7 @@ tasks.register('db2PostgresAudit', JavaExec) {
 	group = 'verification'
 	dependsOn tasks.named('dockerTestClasses')
 	classpath = sourceSets.dockerTest.runtimeClasspath
-	mainClass = 'com.sqlapp.data.db.dialect.test.audit.Db2PostgresCapabilityAudit'
+	mainClass = 'dev.sqlapp.data.db.dialect.test.audit.Db2PostgresCapabilityAudit'
 	args rootProject.file('docs/development/db2-postgres-audit-evidence.tsv').absolutePath
 }
 tasks.register('alloydbExternalTest', Test) {
@@ -334,7 +338,7 @@ tasks.register('alloydbExternalTest', Test) {
 	testClassesDirs = sourceSets.dockerTest.output.classesDirs
 	classpath = sourceSets.dockerTest.runtimeClasspath
 	useJUnitPlatform()
-	filter.includeTestsMatching 'com.sqlapp.data.db.dialect.test.alloydb.AlloyDBExternalTest'
+	filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.alloydb.AlloyDBExternalTest'
 	outputs.upToDateWhen { false }
 	doFirst {
 		if (System.getenv('SQLAPP_ALLOYDB_ALLOW_DESTRUCTIVE_TESTS') != 'true') {
@@ -352,7 +356,7 @@ def edbControlTasks = []
         testClassesDirs = sourceSets.dockerTest.output.classesDirs
         classpath = sourceSets.dockerTest.runtimeClasspath
         useJUnitPlatform()
-        filter.includeTestsMatching 'com.sqlapp.data.db.dialect.test.edb.oracle.EdbOraclePostgresCompatibilityTest'
+        filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.edb.oracle.EdbOraclePostgresCompatibilityTest'
         systemProperty 'sqlapp.test.edb.postgresImage', image
         if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') && !System.getenv('DOCKER_HOST')) {
             environment 'DOCKER_HOST', 'npipe:////./pipe/docker_engine'
@@ -372,13 +376,13 @@ tasks.register('edbOracleCompatibilityTest') {
 }
 
 tasks.register('firebirdCompatibilityTest', Test) {
-	description = 'Runs Firebird unit tests and disposable 2.5/3/4/5 schema, bulk and JDBC-tree integration tests.'
+	description = 'Runs Firebird unit tests and disposable 2.5/3/4/5 schema, bulk, JDBC-tree and 3/4/5 Transform integration tests.'
 	group = 'verification'
 	dependsOn ':sqlapp-core-firebird:test'
 	testClassesDirs = sourceSets.dockerTest.output.classesDirs
 	classpath = sourceSets.dockerTest.runtimeClasspath
 	useJUnitPlatform()
-	filter.includeTestsMatching 'com.sqlapp.data.db.dialect.test.firebird.*'
+	filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.firebird.*'
 	outputs.upToDateWhen { false }
 	if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') && !System.getenv('DOCKER_HOST')) {
 		environment 'DOCKER_HOST', 'npipe:////./pipe/docker_engine'
@@ -395,7 +399,7 @@ tasks.register('firebirdCompatibilityTest', Test) {
 		testClassesDirs = sourceSets.dockerTest.output.classesDirs
 		classpath = sourceSets.dockerTest.runtimeClasspath
 		useJUnitPlatform()
-		filter.includeTestsMatching 'com.sqlapp.data.db.dialect.test.mariadb.integration.*'
+		filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.mariadb.integration.*'
 		systemProperty 'sqlapp.test.mariadb.image', "mariadb:${version}"
 		systemProperty 'sqlapp.testcontainers.reuse', false
 		outputs.upToDateWhen { false }
@@ -423,7 +427,7 @@ tasks.register('mariadbIntegrationTest') {
 		testClassesDirs = sourceSets.dockerTest.output.classesDirs
 		classpath = sourceSets.dockerTest.runtimeClasspath
 		useJUnitPlatform()
-		filter.includeTestsMatching 'com.sqlapp.data.db.dialect.test.aurora.mysql.AuroraMySqlCompatibilityTest'
+		filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.aurora.mysql.AuroraMySqlCompatibilityTest'
 		systemProperty 'sqlapp.test.aurora.mysqlImage', image
 		systemProperty 'sqlapp.test.aurora.mysqlMinor', baseline == '80' ? '0' : '4'
 		if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') && !System.getenv('DOCKER_HOST')) {
@@ -448,7 +452,7 @@ tasks.register('auroraMySqlCompatibilityTest') {
         testClassesDirs = sourceSets.dockerTest.output.classesDirs
         classpath = sourceSets.dockerTest.runtimeClasspath
         useJUnitPlatform()
-        filter.includeTestsMatching 'com.sqlapp.data.db.dialect.test.clickhouse.*'
+        filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.clickhouse.*'
         systemProperty 'sqlapp.test.clickhouse.image', "clickhouse/clickhouse-server:${versions[0]}"
 		systemProperty 'sqlapp.test.clickhouse.postgresSource', providers.gradleProperty('clickhousePostgresSource')
 				.map { it.toBoolean() }.orElse(false).get()
@@ -466,4 +470,31 @@ tasks.register('clickhouseCompatibilityTest') {
     group = 'verification'
     description = 'Runs the fixed ClickHouse 24.8/25.8 Testcontainers compatibility matrix, including transfer in both directions.'
     dependsOn tasks.named('clickhouse248CompatibilityTest'), tasks.named('clickhouse258CompatibilityTest')
+}
+
+// Official openGauss images through the PostgreSQL JDBC driver; each run owns a disposable container.
+['50': 'opengauss/opengauss:5.0.0', '70': 'opengauss/opengauss-server:7.0.0-RC3.B025'].each { release, image ->
+	tasks.register("openGauss${release}CompatibilityTest", Test) {
+		group = 'verification'
+		description = "Verifies the openGauss dialect on ${image} in a disposable container."
+		testClassesDirs = sourceSets.dockerTest.output.classesDirs
+		classpath = sourceSets.dockerTest.runtimeClasspath
+		useJUnitPlatform()
+		filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.opengauss.*'
+		systemProperty 'sqlapp.test.opengauss.image', image
+		systemProperty 'sqlapp.test.opengauss.expectedMajor', release.substring(0, 1)
+		systemProperty 'sqlapp.testcontainers.reuse', false
+		outputs.upToDateWhen { false }
+		if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') && !System.getenv('DOCKER_HOST')) {
+			environment 'DOCKER_HOST', 'npipe:////./pipe/docker_engine'
+		}
+		jvmArgs '--add-opens', 'java.base/java.lang=ALL-UNNAMED', '--add-opens', 'java.base/java.util=ALL-UNNAMED'
+		testLogging { events 'passed', 'skipped', 'failed'; exceptionFormat = 'full' }
+	}
+}
+tasks.named('openGauss70CompatibilityTest') { mustRunAfter tasks.named('openGauss50CompatibilityTest') }
+tasks.register('openGaussCompatibilityTest') {
+	group = 'verification'
+	description = 'Runs the fixed openGauss 5.0.0 / 7.0.0-RC3 compatibility matrix in disposable containers.'
+	dependsOn tasks.named('openGauss50CompatibilityTest'), tasks.named('openGauss70CompatibilityTest')
 }

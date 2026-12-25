@@ -488,7 +488,7 @@ M1（Triggerの棚卸しと依頼の出力）を実装した。M2以降（返却
 
 ### 入口 {#entry-points}
 
-- command: `com.sqlapp.data.db.command.migration.logic.GenerateLogicMigrationRequestCommand`
+- command: `dev.sqlapp.data.db.command.migration.logic.GenerateLogicMigrationRequestCommand`
 - Gradle: `generateLogicMigrationRequest`（`sourceSchemaFile`、`targetSchemaFile`、`workDir`）
 
 保存済みの移行元Schema XML（Oracle）と移行先Schema XML（PostgreSQL）を入力とし、存在しない`workDir`へ一式を原子的に公開する。DB・AIへの接続、入力ファイルの変更は行わない。製品が異なる組、製品・メジャーバージョンが記録されていないXML、既存の`workDir`はエラーにする。19c → 16以外のバージョンは依頼を出力できるが、`verificationProfile`をnullにして警告する。
@@ -530,7 +530,7 @@ M2（返却の取り込み、PostgreSQLのCREATE識別、モデルへの取り�
 
 ### 入口 {#entry-points-1}
 
-- command: `com.sqlapp.data.db.command.migration.logic.ImportLogicMigrationResponseCommand`
+- command: `dev.sqlapp.data.db.command.migration.logic.ImportLogicMigrationResponseCommand`
 - Gradle: `importLogicMigrationResponse`（`workDir`）
 
 M1が作った`workDir`の`response/`に、変換者が`response.json`とSQLファイルを置いてから実行する。DB・AIへの接続は行わず、`request/`と`response/`を変更しない。

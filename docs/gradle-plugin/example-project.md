@@ -6,7 +6,7 @@ The in-repository
 [`sqlapp-gradle-example`](../../examples/gradle/README.md)
 is the runnable configuration for this plugin. Its
 [`build.gradle.kts`](../../examples/gradle/build.gradle.kts)
-contains both the tasks registered by `com.sqlapp.db` and custom task-type
+contains both the tasks registered by `dev.sqlapp.db` and custom task-type
 registrations. Use it as a working catalog; copy only the blocks needed by
 your project. The project lives in `examples/gradle/` and remains an independent build.
 Both the plugin and dialect use the pinned `sqlappVersion` property.
@@ -26,7 +26,7 @@ dataSourceProperties=./src/main/config/local/dataSource.properties
 defaultEncoding=UTF-8
 ```
 
-`db` becomes the suffix of `com.sqlapp:sqlapp-core-${db}`. Supported values
+`db` becomes the suffix of `dev.sqlapp:sqlapp-core-${db}`. Supported values
 listed by the example are `db2`, `derby`, `firebird`, `h2`, `hsql`, `mariadb`,
 `mysql`, `oracle`, `postgres`, `saphana`, `sqlite`, `sqlserver`, and `sybase`.
 Set a matching JDBC artifact in `jdbc_driver`.
@@ -43,7 +43,7 @@ data generation.
 |---|---|---|
 | Export database metadata | `exportSchemaXml` | [Schema model](../schema-model.md) |
 | Compare snapshots and create migration SQL | `diffSchemaXml`, `generateDiffSql`, `generateSql` | [Schema diff](schema-sql-and-html.md) |
-| Check a schema change for data loss and failure risks | `diagnoseDdlRisk` (sqlapp 0.94.0 or later) | [DDL risk diagnostics](ddl-risk-diagnostics.md) |
+| Check a schema change for data loss and failure risks | `diagnoseDdlRisk` (sqlapp 0.1.0 or later) | [DDL risk diagnostics](ddl-risk-diagnostics.md) |
 | Apply versioned SQL | `migration`, custom `migrationDown` | [Migration](versioned-migrations.md) |
 | Assess an Access migration and verify generated DDL | `assessDatabaseMigration`, `verifyDatabaseMigrationDdlPhases` | [Database migration assessment](database-migration-assessment.md) |
 | Generate database documentation | `generateHtmlDocs`, custom `zipHtml` | [HTML documentation](../html-documentation.md) |
@@ -53,7 +53,7 @@ data generation.
 | Convert data formats | custom `toExcel`, `toJson`, `toYaml`, `toCsv` | [Format conversion](file-transfer.md) |
 | Generate relational test data | custom `generateDataConfig`, `generateData` | [Data generation](../data/test-data-generation.md) |
 | Customize expressions and Java functions | generator and converter tasks | [MVEL and Java extensions](custom-tasks-and-migrations.md) |
-| Transform data with a Java tree step (PostgreSQL) | `executeMigrationModels` with `src/transform/java` (sqlapp 0.94.0 or later) | [Tree steps in YAML](migration-models.md#tree-steps-in-yaml) |
+| Transform data with a Java tree step (PostgreSQL) | `executeMigrationModels` with `src/transform/java` (sqlapp 0.1.0 or later) | [Tree steps in YAML](migration-models.md#tree-steps-in-yaml) |
 
 ## Schema lifecycle used by the example
 

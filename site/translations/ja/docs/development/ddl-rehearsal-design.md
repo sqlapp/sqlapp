@@ -129,7 +129,7 @@ true（既定は false）のとき、レポートを書いた後でタスクを�
 
 ## 10. 実装状況 (2026-12-12) {#10-implementation-status-2026-12-12}
 
-- core：`com.sqlapp.data.schemas.diagnostics` に `DdlRehearsal`、`DdlRehearsalOptions`、
+- core：`dev.sqlapp.data.schemas.diagnostics` に `DdlRehearsal`、`DdlRehearsalOptions`、
   `DdlRehearsalResult`、`DdlRehearsalException`。
 - 比較には `SchemaDriftAnalyzer` を新しいオプション
   `SchemaDriftOptions.unsetExpectedMatches` 付きで使う。期待する Schema が設定していない

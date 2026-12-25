@@ -50,7 +50,7 @@ From the repository root:
 ```powershell
 .\gradlew.bat :sqlapp-swing:verifyDistributionLicenses
 .\gradlew.bat :sqlapp-swing:verifyDesktopImage
-.\gradlew.bat -p build-logic test --tests com.sqlapp.build.LicenseBundleTest
+.\gradlew.bat -p build-logic test --tests dev.sqlapp.build.LicenseBundleTest
 ```
 
 `generateThirdPartyNotices` checks the complete external runtime artifact set

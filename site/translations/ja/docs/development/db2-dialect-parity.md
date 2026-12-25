@@ -254,7 +254,7 @@ Java 21 は必須です。単体テストでは、XML/クローン保持、完�
 メンバー数が明示的にゼロの空の SQL モジュールは、`CREATE MODULE` を生成します。プライベート/パブリック モジュールのエイリアスは `CREATE [PUBLIC] ALIAS ... FOR MODULE` を使用し、エイリアスのコメントとドロップはオブジェクトの種類を保持します。空ではないモジュールと PL/SQL パッケージには、`Package.definition` 内の完全に順序付けされた実行可能ステートメントが必要です。カタログ リーダーは、カウントから完全なモジュール本体を推測しません。たとえば:
 
 ```java
-var module = new com.sqlapp.data.schemas.Package("API").setSchemaName("APP");
+var module = new dev.sqlapp.data.schemas.Package("API").setSchemaName("APP");
 module.getSpecifics().put("DB2_OBJECT_TYPE", "MODULE");
 module.getSpecifics().put("MODULETYPE", "M");
 module.getDefinition().add("CREATE MODULE APP.API");

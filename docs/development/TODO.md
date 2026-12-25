@@ -1,6 +1,232 @@
 # Migration TODO
 
-Updated: 2026-12-12.
+Updated: 2026-12-24.
+
+## Incompatible changes before 1.0 (sqlapp-core)
+
+Review of `sqlapp-core` on 2026-12-24 for incompatible changes that become hard
+to make after 1.0 (formats, persisted artifacts, public API and dependencies).
+Findings come from code reading unless a test is named.
+
+Done (2026-12-24):
+
+- [x] Schema XML format version: the root element carries `formatVersion="1"`
+  (`SchemaXmlFormat`). A file without it is read as version 1; any other value
+  fails. `StaxWriter.setWriteFormatVersion(false)` turns it off for non-Schema
+  output (`SchemaXmlFormatTest`).
+- [x] The misspelled privilege attribute `hierachy` and its API
+  (`HierachyProperty`, `isHierachy`, `SchemaProperties.HIERACHY`) are renamed to
+  `hierarchy` in core and all dialects.
+- [x] Found while adding the version: `setSequenceSchemaName` replaced the whole
+  `Sequence` and dropped the identity start value and step depending on the
+  attribute order of the XML. It now copies the sequence, and attributes are
+  applied in document order (`ColumnTest`).
+- [x] `FingerprintBuilder.addLegacy` is removed. Migration plans (format 10),
+  execution reports (format 4) and environment snapshots (format 2) use the
+  typed encoding and reject earlier formats (`MigrationFingerprintGoldenTest`).
+  The database connection fingerprint and the pipeline fingerprints of
+  `runMigrationPipeline` use it too; hashes of plain bytes call
+  `FingerprintBuilder.sha256`. Left as they are: the SCD2 configuration
+  fingerprint (already length-prefixed with a `null` marker), the job repair
+  plan fingerprint (it must match the one computed in sqlapp-core), bare-hex
+  `sha256sum` manifests and hashes used only for names.
+- [x] The nine date-time Schema properties (`CreatedAt`, `LastAlteredAt`,
+  `LockedAt`, `ExpiredAt`, `ExecuteAt`, `LastExecuted`, `Starts`, `Ends`,
+  `PurgeStart`) are `LocalDateTime`; the `Date` overloads are removed. Readers
+  convert with `DateUtils.toLocalDateTime`, in the JVM default time zone.
+- [x] The uncompiled `module-info.java` files are deleted; every jar is an
+  automatic module named after its artifact (`sqlapp-core-db2` is
+  `dev.sqlapp.core.db2`) by the common build convention. Services are registered
+  only in `META-INF/services` (one stale `Virtica` name existed only in
+  `module-info.java`).
+- [x] The mutable `Interval` facade, its 14 subclasses, `LegacyIntervalSupport`
+  and the legacy interval converters are removed. Every `INTERVAL*` DataType uses
+  `IntervalValue`, now a `TemporalAmount`; interval columns read canonical text,
+  qualified SQL literals and the payload of a standard qualifier, and write
+  canonical text (`IntervalValueColumnTest`).
+- [x] The Schema model is no longer `Serializable` (`DbCommonObject`, the named
+  and schema object bases, differences, `DbInfo`, `TypeStructure`;
+  `SchemaModelSerializationTest`). `BinaryUtils.toObject`/`toBinary(Object)`,
+  `FileUtils.readObject`/`writeObject` and `CommonUtils.copy` are removed, and the
+  binary converter no longer Java-serializes unknown objects. The now unused
+  `serialVersionUID` fields of model classes remain to be deleted.
+
+Decided not to do (2026-12-24):
+
+- Rejecting unknown Schema XML attributes. Schema XML is written by sqlapp and is
+  not meant to be edited by hand, so the reader keeps ignoring them.
+
+Formats and persisted data:
+
+- [x] Do not read or write credentials in Schema XML by default: `User.password`
+  (hashes from the MySQL, Oracle and PostgreSQL readers) and the plain-text
+  password of H2 table links; also leave them out of `equals` and `toString`.
+  Done 2026-12-25: the readers no longer fetch them; `password` and
+  `passwordEncrypted` of users and links are written only with
+  `StaxWriter.setWriteCredentials(true)`, and a file that has them is rejected
+  unless `XmlReaderOptions.setIncludeCredentials(true)` (`SchemaXmlCredentialTest`,
+  `H2TableLinkMetadataTest`).
+
+Public API and module boundaries:
+
+- [x] Split `dev.sqlapp.jdbc.bulk` (139 classes): it keeps bulk insert and upsert
+  (20 classes); bulk migration jobs moved to `dev.sqlapp.jdbc.bulk.migration`,
+  Transform execution to `dev.sqlapp.jdbc.transform` and SCD2 snapshots to
+  `dev.sqlapp.jdbc.snapshot`. Class names are unchanged; see
+  [upgrading](../upgrading.md#bulk-migration-transform-and-snapshot-packages).
+- [x] Third-party types and dependencies: `dev.sqlapp.util.file` has its own
+  settings types and univocity-parsers is an `implementation` dependency;
+  sqlapp-jdbc and sqlapp-command read and write through these classes. The
+  univocity fixed-width classes are removed. Core depends on `log4j-api` only;
+  `FontUtils` moved to sqlapp-command and `Point.toJava2D()` is removed. 2-way SQL
+  keeps MVEL ([design principles](design-principles.md#libraries-and-dependencies));
+  see [upgrading](../upgrading.md#text-files-logging-and-desktop-apis-in-sqlapp-core).
+- [ ] Replace univocity-parsers (unmaintained) behind `dev.sqlapp.util.file`:
+  Jackson CSV (already a dependency) for CSV, and a small parser of our own for
+  TSV, whose backslash escapes Jackson does not decode in the same way (not yet
+  checked). Repeat the comparison of
+  [the import parser settings](sqlapp-jdbc-file-import.md#parser-settings) on random
+  inputs before switching, because the sqlapp-jdbc import relies on its error cases.
+- [ ] Make `Converters.getDefault()` (175 callers) immutable and pass custom
+  instances explicitly; replace the static `DefaultSqlExecutor.setInstance`.
+
+Cleanup and investigation:
+
+- [x] Removed the `@Deprecated` methods (`StringUtils.snakeToCamelCase`,
+  `camelToSnakeCase`, `CachedMvelEvaluator.addPackageImports`, also
+  `DialectHolder.oracle23cDialect`, `AbstractTask.getClassLoaderInstance` and
+  `SybaseForeignKeyConstraintReader.getSqlSqlNode`) and fixed the misspelled
+  identifiers (`unquote`, `getColumnCreateDefinition`, `callChildren`,
+  `evalChildren`, `setChildren`, `writeRowsXml`, `loadParentRows`,
+  `nextFirstStartElement`, `JavaTimeUtils`, `supportsCascadeRestrict` and the
+  `withSchema` parameter); see [upgrading](../upgrading.md#renamed-and-removed-java-apis).
+- [x] Exception hierarchy: `SqlappDataConversionException` extends
+  `SqlappException`; `CommandException`, `InvalidFileTypeException` and
+  `InvalidValueException` moved to `dev.sqlapp.data.db.command.exceptions` in
+  sqlapp-command, and the unused `InvalidFontNameException` was removed.
+- [x] Merged `CACHE` and `CACHE_SIZE` (sequences) and `IDENTITY_CACHE` and
+  `IDENTITY_CACHE_SIZE` (columns) into one size each: `null` is the database
+  default (also SQL Server `CACHE` without a size), `0` is no cache (`NOCACHE`,
+  `NO CACHE`, or `CACHE 1` on PostgreSQL, CockroachDB, H2, DB2, SAP HANA and
+  Vertica) and `n` is `CACHE n`. The readers, the sequence and identity SQL
+  factories and the Schema XML attributes changed together; see
+  [upgrading](../upgrading.md#sequence-and-identity-cache-size).
+- [x] Splitting `Dialect`, first two steps (2026-12-24): identifiers (quote
+  characters, case, quoting, full names) moved to `IdentifierSyntax` and script
+  handling (splitter, delimiter switching, script rendering) to
+  `SqlScriptSyntax`. Dialects create them in `createIdentifierSyntax()` and
+  `createSqlScriptSyntax()`; the common case only passes quote characters, case
+  or a splitter to a constructor. `Dialect` keeps `final` delegates `quote`,
+  `quoteIdentifier`, `unquote`, `getObjectFullName` and `createSqlSplitter` and
+  dropped from 2,017 to 1,798 lines. Eleven `doQuote` overrides that
+  repeated the default were removed. See
+  [upgrading](../upgrading.md#dialect-identifier-and-script-rules).
+- [x] Splitting `Dialect`, literals (2026-12-24): `toStringLiteral`,
+  `toStandardStringLiteral`, `checkStringLiteral` and `getSqlValueDefinition`
+  moved to `LiteralSyntax`, created in `createLiteralSyntax()`. Seven dialects
+  only pass `LiteralSyntax.Backslash.ORDINARY`; PostgreSQL has a named
+  `PostgresLiteralSyntax` that `Postgres190` extends. `Dialect` keeps `final`
+  `toStringLiteral` and `getSqlValueDefinition` delegates and is 1,734 lines.
+  See [upgrading](../upgrading.md#dialect-literal-rules).
+- [x] Splitting `Dialect`, capability flags (decided 2026-12-24): the flags
+  stay on `Dialect`, with no capabilities object. Of the about 450 `supports*`
+  or `requires*` methods in dialect modules, only 316 override the 49 flags
+  that `Dialect` declares. The rest belong to the dialect itself (for example
+  `SqliteVersions`) or to type handlers, factories and bulk providers, and
+  would not move. The earlier moves paid off because they took state (quote
+  characters, case, splitter, backslash mode) and most overrides shrank to a
+  constructor argument. Flags have no state: 384 of the 442 bodies are
+  `return true` or `return false`, and they change down the version subclasses
+  (`Postgres84`, the SQLite and Firebird versions). A separate object would
+  repeat that version hierarchy without removing any decision, and 42 flags
+  take arguments or read the server version. Callers keep calling
+  `dialect.supportsX()`.
+- [x] Unused capability flags (2026-12-24): the 16 `Dialect` flags that no
+  code read outside tests are removed with their 119 overrides in 19 modules:
+  `supportsWith`, `supportsWithRecursive`, `supportsLimit`, `supportsTop`,
+  `supportsRownum`, `supportsSchema`, `supportsCascadeDelete`,
+  `supportsCascadeUpdate`, `supportsCascadeRestrict`,
+  `supportsDefaultValueFunction`, `supportsFunctionOverload`,
+  `supportsProcedureOverload`, `supportsIndexNameTableScope`,
+  `supportsColumnSequence`, `supportsBatchExecuteResult` and
+  `supportsBatchUpdateCount`. None was wired in: the cascade and paging flags
+  are superseded, and CTE `count()` does not need `supportsWith`, because a
+  query that already starts with `WITH` shows the database accepts it; the
+  conversion would keep that `WITH` in front of the count. `Sqlite383`
+  existed only for `supportsWith` and is removed; 3.8.3 to 3.8.7 resolve to
+  `Sqlite382`. `Dialect` is 1,619 lines. See
+  [upgrading](../upgrading.md#unused-dialect-capability-flags).
+- [x] `SequenceProperty.setSequenceName` renamed a `Sequence` shared with the
+  Schema in place (reproduced in `ColumnTest`). It now refers to the other
+  sequence and renames only a sequence that the object owns.
+
+Review of `dev.sqlapp.data.schemas` (2026-12-25), from code reading; no test
+was run. Items already listed above are not repeated.
+
+Correctness:
+
+- [ ] `EqualsHandler.DEFAULT_INSTANCE` and `DefaultSchemaEqualsHandler.DEFAULT_INSTANCE`
+  are `public static final` but mutable through their setters
+  (`setComparePartitions`, `setColumnRenameDetection` and others); only Javadoc
+  warns against it. About 58 files, including commands and Gradle tasks, use
+  them, so one setter call changes every diff in the process. Make the handlers
+  immutable or return copies (`withX()`), or drop the shared instances.
+- [ ] Name wildcards in `ObjectNameHolder` and `SchemaObjectNameHolder` use
+  `replace("*", ".*")` without `Pattern.quote`, so `$`, `.`, `(` and `+` in a
+  name act as regular expressions (Oracle `BIN$*` never matches). The
+  `ObjectNameHolder(String)` constructor assigns the field directly and skips
+  `setObjectName`, so `new ObjectNameHolder("T*")` matches only the literal
+  `T*`. Fixing either changes the meaning of existing filters.
+- [ ] `Sortable.sort(Comparator)` has an empty default, so a collection that does
+  not override it ignores the call silently. `Catalog.sort` and `Schema.sort`
+  take a raw `Comparator`. Make it abstract or typed.
+
+Public API naming:
+
+- [ ] Misspellings: `Table.isPimaryKeyColumn` (two overloads),
+  `Table.isAllPimaryKeyColumn` and `ExcelUtils.getFirstOrCreateSeet`;
+  `DataFormat` mixes `createWorkbook` and `createWorkBook`.
+- [ ] `JoinProperty` has no implementation and its methods are
+  `getCommutator`/`setCommutator`; delete it.
+- [ ] Property naming and types: `EnableProperty.isEnable`/`setEnable`
+  (`isEnabled`; the Schema XML attribute `enable` changes too),
+  `ReadonlyProperty.getReadonly` (`readOnly`), the `I` prefix of
+  `ISchemaProperty`, and `Boolean` (`getReadonly`, `getStable`) next to
+  `boolean` (`isCompression`, `isUnlogged`). Included index columns have three
+  names: `IncludeColumnsProperty.getIncludes`, the label `INCLUDED_COLUMNS` and
+  `IncludedColumnProperty.isIncludedColumn`.
+- [ ] Fluent and `void` setters are mixed in one class, for example
+  `EqualsHandler.setReferenceEqualsPredicate` and `Table.setRowIteratorHandler`.
+
+Module boundaries and dependencies:
+
+- [ ] `rowiterator` exposes Apache POI and Jackson types in public methods
+  (`DataFormat.createWorkbook` returns `Workbook`, `getObjectReader` returns
+  `ObjectReader`, `ExcelUtils` takes `Workbook`, `Sheet`, `Cell` and
+  `CellStyle`), and POI is an `api` dependency of sqlapp-core. This conflicts
+  with [design principles](design-principles.md#libraries-and-dependencies).
+  Callers include `GeneratorConfigWorkbook` in sqlapp-command and
+  `dev.sqlapp.iterable`. Hide them behind sqlapp types or move the Excel support
+  out of core, and make POI an `implementation` dependency.
+- [ ] `ColumnPredicate`, `TablePredicate`, `AddDbObjectPredicate`,
+  `RowValueConverter` and `SerializableFunction`/`Predicate`/`Supplier` still
+  extend `Serializable`, which no longer means anything now that the model is
+  not `Serializable`. The `Serializable*` interfaces are used only by
+  `TableOptions`.
+- [ ] Main-source records named like tests: `MigrationDataTest`,
+  `MigrationModelUnitTest` and `MigrationTransformationTest` in
+  `schemas.migration`. Check whether YAML keys depend on the names before
+  renaming.
+
+Lower priority:
+
+- [ ] The model reads JDBC itself (`Table(ResultSet)`, `Table.read(Connection)`,
+  `TableRelationTreeHolder`).
+- [ ] `loadXml(String path)` does not say whether the string is a path or XML,
+  and loading mutates the existing object.
+- [ ] `Mview` could be `MaterializedView` (the Schema XML element changes too).
+- [ ] Not incompatible: `javadoc` in `sqlapp-core/build.gradle` excludes
+  `**/schemas/**`, so the main public API has no published Javadoc.
 
 ## Partition maintenance
 
@@ -218,7 +444,7 @@ for exact scopes, intermediate failures and remaining limits.
 - [x] Fix anonymous `DO` blocks in the shared PostgreSQL SQL splitter.
 
 Reproduction, currently checked by
-[`MigrationSqlInspectionTest`](../../sqlapp-command/src/test/java/com/sqlapp/data/db/command/migration/schema/MigrationSqlInspectionTest.java):
+[`MigrationSqlInspectionTest`](../../sqlapp-command/src/test/java/dev/sqlapp/data/db/command/migration/schema/MigrationSqlInspectionTest.java):
 
 ```sql
 DO $$ BEGIN PERFORM 1; PERFORM 2; END $$;
@@ -231,7 +457,7 @@ boundary preview and any command/planning path using the same dialect splitter.
 The preview currently exposes that output; it is not validation or execution approval.
 
 Implementation location:
-[`PostgresSqlSplitter`](../../sqlapp-core-postgres/src/main/java/com/sqlapp/data/db/dialect/postgres/util/PostgresSqlSplitter.java).
+[`PostgresSqlSplitter`](../../sqlapp-core-postgres/src/main/java/dev/sqlapp/data/db/dialect/postgres/util/PostgresSqlSplitter.java).
 The shared dialect implementation now recognizes quoted tokens, including dollar
 quotes, rather than special-casing CREATE FUNCTION. See the
 [splitter review](sql-splitter-review.md) for version boundaries and other dialects.

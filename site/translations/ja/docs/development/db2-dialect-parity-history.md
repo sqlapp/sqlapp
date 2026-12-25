@@ -18,7 +18,7 @@
 Java 25 検証: 345 単体テストと 14 件の実際のテスト (使い捨ての 11.5.8.0 および 12.1.5.0 でそれぞれ 7 件) に合格し、失敗/エラー/スキップはありません。コマンド:
 
 ```powershell
-./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'com.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
+./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
 ```
 
 実稼働データベースまたは外部データベースにはアクセスされませんでした。所有されていたテスト コンテナは検証後に削除されました。生成されたファイルは手動で編集されていませんでした。
@@ -36,7 +36,7 @@ Db2CreateSchemaFactory は、2 つのコレクションを個別に生成する�
 Java 25 の最終検証: 343 Db2 単体テストと 12 件の実際のテストが失敗/エラー/スキップなしで合格しました (使い捨ての 11.5.8.0 と 12.1.5.0 でそれぞれ 6 件)。上記で説明した以前のターゲット フィクスチャの障害は解決されました。完全な結合実行は合格しました:
 
 ```powershell
-./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'com.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
+./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
 ```
 
 外部データベースまたは運用データベースにはアクセスしませんでした。所有されていた 2 つのコンテナーと一時的なネイティブ カタログ プローブ オブジェクトは、検証後に削除されました。
@@ -53,7 +53,7 @@ Java 25 検証: 336 単体テストと 10 個の実際のテストが失敗、�
 
 ```powershell
 ./gradlew.bat :sqlapp-core-db2:test --console=plain
-./gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'com.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
+./gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
 ```
 
 運用データベースや外部データベースにはアクセスしませんでした。所有する検証コンテナは実行後に削除されました。生成されたファイルは意図的に編集されていません。
@@ -79,7 +79,7 @@ Java 25 検証: 336 単体テストと 10 個の実際のテストが失敗、�
 検証コマンド (Java 25):
 
 ```powershell
-./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'com.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
+./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
 ```
 
 結果: 331 DB2 の単体テストと 10 個の実際のテスト (各バージョンに 5 個) が合格し、失敗/エラー/スキップはありませんでした。最初のユニット アサーションは、末尾の宣言コメントが削除されることを誤って予期していました。元のテキストが保存されていることを確認するために修正されました。追加の DEFAULT フィクスチャは、最初は括弧で囲まれていない式を使用し、その後、必要な決定性/外部アクション特性を持たない関数を使用しました。これらのフィクスチャ定義は修正され、生成された式括弧の欠陥と証明できない宣言順序は、最終的な完全なスイートが再実行される前に処理されました。本番データベースや外部データベースは使用されませんでした。
@@ -102,7 +102,7 @@ Java 25 / 実データベースの継続 (LUW 11.1+、実行された 2026-10-26
 最終検証では、リポジトリ ラッパーと Amazon Corretto 25.0.3 を使用しました。
 
 ```powershell
-./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'com.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
+./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2MetadataReaderTest' --tests 'dev.sqlapp.data.db.dialect.test.db2.Db2_1150MetadataReaderTest' -PtestcontainersReuse=true --console=plain
 ```
 
 すべて **327 単体テストと 10 実データベース テストに合格しました**、失敗/エラー/スキップはありません。実際のターゲットは、DB2 コミュニティ 11.5.8.0 および 12.1.5.0 で、それぞれ 5 つのテスト: 代表的なメタデータ、シーケンス構成、XML/DDL/スキーマ/RCAC/権限の再作成、ネイティブ ALTER/モジュールの再作成、特定のメソッド GRANT/XML/REVOKE でした。再作成 フィクスチャには、グローバルおよびモジュールの弱い/強いカーソル、ネストされた行/配列型、カーソル変数、生成された型キャスト、SQL ルーチン呼び出し、および将来の許可スコープが含まれます。コンテナーはこの所有の検証中にのみ再利用され、所有されていた両方のコンテナーはその後削除されました。運用/外部データベースへのアクセスは行われず、依存関係のバージョンは変更されず、生成されたファイルの編集も意図されていませんでした。上記の最初の失敗した実行は、この最後の合格実行の前に修復されました。この証拠は、過去のリリースやすべての高度なフェデレーション/LBAC/物理的な形式を網羅的に網羅していることを意味するものではありません。残りの完了ゲートを参照してください。

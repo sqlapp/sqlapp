@@ -51,7 +51,7 @@ Configure `build.gradle`:
 ```groovy
 plugins {
     id 'java'
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 repositories {
@@ -59,7 +59,7 @@ repositories {
 }
 
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 
@@ -121,7 +121,7 @@ Keep template generation (`GenerateDataConfigTask`) separate from data loading
 (`GenerateDataTask`) so rerunning a load never overwrites your edited rules:
 
 ```groovy
-tasks.register('generateDataConfig', com.sqlapp.gradle.plugins.GenerateDataConfigTask) {
+tasks.register('generateDataConfig', dev.sqlapp.gradle.plugins.GenerateDataConfigTask) {
     dataSource {
         properties file('config/test-datasource.properties')
     }
@@ -132,7 +132,7 @@ tasks.register('generateDataConfig', com.sqlapp.gradle.plugins.GenerateDataConfi
     onlyCurrentSchema = true
 }
 
-tasks.register('generateData', com.sqlapp.gradle.plugins.GenerateDataTask) {
+tasks.register('generateData', dev.sqlapp.gradle.plugins.GenerateDataTask) {
     dataSource {
         properties file('config/test-datasource.properties')
     }
@@ -186,7 +186,7 @@ JDBC transfer, driver downloads from Maven, and saved verification reports.
 ### Option B: Verified multi-table migration in Java (`BulkMigration`)
 
 ```java
-import com.sqlapp.data.db.command.migration.bulk.BulkMigration;
+import dev.sqlapp.data.db.command.migration.bulk.BulkMigration;
 
 BulkMigration migration = BulkMigration.of(sourceDataSource, targetDataSource, schema);
 BulkMigration.Execution execution = migration.run();
@@ -205,7 +205,7 @@ then publish the verified tables to the target database:
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-duckdb:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-duckdb:<sqlapp-version>'
     runtimeOnly 'org.duckdb:duckdb_jdbc:<duckdb-version>'
 }
 

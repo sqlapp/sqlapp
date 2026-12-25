@@ -7,7 +7,7 @@
 `migration` は、登録されたタスク名とプロジェクト拡張の名前の両方です。拡張機能をタスク構成と区別するために明示的に構成します。
 
 ```groovy
-import com.sqlapp.gradle.plugins.extension.MigrationExtension
+import dev.sqlapp.gradle.plugins.extension.MigrationExtension
 
 extensions.configure(MigrationExtension) {
     sqlDirectory = layout.projectDirectory.dir('migration/up')
@@ -58,7 +58,7 @@ extensions.configure(MigrationExtension) {
 `migrationInsert` と `migrationRepair` は履歴操作用に個別に登録されます。これらは、レビュー済みのスキーマ変更を適用する代わりにはなりません。ロールバック タスク クラスには明示的な登録が必要です。
 
 ```groovy
-import com.sqlapp.gradle.plugins.MigrationDownTask
+import dev.sqlapp.gradle.plugins.MigrationDownTask
 
 tasks.register('rollbackMigration', MigrationDownTask)
 ```
@@ -152,7 +152,7 @@ tasks.named('migrationPlan') {
 
 成果物には、ポータブル プラン コンテンツ上の SHA-256 である `planFingerprint` も含まれています。絶対ソース パスは除外されます。誤って編集または部分的に置き換えられた成果物の読み取りは、`expectedPlanFile` として使用する前に失敗します。また、データベース製品、JDBC URL の SHA-256、カタログ、スキーマも保存されます。生の接続 URL と資格情報は書き込まれません。これにより、承認されたプランが、それが作成されたデータベースの場所にバインドされます。
 
-実行をレビュー済みの計画にバインドするには、`migrationPlan` によって作成された JSON を `expectedPlanFile` にポイントします。セットアップ SQL が実行される前に、`migration` は現在のバージョン、ターゲット、セットアップ/ファイナライズ ステートメント数、保留中の注文、ソース SHA-256、トランザクション モード、ロールバックの可用性、およびデータベース ID を比較します。 SQL ファイルまたはデータベースの状態が変更されると、実行が停止します。移行ロックを取得した後、データベース履歴の比較が繰り返され、初期計画のチェックと SQL のセットアップの間の競合が解消されます。ブロッカーを含む成果物は拒否されます。導入ポリシーで最近生成されレビュー済みの計画が必要な場合は、`expectedPlanMaxAgeSeconds` を設定します。これはオプションです。これを省略すると、カジュアルな計画と適用のワークフローが維持されます。既存のフォーマット バージョン 7 プランは、最大有効期間が設定されていない場合でも引き続き読み取り可能です。年齢チェックを有効にする前に、バージョン 8 プランを生成してください。 CI 承認ワークフローの場合、成果物の `planFingerprint` を `expectedPlanFingerprint` にコピーします。その後、正確にレビュー済みのフィンガープリントがない限り、構造的に有効な代替計画であっても、実行は拒否されます。競合する移行が制限時間内に失敗する必要がある場合は、CI に `lockTimeoutSeconds` を設定します。これは、移行ロック ステートメントの場合にのみ JDBC に渡されます。これを省略すると、ドライバーの既存の待機動作が保持されます。選択およびコミットされたバージョン、タイムスタンプ、データベース ID、レビュー済みの計画のフィンガープリント、および構造化された障害の詳細を保持するように `executionReportFile` を設定します。失敗した移行は、レポートの書き込みも失敗した場合でも、元の移行例外をマスクせずにレポートの書き込みを試行します。レポートには独自の SHA-256 フィンガープリントがあり、記録された実行の詳細が後で編集されると拒否されます。
+実行をレビュー済みの計画にバインドするには、`migrationPlan` によって作成された JSON を `expectedPlanFile` にポイントします。セットアップ SQL が実行される前に、`migration` は現在のバージョン、ターゲット、セットアップ/ファイナライズ ステートメント数、保留中の注文、ソース SHA-256、トランザクション モード、ロールバックの可用性、およびデータベース ID を比較します。 SQL ファイルまたはデータベースの状態が変更されると、実行が停止します。移行ロックを取得した後、データベース履歴の比較が繰り返され、初期計画のチェックと SQL のセットアップの間の競合が解消されます。ブロッカーを含む成果物は拒否されます。導入ポリシーで最近生成されレビュー済みの計画が必要な場合は、`expectedPlanMaxAgeSeconds` を設定します。これはオプションです。これを省略すると、カジュアルな計画と適用のワークフローが維持されます。計画は形式バージョン 10 を使います。それより前の形式で書かれた計画は拒否されるため、アップグレード後に計画を作り直してください。 CI 承認ワークフローの場合、成果物の `planFingerprint` を `expectedPlanFingerprint` にコピーします。その後、正確にレビュー済みのフィンガープリントがない限り、構造的に有効な代替計画であっても、実行は拒否されます。競合する移行が制限時間内に失敗する必要がある場合は、CI に `lockTimeoutSeconds` を設定します。これは、移行ロック ステートメントの場合にのみ JDBC に渡されます。これを省略すると、ドライバーの既存の待機動作が保持されます。選択およびコミットされたバージョン、タイムスタンプ、データベース ID、レビュー済みの計画のフィンガープリント、および構造化された障害の詳細を保持するように `executionReportFile` を設定します。失敗した移行は、レポートの書き込みも失敗した場合でも、元の移行例外をマスクせずにレポートの書き込みを試行します。レポートには独自の SHA-256 フィンガープリントがあり、記録された実行の詳細が後で編集されると拒否されます。
 
 後でデータベースにアクセスせずにレポートを検証します。
 
@@ -168,7 +168,7 @@ tasks.named('verifyMigrationExecutionReport') {
 }
 ```
 
-`expectedReportFingerprint` はオプションです。これを指定すると、外部の CI または監査システムが保持する正確なフィンガープリントに検証がバインドされます。 `expectedPlanFingerprint` は、実行された計画が以前に承認された計画であることを検証します。 `expectedDatabaseConnectionFingerprint` は、レポートに記録されたサニタイズされた接続 ID を検証し、CI が別のターゲット データベースからのレポートを拒否できるようにします。どちらもオプションの小文字の `sha256:` 値です。 `maxReportAgeSeconds` は、記録された完了時間が古すぎると、有効なレポートをオプションで拒否し、古い結果の再利用を防ぎます。有効にすると、将来の完了時間も拒否されます。実行ホストと検証ホストのクロックを同期します。鮮度チェックを無効にするには、これを省略します。 `requireAllSelectedCommitted` はさらに、コミットされたシーケンスが選択されたシーケンスと異なる場合、`showVersionOnly` レポートと部分的な実行を拒否します。実行レポートは形式バージョン 3 を使用し、コマンドの成功とは別に SQL 実行が要求されたかどうかを記録し、選択およびコミットされた反復可能な移行名を保持します。
+`expectedReportFingerprint` はオプションです。これを指定すると、外部の CI または監査システムが保持する正確なフィンガープリントに検証がバインドされます。 `expectedPlanFingerprint` は、実行された計画が以前に承認された計画であることを検証します。 `expectedDatabaseConnectionFingerprint` は、レポートに記録されたサニタイズされた接続 ID を検証し、CI が別のターゲット データベースからのレポートを拒否できるようにします。どちらもオプションの小文字の `sha256:` 値です。 `maxReportAgeSeconds` は、記録された完了時間が古すぎると、有効なレポートをオプションで拒否し、古い結果の再利用を防ぎます。有効にすると、将来の完了時間も拒否されます。実行ホストと検証ホストのクロックを同期します。鮮度チェックを無効にするには、これを省略します。 `requireAllSelectedCommitted` はさらに、コミットされたシーケンスが選択されたシーケンスと異なる場合、`showVersionOnly` レポートと部分的な実行を拒否します。実行レポートは形式バージョン 4 を使用し、コマンドの成功とは別に SQL 実行が要求されたかどうかを記録し、選択およびコミットされた反復可能な移行名を保持します。それより前の形式のレポートは拒否されます。
 
 ## 環境間の移行状態を比較する {#compare-migration-state-across-environments}
 
@@ -200,5 +200,5 @@ tasks.named('compareMigrationEnvironments') {
 
 ## 実装とテストのリファレンス {#implementation-and-test-references}
 
-- [MigrationExtension](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/extension/MigrationExtension.java)
-- [MigrationTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/MigrationTaskTest.groovy)
+- [MigrationExtension](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/extension/MigrationExtension.java)
+- [MigrationTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/MigrationTaskTest.groovy)

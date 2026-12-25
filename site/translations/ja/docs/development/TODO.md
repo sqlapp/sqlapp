@@ -1,6 +1,124 @@
 # 移行 TODO {#migration-todo}
 
-更新日: 2026-12-12。
+更新日: 2026-12-24。
+
+## 1.0前の非互換変更(sqlapp-core) {#incompatible-changes-before-10-sqlapp-core}
+
+1.0以降は難しくなる非互換変更(形式、保存される成果物、公開API、依存関係)を探すため、
+2026-12-24に`sqlapp-core`をレビューしました。テスト名がないものはコードを読んだ結果です。
+
+完了(2026-12-24):
+
+- [x] Schema XMLの形式バージョン: ルート要素に`formatVersion="1"`が付きます(`SchemaXmlFormat`)。
+  属性のないファイルはバージョン1として読み、それ以外の値はエラーです。Schema以外の出力では
+  `StaxWriter.setWriteFormatVersion(false)`で無効にできます(`SchemaXmlFormatTest`)。
+- [x] 権限の属性名`hierachy`とそのAPI(`HierachyProperty`、`isHierachy`、`SchemaProperties.HIERACHY`)を、
+  coreと全Dialectで`hierarchy`に改名しました。
+- [x] バージョン追加の途中で見つけた不具合: `setSequenceSchemaName`が`Sequence`全体を置き換え、
+  XMLの属性順によってはidentityの開始値と増分が失われていました。シーケンスを複製するようにし、
+  属性は文書の順に適用します(`ColumnTest`)。
+- [x] `FingerprintBuilder.addLegacy`を削除しました。移行計画(形式10)、実行レポート(形式4)、環境スナップショット(形式2)は
+  型付きエンコーディングを使い、それより前の形式を拒否します(`MigrationFingerprintGoldenTest`)。
+  データベース接続のフィンガープリントと`runMigrationPipeline`のパイプラインのフィンガープリントも同じエンコーディングを使い、
+  バイト列だけのハッシュは`FingerprintBuilder.sha256`を呼びます。そのままにしたもの: SCD2構成のフィンガープリント
+  (すでに長さの前置きと`null`の印があります)、ジョブ修復計画のフィンガープリント(sqlapp-coreで計算する値と一致させる必要があります)、
+  16進だけの`sha256sum`マニフェスト、名前にだけ使うハッシュ。
+- [x] 9つの日時Schemaプロパティ(`CreatedAt`、`LastAlteredAt`、`LockedAt`、`ExpiredAt`、`ExecuteAt`、`LastExecuted`、
+  `Starts`、`Ends`、`PurgeStart`)を`LocalDateTime`にし、`Date`のオーバーロードを削除しました。
+  リーダーはJVMの既定のタイムゾーンで`DateUtils.toLocalDateTime`により変換します。
+- [x] コンパイルされていなかった`module-info.java`を削除しました。共通のビルド規約により、すべてのjarは成果物名から
+  名付けた自動モジュールです(`sqlapp-core-db2`は`dev.sqlapp.core.db2`)。サービスは`META-INF/services`だけで登録します
+  (誤った`Virtica`という名前は`module-info.java`にしかありませんでした)。
+- [x] 可変の`Interval`ファサード、そのサブクラス14個、`LegacyIntervalSupport`と従来の間隔コンバーターを削除しました。
+  すべての`INTERVAL*` DataTypeは`TemporalAmount`になった`IntervalValue`を使います。間隔列は正規テキスト、
+  修飾子付きSQLリテラル、標準修飾子のペイロードを読み、正規テキストを書きます(`IntervalValueColumnTest`)。
+- [x] Schemaモデルは`Serializable`ではなくなりました(`DbCommonObject`、名前付きオブジェクトとスキーマオブジェクトの基底、
+  差分、`DbInfo`、`TypeStructure`。`SchemaModelSerializationTest`)。`BinaryUtils.toObject`/`toBinary(Object)`、
+  `FileUtils.readObject`/`writeObject`、`CommonUtils.copy`を削除し、バイナリコンバーターは未知のオブジェクトを
+  Javaシリアライズしなくなりました。不要になったモデルクラスの`serialVersionUID`フィールドの削除は残っています。
+
+対応しないと決めたもの(2026-12-24):
+
+- Schema XMLの未知の属性をエラーにすること。Schema XMLはsqlappが書き出すもので手で編集する想定はないため、
+  リーダーは引き続き無視します。
+
+形式と保存されるデータ:
+
+- [x] Schema XMLで資格情報を既定で読み書きしない: `User.password`(MySQL、Oracle、PostgreSQLのリーダーが読むハッシュ)と
+  H2テーブルリンクの平文パスワード。`equals`と`toString`からも外します。
+  2026-12-25に完了: リーダーはこれらを取得しません。ユーザーとリンクの`password`と`passwordEncrypted`は
+  `StaxWriter.setWriteCredentials(true)`のときだけ書き出し、`XmlReaderOptions.setIncludeCredentials(true)`がなければ
+  これらを含むファイルを拒否します(`SchemaXmlCredentialTest`、`H2TableLinkMetadataTest`)。
+
+公開APIとモジュール境界:
+
+- [x] `dev.sqlapp.jdbc.bulk`(139クラス)を分割した: bulk insertとupsert(20クラス)は残し、一括移行ジョブは
+  `dev.sqlapp.jdbc.bulk.migration`、Transformの実行は`dev.sqlapp.jdbc.transform`、SCD2スナップショットは
+  `dev.sqlapp.jdbc.snapshot`へ移しました。クラス名は変えていません。
+  [アップグレード](../upgrading.md#bulk-migration-transform-and-snapshot-packages)を参照してください。
+- [x] 外部ライブラリの型と依存: `dev.sqlapp.util.file`は独自の設定型を持ち、univocity-parsersは`implementation`依存に
+  なりました。sqlapp-jdbcとsqlapp-commandもこれらのクラスで読み書きします。univocityの固定長クラスは削除しました。
+  coreは`log4j-api`にだけ依存します。`FontUtils`はsqlapp-commandへ移し、`Point.toJava2D()`は削除しました。
+  2-way SQLはMVELを使い続けます([設計方針](design-principles.md#libraries-and-dependencies))。
+  [アップグレード](../upgrading.md#text-files-logging-and-desktop-apis-in-sqlapp-core)を参照してください。
+- [ ] `dev.sqlapp.util.file`の裏のunivocity-parsers(メンテナンス停止)を置き換える: CSVは既存依存のJackson CSV、
+  TSVは小さな自前のパーサーにします。TSVのバックスラッシュエスケープをJacksonが同じようにデコードするかは
+  未確認です。sqlapp-jdbcのインポートはエラーになる場合に依存しているため、切り替える前に
+  [インポートのパーサー設定](sqlapp-jdbc-file-import.md#parser-settings)の比較をランダム入力でやり直します。
+- [ ] `Converters.getDefault()`(呼び出し175箇所)を不変にし、カスタマイズしたインスタンスは明示的に渡します。
+  静的な`DefaultSqlExecutor.setInstance`も置き換えます。
+
+整理と調査:
+
+- [x] `@Deprecated`メソッド(`StringUtils.snakeToCamelCase`、`camelToSnakeCase`、
+  `CachedMvelEvaluator.addPackageImports`、さらに`DialectHolder.oracle23cDialect`、
+  `AbstractTask.getClassLoaderInstance`、`SybaseForeignKeyConstraintReader.getSqlSqlNode`)を削除し、
+  綴りの誤った識別子を直しました(`unquote`、`getColumnCreateDefinition`、`callChildren`、
+  `evalChildren`、`setChildren`、`writeRowsXml`、`loadParentRows`、`nextFirstStartElement`、
+  `JavaTimeUtils`、`supportsCascadeRestrict`、引数`withSchema`)。
+  [アップグレード](../upgrading.md#renamed-and-removed-java-apis)を参照してください。
+- [x] 例外の階層: `SqlappDataConversionException`は`SqlappException`を継承します。
+  `CommandException`、`InvalidFileTypeException`、`InvalidValueException`はsqlapp-commandの
+  `dev.sqlapp.data.db.command.exceptions`へ移し、未使用の`InvalidFontNameException`は削除しました。
+- [x] `CACHE`と`CACHE_SIZE`(シーケンス)、`IDENTITY_CACHE`と`IDENTITY_CACHE_SIZE`(列)を、それぞれ1つのサイズに統合しました。
+  `null`はデータベースの既定値(サイズなしのSQL Server `CACHE`も含む)、`0`はキャッシュなし
+  (`NOCACHE`、`NO CACHE`、またはPostgreSQL、CockroachDB、H2、DB2、SAP HANA、Verticaの`CACHE 1`)、`n`は`CACHE n`です。
+  リーダー、シーケンスと識別列のSQLファクトリ、Schema XMLの属性を同時に変えました。
+  [アップグレード](../upgrading.md#sequence-and-identity-cache-size)を参照してください。
+- [x] `Dialect`の分割の最初の2段階(2026-12-24): 識別子(引用符、大文字小文字、引用、完全名)を`IdentifierSyntax`へ、
+  スクリプト処理(分割、区切り文字の切り替え、スクリプトの出力)を`SqlScriptSyntax`へ移しました。
+  各Dialectは`createIdentifierSyntax()`と`createSqlScriptSyntax()`でこれらを作ります。通常は引用符、大文字小文字、
+  分割処理をコンストラクタへ渡すだけです。`Dialect`には委譲する`final`の`quote`、`quoteIdentifier`、`unquote`、
+  `getObjectFullName`、`createSqlSplitter`が残り、2,017行から1,798行になりました。既定と同じ処理を繰り返していた
+  11個の`doQuote`のオーバーライドは削除しました。
+  [アップグレード](../upgrading.md#dialect-identifier-and-script-rules)を参照してください。
+- [x] `Dialect`の分割、リテラル(2026-12-24): `toStringLiteral`、`toStandardStringLiteral`、
+  `checkStringLiteral`、`getSqlValueDefinition`を`LiteralSyntax`へ移し、`createLiteralSyntax()`で作るようにしました。
+  7個のDialectは`LiteralSyntax.Backslash.ORDINARY`を渡すだけです。PostgreSQLには名前付きの
+  `PostgresLiteralSyntax`があり、`Postgres190`がそれを継承します。`Dialect`には委譲する`final`の
+  `toStringLiteral`と`getSqlValueDefinition`が残り、1,734行になりました。
+  [アップグレード](../upgrading.md#dialect-literal-rules)を参照してください。
+- [x] `Dialect`の分割、機能フラグ(2026-12-24に決定): フラグは`Dialect`に残し、機能用のオブジェクトは作りません。
+  Dialectモジュールにある約450個の`supports*`または`requires*`メソッドのうち、`Dialect`が宣言する49個のフラグを
+  オーバーライドしているのは316個だけです。残りはDialect固有のもの(例: `SqliteVersions`)か、型ハンドラー、
+  ファクトリー、バルクプロバイダーのもので、移す対象になりません。これまでの移動に効果があったのは、状態
+  (引用符、大文字小文字、分割処理、バックスラッシュの扱い)を移し、多くのオーバーライドがコンストラクタ引数1つに
+  なったからです。フラグには状態がありません。442個の本体のうち384個は`return true`か`return false`で、
+  バージョンのサブクラス(`Postgres84`、SQLiteやFirebirdの各バージョン)をたどって変わります。別のオブジェクトにすると
+  同じバージョン階層を繰り返すだけで判断は1つも減りません。また42個のフラグは引数を取るかサーバーのバージョンを読みます。
+  呼び出し元はこれまでどおり`dialect.supportsX()`を呼びます。
+- [x] 未使用の機能フラグ(2026-12-24): テスト以外のコードから読まれていなかった`Dialect`の16個のフラグを、
+  19モジュールにある119個のオーバーライドとともに削除しました: `supportsWith`、`supportsWithRecursive`、
+  `supportsLimit`、`supportsTop`、`supportsRownum`、`supportsSchema`、`supportsCascadeDelete`、
+  `supportsCascadeUpdate`、`supportsCascadeRestrict`、`supportsDefaultValueFunction`、`supportsFunctionOverload`、
+  `supportsProcedureOverload`、`supportsIndexNameTableScope`、`supportsColumnSequence`、
+  `supportsBatchExecuteResult`、`supportsBatchUpdateCount`。どれもコードにつなぎませんでした。カスケードと
+  ページングのフラグは置き換え済みで、CTEの`count()`にも`supportsWith`は不要です。すでに`WITH`で始まるクエリは、
+  データベースがそれを受け付けることを示しており、変換ではその`WITH`をカウントの前に残すからです。
+  `Sqlite383`は`supportsWith`のためだけにあったため削除し、3.8.3から3.8.7は`Sqlite382`に解決されます。
+  `Dialect`は1,619行になりました。[アップグレード](../upgrading.md#unused-dialect-capability-flags)を参照してください。
+- [x] `SequenceProperty.setSequenceName`がSchemaと共有している`Sequence`の名前をその場で変えていました
+  (`ColumnTest`で再現)。現在は別のシーケンスを参照し、そのオブジェクトが所有するシーケンスだけ名前を変えます。
 
 ## パーティションメンテナンス {#partition-maintenance}
 
@@ -144,7 +262,7 @@ PostgreSQL 10以降で完了:
 
 - [x] 共有 PostgreSQL SQL スプリッター内の匿名 `DO` ブロックを修正します。
 
-複製、現在 [`MigrationSqlInspectionTest`](../../sqlapp-command/src/test/java/com/sqlapp/data/db/command/migration/schema/MigrationSqlInspectionTest.java) によってチェックされています:
+複製、現在 [`MigrationSqlInspectionTest`](../../sqlapp-command/src/test/java/dev/sqlapp/data/db/command/migration/schema/MigrationSqlInspectionTest.java) によってチェックされています:
 
 ```sql
 DO $$ BEGIN PERFORM 1; PERFORM 2; END $$;
@@ -153,7 +271,7 @@ SELECT 3;
 
 固定スプリッターは 2 つの SQL 部分、つまり 1 つの完全な `DO` ブロックとそれに続く `SELECT 3` を返します。これは、オフライン エディターの境界プレビューと、同じDialectスプリッターを使用するコマンド/プランニング パスに影響します。現在、プレビューではその出力が公開されています。検証や実行の承認ではありません。
 
-実装場所：[`PostgresSqlSplitter`](../../sqlapp-core-postgres/src/main/java/com/sqlapp/data/db/dialect/postgres/util/PostgresSqlSplitter.java)。共有Dialectの実装では、特殊なケースの CREATE FUNCTION ではなく、ドル引用符を含む引用符で囲まれたトークンが認識されるようになりました。バージョン境界およびその他のDialectについては、[スプリッターのレビュー](sql-splitter-review.md) を参照してください。
+実装場所：[`PostgresSqlSplitter`](../../sqlapp-core-postgres/src/main/java/dev/sqlapp/data/db/dialect/postgres/util/PostgresSqlSplitter.java)。共有Dialectの実装では、特殊なケースの CREATE FUNCTION ではなく、ドル引用符を含む引用符で囲まれたトークンが認識されるようになりました。バージョン境界およびその他のDialectについては、[スプリッターのレビュー](sql-splitter-review.md) を参照してください。
 
 回帰カバレッジ:
 

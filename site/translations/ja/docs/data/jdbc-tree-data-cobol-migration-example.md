@@ -2,7 +2,7 @@
 
 [ドキュメント一覧](../README.md) · [セクション一覧](README.md)
 
-この架空の注文価格バッチは移行を示しています。これは既存の実稼働プログラムの移植ではありません。 Java 実装は [JdbcTreeDataSessionCobolMigrationExampleTest](../../sqlapp-core-h2/src/test/java/com/sqlapp/data/db/dialect/h2/examples/JdbcTreeDataSessionCobolMigrationExampleTest.java) にあり、埋め込まれた H2 に対して実行されます。ビジネス ロジックは `priceOrders`、DDL にあり、入力データは `database` にあり、テスト メソッドは結果を検証します。
+この架空の注文価格バッチは移行を示しています。これは既存の実稼働プログラムの移植ではありません。 Java 実装は [JdbcTreeDataSessionCobolMigrationExampleTest](../../sqlapp-core-h2/src/test/java/dev/sqlapp/data/db/dialect/h2/examples/JdbcTreeDataSessionCobolMigrationExampleTest.java) にあり、埋め込まれた H2 に対して実行されます。ビジネス ロジックは `priceOrders`、DDL にあり、入力データは `database` にあり、テスト メソッドは結果を検証します。
 
 ## ビジネスルールと階層構造 {#business-rules-and-hierarchy}
 

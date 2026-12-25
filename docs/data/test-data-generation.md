@@ -20,7 +20,7 @@ register these tasks in `build.gradle`. The properties file must describe your
 disposable development/test database using the documented DataSource format.
 
 ```groovy
-tasks.register('generateDataConfig', com.sqlapp.gradle.plugins.GenerateDataConfigTask) {
+tasks.register('generateDataConfig', dev.sqlapp.gradle.plugins.GenerateDataConfigTask) {
     dataSource {
         properties 'test-datasource.properties'
     }
@@ -30,7 +30,7 @@ tasks.register('generateDataConfig', com.sqlapp.gradle.plugins.GenerateDataConfi
     onlyCurrentSchema = true
 }
 
-tasks.register('generateData', com.sqlapp.gradle.plugins.GenerateDataTask) {
+tasks.register('generateData', dev.sqlapp.gradle.plugins.GenerateDataTask) {
     dataSource {
         properties 'test-datasource.properties'
     }

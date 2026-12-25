@@ -45,7 +45,7 @@ The prefix/middle/suffix precision matcher does not require a named type group.
 Focused regression commands for these common changes:
 
 ```powershell
-.\gradlew.bat :sqlapp-core:test --tests 'com.sqlapp.data.db.datatype.*' --offline
+.\gradlew.bat :sqlapp-core:test --tests 'dev.sqlapp.data.db.datatype.*' --offline
 .\gradlew.bat :sqlapp-core-postgres:test --tests '*PostgresTest' --tests '*PostgresModernSchemaSqlTest' --tests '*PostgresDataTypeMatrixTest' --offline
 .\gradlew.bat :sqlapp-core-mysql:test --tests '*MysqlDataTypeMatrixTest' --offline
 .\gradlew.bat :sqlapp-command:test --tests '*ConfigFileTypeTest' --tests '*GeneratorSettingFileTypeTest' --offline

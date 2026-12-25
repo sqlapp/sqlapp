@@ -596,7 +596,7 @@ command rejects an entry that does not exist.
 
 - The classes are loaded by a child class loader whose parent is sqlapp's own,
   so the work and sqlapp share the sqlapp types.
-- An entry that contains sqlapp classes (`com/sqlapp/`) is rejected, because a
+- An entry that contains sqlapp classes (`dev/sqlapp/`) is rejected, because a
   second copy of the API could not be used safely.
 - Each class is loaded without initialization (`Class.forName(name, false,
   loader)`) and checked before any connection, also in pipeline review mode:

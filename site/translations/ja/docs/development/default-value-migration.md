@@ -155,7 +155,7 @@ Schema XML および既存の `Column` API は変更されません。新しい�
 
 実装済み:
 
-- `com.sqlapp.data.db.dialect.defaultvalue`: 変換ローカル表現モデル (`DefaultExpression`、`TemporalSemantics`)、制限付きトークナイザー、`StandardDefaultExpressionSupport` および `DefaultValueMigration` を使用した `DefaultExpressionSupport` Dialect拡張ポイント (同一製品の保存、リテラルと現在の日付/時刻の変換、時間ベースによる候補のランキング、評価ポイントと精度、列強制レポート、厳密モード、列オーバーライド)。
+- `dev.sqlapp.data.db.dialect.defaultvalue`: 変換ローカル表現モデル (`DefaultExpression`、`TemporalSemantics`)、制限付きトークナイザー、`StandardDefaultExpressionSupport` および `DefaultValueMigration` を使用した `DefaultExpressionSupport` Dialect拡張ポイント (同一製品の保存、リテラルと現在の日付/時刻の変換、時間ベースによる候補のランキング、評価ポイントと精度、列強制レポート、厳密モード、列オーバーライド)。
 - `ColumnMigration.Result` には、`MigrationDiagnostic` (INFO、WARNING、UNRESOLVED) と既定の結果が含まれます。 `requireComplete()` は、UNRESOLVED の結果または欠落している候補に対してのみブロックします。既存のルールによる String の問題は UNRESOLVED のままです。新しい `ColumnMigration.convert(source, sourceDialect, target)` は、ターゲットのルールが存在する場合はそのルールで型を変換し、その後はデフォルトになります。既存の 2 つの引数 `convert` は変更されません。
 - `Dialect.getDefaultExpressionSupport()`、SQL Server (`SqlServerDefaultExpressionSupport`) および PostgreSQL (`PostgresDefaultExpressionSupport`) 用に実装され、リーダーが返すフォームを使用します。 PostgreSQL シリアル `nextval` のデフォルトはジェネレーターのデフォルトとして認識され、ジェネレーターの変換が存在するまでアクションが必要であると報告されます。
 

@@ -218,7 +218,7 @@ Java 呼び出し元の場合、`sqlapp-elk-svg` の `new TableMermaidCreator().
 
 ## 実装とテストのリファレンス {#implementation-and-test-references}
 
-- [ExportSchemaXmlTask](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/ExportSchemaXmlTask.java) および [輸出テスト](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/ExportSchemaXmlTaskTest.groovy)
-- [GenerateSqlTask](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/GenerateSqlTask.java) および [SQL 生成テスト](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/GenerateSqlTaskTest.groovy)
-- [GenerateDiffSqlTask](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/GenerateDiffSqlTask.java)
-- [GenerateHtmlDocsTask](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/GenerateHtmlDocsTask.java) および [HTML 生成テスト](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/GenerateHtmlDocsTaskTest.groovy)
+- [ExportSchemaXmlTask](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/ExportSchemaXmlTask.java) および [輸出テスト](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/ExportSchemaXmlTaskTest.groovy)
+- [GenerateSqlTask](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/GenerateSqlTask.java) および [SQL 生成テスト](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/GenerateSqlTaskTest.groovy)
+- [GenerateDiffSqlTask](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/GenerateDiffSqlTask.java)
+- [GenerateHtmlDocsTask](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/GenerateHtmlDocsTask.java) および [HTML 生成テスト](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/GenerateHtmlDocsTaskTest.groovy)

@@ -56,7 +56,7 @@ Java 21 およびリポジトリ Gradle Wrapper は、次の選択されたオ�
 
 フォローアップの実行では、再現された非 PostgreSQL エラー、デフォルトおよびレガシー リゾルバー パス、不完全な語彙トークン、空の入力、および既存の全行コメント拡張ポイントがカバーされます。選択されたオフライン スコープは次のとおりです。
 
-- `:sqlapp-core:test --tests 'com.sqlapp.data.db.dialect.util.*Test'`.
+- `:sqlapp-core:test --tests 'dev.sqlapp.data.db.dialect.util.*Test'`.
 - `mysql`、`mariadb`、`h2`、`hsql`、`sqlserver`、`sybase`、`oracle`、`saphana`、`postgres`、`db2`、`firebird`、`sqlite`、`spanner`、および`virtica`: `:sqlapp-core-<module>:test --tests '*SqlSplitter*Test' --tests '*resolver.*Test'`。
 - `:sqlapp-command:test --tests '*MigrationSqlInspectionTest'`.
 - `:sqlapp-swing:test --tests '*SqlBoundaryPreviewTest' --tests '*SqlSplitPreviewPanelTest'`.

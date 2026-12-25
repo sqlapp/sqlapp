@@ -7,7 +7,7 @@ Generic Spark, Hive and `hive_metastore` are not supported.
 
 ## Getting started
 
-Add `com.sqlapp:sqlapp-core-databricks` at the same version as sqlapp-core, plus a
+Add `dev.sqlapp:sqlapp-core-databricks` at the same version as sqlapp-core, plus a
 Databricks JDBC driver, to the runtime classpath. Inside this repository:
 
 ```groovy
@@ -18,14 +18,14 @@ Use the normal entry point; ServiceLoader registers both the Dialect resolver an
 Bulk Insert and Bulk Upsert providers. Never put a token in a JDBC URL, source file or log.
 
 ```java
-var dialect = com.sqlapp.data.db.dialect.DialectResolver.getInstance()
+var dialect = dev.sqlapp.data.db.dialect.DialectResolver.getInstance()
     .getDialect(connection);
 var reader = dialect.getCatalogReader().getSchemaReader();
 reader.setCatalogName("workspace");
 reader.setSchemaName("my_schema");
 var schema = reader.getAllFull(connection).getFirst();
 var operations = dialect.createSqlFactoryRegistry()
-    .createSql(schema, com.sqlapp.data.db.sql.SqlType.CREATE);
+    .createSql(schema, dev.sqlapp.data.db.sql.SqlType.CREATE);
 ```
 
 Catalog/schema/table/function/constraint filters are bound and normalized to
@@ -147,7 +147,7 @@ prefer automatic connection resolution for a modern Warehouse.
   new DatabricksVariantLimits(40, 2048).applyTo(column);
   ```
 
-  Import `com.sqlapp.data.db.dialect.databricks.util.DatabricksVariantLimits`.
+  Import `dev.sqlapp.data.db.dialect.databricks.util.DatabricksVariantLimits`.
   The same settings govern client validation, JDBC read/write projections,
   literals and INSERT/MERGE/INSERT_ROWS, including every nested VARIANT leaf.
   Allowed depth is 1..64 and total nodes 1..16384; these implementation caps bound
@@ -354,11 +354,11 @@ is available. The default transaction requirement is deliberately rejected:
 Databricks staging DDL/loading and MERGE cannot share a caller transaction.
 
 ```java
-var options = com.sqlapp.jdbc.bulk.BulkUpsertOption.builder()
+var options = dev.sqlapp.jdbc.bulk.BulkUpsertOption.builder()
     .keyColumn("id")
     .useTransaction(false)
     .build();
-long affected = com.sqlapp.jdbc.bulk.BulkUpsertResolver.execute(connection, table, options);
+long affected = dev.sqlapp.jdbc.bulk.BulkUpsertResolver.execute(connection, table, options);
 ```
 
 The target model must include catalog, schema and table names. A new UUID-named
@@ -1524,7 +1524,7 @@ its resolved Databricks capability profile and validates the result using the
 existing CREATE factories; it neither connects nor executes SQL.
 
 ```java
-import com.sqlapp.data.db.dialect.databricks.util.DatabricksDeployment;
+import dev.sqlapp.data.db.dialect.databricks.util.DatabricksDeployment;
 
 Schema prepared = DatabricksDeployment.prepare(source, "prod_catalog", "app");
 var operations = prepared.getDialect().createSqlFactoryRegistry()

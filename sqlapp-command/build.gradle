@@ -1,5 +1,5 @@
 plugins {
-	id ('com.sqlapp.maven-deploy')
+	id ('dev.sqlapp.maven-deploy')
 }
 
 
@@ -56,7 +56,6 @@ dependencies {
 
 jar {
 	manifest {
-		attributes "Automatic-Module-Name": "com.sqlapp.command"
 		attributes "Bundle-ManifestVersion": "1"
 		attributes "Bundle-Name": project.name
 		attributes "Bundle-SymbolicName": project.group + "." + project.name

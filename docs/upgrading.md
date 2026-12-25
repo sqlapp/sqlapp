@@ -8,6 +8,153 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Namespace and website migration
+
+All Java packages move from `com.sqlapp` to `dev.sqlapp`. Recompile applications
+and update imports, fully qualified class names, reflection configuration, logging
+categories, Spring scanning, service registrations and resource paths. Java
+serialized objects containing old class names need migration or regeneration.
+No aliases for the old namespace are provided.
+Run a clean build after updating source checkouts so old class files and service
+descriptors do not remain in build output.
+
+Maven group IDs change from `com.sqlapp` to `dev.sqlapp`; existing artifact names
+are unchanged. Version numbering restarts at `0.1.0` under the new namespace.
+This is a new release line, not a downgrade of the old coordinates. Breaking
+changes remain possible until `1.0`. The Gradle plugin ID changes from `com.sqlapp.db` to
+`dev.sqlapp.db`. Update all sqlapp dependencies and plugins together. Automatic
+module names and OSGi symbolic names also use the new namespace.
+
+The new release line also provides `dev.sqlapp:sqlapp-bom` to align module
+versions; see [BOM examples](artifacts.md#align-versions-with-the-bom). Java 25 is
+required. Keep the plugin and library versions aligned when migrating.
+
+The documentation website moves to <https://sqlapp.dev/> with a root base path.
+GitHub repository URLs are unchanged. Regenerate generated code and documentation
+that refers to the old packages. Schema XML element names and database SQL are
+unchanged by the package rename; custom class-name settings must be updated.
+
+## Unified maintenance tasks
+
+The partition tasks are replaced by the maintenance tasks of
+[Database maintenance](development/maintenance.md). The `partitions`,
+`rowPurge` and `indexes` kinds are supported in this version.
+
+| Before | Now |
+|---|---|
+| `planPartitionMaintenance`, `PlanPartitionMaintenanceTask` | `planMaintenance`, `PlanMaintenanceTask` |
+| `applyPartitionMaintenance`, `ApplyPartitionMaintenanceTask` | `applyMaintenance`, `ApplyMaintenanceTask` |
+| `PlanPartitionMaintenanceCommand`, `ApplyPartitionMaintenanceCommand` | `PlanMaintenanceCommand`, `ApplyMaintenanceCommand` in `dev.sqlapp.data.db.command.maintenance` |
+| Policy file root `policies:` | Section `partitions:` of `maintenance.yaml`; a file with another root key is an error |
+| `allowedExpiryOperations`: `DETACH`, `FINALIZE`, `DROP_PARTITION`, `MOVE`, `ARCHIVE`, `DROP` | `allowedOperations`: `PARTITION_DETACH`, `PARTITION_FINALIZE`, `PARTITION_DROP`, `PARTITION_MOVE`, `DETACHED_TABLE_ARCHIVE`, `DETACHED_TABLE_DROP` |
+| `allowDefaultRowMove = true` | `PARTITION_DEFAULT_ROW_MOVE` in `allowedOperations` |
+| Default run directory `partition-maintenance/runs` | `maintenance/runs` |
+| Plan JSON with `policies` at the root | Plan JSON with the partition plan under `kinds.partitions` |
+| `getResult()`, `getTargets()` of the commands | `getPartitionResult()`, `getPartitionTargets()` |
+
+Rename the root key of the policy file, the task blocks and the task settings.
+Plans written by the old task are rejected: plan again before an apply with
+`approvedPlanFile`. The run records keep their format, but the apply needs them
+to finish pending detaches and to archive or drop detached tables; when
+`runDirectory` is not set and `partition-maintenance/runs` exists, both tasks
+stop and name both directories. Either set `runDirectory` to the old directory
+or move its contents to `maintenance/runs`.
+
+In `sqlapp-core`, `DatabaseIdentity` moves to `dev.sqlapp.data.db.maintenance`,
+`ParentTableIdentity` becomes `TableIdentity`, `PartitionRunInfo` becomes
+`MaintenanceRun`, and the session methods of `PartitionApplySupport` move to
+its new parent `MaintenanceSessionSupport`, where `resolveParent` is named
+`resolveTable`. `PartitionPolicyFile` reads only a `partitions` list;
+`MaintenancePolicyFile` reads the whole file.
+
+Row purge joins the same tasks; see [Row purge](gradle-plugin/row-purge.md):
+
+- `RowPurgePolicyFile` reads the `rowPurge` section of `maintenance.yaml`
+  instead of a file with a root `policies:` list; its `read(File)` and
+  `read(String)` are replaced by `read(JsonNode, String, List<String>)`, and
+  errors are named `rowPurge[0].batchSize` instead of
+  `Row purge policy policies[0].batchSize`. `MaintenancePolicyFile.Policies`
+  has a third component, `rowPurge`.
+- Policy IDs are unique across all sections of the file, and a duplicate YAML
+  key is an error in every section.
+- One apply runs all kinds with one run ID and one run directory. A failing
+  kind does not stop the later kinds; the task fails at the end. In `run.json`,
+  the results of the partitions (`successful`, `connectionState`, `summary`,
+  `tables`) move under a `partitions` key, and row purge adds `rowPurge`;
+  `status` and `successful` at the root describe the whole run. The partition
+  history ignores the `rowPurge-*.json` files of a run directory.
+- `ApplyMaintenanceCommand` closes the data source once after all kinds.
+- `MaintenanceKind.ROW_PURGE` is implemented, and `MaintenanceOperation` has
+  `ROW_DELETE`. `planMaintenance` has `countMode` (default `BOUNDED`), which
+  counts the rows row purge would delete.
+
+Index maintenance joins them for SQL Server; see
+[Index maintenance](gradle-plugin/index-maintenance.md):
+
+- The `indexes` section of `maintenance.yaml` is read instead of being rejected
+  as not supported. `MaintenancePolicyFile.Policies` has a fourth component,
+  `indexes`.
+- `MaintenanceKind.INDEXES` is implemented, and `MaintenanceOperation` has
+  `INDEX_REBUILD_OFFLINE`. `applyMaintenance` has `maxDuration` (default none).
+- On SQL Server 2005 and later, `Dialect.createMaintenanceSessionSupport()`
+  returns `SqlServerMaintenanceSessionSupport`, which also takes the run lock
+  for a session; partition maintenance still uses
+  `createPartitionApplySupport()`.
+- The partition history also ignores the `indexes-*.json` files of a run
+  directory.
+
+## Index predicates, included columns and index matching
+
+SQL generation no longer drops an index predicate (`Index.where`) or included
+columns (`Index.getIncludes()`) that the target database cannot create; it fails
+with an error naming the index. This affects Schema XML, `generateDiffSql` and
+direct SQL generation for H2, HSQLDB, MySQL and MariaDB (predicates), Oracle, SAP
+HANA, Informix, Access and Db2 for Linux, UNIX and Windows (both), PostgreSQL
+before 11 (included columns), SQL Server 2000 (both) and 2005 (predicates), and
+Dr.Sum (included columns). Remove the feature from the Schema for such a target
+or keep the index in a separate migration. A custom `AbstractCreateIndexFactory`
+that writes these features must override `handlesWhere(Index)` or
+`handlesIncludes(Index)`; an override of `addObjectDetail` that does not call the
+base method should call `checkFeatures(index)` first.
+
+`IndexCollection.find` no longer matches an index by its key columns alone. A
+name match anywhere in the collection wins; otherwise only the one index with the
+same keys, uniqueness, kind, predicate and included columns matches. Schema diffs
+therefore drop and create an index whose predicate or included columns changed
+instead of pairing it with another same-key index, and `addAll` keeps same-key
+indexes that differ in them. The order of included columns is no longer a
+difference. Renaming a column also renames it in included columns.
+
+`@DbIndex` gains `where`, `noWhere`, `includes` and `noIncludes`. A declared
+index whose keys or uniqueness change now keeps the predicate, included columns,
+kind and options of the baseline index instead of becoming a plain index.
+
+## Java schema declarations: sequences and file version 2
+
+`generateJavaSchema` writes `managed-scope.yaml` with `formatVersion: 2`, which
+adds `sequences`. It still reads version 1 files, as having no managed sequences,
+but an older sqlapp cannot read the new file: upgrade every build that shares the
+scope together. `dropsFile` accepts version 1 and 2; `kind: SEQUENCE` needs
+version 2.
+
+In the Java API, `ManagedScope` has a second component `sequences`; the
+one-argument constructor remains for tables only. `SchemaDrop.table()` is null
+for the new `Kind.SEQUENCE`, and a switch over `SchemaDrop.Kind` needs the new
+constant.
+
+`java-schema-report.json` moves to format version 2. It adds `status`, and
+`inputs.declarationFingerprint` is replaced by `structuralFingerprint` with
+`fingerprintVersion`. The new value differs from the old one for the same
+declarations, once: it no longer includes `@DbVersion`, `@DbChildren` or the
+annotations of excluded properties. Replace any recorded or approved value.
+`SchemaDeclaration.fingerprint()` is renamed to `structuralFingerprint()`.
+Version 1 reports are still accepted as `baselineReportFile`.
+
+A failed `generateJavaSchema` run now replaces the earlier outputs of its
+directory with a `FAILED` report and, when available,
+`partial-candidate-schema.xml`, instead of leaving them in place. Copy reviewed
+outputs out of the directory before rerunning, as before.
+
 ## sqlapp-jdbc additive schema changes and timeouts
 
 Entity update, merge and tree/session writes now operate on mapped columns even
@@ -87,7 +234,7 @@ compressed files can be read; errors name missing optional codec dependencies.
 Messages of `SqlappJdbcException` now end with `(getSql() returns the SQL)` when
 the new `getSql()` has the failed SQL; update code that compares whole messages.
 The client now logs SQL at `DEBUG` with the logger
-`com.sqlapp.jdbc.client.SqlappJdbcClient`. Bind values are logged only with
+`dev.sqlapp.jdbc.client.SqlappJdbcClient`. Bind values are logged only with
 `Builder.logParameterValues(true)`.
 
 ## sqlapp-jdbc file formats
@@ -129,7 +276,7 @@ CSV field is a zero-length byte array. Shared converters are unchanged.
 
 To support direct partition expiry on auto-partitioned databases (ClickHouse
 24.8+ and Vertica 25.1+ `DROP_PARTITION` and `MOVE`), the Java API in
-`com.sqlapp.data.db.partition` and the Vertica dialect resolver have the
+`dev.sqlapp.data.db.partition` and the Vertica dialect resolver have the
 following pre-1.0 changes:
 
 - `VerticaDialectResolver` now resolves Vertica 25.1 and later to
@@ -152,12 +299,93 @@ following pre-1.0 changes:
 - No YAML configuration change is required for existing RDBMS policies
   (`expiry.mode` remains required for `DETACH`).
 
+## Schema XML format version and `hierarchy`
+
+The root element of written Schema XML now carries `formatVersion="1"`. Files
+without the attribute still load as version 1; any other value fails with an
+error. Reviewed XML snapshots and text comparisons gain the attribute on the
+root element, and `StaxWriter.setWriteFormatVersion(false)` turns it off for
+non-Schema output.
+
+The object and routine privilege attribute `hierachy` is renamed to
+`hierarchy`, and the Java API with it: `HierachyProperty` is now
+`HierarchyProperty`, `isHierachy()`/`setHierachy(...)` are now
+`isHierarchy()`/`setHierarchy(...)`, and `SchemaProperties.HIERACHY` is now
+`SchemaProperties.HIERARCHY`. The reader ignores the old attribute name, so a
+file written by an earlier release loses `WITH HIERARCHY OPTION` grants. Export
+the schema again, or rename the attribute in saved XML, for example with
+`sed -i 's/ hierachy=/ hierarchy=/g' Catalog.xml`.
+
+## Credentials in Schema XML
+
+Schema XML no longer holds credentials by default. The `password` attribute of
+users, database links, public database links and table links, and the
+`passwordEncrypted` attribute of links, are not written, and a file that has one
+of them fails to load with an error naming the attribute. Remove the attributes
+from saved XML, or opt in on both sides:
+`StaxWriter.setWriteCredentials(true)` writes them and
+`XmlReaderOptions.setIncludeCredentials(true)` loads them. With the option on,
+the file holds the plain-text password or hash that the model carries.
+
+The MySQL, Oracle and PostgreSQL user readers no longer select or set the
+password hash, and the H2 table link reader no longer sets the link password.
+`equals`, diff and `toString` of users and links ignore the password and its
+encryption flag, so a change of password alone is not a schema difference and
+generates no `ALTER`. The Java getters and setters remain: set a password at run
+time when generating DDL that needs one, such as `CREATE USER` for HiRDB or SAP
+HANA, or `CREATE DATABASE LINK` for EDB Postgres Advanced Server.
+
+## Migration fingerprints
+
+Migration plans, execution reports and environment snapshots compute their
+fingerprints with the typed `FingerprintBuilder` encoding, which tells `null`
+from the text `null`. Plans move to format version 10, execution reports to
+format version 4 and environment snapshots to format version 2. Files written
+in an earlier format are rejected: create plans, reports and snapshots again,
+and replace approved values such as `expectedPlanFingerprint`,
+`expectedReportFingerprint` and `expectedDatabaseConnectionFingerprint`.
+The database connection fingerprint, the pipeline fingerprint approved with
+`expectedConfigurationFingerprint` of `runMigrationPipeline`, and its load and
+model fingerprints change in the same way. `FingerprintBuilder.addLegacy` is
+removed.
+
+## Date-time Schema properties
+
+`createdAt`, `lastAlteredAt`, `lockedAt`, `expiredAt`, `executeAt`,
+`lastExecuted`, `starts`, `ends` and `purgeStart` are `java.time.LocalDateTime`
+instead of `java.sql.Timestamp`, and the `java.util.Date` setter overloads are
+removed. Pass a `LocalDateTime`, for example `timestamp.toLocalDateTime()` or
+`DateUtils.toLocalDateTime(date)`. Metadata readers convert the driver's
+`Timestamp` in the JVM default time zone, as before. Schema XML keeps the same
+`uuuu-MM-dd HH:mm:ss[.fraction]` text, so saved files load unchanged; the
+`toString` of these values, and with it schema diff text, uses the ISO form,
+such as `2011-01-01T00:00`.
+
 ## TOML root values
 
 Jackson 3.3 now rejects root-level arrays when writing TOML instead of producing
 invalid TOML. When calling `TomlConverter.toJsonString`, place lists under a named
 key, for example `Map.of("items", rows)`. The command row-export format already
 uses object roots and requires no configuration change.
+
+## Product identity of derived databases in Schema XML
+
+Schema XML read from a database whose JDBC driver reports its upstream product
+now records the derived product, so SQL generated later without a connection
+uses that product's dialect instead of plain PostgreSQL or MySQL:
+
+| Database | Previously recorded | Now recorded |
+|---|---|---|
+| YugabyteDB, AlloyDB, EDB Postgres Advanced Server, Aurora PostgreSQL | `PostgreSQL` and the engine version | The product name and the engine version |
+| Aurora MySQL | `MySQL` and the engine version | `Aurora MySQL` and the engine version |
+| CockroachDB | `PostgreSQL 13` (the emulated version) | `CockroachDB` and the release |
+| openGauss | `PostgreSQL 9.2` | `openGauss`, the release and `opengauss.sqlCompatibility` |
+
+Metadata reading is unchanged. Re-export Schema XML written by earlier versions
+from these databases; that XML still resolves to the upstream dialect. Other
+databases record what the driver reports, as before. `new CockroachDB()` and
+dialects not obtained from the resolver have no release and keep the reported
+identity.
 
 ## Apache POI 6
 
@@ -194,7 +422,7 @@ the default lock timeout; an explicit replacement is an override.
 ## Transform publication outcomes
 
 MySQL and MariaDB Transform publication exceptions now share
-`com.sqlapp.jdbc.bulk.MigrationModelPublicationException.Outcome`. The
+`dev.sqlapp.jdbc.transform.MigrationModelPublicationException.Outcome`. The
 MySQL-specific exception class and the meaning of `outcome()` and `target()`
 are retained, but the enum's binary name and the return type of `outcome()`
 have moved from `MySqlModelPublicationException.Outcome` to the shared type.
@@ -217,7 +445,7 @@ To keep the previous behavior, set the rename detection of the equals handler to
 ```groovy
 generateDiffSql {
     equalsHandler {
-        setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)
+        setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)
     }
 }
 ```
@@ -293,11 +521,224 @@ also have corrected behavior. Collection clones now have independent bind
 parameter containers; their values and stream references remain shared.
 Public method signatures and Schema XML formats are preserved.
 
+## Sequence and identity cache size
+
+The boolean `cache` (sequences) and `identityCache` (identity columns) properties
+are removed. `cacheSize` and `identityCacheSize` alone hold the setting:
+
+| Value | Meaning |
+| --- | --- |
+| absent (`null`) | Database default; CREATE emits no cache clause |
+| `0` | No cache: `NOCACHE`, `NO CACHE`, or `CACHE 1` on PostgreSQL and CockroachDB |
+| `n` | `CACHE n` |
+
+Replace `setCache(false)` and `setIdentityCache(false)` with `setCacheSize(0)` and
+`setIdentityCacheSize(0)`, and `isCache()` with a check of the size. In Schema XML,
+replace `cache="false"` with `cacheSize="0"`. Reading `cache="false"` or
+`identityCache="false"` fails with that hint instead of silently enabling the
+cache; `cache="true"`, written by earlier versions, only stated the default and is
+still accepted.
+
+Readers now return `0` for a sequence without a cache. On DB2 LUW, H2, SAP HANA,
+Vertica, PostgreSQL and CockroachDB, catalog `CACHE 1` means no cache and reads
+as `0`; a default PostgreSQL or CockroachDB sequence therefore reads as `0`. SQL
+Server `CACHE` without a size reads as absent. Vertica identity columns follow the
+same rule: a cache of `1` reads as `0`, and `identityCacheSize="0"` generates a
+cache of `1`.
+
+An unspecified size no longer generates `NO CACHE`. Db2 11.1 CREATE omits the
+clause instead of emitting `NO CACHE`. When ALTER changes a size to absent, Oracle
+emits its default `CACHE 20` and PostgreSQL `CACHE 1`, SAP HANA leaves the cache
+unchanged, and the shared factory (used by H2 and DuckDB), Db2 and CockroachDB
+fail and ask for an explicit size.
+
+## Renamed and removed Java APIs
+
+Misspelled identifiers are renamed without aliases. Update callers and overrides:
+
+| Before | After |
+| --- | --- |
+| `Dialect.unQuote` | `Dialect.unquote` |
+| `Dialect.supportsCascadeRistrict` | removed; see [unused Dialect capability flags](#unused-dialect-capability-flags) |
+| `DbDataType.getColumCreateDefinition`, `DbDataTypeCollection.getColumCreateDefinition` | `getColumnCreateDefinition` |
+| `AbstractStaxElementHandler.callChilds`, `setChilds` | `callChildren`, `setChildren` |
+| `NeedsEndNode.evalChilds` | `evalChildren` |
+| `Table.writeXmlRowDatas` | `Table.writeRowsXml` |
+| `StaxReader.nextFristStartElement` | `StaxReader.nextFirstStartElement` |
+| `dev.sqlapp.util.Java8DateUtils` | `dev.sqlapp.util.JavaTimeUtils` |
+
+Deprecated members are removed: `StringUtils.snakeToCamelCase` and
+`camelToSnakeCase` (use `snakeToCamel` and `camelToSnake`),
+`CachedMvelEvaluator.addPackageImports` (use `addPackageImport`),
+`DialectHolder.oracle23cDialect` (use `oracle23aiDialect`),
+`AbstractTask.getClassLoaderInstance` (use `getClassLoaderCache()`) and the unused
+`SybaseForeignKeyConstraintReader.getSqlSqlNode`.
+
+`CommandException`, `InvalidFileTypeException` and `InvalidValueException` move
+from `dev.sqlapp.exceptions` in sqlapp-core to
+`dev.sqlapp.data.db.command.exceptions` in sqlapp-command. The unused
+`InvalidFontNameException` is removed. `SqlappDataConversionException` now
+extends `SqlappException`, so a `catch (SqlappException e)` block also catches
+conversion failures.
+
+### Dialect identifier and script rules
+
+Identifier quoting and SQL script handling moved from `Dialect` to two objects
+that each dialect creates once in a factory method:
+
+- `IdentifierSyntax`, from `Dialect.getIdentifierSyntax()`, created by
+  `protected IdentifierSyntax createIdentifierSyntax()`. A dialect with other
+  quote characters or case passes them to the constructor, for example
+  `new IdentifierSyntax('[', ']', DefaultCase.NonConvert, true)`, and subclasses
+  it only for other quoting rules.
+- `SqlScriptSyntax`, from `Dialect.getSqlScriptSyntax()`, created by
+  `protected SqlScriptSyntax createSqlScriptSyntax()`. A dialect with its own
+  splitter passes it as `new SqlScriptSyntax(this, () -> new MySplitter(this))`
+  and subclasses it for delimiter switching or another script rendering.
+
+`Dialect.quote`, `quoteIdentifier`, `unquote`, `getObjectFullName` and
+`createSqlSplitter` remain and are now `final`; they delegate to these objects.
+Update other callers and every override:
+
+| Before | After |
+| --- | --- |
+| `Dialect.getOpenQuote`, `getCloseQuote`, `getDefaultCase`, `storesMixedCaseIdentifiers`, `needQuote`, `isQuoted`, `nativeCaseString` | the same methods of `dialect.getIdentifierSyntax()` |
+| overriding those methods, `doQuote`, `quote`, `unquote` or `getObjectFullName` on a `Dialect` | overriding `createIdentifierSyntax()` |
+| `Dialect.storesLowerCaseIdentifiers` | removed; `nativeCaseString` lowers unquoted names when `getDefaultCase()` is `LowerCase` |
+| `Dialect.setChangeAndResetSqlDelimiter`, `createSqlDelimiter`, `toText`, `toTextFromSqlOperation` | the same methods of `dialect.getSqlScriptSyntax()` |
+| overriding those methods or `createSqlSplitter` on a `Dialect` | overriding `createSqlScriptSyntax()` |
+| `Dialect.getDelimiter`, `isSqlComment` | `SqlScriptSyntax.getDelimiter` (protected, static); the unused `isSqlComment` is removed |
+
+Generated SQL, quoting and script text are unchanged.
+
+### Dialect literal rules
+
+SQL literals moved from `Dialect` to `LiteralSyntax`, from
+`Dialect.getLiteralSyntax()` and created by
+`protected LiteralSyntax createLiteralSyntax()`. A dialect whose string literals
+treat a backslash as an ordinary character passes
+`new LiteralSyntax(this, LiteralSyntax.Backslash.ORDINARY)`; the default
+`LiteralSyntax.Backslash.REJECTED` still refuses such values. A dialect with
+other escapes or type-specific column values subclasses `LiteralSyntax`; a later
+version extends its parent version's class, as `Postgres190` extends
+`PostgresLiteralSyntax`.
+
+`Dialect.toStringLiteral` and `getSqlValueDefinition` remain and are now
+`final`. Move their overrides into `createLiteralSyntax()`.
+`toStandardStringLiteral` and `checkStringLiteral` are now protected static
+methods of `LiteralSyntax`. Generated literals are unchanged.
+
+### Unused Dialect capability flags
+
+Sixteen `Dialect` flags that no sqlapp code read are removed with their
+overrides: `supportsWith`, `supportsWithRecursive`, `supportsLimit`, `supportsTop`,
+`supportsRownum`, `supportsSchema`, `supportsCascadeDelete`,
+`supportsCascadeUpdate`, `supportsCascadeRestrict`,
+`supportsDefaultValueFunction`, `supportsFunctionOverload`,
+`supportsProcedureOverload`, `supportsIndexNameTableScope`,
+`supportsColumnSequence`, `supportsBatchExecuteResult` and
+`supportsBatchUpdateCount`.
+Remove their overrides and calls. Use these instead:
+
+| Removed | Use |
+| --- | --- |
+| `supportsCascadeDelete`, `supportsCascadeUpdate`, `supportsCascadeRestrict` | `supportsRuleOnDelete(CascadeRule)`, `supportsRuleOnUpdate(CascadeRule)` |
+| `supportsLimit`, `supportsTop`, `supportsRownum` | `supportsLimitOffset`, `supportsStandardOffsetFetchRows` and the dialect's `SELECT_FOR_APP` factory (`AbstractSelectForAppFactory`) |
+| `supportsDefaultValueFunction` | `getDefaultExpressionSupport()` |
+
+`SqliteVersions.Sqlite383` and `DialectHolder.sqlite383` existed only for
+`supportsWith` and are removed; SQLite 3.8.3 to 3.8.7 resolve to `Sqlite382`.
+Generated SQL and read metadata are unchanged.
+
+### Bulk, migration, Transform and snapshot packages
+
+`dev.sqlapp.jdbc.bulk` keeps bulk INSERT and UPSERT (`BulkInsert*`,
+`BulkUpsert*`, `BulkOption`, `StagedBulkUpsert`, `StagingBulkUpsertExecutor`,
+`JdbcBatchBulkInsertExecutor` and `GeneratedKeyCounter*`). The other classes
+move without renaming:
+
+| Classes | New package |
+| --- | --- |
+| `BulkMigration*`, `ChunkedBulkMigration*` and their stores, listeners and lifecycles; `AtomicTableReplacementProvider`, `TablePublicationProvider` | `dev.sqlapp.jdbc.bulk.migration` |
+| `MigrationModel*`, `AbstractMigrationModelExecutor` (Transform) | `dev.sqlapp.jdbc.transform` |
+| `*MigrationSnapshot*` (SCD2 snapshots) | `dev.sqlapp.jdbc.snapshot` |
+
+Update imports, and rename `META-INF/services` files of your own providers, for
+example `dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider` to
+`dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider`. A provider file under
+the old name is no longer found. `BulkUpsertTransaction.hasCompletionFailure` is
+now public.
+
+## Text files, logging and desktop APIs in sqlapp-core
+
+- univocity-parsers is no longer part of the sqlapp-core API and is not on the
+  compile classpath of dependent projects. `CsvParser`, `TsvParser`, `CsvWriter`
+  and `TsvWriter` take `Consumer<CsvParserSettings>` and so on from
+  `dev.sqlapp.util.file`; these have only the settings sqlapp uses. Replace
+  `settings.getFormat().setDelimiter(c)` and `setLineSeparator(s)` with
+  `settings.setDelimiter(c)` and `settings.setLineSeparator(s)`, and
+  `setLineSeparatorDetectionEnabled` and `setCommentProcessingEnabled` with
+  `setLineSeparatorDetection` and `setCommentProcessing`. Field selection,
+  header extraction and the univocity `Record` (`parseNextRecord`,
+  `readAllRecord` on `AbstractFileParser`) are removed. Parsers always read on
+  the calling thread. A project that uses univocity directly must declare it.
+- `FixedWidthParser`, `FixedWidthWriter` and `FileType.FIXED_WIDTH` are removed;
+  they needed univocity field settings. Use `FixedByteLengthParser` and
+  `FixedByteLengthWriter`.
+- `FileType.createParser` and `createWriter`, and the `TextFileReader` and
+  `TextFileWriter` constructors that take a `FileType`, no longer take a settings
+  callback. `AbstractFileParser` and `AbstractFileWriter` have no type parameters.
+- Reading a file of a transfer job (`TransferCsvSource`) now rejects an
+  unescaped quote in a quoted value and reads a line that starts with `#` as
+  data. Files that sqlapp exports are not affected.
+- sqlapp-core depends on `log4j-api` only. `log4j-core` and `log4j-jcl` are no
+  longer transitive; add a Log4j backend to the application, see
+  [Log4j 2 configuration](logging-and-diagnostics.md#log4j-2-configuration). The
+  Gradle plugin and the desktop application keep log4j-core.
+- `FontUtils` moves from `dev.sqlapp.util` in sqlapp-core to
+  `dev.sqlapp.data.db.command.util` in sqlapp-command. `Point.toJava2D()` is
+  removed and `PointConverter` no longer accepts `java.awt.Point`. sqlapp-core no
+  longer uses `java.desktop`.
+
+## Java serialization
+
+The Schema model (`DbCommonObject` and every Catalog, Table, Column, Row and
+collection type, differences, `DbInfo` and `TypeStructure`) no longer implements
+`java.io.Serializable`; writing it to an `ObjectOutputStream` throws
+`NotSerializableException`. Persist schemas as Schema XML and copy them with
+`clone()`. `BinaryUtils.toObject`, `BinaryUtils.toBinary(Object)`,
+`FileUtils.readObject`, `FileUtils.writeObject` and `CommonUtils.copy`, which
+deserialized without a filter, are removed. Binary converters now reject values
+other than byte arrays, Blobs, strings, streams, UUIDs, longs and arrays instead
+of storing their Java serialization stream.
+
+## Interval values
+
+The mutable `dev.sqlapp.data.interval.Interval` class, its 14 qualifier
+subclasses (`IntervalYear` ... `IntervalMinuteToSecond`), `LegacyIntervalSupport`,
+the `Interval*Converter` and `Interval*ArrayConverter` classes and the HSQL
+interval converters are removed. Every `INTERVAL*` DataType now yields the
+immutable `IntervalValue`, which is also a `java.time.temporal.TemporalAmount`:
+replace `interval.add(temporal)` with `temporal.plus(value)` and pass
+`IntervalValue` steps to `Iterators.range`. Interval columns in CSV, TSV, JSON and
+XML data files are written as canonical sqlapp text such as `P14M`; the previous
+text forms are still read. See [legacy API removal](data/interval-values.md#legacy-api-removal).
+
+## Module names
+
+sqlapp jars are automatic modules. The uncompiled `module-info.java` files are
+removed, and every jar now has an `Automatic-Module-Name` derived from its
+artifact name (`sqlapp-core-db2` is `dev.sqlapp.core.db2`, `sqlapp-elk-svg` is
+`dev.sqlapp.elk.svg`). Existing names are unchanged: `dev.sqlapp.core`,
+`dev.sqlapp.command`, `dev.sqlapp.gradle.plugin`, `dev.sqlapp.jdbc`,
+`dev.sqlapp.jdbc.spring` and `dev.sqlapp.jdbc.spring.boot`. Services are
+registered only through `META-INF/services`.
+
 ## Legacy Graphviz renderer removal
 
 The legacy `sqlapp-graphviz` module has been removed from this source tree and
 will no longer be built or published by it. Applications importing
-`com.sqlapp.graphviz` must migrate their rendering code to `sqlapp-elk-svg`;
+`dev.sqlapp.graphviz` must migrate their rendering code to `sqlapp-elk-svg`;
 the ELK API is not a drop-in replacement. Current HTML documentation and ER
 diagram commands already use ELK and require no renderer configuration change.
 Previously published Graphviz artifacts are not deleted by this change.
@@ -325,14 +766,14 @@ and dialect artifacts.
 
 ```groovy
 plugins {
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 def sqlappVersion = '<sqlapp-version>'
 
 dependencies {
-    implementation "com.sqlapp:sqlapp-core:${sqlappVersion}"
-    runtimeOnly "com.sqlapp:sqlapp-core-postgres:${sqlappVersion}"
+    implementation "dev.sqlapp:sqlapp-core:${sqlappVersion}"
+    runtimeOnly "dev.sqlapp:sqlapp-core-postgres:${sqlappVersion}"
 }
 ```
 
@@ -376,7 +817,7 @@ Gradle:
 Maven:
 
 ```shell
-./mvnw dependency:tree "-Dincludes=com.sqlapp:*"
+./mvnw dependency:tree "-Dincludes=dev.sqlapp:*"
 ```
 
 Confirm that one sqlapp version is selected and that the intended dialect and

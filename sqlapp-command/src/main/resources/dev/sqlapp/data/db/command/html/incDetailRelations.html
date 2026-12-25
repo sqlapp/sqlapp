@@ -1,0 +1,34 @@
+	@if{relations!=null||relations_logical!=null}
+	<div id="Relationships" data-diagram-modes>
+		<div class="tabs">
+			<ul class="nav">
+				@if{relations!=null}
+				<li class="active default"><a href="#Compact" data-name-mode="physical" data-detail-mode="compact" data-parent="Relationships">@{getMessage("Compact")}</a></li>
+				@end{}
+				@if{relations_logical!=null}
+				<li><a href="#LogicalCompact" data-name-mode="logical" data-detail-mode="compact" data-parent="Relationships">@{getMessage("Logical Compact")}</a></li>
+				@end{}
+			</ul>
+		</div>
+		<div class="tab-content">
+			@if{relations!=null}
+			<div id="Compact" data-default="true">
+				<div class="diagram-container">
+					<p><a href="../diagrams/@{relations.mermaidFileUrl}" download>Mermaid (.mmd)</a></p>
+					<template class="diagram-source">@{escape(relations.content)}</template>
+					<iframe title="@{escape(obj.name)} — @{escape(getMessage('Relationships'))}: @{escape(getMessage('DiagramPhysical'))} / @{escape(getMessage('DiagramCompact'))}" class="diagram-frame" loading="lazy" src="../diagrams/@{objectFullPath(obj)}.@{_diagramExtension}" style="@{relations.iframeStyle}"></iframe>
+				</div>
+			</div>
+			@end{}
+			@if{relations_logical!=null}
+			<div id="LogicalCompact">
+				<div class="diagram-container">
+					<p><a href="../diagrams/@{relations_logical.mermaidFileUrl}" download>Mermaid (.mmd)</a></p>
+					<template class="diagram-source">@{escape(relations_logical.content)}</template>
+					<iframe title="@{escape(obj.name)} — @{escape(getMessage('Relationships'))}: @{escape(getMessage('DiagramLogical'))} / @{escape(getMessage('DiagramCompact'))}" class="diagram-frame" loading="lazy" src="../diagrams/@{objectFullPath(obj)}_logical.@{_diagramExtension}" style="@{relations_logical.iframeStyle}"></iframe>
+				</div>
+			</div>
+			@end{}
+		</div>
+	</div>
+	@end{}

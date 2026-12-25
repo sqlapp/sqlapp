@@ -193,7 +193,7 @@ The transfer `Plan` currently has string `warnings` and the structured results o
 (for compatibility with existing displays and reports).
 
 When the approved but not yet implemented shared diagnostics contract ([DDL risk diagnostics](ddl-risk-diagnostics-design.md),
-`com.sqlapp.data.diagnostics`) is implemented, an adapter will convert to it.
+`dev.sqlapp.data.diagnostics`) is implemented, an adapter will convert to it.
 Its implementation is not brought forward for this specification.
 
 ## 6. Reading ClickHouse String as text (source setting)

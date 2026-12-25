@@ -77,10 +77,10 @@ POIの推移的依存はXMLBeans 5.4.1、Commons IO 2.22.0、Commons Codec 1.23.
 
 ```powershell
 .\gradlew.bat -g .gradle :sqlapp-core:test `
-  --tests com.sqlapp.data.schemas.rowiterator.ParquetTableIOTest `
-  --tests com.sqlapp.util.JsonUtilsTest `
-  --tests com.sqlapp.util.JsonConverterTest `
-  --tests com.sqlapp.util.YamlConverterTest
+  --tests dev.sqlapp.data.schemas.rowiterator.ParquetTableIOTest `
+  --tests dev.sqlapp.util.JsonUtilsTest `
+  --tests dev.sqlapp.util.JsonConverterTest `
+  --tests dev.sqlapp.util.YamlConverterTest
 ```
 
 POMとGradleモジュールメタデータの生成も実行しました。既存のJavadocタスクは、設定済みの除外と
@@ -93,8 +93,8 @@ commandのParquet/YAMLテストは8件、失敗・エラー0でした。
 ```powershell
 .\gradlew.bat -g .gradle :sqlapp-core:test
 .\gradlew.bat -g .gradle :sqlapp-command:test `
-  --tests com.sqlapp.data.db.command.export.ParquetCommandsTest `
-  --tests com.sqlapp.data.db.command.export.YamlTest
+  --tests dev.sqlapp.data.db.command.export.ParquetCommandsTest `
+  --tests dev.sqlapp.data.db.command.export.YamlTest
 .\gradlew.bat -g .gradle :sqlapp-core:generatePomFileForMavenJavaPublication `
   :sqlapp-core:generateMetadataFileForMavenJavaPublication
 ```

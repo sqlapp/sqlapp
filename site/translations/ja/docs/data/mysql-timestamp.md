@@ -89,7 +89,7 @@ var result = ColumnMigration.convert(mysqlTimestampColumn, postgresDialect);
 Column targetColumn = result.requireComplete();
 ```
 
-`ColumnMigration` は `com.sqlapp.data.db.dialect` 内にあります。ターゲットDialectに提案を求め、ソース列をそのまま残します。 PostgreSQL は、ネイティブ MySQL ファミリ `TIMESTAMP` 列をソース精度で `TIMESTAMPTZ` にマップします。現時点のデフォルトを `statement_timestamp()` にマップし、[ステートメントの開始時間](https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT) を使用します。
+`ColumnMigration` は `dev.sqlapp.data.db.dialect` 内にあります。ターゲットDialectに提案を求め、ソース列をそのまま残します。 PostgreSQL は、ネイティブ MySQL ファミリ `TIMESTAMP` 列をソース精度で `TIMESTAMPTZ` にマップします。現時点のデフォルトを `statement_timestamp()` にマップし、[ステートメントの開始時間](https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT) を使用します。
 
 ソース タイム ゾーンまたは手動変換を必要とするデフォルトについては `result.issues()` を、トリガーまたはアプリケーション ロジックを必要とする `ON UPDATE` については確認してください。 `requireComplete()` は不完全な提案を拒否します。 `result.candidate()` は検査と手動完了に利用できます。ルールのないターゲットは問題を返します。この API は列定義を変換します。呼び出し元は、結果の列をターゲット モデルに追加し、行データ、トリガー、依存制約を個別に処理します。
 

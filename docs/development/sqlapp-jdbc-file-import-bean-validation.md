@@ -67,7 +67,7 @@ not enable Bean Validation.
 
 ## Public API
 
-### `ImportValueValidator` (in `com.sqlapp.jdbc.client`)
+### `ImportValueValidator` (in `dev.sqlapp.jdbc.client`)
 
 ```java
 public interface ImportValueValidator {
@@ -145,7 +145,7 @@ public FileImport valueValidator(ImportValueValidator validator)
 - Callers may also implement `ImportValueValidator` directly for custom
   non-Jakarta validation rules without any Jakarta dependency.
 
-### `BeanValidation` (in `com.sqlapp.jdbc.client`)
+### `BeanValidation` (in `dev.sqlapp.jdbc.client`)
 
 | Factory method | Behavior |
 |---|---|

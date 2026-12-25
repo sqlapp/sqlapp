@@ -2,19 +2,19 @@
 
 [タスクガイド](README.md) · [はじめに](getting-started.md) · [カスタムタスクの例](custom-tasks-and-migrations.md)
 
-`com.sqlapp.db` プラグインは、最初のテーブルにタスクを登録します。追加のパブリック タスク タイプは、使用するビルドによって登録できます。タスク名とプロパティ名はユーザー向けの API です。
+`dev.sqlapp.db` プラグインは、最初のテーブルにタスクを登録します。追加のパブリック タスク タイプは、使用するビルドによって登録できます。タスク名とプロパティ名はユーザー向けの API です。
 
 データのエクスポートと変換は `outputFileType = 'PARQUET'` を受け入れます。 import は `.parquet` を検出します。サポートされているタイプ、制限事項、および実行可能なタスクの定義については、「[Parquet データ ファイル](../data/parquet.md)」を参照してください。 CSV 転送パッケージは別の形式のままであることが確認されました。
 
 「データベース効果」は、タスクの意図された動作を説明します。読み取り専用タスクは引き続き接続を開いてメタデータまたは SELECT ステートメントを実行する可能性があります。変更タスクは DDL または DML を発行でき、目的のターゲットで構成する必要があります。
 
-## `com.sqlapp.db` によって登録されたタスク {#tasks-registered-by-comsqlappdb}
+## `dev.sqlapp.db` によって登録されたタスク {#tasks-registered-by-comsqlappdb}
 
 各タスクはこれらのグループのいずれかに属しているため、`gradlew tasks` では目的別にリストされています。 1 つのグループを表示するには、`gradlew tasks --group "sqlapp migration"` を使用します。
 
  | グループ | タスク | 
 |---|---|
- | `sqlapp schema` | `countAllTables`, `exportSchemaXml`, `exportAccessSchemaXml`, `exportSqliteSchemaXml`, `diffSchemaXml`, `generateJavaSchema`, `generateDiffSql`, `diagnoseDdlRisk`, `checkSchemaDrift`, `rehearseDdl`, `generateSql`, `planPartitionMaintenance`, `applyPartitionMaintenance`, `generateHtmlDocs` | 
+ | `sqlapp schema` | `countAllTables`, `exportSchemaXml`, `exportAccessSchemaXml`, `exportSqliteSchemaXml`, `diffSchemaXml`, `generateJavaSchema`, `generateDiffSql`, `diagnoseDdlRisk`, `checkSchemaDrift`, `rehearseDdl`, `generateSql`, `planMaintenance`, `applyMaintenance`, `generateHtmlDocs` | 
  | `sqlapp schema transformation` | `firstNormalForm`, `generateNormalizationPlan`, `columnRuleTransform` | 
  | `sqlapp migration` | `migration`, `migrationInsert`, `migrationRepair`, `migrationValidate`, `migrationPlan`, `migrationEnvironmentSnapshot`, `compareMigrationEnvironments`, `verifyMigrationExecutionReport` | 
  | `sqlapp migration assessment` | `assessMigration`, `assessDatabaseMigration`, `assessAccessOracleMigration`, `verifyDatabaseMigrationDdlPhases` | 
@@ -37,8 +37,8 @@
  | `diagnoseDdlRisk` | `DiagnoseDdlRiskTask` | `beforeSchemaFile` と `afterSchemaFile`、または `configFile` のみ。任意の `policyFile`、`reportFile`、`markdownReportFile`、`sarifReportFile`、`sarifBaseDirectory`（既定はルートプロジェクト）、`databaseProduct`、`databaseVersion`、`columnRenameDetection`（既定は `NONE`）、`columnRenamesFile`（`EXPLICIT` のとき）、`failOnSeverity`（既定は `ERROR`）、`failOnIndeterminate`（既定は `false`）、`failOnLiveDataFailure`（既定は `true`）、`liveDataEnabled`、`liveDataQueryTimeoutSeconds`、`dataSource`（`liveDataEnabled` のときのみ）、`sqlFiles` | [DDL リスク診断](ddl-risk-diagnostics.md)：スキーマ差分に対するルール DDL001-DDL006。範囲・判定・finding・抑止を含む JSON、Markdown、[SARIF](ci-sarif.md) のレポート。DDL003-DDL006 の任意の実データ件数検査。ポリシーが失敗するとレポートを書いた後に失敗 | 既定はファイルのみ。`liveDataEnabled` のときは `dataSource` に読み取り専用の件数問合せ | 
  | `checkSchemaDrift` | `CheckSchemaDriftTask` | `expectedSchemaFile` と `actualSchemaFile` または `dataSource`、または `configFile` のみ（接続は常に `dataSource`）。任意の `policyFile`、`reportFile`、`markdownReportFile`、`sarifReportFile`、`sarifBaseDirectory`（既定はルートプロジェクト）、`databaseProduct`、`databaseVersion`、`failOnSeverity`（既定は `ERROR`）、`failOnIndeterminate`（既定は `false`） | [スキーマドリフトの一致検査](schema-drift.md)：テーブル・列・制約・索引・ビュー・シーケンスの欠落・余分・違いに対するルール DRIFT001-DRIFT010。JSON、Markdown、[SARIF](ci-sarif.md) のレポート。ポリシーが失敗するとレポートを書いた後に失敗 | データソース指定時はメタデータのみ読む。データの読み取り・DDL・DML は行わない | 
  | `rehearseDdl` | `RehearseDdlTask` | `beforeSchemaFile`、`afterSchemaFile`、`dataSource` と `rehearsalEnabled = true`。任意の `sqlFiles`、`keepObjects`（`false`）、`failOnIndeterminate`（`false`）、`statementTimeoutSeconds`、`policyFile`、`reportFile`、`markdownReportFile`、`normalizedSchemaFile` | [DDL リハーサル](ddl-rehearsal.md)：空の使い捨てのデータベースに変更前のスキーマを作り、生成した差分 SQL または `sqlFiles` を1文ずつ実行し、結果を変更後のスキーマと比較して、作ったものを削除する。JSON と Markdown のレポート。文が失敗するか結果が一致しない場合はレポートを書いた後で失敗する | リハーサル用のデータベースでだけ DDL を実行する。空でない接続先は拒否し、自分が作っていないオブジェクトは削除しない |
- | `planPartitionMaintenance` | `PlanPartitionMaintenanceTask` | `dataSource`、必須の `policyFile`。任意の `outputFile` と `baseTime`。`runDirectory` の既定は `partition-maintenance/runs`。`failOnProblems` の既定は `true` | [パーティションの保守](partition-maintenance.md)：作成するパーティション、期限切れのパーティション、退避または削除する表、問題を JSON とコンソールのテキストで出力。UNSUPPORTED または VALIDATION_FAILED のポリシーがあるか、退避または削除にエラーがあると、書き出した後に失敗 | 読み取り専用。実行記録を読む | 
- | `applyPartitionMaintenance` | `ApplyPartitionMaintenanceTask` | `dataSource`、必須の `policyFile`。任意の `approvedPlanFile`。`runDirectory` の既定は `partition-maintenance/runs`。`lockTimeout` は `PT3S`、`statementTimeout` は `PT30S`。`allowedExpiryOperations` の既定はなし、`maxClockSkew` は `PT5M`、`allowDefaultRowMove` は `false` | [パーティションの保守](partition-maintenance.md#applying)：表ごとに個別のトランザクションで足りないパーティションを作成し、ポリシーとタスクが許可すれば期限切れのパーティションを切り離し、sqlapp が切り離した表を退避または削除し、実行を記録。すべての表とその期限切れの操作、退避、削除が成功しない限り失敗 | パーティションを作成。切り離し、退避、削除は許可された場合だけ。削除は `RESTRICT` だけ |
+ | `planMaintenance` | `PlanMaintenanceTask` | `dataSource`、必須の `policyFile`（`maintenance.yaml`）。任意の `outputFile`、`only`、`baseTime`。`runDirectory` の既定は `maintenance/runs`。`failOnProblems` の既定は `true`。`countMode`（`BOUNDED`、`EXACT`、`NONE`）の既定は `BOUNDED` | [パーティションの保守](partition-maintenance.md)：`partitions` セクションについて、作成するパーティション、期限切れのパーティション、退避または削除する表、問題。[行パージ](row-purge.md)：`rowPurge` セクションについて、カットオフ、数えた行、DELETE 文、問題。[索引メンテナンス](index-maintenance.md#planning)：`indexes` セクションについて、索引のパーティションごとに測った断片化と決めた操作。これらを JSON とコンソールのテキストで出力。UNSUPPORTED または VALIDATION_FAILED のポリシーがあるか、退避または削除にエラーがあると、書き出した後に失敗 | 読み取り専用。実行記録を読む。行パージは該当する行を数える。索引メンテナンスは `sys.dm_db_index_physical_stats` を読む | 
+ | `applyMaintenance` | `ApplyMaintenanceTask` | `dataSource`、必須の `policyFile`（`maintenance.yaml`）。任意の `approvedPlanFile` と `only`。`runDirectory` の既定は `maintenance/runs`。`lockTimeout` は `PT3S`、`statementTimeout` は `PT30S`。`allowedOperations` の既定はなし、`maxClockSkew` は `PT5M`、`maxDuration` の既定はなし | [パーティションの保守](partition-maintenance.md#applying)：表ごとに個別のトランザクションで足りないパーティションを作成し、ポリシーとタスクが許可すれば期限切れのパーティションを切り離し、sqlapp が切り離した表を退避または削除し、実行を記録。[行パージ](row-purge.md#applying)は、ポリシーに `action: DELETE` があり `ROW_DELETE` が許可されていれば、期限切れの行をバッチで削除。[索引メンテナンス](index-maintenance.md#applying)は、断片化した SQL Server の索引を再編成または再構築し、`INDEX_REBUILD_OFFLINE` が許可されていなければオンラインで実行し、`maxDuration` を過ぎた後は何も始めない。失敗した種類があっても後の種類は実行。すべての表とその期限切れの操作、退避、削除が成功し、行パージに NOT_APPLIED、PARTIAL_FAILED、FAILED、COMMIT_UNCERTAIN がなく、索引の操作に VALIDATION_FAILED、NOT_APPLIED、FAILED がない限り、最後に失敗 | パーティションを作成。切り離し、退避、削除は許可された場合だけ。削除は `RESTRICT` だけ。行の削除は `ROW_DELETE` がある場合だけ。索引のオフラインの再構築は `INDEX_REBUILD_OFFLINE` がある場合だけ |
  | `migration` | `MigrationTask` | 共有 `migration` 拡張子 | 保留中のバージョンの SQL を適用します | ターゲットを変異させます | 
  | `migrationValidate` | `MigrationValidateTask` | 共有 `migration` 拡張子。既存の`sqlDirectory` | チェックは SQL チェックサムを記録しました。未検証のレガシーエントリをレポートします | 履歴のみを読み取ります。いいえ DDL/DML | 
  | `migrationPlan` | `MigrationPlanTask` | 共有 `migration` 拡張子。既存の `sqlDirectory`;オプションの`outputFile`および`dryRunOutputFile`; `failOnBlockers` のデフォルトは `false` | 保留中のバージョンと既知のブロッカーをリストします。オプションでバージョン付き JSON/レビュー SQL を書き込み、CI ゲートとして失敗します | 履歴とSQLファイルのみを読み取ります | 
@@ -74,7 +74,7 @@
  | `exportAccessSchemaXml` | `ExportAccessSchemaXmlTask` | `inputFile`, `outputFile` | Schema XML | アクセスファイルの読み取り | 
  | `exportSqliteSchemaXml` | `ExportSqliteSchemaXmlTask` | `inputFile`, `outputFile` | Schema XML | SQLite ファイルを読み取ります | 
  | `diffSchemaXml` | `DiffSchemaXmlTask` | `originalFile`, `targetFile`。任意で `columnRenameDetection` と `columnRenamesFile`（[列の rename の宣言](column-renames.md)） | ログに記録されたスキーマの相違点 | データベースアクセスなし | 
- | `generateJavaSchema` | `GenerateJavaSchemaTask` | `classNames`。任意で `baselineFile`、`managedScopeFile`、`supplementFiles`、`dropsFile`、`columnRenamesFile`（[JavaによるSchema宣言](java-schema.md)） | `build/java-schema` のSchema XML、変更SQL、管理範囲、レポート | データベースアクセスなし | 
+ | `generateJavaSchema` | `GenerateJavaSchemaTask` | `classNames`。任意で `baselineFile`、`baselineReportFile`、`managedScopeFile`、`supplementFiles`、`dropsFile`、`columnRenamesFile`（[JavaによるSchema宣言](java-schema.md)） | `build/java-schema` のSchema XML、変更SQL、管理範囲、レポート | データベースアクセスなし | 
  | `generateDiffSql` | `GenerateDiffSqlTask` | `originalFile`、`targetFile`、SQL 出力プロパティ、`withVersionDown`。任意で `columnRenameDetection` と `columnRenamesFile`（[列の rename の宣言](column-renames.md)） | バージョンの違い SQL またはコンソール SQL | データベースアクセスなし | 
  | `generateSql` | `GenerateSqlTask` | `targetFile`、SQL のタイプ/オプションと出力プロパティ | 生成された SQL ファイルまたはコンソール SQL | データベースアクセスなし | 
  | `generateHtmlDocs` | `GenerateHtmlDocsTask` | `targetFile`、`outputDirectory`、オプションの辞書/ビューポイント/外部キー | HTML および ER の図 | データベースアクセスなし | 
@@ -89,7 +89,7 @@
  | `generateLegacyRdbLoader` | `GenerateLegacyRdbLoaderTask` | `contractFile`、`schemaFile`、`outputDirectory`、データベース ID/オプション | ロードプランとオプションのランナーテンプレート | データベースアクセスなし | 
  | `loadLegacyHierarchy` | `LoadLegacyHierarchyTask` | `loadPlanFile`, `schemaFile`, `dataSource` | 階層ロード計画を実行します | ターゲットを変異させます | 
 
-固定登録の信頼できる情報源は [`DbPlugin`](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/DbPlugin.java) です。
+固定登録の信頼できる情報源は [`DbPlugin`](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/DbPlugin.java) です。
 
 ## 共有タスクのプロパティ {#shared-task-properties}
 
@@ -318,7 +318,7 @@ passwordEnv: SQLSERVER_PASSWORD
 プロジェクト固有の名前でタイプを登録します。
 
 ```groovy
-import com.sqlapp.gradle.plugins.ExportDataTask
+import dev.sqlapp.gradle.plugins.ExportDataTask
 
 tasks.register('exportCustomerData', ExportDataTask) {
     // task properties

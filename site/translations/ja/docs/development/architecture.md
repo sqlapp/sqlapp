@@ -73,7 +73,7 @@ Dialect モジュールは、Java `ServiceLoader` リソースを通じて実装
 
 ## `sqlapp-gradle-plugin` {#sqlapp-gradle-plugin}
 
-プラグイン ID `com.sqlapp.db` は、コマンドを Gradle タスクとして公開します。タスククラス:
+プラグイン ID `dev.sqlapp.db` は、コマンドを Gradle タスクとして公開します。タスククラス:
 
 - Gradle 遅延プロパティと正確な入出力アノテーションを宣言します。
 - タスクのプロパティをコマンド オブジェクトにマップします。

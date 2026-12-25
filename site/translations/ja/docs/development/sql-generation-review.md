@@ -9,7 +9,7 @@
 - 以下のフォーカスされたコマンドは 7 つのテストすべてに合格しました。これには、新しい回帰テストと既存の親行 DELETE テストが含まれます。新しい実行テストでは、メモリ内の HSQLDB データベースを使用して、2 レベル、3 レベル、および 4 レベルの関係を検証します。削除は選択したルートに限定され、空のルート リストは削除されません。
 
 ```powershell
-.\gradlew.bat :sqlapp-core:test --tests 'com.sqlapp.data.db.sql.ConditionBasedSqlFactoryTest' --tests 'com.sqlapp.data.db.sql.DeleteByParentRowsFactoryTest' --offline --console=plain
+.\gradlew.bat :sqlapp-core:test --tests 'dev.sqlapp.data.db.sql.ConditionBasedSqlFactoryTest' --tests 'dev.sqlapp.data.db.sql.DeleteByParentRowsFactoryTest' --offline --console=plain
 ```
 
 ## 検証の制限事項 {#verification-limitations}

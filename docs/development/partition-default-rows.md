@@ -39,9 +39,9 @@ policies:
 ```
 
 ```groovy
-applyPartitionMaintenance {
+applyMaintenance {
     // ...
-    allowDefaultRowMove = true   // default false
+    allowedOperations = ['PARTITION_DEFAULT_ROW_MOVE']   // default none
 }
 ```
 
@@ -144,7 +144,7 @@ default partition keeps these locks for the time of a full scan, which
 
 The creation result of the table reports, per partition, `movedRows` with the
 same statuses as today. A run that is not allowed to move rows
-(`allowDefaultRowMove` false while the policy has `moveRows`) is `NOT_ALLOWED`
+(`allowedOperations` without `PARTITION_DEFAULT_ROW_MOVE` while the policy has `moveRows`) is `NOT_ALLOWED`
 for the table and fails the run; nothing is created for that table.
 
 ## Tests

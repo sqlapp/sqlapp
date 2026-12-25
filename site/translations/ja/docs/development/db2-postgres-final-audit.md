@@ -25,13 +25,13 @@
 
 [UTF-8 TSV](db2-postgres-audit-evidence.tsv) には、64 観測値が含まれます。リーダー/ファクトリー ディスパッチと生成された SQL を組み合わせた、Dialectごとの 32 です。 `GENERATED` は、その世代のみが返されたことを意味します。 `[]` はサポートとして扱われるのではなく、意図的に記録されます。 `RESOLVED` は、実行またはメタデータ フィールドの忠実性を証明しません。 **データベース接続は確立されず、生成されたステートメントは実行されません。**
 
-[監査ソース](../../sqlapp-core-dialect-test/src/dockerTest/java/com/sqlapp/data/db/dialect/test/audit/Db2PostgresCapabilityAudit.java) は、実際のレジストリとモデルの差分を使用します。失敗や空の結果を意図的に記録します。これは証拠ツールであり、グリーンパリティテストではありません。 Reader-null のケースも解釈が必要です。PostgreSQL プロシージャは、スタンドアロンのプロシージャ リーダーではなく、関数リーダーとルーチンの種類のメタデータを通じて表されます。
+[監査ソース](../../sqlapp-core-dialect-test/src/dockerTest/java/dev/sqlapp/data/db/dialect/test/audit/Db2PostgresCapabilityAudit.java) は、実際のレジストリとモデルの差分を使用します。失敗や空の結果を意図的に記録します。これは証拠ツールであり、グリーンパリティテストではありません。 Reader-null のケースも解釈が必要です。PostgreSQL プロシージャは、スタンドアロンのプロシージャ リーダーではなく、関数リーダーとルーチンの種類のメタデータを通じて表されます。
 
 ### 再現されたブロッカーと修復 {#reproduced-blockers-and-remediation}
 
  | ID | 複製 | 修正後の現在の結果 | 実装の所有 | 
 | --- | --- | --- | --- |
- | B1 | Db2 `column.default.add/drop`, `column.notNull.add`, `column.type.widen` | ネイティブ SET/DROP DEFAULT、SET/DROP NOT NULL および SET DATA TYPE。明示的なメンテナンスノート。サポートされていない変換は拒否されました | [Db2ColumnAlterSql](../../sqlapp-core-db2/src/main/java/com/sqlapp/data/db/dialect/db2/sql/Db2ColumnAlterSql.java)、Db2AlterTableFactory | 
+ | B1 | Db2 `column.default.add/drop`, `column.notNull.add`, `column.type.widen` | ネイティブ SET/DROP DEFAULT、SET/DROP NOT NULL および SET DATA TYPE。明示的なメンテナンスノート。サポートされていない変換は拒否されました | [Db2ColumnAlterSql](../../sqlapp-core-db2/src/main/java/dev/sqlapp/data/db/dialect/db2/sql/Db2ColumnAlterSql.java)、Db2AlterTableFactory |
  | B1 | Db2 `column.comment` および `table.comment` | ネイティブ COMMENT ON;削除には `IS ''` が使用され、両方のターゲットで検証されます | Db2AlterTableFactory、Db2AlterCommentSql | 
  | B2 | Db2 `function.comment`, `function.body`, `procedure.comment` | SPECIFIC コメントが生成されました。監査の未検証のステートメントのみのモデルは拒否されたままです。保持されたカタログ テンプレートを含む実際の SQL ボディ、または完全な DDL サポートが未変更のヘッダー置換を検証済み | Db2AlterFunctionFactory、Db2AlterProcedureFactory | 
  | B2 | Db2 `schema.function.comment`, `catalog.function.comment` | どちらも同じネイティブ SPECIFIC コメントを生成します。明示的な Db2 レジストリ バージョンは、切り離されたモデルの違いを維持します | Db2SqlFactoryRegistry、Db2AlterSchemaFactory、Db2AlterCatalogFactory | 
@@ -50,7 +50,7 @@
 
 P1/P2 は、Db2 LUW 11.1 以降に実装され、現在の 11.5/12.1 ルートに継承されます。歴史的な工場登録は以前の経路に残ります。この継続では、作成コンテキストが保持された、完全に一致する CREATE DDL からのネイティブ SQL ルーチン本体の置換も追加されます。サポートされていないヘッダーまたは変更されたヘッダーは明示的なエラーのままです。 2 つのライブ ターゲットは、付与、SPECIFIC 名、変更されていないオーバーロード動作、およびディペンデント ビューの再検証をチェックします。既定の SQL 本文読み取りでは、フェッチされたネイティブ ヘッダーも補足メタデータとして保持され、ソース ID と本文の両方が検証できる場合は、XML ラウンドトリップ後のステートメントのみの編集が可能になります。独立したスナップショットは両方のヘッダーを検証します。欠落または破損したテンプレートは明示的なエラーのままです。元のオフライン ボディ プローブには意図的にカタログ テンプレートがないため、拒否されたままになります。保持された作成スキーマがモデルのアイデンティティを証明する場合、ネイティブの非修飾宣言名が受け入れられるようになりました。置換宣言は明示的に引用/修飾されます。本文とその元の SQL PATH は保持されます。作成スキーマがあいまいまたは不一致の場合でも、明示的な計画が必要です。サポートされているコントラクトと実際に実行されたコマンドは、[完成ゲート](db2-dialect-completion.md) に記録されます。完了率の数値は、テスト数や工場出荷時のファイル数によって正当化されるものではありません。
 
-既存の関連検証には、[Db2BulkInsertテスト](../../sqlapp-core-dialect-test/src/dockerTest/java/com/sqlapp/data/db/dialect/test/db2/Db2BulkInsertTest.java)、[Db2BulkUpsertTest](../../sqlapp-core-dialect-test/src/dockerTest/java/com/sqlapp/data/db/dialect/test/db2/Db2BulkUpsertTest.java)、[Db2JdbcTreeDataSessionTest](../../sqlapp-core-dialect-test/src/dockerTest/java/com/sqlapp/data/db/dialect/test/db2/Db2JdbcTreeDataSessionTest.java) が含まれます。それらの存在は、それらがこの監査中に実行された、またはそれらのバルクローダー パスがすべての汎用 SQL ファクトリを検証するという主張ではありません。
+既存の関連検証には、[Db2BulkInsertテスト](../../sqlapp-core-dialect-test/src/dockerTest/java/dev/sqlapp/data/db/dialect/test/db2/Db2BulkInsertTest.java)、[Db2BulkUpsertTest](../../sqlapp-core-dialect-test/src/dockerTest/java/dev/sqlapp/data/db/dialect/test/db2/Db2BulkUpsertTest.java)、[Db2JdbcTreeDataSessionTest](../../sqlapp-core-dialect-test/src/dockerTest/java/dev/sqlapp/data/db/dialect/test/db2/Db2JdbcTreeDataSessionTest.java) が含まれます。それらの存在は、それらがこの監査中に実行された、またはそれらのバルクローダー パスがすべての汎用 SQL ファクトリを検証するという主張ではありません。
 
 ## 能力のインベントリ {#capability-inventory}
 

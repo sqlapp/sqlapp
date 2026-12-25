@@ -18,7 +18,7 @@ ClickHouse（`MergeTree` 系列）とVerticaは式（`PARTITION BY <expr>`）で
 ClickHouseは表単位の `TTL ... DELETE` と `TTL ... TO VOLUME` に対応しています。
 sqlappはこれを置き換えず、複数DBに共通の次の運用制御を追加します。
 
-- PostgreSQL、MySQL、Oracle、SQL Server、Db2、Informix、SAP HANAと共通のYAMLポリシー、`planPartitionMaintenance` / `applyPartitionMaintenance`。
+- PostgreSQL、MySQL、Oracle、SQL Server、Db2、Informix、SAP HANAと共通のYAMLポリシー、`planMaintenance` / `applyMaintenance`。
 - 明示承認（`approvedPlanFile`）、時計ずれの検査（`maxClockSkew`）、1実行の影響上限 `maxPerRun`、構造化監査記録（`FileRunRecorder`）。
 - 実行前に構造互換性を必須確認し、期限切れ区間を別表へ退避する `MOVE PARTITION ... TO TABLE`。
 
@@ -80,12 +80,12 @@ ClickHouse・Verticaに直ちに対応し、現在 `OraclePartitionInspector` �
 
 `PartitionExpiry.Action` に既存の退役操作とは別の2操作を追加します。
 
-| 操作 | 意味 | YAML | 適用許可（`allowedExpiryOperations`） |
+| 操作 | 意味 | YAML | 適用許可（`allowedOperations`） |
 |---|---|---|---|
-| `DETACH` | 既存RDBMSの独立表への切り離し | `action: DETACH` | `DETACH` |
-| `MOVE` | 期限切れ区間を既存退避表へ直接移動 | `action: MOVE` + `targetTable: schema.table` | `MOVE` |
-| `DROP_PARTITION` | 現役表から期限切れ区間を即時削除 | `action: DROP_PARTITION` | `DROP_PARTITION` |
-| `ARCHIVE` / `DROP` | 切り離し済み表の既存の2段階退役 | `expiry.archive` / `expiry.drop` | `ARCHIVE` / `DROP` |
+| `DETACH` | 既存RDBMSの独立表への切り離し | `action: DETACH` | `PARTITION_DETACH` |
+| `MOVE` | 期限切れ区間を既存退避表へ直接移動 | `action: MOVE` + `targetTable: schema.table` | `PARTITION_MOVE` |
+| `DROP_PARTITION` | 現役表から期限切れ区間を即時削除 | `action: DROP_PARTITION` | `PARTITION_DROP` |
+| `ARCHIVE` / `DROP` | 切り離し済み表の既存の2段階退役 | `expiry.archive` / `expiry.drop` | `DETACHED_TABLE_ARCHIVE` / `DETACHED_TABLE_DROP` |
 
 退役の `DROP` と `DROP_PARTITION` を分けることで、切り離し済み表の遅延削除（`DROP`）を許可した運用者が、
 現役表の即時の破壊的な `DROP PARTITION` も意図せず許可することを防ぎます。

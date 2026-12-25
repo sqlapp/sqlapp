@@ -28,7 +28,7 @@
     </layout>
   </appender>
 
-  <logger name="com.sqlapp">
+  <logger name="dev.sqlapp">
     <level value ="DEBUG" />
     <appender-ref ref="STDOUT"/>
   </logger>

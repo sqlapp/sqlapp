@@ -58,7 +58,7 @@ SQL ルーチン置換継続では、フォーカスされた `Db2RoutineAlterTe
 
 ```powershell
 ./gradlew.bat :sqlapp-core-db2:test --console=plain
-./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.db2.*' -PtestcontainersReuse=true --console=plain
+./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.db2.*' -PtestcontainersReuse=true --console=plain
 ./gradlew.bat :sqlapp-core-dialect-test:db2PostgresAudit --console=plain
 ```
 

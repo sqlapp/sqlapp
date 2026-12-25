@@ -10,15 +10,15 @@ Pagesのビルド時にsqlappで再生成した成果物です。リポジトリ
 
 | 内容 | 実際の出力 |
 |---|---|
-| 3つのワークフロー | [生成した概要ページ](/sqlapp/demos/demo/index.html) |
-| データベースリファレンス | [テーブル・列・制約・インデックス・DDL](/sqlapp/demos/offline-demo/index.html) |
-| リレーション | [クリック可能なER図](/sqlapp/demos/offline-demo/relationships.html) |
-| スキーマ変更 | [変更前](/sqlapp/demos/offline-change/before/index.html)、[変更後](/sqlapp/demos/offline-change/after/index.html)、[生成した差分SQL](/sqlapp/demos/offline-change/change.sql) |
-| 移行結果 | [実行レポート](/sqlapp/demos/offline-migration/execution.json) |
-| 検証 | [一致したデータ](/sqlapp/demos/offline-migration/verification-match.json)、[意図的な不一致](/sqlapp/demos/offline-migration/verification-mismatch.json) |
-| Schema XML | [元のモデル](/sqlapp/demos/catalog.xml) |
-| DuckDBのSQLモデル | [実際の集計CSV](/sqlapp/demos/data-engineering/customer-sales.csv)、[モデル・テストの結果](/sqlapp/demos/data-engineering/result.json)、[入力YAML](/sqlapp/demos/data-engineering/models.yaml) |
-| 保存済みの大きなサンプル | [20テーブルの業務DBリファレンス](/sqlapp/docs/examples/gradle-html/index.html) |
+| 3つのワークフロー | [生成した概要ページ](/demos/demo/index.html) |
+| データベースリファレンス | [テーブル・列・制約・インデックス・DDL](/demos/offline-demo/index.html) |
+| リレーション | [クリック可能なER図](/demos/offline-demo/relationships.html) |
+| スキーマ変更 | [変更前](/demos/offline-change/before/index.html)、[変更後](/demos/offline-change/after/index.html)、[生成した差分SQL](/demos/offline-change/change.sql) |
+| 移行結果 | [実行レポート](/demos/offline-migration/execution.json) |
+| 検証 | [一致したデータ](/demos/offline-migration/verification-match.json)、[意図的な不一致](/demos/offline-migration/verification-mismatch.json) |
+| Schema XML | [元のモデル](/demos/catalog.xml) |
+| DuckDBのSQLモデル | [実際の集計CSV](/demos/data-engineering/customer-sales.csv)、[モデル・テストの結果](/demos/data-engineering/result.json)、[入力YAML](/demos/data-engineering/models.yaml) |
+| 保存済みの大きなサンプル | [20テーブルの業務DBリファレンス](/docs/examples/gradle-html/index.html) |
 
 差分SQLは確認用に生成するだけで、**実行しません**。移行では2テーブルの架空データ5行を転送します。
 続いて移行先の顧客名を変更し、行数が一致していてもハッシュの不一致を検出します。修復は実行しません。

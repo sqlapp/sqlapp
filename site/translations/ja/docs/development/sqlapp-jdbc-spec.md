@@ -49,20 +49,20 @@ Mapperインターフェース、アノテーション処理、独自クエリDS
 
 | 機能 | 既存実装の根拠 | sqlapp-jdbcで追加する部分 |
 |---|---|---|
-| 正規メタデータとXML | [Schemaモデル](../schema/model.md)、[Table](../../sqlapp-core/src/main/java/com/sqlapp/data/schemas/Table.java)、[Row](../../sqlapp-core/src/main/java/com/sqlapp/data/schemas/Row.java) | 既存モデルへのオブジェクト対応付け。別のスキーマモデルは作らない |
-| コメントSQL、条件、ループ、バインド | [SqlParser](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/SqlParser.java)、[テンプレートガイド](../data/jdbc-sql.md)、[パーサーテスト](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/SqlParserTest.java) | テキストとリソースの簡潔な入口、検証と診断。別のパーサーは作らない |
-| SQLリソースとインクルード | [SqlRegistry](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/SqlRegistry.java)、[ClassPathSqlRegistry](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/ClassPathSqlRegistry.java)、[FileSqlRegistry](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/FileSqlRegistry.java) | 明示的なリソース選択、クライアント単位のキャッシュ設定 |
-| 検索とステートメント実行 | [JdbcQueryHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcQueryHandler.java)、[JdbcHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcHandler.java) | 型付き結果マッピング、結果件数の契約、リソース所有権。既存コールバックは返却前に結果を閉じるため、Stream用カーソル寿命アダプターを新規追加 |
+| 正規メタデータとXML | [Schemaモデル](../schema/model.md)、[Table](../../sqlapp-core/src/main/java/dev/sqlapp/data/schemas/Table.java)、[Row](../../sqlapp-core/src/main/java/dev/sqlapp/data/schemas/Row.java) | 既存モデルへのオブジェクト対応付け。別のスキーマモデルは作らない |
+| コメントSQL、条件、ループ、バインド | [SqlParser](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/SqlParser.java)、[テンプレートガイド](../data/jdbc-sql.md)、[パーサーテスト](../../sqlapp-core/src/test/java/dev/sqlapp/jdbc/sql/SqlParserTest.java) | テキストとリソースの簡潔な入口、検証と診断。別のパーサーは作らない |
+| SQLリソースとインクルード | [SqlRegistry](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/SqlRegistry.java)、[ClassPathSqlRegistry](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/ClassPathSqlRegistry.java)、[FileSqlRegistry](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/FileSqlRegistry.java) | 明示的なリソース選択、クライアント単位のキャッシュ設定 |
+| 検索とステートメント実行 | [JdbcQueryHandler](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/JdbcQueryHandler.java)、[JdbcHandler](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/JdbcHandler.java) | 型付き結果マッピング、結果件数の契約、リソース所有権。既存コールバックは返却前に結果を閉じるため、Stream用カーソル寿命アダプターを新規追加 |
 | 検索定義の再利用と結果件数 | 既存のテンプレート評価、バインド、JDBCスカラー取得 | 再利用可能な検索定義、count API、Dialectフック付き構造的COUNT変換、明示的なCOUNTテキスト・リソース指定を新規追加。汎用COUNT変換が既に存在するとはみなさず、実行基盤を再利用します。 |
-| 固定SQLと動的SQLのJDBCバッチ | [JdbcBatchUpdateHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcBatchUpdateHandler.java)、[バッチガイド](../data/jdbc-sql.md)、[安全性テスト](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcBatchUpdateSafetyTest.java) | オブジェクト入力と詳細結果。固定・動的SQLの評価規則を維持する |
-| DialectによるDML・DDL生成 | [SqlFactoryRegistry](../../sqlapp-core/src/main/java/com/sqlapp/data/db/sql/SqlFactoryRegistry.java)、[SqlType](../../sqlapp-core/src/main/java/com/sqlapp/data/db/sql/SqlType.java) | マッピングに基づく操作選択、実際のファクトリーとバージョンの対応確認 |
-| 階層読み書き、順序制御、キー | [JdbcTreeDataSession](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcTreeDataSession.java)、[階層処理ガイド](../data/jdbc-tree-data-session.md)、[H2テスト](../../sqlapp-core-h2/src/test/java/com/sqlapp/data/db/dialect/h2/H2JdbcTreeDataSessionTest.java) | JavaオブジェクトとRowのアダプター、結果オブジェクトとキーの対応。実行器は複製しない |
-| 呼び出し元トランザクションへの参加 | [executeInTransactionテスト](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcTreeDataSessionBorrowedTransactionTest.java)、[トランザクション契約](../data/jdbc-tree-data-session.md#running-on-the-callers-transaction) | クライアントの接続方針、Springアダプター。未コミット状態を保持する |
-| 値変換とプロパティアクセス | [Converters](../../sqlapp-core/src/main/java/com/sqlapp/data/converter/Converters.java)、[SimpleBeanWrapper](../../sqlapp-core/src/main/java/com/sqlapp/util/SimpleBeanWrapper.java) | ResultSet・コンストラクター・プロパティの対応契約。プロパティアクセスだけではrecordマッパーは完成しない |
-| メタデータ出力とSchema差分 | [ExportSchemaXmlCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/ExportSchemaXmlCommand.java)、[GenerateDiffSqlCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/GenerateDiffSqlCommand.java)、[タスクガイド](../gradle-plugin/schema-sql-and-html.md) | JavaマッピングからSchemaへの生成、管理対象範囲、ワークフロー接続 |
-| マイグレーション履歴とレビュー済み計画 | [MigrationPlanCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/schema/MigrationPlanCommand.java)、[バージョン管理ガイド](../gradle-plugin/versioned-migrations.md) | 生成・レビューした成果物を既存コマンドで実行する接続 |
-| テストデータ生成 | [GenerateDataConfigAndInsertCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/generator/GenerateDataConfigAndInsertCommand.java)、[再現性ガイド](../data/generator-reproducibility.md) | 解決済みSchemaを既存ツールへ渡す。業務上有効なデータにはルールが必要 |
-| HTMLとER図 | [GenerateHtmlDocsCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/html/GenerateHtmlDocsCommand.java)、[HTMLガイド](../schema/html-documentation.md)、[ELK描画モジュール](../../sqlapp-elk-svg/README.md) | 同じ解決済みSchemaを既存コマンド・描画処理へ渡す |
+| 固定SQLと動的SQLのJDBCバッチ | [JdbcBatchUpdateHandler](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/JdbcBatchUpdateHandler.java)、[バッチガイド](../data/jdbc-sql.md)、[安全性テスト](../../sqlapp-core/src/test/java/dev/sqlapp/jdbc/sql/JdbcBatchUpdateSafetyTest.java) | オブジェクト入力と詳細結果。固定・動的SQLの評価規則を維持する |
+| DialectによるDML・DDL生成 | [SqlFactoryRegistry](../../sqlapp-core/src/main/java/dev/sqlapp/data/db/sql/SqlFactoryRegistry.java)、[SqlType](../../sqlapp-core/src/main/java/dev/sqlapp/data/db/sql/SqlType.java) | マッピングに基づく操作選択、実際のファクトリーとバージョンの対応確認 |
+| 階層読み書き、順序制御、キー | [JdbcTreeDataSession](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/JdbcTreeDataSession.java)、[階層処理ガイド](../data/jdbc-tree-data-session.md)、[H2テスト](../../sqlapp-core-h2/src/test/java/dev/sqlapp/data/db/dialect/h2/H2JdbcTreeDataSessionTest.java) | JavaオブジェクトとRowのアダプター、結果オブジェクトとキーの対応。実行器は複製しない |
+| 呼び出し元トランザクションへの参加 | [executeInTransactionテスト](../../sqlapp-core/src/test/java/dev/sqlapp/jdbc/sql/JdbcTreeDataSessionBorrowedTransactionTest.java)、[トランザクション契約](../data/jdbc-tree-data-session.md#running-on-the-callers-transaction) | クライアントの接続方針、Springアダプター。未コミット状態を保持する |
+| 値変換とプロパティアクセス | [Converters](../../sqlapp-core/src/main/java/dev/sqlapp/data/converter/Converters.java)、[SimpleBeanWrapper](../../sqlapp-core/src/main/java/dev/sqlapp/util/SimpleBeanWrapper.java) | ResultSet・コンストラクター・プロパティの対応契約。プロパティアクセスだけではrecordマッパーは完成しない |
+| メタデータ出力とSchema差分 | [ExportSchemaXmlCommand](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/ExportSchemaXmlCommand.java)、[GenerateDiffSqlCommand](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/GenerateDiffSqlCommand.java)、[タスクガイド](../gradle-plugin/schema-sql-and-html.md) | JavaマッピングからSchemaへの生成、管理対象範囲、ワークフロー接続 |
+| マイグレーション履歴とレビュー済み計画 | [MigrationPlanCommand](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/migration/schema/MigrationPlanCommand.java)、[バージョン管理ガイド](../gradle-plugin/versioned-migrations.md) | 生成・レビューした成果物を既存コマンドで実行する接続 |
+| テストデータ生成 | [GenerateDataConfigAndInsertCommand](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/generator/GenerateDataConfigAndInsertCommand.java)、[再現性ガイド](../data/generator-reproducibility.md) | 解決済みSchemaを既存ツールへ渡す。業務上有効なデータにはルールが必要 |
+| HTMLとER図 | [GenerateHtmlDocsCommand](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/html/GenerateHtmlDocsCommand.java)、[HTMLガイド](../schema/html-documentation.md)、[ELK描画モジュール](../../sqlapp-elk-svg/README.md) | 同じ解決済みSchemaを既存コマンド・描画処理へ渡す |
 
 既存の階層処理は挿入だけでなく明示的な更新・削除も備えますが、任意のオブジェクトグラフのマッパーではありません。
 現在は、子テーブルごとに親関係を一つ選んだ、単一ルートのテーブルツリーを扱います。
@@ -79,11 +79,11 @@ sqlapp-jdbcに方式の分岐を複製したり、ファサードへDB固有SQL�
 
 | 最適化 | 既存実装と適用範囲 | sqlapp-jdbcで新規対応する部分 |
 |---|---|---|
-| 固定形状ステートメント再利用と動的バッチ | [JdbcBatchUpdateHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcBatchUpdateHandler.java)と[バッチ安全性テスト](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcBatchUpdateSafetyTest.java)。固定SQLは評価済み形状を再利用し、明示的な動的バッチは入力順を変えずSQL変更時に実行します。これは共通実行処理であり、それ自体がDB固有の最適化ではありません。 | Javaオブジェクトのバッチを適切な既存経路へ接続し、列選択・入力順・エラー対応付けを維持します。 |
-| 生成キーを考慮した挿入 | [JdbcTreeDataSession](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcTreeDataSession.java)は、機能と操作が許す場合にJDBCバッチ、Dialect固有のバッチキー回収、結果セットを返す複数行INSERTを選択します。[Dialectフック](../../sqlapp-core/src/main/java/com/sqlapp/data/db/dialect/Dialect.java)が対応能力を宣言します。 | 単一・バッチ・階層オブジェクトのアダプターを適用可能な共通実行へ接続し、生成値と選択方式を公開します。単純なテンプレート用バッチハンドラーが階層セッションのキー方式選択を自動的に継承するわけではありません。 |
-| シーケンス事前割り当てと複数行挿入 | 階層セッションは列とシーケンスの関連・Dialectが対応する場合に[SequenceGenerator](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/SequenceGenerator.java)で必要値をまとめて取得し、複数行挿入経路を使います。[HSQLDBテスト](../../sqlapp-core-hsql/src/test/java/com/sqlapp/data/db/dialect/hsql/HsqlJdbcTreeDataSessionTest.java)にシーケンス動作とバージョン境界の検証があります。 | Javaバインディングにシーケンス情報を保持し、割り当て・キー伝播を再利用します。必須情報不足や非対応の組み合わせを拒否し、すべてのidentity列で事前割り当て可能とは仮定しません。 |
+| 固定形状ステートメント再利用と動的バッチ | [JdbcBatchUpdateHandler](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/JdbcBatchUpdateHandler.java)と[バッチ安全性テスト](../../sqlapp-core/src/test/java/dev/sqlapp/jdbc/sql/JdbcBatchUpdateSafetyTest.java)。固定SQLは評価済み形状を再利用し、明示的な動的バッチは入力順を変えずSQL変更時に実行します。これは共通実行処理であり、それ自体がDB固有の最適化ではありません。 | Javaオブジェクトのバッチを適切な既存経路へ接続し、列選択・入力順・エラー対応付けを維持します。 |
+| 生成キーを考慮した挿入 | [JdbcTreeDataSession](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/JdbcTreeDataSession.java)は、機能と操作が許す場合にJDBCバッチ、Dialect固有のバッチキー回収、結果セットを返す複数行INSERTを選択します。[Dialectフック](../../sqlapp-core/src/main/java/dev/sqlapp/data/db/dialect/Dialect.java)が対応能力を宣言します。 | 単一・バッチ・階層オブジェクトのアダプターを適用可能な共通実行へ接続し、生成値と選択方式を公開します。単純なテンプレート用バッチハンドラーが階層セッションのキー方式選択を自動的に継承するわけではありません。 |
+| シーケンス事前割り当てと複数行挿入 | 階層セッションは列とシーケンスの関連・Dialectが対応する場合に[SequenceGenerator](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/SequenceGenerator.java)で必要値をまとめて取得し、複数行挿入経路を使います。[HSQLDBテスト](../../sqlapp-core-hsql/src/test/java/dev/sqlapp/data/db/dialect/hsql/HsqlJdbcTreeDataSessionTest.java)にシーケンス動作とバージョン境界の検証があります。 | Javaバインディングにシーケンス情報を保持し、割り当て・キー伝播を再利用します。必須情報不足や非対応の組み合わせを拒否し、すべてのidentity列で事前割り当て可能とは仮定しません。 |
 | 安全な実行単位の分割 | 階層セッションは該当する挿入経路で、Dialectの生成キーバッチ上限とステートメントのパラメータ数上限を適用します。非対応のキー対応付けや、1行で上限を超える場合は失敗します。 | マッピング列数と実効上限を各操作へ引き継ぎ、すべてのバッチAPIが既に共通対応しているとはせず、実際の実行経路を検証します。分割理由と実際のサイズを公開します。 |
-| 階層処理のまとめ実行 | 既存階層処理はルートのバッチ単位で子をまとめて読み、依存順で書き込み、親キーを伝播します。[H2テスト](../../sqlapp-core-h2/src/test/java/com/sqlapp/data/db/dialect/h2/H2JdbcTreeDataSessionTest.java)はバッチキー伝播とPreparedStatement再利用を検証します。 | 宣言されたオブジェクトツリーを、親ごとの子SELECTや別実行器を追加せず接続し、既存の単一ルートツリー制約・トランザクション契約を維持します。 |
+| 階層処理のまとめ実行 | 既存階層処理はルートのバッチ単位で子をまとめて読み、依存順で書き込み、親キーを伝播します。[H2テスト](../../sqlapp-core-h2/src/test/java/dev/sqlapp/data/db/dialect/h2/H2JdbcTreeDataSessionTest.java)はバッチキー伝播とPreparedStatement再利用を検証します。 | 宣言されたオブジェクトツリーを、親ごとの子SELECTや別実行器を追加せず接続し、既存の単一ルートツリー制約・トランザクション契約を維持します。 |
 
 これらはソース・テストへの参照であり、新しいベンチマーク結果やテスト成功の報告ではありません。
 既存のネイティブUPSERT SQL生成とfetch制御も再利用しますが、SQL構文への対応やfetch-sizeヒントだけでは
@@ -410,8 +410,8 @@ JdbcTreeDataSessionのMERGEモードを経由しません。既存handleMergeは
 値を検証し、生成・明示で両立しないSQL形状を分割し、明示親キーと外部キーの対応を維持して非対応の組み合わせをDML前に拒否します。
 シーケンスの自動再設定やSchema変更は行いません。
 
-SQL Serverには既に[IDENTITY_ON](../../sqlapp-core-sqlserver/src/main/java/com/sqlapp/data/db/dialect/sqlserver/sql/SqlServerIdentityOnFactory.java)と
-[IDENTITY_OFF](../../sqlapp-core-sqlserver/src/main/java/com/sqlapp/data/db/dialect/sqlserver/sql/SqlServerIdentityOffFactory.java)のSQLファクトリーがあります。
+SQL Serverには既に[IDENTITY_ON](../../sqlapp-core-sqlserver/src/main/java/dev/sqlapp/data/db/dialect/sqlserver/sql/SqlServerIdentityOnFactory.java)と
+[IDENTITY_OFF](../../sqlapp-core-sqlserver/src/main/java/dev/sqlapp/data/db/dialect/sqlserver/sql/SqlServerIdentityOffFactory.java)のSQLファクトリーがあります。
 クライアントでの再利用には新しいスコープ付き寿命管理が必要です。実行接続上で対象テーブルだけを有効化し、挿入後はfinallyで無効化してから別テーブル処理・接続解放へ進みます。
 SQL Serverでは同一セッションで有効にできるのは一つのテーブルだけです。[IDENTITY_INSERT](https://learn.microsoft.com/en-us/sql/t-sql/statements/set-identity-insert-transact-sql?view=sql-server-ver17)を参照。
 借用接続では、初期状態がクリーンであるという明示契約を要求し、所有権不明・競合時は利用者設定を上書きせず拒否します。
@@ -728,9 +728,9 @@ HTML、ER図、テストデータ生成は解決済みSchemaを消費します�
 
 すべての段階を実装済みです。変更するときは、Java 25とGradle Wrapperを使い、
 変更テストクラス、対象モジュール、直接依存モジュールの順に検証します。
-既存の出発点には[SQL評価テスト](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcSqlEvaluationOrderTest.java)、
-[借用トランザクションテスト](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcTreeDataSessionBorrowedTransactionTest.java)、
-[受注処理例](../../sqlapp-core-h2/src/test/java/com/sqlapp/data/db/dialect/h2/examples/JdbcTreeDataSessionOrderExampleTest.java)があります。
+既存の出発点には[SQL評価テスト](../../sqlapp-core/src/test/java/dev/sqlapp/jdbc/sql/JdbcSqlEvaluationOrderTest.java)、
+[借用トランザクションテスト](../../sqlapp-core/src/test/java/dev/sqlapp/jdbc/sql/JdbcTreeDataSessionBorrowedTransactionTest.java)、
+[受注処理例](../../sqlapp-core-h2/src/test/java/dev/sqlapp/data/db/dialect/h2/examples/JdbcTreeDataSessionOrderExampleTest.java)があります。
 これらはsqlapp-jdbc専用の新規テストの代わりにはなりません。
 外部DBテストには明示的に許可された接続先と認証情報が必要です。
 製品・バージョン、ドライバー、検証した操作を分けて記録し、既存Dialect対応を新ファサードの検証済みとはみなしません。
@@ -769,6 +769,8 @@ update指定後から確定前の追加編集、確定後の編集が反映さ�
 クライアント、文の明示指定、トランザクションの残り時間の正の最短値を使います。Statement生成前と
 各実行の直前に再評価し、バッチも毎回確認します。期限切れなら追加SQLの生成・実行前に拒否します。
 JDBC接続境界で適用し、Entity、ツリー、call、一括処理、インポートで同じ方針を共有します。
+外部の期限の有無はリースごとに固定とし、クライアントの上限も期限もなければドライバーの接続をラップせずに返します。
+ラップした接続とStatementは同一性で比較します。
 上限付き一括ロード・ステージングロードは、ネイティブ転送で上限を迂回せずJDBCバッチを使い、経路変更を報告します。
 接続取得、JDBCメタデータ、コミット・ロールバック、アプリのコールバック、ストリームやファイル全体は
 この上限の対象外です。実際の中断はドライバーに依存します。

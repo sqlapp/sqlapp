@@ -1,5 +1,5 @@
 plugins {
-	id('com.sqlapp.maven-deploy')
+	id('dev.sqlapp.maven-deploy')
 }
 
 // The proprietary HiRDB JDBC driver is supplied by the user at runtime.

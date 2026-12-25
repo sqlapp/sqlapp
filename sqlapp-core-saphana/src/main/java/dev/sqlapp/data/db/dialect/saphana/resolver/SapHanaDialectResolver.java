@@ -1,0 +1,72 @@
+/**
+ * Copyright (C) 2007-2017 Tatsuo Satoh &lt;multisqllib@gmail.com&gt;
+ *
+ * This file is part of sqlapp-core-saphana.
+ *
+ * sqlapp-core-saphana is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * sqlapp-core-saphana is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with sqlapp-core-saphana.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
+ */
+
+package dev.sqlapp.data.db.dialect.saphana.resolver;
+
+import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.resolver.ProductNameDialectResolver;
+import dev.sqlapp.data.db.dialect.resolver.VersionResolver;
+import dev.sqlapp.data.db.dialect.saphana.DialectHolder;
+
+/**
+ * Dialect resolver for SAP HANA
+ * 
+ * @author satoh
+ * 
+ */
+public class SapHanaDialectResolver extends ProductNameDialectResolver {
+
+	public SapHanaDialectResolver() {
+		super(".*HDB.*", new SapHanaVersionResolver());
+	}
+
+	/**
+	 * SAP HANA Version Resolver
+	 * 
+	 * @author satoh
+	 * 
+	 */
+	static class SapHanaVersionResolver implements VersionResolver {
+
+		/**
+		 * serialVersionUID
+		 */
+		private static final long serialVersionUID = 1L;
+
+		/**
+		 * コンストラクタ
+		 */
+		public SapHanaVersionResolver() {
+		}
+
+		/*
+		 * (non-Javadoc)
+		 * 
+		 * @see dev.sqlapp.data.db.dialect.resolver.VersionResolver#getDialect(int, int,
+		 * java.lang.Integer)
+		 */
+		@Override
+		public Dialect getDialect(int majorVersion, int minorVersion, Integer revision) {
+			if (majorVersion >= 4) {
+				return DialectHolder.cloudDialect;
+			}
+			return DialectHolder.defaultDialect;
+		}
+	}
+}

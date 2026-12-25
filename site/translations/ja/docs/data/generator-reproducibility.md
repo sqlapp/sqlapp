@@ -5,7 +5,7 @@
 ## 反復可能なルックアップの選択 {#repeatable-lookup-selection}
 
 ```groovy
-tasks.register('generateRepeatableData', com.sqlapp.gradle.plugins.GenerateDataTask) {
+tasks.register('generateRepeatableData', dev.sqlapp.gradle.plugins.GenerateDataTask) {
     dataSource {
         properties 'test-datasource.properties'
     }
@@ -87,7 +87,7 @@ countRowsBeforeInsert.set(false)
 たとえば:
 
 ```groovy
-tasks.register('generateLargeData', com.sqlapp.gradle.plugins.GenerateDataTask) {
+tasks.register('generateLargeData', dev.sqlapp.gradle.plugins.GenerateDataTask) {
     dataSource {
         properties 'test-datasource.properties'
     }
@@ -130,7 +130,7 @@ SQL エラーにはターゲット テーブルと `convertedInputCount` が含�
 データをロードする前に生成された値を検査するには、`GenerateDataInsertCommand`、`GenerateDataConfigAndInsertCommand`、または `GenerateDataTask` で `preview=true` を使用します。既定の `previewLimit=10` は、(StartValueSQL 行ごとではなく) ジェネレーター構成ごとの正の最大値です。通常の挿入が既定のままです。 Gradle は、各サンプルのテーブル、ゼロベースの開始/反復位置、最終テーブル列値、およびランタイム Java タイプを表示します。
 
 ```groovy
-tasks.register('previewData', com.sqlapp.gradle.plugins.GenerateDataTask) {
+tasks.register('previewData', dev.sqlapp.gradle.plugins.GenerateDataTask) {
     // Configure dataSource and directory as for the existing generateData task.
     preview.set(true)
     previewLimit.set(10)

@@ -957,7 +957,6 @@ boundaries:
 | 3.7.16 | Foreign-key diagnostics (`foreign_key_check`) |
 | 3.8.0 | Partial indexes |
 | 3.8.2 | WITHOUT ROWID |
-| 3.8.3 | WITH and recursive CTEs |
 | 3.8.8 | WAL checkpoint TRUNCATE |
 | 3.9 | Expression indexes and view column lists |
 | 3.15 | Row value comparisons and IN |
@@ -1332,7 +1331,7 @@ This does not make SQLite identifier comparisons case-sensitive.
 Ordinary generated identifiers keep the existing bracket quoting. An identifier
 containing a closing bracket uses double quotes instead, doubling embedded double
 quotes. The generated alternate form is recognized as already quoted, and
-`unQuote` correctly removes brackets or decodes that alternate form. Existing
+`unquote` correctly removes brackets or decodes that alternate form. Existing
 handling of literal names enclosed in double quotes or backticks is retained;
 these names are not generally reinterpreted as prequoted input. Already quoted
 bracket names continue to pass through. See SQLite's

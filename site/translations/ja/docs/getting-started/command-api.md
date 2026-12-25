@@ -4,7 +4,7 @@
 
 `sqlapp-command` は、メタデータのエクスポート、HTML ドキュメント、ファイル変換、データ生成、SQL の実行、正規化、および移行のための Java コマンド クラスを提供します。これらは、Gradle プラグインによって呼び出されるコマンド実装と同じです。
 
-アプリケーションまたは別のビルド ツールで明示的な Java 制御が必要な場合は、コマンド クラスを使用します。通常の Gradle ビルドの場合、`com.sqlapp.db` タスクは、これらのコマンドに関する型指定された入力、タスクの順序付け、および出力宣言を提供します。
+アプリケーションまたは別のビルド ツールで明示的な Java 制御が必要な場合は、コマンド クラスを使用します。通常の Gradle ビルドの場合、`dev.sqlapp.db` タスクは、これらのコマンドに関する型指定された入力、タスクの順序付け、および出力宣言を提供します。
 
 ## 依存関係を追加する {#add-the-dependency}
 
@@ -12,8 +12,8 @@ Gradle:
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-command:<sqlapp-version>'
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    implementation 'dev.sqlapp:sqlapp-command:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -22,7 +22,7 @@ Maven:
 
 ```xml
 <dependency>
-  <groupId>com.sqlapp</groupId>
+  <groupId>dev.sqlapp</groupId>
   <artifactId>sqlapp-command</artifactId>
   <version>YOUR_SQLAPP_VERSION</version>
 </dependency>
@@ -32,7 +32,7 @@ Maven:
 
 ## 移行パッケージ {#migration-packages}
 
-移行コマンドは、`com.sqlapp.data.db.command.migration` の下で重点を置いたサブパッケージを使用します。
+移行コマンドは、`dev.sqlapp.data.db.command.migration` の下で重点を置いたサブパッケージを使用します。
 
 - `migration.schema` は、バージョン管理され反復可能なスキーマの移行、計画、検証、履歴、および実行レポート用です。
 - `migration.environment` 移行環境のキャプチャと比較用。
@@ -51,7 +51,7 @@ Maven:
 ```java
 import java.io.File;
 
-import com.sqlapp.data.db.command.migration.assessment.VerifyDatabaseMigrationDdlPhasesCommand;
+import dev.sqlapp.data.db.command.migration.assessment.VerifyDatabaseMigrationDdlPhasesCommand;
 
 VerifyDatabaseMigrationDdlPhasesCommand command =
         new VerifyDatabaseMigrationDdlPhasesCommand();
@@ -71,7 +71,7 @@ var evidence = command.getVerificationReport();
 import java.io.File;
 import javax.sql.DataSource;
 
-import com.sqlapp.data.db.command.ExportSchemaXmlCommand;
+import dev.sqlapp.data.db.command.ExportSchemaXmlCommand;
 
 DataSource dataSource = createApplicationDataSource();
 
@@ -102,7 +102,7 @@ command.run();
 ```java
 import java.io.File;
 
-import com.sqlapp.data.db.command.html.GenerateHtmlDocsCommand;
+import dev.sqlapp.data.db.command.html.GenerateHtmlDocsCommand;
 
 GenerateHtmlDocsCommand command = new GenerateHtmlDocsCommand();
 command.setTargetFile(new File("build/schema/Catalog.xml"));
@@ -176,7 +176,7 @@ command.setCloseDataSource(false);
 
 ### ファイルのインポートとバルク移行 {#file-import-and-bulk-migration}
 
-`com.sqlapp.data.db.command.export.ImportDataCommand` は、引き続きファイルからデータベースへの軽量のエントリ ポイントです。 `TableFileReader`: CSV/TSV、Excel、XML、JSON、JSONL/NDJSON、YAML、TOML とフォーマット デコードを共有します。 JSONL は 1 行に 1 つのオブジェクトとして読み取られます。 TOML は `[[items]]` 配列を使用します。既存のインポート プロパティ、SQL タイプ、値コンバーター、およびコミット設定は保持されます。
+`dev.sqlapp.data.db.command.export.ImportDataCommand` は、引き続きファイルからデータベースへの軽量のエントリ ポイントです。 `TableFileReader`: CSV/TSV、Excel、XML、JSON、JSONL/NDJSON、YAML、TOML とフォーマット デコードを共有します。 JSONL は 1 行に 1 つのオブジェクトとして読み取られます。 TOML は `[[items]]` 配列を使用します。既存のインポート プロパティ、SQL タイプ、値コンバーター、およびコミット設定は保持されます。
 
 式を評価するかどうかは、形式のデコードとは別に、呼び出し元が決定します。例えば、プレースホルダーを有効にして`fileDirectory`を設定すると、`${readFileAsBytes('aaa.png')}`または`${new File('aaa.png')}`で相対パスのファイルをバイナリデータとして読み込めます。式の結果が`File`の場合は`fileDirectory`を基準に解決してバイト配列に読み込みます。絶対パスは維持し、ファイルがない場合はインポートが失敗します。プレースホルダーは既定では無効です。Import独自の値変換も引き続き使用でき、ファイルの値は一度だけ評価されます。Importと`TableFileReader`は同じ値評価パイプラインを使用し、Importの独自コンバーターは式の評価より前に実行されます。ファイル読み取りの失敗時には、元ファイル、列、元の入力値を診断情報に保持します。独自のプレースホルダー区切り文字やバイナリファイルの基準ディレクトリを含め、式の設定は両リーダーで共有されます。Importは通常の処理と行バッチ処理のSQLで同じディレクトリ展開を使用します。読み取れないディレクトリを空の入力として扱うことはなく、そのパスを示して失敗します。
 
@@ -194,7 +194,7 @@ CSV インポートは行末を検出し、Schema 列タイプを保持します
 
 インポートとジェネレーターは MVEL 変数解決を共有します。インポートされたクラスとコンストラクター メソッド呼び出しは `ParametersContext` で機能しますが、省略された SQL パラメーターは引き続き null に解決されます。ジェネレーター ファイルのデータ ソース式は、ロードごとに 1 回評価されます。
 
-チェックポイント、再開、検証、修復が必要な場合は、`com.sqlapp.data.db.command.migration.bulk.BulkMigration` を使用します。ファイルのインポートには移行ジョブの構成は必要ありません。 2 つのエントリ ポイントは、独自のトランザクションと実行ポリシーを保持します。 JDBC パラメータ バインディングは、移植可能なバッチ挿入パスの `JdbcParameterBinder` を通じて共有されます。ベンダーネイティブのバルクローダーは独自の実装を保持します。
+チェックポイント、再開、検証、修復が必要な場合は、`dev.sqlapp.data.db.command.migration.bulk.BulkMigration` を使用します。ファイルのインポートには移行ジョブの構成は必要ありません。 2 つのエントリ ポイントは、独自のトランザクションと実行ポリシーを保持します。 JDBC パラメータ バインディングは、移植可能なバッチ挿入パスの `JdbcParameterBinder` を通じて共有されます。ベンダーネイティブのバルクローダーは独自の実装を保持します。
 
 ### 統合チェック {#integration-checks}
 

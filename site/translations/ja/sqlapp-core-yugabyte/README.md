@@ -1,6 +1,6 @@
 # YugabyteDB YSQL {#yugabytedb-ysql}
 
-`com.sqlapp:sqlapp-core-yugabyte`は、PostgreSQL **11／15のYSQLエンジン**における通常のリレーショナルスキーマのメタデータ取得、SQLによる再作成、バルク移行に対応します。
+`dev.sqlapp:sqlapp-core-yugabyte`は、PostgreSQL **11／15のYSQLエンジン**における通常のリレーショナルスキーマのメタデータ取得、SQLによる再作成、バルク移行に対応します。
 `sqlapp-core`と`sqlapp-core-postgres`を再利用します。PostgreSQL互換のJDBCドライバーは別途用意してください。YCQLは対象外です。
 
 ## はじめに {#getting-started}
@@ -11,13 +11,13 @@
 import java.sql.Connection;
 import java.sql.SQLException;
 
-import com.sqlapp.data.db.dialect.DialectResolver;
-import com.sqlapp.data.schemas.Schema;
-import com.sqlapp.data.schemas.Table;
-import com.sqlapp.jdbc.bulk.BulkInsertResolver;
-import com.sqlapp.jdbc.bulk.BulkOption;
-import com.sqlapp.jdbc.bulk.BulkUpsertOption;
-import com.sqlapp.jdbc.bulk.BulkUpsertResolver;
+import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.bulk.BulkInsertResolver;
+import dev.sqlapp.jdbc.bulk.BulkOption;
+import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
+import dev.sqlapp.jdbc.bulk.BulkUpsertResolver;
 
 class YsqlUsage {
     static Schema readSchema(Connection connection, String schemaName) throws SQLException {

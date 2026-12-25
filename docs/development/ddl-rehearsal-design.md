@@ -139,7 +139,7 @@ Approved by the maintainer on 2026-12-12:
 ## 10. Implementation status (2026-12-12)
 
 - core: `DdlRehearsal`, `DdlRehearsalOptions`, `DdlRehearsalResult` and
-  `DdlRehearsalException` in `com.sqlapp.data.schemas.diagnostics`.
+  `DdlRehearsalException` in `dev.sqlapp.data.schemas.diagnostics`.
 - The comparison uses `SchemaDriftAnalyzer` with the new option
   `SchemaDriftOptions.unsetExpectedMatches`: a property that the expected Schema
   leaves unset (null, or an empty collection or map, also inside modified children

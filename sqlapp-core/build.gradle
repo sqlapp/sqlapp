@@ -1,9 +1,8 @@
 plugins {
-	id ('com.sqlapp.maven-deploy')
+	id ('dev.sqlapp.maven-deploy')
 }
 
 
-apply from: rootProject.file('gradle/interval-test-tasks.gradle')
 
 dependencies {
 	implementation(platform("tools.jackson:jackson-bom:3.3.1"))
@@ -16,20 +15,8 @@ dependencies {
 	//MVEL
 	api 'org.mvel:mvel2:2.6.0.Final'
 	
-	//logging
-	/*
-	api 'ch.qos.logback:logback-classic:1.2.3'
-	[
-		'jcl-over-slf4j'
-	].each { name -> api "org.slf4j:${name}:1.7.25" }
-	*/
-
-	[
-		'core',
-		'api',
-//		'1.2-api'
-		'jcl'
-	].each { name -> api "org.apache.logging.log4j:log4j-${name}:2.26.1" }
+	//logging: only the API. Applications choose the backend (see sqlapp-swing).
+	api 'org.apache.logging.log4j:log4j-api:2.26.1'
 
 	//JSON
 	[
@@ -78,9 +65,8 @@ dependencies {
 	}
 	api("com.ibm.icu:icu4j:79.1")
 
-	//CSV
-//	api group: 'net.sf.supercsv', name: 'super-csv', version: '2.4.0'
-	api('com.univocity:univocity-parsers:2.9.1')
+	//CSV and TSV. Kept out of the API: only dev.sqlapp.util.file uses it.
+	implementation('com.univocity:univocity-parsers:2.9.1')
 	// validation
 	implementation('javax.validation:validation-api:2.0.1.Final')
 	// https://mvnrepository.com/artifact/jakarta.validation/jakarta.validation-api
@@ -108,7 +94,6 @@ dependencies {
 
 jar {
 	manifest {
-		attributes "Automatic-Module-Name": "com.sqlapp.core"
 		attributes "Bundle-ManifestVersion": "1"
 		attributes "Bundle-Name": project.name
 		attributes "Bundle-SymbolicName": project.group + "." + project.name

@@ -159,7 +159,7 @@ of the column are rounded, as for an INSERT.
 
 A dialect module such as PostgreSQL should implement `BulkInsertExecutor` and
 `BulkInsertProvider`, then register the provider in
-`META-INF/services/com.sqlapp.jdbc.bulk.BulkInsertProvider`. Vendor APIs and
+`META-INF/services/dev.sqlapp.jdbc.bulk.BulkInsertProvider`. Vendor APIs and
 options remain in the dialect module; the shared core has no vendor-specific
 dependency.
 

@@ -5,7 +5,7 @@ allprojects {
     afterEvaluate { project ->
         def source = project.tasks.findByName('generateData')
         if (source != null) {
-            def taskType = source.class.classLoader.loadClass('com.sqlapp.gradle.plugins.GenerateDataTask')
+            def taskType = source.class.classLoader.loadClass('dev.sqlapp.gradle.plugins.GenerateDataTask')
             project.tasks.register('previewData', taskType) {
                 dataSource = source.dataSource
                 directory.set(source.directory)

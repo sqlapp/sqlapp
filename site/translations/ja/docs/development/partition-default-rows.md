@@ -35,9 +35,9 @@ policies:
 ```
 
 ```groovy
-applyPartitionMaintenance {
+applyMaintenance {
     // ...
-    allowDefaultRowMove = true   // default false
+    allowedOperations = ['PARTITION_DEFAULT_ROW_MOVE']   // default none
 }
 ```
 
@@ -125,7 +125,7 @@ applyPartitionMaintenance {
 ## 結果 {#results}
 
 表の作成の結果は、パーティションごとに `movedRows` を、いまと同じ状態とともに報告します。
-行の移動を許可されていない実行(ポリシーに `moveRows` があり `allowDefaultRowMove` が false)は、
+行の移動を許可されていない実行(ポリシーに `moveRows` があり `allowedOperations` に `PARTITION_DEFAULT_ROW_MOVE` がない)は、
 その表について `NOT_ALLOWED` になり、実行を失敗させます。その表には何も作りません。
 
 ## テスト {#tests}

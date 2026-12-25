@@ -2,7 +2,7 @@
 
 [ドキュメント一覧](../README.md) · [開発の一覧](README.md)
 
-状態: メンテナーの決定を記録し続ける文書。更新日: 2026-12-11。
+状態: メンテナーの決定を記録し続ける文書。更新日: 2026-12-24。
 
 このページには、コードを読むだけでは分からない、機能をまたぐ規則と決定を記録します。
 動作を変更する前に、人もAIエージェントも読んでください。`AGENTS.md`の一般的な指示より
@@ -41,7 +41,7 @@
 
 ## 値の変換 {#value-conversion}
 
-`com.sqlapp.data.converter`のコンバータはよく使われる機能で、入力を拒否するより、
+`dev.sqlapp.data.converter`のコンバータはよく使われる機能で、入力を拒否するより、
 妥当な値がある限り変換することを優先します。(2026-11)
 
 - `BooleanConverter`は`BigDecimal("1.00")`を`true`として扱います。
@@ -66,6 +66,11 @@
   transfer後の採番カウンターの同期は既定で行い、Db2は移行設定で指定した場合だけ行います。(2026-11)
 - 変換先の型の最大精度を超える値(たとえば`DATETIME2`)を移行するときは、最大精度に揃えます。(2026-11)
 
+- Schemaモデルは`java.io.Serializable`ではありません。保存形式はSchema XML、複製は`clone()`です。
+  `ObjectInputFilter`なしでデシリアライズするヘルパーは提供しません。(2026-12)
+- 間隔値は`IntervalValue`です。間隔列はsqlappの正規テキストを書き、SQL間隔テキストは列の修飾子で
+  一意に決まる場合だけ読みます。(2026-12)
+
 ## 移行の動作 {#migration-behavior}
 
 - スキーマ差分は、既定では列の rename を推定しません
@@ -76,8 +81,8 @@
   rename にします。DB から出力した Schema XML には宣言を入れられないため、
   Schema XML には書きません。[列の rename の宣言](../gradle-plugin/column-renames.md)
   を参照してください。(2026-12)
-- パーティションはスキーマ差分ではなく、パーティションポリシー（`planPartitionMaintenance`、
-  `applyPartitionMaintenance`）で保守します。スキーマ差分は既定で、両側にあるパーティション分割された
+- パーティションはスキーマ差分ではなく、パーティションポリシー（`planMaintenance`、
+  `applyMaintenance`）で保守します。スキーマ差分は既定で、両側にあるパーティション分割された
   表のパーティションを比較から外すので、作成も変更も削除もしません。`DefaultSchemaEqualsHandler` の
   `comparePartitions` で比較できます。新しいパーティション分割された表はパーティションごと作成し、
   パーティションキーは引き続き比較します。(2026-12)
@@ -124,6 +129,17 @@
 - PostgreSQL Transformはネイティブのトランザクション状態照会のため、機能単位の最低バージョンを
   PostgreSQL 10とします。古いPostgreSQLのDialectやメタデータ／SQL対応は廃止せず、
   機能のバージョン判定を分けて実装・報告します。(2026-12)
+
+## ライブラリと依存関係 {#libraries-and-dependencies}
+
+- 2-way SQLの式言語はMVELのままとします。MVELはジェネレーターの値、`conversion`のマッピング、HTMLテンプレートの
+  言語でもあり、これらで同じ言語を使うとユーザーが書く式が一貫します。置き換えると、ユーザーが書いたYAML、
+  Excelのルール、テンプレートが変わります。呼び出しを最初に評価したときに選ばれたオーバーロードを使い続けるなど、
+  MVEL固有の動作は文書に残します。(2026-12)
+- ライブラリのモジュールは`log4j-api`にだけ依存します。ログのバックエンドはアプリケーション、Gradleプラグイン、
+  デスクトップアプリケーションが選びます。(2026-12)
+- 外部パーサーの型をsqlapp-coreの公開APIに出しません。`dev.sqlapp.util.file`は独自の設定型を持つので、
+  その裏のパーサーを替えられます。sqlapp-coreは`java.desktop`を使いません。(2026-12)
 
 ## 対応バージョンの境界 {#supported-version-boundaries}
 

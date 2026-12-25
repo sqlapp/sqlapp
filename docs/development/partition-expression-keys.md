@@ -193,7 +193,7 @@ SELECT count(*) FROM (SELECT 1 FROM public.events_default
 The count, the selection of the rows to move, the `CHECK` constraint added
 before the attach and the check that no row is left all use this condition,
 built from the resolved key with typed bounds. The allowance
-(`allowDefaultRowMove`), the locks, the transaction and the checks under the
+(`PARTITION_DEFAULT_ROW_MOVE`), the locks, the transaction and the checks under the
 lock are the same as for a column key. A row whose key is `NULL` (a nullable
 column) matches no range and stays in the default partition. No text
 read from the database is put into SQL, so `search_path` and user functions

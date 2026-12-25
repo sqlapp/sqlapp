@@ -55,7 +55,7 @@ dialect modules on the same sqlapp version.
 ## Gradle plugin
 
 The [Gradle plugin task guide](gradle-plugin/README.md) is the complete index
-for `com.sqlapp.db`. The focused guides are:
+for `dev.sqlapp.db`. The focused guides are:
 
 - [Getting started](gradle-plugin/getting-started.md): plugin application,
   runtime dependencies, DataSource settings, Schema XML export, and HTML

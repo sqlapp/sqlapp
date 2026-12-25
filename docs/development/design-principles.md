@@ -2,7 +2,7 @@
 
 [Documentation index](../README.md) · [Development index](README.md)
 
-Status: living record of maintainer decisions. Updated: 2026-12-11.
+Status: living record of maintainer decisions. Updated: 2026-12-24.
 
 This page records cross-cutting rules and decisions that are not obvious from the
 code. Humans and AI agents should read it before changing behavior. Where a rule
@@ -46,7 +46,7 @@ database or external format dictates otherwise, and document any exception.
 
 ## Value conversion
 
-The converters in `com.sqlapp.data.converter` are used heavily, and their policy
+The converters in `dev.sqlapp.data.converter` are used heavily, and their policy
 is to convert whenever a reasonable value exists rather than reject input.
 (2026-11)
 
@@ -77,6 +77,12 @@ is to convert whenever a reasonable value exists rather than reject input.
   (2026-11)
 - When migrating a value that exceeds the target type's maximum precision (for
   example `DATETIME2`), round it to the maximum precision. (2026-11)
+- The Schema model is not `java.io.Serializable`. Schema XML is its persistence
+  format and `clone()` its copy mechanism; sqlapp offers no helper that
+  deserializes without an `ObjectInputFilter`. (2026-12)
+- Interval values are `IntervalValue`. Interval columns write canonical sqlapp
+  text and read SQL interval text only where the column qualifier makes it
+  unambiguous. (2026-12)
 
 ## Migration behavior
 
@@ -88,8 +94,8 @@ is to convert whenever a reasonable value exists rather than reject input.
   `EXPLICIT` renames only the pairs declared in a separate YAML file, never in
   Schema XML, which an export from the database cannot carry; see
   [column rename declarations](../gradle-plugin/column-renames.md). (2026-12)
-- Partitions are maintained with a partition policy (`planPartitionMaintenance`,
-  `applyPartitionMaintenance`), not with the schema diff. By default the schema
+- Partitions are maintained with a partition policy (`planMaintenance`,
+  `applyMaintenance`), not with the schema diff. By default the schema
   diff leaves out the partitions of a partitioned table that exists on both
   sides, so it never creates, changes or drops them; `comparePartitions` on
   `DefaultSchemaEqualsHandler` compares them. A new partitioned table is still
@@ -148,6 +154,20 @@ is to convert whenever a reasonable value exists rather than reject input.
   transaction-status lookup. This does not remove older PostgreSQL Dialects or
   their metadata/SQL support; implement and report the feature gate separately.
   (2026-12)
+
+## Libraries and dependencies
+
+- MVEL stays the expression language of 2-way SQL. It is also the language of
+  generator values, `conversion` mappings and HTML templates, and one language
+  across these keeps user-authored expressions consistent; replacing it would
+  change YAML, Excel rules and templates that users have written. Keep
+  MVEL-specific behavior documented, such as the overload chosen at the first
+  evaluation of a call. (2026-12)
+- Library modules depend on `log4j-api` only. Applications, the Gradle plugin and
+  the desktop application choose the logging backend. (2026-12)
+- Types of third-party parsers do not appear in the public sqlapp-core API:
+  `dev.sqlapp.util.file` has its own settings types, so the parser behind them can
+  change. sqlapp-core does not use `java.desktop`. (2026-12)
 
 ## Supported version boundaries
 

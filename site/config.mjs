@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const origin = 'https://sqlapp.github.io';
-const base = '/sqlapp/';
+const origin = 'https://sqlapp.dev';
+const base = '/';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function docItem(lang, docPath, fallbackText) {
@@ -112,6 +112,8 @@ function theme(lang) {
     'docs/gradle-plugin/java-schema',
     'docs/gradle-plugin/column-renames',
     'docs/gradle-plugin/partition-maintenance',
+    'docs/gradle-plugin/row-purge',
+    'docs/gradle-plugin/index-maintenance',
     'docs/gradle-plugin/custom-tasks-and-migrations',
     'docs/gradle-plugin/example-project',
     'docs/gradle-plugin/troubleshooting'
@@ -233,7 +235,7 @@ export default defineConfig({
   // VitePress assumes unknown file extensions are pages. Permit only real static
   // files; the output checker verifies their emitted links and the base path.
   ignoreDeadLinks: [url => {
-    const relative = url.replace(/^\/sqlapp\//, '').replace(/^\//, '');
+    const relative = url.replace(/^\//, '');
     const target = path.resolve(root, 'public', relative);
     const publicRoot = path.resolve(root, 'public') + path.sep;
     return target.startsWith(publicRoot) && [target, target + '.html'].some(f => fs.existsSync(f) && fs.statSync(f).isFile());

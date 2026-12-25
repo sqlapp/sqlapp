@@ -2,13 +2,67 @@
 
 Status: proposed (2026-12-22).
 
+Implemented for PostgreSQL 10+ and H2 2.x (2026-12-25), as the `rowPurge`
+section of the [unified maintenance](maintenance.md) tasks `planMaintenance`
+and `applyMaintenance`; see the [row purge guide](../gradle-plugin/row-purge.md).
+Implemented: live metadata, `BOUNDED`/`EXACT`/`NONE` counts, fingerprints and
+approved plans, batch deletion, run records, the shared run lock, and the
+dialect SPI `RowPurgeSupport`. The other databases in the
+[strategy table](#dialect-specific-chunk-deletion-strategies) remain proposed.
+Differences from the text below, which keeps the original proposal:
+
+- There are no `planRowPurge` / `applyRowPurge` tasks and no `row-purge/runs`
+  directory: the policies are the `rowPurge` section of `maintenance.yaml`,
+  the records are `rowPurge-<plan id>.json` in the shared run directory, and
+  the deletion is allowed by `allowedOperations = ['ROW_DELETE']` instead of
+  `allowDelete`.
+- `NOT_ALLOWED`, `DEFERRED_CONCURRENT` and `DEFERRED_LOCKED` do not fail the
+  task, following the common status categories of
+  [maintenance](maintenance.md#statuses-and-exit-code).
+- PostgreSQL uses logical keys only; the statement-local `ctid` strategy is not
+  implemented, so a table without a usable unique key is `NO_UNIQUE_KEY`.
+- H2 uses `DELETE ... FETCH FIRST ? ROWS ONLY` and identifies a table by its
+  schema and name: a table dropped and created again under the same name is not
+  noticed.
+- `BOUNDED` reports at most `maxRowsPerRun` rows; `moreRowsExist` says whether
+  more exist.
+
+The Java common path is a report-only
+`new RowPurgePolicy(id, tableName, column, timeZone, retention)`; use
+`withAction(RowPurgeAction.DELETE)` to request deletion explicitly. The full
+constructor accepts catalog/schema identity, filters, alignment, and optional
+`RowPurgePolicy.Execution` settings. YAML keeps execution settings flat as shown
+below. `RowPurgeCutoff.compute(policy, column, baseTime)` uses the shared Schema
+`Column` type without JDBC access; `live.effectiveWithApproval(approved)` only
+compares typed bounds and does not replace the other apply safety checks.
+
+`new RowPurgePlanner().plan(policy, metadata, baseTime)` validates one policy;
+the list overload preserves policy order and checks duplicate IDs and resolved
+targets. `metadata` is a bulk collection of `RowPurgeTableMetadata` supplied by
+the future dialect inspector. Each entry contains the canonical Schema `Table`,
+an explicit table kind and optional `RowPurgeBatchStrategy`, verified range-index
+names, complete incoming FKs and DELETE-trigger names, and dialect diagnostics.
+Unknown metadata must be an error, not an empty list implying absence. The
+shared stage performs no JDBC access or SQL parsing, uses count mode `NONE`,
+and always returns `readyForExecution() == false`. It does not yet produce an
+`approvedPlanFile` artifact.
+
+Identifiers at this stage match the canonical Schema names exactly, including
+case; no case-insensitive fallback merges distinct quoted identifiers. Dialect
+input folding and quoting resolution remain part of live metadata integration.
+Resolved targets and converted filter values are retained independently of
+mutable input Tables. Shared converters retain their existing conversion policy
+(including fractional-to-integer truncation); failed or null conversions report
+`INVALID_FILTER`. JDBC temporal results become immutable `java.time` values;
+unsupported mutable converted values are rejected rather than bound unchanged.
+
 Builds on the [partition maintenance guide](../gradle-plugin/partition-maintenance.md),
 [partition retirement](partition-retirement.md), and
 [design principles](design-principles.md).
 
 ## Problem and scope
 
-Partition maintenance (`planPartitionMaintenance` / `applyPartitionMaintenance`)
+Partition maintenance (`planMaintenance` / `applyMaintenance`)
 manages lifecycle retention for RANGE-partitioned tables by detaching, moving,
 or dropping whole partitions. Many operational tables, however, cannot or should
 not be partitioned:
@@ -28,7 +82,7 @@ rolls back all progress if interrupted.
 This specification defines **row purge maintenance** (`planRowPurge` /
 `applyRowPurge`): a policy-driven, chunked row deletion workflow that shares
 the operational safety model of partition maintenance while addressing
-DML-specific risks (locking, primary-key chunking, index verification, foreign
+DML-specific risks (locking, bounded deletion, index verification, foreign
 keys, and throttling).
 
 ### Relationship to partition maintenance
@@ -61,9 +115,10 @@ commands, and Gradle tasks rather than an extension of
 - **Replication-lag-driven adaptive throttling**: fixed `pauseBetweenBatches`
   and `maxDurationPerTable` are provided in v1; dynamic replica lag polling is
   deferred.
-- **Tables without a primary key or `NOT NULL` unique key**: v1 does not fall
-  back to physical row IDs (`ctid` / `ROWID`) as a general key for keyless
-  tables.
+- **Tables without a usable batch strategy**: a primary key or `NOT NULL`
+  unique key is required only when the selected dialect strategy needs one.
+  Native bounded deletion and supported statement-local row locators may
+  operate on keyless tables; locators are never persisted across batches.
 - **Analytical engines with async mutations (ClickHouse, Vertica)**: row-level
   chunked `DELETE` is an anti-pattern on these engines; use
   [auto-created partition retention](partition-auto-retention.md) instead.
@@ -86,16 +141,27 @@ partition maintenance:
 3. **Plan before apply**: `planRowPurge` is strictly read-only, validates the
    policy and database metadata, estimates affected rows safely, and writes a
    JSON plan that can optionally be enforced via `approvedPlanFile`.
-4. **Blast-radius caps**: every table deletion is bounded by `batchSize`
-   (rows per transaction), `maxRowsPerRun` (rows per run), and optionally
-   `maxDurationPerTable` (wall-clock budget per run). Reaching a cap stops
-   cleanly and defers remaining rows to the next scheduled run.
+4. **Direct-row caps**: `batchSize` bounds directly deleted target rows per
+   transaction and `maxRowsPerRun` bounds them per run;
+   `maxDurationPerTable` is a soft wall-clock budget. Reaching a cap stops
+   cleanly and defers remaining rows to the next scheduled run. Cascaded
+   deletes, `SET NULL` / `SET DEFAULT`, and trigger side effects are not counted
+   or bounded by these row caps. Warnings must disclose this limitation.
 5. **Explicit time zone and clock-skew guard**: `timeZone` is required in the
    policy, and `applyRowPurge` refuses to delete when the database clock and
    runner clock differ by more than `maxClockSkew` (default `PT5M`) or when a
    fixed `baseTime` is used.
 6. **Structured audit records**: every apply writes start and completion
    records atomically under `runDirectory` before and after DML.
+7. **Deletion performance first**: ordinary purges do not require a deletion
+   order. Prefer the dialect's simplest bounded deletion strategy and let the
+   optimizer choose the access path. Add ordering only when a concrete
+   requirement justifies its cost; v1 exposes no ordering option.
+8. **Protect the deletion predicate**: every strategy must preserve expiry and
+   filter conditions from candidate selection through deletion. Use candidate
+   row locks held through deletion, target-side predicate revalidation, or both,
+   according to verified dialect semantics. A key or row-locator match alone
+   must never authorize deleting a row that no longer meets the predicate.
 
 ---
 
@@ -155,8 +221,8 @@ policies:
 | `boundaryAlignment` | No | `DAY_START` (`HOUR_START` for `hours`) | How `cutoff` is anchored relative to `baseTime` in `timeZone`: `DAY_START`, `HOUR_START`, or `EXACT`. |
 | `filters` | No | `[]` | Additional structured equality / `IN` / `IS NULL` / `IS NOT NULL` predicates combined with `AND`. |
 | `action` | No | `null` (report-only) | `DELETE`. When omitted, the policy is planned and reported only; `applyRowPurge` performs no deletion. |
-| `batchSize` | No | `1000` | Maximum rows deleted per statement/transaction (`1` to `100000`). |
-| `maxRowsPerRun` | No | `100000` | Maximum total rows deleted for this table in one run (`>= batchSize` recommended; must be `>= 1`). |
+| `batchSize` | No | `1000` | Maximum directly deleted target rows per batch transaction (`1` to `100000`); indirect FK/trigger changes are excluded. |
+| `maxRowsPerRun` | No | `100000` | Maximum total directly deleted target rows for this table in one run (`>= batchSize` recommended; must be `>= 1`); indirect FK/trigger changes are excluded. |
 | `maxDurationPerTable` | No | `PT10M` | Soft wall-clock budget for this table per run (ISO-8601 duration, `PT1S` to `PT24H`). Checked between batches; does not interrupt an in-flight batch (which is bounded by `statementTimeout`). |
 | `pauseBetweenBatches` | No | `PT0S` | Sleep duration between committed batches (ISO-8601 duration, `PT0S` to `PT1M`) to smooth I/O and replication lag. |
 | `requireIndex` | No | `true` | When `true`, planning fails (`MISSING_INDEX`) unless `column` (or a filter column + `column` prefix) is indexed. Set to `false` only for small tables. |
@@ -174,11 +240,15 @@ Given `baseTime` (an `Instant`), `timeZone`, `retention`, and
    - `DAY_START`: start of the local calendar day (`00:00:00`). Not allowed when
      `retention` is in `hours`.
    - `HOUR_START`: start of the local hour (`HH:00:00`). Allowed for `hours`
-     and `days`.
-   - `EXACT`: exact `ZonedDateTime` truncated to seconds (or the column's
-     precision).
+     and `days`; rejected for `months` and `years`.
+   - `EXACT`: local date-time of the reference instant truncated down to whole
+     seconds. The initial implementation uses second precision for all expiry
+     columns, so truncation never widens the deletion predicate.
 3. Subtract the retention amount (`hours`, `days`, `months`, or `years`) in
-   `timeZone` calendar arithmetic.
+   local calendar arithmetic. This includes local wall-clock hours, not elapsed
+   hours on the instant timeline. Month/year subtraction clamps the day to the
+   last valid day of the target month when necessary. Resolve a zoned result
+   only after subtraction; never silently adjust a DST gap or overlap.
 4. Format/bind `cutoff` according to the target column's data type:
    - `DATE`: local date (`LocalDate`). `EXACT` and `HOUR_START` are rejected
      (`UNSUPPORTED_ALIGNMENT`) for `DATE` columns.
@@ -188,9 +258,16 @@ Given `baseTime` (an `Instant`), `timeZone`, `retention`, and
      with explicit offset so session time zone cannot shift it.
 5. Predicate: `<column> < ?` (bound as `cutoff`).
 
-For a `timestamp with time zone` column, if the anchored boundary falls on a
-non-existent or ambiguous local time around a DST transition, planning reports
-`LOCAL_TIME_NOT_UNIQUE` (matching partition maintenance).
+For a `timestamp with time zone` column, if either the anchored reference or
+the final cutoff falls on a non-existent or ambiguous local time around a DST
+transition, computation fails with `LOCAL_TIME_NOT_UNIQUE`; planning must
+report that issue (matching partition maintenance). Local timestamp values
+remain local and are not converted using a guessed offset.
+
+Unlike partition retention, which counts retained partition periods, row
+retention allows zero for already-expired values. For an `expires_at` policy
+that should include values earlier today, choose `retention: { days: 0 }` and
+`boundaryAlignment: EXACT`; the default `DAY_START` only reaches midnight.
 
 ### Structured filters
 
@@ -209,14 +286,30 @@ identifiers, and silent type mismatches.
 
 ### Validation rules
 
-Unknown YAML keys, wrong value types, duplicate policy `id`s, duplicate target
-tables without distinct filters (warning `DUPLICATE_TABLE_TARGET`), or invalid
+Unknown YAML keys, wrong value types, duplicate policy `id`s, or invalid
 durations fail before any database connection is opened, reporting the exact
 path (for example `policies[0].batchSize`).
+
+Table resolution and metadata-dependent validation happen after connection.
+After resolving catalog, schema, and table identity, duplicate targets without
+distinct filters emit `DUPLICATE_TABLE_TARGET` as a warning, not an error.
 
 ---
 
 ## Planning (`planRowPurge`)
+
+### Command and task options
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `dataSource` | Required | Target JDBC connection configuration, as in the Gradle example. Credentials are excluded from plans and records. |
+| `policyFile` | Required | Path to `row-purge-policies.yaml`. |
+| `outputFile` | Required | Destination JSON plan file. |
+| `baseTime` | Runner clock at plan start | Optional ISO-8601 instant for reproducible planning; fixed values are allowed for planning only. |
+| `environment` | `null` | Optional descriptive environment label stored in the plan; it does not replace database identity checks. |
+| `countMode` | `BOUNDED` | Candidate estimation: `BOUNDED`, `EXACT`, or `NONE`. This is a command option, not a policy setting. |
+
+### Planning flow
 
 `planRowPurge` is strictly read-only. For each policy, it:
 
@@ -228,19 +321,37 @@ path (for example `policies[0].batchSize`).
    - `column` exists and has a supported date/timestamp type (`UNSUPPORTED_COLUMN_TYPE`
      otherwise).
    - Filter columns exist and values convert cleanly (`INVALID_FILTER`).
-   - Primary key or `NOT NULL` unique index exists (`NO_UNIQUE_KEY` if absent).
-     The chosen chunking key is recorded in the plan target.
+   - Select a supported bounded deletion strategy. Only strategies using a
+     logical key require a primary key or `NOT NULL` unique index
+     (`NO_UNIQUE_KEY` if absent). Record the strategy and its optional row
+     identity columns; native row limits do not require a unique key.
    - Index check: if `requireIndex: true`, verifies that an index covers
      `column` as a leading key (or after equality-filtered leading columns).
      Missing index reports `MISSING_INDEX` (`ERROR` when `requireIndex: true`,
      `WARNING` when `requireIndex: false`).
+     The initial shared stage accepts only enabled, unfiltered, whole-column
+     indexes whose range suitability was verified by the metadata provider.
+     Only `equals` filters satisfy leading columns; `in`, `notEquals`, and
+     null predicates do not. Expression, included, or prefix-length elements
+     cannot stand in for a leading key column. More advanced index implication
+     checks are deferred. Unique-key strategies exclude nullable, partial,
+     expression and disabled keys; constraints additionally require confirmed
+     enforcement and non-deferrability. Constraint-backed indexes with unknown
+     or deferred deferrability cannot bypass that check.
    - Incoming foreign keys:
      - `DENY`: any incoming FK is `REFERENCED_BY_FOREIGN_KEY` (`ERROR`).
      - `ALLOW_RESTRICT`: incoming FKs with `NO ACTION` or `RESTRICT` emit a
        `WARNING`; any `CASCADE` / `SET NULL` / `SET DEFAULT` FK is an `ERROR`
-       (`FOREIGN_KEY_CASCADE_DISALLOWED`).
-     - `ALLOW_CASCADE`: incoming FKs emit a `WARNING` naming the child tables.
-   - `DELETE` triggers: emits `DELETE_TRIGGER_PRESENT` (`WARNING`).
+       (`FOREIGN_KEY_CASCADE_DISALLOWED`). Referenced candidate rows may fail
+       the entire batch; they are not skipped automatically. Later runs may
+       fail again until the references are removed, regardless of row order.
+     - `ALLOW_CASCADE`: incoming FKs emit a `WARNING` naming the child tables
+       and explaining that indirect changes are outside the direct-row caps.
+   - `DELETE` triggers: emits `DELETE_TRIGGER_PRESENT` (`WARNING`), including
+     the same limitation on side effects. Pre-counting child rows would only
+     estimate impact and cannot guarantee a cap under concurrent changes.
+   - Validate strategy-specific execution prerequisites, including binary-log
+     mode for MySQL and isolation settings for SQL Server (see below).
 3. Computes `cutoff` from `baseTime` and `timeZone`.
 4. Estimates candidate rows according to `countMode`:
    - `BOUNDED` (default): counts up to `maxRowsPerRun + 1` rows using a bounded
@@ -258,9 +369,9 @@ Each policy receives one status:
 
 | Status | Meaning |
 |---|---|
-| `NO_CHANGE` | Valid policy, and `estimatedRows == 0` (when counted). |
+| `NO_CHANGE` | Valid policy with `action: DELETE` and `estimatedRows == 0` (when counted). |
 | `CHANGES` | Valid policy with `action: DELETE` and rows to purge (or `countMode: NONE`). |
-| `REPORT_ONLY` | Valid policy without `action` (or rows found in report-only mode). |
+| `REPORT_ONLY` | Valid policy without `action`, regardless of its row estimate. |
 | `UNSUPPORTED` | Unsupported database, table kind, or column type. |
 | `VALIDATION_FAILED` | Policy or table metadata failed safety checks (e.g. `NO_UNIQUE_KEY`, `MISSING_INDEX`, `REFERENCED_BY_FOREIGN_KEY`). |
 
@@ -269,10 +380,12 @@ The JSON plan (`formatVersion: 1`) contains:
 - `baseTime`, `environment`, `database` (`DatabaseIdentity`)
 - `policies[]`:
   - `policy` (with resolved defaults) and `policyFingerprint`
-  - `stateFingerprint` (product, version, table identity, column type, chunking
-    key columns, index presence, incoming FKs)
+  - `stateFingerprint` (product, version, table identity, column type,
+    batch strategy, optional row identity columns, index presence, incoming
+    FKs, and strategy-specific execution prerequisites)
   - `planId`
-  - `target` (schema, table, table OID/ID, expiry column + type, chunking key)
+  - `target` (catalog, schema, table, table OID/ID, expiry column + type,
+    batch strategy, optional row identity columns, run lock strategy)
   - `cutoff` (typed value and formatted string)
   - `estimate` (`countMode`, `estimatedRows`, `moreRowsExist`)
   - `operation` (`action`, `sqlTemplate`, `batchSize`, `maxRowsPerRun`, `ready`)
@@ -287,6 +400,7 @@ The JSON plan (`formatVersion: 1`) contains:
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `dataSource` | Required | Target JDBC connection configuration, as for planning. |
 | `policyFile` | Required | Path to `row-purge-policies.yaml`. |
 | `approvedPlanFile` | `null` | Optional JSON plan from `planRowPurge` to enforce before deleting. |
 | `runDirectory` | `<dir>/row-purge/runs` | Directory for structured run records. |
@@ -295,6 +409,11 @@ The JSON plan (`formatVersion: 1`) contains:
 | `statementTimeout` | `PT30S` | Max execution time per batch statement (`1ms` to `PT24H`). |
 | `maxClockSkew` | `PT5M` | Max allowed difference between DB clock and runner clock. Cannot be disabled. |
 | `countMode` | `BOUNDED` | Estimation mode used during internal re-plan (`BOUNDED`, `NONE`). |
+
+Apply does not expose a fixed `baseTime`; lower-level APIs must reject one
+before DML. It uses a live runner time and the clock-skew guard. `EXACT`
+counting is planning-only to avoid an unnecessary full count before deletion.
+The optional `environment` label has the same meaning as for planning.
 
 ### Per-table execution flow
 
@@ -313,9 +432,19 @@ Policies run sequentially in file order. Each table runs as follows:
      to the next table.
 3. **Re-plan under lock**: re-read table metadata, verify permissions
    (`DELETE` and `SELECT` on the target table), and verify `approvedPlanFile`
-   if provided (`database`, `tableIdentity`, `policyFingerprint`,
-   `stateFingerprint`, `cutoff`, and `action` must match; `estimatedRows` is
-   not compared because live data changes).
+   if provided. `database`, `tableIdentity`, `policyFingerprint`,
+   `stateFingerprint`, and `action` must match. Compare typed cutoffs using
+   the expiry column's comparison semantics: require
+   `approved.cutoff <= live.cutoff`, then use `approved.cutoff` as the
+   effective cutoff for every batch. Without approval, use `live.cutoff`.
+   A future approved cutoff fails with `APPROVED_CUTOFF_IN_FUTURE`.
+   `estimatedRows` is not compared because live data changes. Record
+   `liveCutoff`, `approvedCutoff` (`null` without approval), `effectiveCutoff`,
+   and the approved plan ID in the run record.
+   This supports `EXACT` and boundary crossings without widening the approved
+   predicate. Approval fixes the predicate and limits, not a snapshot of row
+   identities; it supplies no fixed execution clock and does not bypass the
+   clock-skew guard.
 4. **Write start record**: atomically write the table's `STARTED` record under
    `runDirectory` before executing any `DELETE`. If recording fails, execute
    nothing.
@@ -326,10 +455,18 @@ Policies run sequentially in file order. Each table runs as follows:
    - Commit the batch transaction.
    - Accumulate `deletedRows`, `completedBatches`, and elapsed time.
    - Stop conditions:
-     - `batchDeleted == 0`: all matching rows purged (`APPLIED`, or `NO_CHANGE`
-       if `deletedRows == 0`).
-     - `batchDeleted < requestedBatchSize` (when `skipLocked == false`): all
-       matching rows purged (`APPLIED`).
+     - `batchDeleted == 0` (when `skipLocked == false`): stop with
+       `stopReason: NO_ROWS_DELETED` (`APPLIED`, or `NO_CHANGE` if
+       `deletedRows == 0`). This observes no deletion in this batch; it does
+       not prove that no matching rows remain under concurrent changes or
+       trigger suppression. Set `remainingRowsMayExist: true` conservatively.
+     - `batchDeleted == 0` (when `skipLocked == true`): stop with
+       `stopReason: NO_UNLOCKED_ROWS` and `remainingRowsMayExist: true`.
+       Use `APPLIED` if any rows were deleted, otherwise `DEFERRED_LOCKED`;
+       this does not establish that all matching rows have been purged.
+     - A non-empty partial batch continues within the row and time budgets,
+       including when `skipLocked == false`; a short batch is not proof of
+       exhaustion.
      - `deletedRows >= maxRowsPerRun`: cap reached (`APPLIED`,
        `deferredByLimit: true`, `stopReason: MAX_ROWS_REACHED`).
      - `elapsed >= maxDurationPerTable`: time budget reached (`APPLIED`,
@@ -339,8 +476,8 @@ Policies run sequentially in file order. Each table runs as follows:
 6. **Release session-level run lock** in `finally` (and restore session
    timeouts; if session state cannot be restored, discard the connection).
 7. **Write completion record**: atomically update the table record with final
-   status, `deletedRows`, `completedBatches`, `stopReason`, `elapsedMs`, and
-   any failure kind / SQLSTATE.
+   status, `deletedRows`, `completedBatches`, `stopReason`, `elapsedMs`,
+   `remainingRowsMayExist`, and any failure kind / SQLSTATE.
 
 ### Failure handling and `COMMIT_UNCERTAIN`
 
@@ -354,12 +491,18 @@ Policies run sequentially in file order. Each table runs as follows:
     `FAILED` (or `PARTIAL_FAILED` when `deletedRows > 0`), recording exact
     `deletedRows` and `completedBatches`. Other tables continue, and the
     overall command fails.
+  - A deferred FK violation reported by `commit()` is a known batch failure,
+    not automatically `COMMIT_UNCERTAIN`. Roll back and classify it as above
+    when the outcome is known. Reserve `COMMIT_UNCERTAIN` for an actually
+    unknown commit outcome, not every exception from `commit()`.
+  - Failed and partially failed runs report `remainingRowsMayExist: true`.
 - **`COMMIT_UNCERTAIN` (connection lost during commit)**:
   - Abort and discard the connection immediately (same connection-safety rule
     as `PartitionApplier`).
   - Do **not** continue executing further batches for this table.
-  - Record `COMMIT_UNCERTAIN` with the last confirmed `deletedRows` prior to
-    the uncertain batch. Because the predicate `column < cutoff` is idempotent,
+  - Record `COMMIT_UNCERTAIN` with `remainingRowsMayExist: true` and the last
+    confirmed `deletedRows` prior to the uncertain batch. Because the predicate
+    `column < cutoff` is idempotent,
     a subsequent run safely deletes any remaining rows without requiring manual
     recovery of the uncertain batch.
 
@@ -367,14 +510,26 @@ Policies run sequentially in file order. Each table runs as follows:
 
 | Status | Task succeeds? | Meaning |
 |---|---|---|
-| `APPLIED` | Yes | One or more rows deleted; completed or cleanly stopped at `maxRowsPerRun` / `maxDurationPerTable`. |
-| `NO_CHANGE` | Yes | Zero matching rows found (or report-only policy without `action`). |
+| `APPLIED` | Yes | One or more rows deleted; cleanly stopped at a cap, `NO_ROWS_DELETED`, or `NO_UNLOCKED_ROWS`. Inspect `stopReason` and `remainingRowsMayExist`; successful execution does not guarantee exhaustion. |
+| `NO_CHANGE` | Yes | No rows deleted in the observed batch, or a report-only policy without `action`; this is not a guarantee that no matching rows remain. |
 | `NOT_ALLOWED` | No | Policy requests `DELETE` but `allowedOperations` does not include `DELETE`. |
 | `NOT_APPLIED` | No | Precondition failed (plan issue, clock skew, approved plan mismatch, missing permissions). |
 | `DEFERRED_CONCURRENT` | No | Another run holds the session run lock for this table. |
+| `DEFERRED_LOCKED` | Yes | No rows deleted with `skipLocked: true`; matching locked rows may remain for a later run. |
 | `PARTIAL_FAILED` | No | Some batches committed (`deletedRows > 0`), then a later batch failed and rolled back. |
-| `FAILED` | No | Failed before any batch committed. |
+| `FAILED` | No | Execution failed with no confirmed committed batches, after preconditions passed (for example the first DELETE or its commit was rejected). |
 | `COMMIT_UNCERTAIN` | No | Commit outcome of a batch is unknown; connection discarded and table stopped. |
+
+Known precondition failures, including permissions checked after acquiring the
+run lock, are `NOT_APPLIED`. `FAILED` covers execution or operational failures
+after preconditions passed, such as failure to persist the start record.
+Report-only and precondition-failure records do not claim exhaustion;
+`remainingRowsMayExist` is `true` unless a separate observation establishes
+otherwise. `false` means only that a separate candidate observation found no
+matching rows visible to that transaction at that time; it never guarantees
+future absence. A zero-row DELETE alone is not such proof. Completion-record failures
+must fail the command and retain the known committed counts in the returned
+result; they must not be reported as a rolled-back deletion.
 
 ### Run records layout
 
@@ -396,15 +551,162 @@ Each dialect provides a `RowPurgeSupport` implementation via
 `Dialect.createRowPurgeSupport()`. All SQL generation stays in the owning
 `sqlapp-core-{db}` module.
 
+The following strategies intentionally omit `ORDER BY`. Unique keys identify
+candidate rows where the dialect needs a subquery; they do not prescribe the
+deletion order. No keyset cursor is required. Actual throughput must be checked
+with representative indexes, data distributions, and execution plans.
+
 | Database | Batch `DELETE` strategy | Session run lock | `skipLocked` |
 |---|---|---|---|
-| **PostgreSQL** (10+) / **YugabyteDB** | `DELETE FROM s.t WHERE (pk1, ...) IN (SELECT pk1, ... FROM s.t WHERE <pred> ORDER BY pk1, ... LIMIT ? [FOR UPDATE SKIP LOCKED])` (or `ctid` for single non-partitioned table when `skipLocked` is false) | `pg_try_advisory_lock(k1, k2)` / `pg_advisory_unlock(k1, k2)` | Supported (`FOR UPDATE SKIP LOCKED`) |
-| **MySQL** (8.0+) / **MariaDB** (10.5+) | `DELETE FROM db.t WHERE <pred> ORDER BY pk1, ... LIMIT ?` (when `skipLocked: true` on MySQL 8.0.1+, two-step `SELECT pk ... FOR UPDATE SKIP LOCKED` + `DELETE WHERE (pk) IN (...)`) | `GET_LOCK(name, 0)` / `RELEASE_LOCK(name)` | Supported on MySQL 8.0.1+ (`SKIP LOCKED`) |
-| **SQL Server** (2016 SP1+) | `;WITH batch AS (SELECT TOP (?) pk1 FROM s.t WITH (ROWLOCK[, READPAST]) WHERE <pred> ORDER BY pk1) DELETE FROM batch` | `sp_getapplock(..., @LockOwner='Session', @LockTimeout=0)` / `sp_releaseapplock` | Supported (`READPAST`) |
-| **Oracle** (18c+) | `DELETE FROM s.t WHERE ROWID IN (SELECT rid FROM (SELECT ROWID AS rid FROM s.t WHERE <pred> ORDER BY pk1) WHERE ROWNUM <= ?)` | `DBMS_LOCK` (when permitted) or in-JVM cooperative lock | Deferred (requires `SELECT ... FOR UPDATE SKIP LOCKED` cursor) |
-| **Db2 LUW** | `DELETE FROM (SELECT 1 FROM s.t WHERE <pred> FETCH FIRST ? ROWS ONLY)` | In-JVM cooperative lock (or `DBMS_LOCK`) | `SKIP LOCKED DATA` (optional) |
-| **H2** (test/embedded) | `DELETE FROM s.t WHERE <pred> LIMIT ?` | In-JVM cooperative lock | Not supported (`UNSUPPORTED_OPTION` if enabled) |
+| **PostgreSQL** (10+, implemented) | Select a bounded set of logical keys with `FOR UPDATE [SKIP LOCKED]`, then delete those rows in the same statement; the statement-local `ctid` alternative below is not implemented | `pg_try_advisory_lock(k1, k2)` / `pg_advisory_unlock(k1, k2)` | Supported (`FOR UPDATE SKIP LOCKED`) |
+| **MySQL** (8.0+, implemented) / **MariaDB** (10.5+, implemented) | `DELETE FROM db.t WHERE <pred> LIMIT ?` on InnoDB tables; logging prerequisites below apply | `GET_LOCK(name, 0)` / `RELEASE_LOCK(name)`, shared with partition maintenance | Not supported in v1 (`UNSUPPORTED_OPTION`); the two-step strategy below is deferred |
+| **SQL Server** (2016 SP1+) | `DELETE TOP (?) FROM s.t WHERE <pred>`; `skipLocked: true` uses the validated `READPAST` configuration below | `sp_getapplock(..., @LockOwner='Session', @LockTimeout=0)` / `sp_releaseapplock` | Supported subject to isolation and locking constraints |
+| **Oracle** (18c dialect+, implemented) | `DELETE FROM s.t WHERE <pred> AND ROWNUM <= ?`; concurrent-update behavior is not yet verified on a live database | `DBMS_LOCK` when executable, otherwise in-JVM cooperative lock with `IN_JVM_RUN_LOCK`; shared with partition maintenance | Deferred (requires `SELECT ... FOR UPDATE SKIP LOCKED` cursor) |
+| **Db2 LUW** (11.5+, implemented) | Searched `DELETE FROM s.t WHERE <pred> FETCH FIRST CAST(? AS INTEGER) ROWS ONLY`; not yet verified on a live database | `DBMS_LOCK` on Db2 12+, otherwise in-JVM cooperative lock with `IN_JVM_RUN_LOCK`; shared with partition maintenance | Not supported in v1 (`UNSUPPORTED_OPTION`) |
+| **SAP HANA** (2.0+, implemented) | `DELETE FROM s.t WHERE k IN (SELECT k FROM s.t WHERE <pred> LIMIT ?) AND <pred>`; needs a unique key; not yet verified on a live database | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`; shared with partition maintenance | Not supported in v1 (`UNSUPPORTED_OPTION`) |
+| **Informix** | Not supported (`createRowPurgeSupport()` returns `null`): its `DELETE` has no row limit, `FIRST` is rejected in an `IN` subquery (error -944), and a temporary-table strategy needs two statements per batch | — | — |
+| **H2** (test/embedded, implemented) | `DELETE FROM s.t WHERE <pred> FETCH FIRST ? ROWS ONLY` | In-JVM cooperative lock | Not supported (`UNSUPPORTED_OPTION` if enabled) |
 | **ClickHouse / Vertica** | Not supported (`UNSUPPORTED`) | — | — |
+| **CockroachDB / Aurora MySQL** | Not supported (`createRowPurgeSupport()` returns `null`); PostgreSQL and MySQL behavior is not assumed | — | — |
+| **YugabyteDB** (Phase 3 candidate) | Not supported (`createRowPurgeSupport()` returns `null`); PostgreSQL behavior is not assumed | To be verified | To be verified |
+
+### Strategy prerequisites and verification boundaries
+
+The table describes proposed strategies, not completed database verification.
+Each phase must test its advertised versions and reject unsupported options.
+Record the selected batch and run lock strategies in the plan and run records.
+An in-JVM lock emits `IN_JVM_RUN_LOCK`: it cannot prevent overlapping runs
+from other processes or hosts. Do not silently fall back to it after a
+database lock or permission failure.
+
+Candidate selection and deletion must satisfy the predicate-protection rule
+above regardless of whether identity uses PK, another unique key, `ctid`, or
+`ROWID`. In particular, an unlocked `pk IN (SELECT pk ... WHERE <pred> LIMIT ?)`
+with no target-side `<pred>` is not an acceptable strategy: under concurrent
+updates, matching an old candidate key does not establish current eligibility.
+For a subquery strategy, require verified candidate locking such as
+`FOR UPDATE [SKIP LOCKED]` or repeat `<pred>` against the outer DELETE target.
+Use both where the selected strategy requires them. Verify these guarantees
+with concurrent expiry/filter changes, not merely with static SQL snapshots.
+
+**PostgreSQL:** candidate selection must lock rows with `FOR UPDATE` even
+when `skipLocked: false`; the latter only controls whether `SKIP LOCKED` is
+added. Keep selection and deletion in one statement and recheck expiry and
+filters against the delete target. This protects against deleting a row whose
+expiry or filter values changed before its candidate lock was acquired.
+Logical-key strategies require a globally unique key for the target set.
+`ctid` remains a candidate optimization for a single non-partitioned table,
+including keyless tables; never retain it between statements. v1 does not use
+the `ctid` strategy on partitioned targets because `ctid` is not unique across
+partitions; supporting `(tableoid, ctid)` would require a separately verified
+strategy. The final default is subject to the open question below.
+The [PostgreSQL batch deletion example](https://www.postgresql.org/docs/17/sql-delete.html)
+uses statement-local `ctid` values and row locks; it does not justify an
+unlocked candidate query.
+
+**MySQL:** inspect `@@log_bin`, `@@SESSION.sql_log_bin`, and
+`@@SESSION.binlog_format` on the planning connection and again on the actual
+DML connection. A GLOBAL binlog-format default cannot substitute for the
+executing session's value. When binary logging is enabled for that session,
+reject `STATEMENT` with `UNSAFE_EXECUTION_SETTING`; allow
+`ROW` or `MIXED`, which logs unsafe statements in row format. Failure to
+establish the effective settings is a validation error. Do not change server
+logging settings automatically or add ordering as an implicit fallback.
+Record the logging prerequisites in the state fingerprint.
+[MySQL documents unordered LIMIT as unsafe for statement-based replication](https://dev.mysql.com/doc/mysql-replication-excerpt/8.0/en/replication-features-limit.html).
+MariaDB applies the same check; its logging behavior with an unordered
+`DELETE ... LIMIT` is not yet verified on a live database.
+The native `DELETE ... LIMIT` strategy does not require a unique key.
+
+As implemented (`MySqlRowPurgeSupport`, `MariadbRowPurgeSupport`):
+
+- Only InnoDB base tables, regular or partitioned, are supported. Other
+  engines cannot roll back a failed batch, and views, system-versioned tables
+  and sequences are not base tables; all of them are `UNSUPPORTED`.
+- `skipLocked` is rejected with `UNSUPPORTED_OPTION`. A two-step strategy
+  (select keys with `FOR UPDATE SKIP LOCKED`, then delete them in the same
+  transaction) needs two statements per batch, which the shared applier does
+  not run. It would need MySQL 8.0.1+ or MariaDB 10.6+ with InnoDB
+  ([MariaDB 10.6 introduced SKIP LOCKED for InnoDB](https://mariadb.com/docs/release-notes/community-server/10.6/what-is-mariadb-106)).
+- An expiry column of MySQL type `TIMESTAMP` (read as `TIMESTAMPVERSION`) is
+  rejected with `UNSUPPORTED_COLUMN_TYPE`: it stores an instant, and a local
+  cutoff would be read in the session time zone. Use `DATETIME` or `DATE`.
+- `lockTimeout` sets both `lock_wait_timeout` (metadata locks) and
+  `innodb_lock_wait_timeout` (row locks), in whole seconds rounded up. MySQL
+  `max_execution_time` applies only to `SELECT`, so a batch `DELETE` is bounded
+  by the JDBC query timeout of `statementTimeout`; MariaDB also sets
+  `max_statement_time`.
+- An index counts as a range index when it is a B-tree index that is visible
+  (MySQL) or not ignored (MariaDB 10.6+).
+- `permissionProblem` is not checked in advance: privileges granted through
+  roles are not visible in `information_schema`, so a missing privilege
+  surfaces as the failure of the first batch.
+
+**SQL Server:** v1 supports `skipLocked` using `READPAST` under
+`READ COMMITTED` or `REPEATABLE READ`. For `READ COMMITTED` with
+`READ_COMMITTED_SNAPSHOT = ON`, use `READCOMMITTEDLOCK` with `READPAST`.
+Reject `SNAPSHOT` and `SERIALIZABLE` for this option in v1 rather than guessing
+additional hints. `READPAST` skips row locks, not page locks, and FK/index work
+can still block. `ROWLOCK` does not guarantee the absence of lock escalation;
+`batchSize` limits deleted rows, not locks. Validate these settings when
+planning and again on the execution connection.
+See [SQL Server table hints](https://learn.microsoft.com/en-us/sql/t-sql/queries/hints-transact-sql-table?view=sql-server-ver16).
+Lock escalation must be tested for representative row widths, indexes, and
+batch sizes before claiming operational safety at the maximum batch size.
+
+**Oracle / Db2:** Oracle's direct `DELETE ... WHERE <pred> AND ROWNUM <= ?`
+is implemented (`OracleRowPurgeSupport`) because it keeps the predicate on the
+delete target and avoids a separate locator-only match. Its behavior under
+concurrent updates still needs verification on a live database. Details:
+
+- Regular and partitioned heap and index-organized tables are supported;
+  temporary, nested and external tables, tables in the recycle bin and the
+  container tables of materialized views are `UNSUPPORTED`.
+- The cutoff of a `DATE` column is bound as `CAST(? AS DATE)`, so that the
+  column is not implicitly converted to `TIMESTAMP` and its index stays usable.
+- Oracle has no lock timeout for DML. `lockTimeout` sets only
+  `DDL_LOCK_TIMEOUT`; a batch waiting for a row lock is bounded by the JDBC
+  query timeout of `statementTimeout` and fails as `STATEMENT_TIMEOUT`.
+- `permissionProblem` checks `DELETE` and `SELECT`/`READ` through ownership,
+  `ALL_TAB_PRIVS` (the user, `PUBLIC` and enabled roles) or the
+  `DELETE ANY TABLE` and `SELECT ANY TABLE` system privileges.
+- The `ALL_` dictionary views show only what the user can access: a foreign key
+  or trigger in an inaccessible schema is not reported by the plan.
+Do not assume `ROWID IN (subquery)` protects against concurrent eligibility
+changes; any alternative must meet the same verified predicate-protection rule.
+Decide and
+record the run lock strategy explicitly; permission failure must not silently
+weaken its scope.
+
+Db2 LUW (`Db2RowPurgeSupport`, 11.5+) uses the fetch clause of a searched
+delete, which Db2 11.5 documents with an expression as the row count; the
+parameter is cast to `INTEGER`. Whether a parameter marker is accepted there
+still needs a live database. Regular and range-partitioned tables are
+supported; views, nicknames, materialized query tables, temporary tables and
+system-period temporal tables (whose deleted rows move to the history table)
+are `UNSUPPORTED`. `lockTimeout` is `SET CURRENT LOCK TIMEOUT`, which also
+limits row locks; SQLCODE -911/-913 is a lock timeout with reason code 68 and
+a deadlock with reason code 2. The session run lock is `DBMS_LOCK` on Db2 12
+and later, which keeps it over a rollback; Db2 11.5 keeps `DBMS_LOCK` locks in
+the transaction of the caller, so it uses the in-JVM lock. Privileges are not
+checked in advance, because group and role grants are not resolved for the
+user from the catalog. `SKIP LOCKED DATA` remains unverified and unsupported.
+
+SAP HANA (`SapHanaRowPurgeSupport`, 2.0+) has no row limit on `DELETE`, so a
+batch selects at most `batchSize` keys with `LIMIT` and repeats the predicate
+on the delete target, which the predicate-protection rule above accepts. Its
+behavior under concurrent updates of the candidate rows still needs a live
+database. The table needs a primary key or unique key of not null columns;
+SAP HANA keys are always enforced and not deferrable. Temporary, insert-only,
+replica, virtual and temporal tables are `UNSUPPORTED`. The run lock is
+in-JVM only, as for partition maintenance, and `lockTimeout` is
+`SET TRANSACTION LOCK WAIT TIMEOUT`, set for each batch.
+
+Informix is not supported: `DELETE` has no row limit, `FIRST` and `LIMIT` are
+not allowed in an `IN` subquery (error -944), and a subquery on the table being
+deleted from is restricted (error -360). The documented workaround, selecting
+candidates into a temporary table, needs two statements per batch, which the
+shared applier does not run.
 
 ### Handling `skipLocked: true` without infinite loops
 
@@ -412,15 +714,16 @@ When `skipLocked: true`, a batch may skip locked rows and delete fewer than
 `batchSize` rows even though more expired rows exist later in the table, or it
 may encounter only locked rows (`batchDeleted == 0`).
 
-To avoid re-scanning the same locked rows on every iteration:
+No ordering or keyset cursor is needed to terminate the loop:
 
-- Track the **keyset cursor** (the maximum PK tuple deleted in the previous
-  batch) when `skipLocked: true` and advance `WHERE <pred> AND (pk1, ...) > (?, ...)`
-  across batches within the same run.
-- Because the keyset cursor moves strictly forward, the loop is guaranteed to
-  terminate in at most `ceil(table_rows / batchSize)` iterations.
-- Any rows that were locked and skipped are naturally picked up by the next
-  scheduled run.
+- Each successful non-empty batch deletes rows and consumes the finite
+  `maxRowsPerRun` budget. `maxDurationPerTable` provides an additional soft
+  budget; statement timeouts and bounded retries also apply.
+- A partial non-empty batch continues within those budgets. A zero-row batch
+  stops immediately with `NO_UNLOCKED_ROWS`; it is not retried in a busy loop.
+- Set `remainingRowsMayExist: true` when stopping at either cap or at
+  `NO_UNLOCKED_ROWS`. Skipped rows are eligible again on the next scheduled
+  run; completion is not guaranteed while other transactions keep them locked.
 
 ---
 
@@ -428,7 +731,7 @@ To avoid re-scanning the same locked rows on every iteration:
 
 Follows the repository module boundaries (`AGENTS.md`):
 
-- **`sqlapp-core`** (`com.sqlapp.data.db.purge`):
+- **`sqlapp-core`** (`dev.sqlapp.data.db.purge`):
   - Model & policy: `RowPurgePolicy`, `RowPurgeRetention`, `RowPurgeFilter`,
     `RowPurgeAction`, `ForeignKeyPolicy`, `BoundaryAlignment`, `CountMode`
   - Planning: `RowPurgePlanner`, `RowPurgePlan`, `RowPurgePolicyResult`,
@@ -440,16 +743,16 @@ Follows the repository module boundaries (`AGENTS.md`):
   - Shared primitives: reuse `DatabaseIdentity` and `ParentTableIdentity` (or
     extract shared lock/identity/recorder utilities into a neutral package if
     clean).
-- **`sqlapp-core-{db}`** (`com.sqlapp.data.db.dialect.{db}.purge`):
+- **`sqlapp-core-{db}`** (`dev.sqlapp.data.db.dialect.{db}.purge`):
   - Dialect-specific `RowPurgeSupport` implementations (SQL templates, session
     locks, timeouts, clock query, permission check, metadata inspection for
     indexes/FKs/triggers).
-- **`sqlapp-command`** (`com.sqlapp.data.db.command.purge`):
+- **`sqlapp-command`** (`dev.sqlapp.data.db.command.purge`):
   - `RowPurgePolicyFile` (YAML parser & strict validator)
   - `PlanRowPurgeCommand`
   - `ApplyRowPurgeCommand`
   - `RowPurgePlanFile` / `RowPurgeFileRunRecorder` (JSON serialization)
-- **`sqlapp-gradle-plugin`** (`com.sqlapp.gradle.plugins`):
+- **`sqlapp-gradle-plugin`** (`dev.sqlapp.gradle.plugins`):
   - `PlanRowPurgeTask` (`planRowPurge`)
   - `ApplyRowPurgeTask` (`applyRowPurge`)
 
@@ -487,10 +790,28 @@ applyRowPurge {
      and `retention: 0` (`expires_at` use case).
    - YAML validation error reporting (paths, unknown keys, invalid ranges).
    - `policyFingerprint` and `stateFingerprint` stability and change detection.
+   - Approved cutoff earlier than, equal to, or later than the live cutoff;
+     `EXACT` and hour/day boundary crossings; effective-cutoff audit fields;
+     approval never widens the predicate or bypasses the live-clock guard.
+   - Strategy-dependent unique-key requirements, including supported keyless
+     tables; duplicate-target warnings after identity resolution; report-only
+     status precedence and precondition versus execution failure boundaries.
+   - Exact catalog/schema/table resolution and case-distinct identifiers;
+     immutable resolved targets, filter conversion and duplicate detection
+     independent of AND filter order; unknown metadata blocks planning.
+   - Index prefixes after `equals` only, optional-index warnings, unverified
+     range suitability, nullable or partial unique keys, and deferred or
+     unenforced constraints; all incoming FK rules and explicit table/strategy
+     capability boundaries.
    - Chunk loop termination: exact multiple of `batchSize`, partial last batch,
      `maxRowsPerRun` cap, `maxDurationPerTable` cap, `LOCK_TIMEOUT` retry and
-     exhaustion, `COMMIT_UNCERTAIN` connection abort, `skipLocked` keyset
-     cursor progression.
+     exhaustion, `COMMIT_UNCERTAIN` connection abort, unordered `skipLocked`
+     batches, continuation after partial batches, and immediate zero-row stop
+     with `NO_UNLOCKED_ROWS` / `DEFERRED_LOCKED` reporting.
+   - Partial non-empty batches with `skipLocked: false` continue; zero-row
+     observations, failures, and uncertain commits never claim exhaustion.
+   - SQL generation uses bounded deletion without `ORDER BY` or a keyset
+     predicate, including SQL Server's direct `DELETE TOP (?)` strategy.
 2. **In-memory integration tests (H2)**:
    - End-to-end `PlanRowPurgeCommand` and `ApplyRowPurgeCommand` including
      composite PKs, structured `filters`, `approvedPlanFile` match/mismatch,
@@ -502,6 +823,24 @@ applyRowPurge {
      enforcement, `skipLocked` with a concurrent transaction holding a row
      lock, index/FK/trigger catalog inspection, and query count assertions (no
      N+1 metadata queries).
+   - PostgreSQL concurrent expiry/filter updates and candidate deletion for
+     logical-key and `ctid` strategies, including a short batch with remaining
+     candidates; deferred FK violations at commit are known failures when
+     rollback confirms the outcome.
+   - Predicate protection for every delivered strategy: a concurrent update
+     making a candidate ineligible must not cause deletion by identity alone.
+     Reject PostgreSQL `ctid` strategies for partitioned targets in v1; verify
+     Oracle's direct predicate and row limit under concurrent updates before
+     advertising the strategy.
+   - FK restriction failures across repeated runs and cascade/trigger effects
+     outside direct-row counts; no claim that pre-counts bound these effects.
+   - MySQL binary logging disabled and enabled with `STATEMENT`, `MIXED`, and
+     `ROW`; validate the executing session and verify replica consistency.
+     Verify MariaDB behavior independently and its 10.5/10.6 option boundary.
+   - SQL Server `READPAST` under supported isolation/RCSI combinations,
+     rejection of unsupported combinations, page-lock blocking and escalation.
+     Oracle/Db2 syntax and lock strategies remain delivery gates for their
+     respective phases; an in-JVM strategy must emit its scope warning.
 
 ---
 
@@ -521,13 +860,16 @@ applyRowPurge {
 1. **Naming**: `planRowPurge` / `applyRowPurge` vs. `planRowRetention` /
    `applyRowRetention` vs. `planTablePurge` / `applyTablePurge`.
 2. **Shared infrastructure**: should `DatabaseIdentity`, `FileRunRecorder`, and
-   timeout/clock/lock helpers stay in `com.sqlapp.data.db.partition` and be
-   reused, or be extracted to a shared `com.sqlapp.data.db.maintenance` package
+   timeout/clock/lock helpers stay in `dev.sqlapp.data.db.partition` and be
+   reused, or be extracted to a shared `dev.sqlapp.data.db.maintenance` package
    (allowed before 1.0)?
 3. **Default `foreignKeyPolicy`**: is `DENY` the right default, or should
    `ALLOW_RESTRICT` be the default with a warning?
 4. **Free-form `where` clause**: is structured `filters` sufficient for v1, or
    do common real-world cases require an opt-in raw SQL `where` expression?
-5. **PostgreSQL chunking**: prefer PK-based subquery (`WHERE (pk) IN (SELECT pk ... LIMIT ?)`)
-   for uniformity across regular and partitioned tables, or `ctid` for regular
-   tables when `skipLocked: false`?
+5. **PostgreSQL batch identity**: choose the default logical-key strategy
+   for regular and partitioned tables and evaluate statement-local `ctid` for
+   single non-partitioned tables, including keyless ones. Both require candidate
+   row locks and target-predicate checks as described above. Compare measured
+   throughput before choosing; PK uniformity alone does not justify excluding
+   the `ctid` strategy.

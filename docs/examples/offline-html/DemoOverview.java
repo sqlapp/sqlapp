@@ -3,7 +3,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import com.sqlapp.data.db.command.migration.bulk.BulkMigrationVerificationReportIO;
+import dev.sqlapp.data.db.command.migration.bulk.BulkMigrationVerificationReportIO;
 
 /** Links the actual artifacts produced by the three repository demos. */
 public class DemoOverview {

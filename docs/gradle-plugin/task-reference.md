@@ -3,7 +3,7 @@
 [Task guide](README.md) · [Getting started](getting-started.md) ·
 [Custom task examples](custom-tasks-and-migrations.md)
 
-The `com.sqlapp.db` plugin registers the tasks in the first table. Additional
+The `dev.sqlapp.db` plugin registers the tasks in the first table. Additional
 public task types can be registered by a consuming build. Task names and
 property names are user-facing API.
 
@@ -16,14 +16,14 @@ remain a separate format.
 still open a connection and execute metadata or SELECT statements. A mutating
 task can issue DDL or DML and must be configured with the intended target.
 
-## Tasks registered by `com.sqlapp.db`
+## Tasks registered by `dev.sqlapp.db`
 
 Each task belongs to one of these groups, so `gradlew tasks` lists them by
 purpose. Use `gradlew tasks --group "sqlapp migration"` to show one group.
 
 | Group | Tasks |
 |---|---|
-| `sqlapp schema` | `countAllTables`, `exportSchemaXml`, `exportAccessSchemaXml`, `exportSqliteSchemaXml`, `diffSchemaXml`, `generateJavaSchema`, `generateDiffSql`, `diagnoseDdlRisk`, `checkSchemaDrift`, `rehearseDdl`, `generateSql`, `planPartitionMaintenance`, `applyPartitionMaintenance`, `generateHtmlDocs` |
+| `sqlapp schema` | `countAllTables`, `exportSchemaXml`, `exportAccessSchemaXml`, `exportSqliteSchemaXml`, `diffSchemaXml`, `generateJavaSchema`, `generateDiffSql`, `diagnoseDdlRisk`, `checkSchemaDrift`, `rehearseDdl`, `generateSql`, `planMaintenance`, `applyMaintenance`, `generateHtmlDocs` |
 | `sqlapp schema transformation` | `firstNormalForm`, `generateNormalizationPlan`, `columnRuleTransform` |
 | `sqlapp migration` | `migration`, `migrationInsert`, `migrationRepair`, `migrationValidate`, `migrationPlan`, `migrationEnvironmentSnapshot`, `compareMigrationEnvironments`, `verifyMigrationExecutionReport` |
 | `sqlapp migration assessment` | `assessMigration`, `assessDatabaseMigration`, `assessAccessOracleMigration`, `verifyDatabaseMigrationDdlPhases` |
@@ -47,8 +47,8 @@ one.
 | `diagnoseDdlRisk` | `DiagnoseDdlRiskTask` | `beforeSchemaFile` and `afterSchemaFile`, or only `configFile`; optional `policyFile`, `reportFile`, `markdownReportFile`, `sarifReportFile`, `sarifBaseDirectory` (root project by default), `databaseProduct`, `databaseVersion`, `columnRenameDetection` (`NONE` by default), `columnRenamesFile` (with `EXPLICIT`), `failOnSeverity` (`ERROR` by default), `failOnIndeterminate` (`false` by default), `failOnLiveDataFailure` (`true` by default), `liveDataEnabled`, `liveDataQueryTimeoutSeconds`, `dataSource` (only with `liveDataEnabled`) and `sqlFiles` | [DDL risk diagnostics](ddl-risk-diagnostics.md): rules DDL001-DDL006 over the schema diff; JSON, Markdown and [SARIF](ci-sarif.md) reports with scope, outcomes, findings and suppressions; optional live-data counts for DDL003-DDL006; fails after writing when the policy fails | File-only by default; with `liveDataEnabled`, read-only counting queries on `dataSource` |
 | `checkSchemaDrift` | `CheckSchemaDriftTask` | `expectedSchemaFile` with `actualSchemaFile` or a `dataSource`, or only `configFile` (connection still from `dataSource`); optional `policyFile`, `reportFile`, `markdownReportFile`, `sarifReportFile`, `sarifBaseDirectory` (root project by default), `databaseProduct`, `databaseVersion`, `failOnSeverity` (`ERROR` by default) and `failOnIndeterminate` (`false` by default) | [Schema drift match check](schema-drift.md): rules DRIFT001-DRIFT010 for missing, extra and differing tables, columns, constraints, indexes, views and sequences; JSON, Markdown and [SARIF](ci-sarif.md) reports; fails after writing when the policy fails | Reads metadata only when a data source is set; no data, DDL or DML |
 | `rehearseDdl` | `RehearseDdlTask` | `beforeSchemaFile`, `afterSchemaFile`, `dataSource` and `rehearsalEnabled = true`; optional `sqlFiles`, `keepObjects` (`false`), `failOnIndeterminate` (`false`), `statementTimeoutSeconds`, `policyFile`, `reportFile`, `markdownReportFile` and `normalizedSchemaFile` | [DDL rehearsal](ddl-rehearsal.md): creates the schema before the change on an empty, disposable database, runs the generated diff SQL or `sqlFiles` statement by statement, compares the result with the schema after the change and drops what it created; JSON and Markdown reports; fails after writing when a statement fails or the result does not match | Runs DDL on the rehearsal database only; refuses a non-empty target and never drops objects it did not create |
-| `planPartitionMaintenance` | `PlanPartitionMaintenanceTask` | `dataSource`, required `policyFile`; optional `outputFile` and `baseTime`; `runDirectory` defaults to `partition-maintenance/runs`; `failOnProblems` defaults to `true` | [Partition maintenance](partition-maintenance.md): partitions to create, expired partitions, tables to archive or drop and issues as JSON and console text; fails after writing when a policy is UNSUPPORTED or VALIDATION_FAILED, or an archive or drop has an error | Read-only; reads the run records |
-| `applyPartitionMaintenance` | `ApplyPartitionMaintenanceTask` | `dataSource`, required `policyFile`; optional `approvedPlanFile`; `runDirectory` defaults to `partition-maintenance/runs`; `lockTimeout` `PT3S`, `statementTimeout` `PT30S`; `allowedExpiryOperations` none, `maxClockSkew` `PT5M`, `allowDefaultRowMove` `false` | [Partition maintenance](partition-maintenance.md#applying): creates missing partitions per table in its own transaction, detaches expired partitions, and archives or drops tables that sqlapp detached, when the policy and the task allow it, and records each run; fails unless every table and its expiry, archive and drop succeeded | Creates partitions; detaches, archives and drops only when allowed; drops only with `RESTRICT` |
+| `planMaintenance` | `PlanMaintenanceTask` | `dataSource`, required `policyFile` (`maintenance.yaml`); optional `outputFile`, `only` and `baseTime`; `runDirectory` defaults to `maintenance/runs`; `failOnProblems` defaults to `true`; `countMode` (`BOUNDED`, `EXACT` or `NONE`) defaults to `BOUNDED` | [Partition maintenance](partition-maintenance.md): for the `partitions` section, partitions to create, expired partitions, tables to archive or drop and issues; [Row purge](row-purge.md): for the `rowPurge` section, the cutoff, counted rows, delete statement and issues; [Index maintenance](index-maintenance.md#planning): for the `indexes` section, the measured fragmentation and the decided operation of each index partition; as JSON and console text; fails after writing when a policy is UNSUPPORTED or VALIDATION_FAILED, or an archive or drop has an error | Read-only; reads the run records; row purge counts matching rows; index maintenance reads `sys.dm_db_index_physical_stats` |
+| `applyMaintenance` | `ApplyMaintenanceTask` | `dataSource`, required `policyFile` (`maintenance.yaml`); optional `approvedPlanFile` and `only`; `runDirectory` defaults to `maintenance/runs`; `lockTimeout` `PT3S`, `statementTimeout` `PT30S`; `allowedOperations` none, `maxClockSkew` `PT5M`, `maxDuration` none | [Partition maintenance](partition-maintenance.md#applying): creates missing partitions per table in its own transaction, detaches expired partitions, and archives or drops tables that sqlapp detached, when the policy and the task allow it, and records each run; [row purge](row-purge.md#applying) deletes expired rows in batches when the policy has `action: DELETE` and `ROW_DELETE` is allowed; [index maintenance](index-maintenance.md#applying) reorganizes or rebuilds fragmented SQL Server indexes, online unless `INDEX_REBUILD_OFFLINE` is allowed, and starts nothing after `maxDuration`; a failing kind does not stop the later kinds; fails at the end unless every table and its expiry, archive and drop succeeded and no row purge is NOT_APPLIED, PARTIAL_FAILED, FAILED or COMMIT_UNCERTAIN and no index operation is VALIDATION_FAILED, NOT_APPLIED or FAILED | Creates partitions; detaches, archives and drops only when allowed; drops only with `RESTRICT`; deletes rows only with `ROW_DELETE`; rebuilds indexes offline only with `INDEX_REBUILD_OFFLINE` |
 | `migration` | `MigrationTask` | Shared `migration` extension | Applies pending versioned SQL | Mutates target |
 | `migrationValidate` | `MigrationValidateTask` | Shared `migration` extension; existing `sqlDirectory` | Checks recorded up SQL checksums; reports unverified legacy entries | Reads history only; no DDL/DML |
 | `migrationPlan` | `MigrationPlanTask` | Shared `migration` extension; existing `sqlDirectory`; optional `outputFile` and `dryRunOutputFile`; `failOnBlockers` defaults to `false` | Lists pending versions and known blockers; optionally writes versioned JSON/review SQL and fails as a CI gate | Reads history and SQL files only |
@@ -84,7 +84,7 @@ one.
 | `exportAccessSchemaXml` | `ExportAccessSchemaXmlTask` | `inputFile`, `outputFile` | Schema XML | Reads Access file |
 | `exportSqliteSchemaXml` | `ExportSqliteSchemaXmlTask` | `inputFile`, `outputFile` | Schema XML | Reads SQLite file |
 | `diffSchemaXml` | `DiffSchemaXmlTask` | `originalFile`, `targetFile`; optional `columnRenameDetection` and `columnRenamesFile` ([column rename declarations](column-renames.md)) | Logged schema differences | No database access |
-| `generateJavaSchema` | `GenerateJavaSchemaTask` | `classNames`; optional `baselineFile`, `managedScopeFile`, `supplementFiles`, `dropsFile`, `columnRenamesFile` ([Java schema declarations](java-schema.md)) | Schema XML, change SQL, managed scope and report in `build/java-schema` | No database access |
+| `generateJavaSchema` | `GenerateJavaSchemaTask` | `classNames`; optional `baselineFile`, `baselineReportFile`, `managedScopeFile`, `supplementFiles`, `dropsFile`, `columnRenamesFile` ([Java schema declarations](java-schema.md)) | Schema XML, change SQL, managed scope and report in `build/java-schema` | No database access |
 | `generateDiffSql` | `GenerateDiffSqlTask` | `originalFile`, `targetFile`, SQL output properties, `withVersionDown`; optional `columnRenameDetection` and `columnRenamesFile` ([column rename declarations](column-renames.md)) | Versioned difference SQL or console SQL | No database access |
 | `generateSql` | `GenerateSqlTask` | `targetFile`, SQL type/options and output properties | Generated SQL files or console SQL | No database access |
 | `generateHtmlDocs` | `GenerateHtmlDocsTask` | `targetFile`, `outputDirectory`, optional dictionaries/viewpoints/foreign keys | HTML and ER diagrams | No database access |
@@ -100,7 +100,7 @@ one.
 | `loadLegacyHierarchy` | `LoadLegacyHierarchyTask` | `loadPlanFile`, `schemaFile`, `dataSource` | Executes hierarchy load plan | Mutates target |
 
 The source of truth for fixed registration is
-[`DbPlugin`](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/DbPlugin.java).
+[`DbPlugin`](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/DbPlugin.java).
 
 ## Shared task properties
 
@@ -362,7 +362,7 @@ registered by `DbPlugin` under a fixed name:
 Register a type with a project-specific name:
 
 ```groovy
-import com.sqlapp.gradle.plugins.ExportDataTask
+import dev.sqlapp.gradle.plugins.ExportDataTask
 
 tasks.register('exportCustomerData', ExportDataTask) {
     // task properties

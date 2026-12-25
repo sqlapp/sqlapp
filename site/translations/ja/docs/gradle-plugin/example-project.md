@@ -2,7 +2,7 @@
 
 [タスクガイド](README.md) · [はじめに](getting-started.md)
 
-本リポジトリ内の [`sqlapp-gradle-example`](../../examples/gradle/README.md) は、このプラグインの実行可能な構成です。その [`build.gradle.kts`](../../examples/gradle/build.gradle.kts) には、`com.sqlapp.db` によって登録されたタスクとカスタム タスク タイプの登録の両方が含まれています。実用的なカタログとして使用してください。プロジェクトに必要なブロックのみをコピーします。プロジェクトは `examples/gradle/` にあり、独立したビルドです。プラグインとDialectは固定の `sqlappVersion` プロパティを共有します。ローカル開発版やサンプルDBの利用方法はREADMEを参照してください。
+本リポジトリ内の [`sqlapp-gradle-example`](../../examples/gradle/README.md) は、このプラグインの実行可能な構成です。その [`build.gradle.kts`](../../examples/gradle/build.gradle.kts) には、`dev.sqlapp.db` によって登録されたタスクとカスタム タスク タイプの登録の両方が含まれています。実用的なカタログとして使用してください。プロジェクトに必要なブロックのみをコピーします。プロジェクトは `examples/gradle/` にあり、独立したビルドです。プラグインとDialectは固定の `sqlappVersion` プロパティを共有します。ローカル開発版やサンプルDBの利用方法はREADMEを参照してください。
 
 ## プロジェクト構成 {#project-configuration}
 
@@ -16,7 +16,7 @@ dataSourceProperties=./src/main/config/local/dataSource.properties
 defaultEncoding=UTF-8
 ```
 
-`db` は、`com.sqlapp:sqlapp-core-${db}` のサフィックスになります。この例でリストされているサポートされている値は、`db2`、`derby`、`firebird`、`h2`、`hsql`、`mariadb`、`mysql`、`oracle`、`postgres`、`saphana`、`sqlite`、`sqlserver`、および`sybase`。一致する JDBC 成果物を `jdbc_driver` に設定します。
+`db` は、`dev.sqlapp:sqlapp-core-${db}` のサフィックスになります。この例でリストされているサポートされている値は、`db2`、`derby`、`firebird`、`h2`、`hsql`、`mariadb`、`mysql`、`oracle`、`postgres`、`saphana`、`sqlite`、`sqlserver`、および`sybase`。一致する JDBC 成果物を `jdbc_driver` に設定します。
 
 参照されている `src/main/config/local/dataSource.properties` はローカル構成です。選択したデータベース用に作成し、資格情報をバージョン管理の対象外にします。タスク ブロックは `dataSource.properties(...)` を呼び出すため、1 つの接続ファイルがスキーマのエクスポート、移行、データの移動、およびテスト データの生成によって再利用されます。
 
@@ -26,7 +26,7 @@ defaultEncoding=UTF-8
 |---|---|---|
  | データベースメタデータのエクスポート | `exportSchemaXml` | [Schemaモデル](../schema-model.md) |
  | スナップショットを比較し、移行 SQL を作成する | `diffSchemaXml`, `generateDiffSql`, `generateSql` | [Schema の差分](schema-sql-and-html.md) |
- | スキーマ変更のデータ損失と失敗のリスクを確認する | `diagnoseDdlRisk`（sqlapp 0.94.0 以降） | [DDL リスク診断](ddl-risk-diagnostics.md) |
+ | スキーマ変更のデータ損失と失敗のリスクを確認する | `diagnoseDdlRisk`（sqlapp 0.1.0 以降） | [DDL リスク診断](ddl-risk-diagnostics.md) |
  | バージョン付き SQL を適用する | `migration`、カスタム `migrationDown` | [移住](versioned-migrations.md) |
  | Access の移行を評価し、生成された DDL を確認する | `assessDatabaseMigration`, `verifyDatabaseMigrationDdlPhases` | [データベース移行の評価](database-migration-assessment.md) |
  | データベースドキュメントの生成 | `generateHtmlDocs`、カスタム `zipHtml` | [HTML ドキュメント](../html-documentation.md) |
@@ -36,7 +36,7 @@ defaultEncoding=UTF-8
  | データ形式を変換する | カスタム `toExcel`、`toJson`、`toYaml`、`toCsv` | [フォーマット変換](file-transfer.md) |
  | リレーショナル テスト データを生成する | カスタム `generateDataConfig`、`generateData` | [データ生成](../data/test-data-generation.md) |
  | 式と Java 関数をカスタマイズする | ジェネレーターとコンバーターのタスク | [MVEL および Java 拡張子](custom-tasks-and-migrations.md) |
-| Javaのツリーステップでデータを変換する（PostgreSQL） | `src/transform/java` を使う `executeMigrationModels`（sqlapp 0.94.0 以降） | [YAMLのツリーステップ](migration-models.md#tree-steps-in-yaml) |
+| Javaのツリーステップでデータを変換する（PostgreSQL） | `src/transform/java` を使う `executeMigrationModels`（sqlapp 0.1.0 以降） | [YAMLのツリーステップ](migration-models.md#tree-steps-in-yaml) |
 
 ## この例で使用される Schema ライフサイクル {#schema-lifecycle-used-by-the-example}
 

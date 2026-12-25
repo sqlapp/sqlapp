@@ -95,7 +95,7 @@ Commands run (`--gradle-user-home .gradle-user-home` was given to each command):
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test
 .\gradlew.bat :sqlapp-core-oracle:test :sqlapp-core-postgres:test
-.\gradlew.bat :sqlapp-command:test --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*'
+.\gradlew.bat :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'dev.sqlapp.gradle.plugins.*Oracle*'
 ```
 
 The first Wrapper download failed because of network restrictions and was obtained on an approved rerun.

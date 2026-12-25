@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<schemas xml:space="preserve">
+<schemas xml:space="preserve" formatVersion="1">
 	<schema name="PUBLIC" productName="HSQL Database Engine" productMajorVersion="2" productMinorVersion="7" productRevision="4" characterSemantics="Char" catalogName="PUBLIC">
 		<tables>
 			<table name="TAB1" readonly="false" tableType="Memory">

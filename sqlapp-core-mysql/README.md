@@ -124,7 +124,7 @@ lineage and reports before a reviewed retry/resume. No automatic recovery is add
 ### Verification
 
 Publication outcomes now use the shared
-`com.sqlapp.jdbc.bulk.MigrationModelPublicationException.Outcome` enum.
+`dev.sqlapp.jdbc.transform.MigrationModelPublicationException.Outcome` enum.
 `MySqlModelPublicationException` remains the MySQL-specific exception subtype,
 and `outcome()`/`target()` retain their meaning. Recompile clients using the old
 nested enum binary name together with the updated modules.
@@ -133,7 +133,7 @@ Opt-in tests create and remove disposable MySQL containers; they never read
 external connection environment variables:
 
 ```shell
-./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.mysql.*TransformIntegrationTest'
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.mysql.*TransformIntegrationTest'
 ```
 
 The ordinary module tests require no database. Real-engine verification uses

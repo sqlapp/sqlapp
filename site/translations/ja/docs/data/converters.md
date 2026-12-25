@@ -10,7 +10,7 @@
 import java.math.BigDecimal;
 import java.util.List;
 
-import com.sqlapp.data.converter.Converters;
+import dev.sqlapp.data.converter.Converters;
 
 Converters converters = new Converters();
 

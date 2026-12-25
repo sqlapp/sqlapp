@@ -72,7 +72,7 @@ SQL Server プロバイダーは Microsoft JDBC `SQLServerBulkCopy` および `I
 
 ## 別のデータベースを追加する {#adding-another-database}
 
-PostgreSQL などのDialectモジュールは、`BulkInsertExecutor` および `BulkInsertProvider` を実装してから、プロバイダーを `META-INF/services/com.sqlapp.jdbc.bulk.BulkInsertProvider` に登録する必要があります。ベンダー API とオプションはDialectモジュールに残ります。共有コアにはベンダー固有の依存関係はありません。
+PostgreSQL などのDialectモジュールは、`BulkInsertExecutor` および `BulkInsertProvider` を実装してから、プロバイダーを `META-INF/services/dev.sqlapp.jdbc.bulk.BulkInsertProvider` に登録する必要があります。ベンダー API とオプションはDialectモジュールに残ります。共有コアにはベンダー固有の依存関係はありません。
 
 ## PostgreSQL {#postgresql}
 

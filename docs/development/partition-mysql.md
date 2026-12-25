@@ -118,8 +118,8 @@ with error 1845; `LOCK=SHARED` works). So:
   (`NO_UNBOUNDED_ROWS`).
 - An empty `MAXVALUE` partition is split without an option: the copy is empty.
 - A `MAXVALUE` partition with rows needs the existing policy option
-  `defaultPartition: {moveRows: true, maxRows: n}` and the task option
-  `allowDefaultRowMove`, as on PostgreSQL. `maxRows` limits all rows of the
+  `defaultPartition: {moveRows: true, maxRows: n}` and the task operation
+  `PARTITION_DEFAULT_ROW_MOVE`, as on PostgreSQL. `maxRows` limits all rows of the
   `MAXVALUE` partition, because all of them are copied
   (`DEFAULT_ROWS_OVER_LIMIT` above it).
 

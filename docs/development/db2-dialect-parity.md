@@ -616,7 +616,7 @@ require complete ordered executable statements in `Package.definition`; the cata
 reader does not infer a complete module body from a count. For example:
 
 ```java
-var module = new com.sqlapp.data.schemas.Package("API").setSchemaName("APP");
+var module = new dev.sqlapp.data.schemas.Package("API").setSchemaName("APP");
 module.getSpecifics().put("DB2_OBJECT_TYPE", "MODULE");
 module.getSpecifics().put("MODULETYPE", "M");
 module.getDefinition().add("CREATE MODULE APP.API");
