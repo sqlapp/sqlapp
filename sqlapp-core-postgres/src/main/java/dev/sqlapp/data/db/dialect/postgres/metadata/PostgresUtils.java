@@ -297,4 +297,24 @@ public class PostgresUtils extends ReaderUtils {
 		}
 		return Collections.emptyMap();
 	}
+
+	/**
+	 * Reads a run-time parameter that the server reported when the session
+	 * started (a ParameterStatus message), without a query.
+	 *
+	 * @param connection the connection
+	 * @param name       the parameter name
+	 * @return the value; an empty Optional when the server did not report the
+	 *         parameter; {@code null} when the connection does not come from the
+	 *         PostgreSQL JDBC driver, so the reported parameters are unknown
+	 * @throws SQLException when the driver fails
+	 */
+	public static java.util.Optional<String> getReportedParameter(Connection connection, String name)
+			throws SQLException {
+		if (!connection.isWrapperFor(org.postgresql.PGConnection.class)) {
+			return null;
+		}
+		return java.util.Optional
+				.ofNullable(connection.unwrap(org.postgresql.PGConnection.class).getParameterStatus(name));
+	}
 }

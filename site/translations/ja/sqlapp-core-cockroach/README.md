@@ -10,7 +10,8 @@ Dialect dialect = DialectResolver.getInstance().getDialect(connection);
 ```
 
 ResolverはCockroachDBのリリースバナーを認識します。PostgreSQLドライバーが製品名をPostgreSQLとして返す接続も対象です。
-必要な場合は、読み取り専用の`SELECT version()`を使います。認識できないCockroachDBバージョンは、明確なエラーになります。
+PostgreSQL JDBCドライバーでは、CockroachDBがセッション開始時に通知する`crdb_version`パラメーターからバナーを読むため、問い合わせは実行しません。通常のPostgreSQLへの接続にも問い合わせは発生しません。
+それ以外のドライバーでは、読み取り専用の`SELECT version()`を使います。認識できないCockroachDBバージョンは、明確なエラーになります。
 明示的な解決では、通信プロトコルのPostgreSQLバージョンではなくCockroachのリリース番号を使います。
 
 ```java
