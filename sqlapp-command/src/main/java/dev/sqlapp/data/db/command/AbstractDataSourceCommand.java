@@ -94,18 +94,7 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 	 */
 	private void executeTranInternal(DataSource dataSource, ExceptionConsumer<Connection> cons,
 			ReleaseConnectionHandler releaseConnectionHandler) {
-		Connection connection;
-		try {
-			connection = dataSource.getConnection();
-		} catch (SQLException e) {
-			logger.error(e.getMessage(), e);
-			execute(() -> {
-				if (this.releaseConnectionAndCloseDataSourceHandler != null) {
-					this.releaseConnectionAndCloseDataSourceHandler.accept(dataSource, null);
-				}
-			});
-			throw new RuntimeException(e);
-		}
+		final Connection connection = getConnection(dataSource, releaseConnectionHandler);
 		try {
 			connection.setAutoCommit(false);
 			cons.accept(connection);
@@ -181,20 +170,7 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 	 */
 	private void executeInternal(DataSource dataSource, ExceptionConsumer<Connection> cons,
 			ReleaseConnectionHandler releaseConnectionHandler) {
-		Connection connection;
-		try {
-			connection = dataSource.getConnection();
-		} catch (SQLException e) {
-			logger.error(e.getMessage(), e);
-			try {
-				if (releaseConnectionHandler != null)
-					releaseConnectionHandler.accept(dataSource, null);
-			} catch (SQLException | RuntimeException cleanupFailure) {
-				if (e != cleanupFailure)
-					e.addSuppressed(cleanupFailure);
-			}
-			throw new RuntimeException(e);
-		}
+		final Connection connection = getConnection(dataSource, releaseConnectionHandler);
 		try {
 			cons.accept(connection);
 		} catch (Exception e) {
@@ -206,6 +182,26 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 					releaseConnectionHandler.accept(dataSource, connection);
 				}
 			});
+		}
+	}
+
+	/**
+	 * Gets a connection. When that fails, the given handler is called with a
+	 * {@code null} connection, and its own failure is added to the original one.
+	 */
+	private Connection getConnection(DataSource dataSource, ReleaseConnectionHandler releaseConnectionHandler) {
+		try {
+			return dataSource.getConnection();
+		} catch (SQLException e) {
+			logger.error(e.getMessage(), e);
+			try {
+				if (releaseConnectionHandler != null)
+					releaseConnectionHandler.accept(dataSource, null);
+			} catch (SQLException | RuntimeException cleanupFailure) {
+				if (e != cleanupFailure)
+					e.addSuppressed(cleanupFailure);
+			}
+			throw new RuntimeException(e);
 		}
 	}
 

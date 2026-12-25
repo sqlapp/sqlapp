@@ -1,6 +1,6 @@
 # 移行 TODO {#migration-todo}
 
-更新日: 2026-12-24。
+更新日: 2026-12-26。
 
 ## 1.0前の非互換変更(sqlapp-core) {#incompatible-changes-before-10-sqlapp-core}
 
@@ -119,6 +119,74 @@
   `Dialect`は1,619行になりました。[アップグレード](../upgrading.md#unused-dialect-capability-flags)を参照してください。
 - [x] `SequenceProperty.setSequenceName`がSchemaと共有している`Sequence`の名前をその場で変えていました
   (`ColumnTest`で再現)。現在は別のシーケンスを参照し、そのオブジェクトが所有するシーケンスだけ名前を変えます。
+
+## その他モジュールの1.0前レビュー {#pre-10-review-of-the-other-modules}
+
+2026-12-26に`sqlapp-command`、`sqlapp-gradle-plugin`、`sqlapp-jdbc`、`sqlapp-elk-svg`と、`sqlapp-core`の
+残件を静的にレビューしました。テスト名がないものはコードを読んだ結果です。不具合、設計上の選択、未検証の疑いを
+同じ優先度に混ぜないよう、種類ごとに分けています。
+
+確認済み不具合(最優先):
+
+- [x] `AbstractDataSourceCommand.execute`は、`getConnection()`が失敗すると`closeDataSource = false`でも
+  DataSourceを閉じていました。現在は選択済みの解放ハンドラーを呼び、そのハンドラーが失敗しても元の接続エラーを
+  置き換えません(2026-12-26、`ConnectionAcquisitionFailureTest`)。
+- [ ] `AbstractCommand.initializeContext()`は`run()`の開始時に動き、呼び出し側が設定したコンテキスト値を環境変数で、
+  さらにJVMシステムプロパティで上書きします。明示した値を優先する必要があります。すべての環境変数がMVELとSQL
+  テンプレートから見える点を維持するかどうかは、別に決めます。
+- [ ] 同梱のHTMLアセット5ファイルがCRLFでコミットされているため、ハッシュが`SOURCES.sha256`と一致せず、
+  `GenerateHtmlDocsCommandTest`が失敗します(2026-12-26に再現)。対象は`NOTICE.txt`、`prism/9000.0.1/LICENSE`と、
+  `highlight.js/11.11.1`の`LICENSE`、`highlight.min.js`、`styles/github.min.css`です。LFにすると5つとも一致します。
+  `.gitattributes`の`-text`のルールと合わせて、LFのファイルをコミットします。ルールだけではコミット済みの内容は
+  変わりません。
+
+設計改善(非互換)、優先度 高:
+
+- [ ] DataSourceの所有権: `closeDataSource`の既定値(現在は`true`で、呼び出し側が渡したプールも閉じる)と、
+  DataSourceを閉じない`executeNoTran`を`executeNoTranAndClose`と同じくフラグに従わせるかを決めます。
+  `MigrationCommand`は別の実行の内側で`executeNoTran`を呼ぶため、そこでDataSourceを閉じると外側が壊れます。
+- [ ] 復旧や切替判定のために再読み込みするファイル(`run.json`、`MigrationCutoverReportIO`)のバージョン契約:
+  バージョンの欠落、未知のバージョン、不正な型の扱いを定義します。新しいリーダーがバージョンなしのファイルを
+  受け入れることは可能ですが、未知のキーを拒否する古いリーダーは新しいキーを含むファイルを読めません。未知のキーを
+  拒否し、バージョンを持たない設定ファイル(`MaintenancePolicyFile`、`DdlRiskConfigurationFile`、
+  `SchemaDriftConfigurationFile`)も同じ判断が必要です。
+- [ ] `sqlapp-core`からicu4jを外します。使用箇所は`TextWidthUtils`だけで、その呼び出し元は`sqlapp-elk-svg`だけなので、
+  そちらへ移します。
+- [ ] 公開APIに現れるサードパーティの型と`api`依存: java-diff-utils(`DeltaUtils`。呼び出し元の
+  `DbObjectPropertyDifference`は別パッケージなので、package-privateにするだけでは足りません)、`sqlapp-elk-svg`の
+  ELKとXtext、`sqlapp-command`のPOI、HikariCP、Jacksonの`JsonNode`、`sqlapp-gradle-plugin`のHikariCP、
+  `jakarta.activation-api`、`groovy-yaml`。このリポジトリに呼び出し元がないことは、公開APIが使われていない証拠には
+  なりません。HikariCPの宣言はプラグインが7.0.2、他が7.1.0です。解決後のバージョンは確認していません。
+- [ ] `sqlapp-core-tidb`は公開用プラグインを適用していますが、ルートの`build.gradle`の`mavenPublishedModules`
+  (BOMとMaven Central)に入っていません。意図したものか確認します。
+
+設計改善(非互換)、優先度 中:
+
+- [ ] 例外: `ImportValidationException`は`ImportException`ではないため、`catch (ImportException)`で捕捉できません。
+  `SqlappJdbcException`と`DdlRiskFileException`は`RuntimeException`を直接継承しています。`ExportException`と
+  `BulkInputException`は、`Serializable`ではない型のフィールドをtransientなしで持っています。
+- [ ] 残っている`Serializable`の型(例: `SqlOperation`、`BulkOption`、`Converters`、いくつかのDialectの
+  `*JdbcTypeHandler`クラス)。
+- [ ] 可変のstatic状態: `MvelUtils`、`CommandDefaultUtils`、`HtmlUtils.setLocale`。
+
+実行検証待ち(優先度 高):
+
+- [ ] Gradleの入力宣言: `RenderOptionExtension`は自身のプロパティを持ちますが、
+  `GenerateHtmlDocsTask.getRenderOptions`は`@Input`です(`@Nested`への変更候補)。`ConvertersExtension`と
+  `UpdateDictionariesTask`では`@Internal`がprivateフィールドに付いています。
+- [ ] Configuration CacheとProject Isolationをタスクごとに検証します。Gradleは独自のシリアライズを使うため、
+  `Serializable`でない型や通常のフィールドというだけでは非互換の証拠になりません。`ConfigurationCacheTest`は
+  一部のタスクを対象にしています。`CheckSchemaDriftTask`と`DiagnoseDdlRiskTask`は
+  `getProject().getRootProject()`を使っています。
+
+設計整理、優先度 低(不具合ではない):
+
+- [ ] `withVersionDown`に安全な既定値`false`を設けます。必須入力として文書化されているため、`@Optional`がないことは
+  宣言ミスではありません。`SynchronizeSchemaTask`で未使用のままなら、そこからプロパティを削除します。
+- [ ] 名前の統一: Gradle DSLのプロパティ(`configFile`と`configurationFile`、`failOnDifferences`と
+  `failOnDifference`)、`SqlCallResult`のアクセサ、パッケージ`command.partition`と`command.purge`、
+  `version`と`formatVersion`(`LegacyMigrationContract`、`LegacyMigrationMapping`、ロード計画、viewpointは
+  `version`)、タイポ(`calulucateY`、`getPartitionRage`)、別名タスク`assessAccessOracleMigration`。
 
 ## パーティションメンテナンス {#partition-maintenance}
 

@@ -1,6 +1,6 @@
 # Migration TODO
 
-Updated: 2026-12-24.
+Updated: 2026-12-26.
 
 ## Incompatible changes before 1.0 (sqlapp-core)
 
@@ -249,6 +249,96 @@ Lower priority:
   `dev.sqlapp.data.db.purge` under `dev.sqlapp.data.db.maintenance.*`.
 - [x] Not incompatible: `javadoc` in `sqlapp-core/build.gradle` excludes
   `**/schemas/**`, so the main public API has no published Javadoc.
+
+## Pre-1.0 review of the other modules
+
+Static review on 2026-12-26 of `sqlapp-command`, `sqlapp-gradle-plugin`,
+`sqlapp-jdbc`, `sqlapp-elk-svg` and the remaining `sqlapp-core` items. Findings
+come from code reading unless a test is named. Items are grouped by kind so that
+defects, design choices and unverified suspicions are not ranked together.
+
+Confirmed defects (highest priority):
+
+- [x] `AbstractDataSourceCommand.execute` closed the DataSource when
+  `getConnection()` failed, even with `closeDataSource = false`. It now calls the
+  selected release handler, and a failure of that handler no longer replaces the
+  connection failure (2026-12-26, `ConnectionAcquisitionFailureTest`).
+- [ ] `AbstractCommand.initializeContext()` runs at the start of `run()` and
+  overwrites context values set by the caller with environment variables, and
+  those with JVM system properties. Explicit values must win. All environment
+  variables also become visible to MVEL and SQL templates; decide separately
+  whether that stays.
+- [ ] Five bundled HTML assets are committed with CRLF, so their hashes do not match
+  `SOURCES.sha256` and `GenerateHtmlDocsCommandTest` fails (reproduced 2026-12-26):
+  `NOTICE.txt`, `prism/9000.0.1/LICENSE`, and `LICENSE`, `highlight.min.js` and
+  `styles/github.min.css` of `highlight.js/11.11.1`. With LF all five match. Commit
+  them with LF together with the `-text` rule in `.gitattributes`; the rule alone
+  does not change the committed bytes.
+
+Design improvements (incompatible), high priority:
+
+- [ ] DataSource ownership: decide the default of `closeDataSource` (now `true`,
+  which also closes a pool passed in by the caller) and whether `executeNoTran`,
+  which never closes the DataSource, should follow the flag like
+  `executeNoTranAndClose`. `MigrationCommand` calls `executeNoTran` inside another
+  execution, where closing the DataSource would break the outer one.
+- [ ] Version contract of files that are read again for recovery or a cutover
+  decision (`run.json`, `MigrationCutoverReportIO`): define the behavior for a
+  missing version, an unknown version and a wrong type. A new reader can accept
+  files without a version; an old reader that rejects unknown keys cannot read a
+  file with new keys. Configuration files that reject unknown keys and have no
+  version (`MaintenancePolicyFile`, `DdlRiskConfigurationFile`,
+  `SchemaDriftConfigurationFile`) need the same decision.
+- [ ] Remove icu4j from `sqlapp-core`: only `TextWidthUtils` uses it, and only
+  `sqlapp-elk-svg` calls that class, so move it there.
+- [ ] Third-party types in public APIs and `api` dependencies: java-diff-utils
+  (`DeltaUtils`; its caller `DbObjectPropertyDifference` is in another package, so
+  package-private access is not enough), ELK and Xtext in `sqlapp-elk-svg`, POI,
+  HikariCP and Jackson `JsonNode` in `sqlapp-command`, and HikariCP,
+  `jakarta.activation-api` and `groovy-yaml` in `sqlapp-gradle-plugin`. No caller
+  in this repository does not prove that a public API is unused. HikariCP is
+  declared as 7.0.2 in the plugin and 7.1.0 elsewhere; the resolved version was
+  not checked.
+- [ ] `sqlapp-core-tidb` applies the publishing plugin but is not in
+  `mavenPublishedModules` of the root `build.gradle` (BOM and Maven Central).
+  Confirm whether that is intended.
+
+Design improvements (incompatible), medium priority:
+
+- [ ] Exceptions: `ImportValidationException` is not an `ImportException`, so
+  `catch (ImportException)` misses it; `SqlappJdbcException` and
+  `DdlRiskFileException` extend `RuntimeException` directly; `ExportException` and
+  `BulkInputException` hold non-transient fields of types that are not
+  `Serializable`.
+- [ ] Remaining `Serializable` types (for example `SqlOperation`, `BulkOption`,
+  `Converters` and the `*JdbcTypeHandler` classes of several dialects).
+- [ ] Mutable static state: `MvelUtils`, `CommandDefaultUtils` and
+  `HtmlUtils.setLocale`.
+
+Waiting for verification by execution (high priority):
+
+- [ ] Gradle input declarations: `GenerateHtmlDocsTask.getRenderOptions` is
+  `@Input` although `RenderOptionExtension` has properties of its own (candidate
+  for `@Nested`), and `@Internal` is on private fields in `ConvertersExtension`
+  and `UpdateDictionariesTask`.
+- [ ] Configuration Cache and Project Isolation, task by task. A type that is not
+  `Serializable` or a plain field does not prove an incompatibility, because
+  Gradle uses its own serialization; `ConfigurationCacheTest` covers part of the
+  tasks. `CheckSchemaDriftTask` and `DiagnoseDdlRiskTask` use
+  `getProject().getRootProject()`.
+
+Design cleanup, low priority (not defects):
+
+- [ ] Give `withVersionDown` the safe default `false`. It is documented as a
+  required input, so the missing `@Optional` is not a declaration error. Remove
+  the property from `SynchronizeSchemaTask` if it stays unused there.
+- [ ] Consistent names: Gradle DSL properties (`configFile` and
+  `configurationFile`, `failOnDifferences` and `failOnDifference`), accessors of
+  `SqlCallResult`, the packages `command.partition` and `command.purge`,
+  `version` and `formatVersion` (`LegacyMigrationContract`,
+  `LegacyMigrationMapping`, load plans and viewpoints use `version`), misspellings
+  (`calulucateY`, `getPartitionRage`) and the alias task
+  `assessAccessOracleMigration`.
 
 ## Partition maintenance
 
