@@ -959,9 +959,8 @@ type. PostgreSQL, CockroachDB and YugabyteDB return such a value in UTC: it has 
 instant that was set but not always its offset, so compare `OffsetDateTime` values with
 `isEqual` or map an `Instant`. Firebird stores 4 fractional digits and SAP HANA 7,
 whatever the Schema declares, and the values set are rounded to them; on SAP HANA leave
-the scale of a `TIMESTAMP` undeclared. On a Databricks SQL Warehouse, single-entity
-inserts and updates were checked live, and its `TIMESTAMP` values are read back in UTC;
-its driver keeps auto-commit on, so object trees are refused there.
+the scale of a `TIMESTAMP` undeclared. Databricks refuses writes, as
+[Transactions](#transactions) describes.
 
 ### Merge (UPSERT)
 
@@ -1045,6 +1044,14 @@ per-input counts and diagnostics.
 | `builder(dataSource)` | Each call runs in its own transaction on a dedicated connection: commit on success, roll back on failure. The result outcome is `COMMITTED` |
 | `builder(connection)` | The caller's connection must have auto-commit disabled. The client never commits or rolls back, and the outcome is `PENDING`; after a failure the caller must roll back |
 | `SqlappJdbcSpring.builder(dataSource)` | Writes must run inside an active read-write Spring transaction of the same data source and stay `PENDING` until Spring ends it |
+
+Some drivers ignore `setAutoCommit(false)`, among them the Databricks JDBC driver:
+every statement then commits on its own, and a failed write could not be undone.
+When the connection still reports auto-commit after the client disabled it, entity
+writes, object trees, SQL updates and `useTransaction` fail with `UNSUPPORTED` before
+any SQL, with the outcome `NOT_REQUIRED`; reads are not affected. Spring cannot start
+a transaction on such a connection either, so writes there fail with
+`TRANSACTION_REQUIRED`.
 
 To run several operations in one transaction, use `inTransaction`, or
 `useTransaction` when the callback returns nothing:

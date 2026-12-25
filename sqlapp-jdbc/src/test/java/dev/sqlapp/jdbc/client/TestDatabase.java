@@ -54,6 +54,8 @@ final class TestDatabase implements DataSource {
 	final java.util.Set<String> failing = new java.util.HashSet<>();
 	/** Hands out connections without auto-commit, as some pools are configured. */
 	boolean autoCommitOff;
+	/** Connections ignore setAutoCommit(false), as the Databricks driver does. */
+	boolean ignoresAutoCommitOff;
 	private final Connection keepAlive;
 
 	private TestDatabase(final String url) throws SQLException {
@@ -114,6 +116,9 @@ final class TestDatabase implements DataSource {
 			}
 			if (failing.contains(method.getName())) {
 				throw new SQLException("injected " + method.getName() + " failure");
+			}
+			if (ignoresAutoCommitOff && "setAutoCommit".equals(method.getName())) {
+				return null;
 			}
 			try {
 				final Object result = method.invoke(connection, args);

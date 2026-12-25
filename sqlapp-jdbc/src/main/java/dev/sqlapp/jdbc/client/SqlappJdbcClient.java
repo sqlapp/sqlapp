@@ -525,9 +525,12 @@ public final class SqlappJdbcClient {
 				}
 			}
 			if (autoCommit) {
-				started = true;
 				connection.setAutoCommit(false);
 				restoreAutoCommit = true;
+				if (connection.getAutoCommit()) {
+					throw new WriteException(KEEPS_AUTO_COMMIT, WriteException.Reason.UNSUPPORTED, null, null);
+				}
+				started = true;
 			}
 			working = true;
 			outcome = TransactionOutcome.PENDING;
@@ -970,6 +973,9 @@ public final class SqlappJdbcClient {
 				}
 				connection.setAutoCommit(false);
 				restoreAutoCommit = true;
+				if (connection.getAutoCommit()) {
+					throw new TreeWriteException(KEEPS_AUTO_COMMIT, WriteException.Reason.UNSUPPORTED, null, null);
+				}
 			}
 			final Map<EntityBinding.PropertyBinding, Integer> auditDigits;
 			try {
@@ -1150,6 +1156,8 @@ public final class SqlappJdbcClient {
 		boolean restoreAutoCommit = false;
 		boolean unconfirmed = false;
 		boolean committing = false;
+		// False while nothing that a rollback must end has started.
+		boolean transactional = true;
 		Throwable failure = null;
 		WriteResult<T> completed = null;
 		try {
@@ -1163,6 +1171,10 @@ public final class SqlappJdbcClient {
 				}
 				connection.setAutoCommit(false);
 				restoreAutoCommit = true;
+				if (connection.getAutoCommit()) {
+					transactional = false;
+					throw new EntityWriter.WriteFailure(WriteException.Reason.UNSUPPORTED, KEEPS_AUTO_COMMIT, null);
+				}
 			}
 			// Inside the transaction, on the calling thread, before any SQL.
 			final AuditValues.Capture audit = auditValues.capture(binding, operation, inputs);
@@ -1184,7 +1196,8 @@ public final class SqlappJdbcClient {
 				final WriteException.Reason reason = writeFailure != null ? writeFailure.reason
 						: e instanceof MappingException ? WriteException.Reason.INVALID_INPUT
 								: WriteException.Reason.EXECUTION_FAILED;
-				final TransactionOutcome outcome = owns ? rollback(lease, e)
+				final TransactionOutcome outcome = owns
+						? transactional ? rollback(lease, e) : TransactionOutcome.NOT_REQUIRED
 						: reason == WriteException.Reason.TRANSACTION_REQUIRED ? TransactionOutcome.NOT_REQUIRED
 								: TransactionOutcome.PENDING;
 				// An unrestored session setting makes the connection unsafe to reuse.
@@ -1200,7 +1213,7 @@ public final class SqlappJdbcClient {
 			}
 		} catch (final Error e) {
 			failure = e;
-			unconfirmed = committing || owns && rollback(lease, e) == TransactionOutcome.UNKNOWN
+			unconfirmed = committing || owns && transactional && rollback(lease, e) == TransactionOutcome.UNKNOWN
 					|| run.sessionStateUnknown;
 		}
 		if (completed != null) {
@@ -1283,6 +1296,15 @@ public final class SqlappJdbcClient {
 		}
 		return failure;
 	}
+
+	/**
+	 * Some drivers, such as the Databricks driver, ignore setAutoCommit(false):
+	 * every statement then commits on its own, a failed write could not be undone
+	 * and no transaction outcome would be true.
+	 */
+	static final String KEEPS_AUTO_COMMIT = "The connection keeps auto-commit enabled after setAutoCommit(false),"
+			+ " so every statement would commit on its own and a failed write could not be undone; writes are"
+			+ " refused on this database";
 
 	static TransactionOutcome rollback(final ConnectionProvider.ConnectionLease lease, final Throwable failure) {
 		try {

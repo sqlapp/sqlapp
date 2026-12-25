@@ -386,8 +386,9 @@ YugabyteDB、Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 
 - [x] Databricksで監査値を検証します（`DatabricksAuditIntegrationTest`、SQL Warehouse、Databricks18_2）。
   2026-12-26に完了。単体のエンティティの挿入と更新では、設定した値が保存されます。`TIMESTAMP`（瞬間）の値は
   UTCで返ります。
-- [ ] Databricksのドライバーのように `setAutoCommit(false)` を無視するドライバーで、sqlapp-jdbcの書き込みをどう
-  扱うかを決めます。文はそれぞれ単独でコミットされるのに、書き込みは `COMMITTED` と報告し、失敗したバッチは
-  先に書いた行が残っても `ROLLED_BACK` と報告するはずです。そのような接続を拒否するか、正しい結果を報告します。
-  ツリー書き込みはすでに拒否しますが、`TreeWriteException` ではなく `JdbcTreeDataSession` の
-  `IllegalStateException` になります。
+- [x] Databricksのドライバーのように `setAutoCommit(false)` を無視するドライバーでは、単独でコミットされた文に
+  `COMMITTED` や `ROLLED_BACK` を報告せず、sqlapp-jdbcの書き込みを拒否します。2026-12-26に完了。エンティティ、
+  ツリー、SQLの更新、`useTransaction` の書き込みは、SQLの実行前に `UNSUPPORTED` で失敗します
+  （`AutoCommitIgnoredH2Test`、`DatabricksJdbcWriteIntegrationTest`）。
+- [ ] Databricksのようにトランザクションのないデータベースでsqlapp-jdbcの書き込みが必要な場合に備えて、
+  原子性のない書き込みを明示的に許可するオプションを検討します。

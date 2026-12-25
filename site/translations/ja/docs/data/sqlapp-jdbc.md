@@ -852,9 +852,8 @@ Informix 14.10、SAP HANA 2.0でテストしています。`TIMESTAMP WITH TIME 
 テストしています。PostgreSQL、CockroachDB、YugabyteDBはこの値をUTCで返します。瞬間は設定した値と同じですが、
 オフセットは同じとは限らないので、`OffsetDateTime` は `isEqual` で比較するか、`Instant` に対応付けてください。
 FirebirdはSchemaの宣言にかかわらず小数秒を4桁、SAP HANAは7桁で保存し、設定する値はその桁数に丸めます。
-SAP HANAでは `TIMESTAMP` の桁数を宣言しないでください。Databricks SQL Warehouseでは、単体のエンティティの挿入と
-更新を実環境で確認しました。その `TIMESTAMP` の値はUTCで読み戻されます。Databricksのドライバーは自動コミットを
-有効のままにするので、オブジェクトツリーは拒否されます。
+SAP HANAでは `TIMESTAMP` の桁数を宣言しないでください。Databricksでは、[トランザクション](#transactions)で
+説明するとおり書き込みを拒否します。
 
 ### マージ（UPSERT） {#merge-upsert}
 
@@ -927,6 +926,12 @@ JDBCバッチを入力順に、1つのトランザクションで実行します
 | `builder(dataSource)` | 呼び出しごとに専用の接続で独自のトランザクションを実行します。成功時はコミット、失敗時はロールバックし、結果は `COMMITTED` です |
 | `builder(connection)` | 呼び出し元の接続は自動コミットを無効にしておく必要があります。クライアントはコミットもロールバックもせず、結果は `PENDING` です。失敗した場合は呼び出し元がロールバックします |
 | `SqlappJdbcSpring.builder(dataSource)` | 書き込みは、同じデータソースの有効な読み書き可能なSpringトランザクション内で実行する必要があり、Springがトランザクションを終えるまで `PENDING` です |
+
+DatabricksのJDBCドライバーなど、`setAutoCommit(false)` を無視するドライバーがあります。その場合、文はそれぞれ
+単独でコミットされ、失敗した書き込みを元に戻せません。クライアントが自動コミットを無効にした後も接続が自動コミットを
+報告する場合、エンティティの書き込み、オブジェクトツリー、SQLの更新、`useTransaction` は、SQLを実行する前に
+`UNSUPPORTED` で失敗し、結果は `NOT_REQUIRED` になります。読み取りには影響しません。このような接続ではSpringも
+トランザクションを開始できないので、Springでの書き込みは `TRANSACTION_REQUIRED` で失敗します。
 
 複数の操作を1つのトランザクションで実行するには `inTransaction` を使います。コールバックが値を返さない場合は
 `useTransaction` を使います。

@@ -828,7 +828,7 @@ associates generated values with the original identity and execution status.
 
 | Entry path | Transaction owner | Required behavior |
 |---|---|---|
-| Client with DataSource, no external transaction | sqlapp-jdbc | Acquire a dedicated connection; run each write operation atomically with auto-commit disabled; commit on success, rollback on failure, release connection |
+| Client with DataSource, no external transaction | sqlapp-jdbc | Acquire a dedicated connection; run each write operation atomically with auto-commit disabled; commit on success, rollback on failure, release connection. When the connection still reports auto-commit after it was disabled (the Databricks driver), refuse the write with `UNSUPPORTED` before any SQL |
 | Explicit caller connection | Caller | Require auto-commit disabled for writes; never commit, rollback, close or change transaction settings; caller must roll back on failure |
 | Spring-managed operation | Spring | Use Spring connection lifecycle and existing tree transaction participation; no internal commits; require an active transaction for writes or report how to supply one |
 

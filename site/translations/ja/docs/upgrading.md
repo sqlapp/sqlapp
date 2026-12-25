@@ -5,6 +5,15 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## 自動コミットを維持するドライバーでのsqlapp-jdbcの書き込み {#sqlapp-jdbc-writes-on-drivers-that-keep-auto-commit}
+
+DatabricksのJDBCドライバーのように、クライアントが自動コミットを無効にした後も接続が自動コミットを報告する場合、
+sqlapp-jdbcはSQLを実行する前に `UNSUPPORTED` で書き込みを拒否するようにしました。以前は、文がそれぞれ単独で
+コミットされたまま書き込みを実行し、`COMMITTED` と報告していました。失敗した場合は、先に書いた行が残っていても
+`ROLLED_BACK` と報告していました。読み取りは変わりません。これらのデータベースへは、データベース自身のツールか、
+それに対応したBulkや移行のコマンドで書き込んでください。[トランザクション](data/sqlapp-jdbc.md#transactions)を
+参照してください。
+
 ## FirebirdとSAP HANAの小数秒 {#firebird-and-sap-hana-fractional-seconds}
 
 Firebirdの方言は、`TIME` と `TIMESTAMP`、およびFirebird 4.0以降のそれぞれの `WITH TIME ZONE` 型の

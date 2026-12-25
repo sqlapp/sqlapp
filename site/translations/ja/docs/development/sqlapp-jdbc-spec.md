@@ -647,7 +647,7 @@ record入力は失敗時も変更せず、結果・失敗証跡で元の同一�
 
 | 呼び出し経路 | トランザクション所有者 | 必須動作 |
 |---|---|---|
-| DataSourceクライアント、外部トランザクションなし | sqlapp-jdbc | 専用接続を取得し、各書き込み操作をauto-commit無効で原子的に実行。成功時commit、失敗時rollback、接続解放 |
+| DataSourceクライアント、外部トランザクションなし | sqlapp-jdbc | 専用接続を取得し、各書き込み操作をauto-commit無効で原子的に実行。成功時commit、失敗時rollback、接続解放。無効にした後も接続がauto-commitを報告する場合（Databricksのドライバー）は、SQLの実行前に `UNSUPPORTED` で書き込みを拒否 |
 | 明示的な呼び出し元Connection | 呼び出し元 | 書き込みはauto-commit無効を要求。commit・rollback・close・トランザクション設定変更をしない。失敗時は呼び出し元がrollback |
 | Spring管理の操作 | Spring | Springの接続ライフサイクルと既存の階層トランザクション参加を利用。内部commitなし。書き込みには有効なトランザクションを要求し、不足時は設定方法を案内 |
 

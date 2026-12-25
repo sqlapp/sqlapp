@@ -23,10 +23,11 @@ import dev.sqlapp.data.schemas.*;
 import dev.sqlapp.jdbc.client.*;
 
 /**
- * sqlapp-jdbc audit values on a SQL Warehouse, in a new disposable schema: the
- * values set are the values stored.
+ * sqlapp-jdbc writes on a SQL Warehouse, in a new disposable schema. The driver
+ * keeps auto-commit on after setAutoCommit(false), so a failed write could not be
+ * undone: the client refuses writes before any SQL, and reads still work.
  */
-class DatabricksAuditIntegrationTest {
+class DatabricksJdbcWriteIntegrationTest {
 
 	@DbTable("aud_folder")
 	public static class Folder {
@@ -201,7 +202,7 @@ class DatabricksAuditIntegrationTest {
 	}
 
 	@Test
-	void auditValuesAreTheStoredValues() throws Exception {
+	void writesAreRefusedBecauseTheDriverKeepsAutoCommit() throws Exception {
 		withSchema((connection, dialect, disposable) -> {
 			Schema schema = tables(new Schema(disposable.getName()).setCatalogName(disposable.getCatalogName()));
 			Catalog catalog = new Catalog(disposable.getCatalogName());
@@ -209,48 +210,33 @@ class DatabricksAuditIntegrationTest {
 			try (Statement statement = connection.createStatement()) {
 				for (Table table : schema.getTables()) {
 					for (SqlOperation operation : dialect.createSqlFactoryRegistry().createSql(table, SqlType.CREATE)) {
-						System.out.println("DDL " + operation.getSqlText());
 						statement.execute(operation.getSqlText());
 					}
 				}
 			}
+			connection.setAutoCommit(false);
+			System.out.println("DRIVER_AUTO_COMMIT_AFTER_DISABLE=" + connection.getAutoCommit());
 			TestClock clock = new TestClock(ZoneOffset.ofHours(9), "2026-12-25T01:02:03.999999789Z");
-			AtomicReference<String> actor = new AtomicReference<>("alice");
 			SqlappJdbcClient client = SqlappJdbcClient.builder(dataSource()).schema(catalog).auditClock(clock)
-					.auditActorProvider(actor::get).register(Folder.class, Doc.class, Zoned.class).build();
+					.auditActorProvider(() -> "alice").register(Folder.class, Doc.class, Zoned.class).build();
 			System.out.println("DIALECT " + client.dialect());
 
-			Folder folder = new Folder(1, "one");
-			WriteResult<Folder> inserted = client.insert(folder);
-			System.out.println("INSERT outcome=" + inserted.getTransactionOutcome() + " created=" + folder.createdAt);
-			Folder stored = client.find(Folder.class, 1).orElseThrow();
-			assertEquals(folder.createdAt, stored.createdAt, "created time as stored");
-			assertEquals(folder.updatedAt, stored.updatedAt);
-			assertEquals("alice", stored.createdBy);
-			assertEquals("alice", stored.updatedBy);
-
-			clock.now.set(Instant.parse("2026-12-25T05:06:07.000000501Z"));
-			actor.set("bob");
-			stored.name = "two";
-			client.update(stored);
-			Folder updated = client.find(Folder.class, 1).orElseThrow();
-			assertEquals(folder.createdAt, updated.createdAt, "an update keeps the created time");
-			assertEquals(stored.updatedAt, updated.updatedAt);
-			assertEquals(LocalDateTime.parse("2026-12-25T14:06:07.000001"), updated.updatedAt);
-			assertEquals("bob", updated.updatedBy);
-
-			// The driver keeps autoCommit=true, so the tree executor refuses before any SQL.
+			WriteException insert = assertThrows(WriteException.class, () -> client.insert(new Folder(1, "one")));
+			assertEquals(WriteException.Reason.UNSUPPORTED, insert.getReason(), insert.getMessage());
+			assertEquals(TransactionOutcome.NOT_REQUIRED, insert.getResult().getTransactionOutcome());
+			System.out.println("REFUSED " + insert.getMessage());
 			Folder tree = new Folder(2, "tree");
 			tree.docs.add(new Doc(20, "a"));
-			RuntimeException refused = assertThrows(RuntimeException.class, () -> client.insertTree(tree));
-			System.out.println("TREE_REFUSED " + refused.getClass().getName() + ": " + refused.getMessage());
-			assertTrue(client.find(Folder.class, 2).isEmpty(), "nothing written");
+			TreeWriteException treeWrite = assertThrows(TreeWriteException.class, () -> client.insertTree(tree));
+			assertEquals(WriteException.Reason.UNSUPPORTED, treeWrite.getReason(), treeWrite.getMessage());
+			String table = dialect.getObjectFullName(disposable.getCatalogName(), disposable.getName(), "aud_folder");
+			WriteException update = assertThrows(WriteException.class,
+					() -> client.sql("DELETE FROM " + table).update());
+			assertEquals(WriteException.Reason.UNSUPPORTED, update.getReason(), update.getMessage());
 
-			Zoned zoned = new Zoned(3);
-			client.insert(zoned);
-			Zoned zonedRead = client.find(Zoned.class, 3).orElseThrow();
-			assertEquals(zoned.updatedAt.toInstant(), zonedRead.updatedAt.toInstant(), "the instant as stored");
-			System.out.println("AUDIT_ZONED written=" + zoned.updatedAt + " read=" + zonedRead.updatedAt);
+			// Reads still work, and nothing was written.
+			assertEquals(0L, client.sql("SELECT COUNT(*) FROM " + table).query(Long.class).single());
+			assertTrue(client.find(Folder.class, 1).isEmpty());
 		});
 	}
 }
