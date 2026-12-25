@@ -39,6 +39,7 @@ import dev.sqlapp.data.db.command.purge.RowPurgeCatalogReader;
 import dev.sqlapp.data.db.command.purge.RowPurgePlanReport;
 import dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport;
 import dev.sqlapp.data.db.maintenance.purge.CountMode;
+import dev.sqlapp.data.db.maintenance.housekeeping.HousekeepingPlanResult;
 import dev.sqlapp.data.db.maintenance.index.IndexMaintenance;
 import dev.sqlapp.data.db.maintenance.index.IndexPolicy;
 import dev.sqlapp.data.db.maintenance.index.IndexPolicyResult;
@@ -106,6 +107,9 @@ public class PlanMaintenanceCommand extends AbstractDataSourceCommand {
 	/** Result of the partitions section, or {@code null} when it was not planned. */
 	private PartitionMaintenanceResult partitionResult;
 
+	/** Result of the housekeeping section, or {@code null} when it was not planned. */
+	private HousekeepingPlanResult housekeepingResult;
+
 	private PartitionPlanTargets partitionTargets = PartitionPlanTargets.UNKNOWN;
 
 	@Override
@@ -132,6 +136,17 @@ public class PlanMaintenanceCommand extends AbstractDataSourceCommand {
 			sections.put(MaintenanceKind.INDEXES, planIndexes(policies.indexes()));
 			text.append("[").append(MaintenanceKind.INDEXES.sectionName()).append("]").append(System.lineSeparator())
 					.append(IndexPlanReport.toText(indexResults));
+		}
+		if (kinds.contains(MaintenanceKind.HOUSEKEEPING)) {
+			try {
+				this.housekeepingResult = RunRecordHousekeeper.plan(runDirectory().toPath(), policies.housekeeping(),
+						baseTime != null ? baseTime : Instant.now());
+			} catch (final IOException e) {
+				throw new CommandException("Housekeeping could not be planned: " + e.getMessage(), e);
+			}
+			sections.put(MaintenanceKind.HOUSEKEEPING, HousekeepingPlanReport.toMap(housekeepingResult));
+			text.append("[").append(MaintenanceKind.HOUSEKEEPING.sectionName()).append("]")
+					.append(System.lineSeparator()).append(HousekeepingPlanReport.toText(housekeepingResult));
 		}
 		if (outputFile != null) {
 			write(outputFile, MaintenancePlanFile.toJson(sections));

@@ -159,7 +159,7 @@ public abstract class ApplyMaintenanceTask extends AbstractDbTask<ApplyMaintenan
 	 * Operations the apply may run that remove data or block a table:
 	 * PARTITION_DETACH, PARTITION_FINALIZE, PARTITION_DROP, PARTITION_MOVE,
 	 * DETACHED_TABLE_ARCHIVE, DETACHED_TABLE_DROP, PARTITION_DEFAULT_ROW_MOVE,
-	 * ROW_DELETE and INDEX_REBUILD_OFFLINE; none by default.
+	 * ROW_DELETE, INDEX_REBUILD_OFFLINE and RUN_RECORD_DELETE; none by default.
 	 */
 	@Input
 	public abstract SetProperty<String> getAllowedOperations();

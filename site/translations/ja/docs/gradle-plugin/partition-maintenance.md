@@ -164,11 +164,11 @@ JSON の計画（`formatVersion: 1`）は、計画した種類ごとのセクシ
 | `policyFile` | 必須。保守のポリシーファイルです。 |
 | `only` | 適用する種類で、`partitions` のようなセクション名で指定します。既定はファイルのすべてのセクションです。 |
 | `approvedPlanFile` | 任意。`planMaintenance` が書いた JSON の計画で、これと照合して適用します。 |
-| `outputFile` | 任意。最新実行結果の JSON サマリー（`successful`、`runDirectory`、`logFile`、セクション別サマリー、`notApproved`、`failures`。パスワードや JDBC URL は含みません）を固定パスに出力します。監視や通知連携に使えます。 |
-| `runDirectory` | 実行記録（`run.json`、表ごとの記録、タイムスタンプ付きの `run.log`）のディレクトリです。既定は `<project directory>/maintenance/runs` です。指定がなく、以前の版の `<project directory>/partition-maintenance/runs` がある場合、タスクは止まります。`runDirectory` に古いディレクトリを指定するか、記録を移してください。 |
+| `outputFile` | 任意。最新実行結果の JSON サマリー（`successful`、`attentionRequired`、`attentionReasons`、`runDirectory`、`logFile`、セクション別サマリー、`notApproved`、`failures`。パスワードや JDBC URL は含みません）を固定パスに出力します。監視や通知連携に使えます。 |
+| `runDirectory` | 実行記録（`run.json`、表ごとの記録、タイムスタンプ付きの `run.log`、ホスト単位ロック `.maintenance.lock`）のディレクトリです。既定は `<project directory>/maintenance/runs` です。指定がなく、以前の版の `<project directory>/partition-maintenance/runs` がある場合、タスクは止まります。`runDirectory` に古いディレクトリを指定するか、記録を移してください。 |
 | `lockTimeout` | 1 回のロックを待つ最長の時間で、ISO-8601 の期間で指定します。既定は `PT3S` です。 |
 | `statementTimeout` | パーティションの保守の 1 つの文の最長の実行時間で、ISO-8601 の期間で指定します。既定は `PT30S` です。 |
-| `allowedOperations` | タスクが実行してよい、データを消すか表を止める操作です。`PARTITION_DETACH`、保留中の切り離しを完了する `PARTITION_FINALIZE`、[切り離した表](#archiving-and-dropping-detached-partitions)の `DETACHED_TABLE_ARCHIVE` と `DETACHED_TABLE_DROP`、[ClickHouse](#clickhouse) と [Vertica](#vertica) の直接の期限切れ処理の `PARTITION_DROP` と `PARTITION_MOVE`、ポリシーが求めるときにデフォルトパーティションから行を移す `PARTITION_DEFAULT_ROW_MOVE`、[行パージ](row-purge.md)の `ROW_DELETE`、[索引メンテナンス](index-maintenance.md)の `INDEX_REBUILD_OFFLINE` があります。既定は何も許可しません。 |
+| `allowedOperations` | タスクが実行してよい、データを消すか表を止める操作です。`PARTITION_DETACH`、保留中の切り離しを完了する `PARTITION_FINALIZE`、[切り離した表](#archiving-and-dropping-detached-partitions)の `DETACHED_TABLE_ARCHIVE` と `DETACHED_TABLE_DROP`、[ClickHouse](#clickhouse) と [Vertica](#vertica) の直接の期限切れ処理の `PARTITION_DROP` と `PARTITION_MOVE`、ポリシーが求めるときにデフォルトパーティションから行を移す `PARTITION_DEFAULT_ROW_MOVE`、[行パージ](row-purge.md)の `ROW_DELETE`、[索引メンテナンス](index-maintenance.md)の `INDEX_REBUILD_OFFLINE`、および古い実行記録ディレクトリを削除する `RUN_RECORD_DELETE` があります。既定は何も許可しません。 |
 | `maxClockSkew` | 新しい切り離しを実行するために許す、データベースの時計とタスクの時計の差の上限で、ISO-8601 の期間で指定します。既定は `PT5M` で、無効にはできません。すでに保留中の切り離しの完了には、この時計の確認を使いません。 |
 | `maxDuration` | [索引メンテナンス](index-maintenance.md#applying)のための、適用全体の最長時間で、ISO-8601 の期間で指定します。これを過ぎた後は索引の操作を始めず、再開可能な再構築はここで一時停止します。既定はなしです。 |
 
@@ -679,7 +679,8 @@ applyMaintenance {
 - 定期実行では、Gradle デーモンを常駐させない `--no-daemon`、ログファイルに ANSI 制御文字を混ぜない `--console=plain`、依存関係キャッシュ済みホストでの外部参照を防ぐ `--offline` の併用を推奨します。
 - `planMaintenance` と `applyMaintenance` はどちらも Gradle のタスク CLI オプションに対応しています（一覧は `./gradlew help --task applyMaintenance` / `./gradlew help --task planMaintenance` で確認できます）。`--only=partitions,rowPurge`、`--allowed-operations=ROW_DELETE`、`--approved-plan-file=...`、`--output-file=...`、`--run-directory=...`、`--max-duration=PT30M` などで一時的な上書きが可能です。
 - コマンド出力は Gradle のロガーに橋渡しされるため、タスクに `consoleOutputLevel` を明示していない場合は Gradle の `--quiet` や `--debug` がコンソール出力レベルに反映されます。また `applyMaintenance` は実行ディレクトリ内の `run.json` の隣にタイムスタンプ付きの `run.log` を自動で保存します。
-- 後続スクリプトから Slack・メール・監視システムへ通知する場合は、`applyMaintenance` に `outputFile` を設定すると、タイムスタンプ付きディレクトリを探さずに固定パスから最新結果の JSON サマリー（`successful`、`runDirectory`、`logFile`、`notApproved`、`failures`）を参照できます。
+- 後続スクリプトから Slack・メール・監視システムへ通知する場合は、`applyMaintenance` に `outputFile` を設定すると、タイムスタンプ付きディレクトリを探さずに固定パスから最新結果の JSON サマリー（`successful`、`attentionRequired`、`attentionReasons`、`runDirectory`、`logFile`、`notApproved`、`failures`）を参照できます。
+- `applyMaintenance` は `runDirectory` に非ブロッキングの `.maintenance.lock` を取得するため、同一ホストでの重複起動を即座に防ぎます。また `maintenance.yaml` に `housekeeping.runRecords` を設定し `allowedOperations` に `RUN_RECORD_DELETE` を含めると、未完了ラン・削除待ちの切り離し記録・一時停止中の索引再構築記録を保護したまま古い実行ディレクトリを安全に整理できます。
 - コンテナや一時ワークスペースで実行する場合は、保留中の切り離しや退避・削除の記録が次回実行まで残るよう、`runDirectory` に永続領域を指定してください。
 - `planMaintenance` は計画を書いた後、`UNSUPPORTED` または `VALIDATION_FAILED` のポリシーがあると失敗します。その場合もタスクを成功にしておくには `failOnProblems = false` を設定します。接続や出力の失敗は、それでも失敗します。
 - `applyMaintenance` は、[結果](#results) で説明したとおり、すべての表が成功しない限り失敗します。

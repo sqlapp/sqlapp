@@ -17,7 +17,7 @@ public enum MaintenanceKind {
 	/** Update of statistics with many modifications. */
 	STATISTICS("statistics", false),
 	/** Deletion of old run records. */
-	HOUSEKEEPING("housekeeping", false);
+	HOUSEKEEPING("housekeeping", true);
 
 	private final String sectionName;
 

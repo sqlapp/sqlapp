@@ -8,9 +8,11 @@ partition tasks, and the first shared types. Phase 2 is implemented
 [row purge guide](../gradle-plugin/row-purge.md). Phase 3 is implemented
 (2026-12-25): the `indexes` section for SQL Server 2005 and later and Azure
 SQL, see the [index maintenance guide](../gradle-plugin/index-maintenance.md)
-and [Implementation notes](#index-implementation-notes). The `statistics` and
-`housekeeping` sections are rejected as not supported yet. The rest of this
-document is not implemented.
+and [Implementation notes](#index-implementation-notes). Phase 5 is implemented
+(2026-12-26): the `housekeeping` section with `RUN_RECORD_DELETE`, host-level
+`.maintenance.lock`, and `attentionRequired` summary output. The `statistics`
+section is still rejected as not supported yet. The rest of this document is
+not implemented.
 
 This specification combines the operational maintenance features of sqlapp into
 one workflow, `planMaintenance` / `applyMaintenance`, with one policy file. It

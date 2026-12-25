@@ -175,14 +175,41 @@ class MaintenancePolicyFileTest {
 				e.getMessage());
 	}
 
+	@Test
+	void readsTheHousekeepingSection() {
+		MaintenancePolicyFile.Policies policies = MaintenancePolicyFile.read("""
+				housekeeping:
+				  runRecords:
+				    keep: { days: 90 }
+				    keepLatest: 5
+				""");
+		assertEquals(Set.of(MaintenanceKind.HOUSEKEEPING), policies.kinds());
+		assertEquals(90, policies.housekeeping().runRecords().keep().count());
+		assertEquals(dev.sqlapp.data.db.maintenance.housekeeping.HousekeepingPolicy.Keep.Unit.DAYS,
+				policies.housekeeping().runRecords().keep().unit());
+		assertEquals(5, policies.housekeeping().runRecords().keepLatest());
+	}
+
+	@Test
+	void reportsHousekeepingErrorsWithTheirPlace() {
+		CommandException e = assertThrows(CommandException.class, () -> MaintenancePolicyFile.read("""
+				housekeeping:
+				  runRecords:
+				    keep: { days: 0 }
+				    keepLatest: -1
+				    extra: true
+				"""));
+		String message = e.getMessage();
+		assertTrue(message.contains("housekeeping.runRecords.keep.days"), message);
+		assertTrue(message.contains("housekeeping.runRecords.keepLatest"), message);
+		assertTrue(message.contains("housekeeping.runRecords.extra: unknown key"), message);
+	}
+
 	/** A section of a kind that cannot run yet is never ignored. */
 	@Test
 	void rejectsTheSectionsOfKindsNotSupportedYet() {
-		for (String section : new String[] { "statistics", "housekeeping" }) {
-			CommandException e = assertThrows(CommandException.class,
-					() -> MaintenancePolicyFile.read(section + ":\n  - id: x\n"));
-			assertTrue(e.getMessage().contains(section + ": this kind of maintenance is not supported"),
-					e.getMessage());
-		}
+		CommandException e = assertThrows(CommandException.class,
+				() -> MaintenancePolicyFile.read("statistics:\n  - id: x\n"));
+		assertTrue(e.getMessage().contains("statistics: this kind of maintenance is not supported"), e.getMessage());
 	}
 }

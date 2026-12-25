@@ -17,6 +17,7 @@ import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.data.db.command.partition.PartitionPolicyFile;
 import dev.sqlapp.data.db.command.purge.RowPurgePolicyFile;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicy;
+import dev.sqlapp.data.db.maintenance.housekeeping.HousekeepingPolicy;
 import dev.sqlapp.data.db.maintenance.index.IndexPolicy;
 import dev.sqlapp.data.db.maintenance.MaintenanceKind;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
@@ -63,16 +64,18 @@ public final class MaintenancePolicyFile {
 	/**
 	 * The policies of a maintenance policy file.
 	 *
-	 * @param kinds      the kinds that have a section in the file
-	 * @param partitions policies of the {@code partitions} section, in file order;
-	 *                   empty without that section
-	 * @param rowPurge   policies of the {@code rowPurge} section, in file order;
-	 *                   empty without that section
-	 * @param indexes    policies of the {@code indexes} section, in file order;
-	 *                   empty without that section
+	 * @param kinds        the kinds that have a section in the file
+	 * @param partitions   policies of the {@code partitions} section, in file order;
+	 *                     empty without that section
+	 * @param rowPurge     policies of the {@code rowPurge} section, in file order;
+	 *                     empty without that section
+	 * @param indexes      policies of the {@code indexes} section, in file order;
+	 *                     empty without that section
+	 * @param housekeeping policy of the {@code housekeeping} section, or
+	 *                     {@code null} without that section
 	 */
 	public record Policies(Set<MaintenanceKind> kinds, List<PartitionPolicy> partitions,
-			List<RowPurgePolicy> rowPurge, List<IndexPolicy> indexes) {
+			List<RowPurgePolicy> rowPurge, List<IndexPolicy> indexes, HousekeepingPolicy housekeeping) {
 
 		public Policies {
 			kinds = kinds.isEmpty() ? Set.of() : Set.copyOf(EnumSet.copyOf(kinds));
@@ -118,6 +121,7 @@ public final class MaintenancePolicyFile {
 		List<PartitionPolicy> partitions = new ArrayList<>();
 		List<RowPurgePolicy> rowPurge = new ArrayList<>();
 		List<IndexPolicy> indexes = new ArrayList<>();
+		HousekeepingPolicy housekeeping = null;
 		if (root == null || root.isMissingNode() || root.isNull() || !root.isObject() || root.isEmpty()) {
 			errors.add("the file must have at least one of the sections " + sectionNames());
 		} else {
@@ -137,6 +141,8 @@ public final class MaintenancePolicyFile {
 					rowPurge.addAll(RowPurgePolicyFile.read(root.get(name), name, errors));
 				} else if (kind == MaintenanceKind.INDEXES) {
 					indexes.addAll(IndexPolicyFile.read(root.get(name), name, errors));
+				} else if (kind == MaintenanceKind.HOUSEKEEPING) {
+					housekeeping = HousekeepingPolicyFile.read(root.get(name), name, errors);
 				}
 			}
 			java.util.Map<String, String> owners = new java.util.HashMap<>();
@@ -148,7 +154,7 @@ public final class MaintenancePolicyFile {
 			throw new CommandException("Maintenance policy file has errors: " + source + System.lineSeparator()
 					+ "  " + String.join(System.lineSeparator() + "  ", errors));
 		}
-		return new Policies(kinds, partitions, rowPurge, indexes);
+		return new Policies(kinds, partitions, rowPurge, indexes, housekeeping);
 	}
 
 	private static void unique(java.util.Map<String, String> owners, MaintenanceKind kind, List<String> ids,

@@ -190,8 +190,74 @@ class ApplyMaintenanceCommandTest extends AbstractDbCommandTest {
 		assertTrue(Files.isRegularFile(summary));
 		String json = Files.readString(summary, StandardCharsets.UTF_8);
 		assertTrue(json.contains("\"successful\" : true"), json);
+		assertTrue(json.contains("\"attentionRequired\" : true"), json);
+		assertTrue(json.contains("\"attentionReasons\""), json);
 		assertTrue(json.contains("\"notApproved\""), json);
 		assertTrue(json.contains("\"partitions\""), json);
+	}
+
+	@Test
+	void rejectsConcurrentApplyWithHostRunLock() throws Exception {
+		Path runs = directory.resolve("locked-runs");
+		try (MaintenanceRunLock ignored = MaintenanceRunLock.tryAcquire(runs)) {
+			ApplyMaintenanceCommand command = new ApplyMaintenanceCommand();
+			command.setDataSource(newDataSource());
+			command.setPolicyFile(policies());
+			command.setRunDirectory(runs.toFile());
+			CommandException e = assertThrows(CommandException.class, command::run);
+			assertTrue(e.getMessage().contains("already running"), e.getMessage());
+		}
+	}
+
+	@Test
+	void runsHousekeepingAndReportsAttentionWhenDeletionNotAllowed() throws Exception {
+		Path policyFile = directory.resolve("housekeeping.yaml");
+		Files.writeString(policyFile, """
+				housekeeping:
+				  runRecords:
+				    keep: { days: 30 }
+				    keepLatest: 0
+				""", StandardCharsets.UTF_8);
+		Path runs = directory.resolve("runs");
+		Path oldRun = Files.createDirectories(runs.resolve("20250101T000000Z-old"));
+		Files.writeString(oldRun.resolve("run.json"), """
+				{
+				  "runId": "old",
+				  "startedAt": "2025-01-01T00:00:00Z",
+				  "baseTime": "2025-01-01T00:00:00Z",
+				  "database": {"systemIdentifier": "s", "databaseId": "1", "databaseName": "db"},
+				  "status": "FINISHED"
+				}
+				""", StandardCharsets.UTF_8);
+
+		// Without RUN_RECORD_DELETE: NOT_ALLOWED and attentionRequired=true
+		Path summaryBlocked = directory.resolve("out/hk-blocked.json");
+		ApplyMaintenanceCommand blocked = new ApplyMaintenanceCommand();
+		blocked.setPolicyFile(policyFile.toFile());
+		blocked.setRunDirectory(runs.toFile());
+		blocked.setOutputFile(summaryBlocked.toFile());
+		blocked.run();
+		assertEquals(dev.sqlapp.data.db.maintenance.housekeeping.HousekeepingApplyResult.Status.NOT_ALLOWED,
+				blocked.getHousekeepingResult().status());
+		assertTrue(Files.isDirectory(oldRun));
+		String blockedJson = Files.readString(summaryBlocked, StandardCharsets.UTF_8);
+		assertTrue(blockedJson.contains("\"attentionRequired\" : true"), blockedJson);
+		assertTrue(blockedJson.contains("housekeeping=NOT_ALLOWED"), blockedJson);
+
+		// With RUN_RECORD_DELETE: deletes oldRun and attentionRequired=false
+		Path summaryApplied = directory.resolve("out/hk-applied.json");
+		ApplyMaintenanceCommand applied = new ApplyMaintenanceCommand();
+		applied.setPolicyFile(policyFile.toFile());
+		applied.setRunDirectory(runs.toFile());
+		applied.setOutputFile(summaryApplied.toFile());
+		applied.setAllowedOperations(Set.of(MaintenanceOperation.RUN_RECORD_DELETE));
+		applied.run();
+		assertEquals(dev.sqlapp.data.db.maintenance.housekeeping.HousekeepingApplyResult.Status.APPLIED,
+				applied.getHousekeepingResult().status());
+		assertFalse(Files.exists(oldRun));
+		String appliedJson = Files.readString(summaryApplied, StandardCharsets.UTF_8);
+		assertTrue(appliedJson.contains("\"attentionRequired\" : false"), appliedJson);
+		assertTrue(appliedJson.contains("\"successful\" : true"), appliedJson);
 	}
 
 	@Test

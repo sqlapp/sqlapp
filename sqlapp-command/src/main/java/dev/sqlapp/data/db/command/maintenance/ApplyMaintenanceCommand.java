@@ -38,6 +38,9 @@ import dev.sqlapp.data.db.maintenance.purge.RowPurgeApplyResult;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgeApprovedPlan;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicy;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgeTableResult;
+import dev.sqlapp.data.db.maintenance.housekeeping.HousekeepingApplyResult;
+import dev.sqlapp.data.db.maintenance.housekeeping.HousekeepingPlanResult;
+import dev.sqlapp.data.db.maintenance.housekeeping.HousekeepingPolicy;
 import dev.sqlapp.data.db.maintenance.index.IndexApplier;
 import dev.sqlapp.data.db.maintenance.index.IndexApplyOptions;
 import dev.sqlapp.data.db.maintenance.index.IndexApplyResult;
@@ -141,6 +144,9 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 	/** Result of the indexes section, or {@code null} when it was not applied. */
 	private IndexApplyResult indexResult;
 
+	/** Result of the housekeeping section, or {@code null} when it was not applied. */
+	private HousekeepingApplyResult housekeepingResult;
+
 	/** Kinds not applied because the approved plan has no section for them. */
 	private Set<MaintenanceKind> notApproved = Set.of();
 
@@ -159,6 +165,7 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 		}
 		this.runRecordDirectory = null;
 		this.runLogFile = null;
+		this.housekeepingResult = null;
 		this.runLog = new StringBuilder();
 		final MaintenancePolicyFile.Policies policies = MaintenancePolicyFile.read(policyFile);
 		final Set<MaintenanceKind> kinds = MaintenanceKinds.select(policies, only);
@@ -193,46 +200,51 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 		final java.time.Instant deadline = maxDuration == null ? null : clock.instant().plus(maxDuration);
 		final MaintenanceRunFiles files = new MaintenanceRunFiles(records.toPath());
 		final List<String> failures = new java.util.ArrayList<>();
-		try {
-			if (kinds.contains(MaintenanceKind.PARTITIONS) && !skipped.contains(MaintenanceKind.PARTITIONS)) {
-				addFailure(failures, () -> applyPartitions(policies.partitions(), files, approvedPartitions));
-			}
-			if (kinds.contains(MaintenanceKind.ROW_PURGE) && !skipped.contains(MaintenanceKind.ROW_PURGE)) {
-				addFailure(failures, () -> applyRowPurge(policies.rowPurge(), files, approvedRowPurge));
-			}
-			if (kinds.contains(MaintenanceKind.INDEXES) && !skipped.contains(MaintenanceKind.INDEXES)) {
-				addFailure(failures, () -> applyIndexes(policies.indexes(), files, approvedIndexes, deadline));
-			}
-		} finally {
-			closeDataSource();
-			this.runRecordDirectory = files.getRunDirectory();
-			if (files.isStarted()) {
-				try {
-					files.finish(failures.isEmpty());
-				} catch (final java.io.IOException e) {
-					failures.add("The end of the run could not be recorded: " + e.getMessage());
+		try (MaintenanceRunLock runLock = MaintenanceRunLock.tryAcquire(records.toPath())) {
+			try {
+				if (kinds.contains(MaintenanceKind.PARTITIONS) && !skipped.contains(MaintenanceKind.PARTITIONS)) {
+					addFailure(failures, () -> applyPartitions(policies.partitions(), files, approvedPartitions));
 				}
-				if (runLog != null) {
-					for (final String failure : failures) {
-						appendRunLog("ERROR", failure);
-					}
+				if (kinds.contains(MaintenanceKind.ROW_PURGE) && !skipped.contains(MaintenanceKind.ROW_PURGE)) {
+					addFailure(failures, () -> applyRowPurge(policies.rowPurge(), files, approvedRowPurge));
+				}
+				if (kinds.contains(MaintenanceKind.INDEXES) && !skipped.contains(MaintenanceKind.INDEXES)) {
+					addFailure(failures, () -> applyIndexes(policies.indexes(), files, approvedIndexes, deadline));
+				}
+				if (kinds.contains(MaintenanceKind.HOUSEKEEPING) && !skipped.contains(MaintenanceKind.HOUSEKEEPING)) {
+					addFailure(failures, () -> applyHousekeeping(policies.housekeeping(), files));
+				}
+			} finally {
+				closeDataSource();
+				this.runRecordDirectory = files.getRunDirectory();
+				if (files.isStarted()) {
 					try {
-						files.writeText("run.log", runLog.toString());
-						this.runLogFile = files.getRunDirectory().resolve("run.log");
+						files.finish(failures.isEmpty());
 					} catch (final java.io.IOException e) {
-						warn("The run log could not be written: " + e.getMessage());
+						failures.add("The end of the run could not be recorded: " + e.getMessage());
+					}
+					if (runLog != null) {
+						for (final String failure : failures) {
+							appendRunLog("ERROR", failure);
+						}
+						try {
+							files.writeText("run.log", runLog.toString());
+							this.runLogFile = files.getRunDirectory().resolve("run.log");
+						} catch (final java.io.IOException e) {
+							warn("The run log could not be written: " + e.getMessage());
+						}
 					}
 				}
-			}
-			if (outputFile != null) {
-				try {
-					MaintenanceRunFiles.writeJsonAtomically(outputFile.toPath(),
-							buildSummaryOutput(files, failures));
-				} catch (final java.io.IOException e) {
-					failures.add("The summary output could not be written: " + e.getMessage());
+				if (outputFile != null) {
+					try {
+						MaintenanceRunFiles.writeJsonAtomically(outputFile.toPath(),
+								buildSummaryOutput(files, failures));
+					} catch (final java.io.IOException e) {
+						failures.add("The summary output could not be written: " + e.getMessage());
+					}
 				}
+				this.runLog = null;
 			}
-			this.runLog = null;
 		}
 		if (failures.size() == 1) {
 			throw new CommandException(failures.getFirst());
@@ -449,7 +461,7 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 			case PARTITION_MOVE -> actions.add(PartitionExpiry.Action.MOVE);
 			case DETACHED_TABLE_ARCHIVE -> actions.add(PartitionExpiry.Action.ARCHIVE);
 			case DETACHED_TABLE_DROP -> actions.add(PartitionExpiry.Action.DROP);
-			case PARTITION_DEFAULT_ROW_MOVE, ROW_DELETE, INDEX_REBUILD_OFFLINE -> {
+			case PARTITION_DEFAULT_ROW_MOVE, ROW_DELETE, INDEX_REBUILD_OFFLINE, RUN_RECORD_DELETE -> {
 				// not an expiry action
 			}
 			}
@@ -482,12 +494,44 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 	private void closeDataSource() {
 		if (isCloseDataSource()) {
 			final DataSource dataSource = getDataSource();
+			if (dataSource == null) {
+				return;
+			}
 			try {
 				getReleaseConnectionAndCloseDataSourceHandler().accept(dataSource, null);
 			} catch (final SQLException | RuntimeException e) {
 				warn("The data source could not be closed: " + e.getMessage());
 			}
 		}
+	}
+
+	/**
+	 * @return why housekeeping failed, or {@code null}
+	 */
+	private String applyHousekeeping(final HousekeepingPolicy policy, final MaintenanceRunFiles files) {
+		final HousekeepingPlanResult plan;
+		try {
+			plan = RunRecordHousekeeper.plan(files.getRunsDirectory(), policy, clock.instant());
+		} catch (final java.io.IOException e) {
+			throw new CommandException("Housekeeping could not be planned: " + e.getMessage(), e);
+		}
+		final boolean allowDelete = allowedOperations.contains(MaintenanceOperation.RUN_RECORD_DELETE);
+		final HousekeepingApplyResult result = RunRecordHousekeeper.apply(files.getRunsDirectory(), plan, allowDelete);
+		this.housekeepingResult = result;
+		info("[" + MaintenanceKind.HOUSEKEEPING.sectionName() + "]" + System.lineSeparator()
+				+ HousekeepingPlanReport.toApplyText(result));
+		if (files.isStarted()) {
+			try {
+				files.updateRun(Map.of(MaintenanceKind.HOUSEKEEPING.sectionName(),
+						HousekeepingPlanReport.toApplyMap(result)));
+			} catch (final java.io.IOException e) {
+				return "Housekeeping result could not be recorded: " + e.getMessage();
+			}
+		}
+		if (!result.isSuccessful()) {
+			return "Housekeeping could not delete run directories: " + result.failedDirectories();
+		}
+		return null;
 	}
 
 	/**
@@ -512,13 +556,89 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 		if (runLogFile != null) {
 			summary.put("logFile", runLogFile.toAbsolutePath().normalize().toString());
 		}
+		if (housekeepingResult != null && !files.isStarted()) {
+			summary.put(MaintenanceKind.HOUSEKEEPING.sectionName(),
+					HousekeepingPlanReport.toApplyMap(housekeepingResult));
+		}
 		if (!notApproved.isEmpty()) {
 			summary.put("notApproved", notApproved.stream().map(MaintenanceKind::sectionName).toList());
 		}
 		if (!failures.isEmpty()) {
 			summary.put("failures", List.copyOf(failures));
 		}
+		final List<String> attentionReasons = collectAttentionReasons(failures);
+		summary.put("attentionRequired", !attentionReasons.isEmpty());
+		if (!attentionReasons.isEmpty()) {
+			summary.put("attentionReasons", attentionReasons);
+		}
 		return summary;
+	}
+
+	private List<String> collectAttentionReasons(final List<String> failures) {
+		final List<String> reasons = new java.util.ArrayList<>();
+		if (!failures.isEmpty()) {
+			reasons.add("failures: " + failures.size());
+		}
+		if (!notApproved.isEmpty()) {
+			reasons.add("notApproved: " + notApproved.stream().map(MaintenanceKind::sectionName).toList());
+		}
+		if (partitionResult != null) {
+			for (final PartitionParentApplyResult table : partitionResult.results()) {
+				switch (table.status()) {
+				case NOT_ALLOWED, DEFERRED_CONCURRENT, COMMIT_UNCERTAIN, NEEDS_REVIEW ->
+					reasons.add("partitions:" + table.policyId() + "=" + table.status());
+				default -> {
+					// normal or already counted in failures
+				}
+				}
+				if (table.expiry().deferredByLimit() > 0) {
+					reasons.add("partitions:" + table.policyId() + ":expiry deferredByLimit="
+							+ table.expiry().deferredByLimit());
+				}
+				if (table.archive().deferredByLimit() > 0) {
+					reasons.add("partitions:" + table.policyId() + ":archive deferredByLimit="
+							+ table.archive().deferredByLimit());
+				}
+				if (table.drop().deferredByLimit() > 0) {
+					reasons.add("partitions:" + table.policyId() + ":drop deferredByLimit="
+							+ table.drop().deferredByLimit());
+				}
+			}
+		}
+		if (rowPurgeResult != null) {
+			for (final RowPurgeTableResult table : rowPurgeResult.results()) {
+				switch (table.status()) {
+				case NOT_ALLOWED, DEFERRED_CONCURRENT, DEFERRED_LOCKED, UNSUPPORTED, COMMIT_UNCERTAIN ->
+					reasons.add("rowPurge:" + table.policyId() + "=" + table.status());
+				default -> {
+					// normal or already counted in failures
+				}
+				}
+				if (table.deferredByLimit()) {
+					reasons.add("rowPurge:" + table.policyId() + ":deferredByLimit(" + table.stopReason() + ")");
+				}
+			}
+		}
+		if (indexResult != null) {
+			for (final IndexItemResult item : indexResult.results()) {
+				switch (item.status()) {
+				case NOT_ALLOWED, NOT_APPROVED, DEFERRED_CONCURRENT, DEFERRED_BUDGET, UNSUPPORTED ->
+					reasons.add("indexes:" + item.policyId() + "=" + item.status());
+				default -> {
+					// normal or already counted in failures
+				}
+				}
+			}
+		}
+		if (housekeepingResult != null) {
+			if (housekeepingResult.status() == HousekeepingApplyResult.Status.NOT_ALLOWED) {
+				reasons.add("housekeeping=NOT_ALLOWED");
+			}
+			if (!housekeepingResult.problems().isEmpty()) {
+				reasons.add("housekeeping:problems=" + housekeepingResult.problems().size());
+			}
+		}
+		return reasons;
 	}
 
 	@Override

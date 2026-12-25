@@ -26,7 +26,9 @@ public enum MaintenanceOperation {
 	/** Delete expired rows of a row purge policy with {@code action: DELETE}. */
 	ROW_DELETE(MaintenanceKind.ROW_PURGE),
 	/** Rebuild an index offline, which blocks the table. */
-	INDEX_REBUILD_OFFLINE(MaintenanceKind.INDEXES);
+	INDEX_REBUILD_OFFLINE(MaintenanceKind.INDEXES),
+	/** Delete old local run record directories during housekeeping. */
+	RUN_RECORD_DELETE(MaintenanceKind.HOUSEKEEPING);
 
 	private final MaintenanceKind kind;
 

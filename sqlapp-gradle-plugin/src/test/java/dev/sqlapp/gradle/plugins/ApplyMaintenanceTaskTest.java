@@ -112,8 +112,8 @@ class ApplyMaintenanceTaskTest {
 		task.setApprovedPlanFileOption("build/plan.json");
 		task.setOutputFileOption("build/apply-summary.json");
 		task.setRunDirectoryOption("var/runs");
-		task.setOnlyOption(List.of("partitions,rowPurge", "indexes"));
-		task.setAllowedOperationsOption(List.of("ROW_DELETE, PARTITION_DETACH"));
+		task.setOnlyOption(List.of("partitions,rowPurge", "indexes", "housekeeping"));
+		task.setAllowedOperationsOption(List.of("ROW_DELETE, PARTITION_DETACH, RUN_RECORD_DELETE"));
 		task.setLockTimeoutOption("PT2S");
 		task.setStatementTimeoutOption("PT45S");
 		task.setMaxClockSkewOption("PT3M");
@@ -124,10 +124,12 @@ class ApplyMaintenanceTaskTest {
 		assertEquals(new File(projectDir, "build/plan.json"), command.getApprovedPlanFile());
 		assertEquals(new File(projectDir, "build/apply-summary.json"), command.getOutputFile());
 		assertEquals(new File(projectDir, "var/runs"), command.getRunDirectory());
-		assertEquals(Set.of(MaintenanceKind.PARTITIONS, MaintenanceKind.ROW_PURGE, MaintenanceKind.INDEXES),
+		assertEquals(
+				Set.of(MaintenanceKind.PARTITIONS, MaintenanceKind.ROW_PURGE, MaintenanceKind.INDEXES,
+						MaintenanceKind.HOUSEKEEPING),
 				command.getOnly());
-		assertEquals(Set.of(MaintenanceOperation.ROW_DELETE, MaintenanceOperation.PARTITION_DETACH),
-				command.getAllowedOperations());
+		assertEquals(Set.of(MaintenanceOperation.ROW_DELETE, MaintenanceOperation.PARTITION_DETACH,
+				MaintenanceOperation.RUN_RECORD_DELETE), command.getAllowedOperations());
 		assertEquals(Duration.ofSeconds(2), command.getLockTimeout());
 		assertEquals(Duration.ofSeconds(45), command.getStatementTimeout());
 		assertEquals(Duration.ofMinutes(3), command.getMaxClockSkew());
