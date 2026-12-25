@@ -247,7 +247,7 @@ Lower priority:
   `truncateMilisecond` to `truncateMillisecond` (`DateUtils`, `JavaTimeUtils`,
   `MvelUtils`), and moved `dev.sqlapp.data.db.partition` and
   `dev.sqlapp.data.db.purge` under `dev.sqlapp.data.db.maintenance.*`.
-- [ ] Not incompatible: `javadoc` in `sqlapp-core/build.gradle` excludes
+- [x] Not incompatible: `javadoc` in `sqlapp-core/build.gradle` excludes
   `**/schemas/**`, so the main public API has no published Javadoc.
 
 ## Partition maintenance
@@ -536,6 +536,10 @@ Open:
 - [x] Audit values, stage 3: tree writes and entity sessions per root batch, Spring
   transaction behavior and the `DATABASE_AUDIT_VALUE` report note. Done 2026-12-25;
   verified on H2/HSQLDB only.
-- [ ] Verify audit application timestamps on external databases, especially servers
-  that normalize `TIMESTAMP WITH TIME ZONE` offsets (PostgreSQL), with explicit
-  authorization.
+- [x] Verify audit application timestamps on the opt-in Docker databases
+  (`AuditValueTests`). Done 2026-12-26: PostgreSQL, CockroachDB and YugabyteDB
+  return zoned values in UTC; Firebird (4 digits) and SAP HANA (7 digits) needed
+  dialect fractional-seconds precision.
+- [ ] Verify sqlapp-jdbc, including audit values, on Databricks. Needs the
+  `SQLAPP_DATABRICKS_*` connection settings and explicit authorization; sqlapp-jdbc
+  has not been checked there and Databricks gives no multi-statement transactions.

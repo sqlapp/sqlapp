@@ -103,7 +103,6 @@ javadoc {
 	exclude '**/converter/**'
 	exclude '**/db/**'
 	exclude '**/parameter/**'
-	exclude '**/schemas/**'
 	exclude '**/util/**'
 	exclude '**/jdbc/sql/node**'
 }
