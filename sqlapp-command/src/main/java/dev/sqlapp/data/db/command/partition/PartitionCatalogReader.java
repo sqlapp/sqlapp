@@ -9,7 +9,7 @@ import java.util.Set;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.SchemaReader;
 import dev.sqlapp.data.db.metadata.TableReader;
-import dev.sqlapp.data.db.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.parameter.ParametersContextBuilder;
 import dev.sqlapp.data.schemas.Catalog;
@@ -75,7 +75,7 @@ public final class PartitionCatalogReader {
 		for (final PartitionPolicy policy : policies) {
 			policyTables.add(policy.tableName());
 			if (policy.expiry() != null && policy.expiry().targetTable() != null) {
-				final String[] parts = dev.sqlapp.data.db.partition.PartitionExpiry
+				final String[] parts = dev.sqlapp.data.db.maintenance.partition.PartitionExpiry
 						.splitTargetTable(policy.schemaName(), policy.expiry().targetTable());
 				if (parts[0] != null) {
 					detailSchemas.add(parts[0]);

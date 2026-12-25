@@ -18,7 +18,7 @@ import org.testcontainers.utility.DockerImageName;
 import com.sap.db.jdbcext.DataSourceSAP;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import dev.sqlapp.data.db.dialect.test.RowPurgeDockerScenarios;
-import dev.sqlapp.data.db.purge.RowPurgePlanIssue;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
 
 /**
  * Row purge through the plan and apply commands on SAP HANA express 2.0: the

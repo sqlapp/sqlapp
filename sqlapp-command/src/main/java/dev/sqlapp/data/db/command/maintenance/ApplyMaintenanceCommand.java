@@ -21,23 +21,23 @@ import dev.sqlapp.data.db.command.partition.PartitionCatalogReader;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.maintenance.MaintenanceKind;
 import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
-import dev.sqlapp.data.db.partition.PartitionApplier;
-import dev.sqlapp.data.db.partition.PartitionApplyOptions;
-import dev.sqlapp.data.db.partition.PartitionApplyResult;
-import dev.sqlapp.data.db.partition.PartitionApprovedPlan;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
-import dev.sqlapp.data.db.partition.PartitionExpiryResult;
-import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
-import dev.sqlapp.data.db.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplier;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplyOptions;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApprovedPlan;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiry;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
 import dev.sqlapp.data.db.command.purge.FileRowPurgeRecorder;
 import dev.sqlapp.data.db.command.purge.RowPurgeCatalogReader;
 import dev.sqlapp.data.db.command.purge.RowPurgePlanReport;
-import dev.sqlapp.data.db.purge.RowPurgeApplier;
-import dev.sqlapp.data.db.purge.RowPurgeApplyOptions;
-import dev.sqlapp.data.db.purge.RowPurgeApplyResult;
-import dev.sqlapp.data.db.purge.RowPurgeApprovedPlan;
-import dev.sqlapp.data.db.purge.RowPurgePolicy;
-import dev.sqlapp.data.db.purge.RowPurgeTableResult;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeApplier;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeApplyOptions;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeApplyResult;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeApprovedPlan;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicy;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeTableResult;
 import dev.sqlapp.data.db.maintenance.index.IndexApplier;
 import dev.sqlapp.data.db.maintenance.index.IndexApplyOptions;
 import dev.sqlapp.data.db.maintenance.index.IndexApplyResult;
@@ -241,7 +241,7 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 					(c, p) -> RowPurgeCatalogReader.read(c, dialect, p), recorder);
 		} catch (final SQLException e) {
 			throw new CommandException("Row purge could not be applied: " + e.getMessage(), e);
-		} catch (final dev.sqlapp.data.db.purge.RowPurgeApplyException e) {
+		} catch (final dev.sqlapp.data.db.maintenance.purge.RowPurgeApplyException e) {
 			throw new CommandException("Row purge could not be applied: " + e.getMessage(), e);
 		} finally {
 			release(dataSource, connection, rowPurgeResult == null ? null : switch (rowPurgeResult.connectionState()) {

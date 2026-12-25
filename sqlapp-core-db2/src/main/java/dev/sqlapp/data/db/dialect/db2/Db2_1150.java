@@ -11,9 +11,9 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.db2.partition.Db2PartitionApplySupport;
 import dev.sqlapp.data.db.dialect.db2.partition.Db2PartitionDdlFactory;
 import dev.sqlapp.data.db.dialect.db2.partition.Db2PartitionInspector;
-import dev.sqlapp.data.db.partition.PartitionApplySupport;
-import dev.sqlapp.data.db.partition.PartitionDdlFactory;
-import dev.sqlapp.data.db.partition.PartitionInspector;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
 
 /**
  * Db2 LUW 11.5 dialect.
@@ -47,7 +47,7 @@ public class Db2_1150 extends Db2_1110 {
 	 * {@link dev.sqlapp.data.db.dialect.db2.purge.Db2RowPurgeSupport}.
 	 */
 	@Override
-	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return new dev.sqlapp.data.db.dialect.db2.purge.Db2RowPurgeSupport(this);
 	}
 }

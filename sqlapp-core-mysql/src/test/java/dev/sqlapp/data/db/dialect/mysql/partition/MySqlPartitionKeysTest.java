@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionKeys.Function;
 import dev.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionKeys.Key;
-import dev.sqlapp.data.db.partition.PartitionInterval;
-import dev.sqlapp.data.db.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInterval;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.PartitioningType;
 import dev.sqlapp.data.schemas.Table;

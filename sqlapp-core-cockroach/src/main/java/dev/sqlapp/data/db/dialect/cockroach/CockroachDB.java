@@ -159,17 +159,17 @@ public class CockroachDB extends Postgres110 {
 	 * so partition maintenance is not supported.
 	 */
 	@Override
-	public dev.sqlapp.data.db.partition.PartitionDdlFactory createPartitionDdlFactory() {
+	public dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory createPartitionDdlFactory() {
 		return null;
 	}
 
 	@Override
-	public dev.sqlapp.data.db.partition.PartitionInspector createPartitionInspector() {
+	public dev.sqlapp.data.db.maintenance.partition.PartitionInspector createPartitionInspector() {
 		return null;
 	}
 
 	@Override
-	public dev.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
+	public dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport createPartitionApplySupport() {
 		return null;
 	}
 
@@ -178,7 +178,7 @@ public class CockroachDB extends Postgres110 {
 	 * and advisory locks differ from PostgreSQL, whose behavior is not assumed.
 	 */
 	@Override
-	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return null;
 	}
 }

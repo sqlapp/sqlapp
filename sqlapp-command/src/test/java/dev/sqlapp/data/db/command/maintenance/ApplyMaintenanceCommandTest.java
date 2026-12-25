@@ -27,8 +27,8 @@ import org.junit.jupiter.api.io.TempDir;
 import dev.sqlapp.data.db.command.test.AbstractDbCommandTest;
 import dev.sqlapp.data.db.maintenance.MaintenanceKind;
 import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
-import dev.sqlapp.data.db.partition.PartitionParentApplyResult.Status;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiry;
+import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult.Status;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 import com.zaxxer.hikari.HikariDataSource;
 

@@ -25,9 +25,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
-import dev.sqlapp.data.db.purge.CountMode;
-import dev.sqlapp.data.db.purge.RowPurgePolicyResult;
-import dev.sqlapp.data.db.purge.RowPurgeTableResult;
+import dev.sqlapp.data.db.maintenance.purge.CountMode;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicyResult;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeTableResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 

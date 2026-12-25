@@ -14,9 +14,9 @@ import dev.sqlapp.data.db.dialect.tidb.metadata.TiDbCatalogReader;
 import dev.sqlapp.data.db.dialect.tidb.sql.TiDbSqlFactoryRegistry;
 import dev.sqlapp.data.db.dialect.tidb.util.TiDbSqlBuilder;
 import dev.sqlapp.data.db.metadata.CatalogReader;
-import dev.sqlapp.data.db.partition.PartitionApplySupport;
-import dev.sqlapp.data.db.partition.PartitionDdlFactory;
-import dev.sqlapp.data.db.partition.PartitionInspector;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.IndexType;
@@ -160,7 +160,7 @@ public class TiDb75 extends MySql801 implements TiDB, MySqlModernIndexSupport, M
 
 	/** Row purge is not verified on TiDB; MySQL behavior is not assumed. */
 	@Override
-	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return null;
 	}
 }

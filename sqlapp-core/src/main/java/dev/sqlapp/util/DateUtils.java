@@ -82,7 +82,7 @@ public final class DateUtils {
 	 * @param date 日付
 	 * @return 時刻情報を切り捨てた日付
 	 */
-	public static java.util.Date truncateMilisecond(final java.util.Date date) {
+	public static java.util.Date truncateMillisecond(final java.util.Date date) {
 		if (date == null) {
 			return null;
 		}
@@ -95,7 +95,7 @@ public final class DateUtils {
 	 * @param cal カレンダー
 	 * @return ミリ秒情報を切り捨てた日付
 	 */
-	public static Calendar truncateMilisecond(Calendar cal) {
+	public static Calendar truncateMillisecond(Calendar cal) {
 		cal.set(Calendar.MILLISECOND, 0);
 		return cal;
 	}
@@ -147,11 +147,11 @@ public final class DateUtils {
 	 * @param ts タイムスタンプ
 	 * @return 時刻情報を切り捨てた日付
 	 */
-	public static Timestamp truncateMilisecond(final Timestamp ts) {
+	public static Timestamp truncateMillisecond(final Timestamp ts) {
 		if (ts == null) {
 			return null;
 		}
-		return new Timestamp(truncateMilisecond(toCalendar(ts)).getTime().getTime());
+		return new Timestamp(truncateMillisecond(toCalendar(ts)).getTime().getTime());
 	}
 
 	/**

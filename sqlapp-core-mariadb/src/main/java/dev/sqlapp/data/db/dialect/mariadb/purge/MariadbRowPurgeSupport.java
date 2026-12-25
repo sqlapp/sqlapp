@@ -7,7 +7,7 @@ import java.sql.SQLException;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.mysql.purge.MySqlRowPurgeSupport;
-import dev.sqlapp.data.db.purge.RowPurgeBatchStrategy;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeBatchStrategy;
 
 /**
  * Row purge on MariaDB 10.5 and later, as on MySQL:

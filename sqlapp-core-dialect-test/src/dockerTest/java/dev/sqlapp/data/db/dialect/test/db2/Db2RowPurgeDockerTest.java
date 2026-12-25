@@ -11,7 +11,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import dev.sqlapp.data.db.dialect.test.RowPurgeDockerScenarios;
-import dev.sqlapp.data.db.purge.RowPurgePlanIssue;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
 
 /**
  * Row purge through the plan and apply commands on Db2 LUW 11.5 and 12.1:

@@ -64,7 +64,7 @@ public class H2_200 extends H2 {
 	}
 
 	@Override
-	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return new dev.sqlapp.data.db.dialect.h2.purge.H2RowPurgeSupport(this);
 	}
 

@@ -25,9 +25,9 @@ import dev.sqlapp.data.db.dialect.postgres.DialectHolder;
 import dev.sqlapp.data.db.dialect.postgres.Postgres150;
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
-import dev.sqlapp.data.db.partition.PartitionApplySupport;
-import dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
-import dev.sqlapp.data.db.partition.PartitionApplySupport.PermissionCheck;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.FailureKind;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.PermissionCheck;
 
 class PostgresPartitionApplySupportTest {
 

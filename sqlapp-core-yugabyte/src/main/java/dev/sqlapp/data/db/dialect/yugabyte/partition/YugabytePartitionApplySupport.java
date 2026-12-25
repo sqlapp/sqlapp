@@ -10,7 +10,7 @@ import java.time.Duration;
 import dev.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionApplySupport;
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
-import dev.sqlapp.data.db.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 
 /**
  * Partition maintenance on YugabyteDB YSQL. It is the PostgreSQL support with

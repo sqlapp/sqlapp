@@ -35,10 +35,10 @@ import com.github.dockerjava.api.model.Ports.Binding;
 import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
 import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
 import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
-import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
-import dev.sqlapp.data.db.partition.PartitionParentApplyResult.Status;
-import dev.sqlapp.data.db.partition.PartitionPlanIssue;
-import dev.sqlapp.data.db.partition.PartitionPolicyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult.Status;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**

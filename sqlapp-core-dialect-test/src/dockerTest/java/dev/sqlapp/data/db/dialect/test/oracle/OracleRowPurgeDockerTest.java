@@ -14,7 +14,7 @@ import org.testcontainers.oracle.OracleContainer;
 
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import dev.sqlapp.data.db.dialect.test.RowPurgeDockerScenarios;
-import dev.sqlapp.data.db.purge.RowPurgePlanIssue;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
 import oracle.jdbc.pool.OracleDataSource;
 
 /**

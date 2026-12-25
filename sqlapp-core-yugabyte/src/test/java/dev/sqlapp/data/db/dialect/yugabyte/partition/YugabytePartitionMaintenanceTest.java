@@ -22,9 +22,9 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.dialect.yugabyte.Yugabyte11;
 import dev.sqlapp.data.db.dialect.yugabyte.Yugabyte15;
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
-import dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
-import dev.sqlapp.data.db.partition.PartitionKey;
-import dev.sqlapp.data.db.partition.PartitionOperation;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.FailureKind;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionOperation;
 
 class YugabytePartitionMaintenanceTest {
 

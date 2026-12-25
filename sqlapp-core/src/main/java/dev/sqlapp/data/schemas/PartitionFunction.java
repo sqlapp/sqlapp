@@ -75,7 +75,7 @@ public final class PartitionFunction extends AbstractNamedObject<PartitionFuncti
 	/**
 	 * パーティションの境界値のセット
 	 */
-	private PatitionFunctionValues values = new PatitionFunctionValues(this);
+	private PartitionFunctionValues values = new PartitionFunctionValues(this);
 
 	public PartitionFunction() {
 	}
@@ -336,12 +336,12 @@ public final class PartitionFunction extends AbstractNamedObject<PartitionFuncti
 	 * 
 	 */
 	@Override
-	public PatitionFunctionValues getValues() {
+	public PartitionFunctionValues getValues() {
 		return values;
 	}
 
 	@Override
-	public PartitionFunction setValues(final PatitionFunctionValues values) {
+	public PartitionFunction setValues(final PartitionFunctionValues values) {
 		this.values = values;
 		if (values != null) {
 			values.setPartitionFunction(this);
@@ -352,7 +352,7 @@ public final class PartitionFunction extends AbstractNamedObject<PartitionFuncti
 	@Override
 	public PartitionFunction addValue(final String val) {
 		if (this.getValues() == null) {
-			setValues(new PatitionFunctionValues());
+			setValues(new PartitionFunctionValues());
 		}
 		return instance();
 	}
@@ -375,17 +375,17 @@ public final class PartitionFunction extends AbstractNamedObject<PartitionFuncti
 		return (PartitionFunctionCollection) super.getParent();
 	}
 
-	public static class PatitionFunctionValues extends UniqueList<String> {
+	public static class PartitionFunctionValues extends UniqueList<String> {
 		/**
 		 * serialVersionUID
 		 */
 		private static final long serialVersionUID = 1L;
 		private PartitionFunction partitionFunction;
 
-		public PatitionFunctionValues() {
+		public PartitionFunctionValues() {
 		}
 
-		private PatitionFunctionValues(final PartitionFunction partitionFunction) {
+		private PartitionFunctionValues(final PartitionFunction partitionFunction) {
 			this.partitionFunction = partitionFunction;
 		}
 
@@ -411,7 +411,7 @@ public final class PartitionFunction extends AbstractNamedObject<PartitionFuncti
 			if (!super.equals(obj)) {
 				return false;
 			}
-			if (!(this instanceof PatitionFunctionValues)) {
+			if (!(this instanceof PartitionFunctionValues)) {
 				return false;
 			}
 			return true;
@@ -448,8 +448,8 @@ public final class PartitionFunction extends AbstractNamedObject<PartitionFuncti
 		}
 
 		@Override
-		public PatitionFunctionValues clone() {
-			final PatitionFunctionValues clone = (PatitionFunctionValues) super.clone();
+		public PartitionFunctionValues clone() {
+			final PartitionFunctionValues clone = (PartitionFunctionValues) super.clone();
 			return clone;
 		}
 	}

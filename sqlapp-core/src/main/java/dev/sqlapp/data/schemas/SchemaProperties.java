@@ -36,7 +36,7 @@ import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Assembly.PermissionSet;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint.MatchOption;
-import dev.sqlapp.data.schemas.PartitionFunction.PatitionFunctionValues;
+import dev.sqlapp.data.schemas.PartitionFunction.PartitionFunctionValues;
 import dev.sqlapp.data.schemas.Table.TableDataStoreType;
 import dev.sqlapp.data.schemas.Table.TableType;
 import dev.sqlapp.data.schemas.Type.MetaType;
@@ -4574,12 +4574,12 @@ public enum SchemaProperties implements SchemaModelProperty {
 
 		@Override
 		public Class<?> getValueClass() {
-			return PatitionFunctionValues.class;
+			return PartitionFunctionValues.class;
 		}
 
 		@Override
-		public PatitionFunctionValues getDefaultValue() {
-			return new PatitionFunctionValues();
+		public PartitionFunctionValues getDefaultValue() {
+			return new PartitionFunctionValues();
 		}
 
 		@Override
@@ -4588,8 +4588,8 @@ public enum SchemaProperties implements SchemaModelProperty {
 		}
 
 		@Override
-		public PatitionFunctionValues getCloneValue(final Object obj) {
-			final PatitionFunctionValues value = getValue(obj);
+		public PartitionFunctionValues getCloneValue(final Object obj) {
+			final PartitionFunctionValues value = getValue(obj);
 			if (value == null) {
 				return null;
 			}
@@ -4627,7 +4627,7 @@ public enum SchemaProperties implements SchemaModelProperty {
 		}
 
 		@Override
-		public PatitionFunctionValues getValue(final Object obj) {
+		public PartitionFunctionValues getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
 				return ((PartitionFunctionValuesProperty<?>) obj).getValues();
 			}

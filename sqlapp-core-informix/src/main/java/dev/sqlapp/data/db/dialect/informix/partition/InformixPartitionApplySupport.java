@@ -23,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
-import dev.sqlapp.data.db.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
 import dev.sqlapp.util.CommonUtils;
 
 /**

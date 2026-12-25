@@ -38,9 +38,9 @@ import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
 import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
 import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
-import dev.sqlapp.data.db.partition.PartitionExpiryResult;
-import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
-import dev.sqlapp.data.db.partition.PartitionPolicyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 import oracle.jdbc.pool.OracleDataSource;

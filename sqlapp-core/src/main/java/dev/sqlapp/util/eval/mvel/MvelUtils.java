@@ -399,24 +399,24 @@ public final class MvelUtils {
 	 * @param date 日付
 	 * @return ミリ秒情報を切り捨てた日付
 	 */
-	public static Object truncateMilisecond(Object date) {
+	public static Object truncateMillisecond(Object date) {
 		if (date == null) {
 			return null;
 		}
 		if (date instanceof java.sql.Date) {
 			return (java.sql.Date) date;
 		} else if (date instanceof Timestamp) {
-			return DateUtils.truncateMilisecond((Timestamp) date);
+			return DateUtils.truncateMillisecond((Timestamp) date);
 		} else if (date instanceof Date) {
-			return DateUtils.truncateMilisecond((Date) date);
+			return DateUtils.truncateMillisecond((Date) date);
 		} else if (date instanceof Calendar) {
-			return DateUtils.truncateMilisecond((Calendar) date);
+			return DateUtils.truncateMillisecond((Calendar) date);
 		} else if (date instanceof LocalDateTime) {
-			return JavaTimeUtils.truncateMilisecond((LocalDateTime) date);
+			return JavaTimeUtils.truncateMillisecond((LocalDateTime) date);
 		} else if (date instanceof OffsetDateTime) {
-			return JavaTimeUtils.truncateMilisecond((OffsetDateTime) date);
+			return JavaTimeUtils.truncateMillisecond((OffsetDateTime) date);
 		} else if (date instanceof ZonedDateTime) {
-			return JavaTimeUtils.truncateMilisecond((ZonedDateTime) date);
+			return JavaTimeUtils.truncateMillisecond((ZonedDateTime) date);
 		}
 		throw new IllegalArgumentException("invalid type. date=" + date.getClass());
 	}

@@ -4,7 +4,7 @@ package dev.sqlapp.data.db.dialect.mariadb.partition;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionDdlFactory;
-import dev.sqlapp.data.db.partition.PartitionBound;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Table;

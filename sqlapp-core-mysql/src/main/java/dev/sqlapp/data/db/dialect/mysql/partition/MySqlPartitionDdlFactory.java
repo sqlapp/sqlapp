@@ -5,10 +5,10 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
-import dev.sqlapp.data.db.partition.PartitionBound;
-import dev.sqlapp.data.db.partition.PartitionBoundValue;
-import dev.sqlapp.data.db.partition.PartitionDdlFactory;
-import dev.sqlapp.data.db.partition.PartitionOperation;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBoundValue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
+import dev.sqlapp.data.db.maintenance.partition.PartitionOperation;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Table;
@@ -157,7 +157,7 @@ public class MySqlPartitionDdlFactory implements PartitionDdlFactory {
 		MySqlPartitionKeys.Key key;
 		try {
 			key = MySqlPartitionKeys.recognize(parent);
-		} catch (dev.sqlapp.data.db.partition.PartitionKey.UnsupportedKeyException e) {
+		} catch (dev.sqlapp.data.db.maintenance.partition.PartitionKey.UnsupportedKeyException e) {
 			throw new IllegalArgumentException(
 					"The partition key of " + parent.getName() + " is not supported: " + e.getMessage(), e);
 		}

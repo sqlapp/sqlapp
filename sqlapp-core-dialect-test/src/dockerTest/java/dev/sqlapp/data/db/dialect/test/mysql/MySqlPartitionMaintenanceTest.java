@@ -47,14 +47,14 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionApplySupport;
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
-import dev.sqlapp.data.db.partition.PartitionApplier;
-import dev.sqlapp.data.db.partition.PartitionApplyOptions;
-import dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
-import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
-import dev.sqlapp.data.db.partition.PartitionParentApplyResult.Status;
-import dev.sqlapp.data.db.partition.PartitionPlanIssue;
-import dev.sqlapp.data.db.partition.PartitionPolicy;
-import dev.sqlapp.data.db.partition.PartitionPolicyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplier;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplyOptions;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.FailureKind;
+import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult.Status;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**

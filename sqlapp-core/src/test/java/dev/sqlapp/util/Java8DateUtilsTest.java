@@ -35,19 +35,19 @@ public class Java8DateUtilsTest {
 
 	@Test
 	public void testTruncateMilisecondLocalDateTime() {
-		LocalDateTime date = JavaTimeUtils.truncateMilisecond(LocalDateTime.now());
+		LocalDateTime date = JavaTimeUtils.truncateMillisecond(LocalDateTime.now());
 		assertEquals(0, date.getNano());
 	}
 
 	@Test
 	public void testTruncateMilisecondOffsetDateTime() {
-		OffsetDateTime date = JavaTimeUtils.truncateMilisecond(OffsetDateTime.now());
+		OffsetDateTime date = JavaTimeUtils.truncateMillisecond(OffsetDateTime.now());
 		assertEquals(0, date.getNano());
 	}
 
 	@Test
 	public void testTruncateMilisecondZonedDateTime() {
-		ZonedDateTime date = JavaTimeUtils.truncateMilisecond(ZonedDateTime.now());
+		ZonedDateTime date = JavaTimeUtils.truncateMillisecond(ZonedDateTime.now());
 		assertEquals(0, date.getNano());
 	}
 

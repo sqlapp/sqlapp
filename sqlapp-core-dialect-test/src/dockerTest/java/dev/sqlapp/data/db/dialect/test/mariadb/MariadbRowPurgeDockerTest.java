@@ -11,7 +11,7 @@ import org.mariadb.jdbc.MariaDbDataSource;
 import org.testcontainers.mariadb.MariaDBContainer;
 
 import dev.sqlapp.data.db.dialect.test.RowPurgeDockerScenarios;
-import dev.sqlapp.data.db.purge.RowPurgePlanIssue;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
 
 /**
  * Row purge through the plan and apply commands on MariaDB 10.5, before ignored

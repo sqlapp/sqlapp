@@ -18,11 +18,11 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
-import dev.sqlapp.data.db.partition.ExistingPartition;
-import dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
-import dev.sqlapp.data.db.partition.PartitionBound;
-import dev.sqlapp.data.db.partition.PartitionBoundValue;
-import dev.sqlapp.data.db.partition.PartitionDdlFactory.DetachMode;
+import dev.sqlapp.data.db.maintenance.partition.ExistingPartition;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.FailureKind;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBoundValue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory.DetachMode;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Partition;

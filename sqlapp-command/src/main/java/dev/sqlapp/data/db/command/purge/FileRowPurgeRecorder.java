@@ -9,12 +9,12 @@ import java.util.Map;
 import dev.sqlapp.data.db.command.maintenance.MaintenanceRunFiles;
 import dev.sqlapp.data.db.maintenance.MaintenanceRun;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
-import dev.sqlapp.data.db.purge.RowPurgeApplyResult;
-import dev.sqlapp.data.db.purge.RowPurgeCutoff;
-import dev.sqlapp.data.db.purge.RowPurgePlanIssue;
-import dev.sqlapp.data.db.purge.RowPurgePolicyResult;
-import dev.sqlapp.data.db.purge.RowPurgeRunRecorder;
-import dev.sqlapp.data.db.purge.RowPurgeTableResult;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeApplyResult;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeCutoff;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicyResult;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeRunRecorder;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeTableResult;
 
 /**
  * Writes the records of a row purge apply into the run directory of the

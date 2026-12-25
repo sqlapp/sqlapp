@@ -5,11 +5,11 @@ import java.util.List;
 
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
-import dev.sqlapp.data.db.partition.PartitionApprovedPlan;
-import dev.sqlapp.data.db.partition.PartitionApprovedPlan.ApprovedOperation;
-import dev.sqlapp.data.db.partition.PartitionApprovedPlan.ApprovedParent;
-import dev.sqlapp.data.db.partition.PartitionPlanReport;
-import dev.sqlapp.data.db.partition.PartitionPrecondition;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApprovedPlan;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApprovedPlan.ApprovedOperation;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApprovedPlan.ApprovedParent;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanReport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPrecondition;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 import tools.jackson.core.JacksonException;

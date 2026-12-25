@@ -11,7 +11,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import dev.sqlapp.data.db.datatype.DataType;
-import dev.sqlapp.data.db.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Partitioning;
 import dev.sqlapp.data.schemas.PartitioningType;
@@ -55,7 +55,7 @@ public final class Db2PartitionKeys {
 		/**
 		 * Converts a Db2 catalog bound value (from {@code SYSCAT.DATAPARTITIONS}) to an
 		 * ISO literal accepted by
-		 * {@link dev.sqlapp.data.db.partition.StrictPartitionValueParser}.
+		 * {@link dev.sqlapp.data.db.maintenance.partition.StrictPartitionValueParser}.
 		 *
 		 * @param catalogValue raw {@code LOWVALUE} or {@code HIGHVALUE}
 		 * @return ISO date or date-time literal

@@ -40,12 +40,12 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-import javax.persistence.GeneratedValue;
-import javax.persistence.GenerationType;
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
-import javax.validation.constraints.Size;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.datatype.DataType;
@@ -1045,13 +1045,13 @@ public class SimpleBeanUtils {
 		final Annotation[] classAnnotations = clazz.getAnnotations();
 		final Map<String, Annotation[]> annotationMap = SimpleBeanUtils.getPropertyAnnotationMap(clazz);
 		final Table table = new Table();
-		final Optional<javax.persistence.Table> optionalTable = getAnnotation(javax.persistence.Table.class,
+		final Optional<jakarta.persistence.Table> optionalTable = getAnnotation(jakarta.persistence.Table.class,
 				classAnnotations);
-		javax.persistence.Index[] jpaIndexes = null;
-		javax.persistence.UniqueConstraint[] jpaUcs = null;
+		jakarta.persistence.Index[] jpaIndexes = null;
+		jakarta.persistence.UniqueConstraint[] jpaUcs = null;
 		final Map<String, Column> nameColumnMap = CommonUtils.linkedMap();
 		if (optionalTable.isPresent()) {
-			final javax.persistence.Table pTable = optionalTable.get();
+			final jakarta.persistence.Table pTable = optionalTable.get();
 			table.setName(pTable.name());
 			table.setSchemaName(pTable.name());
 			table.setCatalogName(pTable.catalog());
@@ -1095,10 +1095,10 @@ public class SimpleBeanUtils {
 					column.setArrayDimensionUpperBound(max);
 				}
 			}
-			final Optional<javax.persistence.Column> optionalColumn = getAnnotation(javax.persistence.Column.class,
+			final Optional<jakarta.persistence.Column> optionalColumn = getAnnotation(jakarta.persistence.Column.class,
 					annotations);
 			if (optionalColumn.isPresent()) {
-				final javax.persistence.Column jpaColumn = optionalColumn.get();
+				final jakarta.persistence.Column jpaColumn = optionalColumn.get();
 				if (!CommonUtils.isEmpty(jpaColumn.name())) {
 					column.setName(jpaColumn.name());
 				}
@@ -1142,7 +1142,7 @@ public class SimpleBeanUtils {
 			table.getConstraints().add(uc);
 		}
 		if (jpaIndexes != null) {
-			for (final javax.persistence.Index jpaIndex : jpaIndexes) {
+			for (final jakarta.persistence.Index jpaIndex : jpaIndexes) {
 				if (CommonUtils.isEmpty(jpaIndex.columnList())) {
 					continue;
 				}
@@ -1155,8 +1155,8 @@ public class SimpleBeanUtils {
 				table.getIndexes().add(index);
 			}
 		}
-		if (jpaIndexes != null) {
-			for (final javax.persistence.UniqueConstraint jpaUc : jpaUcs) {
+		if (jpaUcs != null) {
+			for (final jakarta.persistence.UniqueConstraint jpaUc : jpaUcs) {
 				if (CommonUtils.isEmpty(jpaUc.columnNames())) {
 					continue;
 				}

@@ -28,10 +28,10 @@ import com.github.dockerjava.api.model.Ports.Binding;
 import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
 import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
-import dev.sqlapp.data.db.purge.CountMode;
-import dev.sqlapp.data.db.purge.RowPurgePlanIssue;
-import dev.sqlapp.data.db.purge.RowPurgePolicyResult;
-import dev.sqlapp.data.db.purge.RowPurgeTableResult;
+import dev.sqlapp.data.db.maintenance.purge.CountMode;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicyResult;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeTableResult;
 
 /**
  * Row purge through the plan and apply commands on PostgreSQL: regular and

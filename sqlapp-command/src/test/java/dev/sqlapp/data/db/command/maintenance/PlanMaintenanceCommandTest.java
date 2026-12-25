@@ -19,9 +19,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import dev.sqlapp.data.db.command.test.AbstractDbCommandTest;
 import dev.sqlapp.data.db.dialect.DialectResolver;
-import dev.sqlapp.data.db.partition.PartitionInterval;
-import dev.sqlapp.data.db.partition.PartitionPolicy;
-import dev.sqlapp.data.db.partition.PartitionPolicyResult.Status;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInterval;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult.Status;
 import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.db.command.exceptions.CommandException;

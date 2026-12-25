@@ -25,8 +25,8 @@ import java.util.Set;
 
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
-import dev.sqlapp.data.db.partition.PartitionApplySupport;
-import dev.sqlapp.data.db.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.PartitioningType;
 import dev.sqlapp.data.schemas.Table;
@@ -578,7 +578,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	 */
 	@Override
 	public void executeDetach(Connection connection, TableIdentity parent,
-			dev.sqlapp.data.db.partition.PlannedPartition detach, List<String> executed) throws SQLException {
+			dev.sqlapp.data.db.maintenance.partition.PlannedPartition detach, List<String> executed) throws SQLException {
 		List<dev.sqlapp.data.db.sql.SqlOperation> sql = detach.sql();
 		if (sql.size() != 6) {
 			throw new SQLException("A MySQL detach has 6 statements, not " + sql.size(), "HY000");

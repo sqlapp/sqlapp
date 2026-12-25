@@ -35,8 +35,8 @@ import org.testcontainers.mysql.MySQLContainer;
 import com.mysql.cj.jdbc.MysqlDataSource;
 import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
 import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
-import dev.sqlapp.data.db.partition.PartitionExpiryResult.Status;
-import dev.sqlapp.data.db.partition.PartitionParentApplyResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult.Status;
+import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 
 /**

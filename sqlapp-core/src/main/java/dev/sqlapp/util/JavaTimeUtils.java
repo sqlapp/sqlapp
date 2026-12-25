@@ -97,7 +97,7 @@ public final class JavaTimeUtils {
 	 * @param date 日付
 	 * @return 時刻情報を切り捨てた日付
 	 */
-	public static LocalTime truncateMilisecond(final LocalTime date) {
+	public static LocalTime truncateMillisecond(final LocalTime date) {
 		if (date == null) {
 			return null;
 		}
@@ -110,7 +110,7 @@ public final class JavaTimeUtils {
 	 * @param date 日付
 	 * @return 時刻情報を切り捨てた日付
 	 */
-	public static LocalDateTime truncateMilisecond(final LocalDateTime date) {
+	public static LocalDateTime truncateMillisecond(final LocalDateTime date) {
 		if (date == null) {
 			return null;
 		}
@@ -123,7 +123,7 @@ public final class JavaTimeUtils {
 	 * @param date 日付
 	 * @return 時刻情報を切り捨てた日付
 	 */
-	public static OffsetDateTime truncateMilisecond(final OffsetDateTime date) {
+	public static OffsetDateTime truncateMillisecond(final OffsetDateTime date) {
 		if (date == null) {
 			return null;
 		}
@@ -136,7 +136,7 @@ public final class JavaTimeUtils {
 	 * @param date 日付
 	 * @return 時刻情報を切り捨てた日付
 	 */
-	public static ZonedDateTime truncateMilisecond(final ZonedDateTime date) {
+	public static ZonedDateTime truncateMillisecond(final ZonedDateTime date) {
 		if (date == null) {
 			return null;
 		}

@@ -20,20 +20,20 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.oracle.DialectHolder;
-import dev.sqlapp.data.db.partition.DefaultRowMovePolicy;
-import dev.sqlapp.data.db.partition.ExistingPartition;
-import dev.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
-import dev.sqlapp.data.db.partition.PartitionBound;
-import dev.sqlapp.data.db.partition.PartitionBoundValue;
-import dev.sqlapp.data.db.partition.PartitionDdlFactory;
-import dev.sqlapp.data.db.partition.PartitionExpiry;
-import dev.sqlapp.data.db.partition.PartitionInterval;
-import dev.sqlapp.data.db.partition.PartitionKey;
-import dev.sqlapp.data.db.partition.PartitionMaintenance;
-import dev.sqlapp.data.db.partition.PartitionMaintenanceResult;
-import dev.sqlapp.data.db.partition.PartitionPlanOptions;
-import dev.sqlapp.data.db.partition.PartitionPolicy;
-import dev.sqlapp.data.db.partition.PartitionPolicyResult;
+import dev.sqlapp.data.db.maintenance.partition.DefaultRowMovePolicy;
+import dev.sqlapp.data.db.maintenance.partition.ExistingPartition;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.FailureKind;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBoundValue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiry;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInterval;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionMaintenance;
+import dev.sqlapp.data.db.maintenance.partition.PartitionMaintenanceResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanOptions;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Catalog;
@@ -314,22 +314,22 @@ class OraclePartitionMaintenanceUnitTest {
 				"APP", "EVENTS");
 
 		java.sql.Connection beforeExchange = oracleDetachStateConnection(1001L, 2002L, false, true);
-		dev.sqlapp.data.db.partition.PartitionApplySupport.PartitionState s1 = support.partitionState(beforeExchange,
+		dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.PartitionState s1 = support.partitionState(beforeExchange,
 				parent, "APP", "EVENTS_P202601");
-		assertEquals(dev.sqlapp.data.db.partition.PartitionApplySupport.PartitionState.Kind.DETACH_PENDING, s1.kind());
+		assertEquals(dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.PartitionState.Kind.DETACH_PENDING, s1.kind());
 		assertEquals(1001L, s1.id());
 
 		java.sql.Connection afterExchange = oracleDetachStateConnection(2002L, 1001L, true, false);
-		dev.sqlapp.data.db.partition.PartitionApplySupport.PartitionState s2 = support.partitionState(afterExchange,
+		dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.PartitionState s2 = support.partitionState(afterExchange,
 				parent, "APP", "EVENTS_P202601");
-		assertEquals(dev.sqlapp.data.db.partition.PartitionApplySupport.PartitionState.Kind.DETACH_PENDING, s2.kind());
+		assertEquals(dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.PartitionState.Kind.DETACH_PENDING, s2.kind());
 		assertEquals(1001L, s2.id());
 
 		// Originally empty partition after EXCHANGE (both empty, IDs swapped)
 		java.sql.Connection afterEmptyExchange = oracleDetachStateConnection(2002L, 1001L, false, false);
-		dev.sqlapp.data.db.partition.PartitionApplySupport.PartitionState s3 = support
+		dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.PartitionState s3 = support
 				.partitionState(afterEmptyExchange, parent, "APP", "EVENTS_P202601");
-		assertEquals(dev.sqlapp.data.db.partition.PartitionApplySupport.PartitionState.Kind.DETACH_PENDING, s3.kind());
+		assertEquals(dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.PartitionState.Kind.DETACH_PENDING, s3.kind());
 		assertEquals(1001L, s3.id());
 	}
 
@@ -343,26 +343,26 @@ class OraclePartitionMaintenanceUnitTest {
 		// object privilege -> DENIED
 		java.sql.Connection missingLock = oraclePrivilegeConnection("MAINT",
 				java.util.Set.of("ALTER ANY TABLE", "CREATE ANY TABLE"), false);
-		dev.sqlapp.data.db.partition.PartitionApplySupport.PermissionCheck denied = support
+		dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.PermissionCheck denied = support
 				.checkDetachPermissions(missingLock, parent, "APP");
-		assertEquals(dev.sqlapp.data.db.partition.PartitionApplySupport.PermissionCheck.Result.DENIED, denied.result());
+		assertEquals(dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.PermissionCheck.Result.DENIED, denied.result());
 		assertTrue(denied.message().contains("LOCK ANY TABLE"), denied.message());
 
 		// Granted via LOCK ANY TABLE
 		java.sql.Connection withLockAny = oraclePrivilegeConnection("MAINT",
 				java.util.Set.of("ALTER ANY TABLE", "CREATE ANY TABLE", "LOCK ANY TABLE"), false);
-		assertEquals(dev.sqlapp.data.db.partition.PartitionApplySupport.PermissionCheck.Result.GRANTED,
+		assertEquals(dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.PermissionCheck.Result.GRANTED,
 				support.checkDetachPermissions(withLockAny, parent, "APP").result());
 
 		// Granted via non-READ object privilege on the table
-		dev.sqlapp.data.db.partition.PartitionApplySupport.PermissionCheck withObjPriv = support.checkDetachPermissions(
+		dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.PermissionCheck withObjPriv = support.checkDetachPermissions(
 				oraclePrivilegeConnection("MAINT", java.util.Set.of("ALTER ANY TABLE", "CREATE ANY TABLE"), true),
 				parent, "APP");
-		assertEquals(dev.sqlapp.data.db.partition.PartitionApplySupport.PermissionCheck.Result.GRANTED,
+		assertEquals(dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.PermissionCheck.Result.GRANTED,
 				withObjPriv.result());
 
 		// Schema owner needs no extra system privileges
-		assertEquals(dev.sqlapp.data.db.partition.PartitionApplySupport.PermissionCheck.Result.GRANTED, support
+		assertEquals(dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.PermissionCheck.Result.GRANTED, support
 				.checkDetachPermissions(oraclePrivilegeConnection("APP", java.util.Set.of(), false), parent, "APP")
 				.result());
 	}
@@ -430,7 +430,7 @@ class OraclePartitionMaintenanceUnitTest {
 				"APP", "EVENTS");
 		List<String> executedSqls = new java.util.ArrayList<>();
 		java.sql.Connection conn = oracleDetachGuardConnection(executedSqls);
-		dev.sqlapp.data.db.partition.PlannedPartition detach = new dev.sqlapp.data.db.partition.PlannedPartition("APP",
+		dev.sqlapp.data.db.maintenance.partition.PlannedPartition detach = new dev.sqlapp.data.db.maintenance.partition.PlannedPartition("APP",
 				"EVENTS_P202601",
 				PartitionBound.range(List.of(PartitionBoundValue.minValue()),
 						List.of(PartitionBoundValue.of("2026-02-01")), null),
@@ -456,7 +456,7 @@ class OraclePartitionMaintenanceUnitTest {
 				"APP", "EVENTS");
 		List<String> executed = new java.util.ArrayList<>();
 		java.sql.Connection conn = oracleDetachStateConnection(2002L, 1001L, false, false);
-		dev.sqlapp.data.db.partition.PlannedPartition detach = new dev.sqlapp.data.db.partition.PlannedPartition("APP",
+		dev.sqlapp.data.db.maintenance.partition.PlannedPartition detach = new dev.sqlapp.data.db.maintenance.partition.PlannedPartition("APP",
 				"EVENTS_P202601",
 				PartitionBound.range(
 						List.of(PartitionBoundValue.minValue()), List.of(PartitionBoundValue.of("2026-02-01")), null),

@@ -361,17 +361,17 @@ public class Informix extends Dialect {
 	}
 
 	@Override
-	public dev.sqlapp.data.db.partition.PartitionInspector createPartitionInspector() {
+	public dev.sqlapp.data.db.maintenance.partition.PartitionInspector createPartitionInspector() {
 		return new dev.sqlapp.data.db.dialect.informix.partition.InformixPartitionInspector();
 	}
 
 	@Override
-	public dev.sqlapp.data.db.partition.PartitionDdlFactory createPartitionDdlFactory() {
+	public dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory createPartitionDdlFactory() {
 		return new dev.sqlapp.data.db.dialect.informix.partition.InformixPartitionDdlFactory(this);
 	}
 
 	@Override
-	public dev.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
+	public dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport createPartitionApplySupport() {
 		return new dev.sqlapp.data.db.dialect.informix.partition.InformixPartitionApplySupport();
 	}
 }

@@ -86,7 +86,7 @@ public class Yugabyte11 extends Postgres110 {
 	 * Row purge is not verified on YugabyteDB; PostgreSQL behavior is not assumed.
 	 */
 	@Override
-	public dev.sqlapp.data.db.purge.RowPurgeSupport createRowPurgeSupport() {
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return null;
 	}
 }

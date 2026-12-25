@@ -17,8 +17,8 @@ import org.testcontainers.mysql.MySQLContainer;
 import com.mysql.cj.jdbc.MysqlDataSource;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import dev.sqlapp.data.db.dialect.test.RowPurgeDockerScenarios;
-import dev.sqlapp.data.db.purge.RowPurgePlanIssue;
-import dev.sqlapp.data.db.purge.RowPurgePolicyResult;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicyResult;
 
 /**
  * Row purge through the plan and apply commands on MySQL 8.4:

@@ -17,10 +17,10 @@ import java.util.Map;
 import java.util.Objects;
 
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
-import dev.sqlapp.data.db.partition.DefaultPartitionRows;
+import dev.sqlapp.data.db.maintenance.partition.DefaultPartitionRows;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
-import dev.sqlapp.data.db.partition.PartitionApplySupport;
-import dev.sqlapp.data.db.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 
 /**
  * PostgreSQL operations of applying partition maintenance.

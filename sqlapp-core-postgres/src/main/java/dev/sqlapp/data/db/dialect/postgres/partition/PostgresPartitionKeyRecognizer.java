@@ -12,8 +12,8 @@ import java.util.regex.Pattern;
 import dev.sqlapp.data.db.dialect.postgres.partition.PostgresNodeTree.Atom;
 import dev.sqlapp.data.db.dialect.postgres.partition.PostgresNodeTree.Node;
 import dev.sqlapp.data.db.dialect.postgres.partition.PostgresNodeTree.NodeList;
-import dev.sqlapp.data.db.partition.PartitionInterval;
-import dev.sqlapp.data.db.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInterval;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 
 /**
  * Recognizes a partition key of one expression that partition maintenance
