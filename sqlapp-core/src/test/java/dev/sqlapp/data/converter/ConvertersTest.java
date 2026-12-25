@@ -21,8 +21,11 @@ package dev.sqlapp.data.converter;
 
 import static dev.sqlapp.util.CommonUtils.newTimestamp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
@@ -30,6 +33,7 @@ import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -45,6 +49,90 @@ import dev.sqlapp.util.DateUtils;
 import dev.sqlapp.util.JavaTimeUtils;
 
 public class ConvertersTest extends TestCaseBase {
+	private static class ParentValue {
+	}
+
+	private static class ChildValue extends ParentValue {
+	}
+
+	@Test
+	void sharedDefaultRemainsConfigurableAndLocalRegistriesRemainIndependent() {
+		Converters shared = Converters.getDefault();
+		Map<Class<?>, Converter<?>> original = shared.getConverterMap();
+		Converters local = new Converters();
+		Converter<?> localFallback = local.getConverter(ChildValue.class);
+		Converter<?> converter = new DefaultConverter();
+		try {
+			shared.put(ParentValue.class, converter);
+			assertSame(converter, Converters.getDefault().getConverter(ChildValue.class));
+			assertSame(localFallback, local.getConverter(ChildValue.class));
+		} finally {
+			shared.setConverterMap(original);
+		}
+	}
+
+	@Test
+	void registrySnapshotCannotBeMutatedAndDoesNotFollowRegistrations() {
+		Converters converters = new Converters();
+		Map<Class<?>, Converter<?>> snapshot = converters.getConverterMap();
+		assertThrows(UnsupportedOperationException.class, () -> snapshot.clear());
+		Converter<?> converter = new DefaultConverter();
+		converters.put(ParentValue.class, converter);
+		assertFalse(snapshot.containsKey(ParentValue.class));
+		assertSame(converter, converters.getConverter(ParentValue.class));
+	}
+
+	@Test
+	void registrationInvalidatesMissingAndInheritedLookups() {
+		Converters converters = new Converters();
+		converters.getConverter(ChildValue.class);
+		Converter<?> first = new DefaultConverter();
+		converters.put(ParentValue.class, first);
+		assertSame(first, converters.getConverter(ChildValue.class));
+		assertFalse(converters.getConverterMap().containsKey(ChildValue.class));
+		Converter<?> second = new DefaultConverter();
+		converters.put(ParentValue.class, second);
+		assertSame(second, converters.getConverter(ChildValue.class));
+		Converter<?> exact = new DefaultConverter();
+		converters.put(ChildValue.class, exact);
+		converters.put(ParentValue.class, first);
+		assertSame(exact, converters.getConverter(ChildValue.class));
+	}
+
+	@Test
+	void replacementCopiesRegistrationsAndInvalidatesBothLookupCaches() {
+		Converters converters = new Converters();
+		Converter<?> first = new DefaultConverter();
+		converters.put(ParentValue.class, first);
+		assertSame(first, converters.getConverter(ChildValue.class));
+		converters.setConverterMap(Map.of());
+		Converter<?> fallback = converters.getConverter(ChildValue.class);
+		Converter<?> second = new DefaultConverter();
+		Map<Class<?>, Converter<?>> registrations = new HashMap<>();
+		registrations.put(ParentValue.class, second);
+		converters.setConverterMap(registrations);
+		registrations.clear();
+		assertSame(second, converters.getConverter(ChildValue.class));
+		converters.setConverterMap(Map.of());
+		assertSame(fallback, converters.getConverter(ChildValue.class));
+	}
+
+	@Test
+	void invalidRegistrationsLeaveExistingRegistryUnchanged() {
+		Converters converters = new Converters();
+		Map<Class<?>, Converter<?>> before = converters.getConverterMap();
+		assertThrows(NullPointerException.class, () -> converters.setConverterMap(null));
+		Map<Class<?>, Converter<?>> invalid = new HashMap<>();
+		invalid.put(ParentValue.class, null);
+		assertThrows(NullPointerException.class, () -> converters.setConverterMap(invalid));
+		invalid.clear();
+		invalid.put(null, new DefaultConverter());
+		assertThrows(NullPointerException.class, () -> converters.setConverterMap(invalid));
+		assertThrows(NullPointerException.class, () -> converters.put(ParentValue.class, null));
+		assertThrows(NullPointerException.class, () -> converters.put((Class<?>) null, new DefaultConverter()));
+		assertEquals(before, converters.getConverterMap());
+	}
+
 	/**
 	 * テスト開始時に状態を初期化します。
 	 */

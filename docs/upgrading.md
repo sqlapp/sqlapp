@@ -8,6 +8,18 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Converter registry mutations
+
+`Converters.getConverterMap()` now returns an unmodifiable snapshot instead of
+a mutable internal map, and excludes cached inherited-type lookups. Replace map
+mutations with `put(...)` or `setConverterMap(...)`. The latter copies its input
+and replaces all registrations; subsequent input-map changes have no effect.
+Both mutation methods invalidate lookup caches and reject null keys or converters;
+bulk replacement also rejects a null map. Converter instances remain mutable.
+Configure the shared default before conversion work starts; concurrent
+reconfiguration is not supported.
+
+
 ## Namespace and website migration
 
 All Java packages move from `com.sqlapp` to `dev.sqlapp`. Recompile applications

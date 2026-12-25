@@ -40,6 +40,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Calendar;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
@@ -74,6 +75,7 @@ public class Converters implements Serializable {
 	private static final long serialVersionUID = -7044716555455402735L;
 
 	private Map<Class<?>, Converter<?>> converterMap = new ConcurrentHashMap<>();
+	private final Map<Class<?>, Converter<?>> resolvedConverters = new ConcurrentHashMap<>();
 
 	private static final Converters DEFAULT_CONVERTER = new Converters();
 	/**
@@ -618,6 +620,10 @@ public class Converters implements Serializable {
 
 	@SuppressWarnings("unchecked")
 	protected <T> Converter<T> findConverter(final Class<T> clazz) {
+		final Converter<?> resolved = resolvedConverters.get(clazz);
+		if (resolved != null) {
+			return (Converter<T>) resolved;
+		}
 		Converter<T> converter = null;
 		if (unsupportedClasses.contains(clazz)) {
 			return null;
@@ -633,7 +639,7 @@ public class Converters implements Serializable {
 			}
 		}
 		if (converter != null) {
-			converterMap.put(clazz, converter);
+			resolvedConverters.put(clazz, converter);
 		} else {
 			unsupportedClasses.add(clazz);
 		}
@@ -657,22 +663,41 @@ public class Converters implements Serializable {
 		return candidate.getName().compareTo(current.getName()) < 0;
 	}
 
+	/**
+	 * Returns an unmodifiable snapshot of registered converters, excluding cached
+	 * assignable-type lookups. Converter instances themselves remain configurable.
+	 */
 	public Map<Class<?>, Converter<?>> getConverterMap() {
-		return converterMap;
-	}
-
-	public void setConverterMap(final Map<Class<?>, Converter<?>> converterMap) {
-		this.converterMap = converterMap;
+		return Map.copyOf(converterMap);
 	}
 
 	/**
-	 * 
-	 * @param clazz
-	 * @param converter
+	 * Replaces all registrations with a defensive copy and clears lookup caches.
+	 * Configure before starting conversion work; concurrent reconfiguration is not
+	 * supported. Null maps, keys and converters are rejected before any change.
+	 */
+	public void setConverterMap(final Map<Class<?>, Converter<?>> converterMap) {
+		this.converterMap = new ConcurrentHashMap<>(Objects.requireNonNull(converterMap, "converterMap"));
+		clearLookupCaches();
+	}
+
+	private void clearLookupCaches() {
+		resolvedConverters.clear();
+		unsupportedClasses.clear();
+	}
+
+	/**
+	 * Registers or replaces a converter and invalidates inherited and unsupported
+	 * type lookup caches. Configure before starting conversion work; concurrent
+	 * reconfiguration is not supported.
+	 *
+	 * @param clazz non-null registered type
+	 * @param converter non-null converter
+	 * @return this registry
 	 */
 	public Converters put(final Class<?> clazz, final Converter<?> converter) {
-		getConverterMap().put(clazz, converter);
-		unsupportedClasses.remove(clazz);
+		converterMap.put(Objects.requireNonNull(clazz, "clazz"), Objects.requireNonNull(converter, "converter"));
+		clearLookupCaches();
 		return this;
 	}
 
@@ -696,6 +721,11 @@ public class Converters implements Serializable {
 		return this;
 	}
 
+	/**
+	 * Returns the shared, configurable application default. Apply global settings
+	 * before starting conversion work. Use a new instance for local settings;
+	 * concurrent reconfiguration is not supported.
+	 */
 	public static Converters getDefault() {
 		return DEFAULT_CONVERTER;
 	}

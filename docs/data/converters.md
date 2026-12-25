@@ -7,9 +7,8 @@ collections, JDBC values, and selected date/time types. It is used by sqlapp's
 file and database workflows and can also be called directly from application
 code.
 
-Use a separate instance when changing converter settings. This keeps local
-formatting and default-value choices from affecting code that uses the shared
-default registry.
+Use the shared default registry for application-wide settings, or a separate
+instance for local formatting and default-value choices.
 
 ```java
 import java.math.BigDecimal;
@@ -28,9 +27,21 @@ Number number = converters.convertObject("12.50", Number.class);
 assert number instanceof BigDecimal;
 ```
 
-`Converters.getDefault()` returns the shared default registry. It is suitable
-when the application only uses the built-in behavior. Prefer `new Converters()`
-before replacing converters or changing defaults.
+`Converters.getDefault()` returns the shared, configurable default registry.
+Apply application-wide settings before starting conversion work, for example
+`Converters.getDefault().toIsoDateFormat()`. Use `new Converters()` for local
+settings. Concurrent reconfiguration during conversion work is not supported.
+
+Register or replace individual converters with `put(...)`. Use
+`setConverterMap(...)` to replace all registrations; it copies the supplied map
+and clears lookup caches. Registration also invalidates cached inherited-type
+and unsupported-type lookups. Null maps, keys and converters are rejected before
+changing registrations.
+
+`getConverterMap()` returns an unmodifiable snapshot of registrations, excluding
+cached inherited-type lookups. The converter instances in it remain configurable;
+they are not deep copies. Changing the input map after replacement does not
+change the registry.
 
 ## Common conversion behavior
 
