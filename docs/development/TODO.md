@@ -190,7 +190,9 @@ Public API naming:
   `enabled`), `ReadOnlyProperty.getReadOnly` (`readOnly`), `SchemaModelProperty`
   (`SchemaProperty` is taken by the schema-name property), and
   `IncludedColumnsProperty`/`getIncludedColumns()` with the label and Schema XML
-  element `includedColumns`. `Boolean getReadOnly`/`getStable` stay nullable next
+  element `includedColumns`. Reading the old `enable` attribute or `includes`
+  element fails with a message (`RenamedSchemaXmlNamesTest`).
+  `Boolean getReadOnly`/`getStable` stay nullable next
   to `boolean isCompression`/`isUnlogged`: null means "not specified" and is used
   (HSQLDB `ALTER TABLE ... READ ONLY` only when set, PostgreSQL volatility with a
   nullable `deterministic`). The rule is `Boolean getX` for a tri-state value and

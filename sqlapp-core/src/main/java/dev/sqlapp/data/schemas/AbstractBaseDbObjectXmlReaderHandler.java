@@ -48,6 +48,14 @@ abstract class AbstractBaseDbObjectXmlReaderHandler<T extends AbstractBaseDbObje
 			if (!isAutoRegistProp(prop)) {
 				continue;
 			}
+			final String oldAttribute = RenamedSchemaXmlNames.oldAttribute(prop);
+			if (oldAttribute != null) {
+				register(oldAttribute, RenamedSchemaXmlNames.<T>rejectAttribute(oldAttribute, prop.getLabel()));
+			}
+			final String oldElement = RenamedSchemaXmlNames.oldElement(prop);
+			if (oldElement != null) {
+				registerChild(RenamedSchemaXmlNames.rejectElement(oldElement, prop.getLabel()));
+			}
 			if (isDbObject(prop.getValueClass())) {
 				List<StaxElementHandler> handlers = prop.getXmlHandlers();
 				handlers.forEach(h -> {

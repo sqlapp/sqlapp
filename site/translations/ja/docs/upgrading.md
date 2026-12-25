@@ -438,7 +438,9 @@ Vertica、PostgreSQL、CockroachDBではカタログの`CACHE 1`がキャッシ�
 ## Schemaモデル API の整理 {#schema-model-api-cleanup}
 
 Schema XML の名前が変わります。古い名前を使う保存済み Schema XML は書き換えてください。
-古い名前は読み込まれません。
+古い属性 `enable` や要素 `<includes>` を読むと、既定値(有効、付加列なし)で読み込む代わりに、
+新しい名前を示すメッセージで失敗します。属性名は大文字と小文字を区別せずに照合するため、
+`readonly` は引き続き `readOnly` として読まれます。
 
 | 変更前 | 変更後 |
 | --- | --- |

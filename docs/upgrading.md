@@ -601,7 +601,10 @@ fail and ask for an explicit size.
 ## Schema model API cleanup
 
 Schema XML names change. Saved Schema XML that uses the old names must be
-updated; the old names are not read:
+updated. Reading the old attribute `enable` or the element `<includes>` fails
+with a message that names the new name, instead of loading the defaults (enabled,
+no included columns). Attribute names match without case, so `readonly` is still
+read as `readOnly`:
 
 | Before | After |
 | --- | --- |

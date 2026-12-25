@@ -66,7 +66,7 @@ public abstract class AbstractCreateIndexFactory<S extends AbstractSqlBuilder<?>
 	}
 
 	/**
-	 * Whether this factory writes {@link Index#getIncludes()} of the index into the
+	 * Whether this factory writes {@link Index#getIncludedColumns()} of the index into the
 	 * SQL, or rejects them with a message of its own; see
 	 * {@link #handlesWhere(Index)}.
 	 *
