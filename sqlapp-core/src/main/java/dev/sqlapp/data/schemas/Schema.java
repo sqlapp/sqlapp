@@ -213,6 +213,27 @@ public final class Schema extends AbstractNamedObject<Schema>
 	 * 
 	 * @param name
 	 */
+	/**
+	 * Renames this schema. Foreign keys in other schemas that reference a table of
+	 * this schema keep referencing it.
+	 */
+	@Override
+	public Schema setName(String name) {
+		final String originalName = this.getName();
+		if (CommonUtils.eq(originalName, name)) {
+			return this;
+		}
+		if (originalName != null) {
+			for (Table table : getTables()) {
+				for (ForeignKeyConstraint fk : table.getChildRelations()) {
+					fk.relatedTableRenamed(table, originalName, name);
+				}
+			}
+			NamedReferenceRenames.schemaRenamed(this, originalName, name);
+		}
+		return super.setName(name);
+	}
+
 	public Schema(String name) {
 		super(name);
 	}

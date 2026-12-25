@@ -230,7 +230,11 @@ public final class MviewLog extends AbstractSchemaObject<MviewLog> implements Ha
 
 	public Table getMasterTable() {
 		if (this.masterTable != null && masterTable.getParent() == null) {
-			setTableFromParent(masterTable);
+			Table resolved = resolveFromParent(masterTable);
+			if (resolved != masterTable) {
+				this.masterTable = resolved;
+				columns.setTable(resolved);
+			}
 		}
 		return masterTable;
 	}
@@ -245,7 +249,7 @@ public final class MviewLog extends AbstractSchemaObject<MviewLog> implements Ha
 
 	public MviewLog setMasterTable(Table masterTable) {
 		setTableFromParent(masterTable);
-		columns.setTable(masterTable);
+		columns.setTable(this.masterTable);
 		return this;
 	}
 
@@ -261,10 +265,11 @@ public final class MviewLog extends AbstractSchemaObject<MviewLog> implements Ha
 		if (CommonUtils.isEmpty(masterTableName)) {
 			this.setMasterTable(null);
 		} else {
-			if (this.getMasterTable() == null) {
-				this.setMasterTable(new Table());
+			// A new reference: renaming the held table would rename the schema's table.
+			final String schemaName = this.getMasterTableSchemaName();
+			if (!CommonUtils.eq(this.getMasterTableName(), masterTableName)) {
+				this.setMasterTable(new Table(masterTableName).setSchemaName(schemaName));
 			}
-			this.getMasterTable().setName(masterTableName);
 		}
 		return instance();
 	}
@@ -280,30 +285,27 @@ public final class MviewLog extends AbstractSchemaObject<MviewLog> implements Ha
 	@Override
 	public MviewLog setMasterTableSchemaName(String masterTableSchemaName) {
 		if (this.getMasterTable() == null) {
-			this.setMasterTable(new Table());
+			this.setMasterTable(new Table().setSchemaName(masterTableSchemaName));
+		} else if (!CommonUtils.eq(this.getMasterTableSchemaName(), masterTableSchemaName)) {
+			this.setMasterTable(new Table(this.getMasterTableName()).setSchemaName(masterTableSchemaName));
 		}
-		this.getMasterTable().setSchemaName(masterTableSchemaName);
 		return this;
 	}
 
 	private void setTableFromParent(Table masterTable) {
-		if (this.masterTable == masterTable) {
-			return;
+		this.masterTable = masterTable == null ? null : resolveFromParent(masterTable);
+	}
+
+	/**
+	 * Returns the table of the schema that a detached reference names, or the
+	 * reference itself when no such table is reachable.
+	 */
+	private Table resolveFromParent(Table masterTable) {
+		if (masterTable.getParent() != null || masterTable.getName() == null || this.getParent() == null) {
+			return masterTable;
 		}
-		if (this.getParent() == null) {
-			this.masterTable = masterTable;
-			return;
-		}
-		if (this.getParent().getSchema() == null) {
-			this.masterTable = masterTable;
-			return;
-		}
-		Table getTable = this.getParent().getSchema().getTable(masterTable.getName());
-		if (getTable != null) {
-			this.masterTable = getTable;
-			return;
-		}
-		this.masterTable = masterTable;
+		Table getTable = SchemaUtils.getTableOnlyFromParent(masterTable.getSchemaName(), masterTable.getName(), this);
+		return getTable == null ? masterTable : getTable;
 	}
 
 	@Override

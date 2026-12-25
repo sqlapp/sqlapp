@@ -393,7 +393,7 @@ public final class ReferenceColumnCollection extends AbstractNamedObjectCollecti
 				return obj;
 			}
 			if (refColumn.getSchemaName() != null) {
-				schemaName = refColumn.getTableName();
+				schemaName = refColumn.getSchemaName();
 			}
 			if (refColumn.getTableName() != null) {
 				tableName = refColumn.getTableName();

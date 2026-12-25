@@ -593,6 +593,28 @@ public final class ForeignKeyConstraint extends AbstractColumnConstraint<Foreign
 		return instance();
 	}
 
+	/**
+	 * Keeps this key referencing {@code table} after its schema was renamed from
+	 * {@code originalSchemaName} to {@code schemaName}: the target columns are
+	 * bound to the columns of the table, which follow the rename, and an explicit
+	 * target schema name is changed with it.
+	 */
+	void relatedTableRenamed(Table table, String originalSchemaName, String schemaName) {
+		if (CommonUtils.eq(this.relatedTableSchemaName, originalSchemaName)) {
+			this.relatedTableSchemaName = schemaName;
+		}
+		for (ReferenceColumn reference : relatedColumns) {
+			if (reference.isExpression()) {
+				continue;
+			}
+			Column column = table.getColumns().get(reference.getName());
+			if (column != null && reference.getColumn() != column) {
+				reference.setColumn(column);
+			}
+		}
+		relatedColumns.renew();
+	}
+
 	public void forEach(ForeignKeyColumnForEach cons) {
 		int size = this.getColumns().size();
 		for (int i = 0; i < size; i++) {

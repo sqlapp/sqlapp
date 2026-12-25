@@ -23,11 +23,11 @@ import static dev.sqlapp.util.CommonUtils.cast;
 import static dev.sqlapp.util.CommonUtils.cloneMap;
 import static dev.sqlapp.util.CommonUtils.isEmpty;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 import javax.xml.stream.XMLStreamException;
 
@@ -652,146 +652,87 @@ public final class Column extends AbstractColumn<Column>
 
 	@Override
 	public Column setName(final String name) {
-		final String origianlName = this.getName();
-		if (CommonUtils.eq(name, origianlName)) {
+		final String originalName = this.getName();
+		if (CommonUtils.eq(name, originalName)) {
 			return instance();
 		}
 		final Table table = this.getTable();
+		final List<ReferenceColumnCollection> references = new ArrayList<>();
 		if (table != null) {
-			// change child relation
-			final List<ReferenceColumnCollection> childColumnsList = table.getChildRelations().stream()
-					.filter(fk -> fk.getRelatedColumns() != null).filter(obj -> {
-						for (final ReferenceColumn refColumn : obj.getRelatedColumns()) {
-							if (CommonUtils.eq(refColumn.getName(), origianlName)) {
-								return true;
-							}
-						}
-						return false;
-					}).map(fk -> fk.getRelatedColumns()).collect(Collectors.toList());
-			changeReferenceColumnName(origianlName, name, childColumnsList);
-			// change parent relation
-			final List<List<Column>> parentColumnsList = table.getConstraints().getForeignKeyConstraints().stream()
-					.filter(fk -> fk.getColumns() != null).filter(obj -> {
-						for (final Column column : obj.getColumns()) {
-							if (CommonUtils.eq(column.getName(), origianlName)) {
-								return true;
-							}
-						}
-						return false;
-					}).map(fk -> fk.getColumns()).collect(Collectors.toList());
-			changeColumnName(origianlName, name, parentColumnsList);
-			// change index columns
-			final List<ReferenceColumnCollection> indexColumnsList = table.getIndexes().stream().filter(obj -> {
-				for (final ReferenceColumn refColumn : obj.getColumns()) {
-					if (CommonUtils.eq(refColumn.getName(), origianlName)) {
-						return true;
+			// References to this column are bound to it rather than given a copy of
+			// the new name: a bound reference follows later renames too and keeps
+			// the table and schema of its target, which a detached name loses.
+			table.getChildRelations().forEach(fk -> references.add(fk.getRelatedColumns()));
+			table.getConstraints().getForeignKeyConstraints().forEach(fk -> bindColumns(originalName, fk.getColumns()));
+			table.getIndexes().forEach(index -> {
+				references.add(index.getColumns());
+				references.add(index.getIncludes());
+				addPartitioningColumns(index.getPartitioning(), references);
+			});
+			table.getConstraints().getUniqueConstraints().forEach(c -> references.add(c.getColumns()));
+			table.getConstraints().getExcludeConstraints().forEach(c -> references.add(c.getColumns()));
+			table.getConstraints().getNotNullConstraints().forEach(c -> references.add(c.getColumns()));
+			addPartitioningColumns(table.getPartitioning(), references);
+			final Schema schema = table.getAncestor(Schema.class);
+			if (schema != null) {
+				schema.getMviewLogs().forEach(log -> {
+					if (log.getMasterTable() == table) {
+						references.add(log.getColumns());
 					}
-				}
-				return false;
-			}).map(obj -> obj.getColumns()).collect(Collectors.toList());
-			changeReferenceColumnName(origianlName, name, indexColumnsList);
-			// change index include columns
-			final List<ReferenceColumnCollection> indexIncludesColumnsList = table.getIndexes().stream().filter(obj -> {
-				for (final ReferenceColumn refColumn : obj.getIncludes()) {
-					if (CommonUtils.eq(refColumn.getName(), origianlName)) {
-						return true;
-					}
-				}
-				return false;
-			}).map(obj -> obj.getIncludes()).collect(Collectors.toList());
-			changeReferenceColumnName(origianlName, name, indexIncludesColumnsList);
-			// change unique constraint columns
-			final List<ReferenceColumnCollection> ucColumnsList = table.getConstraints().getUniqueConstraints().stream()
-					.filter(obj -> {
-						for (final ReferenceColumn refColumn : obj.getColumns()) {
-							if (CommonUtils.eq(refColumn.getName(), origianlName)) {
-								return true;
-							}
-						}
-						return false;
-					}).map(obj -> obj.getColumns()).collect(Collectors.toList());
-			changeReferenceColumnName(origianlName, name, ucColumnsList);
-			// change unique constraint columns
-			final List<ReferenceColumnCollection> ecColumnsList = table.getConstraints().getExcludeConstraints()
-					.stream().filter(obj -> {
-						for (final ReferenceColumn refColumn : obj.getColumns()) {
-							if (CommonUtils.eq(refColumn.getName(), origianlName)) {
-								return true;
-							}
-						}
-						return false;
-					}).map(obj -> obj.getColumns()).collect(Collectors.toList());
-			changeReferenceColumnName(origianlName, name, ecColumnsList);
-			// change partitioning columns
-			changeReferenceColumnName(origianlName, name, ecColumnsList);
-			if (table.getPartitioning() != null) {
-				changeReferenceColumnName(origianlName, name, table.getPartitioning().getPartitioningColumns());
-				changeReferenceColumnName(origianlName, name, table.getPartitioning().getSubPartitioningColumns());
+				});
 			}
-			// change index partitioning columns
-			table.getIndexes().stream().filter(obj -> obj.getPartitioning() != null).map(obj -> obj.getPartitioning())
-					.forEach(p -> {
-						changeReferenceColumnName(origianlName, name, p.getPartitioningColumns());
-						changeReferenceColumnName(origianlName, name, p.getSubPartitioningColumns());
-					});
+			NamedReferenceRenames.columnRenamed(table, originalName, name, references);
+			references.forEach(columns -> bindReferences(originalName, columns));
 			// change temporal period columns
 			table.getTemporalPeriods().forEach(period -> {
-				if (CommonUtils.eq(period.getStartColumnName(), origianlName)) {
+				if (CommonUtils.eq(period.getStartColumnName(), originalName)) {
 					period.setStartColumnName(name);
 				}
-				if (CommonUtils.eq(period.getEndColumnName(), origianlName)) {
+				if (CommonUtils.eq(period.getEndColumnName(), originalName)) {
 					period.setEndColumnName(name);
 				}
 			});
 			if (table.getSystemVersioning() != null
-					&& CommonUtils.eq(table.getSystemVersioning().getTransactionIdColumnName(), origianlName)) {
+					&& CommonUtils.eq(table.getSystemVersioning().getTransactionIdColumnName(), originalName)) {
 				table.getSystemVersioning().setTransactionIdColumnName(name);
 			}
 		}
 		super.setName(name);
+		// The name lookups of the collections are rebuilt once this column has its
+		// new name.
+		references.forEach(ReferenceColumnCollection::renew);
 		return instance();
 	}
 
-	private void changeReferenceColumnName(final String originalName, final String name,
-			final List<ReferenceColumnCollection> columnsList) {
-		if (CommonUtils.isEmpty(columnsList)) {
+	private static void addPartitioningColumns(final Partitioning partitioning,
+			final List<ReferenceColumnCollection> references) {
+		if (partitioning == null) {
 			return;
 		}
-		columnsList.forEach(cc -> {
-			cc.forEach(c -> {
-				if (CommonUtils.eq(c.getName(), originalName)) {
-					c.setName(name);
-				}
-			});
-		});
-		columnsList.forEach(cc -> {
-			cc.renew();
-		});
+		references.add(partitioning.getPartitioningColumns());
+		references.add(partitioning.getSubPartitioningColumns());
 	}
 
-	private void changeReferenceColumnName(final String originalName, final String name,
-			final ReferenceColumnCollection columns) {
+	private void bindReferences(final String originalName, final ReferenceColumnCollection columns) {
 		if (CommonUtils.isEmpty(columns)) {
 			return;
 		}
 		columns.forEach(c -> {
-			if (CommonUtils.eq(c.getName(), originalName)) {
-				c.setName(name);
+			if (c.getColumn() != this && !c.isExpression() && CommonUtils.eq(c.getName(), originalName)) {
+				c.setColumn(this);
 			}
 		});
-		columns.renew();
 	}
 
-	private void changeColumnName(final String originalName, final String name, final List<List<Column>> columnsList) {
-		if (columnsList == null) {
+	private void bindColumns(final String originalName, final List<Column> columns) {
+		if (columns == null) {
 			return;
 		}
-		columnsList.forEach(cc -> {
-			for (final Column column : cc) {
-				if (column != this && CommonUtils.eq(column.getName(), originalName)) {
-					column.setName(name);
-				}
+		for (int i = 0; i < columns.size(); i++) {
+			final Column column = columns.get(i);
+			if (column != this && CommonUtils.eq(column.getName(), originalName)) {
+				columns.set(i, this);
 			}
-		});
+		}
 	}
 }

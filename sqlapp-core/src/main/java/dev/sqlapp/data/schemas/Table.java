@@ -308,7 +308,21 @@ public class Table extends AbstractSchemaObject<Table>
 				if (versioning != null && CommonUtils.eq(versioning.getHistoryTableName(), originalName)) {
 					versioning.setHistoryTableName(name);
 				}
+				// Bind copies, such as those of a clone, to this table so that they
+				// follow the rename.
+				if (!table.getInherits().isEmpty()) {
+					table.getInherits().renew();
+				}
 			});
+		}
+		Schema schema = this.getAncestor(Schema.class);
+		if (schema != null) {
+			// Resolving the master table binds the log to this table before its old
+			// name stops resolving.
+			schema.getMviewLogs().forEach(MviewLog::getMasterTable);
+		}
+		if (originalName != null) {
+			NamedReferenceRenames.tableRenamed(this, originalName, name);
 		}
 		super.setName(name);
 		if (childRelations != null) {
