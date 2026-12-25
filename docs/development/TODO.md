@@ -48,8 +48,13 @@ Done (2026-12-24):
   and schema object bases, differences, `DbInfo`, `TypeStructure`;
   `SchemaModelSerializationTest`). `BinaryUtils.toObject`/`toBinary(Object)`,
   `FileUtils.readObject`/`writeObject` and `CommonUtils.copy` are removed, and the
-  binary converter no longer Java-serializes unknown objects. The now unused
-  `serialVersionUID` fields of model classes remain to be deleted.
+  binary converter no longer Java-serializes unknown objects. The unused
+  `serialVersionUID` fields of model classes have been deleted, and
+  `Serializable` has also been removed from `Dialect`, `VersionResolver`,
+  `DbDataType*`, JDBC type handlers, `ReaderOptions`, `TableOptions`,
+  `SqlNodeCache`, `BindParameter`, `SqlParameterCollection`, `Node`,
+  `ParametersContext`, `ThreadContext`, `BulkUpsertDuplicateRowSelector`,
+  builders and iterators (2026-12-25).
 
 Decided not to do (2026-12-24):
 
