@@ -65,7 +65,11 @@ In `sqlapp-core`, `DatabaseIdentity` moves to `dev.sqlapp.data.db.maintenance`,
 `MaintenanceRun`, and the session methods of `PartitionApplySupport` move to
 its new parent `MaintenanceSessionSupport`, where `resolveParent` is named
 `resolveTable`. `PartitionPolicyFile` reads only a `partitions` list;
-`MaintenancePolicyFile` reads the whole file.
+`MaintenancePolicyFile` reads the whole file. All partition maintenance classes
+move from `dev.sqlapp.data.db.partition` to
+`dev.sqlapp.data.db.maintenance.partition`, and all row-purge classes move from
+`dev.sqlapp.data.db.purge` to `dev.sqlapp.data.db.maintenance.purge`, alongside
+`dev.sqlapp.data.db.maintenance.index`.
 
 Row purge joins the same tasks; see [Row purge](gradle-plugin/row-purge.md):
 
@@ -633,6 +637,15 @@ Misspelled identifiers are renamed without aliases. Update callers and overrides
 | `Table.writeXmlRowDatas` | `Table.writeRowsXml` |
 | `StaxReader.nextFristStartElement` | `StaxReader.nextFirstStartElement` |
 | `dev.sqlapp.util.Java8DateUtils` | `dev.sqlapp.util.JavaTimeUtils` |
+| `PartitionFunction.PatitionFunctionValues` | `PartitionFunction.PartitionFunctionValues` |
+| `DateUtils.truncateMilisecond`, `JavaTimeUtils.truncateMilisecond`, `MvelUtils.truncateMilisecond` | `truncateMillisecond` |
+
+`SimpleBeanUtils.toTable` now reads Jakarta Persistence (`jakarta.persistence.*`)
+and Jakarta Validation (`jakarta.validation.constraints.*`) annotations instead
+of legacy `javax.persistence.*` and `javax.validation.constraints.*`.
+`sqlapp-core` now depends on `jakarta.persistence:jakarta.persistence-api:3.2.0`
+and `jakarta.validation:jakarta.validation-api:3.1.1`. Update annotated entity
+classes passed to `SimpleBeanUtils.toTable` to Jakarta annotations.
 
 Deprecated members are removed: `StringUtils.snakeToCamelCase` and
 `camelToSnakeCase` (use `snakeToCamel` and `camelToSnake`),

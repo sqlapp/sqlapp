@@ -229,7 +229,17 @@ Lower priority:
   `SchemaUtils.readXml(Path)` returns a new object. Still open:
   `SchemaUtils.readXml(String)` (class path resource, file or URL; about 800
   test calls).
-- [ ] `Mview` could be `MaterializedView` (the Schema XML element changes too).
+- [x] `Mview` (decided 2026-12-25): kept as `Mview` (not renamed to
+  `MaterializedView`) to avoid churning Schema XML elements and all dialect
+  readers/fixtures.
+- [x] `SimpleBeanUtils.toTable` (2026-12-25): migrated from `javax.persistence`
+  and `javax.validation` to `jakarta.persistence:jakarta.persistence-api:3.2.0`
+  and `jakarta.validation:jakarta.validation-api:3.1.1`.
+- [x] Additional misspellings and maintenance packages (2026-12-25): renamed
+  `PartitionFunction.PatitionFunctionValues` to `PartitionFunctionValues`,
+  `truncateMilisecond` to `truncateMillisecond` (`DateUtils`, `JavaTimeUtils`,
+  `MvelUtils`), and moved `dev.sqlapp.data.db.partition` and
+  `dev.sqlapp.data.db.purge` under `dev.sqlapp.data.db.maintenance.*`.
 - [ ] Not incompatible: `javadoc` in `sqlapp-core/build.gradle` excludes
   `**/schemas/**`, so the main public API has no published Javadoc.
 
