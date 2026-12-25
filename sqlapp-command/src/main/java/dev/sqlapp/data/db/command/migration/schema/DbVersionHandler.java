@@ -777,7 +777,7 @@ public class DbVersionHandler {
 			builder.lineBreak().order().by().space().name(getIdColumnName()).space().asc();
 			stmt = connection.prepareStatement(builder.toString());
 			rs = stmt.executeQuery();
-			table.readData(rs);
+			DbUtils.readTableData(rs, table);
 			final Row row = table.newRow();
 			table.getRows().add(0, row);
 		} finally {

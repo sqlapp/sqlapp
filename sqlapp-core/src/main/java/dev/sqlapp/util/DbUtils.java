@@ -38,6 +38,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -45,8 +46,11 @@ import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.sql.SqlOperation;
+import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.DataException;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
+import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.SchemaProperties;
 import dev.sqlapp.data.schemas.Table;
 
@@ -631,6 +635,125 @@ public class DbUtils {
 			table.setName(tableName);
 		} catch (SQLException e) {
 			throw new RuntimeException(e);
+		}
+	}
+
+	/**
+	 * Reads metadata and rows for {@code table} using {@code connection}.
+	 *
+	 * @param connection active JDBC connection
+	 * @param table      target table
+	 */
+	public static void readTable(final Connection connection, final Table table) {
+		try (final Statement stmt = connection.createStatement(ResultSet.TYPE_FORWARD_ONLY,
+				ResultSet.CONCUR_READ_ONLY)) {
+			if (table.getDialect() == null) {
+				final Dialect dialect = DialectResolver.getInstance().getDialect(connection);
+				table.setDialect(dialect);
+			}
+			final List<SqlOperation> ops = table.getDialect().createSqlFactoryRegistry().createSql(table,
+					SqlType.SELECT_TABLE);
+			final SqlOperation op = CommonUtils.first(ops);
+			try (final ResultSet resultSet = stmt.executeQuery(op.getSqlText())) {
+				readTableMetaData(resultSet, table);
+				readTableData(resultSet, table);
+			}
+		} catch (SQLException e) {
+			throw new DataException(e);
+		}
+	}
+
+	/**
+	 * Reads metadata and rows from {@code resultSet} into {@code table}.
+	 *
+	 * @param resultSet open result set
+	 * @param table     target table
+	 */
+	public static void readTable(final ResultSet resultSet, final Table table) {
+		readTableMetaData(resultSet, table);
+		readTableData(resultSet, table);
+	}
+
+	/**
+	 * Reads column and primary key metadata from {@code resultSet} into {@code table}.
+	 *
+	 * @param resultSet open result set
+	 * @param table     target table
+	 */
+	public static void readTableMetaData(final ResultSet resultSet, final Table table) {
+		final Connection connection = getConnection(resultSet);
+		if (table.getDialect() == null) {
+			final Dialect dialect = DialectResolver.getInstance().getDialect(connection);
+			table.setDialect(dialect);
+		}
+		setColumnMetadata(table.getDialect(), resultSet, table);
+		setPrimaryKeyInfo(connection, table);
+	}
+
+	private static Connection getConnection(final ResultSet resultSet) {
+		try {
+			return resultSet.getStatement().getConnection();
+		} catch (SQLException e) {
+			throw new DataException(e);
+		}
+	}
+
+	/**
+	 * Reads rows from {@code resultSet} into {@code table}.
+	 *
+	 * @param resultSet open result set
+	 * @param table     target table
+	 */
+	public static void readTableData(final ResultSet resultSet, final Table table) {
+		readTableData(resultSet, table, row -> table.getRows().add(row));
+	}
+
+	/**
+	 * Reads rows from {@code resultSet} for {@code table} and passes each row to {@code rowHandler}.
+	 *
+	 * @param resultSet  open result set
+	 * @param table      target table
+	 * @param rowHandler consumer invoked for each read row
+	 */
+	public static void readTableData(final ResultSet resultSet, final Table table, final Consumer<Row> rowHandler) {
+		try {
+			final ResultSetMetaData metadata = resultSet.getMetaData();
+			final Column[] columns = new Column[metadata.getColumnCount()];
+			Dialect dialect = table.getDialect();
+			if (dialect == null) {
+				dialect = DialectResolver.getInstance().getDialect(resultSet);
+				table.setDialect(dialect);
+			}
+			for (int i = 1; i <= metadata.getColumnCount(); i++) {
+				String name = metadata.getColumnLabel(i);
+				if (name == null) {
+					name = metadata.getColumnName(i);
+				}
+				Column column = table.getColumns().get(name);
+				if (column == null) {
+					column = new Column(name);
+					final String productDataType = metadata.getColumnTypeName(i);
+					final long precision = metadata.getPrecision(i);
+					final int scale = metadata.getScale(i);
+					if (dialect != null) {
+						dialect.setDbType(productDataType, precision, scale, column);
+					}
+					table.getColumns().add(column);
+				}
+				columns[i - 1] = column;
+			}
+			final int size = columns.length;
+			while (resultSet.next()) {
+				final Row row = table.newRow();
+				for (int i = 1; i <= size; i++) {
+					final Column column = columns[i - 1];
+					final Object obj = resultSet.getObject(i);
+					row.put(column, obj);
+				}
+				rowHandler.accept(row);
+			}
+		} catch (final SQLException e) {
+			throw new DataException(e);
 		}
 	}
 

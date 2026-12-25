@@ -46,7 +46,7 @@ import dev.sqlapp.data.schemas.State;
 import dev.sqlapp.data.schemas.SubPartition;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.TableLink;
-import dev.sqlapp.data.schemas.TableRelationTreeHolder.TableRelation;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.data.schemas.Trigger;
 import dev.sqlapp.data.schemas.Type;
 import dev.sqlapp.data.schemas.TypeBody;

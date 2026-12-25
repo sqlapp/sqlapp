@@ -31,7 +31,7 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.data.schemas.TableRelationTreeHolder;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder;
 import dev.sqlapp.jdbc.sql.BindParameter;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.SqlParser;

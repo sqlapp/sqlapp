@@ -36,6 +36,7 @@ import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.util.DbUtils;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataSession;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataSession.TableOperationMode;
 import com.zaxxer.hikari.HikariDataSource;
@@ -162,7 +163,7 @@ class JdbcTreeDataSessionComplexPKTest extends AbstractDbCommandTest {
 			assertEquals(0, tab1.getRows().size());
 			assertEquals(0, tab1_1.getRows().size());
 			Table table = tab;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			i = 0;
 			assertEquals(3, table.getRows().size());
 			for (Row row : table.getRows()) {
@@ -174,7 +175,7 @@ class JdbcTreeDataSessionComplexPKTest extends AbstractDbCommandTest {
 				i++;
 			}
 			table = tab1;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			assertEquals(6, table.getRows().size());
 			i = 0;
 			for (Row row : table.getRows()) {
@@ -191,7 +192,7 @@ class JdbcTreeDataSessionComplexPKTest extends AbstractDbCommandTest {
 				i++;
 			}
 			table = tab1_1;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			assertEquals(18, table.getRows().size());
 			i = 0;
 			for (Row row : table.getRows()) {
@@ -238,7 +239,7 @@ class JdbcTreeDataSessionComplexPKTest extends AbstractDbCommandTest {
 			assertEquals(0, tab1.getRows().size());
 			assertEquals(0, tab1_1.getRows().size());
 			table = tab;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			i = 0;
 			assertEquals(3, table.getRows().size());
 			for (Row row : table.getRows()) {
@@ -250,7 +251,7 @@ class JdbcTreeDataSessionComplexPKTest extends AbstractDbCommandTest {
 				i++;
 			}
 			table = tab1;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			assertEquals(6, table.getRows().size());
 			i = 0;
 			for (Row row : table.getRows()) {
@@ -267,7 +268,7 @@ class JdbcTreeDataSessionComplexPKTest extends AbstractDbCommandTest {
 				i++;
 			}
 			table = tab1_1;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			assertEquals(18, table.getRows().size());
 			i = 0;
 			for (Row row : table.getRows()) {
@@ -314,7 +315,7 @@ class JdbcTreeDataSessionComplexPKTest extends AbstractDbCommandTest {
 			assertEquals(0, tab1.getRows().size());
 			assertEquals(0, tab1_1.getRows().size());
 			table = tab;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			i = 0;
 			assertEquals(4, table.getRows().size());
 			for (Row row : table.getRows()) {
@@ -326,7 +327,7 @@ class JdbcTreeDataSessionComplexPKTest extends AbstractDbCommandTest {
 				i++;
 			}
 			table = tab1;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			assertEquals(12, table.getRows().size());
 			i = 0;
 			for (Row row : table.getRows()) {
@@ -343,7 +344,7 @@ class JdbcTreeDataSessionComplexPKTest extends AbstractDbCommandTest {
 				i++;
 			}
 			table = tab1_1;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			assertEquals(48, table.getRows().size());
 			i = 0;
 			for (Row row : table.getRows()) {
@@ -390,7 +391,7 @@ class JdbcTreeDataSessionComplexPKTest extends AbstractDbCommandTest {
 			assertEquals(0, tab1.getRows().size());
 			assertEquals(0, tab1_1.getRows().size());
 			table = tab;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			i = 0;
 			assertEquals(5, table.getRows().size());
 			for (Row row : table.getRows()) {
@@ -408,7 +409,7 @@ class JdbcTreeDataSessionComplexPKTest extends AbstractDbCommandTest {
 				i++;
 			}
 			table = tab1;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			assertEquals(20, table.getRows().size());
 			i = 0;
 			for (Row row : table.getRows()) {
@@ -433,7 +434,7 @@ class JdbcTreeDataSessionComplexPKTest extends AbstractDbCommandTest {
 				i++;
 			}
 			table = tab1_1;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			assertEquals(100, table.getRows().size());
 			i = 0;
 			for (Row row : table.getRows()) {

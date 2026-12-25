@@ -25,7 +25,7 @@ import java.util.List;
 
 import dev.sqlapp.data.db.sql.SqlSignature.ColumnsHolder;
 import dev.sqlapp.data.schemas.Column;
-import dev.sqlapp.data.schemas.TableRelationTreeHolder.TableRelation;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.util.AbstractSqlBuilder;
 import dev.sqlapp.util.CommonUtils;
 

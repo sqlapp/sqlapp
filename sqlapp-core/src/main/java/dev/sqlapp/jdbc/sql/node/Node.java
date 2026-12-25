@@ -37,7 +37,7 @@ import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.RowCollection;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.data.schemas.TableRelationTreeHolder.TableRelation;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.exceptions.ExpressionExecutionException;
 import dev.sqlapp.jdbc.sql.BindParameter;
 import dev.sqlapp.jdbc.sql.BindParameterHolder;

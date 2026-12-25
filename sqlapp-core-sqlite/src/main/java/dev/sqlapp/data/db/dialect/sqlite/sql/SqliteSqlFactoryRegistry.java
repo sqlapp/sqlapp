@@ -24,7 +24,7 @@ import dev.sqlapp.data.db.sql.SimpleSqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.Index;
-import dev.sqlapp.data.schemas.TableRelationTreeHolder.TableRelation;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 
 public class SqliteSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 	private java.util.function.Function<Table, String> mergeConflictIndex = table -> null;

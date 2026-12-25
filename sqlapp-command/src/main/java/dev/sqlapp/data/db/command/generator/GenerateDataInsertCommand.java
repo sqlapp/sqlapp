@@ -89,6 +89,7 @@ import dev.sqlapp.jdbc.sql.SqlConverter;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.CommonUtils;
+import dev.sqlapp.util.DbUtils;
 import dev.sqlapp.util.eval.mvel.CachedMvelEvaluator;
 import dev.sqlapp.util.eval.mvel.MvelUtils;
 
@@ -620,7 +621,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 						commitCountHandler.commit(conn);
 					});) {
 				try (final ResultSet resultSet = statement.executeQuery()) {
-					startTable.readMetaData(resultSet);
+					DbUtils.readTableMetaData(resultSet, startTable);
 					while (resultSet.next()) {
 						final Map<String, Object> resultSetValueMap = CommonUtils.upperMap();
 						for (int j = 0; j < startTable.getColumns().size(); j++) {
@@ -737,7 +738,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 								return context;
 							}, conn -> {
 							});) {
-				startTable.readMetaData(resultSet);
+				DbUtils.readTableMetaData(resultSet, startTable);
 				while (resultSet.next()) {
 					final Map<String, Object> resultSetValueMap = CommonUtils.upperMap();
 					for (int j = 0; j < startTable.getColumns().size(); j++) {
@@ -814,7 +815,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 			dialect.setFetchSizeForStream(statement, fetchSize);
 			try (final ResultSet results = statement.executeQuery()) {
 				final Table startTable = new Table();
-				startTable.readMetaData(results);
+				DbUtils.readTableMetaData(results, startTable);
 				while (generated < previewLimit && results.next()) {
 					final Map<String, Object> startValues = CommonUtils.upperMap();
 					for (int j = 0; j < startTable.getColumns().size(); j++) {
@@ -992,7 +993,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 				statement.setFetchSize(fetchSize);
 			}
 			try (final ResultSet resultSet = statement.executeQuery()) {
-				startTable.readMetaData(resultSet);
+				DbUtils.readTableMetaData(resultSet, startTable);
 				final GeneratedRowIterator rows = new GeneratedRowIterator(resultSet, startTable, table, tableConfig,
 						insertSqlNodes, generatedCount, new GeneratorProgress(totalRows, System::nanoTime));
 				table.setRowIteratorHandler(c -> rows);
@@ -1324,7 +1325,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		final JdbcHandler jdbcHandler = dialect.createJdbcHandler(sqlNode, rs -> {
 			boolean first = false;
 			if (table.getColumns().size() == 0) {
-				table.readMetaData(rs);
+				DbUtils.readTableMetaData(rs, table);
 				final StringBuilder builder = new StringBuilder();
 				for (final Column column : table.getColumns()) {
 					builder.append(column.getName());

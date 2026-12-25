@@ -42,7 +42,7 @@ class YsqlUsage {
 ```
 
 Metadata reading does not load row data. Populate `table.getRows()` yourself,
-for example with `table.readData(resultSet)` from an explicitly chosen source
+for example with `DbUtils.readTableData(resultSet, table)` from an explicitly chosen source
 query. The target table must already exist and match the supplied Schema model.
 UPSERT needs a modeled primary/unique conflict key; advanced options can choose
 keys, duplicate handling and insert/update actions. Use the shared

@@ -11,7 +11,7 @@ import dev.sqlapp.data.db.dialect.sqlite.DialectHolder;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.data.schemas.TableRelationTreeHolder;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder;
 import dev.sqlapp.jdbc.sql.SqlParser;
 
 class SqliteSelectRowsTest {

@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.data.schemas.TableRelationTreeHolder;
-import dev.sqlapp.data.schemas.TableRelationTreeHolder.TableRelation;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.exceptions.MissingWhereClauseKeyException;
 import dev.sqlapp.jdbc.sql.SqlParser;
 

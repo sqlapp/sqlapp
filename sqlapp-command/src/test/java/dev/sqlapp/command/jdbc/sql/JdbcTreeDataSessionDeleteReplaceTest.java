@@ -33,6 +33,7 @@ import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.util.DbUtils;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataSession;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataSession.TableOperationMode;
 import com.zaxxer.hikari.HikariDataSource;
@@ -77,8 +78,8 @@ class JdbcTreeDataSessionDeleteReplaceTest extends AbstractDbCommandTest {
 				child.put("ID", 11);
 			});
 
-			parentTable.read(connection);
-			childTable.read(connection);
+			DbUtils.readTable(connection, parentTable);
+			DbUtils.readTable(connection, childTable);
 			assertEquals(2, parentTable.getRows().size());
 			assertEquals(2, childTable.getRows().size());
 			assertTrue(childTable.getRows().stream().noneMatch(row -> Integer.valueOf(11).equals(row.get("ID"))));
@@ -114,8 +115,8 @@ class JdbcTreeDataSessionDeleteReplaceTest extends AbstractDbCommandTest {
 				child.put("TXT", "child-14");
 			});
 
-			parentTable.read(connection);
-			childTable.read(connection);
+			DbUtils.readTable(connection, parentTable);
+			DbUtils.readTable(connection, childTable);
 			assertEquals(2, parentTable.getRows().size());
 			assertEquals("parent-1-replaced",
 					parentTable.getRows().find(row -> Integer.valueOf(1).equals(row.get("ID"))).get("TXT"));

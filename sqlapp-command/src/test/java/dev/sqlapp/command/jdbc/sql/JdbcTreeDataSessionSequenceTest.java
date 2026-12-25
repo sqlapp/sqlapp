@@ -37,6 +37,7 @@ import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.util.DbUtils;
 import dev.sqlapp.data.schemas.function.SQLExceptionConsumer;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataSession;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataSession.TableOperationMode;
@@ -168,7 +169,7 @@ class JdbcTreeDataSessionSequenceTest extends AbstractDbCommandTest {
 					commitCounterHolder[0]);
 			assertTrue(hasRootBatchSizeRows[0]);
 			Table table = tab;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			int i = 0;
 			assertEquals(loop, table.getRows().size());
 			for (Row row : table.getRows()) {
@@ -178,7 +179,7 @@ class JdbcTreeDataSessionSequenceTest extends AbstractDbCommandTest {
 				i++;
 			}
 			table = tab1;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			assertEquals(20, table.getRows().size());
 			i = 0;
 			for (Row row : table.getRows()) {
@@ -192,7 +193,7 @@ class JdbcTreeDataSessionSequenceTest extends AbstractDbCommandTest {
 				i++;
 			}
 			table = tab1_1;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			assertEquals(60, table.getRows().size());
 			i = 0;
 			for (Row row : table.getRows()) {

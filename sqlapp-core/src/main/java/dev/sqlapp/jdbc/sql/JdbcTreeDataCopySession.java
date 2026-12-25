@@ -32,7 +32,7 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.data.schemas.TableRelationTreeHolder.TableRelation;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.jdbc.function.SQLConsumer;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataSession.TableRowConsumer;

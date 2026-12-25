@@ -23,7 +23,7 @@ import static dev.sqlapp.util.CommonUtils.list;
 
 import java.util.List;
 
-import dev.sqlapp.data.schemas.TableRelationTreeHolder.TableRelation;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.util.AbstractSqlBuilder;
 
 /**

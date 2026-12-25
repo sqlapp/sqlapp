@@ -27,6 +27,7 @@ import dev.sqlapp.jdbc.sql.JdbcHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.AbstractSqlBuilder;
 import dev.sqlapp.util.CommonUtils;
+import dev.sqlapp.util.DbUtils;
 import dev.sqlapp.util.FileUtils;
 import dev.sqlapp.util.JsonConverter;
 
@@ -210,7 +211,7 @@ public class JobTable implements Closeable {
 		setParamenter(updateJobKeyStatement, i++, _rootTableNameColumn, getTableName(table));
 		try (ResultSet resultSet = selectStatement.executeQuery()) {
 			Row[] rows = new Row[1];
-			jobTable.readData(resultSet, row -> {
+			DbUtils.readTableData(resultSet, jobTable, row -> {
 				rows[0] = row;
 			});
 			if (rows[0] != null) {

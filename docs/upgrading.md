@@ -10,6 +10,13 @@ production database and does not replace database-vendor upgrade guidance.
 
 ## Module API dependencies, exception hierarchy and command context
 
+- `Table` no longer reads JDBC directly: the `Table(String, ResultSet)` and
+  `Table(String, ResultSet, RowValueConverter)` constructors are removed, and
+  `Table.read(Connection)`, `Table.read(ResultSet)`, `Table.readMetaData(ResultSet)`,
+  `Table.readData(ResultSet)` and `Table.readData(ResultSet, Consumer)` moved to
+  `dev.sqlapp.util.DbUtils` (`readTable`, `readTableMetaData`, `readTableData`).
+  `TableRelationTreeHolder` moved from `dev.sqlapp.data.schemas` to
+  `dev.sqlapp.jdbc.sql`.
 - `dev.sqlapp.util.TextWidthUtils` moved from `sqlapp-core` to
   `dev.sqlapp.elk.util.TextWidthUtils` in `sqlapp-elk-svg`. `sqlapp-core` no
   longer depends on `com.ibm.icu:icu4j`, and `sqlapp-elk-svg` declares `icu4j`

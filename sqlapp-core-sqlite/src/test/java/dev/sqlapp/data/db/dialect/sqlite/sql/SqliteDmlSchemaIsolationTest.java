@@ -154,7 +154,7 @@ class SqliteDmlSchemaIsolationTest {
 					assertFalse(rows.next());
 				}
 			}
-			var holder = new dev.sqlapp.data.schemas.TableRelationTreeHolder(parent, child);
+			var holder = new dev.sqlapp.jdbc.sql.TableRelationTreeHolder(parent, child);
 			for (var table : List.of(child, parent)) {
 				var relation = holder.getTableRelation(table);
 				try (var parameters = registry.createSqlNodes(relation, SqlType.SELECT_BY_ROOT_ROWS).get(0)

@@ -36,6 +36,7 @@ import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.util.DbUtils;
 import dev.sqlapp.data.schemas.function.SQLExceptionConsumer;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataCopySession;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataCopySession.HoldCursorStrategy;
@@ -187,13 +188,13 @@ class JdbcTreeDataCopySessionTest extends AbstractDbCommandTest {
 					}
 				}
 			});
-			tab.read(connection);
-			tab1.read(connection);
-			tab1_1.read(connection);
-			tabTo.read(connection);
-			tab1To.read(connection);
-			tab1_1To.read(connection);
-			tab1_1_1To.read(connection);
+			DbUtils.readTable(connection, tab);
+			DbUtils.readTable(connection, tab1);
+			DbUtils.readTable(connection, tab1_1);
+			DbUtils.readTable(connection, tabTo);
+			DbUtils.readTable(connection, tab1To);
+			DbUtils.readTable(connection, tab1_1To);
+			DbUtils.readTable(connection, tab1_1_1To);
 			assertEquals(0, tab.getRows().size());
 			assertEquals(rowSize1, tabTo.getRows().size());
 			assertEquals(0, tab1.getRows().size());

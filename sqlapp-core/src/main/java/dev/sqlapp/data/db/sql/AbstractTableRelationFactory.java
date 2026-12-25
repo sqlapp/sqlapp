@@ -22,7 +22,7 @@ package dev.sqlapp.data.db.sql;
 import java.util.List;
 
 import dev.sqlapp.data.schemas.Row;
-import dev.sqlapp.data.schemas.TableRelationTreeHolder.TableRelation;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.util.AbstractSqlBuilder;
 
 /**

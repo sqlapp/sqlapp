@@ -33,6 +33,7 @@ import dev.sqlapp.data.db.command.generator.GenerateDataInsertCommand.RowMonitor
 import dev.sqlapp.data.db.command.generator.config.TableGeneratorConfig;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.util.DbUtils;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.CommonUtils;
 import com.zaxxer.hikari.HikariDataSource;
@@ -158,7 +159,7 @@ class GenerateDataConfigAndInsertCommandTest3 extends AbstractGeneratorCommandTe
 			command.run();
 			Table table = new Table("TAB_TYPE");
 			table.setSchemaName("PUBLIC");
-			table.read(ds.getConnection());
+			DbUtils.readTable(ds.getConnection(), table);
 			long i = 0;
 			YearMonth yearMonth = YearMonth.of(2000, 1);
 			for (Row row : table.getRows()) {

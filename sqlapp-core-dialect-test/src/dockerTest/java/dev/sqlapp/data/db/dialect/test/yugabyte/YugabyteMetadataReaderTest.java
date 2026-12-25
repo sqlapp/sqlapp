@@ -3262,7 +3262,7 @@ class YugabyteMetadataReaderTest {
 				for (String name : List.of("parent", "child")) {
 					try (var rows = statement
 							.executeQuery("SELECT * FROM " + schemaName + "." + name + " ORDER BY id")) {
-						original.getTables().get(name).readData(rows);
+						dev.sqlapp.util.DbUtils.readTableData(rows, original.getTables().get(name));
 					}
 				}
 				assertEquals((Object) 1, original.getTables().get("child").getRows().get(0).get("parent_id"),

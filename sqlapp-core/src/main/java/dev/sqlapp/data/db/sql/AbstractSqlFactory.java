@@ -34,7 +34,7 @@ import dev.sqlapp.data.schemas.DbObjectDifferenceCollection;
 import dev.sqlapp.data.schemas.Difference;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.State;
-import dev.sqlapp.data.schemas.TableRelationTreeHolder.TableRelation;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.data.schemas.properties.FormulaProperty;
 import dev.sqlapp.data.schemas.properties.SchemaNameProperty;
 import dev.sqlapp.util.AbstractSqlBuilder;

@@ -17,7 +17,7 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-package dev.sqlapp.data.schemas;
+package dev.sqlapp.jdbc.sql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -35,9 +35,15 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.data.schemas.TableRelationTreeHolder.TableRelation;
+import dev.sqlapp.data.schemas.Catalog;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.ForeignKeyConstraint;
+import dev.sqlapp.data.schemas.Row;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.SchemaUtils;
+import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.exceptions.MultipleRootTablesException;
-import dev.sqlapp.jdbc.sql.CorrelationStrategy;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.util.CommonUtils;
 
 class TableRelationTreeHolderTest {
@@ -75,18 +81,18 @@ class TableRelationTreeHolderTest {
 	void newRowUsesTheSessionDialectBeforeTheTableDialect() {
 		final Table detached = new Table("T");
 		assertNull(detached.getDialect());
-		assertNull(new TableRelation(detached).newRow().getInternalRowId());
+		assertNull(SchemaUtils.getInternalRowId(new TableRelation(detached).newRow()));
 		final TableRelation numbered = new TableRelationTreeHolder(List.of(detached), fk -> true,
 				dialect(CorrelationStrategy.BY_SOURCE_ROWID)).getTableRelation(detached);
-		assertEquals(0, numbered.newRow().getInternalRowId());
-		assertEquals(1, numbered.newRow().getInternalRowId());
+		assertEquals(0, SchemaUtils.getInternalRowId(numbered.newRow()));
+		assertEquals(1, SchemaUtils.getInternalRowId(numbered.newRow()));
 
 		final Table other = new Table("O");
 		final Schema schema = new Schema();
 		schema.getTables().add(other);
 		schema.setDialect(dialect(CorrelationStrategy.BY_SOURCE_ROWID));
-		assertEquals(0, new TableRelation(other).newRow().getInternalRowId());
-		assertNull(new TableRelation(other, dialect(CorrelationStrategy.BY_KEY)).newRow().getInternalRowId());
+		assertEquals(0, SchemaUtils.getInternalRowId(new TableRelation(other).newRow()));
+		assertNull(SchemaUtils.getInternalRowId(new TableRelation(other, dialect(CorrelationStrategy.BY_KEY)).newRow()));
 	}
 
 	private static Row row(final Table table, final Object... values) {

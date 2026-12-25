@@ -35,6 +35,7 @@ import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.util.DbUtils;
 import dev.sqlapp.jdbc.function.SQLConsumer;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataSession;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataSession.TableOperationMode;
@@ -114,7 +115,7 @@ class JdbcTreeDataSessionNormalizationTest extends AbstractDbCommandTest {
 				row.put("ID", "" + i);
 				row.put("CUSTOMER_NAME", "CUSTOMER_NAME_" + i);
 			});
-			customers.read(connection);
+			DbUtils.readTable(connection, customers);
 			assertTrue(customers.getRows().size() > 0);
 			// TEST DATA(PRODUCTS)
 			insert(connection, products, session -> {
@@ -123,7 +124,7 @@ class JdbcTreeDataSessionNormalizationTest extends AbstractDbCommandTest {
 				row.put("ID", "" + i);
 				row.put("PRODUCT_NAME", "PRODUCT_NAME" + i);
 			});
-			products.read(connection);
+			DbUtils.readTable(connection, products);
 			assertTrue(products.getRows().size() > 0);
 			String selectForFlatOrders = """
 					SELECT
@@ -141,7 +142,7 @@ class JdbcTreeDataSessionNormalizationTest extends AbstractDbCommandTest {
 
 				});
 			});
-			flatOrders.read(connection);
+			DbUtils.readTable(connection, flatOrders);
 			assertTrue(flatOrders.getRows().size() > 0);
 			// Normalization
 			JdbcTreeDataSession session = new JdbcTreeDataSession(connection, orders, orderDetails);
@@ -173,8 +174,8 @@ class JdbcTreeDataSessionNormalizationTest extends AbstractDbCommandTest {
 			session.execute(activeSession -> {
 				session.readAll();
 			});
-			orders.read(connection);
-			orderDetails.read(connection);
+			DbUtils.readTable(connection, orders);
+			DbUtils.readTable(connection, orderDetails);
 			assertEquals(3, orders.getRows().size());
 			assertEquals(9, orderDetails.getRows().size());
 		}

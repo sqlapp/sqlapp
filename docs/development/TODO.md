@@ -229,8 +229,12 @@ Module boundaries and dependencies:
 
 Lower priority:
 
-- [ ] The model reads JDBC itself (`Table(ResultSet)`, `Table.read(Connection)`,
-  `TableRelationTreeHolder`).
+- [x] The model reads JDBC itself (2026-12-26): removed the `Table(String, ResultSet)`
+  constructors and moved `Table.read`, `Table.readMetaData` and `Table.readData`
+  to `DbUtils` (`readTable`, `readTableMetaData`, `readTableData`), fixing unnamed
+  column creation and caller-owned `ResultSet` closing (`DbUtilsReadTableTest`).
+  Moved `TableRelationTreeHolder` (and its test) from `dev.sqlapp.data.schemas`
+  to `dev.sqlapp.jdbc.sql`.
 - [x] `loadXml(String)` (2026-12-25) is removed; `loadXml` takes a `Path`,
   `File`, stream or reader and documents that it reads into the object, and
   `SchemaUtils.readXml(Path)` returns a new object. Still open:

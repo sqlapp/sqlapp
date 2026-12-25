@@ -36,6 +36,7 @@ import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.util.DbUtils;
 import dev.sqlapp.data.schemas.function.SQLExceptionConsumer;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataSession;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataSession.TableOperationMode;
@@ -194,7 +195,7 @@ class JdbcTreeDataSessionIdentityTest extends AbstractDbCommandTest {
 			assertEquals(1, commitCounterHolder[0]);
 			assertTrue(hasRootBatchSizeRows[0]);
 			Table table = tab;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			int i = 0;
 			assertEquals(loop, table.getRows().size());
 			for (Row row : table.getRows()) {
@@ -204,7 +205,7 @@ class JdbcTreeDataSessionIdentityTest extends AbstractDbCommandTest {
 				i++;
 			}
 			table = tab1;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			assertEquals(6, table.getRows().size());
 			i = 0;
 			for (Row row : table.getRows()) {
@@ -218,7 +219,7 @@ class JdbcTreeDataSessionIdentityTest extends AbstractDbCommandTest {
 				i++;
 			}
 			table = tab1_1;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			assertEquals(18, table.getRows().size());
 			i = 0;
 			for (Row row : table.getRows()) {
@@ -232,7 +233,7 @@ class JdbcTreeDataSessionIdentityTest extends AbstractDbCommandTest {
 				i++;
 			}
 			table = tab2;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			assertEquals(12, table.getRows().size());
 			i = 0;
 			for (Row row : table.getRows()) {
@@ -246,7 +247,7 @@ class JdbcTreeDataSessionIdentityTest extends AbstractDbCommandTest {
 				i++;
 			}
 			table = tab2_1;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			assertEquals(24, table.getRows().size());
 			i = 0;
 			for (Row row : table.getRows()) {
@@ -305,7 +306,7 @@ class JdbcTreeDataSessionIdentityTest extends AbstractDbCommandTest {
 			assertEquals(2, commitCounterHolder[0]);
 			assertTrue(hasRootBatchSizeRows[0]);
 			table = tab;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			i = 0;
 			assertEquals(loop, table.getRows().size());
 			for (Row row : table.getRows()) {
@@ -315,7 +316,7 @@ class JdbcTreeDataSessionIdentityTest extends AbstractDbCommandTest {
 				i++;
 			}
 			table = tab1;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			assertEquals(6, table.getRows().size());
 			i = 0;
 			for (Row row : table.getRows()) {
@@ -329,7 +330,7 @@ class JdbcTreeDataSessionIdentityTest extends AbstractDbCommandTest {
 				i++;
 			}
 			table = tab1_1;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			assertEquals(18, table.getRows().size());
 			i = 0;
 			for (Row row : table.getRows()) {
@@ -343,7 +344,7 @@ class JdbcTreeDataSessionIdentityTest extends AbstractDbCommandTest {
 				i++;
 			}
 			table = tab2;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			assertEquals(12, table.getRows().size());
 			i = 0;
 			for (Row row : table.getRows()) {
@@ -357,7 +358,7 @@ class JdbcTreeDataSessionIdentityTest extends AbstractDbCommandTest {
 				i++;
 			}
 			table = tab2_1;
-			table.read(connection);
+			DbUtils.readTable(connection, table);
 			assertEquals(24, table.getRows().size());
 			i = 0;
 			for (Row row : table.getRows()) {

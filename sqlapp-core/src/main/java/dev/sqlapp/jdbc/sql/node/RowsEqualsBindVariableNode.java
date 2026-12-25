@@ -29,7 +29,7 @@ import dev.sqlapp.data.db.sql.SqlSignature;
 import dev.sqlapp.data.db.sql.SqlSignature.ColumnsHolder;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
-import dev.sqlapp.data.schemas.TableRelationTreeHolder.TableRelation;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.exceptions.MissingColumnException;
 import dev.sqlapp.jdbc.sql.BindParameterHolder;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;

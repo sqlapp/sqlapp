@@ -17,7 +17,7 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-package dev.sqlapp.data.schemas;
+package dev.sqlapp.jdbc.sql;
 
 import java.io.Closeable;
 import java.sql.PreparedStatement;
@@ -41,13 +41,18 @@ import java.util.function.Predicate;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.sql.SqlSignature;
 import dev.sqlapp.data.db.sql.SqlType;
-import dev.sqlapp.data.schemas.TableRelationTreeHolder.TableRelation;
+import dev.sqlapp.data.schemas.CascadeRule;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.ForeignKeyConstraint;
+import dev.sqlapp.data.schemas.Row;
+import dev.sqlapp.data.schemas.RowOperation;
+import dev.sqlapp.data.schemas.SchemaUtils;
+import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.function.ForeignKeyColumnForEach;
 import dev.sqlapp.exceptions.MultipleRootTablesException;
 import dev.sqlapp.jdbc.function.SQLRunnable;
 import dev.sqlapp.jdbc.function.SQLSupplier;
-import dev.sqlapp.jdbc.sql.SqlParameterCollection;
-import dev.sqlapp.jdbc.sql.StatementHolder;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.AbstractSqlBuilder;
 import dev.sqlapp.util.CommonUtils;
@@ -787,7 +792,7 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 		}
 
 		public void setRowOperation(Row row, RowOperation rowOperation) {
-			row.setRowOperation(rowOperation);
+			Objects.requireNonNull(rowOperation, "rowOperation").setStatus(row);
 		}
 
 		@Override

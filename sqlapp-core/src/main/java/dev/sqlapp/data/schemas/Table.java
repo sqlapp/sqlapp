@@ -26,9 +26,6 @@ import dev.sqlapp.data.schemas.properties.object.ClusteringProperty;
 import static dev.sqlapp.util.CommonUtils.cast;
 import static dev.sqlapp.util.CommonUtils.isEmpty;
 import static dev.sqlapp.util.CommonUtils.list;
-import static dev.sqlapp.util.DbUtils.close;
-import static dev.sqlapp.util.DbUtils.setColumnMetadata;
-import static dev.sqlapp.util.DbUtils.setPrimaryKeyInfo;
 import static dev.sqlapp.util.TableUtils.getAutoIncrementColumn;
 
 import java.io.BufferedOutputStream;
@@ -37,11 +34,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.Writer;
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -57,11 +49,7 @@ import javax.xml.stream.XMLStreamException;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.data.db.dialect.DialectResolver;
-import dev.sqlapp.data.db.sql.SqlOperation;
-import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.function.AddDbObjectPredicate;
-import dev.sqlapp.data.schemas.function.RowValueConverter;
 import dev.sqlapp.data.schemas.properties.CharacterSemanticsProperty;
 import dev.sqlapp.data.schemas.properties.CharacterSetProperty;
 import dev.sqlapp.data.schemas.properties.CollationProperty;
@@ -87,7 +75,6 @@ import dev.sqlapp.data.schemas.properties.object.PartitionParentProperty;
 import dev.sqlapp.data.schemas.properties.object.RowsProperty;
 import dev.sqlapp.data.schemas.properties.object.SystemVersioningProperty;
 import dev.sqlapp.data.schemas.properties.object.TemporalPeriodsProperty;
-import dev.sqlapp.data.schemas.rowiterator.ResultSetRowIteratorHandler;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.EqualsUtils;
 import dev.sqlapp.util.FileUtils;
@@ -264,28 +251,6 @@ public class Table extends AbstractSchemaObject<Table>
 	 * デフォルトコンストラクタ
 	 */
 	public Table() {
-	}
-
-	/**
-	 * デフォルトコンストラクタ
-	 * 
-	 * @throws SQLException
-	 */
-	public Table(final String name, final ResultSet rs, final RowValueConverter valueConverter) throws SQLException {
-		super(name);
-		this.setDialect(DialectResolver.getInstance().getDialect(rs.getStatement().getConnection()));
-		this.getDialect().getCatalogReader().getSchemaReader().getTableReader();
-		this.readData(rs);
-		this.getRows().setRowIteratorHandler(new ResultSetRowIteratorHandler(rs, valueConverter));
-	}
-
-	/**
-	 * デフォルトコンストラクタ
-	 * 
-	 * @throws SQLException
-	 */
-	public Table(final String name, final ResultSet rs) throws SQLException {
-		this(name, rs, (r, c, v) -> v);
 	}
 
 	@Override
@@ -559,124 +524,6 @@ public class Table extends AbstractSchemaObject<Table>
 			this.inherits.setParent(this);
 		}
 		return this;
-	}
-
-	/**
-	 * メタデータのとデータの読み込み
-	 * 
-	 * @param connection
-	 */
-	public void read(final Connection connection) {
-		try (final Statement stmt = connection.createStatement(ResultSet.TYPE_FORWARD_ONLY,
-				ResultSet.CONCUR_READ_ONLY)) {
-			if (this.getDialect() == null) {
-				final Dialect dialect = DialectResolver.getInstance().getDialect(connection);
-				this.setDialect(dialect);
-			}
-			final List<SqlOperation> ops = this.getDialect().createSqlFactoryRegistry().createSql(this,
-					SqlType.SELECT_TABLE);
-			SqlOperation op = CommonUtils.first(ops);
-			try (final ResultSet resultSet = stmt.executeQuery(op.getSqlText())) {
-				readMetaData(resultSet);
-				readData(resultSet);
-			}
-		} catch (SQLException e) {
-			throw new RuntimeException(e);
-		}
-	}
-
-	/**
-	 * メタデータのとデータの読み込み
-	 * 
-	 * @param resultSet
-	 */
-	public void read(final ResultSet resultSet) {
-		readMetaData(resultSet);
-		readData(resultSet);
-	}
-
-	/**
-	 * メタデータの読み込み
-	 * 
-	 * @param connection
-	 * @param resultSet
-	 */
-	public void readMetaData(final ResultSet resultSet) {
-		final Connection connection = getConnection(resultSet);
-		if (this.getDialect() == null) {
-			final Dialect dialect = DialectResolver.getInstance().getDialect(connection);
-			this.setDialect(dialect);
-		}
-		setColumnMetadata(this.getDialect(), resultSet, this);
-		setPrimaryKeyInfo(connection, this);
-	}
-
-	private Connection getConnection(final ResultSet resultSet) {
-		try {
-			return resultSet.getStatement().getConnection();
-		} catch (SQLException e) {
-			throw new DataException(e);
-		}
-	}
-
-	/**
-	 * ResultSetからデータの読み込み
-	 * 
-	 * @param resultSet
-	 */
-	public void readData(final ResultSet resultSet) {
-		readData(resultSet, row -> {
-			this.getRows().add(row);
-		});
-	}
-
-	/**
-	 * ResultSetからデータの読み込み
-	 * 
-	 * @param resultSet
-	 * @param rowHandler 読み込んだRowのハンドラー
-	 */
-	public void readData(final ResultSet resultSet, Consumer<Row> rowHandler) {
-		try {
-			final ResultSetMetaData metadata = resultSet.getMetaData();
-			final Column[] columns = new Column[metadata.getColumnCount()];
-			Dialect dialect = this.getDialect();
-			if (this.getDialect() == null) {
-				dialect = DialectResolver.getInstance().getDialect(resultSet);
-				this.setDialect(dialect);
-			}
-			for (int i = 1; i <= metadata.getColumnCount(); i++) {
-				String name = metadata.getColumnLabel(i);
-				if (name == null) {
-					name = metadata.getColumnName(i);
-				}
-				Column column = getColumns().get(name);
-				if (column == null) {
-					column = new Column();
-					final String productDataType = metadata.getColumnTypeName(i);
-					final long precision = metadata.getPrecision(i);
-					final int scale = metadata.getScale(i);
-					if (dialect != null) {
-						dialect.setDbType(productDataType, precision, scale, column);
-					}
-					getColumns().add(column);
-				}
-				columns[i - 1] = column;
-			}
-			final int size = columns.length;
-			while (resultSet.next()) {
-				final Row row = this.newRow();
-				for (int i = 1; i <= size; i++) {
-					final Column column = columns[i - 1];
-					final Object obj = resultSet.getObject(i);
-					row.put(column, obj);
-				}
-				rowHandler.accept(row);
-			}
-		} catch (final SQLException e) {
-			close(resultSet);
-			throw new DataException(e);
-		}
 	}
 
 	/**

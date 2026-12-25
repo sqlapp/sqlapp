@@ -41,7 +41,7 @@ import dev.sqlapp.data.db.sql.SqlSignature;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.data.schemas.TableRelationTreeHolder.TableRelation;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.jdbc.sql.node.CommentNode;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.FileUtils;

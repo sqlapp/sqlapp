@@ -28,6 +28,7 @@ import dev.sqlapp.data.db.command.properties.OutputFormatTypeProperty;
 import dev.sqlapp.data.db.command.properties.SqlProperty;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.util.DbUtils;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -55,9 +56,9 @@ abstract class AbstractSqlQueryCommand extends AbstractDataSourceCommand
 				try (ResultSet resultSet = statement.executeQuery(getSql())) {
 					final Table table = new Table();
 					table.setDialect(dialect);
-					table.readMetaData(resultSet);
+					DbUtils.readTableMetaData(resultSet, table);
 					if (this.getOutputFormatType().isTable()) {
-						table.readData(resultSet);
+						DbUtils.readTableData(resultSet, table);
 						outputTableData(dialect, table);
 					} else {
 						outputTableData(dialect, table, resultSet);

@@ -21,7 +21,7 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.ReferenceColumn;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.data.schemas.TableRelationTreeHolder.TableRelation;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.DbUtils;
 import dev.sqlapp.util.JsonUtils;
