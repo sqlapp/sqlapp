@@ -26,10 +26,6 @@ import dev.sqlapp.data.converter.ConverterException;
 
 public abstract class AbstractFromObjectConverter<T, U> extends AbstractConverter<T> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6488632910509733050L;
 
 	@SuppressWarnings("unchecked")
 	@Override

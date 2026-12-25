@@ -24,10 +24,6 @@ import org.postgresql.geometric.PGline;
 
 public class FromPGLineConverter extends AbstractFromObjectConverter<Line, PGline> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6488632910509733050L;
 
 	/*
 	 * (non-Javadoc)

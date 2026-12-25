@@ -32,10 +32,6 @@ import java.io.UnsupportedEncodingException;
  */
 public class ByteArrayConverter extends AbstractBinaryConverter {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 491425127888279448L;
 
 	public ByteArrayConverter() {
 	}

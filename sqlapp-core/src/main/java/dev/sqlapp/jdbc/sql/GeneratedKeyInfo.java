@@ -19,7 +19,6 @@
 
 package dev.sqlapp.jdbc.sql;
 
-import java.io.Serializable;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
@@ -34,11 +33,7 @@ import dev.sqlapp.util.ToStringBuilder;
 /**
  * 生成されたキーの情報を管理します
  */
-public class GeneratedKeyInfo implements Serializable {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 885479078079064921L;
+public class GeneratedKeyInfo {
 	/** カタログ名 */
 	private final String catalogName;
 	/** スキーマ名 */

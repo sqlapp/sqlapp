@@ -33,10 +33,6 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public class BigDecimalConverter extends AbstractNumberConverter<BigDecimal> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1406845674338998578L;
 
 	@Override
 	public BigDecimal convertObject(final Object value) {

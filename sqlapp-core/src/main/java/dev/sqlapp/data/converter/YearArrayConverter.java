@@ -32,7 +32,6 @@ public class YearArrayConverter extends AbstractArrayConverter<Year[], Year> {
 	/**
 	 * 
 	 */
-	private static final long serialVersionUID = -5921557202553759609L;
 
 	protected YearArrayConverter(final Converter<Year> unitConverter) {
 		super(unitConverter);

@@ -1,7 +1,5 @@
 package dev.sqlapp.jdbc.bulk;
 
-import java.io.Serializable;
-
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -11,8 +9,7 @@ import lombok.ToString;
 @ToString
 @EqualsAndHashCode
 @Getter
-public class BulkOption implements Serializable {
-	private static final long serialVersionUID = 1L;
+public class BulkOption {
 
 	/** Returns options with vendor defaults. */
 	public static BulkOption defaults() {

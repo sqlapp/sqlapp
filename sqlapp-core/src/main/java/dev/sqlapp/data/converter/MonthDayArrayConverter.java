@@ -32,7 +32,6 @@ public class MonthDayArrayConverter extends AbstractArrayConverter<MonthDay[], M
 	/**
 	 * 
 	 */
-	private static final long serialVersionUID = -5921557202553759609L;
 
 	protected MonthDayArrayConverter(final Converter<MonthDay> unitConverter) {
 		super(unitConverter);

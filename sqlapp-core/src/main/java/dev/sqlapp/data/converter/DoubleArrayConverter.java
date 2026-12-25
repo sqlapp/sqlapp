@@ -27,10 +27,6 @@ package dev.sqlapp.data.converter;
  */
 public class DoubleArrayConverter extends AbstractArrayConverter<double[], Double> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4019990269964884424L;
 
 	protected DoubleArrayConverter(Converter<Double> unitConverter) {
 		super(unitConverter);

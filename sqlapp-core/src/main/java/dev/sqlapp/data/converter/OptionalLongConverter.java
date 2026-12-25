@@ -34,8 +34,6 @@ import java.util.OptionalLong;
  */
 public class OptionalLongConverter extends AbstractNumberConverter<OptionalLong> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -6588189179014473698L;
 	private static LongConverter INTERNAL_CONVERTER = new LongConverter();
 
 	@Override

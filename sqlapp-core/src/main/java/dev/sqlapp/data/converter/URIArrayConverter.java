@@ -29,10 +29,6 @@ import java.net.URI;
  */
 public class URIArrayConverter extends AbstractArrayConverter<URI[], URI> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -828071975769358057L;
 
 	protected URIArrayConverter(Converter<URI> unitConverter) {
 		super(unitConverter);

@@ -30,10 +30,6 @@ import dev.sqlapp.util.CommonUtils;
 
 public abstract class AbstractConverter<T> implements Converter<T> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 3523823400881627578L;
 	private Supplier<T> defaultValue = null;
 
 	@Override

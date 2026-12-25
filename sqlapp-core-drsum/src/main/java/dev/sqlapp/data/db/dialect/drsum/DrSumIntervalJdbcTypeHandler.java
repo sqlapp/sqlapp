@@ -9,8 +9,7 @@ import dev.sqlapp.data.schemas.Column;
  * Experimental Dr.Sum text adapter; length is fractional precision, not a
  * leading-day precision.
  */
-public final class DrSumIntervalJdbcTypeHandler implements IntervalTypeHandler, java.io.Serializable {
-	private static final long serialVersionUID = 1L;
+public final class DrSumIntervalJdbcTypeHandler implements IntervalTypeHandler {
 
 	private StandardIntervalCodec codec(Column column) {
 		if (column.getArrayDimension() > 0)

@@ -37,10 +37,6 @@ import java.sql.SQLXML;
  */
 public class StringConverter extends AbstractConverter<String> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -7755839975092182747L;
 
 	public StringConverter() {
 	}

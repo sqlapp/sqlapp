@@ -33,10 +33,6 @@ import dev.sqlapp.util.CommonUtils;
  */
 public class LongConverter extends AbstractNumberConverter<Long> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1528710143236683674L;
 
 	protected static final Long ZERO = Long.valueOf(0);
 	private static final Long ONE = Long.valueOf(1);

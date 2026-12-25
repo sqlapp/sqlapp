@@ -40,10 +40,6 @@ import java.util.function.Supplier;
 public class ZonedDateTimeConverter extends AbstractJava8OffsetConverter<ZonedDateTime, ZonedDateTimeConverter>
 		implements Supplier<ZonedDateTime> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1212274814940098554L;
 
 	@Override
 	public ZonedDateTime convertObject(final Object value) {

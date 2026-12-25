@@ -1,6 +1,5 @@
 package dev.sqlapp.data.db.dialect.databricks.util;
 
-import java.io.Serializable;
 import java.sql.*;
 import java.time.LocalTime;
 import dev.sqlapp.data.db.datatype.JdbcTypeHandler;
@@ -9,8 +8,7 @@ import dev.sqlapp.data.schemas.Column;
 /**
  * Text transport avoids JDBC TIME conversions that discard fractional seconds.
  */
-public final class DatabricksTimeHandler implements JdbcTypeHandler, Serializable {
-	private static final long serialVersionUID = 1L;
+public final class DatabricksTimeHandler implements JdbcTypeHandler {
 
 	public static int precision(Column column) {
 		long precision = column.getLength() == null ? 6 : column.getLength();

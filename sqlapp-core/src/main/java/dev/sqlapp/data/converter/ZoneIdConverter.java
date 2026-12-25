@@ -33,10 +33,6 @@ import java.util.TimeZone;
  */
 public class ZoneIdConverter extends AbstractConverter<ZoneId> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6136157088033787646L;
 
 	@Override
 	public ZoneId convertObject(Object value) {

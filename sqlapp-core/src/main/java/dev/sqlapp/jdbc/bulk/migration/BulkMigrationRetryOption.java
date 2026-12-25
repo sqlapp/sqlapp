@@ -1,7 +1,6 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.jdbc.bulk.migration;
 
-import java.io.Serializable;
 import java.sql.SQLException;
 import java.sql.SQLTransientException;
 import java.util.List;
@@ -13,8 +12,7 @@ import dev.sqlapp.jdbc.bulk.BulkUpsertTransaction;
 /** Safe retry selection and exponential backoff for transactional chunks. */
 @Value
 @Builder
-public class BulkMigrationRetryOption implements Serializable {
-	private static final long serialVersionUID = 1L;
+public class BulkMigrationRetryOption {
 	@Builder.Default
 	int maxRetries = 0;
 	@Builder.Default

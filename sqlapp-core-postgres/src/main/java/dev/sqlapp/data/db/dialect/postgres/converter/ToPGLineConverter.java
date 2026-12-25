@@ -26,10 +26,6 @@ import java.sql.SQLException;
 
 public class ToPGLineConverter extends AbstractToObjectConverter<PGline, Line> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6488632910509733050L;
 
 	public ToPGLineConverter() {
 		super(new LineConverter());

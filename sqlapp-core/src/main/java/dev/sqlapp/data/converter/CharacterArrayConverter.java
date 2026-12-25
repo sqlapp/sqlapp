@@ -24,7 +24,6 @@ package dev.sqlapp.data.converter;
  */
 public class CharacterArrayConverter extends AbstractArrayConverter<Character[], Character> {
 
-	private static final long serialVersionUID = 1L;
 
 	protected CharacterArrayConverter(final Converter<Character> unitConverter) {
 		super(unitConverter);

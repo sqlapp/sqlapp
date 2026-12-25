@@ -25,7 +25,6 @@ import dev.sqlapp.data.interval.IntervalValue;
 
 /** Reads exact PostgreSQL values without collapsing days into time. */
 public class FromPGIntervalConverter extends AbstractConverter<IntervalValue> {
-	private static final long serialVersionUID = 6488632910509733050L;
 
 	@Override
 	public IntervalValue convertObject(final Object value) {

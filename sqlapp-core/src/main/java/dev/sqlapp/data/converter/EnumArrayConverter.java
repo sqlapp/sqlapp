@@ -33,10 +33,6 @@ public class EnumArrayConverter extends AbstractArrayConverter<Enum<?>[], Enum<?
 	private Class<?> clazz;
 	Constructor<?> constructor;
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1270901769247762247L;
 
 	@SuppressWarnings("unchecked")
 	protected EnumArrayConverter(Class<?> clazz, @SuppressWarnings("rawtypes") EnumConverter unitConverter) {

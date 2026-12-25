@@ -32,7 +32,6 @@ public class InstantArrayConverter extends AbstractArrayConverter<Instant[], Ins
 	/**
 	 * 
 	 */
-	private static final long serialVersionUID = -5921557202553759609L;
 
 	protected InstantArrayConverter(Converter<Instant> unitConverter) {
 		super(unitConverter);

@@ -33,10 +33,6 @@ import java.text.DecimalFormat;
  */
 public class BigIntegerConverter extends AbstractNumberConverter<BigInteger> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 775619452908753182L;
 
 	@Override
 	public BigInteger convertObject(final Object value) {

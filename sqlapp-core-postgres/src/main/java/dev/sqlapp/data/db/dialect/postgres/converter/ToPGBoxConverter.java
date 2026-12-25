@@ -26,10 +26,6 @@ import java.sql.SQLException;
 
 public class ToPGBoxConverter extends AbstractToObjectConverter<PGbox, Box> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6488632910509733050L;
 
 	public ToPGBoxConverter() {
 		super(new BoxConverter());

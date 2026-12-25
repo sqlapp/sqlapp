@@ -29,10 +29,6 @@ import java.util.Date;
  */
 public class DateArrayConverter extends AbstractArrayConverter<Date[], Date> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -5214300977057047904L;
 
 	protected DateArrayConverter(Converter<Date> unitConverter) {
 		super(unitConverter);

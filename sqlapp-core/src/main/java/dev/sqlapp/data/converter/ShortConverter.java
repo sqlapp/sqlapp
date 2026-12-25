@@ -31,10 +31,6 @@ import dev.sqlapp.util.CommonUtils;
  */
 public class ShortConverter extends AbstractNumberConverter<Short> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -7210830756251120344L;
 
 	protected static final Short ZERO = Short.valueOf((short) 0);
 	private static final Short ONE = Short.valueOf((short) 1);

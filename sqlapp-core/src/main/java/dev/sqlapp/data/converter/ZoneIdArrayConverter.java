@@ -32,7 +32,6 @@ public class ZoneIdArrayConverter extends AbstractArrayConverter<ZoneId[], ZoneI
 	/**
 	 * 
 	 */
-	private static final long serialVersionUID = -5921557202553759609L;
 
 	protected ZoneIdArrayConverter(Converter<ZoneId> unitConverter) {
 		super(unitConverter);

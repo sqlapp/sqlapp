@@ -19,8 +19,6 @@
 
 package dev.sqlapp.data;
 
-import java.io.Serializable;
-
 import dev.sqlapp.util.HashCodeBuilder;
 import dev.sqlapp.util.ToStringBuilder;
 
@@ -30,12 +28,7 @@ import dev.sqlapp.util.ToStringBuilder;
  * @author tatsuo satoh
  * 
  */
-public abstract class AbstractDto implements Serializable, Cloneable {
-
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1L;
+public abstract class AbstractDto implements Cloneable {
 
 	/*
 	 * (non-Javadoc)

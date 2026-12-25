@@ -32,7 +32,6 @@ public class OffsetDateTimeArrayConverter extends AbstractArrayConverter<OffsetD
 	/**
 	 * 
 	 */
-	private static final long serialVersionUID = -5921557202553759609L;
 
 	protected OffsetDateTimeArrayConverter(Converter<OffsetDateTime> unitConverter) {
 		super(unitConverter);

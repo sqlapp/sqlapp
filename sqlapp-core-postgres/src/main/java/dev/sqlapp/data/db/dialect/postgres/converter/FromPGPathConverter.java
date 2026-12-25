@@ -25,10 +25,6 @@ import org.postgresql.geometric.PGpath;
 
 public class FromPGPathConverter extends AbstractFromObjectConverter<Path, PGpath> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6488632910509733050L;
 
 	/*
 	 * (non-Javadoc)

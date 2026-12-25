@@ -34,10 +34,6 @@ import dev.sqlapp.util.CommonUtils;
  */
 public class FloatConverter extends AbstractNumberConverter<Float> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -1020330152422724190L;
 
 	protected static final Float ZERO = Float.valueOf(0);
 	private static final Float ONE = Float.valueOf(1);

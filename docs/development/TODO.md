@@ -314,8 +314,19 @@ Design improvements (incompatible), medium priority:
   `Reason.VALIDATION`), `SqlappJdbcException` extends `SqlappException`,
   `DdlRiskFileException` extends `CommandException`, and
   `ExportException.partialFile` and `BulkInputException.errors` are `transient`.
-- [ ] Remaining `Serializable` types (for example `SqlOperation`, `BulkOption`,
-  `Converters` and the `*JdbcTypeHandler` classes of several dialects).
+- [x] Remaining `Serializable` types (2026-12-26, `SchemaModelSerializationTest`,
+  `ConverterReviewFixesTest`): removed `Serializable` (and stale
+  `serialVersionUID` fields) from `SqlOperation`, `BulkOption`,
+  `BulkUpsertOption`, `BulkMigrationCheckpoint`, `BulkMigrationRepairOption`,
+  `BulkMigrationRetryOption`, `ChunkedBulkMigrationOption`, `Converter`,
+  `Converters`, `GeneratedKeyInfo`, `AbstractDto` (`ParameterDefinition`),
+  `FixedByteLengthFileSetting` / `FixedByteLengthFieldSetting`,
+  `EntryHandler.Entry`, `ColumnStartValue` (sqlapp-command), and the dialect
+  `JdbcTypeHandler` / `IntervalTypeHandler` implementations in ClickHouse,
+  Databricks, Dr.Sum, DuckDB, Informix, SQLite and Vertica. Value types
+  (`IntervalValue`, `AbstractGeometry`), general-purpose collections
+  (`dev.sqlapp.util`), exceptions (including `ClickHouseModelPublicationException`
+  details) and MVEL compiled-expression handles stay `Serializable`.
 - [ ] Mutable static state: `MvelUtils`, `CommandDefaultUtils` and
   `HtmlUtils.setLocale`.
 

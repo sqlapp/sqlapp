@@ -38,10 +38,6 @@ import dev.sqlapp.util.DateUtils;
  */
 public class DurationConverter extends AbstractConverter<Duration> implements Supplier<Duration> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1212274814940098554L;
 
 	private static LocalTimeConverter LOCAL_TIME_CONVERTER = new LocalTimeConverter();
 

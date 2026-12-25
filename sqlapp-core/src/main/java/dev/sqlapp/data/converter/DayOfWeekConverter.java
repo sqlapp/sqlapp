@@ -28,7 +28,6 @@ import java.time.temporal.TemporalAccessor;
  */
 public class DayOfWeekConverter extends EnumConverter<DayOfWeek> {
 
-	private static final long serialVersionUID = 1L;
 
 	public DayOfWeekConverter() {
 		super(DayOfWeek.class);

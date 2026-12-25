@@ -32,7 +32,6 @@ public class LocalDateTimeArrayConverter extends AbstractArrayConverter<LocalDat
 	/**
 	 * 
 	 */
-	private static final long serialVersionUID = -5921557202553759609L;
 
 	protected LocalDateTimeArrayConverter(Converter<LocalDateTime> unitConverter) {
 		super(unitConverter);

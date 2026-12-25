@@ -33,10 +33,6 @@ import java.util.function.Supplier;
  */
 public class DefaultConverter implements Converter<Object> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 5536758352929195322L;
 
 	public DefaultConverter() {
 		super();

@@ -30,10 +30,6 @@ import java.sql.Connection;
  *
  */
 public class PipeConverter extends AbstractConverter<Object> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -1013527725902458784L;
 	private Converter<?>[] converters = null;
 
 	public PipeConverter(final Converter<?>... converters) {

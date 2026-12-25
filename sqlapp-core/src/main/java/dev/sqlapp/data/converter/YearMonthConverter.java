@@ -39,10 +39,6 @@ import java.util.function.Supplier;
 public class YearMonthConverter extends AbstractJava8DateConverter<YearMonth, YearMonthConverter>
 		implements Supplier<YearMonth> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1212274814940098554L;
 
 	@Override
 	public YearMonth convertObject(final Object value) {

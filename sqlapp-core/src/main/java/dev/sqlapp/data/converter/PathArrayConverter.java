@@ -29,10 +29,6 @@ import dev.sqlapp.data.geometry.Path;
  */
 public class PathArrayConverter extends AbstractArrayConverter<Path[], Path> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7015695661930806993L;
 
 	protected PathArrayConverter(Converter<Path> unitConverter) {
 		super(unitConverter);

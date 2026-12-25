@@ -1,7 +1,6 @@
 /* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.data.db.dialect.databricks.util;
 
-import java.io.Serializable;
 import java.math.BigInteger;
 import java.sql.*;
 import java.util.*;
@@ -13,8 +12,7 @@ import dev.sqlapp.data.schemas.Column;
  * Exact standard interval text transport with Databricks
  * int32-month/int64-microsecond bounds.
  */
-public final class DatabricksIntervalHandler implements IntervalTypeHandler, Serializable {
-	private static final long serialVersionUID = 1L;
+public final class DatabricksIntervalHandler implements IntervalTypeHandler {
 	private final DataType type;
 
 	public DatabricksIntervalHandler(DataType type) {

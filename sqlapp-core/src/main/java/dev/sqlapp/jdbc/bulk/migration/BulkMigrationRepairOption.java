@@ -1,7 +1,6 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.jdbc.bulk.migration;
 
-import java.io.Serializable;
 import java.util.Map;
 
 import lombok.Builder;
@@ -11,8 +10,7 @@ import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
 /** Options for replaying expected rows from mismatched verification chunks. */
 @Getter
 @Builder
-public class BulkMigrationRepairOption implements Serializable {
-	private static final long serialVersionUID = 1L;
+public class BulkMigrationRepairOption {
 
 	public static BulkMigrationRepairOption defaults() {
 		return builder().build();

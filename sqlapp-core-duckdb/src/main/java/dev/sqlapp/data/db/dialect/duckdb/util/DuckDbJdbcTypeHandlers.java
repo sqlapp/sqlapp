@@ -5,7 +5,6 @@
  */
 package dev.sqlapp.data.db.dialect.duckdb.util;
 
-import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.PreparedStatement;
@@ -66,8 +65,7 @@ public final class DuckDbJdbcTypeHandlers {
 	private DuckDbJdbcTypeHandlers() {
 	}
 
-	private abstract static class AbstractHandler implements JdbcTypeHandler, Serializable {
-		private static final long serialVersionUID = 1L;
+	private abstract static class AbstractHandler implements JdbcTypeHandler {
 
 		@Override
 		public Object getObject(final ResultSet rs, final String columnLabel) throws SQLException {
@@ -93,7 +91,6 @@ public final class DuckDbJdbcTypeHandlers {
 
 	/** HUGEINT and UBIGINT. */
 	public static class BigIntegerHandler extends AbstractHandler {
-		private static final long serialVersionUID = 1L;
 
 		@Override
 		public Object getObject(final ResultSet rs, final int columnIndex) throws SQLException {
@@ -128,7 +125,6 @@ public final class DuckDbJdbcTypeHandlers {
 
 	/** DATE, retaining the proleptic year and DuckDB's infinite date values. */
 	public static class DateHandler extends AbstractHandler {
-		private static final long serialVersionUID = 1L;
 
 		@Override
 		public Object getObject(final ResultSet rs, final int columnIndex) throws SQLException {
@@ -182,7 +178,6 @@ public final class DuckDbJdbcTypeHandlers {
 
 	/** TIMETZ, preserving the offset and fractional seconds. */
 	public static class TimeWithTimeZoneHandler extends AbstractHandler {
-		private static final long serialVersionUID = 1L;
 
 		@Override
 		public Object getObject(final ResultSet rs, final int columnIndex) throws SQLException {
@@ -215,7 +210,6 @@ public final class DuckDbJdbcTypeHandlers {
 	 * DataType.
 	 */
 	public static class NativeTextHandler extends AbstractHandler {
-		private static final long serialVersionUID = 1L;
 
 		@Override
 		public String readExpression(String expression, dev.sqlapp.data.schemas.Column column) {
@@ -252,7 +246,6 @@ public final class DuckDbJdbcTypeHandlers {
 
 	/** TIME, read as {@link LocalTime} to keep microseconds. */
 	public static class TimeHandler extends AbstractHandler {
-		private static final long serialVersionUID = 1L;
 
 		@Override
 		public Object getObject(final ResultSet rs, final int columnIndex) throws SQLException {
@@ -291,7 +284,6 @@ public final class DuckDbJdbcTypeHandlers {
 
 	/** TIMESTAMP WITH TIME ZONE, read as {@link java.time.OffsetDateTime}. */
 	public static class TimestampWithTimeZoneHandler extends AbstractHandler {
-		private static final long serialVersionUID = 1L;
 
 		@Override
 		public Object getObject(final ResultSet rs, final int columnIndex) throws SQLException {
@@ -328,7 +320,6 @@ public final class DuckDbJdbcTypeHandlers {
 
 	/** UUID. */
 	public static class UuidHandler extends AbstractHandler {
-		private static final long serialVersionUID = 1L;
 
 		@Override
 		public Object getObject(final ResultSet rs, final int columnIndex) throws SQLException {
@@ -351,7 +342,6 @@ public final class DuckDbJdbcTypeHandlers {
 
 	/** BLOB. */
 	public static class BlobHandler extends AbstractHandler {
-		private static final long serialVersionUID = 1L;
 
 		@Override
 		public Object getObject(final ResultSet rs, final int columnIndex) throws SQLException {
@@ -373,7 +363,6 @@ public final class DuckDbJdbcTypeHandlers {
 
 	/** Exact interval adapter; the static helpers delegate to the same codec. */
 	public static class IntervalHandler extends dev.sqlapp.data.db.dialect.duckdb.DuckDbIntervalJdbcTypeHandler {
-		private static final long serialVersionUID = 1L;
 
 		public static Object parse(String text) {
 			return dev.sqlapp.data.db.dialect.duckdb.DuckDbIntervalCodec.decode(text);

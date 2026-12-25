@@ -19,7 +19,6 @@
 
 package dev.sqlapp.util.file;
 
-import java.io.Serializable;
 import java.nio.charset.Charset;
 import java.util.List;
 import java.util.Map;
@@ -44,10 +43,8 @@ import lombok.Data;
  * @author satot
  *
  */
-public class FixedByteLengthFileSetting implements Serializable, Cloneable {
+public class FixedByteLengthFileSetting implements Cloneable {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -8457129568589208110L;
 	private static final FixedByteLengthFieldSetting[] ENPTY_FIELDS = new FixedByteLengthFieldSetting[0];
 	private PaddingType paddingType;
 	private String padding = " ";
@@ -191,9 +188,7 @@ public class FixedByteLengthFileSetting implements Serializable, Cloneable {
 	}
 
 	@Data
-	public static class FixedByteLengthFieldSetting implements Serializable, Cloneable {
-		/** serialVersionUID */
-		private static final long serialVersionUID = -4720756606761967798L;
+	public static class FixedByteLengthFieldSetting implements Cloneable {
 		private String name;
 		private int length;
 		private PaddingType paddingType;

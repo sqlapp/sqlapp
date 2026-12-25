@@ -28,7 +28,6 @@ import java.time.temporal.TemporalAccessor;
  */
 public class MonthDayConverter extends AbstractConverter<MonthDay> {
 
-	private static final long serialVersionUID = 1L;
 
 	@Override
 	public MonthDay convertObject(final Object value) {

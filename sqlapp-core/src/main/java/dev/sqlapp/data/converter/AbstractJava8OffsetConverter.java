@@ -31,10 +31,6 @@ import java.time.temporal.Temporal;
 public abstract class AbstractJava8OffsetConverter<T extends Temporal, S> extends AbstractJava8DateConverter<T, S> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1212274814940098554L;
-	/**
 	 */
 	private boolean utc = false;
 

@@ -34,10 +34,6 @@ import dev.sqlapp.data.geometry.Polygon;
  */
 public class PolygonConverter extends AbstractConverter<Polygon> implements Supplier<Polygon> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -7480426186864635353L;
 
 	@Override
 	public Polygon convertObject(Object value) {

@@ -27,10 +27,6 @@ package dev.sqlapp.data.converter;
  */
 public class ShortArrayConverter extends AbstractArrayConverter<short[], Short> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4019990269964884424L;
 
 	protected ShortArrayConverter(Converter<Short> unitConverter) {
 		super(unitConverter);

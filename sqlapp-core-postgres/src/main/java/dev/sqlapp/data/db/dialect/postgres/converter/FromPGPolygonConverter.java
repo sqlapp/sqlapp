@@ -25,10 +25,6 @@ import org.postgresql.geometric.PGpolygon;
 
 public class FromPGPolygonConverter extends AbstractFromObjectConverter<Polygon, PGpolygon> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6488632910509733050L;
 
 	/*
 	 * (non-Javadoc)

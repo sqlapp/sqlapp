@@ -27,10 +27,6 @@ package dev.sqlapp.data.converter;
  */
 public class UpperStringConverter extends StringConverter {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4052731861912428486L;
 
 	public UpperStringConverter() {
 		super();

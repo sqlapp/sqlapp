@@ -35,10 +35,6 @@ import dev.sqlapp.data.geometry.Lseg;
  */
 public class LineConverter extends AbstractConverter<Line> implements Supplier<Line> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -7480426186864635353L;
 
 	@Override
 	public Line convertObject(Object value) {

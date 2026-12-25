@@ -29,10 +29,6 @@ import dev.sqlapp.data.geometry.Lseg;
  */
 public class LsegArrayConverter extends AbstractArrayConverter<Lseg[], Lseg> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7015695661930806993L;
 
 	protected LsegArrayConverter(Converter<Lseg> unitConverter) {
 		super(unitConverter);

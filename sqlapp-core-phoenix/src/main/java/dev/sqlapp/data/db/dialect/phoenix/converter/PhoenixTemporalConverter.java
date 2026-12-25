@@ -14,7 +14,6 @@ import dev.sqlapp.data.converter.AbstractConverter;
 /** Phoenix DATE and TIME both retain an epoch millisecond value. */
 public final class PhoenixTemporalConverter extends AbstractConverter<Date> {
 
-	private static final long serialVersionUID = 1L;
 	private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss.SSS")
 			.withZone(ZoneOffset.UTC);
 	private final boolean time;

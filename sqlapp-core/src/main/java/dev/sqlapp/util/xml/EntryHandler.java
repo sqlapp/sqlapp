@@ -19,7 +19,6 @@
 
 package dev.sqlapp.util.xml;
 
-import java.io.Serializable;
 import java.util.Map;
 
 import javax.xml.stream.XMLStreamException;
@@ -66,11 +65,7 @@ public class EntryHandler extends AbstractStaxElementHandler {
 		callParent(reader, getLocalName(), parentObject, result);
 	}
 
-	static class Entry<K, V> implements Map.Entry<K, V>, Serializable {
-		/**
-		 * serialVersionUID
-		 */
-		private static final long serialVersionUID = 1L;
+	static class Entry<K, V> implements Map.Entry<K, V> {
 		private K key;
 		private V value;
 

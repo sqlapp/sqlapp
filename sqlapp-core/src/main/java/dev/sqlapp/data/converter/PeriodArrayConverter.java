@@ -29,10 +29,6 @@ import java.time.Period;
  */
 public class PeriodArrayConverter extends AbstractArrayConverter<Period[], Period> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7015695661930806993L;
 
 	protected PeriodArrayConverter(final Converter<Period> unitConverter) {
 		super(unitConverter);

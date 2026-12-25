@@ -29,10 +29,6 @@ import dev.sqlapp.data.geometry.Line;
  */
 public class LineArrayConverter extends AbstractArrayConverter<Line[], Line> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7015695661930806993L;
 
 	protected LineArrayConverter(Converter<Line> unitConverter) {
 		super(unitConverter);

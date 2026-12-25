@@ -40,10 +40,6 @@ import java.util.function.Supplier;
 public class OffsetTimeConverter extends AbstractJava8OffsetConverter<OffsetTime, OffsetTimeConverter>
 		implements Supplier<OffsetTime> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1212274814940098554L;
 
 	@Override
 	public OffsetTime convertObject(Object value) {

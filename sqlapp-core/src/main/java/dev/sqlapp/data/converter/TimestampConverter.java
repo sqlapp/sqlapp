@@ -40,10 +40,6 @@ import dev.sqlapp.util.DateUtils;
 public class TimestampConverter extends AbstractDateConverter<Timestamp, TimestampConverter>
 		implements Supplier<Timestamp> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 4338676657516409581L;
 
 	private static final Pattern TIMESTAMP_PATTERN = Pattern
 			.compile("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]+");

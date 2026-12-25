@@ -41,10 +41,6 @@ import java.util.function.Supplier;
 public class LocalTimeConverter extends AbstractJava8DateConverter<LocalTime, LocalTimeConverter>
 		implements Supplier<LocalTime> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1212274814940098554L;
 
 	@Override
 	public LocalTime convertObject(final Object value) {

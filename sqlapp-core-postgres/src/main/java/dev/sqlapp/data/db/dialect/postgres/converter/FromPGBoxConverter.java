@@ -24,10 +24,6 @@ import org.postgresql.geometric.PGbox;
 
 public class FromPGBoxConverter extends AbstractFromObjectConverter<Box, PGbox> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6488632910509733050L;
 
 	/*
 	 * (non-Javadoc)

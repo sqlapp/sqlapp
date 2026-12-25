@@ -1,8 +1,6 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.jdbc.bulk.migration;
 
-import java.io.Serializable;
-
 import lombok.Builder;
 import lombok.Getter;
 import dev.sqlapp.jdbc.bulk.BulkInsertMethod;
@@ -13,8 +11,7 @@ import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
 /** Options for a resumable chunk migration. */
 @Getter
 @Builder
-public class ChunkedBulkMigrationOption implements Serializable {
-	private static final long serialVersionUID = 1L;
+public class ChunkedBulkMigrationOption {
 	private final String migrationId;
 	@Builder.Default
 	private final int chunkSize = 10_000;

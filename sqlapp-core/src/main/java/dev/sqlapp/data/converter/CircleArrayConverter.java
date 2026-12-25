@@ -29,10 +29,6 @@ import dev.sqlapp.data.geometry.Circle;
  */
 public class CircleArrayConverter extends AbstractArrayConverter<Circle[], Circle> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7015695661930806993L;
 
 	protected CircleArrayConverter(Converter<Circle> unitConverter) {
 		super(unitConverter);

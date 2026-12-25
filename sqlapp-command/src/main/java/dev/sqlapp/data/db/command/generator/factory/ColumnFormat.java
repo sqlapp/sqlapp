@@ -30,8 +30,6 @@ import lombok.Setter;
 @Setter
 public class ColumnFormat implements ColumnFunction<String> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -2049712084354162318L;
 
 	@Override
 	public String apply(Column column) {

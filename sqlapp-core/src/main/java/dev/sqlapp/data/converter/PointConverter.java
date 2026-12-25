@@ -33,10 +33,6 @@ import dev.sqlapp.data.geometry.Point;
  */
 public class PointConverter extends AbstractConverter<Point> implements Supplier<Point> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -7480426186864635353L;
 
 	@Override
 	public Point convertObject(Object value) {

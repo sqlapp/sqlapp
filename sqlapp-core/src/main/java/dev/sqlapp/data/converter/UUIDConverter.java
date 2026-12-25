@@ -36,10 +36,6 @@ import dev.sqlapp.util.BinaryUtils;
  */
 public class UUIDConverter extends AbstractConverter<UUID> implements Supplier<UUID> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -7480426186864635353L;
 
 	@Override
 	public UUID convertObject(Object value) {

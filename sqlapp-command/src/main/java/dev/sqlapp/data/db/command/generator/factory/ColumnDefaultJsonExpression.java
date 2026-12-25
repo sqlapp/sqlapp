@@ -24,10 +24,6 @@ import dev.sqlapp.data.schemas.function.ColumnFunction;
 
 public class ColumnDefaultJsonExpression implements ColumnFunction<String> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -5062000939737947451L;
 
 	@Override
 	public String apply(Column column) {

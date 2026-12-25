@@ -29,10 +29,6 @@ import java.util.UUID;
  */
 public class UUIDArrayConverter extends AbstractArrayConverter<UUID[], UUID> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7015695661930806993L;
 
 	protected UUIDArrayConverter(Converter<UUID> unitConverter) {
 		super(unitConverter);

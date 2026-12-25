@@ -33,10 +33,6 @@ import dev.sqlapp.data.geometry.Circle;
  */
 public class CircleConverter extends AbstractConverter<Circle> implements Supplier<Circle> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -7480426186864635353L;
 
 	@Override
 	public Circle convertObject(Object value) {

@@ -26,10 +26,6 @@ import java.sql.SQLException;
 
 public class ToPGPathConverter extends AbstractToObjectConverter<PGpath, Path> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6488632910509733050L;
 
 	public ToPGPathConverter() {
 		super(new PathConverter());

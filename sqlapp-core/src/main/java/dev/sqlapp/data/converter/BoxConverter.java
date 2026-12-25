@@ -37,10 +37,6 @@ import dev.sqlapp.data.geometry.Lseg;
  */
 public class BoxConverter extends AbstractConverter<Box> implements Supplier<Box> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -7480426186864635353L;
 
 	@Override
 	public Box convertObject(Object value) {

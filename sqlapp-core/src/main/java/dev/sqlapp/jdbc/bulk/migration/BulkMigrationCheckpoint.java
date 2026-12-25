@@ -1,16 +1,13 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.jdbc.bulk.migration;
 
-import java.io.Serializable;
-
 import lombok.Builder;
 import lombok.Value;
 
 /** Durable progress recorded only after a migration chunk succeeds. */
 @Value
 @Builder(toBuilder = true)
-public class BulkMigrationCheckpoint implements Serializable {
-	private static final long serialVersionUID = 1L;
+public class BulkMigrationCheckpoint {
 	public static final int ID_MAX_LENGTH = 255;
 	public static final int FINGERPRINT_MAX_LENGTH = 255;
 	public static final int HASH_MAX_LENGTH = 64;

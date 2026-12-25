@@ -27,10 +27,6 @@ import java.sql.SQLException;
 
 public class ToPGPolygonConverter extends AbstractToObjectConverter<PGpolygon, Polygon> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6488632910509733050L;
 
 	public ToPGPolygonConverter() {
 		super(new PolygonConverter());

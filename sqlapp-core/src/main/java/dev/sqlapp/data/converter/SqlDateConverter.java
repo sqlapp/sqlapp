@@ -38,12 +38,6 @@ import dev.sqlapp.util.DateUtils;
  */
 public class SqlDateConverter extends AbstractDateConverter<java.sql.Date, SqlDateConverter> {
 
-	/**
-	 * serialVersionUID
-	 * 
-	 */
-	private static final long serialVersionUID = 7689922259052268965L;
-
 	@Override
 	public java.sql.Date convertObject(final Object value) {
 		if (isSupplier(value)) {

@@ -24,10 +24,6 @@ import org.postgresql.geometric.PGpoint;
 
 public class FromPGPointConverter extends AbstractFromObjectConverter<Point, PGpoint> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6488632910509733050L;
 
 	/*
 	 * (non-Javadoc)

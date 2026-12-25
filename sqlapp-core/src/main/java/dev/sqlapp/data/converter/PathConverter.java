@@ -34,10 +34,6 @@ import dev.sqlapp.data.geometry.Polygon;
  */
 public class PathConverter extends AbstractConverter<Path> implements Supplier<Path> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -7480426186864635353L;
 
 	@Override
 	public Path convertObject(Object value) {

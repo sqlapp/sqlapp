@@ -27,10 +27,6 @@ import java.util.Base64;
  */
 public class Base64Converter extends AbstractBinaryConverter {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -2529076858508701049L;
 
 	public Base64Converter() {
 	}

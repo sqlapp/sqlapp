@@ -29,10 +29,6 @@ import java.time.chrono.JapaneseDate;
  */
 public class JapaneseDateArrayConverter extends AbstractArrayConverter<JapaneseDate[], JapaneseDate> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4019990269964884424L;
 
 	protected JapaneseDateArrayConverter(final Converter<JapaneseDate> unitConverter) {
 		super(unitConverter);

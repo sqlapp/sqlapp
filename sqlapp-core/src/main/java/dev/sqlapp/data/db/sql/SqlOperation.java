@@ -19,18 +19,13 @@
 
 package dev.sqlapp.data.db.sql;
 
-import java.io.Serializable;
 import java.util.Collection;
 
 import dev.sqlapp.data.db.dialect.util.SqlTerminator;
 import dev.sqlapp.data.schemas.DbCommonObject;
 import dev.sqlapp.util.CommonUtils;
 
-public class SqlOperation extends SqlTerminator implements Serializable {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1518852564523842052L;
+public class SqlOperation extends SqlTerminator {
 
 	public SqlOperation() {
 	}
@@ -100,9 +95,9 @@ public class SqlOperation extends SqlTerminator implements Serializable {
 	 */
 	private String sqlText = null;
 
-	private transient DbCommonObject<?>[] originals = null;
+	private DbCommonObject<?>[] originals = null;
 
-	private transient DbCommonObject<?>[] targets = null;
+	private DbCommonObject<?>[] targets = null;
 
 	/**
 	 * @return the original

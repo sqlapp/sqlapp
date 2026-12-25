@@ -31,10 +31,6 @@ import dev.sqlapp.util.CommonUtils;
  */
 public class ByteConverter extends AbstractNumberConverter<Byte> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4231103865018471812L;
 
 	protected static final Byte ZERO = Byte.valueOf((byte) 0);
 	private static final Byte ONE = Byte.valueOf((byte) 1);

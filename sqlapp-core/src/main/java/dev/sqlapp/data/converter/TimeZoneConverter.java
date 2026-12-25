@@ -34,10 +34,6 @@ import java.util.TimeZone;
  */
 public class TimeZoneConverter extends AbstractConverter<TimeZone> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6136157088033787646L;
 
 	@Override
 	public TimeZone convertObject(Object value) {

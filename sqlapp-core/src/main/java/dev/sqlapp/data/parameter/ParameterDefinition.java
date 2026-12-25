@@ -26,11 +26,6 @@ import dev.sqlapp.util.ToStringBuilder;
 
 public class ParameterDefinition extends AbstractDto {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -5239717055561918707L;
-
 	public static final String ROW_KEY_PARANETER_NAME = "_row";
 
 	public static final String OFFSET_KEY_PARANETER_NAME = "_offset";

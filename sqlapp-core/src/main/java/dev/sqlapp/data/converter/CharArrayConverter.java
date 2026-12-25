@@ -22,7 +22,6 @@ package dev.sqlapp.data.converter;
 /** Converts values to a char array using the configured element converter. */
 public class CharArrayConverter extends AbstractArrayConverter<char[], Character> {
 
-	private static final long serialVersionUID = 1L;
 
 	protected CharArrayConverter(final Converter<Character> unitConverter) {
 		super(unitConverter);

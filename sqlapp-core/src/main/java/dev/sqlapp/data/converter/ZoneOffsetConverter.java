@@ -35,10 +35,6 @@ import java.util.TimeZone;
  */
 public class ZoneOffsetConverter extends AbstractConverter<ZoneOffset> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6136157088033787646L;
 
 	@Override
 	public ZoneOffset convertObject(Object value) {

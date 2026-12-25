@@ -32,17 +32,12 @@ import java.util.concurrent.ConcurrentMap;
  * @param <T>
  */
 public class EnumConverter<T extends Enum<?>> extends AbstractConverter<T> {
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -6320671871245038472L;
 	private final Class<T> clazz;
 
 	/**
 	 * static methods found per method name and argument type (empty when absent).
-	 * Rebuilt lazily after deserialization because Method is not Serializable.
 	 */
-	private transient volatile ConcurrentMap<String, ConcurrentMap<Class<?>, Optional<Method>>> methodCache;
+	private final ConcurrentMap<String, ConcurrentMap<Class<?>, Optional<Method>>> methodCache = new ConcurrentHashMap<>();
 	/**
 	 * 空文字をnullのenumに変換する
 	 */
@@ -106,22 +101,8 @@ public class EnumConverter<T extends Enum<?>> extends AbstractConverter<T> {
 		return (T) value;
 	}
 
-	private ConcurrentMap<String, ConcurrentMap<Class<?>, Optional<Method>>> getMethodCache() {
-		ConcurrentMap<String, ConcurrentMap<Class<?>, Optional<Method>>> cache = methodCache;
-		if (cache == null) {
-			synchronized (this) {
-				cache = methodCache;
-				if (cache == null) {
-					cache = new ConcurrentHashMap<>();
-					methodCache = cache;
-				}
-			}
-		}
-		return cache;
-	}
-
 	private Method getStaticMethod(String methodName, Class<?> arg) {
-		return getMethodCache().computeIfAbsent(methodName, k -> new ConcurrentHashMap<>())
+		return methodCache.computeIfAbsent(methodName, k -> new ConcurrentHashMap<>())
 				.computeIfAbsent(arg, k -> Optional.ofNullable(findStaticMethod(methodName, k))).orElse(null);
 	}
 

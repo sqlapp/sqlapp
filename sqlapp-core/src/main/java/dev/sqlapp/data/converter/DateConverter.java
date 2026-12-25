@@ -35,10 +35,6 @@ import dev.sqlapp.util.DateUtils;
  */
 public class DateConverter extends AbstractDateConverter<Date, DateConverter> implements Supplier<Date> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1212274814940098554L;
 
 	@Override
 	public Date convertObject(final Object value) {

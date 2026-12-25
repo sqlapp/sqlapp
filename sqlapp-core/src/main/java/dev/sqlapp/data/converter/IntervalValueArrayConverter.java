@@ -6,7 +6,6 @@ import dev.sqlapp.data.interval.IntervalValue;
 /** Converts arrays of {@link IntervalValue}. */
 public class IntervalValueArrayConverter extends AbstractArrayConverter<IntervalValue[], IntervalValue> {
 
-	private static final long serialVersionUID = 1L;
 
 	protected IntervalValueArrayConverter(final Converter<IntervalValue> unitConverter) {
 		super(unitConverter);

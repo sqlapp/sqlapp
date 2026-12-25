@@ -29,10 +29,6 @@ import dev.sqlapp.data.geometry.Box;
  */
 public class BoxArrayConverter extends AbstractArrayConverter<Box[], Box> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7015695661930806993L;
 
 	protected BoxArrayConverter(Converter<Box> unitConverter) {
 		super(unitConverter);

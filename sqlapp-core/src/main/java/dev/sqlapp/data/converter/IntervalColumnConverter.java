@@ -15,7 +15,6 @@ import dev.sqlapp.data.interval.IntervalValue;
  * by the dialect JDBC handlers, not here.
  */
 public final class IntervalColumnConverter extends AbstractConverter<IntervalValue> {
-	private static final long serialVersionUID = 1L;
 	private final DataType type;
 	private final StandardIntervalCodec codec;
 

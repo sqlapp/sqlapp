@@ -27,10 +27,6 @@ package dev.sqlapp.data.converter;
  */
 public class FloatObjectArrayConverter extends AbstractArrayConverter<Float[], Float> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4019990269964884424L;
 
 	protected FloatObjectArrayConverter(Converter<Float> unitConverter) {
 		super(unitConverter);

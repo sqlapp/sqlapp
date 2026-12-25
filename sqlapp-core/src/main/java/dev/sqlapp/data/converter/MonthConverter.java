@@ -28,7 +28,6 @@ import java.time.temporal.TemporalAccessor;
  */
 public class MonthConverter extends EnumConverter<Month> {
 
-	private static final long serialVersionUID = 1L;
 
 	public MonthConverter() {
 		super(Month.class);

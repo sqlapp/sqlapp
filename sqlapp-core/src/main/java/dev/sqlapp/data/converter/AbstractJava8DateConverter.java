@@ -61,10 +61,6 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 		implements Supplier<T>, Cloneable {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -8249231108644220313L;
-	/**
 	 * date parse format
 	 */
 	private DateTimeFormatter[] parseFormats = JavaTimeUtils.getDateTimeFormatters(DEFAULT_DATETIME_FORMAT);

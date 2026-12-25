@@ -22,7 +22,6 @@ import dev.sqlapp.data.interval.IntervalValue;
  * the canonical format.
  */
 public class IntervalValueConverter extends AbstractConverter<IntervalValue> {
-	private static final long serialVersionUID = 1L;
 	private static final Pattern LITERAL = Pattern
 			.compile("INTERVAL\\s+([+-]?)(?:'([^']*)'|([^'\\s]+))\\s+([A-Z]+)(?:\\s*\\([0-9\\s,]+\\))?"
 					+ "(?:\\s+TO\\s+([A-Z]+)(?:\\s*\\([0-9\\s]+\\))?)?", Pattern.CASE_INSENSITIVE);

@@ -33,10 +33,6 @@ import dev.sqlapp.util.CommonUtils;
  */
 public class LocaleConverter extends AbstractConverter<Locale> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -6423916550139552468L;
 
 	private boolean toLanguageTag = true;
 

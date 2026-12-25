@@ -19,7 +19,6 @@
 
 package dev.sqlapp.data.db.dialect.sqlite.util;
 
-import java.io.Serializable;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -122,8 +121,7 @@ public final class SqliteJdbcTypeHandlers {
 		return dateTime.toLocalDate() + " " + format(dateTime.toLocalTime());
 	}
 
-	private abstract static class AbstractHandler implements JdbcTypeHandler, Serializable {
-		private static final long serialVersionUID = 1L;
+	private abstract static class AbstractHandler implements JdbcTypeHandler {
 
 		@Override
 		public Object getObject(final ResultSet rs, final String columnLabel) throws SQLException {
@@ -155,7 +153,6 @@ public final class SqliteJdbcTypeHandlers {
 
 	/** DATE as {@code YYYY-MM-DD}, read as {@link java.sql.Date}. */
 	public static class DateHandler extends AbstractHandler {
-		private static final long serialVersionUID = 1L;
 
 		@Override
 		public Object getObject(final ResultSet rs, final int columnIndex) throws SQLException {
@@ -197,7 +194,6 @@ public final class SqliteJdbcTypeHandlers {
 
 	/** TIME as {@code HH:MM:SS[.fff]}, read as {@link LocalTime}. */
 	public static class TimeHandler extends AbstractHandler {
-		private static final long serialVersionUID = 1L;
 
 		@Override
 		public Object getObject(final ResultSet rs, final int columnIndex) throws SQLException {
@@ -250,7 +246,6 @@ public final class SqliteJdbcTypeHandlers {
 	 * Text carrying a UTC offset, like a number, denotes an instant.
 	 */
 	public static class TimestampHandler extends AbstractHandler {
-		private static final long serialVersionUID = 1L;
 
 		@Override
 		public Object getObject(final ResultSet rs, final int columnIndex) throws SQLException {
@@ -298,7 +293,6 @@ public final class SqliteJdbcTypeHandlers {
 	 * in SQLite's own date functions.
 	 */
 	public static class TimestampWithTimeZoneHandler extends AbstractHandler {
-		private static final long serialVersionUID = 1L;
 
 		@Override
 		public Object getObject(final ResultSet rs, final int columnIndex) throws SQLException {

@@ -1,7 +1,6 @@
 /* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.data.db.dialect.databricks.util;
 
-import java.io.Serializable;
 import java.sql.*;
 import java.time.*;
 import dev.sqlapp.data.db.datatype.JdbcTypeHandler;
@@ -11,8 +10,7 @@ import dev.sqlapp.data.schemas.Column;
  * DATE/NTZ are wall-clock values; TIMESTAMP is transported as UTC epoch
  * microseconds.
  */
-public final class DatabricksTemporalHandler implements JdbcTypeHandler, Serializable {
-	private static final long serialVersionUID = 1L;
+public final class DatabricksTemporalHandler implements JdbcTypeHandler {
 
 	public enum Kind {
 		DATE, LOCAL_TIMESTAMP, INSTANT

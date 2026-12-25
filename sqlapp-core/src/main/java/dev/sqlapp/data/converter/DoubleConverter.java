@@ -34,10 +34,6 @@ import dev.sqlapp.util.CommonUtils;
  */
 public class DoubleConverter extends AbstractNumberConverter<Double> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 5367819124100202702L;
 
 	protected static final Double ZERO = Double.valueOf(0);
 	private static final Double ONE = Double.valueOf(1);

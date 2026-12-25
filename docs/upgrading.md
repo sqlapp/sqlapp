@@ -34,6 +34,15 @@ production database and does not replace database-vendor upgrade guidance.
 - `AbstractCommand.initializeContext()` no longer overwrites explicit caller
   context entries (including explicit `null` values) with environment variables
   or JVM system properties.
+- `SqlOperation`, `Converter`, `Converters`, `BulkOption`, `BulkUpsertOption`,
+  `BulkMigrationCheckpoint`, `BulkMigrationRepairOption`,
+  `BulkMigrationRetryOption`, `ChunkedBulkMigrationOption`, `GeneratedKeyInfo`,
+  `AbstractDto` (`ParameterDefinition`), `FixedByteLengthFileSetting`
+  (`FixedByteLengthFieldSetting`), `ColumnStartValue`, and the dialect
+  `JdbcTypeHandler` / `IntervalTypeHandler` classes in ClickHouse, Databricks,
+  Dr.Sum, DuckDB, Informix, SQLite and Vertica no longer implement
+  `java.io.Serializable`. Value types (`IntervalValue`, `AbstractGeometry`),
+  utility collections (`dev.sqlapp.util`) and exceptions remain `Serializable`.
 
 
 ## sqlapp-jdbc writes on drivers that keep auto-commit

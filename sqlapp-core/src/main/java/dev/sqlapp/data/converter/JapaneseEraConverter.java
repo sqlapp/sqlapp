@@ -36,10 +36,6 @@ import java.util.function.Supplier;
  */
 public class JapaneseEraConverter extends AbstractConverter<JapaneseEra> implements Supplier<JapaneseEra>, Cloneable {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1212274814940098554L;
 
 	private static final LocalDateConverter LOCAL_DATE_CONVERTER = new LocalDateConverter();
 

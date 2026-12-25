@@ -2,12 +2,10 @@
 package dev.sqlapp.data.db.dialect.duckdb;
 
 import java.sql.*;
-import java.io.Serializable;
 import dev.sqlapp.data.db.datatype.*;
 import dev.sqlapp.data.schemas.Column;
 
-public class DuckDbIntervalJdbcTypeHandler implements IntervalTypeHandler, Serializable {
-	private static final long serialVersionUID = 1L;
+public class DuckDbIntervalJdbcTypeHandler implements IntervalTypeHandler {
 
 	@Override
 	public IntervalConversion prepareInterval(Object value, Column column) {

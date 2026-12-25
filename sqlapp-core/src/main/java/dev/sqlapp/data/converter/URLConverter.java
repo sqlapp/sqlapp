@@ -35,10 +35,6 @@ import java.net.URL;
  */
 public class URLConverter extends AbstractConverter<URL> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7894583139837528990L;
 
 	@Override
 	public URL convertObject(Object value) {

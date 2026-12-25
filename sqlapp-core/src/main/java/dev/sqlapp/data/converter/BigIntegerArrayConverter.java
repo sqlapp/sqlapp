@@ -27,10 +27,6 @@ import java.math.BigInteger;
  */
 public class BigIntegerArrayConverter extends AbstractArrayConverter<BigInteger[], BigInteger> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4019990269964884424L;
 
 	protected BigIntegerArrayConverter(Converter<BigInteger> unitConverter) {
 		super(unitConverter);

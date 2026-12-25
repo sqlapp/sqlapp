@@ -37,10 +37,6 @@ import dev.sqlapp.util.JsonConverter;
  */
 public class JsonStringConverter extends AbstractConverter<String> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -7755839975092182747L;
 
 	private JsonConverter jsonConverter = new JsonConverter();
 

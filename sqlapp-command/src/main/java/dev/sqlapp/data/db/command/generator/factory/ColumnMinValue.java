@@ -33,8 +33,6 @@ import lombok.Setter;
 @Setter
 public class ColumnMinValue implements ColumnFunction<String> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -2049712084354162318L;
 
 	private ColumnFunction<String> charExpression = new ColumnDefaultCharacterExpression();
 	private ColumnFunction<String> jsonExpression = new ColumnDefaultJsonExpression();

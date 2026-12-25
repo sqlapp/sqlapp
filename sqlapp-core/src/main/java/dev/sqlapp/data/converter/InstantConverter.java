@@ -36,10 +36,6 @@ import java.util.function.Supplier;
 public class InstantConverter extends AbstractJava8DateConverter<Instant, InstantConverter>
 		implements Supplier<Instant> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1212274814940098554L;
 
 	@Override
 	public Instant convertObject(final Object value) {

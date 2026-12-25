@@ -13,10 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
+import java.io.Serializable;
 import java.sql.Timestamp;
 import java.text.NumberFormat;
 import java.time.LocalDateTime;
@@ -171,18 +168,12 @@ class ConverterReviewFixesTest {
 	}
 
 	@Test
-	void enumConverterSurvivesSerialization() throws Exception {
+	void enumConverterIsNotSerializable() {
 		final EnumConverter<Color> converter = new EnumConverter<>(Color.class);
 		assertEquals(Color.RED, converter.convertObject("RED"));
-		final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-		try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
-			out.writeObject(converter);
-		}
-		try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-			@SuppressWarnings("unchecked")
-			final EnumConverter<Color> copy = (EnumConverter<Color>) in.readObject();
-			assertEquals(Color.GREEN, copy.convertObject("GREEN"));
-		}
+		assertEquals(Color.GREEN, converter.convertObject("GREEN"));
+		assertFalse(Serializable.class.isAssignableFrom(EnumConverter.class));
+		assertFalse(Serializable.class.isAssignableFrom(Converters.class));
 	}
 
 	@Test

@@ -26,10 +26,6 @@ import java.sql.SQLException;
 
 public class ToPGCircleConverter extends AbstractToObjectConverter<PGcircle, Circle> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6488632910509733050L;
 
 	public ToPGCircleConverter() {
 		super(new CircleConverter());

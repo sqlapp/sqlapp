@@ -29,10 +29,6 @@ import dev.sqlapp.data.geometry.Polygon;
  */
 public class PolygonArrayConverter extends AbstractArrayConverter<Polygon[], Polygon> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7015695661930806993L;
 
 	protected PolygonArrayConverter(Converter<Polygon> unitConverter) {
 		super(unitConverter);

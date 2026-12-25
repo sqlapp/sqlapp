@@ -33,10 +33,6 @@ import java.text.ParsePosition;
 public abstract class AbstractNumberConverter<T> extends AbstractConverter<T> {
 
 	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4360446065570122729L;
-	/**
 	 * number format
 	 */
 	private NumberFormat numberFormat = null;

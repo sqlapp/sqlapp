@@ -38,10 +38,6 @@ import dev.sqlapp.util.DateUtils;
  */
 public class PeriodConverter extends AbstractConverter<Period> implements Supplier<Period> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1212274814940098554L;
 
 	private static LocalDateConverter LOCAL_DATE_CONVERTER = new LocalDateConverter();
 

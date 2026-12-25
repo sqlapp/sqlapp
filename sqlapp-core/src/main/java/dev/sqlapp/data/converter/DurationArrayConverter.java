@@ -29,10 +29,6 @@ import java.time.Duration;
  */
 public class DurationArrayConverter extends AbstractArrayConverter<Duration[], Duration> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -5214300977057047904L;
 
 	protected DurationArrayConverter(final Converter<Duration> unitConverter) {
 		super(unitConverter);

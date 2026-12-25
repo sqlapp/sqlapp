@@ -27,10 +27,6 @@ package dev.sqlapp.data.converter;
  */
 public class ByteObjectArrayConverter extends AbstractArrayConverter<Byte[], Byte> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 567852484627560323L;
 
 	protected ByteObjectArrayConverter(Converter<Byte> unitConverter) {
 		super(unitConverter);

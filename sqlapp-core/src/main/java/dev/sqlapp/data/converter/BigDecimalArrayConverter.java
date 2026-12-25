@@ -27,10 +27,6 @@ import java.math.BigDecimal;
  */
 public class BigDecimalArrayConverter extends AbstractArrayConverter<BigDecimal[], BigDecimal> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4019990269964884424L;
 
 	protected BigDecimalArrayConverter(Converter<BigDecimal> unitConverter) {
 		super(unitConverter);

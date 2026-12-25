@@ -29,8 +29,6 @@ import dev.sqlapp.data.schemas.function.ColumnFunction;
 
 public class ColumnMaxValue implements ColumnFunction<String> {
 
-	/** serialVersionUID */
-	private static final long serialVersionUID = -2049712084354162318L;
 
 	@Override
 	public String apply(Column column) {

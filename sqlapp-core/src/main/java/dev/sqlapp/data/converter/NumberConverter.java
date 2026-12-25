@@ -32,10 +32,6 @@ import java.math.BigDecimal;
  */
 public class NumberConverter extends AbstractConverter<Number> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -7755839975092182747L;
 
 	public NumberConverter() {
 	}

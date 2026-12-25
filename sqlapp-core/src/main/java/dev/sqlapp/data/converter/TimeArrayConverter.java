@@ -29,10 +29,6 @@ import java.sql.Time;
  */
 public class TimeArrayConverter extends AbstractArrayConverter<Time[], Time> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 8408147923885545182L;
 
 	protected TimeArrayConverter(Converter<Time> unitConverter) {
 		super(unitConverter);

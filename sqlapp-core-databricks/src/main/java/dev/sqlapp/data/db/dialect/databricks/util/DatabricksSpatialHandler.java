@@ -1,6 +1,5 @@
 package dev.sqlapp.data.db.dialect.databricks.util;
 
-import java.io.Serializable;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.sql.*;
@@ -12,8 +11,7 @@ import dev.sqlapp.data.db.datatype.JdbcTypeHandler;
 import dev.sqlapp.data.schemas.Column;
 
 /** Geometry EWKB retains SRID; geography WKB has the fixed SRID 4326. */
-public final class DatabricksSpatialHandler implements JdbcTypeHandler, Serializable {
-	private static final long serialVersionUID = 1L;
+public final class DatabricksSpatialHandler implements JdbcTypeHandler {
 	private static final Pattern TYPE = Pattern.compile("(?i)^(GEOMETRY|GEOGRAPHY)\\s*\\(\\s*(\\d+)\\s*\\)$");
 	private final boolean geography;
 

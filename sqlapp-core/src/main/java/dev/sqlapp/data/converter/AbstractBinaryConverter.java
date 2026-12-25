@@ -35,10 +35,6 @@ import dev.sqlapp.util.FileUtils;
  */
 public abstract class AbstractBinaryConverter extends AbstractConverter<byte[]> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6419521281514049281L;
 
 	private ByteConverter unitConverter;
 

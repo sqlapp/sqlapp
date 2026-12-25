@@ -31,7 +31,6 @@ import dev.sqlapp.data.interval.IntervalValue;
 
 /** Uses exact labeled text instead of PGInterval's int-hour/double setters. */
 public class ToPGIntervalConverter extends AbstractConverter<PGobject> {
-	private static final long serialVersionUID = 6488632910509733050L;
 	private final DataType type;
 	private final int precision;
 

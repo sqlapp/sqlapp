@@ -15,8 +15,7 @@ import com.vertica.jdbc.VerticaYearMonthInterval;
  * Exact native JDBC interval objects; no 30-day month conversion or double
  * fractions.
  */
-public final class VerticaIntervalJdbcTypeHandler implements IntervalTypeHandler, java.io.Serializable {
-	private static final long serialVersionUID = 1L;
+public final class VerticaIntervalJdbcTypeHandler implements IntervalTypeHandler {
 	private static final dev.sqlapp.util.JsonConverter ARRAY_JSON = new dev.sqlapp.util.JsonConverter();
 	private final DataType type;
 

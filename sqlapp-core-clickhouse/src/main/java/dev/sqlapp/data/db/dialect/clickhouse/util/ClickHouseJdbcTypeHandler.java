@@ -1,7 +1,6 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.data.db.dialect.clickhouse.util;
 
-import java.io.Serializable;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -12,8 +11,7 @@ import dev.sqlapp.data.db.datatype.DataType;
 /**
  * Uses the ClickHouse driver's exact native Java values, including BigInteger.
  */
-public final class ClickHouseJdbcTypeHandler implements JdbcTypeHandler, Serializable {
-	private static final long serialVersionUID = 1L;
+public final class ClickHouseJdbcTypeHandler implements JdbcTypeHandler {
 
 	@Override
 	public Object getObject(ResultSet rs, int index) throws SQLException {

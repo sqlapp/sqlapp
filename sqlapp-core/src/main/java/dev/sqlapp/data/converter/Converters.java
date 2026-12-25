@@ -20,7 +20,6 @@
 package dev.sqlapp.data.converter;
 
 import java.io.Reader;
-import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.URI;
@@ -67,12 +66,7 @@ import dev.sqlapp.data.interval.IntervalValue;
  * @author SATOH
  * 
  */
-public class Converters implements Serializable {
-
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -7044716555455402735L;
+public class Converters {
 
 	private Map<Class<?>, Converter<?>> converterMap = new ConcurrentHashMap<>();
 	private final Map<Class<?>, Converter<?>> resolvedConverters = new ConcurrentHashMap<>();

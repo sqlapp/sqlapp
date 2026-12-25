@@ -10,7 +10,6 @@ import dev.sqlapp.data.interval.IntervalValue;
  * preparation.
  */
 public final class StandardIntervalConverter extends AbstractConverter<IntervalValue> {
-	private static final long serialVersionUID = 1L;
 	private final DataType type;
 
 	public StandardIntervalConverter(DataType type) {

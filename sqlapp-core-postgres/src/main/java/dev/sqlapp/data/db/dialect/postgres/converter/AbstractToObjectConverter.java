@@ -27,10 +27,6 @@ import java.sql.SQLException;
 
 public abstract class AbstractToObjectConverter<T, U> extends AbstractConverter<T> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6488632910509733050L;
 
 	private Converter<U> converter;
 

@@ -28,10 +28,6 @@ import java.time.ZonedDateTime;
  */
 public abstract class AbstractDateConverter<T, S> extends AbstractConverter<T> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1212274814940098554L;
 
 	/**
 	 * zoned Date time converter

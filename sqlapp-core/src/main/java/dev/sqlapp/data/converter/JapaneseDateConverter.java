@@ -42,10 +42,6 @@ import java.util.regex.Pattern;
 public class JapaneseDateConverter extends AbstractJava8DateConverter<JapaneseDate, JapaneseDateConverter>
 		implements Supplier<JapaneseDate> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1212274814940098554L;
 
 	private static JapaneseEraConverter JAPANESE_ERA_CONVERTER = new JapaneseEraConverter();
 

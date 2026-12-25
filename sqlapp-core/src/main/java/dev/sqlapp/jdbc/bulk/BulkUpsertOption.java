@@ -1,7 +1,6 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.jdbc.bulk;
 
-import java.io.Serializable;
 import java.util.HashSet;
 import java.util.List;
 
@@ -16,8 +15,7 @@ import lombok.ToString;
 @ToString
 @EqualsAndHashCode
 @Getter
-public class BulkUpsertOption implements Serializable {
-	private static final long serialVersionUID = 1L;
+public class BulkUpsertOption {
 
 	public static BulkUpsertOption defaults() {
 		return builder().build();

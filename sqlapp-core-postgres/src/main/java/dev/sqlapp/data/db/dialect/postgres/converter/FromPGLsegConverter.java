@@ -24,10 +24,6 @@ import org.postgresql.geometric.PGlseg;
 
 public class FromPGLsegConverter extends AbstractFromObjectConverter<Lseg, PGlseg> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6488632910509733050L;
 
 	/*
 	 * (non-Javadoc)

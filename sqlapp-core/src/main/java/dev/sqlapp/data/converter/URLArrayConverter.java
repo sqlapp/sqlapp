@@ -29,10 +29,6 @@ import java.net.URL;
  */
 public class URLArrayConverter extends AbstractArrayConverter<URL[], URL> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -828071975769358057L;
 
 	protected URLArrayConverter(Converter<URL> unitConverter) {
 		super(unitConverter);

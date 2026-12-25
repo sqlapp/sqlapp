@@ -9,6 +9,10 @@ import java.io.NotSerializableException;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
 
+import dev.sqlapp.data.AbstractDto;
+import dev.sqlapp.data.converter.Converter;
+import dev.sqlapp.data.converter.Converters;
+import dev.sqlapp.data.converter.EnumConverter;
 import dev.sqlapp.data.db.datatype.BitStringJdbcTypeHandler;
 import dev.sqlapp.data.db.datatype.DbDataType;
 import dev.sqlapp.data.db.datatype.DbDataTypeCollection;
@@ -20,10 +24,19 @@ import dev.sqlapp.data.db.dialect.resolver.VersionResolver;
 import dev.sqlapp.data.db.dialect.util.StringHolder;
 import dev.sqlapp.data.db.metadata.ReaderOptions;
 import dev.sqlapp.data.db.metadata.SqlNodeCache;
+import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.TableOptions;
+import dev.sqlapp.data.parameter.ParameterDefinition;
 import dev.sqlapp.data.parameter.ParametersContext;
+import dev.sqlapp.jdbc.bulk.BulkOption;
 import dev.sqlapp.jdbc.bulk.BulkUpsertDuplicateRowSelector;
+import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationCheckpoint;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRepairOption;
+import dev.sqlapp.jdbc.bulk.migration.BulkMigrationRetryOption;
+import dev.sqlapp.jdbc.bulk.migration.ChunkedBulkMigrationOption;
 import dev.sqlapp.jdbc.sql.BindParameter;
+import dev.sqlapp.jdbc.sql.GeneratedKeyInfo;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.node.Node;
 import dev.sqlapp.thread.ThreadContext;
@@ -32,6 +45,7 @@ import dev.sqlapp.util.DiffStringBuilder;
 import dev.sqlapp.util.HashCodeBuilder;
 import dev.sqlapp.util.SeparatedStringBuilder;
 import dev.sqlapp.util.ToStringBuilder;
+import dev.sqlapp.util.file.FixedByteLengthFileSetting;
 import dev.sqlapp.util.iterator.AbstractObjectIterator;
 
 import org.junit.jupiter.api.Test;
@@ -57,10 +71,15 @@ class SchemaModelSerializationTest {
 		for (final Class<?> type : new Class<?>[] { Dialect.class, VersionResolver.class, StringHolder.class,
 				DbDataType.class, DbDataTypeCollection.class, BitStringJdbcTypeHandler.class,
 				DefaultJdbcTypeHandler.class, JavaTimeJdbcTypeHandler.class, StandardIntervalJdbcTypeHandler.class,
-				ReaderOptions.class, SqlNodeCache.class, TableOptions.class, ParametersContext.class,
-				BulkUpsertDuplicateRowSelector.class, BindParameter.class, SqlParameterCollection.class, Node.class,
-				ThreadContext.class, AbstractSqlBuilder.class, DiffStringBuilder.class, HashCodeBuilder.class,
-				SeparatedStringBuilder.class, ToStringBuilder.class, AbstractObjectIterator.class }) {
+				ReaderOptions.class, SqlNodeCache.class, SqlOperation.class, TableOptions.class, AbstractDto.class,
+				ParameterDefinition.class, ParametersContext.class, Converter.class, Converters.class,
+				EnumConverter.class, BulkOption.class, BulkUpsertOption.class, BulkUpsertDuplicateRowSelector.class,
+				BulkMigrationCheckpoint.class, BulkMigrationRepairOption.class, BulkMigrationRetryOption.class,
+				ChunkedBulkMigrationOption.class, BindParameter.class, GeneratedKeyInfo.class,
+				SqlParameterCollection.class, Node.class, ThreadContext.class, AbstractSqlBuilder.class,
+				DiffStringBuilder.class, HashCodeBuilder.class, SeparatedStringBuilder.class, ToStringBuilder.class,
+				FixedByteLengthFileSetting.class, FixedByteLengthFileSetting.FixedByteLengthFieldSetting.class,
+				AbstractObjectIterator.class }) {
 			assertFalse(Serializable.class.isAssignableFrom(type), type.getName());
 		}
 	}

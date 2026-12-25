@@ -19,7 +19,6 @@
 
 package dev.sqlapp.data.db.command.generator.factory;
 
-import java.io.Serializable;
 import java.util.function.BiFunction;
 
 import dev.sqlapp.data.db.datatype.DataType;
@@ -28,10 +27,7 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.util.AbstractSqlBuilder;
 
-public class ColumnStartValue implements BiFunction<Column, Dialect, String>, Serializable {
-
-	/** serialVersionUID */
-	private static final long serialVersionUID = -2049712084354162318L;
+public class ColumnStartValue implements BiFunction<Column, Dialect, String> {
 
 	@Override
 	public String apply(Column column, Dialect dialect) {

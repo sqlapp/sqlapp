@@ -47,10 +47,6 @@ import org.geolatte.geom.jts.JTS;
  */
 public class GeometryConverter extends AbstractConverter<org.geolatte.geom.Geometry<?>> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7894583139837528990L;
 
 	@Override
 	public org.geolatte.geom.Geometry<?> convertObject(final Object value) {

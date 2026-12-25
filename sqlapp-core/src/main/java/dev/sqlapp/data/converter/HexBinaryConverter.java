@@ -29,10 +29,6 @@ import static dev.sqlapp.util.BinaryUtils.toHexString;
  */
 public class HexBinaryConverter extends AbstractBinaryConverter {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -2529076858508701049L;
 
 	@Override
 	protected byte[] stringToBinary(String value) {

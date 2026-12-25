@@ -1,7 +1,6 @@
 /* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.data.db.dialect.databricks.util;
 
-import java.io.Serializable;
 import java.sql.*;
 import dev.sqlapp.data.db.datatype.JdbcTypeHandler;
 import dev.sqlapp.data.schemas.Column;
@@ -10,8 +9,7 @@ import dev.sqlapp.data.schemas.Column;
  * Canonical JSON preserves nested nulls and six-digit timestamp fractions in
  * UTC.
  */
-public final class DatabricksJsonHandler implements JdbcTypeHandler, Serializable {
-	private static final long serialVersionUID = 1L;
+public final class DatabricksJsonHandler implements JdbcTypeHandler {
 	private static final String OPTIONS = "map('mode','FAILFAST','ignoreNullFields','false','timeZone','UTC','timestampFormat',"
 			+ literal("yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX") + ",'timestampNTZFormat',"
 			+ literal("yyyy-MM-dd'T'HH:mm:ss.SSSSSS") + ")";

@@ -35,10 +35,6 @@ import java.nio.file.Path;
  */
 public class URIConverter extends AbstractConverter<URI> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7894583139837528990L;
 
 	@Override
 	public URI convertObject(Object value) {

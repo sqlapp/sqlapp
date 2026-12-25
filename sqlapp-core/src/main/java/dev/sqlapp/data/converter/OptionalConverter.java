@@ -36,10 +36,6 @@ import java.util.OptionalLong;
  */
 public class OptionalConverter extends AbstractConverter<Optional<?>> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -7480426186864635353L;
 
 	@Override
 	public Optional<?> convertObject(Object value) {

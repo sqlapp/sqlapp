@@ -37,10 +37,6 @@ import dev.sqlapp.util.DateUtils;
 public class CalendarConverter extends AbstractDateConverter<Calendar, CalendarConverter>
 		implements Supplier<Calendar> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -2011988656316982455L;
 
 	@Override
 	public Calendar convertObject(Object value) {

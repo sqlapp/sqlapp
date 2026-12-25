@@ -29,10 +29,6 @@ import java.sql.Date;
  */
 public class SqlDateArrayConverter extends AbstractArrayConverter<Date[], Date> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 8408147923885545182L;
 
 	protected SqlDateArrayConverter(Converter<Date> unitConverter) {
 		super(unitConverter);

@@ -40,10 +40,6 @@ import java.util.function.Supplier;
  */
 public class YearConverter extends AbstractJava8DateConverter<Year, YearConverter> implements Supplier<Year> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 1212274814940098554L;
 
 	@Override
 	public Year convertObject(final Object value) {

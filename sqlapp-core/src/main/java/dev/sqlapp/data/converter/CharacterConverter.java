@@ -25,7 +25,6 @@ package dev.sqlapp.data.converter;
  */
 public class CharacterConverter extends AbstractConverter<Character> {
 
-	private static final long serialVersionUID = 1L;
 
 	@Override
 	public Character convertObject(final Object value) {

@@ -32,7 +32,6 @@ public class ZonedDateTimeArrayConverter extends AbstractArrayConverter<ZonedDat
 	/**
 	 * 
 	 */
-	private static final long serialVersionUID = -5921557202553759609L;
 
 	protected ZonedDateTimeArrayConverter(Converter<ZonedDateTime> unitConverter) {
 		super(unitConverter);

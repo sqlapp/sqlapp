@@ -1,7 +1,6 @@
 /* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.data.db.dialect.databricks.util;
 
-import java.io.Serializable;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -15,8 +14,7 @@ import dev.sqlapp.data.schemas.Column;
  * Transfers binary values as hex because the Statement API rejects BINARY
  * parameters.
  */
-public final class DatabricksBinaryHandler implements JdbcTypeHandler, Serializable {
-	private static final long serialVersionUID = 1L;
+public final class DatabricksBinaryHandler implements JdbcTypeHandler {
 
 	@Override
 	public Object getObject(ResultSet rs, int index) throws SQLException {

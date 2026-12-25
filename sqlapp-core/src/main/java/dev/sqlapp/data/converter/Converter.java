@@ -19,12 +19,11 @@
 
 package dev.sqlapp.data.converter;
 
-import java.io.Serializable;
 import java.sql.Connection;
 import java.util.function.Supplier;
 
 public interface Converter<T>
-		extends ConvertObject<T>, JdbcConvertObject<T>, Formatter<T>, DefaultValue<T>, Serializable {
+		extends ConvertObject<T>, JdbcConvertObject<T>, Formatter<T>, DefaultValue<T> {
 
 	default T convertObject(Supplier<?> value) {
 		if (value == null) {

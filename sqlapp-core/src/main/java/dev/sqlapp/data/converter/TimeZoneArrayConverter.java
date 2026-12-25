@@ -32,7 +32,6 @@ public class TimeZoneArrayConverter extends AbstractArrayConverter<TimeZone[], T
 	/**
 	 * 
 	 */
-	private static final long serialVersionUID = -5921557202553759609L;
 
 	protected TimeZoneArrayConverter(Converter<TimeZone> unitConverter) {
 		super(unitConverter);

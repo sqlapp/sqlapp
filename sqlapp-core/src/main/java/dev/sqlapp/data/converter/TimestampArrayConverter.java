@@ -29,10 +29,6 @@ import java.sql.Timestamp;
  */
 public class TimestampArrayConverter extends AbstractArrayConverter<Timestamp[], Timestamp> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 5878772301739868696L;
 
 	protected TimestampArrayConverter(Converter<Timestamp> unitConverter) {
 		super(unitConverter);

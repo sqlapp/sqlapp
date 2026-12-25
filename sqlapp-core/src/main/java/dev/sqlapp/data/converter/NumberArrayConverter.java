@@ -27,10 +27,6 @@ package dev.sqlapp.data.converter;
  */
 public class NumberArrayConverter extends AbstractArrayConverter<Number[], Number> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4019990269964884424L;
 
 	protected NumberArrayConverter(Converter<Number> unitConverter) {
 		super(unitConverter);

@@ -31,10 +31,6 @@ import static dev.sqlapp.util.CommonUtils.rtrim;
  */
 public class RtrimStringConverter extends StringConverter {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = -4052731861912428486L;
 
 	public RtrimStringConverter() {
 		super();

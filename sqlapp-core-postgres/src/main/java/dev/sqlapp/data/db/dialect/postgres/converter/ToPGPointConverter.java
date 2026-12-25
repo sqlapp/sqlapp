@@ -26,10 +26,6 @@ import java.sql.SQLException;
 
 public class ToPGPointConverter extends AbstractToObjectConverter<PGpoint, Point> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6488632910509733050L;
 
 	public ToPGPointConverter() {
 		super(new PointConverter());

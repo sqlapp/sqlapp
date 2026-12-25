@@ -34,10 +34,6 @@ import java.util.concurrent.atomic.AtomicLong;
 
 public class BooleanConverter extends AbstractConverter<Boolean> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 5692455210592650318L;
 	private static final Map<String, Boolean> BOOL_MAP;
 	private static final Map<String, String> BOOL_TRUE_PARE_MAP;
 	private static final Map<String, String> BOOL_FALSE_PARE_MAP;

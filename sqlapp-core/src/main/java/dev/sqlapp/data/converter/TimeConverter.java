@@ -42,10 +42,6 @@ import dev.sqlapp.util.DateUtils;
 public class TimeConverter extends AbstractDateConverter<java.sql.Time, TimeConverter>
 		implements Supplier<java.sql.Time> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 8032929431592968750L;
 
 	@Override
 	public java.sql.Time convertObject(final Object value) {

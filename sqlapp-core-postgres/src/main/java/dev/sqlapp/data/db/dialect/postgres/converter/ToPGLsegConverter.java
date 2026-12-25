@@ -26,10 +26,6 @@ import java.sql.SQLException;
 
 public class ToPGLsegConverter extends AbstractToObjectConverter<PGlseg, Lseg> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 6488632910509733050L;
 
 	public ToPGLsegConverter() {
 		super(new LsegConverter());

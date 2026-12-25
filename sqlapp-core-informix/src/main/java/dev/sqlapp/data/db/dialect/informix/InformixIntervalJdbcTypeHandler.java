@@ -14,8 +14,7 @@ import dev.sqlapp.data.db.dialect.informix.util.InformixTemporalTypes;
  * Native Informix qualifiers, including HOUR/FRACTION-only intervals, never
  * guessed from payload width.
  */
-public final class InformixIntervalJdbcTypeHandler implements IntervalTypeHandler, java.io.Serializable {
-	private static final long serialVersionUID = 1L;
+public final class InformixIntervalJdbcTypeHandler implements IntervalTypeHandler {
 	private static final Pattern TYPE = Pattern
 			.compile("INTERVAL (YEAR|MONTH|DAY|HOUR|MINUTE|SECOND|FRACTION)(?:\\(([0-9]+)\\))? TO "
 					+ "(YEAR|MONTH|DAY|HOUR|MINUTE|SECOND|FRACTION)(?:\\(([0-9]+)\\))?");

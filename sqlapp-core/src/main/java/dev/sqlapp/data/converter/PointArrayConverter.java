@@ -29,10 +29,6 @@ import dev.sqlapp.data.geometry.Point;
  */
 public class PointArrayConverter extends AbstractArrayConverter<Point[], Point> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 7015695661930806993L;
 
 	protected PointArrayConverter(Converter<Point> unitConverter) {
 		super(unitConverter);

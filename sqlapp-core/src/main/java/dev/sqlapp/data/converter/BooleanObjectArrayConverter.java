@@ -24,7 +24,6 @@ package dev.sqlapp.data.converter;
  */
 public class BooleanObjectArrayConverter extends AbstractArrayConverter<Boolean[], Boolean> {
 
-	private static final long serialVersionUID = 1L;
 
 	protected BooleanObjectArrayConverter(final Converter<Boolean> unitConverter) {
 		super(unitConverter);

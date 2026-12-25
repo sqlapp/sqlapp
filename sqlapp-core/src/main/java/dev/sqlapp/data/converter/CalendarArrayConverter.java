@@ -29,10 +29,6 @@ import java.util.Calendar;
  */
 public class CalendarArrayConverter extends AbstractArrayConverter<Calendar[], Calendar> {
 
-	/**
-	 * serialVersionUID
-	 */
-	private static final long serialVersionUID = 3971917534975201338L;
 
 	protected CalendarArrayConverter(Converter<Calendar> unitConverter) {
 		super(unitConverter);
