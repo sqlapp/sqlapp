@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.List;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -110,5 +111,32 @@ class MySqlRowPurgeDockerTest {
 	@Test
 	void aConcurrentUpdateThatEndsTheMatchKeepsTheRow() throws Exception {
 		db.assertConcurrentUpdatesKeepTheRows(this::regular, table -> table);
+	}
+
+	@Test
+	void inspectionQueriesDoNotGrowPerTable() throws Exception {
+		db.assertInspectionQueriesDoNotGrowPerTable(DB.getDatabaseName(), List.of(regular(), regular(), regular()));
+	}
+
+	@Test
+	void aStatementTimeoutStopsABatchWaitingForARowLock() throws Exception {
+		String table = regular();
+		db.assertStatementTimeoutStopsTheBatch(table, table);
+	}
+
+	@Test
+	void aRestrictingForeignKeyFailsTheBatchInEachRun() throws Exception {
+		String parent = regular();
+		db.execute("CREATE TABLE " + parent + "_child (id bigint PRIMARY KEY, parent_id bigint, "
+				+ "FOREIGN KEY (parent_id) REFERENCES " + parent + " (id))");
+		db.assertRestrictedReferenceFailsTheBatch(parent, parent, parent + "_child");
+	}
+
+	@Test
+	void aCascadingForeignKeyDeletesTheChildren() throws Exception {
+		String parent = regular();
+		db.execute("CREATE TABLE " + parent + "_child (id bigint PRIMARY KEY, parent_id bigint, "
+				+ "FOREIGN KEY (parent_id) REFERENCES " + parent + " (id) ON DELETE CASCADE)");
+		db.assertCascadeDeletesTheChildren(parent, parent, parent + "_child");
 	}
 }

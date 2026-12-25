@@ -3,6 +3,7 @@ package dev.sqlapp.data.db.dialect.test.db2;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 
 import org.junit.jupiter.api.io.TempDir;
@@ -16,8 +17,9 @@ import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
 /**
  * Row purge through the plan and apply commands on Db2 LUW 11.5 and 12.1:
  * {@code DELETE ... FETCH FIRST CAST(? AS INTEGER) ROWS ONLY} on regular and
- * range-partitioned tables, the refusal of referenced tables and the protection
- * of rows that a concurrent transaction changes. See
+ * range-partitioned tables, the refusal of referenced tables, the protection of
+ * rows that a concurrent transaction changes, inspection query counts, the
+ * statement timeout and restricting and cascading foreign keys. See
  * {@code docs/gradle-plugin/row-purge.md}.
  */
 class Db2RowPurgeDockerTest {
@@ -71,10 +73,36 @@ class Db2RowPurgeDockerTest {
 				db.insertRows(table);
 				return table;
 			}, table -> table);
+
+			List<String> names = List.of(prefix + "_Q1", prefix + "_Q2", prefix + "_Q3");
+			for (String name : names) {
+				regular(db, schema + "." + name);
+			}
+			db.assertInspectionQueriesDoNotGrowPerTable(schema, names);
+			db.assertStatementTimeoutStopsTheBatch(schema + "." + names.getFirst(), schema + "." + names.getFirst());
+
+			String restricted = schema + "." + prefix + "_X";
+			regular(db, restricted);
+			db.execute("CREATE TABLE " + restricted + "_K (id BIGINT NOT NULL PRIMARY KEY, parent_id BIGINT REFERENCES "
+					+ restricted + " (id))");
+			db.assertRestrictedReferenceFailsTheBatch(restricted, restricted, restricted + "_K");
+
+			String cascading = schema + "." + prefix + "_Y";
+			regular(db, cascading);
+			db.execute("CREATE TABLE " + cascading + "_K (id BIGINT NOT NULL PRIMARY KEY, parent_id BIGINT REFERENCES "
+					+ cascading + " (id) ON DELETE CASCADE)");
+			db.assertCascadeDeletesTheChildren(cascading, cascading, cascading + "_K");
 		} finally {
 			if (!ReusableTestcontainers.isReuseEnabled()) {
 				container.stop();
 			}
 		}
+	}
+
+	/** A table {@code table} with the rows of the scenarios. */
+	private static void regular(RowPurgeDockerScenarios db, String table) throws Exception {
+		db.execute("CREATE TABLE " + table + " (id BIGINT NOT NULL PRIMARY KEY, created_at TIMESTAMP NOT NULL, "
+				+ "status VARCHAR(10) NOT NULL)", "CREATE INDEX " + table + "_C ON " + table + " (created_at)");
+		db.insertRows(table);
 	}
 }

@@ -174,7 +174,13 @@ When the start record cannot be written, the table is not purged.
   The run lock is `GET_LOCK`, shared with partition maintenance.
 - **Oracle**: `DELETE ... AND ROWNUM <= ?`; no unique key is needed and no
   `skipLocked`. Oracle has no lock timeout for DML: a batch waiting for a row
-  lock is stopped by `statementTimeout` only. The user needs `DELETE` and
+  lock is stopped by `statementTimeout` only, which the JDBC driver enforces
+  by cancelling the statement. In the Docker tests on Windows, the Oracle
+  driver (ojdbc 23.26) cancelled no statement on Oracle 18c XE or 23ai Free,
+  so a batch waited until the other transaction ended. Check that a query
+  timeout cancels a statement on your network before relying on
+  `statementTimeout`, and keep row purge away from long-running writers of the
+  same rows. The user needs `DELETE` and
   `SELECT` on the table. The run lock is `DBMS_LOCK` when the user can execute
   it; otherwise it is kept in the JVM, with an `IN_JVM_RUN_LOCK` warning.
 - **SQL Server**: `DELETE TOP (?)`; no unique key is needed. `skipLocked` is

@@ -3,6 +3,7 @@ package dev.sqlapp.data.db.dialect.test.mariadb;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,8 +17,9 @@ import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
 /**
  * Row purge through the plan and apply commands on MariaDB 10.5, before ignored
  * indexes, and 11.4: {@code DELETE ... LIMIT ?} on regular and partitioned
- * tables, the refusal of referenced tables and the protection of rows that a
- * concurrent transaction changes. See
+ * tables, the refusal of referenced tables, the protection of rows that a
+ * concurrent transaction changes, inspection query counts, the statement
+ * timeout and restricting and cascading foreign keys. See
  * {@code docs/gradle-plugin/row-purge.md}.
  */
 class MariadbRowPurgeDockerTest {
@@ -65,6 +67,31 @@ class MariadbRowPurgeDockerTest {
 				db.insertRows(table);
 				return table;
 			}, table -> table);
+
+			// purge_6 to purge_8: inspection queries, then the statement timeout
+			for (int i = 6; i <= 8; i++) {
+				regular(db, "purge_" + i);
+			}
+			db.assertInspectionQueriesDoNotGrowPerTable(container.getDatabaseName(),
+					List.of("purge_6", "purge_7", "purge_8"));
+			db.assertStatementTimeoutStopsTheBatch("purge_6", "purge_6");
+
+			regular(db, "purge_9");
+			db.execute("CREATE TABLE purge_9_child (id bigint PRIMARY KEY, parent_id bigint, "
+					+ "FOREIGN KEY (parent_id) REFERENCES purge_9 (id))");
+			db.assertRestrictedReferenceFailsTheBatch("purge_9", "purge_9", "purge_9_child");
+
+			regular(db, "purge_10");
+			db.execute("CREATE TABLE purge_10_child (id bigint PRIMARY KEY, parent_id bigint, "
+					+ "FOREIGN KEY (parent_id) REFERENCES purge_10 (id) ON DELETE CASCADE)");
+			db.assertCascadeDeletesTheChildren("purge_10", "purge_10", "purge_10_child");
 		}
+	}
+
+	/** A table {@code table} with the rows of the scenarios. */
+	private static void regular(RowPurgeDockerScenarios db, String table) throws Exception {
+		db.execute("CREATE TABLE " + table + " (id bigint PRIMARY KEY, created_at datetime NOT NULL, "
+				+ "status varchar(10) NOT NULL, INDEX " + table + "_created (created_at))");
+		db.insertRows(table);
 	}
 }

@@ -5,6 +5,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -18,12 +20,13 @@ import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import dev.sqlapp.data.db.dialect.test.RowPurgeDockerScenarios;
 
 /**
- * Row purge on SQL Server 2022 with a concurrent transaction that changes an
- * expired row so that it no longer matches, with {@code READ_COMMITTED_SNAPSHOT}
- * off and on: the batch waits for the row lock and keeps the row. See
- * {@link RowPurgeDockerScenarios#assertConcurrentUpdateKeepsTheRow}.
+ * Row purge on SQL Server 2022 with {@code READ_COMMITTED_SNAPSHOT} off and on:
+ * a concurrent transaction that changes an expired row so that it no longer
+ * matches (the batch waits for the row lock and keeps the row), inspection query
+ * counts, the statement timeout and restricting and cascading foreign keys. See
+ * {@link RowPurgeDockerScenarios}.
  */
-class SqlServerRowPurgeConcurrencyDockerTest {
+class SqlServerRowPurgeSafetyDockerTest {
 
 	private static final MSSQLServerContainer DB = ReusableTestcontainers
 			.configure(new MSSQLServerContainer("mcr.microsoft.com/mssql/server:2022-latest").acceptLicense());
@@ -43,7 +46,7 @@ class SqlServerRowPurgeConcurrencyDockerTest {
 
 	@ParameterizedTest
 	@ValueSource(booleans = { false, true })
-	void aConcurrentUpdateThatEndsTheMatchKeepsTheRow(boolean readCommittedSnapshot) throws Exception {
+	void keepsConcurrentlyChangedRowsTimesOutAndHandlesForeignKeys(boolean readCommittedSnapshot) throws Exception {
 		String database = "ROW_PURGE_RCSI_" + (readCommittedSnapshot ? "ON" : "OFF");
 		try (Connection master = DB.createConnection(""); Statement sql = master.createStatement()) {
 			sql.execute("IF DB_ID('" + database + "') IS NOT NULL DROP DATABASE " + database);
@@ -58,13 +61,31 @@ class SqlServerRowPurgeConcurrencyDockerTest {
 		RowPurgeDockerScenarios db = new RowPurgeDockerScenarios(dataSource,
 				Files.createTempDirectory(directory, database), false);
 		int[] tables = { 0 };
-		db.assertConcurrentUpdatesKeepTheRows(() -> {
+		RowPurgeDockerScenarios.TableFactory regular = () -> {
 			String table = "dbo.purge_" + ++tables[0];
 			db.execute("CREATE TABLE " + table + " (id bigint PRIMARY KEY, created_at datetime2 NOT NULL, "
 					+ "status varchar(10) NOT NULL)", "CREATE INDEX purge_" + tables[0] + "_created ON " + table
 							+ " (created_at)");
 			db.insertRows(table);
 			return table;
-		}, table -> table);
+		};
+		db.assertConcurrentUpdatesKeepTheRows(regular, table -> table);
+
+		List<String> names = new ArrayList<>();
+		for (int i = 0; i < 3; i++) {
+			names.add(regular.create().substring("dbo.".length()));
+		}
+		db.assertInspectionQueriesDoNotGrowPerTable("dbo", names);
+		db.assertStatementTimeoutStopsTheBatch("dbo." + names.getFirst(), "dbo." + names.getFirst());
+
+		String restricted = regular.create();
+		db.execute("CREATE TABLE " + restricted + "_child (id bigint PRIMARY KEY, parent_id bigint REFERENCES "
+				+ restricted + " (id))");
+		db.assertRestrictedReferenceFailsTheBatch(restricted, restricted, restricted + "_child");
+
+		String cascading = regular.create();
+		db.execute("CREATE TABLE " + cascading + "_child (id bigint PRIMARY KEY, parent_id bigint REFERENCES "
+				+ cascading + " (id) ON DELETE CASCADE)");
+		db.assertCascadeDeletesTheChildren(cascading, cascading, cascading + "_child");
 	}
 }

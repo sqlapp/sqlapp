@@ -152,6 +152,8 @@ class SapHanaRowPurgeSupportTest {
 		assertEquals(FailureKind.STATEMENT_TIMEOUT, support.classify(new SQLException("cancelled", "HY000", 139)));
 		assertEquals(FailureKind.STATEMENT_TIMEOUT, support.classify(new SQLTimeoutException("timeout")));
 		assertEquals(FailureKind.CONSTRAINT, support.classify(new SQLException("fk", "23000", 461)));
+		// a delete restricted by a foreign key, as SAP HANA 2.0 reports it with SQLSTATE HY000
+		assertEquals(FailureKind.CONSTRAINT, support.classify(new SQLException("fk", "HY000", 462)));
 		assertEquals(FailureKind.CONNECTION, support.classify(new SQLException("lost", "HY000", -10807)));
 		assertEquals(FailureKind.OTHER, support.classify(new SQLException("denied", "HY000", 258)));
 	}

@@ -20,21 +20,29 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Locale;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.sql.DataSource;
 
+import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
 import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
 import dev.sqlapp.data.db.maintenance.purge.CountMode;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicyResult;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport.FailureKind;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgeTableResult;
+import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.schemas.Table;
 
 /**
  * Row purge scenarios through the plan and apply commands, shared by the Docker
@@ -180,9 +188,23 @@ public record RowPurgeDockerScenarios(DataSource dataSource, Path directory, boo
 	 *                    default
 	 */
 	public RowPurgeTableResult apply(File policies, File approved, Duration lockTimeout) throws Exception {
+		return apply(policies, approved, lockTimeout, null, false);
+	}
+
+	/**
+	 * @param statementTimeout the statement timeout of the run, or {@code null}
+	 *                         for the default
+	 * @param failing          whether the run is expected to fail: the result of
+	 *                         the table is returned instead of the exception
+	 */
+	public RowPurgeTableResult apply(File policies, File approved, Duration lockTimeout, Duration statementTimeout,
+			boolean failing) throws Exception {
 		ApplyMaintenanceCommand command = new ApplyMaintenanceCommand();
 		if (lockTimeout != null) {
 			command.setLockTimeout(lockTimeout);
+		}
+		if (statementTimeout != null) {
+			command.setStatementTimeout(statementTimeout);
 		}
 		command.setDataSource(dataSource);
 		command.setCloseDataSource(false);
@@ -190,7 +212,13 @@ public record RowPurgeDockerScenarios(DataSource dataSource, Path directory, boo
 		command.setApprovedPlanFile(approved);
 		command.setRunDirectory(Files.createTempDirectory(directory, "runs").toFile());
 		command.setAllowedOperations(Set.of(MaintenanceOperation.ROW_DELETE));
-		command.run();
+		try {
+			command.run();
+		} catch (CommandException e) {
+			if (!failing || command.getRowPurgeResult() == null) {
+				throw e;
+			}
+		}
 		return command.getRowPurgeResult().results().getFirst();
 	}
 
@@ -305,5 +333,139 @@ public record RowPurgeDockerScenarios(DataSource dataSource, Path directory, boo
 	@FunctionalInterface
 	public interface TableFactory {
 		String create() throws Exception;
+	}
+
+	/**
+	 * Inspects 1, 3 and 301 tables, 298 of them missing, with
+	 * {@link RowPurgeSupport#inspect} of the dialect, and counts the executed
+	 * SQL: 3 tables need no more queries than 1, and 301 tables, over the chunk
+	 * of 300 names, at most twice as many.
+	 *
+	 * @param schema the schema of the tables, as the catalog has it
+	 * @param tables three existing tables
+	 */
+	public void assertInspectionQueriesDoNotGrowPerTable(String schema, List<String> tables) throws Exception {
+		List<Table> existing = new ArrayList<>();
+		for (String name : tables) {
+			existing.add(table(schema, name));
+		}
+		List<Table> many = new ArrayList<>(existing);
+		for (int i = 0; many.size() < 301; i++) {
+			many.add(table(schema, name("missing_" + i)));
+		}
+		int one = inspectionQueries(existing.subList(0, 1), 1);
+		int three = inspectionQueries(existing, 3);
+		int all = inspectionQueries(many, 3);
+		assertTrue(one > 0, "queries for one table");
+		assertEquals(one, three, "queries for three tables");
+		assertTrue(all <= 2 * one, all + " queries for 301 tables, " + one + " for one");
+	}
+
+	private static Table table(String schema, String name) {
+		Table table = new Table(name);
+		table.setSchemaName(schema);
+		return table;
+	}
+
+	/** @return the queries of inspecting {@code tables}, of which {@code found} exist */
+	private int inspectionQueries(List<Table> tables, int found) throws Exception {
+		AtomicInteger count = new AtomicInteger();
+		try (Connection connection = dataSource.getConnection()) {
+			RowPurgeSupport support = DialectResolver.getInstance().getDialect(connection).createRowPurgeSupport();
+			List<RowPurgeSupport.Inspection> inspections = support
+					.inspect(CountingJdbc.wrap(connection, sql -> true, count), tables);
+			assertEquals(found, inspections.size(), "inspected tables of " + tables.size());
+		}
+		return count.get();
+	}
+
+	/**
+	 * Another transaction locks the expired row {@code id = 1}; the batch that
+	 * reaches it waits longer than {@code statementTimeout} of 2 seconds, within
+	 * a {@code lockTimeout} of 60 seconds, and must fail as a statement timeout.
+	 * The row is kept.
+	 */
+	public RowPurgeTableResult assertStatementTimeoutStopsTheBatch(String table, String policy) throws Exception {
+		try (Connection holder = dataSource.getConnection()) {
+			holder.setAutoCommit(false);
+			try (PreparedStatement update = holder
+					.prepareStatement("UPDATE " + table + " SET " + name("status") + " = ? WHERE id = 1")) {
+				update.setString(1, "CLOSED");
+				assertEquals(1, update.executeUpdate());
+			}
+			long started = System.nanoTime();
+			RowPurgeTableResult result = apply(policies(policy, ""), null, Duration.ofSeconds(60),
+					Duration.ofSeconds(2), true);
+			long seconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - started);
+			holder.rollback();
+			assertEquals(FailureKind.STATEMENT_TIMEOUT, result.failureKind(),
+					result.status() + " " + result.sqlState() + " " + result.message());
+			assertTrue(seconds < 30, "stopped after " + seconds + " seconds");
+			assertEquals(1, count(table + " WHERE id = 1"));
+			return result;
+		}
+	}
+
+	/**
+	 * With {@code foreignKeyPolicy: ALLOW_RESTRICT}, a row of {@code child}
+	 * references the expired row {@code id = 1}: the plan warns, and the batch
+	 * that reaches the row fails as a constraint violation in each of two runs,
+	 * keeping the row.
+	 *
+	 * @param child a table {@code (id, parent_id)} whose foreign key to
+	 *              {@code table} has no delete action
+	 */
+	public void assertRestrictedReferenceFailsTheBatch(String table, String policy, String child) throws Exception {
+		insertChildren(child, 1);
+		File policies = policies(policy, "    foreignKeyPolicy: ALLOW_RESTRICT\n");
+		RowPurgePolicyResult planned = plan(policies, null);
+		assertEquals(RowPurgePolicyResult.Status.CHANGES, planned.status(), planned.issues().toString());
+		assertTrue(planned.issues().stream().anyMatch(i -> !i.isError()), "a warning " + planned.issues());
+		for (int run = 1; run <= 2; run++) {
+			RowPurgeTableResult result = apply(policies, null, null, null, true);
+			assertEquals(FailureKind.CONSTRAINT, result.failureKind(),
+					"run " + run + ": " + result.status() + " " + result.sqlState() + " " + result.message());
+			assertEquals(1, count(table + " WHERE id = 1"));
+		}
+		assertEquals(1, count(child));
+	}
+
+	/**
+	 * With {@code foreignKeyPolicy: ALLOW_CASCADE}, rows of {@code child}
+	 * reference the expired rows 1 to 5 with a cascading delete: the plan warns,
+	 * the run deletes the 25 expired rows and the database deletes the children,
+	 * which the row counts leave out.
+	 *
+	 * @param child a table {@code (id, parent_id)} whose foreign key to
+	 *              {@code table} cascades deletes
+	 */
+	public void assertCascadeDeletesTheChildren(String table, String policy, String child) throws Exception {
+		insertChildren(child, 5);
+		File policies = policies(policy, "    foreignKeyPolicy: ALLOW_CASCADE\n");
+		RowPurgePolicyResult planned = plan(policies, null);
+		assertEquals(RowPurgePolicyResult.Status.CHANGES, planned.status(), planned.issues().toString());
+		assertTrue(planned.issues().stream().anyMatch(i -> !i.isError()), "a warning " + planned.issues());
+		RowPurgeTableResult result = apply(policies, null);
+		assertEquals(RowPurgeTableResult.Status.APPLIED, result.status(), result.message());
+		assertEquals(25, result.deletedRows());
+		assertEquals(5, count(table));
+		assertEquals(0, count(child));
+	}
+
+	/** Rows {@code 1..n} of {@code child}, row {@code i} referencing {@code id = i}. */
+	private void insertChildren(String child, int n) throws SQLException {
+		try (Connection connection = dataSource.getConnection();
+				PreparedStatement statement = connection
+						.prepareStatement("INSERT INTO " + child + " (id, parent_id) VALUES (?, ?)")) {
+			for (int id = 1; id <= n; id++) {
+				statement.setLong(1, id);
+				statement.setLong(2, id);
+				statement.addBatch();
+			}
+			statement.executeBatch();
+			if (!connection.getAutoCommit()) {
+				connection.commit();
+			}
+		}
 	}
 }

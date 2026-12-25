@@ -876,12 +876,34 @@ applyRowPurge {
      `SqlServerRowPurgeConcurrencyDockerTest`).
    - Done: the binary log on MySQL 8.4 and MariaDB 10.5 and 11.4 with
      `MIXED`: row events only, and `STATEMENT` sessions refused
-     (`MySqlFamilyRowPurgeBinlogDockerTest`). The items below remain open.
-   - PostgreSQL, MySQL, MariaDB, SQL Server, Oracle: verify session lock
-     concurrency (`DEFERRED_CONCURRENT`), `lockTimeout` / `statementTimeout`
-     enforcement, `skipLocked` with a concurrent transaction holding a row
-     lock, index/FK/trigger catalog inspection, and query count assertions (no
-     N+1 metadata queries).
+     (`MySqlFamilyRowPurgeBinlogDockerTest`).
+   - Done: replica consistency. On MySQL 8.4 and MariaDB 11.4 with `MIXED`, a
+     running GTID replica has the same rows as the source after a filtered
+     purge in batches (`MySqlFamilyRowPurgeReplicaDockerTest`).
+   - Done: inspection query counts on MySQL, MariaDB, SQL Server, Oracle, Db2
+     and SAP HANA. `RowPurgeSupport.inspect` of the dialect, counted with
+     `CountingJdbc`, runs as many queries for 3 tables as for 1, and at most
+     twice as many for 301 tables, over the chunk of 300 names
+     (`RowPurgeDockerScenarios.assertInspectionQueriesDoNotGrowPerTable`).
+   - Done: `statementTimeout` stops a batch that waits for a row lock within a
+     longer `lockTimeout`, classified as `STATEMENT_TIMEOUT`, on MySQL,
+     MariaDB, SQL Server, Db2 and SAP HANA. On Oracle 18c XE and 23ai Free
+     the Oracle JDBC driver (ojdbc 23.26), from Windows through Docker port
+     forwarding, cancelled no statement: neither `setQueryTimeout` nor
+     `Statement.cancel()`, with or without `oracle.net.disableOob`, and not
+     even `DBMS_SESSION.SLEEP`. Oracle has no DML lock timeout, so the batch
+     waited until the other transaction ended. Whether the cancel works on
+     other networks is not verified; the user guide warns about it.
+   - Done: foreign keys on MySQL, MariaDB, SQL Server, Oracle, Db2 and SAP
+     HANA. With `ALLOW_RESTRICT`, a referenced expired row fails its batch as
+     `CONSTRAINT` in every run and stays, so the purge stops at that batch
+     until the reference is removed. With `ALLOW_CASCADE`, the database
+     deletes the child rows, and `deletedRows` counts only the rows of the
+     table. Both plans warn. SAP HANA reports a restricted delete as error
+     462, which is now classified as `CONSTRAINT`. The items below remain open.
+   - Session lock concurrency (`DEFERRED_CONCURRENT`) on the dialects other
+     than SQL Server, and the Oracle statement timeout on a network where the
+     JDBC cancel reaches the server.
    - PostgreSQL concurrent expiry/filter updates and candidate deletion for
      logical-key and `ctid` strategies, including a short batch with remaining
      candidates; deferred FK violations at commit are known failures when
@@ -889,9 +911,8 @@ applyRowPurge {
    - Predicate protection for strategies delivered later: a concurrent update
      making a candidate ineligible must not cause deletion by identity alone.
      Reject PostgreSQL `ctid` strategies for partitioned targets in v1.
-   - FK restriction failures across repeated runs and cascade/trigger effects
-     outside direct-row counts; no claim that pre-counts bound these effects.
-   - Replica consistency with a running replica.
+   - Trigger effects outside direct-row counts; no claim that pre-counts
+     bound these effects.
    - SQL Server `READPAST` under supported isolation/RCSI combinations,
      rejection of unsupported combinations, page-lock blocking and escalation.
      Oracle/Db2 syntax and lock strategies remain delivery gates for their

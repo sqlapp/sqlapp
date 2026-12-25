@@ -3,6 +3,7 @@ package dev.sqlapp.data.db.dialect.test.oracle;
 
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.util.List;
 
 import javax.sql.DataSource;
 
@@ -16,8 +17,12 @@ import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
 /**
  * Row purge through the plan and apply commands on Oracle Database:
  * {@code DELETE ... AND ROWNUM <= ?} on regular and partitioned tables with a
- * {@code DATE} expiry column, the refusal of referenced tables and the
- * protection of rows that a concurrent transaction changes. A subclass names
+ * {@code DATE} expiry column, the refusal of referenced tables, the protection
+ * of rows that a concurrent transaction changes, inspection query counts and
+ * restricting and cascading foreign keys. The statement timeout is not tested:
+ * against these containers the Oracle JDBC driver cancelled no statement, not
+ * even {@code DBMS_SESSION.SLEEP}, so a batch waiting for a row lock kept
+ * waiting. A subclass names
  * the database. See {@code docs/gradle-plugin/row-purge.md}.
  */
 abstract class AbstractOracleRowPurgeDockerTest {
@@ -86,5 +91,32 @@ abstract class AbstractOracleRowPurgeDockerTest {
 		db.assertConcurrentUpdatesKeepTheRows(() -> table("CREATE TABLE %t (id NUMBER(19) PRIMARY KEY, "
 				+ "created_at DATE NOT NULL, status VARCHAR2(10) NOT NULL)", "CREATE INDEX %t_C ON %t (created_at)"),
 				table -> schema + "." + table);
+	}
+
+	private String regular(String... more) throws SQLException {
+		String[] definition = new String[2 + more.length];
+		definition[0] = "CREATE TABLE %t (id NUMBER(19) PRIMARY KEY, created_at TIMESTAMP NOT NULL, "
+				+ "status VARCHAR2(10) NOT NULL)";
+		definition[1] = "CREATE INDEX %t_C ON %t (created_at)";
+		System.arraycopy(more, 0, definition, 2, more.length);
+		return table(definition);
+	}
+
+	@Test
+	void inspectionQueriesDoNotGrowPerTable() throws Exception {
+		db.assertInspectionQueriesDoNotGrowPerTable(schema, List.of(regular(), regular(), regular()));
+	}
+
+	@Test
+	void aRestrictingForeignKeyFailsTheBatchInEachRun() throws Exception {
+		String table = regular("CREATE TABLE %t_K (id NUMBER(19) PRIMARY KEY, parent_id NUMBER(19) REFERENCES %t (id))");
+		db.assertRestrictedReferenceFailsTheBatch(table, schema + "." + table, table + "_K");
+	}
+
+	@Test
+	void aCascadingForeignKeyDeletesTheChildren() throws Exception {
+		String table = regular("CREATE TABLE %t_K (id NUMBER(19) PRIMARY KEY, parent_id NUMBER(19) REFERENCES %t (id) "
+				+ "ON DELETE CASCADE)");
+		db.assertCascadeDeletesTheChildren(table, schema + "." + table, table + "_K");
 	}
 }

@@ -4,6 +4,8 @@ package dev.sqlapp.data.db.dialect.test.saphana;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -120,5 +122,42 @@ class SapHanaRowPurgeDockerTest {
 		db.assertConcurrentUpdatesKeepTheRows(() -> table("CREATE COLUMN TABLE %t (id BIGINT PRIMARY KEY, "
 				+ "created_at TIMESTAMP NOT NULL, status NVARCHAR(10) NOT NULL)", "CREATE INDEX %t_C ON %t (created_at)"),
 				table -> table);
+	}
+
+	private String regular(String... more) throws SQLException {
+		String[] definition = new String[2 + more.length];
+		definition[0] = "CREATE COLUMN TABLE %t (id BIGINT PRIMARY KEY, created_at TIMESTAMP NOT NULL, "
+				+ "status NVARCHAR(10) NOT NULL)";
+		definition[1] = "CREATE INDEX %t_C ON %t (created_at)";
+		System.arraycopy(more, 0, definition, 2, more.length);
+		return table(definition);
+	}
+
+	@Test
+	void inspectionQueriesDoNotGrowPerTable() throws Exception {
+		List<String> names = new ArrayList<>();
+		for (int i = 0; i < 3; i++) {
+			names.add(regular().substring(SCHEMA.length() + 1));
+		}
+		db.assertInspectionQueriesDoNotGrowPerTable(SCHEMA, names);
+	}
+
+	@Test
+	void aStatementTimeoutStopsABatchWaitingForARowLock() throws Exception {
+		String table = regular();
+		db.assertStatementTimeoutStopsTheBatch(table, table);
+	}
+
+	@Test
+	void aRestrictingForeignKeyFailsTheBatchInEachRun() throws Exception {
+		String table = regular("CREATE COLUMN TABLE %t_K (id BIGINT PRIMARY KEY, parent_id BIGINT REFERENCES %t (id))");
+		db.assertRestrictedReferenceFailsTheBatch(table, table, table + "_K");
+	}
+
+	@Test
+	void aCascadingForeignKeyDeletesTheChildren() throws Exception {
+		String table = regular("CREATE COLUMN TABLE %t_K (id BIGINT PRIMARY KEY, parent_id BIGINT REFERENCES %t (id) "
+				+ "ON DELETE CASCADE)");
+		db.assertCascadeDeletesTheChildren(table, table, table + "_K");
 	}
 }

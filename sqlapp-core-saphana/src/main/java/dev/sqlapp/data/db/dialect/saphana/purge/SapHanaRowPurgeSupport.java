@@ -68,6 +68,8 @@ public class SapHanaRowPurgeSupport implements RowPurgeSupport {
 
 	private static final int HANA_UNIQUE_VIOLATED = 301;
 	private static final int HANA_FOREIGN_KEY_VIOLATED = 461;
+	/** A delete or update that a foreign key restricts, as a batch meets it. */
+	private static final int HANA_FOREIGN_KEY_RESTRICTED = 462;
 	private static final int HANA_LOCK_WAIT_TIMEOUT = 131;
 	private static final int HANA_DEADLOCK = 133;
 	private static final int HANA_REQUEST_CANCELLED = 139;
@@ -272,7 +274,8 @@ public class SapHanaRowPurgeSupport implements RowPurgeSupport {
 				if (code == HANA_REQUEST_CANCELLED || code == HANA_STATEMENT_TIMEOUT) {
 					return FailureKind.STATEMENT_TIMEOUT;
 				}
-				if (code == HANA_FOREIGN_KEY_VIOLATED || code == HANA_UNIQUE_VIOLATED) {
+				if (code == HANA_FOREIGN_KEY_VIOLATED || code == HANA_FOREIGN_KEY_RESTRICTED
+						|| code == HANA_UNIQUE_VIOLATED) {
 					return FailureKind.CONSTRAINT;
 				}
 				if (code == HANA_CLIENT_CONNECTION_FAILED || code == HANA_CLIENT_RECV_FAILED
