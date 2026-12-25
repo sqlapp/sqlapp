@@ -260,6 +260,7 @@ recommended.
 | Aurora PostgreSQL (experimental) | `sqlapp-core-aurora-postgres` | Reuses `sqlapp-core-postgres`; no additional driver; [Aurora execution unverified](../sqlapp-core-aurora-postgres/README.md) |
 | Aurora MySQL (experimental) | `sqlapp-core-aurora-mysql` | Reuses `sqlapp-core-mysql`; no additional driver; [Aurora execution unverified](../sqlapp-core-aurora-mysql/README.md) |
 | YugabyteDB YSQL | `sqlapp-core-yugabyte` | Reuses `sqlapp-core-postgres`; no additional driver |
+| openGauss | `sqlapp-core-opengauss` | Reuses `sqlapp-core-postgres` and its PostgreSQL JDBC driver; [md5 authentication required](../sqlapp-core-opengauss/README.md) |
 | CockroachDB | `sqlapp-core-cockroach` | Reuses `sqlapp-core-postgres`; no additional driver |
 | PostgreSQL | `sqlapp-core-postgres` | PostgreSQL JDBC driver |
 | SAP HANA | `sqlapp-core-saphana` | None |

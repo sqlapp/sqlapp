@@ -507,6 +507,38 @@ unsupported SQLSTATE 0A000; deferred foreign keys are covered. The optional
 external test in `sqlapp-core-yugabyte` is separate and must only run against an
 explicitly authorized disposable target.
 
+## openGauss compatibility
+
+Run both fixed images with:
+
+```shell
+./gradlew :sqlapp-core-dialect-test:openGaussCompatibilityTest
+```
+
+| Task | Disposable image | Expected openGauss major |
+|---|---|---|
+| `openGauss50CompatibilityTest` | `opengauss/opengauss:5.0.0` | 5 |
+| `openGauss70CompatibilityTest` | `opengauss/opengauss-server:7.0.0-RC3.B025` | 7 |
+
+Each task starts a fresh container with reuse disabled. Inside the owned
+container the setup switches password encryption to md5 and adds an md5
+`pg_hba.conf` line, because the PostgreSQL JDBC driver cannot use openGauss
+sha256 authentication. It then creates the `sqlapp_test` SYSADMIN user and a
+`DBCOMPATIBILITY 'PG'` database and connects with PostgreSQL JDBC `42.7.11`.
+The tests cover banner resolution, whole-schema XML/DDL recreation (storage
+options, RANGE, LIST, HASH and INTERVAL partitions, LOCAL/GLOBAL and INCLUDE
+indexes, generated columns, incremental materialized views, sequences,
+functions), procedure recreation through `preferQueryMode=simple`,
+`OpenGaussA` resolution, `pg_catalog.date` output and Oracle-compatible types in
+the default `A` database, Schema XML resolving back to the same dialect, server data-type round
+trips, COPY plus MERGE upsert, and the row-level security check of staged
+replacement. To investigate another explicitly chosen image, use the general
+docker task:
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*OpenGaussIntegrationTest' -PopenGaussTestImage=opengauss/opengauss:5.0.0
+```
+
 ## CockroachDB compatibility matrix
 
 ```shell

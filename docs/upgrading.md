@@ -368,6 +368,25 @@ invalid TOML. When calling `TomlConverter.toJsonString`, place lists under a nam
 key, for example `Map.of("items", rows)`. The command row-export format already
 uses object roots and requires no configuration change.
 
+## Product identity of derived databases in Schema XML
+
+Schema XML read from a database whose JDBC driver reports its upstream product
+now records the derived product, so SQL generated later without a connection
+uses that product's dialect instead of plain PostgreSQL or MySQL:
+
+| Database | Previously recorded | Now recorded |
+|---|---|---|
+| YugabyteDB, AlloyDB, EDB Postgres Advanced Server, Aurora PostgreSQL | `PostgreSQL` and the engine version | The product name and the engine version |
+| Aurora MySQL | `MySQL` and the engine version | `Aurora MySQL` and the engine version |
+| CockroachDB | `PostgreSQL 13` (the emulated version) | `CockroachDB` and the release |
+| openGauss | `PostgreSQL 9.2` | `openGauss`, the release and `opengauss.sqlCompatibility` |
+
+Metadata reading is unchanged. Re-export Schema XML written by earlier versions
+from these databases; that XML still resolves to the upstream dialect. Other
+databases record what the driver reports, as before. `new CockroachDB()` and
+dialects not obtained from the resolver have no release and keep the reported
+identity.
+
 ## Apache POI 6
 
 `sqlapp-core` and `sqlapp-command` now expose Apache POI 6.0.1 instead of 5.5.1.

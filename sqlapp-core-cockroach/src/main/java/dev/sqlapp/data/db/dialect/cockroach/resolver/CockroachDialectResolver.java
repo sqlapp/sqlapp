@@ -13,7 +13,7 @@ import dev.sqlapp.data.db.dialect.cockroach.CockroachDB;
  * server_version.
  */
 public class CockroachDialectResolver extends ProductNameDialectResolver {
-	private static final Dialect DIALECT = new CockroachDB();
+	private static final java.util.Map<String, Dialect> DIALECTS = new java.util.concurrent.ConcurrentHashMap<>();
 	private static final Pattern VERSION = Pattern.compile("^CockroachDB.*?v([0-9]+)\\.([0-9]+)\\..*",
 			Pattern.CASE_INSENSITIVE);
 
@@ -24,7 +24,9 @@ public class CockroachDialectResolver extends ProductNameDialectResolver {
 	private static Dialect resolve(int major, int minor) {
 		if (major < 24 || major == 24 && minor < 3)
 			throw new IllegalArgumentException("CockroachDB dialect requires release 24.3 or later");
-		return DIALECT;
+		// Every supported release uses the 24.3 behavior; the release is kept so a
+		// Schema model records it.
+		return DIALECTS.computeIfAbsent(major + "." + minor, key -> new CockroachDB(major, minor));
 	}
 
 	@Override

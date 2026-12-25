@@ -404,13 +404,15 @@ public abstract class MetadataReader<T extends DbObject<?>, S> {
 		try {
 			final ProductVersionInfo productVersionInfo = getProductVersionInfo(connection);
 			final List<T> list = doGetAll(connection, context, productVersionInfo);
+			final ProductVersionInfo recorded = this.getDialect() == null ? productVersionInfo
+					: this.getDialect().getRecordedProductVersionInfo(productVersionInfo);
 			for (final T obj : list) {
 				if (obj instanceof ProductProperties) {
 					final ProductProperties<?> props = ((ProductProperties<?>) obj);
-					props.setProductName(productVersionInfo.getName());
-					props.setProductMajorVersion(productVersionInfo.getMajorVersion());
-					props.setProductMinorVersion(productVersionInfo.getMinorVersion());
-					props.setProductRevision(productVersionInfo.getRevision());
+					props.setProductName(recorded.getName());
+					props.setProductMajorVersion(recorded.getMajorVersion());
+					props.setProductMinorVersion(recorded.getMinorVersion());
+					props.setProductRevision(recorded.getRevision());
 				}
 				if (obj instanceof AbstractDbObject) {
 					((AbstractDbObject<?>) obj).setDialect(this.getDialect());

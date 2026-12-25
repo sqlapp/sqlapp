@@ -168,6 +168,7 @@ sqlappは接続先DBからDialectを選択します。
 |---|---|---|
 | `oracle.maxStringSize` | `STANDARD`, `EXTENDED` | Oracleの`MAX_STRING_SIZE`。VARCHAR2/NVARCHAR2の最大長は4000または32767バイト、RAWは2000または32767バイト。Oracle 12c以降では`EXTENDED`を指定可能 |
 | `mysql.tinyInt1Mapping` | `BOOLEAN`（既定）, `NUMERIC` | MySQL/MariaDB/Aurora MySQLの符号付きTINYINT(1)の解釈。数値の元データを保つには`NUMERIC`。[TINYINT(1)の値](../data/mysql-tinyint.md)参照 |
+| `opengauss.sqlCompatibility` | `PG`（接続なしの既定）, `A` | openGaussのデータベースモード。接続時は`SHOW sql_compatibility`で読み取り、異なるオプションはエラー。`A`では`DATE`を`pg_catalog.date`として出力。[openGauss](../../sqlapp-core-opengauss/README.md)参照 |
 
 オプションがなければ、Oracle 12c以降では追加権限が不要な`SELECT CAST(NULL AS VARCHAR2(32767)) FROM DUAL`で
 `MAX_STRING_SIZE`を検出します。結果はJVM（Gradleデーモン）の存続期間中、JDBC URLごとにキャッシュされます。

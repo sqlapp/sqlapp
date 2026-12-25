@@ -61,6 +61,9 @@ tasks.register('dockerTest', Test) {
 	def yugabyteTestImage = providers.gradleProperty('yugabyteTestImage')
 		.orElse('yugabytedb/yugabyte:2026.1.2.0-b137')
 	systemProperty 'sqlapp.test.yugabyte.image', yugabyteTestImage.get()
+	def openGaussTestImage = providers.gradleProperty('openGaussTestImage')
+		.orElse('opengauss/opengauss-server:7.0.0-RC3.B025')
+	systemProperty 'sqlapp.test.opengauss.image', openGaussTestImage.get()
 	// Opt-in measurement of sqlapp-jdbc file imports: -PimportRows=1000000,200000
 	if (providers.gradleProperty('importRows').present) {
 		systemProperty 'sqlapp.test.import.rows', providers.gradleProperty('importRows').get()
@@ -125,6 +128,7 @@ dependencies {
 	implementation project(':sqlapp-core-edb-oracle')
 	implementation project(':sqlapp-core-alloydb')
 	implementation project(':sqlapp-core-yugabyte')
+	implementation project(':sqlapp-core-opengauss')
 	implementation project(':sqlapp-core-cockroach')
 	implementation project(':sqlapp-core-saphana')
 	implementation project(':sqlapp-core-spanner')
@@ -466,4 +470,31 @@ tasks.register('clickhouseCompatibilityTest') {
     group = 'verification'
     description = 'Runs the fixed ClickHouse 24.8/25.8 Testcontainers compatibility matrix, including transfer in both directions.'
     dependsOn tasks.named('clickhouse248CompatibilityTest'), tasks.named('clickhouse258CompatibilityTest')
+}
+
+// Official openGauss images through the PostgreSQL JDBC driver; each run owns a disposable container.
+['50': 'opengauss/opengauss:5.0.0', '70': 'opengauss/opengauss-server:7.0.0-RC3.B025'].each { release, image ->
+	tasks.register("openGauss${release}CompatibilityTest", Test) {
+		group = 'verification'
+		description = "Verifies the openGauss dialect on ${image} in a disposable container."
+		testClassesDirs = sourceSets.dockerTest.output.classesDirs
+		classpath = sourceSets.dockerTest.runtimeClasspath
+		useJUnitPlatform()
+		filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.opengauss.*'
+		systemProperty 'sqlapp.test.opengauss.image', image
+		systemProperty 'sqlapp.test.opengauss.expectedMajor', release.substring(0, 1)
+		systemProperty 'sqlapp.testcontainers.reuse', false
+		outputs.upToDateWhen { false }
+		if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') && !System.getenv('DOCKER_HOST')) {
+			environment 'DOCKER_HOST', 'npipe:////./pipe/docker_engine'
+		}
+		jvmArgs '--add-opens', 'java.base/java.lang=ALL-UNNAMED', '--add-opens', 'java.base/java.util=ALL-UNNAMED'
+		testLogging { events 'passed', 'skipped', 'failed'; exceptionFormat = 'full' }
+	}
+}
+tasks.named('openGauss70CompatibilityTest') { mustRunAfter tasks.named('openGauss50CompatibilityTest') }
+tasks.register('openGaussCompatibilityTest') {
+	group = 'verification'
+	description = 'Runs the fixed openGauss 5.0.0 / 7.0.0-RC3 compatibility matrix in disposable containers.'
+	dependsOn tasks.named('openGauss50CompatibilityTest'), tasks.named('openGauss70CompatibilityTest')
 }

@@ -24,8 +24,42 @@ import dev.sqlapp.data.db.dialect.cockroach.sql.*;
 public class CockroachDB extends Postgres110 {
 	private static final long serialVersionUID = 1L;
 
+	/** The CockroachDB release, or null when it is unknown. */
+	private final Integer releaseMajor;
+	private final Integer releaseMinor;
+
+	/**
+	 * Creates the dialect without a known release. A Schema model read through it
+	 * records the PostgreSQL identity the driver reports, which does not resolve
+	 * back to CockroachDB; prefer the dialect the resolver returns.
+	 */
 	public CockroachDB() {
+		this(null, null);
+	}
+
+	/**
+	 * Creates the dialect for a CockroachDB release.
+	 *
+	 * @param releaseMajor CockroachDB major release, for example 24
+	 * @param releaseMinor CockroachDB minor release, for example 3
+	 */
+	public CockroachDB(final Integer releaseMajor, final Integer releaseMinor) {
 		super(() -> null);
+		this.releaseMajor = releaseMajor;
+		this.releaseMinor = releaseMinor;
+	}
+
+	/**
+	 * Records {@code CockroachDB} and its release: the driver reports the
+	 * PostgreSQL version the server emulates, which explicit resolution rejects.
+	 */
+	@Override
+	public ProductVersionInfo getRecordedProductVersionInfo(final ProductVersionInfo reported) {
+		if (releaseMajor == null) {
+			return super.getRecordedProductVersionInfo(reported);
+		}
+		return new ProductVersionInfo().setName(getProductName()).setMajorVersion(releaseMajor)
+				.setMinorVersion(releaseMinor);
 	}
 
 	@Override
