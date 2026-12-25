@@ -43,12 +43,12 @@ public class OpenGaussCreateIndexFactory extends PostgresCreateIndexFactory {
 
 	@Override
 	protected void addIncludes(final Index obj, final Table table, final PostgresSqlBuilder builder) {
-		if (obj.getIncludes().isEmpty()) {
+		if (obj.getIncludedColumns().isEmpty()) {
 			return;
 		}
 		builder.lineBreak().include().space().brackets(() -> {
 			builder.space();
-			builder.names(obj.getIncludes());
+			builder.names(obj.getIncludedColumns());
 			builder.space();
 		});
 	}

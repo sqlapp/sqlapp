@@ -248,7 +248,7 @@ class OpenGaussIntegrationTest {
 				assertEquals("GLOBAL", ranged.getIndexes().get("ranged_global").getSpecifics()
 						.get(OpenGaussIndexReader.PARTITIONING_SPECIFIC));
 				assertEquals(1, ranged.getIndexes().get("ranged_global").getColumns().size());
-				assertEquals("v", original.getTables().get("ustore").getIndexes().get("ustore_covering").getIncludes()
+				assertEquals("v", original.getTables().get("ustore").getIndexes().get("ustore_covering").getIncludedColumns()
 						.get(0).getName());
 				assertEquals("true", original.getMviews().get("parent_imv").getSpecifics()
 						.get(OpenGaussMviewReader.INCREMENTAL_SPECIFIC));

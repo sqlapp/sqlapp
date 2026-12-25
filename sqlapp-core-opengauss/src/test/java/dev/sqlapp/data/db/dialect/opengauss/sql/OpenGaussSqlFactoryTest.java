@@ -68,7 +68,7 @@ class OpenGaussSqlFactoryTest {
 		Index global = new Index("ix_global").setTableName("t");
 		global.setSchemaName("s");
 		global.getColumns().add("d");
-		global.getIncludes().add("id");
+		global.getIncludedColumns().add("id");
 		global.getSpecifics().put(OpenGaussIndexReader.PARTITIONING_SPECIFIC, "GLOBAL");
 		table.getIndexes().add(global);
 		String localSql = create(table.getIndexes().get("ix_local"));
