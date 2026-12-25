@@ -846,6 +846,16 @@ SqlappJdbcClientCustomizer auditValues(Clock clock) {
 [JavaデータからのBulk投入](#bulk-input-from-java)と[ファイルの取り込み](#importing-files)は、アプリケーションが
 監査値を設定する型を拒否し、データベースが設定する監査列をデータベースに任せます。自分で書いたSQLでは監査値を設定しません。
 
+監査値は、通常のビルドではH2とHSQLDBで、オプトインのDockerテストではSQLite、DuckDB、PostgreSQL 17、MySQL 8.4、
+MariaDB 11.8、CockroachDB 25.4、YugabyteDB、Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、
+Informix 14.10、SAP HANA 2.0でテストしています。`TIMESTAMP WITH TIME ZONE` の値は、その型を持つデータベースでだけ
+テストしています。PostgreSQL、CockroachDB、YugabyteDBはこの値をUTCで返します。瞬間は設定した値と同じですが、
+オフセットは同じとは限らないので、`OffsetDateTime` は `isEqual` で比較するか、`Instant` に対応付けてください。
+FirebirdはSchemaの宣言にかかわらず小数秒を4桁、SAP HANAは7桁で保存し、設定する値はその桁数に丸めます。
+SAP HANAでは `TIMESTAMP` の桁数を宣言しないでください。Databricks SQL Warehouseでは、単体のエンティティの挿入と
+更新を実環境で確認しました。その `TIMESTAMP` の値はUTCで読み戻されます。Databricksのドライバーは自動コミットを
+有効のままにするので、オブジェクトツリーは拒否されます。
+
 ### マージ（UPSERT） {#merge-upsert}
 
 `merge(entity)` と `batchMerge(entities)` は、ダイアレクトのネイティブな単一文UPSERTで、主キー

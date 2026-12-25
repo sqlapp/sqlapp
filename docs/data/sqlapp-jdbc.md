@@ -951,6 +951,18 @@ and [file imports](#importing-files) refuse a type whose audit values the applic
 sets, and leave database-set audit columns to the database. SQL that you write yourself
 sets no audit values.
 
+Audit values are tested with H2 and HSQLDB in the ordinary build, and with SQLite,
+DuckDB, PostgreSQL 17, MySQL 8.4, MariaDB 11.8, CockroachDB 25.4, YugabyteDB, Oracle
+23ai, SQL Server 2022, Db2 11.5, Firebird 5.0, Informix 14.10 and SAP HANA 2.0 in the
+opt-in Docker tests; `TIMESTAMP WITH TIME ZONE` values only where the database has that
+type. PostgreSQL, CockroachDB and YugabyteDB return such a value in UTC: it has the
+instant that was set but not always its offset, so compare `OffsetDateTime` values with
+`isEqual` or map an `Instant`. Firebird stores 4 fractional digits and SAP HANA 7,
+whatever the Schema declares, and the values set are rounded to them; on SAP HANA leave
+the scale of a `TIMESTAMP` undeclared. On a Databricks SQL Warehouse, single-entity
+inserts and updates were checked live, and its `TIMESTAMP` values are read back in UTC;
+its driver keeps auto-commit on, so object trees are refused there.
+
 ### Merge (UPSERT)
 
 `merge(entity)` and `batchMerge(entities)` insert or update with the dialect's

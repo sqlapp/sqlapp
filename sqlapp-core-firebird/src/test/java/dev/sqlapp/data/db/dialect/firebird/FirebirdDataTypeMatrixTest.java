@@ -81,10 +81,6 @@ class FirebirdDataTypeMatrixTest {
 				var column = new Column("VALUE").setDataType(type).setLength(6);
 				var precision = (dev.sqlapp.data.db.datatype.PrecisionProperties<?>) dialect.getDbDataType(column);
 				assertEquals(4, precision.getMaxPrecision(), type + " on " + dialect);
-				var read = new Column("R");
-				dialect.setDbType(type.name().replace("_WITH_TIMEZONE", " WITH TIME ZONE").toLowerCase(), null, null,
-						read);
-				System.out.println("READ_LENGTH " + type + " " + read.getLength());
 				assertEquals(4, precision.getDefaultPrecision(), type + " on " + dialect);
 				assertEquals(type.name().replace("_WITH_TIMEZONE", " WITH TIME ZONE"),
 						dialect.createSqlBuilder().addTypeDefinition(column).toString(), "the DDL has no precision");

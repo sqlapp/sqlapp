@@ -630,6 +630,12 @@ Open:
   (`AuditValueTests`). Done 2026-12-26: PostgreSQL, CockroachDB and YugabyteDB
   return zoned values in UTC; Firebird (4 digits) and SAP HANA (7 digits) needed
   dialect fractional-seconds precision.
-- [ ] Verify sqlapp-jdbc, including audit values, on Databricks. Needs the
-  `SQLAPP_DATABRICKS_*` connection settings and explicit authorization; sqlapp-jdbc
-  has not been checked there and Databricks gives no multi-statement transactions.
+- [x] Verify audit values on Databricks (`DatabricksAuditIntegrationTest`, SQL
+  Warehouse, Databricks18_2). Done 2026-12-26: single-entity insert and update store
+  the values set; `TIMESTAMP` (instant) values come back in UTC.
+- [ ] Decide how sqlapp-jdbc writes behave when the driver ignores
+  `setAutoCommit(false)`, as the Databricks driver does: every statement commits on
+  its own, yet a write reports `COMMITTED` and a failed batch would report
+  `ROLLED_BACK` while earlier rows stay. Refuse such connections or report an honest
+  outcome. Tree writes already refuse them, but with an `IllegalStateException`
+  from `JdbcTreeDataSession` instead of a `TreeWriteException`.

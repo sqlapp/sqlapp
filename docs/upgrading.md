@@ -8,6 +8,23 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Firebird and SAP HANA fractional seconds
+
+The Firebird dialect now states that `TIME` and `TIMESTAMP`, and from Firebird 4.0
+their `WITH TIME ZONE` forms, have 4 fractional digits, the 100-microsecond units the
+server stores; it truncates further digits. The SAP HANA dialect states that
+`TIMESTAMP` has 7. DDL is unchanged. Writers that respect the column precision now
+use these digits:
+
+- Firebird metadata readers report a length of 4 for these columns, so a comparison
+  with Schema XML saved before shows a length change.
+- [File imports](data/sqlapp-jdbc.md#importing-files) refuse a value with more
+  fractional digits, 5 or more on Firebird and 8 or more on SAP HANA, with
+  `OUT_OF_RANGE` instead of letting the server truncate it.
+- [Audit values](data/sqlapp-jdbc.md#audit-values) are rounded to these digits.
+  Before, a Firebird audit time could differ from the one stored, and SAP HANA,
+  where a `TIMESTAMP` cannot declare its precision, refused application audit times.
+
 ## Named object collection lookups
 
 All `AbstractNamedObjectCollection.getAll(...)` overloads now require every name

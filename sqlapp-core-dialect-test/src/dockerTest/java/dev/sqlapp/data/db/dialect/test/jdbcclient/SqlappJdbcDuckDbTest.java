@@ -46,7 +46,7 @@ import com.zaxxer.hikari.HikariDataSource;
  * DuckDB has no identity columns, so explicit primary keys are used.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class SqlappJdbcDuckDbTest implements TransactionAndVersionTests {
+class SqlappJdbcDuckDbTest implements TransactionAndVersionTests, AuditValueTests {
 
 	@DbTable("JC_DEPT")
 	public record Dept(@DbId int id, @DbColumn(length = 30, nullable = DbNullability.NOT_NULL) String name) {

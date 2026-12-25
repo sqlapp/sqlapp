@@ -69,7 +69,13 @@ import com.zaxxer.hikari.HikariDataSource;
  * </ul>
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class SqlappJdbcSapHanaTest implements TransactionAndVersionTests {
+class SqlappJdbcSapHanaTest implements TransactionAndVersionTests, AuditValueTests {
+
+	/** TIMESTAMP always has 7 fractional digits. */
+	@Override
+	public boolean fixedTimestampPrecision() {
+		return true;
+	}
 
 	private static final String PASSWORD = "HxeTest9xA";
 

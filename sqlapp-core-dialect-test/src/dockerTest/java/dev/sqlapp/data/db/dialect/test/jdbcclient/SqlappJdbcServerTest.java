@@ -63,7 +63,7 @@ import com.zaxxer.hikari.HikariDataSource;
  * come from the Java schema declaration, so its DDL is executed as well.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-abstract class SqlappJdbcServerTest implements TransactionAndVersionTests {
+abstract class SqlappJdbcServerTest implements TransactionAndVersionTests, AuditValueTests {
 
 	@DbTable("JC_DEPT")
 	public record Dept(@DbId int id, @DbColumn(length = 30, nullable = DbNullability.NOT_NULL) String name) {

@@ -2,8 +2,10 @@
 
 [Development index](README.md) · [Java schema declarations](../gradle-plugin/java-schema.md) · [sqlapp-jdbc specification](sqlapp-jdbc-spec.md)
 
-Status: stages 1a, 1b, 2 and 3 are implemented (2026-12-25) and verified on
-embedded H2 and HSQLDB only; external databases are unverified. See
+Status: stages 1a, 1b, 2 and 3 are implemented (2026-12-25). Audit values are
+verified on embedded H2 and HSQLDB and, on 2026-12-26, on the opt-in Docker
+databases listed in the [user guide](../data/sqlapp-jdbc.md#audit-values);
+Databricks is unverified. See
 [stage 2 implementation notes](#stage-2-implementation-notes) for decisions made
 while implementing audit values. Text written as a proposal describes the design
 before implementation. The existing Java declaration compiler and CREATE/diff SQL command remain the

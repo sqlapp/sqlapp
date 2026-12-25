@@ -90,6 +90,18 @@ class SapHanaMetadataRegressionTest {
 				DialectHolder.defaultDialect.createSqlBuilder().definition(column).toString().contains("TIMESTAMP("));
 	}
 
+	/** Writers round to these digits so that the value written is the value stored. */
+	@Test
+	void timestampHasSevenFixedFractionalDigits() {
+		var column = new Column("D").setDataType(dev.sqlapp.data.db.datatype.DataType.TIMESTAMP);
+		var type = (dev.sqlapp.data.db.datatype.PrecisionProperties<?>) DialectHolder.defaultDialect
+				.getDbDataType(column);
+		assertEquals(7, type.getDefaultPrecision());
+		assertEquals(7, type.getMaxPrecision());
+		assertFalse(
+				DialectHolder.defaultDialect.createSqlBuilder().definition(column).toString().contains("TIMESTAMP("));
+	}
+
 	@Test
 	void readsOptionalColumnLoadUnitWithoutRequiringNewCatalogFields() throws Exception {
 		var reader = new SapHanaColumnReader(DialectHolder.defaultDialect);

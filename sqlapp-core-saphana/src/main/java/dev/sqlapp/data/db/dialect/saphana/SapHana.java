@@ -147,9 +147,11 @@ public class SapHana extends Dialect {
 		});
 		// TIMESTAMP
 		getDbDataTypes().addTimestamp(type -> {
-			// HANA's catalog length is a display width, not a DDL precision.
+			// HANA's catalog length is a display width, not a DDL precision. The
+			// fractional seconds are always 7 digits (100 nanoseconds).
 			type.setCreateFormat("TIMESTAMP");
 			type.setDefaultValueLiteral(getCurrentTimestampFunction());
+			type.setDefaultPrecision(7).setMaxPrecision(7);
 		});
 		// Time
 		getDbDataTypes().addTime(type -> {

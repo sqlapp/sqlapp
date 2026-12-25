@@ -2,7 +2,7 @@
 
 [開発一覧](README.md) · [JavaによるSchema宣言](../gradle-plugin/java-schema.md) · [sqlapp-jdbc仕様](sqlapp-jdbc-spec.md)
 
-Status: 段階1a、1b、2、3を実装済みです（2026-12-25）。検証は組み込みのH2とHSQLDBのみで、外部データベースでは未検証です。監査値の実装時に決めた事項は
+Status: 段階1a、1b、2、3を実装済みです（2026-12-25）。監査値は組み込みのH2とHSQLDBで、また2026-12-26に[ユーザーガイド](../data/sqlapp-jdbc.md#audit-values)に挙げたオプトインのDockerのデータベースで検証しました。Databricksは未検証です。監査値の実装時に決めた事項は
 [段階2の実装メモ](#stage-2-implementation-notes)を参照してください。提案として書かれた本文は、実装前の設計を表します。
 既存のJava宣言コンパイラとCREATE・差分SQLコマンドを入口として維持します。
 ページング、全件SQL操作の防止、論理削除、テナントフィルタリングは別の将来提案とし、

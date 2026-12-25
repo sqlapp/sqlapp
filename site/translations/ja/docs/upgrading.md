@@ -5,6 +5,21 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## FirebirdとSAP HANAの小数秒 {#firebird-and-sap-hana-fractional-seconds}
+
+Firebirdの方言は、`TIME` と `TIMESTAMP`、およびFirebird 4.0以降のそれぞれの `WITH TIME ZONE` 型の
+小数秒を4桁と定義するようにしました。これはサーバーが保存する100マイクロ秒の単位で、それより下の桁は
+切り捨てられます。SAP HANAの方言は、`TIMESTAMP` の小数秒を7桁と定義します。DDLは変わりません。
+列の桁数に従う書き込みは、次のようにこの桁数を使います。
+
+- Firebirdのメタデータリーダーはこれらの列の長さを4と報告します。そのため、以前に保存したSchema XMLと
+  比較すると、長さの差分が出ます。
+- [ファイルの取り込み](data/sqlapp-jdbc.md#importing-files)は、Firebirdでは5桁以上、SAP HANAでは
+  8桁以上の小数秒を持つ値を、サーバーに切り捨てさせずに `OUT_OF_RANGE` で拒否します。
+- [監査値](data/sqlapp-jdbc.md#audit-values)はこの桁数に丸めます。以前は、Firebirdでは監査の時刻が
+  保存された値と異なることがあり、`TIMESTAMP` の桁数を宣言できないSAP HANAでは、アプリケーションが
+  設定する監査の時刻を拒否していました。
+
 ## 名前付きオブジェクトのコレクション検索 {#named-object-collection-lookups}
 
 `AbstractNamedObjectCollection.getAll(...)` のすべてのオーバーロードで、指定名がすべて存在することを要求し、

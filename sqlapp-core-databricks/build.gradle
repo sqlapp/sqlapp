@@ -19,6 +19,8 @@ configurations {
 dependencies {
  // Consumers continue to supply their driver; this is only for authorized live tests.
  integrationTestRuntimeOnly 'com.databricks:databricks-jdbc:3.5.0'
+ // sqlapp-jdbc client checks on a live warehouse; test scope only.
+ integrationTestImplementation project(':sqlapp-jdbc')
 }
 tasks.register('integrationTest', Test) {
  group = 'verification'

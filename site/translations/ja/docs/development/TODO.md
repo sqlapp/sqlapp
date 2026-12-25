@@ -380,5 +380,14 @@ YugabyteDB、Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 
   検証はH2とHSQLDBのみです。
 - [x] 監査値の段階3: ルートのバッチごとのツリー書き込みとエンティティセッション、Springのトランザクションでの動作、
   レポートの注記 `DATABASE_AUDIT_VALUE`。2026-12-25に完了。検証はH2とHSQLDBのみです。
-- [ ] 外部データベース、特に `TIMESTAMP WITH TIME ZONE` のオフセットを正規化するサーバー（PostgreSQL）で、
-  明示的な許可を得て、アプリケーションが設定する監査の時刻を検証します。
+- [x] オプトインのDockerのデータベースで、アプリケーションが設定する監査の時刻を検証します（`AuditValueTests`）。
+  2026-12-26に完了。PostgreSQL、CockroachDB、YugabyteDBはタイムゾーン付きの値をUTCで返します。Firebird（4桁）と
+  SAP HANA（7桁）では、方言の小数秒の桁数の定義が必要でした。
+- [x] Databricksで監査値を検証します（`DatabricksAuditIntegrationTest`、SQL Warehouse、Databricks18_2）。
+  2026-12-26に完了。単体のエンティティの挿入と更新では、設定した値が保存されます。`TIMESTAMP`（瞬間）の値は
+  UTCで返ります。
+- [ ] Databricksのドライバーのように `setAutoCommit(false)` を無視するドライバーで、sqlapp-jdbcの書き込みをどう
+  扱うかを決めます。文はそれぞれ単独でコミットされるのに、書き込みは `COMMITTED` と報告し、失敗したバッチは
+  先に書いた行が残っても `ROLLED_BACK` と報告するはずです。そのような接続を拒否するか、正しい結果を報告します。
+  ツリー書き込みはすでに拒否しますが、`TreeWriteException` ではなく `JdbcTreeDataSession` の
+  `IllegalStateException` になります。
