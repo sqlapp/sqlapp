@@ -311,6 +311,10 @@ JDBCドライバーが上流の製品名を返すデータベースから読み�
 
 メタデータの読み込みは変わりません。以前のバージョンでこれらのデータベースから書き出したSchema XMLは上流のDialectに解決されるため、書き出し直してください。その他のデータベースは従来どおりドライバーが返す製品情報を記録します。`new CockroachDB()`などリゾルバーを経由しないDialectはリリースを持たないため、ドライバーが返す製品情報を記録します。
 
+## PostgreSQL 8.2〜9.6のテーブルのストレージパラメーター {#postgresql-82-96-table-storage-parameters}
+
+PostgreSQL 8.2〜9.6から読み込んだテーブルは、テーブルに設定された`fillfactor`と`autovacuum_*`のストレージパラメーターをSchemaの固有情報として保持するようになりました。キー名はPostgreSQL 10以降で使っているものと同じです。従来はこれらが失われていたため、再作成したテーブルから`fillfactor`が消えていました。現在は`CREATE TABLE`が`WITH (fillfactor = ...)`として書き戻します。10より前ではテーブルに設定した値だけを記録し、10以降ではサーバーのautovacuum設定も記録します。これらのバージョンから書き出したSchema XMLにパラメーターを含めるには、書き出し直してください。10以降の読み込みは変わりません。
+
 ## Apache POI 6 {#apache-poi-6}
 
 `sqlapp-core` と `sqlapp-command` が公開する Apache POI を 5.5.1 から 6.0.1 へ更新しました。

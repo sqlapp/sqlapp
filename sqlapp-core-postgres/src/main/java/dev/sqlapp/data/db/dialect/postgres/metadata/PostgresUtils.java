@@ -275,26 +275,83 @@ public class PostgresUtils extends ReaderUtils {
 		return SqlNodeCache.getInstance(PostgresUtils.class);
 	}
 
-	private static final Pattern RELOPTION_PATTERN = Pattern.compile("\\s*\\{(.*)\\}\\s*", Pattern.CASE_INSENSITIVE);
+	private static final Pattern RELOPTION_PATTERN = Pattern.compile("\\s*\\{(.*)\\}\\s*", Pattern.DOTALL);
 
+	/**
+	 * Parses {@code pg_class.reloptions} as the driver returns it, a text array
+	 * literal such as <code>{fillfactor=70,autovacuum_enabled=false}</code>.
+	 * Quoted elements are unquoted. The value is everything after the first
+	 * {@code =}.
+	 *
+	 * @param value the array literal, or {@code null}
+	 * @return the options in catalog order; empty for {@code null}, an empty
+	 *         string or an empty array
+	 * @throws IllegalArgumentException when the value is not an array literal of
+	 *                                  {@code name=value} elements
+	 */
 	public static Map<String, String> parseRelOption(String value) {
-		if (value == null || value.length() == 0) {
+		if (value == null || value.isBlank()) {
 			return Collections.emptyMap();
 		}
-		Map<String, String> map = CommonUtils.map();
 		Matcher matcher = RELOPTION_PATTERN.matcher(value);
-		if (matcher.matches()) {
-			value = matcher.group(1);
-			String[] args = value.split("\\s*(,;)\\s*");
-			for (String arg : args) {
-				String[] splits = arg.split("\\s*=\\s*");
-				if (splits.length == 2) {
-					map.put(splits[0], splits[1]);
-				} else {
-					throw new IllegalArgumentException("value=" + value);
-				}
+		if (!matcher.matches()) {
+			throw new IllegalArgumentException("reloptions is not an array literal: " + value);
+		}
+		Map<String, String> map = new java.util.LinkedHashMap<>();
+		for (String element : splitArrayLiteral(matcher.group(1), value)) {
+			int separator = element.indexOf('=');
+			if (separator <= 0) {
+				throw new IllegalArgumentException("reloptions element is not name=value: " + value);
+			}
+			map.put(element.substring(0, separator), element.substring(separator + 1));
+		}
+		return map;
+	}
+
+	private static List<String> splitArrayLiteral(String body, String value) {
+		List<String> elements = list();
+		if (body.isEmpty()) {
+			return elements;
+		}
+		StringBuilder element = new StringBuilder();
+		boolean quoted = false;
+		for (int i = 0; i < body.length(); i++) {
+			char c = body.charAt(i);
+			if (c == '\\' && i + 1 < body.length()) {
+				element.append(body.charAt(++i));
+			} else if (c == '"') {
+				quoted = !quoted;
+			} else if (c == ',' && !quoted) {
+				elements.add(element.toString());
+				element.setLength(0);
+			} else {
+				element.append(c);
 			}
 		}
-		return Collections.emptyMap();
+		if (quoted) {
+			throw new IllegalArgumentException("reloptions has an unterminated quote: " + value);
+		}
+		elements.add(element.toString());
+		return elements;
+	}
+
+	/**
+	 * Reads a run-time parameter that the server reported when the session
+	 * started (a ParameterStatus message), without a query.
+	 *
+	 * @param connection the connection
+	 * @param name       the parameter name
+	 * @return the value; an empty Optional when the server did not report the
+	 *         parameter; {@code null} when the connection does not come from the
+	 *         PostgreSQL JDBC driver, so the reported parameters are unknown
+	 * @throws SQLException when the driver fails
+	 */
+	public static java.util.Optional<String> getReportedParameter(Connection connection, String name)
+			throws SQLException {
+		if (!connection.isWrapperFor(org.postgresql.PGConnection.class)) {
+			return null;
+		}
+		return java.util.Optional
+				.ofNullable(connection.unwrap(org.postgresql.PGConnection.class).getParameterStatus(name));
 	}
 }

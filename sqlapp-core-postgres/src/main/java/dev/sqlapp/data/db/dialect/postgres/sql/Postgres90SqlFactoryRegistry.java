@@ -24,7 +24,7 @@ import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.ExcludeConstraint;
 import dev.sqlapp.data.schemas.Trigger;
 
-public class Postgres90SqlFactoryRegistry extends PostgresSqlFactoryRegistry {
+public class Postgres90SqlFactoryRegistry extends Postgres84SqlFactoryRegistry {
 
 	public Postgres90SqlFactoryRegistry(Dialect dialect) {
 		super(dialect);
@@ -44,8 +44,6 @@ public class Postgres90SqlFactoryRegistry extends PostgresSqlFactoryRegistry {
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
-		registerSqlFactory(dev.sqlapp.data.schemas.Domain.class, dev.sqlapp.data.db.sql.SqlType.CREATE,
-				PostgresCreateDomainFactory.class);
 		registerSqlFactory(ExcludeConstraint.class, SqlType.CREATE, Postgres90CreateExcludeConstraintFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.UniqueConstraint.class, SqlType.CREATE,
 				Postgres90CreateUniqueConstraintFactory.class);

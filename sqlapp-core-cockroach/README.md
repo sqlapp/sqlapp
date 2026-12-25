@@ -11,8 +11,11 @@ Dialect dialect = DialectResolver.getInstance().getDialect(connection);
 ```
 
 The resolver recognizes the CockroachDB release banner, including connections
-whose PostgreSQL driver reports PostgreSQL as the product. When necessary it
-uses a read-only `SELECT version()`. An unrecognized CockroachDB version fails
+whose PostgreSQL driver reports PostgreSQL as the product. With the PostgreSQL
+JDBC driver it reads the banner from the `crdb_version` parameter that
+CockroachDB reports when the session starts, so no query runs, and an ordinary
+PostgreSQL connection is not queried either. With another driver it uses a
+read-only `SELECT version()`. An unrecognized CockroachDB version fails
 clearly. Explicit resolution uses the Cockroach release version, not the wire
 protocol's PostgreSQL version:
 
