@@ -15,7 +15,6 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review planned work | [Roadmap](roadmap.md) |
 | Review SQL-first persistence reuse and implemented experimental APIs | [sqlapp-jdbc specification](sqlapp-jdbc-spec.md) |
 | Review the design for importing CSV and TSV files with sqlapp-jdbc | [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md) |
-| Review opt-in Bean Validation during file import | [sqlapp-jdbc file import Bean Validation](sqlapp-jdbc-file-import-bean-validation.md) |
 | Review follow-up priorities, Schema checks and Export contracts | [sqlapp-jdbc follow-up enhancements](sqlapp-jdbc-enhancements.md) |
 | Review Bean structure declarations, audit annotations and CREATE/ALTER integration | [Bean declarations and audit values](sqlapp-jdbc-bean-declarations.md) |
 | Review dialect support and design for returning generated values from `merge()` | [Returning generated values from `merge()`](sqlapp-jdbc-merge-generated-values.md) |
@@ -41,10 +40,6 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Track open migration and review items | [Migration TODO](TODO.md) |
 | Review archive and drop of detached partitions | [Partition retirement](partition-retirement.md) |
 | Review moving rows out of a default partition | [Default partition rows](partition-default-rows.md) |
-| Review partition maintenance of a RANGE key of one expression | [Partition expression keys](partition-expression-keys.md) |
-| Review HOUR and YEAR partition intervals | [Partition intervals](partition-intervals.md) |
-| Review partition maintenance on MariaDB | [Partition maintenance on MariaDB](partition-mariadb.md) |
-| Review partition maintenance on MySQL | [Partition maintenance on MySQL](partition-mysql.md) |
 | Review partition maintenance on SQL Server | [Partition maintenance on SQL Server](partition-sqlserver.md) |
 | Review auto-created partition retention on ClickHouse and Vertica | [Auto-created partition retention](partition-auto-retention.md) |
 | Review chunked row purge maintenance on non-partitioned tables | [Row purge maintenance](row-purge-maintenance.md) |
@@ -55,11 +50,8 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review SQL splitter quoting and session policy | [SQL splitter review](sql-splitter-review.md) |
 | Review shared utility mutation and conversion rules | [Shared utility behavior](utilities.md) |
 | Review the default value migration proposal | [Default value migration](default-value-migration.md) |
-| Review ClickHouse migration target schema conversion | [ClickHouse migration target](clickhouse-migration-target.md) |
 | Review Access complex column design and pending verification | [Access complex columns](access-complex-columns.md) |
 | Review Db2 LUW metadata and DDL recreation | [Db2 dialect coverage](db2-dialect-parity.md) |
-| Check Db2 dialect completion gates | [Db2 dialect completion](db2-dialect-completion.md) |
-| Review the Db2 / PostgreSQL parity audit | [Db2 / PostgreSQL audit](db2-postgres-final-audit.md) |
 
 Follow the repository [contribution rules](../../CONTRIBUTING.md).
 Consult the [compatibility matrix](../compatibility.md) for database version

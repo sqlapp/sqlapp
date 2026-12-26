@@ -113,6 +113,3 @@ databases are not verified yet.
 | `policyFile` | default policy | Policy of the comparison, as for `checkSchemaDrift` |
 | `reportFile`, `markdownReportFile` | none | Reports |
 | `normalizedSchemaFile` | none | Schema XML of the database after the migration |
-
-See the [DDL rehearsal design](../development/ddl-rehearsal-design.md) for the
-decisions behind the task.

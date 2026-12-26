@@ -3,8 +3,7 @@
 Reviewed: 2026-10-15. The comparison is not about the number of database-specific SQL constructs. It covers the shared Schema model, metadata reading, DDL regeneration, version separation and the state of the tests.
 It is based on source code, unit tests and the real Docker databases named in each section. Real-database compatibility with every Oracle version has not been verified.
 
-The dated "remaining work" and "not verified" items describe the state at the time they were recorded. Later implementation and Docker verification results are in the
-2026-10-18 and 2026-10-19 sections of the [history](oracle-dialect-parity-history.md). The basic comparison is kept separate from advanced Oracle-specific extensions.
+The dated "remaining work" and "not verified" items describe the state at the time they were recorded (earlier dated verification logs remain in Git history). The basic comparison is kept separate from advanced Oracle-specific extensions.
 
 ## Comparison results
 
@@ -106,11 +105,6 @@ so the tests were rerun with fully qualified class name filters and succeeded.
 Overall parity, including modeling of advanced data use case domains, details of duality views, behavior that depends on privileges, and DDL execution on a real database,
 cannot be confirmed from these unit test results alone. Separate real-database verification with the existing
 `sqlapp-core-dialect-test/src/dockerTest` is needed.
-
-## Change history
-
-The dated implementation and verification records were moved to [Oracle Dialect compared with the PostgreSQL Dialect: history](oracle-dialect-parity-history.md).
-Each entry describes the state at the time it was recorded and may be superseded by later entries.
 
 ## Earlier Oracle specification references
 

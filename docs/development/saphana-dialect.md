@@ -139,12 +139,6 @@ No public Schema API, XML format, configuration field or module dependency was
 added for table types or table-valued routines. Saved full definitions continue
 to take precedence over supplemental modeled metadata.
 
-## Change history
-
-Dated implementation and verification records are kept in [SAP HANA dialect history](saphana-dialect-history.md).
-Each entry describes the state when it was recorded; later entries can
-supersede earlier ones.
-
 ## References
 
 - [HANA reserved words](https://help.sap.com/docs/HANA_CLOUD_DATABASE_CN/e982e0f3783f4c099bb1d97cbe445673/28bcd6af3eb6437892719f7c27a8a285.html)

@@ -83,7 +83,7 @@ CREATE TABLE public.events (
 - 境界は `timeZone` の暦に従います。1 日を 24 時間として数えることはしません。
 - `date` のキーは日付を使います。`timestamp` のキーは `timeZone` の地域の日時を使います。`timestamp with time zone` のキーは、`timeZone` の地域の日時が表す瞬間を使い、`'2027-01-01 00:00:00+09:00'` のようにオフセット付きで書きます。そのため、セッションのタイムゾーンで境界が変わることはありません。
 - `timestamp with time zone` のキーで、真夜中の夏時間の切り替えなどにより、区間の境界が地域の時刻に存在しない、または 2 回ある場合はエラーです（`LOCAL_TIME_NOT_UNIQUE`）。境界をずらすことはしません。
-- `HOUR` には `timestamp` か `timestamp with time zone` のキーが必要です。`timestamp with time zone` のキーでは夏時間の切り替えが必ず時の境界に当たるため、`America/New_York` のように今後オフセットが変わるタイムゾーンでは表を止めます（`TIME_ZONE_NOT_FIXED`）。`UTC` か、`Asia/Tokyo` のようにそうした変更のないゾーンを使ってください。`timestamp` のキーは地域時刻を持つので、どのゾーンでも使えます。飛ばされた 1 時間は空のパーティションになり、2 回ある 1 時間は 1 つのパーティションを共有します。`HOUR` では、適用を 1 時間に 1 回以上、`ahead` を 2 以上にして実行してください。設計は [partition-intervals.md](../development/partition-intervals.md) にあります。
+- `HOUR` には `timestamp` か `timestamp with time zone` のキーが必要です。`timestamp with time zone` のキーでは夏時間の切り替えが必ず時の境界に当たるため、`America/New_York` のように今後オフセットが変わるタイムゾーンでは表を止めます（`TIME_ZONE_NOT_FIXED`）。`UTC` か、`Asia/Tokyo` のようにそうした変更のないゾーンを使ってください。`timestamp` のキーは地域時刻を持つので、どのゾーンでも使えます。飛ばされた 1 時間は空のパーティションになり、2 回ある 1 時間は 1 つのパーティションを共有します。`HOUR` では、適用を 1 時間に 1 回以上、`ahead` を 2 以上にして実行してください。
 - 同じ境界を持つ既存のパーティションは、名前に関係なく作成済みの区間とみなします。複数の区間を含むパーティションは、構成の違いとして報告します（`COVERED_BY_LARGER_PARTITION`）。分割はしません。
 - 上限が保持期間の境界以前のパーティションは期限切れです。境界をまたぐパーティションは残します。
 - パーティションは表と別のスキーマにあってもかまいません。どのスキーマにあっても見つけます。
@@ -105,7 +105,7 @@ PARTITION BY RANGE (date_trunc('month', created, 'Asia/Tokyo'))
 - 境界がキーの月や日の始まりにない既存のパーティションは、区間に対応付けられないため表を止めます（`BOUND_NOT_ALIGNED`）。
 - デフォルトパーティションからの行の移動では、sqlapp が `pg_catalog` の関数で書いたキーの式を境界と比べます。キーが `NULL` の行はデフォルトパーティションに残ります。
 - 計画の対象にはキー（`key`：種類、形、列、単位、タイムゾーン、演算子クラス）が出て、キーが変わると `stateFingerprint` が変わります。
-- YugabyteDB では、確認するまで式のキーを `UNSUPPORTED_KEY` として報告します。設計は [partition-expression-keys.md](../development/partition-expression-keys.md) にあります。
+- YugabyteDB では、確認するまで式のキーを `UNSUPPORTED_KEY` として報告します。
 
 ### パーティションの名前 {#partition-names}
 
@@ -386,8 +386,6 @@ MySQL 8.0 以降で、パーティションの計画と作成、期限切れの�
 - 期限切れには、パーティションと切り離した表を示す InnoDB の `TABLE_ID` を読むための `PROCESS` 権限と、データベースへの `LOCK TABLES` と `CREATE` が必要です。データベース名、表名、パーティション名は英字、数字、`_`、`$` だけにしてください。
 - Aurora MySQL も、MySQL と同じに動くという仮定のもとで同じ実装を使います。Aurora では確認していません。[Aurora MySQL の README](../../sqlapp-core-aurora-mysql/README.md#partition-maintenance-and-row-purge-assumed-mysql-behavior) を参照してください。
 
-設計は [partition-mysql.md](../development/partition-mysql.md) にあります。
-
 ## MariaDB {#mariadb}
 
 MariaDB 10.5 以降（Docker で 10.5、11.4、11.8 を確認済み）で、MySQL と同じ RANGE / RANGE COLUMNS キーとポリシーファイルを使って計画、作成、切り離し、退避、削除ができます。表は `database.table` と書きます。
@@ -398,8 +396,6 @@ MariaDB 10.5 以降（Docker で 10.5、11.4、11.8 を確認済み）で、MySQ
 - `ARCHIVE` は `LOCK TABLES ... WRITE` の下で `ALTER TABLE db.p RENAME TO arch.p` を使って退避します（MariaDB は `LOCK TABLES` 保持中の `RENAME TABLE` をエラー 1192 で拒否するため）。InnoDB の `TABLE_ID`（`information_schema.INNODB_SYS_TABLES`）は維持されます。`DROP` は `DROP TABLE` を実行します。ビューからの参照は `information_schema.VIEWS` で検出し、退避と削除を止めます。
 - `lockTimeout` は `lock_wait_timeout`（秒単位、エラー 1205 は `LOCK_TIMEOUT`）、`statementTimeout` は `max_statement_time`（小数秒単位、エラー 1969 は `STATEMENT_TIMEOUT`）および JDBC クエリタイムアウトを設定し、終了後に元に戻します。
 - DB 識別子は Primary 状態の Galera クラスタでは `wsrep_cluster_state_uuid`、それ以外では `mariadb-server:<hostname>:<port>:<server_id>` を使います。
-
-設計は [partition-mariadb.md](../development/partition-mariadb.md) にあります。
 
 ## SQL Server {#sql-server}
 

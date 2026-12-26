@@ -359,7 +359,7 @@ approval come later.
 
 1. Rehearsal and normalization on an isolated development database. Check and reuse
    the capabilities and dependencies of the existing sqlapp-docker; add no Docker
-   dependency to core. Specified and implemented in [DDL rehearsal](ddl-rehearsal-design.md).
+   dependency to core. Specified and implemented in [DDL rehearsal](../gradle-plugin/ddl-rehearsal.md).
 2. A strict drift match check of the whole database or an explicit scope. It does not
    replace the existing compatibility check.
 3. Live-data checks such as NULLs, duplicates, maximum length and convertibility (see section 14).
@@ -458,7 +458,7 @@ Additions and decisions beyond the specification:
   diagnosed as a DROP + ADD (DDL002 and so on). When SQL generation uses `INFER`, set
   the same value for the diagnostics; an inferred rename is reported as `RENAME_COLUMN`
   with a note asking to confirm the intent. Explicit rename declarations (EXPLICIT) are
-  implemented in [explicit column rename declarations](column-rename-declaration-design.md).
+  implemented in [explicit column rename declarations](../gradle-plugin/column-renames.md).
   A declared rename has `renameSource: DECLARED` and produces no DDL002.
 - Each table of a dropped schema is diagnosed with DDL001.
 - Assessment findings with DATABASE evidence are `STATIC_SCHEMA` too, and the original

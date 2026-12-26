@@ -1,11 +1,5 @@
 # Db2 LUW metadata and DDL recreation
 
-## Change history
-
-Dated implementation and verification records are kept in [Db2 LUW metadata and DDL recreation history](db2-dialect-parity-history.md).
-Each entry describes the state when it was recorded; later entries can
-supersede earlier ones.
-
 ## Common path
 
 ```java

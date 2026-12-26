@@ -116,8 +116,7 @@ the database is not read until the file is valid.
   zone without such changes, such as `Asia/Tokyo`. A `timestamp` key holds local
   wall time and may use any zone: a skipped hour gets an empty partition and a
   repeated hour shares one. For `HOUR`, run the apply at least once an hour with
-  `ahead` of 2 or more. The design is in
-  [partition-intervals.md](../development/partition-intervals.md).
+  `ahead` of 2 or more.
 - An existing partition with the same bound is a created period, whatever its
   name. A partition that holds more than one period is reported as a layout
   difference (`COVERED_BY_LARGER_PARTITION`); it is not split.
@@ -164,8 +163,7 @@ PARTITION BY RANGE (date_trunc('month', created, 'Asia/Tokyo'))
 - The plan target shows the key (`key`: kind, shape, column, unit, zone and
   operator class), and a change of the key changes `stateFingerprint`.
 - YugabyteDB reports expression keys as `UNSUPPORTED_KEY` until they are
-  checked there. The design is in
-  [partition-expression-keys.md](../development/partition-expression-keys.md).
+  checked there.
 
 ### Partition names
 
@@ -668,8 +666,6 @@ Other keys, several key columns and subpartitions are `UNSUPPORTED_KEY`.
   behaves as MySQL. This has not been verified on Aurora; see the
   [Aurora MySQL README](../../sqlapp-core-aurora-mysql/README.md#partition-maintenance-and-row-purge-assumed-mysql-behavior).
 
-The design is in [partition-mysql.md](../development/partition-mysql.md).
-
 ## MariaDB
 
 MariaDB 10.5 and later (verified in Docker on 10.5, 11.4 and 11.8) supports
@@ -705,8 +701,6 @@ keys and policy file as MySQL. Name the table `database.table`.
 - Database identity uses the Galera cluster UUID (`wsrep_cluster_state_uuid`)
   when running in a Primary Galera cluster, otherwise
   `mariadb-server:<hostname>:<port>:<server_id>`.
-
-The design is in [partition-mariadb.md](../development/partition-mariadb.md).
 
 ## SQL Server
 

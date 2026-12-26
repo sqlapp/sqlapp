@@ -5,10 +5,8 @@ Status: Phase 1 (common foundation + ClickHouse `DROP_PARTITION`), Phase 2
 are implemented and verified (ClickHouse 24.8.14.39 and 25.8.33.6; Vertica CE
 25.1.0-0 single-node, 2026-12-20).
 
-Builds on the [partition maintenance guide](../gradle-plugin/partition-maintenance.md),
-[partition expression keys](partition-expression-keys.md),
-[partition intervals](partition-intervals.md), and
-[partition retirement](partition-retirement.md).
+Builds on the [partition maintenance guide](../gradle-plugin/partition-maintenance.md)
+and [partition retirement](partition-retirement.md).
 
 ## Problem and scope
 

@@ -2,8 +2,8 @@
 
 The comparison target is PostgreSQL's use of the shared Schema model, versioned
 catalog readers and database-specific DDL factories. PostgreSQL-only objects
-are not Firebird requirements. The [fixed completion criteria and final verification](firebird-dialect-completion.md)
-define the supported scope; this is not a claim of identical engine features.
+are not Firebird requirements. The final audit scope below defines the supported
+scope; this is not a claim of identical engine features.
 
 ## Final audit scope (2026-10-27)
 
@@ -1019,8 +1019,7 @@ post-restore enforcement. Generic invalid DROP paths were replaced with the
 owning-table statement, and NUL identifiers now fail validation. The final
 core/command/PostgreSQL/Firebird unit tasks were explicitly rerun with isolated
 outputs/cache; none of these four test tasks reused an up-to-date test result.
-The fixed acceptance checklist and complete results are in the
-[completion record](firebird-dialect-completion.md). Remaining staged-migration
+Remaining staged-migration
 and operational boundaries are documented exclusions, not pending automatic
 rebuild implementations in this scope.
 

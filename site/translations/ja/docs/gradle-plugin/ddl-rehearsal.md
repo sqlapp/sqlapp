@@ -108,6 +108,3 @@ JSON レポート（`artifactType: sqlapp.ddl-rehearsal-report`、`formatVersion
 | `policyFile` | 既定のポリシー | 比較のポリシー。`checkSchemaDrift` と同じ |
 | `reportFile`, `markdownReportFile` | なし | レポート |
 | `normalizedSchemaFile` | なし | 移行後のデータベースの Schema XML |
-
-このタスクの判断の背景は [DDL リハーサルの設計](../development/ddl-rehearsal-design.md) を
-参照してください。
