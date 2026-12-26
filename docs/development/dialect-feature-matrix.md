@@ -42,7 +42,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | MySQL | 33 | 1 | 4 | 12 | 0 |
 | Aurora MySQL | 22 | 6 | 11 | 11 | 0 |
 | MariaDB | 29 | 5 | 5 | 11 | 0 |
-| TiDB | 24 | 5 | 11 | 10 | 0 |
+| TiDB | 24 | 5 | 6 | 15 | 0 |
 | OceanBase (MySQL) | 25 | 6 | 9 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
 | Informix | 33 | 1 | 7 | 8 | 1 |
