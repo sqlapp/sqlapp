@@ -32,6 +32,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.ForeignKeyConstraint;
 import dev.sqlapp.data.schemas.Table;
 
 /**
@@ -133,7 +134,7 @@ public class TableMermaidCreator {
 				if (parent == null) {
 					continue;
 				}
-				boolean required = !fk.getColumns().isEmpty() && fk.getColumns().stream().allMatch(Column::isNotNull);
+				boolean required = isParentRequired(fk);
 				boolean unique = !fk.getColumns().isEmpty() && !table.getConstraints()
 						.getUniqueConstraints(fk.getColumns().toArray(Column[]::new)).isEmpty();
 				boolean identifying = !fk.getColumns().isEmpty()
@@ -163,6 +164,14 @@ public class TableMermaidCreator {
 			}
 		}
 		return result.toString();
+	}
+
+	/**
+	 * Whether every referencing row has a parent row. One nullable foreign key
+	 * column is enough for a row without a parent.
+	 */
+	static boolean isParentRequired(ForeignKeyConstraint fk) {
+		return !fk.getColumns().isEmpty() && fk.getColumns().stream().allMatch(Column::isNotNull);
 	}
 
 	private static boolean appendStructuralLegend(StringBuilder result, boolean written) {

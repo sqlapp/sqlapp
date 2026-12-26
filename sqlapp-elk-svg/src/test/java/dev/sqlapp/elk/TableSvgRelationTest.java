@@ -119,6 +119,54 @@ class TableSvgRelationTest {
 	}
 
 	@Test
+	void parentEndFollowsTheNullabilityOfTheForeignKey() throws Exception {
+		assertParentMarker("one", "||", "A");
+		assertParentMarker("zeroOrOne", "|o", "");
+		Table parent = table("PARENT", "A", "B");
+		parent.getColumns().get("B").setNotNull(true);
+		Table child = table("CHILD", "ID", "A", "B");
+		child.getColumns().get("A").setNotNull(true);
+		child.getConstraints().addForeignKeyConstraint("FK_CHILD",
+				new Column[] { child.getColumns().get("A"), child.getColumns().get("B") },
+				new Column[] { parent.getColumns().get("A"), parent.getColumns().get("B") });
+		assertEquals(List.of("url(#sqlapp-elk-zeroOrOne)"), parentMarkers(List.of(parent, child)),
+				"one nullable column is enough for a row without a parent");
+	}
+
+	private void assertParentMarker(String marker, String mermaid, String notNullColumn) throws Exception {
+		Table parent = table("PARENT", "ID");
+		List<Table> tables = new ArrayList<>(List.of(parent));
+		for (String name : List.of("CHILD1", "CHILD2")) {
+			Table child = table(name, "ID", "A");
+			child.getColumns().get("A").setNotNull(notNullColumn.equals("A"));
+			child.getConstraints().addForeignKeyConstraint("FK_" + name, child.getColumns().get("A"),
+					parent.getColumns().get("ID"));
+			tables.add(child);
+			String expected = "url(#sqlapp-elk-" + marker + (tables.size() == 2 ? "" : "Compact") + ")";
+			assertEquals(java.util.Collections.nCopies(tables.size() - 1, expected), parentMarkers(tables));
+			assertTrue(relationLine(new TableSvgCreator(SVGDrawMode.NORMAL).generateMermaid(tables), "FK_" + name)
+					.contains(" " + mermaid));
+		}
+		Schema a = new Schema("A");
+		a.getTables().add(parent);
+		Schema b = new Schema("B");
+		b.getTables().add(tables.get(1));
+		String image = new TableSvgCreator(SVGDrawMode.NORMAL).generateSchemaSvg(List.of(a, b)).getImage();
+		assertTrue(image.contains("marker-start='url(#sqlapp-elk-" + marker + ")'"), "cross-schema relation");
+		write("parent-end-" + marker + ".svg", new TableSvgCreator(SVGDrawMode.NORMAL).generateSvg(tables).getImage());
+	}
+
+	private static List<String> parentMarkers(List<Table> tables) throws Exception {
+		Document document = parse(new TableSvgCreator(SVGDrawMode.NORMAL).generateSvg(tables).getImage());
+		Set<String> ids = new HashSet<>();
+		elements(document, SVG, "marker").forEach(e -> ids.add("url(#" + e.getAttribute("id") + ")"));
+		List<String> result = elements(document, SVG, "path").stream().filter(e -> e.hasAttribute("marker-start"))
+				.map(e -> e.getAttribute("marker-start")).toList();
+		assertTrue(ids.containsAll(result), "every marker is defined");
+		return result;
+	}
+
+	@Test
 	void logicalHeaderWidthFollowsDisplayedName() throws Exception {
 		String displayName = "とても長い論理名を持つテーブルの表示名";
 		double required = TextWidthUtils.estimateTextWidth(displayName, TableSvgCreator.FONT_SIZE)

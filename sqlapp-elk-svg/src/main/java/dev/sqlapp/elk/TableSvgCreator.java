@@ -125,6 +125,14 @@ public class TableSvgCreator {
 				<marker id='{id}oneCompact' markerWidth='10' markerHeight='8' refX='0' refY='4' orient='auto'>
 					<path d='M4,0 L4,8 M7,0 L7,8' fill='none' stroke='#444' stroke-width='1.2'/>
 				</marker>
+				<marker id='{id}zeroOrOne' markerWidth='15' markerHeight='15' refX='0' refY='7.5' orient='auto'>
+					<path d='M5,0 L5,15' fill='none' stroke='#444' stroke-width='1.5'/>
+					<circle cx='10.5' cy='7.5' r='3.5' fill='#fff' stroke='#444' stroke-width='1.5'/>
+				</marker>
+				<marker id='{id}zeroOrOneCompact' markerWidth='10' markerHeight='8' refX='0' refY='4' orient='auto'>
+					<path d='M3,0 L3,8' fill='none' stroke='#444' stroke-width='1.2'/>
+					<circle cx='6.8' cy='4' r='2.4' fill='#fff' stroke='#444' stroke-width='1.2'/>
+				</marker>
 				<marker id='{id}manyCompact' markerWidth='10' markerHeight='8' refX='1' refY='4' orient='0'>
 					<path d='M9,0 L1,4 M9,4 L1,4 M9,8 L1,4'
 						fill='none' stroke='#444' stroke-width='1.1'/>
@@ -517,7 +525,8 @@ public class TableSvgCreator {
 			svg.appendLine(String.format(Locale.ROOT,
 					"<path class='relation cross-schema' data-constraint='%s' d='%s' fill='none' "
 							+ "stroke='#1565C0' stroke-width='1.5'%s marker-start='%s' marker-end='%s' />",
-					constraintName, pathData, dash, markerUrl("one"), markerUrl("manyAuto")));
+					constraintName, pathData, dash, parentMarkerUrl(relation.foreignKeyConstraint, false),
+					markerUrl("manyAuto")));
 			svg.appendLine("</g>");
 		}
 	}
@@ -867,7 +876,9 @@ public class TableSvgCreator {
 				}
 
 				String markerStart = " marker-start='"
-						+ markerUrl(srcPosition != null && srcPosition.isCrowded() ? "oneCompact" : "one") + "'";
+						+ parentMarkerUrl(fkNode.getForeignKeyConstraint(),
+								srcPosition != null && srcPosition.isCrowded())
+						+ "'";
 				String markerEnd = " marker-end='"
 						+ markerUrl(tgtPosition != null && tgtPosition.isCrowded() ? "manyCompact" : "many") + "'";
 
@@ -1028,6 +1039,12 @@ public class TableSvgCreator {
 
 	private String svgDefs() {
 		return SVG_DEFS.replace("{id}", idPrefix);
+	}
+
+	/** The parent end: exactly one, or zero or one when the foreign key is nullable. */
+	private String parentMarkerUrl(ForeignKeyConstraint fk, boolean compact) {
+		String name = TableMermaidCreator.isParentRequired(fk) ? "one" : "zeroOrOne";
+		return markerUrl(compact ? name + "Compact" : name);
 	}
 
 	private String markerUrl(String markerName) {
