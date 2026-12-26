@@ -1,16 +1,21 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.data.db.dialect.spanner.sql;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.db.sql.NativeUpsertStrategy;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.sql.count.CountSqlConverter;
 
 /** The generated upsert of one row. */
 class SpannerMergeFactoryTest {
@@ -49,5 +54,18 @@ class SpannerMergeFactoryTest {
 		table.getColumns().add(new Column("CODE").setDataType(DataType.VARCHAR).setLength(10));
 		table.setPrimaryKey("PK_ITEM", table.getColumns().get("ID"));
 		assertThrows(UnsupportedOperationException.class, () -> merge(table));
+	}
+
+	@Test
+	void declaresInsertOrUpdateStrategyAndCountSyntax() {
+		final Dialect dialect = DialectResolver.getInstance().getDialect("Google Cloud Spanner", 1, 0);
+		assertEquals(NativeUpsertStrategy.INSERT_OR_UPDATE, dialect.getNativeUpsertStrategy());
+		assertNotNull(dialect.getCountSqlSyntax());
+		assertEquals("COUNT(*)", dialect.getCountSqlSyntax().getCountExpression());
+		assertEquals("SELECT COUNT(*) FROM (\nSELECT `id` FROM `t` WHERE a = 'x\\' ORDER BY' # ORDER BY\n) sqlapp_count",
+				CountSqlConverter
+						.convert("SELECT `id` FROM `t` WHERE a = 'x\\' ORDER BY' # ORDER BY\nORDER BY `id`",
+								dialect.getCountSqlSyntax())
+						.sql());
 	}
 }
