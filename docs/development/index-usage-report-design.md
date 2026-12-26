@@ -2,8 +2,9 @@
 
 [Documentation index](../README.md) · [Development index](README.md)
 
-Status: implemented for PostgreSQL, SQL Server, MySQL and MariaDB (2026-12-26); see the
-[user guide](../gradle-plugin/index-usage.md). Oracle is a proposal.
+Status: implemented for PostgreSQL, SQL Server, MySQL, MariaDB and Oracle
+Database (2026-12-26); see the
+[user guide](../gradle-plugin/index-usage.md).
 
 `reportIndexUsage` lists indexes of a live database that may not be needed. It only
 reads the catalog and statistics that the database already collects.
@@ -105,6 +106,26 @@ the query without an index.
   compared. A lookup that finds no row is not counted. Searches of `VECTOR` indexes are
   not counted. `IGNORED` indexes are treated like invisible ones. Tables with system
   versioning are included.
+- **Oracle Database, usage.** `DBA_INDEX_USAGE` (from 12.2) has the reads and the last
+  read, and keeps them over a restart. By default only a sample is tracked. On 18c XE
+  and 23ai Free 100 executions of one statement and 3 of another, on two indexes, were
+  recorded for one or none of them; with `_iut_stat_collection_type` set to `ALL` 5 of 5
+  were recorded. An index without a record in a sample is therefore not decided,
+  whatever the period.
+- **Oracle Database, start of the counters.** The latest of the creation of the database,
+  of the pluggable database and of the table of the counters, and the start of the
+  instance. When the kind of collection was changed since then, it is not known. The
+  creation of an index is recorded and is its lower bound.
+- **Oracle Database, definitions.** A reverse key index does not serve a search on its
+  leading keys. A global partitioned index, a bitmap join index and domain and vector
+  indexes are not compared; the last two are not judged by reads either. An index with
+  an unusable partition counts as not usable. Two visible indexes on the same columns
+  cannot exist, so a duplicate is not expected.
+- **License of Oracle Database.** The
+  [licensing information](https://docs.oracle.com/en/database/oracle/oracle-database/19/dblic/Licensing-Information.html)
+  lists `DBA_HIST_*`, active session history and ADDM under the Diagnostics Pack. It does
+  not name `DBA_INDEX_USAGE` (read for 19c and 23ai). The report reads none of the
+  listed views.
 - **`WITHOUT OVERLAPS` of MariaDB.** Such a unique index looks like a plain one on the
   same columns, but forbids more, so the two are not duplicates. Only from 11.4 a
   catalog view shows it. `SHOW CREATE TABLE` shows it in every version and is read for
@@ -116,16 +137,12 @@ the query without an index.
 | Module | Changes |
 |---|---|
 | `sqlapp-core` | `dev.sqlapp.data.db.indexusage`; `Dialect.createIndexUsageReader()`; `CatalogObjectScope`, shared with the health check |
-| `sqlapp-core-postgres`, `sqlapp-core-sqlserver`, `sqlapp-core-mysql`, `sqlapp-core-mariadb` | Catalog queries |
+| `sqlapp-core-postgres`, `sqlapp-core-sqlserver`, `sqlapp-core-mysql`, `sqlapp-core-mariadb`, `sqlapp-core-oracle` | Catalog queries |
 | `sqlapp-command` | `ReportIndexUsageCommand`, JSON, Markdown and console report |
 | `sqlapp-gradle-plugin` | `ReportIndexUsageTask` |
 
 No module dependency is added. Products built on PostgreSQL or
 otherwise compatible with MySQL do not inherit the support.
-
-## Next
-
-1. Oracle: `DBA_INDEX_USAGE` from 12.2. Privileges and license are not checked yet.
 
 ## Tests
 
@@ -134,7 +151,7 @@ otherwise compatible with MySQL do not inherit the support.
   options.
 - Docker: PostgreSQL 10, 11, 16 and 18.4, and SQL Server 2017 and 2022 with a server
   in another time zone; MySQL 5.7, 8.0, 8.4 and 9; MariaDB 10.5, 11.4 and
-  11.8; users without privileges; a crash on PostgreSQL 14, 16 and
+  11.8; Oracle Database 18c XE and 23ai Free; users without privileges; a crash on PostgreSQL 14, 16 and
   18.4.
 
 ## Sources
@@ -147,3 +164,5 @@ Checked on 2026-12-26:
 - MySQL: [table I/O summary](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-table-wait-summary-tables.html),
   [sys.schema_redundant_indexes](https://dev.mysql.com/doc/refman/8.4/en/sys-schema-redundant-indexes.html)
 - MariaDB: checked on running servers
+- Oracle Database: [DBA_INDEX_USAGE](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/DBA_INDEX_USAGE.html),
+  [V$INDEX_USAGE_INFO](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/V-INDEX_USAGE_INFO.html)

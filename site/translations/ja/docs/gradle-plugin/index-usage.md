@@ -20,10 +20,14 @@
 - **MariaDB 10.5 以降。** MariaDB 10.5、11.4、11.8 で試験済みです。パフォーマンススキーマは既定で無効です。
   無効のままでは、重複と冗長な索引だけを報告します。読み取りを数えるには、`performance_schema=ON` で
   サーバーを起動してください。
+- **Oracle Database 12.2 以降。** 18c XE と 23ai Free で試験済みです。サーバーの既定では実行の一部だけを標本として
+  記録するため、どの索引も未使用とはしません。[カウンターから分からないこと](#what-the-counters-do-not-show)を
+  参照してください。12.1 は試験しておらず、報告できるのは冗長な索引だけです。Diagnostics Pack が必要な
+  ビューは読みません。
 
 それ以外のデータベースではタスクが失敗します。設計は
 [索引の利用状況レポートの仕様](../development/index-usage-report-design.md)にあります。
-無効(invalid / disabled)な索引と不可視(invisible / ignored)の索引は分析しません。[データベースの健全性検査](database-health.md)を
+無効(invalid / disabled / unusable)な索引と不可視(invisible / ignored)の索引は分析しません。[データベースの健全性検査](database-health.md)を
 使ってください。
 
 ## 最小の例 {#minimal-example}
@@ -73,12 +77,16 @@ reportIndexUsage {
 
 - **期間。** カウンターは、SQL Server のインスタンスや MySQL、MariaDB のサーバーの再起動と、PostgreSQL のクラッシュで
   最初から数え直しになります。対象期間が `minObservationPeriod` に届かない場合や、期間が分からない場合は、どの
-  索引も未使用とはしません。読み取りのない索引は、観測期間が足りないものとして別に一覧にします。
+  索引も未使用とはしません。読み取りのない索引は、未判定として別に一覧にします。
 - **まれな処理。** 30 日の期間では、年に 1 回の処理は見えません。そのような処理がある場合は期間を長く
   してください。
 - **ほかのサーバー。** レプリカやスタンバイでの読み取りは、そのサーバーでだけ数えられます。それぞれで
   レポートを実行してください。
-- **新しい索引。** どのデータベースも索引の作成日時を記録しません。SQL Server、MySQL、MariaDB では、テーブルの作成から
+- **Oracle Database の標本。** 既定(`V$INDEX_USAGE_INFO` の `INDEX_STATS_COLLECTION_TYPE` が 1)では、使われている
+  索引でも記録が残らないことがあります。試験では 103 回の実行がまったく記録されませんでした。その場合、読み取りの
+  ない索引は未判定として一覧にします。未使用とするのは、すべての実行を記録しているときだけです。この設定は
+  Oracle の非公開パラメーターなので、変更する前に Oracle サポートへ確認してください。
+- **新しい索引。** 索引の作成日時を記録するのは Oracle Database だけで、新しい索引は判断しません。SQL Server、MySQL、MariaDB では、テーブルの作成から
   期間が経っていない索引は判断しません。MySQL と MariaDB では `CREATE INDEX` などの変更でテーブル全体のカウンターが
   消え、作成日時も新しくなるため、そのテーブルの索引はすべて判断しない状態に戻ります。
 - **MySQL と MariaDB で消えたカウンター。** `RENAME TABLE`、パフォーマンススキーマの切り詰め、稼働中の有効化は、痕跡を
@@ -92,6 +100,8 @@ reportIndexUsage {
 - **SQL Server:** データベースに対する `VIEW DEFINITION`。ない場合は索引が欠けることがあり、レポートに
   その旨を書きます。カウンターには `VIEW SERVER STATE`(SQL Server 2022 以降は
   `VIEW SERVER PERFORMANCE STATE`)が必要です。なくても、重複と冗長な索引は報告します。
+- **Oracle Database:** ロール `SELECT_CATALOG_ROLE` または `SELECT ANY DICTIONARY`。ない場合は、ユーザーが
+  アクセスできるテーブルの冗長な索引だけをサイズなしで報告し、レポートにその旨を書きます。
 - **MySQL と MariaDB:** 調べるデータベースに対する `SELECT`。`*.*` に対する `SELECT` がない場合は、索引が欠けることがあると
   レポートに書きます。ロールから得た権限は認識しません。カウンターには `performance_schema.*`、サイズには
   `mysql.innodb_index_stats` に対する `SELECT` が必要です。なくても、残りは報告します。

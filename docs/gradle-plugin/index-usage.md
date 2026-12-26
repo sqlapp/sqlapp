@@ -21,10 +21,15 @@ Supported databases:
 - **MariaDB 10.5 and later.** Tested on MariaDB 10.5, 11.4 and 11.8. The performance
   schema is off by default; without it only duplicate and redundant indexes are
   reported. To count reads, start the server with `performance_schema=ON`.
+- **Oracle Database 12.2 and later.** Tested on 18c XE and 23ai Free. By default the
+  server tracks only a sample of the executions, so the report calls no index unused;
+  see [What the counters do not show](#what-the-counters-do-not-show). On 12.1, which
+  is not tested, only redundant indexes can be reported. No view that needs the
+  Diagnostics Pack is read.
 
 On any other database the task fails. The design is described in the
 [index usage report specification](../development/index-usage-report-design.md).
-Indexes that are invalid, disabled, invisible or ignored are not analyzed; see the
+Indexes that are invalid, disabled, unusable, invisible or ignored are not analyzed; see the
 [database health check](database-health.md).
 
 ## Minimal example
@@ -79,12 +84,18 @@ it can still be the reason why another one is redundant.
 - **Period.** Counters restart when a SQL Server instance or a MySQL or MariaDB server
   restarts and after a crash of PostgreSQL. When they cover less than `minObservationPeriod`, or the period is
   not known, no index is called unused. Indexes without a read are then listed as
-  not observed long enough.
+  not decided.
 - **Rare work.** A yearly job is not visible in a period of 30 days. Use a longer
   period when you have such jobs.
 - **Other servers.** Reads on a replica or standby are counted there only. Run the
   report on each of them.
-- **New indexes.** No database records when an index was created. On SQL Server,
+- **Samples of Oracle Database.** By default (`INDEX_STATS_COLLECTION_TYPE` 1 in
+  `V$INDEX_USAGE_INFO`) an index can be in use without any record; in a test 103
+  executions left none. Indexes without a read are then listed as not decided. The
+  report calls them unused only when every execution is tracked. That setting is an
+  undocumented parameter of Oracle; ask Oracle Support before you change it.
+- **New indexes.** Only Oracle Database records when an index was created, and a younger
+  one is left undecided. On SQL Server,
   MySQL and MariaDB an index of a table younger than the period is left undecided. On
   MySQL and MariaDB a change such as `CREATE INDEX` clears the counters of the whole table and renews its
   creation time, so all indexes of the table are left undecided again.
@@ -102,6 +113,9 @@ it can still be the reason why another one is redundant.
   missing, and the report says so. The counters need `VIEW SERVER STATE`, from SQL
   Server 2022 `VIEW SERVER PERFORMANCE STATE`; without it duplicates and redundant
   indexes are still reported.
+- **Oracle Database:** the role `SELECT_CATALOG_ROLE` or `SELECT ANY DICTIONARY`.
+  Without it the report contains only redundant indexes of tables that the user can
+  access, without sizes, and says so.
 - **MySQL and MariaDB:** `SELECT` on the databases to check. Without `SELECT` on `*.*` the report
   says that indexes can be missing; a privilege that comes from a role is not
   recognized. The counters need `SELECT` on `performance_schema.*` and the sizes

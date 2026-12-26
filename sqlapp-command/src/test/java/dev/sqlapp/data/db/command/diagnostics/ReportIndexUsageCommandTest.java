@@ -80,7 +80,7 @@ class ReportIndexUsageCommandTest {
 		final String markdown = IndexUsageReportWriter.toMarkdown(report);
 		assertTrue(markdown.contains("| REDUNDANT | long: btree (x, y) |"), markdown);
 		assertTrue(markdown.contains("a\\|b"), markdown);
-		assertTrue(markdown.contains("## Without a read, but not observed long enough"), markdown);
+		assertTrue(markdown.contains("## Without a read, but not decided"), markdown);
 		final String console = IndexUsageReportWriter.toText(report);
 		assertTrue(console.contains("REDUNDANT INDEX app.a|b.short (1.5 KiB, reads 3), covered by long"), console);
 		assertTrue(console.contains("unused indexes were not decided"), console);

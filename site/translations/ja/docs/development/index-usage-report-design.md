@@ -2,8 +2,8 @@
 
 [ドキュメント索引](../README.md) · [開発索引](README.md)
 
-状態: PostgreSQL、SQL Server、MySQL、MariaDB は実装済みです(2026-12-26)。
-[利用者向けガイド](../gradle-plugin/index-usage.md)を参照してください。Oracle は提案です。
+状態: PostgreSQL、SQL Server、MySQL、MariaDB、Oracle Database は実装済みです(2026-12-26)。
+[利用者向けガイド](../gradle-plugin/index-usage.md)を参照してください。
 
 `reportIndexUsage` は、稼働中のデータベースで不要かもしれない索引を一覧にします。カタログと、データベースが
 すでに集めている統計を読むだけです。
@@ -89,6 +89,21 @@ B は `REDUNDANT` です。
   パフォーマンススキーマは既定で無効で、その場合は定義だけを比較します。行が見つからない検索は数えられません。
   `VECTOR` 索引の検索も数えられません。`IGNORED` の索引は、不可視の索引と同じに扱います。システム
   バージョニングのテーブルも対象です。
+- **Oracle Database の利用状況。** `DBA_INDEX_USAGE`(12.2 以降)に読み取りと最後の読み取りがあり、再起動後も
+  残ります。既定では標本だけを記録します。18c XE と 23ai Free で、2 つの索引にそれぞれ 100 回と 3 回の実行を
+  したところ、記録されたのは 1 つだけか、まったくなしでした。`_iut_stat_collection_type` を `ALL` にすると
+  5 回中 5 回が記録されました。そのため、標本に記録のない索引は、期間に関係なく未判定とします。
+- **Oracle Database のカウンターの開始。** データベース、プラガブルデータベース、カウンターの表の作成と、
+  インスタンスの起動のうち、最も遅いものです。その後に収集方法が変更されていれば、不明とします。索引の作成日時は
+  記録されるので、下限に使います。
+- **Oracle Database の定義。** 逆キー索引は、先頭のキーでの検索には使えません。グローバルパーティション索引、
+  ビットマップ結合索引、ドメイン索引、ベクトル索引は比較しません。最後の 2 つは読み取りでも判断しません。使えない
+  パーティションがある索引は、使えない索引として数えます。同じ列に可視の索引を 2 つ作ることはできないため、
+  重複は出ない見込みです。
+- **Oracle Database のライセンス。**
+  [ライセンス情報](https://docs.oracle.com/en/database/oracle/oracle-database/19/dblic/Licensing-Information.html)は、
+  `DBA_HIST_*`、アクティブセッション履歴、ADDM を Diagnostics Pack に挙げています。`DBA_INDEX_USAGE` の名前は
+  ありません(19c と 23ai の版を確認)。このレポートは、挙げられたビューを読みません。
 - **MariaDB の `WITHOUT OVERLAPS`。** この一意索引は、同じ列の普通の一意索引と同じに見えますが、より多くを
   禁止するため、2 つは重複ではありません。カタログビューで分かるのは 11.4 以降だけです。`SHOW CREATE TABLE`
   ならどの版でも分かるため、同じ一意索引が複数あるテーブルごとに読みます。
@@ -99,22 +114,18 @@ B は `REDUNDANT` です。
 | モジュール | 変更 |
 |---|---|
 | `sqlapp-core` | `dev.sqlapp.data.db.indexusage`。`Dialect.createIndexUsageReader()`。健全性検査と共有する `CatalogObjectScope` |
-| `sqlapp-core-postgres`、`sqlapp-core-sqlserver`、`sqlapp-core-mysql`、`sqlapp-core-mariadb` | カタログの問い合わせ |
+| `sqlapp-core-postgres`、`sqlapp-core-sqlserver`、`sqlapp-core-mysql`、`sqlapp-core-mariadb`、`sqlapp-core-oracle` | カタログの問い合わせ |
 | `sqlapp-command` | `ReportIndexUsageCommand`、JSON、Markdown、コンソールのレポート |
 | `sqlapp-gradle-plugin` | `ReportIndexUsageTask` |
 
 モジュールの依存は追加しません。PostgreSQL を基にした製品と そのほかの MySQL 互換の製品は、この対応を引き継ぎません。
-
-## 次の段階 {#next}
-
-1. Oracle: 12.2 以降の `DBA_INDEX_USAGE`。権限とライセンスは未確認です。
 
 ## テスト {#tests}
 
 - データベースなし: 重複、前方一致、付加列、強制する規則、残す索引、使用と未使用の組み合わせ、観測期間、
   対象範囲、オプション。
 - Docker: PostgreSQL 10、11、16、18.4 と、別のタイムゾーンで動かした SQL Server 2017、2022。MySQL 5.7、8.0、
-  8.4、9。MariaDB 10.5、11.4、11.8。権限のないユーザー。PostgreSQL 14、16、18.4 でのクラッシュ。
+  8.4、9。MariaDB 10.5、11.4、11.8。Oracle Database 18c XE、23ai Free。権限のないユーザー。PostgreSQL 14、16、18.4 でのクラッシュ。
 
 ## 出典 {#sources}
 
@@ -126,3 +137,5 @@ B は `REDUNDANT` です。
 - MySQL: [table I/O summary](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-table-wait-summary-tables.html),
   [sys.schema_redundant_indexes](https://dev.mysql.com/doc/refman/8.4/en/sys-schema-redundant-indexes.html)
 - MariaDB: 実際のサーバーで確認
+- Oracle Database: [DBA_INDEX_USAGE](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/DBA_INDEX_USAGE.html),
+  [V$INDEX_USAGE_INFO](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/V-INDEX_USAGE_INFO.html)

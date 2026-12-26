@@ -142,7 +142,7 @@ public final class IndexUsageReportWriter {
 			lines.add("WARNING: unused indexes were not decided. " + report.usageUndecided());
 		}
 		if (!report.undecided().isEmpty()) {
-			lines.add("Without a read, but not observed long enough: " + report.undecided().size());
+			lines.add("Without a read, but not decided: " + report.undecided().size());
 		}
 		if (report.incompleteReason() != null) {
 			lines.add("WARNING: indexes can be missing. " + report.incompleteReason());
@@ -183,7 +183,7 @@ public final class IndexUsageReportWriter {
 			}
 		}
 		if (!report.undecided().isEmpty()) {
-			md.append(nl).append("## Without a read, but not observed long enough").append(nl).append(nl);
+			md.append(nl).append("## Without a read, but not decided").append(nl).append(nl);
 			header(md, report, null);
 			for (final IndexInfo index : report.undecided()) {
 				row(md, index);

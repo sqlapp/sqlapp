@@ -68,6 +68,12 @@ public class Oracle12c extends Oracle11gR2 {
 		return true;
 	}
 
+	/** Index usage report; the usage itself is tracked from 12.2. */
+	@Override
+	public dev.sqlapp.data.db.indexusage.IndexUsageReader createIndexUsageReader() {
+		return new dev.sqlapp.data.db.dialect.oracle.indexusage.OracleIndexUsageReader();
+	}
+
 	@Override
 	public String getIdentityInsertDefaultValue(final Column column) {
 		if (column.getIdentityGenerationType() == IdentityGenerationType.ByDefault) {
