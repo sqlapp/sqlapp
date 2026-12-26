@@ -679,10 +679,17 @@ Open:
   `Yugabyte11`), `WriteOptions.returnGeneratedValues()`, and the `EntityWriter`
   ResultSet path. Verified end-to-end on embedded H2 2.3.232
   (`SqlWriteH2Test`) and unit-tested on PostgreSQL, SQLite and YugabyteDB.
-- [ ] Verify `merge()` with `returnGeneratedValues()` on real SQLite 3.35+,
-  PostgreSQL 14 / 17+, CockroachDB and YugabyteDB, and implement Phase 2
-  dialects (SQL Server 2008+, Firebird 4.0+/5.0+, DuckDB 1.4+, MariaDB 10.5+)
-  per [returning generated values from `merge()`](sqlapp-jdbc-merge-generated-values.md).
+- [x] Implement Phase 2 of [returning generated values from `merge()`](sqlapp-jdbc-merge-generated-values.md)
+  (2026-12-26): added `SqlServer2008` (`OUTPUT INSERTED.<cols>;`),
+  `Firebird40`/`Firebird50` (`MERGE ... RETURNING`), `DuckDb14` (`MERGE ... RETURNING`),
+  and `Mariadb10_50` (`INSERT ... ON DUPLICATE KEY UPDATE ... RETURNING`).
+  Verified end-to-end on embedded SQLite 3.55 (`SqlappJdbcSqliteTest`) and
+  embedded DuckDB 2.0 (`SqlappJdbcDuckDbTest`), and added
+  `SqlappJdbcServerTest.mergeReturnGeneratedValues()`.
+- [x] Run Docker verification of `SqlappJdbcServerTest.mergeReturnGeneratedValues()`
+  (2026-12-26): verified on PostgreSQL 17, CockroachDB, YugabyteDB, SQL Server
+  2022, Firebird 5.0 and MariaDB 11.8 (`UNSUPPORTED` refusal for multi-unique-key
+  table), in addition to embedded H2 2.3, SQLite 3.55 and DuckDB 2.0.
 - [x] File import: Excel (stage 2). Implemented 2026-12-20 (XLSX); see
   [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md).
 - [x] File import: SQL processing of staged rows and diff preview (stage 3).

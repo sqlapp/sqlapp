@@ -228,4 +228,49 @@ class SqlappJdbcDuckDbTest implements TransactionAndVersionTests, AuditValueTest
 		assertEquals(102, find("T102C").deptId);
 		assertNull(find("T103B"));
 	}
+
+	@DbTable("JC_SEQ_ITEM")
+	@dev.sqlapp.jdbc.client.DbUnique(name = "UK_JC_SEQ_ITEM_CODE", properties = "code")
+	public static class SeqItem {
+		@DbId
+		@dev.sqlapp.jdbc.client.DbGenerated(identity = true)
+		public Long id;
+		@DbColumn(length = 20, nullable = DbNullability.NOT_NULL)
+		public String code;
+		@DbColumn(length = 50)
+		public String name;
+
+		public SeqItem() {
+		}
+
+		SeqItem(final Long id, final String code, final String name) {
+			this.id = id;
+			this.code = code;
+			this.name = name;
+		}
+	}
+
+	@Test
+	void mergeReturnGeneratedValues() throws Exception {
+		try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+			statement.execute("CREATE SEQUENCE IF NOT EXISTS jc_seq_item_id START 1");
+			statement.execute(
+					"CREATE TABLE IF NOT EXISTS \"JC_SEQ_ITEM\" (\"ID\" BIGINT PRIMARY KEY DEFAULT nextval('jc_seq_item_id'),"
+							+ " \"CODE\" VARCHAR(20) NOT NULL UNIQUE, \"NAME\" VARCHAR(50))");
+		}
+		final Catalog catalog = (Catalog) SchemaDeclaration.builder().declare(SeqItem.class)
+				.database("DuckDB", 1, 4).nameCase(SchemaDeclaration.NameCase.UPPER).build().compile().candidate();
+		final SqlappJdbcClient seqClient = SqlappJdbcClient.builder(dataSource).schema(catalog).register(SeqItem.class)
+				.build();
+		final WriteOptions returning = WriteOptions.defaults().matchKey("code").returnGeneratedValues().expectOne();
+		final SeqItem inserted = new SeqItem(null, "D1", "first");
+		final var insResult = seqClient.merge(inserted, returning);
+		org.junit.jupiter.api.Assertions.assertNotNull(inserted.id);
+		assertEquals(Map.of("ID", inserted.id), insResult.generatedValuesOf(inserted));
+
+		final SeqItem updated = new SeqItem(null, "D1", "second");
+		final var updResult = seqClient.merge(updated, returning);
+		assertEquals(inserted.id, updated.id);
+		assertEquals(Map.of("ID", inserted.id), updResult.generatedValuesOf(updated));
+	}
 }

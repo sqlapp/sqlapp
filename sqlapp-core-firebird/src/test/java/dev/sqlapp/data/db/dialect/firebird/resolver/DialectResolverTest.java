@@ -19,6 +19,7 @@
 
 package dev.sqlapp.data.db.dialect.firebird.resolver;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -50,11 +51,17 @@ public class DialectResolverTest {
 		dialect = DialectResolver.getInstance().getDialect("Firebird", 3, 0, 0);
 		System.out.println(dialect);
 		assertTrue(dialect instanceof Firebird30);
+		assertFalse(dialect.supportsMergeReturningResultSet());
 		dialect = DialectResolver.getInstance().getDialect("Firebird", 4, 0, 0);
 		assertEquals(dev.sqlapp.data.db.dialect.firebird.Firebird40.class, dialect.getClass());
+		assertTrue(dialect.supportsMergeReturningResultSet());
+		assertEquals("MERGE INTO t\nRETURNING \"id\"",
+				dialect.handleMergeReturningSql(new dev.sqlapp.data.schemas.Table("t"),
+						java.util.List.of(new dev.sqlapp.data.schemas.Column("id")), "target_", "MERGE INTO t"));
 		dialect = DialectResolver.getInstance().getDialect("Firebird", 5, 0, 0);
 		assertTrue(dialect instanceof Firebird50);
 		assertTrue(dialect.supportsInsertReturningResultSet());
+		assertTrue(dialect.supportsMergeReturningResultSet());
 	}
 
 	@Test

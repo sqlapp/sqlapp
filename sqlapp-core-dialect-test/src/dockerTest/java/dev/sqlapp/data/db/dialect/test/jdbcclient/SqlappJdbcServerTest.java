@@ -291,6 +291,38 @@ abstract class SqlappJdbcServerTest implements TransactionAndVersionTests, Audit
 	}
 
 	@Test
+	void mergeReturnGeneratedValues() {
+		final WriteOptions returning = WriteOptions.defaults().matchKey("code").returnGeneratedValues();
+		final var dialect = client.dialect();
+		if (!dialect.supportsMergeReturningResultSet()
+				|| (dialect.getNativeUpsertStrategy() != null
+						&& dialect.getNativeUpsertStrategy().matchesAnyUniqueKey())) {
+			final WriteException e = assertThrows(WriteException.class,
+					() -> client.merge(new Emp(null, "RG0", "unsupported"), returning));
+			assertEquals(WriteException.Reason.UNSUPPORTED, e.getReason());
+			return;
+		}
+		final Emp inserted = new Emp(null, "RG1", "Alice");
+		final WriteResult<Emp> insertResult = client.merge(inserted, returning.expectOne());
+		assertNotNull(inserted.id);
+		assertEquals(Map.of("ID", inserted.id), insertResult.generatedValuesOf(inserted));
+
+		final Emp updated = new Emp(null, "RG1", "Alice B");
+		final WriteResult<Emp> updateResult = client.merge(updated, returning.expectOne());
+		assertEquals(inserted.id, updated.id);
+		assertEquals(Map.of("ID", inserted.id), updateResult.generatedValuesOf(updated));
+
+		final Emp batchUpd = new Emp(null, "RG1", "Alice C");
+		final Emp batchIns = new Emp(null, "RG2", "Bob");
+		final WriteResult<Emp> batchResult = client.batchMerge(List.of(batchUpd, batchIns), returning.expectOne());
+		assertEquals(inserted.id, batchUpd.id);
+		assertNotNull(batchIns.id);
+		assertFalse(inserted.id.equals(batchIns.id));
+		assertEquals(Map.of("ID", inserted.id), batchResult.generatedValuesOf(batchUpd));
+		assertEquals(Map.of("ID", batchIns.id), batchResult.generatedValuesOf(batchIns));
+	}
+
+	@Test
 	void failedBatchRollsBack() {
 		final WriteException e = assertThrows(WriteException.class,
 				() -> client.batchInsert(List.of(new Emp(null, "D1", "a"), new Emp(null, "D1", "duplicate"))));

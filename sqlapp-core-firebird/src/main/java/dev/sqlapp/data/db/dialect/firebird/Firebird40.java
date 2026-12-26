@@ -22,6 +22,19 @@ public class Firebird40 extends Firebird30 {
 		return new dev.sqlapp.data.db.dialect.firebird.metadata.Firebird40CatalogReader(this);
 	}
 
+	/** Firebird 4.0+ supports single-row {@code MERGE ... RETURNING}. */
+	@Override
+	public boolean supportsMergeReturningResultSet() {
+		return true;
+	}
+
+	@Override
+	public String handleMergeReturningSql(final dev.sqlapp.data.schemas.Table table,
+			final java.util.List<dev.sqlapp.data.schemas.Column> returningColumns, final String targetTableAlias,
+			final String sql) {
+		return sql + "\nRETURNING " + formatReturningColumns(returningColumns, null);
+	}
+
 	private static final long serialVersionUID = 1L;
 
 	protected Firebird40(Supplier<Dialect> nextVersionDialectSupplier) {

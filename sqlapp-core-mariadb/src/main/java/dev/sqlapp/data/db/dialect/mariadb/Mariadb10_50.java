@@ -38,6 +38,22 @@ public class Mariadb10_50 extends Mariadb10_30 {
 	}
 
 	@Override
+	public boolean supportsMergeReturningResultSet() {
+		return true;
+	}
+
+	@Override
+	public String handleMergeReturningSql(final Table table, final java.util.List<Column> returningColumns,
+			final String targetTableAlias, final String sql) {
+		return sql + "\nRETURNING " + formatReturningColumns(returningColumns, null);
+	}
+
+	@Override
+	public dev.sqlapp.data.db.indexusage.IndexUsageReader createIndexUsageReader() {
+		return new dev.sqlapp.data.db.dialect.mariadb.indexusage.MariadbIndexUsageReader();
+	}
+
+	@Override
 	public dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory createPartitionDdlFactory() {
 		return new dev.sqlapp.data.db.dialect.mariadb.partition.MariadbPartitionDdlFactory(false);
 	}

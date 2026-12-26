@@ -52,9 +52,14 @@ public class MariadbTest {
 
 		assertFalse(mariadb103.supportsInsertReturningResultSet());
 		assertTrue(mariadb105.supportsInsertReturningResultSet());
+		assertFalse(mariadb103.supportsMergeReturningResultSet());
+		assertTrue(mariadb105.supportsMergeReturningResultSet());
 		assertTrue(mariadb105.supportsValues());
 		assertEquals("INSERT INTO `tableA` VALUES (?, ?)\nRETURNING id",
 				mariadb105.handleInsertReturningSql(table, identity, "INSERT INTO `tableA` VALUES (?, ?)"));
+		assertEquals("INSERT INTO `tableA` VALUES (?, ?) ON DUPLICATE KEY UPDATE a = ?\nRETURNING id",
+				mariadb105.handleMergeReturningSql(table, java.util.List.of(identity), null,
+						"INSERT INTO `tableA` VALUES (?, ?) ON DUPLICATE KEY UPDATE a = ?"));
 	}
 
 	@Test

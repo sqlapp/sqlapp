@@ -66,6 +66,19 @@ public final class DuckDbVersions {
 		public NativeUpsertStrategy getNativeUpsertStrategy() {
 			return NativeUpsertStrategy.MERGE_STATEMENT;
 		}
+
+		/** DuckDB 1.4+ supports {@code MERGE INTO ... RETURNING}. */
+		@Override
+		public boolean supportsMergeReturningResultSet() {
+			return true;
+		}
+
+		@Override
+		public String handleMergeReturningSql(final dev.sqlapp.data.schemas.Table table,
+				final java.util.List<dev.sqlapp.data.schemas.Column> returningColumns, final String targetTableAlias,
+				final String sql) {
+			return sql + "\nRETURNING " + formatReturningColumns(returningColumns, null);
+		}
 	}
 
 	/** DuckDB 2.0: ALTER TABLE ... ADD UNIQUE. */

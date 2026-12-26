@@ -387,9 +387,16 @@ YugabyteDB、Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 
   `WriteOptions.returnGeneratedValues()`、`EntityWriter` の ResultSet 返却経路を実装。
   組み込み H2 2.3.232（`SqlWriteH2Test`）で INSERT / UPDATE 両分岐と `batchMerge` を
   実機検証済み。PostgreSQL・SQLite・YugabyteDB はユニットテスト済み。
-- [ ] `merge()` の `returnGeneratedValues()` を実機（SQLite 3.35+、PostgreSQL 14 / 17+、
-  CockroachDB、YugabyteDB）で検証し、Phase 2 Dialect（SQL Server 2008+、Firebird 4.0+/5.0+、
-  DuckDB 1.4+、MariaDB 10.5+）を実装する（[`merge()` からの生成値返却](sqlapp-jdbc-merge-generated-values.md) 参照）。
+- [x] `merge()` からの生成値返却（Phase 2）を実装し、組み込み SQLite 3.55・DuckDB 2.0
+  で実機検証する（2026-12-26完了）: `SqlServer2008`（`OUTPUT INSERTED.<cols>;`）、
+  `Firebird40`/`Firebird50`（`MERGE ... RETURNING`）、`DuckDb14`（`MERGE ... RETURNING`）、
+  `Mariadb10_50`（`INSERT ... ON DUPLICATE KEY UPDATE ... RETURNING`）を追加。
+  組み込み SQLite 3.55（`SqlappJdbcSqliteTest`）と DuckDB 2.0（`SqlappJdbcDuckDbTest`）で
+  実機検証し、共通サーバーテスト `SqlappJdbcServerTest.mergeReturnGeneratedValues()` を追加。
+- [x] Docker 環境で `SqlappJdbcServerTest.mergeReturnGeneratedValues()` を実行し、
+  PostgreSQL 17、CockroachDB、YugabyteDB、SQL Server 2022、Firebird 5.0、
+  MariaDB 11.8（複数一意キー表の `UNSUPPORTED` 拒否）を実機検証する（2026-12-26完了;
+  組み込み H2 2.3・SQLite 3.55・DuckDB 2.0 とあわせて計 9 エンジンで検証済み）。
 - [x] ファイルインポート: Excel（第2段階）。2026-12-20に実装済み（XLSX）。
   [ファイルインポート](sqlapp-jdbc-file-import.md)参照。
 - [ ] ファイルインポート: ステージング行のSQL処理（第3段階）。

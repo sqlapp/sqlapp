@@ -89,7 +89,8 @@ class DialectUpsertTest {
 		assertTrue(dialect("PostgreSQL", 18, 0).supportsMergeReturningResultSet());
 		assertFalse(dialect("MySQL", 8, 0).supportsMergeReturningResultSet());
 		assertFalse(dialect("Oracle", 19, 0).supportsMergeReturningResultSet());
-		assertFalse(dialect("Microsoft SQL Server", 16, 0).supportsMergeReturningResultSet());
+		assertFalse(dialect("Microsoft SQL Server", 9, 0).supportsMergeReturningResultSet());
+		assertTrue(dialect("Microsoft SQL Server", 16, 0).supportsMergeReturningResultSet());
 	}
 
 	private String upsertSql(final Dialect dialect) {
@@ -128,6 +129,11 @@ class DialectUpsertTest {
 		final String pg17 = returningUpsertSql(dialect("PostgreSQL", 17, 0));
 		assertTrue(pg17.startsWith("MERGE INTO employee"), pg17);
 		assertTrue(pg17.endsWith("RETURNING target_.id") || pg17.endsWith("RETURNING target_.\"id\""), pg17);
+
+		final String sqlServer = returningUpsertSql(dialect("Microsoft SQL Server", 16, 0));
+		assertTrue(sqlServer.contains("HOLDLOCK"), sqlServer);
+		assertTrue(sqlServer.endsWith("OUTPUT INSERTED.id;") || sqlServer.endsWith("OUTPUT INSERTED.[id];"),
+				sqlServer);
 	}
 
 	private String returningUpsertSql(final Dialect dialect) {

@@ -44,6 +44,13 @@ class DuckDbDialectResolverTest {
 		assertTrue(((DuckDb) DialectHolder.duckdb12).supportsAlterTableAddPrimaryKey());
 		assertFalse(DialectHolder.duckdb12.supportsMerge());
 		assertTrue(DialectHolder.duckdb14.supportsMerge());
+		assertFalse(DialectHolder.duckdb12.supportsMergeReturningResultSet());
+		assertTrue(DialectHolder.duckdb14.supportsMergeReturningResultSet());
+		assertTrue(DialectHolder.duckdb20.supportsMergeReturningResultSet());
+		assertTrue(DialectHolder.duckdb14
+				.handleMergeReturningSql(new dev.sqlapp.data.schemas.Table("t"),
+						java.util.List.of(new dev.sqlapp.data.schemas.Column("id")), "target_", "MERGE INTO t")
+				.endsWith("\nRETURNING id"));
 		assertFalse(((DuckDb) DialectHolder.duckdb14).supportsAlterTableAddUnique());
 		assertTrue(((DuckDb) DialectHolder.duckdb20).supportsAlterTableAddUnique());
 	}

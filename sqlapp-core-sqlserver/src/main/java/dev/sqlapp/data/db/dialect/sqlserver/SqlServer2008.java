@@ -174,4 +174,24 @@ public class SqlServer2008 extends SqlServer2005 {
 	public NativeUpsertStrategy getNativeUpsertStrategy() {
 		return NativeUpsertStrategy.MERGE_STATEMENT;
 	}
+
+	/**
+	 * SQL Server 2008+ {@code MERGE ... OUTPUT INSERTED.<cols>;}. Tables with
+	 * enabled triggers cannot use an {@code OUTPUT} clause without {@code INTO}
+	 * (SQL Server Msg 334).
+	 */
+	@Override
+	public boolean supportsMergeReturningResultSet() {
+		return true;
+	}
+
+	@Override
+	public String handleMergeReturningSql(final dev.sqlapp.data.schemas.Table table,
+			final java.util.List<dev.sqlapp.data.schemas.Column> returningColumns, final String targetTableAlias,
+			final String sql) {
+		final String trimmed = sql.stripTrailing();
+		final String base = trimmed.endsWith(";") ? trimmed.substring(0, trimmed.length() - 1).stripTrailing()
+				: trimmed;
+		return base + "\nOUTPUT " + formatReturningColumns(returningColumns, "INSERTED") + ";";
+	}
 }
