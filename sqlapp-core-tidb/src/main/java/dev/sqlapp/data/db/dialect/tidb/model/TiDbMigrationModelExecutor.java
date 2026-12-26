@@ -23,6 +23,29 @@ import dev.sqlapp.jdbc.transform.MigrationModelStages;
 public final class TiDbMigrationModelExecutor extends AbstractMySqlFamilyMigrationModelExecutor {
 	public TiDbMigrationModelExecutor(Dialect dialect) { super(dialect); }
 	@Override
+	protected boolean supportsExecutionControl() { return true; }
+	@Override
+	public boolean supportsTreeSteps() { return true; }
+	@Override
+	protected java.util.List<String> executionLockTimeoutVariables() {
+		return java.util.List.of("innodb_lock_wait_timeout");
+	}
+	@Override
+	protected int executionLockTimeoutSeconds(java.time.Duration timeout) {
+		if (timeout == null) return 3;
+		if (timeout.getNano() != 0 || timeout.getSeconds() < 1 || timeout.getSeconds() > 3600)
+			throw new IllegalArgumentException("TiDB lockTimeout must be whole seconds between 1 and 3600: " + timeout);
+		return (int) timeout.getSeconds();
+	}
+	@Override
+	protected void validateExecutionControlConnection(Connection connection) throws SQLException {
+		try (var statement = connection.createStatement();
+				var rows = statement.executeQuery("SELECT @@session.tidb_txn_mode")) {
+			if (!rows.next() || !"pessimistic".equalsIgnoreCase(rows.getString(1)))
+				throw new IllegalArgumentException("TiDB Transform run coordination requires session tidb_txn_mode=pessimistic");
+		}
+	}
+	@Override
 	protected String outputCollation() { return "utf8mb4_0900_bin"; }
 	@Override
 	protected String ownershipNamespace() { return "sqlapp-tidb"; }

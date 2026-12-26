@@ -70,6 +70,10 @@ TiDB 7.5 には次の2点を取得するカタログクエリがないため、
 
 TiDB 7.6 以降では、どちらの文も不要です。
 
+シーケンス作成時に `cacheSize` を省略すると CACHE 句を生成せず、DB の既定値を使います。
+`0` または `1` は `NOCACHE`、それより大きい値は明示的な `CACHE` サイズになります。
+従来は未指定の場合も `NOCACHE` を生成していました。
+
 ## 制限事項 {#limitations}
 
 - **CHECK 制約には `tidb_enable_check_constraint = ON` が必要です。**
@@ -103,6 +107,20 @@ TiDB は `CREATE TABLE ... SELECT` に対応しないため、Transform モデ�
 一時ステージには TiDB のローカル一時テーブルの上限が適用されます。
 Serializable 分離は非対応です。Repeatable read には TiDB のスナップショット分離を使います。
 TiDB が拒否するため、JDBC の読み取り専用ヒントは設定しません。
+
+Transform の実行では `replacement=AUTO` または `DELETE` と、1〜3600 秒の整数秒の
+`lockTimeout`（既定は3秒）を指定できます。セッションは `tidb_txn_mode=pessimistic` が必要です。
+実行前に `innodb_lock_wait_timeout` を保存し、終了時に復元します。全モデルの出力表と
+tree step の書込み表について、一定の順序でクラスター共通の名前付きロックを取得します。
+ロック競合時は公開前に失敗し、セッション設定を復元します。このアドバイザリーロックは
+sqlapp の実行間を調整するもので、アプリケーションの書込みや外部からの並行 DDL は排除しません。
+暗黙にコミットする `TRUNCATE` は拒否します。
+
+Java/YAML の tree steps は既存の表への `APPEND` と `REPLACE` に対応します。
+各ステップの削除と書込みは1つの DML トランザクションで公開します。
+`REPLACE` は子表から親表の順に削除し、書込み対象外からの参照外部キーと対象表間の循環を拒否します。
+ステップが失敗するとその変更をロールバックし、先に公開したモデルとステップはコミット済みのまま残ります。
+構造再構築（`rebuildStructure`）は引き続き非対応です。
 
 ### 拡張物理オプション {#extended-physical-options}
 

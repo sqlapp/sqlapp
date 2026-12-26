@@ -1196,7 +1196,7 @@ MigrationModelRunner.run(connection, plan, MigrationModelRunner.Options.DEFAULT)
 - `MigrationTransformPlan.selectWithDownstream` selects steps or models and
   everything downstream of them.
 
-Tree steps run on PostgreSQL, AlloyDB, openGauss, SQL Server,
+Tree steps run on PostgreSQL, AlloyDB, openGauss, SQL Server, TiDB,
 [SQLite](#sqlite-execution) and DuckDB; AlloyDB is verified on
 AlloyDB Omni 15, 16 and 17, and SQL Server on SQL Server 2022 (see
 [SQL Server models](#sql-server-models)). Other engines, including YugabyteDB,

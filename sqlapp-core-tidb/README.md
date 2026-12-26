@@ -74,6 +74,10 @@ exception to the batched metadata rule:
 
 TiDB 7.6 and later need neither statement.
 
+Sequence creation omits the cache clause when `cacheSize` is unset, preserving
+the database default. Set it to `0` or `1` for `NOCACHE`, or to a larger value
+for an explicit `CACHE` size. Previously, an unset size generated `NOCACHE`.
+
 ## Limitations
 
 - **CHECK constraints need `tidb_enable_check_constraint = ON`.** With the
@@ -113,6 +117,22 @@ metadata derivation, which can evaluate functions on TiDB. Temporary stages are
 subject to TiDB's local temporary-table limits. Serializable isolation is
 unsupported; repeatable read uses TiDB snapshot isolation. The JDBC read-only
 hint is skipped because TiDB rejects it.
+
+Transform runs accept `replacement=AUTO` or `DELETE` and a `lockTimeout` of
+1–3600 whole seconds (default 3 seconds). Runs require session
+`tidb_txn_mode=pessimistic`. The executor saves and restores
+`innodb_lock_wait_timeout` and takes cluster-wide named locks for all model
+outputs and tree-step tables in a stable order. Lock contention fails before
+publication and restores the session settings. These advisory locks coordinate
+sqlapp runs; they do not fence application writes or concurrent external DDL.
+`TRUNCATE` is rejected because it commits implicitly.
+
+Java/YAML tree steps support `APPEND` and `REPLACE` on existing tables. Each
+step publishes its deletes and writes in one DML transaction; `REPLACE` deletes
+children before parents and refuses incoming foreign keys from tables outside
+the step and cycles between written tables. A failed step rolls back its own
+changes; earlier published models and steps remain committed. Structural
+rebuilds (`rebuildStructure`) remain unsupported.
 
 ### Extended physical options
 

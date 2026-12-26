@@ -4,6 +4,8 @@ package dev.sqlapp.data.db.dialect.mysql.model;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.SQLTimeoutException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -15,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -27,15 +30,19 @@ import dev.sqlapp.data.db.dialect.mysql.model.MySqlModelCatalog.Output;
 import dev.sqlapp.data.db.dialect.mysql.sql.MySqlCreateViewFactory;
 import dev.sqlapp.data.db.dialect.mysql.sql.MySqlCreateTableFactory;
 import dev.sqlapp.data.db.dialect.mysql.util.MySqlSqlBuilder;
-import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.View;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
+import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
 import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition;
+import dev.sqlapp.data.schemas.migration.MigrationTreeStep;
+import dev.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult;
 import dev.sqlapp.jdbc.transform.AbstractMigrationModelExecutor;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
 import dev.sqlapp.jdbc.transform.MigrationModelOutputColumns;
+import dev.sqlapp.jdbc.transform.MigrationModelRebuildPlan;
 import dev.sqlapp.jdbc.transform.MigrationModelTransactions;
 import dev.sqlapp.jdbc.transform.MigrationModelPublicationException;
 import dev.sqlapp.jdbc.sql.SqlParser;
@@ -55,10 +62,23 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 	private String database;
 	private boolean fold;
 	private final Set<MigrationModel> validatedModels = new HashSet<>();
+	private final List<MigrationModel> selectedModels = new ArrayList<>();
 	private Map<Name, Output> outputs = new LinkedHashMap<>();
 	private final Map<String, String> fingerprints = new HashMap<>();
+	private final Map<MigrationModel, String> knownRebuilds = new LinkedHashMap<>();
+	private final Map<MigrationModel, String> notes = new HashMap<>();
+	private final Set<MigrationModel> built = new HashSet<>();
+	private boolean rebuildAllowed;
+	private boolean runActive;
+	private Connection runConnection;
+	private final List<String> heldLocks = new ArrayList<>();
+	private final Map<String, List<MySqlModelTreeSteps.StepTable>> stepTables = new LinkedHashMap<>();
+	private final Map<String, Integer> savedLockTimeouts = new LinkedHashMap<>();
 
 	private record Stage(Table table, Map<String, String> types, List<ColumnInfo> columns) {
+	}
+
+	private record Rebuild(List<MySqlModelRebuild.Node> dropped, MigrationModelRebuildPlan summary) {
 	}
 
 	private final class ModelWarning extends SQLException {
@@ -78,6 +98,45 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 	protected abstract String outputCollation();
 
 	protected abstract String ownershipNamespace();
+
+	/**
+	 * Whether this product opts in to {@code beginRun}/{@code endRun} lock-timeout
+	 * management, {@code GET_LOCK} run coordination and explicit {@code AUTO}/{@code DELETE}
+	 * replacement settings. Derived products stay opted out until verified.
+	 */
+	protected boolean supportsExecutionControl() {
+		return false;
+	}
+
+	/** Session timeout variables supported by this product, in save/restore order. */
+	protected List<String> executionLockTimeoutVariables() {
+		return List.of("innodb_lock_wait_timeout", "lock_wait_timeout");
+	}
+
+	/** Validates the product-specific range before issuing SQL or changing session state. */
+	protected int executionLockTimeoutSeconds(Duration timeout) {
+		return lockTimeoutSeconds(timeout);
+	}
+
+	/** Checks prerequisites for run coordination before changing session state. */
+	protected void validateExecutionControlConnection(Connection connection) throws SQLException {
+	}
+
+	private void setExecutionLockTimeouts(Connection connection, Map<String, Integer> values) throws SQLException {
+		if (!values.isEmpty())
+			execute(connection, "SET " + values.entrySet().stream()
+					.map(entry -> "SESSION " + entry.getKey() + "=" + entry.getValue())
+					.collect(Collectors.joining(",")), Map.of());
+	}
+
+	/**
+	 * Whether this product opts in to {@code rebuildStructure} and {@code reviewModels}.
+	 * Requires {@link #supportsExecutionControl()}. Derived products stay opted out
+	 * until verified.
+	 */
+	protected boolean supportsStructuralRebuild() {
+		return false;
+	}
 
 	protected abstract MigrationModelPublicationException publicationFailure(
 			MigrationModelPublicationException.Outcome outcome, String target, Throwable cause);
@@ -165,8 +224,276 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 	@Override
 	public String describeFailure(SQLException failure) {
 		return failure instanceof MigrationModelPublicationException || failure instanceof ModelWarning
+				|| failure instanceof SQLTimeoutException
 				? failure.getMessage()
 				: super.describeFailure(failure);
+	}
+
+	static int lockTimeoutSeconds(Duration timeout) {
+		if (timeout == null)
+			return 3;
+		if (timeout.getNano() != 0 || timeout.getSeconds() < 1 || timeout.getSeconds() > 31_536_000L)
+			throw new IllegalArgumentException(
+					"MySQL lockTimeout must be whole seconds between 1 and 31536000: " + timeout);
+		return (int) timeout.getSeconds();
+	}
+
+	static String lockName(String namespace, String database, String table) {
+		return "sqlapp_tf_" + digest(namespace + "\u0000" + database + "\u0000" + table).substring(0, 54);
+	}
+
+	private void checkSettings(MigrationModelExecutionSettings settings) {
+		Objects.requireNonNull(settings, "settings");
+		if (!supportsExecutionControl()) {
+			if (!settings.isDefault())
+				throw new IllegalArgumentException(
+						"This model engine does not support the replacement mode, lock timeout or structural rebuild settings: "
+								+ settings);
+			return;
+		}
+		if (settings.replacement() == MigrationModelExecutionSettings.Replacement.TRUNCATE)
+			throw new IllegalArgumentException(dialect.getProductName()
+					+ " Transform replaces rows with DELETE inside the per-model transaction because TRUNCATE commits implicitly; set replacement to AUTO or DELETE");
+		if (settings.rebuildStructure() && !supportsStructuralRebuild())
+			throw new IllegalArgumentException(
+					"Structural rebuilds (rebuildStructure) are not supported on " + dialect.getProductName() + " yet");
+		executionLockTimeoutSeconds(settings.lockTimeout());
+	}
+
+	@Override
+	public List<String> reviewModels(Connection connection, List<MigrationModel> models,
+			MigrationModelExecutionSettings settings) throws SQLException {
+		checkSettings(settings);
+		if (!supportsExecutionControl()) {
+			validateModels(connection, models);
+			return List.of();
+		}
+		boolean previousRebuild = rebuildAllowed;
+		var previousBuilt = Set.copyOf(built);
+		built.clear();
+		rebuildAllowed = settings.rebuildStructure();
+		try {
+			validateModels(connection, models);
+			if (knownRebuilds.isEmpty())
+				return List.of();
+			var targets = knownRebuilds.keySet().stream().map(this::name).toList();
+			var snapshot = MySqlModelRebuild.read(connection, targets, fold);
+			var lines = new ArrayList<String>();
+			for (var entry : knownRebuilds.entrySet()) {
+				var plan = rebuildPlan(snapshot, entry.getKey());
+				plan.summary().requireAllowed();
+				lines.add(plan.summary().describe(entry.getValue()));
+			}
+			return List.copyOf(lines);
+		} finally {
+			rebuildAllowed = previousRebuild;
+			built.clear();
+			built.addAll(previousBuilt);
+		}
+	}
+
+	@Override
+	public void beginRun(Connection connection, List<MigrationModel> models, MigrationModelExecutionSettings settings)
+			throws SQLException {
+		beginRun(connection, models, List.of(), settings);
+	}
+
+	@Override
+	public void beginRun(Connection connection, List<MigrationModel> models, List<MigrationTreeStep> steps,
+			MigrationModelExecutionSettings settings) throws SQLException {
+		if (!steps.isEmpty() && !supportsTreeSteps())
+			throw new IllegalArgumentException("This model engine does not run tree steps (delivery 2) yet");
+		checkSettings(settings);
+		if (!supportsExecutionControl()) {
+			super.beginRun(connection, models, steps, settings);
+			return;
+		}
+		runActive = false;
+		runConnection = null;
+		heldLocks.clear();
+		stepTables.clear();
+		savedLockTimeouts.clear();
+		notes.clear();
+		built.clear();
+		rebuildAllowed = settings.rebuildStructure();
+		validateModels(connection, models);
+		if (models.isEmpty() && !steps.isEmpty())
+			validateSession(connection);
+		if (models.isEmpty() && steps.isEmpty()) {
+			runActive = true;
+			runConnection = connection;
+			return;
+		}
+		var checkedSteps = checkSteps(connection, steps, models);
+		int timeoutSeconds = executionLockTimeoutSeconds(settings.lockTimeout());
+		var locks = new TreeSet<String>();
+		for (var model : models) {
+			Name key = name(model);
+			locks.add(lockName(ownershipNamespace(), key.database(), key.table()));
+		}
+		for (var tables : checkedSteps.values())
+			for (var table : tables)
+				locks.add(lockName(ownershipNamespace(), table.key().database(), table.key().table()));
+		try {
+			validateExecutionControlConnection(connection);
+			List<String> variables = executionLockTimeoutVariables();
+			try (var statement = connection.createStatement();
+					var rows = statement.executeQuery(
+							"SELECT " + variables.stream().map(variable -> "@@session." + variable)
+									.collect(Collectors.joining(",")))) {
+				if (!rows.next())
+					throw new SQLException("Could not read " + dialect.getProductName() + " Transform lock timeouts");
+				for (int i = 0; i < variables.size(); i++) {
+					int value = rows.getInt(i + 1);
+					if (rows.wasNull())
+						throw new SQLException("Missing Transform lock timeout: " + variables.get(i));
+					savedLockTimeouts.put(variables.get(i), value);
+				}
+			}
+			Map<String, Integer> configured = new LinkedHashMap<>();
+			variables.forEach(variable -> configured.put(variable, timeoutSeconds));
+			setExecutionLockTimeouts(connection, configured);
+			for (String lock : locks) {
+				try (var statement = connection.prepareStatement("SELECT GET_LOCK(?,?)")) {
+					statement.setString(1, lock);
+					statement.setInt(2, timeoutSeconds);
+					try (var rows = statement.executeQuery()) {
+						rows.next();
+						int acquired = rows.getInt(1);
+						if (rows.wasNull())
+							throw new SQLException(dialect.getProductName() + " Transform lock acquisition failed");
+						if (acquired != 1)
+							throw new SQLTimeoutException(dialect.getProductName()
+									+ " Transform lock could not be acquired within " + timeoutSeconds + "s");
+						heldLocks.add(lock);
+					}
+				}
+			}
+			// Recheck catalog, rebuild plans and step tables under the acquired locks against concurrent DDL.
+			if (!models.isEmpty()) {
+				validateModels(connection, models);
+				if (!knownRebuilds.isEmpty()) {
+					var snapshot = MySqlModelRebuild.read(connection,
+							knownRebuilds.keySet().stream().map(this::name).toList(), fold);
+					for (var model : knownRebuilds.keySet())
+						rebuildPlan(snapshot, model).summary().requireAllowed();
+				}
+			}
+			if (!steps.isEmpty())
+				stepTables.putAll(checkSteps(connection, steps, models));
+			runActive = true;
+			runConnection = connection;
+		} catch (SQLException | RuntimeException failure) {
+			try {
+				endRun(connection);
+			} catch (SQLException | RuntimeException cleanup) {
+				failure.addSuppressed(cleanup);
+			}
+			throw failure;
+		}
+	}
+
+	private Map<String, List<MySqlModelTreeSteps.StepTable>> checkSteps(Connection connection,
+			List<MigrationTreeStep> steps, List<MigrationModel> models) throws SQLException {
+		Map<String, List<MySqlModelTreeSteps.StepTable>> result = new LinkedHashMap<>();
+		for (var step : steps) {
+			List<String> problems = new ArrayList<>();
+			var tables = MySqlModelTreeSteps.resolve(connection, step, database, fold, this::qualified, problems);
+			for (var table : tables)
+				for (var model : models)
+					if (name(model).equals(table.key()))
+						problems.add(table.relation() + " is the output of model " + model.name()
+								+ "; a table has one writer");
+			if (step.replacement() == MigrationTreeStep.Replacement.REPLACE && problems.isEmpty())
+				tables = MySqlModelTreeSteps.replacementOrder(connection, tables, fold, this::qualified, problems);
+			if (!problems.isEmpty())
+				throw new IllegalArgumentException("Tree step " + step.name() + " cannot run; nothing was changed:"
+						+ problems.stream().map(p -> System.lineSeparator() + "  " + p)
+								.collect(Collectors.joining()));
+			result.put(step.name(), tables);
+		}
+		return result;
+	}
+
+	@Override
+	public JdbcTreeDataExecutionResult buildTreeStep(Connection connection, MigrationTreeStep step, TreeStepWork work)
+			throws SQLException {
+		if (!supportsTreeSteps())
+			throw new UnsupportedOperationException("This model engine does not run tree steps (delivery 2) yet");
+		if (!runActive || runConnection != connection || !connection.getAutoCommit())
+			throw new IllegalStateException(
+					"Call beginRun on an auto-commit connection before building " + dialect.getProductName()
+							+ " tree steps");
+		var tables = stepTables.get(step.name());
+		if (tables == null)
+			throw new IllegalStateException("Tree step " + step.name() + " was not checked by beginRun");
+		List<MySqlModelTreeSteps.StepTable> order = List.of();
+		if (step.replacement() == MigrationTreeStep.Replacement.REPLACE) {
+			List<String> problems = new ArrayList<>();
+			order = MySqlModelTreeSteps.replacementOrder(connection, tables, fold, this::qualified, problems);
+			if (!problems.isEmpty())
+				throw new IllegalArgumentException("Tree step " + step.name()
+						+ " cannot replace its tables any more; nothing in this step was changed:"
+						+ problems.stream().map(p -> System.lineSeparator() + "  " + p)
+								.collect(Collectors.joining()));
+		}
+		final List<MySqlModelTreeSteps.StepTable> deleteOrder = order;
+		final JdbcTreeDataExecutionResult[] result = new JdbcTreeDataExecutionResult[1];
+		MigrationModelTransactions.publish(connection, () -> {
+			if (step.replacement() == MigrationTreeStep.Replacement.REPLACE)
+				for (var table : deleteOrder)
+					execute(connection, "DELETE FROM " + table.relation(), Map.of());
+			result[0] = work.run();
+		}, (outcome, cause) -> publicationFailure(MigrationModelPublicationException.Outcome.valueOf(outcome.name()),
+				"step " + step.name(), cause));
+		return result[0];
+	}
+
+	@Override
+	public void endRun(Connection connection) throws SQLException {
+		if (!supportsExecutionControl())
+			return;
+		Throwable failure = null;
+		try {
+			for (int i = heldLocks.size() - 1; i >= 0; i--) {
+				try (var statement = connection.prepareStatement("SELECT RELEASE_LOCK(?)")) {
+					statement.setString(1, heldLocks.get(i));
+					statement.executeQuery().close();
+				} catch (SQLException | RuntimeException release) {
+					if (failure == null)
+						failure = release;
+					else
+						failure.addSuppressed(release);
+				}
+			}
+			if (!savedLockTimeouts.isEmpty()) {
+				try {
+					setExecutionLockTimeouts(connection, savedLockTimeouts);
+				} catch (SQLException | RuntimeException restore) {
+					if (failure == null)
+						failure = restore;
+					else
+						failure.addSuppressed(restore);
+				}
+			}
+		} finally {
+			heldLocks.clear();
+			stepTables.clear();
+			savedLockTimeouts.clear();
+			runActive = false;
+			runConnection = null;
+			rebuildAllowed = false;
+			built.clear();
+		}
+		if (failure instanceof SQLException sql)
+			throw sql;
+		if (failure instanceof RuntimeException runtime)
+			throw runtime;
+	}
+
+	@Override
+	public String buildNote(MigrationModel model) {
+		return notes.get(model);
 	}
 
 	@Override
@@ -201,8 +528,10 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 		validateStorage(models);
 		validatedConnection = null;
 		validatedModels.clear();
+		selectedModels.clear();
 		outputs.clear();
 		fingerprints.clear();
+		knownRebuilds.clear();
 		if (!connection.getAutoCommit())
 			throw new IllegalArgumentException(
 					dialect.getProductName() + " models require auto-commit; DDL cannot be rolled back");
@@ -253,29 +582,11 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 		}
 		if (models.isEmpty())
 			return;
-		validatePublicationConnection(connection);
-		try (var statement = connection.createStatement();
-				var rows = statement.executeQuery(
-						"SELECT @@session.sql_mode,@@session.innodb_strict_mode,@@lower_case_table_names,@@session.time_zone,@@character_set_connection")) {
-			rows.next();
-			Set<String> modes = Set.of(rows.getString(1).toUpperCase(Locale.ROOT).split(","));
-			if ((!modes.contains("STRICT_ALL_TABLES") && !modes.contains("STRICT_TRANS_TABLES"))
-					|| !modes.contains("NO_ZERO_DATE") || !modes.contains("NO_ZERO_IN_DATE")
-					|| !modes.contains("ERROR_FOR_DIVISION_BY_ZERO") || !modes.contains("NO_ENGINE_SUBSTITUTION")
-					|| !rows.getBoolean(2))
-				throw new IllegalArgumentException(dialect.getProductName()
-						+ " models require strict SQL mode, NO_ZERO_DATE, NO_ZERO_IN_DATE, ERROR_FOR_DIVISION_BY_ZERO, NO_ENGINE_SUBSTITUTION and innodb_strict_mode");
-			validateSessionModes(modes);
-			fold = rows.getInt(3) != 0;
-			if (!"+00:00".equals(rows.getString(4)) || !"utf8mb4".equalsIgnoreCase(rows.getString(5)))
-				throw new IllegalArgumentException(dialect.getProductName()
-						+ " models require session time_zone='+00:00' and character_set_connection=utf8mb4; "
-						+ connectionSettingsHint());
-		}
+		validateSession(connection);
 		List<Name> names = new ArrayList<>();
 		for (var model : models) {
 			names.add(name(model));
-			if (model.materialization() != MigrationModel.Materialization.VIEW)
+			if (model.materialization() != MigrationModel.Materialization.VIEW || rebuildAllowed)
 				names.add(new Name(name(model).database(), STATE));
 		}
 		names = names.stream().distinct().toList();
@@ -286,12 +597,35 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 			if (output == null)
 				continue;
 			boolean view = model.materialization() == MigrationModel.Materialization.VIEW;
-			if (output.unsafe || (view ? !"VIEW".equals(output.type) || !ownedView(model, output.definition)
-					: !"BASE TABLE".equals(output.type) || !ownedTable(model, output.comment)))
-				throw new IllegalArgumentException(dialect.getProductName()
-						+ " output is unmanaged, changed, non-InnoDB or has unsupported constraints/indexes, defaults, generated/invisible columns, triggers, partitions or referencing FKs: "
-						+ relation(model) + " (catalog type=" + output.type + ", unsafe metadata=" + output.unsafe
-						+ ", ownership matches=" + (view ? ownedView(model, output.definition) : ownedTable(model, output.comment)) + ")");
+			boolean existingView = "VIEW".equals(output.type);
+			boolean existingTable = "BASE TABLE".equals(output.type);
+			boolean owned = existingView ? ownedView(model, output.definition)
+					: existingTable && ownedTable(model, output.comment);
+			if (!owned)
+				throw unmanaged(model, output, false);
+			if (view != existingView) {
+				if (!rebuildAllowed || output.rebuildUnsafe)
+					throw unmanaged(model, output, true);
+				knownRebuilds.put(model, (existingView ? "VIEW" : "TABLE") + " -> " + (view ? "VIEW" : "TABLE"));
+				continue;
+			}
+			if (view) {
+				if (output.unsafe)
+					throw unmanaged(model, output, true);
+				continue;
+			}
+			if (rebuildAllowed) {
+				if (output.rebuildUnsafe)
+					throw unmanaged(model, output, true);
+				if (model.hasDeclaredColumns()) {
+					if (declaredSchemaChanged(model, output))
+						knownRebuilds.put(model, "columns or primary key changed");
+					else if (output.unsafe)
+						throw unmanaged(model, output, true);
+				}
+			} else if (output.unsafe) {
+				throw unmanaged(model, output, true);
+			}
 		}
 		List<String> queries = new ArrayList<>();
 		for (var state : names.stream().filter(n -> STATE.equals(n.table())).toList()) {
@@ -313,6 +647,149 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 			}
 		validatedConnection = connection;
 		validatedModels.addAll(models);
+		selectedModels.addAll(models);
+	}
+
+	private void validateSession(Connection connection) throws SQLException {
+		validatePublicationConnection(connection);
+		try (var statement = connection.createStatement();
+				var rows = statement.executeQuery(
+						"SELECT @@session.sql_mode,@@session.innodb_strict_mode,@@lower_case_table_names,@@session.time_zone,@@character_set_connection")) {
+			rows.next();
+			Set<String> modes = Set.of(rows.getString(1).toUpperCase(Locale.ROOT).split(","));
+			if ((!modes.contains("STRICT_ALL_TABLES") && !modes.contains("STRICT_TRANS_TABLES"))
+					|| !modes.contains("NO_ZERO_DATE") || !modes.contains("NO_ZERO_IN_DATE")
+					|| !modes.contains("ERROR_FOR_DIVISION_BY_ZERO") || !modes.contains("NO_ENGINE_SUBSTITUTION")
+					|| !rows.getBoolean(2))
+				throw new IllegalArgumentException(dialect.getProductName()
+						+ " models require strict SQL mode, NO_ZERO_DATE, NO_ZERO_IN_DATE, ERROR_FOR_DIVISION_BY_ZERO, NO_ENGINE_SUBSTITUTION and innodb_strict_mode");
+			validateSessionModes(modes);
+			fold = rows.getInt(3) != 0;
+			if (!"+00:00".equals(rows.getString(4)) || !"utf8mb4".equalsIgnoreCase(rows.getString(5)))
+				throw new IllegalArgumentException(dialect.getProductName()
+						+ " models require session time_zone='+00:00' and character_set_connection=utf8mb4; "
+						+ connectionSettingsHint());
+		}
+	}
+
+	private IllegalArgumentException unmanaged(MigrationModel model, Output output, boolean owned) {
+		return new IllegalArgumentException(dialect.getProductName()
+				+ " output is unmanaged, changed, non-InnoDB or has unsupported constraints/indexes, defaults, generated/invisible columns, triggers, partitions or referencing FKs: "
+				+ relation(model) + " (catalog type=" + output.type + ", unsafe metadata=" + output.unsafe
+				+ ", ownership matches=" + owned + ")");
+	}
+
+	private boolean declaredSchemaChanged(MigrationModel model, Output existing) {
+		List<ColumnInfo> expected = new ArrayList<>();
+		for (var column : model.columns()) {
+			boolean pk = model.primaryKey().stream().anyMatch(key -> key.equalsIgnoreCase(column.name()));
+			expected.add(declaredColumnInfo(column, pk));
+		}
+		List<String> expectedPk = model.primaryKey().stream().map(key -> key.toLowerCase(Locale.ROOT)).toList();
+		return !Set.copyOf(existing.columns).equals(Set.copyOf(expected)) || !existing.primaryKey.equals(expectedPk);
+	}
+
+	private ColumnInfo declaredColumnInfo(MigrationModelColumn column, boolean primaryKey) {
+		DataType type = column.dataType();
+		Long length = column.length();
+		Integer scale = column.scale();
+		String collation = type.isCharacter() ? outputCollation() : null;
+		String sqlType = switch (type) {
+		case TINYINT, BOOLEAN -> "tinyint";
+		case SMALLINT -> "smallint";
+		case MEDIUMINT -> "mediumint";
+		case INT -> "int";
+		case BIGINT -> "bigint";
+		case UTINYINT -> "tinyint unsigned";
+		case USMALLINT -> "smallint unsigned";
+		case UMEDIUMINT -> "mediumint unsigned";
+		case UINT -> "int unsigned";
+		case UBIGINT -> "bigint unsigned";
+		case REAL -> "float";
+		case DOUBLE -> "double";
+		case DECIMAL, NUMERIC -> "decimal(" + length + "," + (scale == null ? 0 : scale) + ")";
+		case CHAR, NCHAR -> "char(" + (length == null ? 1 : length) + ")";
+		case VARCHAR, NVARCHAR -> "varchar(" + (length == null ? 255 : length) + ")";
+		case BINARY -> "binary(" + length + ")";
+		case VARBINARY -> "varbinary(" + length + ")";
+		case DATE -> "date";
+		case TIME -> length == null || length == 0 ? "time" : "time(" + length + ")";
+		case TIMESTAMP -> length == null || length == 0 ? "datetime" : "datetime(" + length + ")";
+		default -> throw new IllegalArgumentException(
+				"Unsupported " + dialect.getProductName() + " model type: " + column.typeText());
+		};
+		return new ColumnInfo(column.name(), sqlType, collation, !primaryKey && !column.notNull());
+	}
+
+	private Rebuild rebuildPlan(MySqlModelRebuild snapshot, MigrationModel model) {
+		Name targetKey = name(model);
+		var dropped = snapshot.dependentsFirst(targetKey);
+		var refusals = new ArrayList<String>();
+		var losses = new ArrayList<String>();
+		var views = new ArrayList<String>();
+		for (var node : dropped) {
+			String rel = qualified(node.database(), node.table());
+			var fks = snapshot.incomingForeignKeys(node.key());
+			if (!fks.isEmpty())
+				refusals.add(rel + " is referenced by foreign key(s): " + String.join(", ", fks));
+			if (!node.key().equals(targetKey)) {
+				MigrationModel dependent = selectedModels.stream().filter(m -> name(m).equals(node.key())).findFirst()
+						.orElse(null);
+				if (!node.isView() || dependent == null
+						|| dependent.materialization() != MigrationModel.Materialization.VIEW)
+					refusals.add(rel
+							+ " depends on it but is not a selected managed VIEW; select every managed dependent view");
+				else if (built.contains(dependent) || selectedModels.indexOf(dependent) <= selectedModels.indexOf(model))
+					refusals.add(rel + " must be built after " + relation(model) + "; declare its model reference");
+				else {
+					Output depOut = outputs.get(node.key());
+					if (depOut == null || depOut.rebuildUnsafe || !"VIEW".equals(depOut.type)
+							|| !ownedView(dependent, depOut.definition))
+						refusals.add(rel + " is unmanaged or has unsupported view metadata");
+				}
+				views.add(rel);
+			}
+			for (String loss : snapshot.losses(node.key()))
+				losses.add(rel + ": " + loss);
+		}
+		return new Rebuild(dropped, new MigrationModelRebuildPlan(relation(model), views, losses, refusals));
+	}
+
+	private void rebuild(Connection connection, MigrationModel model, String reason) throws SQLException {
+		if (!rebuildAllowed || built.contains(model))
+			throw new IllegalStateException(
+					dialect.getProductName() + " rebuild is not allowed at this point: " + model.name());
+		var snapshot = MySqlModelRebuild.read(connection, List.of(name(model)), fold);
+		var plan = rebuildPlan(snapshot, model);
+		plan.summary().requireAllowed();
+		boolean droppedAny = false;
+		try {
+			for (var node : plan.dropped()) {
+				droppedAny = true;
+				execute(connection,
+						"DROP " + (node.isView() ? "VIEW " : "TABLE ") + qualified(node.database(), node.table()),
+						Map.of());
+				outputs.remove(node.key());
+				knownRebuilds.entrySet().removeIf(entry -> name(entry.getKey()).equals(node.key()));
+			}
+		} catch (SQLException | RuntimeException failure) {
+			if (droppedAny && !(failure instanceof MigrationModelPublicationException))
+				throw publicationFailure(MigrationModelPublicationException.Outcome.COMMIT_UNCERTAIN, relation(model),
+						failure);
+			throw failure;
+		}
+		notes.put(model, plan.summary().describe(reason).replaceFirst("^rebuild ", "rebuilt "));
+	}
+
+	private void deleteOrphanLineage(Connection connection, String database, String owner) throws SQLException {
+		if (owner == null || !outputs.containsKey(new Name(database, STATE)))
+			return;
+		try (var statement = connection.prepareStatement(
+				"DELETE FROM " + qualified(database, STATE) + " WHERE " + identifier(OWNER) + "=?")) {
+			statement.setString(1, owner);
+			statement.executeUpdate();
+		}
+		fingerprints.remove(owner);
 	}
 
 	private void ensureValidated(Connection connection, MigrationModel model) throws SQLException {
@@ -365,6 +842,7 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 		String query = "SELECT _sqlapp_view.* FROM (\n" + selectSql + "\n) AS _sqlapp_view WHERE '" + marker + "'='"
 				+ marker + "'";
 		boolean created = false;
+		boolean rebuilt = false;
 		Throwable failure = null;
 		try {
 			try {
@@ -375,18 +853,38 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 				throw warning;
 			}
 			Output existing = outputs.get(name(model));
-			if (existing != null && !Set.copyOf(existing.columns)
-					.equals(Set.copyOf(showColumnsDescribesViews() ? readStage(connection, stage, null).columns()
-							: catalogColumns(connection, name(model).database(), stageName))))
-				throw new IllegalArgumentException("Existing " + dialect.getProductName()
-						+ " VIEW columns changed; preserve or move the view aside: " + relation(model));
+			boolean kindChanged = existing != null && !"VIEW".equals(existing.type);
+			boolean columnsChanged = existing != null && "VIEW".equals(existing.type)
+					&& !Set.copyOf(existing.columns)
+							.equals(Set.copyOf(showColumnsDescribesViews() ? readStage(connection, stage, null).columns()
+									: catalogColumns(connection, name(model).database(), stageName)));
+			String oldOwner = null;
+			if (kindChanged || columnsChanged) {
+				if (!rebuildAllowed)
+					throw new IllegalArgumentException("Existing " + dialect.getProductName()
+							+ " VIEW columns changed; preserve or move the view aside: " + relation(model));
+				if (kindChanged && "BASE TABLE".equals(existing.type))
+					oldOwner = existing.comment;
+				rebuild(connection, model, kindChanged ? "TABLE -> VIEW" : "view columns changed");
+				rebuilt = true;
+				existing = null;
+			}
 			try {
 				createView(connection, model.name(), name(model).database(), query, existing != null);
+				if (oldOwner != null)
+					deleteOrphanLineage(connection, name(model).database(), oldOwner);
+				built.add(model);
 			} catch (SQLException publication) {
 				throw publicationFailure(MigrationModelPublicationException.Outcome.COMMIT_UNCERTAIN, relation(model),
 						publication);
 			}
 		} catch (SQLException | RuntimeException e) {
+			if (rebuilt && !(e instanceof MigrationModelPublicationException)) {
+				var uncertain = publicationFailure(MigrationModelPublicationException.Outcome.COMMIT_UNCERTAIN,
+						relation(model), e);
+				failure = uncertain;
+				throw uncertain;
+			}
 			failure = e;
 			throw e;
 		} finally {
@@ -504,19 +1002,46 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 			validateRows(connection, model, desired, source, raw, typed, ordinal);
 			Stage actual = readStage(connection, typed, ordinal);
 			Output existing = outputs.get(name(model));
-			if (existing != null && (!Set.copyOf(existing.columns).equals(Set.copyOf(actual.columns()))
-					|| !existing.primaryKey.equals(model.primaryKey().stream()
-							.map(key -> find(desired, key).getName().toLowerCase(Locale.ROOT)).toList())))
-				throw new IllegalArgumentException("Existing " + dialect.getProductName()
-						+ " model columns or primary key changed; fullRefresh does not alter schema. Preserve or move the output aside: "
-						+ relation(model));
-			if (fingerprint != null)
-				ensureState(connection, name(model).database());
-			String owner = existing == null ? prefix("table", name(model)) + UUID.randomUUID() : existing.comment;
-			if (existing == null)
-				createTable(connection, desired.setRemarks(owner), false);
-			publish(connection, model, desired, typed, owner, incremental, fingerprint);
-			published = true;
+			boolean kindChanged = existing != null && !"BASE TABLE".equals(existing.type);
+			List<String> expectedPk = model.primaryKey().stream()
+					.map(key -> find(desired, key).getName().toLowerCase(Locale.ROOT)).toList();
+			boolean schemaChanged = existing != null && "BASE TABLE".equals(existing.type)
+					&& (!Set.copyOf(existing.columns).equals(Set.copyOf(actual.columns()))
+							|| !existing.primaryKey.equals(expectedPk));
+			boolean rebuilt = false;
+			String oldOwner = null;
+			if (kindChanged || schemaChanged) {
+				if (incremental)
+					throw new IllegalArgumentException("Existing " + dialect.getProductName()
+							+ " incremental model columns or primary key changed; review and use fullRefresh with rebuildStructure: "
+							+ relation(model));
+				if (!rebuildAllowed)
+					throw new IllegalArgumentException("Existing " + dialect.getProductName()
+							+ " model columns or primary key changed; fullRefresh does not alter schema. Preserve or move the output aside: "
+							+ relation(model));
+				if ("BASE TABLE".equals(existing.type))
+					oldOwner = existing.comment;
+				rebuild(connection, model, kindChanged ? "VIEW -> TABLE" : "columns or primary key changed");
+				rebuilt = true;
+				existing = null;
+			} else if (existing != null && existing.unsafe) {
+				throw unmanaged(model, existing, true);
+			}
+			try {
+				if (fingerprint != null)
+					ensureState(connection, name(model).database());
+				String owner = existing == null ? prefix("table", name(model)) + UUID.randomUUID() : existing.comment;
+				if (existing == null)
+					createTable(connection, desired.setRemarks(owner), false);
+				publish(connection, model, desired, typed, owner, oldOwner, incremental, fingerprint);
+				published = true;
+				built.add(model);
+			} catch (SQLException | RuntimeException publication) {
+				if (rebuilt && !(publication instanceof MigrationModelPublicationException))
+					throw publicationFailure(MigrationModelPublicationException.Outcome.COMMIT_UNCERTAIN,
+							relation(model), publication);
+				throw publication;
+			}
 		} catch (SQLException | RuntimeException e) {
 			failure = e;
 			throw e;
@@ -549,7 +1074,7 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 	}
 
 	private void publish(Connection connection, MigrationModel model, Table table, String stage, String owner,
-			boolean incremental, String fingerprint) throws SQLException {
+			String oldOwner, boolean incremental, String fingerprint) throws SQLException {
 		String target = relation(model), columns = columns(table, null);
 		MigrationModelTransactions.publish(connection, () -> {
 			if (incremental) {
@@ -577,6 +1102,12 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 			}
 			String state = qualified(name(model).database(), STATE);
 			if (outputs.containsKey(new Name(name(model).database(), STATE))) {
+				if (oldOwner != null && !oldOwner.equals(owner))
+					try (var statement = connection
+							.prepareStatement("DELETE FROM " + state + " WHERE " + identifier(OWNER) + "=?")) {
+						statement.setString(1, oldOwner);
+						statement.executeUpdate();
+					}
 				try (var statement = connection
 						.prepareStatement("DELETE FROM " + state + " WHERE " + identifier(OWNER) + "=?")) {
 					statement.setString(1, owner);
@@ -592,6 +1123,8 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 			}
 		}, (outcome, cause) -> publicationFailure(MigrationModelPublicationException.Outcome.valueOf(outcome.name()),
 				target, cause));
+		if (oldOwner != null && !oldOwner.equals(owner))
+			fingerprints.remove(oldOwner);
 		if (fingerprint == null)
 			fingerprints.remove(owner);
 		else

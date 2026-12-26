@@ -34,6 +34,9 @@ public class TiDbCreateSequenceFactory extends AbstractCreateSequenceFactory<MyS
 
 	@Override
 	protected void addCache(final Sequence obj, final MySqlSqlBuilder builder) {
+		if (obj.getCacheSize() == null) {
+			return;
+		}
 		final int size = TiDbSequences.cache(obj);
 		if (size == 0) {
 			builder.space()._add("NOCACHE");

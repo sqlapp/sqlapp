@@ -41,6 +41,17 @@ production database and does not replace database-vendor upgrade guidance.
 
 ## TiDB integrity and maintenance
 
+TiDB Transform runs now coordinate model outputs and tree-step tables with
+cluster-wide advisory locks and restore their session lock timeout afterwards.
+Runs require session `tidb_txn_mode=pessimistic`; optimistic sessions are rejected
+before publication. `replacement=DELETE` and whole-second `lockTimeout` values
+from 1 to 3600 are accepted. The default timeout is 3 seconds.
+
+TiDB sequence creation now omits the cache clause when `cacheSize` is unset,
+using the database default instead of the previous `NOCACHE`. Set `cacheSize=0`
+explicitly to preserve uncached creation. This affects TiDB 7.5 and later
+supported releases; existing sequences are unchanged.
+
 TiDB native bulk loading does not enforce foreign keys. A bulk insert with
 `AUTO` now falls back to JDBC batches for targets with foreign keys; explicitly
 requesting `NATIVE` fails. Applications relying on native loading for such tables

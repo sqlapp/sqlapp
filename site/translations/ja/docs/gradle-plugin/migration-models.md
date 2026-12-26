@@ -841,7 +841,7 @@ MigrationModelRunner.run(connection, plan, MigrationModelRunner.Options.DEFAULT)
   セーブポイント内で実行します。
 - `MigrationTransformPlan.selectWithDownstream`は、ステップやモデルとその下流をすべて選択します。
 
-ツリーステップはPostgreSQL、AlloyDB、openGauss、SQL Server、[SQLite](#sqlite-execution)、DuckDBで動作します。AlloyDBはAlloyDB Omni 15、16、17で、
+ツリーステップはPostgreSQL、AlloyDB、openGauss、SQL Server、TiDB、[SQLite](#sqlite-execution)、DuckDBで動作します。AlloyDBはAlloyDB Omni 15、16、17で、
 SQL ServerはSQL Server 2022で検証済みです（[SQL Serverモデル](#sql-server-models)を参照）。
 YugabyteDB、CockroachDB、Aurora PostgreSQLを含む他のエンジンは、
 ステップを含む計画を変更前に拒否します。モデルYAML、
