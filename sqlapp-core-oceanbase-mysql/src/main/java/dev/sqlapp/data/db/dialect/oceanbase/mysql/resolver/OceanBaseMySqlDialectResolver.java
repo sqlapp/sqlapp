@@ -116,7 +116,17 @@ public class OceanBaseMySqlDialectResolver extends ProductNameDialectResolver {
 
 	/** OceanBase Connector/J: the tenant mode decides, the version is the release. */
 	private Dialect resolveVendorDriver(final DatabaseMetaData metadata) throws SQLException {
-		if (!"MYSQL".equalsIgnoreCase(variable(metadata, "ob_compatibility_mode"))) {
+		final String mode;
+		try {
+			mode = variable(metadata, "ob_compatibility_mode");
+		} catch (final SQLException e) {
+			// OceanBase Oracle-mode tenants reject MySQL SHOW VARIABLES with ORA-00900.
+			if (isOracleModeSyntaxError(e)) {
+				return null;
+			}
+			throw e;
+		}
+		if (!"MYSQL".equalsIgnoreCase(mode)) {
 			return null;
 		}
 		final String version = metadata.getDatabaseProductVersion();
@@ -125,6 +135,10 @@ public class OceanBaseMySqlDialectResolver extends ProductNameDialectResolver {
 			throw new IllegalStateException("Unrecognized OceanBase release: " + version);
 		}
 		return release(matcher, version);
+	}
+
+	private static boolean isOracleModeSyntaxError(final SQLException e) {
+		return e.getErrorCode() == 900 || (e.getMessage() != null && e.getMessage().contains("ORA-00900"));
 	}
 
 	/** @return the value of one session variable, or {@code null} without a row */

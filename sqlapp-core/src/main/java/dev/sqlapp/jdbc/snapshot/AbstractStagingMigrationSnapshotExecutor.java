@@ -45,6 +45,10 @@ public abstract class AbstractStagingMigrationSnapshotExecutor implements SetBas
 		return dialect.quote(name);
 	}
 
+	protected String targetName(final Table table) {
+		return dialect.getObjectFullName(table.getCatalogName(), table.getSchemaName(), table.getName());
+	}
+
 	protected String valuesEqual(final String left, final String right) {
 		return left + " IS NOT DISTINCT FROM " + right;
 	}
@@ -77,7 +81,7 @@ public abstract class AbstractStagingMigrationSnapshotExecutor implements SetBas
 		final List<String> data = new ArrayList<>(definition.keyColumns());
 		data.addAll(definition.trackedColumns());
 		validate(table, definition, data);
-		final String target = dialect.getObjectFullName(table.getCatalogName(), table.getSchemaName(), table.getName());
+		final String target = targetName(table);
 		final String stage = stageIdentifier(stageName());
 		try (var scope = BulkUpsertExecutionScope.begin(connection, true)) {
 			try {

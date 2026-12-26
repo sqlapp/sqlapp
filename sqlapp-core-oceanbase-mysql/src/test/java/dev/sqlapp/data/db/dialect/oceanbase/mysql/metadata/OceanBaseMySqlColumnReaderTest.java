@@ -57,6 +57,7 @@ class OceanBaseMySqlColumnReaderTest {
 						case "getObject" -> value;
 						case "getLong" -> value == null ? 0L : ((Number) value).longValue();
 						case "getInt" -> value == null ? 0 : ((Number) value).intValue();
+						case "getBigDecimal" -> value == null ? null : (java.math.BigDecimal) value;
 						default -> throw new AssertionError("Unexpected ResultSet call: " + name);
 						};
 					}
@@ -100,5 +101,24 @@ class OceanBaseMySqlColumnReaderTest {
 		assertEquals("`amount` * 2", column.getFormula());
 		assertTrue(column.isFormulaPersisted());
 		assertNull(column.getDefaultValue(), "Generated columns must not keep COLUMN_DEFAULT");
+	}
+
+	@Test
+	void sequenceReaderRejectsCacheSizeOverflowingIntWithClearMessage() {
+		final var reader = new OceanBaseMySqlSequenceReader(new OceanBaseMySql43());
+		final Map<String, Object> values = new HashMap<>();
+		values.put("SEQUENCE_CATALOG", "def");
+		values.put("SEQUENCE_OWNER", "db");
+		values.put("SEQUENCE_NAME", "huge_cache_seq");
+		values.put("MIN_VALUE", java.math.BigDecimal.ONE);
+		values.put("MAX_VALUE", java.math.BigDecimal.valueOf(Long.MAX_VALUE));
+		values.put("INCREMENT_BY", java.math.BigDecimal.ONE);
+		values.put("LAST_NUMBER", java.math.BigDecimal.ONE);
+		values.put("CYCLE_FLAG", "N");
+		values.put("ORDER_FLAG", "N");
+		values.put("CACHE_SIZE", new java.math.BigDecimal("5000000000"));
+		final var error = assertThrows(IllegalStateException.class, () -> reader.createSequence(row(values)));
+		assertTrue(error.getMessage().contains("huge_cache_seq") && error.getMessage().contains("5000000000"),
+				error.getMessage());
 	}
 }

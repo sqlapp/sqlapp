@@ -22,6 +22,7 @@ import dev.sqlapp.data.db.dialect.mysql.MySql570;
 import dev.sqlapp.data.db.dialect.mysql.MySql8019;
 import dev.sqlapp.data.db.dialect.mysql.MySqlTinyInt1Mapping;
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.bulk.OceanBaseMySqlBulkUpsertExecutor;
+import dev.sqlapp.data.db.dialect.oceanbase.mysql.bulk.OceanBaseMySqlSetBasedMigrationSnapshotExecutor;
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.metadata.OceanBaseMySqlCatalogReader;
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.model.OceanBaseMySqlMigrationModelExecutor;
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.partition.OceanBaseMySqlPartitionApplySupport;
@@ -35,6 +36,7 @@ import dev.sqlapp.jdbc.bulk.BulkInsertMethod;
 import dev.sqlapp.jdbc.bulk.BulkInsertResolver;
 import dev.sqlapp.jdbc.bulk.BulkUpsertResolver;
 import dev.sqlapp.jdbc.bulk.JdbcBatchBulkInsertExecutor;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotResolver;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
 class OceanBaseMySqlDialectTest {
@@ -154,6 +156,8 @@ class OceanBaseMySqlDialectTest {
 		// Oracle-mode tenants and servers without the variable are not MySQL mode.
 		assertNull(oceanbase
 				.resolveDatabaseMetaData(metadata("OceanBase", "4.3.5.6", 5, 7, connection("ORACLE", queries, null))));
+		assertNull(oceanbase.resolveDatabaseMetaData(metadata("OceanBase", "4.3.5.6", 5, 7,
+				connection("ORACLE", queries, new SQLException("ORA-00900: You have an error in your SQL syntax", "42000", 900)))));
 		assertNull(
 				oceanbase.resolveDatabaseMetaData(metadata("OceanBase", "4.3.5.6", 5, 7, connection(null, queries, null))));
 		for (String version : new String[] { "3.2.4.1", "4.1.0.0", "5.0.0.0" }) {
@@ -248,6 +252,9 @@ class OceanBaseMySqlDialectTest {
 				BulkInsertResolver.resolve(dialect, BulkInsertMethod.AUTO));
 		assertThrows(IllegalArgumentException.class, () -> BulkInsertResolver.resolve(dialect));
 		assertInstanceOf(OceanBaseMySqlBulkUpsertExecutor.class, BulkUpsertResolver.resolve(dialect));
+		var snapshot = assertInstanceOf(OceanBaseMySqlSetBasedMigrationSnapshotExecutor.class,
+				SetBasedMigrationSnapshotResolver.resolve(dialect));
+		assertFalse(snapshot.supportsCallerTransactionAtomicity());
 		Table table = new Table("Order");
 		table.getColumns().add("Id", c -> c.setDataType(DataType.INT));
 		table.setPrimaryKey("pk", table.getColumns().get("Id"));
@@ -278,8 +285,9 @@ class OceanBaseMySqlDialectTest {
 		assertInstanceOf(OceanBaseMySqlPartitionApplySupport.class, dialect.createMaintenanceSessionSupport());
 		assertInstanceOf(OceanBaseMySqlRowPurgeSupport.class, dialect.createRowPurgeSupport());
 		assertTrue(dialect.supportsSequence());
-		// No MySQL-compatible temporary tables: neither the staging upsert nor Transform applies.
+		// No MySQL-compatible temporary tables: neither the staging upsert, SCD2 snapshot nor Transform applies.
 		assertTrue(BulkUpsertResolver.find(dialect).isEmpty());
+		assertTrue(SetBasedMigrationSnapshotResolver.find(dialect).isEmpty());
 		assertTrue(MigrationModelExecutorResolver.find(dialect).isEmpty());
 		assertInstanceOf(JdbcBatchBulkInsertExecutor.class,
 				BulkInsertResolver.resolve(dialect, BulkInsertMethod.AUTO));
@@ -289,6 +297,15 @@ class OceanBaseMySqlDialectTest {
 		table.getColumns().add("secret", c -> c.setDataType(DataType.INT).setHidden(true));
 		table.setPrimaryKey("pk", table.getColumns().get("id"));
 		var registry = dialect.createSqlFactoryRegistry();
+		var tempCreateError = assertThrows(IllegalArgumentException.class,
+				() -> registry.createSql(table, SqlType.CREATE_TEMPORARY));
+		assertTrue(tempCreateError.getMessage().contains("OceanBase 4.3"), tempCreateError.getMessage());
+		var tempTruncateError = assertThrows(IllegalArgumentException.class,
+				() -> registry.createSql(table, SqlType.TRUNCATE_TEMPORARY));
+		assertTrue(tempTruncateError.getMessage().contains("OceanBase 4.3"), tempTruncateError.getMessage());
+		assertTrue(new OceanBaseMySql43().createSqlFactoryRegistry()
+				.createSql(table, SqlType.CREATE_TEMPORARY).getFirst().getSqlText()
+				.contains("CREATE TEMPORARY TABLE"));
 		var e = assertThrows(IllegalArgumentException.class, () -> registry.createSql(table, SqlType.CREATE));
 		assertTrue(e.getMessage().contains("OceanBase 4.3") && e.getMessage().contains("secret"), e.getMessage());
 		String sql = new OceanBaseMySql43().createSqlFactoryRegistry().createSql(table, SqlType.CREATE).getFirst()

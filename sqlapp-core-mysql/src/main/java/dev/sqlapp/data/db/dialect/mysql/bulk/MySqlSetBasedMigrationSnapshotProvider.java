@@ -10,7 +10,7 @@ import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotProvider;
 public class MySqlSetBasedMigrationSnapshotProvider implements SetBasedMigrationSnapshotProvider {
 	@Override
 	public boolean supports(final Dialect dialect) {
-		return dialect instanceof MySql;
+		return dialect instanceof MySql && !"OceanBase MySQL".equalsIgnoreCase(dialect.getProductName());
 	}
 
 	@Override
