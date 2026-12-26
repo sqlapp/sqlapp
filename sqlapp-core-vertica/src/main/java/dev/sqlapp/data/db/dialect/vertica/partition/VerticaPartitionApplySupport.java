@@ -25,6 +25,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.RunLockHolders;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.maintenance.partition.PartitionExpiry;
@@ -379,7 +380,8 @@ public class VerticaPartitionApplySupport implements PartitionApplySupport {
 				held.add(key);
 				return true;
 			}
-			if (isClosed(owner)) {
+			// the owner may be running a statement: do not wait for it
+			if (RunLockHolders.isClosed(owner)) {
 				LOCAL_LOCKS.remove(key, owner);
 				continue;
 			}

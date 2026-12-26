@@ -22,6 +22,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.RunLockHolders;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
 import dev.sqlapp.util.CommonUtils;
@@ -470,12 +471,11 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 		return dbId + ":" + parent.id();
 	}
 
+	/**
+	 * @see RunLockHolders#isClosed(Connection)
+	 */
 	private static boolean isClosedQuietly(Connection connection) {
-		try {
-			return connection.isClosed();
-		} catch (SQLException e) {
-			return true;
-		}
+		return RunLockHolders.isClosed(connection);
 	}
 
 	private static long seconds(Duration duration) {

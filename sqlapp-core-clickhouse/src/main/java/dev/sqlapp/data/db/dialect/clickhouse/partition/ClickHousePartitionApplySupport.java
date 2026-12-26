@@ -21,6 +21,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
+import dev.sqlapp.data.db.maintenance.RunLockHolders;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.maintenance.partition.PartitionBoundValue;
@@ -259,12 +260,11 @@ public class ClickHousePartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
+	/**
+	 * @see RunLockHolders#isClosed(Connection)
+	 */
 	private static boolean isClosed(Connection connection) {
-		try {
-			return connection.isClosed();
-		} catch (SQLException | RuntimeException e) {
-			return true;
-		}
+		return RunLockHolders.isClosed(connection);
 	}
 
 	@Override

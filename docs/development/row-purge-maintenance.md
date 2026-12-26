@@ -970,9 +970,8 @@ applyRowPurge {
      it called `Connection.isClosed()`, which in the Oracle driver waits for
      the statement running on that connection. `RunLockHolders` now checks
      on a virtual thread for at most one second and takes a connection that
-     does not answer as open. Oracle, Db2 and SAP HANA use it; the in-JVM
-     locks of Informix, ClickHouse and Vertica still call `isClosed()`
-     directly.
+     does not answer as open. The in-JVM run locks of partition maintenance
+     on Oracle, Db2, SAP HANA, Informix, ClickHouse and Vertica use it.
    - Done: a `DELETE` trigger warns in the plan (`DELETE_TRIGGER_PRESENT`),
      and the rows that it writes are outside `deletedRows`, on the same seven
      databases (`assertTriggerEffectsAreOutsideTheCounts`). The items below
