@@ -5,7 +5,9 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -27,21 +29,45 @@ import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelSource;
 import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition;
+import dev.sqlapp.data.schemas.migration.MigrationTreeStep;
 import dev.sqlapp.jdbc.transform.AbstractMigrationModelExecutor;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
 import dev.sqlapp.jdbc.transform.MigrationModelOutputColumns;
+import dev.sqlapp.jdbc.transform.MigrationModelRebuildPlan;
+import dev.sqlapp.jdbc.transform.MigrationModelViewReferences;
+import dev.sqlapp.jdbc.transform.MigrationModelViewReferences.Definition;
+import dev.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult;
 import dev.sqlapp.jdbc.sql.SqlParser;
 
 /**
  * SQLite 3.37+ Transform. The caller owns the transaction, including DDL and
  * lineage. STRICT ANY stages retain native storage classes without coercion.
+ * SQLite records no dependencies of views and triggers, so a structural rebuild
+ * finds those that may depend on it by name, and fails only when one of them no
+ * longer compiles.
  */
 public final class SqliteMigrationModelExecutor extends AbstractMigrationModelExecutor {
 	static final String STATE = "_sqlapp_transform_state";
+	/** Contract recorded for a view; that of a table starts with TABLE. */
+	private static final String VIEW_CONTRACT = "VIEW";
 	private static final String STATE_MARKER = "/*sqlapp-transform-state:1*/";
 	private Connection active;
 	private Set<MigrationModel> selected = Set.of();
 	private SqliteModelCatalog catalog;
+	private boolean rebuildAllowed;
+	/** Keys of the outputs built in this run. */
+	private final Set<String> built = new HashSet<>();
+	private final Map<String, String> notes = new HashMap<>();
+	/**
+	 * Uses of views and triggers that compiled before a rebuild and that no later
+	 * model builds, with the rebuilt output that they may depend on.
+	 */
+	private final Map<Use, String> usesToCheck = new LinkedHashMap<>();
+
+	/** A statement that compiles only while the named view or trigger works. */
+	private record Use(String name, String sql) {
+	}
+	private Map<String, List<String>> stepTables = Map.of();
 
 	public SqliteMigrationModelExecutor(Dialect dialect) {
 		super(dialect);
@@ -66,10 +92,39 @@ public final class SqliteMigrationModelExecutor extends AbstractMigrationModelEx
 	@Override
 	public void validateModels(Connection connection, List<MigrationModel> models) throws SQLException {
 		validateStorage(models);
-		preflight(connection, models);
+		preflight(connection, models, false);
 	}
 
-	private SqliteModelCatalog preflight(Connection connection, List<MigrationModel> models) throws SQLException {
+	@Override
+	public List<String> reviewModels(Connection connection, List<MigrationModel> models,
+			MigrationModelExecutionSettings settings) throws SQLException {
+		checkSettings(settings);
+		validateStorage(models);
+		var snapshot = preflight(connection, models, settings.rebuildStructure());
+		var lines = new ArrayList<String>();
+		for (var entry : snapshot.rebuilds.entrySet()) {
+			var plan = rebuildPlan(snapshot, entry.getKey(), models, Set.of());
+			plan.requireAllowed();
+			var checked = views(snapshot, entry.getKey()).stream()
+					.map(view -> qualified(view.schema(), view.name()))
+					.filter(view -> !plan.dependentViews().contains(view)).map(view -> "view " + view)
+					.collect(Collectors.toCollection(ArrayList::new));
+			triggers(snapshot, entry.getKey()).forEach(trigger -> checked.add(label(trigger)));
+			lines.add(plan.describe(entry.getValue())
+					+ (checked.isEmpty() ? "" : "; fails if it breaks " + checked));
+		}
+		return List.copyOf(lines);
+	}
+
+	private static void checkSettings(MigrationModelExecutionSettings settings) {
+		if (settings.replacement() == MigrationModelExecutionSettings.Replacement.TRUNCATE
+				|| settings.lockTimeout() != null)
+			throw new IllegalArgumentException(
+					"SQLite Transform supports AUTO/DELETE and the connection's default lock timeout");
+	}
+
+	private SqliteModelCatalog preflight(Connection connection, List<MigrationModel> models, boolean allowRebuild)
+			throws SQLException {
 		try (var statement = connection.createStatement();
 				var rows = statement.executeQuery("SELECT sqlite_version()")) {
 			rows.next();
@@ -118,11 +173,11 @@ public final class SqliteMigrationModelExecutor extends AbstractMigrationModelEx
 			snapshot.readOwnership(connection);
 		}
 		for (var model : models)
-			validateOwnership(snapshot, model);
+			validateOwnership(snapshot, model, allowRebuild);
 		return snapshot;
 	}
 
-	private void validateOwnership(SqliteModelCatalog snapshot, MigrationModel model) {
+	private void validateOwnership(SqliteModelCatalog snapshot, MigrationModel model, boolean allowRebuild) {
 		String key = SqliteModelCatalog.key(model.name());
 		var output = snapshot.relations.get(key);
 		var owner = snapshot.ownership.get(key);
@@ -131,8 +186,8 @@ public final class SqliteMigrationModelExecutor extends AbstractMigrationModelEx
 				throw new IllegalArgumentException("Managed SQLite output was removed or renamed: " + model.name());
 			return;
 		}
-		String kind = model.materialization() == MigrationModel.Materialization.VIEW ? "view" : "table";
-		if (owner == null || !output.type().equals(kind) || output.definition() == null
+		boolean ownedView = owner != null && owner.contract().equals(VIEW_CONTRACT);
+		if (owner == null || !output.type().equals(ownedView ? "view" : "table") || output.definition() == null
 				|| !output.definition().contains(marker(owner.token()))
 				|| !output.definition().equals(owner.definition()))
 			throw new IllegalArgumentException(
@@ -140,23 +195,193 @@ public final class SqliteMigrationModelExecutor extends AbstractMigrationModelEx
 		if (snapshot.unsafe.contains(key))
 			throw new IllegalArgumentException(
 					"SQLite Transform outputs cannot have triggers or incoming/outgoing foreign keys: " + model.name());
+		boolean view = model.materialization() == MigrationModel.Materialization.VIEW;
+		String reason = view != ownedView ? "output kind changed"
+				: !view && model.hasDeclaredColumns()
+						&& !owner.contract().equals(contract(model, outputTable(model, List.of())))
+								? "declared columns, types or keys changed"
+								: null;
+		if (reason == null)
+			return;
+		if (!allowRebuild)
+			throw rebuildRequired(model, reason);
+		snapshot.rebuilds.put(model, reason);
+	}
+
+	private static IllegalArgumentException rebuildRequired(MigrationModel model, String reason) {
+		return new IllegalArgumentException("SQLite " + reason + ": " + model.name()
+				+ "; set rebuildStructure to drop and recreate it after reviewing losses");
+	}
+
+	/** Views that may depend on the output, by name, nearest first. */
+	private static List<Definition> views(SqliteModelCatalog snapshot, MigrationModel model) {
+		String key = SqliteModelCatalog.key(model.name());
+		var views = new ArrayList<>(snapshot.temporaryViews);
+		snapshot.relations.forEach((name, relation) -> {
+			if (relation.type().equals("view") && !name.equals(key))
+				views.add(new Definition("main", relation.name(), relation.definition()));
+		});
+		views.sort(Comparator.comparing(Definition::schema).thenComparing(Definition::name));
+		return MigrationModelViewReferences.dependents(new Definition("main", model.name(), null), views, null,
+				SqliteModelCatalog::key);
+	}
+
+	/** Triggers that may use the output or a view that depends on it, by name. */
+	private static List<SqliteModelCatalog.Trigger> triggers(SqliteModelCatalog snapshot, MigrationModel model) {
+		var changed = new ArrayList<>(views(snapshot, model));
+		changed.add(new Definition("main", model.name(), null));
+		return snapshot.triggers.stream().filter(trigger -> changed.stream().anyMatch(relation -> MigrationModelViewReferences
+				.mentions(trigger.definition(), relation, null, SqliteModelCatalog::key))).toList();
+	}
+
+	private static String label(SqliteModelCatalog.Trigger trigger) {
+		return "trigger " + trigger.name() + " on " + trigger.table();
+	}
+
+	private MigrationModelRebuildPlan rebuildPlan(SqliteModelCatalog snapshot, MigrationModel model,
+			java.util.Collection<MigrationModel> models, Set<String> alreadyBuilt) {
+		String key = SqliteModelCatalog.key(model.name());
+		var pending = models.stream().map(m -> SqliteModelCatalog.key(m.name()))
+				.filter(name -> !alreadyBuilt.contains(name)).collect(Collectors.toSet());
+		return new MigrationModelRebuildPlan(relation(model),
+				views(snapshot, model).stream()
+						.filter(view -> view.schema().equals("main")
+								&& pending.contains(SqliteModelCatalog.key(view.name())))
+						.map(view -> qualified(view.schema(), view.name())).toList(),
+				snapshot.indexes.getOrDefault(key, List.of()).stream().sorted().map(name -> "index " + name).toList(),
+				List.of());
+	}
+
+	/** Drops an output, whose own build then creates it again. */
+	private void rebuild(Connection connection, MigrationModel model, String reason) throws SQLException {
+		if (!rebuildAllowed)
+			throw rebuildRequired(model, reason);
+		String key = SqliteModelCatalog.key(model.name());
+		var snapshot = SqliteModelCatalog.read(connection);
+		var plan = rebuildPlan(snapshot, model, selected, built);
+		plan.requireAllowed();
+		for (var view : views(snapshot, model)) {
+			String relation = qualified(view.schema(), view.name());
+			if (!plan.dependentViews().contains(relation))
+				checkLater(connection, new Use("view " + relation, "SELECT * FROM " + relation), model);
+		}
+		for (var trigger : triggers(snapshot, model))
+			for (String sql : firing(connection, trigger))
+				checkLater(connection, new Use(label(trigger), sql), model);
+		execute(connection, "DROP " + (snapshot.relations.get(key).type().equals("view") ? "VIEW " : "TABLE ")
+				+ relation(model), Map.of());
+		catalog.relations.remove(key);
+		catalog.ownership.remove(key);
+		notes.put(key, plan.describe(reason).replaceFirst("^rebuild ", "rebuilt "));
+	}
+
+	/**
+	 * Statements that compile the trigger. A trigger of the main database can only
+	 * be on a table there; a temporary one can also be on a temporary table.
+	 */
+	private List<String> firing(Connection connection, SqliteModelCatalog.Trigger trigger) throws SQLException {
+		var result = new ArrayList<String>();
+		for (String schema : List.of("main", "temp")) {
+			var columns = new ArrayList<String>();
+			try (var statement = connection
+					.prepareStatement("SELECT name FROM pragma_table_xinfo(?,?) WHERE hidden=0 ORDER BY cid")) {
+				statement.setString(1, trigger.table());
+				statement.setString(2, schema);
+				try (var rows = statement.executeQuery()) {
+					while (rows.next())
+						columns.add(qualified(null, rows.getString(1)));
+				}
+			}
+			if (columns.isEmpty())
+				continue;
+			String table = qualified(schema, trigger.table());
+			result.add("INSERT INTO " + table + " DEFAULT VALUES");
+			// Every column, so that UPDATE OF triggers are compiled too.
+			result.add("UPDATE " + table + " SET "
+					+ columns.stream().map(column -> column + "=" + column).collect(Collectors.joining(",")));
+			result.add("DELETE FROM " + table);
+		}
+		return result;
+	}
+
+	/** A use that does not work before the rebuild says nothing about it. */
+	private void checkLater(Connection connection, Use use, MigrationModel model) {
+		if (compileFailure(connection, use.sql()) == null)
+			usesToCheck.putIfAbsent(use, relation(model));
+	}
+
+	/** Why a statement does not compile, or null. It is never executed. */
+	private static SQLException compileFailure(Connection connection, String sql) {
+		try (var statement = connection.prepareStatement(sql)) {
+			return null;
+		} catch (SQLException failure) {
+			return failure;
+		}
+	}
+
+	/** After the last model, since a view can also read outputs built later. */
+	private void requireWorkingUses(Connection connection) {
+		var broken = new LinkedHashMap<String, String>();
+		usesToCheck.forEach((use, output) -> {
+			var failure = compileFailure(connection, use.sql());
+			if (failure != null)
+				broken.putIfAbsent(use.name(), ", which may use " + output + ": " + failure.getMessage());
+		});
+		if (!broken.isEmpty())
+			throw new IllegalArgumentException("The structural rebuild breaks views or triggers; the run is rolled back:"
+					+ broken.entrySet().stream().map(use -> System.lineSeparator() + "  " + use.getKey() + use.getValue())
+							.collect(Collectors.joining())
+					+ System.lineSeparator() + "Change or drop them, or build the views as models of the same run.");
+	}
+
+	@Override
+	public String buildNote(MigrationModel model) {
+		return notes.get(SqliteModelCatalog.key(model.name()));
+	}
+
+	@Override
+	public boolean supportsTreeSteps() {
+		return true;
 	}
 
 	@Override
 	public void beginRun(Connection connection, List<MigrationModel> models, MigrationModelExecutionSettings settings)
 			throws SQLException {
+		beginRun(connection, models, List.of(), settings);
+	}
+
+	/**
+	 * The database writer lock covers the outputs and the tables that tree steps
+	 * write; both are checked again under it before any output changes.
+	 */
+	@Override
+	public void beginRun(Connection connection, List<MigrationModel> models, List<MigrationTreeStep> steps,
+			MigrationModelExecutionSettings settings) throws SQLException {
 		active = null;
+		rebuildAllowed = settings.rebuildStructure();
+		built.clear();
+		notes.clear();
+		usesToCheck.clear();
+		stepTables = Map.of();
 		if (connection.getAutoCommit())
 			throw new IllegalArgumentException("SQLite Transform requires a caller-owned transaction");
-		if (settings.replacement() == MigrationModelExecutionSettings.Replacement.TRUNCATE
-				|| settings.lockTimeout() != null)
-			throw new IllegalArgumentException(
-					"SQLite Transform supports AUTO/DELETE and the connection's default lock timeout");
-		var snapshot = preflight(connection, models);
+		checkSettings(settings);
+		validateStorage(models);
+		var snapshot = preflight(connection, models, rebuildAllowed);
+		var outputs = models.stream().map(m -> SqliteModelCatalog.key(m.name())).collect(Collectors.toSet());
+		var tables = SqliteModelTreeSteps.check(snapshot, steps, outputs);
 		if (models.isEmpty()) {
+			if (!steps.isEmpty()) {
+				// The same writer lock as below, without creating ownership state.
+				execute(connection, "DELETE FROM " + qualified("main", tables.values().iterator().next().getFirst())
+						+ " WHERE 0", Map.of());
+				snapshot = preflight(connection, models, rebuildAllowed);
+				tables = SqliteModelTreeSteps.check(snapshot, steps, outputs);
+			}
 			catalog = snapshot;
 			active = connection;
 			selected = Set.of();
+			stepTables = tables;
 			return;
 		}
 		if (!snapshot.relations.containsKey(STATE))
@@ -164,9 +389,45 @@ public final class SqliteMigrationModelExecutor extends AbstractMigrationModelEx
 		// Obtain SQLite's database writer lock before evaluating any model. A stale
 		// read snapshot fails to upgrade with SQLITE_BUSY rather than overwriting it.
 		execute(connection, "UPDATE main." + identifier(STATE) + " SET output_name=output_name WHERE 0", Map.of());
-		catalog = preflight(connection, models);
+		catalog = preflight(connection, models, rebuildAllowed);
+		for (var model : catalog.rebuilds.keySet())
+			rebuildPlan(catalog, model, models, Set.of()).requireAllowed();
+		stepTables = SqliteModelTreeSteps.check(catalog, steps, outputs);
 		active = connection;
 		selected = Set.copyOf(models);
+	}
+
+	/**
+	 * Runs a step inside a savepoint of the run transaction. REPLACE first deletes
+	 * the rows of the written tables, children first.
+	 */
+	@Override
+	public JdbcTreeDataExecutionResult buildTreeStep(Connection connection, MigrationTreeStep step, TreeStepWork work)
+			throws SQLException {
+		if (active != connection || connection.getAutoCommit())
+			throw new IllegalStateException("Call beginRun inside the owning transaction before building SQLite steps");
+		if (!stepTables.containsKey(step.name()))
+			throw new IllegalStateException("Tree step " + step.name() + " was not checked by beginRun");
+		var savepoint = connection.setSavepoint();
+		try {
+			if (step.replacement() == MigrationTreeStep.Replacement.REPLACE) {
+				// The writer lock keeps others out, not DDL in this run: check again.
+				var tables = SqliteModelTreeSteps.check(SqliteModelCatalog.read(connection), List.of(step), Set.of());
+				for (String table : tables.get(step.name()))
+					execute(connection, "DELETE FROM " + qualified("main", table), Map.of());
+			}
+			var result = work.run();
+			connection.releaseSavepoint(savepoint);
+			return result;
+		} catch (SQLException | RuntimeException failure) {
+			try {
+				connection.rollback(savepoint);
+				connection.releaseSavepoint(savepoint);
+			} catch (SQLException undo) {
+				failure.addSuppressed(undo);
+			}
+			throw failure;
+		}
 	}
 
 	private void requireRun(Connection connection, MigrationModel model) throws SQLException {
@@ -211,11 +472,15 @@ public final class SqliteMigrationModelExecutor extends AbstractMigrationModelEx
 		labels(connection, selectSql, Map.of()); // Compile, without executing user expressions.
 		String key = SqliteModelCatalog.key(model.name());
 		var old = catalog.ownership.get(key);
+		if (old != null && !old.contract().equals(VIEW_CONTRACT)) {
+			rebuild(connection, model, "output kind changed");
+			old = null;
+		}
 		String token = old == null ? UUID.randomUUID().toString() : old.token();
 		if (old != null)
 			execute(connection, "DROP VIEW " + relation(model), Map.of());
 		execute(connection, "CREATE VIEW " + relation(model) + " " + marker(token) + " AS\n" + selectSql, Map.of());
-		recordOwnership(connection, model, token, "VIEW", null);
+		recordOwnership(connection, model, token, VIEW_CONTRACT, null);
 	}
 
 	private void buildTable(Connection connection, MigrationModel model, String selectSql, boolean incremental,
@@ -261,10 +526,15 @@ public final class SqliteMigrationModelExecutor extends AbstractMigrationModelEx
 							+ " HAVING COUNT(*)>1 LIMIT 1", model);
 				String contract = contract(model, desired);
 				var old = catalog.ownership.get(SqliteModelCatalog.key(model.name()));
-				if (old != null && !old.contract().equals(contract))
-					throw new IllegalArgumentException(
-							"SQLite output columns, types or keys changed; fullRefresh does not alter schema: "
-									+ model.name());
+				if (old != null && !old.contract().equals(contract)) {
+					String reason = old.contract().equals(VIEW_CONTRACT) ? "output kind changed"
+							: "output columns, types or keys changed";
+					if (incremental)
+						throw new IllegalArgumentException(
+								"SQLite " + reason + "; use fullRefresh with rebuildStructure: " + model.name());
+					rebuild(connection, model, reason);
+					old = null;
+				}
 				String token = old == null ? UUID.randomUUID().toString() : old.token();
 				if (old == null)
 					execute(connection, createSql(desired, marker(token)), Map.of());
@@ -485,6 +755,9 @@ public final class SqliteMigrationModelExecutor extends AbstractMigrationModelEx
 		}
 		catalog.ownership.put(key, new Ownership(token, definition, contract, fingerprint));
 		catalog.relations.put(key, new Relation(model.name(), type, definition));
+		built.add(key);
+		if (built.size() == selected.size())
+			requireWorkingUses(connection);
 	}
 
 	private void rejectRows(Connection connection, String query, MigrationModel model) throws SQLException {

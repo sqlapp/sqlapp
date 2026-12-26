@@ -75,9 +75,9 @@ SPI references:
 | **OceanBase MySQL** | Default only | No | Per-model publication | No | No | No / No | No | No |
 | **TiDB** | Default only | No | Per-model publication | No | No | No / No | No | No |
 | **MariaDB** | Default only | No | Per-model publication | No | No | No / No | No | No |
-| **DuckDB** | Default only | No | Single transaction | No | No | No / No | No | Yes |
+| **DuckDB** | Default only | No | Single transaction | Yes (review; outputs are always recreated) | Yes (1.0–2.0; no savepoint) | No / No | No | Yes |
 | **ClickHouse** | Default only | No | Atomic DB swap | No | No | No / No | No | No |
-| **SQLite** | `AUTO` / `DELETE` only | No | Early writer lock via `UPDATE` | No | No | No / No | No | No |
+| **SQLite** | `AUTO` / `DELETE` only | No | Early writer lock via `UPDATE` | Yes | Yes | No / No | No | No |
 | **H2** | Default only | No | Caller coordination | No | No | No / No | No | No |
 | **HSQLDB** | `AUTO` / `DELETE` only | No | Caller coordination | No | No | No / No | No | No |
 | **Firebird** | `AUTO` / `DELETE` only | No (Jaybird TPB) | Caller coordination | No | No | No / No | No | No |
@@ -93,6 +93,7 @@ Shared building blocks in `sqlapp-core` (`dev.sqlapp.jdbc.transform`):
 - `AbstractMigrationModelExecutor`: identifier quoting, inline fixture SQL (`VALUES` / `UNION ALL`), comment-template evaluation
 - `MigrationModelQuery`, `MigrationModelStages`, `MigrationModelOutputColumns`: staging SQL and declared-column contract verification
 - `MigrationModelRebuildPlan`: shared structural rebuild plan model (Delivery 1b)
+- `MigrationModelViewReferences`: finds views that may depend on an output by name for engines without view dependencies in the catalog (SQLite, DuckDB)
 - `MigrationModelTransactions`, `MigrationModelPublicationException`: per-model publication helpers for engines with non-transactional DDL
 
 ### Four reference patterns {#four-reference-patterns}
@@ -126,11 +127,12 @@ Shared building blocks in `sqlapp-core` (`dev.sqlapp.jdbc.transform`):
 1. **Materialization parity on HiRDB**
    - `HiRDBMigrationModelExecutor` currently supports parameter-free `TABLE` models only (`VIEW`, `INCREMENTAL`, and parameterized `TABLE` models are not yet supported).
 2. **Structural rebuild (`rebuildStructure` / `reviewModels`, Delivery 1b)**
-   - Currently enabled on **PostgreSQL**, **SQL Server** and **AlloyDB** (verified on AlloyDB Omni 15–17).
-   - Next candidates: **Aurora PostgreSQL** (needs a real Aurora cluster: the Docker tests run upstream PostgreSQL with an Aurora identity, which does not verify the engine), then **SQLite** / **DuckDB** / distributed PostgreSQL dialects.
+   - Currently enabled on **PostgreSQL**, **SQL Server**, **AlloyDB** (verified on AlloyDB Omni 15–17), **openGauss** (5.0.0 / 7.0.0-RC3), **SQLite** and **DuckDB** (1.0–2.0).
+   - DuckDB has no ownership markers and recreates outputs without the option too; the option adds the review and the report of losses and possibly affected views and triggers.
+   - Next candidates: **Aurora PostgreSQL** (needs a real Aurora cluster: the Docker tests run upstream PostgreSQL with an Aurora identity, which does not verify the engine), then distributed PostgreSQL dialects.
 3. **Tree steps (`supportsTreeSteps` / `buildTreeStep`, Delivery 2)**
-   - Currently enabled on **PostgreSQL**, **AlloyDB** (verified on AlloyDB Omni 15–17) and **SQL Server** (verified on SQL Server 2022; no per-step savepoint because `XACT_ABORT` is on).
-   - Next candidates: **Aurora PostgreSQL** (needs a real Aurora cluster), then other transactional engines (**Db2**, **SAP HANA**, **Informix**, **SQLite**, **DuckDB**).
+   - Currently enabled on **PostgreSQL**, **AlloyDB** (verified on AlloyDB Omni 15–17), **openGauss** (5.0.0 / 7.0.0-RC3), **SQL Server** (verified on SQL Server 2022; no per-step savepoint because `XACT_ABORT` is on), **SQLite** and **DuckDB** (1.0–2.0; no savepoints, and `REPLACE` recreates tables that reference each other).
+   - Next candidates: **Aurora PostgreSQL** (needs a real Aurora cluster), then other transactional engines (**Db2**, **SAP HANA**, **Informix**).
 4. **Storage layout (`supportsStorage`: `ROWSTORE` / `COLUMNSTORE`)**
    - Currently enabled on **SQL Server** and **SAP HANA** (row or column table).
    - Future candidate: **MariaDB** (ColumnStore).

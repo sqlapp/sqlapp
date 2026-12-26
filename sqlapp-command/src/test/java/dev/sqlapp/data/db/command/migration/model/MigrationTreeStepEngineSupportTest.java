@@ -37,18 +37,22 @@ class MigrationTreeStepEngineSupportTest {
 	}
 
 	@Test
-	void transactionalEngineWithoutSupportRejectsBeforeBuilding() throws Exception {
-		try (Connection duckdb = DriverManager.getConnection("jdbc:duckdb:")) {
-			var failure = assertThrows(IllegalArgumentException.class,
-					() -> MigrationModelRunner.run(duckdb, plan(), MigrationModelRunner.Options.DEFAULT));
-			assertTrue(failure.getMessage().contains("tree steps"), failure.getMessage());
-			assertTrue(duckdb.getAutoCommit());
-			try (var rows = duckdb.createStatement()
-					.executeQuery("SELECT count(*) FROM information_schema.tables WHERE table_name = 'first'")) {
-				rows.next();
-				assertEquals(0, rows.getInt(1));
+	void executorWithoutSupportRejectsStepsWhenTheRunBegins() throws Exception {
+		var executor = new dev.sqlapp.jdbc.transform.AbstractMigrationModelExecutor(
+				dev.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect("H2", 2, 0)) {
+			@Override
+			public void materialize(Connection connection, MigrationModel model, String selectSql) {
+				fail("must not build");
 			}
-		}
+		};
+		assertTrue(executor.supportsTransactions());
+		assertFalse(executor.supportsTreeSteps());
+		var plan = plan();
+		var steps = plan.nodes().stream().filter(MigrationTransformPlan.StepNode.class::isInstance)
+				.map(node -> ((MigrationTransformPlan.StepNode) node).step()).toList();
+		var failure = assertThrows(IllegalArgumentException.class, () -> executor.beginRun(null,
+				plan.models().models(), steps, dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT));
+		assertTrue(failure.getMessage().contains("tree steps"), failure.getMessage());
 	}
 
 	@Test

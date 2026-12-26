@@ -76,9 +76,9 @@
 | **OceanBase MySQL** | 既定のみ | なし | モデル単位公開 | なし | なし | なし / なし | なし | なし |
 | **TiDB** | 既定のみ | なし | モデル単位公開 | なし | なし | なし / なし | なし | なし |
 | **MariaDB** | 既定のみ | なし | モデル単位公開 | なし | なし | なし / なし | なし | なし |
-| **DuckDB** | 既定のみ | なし | 単一トランザクション | なし | なし | なし / なし | なし | あり |
+| **DuckDB** | 既定のみ | なし | 単一トランザクション | あり（確認のみ。出力は常に作り直す） | あり（1.0–2.0。セーブポイントなし） | なし / なし | なし | あり |
 | **ClickHouse** | 既定のみ | なし | Atomic DB 単位 swap | なし | なし | なし / なし | なし | なし |
-| **SQLite** | `AUTO` / `DELETE` のみ | なし | `UPDATE` による書込ロック先取り | なし | なし | なし / なし | なし | なし |
+| **SQLite** | `AUTO` / `DELETE` のみ | なし | `UPDATE` による書込ロック先取り | あり | あり | なし / なし | なし | なし |
 | **H2** | 既定のみ | なし | 呼出側協調 | なし | なし | なし / なし | なし | なし |
 | **HSQLDB** | `AUTO` / `DELETE` のみ | なし | 呼出側協調 | なし | なし | なし / なし | なし | なし |
 | **Firebird** | `AUTO` / `DELETE` のみ | なし（Jaybird TPB） | 呼出側協調 | なし | なし | なし / なし | なし | なし |
@@ -94,6 +94,7 @@
 - `AbstractMigrationModelExecutor`: 識別子クォート、フィクスチャ SQL 生成（`VALUES` / `UNION ALL`）、コメントテンプレート評価
 - `MigrationModelQuery`, `MigrationModelStages`, `MigrationModelOutputColumns`: ステージング SQL・宣言列契約検証
 - `MigrationModelRebuildPlan`: 構造再構築（Delivery 1b）の共通計画モデル
+- `MigrationModelViewReferences`: カタログにビューの依存関係がないエンジン（SQLite、DuckDB）で、依存する可能性のあるビューを名前で探す
 - `MigrationModelTransactions`, `MigrationModelPublicationException`: DDL が非トランザクションなエンジン向けのモデル単位公開補助
 
 ### 4 つの参照パターン {#four-reference-patterns}
@@ -127,11 +128,12 @@
 1. **HiRDB のマテリアライズ機能拡充**
    - `HiRDBMigrationModelExecutor` は現在パラメータなし `TABLE` モデルのみ対応（`VIEW`・`INCREMENTAL`・パラメータ付き `TABLE` は未対応）。
 2. **構造再構築 (`rebuildStructure` / `reviewModels`, Delivery 1b)**
-   - 現状: **PostgreSQL**、**SQL Server**、**AlloyDB**（AlloyDB Omni 15–17 で検証）が対応。
-   - 次の候補: **Aurora PostgreSQL**（実際の Aurora クラスタが必要。Docker テストは Aurora の識別情報を付けた upstream PostgreSQL で動くため、エンジンの検証にはならない）、続いて **SQLite** / **DuckDB** / 分散 PostgreSQL 系。
+   - 現状: **PostgreSQL**、**SQL Server**、**AlloyDB**（AlloyDB Omni 15–17 で検証）、**openGauss**（5.0.0 / 7.0.0-RC3）、**SQLite**、**DuckDB**（1.0–2.0）が対応。
+   - DuckDB には所有権マーカーがなく、オプションなしでも出力を作り直す。オプションは事前確認と、失われるもの・影響する可能性があるビューとトリガーの報告を追加する。
+   - 次の候補: **Aurora PostgreSQL**（実際の Aurora クラスタが必要。Docker テストは Aurora の識別情報を付けた upstream PostgreSQL で動くため、エンジンの検証にはならない）、続いて 分散 PostgreSQL 系。
 3. **Tree Steps (`supportsTreeSteps` / `buildTreeStep`, Delivery 2)**
-   - 現状: **PostgreSQL**、**AlloyDB**（AlloyDB Omni 15–17 で検証）、**SQL Server**（SQL Server 2022 で検証。`XACT_ABORT` が有効なためステップごとのセーブポイントはなし）が対応。
-   - 次の候補: **Aurora PostgreSQL**（実際の Aurora クラスタが必要）、続いて他のトランザクション対応エンジン（**Db2**、**SAP HANA**、**Informix**、**SQLite**、**DuckDB**）。
+   - 現状: **PostgreSQL**、**AlloyDB**（AlloyDB Omni 15–17 で検証）、**openGauss**（5.0.0 / 7.0.0-RC3）、**SQL Server**（SQL Server 2022 で検証。`XACT_ABORT` が有効なためステップごとのセーブポイントはなし）、**SQLite**、**DuckDB**（1.0–2.0。セーブポイントなし。`REPLACE` は互いに参照するテーブルを作り直す）が対応。
+   - 次の候補: **Aurora PostgreSQL**（実際の Aurora クラスタが必要）、続いて他のトランザクション対応エンジン（**Db2**、**SAP HANA**、**Informix**）。
 4. **ストレージレイアウト (`supportsStorage`: `ROWSTORE` / `COLUMNSTORE`)**
    - 現状: **SQL Server** と **SAP HANA**（行テーブルまたは列テーブル）が対応。
    - 将来候補: **MariaDB**（ColumnStore）。

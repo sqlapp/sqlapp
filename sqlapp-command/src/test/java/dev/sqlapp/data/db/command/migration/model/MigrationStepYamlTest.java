@@ -223,7 +223,7 @@ class MigrationStepYamlTest {
 				publish: publish.yaml
 				""");
 		var engine = new com.zaxxer.hikari.HikariDataSource();
-		engine.setJdbcUrl("jdbc:duckdb:" + directory.resolve("work.duckdb").toString().replace('\\', '/'));
+		engine.setJdbcUrl("jdbc:h2:mem:steps_" + java.util.UUID.randomUUID());
 		var other = new org.hsqldb.jdbc.JDBCDataSource();
 		other.setUrl("jdbc:hsqldb:mem:steps_" + java.util.UUID.randomUUID());
 		other.setUser("SA");

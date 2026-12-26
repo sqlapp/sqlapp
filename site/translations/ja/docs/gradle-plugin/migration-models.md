@@ -138,6 +138,8 @@ DuckDBの場合：
  | `incremental` | `INSERT ... ON CONFLICT DO UPDATE` | 主キーによって新しい行をマージします。 [インクリメンタルモデル](#incremental-models)を参照 | 
 
 ビューとテーブルの間で変更されるリレーションは削除され、再作成されます。
+全件構築のたびにテーブルを作り直すので、後から追加した索引やコメントは失われます。
+このような変更は[`rebuildStructure`](#structural-rebuild)で確認できます。
 
 DuckDBの実行は1つのトランザクションです。モデルは依存関係の順序で構築され、すべての [データテスト](#data-tests) が同じ接続上で実行され、トランザクションはすべてのモデルが構築され、`error` テストが失敗しなかった場合にのみコミットされます。それ以外の場合は、増分テーブルにマージされた行や記録されたフィンガープリントを含め、実行によって変更されたすべてがロールバックされるため、エンジンは最後に成功した実行の状態を保持します。最初に失敗したモデルはビルドを停止します。次のモデルは `SKIPPED` として報告され、すでにビルドされているモデルは `ROLLED_BACK` として報告されます。 `stateFile` と `targetMappingFile` はコミット後にのみ書き込まれます。
 
@@ -686,7 +688,7 @@ sqlappの実行どうしを調整するだけで、他のプログラムによ�
 ### 構造再構築 {#structural-rebuild}
 
 `rebuildStructure`を指定すると、種類や構造が変わった出力を実行がDROPして再作成できます。
-既定では無効で、PostgreSQLとSQL Serverに対応しています。
+既定では無効で、PostgreSQL、SQL Server、AlloyDB、openGauss、SQLite、DuckDBに対応しています。
 SQL Serverの依存関係と安全性の制限は[SQL Serverの節](#sql-server-models)を参照してください。
 以下のPostgreSQL固有のカタログ例は、引き続きPostgreSQLを対象としています。
 
@@ -727,6 +729,22 @@ executeMigrationModels {
 再構築が必要な増分モデルには`fullRefresh`も必要です。AlloyDBも`rebuildStructure`に
 対応しており、AlloyDB Omni 15、16、17で検証済みです。YugabyteDB、CockroachDB、
 Aurora PostgreSQLは、検証されるまでこれを拒否します。
+
+SQLiteとDuckDBは、どのビューがテーブルを読むかを記録しません。そのため、ビューの定義から出力の
+名前を探し、ビューを読むビューもたどります。同じ名前の列があるだけのビューも見つかるので、
+見つかっただけでは再構築を拒否しません。他のテーブルのトリガーも同じように探します。
+
+- **SQLite**は、オプションがなければ従来どおり構造の変更を拒否します。拒否は出力を変更する前に
+  行うようになりました。再構築すると出力の索引は失われます。最後のモデルの後に、見つかった
+  トリガーと、選択したモデルが構築しないビューをコンパイルし、それまで動いていたものが動かなくなっていれば、
+  ロールバックします。
+- **DuckDB**は、[マテリアライズとトランザクション](#materialization-and-transactions)のとおり、
+  オプションがなくても出力を作り直します。オプションを指定すると、種類、列、型、主キー、宣言した長さの
+  変更を先に確認します。外部キーが出力を参照していれば拒否し、失われる索引、トリガー、コメントと、
+  影響する可能性があるビューとトリガーを報告します。DuckDBは実行中にこれらを確認できないので、実行後に
+  確認してください。トリガーが実際に読み書きするテーブルの削除は、オプションの有無にかかわらず、
+  DuckDB自身が拒否します。他のエンジンでは変更を許可するオプションですが、DuckDBでは報告を追加する
+  オプションです。
 
 ### 権限 {#privileges}
 
@@ -823,12 +841,19 @@ MigrationModelRunner.run(connection, plan, MigrationModelRunner.Options.DEFAULT)
   セーブポイント内で実行します。
 - `MigrationTransformPlan.selectWithDownstream`は、ステップやモデルとその下流をすべて選択します。
 
-ツリーステップはPostgreSQL、AlloyDB、SQL Serverで動作します。AlloyDBはAlloyDB Omni 15、16、17で、
+ツリーステップはPostgreSQL、AlloyDB、openGauss、SQL Server、[SQLite](#sqlite-execution)、DuckDBで動作します。AlloyDBはAlloyDB Omni 15、16、17で、
 SQL ServerはSQL Server 2022で検証済みです（[SQL Serverモデル](#sql-server-models)を参照）。
 YugabyteDB、CockroachDB、Aurora PostgreSQLを含む他のエンジンは、
 ステップを含む計画を変更前に拒否します。モデルYAML、
 `executeMigrationModels`、`runMigrationPipeline`でもステップを宣言できます。
 [YAMLのツリーステップ](#tree-steps-in-yaml)を参照してください。
+
+DuckDBのステップにはセーブポイントがなく、失敗すると実行全体をロールバックします。DuckDBでは、
+外部キーが参照する行を、参照元の行を削除したのと同じトランザクションでは削除できません。
+そのため、書き込み先のテーブルが互いに参照する場合、`REPLACE`はDuckDBが保持する定義から
+それらのテーブルを索引とコメントも含めて作り直し、作り直した定義が元と異なれば実行を失敗させます。
+それ以外のテーブルは`DELETE`で空にします。ステップが書かないテーブルからの外部キーと、
+書き込み先のトリガーがあれば、`REPLACE`を拒否します。
 
 ### YAMLのツリーステップ {#tree-steps-in-yaml}
 
@@ -1002,6 +1027,7 @@ AUTOはDELETEを使います。RunnerはDDL、行、所有権、リネージ、�
 モデルの評価前にDBの書き込みロックを取得します。型を宣言しない出力はSTRICT ANYとし、ネイティブのストレージクラスを保持します。
 宣言したスカラー型は公開前に検証し、正確な小数や時刻の宣言には対応する型への明示的な射影が必要です。
 TRUNCATE、独自のロック待機時間、アタッチ済みDBへの出力は拒否します。
+[`rebuildStructure`](#structural-rebuild)と[ツリーステップ](#tree-steps)に対応しています。
 型、所有権、パラメーター、同時実行、ロールバックの詳細は[SQLite Transformガイド](../../sqlapp-core-sqlite/README.md#sqlapp-transform)を参照してください。
 
 ## 分散PostgreSQL互換エンジン {#distributed-postgresql-compatible-engines}

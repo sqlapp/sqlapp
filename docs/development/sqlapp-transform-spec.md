@@ -323,6 +323,11 @@ refusal rolls the run back. `buildNote` adds the actual rebuild and losses to th
 model result. `PostgresMigrationModelExecutor` itself and
 `AlloyDBMigrationModelExecutor`, verified on AlloyDB Omni 15, 16 and 17, enable
 the option; other products built on it reject it until verified.
+`SqliteMigrationModelExecutor` and `DuckDbMigrationModelExecutor` support it too.
+Their catalogs record no view dependencies, so `MigrationModelViewReferences`
+finds views and triggers that may depend on an output by name. Being found does
+not refuse the rebuild: SQLite compiles the view or trigger after the last model
+and rolls back only when the rebuild broke it, and DuckDB reports it.
 
 #### Restart after an uncertain commit
 
@@ -496,7 +501,9 @@ the steps and the mixed order;
 nodes; the executor SPI gained
 `beginRun(..., steps, ...)` and `buildTreeStep`, which
 `PostgresMigrationModelExecutor` implements, enabled for PostgreSQL and AlloyDB,
-and `SqlServerMigrationModelExecutor` implements for SQL Server. Beyond the review items,
+and `SqlServerMigrationModelExecutor` implements for SQL Server.
+`SqliteMigrationModelExecutor` and `DuckDbMigrationModelExecutor` implement it
+for the embedded engines. Beyond the review items,
 `REPLACE` also refuses row security and inheritance children on the written
 tables, since a delete would then not empty them, and the plan rejects an
 incremental model downstream of a step, because its lineage cannot cover the
@@ -525,7 +532,8 @@ Scope: tree steps become usable from the model YAML, from `executeMigrationModel
 and from `runMigrationPipeline`, and they can have data tests. The business logic stays
 Java: the YAML only names it and declares what it reads and writes. Tree steps
 stay on the engines that support them in delivery 2: PostgreSQL, and AlloyDB
-and SQL Server since they were verified on AlloyDB Omni and SQL Server 2022.
+and SQL Server since they were verified on AlloyDB Omni and SQL Server 2022, and
+later SQLite and DuckDB.
 
 **YAML form.** A new top-level `steps` list sits beside `models` and `sources`:
 

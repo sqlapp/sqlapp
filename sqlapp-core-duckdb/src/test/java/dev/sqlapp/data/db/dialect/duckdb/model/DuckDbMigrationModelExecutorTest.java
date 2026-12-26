@@ -28,6 +28,8 @@ import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModel.Materialization;
 import dev.sqlapp.data.schemas.migration.MigrationModelSource;
 import dev.sqlapp.data.schemas.migration.MigrationModelUnitTestDefinition.Fixture;
+import dev.sqlapp.data.schemas.migration.MigrationTreeStep;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 
@@ -287,5 +289,108 @@ class DuckDbMigrationModelExecutorTest {
 			assertEquals(new MigrationModelExecutor.IncrementalState(true, null),
 					executor.incrementalState(connection, model));
 		}
+	}
+
+	@Test
+	void replaceStepKeepsDefinitionsIndexesAndComments() throws Exception {
+		try (var c = DriverManager.getConnection("jdbc:duckdb:")) {
+			sql(c, "CREATE SCHEMA other", "CREATE SEQUENCE seq",
+					"CREATE TABLE raw(id INTEGER PRIMARY KEY, value INTEGER)", "INSERT INTO raw VALUES (1,10),(2,20)",
+					"CREATE TABLE \"Orders\"(id INTEGER PRIMARY KEY, total INTEGER CHECK (total > 0),"
+							+ " no INTEGER DEFAULT nextval('seq'), twice INTEGER GENERATED ALWAYS AS (total * 2))",
+					"CREATE TABLE order_lines(order_id INTEGER REFERENCES \"Orders\"(id), line INTEGER, amount INTEGER,"
+							+ " PRIMARY KEY(order_id, line))",
+					"CREATE INDEX by_amount ON order_lines(amount)", "COMMENT ON TABLE \"Orders\" IS 'it''s /*x*/1'",
+					"COMMENT ON COLUMN order_lines.amount IS 'money'", "COMMENT ON INDEX by_amount IS 'index'",
+					"CREATE VIEW seen AS SELECT amount FROM order_lines");
+			String catalog = "SELECT sql, comment FROM duckdb_tables() UNION ALL SELECT sql, comment FROM duckdb_indexes()"
+					+ " UNION ALL SELECT column_name, comment FROM duckdb_columns() WHERE NOT internal"
+					+ " AND comment IS NOT NULL ORDER BY 1";
+			var before = strings(c, catalog);
+			for (int i = 0; i < 2; i++) {
+				// The run's current schema is not the one of the tables.
+				var executor = MigrationModelExecutorResolver.resolve(c);
+				sql(c, "USE other");
+				c.setAutoCommit(false);
+				var step = new MigrationTreeStep("step", "1", List.of(),
+						List.of(MigrationTreeStep.TableName.of("main", "orders"), MigrationTreeStep.TableName.of("main", "order_lines")),
+						MigrationTreeStep.Replacement.REPLACE, List.of(), (s, x) -> {
+						});
+				executor.beginRun(c, List.of(), List.of(step), MigrationModelExecutionSettings.DEFAULT);
+				executor.buildTreeStep(c, step, () -> {
+					try (var statement = c.createStatement()) {
+						statement.execute("INSERT INTO main.\"Orders\"(id, total) SELECT id, value FROM main.raw");
+						statement.execute("INSERT INTO main.order_lines SELECT id, 1, value FROM main.raw");
+					}
+					return null;
+				});
+				c.commit();
+				c.setAutoCommit(true);
+				sql(c, "USE main");
+				assertEquals(before, strings(c, catalog));
+				assertEquals(List.of("10", "20"), strings(c, "SELECT amount FROM seen ORDER BY 1"));
+				assertEquals(List.of("20", "40"), strings(c, "SELECT twice FROM \"Orders\" ORDER BY 1"));
+			}
+		}
+	}
+
+	@Test
+	void rebuildStructureReviewsAndReportsStructuralChanges() throws Exception {
+		try (var c = DriverManager.getConnection("jdbc:duckdb:")) {
+			final var rebuild = new MigrationModelExecutionSettings(MigrationModelExecutionSettings.Replacement.AUTO,
+					null, true);
+			final var column = new dev.sqlapp.data.schemas.migration.MigrationModelColumn("ID",
+					dev.sqlapp.data.db.datatype.DataType.INT, null, null, true);
+			final var declared = List.of(column,
+					new dev.sqlapp.data.schemas.migration.MigrationModelColumn("name",
+							dev.sqlapp.data.db.datatype.DataType.VARCHAR, 5L, null, false),
+					new dev.sqlapp.data.schemas.migration.MigrationModelColumn("price",
+							dev.sqlapp.data.db.datatype.DataType.DECIMAL, 10L, 2, false),
+					new dev.sqlapp.data.schemas.migration.MigrationModelColumn("at",
+							dev.sqlapp.data.db.datatype.DataType.TIMESTAMP, null, null, false));
+			final String select = "SELECT 1 AS id, 'a' AS name, 1.5 AS price, TIMESTAMP '2026-01-01 00:00:00' AS at";
+			final var first = new MigrationModel("item", null, select, Materialization.TABLE, Map.of(), declared,
+					List.of("ID"));
+			final var second = new MigrationModel("item", null, select, Materialization.TABLE, Map.of(),
+					List.of(column, new dev.sqlapp.data.schemas.migration.MigrationModelColumn("name",
+							dev.sqlapp.data.db.datatype.DataType.VARCHAR, 6L, null, false), declared.get(2),
+							declared.get(3)),
+					List.of("ID"));
+			final var executor = MigrationModelExecutorResolver.resolve(c);
+			c.setAutoCommit(false);
+			executor.beginRun(c, List.of(first), rebuild);
+			executor.materialize(c, first, select);
+			assertEquals(null, executor.buildNote(first));
+			c.commit();
+			sql(c, "CREATE INDEX by_name ON item(name)", "COMMENT ON TABLE item IS 'mine'");
+			// The declaration still matches what DuckDB stored.
+			assertEquals(List.of(), executor.reviewModels(c, List.of(first), rebuild));
+			// Only the length check differs.
+			final var review = executor.reviewModels(c, List.of(second), rebuild);
+			assertEquals(1, review.size());
+			assertTrue(review.getFirst().contains("index by_name") && review.getFirst().contains("table comment"),
+					review.toString());
+			executor.beginRun(c, List.of(second), rebuild);
+			executor.materialize(c, second, select);
+			assertTrue(executor.buildNote(second).startsWith("rebuilt "), executor.buildNote(second));
+			c.commit();
+			sql(c, "CREATE VIEW reader AS SELECT name FROM main.item");
+			final var affected = executor.reviewModels(c, List.of(first), rebuild).getFirst();
+			assertTrue(affected.contains("may affect [view") && affected.contains("reader"), affected);
+			c.rollback();
+		}
+	}
+
+	private static void sql(final Connection connection, final String... texts) throws SQLException {
+		try (var statement = connection.createStatement()) {
+			for (final String text : texts) {
+				statement.execute(text);
+			}
+		}
+	}
+
+	private static List<String> strings(final Connection connection, final String sql) throws SQLException {
+		return query(connection, sql).stream()
+				.map(row -> row.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining("|"))).toList();
 	}
 }

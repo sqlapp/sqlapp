@@ -187,6 +187,8 @@ On DuckDB:
 | `incremental` | `INSERT ... ON CONFLICT DO UPDATE` | Merges new rows by primary key; see [Incremental models](#incremental-models) |
 
 A relation that changes between view and table is dropped and recreated.
+Every full build creates a table again, so indexes and comments added to it are
+lost. [`rebuildStructure`](#structural-rebuild) reviews such changes.
 
 A DuckDB run is one transaction. The models are built in dependency order, then every
 [data test](#data-tests) runs on the same connection, and the transaction is
@@ -1018,7 +1020,8 @@ snapshot of the inputs.
 ### Structural rebuild {#structural-rebuild}
 
 Set `rebuildStructure` to let a run drop and recreate an output whose kind or
-structure changed. It is off by default and supported on PostgreSQL and SQL Server.
+structure changed. It is off by default and supported on PostgreSQL, SQL Server,
+AlloyDB, openGauss, SQLite and DuckDB.
 The [SQL Server section](#sql-server-models) lists its dependency and safety boundaries;
 the PostgreSQL-specific catalog examples below remain applicable to PostgreSQL.
 
@@ -1064,6 +1067,25 @@ An incremental model that needs a rebuild needs `fullRefresh` as well. AlloyDB
 supports `rebuildStructure` too; it is verified on AlloyDB Omni 15, 16 and 17.
 YugabyteDB, CockroachDB and Aurora PostgreSQL reject it until it is verified on
 them.
+
+SQLite and DuckDB do not record which views read a table. There the run searches
+the definitions of views and of triggers on other tables for the name of the
+output, following views over views. The search can also find one that only has a
+column of that name, so being found does not refuse the rebuild by itself.
+
+- **SQLite** keeps rejecting a structural change without the option, now before
+  any output changes. A rebuild loses the indexes of the output. After the last
+  model, the run compiles the found triggers and the found views that no selected
+  model builds, and rolls back when one that worked before no longer does.
+- **DuckDB** recreates outputs even without the option, as described in
+  [Materialization and transactions](#materialization-and-transactions). With the
+  option, a change of kind, columns, types, primary key or declared lengths is
+  reviewed first, refused while a foreign key refers to the output, and reported
+  with the indexes, triggers and comments it loses and the views and
+  triggers it may affect. Check those after the run; DuckDB cannot check them
+  inside it. DuckDB itself refuses to drop a table that a trigger reads or
+  writes, with or without the option. Other
+  engines use the option to allow a change; on DuckDB it adds the report.
 
 ### Privileges {#privileges}
 
@@ -1174,11 +1196,20 @@ MigrationModelRunner.run(connection, plan, MigrationModelRunner.Options.DEFAULT)
 - `MigrationTransformPlan.selectWithDownstream` selects steps or models and
   everything downstream of them.
 
-Tree steps run on PostgreSQL, AlloyDB and SQL Server; AlloyDB is verified on
+Tree steps run on PostgreSQL, AlloyDB, openGauss, SQL Server,
+[SQLite](#sqlite-execution) and DuckDB; AlloyDB is verified on
 AlloyDB Omni 15, 16 and 17, and SQL Server on SQL Server 2022 (see
 [SQL Server models](#sql-server-models)). Other engines, including YugabyteDB,
 CockroachDB and Aurora PostgreSQL, reject a plan with steps before any change. The model YAML, `executeMigrationModels` and `runMigrationPipeline` can
 declare steps too; see [Tree steps in YAML](#tree-steps-in-yaml).
+
+On DuckDB a step has no savepoint; a failure rolls back the run. DuckDB cannot
+delete rows that a foreign key references in the transaction that deletes the
+referencing rows. When written tables reference each other, `REPLACE` therefore
+drops and creates those tables again from the definitions DuckDB keeps, with
+their indexes and comments, and fails the run if a definition differs
+afterwards. Other tables are emptied with `DELETE`. Foreign keys from tables that
+the step does not write, and triggers on the written tables, refuse `REPLACE`.
 
 ### Tree steps in YAML {#tree-steps-in-yaml}
 
@@ -1398,6 +1429,7 @@ before evaluating models. Undeclared outputs use STRICT ANY to preserve native
 storage classes. Declared scalar types are checked before publication; exact
 decimal and temporal declarations require supported explicit projections.
 TRUNCATE, custom lock timeouts and attached-database outputs are rejected.
+[`rebuildStructure`](#structural-rebuild) and [tree steps](#tree-steps) are supported.
 See the [SQLite Transform guide](../../sqlapp-core-sqlite/README.md#sqlapp-transform)
 for type, ownership, parameter, concurrency and rollback details.
 

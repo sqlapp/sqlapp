@@ -90,11 +90,24 @@ AUTOとDELETEは既存表をDELETE／INSERTで再投入します。増分モデ�
 
 各オブジェクトのCREATE定義に所有権トークンを保持します。
 mainの予約表`_sqlapp_transform_state`に、保存された正確な定義、列・キーの契約、リネージを記録します。
-管理対象外、削除・名前変更済み、種別変更済み、構造変更済みの出力は拒否します。
+管理対象外、削除・名前変更済み、外部で変更済みの出力は拒否します。
+種類、列、型、キーが出力と異なるモデルも、`rebuildStructure`を指定しない限り拒否します。
 追加されたトリガー（TEMPトリガーを含む）と参照元・参照先の外部キーも拒否します。
 フルリフレッシュは行とリネージを置換し、列やキーを暗黙に変更しません。リネージの変更にはフルリフレッシュが必要です。
 所有権のメタデータやCREATEのマーカーは編集しないでください。
 同じ宣言列・キーを持つ既存の管理対象TABLEは、明示的なフルリフレッシュでリネージを確定し、INCREMENTALとして引き継げます。
+
+`rebuildStructure`を指定すると、このような出力をDROPして作り直します。出力の索引は失われます。
+SQLiteはビューの依存関係を記録しないので、出力に触れるビューとトリガーは定義の中の名前で探します。
+見つかったトリガーと、見つかったビューのうち選択したモデルが構築しないものは、最後のモデルの後に
+コンパイルし、それまで動いていたものが動かなくなっていればロールバックします。この確認では何も実行しません。
+増分モデルにはフルリフレッシュも必要です。
+[構造再構築](../docs/gradle-plugin/migration-models.md#structural-rebuild)を参照してください。
+
+[ツリーステップ](../docs/gradle-plugin/migration-models.md#tree-steps)は、mainにある既存の通常のテーブルに書き込み、
+ステップごとにセーブポイントを使います。`REPLACE`は子から順に削除します。トリガー、他のテーブルからの外部キー、
+外部キーの循環があれば、`PRAGMA foreign_keys`の設定にかかわらず拒否します。SQLiteが外部キーを検査するのは、
+接続でこのPRAGMAをONにした場合だけで、実行は設定を変更しません。
 
 モデルのクエリを評価する前に、SQLiteのDB書き込みロックを取得します。
 同時書き込みや古いスナップショットの昇格はSQLITE_BUSYで失敗する場合があります。
@@ -111,7 +124,7 @@ executorを直接使う場合は、モデルを検証して自動コミットを
 ```shell
 ./gradlew :sqlapp-core-sqlite:test --tests '*SqliteMigrationModelExecutorTest'
 ./gradlew :sqlapp-core-sqlite:test
-./gradlew :sqlapp-command:test --tests '*SqliteMigrationModelsTest'
+./gradlew :sqlapp-command:test --tests '*SqliteMigrationModelsTest' --tests '*EmbeddedMigrationTransformTest'
 ./gradlew :sqlapp-command:test --tests '*migration.model.*Test' --tests '*RunMigrationPipeline*Test'
 ./gradlew :sqlapp-gradle-plugin:test --tests '*MigrationModelReplacementTaskTest'
 ```
