@@ -156,12 +156,64 @@ class TableSvgRelationTest {
 		write("parent-end-" + marker + ".svg", new TableSvgCreator(SVGDrawMode.NORMAL).generateSvg(tables).getImage());
 	}
 
+	@Test
+	void childEndFollowsTheUniquenessOfTheForeignKey() throws Exception {
+		Table parent = table("PARENT", "ID");
+		// The foreign key column is unique, or the primary key: at most one child.
+		Table unique = table("UNIQUE_CHILD", "ID", "A");
+		unique.getConstraints().addUniqueConstraint("UK_A", unique.getColumns().get("A"));
+		Table shared = table("SHARED_KEY", "A");
+		Table many = table("MANY_CHILD", "ID", "A");
+		// Unique only together with another column: still many.
+		Table partly = table("PARTLY_UNIQUE", "ID", "A", "B");
+		partly.getConstraints().addUniqueConstraint("UK_AB", partly.getColumns().get("A"),
+				partly.getColumns().get("B"));
+		for (Table child : List.of(unique, shared, many, partly)) {
+			child.getConstraints().addForeignKeyConstraint("FK_" + child.getName(), child.getColumns().get("A"),
+					parent.getColumns().get("ID"));
+			boolean one = child == unique || child == shared;
+			List<Table> tables = List.of(parent, child);
+			assertEquals(List.of("url(#sqlapp-elk-" + (one ? "zeroOrOneEnd" : "many") + ")"),
+					markers(tables, "marker-end"), child.getName());
+			assertTrue(relationLine(new TableSvgCreator(SVGDrawMode.NORMAL).generateMermaid(tables),
+					"FK_" + child.getName()).contains(one ? "o| " : "o{ "), child.getName());
+			Schema a = new Schema("A");
+			a.getTables().add(parent.clone());
+			Schema b = new Schema("B");
+			Table copy = table(child.getName(), "ID", "A");
+			if (one) {
+				copy.getConstraints().addUniqueConstraint("UK", copy.getColumns().get("A"));
+			}
+			copy.getConstraints().addForeignKeyConstraint("FK", copy.getColumns().get("A"),
+					a.getTables().get("PARENT").getColumns().get("ID"));
+			b.getTables().add(copy);
+			assertTrue(
+					new TableSvgCreator(SVGDrawMode.NORMAL).generateSchemaSvg(List.of(a, b)).getImage()
+							.contains("marker-end='url(#sqlapp-elk-" + (one ? "zeroOrOneEnd" : "manyAuto") + ")'"),
+					"cross-schema relation");
+		}
+		write("child-end.svg", new TableSvgCreator(SVGDrawMode.NORMAL)
+				.generateSvg(List.of(parent, unique, shared, many, partly)).getImage());
+		// Two foreign keys on one unique column share the row and use compact markers.
+		Table other = table("OTHER_PARENT", "ID");
+		unique.getConstraints().addForeignKeyConstraint("FK_OTHER", unique.getColumns().get("A"),
+				other.getColumns().get("ID"));
+		List<Table> crowded = List.of(parent, other, unique);
+		assertEquals(java.util.Collections.nCopies(2, "url(#sqlapp-elk-zeroOrOneEndCompact)"),
+				markers(crowded, "marker-end"));
+		write("child-end-compact.svg", new TableSvgCreator(SVGDrawMode.NORMAL).generateSvg(crowded).getImage());
+	}
+
 	private static List<String> parentMarkers(List<Table> tables) throws Exception {
+		return markers(tables, "marker-start");
+	}
+
+	private static List<String> markers(List<Table> tables, String attribute) throws Exception {
 		Document document = parse(new TableSvgCreator(SVGDrawMode.NORMAL).generateSvg(tables).getImage());
 		Set<String> ids = new HashSet<>();
 		elements(document, SVG, "marker").forEach(e -> ids.add("url(#" + e.getAttribute("id") + ")"));
-		List<String> result = elements(document, SVG, "path").stream().filter(e -> e.hasAttribute("marker-start"))
-				.map(e -> e.getAttribute("marker-start")).toList();
+		List<String> result = elements(document, SVG, "path").stream().filter(e -> e.hasAttribute(attribute))
+				.map(e -> e.getAttribute(attribute)).toList();
 		assertTrue(ids.containsAll(result), "every marker is defined");
 		return result;
 	}

@@ -135,8 +135,7 @@ public class TableMermaidCreator {
 					continue;
 				}
 				boolean required = isParentRequired(fk);
-				boolean unique = !fk.getColumns().isEmpty() && !table.getConstraints()
-						.getUniqueConstraints(fk.getColumns().toArray(Column[]::new)).isEmpty();
+				boolean unique = isChildUnique(table, fk);
 				boolean identifying = !fk.getColumns().isEmpty()
 						&& fk.getColumns().stream().allMatch(Column::isPrimaryKey);
 				result.append("    ").append(parent).append(required ? " ||" : " |o").append(identifying ? "--" : "..")
@@ -172,6 +171,15 @@ public class TableMermaidCreator {
 	 */
 	static boolean isParentRequired(ForeignKeyConstraint fk) {
 		return !fk.getColumns().isEmpty() && fk.getColumns().stream().allMatch(Column::isNotNull);
+	}
+
+	/**
+	 * Whether a parent row has at most one referencing row, because the foreign key
+	 * columns are unique in the referencing table.
+	 */
+	static boolean isChildUnique(Table table, ForeignKeyConstraint fk) {
+		return !fk.getColumns().isEmpty() && !table.getConstraints()
+				.getUniqueConstraints(fk.getColumns().toArray(Column[]::new)).isEmpty();
 	}
 
 	private static boolean appendStructuralLegend(StringBuilder result, boolean written) {
