@@ -2,12 +2,12 @@
 
 [ドキュメント索引](../README.md) · [開発者向け索引](README.md)
 
-状態: フェーズ 1 と、フェーズ 2 の周回のルールは実装済みです(2026-12-26)。[利用者向けガイド](../gradle-plugin/database-health.md)を
+状態: フェーズ 1 と、フェーズ 2 の周回と制約のルールは実装済みです(2026-12-26)。[利用者向けガイド](../gradle-plugin/database-health.md)を
 参照してください。残りは提案です。
 
 `checkDatabaseHealth` は、稼働中のデータベースのカタログを読み、障害につながりやすい状態を報告します。
 対象は、値を使い切りつつあるシーケンスと IDENTITY 列、存在しているのにデータベースが使っていない索引、
-およびトランザクション ID の周回が近い PostgreSQL のデータベースです。何も変更せず、変更の実行を自分から提案することもありません。
+検証されていない制約、およびトランザクション ID の周回が近い PostgreSQL のデータベースです。何も変更せず、変更の実行を自分から提案することもありません。
 
 [DDL リスク診断](ddl-risk-diagnostics-design.md)の診断モデルと、
 [スキーマドリフトの一致検査](schema-drift-match-check-design.md)を土台にします。
@@ -37,6 +37,8 @@
 | `HLT005` | パーティションテーブルの索引が未完成。アタッチされた索引がないパーティションがある | `INFO` | 対応 | 該当なし |
 | `HLT006` | データベースがトランザクション ID またはマルチトランザクション ID の `wraparoundWarnAtPercent` 以上を使っている | `WARNING` | 対応 | 該当なし |
 | `HLT007` | 同じく `wraparoundErrorAtPercent` 以上を使っている | `ERROR` | 対応 | 該当なし |
+| `HLT008` | 制約が新しい行には適用されるが、既存の行については検証されていない | `WARNING` | 対応 | 対応 |
+| `HLT009` | 制約がどの行にも強制されていない | `INFO` | 18 以降 | 対応 |
 
 しきい値 2 つを 2 つのルールにしたのは、`DiagnosticRule` の既定の重大度が 1 つで、重大度の上書きや抑止が
 ルール単位で効くためです。1 つのルールにすると、上書きで両方の段階が同じ重大度になります。1 つの
@@ -94,6 +96,20 @@ IDENTITY 値を `long` で持つため、最後の値を払い出した `bigint`
 
 **SQL Server。** ユーザーテーブルとビューの `sys.indexes.is_disabled = 1` です。クラスター化索引の場合は
 テーブルにアクセスできなくなるので、理由にその旨を書きます。
+
+## 制約の状態 {#constraint-states}
+
+- **2 つのルール。** 検証されていない制約の多くは、2 段階の変更や一括ロードの残りです。強制されていない制約は、
+  カタログに記録された決定なので、情報にとどめます。
+- **PostgreSQL。** テーブルとドメインの CHECK、外部キー、NOT NULL の制約について、`pg_constraint.convalidated` と、
+  18 以降の `conenforced` を読みます。強制されていない制約は検証もされていませんが、報告するのは `HLT009` だけです。
+  `conislocal = false` の行は除きます。親テーブルから来た制約で、参照先のパーティションごとに作られる内部の外部キーの
+  行も含みます。親を検証すれば、これらも検証されます。
+- **SQL Server。** `sys.foreign_keys` と `sys.check_constraints` の `is_disabled` と `is_not_trusted` を読みます。
+  無効化された制約は信頼もされていませんが、報告するのは `HLT009` だけです。`NOT FOR REPLICATION` の制約は、
+  `WITH CHECK CHECK CONSTRAINT` の後も信頼されないままなので(SQL Server 2022 で確認)、`HLT008` の対象外です。
+- **検査しないもの。** カタログビューしか読まないため、実際に違反する行があるかどうかは調べません。トリガーを
+  無効にした PostgreSQL の外部キーも対象外です。
 
 ## トランザクション ID の周回 {#transaction-id-wraparound}
 
@@ -155,7 +171,7 @@ checkDatabaseHealth {
 |---|---|---|
 | `rules` | そのデータベースが対応する全ルール | 検査するルール ID |
 | `schemas` | 全ユーザースキーマ | スキーマ名または `*` を使うパターン |
-| `excludeObjects` | なし | `schema.sequence`、`schema.table`、`schema.table.index`(または `.column`)の名前か `*` を使うパターン。周回のルールではデータベースの名前 |
+| `excludeObjects` | なし | `schema.sequence`、`schema.table`、`schema.table.index`(または `.constraint`、`.column`)の名前か `*` を使うパターン。周回のルールではデータベースの名前 |
 | `warnAtPercent` | `70` | `HLT001` のしきい値 |
 | `errorAtPercent` | `85` | `HLT002` のしきい値。`warnAtPercent` より大きく 100 以下 |
 | `wraparoundWarnAtPercent` | `50` | `HLT006` のしきい値 |
@@ -186,8 +202,7 @@ checkDatabaseHealth {
 ## フェーズ {#phases}
 
 1. PostgreSQL と SQL Server の `HLT001` から `HLT005`。
-2. PostgreSQL の `HLT006` と `HLT007` は実装済み。次は、検証されていない制約(意図して強制していない制約とは
-   区別する)、MySQL と Oracle。
+2. `HLT006` から `HLT009` は実装済み。次は MySQL と Oracle。
 
 重複、冗長、未使用の索引は、この検査のルールではなく、独立した
 [索引の利用状況レポート](index-usage-report-design.md)で扱います。読み取りのない索引は手がかりであって、

@@ -24,7 +24,7 @@ import lombok.Setter;
 /**
  * Checks a live database for states that tend to become an outage: sequences
  * and identity columns that run out of values, indexes that the database does
- * not use, and transaction ID wraparound. Only catalog views are read; nothing is changed.
+ * not use, constraints that are not validated, and transaction ID wraparound. Only catalog views are read; nothing is changed.
  * <p>
  * Only the {@link #getDataSource() data source} is required. The reports are
  * written before the command fails. A failed policy throws a

@@ -5,6 +5,7 @@
 
 - 値を使い切りつつあるシーケンスと IDENTITY 列
 - 存在しているのにデータベースが使っていない索引(並行作成に失敗したもの、無効化されたもの)
+- 既存の行が違反しているかもしれない制約と、まったく強制されていない制約
 - トランザクション ID の周回が近い PostgreSQL のデータベース(周回の直前に、サーバーはすべての書き込みを拒否します)
 
 カタログビューを読むだけで、何も変更しません。`planMaintenance` と `applyMaintenance` とは別のタスクです。
@@ -47,6 +48,8 @@ checkDatabaseHealth {
 | `HLT005` | パーティションテーブルの索引に、アタッチされていないパーティションがある | `INFO` | PostgreSQL |
 | `HLT006` | トランザクション ID またはマルチトランザクション ID を `wraparoundWarnAtPercent` 以上使っている | `WARNING` | PostgreSQL |
 | `HLT007` | 同じく `wraparoundErrorAtPercent` 以上使っている | `ERROR` | PostgreSQL |
+| `HLT008` | 外部キー、CHECK、NOT NULL の制約が検証されていない。既存の行が違反している可能性がある | `WARNING` | 両方 |
+| `HLT009` | 制約が無効化されている、または `NOT ENFORCED` である。どの行も検査されない | `INFO` | 両方 |
 
 シーケンスの上限は、シーケンス自身の範囲と、値を入れる列の型の範囲のうち最も狭いものです。`integer` 列に
 値を入れる `bigint` シーケンスは、列の上限に近づいた時点で報告します。分かるのは `DEFAULT` がその
@@ -54,6 +57,19 @@ checkDatabaseHealth {
 自身の範囲だけで検査し、検出結果にその旨を書きます。
 
 別のセッションが作成中の索引は報告しません。
+
+### 制約 {#constraints}
+
+`HLT008` は、2 段階の変更や一括ロードの後に残った制約を見つけます。PostgreSQL では `NOT VALID` で追加した制約、
+SQL Server では `WITH NOCHECK` で追加した制約や、`WITH CHECK` なしで有効に戻した制約です。新しい行は検査されますが、
+既存の行は検査されておらず、オプティマイザーも制約を利用できません。検出結果には、検証に使う文を載せます。
+その文はテーブル全体を読み、違反する行があると失敗するので、先に違反する行を探してください。
+
+`HLT009` は、意図して強制していない場合もあるため、情報として扱います。問題として扱うには、ポリシーファイルの
+`ruleSeverities` で重大度を上げてください。
+
+継承した制約やパーティションに引き継がれた制約は、親について 1 回だけ報告します。SQL Server の
+`NOT FOR REPLICATION` の制約は、検証してもサーバーが信頼しないため、未検証としては報告しません。
 
 ### トランザクション ID の周回 {#transaction-id-wraparound}
 
@@ -74,7 +90,7 @@ checkDatabaseHealth {
 |---|---|---|
 | `rules` | そのデータベースが対応する全ルール | 検査するルール ID。対応していないルールを明示するとタスクは失敗する |
 | `schemas` | 全ユーザースキーマ | スキーマ名または `*` を使うパターン |
-| `excludeObjects` | なし | `schema.sequence`、`schema.table`、`schema.table.index`、`schema.table.column` の名前または `*` を使うパターン。`HLT006` と `HLT007` ではデータベースの名前 |
+| `excludeObjects` | なし | `schema.sequence`、`schema.table`、`schema.table.index`、`schema.table.constraint`、`schema.table.column` の名前または `*` を使うパターン。`HLT006` と `HLT007` ではデータベースの名前 |
 | `warnAtPercent` | `70` | `HLT001` のしきい値 |
 | `errorAtPercent` | `85` | `HLT002` のしきい値。`warnAtPercent` より大きく 100 以下 |
 | `wraparoundWarnAtPercent` | `50` | `HLT006` のしきい値。2,147,483,648 個の ID に対する割合 |
@@ -94,7 +110,7 @@ checkDatabaseHealth {
 既定でタスクは失敗します。
 
 - **PostgreSQL:** シーケンスの最終値を読むには、そのシーケンスの `SELECT` または `USAGE` が必要です。
-  ロール `pg_read_all_data`(PostgreSQL 14 以降)があれば、全シーケンスを読めます。索引と周回のルールに
+  ロール `pg_read_all_data`(PostgreSQL 14 以降)があれば、全シーケンスを読めます。索引、制約、周回のルールに
   権限は不要です。
 - **SQL Server:** カタログビューは、ユーザーに見えないオブジェクトをエラーなしで省きます。データベースの
   `VIEW DEFINITION` を付与してください。ほかの権限は不要です。

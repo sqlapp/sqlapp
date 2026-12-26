@@ -77,10 +77,23 @@ class SqlServerHealthCheckDockerTest {
 				statement.execute("ALTER INDEX ix_v ON dbo.healthy DISABLE");
 				statement.execute("CREATE TABLE dbo.dead (id int CONSTRAINT pk_dead PRIMARY KEY)");
 				statement.execute("ALTER INDEX pk_dead ON dbo.dead DISABLE");
+				statement.execute("CREATE TABLE dbo.child (id int CONSTRAINT fk_ok REFERENCES dbo.healthy (id), v int)");
+				statement.execute("INSERT INTO dbo.child VALUES (NULL, 1)");
+				statement.execute("ALTER TABLE dbo.child WITH NOCHECK ADD CONSTRAINT ck_old CHECK (v > 5)");
+				statement.execute("ALTER TABLE dbo.child ADD CONSTRAINT fk_off FOREIGN KEY (id) REFERENCES dbo.healthy (id)");
+				statement.execute("ALTER TABLE dbo.child NOCHECK CONSTRAINT fk_off");
+				// enabled again without a validation: the usual remainder of a bulk load
+				statement.execute("ALTER TABLE dbo.child ADD CONSTRAINT fk_back FOREIGN KEY (id) REFERENCES dbo.healthy (id)");
+				statement.execute("ALTER TABLE dbo.child NOCHECK CONSTRAINT fk_back");
+				statement.execute("ALTER TABLE dbo.child CHECK CONSTRAINT fk_back");
+				// never trusted, whatever is done
+				statement.execute("ALTER TABLE dbo.child ADD CONSTRAINT fk_replication FOREIGN KEY (id) "
+						+ "REFERENCES dbo.healthy (id) NOT FOR REPLICATION");
 
 				final HealthCheckResult result = check(connection);
 				assertEquals(List.of("HLT001 wide", "HLT002 big.id", "HLT002 gone.id", "HLT002 tiny.id",
-						"HLT004 dead.pk_dead", "HLT004 healthy.ix_v"), findings(result));
+						"HLT004 dead.pk_dead", "HLT004 healthy.ix_v", "HLT008 child.ck_old", "HLT008 child.fk_back",
+						"HLT009 child.fk_off"), findings(result));
 				assertTrue(result.indeterminate().isEmpty(), result.indeterminate().toString());
 				assertTrue(result.findings().stream().filter(finding -> "pk_dead".equals(finding.target().name()))
 						.allMatch(finding -> finding.reason().contains("clustered index")));
@@ -94,7 +107,7 @@ class SqlServerHealthCheckDockerTest {
 					final HealthCheckResult hidden = check(limited);
 					assertTrue(hidden.findings().isEmpty(), "the rows are missing without an error");
 					assertFalse(hidden.policyPassed());
-					assertEquals(3, hidden.indeterminate().size());
+					assertEquals(5, hidden.indeterminate().size());
 					assertEquals(HealthRuleCoverage.Status.INCOMPLETE, hidden.coverage().getFirst().status());
 				}
 				statement.execute("GRANT VIEW DEFINITION TO limited");
@@ -103,6 +116,11 @@ class SqlServerHealthCheckDockerTest {
 					assertEquals(findings(result), findings(visible));
 					assertTrue(visible.indeterminate().isEmpty());
 				}
+
+				statement.execute("UPDATE dbo.child SET v = 6");
+				statement.execute("ALTER TABLE dbo.child WITH CHECK CHECK CONSTRAINT ALL");
+				assertTrue(findings(check(connection)).stream().noneMatch(text -> text.contains(" child.")),
+						"the action of the findings resolves them");
 
 				// A default without a schema is resolved only when the name is unique.
 				statement.execute("CREATE SEQUENCE dbo.[odd]]x] AS bigint START WITH 2000000000");

@@ -28,6 +28,17 @@ public interface HealthCatalogReader {
 	CatalogRead<IndexState> readIndexes(Connection connection, int timeoutSeconds) throws SQLException;
 
 	/**
+	 * Called only when {@link #supportedRules()} has a constraint rule.
+	 *
+	 * @param timeoutSeconds timeout of each statement; 0 for none
+	 * @return the constraints of user tables that can be in another state than valid
+	 */
+	default CatalogRead<ConstraintState> readConstraints(final Connection connection, final int timeoutSeconds)
+			throws SQLException {
+		throw new UnsupportedOperationException("The constraint rules are not supported.");
+	}
+
+	/**
 	 * Called only when {@link #supportedRules()} has a wraparound rule.
 	 *
 	 * @param timeoutSeconds timeout of each statement; 0 for none

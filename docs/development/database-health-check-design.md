@@ -2,12 +2,13 @@
 
 [Documentation index](../README.md) · [Development index](README.md)
 
-Status: Phase 1 and the wraparound rules of Phase 2 are implemented (2026-12-26); see the
+Status: Phase 1 and the wraparound and constraint rules of Phase 2 are implemented (2026-12-26); see the
 [user guide](../gradle-plugin/database-health.md). The rest is a proposal.
 
 `checkDatabaseHealth` reads the catalog of a live database and reports states
 that tend to become an outage: sequences and identity columns that run out of
-values, indexes that exist but are not used by the database, and PostgreSQL
+values, indexes that exist but are not used by the database, constraints that are
+not validated, and PostgreSQL
 databases that approach transaction ID wraparound. It changes nothing and never proposes to run a change itself.
 
 Builds on the diagnostic model of [DDL risk diagnostics](ddl-risk-diagnostics-design.md)
@@ -41,6 +42,8 @@ Ruleset `sqlapp-health`, version 1. Rule IDs are never changed or reused.
 | `HLT005` | The index of a partitioned table is incomplete: not every partition has an attached index | `INFO` | Yes | Not applicable |
 | `HLT006` | A database has used at least `wraparoundWarnAtPercent` of its transaction IDs or multixact IDs | `WARNING` | Yes | Not applicable |
 | `HLT007` | A database has used at least `wraparoundErrorAtPercent` of them | `ERROR` | Yes | Not applicable |
+| `HLT008` | A constraint is checked for new rows but not validated for the existing ones | `WARNING` | Yes | Yes |
+| `HLT009` | A constraint is not enforced for any row | `INFO` | From 18 | Yes |
 
 Two thresholds are two rules because a `DiagnosticRule` has one default
 severity, and a severity override or suppression applies to a rule: with one
@@ -118,6 +121,24 @@ reported.
 **SQL Server.** `sys.indexes.is_disabled = 1` on user tables and views. The reason
 says so when the index is clustered, because the table is then not accessible.
 
+## Constraint states
+
+- **Two rules.** An unvalidated constraint is mostly the remainder of a change in two
+  steps or of a bulk load. A constraint that is not enforced is a decision that the
+  catalog records, so it is only an information.
+- **PostgreSQL.** `pg_constraint.convalidated` of check, foreign key and not-null
+  constraints of tables and domains, and `conenforced` from 18. A constraint that is
+  not enforced is also not validated; only `HLT009` is reported. Rows with
+  `conislocal = false` are left out: they come from a parent table, also the internal
+  foreign key rows for the partitions of the referenced table. Validating the parent
+  includes them.
+- **SQL Server.** `is_disabled` and `is_not_trusted` of `sys.foreign_keys` and
+  `sys.check_constraints`. A disabled constraint is also not trusted; only `HLT009` is
+  reported. With `NOT FOR REPLICATION` a constraint stays not trusted even after
+  `WITH CHECK CHECK CONSTRAINT` (checked on SQL Server 2022), so `HLT008` does not apply.
+- **Not checked.** Whether a row violates the constraint, as only catalog views are read,
+  and PostgreSQL foreign keys whose triggers are disabled.
+
 ## Transaction ID wraparound
 
 - **Measure.** The age of `pg_database.datfrozenxid` and `datminmxid` in percent of
@@ -187,7 +208,7 @@ checkDatabaseHealth {
 |---|---|---|
 | `rules` | every rule the database supports | Rule IDs to check |
 | `schemas` | every user schema | Schema names or `*` patterns |
-| `excludeObjects` | none | Names or `*` patterns of `schema.sequence`, `schema.table` or `schema.table.index` (or `.column`), or of a database for the wraparound rules |
+| `excludeObjects` | none | Names or `*` patterns of `schema.sequence`, `schema.table` or `schema.table.index` (or `.constraint`, `.column`), or of a database for the wraparound rules |
 | `warnAtPercent` | `70` | Threshold of `HLT001` |
 | `errorAtPercent` | `85` | Threshold of `HLT002`; greater than `warnAtPercent`, at most 100 |
 | `wraparoundWarnAtPercent` | `50` | Threshold of `HLT006` |
@@ -220,9 +241,7 @@ No module dependency is added.
 ## Phases
 
 1. `HLT001` to `HLT005` on PostgreSQL and SQL Server.
-2. `HLT006` and `HLT007` on PostgreSQL are implemented. Next: constraints that are not
-   validated, kept apart from constraints that are not enforced on purpose; MySQL
-   and Oracle.
+2. `HLT006` to `HLT009` are implemented. Next: MySQL and Oracle.
 
 Duplicate, redundant and unused indexes are not rules of this check but the separate
 [index usage report](index-usage-report-design.md), because an index without reads is

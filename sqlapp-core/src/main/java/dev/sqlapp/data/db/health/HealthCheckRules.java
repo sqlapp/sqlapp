@@ -44,8 +44,17 @@ public final class HealthCheckRules {
 	public static final DiagnosticRule WRAPAROUND_ERROR = rule("HLT007", DiagnosticSeverity.ERROR,
 			"Database is close to transaction ID wraparound");
 
+	/** Existing rows can violate the constraint. */
+	public static final DiagnosticRule CONSTRAINT_NOT_VALIDATED = rule("HLT008", DiagnosticSeverity.WARNING,
+			"Constraint is not validated for the existing rows");
+
+	/** Constraint without effect, which can be intended. */
+	public static final DiagnosticRule CONSTRAINT_NOT_ENFORCED = rule("HLT009", DiagnosticSeverity.INFO,
+			"Constraint is not enforced");
+
 	public static final List<DiagnosticRule> ALL = List.of(SEQUENCE_USAGE_WARNING, SEQUENCE_USAGE_ERROR, INVALID_INDEX,
-			DISABLED_INDEX, INCOMPLETE_PARTITIONED_INDEX, WRAPAROUND_WARNING, WRAPAROUND_ERROR);
+			DISABLED_INDEX, INCOMPLETE_PARTITIONED_INDEX, WRAPAROUND_WARNING, WRAPAROUND_ERROR,
+			CONSTRAINT_NOT_VALIDATED, CONSTRAINT_NOT_ENFORCED);
 
 	private HealthCheckRules() {
 	}

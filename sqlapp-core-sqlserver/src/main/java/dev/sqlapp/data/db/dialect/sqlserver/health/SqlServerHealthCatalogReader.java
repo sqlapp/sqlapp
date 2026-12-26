@@ -12,6 +12,7 @@ import java.util.Set;
 
 import dev.sqlapp.data.db.health.CatalogRead;
 import dev.sqlapp.data.db.health.ColumnRange;
+import dev.sqlapp.data.db.health.ConstraintState;
 import dev.sqlapp.data.db.health.HealthCatalogReader;
 import dev.sqlapp.data.db.health.HealthCheckRules;
 import dev.sqlapp.data.db.health.IndexState;
@@ -51,6 +52,19 @@ public class SqlServerHealthCatalogReader implements HealthCatalogReader {
 			+ "JOIN sys.objects o ON o.object_id = i.object_id JOIN sys.schemas s ON s.schema_id = o.schema_id "
 			+ "WHERE o.type IN ('U', 'V') AND o.is_ms_shipped = 0 AND i.index_id > 0 AND i.is_hypothetical = 0 "
 			+ "ORDER BY s.name, o.name, i.index_id";
+
+	/**
+	 * A constraint with NOT FOR REPLICATION is never trusted, also after a
+	 * validation, so this state is not reported for it.
+	 */
+	static final String CONSTRAINTS = "SELECT s.name AS table_schema, t.name AS table_name, c.name AS constraint_name, "
+			+ "c.kind, c.is_disabled, CASE WHEN c.is_not_for_replication = 1 THEN 0 ELSE c.is_not_trusted END "
+			+ "AS not_validated FROM (SELECT f.name, f.parent_object_id, f.is_ms_shipped, f.is_disabled, "
+			+ "f.is_not_trusted, f.is_not_for_replication, 'foreign key' AS kind FROM sys.foreign_keys f "
+			+ "UNION ALL SELECT k.name, k.parent_object_id, k.is_ms_shipped, k.is_disabled, k.is_not_trusted, "
+			+ "k.is_not_for_replication, 'check' FROM sys.check_constraints k) c "
+			+ "JOIN sys.tables t ON t.object_id = c.parent_object_id JOIN sys.schemas s ON s.schema_id = t.schema_id "
+			+ "WHERE t.is_ms_shipped = 0 AND c.is_ms_shipped = 0 ORDER BY s.name, t.name, c.name";
 
 	private record Environment(boolean complete, boolean lastUsedValue) {
 	}
@@ -101,7 +115,8 @@ public class SqlServerHealthCatalogReader implements HealthCatalogReader {
 	@Override
 	public Set<String> supportedRules() {
 		return Set.of(HealthCheckRules.SEQUENCE_USAGE_WARNING.id(), HealthCheckRules.SEQUENCE_USAGE_ERROR.id(),
-				HealthCheckRules.DISABLED_INDEX.id());
+				HealthCheckRules.DISABLED_INDEX.id(), HealthCheckRules.CONSTRAINT_NOT_VALIDATED.id(),
+				HealthCheckRules.CONSTRAINT_NOT_ENFORCED.id());
 	}
 
 	private static Environment environment(final Connection connection, final int timeoutSeconds)
@@ -228,6 +243,38 @@ public class SqlServerHealthCatalogReader implements HealthCatalogReader {
 			}
 		}
 		return new CatalogRead<>(states, List.of("sys.indexes", "sys.objects"),
+				environment.complete() ? null : HIDDEN_OBJECTS);
+	}
+
+	@Override
+	public CatalogRead<ConstraintState> readConstraints(final Connection connection, final int timeoutSeconds)
+			throws SQLException {
+		final Environment environment = environment(connection, timeoutSeconds);
+		final List<ConstraintState> states = new ArrayList<>();
+		try (Statement statement = connection.createStatement()) {
+			statement.setQueryTimeout(timeoutSeconds);
+			try (ResultSet rs = statement.executeQuery(CONSTRAINTS)) {
+				while (rs.next()) {
+					final ConstraintState.Status status;
+					String action = null;
+					if (rs.getBoolean("is_disabled")) {
+						status = ConstraintState.Status.NOT_ENFORCED;
+						action = "Check that this is intended; otherwise enable it with ALTER TABLE ... WITH CHECK CHECK "
+								+ "CONSTRAINT.";
+					} else if (rs.getBoolean("not_validated")) {
+						status = ConstraintState.Status.NOT_VALIDATED;
+						action = "Correct the rows that violate it, then run ALTER TABLE ... WITH CHECK CHECK CONSTRAINT.";
+					} else {
+						status = ConstraintState.Status.VALID;
+					}
+					states.add(new ConstraintState(
+							new DiagnosticTarget(null, rs.getString("table_schema"), "CONSTRAINT",
+									rs.getString("table_name"), rs.getString("constraint_name")),
+							rs.getString("kind"), status, action));
+				}
+			}
+		}
+		return new CatalogRead<>(states, List.of("sys.foreign_keys", "sys.check_constraints", "sys.tables"),
 				environment.complete() ? null : HIDDEN_OBJECTS);
 	}
 }

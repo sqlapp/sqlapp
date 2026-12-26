@@ -80,6 +80,7 @@ class PostgresHealthCheckDockerTest {
 					statement.execute("CREATE TABLE parts_1 PARTITION OF parts FOR VALUES FROM (1) TO (9)");
 					statement.execute("CREATE INDEX parts_v ON ONLY parts (v)");
 				}
+				constraints(statement, major);
 
 				final HealthCheckResult result = check(connection);
 				final List<String> expected = new java.util.ArrayList<>(List.of("HLT001 domain_seq",
@@ -87,7 +88,19 @@ class PostgresHealthCheckDockerTest {
 				if (major >= 11) {
 					expected.add("HLT005 parts_v");
 				}
-				assertEquals(expected, findings(result));
+				expected.addAll(List.of("HLT008 ck_domain", "HLT008 ck_old", "HLT008 ck_parent", "HLT008 fk_old"));
+				if (major >= 12) {
+					expected.add("HLT008 fk_to_parts");
+				}
+				if (major >= 18) {
+					expected.addAll(List.of("HLT008 nn_old", "HLT009 ck_documented"));
+				}
+				assertEquals(expected.stream().sorted().toList(), findings(result));
+				statement.execute("ALTER TABLE child VALIDATE CONSTRAINT ck_old");
+				statement.execute("ALTER TABLE base VALIDATE CONSTRAINT ck_parent");
+				statement.execute("ALTER DOMAIN positive VALIDATE CONSTRAINT ck_domain");
+				assertTrue(findings(check(connection)).stream().noneMatch(
+						text -> text.endsWith("ck_old") || text.endsWith("ck_parent") || text.endsWith("ck_domain")));
 				assertTrue(result.indeterminate().isEmpty(), result.indeterminate().toString());
 				assertEquals(5, result.coverage().getFirst().checkedObjects());
 				final DiagnosticFinding shared = result.findings().stream()
@@ -99,6 +112,28 @@ class PostgresHealthCheckDockerTest {
 				runningBuild(container, connection, statement, major);
 				command(container);
 			}
+		}
+	}
+
+	private static void constraints(final Statement statement, final int major) throws SQLException {
+		statement.execute("CREATE TABLE child (id int REFERENCES healthy (id), v int CHECK (v < 100))");
+		statement.execute("ALTER TABLE child ADD CONSTRAINT fk_old FOREIGN KEY (id) REFERENCES healthy (id) NOT VALID");
+		statement.execute("ALTER TABLE child ADD CONSTRAINT ck_old CHECK (v > 0) NOT VALID");
+		// reported once, for the parent
+		statement.execute("CREATE TABLE base (v int)");
+		statement.execute("CREATE TABLE derived () INHERITS (base)");
+		statement.execute("ALTER TABLE base ADD CONSTRAINT ck_parent CHECK (v > 0) NOT VALID");
+		statement.execute("CREATE DOMAIN positive AS int");
+		statement.execute("ALTER DOMAIN positive ADD CONSTRAINT ck_domain CHECK (VALUE > 0) NOT VALID");
+		if (major >= 12) {
+			statement.execute("CREATE TABLE keys (id int PRIMARY KEY) PARTITION BY RANGE (id)");
+			statement.execute("CREATE TABLE keys_1 PARTITION OF keys FOR VALUES FROM (1) TO (9)");
+			statement.execute("CREATE TABLE to_parts (id int)");
+			statement.execute("ALTER TABLE to_parts ADD CONSTRAINT fk_to_parts FOREIGN KEY (id) REFERENCES keys NOT VALID");
+		}
+		if (major >= 18) {
+			statement.execute("ALTER TABLE child ADD CONSTRAINT nn_old NOT NULL v NOT VALID");
+			statement.execute("ALTER TABLE child ADD CONSTRAINT ck_documented CHECK (v < 50) NOT ENFORCED");
 		}
 	}
 

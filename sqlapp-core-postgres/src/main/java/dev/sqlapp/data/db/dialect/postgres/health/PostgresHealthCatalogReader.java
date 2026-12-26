@@ -13,6 +13,7 @@ import java.util.Set;
 
 import dev.sqlapp.data.db.health.CatalogRead;
 import dev.sqlapp.data.db.health.ColumnRange;
+import dev.sqlapp.data.db.health.ConstraintState;
 import dev.sqlapp.data.db.health.HealthCatalogReader;
 import dev.sqlapp.data.db.health.HealthCheckRules;
 import dev.sqlapp.data.db.health.IndexState;
@@ -70,6 +71,7 @@ public class PostgresHealthCatalogReader implements HealthCatalogReader {
 	public Set<String> supportedRules() {
 		return Set.of(HealthCheckRules.SEQUENCE_USAGE_WARNING.id(), HealthCheckRules.SEQUENCE_USAGE_ERROR.id(),
 				HealthCheckRules.INVALID_INDEX.id(), HealthCheckRules.INCOMPLETE_PARTITIONED_INDEX.id(),
+				HealthCheckRules.CONSTRAINT_NOT_VALIDATED.id(), HealthCheckRules.CONSTRAINT_NOT_ENFORCED.id(),
 				HealthCheckRules.WRAPAROUND_WARNING.id(), HealthCheckRules.WRAPAROUND_ERROR.id());
 	}
 
@@ -234,6 +236,61 @@ public class PostgresHealthCatalogReader implements HealthCatalogReader {
 			}
 		}
 		return states;
+	}
+
+	// ------------------------------------------------------------ constraints
+
+	/**
+	 * Check, foreign key and, from 18, not-null constraints of tables and domains;
+	 * the other kinds are always valid. A constraint that only comes from a parent
+	 * table is left out, because validating the parent includes it. NOT ENFORCED
+	 * exists from PostgreSQL 18.
+	 */
+	static String constraintSql(final int majorVersion) {
+		return "SELECT n.nspname AS constraint_schema, COALESCE(t.relname, d.typname) AS parent_name, c.conname, "
+				+ "c.contype::text AS contype, c.convalidated, " + (majorVersion >= 18 ? "c.conenforced" : "true")
+				+ " AS enforced, c.contypid <> 0 AS on_domain FROM pg_catalog.pg_constraint c "
+				+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.connamespace "
+				+ "LEFT JOIN pg_catalog.pg_class t ON t.oid = c.conrelid "
+				+ "LEFT JOIN pg_catalog.pg_type d ON d.oid = c.contypid "
+				+ "WHERE c.contype IN ('c', 'f', 'n') AND c.conislocal AND " + USER_SCHEMAS
+				+ " ORDER BY n.nspname, parent_name, c.conname";
+	}
+
+	@Override
+	public CatalogRead<ConstraintState> readConstraints(final Connection connection, final int timeoutSeconds)
+			throws SQLException {
+		final List<ConstraintState> states = new ArrayList<>();
+		try (Statement statement = connection.createStatement()) {
+			statement.setQueryTimeout(timeoutSeconds);
+			try (ResultSet rs = statement
+					.executeQuery(constraintSql(connection.getMetaData().getDatabaseMajorVersion()))) {
+				while (rs.next()) {
+					final String alter = rs.getBoolean("on_domain") ? "ALTER DOMAIN" : "ALTER TABLE";
+					final ConstraintState.Status status;
+					String action = null;
+					if (!rs.getBoolean("enforced")) {
+						status = ConstraintState.Status.NOT_ENFORCED;
+						action = "Check that this is intended; otherwise drop the constraint and add it again without NOT "
+								+ "ENFORCED.";
+					} else if (!rs.getBoolean("convalidated")) {
+						status = ConstraintState.Status.NOT_VALIDATED;
+						action = "Correct the rows that violate it, then run " + alter + " ... VALIDATE CONSTRAINT.";
+					} else {
+						status = ConstraintState.Status.VALID;
+					}
+					states.add(new ConstraintState(
+							new DiagnosticTarget(null, rs.getString("constraint_schema"), "CONSTRAINT",
+									rs.getString("parent_name"), rs.getString("conname")),
+							switch (rs.getString("contype")) {
+							case "f" -> "foreign key";
+							case "n" -> "not-null";
+							default -> "check";
+							}, status, action));
+				}
+			}
+		}
+		return new CatalogRead<>(states, List.of("pg_constraint", "pg_class", "pg_type"), null);
 	}
 
 	// ------------------------------------------------------------- wraparound

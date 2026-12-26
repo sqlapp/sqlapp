@@ -26,8 +26,8 @@ import dev.sqlapp.data.diagnostics.VerificationStatus;
 
 /**
  * Read-only preventive check of a live database: sequences and identity columns
- * that run out of values, indexes that the database does not use, and transaction
- * ID wraparound. It reads catalog views only, never table data, and changes nothing.
+ * that run out of values, indexes that the database does not use, constraints that
+ * are not validated, and transaction ID wraparound. It reads catalog views only, never table data, and changes nothing.
  *
  * <pre>
  * HealthCheckResult result = DatabaseHealthCheck.check(connection, dialect, HealthCheckOptions.DEFAULT);
@@ -48,6 +48,9 @@ public final class DatabaseHealthCheck {
 
 	private static final List<DiagnosticRule> INDEX_RULES = List.of(HealthCheckRules.INVALID_INDEX,
 			HealthCheckRules.DISABLED_INDEX, HealthCheckRules.INCOMPLETE_PARTITIONED_INDEX);
+
+	private static final List<DiagnosticRule> CONSTRAINT_RULES = List.of(HealthCheckRules.CONSTRAINT_NOT_VALIDATED,
+			HealthCheckRules.CONSTRAINT_NOT_ENFORCED);
 
 	private static final List<DiagnosticRule> WRAPAROUND_RULES = List.of(HealthCheckRules.WRAPAROUND_WARNING,
 			HealthCheckRules.WRAPAROUND_ERROR);
@@ -91,6 +94,7 @@ public final class DatabaseHealthCheck {
 		final Set<String> supported = reader == null ? Set.of() : reader.supportedRules();
 		final List<DiagnosticRule> sequenceRules = active(SEQUENCE_RULES, supported);
 		final List<DiagnosticRule> indexRules = active(INDEX_RULES, supported);
+		final List<DiagnosticRule> constraintRules = active(CONSTRAINT_RULES, supported);
 		final List<DiagnosticRule> wraparoundRules = active(WRAPAROUND_RULES, supported);
 		final int timeout = options.timeoutSeconds();
 		if (!sequenceRules.isEmpty()) {
@@ -103,6 +107,12 @@ public final class DatabaseHealthCheck {
 			final List<IndexState> selected = select(read, state -> scope.includes(state.target()), indexRules);
 			selected.forEach(state -> checkIndex(state, indexRules));
 		}
+		if (!constraintRules.isEmpty()) {
+			final CatalogRead<ConstraintState> read = reader.readConstraints(connection, timeout);
+			final List<ConstraintState> selected = select(read, state -> scope.includes(state.target()),
+					constraintRules);
+			selected.forEach(state -> checkConstraint(state, constraintRules));
+		}
 		if (!wraparoundRules.isEmpty()) {
 			final CatalogRead<WraparoundState> read = reader.readWraparound(connection, timeout);
 			final List<WraparoundState> selected = select(read, state -> scope.includesWithoutSchema(state.target()),
@@ -113,11 +123,12 @@ public final class DatabaseHealthCheck {
 
 		final DiagnosticPolicy.Application application = options.policy().apply(findings);
 		final List<ConfigurationDiagnostic> diagnostics = new ArrayList<>(application.diagnostics());
-		if (!sequenceRules.isEmpty() || !indexRules.isEmpty()) {
+		final boolean schemaObjects = !sequenceRules.isEmpty() || !indexRules.isEmpty() || !constraintRules.isEmpty();
+		if (schemaObjects) {
 			unmatched(scope.unmatchedSchemas(), UNMATCHED_SCHEMA, DiagnosticSeverity.WARNING, "schemas entry matched no checked object: ",
 					diagnostics);
 		}
-		if (!sequenceRules.isEmpty() || !indexRules.isEmpty() || !wraparoundRules.isEmpty()) {
+		if (schemaObjects || !wraparoundRules.isEmpty()) {
 			unmatched(scope.unmatchedExcludes(), UNUSED_EXCLUDE, DiagnosticSeverity.INFO, "excludeObjects entry matched nothing: ",
 					diagnostics);
 		}
@@ -250,6 +261,29 @@ public final class DatabaseHealthCheck {
 				? "Plan a wider column type, together with the columns that refer to it, before inserts fail."
 				: "Raise the maximum of the sequence, after checking that the columns it fills can hold the values.";
 		risk(rule, state.target(), reason.toString(), action, facts);
+	}
+
+	private void checkConstraint(final ConstraintState state, final List<DiagnosticRule> rules) {
+		final DiagnosticRule rule;
+		final String reason;
+		switch (state.status()) {
+		case NOT_VALIDATED -> {
+			rule = HealthCheckRules.CONSTRAINT_NOT_VALIDATED;
+			reason = "The " + state.kind() + " constraint is checked for new rows, but existing rows can violate it, "
+					+ "and the optimizer cannot rely on it.";
+		}
+		case NOT_ENFORCED -> {
+			rule = HealthCheckRules.CONSTRAINT_NOT_ENFORCED;
+			reason = "The " + state.kind() + " constraint is not checked for any row.";
+		}
+		default -> {
+			return;
+		}
+		}
+		if (rules.contains(rule)) {
+			risk(rule, state.target(), reason, state.action(),
+					Map.of("status", state.status().name(), "kind", state.kind()));
+		}
 	}
 
 	private void checkWraparound(final WraparoundState state, final List<DiagnosticRule> rules) {

@@ -31,7 +31,9 @@ class DatabaseHealthCheckTest {
 		private final List<SequenceState> sequences = new ArrayList<>();
 		private final List<IndexState> indexes = new ArrayList<>();
 		private final List<WraparoundState> databases = new ArrayList<>();
-		private Set<String> supported = Set.of("HLT001", "HLT002", "HLT003", "HLT005", "HLT006", "HLT007");
+		private final List<ConstraintState> constraints = new ArrayList<>();
+		private Set<String> supported = Set.of("HLT001", "HLT002", "HLT003", "HLT005", "HLT006", "HLT007",
+				"HLT008", "HLT009");
 		private String incomplete;
 
 		@Override
@@ -52,6 +54,17 @@ class DatabaseHealthCheckTest {
 		@Override
 		public CatalogRead<WraparoundState> readWraparound(final Connection connection, final int timeoutSeconds) {
 			return new CatalogRead<>(databases, List.of("databases"), incomplete);
+		}
+
+		@Override
+		public CatalogRead<ConstraintState> readConstraints(final Connection connection, final int timeoutSeconds) {
+			return new CatalogRead<>(constraints, List.of("constraints"), incomplete);
+		}
+
+		private Reader constraint(final String name, final ConstraintState.Status status) {
+			constraints.add(new ConstraintState(new DiagnosticTarget(null, "app", "CONSTRAINT", "t", name), "check",
+					status, "Validate it."));
+			return this;
 		}
 
 		private Reader database(final String name, final long transactionAge, final long multixactAge) {
@@ -88,6 +101,26 @@ class DatabaseHealthCheckTest {
 
 	private static List<String> ids(final HealthCheckResult result) {
 		return result.findings().stream().map(finding -> finding.ruleId() + " " + finding.target().name()).toList();
+	}
+
+	private static HealthRuleCoverage coverage(final HealthCheckResult result, final String ruleId) {
+		return result.coverage().stream().filter(item -> ruleId.equals(item.ruleId())).findFirst().orElseThrow();
+	}
+
+	@Test
+	void constraints() throws Exception {
+		final Reader reader = new Reader().constraint("ok", ConstraintState.Status.VALID)
+				.constraint("old_rows", ConstraintState.Status.NOT_VALIDATED)
+				.constraint("off", ConstraintState.Status.NOT_ENFORCED);
+		final HealthCheckResult result = check(reader, HealthCheckOptions.DEFAULT);
+		assertEquals(List.of("HLT008 old_rows", "HLT009 off"), ids(result));
+		assertTrue(result.policyPassed(), "a warning and an information");
+		assertEquals("Validate it.", result.findings().getFirst().action());
+		assertEquals(3, coverage(result, "HLT008").checkedObjects());
+		assertEquals(List.of("HLT009 off"), ids(check(reader,
+				options(List.of("HLT009"), List.of(), List.of(), HealthCheckOptions.DEFAULT_POLICY))));
+		assertTrue(ids(check(reader,
+				options(List.of(), List.of(), List.of("app.t.o*"), HealthCheckOptions.DEFAULT_POLICY))).isEmpty());
 	}
 
 	@Test
@@ -132,7 +165,7 @@ class DatabaseHealthCheckTest {
 		reader.incomplete = "hidden";
 		final HealthCheckResult result = check(reader, HealthCheckOptions.DEFAULT);
 		assertEquals(List.of("HLT002 seen"), ids(result));
-		assertEquals(6, result.indeterminate().size());
+		assertEquals(8, result.indeterminate().size());
 		assertTrue(result.coverage().stream().filter(item -> !item.ruleId().equals("HLT004"))
 				.allMatch(item -> item.status() == HealthRuleCoverage.Status.INCOMPLETE));
 	}
@@ -162,7 +195,7 @@ class DatabaseHealthCheckTest {
 		assertEquals("0.00", warn.provenance().get("multixactIdUsedPercent"));
 		final String both = result.findings().get(2).reason();
 		assertTrue(both.contains("60.00% of the transaction IDs") && both.contains("80.00% of the multixact IDs"), both);
-		assertEquals(5, result.coverage().getLast().checkedObjects());
+		assertEquals(5, coverage(result, "HLT007").checkedObjects());
 	}
 
 	/** A setting for the objects of a schema must not switch off the wraparound rules. */
@@ -173,7 +206,7 @@ class DatabaseHealthCheckTest {
 				options(List.of(), List.of("app"), List.of("other"), HealthCheckOptions.DEFAULT_POLICY));
 		assertEquals(List.of("HLT007 db"), ids(result));
 		assertTrue(result.configurationDiagnostics().isEmpty());
-		assertEquals(1, result.coverage().getLast().excludedObjects());
+		assertEquals(1, coverage(result, "HLT007").excludedObjects());
 		assertEquals(List.of("HLT006 db", "HLT006 other"), ids(check(reader,
 				options(List.of("HLT006"), List.of(), List.of(), HealthCheckOptions.DEFAULT_POLICY))));
 	}
