@@ -8,6 +8,7 @@ import java.util.List;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.opengauss.OpenGauss;
+import dev.sqlapp.data.db.dialect.opengauss.OpenGaussB;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.bulk.GeneratedKeyCounterProvider;
@@ -19,6 +20,12 @@ import dev.sqlapp.jdbc.bulk.GeneratedKeyCounterProvider;
  * {@code last_value}, {@code is_called} and {@code increment_by}. The sequence
  * is resolved through the catalog, never from model text, and restarted with a
  * bound {@code setval}.
+ * <p>
+ * In a {@code B} database the queries run as the metadata readers' do (see
+ * {@link Dialect#withMetadataConnection}), and an {@code AUTO_INCREMENT}
+ * column, whose sequence refuses {@code setval}, is restarted with
+ * {@code ALTER TABLE ... AUTO_INCREMENT = n}.
+ * </p>
  */
 public class OpenGaussGeneratedKeyCounterProvider implements GeneratedKeyCounterProvider {
 	@Override
@@ -29,25 +36,37 @@ public class OpenGaussGeneratedKeyCounterProvider implements GeneratedKeyCounter
 	@Override
 	public boolean hasGenerator(final Connection connection, final Dialect dialect, final Table table,
 			final Column column) throws SQLException {
-		return serialSequence(connection, dialect, table, column) != null;
+		return run(connection, dialect, c -> serialSequence(c, dialect, table, column) != null);
 	}
 
 	@Override
 	public BigInteger currentNext(final Connection connection, final Dialect dialect, final Table table,
 			final Column column) throws SQLException {
-		final String sequence = serialSequence(connection, dialect, table, column);
-		return sequence == null ? null : next(connection, sequence);
+		return run(connection, dialect, c -> {
+			final String sequence = serialSequence(c, dialect, table, column);
+			return sequence == null ? null : next(c, sequence);
+		});
 	}
 
 	@Override
 	public List<String> restart(final Connection connection, final Dialect dialect, final Table table,
 			final Column column, final BigInteger next) throws SQLException {
-		final String sequence = serialSequence(connection, dialect, table, column);
-		if (sequence == null) {
-			throw new SQLException("No sequence owns " + dialect.createSqlBuilder().name(table, true) + "."
-					+ column.getName());
-		}
-		return setval(connection, sequence, next);
+		return run(connection, dialect, c -> {
+			final String sequence = serialSequence(c, dialect, table, column);
+			if (sequence == null) {
+				throw new SQLException("No sequence owns " + dialect.createSqlBuilder().name(table, true) + "."
+						+ column.getName());
+			}
+			if (dialect instanceof OpenGaussB && autoIncrement(c, dialect, table, column)) {
+				final String sql = "ALTER TABLE " + dialect.createSqlBuilder().name(table, true)
+						+ " AUTO_INCREMENT = " + next;
+				try (var statement = c.createStatement()) {
+					statement.execute(sql);
+				}
+				return List.of(sql);
+			}
+			return setval(c, sequence, next);
+		});
 	}
 
 	@Override
@@ -58,18 +77,71 @@ public class OpenGaussGeneratedKeyCounterProvider implements GeneratedKeyCounter
 	@Override
 	public BigInteger sequenceNext(final Connection connection, final Dialect dialect, final String schema,
 			final String name) throws SQLException {
-		final String sequence = sequence(connection, schema, name);
-		return sequence == null ? null : next(connection, sequence);
+		return run(connection, dialect, c -> {
+			final String sequence = sequence(c, schema, name);
+			return sequence == null ? null : next(c, sequence);
+		});
 	}
 
 	@Override
 	public List<String> restartSequence(final Connection connection, final Dialect dialect, final String schema,
 			final String name, final BigInteger next) throws SQLException {
-		final String sequence = sequence(connection, schema, name);
-		if (sequence == null) {
-			throw new SQLException("Sequence not found: " + (schema == null ? "" : schema + ".") + name);
+		return run(connection, dialect, c -> {
+			final String sequence = sequence(c, schema, name);
+			if (sequence == null) {
+				throw new SQLException("Sequence not found: " + (schema == null ? "" : schema + ".") + name);
+			}
+			return setval(c, sequence, next);
+		});
+	}
+
+	@FunctionalInterface
+	private interface SqlCall<T> {
+		T call(Connection connection) throws SQLException;
+	}
+
+	/** Runs the queries as the dialect's metadata readers run theirs. */
+	private static <T> T run(final Connection connection, final Dialect dialect, final SqlCall<T> call)
+			throws SQLException {
+		try {
+			return dialect.withMetadataConnection(connection, c -> {
+				try {
+					return call.call(c);
+				} catch (final SQLException e) {
+					throw new Tunnel(e);
+				}
+			});
+		} catch (final Tunnel e) {
+			throw e.getCause();
 		}
-		return setval(connection, sequence, next);
+	}
+
+	private static final class Tunnel extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+
+		Tunnel(final SQLException cause) {
+			super(cause);
+		}
+
+		@Override
+		public synchronized SQLException getCause() {
+			return (SQLException) super.getCause();
+		}
+	}
+
+	/** Whether dolphin keeps the column's default as {@code AUTO_INCREMENT}. */
+	private static boolean autoIncrement(final Connection connection, final Dialect dialect, final Table table,
+			final Column column) throws SQLException {
+		try (var statement = connection.prepareStatement("SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid)"
+				+ " FROM pg_catalog.pg_attrdef d JOIN pg_catalog.pg_attribute a"
+				+ " ON a.attrelid = d.adrelid AND a.attnum = d.adnum"
+				+ " WHERE d.adrelid = CAST(? AS regclass) AND a.attname = ?")) {
+			statement.setString(1, dialect.createSqlBuilder().name(table, true).toString());
+			statement.setString(2, column.getName());
+			try (var rows = statement.executeQuery()) {
+				return rows.next() && "AUTO_INCREMENT".equalsIgnoreCase(String.valueOf(rows.getString(1)).trim());
+			}
+		}
 	}
 
 	/**

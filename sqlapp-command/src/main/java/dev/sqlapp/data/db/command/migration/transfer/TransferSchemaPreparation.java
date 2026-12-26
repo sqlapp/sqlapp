@@ -370,7 +370,7 @@ public final class TransferSchemaPreparation {
 		final Table first = tasks.getFirst().getEffectiveTargetTable();
 		boolean schemaExists = false;
 		final var availableSchemas = new java.util.TreeSet<String>();
-		final var metadata = connection.getMetaData();
+		final var metadata = dev.sqlapp.jdbc.JdbcUtils.metaData(connection);
 		// MySQL and MariaDB drivers report databases as catalogs, which sqlapp models
 		// as schemas.
 		final boolean catalogSchemas = dev.sqlapp.jdbc.JdbcUtils.catalogsAreSchemas(metadata);

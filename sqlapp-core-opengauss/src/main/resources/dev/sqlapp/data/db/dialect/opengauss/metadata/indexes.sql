@@ -9,7 +9,9 @@ SELECT
 , i.indisunique AS is_unique
 , i.indisprimary AS is_primary
 , i.indexprs
-, CASE WHEN i.indexprs IS NULL THEN a.attname
+/* The table column: a B database keeps index attribute names in lower case. */
+, CASE WHEN i.indexprs IS NULL THEN COALESCE((SELECT ta.attname FROM pg_catalog.pg_attribute ta
+           WHERE ta.attrelid = i.indrelid AND ta.attnum = i.indkey[a.attnum-1]), a.attname)
        ELSE pg_get_indexdef(ci.oid,a.attnum,false)
   END AS COLUMN_NAME
 , am.amname AS index_type

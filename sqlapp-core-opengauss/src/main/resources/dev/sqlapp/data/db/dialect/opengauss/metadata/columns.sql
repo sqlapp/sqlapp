@@ -37,7 +37,8 @@ SELECT
 	,case (CASE WHEN a.attndims > 0 THEN t.typelem ELSE t.oid END)
 	      when 1700 then
 	           case when a.atttypmod = -1 then null
-	                else (((a.atttypmod-4) &2047) #1024)-1024
+	                /* No #, which a B database reads as a comment; scales are not negative here. */
+	                else (a.atttypmod-4) & 65535
 	           end
 	      else null
 	 end AS numeric_scale

@@ -35,7 +35,8 @@ queries.
 | `PG` | `OpenGauss` | PostgreSQL behavior |
 | `C` (Teradata compatibility) | `OpenGauss` | PostgreSQL behavior: identifiers, the empty string, `\|\|`, division, `date` and casts behave as in `PG`. The metadata and Transform suites run in a `C` database on 5.0.0, 6.0.0 and 7.0.0-RC3 |
 | `A` (default of `CREATE DATABASE`) | `OpenGaussA` | A `DATE` column is created as `pg_catalog.date`, because `date` means `timestamp(0)` there. The empty string is stored as NULL in character columns and `\|\|` ignores NULL, as in Oracle; data transfer and imports handle this through `emptyStringIsNull()` |
-| `B`, `D` | — | Rejected with an error. `B` (MySQL compatibility through the `dolphin` extension) rejects `"name"` identifiers (`CREATE TABLE "MixedCase"` is a syntax error) and does not concatenate with `\|\|`, so the PostgreSQL SQL generator cannot work there. In a `D` (SQL Server compatibility, 7.0 only) database on 7.0.0-RC3, the next `BEGIN` after a Transform run that used savepoints fails with `ReleaseCurrentSubTransaction: unexpected state STARTED` and the server closes the connection |
+| `B` (MySQL compatibility) | `OpenGaussB` | Needs the `dolphin` extension, which openGauss 7.0 installs in a new `B` database; without it the database is rejected. Identifiers are backquoted, types and defaults are MySQL's. See [MySQL-compatible (`B`) databases](#mysql-compatible-b-databases) |
+| `D` | — | Rejected with an error. In a `D` (SQL Server compatibility, 7.0 only) database on 7.0.0-RC3, the next `BEGIN` after a Transform run that used savepoints fails with `ReleaseCurrentSubTransaction: unexpected state STARTED` and the server closes the connection |
 
 A Schema model read from openGauss records the product name `openGauss`, the
 openGauss release and the `opengauss.sqlCompatibility` dialect option, so SQL
@@ -65,6 +66,60 @@ Server requirements for the PostgreSQL JDBC driver:
 
 The openGauss JDBC driver (`org.opengauss`) has not been verified. Bulk COPY
 requires the `org.postgresql` driver.
+
+## MySQL-compatible (`B`) databases
+
+In a `B` database the `dolphin` extension reads SQL as MySQL does: `"text"`
+is a string, identifiers are quoted with backquotes, `||` is a logical OR and
+`#` starts a comment. openGauss 7.0 installs dolphin when a `B` database is
+created; the 5.0 image has none, and a `B` database without dolphin is
+rejected with an error rather than read with the wrong syntax. Verified on
+7.0.0-RC3 (`dolphin` 5.2).
+
+| Area | Behavior |
+|---|---|
+| Identifiers | Backquoted. Unquoted names are lower case. |
+| Types | `TINYINT` is signed; `TINYINT/SMALLINT/INT/BIGINT UNSIGNED` are `UTINYINT` to `UBIGINT`. `DATETIME(n)` is a timestamp without time zone; a plain `TIMESTAMP` is a timestamp with time zone. `BINARY`, `VARBINARY`, the `BLOB` types, `YEAR`, `JSON`, and `ENUM` and `SET` with their values. |
+| Columns | `AUTO_INCREMENT` is read as an identity column and written back as `AUTO_INCREMENT`. `CURRENT_TIMESTAMP(n)` defaults and `ON UPDATE CURRENT_TIMESTAMP(n)` are kept. Column and table comments are read. |
+| Constraint and index names | dolphin writes a given name in lower case, even a backquoted one. A name with an upper-case letter, such as `Order_pkey` of table `Order`, was therefore made by the server; DDL leaves it out so that the server makes the same name again. |
+| Expressions | Default-value conversion follows MySQL: `CONCAT` returns NULL for a NULL argument, `LENGTH` counts bytes, `/` does not truncate and there is no `\|\|` concatenation. |
+| Routines and triggers | Read and recreated. Create them with `preferQueryMode=simple`: in the default extended-query mode the driver splits statements at `;`. |
+| Bulk insert and upsert | `COPY` and the `MERGE` upsert, as in the other modes, for every type above. |
+| Generated keys | `AUTO_INCREMENT` columns continue after imported keys by themselves, as in MySQL; sqlapp raises them further with `ALTER TABLE ... AUTO_INCREMENT = n`, because their sequence refuses `setval`. |
+| Transform | Model SQL is written in MySQL syntax and runs as written. See [Transform models](#transform-models). |
+
+How sqlapp works with dolphin:
+
+- sqlapp's catalog queries are written for PostgreSQL. In a `B` database each
+  one runs with `"name"` rewritten as `` `name` ``, `quote_ident` and `format`
+  called as `pg_catalog.format`, and `pipes_as_concat` added to
+  `dolphin.sql_mode`; the setting is put back afterwards.
+- dolphin sends booleans as `1` and `0` to clients other than `gsql`, and its
+  definition functions (`pg_get_expr`, `pg_get_constraintdef` and others) then
+  write a `true` constant as `false`. Catalog queries therefore run with
+  `application_name=gsql`, put back afterwards, and their boolean columns read
+  `1` as true.
+- The driver decodes the hexadecimal text of `bytea` only; the binary types
+  above are decoded by sqlapp.
+- The driver's own metadata queries (`DatabaseMetaData.getTables`,
+  `getColumns`, `getPrimaryKeys`, `getIndexInfo`), which transfer and bulk
+  migration use, run with `ansi_quotes` and `pipes_as_concat`, put back
+  afterwards. `getImportedKeys` and `getExportedKeys` still fail: their query
+  uses a word that dolphin reserves.
+
+Known limits on 7.0.0-RC3:
+
+- In a session whose `application_name` is not `gsql`, dolphin stores `false`
+  for a boolean constant in `CREATE TABLE ... AS SELECT true`; computed
+  booleans and `INSERT ... SELECT` are stored correctly. sqlapp's own
+  statements avoid this, but your own SQL through the driver does not.
+- ``CREATE TABLE s.`Name` AS SELECT`` with an upper-case letter in a
+  backquoted name is a syntax error, and ``COMMENT ON VIEW s.`Name` `` looks
+  the view up in lower case. sqlapp runs those statements with `ansi_quotes`
+  and `"Name"`.
+- dolphin creates a sequence or a function in a lower-case schema even when
+  the schema name is backquoted, so a schema with upper-case letters cannot
+  hold them. Use lower-case schema names.
 
 ## What is read and recreated
 
@@ -135,8 +190,8 @@ As with procedures, create packages through the PostgreSQL driver with
 
 ## Transform models
 
-sqlapp Transform runs on `PG`, Oracle-compatible (`A`) and `C` databases with the
-PostgreSQL run model: one
+sqlapp Transform runs on `PG`, Oracle-compatible (`A`), MySQL-compatible (`B`)
+and `C` databases with the PostgreSQL run model: one
 Runner-owned transaction, a savepoint per model, a transaction-scoped advisory
 lock per output and a `COMMENT ON` management marker (`sqlapp-opengauss-transform:1`).
 `VIEW`, `TABLE` and `INCREMENTAL` models, and `TRUNCATE` (default) or `DELETE`
@@ -170,6 +225,16 @@ replacement, are supported. Where openGauss differs:
   empty string is NULL, `date` is `timestamp(0)` and a cast to `varchar(n)`
   truncates; sqlapp's lossy-value checks compare lengths, so a declared column
   that is too short is still reported.
+- In a `B` database model SQL keeps its MySQL meaning: `"x"` is a string and
+  `||` a logical OR. Only sqlapp's own catalog queries are rewritten for
+  dolphin, each with the session settings put back after it. sqlapp's own
+  statements, including the stage built from the model query, run with
+  `application_name=gsql`: in other sessions dolphin stores `false` for a
+  boolean constant such as `true AS flag` in `CREATE TABLE ... AS SELECT`.
+  dolphin has no `ONLY` in `TRUNCATE` and `DELETE`, so rows are replaced
+  without it; outputs with inheritance children are refused anyway. `TABLE`,
+  `VIEW` and `INCREMENTAL` models and structural rebuilds are verified on
+  7.0.0-RC3; tree steps have not been run in a `B` database.
 
 - Structural rebuilds (`rebuildStructure`) drop and create an output and its
   dependent managed views inside the run, as on PostgreSQL; a later failure
@@ -192,5 +257,8 @@ Both are verified on 5.0.0, 6.0.0 and 7.0.0-RC3, in `PG`, `A` and `C` databases.
 
 The module tests need no database. The compatibility tasks start disposable
 containers, switch them to md5 authentication, create a test user and a
-PostgreSQL-compatible database, and stop the container afterwards. See the
+PostgreSQL-compatible database, and stop the container afterwards. They also
+create a `B` database for `OpenGaussBIntegrationTest` and
+`OpenGaussBTransformIntegrationTest`; on a server without `dolphin` they only
+check that the database is rejected. See the
 [integration guide](../sqlapp-core-dialect-test/README.md#opengauss-compatibility).

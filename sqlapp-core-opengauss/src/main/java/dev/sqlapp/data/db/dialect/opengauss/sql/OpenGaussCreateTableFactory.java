@@ -3,13 +3,18 @@ package dev.sqlapp.data.db.dialect.opengauss.sql;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import dev.sqlapp.data.db.dialect.opengauss.OpenGaussB;
 import dev.sqlapp.data.db.dialect.opengauss.metadata.OpenGaussTableReader;
 import dev.sqlapp.data.db.dialect.postgres.sql.Postgres82CreateTableFactory;
 import dev.sqlapp.data.db.dialect.postgres.util.PostgresSqlBuilder;
+import dev.sqlapp.data.db.sql.AddTableObjectDetailFactory;
+import dev.sqlapp.data.schemas.Constraint;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.TableSpace;
+import dev.sqlapp.util.AbstractSqlBuilder;
 import dev.sqlapp.util.CommonUtils;
 
 /**
@@ -27,6 +32,35 @@ import dev.sqlapp.util.CommonUtils;
 public class OpenGaussCreateTableFactory extends Postgres82CreateTableFactory {
 	private static final Pattern KEY = Pattern.compile("[A-Za-z_][A-Za-z0-9_.]*");
 	private static final Pattern PLAIN_VALUE = Pattern.compile("[A-Za-z0-9_.+-]+");
+
+	private static final Pattern CONSTRAINT_NAME = Pattern.compile("\\s*CONSTRAINT\\s+(?:`(?:[^`]|``)*`|\"(?:[^\"]|\"\")*\"|\\S+)\\s+",
+			Pattern.CASE_INSENSITIVE);
+
+	/**
+	 * In a {@code B} database a constraint name that the server made is left
+	 * out, so that the server makes it again: dolphin would write a given name
+	 * in lower case (see {@link OpenGaussB#isServerGeneratedName(String)}).
+	 */
+	@Override
+	protected void addConstraintDefinition(final Constraint obj, final PostgresSqlBuilder builder) {
+		if (!(getDialect() instanceof OpenGaussB) || !OpenGaussB.isServerGeneratedName(obj.getName())) {
+			super.addConstraintDefinition(obj, builder);
+			return;
+		}
+		final AddTableObjectDetailFactory<Constraint, AbstractSqlBuilder<?>> factory = getAddTableObjectDetailOperationFactory(
+				obj);
+		if (factory == null) {
+			return;
+		}
+		final PostgresSqlBuilder detail = createSqlBuilder(getDialect());
+		factory.addObjectDetail(obj, obj.getParent() == null ? null : obj.getParent().getParent(), detail);
+		final String text = detail.toString();
+		final Matcher name = CONSTRAINT_NAME.matcher(text);
+		if (!name.lookingAt()) {
+			throw new IllegalStateException("Cannot leave out the name of constraint " + obj.getName() + ": " + text);
+		}
+		builder.lineBreak().comma()._add(text.substring(name.end()));
+	}
 
 	@Override
 	protected void addOption(final Table table, final PostgresSqlBuilder builder) {

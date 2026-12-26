@@ -70,6 +70,30 @@ public class MySqlCreateTableFactoryTest extends AbstractMySqlSqlFactoryTest {
 		assertEquals(expected, operation.getSqlText());
 	}
 
+	@Test
+	public void testEnumValuesKeepTheirQuoting() {
+		Table table = getTable("tableE");
+		table.getColumns().add("cole", c -> {
+			// The values as a reader keeps them, quoted.
+			c.setDataType(DataType.ENUM);
+			c.getValues().add("'a'");
+			c.getValues().add("'it''s'");
+			c.getValues().add("'back\\\\slash'");
+		});
+		table.getColumns().add("cols", c -> {
+			c.setDataType(DataType.SET);
+			c.getValues().add("it's");
+		});
+		SqlOperation operation = CommonUtils.first(this.operation.createSql(table));
+		String expected = """
+				CREATE TEMPORARY TABLE `tableE`
+				(
+					  cole ENUM('a', 'it''s', 'back\\\\slash')
+					, cols SET('it''s')
+				)""";
+		assertEquals(expected, operation.getSqlText());
+	}
+
 	private Table getTable(String tableName) {
 		Table table = new Table(tableName);
 		table.getSpecifics().put("ENGINE", "innodb");

@@ -160,7 +160,7 @@ public final class TransferStagedReplacement {
 				return new Release(settled.state(), false, List.of());
 			var retained = new ArrayList<Target>();
 			for (var table : targets.reversed()) {
-				try (var tables = connection.getMetaData().getTables(table.catalog(), table.schema(),
+				try (var tables = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getTables(table.catalog(), table.schema(),
 						table.stageTable(), null)) {
 					if (tables.next())
 						retained.add(table);
@@ -445,7 +445,7 @@ public final class TransferStagedReplacement {
 	private static void validateStageNamesAvailable(Connection connection, List<Target> targets) throws SQLException {
 		var names = targets.stream().map(Target::stageTable).collect(java.util.stream.Collectors.toSet());
 		var first = targets.getFirst();
-		try (var existing = connection.getMetaData().getTables(first.catalog(), first.schema(), "SQLAPP_STG_%", null)) {
+		try (var existing = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getTables(first.catalog(), first.schema(), "SQLAPP_STG_%", null)) {
 			while (existing.next()) {
 				if (Objects.equals(first.schema(), existing.getString("TABLE_SCHEM"))
 						&& names.contains(existing.getString("TABLE_NAME")))
@@ -875,7 +875,7 @@ public final class TransferStagedReplacement {
 		var result = new LinkedHashMap<String, String>();
 		for (var target : targets) {
 			var rows = new ArrayList<String>();
-			try (var columns = connection.getMetaData().getColumns(target.catalog(), target.schema(), target.table(),
+			try (var columns = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getColumns(target.catalog(), target.schema(), target.table(),
 					null)) {
 				while (columns.next()) {
 					if (!target.table().equals(columns.getString("TABLE_NAME"))
@@ -893,7 +893,7 @@ public final class TransferStagedReplacement {
 					throw new IllegalArgumentException("Final target table is missing.");
 				continue;
 			}
-			try (var keys = connection.getMetaData().getPrimaryKeys(target.catalog(), target.schema(),
+			try (var keys = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getPrimaryKeys(target.catalog(), target.schema(),
 					target.table())) {
 				while (keys.next())
 					rows.add("PK:" + keys.getInt("KEY_SEQ") + ":" + keys.getString("COLUMN_NAME"));
@@ -921,7 +921,7 @@ public final class TransferStagedReplacement {
 		}
 		var edges = new TreeSet<String>();
 		for (var parent : targets) {
-			try (var keys = connection.getMetaData().getExportedKeys(parent.catalog(), parent.schema(),
+			try (var keys = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getExportedKeys(parent.catalog(), parent.schema(),
 					parent.table())) {
 				while (keys.next()) {
 					String childSchema = keys.getString("FKTABLE_SCHEM");

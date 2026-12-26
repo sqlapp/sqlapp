@@ -86,7 +86,7 @@ final class JdbcBulkMigrationJobLeaseTable {
 	static boolean exists(final Connection connection, final String tableName) throws SQLException {
 		final String schema = currentSchema(connection);
 		final Set<TableIdentity> candidates = new HashSet<>();
-		try (ResultSet tables = connection.getMetaData().getTables(connection.getCatalog(),
+		try (ResultSet tables = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getTables(connection.getCatalog(),
 				schemaPattern(connection, schema), "%", new String[] { "TABLE" })) {
 			while (tables.next()) {
 				if (tableName.equalsIgnoreCase(tables.getString("TABLE_NAME"))
@@ -105,7 +105,7 @@ final class JdbcBulkMigrationJobLeaseTable {
 		final Set<TableIdentity> candidates = new HashSet<>();
 		String resolvedTable = tableName;
 		String resolvedSchema = schema;
-		try (ResultSet result = connection.getMetaData().getColumns(connection.getCatalog(),
+		try (ResultSet result = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getColumns(connection.getCatalog(),
 				schemaPattern(connection, schema), "%", "%")) {
 			while (result.next()) {
 				if (tableName.equalsIgnoreCase(result.getString("TABLE_NAME"))
@@ -126,7 +126,7 @@ final class JdbcBulkMigrationJobLeaseTable {
 					+ " (catalog=" + connection.getCatalog() + ", schema=" + schema + ")");
 		}
 		final Set<String> primaryKey = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-		try (ResultSet keys = connection.getMetaData().getPrimaryKeys(connection.getCatalog(), resolvedSchema,
+		try (ResultSet keys = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getPrimaryKeys(connection.getCatalog(), resolvedSchema,
 				resolvedTable)) {
 			while (keys.next()) {
 				primaryKey.add(keys.getString("COLUMN_NAME"));

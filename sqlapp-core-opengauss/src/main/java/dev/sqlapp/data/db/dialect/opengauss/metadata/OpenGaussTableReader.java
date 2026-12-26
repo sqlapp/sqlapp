@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.opengauss.OpenGaussB;
 import dev.sqlapp.data.db.dialect.postgres.metadata.Postgres83ColumnReader;
 import dev.sqlapp.data.db.dialect.postgres.metadata.PostgresTableReader;
 import dev.sqlapp.data.db.metadata.ColumnReader;
@@ -78,6 +79,9 @@ public class OpenGaussTableReader extends PostgresTableReader {
 
 	@Override
 	protected ColumnReader newColumnReader() {
+		if (getDialect() instanceof OpenGaussB) {
+			return new OpenGaussBColumnReader(this.getDialect());
+		}
 		return new Postgres83ColumnReader(this.getDialect()) {
 		};
 	}

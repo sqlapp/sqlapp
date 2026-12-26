@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.opengauss.OpenGauss;
 import dev.sqlapp.data.db.dialect.opengauss.OpenGaussA;
+import dev.sqlapp.data.db.dialect.opengauss.OpenGaussB;
 import dev.sqlapp.data.db.dialect.opengauss.OpenGaussSqlCompatibility;
 import dev.sqlapp.data.db.dialect.resolver.ProductNameDialectResolver;
 
@@ -63,8 +64,11 @@ public class OpenGaussDialectResolver extends ProductNameDialectResolver {
 					+ "version 9.2 that the server reports.");
 		}
 		return DIALECTS.computeIfAbsent(major + "." + minor + "." + revision + "." + compatibility,
-				key -> compatibility == OpenGaussSqlCompatibility.A ? new OpenGaussA(major, minor, revision)
-						: new OpenGauss(major, minor, revision, compatibility));
+				key -> switch (compatibility) {
+				case A -> new OpenGaussA(major, minor, revision);
+				case B -> new OpenGaussB(major, minor, revision);
+				default -> new OpenGauss(major, minor, revision, compatibility);
+				});
 	}
 
 	/** Runs before the EDB, Aurora and AlloyDB probes, which query the server too. */
@@ -122,6 +126,12 @@ public class OpenGaussDialectResolver extends ProductNameDialectResolver {
 				actual = OpenGaussSqlCompatibility.parse(single(connection, "SHOW sql_compatibility"));
 			} catch (final IllegalArgumentException e) {
 				throw new IllegalStateException(e.getMessage(), e);
+			}
+			if (actual == OpenGaussSqlCompatibility.B && Integer.parseInt(single(connection,
+					"SELECT count(*) FROM pg_catalog.pg_extension WHERE extname = 'dolphin'")) == 0) {
+				throw new IllegalStateException("The openGauss B database has no dolphin extension. sqlapp reads"
+						+ " and writes B databases with the MySQL syntax of dolphin, which openGauss installs"
+						+ " in a new B database when the server includes it.");
 			}
 			if (requested != null && requested != actual) {
 				throw new IllegalStateException("Dialect option " + OpenGaussSqlCompatibility.OPTION_NAME + "="

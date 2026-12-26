@@ -70,4 +70,21 @@ public class JdbcUtils {
 	public static boolean catalogsAreSchemas(final java.sql.DatabaseMetaData metadata) throws java.sql.SQLException {
 		return !metadata.supportsSchemasInTableDefinitions() && metadata.supportsCatalogsInTableDefinitions();
 	}
+
+	/**
+	 * The JDBC metadata of a connection as its dialect reads it; see
+	 * {@link dev.sqlapp.data.db.dialect.Dialect#getJdbcMetaData(java.sql.Connection)}.
+	 * Use it for metadata queries such as {@code getTables} and
+	 * {@code getColumns}: in an openGauss {@code B} database the driver's own
+	 * queries fail without it.
+	 *
+	 * @param connection the connection
+	 * @return its metadata
+	 * @throws java.sql.SQLException when the driver gives no metadata
+	 */
+	public static java.sql.DatabaseMetaData metaData(final java.sql.Connection connection)
+			throws java.sql.SQLException {
+		return dev.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect(connection)
+				.getJdbcMetaData(connection);
+	}
 }

@@ -468,7 +468,7 @@ public class DbUtils {
 		List<String> keys = new FlexList<String>();
 		ResultSet rs = null;
 		try {
-			DatabaseMetaData databaseMetaData = connection.getMetaData();
+			DatabaseMetaData databaseMetaData = dev.sqlapp.jdbc.JdbcUtils.metaData(connection);
 			rs = databaseMetaData.getPrimaryKeys(table.getCatalogName(), table.getSchemaName(), table.getName());
 			String pkName = null;
 			while (rs.next()) {

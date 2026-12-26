@@ -116,7 +116,7 @@ public final class BulkMigrationTargetValidator {
 		final boolean catalogSchemas = dev.sqlapp.jdbc.JdbcUtils.catalogsAreSchemas(connection.getMetaData());
 		final String catalog = catalogSchemas && target.getSchemaName() != null ? target.getSchemaName()
 				: target.getCatalogName();
-		try (ResultSet tables = connection.getMetaData().getTables(catalog, null, "%", new String[] { "TABLE" })) {
+		try (ResultSet tables = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getTables(catalog, null, "%", new String[] { "TABLE" })) {
 			while (tables.next()) {
 				final Identity identity = new Identity(tables.getString("TABLE_CAT"), tables.getString("TABLE_SCHEM"),
 						tables.getString("TABLE_NAME"));
@@ -138,7 +138,7 @@ public final class BulkMigrationTargetValidator {
 		final Identity identity = matches.getFirst();
 		final Set<String> actual = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
 		final Set<String> nullable = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-		try (ResultSet columns = connection.getMetaData().getColumns(identity.catalog(), identity.schema(),
+		try (ResultSet columns = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getColumns(identity.catalog(), identity.schema(),
 				identity.name(), "%")) {
 			while (columns.next()) {
 				final String name = columns.getString("COLUMN_NAME");
@@ -222,7 +222,7 @@ public final class BulkMigrationTargetValidator {
 		}
 		final List<Set<String>> uniqueKeys = new ArrayList<>();
 		final Set<String> primaryKey = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-		try (ResultSet keys = connection.getMetaData().getPrimaryKeys(identity.catalog(), identity.schema(),
+		try (ResultSet keys = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getPrimaryKeys(identity.catalog(), identity.schema(),
 				identity.name())) {
 			while (keys.next()) {
 				primaryKey.add(keys.getString("COLUMN_NAME"));
@@ -235,7 +235,7 @@ public final class BulkMigrationTargetValidator {
 		// approximate: only the index definitions are needed. Exact statistics make
 		// the Oracle driver run ANALYZE with the name unquoted, which fails for a
 		// lower-case table name and rewrites the table statistics.
-		try (ResultSet values = connection.getMetaData().getIndexInfo(identity.catalog(), identity.schema(),
+		try (ResultSet values = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getIndexInfo(identity.catalog(), identity.schema(),
 				identity.name(), true, true)) {
 			while (values.next()) {
 				final String name = values.getString("INDEX_NAME");

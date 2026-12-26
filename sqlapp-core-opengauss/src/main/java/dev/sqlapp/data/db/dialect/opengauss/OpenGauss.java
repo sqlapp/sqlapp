@@ -16,7 +16,8 @@ import dev.sqlapp.data.schemas.ProductVersionInfo;
  * which keeps the same semantics for what sqlapp reads and generates. The server kernel derives from PostgreSQL
  * 9.2.4, which it reports as its version, so this dialect inherits the 9.2
  * behavior and overrides only what openGauss does differently. Oracle
- * compatible databases use {@link OpenGaussA}.
+ * compatible databases use {@link OpenGaussA}, and MySQL compatible databases
+ * with the {@code dolphin} extension use {@link OpenGaussB}.
  * <p>
  * The dialect carries the openGauss release. A Schema model read through it
  * records that release under the product name {@code openGauss}, together with
@@ -51,7 +52,8 @@ public class OpenGauss extends Postgres92 {
 	 * @param releaseMinor     openGauss minor release
 	 * @param releaseRevision  openGauss revision, or null when unknown
 	 * @param sqlCompatibility {@code PG} or {@code C}; an {@code A} database uses
-	 *                         {@link OpenGaussA}
+	 *                         {@link OpenGaussA} and a {@code B} database
+	 *                         {@link OpenGaussB}
 	 */
 	public OpenGauss(final int releaseMajor, final int releaseMinor, final Integer releaseRevision,
 			final OpenGaussSqlCompatibility sqlCompatibility) {
@@ -60,8 +62,11 @@ public class OpenGauss extends Postgres92 {
 		this.releaseMinor = releaseMinor;
 		this.releaseRevision = releaseRevision;
 		this.sqlCompatibility = java.util.Objects.requireNonNull(sqlCompatibility, "sqlCompatibility");
-		if (!sqlCompatibility.isPostgresCompatible() && !(this instanceof OpenGaussA)) {
-			throw new IllegalArgumentException("An openGauss " + sqlCompatibility + " database uses OpenGaussA");
+		if (sqlCompatibility == OpenGaussSqlCompatibility.A && !(this instanceof OpenGaussA)) {
+			throw new IllegalArgumentException("An openGauss A database uses OpenGaussA");
+		}
+		if (sqlCompatibility == OpenGaussSqlCompatibility.B && !(this instanceof OpenGaussB)) {
+			throw new IllegalArgumentException("An openGauss B database uses OpenGaussB");
 		}
 	}
 

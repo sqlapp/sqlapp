@@ -183,7 +183,7 @@
   "docs/gradle-plugin/row-purge.md": "e69024a78bb307ffdbde72ed4a9dcd61219137ecf47cb4b0767afb655571b00d",
   "docs/gradle-plugin/index-maintenance.md": "862daa3249f8b9d777984108698b4f23874418be54c4654c6a69a8e1e1287f4d",
   "sqlapp-core-tidb/README.md": "d8883af840bd940100c90e8e42c8d3f7117880ffedc9fc59cc827ef8a4ad3125",
-  "sqlapp-core-opengauss/README.md": "b2d46ea22a1c63bd12cb4f98c04a22a6630c073cc2268cf4a4a9a2afb9ee02a5",
+  "sqlapp-core-opengauss/README.md": "897632d1c0fe43b1cb9ec71809f06770f2e8d6b68fec6c12a5dcc5ae064c0853",
   "docs/development/dialect-feature-matrix.md": "37c4efff9b7d429c6e5c363a4ebf839c3055406b548734654f5bf4865bc4302e",
   "docs/gradle-plugin/slow-query-report.md": "7775b555406b6bea2068f91c17f5b31bfe07efdbe44887b58b22823d585ef537",
   "docs/development/slow-query-report.md": "42d478d168e9668e6b374a46b43401980b64e3dd6fa43ca24a4653322ba592bd"

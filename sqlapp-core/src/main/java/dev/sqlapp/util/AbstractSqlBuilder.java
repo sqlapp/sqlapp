@@ -3197,6 +3197,23 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Clon
 		return instance();
 	}
 
+	/**
+	 * Adds one value of an ENUM or SET type. A value read from a database keeps
+	 * its quoted form, such as {@code 'it''s'}, and is added as it is; any other
+	 * value is quoted.
+	 *
+	 * @param value the value
+	 */
+	protected T valueSetElement(final String value) {
+		if (value != null && QUOTED_LITERAL.matcher(value).matches()) {
+			return _add(value);
+		}
+		return sqlChar(value);
+	}
+
+	private static final java.util.regex.Pattern QUOTED_LITERAL = java.util.regex.Pattern
+			.compile("'(?:[^'\\\\]|''|\\\\.)*'", java.util.regex.Pattern.DOTALL);
+
 	public T lockMode(final TableLockMode tableLockMode) {
 		if (tableLockMode != null) {
 			appendElement(tableLockMode.toString());
@@ -3632,7 +3649,12 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Clon
 			dbDataType = this.getDialect().getDbDataTypes().getDbType(column.getDataType());
 		}
 		if (column.getDataType() == DataType.ENUM || column.getDataType() == DataType.SET) {
-			_add(column.getDataType())._add("(").sqlChar(column.getValues())._add(")");
+			_add(column.getDataType())._add("(");
+			int i = 0;
+			for (final String value : column.getValues()) {
+				comma(i++ > 0).valueSetElement(value);
+			}
+			_add(")");
 		} else if (column.getDataType() != DataType.OTHER) {
 			Long len = null;
 			if (dbDataType instanceof LengthProperties) {

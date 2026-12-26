@@ -36,8 +36,9 @@ class OpenGaussMigrationModelExecutorTest {
 	}
 
 	@Test
-	void pgAndOracleCompatibleDatabasesHaveAProvider() {
-		for (var mode : List.of(OpenGaussSqlCompatibility.PG, OpenGaussSqlCompatibility.A)) {
+	void everySupportedModeHasAProvider() {
+		for (var mode : List.of(OpenGaussSqlCompatibility.PG, OpenGaussSqlCompatibility.A, OpenGaussSqlCompatibility.B,
+				OpenGaussSqlCompatibility.C)) {
 			var found = providers(mode);
 			assertEquals(1, found.size(), mode + ": " + found);
 			assertInstanceOf(OpenGaussMigrationModelExecutorProvider.class, found.get(0));
@@ -89,5 +90,30 @@ class OpenGaussMigrationModelExecutorTest {
 		assertEquals("count(CASE WHEN v > 1 THEN 1 END)", executor.countWhere("v > 1"));
 		assertFalse(executor.createStageSql("SELECT 1").contains("ON COMMIT"));
 		assertThrows(UnsupportedOperationException.class, () -> executor.transactionStatus(null, null));
+	}
+
+	@Test
+	void mapsMySqlSpellingsOfABDatabaseToThePostgreSqlForm() {
+		var b = new OpenGaussMigrationModelExecutor(OpenGaussDialectResolver.dialect(7, 0, 0, OpenGaussSqlCompatibility.B));
+		// A declaration on one side, format_type and attnotnull::text on the other.
+		assertEquals(b.canonicalType("at:timestamp(0) without time zone:true"), b.canonicalType("at:datetime:1"));
+		assertEquals(b.canonicalType("at:timestamp(3) without time zone:false"), b.canonicalType("at:datetime(3):0"));
+		assertEquals(b.canonicalType("u:uint4:false"), b.canonicalType("u:int unsigned:false"));
+		assertEquals(b.canonicalType("u:uint8:false"), b.canonicalType("u:bigint unsigned:false"));
+		assertEquals(b.canonicalType("u:uint2:false"), b.canonicalType("u:smallint unsigned:false"));
+		assertEquals(b.canonicalType("u:uint1:false"), b.canonicalType("u:tinyint unsigned:false"));
+		assertEquals(b.canonicalType("v:varbinary(10):false"), b.canonicalType("v:`varbinary`(10):0"));
+		assertNotEquals(b.canonicalType("v:integer:false"), b.canonicalType("v:integer:1"));
+		// Other modes keep the PostgreSQL form as it is.
+		assertNotEquals(executor.canonicalType("at:timestamp(0) without time zone:true"),
+				executor.canonicalType("at:datetime:true"));
+	}
+
+	@Test
+	void runsTruncateAndDeleteWithoutOnlyInABDatabase() {
+		assertEquals("TRUNCATE TABLE s.`Order` CONTINUE IDENTITY RESTRICT",
+				OpenGaussMigrationModelExecutor.withoutOnly("TRUNCATE TABLE ONLY s.`Order` CONTINUE IDENTITY RESTRICT"));
+		assertEquals("DELETE FROM s.`Order`", OpenGaussMigrationModelExecutor.withoutOnly("DELETE FROM ONLY s.`Order`"));
+		assertEquals("SELECT 1", OpenGaussMigrationModelExecutor.withoutOnly("SELECT 1"));
 	}
 }

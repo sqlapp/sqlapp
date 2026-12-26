@@ -1465,7 +1465,12 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 				.filter(c -> c.name().equalsIgnoreCase(key)).findFirst().orElseThrow().name()).toList();
 	}
 
-	private String canonicalType(String definition) {
+	/**
+	 * The comparable form of {@code name:type[:notNull]}, where the type is a
+	 * declaration or what {@code format_type} reports. A product whose SQL
+	 * spells types or booleans differently maps its spellings on top of this.
+	 */
+	protected String canonicalType(String definition) {
 		int separator = definition.indexOf(':');
 		String name = separator < 0 ? "" : definition.substring(0, separator + 1);
 		String value = separator < 0 ? definition : definition.substring(separator + 1);

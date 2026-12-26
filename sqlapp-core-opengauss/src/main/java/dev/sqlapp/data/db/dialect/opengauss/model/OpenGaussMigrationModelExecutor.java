@@ -7,8 +7,12 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.opengauss.OpenGaussB;
+import dev.sqlapp.data.db.dialect.opengauss.metadata.DolphinMetadataConnection;
 import dev.sqlapp.data.db.dialect.postgres.model.PostgresMigrationModelExecutor;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
+import dev.sqlapp.data.schemas.migration.MigrationTreeStep;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
 import dev.sqlapp.jdbc.transform.MigrationModelTransactionEvidence;
 
 /**
@@ -45,13 +49,159 @@ import dev.sqlapp.jdbc.transform.MigrationModelTransactionEvidence;
  * </ul>
  * Structural rebuilds and tree steps are verified on openGauss 5.0.0 and
  * 7.0.0-RC3, in {@code PG} and {@code A} databases.
+ * <p>
+ * In a MySQL-compatible {@code B} database, where {@code dolphin} reads SQL
+ * as MySQL does, the catalog queries of the executor run on
+ * {@link DolphinMetadataConnection#session(Connection)}, and the statements
+ * that hold model SQL, and the others the executor writes, run on the
+ * caller's connection as they are: model SQL keeps the MySQL meaning of
+ * {@code "text"} and {@code ||} that its author wrote it for. Verified on
+ * openGauss 7.0.0-RC3.
+ * </p>
  */
 public final class OpenGaussMigrationModelExecutor extends PostgresMigrationModelExecutor {
 	/** Management marker prefix of openGauss outputs. */
 	static final String MARKER_PREFIX = "sqlapp-opengauss-transform:1";
 
+	/** The caller's connection of the last {@link #session(Connection)}, and its session. */
+	private Connection sessionTarget;
+	private Connection session;
+
 	public OpenGaussMigrationModelExecutor(final Dialect dialect) {
 		super(dialect);
+	}
+
+	/**
+	 * The connection for the executor's catalog queries: in a B database the same
+	 * session for the same caller's connection, so that the run is recognized.
+	 */
+	private Connection session(final Connection connection) {
+		if (!(dialect instanceof OpenGaussB) || connection == session) {
+			return connection;
+		}
+		if (connection != sessionTarget) {
+			sessionTarget = connection;
+			session = DolphinMetadataConnection.session(connection);
+		}
+		return session;
+	}
+
+	/**
+	 * Model SQL and the executor's own statements run on the caller's connection,
+	 * with the caller's SQL modes. In a B database they run with
+	 * {@code application_name=gsql}, because otherwise dolphin stores
+	 * {@code false} for a boolean constant of a model query when the stage is
+	 * created with {@code CREATE TABLE ... AS} (openGauss 7.0.0-RC3). dolphin
+	 * also rejects {@code CREATE TABLE s.`Name` AS SELECT} for a backquoted name
+	 * with an upper-case letter unless {@code ansi_quotes} is set, so the
+	 * executor's own copy of the stage into a new output runs with it; that
+	 * statement holds no model SQL. dolphin has no {@code ONLY} in
+	 * {@code TRUNCATE} and {@code DELETE}; the executor refuses outputs and tree
+	 * tables with inheritance children, so the statements run without it.
+	 */
+	@Override
+	protected void execute(final Connection connection, final String sql, final java.util.Map<String, Object> parameters)
+			throws SQLException {
+		final Connection caller = DolphinMetadataConnection.unwrapSession(connection);
+		if (!(dialect instanceof OpenGaussB)) {
+			super.execute(caller, sql, parameters);
+			return;
+		}
+		final boolean copy = sql.startsWith("CREATE TABLE ") && sql.endsWith(" AS SELECT * FROM " + stageRelation());
+		final String statement = withoutOnly(sql);
+		DolphinMetadataConnection.withDolphinSession(caller, copy ? List.of("ansi_quotes") : List.of(),
+				() -> super.execute(caller, statement, parameters));
+	}
+
+	/** The executor's TRUNCATE or DELETE without {@code ONLY}, which dolphin lacks. */
+	static String withoutOnly(final String sql) {
+		if (sql.startsWith("TRUNCATE TABLE ONLY ")) {
+			return "TRUNCATE TABLE " + sql.substring("TRUNCATE TABLE ONLY ".length());
+		}
+		if (sql.startsWith("DELETE FROM ONLY ")) {
+			return "DELETE FROM " + sql.substring("DELETE FROM ONLY ".length());
+		}
+		return sql;
+	}
+
+	@Override
+	public void validateModels(final Connection connection, final List<MigrationModel> models) throws SQLException {
+		super.validateModels(session(connection), models);
+	}
+
+	@Override
+	public List<String> reviewModels(final Connection connection, final List<MigrationModel> models,
+			final MigrationModelExecutionSettings settings) throws SQLException {
+		return super.reviewModels(session(connection), models, settings);
+	}
+
+	@Override
+	public void beginRun(final Connection connection, final List<MigrationModel> models,
+			final MigrationModelExecutionSettings settings) throws SQLException {
+		super.beginRun(session(connection), models, settings);
+	}
+
+	@Override
+	public void beginRun(final Connection connection, final List<MigrationModel> models,
+			final List<MigrationTreeStep> steps, final MigrationModelExecutionSettings settings) throws SQLException {
+		super.beginRun(session(connection), models, steps, settings);
+	}
+
+	@Override
+	public dev.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult buildTreeStep(final Connection connection,
+			final MigrationTreeStep step, final TreeStepWork work) throws SQLException {
+		return super.buildTreeStep(session(connection), step, work);
+	}
+
+	@Override
+	public void endRun(final Connection connection) throws SQLException {
+		super.endRun(session(connection));
+	}
+
+	@Override
+	public void materialize(final Connection connection, final MigrationModel model, final String selectSql)
+			throws SQLException {
+		super.materialize(session(connection), model, selectSql);
+	}
+
+	@Override
+	public IncrementalState incrementalState(final Connection connection, final MigrationModel model)
+			throws SQLException {
+		return super.incrementalState(session(connection), model);
+	}
+
+	@Override
+	public void materializeIncremental(final Connection connection, final MigrationModel model, final String selectSql,
+			final boolean incremental, final String fingerprint) throws SQLException {
+		super.materializeIncremental(session(connection), model, selectSql, incremental, fingerprint);
+	}
+
+	/**
+	 * dolphin looks up the view of {@code COMMENT ON VIEW s.`Name`} in lower case
+	 * (openGauss 7.0.0-RC3), so in a B database the marker of a view is written
+	 * with {@code "name"} identifiers under {@code ansi_quotes}.
+	 */
+	@Override
+	protected void writeMarker(final Connection connection, final MigrationModel model, final String kind,
+			final String lineage) throws SQLException {
+		if (!(dialect instanceof OpenGaussB) || !"VIEW".equals(kind)) {
+			super.writeMarker(connection, model, kind, lineage);
+			return;
+		}
+		final Connection caller = DolphinMetadataConnection.unwrapSession(connection);
+		final String sql = "COMMENT ON VIEW " + ansiRelation(model) + " IS '"
+				+ markerText(model, lineage).replace("'", "''") + "'";
+		DolphinMetadataConnection.withDolphinSession(caller, List.of("ansi_quotes"),
+				() -> super.execute(caller, sql, java.util.Map.of()));
+	}
+
+	private String ansiRelation(final MigrationModel model) {
+		final String name = ansiIdentifier(model.name());
+		return model.schemaName() == null ? name : ansiIdentifier(model.schemaName()) + "." + name;
+	}
+
+	private String ansiIdentifier(final String name) {
+		return '"' + dialect.unquote(name).replace("\"", "\"\"") + '"';
 	}
 
 	@Override
@@ -123,6 +273,38 @@ public final class OpenGaussMigrationModelExecutor extends PostgresMigrationMode
 						interrupted);
 			}
 		}
+	}
+
+	/**
+	 * In a B database a declaration is written in MySQL types, {@code format_type}
+	 * backquotes some type names and a boolean cast to text is {@code 0} or
+	 * {@code 1}; these are mapped to the PostgreSQL forms.
+	 */
+	@Override
+	protected String canonicalType(final String definition) {
+		String canonical = super.canonicalType(definition);
+		if (!(dialect instanceof OpenGaussB)) {
+			return canonical;
+		}
+		final int separator = canonical.indexOf(':');
+		final String name = separator < 0 ? "" : canonical.substring(0, separator + 1);
+		String value = (separator < 0 ? canonical : canonical.substring(separator + 1)).replace("`", "");
+		final int last = value.lastIndexOf(':');
+		if (last >= 0 && (value.endsWith(":0") || value.endsWith(":1")) && last == value.length() - 2) {
+			value = value.substring(0, last) + (value.endsWith("1") ? ":true" : ":false");
+		}
+		final int end = value.indexOf(':') < 0 ? value.length() : value.indexOf(':');
+		String type = value.substring(0, end);
+		type = switch (type) {
+		case "datetime" -> "timestamp(0)";
+		case "tinyintunsigned" -> "uint1";
+		// The PostgreSQL form writes int2, int4 and int8 as names, also inside uint2 to uint8.
+		case "smallintunsigned", "usmallint" -> "uint2";
+		case "intunsigned", "uinteger" -> "uint4";
+		case "bigintunsigned", "ubigint" -> "uint8";
+		default -> type.startsWith("datetime(") ? "timestamp" + type.substring("datetime".length()) : type;
+		};
+		return name + type + value.substring(end);
 	}
 
 	@Override
@@ -215,7 +397,7 @@ public final class OpenGaussMigrationModelExecutor extends PostgresMigrationMode
 
 	@Override
 	public MigrationModelTransactionEvidence transactionEvidence(final Connection connection) throws SQLException {
-		try (var statement = connection.createStatement();
+		try (var statement = session(connection).createStatement();
 				var rows = statement.executeQuery("SELECT txid_current()::text, pg_catalog.version()")) {
 			rows.next();
 			return new MigrationModelTransactionEvidence(dialect.getProductName(), rows.getString(2),

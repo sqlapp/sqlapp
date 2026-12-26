@@ -7,12 +7,15 @@ import java.sql.SQLException;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.postgres.PostgresSchemaObjects;
 import dev.sqlapp.data.db.dialect.postgres.metadata.Postgres92SchemaReader;
+import dev.sqlapp.data.db.metadata.DomainReader;
 import dev.sqlapp.data.db.metadata.FunctionReader;
 import dev.sqlapp.data.db.metadata.MviewReader;
 import dev.sqlapp.data.db.metadata.PackageBodyReader;
 import dev.sqlapp.data.db.metadata.PackageReader;
 import dev.sqlapp.data.db.metadata.SynonymReader;
 import dev.sqlapp.data.db.metadata.TableReader;
+import dev.sqlapp.data.db.metadata.TypeReader;
+import dev.sqlapp.data.db.metadata.ViewReader;
 import dev.sqlapp.data.schemas.Schema;
 
 /**
@@ -27,6 +30,21 @@ public class OpenGaussSchemaReader extends Postgres92SchemaReader {
 	@Override
 	protected TableReader newTableReader() {
 		return new OpenGaussTableReader(this.getDialect());
+	}
+
+	@Override
+	protected DomainReader newDomainReader() {
+		return new OpenGaussDomainReader(this.getDialect());
+	}
+
+	@Override
+	protected TypeReader newTypeReader() {
+		return new OpenGaussTypeReader(this.getDialect());
+	}
+
+	@Override
+	protected ViewReader newViewReader() {
+		return new OpenGaussViewReader(this.getDialect());
 	}
 
 	@Override
@@ -61,14 +79,16 @@ public class OpenGaussSchemaReader extends Postgres92SchemaReader {
 	@Override
 	protected void setSchemaAfter(final Connection connection, final Schema schema) {
 		super.setSchemaAfter(connection, schema);
-		try {
-			final var policies = OpenGaussPolicyReader.read(connection, schema.getName());
-			if (!policies.isEmpty()) {
-				PostgresSchemaObjects.set(schema, policies);
+		final var policies = getDialect().withMetadataConnection(connection, c -> {
+			try {
+				return OpenGaussPolicyReader.read(c, schema.getName());
+			} catch (final SQLException exception) {
+				throw new IllegalStateException(
+						"Failed to read row-level security policies in schema " + schema.getName(), exception);
 			}
-		} catch (final SQLException exception) {
-			throw new IllegalStateException(
-					"Failed to read row-level security policies in schema " + schema.getName(), exception);
+		});
+		if (!policies.isEmpty()) {
+			PostgresSchemaObjects.set(schema, policies);
 		}
 	}
 }

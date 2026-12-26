@@ -31,7 +31,8 @@ openGauss-lite、分散構成、openGaussを基にした製品（MogDB、GaussDB
 | `PG` | `OpenGauss` | PostgreSQLの動作 |
 | `C`（Teradata互換） | `OpenGauss` | PostgreSQLの動作です。識別子、空文字列、`\|\|`、除算、`date`、キャストは`PG`と同じ動作です。5.0.0、6.0.0、7.0.0-RC3の`C`データベースで、メタデータとTransformのテストスイートを実行しています |
 | `A`（`CREATE DATABASE`の既定値） | `OpenGaussA` | `DATE`列は`pg_catalog.date`として作成します。このモードでは`date`が`timestamp(0)`を意味するためです。文字列型の列では空文字列がNULLとして格納され、`\|\|`はOracleと同様にNULLを無視します。データ転送とインポートは`emptyStringIsNull()`でこれを扱います |
-| `B`、`D` | — | エラーで拒否します。`B`（`dolphin`拡張によるMySQL互換）は`"name"`形式の識別子を受け付けず（`CREATE TABLE "MixedCase"`は構文エラー）、`\|\|`で連結しないため、PostgreSQLのSQL生成は動作しません。7.0.0-RC3の`D`（SQL Server互換、7.0のみ）データベースでは、セーブポイントを使ったTransformの実行の後、次の`BEGIN`が`ReleaseCurrentSubTransaction: unexpected state STARTED`で失敗し、サーバーが接続を閉じます |
+| `B`（MySQL互換） | `OpenGaussB` | `dolphin`拡張が必要です。openGauss 7.0は新しい`B`データベースにこれをインストールします。ない場合はデータベースを拒否します。識別子はバッククォートで囲み、型と既定値はMySQLのものです。[MySQL互換（`B`）データベース](#mysql-compatible-b-databases)を参照してください |
+| `D` | — | エラーで拒否します。7.0.0-RC3の`D`（SQL Server互換、7.0のみ）データベースでは、セーブポイントを使ったTransformの実行の後、次の`BEGIN`が`ReleaseCurrentSubTransaction: unexpected state STARTED`で失敗し、サーバーが接続を閉じます |
 
 openGaussから読み取ったSchemaモデルには、製品名`openGauss`、openGaussのリリース、
 `opengauss.sqlCompatibility` Dialectオプションを記録します。このため、後でSchema XMLから生成するSQLも、
@@ -57,6 +58,48 @@ PostgreSQL JDBCドライバーを使う場合のサーバー要件:
 
 openGauss JDBCドライバー（`org.opengauss`）は検証していません。一括COPYには
 `org.postgresql`ドライバーが必要です。
+
+## MySQL互換（`B`）データベース {#mysql-compatible-b-databases}
+
+`B`データベースでは、`dolphin`拡張がSQLをMySQLと同じように解釈します。`"text"`は文字列、
+識別子はバッククォートで囲み、`||`は論理和、`#`はコメントの開始です。openGauss 7.0は`B`データベースの作成時に
+dolphinをインストールします。5.0のイメージにはdolphinがなく、dolphinのない`B`データベースは、誤った構文で読み取るのではなく
+エラーで拒否します。7.0.0-RC3（`dolphin` 5.2）で検証しています。
+
+| 対象 | 動作 |
+|---|---|
+| 識別子 | バッククォートで囲みます。囲まない名前は小文字です。 |
+| 型 | `TINYINT`は符号付きです。`TINYINT/SMALLINT/INT/BIGINT UNSIGNED`は`UTINYINT`から`UBIGINT`です。`DATETIME(n)`はタイムゾーンなしのタイムスタンプ、修飾のない`TIMESTAMP`はタイムゾーン付きのタイムスタンプです。`BINARY`、`VARBINARY`、`BLOB`系の型、`YEAR`、`JSON`、値を持つ`ENUM`と`SET`に対応しています。 |
+| 列 | `AUTO_INCREMENT`は自動採番列として読み取り、`AUTO_INCREMENT`として書き戻します。`CURRENT_TIMESTAMP(n)`の既定値と`ON UPDATE CURRENT_TIMESTAMP(n)`を保持します。列と表のコメントを読み取ります。 |
+| 制約とインデックスの名前 | dolphinは指定された名前を、バッククォートで囲んでも小文字で書き込みます。したがって、表`Order`の`Order_pkey`のように大文字を含む名前はサーバーが付けたものです。DDLではこれを省き、サーバーに同じ名前を付け直させます。 |
+| 式 | 既定値の変換はMySQLに従います。`CONCAT`はNULLの引数があるとNULLを返し、`LENGTH`はバイト数を数え、`/`は切り捨てず、`\|\|`による連結はありません。 |
+| ルーチンとトリガー | 読み取りと再作成に対応しています。作成には`preferQueryMode=simple`を使ってください。既定の拡張クエリモードでは、ドライバーが`;`で文を分割します。 |
+| 一括挿入とupsert | 他のモードと同じく、上記のすべての型で`COPY`と`MERGE`によるupsertを使います。 |
+| 生成キー | `AUTO_INCREMENT`列はMySQLと同じく、取り込んだキーの後から自動的に続きます。sqlappはさらに`ALTER TABLE ... AUTO_INCREMENT = n`で引き上げます。その列のシーケンスは`setval`を拒否するためです。 |
+| Transform | モデルのSQLはMySQLの構文で書き、書かれたとおりに実行します。[Transformモデル](#transform-models)を参照してください。 |
+
+sqlappのdolphinへの対応:
+
+- sqlappのカタログクエリはPostgreSQL向けに書かれています。`B`データベースでは各クエリを、`"name"`を`` `name` ``に書き換え、
+  `quote_ident`と`format`を`pg_catalog.format`として呼び、`dolphin.sql_mode`に`pipes_as_concat`を加えて実行し、
+  終了後に設定を元に戻します。
+- dolphinは`gsql`以外のクライアントに真偽値を`1`と`0`で送り、そのとき定義を出力する関数（`pg_get_expr`、
+  `pg_get_constraintdef`など）は`true`の定数を`false`と書き出します。そのためカタログクエリは`application_name=gsql`で実行して
+  終了後に元に戻し、その真偽値の列では`1`を真として読み取ります。
+- ドライバーが16進テキストを復号するのは`bytea`だけです。上記のバイナリ型はsqlappが復号します。
+- 転送とバルク移行が使うドライバー自身のメタデータクエリ（`DatabaseMetaData.getTables`、`getColumns`、`getPrimaryKeys`、
+  `getIndexInfo`）は、`ansi_quotes`と`pipes_as_concat`を加えて実行し、終了後に元に戻します。`getImportedKeys`と
+  `getExportedKeys`は、クエリがdolphinの予約語を使うため、引き続き失敗します。
+
+7.0.0-RC3での既知の制限:
+
+- `application_name`が`gsql`でないセッションでは、dolphinは`CREATE TABLE ... AS SELECT true`の真偽値の定数を`false`として
+  格納します。計算した真偽値と`INSERT ... SELECT`は正しく格納されます。sqlapp自身の文はこれを回避しますが、
+  ドライバー経由で実行する独自のSQLは回避されません。
+- バッククォートで囲んだ名前に大文字を含む``CREATE TABLE s.`Name` AS SELECT``は構文エラーになり、
+  ``COMMENT ON VIEW s.`Name` ``はビューを小文字の名前で探します。sqlappはこれらの文を`ansi_quotes`と`"Name"`で実行します。
+- dolphinはスキーマ名をバッククォートで囲んでも、シーケンスや関数を小文字のスキーマに作成するため、
+  大文字を含むスキーマにはこれらを置けません。スキーマ名は小文字にしてください。
 
 ## 読み取りと再作成の対象 {#what-is-read-and-recreated}
 
@@ -116,7 +159,7 @@ Oracle互換（`A`）データベースでは、Oracleの型名はPostgreSQLの�
 
 ## Transformモデル {#transform-models}
 
-sqlapp Transformは、`PG`データベース、Oracle互換（`A`）データベースと`C`データベースで、PostgreSQLと同じ実行モデルで動作します。Runnerが所有する1つのトランザクション、
+sqlapp Transformは、`PG`データベース、Oracle互換（`A`）データベース、MySQL互換（`B`）データベースと`C`データベースで、PostgreSQLと同じ実行モデルで動作します。Runnerが所有する1つのトランザクション、
 モデルごとのセーブポイント、出力ごとのトランザクションスコープのアドバイザリーロック、`COMMENT ON`による管理マーカー
 （`sqlapp-opengauss-transform:1`）を使います。`VIEW`、`TABLE`、`INCREMENTAL`の各モデルと、
 `TRUNCATE`（既定）または`DELETE`による置き換えに対応しています。openGaussで異なる点は次のとおりです。
@@ -137,6 +180,12 @@ sqlapp Transformは、`PG`データベース、Oracle互換（`A`）データベ
   MODELSステップを引き継がずにモデルを作り直します。再開しない場合は、出力とそのマーカーを確認してください。
 - モデルのクエリはデータベース自身の意味で実行されます。`A`データベースでは空文字列はNULL、`date`は`timestamp(0)`で、
   `varchar(n)`へのキャストは切り詰めます。sqlappの損失値チェックは長さも比較するため、短すぎる宣言列は引き続き報告されます。
+- `B`データベースでは、モデルのSQLはMySQLの意味を保ちます。`"x"`は文字列、`||`は論理和です。dolphin向けに書き換えるのは
+  sqlapp自身のカタログクエリだけで、そのたびにセッションの設定を元に戻します。モデルのクエリから作るステージング表を含め、
+  sqlapp自身の文は`application_name=gsql`で実行します。それ以外のセッションでは、dolphinは`CREATE TABLE ... AS SELECT`の
+  `true AS flag`のような真偽値の定数を`false`として格納するためです。dolphinの`TRUNCATE`と`DELETE`には`ONLY`がないため、
+  行はこれを付けずに置き換えます。継承の子表を持つ出力はもともと拒否します。`TABLE`、`VIEW`、`INCREMENTAL`の各モデルと
+  構造の再構築は7.0.0-RC3で検証しています。Tree Stepsは`B`データベースでは実行していません。
 
 - 構造の再構築（`rebuildStructure`）は、PostgreSQLと同じく出力と依存する管理ビューを実行の中で削除して作り直します。
   後で失敗すると、それらもロールバックされます。openGaussの表はすべてストレージオプション`orientation=row`と
@@ -156,5 +205,6 @@ sqlapp Transformは、`PG`データベース、Oracle互換（`A`）データベ
 ```
 
 モジュールのテストにデータベースは不要です。互換性タスクは使い捨てコンテナーを起動し、md5認証に切り替え、
-テストユーザーとPostgreSQL互換のデータベースを作成し、終了後にコンテナーを停止します。
+テストユーザーとPostgreSQL互換のデータベースを作成し、終了後にコンテナーを停止します。`OpenGaussBIntegrationTest`と
+`OpenGaussBTransformIntegrationTest`のために`B`データベースも作成します。`dolphin`のないサーバーでは、そのデータベースが拒否されることだけを確認します。
 [統合テストガイド](../sqlapp-core-dialect-test/README.md#opengauss-compatibility)を参照してください。

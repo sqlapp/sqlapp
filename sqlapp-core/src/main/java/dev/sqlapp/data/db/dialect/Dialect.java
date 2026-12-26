@@ -234,6 +234,38 @@ public class Dialect implements Comparable<Dialect> {
 	}
 
 	/**
+	 * Runs one catalog query of a metadata reader. The default runs it on the
+	 * connection as it is. A dialect whose catalog queries need a session setting
+	 * or a different spelling on some databases overrides this: it may give the
+	 * query a wrapping connection, and must leave the caller's connection as it
+	 * found it.
+	 *
+	 * @param connection the connection the reader was given
+	 * @param query      the query, run on the connection it is passed
+	 * @return the result of the query
+	 */
+	public <T> T withMetadataConnection(final java.sql.Connection connection,
+			final java.util.function.Function<java.sql.Connection, T> query) {
+		return query.apply(connection);
+	}
+
+	/**
+	 * The JDBC metadata of a connection, for callers that read tables, columns
+	 * and keys through {@link java.sql.DatabaseMetaData}. The default is
+	 * {@link java.sql.Connection#getMetaData()}. A dialect whose driver's
+	 * metadata queries fail on some databases overrides this to run them with
+	 * the session settings they need.
+	 *
+	 * @param connection the connection
+	 * @return its metadata
+	 * @throws java.sql.SQLException when the driver gives no metadata
+	 */
+	public java.sql.DatabaseMetaData getJdbcMetaData(final java.sql.Connection connection)
+			throws java.sql.SQLException {
+		return connection.getMetaData();
+	}
+
+	/**
 	 * The product identity a Schema model read through this dialect records, so
 	 * that Schema XML resolves back to this dialect without a connection. Metadata
 	 * readers keep using the reported identity.

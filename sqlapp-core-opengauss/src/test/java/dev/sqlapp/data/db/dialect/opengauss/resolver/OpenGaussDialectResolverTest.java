@@ -21,6 +21,7 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.opengauss.OpenGauss;
 import dev.sqlapp.data.db.dialect.opengauss.OpenGaussA;
+import dev.sqlapp.data.db.dialect.opengauss.OpenGaussB;
 import dev.sqlapp.data.db.dialect.opengauss.OpenGaussSqlCompatibility;
 import dev.sqlapp.data.db.dialect.postgres.Postgres170;
 import dev.sqlapp.data.db.dialect.postgres.Postgres92;
@@ -36,6 +37,8 @@ class OpenGaussDialectResolverTest {
 	private static final String OPTION = OpenGaussSqlCompatibility.OPTION_NAME;
 
 	private final List<String> queries = new ArrayList<>();
+	/** The number of dolphin extensions the mocked server reports. */
+	private String dolphins = "1";
 
 	private static <T> T proxy(Class<T> type, InvocationHandler handler) {
 		return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type }, handler));
@@ -65,6 +68,9 @@ class OpenGaussDialectResolverTest {
 		case "executeQuery" -> {
 			String sql = (String) args[0];
 			queries.add(sql);
+			if (sql.contains("pg_extension")) {
+				yield single(dolphins);
+			}
 			if (sql.startsWith("SHOW")) {
 				if (mode == null) {
 					throw new java.sql.SQLException("unrecognized configuration parameter");
@@ -137,11 +143,32 @@ class OpenGaussDialectResolverTest {
 	}
 
 	@Test
+	void resolvesAMySqlModeDatabaseThroughDolphin() {
+		var b = assertInstanceOf(OpenGaussB.class, new OpenGaussDialectResolver()
+				.resolveDatabaseMetaData(metadata("PostgreSQL", "9.2.4", BANNER, "B")));
+		assertEquals(OpenGaussSqlCompatibility.B, b.getSqlCompatibility());
+		assertFalse(b.getSqlCompatibility().isPostgresCompatible());
+		assertTrue(queries.contains("SELECT count(*) FROM pg_catalog.pg_extension WHERE extname = 'dolphin'"),
+				queries.toString());
+		assertEquals(Map.of(OPTION, "B"), b.getDialectOptions());
+		assertTrue(b.toString().endsWith("(B)"), b.toString());
+		// Backquoted identifiers; unquoted names are lower case.
+		assertEquals("`Order`", b.quote("Order"));
+		assertEquals("plain", b.quote("plain"));
+		assertEquals("`key`", b.quote("key"));
+		assertFalse(b.getDefaultExpressionSupport().pipesConcatenate());
+		assertThrows(IllegalArgumentException.class, () -> new OpenGauss(7, 0, 0, OpenGaussSqlCompatibility.B));
+	}
+
+	@Test
 	void rejectsUnverifiedModesAndAMismatchingOption() {
 		var resolver = new OpenGaussDialectResolver();
+		// A B database is read with dolphin's MySQL syntax; without dolphin it is rejected.
+		dolphins = "0";
 		var mysqlMode = assertThrows(IllegalStateException.class,
 				() -> resolver.resolveDatabaseMetaData(metadata("PostgreSQL", "9.2.4", BANNER, "B")));
-		assertTrue(mysqlMode.getMessage().contains("B"), mysqlMode.getMessage());
+		assertTrue(mysqlMode.getMessage().contains("dolphin"), mysqlMode.getMessage());
+		dolphins = "1";
 		assertThrows(IllegalStateException.class, () -> resolver
 				.resolveDatabaseMetaData(metadata("PostgreSQL", "9.2.4", BANNER, "PG"), Map.of(OPTION, "A")));
 		assertInstanceOf(OpenGaussA.class, DialectResolver.getInstance()
@@ -186,8 +213,10 @@ class OpenGaussDialectResolverTest {
 		assertNotEquals(pg, a);
 		assertNotEquals(pg, DialectResolver.getInstance().getDialect("openGauss", 7, 0, null));
 		assertSame(pg, DialectResolver.getInstance().applyDialectOptions(a, Map.of(OPTION, "PG")));
+		assertEquals(OpenGaussB.class,
+				DialectResolver.getInstance().getDialect("openGauss", 7, 0, null, Map.of(OPTION, "B")).getClass());
 		assertThrows(IllegalArgumentException.class,
-				() -> DialectResolver.getInstance().getDialect("openGauss", 5, 0, null, Map.of(OPTION, "B")));
+				() -> DialectResolver.getInstance().getDialect("openGauss", 5, 0, null, Map.of(OPTION, "D")));
 		assertThrows(IllegalArgumentException.class,
 				() -> new OpenGaussDialectResolver().getDialect("openGauss", 3, 1, null));
 		assertThrows(IllegalArgumentException.class, () -> new OpenGaussDialectResolver()

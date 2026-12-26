@@ -28,6 +28,11 @@ final class OpenGaussTestDatabase {
 	static final String PG_DATABASE = "sqlapp_pg";
 	/** An Oracle-compatible ({@code A}) database. */
 	static final String A_DATABASE = "sqlapp_a";
+	/**
+	 * A MySQL-compatible ({@code B}) database. openGauss 7.0 installs the
+	 * {@code dolphin} extension in it; the 5.0 image has no dolphin.
+	 */
+	static final String B_DATABASE = "sqlapp_b";
 	/** A Teradata-compatible ({@code C}) database. */
 	static final String C_DATABASE = "sqlapp_c";
 
@@ -67,6 +72,7 @@ final class OpenGaussTestDatabase {
 		gsql("postgres", "CREATE USER " + USER + " WITH SYSADMIN PASSWORD '" + PASSWORD + "'");
 		gsql("postgres", "CREATE DATABASE " + PG_DATABASE + " DBCOMPATIBILITY 'PG'");
 		gsql("postgres", "CREATE DATABASE " + A_DATABASE + " DBCOMPATIBILITY 'A'");
+		gsql("postgres", "CREATE DATABASE " + B_DATABASE + " DBCOMPATIBILITY 'B'");
 		gsql("postgres", "CREATE DATABASE " + C_DATABASE + " DBCOMPATIBILITY 'C'");
 		SQLException last = null;
 		for (int attempt = 0; attempt < 30; attempt++) {

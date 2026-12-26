@@ -32,7 +32,7 @@
 | **YugabyteDB** | `sqlapp-core-yugabyte` | `Yugabyte15` && `"YugabyteDB"` | PG15 + Transactional DDL・advisory locks 有効 | `PostgresMigrationModelExecutor` | あり | `COMMENT ON`（製品独自 prefix） | `src/test` + `dockerTest` |
 | **CockroachDB** | `sqlapp-core-cockroach` | `CockroachDB` && `"CockroachDB"` | `SERIALIZABLE` + `autocommit_before_ddl=off` | `PostgresMigrationModelExecutor` | あり | TABLE: `COMMENT ON` / VIEW: `_sqlapp_transform_views` | `src/test` + `dockerTest` |
 | **EDB Postgres Advanced Server** | `sqlapp-core-edb-oracle` | `EdbOracle` && `"EDB Postgres Advanced Server"` | EPAS 14–18 + PgJDBC + `edb_stmt_level_tx=off` | `PostgresMigrationModelExecutor` | あり | `COMMENT ON`（製品独自 prefix） | `src/test` + `dockerTest`（通常の PostgreSQL による対照） |
-| **openGauss** | `sqlapp-core-opengauss` | `OpenGauss`（`PG`、`A`、`C` 互換） | openGauss 5.0 以降（`PG`、`A`、`C` データベース） | `PostgresMigrationModelExecutor` | あり | `COMMENT ON`（製品独自 prefix） | `src/test` + `dockerTest`（5.0.0 / 7.0.0-RC3） |
+| **openGauss** | `sqlapp-core-opengauss` | `OpenGauss`（`PG`、`A`、`B`、`C` 互換） | openGauss 5.0 以降（`PG`、`A`、`C` データベース）。`dolphin` のある 7.0 の `B` データベース | `PostgresMigrationModelExecutor` | あり | `COMMENT ON`（製品独自 prefix） | `src/test` + `dockerTest`（5.0.0 / 7.0.0-RC3） |
 | **SQL Server** | `sqlapp-core-sqlserver` | `SqlServer2000` && `"Microsoft SQL Server"` | major >= 13 (SQL Server 2016+) | `AbstractMigrationModelExecutor` | あり | Extended Property | `src/test`（統合テスト） |
 | **Db2 (LUW)** | `sqlapp-core-db2` | `Db2_1150` && `"DB2"` | 11.5+ + ユーザー一時表スペース | `AbstractMigrationModelExecutor` | あり | `COMMENT ON`（ハッシュ化した識別子） + `SQLAPP_TRANSFORM_LOCK` の行 | `src/test` + `dockerTest` |
 | **SAP HANA** | `sqlapp-core-saphana` | `SapHana`（`SapHanaCloud` を除く） && `"SAP HANA"` | HANA 2.0（major 2）、実行中は DDL 自動コミットを無効化 | `AbstractMigrationModelExecutor` | あり | テーブル／ビューのコメント（ハッシュ化した識別子） + `SQLAPP_TRANSFORM_LOCK` の行 | `src/test` + `dockerTest` |
@@ -101,7 +101,7 @@
 
 1. **パターン A: Transactional DDL + 親 Executor 継承**
    - 例: `PostgresMigrationModelExecutor` を継承する Aurora PostgreSQL, AlloyDB, YugabyteDB, CockroachDB, EDB Postgres Advanced Server, openGauss。
-   - `PostgresMigrationModelExecutor` の `supportsStructuralRebuild()` と `supportsTreeSteps()` は `getClass() == PostgresMigrationModelExecutor.class` でガードされており、サブクラス側で実機検証のうえ明示的に開放する設計です。`AlloyDBMigrationModelExecutor` は AlloyDB Omni 15、16、17 で検証し、両方を開放しています。`OpenGaussMigrationModelExecutor` も openGauss 5.0.0、6.0.0、7.0.0-RC3 の `PG`、`A`、`C` データベースで検証し、両方を開放しています。openGauss にない `to_regclass`、`regrole`、`relrowsecurity` は Executor のカタログ用フックで置き換えています。
+   - `PostgresMigrationModelExecutor` の `supportsStructuralRebuild()` と `supportsTreeSteps()` は `getClass() == PostgresMigrationModelExecutor.class` でガードされており、サブクラス側で実機検証のうえ明示的に開放する設計です。`AlloyDBMigrationModelExecutor` は AlloyDB Omni 15、16、17 で検証し、両方を開放しています。`OpenGaussMigrationModelExecutor` も openGauss 5.0.0、6.0.0、7.0.0-RC3 の `PG`、`A`、`C` データベースで検証し、両方を開放しています。openGauss にない `to_regclass`、`regrole`、`relrowsecurity` は Executor のカタログ用フックで置き換えています。MySQL 互換の `B` データベース（7.0.0-RC3）では構造の作り直しを検証済みで、ツリーステップは未実行です。Executor は自身のカタログクエリだけを `dolphin` 向けに書き換え、モデルの SQL は書かれたとおりに実行します。
 2. **パターン B: Transactional DDL + 独自カタログ・再構築**
    - 例: `SqlServerMigrationModelExecutor`, `SqliteMigrationModelExecutor`, `Db2MigrationModelExecutor`, `SapHanaMigrationModelExecutor`, `InformixMigrationModelExecutor`。
    - `SqlServerMigrationModelExecutor` は `MigrationModelRebuildPlan`（1b）と `MigrationModel.Storage` 対応のリファレンス実装です。

@@ -611,7 +611,7 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		final var jobByTable = new java.util.HashMap<String, Integer>();
 		final var tables = new ArrayList<String[]>();
 		try (var connection = sourceDataSource.getConnection()) {
-			final var metadata = connection.getMetaData();
+			final var metadata = dev.sqlapp.jdbc.JdbcUtils.metaData(connection);
 			for (int i = 0; i < inputs.loads().size(); i++) {
 				final var job = inputs.loads().get(i).configuration();
 				for (final String table : job.tables()) {

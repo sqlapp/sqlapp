@@ -849,7 +849,8 @@ public abstract class MetadataReader<T extends DbObject<?>, S> {
 		final JdbcQueryHandler jdbcQueryHandler = new JdbcQueryHandler(node, handler);
 		jdbcQueryHandler.setDialect(this.getDialect());
 		jdbcQueryHandler.setFetchSize(1024);
-		final JdbcQueryHandler ret = jdbcQueryHandler.execute(connection, clone);
+		final JdbcQueryHandler ret = this.getDialect() == null ? jdbcQueryHandler.execute(connection, clone)
+				: this.getDialect().withMetadataConnection(connection, c -> jdbcQueryHandler.execute(c, clone));
 		final long end = System.currentTimeMillis();
 		if ((end - start) > 3000) {
 			logger.warn("time=" + (end - start) + ", sql=" + node);

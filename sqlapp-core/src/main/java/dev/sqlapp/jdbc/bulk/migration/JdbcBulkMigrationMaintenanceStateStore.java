@@ -212,7 +212,7 @@ public class JdbcBulkMigrationMaintenanceStateStore implements BulkMigrationMain
 		private Optional<TableIdentity> resolveTable() throws SQLException {
 			final String schema = currentSchema();
 			final Set<TableIdentity> candidates = new HashSet<>();
-			try (ResultSet tables = connection.getMetaData().getTables(connection.getCatalog(), schemaPattern(schema),
+			try (ResultSet tables = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getTables(connection.getCatalog(), schemaPattern(schema),
 					"%", new String[] { "TABLE" })) {
 				while (tables.next()) {
 					if (rawTableName.equalsIgnoreCase(tables.getString("TABLE_NAME"))
@@ -231,7 +231,7 @@ public class JdbcBulkMigrationMaintenanceStateStore implements BulkMigrationMain
 
 		private void validateStructure(final TableIdentity identity) throws SQLException {
 			final Set<String> columns = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-			try (ResultSet result = connection.getMetaData().getColumns(identity.catalog(), identity.schema(),
+			try (ResultSet result = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getColumns(identity.catalog(), identity.schema(),
 					identity.name(), "%")) {
 				while (result.next()) {
 					columns.add(result.getString("COLUMN_NAME"));
@@ -245,7 +245,7 @@ public class JdbcBulkMigrationMaintenanceStateStore implements BulkMigrationMain
 						"Migration maintenance table " + rawTableName + " is missing required columns: " + missing);
 			}
 			final Set<String> primaryKey = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-			try (ResultSet keys = connection.getMetaData().getPrimaryKeys(identity.catalog(), identity.schema(),
+			try (ResultSet keys = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getPrimaryKeys(identity.catalog(), identity.schema(),
 					identity.name())) {
 				while (keys.next()) {
 					primaryKey.add(keys.getString("COLUMN_NAME"));

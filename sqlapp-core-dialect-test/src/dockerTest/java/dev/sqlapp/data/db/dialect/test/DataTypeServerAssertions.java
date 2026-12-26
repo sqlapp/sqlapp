@@ -121,7 +121,7 @@ public final class DataTypeServerAssertions {
 					contextParameters.put("columnName", rows.getMetaData().getColumnName(1));
 				}
 				int matches = 0;
-				try (var tables = connection.getMetaData().getTables(connection.getCatalog(), null, "%",
+				try (var tables = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getTables(connection.getCatalog(), null, "%",
 						new String[] { "TABLE" })) {
 					while (tables.next()) {
 						if (!name.equalsIgnoreCase(tables.getString("TABLE_NAME")))
