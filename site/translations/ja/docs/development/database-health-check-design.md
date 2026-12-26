@@ -21,7 +21,7 @@
 - **既存の診断モデルを使う。** 結果は `RuleOutcome`、重大度は `DiagnosticSeverity`、失敗条件と抑止は
   `DiagnosticPolicy` です。OK/WARNING/ERROR/UNSUPPORTED をまとめた状態は作りません。
 - **検査できなかったものを健全と表示しない。** [完全性](#completeness)を参照してください。
-- **SARIF は後で対応する。** `SarifReport` は Schema XML ファイルの行を指しますが、この検査にはその
+- **SARIF には対応しない。** `SarifReport` は Schema XML ファイルの行を指しますが、この検査にはその
   ファイルがありません。
 
 ## ルール {#rules}
@@ -162,9 +162,13 @@ checkDatabaseHealth {
 ## フェーズ {#phases}
 
 1. PostgreSQL と SQL Server の `HLT001` から `HLT005`。
-2. 検証されていない制約(意図して強制していない制約とは区別する)、PostgreSQL のトランザクション ID の周回、
-   MySQL と Oracle。
-3. 完全に重複する索引、統計の経過期間を確かめたうえでの未使用の索引、SARIF。
+2. 最初に PostgreSQL のトランザクション ID の周回。次に、検証されていない制約(意図して強制していない制約とは
+   区別する)、MySQL と Oracle。
+
+重複、冗長、未使用の索引は、この検査のルールではなく、独立した
+[索引の利用状況レポート](index-usage-report-design.md)で扱います。読み取りのない索引は手がかりであって、
+誤った状態ではないからです。SARIF は予定していません。データベースの状態には、指し示すファイルの行が
+ありません。
 
 ## テスト {#tests}
 

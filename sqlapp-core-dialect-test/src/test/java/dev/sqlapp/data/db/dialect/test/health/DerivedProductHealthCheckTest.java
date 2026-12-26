@@ -21,16 +21,18 @@ import dev.sqlapp.data.db.dialect.opengauss.OpenGauss;
 import dev.sqlapp.data.db.dialect.yugabyte.Yugabyte11;
 import dev.sqlapp.data.db.dialect.yugabyte.Yugabyte15;
 
-/** Products built on PostgreSQL must not inherit its health check. */
+/** Products built on PostgreSQL must not inherit its health check and index usage report. */
 class DerivedProductHealthCheckTest {
 
 	@Test
 	void derivedProductsAreNotSupported() {
 		assertNotNull(DialectResolver.getInstance().getDialect("PostgreSQL", 17, 0, null).createHealthCatalogReader());
+		assertNotNull(DialectResolver.getInstance().getDialect("PostgreSQL", 17, 0, null).createIndexUsageReader());
 		for (final Dialect dialect : List.of(new AuroraPostgres14(), new AuroraPostgres17(), new AlloyDB15(),
 				new AlloyDB17(), new EdbOracle14(), new EdbOracle18(), new Yugabyte11(), new Yugabyte15(),
 				new CockroachDB(), new OpenGauss(7, 0, 0))) {
 			assertNull(dialect.createHealthCatalogReader(), dialect.getClass().getName());
+			assertNull(dialect.createIndexUsageReader(), dialect.getClass().getName());
 		}
 	}
 }

@@ -6,13 +6,11 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.regex.Pattern;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.diagnostics.ConfigurationDiagnostic;
@@ -56,14 +54,11 @@ public final class DatabaseHealthCheck {
 	private final Map<String, DiagnosticTarget> subjects = new LinkedHashMap<>();
 	private final List<RuleEvaluation> evaluations = new ArrayList<>();
 	private final List<DiagnosticFinding> findings = new ArrayList<>();
-	private final Map<String, Pattern> schemas;
-	private final Map<String, Pattern> excludes;
-	private final Set<String> usedPatterns = new HashSet<>();
+	private final CatalogObjectScope scope;
 
 	private DatabaseHealthCheck(final HealthCheckOptions options) {
 		this.options = options;
-		this.schemas = patterns(options.schemas());
-		this.excludes = patterns(options.excludeObjects());
+		this.scope = new CatalogObjectScope(options.schemas(), options.excludeObjects());
 	}
 
 	/**
@@ -109,9 +104,9 @@ public final class DatabaseHealthCheck {
 		final DiagnosticPolicy.Application application = options.policy().apply(findings);
 		final List<ConfigurationDiagnostic> diagnostics = new ArrayList<>(application.diagnostics());
 		if (!sequenceRules.isEmpty() || !indexRules.isEmpty()) {
-			unmatched(schemas, UNMATCHED_SCHEMA, DiagnosticSeverity.WARNING, "schemas entry matched no checked object: ",
+			unmatched(scope.unmatchedSchemas(), UNMATCHED_SCHEMA, DiagnosticSeverity.WARNING, "schemas entry matched no checked object: ",
 					diagnostics);
-			unmatched(excludes, UNUSED_EXCLUDE, DiagnosticSeverity.INFO, "excludeObjects entry matched nothing: ",
+			unmatched(scope.unmatchedExcludes(), UNUSED_EXCLUDE, DiagnosticSeverity.INFO, "excludeObjects entry matched nothing: ",
 					diagnostics);
 		}
 		final int indeterminate = (int) evaluations.stream()
@@ -159,7 +154,7 @@ public final class DatabaseHealthCheck {
 
 	private <T> List<T> select(final CatalogRead<T> read, final Function<T, DiagnosticTarget> target,
 			final List<DiagnosticRule> rules) {
-		final List<T> selected = read.objects().stream().filter(object -> isSelected(target.apply(object))).toList();
+		final List<T> selected = read.objects().stream().filter(object -> scope.includes(target.apply(object))).toList();
 		final int excluded = read.objects().size() - selected.size();
 		String database = null;
 		for (final DiagnosticRule rule : rules) {
@@ -179,52 +174,10 @@ public final class DatabaseHealthCheck {
 
 	// ------------------------------------------------------------------ scope
 
-	private boolean isSelected(final DiagnosticTarget target) {
-		boolean inSchema = schemas.isEmpty();
-		for (final Map.Entry<String, Pattern> entry : schemas.entrySet()) {
-			if (entry.getValue().matcher(target.schema() == null ? "" : target.schema()).matches()) {
-				usedPatterns.add(entry.getKey());
-				inSchema = true;
-			}
-		}
-		if (!inSchema) {
-			return false;
-		}
-		final String prefix = target.schema() == null ? "" : target.schema() + ".";
-		final String owner = prefix + (target.parent() == null ? target.name() : target.parent());
-		final String full = target.parent() == null ? owner : owner + "." + target.name();
-		boolean excluded = false;
-		for (final Map.Entry<String, Pattern> entry : excludes.entrySet()) {
-			if (entry.getValue().matcher(owner).matches() || entry.getValue().matcher(full).matches()) {
-				usedPatterns.add(entry.getKey());
-				excluded = true;
-			}
-		}
-		return !excluded;
-	}
-
-	/** Patterns with {@code *} for any text; every other character is literal. */
-	private static Map<String, Pattern> patterns(final List<String> texts) {
-		final Map<String, Pattern> patterns = new LinkedHashMap<>();
-		for (final String text : texts) {
-			final StringBuilder regex = new StringBuilder();
-			for (final String part : text.split("\\*", -1)) {
-				if (!regex.isEmpty()) {
-					regex.append(".*");
-				}
-				regex.append(Pattern.quote(part));
-			}
-			patterns.put(text, Pattern.compile(regex.toString(), Pattern.DOTALL));
-		}
-		return patterns;
-	}
-
-	private void unmatched(final Map<String, Pattern> patterns, final String code, final DiagnosticSeverity severity,
+	private static void unmatched(final List<String> patterns, final String code, final DiagnosticSeverity severity,
 			final String message, final List<ConfigurationDiagnostic> diagnostics) {
-		for (final String pattern : patterns.keySet()) {
-			if (!usedPatterns.contains(pattern)) {
-				diagnostics.add(new ConfigurationDiagnostic(code, severity, message + pattern, null));
-			}
+		for (final String pattern : patterns) {
+			diagnostics.add(new ConfigurationDiagnostic(code, severity, message + pattern, null));
 		}
 	}
 

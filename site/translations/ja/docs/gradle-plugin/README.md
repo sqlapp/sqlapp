@@ -50,6 +50,7 @@
 | [DDL リスク診断](ddl-risk-diagnostics.md) | 適用前にデータ消失や既存行での失敗リスクを検出。ポリシー抑止や実データ検査に対応 |
 | [スキーマドリフトの一致検査](schema-drift.md) | 実 DB またはスナップショットが期待する Schema XML と一致しているか検証 |
 | [データベースの健全性検査](database-health.md) | 稼働中の PostgreSQL / SQL Server で、枯渇しそうなシーケンスや使えない索引を読み取りのみで検査 |
+| [索引の利用状況レポート](index-usage.md) | 稼働中の PostgreSQL / SQL Server で、重複、冗長、未使用の索引を読み取りのみで報告 |
 | [DDL リハーサル](ddl-rehearsal.md) | 空の使い捨て DB で候補のスキーマ変更を事前に試行 |
 | [CI 向け SARIF レポート](ci-sarif.md) | DDL リスク診断とスキーマドリフトの結果を GitHub コードスキャンやプルリクエストに表示 |
 | [JavaによるSchema宣言](java-schema.md) | アノテーション付きのJavaクラスでテーブルを宣言し、確認用の変更SQLを生成 |

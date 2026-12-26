@@ -45,6 +45,7 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
 | ClickHouse と Vertica の自動生成パーティション保持の提案を確認する | [自動生成パーティションの保持](partition-auto-retention.md) |
 | 索引と統計のメンテナンスを含む、メンテナンスの統合ワークフローの提案を確認する | [データベースのメンテナンス](maintenance.md) |
 | 稼働中のデータベースに対する読み取りのみの予防的な検査を確認する | [データベースの健全性検査](database-health-check-design.md) |
+| 重複、冗長、未使用の索引のレポートを確認する | [索引の利用状況レポート](index-usage-report-design.md) |
  | SQL スプリッターの引用とセッション ポリシーを確認する | [SQL スプリッターのレビュー](sql-splitter-review.md) | 
  | 共有ユーティリティの変更と変換ルールを確認する | [共有ユーティリティの動作](utilities.md) | 
  | デフォルト値の移行提案を確認する | [デフォルト値の移行](default-value-migration.md) | 

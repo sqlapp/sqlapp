@@ -37,6 +37,7 @@ references at the documentation root. Old page paths retain links to the current
 | Check a schema change for data loss and failure risks before applying it | [DDL risk diagnostics](gradle-plugin/ddl-risk-diagnostics.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Check that a database still matches its Schema XML | [Schema drift match check](gradle-plugin/schema-drift.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Find sequences that run out and unusable indexes in a live database | [Database health check](gradle-plugin/database-health.md) | [Task reference](gradle-plugin/task-reference.md) |
+| Find duplicate, redundant and unused indexes in a live database | [Index usage report](gradle-plugin/index-usage.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Try a schema change on an empty, disposable database first | [DDL rehearsal](gradle-plugin/ddl-rehearsal.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Show diagnostics findings on pull requests in CI | [SARIF reports for CI](gradle-plugin/ci-sarif.md) | [DDL risk diagnostics](gradle-plugin/ddl-risk-diagnostics.md) |
 | Keep date partitions created ahead of time | [Partition maintenance](gradle-plugin/partition-maintenance.md) | [Task reference](gradle-plugin/task-reference.md) |

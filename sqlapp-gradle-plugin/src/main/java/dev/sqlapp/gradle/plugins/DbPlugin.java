@@ -69,6 +69,8 @@ public class DbPlugin implements Plugin<Project> {
 				"Applies the database maintenance planned from a maintenance policy file.");
 		registerTask(project, "reportSlowQueries", ReportSlowQueriesTask.class, GROUP_SCHEMA,
 				"Reports slow statements from database statement statistics without changing server configuration.");
+		registerTask(project, "reportIndexUsage", ReportIndexUsageTask.class, GROUP_SCHEMA,
+				"Reports duplicate, redundant and unused indexes of a live database without changing it.");
 		registerTask(project, "generateSql", GenerateSqlTask.class, GROUP_SCHEMA, "Generates SQL from Schema XML.");
 		registerTask(project, "generateHtmlDocs", GenerateHtmlDocsTask.class, GROUP_SCHEMA,
 				"Generates HTML documentation and ER diagrams from Schema XML.");

@@ -25,7 +25,7 @@ and the [schema drift match check](schema-drift-match-check-design.md).
   `DiagnosticPolicy`. There is no combined OK/WARNING/ERROR/UNSUPPORTED status.
 - **What could not be checked is never shown as healthy.** See
   [Completeness](#completeness).
-- **SARIF comes later.** `SarifReport` points at lines of a Schema XML file, and
+- **No SARIF.** `SarifReport` points at lines of a Schema XML file, and
   this check has none.
 
 ## Rules
@@ -191,10 +191,14 @@ No module dependency is added.
 ## Phases
 
 1. `HLT001` to `HLT005` on PostgreSQL and SQL Server.
-2. Constraints that are not validated, kept apart from constraints that are not
-   enforced on purpose; PostgreSQL transaction ID wraparound; MySQL and Oracle.
-3. Exact duplicate indexes, unused indexes with a guard for the age of the
-   statistics, and SARIF.
+2. PostgreSQL transaction ID wraparound first; then constraints that are not
+   validated, kept apart from constraints that are not enforced on purpose; MySQL
+   and Oracle.
+
+Duplicate, redundant and unused indexes are not rules of this check but the separate
+[index usage report](index-usage-report-design.md), because an index without reads is
+a hint and not a wrong state. SARIF is not planned: a state of the database has no
+line of a file to point at.
 
 ## Tests
 

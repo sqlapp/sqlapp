@@ -1,0 +1,88 @@
+# Index usage report
+
+`reportIndexUsage` reads the index definitions and usage counters of a live
+database and lists indexes that may not be needed. It changes nothing, writes no
+statement that drops an index, and never fails the build because of a candidate.
+
+| Kind | Meaning | Certainty |
+|---|---|---|
+| `DUPLICATE` | Another index has the same definition | Certain from the catalog |
+| `REDUNDANT` | Another index starts with the same keys and stores at least the same columns, for example `(a)` beside `(a, b)` | A hint: the shorter index is smaller and can be faster |
+| `UNUSED` | No read was counted in the observed period | A hint: see [What the counters do not show](#what-the-counters-do-not-show) |
+
+Supported databases:
+
+- **PostgreSQL 10 and later.** Products built on PostgreSQL, such as Aurora,
+  AlloyDB, EDB, YugabyteDB and CockroachDB, are not supported.
+- **SQL Server 2016 and later and Azure SQL.** Tested on SQL Server 2017 and 2022;
+  not tested on SQL Server 2016 or Azure SQL.
+
+On any other database the task fails. The design is described in the
+[index usage report specification](../development/index-usage-report-design.md).
+Indexes that are invalid or disabled are not analyzed; see the
+[database health check](database-health.md).
+
+## Minimal example
+
+```groovy
+reportIndexUsage {
+    dataSource {
+        jdbcUrl = providers.environmentVariable('SQLAPP_JDBC_URL')
+        username = providers.environmentVariable('SQLAPP_DB_USER')
+        password = providers.environmentVariable('SQLAPP_DB_PASSWORD')
+    }
+    markdownReportFile = layout.buildDirectory.file('reports/index-usage.md')
+}
+```
+
+Only `dataSource` is required. The console shows a summary and the 20 largest
+candidates. The reports never contain the connection URL or the user.
+
+## Settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `schemas` | every user schema | Schema names or `*` patterns |
+| `excludeObjects` | none | Names or `*` patterns of `schema.table` or `schema.table.index` |
+| `minObservationPeriod` | `P30D` | ISO-8601 period that the counters must cover before an index is called unused |
+| `statementTimeout` | `PT60S` | ISO-8601 timeout of each catalog query |
+| `reportFile`, `markdownReportFile` | none | JSON and Markdown report |
+
+Names are compared exactly, including case. An excluded index is not reported, but
+it can still be the reason why another one is redundant.
+
+## Reading the report
+
+- Candidates are ordered by size, the largest first.
+- `Covered by` names the index to keep. It is never a duplicate or redundant
+  candidate itself, and an index that is read is never called redundant because of
+  one that is not.
+- `Writes` counts the changes of the index on SQL Server. PostgreSQL counts changes
+  for a table only, so the column is `Table changes` there.
+- Primary keys, unique indexes, constraint indexes, clustered indexes and the
+  replica identity are never `UNUSED`. They can be `DUPLICATE`; the report then says
+  what needs the index.
+- `Check first` warns when an unused index supports a foreign key or has an
+  expression.
+
+## What the counters do not show
+
+- **Period.** Counters restart when a SQL Server instance restarts and after a crash
+  of PostgreSQL. When they cover less than `minObservationPeriod`, or the period is
+  not known, no index is called unused. Indexes without a read are then listed as
+  not observed long enough.
+- **Rare work.** A yearly job is not visible in a period of 30 days. Use a longer
+  period when you have such jobs.
+- **Other servers.** Reads on a replica or standby are counted there only. Run the
+  report on each of them.
+- **New indexes.** Neither database records when an index was created. On SQL Server
+  an index of a table younger than the period is left undecided.
+- **Hints.** An index named in a query hint is needed even without reads.
+
+## Privileges
+
+- **PostgreSQL:** none beyond connecting to the database.
+- **SQL Server:** `VIEW DEFINITION` on the database; without it indexes can be
+  missing, and the report says so. The counters need `VIEW SERVER STATE`, from SQL
+  Server 2022 `VIEW SERVER PERFORMANCE STATE`; without it duplicates and redundant
+  indexes are still reported.

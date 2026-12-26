@@ -69,6 +69,12 @@ public class SqlServer2016 extends SqlServer2014 {
 		return new dev.sqlapp.data.db.dialect.sqlserver.health.SqlServerHealthCatalogReader();
 	}
 
+	/** Index usage report from SQL Server 2016, and Azure SQL. */
+	@Override
+	public dev.sqlapp.data.db.indexusage.IndexUsageReader createIndexUsageReader() {
+		return new dev.sqlapp.data.db.dialect.sqlserver.indexusage.SqlServerIndexUsageReader();
+	}
+
 	@Override
 	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
 		return new dev.sqlapp.data.db.dialect.sqlserver.slowquery.SqlServerSlowQueryReader(this);

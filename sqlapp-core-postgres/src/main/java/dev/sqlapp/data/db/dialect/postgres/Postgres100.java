@@ -147,6 +147,18 @@ public class Postgres100 extends Postgres96 {
 	}
 
 	/**
+	 * Index usage report of PostgreSQL itself; products built on it do not inherit
+	 * it.
+	 */
+	@Override
+	public dev.sqlapp.data.db.indexusage.IndexUsageReader createIndexUsageReader() {
+		if (!PARTITION_MAINTENANCE_DIALECTS.contains(getClass())) {
+			return null;
+		}
+		return new dev.sqlapp.data.db.dialect.postgres.indexusage.PostgresIndexUsageReader();
+	}
+
+	/**
 	 * PostgreSQL dialects where slow query reporting is enabled. Derived products
 	 * do not inherit this support automatically.
 	 */
