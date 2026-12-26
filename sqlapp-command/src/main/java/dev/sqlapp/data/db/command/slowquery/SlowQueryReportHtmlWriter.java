@@ -1,0 +1,254 @@
+/* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
+package dev.sqlapp.data.db.command.slowquery;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import dev.sqlapp.data.db.slowquery.HiddenStatementsSummary;
+import dev.sqlapp.data.db.slowquery.SlowQueryReport;
+import dev.sqlapp.data.db.slowquery.SlowQuerySource;
+import dev.sqlapp.data.db.slowquery.SlowQueryStatement;
+
+/**
+ * Renders {@link SlowQueryReport} as a self-contained HTML report with escaped
+ * text and rankings by total time, mean time and logical reads.
+ */
+public final class SlowQueryReportHtmlWriter {
+
+	private static final String NOT_AVAILABLE = "not available";
+
+	private SlowQueryReportHtmlWriter() {
+	}
+
+	/**
+	 * Writes the HTML report to {@code file} in UTF-8, creating parent directories
+	 * when needed.
+	 */
+	public static void write(SlowQueryReport report, File file, int limit) throws IOException {
+		Path path = file.toPath();
+		Path parent = path.getParent();
+		if (parent != null) {
+			Files.createDirectories(parent);
+		}
+		Files.writeString(path, toHtml(report, limit), StandardCharsets.UTF_8);
+	}
+
+	/**
+	 * Renders {@code report} to HTML.
+	 */
+	public static String toHtml(SlowQueryReport report, int limit) {
+		int effectiveLimit = Math.max(1, limit);
+		StringBuilder sb = new StringBuilder(4096);
+		sb.append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n");
+		sb.append("<title>Slow Query Report - ").append(escapeHtml(report.databaseProduct())).append("</title>\n");
+		sb.append("<style>\n");
+		sb.append("body { font-family: system-ui, -apple-system, sans-serif; margin: 24px; color: #1f2937; }\n");
+		sb.append("h1, h2 { color: #111827; }\n");
+		sb.append(".banner { background: #fef3c7; border: 1px solid #f59e0b; padding: 12px 16px; border-radius: 6px; margin-bottom: 16px; }\n");
+		sb.append(".meta { border-collapse: collapse; margin-bottom: 20px; }\n");
+		sb.append(".meta th, .meta td { text-align: left; padding: 4px 12px 4px 0; border-bottom: 1px solid #e5e7eb; }\n");
+		sb.append("table.ranking { border-collapse: collapse; width: 100%; margin-bottom: 28px; font-size: 13px; }\n");
+		sb.append("table.ranking th, table.ranking td { border: 1px solid #d1d5db; padding: 6px 8px; vertical-align: top; }\n");
+		sb.append("table.ranking th { background: #f3f4f6; text-align: left; }\n");
+		sb.append(".num { text-align: right; white-space: nowrap; }\n");
+		sb.append("pre.sql { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; }\n");
+		sb.append(".muted { color: #6b7280; font-style: italic; }\n");
+		sb.append("</style>\n</head>\n<body>\n");
+		sb.append("<h1>Slow Query Report</h1>\n");
+
+		if (!report.complete()) {
+			sb.append("<div class=\"banner\">\n<strong>Incomplete report</strong>\n<ul>\n");
+			for (String reason : report.incompleteReasons()) {
+				sb.append("<li>").append(escapeHtml(reason)).append("</li>\n");
+			}
+			sb.append("</ul>\n</div>\n");
+		}
+
+		if (report.truncated()) {
+			sb.append("<div class=\"banner\">Truncated: kept top ").append(report.statements().size())
+					.append(" of ").append(report.totalStatementCount())
+					.append(" statements by total time.</div>\n");
+		}
+
+		sb.append("<table class=\"meta\">\n");
+		appendMetaRow(sb, "Database", report.databaseProduct()
+				+ (report.databaseVersion() != null ? " (" + report.databaseVersion() + ")" : ""));
+		if (report.databaseIdentity().databaseName() != null) {
+			appendMetaRow(sb, "Database Name", report.databaseIdentity().databaseName());
+		}
+		appendMetaRow(sb, "Source", report.source().name());
+		appendMetaRow(sb, "Aggregation", report.aggregation().name());
+		appendMetaRow(sb, "Measured Period Start",
+				report.periodStart() != null ? report.periodStart().toString() : "unknown");
+		appendMetaRow(sb, "Measured Period End", report.periodEnd().toString());
+		appendMetaRow(sb, "Reported At", report.reportedAt().toString());
+		appendMetaRow(sb, "Page Size",
+				report.pageSizeBytes() != null ? report.pageSizeBytes() + " bytes" : NOT_AVAILABLE);
+		appendMetaRow(sb, "Statements Reported",
+				report.statements().size() + " / " + report.totalStatementCount());
+		for (Map.Entry<String, Object> detail : report.sourceDetails().entrySet()) {
+			String value = detail.getValue() != null ? detail.getValue().toString() : NOT_AVAILABLE;
+			if (report.source() == SlowQuerySource.QUERY_STORE && "queryCaptureMode".equals(detail.getKey())
+					&& ("AUTO".equalsIgnoreCase(value) || "CUSTOM".equalsIgnoreCase(value))) {
+				value = value + " (infrequent and cheap statements may be omitted by Query Store)";
+			}
+			appendMetaRow(sb, "Source: " + detail.getKey(), value);
+		}
+		HiddenStatementsSummary hidden = report.hiddenStatements();
+		if (hidden != null) {
+			String share = hidden.shareOfTotalTime() != null
+					? String.format(Locale.ROOT, "%.2f%%", hidden.shareOfTotalTime() * 100.0)
+					: NOT_AVAILABLE;
+			appendMetaRow(sb, "Hidden Other-User Statements",
+					hidden.count() + " rows, " + formatMs(hidden.totalTimeMs()) + " (" + share + " of total)");
+		}
+		sb.append("</table>\n");
+
+		if (report.statements().isEmpty()) {
+			sb.append("<p>No statements recorded in the measured period.</p>\n");
+		} else {
+			List<SlowQueryStatement> byTotal = topN(report.statements(),
+					Comparator.comparingDouble(SlowQueryStatement::totalTimeMs).reversed()
+							.thenComparing(Comparator.comparingLong(SlowQueryStatement::executions).reversed()),
+					effectiveLimit);
+			appendRanking(sb, "Top Statements by Total Time", report, byTotal);
+
+			List<SlowQueryStatement> byMean = topN(report.statements(),
+					Comparator.comparingDouble(SlowQueryStatement::meanTimeMs).reversed()
+							.thenComparing(Comparator.comparingDouble(SlowQueryStatement::totalTimeMs).reversed()),
+					effectiveLimit);
+			appendRanking(sb, "Top Statements by Mean Time", report, byMean);
+
+			List<SlowQueryStatement> byReads = topN(report.statements(),
+					Comparator.comparingLong((SlowQueryStatement s) -> s.totalLogicalReads() != null
+							? s.totalLogicalReads()
+							: -1L).reversed()
+							.thenComparing(Comparator.comparingDouble(SlowQueryStatement::totalTimeMs).reversed()),
+					effectiveLimit);
+			appendRanking(sb, "Top Statements by Logical Reads", report, byReads);
+		}
+
+		sb.append("</body>\n</html>\n");
+		return sb.toString();
+	}
+
+	private static void appendMetaRow(StringBuilder sb, String label, String value) {
+		sb.append("<tr><th>").append(escapeHtml(label)).append("</th><td>").append(escapeHtml(value))
+				.append("</td></tr>\n");
+	}
+
+	private static void appendRanking(StringBuilder sb, String heading, SlowQueryReport report,
+			List<SlowQueryStatement> rows) {
+		sb.append("<h2>").append(escapeHtml(heading)).append("</h2>\n");
+		sb.append("<table class=\"ranking\">\n<thead><tr>");
+		sb.append("<th>#</th><th>Identifier</th><th>Executions</th>");
+		sb.append("<th>Total Time (ms)</th><th>Share</th><th>Mean Time (ms)</th><th>Max Time (ms)</th>");
+		sb.append("<th>CPU Time (ms)</th><th>Logical Reads (pages)</th><th>Aborted / Failed</th>");
+		sb.append("<th>Context</th><th>SQL (masked)</th>");
+		sb.append("</tr></thead>\n<tbody>\n");
+		int rank = 1;
+		for (SlowQueryStatement s : rows) {
+			sb.append("<tr>");
+			sb.append("<td class=\"num\">").append(rank++).append("</td>");
+			sb.append("<td><code>").append(escapeHtml(s.identifier())).append("</code></td>");
+			sb.append("<td class=\"num\">").append(s.executions()).append("</td>");
+			sb.append("<td class=\"num\">").append(formatMs(s.totalTimeMs())).append("</td>");
+			sb.append("<td class=\"num\">").append(escapeHtml(formatShare(report, s))).append("</td>");
+			sb.append("<td class=\"num\">").append(formatMs(s.meanTimeMs())).append("</td>");
+			sb.append("<td class=\"num\">").append(formatNullableMs(s.maxTimeMs())).append("</td>");
+			sb.append("<td class=\"num\">").append(formatNullableMs(s.totalCpuTimeMs())).append("</td>");
+			sb.append("<td class=\"num\">").append(formatNullableLong(s.totalLogicalReads())).append("</td>");
+			sb.append("<td class=\"num\">").append(formatAbortedFailed(s)).append("</td>");
+			sb.append("<td>").append(escapeHtml(formatContext(s))).append("</td>");
+			sb.append("<td>");
+			if (s.maskedText() != null) {
+				sb.append("<pre class=\"sql\">").append(escapeHtml(s.maskedText())).append("</pre>");
+			} else {
+				sb.append("<span class=\"muted\">[").append(escapeHtml(s.textStatus().name())).append("]</span>");
+			}
+			sb.append("</td></tr>\n");
+		}
+		sb.append("</tbody>\n</table>\n");
+	}
+
+	private static String formatShare(SlowQueryReport report, SlowQueryStatement s) {
+		if (Boolean.FALSE.equals(s.topLevel())) {
+			return "nested";
+		}
+		Double denom = report.totalMeasuredTimeMs();
+		if (denom == null || denom <= 0.0) {
+			return NOT_AVAILABLE;
+		}
+		return String.format(Locale.ROOT, "%.2f%%", (s.totalTimeMs() / denom) * 100.0);
+	}
+
+	private static String formatMs(double ms) {
+		return String.format(Locale.ROOT, "%.2f", ms);
+	}
+
+	private static String formatNullableMs(Double ms) {
+		return ms != null ? formatMs(ms) : "<span class=\"muted\">" + NOT_AVAILABLE + "</span>";
+	}
+
+	private static String formatNullableLong(Long value) {
+		return value != null ? Long.toString(value) : "<span class=\"muted\">" + NOT_AVAILABLE + "</span>";
+	}
+
+	private static String formatAbortedFailed(SlowQueryStatement s) {
+		if (s.abortedExecutions() == null && s.failedExecutions() == null) {
+			return "<span class=\"muted\">" + NOT_AVAILABLE + "</span>";
+		}
+		String aborted = s.abortedExecutions() != null ? Long.toString(s.abortedExecutions()) : NOT_AVAILABLE;
+		String failed = s.failedExecutions() != null ? Long.toString(s.failedExecutions()) : NOT_AVAILABLE;
+		return escapeHtml(aborted + " / " + failed);
+	}
+
+	private static String formatContext(SlowQueryStatement s) {
+		List<String> parts = new ArrayList<>();
+		if (s.module() != null) {
+			parts.add("module=" + s.module().displayName());
+		}
+		if (s.topLevel() != null) {
+			parts.add(Boolean.TRUE.equals(s.topLevel()) ? "top-level" : "nested");
+		}
+		if (s.textCount() != null || s.planCount() != null) {
+			parts.add("texts=" + (s.textCount() != null ? s.textCount() : NOT_AVAILABLE) + ", plans="
+					+ (s.planCount() != null ? s.planCount() : NOT_AVAILABLE));
+		}
+		return parts.isEmpty() ? NOT_AVAILABLE : String.join("; ", parts);
+	}
+
+	private static List<SlowQueryStatement> topN(List<SlowQueryStatement> statements,
+			Comparator<SlowQueryStatement> comparator, int limit) {
+		List<SlowQueryStatement> copy = new ArrayList<>(statements);
+		copy.sort(comparator);
+		return copy.size() > limit ? copy.subList(0, limit) : copy;
+	}
+
+	static String escapeHtml(String s) {
+		if (s == null) {
+			return "";
+		}
+		StringBuilder out = new StringBuilder(s.length() + 16);
+		for (int i = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			switch (c) {
+			case '&' -> out.append("&amp;");
+			case '<' -> out.append("&lt;");
+			case '>' -> out.append("&gt;");
+			case '"' -> out.append("&quot;");
+			case '\'' -> out.append("&#39;");
+			default -> out.append(c);
+			}
+		}
+		return out.toString();
+	}
+}

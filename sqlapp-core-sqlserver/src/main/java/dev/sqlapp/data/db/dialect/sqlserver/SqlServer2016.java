@@ -62,4 +62,9 @@ public class SqlServer2016 extends SqlServer2014 {
 	public SqlFactoryRegistry createSqlFactoryRegistry() {
 		return new SqlServer2016SqlFactoryRegistry(this);
 	}
+
+	@Override
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		return new dev.sqlapp.data.db.dialect.sqlserver.slowquery.SqlServerSlowQueryReader(this);
+	}
 }

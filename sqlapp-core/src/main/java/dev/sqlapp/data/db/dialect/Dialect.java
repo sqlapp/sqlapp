@@ -1460,6 +1460,16 @@ public class Dialect implements Comparable<Dialect> {
 	}
 
 	/**
+	 * Creates the slow query statistics reader for this dialect.
+	 *
+	 * @return the reader, or {@code null} when slow query reporting is not
+	 *         supported by this dialect
+	 */
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		return null;
+	}
+
+	/**
 	 * サポートされた型のセットを返します
 	 * 
 	 */

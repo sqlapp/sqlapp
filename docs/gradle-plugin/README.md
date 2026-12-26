@@ -63,6 +63,7 @@ use a plugin release that contains the tasks you need.
 | [Java schema declarations](java-schema.md) | Declare tables with annotated Java classes and generate reviewed change SQL |
 | [Column rename declarations](column-renames.md) | Declare intended column renames so diff SQL and risk diagnostics distinguish renames from drop+add |
 | [Partition maintenance](partition-maintenance.md) | Date partition policies, planning, applying missing partitions, run records, and cron use |
+| [Slow query report](slow-query-report.md) | Read-only JSON and HTML slow query reports from PostgreSQL `pg_stat_statements` and SQL Server Query Store |
 
 ## Applying the plugin
 

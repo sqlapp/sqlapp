@@ -122,4 +122,20 @@ public class Postgres100 extends Postgres96 {
 		}
 		return new dev.sqlapp.data.db.dialect.postgres.purge.PostgresRowPurgeSupport(this);
 	}
+
+	/**
+	 * PostgreSQL dialects where slow query reporting is enabled. Derived products
+	 * do not inherit this support automatically.
+	 */
+	private static final java.util.Set<Class<?>> SLOW_QUERY_DIALECTS = java.util.Set.of(Postgres100.class,
+			Postgres110.class, Postgres120.class, Postgres130.class, Postgres140.class, Postgres150.class,
+			Postgres160.class, Postgres170.class, Postgres180.class, Postgres190.class);
+
+	@Override
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		if (!SLOW_QUERY_DIALECTS.contains(getClass())) {
+			return null;
+		}
+		return new dev.sqlapp.data.db.dialect.postgres.slowquery.PostgresSlowQueryReader(this);
+	}
 }
