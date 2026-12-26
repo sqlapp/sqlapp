@@ -26,8 +26,8 @@ import dev.sqlapp.data.db.indexusage.IndexUsageReader;
 import dev.sqlapp.data.diagnostics.DiagnosticTarget;
 
 /**
- * Index definitions and statistics of MySQL 5.7 and later. The counters come from
- * the performance schema. The views are read one by one and combined here,
+ * Index definitions and statistics of MySQL 5.7 and later, and the base for
+ * MariaDB. The counters come from the performance schema. The views are read one by one and combined here,
  * because their name columns ignore case, so a join would mix tables whose names
  * differ only in case.
  */
@@ -66,7 +66,7 @@ public class MySqlIndexUsageReader implements IndexUsageReader {
 			+ "WHERE TABLE_SCHEMA = 'information_schema' AND TABLE_NAME = 'STATISTICS'";
 
 	private static final String TABLES = "SELECT TABLE_SCHEMA, TABLE_NAME, UNIX_TIMESTAMP(CREATE_TIME) AS created "
-			+ "FROM information_schema.TABLES WHERE TABLE_TYPE = 'BASE TABLE' AND TABLE_SCHEMA" + USER_SCHEMAS;
+			+ "FROM information_schema.TABLES WHERE TABLE_TYPE IN ('BASE TABLE', 'SYSTEM VERSIONED') AND TABLE_SCHEMA" + USER_SCHEMAS;
 
 	private static final String FOREIGN_KEYS = "SELECT TABLE_SCHEMA, TABLE_NAME, CONSTRAINT_NAME, COLUMN_NAME, "
 			+ "REFERENCED_TABLE_SCHEMA, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME "
@@ -79,11 +79,15 @@ public class MySqlIndexUsageReader implements IndexUsageReader {
 	/** SELECT, EXECUTE and other access denied. */
 	private static final Set<Integer> PERMISSION_ERRORS = Set.of(1044, 1142, 1143, 1227);
 
-	/** The visibility exists from 8.0 and expressions from 8.0.13. */
+	/**
+	 * The visibility exists from 8.0, expressions from 8.0.13 and the counterpart of
+	 * the visibility in MariaDB from 10.6.
+	 */
 	static String indexSql(final Set<String> columns) {
+		final String visible = columns.contains("IS_VISIBLE") ? "IS_VISIBLE"
+				: columns.contains("IGNORED") ? "CASE IGNORED WHEN 'YES' THEN 'NO' ELSE 'YES' END" : "'YES'";
 		return "SELECT TABLE_SCHEMA, TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX, NON_UNIQUE, COLUMN_NAME, COLLATION, "
-				+ "SUB_PART, INDEX_TYPE, COMMENT, " + (columns.contains("IS_VISIBLE") ? "IS_VISIBLE" : "'YES'")
-				+ " AS visible, " + (columns.contains("EXPRESSION") ? "EXPRESSION" : "NULL")
+				+ "SUB_PART, INDEX_TYPE, COMMENT, " + visible + " AS visible, " + (columns.contains("EXPRESSION") ? "EXPRESSION" : "NULL")
 				+ " AS key_expression FROM information_schema.STATISTICS WHERE TABLE_SCHEMA" + USER_SCHEMAS
 				+ " ORDER BY TABLE_SCHEMA, TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX";
 	}
@@ -121,6 +125,7 @@ public class MySqlIndexUsageReader implements IndexUsageReader {
 			}
 			final Map<List<String>, Long> sizes = sizes(statement, names, variables, notes);
 			final Collection<Row> rows = rows(statement, names);
+			final Set<UniqueIndex> withoutOverlaps = withoutOverlaps(statement, rows);
 			final List<ForeignKey> foreignKeys = foreignKeys(statement, names, rows);
 			final Map<List<String>, Instant> created = created(statement, names);
 			final Set<Row> targets = foreignKeyTargets(rows, foreignKeys);
@@ -134,7 +139,7 @@ public class MySqlIndexUsageReader implements IndexUsageReader {
 				if (!countedType) {
 					uncountedTypes.add(row.type);
 				}
-				indexes.add(row.build(targets.contains(row), sizes.get(row.id), reads,
+				indexes.add(row.build(withoutOverlaps.contains(row.unique()), targets.contains(row), sizes.get(row.id), reads,
 						unavailable == null ? counters.writes.get(row.table()) : null, created.get(row.table())));
 			}
 			if (uncounted) {
@@ -144,12 +149,12 @@ public class MySqlIndexUsageReader implements IndexUsageReader {
 			for (final String type : uncountedTypes) {
 				notes.add("Searches of " + type + " indexes are not counted, so these indexes are not judged by reads.");
 			}
-			notes.add("MySQL leaves no trace when the counters are cleared by RENAME TABLE or by truncating the "
+			notes.add("The server leaves no trace when the counters are cleared by RENAME TABLE or by truncating the "
 					+ "performance schema, or when they were switched on after the start of the server.");
-			if (connection.getMetaData().getDatabaseMajorVersion() < 8) {
-				notes.add("MySQL 5.7 does not count a lookup that finds no row.");
+			if (!countsLookupsWithoutRow(connection.getMetaData().getDatabaseMajorVersion())) {
+				notes.add("This server does not count a lookup that finds no row.");
 			}
-			if (isOn(variables, "read_only")) {
+			if (!Set.of("OFF", "0").contains(variables.getOrDefault("read_only", "OFF"))) {
 				notes.add("This server is read-only, so it can be a replica. Reads on other servers are not included.");
 			}
 			return new IndexUsageRead(indexes, foreignKeys.stream().map(ForeignKey::info).toList(), true, readAt,
@@ -160,6 +165,39 @@ public class MySqlIndexUsageReader implements IndexUsageReader {
 							"performance_schema.table_io_waits_summary_by_index_usage", "mysql.innodb_index_stats"),
 					notes);
 		}
+	}
+
+	/** Whether a lookup that finds no row is counted as a read. */
+	protected boolean countsLookupsWithoutRow(final int majorVersion) {
+		return majorVersion >= 8;
+	}
+
+	/** A unique index. */
+	public record UniqueIndex(String schema, String table, String name) {
+	}
+
+	/**
+	 * Finds unique indexes that also forbid overlapping periods. MySQL has none.
+	 *
+	 * @param candidates unique indexes with the keys of another unique index of the
+	 *                   same table; only for them the difference matters
+	 */
+	protected Set<UniqueIndex> withoutOverlaps(final Statement statement, final List<UniqueIndex> candidates)
+			throws SQLException {
+		return Set.of();
+	}
+
+	private Set<UniqueIndex> withoutOverlaps(final Statement statement, final Collection<Row> rows)
+			throws SQLException {
+		final Map<List<Object>, List<UniqueIndex>> sameKeys = new LinkedHashMap<>();
+		for (final Row row : rows) {
+			if (row.unique && row.keys.size() > 1) {
+				sameKeys.computeIfAbsent(List.of(row.table(), row.keys), key -> new ArrayList<>()).add(row.unique());
+			}
+		}
+		final List<UniqueIndex> candidates = sameKeys.values().stream().filter(indexes -> indexes.size() > 1)
+				.flatMap(List::stream).toList();
+		return candidates.isEmpty() ? Set.of() : withoutOverlaps(statement, candidates);
 	}
 
 	private static Map<String, String> pairs(final Statement statement, final String sql) throws SQLException {
@@ -186,8 +224,8 @@ public class MySqlIndexUsageReader implements IndexUsageReader {
 		try (ResultSet rs = statement.executeQuery(GLOBAL_SELECT)) {
 			rs.next();
 			return rs.getInt(1) > 0 && !isOn(variables, "partial_revokes") ? null
-					: "The user is not known to have SELECT on every database, and MySQL leaves out tables without a "
-							+ "privilege without notice.";
+					: "The user is not known to have SELECT on every database, and the server leaves out tables "
+							+ "without a privilege without notice.";
 		}
 	}
 
@@ -409,6 +447,10 @@ public class MySqlIndexUsageReader implements IndexUsageReader {
 			return id.subList(0, 2);
 		}
 
+		private UniqueIndex unique() {
+			return new UniqueIndex(target.schema(), target.parent(), target.name());
+		}
+
 		private boolean startsWith(final Set<String> columns) {
 			if (!"BTREE".equals(type) || columns.size() > keys.size()) {
 				return false;
@@ -421,12 +463,12 @@ public class MySqlIndexUsageReader implements IndexUsageReader {
 		}
 
 		/** Other types have properties, such as a parser, that are not in the view. */
-		private IndexInfo build(final boolean foreignKeyTarget, final Long size, final Long reads, final Long writes,
-				final Instant notBefore) {
+		private IndexInfo build(final boolean withoutOverlaps, final boolean foreignKeyTarget, final Long size,
+				final Long reads, final Long writes, final Instant notBefore) {
 			final Role role = "PRIMARY".equals(target.name()) ? Role.PRIMARY_KEY
 					: foreignKeyTarget ? Role.FOREIGN_KEY_TARGET : Role.NONE;
 			return new IndexInfo(target, type, COUNTED_TYPES.contains(type), "BTREE".equals(type), keys, List.of(), null,
-					unique ? "UNIQUE" : null, role, usable, size, reads, writes, null, notBefore);
+					unique ? withoutOverlaps ? "UNIQUE WITHOUT OVERLAPS" : "UNIQUE" : null, role, usable, size, reads, writes, null, notBefore);
 		}
 	}
 }

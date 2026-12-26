@@ -2,8 +2,8 @@
 
 [Documentation index](../README.md) · [Development index](README.md)
 
-Status: implemented for PostgreSQL, SQL Server and MySQL (2026-12-26); see the
-[user guide](../gradle-plugin/index-usage.md). MariaDB and Oracle are proposals.
+Status: implemented for PostgreSQL, SQL Server, MySQL and MariaDB (2026-12-26); see the
+[user guide](../gradle-plugin/index-usage.md). Oracle is a proposal.
 
 `reportIndexUsage` lists indexes of a live database that may not be needed. It only
 reads the catalog and statistics that the database already collects.
@@ -40,7 +40,7 @@ They are `DUPLICATE` when each serves the other. B is `REDUNDANT` when only A se
 B and nothing else needs B.
 
 An index is `UNUSED` when no read was counted, it enforces nothing, and it is not
-clustered, referenced by a foreign key or the replica identity. MySQL refuses to drop
+clustered, referenced by a foreign key or the replica identity. MySQL and MariaDB refuse to drop
 the last index that starts with the columns of a foreign key, so there such an index
 is not `UNUSED` either.
 
@@ -64,7 +64,7 @@ the query without an index.
 
 ## Reading
 
-| | PostgreSQL 10+ | SQL Server 2016+, Azure SQL | MySQL 5.7+ |
+| | PostgreSQL 10+ | SQL Server 2016+, Azure SQL | MySQL 5.7+, MariaDB 10.5+ |
 |---|---|---|---|
 | Reads | `pg_stat_get_numscans` | seeks, scans and lookups of `sys.dm_db_index_usage_stats` | `COUNT_READ` of `table_io_waits_summary_by_index_usage` |
 | Last read | 16 and later | Yes | Not recorded |
@@ -100,25 +100,32 @@ the query without an index.
   read one by one and combined in Java, so tables `t` and `T` are not mixed.
 - **Invisible indexes of MySQL** are counted as not usable: they do not serve a query,
   so they do not make another index redundant.
-- The number of statements does not depend on the number of indexes.
+- **MariaDB.** It uses the reader of MySQL with these differences, checked on 10.5, 11.4
+  and 11.8. The performance schema is off by default; then only definitions are
+  compared. A lookup that finds no row is not counted. Searches of `VECTOR` indexes are
+  not counted. `IGNORED` indexes are treated like invisible ones. Tables with system
+  versioning are included.
+- **`WITHOUT OVERLAPS` of MariaDB.** Such a unique index looks like a plain one on the
+  same columns, but forbids more, so the two are not duplicates. Only from 11.4 a
+  catalog view shows it. `SHOW CREATE TABLE` shows it in every version and is read for
+  each table that has equal unique indexes.
+- Apart from that, the number of statements does not depend on the number of indexes.
 
 ## Modules
 
 | Module | Changes |
 |---|---|
 | `sqlapp-core` | `dev.sqlapp.data.db.indexusage`; `Dialect.createIndexUsageReader()`; `CatalogObjectScope`, shared with the health check |
-| `sqlapp-core-postgres`, `sqlapp-core-sqlserver`, `sqlapp-core-mysql` | Catalog queries |
+| `sqlapp-core-postgres`, `sqlapp-core-sqlserver`, `sqlapp-core-mysql`, `sqlapp-core-mariadb` | Catalog queries |
 | `sqlapp-command` | `ReportIndexUsageCommand`, JSON, Markdown and console report |
 | `sqlapp-gradle-plugin` | `ReportIndexUsageTask` |
 
 No module dependency is added. Products built on PostgreSQL or
-compatible with MySQL do not inherit the support.
+otherwise compatible with MySQL do not inherit the support.
 
 ## Next
 
-1. MariaDB: the same counters exist, but the performance schema is off by default
-   (seen on 10.5). Differences are to be checked on their own.
-2. Oracle: `DBA_INDEX_USAGE` from 12.2. Privileges and license are not checked yet.
+1. Oracle: `DBA_INDEX_USAGE` from 12.2. Privileges and license are not checked yet.
 
 ## Tests
 
@@ -126,7 +133,8 @@ compatible with MySQL do not inherit the support.
   enforced, the kept index, used and unused pairs, the observed period, scope and
   options.
 - Docker: PostgreSQL 10, 11, 16 and 18.4, and SQL Server 2017 and 2022 with a server
-  in another time zone; MySQL 5.7, 8.0, 8.4 and 9; users without privileges; a crash on PostgreSQL 14, 16 and
+  in another time zone; MySQL 5.7, 8.0, 8.4 and 9; MariaDB 10.5, 11.4 and
+  11.8; users without privileges; a crash on PostgreSQL 14, 16 and
   18.4.
 
 ## Sources
@@ -138,3 +146,4 @@ Checked on 2026-12-26:
 - SQL Server: [sys.dm_db_index_usage_stats](https://learn.microsoft.com/en-us/sql/relational-databases/system-dynamic-management-views/sys-dm-db-index-usage-stats-transact-sql)
 - MySQL: [table I/O summary](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-table-wait-summary-tables.html),
   [sys.schema_redundant_indexes](https://dev.mysql.com/doc/refman/8.4/en/sys-schema-redundant-indexes.html)
+- MariaDB: checked on running servers

@@ -35,6 +35,7 @@ class MySqlIndexUsageReaderTest {
 	void onlyColumnsOfTheVersionAreRead() {
 		assertFalse(MySqlIndexUsageReader.indexSql(Set.of()).contains("IS_VISIBLE"));
 		assertTrue(MySqlIndexUsageReader.indexSql(Set.of("IS_VISIBLE", "EXPRESSION")).contains("EXPRESSION AS"));
+		assertTrue(MySqlIndexUsageReader.indexSql(Set.of("IGNORED")).contains("CASE IGNORED"));
 	}
 
 	@Test

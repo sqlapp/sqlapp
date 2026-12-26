@@ -2,8 +2,8 @@
 
 [ドキュメント索引](../README.md) · [開発索引](README.md)
 
-状態: PostgreSQL、SQL Server、MySQL は実装済みです(2026-12-26)。
-[利用者向けガイド](../gradle-plugin/index-usage.md)を参照してください。MariaDB と Oracle は提案です。
+状態: PostgreSQL、SQL Server、MySQL、MariaDB は実装済みです(2026-12-26)。
+[利用者向けガイド](../gradle-plugin/index-usage.md)を参照してください。Oracle は提案です。
 
 `reportIndexUsage` は、稼働中のデータベースで不要かもしれない索引を一覧にします。カタログと、データベースが
 すでに集めている統計を読むだけです。
@@ -36,7 +36,7 @@
 B は `REDUNDANT` です。
 
 読み取りが数えられておらず、何も強制せず、クラスター化索引でも、外部キーの参照先でも、レプリカ識別でも
-ない索引が `UNUSED` です。MySQL は、外部キーの列で始まる最後の索引の削除を拒否します。そのため MySQL では、
+ない索引が `UNUSED` です。MySQL と MariaDB は、外部キーの列で始まる最後の索引の削除を拒否します。そのため、この 2 つでは
 外部キーに必要な索引も `UNUSED` にしません。
 
 検出しないもの: すべてのキーが逆順の索引と、SQL Server でクラスター化索引と同じキーの非クラスター化索引。
@@ -55,7 +55,7 @@ B は `REDUNDANT` です。
 
 ## 読み取り方 {#reading}
 
-| | PostgreSQL 10+ | SQL Server 2016+、Azure SQL | MySQL 5.7+ |
+| | PostgreSQL 10+ | SQL Server 2016+、Azure SQL | MySQL 5.7+、MariaDB 10.5+ |
 |---|---|---|---|
 | 読み取り | `pg_stat_get_numscans` | `sys.dm_db_index_usage_stats` のシーク、スキャン、ルックアップ | `table_io_waits_summary_by_index_usage` の `COUNT_READ` |
 | 最後の読み取り | 16 以降 | あり | 記録されない |
@@ -85,31 +85,36 @@ B は `REDUNDANT` です。
   組み合わせるため、テーブル `t` と `T` は混ざりません。
 - **MySQL の不可視の索引**は、使えない索引として数えます。クエリに使われないため、ほかの索引が冗長である
   理由にもなりません。
-- 文の数は、索引の数によって変わりません。
+- **MariaDB。** MySQL の読み取りを使い、次の違いに対応します。10.5、11.4、11.8 で確認しました。
+  パフォーマンススキーマは既定で無効で、その場合は定義だけを比較します。行が見つからない検索は数えられません。
+  `VECTOR` 索引の検索も数えられません。`IGNORED` の索引は、不可視の索引と同じに扱います。システム
+  バージョニングのテーブルも対象です。
+- **MariaDB の `WITHOUT OVERLAPS`。** この一意索引は、同じ列の普通の一意索引と同じに見えますが、より多くを
+  禁止するため、2 つは重複ではありません。カタログビューで分かるのは 11.4 以降だけです。`SHOW CREATE TABLE`
+  ならどの版でも分かるため、同じ一意索引が複数あるテーブルごとに読みます。
+- これを除き、文の数は、索引の数によって変わりません。
 
 ## モジュール {#modules}
 
 | モジュール | 変更 |
 |---|---|
 | `sqlapp-core` | `dev.sqlapp.data.db.indexusage`。`Dialect.createIndexUsageReader()`。健全性検査と共有する `CatalogObjectScope` |
-| `sqlapp-core-postgres`、`sqlapp-core-sqlserver`、`sqlapp-core-mysql` | カタログの問い合わせ |
+| `sqlapp-core-postgres`、`sqlapp-core-sqlserver`、`sqlapp-core-mysql`、`sqlapp-core-mariadb` | カタログの問い合わせ |
 | `sqlapp-command` | `ReportIndexUsageCommand`、JSON、Markdown、コンソールのレポート |
 | `sqlapp-gradle-plugin` | `ReportIndexUsageTask` |
 
-モジュールの依存は追加しません。PostgreSQL を基にした製品と MySQL 互換の製品は、この対応を引き継ぎません。
+モジュールの依存は追加しません。PostgreSQL を基にした製品と そのほかの MySQL 互換の製品は、この対応を引き継ぎません。
 
 ## 次の段階 {#next}
 
-1. MariaDB: 同じカウンターがありますが、パフォーマンススキーマは既定で無効です(10.5 で確認)。違いは別に
-   確かめます。
-2. Oracle: 12.2 以降の `DBA_INDEX_USAGE`。権限とライセンスは未確認です。
+1. Oracle: 12.2 以降の `DBA_INDEX_USAGE`。権限とライセンスは未確認です。
 
 ## テスト {#tests}
 
 - データベースなし: 重複、前方一致、付加列、強制する規則、残す索引、使用と未使用の組み合わせ、観測期間、
   対象範囲、オプション。
 - Docker: PostgreSQL 10、11、16、18.4 と、別のタイムゾーンで動かした SQL Server 2017、2022。MySQL 5.7、8.0、
-  8.4、9。権限のないユーザー。PostgreSQL 14、16、18.4 でのクラッシュ。
+  8.4、9。MariaDB 10.5、11.4、11.8。権限のないユーザー。PostgreSQL 14、16、18.4 でのクラッシュ。
 
 ## 出典 {#sources}
 
@@ -120,3 +125,4 @@ B は `REDUNDANT` です。
 - SQL Server: [sys.dm_db_index_usage_stats](https://learn.microsoft.com/en-us/sql/relational-databases/system-dynamic-management-views/sys-dm-db-index-usage-stats-transact-sql)
 - MySQL: [table I/O summary](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-table-wait-summary-tables.html),
   [sys.schema_redundant_indexes](https://dev.mysql.com/doc/refman/8.4/en/sys-schema-redundant-indexes.html)
+- MariaDB: 実際のサーバーで確認
