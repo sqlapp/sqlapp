@@ -41,6 +41,13 @@ opt-in with `tidb.readExtendedTableOptions=true`. Review the
 - The PostgreSQL role reader stores the expiry as `valid until` instead of
   `rolvaliduntil`, and the user reader stores the settings as `config` instead of
   `useconfig`. Read the metadata again before comparing it with older Schema XML.
+- From PostgreSQL 9.3, privileges are read from the catalog instead of
+  `information_schema`. The result adds sequences, types, schemas, the database,
+  tablespaces and the privileges of every role. It leaves out objects of the system
+  schemas unless the schema is named, and column privileges that only repeat a table
+  privilege.
+- A schema diff that drops and creates a view also creates the unchanged rules and
+  triggers of the view again.
 
 ## Module API dependencies, exception hierarchy and command context
 

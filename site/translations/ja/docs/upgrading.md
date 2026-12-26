@@ -34,6 +34,48 @@ TiDB のパーティション保守と行パージには安定した対象識別
 - PostgreSQL のロールのリーダーは、有効期限を `rolvaliduntil` ではなく `valid until` に保存します。
   ユーザーのリーダーは、設定を `useconfig` ではなく `config` に保存します。以前の Schema XML と
   比較する前に、メタデータを読み直してください。
+- PostgreSQL 9.3 以降では、権限を `information_schema` ではなくカタログから読みます。シーケンス、
+  型、スキーマ、データベース、表領域の権限と、すべてのロールの権限が加わります。システムスキーマの
+  オブジェクトはスキーマを指定したときだけ読み、表の権限を繰り返すだけの列権限は含みません。
+- ビューを削除して作り直すスキーマの差分は、そのビューの変更のないルールとトリガーも作り直します。
+
+## モジュールのAPI依存関係、例外の階層、コマンドのコンテキスト {#module-api-dependencies-exception-hierarchy-and-command-context}
+
+- `Table` は JDBC を直接読まなくなりました。コンストラクタ `Table(String, ResultSet)` と
+  `Table(String, ResultSet, RowValueConverter)` を削除し、`Table.read(Connection)`、
+  `Table.read(ResultSet)`、`Table.readMetaData(ResultSet)`、`Table.readData(ResultSet)`、
+  `Table.readData(ResultSet, Consumer)` は `dev.sqlapp.util.DbUtils`(`readTable`、
+  `readTableMetaData`、`readTableData`)へ移りました。`TableRelationTreeHolder` は
+  `dev.sqlapp.data.schemas` から `dev.sqlapp.jdbc.sql` へ移りました。
+- `dev.sqlapp.util.TextWidthUtils` は `sqlapp-core` から `sqlapp-elk-svg` の
+  `dev.sqlapp.elk.util.TextWidthUtils` へ移りました。`sqlapp-core` は `com.ibm.icu:icu4j` に
+  依存しなくなり、`sqlapp-elk-svg` が `icu4j` と `org.eclipse.xtext:org.eclipse.xtext.xbase.lib` を
+  `implementation` の依存関係として宣言します。
+- `dev.sqlapp.util.DeltaUtils` は `sqlapp-core` の公開 API ではなくなりました(パッケージ内だけで
+  使う `dev.sqlapp.data.schemas.DeltaUtils` へ移りました)。
+  `io.github.java-diff-utils:java-diff-utils` は `sqlapp-core` の `implementation` の依存関係に
+  なりました。
+- `sqlapp-command` は `sqlapp-elk-svg`、`sqlapp-jdbc`、Apache POI(`poi`、`poi-ooxml`)を
+  `implementation` の依存関係として宣言し、使っていない `poi-scratchpad` を外しました。
+  `GenerateHtmlDocsCommand.toIframeStyle` は private に、`JavaSchemaFiles` はパッケージ内だけに
+  なりました。
+- `sqlapp-gradle-plugin` は、使っていない `ConfigUtils` クラスとその依存関係の `groovy-yaml` と
+  Jackson 2、使っていない `jakarta.activation-api` を削除し、`HikariCP` を `implementation` の
+  依存関係として `7.1.0` に揃えました。
+- `SqlappJdbcException` は `SqlappException` を、`ImportValidationException` は
+  `ImportException` を(`Reason.VALIDATION` で)、`DdlRiskFileException` は `CommandException` を
+  継承するようになりました。`ExportException.partialFile` と `BulkInputException.errors` は
+  `transient` になりました。
+- `AbstractCommand.initializeContext()` は、呼び出し元が明示したコンテキストの値(明示した
+  `null` を含む)を、環境変数や JVM のシステムプロパティで上書きしなくなりました。
+- `SqlOperation`、`Converter`、`Converters`、`BulkOption`、`BulkUpsertOption`、
+  `BulkMigrationCheckpoint`、`BulkMigrationRepairOption`、`BulkMigrationRetryOption`、
+  `ChunkedBulkMigrationOption`、`GeneratedKeyInfo`、`AbstractDto`(`ParameterDefinition`)、
+  `FixedByteLengthFileSetting`(`FixedByteLengthFieldSetting`)、`ColumnStartValue` と、
+  ClickHouse、Databricks、Dr.Sum、DuckDB、Informix、SQLite、Vertica の Dialect の
+  `JdbcTypeHandler` / `IntervalTypeHandler` クラスは、`java.io.Serializable` を実装しなくなりました。
+  値の型(`IntervalValue`、`AbstractGeometry`)、ユーティリティのコレクション(`dev.sqlapp.util`)、
+  例外は `Serializable` のままです。
 
 ## 自動コミットを維持するドライバーでのsqlapp-jdbcの書き込み {#sqlapp-jdbc-writes-on-drivers-that-keep-auto-commit}
 
@@ -129,7 +171,7 @@ GitHub リポジトリの URL は変更しません。旧パッケージを参�
 
 ポリシーファイルのルートキー、タスクのブロック、タスクの設定の名前を変えてください。以前のタスクが書いた計画は拒否するので、`approvedPlanFile` で適用する前に計画し直してください。実行記録の形式は変わりませんが、適用は保留中の切り離しの完了と、切り離した表の退避や削除に記録を使います。`runDirectory` の指定がなく `partition-maintenance/runs` がある場合、両方のタスクは止まり、両方のディレクトリを示します。`runDirectory` に古いディレクトリを指定するか、その中身を `maintenance/runs` に移してください。
 
-`sqlapp-core` では、`DatabaseIdentity` が `dev.sqlapp.data.db.maintenance` に移り、`ParentTableIdentity` は `TableIdentity`、`PartitionRunInfo` は `MaintenanceRun` になり、`PartitionApplySupport` のセッションのメソッドは新しい親の `MaintenanceSessionSupport` に移って、`resolveParent` は `resolveTable` という名前になります。`PartitionPolicyFile` は `partitions` のリストだけを読み、ファイル全体は `MaintenancePolicyFile` が読みます。
+`sqlapp-core` では、`DatabaseIdentity` が `dev.sqlapp.data.db.maintenance` に移り、`ParentTableIdentity` は `TableIdentity`、`PartitionRunInfo` は `MaintenanceRun` になり、`PartitionApplySupport` のセッションのメソッドは新しい親の `MaintenanceSessionSupport` に移って、`resolveParent` は `resolveTable` という名前になります。`PartitionPolicyFile` は `partitions` のリストだけを読み、ファイル全体は `MaintenancePolicyFile` が読みます。パーティション保守のクラスはすべて `dev.sqlapp.data.db.partition` から `dev.sqlapp.data.db.maintenance.partition` へ、行パージのクラスはすべて `dev.sqlapp.data.db.purge` から `dev.sqlapp.data.db.maintenance.purge` へ移り、`dev.sqlapp.data.db.maintenance.index` と並びます。
 
 行パージも同じタスクに加わります。[行パージ](gradle-plugin/row-purge.md)を参照してください。
 
@@ -574,6 +616,15 @@ XLSX のワークブックを読み込むとき、失敗後に Apache POI の zi
 | `Table.writeXmlRowDatas` | `Table.writeRowsXml` |
 | `StaxReader.nextFristStartElement` | `StaxReader.nextFirstStartElement` |
 | `dev.sqlapp.util.Java8DateUtils` | `dev.sqlapp.util.JavaTimeUtils` |
+| `PartitionFunction.PatitionFunctionValues` | `PartitionFunction.PartitionFunctionValues` |
+| `DateUtils.truncateMilisecond`、`JavaTimeUtils.truncateMilisecond`、`MvelUtils.truncateMilisecond` | `truncateMillisecond` |
+
+`SimpleBeanUtils.toTable`は、従来の`javax.persistence.*`と`javax.validation.constraints.*`では
+なく、Jakarta Persistence(`jakarta.persistence.*`)とJakarta Validation
+(`jakarta.validation.constraints.*`)のアノテーションを読むようになりました。`sqlapp-core`は
+`jakarta.persistence:jakarta.persistence-api:3.2.0`と
+`jakarta.validation:jakarta.validation-api:3.1.1`に依存します。`SimpleBeanUtils.toTable`に渡す
+エンティティクラスのアノテーションをJakartaのものに変えてください。
 
 非推奨のメンバーを削除しました: `StringUtils.snakeToCamelCase`と
 `camelToSnakeCase`(`snakeToCamel`と`camelToSnake`を使います)、
@@ -689,7 +740,7 @@ publicになりました。
 
 ## Java シリアライズ {#java-serialization}
 
-Schema モデル(`DbCommonObject` と、Catalog、Table、Column、Row、各コレクション型、差分、`DbInfo`、`TypeStructure`)は `java.io.Serializable` を実装しなくなりました。`ObjectOutputStream` に書き込むと `NotSerializableException` がスローされます。スキーマは Schema XML で保存し、`clone()` で複製してください。フィルタなしでデシリアライズしていた `BinaryUtils.toObject`、`BinaryUtils.toBinary(Object)`、`FileUtils.readObject`、`FileUtils.writeObject`、`CommonUtils.copy` を削除しました。バイナリコンバーターは、バイト配列、Blob、文字列、ストリーム、UUID、long、配列以外の値を、Java シリアライズのストリームとして保存せずに拒否します。
+Schema モデル(`DbCommonObject` と、Catalog、Table、Column、Row、各コレクション型、差分、`DbInfo`、`TypeStructure`)は `java.io.Serializable` を実装しなくなりました。`ObjectOutputStream` に書き込むと `NotSerializableException` がスローされます。`Dialect`、`VersionResolver`、`DbDataType`、`DbDataTypeCollection`、JDBC の型ハンドラー、`ReaderOptions`、`TableOptions`、`SqlNodeCache`、`BindParameter`、`SqlParameterCollection`、`Node`、`ParametersContext`、`ThreadContext`、`BulkUpsertDuplicateRowSelector`、`AbstractSqlBuilder`、文字列とハッシュのビルダー、`dev.sqlapp.util.iterator` のイテレーターも `java.io.Serializable` を実装しなくなりました。スキーマは Schema XML で保存し、`clone()` で複製してください。フィルタなしでデシリアライズしていた `BinaryUtils.toObject`、`BinaryUtils.toBinary(Object)`、`FileUtils.readObject`、`FileUtils.writeObject`、`CommonUtils.copy` を削除しました。バイナリコンバーターは、バイト配列、Blob、文字列、ストリーム、UUID、long、配列以外の値を、Java シリアライズのストリームとして保存せずに拒否します。
 
 ## 間隔値 {#interval-values}
 

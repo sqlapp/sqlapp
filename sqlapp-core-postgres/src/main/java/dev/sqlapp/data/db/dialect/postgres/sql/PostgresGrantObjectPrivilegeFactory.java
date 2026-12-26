@@ -18,7 +18,7 @@ import dev.sqlapp.data.schemas.ObjectPrivilege;
 
 /**
  * GRANT of one privilege on a table, view, sequence, domain, type, schema,
- * foreign-data wrapper or foreign server. The kind is the specifics value
+ * database, tablespace, foreign-data wrapper or foreign server. The kind is the specifics value
  * {@value #OBJECT_TYPE}; without it the object is a table or view.
  */
 public class PostgresGrantObjectPrivilegeFactory extends SimpleSqlFactory<ObjectPrivilege, PostgresSqlBuilder> {
@@ -29,7 +29,8 @@ public class PostgresGrantObjectPrivilegeFactory extends SimpleSqlFactory<Object
 	private static final Map<String, Set<String>> PRIVILEGES = Map.of("TABLE",
 			Set.of("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER", "MAINTAIN"), "SEQUENCE",
 			Set.of("USAGE", "SELECT", "UPDATE"), "DOMAIN", Set.of("USAGE"), "TYPE", Set.of("USAGE"), "SCHEMA",
-			Set.of("CREATE", "USAGE"), "FOREIGN DATA WRAPPER", Set.of("USAGE"), "FOREIGN SERVER", Set.of("USAGE"));
+			Set.of("CREATE", "USAGE"), "FOREIGN DATA WRAPPER", Set.of("USAGE"), "FOREIGN SERVER", Set.of("USAGE"), "DATABASE",
+			Set.of("CREATE", "CONNECT", "TEMPORARY", "TEMP"), "TABLESPACE", Set.of("CREATE"));
 
 	protected boolean isGrant() {
 		return true;

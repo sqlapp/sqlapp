@@ -6,8 +6,10 @@
 (2026-12-25): PostgreSQL と H2 の `rowPurge` セクションです。[行パージのガイド](../gradle-plugin/row-purge.md)
 を参照してください。フェーズ 3 も実装済みです(2026-12-25): SQL Server 2005 以降と Azure SQL の
 `indexes` セクションです。[索引メンテナンスのガイド](../gradle-plugin/index-maintenance.md)と
-[実装上の注記](#index-implementation-notes)を参照してください。`statistics` と `housekeeping` の
-セクションは、まだ対応していないものとして拒否します。この文書の残りはまだ実装されていません。
+[実装上の注記](#index-implementation-notes)を参照してください。フェーズ 5 も実装済みです
+(2026-12-26): `RUN_RECORD_DELETE` を使う `housekeeping` セクション、ホスト単位の
+`.maintenance.lock`、サマリーの `attentionRequired` です。`statistics` セクションは、まだ
+対応していないものとして拒否します。この文書の残りはまだ実装されていません。
 
 この仕様は、sqlapp の運用メンテナンス機能を 1 つのワークフロー
 `planMaintenance` / `applyMaintenance` と 1 つのポリシーファイルにまとめます。あわせて、

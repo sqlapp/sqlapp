@@ -81,6 +81,7 @@ public class PostgresAlterCatalogFactory extends AlterCatalogFactory {
 			PostgresPartitionChanges.keepOriginal(nativeOriginal, nativeTarget);
 		}
 		var nativeSql = super.createDiffSql(PostgresAlterSchemaFactory.diff(nativeOriginal, nativeTarget, difference));
+		PostgresRecreatedViews.restore(nativeSql, nativeTarget.getSchemas(), getSqlFactoryRegistry());
 		nativeSql.addAll(0, removedSchemaObjects);
 		var result = PostgresAlterSchemaFactory.compose(plan, nativeSql);
 		result.addAll(0, partitions.first());

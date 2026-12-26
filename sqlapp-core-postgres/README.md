@@ -65,8 +65,9 @@ EXPLAIN remains on dialect builders; follow-up notes are in the root `memo.txt`.
 rule keeps the complete statement of the server in `definition`; from PostgreSQL 9.1
 its comment and its enabled state (`postgres.ruleEnabled`: `D`, `R` or `A`) are
 kept as well. A schema diff replaces a changed rule. Rules of extension relations are
-not read, because the extension creates them. When a diff drops and creates a view
-again, an unchanged rule on that view is not created again; create it explicitly.
+not read, because the extension creates them. When a diff drops and creates a view,
+the unchanged rules and triggers of that view are created again as well; privileges
+granted on the view are not.
 
 Roles, users and tablespaces belong to the whole cluster. As in `pg_dump`, the SQL of a
 catalog, both `CREATE` and a diff, leaves them out, and they must exist before it runs.
@@ -80,6 +81,7 @@ registry.createSql(tableSpace, SqlType.CREATE);
 registry.createSql(roleMember, SqlType.GRANT);
 registry.createSql(objectPrivilege, SqlType.GRANT);   // or SqlType.REVOKE
 registry.createSql(columnPrivilege, SqlType.GRANT);
+registry.createSql(role.diff(changedRole));           // also users and tablespaces
 ```
 
 * A role or user is created with the attributes that differ from the server default,
@@ -89,18 +91,26 @@ registry.createSql(columnPrivilege, SqlType.GRANT);
 * Role memberships keep the admin option, and from PostgreSQL 16 the `INHERIT` and `SET`
   options. Memberships are read from `pg_roles`, so a superuser is no longer needed.
 * An object privilege is on a table or view unless the specifics value `OBJECT_TYPE`
-  names another kind: `SEQUENCE`, `DOMAIN`, `TYPE`, `SCHEMA`, `FOREIGN DATA WRAPPER` or
-  `FOREIGN SERVER`. The original grantor is not restored.
-* Privileges are read from `information_schema`, which lists only those of roles the user
-  belongs to. It does not list `SELECT` and `UPDATE` on sequences, `MAINTAIN`, or privileges
-  on schemas, databases and tablespaces. `column_privileges` also lists every column of a
-  table privilege.
+  names another kind: `SEQUENCE`, `DOMAIN`, `TYPE`, `SCHEMA`, `DATABASE`, `TABLESPACE`,
+  `FOREIGN DATA WRAPPER` or `FOREIGN SERVER`. The original grantor is not restored.
+* From PostgreSQL 9.3 privileges are read from the access control lists of the catalog, for
+  every role and every kind above. An object without a `GRANT` or `REVOKE` has the default
+  privileges of its owner and of `PUBLIC`. Objects of the system schemas are read only when
+  the schema is named. A column privilege is one that was granted on the column itself.
+  Earlier versions read `information_schema`, which lists only the privileges of roles the
+  user belongs to and repeats a table privilege for each column.
 * A tablespace needs its `location`, an existing directory on the target server, and
   `CREATE TABLESPACE` cannot run in a transaction block.
-* A changed role, user or tablespace has no `ALTER` generation.
+* The difference of two roles, users or tablespaces gives `ALTER`: attributes, settings,
+  comment and name, the owner and options of a tablespace, and a password only when the
+  target has another one. An absent attribute means the server default. The location of a
+  tablespace cannot change and is an error.
 
-`PostgresRuleAndSecurityRoundTripTest` recreates all of these on PostgreSQL 10.23 and 18.4.
-The derived products inherit the factories, which are not verified there.
+`PostgresRuleAndSecurityRoundTripTest` recreates and alters all of these on PostgreSQL 10.23
+and 18.4. YugabyteDB 2026.1 passes the same test without tablespaces, which it defines
+differently, and without disabled rules, which it does not support. On openGauss 7.0.0-RC3 rules, a user with a password, and object and column
+privileges are verified; openGauss requires a password for every user and role. The other
+derived products inherit the factories, which are not verified there.
 
 ## Index maintenance
 

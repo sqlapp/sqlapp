@@ -31,9 +31,9 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Aurora PostgreSQL | 40 | 7 | 2 | 1 | 0 |
 | AlloyDB | 40 | 7 | 2 | 1 | 0 |
 | EDB EPAS | 40 | 7 | 2 | 1 | 0 |
-| YugabyteDB | 37 | 6 | 3 | 3 | 1 |
+| YugabyteDB | 43 | 0 | 3 | 3 | 1 |
 | CockroachDB | 22 | 0 | 19 | 6 | 3 |
-| openGauss | 32 | 7 | 10 | 0 | 1 |
+| openGauss | 36 | 3 | 10 | 0 | 1 |
 | Oracle | 31 | 7 | 6 | 6 | 0 |
 | SQL Server | 32 | 9 | 4 | 5 | 0 |
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
@@ -109,9 +109,9 @@ HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table cons
 | Aurora PostgreSQL | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
 | AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
 | EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
-| YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
+| YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | CockroachDB | OK | OK | OK | TODO | TODO | OK | N/A | OK | N/A | N/A |
-| openGauss | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
+| openGauss | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | Oracle | OK | OK | OK | OK | OK | OK | OK | OK | N/A | Read |
 | SQL Server | OK | N/A | OK | OK | OK | OK | Read | Read | Read | N/A |
 | Db2 LUW | OK | OK | OK | OK | OK | OK | OK | OK | N/A | N/A |
@@ -139,7 +139,7 @@ HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table cons
 | DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | TODO | N/A | N/A |
 | Access (MDB) | Read | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
-PostgreSQL procedures are read and generated through the `Function` model (`ROUTINE_KIND=PROCEDURE`). PostgreSQL rules are recreated from their complete definition. The derived products inherit the `CREATE RULE` factory, but keep `Read` because it is not confirmed on them. DuckDB `CREATE TYPE` enums and Firebird, Db2 for z/OS and Db2 for i distinct types are modeled as domains. Phoenix and Access values from the generic JDBC readers (`Jdbc*Reader`) are not counted, except Phoenix functions. The CockroachDB registry inherits the PostgreSQL trigger and domain factories, but the dialect does not read those objects, so they are not counted.
+PostgreSQL procedures are read and generated through the `Function` model (`ROUTINE_KIND=PROCEDURE`). PostgreSQL rules are recreated from their complete definition. The derived products inherit the `CREATE RULE` factory; it is confirmed on YugabyteDB and openGauss, and the others keep `Read`. DuckDB `CREATE TYPE` enums and Firebird, Db2 for z/OS and Db2 for i distinct types are modeled as domains. Phoenix and Access values from the generic JDBC readers (`Jdbc*Reader`) are not counted, except Phoenix functions. The CockroachDB registry inherits the PostgreSQL trigger and domain factories, but the dialect does not read those objects, so they are not counted.
 
 ## Objects PostgreSQL does not have
 
@@ -189,9 +189,9 @@ PostgreSQL procedures are read and generated through the `Function` model (`ROUT
 | Aurora PostgreSQL | Read | Read | Read | Read | Read | OK | Read | OK |
 | AlloyDB | Read | Read | Read | Read | Read | OK | Read | OK |
 | EDB EPAS | Read | Read | Read | Read | Read | OK | Read | OK |
-| YugabyteDB | Read | Read | Read | Read | Read | OK | OK | OK |
+| YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
-| openGauss | Read | Read | Read | Read | Read | OK | Read | OK |
+| openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
 | Oracle | Read | Read | Read | Read | Read | TODO | Read | OK |
 | SQL Server | Read | Read | Read | Read | Read | TODO | Read | OK |
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
@@ -219,7 +219,7 @@ PostgreSQL procedures are read and generated through the `Function` model (`ROUT
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
-On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` statements of roles, users and tablespaces are generated from the objects themselves, not by the SQL of a whole catalog; see the [module README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces). The derived products inherit these factories, but keep `Read` because they are not confirmed on them. `Gen` for Aurora MySQL, MariaDB and OceanBase routine privileges means that the inherited MySQL generator exists without a reader.
+On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of roles, users and tablespaces are generated from the objects themselves, not by the SQL of a whole catalog; see the [module README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces). The derived products inherit these factories; `OK` marks the ones confirmed on the product, and the others keep `Read`. `Gen` for Aurora MySQL, MariaDB and OceanBase routine privileges means that the inherited MySQL generator exists without a reader.
 
 ## Data transfer and Transform
 
@@ -359,8 +359,4 @@ These have no shared Schema model or SPI, so they are not compared with other di
 
 ## Gaps on PostgreSQL itself
 
-Every compared feature is implemented. These parts remain:
-
-- `ALTER` statements for changed roles, users and tablespaces.
-- Reading privileges that `information_schema` does not list: `SELECT` and `UPDATE` on sequences, `MAINTAIN`, and privileges on schemas, databases and tablespaces.
-- Statistics maintenance, which no dialect implements yet.
+Every compared feature is implemented. Statistics maintenance remains, which no dialect implements yet.

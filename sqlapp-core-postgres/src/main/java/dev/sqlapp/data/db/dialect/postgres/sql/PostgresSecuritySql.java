@@ -46,8 +46,13 @@ final class PostgresSecuritySql {
 	static void checkNotReserved(Dialect dialect, String kind, String name) {
 		if (name.startsWith("pg_") && ("tablespace".equals(kind) || dialect instanceof Postgres96)) {
 			throw new IllegalArgumentException("The " + kind + " name " + name
-					+ " is reserved by PostgreSQL; it exists in every cluster and cannot be created");
+					+ " is reserved by PostgreSQL; the server owns it and it cannot be created or altered");
 		}
+	}
+
+	/** Whether two comments differ; an empty comment is none. */
+	static boolean commentChanged(String original, String target) {
+		return !(original == null ? "" : original).equals(target == null ? "" : target);
 	}
 
 	/** A boolean attribute as the metadata readers store it. */

@@ -31,9 +31,9 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Aurora PostgreSQL | 40 | 7 | 2 | 1 | 0 |
 | AlloyDB | 40 | 7 | 2 | 1 | 0 |
 | EDB EPAS | 40 | 7 | 2 | 1 | 0 |
-| YugabyteDB | 37 | 6 | 3 | 3 | 1 |
+| YugabyteDB | 43 | 0 | 3 | 3 | 1 |
 | CockroachDB | 22 | 0 | 19 | 6 | 3 |
-| openGauss | 32 | 7 | 10 | 0 | 1 |
+| openGauss | 36 | 3 | 10 | 0 | 1 |
 | Oracle | 31 | 7 | 6 | 6 | 0 |
 | SQL Server | 32 | 9 | 4 | 5 | 0 |
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
@@ -109,9 +109,9 @@ HiRDB の PK / UNIQUE が `Partial` なのは、汎用の `UNIQUE` 表制約が 
 | Aurora PostgreSQL | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
 | AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
 | EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
-| YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
+| YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | CockroachDB | OK | OK | OK | TODO | TODO | OK | N/A | OK | N/A | N/A |
-| openGauss | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
+| openGauss | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | Oracle | OK | OK | OK | OK | OK | OK | OK | OK | N/A | Read |
 | SQL Server | OK | N/A | OK | OK | OK | OK | Read | Read | Read | N/A |
 | Db2 LUW | OK | OK | OK | OK | OK | OK | OK | OK | N/A | N/A |
@@ -139,7 +139,7 @@ HiRDB の PK / UNIQUE が `Partial` なのは、汎用の `UNIQUE` 表制約が 
 | DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | TODO | N/A | N/A |
 | Access (MDB) | Read | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
-PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDURE`）で読み取り・生成します。PostgreSQL のルールは、完全な定義から再作成します。派生製品も `CREATE RULE` のファクトリを継承しますが、製品側で確認していないため `Read` のままです。DuckDB の `CREATE TYPE` の列挙型と、Firebird・Db2 for z/OS・Db2 for i の独自型はドメインとして扱います。Phoenix と Access で汎用 JDBC リーダー（`Jdbc*Reader`）が返す値は、Phoenix の関数を除いて数えていません。CockroachDB は PostgreSQL のトリガーとドメインのファクトリを継承していますが、読み取りに対応していないため数えていません。
+PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDURE`）で読み取り・生成します。PostgreSQL のルールは、完全な定義から再作成します。派生製品も `CREATE RULE` のファクトリを継承します。YugabyteDB と openGauss では確認済みで、ほかは `Read` のままです。DuckDB の `CREATE TYPE` の列挙型と、Firebird・Db2 for z/OS・Db2 for i の独自型はドメインとして扱います。Phoenix と Access で汎用 JDBC リーダー（`Jdbc*Reader`）が返す値は、Phoenix の関数を除いて数えていません。CockroachDB は PostgreSQL のトリガーとドメインのファクトリを継承していますが、読み取りに対応していないため数えていません。
 
 ## PostgreSQL にないオブジェクト {#objects-postgresql-does-not-have}
 
@@ -189,9 +189,9 @@ PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDU
 | Aurora PostgreSQL | Read | Read | Read | Read | Read | OK | Read | OK |
 | AlloyDB | Read | Read | Read | Read | Read | OK | Read | OK |
 | EDB EPAS | Read | Read | Read | Read | Read | OK | Read | OK |
-| YugabyteDB | Read | Read | Read | Read | Read | OK | OK | OK |
+| YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
-| openGauss | Read | Read | Read | Read | Read | OK | Read | OK |
+| openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
 | Oracle | Read | Read | Read | Read | Read | TODO | Read | OK |
 | SQL Server | Read | Read | Read | Read | Read | TODO | Read | OK |
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
@@ -219,7 +219,7 @@ PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDU
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
-PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の `CREATE` 文は、カタログ全体の SQL には含めず、それぞれのオブジェクトから生成します。[モジュールの README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces)を参照してください。派生製品もこれらのファクトリを継承しますが、製品側で確認していないため `Read` のままです。Aurora MySQL、MariaDB、OceanBase のルーチン権限が `Gen` なのは、継承した MySQL の生成処理だけがあり、リーダーがないためです。
+PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の `CREATE` 文と `ALTER` 文は、カタログ全体の SQL には含めず、それぞれのオブジェクトから生成します。[モジュールの README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces)を参照してください。派生製品もこれらのファクトリを継承します。`OK` は製品側で確認したもので、ほかは `Read` のままです。Aurora MySQL、MariaDB、OceanBase のルーチン権限が `Gen` なのは、継承した MySQL の生成処理だけがあり、リーダーがないためです。
 
 ## データ転送と Transform {#data-transfer-and-transform}
 
@@ -359,8 +359,4 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 
 ## PostgreSQL 自体の未開発機能 {#gaps-on-postgresql-itself}
 
-比較対象の機能はすべて実装済みです。残っているのは次の部分です。
-
-- 変更されたロール、ユーザー、表領域の `ALTER` 文。
-- `information_schema` に現れない権限の読み取り。シーケンスの `SELECT` と `UPDATE`、`MAINTAIN`、およびスキーマ、データベース、表領域の権限です。
-- 統計の保守。まだどの Dialect も実装していません。
+比較対象の機能はすべて実装済みです。残っているのは統計の保守で、まだどの Dialect も実装していません。

@@ -79,6 +79,26 @@ class PostgresRuleFactoryTest {
 	}
 
 	@Test
+	void unchangedRuleOfARecreatedViewIsCreatedAgain() {
+		Schema original = new Schema("app");
+		Schema target = new Schema("app");
+		for (Schema schema : List.of(original, target)) {
+			for (String name : List.of("items", "untouched")) {
+				View view = new View(name);
+				view.setStatement(schema == target && "items".equals(name) ? "SELECT 2 AS id" : "SELECT 1 AS id");
+				schema.getViews().add(view);
+				Rule rule = rule("NOTHING");
+				rule.setTableName(name);
+				schema.getRules().add(rule);
+			}
+		}
+		registry.getOptions().setDecorateSchemaName(true);
+		List<String> sql = sql(registry.createSql(original.diff(target)));
+		assertEquals(1, sql.stream().filter(s -> s.contains("CREATE RULE")).count(), sql.toString());
+		assertTrue(index(sql, "DROP VIEW") < index(sql, "CREATE RULE"), sql.toString());
+	}
+
+	@Test
 	void rulesWithOneNameOnTwoTablesAreComparedByTable() {
 		Schema original = new Schema("app");
 		Schema target = new Schema("app");

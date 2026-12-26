@@ -33,7 +33,9 @@ public class PostgresAlterSchemaFactory extends AlterSchemaFactory {
 		}
 		// the comparison is made again with the equals handler of the difference, so
 		// that its options (such as comparePartitions) still apply
-		var result = compose(plan, super.createDiffSql(diff(original, target, difference)));
+		var nativeSql = super.createDiffSql(diff(original, target, difference));
+		PostgresRecreatedViews.restore(nativeSql, List.of(target), getSqlFactoryRegistry());
+		var result = compose(plan, nativeSql);
 		result.addAll(0, partitions.first());
 		result.addAll(partitions.last());
 		return result;
@@ -58,12 +60,12 @@ public class PostgresAlterSchemaFactory extends AlterSchemaFactory {
 	static List<SqlOperation> compose(PostgresSchemaObjectDiff plan, List<SqlOperation> nativeSql) {
 		var result = new java.util.ArrayList<SqlOperation>();
 		var remaining = new java.util.ArrayList<>(nativeSql);
-		// A rule goes before its table or view and comes back after every relation its
+		// A rule or trigger goes before its table or view and comes back after every relation its
 		// actions may use.
 		move(remaining, result,
-				operation -> operation.getSqlType() == dev.sqlapp.data.db.sql.SqlType.DROP && isRule(operation));
-		var rules = new java.util.ArrayList<SqlOperation>();
-		move(remaining, rules, PostgresAlterSchemaFactory::isRule);
+				operation -> operation.getSqlType() == dev.sqlapp.data.db.sql.SqlType.DROP && isRuleOrTrigger(operation));
+		var rulesAndTriggers = new java.util.ArrayList<SqlOperation>();
+		move(remaining, rulesAndTriggers, PostgresAlterSchemaFactory::isRuleOrTrigger);
 		move(remaining, result,
 				operation -> operation.getSqlType() == dev.sqlapp.data.db.sql.SqlType.DROP && isView(operation));
 		var prerequisites = new java.util.ArrayList<SqlOperation>();
@@ -106,14 +108,16 @@ public class PostgresAlterSchemaFactory extends AlterSchemaFactory {
 		}
 		result.addAll(plan.foreignTables);
 		result.addAll(views);
-		result.addAll(rules);
+		result.addAll(rulesAndTriggers);
 		result.addAll(plan.after);
 		return result;
 	}
 
-	private static boolean isRule(SqlOperation operation) {
+	private static boolean isRuleOrTrigger(SqlOperation operation) {
 		return operation.getOriginal() instanceof dev.sqlapp.data.schemas.Rule
-				|| operation.getTarget() instanceof dev.sqlapp.data.schemas.Rule;
+				|| operation.getTarget() instanceof dev.sqlapp.data.schemas.Rule
+				|| operation.getOriginal() instanceof dev.sqlapp.data.schemas.Trigger
+				|| operation.getTarget() instanceof dev.sqlapp.data.schemas.Trigger;
 	}
 
 	private static boolean isView(SqlOperation operation) {

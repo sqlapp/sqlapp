@@ -20,6 +20,8 @@
 package dev.sqlapp.data.db.dialect.postgres.metadata;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.metadata.ColumnPrivilegeReader;
+import dev.sqlapp.data.db.metadata.ObjectPrivilegeReader;
 import dev.sqlapp.data.db.metadata.SchemaReader;
 
 /**
@@ -37,6 +39,16 @@ public class Postgres93CatalogReader extends Postgres92CatalogReader {
 	@Override
 	protected SchemaReader newSchemaReader() {
 		return new Postgres93SchemaReader(this.getDialect());
+	}
+
+	@Override
+	protected ObjectPrivilegeReader newObjectPrivilegeReader() {
+		return new Postgres93ObjectPrivilegeReader(this.getDialect());
+	}
+
+	@Override
+	protected ColumnPrivilegeReader newColumnPrivilegeReader() {
+		return new Postgres93ColumnPrivilegeReader(this.getDialect());
 	}
 
 }

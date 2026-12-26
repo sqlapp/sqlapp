@@ -25,7 +25,7 @@ final class PostgresClusterObjects {
 			return false;
 		}
 		final Object factory = registry.getSqlFactory(collection.iterator().next(), SqlType.CREATE);
-		return factory instanceof AbstractPostgresCreatePrincipalFactory
+		return factory instanceof AbstractPostgresPrincipalFactory
 				|| factory instanceof PostgresCreateTableSpaceFactory;
 	}
 

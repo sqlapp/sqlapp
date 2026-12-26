@@ -123,8 +123,11 @@ public class PostgresSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(RoleMember.class, SqlType.REVOKE, PostgresRevokeRoleMemberFactory.class);
 		// Cluster-wide objects
 		registerSqlFactory(Role.class, SqlType.CREATE, PostgresCreateRoleFactory.class);
+		registerSqlFactory(Role.class, SqlType.ALTER, PostgresAlterRoleFactory.class);
 		registerSqlFactory(User.class, SqlType.CREATE, PostgresCreateUserFactory.class);
+		registerSqlFactory(User.class, SqlType.ALTER, PostgresAlterUserFactory.class);
 		registerSqlFactory(TableSpace.class, SqlType.CREATE, PostgresCreateTableSpaceFactory.class);
+		registerSqlFactory(TableSpace.class, SqlType.ALTER, PostgresAlterTableSpaceFactory.class);
 		// Rule
 		registerSqlFactory(Rule.class, SqlType.CREATE, PostgresCreateRuleFactory.class);
 		registerSqlFactory(Rule.class, SqlType.DROP, PostgresDropRuleFactory.class);

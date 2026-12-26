@@ -116,6 +116,10 @@ class PostgresSecurityFactoryTest {
 				"ALTER ROLE \"writers\" SET \"statement_timeout\" TO '5s'", "COMMENT ON ROLE \"writers\" IS 'it''s'"),
 				sql(18, role, SqlType.CREATE));
 		assertThrows(IllegalArgumentException.class, () -> sql(18, new Role("pg_monitor"), SqlType.CREATE));
+		Role forever = new Role("forever");
+		forever.getSpecifics().put("valid until", "infinity");
+		assertEquals(List.of("CREATE ROLE \"forever\" WITH VALID UNTIL 'infinity'"),
+				sql(18, forever, SqlType.CREATE));
 		role.getSpecifics().put("bypassrls", "true");
 		assertThrows(IllegalArgumentException.class,
 				() -> registry(9, 4).createSql(role, SqlType.CREATE));
@@ -142,6 +146,66 @@ class PostgresSecurityFactoryTest {
 				sql(18, space, SqlType.CREATE));
 		TableSpace builtIn = new TableSpace("pg_default").setLocation("/data");
 		assertThrows(IllegalArgumentException.class, () -> sql(18, builtIn, SqlType.CREATE));
+	}
+
+	private static List<String> diff(Role original, Role target) {
+		return registry(18, 0).createSql(original.diff(target)).stream().map(SqlOperation::getSqlText).toList();
+	}
+
+	@Test
+	void changedRoleWritesOnlyTheDifference() {
+		Role original = new Role("writers");
+		original.getSpecifics().put("createdb", "true");
+		original.getSpecifics().put("valid until", "2030-01-01");
+		original.getSpecifics().put("config", "{work_mem=8MB,search_path=app}");
+		original.setRemarks("old");
+		Role target = new Role("writers");
+		target.getSpecifics().put("inherit", "false");
+		target.getSpecifics().put("connection limit", "2");
+		target.getSpecifics().put("config", "{\"search_path=app, public\"}");
+		assertEquals(List.of(
+				"ALTER ROLE \"writers\" WITH NOCREATEDB NOINHERIT CONNECTION LIMIT 2 VALID UNTIL 'infinity'",
+				"ALTER ROLE \"writers\" RESET \"work_mem\"",
+				"ALTER ROLE \"writers\" SET \"search_path\" TO app, public", "COMMENT ON ROLE \"writers\" IS NULL"),
+				diff(original, target));
+		assertEquals(List.of("ALTER ROLE \"writers\" RENAME TO \"authors\""),
+				diff(new Role("writers"), new Role("authors")));
+		assertThrows(UnsupportedOperationException.class, () -> sql(18, target, SqlType.ALTER));
+	}
+
+	@Test
+	void changedUserWritesANewPasswordOnly() {
+		User original = new User("alice");
+		original.setPassword("a");
+		User target = original.clone();
+		target.getSpecifics().put("createrole", "true");
+		assertEquals(List.of("ALTER ROLE \"alice\" WITH CREATEROLE"), registry(18, 0)
+				.createSql(original.diff(target)).stream().map(SqlOperation::getSqlText).toList());
+		target.setPassword("b");
+		assertEquals(List.of("ALTER ROLE \"alice\" WITH CREATEROLE PASSWORD 'b'"), registry(18, 0)
+				.createSql(original.diff(target)).stream().map(SqlOperation::getSqlText).toList());
+	}
+
+	@Test
+	void changedTableSpace() {
+		TableSpace original = new TableSpace("fast").setLocation("/a").setOwnerName("alice");
+		original.getSpecifics().put("spcoptions", "{random_page_cost=1.1}");
+		TableSpace target = new TableSpace("fast").setLocation("/a").setOwnerName("bob");
+		target.getSpecifics().put("spcoptions", "{seq_page_cost=2}");
+		assertEquals(List.of("ALTER TABLESPACE \"fast\" OWNER TO \"bob\"",
+				"ALTER TABLESPACE \"fast\" RESET (\"random_page_cost\")",
+				"ALTER TABLESPACE \"fast\" SET (\"seq_page_cost\" = '2')"),
+				registry(18, 0).createSql(original.diff(target)).stream().map(SqlOperation::getSqlText).toList());
+		target.setLocation("/b");
+		assertThrows(IllegalArgumentException.class, () -> registry(18, 0).createSql(original.diff(target)));
+	}
+
+	@Test
+	void databaseAndTableSpacePrivileges() {
+		assertEquals(List.of("GRANT CONNECT ON DATABASE \"items\" TO \"Reader\""),
+				sql(18, privilege("DATABASE", "CONNECT"), SqlType.GRANT));
+		assertEquals(List.of("REVOKE CREATE ON TABLESPACE \"items\" FROM \"Reader\""),
+				sql(18, privilege("TABLESPACE", "CREATE"), SqlType.REVOKE));
 	}
 
 	@Test
