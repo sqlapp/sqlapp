@@ -74,6 +74,8 @@ public class DbPlugin implements Plugin<Project> {
 		registerTask(project, "generateSql", GenerateSqlTask.class, GROUP_SCHEMA, "Generates SQL from Schema XML.");
 		registerTask(project, "generateHtmlDocs", GenerateHtmlDocsTask.class, GROUP_SCHEMA,
 				"Generates HTML documentation and ER diagrams from Schema XML.");
+		registerTask(project, "generateExcelDocs", GenerateExcelDocsTask.class, GROUP_SCHEMA,
+				"Generates an output-only Excel (.xlsx) schema documentation workbook from Schema XML.");
 		// sqlapp schema transformation
 		registerTask(project, "firstNormalForm", FirstNormalFormTask.class, GROUP_SCHEMA_TRANSFORMATION,
 				"Transforms Schema XML into first normal form.");

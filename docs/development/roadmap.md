@@ -7,18 +7,20 @@ larger extension of the shared Schema model. It is not a release commitment.
 
 ## Excel schema-documentation export
 
-An Excel workbook generated from the Schema model is a candidate for future
-work. It would support users who prefer spreadsheet-based filtering, review,
-comments and handoff, while Schema XML remains the canonical machine-readable
-representation and HTML remains the complete documentation format.
+`GenerateExcelDocsCommand` and the Gradle `generateExcelDocs` task now generate
+an output-only Excel (`.xlsx`) workbook from the Schema model for
+spreadsheet-based filtering, review, comments, and handoff, while Schema XML
+remains the canonical machine-readable representation and HTML remains the
+complete documentation format.
 
-The workbook should focus on information that works well as tables, such as
-object and column dictionaries, constraints, indexes and documentation gaps.
-Relationships, inheritance, partitioning, viewpoints and database-specific
-DDL should continue to use HTML, SVG, Mermaid and DDL outputs rather than being
-flattened into a spreadsheet. Before implementation, define stable worksheets,
-identifier and hyperlink conventions, large-schema limits and whether edited
-workbooks are output-only artifacts or supported inputs.
+The workbook produces stable worksheets (`Summary`, `Objects`, `Columns`,
+`Constraints`, `Indexes`, and optional `Documentation Gaps`) with frozen header
+rows, autofilters, qualified identifiers, internal hyperlinks from `Objects`
+table rows to `Columns`, shared cell styles to avoid style explosion, and
+configurable `maxRowsPerSheet` truncation recorded explicitly in `Summary`.
+Relationships, inheritance, partitioning, viewpoints, and database-specific DDL
+continue to use HTML, SVG, Mermaid, and DDL outputs. Edited workbooks are
+output-only artifacts and are not supported as schema inputs.
 
 ## Collation schema objects
 
