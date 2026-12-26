@@ -114,7 +114,7 @@ analyzed. Say so when the tables are large or in use.
 `rehearseDdl` creates the old schema, runs the SQL, compares the result with
 `after.xml` and drops what it created. It needs an empty, disposable database of
 the same product; use a separate connection, never the one from step 1. For HSQLDB
-or H2 an in-memory URL is enough. For other products, use a throwaway container if
+or H2 an in-memory URL such as `jdbc:hsqldb:mem:rehearsal` is enough. For other products, use a throwaway container if
 the project has one, or ask the user.
 
 ```groovy
@@ -132,8 +132,9 @@ tasks.named('rehearseDdl') {
 }
 ```
 
-By default it runs the generated difference. For hand-written or edited SQL, or for
-renamed columns, list the files to be applied, in order, with `sqlFiles.from(...)`.
+By default it generates the difference itself and does not know rename declarations. For
+renamed columns, and for hand-written or edited SQL, copy the files to `sqlDirectory` as
+in step 6 first, and list them in order with `sqlFiles.from(...)`.
 The tables are empty, so failures that depend on rows are not found. Table spaces,
 users, roles and privileges are not rehearsed.
 
@@ -146,7 +147,8 @@ lists the verified databases.
 ## 6. Plan the migration
 
 Copy the reviewed SQL into the project's `sqlDirectory` with numbers higher than the
-existing files. The `migration` tasks share one extension:
+existing files; the names from `generateDiffSql` fit. The `migration` tasks share one
+extension:
 
 ```groovy
 migration {
@@ -168,13 +170,20 @@ Run `./gradlew migrationPlan`. Show the user the target, the pending files, the 
 the open findings and the checks that were not run. Pending files that are not part
 of this change will be applied too; point them out. Also say that the first
 `migration` creates a history table, and that these steps produce no SQL to undo the
-change.
+change. For a renamed column, search the project for uses of the old name and point out
+that applications must change at the same time.
 
 ## 7. Apply after approval
 
-Set `expectedPlanFile` in the `migration` extension to a kept copy of the approved
-`migration-plan.json`, so that a changed file or database state stops the run. Then
-run `./gradlew migration`.
+Copy the approved `migration-plan.json` out of `build` and name the copy in the
+extension, so that a changed file or database state stops the run. Then run
+`./gradlew migration`:
+
+```groovy
+migration {
+    expectedPlanFile = layout.projectDirectory.file('migration/approved-plan.json')
+}
+```
 
 Afterwards compare the database with `after.xml`:
 

@@ -22,10 +22,10 @@ Assessment tasks exist for two sources only. For Access to Oracle or SQL Server,
 review below is the assessment.
 
 **Not transferred:** views, routines and triggers, and sequences that no column
-default uses. The review covers only the tables in the job and does not mention other
-tables or objects. To find them, export the source with `exportSchemaXml` and
-`dumpRows = false`, and compare the XML with the job. List what is left out, so that
-the user can plan it separately.
+default uses. The review names the views and triggers that use a transferred table, but
+not other objects or tables missing from the job. To find those, export the source schema
+as shown under "HTML documentation" in [SKILL.md](../SKILL.md) and compare the XML with
+the job. List what is left out, so that the user can plan it separately.
 
 ## 1. Set up the connections
 
@@ -86,15 +86,19 @@ creates no tables, copies no rows and writes `transfer-review.json` to a new fol
 
 Show the user:
 
-- the tables, and whether each one is created or already exists
+- the tables, and whether each one is created or already exists. The copy can also create
+  the table `SQLAPP_BULK_MIGRATION_CHECKPOINT` in the target
 - the generated schema SQL
 - the warnings, above all `[SCHEMA_DEFAULT_UNRESOLVED]` (the default is missing in
   the target), `[SCHEMA_DEFAULT_CONVERTED]` and `[SCHEMA_CHECK_CONVERTED]` (it can
   behave differently), and CHECK conditions that are not created
-- the tables and objects that are not transferred
+- the tables and objects that are not transferred. For `[SCHEMA_DEPENDENT_OBJECT]` the
+  review proposes the SQL of the views in `dependent-views.sql`, next to the report
+- that applications should not write to the source during the copy: the reads do not
+  share one snapshot
 
-The review has no row counts. If the user needs them, run `countAllTables` on the
-source.
+The review has no row counts. If the user needs them, run `countAllTables` with the
+`dataSource` of the source.
 
 Fix what the user does not accept in the job, and review again.
 
@@ -113,6 +117,20 @@ has a new fingerprint and needs a new review.
 The fingerprint covers only the job file. Execution reviews the databases again
 and does not compare the result with the approved review. If a mapping file, the
 source schema or the target changed since the approval, review and ask again.
+
+If the user also approved the proposed views, create them after the copy with a task for
+the target. Do not use `migration` when it is configured for the source:
+
+```groovy
+tasks.register('createTargetViews', dev.sqlapp.gradle.plugins.SqlExecuteTask) {
+    directory = layout.projectDirectory.dir('sql/target-views') // holds only the approved script
+    dataSource {
+        jdbcUrl = providers.environmentVariable('TARGET_JDBC_URL')
+        username = providers.environmentVariable('TARGET_JDBC_USER')
+        password = providers.environmentVariable('TARGET_JDBC_PASSWORD')
+    }
+}
+```
 
 ## 5. Check the result
 

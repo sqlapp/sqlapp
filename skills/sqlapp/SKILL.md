@@ -34,6 +34,9 @@ Gradle Wrapper (`./gradlew <task>`, in PowerShell `.\gradlew.bat <task>`).
 - Pass connections through environment variables
   (`providers.environmentVariable('SQLAPP_JDBC_URL')`) or the mechanism the build
   already uses. Never write credentials to a file, and never print or read their values.
+- Do not list environment variables (`env`, `printenv`, `Get-ChildItem Env:`), not even
+  filtered by name: other secrets can match. To see whether one variable is set, use
+  `[ -n "$SQLAPP_JDBC_URL" ] && echo set`, in PowerShell `Test-Path Env:SQLAPP_JDBC_URL`.
 - Set `dumpRows = false` on `exportSchemaXml`. The default is `true`, which writes
   table rows into the XML. Export rows only when the user asks for them.
 
@@ -75,6 +78,9 @@ Gradle Wrapper (`./gradlew <task>`, in PowerShell `.\gradlew.bat <task>`).
 | Transform data with tested SQL models | `executeMigrationModels` | **Changes it** | [Guide](https://sqlapp.dev/docs/gradle-plugin/migration-models.html) |
 | Show findings on pull requests | `sarifReportFile` of the check tasks | Same as the check | [Guide](https://sqlapp.dev/docs/gradle-plugin/ci-sarif.html) |
 
+Connecting to a file database such as HSQLDB can rewrite its files, or create empty ones,
+even when a task only reads.
+
 Supported databases and versions differ per task. Check the guide before promising
 that a task works on the user's database. For anything not listed, look in the
 [task reference](https://sqlapp.dev/docs/gradle-plugin/task-reference.html), which
@@ -105,7 +111,8 @@ tasks.named('generateHtmlDocs') {
 Run `./gradlew generateHtmlDocs` and open `index.html`; `relationships.html` has the ER
 diagrams. If the project already has a Schema XML, use it as `targetFile` and leave out
 the export. With `target = 'catalog'` the pages also list database users, privileges and
-settings, which can include server paths: tell the user before they share them.
+settings, which can include server paths: tell the user before they share them. Share the
+whole output folder; `clean` deletes it while it is under `build`.
 
 ## When a task fails
 
