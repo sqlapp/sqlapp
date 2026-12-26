@@ -90,18 +90,34 @@ public class Postgres150 extends Postgres140 {
 	}
 
 	/**
-	 * PostgreSQL 15 and 16 {@code MERGE} does not support {@code RETURNING};
-	 * {@code MERGE ... RETURNING} was added in PostgreSQL 17.
+	 * PostgreSQL 15 and 16 {@code MERGE} does not support {@code RETURNING}, so
+	 * merge-returning falls back to {@code INSERT ... ON CONFLICT ON CONSTRAINT ...
+	 * DO UPDATE ... RETURNING} (requires a named constraint).
 	 */
 	@Override
 	public boolean supportsMergeReturningResultSet() {
-		return false;
+		return true;
+	}
+
+	@Override
+	public boolean requiresNamedConstraintForMergeReturning() {
+		return true;
+	}
+
+	@Override
+	public List<dev.sqlapp.jdbc.sql.node.SqlNode> createMergeReturningSqlNodes(
+			final SqlFactoryRegistry registry, final Table table) {
+		final dev.sqlapp.data.db.dialect.postgres.sql.Postgres95MergeFactory factory = new dev.sqlapp.data.db.dialect.postgres.sql.Postgres95MergeFactory();
+		factory.setDialect(this);
+		factory.setOptions(registry.getOptions());
+		factory.setTableOptions(registry.getTableOptions());
+		return factory.createSql(table).stream()
+				.map(op -> dev.sqlapp.jdbc.sql.SqlParser.getInstance().parse(this, op)).toList();
 	}
 
 	@Override
 	public String handleMergeReturningSql(final Table table, final List<Column> returningColumns,
 			final String targetTableAlias, final String sql) {
-		throw new UnsupportedOperationException(
-				this + " does not support MERGE RETURNING; PostgreSQL MERGE RETURNING requires PostgreSQL 17 or later");
+		return sql + "\nRETURNING " + formatReturningColumns(returningColumns, null);
 	}
 }

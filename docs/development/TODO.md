@@ -86,12 +86,17 @@ Public API and module boundaries:
   `FontUtils` moved to sqlapp-command and `Point.toJava2D()` is removed. 2-way SQL
   keeps MVEL ([design principles](design-principles.md#libraries-and-dependencies));
   see [upgrading](../upgrading.md#text-files-logging-and-desktop-apis-in-sqlapp-core).
-- [ ] Replace univocity-parsers (unmaintained) behind `dev.sqlapp.util.file`:
-  Jackson CSV (already a dependency) for CSV, and a small parser of our own for
-  TSV, whose backslash escapes Jackson does not decode in the same way (not yet
-  checked). Repeat the comparison of
-  [the import parser settings](sqlapp-jdbc-file-import.md#parser-settings) on random
-  inputs before switching, because the sqlapp-jdbc import relies on its error cases.
+- [x] Replace univocity-parsers behind `dev.sqlapp.util.file` (decided 2026-12-26):
+  keep `univocity-parsers:2.9.1` for now. Because `dev.sqlapp.util.file` already
+  hides it behind sqlapp's own settings types as an `implementation` dependency,
+  it can be swapped after 1.0 without breaking public APIs. It has no known OSV
+  vulnerabilities, no transitive dependencies, and verified performance and
+  edge-case behavior on [the import parser settings](sqlapp-jdbc-file-import.md#parser-settings).
+  Jackson CSV 3.3.1 does not cover standalone-CR rejection outside quotes, all
+  `CsvWriterSettings` options (`quoteNulls`, `emptyValue`, line-ending
+  normalization), or TSV backslash escapes, so if a future CVE, JDK
+  incompatibility or real bug requires replacement, prefer small custom
+  CSV/TSV parsers and writers verified with random-input comparison.
 - [ ] Make `Converters.getDefault()` (175 callers) immutable and replace the
   static `DefaultSqlExecutor.setInstance`, only together with an explicit
   cross-cutting configuration mechanism (maintainer intentionally supports
@@ -687,9 +692,13 @@ Open:
   embedded DuckDB 2.0 (`SqlappJdbcDuckDbTest`), and added
   `SqlappJdbcServerTest.mergeReturnGeneratedValues()`.
 - [x] Run Docker verification of `SqlappJdbcServerTest.mergeReturnGeneratedValues()`
-  (2026-12-26): verified on PostgreSQL 17, CockroachDB, YugabyteDB, SQL Server
-  2022, Firebird 5.0 and MariaDB 11.8 (`UNSUPPORTED` refusal for multi-unique-key
-  table), in addition to embedded H2 2.3, SQLite 3.55 and DuckDB 2.0.
+  (2026-12-26): verified on PostgreSQL 16 (`ON CONFLICT ... RETURNING` fallback),
+  PostgreSQL 17, CockroachDB, YugabyteDB, SQL Server 2022 (including trigger-safe
+  `DECLARE @sqlapp_out TABLE ... OUTPUT ... INTO @sqlapp_out` with an enabled
+  `AFTER INSERT, UPDATE` trigger), Firebird 5.0, and MariaDB 11.8 (single-PK
+  non-key generated column including no-op updates, plus `UNSUPPORTED` refusal
+  for multi-unique-key tables), in addition to embedded H2 2.3, SQLite 3.55 and
+  DuckDB 2.0.
 - [x] File import: Excel (stage 2). Implemented 2026-12-20 (XLSX); see
   [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md).
 - [x] File import: SQL processing of staged rows and diff preview (stage 3).

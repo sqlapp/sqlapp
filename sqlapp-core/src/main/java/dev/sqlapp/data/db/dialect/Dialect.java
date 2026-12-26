@@ -990,6 +990,26 @@ public class Dialect implements Comparable<Dialect> {
 	}
 
 	/**
+	 * Returns whether the merge-returning SQL requires the match-key constraint to
+	 * be named in the Schema (for example {@code ON CONFLICT ON CONSTRAINT}).
+	 */
+	public boolean requiresNamedConstraintForMergeReturning() {
+		return getNativeUpsertStrategy() == NativeUpsertStrategy.INSERT_ON_CONFLICT;
+	}
+
+	/**
+	 * Creates the base SQL nodes for a single-row {@link SqlType#MERGE} that will
+	 * be rewritten by {@link #handleMergeReturningSql}. By default this delegates
+	 * to {@code registry.createSqlNodes(table, SqlType.MERGE)}; dialects whose
+	 * default {@code MERGE} syntax cannot return values (such as PostgreSQL 15–16)
+	 * may substitute an alternative native upsert factory.
+	 */
+	public List<dev.sqlapp.jdbc.sql.node.SqlNode> createMergeReturningSqlNodes(
+			final SqlFactoryRegistry registry, final Table table) {
+		return registry.createSqlNodes(table, dev.sqlapp.data.db.sql.SqlType.MERGE);
+	}
+
+	/**
 	 * Rewrites a single-row {@link SqlType#MERGE} statement so that it returns the
 	 * requested columns as a JDBC result set (one row per merged input).
 	 *

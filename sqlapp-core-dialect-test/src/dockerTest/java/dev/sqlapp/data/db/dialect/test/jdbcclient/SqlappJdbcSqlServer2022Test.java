@@ -220,4 +220,60 @@ class SqlappJdbcSqlServer2022Test extends FileImportServerTest {
 		}
 		return client.sql("SELECT CONVERT(VARCHAR(40), A, 121) FROM BULK_TIME").query(String.class).single();
 	}
+
+	@dev.sqlapp.jdbc.client.DbTable("JC_TRIG_ITEM")
+	@dev.sqlapp.jdbc.client.DbUnique(name = "UK_JC_TRIG_ITEM_CODE", properties = "code")
+	public static class TriggeredItem {
+		@dev.sqlapp.jdbc.client.DbId
+		@dev.sqlapp.jdbc.client.DbGenerated(identity = true)
+		public Long id;
+		@dev.sqlapp.jdbc.client.DbColumn(length = 20, nullable = dev.sqlapp.jdbc.client.DbNullability.NOT_NULL)
+		public String code;
+		@dev.sqlapp.jdbc.client.DbColumn(length = 50)
+		public String name;
+
+		public TriggeredItem() {
+		}
+
+		TriggeredItem(final Long id, final String code, final String name) {
+			this.id = id;
+			this.code = code;
+			this.name = name;
+		}
+	}
+
+	@Test
+	void mergeReturnGeneratedValuesWithAfterTrigger() throws Exception {
+		ddl("DROP TABLE IF EXISTS JC_TRIG_LOG",
+				"DROP TABLE IF EXISTS JC_TRIG_ITEM",
+				"CREATE TABLE JC_TRIG_LOG (ITEM_ID BIGINT NOT NULL)",
+				"CREATE TABLE JC_TRIG_ITEM (ID BIGINT IDENTITY(1,1) PRIMARY KEY, CODE VARCHAR(20) NOT NULL, NAME VARCHAR(50), CONSTRAINT UK_JC_TRIG_ITEM_CODE UNIQUE (CODE))",
+				"CREATE TRIGGER TR_JC_TRIG_ITEM ON JC_TRIG_ITEM AFTER INSERT, UPDATE AS BEGIN SET NOCOUNT ON; INSERT INTO JC_TRIG_LOG (ITEM_ID) SELECT ID FROM INSERTED; END");
+		final Catalog catalog = (Catalog) SchemaDeclaration.builder().declare(TriggeredItem.class)
+				.database("Microsoft SQL Server", 16, 0).nameCase(SchemaDeclaration.NameCase.UPPER).build().compile()
+				.candidate();
+		final SqlappJdbcClient trigClient = SqlappJdbcClient.builder(dataSource).schema(catalog)
+				.register(TriggeredItem.class).build();
+		final WriteOptions returning = WriteOptions.defaults().matchKey("code").returnGeneratedValues().expectOne();
+
+		final TriggeredItem inserted = new TriggeredItem(null, "TR1", "first");
+		final var insResult = trigClient.merge(inserted, returning);
+		org.junit.jupiter.api.Assertions.assertNotNull(inserted.id);
+		assertEquals(Map.of("ID", inserted.id), insResult.generatedValuesOf(inserted));
+
+		final TriggeredItem updated = new TriggeredItem(null, "TR1", "second");
+		final var updResult = trigClient.merge(updated, returning);
+		assertEquals(inserted.id, updated.id);
+		assertEquals(Map.of("ID", inserted.id), updResult.generatedValuesOf(updated));
+
+		final TriggeredItem batchUpd = new TriggeredItem(null, "TR1", "third");
+		final TriggeredItem batchIns = new TriggeredItem(null, "TR2", "added");
+		final var batchResult = trigClient.batchMerge(List.of(batchUpd, batchIns), returning);
+		assertEquals(inserted.id, batchUpd.id);
+		org.junit.jupiter.api.Assertions.assertNotNull(batchIns.id);
+		assertEquals(Map.of("ID", inserted.id), batchResult.generatedValuesOf(batchUpd));
+		assertEquals(Map.of("ID", batchIns.id), batchResult.generatedValuesOf(batchIns));
+
+		assertEquals(4L, client.sql("SELECT COUNT(*) FROM JC_TRIG_LOG").query(Long.class).single());
+	}
 }

@@ -2,21 +2,21 @@
 
 [Development index](README.md) · [sqlapp-jdbc specification](sqlapp-jdbc-spec.md) · [Migration TODO](TODO.md)
 
-Status: Phase 1 and Phase 2 implemented and real-engine verified (2026-12-26).
-Core `Dialect` hooks, `WriteOptions.returnGeneratedValues()`, and the
-`EntityWriter` ResultSet path are verified end-to-end on:
+Status: implemented and real-engine verified (2026-12-26). Core `Dialect`
+hooks, `WriteOptions.returnGeneratedValues()`, and the `EntityWriter` ResultSet
+path are verified end-to-end across 10 real database engines:
 
 - Embedded engines: H2 2.3.232 (`FINAL TABLE`), SQLite 3.55
   (`ON CONFLICT ... RETURNING`), DuckDB 2.0 (`MERGE ... RETURNING`).
-- Docker servers (`SqlappJdbcServerTest.mergeReturnGeneratedValues`):
-  PostgreSQL 17 (`MERGE ... RETURNING`), CockroachDB (`ON CONFLICT ... RETURNING`),
-  YugabyteDB (`ON CONFLICT ... RETURNING`), SQL Server 2022
-  (`MERGE ... OUTPUT INSERTED.<cols>;`), Firebird 5.0 (`MERGE ... RETURNING`),
-  and MariaDB 11.8 (`UNSUPPORTED` refusal for multi-unique-key table).
-
-Single-PK + non-key generated-column execution on MariaDB 10.5+ (including
-no-op UPDATE behavior) and PostgreSQL 14 (covered by `Postgres95` path via
-CockroachDB/YugabyteDB) remain optional follow-up checks.
+- Docker servers: PostgreSQL 16 (`ON CONFLICT ... RETURNING` fallback),
+  PostgreSQL 17 (`MERGE ... RETURNING`), CockroachDB
+  (`ON CONFLICT ... RETURNING`), YugabyteDB (`ON CONFLICT ... RETURNING`),
+  SQL Server 2022 (`SET NOCOUNT ON; DECLARE @sqlapp_out TABLE ... OUTPUT
+  INSERTED.<cols> INTO @sqlapp_out; SELECT ...`, both without triggers and with
+  an enabled `AFTER INSERT, UPDATE` trigger), Firebird 5.0
+  (`MERGE ... RETURNING`), and MariaDB 11.8 (`INSERT ... ON DUPLICATE KEY
+  UPDATE ... RETURNING` on single-PK tables including no-op updates, and
+  `UNSUPPORTED` refusal on multi-unique-key tables).
 
 ## Scope and motivation
 
@@ -67,20 +67,20 @@ before enabling.
 |---|---|---|---|---|---|
 | H2 2.x (`H2_200`+) | `MERGE_STATEMENT` | `SELECT <cols> FROM FINAL TABLE (MERGE INTO ...)` | `executeQuery()` | Row-by-row `executeQuery()` | **Verified on H2 2.3.232** (`SqlWriteH2Test`): works for both INSERT and UPDATE branches, `batchMerge`, `updateColumns`, and `expectOne()`. |
 | PostgreSQL 9.5–14 (`Postgres95`–`Postgres140`, `AuroraPostgres14`) | `INSERT_ON_CONFLICT` | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE ... RETURNING <cols>` | `executeQuery()` (or pgjdbc `getGeneratedKeys`) | Row-by-row `executeQuery()` (or pgjdbc `executeBatch` + `getGeneratedKeys`) | `DO NOTHING` (no updateable non-key columns) returns 0 rows on conflict and must be refused for returning. Unit-tested; real-engine execution unverified. |
+| PostgreSQL 15–16 (`Postgres150`, `Postgres160`, `AlloyDB15`–`16`, `AuroraPostgres15`–`16`) | `MERGE_STATEMENT` (`ON CONFLICT` fallback for returning) | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE ... RETURNING <cols>` | `executeQuery()` | Row-by-row `executeQuery()` | **Verified on PostgreSQL 16** (`SqlappJdbcPostgresTest.mergeReturnGeneratedValuesOnPostgres16`): requires a named match-key constraint (`requiresNamedConstraintForMergeReturning() == true`). |
 | PostgreSQL 17+ (`Postgres170`, `Postgres180`, `AlloyDB17`, `AuroraPostgres17`) | `MERGE_STATEMENT` | `MERGE INTO ... RETURNING <targetAlias>.<cols>` | `executeQuery()` | Row-by-row `executeQuery()` | **Verified on PostgreSQL 17** (`SqlappJdbcPostgresTest`): INSERT, UPDATE, and mixed `batchMerge` pass. |
 | CockroachDB 24.3+ (`CockroachDB`) | `INSERT_ON_CONFLICT` | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE ... RETURNING <cols>` | `executeQuery()` | Row-by-row `executeQuery()` | **Verified on CockroachDB** (`SqlappJdbcCockroachTest`): INSERT, UPDATE, and mixed `batchMerge` pass. Same `DO NOTHING` refusal. |
 | YugabyteDB (`Yugabyte11`, `Yugabyte15`) | `INSERT_ON_CONFLICT` | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE ... RETURNING <cols>` | `executeQuery()` | Row-by-row `executeQuery()` | **Verified on YugabyteDB** (`SqlappJdbcYugabyteTest`): INSERT, UPDATE, and mixed `batchMerge` pass. Same `DO NOTHING` refusal. |
 | SQLite 3.35+ (`Sqlite` 3.35+) | `INSERT_ON_CONFLICT_COLUMNS` | `INSERT ... ON CONFLICT (<cols>) DO UPDATE ... RETURNING <cols>` | `executeQuery()` | Row-by-row `executeQuery()` | **Verified on SQLite 3.55** (`SqlappJdbcSqliteTest`): INSERT, UPDATE, and mixed `batchMerge` pass. SQLite 3.24–3.34 lacks `RETURNING` (`UNSUPPORTED`). `DO NOTHING` is refused. |
-| SQL Server 2008+ (`SqlServer2008`+) | `MERGE_STATEMENT` | `MERGE INTO ... OUTPUT INSERTED.<cols>;` | `executeQuery()` | Row-by-row `executeQuery()` | **Verified on SQL Server 2022** (`SqlappJdbcSqlServer2022Test`): INSERT, UPDATE, and mixed `batchMerge` pass. Fails with Msg 334 if the target table has enabled triggers (requires `OUTPUT ... INTO` temp table). |
+| SQL Server 2008+ (`SqlServer2008`+) | `MERGE_STATEMENT` | `SET NOCOUNT ON; DECLARE @sqlapp_out TABLE (...); MERGE INTO ... OUTPUT INSERTED.<cols> INTO @sqlapp_out; SELECT <cols> FROM @sqlapp_out;` | `executeQuery()` | Row-by-row `executeQuery()` | **Verified on SQL Server 2022** (`SqlappJdbcSqlServer2022Test`): INSERT, UPDATE, and mixed `batchMerge` pass both without triggers and with enabled `AFTER INSERT, UPDATE` triggers. |
 | Firebird 4.0+ / 5.0+ (`Firebird40`, `Firebird50`) | `MERGE_STATEMENT` | `MERGE INTO ... RETURNING <cols>` | `executeQuery()` | Row-by-row `executeQuery()` | **Verified on Firebird 5.0** (`SqlappJdbcFirebirdTest`): INSERT, UPDATE, and mixed `batchMerge` pass. Firebird 2.1–3.0 lacks `MERGE ... RETURNING` (`UNSUPPORTED`). |
 | DuckDB 1.4+ (`DuckDb14`+) | `MERGE_STATEMENT` | `MERGE INTO ... RETURNING <cols>` | `executeQuery()` | Row-by-row `executeQuery()` | **Verified on DuckDB 2.0** (`SqlappJdbcDuckDbTest`): INSERT and UPDATE branches pass on sequence-default PK table. DuckDB < 1.4 reports `UNSUPPORTED`. |
-| MariaDB 10.5+ (`Mariadb10_50`+) | `INSERT_ON_DUPLICATE_KEY` | `INSERT ... ON DUPLICATE KEY UPDATE ... RETURNING <cols>` | `executeQuery()` | Row-by-row `executeQuery()` | Implemented in `Mariadb10_50`. **Narrow applicability**: `INSERT_ON_DUPLICATE_KEY` is refused whenever `uniqueKeyCount != 1` (verified on MariaDB 11.8 in `SqlappJdbcMariaDbTest`), excluding surrogate-PK + natural-unique-key tables. Single-PK + non-key generated column (including no-op updates) remains unverified. |
+| MariaDB 10.5+ (`Mariadb10_50`+) | `INSERT_ON_DUPLICATE_KEY` | `INSERT ... ON DUPLICATE KEY UPDATE ... RETURNING <cols>` | `executeQuery()` | Row-by-row `executeQuery()` | **Verified on MariaDB 11.8** (`SqlappJdbcMariaDbTest`): single-PK + non-key generated column passes on INSERT, UPDATE, and no-op UPDATE; multi-unique-key tables are refused (`UNSUPPORTED`). |
 
-### Category B: Version gaps and conditional candidates
+### Category B: Unsupported `INSERT ON DUPLICATE KEY` without `RETURNING`
 
 | Dialect / version | Current `NativeUpsertStrategy` | Assessment |
 |---|---|---|
-| PostgreSQL 15–16 (`Postgres150`, `Postgres160`, `AlloyDB15`–`16`, `AuroraPostgres15`–`16`) | `MERGE_STATEMENT` | PostgreSQL 15 and 16 support `MERGE`, but `MERGE ... RETURNING` was added in PostgreSQL 17. Currently reports `UNSUPPORTED` (`supportsMergeReturningResultSet() == false`); optionally fall back to `INSERT ... ON CONFLICT ON CONSTRAINT ... RETURNING` when a named constraint is present (Phase 3). |
 | MySQL 8.0 / 8.4 (`MySql`, `AuroraMySql`, `TiDB`, `OceanBaseMySql`) | `INSERT_ON_DUPLICATE_KEY` | **Unsupported**. No `RETURNING` clause. JDBC `getGeneratedKeys()` relies on `LAST_INSERT_ID()`, which does not return the existing row's ID on the UPDATE branch (and returns 0 or a prior value). The `id = LAST_INSERT_ID(id)` workaround applies only to a single `AUTO_INCREMENT` column and still cannot bypass `uniqueKeyCount != 1`. |
 
 ### Category C: No native returning syntax for `MERGE` (`UNSUPPORTED`)
@@ -254,10 +254,19 @@ Dialect overrides:
      `SqlappJdbcServerTest.mergeReturnGeneratedValues` on PostgreSQL 17,
      CockroachDB, YugabyteDB, SQL Server 2022, Firebird 5.0, and MariaDB 11.8
      (`UNSUPPORTED` refusal for multi-unique-key table).
-3. **Phase 3 (optional future optimizations)**:
-   - Multi-row `batchMerge` returning via `MERGE_ROWS ... RETURNING <matchKey>, <generated>`
-     with match-key correlation in Java (avoiding reliance on database return
-     order).
-   - Optional PostgreSQL 15–16 fallback to `INSERT ... ON CONFLICT ON CONSTRAINT ... RETURNING`
-     when `returnGeneratedValues()` is requested and the constraint is named.
-   - Optional SQL Server trigger-safe `OUTPUT ... INTO` temporary-table capture.
+3. **Follow-ups — implemented and verified (2026-12-26)**:
+   - PostgreSQL 15–16 fallback to `INSERT ... ON CONFLICT ON CONSTRAINT ...
+     DO UPDATE ... RETURNING` via `Dialect.createMergeReturningSqlNodes(...)`
+     and `Dialect.requiresNamedConstraintForMergeReturning()` (verified on
+     PostgreSQL 16 in Docker).
+   - SQL Server trigger-safe `SET NOCOUNT ON; DECLARE @sqlapp_out TABLE (...);
+     MERGE ... OUTPUT INSERTED.<cols> INTO @sqlapp_out; SELECT ... FROM
+     @sqlapp_out;` (verified on SQL Server 2022 with an enabled
+     `AFTER INSERT, UPDATE` trigger in Docker).
+   - MariaDB 11.8 single-PK + non-key generated column verification including
+     no-op UPDATE behavior (`SqlappJdbcMariaDbTest.mergeReturnGeneratedValuesOnSinglePkTable`).
+   - **Deferred / not pursued**: multi-row `MERGE_ROWS ... RETURNING` batching
+     with Java-side match-key correlation is intentionally left out to avoid
+     cross-type key equality pitfalls (scale, collation, timestamp precision);
+     row-by-row `WriteStrategy.PER_ROW_GENERATED_KEYS` remains the safe
+     execution strategy.

@@ -61,10 +61,14 @@
   coreは`log4j-api`にだけ依存します。`FontUtils`はsqlapp-commandへ移し、`Point.toJava2D()`は削除しました。
   2-way SQLはMVELを使い続けます([設計方針](design-principles.md#libraries-and-dependencies))。
   [アップグレード](../upgrading.md#text-files-logging-and-desktop-apis-in-sqlapp-core)を参照してください。
-- [ ] `dev.sqlapp.util.file`の裏のunivocity-parsers(メンテナンス停止)を置き換える: CSVは既存依存のJackson CSV、
-  TSVは小さな自前のパーサーにします。TSVのバックスラッシュエスケープをJacksonが同じようにデコードするかは
-  未確認です。sqlapp-jdbcのインポートはエラーになる場合に依存しているため、切り替える前に
-  [インポートのパーサー設定](sqlapp-jdbc-file-import.md#parser-settings)の比較をランダム入力でやり直します。
+- [x] `dev.sqlapp.util.file`の裏のunivocity-parsersを置き換える(2026-12-26決定):
+  当面は`univocity-parsers:2.9.1`を継続します。`dev.sqlapp.util.file`が独自の設定型の裏に
+  `implementation`依存として隠蔽済みのため、1.0後でも公開APIを壊さずに差し替え可能です。
+  OSV上の既知脆弱性や推移的依存がなく、[インポートのパーサー設定](sqlapp-jdbc-file-import.md#parser-settings)での
+  性能とエッジケースも検証済みです。Jackson CSV 3.3.1はクォート外の単独CR拒否、
+  `CsvWriterSettings`の一部設定(`quoteNulls`、`emptyValue`、クォート内改行正規化)、
+  およびTSVのバックスラッシュエスケープに対応しないため、将来CVE・JDK非互換・実運用上の不具合が
+  生じた場合は、ランダム入力比較で検証した小型の自前CSV/TSVパーサー・ライターへの置き換えを優先します。
 - [ ] `Converters.getDefault()`(呼び出し175箇所)を不変にし、カスタマイズしたインスタンスは明示的に渡します。
   静的な`DefaultSqlExecutor.setInstance`も置き換えます。
 
@@ -393,10 +397,13 @@ YugabyteDB、Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 
   `Mariadb10_50`（`INSERT ... ON DUPLICATE KEY UPDATE ... RETURNING`）を追加。
   組み込み SQLite 3.55（`SqlappJdbcSqliteTest`）と DuckDB 2.0（`SqlappJdbcDuckDbTest`）で
   実機検証し、共通サーバーテスト `SqlappJdbcServerTest.mergeReturnGeneratedValues()` を追加。
-- [x] Docker 環境で `SqlappJdbcServerTest.mergeReturnGeneratedValues()` を実行し、
-  PostgreSQL 17、CockroachDB、YugabyteDB、SQL Server 2022、Firebird 5.0、
-  MariaDB 11.8（複数一意キー表の `UNSUPPORTED` 拒否）を実機検証する（2026-12-26完了;
-  組み込み H2 2.3・SQLite 3.55・DuckDB 2.0 とあわせて計 9 エンジンで検証済み）。
+- [x] Docker 環境で `SqlappJdbcServerTest.mergeReturnGeneratedValues()` 等を実行し、
+  PostgreSQL 16（`ON CONFLICT ... RETURNING` フォールバック）、PostgreSQL 17、
+  CockroachDB、YugabyteDB、SQL Server 2022（`AFTER INSERT, UPDATE` トリガー付き表での
+  `DECLARE @sqlapp_out TABLE ... OUTPUT ... INTO @sqlapp_out` 含む）、Firebird 5.0、
+  MariaDB 11.8（単一 PK＋非キー生成列の no-op UPDATE 含む、および複数一意キー表の
+  `UNSUPPORTED` 拒否）を実機検証する（2026-12-26完了; 組み込み H2 2.3・SQLite 3.55・
+  DuckDB 2.0 とあわせて計 10 エンジンで検証済み）。
 - [x] ファイルインポート: Excel（第2段階）。2026-12-20に実装済み（XLSX）。
   [ファイルインポート](sqlapp-jdbc-file-import.md)参照。
 - [ ] ファイルインポート: ステージング行のSQL処理（第3段階）。

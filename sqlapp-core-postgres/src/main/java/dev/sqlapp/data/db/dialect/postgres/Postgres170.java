@@ -37,6 +37,17 @@ public class Postgres170 extends Postgres160 {
 	}
 
 	@Override
+	public boolean requiresNamedConstraintForMergeReturning() {
+		return false;
+	}
+
+	@Override
+	public List<dev.sqlapp.jdbc.sql.node.SqlNode> createMergeReturningSqlNodes(
+			final SqlFactoryRegistry registry, final Table table) {
+		return registry.createSqlNodes(table, dev.sqlapp.data.db.sql.SqlType.MERGE);
+	}
+
+	@Override
 	public String handleMergeReturningSql(final Table table, final List<Column> returningColumns,
 			final String targetTableAlias, final String sql) {
 		return sql + "\nRETURNING " + formatReturningColumns(returningColumns, targetTableAlias);

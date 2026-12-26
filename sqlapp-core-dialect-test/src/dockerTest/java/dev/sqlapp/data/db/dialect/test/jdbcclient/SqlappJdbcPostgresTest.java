@@ -123,4 +123,50 @@ class SqlappJdbcPostgresTest extends FileImportServerTest {
 		org.junit.jupiter.api.Assertions.assertTrue(e.getMessage().contains(message), name + ": " + e.getMessage());
 		assertEquals(1, count("FY"), name);
 	}
+
+	@Test
+	void mergeReturnGeneratedValuesOnPostgres16() throws Exception {
+		try (PostgreSQLContainer pg16 = new PostgreSQLContainer("postgres:16")) {
+			pg16.start();
+			final var catalog = (dev.sqlapp.data.schemas.Catalog) dev.sqlapp.jdbc.client.SchemaDeclaration.builder()
+					.declare(Dept.class, Emp.class).database("PostgreSQL", 16, 0)
+					.nameCase(dev.sqlapp.jdbc.client.SchemaDeclaration.NameCase.UPPER).build().compile().candidate();
+			try (Connection connection = DriverManager.getConnection(pg16.getJdbcUrl(), pg16.getUsername(),
+					pg16.getPassword())) {
+				final var pg16Client = SqlappJdbcClient.builder(connection).schema(catalog).register(Dept.class)
+						.register(Emp.class).build();
+				final var registry = pg16Client.dialect().createSqlFactoryRegistry();
+				try (var statement = connection.createStatement()) {
+					for (final var table : catalog.getSchemas().get(0).getTables()) {
+						for (final var op : registry.createSql(table, dev.sqlapp.data.db.sql.SqlType.CREATE)) {
+							statement.execute(op.getSqlText());
+						}
+					}
+				}
+				connection.setAutoCommit(false);
+				pg16Client.insert(new Dept(1, "Sales"));
+				final var returning = dev.sqlapp.jdbc.client.WriteOptions.defaults().matchKey("code")
+						.returnGeneratedValues().expectOne();
+
+				final Emp inserted = new Emp(null, "P16A", "Alice");
+				final var insResult = pg16Client.merge(inserted, returning);
+				org.junit.jupiter.api.Assertions.assertNotNull(inserted.id);
+				assertEquals(java.util.Map.of("ID", inserted.id), insResult.generatedValuesOf(inserted));
+
+				final Emp updated = new Emp(null, "P16A", "Alice B");
+				final var updResult = pg16Client.merge(updated, returning);
+				assertEquals(inserted.id, updated.id);
+				assertEquals(java.util.Map.of("ID", inserted.id), updResult.generatedValuesOf(updated));
+
+				final Emp batchUpd = new Emp(null, "P16A", "Alice C");
+				final Emp batchIns = new Emp(null, "P16B", "Bob");
+				final var batchResult = pg16Client.batchMerge(List.of(batchUpd, batchIns), returning);
+				assertEquals(inserted.id, batchUpd.id);
+				org.junit.jupiter.api.Assertions.assertNotNull(batchIns.id);
+				assertEquals(java.util.Map.of("ID", inserted.id), batchResult.generatedValuesOf(batchUpd));
+				assertEquals(java.util.Map.of("ID", batchIns.id), batchResult.generatedValuesOf(batchIns));
+				connection.commit();
+			}
+		}
+	}
 }

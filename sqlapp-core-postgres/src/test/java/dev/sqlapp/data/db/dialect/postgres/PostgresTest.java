@@ -65,18 +65,22 @@ public class PostgresTest {
 		assertFalse(DialectHolder.postgreSQL94.supportsMergeReturningResultSet());
 		assertTrue(DialectHolder.postgreSQL95.supportsMergeReturningResultSet());
 		assertTrue(DialectHolder.postgreSQL140.supportsMergeReturningResultSet());
-		assertFalse(DialectHolder.postgreSQL150.supportsMergeReturningResultSet());
-		assertFalse(DialectHolder.postgreSQL160.supportsMergeReturningResultSet());
+		assertTrue(DialectHolder.postgreSQL150.supportsMergeReturningResultSet());
+		assertTrue(DialectHolder.postgreSQL160.supportsMergeReturningResultSet());
+		assertTrue(DialectHolder.postgreSQL150.requiresNamedConstraintForMergeReturning());
+		assertTrue(DialectHolder.postgreSQL160.requiresNamedConstraintForMergeReturning());
 		assertTrue(DialectHolder.postgreSQL170.supportsMergeReturningResultSet());
+		assertFalse(DialectHolder.postgreSQL170.requiresNamedConstraintForMergeReturning());
 		assertTrue(DialectHolder.postgreSQL180.supportsMergeReturningResultSet());
 
 		assertEquals("INSERT INTO t VALUES (?) ON CONFLICT ON CONSTRAINT pk DO UPDATE SET a = ?\nRETURNING id, token",
 				DialectHolder.postgreSQL95.handleMergeReturningSql(table, cols, "target_",
 						"INSERT INTO t VALUES (?) ON CONFLICT ON CONSTRAINT pk DO UPDATE SET a = ?"));
+		assertEquals("INSERT INTO t VALUES (?) ON CONFLICT ON CONSTRAINT pk DO UPDATE SET a = ?\nRETURNING id, token",
+				DialectHolder.postgreSQL150.handleMergeReturningSql(table, cols, "target_",
+						"INSERT INTO t VALUES (?) ON CONFLICT ON CONSTRAINT pk DO UPDATE SET a = ?"));
 		assertEquals("MERGE INTO t AS target_\nRETURNING target_.id, target_.token",
 				DialectHolder.postgreSQL170.handleMergeReturningSql(table, cols, "target_", "MERGE INTO t AS target_"));
-		assertThrows(UnsupportedOperationException.class,
-				() -> DialectHolder.postgreSQL150.handleMergeReturningSql(table, cols, "target_", "MERGE INTO t"));
 	}
 
 	@Test

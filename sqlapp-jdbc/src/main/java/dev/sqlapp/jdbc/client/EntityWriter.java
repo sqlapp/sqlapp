@@ -520,7 +520,9 @@ final class EntityWriter {
 				throw unsupported("Merge match key " + matchColumns + " is not the primary key or a unique"
 						+ " constraint of " + binding.tableIdentity());
 			}
-			if (upsert == NativeUpsertStrategy.INSERT_ON_CONFLICT && constraint.getName() == null) {
+			if ((upsert == NativeUpsertStrategy.INSERT_ON_CONFLICT
+					|| (options.isReturnGeneratedValues() && dialect.requiresNamedConstraintForMergeReturning()))
+					&& constraint.getName() == null) {
 				throw unsupported("INSERT ON CONFLICT needs the name of constraint " + matchColumns + " in the Schema");
 			}
 			if (upsert.matchesAnyUniqueKey()) {
@@ -841,7 +843,8 @@ final class EntityWriter {
 		};
 		final List<SqlNode> nodes;
 		try {
-			nodes = registry.createSqlNodes(projection, sqlType);
+			nodes = returningResultSet ? dialect.createMergeReturningSqlNodes(registry, projection)
+					: registry.createSqlNodes(projection, sqlType);
 		} catch (final RuntimeException e) {
 			throw new WriteFailure(WriteException.Reason.UNSUPPORTED,
 					dialect + " cannot generate " + sqlType + " for " + binding.tableIdentity() + ": " + e, e);

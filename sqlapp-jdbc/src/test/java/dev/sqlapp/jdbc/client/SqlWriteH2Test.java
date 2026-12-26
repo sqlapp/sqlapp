@@ -381,7 +381,7 @@ class SqlWriteH2Test {
 		assertEquals(WriteException.Reason.INVALID_INPUT, suppliedGenerated.getReason());
 
 		for (final Dialect unsupported : List.of(
-				DialectResolver.getInstance().getDialect("PostgreSQL", 16, 0),
+				DialectResolver.getInstance().getDialect("MySQL", 8, 0),
 				DialectResolver.getInstance().getDialect("Oracle", 19, 0),
 				DialectResolver.getInstance().getDialect("HSQL Database Engine", 2, 7))) {
 			database.preparedSql.clear();

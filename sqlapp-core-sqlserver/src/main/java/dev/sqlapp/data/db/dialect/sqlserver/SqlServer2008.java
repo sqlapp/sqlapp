@@ -176,9 +176,10 @@ public class SqlServer2008 extends SqlServer2005 {
 	}
 
 	/**
-	 * SQL Server 2008+ {@code MERGE ... OUTPUT INSERTED.<cols>;}. Tables with
-	 * enabled triggers cannot use an {@code OUTPUT} clause without {@code INTO}
-	 * (SQL Server Msg 334).
+	 * SQL Server 2008+ {@code MERGE ... OUTPUT INSERTED.<cols> INTO @sqlapp_out}.
+	 * Capturing into a table variable inside the same statement works both on
+	 * tables without triggers and on tables with enabled {@code AFTER} triggers
+	 * (which reject an {@code OUTPUT} clause without {@code INTO}, Msg 334).
 	 */
 	@Override
 	public boolean supportsMergeReturningResultSet() {
@@ -192,6 +193,22 @@ public class SqlServer2008 extends SqlServer2005 {
 		final String trimmed = sql.stripTrailing();
 		final String base = trimmed.endsWith(";") ? trimmed.substring(0, trimmed.length() - 1).stripTrailing()
 				: trimmed;
-		return base + "\nOUTPUT " + formatReturningColumns(returningColumns, "INSERTED") + ";";
+		final dev.sqlapp.data.db.dialect.sqlserver.util.SqlServerSqlBuilder builder = new dev.sqlapp.data.db.dialect.sqlserver.util.SqlServerSqlBuilder(
+				this);
+		builder._add("SET NOCOUNT ON;\nDECLARE @sqlapp_out TABLE (");
+		for (int i = 0; i < returningColumns.size(); i++) {
+			if (i > 0) {
+				builder._add(", ");
+			}
+			final dev.sqlapp.data.schemas.Column column = returningColumns.get(i);
+			builder._add(getObjectFullName(column.getName())).space();
+			builder.typeDefinition(column.getDataType(), column.getDataTypeName(), column.getLength(),
+					column.getScale());
+		}
+		builder._add(");\n")._add(base);
+		builder._add("\nOUTPUT ")._add(formatReturningColumns(returningColumns, "INSERTED"))
+				._add(" INTO @sqlapp_out;");
+		builder._add("\nSELECT ")._add(formatReturningColumns(returningColumns, null))._add(" FROM @sqlapp_out;");
+		return builder.toString();
 	}
 }

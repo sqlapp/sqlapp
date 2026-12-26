@@ -83,9 +83,12 @@ class DialectUpsertTest {
 		assertFalse(dialect("PostgreSQL", 9, 4).supportsMergeReturningResultSet());
 		assertTrue(dialect("PostgreSQL", 9, 5).supportsMergeReturningResultSet());
 		assertTrue(dialect("PostgreSQL", 14, 0).supportsMergeReturningResultSet());
-		assertFalse(dialect("PostgreSQL", 15, 0).supportsMergeReturningResultSet());
-		assertFalse(dialect("PostgreSQL", 16, 0).supportsMergeReturningResultSet());
+		assertTrue(dialect("PostgreSQL", 15, 0).supportsMergeReturningResultSet());
+		assertTrue(dialect("PostgreSQL", 16, 0).supportsMergeReturningResultSet());
+		assertTrue(dialect("PostgreSQL", 15, 0).requiresNamedConstraintForMergeReturning());
+		assertTrue(dialect("PostgreSQL", 16, 0).requiresNamedConstraintForMergeReturning());
 		assertTrue(dialect("PostgreSQL", 17, 0).supportsMergeReturningResultSet());
+		assertFalse(dialect("PostgreSQL", 17, 0).requiresNamedConstraintForMergeReturning());
 		assertTrue(dialect("PostgreSQL", 18, 0).supportsMergeReturningResultSet());
 		assertFalse(dialect("MySQL", 8, 0).supportsMergeReturningResultSet());
 		assertFalse(dialect("Oracle", 19, 0).supportsMergeReturningResultSet());
@@ -126,14 +129,22 @@ class DialectUpsertTest {
 		assertTrue(pg95.contains("ON CONFLICT ON CONSTRAINT uk_employee_code"), pg95);
 		assertTrue(pg95.endsWith("RETURNING id") || pg95.endsWith("RETURNING \"id\""), pg95);
 
+		final String pg16 = returningUpsertSql(dialect("PostgreSQL", 16, 0));
+		assertTrue(pg16.contains("ON CONFLICT ON CONSTRAINT uk_employee_code"), pg16);
+		assertTrue(pg16.endsWith("RETURNING id") || pg16.endsWith("RETURNING \"id\""), pg16);
+
 		final String pg17 = returningUpsertSql(dialect("PostgreSQL", 17, 0));
 		assertTrue(pg17.startsWith("MERGE INTO employee"), pg17);
 		assertTrue(pg17.endsWith("RETURNING target_.id") || pg17.endsWith("RETURNING target_.\"id\""), pg17);
 
 		final String sqlServer = returningUpsertSql(dialect("Microsoft SQL Server", 16, 0));
+		assertTrue(sqlServer.contains("SET NOCOUNT ON;"), sqlServer);
+		assertTrue(sqlServer.contains("DECLARE @sqlapp_out TABLE"), sqlServer);
 		assertTrue(sqlServer.contains("HOLDLOCK"), sqlServer);
-		assertTrue(sqlServer.endsWith("OUTPUT INSERTED.id;") || sqlServer.endsWith("OUTPUT INSERTED.[id];"),
-				sqlServer);
+		assertTrue(sqlServer.contains("OUTPUT INSERTED.id INTO @sqlapp_out;")
+				|| sqlServer.contains("OUTPUT INSERTED.[id] INTO @sqlapp_out;"), sqlServer);
+		assertTrue(sqlServer.endsWith("SELECT id FROM @sqlapp_out;")
+				|| sqlServer.endsWith("SELECT [id] FROM @sqlapp_out;"), sqlServer);
 	}
 
 	private String returningUpsertSql(final Dialect dialect) {

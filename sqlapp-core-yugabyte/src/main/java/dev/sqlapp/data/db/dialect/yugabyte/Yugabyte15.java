@@ -117,16 +117,32 @@ public class Yugabyte15 extends Postgres150 {
 	}
 
 	@Override
+	public List<dev.sqlapp.jdbc.sql.node.SqlNode> createMergeReturningSqlNodes(
+			final SqlFactoryRegistry registry, final Table table) {
+		return registry.createSqlNodes(table, SqlType.MERGE);
+	}
+
+	@Override
 	public String handleMergeReturningSql(final Table table, final List<Column> returningColumns,
 			final String targetTableAlias, final String sql) {
 		return sql + "\nRETURNING " + formatReturningColumns(returningColumns, null);
 	}
 
 	/**
-	 * Row purge is not verified on YugabyteDB; PostgreSQL behavior is not assumed.
+	 * The session operations of partition maintenance, with the same run lock,
+	 * without its check for DDL in the transaction, which row purge does not run.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return new dev.sqlapp.data.db.dialect.yugabyte.purge.YugabyteMaintenanceSessionSupport();
+	}
+
+	/**
+	 * Row purge by a unique key, because YSQL has no {@code ctid}. See
+	 * {@link dev.sqlapp.data.db.dialect.yugabyte.purge.YugabyteRowPurgeSupport}.
 	 */
 	@Override
 	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
-		return null;
+		return new dev.sqlapp.data.db.dialect.yugabyte.purge.YugabyteRowPurgeSupport(this);
 	}
 }
