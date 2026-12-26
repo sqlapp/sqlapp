@@ -158,10 +158,11 @@ maintenance/runs/20261225T030000Z-<run id>/
   実行ロックはパーティション保守と共通の `GET_LOCK` です。
 - **Oracle**: `DELETE ... AND ROWNUM <= ?`。一意キーは不要で、`skipLocked` には対応しません。Oracle には DML の
   ロックタイムアウトがないため、行ロックを待つバッチを止めるのは `statementTimeout` だけで、JDBC ドライバーが文を
-  キャンセルして実現します。Windows 上の Docker テストでは、Oracle のドライバー(ojdbc 23.26)は Oracle 18c XE でも
-  23ai Free でも文をキャンセルできず、バッチはほかのトランザクションが終わるまで待ちました。`statementTimeout` に
-  頼る前に、お使いのネットワークでクエリータイムアウトが文をキャンセルできることを確かめ、同じ行を長く更新する処理と
-  行の削除を同時に動かさないでください。ユーザーには表の
+  キャンセルして実現します。次の二つの設定では、待っているバッチにキャンセルが届かず、バッチはほかのトランザクションが
+  終わるまで待ちます。`sqlnet.ora` で `DISABLE_OOB=ON` を設定したサーバー(一部のコンテナーイメージがそうです)は、処理中
+  にしかキャンセルに気づかず、ロックを待っている間は気づきません。また、ドライバーは既定でキャンセルを帯域外(TCP の
+  緊急データ)で送るため、Windows 上の Docker のポート転送のようにそれを落とすネットワークでは、接続プロパティー
+  `oracle.net.disableOob=true` を設定してください。ユーザーには表の
   `DELETE` と `SELECT` が必要です。実行ロックは、ユーザーが実行できれば `DBMS_LOCK`、できなければ JVM の中だけに
   あり、`IN_JVM_RUN_LOCK` の警告を出します。
 - **SQL Server**: `DELETE TOP (?)`。一意キーは不要です。`skipLocked` は `UNSUPPORTED_OPTION` で拒否します。

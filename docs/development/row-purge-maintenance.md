@@ -887,23 +887,46 @@ applyRowPurge {
      (`RowPurgeDockerScenarios.assertInspectionQueriesDoNotGrowPerTable`).
    - Done: `statementTimeout` stops a batch that waits for a row lock within a
      longer `lockTimeout`, classified as `STATEMENT_TIMEOUT`, on MySQL,
-     MariaDB, SQL Server, Db2 and SAP HANA. On Oracle 18c XE and 23ai Free
-     the Oracle JDBC driver (ojdbc 23.26), from Windows through Docker port
-     forwarding, cancelled no statement: neither `setQueryTimeout` nor
-     `Statement.cancel()`, with or without `oracle.net.disableOob`, and not
-     even `DBMS_SESSION.SLEEP`. Oracle has no DML lock timeout, so the batch
-     waited until the other transaction ended. Whether the cancel works on
-     other networks is not verified; the user guide warns about it.
+     MariaDB, SQL Server, Oracle 18c XE and 23ai Free, Db2 and SAP HANA.
+     Oracle has no DML lock timeout, and the cancel of a query timeout first
+     failed for two reasons, found with a probe of `DBMS_SESSION.SLEEP(20)`
+     under a 2 s query timeout (ojdbc 23.26):
+     - 18c XE: the driver sends the cancel out of band, as TCP urgent data,
+       by default. It was cancelled after 2 s from inside the Docker network,
+       not at all through the port forwarding of Windows, and after 3 s
+       through it with `oracle.net.disableOob=true`.
+     - 23ai Free: the gvenzl image sets `DISABLE_OOB=ON` and
+       `BREAK_POLL_SKIP=1000` in the server's `sqlnet.ora`. The server then
+       notices a cancel only while it polls: a query that reads rows was
+       cancelled after 2 s, the sleep not at all, inside the network too and
+       with either client setting. Without the two lines, it was cancelled
+       after 2 to 6 s with either setting, inside the network and through the
+       forwarding.
+     The Oracle tests remove the two lines from the server and set
+     `oracle.net.disableOob=true`; the user guide names both settings.
    - Done: foreign keys on MySQL, MariaDB, SQL Server, Oracle, Db2 and SAP
      HANA. With `ALLOW_RESTRICT`, a referenced expired row fails its batch as
      `CONSTRAINT` in every run and stays, so the purge stops at that batch
      until the reference is removed. With `ALLOW_CASCADE`, the database
      deletes the child rows, and `deletedRows` counts only the rows of the
      table. Both plans warn. SAP HANA reports a restricted delete as error
-     462, which is now classified as `CONSTRAINT`. The items below remain open.
-   - Session lock concurrency (`DEFERRED_CONCURRENT`) on the dialects other
-     than SQL Server, and the Oracle statement timeout on a network where the
-     JDBC cancel reaches the server.
+     462, which is now classified as `CONSTRAINT`.
+   - Done: a second run of a table while the first waits for a row lock is
+     `DEFERRED_CONCURRENT` and deletes nothing, and the first then deletes
+     the rows, on MySQL, MariaDB, SQL Server, Oracle, Db2 and SAP HANA
+     (`RowPurgeDockerScenarios.assertConcurrentRunIsDeferred`). On Oracle
+     without `DBMS_LOCK` the run lock is kept in the JVM, and the second run
+     used to wait instead: to see whether the holder's connection was closed,
+     it called `Connection.isClosed()`, which in the Oracle driver waits for
+     the statement running on that connection. `RunLockHolders` now checks
+     on a virtual thread for at most one second and takes a connection that
+     does not answer as open. Oracle, Db2 and SAP HANA use it; the in-JVM
+     locks of Informix, ClickHouse and Vertica still call `isClosed()`
+     directly.
+   - Done: a `DELETE` trigger warns in the plan (`DELETE_TRIGGER_PRESENT`),
+     and the rows that it writes are outside `deletedRows`, on the same six
+     databases (`assertTriggerEffectsAreOutsideTheCounts`). The items below
+     remain open.
    - PostgreSQL concurrent expiry/filter updates and candidate deletion for
      logical-key and `ctid` strategies, including a short batch with remaining
      candidates; deferred FK violations at commit are known failures when
@@ -911,8 +934,6 @@ applyRowPurge {
    - Predicate protection for strategies delivered later: a concurrent update
      making a candidate ineligible must not cause deletion by identity alone.
      Reject PostgreSQL `ctid` strategies for partitioned targets in v1.
-   - Trigger effects outside direct-row counts; no claim that pre-counts
-     bound these effects.
    - SQL Server `READPAST` under supported isolation/RCSI combinations,
      rejection of unsupported combinations, page-lock blocking and escalation.
      Oracle/Db2 syntax and lock strategies remain delivery gates for their

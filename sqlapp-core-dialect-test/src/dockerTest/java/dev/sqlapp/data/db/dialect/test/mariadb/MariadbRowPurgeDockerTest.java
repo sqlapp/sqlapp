@@ -85,6 +85,14 @@ class MariadbRowPurgeDockerTest {
 			db.execute("CREATE TABLE purge_10_child (id bigint PRIMARY KEY, parent_id bigint, "
 					+ "FOREIGN KEY (parent_id) REFERENCES purge_10 (id) ON DELETE CASCADE)");
 			db.assertCascadeDeletesTheChildren("purge_10", "purge_10", "purge_10_child");
+
+			regular(db, "purge_11");
+			db.assertConcurrentRunIsDeferred("purge_11", "purge_11");
+
+			regular(db, "purge_12");
+			db.execute("CREATE TABLE purge_12_audit (id bigint)", "CREATE TRIGGER purge_12_deleted AFTER DELETE ON purge_12 "
+					+ "FOR EACH ROW INSERT INTO purge_12_audit (id) VALUES (OLD.id)");
+			db.assertTriggerEffectsAreOutsideTheCounts("purge_12", "purge_12", "purge_12_audit");
 		}
 	}
 

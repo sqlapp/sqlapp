@@ -23,8 +23,9 @@ class OracleRowPurgeDockerTest extends AbstractOracleRowPurgeDockerTest {
 			.configure(new OracleContainer(OracleTestEnvironment.image()));
 
 	@BeforeAll
-	static void start() {
+	static void start() throws Exception {
 		ReusableTestcontainers.start(ORACLE);
+		allowOutOfBandBreaks(ORACLE);
 	}
 
 	@AfterAll
@@ -38,6 +39,7 @@ class OracleRowPurgeDockerTest extends AbstractOracleRowPurgeDockerTest {
 		dataSource.setURL(ORACLE.getJdbcUrl());
 		dataSource.setUser(ORACLE.getUsername());
 		dataSource.setPassword(ORACLE.getPassword());
+		dataSource.setConnectionProperties(inBandBreaks());
 		return dataSource;
 	}
 

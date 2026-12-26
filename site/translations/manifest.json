@@ -175,7 +175,7 @@
   "docs/development/sqlapp-jdbc-file-import.md": "6bd33c2000606e13bf8f97f1e77f0727676c738b37b85bb8986c742d72d8aab7",
   "docs/development/transform-dialect-status.md": "d0944c9ff087b0773513679161cbf0730f06612814e0ee4f2ce211dcbc1832d0",
   "docs/development/maintenance.md": "c6d2c85f5dbf3669eb070adef1920eb1dcf95dcbcf0de845c3b11b97366c7b6f",
-  "docs/gradle-plugin/row-purge.md": "8099c076380a56e4f1141c6bec54312f07cbde7053eb722585ed9d9f54226579",
+  "docs/gradle-plugin/row-purge.md": "f9fa51469e1989327321ddaeefa209737b1f2c9bc073bb79e1fe28f8f7887e64",
   "docs/gradle-plugin/index-maintenance.md": "5aa9bd8a41f5835ff197e2d34a6dcb5c00d999801c8a3615827b6f1dae25a04d",
   "sqlapp-core-tidb/README.md": "88dfe88954395d69ea6ab9f0680fc00b4763ce6db78f848e560c6f8f225896b3",
   "docs/development/dialect-feature-matrix.md": "7b3ecf4dd9b616a5c262809bf2736697ae2ce415e6df249f01480781557009b1"

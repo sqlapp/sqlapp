@@ -87,5 +87,13 @@ class SqlServerRowPurgeSafetyDockerTest {
 		db.execute("CREATE TABLE " + cascading + "_child (id bigint PRIMARY KEY, parent_id bigint REFERENCES "
 				+ cascading + " (id) ON DELETE CASCADE)");
 		db.assertCascadeDeletesTheChildren(cascading, cascading, cascading + "_child");
+
+		String contended = regular.create();
+		db.assertConcurrentRunIsDeferred(contended, contended);
+
+		String triggered = regular.create();
+		db.execute("CREATE TABLE " + triggered + "_audit (id bigint)", "CREATE TRIGGER " + triggered + "_deleted ON "
+				+ triggered + " AFTER DELETE AS INSERT INTO " + triggered + "_audit (id) SELECT id FROM deleted");
+		db.assertTriggerEffectsAreOutsideTheCounts(triggered, triggered, triggered + "_audit");
 	}
 }

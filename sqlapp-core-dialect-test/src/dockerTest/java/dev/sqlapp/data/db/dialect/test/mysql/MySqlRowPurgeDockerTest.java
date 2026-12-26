@@ -139,4 +139,18 @@ class MySqlRowPurgeDockerTest {
 				+ "FOREIGN KEY (parent_id) REFERENCES " + parent + " (id) ON DELETE CASCADE)");
 		db.assertCascadeDeletesTheChildren(parent, parent, parent + "_child");
 	}
+
+	@Test
+	void aConcurrentRunOfTheSameTableIsDeferred() throws Exception {
+		String table = regular();
+		db.assertConcurrentRunIsDeferred(table, table);
+	}
+
+	@Test
+	void theEffectsOfADeleteTriggerAreOutsideTheCounts() throws Exception {
+		String table = regular();
+		db.execute("CREATE TABLE " + table + "_audit (id bigint)", "CREATE TRIGGER " + table + "_deleted AFTER DELETE ON "
+				+ table + " FOR EACH ROW INSERT INTO " + table + "_audit (id) VALUES (OLD.id)");
+		db.assertTriggerEffectsAreOutsideTheCounts(table, table, table + "_audit");
+	}
 }

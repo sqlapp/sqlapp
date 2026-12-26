@@ -383,9 +383,14 @@ public record RowPurgeDockerScenarios(DataSource dataSource, Path directory, boo
 	 * Another transaction locks the expired row {@code id = 1}; the batch that
 	 * reaches it waits longer than {@code statementTimeout} of 2 seconds, within
 	 * a {@code lockTimeout} of 60 seconds, and must fail as a statement timeout.
-	 * The row is kept.
+	 * The row is kept. A plan runs first, so that the timed apply does not
+	 * include the first catalog queries of a database that has just started:
+	 * those took a minute on Oracle 23ai Free.
 	 */
 	public RowPurgeTableResult assertStatementTimeoutStopsTheBatch(String table, String policy) throws Exception {
+		File policies = policies(policy, "");
+		RowPurgePolicyResult planned = plan(policies, null);
+		assertEquals(RowPurgePolicyResult.Status.CHANGES, planned.status(), planned.issues().toString());
 		try (Connection holder = dataSource.getConnection()) {
 			holder.setAutoCommit(false);
 			try (PreparedStatement update = holder
@@ -394,8 +399,7 @@ public record RowPurgeDockerScenarios(DataSource dataSource, Path directory, boo
 				assertEquals(1, update.executeUpdate());
 			}
 			long started = System.nanoTime();
-			RowPurgeTableResult result = apply(policies(policy, ""), null, Duration.ofSeconds(60),
-					Duration.ofSeconds(2), true);
+			RowPurgeTableResult result = apply(policies, null, Duration.ofSeconds(60), Duration.ofSeconds(2), true);
 			long seconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - started);
 			holder.rollback();
 			assertEquals(FailureKind.STATEMENT_TIMEOUT, result.failureKind(),
@@ -467,5 +471,57 @@ public record RowPurgeDockerScenarios(DataSource dataSource, Path directory, boo
 				connection.commit();
 			}
 		}
+	}
+
+	/**
+	 * Run A waits for the row lock of {@code id = 1}, which another transaction
+	 * holds, and so keeps the run lock of the table. Run B of the same policy
+	 * must be deferred as concurrent without deleting anything. When the other
+	 * transaction ends, run A deletes the 25 expired rows.
+	 */
+	public void assertConcurrentRunIsDeferred(String table, String policy) throws Exception {
+		File policies = policies(policy, "");
+		ExecutorService executor = Executors.newSingleThreadExecutor();
+		try (Connection holder = dataSource.getConnection()) {
+			holder.setAutoCommit(false);
+			try (PreparedStatement update = holder
+					.prepareStatement("UPDATE " + table + " SET " + name("status") + " = ? WHERE id = 1")) {
+				update.setString(1, "CLOSED");
+				assertEquals(1, update.executeUpdate());
+			}
+			Future<RowPurgeTableResult> first = executor.submit(() -> apply(policies, null, Duration.ofSeconds(60)));
+			Thread.sleep(3000);
+			assertTrue(!first.isDone(), "run A waits for the row lock");
+			RowPurgeTableResult second = apply(policies, null, null, null, true);
+			assertEquals(RowPurgeTableResult.Status.DEFERRED_CONCURRENT, second.status(), second.message());
+			assertEquals(0, second.deletedRows());
+			holder.rollback();
+			RowPurgeTableResult result = first.get(2, TimeUnit.MINUTES);
+			assertEquals(RowPurgeTableResult.Status.APPLIED, result.status(), result.message());
+			assertEquals(25, result.deletedRows());
+			assertEquals(5, count(table));
+		} finally {
+			executor.shutdownNow();
+		}
+	}
+
+	/**
+	 * {@code table} has a {@code DELETE} trigger that writes the id of each
+	 * deleted row to {@code audit}: the plan warns with
+	 * {@code DELETE_TRIGGER_PRESENT}, the run deletes the 25 expired rows, and
+	 * the rows that the trigger writes are outside the counts.
+	 */
+	public void assertTriggerEffectsAreOutsideTheCounts(String table, String policy, String audit) throws Exception {
+		File policies = policies(policy, "");
+		RowPurgePolicyResult planned = plan(policies, null);
+		assertEquals(RowPurgePolicyResult.Status.CHANGES, planned.status(), planned.issues().toString());
+		assertTrue(planned.issues().stream()
+				.anyMatch(i -> i.code() == RowPurgePlanIssue.Code.DELETE_TRIGGER_PRESENT && !i.isError()),
+				planned.issues().toString());
+		RowPurgeTableResult result = apply(policies, null);
+		assertEquals(RowPurgeTableResult.Status.APPLIED, result.status(), result.message());
+		assertEquals(25, result.deletedRows());
+		assertEquals(5, count(table));
+		assertEquals(25, count(audit));
 	}
 }

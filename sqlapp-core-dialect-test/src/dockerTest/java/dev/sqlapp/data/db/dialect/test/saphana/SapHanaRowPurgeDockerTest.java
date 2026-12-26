@@ -160,4 +160,17 @@ class SapHanaRowPurgeDockerTest {
 				+ "ON DELETE CASCADE)");
 		db.assertCascadeDeletesTheChildren(table, table, table + "_K");
 	}
+
+	@Test
+	void aConcurrentRunOfTheSameTableIsDeferred() throws Exception {
+		String table = regular();
+		db.assertConcurrentRunIsDeferred(table, table);
+	}
+
+	@Test
+	void theEffectsOfADeleteTriggerAreOutsideTheCounts() throws Exception {
+		String table = regular("CREATE COLUMN TABLE %t_A (id BIGINT)", "CREATE TRIGGER %t_T AFTER DELETE ON %t "
+				+ "REFERENCING OLD ROW O FOR EACH ROW BEGIN INSERT INTO %t_A (id) VALUES (:O.ID); END");
+		db.assertTriggerEffectsAreOutsideTheCounts(table, table, table + "_A");
+	}
 }

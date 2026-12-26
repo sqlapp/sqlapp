@@ -4,12 +4,15 @@ package dev.sqlapp.data.db.dialect.test.oracle;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Properties;
 
 import javax.sql.DataSource;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.testcontainers.containers.Container;
+import org.testcontainers.containers.GenericContainer;
 
 import dev.sqlapp.data.db.dialect.test.RowPurgeDockerScenarios;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
@@ -19,11 +22,11 @@ import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
  * {@code DELETE ... AND ROWNUM <= ?} on regular and partitioned tables with a
  * {@code DATE} expiry column, the refusal of referenced tables, the protection
  * of rows that a concurrent transaction changes, inspection query counts and
- * restricting and cascading foreign keys. The statement timeout is not tested:
- * against these containers the Oracle JDBC driver cancelled no statement, not
- * even {@code DBMS_SESSION.SLEEP}, so a batch waiting for a row lock kept
- * waiting. A subclass names
- * the database. See {@code docs/gradle-plugin/row-purge.md}.
+ * restricting and cascading foreign keys, the statement timeout, concurrent
+ * runs of a table and {@code DELETE} triggers. A subclass names the database,
+ * started with {@link #allowOutOfBandBreaks(GenericContainer)} and connected
+ * with {@link #inBandBreaks()}, so that a query timeout can cancel a batch that
+ * waits for a row lock. See {@code docs/gradle-plugin/row-purge.md}.
  */
 abstract class AbstractOracleRowPurgeDockerTest {
 
@@ -118,5 +121,54 @@ abstract class AbstractOracleRowPurgeDockerTest {
 		String table = regular("CREATE TABLE %t_K (id NUMBER(19) PRIMARY KEY, parent_id NUMBER(19) REFERENCES %t (id) "
 				+ "ON DELETE CASCADE)");
 		db.assertCascadeDeletesTheChildren(table, schema + "." + table, table + "_K");
+	}
+
+	/**
+	 * Removes {@code DISABLE_OOB=ON} and {@code BREAK_POLL_SKIP} from the
+	 * {@code sqlnet.ora} of the server, which the gvenzl Oracle Free image sets.
+	 * With them the server notices a cancel only while it polls, as a query that
+	 * reads rows does: a session that sleeps or waits for a row lock was not
+	 * cancelled at all. A new connection reads the file again.
+	 *
+	 * @param oracle the started container
+	 */
+	protected static void allowOutOfBandBreaks(GenericContainer<?> oracle) throws Exception {
+		Container.ExecResult result = oracle.execInContainer("bash", "-c",
+				"sed -i '/^DISABLE_OOB/d;/^BREAK_POLL_SKIP/d' \"$ORACLE_HOME/network/admin/sqlnet.ora\"");
+		if (result.getExitCode() != 0) {
+			throw new IllegalStateException("sqlnet.ora was not changed: " + result.getStderr());
+		}
+	}
+
+	/**
+	 * Connection properties that send the cancel of a statement in band. The
+	 * driver sends it out of band by default, as TCP urgent data, which the Docker
+	 * port forwarding of Windows drops: the query timeout then cancelled nothing.
+	 *
+	 * @return {@code oracle.net.disableOob=true}
+	 */
+	protected static Properties inBandBreaks() {
+		Properties properties = new Properties();
+		properties.setProperty("oracle.net.disableOob", "true");
+		return properties;
+	}
+
+	@Test
+	void aStatementTimeoutStopsABatchWaitingForARowLock() throws Exception {
+		String table = regular();
+		db.assertStatementTimeoutStopsTheBatch(table, schema + "." + table);
+	}
+
+	@Test
+	void aConcurrentRunOfTheSameTableIsDeferred() throws Exception {
+		String table = regular();
+		db.assertConcurrentRunIsDeferred(table, schema + "." + table);
+	}
+
+	@Test
+	void theEffectsOfADeleteTriggerAreOutsideTheCounts() throws Exception {
+		String table = regular("CREATE TABLE %t_A (id NUMBER(19))", "CREATE TRIGGER %t_T AFTER DELETE ON %t FOR EACH ROW "
+				+ "BEGIN INSERT INTO %t_A (id) VALUES (:OLD.id); END;");
+		db.assertTriggerEffectsAreOutsideTheCounts(table, schema + "." + table, table + "_A");
 	}
 }

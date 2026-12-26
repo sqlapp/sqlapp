@@ -26,8 +26,9 @@ class Oracle18cRowPurgeDockerTest extends AbstractOracleRowPurgeDockerTest {
 					Wait.forLogMessage(".*DATABASE IS READY TO USE!.*", 1).withStartupTimeout(Duration.ofMinutes(5)));
 
 	@BeforeAll
-	static void start() {
+	static void start() throws Exception {
 		ORACLE_18C.start();
+		allowOutOfBandBreaks(ORACLE_18C);
 	}
 
 	@AfterAll
@@ -42,6 +43,7 @@ class Oracle18cRowPurgeDockerTest extends AbstractOracleRowPurgeDockerTest {
 				"jdbc:oracle:thin:@//" + ORACLE_18C.getHost() + ":" + ORACLE_18C.getMappedPort(1521) + "/XEPDB1");
 		dataSource.setUser("test");
 		dataSource.setPassword("test");
+		dataSource.setConnectionProperties(inBandBreaks());
 		return dataSource;
 	}
 

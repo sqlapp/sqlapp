@@ -92,6 +92,16 @@ class Db2RowPurgeDockerTest {
 			db.execute("CREATE TABLE " + cascading + "_K (id BIGINT NOT NULL PRIMARY KEY, parent_id BIGINT REFERENCES "
 					+ cascading + " (id) ON DELETE CASCADE)");
 			db.assertCascadeDeletesTheChildren(cascading, cascading, cascading + "_K");
+
+			String contended = schema + "." + prefix + "_L";
+			regular(db, contended);
+			db.assertConcurrentRunIsDeferred(contended, contended);
+
+			String triggered = schema + "." + prefix + "_T";
+			regular(db, triggered);
+			db.execute("CREATE TABLE " + triggered + "_A (id BIGINT)", "CREATE TRIGGER " + triggered + "_D AFTER DELETE ON "
+					+ triggered + " REFERENCING OLD AS O FOR EACH ROW INSERT INTO " + triggered + "_A (id) VALUES (O.id)");
+			db.assertTriggerEffectsAreOutsideTheCounts(triggered, triggered, triggered + "_A");
 		} finally {
 			if (!ReusableTestcontainers.isReuseEnabled()) {
 				container.stop();
