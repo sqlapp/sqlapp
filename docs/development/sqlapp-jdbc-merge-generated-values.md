@@ -4,19 +4,20 @@
 
 Status: implemented and real-engine verified (2026-12-26). Core `Dialect`
 hooks, `WriteOptions.returnGeneratedValues()`, and the `EntityWriter` ResultSet
-path are verified end-to-end across 10 real database engines:
+path are verified end-to-end across 11 real database engines:
 
 - Embedded engines: H2 2.3.232 (`FINAL TABLE`), SQLite 3.55
   (`ON CONFLICT ... RETURNING`), DuckDB 2.0 (`MERGE ... RETURNING`).
-- Docker servers: PostgreSQL 16 (`ON CONFLICT ... RETURNING` fallback),
+- Docker servers / emulator: PostgreSQL 16 (`ON CONFLICT ... RETURNING` fallback),
   PostgreSQL 17 (`MERGE ... RETURNING`), CockroachDB
   (`ON CONFLICT ... RETURNING`), YugabyteDB (`ON CONFLICT ... RETURNING`),
   SQL Server 2022 (`SET NOCOUNT ON; DECLARE @sqlapp_out TABLE ... OUTPUT
   INSERTED.<cols> INTO @sqlapp_out; SELECT ...`, both without triggers and with
   an enabled `AFTER INSERT, UPDATE` trigger), Firebird 5.0
-  (`MERGE ... RETURNING`), and MariaDB 11.8 (`INSERT ... ON DUPLICATE KEY
+  (`MERGE ... RETURNING`), MariaDB 11.8 (`INSERT ... ON DUPLICATE KEY
   UPDATE ... RETURNING` on single-PK tables including no-op updates, and
-  `UNSUPPORTED` refusal on multi-unique-key tables).
+  `UNSUPPORTED` refusal on multi-unique-key tables), and Cloud Spanner emulator
+  (`INSERT OR UPDATE ... THEN RETURN <cols>`).
 
 ## Scope and motivation
 
@@ -76,6 +77,7 @@ before enabling.
 | Firebird 4.0+ / 5.0+ (`Firebird40`, `Firebird50`) | `MERGE_STATEMENT` | `MERGE INTO ... RETURNING <cols>` | `executeQuery()` | Row-by-row `executeQuery()` | **Verified on Firebird 5.0** (`SqlappJdbcFirebirdTest`): INSERT, UPDATE, and mixed `batchMerge` pass. Firebird 2.1–3.0 lacks `MERGE ... RETURNING` (`UNSUPPORTED`). |
 | DuckDB 1.4+ (`DuckDb14`+) | `MERGE_STATEMENT` | `MERGE INTO ... RETURNING <cols>` | `executeQuery()` | Row-by-row `executeQuery()` | **Verified on DuckDB 2.0** (`SqlappJdbcDuckDbTest`): INSERT and UPDATE branches pass on sequence-default PK table. DuckDB < 1.4 reports `UNSUPPORTED`. |
 | MariaDB 10.5+ (`Mariadb10_50`+) | `INSERT_ON_DUPLICATE_KEY` | `INSERT ... ON DUPLICATE KEY UPDATE ... RETURNING <cols>` | `executeQuery()` | Row-by-row `executeQuery()` | **Verified on MariaDB 11.8** (`SqlappJdbcMariaDbTest`): single-PK + non-key generated column passes on INSERT, UPDATE, and no-op UPDATE; multi-unique-key tables are refused (`UNSUPPORTED`). |
+| Cloud Spanner (`Spanner`) | `INSERT_OR_UPDATE` | `INSERT OR UPDATE ... THEN RETURN <cols>` | `executeQuery()` | Row-by-row `executeQuery()` | **Verified on Cloud Spanner emulator** (`SqlappJdbcSpannerTest`): primary-key match with non-key generated column (`DEFAULT (GENERATE_UUID())`) passes on INSERT and UPDATE branches. |
 
 ### Category B: Unsupported `INSERT ON DUPLICATE KEY` without `RETURNING`
 
@@ -92,13 +94,17 @@ before enabling.
 | HSQLDB 2.x (`Hsql2_0_0`+) | `MERGE_STATEMENT` | No `RETURNING` or `FINAL TABLE` syntax for `MERGE`; JDBC `getGeneratedKeys()` does not return existing keys on the UPDATE branch. |
 | Informix (`Informix`) | `MERGE_STATEMENT` | No `RETURNING` syntax for `MERGE`. |
 | SAP HANA 2.0+ (`SapHana`) | `MERGE_STATEMENT` | No `RETURNING` syntax for `MERGE`. |
+| Vertica (`Vertica`) | `MERGE_STATEMENT` | No `RETURNING` syntax for `MERGE` (and Vertica rejects `MERGE` on tables with `IDENTITY`/`AUTO_INCREMENT` columns). |
+| Sybase / SAP ASE 15.7+ (`Sybase15_7`) | `MERGE_STATEMENT` | No `RETURNING` syntax for `MERGE`. |
+| Cloud Spanner (`Spanner`) | `INSERT_OR_UPDATE` | Matches primary key only and rejects identity primary keys in `SpannerMergeFactory`. |
+| Databricks (`Databricks`) | `MERGE_STATEMENT` | No `RETURNING` syntax for `MERGE` (and `DatabricksMergeFactory` rejects identity tables). |
 
 ### Category D: `merge()` itself currently unsupported (`getNativeUpsertStrategy() == null`)
 
 PostgreSQL <= 9.4, H2 1.x, Oracle 9i, SQL Server 2005, SQLite < 3.24,
-DuckDB < 1.4, Firebird < 2.1, MaxDB, openGauss (`Postgres92`), Db2 for i / z/OS,
-Sybase / SAP ASE, Vertica, Spanner, Databricks, ClickHouse, Dr.Sum, HiRDB,
-Access (MDB) and Phoenix. Re-evaluate only if native UPSERT is enabled for them.
+DuckDB < 1.4, Firebird < 2.1, Sybase / SAP ASE < 15.7, MaxDB, openGauss (`Postgres92`),
+Db2 for i / z/OS, ClickHouse, Dr.Sum, HiRDB, Access (MDB) and
+Phoenix. Re-evaluate only if native UPSERT is enabled for them.
 
 ## Semantic and API design
 

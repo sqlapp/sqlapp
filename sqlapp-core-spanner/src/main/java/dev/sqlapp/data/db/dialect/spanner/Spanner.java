@@ -33,9 +33,11 @@ import dev.sqlapp.data.db.dialect.spanner.sql.SpannerSqlFactoryRegistry;
 import dev.sqlapp.data.db.dialect.spanner.util.SpannerSqlBuilder;
 import dev.sqlapp.data.db.dialect.spanner.util.SpannerSqlSplitter;
 import dev.sqlapp.data.db.metadata.CatalogReader;
+import dev.sqlapp.data.db.sql.NativeUpsertStrategy;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.jdbc.sql.count.CountSqlSyntax;
 import dev.sqlapp.util.CommonUtils;
 
 /**
@@ -213,6 +215,17 @@ public class Spanner extends Dialect {
 	}
 
 	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return NativeUpsertStrategy.INSERT_OR_UPDATE;
+	}
+
+	@Override
+	public CountSqlSyntax getCountSqlSyntax() {
+		return CountSqlSyntax.builder().backslashEscapes(true).backtickQuotedIdentifiers(true).hashLineComments(true)
+				.build();
+	}
+
+	@Override
 	public boolean supportsIdentity() {
 		return true;
 	}
@@ -225,6 +238,17 @@ public class Spanner extends Dialect {
 	@Override
 	public String handleInsertReturningSql(final Table table, final Column identityColumn, final String sql) {
 		return sql + "\nTHEN RETURN " + getObjectFullName(identityColumn.getName());
+	}
+
+	@Override
+	public boolean supportsMergeReturningResultSet() {
+		return true;
+	}
+
+	@Override
+	public String handleMergeReturningSql(final Table table, final java.util.List<Column> returningColumns,
+			final String targetTableAlias, final String sql) {
+		return sql + "\nTHEN RETURN " + formatReturningColumns(returningColumns, null);
 	}
 
 	@Override

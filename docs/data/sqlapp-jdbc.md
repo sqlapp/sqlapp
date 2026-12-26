@@ -1012,17 +1012,54 @@ keys.
 | MySQL, MariaDB | `INSERT ... ON DUPLICATE KEY UPDATE` |
 | Oracle 10g+ | `MERGE` |
 | SQL Server 2008+ | `MERGE ... WITH (HOLDLOCK)` |
-| Db2, Firebird 2.1+, Informix, SAP HANA | `MERGE` |
+| Db2, Firebird 2.1+, Informix, SAP HANA, Vertica, Sybase / SAP ASE 15.7+ | `MERGE` |
+| Cloud Spanner | `INSERT OR UPDATE` (primary key only, full-row overwrite) |
 
 Other dialects and older versions are refused. There is no
 SELECT-then-INSERT or UPDATE-then-INSERT fallback. `MERGE` can raise a unique
 violation when a concurrent transaction inserts the same key, and the client
 does not retry. MySQL and MariaDB match any unique key of the table, so merge is refused
-there when the table has more than one. Merge does not report generated
-values. Execution is tested with H2 and HSQLDB in the ordinary build, and with
-SQLite, DuckDB, PostgreSQL 17, MySQL 8.4, MariaDB 11.8, CockroachDB 25.4,
+there when the table has more than one. By default, merge does not report generated
+values; pass `WriteOptions.returnGeneratedValues()` to opt in on supported dialects
+(see below). Execution is tested with H2 and HSQLDB in the ordinary build, and with
+SQLite, DuckDB, PostgreSQL 16/17, MySQL 8.4, MariaDB 11.8, CockroachDB 25.4,
 YugabyteDB, Oracle 23ai, SQL Server 2022, Db2 11.5, Firebird 5.0,
-Informix 14.10 and SAP HANA 2.0 in the opt-in Docker tests (`:sqlapp-core-dialect-test:dockerTest`).
+Informix 14.10, SAP HANA 2.0, Vertica 25.1, Sybase / SAP ASE and Cloud Spanner emulator
+in the opt-in Docker tests (`:sqlapp-core-dialect-test:dockerTest`).
+
+#### Returning generated values from merge
+
+```java
+Employee employee = new Employee(null, "M1", "Alice", 1, "note");
+WriteResult<Employee> result = jdbc.merge(employee,
+        WriteOptions.defaults().matchKey("code").returnGeneratedValues().expectOne());
+Long id = employee.getId(); // also available via result.generatedValuesOf(employee)
+```
+
+`WriteOptions.returnGeneratedValues()` is opt-in and applies to `merge` and
+`batchMerge` only. For each input, both the INSERT branch (newly generated value)
+and the UPDATE branch (existing persisted value) return the database-generated
+non-match-key columns via a native result set, write them back to mutable
+entities, and record them in `WriteResult.generatedValuesOf(input)`:
+
+| Database | Returning syntax |
+|---|---|
+| H2 2.x | `SELECT <cols> FROM FINAL TABLE (MERGE INTO ...)` |
+| PostgreSQL 9.5–16, CockroachDB, YugabyteDB | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE ... RETURNING <cols>` (PG 15–16 falls back from `MERGE` when a named constraint is present) |
+| PostgreSQL 17+ | `MERGE INTO ... RETURNING target_.<cols>` |
+| SQLite 3.35+ | `INSERT ... ON CONFLICT (<cols>) DO UPDATE ... RETURNING <cols>` |
+| SQL Server 2008+ | `SET NOCOUNT ON; DECLARE @sqlapp_out TABLE (...); MERGE ... OUTPUT INSERTED.<cols> INTO @sqlapp_out; SELECT <cols> FROM @sqlapp_out;` (trigger-safe) |
+| Firebird 4.0+, DuckDB 1.4+ | `MERGE INTO ... RETURNING <cols>` |
+| MariaDB 10.5+ | `INSERT ... ON DUPLICATE KEY UPDATE ... RETURNING <cols>` (single-unique-key tables only) |
+| Cloud Spanner | `INSERT OR UPDATE ... THEN RETURN <cols>` (primary-key match, non-key generated columns) |
+
+Dialects without native returning support for merge (MySQL, Oracle, Db2, HSQLDB,
+Informix, SAP HANA, Vertica, Sybase / SAP ASE, older versions) fail before DML
+with `WriteException.Reason.UNSUPPORTED`. Inputs must leave non-match-key
+generated properties `null` (`INVALID_INPUT` otherwise), and tables with no
+updateable non-key columns are refused (`UNSUPPORTED`) so existing rows always
+return a row. `batchMerge` executes one statement per input
+(`WriteStrategy.PER_ROW_GENERATED_KEYS`) to preserve 1:1 row correlation.
 
 Matched rows update mapped non-key writable columns by default. To change only
 selected properties, pass `WriteOptions.defaults().updateColumns("name")` to

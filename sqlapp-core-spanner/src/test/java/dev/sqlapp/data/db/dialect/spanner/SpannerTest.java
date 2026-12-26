@@ -99,5 +99,9 @@ public class SpannerTest {
 		assertEquals(950, dialect.getMaxStatementParameterCount());
 		assertEquals("INSERT INTO parent_table(txt) VALUES (?)\nTHEN RETURN `id`",
 				dialect.handleInsertReturningSql(table, identity, "INSERT INTO parent_table(txt) VALUES (?)"));
+		assertTrue(dialect.supportsMergeReturningResultSet());
+		assertEquals("INSERT OR UPDATE INTO parent_table(id, txt) VALUES (?, ?)\nTHEN RETURN `id`",
+				dialect.handleMergeReturningSql(table, java.util.List.of(identity), null,
+						"INSERT OR UPDATE INTO parent_table(id, txt) VALUES (?, ?)"));
 	}
 }

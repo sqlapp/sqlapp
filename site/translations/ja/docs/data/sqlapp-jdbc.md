@@ -900,15 +900,49 @@ SAP HANAでは `TIMESTAMP` の桁数を宣言しないでください。Databric
 | MySQL、MariaDB | `INSERT ... ON DUPLICATE KEY UPDATE` |
 | Oracle 10g以降 | `MERGE` |
 | SQL Server 2008以降 | `MERGE ... WITH (HOLDLOCK)` |
-| Db2、Firebird 2.1以降、Informix、SAP HANA | `MERGE` |
+| Db2、Firebird 2.1以降、Informix、SAP HANA、Vertica、Sybase / SAP ASE 15.7以降 | `MERGE` |
+| Cloud Spanner | `INSERT OR UPDATE`（主キー照合のみ・全列上書き） |
 
 それ以外のダイアレクトや古いバージョンは拒否します。SELECTしてからINSERTする方式や、UPDATEしてから
 INSERTする方式への代替はありません。`MERGE` は、別のトランザクションが同じキーを同時に挿入すると
 一意制約違反になることがあり、クライアントは再試行しません。MySQLとMariaDBはテーブルのいずれかの一意キーで
-照合するため、一意キーが複数あるテーブルではマージを拒否します。マージは生成値を報告しません。
+照合するため、一意キーが複数あるテーブルではマージを拒否します。既定ではマージは生成値を報告しませんが、
+対応ダイアレクトでは `WriteOptions.returnGeneratedValues()` を明示指定して返却を受け取れます（下記参照）。
 通常のビルドではH2とHSQLDB、任意実行のDockerテスト（`:sqlapp-core-dialect-test:dockerTest`）では
-SQLite、DuckDB、PostgreSQL 17、MySQL 8.4、MariaDB 11.8、CockroachDB 25.4、YugabyteDB、
-Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 14.10、SAP HANA 2.0 で実行をテストしています。
+SQLite、DuckDB、PostgreSQL 16/17、MySQL 8.4、MariaDB 11.8、CockroachDB 25.4、YugabyteDB、
+Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 14.10、SAP HANA 2.0、
+Vertica 25.1、Sybase / SAP ASE、Cloud Spanner エミュレータで実行をテストしています。
+
+#### マージからの生成値返却 {#returning-generated-values-from-merge}
+
+```java
+Employee employee = new Employee(null, "M1", "Alice", 1, "note");
+WriteResult<Employee> result = jdbc.merge(employee,
+        WriteOptions.defaults().matchKey("code").returnGeneratedValues().expectOne());
+Long id = employee.getId(); // result.generatedValuesOf(employee) からも取得可能
+```
+
+`WriteOptions.returnGeneratedValues()` はオプトイン設定で、`merge` と `batchMerge` 専用です。
+各入力に対し、INSERT分岐（新規生成値）とUPDATE分岐（既存行の保持値）の双方で、照合キー以外の
+DB生成列をネイティブ結果セットとして取得し、可変エンティティへ書き戻して `WriteResult.generatedValuesOf(input)` に
+記録します。
+
+| データベース | 返却構文 |
+|---|---|
+| H2 2.x | `SELECT <cols> FROM FINAL TABLE (MERGE INTO ...)` |
+| PostgreSQL 9.5〜16、CockroachDB、YugabyteDB | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE ... RETURNING <cols>`（PG 15〜16は名前付き制約がある場合に `MERGE` から自動切替） |
+| PostgreSQL 17以降 | `MERGE INTO ... RETURNING target_.<cols>` |
+| SQLite 3.35以降 | `INSERT ... ON CONFLICT (<cols>) DO UPDATE ... RETURNING <cols>` |
+| SQL Server 2008以降 | `SET NOCOUNT ON; DECLARE @sqlapp_out TABLE (...); MERGE ... OUTPUT INSERTED.<cols> INTO @sqlapp_out; SELECT <cols> FROM @sqlapp_out;`（トリガー対応） |
+| Firebird 4.0以降、DuckDB 1.4以降 | `MERGE INTO ... RETURNING <cols>` |
+| MariaDB 10.5以降 | `INSERT ... ON DUPLICATE KEY UPDATE ... RETURNING <cols>`（一意キーが1つの表のみ） |
+| Cloud Spanner | `INSERT OR UPDATE ... THEN RETURN <cols>`（主キー照合・非キー生成列のみ） |
+
+マージからのネイティブ返却に非対応のダイアレクト（MySQL、Oracle、Db2、HSQLDB、Informix、SAP HANA、
+Vertica、Sybase / SAP ASE、および古いバージョン）では、DML実行前に `WriteException.Reason.UNSUPPORTED` で
+失敗します。入力では照合キー以外の生成プロパティを `null` にしておく必要があり（非nullは `INVALID_INPUT`）、
+更新可能な非キー列がない表では既存行が返却されないため `UNSUPPORTED` として拒否します。
+`batchMerge` では入力と返却行の1対1対応を保つため、1件ずつ実行します（`WriteStrategy.PER_ROW_GENERATED_KEYS`）。
 
 一致した行では、既定でマッピングした非キーの書き込み可能列を更新します。特定のプロパティだけを
 変更するには、mergeまたはbatchMergeに `WriteOptions.defaults().updateColumns("name")` を渡します。
