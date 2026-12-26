@@ -202,7 +202,7 @@ tasks.register("mvSchemaXml") {
     }
 }
 
-// diagnoseDdlRisk is available from sqlapp 0.1.0. With an older sqlappVersion the task
+// diagnoseDdlRisk is available from sqlapp 0.95.0. With an older sqlappVersion the task
 // does not exist and this block configures nothing.
 tasks
     .matching { it.name == "diagnoseDdlRisk" }
@@ -356,7 +356,7 @@ tasks
 
 // Transform with a Java tree step on PostgreSQL. stepClasspath takes the classes compiled
 // from src/transform/java, so editing BuildOrders.java and running the task recompiles it.
-// Tree steps from YAML need sqlapp 0.1.0 or later; with an older plugin the task has no
+// Tree steps from YAML need sqlapp 0.95.0 or later; with an older plugin the task has no
 // stepClasspath and this block configures nothing.
 val transformDataSourceFile =
     layout.projectDirectory.file(
