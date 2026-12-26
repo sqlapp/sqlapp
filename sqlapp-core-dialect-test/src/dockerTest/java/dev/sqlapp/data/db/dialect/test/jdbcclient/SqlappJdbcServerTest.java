@@ -238,6 +238,25 @@ abstract class SqlappJdbcServerTest implements TransactionAndVersionTests, Audit
 	}
 
 	@Test
+	void countKeepsTheWithClause() {
+		final List<Dept> depts = List.of(new Dept(31, "w1"), new Dept(32, "w2"), new Dept(33, "w3"));
+		client.batchInsert(depts);
+		try {
+			final String id = quoted("ID");
+			final String withClause = "WITH d AS (SELECT " + id + " FROM " + quoted("JC_DEPT") + " WHERE " + id
+					+ " > /*min*/0)\n";
+			final String main = "SELECT " + id + " FROM d WHERE " + id + " < /*max*/0 ORDER BY " + id;
+			for (final String sql : List.of(withClause + main, withClause + "/*%count*/\n" + main)) {
+				final var query = client.sql(sql).param("min", 30).param("max", 33).query();
+				assertEquals(2, query.list().size(), sql);
+				assertEquals(2L, query.count(), sql);
+			}
+		} finally {
+			client.batchDelete(depts);
+		}
+	}
+
+	@Test
 	void mergeInsertsThenUpdates() {
 		client.merge(new Dept(7, "first"));
 		client.batchMerge(List.of(new Dept(7, "second"), new Dept(8, "new")));

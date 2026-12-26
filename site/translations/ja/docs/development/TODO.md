@@ -369,8 +369,9 @@ YugabyteDB、Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 
 - [ ] 最初の4サーバー以外に追加したDBで、ストリーミング取得モードと大きい結果のメモリ使用量を測定する。
 - [x] CTE（`WITH ...`）の自動 `count()`。2026-12-26に対応: WITH句は件数SQLの前に残し、本体の
   クエリーだけを包む。WITH句を解析できない場合は `/*%count*/` で本体のクエリーを示し、データを
-  変更するCTEは拒否する（`CountSqlConverterTest`、`SqlQueryH2Test`）。実行確認はH2のみで、
-  オプトインのDockerデータベースは未実行。
+  変更するCTEは拒否する（`CountSqlConverterTest`、`SqlQueryH2Test`）。2026-12-26に両方の形を
+  H2、SQLite、DuckDB、PostgreSQL、MySQL、MariaDB、CockroachDB、YugabyteDB、SQL Server 2022、
+  Firebird、Oracle、Db2、Informix、SAP HANAで実行確認（`countKeepsTheWithClause`）。
 - [ ] 対応Dialectの `merge()` からの生成値返却を検討する。
 - [ ] ファイルインポート: Excel（第2段階）とステージング行のSQL処理（第3段階）。
   [ファイルインポート](sqlapp-jdbc-file-import.md)参照。CSV・TSVは実装済み。

@@ -630,8 +630,10 @@ Open:
 - [x] Automatic `count()` for CTEs (`WITH ...`). Done 2026-12-26: the WITH clause
   stays before the count and only the main query is wrapped; `/*%count*/` marks the
   main query when the clause cannot be parsed, and data-changing CTEs are refused
-  (`CountSqlConverterTest`, `SqlQueryH2Test`). Executed on H2 only; the opt-in
-  Docker databases are not run yet.
+  (`CountSqlConverterTest`, `SqlQueryH2Test`). Both forms executed 2026-12-26
+  (`countKeepsTheWithClause`) on H2, SQLite, DuckDB, PostgreSQL, MySQL, MariaDB,
+  CockroachDB, YugabyteDB, SQL Server 2022, Firebird, Oracle, Db2, Informix and
+  SAP HANA.
 - [ ] Evaluate returning generated values from `merge()` where dialects support it.
 - [ ] File import: Excel (stage 2) and SQL processing of staged rows (stage 3); see
   [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md). CSV and TSV are implemented.

@@ -269,6 +269,23 @@ class SqlappJdbcSapHanaTest implements TransactionAndVersionTests, AuditValueTes
 	}
 
 	@Test
+	void countKeepsTheWithClause() {
+		final List<Dept> depts = List.of(new Dept(31, "w1"), new Dept(32, "w2"), new Dept(33, "w3"));
+		client.batchInsert(depts);
+		try {
+			final String withClause = "WITH d AS (SELECT \"ID\" FROM \"JC_DEPT\" WHERE \"ID\" > /*min*/0)\n";
+			final String main = "SELECT \"ID\" FROM d WHERE \"ID\" < /*max*/0 ORDER BY \"ID\"";
+			for (final String sql : List.of(withClause + main, withClause + "/*%count*/\n" + main)) {
+				final var query = client.sql(sql).param("min", 30).param("max", 33).query();
+				assertEquals(2, query.list().size(), sql);
+				assertEquals(2L, query.count(), sql);
+			}
+		} finally {
+			client.batchDelete(depts);
+		}
+	}
+
+	@Test
 	void explicitKeysCrudBatchStreamCountMergeAndTreeTraversal() {
 		final Member m = new Member(1L, "C1", "日本語", 1);
 		client.insert(m);
