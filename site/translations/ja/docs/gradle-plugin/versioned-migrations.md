@@ -4,12 +4,10 @@
 
 ## バージョン管理された移行 {#versioned-migrations}
 
-`migration` は、登録されたタスク名とプロジェクト拡張の名前の両方です。拡張機能をタスク構成と区別するために明示的に構成します。
+`migration` は、登録されたタスク名とプロジェクト拡張の名前の両方です。`migration { ... }` は、すべての移行タスクが共有する拡張を構成します。`tasks.named('migration') { ... }` は、タスク自体の設定にだけ使います。
 
 ```groovy
-import dev.sqlapp.gradle.plugins.extension.MigrationExtension
-
-extensions.configure(MigrationExtension) {
+migration {
     sqlDirectory = layout.projectDirectory.dir('migration/up')
     encoding = 'UTF-8'
     dataSource {
@@ -100,7 +98,7 @@ tasks.register('rollbackMigration', MigrationDownTask)
 既定の移行ワークフローではチェックサムの記録や検証は行われないため、追加の構成は必要ありません。不変に適用される SQL が必要なプロジェクトの場合:
 
 ```groovy
-extensions.configure(MigrationExtension) {
+migration {
     checksumValidation = true
 }
 ```
@@ -127,7 +125,7 @@ Java 呼び出し元は、オプトイン ワークフローには `MigrationCom
 移行で特定の開始スキーマが想定され、データベースがそのスキーマからずれた場合に停止する必要がある場合は、`preMigrationSchemaFile` を設定します。
 
 ```groovy
-extensions.configure(MigrationExtension) {
+migration {
     preMigrationSchemaFile = layout.projectDirectory.file('schema/before-migration.xml')
 }
 ```

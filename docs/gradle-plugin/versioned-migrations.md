@@ -5,12 +5,11 @@
 ## Versioned migrations
 
 `migration` is both a registered task name and the name of a project extension.
-Configure the extension explicitly to distinguish it from a task configuration:
+`migration { ... }` configures the extension, which all migration tasks share. Use
+`tasks.named('migration') { ... }` only for settings of the task itself:
 
 ```groovy
-import dev.sqlapp.gradle.plugins.extension.MigrationExtension
-
-extensions.configure(MigrationExtension) {
+migration {
     sqlDirectory = layout.projectDirectory.dir('migration/up')
     encoding = 'UTF-8'
     dataSource {
@@ -184,7 +183,7 @@ The default migration workflow does not record or validate checksums and needs
 no additional configuration. For projects that want immutable applied SQL:
 
 ```groovy
-extensions.configure(MigrationExtension) {
+migration {
     checksumValidation = true
 }
 ```
@@ -236,7 +235,7 @@ Set `preMigrationSchemaFile` when a migration assumes a specific starting
 schema and should stop if the database has drifted from it:
 
 ```groovy
-extensions.configure(MigrationExtension) {
+migration {
     preMigrationSchemaFile = layout.projectDirectory.file('schema/before-migration.xml')
 }
 ```
