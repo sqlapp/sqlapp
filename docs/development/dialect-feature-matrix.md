@@ -301,6 +301,16 @@ On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of rol
 
 `—`: not needed, because the dialect detaches a partition first and then drops the table. PostgreSQL and its derived dialects except YugabyteDB also offer `DETACH ... CONCURRENTLY`. ClickHouse and Vertica create partitions on insert. Aurora MySQL inherits the MySQL partition maintenance and row purge on the assumption that it behaves as MySQL; this is not verified on Aurora. TiDB supports range creation, default splitting and direct expiry with a stable cluster identity and non-nullable lowest key; see its module README. OceanBase supports creating and directly dropping partitions only.
 
+TiDB Transform also supports explicit `AUTO` / `DELETE`, whole-second
+`lockTimeout` (1–3600), cluster-wide run advisory locks and tree steps with
+per-step DML transactions. Runs require `tidb_txn_mode=pessimistic`.
+Structural rebuilds support declared-column and table/view kind changes with
+nontransactional DDL. TiDB-specific loss metadata includes CHECK constraints
+and native grants. Existing views are retained, selected views are rebuilt in
+plan order, and previously available unselected dependent views are validated
+at run end. Potentially stateful or already unavailable views are reported
+as unverified. See the module README for partial-publication and retry limits.
+
 ## SQL operations and transactions
 
 | Dialect | Transactional DDL | LOCK TABLE | Analyze statistics | Vacuum / optimize | Validate constraint | COPY stream |

@@ -138,6 +138,11 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 		return false;
 	}
 
+	/** Creates a fresh, product-specific dependency and loss inventory. */
+	protected MySqlModelRebuild newRebuildCatalog() {
+		return new MySqlModelRebuild();
+	}
+
 	protected abstract MigrationModelPublicationException publicationFailure(
 			MigrationModelPublicationException.Outcome outcome, String target, Throwable cause);
 
@@ -277,7 +282,7 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 			if (knownRebuilds.isEmpty())
 				return List.of();
 			var targets = knownRebuilds.keySet().stream().map(this::name).toList();
-			var snapshot = MySqlModelRebuild.read(connection, targets, fold);
+			var snapshot = newRebuildCatalog().read(connection, targets, fold);
 			var lines = new ArrayList<String>();
 			for (var entry : knownRebuilds.entrySet()) {
 				var plan = rebuildPlan(snapshot, entry.getKey());
@@ -373,7 +378,7 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 			if (!models.isEmpty()) {
 				validateModels(connection, models);
 				if (!knownRebuilds.isEmpty()) {
-					var snapshot = MySqlModelRebuild.read(connection,
+					var snapshot = newRebuildCatalog().read(connection,
 							knownRebuilds.keySet().stream().map(this::name).toList(), fold);
 					for (var model : knownRebuilds.keySet())
 						rebuildPlan(snapshot, model).summary().requireAllowed();
@@ -759,7 +764,7 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 		if (!rebuildAllowed || built.contains(model))
 			throw new IllegalStateException(
 					dialect.getProductName() + " rebuild is not allowed at this point: " + model.name());
-		var snapshot = MySqlModelRebuild.read(connection, List.of(name(model)), fold);
+		var snapshot = newRebuildCatalog().read(connection, List.of(name(model)), fold);
 		var plan = rebuildPlan(snapshot, model);
 		plan.summary().requireAllowed();
 		boolean droppedAny = false;

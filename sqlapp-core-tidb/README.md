@@ -131,8 +131,25 @@ Java/YAML tree steps support `APPEND` and `REPLACE` on existing tables. Each
 step publishes its deletes and writes in one DML transaction; `REPLACE` deletes
 children before parents and refuses incoming foreign keys from tables outside
 the step and cycles between written tables. A failed step rolls back its own
-changes; earlier published models and steps remain committed. Structural
-rebuilds (`rebuildStructure`) remain unsupported.
+changes; earlier published models and steps remain committed.
+
+Structural rebuilds (`rebuildStructure=true`) support changed declared columns
+and changes between tables and views. `reviewModels` reports indexes, CHECK
+constraints, column comments and grants associated with affected objects before
+execution. CHECK metadata uses the normal TiDB readers, including the documented
+7.5 per-table exception; grants come from the native privilege tables.
+Incoming foreign keys are refused before any rebuild.
+
+TiDB has no view-dependency catalog. Rebuilds retain existing views and rebuild
+selected managed views in plan order. Definitions are read in one query; possible
+unselected dependents are compiled before and after the run with one `EXPLAIN`
+per view. This is an intentional per-object validation exception: TiDB has no
+bulk view-compilation API. A mention by name alone never causes a view to be
+dropped or refused. Already unavailable or potentially stateful views are
+reported as unverified. If a previously available retained view fails afterwards,
+the run fails with publication details and releases its locks and settings.
+DDL is nontransactional: earlier changes may already be committed, so inspect
+the output and lineage before retrying. Coordinate external writers and DDL.
 
 ### Extended physical options
 
@@ -221,6 +238,13 @@ Both expanded runs include PD, TiKV, two SQL nodes and TiFlash. The skips are
 sequence-backed JDBC keys, zoned audit types and opt-in import measurement.
 The TiDB unit suite has 16 passing tests. Validation used an isolated source
 copy to avoid interference from concurrent work in the main checkout.
+
+Structural rebuild validation (2026-12-27): `TiDbStructuralRebuildTest` passed
+all five cases on `pingcap/tidb:v7.5.6` and `pingcap/tidb:v8.5.4`. The cases
+cover loss review, retained and selected views, table/view kind changes,
+incremental full-refresh lineage, incoming foreign keys and cleanup after a
+retained view becomes unavailable. The v8.5.4 final run also passed all 19
+existing Transform cases on PD/TiKV with a second SQL node.
 
 Cloud testing is opt-in through `tidbCloudCompatibilityTest`. It runs metadata,
 bulk and JDBC client tests, creating and dropping disposable databases. It

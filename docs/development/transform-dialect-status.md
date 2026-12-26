@@ -73,7 +73,7 @@ SPI references:
 | **MySQL** | Default only (overrides rejected) | No | Per-model publication | No | No | No / No | No | No |
 | **Aurora MySQL** | Default only | No | Per-model publication | No | No | No / No | No | No |
 | **OceanBase MySQL** | Default only | No | Per-model publication | No | No | No / No | No | No |
-| **TiDB** | `AUTO` / `DELETE` only | Yes (whole seconds, 1–3600, default 3s) | Cluster-wide `GET_LOCK` + `innodb_lock_wait_timeout`; pessimistic session | No | Yes (per-step DML transaction) | No / No | No | No |
+| **TiDB** | `AUTO` / `DELETE` only | Yes (whole seconds, 1–3600, default 3s) | Cluster-wide `GET_LOCK` + `innodb_lock_wait_timeout`; pessimistic session | Yes (nontransactional DDL; retains and validates existing views) | Yes (per-step DML transaction) | No / No | No | No |
 | **MariaDB** | Default only | No | Per-model publication | No | No | No / No | No | No |
 | **DuckDB** | Default only | No | Single transaction | Yes (review; outputs are always recreated) | Yes (1.0–2.0; no savepoint) | No / No | No | Yes |
 | **ClickHouse** | Default only | No | Atomic DB swap | No | No | No / No | No | No |

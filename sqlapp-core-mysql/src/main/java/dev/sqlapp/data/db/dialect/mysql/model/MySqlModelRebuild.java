@@ -19,7 +19,23 @@ import dev.sqlapp.data.db.dialect.mysql.model.MySqlModelCatalog.Name;
  * Set-based, server-local view dependency and loss inventory for MySQL 8.0+
  * structural rebuilds; never executes DDL.
  */
-final class MySqlModelRebuild {
+public class MySqlModelRebuild {
+	/** Qualified relation used by product-specific loss readers. */
+	protected record Relation(String database, String table) { }
+
+	/** Creates a fresh inventory for one metadata snapshot. */
+	protected MySqlModelRebuild() { }
+
+	/** Database-specific sources use the same column labels as TABLE_PRIVILEGES. */
+	protected String tablePrivilegesSource() { return "INFORMATION_SCHEMA.TABLE_PRIVILEGES"; }
+	/** Database-specific sources use the same column labels as COLUMN_PRIVILEGES. */
+	protected String columnPrivilegesSource() { return "INFORMATION_SCHEMA.COLUMN_PRIVILEGES"; }
+	/** Supplements loss metadata absent from the compatibility catalogs. */
+	protected void readAdditionalLosses(Connection connection, List<Relation> relations, boolean fold) throws SQLException { }
+	/** Adds a loss without changing the shared rebuild ordering and validation. */
+	protected final void addLoss(String database, String table, boolean fold, String loss) {
+		losses.computeIfAbsent(new Name(database, table).normalized(fold), ignored -> new ArrayList<>()).add(loss);
+	}
 	record Node(Name key, String database, String table, String type) {
 		boolean isView() {
 			return "VIEW".equals(type);
@@ -31,11 +47,23 @@ final class MySqlModelRebuild {
 	private final Map<Name, List<String>> losses = new HashMap<>();
 	private final Map<Name, List<String>> incomingForeignKeys = new HashMap<>();
 
-	static MySqlModelRebuild read(Connection connection, List<Name> targets, boolean fold) throws SQLException {
-		var result = new MySqlModelRebuild();
+	final MySqlModelRebuild read(Connection connection, List<Name> targets, boolean fold) throws SQLException {
+		var result = this;
 		if (targets.isEmpty())
 			return result;
-		// 1. Read all non-system view-to-table/view dependency edges in one query.
+		readDependencies(connection, fold);
+		// Collect every relation reachable from targets (targets + all transitive dependent views).
+		var affected = new LinkedHashSet<Name>();
+		for (var target : targets)
+			result.collectReachable(target.normalized(fold), affected);
+		var affectedList = new ArrayList<>(affected);
+		readRelationsAndLosses(connection, affectedList, fold);
+		readAdditionalLosses(connection, affectedList.stream().map(n -> new Relation(n.database(), n.table())).toList(), fold);
+		return result;
+	}
+
+	/** Reads exact dependencies, when the product has a dependency catalog. */
+	protected void readDependencies(Connection connection, boolean fold) throws SQLException {
 		try (var statement = connection.createStatement();
 				var rows = statement.executeQuery(
 						"SELECT VIEW_SCHEMA,VIEW_NAME,TABLE_SCHEMA,TABLE_NAME FROM INFORMATION_SCHEMA.VIEW_TABLE_USAGE"
@@ -45,14 +73,13 @@ final class MySqlModelRebuild {
 				Name child = new Name(rows.getString(1), rows.getString(2)).normalized(fold);
 				Name parent = new Name(rows.getString(3), rows.getString(4)).normalized(fold);
 				if (!parent.equals(child))
-					result.children.computeIfAbsent(parent, ignored -> new LinkedHashSet<>()).add(child);
+					children.computeIfAbsent(parent, ignored -> new LinkedHashSet<>()).add(child);
 			}
 		}
-		// Collect every relation reachable from targets (targets + all transitive dependent views).
-		var affected = new LinkedHashSet<Name>();
-		for (var target : targets)
-			result.collectReachable(target.normalized(fold), affected);
-		var affectedList = new ArrayList<>(affected);
+	}
+
+	private void readRelationsAndLosses(Connection connection, List<Name> affectedList, boolean fold) throws SQLException {
+		var result = this;
 		// 2. Read actual relation names and types for the affected set.
 		query(connection,
 				"SELECT TABLE_SCHEMA,TABLE_NAME,TABLE_TYPE FROM INFORMATION_SCHEMA.TABLES WHERE "
@@ -98,7 +125,7 @@ final class MySqlModelRebuild {
 				});
 		// 6. Read table and column privileges that will be lost.
 		query(connection,
-				"SELECT TABLE_SCHEMA,TABLE_NAME,GRANTEE,PRIVILEGE_TYPE FROM INFORMATION_SCHEMA.TABLE_PRIVILEGES WHERE "
+				"SELECT TABLE_SCHEMA,TABLE_NAME,GRANTEE,PRIVILEGE_TYPE FROM " + tablePrivilegesSource() + " WHERE "
 						+ condition(affectedList, "TABLE_SCHEMA", "TABLE_NAME", fold)
 						+ " ORDER BY TABLE_SCHEMA,TABLE_NAME,GRANTEE,PRIVILEGE_TYPE",
 				affectedList, rows -> {
@@ -107,7 +134,7 @@ final class MySqlModelRebuild {
 							.add("privilege " + rows.getString(4) + " for " + rows.getString(3));
 				});
 		query(connection,
-				"SELECT TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME,GRANTEE,PRIVILEGE_TYPE FROM INFORMATION_SCHEMA.COLUMN_PRIVILEGES WHERE "
+				"SELECT TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME,GRANTEE,PRIVILEGE_TYPE FROM " + columnPrivilegesSource() + " WHERE "
 						+ condition(affectedList, "TABLE_SCHEMA", "TABLE_NAME", fold)
 						+ " ORDER BY TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME,GRANTEE,PRIVILEGE_TYPE",
 				affectedList, rows -> {
@@ -127,7 +154,6 @@ final class MySqlModelRebuild {
 					result.incomingForeignKeys.computeIfAbsent(referenced, ignored -> new ArrayList<>())
 							.add(rows.getString(3) + "." + rows.getString(4) + " (" + rows.getString(5) + ")");
 				});
-		return result;
 	}
 
 	private void collectReachable(Name current, Set<Name> visited) {

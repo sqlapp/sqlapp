@@ -42,8 +42,7 @@ class TiDbExecutionControlTest {
 		}
 		assertThrows(IllegalArgumentException.class, () -> executor.beginRun(null, List.of(),
 				new MigrationModelExecutionSettings(Replacement.TRUNCATE, null, false)));
-		assertThrows(IllegalArgumentException.class, () -> executor.reviewModels(null, List.of(),
-				new MigrationModelExecutionSettings(Replacement.AUTO, null, true)));
+		assertTrue(executor.supportsStructuralRebuild());
 		assertTrue(executor.supportsTreeSteps());
 		assertFalse(executor.supportsTransactions());
 	}

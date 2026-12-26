@@ -301,6 +301,15 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 
 `—`: パーティションを切り離してから表を削除する方式のため不要です。PostgreSQL と、YugabyteDB を除く派生 Dialect は `DETACH ... CONCURRENTLY` にも対応します。ClickHouse と Vertica は INSERT 時にパーティションが自動作成されます。Aurora MySQL は、MySQL と同じに動くという仮定のもとで、MySQL のパーティション保守と行パージを継承します。Aurora では確認していません。TiDB は範囲作成、デフォルト分割、直接期限切れ削除に対応し、安定したクラスター識別子と最下位キーの非 NULL 条件が必要です。モジュール README を参照してください。OceanBase が対応するのは作成と直接削除だけです。
 
+TiDB Transform は明示的な `AUTO` / `DELETE`、整数秒の `lockTimeout`（1〜3600）、
+クラスター共通の実行アドバイザリーロック、ステップ単位の DML トランザクションによる tree steps にも対応します。
+実行には `tidb_txn_mode=pessimistic` が必要です。
+構造再構築は、非トランザクショナル DDL による宣言列の変更とテーブル・ビュー間の種類変更に対応します。
+TiDB 固有の喪失情報に CHECK 制約とネイティブの権限を含めます。既存ビューは保持し、選択したビューを計画順に再構築します。
+未選択の依存ビューで実行前に利用できたものは実行終了時に検証します。
+副作用の可能性があるビューと既に利用不能なビューは未検証として報告します。
+部分公開と再試行の制限はモジュール README を参照してください。
+
 ## SQL 操作とトランザクション {#sql-operations-and-transactions}
 
 | Dialect | DDLロールバック | LOCK TABLE | 統計更新 | VACUUM / 最適化 | 制約の後検証 | COPYストリーム |
