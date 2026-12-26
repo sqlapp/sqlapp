@@ -51,6 +51,7 @@ class OpenGaussBTransformIntegrationTest {
 
 	@BeforeEach
 	void connect() throws Exception {
+		schema = null;
 		connection = database.connect(OpenGaussTestDatabase.B_DATABASE, "");
 		Assumptions.assumeTrue(scalarLong("SELECT count(*) FROM pg_catalog.pg_extension WHERE extname = 'dolphin'") > 0,
 				"the server has no dolphin extension");
@@ -62,6 +63,12 @@ class OpenGaussBTransformIntegrationTest {
 	@AfterEach
 	void close() throws Exception {
 		if (connection == null) {
+			return;
+		}
+		if (schema == null) {
+			// the server has no dolphin
+			connection.close();
+			connection = null;
 			return;
 		}
 		try {

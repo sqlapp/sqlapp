@@ -80,4 +80,53 @@ class OpenGaussBSqlFactoryTest {
 		String sql = registry.createSql(table, SqlType.CREATE).get(0).getSqlText();
 		assertTrue(sql.contains("CONSTRAINT \"Order_pkey\" PRIMARY KEY"), sql);
 	}
+
+	private java.util.List<String> alter(final Table original, final Table target) {
+		var registry = dialect.createSqlFactoryRegistry();
+		registry.getOptions().setDecorateSchemaName(true);
+		return registry.createSql(original.diff(target)).stream().map(o -> o.getSqlText().replace("\n", " "))
+				.toList();
+	}
+
+	@Test
+	void changesColumnsWithTheirCompleteMySqlDefinition() {
+		Table original = order();
+		original.getColumns().get("Name").setNotNull(true).setDefaultValue("'x'").setRemarks("the name");
+		Table target = original.clone();
+		// ALTER COLUMN ... TYPE would drop NOT NULL and the comment.
+		target.getColumns().get("Name").setLength(40L);
+		target.getColumns().get("ts").setOnUpdate(null);
+		target.getColumns().get("e").getValues().add("'c'");
+		target.getColumns().get("u").setNotNull(true).setDefaultValue("0");
+		target.getColumns().get("id").setDataType(DataType.BIGINT);
+		var sql = alter(original, target);
+		assertTrue(sql.contains("ALTER TABLE s.`Order` MODIFY COLUMN `Name` VARCHAR(40) DEFAULT 'x' NOT NULL"
+				+ " COMMENT 'the name'"), sql.toString());
+		assertTrue(sql.contains("ALTER TABLE s.`Order` MODIFY COLUMN ts DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3)"),
+				sql.toString());
+		// dolphin cannot cast one anonymous enum type to another.
+		int text = sql.indexOf("ALTER TABLE s.`Order` MODIFY COLUMN e TEXT");
+		int values = sql.indexOf("ALTER TABLE s.`Order` MODIFY COLUMN e ENUM('a', 'it''s', 'c') DEFAULT 'a'");
+		assertTrue(text >= 0 && values > text, sql.toString());
+		// Rows are filled with the default before the column becomes NOT NULL.
+		int fill = sql.indexOf("UPDATE s.`Order` SET u = 0 WHERE u IS NULL");
+		int modify = sql.indexOf("ALTER TABLE s.`Order` MODIFY COLUMN u INT UNSIGNED DEFAULT 0 NOT NULL");
+		assertTrue(fill >= 0 && modify > fill, sql.toString());
+		assertTrue(sql.contains("ALTER TABLE s.`Order` MODIFY COLUMN id BIGINT AUTO_INCREMENT"), sql.toString());
+		assertFalse(sql.stream().anyMatch(s -> s.contains("ALTER COLUMN")), sql.toString());
+	}
+
+	@Test
+	void addsAColumnInOneStatementAndChangesACommentAlone() {
+		Table original = order();
+		Table target = original.clone();
+		target.getColumns().add("changed_at", c -> c.setDataType(DataType.TIMESTAMP).setLength(3L).setNotNull(true)
+				.setDefaultValue("CURRENT_TIMESTAMP(3)").setOnUpdate("CURRENT_TIMESTAMP(3)").setRemarks("when"));
+		target.getColumns().get("u").setRemarks("unsigned");
+		var sql = alter(original, target);
+		assertTrue(sql.contains("ALTER TABLE s.`Order` ADD COLUMN changed_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3)"
+				+ " NOT NULL ON UPDATE CURRENT_TIMESTAMP(3) COMMENT 'when'"), sql.toString());
+		assertTrue(sql.contains("COMMENT ON COLUMN s.`Order`.u IS'unsigned'"), sql.toString());
+		assertFalse(sql.stream().anyMatch(s -> s.contains("MODIFY")), sql.toString());
+	}
 }

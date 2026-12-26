@@ -226,6 +226,104 @@ class OpenGaussBIntegrationTest {
 		}
 	}
 
+	/**
+	 * Alters a schema to a target that the server built from DDL. dolphin's
+	 * {@code ALTER COLUMN ... TYPE} drops {@code NOT NULL} and cannot change an
+	 * {@code ENUM} or {@code ON UPDATE}, so columns change with
+	 * {@code MODIFY COLUMN}.
+	 */
+	@Test
+	void altersTablesToATargetSchema() throws Exception {
+		requireDolphin();
+		final String schemaName = name("og_b_alter_");
+		final String s = schemaName + ".";
+		try (var connection = connect("")) {
+			Dialect dialect = DialectResolver.getInstance().getDialect(connection);
+			try {
+				execute(connection, "CREATE SCHEMA " + schemaName,
+						"CREATE TABLE " + s + "`Order`(`id` int AUTO_INCREMENT PRIMARY KEY, "
+								+ "`Name` varchar(40) NOT NULL DEFAULT 'y' COMMENT 'renamed name', "
+								+ "qty bigint NOT NULL DEFAULT 0, amount decimal(12,3), e enum('a','b','c') DEFAULT 'b', "
+								+ "ts datetime(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3), "
+								+ "u bigint unsigned, added varchar(10) NOT NULL DEFAULT 'z' COMMENT 'new', "
+								+ "flag bool DEFAULT true, CONSTRAINT ck_qty CHECK (qty >= 0), "
+								+ "UNIQUE KEY `uk_Name` (`Name`)) COMMENT='orders v2'",
+						"CREATE INDEX ix_amount ON " + s + "`Order`(amount)",
+						"CREATE TABLE " + s + "`Line`(id int PRIMARY KEY, order_id int, qty int, "
+								+ "note varchar(5) NOT NULL, CONSTRAINT uk_line UNIQUE (order_id, qty), "
+								+ "CONSTRAINT fk_line_order FOREIGN KEY (order_id) REFERENCES " + s + "`Order`(id))",
+						"CREATE SEQUENCE " + s + "seq_a START WITH 5 INCREMENT BY 3");
+				Schema target = read(dialect, connection, schemaName);
+				execute(connection, "DROP SCHEMA " + schemaName + " CASCADE", "CREATE SCHEMA " + schemaName,
+						"CREATE TABLE " + s + "`Order`(`id` int AUTO_INCREMENT PRIMARY KEY, "
+								+ "`Name` varchar(20) NOT NULL DEFAULT 'x' COMMENT 'the name', qty int, "
+								+ "amount decimal(10,2), e enum('a','b') DEFAULT 'a', gone int, ts datetime(3), "
+								+ "u int unsigned, UNIQUE KEY `uk_Name` (`Name`)) COMMENT='orders'",
+						"CREATE INDEX ix_qty ON " + s + "`Order`(qty)",
+						"CREATE TABLE " + s + "`Line`(id int PRIMARY KEY, order_id int, qty int, note varchar(5))",
+						"CREATE SEQUENCE " + s + "seq_a START WITH 5 INCREMENT BY 2",
+						"INSERT INTO " + s + "`Order`(`Name`, e) VALUES ('n1', 'b')");
+				Schema original = read(dialect, connection, schemaName);
+				var registry = dialect.createSqlFactoryRegistry();
+				registry.getOptions().setDecorateSchemaName(true);
+				var operations = registry.createSql(original.diff(target));
+				assertFalse(operations.stream().anyMatch(o -> o.getSqlText().contains("ALTER COLUMN")),
+						operations.toString());
+				try (var statement = connection.createStatement()) {
+					for (var operation : operations) {
+						statement.execute(operation.getSqlText());
+					}
+				}
+				Schema altered = read(dialect, connection, schemaName);
+				assertEquals(List.of(), registry.createSql(altered.diff(target)).stream().map(o -> o.getSqlText())
+						.toList());
+				for (var table : target.getTables()) {
+					var other = altered.getTables().get(table.getName());
+					assertEquals(table.getColumns().toString(), other.getColumns().toString(), table.getName());
+					assertEquals(table.getConstraints().toString(), other.getConstraints().toString(),
+							table.getName());
+				}
+				// The row keeps its values and gets the defaults of the new columns.
+				try (var statement = connection.createStatement(); var rows = statement.executeQuery(
+						"SELECT `Name`, e, qty, added, id FROM " + s + "`Order`")) {
+					assertTrue(rows.next());
+					assertEquals("n1", rows.getString(1));
+					assertEquals("b", rows.getString(2));
+					assertEquals(0, rows.getInt(3));
+					assertEquals("z", rows.getString(4));
+					assertEquals(1, rows.getInt(5));
+				}
+				// AUTO_INCREMENT still numbers new rows.
+				execute(connection, "INSERT INTO " + s + "`Order`(`Name`, e) VALUES ('n2', 'c')");
+				assertEquals(2, scalar(connection, "SELECT max(id) FROM " + s + "`Order`"));
+				// Transfer and migration read foreign keys through JDBC metadata; the
+				// driver's own query for them fails in a B database.
+				var metadata = dev.sqlapp.jdbc.JdbcUtils.metaData(connection);
+				for (var keys : List.of(metadata.getImportedKeys(null, schemaName, "Line"),
+						metadata.getExportedKeys(null, schemaName, "Order"),
+						metadata.getCrossReference(null, schemaName, "Order", null, schemaName, "Line"))) {
+					try (keys) {
+						assertTrue(keys.next());
+						assertEquals(schemaName, keys.getString("PKTABLE_SCHEM"));
+						assertEquals("Order", keys.getString("PKTABLE_NAME"));
+						assertEquals("id", keys.getString("PKCOLUMN_NAME"));
+						assertEquals("Line", keys.getString("FKTABLE_NAME"));
+						assertEquals("order_id", keys.getString("FKCOLUMN_NAME"));
+						assertEquals(1, keys.getShort("KEY_SEQ"));
+						assertEquals(java.sql.DatabaseMetaData.importedKeyNoAction, keys.getShort("DELETE_RULE"));
+						assertEquals("fk_line_order", keys.getString("FK_NAME"));
+						assertFalse(keys.next());
+					}
+				}
+				try (var keys = metadata.getImportedKeys(null, schemaName, "Order")) {
+					assertFalse(keys.next());
+				}
+			} finally {
+				execute(connection, "DROP SCHEMA IF EXISTS " + schemaName + " CASCADE");
+			}
+		}
+	}
+
 	@Test
 	void createsAndReadsBackDataTypes() throws Exception {
 		requireDolphin();
@@ -325,6 +423,107 @@ class OpenGaussBIntegrationTest {
 						"INSERT INTO " + schemaName + ".`Auto`(id, v) VALUES (5, 1), (42, 2)",
 						"INSERT INTO " + schemaName + ".`Auto`(v) VALUES (3)",
 						"SELECT id FROM " + schemaName + ".`Auto` WHERE v = 3");
+			} finally {
+				execute(connection, "DROP SCHEMA IF EXISTS " + schemaName + " CASCADE");
+			}
+		}
+	}
+
+	/**
+	 * The session defaults of dolphin 4 (openGauss 6.0): names are lower-cased,
+	 * {@code "name"} is an identifier and {@code ||} concatenates. sqlapp's own
+	 * SQL must not depend on them.
+	 */
+	@Test
+	void worksWithTheSessionDefaultsOfDolphin4() throws Exception {
+		requireDolphin();
+		final String schemaName = name("og_b_d4_");
+		final String s = schemaName + ".";
+		try (var connection = connect("&preferQueryMode=simple")) {
+			String modes;
+			try (var statement = connection.createStatement();
+					var rows = statement.executeQuery("SELECT pg_catalog.current_setting('dolphin.sql_mode')")) {
+				rows.next();
+				modes = rows.getString(1);
+			}
+			execute(connection, "SET dolphin.lower_case_table_names = 1",
+					"SET dolphin.sql_mode = '" + modes + ",ansi_quotes,pipes_as_concat'");
+			Dialect dialect = DialectResolver.getInstance().getDialect(connection);
+			assertInstanceOf(OpenGaussB.class, dialect);
+			try {
+				execute(connection, "CREATE SCHEMA " + schemaName,
+						"CREATE TABLE " + s + "`Parent`(id int AUTO_INCREMENT PRIMARY KEY, "
+								+ "`Name` varchar(10) NOT NULL DEFAULT 'x' COMMENT 'the name', "
+								+ "ts datetime(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3), "
+								+ "e enum('a','b') DEFAULT 'a', flag bool DEFAULT true, bn varbinary(4))",
+						"CREATE TABLE " + s + "Child(id int PRIMARY KEY, parent_id int, "
+								+ "CONSTRAINT fk_parent FOREIGN KEY (parent_id) REFERENCES " + s + "`Parent`(id))",
+						"CREATE VIEW " + s + "v AS SELECT id, \"Name\" || '!' AS label FROM " + s + "`Parent`");
+				Schema original = read(dialect, connection, schemaName);
+				// dolphin 4 lower-cases even backquoted table names, but not column names.
+				try (var statement = connection.createStatement();
+						var rows = statement.executeQuery("SELECT pg_catalog.current_setting('dolphin.sql_mode')")) {
+					rows.next();
+					modes = rows.getString(1);
+				}
+				var parent = original.getTables().get("parent");
+				assertTrue(parent != null, original.getTables().toString());
+				assertTrue(parent.getColumns().get("id").isIdentity());
+				assertEquals("CURRENT_TIMESTAMP(3)", parent.getColumns().get("ts").getOnUpdate());
+				assertEquals("true", parent.getColumns().get("flag").getDefaultValue());
+				assertEquals("the name", parent.getColumns().get("Name").getRemarks());
+
+				Schema restored = xml(original);
+				execute(connection, "DROP SCHEMA " + schemaName + " CASCADE");
+				create(restored.getDialect(), connection, restored);
+				Schema again = xml(read(dialect, connection, schemaName));
+				for (var table : restored.getTables()) {
+					var other = again.getTables().get(table.getName());
+					assertEquals(table.getColumns().toString(), other.getColumns().toString(), table.getName());
+					assertEquals(table.getConstraints().toString(), other.getConstraints().toString(),
+							table.getName());
+				}
+				assertEquals(1, again.getViews().size());
+
+				// Rows go in through COPY, and AUTO_INCREMENT continues after them.
+				Table rows = again.getTables().get("parent");
+				rows.getRows().clear();
+				rows.getRows().add(r -> {
+					r.put("id", 7);
+					r.put("Name", "n");
+					r.put("e", "b");
+					r.put("bn", new byte[] { 1, 2 });
+				});
+				assertEquals(1, BulkInsertResolver.execute(connection, rows, BulkOption.defaults()));
+				GeneratedKeyCounterAssertions.assertRaisesPastImportedKeys(connection,
+						new Table("Parent").setSchemaName(schemaName), new Column("id").setIdentity(true), false,
+						"INSERT INTO " + s + "`Parent`(id, `Name`) VALUES (42, 'm')",
+						"INSERT INTO " + s + "`Parent`(`Name`) VALUES ('k')",
+						"SELECT id FROM " + s + "`Parent` WHERE `Name` = 'k'");
+				assertEquals(1, scalar(connection, "SELECT count(*) FROM " + s + "v WHERE label = 'n!'"));
+
+				var metadata = dev.sqlapp.jdbc.JdbcUtils.metaData(connection);
+				try (var keys = metadata.getImportedKeys(null, schemaName, "child")) {
+					assertTrue(keys.next());
+					assertEquals("parent", keys.getString("PKTABLE_NAME"));
+					assertEquals("fk_parent", keys.getString("FK_NAME"));
+				}
+				try (var tables = metadata.getTables(null, schemaName, "%", new String[] { "TABLE" })) {
+					int count = 0;
+					while (tables.next()) {
+						count++;
+					}
+					assertEquals(2, count);
+				}
+				// The session keeps its settings.
+				try (var statement = connection.createStatement(); var settings = statement.executeQuery(
+						"SELECT pg_catalog.current_setting('dolphin.sql_mode'), "
+								+ "pg_catalog.current_setting('dolphin.lower_case_table_names')")) {
+					settings.next();
+					assertEquals(modes, settings.getString(1));
+					assertTrue(modes.contains("ansi_quotes") && modes.contains("pipes_as_concat"), modes);
+					assertEquals("1", settings.getString(2));
+				}
 			} finally {
 				execute(connection, "DROP SCHEMA IF EXISTS " + schemaName + " CASCADE");
 			}

@@ -73,6 +73,10 @@ final class OpenGaussTestDatabase {
 		gsql("postgres", "CREATE DATABASE " + PG_DATABASE + " DBCOMPATIBILITY 'PG'");
 		gsql("postgres", "CREATE DATABASE " + A_DATABASE + " DBCOMPATIBILITY 'A'");
 		gsql("postgres", "CREATE DATABASE " + B_DATABASE + " DBCOMPATIBILITY 'B'");
+		// openGauss 6.0 loads dolphin into a new B database on the first connection
+		// of the initial user and refuses other users until then.
+		gsql(B_DATABASE, "SELECT 1");
+		alignDolphinDefaults();
 		gsql("postgres", "CREATE DATABASE " + C_DATABASE + " DBCOMPATIBILITY 'C'");
 		SQLException last = null;
 		for (int attempt = 0; attempt < 30; attempt++) {
@@ -85,6 +89,34 @@ final class OpenGaussTestDatabase {
 			}
 		}
 		throw new IllegalStateException("Cannot connect to openGauss with md5 authentication", last);
+	}
+
+	/**
+	 * The B tests are written for the defaults of dolphin 5 (openGauss 7.0): names
+	 * keep their case and {@code "x"} is a string. dolphin 4 (openGauss 6.0)
+	 * lower-cases names and has {@code ansi_quotes} and {@code pipes_as_concat}
+	 * in {@code dolphin.sql_mode}; there the B database gets the dolphin 5
+	 * behavior, and {@code OpenGaussBIntegrationTest} runs a test with the
+	 * dolphin 4 defaults in its session.
+	 */
+	private void alignDolphinDefaults() throws Exception {
+		final String lowerCase = asOsUser("gsql -d " + B_DATABASE
+				+ " -A -t -c \"SELECT setting FROM pg_settings WHERE name = 'dolphin.lower_case_table_names'\"").strip();
+		if (lowerCase.isEmpty()) {
+			// no dolphin
+			return;
+		}
+		if (!"0".equals(lowerCase)) {
+			gsql("postgres", "ALTER DATABASE " + B_DATABASE + " SET dolphin.lower_case_table_names = 0");
+		}
+		final String modes = asOsUser("gsql -d " + B_DATABASE
+				+ " -A -t -c \"SELECT setting FROM pg_settings WHERE name = 'dolphin.sql_mode'\"").strip();
+		final String aligned = java.util.Arrays.stream(modes.split(","))
+				.filter(mode -> !mode.equals("ansi_quotes") && !mode.equals("pipes_as_concat"))
+				.collect(java.util.stream.Collectors.joining(","));
+		if (!aligned.equals(modes)) {
+			gsql("postgres", "ALTER DATABASE " + B_DATABASE + " SET dolphin.sql_mode = '" + aligned + "'");
+		}
 	}
 
 	void stop() {

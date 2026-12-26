@@ -290,6 +290,17 @@ public class PostgresAlterTableSqlFactoryTest extends AbstractPostgresSqlFactory
 		org.junit.jupiter.api.Assertions.assertFalse(cleared.stream().anyMatch(text -> text.contains("IS IS")));
 	}
 
+	@Test
+	public void commentsOnAnAddedColumn() {
+		Table original = new Table("items");
+		original.getColumns().add("id", column -> column.setDataType(DataType.INT));
+		Table target = original.clone();
+		target.getColumns().add(new Column("note").setDataType(DataType.VARCHAR).setLength(10).setRemarks("it's new"));
+		var sql = sqlFactory.createDiffSql(original.diff(target)).stream().map(SqlOperation::getSqlText).toList();
+		assertEquals(List.of("ALTER TABLE items ADD COLUMN note VARCHAR(10)",
+				"COMMENT ON COLUMN items.note IS'it''s new'"), sql);
+	}
+
 	private static Table indexed(final String where, final String... includes) {
 		final Table table = new Table("emp");
 		table.getColumns().add(new Column("dept_id").setDataType(DataType.INT));

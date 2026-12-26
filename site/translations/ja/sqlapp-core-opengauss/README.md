@@ -31,7 +31,7 @@ openGauss-lite、分散構成、openGaussを基にした製品（MogDB、GaussDB
 | `PG` | `OpenGauss` | PostgreSQLの動作 |
 | `C`（Teradata互換） | `OpenGauss` | PostgreSQLの動作です。識別子、空文字列、`\|\|`、除算、`date`、キャストは`PG`と同じ動作です。5.0.0、6.0.0、7.0.0-RC3の`C`データベースで、メタデータとTransformのテストスイートを実行しています |
 | `A`（`CREATE DATABASE`の既定値） | `OpenGaussA` | `DATE`列は`pg_catalog.date`として作成します。このモードでは`date`が`timestamp(0)`を意味するためです。文字列型の列では空文字列がNULLとして格納され、`\|\|`はOracleと同様にNULLを無視します。データ転送とインポートは`emptyStringIsNull()`でこれを扱います |
-| `B`（MySQL互換） | `OpenGaussB` | `dolphin`拡張が必要です。openGauss 7.0は新しい`B`データベースにこれをインストールします。ない場合はデータベースを拒否します。識別子はバッククォートで囲み、型と既定値はMySQLのものです。[MySQL互換（`B`）データベース](#mysql-compatible-b-databases)を参照してください |
+| `B`（MySQL互換） | `OpenGaussB` | `dolphin`拡張が必要です。openGauss 6.0と7.0は新しい`B`データベースにこれをインストールします。ない場合はデータベースを拒否します。識別子はバッククォートで囲み、型と既定値はMySQLのものです。[MySQL互換（`B`）データベース](#mysql-compatible-b-databases)を参照してください |
 | `D` | — | エラーで拒否します。7.0.0-RC3の`D`（SQL Server互換、7.0のみ）データベースでは、セーブポイントを使ったTransformの実行の後、次の`BEGIN`が`ReleaseCurrentSubTransaction: unexpected state STARTED`で失敗し、サーバーが接続を閉じます |
 
 openGaussから読み取ったSchemaモデルには、製品名`openGauss`、openGaussのリリース、
@@ -62,9 +62,15 @@ openGauss JDBCドライバー（`org.opengauss`）は検証していません。
 ## MySQL互換（`B`）データベース {#mysql-compatible-b-databases}
 
 `B`データベースでは、`dolphin`拡張がSQLをMySQLと同じように解釈します。`"text"`は文字列、
-識別子はバッククォートで囲み、`||`は論理和、`#`はコメントの開始です。openGauss 7.0は`B`データベースの作成時に
+識別子はバッククォートで囲み、`||`は論理和、`#`はコメントの開始です。openGauss 6.0と7.0は`B`データベースの作成時に
 dolphinをインストールします。5.0のイメージにはdolphinがなく、dolphinのない`B`データベースは、誤った構文で読み取るのではなく
-エラーで拒否します。7.0.0-RC3（`dolphin` 5.2）で検証しています。
+エラーで拒否します。6.0.0（`dolphin` 4.0）と7.0.0-RC3（`dolphin` 5.2）で検証しています。
+
+dolphin 4.0はセッションの既定値が異なります。`dolphin.lower_case_table_names`が`1`のため、表名はバッククォートで囲んでも
+小文字で格納されます（列名は大文字小文字を保ちます）。また`dolphin.sql_mode`に`ansi_quotes`と`pipes_as_concat`が含まれるため、
+`"name"`は識別子、`||`は連結です。sqlappはどちらでも動作します。モデルのSQLと利用者自身のSQLはセッションの設定に従います。
+6.0では、新しい`B`データベースへの最初の接続を初期ユーザーが行う必要があり、その接続でdolphinが読み込まれます。それまでサーバーは
+ほかのユーザーを`Please use the original role to connect B-compatibility database first`で拒否します。
 
 | 対象 | 動作 |
 |---|---|
@@ -73,6 +79,7 @@ dolphinをインストールします。5.0のイメージにはdolphinがなく
 | 列 | `AUTO_INCREMENT`は自動採番列として読み取り、`AUTO_INCREMENT`として書き戻します。`CURRENT_TIMESTAMP(n)`の既定値と`ON UPDATE CURRENT_TIMESTAMP(n)`を保持します。列と表のコメントを読み取ります。 |
 | 制約とインデックスの名前 | dolphinは指定された名前を、バッククォートで囲んでも小文字で書き込みます。したがって、表`Order`の`Order_pkey`のように大文字を含む名前はサーバーが付けたものです。DDLではこれを省き、サーバーに同じ名前を付け直させます。 |
 | 式 | 既定値の変換はMySQLに従います。`CONCAT`はNULLの引数があるとNULLを返し、`LENGTH`はバイト数を数え、`/`は切り捨てず、`\|\|`による連結はありません。 |
+| スキーマの変更 | 列はMySQLと同じく、`ADD COLUMN`と`MODIFY COLUMN`に`NOT NULL`、`DEFAULT`、`AUTO_INCREMENT`、`ON UPDATE`、`COMMENT`を含む完全な定義を書いて追加・変更します。dolphinの`ALTER COLUMN ... TYPE`は`NOT NULL`を外し、`ENUM`や`ON UPDATE`を変更できません。値が変わる`ENUM`と`SET`は、dolphinが無名のenum型どうしを変換できないため、いったん`TEXT`を経由します。行が使っている値は残す必要があります。制約、インデックス、コメント、シーケンスはPostgreSQLと同じように変更します。 |
 | ルーチンとトリガー | 読み取りと再作成に対応しています。作成には`preferQueryMode=simple`を使ってください。既定の拡張クエリモードでは、ドライバーが`;`で文を分割します。 |
 | 一括挿入とupsert | 他のモードと同じく、上記のすべての型で`COPY`と`MERGE`によるupsertを使います。 |
 | 生成キー | `AUTO_INCREMENT`列はMySQLと同じく、取り込んだキーの後から自動的に続きます。sqlappはさらに`ALTER TABLE ... AUTO_INCREMENT = n`で引き上げます。その列のシーケンスは`setval`を拒否するためです。 |
@@ -88,8 +95,9 @@ sqlappのdolphinへの対応:
   終了後に元に戻し、その真偽値の列では`1`を真として読み取ります。
 - ドライバーが16進テキストを復号するのは`bytea`だけです。上記のバイナリ型はsqlappが復号します。
 - 転送とバルク移行が使うドライバー自身のメタデータクエリ（`DatabaseMetaData.getTables`、`getColumns`、`getPrimaryKeys`、
-  `getIndexInfo`）は、`ansi_quotes`と`pipes_as_concat`を加えて実行し、終了後に元に戻します。`getImportedKeys`と
-  `getExportedKeys`は、クエリがdolphinの予約語を使うため、引き続き失敗します。
+  `getIndexInfo`）は、`ansi_quotes`と`pipes_as_concat`を加えて実行し、終了後に元に戻します。`getImportedKeys`、
+  `getExportedKeys`、`getCrossReference`のドライバーのクエリはdolphinの予約語を使うため、sqlappが`pg_constraint`を
+  読み取り、同じ列を返します。
 
 7.0.0-RC3での既知の制限:
 
@@ -218,5 +226,6 @@ openGauss 5.0 と `B` データベースには表の継承がないので、そ�
 
 モジュールのテストにデータベースは不要です。互換性タスクは使い捨てコンテナーを起動し、md5認証に切り替え、
 テストユーザーとPostgreSQL互換のデータベースを作成し、終了後にコンテナーを停止します。`OpenGaussBIntegrationTest`と
-`OpenGaussBTransformIntegrationTest`のために`B`データベースも作成します。`dolphin`のないサーバーでは、そのデータベースが拒否されることだけを確認します。
+`OpenGaussBTransformIntegrationTest`のために`B`データベースも作成します。`dolphin`のないサーバーでは、そのデータベースが拒否されることだけを確認します。6.0ではそのデータベースをdolphin 5の既定値に
+設定し、1つのテストをセッションにdolphin 4の既定値を設定して実行します。
 [統合テストガイド](../sqlapp-core-dialect-test/README.md#opengauss-compatibility)を参照してください。

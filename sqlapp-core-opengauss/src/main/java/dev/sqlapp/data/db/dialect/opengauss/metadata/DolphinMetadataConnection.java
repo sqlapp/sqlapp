@@ -108,9 +108,11 @@ public final class DolphinMetadataConnection {
 	 * {@code ansi_quotes} and {@code pipes_as_concat} added to
 	 * {@code dolphin.sql_mode} and {@code application_name} set to
 	 * {@code gsql}; the settings are put back when it returns. The driver reads
-	 * the whole result before it returns. {@code getImportedKeys} and
-	 * {@code getExportedKeys} still fail: their query uses a name that dolphin
-	 * reserves (measured on openGauss 7.0.0-RC3).
+	 * the whole result before it returns. The driver's query for
+	 * {@code getImportedKeys}, {@code getExportedKeys} and
+	 * {@code getCrossReference} uses a name that dolphin reserves (measured on
+	 * openGauss 7.0.0-RC3), so these read {@code pg_constraint} with
+	 * {@link #FOREIGN_KEYS} instead and return the same columns.
 	 *
 	 * @param connection a connection to a B database
 	 * @return its metadata
@@ -140,7 +142,9 @@ public final class DolphinMetadataConnection {
 					}
 					Throwable failure = null;
 					try {
-						final Object rows = method.invoke(metaData, args);
+						final Object rows = FOREIGN_KEY_METHODS.contains(method.getName())
+								? foreignKeys(connection, method.getName(), args)
+								: method.invoke(metaData, args);
 						return rows == null ? null
 								: Proxy.newProxyInstance(DolphinMetadataConnection.class.getClassLoader(),
 										new Class<?>[] { ResultSet.class }, new Rewriting(rows, connection));
@@ -160,6 +164,81 @@ public final class DolphinMetadataConnection {
 						}
 					}
 				});
+	}
+
+	private static final java.util.Set<String> FOREIGN_KEY_METHODS = java.util.Set.of("getImportedKeys",
+			"getExportedKeys", "getCrossReference");
+
+	/**
+	 * The columns of {@link DatabaseMetaData#getImportedKeys}, read from
+	 * {@code pg_constraint} as the PostgreSQL driver does; the parameters are the
+	 * schema and table of the referenced and of the referencing table, each
+	 * twice, where null matches any.
+	 */
+	static final String FOREIGN_KEYS = """
+			SELECT NULL::text AS "PKTABLE_CAT", pkn.nspname AS "PKTABLE_SCHEM", pkc.relname AS "PKTABLE_NAME",
+			pka.attname AS "PKCOLUMN_NAME", NULL::text AS "FKTABLE_CAT", fkn.nspname AS "FKTABLE_SCHEM",
+			fkc.relname AS "FKTABLE_NAME", fka.attname AS "FKCOLUMN_NAME", k.n::int2 AS "KEY_SEQ",
+			(CASE con.confupdtype WHEN 'c' THEN 0 WHEN 'n' THEN 2 WHEN 'd' THEN 4 WHEN 'r' THEN 1 ELSE 3 END)::int2
+			    AS "UPDATE_RULE",
+			(CASE con.confdeltype WHEN 'c' THEN 0 WHEN 'n' THEN 2 WHEN 'd' THEN 4 WHEN 'r' THEN 1 ELSE 3 END)::int2
+			    AS "DELETE_RULE",
+			con.conname AS "FK_NAME", pki.relname AS "PK_NAME",
+			(CASE WHEN con.condeferrable THEN CASE WHEN con.condeferred THEN 5 ELSE 6 END ELSE 7 END)::int2
+			    AS "DEFERRABILITY"
+			FROM pg_catalog.pg_constraint con
+			JOIN pg_catalog.generate_series(1, 32) AS k(n) ON k.n <= pg_catalog.array_length(con.conkey, 1)
+			JOIN pg_catalog.pg_class fkc ON fkc.oid = con.conrelid
+			JOIN pg_catalog.pg_namespace fkn ON fkn.oid = fkc.relnamespace
+			JOIN pg_catalog.pg_attribute fka ON fka.attrelid = con.conrelid AND fka.attnum = con.conkey[k.n]
+			JOIN pg_catalog.pg_class pkc ON pkc.oid = con.confrelid
+			JOIN pg_catalog.pg_namespace pkn ON pkn.oid = pkc.relnamespace
+			JOIN pg_catalog.pg_attribute pka ON pka.attrelid = con.confrelid AND pka.attnum = con.confkey[k.n]
+			LEFT JOIN pg_catalog.pg_class pki ON pki.oid = con.conindid
+			WHERE con.contype = 'f'
+			AND (CAST(? AS text) IS NULL OR pkn.nspname = ?) AND (CAST(? AS text) IS NULL OR pkc.relname = ?)
+			AND (CAST(? AS text) IS NULL OR fkn.nspname = ?) AND (CAST(? AS text) IS NULL OR fkc.relname = ?)
+			""";
+
+	private static ResultSet foreignKeys(final Connection connection, final String method, final Object[] args)
+			throws SQLException {
+		final String pkSchema, pkTable, fkSchema, fkTable, order;
+		switch (method) {
+		case "getImportedKeys" -> {
+			pkSchema = null;
+			pkTable = null;
+			fkSchema = (String) args[1];
+			fkTable = (String) args[2];
+			order = "\"PKTABLE_SCHEM\", \"PKTABLE_NAME\", \"KEY_SEQ\"";
+		}
+		case "getExportedKeys" -> {
+			pkSchema = (String) args[1];
+			pkTable = (String) args[2];
+			fkSchema = null;
+			fkTable = null;
+			order = "\"FKTABLE_SCHEM\", \"FKTABLE_NAME\", \"KEY_SEQ\"";
+		}
+		default -> {
+			pkSchema = (String) args[1];
+			pkTable = (String) args[2];
+			fkSchema = (String) args[4];
+			fkTable = (String) args[5];
+			order = "\"FKTABLE_SCHEM\", \"FKTABLE_NAME\", \"KEY_SEQ\"";
+		}
+		}
+		final PreparedStatement statement = connection.prepareStatement(FOREIGN_KEYS + "ORDER BY " + order);
+		try {
+			int index = 1;
+			for (final String value : new String[] { pkSchema, pkTable, fkSchema, fkTable }) {
+				statement.setString(index++, value);
+				statement.setString(index++, value);
+			}
+			statement.closeOnCompletion();
+			return statement.executeQuery();
+		} catch (final SQLException | RuntimeException e) {
+			statement.close();
+			throw e;
+		}
 	}
 
 	/**

@@ -123,6 +123,15 @@ public class PostgresAlterTableFactory extends AbstractAlterTableFactory<Postgre
 			column.setDefaultValue(_default);
 			column.setNotNull(notNull);
 		}
+		// A comment of an added column is not a modified property, so the comment
+		// definitions do not write it.
+		if (!dev.sqlapp.util.CommonUtils.isEmpty(column.getRemarks())) {
+			PostgresSqlBuilder comment = createSqlBuilder();
+			comment.comment().on().column().space()
+					.columnName(column, true, this.getOptions().isDecorateSchemaName()).is()
+					.sqlChar(column.getRemarks());
+			addSql(result, comment, SqlType.SET_COMMENT, column);
+		}
 	}
 
 	private static final Set<String> TYPE_PROPERTIES = Set.of(SchemaProperties.DATA_TYPE.getLabel(),
