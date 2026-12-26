@@ -185,6 +185,6 @@
   "sqlapp-core-tidb/README.md": "d8883af840bd940100c90e8e42c8d3f7117880ffedc9fc59cc827ef8a4ad3125",
   "sqlapp-core-opengauss/README.md": "b2d46ea22a1c63bd12cb4f98c04a22a6630c073cc2268cf4a4a9a2afb9ee02a5",
   "docs/development/dialect-feature-matrix.md": "37c4efff9b7d429c6e5c363a4ebf839c3055406b548734654f5bf4865bc4302e",
-  "docs/gradle-plugin/slow-query-report.md": "f0eb60f50dd19b2d3e3fbaa08f1644c2963750ddd6f9656efd9b8a9156601b94",
-  "docs/development/slow-query-report.md": "69a30d5961271115537bdd377513fb0c7906f14b07e35710c23133a562fd18f6"
+  "docs/gradle-plugin/slow-query-report.md": "7775b555406b6bea2068f91c17f5b31bfe07efdbe44887b58b22823d585ef537",
+  "docs/development/slow-query-report.md": "42d478d168e9668e6b374a46b43401980b64e3dd6fa43ca24a4653322ba592bd"
 }

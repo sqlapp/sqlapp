@@ -93,15 +93,16 @@ class OracleSlowQueryDockerTest {
 				assertEquals(5L, byNote.executions());
 				assertEquals(5, byNote.textCount());
 				assertEquals(13, byNote.sqlId().length());
+				assertEquals("TEST", byNote.schema());
 				assertNotNull(byNote.totalCpuTimeMs());
 				assertTrue(byNote.totalLogicalReads() > 0);
 				assertTrue(byNote.statsSince().isAfter(before) && !byNote.statsSince().isAfter(report.reportedAt()),
 						byNote.statsSince() + " in the time zone of the server");
 				assertTrue(statement(report, BUSY).totalTimeMs() >= 250.0);
 				assertTrue(report.statements().stream()
-						.noneMatch(s -> s.maskedText() != null && s.maskedText().contains("obj$")), "SYS is left out");
+						.allMatch(s -> s.schema() == null || s.schema().equals("TEST")), "a known SYS is left out");
 				String html = Files.readString(tempDir.resolve("baseline.html"), StandardCharsets.UTF_8);
-				assertTrue(html.contains("sql_id=" + byNote.sqlId()));
+				assertTrue(html.contains("sql_id=" + byNote.sqlId() + "; schema=TEST"));
 				assertFalse(html.contains("SECRET_ORA"));
 				assertFalse(Files.readString(tempDir.resolve("baseline.json"), StandardCharsets.UTF_8)
 						.contains("SECRET_ORA"));
@@ -120,7 +121,26 @@ class OracleSlowQueryDockerTest {
 				assertTrue(again.resetOccurred());
 				assertEquals(9L, again.currentExecutions());
 
-				// 5. Limit and options
+				// 5. A statement that only V$SQLSTATS still has. The databases here clear its values
+				// when the cursor leaves, so a view hides the cursor instead.
+				admin.execute("GRANT CREATE VIEW TO test");
+				statement.execute("CREATE VIEW v$sql AS SELECT * FROM sys.v_$sql WHERE sql_text NOT LIKE '%WHERE id = :1%'");
+				ReportSlowQueriesCommand gone = command(test, "gone");
+				gone.setHtmlReportFile(tempDir.resolve("gone.html").toFile());
+				gone.run();
+				SlowQueryStatement byId = statement(gone.getReport(), BY_ID);
+				assertEquals(9L, byId.executions());
+				assertNull(byId.statsSince());
+				assertTrue(byId.schema() == null || byId.schema().equals("TEST"), byId.schema());
+				assertEquals("TEST", statement(gone.getReport(), BY_NOTE).schema());
+				if (byId.schema() == null) {
+					assertTrue(gone.getReport().sourceDetails().containsKey("statementsWithUnknownSchema"));
+					assertTrue(Files.readString(tempDir.resolve("gone.html"), StandardCharsets.UTF_8)
+							.contains("schema=unknown"));
+				}
+				statement.execute("DROP VIEW v$sql");
+
+				// 6. Limit and options
 				ReportSlowQueriesCommand limited = command(test, "limited");
 				limited.setMaxStatements(1);
 				limited.run();

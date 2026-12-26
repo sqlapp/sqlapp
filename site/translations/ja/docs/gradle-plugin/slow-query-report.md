@@ -13,7 +13,7 @@
   YugabyteDB などの派生 Dialect では、自動的には有効になりません。
 - **MySQL 5.7 以降**(パフォーマンススキーマの文ダイジェスト)。MariaDB、Aurora MySQL、OceanBase などの
   派生 Dialect では、自動的には有効になりません。
-- **Oracle Database 12c 以降**(共有プール内のカーソル、`V$SQL`)。Diagnostics Pack や Tuning Pack は不要です。
+- **Oracle Database 12c 以降**(共有プール、`V$SQL` と `V$SQLSTATS`)。Diagnostics Pack や Tuning Pack は不要です。
 - **SQL Server 2016 以降、Azure SQL Database、Azure SQL Managed Instance**(クエリストアのみ)。
   `sys.dm_exec_query_stats` は使いません。
 
@@ -97,7 +97,7 @@ JSON と HTML のレポートには、データベースで文を調べるため
 | MySQL | `DIGEST` |
 | Oracle | `FORCE_MATCHING_SIGNATURE`。シグネチャがゼロのときは `SQL_ID` |
 
-Oracle では、表示しているテキストの `SQL_ID` も `sqlId` として示します。JSON レポートには `textFingerprint` も
+Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を解析したスキーマを `schema` として示します。JSON レポートには `textFingerprint` も
 あります。これは sqlapp がマスク済みテキストから計算する値で、識別子を比較できないときに文を対応付けるために
 使います。
 
@@ -150,8 +150,12 @@ Oracle では、表示しているテキストの `SQL_ID` も `sqlId` として
   対する `SELECT` を付与してください。
 - プラガブルデータベースに接続してください。そのデータベースの文だけを読みます。`SYS` や `SYSTEM` など、Oracle が
   管理するユーザーが解析した文は除きます。
-- レポートの対象は、その時点で共有プールにある文です。領域が必要になったときやインスタンスの再起動で文は
-  消え、どの文が消えたかは分かりません。調べたい負荷の後、早めにレポートを出力してください。
+- レポートの対象は、その時点で共有プールに残っている文です。`V$SQL` にある文に加えて、そこからは消えたものの
+  `V$SQLSTATS` に統計が残っている文も含みます。どれだけ長く残るかはデータベースによって異なります。調べたい
+  負荷の後、早めにレポートを出力してください。
+- `V$SQLSTATS` だけに残っている文のスキーマは `unknown` です。23ai では、サーバーが記録していれば、最後に実行した
+  ユーザーを示します。スキーマが不明な文には `SYS` の内部の文が混ざることがあります。除くとアプリケーションの
+  遅い文を見落とすため、残しています。
 - DDL や新しいオプティマイザー統計により、関係する文の値は最初から数え直しになります。比較ではこれを判別し、
   現在の値をそのまま使います。それ以外の差分は推定と記録します。
 - リテラルだけが異なる文は 1 つのエントリにまとめます。ただし、PL/SQL ブロックと `INSERT ... VALUES` には

@@ -46,9 +46,12 @@ class OracleSlowQueryReaderTest {
 	@Test
 	void readsNoViewOfTheDiagnosticsPack() {
 		for (boolean text : new boolean[] { true, false }) {
-			String sql = OracleSlowQueryReader.statementsSql(text);
-			assertFalse(sql.contains("DBA_HIST") || sql.contains("ACTIVE_SESSION_HISTORY"));
-			assertEquals(text, sql.contains("SQL_FULLTEXT"));
+			for (boolean lastUser : new boolean[] { true, false }) {
+				String sql = OracleSlowQueryReader.statementsSql(text, lastUser);
+				assertFalse(sql.contains("DBA_HIST") || sql.contains("ACTIVE_SESSION_HISTORY"));
+				assertEquals(text, sql.contains("SQL_FULLTEXT"));
+				assertEquals(lastUser, sql.contains("LAST_EXEC_USER_ID"));
+			}
 		}
 	}
 
@@ -66,6 +69,7 @@ class OracleSlowQueryReaderTest {
 		SlowQueryStatement first = report.statements().getFirst();
 		assertEquals("77", first.identifier());
 		assertEquals("a1", first.sqlId());
+		assertEquals("APP", first.schema());
 		assertEquals("SELECT id FROM t WHERE note = ?", first.maskedText());
 		assertEquals(8.0, first.totalTimeMs(), 0.0001);
 		assertEquals(2.0, first.meanTimeMs(), 0.0001);
@@ -74,6 +78,31 @@ class OracleSlowQueryReaderTest {
 		assertEquals(START, first.statsSince());
 		assertNull(first.maxTimeMs());
 		assertEquals(StatementTextStatus.DISCARDED, report.statements().getLast().textStatus());
+	}
+
+	@Test
+	void statementWithoutCursorHasNoStartAndNoSchema() {
+		CursorRow gone = new CursorRow("77", "a1", "SELECT 1 FROM t", 30, 50_000, 0, 300, 1, 1, null, null, 1, 1);
+		SlowQueryReport report = report(false, NOW, SlowQueryReadOptions.defaults(), gone);
+		assertNull(report.statements().getFirst().statsSince());
+		assertNull(report.statements().getFirst().schema());
+		assertTrue(report.sourceDetails().get("statementsWithUnknownSchema").toString().startsWith("1 "));
+		assertTrue(report.complete());
+
+		SlowQueryReport baseline = report(false, BASELINE, SlowQueryReadOptions.defaults(),
+				row("77", "a1", "SELECT 1 FROM t", 10, 10_000, START, 1));
+		assertFalse(baseline.sourceDetails().containsKey("statementsWithUnknownSchema"));
+		SlowQueryStatementComparison grown = compare(baseline, gone);
+		assertEquals(20L, grown.currentExecutions());
+		assertTrue(grown.estimate());
+	}
+
+	@Test
+	void namesTheSchemas() {
+		assertNull(OracleSlowQueryReader.schema(0, null, null));
+		assertEquals("APP", OracleSlowQueryReader.schema(1, "APP", "APP"));
+		assertEquals("APP, SHOP", OracleSlowQueryReader.schema(2, "APP", "SHOP"));
+		assertEquals("APP, SHOP and 3 more", OracleSlowQueryReader.schema(5, "APP", "SHOP"));
 	}
 
 	@Test
@@ -116,7 +145,8 @@ class OracleSlowQueryReaderTest {
 
 	private static CursorRow row(String id, String sqlId, String text, long executions, long micros, Instant since,
 			int count) {
-		return new CursorRow(id, sqlId, text, executions, micros, micros / 2, executions * 10, 1, 1, local(since), count);
+		return new CursorRow(id, sqlId, text, executions, micros, micros / 2, executions * 10, 1, 1, local(since),
+				"APP", count, 0);
 	}
 
 	private static long local(Instant instant) {

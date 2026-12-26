@@ -31,10 +31,11 @@ import dev.sqlapp.data.db.slowquery.StatementTextStatus;
  * the shared pool. No view that needs the Diagnostics Pack, such as
  * {@code DBA_HIST_*} or {@code V$ACTIVE_SESSION_HISTORY}, is read.
  * <p>
- * {@code V$SQL} is read instead of {@code V$SQLSTATS} because only it has the
- * parsing schema and the time from which each child cursor counts. A cursor that is
- * invalidated by DDL or new optimizer statistics counts from zero again, and only
- * {@code LAST_LOAD_TIME} of the child shows it.
+ * Only {@code V$SQL} has the parsing schema and the time from which each child
+ * cursor counts: a cursor that is invalidated by DDL or new optimizer statistics
+ * counts from zero again, and only {@code LAST_LOAD_TIME} of the child shows it.
+ * {@code V$SQLSTATS} can keep the statistics of cursors that already left, so its
+ * other statements are added, without a start time and mostly without a schema.
  * </p>
  */
 public class OracleSlowQueryReader implements SlowQueryReader {
@@ -57,23 +58,41 @@ public class OracleSlowQueryReader implements SlowQueryReader {
 		return "ROUND((" + date + " - DATE '1970-01-01') * 86400)";
 	}
 
+	/** 23ai adds the user of the last execution. */
+	private static final String HAS_LAST_USER = "SELECT COUNT(*) FROM ALL_TAB_COLUMNS WHERE OWNER = 'SYS' "
+			+ "AND TABLE_NAME = 'V_$SQLSTATS' AND COLUMN_NAME = 'LAST_EXEC_USER_ID'";
+
 	/**
 	 * One query for all statements. Texts that differ in literals only have the same
 	 * signature; it is zero for PL/SQL and {@code INSERT ... VALUES}, among others,
 	 * which are kept by {@code SQL_ID}.
+	 *
+	 * @param lastUser whether {@code V$SQLSTATS} has the user of the last execution.
+	 *                 Its value 0 is no evidence for {@code SYS}: statements of other
+	 *                 users have it too
 	 */
-	static String statementsSql(boolean text) {
-		String id = "CASE WHEN s.FORCE_MATCHING_SIGNATURE = 0 THEN s.SQL_ID "
-				+ "ELSE TO_CHAR(s.FORCE_MATCHING_SIGNATURE) END";
-		return "SELECT g.*, " + (text ? "t.SQL_FULLTEXT" : "NULL") + " AS text FROM (SELECT x.*, COUNT(*) OVER () AS cnt, "
+	static String statementsSql(boolean text, boolean lastUser) {
+		String counters = "s.EXECUTIONS, s.ELAPSED_TIME, s.CPU_TIME, s.BUFFER_GETS, s.PLAN_HASH_VALUE, ";
+		String cursors = "SELECT s.SQL_ID, s.FORCE_MATCHING_SIGNATURE AS signature, s.PARSING_SCHEMA_NAME AS owner, "
+				+ counters + "s.LAST_LOAD_TIME, 0 AS gone FROM V$SQL s WHERE s.CON_ID " + THIS_CONTAINER;
+		String gone = "SELECT s.SQL_ID, s.FORCE_MATCHING_SIGNATURE, " + (lastUser
+				? "(SELECT u.USERNAME FROM ALL_USERS u WHERE u.USER_ID = NULLIF(s.LAST_EXEC_USER_ID, 0)), "
+				: "NULL, ") + counters + "NULL, 1 FROM V$SQLSTATS s WHERE s.CON_ID " + THIS_CONTAINER
+				+ " AND NOT EXISTS (SELECT 1 FROM cursors c WHERE c.SQL_ID = s.SQL_ID)";
+		String id = "CASE WHEN a.signature = 0 THEN a.SQL_ID ELSE TO_CHAR(a.signature) END";
+		return "WITH cursors AS (" + cursors + "), everything AS (SELECT * FROM cursors UNION ALL " + gone + ") "
+				+ "SELECT g.*, " + (text ? "t.SQL_FULLTEXT" : "NULL") + " AS text FROM (SELECT x.*, COUNT(*) OVER () AS cnt, "
+				+ "COUNT(CASE WHEN x.owners = 0 THEN 1 END) OVER () AS unknown_owners, "
 				+ "ROW_NUMBER() OVER (ORDER BY elapsed DESC, executions DESC, id) AS rn FROM (SELECT " + id
-				+ " AS id, SUM(s.EXECUTIONS) AS executions, SUM(s.ELAPSED_TIME) AS elapsed, SUM(s.CPU_TIME) AS cpu, "
-				+ "SUM(s.BUFFER_GETS) AS gets, COUNT(DISTINCT s.SQL_ID) AS texts, "
-				+ "COUNT(DISTINCT s.PLAN_HASH_VALUE) AS plans, "
-				+ "MAX(s.SQL_ID) KEEP (DENSE_RANK LAST ORDER BY s.ELAPSED_TIME, s.SQL_ID) AS sql_id, "
-				+ seconds("TO_DATE(MIN(s.LAST_LOAD_TIME), 'YYYY-MM-DD/HH24:MI:SS')") + " AS since "
-				+ "FROM V$SQL s WHERE s.CON_ID " + THIS_CONTAINER + " AND s.EXECUTIONS > 0 "
-				+ "AND NOT EXISTS (SELECT 1 FROM ALL_USERS u WHERE u.USERNAME = s.PARSING_SCHEMA_NAME "
+				+ " AS id, SUM(a.EXECUTIONS) AS executions, SUM(a.ELAPSED_TIME) AS elapsed, SUM(a.CPU_TIME) AS cpu, "
+				+ "SUM(a.BUFFER_GETS) AS gets, COUNT(DISTINCT a.SQL_ID) AS texts, "
+				+ "COUNT(DISTINCT a.PLAN_HASH_VALUE) AS plans, "
+				+ "MAX(a.SQL_ID) KEEP (DENSE_RANK LAST ORDER BY a.ELAPSED_TIME, a.SQL_ID) AS sql_id, "
+				+ "COUNT(DISTINCT a.owner) AS owners, MIN(a.owner) AS first_owner, MAX(a.owner) AS last_owner, "
+				+ "CASE WHEN MAX(a.gone) = 0 THEN "
+				+ seconds("TO_DATE(MIN(a.LAST_LOAD_TIME), 'YYYY-MM-DD/HH24:MI:SS')") + " END AS since "
+				+ "FROM everything a WHERE a.EXECUTIONS > 0 "
+				+ "AND NOT EXISTS (SELECT 1 FROM ALL_USERS u WHERE u.USERNAME = a.owner "
 				+ "AND u.ORACLE_MAINTAINED = 'Y') GROUP BY " + id + ") x) g"
 				+ (text ? " LEFT JOIN V$SQLSTATS t ON t.SQL_ID = g.sql_id AND t.CON_ID " + THIS_CONTAINER : "")
 				+ " WHERE g.rn <= ? ORDER BY g.rn";
@@ -90,7 +109,12 @@ public class OracleSlowQueryReader implements SlowQueryReader {
 		try (Statement statement = connection.createStatement()) {
 			statement.setQueryTimeout(options.statementTimeoutSeconds());
 			Database database = readDatabase(statement);
-			List<CursorRow> rows = readRows(connection, options);
+			boolean lastUser;
+			try (ResultSet rs = statement.executeQuery(HAS_LAST_USER)) {
+				rs.next();
+				lastUser = rs.getInt(1) > 0;
+			}
+			List<CursorRow> rows = readRows(connection, lastUser, options);
 			try (ResultSet rs = statement.executeQuery(CLOCK)) {
 				rs.next();
 				long now = rs.getLong("utc_now");
@@ -120,21 +144,31 @@ public class OracleSlowQueryReader implements SlowQueryReader {
 		}
 	}
 
-	private static List<CursorRow> readRows(Connection connection, SlowQueryReadOptions options) throws SQLException {
+	private static List<CursorRow> readRows(Connection connection, boolean lastUser, SlowQueryReadOptions options)
+			throws SQLException {
 		List<CursorRow> rows = new ArrayList<>();
 		try (PreparedStatement ps = connection
-				.prepareStatement(statementsSql(options.statementText() != StatementTextMode.NONE))) {
+				.prepareStatement(statementsSql(options.statementText() != StatementTextMode.NONE, lastUser))) {
 			ps.setQueryTimeout(options.statementTimeoutSeconds());
 			ps.setInt(1, options.maxStatements());
 			try (ResultSet rs = ps.executeQuery()) {
 				while (rs.next()) {
+					long since = rs.getLong("since");
+					Long knownSince = rs.wasNull() ? null : since;
 					rows.add(new CursorRow(rs.getString("id"), rs.getString("sql_id"), rs.getString("text"),
 							rs.getLong("executions"), rs.getLong("elapsed"), rs.getLong("cpu"), rs.getLong("gets"),
-							rs.getInt("texts"), rs.getInt("plans"), rs.getLong("since"), rs.getInt("cnt")));
+							rs.getInt("texts"), rs.getInt("plans"), knownSince,
+							schema(rs.getInt("owners"), rs.getString("first_owner"), rs.getString("last_owner")),
+							rs.getInt("cnt"), rs.getInt("unknown_owners")));
 				}
 			}
 		}
 		return rows;
+	}
+
+	/** The same text can be parsed in several schemas. */
+	static String schema(int owners, String first, String last) {
+		return owners < 2 ? first : first + ", " + last + (owners > 2 ? " and " + (owners - 2) + " more" : "");
 	}
 
 	/** Builds the report. Package-private for unit testing without a database. */
@@ -167,8 +201,8 @@ public class OracleSlowQueryReader implements SlowQueryReader {
 			statements.add(new SlowQueryStatement(row.id(), null, null, row.executions(), totalMs,
 					totalMs / row.executions(), null, cpuMs, cpuMs / row.executions(), row.bufferGets(),
 					(double) row.bufferGets() / row.executions(), null, null, row.texts(), row.plans(),
-					Instant.ofEpochSecond(row.since() + offset), textStatus, masked.maskedText(), masked.fingerprint(),
-					row.sqlId()));
+					row.since() == null ? null : Instant.ofEpochSecond(row.since() + offset), textStatus, masked.maskedText(), masked.fingerprint(),
+					row.sqlId(), row.schema()));
 		}
 		if (discarded > 0) {
 			incompleteReasons.add(discarded + " statement(s) had SQL text discarded by the server.");
@@ -180,7 +214,11 @@ public class OracleSlowQueryReader implements SlowQueryReader {
 		int count = rows.isEmpty() ? 0 : rows.getFirst().statementCount();
 		Map<String, Object> sourceDetails = new LinkedHashMap<>();
 		sourceDetails.put("instance", database.instance());
-		sourceDetails.put("retention", "statements still in the shared pool");
+		sourceDetails.put("retention", "statements still in V$SQL or V$SQLSTATS");
+		if (!rows.isEmpty() && rows.getFirst().unknownSchemas() > 0) {
+			sourceDetails.put("statementsWithUnknownSchema",
+					rows.getFirst().unknownSchemas() + " (can include statements of SYS)");
+		}
 		// No total: the time of a statement in PL/SQL is also part of its caller, and
 		// the two cannot be separated for an anonymous block
 		return new SlowQueryReport(SlowQueryReport.FORMAT_VERSION, "Oracle", database.version(), database.identity(),
@@ -194,8 +232,11 @@ public class OracleSlowQueryReader implements SlowQueryReader {
 			int blockSize) {
 	}
 
-	/** @param since oldest load of a child cursor in seconds of the local time of the server */
+	/**
+	 * @param since oldest load of a child cursor in seconds of the local time of the
+	 *              server, or {@code null} when a cursor already left
+	 */
 	record CursorRow(String id, String sqlId, String text, long executions, long elapsedMicros, long cpuMicros,
-			long bufferGets, int texts, int plans, long since, int statementCount) {
+			long bufferGets, int texts, int plans, Long since, String schema, int statementCount, int unknownSchemas) {
 	}
 }

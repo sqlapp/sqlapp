@@ -324,6 +324,7 @@ public final class SlowQueryReportHtmlWriter {
 		List<String> parts = new ArrayList<>();
 		if (s.sqlId() != null) {
 			parts.add("sql_id=" + s.sqlId());
+			parts.add("schema=" + (s.schema() != null ? s.schema() : "unknown"));
 		}
 		if (s.module() != null) {
 			parts.add("module=" + s.module().displayName());

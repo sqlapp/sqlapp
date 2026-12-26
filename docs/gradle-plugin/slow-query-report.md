@@ -17,8 +17,8 @@ Supported databases:
 - **MySQL 5.7 and later** (statement digests of the performance schema). Derived
   dialects such as MariaDB, Aurora MySQL and OceanBase are not enabled
   automatically.
-- **Oracle Database 12c and later** (cursors in the shared pool, `V$SQL`). No
-  Diagnostics Pack or Tuning Pack is needed.
+- **Oracle Database 12c and later** (shared pool, `V$SQL` and
+  `V$SQLSTATS`). No Diagnostics Pack or Tuning Pack is needed.
 - **SQL Server 2016 and later, Azure SQL Database and Azure SQL Managed
   Instance** (Query Store only). `sys.dm_exec_query_stats` is not used.
 
@@ -111,7 +111,8 @@ the database:
 | MySQL | `DIGEST` |
 | Oracle | `FORCE_MATCHING_SIGNATURE`, or `SQL_ID` when the signature is zero |
 
-On Oracle the report also shows `sqlId`, the `SQL_ID` of the text shown. The JSON
+On Oracle the report also shows `sqlId`, the `SQL_ID` of the text shown, and
+`schema`, the schema that parsed the statement. The JSON
 report has a `textFingerprint` as well, which sqlapp calculates from the masked
 text to match statements when the identifiers cannot be compared.
 
@@ -173,9 +174,14 @@ reports like schema documents.
   `V_$DATABASE`, `V_$INSTANCE` and `V_$PARAMETER` of `SYS`.
 - Connect to the pluggable database. Only its statements are read. Statements
   parsed by users that Oracle maintains, such as `SYS` and `SYSTEM`, are left out.
-- The report covers the statements that are in the shared pool at that moment.
-  Statements leave it when space is needed or the instance restarts, and nothing
-  shows which ones left. Run the report soon after the load of interest.
+- The report covers the statements that the shared pool still has at that moment:
+  those in `V$SQL`, and those that already left it while `V$SQLSTATS` keeps their
+  statistics. How long it does so depends on the database. Run the report soon
+  after the load of interest.
+- For a statement that is only in `V$SQLSTATS` the schema is `unknown`. On 23ai the
+  user of the last execution is shown when the server recorded it. Statements with
+  an unknown schema can be internal statements of `SYS`; they are kept, because
+  leaving them out would hide slow statements of the application.
 - DDL and new optimizer statistics make the counters of the statements concerned
   start again. A comparison recognizes this and uses the current values as they
   are. Other differences are marked as estimates.

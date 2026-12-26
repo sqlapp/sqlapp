@@ -43,14 +43,16 @@ import java.util.Objects;
  *                          {@code null}
  * @param sqlId             {@code SQL_ID} of the text shown (Oracle), to look the
  *                          statement up in the database, or {@code null}
+ * @param schema            schema that parsed the statement (Oracle), or
+ *                          {@code null} when it is not known
  */
 public record SlowQueryStatement(String identifier, SlowQueryModule module, Boolean topLevel, long executions,
 		double totalTimeMs, double meanTimeMs, Double maxTimeMs, Double totalCpuTimeMs, Double meanCpuTimeMs,
 		Long totalLogicalReads, Double meanLogicalReads, Long abortedExecutions, Long failedExecutions,
 		Integer textCount, Integer planCount, Instant statsSince, StatementTextStatus textStatus, String maskedText,
-		String textFingerprint, String sqlId) {
+		String textFingerprint, String sqlId, String schema) {
 
-	/** A statement of a source without a separate {@code SQL_ID}. */
+	/** A statement of a source without a separate {@code SQL_ID} and schema. */
 	public SlowQueryStatement(String identifier, SlowQueryModule module, Boolean topLevel, long executions,
 			double totalTimeMs, double meanTimeMs, Double maxTimeMs, Double totalCpuTimeMs, Double meanCpuTimeMs,
 			Long totalLogicalReads, Double meanLogicalReads, Long abortedExecutions, Long failedExecutions,
@@ -58,7 +60,7 @@ public record SlowQueryStatement(String identifier, SlowQueryModule module, Bool
 			String maskedText, String textFingerprint) {
 		this(identifier, module, topLevel, executions, totalTimeMs, meanTimeMs, maxTimeMs, totalCpuTimeMs,
 				meanCpuTimeMs, totalLogicalReads, meanLogicalReads, abortedExecutions, failedExecutions, textCount,
-				planCount, statsSince, textStatus, maskedText, textFingerprint, null);
+				planCount, statsSince, textStatus, maskedText, textFingerprint, null, null);
 	}
 
 	public SlowQueryStatement {

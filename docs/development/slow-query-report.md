@@ -262,14 +262,22 @@ Checked on MySQL 5.7, 8.0, 8.4 and 9 on 2026-12-26:
 
 ## Oracle
 
-Supported from Oracle Database 12c. The source is `V$SQL`, the child cursors in the
-shared pool. `DBA_HIST_*` and `V$ACTIVE_SESSION_HISTORY` belong to the Diagnostics
+Supported from Oracle Database 12c. The source is the shared pool: `V$SQL`, the
+child cursors, and `V$SQLSTATS`. `DBA_HIST_*` and `V$ACTIVE_SESSION_HISTORY` belong to the Diagnostics
 Pack, which needs a license, and are never read. Checked on 18c XE and 23ai Free
 on 2026-12-26:
 
-- `V$SQLSTATS` alone is not sufficient, although it is cheaper and keeps some
-  statements longer: it has neither the parsing schema nor the start of the
-  counters. It is only used to fetch the text of the statements kept.
+- Neither view is sufficient alone. `V$SQLSTATS` can keep statements longer, but has
+  neither the parsing schema nor the start of the counters. The counters of
+  `V$SQL` are used when it has the statement, and those of `V$SQLSTATS` otherwise.
+- Statements only in `V$SQLSTATS` have no start, so their differences are
+  estimates. Their schema is unknown and they are kept, although some can be
+  statements of `SYS`: overlooking a slow statement is worse than an additional
+  one. `LAST_EXEC_USER_ID` of 23ai is used only when it is not 0, because
+  statements of other users have 0 as well.
+- In the tested databases some statements that left `V$SQL` kept their statistics in
+  `V$SQLSTATS`, as the documentation says they may. Many others had only their text
+  and zero executions; such rows are left out.
 - DDL on a table or new optimizer statistics invalidate a cursor. Its counters
   then start from zero while `FIRST_LOAD_TIME` stays the same. Only
   `LAST_LOAD_TIME` of the child cursor changes, so an entry starts at the oldest
@@ -460,7 +468,8 @@ statistics are a common cause of slow statements.
   truncation, a full digest table, disabled collection and a login without the
   privilege.
 - Docker, Oracle 18c XE and 23ai Free: grouping of literals, subtraction, a counter
-  restarted by DDL, statements of `SYS`, and a login without the privileges.
+  restarted by DDL, statements of `SYS`, a login without the privileges, and a
+  statement that is only in `V$SQLSTATS`, simulated by a view that hides its cursor.
 - Azure SQL needs an authorized external database. It stays unverified until
   then, and the compatibility matrix must say so.
 
