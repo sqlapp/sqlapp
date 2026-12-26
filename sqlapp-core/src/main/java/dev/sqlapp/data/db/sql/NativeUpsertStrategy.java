@@ -51,7 +51,14 @@ public enum NativeUpsertStrategy {
 	 * or unique key of the table, not a selected one, and reports 1 for an insert,
 	 * 2 for an update and 0 for an unchanged row by default.
 	 */
-	INSERT_ON_DUPLICATE_KEY(true, false);
+	INSERT_ON_DUPLICATE_KEY(true, false),
+	/**
+	 * {@code INSERT OR UPDATE INTO ... VALUES (...)} (for example Cloud Spanner
+	 * GoogleSQL). Matches the primary key only and writes the same column values on
+	 * both insert and update, so secondary unique keys, partial update column lists
+	 * and insert-only columns are unsupported.
+	 */
+	INSERT_OR_UPDATE(false, true);
 
 	private final boolean matchesAnyUniqueKey;
 	private final boolean affectedCountIsRowCount;
