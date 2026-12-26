@@ -109,6 +109,7 @@ function theme(lang) {
     'docs/gradle-plugin/schema-drift',
     'docs/gradle-plugin/database-health',
     'docs/gradle-plugin/index-usage',
+    'docs/gradle-plugin/slow-query-report',
     'docs/gradle-plugin/ddl-rehearsal',
     'docs/gradle-plugin/ci-sarif',
     'docs/gradle-plugin/java-schema',

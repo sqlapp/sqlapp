@@ -2,13 +2,14 @@
 
 `reportSlowQueries` reads the statement statistics that a database already
 collects and writes a JSON and/or HTML report ranking statements by total time,
-mean time and logical reads.
+mean time and logical reads. It can also compare the result with an earlier report
+and fail when statements became slower.
 
 It is a read-only task separate from `planMaintenance` and `applyMaintenance`:
 it needs no policy file, approval or lock, and it never changes server
 configuration, resets statistics, enables extensions or runs `EXPLAIN`.
 
-Supported databases in Phase 1:
+Supported databases:
 
 - **PostgreSQL 10 and later** (`pg_stat_statements`). Derived dialects such as
   AlloyDB, Aurora PostgreSQL, CockroachDB, OpenGauss and YugabyteDB are not

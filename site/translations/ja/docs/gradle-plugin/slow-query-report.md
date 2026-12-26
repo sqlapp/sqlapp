@@ -1,0 +1,136 @@
+# 遅いクエリのレポート {#slow-query-report}
+
+`reportSlowQueries` は、データベースがすでに集めている文の統計を読み、合計時間、平均時間、論理読み取りの
+順に文を並べた JSON と HTML(片方でも可)のレポートを出力します。以前のレポートと比較し、文が遅くなって
+いたら失敗させることもできます。
+
+`planMaintenance` や `applyMaintenance` とは別の、読み取り専用のタスクです。ポリシーファイル、承認、ロックは
+不要です。サーバー設定の変更、統計のリセット、拡張機能の有効化、`EXPLAIN` の実行は一切行いません。
+
+対応するデータベース:
+
+- **PostgreSQL 10 以降**(`pg_stat_statements`)。AlloyDB、Aurora PostgreSQL、CockroachDB、OpenGauss、
+  YugabyteDB などの派生 Dialect では、自動的には有効になりません。
+- **SQL Server 2016 以降、Azure SQL Database、Azure SQL Managed Instance**(クエリストアのみ)。
+  `sys.dm_exec_query_stats` は使いません。
+
+設計仕様は[遅いクエリのレポート](../development/slow-query-report.md)にあります。
+
+## 最小の例 {#minimal-example}
+
+```groovy
+tasks.named('reportSlowQueries') {
+    dataSource {
+        jdbcUrl = providers.environmentVariable('SQLAPP_JDBC_URL')
+        username = providers.environmentVariable('SQLAPP_DB_USER')
+        password = providers.environmentVariable('SQLAPP_DB_PASSWORD')
+    }
+    reportFile = layout.buildDirectory.file('reports/slow-queries.json')
+    htmlReportFile = layout.buildDirectory.file('reports/slow-queries.html')
+}
+```
+
+対象は接続先のデータベースだけです。`reportFile` と `htmlReportFile` の少なくとも一方が必要です。
+
+## タスクのプロパティ {#task-properties}
+
+| プロパティ | CLI オプション | 既定値 | 意味 |
+|---|---|---|---|
+| `reportFile` | `--report-file` | なし | 出力する JSON レポート |
+| `htmlReportFile` | `--html-report-file` | なし | 出力する HTML レポート |
+| `limit` | `--limit` | `20` | HTML レポートとコンソールで、順位表ごとに表示する文の数 |
+| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL)で設定すると失敗します。 |
+| `maxStatements` | `--max-statements` | `5000` | JSON レポートに残す文の最大数。合計時間の大きい順 |
+| `statementText` | `--statement-text` | `MASKED` | `MASKED` または `NONE`。リテラルは決して出力しません。 |
+| `statementTimeout` | `--statement-timeout` | `PT60S` | カタログの問い合わせごとのタイムアウト(ISO-8601) |
+| `baselineReportFile` | `--baseline-report-file` | なし | 比較対象にする以前の JSON レポート |
+| `regressionRatio` | `--regression-ratio` | `1.5` | 平均時間の比率のしきい値(`current / baseline >= regressionRatio`) |
+| `regressionMinExecutions` | `--regression-min-executions` | `10` | ベースラインと現在の両方に必要な最小実行回数 |
+| `regressionMinTotalTime` | `--regression-min-total-time` | `PT1S` | 性能低下と判定するために必要な、現在の合計時間の最小値(ISO-8601) |
+| `failOnRegression` | `--fail-on-regression` | `false` | 性能低下を検出したとき、レポートの出力後にタスクを失敗させる |
+
+## ベースラインとの比較 {#comparing-against-a-baseline}
+
+`baselineReportFile` を指定すると、データベース製品、統計の取得元、集計方法が同じ以前の JSON レポートと、
+今回の結果を比較します。
+
+```groovy
+tasks.named('reportSlowQueries') {
+    dataSource { ... }
+    baselineReportFile = file('reports/before-release.json')
+    reportFile = layout.buildDirectory.file('reports/after-release.json')
+    htmlReportFile = layout.buildDirectory.file('reports/after-release.html')
+    failOnRegression = true
+}
+```
+
+- 3 つのしきい値のすべてに達した(`>=`)文を `REGRESSION` に分類します。`regressionRatio` には達したものの
+  `regressionMinExecutions` または `regressionMinTotalTime` に届かない文は、`BELOW_MINIMUM` として別に一覧にし、
+  タスクは失敗させません。まれにしか実行しないバッチのクエリには、`regressionMinExecutions` を小さくして
+  ください。
+- `failOnRegression` が `true` のときは、証拠が残るように、JSON と HTML のレポートを出力してからタスクを
+  失敗させます。
+- 累積の統計(PostgreSQL)では、ベースラインとの差分を計算します。ただし、リセット(`stats_reset`、または
+  エントリごとの `stats_since`)があった場合は、現在の値をそのまま使い、`resetOccurred` を記録します。
+- 区間を持つ統計(SQL Server のクエリストア)で同じデータベースを比較するときは、実行を二重に数えないように、
+  ベースラインの終了時刻以降に始まる最初の区間から自動的に読み取ります。区間が残っていなければ失敗します。
+- `reportFile` と `htmlReportFile` にベースラインのファイルは指定できません。ベースラインを上書きせず、
+  データベースを読む前にタスクが失敗します。
+- PostgreSQL では、レポート用のロールが、サーバーを識別する `pg_control_system()` を実行できる必要があります。
+  既定では許可されています。レポートに識別情報が欠けていて、データベースが異なることをほかの情報からも
+  確認できない場合は、累積値を差し引かずに比較することはせず、比較が失敗します。ロールに
+  `EXECUTE ON FUNCTION pg_catalog.pg_control_system()` を付与してください。ベースラインに識別情報が欠けている
+  場合は、ベースラインも作り直してください。
+
+## リテラルのマスクと機密情報 {#literal-masking-and-privacy}
+
+文のテキストは、JSON、HTML、コンソールに出力する前に必ずマスクします。
+
+- 文字列、バイナリ、数値のリテラルは `?` に置き換えます。
+- 行コメントとブロックコメントは取り除きます。
+- 識別子とパラメーター名は残します。
+- 字句の境界が確実でない場合(閉じていない引用符やコメント、PostgreSQL の通常の文字列に含まれる
+  バックスラッシュなど)は、テキストを出力せず、`textStatus` を `NOT_MASKABLE` にします。
+
+リテラルをそのまま出力する設定はありません。JDBC URL とユーザー名はレポートに書きません。マスク後の SQL
+にもテーブル名と列名は残るため、レポートはスキーマの文書と同じように取り扱ってください。
+
+## PostgreSQL の要件 {#postgresql-requirements}
+
+- `pg_stat_statements` を `shared_preload_libraries` で読み込み、対象のデータベースにインストールしておく必要が
+  あります(`CREATE EXTENSION pg_stat_statements`)。拡張機能がどのスキーマにあっても自動的に検出します。
+- 読み取る列は、サーバーのバージョンではなく、インストールされている拡張機能のバージョンで決まります。
+- `pg_stat_statements`(PostgreSQL 14 以降では `pg_stat_statements_info` も)に対する `SELECT` と、
+  `pg_read_all_stats` のメンバーシップを付与してください。`pg_read_all_stats` がない場合、ほかのユーザーの行は
+  順位表に混ぜずに `hiddenStatements` へ分け、レポートを不完全と記録します。
+
+## SQL Server の要件 {#sql-server-requirements}
+
+- クエリストアが有効(`READ_WRITE` または `READ_ONLY`)である必要があります。`OFF` のときはタスクが失敗し、
+  `ALTER DATABASE CURRENT SET QUERY_STORE = ON;` を表示しますが、実行はしません。`ERROR` 状態のときはタスクが
+  失敗し、SQL Server 2017 以降の復旧手順を表示します。
+  ```sql
+  ALTER DATABASE CURRENT SET QUERY_STORE = OFF;
+  EXEC sp_query_store_consistency_check;
+  ALTER DATABASE CURRENT SET QUERY_STORE = ON;
+  ALTER DATABASE CURRENT SET QUERY_STORE (OPERATION_MODE = READ_WRITE);
+  ```
+  (SQL Server 2016 では `ALTER DATABASE CURRENT SET QUERY_STORE CLEAR ALL;` です。)
+- 対象のデータベースで `VIEW DATABASE STATE`(SQL Server 2016 から 2019)または
+  `VIEW DATABASE PERFORMANCE STATE`(SQL Server 2022 以降)を付与してください。`sys.objects` でストアド
+  プロシージャと関数の名前を解決できるように、`VIEW DEFINITION` も付与してください。`VIEW DEFINITION` がないと、
+  モジュール名は未解決の `object_id` の値として表示され、レポートは不完全と記録されます。
+- 実行回数、合計時間、平均時間、CPU 時間、論理読み取りは、区間、プラン、実行の種類(中断と失敗を含む)を
+  またいだ加重合計と加重平均として計算します。
+
+## 不完全なレポートとエラー {#incomplete-reports-vs-errors}
+
+次の場合、タスクは空のレポートを出力せずに**失敗**します。Dialect またはバージョンが未対応、
+`pg_stat_statements` がないか事前に読み込まれていない、クエリストアが `OFF` または `ERROR`、必要な権限がない、
+累積の統計に `window` を指定した。
+
+次の場合、タスクは `complete: false` で**成功**し、HTML とコンソールに警告を表示します。`pg_read_all_stats` が
+なく、ほかのユーザーの文がある。PostgreSQL がエントリを追い出した(`dealloc > 0`)か、`pg_stat_statements_info` を
+読めなかった。クエリストアが `READ_ONLY` であるか、要求した期間が最も古い区間より前に始まる。モジュールを
+解決できない(削除済み、または `VIEW DEFINITION` がない)。文のテキストを出力できない(`DISCARDED`、
+`ENCRYPTED`、`RESTRICTED`、`NOT_MASKABLE`)。

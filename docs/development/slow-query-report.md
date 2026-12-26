@@ -1,14 +1,14 @@
 # Slow query report
 
-Status: proposed (2026-12-26). Phases 1 and 2 are implemented (2026-12-26) for
+Status: Phases 1 and 2 are implemented (2026-12-26) for
 PostgreSQL 10+ (`pg_stat_statements`) and SQL Server 2016+ (Query Store),
 including baseline comparison and `failOnRegression`; see the
 [slow query report guide](../gradle-plugin/slow-query-report.md). Phases 3 and
 4 (MySQL/Oracle and schema context) are not implemented.
 
 `reportSlowQueries` reads the statement statistics that a database already
-collects and reports the statements that cost the most time. A later phase
-compares two reports, so that a release or an upgrade that makes statements
+collects and reports the statements that cost the most time. It can
+also compare two reports, so that a release or an upgrade that makes statements
 slower is found. The first databases are PostgreSQL and SQL Server.
 
 Related: [database maintenance](maintenance.md),
@@ -261,7 +261,7 @@ only, so a literal cannot be guessed from it.
 
 ## Comparison
 
-Second phase. `baselineReportFile` names an earlier JSON report, and the current
+`baselineReportFile` names an earlier JSON report, and the current
 report then contains the comparison.
 
 | Setting | Default | Meaning |

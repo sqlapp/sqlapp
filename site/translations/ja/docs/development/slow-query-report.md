@@ -1,0 +1,367 @@
+# 遅いクエリのレポート {#slow-query-report}
+
+状態: フェーズ 1 と 2 は、PostgreSQL 10 以降(`pg_stat_statements`)と SQL Server 2016 以降(クエリストア)に
+ついて実装済みです(2026-12-26)。ベースラインとの比較と `failOnRegression` を含みます。
+[遅いクエリのレポートのガイド](../gradle-plugin/slow-query-report.md)を参照してください。フェーズ 3 と 4
+(MySQL / Oracle とスキーマの情報)は未実装です。
+
+`reportSlowQueries` は、データベースがすでに集めている文の統計を読み、最も時間のかかっている文を報告します。
+2 つのレポートを比較することもできるため、リリースやアップグレードで文が遅くなったことを見つけられます。
+最初の対象は PostgreSQL と SQL Server です。
+
+関連: [データベースの保守](maintenance.md)、[SARIF レポート](sarif-report-design.md)、
+[設計原則](design-principles.md)。
+
+## 決定事項 {#decisions}
+
+- **独立した読み取り専用のタスクにする。** `applyMaintenance` の一種ではありません。ポリシー、承認、ロック、
+  実行記録がなく、必要な権限も異なります。
+- **SQL Server ではクエリストアだけを読む。** `sys.dm_exec_query_stats` の値は累積で、プランキャッシュとともに
+  消えます。一方、クエリストアは時間の区間ごとに値を持ちます。レポートが自動で両者を切り替えることは
+  ありません。
+- **サーバー設定は決して変更しない。** 統計の取得元が使えないときは、タスクが失敗し、有効にする方法を示します。
+  クエリストアの有効化、拡張機能の作成、統計のリセット、報告対象の文の実行は行いません。したがって
+  `EXPLAIN` も実行しません。
+- **どの取得元でもリテラルをマスクする。** リテラルを含まないテキストを保証する取得元はありません。
+- **欠けているデータを、ゼロや空のレポートとして見せない。**
+- **自動比較は 1 つのデータベース製品の中だけで行う。** Oracle から PostgreSQL など、製品をまたぐ移行の前後の
+  文には共通の識別子がなく、SQL テキストも異なるため、比較しません。
+
+## 最小の例 {#minimal-example}
+
+```groovy
+reportSlowQueries {
+    dataSource {
+        jdbcUrl = providers.environmentVariable('SQLAPP_JDBC_URL')
+        username = providers.environmentVariable('SQLAPP_DB_USER')
+        password = providers.environmentVariable('SQLAPP_DB_PASSWORD')
+    }
+    reportFile = layout.buildDirectory.file('reports/slow-queries.json')
+    htmlReportFile = layout.buildDirectory.file('reports/slow-queries.html')
+}
+```
+
+対象は接続先のデータベースだけです。
+
+## タスクの設定 {#task-settings}
+
+| 設定 | 既定値 | 意味 |
+|---|---|---|
+| `reportFile` | なし | JSON レポート。2 つのファイルの少なくとも一方が必要です。 |
+| `htmlReportFile` | なし | HTML レポート |
+| `limit` | `20` | HTML レポートとコンソールで、順位表ごとに表示する文の数 |
+| `window` | `PT24H` | 現在からさかのぼる期間。区間を持つ取得元(クエリストア)専用で、ほかの取得元で設定するとエラーです。 |
+| `maxStatements` | `5000` | JSON レポートに残す文の数。合計時間の大きい順 |
+| `statementText` | `MASKED` | `MASKED`、または識別子だけを出力する `NONE`。リテラルを出力する設定はありません。 |
+| `statementTimeout` | `PT60S` | カタログの問い合わせごとのタイムアウト |
+
+比較の設定は[比較](#comparison)にあります。
+
+## レポート {#report}
+
+各レポートには次を記録します。
+
+- 形式のバージョン、データベースの製品とバージョン、データベースの識別情報、レポートの時刻
+- `source`: `PG_STAT_STATEMENTS` または `QUERY_STORE`。拡張機能のバージョン、または結果に影響するクエリストアの
+  オプションも含む
+- `aggregation`: `CUMULATIVE`(最後のリセット以降)または `INTERVAL`
+- 計測期間の開始と終了。開始が分からないときは `null` とし、レポートにその旨を示す
+- `complete`。`false` のときはその理由も含む
+- `truncated`。`maxStatements` を超える文があるとき
+
+JDBC URL とユーザー名は書きません。
+
+文ごとに次の値を持ちます。
+
+| 値 | PostgreSQL | SQL Server |
+|---|---|---|
+| 識別子 | `queryid` | `query_hash` と、文を含むモジュールの名前 |
+| 実行回数、合計時間、平均時間 | あり | あり。各区間の平均と回数から計算 |
+| 最大時間 | あり | あり |
+| CPU 時間 | なし | あり |
+| 論理読み取り | 共有ブロックのヒットと読み取り | `avg_logical_io_reads` |
+| 中断した実行と失敗した実行 | なし | あり。`execution_type` から取得 |
+| 関数内の入れ子 | `toplevel`。PostgreSQL 14 以降 | 文を含むモジュール |
+| マスク済みテキスト、`textStatus`、テキストのフィンガープリント | あり | あり |
+
+どのレポートでも時間はミリ秒です。読み取りはページ数で、ページサイズも示します。取得元にない値は、JSON では
+`null`、HTML では「not available」とし、決して `0` にはしません。
+
+`textStatus` は、テキストを表示した理由、または表示しない理由を文ごとに示します。値は `SHOWN`、
+`NOT_REQUESTED`(`statementText` が `NONE`)、`NO_PRIVILEGE`、サーバーが破棄した `DISCARDED`、
+`ENCRYPTED`、`RESTRICTED`、`NOT_MASKABLE` です。
+
+HTML レポートは、合計時間、平均時間、論理読み取りの順に文を並べます。SQL Server の合計と平均には、中断した
+実行と失敗した実行を含めます。タイムアウトする文は遅い文だからです。それらの回数は横に示します。PostgreSQL
+では、入れ子の文の時間が呼び出し元の文の時間にも含まれます。そのため、全体に占める割合は最上位の文だけから
+計算します。PostgreSQL 14 より前では両者を区別できないため、`pg_stat_statements.track` が `all` のときは
+割合を表示しません。
+
+### 不完全なレポート {#incomplete-reports}
+
+次の場合、タスクは失敗しません。`complete` を `false` にし、HTML レポートの先頭とコンソールに表示します。
+
+- ログインから見えない、ほかのユーザーの文がある。その数と、合計時間に占める割合を示す
+- PostgreSQL のエントリが追い出された(PostgreSQL 14 以降で `dealloc` がゼロより大きい)
+- クエリストアが `READ_ONLY` 状態である(`readonly_reason` も示す)、または期間が最も古い区間より前に始まる
+- サーバーがテキストを出さない、または sqlapp がマスクできない文がある
+
+クエリストアのキャプチャモードは常に表示します。`AUTO` と `CUSTOM` は、設計上、まれな文や軽い文を
+記録しないからです。
+
+### エラー {#errors}
+
+次の場合、タスクは失敗し、取るべき対応を示します。空のレポートは決して出力しません。
+
+- Dialect またはバージョンが未対応である
+- `pg_stat_statements` がデータベースにインストールされていない、または `shared_preload_libraries` にない
+- クエリストアが `OFF` または `ERROR` 状態である
+- 必要な権限がない
+
+取得元は使えるものの、期間内に文がない場合は、文が 0 件の成功したレポートです。どの期間を読んだかを示します。
+
+## PostgreSQL {#postgresql}
+
+`pg_read_all_stats` ロールがある PostgreSQL 10 以降に対応します。PostgreSQL を継承する Dialect は、この対応を
+継承しません。それぞれを個別に確認してから追加します。
+
+- **読み取る列は、サーバーのバージョンではなく拡張機能のバージョンで決める。** アップグレードしても、
+  `ALTER EXTENSION pg_stat_statements UPDATE` を実行するまで、拡張機能は古いバージョンのままです。
+- 拡張機能のスキーマはカタログから読みます。設定は不要です。
+- 現在のデータベースの行だけを読みます。`queryid` と `toplevel` の値が同じ行は、全ユーザー分を合計します。
+
+| PostgreSQL | 違い |
+|---|---|
+| 12 以前 | `total_time`、`mean_time`、`max_time` |
+| 13 | `total_exec_time` などの `*_exec_time` 列。計画時間は別の列 |
+| 14 | `toplevel`。`dealloc` と `stats_reset` を持つ `pg_stat_statements_info` |
+| 17 | エントリごとの `stats_since` |
+
+計画時間は合計に含めません。`pg_stat_statements.track_planning` は既定で無効だからです。
+
+`pg_read_all_stats` がなくても問い合わせは成功しますが、ほかのユーザーの文のテキストと `queryid` は隠されます。
+`null` の `queryid` で見分けられるこれらの行は、1 つの文にまとめることも、順位を付けることもしません。
+`GROUP BY` すると、無関係な文が 1 つの大きなエントリに混ざるからです。数値は残っているため、要約に件数と
+合計に占める割合を示します。サーバーがテキストのファイルを破棄したために、テキストが `null` になる行も
+あります。その行は `queryid` を保っているため、テキストなしで報告します。
+
+## SQL Server {#sql-server}
+
+SQL Server 2016 以降、Azure SQL Database、Managed Instance に対応します。クエリストアは、SQL Server 2022 以降の
+新しいデータベースと Azure SQL では既定で有効、2016 から 2019 では既定で無効です。クエリストアが無効なときの
+エラーには次の文を示します。sqlapp は実行しません。
+
+```sql
+ALTER DATABASE CURRENT SET QUERY_STORE = ON;
+```
+
+- 期間によって、開始時刻がその中にある区間(既定で 60 分)を選びます。進行中の区間も含みます。期間は半開区間
+  (`start <= t < end`)です。レポートには実際の期間を記録します。開始は最初の区間の開始、終了は、最後の区間の
+  終了とレポートの時刻のうち早い方です。
+- 1 つの区間に、同じプランと `execution_type` の行が複数あることがあり、一部はまだメモリ上にあります。行は
+  合計します。平均は `avg_duration * count_executions` の合計を回数の合計で割った値であり、平均の平均には
+  しません。
+- 文は `query_hash` と、文を含むモジュールでまとめます。モジュールはスキーマと名前で記録します。デプロイで
+  削除して作り直すと `object_id` が変わるからです。すでに存在しないモジュールには名前がありません。その文は
+  `object_id` ごとに分けたままにし、未解決と記録します。
+- リテラルだけが異なり、リテラルごとに保存された文は、通常は 1 つのエントリになります。エントリには、テキストと
+  プランの数、合計時間が最も大きいテキストを示します。
+- 内部クエリ(`is_internal_query`)は除きます。
+- 暗号化されたモジュールの文(`sys.query_store_query_text.is_part_of_encrypted_module`)と、
+  `has_restricted_text` の印がある文のテキストは表示しません。
+- `sys.objects` でモジュール名を解決できるように、`VIEW DATABASE STATE`(2022 以降では
+  `VIEW DATABASE PERFORMANCE STATE`)に加えて `VIEW DEFINITION` を付与してください。未解決のモジュールがあると、
+  レポートは不完全になります。
+- クエリストアが `ERROR` 状態のとき、エラーには SQL Server 2017 以降の復旧手順
+  (`ALTER DATABASE CURRENT SET QUERY_STORE = OFF;`、`EXEC sp_query_store_consistency_check;`、
+  `ALTER DATABASE CURRENT SET QUERY_STORE = ON;`、
+  `ALTER DATABASE CURRENT SET QUERY_STORE (OPERATION_MODE = READ_WRITE);`)を表示し、SQL Server 2016 向けに
+  `ALTER DATABASE CURRENT SET QUERY_STORE CLEAR ALL;` も示します。
+
+ドキュメントに記載されている権限:
+
+| バージョン | 統計のビュー | `sys.query_store_query_text` |
+|---|---|---|
+| 2016 から 2019 | `VIEW DATABASE STATE` | `VIEW SERVER STATE` |
+| 2022 以降 | `VIEW DATABASE PERFORMANCE STATE` | `VIEW SERVER PERFORMANCE STATE` |
+
+Microsoft のドキュメントによれば、テキストにはサーバーレベルの権限が必要です。しかし Azure SQL Database には、
+付与できるそのような権限がありません。2026-12-26 に Docker の SQL Server 2019(`VIEW DATABASE STATE` のみ)と
+SQL Server 2022(`VIEW DATABASE PERFORMANCE STATE` のみ)で検証し、データベースレベルの権限だけで、
+`sys.query_store_query_text` とその `query_sql_text` を含むクエリストアのすべてのビューを、エラーもテキストの
+欠落もなく読めることを確認しました。それでもサーバーがテキストを出さない場合(`has_restricted_text` や暗号化
+されたモジュールなど)、レポートは失敗せず、その文に印を付けて不完全になります。
+
+## SQL テキストのマスク {#masking-sql-text}
+
+リテラルはどの取得元にも残り得ます。クエリストアは、ユーザーが送ったままのテキストを保持します。PostgreSQL は
+定数を正規化しますが、ドキュメントによれば、多くのエントリが追い出されると定数が残ることがあり、
+PostgreSQL 17 より前では、ユーティリティコマンドはテキストの完全一致で比較されます。
+
+既存の `SqlTokenizer.maskStringLiterals` では不十分です。文の検査を目的としたもので、引用符で囲まれた
+テキストだけを置き換え、数値を残すからです。`sqlapp-core` のマスク処理は、Dialect のトークナイザーと引用の
+規則を共有し、次のように動作します。
+
+- 文字列、バイナリ、数値のリテラルを `?` に置き換える
+- 値やトレース識別子を含み得るコメントを取り除く
+- 識別子とパラメーター名を残す
+
+数値リテラルは、`ORDER BY 1`、`LIMIT 100`、`CASE WHEN status = 1` のように構造の一部であっても、すべて
+置き換えます。どの数値が無害かを判断するには完全なパーサーが必要なため、詳細が失われることを受け入れます。
+
+マスクが確実でないときは、必ずテキストを出力せず、識別子だけを示します。閉じていない引用符やコメントと、
+PostgreSQL の通常の文字列に含まれるバックスラッシュが該当します。後者の意味は
+`standard_conforming_strings` によって変わります。SQL Server では、文について記録された設定から
+`QUOTED_IDENTIFIER` が有効だったと証明できない限り、二重引用符で囲まれたテキストをマスクします。
+
+マスクで取り除くのはリテラルであり、名前ではありません。レポートにはテーブル名と列名が残るため、スキーマの
+文書と同じように取り扱う必要があります。
+
+**テキストのフィンガープリント**は、マスク済みテキストに次の処理をした後の SHA-256 です。空白をまとめ、
+`$1` などの PostgreSQL のパラメーターを `?` にし、`?` だけを含むリストを 1 つの `?` にします。マスク済み
+テキストだけから計算するため、フィンガープリントからリテラルを推測することはできません。
+
+## 比較 {#comparison}
+
+`baselineReportFile` に以前の JSON レポートを指定すると、今回のレポートに比較結果が含まれます。
+
+| 設定 | 既定値 | 意味 |
+|---|---|---|
+| `baselineReportFile` | なし | 以前の JSON レポート |
+| `regressionRatio` | `1.5` | 平均時間について、現在をベースラインで割った値 |
+| `regressionMinExecutions` | `10` | 両方に必要な実行回数 |
+| `regressionMinTotalTime` | `PT1S` | 現在の期間に必要な合計時間 |
+| `failOnRegression` | `false` | レポートの出力後に失敗させる |
+
+3 つのしきい値のすべてに達した文を性能低下とします。しきい値と等しい値は、達したものとします(`>=`)。
+ベースラインの平均がゼロの場合は比率がないため、その文は `NOT_COMPARABLE` です。
+
+既定値は頻繁に実行する文に合わせてあり、ノイズを抑えます。1 日に 1 回実行し、30 秒から 120 秒に遅くなった
+バッチの文は、`regressionMinExecutions` に届きません。そのため、`regressionRatio` には達したものの、ほかの
+2 つのしきい値には届かない文は `BELOW_MINIMUM` として別に一覧にし、タスクは失敗させません。そのような文も
+性能低下として扱うには、`regressionMinExecutions` を小さくします。
+
+両方の期間とその長さを並べて示します。2 つの最小値は絶対値なので、一方のレポートが 24 時間、もう一方が 1 時間を
+対象とする場合は効き方が変わります。一方の期間がもう一方の 2 倍より長いときは警告を表示します。
+
+製品、`source`、`aggregation` のいずれかが異なる場合や、ベースラインの形式のバージョンが未対応の場合、比較は
+エラーです。出力ファイルがベースラインのファイルである場合もエラーです。次の実行が、性能の低下した値と
+比較してしまうからです。
+
+データベースの識別情報が不完全でも、「別のデータベース」とは決して解釈しません。累積の取得元では、分かって
+いる部分またはメジャーバージョンからデータベースが異なると分かる場合を除き、比較はエラーです。差し引くべき値を
+そのまま使うと、性能低下が隠れるからです。区間を持つ取得元では、同じ場合に期間が重なっているとエラーです。
+
+区間を持つ取得元では、同じデータベースの 2 つのレポートが、同じ実行を二重に数えてはなりません。そのため、
+現在の期間は、ベースラインの終了時刻以降に始まる最初の区間から始まり、レポートにその開始を記録します。
+接しているだけの期間は重なりません。これにより、毎日のジョブが前日より数秒早く始まっても動作します。区間が
+残っていない場合、比較はエラーです。
+
+### 文の対応付け {#matching-statements}
+
+1. 両方のレポートが同じデータベース、同じメジャーバージョンのものであるときは、識別子で対応付けます。
+   未解決のモジュールの文は、識別子では対応付けません。PostgreSQL は、メジャーバージョンをまたいで `queryid` が
+   安定することを約束していません。また PostgreSQL 17 より前では、テーブルを削除して作り直した場合にも
+   変わります。バージョンをまたぐ `query_hash` の安定性は、ドキュメントに記載がありません。
+2. それ以外は、テキストのフィンガープリントが両方で一意なときに、それで対応付けます。結果には
+   `MATCHED_BY_TEXT` の印を付けます。
+
+対応する文がないものは `ONLY_IN_BASELINE` または `ONLY_IN_CURRENT` です。レポートが不完全または切り詰められて
+いるときは、新規や削除とは決して呼びません。また、性能低下になることもありません。
+
+### 累積の取得元 {#cumulative-sources}
+
+PostgreSQL の値は最後のリセットから増え続けるため、同じデータベースの 2 つのレポートは重なります。現在の期間は
+文ごとに求めます。
+
+| 場合 | 現在の期間 |
+|---|---|
+| ベースライン以降にリセットがない | 現在の値からベースラインの値を引く |
+| `stats_reset`、またはエントリの `stats_since` がベースラインより後 | 現在の値をそのまま使う |
+| 不明(PostgreSQL 13 以前)で、減った値がない | 現在の値からベースラインの値を引き、推定と記録する |
+| 不明で、減った値がある | `NOT_COMPARABLE` |
+
+比較した文ごとに、`resetOccurred` と現在の期間の実際の開始(`stats_reset` または `stats_since`)を記録し、
+両方を表示します。リセット直後のレポートは対象期間が短く、その値は小さな標本です。
+
+PostgreSQL 14 から 16 では、追い出されたエントリが、それ自体の痕跡を残さずに数え直しになることがあります。
+ベースライン以降に `dealloc` が増えたときは、差分を推定と記録し、減った値は `NOT_COMPARABLE` とします。
+メジャーアップグレードの前後など、異なる 2 つのデータベースは、差し引かずに比較します。最大時間は差し引け
+ないため、比較しません。
+
+平均時間は、データ量、キャッシュ、負荷によっても変わります。レポートは何が変わったかを示し、原因は挙げません。
+
+## モジュール {#modules}
+
+| モジュール | 変更 |
+|---|---|
+| `sqlapp-core` | パッケージ `dev.sqlapp.data.db.slowquery`: レポートのモデル、リーダーのインターフェース、JDBC を使わない比較、マスク処理。`Dialect.createSlowQueryReader()` は、未対応のとき `null` |
+| `sqlapp-core-postgres`、`sqlapp-core-sqlserver` | リーダーと、バージョンごとの SQL |
+| `sqlapp-command` | `ReportSlowQueriesCommand`、JSON と HTML の出力 |
+| `sqlapp-gradle-plugin` | プロパティの公開だけを行う `ReportSlowQueriesTask` |
+
+モジュールの依存関係は追加せず、既存の動作も変えません。`PostgresMonitoringBuilder.statementStatistics()` は
+そのままにします。PostgreSQL 18 の WAL と並列ワーカーの列を返すものだからです。統計は全体を 1 回の問い合わせで
+読み、文ごとに問い合わせることは決してしません。
+
+## フェーズ {#phases}
+
+1. PostgreSQL と SQL Server のレポート。
+2. ベースラインとの比較と `failOnRegression`。
+3. 対応データベースの追加:
+   - MySQL: `events_statements_summary_by_digest`。累積。ダイジェストが `NULL` の行は、収まりきらなかった文を
+     集めたもので、レポートは不完全になる。MariaDB では `performance_schema` が既定で無効。
+   - Oracle: `V$SQLSTATS`。カーソルが追い出されるまでの累積。コンテナーを考慮し、`FORCE_MATCHING_SIGNATURE` で
+     まとめる。AWR は追加のライセンスが必要なため使わない。
+4. スキーマの情報: 文が使うテーブルの行数、索引、パーティションキー。SQL テキストからテーブル名を取り出す必要が
+   あるため、先に精度を評価する。
+
+この作業は、[データベースの保守](maintenance.md#statistics-maintenance)の `statistics` の節の後に予定しています。
+古い統計は、文が遅くなるよくある原因だからです。
+
+## テスト {#tests}
+
+- データベースを使わない単体テスト: マスク(引用符、入れ子のコメント、識別子に隣接する数値、Unicode と
+  バイナリのリテラル、閉じていないテキスト)、フィンガープリント、比較の表のすべての行、しきい値と等しい値、
+  ベースラインの平均がゼロの場合、接する期間と重なる期間、`null` の値、HTML のエスケープ。
+- 用意した一群のリテラルが、エラーメッセージとログを含むどの出力にも現れないことのテスト。
+- Docker、PostgreSQL 12、13、14、17、18: 列、`public` 以外のスキーマにある拡張機能、古いバージョンの拡張機能、
+  `pg_read_all_stats` のないログイン、リセット、追い出し、拡張機能がない場合、事前に読み込まれていない場合。
+- Docker、SQL Server 2017、2019、2022、2025: 加重平均、中断した実行、クエリストアの `OFF` と `READ_ONLY`、
+  パラメーター化されていない文、削除して作り直したモジュール、ドキュメントに記載された各権限を持つログイン。
+- Azure SQL には、使用を許可された外部のデータベースが必要です。それまでは未検証とし、互換性一覧にもそう
+  記載する必要があります。
+
+## 未解決の問題 {#open-questions}
+
+- セカンダリレプリカの行(`replica_group_id`、SQL Server 2022 以降)を、プライマリの行とどう区別するか。
+- 比較結果を SARIF でも出力するか。既存のレポートは Schema XML ファイルを指すが、遅い文には対応するソース
+  ファイルがない。
+- クエリストアは履歴を保持するため、SQL Server では、ベースラインのファイルなしで 1 つのデータベースの 2 つの
+  期間も比較できるようにするか。
+- 最初の実運用の後の、既定のしきい値。
+
+## 出典 {#sources}
+
+2026-12-26 に参照:
+
+- PostgreSQL の `pg_stat_statements`:
+  [10](https://www.postgresql.org/docs/10/pgstatstatements.html)、
+  [11](https://www.postgresql.org/docs/11/pgstatstatements.html)、
+  [12](https://www.postgresql.org/docs/12/pgstatstatements.html)、
+  [13](https://www.postgresql.org/docs/13/pgstatstatements.html)、
+  [14](https://www.postgresql.org/docs/14/pgstatstatements.html)、
+  [15](https://www.postgresql.org/docs/15/pgstatstatements.html)、
+  [16](https://www.postgresql.org/docs/16/pgstatstatements.html)、
+  [17](https://www.postgresql.org/docs/17/pgstatstatements.html)、
+  [18](https://www.postgresql.org/docs/18/pgstatstatements.html)
+  (`pg_stat_statements` が記録するのは正常に完了した文だけで、失敗した実行や中断した実行は記録しないことの
+  確認を含む)
+- SQL Server:
+  [クエリストア](https://learn.microsoft.com/en-us/sql/relational-databases/performance/monitoring-performance-by-using-the-query-store)、
+  [実行時統計](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-query-store-runtime-stats-transact-sql)、
+  [クエリ](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-query-store-query-transact-sql)、
+  [クエリテキスト](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-query-store-query-text-transact-sql)、
+  [オプション](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-database-query-store-options-transact-sql)
+
+MySQL と Oracle の記述はドキュメントと照合していません。フェーズ 3 の実装前に確認が必要です。

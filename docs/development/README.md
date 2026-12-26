@@ -51,7 +51,7 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review the proposal for one maintenance workflow with index and statistics maintenance | [Database maintenance](maintenance.md) |
 | Review the read-only preventive checks of a live database | [Database health check](database-health-check-design.md) |
 | Review the report of duplicate, redundant and unused indexes | [Index usage report](index-usage-report-design.md) |
-| Review the proposal for a report of slow queries | [Slow query report](slow-query-report.md) |
+| Review the slow query report and its baseline comparison | [Slow query report](slow-query-report.md) |
 | Review SQL splitter quoting and session policy | [SQL splitter review](sql-splitter-review.md) |
 | Review shared utility mutation and conversion rules | [Shared utility behavior](utilities.md) |
 | Review the default value migration proposal | [Default value migration](default-value-migration.md) |
