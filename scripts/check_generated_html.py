@@ -49,7 +49,7 @@ def check(root):
 
 
 if __name__ == "__main__":
-    errors, count = check(Path(__file__).resolve().parents[2] / "docs/examples/gradle-html")
+    errors, count = check(Path(__file__).resolve().parents[1] / "docs/examples/gradle-html")
     for error in errors:
         print(error, file=sys.stderr)
     if not errors:

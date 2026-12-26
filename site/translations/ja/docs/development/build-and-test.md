@@ -63,7 +63,7 @@ API ドキュメント、検索、ソース成果物、バイナリ成果物は�
 
 ```shell
 ./gradlew :sqlapp-gradle-plugin:generatePomFileForPluginMavenPublication :sqlapp-gradle-plugin:generatePomFileForSqlappPluginPluginMarkerMavenPublication :sqlapp-core:generatePomFileForMavenJavaPublication :sqlapp-core-databricks:generatePomFileForMavenJavaPublication :sqlapp-bom:generatePomFileForMavenBomPublication :sqlapp-bom:generateMetadataFileForMavenBomPublication
-python -m unittest discover -s docs/development -p test_publication_poms.py
+python -m unittest discover -s scripts -p test_publication_poms.py
 ./gradlew :sqlapp-gradle-plugin:publishAllPublicationsToNmcpRepository :sqlapp-bom:publishAllPublicationsToNmcpRepository --dry-run
 ```
 
@@ -207,7 +207,7 @@ JaCoCo レポートは、対応するモジュールの `build/reports/jacoco/` 
 ドキュメントのみの変更の場合は、リポジトリ ルートからオフライン チェッカーを実行します。このオプションのコントリビューター ツールは、Python 3.8 以降と標準ライブラリを使用します。 Java ビルドとアプリケーション ユーザーには Python は必要ありません。
 
 ```shell
-python -B docs/development/check_documentation.py
+python -B scripts/check_documentation.py
 ```
 
 チェッカーは、見出しフラグメント、重複した見出しサフィックス、閉じられたフェンスで囲まれたコード ブロックを含む、`README.md`、`CONTRIBUTING.md`、および `docs/**/*.md` のローカル インライン Markdown リンクと画像を検証します。また、`docs/README.md` からのリンクを通じて、現在のすべてのドキュメント ページにアクセスできることもチェックします。既存の `This guide has moved to` 通知を含むページは到達可能性要件から除外されますが、そのリンクは引き続きチェックされます。失敗すると、診断とゼロ以外の終了コードが生成されます。チェッカーはファイルのみを読み取り、外部 URL やデータベースにはアクセスしません。
@@ -217,7 +217,7 @@ python -B docs/development/check_documentation.py
 チェッカーを変更するときは、そのネガティブ フィクスチャと境界フィクスチャを実行します。
 
 ```shell
-python -B -m unittest discover -s docs/development -p test_check_documentation.py -v
+python -B -m unittest discover -s scripts -p test_check_documentation.py -v
 ```
 
 ## README デモ プレビューを更新する {#refresh-readme-demo-previews}
@@ -226,9 +226,9 @@ README には、実際に生成された Mermaid、変更 SQL、および移行�
 
 ```shell
 ./gradlew --init-script docs/examples/offline-html/demo.init.gradle demoSqlapp
-python -B docs/development/refresh_demo_previews.py
-python -B -m unittest discover -s docs/development -p test_refresh_demo_previews.py -v
-python -B docs/development/check_documentation.py
+python -B scripts/refresh_demo_previews.py
+python -B -m unittest discover -s scripts -p test_refresh_demo_previews.py -v
+python -B scripts/check_documentation.py
 ```
 
 Windows では、`./gradlew` を `.\gradlew.bat` に置き換えます。更新スクリプトは `build/docs` を読み取り、`docs/examples/previews` の下にある 3 つのマークされた README ブロックとテキスト ファイルを更新します。検証レポートに、同じ計画に対する予想される一致と意図的な不一致が含まれていることを確認します。入力が欠落している場合や無効なマーカーがある場合は、プレビューを書き込む前に失敗します。デモを実行したり、スクリーンショットをキャプチャしたりすることはありません。生成されたドキュメントをブラウザで個別に確認してください。
@@ -240,9 +240,9 @@ Windows では、`./gradlew` を `.\gradlew.bat` に置き換えます。更新�
 このリポジトリ ルートからオフライン チェックを実行します。
 
 ```shell
-python -B docs/development/check_generated_html.py
-python -B -m unittest discover -s docs/development -p test_check_generated_html.py -v
-python -B docs/development/check_documentation.py
+python -B scripts/check_generated_html.py
+python -B -m unittest discover -s scripts -p test_check_generated_html.py -v
+python -B scripts/check_documentation.py
 ```
 
 生成された出力チェッカーは `index.html` を必要とし、SVG XML を解析し、埋め込み XHTML を含む HTML および SVG 内のローカル `href` および `src` ファイル ターゲットをチェックします。ターゲットの欠落と、ゼロ以外の終了ステータスを持つ無効な SVG が報告されます。フラグメント、CSS リソース、JavaScript の動作、または外部 CDN の可用性は検証されません。 HTML の概要、スキーマ全体の図、順序ビューポイント、および ORDERS テーブルをブラウザーで個別に開き、外観とナビゲーションを確認します。

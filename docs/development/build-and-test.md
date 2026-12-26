@@ -71,7 +71,7 @@ and plugin marker dependency without uploading or requiring signing credentials:
 
 ```shell
 ./gradlew :sqlapp-gradle-plugin:generatePomFileForPluginMavenPublication :sqlapp-gradle-plugin:generatePomFileForSqlappPluginPluginMarkerMavenPublication :sqlapp-core:generatePomFileForMavenJavaPublication :sqlapp-core-databricks:generatePomFileForMavenJavaPublication :sqlapp-bom:generatePomFileForMavenBomPublication :sqlapp-bom:generateMetadataFileForMavenBomPublication
-python -m unittest discover -s docs/development -p test_publication_poms.py
+python -m unittest discover -s scripts -p test_publication_poms.py
 ./gradlew :sqlapp-gradle-plugin:publishAllPublicationsToNmcpRepository :sqlapp-bom:publishAllPublicationsToNmcpRepository --dry-run
 ```
 
@@ -243,7 +243,7 @@ root. This optional contributor tool uses Python 3.8 or later and the standard
 library; Java builds and application users do not require Python.
 
 ```shell
-python -B docs/development/check_documentation.py
+python -B scripts/check_documentation.py
 ```
 
 The checker validates local inline Markdown links and images in `README.md`,
@@ -264,7 +264,7 @@ examples.
 When changing the checker, run its negative and boundary fixtures:
 
 ```shell
-python -B -m unittest discover -s docs/development -p test_check_documentation.py -v
+python -B -m unittest discover -s scripts -p test_check_documentation.py -v
 ```
 
 ## Refresh README demo previews
@@ -275,9 +275,9 @@ the saved previews with the optional Python contributor tool:
 
 ```shell
 ./gradlew --init-script docs/examples/offline-html/demo.init.gradle demoSqlapp
-python -B docs/development/refresh_demo_previews.py
-python -B -m unittest discover -s docs/development -p test_refresh_demo_previews.py -v
-python -B docs/development/check_documentation.py
+python -B scripts/refresh_demo_previews.py
+python -B -m unittest discover -s scripts -p test_refresh_demo_previews.py -v
+python -B scripts/check_documentation.py
 ```
 
 On Windows, replace `./gradlew` with `.\gradlew.bat`. The refresh script reads
@@ -300,9 +300,9 @@ output as well.
 Run the offline checks from this repository root:
 
 ```shell
-python -B docs/development/check_generated_html.py
-python -B -m unittest discover -s docs/development -p test_check_generated_html.py -v
-python -B docs/development/check_documentation.py
+python -B scripts/check_generated_html.py
+python -B -m unittest discover -s scripts -p test_check_generated_html.py -v
+python -B scripts/check_documentation.py
 ```
 
 The generated-output checker requires `index.html`, parses SVG XML, and checks
