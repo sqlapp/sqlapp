@@ -12,6 +12,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.UUID;
 
@@ -28,6 +30,8 @@ import dev.sqlapp.data.db.slowquery.SlowQueryAggregation;
 import dev.sqlapp.data.db.slowquery.SlowQueryReport;
 import dev.sqlapp.data.db.slowquery.SlowQuerySource;
 import dev.sqlapp.data.db.slowquery.SlowQueryStatement;
+import dev.sqlapp.data.db.slowquery.SlowQueryStatementComparison;
+import dev.sqlapp.data.db.slowquery.StatementMatchKind;
 import dev.sqlapp.data.db.slowquery.StatementTextStatus;
 
 /**
@@ -203,6 +207,101 @@ class SqlServerSlowQueryDockerTest {
 			roCmd.run();
 			assertFalse(roCmd.getReport().complete());
 			assertEquals("READ_ONLY", roCmd.getReport().sourceDetails().get("actualState"));
+		}
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "mcr.microsoft.com/mssql/server:2019-latest",
+			"mcr.microsoft.com/mssql/server:2022-latest" })
+	void comparesOnlyIntervalsAfterTheBaseline(String image) throws Exception {
+		try (MSSQLServerContainer container = new MSSQLServerContainer(image).acceptLicense()) {
+			container.start();
+			try (Connection master = container.createConnection(""); Statement st = master.createStatement()) {
+				st.execute("CREATE DATABASE SQ_COMPARE");
+			}
+			SQLServerDataSource ds = dataSource(container, "SQ_COMPARE", container.getUsername(),
+					container.getPassword());
+			Path baselineJson = tempDir.resolve("baseline.json");
+			Path currentJson = tempDir.resolve("current.json");
+			try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
+				st.execute("ALTER DATABASE CURRENT SET QUERY_STORE = ON (OPERATION_MODE = READ_WRITE, "
+						+ "QUERY_CAPTURE_MODE = ALL, INTERVAL_LENGTH_MINUTES = 1)");
+				st.execute("CREATE TABLE dbo.orders (id int PRIMARY KEY)");
+				st.execute("CREATE PROCEDURE dbo.usp_count AS BEGIN SELECT COUNT(*) FROM dbo.orders; END");
+
+				// Keep the baseline and the first comparison inside one interval
+				waitForSecondOfMinute(st, 0, 35);
+				executeCount(st, 7);
+				ReportSlowQueriesCommand baseline = new ReportSlowQueriesCommand();
+				baseline.setDataSource(ds);
+				baseline.setReportFile(baselineJson.toFile());
+				baseline.run();
+				assertEquals(7L, countExecutions(baseline.getReport()));
+
+				ReportSlowQueriesCommand tooEarly = new ReportSlowQueriesCommand();
+				tooEarly.setDataSource(ds);
+				tooEarly.setBaselineReportFile(baselineJson.toFile());
+				tooEarly.setReportFile(currentJson.toFile());
+				CommandException ex = assertThrows(CommandException.class, tooEarly::run);
+				assertTrue(ex.getMessage().contains("No Query Store interval"), ex.getMessage());
+				assertFalse(Files.exists(currentJson));
+
+				waitForNextMinute(st);
+				executeCount(st, 3);
+				ReportSlowQueriesCommand current = new ReportSlowQueriesCommand();
+				current.setDataSource(ds);
+				current.setBaselineReportFile(baselineJson.toFile());
+				current.setReportFile(currentJson.toFile());
+				current.run();
+
+				assertTrue(current.getComparison().sameDatabase());
+				assertFalse(current.getReport().periodStart().isBefore(baseline.getReport().periodEnd()));
+				assertEquals(3L, countExecutions(current.getReport()), "baseline executions must not be counted again");
+				SlowQueryStatementComparison compared = current.getComparison().statements().stream()
+						.filter(s -> s.module() != null && "dbo.usp_count".equals(s.module().displayName()))
+						.findFirst().orElseThrow();
+				assertEquals(StatementMatchKind.MATCHED_BY_IDENTIFIER, compared.matchKind());
+				assertEquals(7L, compared.baselineExecutions());
+				assertEquals(3L, compared.currentExecutions());
+			}
+		}
+	}
+
+	private static void executeCount(Statement st, int times) throws SQLException {
+		for (int i = 0; i < times; i++) {
+			st.execute("EXEC dbo.usp_count");
+		}
+		st.execute("EXEC sp_query_store_flush_db");
+	}
+
+	private static long countExecutions(SlowQueryReport report) {
+		return report.statements().stream()
+				.filter(s -> s.module() != null && "dbo.usp_count".equals(s.module().displayName()))
+				.mapToLong(SlowQueryStatement::executions).sum();
+	}
+
+	private static int secondOfMinute(Statement st) throws SQLException {
+		try (ResultSet rs = st.executeQuery("SELECT DATEPART(second, SYSUTCDATETIME())")) {
+			rs.next();
+			return rs.getInt(1);
+		}
+	}
+
+	private static void waitForSecondOfMinute(Statement st, int from, int to) throws Exception {
+		int second = secondOfMinute(st);
+		while (second < from || second > to) {
+			Thread.sleep(500);
+			second = secondOfMinute(st);
+		}
+	}
+
+	private static void waitForNextMinute(Statement st) throws Exception {
+		int previous = secondOfMinute(st);
+		int second = previous;
+		while (second >= previous) {
+			previous = second;
+			Thread.sleep(500);
+			second = secondOfMinute(st);
 		}
 	}
 

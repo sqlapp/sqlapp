@@ -1,10 +1,10 @@
 # Slow query report
 
-Status: proposed (2026-12-26). Phase 1 is implemented (2026-12-26) for
-PostgreSQL 10+ (`pg_stat_statements`) and SQL Server 2016+ (Query Store); see
-the [slow query report guide](../gradle-plugin/slow-query-report.md). Phases 2
-to 4 (baseline comparison, MySQL/Oracle and schema context) are not
-implemented.
+Status: proposed (2026-12-26). Phases 1 and 2 are implemented (2026-12-26) for
+PostgreSQL 10+ (`pg_stat_statements`) and SQL Server 2016+ (Query Store),
+including baseline comparison and `failOnRegression`; see the
+[slow query report guide](../gradle-plugin/slow-query-report.md). Phases 3 and
+4 (MySQL/Oracle and schema context) are not implemented.
 
 `reportSlowQueries` reads the statement statistics that a database already
 collects and reports the statements that cost the most time. A later phase
@@ -289,7 +289,15 @@ other one hour; a warning is shown when one period is more than twice as long as
 the other.
 
 The comparison is an error when the product, `source` or `aggregation` differs, or
-when the baseline has an unsupported format version.
+when the baseline has an unsupported format version. It is also an error when an
+output file is the baseline file: the next run would compare against the values
+that regressed.
+
+An incomplete database identity is never read as "another database". For
+cumulative sources the comparison is an error, unless the known parts or the
+major versions show that the databases differ, because values that needed a
+subtraction would hide a regression. For sources with intervals, overlapping
+periods are an error in the same case.
 
 For sources with intervals, two reports of the same database must not count the
 same executions twice. The current period then starts with the first interval

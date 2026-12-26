@@ -2,7 +2,10 @@
 package dev.sqlapp.data.db.slowquery;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Objects;
+
+import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 
 /**
  * Options for reading slow query statistics from a database.
@@ -14,9 +17,15 @@ import java.util.Objects;
  *                         ordered by total time
  * @param statementText    whether to include masked SQL text or identifiers only
  * @param statementTimeout timeout of each catalog query
+ * @param minIntervalStart optional lower bound (inclusive) for interval starts
+ *                         when comparing against a baseline on the same
+ *                         database
+ * @param baselineIdentity optional database identity of the baseline report;
+ *                         {@code minIntervalStart} is applied only when the
+ *                         connected database matches this identity
  */
 public record SlowQueryReadOptions(Duration window, int maxStatements, StatementTextMode statementText,
-		Duration statementTimeout) {
+		Duration statementTimeout, Instant minIntervalStart, DatabaseIdentity baselineIdentity) {
 
 	/** Default window for interval sources (24 hours). */
 	public static final Duration DEFAULT_WINDOW = Duration.ofHours(24);
@@ -39,12 +48,17 @@ public record SlowQueryReadOptions(Duration window, int maxStatements, Statement
 		}
 	}
 
+	public SlowQueryReadOptions(Duration window, int maxStatements, StatementTextMode statementText,
+			Duration statementTimeout) {
+		this(window, maxStatements, statementText, statementTimeout, null, null);
+	}
+
 	/**
 	 * @return default options
 	 */
 	public static SlowQueryReadOptions defaults() {
 		return new SlowQueryReadOptions(null, DEFAULT_MAX_STATEMENTS, StatementTextMode.MASKED,
-				DEFAULT_STATEMENT_TIMEOUT);
+				DEFAULT_STATEMENT_TIMEOUT, null, null);
 	}
 
 	/**

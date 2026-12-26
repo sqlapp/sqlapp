@@ -13,9 +13,12 @@ import java.util.Locale;
 import java.util.Map;
 
 import dev.sqlapp.data.db.slowquery.HiddenStatementsSummary;
+import dev.sqlapp.data.db.slowquery.SlowQueryComparison;
 import dev.sqlapp.data.db.slowquery.SlowQueryReport;
 import dev.sqlapp.data.db.slowquery.SlowQuerySource;
 import dev.sqlapp.data.db.slowquery.SlowQueryStatement;
+import dev.sqlapp.data.db.slowquery.SlowQueryStatementComparison;
+import dev.sqlapp.data.db.slowquery.StatementComparisonStatus;
 
 /**
  * Renders {@link SlowQueryReport} as a self-contained HTML report with escaped
@@ -33,18 +36,34 @@ public final class SlowQueryReportHtmlWriter {
 	 * when needed.
 	 */
 	public static void write(SlowQueryReport report, File file, int limit) throws IOException {
+		write(report, null, file, limit);
+	}
+
+	/**
+	 * Writes the HTML report (with optional comparison section) to {@code file} in
+	 * UTF-8, creating parent directories when needed.
+	 */
+	public static void write(SlowQueryReport report, SlowQueryComparison comparison, File file, int limit)
+			throws IOException {
 		Path path = file.toPath();
 		Path parent = path.getParent();
 		if (parent != null) {
 			Files.createDirectories(parent);
 		}
-		Files.writeString(path, toHtml(report, limit), StandardCharsets.UTF_8);
+		Files.writeString(path, toHtml(report, comparison, limit), StandardCharsets.UTF_8);
 	}
 
 	/**
 	 * Renders {@code report} to HTML.
 	 */
 	public static String toHtml(SlowQueryReport report, int limit) {
+		return toHtml(report, null, limit);
+	}
+
+	/**
+	 * Renders {@code report} and optional {@code comparison} to HTML.
+	 */
+	public static String toHtml(SlowQueryReport report, SlowQueryComparison comparison, int limit) {
 		int effectiveLimit = Math.max(1, limit);
 		StringBuilder sb = new StringBuilder(4096);
 		sb.append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n");
@@ -112,6 +131,10 @@ public final class SlowQueryReportHtmlWriter {
 		}
 		sb.append("</table>\n");
 
+		if (comparison != null) {
+			appendComparisonSection(sb, comparison, effectiveLimit);
+		}
+
 		if (report.statements().isEmpty()) {
 			sb.append("<p>No statements recorded in the measured period.</p>\n");
 		} else {
@@ -168,6 +191,89 @@ public final class SlowQueryReportHtmlWriter {
 			sb.append("<td class=\"num\">").append(formatNullableLong(s.totalLogicalReads())).append("</td>");
 			sb.append("<td class=\"num\">").append(formatAbortedFailed(s)).append("</td>");
 			sb.append("<td>").append(escapeHtml(formatContext(s))).append("</td>");
+			sb.append("<td>");
+			if (s.maskedText() != null) {
+				sb.append("<pre class=\"sql\">").append(escapeHtml(s.maskedText())).append("</pre>");
+			} else {
+				sb.append("<span class=\"muted\">[").append(escapeHtml(s.textStatus().name())).append("]</span>");
+			}
+			sb.append("</td></tr>\n");
+		}
+		sb.append("</tbody>\n</table>\n");
+	}
+
+	private static void appendComparisonSection(StringBuilder sb, SlowQueryComparison c, int limit) {
+		sb.append("<h2>Comparison against Baseline</h2>\n");
+		if (!c.warnings().isEmpty()) {
+			sb.append("<div class=\"banner\">\n<strong>Comparison warnings</strong>\n<ul>\n");
+			for (String warning : c.warnings()) {
+				sb.append("<li>").append(escapeHtml(warning)).append("</li>\n");
+			}
+			sb.append("</ul>\n</div>\n");
+		}
+		sb.append("<table class=\"meta\">\n");
+		appendMetaRow(sb, "Baseline Period",
+				(c.baselinePeriodStart() != null ? c.baselinePeriodStart().toString() : "unknown") + " .. "
+						+ c.baselinePeriodEnd() + " (length: "
+						+ (c.baselineDuration() != null ? c.baselineDuration().toString() : "unknown") + ")");
+		appendMetaRow(sb, "Current Period",
+				(c.currentPeriodStart() != null ? c.currentPeriodStart().toString() : "unknown") + " .. "
+						+ c.currentPeriodEnd() + " (length: "
+						+ (c.currentDuration() != null ? c.currentDuration().toString() : "unknown") + ")");
+		appendMetaRow(sb, "Thresholds",
+				"ratio >= " + c.options().regressionRatio() + ", minExecutions >= "
+						+ c.options().regressionMinExecutions() + ", minTotalTime >= "
+						+ c.options().regressionMinTotalTime());
+		appendMetaRow(sb, "Summary",
+				"regressions=" + c.regressionCount() + ", belowMinimum=" + c.belowMinimumCount() + ", notComparable="
+						+ c.notComparableCount() + ", onlyInCurrent=" + c.onlyInCurrentCount() + ", onlyInBaseline="
+						+ c.onlyInBaselineCount());
+		sb.append("</table>\n");
+
+		List<SlowQueryStatementComparison> notable = c.statements().stream()
+				.filter(s -> s.status() == StatementComparisonStatus.REGRESSION
+						|| s.status() == StatementComparisonStatus.BELOW_MINIMUM
+						|| s.status() == StatementComparisonStatus.NOT_COMPARABLE)
+				.limit(limit).toList();
+		if (notable.isEmpty()) {
+			sb.append("<p>No regressions, below-minimum slowdowns or non-comparable statements.</p>\n");
+			return;
+		}
+		sb.append("<table class=\"ranking\">\n<thead><tr>");
+		sb.append("<th>Status</th><th>Match</th><th>Identifier</th>");
+		sb.append("<th>Baseline Mean (ms) / Calls</th><th>Current Mean (ms) / Calls</th>");
+		sb.append("<th>Ratio</th><th>Current Total (ms)</th><th>Reset / Period Start</th>");
+		sb.append("<th>Notes</th><th>SQL (masked)</th>");
+		sb.append("</tr></thead>\n<tbody>\n");
+		for (SlowQueryStatementComparison s : notable) {
+			sb.append("<tr>");
+			sb.append("<td><strong>").append(escapeHtml(s.status().name())).append("</strong></td>");
+			sb.append("<td>").append(escapeHtml(s.matchKind().name())).append("</td>");
+			sb.append("<td><code>").append(escapeHtml(s.identifier())).append("</code></td>");
+			sb.append("<td class=\"num\">").append(formatNullableMs(s.baselineMeanTimeMs())).append(" / ")
+					.append(formatNullableLong(s.baselineExecutions())).append("</td>");
+			sb.append("<td class=\"num\">").append(formatNullableMs(s.currentMeanTimeMs())).append(" / ")
+					.append(formatNullableLong(s.currentExecutions())).append("</td>");
+			sb.append("<td class=\"num\">")
+					.append(s.meanTimeRatio() != null ? String.format(Locale.ROOT, "%.2fx", s.meanTimeRatio())
+							: "<span class=\"muted\">" + NOT_AVAILABLE + "</span>")
+					.append("</td>");
+			sb.append("<td class=\"num\">").append(formatNullableMs(s.currentTotalTimeMs())).append("</td>");
+			String resetInfo = (s.resetOccurred() ? "reset; " : "")
+					+ (s.currentPeriodStart() != null ? s.currentPeriodStart().toString() : "unknown");
+			sb.append("<td>").append(escapeHtml(resetInfo)).append("</td>");
+			StringBuilder notes = new StringBuilder();
+			if (s.estimate()) {
+				notes.append("estimate");
+			}
+			if (s.note() != null) {
+				if (!notes.isEmpty()) {
+					notes.append("; ");
+				}
+				notes.append(s.note());
+			}
+			sb.append("<td>").append(notes.isEmpty() ? "<span class=\"muted\">-</span>" : escapeHtml(notes.toString()))
+					.append("</td>");
 			sb.append("<td>");
 			if (s.maskedText() != null) {
 				sb.append("<pre class=\"sql\">").append(escapeHtml(s.maskedText())).append("</pre>");

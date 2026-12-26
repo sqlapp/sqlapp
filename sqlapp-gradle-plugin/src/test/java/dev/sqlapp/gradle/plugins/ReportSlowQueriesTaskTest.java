@@ -28,25 +28,39 @@ class ReportSlowQueriesTaskTest {
 		assertEquals(5000, task.getMaxStatements().get());
 		assertEquals("MASKED", task.getStatementText().get());
 		assertEquals("PT60S", task.getStatementTimeout().get());
+		assertEquals(1.5, task.getRegressionRatio().get());
+		assertEquals(10L, task.getRegressionMinExecutions().get());
+		assertEquals("PT1S", task.getRegressionMinTotalTime().get());
+		assertEquals(false, task.getFailOnRegression().get());
 
 		task.getReportFile().set(project.file("build/slow.json"));
 		task.getHtmlReportFile().set(project.file("build/slow.html"));
+		task.getBaselineReportFile().set(project.file("build/baseline.json"));
 		task.getLimit().set(10);
 		task.getWindow().set("PT6H");
 		task.getMaxStatements().set(1000);
 		task.getStatementText().set("NONE");
 		task.getStatementTimeout().set("PT30S");
+		task.getRegressionRatio().set(2.0);
+		task.getRegressionMinExecutions().set(5L);
+		task.getRegressionMinTotalTime().set("PT2S");
+		task.getFailOnRegression().set(true);
 
 		ReportSlowQueriesCommand command = task.createCommand();
 		task.beforeRun(command);
 
 		assertEquals(project.file("build/slow.json"), command.getReportFile());
 		assertEquals(project.file("build/slow.html"), command.getHtmlReportFile());
+		assertEquals(project.file("build/baseline.json"), command.getBaselineReportFile());
 		assertEquals(10, command.getLimit());
 		assertEquals(Duration.ofHours(6), command.getWindow());
 		assertEquals(1000, command.getMaxStatements());
 		assertEquals(StatementTextMode.NONE, command.getStatementText());
 		assertEquals(Duration.ofSeconds(30), command.getStatementTimeout());
+		assertEquals(2.0, command.getRegressionRatio());
+		assertEquals(5L, command.getRegressionMinExecutions());
+		assertEquals(Duration.ofSeconds(2), command.getRegressionMinTotalTime());
+		assertEquals(true, command.isFailOnRegression());
 	}
 
 	@Test

@@ -47,6 +47,50 @@ The task covers the connected database only. At least one of `reportFile` or
 | `maxStatements` | `--max-statements` | `5000` | Maximum statements kept in the JSON report, ordered by total time. |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` or `NONE`. Literals are never written. |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | ISO-8601 timeout for each catalog query. |
+| `baselineReportFile` | `--baseline-report-file` | none | Earlier JSON report to compare against. |
+| `regressionRatio` | `--regression-ratio` | `1.5` | Mean time ratio threshold (`current / baseline >= regressionRatio`). |
+| `regressionMinExecutions` | `--regression-min-executions` | `10` | Minimum executions required on both baseline and current sides. |
+| `regressionMinTotalTime` | `--regression-min-total-time` | `PT1S` | ISO-8601 minimum current total time for regression detection. |
+| `failOnRegression` | `--fail-on-regression` | `false` | Fail the task after writing reports when any regression is detected. |
+
+## Comparing against a baseline
+
+Pass `baselineReportFile` to compare the current run against an earlier JSON
+report of the same database product, source and aggregation:
+
+```groovy
+tasks.named('reportSlowQueries') {
+    dataSource { ... }
+    baselineReportFile = file('reports/before-release.json')
+    reportFile = layout.buildDirectory.file('reports/after-release.json')
+    htmlReportFile = layout.buildDirectory.file('reports/after-release.html')
+    failOnRegression = true
+}
+```
+
+- A statement is classified as `REGRESSION` when it reaches all three
+  thresholds (`>=`). Statements that reach `regressionRatio` but fall below
+  `regressionMinExecutions` or `regressionMinTotalTime` are listed separately
+  as `BELOW_MINIMUM` and do not fail the task. Lower `regressionMinExecutions`
+  for infrequent batch queries.
+- When `failOnRegression` is `true`, the JSON and HTML reports are written
+  before the task fails so the evidence is preserved.
+- On cumulative sources (PostgreSQL), differences are computed from the
+  baseline unless a reset (`stats_reset` or per-entry `stats_since`) occurred,
+  in which case current values are used as-is and `resetOccurred` is recorded.
+- On interval sources (SQL Server Query Store) for the same database, the
+  current run automatically starts at the first interval at or after the
+  baseline end to avoid double-counting executions, and fails when no interval
+  is left.
+- `reportFile` and `htmlReportFile` must not be the baseline file. The task
+  fails before it reads the database instead of overwriting the baseline.
+- On PostgreSQL the reporting role must be able to execute
+  `pg_control_system()`, which identifies the server and is allowed by default.
+  When the identity is missing from a report and nothing else shows that the
+  databases differ, the comparison fails instead of comparing cumulative values
+  without subtraction. Grant
+  `EXECUTE ON FUNCTION pg_catalog.pg_control_system()` to the role and, when the
+  identity is missing from the baseline, create a new baseline.
 
 ## Literal masking and privacy
 

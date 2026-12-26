@@ -7,7 +7,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -85,19 +84,46 @@ public class SqlServerSlowQueryReader implements SlowQueryReader {
 					+ "(On SQL Server 2016: ALTER DATABASE CURRENT SET QUERY_STORE CLEAR ALL;)");
 		}
 
-		Duration window = options.effectiveWindow();
 		Instant windowEnd = qsOptions.reportedAt();
-		Instant windowStart = windowEnd.minus(window);
+		DatabaseIdentity identity = identify(connection);
+		boolean baselineFloorApplied = isBaselineOfSameDatabase(options, identity);
+		Instant windowStart = windowStart(options, identity, windowEnd);
 
 		IntervalBounds bounds = readIntervalBounds(connection, windowStart, windowEnd,
 				options.statementTimeoutSeconds());
+		if (baselineFloorApplied && !bounds.hasSelectedIntervals()) {
+			throw new SlowQueryException(
+					"No Query Store interval starts at or after the baseline period end (" + windowStart + ").");
+		}
 		List<AggregatedTextRow> rows = bounds.hasSelectedIntervals()
 				? readAggregatedRows(connection, windowStart, windowEnd, options.statementText(),
 						options.statementTimeoutSeconds())
 				: List.of();
 
-		DatabaseIdentity identity = identify(connection);
 		return buildReport(qsOptions, bounds, windowStart, windowEnd, identity, rows, options);
+	}
+
+	/**
+	 * Start of the window: {@code window} before now, or the end of the baseline
+	 * period when that is later and the baseline is of the same database, so that no
+	 * execution is counted in both reports. Package-private for unit testing without
+	 * a database.
+	 */
+	static Instant windowStart(SlowQueryReadOptions options, DatabaseIdentity identity, Instant windowEnd) {
+		Instant windowStart = windowEnd.minus(options.effectiveWindow());
+		if (isBaselineOfSameDatabase(options, identity) && options.minIntervalStart().isAfter(windowStart)) {
+			windowStart = options.minIntervalStart();
+		}
+		if (!windowStart.isBefore(windowEnd)) {
+			throw new SlowQueryException(
+					"No Query Store interval is left after the baseline period end (" + windowStart + ").");
+		}
+		return windowStart;
+	}
+
+	private static boolean isBaselineOfSameDatabase(SlowQueryReadOptions options, DatabaseIdentity identity) {
+		return options.minIntervalStart() != null && options.baselineIdentity() != null
+				&& options.baselineIdentity().isSameAs(identity);
 	}
 
 	/**

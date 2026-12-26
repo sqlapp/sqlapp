@@ -116,6 +116,53 @@ class PostgresSlowQueryDockerTest {
 			assertNotNull(limitedReport.hiddenStatements());
 			assertTrue(limitedReport.hiddenStatements().count() > 0);
 			assertTrue(limitedReport.statements().stream().noneMatch(s -> s.identifier() == null));
+
+			// 6. Baseline comparison against earlier JSON report (Phase 2)
+			try (Connection conn = adminDs.getConnection(); Statement st = conn.createStatement()) {
+				for (int i = 0; i < 5; i++) {
+					st.execute("SELECT email FROM public.orders WHERE email = 'SECRET_PG_EMAIL_001' AND amount = 998877");
+				}
+			}
+			Path comparedJson = tempDir.resolve("pg-compared-" + image.replace(':', '_') + ".json");
+			Path comparedHtml = tempDir.resolve("pg-compared-" + image.replace(':', '_') + ".html");
+			ReportSlowQueriesCommand compareCmd = new ReportSlowQueriesCommand();
+			compareCmd.setDataSource(adminDs);
+			compareCmd.setBaselineReportFile(jsonFile.toFile());
+			compareCmd.setReportFile(comparedJson.toFile());
+			compareCmd.setHtmlReportFile(comparedHtml.toFile());
+			compareCmd.setRegressionMinExecutions(1);
+			compareCmd.setRegressionMinTotalTime(Duration.ZERO);
+			compareCmd.run();
+
+			assertNotNull(compareCmd.getComparison());
+			assertTrue(compareCmd.getComparison().sameDatabase());
+			assertTrue(compareCmd.getComparison().sameMajorVersion());
+			String comparedJsonText = Files.readString(comparedJson, StandardCharsets.UTF_8);
+			String comparedHtmlText = Files.readString(comparedHtml, StandardCharsets.UTF_8);
+			assertTrue(comparedJsonText.contains("\"comparison\""));
+			assertTrue(comparedHtmlText.contains("Comparison against Baseline"));
+			assertFalse(comparedJsonText.contains("SECRET_PG_EMAIL_001"));
+			assertFalse(comparedHtmlText.contains("SECRET_PG_EMAIL_001"));
+
+			// 7. A role that cannot read the system identifier must not compare without subtraction
+			try (Connection conn = adminDs.getConnection(); Statement st = conn.createStatement()) {
+				st.execute("REVOKE EXECUTE ON FUNCTION pg_catalog.pg_control_system() FROM PUBLIC");
+			}
+			Path unknownJson = tempDir.resolve("pg-unknown-" + image.replace(':', '_') + ".json");
+			ReportSlowQueriesCommand unknownCmd = new ReportSlowQueriesCommand();
+			unknownCmd.setDataSource(limitedDs);
+			unknownCmd.setBaselineReportFile(jsonFile.toFile());
+			unknownCmd.setReportFile(unknownJson.toFile());
+			CommandException unknownEx = assertThrows(CommandException.class, unknownCmd::run);
+			assertTrue(unknownEx.getMessage().contains("pg_control_system()"), unknownEx.getMessage());
+			assertFalse(Files.exists(unknownJson));
+
+			// The grant named in the message is sufficient
+			try (Connection conn = adminDs.getConnection(); Statement st = conn.createStatement()) {
+				st.execute("GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO limited_reader");
+			}
+			unknownCmd.run();
+			assertTrue(unknownCmd.getComparison().sameDatabase());
 		}
 	}
 

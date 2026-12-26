@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
@@ -18,6 +19,7 @@ import dev.sqlapp.data.db.dialect.sqlserver.slowquery.SqlServerSlowQueryReader.I
 import dev.sqlapp.data.db.dialect.sqlserver.slowquery.SqlServerSlowQueryReader.QueryStoreOptions;
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.slowquery.SlowQueryAggregation;
+import dev.sqlapp.data.db.slowquery.SlowQueryException;
 import dev.sqlapp.data.db.slowquery.SlowQueryReadOptions;
 import dev.sqlapp.data.db.slowquery.SlowQueryReport;
 import dev.sqlapp.data.db.slowquery.SlowQuerySource;
@@ -102,6 +104,33 @@ class SqlServerSlowQueryReaderTest {
 		long unresolvedCount = report.statements().stream()
 				.filter(s -> s.module() != null && !s.module().resolved()).count();
 		assertEquals(2, unresolvedCount);
+	}
+
+	@Test
+	void startsWindowAtBaselineEndOnlyForTheSameDatabase() {
+		DatabaseIdentity db = new DatabaseIdentity("sqlserver-db:guid:sales", "srv", "sqlserver");
+		DatabaseIdentity other = new DatabaseIdentity("sqlserver-db:guid2:sales", "srv", "sqlserver");
+		Instant now = Instant.parse("2026-12-26T12:00:00Z");
+		Instant windowStart = Instant.parse("2026-12-25T12:00:00Z"); // default 24 hours
+		Instant recent = Instant.parse("2026-12-26T06:00:00Z");
+
+		assertEquals(windowStart, SqlServerSlowQueryReader.windowStart(SlowQueryReadOptions.defaults(), db, now));
+		assertEquals(recent, SqlServerSlowQueryReader.windowStart(withBaseline(recent, db), db, now));
+		// A baseline that ended before the window does not extend the window
+		assertEquals(windowStart,
+				SqlServerSlowQueryReader.windowStart(withBaseline(windowStart.minusSeconds(60), db), db, now));
+		assertEquals(windowStart, SqlServerSlowQueryReader.windowStart(withBaseline(recent, other), db, now));
+		assertEquals(windowStart, SqlServerSlowQueryReader.windowStart(withBaseline(recent, DatabaseIdentity.UNKNOWN),
+				DatabaseIdentity.UNKNOWN, now));
+		// Nothing is left when the baseline ends now
+		assertThrows(SlowQueryException.class,
+				() -> SqlServerSlowQueryReader.windowStart(withBaseline(now, db), db, now));
+	}
+
+	private static SlowQueryReadOptions withBaseline(Instant periodEnd, DatabaseIdentity identity) {
+		SlowQueryReadOptions d = SlowQueryReadOptions.defaults();
+		return new SlowQueryReadOptions(d.window(), d.maxStatements(), d.statementText(), d.statementTimeout(),
+				periodEnd, identity);
 	}
 
 	@Test

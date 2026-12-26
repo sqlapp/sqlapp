@@ -11,25 +11,32 @@ import org.gradle.api.file.ProjectLayout;
 import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
+import org.gradle.api.tasks.InputFile;
 import org.gradle.api.tasks.Optional;
 import org.gradle.api.tasks.OutputFile;
+import org.gradle.api.tasks.PathSensitive;
+import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.api.tasks.options.Option;
 import org.gradle.work.DisableCachingByDefault;
 
 import dev.sqlapp.data.db.command.slowquery.ReportSlowQueriesCommand;
+import dev.sqlapp.data.db.slowquery.SlowQueryComparisonOptions;
 import dev.sqlapp.data.db.slowquery.SlowQueryReadOptions;
 import dev.sqlapp.data.db.slowquery.StatementTextMode;
 import dev.sqlapp.gradle.plugins.properties.OptionalDataSourceTaskProperty;
 
 /**
  * Reads statement execution statistics from the database and writes a JSON
- * and/or HTML slow query report.
+ * and/or HTML slow query report, optionally comparing against an earlier
+ * baseline JSON report.
  *
  * <pre>
  * reportSlowQueries {
  *     dataSource { ... }
  *     reportFile = layout.buildDirectory.file("reports/slow-queries.json")
  *     htmlReportFile = layout.buildDirectory.file("reports/slow-queries.html")
+ *     // baselineReportFile = file("reports/baseline.json")
+ *     // failOnRegression = true
  * }
  * </pre>
  */
@@ -45,6 +52,10 @@ public abstract class ReportSlowQueriesTask extends AbstractDbTask<ReportSlowQue
 		getMaxStatements().convention(SlowQueryReadOptions.DEFAULT_MAX_STATEMENTS);
 		getStatementText().convention(StatementTextMode.MASKED.name());
 		getStatementTimeout().convention("PT60S");
+		getRegressionRatio().convention(SlowQueryComparisonOptions.DEFAULT_REGRESSION_RATIO);
+		getRegressionMinExecutions().convention(SlowQueryComparisonOptions.DEFAULT_REGRESSION_MIN_EXECUTIONS);
+		getRegressionMinTotalTime().convention("PT1S");
+		getFailOnRegression().convention(false);
 		getDataSource().getApplicationName().convention("sqlapp-" + getName());
 	}
 
@@ -61,6 +72,12 @@ public abstract class ReportSlowQueriesTask extends AbstractDbTask<ReportSlowQue
 	@OutputFile
 	@Optional
 	public abstract RegularFileProperty getHtmlReportFile();
+
+	/** Optional earlier JSON report to compare against. */
+	@InputFile
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
+	public abstract RegularFileProperty getBaselineReportFile();
 
 	/** Statements shown for each ranking in the HTML report and console output. */
 	@Input
@@ -86,6 +103,22 @@ public abstract class ReportSlowQueriesTask extends AbstractDbTask<ReportSlowQue
 	@Input
 	public abstract Property<String> getStatementTimeout();
 
+	/** Mean time ratio threshold for regression detection (default {@code 1.5}). */
+	@Input
+	public abstract Property<Double> getRegressionRatio();
+
+	/** Minimum executions required on both baseline and current sides (default {@code 10}). */
+	@Input
+	public abstract Property<Long> getRegressionMinExecutions();
+
+	/** ISO-8601 minimum current total time for regression detection (default {@code PT1S}). */
+	@Input
+	public abstract Property<String> getRegressionMinTotalTime();
+
+	/** Fail the task after writing reports if any regression is detected (default {@code false}). */
+	@Input
+	public abstract Property<Boolean> getFailOnRegression();
+
 	@Option(option = "report-file", description = "JSON slow query report file to write")
 	public void setReportFileOption(String path) {
 		getReportFile().set(getProjectLayout().getProjectDirectory().file(path));
@@ -94,6 +127,11 @@ public abstract class ReportSlowQueriesTask extends AbstractDbTask<ReportSlowQue
 	@Option(option = "html-report-file", description = "HTML slow query report file to write")
 	public void setHtmlReportFileOption(String path) {
 		getHtmlReportFile().set(getProjectLayout().getProjectDirectory().file(path));
+	}
+
+	@Option(option = "baseline-report-file", description = "Earlier JSON slow query report file to compare against")
+	public void setBaselineReportFileOption(String path) {
+		getBaselineReportFile().set(getProjectLayout().getProjectDirectory().file(path));
 	}
 
 	@Option(option = "limit", description = "Statements shown per ranking in HTML and console output")
@@ -121,6 +159,26 @@ public abstract class ReportSlowQueriesTask extends AbstractDbTask<ReportSlowQue
 		getStatementTimeout().set(value);
 	}
 
+	@Option(option = "regression-ratio", description = "Mean time ratio threshold (default 1.5)")
+	public void setRegressionRatioOption(String value) {
+		getRegressionRatio().set(Double.parseDouble(value.trim()));
+	}
+
+	@Option(option = "regression-min-executions", description = "Minimum executions on both sides (default 10)")
+	public void setRegressionMinExecutionsOption(String value) {
+		getRegressionMinExecutions().set(Long.parseLong(value.trim()));
+	}
+
+	@Option(option = "regression-min-total-time", description = "ISO-8601 minimum current total time (default PT1S)")
+	public void setRegressionMinTotalTimeOption(String value) {
+		getRegressionMinTotalTime().set(value);
+	}
+
+	@Option(option = "fail-on-regression", description = "Fail after writing reports when regressions are detected")
+	public void setFailOnRegressionOption(boolean value) {
+		getFailOnRegression().set(value);
+	}
+
 	@Override
 	protected ReportSlowQueriesCommand createCommand() {
 		return new ReportSlowQueriesCommand();
@@ -133,6 +191,9 @@ public abstract class ReportSlowQueriesTask extends AbstractDbTask<ReportSlowQue
 		}
 		if (getHtmlReportFile().isPresent()) {
 			command.setHtmlReportFile(getHtmlReportFile().get().getAsFile());
+		}
+		if (getBaselineReportFile().isPresent()) {
+			command.setBaselineReportFile(getBaselineReportFile().get().getAsFile());
 		}
 		command.setLimit(getLimit().get());
 		if (getWindow().isPresent()) {
@@ -148,5 +209,9 @@ public abstract class ReportSlowQueriesTask extends AbstractDbTask<ReportSlowQue
 					e);
 		}
 		command.setStatementTimeout(Duration.parse(getStatementTimeout().get().trim()));
+		command.setRegressionRatio(getRegressionRatio().get());
+		command.setRegressionMinExecutions(getRegressionMinExecutions().get());
+		command.setRegressionMinTotalTime(Duration.parse(getRegressionMinTotalTime().get().trim()));
+		command.setFailOnRegression(getFailOnRegression().get());
 	}
 }
