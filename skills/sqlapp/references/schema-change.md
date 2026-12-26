@@ -54,6 +54,7 @@ columns:
 `catalogName` of a `<schema>` root. Use `null` only when the XML records neither. A
 `RENAME_UNUSED` warning means that the declaration matched nothing and the column
 would still be dropped.
+
 Then add the declaration to both tasks that compare the files. Leave this block out
 when nothing is renamed:
 
