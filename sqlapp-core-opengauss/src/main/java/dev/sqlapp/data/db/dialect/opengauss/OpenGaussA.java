@@ -29,7 +29,7 @@ public class OpenGaussA extends OpenGauss {
 	 * @param releaseRevision openGauss revision, or null when unknown
 	 */
 	public OpenGaussA(final int releaseMajor, final int releaseMinor, final Integer releaseRevision) {
-		super(releaseMajor, releaseMinor, releaseRevision);
+		super(releaseMajor, releaseMinor, releaseRevision, OpenGaussSqlCompatibility.A);
 	}
 
 	@Override
@@ -37,11 +37,6 @@ public class OpenGaussA extends OpenGauss {
 		super.registerDataType();
 		// A plain "date" would create timestamp(0) in an A database.
 		getDbDataTypes().getDbType(DataType.DATE).setCreateFormat("PG_CATALOG.DATE");
-	}
-
-	@Override
-	public OpenGaussSqlCompatibility getSqlCompatibility() {
-		return OpenGaussSqlCompatibility.A;
 	}
 
 	@Override

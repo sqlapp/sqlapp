@@ -14,6 +14,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.Dialect;
@@ -47,32 +48,50 @@ import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotResolver;
 /**
  * Disposable openGauss integration test through the PostgreSQL JDBC driver,
  * enabled only by the dockerTest tasks; {@link OpenGaussTestDatabase} prepares
- * the container.
+ * the container. The suite runs in a {@code PG} database; subclasses run it in
+ * the other modes that use the {@code PG} dialect behavior. Tests that need an
+ * Oracle-compatible database run in this class only.
  */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class OpenGaussIntegrationTest {
-	private static final String PG_DATABASE = OpenGaussTestDatabase.PG_DATABASE;
-	private static final OpenGaussTestDatabase OPENGAUSS = new OpenGaussTestDatabase();
+	protected final OpenGaussTestDatabase opengauss = new OpenGaussTestDatabase();
 
 	@BeforeAll
-	static void startContainer() throws Exception {
-		OPENGAUSS.start();
+	void startContainer() throws Exception {
+		opengauss.start();
 	}
 
 	@AfterAll
-	static void stopContainer() {
-		OPENGAUSS.stop();
+	void stopContainer() {
+		opengauss.stop();
 	}
 
-	private static void gsql(final String database, final String sql) throws Exception {
-		OPENGAUSS.gsql(database, sql);
+	/** The database the suite runs in. */
+	protected String databaseName() {
+		return OpenGaussTestDatabase.PG_DATABASE;
 	}
 
-	private static Connection connect(final String database) throws SQLException {
+	/** The {@code sql_compatibility} of {@link #databaseName()}. */
+	protected OpenGaussSqlCompatibility compatibility() {
+		return OpenGaussSqlCompatibility.PG;
+	}
+
+	/** Tests of an Oracle-compatible database run once, in the {@code PG} suite. */
+	private void oracleModeOnce() {
+		org.junit.jupiter.api.Assumptions.assumeTrue(getClass() == OpenGaussIntegrationTest.class,
+				"runs in the PG suite");
+	}
+
+	private void gsql(final String database, final String sql) throws Exception {
+		opengauss.gsql(database, sql);
+	}
+
+	private Connection connect(final String database) throws SQLException {
 		return connect(database, "");
 	}
 
-	private static Connection connect(final String database, final String options) throws SQLException {
-		return OPENGAUSS.connect(database, options);
+	private Connection connect(final String database, final String options) throws SQLException {
+		return opengauss.connect(database, options);
 	}
 
 	private static Schema read(final Dialect dialect, final Connection connection, final String schemaName) {
@@ -110,11 +129,13 @@ class OpenGaussIntegrationTest {
 
 	@Test
 	void resolvesTheOpenGaussReleaseFromTheVersionBanner() throws Exception {
-		try (var connection = connect(PG_DATABASE)) {
+		try (var connection = connect(databaseName())) {
 			assertEquals("PostgreSQL", connection.getMetaData().getDatabaseProductName());
 			assertTrue(connection.getMetaData().getDatabaseProductVersion().startsWith("9.2"));
 			Dialect dialect = DialectResolver.getInstance().getDialect(connection);
-			assertEquals(OpenGaussSqlCompatibility.PG, assertInstanceOf(OpenGauss.class, dialect).getSqlCompatibility());
+			assertEquals(compatibility(), assertInstanceOf(OpenGauss.class, dialect).getSqlCompatibility());
+			assertFalse(dialect instanceof OpenGaussA);
+			assertFalse(dialect.getDefaultExpressionSupport().emptyStringIsNull());
 			assertEquals("openGauss", dialect.getProductName());
 			String banner;
 			try (var statement = connection.createStatement();
@@ -133,7 +154,7 @@ class OpenGaussIntegrationTest {
 	@Test
 	void recreatesStorageOptionsPartitionsIndexesAndMaterializedViews() throws Exception {
 		String schemaName = name("og_rt_");
-		try (var connection = connect(PG_DATABASE); var statement = connection.createStatement()) {
+		try (var connection = connect(databaseName()); var statement = connection.createStatement()) {
 			Dialect dialect = DialectResolver.getInstance().getDialect(connection);
 			statement.execute("CREATE SCHEMA " + schemaName);
 			try {
@@ -252,10 +273,11 @@ class OpenGaussIntegrationTest {
 
 	@Test
 	void recreatesOracleStyleProceduresThroughSimpleQueryMode() throws Exception {
+		oracleModeOnce();
 		String schemaName = name("og_proc_");
 		// The PostgreSQL driver splits extended-protocol statements at semicolons,
 		// which breaks an Oracle-style procedure body.
-		try (var connection = connect("postgres", "&preferQueryMode=simple");
+		try (var connection = connect(OpenGaussTestDatabase.A_DATABASE, "&preferQueryMode=simple");
 				var statement = connection.createStatement()) {
 			Dialect dialect = DialectResolver.getInstance().getDialect(connection);
 			statement.execute("CREATE SCHEMA " + schemaName);
@@ -282,7 +304,7 @@ class OpenGaussIntegrationTest {
 
 	@Test
 	void createsAndReadsBackDataTypes() throws Exception {
-		try (var connection = connect(PG_DATABASE)) {
+		try (var connection = connect(databaseName())) {
 			dev.sqlapp.data.db.dialect.test.DataTypeServerAssertions.verify(connection, "TINYINT", "REAL",
 					"DOUBLE PRECISION", "NUMERIC(12,3)", "CHARACTER VARYING(12)", "TIME(3) WITHOUT TIME ZONE",
 					"TIMESTAMP(3) WITH TIME ZONE", "INTEGER[]", "BYTEA", "JSONB", "UUID");
@@ -291,8 +313,9 @@ class OpenGaussIntegrationTest {
 
 	@Test
 	void readsOracleCompatibleTypes() throws Exception {
+		oracleModeOnce();
 		String schemaName = name("og_a_");
-		try (var connection = connect("postgres"); var statement = connection.createStatement()) {
+		try (var connection = connect(OpenGaussTestDatabase.A_DATABASE); var statement = connection.createStatement()) {
 			Dialect dialect = DialectResolver.getInstance().getDialect(connection);
 			assertInstanceOf(OpenGaussA.class, dialect);
 			assertTrue(dialect.getDefaultExpressionSupport().emptyStringIsNull());
@@ -347,7 +370,7 @@ class OpenGaussIntegrationTest {
 	@Test
 	void copiesAndMergesRowsOnTheRequestedKey() throws Exception {
 		String schemaName = name("og_bulk_");
-		try (var connection = connect(PG_DATABASE); var observer = connect(PG_DATABASE);
+		try (var connection = connect(databaseName()); var observer = connect(databaseName());
 				var statement = connection.createStatement()) {
 			statement.execute("CREATE SCHEMA " + schemaName);
 			try {
@@ -441,7 +464,7 @@ class OpenGaussIntegrationTest {
 	@Test
 	void stagedReplacementRejectsRowLevelSecurity() throws Exception {
 		String schemaName = name("og_rls_");
-		try (var connection = connect(PG_DATABASE); var statement = connection.createStatement()) {
+		try (var connection = connect(databaseName()); var statement = connection.createStatement()) {
 			Dialect dialect = DialectResolver.getInstance().getDialect(connection);
 			statement.execute("CREATE SCHEMA " + schemaName);
 			try {
@@ -461,7 +484,7 @@ class OpenGaussIntegrationTest {
 	@Test
 	void raisesSerialAndSchemaSequencesPastImportedKeys() throws Exception {
 		String schemaName = name("og_key_");
-		try (var connection = connect(PG_DATABASE); var statement = connection.createStatement()) {
+		try (var connection = connect(databaseName()); var statement = connection.createStatement()) {
 			statement.execute("CREATE SCHEMA " + schemaName);
 			try {
 				statement.execute("CREATE TABLE " + schemaName + ".serial_t (id serial PRIMARY KEY, v int)");
@@ -506,7 +529,7 @@ class OpenGaussIntegrationTest {
 	@Test
 	void snapshotHistoryUsesASessionStageAndKeepsTransactionBoundaries() throws Exception {
 		String schemaName = name("og_scd_");
-		try (var connection = connect(PG_DATABASE)) {
+		try (var connection = connect(databaseName())) {
 			try (var statement = connection.createStatement()) {
 				statement.execute("CREATE SCHEMA " + schemaName);
 			}
@@ -572,7 +595,7 @@ class OpenGaussIntegrationTest {
 	void readsAndRecreatesSynonyms() throws Exception {
 		String source = name("og_syn_");
 		String target = name("og_syn_copy_");
-		try (var connection = connect(PG_DATABASE); var statement = connection.createStatement()) {
+		try (var connection = connect(databaseName()); var statement = connection.createStatement()) {
 			Dialect dialect = DialectResolver.getInstance().getDialect(connection);
 			statement.execute("CREATE SCHEMA " + source);
 			statement.execute("CREATE SCHEMA " + target);
@@ -646,7 +669,7 @@ class OpenGaussIntegrationTest {
 		String security = "SELECT array_to_string(ARRAY(SELECT o FROM unnest(c.reloptions) o WHERE o LIKE '%rowsecurity%'"
 				+ " ORDER BY o), ',') FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
 				+ " WHERE n.nspname = '" + schemaName + "' AND c.relname = 'items'";
-		try (var connection = connect(PG_DATABASE); var statement = connection.createStatement()) {
+		try (var connection = connect(databaseName()); var statement = connection.createStatement()) {
 			Dialect dialect = DialectResolver.getInstance().getDialect(connection);
 			statement.execute("CREATE ROLE " + role + " PASSWORD 'Sqlapp@2026p'");
 			statement.execute("CREATE SCHEMA " + schemaName);
@@ -693,6 +716,7 @@ class OpenGaussIntegrationTest {
 
 	@Test
 	void readsAndRecreatesPackagesAndKeepsTheBodyWhenTheSpecificationChanges() throws Exception {
+		oracleModeOnce();
 		String schemaName = name("og_pkg_");
 		String bodies = "SELECT p.pkgname || '|' || (p.pkgbodydeclsrc IS NOT NULL)::text FROM gs_package p"
 				+ " JOIN pg_namespace n ON n.oid = p.pkgnamespace WHERE n.nspname = '" + schemaName + "'";

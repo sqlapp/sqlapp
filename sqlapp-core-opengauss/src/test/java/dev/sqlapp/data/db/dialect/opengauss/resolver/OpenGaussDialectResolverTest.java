@@ -113,6 +113,30 @@ class OpenGaussDialectResolverTest {
 	}
 
 	@Test
+	void teradataModeUsesThePostgresqlBehavior() {
+		for (String mode : List.of("C")) {
+			var dialect = assertInstanceOf(OpenGauss.class, new OpenGaussDialectResolver()
+					.resolveDatabaseMetaData(metadata("PostgreSQL", "9.2.4", BANNER, mode)));
+			assertFalse(dialect instanceof OpenGaussA, mode);
+			assertEquals(OpenGaussSqlCompatibility.valueOf(mode), dialect.getSqlCompatibility());
+			assertTrue(dialect.getSqlCompatibility().isPostgresCompatible());
+			assertFalse(dialect.getDefaultExpressionSupport().emptyStringIsNull(), mode);
+			assertEquals(Map.of(OPTION, mode), dialect.getDialectOptions());
+			assertTrue(dialect.toString().endsWith("(" + mode + ")"), dialect.toString());
+			// The mode is part of the identity, so Schema XML resolves back to it.
+			var pg = OpenGaussDialectResolver.dialect(7, 0, 0, OpenGaussSqlCompatibility.PG);
+			assertNotEquals(pg, dialect);
+			assertSame(dialect, DialectResolver.getInstance().applyDialectOptions(pg, Map.of(OPTION, mode)));
+		}
+		assertFalse(OpenGaussSqlCompatibility.A.isPostgresCompatible());
+		assertThrows(IllegalArgumentException.class, () -> new OpenGauss(7, 0, 0, OpenGaussSqlCompatibility.A));
+		// SQL Server mode breaks savepoints on 7.0.0-RC3.
+		var sqlServerMode = assertThrows(IllegalStateException.class, () -> new OpenGaussDialectResolver()
+				.resolveDatabaseMetaData(metadata("PostgreSQL", "9.2.4", BANNER, "D")));
+		assertTrue(sqlServerMode.getMessage().contains("D databases"), sqlServerMode.getMessage());
+	}
+
+	@Test
 	void rejectsUnverifiedModesAndAMismatchingOption() {
 		var resolver = new OpenGaussDialectResolver();
 		var mysqlMode = assertThrows(IllegalStateException.class,

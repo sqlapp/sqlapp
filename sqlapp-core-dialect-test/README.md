@@ -538,7 +538,7 @@ explicitly authorized disposable target.
 
 ## openGauss compatibility
 
-Run both fixed images with:
+Run the fixed images with:
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:openGaussCompatibilityTest
@@ -547,19 +547,23 @@ Run both fixed images with:
 | Task | Disposable image | Expected openGauss major |
 |---|---|---|
 | `openGauss50CompatibilityTest` | `opengauss/opengauss:5.0.0` | 5 |
+| `openGauss60CompatibilityTest` | `enmotech/opengauss:6.0.0` | 6 |
 | `openGauss70CompatibilityTest` | `opengauss/opengauss-server:7.0.0-RC3.B025` | 7 |
 
 Each task starts a fresh container with reuse disabled. Inside the owned
 container the setup switches password encryption to md5 and adds an md5
 `pg_hba.conf` line, because the PostgreSQL JDBC driver cannot use openGauss
-sha256 authentication. It then creates the `sqlapp_test` SYSADMIN user and a
-`DBCOMPATIBILITY 'PG'` database and connects with PostgreSQL JDBC `42.7.11`.
+sha256 authentication. It then creates the `sqlapp_test` SYSADMIN user and
+`DBCOMPATIBILITY 'PG'`, `'A'` and `'C'` databases and connects with PostgreSQL
+JDBC `42.7.11`. The container gets the `SYS_NICE` capability, without which the
+MOT engine of the Enmotech 6.0.0 image stops the server at startup. The project
+publishes no official 6.0 image.
 The tests cover banner resolution, whole-schema XML/DDL recreation (storage
 options, RANGE, LIST, HASH and INTERVAL partitions, LOCAL/GLOBAL and INCLUDE
 indexes, generated columns, incremental materialized views, sequences,
 functions), procedure recreation through `preferQueryMode=simple`,
 `OpenGaussA` resolution, `pg_catalog.date` output and Oracle-compatible types in
-the default `A` database, Schema XML resolving back to the same dialect, server data-type round
+the `A` database, the metadata and Transform suites again in the `C` database, Schema XML resolving back to the same dialect, server data-type round
 trips, COPY plus MERGE upsert, and the row-level security check of staged
 replacement. To investigate another explicitly chosen image, use the general
 docker task:

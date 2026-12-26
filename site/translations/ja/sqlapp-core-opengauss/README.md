@@ -8,9 +8,14 @@ sqlapp用のopenGauss Dialectです。`sqlapp-core-postgres`（openGaussはPostg
 | openGauss | イメージ | 結果 |
 |---|---|---|
 | 5.0.0 | `opengauss/opengauss:5.0.0` | 使い捨てコンテナー、`openGauss50CompatibilityTest` |
+| 6.0.0 | `enmotech/opengauss:6.0.0` | 使い捨てコンテナー、`openGauss60CompatibilityTest` |
 | 7.0.0-RC3 | `opengauss/opengauss-server:7.0.0-RC3.B025` | 使い捨てコンテナー、`openGauss70CompatibilityTest` |
 
-openGauss 6.0、openGauss-lite、分散構成、openGaussを基にした製品（MogDB、GaussDB、Vastbaseなど）は
+openGaussプロジェクトは6.0のイメージを公開していないため、6.0.0はopenGaussのパートナーであるEnmotechの
+イメージで検証しています。このイメージの既定の`postgres`データベースは`A`ではなく`PG`で、MOTエンジンには
+`SYS_NICE`ケーパビリティが必要です。
+
+openGauss-lite、分散構成、openGaussを基にした製品（MogDB、GaussDB、Vastbaseなど）は
 実行していません。5.0より前のリリースは拒否します。
 
 ## 接続と解決 {#connection-and-resolution}
@@ -24,8 +29,9 @@ openGauss 6.0、openGauss-lite、分散構成、openGaussを基にした製品�
 | `sql_compatibility` | Dialect | 違い |
 |---|---|---|
 | `PG` | `OpenGauss` | PostgreSQLの動作 |
+| `C`（Teradata互換） | `OpenGauss` | PostgreSQLの動作です。識別子、空文字列、`\|\|`、除算、`date`、キャストは`PG`と同じ動作です。5.0.0、6.0.0、7.0.0-RC3の`C`データベースで、メタデータとTransformのテストスイートを実行しています |
 | `A`（`CREATE DATABASE`の既定値） | `OpenGaussA` | `DATE`列は`pg_catalog.date`として作成します。このモードでは`date`が`timestamp(0)`を意味するためです。文字列型の列では空文字列がNULLとして格納され、`\|\|`はOracleと同様にNULLを無視します。データ転送とインポートは`emptyStringIsNull()`でこれを扱います |
-| `B`、`C`、`D` | — | エラーで拒否します。`B`（`dolphin`拡張によるMySQL互換）は`"name"`形式の識別子を受け付けず（`CREATE TABLE "MixedCase"`は構文エラー）、`\|\|`で連結しないため、PostgreSQLのSQL生成は動作しません。`C`と`D`は7.0.0-RC3での短い確認では`PG`と同じ動作でしたが、テストスイートは実行していません |
+| `B`、`D` | — | エラーで拒否します。`B`（`dolphin`拡張によるMySQL互換）は`"name"`形式の識別子を受け付けず（`CREATE TABLE "MixedCase"`は構文エラー）、`\|\|`で連結しないため、PostgreSQLのSQL生成は動作しません。7.0.0-RC3の`D`（SQL Server互換、7.0のみ）データベースでは、セーブポイントを使ったTransformの実行の後、次の`BEGIN`が`ReleaseCurrentSubTransaction: unexpected state STARTED`で失敗し、サーバーが接続を閉じます |
 
 openGaussから読み取ったSchemaモデルには、製品名`openGauss`、openGaussのリリース、
 `opengauss.sqlCompatibility` Dialectオプションを記録します。このため、後でSchema XMLから生成するSQLも、
@@ -110,7 +116,7 @@ Oracle互換（`A`）データベースでは、Oracleの型名はPostgreSQLの�
 
 ## Transformモデル {#transform-models}
 
-sqlapp Transformは、`PG`データベースとOracle互換（`A`）データベースで、PostgreSQLと同じ実行モデルで動作します。Runnerが所有する1つのトランザクション、
+sqlapp Transformは、`PG`データベース、Oracle互換（`A`）データベースと`C`データベースで、PostgreSQLと同じ実行モデルで動作します。Runnerが所有する1つのトランザクション、
 モデルごとのセーブポイント、出力ごとのトランザクションスコープのアドバイザリーロック、`COMMENT ON`による管理マーカー
 （`sqlapp-opengauss-transform:1`）を使います。`VIEW`、`TABLE`、`INCREMENTAL`の各モデルと、
 `TRUNCATE`（既定）または`DELETE`による置き換えに対応しています。openGaussで異なる点は次のとおりです。
@@ -140,7 +146,7 @@ sqlapp Transformは、`PG`データベースとOracle互換（`A`）データベ
   削除し、行レベルセキュリティ（`enable_rowsecurity`オプション）、トリガー、ルール、継承の子表、またはステップが
   書き込まない表からの外部キーがある表は拒否します。
 
-どちらも5.0.0と7.0.0-RC3の`PG`データベースと`A`データベースで検証しています。
+どちらも5.0.0、6.0.0、7.0.0-RC3の`PG`、`A`、`C`データベースで検証しています。
 
 ## テスト {#tests}
 

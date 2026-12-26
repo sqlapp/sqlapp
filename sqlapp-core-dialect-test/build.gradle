@@ -552,8 +552,10 @@ tasks.register('clickhouseCompatibilityTest') {
     dependsOn tasks.named('clickhouse248CompatibilityTest'), tasks.named('clickhouse258CompatibilityTest')
 }
 
-// Official openGauss images through the PostgreSQL JDBC driver; each run owns a disposable container.
-['50': 'opengauss/opengauss:5.0.0', '70': 'opengauss/opengauss-server:7.0.0-RC3.B025'].each { release, image ->
+// openGauss images through the PostgreSQL JDBC driver; each run owns a disposable container. The project
+// publishes no 6.0 image, so 6.0.0 uses the image of Enmotech, an openGauss partner.
+['50': 'opengauss/opengauss:5.0.0', '60': 'enmotech/opengauss:6.0.0',
+		'70': 'opengauss/opengauss-server:7.0.0-RC3.B025'].each { release, image ->
 	tasks.register("openGauss${release}CompatibilityTest", Test) {
 		group = 'verification'
 		description = "Verifies the openGauss dialect on ${image} in a disposable container."
@@ -572,9 +574,11 @@ tasks.register('clickhouseCompatibilityTest') {
 		testLogging { events 'passed', 'skipped', 'failed'; exceptionFormat = 'full' }
 	}
 }
-tasks.named('openGauss70CompatibilityTest') { mustRunAfter tasks.named('openGauss50CompatibilityTest') }
+tasks.named('openGauss60CompatibilityTest') { mustRunAfter tasks.named('openGauss50CompatibilityTest') }
+tasks.named('openGauss70CompatibilityTest') { mustRunAfter tasks.named('openGauss60CompatibilityTest') }
 tasks.register('openGaussCompatibilityTest') {
 	group = 'verification'
-	description = 'Runs the fixed openGauss 5.0.0 / 7.0.0-RC3 compatibility matrix in disposable containers.'
-	dependsOn tasks.named('openGauss50CompatibilityTest'), tasks.named('openGauss70CompatibilityTest')
+	description = 'Runs the fixed openGauss 5.0.0 / 6.0.0 / 7.0.0-RC3 compatibility matrix in disposable containers.'
+	dependsOn tasks.named('openGauss50CompatibilityTest'), tasks.named('openGauss60CompatibilityTest'),
+			tasks.named('openGauss70CompatibilityTest')
 }

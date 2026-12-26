@@ -64,7 +64,7 @@ public class OpenGaussDialectResolver extends ProductNameDialectResolver {
 		}
 		return DIALECTS.computeIfAbsent(major + "." + minor + "." + revision + "." + compatibility,
 				key -> compatibility == OpenGaussSqlCompatibility.A ? new OpenGaussA(major, minor, revision)
-						: new OpenGauss(major, minor, revision));
+						: new OpenGauss(major, minor, revision, compatibility));
 	}
 
 	/** Runs before the EDB, Aurora and AlloyDB probes, which query the server too. */
@@ -145,8 +145,8 @@ public class OpenGaussDialectResolver extends ProductNameDialectResolver {
 	}
 
 	/**
-	 * Applies {@value OpenGaussSqlCompatibility#OPTION_NAME} ({@code PG} or
-	 * {@code A}) to an openGauss dialect of the same release.
+	 * Applies {@value OpenGaussSqlCompatibility#OPTION_NAME} ({@code PG},
+	 * {@code A} or {@code C}) to an openGauss dialect of the same release.
 	 */
 	@Override
 	public Dialect applyDialectOptions(final Dialect dialect, final Map<String, String> dialectOptions) {

@@ -9,9 +9,14 @@ only the parts where openGauss differs.
 | openGauss | Image | Result |
 |---|---|---|
 | 5.0.0 | `opengauss/opengauss:5.0.0` | Disposable container, `openGauss50CompatibilityTest` |
+| 6.0.0 | `enmotech/opengauss:6.0.0` | Disposable container, `openGauss60CompatibilityTest` |
 | 7.0.0-RC3 | `opengauss/opengauss-server:7.0.0-RC3.B025` | Disposable container, `openGauss70CompatibilityTest` |
 
-openGauss 6.0, openGauss-lite, distributed deployments and products built on
+The openGauss project publishes no 6.0 image, so 6.0.0 is verified with the
+image of Enmotech, an openGauss partner. Its default `postgres` database is
+`PG` rather than `A`, and its MOT engine needs the `SYS_NICE` capability.
+
+openGauss-lite, distributed deployments and products built on
 openGauss (MogDB, GaussDB, Vastbase and others) have not been run. Releases
 before 5.0 are rejected.
 
@@ -28,8 +33,9 @@ queries.
 | `sql_compatibility` | Dialect | Differences |
 |---|---|---|
 | `PG` | `OpenGauss` | PostgreSQL behavior |
+| `C` (Teradata compatibility) | `OpenGauss` | PostgreSQL behavior: identifiers, the empty string, `\|\|`, division, `date` and casts behave as in `PG`. The metadata and Transform suites run in a `C` database on 5.0.0, 6.0.0 and 7.0.0-RC3 |
 | `A` (default of `CREATE DATABASE`) | `OpenGaussA` | A `DATE` column is created as `pg_catalog.date`, because `date` means `timestamp(0)` there. The empty string is stored as NULL in character columns and `\|\|` ignores NULL, as in Oracle; data transfer and imports handle this through `emptyStringIsNull()` |
-| `B`, `C`, `D` | — | Rejected with an error. `B` (MySQL compatibility through the `dolphin` extension) rejects `"name"` identifiers (`CREATE TABLE "MixedCase"` is a syntax error) and does not concatenate with `\|\|`, so the PostgreSQL SQL generator cannot work there. `C` and `D` behaved like `PG` in a short probe on 7.0.0-RC3 but have not run the test suite |
+| `B`, `D` | — | Rejected with an error. `B` (MySQL compatibility through the `dolphin` extension) rejects `"name"` identifiers (`CREATE TABLE "MixedCase"` is a syntax error) and does not concatenate with `\|\|`, so the PostgreSQL SQL generator cannot work there. In a `D` (SQL Server compatibility, 7.0 only) database on 7.0.0-RC3, the next `BEGIN` after a Transform run that used savepoints fails with `ReleaseCurrentSubTransaction: unexpected state STARTED` and the server closes the connection |
 
 A Schema model read from openGauss records the product name `openGauss`, the
 openGauss release and the `opengauss.sqlCompatibility` dialect option, so SQL
@@ -129,7 +135,7 @@ As with procedures, create packages through the PostgreSQL driver with
 
 ## Transform models
 
-sqlapp Transform runs on `PG` and Oracle-compatible (`A`) databases with the
+sqlapp Transform runs on `PG`, Oracle-compatible (`A`) and `C` databases with the
 PostgreSQL run model: one
 Runner-owned transaction, a savepoint per model, a transaction-scoped advisory
 lock per output and a `COMMENT ON` management marker (`sqlapp-opengauss-transform:1`).
@@ -175,7 +181,7 @@ replacement, are supported. Where openGauss differs:
   security (the `enable_rowsecurity` option), triggers, rules, inheritance
   children or foreign keys from tables the step does not write.
 
-Both are verified on 5.0.0 and 7.0.0-RC3, in `PG` and `A` databases.
+Both are verified on 5.0.0, 6.0.0 and 7.0.0-RC3, in `PG`, `A` and `C` databases.
 
 ## Tests
 

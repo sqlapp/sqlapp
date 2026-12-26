@@ -32,7 +32,7 @@
 | **YugabyteDB** | `sqlapp-core-yugabyte` | `Yugabyte15` && `"YugabyteDB"` | PG15 + Transactional DDL・advisory locks 有効 | `PostgresMigrationModelExecutor` | あり | `COMMENT ON`（製品独自 prefix） | `src/test` + `dockerTest` |
 | **CockroachDB** | `sqlapp-core-cockroach` | `CockroachDB` && `"CockroachDB"` | `SERIALIZABLE` + `autocommit_before_ddl=off` | `PostgresMigrationModelExecutor` | あり | TABLE: `COMMENT ON` / VIEW: `_sqlapp_transform_views` | `src/test` + `dockerTest` |
 | **EDB Postgres Advanced Server** | `sqlapp-core-edb-oracle` | `EdbOracle` && `"EDB Postgres Advanced Server"` | EPAS 14–18 + PgJDBC + `edb_stmt_level_tx=off` | `PostgresMigrationModelExecutor` | あり | `COMMENT ON`（製品独自 prefix） | `src/test` + `dockerTest`（通常の PostgreSQL による対照） |
-| **openGauss** | `sqlapp-core-opengauss` | `OpenGauss`（`PG` と `A` 互換） | openGauss 5.0 以降（`PG` と `A` データベース） | `PostgresMigrationModelExecutor` | あり | `COMMENT ON`（製品独自 prefix） | `src/test` + `dockerTest`（5.0.0 / 7.0.0-RC3） |
+| **openGauss** | `sqlapp-core-opengauss` | `OpenGauss`（`PG`、`A`、`C` 互換） | openGauss 5.0 以降（`PG`、`A`、`C` データベース） | `PostgresMigrationModelExecutor` | あり | `COMMENT ON`（製品独自 prefix） | `src/test` + `dockerTest`（5.0.0 / 7.0.0-RC3） |
 | **SQL Server** | `sqlapp-core-sqlserver` | `SqlServer2000` && `"Microsoft SQL Server"` | major >= 13 (SQL Server 2016+) | `AbstractMigrationModelExecutor` | あり | Extended Property | `src/test`（統合テスト） |
 | **Db2 (LUW)** | `sqlapp-core-db2` | `Db2_1150` && `"DB2"` | 11.5+ + ユーザー一時表スペース | `AbstractMigrationModelExecutor` | あり | `COMMENT ON`（ハッシュ化した識別子） + `SQLAPP_TRANSFORM_LOCK` の行 | `src/test` + `dockerTest` |
 | **SAP HANA** | `sqlapp-core-saphana` | `SapHana`（`SapHanaCloud` を除く） && `"SAP HANA"` | HANA 2.0（major 2）、実行中は DDL 自動コミットを無効化 | `AbstractMigrationModelExecutor` | あり | テーブル／ビューのコメント（ハッシュ化した識別子） + `SQLAPP_TRANSFORM_LOCK` の行 | `src/test` + `dockerTest` |
@@ -65,7 +65,7 @@
 | **YugabyteDB** | `DELETE` のみ | あり（既定 3s） | `pg_try_advisory_xact_lock` ポーリング | なし | なし | あり（XID なし） / なし | なし | なし |
 | **CockroachDB** | `DELETE` のみ | あり（既定 3s） | なし（`SERIALIZABLE` 競合検知） | なし | なし | あり（XID なし） / なし | なし | なし |
 | **EDB Postgres Advanced Server** | `TRUNCATE`（既定） / `DELETE` | あり（既定 3s） | `pg_advisory_xact_lock` | なし | なし | あり / あり | なし | なし |
-| **openGauss** | `TRUNCATE`（既定） / `DELETE` | あり（既定 3s） | `pg_try_advisory_xact_lock` のポーリング | あり（5.0.0 / 7.0.0-RC3） | あり（5.0.0 / 7.0.0-RC3） | あり（`txid_current()`、照会なし） / なし | なし | なし |
+| **openGauss** | `TRUNCATE`（既定） / `DELETE` | あり（既定 3s） | `pg_try_advisory_xact_lock` のポーリング | あり（5.0.0 / 6.0.0 / 7.0.0-RC3） | あり（5.0.0 / 6.0.0 / 7.0.0-RC3） | あり（`txid_current()`、照会なし） / なし | なし | なし |
 | **SQL Server** | `DELETE`（既定） / `TRUNCATE` | あり（既定 3s） | `sp_getapplock` + `TABLOCKX` | あり | あり（2022） | あり（XID なし） / なし | あり | なし |
 | **Db2 (LUW)** | `AUTO` / `DELETE` のみ | あり（秒単位、既定 3s） | ロック表の行 + `CURRENT LOCK TIMEOUT` | なし | なし | なし / なし | なし | なし |
 | **SAP HANA** | `DELETE`（既定） / `TRUNCATE` | あり（ミリ秒単位、既定 3s） | ロック表の行 + セッションのロック待機時間 | なし | なし | なし / なし | あり（`ROWSTORE` / `COLUMNSTORE`） | なし |
@@ -100,7 +100,7 @@
 
 1. **パターン A: Transactional DDL + 親 Executor 継承**
    - 例: `PostgresMigrationModelExecutor` を継承する Aurora PostgreSQL, AlloyDB, YugabyteDB, CockroachDB, EDB Postgres Advanced Server, openGauss。
-   - `PostgresMigrationModelExecutor` の `supportsStructuralRebuild()` と `supportsTreeSteps()` は `getClass() == PostgresMigrationModelExecutor.class` でガードされており、サブクラス側で実機検証のうえ明示的に開放する設計です。`AlloyDBMigrationModelExecutor` は AlloyDB Omni 15、16、17 で検証し、両方を開放しています。`OpenGaussMigrationModelExecutor` も openGauss 5.0.0 と 7.0.0-RC3 の `PG` と `A` データベースで検証し、両方を開放しています。openGauss にない `to_regclass`、`regrole`、`relrowsecurity` は Executor のカタログ用フックで置き換えています。
+   - `PostgresMigrationModelExecutor` の `supportsStructuralRebuild()` と `supportsTreeSteps()` は `getClass() == PostgresMigrationModelExecutor.class` でガードされており、サブクラス側で実機検証のうえ明示的に開放する設計です。`AlloyDBMigrationModelExecutor` は AlloyDB Omni 15、16、17 で検証し、両方を開放しています。`OpenGaussMigrationModelExecutor` も openGauss 5.0.0、6.0.0、7.0.0-RC3 の `PG`、`A`、`C` データベースで検証し、両方を開放しています。openGauss にない `to_regclass`、`regrole`、`relrowsecurity` は Executor のカタログ用フックで置き換えています。
 2. **パターン B: Transactional DDL + 独自カタログ・再構築**
    - 例: `SqlServerMigrationModelExecutor`, `SqliteMigrationModelExecutor`, `Db2MigrationModelExecutor`, `SapHanaMigrationModelExecutor`, `InformixMigrationModelExecutor`。
    - `SqlServerMigrationModelExecutor` は `MigrationModelRebuildPlan`（1b）と `MigrationModel.Storage` 対応のリファレンス実装です。

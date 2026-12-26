@@ -12,7 +12,8 @@ import dev.sqlapp.data.schemas.ProductVersionInfo;
 
 /**
  * openGauss 5.0 and later, for a database with PostgreSQL compatibility
- * ({@code DBCOMPATIBILITY 'PG'}). The server kernel derives from PostgreSQL
+ * ({@code DBCOMPATIBILITY 'PG'}), or with Teradata compatibility ({@code C}),
+ * which keeps the same semantics for what sqlapp reads and generates. The server kernel derives from PostgreSQL
  * 9.2.4, which it reports as its version, so this dialect inherits the 9.2
  * behavior and overrides only what openGauss does differently. Oracle
  * compatible databases use {@link OpenGaussA}.
@@ -28,6 +29,7 @@ public class OpenGauss extends Postgres92 {
 	private final int releaseMajor;
 	private final int releaseMinor;
 	private final Integer releaseRevision;
+	private final OpenGaussSqlCompatibility sqlCompatibility;
 
 	/**
 	 * Creates the dialect for an openGauss release. Prefer
@@ -38,10 +40,29 @@ public class OpenGauss extends Postgres92 {
 	 * @param releaseRevision openGauss revision, or null when unknown
 	 */
 	public OpenGauss(final int releaseMajor, final int releaseMinor, final Integer releaseRevision) {
+		this(releaseMajor, releaseMinor, releaseRevision, OpenGaussSqlCompatibility.PG);
+	}
+
+	/**
+	 * Creates the dialect for an openGauss release and a database mode that keeps
+	 * the PostgreSQL semantics.
+	 *
+	 * @param releaseMajor     openGauss major release, 5 or later
+	 * @param releaseMinor     openGauss minor release
+	 * @param releaseRevision  openGauss revision, or null when unknown
+	 * @param sqlCompatibility {@code PG} or {@code C}; an {@code A} database uses
+	 *                         {@link OpenGaussA}
+	 */
+	public OpenGauss(final int releaseMajor, final int releaseMinor, final Integer releaseRevision,
+			final OpenGaussSqlCompatibility sqlCompatibility) {
 		super(() -> null);
 		this.releaseMajor = releaseMajor;
 		this.releaseMinor = releaseMinor;
 		this.releaseRevision = releaseRevision;
+		this.sqlCompatibility = java.util.Objects.requireNonNull(sqlCompatibility, "sqlCompatibility");
+		if (!sqlCompatibility.isPostgresCompatible() && !(this instanceof OpenGaussA)) {
+			throw new IllegalArgumentException("An openGauss " + sqlCompatibility + " database uses OpenGaussA");
+		}
 	}
 
 	/**
@@ -79,7 +100,7 @@ public class OpenGauss extends Postgres92 {
 
 	/** @return the {@code sql_compatibility} of the database */
 	public OpenGaussSqlCompatibility getSqlCompatibility() {
-		return OpenGaussSqlCompatibility.PG;
+		return sqlCompatibility;
 	}
 
 	/** @return the openGauss major release */
@@ -136,7 +157,8 @@ public class OpenGauss extends Postgres92 {
 		}
 		final OpenGauss other = (OpenGauss) obj;
 		return releaseMajor == other.releaseMajor && releaseMinor == other.releaseMinor
-				&& java.util.Objects.equals(releaseRevision, other.releaseRevision);
+				&& java.util.Objects.equals(releaseRevision, other.releaseRevision)
+				&& getSqlCompatibility() == other.getSqlCompatibility();
 	}
 
 	@Override

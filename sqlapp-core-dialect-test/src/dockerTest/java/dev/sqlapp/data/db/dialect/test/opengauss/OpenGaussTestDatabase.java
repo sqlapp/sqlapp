@@ -17,8 +17,10 @@ import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
  * images allow sha256 authentication only (5.0) or create users before any
  * client can connect, so {@link #start} switches the container to md5 and
  * creates a dedicated user and a PostgreSQL-compatible database
- * ({@value #PG_DATABASE}). The default {@code postgres} database keeps the
- * image's Oracle-compatible ({@code A}) mode.
+ * ({@value #PG_DATABASE}), together with one database for each other mode the
+ * tests use. Tests do not rely on the mode of the default {@code postgres}
+ * database: it is {@code A} in the official images and {@code PG} in the
+ * Enmotech 6.0.0 image.
  */
 final class OpenGaussTestDatabase {
 	static final String USER = "sqlapp_test";
@@ -26,10 +28,16 @@ final class OpenGaussTestDatabase {
 	static final String PG_DATABASE = "sqlapp_pg";
 	/** An Oracle-compatible ({@code A}) database. */
 	static final String A_DATABASE = "sqlapp_a";
+	/** A Teradata-compatible ({@code C}) database. */
+	static final String C_DATABASE = "sqlapp_c";
 
 	private final GenericContainer<?> container = ReusableTestcontainers.configure(new GenericContainer<>(
 			DockerImageName.parse(System.getProperty("sqlapp.test.opengauss.image", "opengauss/opengauss-server:7.0.0-RC3.B025")))
 			.withEnv("GS_PASSWORD", "Sqlapp@Init1").withExposedPorts(5432)
+			// The MOT engine of the Enmotech 6.0.0 image sets thread priorities and
+			// stops the server at startup without this capability.
+			.withCreateContainerCmdModifier(command -> command.getHostConfig()
+					.withCapAdd(com.github.dockerjava.api.model.Capability.SYS_NICE))
 			.waitingFor(Wait.forListeningPort().withStartupTimeout(Duration.ofMinutes(5))));
 
 	private String gsqlEnvironment;
@@ -59,6 +67,7 @@ final class OpenGaussTestDatabase {
 		gsql("postgres", "CREATE USER " + USER + " WITH SYSADMIN PASSWORD '" + PASSWORD + "'");
 		gsql("postgres", "CREATE DATABASE " + PG_DATABASE + " DBCOMPATIBILITY 'PG'");
 		gsql("postgres", "CREATE DATABASE " + A_DATABASE + " DBCOMPATIBILITY 'A'");
+		gsql("postgres", "CREATE DATABASE " + C_DATABASE + " DBCOMPATIBILITY 'C'");
 		SQLException last = null;
 		for (int attempt = 0; attempt < 30; attempt++) {
 			try (var connection = connect(PG_DATABASE, "")) {

@@ -31,7 +31,7 @@ SPI references:
 | **YugabyteDB** | `sqlapp-core-yugabyte` | `Yugabyte15` && `"YugabyteDB"` | PG15 + transactional DDL & advisory locks enabled | `PostgresMigrationModelExecutor` | Yes | `COMMENT ON` (product prefix) | `src/test` + `dockerTest` |
 | **CockroachDB** | `sqlapp-core-cockroach` | `CockroachDB` && `"CockroachDB"` | `SERIALIZABLE` + `autocommit_before_ddl=off` | `PostgresMigrationModelExecutor` | Yes | TABLE: `COMMENT ON` / VIEW: `_sqlapp_transform_views` | `src/test` + `dockerTest` |
 | **EDB Postgres Advanced Server** | `sqlapp-core-edb-oracle` | `EdbOracle` && `"EDB Postgres Advanced Server"` | EPAS 14–18 + PgJDBC + `edb_stmt_level_tx=off` | `PostgresMigrationModelExecutor` | Yes | `COMMENT ON` (product prefix) | `src/test` + `dockerTest` (upstream PostgreSQL control) |
-| **openGauss** | `sqlapp-core-opengauss` | `OpenGauss` (`PG` and `A` compatibility) | openGauss 5.0+ (`PG` and `A` databases) | `PostgresMigrationModelExecutor` | Yes | `COMMENT ON` (product prefix) | `src/test` + `dockerTest` (5.0.0 / 7.0.0-RC3) |
+| **openGauss** | `sqlapp-core-opengauss` | `OpenGauss` (`PG`, `A` and `C` compatibility) | openGauss 5.0+ (`PG`, `A` and `C` databases) | `PostgresMigrationModelExecutor` | Yes | `COMMENT ON` (product prefix) | `src/test` + `dockerTest` (5.0.0 / 7.0.0-RC3) |
 | **SQL Server** | `sqlapp-core-sqlserver` | `SqlServer2000` && `"Microsoft SQL Server"` | major >= 13 (SQL Server 2016+) | `AbstractMigrationModelExecutor` | Yes | Extended Property | `src/test` (integration) |
 | **Db2 (LUW)** | `sqlapp-core-db2` | `Db2_1150` && `"DB2"` | 11.5+ + user temporary table space | `AbstractMigrationModelExecutor` | Yes | `COMMENT ON` (hashed identity) + `SQLAPP_TRANSFORM_LOCK` rows | `src/test` + `dockerTest` |
 | **SAP HANA** | `sqlapp-core-saphana` | `SapHana` (not `SapHanaCloud`) && `"SAP HANA"` | HANA 2.0 (major 2); DDL auto-commit turned off for the run | `AbstractMigrationModelExecutor` | Yes | Table/view comment (hashed identity) + `SQLAPP_TRANSFORM_LOCK` rows | `src/test` + `dockerTest` |
@@ -64,7 +64,7 @@ SPI references:
 | **YugabyteDB** | `DELETE` only | Yes (default 3s) | `pg_try_advisory_xact_lock` polling | No | No | Yes (no XID) / No | No | No |
 | **CockroachDB** | `DELETE` only | Yes (default 3s) | None (`SERIALIZABLE` conflict detection) | No | No | Yes (no XID) / No | No | No |
 | **EDB Postgres Advanced Server** | `TRUNCATE` (default) / `DELETE` | Yes (default 3s) | `pg_advisory_xact_lock` | No | No | Yes / Yes | No | No |
-| **openGauss** | `TRUNCATE` (default) / `DELETE` | Yes (default 3s) | `pg_try_advisory_xact_lock` polling | Yes (5.0.0 / 7.0.0-RC3) | Yes (5.0.0 / 7.0.0-RC3) | Yes (`txid_current()`, no lookup) / No | No | No |
+| **openGauss** | `TRUNCATE` (default) / `DELETE` | Yes (default 3s) | `pg_try_advisory_xact_lock` polling | Yes (5.0.0 / 6.0.0 / 7.0.0-RC3) | Yes (5.0.0 / 6.0.0 / 7.0.0-RC3) | Yes (`txid_current()`, no lookup) / No | No | No |
 | **SQL Server** | `DELETE` (default) / `TRUNCATE` | Yes (default 3s) | `sp_getapplock` + `TABLOCKX` | Yes | Yes (2022) | Yes (no XID) / No | Yes | No |
 | **Db2 (LUW)** | `AUTO` / `DELETE` only | Yes (whole seconds, default 3s) | Lock-table rows + `CURRENT LOCK TIMEOUT` | No | No | No / No | No | No |
 | **SAP HANA** | `DELETE` (default) / `TRUNCATE` | Yes (milliseconds, default 3s) | Lock-table rows + session lock wait timeout | No | No | No / No | Yes (`ROWSTORE` / `COLUMNSTORE`) | No |
@@ -99,7 +99,7 @@ Shared building blocks in `sqlapp-core` (`dev.sqlapp.jdbc.transform`):
 
 1. **Pattern A: Transactional DDL + parent executor inheritance**
    - Examples: Aurora PostgreSQL, AlloyDB, YugabyteDB, CockroachDB, EDB Postgres Advanced Server, openGauss extending `PostgresMigrationModelExecutor`.
-   - `supportsStructuralRebuild()` and `supportsTreeSteps()` in `PostgresMigrationModelExecutor` are guarded by `getClass() == PostgresMigrationModelExecutor.class` so subclasses must explicitly verify and opt in. `AlloyDBMigrationModelExecutor` opts in to both, verified on AlloyDB Omni 15, 16 and 17. `OpenGaussMigrationModelExecutor` opts in to both, verified on openGauss 5.0.0 and 7.0.0-RC3 in `PG` and `A` databases; it replaces `to_regclass`, `regrole` and `relrowsecurity`, which openGauss lacks, through the executor's catalog hooks.
+   - `supportsStructuralRebuild()` and `supportsTreeSteps()` in `PostgresMigrationModelExecutor` are guarded by `getClass() == PostgresMigrationModelExecutor.class` so subclasses must explicitly verify and opt in. `AlloyDBMigrationModelExecutor` opts in to both, verified on AlloyDB Omni 15, 16 and 17. `OpenGaussMigrationModelExecutor` opts in to both, verified on openGauss 5.0.0, 6.0.0 and 7.0.0-RC3 in `PG`, `A` and `C` databases; it replaces `to_regclass`, `regrole` and `relrowsecurity`, which openGauss lacks, through the executor's catalog hooks.
 2. **Pattern B: Transactional DDL + standalone catalog and rebuild**
    - Examples: `SqlServerMigrationModelExecutor`, `SqliteMigrationModelExecutor`, `Db2MigrationModelExecutor`, `SapHanaMigrationModelExecutor`, `InformixMigrationModelExecutor`.
    - `SqlServerMigrationModelExecutor` is the reference for `MigrationModelRebuildPlan` (1b) and `MigrationModel.Storage` support.
