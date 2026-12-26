@@ -57,7 +57,7 @@ public final class GeneratedKeyCounters {
 	/**
 	 * Synchronizes one identity/serial column of a populated target table.
 	 *
-	 * @param sourceNext the source model's next value ({@code identityLastValue}),
+	 * @param sourceNext the source model's next value ({@code identityNextValue}),
 	 *                   or null
 	 * @param explicit   whether synchronization was requested explicitly
 	 */

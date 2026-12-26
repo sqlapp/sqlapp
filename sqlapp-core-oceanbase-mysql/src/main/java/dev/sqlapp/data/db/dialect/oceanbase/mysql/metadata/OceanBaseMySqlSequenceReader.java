@@ -21,7 +21,7 @@ import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
  * Reads OceanBase MySQL-mode sequences from {@code oceanbase.DBA_SEQUENCES}.
  * <p>
  * The catalog has no start value. {@code LAST_NUMBER} is the cache allocation
- * boundary, at or above the next value, and becomes {@code lastValue}, as for
+ * boundary, at or above the next value, and becomes {@code nextValue}, as for
  * Oracle. {@code NOCACHE} is stored as a cache size of 1 and is read as 0.
  * {@code ALTER ... NOMINVALUE} and {@code NOMAXVALUE} store a bound one beyond
  * BIGINT, while {@code CREATE} stores the BIGINT bound itself; both mean no
@@ -76,13 +76,24 @@ public class OceanBaseMySqlSequenceReader extends SequenceReader {
 		sequence.setMinValue(bound(integer(rs.getBigDecimal("MIN_VALUE"))));
 		sequence.setMaxValue(bound(integer(rs.getBigDecimal("MAX_VALUE"))));
 		sequence.setIncrementBy(integer(rs.getBigDecimal("INCREMENT_BY")));
-		sequence.setLastValue(integer(rs.getBigDecimal("LAST_NUMBER")));
+		sequence.setNextValue(integer(rs.getBigDecimal("LAST_NUMBER")));
 		sequence.setCycle("Y".equalsIgnoreCase(getString(rs, "CYCLE_FLAG")));
 		sequence.setOrder("Y".equalsIgnoreCase(getString(rs, "ORDER_FLAG")));
 		final BigDecimal cache = rs.getBigDecimal("CACHE_SIZE");
 		if (cache == null || cache.signum() <= 0)
 			throw new IllegalStateException("Missing or invalid OceanBase sequence cache size: " + sequence.getName());
-		sequence.setCacheSize(cache.compareTo(BigDecimal.ONE) == 0 ? 0 : cache.intValueExact());
+		if (cache.compareTo(BigDecimal.ONE) == 0) {
+			sequence.setCacheSize(0);
+		} else {
+			try {
+				sequence.setCacheSize(cache.intValueExact());
+			} catch (final ArithmeticException e) {
+				throw new IllegalStateException(
+						"OceanBase sequence cache size exceeds Integer.MAX_VALUE for " + sequence.getName() + ": "
+								+ cache,
+						e);
+			}
+		}
 		return sequence;
 	}
 

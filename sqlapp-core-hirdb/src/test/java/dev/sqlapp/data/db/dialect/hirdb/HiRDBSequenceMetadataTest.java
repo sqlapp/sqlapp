@@ -51,7 +51,7 @@ class HiRDBSequenceMetadataTest {
 		assertNull(sequences.getFirst().getMaxValue());
 		assertEquals(18, sequences.getLast().getPrecision());
 		assertTrue(sequences.getLast().isCycle());
-		assertNull(sequences.getLast().getLastValue());
+		assertNull(sequences.getLast().getNextValue());
 	}
 
 	@Test

@@ -63,7 +63,7 @@ public class SpannerSequenceReader extends SequenceReader {
 			// The model describes the next counter after the observed state, before bit
 			// reversal.
 			if (counter != null)
-				sequences.get(index).setLastValue(BigInteger.valueOf(counter).add(BigInteger.ONE));
+				sequences.get(index).setNextValue(BigInteger.valueOf(counter).add(BigInteger.ONE));
 		}
 	}
 

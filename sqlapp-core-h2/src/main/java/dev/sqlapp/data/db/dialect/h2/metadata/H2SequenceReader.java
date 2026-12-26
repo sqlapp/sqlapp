@@ -74,7 +74,7 @@ public class H2SequenceReader extends SequenceReader {
 		obj.setDialect(this.getDialect());
 		obj.setCatalogName(getString(rs, "SEQUENCE_CATALOG"));
 		obj.setSchemaName(getString(rs, "SEQUENCE_SCHEMA"));
-		obj.setLastValue(rs.getBigDecimal("CURRENT_VALUE"));
+		obj.setNextValue(rs.getBigDecimal("CURRENT_VALUE"));
 		obj.setIncrementBy(rs.getBigDecimal("INCREMENT"));
 		obj.setCacheSize(rs.getBigDecimal("CACHE"));
 		// H2 stores NO CACHE as 1.

@@ -27,7 +27,7 @@ public class SpannerAlterSequenceFactory extends SimpleAlterSqlFactory<Sequence,
 		final var target = difference.getTarget(Sequence.class);
 		final var changes = difference.toDifference().getChangedProperties(getDialect());
 		for (final String property : changes.keySet()) {
-			if (!SchemaProperties.LAST_VALUE.getLabel().equalsIgnoreCase(property)
+			if (!SchemaProperties.NEXT_VALUE.getLabel().equalsIgnoreCase(property)
 					&& !SpannerCreateSequenceFactory.SKIP_RANGE_MIN.equalsIgnoreCase(property)
 					&& !SpannerCreateSequenceFactory.SKIP_RANGE_MAX.equalsIgnoreCase(property)
 					&& !SEQUENCE_DDL_STYLE.equalsIgnoreCase(property)

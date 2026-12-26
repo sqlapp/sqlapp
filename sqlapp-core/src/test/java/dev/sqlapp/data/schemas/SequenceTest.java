@@ -36,7 +36,7 @@ public class SequenceTest extends AbstractDbObjectTest<Sequence> {
 	public static Sequence getSequence(String name) {
 		Sequence sequence = new Sequence(name);
 		sequence.setIncrementBy(2);
-		sequence.setLastValue(999999);
+		sequence.setNextValue(999999);
 		sequence.setStartValue(1);
 		sequence.setMaxValue(88888);
 		sequence.setMinValue(3);
@@ -70,7 +70,7 @@ public class SequenceTest extends AbstractDbObjectTest<Sequence> {
 	@Override
 	protected void testDiffString(Sequence obj1, Sequence obj2) {
 		obj2.setIncrementBy(3);
-		obj2.setLastValue(9);
+		obj2.setNextValue(9);
 		obj2.setStartValue(9);
 		obj2.setMaxValue(8);
 		obj2.setMinValue(4);
@@ -91,6 +91,23 @@ public class SequenceTest extends AbstractDbObjectTest<Sequence> {
 			assertTrue(sequence.equals(restored));
 		}
 		assertFalse(new Sequence("S").equals(new Sequence("S").setCacheSize(0)));
+	}
+
+	@Test
+	void oldLastValueAttributesLoadAsTheNextValueAndAreNotWritten() throws Exception {
+		Sequence sequence = SchemaUtils.readXml(new java.io.StringReader("<sequence name=\"S\" lastValue=\"42\"/>"));
+		assertEquals(BigInteger.valueOf(42), sequence.getNextValue());
+		assertTrue(sequence.asXml().contains(" nextValue=\"42\""), sequence.asXml());
+		assertFalse(sequence.asXml().contains("lastValue"), sequence.asXml());
+		for (String attributes : new String[] { "lastValue=\"1\" nextValue=\"42\"", "nextValue=\"42\" lastValue=\"1\"" }) {
+			sequence = SchemaUtils.readXml(new java.io.StringReader("<sequence name=\"S\" " + attributes + "/>"));
+			assertEquals(BigInteger.valueOf(42), sequence.getNextValue());
+		}
+		Column column = SchemaUtils.readXml(new java.io.StringReader(
+				"<column name=\"ID\" dataType=\"BIGINT\" identity=\"true\" identityLastValue=\"7\"/>"));
+		assertEquals(7L, column.getIdentityNextValue());
+		assertTrue(column.asXml().contains(" identityNextValue=\"7\""), column.asXml());
+		assertFalse(column.asXml().contains("identityLastValue"), column.asXml());
 	}
 
 	@Test

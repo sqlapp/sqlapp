@@ -84,7 +84,7 @@ final class TransferGeneratedKeySynchronization {
 					if (keyed.getIdentityStep() == null && column.getIdentityStep() != null)
 						keyed.setIdentityStep(column.getIdentityStep());
 					results.add(GeneratedKeyCounters.synchronize(connection, targetTable, keyed,
-							column.getIdentityLastValue(), explicit));
+							column.getIdentityNextValue(), explicit));
 				}
 			}
 		}

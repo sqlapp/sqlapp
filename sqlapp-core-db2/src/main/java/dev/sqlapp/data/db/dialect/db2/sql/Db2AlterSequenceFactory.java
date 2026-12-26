@@ -31,7 +31,7 @@ public class Db2AlterSequenceFactory extends Db2_1110CreateSequenceFactory {
 			return drop.createSql(before);
 		}
 		if (difference.getState() == State.Modified) {
-			if (difference.getChangedProperties().containsKey(SchemaProperties.LAST_VALUE.getLabel()))
+			if (difference.getChangedProperties().containsKey(SchemaProperties.NEXT_VALUE.getLabel()))
 				throw new IllegalArgumentException(
 						"Db2 never restarts a sequence automatically; apply ALTER SEQUENCE ... RESTART WITH explicitly: "
 								+ difference.getTarget(Sequence.class).getName());
@@ -40,9 +40,9 @@ public class Db2AlterSequenceFactory extends Db2_1110CreateSequenceFactory {
 			// Cache allocation boundaries drift during normal use and are not DDL settings.
 			originalModel.getSpecifics().remove("NEXTCACHEFIRSTVALUE");
 			targetModel.getSpecifics().remove("NEXTCACHEFIRSTVALUE");
-			// lastValue holds the same boundary as the next value to issue.
-			originalModel.setLastValue(null);
-			targetModel.setLastValue(null);
+			// nextValue holds the same boundary as the next value to issue.
+			originalModel.setNextValue(null);
+			targetModel.setNextValue(null);
 			DbObjectDifference settings = originalModel.diff(targetModel);
 			Set<String> changed = settings.getChangedProperties().keySet();
 			Set<String> supported = new HashSet<>();

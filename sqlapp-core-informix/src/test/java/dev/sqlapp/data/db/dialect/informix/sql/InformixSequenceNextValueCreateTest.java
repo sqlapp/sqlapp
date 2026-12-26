@@ -23,7 +23,7 @@ class InformixSequenceNextValueCreateTest {
 	/** Oracle reports no start value, only the next one. */
 	@Test
 	void createStartsAtTheNextValue() {
-		var sequence = new Sequence("S").setLastValue(BigInteger.valueOf(42));
+		var sequence = new Sequence("S").setNextValue(BigInteger.valueOf(42));
 		assertEquals(List.of("CREATE SEQUENCE S START WITH 42 NOORDER"), create(sequence));
 		assertEquals(List.of("CREATE SEQUENCE S START WITH 42 NOORDER"), create(sequence.setStartValue(BigInteger.ONE)));
 		assertEquals(BigInteger.ONE, sequence.getStartValue());

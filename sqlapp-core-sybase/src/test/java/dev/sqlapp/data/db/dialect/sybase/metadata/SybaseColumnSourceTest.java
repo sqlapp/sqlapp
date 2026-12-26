@@ -87,7 +87,7 @@ class SybaseColumnSourceTest {
 		assertEquals(18L, column.getLength());
 		assertNull(column.getIdentityStartValue());
 		assertNull(column.getIdentityStep());
-		assertNull(column.getIdentityLastValue());
+		assertNull(column.getIdentityNextValue());
 		assertEquals("columns.sql", SybaseColumnReader.getColumnSqlResource(null));
 	}
 

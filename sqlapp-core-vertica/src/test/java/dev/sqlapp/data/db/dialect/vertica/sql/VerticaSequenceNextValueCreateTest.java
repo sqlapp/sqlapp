@@ -23,7 +23,7 @@ class VerticaSequenceNextValueCreateTest {
 	/** Oracle reports no start value, only the next one. */
 	@Test
 	void createStartsAtTheNextValue() {
-		var sequence = new Sequence("S").setLastValue(BigInteger.valueOf(42));
+		var sequence = new Sequence("S").setNextValue(BigInteger.valueOf(42));
 		assertEquals(List.of("CREATE SEQUENCE IF NOT EXISTS S START WITH 42"), create(sequence));
 		assertEquals(List.of("CREATE SEQUENCE IF NOT EXISTS S START WITH 42"), create(sequence.setStartValue(BigInteger.ONE)));
 		assertEquals(BigInteger.ONE, sequence.getStartValue());

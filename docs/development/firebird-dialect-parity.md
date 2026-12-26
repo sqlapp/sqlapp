@@ -726,16 +726,16 @@ Object diff ALTER uses `registry.createSql(original.diff(target), SqlType.ALTER)
   RECREATE BODY can also create a missing body.
   See [package ALTER](https://www.firebirdsql.org/file/documentation/chunk/en/refdocs/fblangref50/fblangref50-ddl-package.html)
   and [body replacement](https://www.firebirdsql.org/file/documentation/chunk/en/refdocs/fblangref50/fblangref50-ddl-package-body.html).
-- Sequences: explicit `lastValue` changes use SET GENERATOR on all versions,
+- Sequences: explicit `nextValue` changes use SET GENERATOR on all versions,
   including zero and negative current values; 3.0+ increment changes use ALTER
   SEQUENCE INCREMENT BY. Comment-only diffs emit only COMMENT ON GENERATOR,
   so a stale snapshot cannot reset a concurrently advanced sequence. Values and
   increments must fit signed 64-bit integers; increments cannot be zero or null.
-  Removing lastValue, renaming and changing start metadata or unsupported options
+  Removing nextValue, renaming and changing start metadata or unsupported options
   are rejected. START/RESTART has different semantics across engine versions and
-  cannot consistently change stored start metadata; use lastValue for an explicit
+  cannot consistently change stored start metadata; use nextValue for an explicit
   current-value change. The existing target-only ALTER entry point still sets the
-  current value from lastValue (falling back to startValue); increment and comment
+  current value from nextValue (falling back to startValue); increment and comment
   changes require a diff. Missing values now fail instead of emitting no SQL.
   This corrects the old 4.0+ target-only path, where RESTART WITH interpreted the
   supplied current value as the next value. See the official
@@ -900,14 +900,14 @@ names and that metadata reads do not advance current values. Current-value
 reads are observations, not a transactionally consistent snapshot across
 concurrent sequence consumers.
 
-Sequence CREATE now restores an explicitly modeled `lastValue` with a separate
+Sequence CREATE now restores an explicitly modeled `nextValue` with a separate
 SET GENERATOR after creating the sequence, before its comment. This preserves
 the current counter when recreating metadata read by getAllFull, including zero
 and negative values, without replacing 3.0+ stored start/increment metadata.
-When lastValue is absent, 3.0+ uses native START WITH behavior (3.0 starts at
+When nextValue is absent, 3.0+ uses native START WITH behavior (3.0 starts at
 startValue + increment, 4.0+ at startValue). Pre-3.0 has no native START WITH:
 startValue initializes its current counter, so NEXT VALUE FOR yields one greater
-than startValue; explicit lastValue takes precedence. Pre-3.0 permits only increment 1.
+than startValue; explicit nextValue takes precedence. Pre-3.0 permits only increment 1.
 All modeled numeric values must fit signed 64-bit integers and increments cannot
 be zero. CYCLE, MINVALUE, MAXVALUE, CACHE SIZE, ORDER and non-BIGINT types are
 rejected instead of silently ignored. BIGINT is intrinsic and emits no AS clause.

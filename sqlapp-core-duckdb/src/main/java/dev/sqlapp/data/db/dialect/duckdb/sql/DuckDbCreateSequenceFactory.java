@@ -17,7 +17,7 @@ public class DuckDbCreateSequenceFactory extends AbstractCreateSequenceFactory<D
 
 	/**
 	 * DuckDB cannot restart a sequence, so it is created at its next value
-	 * ({@code lastValue}) directly.
+	 * ({@code nextValue}) directly.
 	 */
 	@Override
 	protected boolean appliesNextValueInCreate() {

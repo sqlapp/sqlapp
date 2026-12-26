@@ -36,7 +36,7 @@ import dev.sqlapp.data.schemas.properties.FormulaProperty;
 import dev.sqlapp.data.schemas.properties.IdentityCacheSizeProperty;
 import dev.sqlapp.data.schemas.properties.IdentityCycleProperty;
 import dev.sqlapp.data.schemas.properties.IdentityGenerationTypeProperty;
-import dev.sqlapp.data.schemas.properties.IdentityLastValueProperty;
+import dev.sqlapp.data.schemas.properties.IdentityNextValueProperty;
 import dev.sqlapp.data.schemas.properties.IdentityMaxValueProperty;
 import dev.sqlapp.data.schemas.properties.IdentityMinValueProperty;
 import dev.sqlapp.data.schemas.properties.IdentityOrderProperty;
@@ -62,7 +62,7 @@ import dev.sqlapp.util.ToStringBuilder;
 public abstract class AbstractColumn<T extends AbstractColumn<T>> extends AbstractSchemaObject<T>
 		implements DataTypeSetProperties<T>, NotNullProperty<T>, ValuesProperty<T>, DefaultValueProperty<T>,
 		IdentityProperty<T>, SequenceProperty<T>, IdentityStartValueProperty<T>, IdentityMaxValueProperty<T>,
-		IdentityMinValueProperty<T>, IdentityStepProperty<T>, IdentityLastValueProperty<T>,
+		IdentityMinValueProperty<T>, IdentityStepProperty<T>, IdentityNextValueProperty<T>,
 		IdentityCacheSizeProperty<T>, IdentityCycleProperty<T>, IdentityOrderProperty<T>,
 		IdentityGenerationTypeProperty<T>, StringUnitsProperty<T>, FormulaProperty<T>, FormulaPersistedProperty<T>,
 		VectorElementDataTypeProperty<T>, VectorDimensionProperty<T>, TypeStructureProperty<T> {
@@ -281,7 +281,7 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 			if (!equals(SchemaProperties.IDENTITY_STEP, val, equalsHandler)) {
 				return false;
 			}
-			if (!equals(SchemaProperties.IDENTITY_LAST_VALUE, val, equalsHandler)) {
+			if (!equals(SchemaProperties.IDENTITY_NEXT_VALUE, val, equalsHandler)) {
 				return false;
 			}
 			if (!equals(SchemaProperties.IDENTITY_CACHE_SIZE, val, equalsHandler)) {
@@ -468,28 +468,28 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 	}
 
 	@Override
-	public Long getIdentityLastValue() {
-		if (this.getSequence() != null && this.getSequence().getLastValue() != null) {
-			return this.getSequence().getLastValue().longValue();
+	public Long getIdentityNextValue() {
+		if (this.getSequence() != null && this.getSequence().getNextValue() != null) {
+			return this.getSequence().getNextValue().longValue();
 		}
 		return null;
 	}
 
 	@Override
-	public T setIdentityLastValue(Number value) {
+	public T setIdentityNextValue(Number value) {
 		if (this.getSequence() == null) {
 			this.setSequence(new Sequence());
 		}
-		this.getSequence().setLastValue(value);
+		this.getSequence().setNextValue(value);
 		return instance();
 	}
 
 	@Override
-	public T setIdentityLastValue(long value) {
+	public T setIdentityNextValue(long value) {
 		if (this.getSequence() == null) {
 			this.setSequence(new Sequence());
 		}
-		this.getSequence().setLastValue(value);
+		this.getSequence().setNextValue(value);
 		return instance();
 	}
 
@@ -779,7 +779,7 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 			stax.writeAttribute(SchemaProperties.IDENTITY_MAX_VALUE.getLabel(), this.getIdentityMaxValue());
 			stax.writeAttribute(SchemaProperties.IDENTITY_MIN_VALUE.getLabel(), this.getIdentityMinValue());
 			stax.writeAttribute(SchemaProperties.IDENTITY_STEP.getLabel(), this.getIdentityStep());
-			stax.writeAttribute(SchemaProperties.IDENTITY_LAST_VALUE.getLabel(), this.getIdentityLastValue());
+			stax.writeAttribute(SchemaProperties.IDENTITY_NEXT_VALUE.getLabel(), this.getIdentityNextValue());
 			stax.writeAttribute(SchemaProperties.IDENTITY_GENERATION_TYPE.getLabel(), this.getIdentityGenerationType());
 			stax.writeAttribute(SchemaProperties.IDENTITY_CACHE_SIZE.getLabel(), this.getIdentityCacheSize());
 			if (this.isIdentityCycle() != DEFAULT_VALUE_SEQUENCE.isCycle()) {

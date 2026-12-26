@@ -80,7 +80,7 @@ public class PostgresUtils extends ReaderUtils {
 				optionalDecimal(rs, "identity_last_value"), increment, optionalDecimal(rs, "identity_minimum"),
 				optionalDecimal(rs, "identity_maximum"), cycle);
 		if (next != null) {
-			column.setIdentityLastValue(next.longValueExact());
+			column.setIdentityNextValue(next.longValueExact());
 		}
 	}
 

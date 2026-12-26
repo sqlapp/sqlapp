@@ -63,7 +63,7 @@ class OracleIdentityOptionsTest {
 			case "zero" -> sequence.setIncrementBy(0);
 			case "cache" -> sequence.setCacheSize(1);
 			case "implicitIncrement" -> sequence.setIncrementBy((java.math.BigInteger) null);
-			case "position" -> sequence.setLastValue(500);
+			case "position" -> sequence.setNextValue(500);
 			}
 			assertThrows(IllegalArgumentException.class, () -> diff(before, after), invalid);
 		}

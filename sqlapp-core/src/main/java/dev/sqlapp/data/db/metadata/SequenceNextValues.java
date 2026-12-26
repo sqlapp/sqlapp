@@ -7,7 +7,7 @@ import java.math.BigDecimal;
  * Converts a database's "last issued" sequence or identity value to the
  * canonical model value: the next value to be issued.
  * <p>
- * The model's {@code lastValue} and {@code identityLastValue} hold the next
+ * The model's {@code nextValue} and {@code identityNextValue} hold the next
  * value a recreated object should hand out (a {@code START WITH}/{@code RESTART
  * WITH} value). Databases that expose the next value or a cache allocation
  * boundary are stored as is; databases that expose the last issued value are

@@ -30,7 +30,7 @@ class OceanBaseMySqlSequenceSqlTest {
 
 	@Test
 	void createUsesOracleStyleClausesAndStartsAtTheNextValue() {
-		var sequence = new Sequence("Seq").setStartValue(BigInteger.ONE).setLastValue(BigInteger.valueOf(42))
+		var sequence = new Sequence("Seq").setStartValue(BigInteger.ONE).setNextValue(BigInteger.valueOf(42))
 				.setIncrementBy(BigInteger.valueOf(5)).setMinValue(BigInteger.ONE)
 				.setMaxValue(BigInteger.valueOf(1000)).setCycle(true).setOrder(true);
 		sequence.setCacheSize(20);
@@ -56,7 +56,7 @@ class OceanBaseMySqlSequenceSqlTest {
 	void valuesOutsideBigintFailInsteadOfBeingClamped() {
 		var big = BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE);
 		assertThrows(IllegalArgumentException.class, () -> create(new Sequence("s").setMaxValue(big)));
-		assertThrows(IllegalArgumentException.class, () -> create(new Sequence("s").setLastValue(big)));
+		assertThrows(IllegalArgumentException.class, () -> create(new Sequence("s").setNextValue(big)));
 		assertThrows(IllegalArgumentException.class,
 				() -> create(new Sequence("s").setMinValue(BigInteger.valueOf(Long.MIN_VALUE).subtract(BigInteger.ONE))));
 		assertTrue(create(new Sequence("s").setMaxValue(BigInteger.valueOf(Long.MAX_VALUE)))
@@ -72,7 +72,7 @@ class OceanBaseMySqlSequenceSqlTest {
 		var difference = original.diff(target, new DefaultSchemaEqualsHandler());
 		var sql = dialect.createSqlFactoryRegistry().getSqlFactory(difference).createDiffSql(difference);
 		assertEquals("ALTER SEQUENCE s NOMAXVALUE NOCYCLE NOCACHE", sql.getFirst().getSqlText());
-		var restart = original.diff(original.clone().setLastValue(BigInteger.valueOf(42)),
+		var restart = original.diff(original.clone().setNextValue(BigInteger.valueOf(42)),
 				new DefaultSchemaEqualsHandler().setCompareSequenceValues(true));
 		assertEquals("ALTER SEQUENCE s RESTART START WITH 42",
 				dialect.createSqlFactoryRegistry().getSqlFactory(restart).createDiffSql(restart).getFirst().getSqlText());
@@ -80,6 +80,13 @@ class OceanBaseMySqlSequenceSqlTest {
 				new DefaultSchemaEqualsHandler());
 		assertThrows(IllegalArgumentException.class,
 				() -> dialect.createSqlFactoryRegistry().getSqlFactory(tooBig).createDiffSql(tooBig));
+
+		var ordered = original.diff(original.clone().setOrder(true), new DefaultSchemaEqualsHandler());
+		assertEquals("ALTER SEQUENCE s ORDER",
+				dialect.createSqlFactoryRegistry().getSqlFactory(ordered).createDiffSql(ordered).getFirst().getSqlText());
+		var unordered = original.clone().setOrder(true).diff(original, new DefaultSchemaEqualsHandler());
+		assertEquals("ALTER SEQUENCE s NOORDER",
+				dialect.createSqlFactoryRegistry().getSqlFactory(unordered).createDiffSql(unordered).getFirst().getSqlText());
 	}
 
 	@Test

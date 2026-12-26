@@ -79,7 +79,7 @@ class MariadbSequence10_30Reader extends SequenceReader {
 						throw new IllegalStateException("Negative MariaDB sequence cache size: " + sequence.getName());
 					sequence.setCacheSize(cache);
 					sequence.setCycle(rs.getInt("cycle_option") != 0);
-					sequence.setLastValue(nextValue(sequence, rs.getBigDecimal("next_not_cached_value")));
+					sequence.setNextValue(nextValue(sequence, rs.getBigDecimal("next_not_cached_value")));
 				}
 			});
 			for (int i = 0; i < seen.length; i++) {
@@ -93,7 +93,7 @@ class MariadbSequence10_30Reader extends SequenceReader {
 	/**
 	 * next_not_cached_value is the first value no session has cached yet: equal to
 	 * the next value without caching and an upper bound with it, which is what the
-	 * model's lastValue allows. A cycling sequence that ran past its bound
+	 * model's nextValue allows. A cycling sequence that ran past its bound
 	 * continues from the opposite bound.
 	 */
 	static java.math.BigInteger nextValue(Sequence sequence, java.math.BigDecimal notCached) {

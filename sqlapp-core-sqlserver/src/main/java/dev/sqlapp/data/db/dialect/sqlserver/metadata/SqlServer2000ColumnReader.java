@@ -144,7 +144,7 @@ public class SqlServer2000ColumnReader extends ColumnReader {
 			// that case, so without it the seed is treated as used and may skip one value.
 			java.math.BigDecimal issued = rs.contains("ident_last_value") ? rs.getBigDecimal("ident_last_value")
 					: rs.getBigDecimal("ident_current");
-			obj.setIdentityLastValue(dev.sqlapp.data.db.metadata.SequenceNextValues
+			obj.setIdentityNextValue(dev.sqlapp.data.db.metadata.SequenceNextValues
 					.after(issued == null ? null : issued.longValue(), obj.getIdentityStep()));
 		}
 		obj.setCollation(getString(rs, COLLATION_NAME));

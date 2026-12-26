@@ -17,7 +17,7 @@ import dev.sqlapp.util.AbstractSqlBuilder;
  * {@code ALTER SEQUENCE} for databases that follow the SQL standard clauses.
  * <p>
  * A modified sequence is altered in place: increment, bounds, cycle, cache and
- * the next value ({@code lastValue}, applied as {@code RESTART WITH}). Any
+ * the next value ({@code nextValue}, applied as {@code RESTART WITH}). Any
  * other changed property fails with the property names instead of being
  * dropped, so a difference is never silently lost. Dialects override the clause
  * methods for their own spelling, or {@link #supportsRestart()} when the next
@@ -25,7 +25,7 @@ import dev.sqlapp.util.AbstractSqlBuilder;
  */
 public class StandardAlterSequenceFactory<S extends AbstractSqlBuilder<?>> extends AbstractAlterSequenceFactory<S> {
 
-	private static final Set<String> ALTERABLE = Set.of(SchemaProperties.LAST_VALUE.getLabel(),
+	private static final Set<String> ALTERABLE = Set.of(SchemaProperties.NEXT_VALUE.getLabel(),
 			SchemaProperties.INCREMENT_BY.getLabel(), SchemaProperties.MIN_VALUE.getLabel(),
 			SchemaProperties.MAX_VALUE.getLabel(), SchemaProperties.CYCLE.getLabel(),
 			SchemaProperties.CACHE_SIZE.getLabel());
@@ -44,6 +44,9 @@ public class StandardAlterSequenceFactory<S extends AbstractSqlBuilder<?>> exten
 		unsupported.remove(REMARKS);
 		if (!isCacheAlterable()) {
 			unsupported.remove(SchemaProperties.CACHE_SIZE.getLabel());
+		}
+		if (isOrderAlterable()) {
+			unsupported.remove(SchemaProperties.SEQUENCE_ORDER.getLabel());
 		}
 		if (!unsupported.isEmpty()) {
 			throw new IllegalArgumentException("Sequence " + target.getName() + " cannot be altered in place for "
@@ -69,8 +72,11 @@ public class StandardAlterSequenceFactory<S extends AbstractSqlBuilder<?>> exten
 		if (isCacheAlterable() && changed.contains(SchemaProperties.CACHE_SIZE.getLabel())) {
 			addCache(target, builder);
 		}
-		if (changed.contains(SchemaProperties.LAST_VALUE.getLabel())) {
-			addRestart(target, requireValue(target, target.getLastValue(), "lastValue"), builder);
+		if (isOrderAlterable() && changed.contains(SchemaProperties.SEQUENCE_ORDER.getLabel())) {
+			addOrder(target, builder);
+		}
+		if (changed.contains(SchemaProperties.NEXT_VALUE.getLabel())) {
+			addRestart(target, requireValue(target, target.getNextValue(), "nextValue"), builder);
 		}
 		if (builder.toString().length() > start) {
 			addSql(result, builder, SqlType.ALTER, target);
@@ -82,7 +88,7 @@ public class StandardAlterSequenceFactory<S extends AbstractSqlBuilder<?>> exten
 	}
 
 	/**
-	 * Restarts the sequence at its next value ({@code lastValue}).
+	 * Restarts the sequence at its next value ({@code nextValue}).
 	 */
 	@Override
 	public List<SqlOperation> createSql(final Sequence sequence) {
@@ -96,12 +102,12 @@ public class StandardAlterSequenceFactory<S extends AbstractSqlBuilder<?>> exten
 	@Override
 	protected void addCreateObject(final Sequence sequence, final S builder) {
 		addAlterSequence(sequence, builder);
-		addRestart(sequence, requireValue(sequence, sequence.getLastValue(), "lastValue"), builder);
+		addRestart(sequence, requireValue(sequence, sequence.getNextValue(), "nextValue"), builder);
 	}
 
 	/**
 	 * @return whether the next value can be changed in place. When false a changed
-	 *         {@code lastValue} fails and CREATE does not add a restart.
+	 *         {@code nextValue} fails and CREATE does not add a restart.
 	 */
 	public boolean supportsRestart() {
 		return true;
@@ -113,6 +119,14 @@ public class StandardAlterSequenceFactory<S extends AbstractSqlBuilder<?>> exten
 	 */
 	protected boolean isCacheAlterable() {
 		return true;
+	}
+
+	/**
+	 * @return whether the database supports altering {@code ORDER} / {@code NOORDER}
+	 *         in place
+	 */
+	protected boolean isOrderAlterable() {
+		return false;
 	}
 
 	protected void addAlterSequence(final Sequence sequence, final S builder) {
@@ -158,6 +172,9 @@ public class StandardAlterSequenceFactory<S extends AbstractSqlBuilder<?>> exten
 		} else {
 			builder.space()._add("CACHE ")._add(size);
 		}
+	}
+
+	protected void addOrder(final Sequence sequence, final S builder) {
 	}
 
 	protected void addRestart(final Sequence sequence, final BigInteger next, final S builder) {

@@ -20,7 +20,7 @@ class Db2SequenceRestartSqlTest {
 	@Test
 	void createDoesNotRestart() {
 		var registry = DialectHolder.Db2_1110Dialect.createSqlFactoryRegistry();
-		var sequence = new Sequence("S").setStartValue(BigInteger.ONE).setLastValue(BigInteger.valueOf(42));
+		var sequence = new Sequence("S").setStartValue(BigInteger.ONE).setNextValue(BigInteger.valueOf(42));
 		var sql = registry.createSql(sequence, SqlType.CREATE);
 		assertEquals(1, sql.size(), sql.toString());
 		assertFalse(sql.get(0).getSqlText().contains("RESTART"), sql.toString());
@@ -30,8 +30,8 @@ class Db2SequenceRestartSqlTest {
 	void settingChangesIgnoreDriftingNextValues() {
 		var registry = DialectHolder.Db2_1110Dialect.createSqlFactoryRegistry();
 		var original = new Sequence("S").setStartValue(BigInteger.ONE).setIncrementBy(BigInteger.ONE)
-				.setLastValue(BigInteger.valueOf(42));
-		var target = original.clone().setIncrementBy(BigInteger.TWO).setLastValue(BigInteger.valueOf(90));
+				.setNextValue(BigInteger.valueOf(42));
+		var target = original.clone().setIncrementBy(BigInteger.TWO).setNextValue(BigInteger.valueOf(90));
 		var difference = original.diff(target, new DefaultSchemaEqualsHandler());
 		var sql = registry.getSqlFactory(difference).createDiffSql(difference).toString();
 		assertTrue(sql.contains("INCREMENT BY 2"), sql);
@@ -41,8 +41,8 @@ class Db2SequenceRestartSqlTest {
 	@Test
 	void fullComparisonOfTheNextValueFails() {
 		var registry = DialectHolder.Db2_1110Dialect.createSqlFactoryRegistry();
-		var original = new Sequence("S").setStartValue(BigInteger.ONE).setLastValue(BigInteger.valueOf(42));
-		var target = original.clone().setLastValue(BigInteger.valueOf(90));
+		var original = new Sequence("S").setStartValue(BigInteger.ONE).setNextValue(BigInteger.valueOf(42));
+		var target = original.clone().setNextValue(BigInteger.valueOf(90));
 		var difference = original.diff(target, new DefaultSchemaEqualsHandler().setCompareSequenceValues(true));
 		var factory = registry.getSqlFactory(difference);
 		assertThrows(IllegalArgumentException.class, () -> factory.createDiffSql(difference));

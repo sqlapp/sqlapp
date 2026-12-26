@@ -32,7 +32,7 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	 * them by default would report a difference between any two live databases.
 	 */
 	private static final java.util.Set<String> SEQUENCE_VALUE_PROPERTIES = java.util.Set
-			.of(SchemaProperties.LAST_VALUE.getLabel(), SchemaProperties.IDENTITY_LAST_VALUE.getLabel());
+			.of(SchemaProperties.NEXT_VALUE.getLabel(), SchemaProperties.IDENTITY_NEXT_VALUE.getLabel());
 
 	/** Whether next sequence/identity values are compared. */
 	private boolean compareSequenceValues = false;
@@ -57,7 +57,7 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	}
 
 	/**
-	 * @return true when {@code lastValue} and {@code identityLastValue} take part
+	 * @return true when {@code nextValue} and {@code identityNextValue} take part
 	 *         in the comparison. Defaults to false.
 	 */
 	public boolean isCompareSequenceValues() {

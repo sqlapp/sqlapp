@@ -3001,10 +3001,10 @@ public enum SchemaProperties implements SchemaModelProperty {
 			return null;
 		}
 	},
-	IDENTITY_LAST_VALUE() {
+	IDENTITY_NEXT_VALUE() {
 		@Override
 		public final Class<?> getPropertyClass() {
-			return IdentityLastValueProperty.class;
+			return IdentityNextValueProperty.class;
 		}
 
 		@Override
@@ -3014,7 +3014,7 @@ public enum SchemaProperties implements SchemaModelProperty {
 
 		@Override
 		public boolean isInstanceof(final Object obj) {
-			return obj instanceof IdentityLastValueProperty;
+			return obj instanceof IdentityNextValueProperty;
 		}
 
 		@Override
@@ -3024,14 +3024,14 @@ public enum SchemaProperties implements SchemaModelProperty {
 
 		@Override
 		protected final boolean setValueInternal(final Object obj, final Object value) {
-			((IdentityLastValueProperty<?>) obj).setIdentityLastValue(converters.convertObject(value, Long.class));
+			((IdentityNextValueProperty<?>) obj).setIdentityNextValue(converters.convertObject(value, Long.class));
 			return true;
 		}
 
 		@Override
 		public Long getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
-				return ((IdentityLastValueProperty<?>) obj).getIdentityLastValue();
+				return ((IdentityNextValueProperty<?>) obj).getIdentityNextValue();
 			}
 			return null;
 		}
@@ -4146,10 +4146,10 @@ public enum SchemaProperties implements SchemaModelProperty {
 			return null;
 		}
 	},
-	LAST_VALUE() {
+	NEXT_VALUE() {
 		@Override
 		public final Class<?> getPropertyClass() {
-			return LastValueProperty.class;
+			return NextValueProperty.class;
 		}
 
 		@Override
@@ -4159,19 +4159,19 @@ public enum SchemaProperties implements SchemaModelProperty {
 
 		@Override
 		public boolean isInstanceof(final Object obj) {
-			return obj instanceof LastValueProperty;
+			return obj instanceof NextValueProperty;
 		}
 
 		@Override
 		protected final boolean setValueInternal(final Object obj, final Object value) {
-			((LastValueProperty<?>) obj).setLastValue(converters.convertObject(value, BigInteger.class));
+			((NextValueProperty<?>) obj).setNextValue(converters.convertObject(value, BigInteger.class));
 			return true;
 		}
 
 		@Override
 		public BigInteger getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
-				return ((LastValueProperty<?>) obj).getLastValue();
+				return ((NextValueProperty<?>) obj).getNextValue();
 			}
 			return null;
 		}

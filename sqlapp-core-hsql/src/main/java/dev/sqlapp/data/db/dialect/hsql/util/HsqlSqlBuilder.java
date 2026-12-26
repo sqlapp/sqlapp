@@ -235,8 +235,8 @@ public class HsqlSqlBuilder extends AbstractSqlBuilder<HsqlSqlBuilder> {
 	}
 
 	private Long getAutoIncrementStart(Column column) {
-		if (column.getIdentityLastValue() != null) {
-			return column.getIdentityLastValue();
+		if (column.getIdentityNextValue() != null) {
+			return column.getIdentityNextValue();
 		}
 		if (column.getIdentityStartValue() != null) {
 			return column.getIdentityStartValue();
@@ -300,7 +300,7 @@ public class HsqlSqlBuilder extends AbstractSqlBuilder<HsqlSqlBuilder> {
 			by().default_();
 		}
 		as().identity();
-		Long start = column.getIdentityLastValue() != null ? column.getIdentityLastValue()
+		Long start = column.getIdentityNextValue() != null ? column.getIdentityNextValue()
 				: column.getIdentityStartValue();
 		if (start != null || column.getIdentityStep() != null || column.getIdentityMinValue() != null
 				|| column.getIdentityMaxValue() != null || column.isIdentityCycle()) {

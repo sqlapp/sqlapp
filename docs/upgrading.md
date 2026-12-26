@@ -721,6 +721,32 @@ also have corrected behavior. Collection clones now have independent bind
 parameter containers; their values and stream references remain shared.
 Public method signatures and Schema XML formats are preserved.
 
+## Sequence and identity next value
+
+`lastValue` and `identityLastValue` always held the next value to issue, not the
+last one issued. They are renamed to `nextValue` and `identityNextValue`:
+
+- Java: `getLastValue`/`setLastValue` are `getNextValue`/`setNextValue`,
+  `getIdentityLastValue`/`setIdentityLastValue` are
+  `getIdentityNextValue`/`setIdentityNextValue`, `LastValueProperty` and
+  `IdentityLastValueProperty` are `NextValueProperty` and
+  `IdentityNextValueProperty`, and `SchemaProperties.LAST_VALUE` and
+  `IDENTITY_LAST_VALUE` are `NEXT_VALUE` and `IDENTITY_NEXT_VALUE`.
+- Schema XML writes `nextValue` and `identityNextValue`. The old attributes still
+  load with the same meaning; text comparisons of saved XML show the new names.
+- The HTML documentation labels the column "Next Value".
+
+CREATE no longer drops a known next value on SQL Server, MariaDB, SAP HANA,
+Vertica, Informix, Spanner and CockroachDB. They start the sequence there with
+`START WITH`, or with a restart after a CockroachDB definition; earlier versions
+started at `startValue`, or at the minimum when the source, such as Oracle, reports
+no start value. To create a sequence at its original start, clear `nextValue`
+first. Db2 is unchanged.
+
+On PostgreSQL 10 and later a sequence or identity that was restarted but has issued
+nothing yet now reads its restart value, and an unused one its start value, instead
+of nothing. An unused SQL Server 2017 or later sequence reads its start value.
+
 ## Sequence and identity cache size
 
 The boolean `cache` (sequences) and `identityCache` (identity columns) properties

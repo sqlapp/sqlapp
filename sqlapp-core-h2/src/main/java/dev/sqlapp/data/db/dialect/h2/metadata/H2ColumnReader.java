@@ -151,7 +151,7 @@ public class H2ColumnReader extends ColumnReader {
 			column.setIdentityMaxValue(getLong(rs, "IDENTITY_MAXIMUM"));
 			column.setIdentityMinValue(getLong(rs, "IDENTITY_MINIMUM"));
 			column.setIdentityCycle("YES".equalsIgnoreCase(getString(rs, "IDENTITY_CYCLE")));
-			column.setIdentityLastValue(getLong(rs, "IDENTITY_BASE"));
+			column.setIdentityNextValue(getLong(rs, "IDENTITY_BASE"));
 			String cache = getString(rs, "IDENTITY_CACHE");
 			if (cache != null && !DEFAULT_IDENTITY_CACHE.equals(cache))
 				column.getSpecifics().put("h2.identityCache", cache);

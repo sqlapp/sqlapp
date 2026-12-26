@@ -86,7 +86,7 @@ tasks.named('diffSchemaXml') {
 
 `./gradlew diffSchemaXml` を実行します。両方のプロパティは `RegularFileProperty` 入力です。`originalFile` は古いスキーマで、`targetFile` は目的のスキーマです。このタスクは、コマンド ログを通じて比較をレポートします。移行 SQL ファイルは書き込まれません。上級の呼び出し元は、`equalsHandler` を設定してスキーマの等価性をカスタマイズできます。対応する SQL を生成するときに同じ比較ルールを使用します。
 
-シーケンスとアイデンティティの次の値 (`lastValue`、`identityLastValue`) は挿入のたびに進むため、既定では比較されません。移行を検証するか、`RESTART` ステートメントを生成するには、それらを明示的に比較します。 `diffSchemaXml`、`generateDiffSql`、および `synchronizeSchema` に同じ設定を使用します。
+シーケンスとアイデンティティの次の値 (`nextValue`、`identityNextValue`) は挿入のたびに進むため、既定では比較されません。移行を検証するか、`RESTART` ステートメントを生成するには、それらを明示的に比較します。 `diffSchemaXml`、`generateDiffSql`、および `synchronizeSchema` に同じ設定を使用します。
 
 ```groovy
 tasks.named('generateDiffSql') {

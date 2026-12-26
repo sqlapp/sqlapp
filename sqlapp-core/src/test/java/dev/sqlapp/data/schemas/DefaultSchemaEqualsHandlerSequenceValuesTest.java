@@ -11,12 +11,12 @@ class DefaultSchemaEqualsHandlerSequenceValuesTest {
 	@Test
 	void nextValuesAreExcludedByDefault() {
 		var original = new Sequence("S").setStartValue(BigInteger.ONE);
-		var target = original.clone().setLastValue(BigInteger.valueOf(100));
+		var target = original.clone().setNextValue(BigInteger.valueOf(100));
 		assertTrue(original.equals(target, new DefaultSchemaEqualsHandler()));
 		assertTrue(original.diff(target, new DefaultSchemaEqualsHandler()).getChangedProperties().isEmpty());
 
 		var column = new Column("ID").setIdentity(true);
-		var advanced = column.clone().setIdentityLastValue(50L);
+		var advanced = column.clone().setIdentityNextValue(50L);
 		assertTrue(column.equals(advanced, new DefaultSchemaEqualsHandler()));
 	}
 
@@ -24,12 +24,12 @@ class DefaultSchemaEqualsHandlerSequenceValuesTest {
 	void fullComparisonIncludesNextValues() {
 		var handler = new DefaultSchemaEqualsHandler().setCompareSequenceValues(true);
 		var original = new Sequence("S").setStartValue(BigInteger.ONE);
-		var target = original.clone().setLastValue(BigInteger.valueOf(100));
+		var target = original.clone().setNextValue(BigInteger.valueOf(100));
 		assertFalse(original.equals(target, handler));
-		assertEquals(java.util.Set.of(SchemaProperties.LAST_VALUE.getLabel()),
+		assertEquals(java.util.Set.of(SchemaProperties.NEXT_VALUE.getLabel()),
 				original.diff(target, handler).getChangedProperties().keySet());
 		assertFalse(new Column("ID").setIdentity(true)
-				.equals(new Column("ID").setIdentity(true).setIdentityLastValue(50L), handler));
+				.equals(new Column("ID").setIdentity(true).setIdentityNextValue(50L), handler));
 		assertTrue(handler.clone().isCompareSequenceValues());
 		// Other excluded properties stay excluded.
 		var withStatistics = original.clone();
@@ -40,6 +40,6 @@ class DefaultSchemaEqualsHandlerSequenceValuesTest {
 	@Test
 	void plainEqualsStillComparesEverything() {
 		var original = new Sequence("S");
-		assertNotEquals(original, original.clone().setLastValue(BigInteger.TEN));
+		assertNotEquals(original, original.clone().setNextValue(BigInteger.TEN));
 	}
 }

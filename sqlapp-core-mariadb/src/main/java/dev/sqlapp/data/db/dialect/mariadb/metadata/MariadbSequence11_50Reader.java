@@ -94,7 +94,7 @@ public class MariadbSequence11_50Reader extends SequenceReader {
 					}
 					int size = value.intValueExact();
 					batch.get(id).setCacheSize(size);
-					batch.get(id).setLastValue(MariadbSequence10_30Reader.nextValue(batch.get(id),
+					batch.get(id).setNextValue(MariadbSequence10_30Reader.nextValue(batch.get(id),
 							rs.getBigDecimal("next_not_cached_value")));
 				}
 			});

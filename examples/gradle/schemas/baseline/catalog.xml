@@ -30,7 +30,7 @@
 				</table>
 				<table name="CUSTOMERS" readOnly="false" tableType="Memory">
 					<columns>
-						<column name="CUSTOMER_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityLastValue="100" identityGenerationType="ByDefault"/>
+						<column name="CUSTOMER_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityNextValue="100" identityGenerationType="ByDefault"/>
 						<column name="CUSTOMER_CODE" dataType="VARCHAR" length="20" notNull="true"/>
 						<column name="CUSTOMER_NAME" dataType="VARCHAR" length="200" notNull="true"/>
 						<column name="CLOSING_DAY" dataType="INT"/>
@@ -86,7 +86,7 @@
 				</table>
 				<table name="INVENTORY_TRANSACTIONS" readOnly="false" tableType="Memory">
 					<columns>
-						<column name="INVENTORY_TRANSACTION_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityLastValue="100" identityGenerationType="ByDefault"/>
+						<column name="INVENTORY_TRANSACTION_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityNextValue="100" identityGenerationType="ByDefault"/>
 						<column name="WAREHOUSE_ID" dataType="BIGINT" notNull="true"/>
 						<column name="PRODUCT_ID" dataType="BIGINT" notNull="true"/>
 						<column name="TRANSACTION_TYPE" dataType="VARCHAR" length="20" notNull="true"/>
@@ -123,7 +123,7 @@
 				</table>
 				<table name="INVOICES" readOnly="false" tableType="Memory">
 					<columns>
-						<column name="INVOICE_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityLastValue="100" identityGenerationType="ByDefault"/>
+						<column name="INVOICE_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityNextValue="100" identityGenerationType="ByDefault"/>
 						<column name="INVOICE_NO" dataType="VARCHAR" length="30" notNull="true"/>
 						<column name="CUSTOMER_ID" dataType="BIGINT" notNull="true"/>
 						<column name="INVOICE_DATE" dataType="DATE" notNull="true"/>
@@ -154,7 +154,7 @@
 				</table>
 				<table name="INVOICE_DETAILS" readOnly="false" tableType="Memory">
 					<columns>
-						<column name="INVOICE_DETAIL_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityLastValue="100" identityGenerationType="ByDefault"/>
+						<column name="INVOICE_DETAIL_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityNextValue="100" identityGenerationType="ByDefault"/>
 						<column name="INVOICE_ID" dataType="BIGINT" notNull="true"/>
 						<column name="SHIPMENT_DETAIL_ID" dataType="BIGINT" notNull="true"/>
 						<column name="AMOUNT" dataType="DECIMAL" length="15" scale="2" notNull="true"/>
@@ -189,7 +189,7 @@
 				</table>
 				<table name="ORDERS" readOnly="false" tableType="Memory">
 					<columns>
-						<column name="ORDER_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityLastValue="100" identityGenerationType="ByDefault"/>
+						<column name="ORDER_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityNextValue="100" identityGenerationType="ByDefault"/>
 						<column name="ORDER_NO" dataType="VARCHAR" length="30" notNull="true"/>
 						<column name="CUSTOMER_ID" dataType="BIGINT" notNull="true"/>
 						<column name="ORDER_DATE" dataType="DATE" notNull="true"/>
@@ -220,7 +220,7 @@
 				</table>
 				<table name="ORDER_DETAILS" readOnly="false" tableType="Memory">
 					<columns>
-						<column name="ORDER_DETAIL_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityLastValue="100" identityGenerationType="ByDefault"/>
+						<column name="ORDER_DETAIL_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityNextValue="100" identityGenerationType="ByDefault"/>
 						<column name="ORDER_ID" dataType="BIGINT" notNull="true"/>
 						<column name="LINE_NO" dataType="INT" notNull="true"/>
 						<column name="PRODUCT_ID" dataType="BIGINT" notNull="true"/>
@@ -264,7 +264,7 @@
 				</table>
 				<table name="PAYMENT_TERMS" readOnly="false" tableType="Memory">
 					<columns>
-						<column name="PAYMENT_TERM_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityLastValue="100" identityGenerationType="ByDefault"/>
+						<column name="PAYMENT_TERM_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityNextValue="100" identityGenerationType="ByDefault"/>
 						<column name="CLOSING_DAY" dataType="INT"/>
 						<column name="PAYMENT_MONTH_OFFSET" dataType="INT"/>
 						<column name="PAYMENT_DAY" dataType="INT"/>
@@ -279,7 +279,7 @@
 				</table>
 				<table name="PRODUCTS" readOnly="false" tableType="Memory">
 					<columns>
-						<column name="PRODUCT_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityLastValue="100" identityGenerationType="ByDefault"/>
+						<column name="PRODUCT_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityNextValue="100" identityGenerationType="ByDefault"/>
 						<column name="PRODUCT_CODE" dataType="VARCHAR" length="30" notNull="true"/>
 						<column name="PRODUCT_NAME" dataType="VARCHAR" length="200" notNull="true"/>
 						<column name="CATEGORY_ID" dataType="BIGINT"/>
@@ -300,7 +300,7 @@
 				</table>
 				<table name="PRODUCT_PRICES" readOnly="false" tableType="Memory">
 					<columns>
-						<column name="PRODUCT_PRICE_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityLastValue="100" identityGenerationType="ByDefault"/>
+						<column name="PRODUCT_PRICE_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityNextValue="100" identityGenerationType="ByDefault"/>
 						<column name="PRODUCT_ID" dataType="BIGINT" notNull="true"/>
 						<column name="VALID_FROM" dataType="DATE" notNull="true"/>
 						<column name="VALID_TO" dataType="DATE"/>
@@ -326,7 +326,7 @@
 				</table>
 				<table name="RECEIPTS" readOnly="false" tableType="Memory">
 					<columns>
-						<column name="RECEIPT_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityLastValue="100" identityGenerationType="ByDefault"/>
+						<column name="RECEIPT_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityNextValue="100" identityGenerationType="ByDefault"/>
 						<column name="RECEIPT_NO" dataType="VARCHAR" length="30" notNull="true"/>
 						<column name="CUSTOMER_ID" dataType="BIGINT" notNull="true"/>
 						<column name="RECEIPT_DATE" dataType="DATE" notNull="true"/>
@@ -357,7 +357,7 @@
 				</table>
 				<table name="RECEIPT_ALLOCATIONS" readOnly="false" tableType="Memory">
 					<columns>
-						<column name="RECEIPT_ALLOCATION_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityLastValue="100" identityGenerationType="ByDefault"/>
+						<column name="RECEIPT_ALLOCATION_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityNextValue="100" identityGenerationType="ByDefault"/>
 						<column name="RECEIPT_ID" dataType="BIGINT" notNull="true"/>
 						<column name="INVOICE_ID" dataType="BIGINT" notNull="true"/>
 						<column name="ALLOCATED_AMOUNT" dataType="DECIMAL" length="15" scale="2" notNull="true"/>
@@ -392,7 +392,7 @@
 				</table>
 				<table name="SALES_RETURNS" readOnly="false" tableType="Memory">
 					<columns>
-						<column name="SALES_RETURN_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityLastValue="100" identityGenerationType="ByDefault"/>
+						<column name="SALES_RETURN_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityNextValue="100" identityGenerationType="ByDefault"/>
 						<column name="CUSTOMER_ID" dataType="BIGINT" notNull="true"/>
 						<column name="RETURN_DATE" dataType="DATE" notNull="true"/>
 					</columns>
@@ -416,7 +416,7 @@
 				</table>
 				<table name="SALES_RETURN_DETAILS" readOnly="false" tableType="Memory">
 					<columns>
-						<column name="SALES_RETURN_DETAIL_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityLastValue="100" identityGenerationType="ByDefault"/>
+						<column name="SALES_RETURN_DETAIL_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityNextValue="100" identityGenerationType="ByDefault"/>
 						<column name="SALES_RETURN_ID" dataType="BIGINT" notNull="true"/>
 						<column name="PRODUCT_ID" dataType="BIGINT" notNull="true"/>
 						<column name="QUANTITY" dataType="DECIMAL" length="15" scale="2" notNull="true"/>
@@ -451,7 +451,7 @@
 				</table>
 				<table name="SHIPMENTS" readOnly="false" tableType="Memory">
 					<columns>
-						<column name="SHIPMENT_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityLastValue="100" identityGenerationType="ByDefault"/>
+						<column name="SHIPMENT_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityNextValue="100" identityGenerationType="ByDefault"/>
 						<column name="SHIPMENT_NO" dataType="VARCHAR" length="30" notNull="true"/>
 						<column name="SHIPMENT_DATE" dataType="DATE" notNull="true"/>
 					</columns>
@@ -470,7 +470,7 @@
 				</table>
 				<table name="SHIPMENT_DETAILS" readOnly="false" tableType="Memory">
 					<columns>
-						<column name="SHIPMENT_DETAIL_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityLastValue="100" identityGenerationType="ByDefault"/>
+						<column name="SHIPMENT_DETAIL_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityNextValue="100" identityGenerationType="ByDefault"/>
 						<column name="SHIPMENT_ID" dataType="BIGINT" notNull="true"/>
 						<column name="ORDER_DETAIL_ID" dataType="BIGINT" notNull="true"/>
 						<column name="SHIPPED_QUANTITY" dataType="DECIMAL" length="15" scale="2" notNull="true"/>
@@ -505,7 +505,7 @@
 				</table>
 				<table name="TAX_RATES" readOnly="false" tableType="Memory">
 					<columns>
-						<column name="TAX_RATE_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityLastValue="100" identityGenerationType="ByDefault"/>
+						<column name="TAX_RATE_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityNextValue="100" identityGenerationType="ByDefault"/>
 						<column name="TAX_CODE" dataType="VARCHAR" length="20" notNull="true"/>
 						<column name="RATE" dataType="DECIMAL" length="5" scale="2" notNull="true"/>
 						<column name="VALID_FROM" dataType="DATE" notNull="true"/>
@@ -521,7 +521,7 @@
 				</table>
 				<table name="WAREHOUSES" readOnly="false" tableType="Memory">
 					<columns>
-						<column name="WAREHOUSE_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityLastValue="100" identityGenerationType="ByDefault"/>
+						<column name="WAREHOUSE_ID" dataType="BIGINT" notNull="true" identity="true" identityStartValue="0" identityMaxValue="9223372036854775807" identityMinValue="-9223372036854775808" identityStep="1" identityNextValue="100" identityGenerationType="ByDefault"/>
 						<column name="WAREHOUSE_CODE" dataType="VARCHAR" length="20"/>
 						<column name="WAREHOUSE_NAME" dataType="VARCHAR" length="200"/>
 					</columns>

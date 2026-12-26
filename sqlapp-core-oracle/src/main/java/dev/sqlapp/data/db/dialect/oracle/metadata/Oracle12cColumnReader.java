@@ -69,7 +69,7 @@ public class Oracle12cColumnReader extends Oracle11gColumnReader {
 			java.math.BigDecimal next = dev.sqlapp.data.converter.Converters.getDefault()
 					.convertObject(rs.getObject("IDENTITY_LAST_NUMBER"), java.math.BigDecimal.class);
 			if (next != null)
-				column.setIdentityLastValue(next.longValueExact());
+				column.setIdentityNextValue(next.longValueExact());
 		}
 		return column;
 	}

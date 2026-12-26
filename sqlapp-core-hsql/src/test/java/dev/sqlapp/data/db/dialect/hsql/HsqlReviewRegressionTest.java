@@ -79,7 +79,7 @@ class HsqlReviewRegressionTest {
 			execute(source, "INSERT INTO T(V) VALUES(2)");
 			execute(source, "DELETE FROM T WHERE ID=11");
 			Table table = read(source);
-			assertEquals(12L, table.getColumns().get("ID").getIdentityLastValue());
+			assertEquals(12L, table.getColumns().get("ID").getIdentityNextValue());
 			assertEquals(10L, table.getColumns().get("ID").getIdentityStartValue());
 			createIn(target, table);
 			execute(target, "INSERT INTO T(ID,V) VALUES(10,1)");
@@ -94,7 +94,7 @@ class HsqlReviewRegressionTest {
 			execute(source, "CREATE TABLE T(ID INT GENERATED ALWAYS AS IDENTITY(START WITH 5) PRIMARY KEY)");
 			var column = read(source).getColumns().get("ID");
 			assertEquals(5L, column.getIdentityStartValue());
-			assertNull(column.getIdentityLastValue());
+			assertNull(column.getIdentityNextValue());
 		}
 	}
 

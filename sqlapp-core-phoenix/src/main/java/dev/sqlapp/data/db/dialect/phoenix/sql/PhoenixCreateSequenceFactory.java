@@ -20,9 +20,9 @@ public class PhoenixCreateSequenceFactory extends AbstractCreateSequenceFactory<
 	@Override
 	protected void addCreateObject(Sequence sequence, PhoenixSqlBuilder builder) {
 		requireName(sequence);
-		if (sequence.getLastValue() != null)
-			throw new UnsupportedOperationException("Phoenix cannot restore a sequence counter from lastValue; "
-					+ "set startValue to the verified next value for the new sequence and clear lastValue: "
+		if (sequence.getNextValue() != null)
+			throw new UnsupportedOperationException("Phoenix cannot restore a sequence counter from nextValue; "
+					+ "set startValue to the verified next value for the new sequence and clear nextValue: "
 					+ sequence.getName());
 		if (sequence.getDataType() != null && sequence.getDataType() != dev.sqlapp.data.db.datatype.DataType.BIGINT)
 			throw new UnsupportedOperationException("Phoenix sequences use BIGINT: " + sequence.getName());

@@ -42,7 +42,7 @@ class HiRDBExtendedSqlTest {
 		var ddl = create(sequence);
 		assertTrue(ddl.contains("AS INTEGER"), ddl);
 		assertTrue(ddl.contains("LOG INTERVAL 5"), ddl);
-		sequence.setLastValue(BigInteger.TEN);
+		sequence.setNextValue(BigInteger.TEN);
 		assertThrows(UnsupportedOperationException.class, () -> create(sequence));
 	}
 

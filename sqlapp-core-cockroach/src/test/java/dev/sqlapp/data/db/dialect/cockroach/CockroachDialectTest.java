@@ -532,7 +532,7 @@ class CockroachDialectTest {
 		var dialect = new CockroachDB();
 		var sequence = new Sequence("Mixed Seq").setSchemaName("App Schema")
 				.setMinValue(java.math.BigInteger.valueOf(-100)).setMaxValue(java.math.BigInteger.valueOf(100))
-				.setLastValue(java.math.BigInteger.TEN);
+				.setNextValue(java.math.BigInteger.TEN);
 		assertEquals("ALTER SEQUENCE \"App Schema\".\"Mixed Seq\" RESTART WITH -100",
 				dialect.createSequenceRestartSql(sequence, -100).getSqlText());
 		assertEquals("ALTER SEQUENCE \"App Schema\".\"Mixed Seq\" RESTART WITH 100",
@@ -541,14 +541,14 @@ class CockroachDialectTest {
 		assertThrows(IllegalArgumentException.class, () -> dialect.createSequenceRestartSql(sequence, 101));
 		assertThrows(IllegalArgumentException.class,
 				() -> dialect.createSequenceRestartSql(sequence.clone().setSchemaName(null), 10));
-		assertEquals(java.math.BigInteger.TEN, sequence.getLastValue());
+		assertEquals(java.math.BigInteger.TEN, sequence.getNextValue());
 	}
 
 	@Test
 	void sequenceCreateAppliesTheNextValue() {
 		var registry = new CockroachDB().createSqlFactoryRegistry();
 		var modeled = new Sequence("s").setStartValue(java.math.BigInteger.ONE)
-				.setLastValue(java.math.BigInteger.valueOf(42));
+				.setNextValue(java.math.BigInteger.valueOf(42));
 		var operations = registry.createSql(modeled, SqlType.CREATE);
 		assertEquals(1, operations.size());
 		assertTrue(operations.getFirst().getSqlText().contains("START WITH 42"));
@@ -558,7 +558,7 @@ class CockroachDialectTest {
 		assertEquals(2, operations.size());
 		assertEquals("CREATE SEQUENCE \"Mixed\".s START 1", operations.getFirst().getSqlText());
 		assertEquals("ALTER SEQUENCE \"Mixed\".s RESTART WITH 42", operations.get(1).getSqlText());
-		assertEquals(1, registry.createSql(defined.setLastValue(java.math.BigInteger.ONE), SqlType.CREATE).size());
+		assertEquals(1, registry.createSql(defined.setNextValue(java.math.BigInteger.ONE), SqlType.CREATE).size());
 	}
 
 	@Test
@@ -613,7 +613,7 @@ class CockroachDialectTest {
 		var target = sequence.clone().setIncrementBy(java.math.BigInteger.valueOf(3));
 		assertTrue(registry.createSql(sequence.diff(target)).get(0).getSqlText().contains("INCREMENT BY 3"));
 		assertThrows(UnsupportedOperationException.class,
-				() -> registry.createSql(sequence.diff(sequence.clone().setLastValue(java.math.BigInteger.TEN))));
+				() -> registry.createSql(sequence.diff(sequence.clone().setNextValue(java.math.BigInteger.TEN))));
 		assertThrows(UnsupportedOperationException.class,
 				() -> registry.createSql(sequence.diff(sequence.clone().setCycle(true))));
 	}

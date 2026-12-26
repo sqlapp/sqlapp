@@ -112,11 +112,11 @@ class OceanBaseMySqlSequenceTest {
 			assertTrue(read.isCycle());
 			assertTrue(read.isOrder());
 			assertEquals(7, read.getCacheSize());
-			assertTrue(read.getLastValue().compareTo(BigInteger.valueOf(16)) >= 0, read.toString());
+			assertTrue(read.getNextValue().compareTo(BigInteger.valueOf(16)) >= 0, read.toString());
 			var readNocache = read(connection, dialect, source, "ob_nocache");
 			assertEquals(0, readNocache.getCacheSize());
 			assertEquals(BigInteger.valueOf(-1), readNocache.getIncrementBy());
-			assertEquals(BigInteger.valueOf(-6), readNocache.getLastValue());
+			assertEquals(BigInteger.valueOf(-6), readNocache.getNextValue());
 
 			for (var original : new Sequence[] { read, readNocache }) {
 				Sequence restored = SchemaUtils.readXml(new java.io.StringReader(original.asXml()));
@@ -143,7 +143,7 @@ class OceanBaseMySqlSequenceTest {
 			create(connection, dialect, sequence);
 			var original = read(connection, dialect, source, "ob_alter");
 			var changed = original.clone().setMaxValue((BigInteger) null).setIncrementBy(BigInteger.valueOf(4))
-					.setLastValue(BigInteger.valueOf(500));
+					.setNextValue(BigInteger.valueOf(500));
 			changed.setCacheSize(0);
 			var difference = original.diff(changed, new DefaultSchemaEqualsHandler().setCompareSequenceValues(true));
 			var registry = dialect.createSqlFactoryRegistry();

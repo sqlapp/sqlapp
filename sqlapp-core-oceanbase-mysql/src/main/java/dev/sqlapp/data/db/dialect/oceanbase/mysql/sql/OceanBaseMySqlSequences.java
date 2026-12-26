@@ -26,7 +26,7 @@ final class OceanBaseMySqlSequences {
 
 	static void requireBigint(final Sequence sequence) {
 		requireBigint(sequence, "startValue", sequence.getStartValue());
-		requireBigint(sequence, "lastValue", sequence.getLastValue());
+		requireBigint(sequence, "nextValue", sequence.getNextValue());
 		requireBigint(sequence, "incrementBy", sequence.getIncrementBy());
 		requireBigint(sequence, "minValue", sequence.getMinValue());
 		requireBigint(sequence, "maxValue", sequence.getMaxValue());

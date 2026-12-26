@@ -52,7 +52,7 @@ PostgreSQL を基にした製品(Aurora、AlloyDB、EDB、YugabyteDB、Cockroach
 計算には `BigDecimal` と専用のカタログ問い合わせを使います。Schema モデルの列リーダーは使いません。次の
 IDENTITY 値を `long` で持つため、最後の値を払い出した `bigint` の IDENTITY で桁あふれするからです。
 
-- **次の値。** 生成器が次に払い出す値です。[設計原則](design-principles.md)の `lastValue` と同じ考え方です。
+- **次の値。** 生成器が次に払い出す値です。[設計原則](design-principles.md)の `nextValue` と同じ考え方です。
   未使用の生成器では開始値です。
 - **範囲。** 生成器の範囲(`MINVALUE`、`MAXVALUE`)と、値を入れる全列の整数型の範囲の共通部分です。列が
   複数あれば、最も狭いものを使います。

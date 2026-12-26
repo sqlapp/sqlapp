@@ -306,7 +306,7 @@ public class MySqlAlterTableFactory extends AbstractAlterTableFactory<MySqlSqlBu
 				if (!column.isIdentity()) {
 					return null;
 				}
-				Long current = column.getIdentityLastValue();
+				Long current = column.getIdentityNextValue();
 				if (current == null) {
 					current = column.getIdentityStartValue();
 				}

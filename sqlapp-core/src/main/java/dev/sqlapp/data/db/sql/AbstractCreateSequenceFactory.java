@@ -39,7 +39,7 @@ public abstract class AbstractCreateSequenceFactory<S extends AbstractSqlBuilder
 		if (obj.getDataType() != null || obj.getDataTypeName() != null) {
 			addDataType(obj, builder);
 		}
-		final Sequence start = startsAtNextValue(obj) ? obj.clone().setStartValue(obj.getLastValue()) : obj;
+		final Sequence start = startsAtNextValue(obj) ? obj.clone().setStartValue(obj.getNextValue()) : obj;
 		if (start.getStartValue() != null) {
 			addStartWith(start, builder);
 		}
@@ -107,14 +107,14 @@ public abstract class AbstractCreateSequenceFactory<S extends AbstractSqlBuilder
 	}
 
 	/**
-	 * Restarts the created sequence at its next value ({@code lastValue}) when it
+	 * Restarts the created sequence at its next value ({@code nextValue}) when it
 	 * differs from the start value and the registered ALTER factory can restart in
 	 * place. {@code START WITH} keeps the original start value.
 	 */
 	@Override
 	protected void addOtherDefinitions(final Sequence obj, final java.util.List<SqlOperation> result) {
 		super.addOtherDefinitions(obj, result);
-		final java.math.BigInteger next = obj.getLastValue();
+		final java.math.BigInteger next = obj.getNextValue();
 		if (next == null || next.equals(obj.getStartValue()) || startsAtNextValue(obj)) {
 			return;
 		}
@@ -131,18 +131,18 @@ public abstract class AbstractCreateSequenceFactory<S extends AbstractSqlBuilder
 	}
 
 	/**
-	 * Whether START WITH carries the next value ({@code lastValue}) instead of the
+	 * Whether START WITH carries the next value ({@code nextValue}) instead of the
 	 * original start value. This is the default where the dialect has no in-place
 	 * restart, so that a known next value is never dropped. A dialect that applies
 	 * the next value in another way, or never applies it, returns false.
 	 */
 	protected boolean startsAtNextValue(final Sequence obj) {
-		return obj.getLastValue() != null && (appliesNextValueInCreate() || restartFactory(obj) == null);
+		return obj.getNextValue() != null && (appliesNextValueInCreate() || restartFactory(obj) == null);
 	}
 
 	/**
 	 * @return true when the CREATE statement itself always starts at
-	 *         {@code lastValue}, even if the sequence could be restarted in place
+	 *         {@code nextValue}, even if the sequence could be restarted in place
 	 */
 	protected boolean appliesNextValueInCreate() {
 		return false;

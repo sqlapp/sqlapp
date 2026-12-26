@@ -19,7 +19,7 @@ class OracleIdentityRestartSqlTest {
 		table.getColumns()
 				.add(new Column("ID").setDataType(DataType.BIGINT).setIdentity(true)
 						.setIdentityGenerationType(IdentityGenerationType.ByDefault).setIdentityStartValue(1)
-						.setIdentityStep(5).setIdentityLastValue(41L));
+						.setIdentityStep(5).setIdentityNextValue(41L));
 		var sql = DialectHolder.oracle12cDialect.createSqlFactoryRegistry().createSql(table, SqlType.CREATE).get(0)
 				.getSqlText();
 		assertTrue(sql.contains("START WITH 41 INCREMENT BY 5"), sql);

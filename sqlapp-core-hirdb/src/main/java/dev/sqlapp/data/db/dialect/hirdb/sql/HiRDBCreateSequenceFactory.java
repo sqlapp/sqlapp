@@ -39,9 +39,9 @@ public class HiRDBCreateSequenceFactory extends AbstractCreateSequenceFactory<Ab
 	}
 
 	private void validate(Sequence sequence) {
-		if (sequence.getLastValue() != null)
+		if (sequence.getNextValue() != null)
 			throw new UnsupportedOperationException(
-					"HiRDB sequence current value/restart is not exposed; omit lastValue for definition recreation");
+					"HiRDB sequence current value/restart is not exposed; omit nextValue for definition recreation");
 		if (sequence.getCacheSize() != null || sequence.isOrder())
 			throw new UnsupportedOperationException(
 					"HiRDB sequence CACHE/ORDER options are not supported; use hirdb.LOGINTERVAL");

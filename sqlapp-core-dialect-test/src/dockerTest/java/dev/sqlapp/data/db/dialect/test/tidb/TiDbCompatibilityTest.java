@@ -325,7 +325,7 @@ class TiDbCompatibilityTest {
 					}
 					var altered = reread.clone();
 					altered.setIncrementBy(BigInteger.valueOf(7));
-					altered.setLastValue(BigInteger.valueOf(500));
+					altered.setNextValue(BigInteger.valueOf(500));
 					var difference = reread.diff(altered);
 					try (var alter = connection.createStatement()) {
 						for (var sql : dialect.createSqlFactoryRegistry().createSql(difference)) {

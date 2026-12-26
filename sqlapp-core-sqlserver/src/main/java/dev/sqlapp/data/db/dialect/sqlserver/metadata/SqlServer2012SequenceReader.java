@@ -85,12 +85,12 @@ public class SqlServer2012SequenceReader extends SequenceReader {
 		// "used once", so it is treated as used and may skip one value.
 		java.math.BigDecimal issued = rs.contains("last_used_value") ? rs.getBigDecimal("last_used_value")
 				: rs.getBigDecimal("current_value");
-		obj.setLastValue(dev.sqlapp.data.db.metadata.SequenceNextValues.after(issued, rs.getBigDecimal("increment"),
+		obj.setNextValue(dev.sqlapp.data.db.metadata.SequenceNextValues.after(issued, rs.getBigDecimal("increment"),
 				rs.getBigDecimal("minimum_value"), rs.getBigDecimal("maximum_value"), obj.isCycle()));
 		if (issued == null) {
 			// Nothing issued yet: current_value is the value a new or restarted sequence
 			// issues first.
-			obj.setLastValue(rs.getBigDecimal("current_value"));
+			obj.setNextValue(rs.getBigDecimal("current_value"));
 		}
 		obj.setPrecision(getInteger(rs, "precision"));
 		obj.setScale(getInteger(rs, "scale"));

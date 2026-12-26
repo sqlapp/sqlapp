@@ -36,10 +36,10 @@ public class FirebirdCreateSequenceFactory extends AbstractCreateSequenceFactory
 
 	@Override
 	protected void addOtherDefinitions(Sequence obj, java.util.List<dev.sqlapp.data.db.sql.SqlOperation> result) {
-		// lastValue/startValue are the next value to issue; SET GENERATOR takes the
+		// nextValue/startValue are the next value to issue; SET GENERATOR takes the
 		// current value, one increment before it. 3.0+ applies startValue via START
 		// WITH.
-		BigInteger next = obj.getLastValue();
+		BigInteger next = obj.getNextValue();
 		if (next == null && getDialect().compareTo(DialectHolder.defaultDialect30) < 0)
 			next = obj.getStartValue();
 		if (next != null)
@@ -59,7 +59,7 @@ public class FirebirdCreateSequenceFactory extends AbstractCreateSequenceFactory
 				|| (obj.getDataTypeName() != null && !"BIGINT".equalsIgnoreCase(obj.getDataTypeName()))
 				|| obj.getPrecision() != null || obj.getScale() != null)
 			throw new IllegalArgumentException("Firebird sequences always use signed 64-bit integers");
-		for (BigInteger value : new BigInteger[] { obj.getStartValue(), obj.getLastValue(), obj.getIncrementBy() }) {
+		for (BigInteger value : new BigInteger[] { obj.getStartValue(), obj.getNextValue(), obj.getIncrementBy() }) {
 			if (value != null && (value.compareTo(BigInteger.valueOf(Long.MIN_VALUE)) < 0
 					|| value.compareTo(BigInteger.valueOf(Long.MAX_VALUE)) > 0))
 				throw new IllegalArgumentException("Firebird sequence values must fit a signed 64-bit integer");

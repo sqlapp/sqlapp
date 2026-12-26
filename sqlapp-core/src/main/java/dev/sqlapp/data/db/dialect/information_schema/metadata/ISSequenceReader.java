@@ -74,7 +74,7 @@ public class ISSequenceReader extends SequenceReader {
 		sequence.setMinValue(rs.getBigDecimal("MINIMUM_VALUE"));
 		sequence.setMaxValue(rs.getBigDecimal("MAXIMUM_VALUE"));
 		sequence.setCacheSize(cacheSize);
-		sequence.setLastValue(lastNumber);
+		sequence.setNextValue(lastNumber);
 		return sequence;
 	}
 

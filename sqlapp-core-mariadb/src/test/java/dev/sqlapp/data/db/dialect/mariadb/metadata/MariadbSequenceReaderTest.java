@@ -157,9 +157,9 @@ class MariadbSequenceReaderTest {
 		var reader = new Reader();
 		reader.notCached = BigDecimal.valueOf(42);
 		assertEquals(java.math.BigInteger.valueOf(42),
-				reader.doGetAll(null, new ParametersContext(), null).get(0).getLastValue());
+				reader.doGetAll(null, new ParametersContext(), null).get(0).getNextValue());
 		var unread = new Reader();
-		assertNull(unread.doGetAll(null, new ParametersContext(), null).get(0).getLastValue());
+		assertNull(unread.doGetAll(null, new ParametersContext(), null).get(0).getNextValue());
 	}
 
 	@Test

@@ -96,7 +96,7 @@ public class MySqlColumnReader extends ColumnReader {
 		column.setIdentity(autoIncrement);
 		getDialect().setDbType(productDataType, getMaxLength(rs), numericScale, column);
 		if (autoIncrement && autoIncrementCurrent != null && autoIncrementCurrent > 0) {
-			column.setIdentityLastValue(autoIncrementCurrent);
+			column.setIdentityNextValue(autoIncrementCurrent);
 		}
 		if (column.getDataType().isFixedSize()) {
 			if (octetLength != null && octetLength.longValue() > 0) {

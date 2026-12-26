@@ -222,7 +222,7 @@ class SchemaDriftAnalyzerTest {
 
 	@Test
 	void sequenceAttributeDifferenceIsDetectedButCurrentValueIsNot() {
-		final SchemaDriftResult current = analyze(s -> s.getSequences().get("seq_orders").setLastValue(100));
+		final SchemaDriftResult current = analyze(s -> s.getSequences().get("seq_orders").setNextValue(100));
 		assertTrue(current.findings().isEmpty(), () -> current.findings().toString());
 		final SchemaDriftResult result = analyze(s -> s.getSequences().get("seq_orders").setIncrementBy(10));
 		assertEquals("DRIFT008", only(result).ruleId());

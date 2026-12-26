@@ -21,7 +21,7 @@ class TransferSequencesTest {
 		sequence.setMinValue(min == null ? null : BigInteger.valueOf(min));
 		sequence.setMaxValue(max == null ? null : BigInteger.valueOf(max));
 		sequence.setCycle(cycle);
-		sequence.setLastValue(next == null ? null : BigInteger.valueOf(next));
+		sequence.setNextValue(next == null ? null : BigInteger.valueOf(next));
 		return sequence;
 	}
 

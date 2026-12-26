@@ -18,8 +18,8 @@ class HsqlSequenceRestartTest {
 	void createAndDifferenceRestartAtTheNextValue() throws Exception {
 		var registry = DialectHolder.defaultDialect2_0_0.createSqlFactoryRegistry();
 		var sequence = new Sequence("S").setStartValue(BigInteger.ONE).setIncrementBy(BigInteger.valueOf(3))
-				.setLastValue(BigInteger.valueOf(40));
-		var restarted = sequence.clone().setLastValue(BigInteger.valueOf(700));
+				.setNextValue(BigInteger.valueOf(40));
+		var restarted = sequence.clone().setNextValue(BigInteger.valueOf(700));
 		restarted.setCacheSize(50);
 		var difference = sequence.diff(restarted, new DefaultSchemaEqualsHandler().setCompareSequenceValues(true));
 		var alter = registry.getSqlFactory(difference).createDiffSql(difference);

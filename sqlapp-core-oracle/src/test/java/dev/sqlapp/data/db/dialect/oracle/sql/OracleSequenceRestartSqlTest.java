@@ -15,7 +15,7 @@ import dev.sqlapp.data.schemas.Sequence;
 class OracleSequenceRestartSqlTest {
 	@Test
 	void createStartsAtTheNextValueOnEveryVersion() {
-		var sequence = new Sequence("S").setStartValue(BigInteger.ONE).setLastValue(BigInteger.valueOf(42));
+		var sequence = new Sequence("S").setStartValue(BigInteger.ONE).setNextValue(BigInteger.valueOf(42));
 		for (var dialect : new dev.sqlapp.data.db.dialect.Dialect[] { DialectHolder.oracle12cDialect,
 				DialectHolder.oracle18cDialect }) {
 			var sql = dialect.createSqlFactoryRegistry().createSql(sequence, SqlType.CREATE);
@@ -27,7 +27,7 @@ class OracleSequenceRestartSqlTest {
 	@Test
 	void restartRequires18c() {
 		var original = new Sequence("S").setStartValue(BigInteger.ONE);
-		var target = original.clone().setLastValue(BigInteger.valueOf(42)).setMinValue((java.math.BigInteger) null)
+		var target = original.clone().setNextValue(BigInteger.valueOf(42)).setMinValue((java.math.BigInteger) null)
 				.setCycle(false);
 		var handler = new DefaultSchemaEqualsHandler().setCompareSequenceValues(true);
 		var difference = original.diff(target, handler);

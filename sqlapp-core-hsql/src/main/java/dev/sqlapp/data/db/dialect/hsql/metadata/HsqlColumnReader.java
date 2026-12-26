@@ -83,7 +83,7 @@ public class HsqlColumnReader extends ColumnReader {
 			// An unused identity restarts at its start value; leave it unset so that
 			// schema comparisons do not report identities that were never used.
 			if (next != null && !next.equals(column.getIdentityStartValue()))
-				column.setIdentityLastValue(next);
+				column.setIdentityNextValue(next);
 		}
 	}
 
@@ -175,7 +175,7 @@ public class HsqlColumnReader extends ColumnReader {
 			sequence.setIncrementBy(getLong(rs, "INCREMENT"));
 			sequence.setMaxValue(getLong(rs, "MAXIMUM_VALUE"));
 			sequence.setMinValue(getLong(rs, "MINIMUM_VALUE"));
-			sequence.setLastValue(getLong(rs, "NEXT_VALUE"));
+			sequence.setNextValue(getLong(rs, "NEXT_VALUE"));
 			obj.setSequence(sequence);
 		} else {
 			Long identity_start = getLong(rs, "IDENTITY_START");

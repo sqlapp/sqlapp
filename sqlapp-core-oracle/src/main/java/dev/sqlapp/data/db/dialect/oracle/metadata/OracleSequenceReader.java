@@ -84,7 +84,7 @@ public class OracleSequenceReader extends SequenceReader {
 		sequence.setMaxValue(rs.getBigDecimal("MAX_VALUE"));
 		sequence.setIncrementBy(rs.getBigDecimal("INCREMENT_BY"));
 		sequence.setCacheSize(cacheSize);
-		sequence.setLastValue(lastNumber);
+		sequence.setNextValue(lastNumber);
 		if ("Y".equalsIgnoreCase(cycle)) {
 			sequence.setCycle(true);
 		} else {

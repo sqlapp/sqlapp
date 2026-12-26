@@ -67,7 +67,7 @@ class Db2NativeAlterTest {
 	void sequenceRestartTypeRuntimeStateAndInvalidConfigurationRequireExplicitPlan() {
 		Sequence before = sequence();
 		for (Sequence after : List.of(before.clone().setStartValue(BigInteger.TEN),
-				before.clone().setDataType(DataType.INT), before.clone().setLastValue(BigInteger.TEN),
+				before.clone().setDataType(DataType.INT), before.clone().setNextValue(BigInteger.TEN),
 				before.clone().setIncrementBy(BigInteger.ZERO), before.clone().setCacheSize(1),
 				before.clone().setIncrementBy((BigInteger) null), before.clone().setScale(1)))
 			assertThrows(IllegalArgumentException.class, () -> alter(before, after));

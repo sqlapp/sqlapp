@@ -150,8 +150,8 @@ public class H2SqlBuilder extends AbstractSqlBuilder<H2SqlBuilder> {
 		var parts = new java.util.ArrayList<String>();
 		if (column.getIdentityStartValue() != null)
 			parts.add("START WITH " + column.getIdentityStartValue());
-		if (column.getIdentityLastValue() != null)
-			parts.add("RESTART WITH " + column.getIdentityLastValue());
+		if (column.getIdentityNextValue() != null)
+			parts.add("RESTART WITH " + column.getIdentityNextValue());
 		if (column.getIdentityStep() != null)
 			parts.add("INCREMENT BY " + column.getIdentityStep());
 		if (column.getIdentityMinValue() != null)

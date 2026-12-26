@@ -112,7 +112,7 @@ class FirebirdGeneratedColumnAlterSqlTest {
 		assertThrows(UnsupportedOperationException.class,
 				() -> registry.createSql(original.diff(target), SqlType.ALTER));
 		Table current = original.clone();
-		current.getColumns().get(0).setIdentityLastValue(123);
+		current.getColumns().get(0).setIdentityNextValue(123);
 		assertThrows(UnsupportedOperationException.class,
 				() -> registry.createSql(original.diff(current), SqlType.ALTER));
 	}

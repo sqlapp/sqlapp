@@ -85,7 +85,7 @@ public class Db2SequenceReader extends SequenceReader {
 		sequence.setCacheSize(
 				cacheSize != null && cacheSize.compareTo(BigDecimal.ONE) <= 0 ? BigDecimal.ZERO : cacheSize);
 		// The next cache allocation boundary: never below the next value to issue.
-		sequence.setLastValue(rs.getBigDecimal("NEXTCACHEFIRSTVALUE"));
+		sequence.setNextValue(rs.getBigDecimal("NEXTCACHEFIRSTVALUE"));
 		sequence.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 		sequence.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("ALTER_TIME")));
 		sequence.setRemarks(getString(rs, REMARKS));

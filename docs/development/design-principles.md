@@ -70,7 +70,7 @@ is to convert whenever a reasonable value exists rather than reject input.
   information are interpreted in the JVM default time zone, which must remain
   configurable, not in fixed UTC. See [time zone values](time-zone-values.md).
   (2026-11)
-- `Sequence` `lastValue`, including identity `lastValue`, means "the next value
+- `Sequence` `nextValue`, including identity `nextValue`, means "the next value
   to be issued" in every dialect. It is excluded from the default schema diff;
   a full comparison can include it. After a transfer, sequence counters are
   synchronized by default; for Db2 only when the migration settings request it.

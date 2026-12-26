@@ -8,7 +8,7 @@ import dev.sqlapp.data.schemas.Sequence;
 
 /**
  * TiDB {@code CREATE SEQUENCE}. TiDB sequences are BIGINT and have no
- * {@code AS type} clause, so another data type fails. A {@code lastValue} is
+ * {@code AS type} clause, so another data type fails. A {@code nextValue} is
  * applied with {@code ALTER SEQUENCE ... RESTART WITH}.
  */
 public class TiDbCreateSequenceFactory extends AbstractCreateSequenceFactory<MySqlSqlBuilder> {

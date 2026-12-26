@@ -78,7 +78,7 @@ final class SchemaDeclarationCompiler {
 	/** Identity, position and audit values that a supplement never states. */
 	private static final Set<SchemaModelProperty> IGNORED = Set.of(SchemaProperties.NAME, SchemaProperties.ID,
 			SchemaProperties.CATALOG_NAME, SchemaProperties.SCHEMA_NAME, SchemaProperties.TABLE_NAME,
-			SchemaProperties.CREATED_AT, SchemaProperties.LAST_ALTERED_AT, SchemaProperties.IDENTITY_LAST_VALUE);
+			SchemaProperties.CREATED_AT, SchemaProperties.LAST_ALTERED_AT, SchemaProperties.IDENTITY_NEXT_VALUE);
 
 	private static final Set<DataType> NEEDS_LENGTH = Set.of(DataType.CHAR, DataType.VARCHAR, DataType.NCHAR,
 			DataType.NVARCHAR, DataType.BINARY, DataType.VARBINARY, DataType.DECIMAL, DataType.NUMERIC);

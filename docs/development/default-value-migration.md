@@ -190,7 +190,7 @@ Use existing metadata where sufficient; if additional ownership information is
 needed, obtain it in the PostgreSQL reader in bulk, without per-column queries.
 Record any differences in generator options or explicit-value insertion behavior.
 
-Reuse the existing next-value convention: `Sequence.lastValue` and corresponding
+Reuse the existing next-value convention: `Sequence.nextValue` and corresponding
 identity state represent the next value to issue, not the last value returned.
 Carry start, increment and relevant bounds through the existing generator model.
 Do not advance the source generator to discover its state. Explicit-value loading
@@ -486,7 +486,7 @@ DEFAULT_SEQUENCE finding.
 In transfer, `TransferSequences` reads only the sequences that selected tables'
 DEFAULTs reference in the source schema into the captured Schema, checks which
 exist in the target schema, and plans `CREATE SEQUENCE` (start = the source's
-next value, taken from the reader's `lastValue`) before the table statements.
+next value, taken from the reader's `nextValue`) before the table statements.
 References elsewhere are DEFAULT_SEQUENCE_UNAVAILABLE. `Plan.sequences()`
 (`TransferSequence`) records action, increment, source next value and the using
 columns; existing target sequences are `[SCHEMA_SEQUENCE_EXISTING]` warnings, and

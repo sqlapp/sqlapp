@@ -77,7 +77,7 @@ class VerticaSequenceReaderTest {
 		assertEquals(3, sequences.size());
 		Sequence restored = SchemaUtils.readXml(new java.io.StringReader(sequences.get(0).asXml()));
 		assertEquals(DataType.BIGINT, restored.getDataType());
-		assertNull(restored.getLastValue());
+		assertNull(restored.getNextValue());
 		assertNull(restored.getStartValue());
 		assertEquals("4000", restored.getSpecifics().get("CURRENT_VALUE"));
 		assertEquals(20, restored.getCacheSize());

@@ -116,7 +116,7 @@ public class Db2ColumnReader extends ColumnReader {
 			java.math.BigDecimal next = rs.getBigDecimal("NEXTCACHEFIRSTVALUE");
 			if (next != null) {
 				try {
-					obj.setIdentityLastValue(next.longValueExact());
+					obj.setIdentityNextValue(next.longValueExact());
 				} catch (ArithmeticException e) {
 					obj.getSpecifics().put("DB2_IDENTITY_NEXTCACHEFIRSTVALUE", next.toBigIntegerExact().toString());
 				}

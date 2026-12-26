@@ -951,8 +951,8 @@ Reference: [Google emulator sequence options](https://github.com/GoogleCloudPlat
 
 Full metadata reads also fetch the pre-bit-reversal counter with
 `GET_INTERNAL_SEQUENCE_STATE` in batches of up to 64 sequences. The observed
-counter plus one is stored as `lastValue`. Unused sequences have no
-`lastValue`. CREATE DDL starts at `lastValue` when it is set and at the
+counter plus one is stored as `nextValue`. Unused sequences have no
+`nextValue`. CREATE DDL starts at `nextValue` when it is set and at the
 configured `startValue` otherwise. Changes in the observed counter alone generate
 no ALTER DDL.
 

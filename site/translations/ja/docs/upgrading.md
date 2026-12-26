@@ -506,6 +506,30 @@ BIGTIMEとBIGDATETIMEにはASE 15.5以降が必要です。これらの列をOTH
 
 ハンドラー コンストラクターで提供される生成キー コールバックは、通常のコンテキストベースの実行で実行されるようになりました。 SQL レジストリの単一文字列登録、キャッシュ ロード、インクルード拡張、条件分岐、混合 JDBC 結果、および INOUT バインディングの動作も修正されました。コレクション クローンには独立したバインド パラメーター コンテナーが含まれるようになりました。それらの値とストリーム参照は共有されたままになります。パブリック メソッドのシグネチャと Schema XML 形式は保持されます。
 
+## シーケンスとIDENTITYの次の値 {#sequence-and-identity-next-value}
+
+`lastValue`と`identityLastValue`は、最後に発行した値ではなく、以前から次に発行する値を保持していました。
+名前を`nextValue`と`identityNextValue`に変更しました。
+
+- Java: `getLastValue`/`setLastValue`は`getNextValue`/`setNextValue`に、
+  `getIdentityLastValue`/`setIdentityLastValue`は
+  `getIdentityNextValue`/`setIdentityNextValue`に、`LastValueProperty`と
+  `IdentityLastValueProperty`は`NextValueProperty`と
+  `IdentityNextValueProperty`に、`SchemaProperties.LAST_VALUE`と
+  `IDENTITY_LAST_VALUE`は`NEXT_VALUE`と`IDENTITY_NEXT_VALUE`になりました。
+- Schema XMLには`nextValue`と`identityNextValue`を書き込みます。古い属性も同じ意味で読み込めます。
+  保存済みXMLをテキストで比較すると、新しい名前が差分になります。
+- HTMLドキュメントの列名は「Next Value」になりました。
+
+SQL Server、MariaDB、SAP HANA、Vertica、Informix、Spanner、CockroachDBのCREATEは、既知の次の値を
+捨てなくなりました。`START WITH`で、CockroachDBの定義の場合はその後の再起動で、次の値から開始します。
+以前は`startValue`から、Oracleのように移行元が開始値を返さない場合は最小値から開始していました。
+元の開始値で作成するには、先に`nextValue`を消去してください。Db2は変わりません。
+
+PostgreSQL 10以降では、再起動後にまだ値を発行していないシーケンスやIDENTITYは再起動の値を、
+未使用のものは開始値を読み取るようになりました。以前は値なしでした。SQL Server 2017以降の
+未使用のシーケンスも開始値を読み取ります。
+
 ## シーケンスとIDENTITYのキャッシュサイズ {#sequence-and-identity-cache-size}
 
 真偽値の`cache`(シーケンス)と`identityCache`(IDENTITY列)プロパティを削除しました。

@@ -47,15 +47,15 @@ class PostgresGeneratedKeyCounterTest {
 			var sequences = schemas.getSequenceReader();
 			sequences.setSchemaName("Restarted");
 			sequences.setObjectName("Seq");
-			assertEquals(5, sequences.getAll(connection).getFirst().getLastValue().intValue());
+			assertEquals(5, sequences.getAll(connection).getFirst().getNextValue().intValue());
 			statement.execute("ALTER SEQUENCE \"Restarted\".\"Seq\" RESTART WITH 42");
 			statement.execute("ALTER TABLE \"Restarted\".t ALTER id RESTART WITH 43");
-			assertEquals(42, sequences.getAll(connection).getFirst().getLastValue().intValue());
+			assertEquals(42, sequences.getAll(connection).getFirst().getNextValue().intValue());
 			var columns = schemas.getTableReader().getColumnReader();
 			columns.setSchemaName("Restarted");
-			assertEquals(43L, columns.getAll(connection).getFirst().getIdentityLastValue());
+			assertEquals(43L, columns.getAll(connection).getFirst().getIdentityNextValue());
 			statement.execute("SELECT nextval('\"Restarted\".\"Seq\"')");
-			assertEquals(43, sequences.getAll(connection).getFirst().getLastValue().intValue());
+			assertEquals(43, sequences.getAll(connection).getFirst().getNextValue().intValue());
 		}
 	}
 

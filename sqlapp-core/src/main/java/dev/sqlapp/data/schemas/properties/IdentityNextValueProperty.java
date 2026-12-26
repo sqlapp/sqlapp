@@ -19,37 +19,14 @@
 
 package dev.sqlapp.data.schemas.properties;
 
-import java.math.BigInteger;
-
-import dev.sqlapp.data.converter.Converters;
-
 /**
- * 
- * @author satoh
- * 
+ * Next identity value to be issued, with the same meaning as
+ * {@link NextValueProperty}.
  */
-/**
- * Next value to be issued (the value a recreated sequence starts or restarts
- * with). It can be ahead of the last value actually handed out when the
- * database reports a cache allocation boundary; null means unused or unknown,
- * so the start value applies.
- */
-public interface LastValueProperty<T> {
+public interface IdentityNextValueProperty<T> {
+	Long getIdentityNextValue();
 
-	BigInteger getLastValue();
+	T setIdentityNextValue(long value);
 
-	T setLastValue(BigInteger value);
-
-	@SuppressWarnings("unchecked")
-	default T setLastValue(Number value) {
-		setLastValue(Converters.getDefault().convertObject(value, BigInteger.class));
-		return (T) this;
-	}
-
-	@SuppressWarnings("unchecked")
-	default T setLastValue(long value) {
-		setLastValue(Converters.getDefault().convertObject(value, BigInteger.class));
-		return (T) this;
-	}
-
+	T setIdentityNextValue(Number value);
 }

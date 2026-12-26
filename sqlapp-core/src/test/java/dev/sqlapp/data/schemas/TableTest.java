@@ -83,7 +83,7 @@ public class TableTest extends AbstractDbObjectTest<Table> {
 		table.getColumns().add(column3);
 		//
 		final Column column4 = getColumn("E", DataType.TINYINT);
-		column4.setIdentity(true).setIdentityLastValue(1).setIdentityStartValue(0).setIdentityStep(2);
+		column4.setIdentity(true).setIdentityNextValue(1).setIdentityStartValue(0).setIdentityStep(2);
 		table.getColumns().add(column4);
 		//
 		final Column column5 = getColumn("F", DataType.TINYINT);

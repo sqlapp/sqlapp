@@ -18,7 +18,7 @@ import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.util.CommonUtils;
 
 /**
- * The model's lastValue is the next value to issue, not DuckDB's last issued
+ * The model's nextValue is the next value to issue, not DuckDB's last issued
  * value.
  */
 class DuckDbSequenceNextValueTest {
@@ -38,9 +38,9 @@ class DuckDbSequenceNextValueTest {
 			var reader = DialectResolver.getInstance().getDialect(connection).getCatalogReader().getSchemaReader();
 			reader.setSchemaName("s1");
 			Schema schema = CommonUtils.first(reader.getAllFull(connection));
-			assertNull(schema.getSequences().get("unused").getLastValue());
-			assertEquals(BigInteger.valueOf(20), schema.getSequences().get("used").getLastValue());
-			assertEquals(BigInteger.valueOf(-4), schema.getSequences().get("down").getLastValue());
+			assertNull(schema.getSequences().get("unused").getNextValue());
+			assertEquals(BigInteger.valueOf(20), schema.getSequences().get("used").getNextValue());
+			assertEquals(BigInteger.valueOf(-4), schema.getSequences().get("down").getNextValue());
 			try (var rows = statement.executeQuery("SELECT nextval('s1.used')")) {
 				rows.next();
 				assertEquals(20, rows.getLong(1));

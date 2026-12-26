@@ -1406,12 +1406,12 @@ class FirebirdSchemaRoundTripTest {
 		for (int increment : major >= 3 ? new int[] { 5, -5 } : new int[] { 1 }) {
 			String name = "sequence resume " + (increment > 0 ? "up" : "down");
 			Sequence sequence = new Sequence(name).setDataType(dev.sqlapp.data.db.datatype.DataType.BIGINT)
-					.setStartValue(50).setLastValue(100).setIncrementBy(increment).setRemarks("resume 日本語 ' comment");
+					.setStartValue(50).setNextValue(100).setIncrementBy(increment).setRemarks("resume 日本語 ' comment");
 			execute(statement, dialect, sequence, SqlType.CREATE);
 			var reader = dialect.getCatalogReader().getSchemaReader().getSequenceReader();
 			reader.setObjectName(name);
 			Sequence original = reader.getAllFull(connection).get(0);
-			assertEquals(java.math.BigInteger.valueOf(100), original.getLastValue());
+			assertEquals(java.math.BigInteger.valueOf(100), original.getNextValue());
 			assertEquals(sequence.getRemarks(), original.getRemarks());
 			try (var rows = statement.executeQuery("SELECT NEXT VALUE FOR \"" + name + "\" FROM RDB$DATABASE")) {
 				assertTrue(rows.next());
@@ -1421,7 +1421,7 @@ class FirebirdSchemaRoundTripTest {
 			statement.execute("DROP SEQUENCE \"" + name + "\"");
 			execute(statement, dialect, advanced, SqlType.CREATE);
 			Sequence restored = reader.getAllFull(connection).get(0);
-			assertEquals(advanced.getLastValue(), restored.getLastValue());
+			assertEquals(advanced.getNextValue(), restored.getNextValue());
 			assertEquals(advanced.getStartValue(), restored.getStartValue());
 			assertEquals(advanced.getIncrementBy(), restored.getIncrementBy());
 			assertEquals(advanced.getRemarks(), restored.getRemarks());
@@ -1430,8 +1430,8 @@ class FirebirdSchemaRoundTripTest {
 				assertEquals(100 + 2 * increment, rows.getLong(1));
 			}
 			statement.execute("DROP SEQUENCE \"" + name + "\"");
-			execute(statement, dialect, sequence.clone().setLastValue(0), SqlType.CREATE);
-			assertEquals(java.math.BigInteger.ZERO, reader.getAllFull(connection).get(0).getLastValue());
+			execute(statement, dialect, sequence.clone().setNextValue(0), SqlType.CREATE);
+			assertEquals(java.math.BigInteger.ZERO, reader.getAllFull(connection).get(0).getNextValue());
 		}
 	}
 
@@ -1447,15 +1447,15 @@ class FirebirdSchemaRoundTripTest {
 		var reader = dialect.getCatalogReader().getSchemaReader().getSequenceReader();
 		reader.setObjectName(name);
 		Sequence original = reader.getAllFull(connection).get(0);
-		assertEquals(java.math.BigInteger.valueOf(90), original.getLastValue());
+		assertEquals(java.math.BigInteger.valueOf(90), original.getNextValue());
 		assertEquals(major >= 3 ? "SYSDBA" : null, original.getSpecifics().get("firebird.owner"));
-		Sequence target = original.clone().setLastValue(0).setRemarks("sequence 日本語");
+		Sequence target = original.clone().setNextValue(0).setRemarks("sequence 日本語");
 		if (major >= 3)
 			target.setIncrementBy(-3);
 		for (var operation : dialect.createSqlFactoryRegistry().createSql(original.diff(target), SqlType.ALTER))
 			statement.execute(operation.getSqlText());
 		Sequence restored = reader.getAllFull(connection).get(0);
-		assertEquals(java.math.BigInteger.ZERO, restored.getLastValue());
+		assertEquals(java.math.BigInteger.ZERO, restored.getNextValue());
 		assertEquals(original.getStartValue(), restored.getStartValue());
 		assertEquals(major >= 3 ? "SYSDBA" : null, restored.getSpecifics().get("firebird.owner"));
 		assertEquals("sequence 日本語", restored.getRemarks());
@@ -1473,8 +1473,8 @@ class FirebirdSchemaRoundTripTest {
 			statement.execute(operation.getSqlText());
 		Sequence uncommented = reader.getAllFull(connection).get(0);
 		assertNull(uncommented.getRemarks());
-		assertEquals(java.math.BigInteger.valueOf(next), uncommented.getLastValue());
-		Sequence negative = uncommented.clone().setLastValue(-20);
+		assertEquals(java.math.BigInteger.valueOf(next), uncommented.getNextValue());
+		Sequence negative = uncommented.clone().setNextValue(-20);
 		for (var operation : dialect.createSqlFactoryRegistry().createSql(uncommented.diff(negative), SqlType.ALTER))
 			statement.execute(operation.getSqlText());
 		try (var rows = statement.executeQuery("SELECT V FROM FB_SEQUENCE_DEP")) {
@@ -2150,7 +2150,7 @@ class FirebirdSchemaRoundTripTest {
 		statement.execute("CREATE SEQUENCE " + quotedSequence);
 		statement.execute("SET GENERATOR " + quotedSequence + " TO 41");
 		sequences.setObjectName("FB sequence \"quoted");
-		assertEquals(java.math.BigInteger.valueOf(41), sequences.getAllFull(connection).get(0).getLastValue());
+		assertEquals(java.math.BigInteger.valueOf(41), sequences.getAllFull(connection).get(0).getNextValue());
 		try (var rows = statement.executeQuery("SELECT GEN_ID(" + quotedSequence + ",0) FROM RDB$DATABASE")) {
 			assertTrue(rows.next());
 			assertEquals(41L, rows.getLong(1), "metadata extraction must not advance sequence values");

@@ -2681,7 +2681,7 @@ class HiRDBObjectsIntegrationTest {
 				var actual = reader.getAll(f.connection).getFirst();
 				assertEquals(type, actual.getDataType());
 				assertEquals(BigInteger.valueOf(7), actual.getStartValue());
-				assertNull(actual.getLastValue());
+				assertNull(actual.getNextValue());
 				String ddl = f.sql(actual, SqlType.CREATE);
 				f.connection.rollback();
 				f.execute(f.sql(sequence, SqlType.DROP));

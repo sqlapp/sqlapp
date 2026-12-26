@@ -53,7 +53,7 @@ class SequenceNextValuesTest {
 	void nextValueForReturnsTheStoredNextValueAndAdvances() {
 		var sequence = new Sequence("S").setStartValue(10).setIncrementBy(5);
 		assertEquals(BigInteger.valueOf(10), sequence.nextValueFor());
-		assertEquals(BigInteger.valueOf(15), sequence.getLastValue());
+		assertEquals(BigInteger.valueOf(15), sequence.getNextValue());
 		assertEquals(BigInteger.valueOf(15), sequence.nextValueFor());
 		assertEquals(BigInteger.valueOf(20), sequence.nextValueFor());
 	}

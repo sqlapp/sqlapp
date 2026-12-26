@@ -24,7 +24,7 @@ class H2SequenceRestartTest {
 	@Test
 	void createStartsAtTheNextValueAndKeepsTheStartValue() throws Exception {
 		var sequence = new Sequence("S").setStartValue(BigInteger.ONE).setIncrementBy(BigInteger.valueOf(5))
-				.setLastValue(BigInteger.valueOf(101));
+				.setNextValue(BigInteger.valueOf(101));
 		try (var connection = DriverManager.getConnection("jdbc:h2:mem:")) {
 			execute(connection, DIALECT.createSqlFactoryRegistry().createSql(sequence, SqlType.CREATE));
 			assertEquals(101, next(connection));
@@ -41,7 +41,7 @@ class H2SequenceRestartTest {
 	void noRestartWhenTheNextValueIsTheStartValueOrUnknown() {
 		var registry = DIALECT.createSqlFactoryRegistry();
 		assertEquals(1, registry
-				.createSql(new Sequence("S").setStartValue(BigInteger.TEN).setLastValue(BigInteger.TEN), SqlType.CREATE)
+				.createSql(new Sequence("S").setStartValue(BigInteger.TEN).setNextValue(BigInteger.TEN), SqlType.CREATE)
 				.size());
 		assertEquals(1, registry.createSql(new Sequence("S"), SqlType.CREATE).size());
 	}
@@ -50,7 +50,7 @@ class H2SequenceRestartTest {
 	void fullComparisonRestartsAndAltersInPlace() throws Exception {
 		var original = new Sequence("S").setStartValue(BigInteger.ONE).setIncrementBy(BigInteger.ONE);
 		original.setSchemaName("PUBLIC");
-		var target = original.clone().setLastValue(BigInteger.valueOf(500)).setIncrementBy(BigInteger.TEN)
+		var target = original.clone().setNextValue(BigInteger.valueOf(500)).setIncrementBy(BigInteger.TEN)
 				.setMaxValue(BigInteger.valueOf(100000)).setCycle(true).setRemarks("ids");
 		var registry = DIALECT.createSqlFactoryRegistry();
 		var handler = new DefaultSchemaEqualsHandler().setCompareSequenceValues(true);
@@ -75,7 +75,7 @@ class H2SequenceRestartTest {
 	@Test
 	void defaultComparisonIgnoresTheNextValue() {
 		var original = new Sequence("S").setStartValue(BigInteger.ONE);
-		var target = original.clone().setLastValue(BigInteger.valueOf(500));
+		var target = original.clone().setNextValue(BigInteger.valueOf(500));
 		var registry = DIALECT.createSqlFactoryRegistry();
 		assertTrue(diffSql(registry, original, target, new DefaultSchemaEqualsHandler()).isEmpty());
 	}
@@ -111,7 +111,7 @@ class H2SequenceRestartTest {
 		var original = new Sequence("S");
 		assertThrows(IllegalArgumentException.class, () -> diffSql(legacy, original,
 				original.clone().setMaxValue(BigInteger.TEN), new DefaultSchemaEqualsHandler()));
-		assertTrue(diffSql(legacy, original, original.clone().setLastValue(BigInteger.TEN),
+		assertTrue(diffSql(legacy, original, original.clone().setNextValue(BigInteger.TEN),
 				new DefaultSchemaEqualsHandler().setCompareSequenceValues(true)).get(0).getSqlText()
 				.contains("RESTART WITH 10"));
 	}

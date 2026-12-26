@@ -52,7 +52,7 @@ public class CockroachSequenceReader extends SequenceReader {
 	/**
 	 * Selecting from a sequence returns last_value without advancing it. The stored
 	 * value is already ahead of values cached by sessions, which the model's
-	 * lastValue (an upper bound of the next value) allows. Sequences the reader may
+	 * nextValue (an upper bound of the next value) allows. Sequences the reader may
 	 * not select from keep an unknown next value.
 	 */
 	private void readNextValues(Connection c, List<Sequence> sequences) throws SQLException {
@@ -72,7 +72,7 @@ public class CockroachSequenceReader extends SequenceReader {
 							new java.math.BigDecimal(sequence.getIncrementBy()),
 							new java.math.BigDecimal(sequence.getMinValue()),
 							new java.math.BigDecimal(sequence.getMaxValue()), sequence.isCycle()) : last;
-					sequence.setLastValue(next == null ? null : next.toBigIntegerExact());
+					sequence.setNextValue(next == null ? null : next.toBigIntegerExact());
 				}
 			} catch (SQLException e) {
 				// Leave the batch's next values unknown, unless the failure aborted the

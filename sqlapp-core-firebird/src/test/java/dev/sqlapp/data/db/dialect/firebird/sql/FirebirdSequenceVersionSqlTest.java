@@ -32,7 +32,7 @@ class FirebirdSequenceVersionSqlTest {
 	void recreatesCurrentValueBeforeCommentsAndPreservesZero() {
 		for (var dialect : new dev.sqlapp.data.db.dialect.Dialect[] { DialectHolder.defaultDialect25,
 				DialectHolder.defaultDialect30, DialectHolder.defaultDialect50 }) {
-			var sequence = new Sequence("quoted sequence").setStartValue(50).setLastValue(1).setRemarks("remark");
+			var sequence = new Sequence("quoted sequence").setStartValue(50).setNextValue(1).setRemarks("remark");
 			var sql = dialect.createSqlFactoryRegistry().createSql(sequence, SqlType.CREATE);
 			assertEquals(3, sql.size());
 			assertEquals("SET GENERATOR \"quoted sequence\" TO 0", sql.get(1).getSqlText());
@@ -59,14 +59,14 @@ class FirebirdSequenceVersionSqlTest {
 				new Sequence("s").setMinValue(1), new Sequence("s").setMaxValue(10), new Sequence("s").setCacheSize(10),
 				new Sequence("s").setOrder(true),
 				new Sequence("s").setDataType(dev.sqlapp.data.db.datatype.DataType.INT), new Sequence("s")
-						.setLastValue(java.math.BigInteger.valueOf(Long.MAX_VALUE).add(java.math.BigInteger.ONE)) })
+						.setNextValue(java.math.BigInteger.valueOf(Long.MAX_VALUE).add(java.math.BigInteger.ONE)) })
 			assertThrows(IllegalArgumentException.class, () -> registry.createSql(sequence, SqlType.CREATE));
 	}
 
 	@Test
 	void acceptsIntrinsicBigintWithoutAnAsClause() {
 		var sequence = new Sequence("s").setDataType(dev.sqlapp.data.db.datatype.DataType.BIGINT)
-				.setLastValue(Long.MIN_VALUE + 1);
+				.setNextValue(Long.MIN_VALUE + 1);
 		var sql = DialectHolder.defaultDialect50.createSqlFactoryRegistry().createSql(sequence, SqlType.CREATE);
 		assertFalse(sql.get(0).getSqlText().contains("BIGINT"));
 		assertTrue(sql.get(1).getSqlText().endsWith(" TO " + Long.MIN_VALUE));

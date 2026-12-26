@@ -52,6 +52,10 @@ abstract class AbstractBaseDbObjectXmlReaderHandler<T extends AbstractBaseDbObje
 			if (oldAttribute != null) {
 				register(oldAttribute, RenamedSchemaXmlNames.<T>rejectAttribute(oldAttribute, prop.getLabel()));
 			}
+			final String acceptedAttribute = RenamedSchemaXmlNames.acceptedAttribute(prop);
+			if (acceptedAttribute != null) {
+				register(acceptedAttribute, RenamedSchemaXmlNames.<T>acceptAttribute(prop));
+			}
 			final String oldElement = RenamedSchemaXmlNames.oldElement(prop);
 			if (oldElement != null) {
 				registerChild(RenamedSchemaXmlNames.rejectElement(oldElement, prop.getLabel()));

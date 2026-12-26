@@ -92,12 +92,12 @@ OceanBase `CREATE SEQUENCE` objects are read, compared and generated.
   needs a privileged account (for example `root`). For other accounts OceanBase
   answers SELECT command denied: the reader logs a warning, reads no sequences
   and keeps the rest of the catalog.
-- **Next value.** `lastValue` is the catalog `LAST_NUMBER`. That is the cache
+- **Next value.** `nextValue` is the catalog `LAST_NUMBER`. That is the cache
   boundary at or above the next value, so a recreated sequence never repeats a
   value but may skip up to one cache. A cache size of 1 (`NOCACHE`) is read as
   0. `MINVALUE` and `MAXVALUE` are kept within the BIGINT range, so models read
   after `ALTER ... NOMAXVALUE` remain recreatable.
-- **DDL.** `CREATE SEQUENCE IF NOT EXISTS` starts at `lastValue` when it is set,
+- **DDL.** `CREATE SEQUENCE IF NOT EXISTS` starts at `nextValue` when it is set,
   otherwise at `startValue`. Changes use `ALTER SEQUENCE` with `NOMINVALUE`,
   `NOMAXVALUE`, `NOCACHE` and `RESTART START WITH n`. OceanBase silently clamps
   values outside BIGINT, so generation rejects them instead.
@@ -189,9 +189,11 @@ later 4.x MySQL-mode tenants:
   `LOCK=` clauses) and dropping expired partitions directly
   (`ALTER TABLE ... DROP PARTITION`). Before dropping the lowest partition, the
   applier checks for `NULL` (or invalid-date) partition keys and refuses the
-  drop if any exist. Splitting a `MAXVALUE` partition (`REORGANIZE PARTITION`)
-  and `DETACH` (`EXCHANGE PARTITION`, detached-table archive/drop) are not
-  supported and are rejected during planning.
+  drop if any exist; note that because `DROP PARTITION` does not hold a table
+  lock across the check, a concurrent insert of a `NULL`-key row between the
+  check and the drop is not prevented. Splitting a `MAXVALUE` partition
+  (`REORGANIZE PARTITION`) and `DETACH` (`EXCHANGE PARTITION`, detached-table
+  archive/drop) are not supported and are rejected during planning.
 - **Row purge.** Uses batched `DELETE FROM db.t WHERE <predicate> LIMIT ?`
   (`oceanbase-delete-limit`) on regular and partitioned tables, with incoming
   foreign-key, delete-trigger and concurrent-update safety checks. OceanBase
@@ -211,8 +213,11 @@ later 4.x MySQL-mode tenants:
   OceanBase when the partition key is not a primary-key prefix) and `DETACH` /
   `ARCHIVE_TABLE` / `DROP_TABLE` (`EXCHANGE PARTITION ... WITHOUT VALIDATION` is
   a syntax error and `INFORMATION_SCHEMA.INNODB_TABLES` does not exist).
-- The MySQL SCD2 migration snapshot uses `CREATE TEMPORARY TABLE`, so it fails
-  on OceanBase 4.2 with SQL error 1235.
+- Set-based SCD2 migration snapshots require OceanBase 4.3+ (temporary tables)
+  and an auto-commit connection (`OceanBaseMySqlSetBasedMigrationSnapshotExecutor`
+  refuses caller-owned transactions because `DROP TEMPORARY TABLE` implicitly
+  commits). On OceanBase 4.2, `SetBasedMigrationSnapshotResolver.find` returns
+  empty and callers fall back to streaming.
 - The storage options listed under [Not modeled](#table-storage-options).
 - Unverified: multi-observer or multi-zone clusters, Enterprise Edition and
   Oracle mode (Enterprise only), and obproxy (ODP) versions or settings other than the tested ones.
@@ -302,7 +307,7 @@ MySQL Connector/JとOceanBase Connector/J(`com.oceanbase:oceanbase-client`)の�
   `NATIVE`は明示的に失敗します。`DROP TEMPORARY TABLE`が暗黙コミットするため、バルクUPSERT(4.3以降)は
   呼出し元のトランザクション内(autocommit無効)では実行を拒否します。
 - **シーケンス。** `oceanbase.DBA_SEQUENCES`から1クエリで読み取ります。このビューには特権ユーザーが
-  必要で、権限がない場合は警告を記録してシーケンスのみ読み飛ばします。`lastValue`は次の値以上の
+  必要で、権限がない場合は警告を記録してシーケンスのみ読み飛ばします。`nextValue`は次の値以上の
   キャッシュ境界(`LAST_NUMBER`)で、再作成したシーケンスは値を重複させませんが、最大で1キャッシュ分
   飛ぶことがあります。生成は`CREATE SEQUENCE IF NOT EXISTS`と`ALTER SEQUENCE ... RESTART START WITH n`
   を使い、OceanBaseが黙って丸めるBIGINT範囲外の値は拒否します。次の値は`seq.NEXTVAL`で、列の
@@ -327,7 +332,10 @@ MySQL Connector/JとOceanBase Connector/J(`com.oceanbase:oceanbase-client`)の�
   `GET_LOCK`による実行ロックと`ob_trx_lock_timeout` / `ob_query_timeout`(マイクロ秒)を使用します。
 - **未対応。** `MAXVALUE`パーティションの分割(`REORGANIZE PARTITION`)、パーティションの`DETACH`
   (`EXCHANGE PARTITION`)と切り離しテーブルのアーカイブ/削除は非対応です。
-  MySQLのSCD2スナップショットは一時テーブルを使うため4.2ではSQLエラー1235で失敗します。
+  なお、NULL許容キー列に対する最下位パーティションの`DROP_PARTITION`では、事前NULL行検査と
+  `DROP PARTITION`の間にテーブルロックを保持しないため、並行書き込みによるNULLキー行挿入は防げません。
+  セットベースSCD2スナップショットは4.3以降・autocommit接続専用であり、4.2では
+  `SetBasedMigrationSnapshotResolver.find`が空を返しストリーミング実行へフォールバックします。
   `REPLICA_NUM`、`PCTFREE`、`TABLET_SIZE`などは対象外です。複数observer・複数ゾーン構成、Enterprise版と
   Oracleモードは未検証です。obproxy経由では、ODPで`server_protocol = 'OceanBase 2.0'`、
   `client_session_id_version = 2`、プロキシごとに一意な`proxy_id`を設定しないと一時テーブルが作成できず、

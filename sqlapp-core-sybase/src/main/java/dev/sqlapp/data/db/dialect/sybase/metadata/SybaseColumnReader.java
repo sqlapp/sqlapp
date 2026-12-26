@@ -187,7 +187,7 @@ public class SybaseColumnReader extends ColumnReader {
 			// reservations make it an upper bound, which the model allows).
 			java.math.BigDecimal next = rs.contains("ident_current") ? rs.getBigDecimal("ident_current") : null;
 			if (next != null && next.compareTo(java.math.BigDecimal.valueOf(Long.MAX_VALUE)) <= 0)
-				obj.setIdentityLastValue(next.longValueExact());
+				obj.setIdentityNextValue(next.longValueExact());
 		}
 		obj.setCollation(getString(rs, COLLATION_NAME));
 		obj.setRemarks(getString(rs, "remarks"));

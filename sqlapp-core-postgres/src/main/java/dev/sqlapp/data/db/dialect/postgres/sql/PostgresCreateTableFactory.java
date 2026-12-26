@@ -56,12 +56,12 @@ public class PostgresCreateTableFactory extends AbstractCreateTableFactory<Postg
 
 	/**
 	 * Restarts identity and serial columns at their next value
-	 * ({@code identityLastValue}) when it differs from the start value. The
+	 * ({@code identityNextValue}) when it differs from the start value. The
 	 * declared start value is kept.
 	 */
 	protected void addIdentityRestarts(final Table table, final List<SqlOperation> result) {
 		for (final dev.sqlapp.data.schemas.Column column : table.getColumns()) {
-			final Long next = column.isIdentity() ? column.getIdentityLastValue() : null;
+			final Long next = column.isIdentity() ? column.getIdentityNextValue() : null;
 			if (next == null || next.equals(column.getIdentityStartValue())) {
 				continue;
 			}

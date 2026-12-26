@@ -138,7 +138,7 @@ class VerticaColumnReaderTest {
 		for (Column column : restored.getColumns()) {
 			assertTrue(column.isIdentity());
 			assertEquals(20, column.getIdentityCacheSize());
-			assertNull(column.getIdentityLastValue());
+			assertNull(column.getIdentityNextValue());
 			assertNull(column.getIdentityStartValue());
 			assertEquals("4000", column.getSpecifics().get("CURRENT_VALUE"));
 		}

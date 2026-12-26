@@ -16,7 +16,7 @@ class PostgresSequenceRestartSqlTest {
 	@Test
 	void createKeepsStartAndRestartsAtTheNextValue() {
 		var registry = DialectHolder.postgreSQL180.createSqlFactoryRegistry();
-		var sequence = new Sequence("s").setStartValue(BigInteger.ONE).setLastValue(BigInteger.valueOf(42));
+		var sequence = new Sequence("s").setStartValue(BigInteger.ONE).setNextValue(BigInteger.valueOf(42));
 		var sql = registry.createSql(sequence, SqlType.CREATE);
 		assertTrue(sql.get(0).getSqlText().contains("START WITH 1"), sql.toString());
 		assertEquals("ALTER SEQUENCE s RESTART WITH 42", sql.get(sql.size() - 1).getSqlText());
@@ -27,7 +27,7 @@ class PostgresSequenceRestartSqlTest {
 		var registry = DialectHolder.postgreSQL180.createSqlFactoryRegistry();
 		var original = new Sequence("s").setMaxValue(BigInteger.TEN);
 		original.setCacheSize(20);
-		var target = original.clone().setMaxValue((java.math.BigInteger) null).setLastValue(BigInteger.valueOf(9));
+		var target = original.clone().setMaxValue((java.math.BigInteger) null).setNextValue(BigInteger.valueOf(9));
 		target.setCacheSize((Integer) null);
 		target.setRemarks(null);
 		original.setRemarks("old");

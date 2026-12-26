@@ -18,7 +18,7 @@ class DuckDbSequenceRestartTest {
 	void createStartsAtTheNextValue() throws Exception {
 		var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
 		var sequence = new Sequence("s").setStartValue(BigInteger.ONE).setIncrementBy(BigInteger.TWO)
-				.setLastValue(BigInteger.valueOf(31));
+				.setNextValue(BigInteger.valueOf(31));
 		var sql = registry.createSql(sequence, SqlType.CREATE);
 		assertEquals(1, sql.size(), sql.toString());
 		try (var connection = DriverManager.getConnection("jdbc:duckdb:");

@@ -103,7 +103,7 @@ public class FirebirdSequenceReader extends SequenceReader {
 						public void handleResultSetNext(ExResultSet rs) throws SQLException {
 							found[0] = true;
 							for (int i = 0; i < batch.size(); i++)
-								batch.get(i).setLastValue(next(batch.get(i), rs.getBigDecimal("VALUE_" + i)));
+								batch.get(i).setNextValue(next(batch.get(i), rs.getBigDecimal("VALUE_" + i)));
 						}
 					});
 			if (!found[0])

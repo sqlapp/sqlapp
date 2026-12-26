@@ -885,9 +885,9 @@ public class OracleSqlBuilder extends AbstractSqlBuilder<OracleSqlBuilder> {
 		var sequence = column.getSequence();
 		if (sequence != null) {
 			space()._add("(");
-			// Start at the next value (lastValue) when it is known, like sequences:
+			// Start at the next value (nextValue) when it is known, like sequences:
 			// Oracle does not keep the declared start of an identity.
-			var start = sequence.getLastValue() != null ? sequence.getLastValue() : sequence.getStartValue();
+			var start = sequence.getNextValue() != null ? sequence.getNextValue() : sequence.getStartValue();
 			if (start != null)
 				_add("START WITH ")._add(start).space();
 			if (sequence.getIncrementBy() != null)

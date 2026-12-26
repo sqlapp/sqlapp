@@ -21,7 +21,7 @@ import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
  * Reads TiDB sequences from {@code information_schema.SEQUENCES} with one
  * query.
  * <p>
- * The catalog has the definition but not the next value, so {@code lastValue}
+ * The catalog has the definition but not the next value, so {@code nextValue}
  * is not read: a sequence recreated from the model starts at its start value.
  * {@code NOCACHE} ({@code CACHE = 0}) is read as a cache size of 0.
  */

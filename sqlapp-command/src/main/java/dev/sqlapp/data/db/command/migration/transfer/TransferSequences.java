@@ -174,7 +174,7 @@ final class TransferSequences {
 			sequence.setCatalogName(null);
 			sequence.setSchemaName(targetSchema);
 			sequence.setDataTypeName(null);
-			sequence.setLastValue(null);
+			sequence.setNextValue(null);
 			if (planned.sourceNext() != null) {
 				sequence.setStartValue(planned.sourceNext());
 			}
@@ -238,11 +238,11 @@ final class TransferSequences {
 
 	/**
 	 * The source's next value. Sequence readers store the next value to issue as
-	 * {@code lastValue}; without one, the start value is next.
+	 * {@code nextValue}; without one, the start value is next.
 	 */
 	static BigInteger next(final Sequence sequence) {
 		final BigInteger start = sequence.getStartValue();
-		final BigInteger next = sequence.getLastValue();
+		final BigInteger next = sequence.getNextValue();
 		if (next == null || start == null) {
 			return next == null ? start : next;
 		}

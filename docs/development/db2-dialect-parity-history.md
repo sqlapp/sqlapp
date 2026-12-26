@@ -562,7 +562,7 @@ and [CREATE INDEX](https://www.ibm.com/docs/en/db2/11.1.0?topic=statements-creat
 Native ALTER batch (LUW 11.1+): modeled sequences support INCREMENT BY,
 MINVALUE/NO MINVALUE, MAXVALUE/NO MAXVALUE, CYCLE/NO CYCLE, CACHE/NO CACHE and
 ORDER/NO ORDER changes. The generator emits only changed clauses and never
-infers RESTART from START, lastValue or a cache allocation boundary. New CACHE
+infers RESTART from START, nextValue or a cache allocation boundary. New CACHE
 settings require an explicit size of at least 2. Type/name/START/runtime-state
 changes, unsupported specifics and changes to authoritative full definitions
 still require explicit plans. NEXTCACHEFIRSTVALUE-only drift is recognized as

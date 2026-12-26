@@ -94,7 +94,7 @@ public class Firebird30ColumnReader extends FirebirdColumnReader {
 											rs.getBigDecimal("VALUE_" + i),
 											java.math.BigDecimal.valueOf(step == null ? 1L : step), null, null, false);
 									if (next != null)
-										column.setIdentityLastValue(next.longValueExact());
+										column.setIdentityNextValue(next.longValueExact());
 								}
 							}
 						});

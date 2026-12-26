@@ -122,7 +122,7 @@ public class PostgresAlterTableSqlFactoryTest extends AbstractPostgresSqlFactory
 	public void testGetDdlTableTableAutoIncrement() {
 		Table table1 = getTable1("tableA");
 		Table table2 = getTable1("tableA");
-		table2.getColumns().get("cola").setIdentity(true).setIdentityLastValue(10);
+		table2.getColumns().get("cola").setIdentity(true).setIdentityNextValue(10);
 		List<SqlOperation> list = sqlFactory.createDiffSql(table1.diff(table2));
 		SqlOperation commandText = CommonUtils.first(list);
 		System.out.println(list);

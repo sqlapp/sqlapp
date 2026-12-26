@@ -141,7 +141,7 @@ public class MySqlCreateTableFactory extends AbstractCreateTableFactory<MySqlSql
 			if (!column.isIdentity()) {
 				continue;
 			} else {
-				Long current = column.getIdentityLastValue();
+				Long current = column.getIdentityNextValue();
 				if (current == null) {
 					current = column.getIdentityStartValue();
 				}

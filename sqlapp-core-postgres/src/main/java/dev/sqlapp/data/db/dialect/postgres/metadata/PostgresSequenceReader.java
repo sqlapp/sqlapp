@@ -77,14 +77,14 @@ public class PostgresSequenceReader extends SequenceReader {
 					sequence.setCycle(rs.getBoolean("cycle"));
 					// last_value is the last value written (possibly ahead of the last one
 					// handed out with caching); the model holds the next value to issue.
-					sequence.setLastValue(dev.sqlapp.data.db.metadata.SequenceNextValues.after(
+					sequence.setNextValue(dev.sqlapp.data.db.metadata.SequenceNextValues.after(
 							rs.getBigDecimal("last_value"), rs.getBigDecimal("increment_by"),
 							rs.getBigDecimal("min_value"), rs.getBigDecimal("max_value"), sequence.isCycle()));
 					final String relation = rs.getString("unissued_relation");
 					if (relation != null) {
 						unissued.add(new PostgresUtils.UnissuedSequence(relation, rs.getBigDecimal("increment_by"),
 								rs.getBigDecimal("min_value"), rs.getBigDecimal("max_value"), sequence.isCycle(),
-								next -> sequence.setLastValue(next)));
+								next -> sequence.setNextValue(next)));
 					}
 				}
 				result.add(sequence);
@@ -143,7 +143,7 @@ public class PostgresSequenceReader extends SequenceReader {
 				// Before the first nextval (is_called=false) last_value is itself the next
 				// value.
 				var last = rows.getBigDecimal("last_value");
-				sequence.setLastValue(rows.getBoolean("is_called")
+				sequence.setNextValue(rows.getBoolean("is_called")
 						? dev.sqlapp.data.db.metadata.SequenceNextValues.after(last, rows.getBigDecimal("increment_by"),
 								rows.getBigDecimal("min_value"), rows.getBigDecimal("max_value"), sequence.isCycle())
 						: last);

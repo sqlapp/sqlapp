@@ -67,7 +67,7 @@ public class SqliteColumnReader extends ColumnReader {
 				Column column = autoIncrements.get(rs.getString(1));
 				long seq = rs.getLong(2);
 				if (column != null && !rs.wasNull() && seq < Long.MAX_VALUE)
-					column.setIdentityLastValue(seq + 1);
+					column.setIdentityNextValue(seq + 1);
 			}
 		} catch (SQLException e) {
 			// sqlite_sequence is created with the first AUTOINCREMENT table; without

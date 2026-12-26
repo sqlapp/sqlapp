@@ -25,10 +25,10 @@ public class CockroachCreateSequenceFactory extends PostgresCreateSequenceFactor
 	@Override
 	protected void addOtherDefinitions(Sequence sequence, List<SqlOperation> result) {
 		super.addOtherDefinitions(sequence, result);
-		if (sequence.getDefinition() == null || sequence.getDefinition().isEmpty() || sequence.getLastValue() == null
-				|| sequence.getLastValue().equals(sequence.getStartValue()))
+		if (sequence.getDefinition() == null || sequence.getDefinition().isEmpty() || sequence.getNextValue() == null
+				|| sequence.getNextValue().equals(sequence.getStartValue()))
 			return;
 		addSql(result, createSqlBuilder().alter().sequence().space().name(sequence, true)._add(" RESTART WITH ")
-				._add(sequence.getLastValue()), SqlType.ALTER, sequence);
+				._add(sequence.getNextValue()), SqlType.ALTER, sequence);
 	}
 }

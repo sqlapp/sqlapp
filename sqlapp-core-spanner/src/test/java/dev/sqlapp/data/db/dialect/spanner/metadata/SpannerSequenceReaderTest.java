@@ -84,7 +84,7 @@ class SpannerSequenceReaderTest {
 			final Sequence restored = SchemaUtils.readXml(new java.io.StringReader(sequence.asXml()));
 			assertEquals(sequence.getSchemaName(), restored.getSchemaName());
 			assertEquals(sequence.getStartValue(), restored.getStartValue());
-			assertEquals(new java.math.BigInteger("3501"), restored.getLastValue());
+			assertEquals(new java.math.BigInteger("3501"), restored.getNextValue());
 			assertEquals("bit_reversed_positive", restored.getSpecifics().get("SEQUENCE_KIND"));
 			assertEquals("100", restored.getSpecifics().get(SpannerCreateSequenceFactory.SKIP_RANGE_MIN));
 			assertEquals("200", restored.getSpecifics().get(SpannerCreateSequenceFactory.SKIP_RANGE_MAX));
@@ -132,7 +132,7 @@ class SpannerSequenceReaderTest {
 		final var sequences = reader.doGetAll(null, new ParametersContext(), null);
 		reader.setMetadataDetail(null, new ParametersContext(), sequences);
 		assertEquals(2, sequences.size());
-		assertNull(sequences.get(0).getLastValue());
+		assertNull(sequences.get(0).getNextValue());
 		assertNull(sequences.get(0).getSpecifics().get(SpannerCreateSequenceFactory.SKIP_RANGE_MIN));
 		assertEquals("100", sequences.get(1).getSpecifics().get(SpannerCreateSequenceFactory.SKIP_RANGE_MAX));
 		assertNull(sequences.get(0).getSpecifics().get("SEQUENCE_KIND"));

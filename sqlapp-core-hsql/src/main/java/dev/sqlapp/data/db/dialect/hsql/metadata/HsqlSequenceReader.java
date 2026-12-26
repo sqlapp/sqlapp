@@ -77,7 +77,7 @@ public class HsqlSequenceReader extends SequenceReader {
 		sequence.setMaxValue(rs.getBigDecimal("MAXIMUM_VALUE"));
 		sequence.setIncrementBy(rs.getBigDecimal("INCREMENT"));
 		sequence.setStartValue(rs.getBigDecimal("START_WITH"));
-		sequence.setLastValue(rs.getBigDecimal("NEXT_VALUE"));
+		sequence.setNextValue(rs.getBigDecimal("NEXT_VALUE"));
 		sequence.setDataTypeName(getString(rs, "DATA_TYPE"));
 		if (sequence.getDataType() == DataType.DECIMAL || sequence.getDataType() == DataType.NUMERIC) {
 			sequence.setPrecision(rs.getInt("NUMERIC_PRECISION"));

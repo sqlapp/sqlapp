@@ -43,7 +43,7 @@ public class TiDbAlterSequenceFactory extends StandardAlterSequenceFactory<MySql
 
 	@Override
 	protected void addRestart(final Sequence sequence, final BigInteger next, final MySqlSqlBuilder builder) {
-		TiDbSequences.requireBigint(sequence, "lastValue", next);
+		TiDbSequences.requireBigint(sequence, "nextValue", next);
 		super.addRestart(sequence, next, builder);
 	}
 }

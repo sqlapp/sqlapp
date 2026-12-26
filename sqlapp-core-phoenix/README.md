@@ -41,9 +41,9 @@ with a JDBC connection whose TenantId matches the intended tenant.
 Sequence migrations reject changes to an existing sequence explicitly. CREATE
 accepts the native BIGINT type or an omitted type. CREATE, DROP and value
 allocation require a nonblank sequence name. Sequence counter restoration
-requires a separate migration. CREATE rejects a populated `lastValue` because
+requires a separate migration. CREATE rejects a populated `nextValue` because
 silently ignoring it could reuse previously allocated values. For a new
-destination sequence, clear `lastValue` and specify the independently verified
+destination sequence, clear `nextValue` and specify the independently verified
 next value as `startValue`.
 The tested CACHE 10 sequence returned 100, exposed catalog CURRENT_VALUE
 110, and then returned 101. The catalog value describes reserved progress

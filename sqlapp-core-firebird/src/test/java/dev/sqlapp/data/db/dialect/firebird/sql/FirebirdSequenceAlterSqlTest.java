@@ -13,18 +13,18 @@ class FirebirdSequenceAlterSqlTest {
 	void nextValueIsConvertedToTheCurrentGeneratorValue() {
 		var registry = DialectHolder.defaultDialect25.createSqlFactoryRegistry();
 		assertEquals("SET GENERATOR \"quoted sequence\" TO 0",
-				registry.createSql(new Sequence("quoted sequence").setLastValue(1), SqlType.ALTER).get(0).getSqlText());
-		assertTrue(registry.createSql(new Sequence("s").setLastValue(-6), SqlType.ALTER).get(0).getSqlText()
+				registry.createSql(new Sequence("quoted sequence").setNextValue(1), SqlType.ALTER).get(0).getSqlText());
+		assertTrue(registry.createSql(new Sequence("s").setNextValue(-6), SqlType.ALTER).get(0).getSqlText()
 				.endsWith(" TO -7"));
 		assertTrue(DialectHolder.defaultDialect30.createSqlFactoryRegistry()
-				.createSql(new Sequence("s").setLastValue(15).setIncrementBy(5), SqlType.ALTER).get(0).getSqlText()
+				.createSql(new Sequence("s").setNextValue(15).setIncrementBy(5), SqlType.ALTER).get(0).getSqlText()
 				.endsWith(" TO 10"));
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(new Sequence("s"), SqlType.ALTER));
 	}
 
 	@Test
 	void commentOnlyDiffDoesNotResetCurrentValue() {
-		Sequence original = new Sequence("s").setLastValue(900);
+		Sequence original = new Sequence("s").setNextValue(900);
 		var registry = DialectHolder.defaultDialect40.createSqlFactoryRegistry();
 		var sql = registry.createSql(original.diff(original.clone().setRemarks("日本語")), SqlType.ALTER);
 		assertEquals(1, sql.size());
@@ -33,8 +33,8 @@ class FirebirdSequenceAlterSqlTest {
 
 	@Test
 	void incrementAndCurrentValueUseSeparateStatements() {
-		Sequence original = new Sequence("s").setLastValue(100).setIncrementBy(1);
-		Sequence target = original.clone().setLastValue(-3).setIncrementBy(-3);
+		Sequence original = new Sequence("s").setNextValue(100).setIncrementBy(1);
+		Sequence target = original.clone().setNextValue(-3).setIncrementBy(-3);
 		var sql = DialectHolder.defaultDialect30.createSqlFactoryRegistry().createSql(original.diff(target),
 				SqlType.ALTER);
 		assertEquals(2, sql.size());
@@ -46,21 +46,21 @@ class FirebirdSequenceAlterSqlTest {
 
 	@Test
 	void invalidIncrementAndValueAreRejected() {
-		Sequence original = new Sequence("s").setLastValue(1).setIncrementBy(1);
+		Sequence original = new Sequence("s").setNextValue(1).setIncrementBy(1);
 		var registry = DialectHolder.defaultDialect50.createSqlFactoryRegistry();
 		assertThrows(IllegalArgumentException.class,
 				() -> registry.createSql(original.diff(original.clone().setIncrementBy(0)), SqlType.ALTER));
 		assertThrows(IllegalArgumentException.class, () -> registry
-				.createSql(original.diff(original.clone().setLastValue((BigInteger) null)), SqlType.ALTER));
+				.createSql(original.diff(original.clone().setNextValue((BigInteger) null)), SqlType.ALTER));
 		assertThrows(IllegalArgumentException.class,
 				() -> registry.createSql(
-						original.clone().setLastValue(BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE)),
+						original.clone().setNextValue(BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE)),
 						SqlType.ALTER));
 	}
 
 	@Test
 	void startMetadataAndUnsupportedOptionsAreNotSilentlyIgnored() {
-		Sequence original = new Sequence("s").setLastValue(1).setStartValue(1);
+		Sequence original = new Sequence("s").setNextValue(1).setStartValue(1);
 		var registry = DialectHolder.defaultDialect50.createSqlFactoryRegistry();
 		assertThrows(UnsupportedOperationException.class,
 				() -> registry.createSql(original.diff(original.clone().setStartValue(50)), SqlType.ALTER));

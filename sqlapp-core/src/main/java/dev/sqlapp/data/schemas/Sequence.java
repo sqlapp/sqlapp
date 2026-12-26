@@ -31,7 +31,7 @@ import dev.sqlapp.data.schemas.properties.CacheSizeProperty;
 import dev.sqlapp.data.schemas.properties.CycleProperty;
 import dev.sqlapp.data.schemas.properties.DataTypeProperties;
 import dev.sqlapp.data.schemas.properties.IncrementByProperty;
-import dev.sqlapp.data.schemas.properties.LastValueProperty;
+import dev.sqlapp.data.schemas.properties.NextValueProperty;
 import dev.sqlapp.data.schemas.properties.MaxValueProperty;
 import dev.sqlapp.data.schemas.properties.MinValueProperty;
 import dev.sqlapp.data.schemas.properties.PrecisionProperty;
@@ -51,7 +51,7 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class Sequence extends AbstractSchemaObject<Sequence>
 		implements HasParent<SequenceCollection>, DataTypeProperties<Sequence>, PrecisionProperty<Sequence>,
 		ScaleProperty<Sequence>, MinValueProperty<Sequence>, MaxValueProperty<Sequence>, IncrementByProperty<Sequence>,
-		CacheSizeProperty<Sequence>, StartValueProperty<Sequence>, LastValueProperty<Sequence>, CycleProperty<Sequence>,
+		CacheSizeProperty<Sequence>, StartValueProperty<Sequence>, NextValueProperty<Sequence>, CycleProperty<Sequence>,
 		SequenceOrderProperty<Sequence> {
 	/**
 	 * java.sql.Types(VARCHAR,CHAR…)
@@ -78,7 +78,7 @@ public final class Sequence extends AbstractSchemaObject<Sequence>
 	 * 次に払い出す番号(START WITH/RESTART WITHに使う値)。DBがキャッシュの上端を返す場合は、
 	 * 実際に払い出した値より先に進んでいることがある。nullは未使用または不明で、開始番号を使う。
 	 */
-	private BigInteger lastValue = null;
+	private BigInteger nextValue = null;
 	/**
 	 * コンバータ
 	 */
@@ -189,9 +189,9 @@ public final class Sequence extends AbstractSchemaObject<Sequence>
 	 * 
 	 */
 	public BigInteger nextValueFor() {
-		final BigInteger next = this.lastValue != null ? this.lastValue
+		final BigInteger next = this.nextValue != null ? this.nextValue
 				: this.startValue != null ? this.startValue : BigInteger.ONE;
-		this.lastValue = next.add(this.incrementBy != null ? this.incrementBy : BigInteger.ONE);
+		this.nextValue = next.add(this.incrementBy != null ? this.incrementBy : BigInteger.ONE);
 		return next;
 	}
 
@@ -205,7 +205,7 @@ public final class Sequence extends AbstractSchemaObject<Sequence>
 		builder.add(SchemaProperties.INCREMENT_BY, this.getIncrementBy());
 		builder.add(SchemaProperties.CACHE_SIZE, this.getCacheSize());
 		builder.add(SchemaProperties.START_VALUE, this.getStartValue());
-		builder.add(SchemaProperties.LAST_VALUE, this.getLastValue());
+		builder.add(SchemaProperties.NEXT_VALUE, this.getNextValue());
 		if (this.cycle) {
 			builder.add(SchemaProperties.CYCLE, this.isCycle());
 		}
@@ -253,7 +253,7 @@ public final class Sequence extends AbstractSchemaObject<Sequence>
 		if (!equals(SchemaProperties.START_VALUE, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.LAST_VALUE, val, equalsHandler)) {
+		if (!equals(SchemaProperties.NEXT_VALUE, val, equalsHandler)) {
 			return false;
 		}
 		if (!equals(SchemaProperties.CYCLE, val, equalsHandler)) {
@@ -276,7 +276,7 @@ public final class Sequence extends AbstractSchemaObject<Sequence>
 		stax.writeAttribute(SchemaProperties.INCREMENT_BY.getLabel(), getIncrementBy());
 		stax.writeAttribute(SchemaProperties.CACHE_SIZE.getLabel(), getCacheSize());
 		stax.writeAttribute(SchemaProperties.START_VALUE.getLabel(), getStartValue());
-		stax.writeAttribute(SchemaProperties.LAST_VALUE.getLabel(), getLastValue());
+		stax.writeAttribute(SchemaProperties.NEXT_VALUE.getLabel(), getNextValue());
 		if (this.cycle) {
 			stax.writeAttribute(SchemaProperties.CYCLE.getLabel(), isCycle());
 		}
@@ -395,13 +395,13 @@ public final class Sequence extends AbstractSchemaObject<Sequence>
 	}
 
 	@Override
-	public BigInteger getLastValue() {
-		return lastValue;
+	public BigInteger getNextValue() {
+		return nextValue;
 	}
 
 	@Override
-	public Sequence setLastValue(BigInteger lastValue) {
-		this.lastValue = lastValue;
+	public Sequence setNextValue(BigInteger nextValue) {
+		this.nextValue = nextValue;
 		return instance();
 	}
 

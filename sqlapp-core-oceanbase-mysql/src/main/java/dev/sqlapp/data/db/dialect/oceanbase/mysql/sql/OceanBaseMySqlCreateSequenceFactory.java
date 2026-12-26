@@ -9,7 +9,7 @@ import dev.sqlapp.data.schemas.Sequence;
  * OceanBase MySQL-mode {@code CREATE SEQUENCE}, with Oracle-style clauses.
  * <p>
  * The catalog keeps no start value, so a read sequence is created at its next
- * value ({@code lastValue}), as for Oracle. There is no {@code AS type} clause:
+ * value ({@code nextValue}), as for Oracle. There is no {@code AS type} clause:
  * values are BIGINT, and values outside BIGINT fail instead of being clamped.
  */
 public class OceanBaseMySqlCreateSequenceFactory extends AbstractCreateSequenceFactory<MySqlSqlBuilder> {
@@ -19,12 +19,12 @@ public class OceanBaseMySqlCreateSequenceFactory extends AbstractCreateSequenceF
 	@Override
 	protected void addCreateObject(final Sequence obj, final MySqlSqlBuilder builder) {
 		OceanBaseMySqlSequences.requireBigint(obj);
-		if (obj.getLastValue() == null) {
+		if (obj.getNextValue() == null) {
 			super.addCreateObject(obj, builder);
 			return;
 		}
 		final Sequence next = obj.clone();
-		next.setStartValue(obj.getLastValue());
+		next.setStartValue(obj.getNextValue());
 		super.addCreateObject(next, builder);
 	}
 

@@ -184,7 +184,7 @@ class TiDbDialectTest {
 		assertTrue(create.contains("NOCACHE") && create.contains("CYCLE"), create);
 		assertEquals("NEXT VALUE FOR s", dialect.getSequenceNextValString("s"));
 
-		sequence.setLastValue(BigInteger.valueOf(500));
+		sequence.setNextValue(BigInteger.valueOf(500));
 		final String restarted = String.join("\n", sql(sequence, SqlType.CREATE));
 		assertTrue(restarted.contains("RESTART WITH 500"), restarted);
 

@@ -35,9 +35,9 @@ public class FirebirdAlterSequenceFactory extends AbstractAlterSequenceFactory<F
 
 	@Override
 	protected void addCreateObject(Sequence obj, FirebirdSqlBuilder builder) {
-		BigInteger next = CommonUtils.coalesce(obj.getLastValue(), obj.getStartValue());
+		BigInteger next = CommonUtils.coalesce(obj.getNextValue(), obj.getStartValue());
 		if (next == null)
-			throw new IllegalArgumentException("Sequence ALTER requires an explicit next value (lastValue)");
+			throw new IllegalArgumentException("Sequence ALTER requires an explicit next value (nextValue)");
 		validateValue(next);
 		// SET GENERATOR takes the current value, one increment before the next value.
 		builder.set().generator().space().name(obj).space().to().space()
@@ -47,7 +47,7 @@ public class FirebirdAlterSequenceFactory extends AbstractAlterSequenceFactory<F
 	@Override
 	public List<SqlOperation> createDiffSql(DbObjectDifference difference) {
 		Sequence target = FirebirdAlterSql.target(difference, Sequence.class,
-				Set.of("lastValue", "incrementBy", "remarks"));
+				Set.of("nextValue", "incrementBy", "remarks"));
 		var changed = difference.getChangedProperties();
 		List<SqlOperation> result = new ArrayList<>();
 		if (changed.containsKey("incrementBy")) {
@@ -60,8 +60,8 @@ public class FirebirdAlterSequenceFactory extends AbstractAlterSequenceFactory<F
 			addSql(result, createSqlBuilder(getDialect())._add("ALTER SEQUENCE ").name(target.getName())
 					._add(" INCREMENT BY ")._add(increment), SqlType.ALTER, target);
 		}
-		if (changed.containsKey("lastValue")) {
-			if (target.getLastValue() == null)
+		if (changed.containsKey("nextValue")) {
+			if (target.getNextValue() == null)
 				throw new IllegalArgumentException("Sequence next value cannot be cleared");
 			// SET GENERATOR means the current value on every supported version, so the
 			// next value is converted; RESTART WITH means the next value only on 4.0+.

@@ -82,7 +82,7 @@ TiDB 7.6 and later need neither statement.
   creating tables from a model with CHECK constraints.
 - **The sequence position is not read.** `information_schema.SEQUENCES` has the
   definition but not the next value, so a recreated sequence starts at its start
-  value. After copying data, set `lastValue` in the model (generated as
+  value. After copying data, set `nextValue` in the model (generated as
   `RESTART WITH`) or run `SELECT SETVAL(seq, n)`.
 - Privileges and roles are read but not generated, as for MariaDB.
 - TiDB Cloud remains unverified without an explicitly authorized disposable cluster.
@@ -232,7 +232,7 @@ TiDB 7.5 LTS以降の7.x系と8.x系を対象とする実験的なDialectです�
 - **設定とバルク。** 設定は`VARIABLES_INFO`から読み取ります。`LOAD DATA`の先頭列はユーザー変数経由で読み込み、
   アップサートのステージング表は対象表の列型から宣言します(TiDBに`CREATE TABLE ... SELECT`がないため)。
 - **シーケンス。** `information_schema.SEQUENCES`から1クエリで読み取ります。次の値は取得できないため、
-  再作成したシーケンスは開始値から始まります。データ移行後は`lastValue`(`RESTART WITH`)または
+  再作成したシーケンスは開始値から始まります。データ移行後は`nextValue`(`RESTART WITH`)または
   `SETVAL`で進めてください。
 - **追加対応。** パーティション保守、行パージ、Transform、
   `PRE_SPLIT_REGIONS`・配置ポリシー・TTL・TiFlashレプリカに対応します。詳細と制限は上の各節を参照してください。

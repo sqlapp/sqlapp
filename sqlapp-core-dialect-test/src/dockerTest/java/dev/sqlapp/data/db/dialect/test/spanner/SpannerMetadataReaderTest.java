@@ -422,8 +422,8 @@ class SpannerMetadataReaderTest {
 			assertEquals(java.math.BigInteger.valueOf(100), usedMetadata.getStartValue());
 			assertEquals(java.math.BigInteger.valueOf(200), unusedMetadata.getStartValue());
 			assertEquals(java.math.BigInteger.valueOf(states.getFirst().counter()).add(java.math.BigInteger.ONE),
-					usedMetadata.getLastValue());
-			assertNull(unusedMetadata.getLastValue());
+					usedMetadata.getNextValue());
+			assertNull(unusedMetadata.getNextValue());
 			final var registry = DialectResolver.getInstance().getDialect(target).createSqlFactoryRegistry();
 			targetSql.execute("CREATE SCHEMA Sales");
 			targetSql.execute(registry.createSql(states.getFirst().forCreate(usedMetadata, 1000), SqlType.CREATE)

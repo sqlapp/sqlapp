@@ -27,7 +27,7 @@ public class OracleCreateSequenceFactory extends AbstractCreateSequenceFactory<O
 
 	/**
 	 * Oracle does not keep the declared start value in its catalog, so the sequence
-	 * is created at its next value ({@code lastValue}) directly.
+	 * is created at its next value ({@code nextValue}) directly.
 	 */
 	@Override
 	protected boolean appliesNextValueInCreate() {

@@ -76,7 +76,7 @@ TiDB 7.6 以降では、どちらの文も不要です。
   既定の `OFF` では、TiDB は CHECK 制約を解析して黙って破棄します。
   Dialect は DDL 生成時にこの設定を確認できません。CHECK 制約を持つモデルからテーブルを作る前に有効にしてください。
 - **シーケンスの現在位置は読み取りません。** `information_schema.SEQUENCES` は定義を持ちますが、次の値は持ちません。
-  再作成すると開始値から始まります。データのコピー後にモデルの `lastValue`（`RESTART WITH` として生成）を設定するか、
+  再作成すると開始値から始まります。データのコピー後にモデルの `nextValue`（`RESTART WITH` として生成）を設定するか、
   `SELECT SETVAL(seq, n)` を実行してください。
 - MariaDB と同様に、権限とロールは読み取りますが生成しません。
 - 明示的に許可された使い捨てクラスターがないため、TiDB Cloud は未検証です。
@@ -213,7 +213,7 @@ TiDB 7.5 LTS以降の7.x系と8.x系を対象とする実験的なDialectです�
 - **設定とバルク。** 設定は`VARIABLES_INFO`から読み取ります。`LOAD DATA`の先頭列はユーザー変数経由で読み込み、
   アップサートのステージング表は対象表の列型から宣言します(TiDBに`CREATE TABLE ... SELECT`がないため)。
 - **シーケンス。** `information_schema.SEQUENCES`から1クエリで読み取ります。次の値は取得できないため、
-  再作成したシーケンスは開始値から始まります。データ移行後は`lastValue`(`RESTART WITH`)または
+  再作成したシーケンスは開始値から始まります。データ移行後は`nextValue`(`RESTART WITH`)または
   `SETVAL`で進めてください。
 - **追加対応。** パーティション保守、行パージ、Transform、
   `PRE_SPLIT_REGIONS`・配置ポリシー・TTL・TiFlashレプリカに対応します。詳細と制限は上の各節を参照してください。

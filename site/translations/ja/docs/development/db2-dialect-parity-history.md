@@ -171,7 +171,7 @@ INCLUDE、降順/ランダム/式キー、CLUSTER、非 XML ソース列、お�
 
 参照: IBM [SYSCAT.INDEXXMLPATTERNS](https://www.ibm.com/docs/en/db2/11.1?topic=views-syscatindexxmlpatterns)、[SYSCAT.INDEXES](https://www.ibm.com/docs/en/db2/11.1?topic=views-syscatindexes)、[論理および物理 XML インデックス](https://www.ibm.com/docs/en/db2/11.5.x?topic=indexing-logical-physical-indexes-over-xml-data)、および [CREATE INDEX](https://www.ibm.com/docs/en/db2/11.1.0?topic=statements-create-index)。
 
-ネイティブ ALTER バッチ (LUW 11.1+): モデル化されたシーケンスは、INCREMENT BY、MINVALUE/NO MINVALUE、MAXVALUE/NO MAXVALUE、CYCLE/NO CYCLE、をサポートします。 CACHE/NO CACHE、ORDER/NO ORDERが変わります。ジェネレーターは変更された句のみを出力し、START、lastValue、またはキャッシュ割り当て境界から RESTART を推論することはありません。新しい CACHE 設定には、少なくとも 2 の明示的なサイズが必要です。タイプ/名前/START/ランタイム状態の変更、サポートされていない仕様、および権限のある完全な定義への変更には、依然として明示的な計画が必要です。 NEXTCACHEFIRSTVALUE のみのドリフトは割り当てメタデータとして認識され、DDL は生成されません。無関係な詳細は無視されません。 CREATE の既存のベンダー検証は、変更されたシーケンス設定に再利用されます。
+ネイティブ ALTER バッチ (LUW 11.1+): モデル化されたシーケンスは、INCREMENT BY、MINVALUE/NO MINVALUE、MAXVALUE/NO MAXVALUE、CYCLE/NO CYCLE、をサポートします。 CACHE/NO CACHE、ORDER/NO ORDERが変わります。ジェネレーターは変更された句のみを出力し、START、nextValue、またはキャッシュ割り当て境界から RESTART を推論することはありません。新しい CACHE 設定には、少なくとも 2 の明示的なサイズが必要です。タイプ/名前/START/ランタイム状態の変更、サポートされていない仕様、および権限のある完全な定義への変更には、依然として明示的な計画が必要です。 NEXTCACHEFIRSTVALUE のみのドリフトは割り当てメタデータとして認識され、DDL は生成されません。無関係な詳細は無視されません。 CREATE の既存のベンダー検証は、変更されたシーケンス設定に再利用されます。
 
 通常のインデックス圧縮の変更では、DROP/CREATE ではなく、直接パスと Table/Schema パスを介して ALTER INDEX ... COMPRESS YES/NO を使用します。正規圧縮プロパティは、補足の生の COMPRESSION メタデータよりも優先されます。一時的、特殊な、および完全定義のインデックス圧縮の変更は明示的に失敗します。物理インデックスの再編成は生成も実行もされません。圧縮の変更は、別途計画された再構築/REORG の後にのみ物理的に有効になります。構造テーブルインデックスの変更により、既存の再作成パスが保持されます。直接構造インデックス ALTER には、明示的な再作成計画が必要です。
 

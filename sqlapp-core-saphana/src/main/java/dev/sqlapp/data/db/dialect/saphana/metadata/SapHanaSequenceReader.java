@@ -88,7 +88,7 @@ public class SapHanaSequenceReader extends SequenceReader {
 			var next = dev.sqlapp.data.db.metadata.SequenceNextValues.after(current, rs.getBigDecimal("INCREMENT_BY"),
 					rs.getBigDecimal("MIN_VALUE"), rs.getBigDecimal("MAX_VALUE"), sequence.isCycle());
 			if (next != null)
-				sequence.setLastValue(next.toBigIntegerExact());
+				sequence.setNextValue(next.toBigIntegerExact());
 		}
 		return sequence;
 	}

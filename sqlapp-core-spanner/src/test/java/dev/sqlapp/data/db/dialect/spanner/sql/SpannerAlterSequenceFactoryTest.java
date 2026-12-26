@@ -20,7 +20,7 @@ class SpannerAlterSequenceFactoryTest {
 	void ignoresObservedCounterChangesForDdl() {
 		final var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
 		final var original = new Sequence("OrderSeq");
-		final var target = original.clone().setLastValue(java.math.BigInteger.TEN);
+		final var target = original.clone().setNextValue(java.math.BigInteger.TEN);
 		assertTrue(registry.createSql(original.diff(target), SqlType.ALTER).isEmpty());
 	}
 

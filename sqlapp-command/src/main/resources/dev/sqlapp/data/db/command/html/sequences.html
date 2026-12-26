@@ -18,7 +18,7 @@ int no=1;
 				<th rowspan="2" @{renderOptions.tableHeaderColAttr("IncrementBy")}>increment By</th>
 				<th rowspan="2" @{renderOptions.tableHeaderColAttr("CacheSize")}>Cache Size</th>
 				<th rowspan="2" @{renderOptions.tableHeaderColAttr("StartValue")}>Start Value</th>
-				<th rowspan="2" @{renderOptions.tableHeaderColAttr("LastValue")}>Last Value</th>
+				<th rowspan="2" @{renderOptions.tableHeaderColAttr("NextValue")}>Next Value</th>
 				<th rowspan="2" @{renderOptions.tableHeaderColAttr("Cycle")}>Cycle</th>
 				<th rowspan="2" @{renderOptions.tableHeaderColAttr("Order")}>@{getMessage("Order")}</th>
 				<!-- include(incTableHeader1.html) -->
@@ -36,7 +36,7 @@ int no=1;
 				<td @{renderOptions.tableHeaderColAttr("IncrementBy")}></td>
 				<td @{renderOptions.tableHeaderColAttr("CacheSize")}></td>
 				<td @{renderOptions.tableHeaderColAttr("StartValue")}></td>
-				<td @{renderOptions.tableHeaderColAttr("LastValue")}></td>
+				<td @{renderOptions.tableHeaderColAttr("NextValue")}></td>
 				<td @{renderOptions.tableHeaderColAttr("Cycle")}></td>
 				<td @{renderOptions.tableHeaderColAttr("Order")}></td>
 				<!-- include(incTableFooter.html) -->
@@ -51,7 +51,7 @@ int no=1;
 				<td @{renderOptions.tableBodyColAttr("IncrementBy")}>@{zeroToEmpty(obj.incrementBy)}</td>
 				<td @{renderOptions.tableBodyColAttr("CacheSize")}>@{zeroToEmpty(obj.cacheSize)}</td>
 				<td @{renderOptions.tableBodyColAttr("StartValue")}>@{zeroToEmpty(obj.startValue)}</td>
-				<td @{renderOptions.tableBodyColAttr("LastValue")}>@{zeroToEmpty(obj.lastValue)}</td>
+				<td @{renderOptions.tableBodyColAttr("NextValue")}>@{zeroToEmpty(obj.nextValue)}</td>
 				<td @{renderOptions.tableBodyColAttr("Cycle")}>@{renderOptions.checkIcon(obj.cycle)}</td>
 				<td @{renderOptions.tableBodyColAttr("Order")}>@{renderOptions.checkIcon(obj.order)}</td>
 				<!-- include(incTableBody.html) -->

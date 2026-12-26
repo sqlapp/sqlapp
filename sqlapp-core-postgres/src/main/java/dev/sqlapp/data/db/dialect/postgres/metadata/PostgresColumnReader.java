@@ -69,7 +69,7 @@ public class PostgresColumnReader extends ColumnReader {
 					unissued.add(new PostgresUtils.UnissuedSequence(relation, rs.getBigDecimal("identity_increment"),
 							rs.getBigDecimal("identity_minimum"), rs.getBigDecimal("identity_maximum"),
 							rs.getBoolean("identity_cycle"),
-							next -> column.setIdentityLastValue(next.longValueExact())));
+							next -> column.setIdentityNextValue(next.longValueExact())));
 				}
 			}
 		});

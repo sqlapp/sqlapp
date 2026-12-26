@@ -82,7 +82,7 @@ class PhoenixSequenceReaderTest {
 			assertEquals(sequence.getSchemaName(), restored.getSchemaName());
 			assertEquals(BigInteger.TEN, restored.getStartValue());
 			assertEquals(BigInteger.TWO, restored.getIncrementBy());
-			assertNull(restored.getLastValue());
+			assertNull(restored.getNextValue());
 			final String ddl = DialectHolder.defaultDialect.createSqlFactoryRegistry()
 					.createSql(restored, SqlType.CREATE).get(0).getSqlText();
 			assertTrue(ddl.contains("START WITH 10 INCREMENT BY 2 MINVALUE 1 MAXVALUE 1000 CYCLE CACHE 20"), ddl);
@@ -98,7 +98,7 @@ class PhoenixSequenceReaderTest {
 		assertNull(sequence.getMinValue());
 		assertNull(sequence.getMaxValue());
 		assertNull(sequence.getCacheSize());
-		assertNull(sequence.getLastValue());
+		assertNull(sequence.getNextValue());
 		assertThrows(ArithmeticException.class,
 				() -> reader.createSequence(row(Map.of("sequence_name", "s", "cache_size", Long.MAX_VALUE))));
 	}

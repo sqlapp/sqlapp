@@ -112,7 +112,7 @@ The task reports the comparison through command logging. It does not write a
 migration SQL file. Advanced callers can set `equalsHandler` to customize
 schema equality; use the same comparison rules when generating corresponding SQL.
 
-Sequence and identity next values (`lastValue`, `identityLastValue`) advance
+Sequence and identity next values (`nextValue`, `identityNextValue`) advance
 with every insert, so they are not compared by default. To verify a migration
 or to generate `RESTART` statements, compare them explicitly; use the same
 setting for `diffSchemaXml`, `generateDiffSql` and `synchronizeSchema`:

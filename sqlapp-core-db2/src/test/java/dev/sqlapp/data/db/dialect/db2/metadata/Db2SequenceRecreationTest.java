@@ -86,7 +86,7 @@ class Db2SequenceRecreationTest {
 		fields.put("START", "9223372036854775808");
 		Sequence sequence = read(fields);
 		assertEquals(DataType.OTHER, sequence.getDataType());
-		assertEquals(BigInteger.valueOf(101), sequence.getLastValue());
+		assertEquals(BigInteger.valueOf(101), sequence.getNextValue());
 		assertNull(sequence.getSpecifics().get("NEXTCACHEFIRSTVALUE"));
 		assertEquals(new BigInteger("9223372036854775808"), sequence.getStartValue());
 		String ddl = sql(sequence, SqlType.CREATE).getFirst();

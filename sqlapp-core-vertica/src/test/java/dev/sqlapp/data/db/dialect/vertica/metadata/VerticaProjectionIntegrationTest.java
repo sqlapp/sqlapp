@@ -194,7 +194,7 @@ class VerticaProjectionIntegrationTest {
 				.filter(s -> "test_sequence".equals(s.getName())).findFirst().orElseThrow().asXml()));
 		assertEquals(3L, sequence.getIncrementBy().longValue());
 		assertEquals(20, sequence.getCacheSize());
-		assertNull(sequence.getLastValue());
+		assertNull(sequence.getNextValue());
 		try (var statement = connection.createStatement()) {
 			statement.execute(registry.createSql(sequence, SqlType.DROP).get(0).getSqlText());
 			statement.execute(registry.createSql(sequence, SqlType.CREATE).get(0).getSqlText());

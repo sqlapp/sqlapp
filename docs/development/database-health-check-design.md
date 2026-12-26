@@ -60,7 +60,7 @@ The calculation uses `BigDecimal` and dedicated catalog queries. It does not use
 the column readers of the Schema model: they store the next identity value as a
 `long`, which overflows for a `bigint` identity that has issued its last value.
 
-- **Next value.** The value the generator issues next, as for `lastValue` in the
+- **Next value.** The value the generator issues next, as for `nextValue` in the
   [design principles](design-principles.md). For an unused generator it is the
   start value.
 - **Range.** The intersection of the range of the generator (`MINVALUE`,

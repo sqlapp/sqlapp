@@ -60,8 +60,18 @@ public class OceanBaseMySqlAlterSequenceFactory extends StandardAlterSequenceFac
 	}
 
 	@Override
+	protected boolean isOrderAlterable() {
+		return true;
+	}
+
+	@Override
+	protected void addOrder(final Sequence sequence, final MySqlSqlBuilder builder) {
+		builder.space()._add(sequence.isOrder() ? "ORDER" : "NOORDER");
+	}
+
+	@Override
 	protected void addRestart(final Sequence sequence, final BigInteger next, final MySqlSqlBuilder builder) {
-		OceanBaseMySqlSequences.requireBigint(sequence, "lastValue", next);
+		OceanBaseMySqlSequences.requireBigint(sequence, "nextValue", next);
 		builder.space()._add("RESTART START WITH ")._add(next);
 	}
 }
