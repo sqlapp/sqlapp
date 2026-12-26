@@ -45,6 +45,24 @@ public class OpenGauss extends Postgres92 {
 	}
 
 	/**
+	 * openGauss runs a SERIALIZABLE transaction as REPEATABLE READ and reports
+	 * REPEATABLE READ back to JDBC.
+	 */
+	@Override
+	public boolean isSerializableIsolation() {
+		return false;
+	}
+
+	/**
+	 * openGauss REPEATABLE READ reads one transaction-wide MVCC snapshot, as in
+	 * PostgreSQL 9.2.
+	 */
+	@Override
+	public boolean isRepeatableReadSnapshotIsolation() {
+		return true;
+	}
+
+	/**
 	 * Adds the openGauss {@code TINYINT} ({@code int1}), which is unsigned: 0 to
 	 * 255.
 	 */

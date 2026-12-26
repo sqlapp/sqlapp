@@ -4,10 +4,9 @@ package dev.sqlapp.data.db.dialect.test.opengauss;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.StringReader;
+import java.math.BigInteger;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -15,9 +14,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.utility.DockerImageName;
 
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.Dialect;
@@ -29,101 +25,46 @@ import dev.sqlapp.data.db.dialect.opengauss.metadata.OpenGaussIndexReader;
 import dev.sqlapp.data.db.dialect.opengauss.metadata.OpenGaussMviewReader;
 import dev.sqlapp.data.db.dialect.opengauss.metadata.OpenGaussTableReader;
 import dev.sqlapp.data.db.dialect.opengauss.resolver.OpenGaussDialectResolver;
-import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
+import dev.sqlapp.data.db.dialect.test.GeneratedKeyCounterAssertions;
 import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Function;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaUtils;
+import dev.sqlapp.data.schemas.Synonym;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.migration.MigrationSnapshotDefinition;
 import dev.sqlapp.jdbc.bulk.BulkInsertResolver;
 import dev.sqlapp.jdbc.bulk.BulkOption;
 import dev.sqlapp.jdbc.bulk.BulkUpsertDuplicateKeyStrategy;
 import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
 import dev.sqlapp.jdbc.bulk.BulkUpsertResolver;
+import dev.sqlapp.jdbc.bulk.GeneratedKeyCounters;
 import dev.sqlapp.jdbc.bulk.migration.AtomicTableReplacementProvider;
+import dev.sqlapp.jdbc.snapshot.MigrationSnapshotExecutionResult;
+import dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotResolver;
 
 /**
  * Disposable openGauss integration test through the PostgreSQL JDBC driver,
- * enabled only by the dockerTest tasks. The official images allow sha256
- * authentication only (5.0) or create users before any client can connect, so
- * the setup switches the container to md5 and creates a dedicated user and a
- * PostgreSQL-compatible database. The default {@code postgres} database keeps
- * the image's Oracle-compatible ({@code A}) mode.
+ * enabled only by the dockerTest tasks; {@link OpenGaussTestDatabase} prepares
+ * the container.
  */
 class OpenGaussIntegrationTest {
-	private static final String USER = "sqlapp_test";
-	private static final String PASSWORD = "Sqlapp@2026x";
-	private static final String PG_DATABASE = "sqlapp_pg";
-
-	private static final GenericContainer<?> OPENGAUSS = ReusableTestcontainers.configure(new GenericContainer<>(
-			DockerImageName.parse(System.getProperty("sqlapp.test.opengauss.image", "opengauss/opengauss-server:7.0.0-RC3.B025")))
-			.withEnv("GS_PASSWORD", "Sqlapp@Init1").withExposedPorts(5432)
-			.waitingFor(Wait.forListeningPort().withStartupTimeout(Duration.ofMinutes(5))));
-
-	private static String gsqlEnvironment;
-	private static String osUser;
+	private static final String PG_DATABASE = OpenGaussTestDatabase.PG_DATABASE;
+	private static final OpenGaussTestDatabase OPENGAUSS = new OpenGaussTestDatabase();
 
 	@BeforeAll
 	static void startContainer() throws Exception {
-		ReusableTestcontainers.start(OPENGAUSS);
-		osUser = exec("stat -c %U /var/lib/opengauss/data").strip();
-		final String gsql = exec("find / -path /proc -prune -o -name gsql -type f -print | head -1").strip();
-		final String home = gsql.substring(0, gsql.lastIndexOf("/bin/gsql"));
-		gsqlEnvironment = "export GAUSSHOME=" + home + "; export PATH=" + home + "/bin:$PATH; export LD_LIBRARY_PATH="
-				+ home + "/lib:$LD_LIBRARY_PATH; ";
-		// The entrypoint execs the final server after its temporary initialization server.
-		final long deadline = System.nanoTime() + Duration.ofMinutes(5).toNanos();
-		while (true) {
-			final String comm = exec("cat /proc/1/comm").strip();
-			if ("gaussdb".equals(comm) && asOsUser("gsql -d postgres -A -t -c 'SELECT 1'").strip().equals("1")) {
-				break;
-			}
-			if (System.nanoTime() > deadline) {
-				throw new IllegalStateException("openGauss did not become ready: " + OPENGAUSS.getLogs());
-			}
-			Thread.sleep(2000);
-		}
-		asOsUser("gs_guc reload -D /var/lib/opengauss/data -c \"password_encryption_type=1\"");
-		asOsUser("gs_guc reload -D /var/lib/opengauss/data -h \"host all all 0.0.0.0/0 md5\"");
-		gsql("postgres", "CREATE USER " + USER + " WITH SYSADMIN PASSWORD '" + PASSWORD + "'");
-		gsql("postgres", "CREATE DATABASE " + PG_DATABASE + " DBCOMPATIBILITY 'PG'");
-		SQLException last = null;
-		for (int attempt = 0; attempt < 30; attempt++) {
-			try (var connection = connect(PG_DATABASE)) {
-				System.out.println("openGauss JDBC version: " + connection.getMetaData().getDatabaseProductVersion());
-				return;
-			} catch (SQLException e) {
-				last = e;
-				Thread.sleep(1000);
-			}
-		}
-		throw new IllegalStateException("Cannot connect to openGauss with md5 authentication", last);
+		OPENGAUSS.start();
 	}
 
 	@AfterAll
 	static void stopContainer() {
-		ReusableTestcontainers.stop(OPENGAUSS);
-	}
-
-	private static String exec(final String command) throws Exception {
-		var result = OPENGAUSS.execInContainer("sh", "-c", command);
-		if (result.getExitCode() != 0) {
-			throw new IllegalStateException(command + ": " + result.getStderr() + result.getStdout());
-		}
-		return result.getStdout();
-	}
-
-	private static String asOsUser(final String command) throws Exception {
-		var result = OPENGAUSS.execInContainer("su", "-", osUser, "-c", gsqlEnvironment + command);
-		return result.getExitCode() == 0 ? result.getStdout() : "";
+		OPENGAUSS.stop();
 	}
 
 	private static void gsql(final String database, final String sql) throws Exception {
-		var result = OPENGAUSS.execInContainer("su", "-", osUser, "-c",
-				gsqlEnvironment + "gsql -d " + database + " -v ON_ERROR_STOP=1 -c \"" + sql + "\"");
-		if (result.getExitCode() != 0) {
-			throw new IllegalStateException(sql + ": " + result.getStderr() + result.getStdout());
-		}
+		OPENGAUSS.gsql(database, sql);
 	}
 
 	private static Connection connect(final String database) throws SQLException {
@@ -131,9 +72,7 @@ class OpenGaussIntegrationTest {
 	}
 
 	private static Connection connect(final String database, final String options) throws SQLException {
-		return DriverManager.getConnection("jdbc:postgresql://" + OPENGAUSS.getHost() + ":"
-				+ OPENGAUSS.getMappedPort(5432) + "/" + database + "?connectTimeout=10&socketTimeout=120" + options,
-				USER, PASSWORD);
+		return OPENGAUSS.connect(database, options);
 	}
 
 	private static Schema read(final Dialect dialect, final Connection connection, final String schemaName) {
@@ -515,6 +454,154 @@ class OpenGaussIntegrationTest {
 						List.of(new Table("secured").setSchemaName(schemaName))));
 			} finally {
 				statement.execute("DROP SCHEMA IF EXISTS " + schemaName + " CASCADE");
+			}
+		}
+	}
+
+	@Test
+	void raisesSerialAndSchemaSequencesPastImportedKeys() throws Exception {
+		String schemaName = name("og_key_");
+		try (var connection = connect(PG_DATABASE); var statement = connection.createStatement()) {
+			statement.execute("CREATE SCHEMA " + schemaName);
+			try {
+				statement.execute("CREATE TABLE " + schemaName + ".serial_t (id serial PRIMARY KEY, v int)");
+				GeneratedKeyCounterAssertions.assertRaisesPastImportedKeys(connection,
+						new Table("serial_t").setSchemaName(schemaName), new Column("id").setIdentity(true), false,
+						"INSERT INTO " + schemaName + ".serial_t (id, v) VALUES (5, 1), (42, 2)",
+						"INSERT INTO " + schemaName + ".serial_t (v) VALUES (3)",
+						"SELECT id FROM " + schemaName + ".serial_t WHERE v = 3");
+				statement.execute("CREATE TABLE " + schemaName + ".plain_t (id int PRIMARY KEY)");
+				assertEquals(GeneratedKeyCounters.Action.NO_GENERATOR,
+						GeneratedKeyCounters.synchronize(connection, new Table("plain_t").setSchemaName(schemaName),
+								new Column("id").setIdentity(true), 10L, false).action());
+				// A schema sequence, also a LARGE SEQUENCE (relkind 'L'), and one found on the search path.
+				statement.execute("CREATE SEQUENCE " + schemaName + ".\"Seq\" INCREMENT BY 5 START WITH 1");
+				statement.execute("CREATE LARGE SEQUENCE " + schemaName + ".big_seq");
+				var restarted = GeneratedKeyCounters.synchronizeSequence(connection, schemaName, "Seq",
+						BigInteger.valueOf(5), BigInteger.valueOf(101), List.of());
+				assertEquals(GeneratedKeyCounters.Action.RESTARTED, restarted.action(), restarted.toString());
+				assertEquals(BigInteger.ONE, restarted.before());
+				assertEquals(101, scalar(connection, "SELECT nextval('" + schemaName + ".\"Seq\"')"));
+				assertEquals(GeneratedKeyCounters.Action.ALREADY_SAFE,
+						GeneratedKeyCounters.synchronizeSequence(connection, schemaName, "Seq", BigInteger.valueOf(5),
+								BigInteger.valueOf(50), List.of()).action());
+				assertEquals(GeneratedKeyCounters.Action.RESTARTED, GeneratedKeyCounters.synchronizeSequence(
+						connection, schemaName, "big_seq", BigInteger.ONE, BigInteger.valueOf(7), List.of()).action());
+				assertEquals(7, scalar(connection, "SELECT nextval('" + schemaName + ".big_seq')::int"));
+				statement.execute("SET search_path TO " + schemaName);
+				try {
+					assertEquals(GeneratedKeyCounters.Action.RESTARTED, GeneratedKeyCounters.synchronizeSequence(
+							connection, null, "big_seq", BigInteger.ONE, BigInteger.valueOf(20), List.of()).action());
+				} finally {
+					statement.execute("RESET search_path");
+				}
+				assertEquals(GeneratedKeyCounters.Action.NO_GENERATOR, GeneratedKeyCounters.synchronizeSequence(
+						connection, schemaName, "missing", BigInteger.ONE, BigInteger.TEN, List.of()).action());
+			} finally {
+				statement.execute("DROP SCHEMA IF EXISTS " + schemaName + " CASCADE");
+			}
+		}
+	}
+
+	@Test
+	void snapshotHistoryUsesASessionStageAndKeepsTransactionBoundaries() throws Exception {
+		String schemaName = name("og_scd_");
+		try (var connection = connect(PG_DATABASE)) {
+			try (var statement = connection.createStatement()) {
+				statement.execute("CREATE SCHEMA " + schemaName);
+			}
+			try {
+				var history = new Table("History").setSchemaName(schemaName);
+				history.getColumns().add("Id", c -> c.setDataType(DataType.INT));
+				history.getColumns().add("value", c -> c.setDataType(DataType.LONGVARCHAR));
+				history.getColumns().add("valid_from", c -> c.setDataType(DataType.TIMESTAMP));
+				history.getColumns().add("valid_to", c -> c.setDataType(DataType.TIMESTAMP));
+				history.getColumns().add("current", c -> c.setDataType(DataType.BOOLEAN));
+				var dialect = DialectResolver.getInstance().getDialect(connection);
+				var registry = dialect.createSqlFactoryRegistry();
+				registry.getOptions().setDecorateSchemaName(true);
+				try (var statement = connection.createStatement()) {
+					for (var sql : registry.createSql(history, SqlType.CREATE)) {
+						statement.execute(sql.getSqlText());
+					}
+				}
+				var definition = new MigrationSnapshotDefinition("history", schemaName + ".History", List.of("Id"),
+						List.of("value"), "valid_from", "valid_to", "current", true);
+				var executor = SetBasedMigrationSnapshotResolver.resolve(dialect);
+				var first = java.time.Instant.parse("2026-01-01T00:00:00Z");
+				var second = first.plusSeconds(3600);
+				var original = List.of(Map.<String, Object>of("Id", 1, "value", "before"),
+						Map.<String, Object>of("Id", 2, "value", "missing"));
+				var changed = List.of(Map.<String, Object>of("Id", 1, "value", "after"),
+						Map.<String, Object>of("Id", 3, "value", "new"));
+				assertEquals(new MigrationSnapshotExecutionResult(0, 2, 0),
+						executor.execute(connection, history, definition, first, original, 1));
+				assertTrue(connection.getAutoCommit());
+				// The executor owned that transaction and dropped its stage afterwards.
+				assertEquals(0, scalar(connection, "SELECT count(*) FROM pg_catalog.pg_class"
+						+ " WHERE relname LIKE 'SQLAPP_SCD2_%' AND relnamespace = pg_my_temp_schema()"));
+				connection.setAutoCommit(false);
+				assertEquals(new MigrationSnapshotExecutionResult(2, 2, 0),
+						executor.execute(connection, history, definition, second, changed, 1));
+				connection.rollback();
+				connection.setAutoCommit(true);
+				assertEquals(new MigrationSnapshotExecutionResult(0, 0, 2),
+						executor.execute(connection, history, definition, second, original, 2));
+				assertThrows(SQLException.class, () -> executor.execute(connection, history, definition, second,
+						List.of(changed.get(0), changed.get(0)), 1));
+				assertEquals(new MigrationSnapshotExecutionResult(2, 2, 0),
+						executor.execute(connection, history, definition, second, changed, 1));
+				assertEquals(1, scalar(connection, "SELECT count(*) FROM " + schemaName
+						+ ".\"History\" WHERE \"Id\" = 1 AND value = 'after' AND valid_to IS NULL AND \"current\""));
+				assertEquals(1, scalar(connection, "SELECT count(*) FROM " + schemaName
+						+ ".\"History\" WHERE \"Id\" = 2 AND valid_to IS NOT NULL AND NOT \"current\""));
+				assertEquals(4, scalar(connection, "SELECT count(*) FROM " + schemaName + ".\"History\""));
+			} finally {
+				if (!connection.getAutoCommit()) {
+					connection.rollback();
+					connection.setAutoCommit(true);
+				}
+				try (var statement = connection.createStatement()) {
+					statement.execute("DROP SCHEMA IF EXISTS " + schemaName + " CASCADE");
+				}
+			}
+		}
+	}
+
+	@Test
+	void readsAndRecreatesSynonyms() throws Exception {
+		String source = name("og_syn_");
+		String target = name("og_syn_copy_");
+		try (var connection = connect(PG_DATABASE); var statement = connection.createStatement()) {
+			Dialect dialect = DialectResolver.getInstance().getDialect(connection);
+			statement.execute("CREATE SCHEMA " + source);
+			statement.execute("CREATE SCHEMA " + target);
+			try {
+				statement.execute("CREATE TABLE " + source + ".items (id int PRIMARY KEY)");
+				statement.execute("CREATE SYNONYM " + source + ".\"Item Syn\" FOR " + source + ".items");
+				Schema schema = xml(read(dialect, connection, source));
+				Synonym synonym = schema.getSynonyms().get("Item Syn");
+				assertNotNull(synonym, schema.asXml());
+				assertEquals(source, synonym.getObjectSchemaName());
+				assertEquals("items", synonym.getObjectName());
+				// Detached from the source Schema, whose name would otherwise qualify it.
+				Synonym moved = synonym.clone().setSchemaName(target);
+				var registry = dialect.createSqlFactoryRegistry();
+				registry.getOptions().setDecorateSchemaName(true);
+				for (var operation : registry.createSql(moved, SqlType.CREATE)) {
+					statement.execute(operation.getSqlText());
+				}
+				assertEquals(0, scalar(connection, "SELECT count(*) FROM " + target + ".\"Item Syn\""));
+				Synonym copy = read(dialect, connection, target).getSynonyms().get("Item Syn");
+				assertNotNull(copy);
+				assertEquals(source, copy.getObjectSchemaName());
+				for (var operation : registry.createSql(copy, SqlType.DROP)) {
+					statement.execute(operation.getSqlText());
+				}
+				assertTrue(read(dialect, connection, target).getSynonyms().isEmpty());
+			} finally {
+				statement.execute("DROP SCHEMA IF EXISTS " + target + " CASCADE");
+				statement.execute("DROP SCHEMA IF EXISTS " + source + " CASCADE");
 			}
 		}
 	}

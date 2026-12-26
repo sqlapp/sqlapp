@@ -178,5 +178,6 @@
   "docs/gradle-plugin/row-purge.md": "f9fa51469e1989327321ddaeefa209737b1f2c9bc073bb79e1fe28f8f7887e64",
   "docs/gradle-plugin/index-maintenance.md": "5aa9bd8a41f5835ff197e2d34a6dcb5c00d999801c8a3615827b6f1dae25a04d",
   "sqlapp-core-tidb/README.md": "88dfe88954395d69ea6ab9f0680fc00b4763ce6db78f848e560c6f8f225896b3",
+  "sqlapp-core-opengauss/README.md": "589c00a4f86c8e694279bd1a861c02ccaa6e50217ed8d1a5ebaf4967b62c53b5",
   "docs/development/dialect-feature-matrix.md": "7b3ecf4dd9b616a5c262809bf2736697ae2ce415e6df249f01480781557009b1"
 }

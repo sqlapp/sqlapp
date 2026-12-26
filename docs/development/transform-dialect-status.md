@@ -4,7 +4,7 @@
 
 Status snapshot as of 2026-12-25.
 
-This document summarizes `MigrationModelExecutorProvider` coverage across all 30 sqlapp dialect modules, implementation patterns, capability gaps in existing executors, and enhancement priorities for upcoming iterations.
+This document summarizes `MigrationModelExecutorProvider` coverage across all 31 sqlapp dialect modules, implementation patterns, capability gaps in existing executors, and enhancement priorities for upcoming iterations.
 
 SPI references:
 - `sqlapp-core/src/main/java/dev/sqlapp/jdbc/transform/MigrationModelExecutorProvider.java`
@@ -13,13 +13,13 @@ SPI references:
 
 ## Summary {#summary}
 
-- **Supported: 26 / 31 dialects** (25 support `VIEW`, `TABLE`, and `INCREMENTAL`; **HiRDB** currently supports `TABLE` only)
-  - **Transactional run (`supportsTransactions() = true`)**: 12 dialects (`PostgreSQL`, `Aurora PostgreSQL`, `AlloyDB`, `YugabyteDB`, `CockroachDB`, `EDB Postgres Advanced Server`, `SQL Server`, `Db2 (LUW)`, `SAP HANA`, `Informix`, `DuckDB`, `SQLite`)
+- **Supported: 27 / 32 dialects** (26 support `VIEW`, `TABLE`, and `INCREMENTAL`; **HiRDB** currently supports `TABLE` only)
+  - **Transactional run (`supportsTransactions() = true`)**: 13 dialects (`PostgreSQL`, `Aurora PostgreSQL`, `AlloyDB`, `YugabyteDB`, `CockroachDB`, `EDB Postgres Advanced Server`, `openGauss`, `SQL Server`, `Db2 (LUW)`, `SAP HANA`, `Informix`, `DuckDB`, `SQLite`)
   - **Auto-commit / per-model publication (`supportsTransactions() = false`)**: 14 dialects (`Oracle`, `MySQL`, `Aurora MySQL`, `OceanBase MySQL`, `MariaDB`, `ClickHouse`, `Databricks`, `H2`, `HSQLDB`, `Firebird`, `Vertica`, `SAP ASE`, `Cloud Spanner`, `HiRDB`)
-- **Not yet supported: 5 / 31 dialects**, none of which has a Docker test harness (mainframe, legacy, or embedded)
+- **Not yet supported: 5 / 32 dialects**, none of which has a Docker test harness (mainframe, legacy, or embedded)
 - **Strict resolution**: Every provider checks both `dialect instanceof ...` and `dialect.getProductName()`, so derived dialects (for example `sqlapp-core-edb-oracle`) are never accidentally resolved by a parent provider.
 
-## Supported dialects (26) {#supported-dialects}
+## Supported dialects (27) {#supported-dialects}
 
 ### Provider gates and base architecture {#provider-gates-and-base-architecture}
 
@@ -31,6 +31,7 @@ SPI references:
 | **YugabyteDB** | `sqlapp-core-yugabyte` | `Yugabyte15` && `"YugabyteDB"` | PG15 + transactional DDL & advisory locks enabled | `PostgresMigrationModelExecutor` | Yes | `COMMENT ON` (product prefix) | `src/test` + `dockerTest` |
 | **CockroachDB** | `sqlapp-core-cockroach` | `CockroachDB` && `"CockroachDB"` | `SERIALIZABLE` + `autocommit_before_ddl=off` | `PostgresMigrationModelExecutor` | Yes | TABLE: `COMMENT ON` / VIEW: `_sqlapp_transform_views` | `src/test` + `dockerTest` |
 | **EDB Postgres Advanced Server** | `sqlapp-core-edb-oracle` | `EdbOracle` && `"EDB Postgres Advanced Server"` | EPAS 14–18 + PgJDBC + `edb_stmt_level_tx=off` | `PostgresMigrationModelExecutor` | Yes | `COMMENT ON` (product prefix) | `src/test` + `dockerTest` (upstream PostgreSQL control) |
+| **openGauss** | `sqlapp-core-opengauss` | `OpenGauss` with `sql_compatibility` `PG` | openGauss 5.0+ (`PG` database; `A` has no provider) | `PostgresMigrationModelExecutor` | Yes | `COMMENT ON` (product prefix) | `src/test` + `dockerTest` (5.0.0 / 7.0.0-RC3) |
 | **SQL Server** | `sqlapp-core-sqlserver` | `SqlServer2000` && `"Microsoft SQL Server"` | major >= 13 (SQL Server 2016+) | `AbstractMigrationModelExecutor` | Yes | Extended Property | `src/test` (integration) |
 | **Db2 (LUW)** | `sqlapp-core-db2` | `Db2_1150` && `"DB2"` | 11.5+ + user temporary table space | `AbstractMigrationModelExecutor` | Yes | `COMMENT ON` (hashed identity) + `SQLAPP_TRANSFORM_LOCK` rows | `src/test` + `dockerTest` |
 | **SAP HANA** | `sqlapp-core-saphana` | `SapHana` (not `SapHanaCloud`) && `"SAP HANA"` | HANA 2.0 (major 2); DDL auto-commit turned off for the run | `AbstractMigrationModelExecutor` | Yes | Table/view comment (hashed identity) + `SQLAPP_TRANSFORM_LOCK` rows | `src/test` + `dockerTest` |
@@ -62,6 +63,7 @@ SPI references:
 | **YugabyteDB** | `DELETE` only | Yes (default 3s) | `pg_try_advisory_xact_lock` polling | No | No | Yes (no XID) / No | No | No |
 | **CockroachDB** | `DELETE` only | Yes (default 3s) | None (`SERIALIZABLE` conflict detection) | No | No | Yes (no XID) / No | No | No |
 | **EDB Postgres Advanced Server** | `TRUNCATE` (default) / `DELETE` | Yes (default 3s) | `pg_advisory_xact_lock` | No | No | Yes / Yes | No | No |
+| **openGauss** | `TRUNCATE` (default) / `DELETE` | Yes (default 3s) | `pg_try_advisory_xact_lock` polling | No | No | Yes (`txid_current()`, no lookup) / No | No | No |
 | **SQL Server** | `DELETE` (default) / `TRUNCATE` | Yes (default 3s) | `sp_getapplock` + `TABLOCKX` | Yes | Yes (2022) | Yes (no XID) / No | Yes | No |
 | **Db2 (LUW)** | `AUTO` / `DELETE` only | Yes (whole seconds, default 3s) | Lock-table rows + `CURRENT LOCK TIMEOUT` | No | No | No / No | No | No |
 | **SAP HANA** | `DELETE` (default) / `TRUNCATE` | Yes (milliseconds, default 3s) | Lock-table rows + session lock wait timeout | No | No | No / No | Yes (`ROWSTORE` / `COLUMNSTORE`) | No |
@@ -94,7 +96,7 @@ Shared building blocks in `sqlapp-core` (`dev.sqlapp.jdbc.transform`):
 ### Four reference patterns {#four-reference-patterns}
 
 1. **Pattern A: Transactional DDL + parent executor inheritance**
-   - Examples: Aurora PostgreSQL, AlloyDB, YugabyteDB, CockroachDB, EDB Postgres Advanced Server extending `PostgresMigrationModelExecutor`.
+   - Examples: Aurora PostgreSQL, AlloyDB, YugabyteDB, CockroachDB, EDB Postgres Advanced Server, openGauss extending `PostgresMigrationModelExecutor`.
    - `supportsStructuralRebuild()` and `supportsTreeSteps()` in `PostgresMigrationModelExecutor` are guarded by `getClass() == PostgresMigrationModelExecutor.class` so subclasses must explicitly verify and opt in. `AlloyDBMigrationModelExecutor` opts in to both, verified on AlloyDB Omni 15, 16 and 17.
 2. **Pattern B: Transactional DDL + standalone catalog and rebuild**
    - Examples: `SqlServerMigrationModelExecutor`, `SqliteMigrationModelExecutor`, `Db2MigrationModelExecutor`, `SapHanaMigrationModelExecutor`, `InformixMigrationModelExecutor`.
@@ -117,7 +119,7 @@ Shared building blocks in `sqlapp-core` (`dev.sqlapp.jdbc.transform`):
 | **Dr.Sum** | `sqlapp-core-drsum` | Commercial analytical DB; no local test target. |
 | **MS Access (MDB)** | `sqlapp-core-mdb` | Limited SQL/DDL capabilities; low priority for Transform execution. |
 
-## Capability gaps across existing 26 dialects {#capability-gaps}
+## Capability gaps across existing 27 dialects {#capability-gaps}
 
 1. **Materialization parity on HiRDB**
    - `HiRDBMigrationModelExecutor` currently supports parameter-free `TABLE` models only (`VIEW`, `INCREMENTAL`, and parameterized `TABLE` models are not yet supported).
@@ -133,6 +135,7 @@ Shared building blocks in `sqlapp-core` (`dev.sqlapp.jdbc.transform`):
 5. **Transaction evidence and status lookup**
    - Status lookup is currently implemented only on **PostgreSQL**, **Aurora PostgreSQL**, and **AlloyDB**.
    - **SQL Server**, **YugabyteDB**, and **CockroachDB** return version/settings evidence without a lookupable transaction ID.
+   - **openGauss** records `txid_current()`, but the server has no function that reports the outcome of a past transaction (`txid_status` and `pg_xact_status` are missing).
 6. **Documentation alignment**
    - The introductory summary in [migration-models.md](../gradle-plugin/migration-models.md) currently lists only DuckDB, ClickHouse, PostgreSQL, and SQL Server, whereas 25 dialects are implemented.
 

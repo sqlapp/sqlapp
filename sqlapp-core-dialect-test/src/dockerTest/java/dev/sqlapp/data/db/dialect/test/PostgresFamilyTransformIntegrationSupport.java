@@ -25,15 +25,15 @@ public abstract class PostgresFamilyTransformIntegrationSupport {
 	protected void commandChainRollsBackDataTestFailureAndPipelinePublishes(
 			@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception {
 		sql("CREATE SCHEMA " + schema);
-		sql("CREATE TABLE " + schema + ".raw(id integer primary key, value integer)");
-		sql("INSERT INTO " + schema + ".raw VALUES(1,10)");
+		sql("CREATE TABLE " + schema + ".raw_rows(id integer primary key, value integer)");
+		sql("INSERT INTO " + schema + ".raw_rows VALUES(1,10)");
 		commit();
 		String yaml = """
 				models:
 				  - name: stage
 				    schema: %s
 				    materialized: table
-				    query: SELECT id,value FROM %s.raw
+				    query: SELECT id,value FROM %s.raw_rows
 				  - name: fact
 				    schema: %s
 				    materialized: incremental
@@ -70,13 +70,13 @@ public abstract class PostgresFamilyTransformIntegrationSupport {
 			assertTrue(command.getResult().transactional());
 			assertEquals(productName(), command.getResult().evidence().product());
 			if (iteration == 0) {
-				sql("UPDATE " + schema + ".raw SET value=20");
-				sql("INSERT INTO " + schema + ".raw VALUES(2,30)");
+				sql("UPDATE " + schema + ".raw_rows SET value=20");
+				sql("INSERT INTO " + schema + ".raw_rows VALUES(2,30)");
 				commit();
 			}
 		}
 		assertEquals(50L, scalar("SELECT sum(value) FROM " + schema + ".fact"));
-		sql("UPDATE " + schema + ".raw SET value=999");
+		sql("UPDATE " + schema + ".raw_rows SET value=999");
 		commit();
 		java.nio.file.Files.writeString(file, yaml.replace("value >= 0", "value < 0"),
 				java.nio.charset.StandardCharsets.UTF_8);

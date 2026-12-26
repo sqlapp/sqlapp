@@ -10,6 +10,7 @@ import dev.sqlapp.data.db.sql.DropNamedObjectFactory;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Mview;
+import dev.sqlapp.data.schemas.Synonym;
 import dev.sqlapp.data.schemas.Table;
 
 /**
@@ -31,5 +32,8 @@ public class OpenGaussSqlFactoryRegistry extends Postgres92SqlFactoryRegistry {
 		registerSqlFactory(Mview.class, SqlType.REFRESH, Postgres93RefreshMviewFactory.class);
 		registerSqlFactory(Index.class, SqlType.CREATE, OpenGaussCreateIndexFactory.class);
 		registerSqlFactory(Index.class, SqlType.DROP, DropNamedObjectFactory.class);
+		registerSqlFactory(Synonym.class, SqlType.CREATE, OpenGaussCreateSynonymFactory.class);
+		registerSqlFactory(Synonym.class, SqlType.ALTER, OpenGaussCreateSynonymFactory.class);
+		registerSqlFactory(Synonym.class, SqlType.DROP, DropNamedObjectFactory.class);
 	}
 }

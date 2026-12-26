@@ -13,6 +13,7 @@ import dev.sqlapp.data.db.dialect.opengauss.metadata.OpenGaussTableReader;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Mview;
+import dev.sqlapp.data.schemas.Synonym;
 import dev.sqlapp.data.schemas.Table;
 
 class OpenGaussSqlFactoryTest {
@@ -92,5 +93,27 @@ class OpenGaussSqlFactoryTest {
 		assertTrue(create(view).startsWith("CREATE INCREMENTAL MATERIALIZED VIEW s.mv"), create(view));
 		view.getSpecifics().put(OpenGaussMviewReader.INCREMENTAL_SPECIFIC, "yes");
 		assertThrows(IllegalArgumentException.class, () -> create(view));
+	}
+
+	@Test
+	void createsReplacesAndDropsSynonyms() {
+		var registry = dialect.createSqlFactoryRegistry();
+		registry.getOptions().setDecorateSchemaName(true);
+		var synonym = new Synonym("Syn X").setSchemaName("s").setObjectSchemaName("public").setObjectName("t");
+		assertEquals("CREATE OR REPLACE SYNONYM s.\"Syn X\" FOR public.t",
+				registry.createSql(synonym, SqlType.CREATE).get(0).getSqlText());
+		assertEquals("DROP SYNONYM s.\"Syn X\"", registry.createSql(synonym, SqlType.DROP).get(0).getSqlText());
+		var retargeted = new Synonym("Syn X").setSchemaName("s").setObjectSchemaName("public").setObjectName("u");
+		var alter = registry.getSqlFactory(retargeted, SqlType.ALTER).createDiffSql(synonym.diff(retargeted));
+		assertEquals(1, alter.size());
+		assertEquals("CREATE OR REPLACE SYNONYM s.\"Syn X\" FOR public.u", alter.get(0).getSqlText());
+		assertTrue(registry.getSqlFactory(synonym, SqlType.ALTER).createDiffSql(synonym.diff(synonym.clone())).isEmpty());
+	}
+
+	@Test
+	void rejectsSynonymsWithoutATargetOrWithADatabaseLink() {
+		assertThrows(IllegalArgumentException.class, () -> create(new Synonym("x").setSchemaName("s")));
+		assertThrows(IllegalArgumentException.class,
+				() -> create(new Synonym("x").setSchemaName("s").setObjectName("t").setDbLinkName("remote")));
 	}
 }

@@ -73,11 +73,12 @@ The shared PostgreSQL model is used, with these openGauss additions:
 | Generated column | `GENERATED ALWAYS AS (...) STORED` (`pg_attrdef.adgencol`) | — |
 | Procedure | Complete DDL as `definition` (without the gsql `/` terminator); `ROUTINE_KIND=PROCEDURE` | — |
 | Types | `nvarchar2` length; unsigned `TINYINT` (0–255) as `UTINYINT` | — |
+| Synonym | `CREATE OR REPLACE SYNONYM name FOR schema.object` from `pg_synonym`; a changed target is replaced in place | — |
 
 `serial` columns are read as a `nextval` default plus the schema sequence, the
 same representation as PostgreSQL 10 and later.
 
-Not read: packages (routines with `propackageid <> 0`), synonyms, row-level
+Not read: packages (routines with `propackageid <> 0`), row-level
 security policies and partition-level storage or tablespace beyond what the
 partition clause contains. In Oracle-compatible (`A`) databases, Oracle type
 names are read through their PostgreSQL storage types (`varchar2` as
@@ -95,9 +96,55 @@ names are read through their PostgreSQL storage types (`varchar2` as
   Retry the batch, or serialize writers for the same keys.
 - Staged atomic table replacement rejects tables with row-level security,
   which openGauss records as the `enable_rowsecurity` storage option.
+- openGauss runs `SERIALIZABLE` as `REPEATABLE READ`, a transaction-wide
+  snapshot. Transfer verification and staged replacement therefore read at
+  `REPEATABLE READ`.
 
-No Transform or migration-model provider and no generated-key sequence counter
-is provided for openGauss.
+## Generated keys and history snapshots
+
+- After a data load, `serial` columns and schema sequences, including
+  `LARGE SEQUENCE`, are restarted past the imported keys. openGauss has no
+  `pg_sequence` catalog, so the state is read from the sequence itself
+  (`last_value`, `is_called`, `increment_by`) and restarted with `setval`.
+  A sequence without a schema is looked up on the search path.
+- Set-based SCD2 history snapshots stage the source rows in a session
+  temporary table. openGauss rejects `ON COMMIT DROP`, so the stage uses
+  `ON COMMIT PRESERVE ROWS` and is dropped after the snapshot's own
+  transaction. In a transaction owned by the caller it stays until the
+  session ends.
+
+## Transform models
+
+sqlapp Transform runs on `PG` databases with the PostgreSQL run model: one
+Runner-owned transaction, a savepoint per model, a transaction-scoped advisory
+lock per output and a `COMMENT ON` management marker (`sqlapp-opengauss-transform:1`).
+`VIEW`, `TABLE` and `INCREMENTAL` models, and `TRUNCATE` (default) or `DELETE`
+replacement, are supported. Where openGauss differs:
+
+- Output locks are taken with `pg_try_advisory_xact_lock`, retried until
+  `lockTimeout` (3 seconds by default) elapses; a run that waits longer for
+  another run's output fails as a lock conflict. Only a system administrator
+  may set `lockwait_timeout`, so the run sets it for the transaction only when
+  its role may; it then also bounds waits for table locks, which otherwise
+  follow the server setting.
+- Aggregate `FILTER` clauses are not used, because openGauss 5.0 lacks them.
+- Existing outputs are looked up by name in `pg_class`, because there is no
+  `to_regclass`. Row-level security (the `enable_rowsecurity` option or a
+  `pg_rlspolicy` policy), partitioned tables, inheritance, stored generated
+  columns, triggers, rules and owned sequences make an output unsupported, as
+  on PostgreSQL.
+- The stage is a session temporary table that is dropped after each model;
+  a rolled-back model drops it with the rest of its DDL.
+- Incremental models merge with `MERGE INTO ... ON (primary key)`, because
+  there is no `INSERT ... ON CONFLICT`. The output locks keep sqlapp runs
+  apart; another program that inserts the same new key at the same time can
+  still make the MERGE fail with a unique violation.
+- The transaction evidence names `txid_current()`, but openGauss has no
+  function that reports the outcome of a past transaction, so an unacknowledged
+  commit cannot be looked up automatically. Check the outputs and their markers.
+
+Not supported: structural rebuilds (`rebuildStructure`), tree steps and
+Oracle-compatible (`A`) databases, which have no Transform provider.
 
 ## Tests
 

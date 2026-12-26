@@ -1,0 +1,105 @@
+/* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
+package dev.sqlapp.data.db.dialect.test.opengauss;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.time.Duration;
+
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.utility.DockerImageName;
+
+import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
+
+/**
+ * A disposable openGauss container for the PostgreSQL JDBC driver. The official
+ * images allow sha256 authentication only (5.0) or create users before any
+ * client can connect, so {@link #start} switches the container to md5 and
+ * creates a dedicated user and a PostgreSQL-compatible database
+ * ({@value #PG_DATABASE}). The default {@code postgres} database keeps the
+ * image's Oracle-compatible ({@code A}) mode.
+ */
+final class OpenGaussTestDatabase {
+	static final String USER = "sqlapp_test";
+	static final String PASSWORD = "Sqlapp@2026x";
+	static final String PG_DATABASE = "sqlapp_pg";
+
+	private final GenericContainer<?> container = ReusableTestcontainers.configure(new GenericContainer<>(
+			DockerImageName.parse(System.getProperty("sqlapp.test.opengauss.image", "opengauss/opengauss-server:7.0.0-RC3.B025")))
+			.withEnv("GS_PASSWORD", "Sqlapp@Init1").withExposedPorts(5432)
+			.waitingFor(Wait.forListeningPort().withStartupTimeout(Duration.ofMinutes(5))));
+
+	private String gsqlEnvironment;
+	private String osUser;
+
+	void start() throws Exception {
+		ReusableTestcontainers.start(container);
+		osUser = exec("stat -c %U /var/lib/opengauss/data").strip();
+		final String gsql = exec("find / -path /proc -prune -o -name gsql -type f -print | head -1").strip();
+		final String home = gsql.substring(0, gsql.lastIndexOf("/bin/gsql"));
+		gsqlEnvironment = "export GAUSSHOME=" + home + "; export PATH=" + home + "/bin:$PATH; export LD_LIBRARY_PATH="
+				+ home + "/lib:$LD_LIBRARY_PATH; ";
+		// The entrypoint execs the final server after its temporary initialization server.
+		final long deadline = System.nanoTime() + Duration.ofMinutes(5).toNanos();
+		while (true) {
+			final String comm = exec("cat /proc/1/comm").strip();
+			if ("gaussdb".equals(comm) && asOsUser("gsql -d postgres -A -t -c 'SELECT 1'").strip().equals("1")) {
+				break;
+			}
+			if (System.nanoTime() > deadline) {
+				throw new IllegalStateException("openGauss did not become ready: " + container.getLogs());
+			}
+			Thread.sleep(2000);
+		}
+		asOsUser("gs_guc reload -D /var/lib/opengauss/data -c \"password_encryption_type=1\"");
+		asOsUser("gs_guc reload -D /var/lib/opengauss/data -h \"host all all 0.0.0.0/0 md5\"");
+		gsql("postgres", "CREATE USER " + USER + " WITH SYSADMIN PASSWORD '" + PASSWORD + "'");
+		gsql("postgres", "CREATE DATABASE " + PG_DATABASE + " DBCOMPATIBILITY 'PG'");
+		SQLException last = null;
+		for (int attempt = 0; attempt < 30; attempt++) {
+			try (var connection = connect(PG_DATABASE, "")) {
+				System.out.println("openGauss JDBC version: " + connection.getMetaData().getDatabaseProductVersion());
+				return;
+			} catch (SQLException e) {
+				last = e;
+				Thread.sleep(1000);
+			}
+		}
+		throw new IllegalStateException("Cannot connect to openGauss with md5 authentication", last);
+	}
+
+	void stop() {
+		ReusableTestcontainers.stop(container);
+	}
+
+	String url(final String database, final String options) {
+		return "jdbc:postgresql://" + container.getHost() + ":" + container.getMappedPort(5432) + "/" + database
+				+ "?connectTimeout=10&socketTimeout=120" + options;
+	}
+
+	Connection connect(final String database, final String options) throws SQLException {
+		return DriverManager.getConnection(url(database, options), USER, PASSWORD);
+	}
+
+	private String exec(final String command) throws Exception {
+		var result = container.execInContainer("sh", "-c", command);
+		if (result.getExitCode() != 0) {
+			throw new IllegalStateException(command + ": " + result.getStderr() + result.getStdout());
+		}
+		return result.getStdout();
+	}
+
+	private String asOsUser(final String command) throws Exception {
+		var result = container.execInContainer("su", "-", osUser, "-c", gsqlEnvironment + command);
+		return result.getExitCode() == 0 ? result.getStdout() : "";
+	}
+
+	void gsql(final String database, final String sql) throws Exception {
+		var result = container.execInContainer("su", "-", osUser, "-c",
+				gsqlEnvironment + "gsql -d " + database + " -v ON_ERROR_STOP=1 -c \"" + sql + "\"");
+		if (result.getExitCode() != 0) {
+			throw new IllegalStateException(sql + ": " + result.getStderr() + result.getStdout());
+		}
+	}
+}

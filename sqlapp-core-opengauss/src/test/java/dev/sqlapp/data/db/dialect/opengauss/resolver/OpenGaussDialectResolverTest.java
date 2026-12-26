@@ -105,6 +105,14 @@ class OpenGaussDialectResolverTest {
 	}
 
 	@Test
+	void verificationReadsUseRepeatableReadBecauseSerializableIsAnAlias() {
+		var pg = new OpenGauss(7, 0, 0);
+		assertFalse(pg.isSerializableIsolation());
+		assertTrue(pg.isRepeatableReadSnapshotIsolation());
+		assertTrue(DialectResolver.getInstance().getDialect("PostgreSQL", 17, 0, 0).isSerializableIsolation());
+	}
+
+	@Test
 	void rejectsUnverifiedModesAndAMismatchingOption() {
 		var resolver = new OpenGaussDialectResolver();
 		var mysqlMode = assertThrows(IllegalStateException.class,

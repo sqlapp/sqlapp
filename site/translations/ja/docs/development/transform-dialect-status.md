@@ -4,7 +4,7 @@
 
 調査基準日: 2026-12-25
 
-本ドキュメントは、sqlapp の全 30 Dialect モジュールにおける `MigrationModelExecutorProvider` の対応状況、実装パターン、既存 Executor の機能ギャップ、および今後のエンハンス候補をまとめたものです。
+本ドキュメントは、sqlapp の全 31 Dialect モジュールにおける `MigrationModelExecutorProvider` の対応状況、実装パターン、既存 Executor の機能ギャップ、および今後のエンハンス候補をまとめたものです。
 
 対象 SPI:
 - `sqlapp-core/src/main/java/dev/sqlapp/jdbc/transform/MigrationModelExecutorProvider.java`
@@ -13,14 +13,14 @@
 
 ## サマリー {#summary}
 
-- **対応済み: 26 / 31 Dialect**（25 種は `VIEW` / `TABLE` / `INCREMENTAL` 全対応、**HiRDB** は現在 `TABLE` のみ対応）
-  - **トランザクション実行 (`supportsTransactions() = true`)**: 12 Dialect（`PostgreSQL`, `Aurora PostgreSQL`, `AlloyDB`, `YugabyteDB`, `CockroachDB`, `EDB Postgres Advanced Server`, `SQL Server`, `Db2 (LUW)`, `SAP HANA`, `Informix`, `DuckDB`, `SQLite`）
+- **対応済み: 27 / 32 Dialect**（26 種は `VIEW` / `TABLE` / `INCREMENTAL` 全対応、**HiRDB** は現在 `TABLE` のみ対応）
+  - **トランザクション実行 (`supportsTransactions() = true`)**: 13 Dialect（`PostgreSQL`, `Aurora PostgreSQL`, `AlloyDB`, `YugabyteDB`, `CockroachDB`, `EDB Postgres Advanced Server`, `openGauss`, `SQL Server`, `Db2 (LUW)`, `SAP HANA`, `Informix`, `DuckDB`, `SQLite`）
   - **Auto-commit / モデル単位公開 (`supportsTransactions() = false`)**: 14 Dialect（`Oracle`, `MySQL`, `Aurora MySQL`, `OceanBase MySQL`, `MariaDB`, `ClickHouse`, `Databricks`, `H2`, `HSQLDB`, `Firebird`, `Vertica`, `SAP ASE`, `Cloud Spanner`, `HiRDB`）
-- **未対応: 5 / 31 Dialect**
+- **未対応: 5 / 32 Dialect**
   - いずれも Docker テスト基盤なし（メインフレーム・レガシー・組み込み等）
 - **厳密な解決**: 全 Provider が `dialect instanceof ...` に加えて `dialect.getProductName()` を厳密に照合しているため、派生 Dialect（例: `sqlapp-core-edb-oracle`）が親 Provider に誤って解決されることはありません。
 
-## 対応済み Dialect（26 種） {#supported-dialects}
+## 対応済み Dialect（27 種） {#supported-dialects}
 
 ### Provider 条件と基本構成 {#provider-gates-and-base-architecture}
 
@@ -32,6 +32,7 @@
 | **YugabyteDB** | `sqlapp-core-yugabyte` | `Yugabyte15` && `"YugabyteDB"` | PG15 + Transactional DDL・advisory locks 有効 | `PostgresMigrationModelExecutor` | あり | `COMMENT ON`（製品独自 prefix） | `src/test` + `dockerTest` |
 | **CockroachDB** | `sqlapp-core-cockroach` | `CockroachDB` && `"CockroachDB"` | `SERIALIZABLE` + `autocommit_before_ddl=off` | `PostgresMigrationModelExecutor` | あり | TABLE: `COMMENT ON` / VIEW: `_sqlapp_transform_views` | `src/test` + `dockerTest` |
 | **EDB Postgres Advanced Server** | `sqlapp-core-edb-oracle` | `EdbOracle` && `"EDB Postgres Advanced Server"` | EPAS 14–18 + PgJDBC + `edb_stmt_level_tx=off` | `PostgresMigrationModelExecutor` | あり | `COMMENT ON`（製品独自 prefix） | `src/test` + `dockerTest`（通常の PostgreSQL による対照） |
+| **openGauss** | `sqlapp-core-opengauss` | `OpenGauss` かつ `sql_compatibility` が `PG` | openGauss 5.0 以降（`PG` データベース。`A` にはプロバイダーなし） | `PostgresMigrationModelExecutor` | あり | `COMMENT ON`（製品独自 prefix） | `src/test` + `dockerTest`（5.0.0 / 7.0.0-RC3） |
 | **SQL Server** | `sqlapp-core-sqlserver` | `SqlServer2000` && `"Microsoft SQL Server"` | major >= 13 (SQL Server 2016+) | `AbstractMigrationModelExecutor` | あり | Extended Property | `src/test`（統合テスト） |
 | **Db2 (LUW)** | `sqlapp-core-db2` | `Db2_1150` && `"DB2"` | 11.5+ + ユーザー一時表スペース | `AbstractMigrationModelExecutor` | あり | `COMMENT ON`（ハッシュ化した識別子） + `SQLAPP_TRANSFORM_LOCK` の行 | `src/test` + `dockerTest` |
 | **SAP HANA** | `sqlapp-core-saphana` | `SapHana`（`SapHanaCloud` を除く） && `"SAP HANA"` | HANA 2.0（major 2）、実行中は DDL 自動コミットを無効化 | `AbstractMigrationModelExecutor` | あり | テーブル／ビューのコメント（ハッシュ化した識別子） + `SQLAPP_TRANSFORM_LOCK` の行 | `src/test` + `dockerTest` |
@@ -63,6 +64,7 @@
 | **YugabyteDB** | `DELETE` のみ | あり（既定 3s） | `pg_try_advisory_xact_lock` ポーリング | なし | なし | あり（XID なし） / なし | なし | なし |
 | **CockroachDB** | `DELETE` のみ | あり（既定 3s） | なし（`SERIALIZABLE` 競合検知） | なし | なし | あり（XID なし） / なし | なし | なし |
 | **EDB Postgres Advanced Server** | `TRUNCATE`（既定） / `DELETE` | あり（既定 3s） | `pg_advisory_xact_lock` | なし | なし | あり / あり | なし | なし |
+| **openGauss** | `TRUNCATE`（既定） / `DELETE` | あり（既定 3s） | `pg_try_advisory_xact_lock` のポーリング | なし | なし | あり（`txid_current()`、照会なし） / なし | なし | なし |
 | **SQL Server** | `DELETE`（既定） / `TRUNCATE` | あり（既定 3s） | `sp_getapplock` + `TABLOCKX` | あり | あり（2022） | あり（XID なし） / なし | あり | なし |
 | **Db2 (LUW)** | `AUTO` / `DELETE` のみ | あり（秒単位、既定 3s） | ロック表の行 + `CURRENT LOCK TIMEOUT` | なし | なし | なし / なし | なし | なし |
 | **SAP HANA** | `DELETE`（既定） / `TRUNCATE` | あり（ミリ秒単位、既定 3s） | ロック表の行 + セッションのロック待機時間 | なし | なし | なし / なし | あり（`ROWSTORE` / `COLUMNSTORE`） | なし |
@@ -95,7 +97,7 @@
 ### 4 つの参照パターン {#four-reference-patterns}
 
 1. **パターン A: Transactional DDL + 親 Executor 継承**
-   - 例: `PostgresMigrationModelExecutor` を継承する Aurora PostgreSQL, AlloyDB, YugabyteDB, CockroachDB, EDB Postgres Advanced Server。
+   - 例: `PostgresMigrationModelExecutor` を継承する Aurora PostgreSQL, AlloyDB, YugabyteDB, CockroachDB, EDB Postgres Advanced Server, openGauss。
    - `PostgresMigrationModelExecutor` の `supportsStructuralRebuild()` と `supportsTreeSteps()` は `getClass() == PostgresMigrationModelExecutor.class` でガードされており、サブクラス側で実機検証のうえ明示的に開放する設計です。`AlloyDBMigrationModelExecutor` は AlloyDB Omni 15、16、17 で検証し、両方を開放しています。
 2. **パターン B: Transactional DDL + 独自カタログ・再構築**
    - 例: `SqlServerMigrationModelExecutor`, `SqliteMigrationModelExecutor`, `Db2MigrationModelExecutor`, `SapHanaMigrationModelExecutor`, `InformixMigrationModelExecutor`。
@@ -118,7 +120,7 @@
 | **Dr.Sum** | `sqlapp-core-drsum` | 商用分析 DB。ローカルテスト環境なし。 |
 | **MS Access (MDB)** | `sqlapp-core-mdb` | SQL/DDL 機能制約が大きく Transform 実行対象としては低優先。 |
 
-## 既存 26 Dialect の機能ギャップ {#capability-gaps}
+## 既存 27 Dialect の機能ギャップ {#capability-gaps}
 
 1. **HiRDB のマテリアライズ機能拡充**
    - `HiRDBMigrationModelExecutor` は現在パラメータなし `TABLE` モデルのみ対応（`VIEW`・`INCREMENTAL`・パラメータ付き `TABLE` は未対応）。
@@ -134,6 +136,7 @@
 5. **トランザクション証跡・ステータス照会**
    - ステータス照会は **PostgreSQL** / **Aurora PostgreSQL** / **AlloyDB** のみ実装。
    - **SQL Server** / **YugabyteDB** / **CockroachDB** は照会可能な XID を持たないバージョン・設定証跡のみ返却。
+   - **openGauss** は `txid_current()` を記録するが、過去のトランザクションの結果を返す関数がサーバーにない（`txid_status` と `pg_xact_status` がない）。
 6. **ドキュメント整合性**
    - [migration-models.md](../gradle-plugin/migration-models.md) 冒頭のサマリーは DuckDB / ClickHouse / PostgreSQL / SQL Server の 4 種のみ記載のままとなっており、25 Dialect 全体の反映が未了。
 

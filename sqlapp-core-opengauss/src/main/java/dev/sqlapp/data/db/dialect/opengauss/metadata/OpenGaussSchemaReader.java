@@ -5,6 +5,7 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.postgres.metadata.Postgres92SchemaReader;
 import dev.sqlapp.data.db.metadata.FunctionReader;
 import dev.sqlapp.data.db.metadata.MviewReader;
+import dev.sqlapp.data.db.metadata.SynonymReader;
 import dev.sqlapp.data.db.metadata.TableReader;
 
 /**
@@ -29,5 +30,10 @@ public class OpenGaussSchemaReader extends Postgres92SchemaReader {
 	@Override
 	protected FunctionReader newFunctionReader() {
 		return new OpenGaussFunctionReader(this.getDialect());
+	}
+
+	@Override
+	protected SynonymReader newSynonymReader() {
+		return new OpenGaussSynonymReader(this.getDialect());
 	}
 }

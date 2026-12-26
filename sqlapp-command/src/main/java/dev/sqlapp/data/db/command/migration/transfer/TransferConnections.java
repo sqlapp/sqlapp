@@ -55,14 +55,17 @@ final class TransferConnections {
 	 *
 	 * @return the level, or {@code null} when the database offers neither
 	 * @see dev.sqlapp.data.db.dialect.Dialect#isRepeatableReadSnapshotIsolation()
+	 * @see dev.sqlapp.data.db.dialect.Dialect#isSerializableIsolation()
 	 */
 	static Integer stableReadIsolation(final Connection connection) throws SQLException {
 		final var metadata = connection.getMetaData();
-		if (metadata.supportsTransactionIsolationLevel(Connection.TRANSACTION_SERIALIZABLE)) {
+		final var dialect = DialectResolver.getInstance().getDialect(connection);
+		if (metadata.supportsTransactionIsolationLevel(Connection.TRANSACTION_SERIALIZABLE)
+				&& dialect.isSerializableIsolation()) {
 			return Connection.TRANSACTION_SERIALIZABLE;
 		}
 		if (metadata.supportsTransactionIsolationLevel(Connection.TRANSACTION_REPEATABLE_READ)
-				&& DialectResolver.getInstance().getDialect(connection).isRepeatableReadSnapshotIsolation()) {
+				&& dialect.isRepeatableReadSnapshotIsolation()) {
 			return Connection.TRANSACTION_REPEATABLE_READ;
 		}
 		return null;

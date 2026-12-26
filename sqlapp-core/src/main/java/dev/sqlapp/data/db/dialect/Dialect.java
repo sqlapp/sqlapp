@@ -1594,6 +1594,22 @@ public class Dialect implements Comparable<Dialect> {
 	}
 
 	/**
+	 * Whether a SERIALIZABLE transaction is serializable.
+	 * <p>
+	 * Some databases accept SERIALIZABLE and the JDBC driver reports it as
+	 * supported, but the transaction runs at a weaker level. Such a dialect returns
+	 * {@code false}, so that consistency checks do not request SERIALIZABLE and
+	 * then find it was not kept; with {@link #isRepeatableReadSnapshotIsolation()}
+	 * they use REPEATABLE READ instead.
+	 * </p>
+	 *
+	 * @return {@code false} when SERIALIZABLE is only an alias of a weaker level
+	 */
+	public boolean isSerializableIsolation() {
+		return true;
+	}
+
+	/**
 	 * Whether standard JDBC table/schema metadata is usable for transfer
 	 * validation. When false, callers use the dialect's native Schema reader
 	 * instead.

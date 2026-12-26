@@ -215,6 +215,82 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		return "CREATE TEMP TABLE " + stageName + " ON COMMIT DROP AS\n" + selectSql;
 	}
 
+	/** Unqualified name of the default stage in {@code pg_temp}. */
+	protected final String stageName() {
+		return stageName;
+	}
+
+	/**
+	 * Rejects servers this executor cannot run on. PostgreSQL needs 10 or later; a
+	 * product that reports another version checks its own release.
+	 */
+	protected void validateServerVersion(Connection connection) throws SQLException {
+		int major = connection.getMetaData().getDatabaseMajorVersion();
+		if (major < 10)
+			throw new IllegalArgumentException(
+					"sqlapp Transform on PostgreSQL requires PostgreSQL 10 or later; the server is "
+							+ connection.getMetaData().getDatabaseProductVersion());
+	}
+
+	/** Transaction-local setting that bounds lock waits, set with {@code set_config}. */
+	protected String lockTimeoutSetting() {
+		return "lock_timeout";
+	}
+
+	/**
+	 * Bounds the lock waits of the run's transaction with
+	 * {@link #lockTimeoutSetting()} and returns current_schema().
+	 */
+	protected String startLockTimeout(Connection connection, long millis) throws SQLException {
+		try (PreparedStatement statement = connection
+				.prepareStatement("SELECT set_config('" + lockTimeoutSetting() + "', ?, true), current_schema()")) {
+			statement.setString(1, millis + "ms");
+			try (var rows = statement.executeQuery()) {
+				rows.next();
+				return rows.getString(2);
+			}
+		}
+	}
+
+	/** Aggregate that counts the rows of a query that meet a condition. */
+	protected String countWhere(String condition) {
+		return "count(*) FILTER (WHERE " + condition + ")";
+	}
+
+	/** Whether a failed lock request ended because the lock timeout elapsed. */
+	protected boolean isLockTimeout(SQLException failure) {
+		return "55P03".equals(failure.getSQLState());
+	}
+
+	/**
+	 * Expression for the oid of the existing output of a model, or NULL when there
+	 * is none. A model without a schema is looked up only in current_schema().
+	 */
+	protected String outputOidSql(MigrationModel model) {
+		return model.schemaName() == null
+				? "pg_catalog.to_regclass(pg_catalog.quote_ident(pg_catalog.current_schema()) || '.' || '"
+						+ identifier(model.name()).replace("'", "''") + "')"
+				: "pg_catalog.to_regclass('" + relation(model).replace("'", "''") + "')";
+	}
+
+	/** Condition on relation alias c: row-level security or policies. */
+	protected String rowSecurityCondition() {
+		return "c.relrowsecurity OR EXISTS (SELECT 1 FROM pg_catalog.pg_policy p WHERE p.polrelid=c.oid)";
+	}
+
+	/** Condition on relation alias c: inheritance parent or child, or a partition. */
+	protected String inheritanceCondition() {
+		return "c.relispartition OR EXISTS (SELECT 1 FROM pg_catalog.pg_inherits h WHERE h.inhrelid=c.oid OR h.inhparent=c.oid)";
+	}
+
+	/** Condition on relation alias c: identity or generated columns. */
+	protected String generatedColumnCondition(Connection connection) throws SQLException {
+		int major = connection.getMetaData().getDatabaseMajorVersion();
+		return "EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0\n"
+				+ "        AND NOT a.attisdropped AND (a.attidentity <> ''" + (major >= 12 ? " OR a.attgenerated <> ''" : "")
+				+ "))";
+	}
+
 	/** Native stage column projection, excluding any engine-internal columns. */
 	protected String stageColumnsSql() {
 		return "SELECT attname, pg_catalog.format_type(atttypid, atttypmod) FROM pg_catalog.pg_attribute WHERE attrelid = '"
@@ -282,11 +358,7 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 			throw new IllegalArgumentException("Tree steps are not supported on " + dialect.getProductName() + " yet");
 		if (connection.getAutoCommit())
 			throw new IllegalArgumentException("PostgreSQL model execution requires a Runner-owned transaction");
-		int major = connection.getMetaData().getDatabaseMajorVersion();
-		if (major < 10)
-			throw new IllegalArgumentException(
-					"sqlapp Transform on PostgreSQL requires PostgreSQL 10 or later; the server is "
-							+ connection.getMetaData().getDatabaseProductVersion());
+		validateServerVersion(connection);
 		validateExecutionConnection(connection);
 		if (settings.rebuildStructure() && !supportsStructuralRebuild())
 			throw new IllegalArgumentException(
@@ -301,14 +373,7 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		notes.clear();
 		Duration timeout = settings.lockTimeout() == null ? DEFAULT_LOCK_TIMEOUT : settings.lockTimeout();
 		lockTimeoutMillis = millis(timeout);
-		try (PreparedStatement statement = connection
-				.prepareStatement("SELECT set_config('lock_timeout', ?, true), current_schema()")) {
-			statement.setString(1, lockTimeoutMillis + "ms");
-			try (var rows = statement.executeQuery()) {
-				rows.next();
-				currentSchema = rows.getString(2);
-			}
-		}
+		currentSchema = startLockTimeout(connection, lockTimeoutMillis);
 		if (currentSchema == null && models.stream().anyMatch(m -> m.schemaName() == null))
 			throw new IllegalArgumentException(
 					"Models without a schema need a current schema; set search_path or give the model a schema");
@@ -338,9 +403,9 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 			try {
 				lockOutput(connection, key);
 			} catch (SQLException e) {
-				if ("55P03".equals(e.getSQLState()))
+				if (isLockTimeout(e))
 					throw new IllegalStateException("Another sqlapp Transform run writes " + names.get(key)
-							+ "; its lock was not released within lock_timeout " + lockTimeoutMillis
+							+ "; its lock was not released within the lock timeout of " + lockTimeoutMillis
 							+ "ms. Run again after it ends.", e);
 				throw e;
 			}
@@ -489,16 +554,10 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 	 * schema are resolved.
 	 */
 	protected String outputCatalogSql(Connection connection, List<MigrationModel> models) throws SQLException {
-		int major = connection.getMetaData().getDatabaseMajorVersion();
 		// A model without a schema is created in current_schema(), and its lock key
 		// is derived from that schema; look it up only there, never elsewhere on
 		// the search_path.
-		String names = models.stream()
-				.map(m -> m.schemaName() == null
-						? "pg_catalog.to_regclass(pg_catalog.quote_ident(pg_catalog.current_schema()) || '.' || '"
-								+ identifier(m.name()).replace("'", "''") + "')"
-						: "pg_catalog.to_regclass('" + relation(m).replace("'", "''") + "')")
-				.collect(Collectors.joining(","));
+		String names = models.stream().map(this::outputOidSql).collect(Collectors.joining(","));
 		String sql = """
 				SELECT c.relname, c.relkind::text, %s, n.nspname,
 				pg_catalog.array_remove(ARRAY[
@@ -508,12 +567,11 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 				        THEN 'triggers' END,
 				    CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_rewrite r WHERE r.ev_class=c.oid AND r.rulename <> '_RETURN')
 				        THEN 'rules' END,
-				    CASE WHEN c.relrowsecurity OR EXISTS (SELECT 1 FROM pg_catalog.pg_policy p WHERE p.polrelid=c.oid)
+				    CASE WHEN %s
 				        THEN 'row security or policies' END,
-				    CASE WHEN c.relispartition OR EXISTS (SELECT 1 FROM pg_catalog.pg_inherits h WHERE h.inhrelid=c.oid OR h.inhparent=c.oid)
+				    CASE WHEN %s
 				        THEN 'inheritance or partitions' END,
-				    CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0
-				        AND NOT a.attisdropped AND (a.attidentity <> ''%s))
+				    CASE WHEN %s
 				        THEN 'identity or generated columns' END,
 				    CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_depend d
 				        JOIN pg_catalog.pg_class s ON s.oid=d.objid AND s.relkind='S'
@@ -532,8 +590,9 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 				pg_catalog.has_table_privilege(c.oid, 'INSERT'), pg_catalog.current_schema()
 				FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE c.oid IN (%s)
 				"""
-				.formatted(outputCommentSql(), major >= 12 ? " OR a.attgenerated <> ''" : "",
-						visibleOutputAttributePredicate(), visibleOutputAttributePredicate(), names);
+				.formatted(outputCommentSql(), rowSecurityCondition(), inheritanceCondition(),
+						generatedColumnCondition(connection), visibleOutputAttributePredicate(),
+						visibleOutputAttributePredicate(), names);
 		return sql;
 	}
 
@@ -699,7 +758,7 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 							+ " needs a structural rebuild (" + knownRebuilds.get(relation(model))
 							+ "); run with fullRefresh to rebuild it from all rows");
 				checkKeys(connection, model);
-				execute(connection, upsert(model, relation(model)), Map.of());
+				execute(connection, upsertSql(model, relation(model)), Map.of());
 				dropStage(connection);
 			} else {
 				fill(connection, model, output, fingerprint);
@@ -1258,7 +1317,11 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		}
 	}
 
-	private String upsert(final MigrationModel model, final String relation) {
+	/**
+	 * Merges the staged rows into the table on the primary key: new keys are
+	 * inserted and the other columns of existing keys updated.
+	 */
+	protected String upsertSql(final MigrationModel model, final String relation) {
 		final String columns = model.columns().stream().map(column -> identifier(column.name()))
 				.collect(Collectors.joining(", "));
 		final List<String> updates = model.columns().stream()
@@ -1332,13 +1395,11 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 			}
 			final String name = identifier(column.name());
 			final String cast = "CAST(" + name + " AS " + declaredType + ")";
-			sql.append(checked.isEmpty() ? "" : ", ").append("count(*) FILTER (WHERE ").append(name)
-					.append(" IS NOT NULL AND (")
-					.append((column.dataType().isCharacter() || column.dataType().isBinary()) && column.length() != null
+			sql.append(checked.isEmpty() ? "" : ", ").append(countWhere(name + " IS NOT NULL AND ("
+					+ ((column.dataType().isCharacter() || column.dataType().isBinary()) && column.length() != null
 							? "length(" + name + ") > " + column.length() + " OR "
 							: "")
-					.append(cast).append(" IS NULL OR CAST(").append(cast).append(" AS ").append(sourceType)
-					.append(") IS DISTINCT FROM ").append(name).append("))");
+					+ cast + " IS NULL OR CAST(" + cast + " AS " + sourceType + ") IS DISTINCT FROM " + name + ")"));
 			checked.add(column);
 			sourceTypes.add(sourceType);
 		}
@@ -1364,7 +1425,8 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		}
 	}
 
-	private List<String> keyNames(MigrationModel model) {
+	/** Primary key columns of a model, spelled as its columns declare them. */
+	protected final List<String> keyNames(MigrationModel model) {
 		return model.primaryKey().stream().map(key -> model.columns().stream()
 				.filter(c -> c.name().equalsIgnoreCase(key)).findFirst().orElseThrow().name()).toList();
 	}
