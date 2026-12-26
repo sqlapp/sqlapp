@@ -24,6 +24,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.postgres.Postgres92;
 import dev.sqlapp.data.db.metadata.TableSpaceFileReader;
 import dev.sqlapp.data.db.metadata.TableSpaceReader;
 import dev.sqlapp.data.parameter.ParametersContext;
@@ -69,10 +70,20 @@ public class PostgresTableSpaceReader extends TableSpaceReader {
 		String name = getString(rs, "spcname");
 		TableSpace obj = new TableSpace(name);
 		obj.setOwnerName(getString(rs, "usename"));
-		// TODO postgres bugs
-		// obj.setLocation(getString(rs, "spclocation"));
+		String location = getLocation(rs);
+		if (!CommonUtils.isEmpty(location)) {
+			obj.setLocation(location);
+		}
 		obj.setRemarks(getString(rs, "remarks"));
 		return obj;
+	}
+
+	/**
+	 * pg_tablespace.spclocation exists up to PostgreSQL 9.1; later versions have a
+	 * function, see {@link Postgres92TableSpaceReader}.
+	 */
+	protected String getLocation(ExResultSet rs) throws SQLException {
+		return getDialect() instanceof Postgres92 ? null : getString(rs, "spclocation");
 	}
 
 	@Override

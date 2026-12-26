@@ -27,7 +27,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 
 | Dialect | OK | Partial / Read / Gen | TODO | N/A | ? |
 |---|--:|--:|--:|--:|--:|
-| **PostgreSQL** | 41 | 7 | 1 | 1 | 0 |
+| **PostgreSQL** | 49 | 0 | 0 | 1 | 0 |
 | Aurora PostgreSQL | 40 | 7 | 2 | 1 | 0 |
 | AlloyDB | 40 | 7 | 2 | 1 | 0 |
 | EDB EPAS | 40 | 7 | 2 | 1 | 0 |
@@ -105,7 +105,7 @@ HiRDB の PK / UNIQUE が `Partial` なのは、汎用の `UNIQUE` 表制約が 
 
 | Dialect | ビュー | マテビュー | 関数 | プロシージャ | トリガー | シーケンス | ドメイン | ユーザー定義型 | ルール | 演算子 / クラス |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
+| **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora PostgreSQL | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
 | AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
 | EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
@@ -139,7 +139,7 @@ HiRDB の PK / UNIQUE が `Partial` なのは、汎用の `UNIQUE` 表制約が 
 | DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | TODO | N/A | N/A |
 | Access (MDB) | Read | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
-PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDURE`）で読み取り・生成します。PostgreSQL のルールは読み取りと DROP だけで、`CREATE RULE` のファクトリは登録されていません。DuckDB の `CREATE TYPE` の列挙型と、Firebird・Db2 for z/OS・Db2 for i の独自型はドメインとして扱います。Phoenix と Access で汎用 JDBC リーダー（`Jdbc*Reader`）が返す値は、Phoenix の関数を除いて数えていません。CockroachDB は PostgreSQL のトリガーとドメインのファクトリを継承していますが、読み取りに対応していないため数えていません。
+PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDURE`）で読み取り・生成します。PostgreSQL のルールは、完全な定義から再作成します。派生製品も `CREATE RULE` のファクトリを継承しますが、製品側で確認していないため `Read` のままです。DuckDB の `CREATE TYPE` の列挙型と、Firebird・Db2 for z/OS・Db2 for i の独自型はドメインとして扱います。Phoenix と Access で汎用 JDBC リーダー（`Jdbc*Reader`）が返す値は、Phoenix の関数を除いて数えていません。CockroachDB は PostgreSQL のトリガーとドメインのファクトリを継承していますが、読み取りに対応していないため数えていません。
 
 ## PostgreSQL にないオブジェクト {#objects-postgresql-does-not-have}
 
@@ -185,7 +185,7 @@ PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDU
 
 | Dialect | ロール | ロール所属 | ユーザー | オブジェクト権限 | 列権限 | ルーチン権限 | 表領域 | サーバー設定 |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| **PostgreSQL** | Read | Read | Read | Read | Read | OK | Read | OK |
+| **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora PostgreSQL | Read | Read | Read | Read | Read | OK | Read | OK |
 | AlloyDB | Read | Read | Read | Read | Read | OK | Read | OK |
 | EDB EPAS | Read | Read | Read | Read | Read | OK | Read | OK |
@@ -219,7 +219,7 @@ PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDU
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
-PostgreSQL ではオブジェクト権限を読み取りますが、`GRANT` / `REVOKE` を生成できるのはルーチン権限だけです。Aurora MySQL、MariaDB、OceanBase のルーチン権限が `Gen` なのは、継承した MySQL の生成処理だけがあり、リーダーがないためです。
+PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の `CREATE` 文は、カタログ全体の SQL には含めず、それぞれのオブジェクトから生成します。[モジュールの README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces)を参照してください。派生製品もこれらのファクトリを継承しますが、製品側で確認していないため `Read` のままです。Aurora MySQL、MariaDB、OceanBase のルーチン権限が `Gen` なのは、継承した MySQL の生成処理だけがあり、リーダーがないためです。
 
 ## データ転送と Transform {#data-transfer-and-transform}
 
@@ -265,7 +265,7 @@ PostgreSQL ではオブジェクト権限を読み取りますが、`GRANT` / `R
 
 | Dialect | パーティション作成 | デフォルト行の移動 | 切り離し | 切り離し表の退避 | 切り離し表の削除 | 直接削除 / 移動 | 行パージ | 索引保守 | スロークエリ |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| **PostgreSQL** | OK | OK | OK | OK | OK | — | OK | TODO | OK |
+| **PostgreSQL** | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | Aurora PostgreSQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | AlloyDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | EDB EPAS | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
@@ -359,6 +359,8 @@ PostgreSQL ではオブジェクト権限を読み取りますが、`GRANT` / `R
 
 ## PostgreSQL 自体の未開発機能 {#gaps-on-postgresql-itself}
 
-- 共通の `Rule` モデルからの `CREATE RULE` 生成。
-- オブジェクト権限と列権限の `GRANT` / `REVOKE`、およびロール、ロール所属、ユーザー、表領域の DDL。
-- 索引保守（`createIndexMaintenanceSupport()`）。実装しているのは SQL Server だけです。
+比較対象の機能はすべて実装済みです。残っているのは次の部分です。
+
+- 変更されたロール、ユーザー、表領域の `ALTER` 文。
+- `information_schema` に現れない権限の読み取り。シーケンスの `SELECT` と `UPDATE`、`MAINTAIN`、およびスキーマ、データベース、表領域の権限です。
+- 統計の保守。まだどの Dialect も実装していません。

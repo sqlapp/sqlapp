@@ -26,6 +26,8 @@ import java.sql.SQLException;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.postgres.Postgres91;
+import dev.sqlapp.data.db.dialect.postgres.sql.PostgresCreateRuleFactory;
 import dev.sqlapp.data.db.metadata.RuleReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
@@ -59,13 +61,26 @@ public class PostgresRuleReader extends RuleReader {
 				obj.setSchemaName(getString(rs, "schemaname"));
 				obj.setTableName(getString(rs, "tablename"));
 				obj.setDefinition(getString(rs, "definition"));
+				if (getDialect() instanceof Postgres91) {
+					obj.setRemarks(getString(rs, "remarks"));
+					String enabled = getString(rs, "ev_enabled");
+					if (!"O".equals(enabled)) {
+						obj.getSpecifics().put(PostgresCreateRuleFactory.ENABLED_KEY, enabled);
+					}
+				}
 				result.add(obj);
 			}
 		});
 		return result;
 	}
 
+	/**
+	 * The query for PostgreSQL 9.1 and later also reads the comment and the enabled
+	 * state, and leaves out the rules of extension relations, which the extension
+	 * creates.
+	 */
 	protected SqlNode getSqlSqlNode(ProductVersionInfo productVersionInfo) {
-		return getSqlNodeCache().getString("rules.sql");
+		return getSqlNodeCache()
+				.getString(getDialect() instanceof Postgres91 ? "rules91.sql" : "rules.sql");
 	}
 }

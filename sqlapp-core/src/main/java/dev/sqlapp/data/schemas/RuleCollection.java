@@ -84,6 +84,12 @@ public final class RuleCollection extends AbstractSchemaObjectCollection<Rule>
 		return this.getSchema();
 	}
 
+	/** Finds the rule of the same name on the same table. */
+	@Override
+	public Rule find(final Rule obj) {
+		return getSpecificNameMap().get(obj.getSpecificName());
+	}
+
 	@Override
 	public Rule newElement() {
 		return super.newElementInternal();

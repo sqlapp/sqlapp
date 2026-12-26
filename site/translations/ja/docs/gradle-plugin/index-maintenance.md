@@ -13,8 +13,9 @@
 `INDEX_REBUILD_OFFLINE` があるときだけ実行します。索引メンテナンスは索引の定義を変えません。
 `FILLFACTOR`、`PAD_INDEX`、`DATA_COMPRESSION` を指定することはありません。
 
-対応データベース: SQL Server 2005 以降、Azure SQL Database、Azure SQL Managed Instance。
-SQL Server 2000 を含むほかのデータベースは `UNSUPPORTED` と報告します。設計は
+対応データベース: SQL Server 2005 以降、Azure SQL Database、Azure SQL Managed Instance、
+[PostgreSQL 10 以降](#postgresql)。SQL Server 2000 と、PostgreSQL をもとにした製品を含む
+ほかのデータベースは `UNSUPPORTED` と報告します。設計は
 [データベースのメンテナンス](../development/maintenance.md#index-maintenance)にあります。
 
 ## 最小の例 {#minimal-example}
@@ -84,6 +85,34 @@ Standard のようにオンラインの再構築がないエディションで�
 
 sqlapp は実行時にエディションとバージョンを読みます。機能が使えないときは、計画の各項目がその理由を
 示します。
+
+## PostgreSQL {#postgresql}
+
+PostgreSQL でもポリシー、計画、適用は同じです。違いは次のとおりです。
+
+- データベースに `pgstattuple` 拡張(`CREATE EXTENSION pgstattuple`)が、ユーザーに
+  `pgstatindex` を実行する権限が必要です。権限は、たとえばロール `pg_stat_scan_tables` で
+  与えます。足りないとき、計画は `VALIDATION_FAILED`、適用は `NOT_APPLIED` になります。
+- 断片化は `pgstatindex` の `leaf_fragmentation`、ページ密度は `avg_leaf_density`、ページ数は
+  索引全体の大きさです。`pgstatindex` は常に索引全体を読むので、`scanMode` を変えても結果は
+  同じです。判定に使うのは断片化だけです。順序は整っていてもページの中身が少ない索引は、計画の
+  ページ密度が低くなりますが、再構築されません。
+- 再構築は PostgreSQL 12 以降で `REINDEX INDEX CONCURRENTLY` です。PostgreSQL 10 と 11 には
+  ブロックする `REINDEX INDEX` しかなく、`INDEX_REBUILD_OFFLINE` を許可したうえで
+  `online: PREFERRED` または `OFF` のときに実行します。
+- `REORGANIZE` はありません。断片化が `reorganizeFrom` 以上 `rebuildFrom` 未満の索引は、理由を付けて
+  `SKIPPED` にします。再開可能な再構築もありません。`maxDop`、`sortInTempdb`、
+  `waitAtLowPriority` を設定したポリシーはエラーです。
+- パーティション表は、そのすべてのパーティションを表します。`tables` にはパーティション表の名前を
+  書きます。計画には、各パーティションの索引がそれぞれの名前で並びます。
+- 保守するのは有効な B-tree 索引だけです。ほかの索引方式、排他制約の索引、無効な索引は
+  `EXCLUDED` と報告します。
+- ユーザーは表の所有者であるか、PostgreSQL 17 以降では表の `MAINTAIN` 権限を持つ必要があります。
+
+`REINDEX INDEX CONCURRENTLY` は、先に始まったトランザクションを待ちます。`statementTimeout` やロックの
+タイムアウトなどで失敗すると、PostgreSQL は元の索引を残し、末尾が `_ccnew` または `_ccold` の
+無効な索引も残します。sqlapp は次の計画でそれを `EXCLUDED` と報告し、削除はしません。
+`DROP INDEX CONCURRENTLY` で削除してください。
 
 ## 計画 {#planning}
 

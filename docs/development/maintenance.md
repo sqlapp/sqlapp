@@ -727,7 +727,7 @@ These are incompatible changes, allowed before 1.0 and to be listed in
 5. **Housekeeping** of run records.
 6. **More databases** for indexes and statistics: PostgreSQL (`ANALYZE`,
    `REINDEX ... CONCURRENTLY` from 12, fragmentation through the `pgstattuple`
-   extension), Db2 (`REORG INDEXES ... CLEANUP` or full `REORG INDEXES`,
+   extension; indexes implemented 2026-12-26), Db2 (`REORG INDEXES ... CLEANUP` or full `REORG INDEXES`,
    `RUNSTATS`), Oracle (`COALESCE` or `REBUILD ONLINE`, `DBMS_STATS`).
 
 Phases 2 and 3 do not depend on each other after phase 1.

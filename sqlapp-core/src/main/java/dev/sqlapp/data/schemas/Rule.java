@@ -26,6 +26,7 @@ import java.util.function.Supplier;
 import javax.xml.stream.XMLStreamException;
 
 import dev.sqlapp.data.schemas.properties.TableNameProperty;
+import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.StaxWriter;
 import dev.sqlapp.util.ToStringBuilder;
 import dev.sqlapp.util.xml.AbstractSetValue;
@@ -57,6 +58,27 @@ public final class Rule extends AbstractSchemaObject<Rule>
 	 */
 	public Rule(String name) {
 		super(name);
+	}
+
+	/**
+	 * A rule name is unique only within its table, so collections and differences
+	 * identify a rule by both.
+	 */
+	@Override
+	protected String getSpecificName() {
+		return this.table == null ? this.getName() : this.table.getName() + "." + this.getName();
+	}
+
+	@Override
+	public boolean like(Object obj) {
+		return super.like(obj) && CommonUtils.eq(this.getTableName(), ((Rule) obj).getTableName());
+	}
+
+	/** The specific name is derived and not written. */
+	@Override
+	protected void writeName(StaxWriter stax) throws XMLStreamException {
+		stax.writeAttribute(SchemaProperties.NAME.getLabel(), this.getName());
+		stax.writeAttribute(SchemaProperties.DISPLAY_NAME.getLabel(), this.getDisplayName());
 	}
 
 	@Override
@@ -115,11 +137,13 @@ public final class Rule extends AbstractSchemaObject<Rule>
 	public Rule setTableName(String tableName) {
 		if (tableName == null) {
 			this.table = null;
+			nameChanged();
 			return this;
 		}
 		Table table = new Table(tableName);
 		table.setSchemaName(this.getSchemaName());
 		this.table = getTableFromParent(table);
+		nameChanged();
 		return this;
 	}
 
@@ -131,6 +155,7 @@ public final class Rule extends AbstractSchemaObject<Rule>
 			table.setSchemaName(this.getSchemaName());
 		}
 		this.table = getTableFromParent(table);
+		nameChanged();
 		return this;
 	}
 
@@ -145,12 +170,15 @@ public final class Rule extends AbstractSchemaObject<Rule>
 		if (schema == null) {
 			return table;
 		}
-		schema.getTables().get(table.getName());
-		Table getTable = schema.getTables().get(table.getName());
-		if (getTable != null) {
-			return getTable;
+		Table found = schema.getTables().get(table.getName());
+		if (found == null) {
+			found = schema.getViews().get(table.getName());
 		}
-		return getTable;
+		if (found == null) {
+			found = schema.getMviews().get(table.getName());
+		}
+		// A relation that is not in the schema keeps its name.
+		return found == null ? table : found;
 	}
 
 	@Override
@@ -181,6 +209,16 @@ public final class Rule extends AbstractSchemaObject<Rule>
 	@Override
 	protected AbstractNamedObjectXmlReaderHandler<Rule> getDbObjectXmlReaderHandler() {
 		return new AbstractNamedObjectXmlReaderHandler<Rule>(this.newInstance()) {
+			/**
+			 * The table is not known yet, so a rule of the same name is not reused here;
+			 * adding the rule to its collection compares both.
+			 */
+			@Override
+			protected Rule getInstance(Object parentObject, String name, String specificName, String schemaName,
+					Rule obj) {
+				return obj;
+			}
+
 			@Override
 			protected void initializeSetValue() {
 				super.initializeSetValue();

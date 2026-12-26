@@ -70,6 +70,7 @@ public class PostgresAlterCatalogFactory extends AlterCatalogFactory {
 		var nativeTarget = target.clone();
 		for (var catalog : List.of(nativeOriginal, nativeTarget)) {
 			catalog.setDialect(getDialect());
+			PostgresClusterObjects.strip(catalog, getSqlFactoryRegistry());
 			catalog.getSpecifics().remove(PostgresSchemaObjects.SPECIFICS_KEY);
 			for (var schema : catalog.getSchemas()) {
 				schema.setDialect(getDialect());

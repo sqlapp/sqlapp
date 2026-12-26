@@ -26,6 +26,8 @@ import java.sql.SQLException;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.postgres.Postgres160;
+import dev.sqlapp.data.db.dialect.postgres.sql.PostgresGrantRoleMemberFactory;
 import dev.sqlapp.data.db.metadata.RoleMemberReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
@@ -64,7 +66,12 @@ public class PostgresRoleMemberReader extends RoleMemberReader {
 		// obj.setCatalogName(getString(rs, CATALOG_NAME));
 		obj.setMemberRoleName(getString(rs, ROLE_NAME));
 		obj.setGranteeName(getString(rs, GRANTEE));
-		setSpecifics(rs, GRANTOR, obj);
+		obj.setAdmin(rs.getBoolean("admin_option"));
+		setSpecifics(rs, "grantor_name", GRANTOR, obj);
+		if (getDialect() instanceof Postgres160) {
+			setSpecifics(rs, "inherit_option", PostgresGrantRoleMemberFactory.INHERIT_OPTION, obj);
+			setSpecifics(rs, "set_option", PostgresGrantRoleMemberFactory.SET_OPTION, obj);
+		}
 		return obj;
 	}
 }

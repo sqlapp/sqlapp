@@ -58,6 +58,12 @@ public class PostgresAlterSchemaFactory extends AlterSchemaFactory {
 	static List<SqlOperation> compose(PostgresSchemaObjectDiff plan, List<SqlOperation> nativeSql) {
 		var result = new java.util.ArrayList<SqlOperation>();
 		var remaining = new java.util.ArrayList<>(nativeSql);
+		// A rule goes before its table or view and comes back after every relation its
+		// actions may use.
+		move(remaining, result,
+				operation -> operation.getSqlType() == dev.sqlapp.data.db.sql.SqlType.DROP && isRule(operation));
+		var rules = new java.util.ArrayList<SqlOperation>();
+		move(remaining, rules, PostgresAlterSchemaFactory::isRule);
 		move(remaining, result,
 				operation -> operation.getSqlType() == dev.sqlapp.data.db.sql.SqlType.DROP && isView(operation));
 		var prerequisites = new java.util.ArrayList<SqlOperation>();
@@ -100,8 +106,14 @@ public class PostgresAlterSchemaFactory extends AlterSchemaFactory {
 		}
 		result.addAll(plan.foreignTables);
 		result.addAll(views);
+		result.addAll(rules);
 		result.addAll(plan.after);
 		return result;
+	}
+
+	private static boolean isRule(SqlOperation operation) {
+		return operation.getOriginal() instanceof dev.sqlapp.data.schemas.Rule
+				|| operation.getTarget() instanceof dev.sqlapp.data.schemas.Rule;
 	}
 
 	private static boolean isView(SqlOperation operation) {

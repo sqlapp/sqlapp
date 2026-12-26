@@ -59,6 +59,55 @@ binary COPY instead of routing binary data through character conversion.
 
 EXPLAIN remains on dialect builders; follow-up notes are in the root `memo.txt`.
 
+## Rules, roles, privileges and tablespaces
+
+`SqlType.CREATE` of a schema also creates its rules, after its tables and views. A
+rule keeps the complete statement of the server in `definition`; from PostgreSQL 9.1
+its comment and its enabled state (`postgres.ruleEnabled`: `D`, `R` or `A`) are
+kept as well. A schema diff replaces a changed rule. Rules of extension relations are
+not read, because the extension creates them. When a diff drops and creates a view
+again, an unchanged rule on that view is not created again; create it explicitly.
+
+Roles, users and tablespaces belong to the whole cluster. As in `pg_dump`, the SQL of a
+catalog, both `CREATE` and a diff, leaves them out, and they must exist before it runs.
+Privileges are not part of it either. Generate each one from the object:
+
+```java
+var registry = dialect.createSqlFactoryRegistry();
+registry.createSql(role, SqlType.CREATE);
+registry.createSql(user, SqlType.CREATE);
+registry.createSql(tableSpace, SqlType.CREATE);
+registry.createSql(roleMember, SqlType.GRANT);
+registry.createSql(objectPrivilege, SqlType.GRANT);   // or SqlType.REVOKE
+registry.createSql(columnPrivilege, SqlType.GRANT);
+```
+
+* A role or user is created with the attributes that differ from the server default,
+  its settings (`ALTER ROLE ... SET`) and its comment. Passwords are never read;
+  `PASSWORD` is written only when `User.setPassword` was called. Names that start with
+  `pg_` are rejected.
+* Role memberships keep the admin option, and from PostgreSQL 16 the `INHERIT` and `SET`
+  options. Memberships are read from `pg_roles`, so a superuser is no longer needed.
+* An object privilege is on a table or view unless the specifics value `OBJECT_TYPE`
+  names another kind: `SEQUENCE`, `DOMAIN`, `TYPE`, `SCHEMA`, `FOREIGN DATA WRAPPER` or
+  `FOREIGN SERVER`. The original grantor is not restored.
+* Privileges are read from `information_schema`, which lists only those of roles the user
+  belongs to. It does not list `SELECT` and `UPDATE` on sequences, `MAINTAIN`, or privileges
+  on schemas, databases and tablespaces. `column_privileges` also lists every column of a
+  table privilege.
+* A tablespace needs its `location`, an existing directory on the target server, and
+  `CREATE TABLESPACE` cannot run in a transaction block.
+* A changed role, user or tablespace has no `ALTER` generation.
+
+`PostgresRuleAndSecurityRoundTripTest` recreates all of these on PostgreSQL 10.23 and 18.4.
+The derived products inherit the factories, which are not verified there.
+
+## Index maintenance
+
+The `indexes` section of `maintenance.yaml` measures B-tree indexes with the `pgstattuple`
+extension and rebuilds them with `REINDEX INDEX CONCURRENTLY` from PostgreSQL 12. See
+[index maintenance](../docs/gradle-plugin/index-maintenance.md#postgresql).
+
 ## PostgreSQL 19
 
 PostgreSQL 19 resolves to `Postgres190` (`DialectHolder.postgreSQL190`).

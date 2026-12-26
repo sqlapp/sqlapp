@@ -26,6 +26,8 @@ import java.sql.SQLException;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.postgres.Postgres91;
+import dev.sqlapp.data.db.dialect.postgres.Postgres95;
 import dev.sqlapp.data.db.metadata.RoleReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
@@ -73,13 +75,18 @@ public class PostgresRoleReader extends RoleReader {
 		setSpecifics(rs, "rolinherit", "inherit", obj);
 		setSpecifics(rs, "rolcreaterole", "createrole", obj);
 		setSpecifics(rs, "rolcreatedb", "createdb", obj);
-		// TODO bugs
-		// setDbSpecificInfo(rs, "rolcatupdate", "updatedb", obj);
 		setSpecifics(rs, "rolcanlogin", "login", obj);
 		setSpecifics(rs, "rolconnlimit", "connection limit", obj);
-		// setDbSpecificInfo(rs, "rolpassword", obj);
-		setSpecifics(rs, "rolvaliduntil", obj);
-		setSpecifics(rs, "rolconfig", "config", obj);
+		if (getDialect() instanceof Postgres91) {
+			setSpecifics(rs, "rolreplication", "replication", obj);
+		}
+		if (getDialect() instanceof Postgres95) {
+			setSpecifics(rs, "rolbypassrls", "bypassrls", obj);
+		}
+		// the driver returns both as the text PostgreSQL accepts again
+		setSpecifics("valid until", rs.getString("rolvaliduntil"), obj);
+		setSpecifics("config", rs.getString("rolconfig"), obj);
+		obj.setRemarks(getString(rs, "remarks"));
 		return obj;
 	}
 }

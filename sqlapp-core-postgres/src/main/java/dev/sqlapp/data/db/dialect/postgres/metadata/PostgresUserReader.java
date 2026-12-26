@@ -26,6 +26,8 @@ import java.sql.SQLException;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.postgres.Postgres91;
+import dev.sqlapp.data.db.dialect.postgres.Postgres95;
 import dev.sqlapp.data.db.metadata.UserReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
@@ -65,10 +67,19 @@ public class PostgresUserReader extends UserReader {
 		obj.setId(getString(rs, "usesysid"));
 		setSpecifics(rs, "usecreatedb", "createdb", obj);
 		setSpecifics(rs, "usesuper", "superuser", obj);
-		// TODO postgres bugs
-		// setDbSpecificInfo(rs, "usecatupd", "updatedb", obj);
-		setSpecifics(rs, "valuntil", "valid until", obj);
-		setSpecifics(rs, "useconfig", obj);
+		setSpecifics(rs, "rolinherit", "inherit", obj);
+		setSpecifics(rs, "rolcreaterole", "createrole", obj);
+		setSpecifics(rs, "rolconnlimit", "connection limit", obj);
+		if (getDialect() instanceof Postgres91) {
+			setSpecifics(rs, "rolreplication", "replication", obj);
+		}
+		if (getDialect() instanceof Postgres95) {
+			setSpecifics(rs, "rolbypassrls", "bypassrls", obj);
+		}
+		// the driver returns both as the text PostgreSQL accepts again
+		setSpecifics("valid until", rs.getString("rolvaliduntil"), obj);
+		setSpecifics("config", rs.getString("useconfig"), obj);
+		obj.setRemarks(getString(rs, "remarks"));
 		return obj;
 	}
 }

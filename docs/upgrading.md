@@ -8,6 +8,20 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## PostgreSQL rules, roles and tablespaces
+
+- The SQL of a PostgreSQL schema now creates its rules, and a schema diff adds,
+  replaces and drops them. `DROP RULE` names the table.
+- A `Rule` is identified by its table and its name. Rules with one name on two tables no
+  longer replace each other, and a rule on a view keeps its `tableName`.
+- The SQL of a PostgreSQL catalog, and of the products built on it, leaves out
+  roles, users and tablespaces, which belong to the whole cluster. A catalog diff
+  no longer generates `DROP ROLE`, `DROP USER` or `DROP TABLESPACE`. Generate the SQL
+  from the role, user or tablespace itself.
+- The PostgreSQL role reader stores the expiry as `valid until` instead of
+  `rolvaliduntil`, and the user reader stores the settings as `config` instead of
+  `useconfig`. Read the metadata again before comparing it with older Schema XML.
+
 ## Module API dependencies, exception hierarchy and command context
 
 - `Table` no longer reads JDBC directly: the `Table(String, ResultSet)` and

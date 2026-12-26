@@ -176,8 +176,8 @@
   "docs/development/transform-dialect-status.md": "d0944c9ff087b0773513679161cbf0730f06612814e0ee4f2ce211dcbc1832d0",
   "docs/development/maintenance.md": "c6d2c85f5dbf3669eb070adef1920eb1dcf95dcbcf0de845c3b11b97366c7b6f",
   "docs/gradle-plugin/row-purge.md": "f9fa51469e1989327321ddaeefa209737b1f2c9bc073bb79e1fe28f8f7887e64",
-  "docs/gradle-plugin/index-maintenance.md": "5aa9bd8a41f5835ff197e2d34a6dcb5c00d999801c8a3615827b6f1dae25a04d",
+  "docs/gradle-plugin/index-maintenance.md": "862daa3249f8b9d777984108698b4f23874418be54c4654c6a69a8e1e1287f4d",
   "sqlapp-core-tidb/README.md": "88dfe88954395d69ea6ab9f0680fc00b4763ce6db78f848e560c6f8f225896b3",
   "sqlapp-core-opengauss/README.md": "589c00a4f86c8e694279bd1a861c02ccaa6e50217ed8d1a5ebaf4967b62c53b5",
-  "docs/development/dialect-feature-matrix.md": "2692203f22ff8b47c2ca61dca27f079ff58de848d928ff99c0ee7f71ae5afe2c"
+  "docs/development/dialect-feature-matrix.md": "69edf305887d247dd95164de16c34312bdf337b2cab11d70caf847d7e4eaf110"
 }

@@ -139,7 +139,7 @@ public final class IndexPlanner {
 	public static IndexPolicyResult plan(IndexPolicy policy, IndexEnvironment environment, List<TableIdentity> tables,
 			List<IndexMeasurement> measurements, List<IndexPlanIssue> issues) {
 		List<IndexPlanIssue> all = new ArrayList<>(issues);
-		String invalid = policy.invalidCombination();
+		String invalid = invalidSettings(policy, environment);
 		if (invalid != null) {
 			all.add(IndexPlanIssue.error(IndexPlanIssue.Code.INVALID_COMBINATION, invalid));
 		}
@@ -167,6 +167,29 @@ public final class IndexPlanner {
 				: items.stream().anyMatch(IndexPlanItem::changes) ? IndexPolicyResult.Status.CHANGES
 						: IndexPolicyResult.Status.NO_CHANGE;
 		return new IndexPolicyResult(policy, status, tables, items, all);
+	}
+
+	/**
+	 * @return why the database cannot run the settings of the policy, or
+	 *         {@code null}
+	 */
+	public static String invalidSettings(IndexPolicy policy, IndexEnvironment environment) {
+		String invalid = policy.invalidCombination();
+		if (invalid != null || environment.rebuildOptions()) {
+			return invalid;
+		}
+		List<String> names = new ArrayList<>();
+		if (policy.rebuild().maxDop() != null) {
+			names.add("maxDop");
+		}
+		if (policy.rebuild().sortInTempdb()) {
+			names.add("sortInTempdb");
+		}
+		if (policy.rebuild().waitAtLowPriority() != null) {
+			names.add("waitAtLowPriority");
+		}
+		return names.isEmpty() ? null
+				: "rebuild." + String.join(", rebuild.", names) + ": not available on " + environment.product();
 	}
 
 	/** A policy the database cannot plan. */
@@ -201,6 +224,10 @@ public final class IndexPlanner {
 		if (fragmentation < policy.rebuildFrom()) {
 			String rule = "reorganizeFrom " + number(policy.reorganizeFrom()) + " <= fragmentation "
 					+ number(fragmentation) + " < rebuildFrom " + number(policy.rebuildFrom());
+			if (!environment.reorganize()) {
+				reasons.add(environment.product() + " has no REORGANIZE; only rebuildFrom starts an operation");
+				return new IndexPlanItem(m, Action.SKIPPED, false, false, null, rule, reasons);
+			}
 			if (m.allowPageLocks()) {
 				return new IndexPlanItem(m, Action.REORGANIZE, false, false, null, rule, reasons);
 			}
@@ -222,8 +249,8 @@ public final class IndexPlanner {
 			String rule, List<String> reasons, boolean fallbackToReorganize) {
 		IndexPolicy.Rebuild settings = policy.rebuild();
 		String offlineReason = onlineProblem(environment, m);
-		Action fallback = settings.offlineFallback() == OfflineFallback.REORGANIZE && m.allowPageLocks()
-				&& fallbackToReorganize ? Action.REORGANIZE : Action.SKIPPED;
+		Action fallback = settings.offlineFallback() == OfflineFallback.REORGANIZE
+				&& environment.reorganize() && m.allowPageLocks() && fallbackToReorganize ? Action.REORGANIZE : Action.SKIPPED;
 		boolean online;
 		Action offlineFallback = null;
 		if (settings.online() == Online.OFF) {
@@ -234,7 +261,8 @@ public final class IndexPlanner {
 		} else if (settings.online() == Online.REQUIRED) {
 			reasons.add(offlineReason + "; online: REQUIRED, so offlineFallback " + settings.offlineFallback()
 					+ (fallback == Action.SKIPPED && settings.offlineFallback() == OfflineFallback.REORGANIZE
-							? " (not possible: ALLOW_PAGE_LOCKS = OFF)"
+							? environment.reorganize() ? " (not possible: ALLOW_PAGE_LOCKS = OFF)"
+									: " (not possible: " + environment.product() + " has no REORGANIZE)"
 							: ""));
 			return new IndexPlanItem(m, fallback, false, false, null, rule, reasons);
 		} else {
@@ -268,7 +296,8 @@ public final class IndexPlanner {
 	 */
 	static String onlineProblem(IndexEnvironment environment, IndexMeasurement m) {
 		if (!environment.online()) {
-			return "this edition has no online rebuild";
+			return environment.product() + " " + environment.majorVersion()
+					+ " has no online rebuild in this version or edition";
 		}
 		if (m.legacyLob()) {
 			return "the index has text, ntext or image data";
@@ -292,7 +321,7 @@ public final class IndexPlanner {
 			return "memory-optimized table";
 		}
 		if (m.disabled()) {
-			return "disabled index: REBUILD would enable it again";
+			return "disabled or invalid index: REBUILD would enable it again";
 		}
 		return switch (m.kind()) {
 		case HEAP -> "heap: not an index";

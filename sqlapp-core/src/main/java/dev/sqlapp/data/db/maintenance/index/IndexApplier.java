@@ -134,7 +134,7 @@ public class IndexApplier {
 
 	private void applyPolicy(Context context, IndexPolicy policy, List<TableIdentity> tables,
 			List<IndexPlanIssue> issues) throws SQLException {
-		String invalid = policy.invalidCombination();
+		String invalid = IndexPlanner.invalidSettings(policy, context.environment);
 		List<String> errors = new ArrayList<>(issues.stream().filter(i -> i.severity() == IndexPlanIssue.Severity.ERROR)
 				.map(IndexPlanIssue::message).toList());
 		if (invalid != null) {

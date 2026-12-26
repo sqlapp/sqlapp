@@ -23,18 +23,25 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.sql.SimpleSqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.CheckConstraint;
+import dev.sqlapp.data.schemas.ColumnPrivilege;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint;
 import dev.sqlapp.data.schemas.Function;
 import dev.sqlapp.data.schemas.RoutinePrivilege;
 import dev.sqlapp.data.schemas.Index;
+import dev.sqlapp.data.schemas.ObjectPrivilege;
 import dev.sqlapp.data.schemas.Operator;
 import dev.sqlapp.data.schemas.OperatorClass;
+import dev.sqlapp.data.schemas.Role;
+import dev.sqlapp.data.schemas.RoleMember;
+import dev.sqlapp.data.schemas.Rule;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Sequence;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.TableSpace;
 import dev.sqlapp.data.schemas.Trigger;
 import dev.sqlapp.data.schemas.Type;
 import dev.sqlapp.data.schemas.UniqueConstraint;
+import dev.sqlapp.data.schemas.User;
 import dev.sqlapp.data.schemas.View;
 
 public class PostgresSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
@@ -108,11 +115,30 @@ public class PostgresSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Function.class, SqlType.ALTER, PostgresAlterFunctionFactory.class);
 		registerSqlFactory(RoutinePrivilege.class, SqlType.GRANT, PostgresGrantRoutinePrivilegeFactory.class);
 		registerSqlFactory(RoutinePrivilege.class, SqlType.REVOKE, PostgresRevokeRoutinePrivilegeFactory.class);
+		registerSqlFactory(ObjectPrivilege.class, SqlType.GRANT, PostgresGrantObjectPrivilegeFactory.class);
+		registerSqlFactory(ObjectPrivilege.class, SqlType.REVOKE, PostgresRevokeObjectPrivilegeFactory.class);
+		registerSqlFactory(ColumnPrivilege.class, SqlType.GRANT, PostgresGrantColumnPrivilegeFactory.class);
+		registerSqlFactory(ColumnPrivilege.class, SqlType.REVOKE, PostgresRevokeColumnPrivilegeFactory.class);
+		registerSqlFactory(RoleMember.class, SqlType.GRANT, PostgresGrantRoleMemberFactory.class);
+		registerSqlFactory(RoleMember.class, SqlType.REVOKE, PostgresRevokeRoleMemberFactory.class);
+		// Cluster-wide objects
+		registerSqlFactory(Role.class, SqlType.CREATE, PostgresCreateRoleFactory.class);
+		registerSqlFactory(User.class, SqlType.CREATE, PostgresCreateUserFactory.class);
+		registerSqlFactory(TableSpace.class, SqlType.CREATE, PostgresCreateTableSpaceFactory.class);
+		// Rule
+		registerSqlFactory(Rule.class, SqlType.CREATE, PostgresCreateRuleFactory.class);
+		registerSqlFactory(Rule.class, SqlType.DROP, PostgresDropRuleFactory.class);
 		//
 		registerSqlFactory(Table.class, SqlType.DEFRAG, PostgresDefragTableFactory.class);
 		//
 		registerSqlFactory(Table.class, SqlType.DEFRAG_FULL, PostgresDefragFullTableFactory.class);
 		// Sequence
 		registerSqlFactory(Sequence.class, SqlType.SEQUENCE_NEXT_VALUES, PostgresSequenceNextValuesFactory.class);
+	}
+
+	/** A changed rule is dropped and created again. */
+	@Override
+	protected boolean replacedOnChange(final Object dbObject) {
+		return dbObject instanceof Rule || super.replacedOnChange(dbObject);
 	}
 }

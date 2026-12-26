@@ -62,6 +62,14 @@ public class PostgresCreateCatalogFactory extends CreateCatalogFactory {
 		return sql;
 	}
 
+	@Override
+	protected void addCreateDbObjectCollection(String propertyName,
+			dev.sqlapp.data.schemas.AbstractDbObjectCollection<?> collection, List<SqlOperation> sqlList) {
+		if (!PostgresClusterObjects.leftOut(collection, getSqlFactoryRegistry())) {
+			super.addCreateDbObjectCollection(propertyName, collection, sqlList);
+		}
+	}
+
 	private void move(List<SqlOperation> remaining, List<SqlOperation> target,
 			java.util.function.Predicate<SqlOperation> predicate) {
 		var iterator = remaining.iterator();

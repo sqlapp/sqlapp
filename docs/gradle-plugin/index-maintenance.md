@@ -14,9 +14,10 @@ where it can, resumable. An offline rebuild runs only when `allowedOperations`
 contains `INDEX_REBUILD_OFFLINE`. Index maintenance changes no index definition.
 It never passes `FILLFACTOR`, `PAD_INDEX` or `DATA_COMPRESSION`.
 
-Supported databases: SQL Server 2005 and later, and Azure SQL Database and
-Azure SQL Managed Instance. Every other database, including SQL Server 2000,
-is reported as `UNSUPPORTED`. The design is in
+Supported databases: SQL Server 2005 and later, Azure SQL Database, Azure SQL
+Managed Instance, and [PostgreSQL 10 and later](#postgresql). Every other
+database, including SQL Server 2000 and the products built on PostgreSQL, is
+reported as `UNSUPPORTED`. The design is in
 [database maintenance](../development/maintenance.md#index-maintenance).
 
 ## Minimal example
@@ -89,6 +90,36 @@ it is rebuilt online instead when that is possible, and skipped otherwise.
 
 sqlapp reads the edition and version when it runs. Each plan item gives the
 reason when a feature is not available.
+
+## PostgreSQL
+
+PostgreSQL uses the same policy, plan and apply, with these differences:
+
+- The database needs the `pgstattuple` extension (`CREATE EXTENSION pgstattuple`)
+  and the user the right to run `pgstatindex`, for example through the role
+  `pg_stat_scan_tables`. Without them the plan is `VALIDATION_FAILED` and an
+  apply is `NOT_APPLIED`.
+- Fragmentation is `leaf_fragmentation` of `pgstatindex`, page density is
+  `avg_leaf_density`, and the page count is the size of the whole index.
+  `pgstatindex` always reads the whole index, so `scanMode` changes nothing.
+  Only fragmentation decides: an index with few but well-ordered entries on its
+  pages has a low page density in the plan and is not rebuilt.
+- A rebuild is `REINDEX INDEX CONCURRENTLY` from PostgreSQL 12. PostgreSQL 10 and
+  11 have only the blocking `REINDEX INDEX`, which runs with `online: PREFERRED`
+  or `OFF` when `INDEX_REBUILD_OFFLINE` is allowed.
+- There is no `REORGANIZE`: an index from `reorganizeFrom` up to `rebuildFrom` is
+  `SKIPPED` with the reason. There is no resumable rebuild. A policy that sets
+  `maxDop`, `sortInTempdb` or `waitAtLowPriority` is an error.
+- A partitioned table stands for all its partitions. Name the partitioned table in
+  `tables`; the plan lists the index of each partition under its own name.
+- Only valid B-tree indexes are maintained. Other index methods, indexes of
+  exclusion constraints and invalid indexes are reported as `EXCLUDED`.
+- The user must own the tables, or have `MAINTAIN` on them from PostgreSQL 17.
+
+`REINDEX INDEX CONCURRENTLY` waits for older transactions. When it fails, for example
+at `statementTimeout` or the lock timeout, PostgreSQL keeps the old index and leaves an
+invalid one with the suffix `_ccnew` or `_ccold`. sqlapp reports it as `EXCLUDED` in
+the next plan and does not drop it; drop it yourself with `DROP INDEX CONCURRENTLY`.
 
 ## Planning
 

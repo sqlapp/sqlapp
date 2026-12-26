@@ -26,6 +26,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.postgres.sql.PostgresGrantObjectPrivilegeFactory;
 import dev.sqlapp.data.db.metadata.ObjectPrivilegeReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ObjectPrivilege;
@@ -55,6 +56,10 @@ public class PostgresObjectPrivilegeReader extends ObjectPrivilegeReader {
 		return result;
 	}
 
+	/**
+	 * The query leaves out collations: they have no privileges in PostgreSQL, and
+	 * information_schema lists them only for the SQL standard.
+	 */
 	protected SqlNode getSqlSqlNode(ProductVersionInfo productVersionInfo) {
 		return getSqlNodeCache().getString("objectPrivileges.sql");
 	}
@@ -69,6 +74,10 @@ public class PostgresObjectPrivilegeReader extends ObjectPrivilegeReader {
 		obj.setGranteeName(getString(rs, GRANTEE));
 		obj.setGrantable("YES".equals(getString(rs, IS_GRANTABLE)));
 		obj.setHierarchy("YES".equals(getString(rs, "WITH_HIERARCHY")));
+		String type = getString(rs, "object_type");
+		if (type != null && !"TABLE".equals(type)) {
+			obj.getSpecifics().put(PostgresGrantObjectPrivilegeFactory.OBJECT_TYPE, type);
+		}
 		return obj;
 	}
 }

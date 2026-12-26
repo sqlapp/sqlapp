@@ -11,6 +11,7 @@ FROM
 	  , t.privilege_type
 	  , t.is_grantable
 	  , t.with_hierarchy
+	  , 'TABLE' AS object_type
 	FROM information_schema.table_privileges t
 	WHERE 1=1
 	  /*if isNotEmpty(schemaName)*/
@@ -28,8 +29,9 @@ FROM
 		, udt.privilege_type
 		, udt.is_grantable
 		, 'NO' AS with_hierarchy
+		, udt.object_type
 	FROM information_schema.role_usage_grants udt
-	WHERE 1=1
+	WHERE udt.object_type <> 'COLLATION'
 	  /*if isNotEmpty(schemaName)*/
 	  AND udt.object_schema IN /*schemaName*/('%')
 	  /*end*/

@@ -664,7 +664,7 @@ housekeeping:
    二重に更新しません。
 5. 実行記録の**後片付け**。
 6. 索引と統計の**対象データベースの追加**: PostgreSQL(`ANALYZE`、12 以降の
-   `REINDEX ... CONCURRENTLY`、`pgstattuple` 拡張による断片化)、Db2
+   `REINDEX ... CONCURRENTLY`、`pgstattuple` 拡張による断片化。索引は 2026-12-26 に実装済み)、Db2
    (`REORG INDEXES ... CLEANUP` または完全な `REORG INDEXES`、`RUNSTATS`)、Oracle
    (`COALESCE` または `REBUILD ONLINE`、`DBMS_STATS`)。
 

@@ -5,6 +5,19 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## PostgreSQL のルール、ロール、表領域 {#postgresql-rules-roles-and-tablespaces}
+
+- PostgreSQL のスキーマの SQL はルールも作成します。スキーマの差分は、ルールを追加、置換、削除
+  します。`DROP RULE` は表の名前を指定します。
+- `Rule` は、表と名前の組で識別します。2 つの表にある同じ名前のルールが互いを置き換えることは
+  なくなり、ビューのルールも `tableName` を保持します。
+- PostgreSQL と、それをもとにした製品のカタログの SQL は、クラスタ全体に属するロール、ユーザー、
+  表領域を含みません。カタログの差分が `DROP ROLE`、`DROP USER`、`DROP TABLESPACE` を生成する
+  こともなくなりました。SQL は、ロール、ユーザー、表領域そのものから生成してください。
+- PostgreSQL のロールのリーダーは、有効期限を `rolvaliduntil` ではなく `valid until` に保存します。
+  ユーザーのリーダーは、設定を `useconfig` ではなく `config` に保存します。以前の Schema XML と
+  比較する前に、メタデータを読み直してください。
+
 ## 自動コミットを維持するドライバーでのsqlapp-jdbcの書き込み {#sqlapp-jdbc-writes-on-drivers-that-keep-auto-commit}
 
 DatabricksのJDBCドライバーのように、クライアントが自動コミットを無効にした後も接続が自動コミットを報告する場合、

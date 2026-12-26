@@ -21,6 +21,7 @@ package dev.sqlapp.data.db.dialect.postgres.metadata;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.SchemaReader;
+import dev.sqlapp.data.db.metadata.TableSpaceReader;
 
 /**
  * Postgres 9.2 以降のカタログ読み込み
@@ -37,6 +38,11 @@ public class Postgres92CatalogReader extends Postgres91CatalogReader {
 	@Override
 	protected SchemaReader newSchemaReader() {
 		return new Postgres92SchemaReader(this.getDialect());
+	}
+
+	@Override
+	protected TableSpaceReader newTableSpaceReader() {
+		return new Postgres92TableSpaceReader(this.getDialect());
 	}
 
 }

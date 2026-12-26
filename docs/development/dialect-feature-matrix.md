@@ -27,7 +27,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 
 | Dialect | OK | Partial / Read / Gen | TODO | N/A | ? |
 |---|--:|--:|--:|--:|--:|
-| **PostgreSQL** | 41 | 7 | 1 | 1 | 0 |
+| **PostgreSQL** | 49 | 0 | 0 | 1 | 0 |
 | Aurora PostgreSQL | 40 | 7 | 2 | 1 | 0 |
 | AlloyDB | 40 | 7 | 2 | 1 | 0 |
 | EDB EPAS | 40 | 7 | 2 | 1 | 0 |
@@ -105,7 +105,7 @@ HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table cons
 
 | Dialect | View | Materialized view | Function | Procedure | Trigger | Sequence | Domain | User-defined type | Rule | Operator / class |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
+| **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora PostgreSQL | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
 | AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
 | EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
@@ -139,7 +139,7 @@ HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table cons
 | DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | TODO | N/A | N/A |
 | Access (MDB) | Read | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
-PostgreSQL procedures are read and generated through the `Function` model (`ROUTINE_KIND=PROCEDURE`). PostgreSQL rules are read and dropped, but no `CREATE RULE` factory is registered. DuckDB `CREATE TYPE` enums and Firebird, Db2 for z/OS and Db2 for i distinct types are modeled as domains. Phoenix and Access values from the generic JDBC readers (`Jdbc*Reader`) are not counted, except Phoenix functions. The CockroachDB registry inherits the PostgreSQL trigger and domain factories, but the dialect does not read those objects, so they are not counted.
+PostgreSQL procedures are read and generated through the `Function` model (`ROUTINE_KIND=PROCEDURE`). PostgreSQL rules are recreated from their complete definition. The derived products inherit the `CREATE RULE` factory, but keep `Read` because it is not confirmed on them. DuckDB `CREATE TYPE` enums and Firebird, Db2 for z/OS and Db2 for i distinct types are modeled as domains. Phoenix and Access values from the generic JDBC readers (`Jdbc*Reader`) are not counted, except Phoenix functions. The CockroachDB registry inherits the PostgreSQL trigger and domain factories, but the dialect does not read those objects, so they are not counted.
 
 ## Objects PostgreSQL does not have
 
@@ -185,7 +185,7 @@ PostgreSQL procedures are read and generated through the `Function` model (`ROUT
 
 | Dialect | Role | Role membership | User | Object privilege | Column privilege | Routine privilege | Tablespace | Server settings |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| **PostgreSQL** | Read | Read | Read | Read | Read | OK | Read | OK |
+| **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora PostgreSQL | Read | Read | Read | Read | Read | OK | Read | OK |
 | AlloyDB | Read | Read | Read | Read | Read | OK | Read | OK |
 | EDB EPAS | Read | Read | Read | Read | Read | OK | Read | OK |
@@ -219,7 +219,7 @@ PostgreSQL procedures are read and generated through the `Function` model (`ROUT
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
-Object privileges are read on PostgreSQL, but only routine privileges have `GRANT` / `REVOKE` generation. `Gen` for Aurora MySQL, MariaDB and OceanBase routine privileges means that the inherited MySQL generator exists without a reader.
+On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` statements of roles, users and tablespaces are generated from the objects themselves, not by the SQL of a whole catalog; see the [module README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces). The derived products inherit these factories, but keep `Read` because they are not confirmed on them. `Gen` for Aurora MySQL, MariaDB and OceanBase routine privileges means that the inherited MySQL generator exists without a reader.
 
 ## Data transfer and Transform
 
@@ -265,7 +265,7 @@ Object privileges are read on PostgreSQL, but only routine privileges have `GRAN
 
 | Dialect | Create partitions | Move default rows | Detach | Archive detached | Drop detached table | Drop / move directly | Row purge | Index maintenance | Slow query report |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| **PostgreSQL** | OK | OK | OK | OK | OK | — | OK | TODO | OK |
+| **PostgreSQL** | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | Aurora PostgreSQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | AlloyDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | EDB EPAS | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
@@ -359,6 +359,8 @@ These have no shared Schema model or SPI, so they are not compared with other di
 
 ## Gaps on PostgreSQL itself
 
-- `CREATE RULE` generation from the shared `Rule` model.
-- `GRANT` / `REVOKE` for object and column privileges, and DDL for roles, role membership, users and tablespaces.
-- Index maintenance (`createIndexMaintenanceSupport()`), which only SQL Server implements.
+Every compared feature is implemented. These parts remain:
+
+- `ALTER` statements for changed roles, users and tablespaces.
+- Reading privileges that `information_schema` does not list: `SELECT` and `UPDATE` on sequences, `MAINTAIN`, and privileges on schemas, databases and tablespaces.
+- Statistics maintenance, which no dialect implements yet.

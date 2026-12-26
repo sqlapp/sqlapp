@@ -1,15 +1,15 @@
 SELECT
   current_database() AS catalog_name
-, grt.rolname AS grantor
+, grt.rolname AS grantor_name
 , gep.rolname AS grantee
 , grp.rolname AS role_name
-, am.admin_option
+, am.*
 FROM pg_catalog.pg_auth_members am
-INNER JOIN pg_catalog.pg_authid grp
+INNER JOIN pg_catalog.pg_roles grp
   ON (am.roleid=grp.oid)
-INNER JOIN pg_catalog.pg_authid gep
+INNER JOIN pg_catalog.pg_roles gep
   ON (am.member=gep.oid)
-INNER JOIN pg_catalog.pg_authid grt
+LEFT OUTER JOIN pg_catalog.pg_roles grt
   ON (am.grantor=grt.oid)
 WHERE 1=1
   /*if isNotEmpty(grantee) */
