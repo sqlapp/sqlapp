@@ -129,9 +129,17 @@ opt-in with `tidb.readExtendedTableOptions=true`. Review the
   extends `ImportException` (with `Reason.VALIDATION`), and `DdlRiskFileException`
   extends `CommandException`. `ExportException.partialFile` and
   `BulkInputException.errors` are now `transient`.
-- `AbstractCommand.initializeContext()` no longer overwrites explicit caller
-  context entries (including explicit `null` values) with environment variables
-  or JVM system properties.
+- `AbstractCommand.initializeContext()` no longer imports all environment
+  variables or JVM system properties into the command context. Only
+  `SQLAPP_PARAM_<name>` environment variables and `-Dsqlapp.param.<name>`
+  system properties are imported automatically (precedence: explicit caller
+  context, including explicit `null`, `>` `sqlapp.param.*` `>`
+  `SQLAPP_PARAM_*`). Pass other values explicitly via
+  `command.getContext().put(...)` (or `parameters` in Gradle).
+- `DataSourceConfigFiles` now resolves `${VAR}` and `${VAR:default}`
+  placeholders in string values when applying settings (JVM system properties
+  take precedence over environment variables; unset variables without a default
+  fail fast; escape literal placeholders with `\${...}`).
 - `SqlOperation`, `Converter`, `Converters`, `BulkOption`, `BulkUpsertOption`,
   `BulkMigrationCheckpoint`, `BulkMigrationRepairOption`,
   `BulkMigrationRetryOption`, `ChunkedBulkMigrationOption`, `GeneratedKeyInfo`,

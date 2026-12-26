@@ -33,11 +33,13 @@ import tools.jackson.core.type.TypeReference;
  * <p>
  * The password can be given directly as {@code password}, or indirectly as
  * {@code passwordEnv}: the name of an environment variable that holds it.
- * {@code dataSource.*} and {@code dataSourceProperties.*} keys (or nested maps)
- * become JDBC driver properties. {@code dialect.*} keys (or a nested
- * {@code dialect} map) are sqlapp dialect options such as
- * {@code dialect.oracle.maxStringSize: STANDARD}; see
- * {@link #dialectOptions(Map)}.
+ * String values in settings files may also reference placeholders
+ * {@code ${VAR}} or {@code ${VAR:default}}, resolved when applying settings
+ * (escape a literal placeholder with {@code \${VAR}}). {@code dataSource.*} and
+ * {@code dataSourceProperties.*} keys (or nested maps) become JDBC driver
+ * properties. {@code dialect.*} keys (or a nested {@code dialect} map) are
+ * sqlapp dialect options such as {@code dialect.oracle.maxStringSize: STANDARD};
+ * see {@link #dialectOptions(Map)}.
  */
 public final class DataSourceConfigFiles {
 	/** Setting naming the environment variable that holds the password. */
@@ -84,11 +86,72 @@ public final class DataSourceConfigFiles {
 	}
 
 	/**
+	 * Lookup that resolves JVM system properties first and falls back to
+	 * environment variables.
+	 */
+	public static Function<String, String> systemLookup() {
+		return name -> {
+			final String prop = System.getProperty(name);
+			return prop != null ? prop : System.getenv(name);
+		};
+	}
+
+	/**
+	 * Resolves {@code ${VAR}} and {@code ${VAR:default}} placeholders in a single
+	 * pass using {@code lookup}. Resolved values are not re-expanded. Use
+	 * {@code \${...}} for a literal {@code ${...}}.
+	 *
+	 * @throws IllegalArgumentException when a placeholder is malformed or refers
+	 *                                  to an unset variable without a default
+	 */
+	public static String resolvePlaceholders(final String value, final Function<String, String> lookup) {
+		if (value == null || value.indexOf("${") < 0)
+			return value;
+		final Function<String, String> resolver = lookup == null ? name -> null : lookup;
+		final var out = new StringBuilder(value.length());
+		int i = 0;
+		while (i < value.length()) {
+			if (value.charAt(i) == '\\' && i + 2 < value.length() && value.charAt(i + 1) == '$'
+					&& value.charAt(i + 2) == '{') {
+				out.append("${");
+				i += 3;
+				continue;
+			}
+			if (value.charAt(i) == '$' && i + 1 < value.length() && value.charAt(i + 1) == '{') {
+				final int end = value.indexOf('}', i + 2);
+				if (end < 0)
+					throw new IllegalArgumentException("Unclosed placeholder in data source setting.");
+				final String expr = value.substring(i + 2, end);
+				final int colon = expr.indexOf(':');
+				final String name = (colon < 0 ? expr : expr.substring(0, colon)).trim();
+				if (name.isEmpty())
+					throw new IllegalArgumentException("Empty placeholder name in data source setting.");
+				final String resolved = resolver.apply(name);
+				if (resolved != null) {
+					out.append(resolved);
+				} else if (colon >= 0) {
+					out.append(expr.substring(colon + 1));
+				} else {
+					throw new IllegalArgumentException(
+							"Environment variable or system property " + name + " referenced by placeholder is not set.");
+				}
+				i = end + 1;
+				continue;
+			}
+			out.append(value.charAt(i));
+			i++;
+		}
+		return out.toString();
+	}
+
+	/**
 	 * The password: from the environment variable named by {@code passwordEnv} when
-	 * that setting is present, otherwise the {@code password} setting, or null.
+	 * that setting is present, otherwise the {@code password} setting (with
+	 * placeholders resolved), or null.
 	 *
 	 * @throws IllegalArgumentException when {@code passwordEnv} names an unset
-	 *                                  variable
+	 *                                  variable or a placeholder in {@code password}
+	 *                                  cannot be resolved
 	 */
 	public static String password(final Map<String, Object> settings, final Function<String, String> environment) {
 		final String variable = get(settings, PASSWORD_ENV);
@@ -99,16 +162,17 @@ public final class DataSourceConfigFiles {
 						"Environment variable " + variable.trim() + " named by passwordEnv is not set.");
 			return value;
 		}
-		return get(settings, PASSWORD);
+		return resolvePlaceholders(get(settings, PASSWORD), environment);
 	}
 
 	/**
-	 * Applies the settings to a HikariCP configuration, resolving the password.
-	 * Setting names HikariCP does not know are skipped, as earlier versions did,
-	 * and returned so the caller can report them.
+	 * Applies the settings to a HikariCP configuration, resolving placeholders and
+	 * the password. Setting names HikariCP does not know are skipped, as earlier
+	 * versions did, and returned so the caller can report them.
 	 *
 	 * @return unknown setting names, in file order
 	 * @throws IllegalArgumentException for an unset password environment variable
+	 *                                  or unresolved placeholder
 	 */
 	public static List<String> applyTo(final HikariConfig config, final Map<String, Object> settings,
 			final Function<String, String> environment) {
@@ -116,13 +180,14 @@ public final class DataSourceConfigFiles {
 		for (final var entry : settings.entrySet()) {
 			final String key = entry.getKey();
 			final String lower = key.toLowerCase(Locale.ROOT);
-			final Object value = entry.getValue();
+			final Object rawValue = entry.getValue();
 			if (lower.equals(PASSWORD_ENV.toLowerCase(Locale.ROOT)) || lower.equals(PASSWORD))
 				continue;
-			if (value == null)
+			if (rawValue == null)
 				continue;
 			if (lower.startsWith(DIALECT_PREFIX))
 				continue;
+			final Object value = rawValue instanceof String s ? resolvePlaceholders(s, environment) : rawValue;
 			if (lower.startsWith("datasource.") || lower.startsWith("datasourceproperties.")) {
 				config.addDataSourceProperty(key.substring(key.indexOf('.') + 1), value);
 			} else if (lower.startsWith("healthcheckproperties.")) {
@@ -151,6 +216,22 @@ public final class DataSourceConfigFiles {
 			final String key = entry.getKey();
 			if (entry.getValue() != null && key.toLowerCase(Locale.ROOT).startsWith(DIALECT_PREFIX))
 				options.put(key.substring(DIALECT_PREFIX.length()), entry.getValue().toString());
+		}
+		return options;
+	}
+
+	/**
+	 * Same as {@link #dialectOptions(Map)}, resolving {@code ${VAR}} and
+	 * {@code ${VAR:default}} placeholders in option values with {@code lookup}.
+	 */
+	public static Map<String, String> dialectOptions(final Map<String, Object> settings,
+			final Function<String, String> lookup) {
+		final var options = new LinkedHashMap<String, String>();
+		for (final var entry : settings.entrySet()) {
+			final String key = entry.getKey();
+			if (entry.getValue() != null && key.toLowerCase(Locale.ROOT).startsWith(DIALECT_PREFIX))
+				options.put(key.substring(DIALECT_PREFIX.length()),
+						resolvePlaceholders(entry.getValue().toString(), lookup));
 		}
 		return options;
 	}

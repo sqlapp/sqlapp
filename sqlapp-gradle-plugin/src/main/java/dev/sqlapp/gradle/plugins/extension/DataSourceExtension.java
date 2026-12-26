@@ -67,7 +67,8 @@ public abstract class DataSourceExtension {
 		final var options = new LinkedHashMap<String, String>();
 		if (!getProperties().isEmpty()) {
 			options.putAll(DataSourceConfigFiles.dialectOptions(DataSourceConfigFiles
-					.read(getProperties().getFiles().stream().map(java.io.File::toPath).toList())));
+					.read(getProperties().getFiles().stream().map(java.io.File::toPath).toList()),
+					DataSourceConfigFiles.systemLookup()));
 		}
 		options.putAll(getDialectOptions().getOrElse(Map.of()));
 		return options;
@@ -291,7 +292,7 @@ public abstract class DataSourceExtension {
 			// Shared with the desktop application: same formats, merge order and errors.
 			final var unknown = DataSourceConfigFiles.applyTo(config,
 					DataSourceConfigFiles.read(getProperties().getFiles().stream().map(java.io.File::toPath).toList()),
-					System::getenv);
+					DataSourceConfigFiles.systemLookup());
 			if (!unknown.isEmpty())
 				org.gradle.api.logging.Logging.getLogger(DataSourceExtension.class).warn(
 						"Ignored unknown data source setting(s): {}. Use HikariCP names such as jdbcUrl, username or passwordEnv.",

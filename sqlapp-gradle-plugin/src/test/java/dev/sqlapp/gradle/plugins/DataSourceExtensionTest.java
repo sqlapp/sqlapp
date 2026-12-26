@@ -53,4 +53,40 @@ class DataSourceExtensionTest {
 		final var failure = assertThrows(IllegalArgumentException.class, missing::toConfig);
 		assertTrue(failure.getMessage().contains("not found"), failure.getMessage());
 	}
+
+	@Test
+	void resolvesPlaceholdersInSettingsFilesFromSystemProperties() throws Exception {
+		final String urlProp = "sqlapp.test.ds.url";
+		final String dialectProp = "sqlapp.test.ds.oracle.maxStringSize";
+		final String prevUrl = System.getProperty(urlProp);
+		final String prevDialect = System.getProperty(dialectProp);
+		System.setProperty(urlProp, "jdbc:hsqldb:mem:placeholder");
+		System.setProperty(dialectProp, "EXTENDED");
+		try {
+			final var yaml = Files.writeString(directory.resolve("placeholder.yaml"), """
+					jdbcUrl: "${sqlapp.test.ds.url}"
+					username: "${sqlapp.test.ds.unsetUser:sa}"
+					dialect:
+					  oracle:
+					    maxStringSize: "${sqlapp.test.ds.oracle.maxStringSize:STANDARD}"
+					""");
+			final var extension = extension();
+			extension.properties(yaml.toFile());
+			final var config = extension.toConfig();
+			assertEquals("jdbc:hsqldb:mem:placeholder", config.getJdbcUrl());
+			assertEquals("sa", config.getUsername());
+			assertEquals("EXTENDED", extension.resolveDialectOptions().get("oracle.maxStringSize"));
+		} finally {
+			if (prevUrl == null) {
+				System.clearProperty(urlProp);
+			} else {
+				System.setProperty(urlProp, prevUrl);
+			}
+			if (prevDialect == null) {
+				System.clearProperty(dialectProp);
+			} else {
+				System.setProperty(dialectProp, prevDialect);
+			}
+		}
+	}
 }

@@ -108,8 +108,16 @@ TiDB のパーティション保守と行パージには安定した対象識別
   `ImportException` を(`Reason.VALIDATION` で)、`DdlRiskFileException` は `CommandException` を
   継承するようになりました。`ExportException.partialFile` と `BulkInputException.errors` は
   `transient` になりました。
-- `AbstractCommand.initializeContext()` は、呼び出し元が明示したコンテキストの値(明示した
-  `null` を含む)を、環境変数や JVM のシステムプロパティで上書きしなくなりました。
+- `AbstractCommand.initializeContext()` は、すべての環境変数や JVM のシステムプロパティを
+  コマンドコンテキストへ自動注入しなくなりました。自動取り込みされるのは
+  `SQLAPP_PARAM_<name>` 環境変数と `-Dsqlapp.param.<name>` システムプロパティのみです
+  (優先順位は明示的なコンテキスト値(明示 `null` を含む) `>` `sqlapp.param.*` `>`
+  `SQLAPP_PARAM_*`)。その他の値は `command.getContext().put(...)`(Gradle では
+  `parameters`)で明示的に渡してください。
+- `DataSourceConfigFiles` は、設定適用時に文字列値内の `${VAR}` および
+  `${VAR:default}` プレースホルダーを解決するようになりました(JVM システムプロパティが
+  環境変数より優先され、デフォルトなしの未設定変数はエラーで停止します。リテラルは
+  `\${...}` でエスケープします)。
 - `SqlOperation`、`Converter`、`Converters`、`BulkOption`、`BulkUpsertOption`、
   `BulkMigrationCheckpoint`、`BulkMigrationRepairOption`、`BulkMigrationRetryOption`、
   `ChunkedBulkMigrationOption`、`GeneratedKeyInfo`、`AbstractDto`(`ParameterDefinition`)、

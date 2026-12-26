@@ -21,8 +21,6 @@ moved to [Migration TODO history](TODO-history.md).
 - [ ] Confirm the boolean property naming rule with the maintainer: `Boolean getX`
   for nullable tri-state values (`getReadOnly`, `getStable`) vs. `boolean isX`
   for two-state values (`isCompression`, `isUnlogged`).
-- [ ] Decide whether all environment variables should remain visible to MVEL and
-  SQL templates in `AbstractCommand.initializeContext()`.
 - [ ] Verify Gradle Configuration Cache when a build explicitly customizes
   `jsonConverter`, `yamlConverter`, `tomlConverter` or `converters.put(...)`.
 

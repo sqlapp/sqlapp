@@ -19,16 +19,18 @@
 package dev.sqlapp.data.db.command;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
+import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
 
 class AbstractCommandContextTest {
 
-	private static final class RecordingCommand extends AbstractCommand {
+	private static class RecordingCommand extends AbstractCommand {
 		private Map<String, Object> seen;
 
 		@Override
@@ -41,23 +43,24 @@ class AbstractCommandContextTest {
 	}
 
 	@Test
-	void explicitContextValuesWinOverSystemPropertiesAndEnvironment() {
-		String propKey = "sqlapp.test.context.precedence";
+	void unprefixedEnvironmentVariablesAndSystemPropertiesAreNotPopulated() {
+		String propKey = "sqlapp.test.context.not.populated";
 		String previous = System.getProperty(propKey);
 		System.setProperty(propKey, "from-sysprop");
 		try {
-			String envKey = System.getenv().keySet().stream().findFirst().orElse(null);
+			String envKey = System.getenv().keySet().stream()
+					.filter(k -> !k.startsWith(AbstractCommand.CONTEXT_ENV_PREFIX))
+					.findFirst()
+					.orElse(null);
 
 			RecordingCommand command = new RecordingCommand();
-			command.getContext().put(propKey, "from-caller");
-			if (envKey != null) {
-				command.getContext().put(envKey, "caller-env-override");
-			}
 			command.run();
 
-			assertEquals("from-caller", command.getContext().get(propKey));
+			assertFalse(command.getContext().containsKey(propKey));
+			assertFalse(command.seen.containsKey(propKey));
 			if (envKey != null) {
-				assertEquals("caller-env-override", command.getContext().get(envKey));
+				assertFalse(command.getContext().containsKey(envKey));
+				assertFalse(command.seen.containsKey(envKey));
 			}
 		} finally {
 			if (previous == null) {
@@ -69,43 +72,73 @@ class AbstractCommandContextTest {
 	}
 
 	@Test
-	void explicitNullContextValueIsNotOverwritten() {
-		String propKey = "sqlapp.test.context.explicit.null";
-		String previous = System.getProperty(propKey);
-		System.setProperty(propKey, "from-sysprop");
+	void prefixedSystemPropertyPopulatesContextAndRespectsExplicitCallerValues() {
+		String suffixKey = "schemaNameSuffix";
+		String nullKey = "nullableParam";
+		String fullSuffixProp = AbstractCommand.CONTEXT_PROPERTY_PREFIX + suffixKey;
+		String fullNullProp = AbstractCommand.CONTEXT_PROPERTY_PREFIX + nullKey;
+		String previousSuffix = System.getProperty(fullSuffixProp);
+		String previousNull = System.getProperty(fullNullProp);
+		System.setProperty(fullSuffixProp, "_from_sysprop");
+		System.setProperty(fullNullProp, "should-not-overwrite");
 		try {
-			RecordingCommand command = new RecordingCommand();
-			command.getContext().put(propKey, null);
-			command.run();
+			RecordingCommand defaultCommand = new RecordingCommand();
+			defaultCommand.run();
+			assertEquals("_from_sysprop", defaultCommand.getContext().get(suffixKey));
+			assertEquals("_from_sysprop", defaultCommand.seen.get(suffixKey));
 
-			assertTrue(command.getContext().containsKey(propKey));
-			assertNull(command.getContext().get(propKey));
+			RecordingCommand explicitCommand = new RecordingCommand();
+			explicitCommand.getContext().put(suffixKey, "_from_caller");
+			explicitCommand.getContext().put(nullKey, null);
+			explicitCommand.run();
+			assertEquals("_from_caller", explicitCommand.getContext().get(suffixKey));
+			assertTrue(explicitCommand.getContext().containsKey(nullKey));
+			assertNull(explicitCommand.getContext().get(nullKey));
+			assertEquals("<NULL>", explicitCommand.seen.get(nullKey));
 		} finally {
-			if (previous == null) {
-				System.clearProperty(propKey);
+			if (previousSuffix == null) {
+				System.clearProperty(fullSuffixProp);
 			} else {
-				System.setProperty(propKey, previous);
+				System.setProperty(fullSuffixProp, previousSuffix);
+			}
+			if (previousNull == null) {
+				System.clearProperty(fullNullProp);
+			} else {
+				System.setProperty(fullNullProp, previousNull);
 			}
 		}
 	}
 
 	@Test
-	void systemPropertiesPopulateWhenNotSetByCaller() {
-		String propKey = "sqlapp.test.context.default.sysprop";
-		String previous = System.getProperty(propKey);
-		System.setProperty(propKey, "from-sysprop");
-		try {
-			RecordingCommand command = new RecordingCommand();
-			command.run();
+	void prefixedEnvironmentAndSystemPropertiesFollowPrecedenceAndIgnoreUnprefixed() {
+		Map<String, String> env = Map.of(
+				"AWS_SECRET_ACCESS_KEY", "do-not-expose",
+				"SQLAPP_PARAM_", "empty-name-ignored",
+				"SQLAPP_PARAM_envOnly", "from-env",
+				"SQLAPP_PARAM_both", "from-env",
+				"SQLAPP_PARAM_callerWins", "from-env");
+		Properties props = new Properties();
+		props.setProperty("unrelated.prop", "do-not-expose");
+		props.setProperty("sqlapp.param.", "empty-name-ignored");
+		props.setProperty("sqlapp.param.propOnly", "from-prop");
+		props.setProperty("sqlapp.param.both", "from-prop");
+		props.setProperty("sqlapp.param.callerWins", "from-prop");
 
-			assertEquals("from-sysprop", command.getContext().get(propKey));
-			assertEquals("from-sysprop", command.seen.get(propKey));
-		} finally {
-			if (previous == null) {
-				System.clearProperty(propKey);
-			} else {
-				System.setProperty(propKey, previous);
+		RecordingCommand command = new RecordingCommand() {
+			@Override
+			protected void initializeContext() {
+				initializeContext(env, props);
 			}
-		}
+		};
+		command.getContext().put("callerWins", "from-caller");
+		command.run();
+
+		assertFalse(command.getContext().containsKey("AWS_SECRET_ACCESS_KEY"));
+		assertFalse(command.getContext().containsKey("unrelated.prop"));
+		assertFalse(command.getContext().containsKey(""));
+		assertEquals("from-env", command.getContext().get("envOnly"));
+		assertEquals("from-prop", command.getContext().get("propOnly"));
+		assertEquals("from-prop", command.getContext().get("both"));
+		assertEquals("from-caller", command.getContext().get("callerWins"));
 	}
 }

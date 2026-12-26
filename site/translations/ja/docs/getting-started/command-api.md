@@ -151,7 +151,7 @@ command.setCloseDataSource(true);
 
 ## 環境とコンテキストの値 {#environment-and-context-values}
 
-実行前に、`AbstractCommand` は環境変数と JVM システム プロパティを使用してコンテキストを初期化します。明示的なコマンド コンテキスト パラメーターは、プレースホルダーまたは式をサポートするコマンドで使用できます。
+`AbstractCommand` は、実行前に sqlapp 固有プレフィックスを持つ環境変数(`SQLAPP_PARAM_<name>`)と JVM システム プロパティ(`-Dsqlapp.param.<name>=...`)のみをコンテキストに取り込みます。一般的な環境変数やシステム プロパティは 2-way SQL や MVEL 式に自動公開されません。優先順位は、明示的なコンテキスト値(`command.getContext().put(...)`(明示的な `null` を含む)や Gradle の `parameters`) `>` `sqlapp.param.*` `>` `SQLAPP_PARAM_*` です。
 
 生成されたファイル、ログ、または例外メッセージに資格情報を含めないでください。アプリケーションの DataSource 構成またはそのシークレット プロバイダーを介してそれらを渡します。コマンド API は、Gradle プラグインの DataSource プロパティ ファイルをロードしません。ファイル読み込みの利便性は Gradle `DataSourceExtension` に属します。
 

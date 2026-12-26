@@ -200,9 +200,13 @@ threads.
 
 ## Environment and context values
 
-Before execution, `AbstractCommand` initializes its context with environment
-variables and JVM system properties. Explicit command context parameters can
-be used by commands that support placeholders or expressions.
+`AbstractCommand` imports only sqlapp-prefixed environment variables
+(`SQLAPP_PARAM_<name>`) and JVM system properties (`-Dsqlapp.param.<name>=...`)
+into its context before execution; general environment variables and system
+properties are not exposed to 2-way SQL or MVEL expressions. Precedence is
+explicit caller context (`command.getContext().put(...)`, including explicit
+`null`, or `parameters` on a Gradle task or extension) `>`
+`sqlapp.param.*` `>` `SQLAPP_PARAM_*`.
 
 Do not place credentials into generated files, logs, or exception messages.
 Pass them through the application DataSource configuration or its secret

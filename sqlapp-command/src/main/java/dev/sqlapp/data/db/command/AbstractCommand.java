@@ -22,6 +22,7 @@ package dev.sqlapp.data.db.command;
 import java.io.PrintStream;
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.Properties;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -64,6 +65,10 @@ public abstract class AbstractCommand
 	protected static final String LOG_SEPARATOR_END = " |=============>>";
 	protected static final String MESSAGE_SEPARATOR_START = "----| ";
 	protected static final String MESSAGE_SEPARATOR_END = " |----";
+	/** Environment variable prefix imported into {@link #getContext()} by default. */
+	public static final String CONTEXT_ENV_PREFIX = "SQLAPP_PARAM_";
+	/** JVM system property prefix imported into {@link #getContext()} by default. */
+	public static final String CONTEXT_PROPERTY_PREFIX = "sqlapp.param.";
 
 	/**
 	 * 処理を行い、例外を処理します
@@ -102,12 +107,42 @@ public abstract class AbstractCommand
 		initializeContext();
 	}
 
+	/**
+	 * Populates default command context entries before {@link #doRun()} from
+	 * sqlapp-prefixed environment variables ({@value #CONTEXT_ENV_PREFIX}) and
+	 * JVM system properties ({@value #CONTEXT_PROPERTY_PREFIX}).
+	 * <p>
+	 * Unprefixed environment variables and system properties are not imported.
+	 * Precedence is explicit caller context (including explicit {@code null})
+	 * {@code >} {@code sqlapp.param.*} {@code >} {@code SQLAPP_PARAM_*}.
+	 */
 	protected void initializeContext() {
-		Map<String, Object> defaults = CommonUtils.linkedMap();
-		defaults.putAll(System.getenv());
-		System.getProperties().forEach((k, v) -> {
-			defaults.put(converters.convertString(k), converters.convertString(v));
-		});
+		initializeContext(System.getenv(), System.getProperties());
+	}
+
+	/**
+	 * Populates command context defaults from the given environment and system
+	 * properties using {@link #CONTEXT_ENV_PREFIX} and
+	 * {@link #CONTEXT_PROPERTY_PREFIX}.
+	 */
+	protected void initializeContext(final Map<String, String> environment, final Properties systemProperties) {
+		final Map<String, Object> defaults = CommonUtils.linkedMap();
+		if (environment != null) {
+			environment.forEach((k, v) -> {
+				if (k != null && k.startsWith(CONTEXT_ENV_PREFIX) && k.length() > CONTEXT_ENV_PREFIX.length()) {
+					defaults.put(k.substring(CONTEXT_ENV_PREFIX.length()), v);
+				}
+			});
+		}
+		if (systemProperties != null) {
+			systemProperties.forEach((k, v) -> {
+				final String key = converters.convertString(k);
+				if (key != null && key.startsWith(CONTEXT_PROPERTY_PREFIX)
+						&& key.length() > CONTEXT_PROPERTY_PREFIX.length()) {
+					defaults.put(key.substring(CONTEXT_PROPERTY_PREFIX.length()), converters.convertString(v));
+				}
+			});
+		}
 		defaults.forEach((k, v) -> {
 			if (!context.containsKey(k)) {
 				context.put(k, v);

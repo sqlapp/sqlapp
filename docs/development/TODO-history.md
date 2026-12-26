@@ -270,11 +270,14 @@ Confirmed defects (highest priority):
   `getConnection()` failed, even with `closeDataSource = false`. It now calls the
   selected release handler, and a failure of that handler no longer replaces the
   connection failure (2026-12-26, `ConnectionAcquisitionFailureTest`).
-- [x] `AbstractCommand.initializeContext()` runs at the start of `run()` and
-  no longer overwrites context values set by the caller (including explicit
-  `null` values) with environment variables or JVM system properties; precedence
-  is now caller > JVM system properties > environment variables (2026-12-26,
-  `AbstractCommandContextTest`).
+- [x] `AbstractCommand.initializeContext()` no longer imports unprefixed
+  environment variables or JVM system properties into the command context; only
+  `SQLAPP_PARAM_<name>` environment variables and `-Dsqlapp.param.<name>`
+  system properties are imported automatically with precedence caller (including
+  explicit `null`) > `sqlapp.param.*` > `SQLAPP_PARAM_*`. `DataSourceConfigFiles`
+  also resolves `${VAR}` / `${VAR:default}` placeholders against system
+  properties and environment variables when applying settings
+  (2026-12-27, `AbstractCommandContextTest`, `DataSourceConfigFilesTest`).
 - [x] Five bundled HTML assets normalized to LF (`NOTICE.txt`,
   `prism/9000.0.1/LICENSE`, and `LICENSE`, `highlight.min.js` and
   `styles/github.min.css` of `highlight.js/11.11.1`) so their hashes match

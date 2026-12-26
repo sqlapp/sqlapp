@@ -64,8 +64,8 @@ final class PlanningJdbc {
 			// The form owns endpoint and credentials; the file supplies everything else.
 			final var settings = new java.util.LinkedHashMap<>(DataSourceConfigFiles.read(spec.settingsFile()));
 			settings.keySet().removeIf(key -> FORM_KEYS.contains(key.toLowerCase(java.util.Locale.ROOT)));
-			DataSourceConfigFiles.applyTo(configuration, settings, name -> null);
-			dialectOptions = DataSourceConfigFiles.dialectOptions(settings);
+			DataSourceConfigFiles.applyTo(configuration, settings, DataSourceConfigFiles.systemLookup());
+			dialectOptions = DataSourceConfigFiles.dialectOptions(settings, DataSourceConfigFiles.systemLookup());
 		}
 		final var added = libraries.resolve(spec);
 		if (added == null && (spec.driverClass() == null || spec.driverClass().isBlank()))

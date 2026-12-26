@@ -140,4 +140,74 @@ class DataSourceConfigFilesTest {
 				"unknown keys are skipped as before but reported to the caller");
 		assertEquals("jdbc:hsqldb:mem:t", config.getJdbcUrl());
 	}
+
+	@Test
+	void resolvesPlaceholdersWithDefaultsEscapesAndNoReExpansion() throws Exception {
+		final var file = Files.writeString(directory.resolve("placeholder.yaml"), """
+				jdbcUrl: "jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME}"
+				username: "${DB_USER:app}"
+				password: "${DB_PASSWORD}"
+				dataSourceProperties:
+				  fallbackUrl: "${UNSET_URL:jdbc:hsqldb:mem:dev}"
+				  emptyDefault: "${UNSET_EMPTY:}"
+				  escaped: '\\${NOT_A_PLACEHOLDER}'
+				dialect:
+				  oracle:
+				    maxStringSize: "${ORACLE_MAX_STRING:STANDARD}"
+				""");
+		final var settings = DataSourceConfigFiles.read(file);
+		// read() preserves raw placeholders so GUI round-trips do not bake resolved values into files.
+		assertEquals("jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME}",
+				DataSourceConfigFiles.get(settings, "jdbcUrl"));
+
+		final Map<String, String> env = Map.of(
+				"DB_HOST", "db.internal",
+				"DB_NAME", "sales",
+				"DB_PASSWORD", "p@ss${MUST_NOT_EXPAND}",
+				"ORACLE_MAX_STRING", "EXTENDED");
+		final var config = new HikariConfig();
+		assertEquals(java.util.List.of(), DataSourceConfigFiles.applyTo(config, settings, env::get));
+		assertEquals("jdbc:postgresql://db.internal:5432/sales", config.getJdbcUrl());
+		assertEquals("app", config.getUsername());
+		assertEquals("p@ss${MUST_NOT_EXPAND}", config.getPassword());
+		assertEquals("jdbc:hsqldb:mem:dev", config.getDataSourceProperties().get("fallbackUrl"));
+		assertEquals("", config.getDataSourceProperties().get("emptyDefault"));
+		assertEquals("${NOT_A_PLACEHOLDER}", config.getDataSourceProperties().get("escaped"));
+		assertEquals(Map.of("oracle.maxStringSize", "EXTENDED"),
+				DataSourceConfigFiles.dialectOptions(settings, env::get));
+		assertEquals(Map.of("oracle.maxStringSize", "STANDARD"),
+				DataSourceConfigFiles.dialectOptions(settings, name -> null));
+	}
+
+	@Test
+	void rejectsUnsetOrMalformedPlaceholdersWithoutEchoingValues() {
+		final var unset = assertThrows(IllegalArgumentException.class,
+				() -> DataSourceConfigFiles.resolvePlaceholders("jdbc:hsqldb:mem:${MISSING_DB}", name -> null));
+		assertTrue(unset.getMessage().contains("MISSING_DB"), unset.getMessage());
+
+		final var unclosed = assertThrows(IllegalArgumentException.class,
+				() -> DataSourceConfigFiles.resolvePlaceholders("secret-${UNCLOSED", name -> null));
+		assertFalse(unclosed.getMessage().contains("secret-"), unclosed.getMessage());
+
+		assertThrows(IllegalArgumentException.class,
+				() -> DataSourceConfigFiles.resolvePlaceholders("${}", name -> null));
+		assertThrows(IllegalArgumentException.class,
+				() -> DataSourceConfigFiles.resolvePlaceholders("${:default}", name -> null));
+	}
+
+	@Test
+	void systemLookupPrefersSystemPropertyOverEnvironment() {
+		final String envKey = System.getenv().keySet().stream().findFirst().orElse("SQLAPP_TEST_LOOKUP_KEY");
+		final String previous = System.getProperty(envKey);
+		System.setProperty(envKey, "from-sysprop");
+		try {
+			assertEquals("from-sysprop", DataSourceConfigFiles.systemLookup().apply(envKey));
+		} finally {
+			if (previous == null) {
+				System.clearProperty(envKey);
+			} else {
+				System.setProperty(envKey, previous);
+			}
+		}
+	}
 }
