@@ -109,6 +109,8 @@ dependencies {
 	implementation project(':sqlapp-core')
 	// ClickHouse real-engine tests share the existing Docker-only test harness.
 	dockerTestImplementation project(':sqlapp-core-clickhouse')
+	// Docker acceptance tests directly use the JDBC client API.
+	dockerTestImplementation project(':sqlapp-jdbc')
 	dockerTestRuntimeOnly 'com.clickhouse:clickhouse-jdbc:0.9.8:all'
 	implementation project(':sqlapp-command')
 	implementation project(':sqlapp-core-test')

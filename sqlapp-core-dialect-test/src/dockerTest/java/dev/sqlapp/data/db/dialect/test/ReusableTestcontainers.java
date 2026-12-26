@@ -6,6 +6,7 @@
 package dev.sqlapp.data.db.dialect.test;
 
 import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.mariadb.MariaDBContainer;
 
 /**
  * Opt-in local container reuse while retaining disposable containers by
@@ -19,6 +20,10 @@ public final class ReusableTestcontainers {
 
 	public static <T extends GenericContainer<?>> T configure(final T container) {
 		container.withReuse(REUSE);
+		// Disposable MariaDB fixtures have no TLS certificates.
+		if (container instanceof MariaDBContainer mariadb) {
+			mariadb.withUrlParam("sslMode", "disable");
+		}
 		return container;
 	}
 

@@ -61,7 +61,7 @@ class Db2Zos13AliasTest {
 		assertEquals("Target\"name", alias.getObjectName());
 		assertEquals("ALIAS", alias.getSpecifics().get("DB2_HOST_NAME_KIND"));
 		assertEquals("remark  ", alias.getRemarks());
-		assertEquals(Timestamp.valueOf("2020-01-02 03:04:05"), alias.getLastAlteredAt());
+		assertEquals(Timestamp.valueOf("2020-01-02 03:04:05").toLocalDateTime(), alias.getLastAlteredAt());
 		String text = create(alias);
 		assertTrue(text.contains("ALIAS \"App\".\"Alias\""), text);
 		assertTrue(text.contains("FOR \"Base\".\"Target\"\"name\""), text);

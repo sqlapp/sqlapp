@@ -19,6 +19,8 @@
 
 package dev.sqlapp.gradle.plugins
 
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.sql.Connection
 import java.sql.SQLException
 import java.sql.Statement
@@ -125,10 +127,20 @@ abstract class AbstractTaskTest {
 	}
 
 	protected copyDirectory(File from, File to) {
-		org.apache.commons.io.FileUtils.copyDirectory(from, to);
+		Files.walk(from.toPath()).withCloseable { paths ->
+			paths.forEach { source ->
+				def target = to.toPath().resolve(from.toPath().relativize(source));
+				if (Files.isDirectory(source)) {
+					Files.createDirectories(target);
+				} else {
+					Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+				}
+			}
+		}
 	}
 
 	protected copyFile(File from, File to) {
-		org.apache.commons.io.FileUtils.copyFile(from, to);
+		Files.createDirectories(to.toPath().toAbsolutePath().getParent());
+		Files.copy(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
 	}
 }
