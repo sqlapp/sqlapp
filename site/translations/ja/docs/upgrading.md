@@ -5,6 +5,32 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## DataSource の所有権、ファイルのバージョン、保守パッケージと Gradle の命名 {#datasource-ownership-versioned-files-maintenance-packages-and-gradle-naming}
+
+- `AbstractDataSourceCommand.isCloseDataSource()` の既定値が `false` になりました。
+  `setCloseDataSource(true)` を指定しない限り、コマンドは呼び出し元が所有する `DataSource` の
+  プールを閉じません。`executeNoTran` は、入れ子の実行や借用した接続での実行のため、これまでどおり
+  閉じません。トランザクションを使わない単独のコマンドは `executeNoTranAndClose` を使います。
+- `run.json`（`MaintenanceRunFiles`）と `MigrationCutoverReport` は、`formatVersion: 1` を
+  書き込むようになりました。`run.json` を読む処理、`MigrationCutoverReportIO`、
+  `MaintenancePolicyFile`、`DdlRiskConfigurationFile`、`SchemaDriftConfigurationFile` は、
+  `formatVersion` がなければ `1` とみなし、整数でない値や未知のバージョンを拒否します。
+- `dev.sqlapp.data.db.command.partition.*` と `dev.sqlapp.data.db.command.purge.*` を
+  `dev.sqlapp.data.db.command.maintenance` に移動しました。内部で Jackson の `JsonNode` を扱う
+  補助クラス（`MaintenancePlanFile`、`IndexPlanReport`、`IndexPolicyFile`、`ApprovedPlanFile`、
+  `PartitionPolicyFile`、`RowPurgePlanReport`、`RowPurgePolicyFile`）は、パッケージプライベートに
+  なりました。
+- `GenerateDiffSqlTask.withVersionDown` の既定値が `false` になりました。使われていなかった
+  `withVersionDown` プロパティを `SynchronizeSchemaTask` から削除しました。
+- `CheckSchemaDriftCommand`／`CheckSchemaDriftTask` と
+  `DiagnoseDdlRiskCommand`／`DiagnoseDdlRiskTask` の `configFile` を `configurationFile` に
+  改名しました。`CompareTransferStagingCommand` と `CompareTransferStagingTask` の
+  `failOnDifference` は `failOnDifferences` に改名しました。
+- 別名の Gradle タスク `assessAccessOracleMigration`（`AssessAccessOracleMigrationTask`）を
+  削除しました。`assessDatabaseMigration` に `targetDatabase = 'oracle'` を指定して使ってください。
+- `sqlapp-elk-svg` では、`EdgeUtils.calulucateY` を `calculateY` に、
+  `SchemaElkUtils.getPartitionRage` を `getPartitionRange` に改名しました。
+
 ## TiDB の整合性と保守 {#tidb-integrity-and-maintenance}
 
 TiDB Transform の実行では、モデルの出力表と tree step の書込み表をクラスター共通の
