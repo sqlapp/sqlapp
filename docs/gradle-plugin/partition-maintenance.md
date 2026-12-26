@@ -666,6 +666,23 @@ Other keys, several key columns and subpartitions are `UNSUPPORTED_KEY`.
   behaves as MySQL. This has not been verified on Aurora; see the
   [Aurora MySQL README](../../sqlapp-core-aurora-mysql/README.md#partition-maintenance-and-row-purge-assumed-mysql-behavior).
 
+## TiDB
+
+TiDB 7.5 and later supports detach, recorded finalization, archive and drop only
+when every planning, apply and recovery connection has
+`tidb.assumeWritesStopped=true`. Stop all other writers, background write jobs
+and external DDL on the affected tables and drain active write transactions
+before planning. Keep them stopped through verification and any recovery.
+The option records the caller's assertion; sqlapp neither stops nor detects
+writers and does not acquire experimental table locks. Without it, direct
+partition expiry and row purge remain the supported paths.
+
+Normal allowed-operation checks and persistent run records still apply. Native
+TiDB physical IDs track exchange and retirement; interrupted exchanges are
+resumed only through the matching recorded finalization. Each DDL commits on
+its own. Do not resume writes after an uncertain result until the artifacts and
+run evidence are reconciled. See the [TiDB operational prerequisites](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits).
+
 ## MariaDB
 
 MariaDB 10.5 and later (verified in Docker on 10.5, 11.4 and 11.8) supports

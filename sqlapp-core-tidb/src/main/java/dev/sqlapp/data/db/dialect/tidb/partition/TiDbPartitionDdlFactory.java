@@ -13,13 +13,18 @@ import dev.sqlapp.data.schemas.Table;
 
 /** TiDB nontransactional range creation, MAXVALUE reorganization and direct expiry. */
 public final class TiDbPartitionDdlFactory extends MySqlPartitionDdlFactory {
+	private final boolean assumeWritesStopped;
+	public TiDbPartitionDdlFactory() { this(false); }
+	public TiDbPartitionDdlFactory(boolean assumeWritesStopped) { this.assumeWritesStopped = assumeWritesStopped; }
 	@Override
 	public Set<PartitionOperation> supportedOperations() {
-		return EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS,
+		var operations = EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS,
 				PartitionOperation.DROP_PARTITION);
+		if (assumeWritesStopped) operations.addAll(EnumSet.of(PartitionOperation.DETACH, PartitionOperation.ARCHIVE_TABLE, PartitionOperation.DROP_TABLE));
+		return operations;
 	}
 	@Override
-	public boolean finishesPendingDetaches() { return false; }
+	public boolean finishesPendingDetaches() { return assumeWritesStopped; }
 	@Override
 	public List<SqlOperation> createPartition(Table parent, Table partition, PartitionBound bound) {
 		return List.of(new SqlOperation("ALTER TABLE " + name(parent) + " ADD PARTITION ("
@@ -40,14 +45,27 @@ public final class TiDbPartitionDdlFactory extends MySqlPartitionDdlFactory {
 	}
 	@Override
 	public List<SqlOperation> detachPartition(Table parent, Table partition, DetachMode mode) {
-		throw new UnsupportedOperationException("TiDB maintenance does not detach partitions; use DROP_PARTITION");
+		dev.sqlapp.data.db.dialect.tidb.TiDbWriteQuiescence.require(assumeWritesStopped);
+		if (mode == DetachMode.CONCURRENTLY) throw new IllegalArgumentException("TiDB has no concurrent detach");
+		String detached = quote(parent.getSchemaName()) + "." + quote(partition.getName());
+		return List.of(new SqlOperation(dev.sqlapp.data.db.dialect.tidb.TiDbWriteQuiescence.ASSERTION_SQL
+				+ (mode == DetachMode.FINALIZE ? " /* finalize recorded detach */" : ""), SqlType.LOCK),
+				new SqlOperation("CREATE TABLE " + detached + " LIKE " + name(parent), SqlType.CREATE),
+				new SqlOperation("ALTER TABLE " + detached + " REMOVE PARTITIONING", SqlType.ALTER),
+				new SqlOperation("ALTER TABLE " + name(parent) + " EXCHANGE PARTITION " + quote(partition.getName())
+						+ " WITH TABLE " + detached, SqlType.ALTER),
+				new SqlOperation("ALTER TABLE " + name(parent) + " DROP PARTITION " + quote(partition.getName()), SqlType.DROP_PARTITION));
 	}
 	@Override
 	public List<SqlOperation> archiveTable(Table table, String schema) {
-		throw new UnsupportedOperationException("TiDB maintenance does not archive detached partitions");
+		dev.sqlapp.data.db.dialect.tidb.TiDbWriteQuiescence.require(assumeWritesStopped);
+		return List.of(new SqlOperation(dev.sqlapp.data.db.dialect.tidb.TiDbWriteQuiescence.ASSERTION_SQL, SqlType.LOCK),
+				new SqlOperation("RENAME TABLE " + name(table) + " TO " + quote(schema) + "." + quote(table.getName()), SqlType.ALTER));
 	}
 	@Override
 	public List<SqlOperation> dropTable(Table table) {
-		throw new UnsupportedOperationException("TiDB maintenance does not drop detached tables");
+		dev.sqlapp.data.db.dialect.tidb.TiDbWriteQuiescence.require(assumeWritesStopped);
+		return List.of(new SqlOperation(dev.sqlapp.data.db.dialect.tidb.TiDbWriteQuiescence.ASSERTION_SQL, SqlType.LOCK),
+				new SqlOperation("DROP TABLE " + name(table), SqlType.DROP));
 	}
 }

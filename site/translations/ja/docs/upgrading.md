@@ -33,6 +33,13 @@
 
 ## TiDB の整合性と保守 {#tidb-integrity-and-maintenance}
 
+TiDB の切り離し・成果物処理・トランザクションによるステージング置換は、
+`tidb.assumeWritesStopped=true` の明示指定で利用できます。計画・ステージング開始前に
+外部の全書込みと DDL を停止し、実行中の書込みトランザクションの終了を待ち、検証・復旧が済むまで停止を維持してください。
+この宣言は書込みを停止・検知するものではなく、既定は引き続き無効です。
+実装メソッド `TiDbPartitionApplySupport.pendingDetaches` は共有インターフェースに合わせて
+`SQLException` を宣言するため、直接呼び出すコードでは処理が必要です。
+
 TiDB Transform の実行では、モデルの出力表と tree step の書込み表をクラスター共通の
 アドバイザリーロックで調整し、終了時にセッションのロック待ち時間を復元するようになりました。
 セッションは `tidb_txn_mode=pessimistic` が必要で、楽観的セッションでは公開前に拒否します。

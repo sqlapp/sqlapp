@@ -24,7 +24,7 @@ import dev.sqlapp.data.db.maintenance.partition.PlannedPartition;
  * GET_LOCK has a minimum wait of one second. No MySQL InnoDB table-id catalog or
  * binary-log session variables are used.
  */
-public final class TiDbPartitionApplySupport extends MySqlPartitionApplySupport {
+public class TiDbPartitionApplySupport extends MySqlPartitionApplySupport {
 	private final String configuredClusterId;
 	private final Map<Connection, Map<String, String>> timeouts = Collections.synchronizedMap(new IdentityHashMap<>());
 
@@ -144,7 +144,7 @@ public final class TiDbPartitionApplySupport extends MySqlPartitionApplySupport 
 				: PartitionState.missing();
 	}
 	@Override
-	public List<String> pendingDetaches(Connection connection, TableIdentity parent) { return List.of(); }
+	public List<String> pendingDetaches(Connection connection, TableIdentity parent) throws SQLException { return List.of(); }
 	@Override
 	public String validateBeforeExpiry(Connection connection, TableIdentity parent, PartitionPolicy policy,
 			PartitionPlan plan, PlannedPartition target) throws SQLException {
@@ -154,12 +154,14 @@ public final class TiDbPartitionApplySupport extends MySqlPartitionApplySupport 
 
 	@Override
 	protected boolean requireNoNullKeyRows(Connection connection, TableIdentity parent, String name) throws SQLException {
-		if (super.requireNoNullKeyRows(connection, parent, name)) {
+		if (super.requireNoNullKeyRows(connection, parent, name) && !hasExternalWriteQuiescence()) {
 			throw new SQLException("TiDB cannot lock out concurrent NULL partition-key writes before DROP PARTITION. "
 					+ "The lowest partition requires a simple NOT NULL key column; use row purge for nullable or expression keys.");
 		}
 		return false;
 	}
+	/** Only the explicitly selected externally quiescent implementation opts in. */
+	protected boolean hasExternalWriteQuiescence() { return false; }
 	@Override
 	public void executeExpiry(Connection connection, TableIdentity parent, PartitionExpiry.Action action,
 			PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed) throws SQLException {

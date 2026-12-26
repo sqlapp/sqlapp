@@ -386,6 +386,20 @@ MySQL 8.0 以降で、パーティションの計画と作成、期限切れの�
 - 期限切れには、パーティションと切り離した表を示す InnoDB の `TABLE_ID` を読むための `PROCESS` 権限と、データベースへの `LOCK TABLES` と `CREATE` が必要です。データベース名、表名、パーティション名は英字、数字、`_`、`$` だけにしてください。
 - Aurora MySQL も、MySQL と同じに動くという仮定のもとで同じ実装を使います。Aurora では確認していません。[Aurora MySQL の README](../../sqlapp-core-aurora-mysql/README.md#partition-maintenance-and-row-purge-assumed-mysql-behavior) を参照してください。
 
+## TiDB {#tidb}
+
+TiDB 7.5 以降では、計画・適用・復旧の全接続に `tidb.assumeWritesStopped=true` を設定した場合だけ、
+切り離し、記録に対応する最終化、アーカイブ、削除に対応します。計画前に対象表への他の全書込み、
+バックグラウンドの書込みジョブ、外部 DDL を停止し、実行中の書込みトランザクションの終了を待ってください。
+検証と必要な復旧が完了するまで停止を維持します。この設定は呼出し側の宣言を記録するもので、
+sqlapp は書込みの停止・検知や実験的なテーブルロックの取得を行いません。
+未指定時には従来の直接期限切れ削除と行パージを使います。
+
+通常の操作許可検査と永続的な実行記録も必要です。TiDB の物理 ID で交換と成果物処理を追跡し、
+中断した交換は一致する記録の最終化によってのみ再開します。DDL は個別にコミットされます。
+結果が不明な場合は成果物と証跡を照合するまで書込みを再開しないでください。
+[TiDB の運用上の前提](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits)を参照してください。
+
 ## MariaDB {#mariadb}
 
 MariaDB 10.5 以降（Docker で 10.5、11.4、11.8 を確認済み）で、MySQL と同じ RANGE / RANGE COLUMNS キーとポリシーファイルを使って計画、作成、切り離し、退避、削除ができます。表は `database.table` と書きます。

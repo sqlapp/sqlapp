@@ -159,8 +159,10 @@ public final class TransferStagedReplacement {
 					dev.sqlapp.data.db.command.migration.schema.MigrationPlanCommand.databaseIdentity(connection)))
 				return new Release(settled.state(), false, List.of());
 			var retained = new ArrayList<Target>();
+			var metadata = dev.sqlapp.jdbc.JdbcUtils.metaData(connection);
+			boolean catalogSchemas = dev.sqlapp.jdbc.JdbcUtils.catalogsAreSchemas(metadata);
 			for (var table : targets.reversed()) {
-				try (var tables = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getTables(table.catalog(), table.schema(),
+				try (var tables = metadata.getTables(catalogSchemas ? table.schema() : table.catalog(), catalogSchemas ? null : table.schema(),
 						table.stageTable(), null)) {
 					if (tables.next())
 						retained.add(table);
@@ -445,9 +447,11 @@ public final class TransferStagedReplacement {
 	private static void validateStageNamesAvailable(Connection connection, List<Target> targets) throws SQLException {
 		var names = targets.stream().map(Target::stageTable).collect(java.util.stream.Collectors.toSet());
 		var first = targets.getFirst();
-		try (var existing = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getTables(first.catalog(), first.schema(), "SQLAPP_STG_%", null)) {
+		var metadata = dev.sqlapp.jdbc.JdbcUtils.metaData(connection);
+		boolean catalogSchemas = dev.sqlapp.jdbc.JdbcUtils.catalogsAreSchemas(metadata);
+		try (var existing = metadata.getTables(catalogSchemas ? first.schema() : first.catalog(), catalogSchemas ? null : first.schema(), "SQLAPP_STG_%", null)) {
 			while (existing.next()) {
-				if (Objects.equals(first.schema(), existing.getString("TABLE_SCHEM"))
+				if (Objects.equals(first.schema(), existing.getString(catalogSchemas ? "TABLE_CAT" : "TABLE_SCHEM"))
 						&& names.contains(existing.getString("TABLE_NAME")))
 					throw stageNameCollision();
 			}
@@ -873,13 +877,15 @@ public final class TransferStagedReplacement {
 	private static Map<String, String> structures(Connection connection, List<Target> targets, boolean requireAll)
 			throws SQLException {
 		var result = new LinkedHashMap<String, String>();
+		var metadata = dev.sqlapp.jdbc.JdbcUtils.metaData(connection);
+		boolean catalogSchemas = dev.sqlapp.jdbc.JdbcUtils.catalogsAreSchemas(metadata);
 		for (var target : targets) {
 			var rows = new ArrayList<String>();
-			try (var columns = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getColumns(target.catalog(), target.schema(), target.table(),
+			try (var columns = metadata.getColumns(catalogSchemas ? target.schema() : target.catalog(), catalogSchemas ? null : target.schema(), target.table(),
 					null)) {
 				while (columns.next()) {
 					if (!target.table().equals(columns.getString("TABLE_NAME"))
-							|| !Objects.equals(target.schema(), columns.getString("TABLE_SCHEM")))
+							|| !Objects.equals(target.schema(), columns.getString(catalogSchemas ? "TABLE_CAT" : "TABLE_SCHEM")))
 						continue;
 					rows.add(Arrays.asList(columns.getString("COLUMN_NAME"), columns.getInt("DATA_TYPE"),
 							columns.getString("TYPE_NAME"), columns.getLong("COLUMN_SIZE"),
@@ -893,7 +899,7 @@ public final class TransferStagedReplacement {
 					throw new IllegalArgumentException("Final target table is missing.");
 				continue;
 			}
-			try (var keys = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getPrimaryKeys(target.catalog(), target.schema(),
+			try (var keys = metadata.getPrimaryKeys(catalogSchemas ? target.schema() : target.catalog(), catalogSchemas ? null : target.schema(),
 					target.table())) {
 				while (keys.next())
 					rows.add("PK:" + keys.getInt("KEY_SEQ") + ":" + keys.getString("COLUMN_NAME"));
@@ -910,6 +916,8 @@ public final class TransferStagedReplacement {
 	 */
 	private static Graph graph(Connection connection, BulkMigrationJobPlan original, List<Target> targets,
 			Set<String> existing, boolean createsForeignKeys) throws SQLException {
+		var metadata = dev.sqlapp.jdbc.JdbcUtils.metaData(connection);
+		boolean catalogSchemas = dev.sqlapp.jdbc.JdbcUtils.catalogsAreSchemas(metadata);
 		var schema = new Schema(targets.getFirst().schema());
 		var tables = new LinkedHashMap<String, Table>();
 		for (var task : original.getTasks()) {
@@ -921,12 +929,12 @@ public final class TransferStagedReplacement {
 		}
 		var edges = new TreeSet<String>();
 		for (var parent : targets) {
-			try (var keys = dev.sqlapp.jdbc.JdbcUtils.metaData(connection).getExportedKeys(parent.catalog(), parent.schema(),
+			try (var keys = metadata.getExportedKeys(catalogSchemas ? parent.schema() : parent.catalog(), catalogSchemas ? null : parent.schema(),
 					parent.table())) {
 				while (keys.next()) {
-					String childSchema = keys.getString("FKTABLE_SCHEM");
+					String childSchema = keys.getString(catalogSchemas ? "FKTABLE_CAT" : "FKTABLE_SCHEM");
 					String childName = keys.getString("FKTABLE_NAME");
-					String childCatalog = keys.getString("FKTABLE_CAT");
+					String childCatalog = catalogSchemas ? null : keys.getString("FKTABLE_CAT");
 					var child = targets.stream()
 							.filter(t -> t.table().equals(childName) && Objects.equals(t.schema(), childSchema)
 									&& (childCatalog == null || t.catalog() == null

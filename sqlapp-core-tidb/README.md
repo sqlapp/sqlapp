@@ -94,8 +94,9 @@ for an explicit `CACHE` size. Previously, an unset size generated `NOCACHE`.
 ### Maintenance and Transform
 
 Partition maintenance supports range creation, splitting a default partition and
-direct expiry with `DROP PARTITION`. Detach, archive and table retirement are not
-supported. Expiring the lowest partition requires a simple, non-nullable key:
+direct expiry with `DROP PARTITION`. Detach, archive and table retirement require
+`tidb.assumeWritesStopped=true` and the operational conditions below. By default,
+expiring the lowest partition requires a simple, non-nullable key:
 TiDB cannot lock out concurrent null-key inserts while dropping that partition.
 Use row purge for nullable or expression keys. Row purge uses bounded deletes,
 foreign-key safety checks and TiDB transaction timeouts without MySQL binary-log
@@ -197,6 +198,56 @@ batches whenever a transaction is open or `useTransaction=true`; explicit
 `NATIVE` is rejected in that case. Nontransactional native loading remains
 available and may retain partial rows after failure. Staging upserts use the
 transaction-preserving JDBC path.
+
+## Remaining write-fencing limits
+
+Exchange-based detach, archive/drop of detached artifacts and transactional
+staged replacement are available only with explicit dialect option
+`tidb.assumeWritesStopped=true`. The default remains disabled. This is a caller
+assertion, not a lock, writer detector or command to stop applications.
+
+Before planning or staging, stop every other writer and external DDL operation
+on the affected target tables, across every SQL node. Include application
+instances, batches, CDC/replication apply, TTL jobs and other sqlapp runs. Drain
+active write transactions. Keep this condition in force through execution,
+verification, cleanup, retries and recovery; after an uncertain result, reconcile
+the recorded state before allowing writes again. sqlapp cannot verify this
+operational prerequisite and does not acquire experimental table locks.
+
+Apply the option to every target connection used for planning, execution and
+recovery. For example, configure the connection returned by the target data source:
+
+```java
+SqlappConnection connection = new SqlappConnection(jdbcConnection);
+connection.setDialectOptions(Map.of(
+    "tidb.assumeWritesStopped", "true",
+    "tidb.maintenanceClusterId", "my-cluster-1"));
+```
+
+Partition maintenance still requires its normal allowed operations and durable
+run records. Detach records an assumption marker, creates an empty matching
+table, removes its partitioning, exchanges the partition and drops the now-empty
+partition. Native TiDB table/partition IDs distinguish pre-exchange and
+post-exchange states, including empty partitions. Only recorded finalization may
+resume an existing destination; unexpected nonempty destinations stop execution.
+Retirement uses recorded physical IDs. Candidate dependent views that cannot be
+verified block archive/drop. DDL commits individually, so interruption can leave
+artifacts requiring finalization or manual reconciliation.
+
+`STAGED_REPLACE` uses the shared verified-stage workflow: child-first DELETE,
+parent-first INSERT and final verification in one target transaction. It replaces
+rows while preserving table structure, indexes and grants; it does not atomically
+change the schema. Use `JDBC_BATCH` and a pessimistic session with foreign-key
+checks enabled. `tidb_batch_commit=OFF` and `tidb_dml_batch_size=0` are required;
+non-atomic batch settings are rejected. Failure before commit rolls back the target DML and retains
+staging evidence; an unconfirmed commit retains its existing recovery semantics.
+Plans and run SQL include a `DO 0` comment recording the external-quiescence
+assertion. That marker is a no-op, not an exclusion lock.
+
+Without this option, detach/retirement and staged replacement remain unavailable;
+direct partition expiry and row purge retain their existing safeguards. TiDB's
+[table locks](https://docs.pingcap.com/tidb/v7.5/sql-statement-lock-tables-and-unlock-tables/)
+are experimental and are not enabled or used by this feature.
 
 ## Validation
 

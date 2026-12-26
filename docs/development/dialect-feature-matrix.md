@@ -42,7 +42,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | MySQL | 34 | 1 | 3 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 29 | 5 | 5 | 11 | 0 |
-| TiDB | 24 | 5 | 6 | 15 | 0 |
+| TiDB | 24 | 9 | 2 | 15 | 0 |
 | OceanBase (MySQL) | 25 | 6 | 9 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
 | Informix | 34 | 1 | 6 | 8 | 1 |
@@ -240,7 +240,7 @@ On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of rol
 | MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | Aurora MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | MariaDB | OK | OK | OK | TODO | OK | TODO | OK | OK |
-| TiDB | OK | OK | OK | TODO | OK | TODO | OK | OK |
+| TiDB | OK | OK | OK | TODO | OK | Partial | OK | OK |
 | OceanBase (MySQL) | TODO | OK | OK | TODO | OK | TODO | OK | OK |
 | SAP HANA | OK | OK | OK | OK | TODO | TODO | OK | OK |
 | Informix | OK | OK | OK | OK | TODO | OK | OK | OK |
@@ -280,7 +280,7 @@ On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of rol
 | MySQL | OK | OK | OK | OK | OK | — | OK | TODO | OK |
 | Aurora MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | MariaDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
-| TiDB | OK | OK | TODO | TODO | TODO | OK | OK | N/A | TODO |
+| TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | TODO |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | TODO |
 | SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | TODO |
 | Informix | OK | OK | OK | N/A | OK | — | OK | TODO | TODO |
@@ -300,6 +300,8 @@ On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of rol
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
 
 `—`: not needed, because the dialect detaches a partition first and then drops the table. PostgreSQL and its derived dialects except YugabyteDB also offer `DETACH ... CONCURRENTLY`. ClickHouse and Vertica create partitions on insert. Aurora MySQL inherits the MySQL partition maintenance and row purge on the assumption that it behaves as MySQL; this is not verified on Aurora. TiDB supports range creation, default splitting and direct expiry with a stable cluster identity and non-nullable lowest key; see its module README. OceanBase supports creating and directly dropping partitions only. Cloud Spanner row purge is `N/A`: Spanner deletes expired rows with its row deletion policy (TTL), which the Schema model reads, generates and migrates.
+
+TiDB detach, retirement and transactional staged replacement require `tidb.assumeWritesStopped=true`, with external writes and DDL stopped from planning through verification and recovery. Named locks do not exclude application writes. See the [TiDB limits](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits).
 
 TiDB Transform also supports explicit `AUTO` / `DELETE`, whole-second
 `lockTimeout` (1–3600), cluster-wide run advisory locks and tree steps with

@@ -46,40 +46,27 @@ public class TiDbDialectResolver extends ProductNameDialectResolver {
 
 	@Override
 	public Dialect applyDialectOptions(final Dialect dialect, final Map<String, String> options) {
-		if (options == null) {
-			return dialect;
-		}
+		if (options == null) return dialect;
+		if (!(dialect instanceof TiDb75 tidb)) throw new IllegalArgumentException("Not a TiDB dialect: " + dialect);
 		final var mysqlOptions = new java.util.LinkedHashMap<>(options);
-		mysqlOptions.remove("tidb.maintenanceClusterId");
-		mysqlOptions.remove("tidb.readExtendedTableOptions");
+		for (String name : java.util.List.of("tidb.maintenanceClusterId", "tidb.readExtendedTableOptions", "tidb.assumeWritesStopped"))
+			mysqlOptions.remove(name);
 		final var mapping = MySqlTinyInt1Mapping.fromOptions(mysqlOptions);
-		if (options.containsKey("tidb.maintenanceClusterId") || options.containsKey("tidb.readExtendedTableOptions")) {
-			if (!(dialect instanceof TiDb75 tidb)) {
-				throw new IllegalArgumentException("Not a TiDB dialect: " + dialect);
-			}
-			final String id = options.getOrDefault("tidb.maintenanceClusterId", tidb.getMaintenanceClusterId());
-			if (options.containsKey("tidb.maintenanceClusterId") && (id == null || id.isBlank())) {
-				throw new IllegalArgumentException("tidb.maintenanceClusterId must not be blank");
-			}
-			String extended = options.get("tidb.readExtendedTableOptions");
-			if (options.containsKey("tidb.readExtendedTableOptions")
-					&& !"true".equalsIgnoreCase(extended) && !"false".equalsIgnoreCase(extended)) {
-				throw new IllegalArgumentException("tidb.readExtendedTableOptions must be true or false");
-			}
-			boolean read = extended == null ? tidb.isReadExtendedTableOptions() : Boolean.parseBoolean(extended);
-			var effective = mapping == null ? tidb.getTinyInt1Mapping() : mapping;
-			return dialect instanceof TiDb76 ? new TiDb76(effective, id, read) : new TiDb75(effective, id, read);
-		}
-		if (mapping == null) {
-			return dialect;
-		}
-		if (dialect instanceof TiDb76 tidb) {
-			return new TiDb76(mapping, tidb.getMaintenanceClusterId(), tidb.isReadExtendedTableOptions());
-		}
-		if (dialect instanceof TiDb75 tidb) {
-			return new TiDb75(mapping, tidb.getMaintenanceClusterId(), tidb.isReadExtendedTableOptions());
-		}
-		throw new IllegalArgumentException("Not a TiDB dialect: " + dialect);
+		final String id = options.getOrDefault("tidb.maintenanceClusterId", tidb.getMaintenanceClusterId());
+		if (options.containsKey("tidb.maintenanceClusterId") && (id == null || id.isBlank()))
+			throw new IllegalArgumentException("tidb.maintenanceClusterId must not be blank");
+		boolean read = booleanOption(options, "tidb.readExtendedTableOptions", tidb.isReadExtendedTableOptions());
+		boolean stopped = booleanOption(options, "tidb.assumeWritesStopped", tidb.isAssumeWritesStopped());
+		var effective = mapping == null ? tidb.getTinyInt1Mapping() : mapping;
+		return dialect instanceof TiDb76 ? new TiDb76(effective, id, read, stopped) : new TiDb75(effective, id, read, stopped);
+	}
+
+	private static boolean booleanOption(Map<String, String> options, String name, boolean fallback) {
+		if (!options.containsKey(name)) return fallback;
+		String value = options.get(name);
+		if (!"true".equalsIgnoreCase(value) && !"false".equalsIgnoreCase(value))
+			throw new IllegalArgumentException(name + " must be true or false");
+		return Boolean.parseBoolean(value);
 	}
 
 	@Override

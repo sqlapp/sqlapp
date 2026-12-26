@@ -41,6 +41,14 @@ production database and does not replace database-vendor upgrade guidance.
 
 ## TiDB integrity and maintenance
 
+TiDB detach/retirement and transactional staged replacement are opt-in with
+`tidb.assumeWritesStopped=true`. Stop all external writers and DDL and drain
+active write transactions before planning/staging; keep them stopped through
+verification and recovery. This assertion does not stop or detect writers.
+The default remains disabled. The implementation method
+`TiDbPartitionApplySupport.pendingDetaches` now declares `SQLException`, matching
+the shared interface; direct callers must handle it.
+
 TiDB Transform runs now coordinate model outputs and tree-step tables with
 cluster-wide advisory locks and restore their session lock timeout afterwards.
 Runs require session `tidb_txn_mode=pessimistic`; optimistic sessions are rejected

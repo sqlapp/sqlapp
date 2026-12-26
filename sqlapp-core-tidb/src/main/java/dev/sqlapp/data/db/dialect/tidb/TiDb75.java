@@ -44,6 +44,7 @@ public class TiDb75 extends MySql801 implements TiDB, MySqlModernIndexSupport, M
 	private static final long serialVersionUID = 1L;
 	private final String maintenanceClusterId;
 	private final boolean readExtendedTableOptions;
+	private final boolean assumeWritesStopped;
 
 	/** Creates the TiDB dialect. */
 	public TiDb75() {
@@ -66,12 +67,19 @@ public class TiDb75 extends MySql801 implements TiDB, MySqlModernIndexSupport, M
 
 	/** Creates a dialect with optional detailed physical metadata reading. */
 	public TiDb75(final MySqlTinyInt1Mapping mapping, final String maintenanceClusterId, boolean readExtendedTableOptions) {
+		this(mapping, maintenanceClusterId, readExtendedTableOptions, false);
+	}
+
+	/** External writers, active write transactions and DDL must remain stopped for the whole operation and recovery. */
+	public TiDb75(final MySqlTinyInt1Mapping mapping, final String maintenanceClusterId,
+			boolean readExtendedTableOptions, boolean assumeWritesStopped) {
 		super(() -> null);
 		if (maintenanceClusterId != null && !maintenanceClusterId.matches("[A-Za-z0-9_.:-]{1,128}")) {
 			throw new IllegalArgumentException("tidb.maintenanceClusterId must contain 1-128 letters, digits, _, ., : or -");
 		}
 		this.maintenanceClusterId = maintenanceClusterId;
 		this.readExtendedTableOptions = readExtendedTableOptions;
+		this.assumeWritesStopped = assumeWritesStopped;
 		if (Objects.requireNonNull(mapping, "mapping") == MySqlTinyInt1Mapping.NUMERIC)
 			useNumericTinyInt1Mapping();
 	}
@@ -85,6 +93,9 @@ public class TiDb75 extends MySql801 implements TiDB, MySqlModernIndexSupport, M
 	public String getMaintenanceClusterId() {
 		return maintenanceClusterId;
 	}
+
+	/** Explicit caller assertion; sqlapp does not stop or detect external writers. */
+	public boolean isAssumeWritesStopped() { return assumeWritesStopped; }
 
 	@Override
 	public String getProductName() {
@@ -178,7 +189,7 @@ public class TiDb75 extends MySql801 implements TiDB, MySqlModernIndexSupport, M
 
 	@Override
 	public PartitionDdlFactory createPartitionDdlFactory() {
-		return new dev.sqlapp.data.db.dialect.tidb.partition.TiDbPartitionDdlFactory();
+		return new dev.sqlapp.data.db.dialect.tidb.partition.TiDbPartitionDdlFactory(assumeWritesStopped);
 	}
 
 	@Override
@@ -188,7 +199,9 @@ public class TiDb75 extends MySql801 implements TiDB, MySqlModernIndexSupport, M
 
 	@Override
 	public PartitionApplySupport createPartitionApplySupport() {
-		return new dev.sqlapp.data.db.dialect.tidb.partition.TiDbPartitionApplySupport(maintenanceClusterId);
+		return assumeWritesStopped
+				? new dev.sqlapp.data.db.dialect.tidb.partition.TiDbQuiescentPartitionApplySupport(maintenanceClusterId)
+				: new dev.sqlapp.data.db.dialect.tidb.partition.TiDbPartitionApplySupport(maintenanceClusterId);
 	}
 
 	/**
