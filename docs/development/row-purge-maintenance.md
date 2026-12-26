@@ -19,8 +19,11 @@ Differences from the text below, which keeps the original proposal:
 - `NOT_ALLOWED`, `DEFERRED_CONCURRENT` and `DEFERRED_LOCKED` do not fail the
   task, following the common status categories of
   [maintenance](maintenance.md#statuses-and-exit-code).
-- PostgreSQL uses logical keys only; the statement-local `ctid` strategy is not
-  implemented, so a table without a usable unique key is `NO_UNIQUE_KEY`.
+- PostgreSQL deletes from a regular table without inheritance children by
+  statement-local `ctid` (`postgres-ctid-for-update`, no key needed, since
+  2026-12-26), and from a partitioned table or a table with inheritance
+  children by logical key (`postgres-key-for-update`); such a table without a
+  usable unique key is `NO_UNIQUE_KEY`.
 - H2 uses `DELETE ... FETCH FIRST ? ROWS ONLY` and identifies a table by its
   schema and name: a table dropped and created again under the same name is not
   noticed.
@@ -558,7 +561,7 @@ with representative indexes, data distributions, and execution plans.
 
 | Database | Batch `DELETE` strategy | Session run lock | `skipLocked` |
 |---|---|---|---|
-| **PostgreSQL** (10+, implemented) | Select a bounded set of logical keys with `FOR UPDATE [SKIP LOCKED]`, then delete those rows in the same statement; the statement-local `ctid` alternative below is not implemented | `pg_try_advisory_lock(k1, k2)` / `pg_advisory_unlock(k1, k2)` | Supported (`FOR UPDATE SKIP LOCKED`) |
+| **PostgreSQL** (10+, implemented) | Regular tables: `d.ctid = ANY (ARRAY(SELECT c.ctid ... LIMIT ? FOR UPDATE [SKIP LOCKED]))` and the predicate on `d`. Partitioned tables and tables with inheritance children: the same with a logical key, `(d.k) IN (SELECT c.k ...)`. See the measurement below | `pg_try_advisory_lock(k1, k2)` / `pg_advisory_unlock(k1, k2)` | Supported (`FOR UPDATE SKIP LOCKED`) |
 | **MySQL** (8.0+, implemented) / **MariaDB** (10.5+, implemented) | `DELETE FROM db.t WHERE <pred> LIMIT ?` on InnoDB tables; logging prerequisites below apply; verified on MySQL 8.4 and MariaDB 10.5 and 11.4 | `GET_LOCK(name, 0)` / `RELEASE_LOCK(name)`, shared with partition maintenance | Not supported in v1 (`UNSUPPORTED_OPTION`); the two-step strategy below is deferred |
 | **SQL Server** (2016 SP1+, implemented) | `DELETE TOP (?) FROM s.t WHERE <pred>`; `skipLocked` is refused, see below; verified on SQL Server 2017 and 2022 | `sp_getapplock(..., @LockOwner='Session', @LockTimeout=0)` / `sp_releaseapplock` | Not supported (`UNSUPPORTED_OPTION`): `READPAST` skips only the locks of the index read |
 | **Oracle** (18c dialect+, implemented) | `DELETE FROM s.t WHERE <pred> AND ROWNUM <= ?`; verified on Oracle 18c XE and 23ai, including concurrent updates | `DBMS_LOCK` when executable, otherwise in-JVM cooperative lock with `IN_JVM_RUN_LOCK`; shared with partition maintenance | Deferred (requires `SELECT ... FOR UPDATE SKIP LOCKED` cursor) |
@@ -599,7 +602,44 @@ Logical-key strategies require a globally unique key for the target set.
 including keyless tables; never retain it between statements. v1 does not use
 the `ctid` strategy on partitioned targets because `ctid` is not unique across
 partitions; supporting `(tableoid, ctid)` would require a separately verified
-strategy. The final default is subject to the open question below.
+strategy. 
+Implemented on 2026-12-26 as `postgres-ctid-for-update`, the default for
+regular tables, keyed or not. A table with inheritance children keeps the
+logical key, because a `DELETE` of the parent also scans the children, where
+the same `ctid` can occur. `relhassubclass` can stay true after the children
+are dropped; such a table then also uses the key.
+
+Measured on PostgreSQL 18.4 in Docker on Windows: 1,000,000 rows of about
+100 bytes with an index on `created_at`, 200,000 expired `CLOSED` rows deleted
+in batches with a commit after each, from PL/pgSQL with cached plans, two runs
+each (milliseconds). "Ordered" stores rows in expiry order, "random" in random
+physical order.
+
+| Table | Batch | Key `IN` | `ctid IN` | `ctid = ANY (ARRAY(...))` |
+|---|---|---|---|---|
+| ordered, `bigint` PK | 1,000 | 2138, 2275 | 2074, 2006 | 1922, 1770 |
+| ordered, `bigint` PK | 10,000 | 1659, 1804 | 817, 700 | 508, 581 |
+| ordered, `uuid` PK | 1,000 | 2970, 2800 | 3828, 2207 | 3481, 1952 |
+| ordered, `uuid` PK | 10,000 | 2864, 2669 | 2115, 967 | 1503, 789 |
+| ordered, no key | 10,000 | — | 848, 1215 | 684, 619 |
+| random, `bigint` PK | 1,000 | 2658, 3292 | 1911, 2229 | 1889, 1322 |
+| random, `bigint` PK | 10,000 | 4741, 3231 | 1117, 663 | 546, 545 |
+| random, `uuid` PK | 1,000 | 2114, 1977 | 2682, 1465 | 2926, 1075 |
+| random, `uuid` PK | 10,000 | 6462, 8816 | 1884, 753 | 726, 441 |
+| random, no key | 10,000 | — | 710, 638 | 377, 384 |
+
+`ctid = ANY (ARRAY(...))` was the fastest form in every case: about the same
+as the key at 1,000 rows a batch, and about 2 to 20 times faster at 10,000. The
+first runs vary with the warm-up of the container.
+
+Under a concurrent update, a probe on PostgreSQL 18.4 confirmed the
+predicate protection of the `ctid` form: another transaction updated an
+expired row while the batch waited for its lock. When the update moved the
+row out of the expiry or the filter, the batch kept it. When the row still
+matched, the batch also left it, because `FOR UPDATE` returns the `ctid` of
+the new version, which the statement's snapshot does not see; the batch is
+then short, and a later batch deletes the row.
+
 The [PostgreSQL batch deletion example](https://www.postgresql.org/docs/17/sql-delete.html)
 uses statement-local `ctid` values and row locks; it does not justify an
 unlocked candidate query.
@@ -937,9 +977,10 @@ applyRowPurge {
      and the rows that it writes are outside `deletedRows`, on the same seven
      databases (`assertTriggerEffectsAreOutsideTheCounts`). The items below
      remain open.
-   - PostgreSQL `ctid` strategy, if it is delivered (open question 5):
-     concurrent updates and candidate deletion, including a short batch with
-     remaining candidates.
+   - Done: the PostgreSQL `ctid` strategy, on tables with and without a key,
+     with approval, concurrent updates (the shared scenarios) and a row that
+     still matches after a concurrent update, left by the short batch and
+     deleted by a later one (`PostgresRowPurgeTest`).
    - Predicate protection for strategies delivered later: a concurrent update
      making a candidate ineligible must not cause deletion by identity alone.
      Reject PostgreSQL `ctid` strategies for partitioned targets in v1.
@@ -973,9 +1014,9 @@ applyRowPurge {
    `ALLOW_RESTRICT` be the default with a warning?
 4. **Free-form `where` clause**: is structured `filters` sufficient for v1, or
    do common real-world cases require an opt-in raw SQL `where` expression?
-5. **PostgreSQL batch identity**: choose the default logical-key strategy
-   for regular and partitioned tables and evaluate statement-local `ctid` for
-   single non-partitioned tables, including keyless ones. Both require candidate
-   row locks and target-predicate checks as described above. Compare measured
-   throughput before choosing; PK uniformity alone does not justify excluding
-   the `ctid` strategy.
+5. **PostgreSQL batch identity**: resolved on 2026-12-26. Statement-local
+   `ctid` is the default for regular tables and the logical key stays for
+   partitioned tables and tables with inheritance children, after the
+   measurement in
+   [Strategy prerequisites](#strategy-prerequisites-and-verification-boundaries).
+   `(tableoid, ctid)` for partitioned tables remains unevaluated.

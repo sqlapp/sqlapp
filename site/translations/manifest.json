@@ -177,7 +177,7 @@
   "docs/development/sqlapp-jdbc-file-import.md": "6bd33c2000606e13bf8f97f1e77f0727676c738b37b85bb8986c742d72d8aab7",
   "docs/development/transform-dialect-status.md": "d0944c9ff087b0773513679161cbf0730f06612814e0ee4f2ce211dcbc1832d0",
   "docs/development/maintenance.md": "c6d2c85f5dbf3669eb070adef1920eb1dcf95dcbcf0de845c3b11b97366c7b6f",
-  "docs/gradle-plugin/row-purge.md": "5ef40b8bbd82b241f8c372220872ff989943b38f8975ea1e1a0f674079519236",
+  "docs/gradle-plugin/row-purge.md": "b02f3d876f1442002001b53ffd998dcc6ca8f158e5f155b2ec5807ff47c54fa7",
   "docs/gradle-plugin/index-maintenance.md": "862daa3249f8b9d777984108698b4f23874418be54c4654c6a69a8e1e1287f4d",
   "sqlapp-core-tidb/README.md": "074578c8760b60b7eb9b8d1b371e405e450366b21e3d2bde37bc0368558b3373",
   "sqlapp-core-opengauss/README.md": "5eaa2d16c0b27f85af5ad582ab9f267253252873d756e69c9bbba274d3401d0f",

@@ -36,28 +36,45 @@ import dev.sqlapp.data.schemas.UniqueConstraint;
 /**
  * Row purge on PostgreSQL 10 and later.
  * <p>
- * A batch selects at most {@code batchSize} keys of matching rows and locks
- * them with {@code FOR UPDATE} ({@code FOR UPDATE SKIP LOCKED} with
- * {@code skipLocked}), and deletes those rows in the same statement while
- * checking the predicate again on them:
+ * A batch selects at most {@code batchSize} matching rows and locks them with
+ * {@code FOR UPDATE} ({@code FOR UPDATE SKIP LOCKED} with {@code skipLocked}),
+ * and deletes those rows in the same statement while checking the predicate
+ * again on them. A regular table without inheritance children uses the
+ * {@code ctid} of the locked rows, which is valid only within the statement,
+ * and needs no key ({@link #ROW_LOCATOR_STRATEGY}):
  * </p>
+ *
+ * <pre>
+ * DELETE FROM s.t AS d WHERE d.ctid = ANY (ARRAY(SELECT c.ctid FROM s.t AS c
+ *   WHERE &lt;predicate on c&gt; LIMIT ? FOR UPDATE OF c)) AND &lt;predicate on d&gt;
+ * </pre>
+ *
+ * A {@code ctid} is not unique across partitions or inheritance children, so a
+ * partitioned table and a table with inheritance children use a key instead
+ * ({@link #KEY_STRATEGY}):
  *
  * <pre>
  * DELETE FROM s.t AS d WHERE (d.k) IN (SELECT c.k FROM s.t AS c
  *   WHERE &lt;predicate on c&gt; LIMIT ? FOR UPDATE OF c) AND &lt;predicate on d&gt;
  * </pre>
  *
- * A row whose expiry or filter values change before it is locked is not
- * deleted. The key is the primary key or another enforced, not deferrable
- * unique key of not null columns; a table without one is {@code NO_UNIQUE_KEY}.
- * Regular and partitioned tables are supported. All metadata is read with five
- * catalog queries, whatever the number of tables.
+ * The key is the primary key or another enforced, not deferrable unique key of
+ * not null columns; such a table without one is {@code NO_UNIQUE_KEY}. In both
+ * strategies a row whose expiry or filter values change before it is locked is
+ * not deleted. With the {@code ctid}, a row that another transaction updates
+ * while the batch waits for it is left for a later batch even when it still
+ * matches, because its new version is not visible to the statement. All
+ * metadata is read with five catalog queries, whatever the number of tables.
  */
 public class PostgresRowPurgeSupport implements RowPurgeSupport {
 
-	/** The batch strategy of PostgreSQL. */
-	public static final RowPurgeBatchStrategy STRATEGY = new RowPurgeBatchStrategy("postgres-key-for-update",
+	/** The batch strategy of partitioned tables and tables with inheritance children. */
+	public static final RowPurgeBatchStrategy KEY_STRATEGY = new RowPurgeBatchStrategy("postgres-key-for-update",
 			RowPurgeBatchStrategy.Identity.UNIQUE_KEY, true, true);
+
+	/** The batch strategy of the other regular tables, by statement-local {@code ctid}. */
+	public static final RowPurgeBatchStrategy ROW_LOCATOR_STRATEGY = new RowPurgeBatchStrategy(
+			"postgres-ctid-for-update", RowPurgeBatchStrategy.Identity.STATEMENT_ROW_LOCATOR, true, false);
 
 	private static final String TARGETS = "JOIN ROWS FROM (pg_catalog.unnest(?::text[]), pg_catalog.unnest(?::text[])) AS w(s, t) "
 			+ "ON n.nspname = w.s AND c.relname = w.t ";
@@ -75,10 +92,10 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 		}
 		Map<String, Object[]> found = new HashMap<>();
 		query(connection,
-				"SELECT n.nspname, c.relname, c.oid, c.relkind::text FROM pg_catalog.pg_class c "
+				"SELECT n.nspname, c.relname, c.oid, c.relkind::text, c.relhassubclass FROM pg_catalog.pg_class c "
 						+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace " + TARGETS,
 				tables, rs -> found.put(key(rs.getString(1), rs.getString(2)),
-						new Object[] { rs.getLong(3), rs.getString(4) }));
+						new Object[] { rs.getLong(3), rs.getString(4), rs.getBoolean(5) }));
 		Map<String, Set<String>> indexes = new HashMap<>();
 		query(connection, "SELECT n.nspname, c.relname, i.relname FROM pg_catalog.pg_index x "
 				+ "JOIN pg_catalog.pg_class c ON c.oid = x.indrelid "
@@ -150,8 +167,13 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 					rangeIndexes.add(index.getName());
 				}
 			}
-			RowPurgeTableMetadata metadata = new RowPurgeTableMetadata(table, tableKind,
-					tableKind == RowPurgeTableMetadata.Kind.UNSUPPORTED ? null : STRATEGY, rangeIndexes,
+			// relhassubclass may stay true after the children are dropped: the key is then used
+			RowPurgeBatchStrategy strategy = switch (tableKind) {
+			case REGULAR -> (Boolean) row[2] ? KEY_STRATEGY : ROW_LOCATOR_STRATEGY;
+			case PARTITIONED -> KEY_STRATEGY;
+			default -> null;
+			};
+			RowPurgeTableMetadata metadata = new RowPurgeTableMetadata(table, tableKind, strategy, rangeIndexes,
 					incoming.getOrDefault(key, List.of()), triggers.getOrDefault(key, List.of()),
 					List.<RowPurgePlanIssue>of());
 			result.add(
@@ -189,6 +211,9 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 
 	@Override
 	public RowPurgeStatement deleteStatement(RowPurgePlan plan) {
+		if (ROW_LOCATOR_STRATEGY.id().equals(plan.target().batchStrategy())) {
+			return rowLocatorDeleteStatement(plan);
+		}
 		List<String> keys = plan.target().rowIdentityColumns();
 		RowPurgeStatement candidates = RowPurgeStatement.predicate(plan, dialect::quoteIdentifier, "c.");
 		RowPurgeStatement target = RowPurgeStatement.predicate(plan, dialect::quoteIdentifier, "d.");
@@ -199,6 +224,18 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 				+ String.join(", ", keys.stream().map(k -> "c." + dialect.quoteIdentifier(k)).toList()) + " FROM "
 				+ table(plan) + " AS c WHERE " + candidates.sql() + " LIMIT ? FOR UPDATE OF c"
 				+ (plan.policy().execution().skipLocked() ? " SKIP LOCKED" : "") + ") AND " + target.sql();
+		return new RowPurgeStatement(sql, parameters);
+	}
+
+	private RowPurgeStatement rowLocatorDeleteStatement(RowPurgePlan plan) {
+		RowPurgeStatement candidates = RowPurgeStatement.predicate(plan, dialect::quoteIdentifier, "c.");
+		RowPurgeStatement target = RowPurgeStatement.predicate(plan, dialect::quoteIdentifier, "d.");
+		List<Object> parameters = new ArrayList<>(candidates.parameters());
+		parameters.add(RowPurgeStatement.Marker.LIMIT);
+		parameters.addAll(target.parameters());
+		String sql = "DELETE FROM " + table(plan) + " AS d WHERE d.ctid = ANY (ARRAY(SELECT c.ctid FROM " + table(plan)
+				+ " AS c WHERE " + candidates.sql() + " LIMIT ? FOR UPDATE OF c"
+				+ (plan.policy().execution().skipLocked() ? " SKIP LOCKED" : "") + ")) AND " + target.sql();
 		return new RowPurgeStatement(sql, parameters);
 	}
 

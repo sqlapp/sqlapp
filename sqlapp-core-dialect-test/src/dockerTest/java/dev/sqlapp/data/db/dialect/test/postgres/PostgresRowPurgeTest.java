@@ -33,6 +33,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.PortBinding;
 import com.github.dockerjava.api.model.Ports.Binding;
+import dev.sqlapp.data.db.dialect.postgres.purge.PostgresRowPurgeSupport;
 import dev.sqlapp.data.db.dialect.test.RowPurgeDockerScenarios;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicyResult;
@@ -40,8 +41,9 @@ import dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport.FailureKind;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgeTableResult;
 
 /**
- * Row purge through the plan and apply commands on PostgreSQL 18: regular and
- * partitioned tables, the key-based batch with {@code FOR UPDATE}, approval,
+ * Row purge through the plan and apply commands on PostgreSQL 18: the batch by
+ * {@code ctid} on regular tables with and without a key, the batch by key on
+ * partitioned tables and tables with inheritance children, approval,
  * {@code SKIP LOCKED}, the checks of keys and foreign keys, concurrent updates
  * and runs, timeouts, a deferred foreign key and triggers. See
  * {@code docs/gradle-plugin/row-purge.md}.
@@ -97,6 +99,11 @@ class PostgresRowPurgeTest {
 				+ "status text NOT NULL); CREATE INDEX %t_created ON public.%t (created_at)");
 	}
 
+	private String keyless() throws SQLException {
+		return table("CREATE TABLE public.%t (id bigint, created_at timestamp NOT NULL, status text NOT NULL); "
+				+ "CREATE INDEX %t_created ON public.%t (created_at)");
+	}
+
 	private String partitioned() throws SQLException {
 		return table("CREATE TABLE public.%t (id bigint, created_at timestamp NOT NULL, status text NOT NULL, "
 				+ "PRIMARY KEY (id, created_at)) PARTITION BY RANGE (created_at); "
@@ -108,7 +115,39 @@ class PostgresRowPurgeTest {
 	@Test
 	void deletesTheApprovedRowsOfARegularTableInBatches() throws Exception {
 		String table = regular();
-		db.assertApprovedBatches("public." + table, "public." + table, "FOR UPDATE OF c");
+		RowPurgePolicyResult planned = db.assertApprovedBatches("public." + table, "public." + table,
+				"d.ctid = ANY (ARRAY(SELECT c.ctid");
+		assertTrue(planned.sqlTemplate().contains("FOR UPDATE OF c"), planned.sqlTemplate());
+		assertEquals(PostgresRowPurgeSupport.ROW_LOCATOR_STRATEGY.id(), planned.plan().target().batchStrategy());
+	}
+
+	@Test
+	void deletesTheApprovedRowsOfATableWithoutAKeyInBatches() throws Exception {
+		String table = keyless();
+		RowPurgePolicyResult planned = db.assertApprovedBatches("public." + table, "public." + table,
+				"d.ctid = ANY (ARRAY(SELECT c.ctid");
+		assertEquals(List.of(), planned.plan().target().rowIdentityColumns());
+	}
+
+	/**
+	 * A {@code ctid} is not unique across inheritance children, so the parent of
+	 * one is deleted from by key, and the rows of the child are deleted too.
+	 */
+	@Test
+	void deletesFromATableWithInheritanceChildrenByKey() throws Exception {
+		String table = regular();
+		db.execute("CREATE TABLE public." + table + "_child () INHERITS (public." + table + ")");
+		db.execute("INSERT INTO public." + table + "_child SELECT id + 100, created_at, status FROM public." + table);
+		File policies = db.policies("public." + table, "");
+		RowPurgePolicyResult planned = db.plan(policies, null);
+		assertEquals(RowPurgePolicyResult.Status.CHANGES, planned.status(), planned.issues().toString());
+		assertEquals(PostgresRowPurgeSupport.KEY_STRATEGY.id(), planned.plan().target().batchStrategy());
+		assertTrue(!planned.sqlTemplate().contains("ctid"), planned.sqlTemplate());
+		RowPurgeTableResult result = db.apply(policies, null);
+		assertEquals(RowPurgeTableResult.Status.APPLIED, result.status(), result.message());
+		assertEquals(50, result.deletedRows());
+		assertEquals(10, db.count("public." + table));
+		assertEquals(5, db.count("public." + table + "_child"));
 	}
 
 	@Test
@@ -133,8 +172,24 @@ class PostgresRowPurgeTest {
 	}
 
 	@Test
-	void refusesATableWithoutAKeyOrReferencedByAForeignKey() throws Exception {
-		String keyless = table("CREATE TABLE public.%t (id bigint, created_at timestamp NOT NULL, status text NOT NULL); "
+	void skipsLockedRowsOfAPartitionedTable() throws Exception {
+		String table = partitioned();
+		try (Connection holder = dataSource.getConnection(); Statement statement = holder.createStatement()) {
+			holder.setAutoCommit(false);
+			statement.execute("SELECT id FROM public." + table + " WHERE id <= 5 FOR UPDATE");
+			RowPurgeTableResult result = db.apply(db.policies("public." + table, "    skipLocked: true\n"), null);
+			assertEquals(RowPurgeTableResult.Status.APPLIED, result.status(), result.message());
+			assertEquals(20, result.deletedRows());
+			assertEquals(RowPurgeTableResult.StopReason.NO_UNLOCKED_ROWS, result.stopReason());
+			holder.rollback();
+		}
+		assertEquals(10, db.count("public." + table));
+	}
+
+	@Test
+	void refusesAPartitionedTableWithoutAKeyOrATableReferencedByAForeignKey() throws Exception {
+		String keyless = table("CREATE TABLE public.%t (id bigint, created_at timestamp NOT NULL, status text NOT NULL) "
+				+ "PARTITION BY RANGE (created_at); CREATE TABLE public.%t_all PARTITION OF public.%t DEFAULT; "
 				+ "CREATE INDEX %t_created ON public.%t (created_at)");
 		RowPurgePolicyResult result = db.assertRefused("public." + keyless, "public." + keyless, "",
 				RowPurgePlanIssue.Code.NO_UNIQUE_KEY);
@@ -151,6 +206,43 @@ class PostgresRowPurgeTest {
 	@Test
 	void aConcurrentUpdateThatEndsTheMatchKeepsTheRow() throws Exception {
 		db.assertConcurrentUpdatesKeepTheRows(() -> "public." + regular(), table -> table);
+	}
+
+	@Test
+	void aConcurrentUpdateThatEndsTheMatchKeepsTheRowOfATableWithoutAKey() throws Exception {
+		db.assertConcurrentUpdatesKeepTheRows(() -> "public." + keyless(), table -> table);
+	}
+
+	/**
+	 * Another transaction updates the expired row {@code id = 1} so that it still
+	 * matches. The batch by {@code ctid} that waited for it does not see its new
+	 * version and leaves it, and a later batch deletes it: the run deletes all 25
+	 * expired rows.
+	 */
+	@Test
+	void aRowUpdatedWhileTheBatchWaitsIsDeletedByALaterBatch() throws Exception {
+		String table = "public." + keyless();
+		File policies = db.policies(table, "");
+		try (Connection holder = dataSource.getConnection();
+				PreparedStatement update = holder.prepareStatement("UPDATE " + table + " SET status = ? WHERE id = 1")) {
+			holder.setAutoCommit(false);
+			update.setString(1, "CLOSED");
+			assertEquals(1, update.executeUpdate());
+			ExecutorService executor = Executors.newSingleThreadExecutor();
+			try {
+				Future<RowPurgeTableResult> purge = executor
+						.submit(() -> db.apply(policies, null, Duration.ofSeconds(60)));
+				Thread.sleep(3000);
+				assertTrue(!purge.isDone(), "the purge waits for the row lock");
+				holder.commit();
+				RowPurgeTableResult result = purge.get(2, TimeUnit.MINUTES);
+				assertEquals(RowPurgeTableResult.Status.APPLIED, result.status(), result.message());
+				assertEquals(25, result.deletedRows());
+				assertEquals(5, db.count(table));
+			} finally {
+				executor.shutdownNow();
+			}
+		}
 	}
 
 	/**
