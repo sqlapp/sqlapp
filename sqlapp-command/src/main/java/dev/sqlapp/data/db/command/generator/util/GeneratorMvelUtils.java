@@ -31,6 +31,28 @@ import dev.sqlapp.util.iterator.Iterators;
 
 public final class GeneratorMvelUtils {
 
+	private static final ThreadLocal<Path> ALLOWED_DATA_DIRECTORY = new ThreadLocal<>();
+
+	/**
+	 * Restricts {@code fileIterator} and {@code fileIteratorRecursive} on the
+	 * current thread to paths inside {@code directory}. Pass {@code null} to clear
+	 * the restriction. Returns the previous value so callers can restore it in a
+	 * {@code finally} block.
+	 */
+	public static Path setAllowedDataDirectory(final Path directory) {
+		final Path previous = ALLOWED_DATA_DIRECTORY.get();
+		if (directory == null) {
+			ALLOWED_DATA_DIRECTORY.remove();
+		} else {
+			ALLOWED_DATA_DIRECTORY.set(directory.toAbsolutePath().normalize());
+		}
+		return previous;
+	}
+
+	public static Path getAllowedDataDirectory() {
+		return ALLOWED_DATA_DIRECTORY.get();
+	}
+
 	public static Iterable<Map<String, Object>> iterator(long iterate) {
 		return new CountedIterable(iterate);
 	}
@@ -110,6 +132,27 @@ public final class GeneratorMvelUtils {
 	}
 
 	private static void validatePath(final Path path) {
+		final Path allowedDir = ALLOWED_DATA_DIRECTORY.get();
+		if (allowedDir != null) {
+			final Path normalized = path.toAbsolutePath().normalize();
+			if (!normalized.startsWith(allowedDir)) {
+				throw new IllegalArgumentException(
+						"Data path is outside allowedDataDirectory (" + allowedDir + "): " + path);
+			}
+			if (java.nio.file.Files.exists(normalized)) {
+				try {
+					final Path realAllowed = java.nio.file.Files.exists(allowedDir) ? allowedDir.toRealPath()
+							: allowedDir;
+					final Path realTarget = normalized.toRealPath();
+					if (!realTarget.startsWith(realAllowed)) {
+						throw new IllegalArgumentException(
+								"Data path resolves outside allowedDataDirectory (" + realAllowed + "): " + path);
+					}
+				} catch (java.io.IOException e) {
+					throw new IllegalArgumentException("Failed to resolve data path: " + path, e);
+				}
+			}
+		}
 		if (!java.nio.file.Files.exists(path)) {
 			throw new IllegalArgumentException("Data path does not exist: " + path);
 		}

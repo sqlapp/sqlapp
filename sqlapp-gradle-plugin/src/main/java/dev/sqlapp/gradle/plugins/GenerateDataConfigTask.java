@@ -28,21 +28,26 @@ import org.gradle.work.DisableCachingByDefault;
 
 import dev.sqlapp.data.db.command.dataconfig.ConfigFileType;
 import dev.sqlapp.data.db.command.generator.GenerateDataConfigCommand;
+import dev.sqlapp.data.db.command.generator.factory.TableGeneratorConfigFactory;
 import dev.sqlapp.data.db.sql.TableOptions;
 import dev.sqlapp.gradle.plugins.properties.ForeignKeyDefinitionDirectoryTaskProperty;
+import dev.sqlapp.gradle.plugins.properties.GeneratorConfigFactoryTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.OnlyCurrentCatalogTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.OnlyCurrentSchemaTaskProperty;
+import dev.sqlapp.gradle.plugins.properties.OptionalDataSourceTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.OutputDirectoryTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.SchemaTargetTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.SqlTypeTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.TableOptionsTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.TableTargetTaskProperty;
+import dev.sqlapp.gradle.plugins.properties.TargetFileTaskProperty;
 
 @DisableCachingByDefault
 public abstract class GenerateDataConfigTask extends AbstractDbTask<GenerateDataConfigCommand>
-		implements OutputDirectoryTaskProperty, SqlTypeTaskProperty, TableOptionsTaskProperty, SchemaTargetTaskProperty,
-		TableTargetTaskProperty, OnlyCurrentCatalogTaskProperty, OnlyCurrentSchemaTaskProperty,
-		ForeignKeyDefinitionDirectoryTaskProperty {
+		implements OptionalDataSourceTaskProperty, TargetFileTaskProperty, OutputDirectoryTaskProperty,
+		SqlTypeTaskProperty, TableOptionsTaskProperty, SchemaTargetTaskProperty, TableTargetTaskProperty,
+		OnlyCurrentCatalogTaskProperty, OnlyCurrentSchemaTaskProperty, ForeignKeyDefinitionDirectoryTaskProperty,
+		GeneratorConfigFactoryTaskProperty {
 
 	public void call(Action<GenerateDataConfigTask> cons) {
 		cons.execute(this);
@@ -61,6 +66,19 @@ public abstract class GenerateDataConfigTask extends AbstractDbTask<GenerateData
 		this.tableOptions = tableOptions;
 	}
 
+	private TableGeneratorConfigFactory generatorConfigFactory = new TableGeneratorConfigFactory();
+
+	@Internal
+	@Override
+	public TableGeneratorConfigFactory getGeneratorConfigFactory() {
+		return this.generatorConfigFactory;
+	}
+
+	@Override
+	public void setGeneratorConfigFactory(TableGeneratorConfigFactory generatorConfigFactory) {
+		this.generatorConfigFactory = generatorConfigFactory;
+	}
+
 	@Input
 	@Optional
 	public abstract Property<String> getFileType();
@@ -73,6 +91,17 @@ public abstract class GenerateDataConfigTask extends AbstractDbTask<GenerateData
 	@Optional
 	public abstract Property<String> getOverwriteMode();
 
+	/**
+	 * When true, omits sample dummy lookups and default boilerplate SQL from
+	 * generated templates.
+	 */
+	@Input
+	public abstract Property<Boolean> getMinimal();
+
+	public GenerateDataConfigTask() {
+		getMinimal().convention(false);
+	}
+
 	@Override
 	protected void beforeRun(GenerateDataConfigCommand command) {
 		if (getFileType().isPresent()) {
@@ -80,6 +109,9 @@ public abstract class GenerateDataConfigTask extends AbstractDbTask<GenerateData
 		}
 		if (getOverwriteMode().isPresent()) {
 			command.setOverwriteMode(getOverwriteMode().get());
+		}
+		if (getMinimal().get()) {
+			command.setMinimal(true);
 		}
 	}
 

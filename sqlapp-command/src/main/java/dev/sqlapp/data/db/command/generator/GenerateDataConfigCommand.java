@@ -35,6 +35,7 @@ import dev.sqlapp.data.db.command.dataconfig.ConfigFileType;
 import dev.sqlapp.data.db.command.generator.config.TableGeneratorConfig;
 import dev.sqlapp.data.db.command.generator.factory.TableGeneratorConfigFactory;
 import dev.sqlapp.data.db.command.properties.ForeignKeyDefinitionDirectoryProperty;
+import dev.sqlapp.data.db.command.properties.GeneratorConfigFactoryProperty;
 import dev.sqlapp.data.db.command.properties.OutputDirectoryProperty;
 import dev.sqlapp.data.db.command.properties.RowAmplificationFactorProperty;
 import dev.sqlapp.data.db.command.properties.SqlTypeProperty;
@@ -58,7 +59,8 @@ import lombok.Setter;
 @Getter
 @Setter
 public class GenerateDataConfigCommand extends AbstractTableCommand implements TargetFileProperty, SqlTypeProperty,
-		OutputDirectoryProperty, RowAmplificationFactorProperty, ForeignKeyDefinitionDirectoryProperty {
+		OutputDirectoryProperty, RowAmplificationFactorProperty, ForeignKeyDefinitionDirectoryProperty,
+		GeneratorConfigFactoryProperty {
 	/**
 	 * SQL Type
 	 */
@@ -242,6 +244,14 @@ public class GenerateDataConfigCommand extends AbstractTableCommand implements T
 	@Override
 	public void setRowAmplificationFactor(Function<Table, Integer> value) {
 		this.getGeneratorConfigFactory().setRowAmplificationFactor(value);
+	}
+
+	public boolean isMinimal() {
+		return this.getGeneratorConfigFactory().isMinimal();
+	}
+
+	public void setMinimal(boolean minimal) {
+		this.getGeneratorConfigFactory().setMinimal(minimal);
 	}
 
 }

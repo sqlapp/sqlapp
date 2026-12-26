@@ -5,6 +5,8 @@
 | 目的 | ガイド |
 |---|---|
 | Excelのルールから大量のテストデータを生成する | [テストデータ生成](test-data-generation.md) |
+| テストデータ生成のYAML・MVELルールを記述・検証する | [テストデータ生成 YAML・MVEL リファレンス](generator-reference.md) |
+| 生成データセットの再現性と検証を確認する | [ジェネレーターの検証と再現性](generator-reproducibility.md) |
 | JavaとJDBCの値を変換する | [値のコンバーター](converters.md) |
 | CSV・TSV・固定バイト長レコードを読み書きする | [テキストファイル入出力](text-file-io.md) |
 | Schemaのテーブル行を挿入・更新挿入する | [バルク挿入・UPSERT](bulk-insert.md) |

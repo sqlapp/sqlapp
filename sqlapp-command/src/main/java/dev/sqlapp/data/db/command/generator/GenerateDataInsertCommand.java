@@ -54,6 +54,7 @@ import dev.sqlapp.data.db.command.properties.FilesProperty;
 import dev.sqlapp.data.db.command.properties.ForeignKeyDefinitionDirectoryProperty;
 import dev.sqlapp.data.db.command.properties.GeneratorConfigFactoryProperty;
 import dev.sqlapp.data.db.command.properties.BatchesPerCommitProperty;
+import dev.sqlapp.data.db.command.properties.TargetFileProperty;
 import dev.sqlapp.data.db.command.properties.UseSchemaNameDirectoryProperty;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.util.SqlSplitter;
@@ -63,7 +64,9 @@ import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.DbCommonObject;
 import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.SchemaTypeHandler;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.Table.TableOrder;
@@ -103,7 +106,9 @@ import lombok.Setter;
 @Setter
 public class GenerateDataInsertCommand extends AbstractTableCommand implements FilesProperty, DirectoryProperty,
 		BatchesPerCommitProperty, FileFilterProperty, UseSchemaNameDirectoryProperty, GeneratorConfigFactoryProperty,
-		ForeignKeyDefinitionDirectoryProperty, FetchSizeProperty, DmlBatchSizeProperty {
+		ForeignKeyDefinitionDirectoryProperty, FetchSizeProperty, DmlBatchSizeProperty, TargetFileProperty {
+	/** Optional Schema XML file for offline validation and preview without a database connection. */
+	private File targetFile;
 	/** input files */
 	private List<File> files;
 	/** input file directory */
@@ -158,12 +163,31 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 	private boolean preview = false;
 	/** Maximum sample rows per table generator configuration. */
 	private int previewLimit = 10;
+	/** Optional JSON or YAML file receiving structured preview rows, diagnostics and notes. */
+	private File previewReportFile;
+	/** Fail preview execution when any schema diagnostic is detected. */
+	private boolean failOnPreviewDiagnostics = false;
+	/** Optional hard cap on generated rows per table (null means unlimited). */
+	private Long maxRowsPerTable;
+	/**
+	 * When false, rejects configurations containing custom initializeSql,
+	 * finalizeSql, or insertSql so only schema-generated INSERT runs.
+	 */
+	private boolean allowCustomSqlHooks = true;
+	/**
+	 * Optional directory restricting fileIterator/fileIteratorRecursive access to
+	 * paths inside this directory.
+	 */
+	private File allowedDataDirectory;
 	@Getter(lombok.AccessLevel.NONE)
 	@Setter(lombok.AccessLevel.NONE)
 	private final List<GeneratorPreviewRow> previewRows = CommonUtils.list();
 	@Getter(lombok.AccessLevel.NONE)
 	@Setter(lombok.AccessLevel.NONE)
 	private final List<GeneratorPreviewDiagnostic> previewDiagnostics = CommonUtils.list();
+	@Getter(lombok.AccessLevel.NONE)
+	@Setter(lombok.AccessLevel.NONE)
+	private final List<String> previewNotes = CommonUtils.list();
 
 	public List<GeneratorPreviewDiagnostic> getPreviewDiagnostics() {
 		return List.copyOf(previewDiagnostics);
@@ -171,6 +195,15 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 
 	public List<GeneratorPreviewRow> getPreviewRows() {
 		return List.copyOf(previewRows);
+	}
+
+	public List<String> getPreviewNotes() {
+		return List.copyOf(previewNotes);
+	}
+
+	public GeneratorPreviewReport getPreviewReport() {
+		return GeneratorPreviewReport.from(targetFile != null, previewLimit, randomSeed, baseTime, previewNotes,
+				previewRows, previewDiagnostics);
 	}
 
 	private Long randomSeed;
@@ -195,9 +228,12 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		if (this.evaluator != null) {
 			CachedMvelEvaluatorUtils.setCachedMvelEvaluator(this.evaluator);
 		}
+		final java.nio.file.Path previousAllowedDir = GeneratorMvelUtils
+				.setAllowedDataDirectory(this.allowedDataDirectory == null ? null : this.allowedDataDirectory.toPath());
 		try {
 			doRunInternal();
 		} finally {
+			GeneratorMvelUtils.setAllowedDataDirectory(previousAllowedDir);
 			CachedMvelEvaluatorUtils.setCachedMvelEvaluator(previousEvaluator);
 		}
 	}
@@ -205,6 +241,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 	private void doRunInternal() {
 		previewRows.clear();
 		previewDiagnostics.clear();
+		previewNotes.clear();
 		validatePreviewOptions();
 		if (this.evaluator == null) {
 			this.evaluator = CachedMvelEvaluatorUtils.getCachedMvelEvaluator();
@@ -227,69 +264,298 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 				return;
 			}
 		}
-		executeGenerator(connection -> {
-			final Dialect dialect = this.getDialect(connection);
-			final SchemaReader schemaReader = getSchemaReader(connection, dialect);
-			final Map<String, Schema> schemaMap = this.getSchemas(connection, dialect, schemaReader, s -> true);
-			final Catalog catalog = new Catalog();
-			catalog.setDialect(dialect);
-			final List<Table> tables = CommonUtils.list();
-			schemaMap.forEach((k, v) -> {
-				catalog.getSchemas().add(v);
-				v.getTables().forEach(t -> {
-					tables.add(t);
+		Throwable failure = null;
+		try {
+			if (targetFile != null) {
+				runOfflinePreview(tableConfigs);
+			} else {
+				executeGenerator(connection -> {
+					final Dialect dialect = this.getDialect(connection);
+					final SchemaReader schemaReader = getSchemaReader(connection, dialect);
+					final Map<String, Schema> schemaMap = this.getSchemas(connection, dialect, schemaReader, s -> true);
+					final Catalog catalog = new Catalog();
+					catalog.setDialect(dialect);
+					final List<Table> tables = CommonUtils.list();
+					schemaMap.forEach((k, v) -> {
+						catalog.getSchemas().add(v);
+						v.getTables().forEach(t -> {
+							tables.add(t);
+						});
+					});
+					VirtualForeignKeyLoader loader = createVirtualForeignKeyLoader();
+					loader.load(catalog, getForeignKeyDefinitionDirectory());
+					final List<Table> sorted = SchemaUtils.getNewSortedTableList(tables, TableOrder.CREATE);
+					if (tables.isEmpty()) {
+						throw new TableNotFoundException("includeSchemas=" + Arrays.toString(this.getIncludeSchemas())
+								+ ", excludeSchemas=" + Arrays.toString(this.getExcludeSchemas()) + ", includeTables="
+								+ Arrays.toString(this.getIncludeTables()) + ", excludeTables="
+								+ Arrays.toString(this.getExcludeTables()));
+					}
+					final Map<Table, List<TableGeneratorConfig>> resolved = prepareResolvedConfigs(sorted,
+							tableConfigs);
+					if (!preview) {
+						connection.setAutoCommit(false);
+					}
+					for (final Table table : sorted) {
+						for (TableGeneratorConfig config : resolved.getOrDefault(table, Collections.emptyList())) {
+							info("");
+							applyFromFileByRow(connection, dialect, table, config);
+						}
+					}
+				});
+			}
+		} catch (RuntimeException | Error e) {
+			failure = e;
+			throw e;
+		} finally {
+			if (preview && previewReportFile != null) {
+				writePreviewReport(failure);
+			}
+		}
+		if (preview && failOnPreviewDiagnostics && !previewDiagnostics.isEmpty()) {
+			final GeneratorPreviewDiagnostic first = previewDiagnostics.get(0);
+			throw new IllegalStateException("Generator preview detected " + previewDiagnostics.size()
+					+ " schema diagnostic(s). First: table=" + first.row().schemaName() + "." + first.row().tableName()
+					+ ", column=" + first.columnName() + ", code=" + first.code() + ", message=" + first.message());
+		}
+	}
+
+	private Map<Table, List<TableGeneratorConfig>> prepareResolvedConfigs(final List<Table> sorted,
+			final Map<String, List<TableGeneratorConfig>> tableConfigs) {
+		final Map<Table, List<TableGeneratorConfig>> resolved = resolveTableConfigs(sorted, tableConfigs);
+		// Resolve and validate every selected configuration before executing generation
+		// SQL.
+		for (Table table : sorted) {
+			if (resolved.containsKey(table)) {
+				warn(TableGeneratorConfigFactory.getForeignKeyWarning(table));
+			}
+			for (TableGeneratorConfig config : resolved.getOrDefault(table, Collections.emptyList())) {
+				config.setEvaluator(evaluator);
+				validateCustomSqlHooks(table, config);
+				config.check();
+				config.validateExpressions();
+				final List<String> unconfigured = config.getUnconfiguredRequiredColumns(table);
+				if (!unconfigured.isEmpty()) {
+					final String message = "Generator table=" + table.getSchemaName() + "." + table.getName()
+							+ ", file=" + config.getFile() + ": NOT NULL columns " + unconfigured
+							+ " have no default and no generator setting. INSERT fails unless columnMappingExpression or insertSql supplies them.";
+					warn(message);
+					if (preview) {
+						previewNotes.add(message);
+					}
+				}
+				config.initializeTableColumnData(table);
+			}
+		}
+		return resolved;
+	}
+
+	private void runOfflinePreview(final Map<String, List<TableGeneratorConfig>> tableConfigs) {
+		final List<Table> tables = readTablesFromFile(targetFile);
+		if (tables.isEmpty()) {
+			throw new TableNotFoundException("No selected table found in targetFile=" + targetFile.getAbsolutePath()
+					+ ". includeSchemas=" + Arrays.toString(this.getIncludeSchemas()) + ", excludeSchemas="
+					+ Arrays.toString(this.getExcludeSchemas()) + ", includeTables="
+					+ Arrays.toString(this.getIncludeTables()) + ", excludeTables="
+					+ Arrays.toString(this.getExcludeTables()));
+		}
+		final List<Table> sorted = SchemaUtils.getNewSortedTableList(tables, TableOrder.CREATE);
+		final Map<Table, List<TableGeneratorConfig>> resolved = prepareResolvedConfigs(sorted, tableConfigs);
+		for (final Table table : sorted) {
+			for (TableGeneratorConfig config : resolved.getOrDefault(table, Collections.emptyList())) {
+				info("");
+				previewOffline(table, config);
+			}
+		}
+	}
+
+	private List<Table> readTablesFromFile(final File inputFile) {
+		try {
+			final DbCommonObject<?> obj = SchemaUtils.readXml(inputFile);
+			if (getForeignKeyDefinitionDirectory() != null) {
+				final VirtualForeignKeyLoader loader = createVirtualForeignKeyLoader();
+				final SchemaTypeHandler handler = new SchemaTypeHandler();
+				handler.setCatalogConsumer(catalog -> loader.load(catalog, getForeignKeyDefinitionDirectory()));
+				handler.setSchemaConsumer(schema -> loader.load(schema, getForeignKeyDefinitionDirectory()));
+				handler.setTablesConsumer(tables -> loader.loadTables(tables, getForeignKeyDefinitionDirectory()));
+				handler.apply(obj);
+			}
+			final dev.sqlapp.data.db.metadata.ReadDbObjectPredicate filter = getMetadataReaderFilter();
+			return SchemaUtils.toTables(obj).stream()
+					.filter(t -> filter.test(t, null)
+							&& (CommonUtils.isBlank(t.getSchemaName()) || filter.test(new Schema(t.getSchemaName()), null)))
+					.collect(Collectors.toList());
+		} catch (IOException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private void previewOffline(final Table table, final TableGeneratorConfig tableConfig) {
+		tableConfig.setEvaluator(evaluator);
+		if (randomSeed != null) {
+			tableConfig.setRandomSeed(randomSeed);
+		}
+		if (baseTime != null) {
+			tableConfig.setBaseTime(baseTime);
+		}
+		info(LOG_SEPARATOR_START, table.getName(), " Offline preview start.", LOG_SEPARATOR_END);
+		tableConfig.initializeTableColumnData(table);
+		final Set<String> usedGroups = tableConfig.getColumns().values().stream()
+				.map(c -> c.getLookupGroup()).filter(g -> !CommonUtils.isEmpty(g)).collect(Collectors.toSet());
+		final Set<String> skippedColumns = CommonUtils.set();
+		for (QueryGeneratorConfig query : tableConfig.getQueries().values()) {
+			query.setValues(null);
+			query.setValueSelectionFunction(null);
+			if (usedGroups.contains(query.getGenerationGroup())) {
+				tableConfig.getColumns().values().stream()
+						.filter(c -> CommonUtils.eq(query.getGenerationGroup(), c.getLookupGroup()))
+						.forEach(c -> skippedColumns.add(c.getName()));
+				final String note = "Offline preview table=" + table.getSchemaName() + "." + table.getName()
+						+ ": skipped Query lookup group=" + query.getGenerationGroup()
+						+ " (no database connection). Referenced columns are omitted from offline samples.";
+				info(note);
+				previewNotes.add(note);
+			}
+		}
+		if (!CommonUtils.isBlank(tableConfig.getStartValueSql())) {
+			final String note = "Offline preview table=" + table.getSchemaName() + "." + table.getName()
+					+ ": skipped startValueSql (no database connection); generating from a single empty seed row.";
+			info(note);
+			previewNotes.add(note);
+		}
+		final Map<String, FileGeneratorConfig> fileCacheMap = CommonUtils.map();
+		try {
+			tableConfig.loadFileData((index, config) -> {
+				execute(config.getLookupGroup() + " File", () -> {
+					info(config.getDataSourceExpression());
+					final String key = config.getConditionKey();
+					final FileGeneratorConfig cache = fileCacheMap.get(key);
+					if (cache != null) {
+						config.copyData(cache);
+						info(config.getValues().size() + " rows cache used.");
+					} else {
+						config.loadData();
+						fileCacheMap.put(key, config);
+						info(config.getValues().size() + " rows selected.");
+					}
 				});
 			});
-			VirtualForeignKeyLoader loader = createVirtualForeignKeyLoader();
-			loader.load(catalog, getForeignKeyDefinitionDirectory());
-			final List<Table> sorted = SchemaUtils.getNewSortedTableList(tables, TableOrder.CREATE);
-			if (tables.isEmpty()) {
-				throw new TableNotFoundException("includeSchemas=" + Arrays.toString(this.getIncludeSchemas())
-						+ ", excludeSchemas=" + Arrays.toString(this.getExcludeSchemas()) + ", includeTables="
-						+ Arrays.toString(this.getIncludeTables()) + ", excludeTables="
-						+ Arrays.toString(this.getExcludeTables()));
-			}
-			final Map<Table, List<TableGeneratorConfig>> resolved = resolveTableConfigs(sorted, tableConfigs);
-			// Resolve and validate every selected configuration before executing generation
-			// SQL.
-			for (Table table : sorted) {
-				if (resolved.containsKey(table)) {
-					warn(TableGeneratorConfigFactory.getForeignKeyWarning(table));
+		} catch (SQLException e) {
+			throw new RuntimeException(e);
+		}
+		tableConfig.setEvaluator(evaluator);
+		tableConfig.validateLoadedData(false);
+		final Long seed = tableConfig.getRandomSeed();
+		final java.util.Random previousRandom = seed == null ? null
+				: MvelUtils.setRandom(tableConfig.createSelectionRandom("expressions"));
+		try {
+			tableConfig.calculateInitialObjectValues();
+			tableConfig.setSqlStartValue(Collections.emptyMap());
+			long generated = 0;
+			long iterateIndex = 0;
+			final List<GeneratorPreviewRow> tableSamples = CommonUtils.list();
+			java.util.Iterator<Map<String, Object>> iterator = null;
+			Throwable failure = null;
+			try {
+				iterator = tableConfig.getDataSource().iterator();
+				while (generated < previewLimit && iterator.hasNext()) {
+					tableSamples.add(recordPreviewSample(table, tableConfig, iterator.next(), 0, iterateIndex,
+							generated, skippedColumns));
+					generated++;
+					iterateIndex++;
 				}
-				for (TableGeneratorConfig config : resolved.getOrDefault(table, Collections.emptyList())) {
-					config.setEvaluator(evaluator);
-					config.check();
-					config.validateExpressions();
-					final List<String> unconfigured = config.getUnconfiguredRequiredColumns(table);
-					if (!unconfigured.isEmpty()) {
-						warn("Generator table=" + table.getSchemaName() + "." + table.getName() + ", file="
-								+ config.getFile() + ": NOT NULL columns " + unconfigured
-								+ " have no default and no generator setting. INSERT fails unless columnMappingExpression or insertSql supplies them.");
-					}
-					config.initializeTableColumnData(table);
+			} catch (RuntimeException | Error e) {
+				failure = e;
+				if (e instanceof RuntimeException runtime) {
+					throw rowFailure(table, 0, iterateIndex, generated, runtime);
 				}
+				throw e;
+			} finally {
+				dev.sqlapp.util.iterator.IteratorCloseUtils.close(failure, iterator);
+				recordUniqueKeyDiagnostics(table, tableSamples);
 			}
-			if (!preview) {
-				connection.setAutoCommit(false);
+			info("Offline preview completed. table=", table.getSchemaName(), ".", table.getName(), ", sampledRowCount=",
+					generated, ", limit=", previewLimit);
+		} finally {
+			if (seed != null) {
+				MvelUtils.setRandom(previousRandom);
 			}
-			for (final Table table : sorted) {
-				for (TableGeneratorConfig config : resolved.getOrDefault(table, Collections.emptyList())) {
-					info("");
-					applyFromFileByRow(connection, dialect, table, config);
-				}
+		}
+	}
+
+	private void writePreviewReport(final Throwable primaryFailure) {
+		try {
+			getPreviewReport().write(previewReportFile);
+			info("Preview report written. file=", previewReportFile.getAbsolutePath());
+		} catch (IOException | RuntimeException e) {
+			if (primaryFailure != null) {
+				primaryFailure.addSuppressed(e);
+			} else {
+				throw new RuntimeException("Failed to write preview report. file=" + previewReportFile.getAbsolutePath(),
+						e);
 			}
-		});
+		}
+	}
+
+	private void validateCustomSqlHooks(final Table table, final TableGeneratorConfig config) {
+		if (allowCustomSqlHooks) {
+			return;
+		}
+		final List<String> disallowed = CommonUtils.list();
+		if (!CommonUtils.isBlank(config.getInitializeSql())) {
+			disallowed.add("initializeSql");
+		}
+		if (!CommonUtils.isBlank(config.getFinalizeSql())) {
+			disallowed.add("finalizeSql");
+		}
+		if (!CommonUtils.isBlank(config.getInsertSql())) {
+			disallowed.add("insertSql");
+		}
+		if (!disallowed.isEmpty()) {
+			throw new IllegalArgumentException("Generator table=" + table.getSchemaName() + "." + table.getName()
+					+ ", file=" + config.getFile() + ": custom SQL hooks " + disallowed
+					+ " are not allowed when allowCustomSqlHooks=false.");
+		}
 	}
 
 	private void validatePreviewOptions() {
+		if (targetFile != null && !preview) {
+			throw new IllegalArgumentException(
+					"targetFile offline mode requires preview=true (cannot INSERT without a database connection).");
+		}
 		if (preview && previewLimit <= 0) {
 			throw new IllegalArgumentException("previewLimit must be greater than zero");
+		}
+		if (maxRowsPerTable != null && maxRowsPerTable <= 0) {
+			throw new IllegalArgumentException("maxRowsPerTable must be greater than zero");
 		}
 	}
 
 	private void executeGenerator(dev.sqlapp.jdbc.function.ExceptionConsumer<Connection> action) {
 		if (preview) {
-			executeNoTranAndClose(getDataSource(), action);
+			executeNoTranAndClose(getDataSource(), connection -> {
+				Boolean previousReadOnly = null;
+				try {
+					previousReadOnly = connection.isReadOnly();
+					if (!previousReadOnly) {
+						connection.setReadOnly(true);
+					}
+				} catch (SQLException e) {
+					debug("Connection does not support setReadOnly(true) for preview: " + e.getMessage());
+					previousReadOnly = null;
+				}
+				try {
+					action.accept(connection);
+				} finally {
+					if (previousReadOnly != null && !previousReadOnly) {
+						try {
+							connection.setReadOnly(false);
+						} catch (SQLException e) {
+							debug("Failed to restore connection readOnly state after preview: " + e.getMessage());
+						}
+					}
+				}
+			});
 		} else {
 			execute(getDataSource(), action);
 		}
@@ -472,6 +738,10 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		}
 		final long total = countRowsBeforeInsert ? Math.multiplyExact(rowAmplificationFactor, startValueCounter[0])
 				: -1;
+		if (maxRowsPerTable != null && total > maxRowsPerTable) {
+			throw new IllegalStateException("Generator table=" + table.getSchemaName() + "." + table.getName()
+					+ ": planned row count=" + total + " exceeds maxRowsPerTable=" + maxRowsPerTable + ".");
+		}
 		if (!CommonUtils.isBlank(tableConfig.getInitializeSql())) {
 			executeSql(connection, dialect, table, "Initialize SQL", tableConfig.getInitializeSql());
 		}
@@ -795,8 +1065,48 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 	private record GeneratedRow(Map<String, Object> mapping, Map<String, Object> values) {
 	}
 
+	private GeneratorPreviewRow recordPreviewSample(final Table table, final TableGeneratorConfig config,
+			final Map<String, Object> input, final long startIndex, final long iterateIndex, final long generated,
+			final Set<String> skippedColumns) {
+		final GeneratedRow row = generateRow(config, input, startIndex, generated);
+		if (row.mapping() != null) {
+			row.values().putAll(row.mapping());
+		}
+		final Map<String, Object> columnValues = CommonUtils.linkedMap();
+		for (Column column : table.getColumns()) {
+			if (row.values().containsKey(column.getName())) {
+				columnValues.put(column.getName(), row.values().get(column.getName()));
+			}
+		}
+		final GeneratorPreviewRow sample = new GeneratorPreviewRow(table.getCatalogName(), table.getSchemaName(),
+				table.getName(), config.getFile(), startIndex, iterateIndex, columnValues);
+		previewRows.add(sample);
+		for (GeneratorPreviewDiagnostic diagnostic : GeneratorPreviewValidator.validate(table, sample, skippedColumns)) {
+			previewDiagnostics.add(diagnostic);
+			info("Preview diagnostic table=", table.getSchemaName(), ".", table.getName(), ", startRowIndex=",
+					startIndex, ", iterateIndex=", iterateIndex, ", column=", diagnostic.columnName(), ", code=",
+					diagnostic.code(), ", message=", diagnostic.message());
+		}
+		info("Preview table=", table.getSchemaName(), ".", table.getName(), ", startRowIndex=", startIndex,
+				", iterateIndex=", iterateIndex, ", values=", sample.values(), ", types=", sample.valueTypes());
+		return sample;
+	}
+
+	private void recordUniqueKeyDiagnostics(final Table table, final List<GeneratorPreviewRow> tableSamples) {
+		for (GeneratorPreviewDiagnostic diagnostic : GeneratorPreviewValidator.validateUniqueKeys(table, tableSamples)) {
+			previewDiagnostics.add(diagnostic);
+			info("Preview diagnostic table=", table.getSchemaName(), ".", table.getName(), ", startRowIndex=",
+					diagnostic.row().startRowIndex(), ", iterateIndex=", diagnostic.row().iterateIndex(), ", column=",
+					diagnostic.columnName(), ", code=", diagnostic.code(), ", message=", diagnostic.message());
+		}
+	}
+
 	private GeneratedRow generateRow(TableGeneratorConfig config, Map<String, Object> input, long rowNumber,
 			long generationIndex) {
+		if (!preview && maxRowsPerTable != null && generationIndex >= maxRowsPerTable) {
+			throw new IllegalStateException("Generator table=" + config.getSchemaName() + "." + config.getName()
+					+ ": generated rows exceed maxRowsPerTable=" + maxRowsPerTable + ".");
+		}
 		final Map<String, Object> mapping = config.convertColumnMapping(input);
 		return new GeneratedRow(mapping, config.generateValue(rowNumber, generationIndex));
 	}
@@ -811,6 +1121,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		parameters.setResultSetConcurrency(ResultSetConcurrency.CONCUR_READ_ONLY);
 		long generated = 0;
 		long startIndex = 0;
+		final List<GeneratorPreviewRow> tableSamples = CommonUtils.list();
 		try (final PreparedStatement statement = JdbcHandlerUtils.getStatement(connection, parameters)) {
 			dialect.setFetchSizeForStream(statement, fetchSize);
 			try (final ResultSet results = statement.executeQuery()) {
@@ -828,31 +1139,8 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 					try {
 						iterator = config.getDataSource().iterator();
 						while (generated < previewLimit && iterator.hasNext()) {
-							final GeneratedRow row = generateRow(config, iterator.next(), startIndex, generated);
-							if (row.mapping() != null) {
-								row.values().putAll(row.mapping());
-							}
-							final Map<String, Object> columnValues = CommonUtils.linkedMap();
-							for (Column column : table.getColumns()) {
-								if (row.values().containsKey(column.getName())) {
-									columnValues.put(column.getName(), row.values().get(column.getName()));
-								}
-							}
-							final GeneratorPreviewRow sample = new GeneratorPreviewRow(table.getCatalogName(),
-									table.getSchemaName(), table.getName(), config.getFile(), startIndex, iterateIndex,
-									columnValues);
-							previewRows.add(sample);
-							for (GeneratorPreviewDiagnostic diagnostic : GeneratorPreviewValidator.validate(table,
-									sample)) {
-								previewDiagnostics.add(diagnostic);
-								info("Preview diagnostic table=", table.getSchemaName(), ".", table.getName(),
-										", startRowIndex=", startIndex, ", iterateIndex=", iterateIndex, ", column=",
-										diagnostic.columnName(), ", code=", diagnostic.code(), ", message=",
-										diagnostic.message());
-							}
-							info("Preview table=", table.getSchemaName(), ".", table.getName(), ", startRowIndex=",
-									startIndex, ", iterateIndex=", iterateIndex, ", values=", sample.values(),
-									", types=", sample.valueTypes());
+							tableSamples.add(recordPreviewSample(table, config, iterator.next(), startIndex,
+									iterateIndex, generated, Collections.emptySet()));
 							generated++;
 							iterateIndex++;
 						}
@@ -871,6 +1159,8 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		} catch (SQLException e) {
 			throw new SQLException("Generator preview table=" + table.getSchemaName() + "." + table.getName()
 					+ ", sampledRowCount=" + generated + ". " + e.getMessage(), e.getSQLState(), e.getErrorCode(), e);
+		} finally {
+			recordUniqueKeyDiagnostics(table, tableSamples);
 		}
 		info("Preview completed. table=", table.getSchemaName(), ".", table.getName(), ", sampledRowCount=", generated,
 				", limit=", previewLimit);

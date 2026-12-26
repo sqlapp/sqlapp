@@ -51,10 +51,17 @@ public class GenerateDataConfigAndInsertCommand extends GenerateDataConfigComman
 	private boolean countRowsBeforeInsert = true;
 	private boolean preview = false;
 	private int previewLimit = 10;
+	private File previewReportFile;
+	private boolean failOnPreviewDiagnostics = false;
+	private Long maxRowsPerTable;
+	private boolean allowCustomSqlHooks = true;
+	private File allowedDataDirectory;
 	@Setter(lombok.AccessLevel.NONE)
 	private List<GeneratorPreviewRow> previewRows = List.of();
 	@Setter(lombok.AccessLevel.NONE)
 	private List<GeneratorPreviewDiagnostic> previewDiagnostics = List.of();
+	@Setter(lombok.AccessLevel.NONE)
+	private List<String> previewNotes = List.of();
 	private Long randomSeed;
 	private java.time.LocalDateTime baseTime;
 	private boolean isCloseDataSourceInternal;
@@ -93,6 +100,11 @@ public class GenerateDataConfigAndInsertCommand extends GenerateDataConfigComman
 	protected void initialize() {
 		previewRows = List.of();
 		previewDiagnostics = List.of();
+		previewNotes = List.of();
+		if (getTargetFile() != null && !preview) {
+			throw new IllegalArgumentException(
+					"targetFile offline mode requires preview=true (cannot INSERT without a database connection).");
+		}
 		if (preview && previewLimit <= 0) {
 			throw new IllegalArgumentException("previewLimit must be greater than zero");
 		}
@@ -120,10 +132,16 @@ public class GenerateDataConfigAndInsertCommand extends GenerateDataConfigComman
 			command.addTableGeneratorConfig(config, map);
 		}
 		command.setTableConfigs(map);
+		command.setTargetFile(getTargetFile());
 		command.setDataSource(getDataSource());
 		command.setCountRowsBeforeInsert(countRowsBeforeInsert);
 		command.setPreview(preview);
 		command.setPreviewLimit(previewLimit);
+		command.setPreviewReportFile(previewReportFile);
+		command.setFailOnPreviewDiagnostics(failOnPreviewDiagnostics);
+		command.setMaxRowsPerTable(maxRowsPerTable);
+		command.setAllowCustomSqlHooks(allowCustomSqlHooks);
+		command.setAllowedDataDirectory(allowedDataDirectory);
 		command.setRandomSeed(randomSeed);
 		command.setBaseTime(baseTime);
 		command.setBatchesPerCommit(this.getBatchesPerCommit());
@@ -141,6 +159,7 @@ public class GenerateDataConfigAndInsertCommand extends GenerateDataConfigComman
 		} finally {
 			previewRows = command.getPreviewRows();
 			previewDiagnostics = command.getPreviewDiagnostics();
+			previewNotes = command.getPreviewNotes();
 		}
 		after.accept(command, files);
 	}

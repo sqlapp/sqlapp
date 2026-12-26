@@ -62,7 +62,7 @@ public class TableGeneratorConfig {
 	@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
 	private Long randomSeed;
 	/** Fixed date/time available to generation expressions as _baseTime. */
-	@JsonIgnore
+	@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
 	private java.time.LocalDateTime baseTime;
 	@JsonIgnore
 	private final Map<Object, Map<String, Object>> selectedRows = new java.util.IdentityHashMap<>();
@@ -224,16 +224,27 @@ public class TableGeneratorConfig {
 	 */
 	public void check() {
 		formatColumns.clear();
+		columns.forEach((key, c) -> {
+			if (CommonUtils.isBlank(c.getName())) {
+				c.setName(key);
+			}
+		});
 		columns.values().stream().filter(c -> !CommonUtils.isBlank(c.getFormatExpression()))
 				.forEach(formatColumns::add);
-		queries.values().forEach(q -> {
+		queries.forEach((key, q) -> {
+			if (CommonUtils.isBlank(q.getGenerationGroup())) {
+				q.setGenerationGroup(key);
+			}
 			validateLookup(q.getGenerationGroup(), q.getLimit(), q.getOffset(), q.getSelectionStrategy());
 			if (CommonUtils.isBlank(q.getSelectSql())) {
 				throw invalid("Query selectSql is required: " + q.getGenerationGroup());
 			}
 			q.setTableGeneratorConfig(this);
 		});
-		files.values().forEach(f -> {
+		files.forEach((key, f) -> {
+			if (CommonUtils.isBlank(f.getLookupGroup())) {
+				f.setLookupGroup(key);
+			}
 			validateLookup(f.getLookupGroup(), f.getLimit(), f.getOffset(), f.getSelectionStrategy());
 			if (CommonUtils.isBlank(f.getDataSourceExpression())) {
 				throw invalid("File dataSourceExpression is required: " + f.getLookupGroup());
@@ -241,9 +252,29 @@ public class TableGeneratorConfig {
 			f.setTableGeneratorConfig(this);
 		});
 		columns.entrySet().forEach(entry -> {
-			final String genGroup = entry.getValue().getLookupGroup();
-			entry.getValue().setQueryGeneratorConfig(null);
-			entry.getValue().setFileGeneratorConfig(null);
+			final ColumnGeneratorConfig col = entry.getValue();
+			if (col.getNullRate() != null) {
+				final double rate = col.getNullRate();
+				if (Double.isNaN(rate) || rate < 0.0d || rate > 1.0d) {
+					throw invalid("Column " + entry.getKey() + ": nullRate must be between 0.0 and 1.0, got " + rate);
+				}
+			}
+			if (!CommonUtils.isEmpty(col.getValueWeights())) {
+				if (CommonUtils.isEmpty(col.getValues())) {
+					throw invalid("Column " + entry.getKey() + ": valueWeights requires non-empty values");
+				}
+				if (col.getValueWeights().size() != col.getValues().size()) {
+					throw invalid("Column " + entry.getKey() + ": valueWeights size (" + col.getValueWeights().size()
+							+ ") must match values size (" + col.getValues().size() + ")");
+				}
+				if (col.getValueSelectionStrategy() == dev.sqlapp.data.db.command.generator.config.strategy.ValueSelectStrategy.NEXT_VALUE) {
+					throw invalid("Column " + entry.getKey()
+							+ ": valueWeights cannot be combined with valueSelectionStrategy=NEXT_VALUE");
+				}
+			}
+			final String genGroup = col.getLookupGroup();
+			col.setQueryGeneratorConfig(null);
+			col.setFileGeneratorConfig(null);
 			if (!CommonUtils.isEmpty(genGroup)) {
 				if (queries.containsKey(genGroup) == files.containsKey(genGroup)) {
 					throw invalid("Column " + entry.getKey() + ": lookupGroup must identify exactly one query or file: "
@@ -251,11 +282,11 @@ public class TableGeneratorConfig {
 				}
 				final QueryGeneratorConfig queryDef = queries.get(genGroup);
 				if (queryDef != null) {
-					entry.getValue().setQueryGeneratorConfig(queryDef);
+					col.setQueryGeneratorConfig(queryDef);
 				}
 				final FileGeneratorConfig fileDef = files.get(genGroup);
 				if (fileDef != null) {
-					entry.getValue().setFileGeneratorConfig(fileDef);
+					col.setFileGeneratorConfig(fileDef);
 				}
 			}
 		});
@@ -329,11 +360,24 @@ public class TableGeneratorConfig {
 
 	/** Validate loaded lookup data before initialization SQL and INSERT. */
 	public void validateLoadedData() {
+		validateLoadedData(true);
+	}
+
+	/**
+	 * Validate loaded lookup data. When {@code includeQueries} is false (offline
+	 * Schema XML preview), only file lookups are required to be loaded.
+	 */
+	public void validateLoadedData(boolean includeQueries) {
 		columns.values().forEach(c -> {
-			List<Map<String, Object>> values = c.getQueryGeneratorConfig() != null
-					? c.getQueryGeneratorConfig().getValues()
-					: c.getFileGeneratorConfig() != null ? c.getFileGeneratorConfig().getValues() : null;
-			if (!CommonUtils.isEmpty(c.getLookupGroup()) && CommonUtils.isEmpty(values)) {
+			if (CommonUtils.isEmpty(c.getLookupGroup())) {
+				return;
+			}
+			if (c.getQueryGeneratorConfig() != null) {
+				if (includeQueries && CommonUtils.isEmpty(c.getQueryGeneratorConfig().getValues())) {
+					throw invalid("Column " + c.getName() + ": empty lookupGroup " + c.getLookupGroup());
+				}
+			} else if (c.getFileGeneratorConfig() != null
+					&& CommonUtils.isEmpty(c.getFileGeneratorConfig().getValues())) {
 				throw invalid("Column " + c.getName() + ": empty lookupGroup " + c.getLookupGroup());
 			}
 		});
@@ -385,6 +429,7 @@ public class TableGeneratorConfig {
 		}
 		maxValues.remove(ParameterDefinition.COUNTSQL_KEY_PARANETER_NAME);
 		columns.values().forEach(c -> {
+			c.initializeSelectionState(this);
 			if (c.getMinValueObject() != null && c.getMaxValueObject() != null
 					&& compare(c.getMaxValueObject(), c.getMinValueObject()) < 0) {
 				throw invalid("Column " + c.getName() + ": minValue exceeds maxValue");
@@ -476,7 +521,8 @@ public class TableGeneratorConfig {
 				final ColumnGeneratorConfig colConfig = entry.getValue();
 				final Object obj = startValues.get(colConfig.getName());
 				final boolean fromSql = sqlStartValueKeys.contains(colConfig.getName());
-				final boolean useStartValueAsIs = obj != null && colConfig.getQueryGeneratorConfig() == null
+				final boolean useStartValueAsIs = obj != null && colConfig.getNullRate() == null
+						&& colConfig.getQueryGeneratorConfig() == null
 						&& colConfig.getFileGeneratorConfig() == null && CommonUtils.isEmpty(colConfig.getValues())
 						&& (CommonUtils.isEmpty(colConfig.getNextValue()) || (firstOverall && !fromSql)
 						// Parent key values selected for a primary-key foreign key are the values
@@ -559,9 +605,15 @@ public class TableGeneratorConfig {
 
 	private ResultHolder generateInternal(long rowNumber, final ColumnGeneratorConfig colConfig,
 			final Map<String, Object> map) {
+		if (colConfig.shouldEmitNull()) {
+			return ResultHolder.Of((Object) null);
+		}
 		final int intIndex = (int) (rowNumber % Integer.MAX_VALUE);
 		// クエリグループから取得
 		if (colConfig.getQueryGeneratorConfig() != null) {
+			if (colConfig.getQueryGeneratorConfig().getValueSelectionFunction() == null) {
+				return ResultHolder.empty();
+			}
 			final Map<String, Object> queryValueMapOptional = selectedRows.computeIfAbsent(
 					colConfig.getQueryGeneratorConfig(),
 					k -> colConfig.getQueryGeneratorConfig().getValueMap(intIndex));
@@ -581,9 +633,9 @@ public class TableGeneratorConfig {
 			return ResultHolder.empty();
 		}
 		// Valuesから取得
-		final Optional<Object> op = colConfig.getValue(intIndex);
-		if (op.isPresent()) {
-			return ResultHolder.Of(op);
+		if (!CommonUtils.isEmpty(colConfig.getValues())) {
+			final Optional<Object> op = colConfig.getValue(intIndex);
+			return ResultHolder.Of(op.orElse(null));
 		}
 		if (CommonUtils.isEmpty(colConfig.getNextValue())) {
 			return ResultHolder.Of(colConfig.getStartValueObject());
@@ -630,6 +682,10 @@ public class TableGeneratorConfig {
 
 	private void convertFormat(final Map<String, Object> map) {
 		for (final ColumnGeneratorConfig colConfig : this.formatColumns) {
+			if (colConfig.getNullRate() != null && map.containsKey(colConfig.getName())
+					&& map.get(colConfig.getName()) == null) {
+				continue;
+			}
 			final Optional<Object> optional = getFormatedValue(colConfig, map);
 			if (optional.isPresent()) {
 				map.put(colConfig.getName(), optional.get());

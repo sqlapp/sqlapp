@@ -27,26 +27,28 @@ import dev.sqlapp.data.db.command.generator.GenerateDataInsertCommand;
 import dev.sqlapp.data.db.command.generator.factory.TableGeneratorConfigFactory;
 import dev.sqlapp.data.db.command.generator.util.CachedMvelEvaluatorUtils;
 import dev.sqlapp.data.db.sql.TableOptions;
-import dev.sqlapp.gradle.plugins.properties.DataSourceTaskProperty;
+import dev.sqlapp.gradle.plugins.properties.BatchesPerCommitTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.DmlBatchSizeTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.FetchSizeTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.ForeignKeyDefinitionDirectoryTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.GeneratorConfigFactoryTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.OnlyCurrentCatalogTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.OnlyCurrentSchemaTaskProperty;
-import dev.sqlapp.gradle.plugins.properties.BatchesPerCommitTaskProperty;
+import dev.sqlapp.gradle.plugins.properties.OptionalDataSourceTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.SchemaTargetTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.TableOptionsTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.TableTargetTaskProperty;
+import dev.sqlapp.gradle.plugins.properties.TargetFileTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.UseSchemaNameDirectoryTaskProperty;
 import dev.sqlapp.util.eval.mvel.CachedMvelEvaluator;
 
 @DisableCachingByDefault
 public abstract class GenerateDataTask extends AbstractDirectoryTask<GenerateDataInsertCommand>
-		implements DataSourceTaskProperty, TableOptionsTaskProperty, BatchesPerCommitTaskProperty,
-		SchemaTargetTaskProperty, TableTargetTaskProperty, OnlyCurrentCatalogTaskProperty,
-		OnlyCurrentSchemaTaskProperty, UseSchemaNameDirectoryTaskProperty, GeneratorConfigFactoryTaskProperty,
-		ForeignKeyDefinitionDirectoryTaskProperty, FetchSizeTaskProperty, DmlBatchSizeTaskProperty {
+		implements OptionalDataSourceTaskProperty, TargetFileTaskProperty, TableOptionsTaskProperty,
+		BatchesPerCommitTaskProperty, SchemaTargetTaskProperty, TableTargetTaskProperty,
+		OnlyCurrentCatalogTaskProperty, OnlyCurrentSchemaTaskProperty, UseSchemaNameDirectoryTaskProperty,
+		GeneratorConfigFactoryTaskProperty, ForeignKeyDefinitionDirectoryTaskProperty, FetchSizeTaskProperty,
+		DmlBatchSizeTaskProperty {
 
 	public void call(Action<GenerateDataTask> cons) {
 		cons.execute(this);
@@ -73,6 +75,28 @@ public abstract class GenerateDataTask extends AbstractDirectoryTask<GenerateDat
 	@org.gradle.api.tasks.Input
 	public abstract org.gradle.api.provider.Property<Integer> getPreviewLimit();
 
+	/** Optional JSON or YAML file receiving structured preview rows, diagnostics and notes. */
+	@org.gradle.api.tasks.OutputFile
+	@org.gradle.api.tasks.Optional
+	public abstract org.gradle.api.file.RegularFileProperty getPreviewReportFile();
+
+	/** Fail preview execution when any schema diagnostic is detected. */
+	@org.gradle.api.tasks.Input
+	public abstract org.gradle.api.provider.Property<Boolean> getFailOnPreviewDiagnostics();
+
+	/** Optional hard cap on generated rows per table. */
+	@org.gradle.api.tasks.Input
+	@org.gradle.api.tasks.Optional
+	public abstract org.gradle.api.provider.Property<Long> getMaxRowsPerTable();
+
+	/** When false, rejects custom initializeSql, finalizeSql, and insertSql. */
+	@org.gradle.api.tasks.Input
+	public abstract org.gradle.api.provider.Property<Boolean> getAllowCustomSqlHooks();
+
+	/** Optional directory restricting fileIterator/fileIteratorRecursive access. */
+	@Internal
+	public abstract org.gradle.api.file.DirectoryProperty getAllowedDataDirectory();
+
 	/**
 	 * JDBC_BATCH (default), AUTO (vendor bulk insert such as COPY when possible) or
 	 * NATIVE (vendor bulk insert required).
@@ -84,6 +108,8 @@ public abstract class GenerateDataTask extends AbstractDirectoryTask<GenerateDat
 	public GenerateDataTask() {
 		getPreview().convention(false);
 		getPreviewLimit().convention(10);
+		getFailOnPreviewDiagnostics().convention(false);
+		getAllowCustomSqlHooks().convention(true);
 		getCountRowsBeforeInsert().convention(true);
 	}
 
@@ -132,6 +158,15 @@ public abstract class GenerateDataTask extends AbstractDirectoryTask<GenerateDat
 		command.setCountRowsBeforeInsert(getCountRowsBeforeInsert().get());
 		command.setPreview(getPreview().get());
 		command.setPreviewLimit(getPreviewLimit().get());
+		if (getPreviewReportFile().isPresent()) {
+			command.setPreviewReportFile(getPreviewReportFile().get().getAsFile());
+		}
+		command.setFailOnPreviewDiagnostics(getFailOnPreviewDiagnostics().get());
+		command.setMaxRowsPerTable(getMaxRowsPerTable().getOrNull());
+		command.setAllowCustomSqlHooks(getAllowCustomSqlHooks().get());
+		if (getAllowedDataDirectory().isPresent()) {
+			command.setAllowedDataDirectory(getAllowedDataDirectory().get().getAsFile());
+		}
 		if (getInsertMethod().isPresent()) {
 			command.setInsertMethod(getInsertMethod().get());
 		}

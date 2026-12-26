@@ -157,3 +157,5 @@ when exact repeatability is required.
 For existing row transfers with resumability and verification, use
 [bulk migration](../migration/README.md). For importing already prepared data
 files, use the [data import/export tasks](../gradle-plugin/custom-tasks-and-migrations.md).
+For YAML fields, MVEL context variables and built-in helper functions, see the
+[generator YAML and MVEL reference](generator-reference.md).

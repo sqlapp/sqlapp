@@ -35,7 +35,7 @@ public interface GeneratorConfigFactoryTaskProperty {
 
 	void setGeneratorConfigFactory(TableGeneratorConfigFactory generatorConfigFactory);
 
-	default void generatorSettingFactory(Action<? super TableGeneratorConfigFactory> action) {
+	default void generatorConfigFactory(Action<? super TableGeneratorConfigFactory> action) {
 		action.execute(getGeneratorConfigFactory());
 	}
 }

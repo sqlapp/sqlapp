@@ -94,6 +94,13 @@ public class TableGeneratorConfigFactory {
 	private boolean withSchemaName = false;
 
 	/**
+	 * When true, omits sample dummy lookups (Group1, FileGroup1) and default
+	 * boilerplate SQL (insertSql, startCountSql, finishCountSql, default
+	 * columnMappingExpression) so generated YAML/JSON configs stay concise.
+	 */
+	private boolean minimal = false;
+
+	/**
 	 * テーブルの値からTableDataGeneratorConfigを作成します
 	 * 
 	 * @param table        テーブル
@@ -105,12 +112,16 @@ public class TableGeneratorConfigFactory {
 	public TableGeneratorConfig createDefault(final Table table, final Dialect dialect, TableOptions tableOptions,
 			SqlType sqlType) {
 		TableGeneratorConfig config = new TableGeneratorConfig();
-		setQueryDefaultValue(table, dialect, config);
-		setFileDefaultValue(table, dialect, config);
+		if (!minimal) {
+			setQueryDefaultValue(table, dialect, config);
+			setFileDefaultValue(table, dialect, config);
+		}
 		setQueryRelations(table, dialect, config);
 		setTableDefaultValues(table, dialect, config);
-		String sql = createInsertSql(table, dialect, tableOptions, sqlType);
-		config.setInsertSql(sql);
+		if (!minimal) {
+			String sql = createInsertSql(table, dialect, tableOptions, sqlType);
+			config.setInsertSql(sql);
+		}
 		setColumnDefaultValues(table, dialect, config);
 		setColumnRelationGroup(table, dialect, config);
 		return config;
@@ -175,16 +186,19 @@ public class TableGeneratorConfigFactory {
 				config.setDataSourceExpression("iterator(100)");
 			}
 		}
-		config.setColumnMappingExpression("[\"_index\":value]");
-		;
+		if (!minimal) {
+			config.setColumnMappingExpression("[\"_index\":value]");
+		}
 		config.setStartValueSql(getStartValueQuerySql(table, dialect));
-		final AbstractSqlBuilder<?> sqlBuilder = createSqlBuilder(dialect);
-		sqlBuilder.select();
-		sqlBuilder.lineBreak().count()._add("(*)");
-		sqlBuilder.lineBreak().from().name(table);
-		String selectCountSql = sqlBuilder.toString();
-		config.setStartCountSql(selectCountSql);
-		config.setFinishCountSql(selectCountSql);
+		if (!minimal) {
+			final AbstractSqlBuilder<?> sqlBuilder = createSqlBuilder(dialect);
+			sqlBuilder.select();
+			sqlBuilder.lineBreak().count()._add("(*)");
+			sqlBuilder.lineBreak().from().name(table);
+			String selectCountSql = sqlBuilder.toString();
+			config.setStartCountSql(selectCountSql);
+			config.setFinishCountSql(selectCountSql);
+		}
 		boolean hasIdentity = table.getColumns().stream().filter(c -> c.isIdentity()).findAny().isPresent();
 		if (hasIdentity) {
 			List<SqlOperation> ops = dialect.createSqlFactoryRegistry().createSql(table, SqlType.IDENTITY_ON);

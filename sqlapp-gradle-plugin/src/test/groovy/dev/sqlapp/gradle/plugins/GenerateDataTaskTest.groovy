@@ -54,7 +54,7 @@ class GenerateDataTaskTest extends AbstractTaskTest{
 				username="root"
 				password="password"
 			}
-			generatorSettingFactory {
+			generatorConfigFactory {
 				columnMinValue= {c->1}
 			}
 			evaluator.addAllStaticMethodsImport("dev.sqlapp.gradle.plugins.Utility")

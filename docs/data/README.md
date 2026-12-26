@@ -5,6 +5,8 @@
 | Goal | Guide |
 |---|---|
 | Generate large test datasets from Excel rules | [Test-data generation](test-data-generation.md) |
+| Author or validate generator YAML and MVEL rules | [Generator YAML and MVEL reference](generator-reference.md) |
+| Reproduce and validate generated datasets | [Generator validation and reproducibility](generator-reproducibility.md) |
 | Convert Java and JDBC values | [Value converters](converters.md) |
 | Read and write CSV, TSV and fixed-byte records | [Text file I/O](text-file-io.md) |
 | Insert or upsert Schema table rows | [Bulk insert and upsert](bulk-insert.md) |

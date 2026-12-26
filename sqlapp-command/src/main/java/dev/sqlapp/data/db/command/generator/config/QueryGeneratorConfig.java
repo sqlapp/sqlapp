@@ -45,6 +45,7 @@ import lombok.Setter;
 public class QueryGeneratorConfig {
 	/** 生成タイプ */
 	@JsonProperty(index = 0)
+	@com.fasterxml.jackson.annotation.JsonAlias("lookupGroup")
 	private String generationGroup;
 	/** SELECT SQL */
 	@JsonProperty(index = 1)
@@ -142,6 +143,21 @@ public class QueryGeneratorConfig {
 					(expression, row) -> this.tableGeneratorConfig.eval(expression, row),
 					this.tableGeneratorConfig.createSelectionRandom("QueryGeneratorConfig:" + generationGroup));
 		}
+	}
+
+	/**
+	 * Populates lookup rows directly from in-memory rows (such as parent keys
+	 * generated earlier in the same offline file generation run).
+	 */
+	public void loadValues(final List<Map<String, Object>> loadedRows) {
+		this.values = loadedRows;
+		if (CommonUtils.isEmpty(this.values)) {
+			this.valueSelectionFunction = null;
+			return;
+		}
+		this.valueSelectionFunction = selectionStrategy.createValueSelectionFunction(this.values,
+				selectionStrategyWeightExpression, (expression, row) -> this.tableGeneratorConfig.eval(expression, row),
+				this.tableGeneratorConfig.createSelectionRandom("QueryGeneratorConfig:" + generationGroup));
 	}
 
 	/**

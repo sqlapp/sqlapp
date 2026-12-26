@@ -20,12 +20,20 @@
 package dev.sqlapp.gradle.plugins
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import javax.sql.DataSource
 
 import org.gradle.api.Project;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir
+
+import dev.sqlapp.data.db.datatype.DataType
+import dev.sqlapp.data.db.dialect.DialectResolver
+import dev.sqlapp.data.schemas.Catalog
+import dev.sqlapp.data.schemas.Column
+import dev.sqlapp.data.schemas.Schema
+import dev.sqlapp.data.schemas.Table
 
 class GenerateDataConfigTaskTest extends AbstractTaskTest{
 
@@ -65,5 +73,41 @@ class GenerateDataConfigTaskTest extends AbstractTaskTest{
 		targetTask.exec();
 		assertNotNull(targetTask.internalCommand().foreignKeyDefinitionDirectory)
 		dropTables(dataSourceObj, "TAB1");
+	}
+
+	@Test
+	public void canGenerateYamlFromSchemaXmlWithFactoryOptions() {
+		Catalog catalog = new Catalog();
+		catalog.setDialect(DialectResolver.getInstance().getDialect("postgres", 16, 0));
+		Schema schema = new Schema("app");
+		Table table = new Table("orders");
+		Column id = new Column("id").setDataType(DataType.INT).setNotNull(true);
+		Column status = new Column("status").setDataType(DataType.VARCHAR).setLength(16);
+		table.getColumns().add(id);
+		table.getColumns().add(status);
+		table.setPrimaryKey(id);
+		schema.getTables().add(table);
+		catalog.getSchemas().add(schema);
+		File schemaXml = new File(testProjectDir, "schema.xml");
+		catalog.writeXml(schemaXml);
+
+		Project project = createProject(testProjectDir);
+		GenerateDataConfigTask targetTask = project.tasks.register('generateYamlFromXml', GenerateDataConfigTask).get();
+		targetTask {
+			targetFile = schemaXml
+			outputDirectory = testOutputDir
+			fileType = 'YAML'
+			generatorConfigFactory {
+				withSchemaName = true
+				rowAmplificationFactor = { t -> 5 }
+			}
+		}
+		targetTask.exec();
+
+		File yamlFile = new File(testOutputDir, "orders.yaml");
+		assertTrue(yamlFile.isFile());
+		String content = yamlFile.getText("UTF-8");
+		assertTrue(content.contains("iterator(5)"), content);
+		assertTrue(content.contains('\\"app\\".\\"orders\\"') || content.contains("app.orders"), content);
 	}
 }

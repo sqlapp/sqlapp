@@ -6,6 +6,7 @@ package dev.sqlapp.data.db.command.generator;
  */
 public record GeneratorPreviewDiagnostic(GeneratorPreviewRow row, String columnName, Code code, String message) {
 	public enum Code {
-		NULL_FOR_NOT_NULL, CHARACTER_LENGTH_EXCEEDED, NUMERIC_INTEGER_DIGITS_EXCEEDED, NUMERIC_SCALE_EXCEEDED
+		NULL_FOR_NOT_NULL, CHARACTER_LENGTH_EXCEEDED, NUMERIC_INTEGER_DIGITS_EXCEEDED, NUMERIC_SCALE_EXCEEDED,
+		UNCONFIGURED_REQUIRED_COLUMN, INCOMPATIBLE_VALUE_TYPE, DUPLICATE_UNIQUE_KEY
 	}
 }
