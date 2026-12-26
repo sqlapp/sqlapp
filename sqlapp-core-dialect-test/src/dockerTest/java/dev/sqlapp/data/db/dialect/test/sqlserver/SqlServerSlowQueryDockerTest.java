@@ -12,9 +12,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 import org.junit.jupiter.api.io.TempDir;
@@ -36,7 +39,7 @@ import dev.sqlapp.data.db.slowquery.StatementTextStatus;
 
 /**
  * Docker integration tests for SQL Server Query Store slow query reporting on
- * SQL Server 2019 and 2022, including encrypted modules, dropped modules, and
+ * SQL Server 2017 to 2025, including encrypted modules, dropped modules, and
  * logins with and without {@code VIEW DEFINITION}.
  */
 class SqlServerSlowQueryDockerTest {
@@ -45,11 +48,12 @@ class SqlServerSlowQueryDockerTest {
 	Path tempDir;
 
 	@ParameterizedTest
-	@ValueSource(strings = { "mcr.microsoft.com/mssql/server:2019-latest",
-			"mcr.microsoft.com/mssql/server:2022-latest" })
+	@ValueSource(strings = { "mcr.microsoft.com/mssql/server:2017-latest",
+			"mcr.microsoft.com/mssql/server:2019-latest", "mcr.microsoft.com/mssql/server:2022-latest",
+			"mcr.microsoft.com/mssql/server:2025-latest" })
 	void reportsQueryStoreAndVerifiesPrivilegesEncryptedAndDroppedModules(String image) throws Exception {
-		boolean is2022 = image.contains("2022");
-		String dbPrivilege = is2022 ? "VIEW DATABASE PERFORMANCE STATE" : "VIEW DATABASE STATE";
+		boolean is2022OrLater = image.contains("2022") || image.contains("2025");
+		String dbPrivilege = is2022OrLater ? "VIEW DATABASE PERFORMANCE STATE" : "VIEW DATABASE STATE";
 
 		try (MSSQLServerContainer container = new MSSQLServerContainer(image).acceptLicense()) {
 			container.start();
@@ -211,8 +215,9 @@ class SqlServerSlowQueryDockerTest {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = { "mcr.microsoft.com/mssql/server:2019-latest",
-			"mcr.microsoft.com/mssql/server:2022-latest" })
+	@ValueSource(strings = { "mcr.microsoft.com/mssql/server:2017-latest",
+			"mcr.microsoft.com/mssql/server:2019-latest", "mcr.microsoft.com/mssql/server:2022-latest",
+			"mcr.microsoft.com/mssql/server:2025-latest" })
 	void comparesOnlyIntervalsAfterTheBaseline(String image) throws Exception {
 		try (MSSQLServerContainer container = new MSSQLServerContainer(image).acceptLicense()) {
 			container.start();
@@ -231,12 +236,13 @@ class SqlServerSlowQueryDockerTest {
 
 				// Keep the baseline and the first comparison inside one interval
 				waitForSecondOfMinute(st, 0, 35);
-				executeCount(st, 7);
+				long before = executeUntilRecorded(conn, Instant.EPOCH);
 				ReportSlowQueriesCommand baseline = new ReportSlowQueriesCommand();
 				baseline.setDataSource(ds);
 				baseline.setReportFile(baselineJson.toFile());
 				baseline.run();
-				assertEquals(7L, countExecutions(baseline.getReport()));
+				assertEquals(before, countExecutions(baseline.getReport()));
+				Instant baselineEnd = baseline.getReport().periodEnd();
 
 				ReportSlowQueriesCommand tooEarly = new ReportSlowQueriesCommand();
 				tooEarly.setDataSource(ds);
@@ -247,7 +253,8 @@ class SqlServerSlowQueryDockerTest {
 				assertFalse(Files.exists(currentJson));
 
 				waitForNextMinute(st);
-				executeCount(st, 3);
+				long after = executeUntilRecorded(conn, baselineEnd);
+				assertEquals(before + after, recordedExecutions(conn, Instant.EPOCH));
 				ReportSlowQueriesCommand current = new ReportSlowQueriesCommand();
 				current.setDataSource(ds);
 				current.setBaselineReportFile(baselineJson.toFile());
@@ -255,23 +262,54 @@ class SqlServerSlowQueryDockerTest {
 				current.run();
 
 				assertTrue(current.getComparison().sameDatabase());
-				assertFalse(current.getReport().periodStart().isBefore(baseline.getReport().periodEnd()));
-				assertEquals(3L, countExecutions(current.getReport()), "baseline executions must not be counted again");
+				assertFalse(current.getReport().periodStart().isBefore(baselineEnd));
+				assertEquals(after, countExecutions(current.getReport()), "baseline executions must not be counted again");
 				SlowQueryStatementComparison compared = current.getComparison().statements().stream()
 						.filter(s -> s.module() != null && "dbo.usp_count".equals(s.module().displayName()))
 						.findFirst().orElseThrow();
 				assertEquals(StatementMatchKind.MATCHED_BY_IDENTIFIER, compared.matchKind());
-				assertEquals(7L, compared.baselineExecutions());
-				assertEquals(3L, compared.currentExecutions());
+				assertEquals(before, compared.baselineExecutions());
+				assertEquals(after, compared.currentExecutions());
 			}
 		}
 	}
 
-	private static void executeCount(Statement st, int times) throws SQLException {
-		for (int i = 0; i < times; i++) {
-			st.execute("EXEC dbo.usp_count");
+	/**
+	 * Runs the procedure until Query Store holds some executions of it. Query Store
+	 * of a new database can leave out executions, so the number that it recorded is
+	 * the expected value, not the number of calls.
+	 */
+	private static long executeUntilRecorded(Connection conn, Instant from) throws SQLException {
+		try (Statement st = conn.createStatement()) {
+			for (int attempt = 0; attempt < 20; attempt++) {
+				for (int i = 0; i < 5; i++) {
+					st.execute("EXEC dbo.usp_count");
+				}
+				st.execute("EXEC sp_query_store_flush_db");
+				long recorded = recordedExecutions(conn, from);
+				if (recorded > 0) {
+					return recorded;
+				}
+			}
 		}
-		st.execute("EXEC sp_query_store_flush_db");
+		throw new AssertionError("Query Store recorded no execution");
+	}
+
+	/** Executions of the procedure in the intervals that start at or after {@code from}. */
+	private static long recordedExecutions(Connection conn, Instant from) throws SQLException {
+		try (PreparedStatement ps = conn.prepareStatement("SELECT COALESCE(SUM(rs.count_executions), 0) "
+				+ "FROM sys.query_store_runtime_stats rs "
+				+ "JOIN sys.query_store_runtime_stats_interval i "
+				+ "ON i.runtime_stats_interval_id = rs.runtime_stats_interval_id "
+				+ "JOIN sys.query_store_plan p ON p.plan_id = rs.plan_id "
+				+ "JOIN sys.query_store_query q ON q.query_id = p.query_id "
+				+ "WHERE q.object_id = OBJECT_ID('dbo.usp_count') AND i.start_time >= ?")) {
+			ps.setObject(1, from.atOffset(ZoneOffset.UTC));
+			try (ResultSet rs = ps.executeQuery()) {
+				rs.next();
+				return rs.getLong(1);
+			}
+		}
 	}
 
 	private static long countExecutions(SlowQueryReport report) {

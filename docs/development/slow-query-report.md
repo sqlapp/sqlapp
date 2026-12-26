@@ -218,8 +218,8 @@ Documented privileges:
 
 The text needs a server-level privilege according to the Microsoft documentation,
 while Azure SQL Database has no such privilege to grant. Verification on Docker
-with SQL Server 2019 (`VIEW DATABASE STATE` only) and SQL Server 2022
-(`VIEW DATABASE PERFORMANCE STATE` only) on 2026-12-26 confirmed that the
+with SQL Server 2017 and 2019 (`VIEW DATABASE STATE` only) and SQL Server 2022 and
+2025 (`VIEW DATABASE PERFORMANCE STATE` only) on 2026-12-26 confirmed that the
 database-level privilege alone reads all Query Store views including
 `sys.query_store_query_text` and its `query_sql_text` without error or missing
 text. If a server still withholds text (for example via `has_restricted_text` or

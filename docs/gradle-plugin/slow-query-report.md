@@ -142,6 +142,9 @@ reports like schema documents.
 - Executions, total time, mean time, CPU time and logical reads are computed as
   weighted totals and weighted means across intervals, plans and execution
   types (including aborted and failed executions).
+- The numbers are what Query Store recorded. In tests, Query Store of a newly
+  created database sometimes left out executions, so an execution count can be
+  lower than the number of calls.
 
 ## Incomplete reports vs. errors
 

@@ -186,8 +186,8 @@ ALTER DATABASE CURRENT SET QUERY_STORE = ON;
 | 2022 以降 | `VIEW DATABASE PERFORMANCE STATE` | `VIEW SERVER PERFORMANCE STATE` |
 
 Microsoft のドキュメントによれば、テキストにはサーバーレベルの権限が必要です。しかし Azure SQL Database には、
-付与できるそのような権限がありません。2026-12-26 に Docker の SQL Server 2019(`VIEW DATABASE STATE` のみ)と
-SQL Server 2022(`VIEW DATABASE PERFORMANCE STATE` のみ)で検証し、データベースレベルの権限だけで、
+付与できるそのような権限がありません。2026-12-26 に Docker の SQL Server 2017 と 2019(`VIEW DATABASE STATE` のみ)、
+SQL Server 2022 と 2025(`VIEW DATABASE PERFORMANCE STATE` のみ)で検証し、データベースレベルの権限だけで、
 `sys.query_store_query_text` とその `query_sql_text` を含むクエリストアのすべてのビューを、エラーもテキストの
 欠落もなく読めることを確認しました。それでもサーバーがテキストを出さない場合(`has_restricted_text` や暗号化
 されたモジュールなど)、レポートは失敗せず、その文に印を付けて不完全になります。
