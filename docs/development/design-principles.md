@@ -2,7 +2,7 @@
 
 [Documentation index](../README.md) · [Development index](README.md)
 
-Status: living record of maintainer decisions. Updated: 2026-12-24.
+Status: living record of maintainer decisions. Updated: 2026-12-26.
 
 This page records cross-cutting rules and decisions that are not obvious from the
 code. Humans and AI agents should read it before changing behavior. Where a rule
@@ -14,6 +14,22 @@ across features or that are easy to get wrong.
 
 When the maintainer agrees on a new cross-cutting decision, add it here with its
 month, and update or remove entries that it supersedes.
+
+## Usability before strictness
+
+This is the most important viewpoint when choosing a default or a check: start
+from how the feature is really used. Pursuing strictness for its own sake
+produces features that nobody uses. (2026-12)
+
+- Weigh consistency between databases, and every additional refusal, against the
+  ordinary workflow. For example, DuckDB is mostly a work database, so sqlapp
+  Transform recreates its outputs without `rebuildStructure`, although SQLite
+  rejects the same structural change.
+- Do not refuse on suspicion. When a problem can be checked, refuse only when it
+  is real; when it cannot, continue and report it. For example, a view that only
+  mentions the name of a rebuilt output does not stop a structural rebuild.
+- This does not allow silent loss: report what is lost or not guaranteed, as
+  described in [Migration behavior](#migration-behavior).
 
 ## Product direction
 
