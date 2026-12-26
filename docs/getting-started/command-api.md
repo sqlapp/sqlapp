@@ -163,24 +163,19 @@ the corresponding command setters; see
 ## DataSource and connection ownership
 
 `AbstractDataSourceCommand` obtains a connection from the supplied
-`DataSource` and releases the connection after the command action. Its
-transactional execution path defaults `closeDataSource` to true and can also
-close a closeable DataSource.
+`DataSource` and releases the connection after the command action. It does not
+close the DataSource: `closeDataSource` defaults to `false`, so the application can
+reuse a pool for several commands.
 
-When the application owns a pool or reuses the DataSource, always set:
-
-```java
-command.setCloseDataSource(false);
-```
-
-Then close the DataSource once at the application boundary if its concrete
-type implements `AutoCloseable` or `Closeable`. Do not assume that every
+Close the DataSource once at the application boundary if its concrete type
+implements `AutoCloseable` or `Closeable`. Do not assume that every
 `javax.sql.DataSource` has a `close()` method.
 
-Metadata export currently uses a non-transactional, connection-release path
-and closes the borrowed connection without closing the DataSource. Setting
-`closeDataSource(false)` still makes caller ownership explicit and protects
-code when switching to another command with transactional behavior.
+To let a command close a DataSource that only this command uses, set:
+
+```java
+command.setCloseDataSource(true);
+```
 
 Commands should receive the pool itself, not a connection captured elsewhere.
 Do not close or return a borrowed connection while a command is still running.

@@ -19,7 +19,6 @@ class TransferDatabaseCommandTest {
 		sql(source, "CREATE TABLE ITEMS(ID INTEGER NOT NULL PRIMARY KEY)", "INSERT INTO ITEMS VALUES(1),(2)");
 		sql(target, "CREATE TABLE ITEMS(ID INTEGER NOT NULL PRIMARY KEY)");
 		final var command = command(source, target);
-		command.setCloseDataSource(false);
 		command.run();
 		assertNotNull(command.getReview());
 		assertNull(command.getResult());
@@ -44,6 +43,7 @@ class TransferDatabaseCommandTest {
 		sql(source, "CREATE TABLE ITEMS(ID INTEGER NOT NULL PRIMARY KEY)", "INSERT INTO ITEMS VALUES(1),(2)");
 		sql(target, "CREATE TABLE ITEMS(ID INTEGER NOT NULL PRIMARY KEY CHECK(ID<2))");
 		final var command = command(source, target);
+		command.setCloseDataSource(true);
 		command.setAllowExecution(true);
 		command.setExpectedConfigurationFingerprint(
 				new TransferJobConfigurationIO().read(command.getConfigurationFile().toPath()).fingerprint());
@@ -60,6 +60,7 @@ class TransferDatabaseCommandTest {
 		final var shared = database();
 		sql(shared, "CREATE TABLE ITEMS(ID INTEGER NOT NULL PRIMARY KEY)");
 		final var command = command(shared, shared);
+		command.setCloseDataSource(true);
 		command.setAllowExecution(true);
 		assertThrows(IllegalArgumentException.class, command::validateInputs);
 		assertEquals(0, shared.closes);

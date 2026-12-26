@@ -129,17 +129,15 @@ command.run();
 
 ## DataSource と接続の所有権 {#datasource-and-connection-ownership}
 
-`AbstractDataSourceCommand` は、指定された `DataSource` から接続を取得し、コマンド アクションの後に接続を解放します。そのトランザクション実行パスのデフォルトは `closeDataSource` から true で、閉じることができる DataSource を閉じることもできます。
+`AbstractDataSourceCommand` は、指定された `DataSource` から接続を取得し、コマンド アクションの後に接続を解放します。DataSource は閉じません。`closeDataSource` のデフォルトは `false` なので、アプリケーションは 1 つのプールを複数のコマンドで再利用できます。
 
-アプリケーションがプールを所有する場合、または DataSource を再利用する場合は、常に次のように設定します。
+具体的な型が `AutoCloseable` または `Closeable` を実装している場合は、アプリケーション境界で DataSource を一度だけ閉じてください。すべての `javax.sql.DataSource` に `close()` メソッドがあると想定しないでください。
+
+そのコマンドだけが使う DataSource をコマンドに閉じさせる場合は、次のように設定します。
 
 ```java
-command.setCloseDataSource(false);
+command.setCloseDataSource(true);
 ```
-
-次に、具体的な型が `AutoCloseable` または `Closeable` を実装している場合は、アプリケーション境界で DataSource を一度閉じます。すべての `javax.sql.DataSource` に `close()` メソッドがあると想定しないでください。
-
-現在、メタデータ エクスポートでは非トランザクションの接続解放パスが使用され、DataSource を閉じずに借用した接続が閉じられます。 `closeDataSource(false)` を設定しても、呼び出し元の所有権が明示的になり、トランザクション動作を持つ別のコマンドに切り替えるときにコードが保護されます。
 
 コマンドは、他の場所でキャプチャされた接続ではなく、プール自体を受信する必要があります。コマンドの実行中は、借用した接続を閉じたり返したりしないでください。
 
