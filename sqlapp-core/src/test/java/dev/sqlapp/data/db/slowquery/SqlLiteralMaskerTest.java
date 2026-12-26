@@ -106,6 +106,16 @@ class SqlLiteralMaskerTest {
 	}
 
 	@Test
+	void masksOracleQuoting() {
+		Result r = SqlLiteralMasker.mask("SELECT /*+ FULL(t) */ q'[it's SECRET]', nq'!SECRET'!', N'SECRET''s', 'C:\\', "
+				+ "\"Col 1\", q, seq#1 FROM v$x WHERE id = :1 AND b = :b1 AND n = 42", Options.ORACLE);
+		assertEquals("SELECT   ?, ?, ?, ?, \"Col 1\", q, seq#1 FROM v$x WHERE id = :? AND b = :b1 AND n = ?",
+				r.maskedText());
+		assertFalse(SqlLiteralMasker.mask("SELECT q'[SECRET]", Options.ORACLE).maskable());
+		assertFalse(SqlLiteralMasker.mask("SELECT q'", Options.ORACLE).maskable());
+	}
+
+	@Test
 	void fingerprintNormalizesWhitespaceParamsAndPlaceholderLists() {
 		Result a = SqlLiteralMasker.mask("SELECT * FROM t WHERE id = $1 AND status IN (1, 2, 3)", Options.POSTGRES);
 		Result b = SqlLiteralMasker.mask("SELECT   *\nFROM t WHERE  id = $2   AND status IN ( 99 , 100 )",

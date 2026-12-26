@@ -203,6 +203,7 @@ public final class SlowQueryReportJsonWriter {
 		map.put("textStatus", s.textStatus().name());
 		map.put("maskedText", s.maskedText());
 		map.put("textFingerprint", s.textFingerprint());
+		map.put("sqlId", s.sqlId());
 		return map;
 	}
 }

@@ -160,7 +160,7 @@ public final class SlowQueryReportJsonReader {
 					nullableLong(s, "abortedExecutions"), nullableLong(s, "failedExecutions"),
 					nullableInt(s, "textCount"), nullableInt(s, "planCount"), nullableInstant(s, "statsSince"),
 					StatementTextStatus.valueOf(requiredText(s, "textStatus")), nullableText(s, "maskedText"),
-					nullableText(s, "textFingerprint")));
+					nullableText(s, "textFingerprint"), nullableText(s, "sqlId")));
 		}
 		return list;
 	}

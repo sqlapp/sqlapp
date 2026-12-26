@@ -288,6 +288,9 @@ public final class SlowQueryComparator {
 				} else if (deallocUncertain) {
 					estimate = true;
 					note = "Entry evictions (dealloc) increased since baseline; difference is an estimate.";
+				} else if (current.source() == SlowQuerySource.V_SQL) {
+					estimate = true;
+					note = "Cursors can leave the shared pool without a trace; difference is an estimate.";
 				}
 				curExec = deltaExec;
 				curTotalMs = deltaTotalMs;

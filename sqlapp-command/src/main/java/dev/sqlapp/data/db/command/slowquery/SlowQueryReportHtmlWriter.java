@@ -322,6 +322,9 @@ public final class SlowQueryReportHtmlWriter {
 
 	private static String formatContext(SlowQueryStatement s) {
 		List<String> parts = new ArrayList<>();
+		if (s.sqlId() != null) {
+			parts.add("sql_id=" + s.sqlId());
+		}
 		if (s.module() != null) {
 			parts.add("module=" + s.module().displayName());
 		}

@@ -2,8 +2,8 @@
 
 状態: フェーズ 1 と 2 は、PostgreSQL 10 以降(`pg_stat_statements`)と SQL Server 2016 以降(クエリストア)に
 ついて実装済みです(2026-12-26)。ベースラインとの比較と `failOnRegression` を含みます。
-[遅いクエリのレポートのガイド](../gradle-plugin/slow-query-report.md)を参照してください。フェーズ 3 の
-うち [MySQL](#mysql) 5.7 以降は実装済みで、Oracle は未実装です。フェーズ 4(スキーマの情報)も未実装です。
+[遅いクエリのレポートのガイド](../gradle-plugin/slow-query-report.md)を参照してください。フェーズ 3 は
+[MySQL](#mysql) 5.7 以降と [Oracle](#oracle) 12c 以降について実装済みです。フェーズ 4(スキーマの情報)は未実装です。
 
 `reportSlowQueries` は、データベースがすでに集めている文の統計を読み、最も時間のかかっている文を報告します。
 2 つのレポートを比較することもできるため、リリースやアップグレードで文が遅くなったことを見つけられます。
@@ -62,7 +62,7 @@ reportSlowQueries {
 各レポートには次を記録します。
 
 - 形式のバージョン、データベースの製品とバージョン、データベースの識別情報、レポートの時刻
-- `source`: `PG_STAT_STATEMENTS`、`EVENTS_STATEMENTS_SUMMARY_BY_DIGEST`、`QUERY_STORE` のいずれか。拡張機能の
+- `source`: `PG_STAT_STATEMENTS`、`EVENTS_STATEMENTS_SUMMARY_BY_DIGEST`、`V_SQL`、`QUERY_STORE` のいずれか。拡張機能の
   バージョン、または結果に影響するオプションも含む
 - `aggregation`: `CUMULATIVE`(最後のリセット以降)または `INTERVAL`
 - 計測期間の開始と終了。開始が分からないときは `null` とし、レポートにその旨を示す
@@ -217,6 +217,32 @@ MySQL 5.7 から対応します。MySQL を継承する Dialect は、この対�
 - ダイジェストは 5.7 では 32 文字、8.0 以降では 64 文字です。メジャーアップグレードの後は、テキストで対応
   付けます。
 
+## Oracle {#oracle}
+
+Oracle Database 12c から対応します。取得元は `V$SQL`、つまり共有プール内の子カーソルです。`DBA_HIST_*` と
+`V$ACTIVE_SESSION_HISTORY` は、ライセンスが必要な Diagnostics Pack に含まれるため、決して読みません。2026-12-26 に
+18c XE と 23ai Free で次を確認しました。
+
+- `V$SQLSTATS` は軽く、一部の文をより長く保持しますが、それだけでは足りません。解析したスキーマも、値を数え
+  始めた時刻もないからです。レポートに残す文のテキストを取り出すためだけに使います。
+- テーブルへの DDL や新しいオプティマイザー統計は、カーソルを無効にします。その後、値はゼロから数え直しに
+  なりますが、`FIRST_LOAD_TIME` は変わりません。変わるのは子カーソルの `LAST_LOAD_TIME` だけです。そのため、
+  エントリの開始は、子カーソルの最も古い `LAST_LOAD_TIME` とします。それがベースラインより後なら、現在の値を
+  そのまま使います。
+- カーソルは痕跡を残さずに共有プールから消えるため、それ以外の差分は推定です。これは取得元の性質なので、
+  レポートを不完全にはしません。
+- 文は `FORCE_MATCHING_SIGNATURE` でまとめます。PL/SQL ブロック、DDL、`INSERT ... VALUES` のようにゼロのときは
+  `SQL_ID` を使います。`sqlId` は、最も時間のかかったテキストを示します。
+- `ORACLE_MAINTAINED = 'Y'` のユーザーが解析した文は除きます。新しいデータベースでは、共有プールの大部分を
+  占めます。
+- `PROGRAM_ID` は、ストアド PL/SQL の文には付きますが、無名ブロックの文には付きません。そのため、入れ子の時間を
+  分けられず、合計は計算しません。
+- 識別情報は `DBID`、`DB_UNIQUE_NAME`、インスタンス番号、`CON_DBID` です。スタンバイは `DBID` が同じで、共有
+  プールはインスタンスごとにあるからです。
+- `q'[...]'` 形式の文字列もマスクします。識別子と文字列の外にある数字は常にマスクするため、バインド変数 `:1` は
+  `:?` になります。
+- 未検証: 12c、19c、21c、クラスター、スタンバイ、コンテナーでないデータベース。
+
 ## SQL テキストのマスク {#masking-sql-text}
 
 リテラルはどの取得元にも残り得ます。クエリストアは、ユーザーが送ったままのテキストを保持します。PostgreSQL は
@@ -296,17 +322,17 @@ PostgreSQL の通常の文字列に含まれるバックスラッシュが該当
 
 ### 累積の取得元 {#cumulative-sources}
 
-PostgreSQL と MySQL の値は最後のリセットから増え続けるため、同じデータベースの 2 つのレポートは重なります。現在の期間は
+PostgreSQL、MySQL、Oracle の値は最後のリセットから増え続けるため、同じデータベースの 2 つのレポートは重なります。現在の期間は
 文ごとに求めます。
 
 | 場合 | 現在の期間 |
 |---|---|
 | ベースライン以降にリセットがない | 現在の値からベースラインの値を引く |
-| `stats_reset`、またはエントリの `stats_since`(MySQL では `FIRST_SEEN`)がベースラインより後 | 現在の値をそのまま使う |
-| 不明(PostgreSQL 13 以前)で、減った値がない | 現在の値からベースラインの値を引き、推定と記録する |
+| `stats_reset`、またはエントリの `stats_since`(MySQL では `FIRST_SEEN`、Oracle では `LAST_LOAD_TIME`)がベースラインより後 | 現在の値をそのまま使う |
+| 不明(PostgreSQL 13 以前と Oracle)で、減った値がない | 現在の値からベースラインの値を引き、推定と記録する |
 | 不明で、減った値がある | `NOT_COMPARABLE` |
 
-比較した文ごとに、`resetOccurred` と現在の期間の実際の開始(`stats_reset`、`stats_since`、`FIRST_SEEN` のいずれか)を記録し、
+比較した文ごとに、`resetOccurred` と現在の期間の実際の開始(`stats_reset`、`stats_since`、`FIRST_SEEN`、`LAST_LOAD_TIME` のいずれか)を記録し、
 両方を表示します。リセット直後のレポートは対象期間が短く、その値は小さな標本です。
 
 PostgreSQL 14 から 16 では、追い出されたエントリが、それ自体の痕跡を残さずに数え直しになることがあります。
@@ -321,7 +347,7 @@ PostgreSQL 14 から 16 では、追い出されたエントリが、それ自�
 | モジュール | 変更 |
 |---|---|
 | `sqlapp-core` | パッケージ `dev.sqlapp.data.db.slowquery`: レポートのモデル、リーダーのインターフェース、JDBC を使わない比較、マスク処理。`Dialect.createSlowQueryReader()` は、未対応のとき `null` |
-| `sqlapp-core-postgres`、`sqlapp-core-sqlserver`、`sqlapp-core-mysql` | リーダーと、バージョンごとの SQL |
+| `sqlapp-core-postgres`、`sqlapp-core-sqlserver`、`sqlapp-core-mysql`、`sqlapp-core-oracle` | リーダーと、バージョンごとの SQL |
 | `sqlapp-command` | `ReportSlowQueriesCommand`、JSON と HTML の出力 |
 | `sqlapp-gradle-plugin` | プロパティの公開だけを行う `ReportSlowQueriesTask` |
 
@@ -336,8 +362,7 @@ PostgreSQL 14 から 16 では、追い出されたエントリが、それ自�
 3. 対応データベースの追加:
    - MySQL: 実装済み。[MySQL](#mysql) を参照。MariaDB は有効にしていない。MariaDB では `performance_schema` が
      既定で無効。
-   - Oracle: `V$SQLSTATS`。カーソルが追い出されるまでの累積。コンテナーを考慮し、`FORCE_MATCHING_SIGNATURE` で
-     まとめる。AWR は追加のライセンスが必要なため使わない。
+   - Oracle: 実装済み。[Oracle](#oracle) を参照。
 4. スキーマの情報: 文が使うテーブルの行数、索引、パーティションキー。SQL テキストからテーブル名を取り出す必要が
    あるため、先に精度を評価する。
 
@@ -356,6 +381,8 @@ PostgreSQL 14 から 16 では、追い出されたエントリが、それ自�
   パラメーター化されていない文、削除して作り直したモジュール、ドキュメントに記載された各権限を持つログイン。
 - Docker、MySQL 5.7、8.0、8.4、9: 1 つのデータベースへの限定、失敗した実行、切り詰め、いっぱいになった
   ダイジェストのテーブル、無効な収集、権限のないログイン。
+- Docker、Oracle 18c XE と 23ai Free: リテラルのまとめ、差し引き、DDL による数え直し、`SYS` の文、権限のない
+  ログイン。
 - Azure SQL には、使用を許可された外部のデータベースが必要です。それまでは未検証とし、互換性一覧にもそう
   記載する必要があります。
 
@@ -394,5 +421,8 @@ PostgreSQL 14 から 16 では、追い出されたエントリが、それ自�
   [文サマリーテーブル](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-statement-summary-tables.html)、
   [文ダイジェスト](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-statement-digests.html)。
   これらに記載のない点は、[MySQL](#mysql) に挙げたサーバーで確認しました。
-
-Oracle の記述はドキュメントと照合していません。フェーズ 3 の Oracle の実装前に確認が必要です。
+- Oracle 19c:
+  [`V$SQLSTATS`](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/V-SQLSTATS.html)、
+  [`V$SQLAREA`](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/V-SQLAREA.html)、
+  [ライセンス](https://docs.oracle.com/en/database/oracle/oracle-database/19/dblic/Licensing-Information.html)。
+  値がいつ数え直しになるかは記載がないため、[Oracle](#oracle) に挙げたサーバーで確認しました。

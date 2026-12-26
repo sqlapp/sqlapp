@@ -8,7 +8,10 @@ import java.util.Objects;
  * Aggregated execution statistics for one logical SQL statement.
  *
  * @param identifier        source-specific identifier ({@code queryid} on
- *                          PostgreSQL, {@code query_hash} hex on SQL Server)
+ *                          PostgreSQL, {@code query_hash} hex on SQL Server,
+ *                          {@code DIGEST} on MySQL,
+ *                          {@code FORCE_MATCHING_SIGNATURE} or {@code SQL_ID} on
+ *                          Oracle)
  * @param module            containing module when applicable, or {@code null}
  * @param topLevel          whether the statement ran at top level (PostgreSQL
  *                          14+), or {@code null} when not available
@@ -27,23 +30,36 @@ import java.util.Objects;
  * @param abortedExecutions aborted execution count, or {@code null}
  * @param failedExecutions  failed execution count, or {@code null}
  * @param textCount         number of distinct SQL texts grouped into this entry
- *                          (SQL Server), or {@code null}
+ *                          (SQL Server and Oracle), or {@code null}
  * @param planCount         number of distinct plans grouped into this entry
- *                          (SQL Server), or {@code null}
- * @param statsSince        per-entry statistics start time (PostgreSQL 17+), or
- *                          {@code null}
+ *                          (SQL Server and Oracle), or {@code null}
+ * @param statsSince        per-entry statistics start time (PostgreSQL 17+, MySQL
+ *                          and Oracle), or {@code null}
  * @param textStatus        why SQL text is shown or withheld
  * @param maskedText        masked SQL text when {@code textStatus == SHOWN},
  *                          otherwise {@code null}
  * @param textFingerprint   SHA-256 hex fingerprint of the normalized masked
  *                          text, or {@code null} when {@code maskedText} is
  *                          {@code null}
+ * @param sqlId             {@code SQL_ID} of the text shown (Oracle), to look the
+ *                          statement up in the database, or {@code null}
  */
 public record SlowQueryStatement(String identifier, SlowQueryModule module, Boolean topLevel, long executions,
 		double totalTimeMs, double meanTimeMs, Double maxTimeMs, Double totalCpuTimeMs, Double meanCpuTimeMs,
 		Long totalLogicalReads, Double meanLogicalReads, Long abortedExecutions, Long failedExecutions,
 		Integer textCount, Integer planCount, Instant statsSince, StatementTextStatus textStatus, String maskedText,
-		String textFingerprint) {
+		String textFingerprint, String sqlId) {
+
+	/** A statement of a source without a separate {@code SQL_ID}. */
+	public SlowQueryStatement(String identifier, SlowQueryModule module, Boolean topLevel, long executions,
+			double totalTimeMs, double meanTimeMs, Double maxTimeMs, Double totalCpuTimeMs, Double meanCpuTimeMs,
+			Long totalLogicalReads, Double meanLogicalReads, Long abortedExecutions, Long failedExecutions,
+			Integer textCount, Integer planCount, Instant statsSince, StatementTextStatus textStatus,
+			String maskedText, String textFingerprint) {
+		this(identifier, module, topLevel, executions, totalTimeMs, meanTimeMs, maxTimeMs, totalCpuTimeMs,
+				meanCpuTimeMs, totalLogicalReads, meanLogicalReads, abortedExecutions, failedExecutions, textCount,
+				planCount, statsSince, textStatus, maskedText, textFingerprint, null);
+	}
 
 	public SlowQueryStatement {
 		Objects.requireNonNull(identifier, "identifier");

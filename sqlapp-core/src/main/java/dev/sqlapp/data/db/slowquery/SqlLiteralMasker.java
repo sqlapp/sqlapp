@@ -40,16 +40,19 @@ public final class SqlLiteralMasker {
 	 *                                        (masked to {@code ?})
 	 * @param backtickIdentifiers             whether MySQL {@code `...`}
 	 *                                        identifiers are supported
+	 * @param alternativeQuotes               whether Oracle {@code q'[...]'} strings
+	 *                                        and {@code #} in identifiers are
+	 *                                        supported
 	 */
 	public record Options(boolean nestedBlockComments, boolean dollarQuotes, boolean bracketIdentifiers,
 			boolean rejectBackslashInStandardString, boolean doubleQuoteIsIdentifier,
-			boolean backtickIdentifiers) {
+			boolean backtickIdentifiers, boolean alternativeQuotes) {
 
-		/** Quoting without backtick identifiers. */
+		/** Quoting without the forms of MySQL and Oracle. */
 		public Options(boolean nestedBlockComments, boolean dollarQuotes, boolean bracketIdentifiers,
 				boolean rejectBackslashInStandardString, boolean doubleQuoteIsIdentifier) {
 			this(nestedBlockComments, dollarQuotes, bracketIdentifiers, rejectBackslashInStandardString,
-					doubleQuoteIsIdentifier, false);
+					doubleQuoteIsIdentifier, false, false);
 		}
 
 		/** PostgreSQL quoting rules. */
@@ -70,7 +73,10 @@ public final class SqlLiteralMasker {
 		 * mode. A backtick inside a name is not doubled there, so such a name usually
 		 * leaves an unclosed identifier, and the text is not maskable.
 		 */
-		public static final Options MYSQL_DIGEST = new Options(false, false, false, true, false, true);
+		public static final Options MYSQL_DIGEST = new Options(false, false, false, true, false, true, false);
+
+		/** Oracle, where a backslash has no special meaning. */
+		public static final Options ORACLE = new Options(false, false, false, false, true, false, true);
 	}
 
 	/**
@@ -241,6 +247,22 @@ public final class SqlLiteralMasker {
 				}
 			}
 
+			// Oracle alternative quoting: q'[...]', nq'!...!'
+			if (options.alternativeQuotes()) {
+				int quote = alternativeQuoteStart(sql, i);
+				if (quote > 0) {
+					int end = quote + 1 < len
+							? sql.indexOf(closingDelimiter(sql.charAt(quote + 1)) + "'", quote + 2)
+							: -1;
+					if (end < 0) {
+						return Result.notMaskable();
+					}
+					out.append('?');
+					i = end + 2;
+					continue;
+				}
+			}
+
 			// Prefixed string literals: E'...', N'...', B'...', X'...'
 			if (i + 1 < len && sql.charAt(i + 1) == '\'' && isStringPrefix(c, options)) {
 				boolean backslashEscapes = options.dollarQuotes() && (c == 'E' || c == 'e');
@@ -273,7 +295,8 @@ public final class SqlLiteralMasker {
 			if (isIdentifierStart(c)) {
 				int start = i;
 				i++;
-				while (i < len && isIdentifierPart(sql.charAt(i))) {
+				while (i < len && (isIdentifierPart(sql.charAt(i))
+						|| (options.alternativeQuotes() && sql.charAt(i) == '#'))) {
 					i++;
 				}
 				out.append(sql, start, i);
@@ -357,6 +380,24 @@ public final class SqlLiteralMasker {
 		} catch (NoSuchAlgorithmException e) {
 			throw new IllegalStateException("SHA-256 algorithm not available", e);
 		}
+	}
+
+	/** @return position of the quote of {@code q'} or {@code nq'} at {@code pos}, or {@code -1} */
+	private static int alternativeQuoteStart(String sql, int pos) {
+		int q = sql.charAt(pos) == 'n' || sql.charAt(pos) == 'N' ? pos + 1 : pos;
+		return q + 1 < sql.length() && (sql.charAt(q) == 'q' || sql.charAt(q) == 'Q') && sql.charAt(q + 1) == '\''
+				? q + 1
+				: -1;
+	}
+
+	private static char closingDelimiter(char opening) {
+		return switch (opening) {
+		case '[' -> ']';
+		case '{' -> '}';
+		case '(' -> ')';
+		case '<' -> '>';
+		default -> opening;
+		};
 	}
 
 	private static boolean isStringPrefix(char c, Options options) {

@@ -74,6 +74,12 @@ public class Oracle12c extends Oracle11gR2 {
 		return new dev.sqlapp.data.db.dialect.oracle.indexusage.OracleIndexUsageReader();
 	}
 
+	/** Slow query report from the shared pool, without the Diagnostics Pack. */
+	@Override
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		return new dev.sqlapp.data.db.dialect.oracle.slowquery.OracleSlowQueryReader();
+	}
+
 	@Override
 	public String getIdentityInsertDefaultValue(final Column column) {
 		if (column.getIdentityGenerationType() == IdentityGenerationType.ByDefault) {

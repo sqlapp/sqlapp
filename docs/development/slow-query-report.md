@@ -3,9 +3,9 @@
 Status: Phases 1 and 2 are implemented (2026-12-26) for
 PostgreSQL 10+ (`pg_stat_statements`) and SQL Server 2016+ (Query Store),
 including baseline comparison and `failOnRegression`; see the
-[slow query report guide](../gradle-plugin/slow-query-report.md). Of Phase 3,
-[MySQL](#mysql) 5.7+ is implemented and Oracle is not. Phase 4 (schema context)
-is not implemented.
+[slow query report guide](../gradle-plugin/slow-query-report.md). Phase 3 is
+implemented for [MySQL](#mysql) 5.7+ and [Oracle](#oracle) 12c+. Phase 4 (schema
+context) is not implemented.
 
 `reportSlowQueries` reads the statement statistics that a database already
 collects and reports the statements that cost the most time. It can
@@ -70,8 +70,8 @@ Each report records:
 
 - the format version, database product and version, database identity, and the
   time of the report;
-- `source`: `PG_STAT_STATEMENTS`, `EVENTS_STATEMENTS_SUMMARY_BY_DIGEST` or
-  `QUERY_STORE`, with the extension version or the options that affect the
+- `source`: `PG_STAT_STATEMENTS`, `EVENTS_STATEMENTS_SUMMARY_BY_DIGEST`, `V_SQL`
+  or `QUERY_STORE`, with the extension version or the options that affect the
   result;
 - `aggregation`: `CUMULATIVE` (since the last reset) or `INTERVAL`;
 - the start and end of the measured period. The start is `null` when it is
@@ -260,6 +260,38 @@ Checked on MySQL 5.7, 8.0, 8.4 and 9 on 2026-12-26:
 - Digests have 32 characters in 5.7 and 64 from 8.0. After a major upgrade statements are
   matched by text.
 
+## Oracle
+
+Supported from Oracle Database 12c. The source is `V$SQL`, the child cursors in the
+shared pool. `DBA_HIST_*` and `V$ACTIVE_SESSION_HISTORY` belong to the Diagnostics
+Pack, which needs a license, and are never read. Checked on 18c XE and 23ai Free
+on 2026-12-26:
+
+- `V$SQLSTATS` alone is not sufficient, although it is cheaper and keeps some
+  statements longer: it has neither the parsing schema nor the start of the
+  counters. It is only used to fetch the text of the statements kept.
+- DDL on a table or new optimizer statistics invalidate a cursor. Its counters
+  then start from zero while `FIRST_LOAD_TIME` stays the same. Only
+  `LAST_LOAD_TIME` of the child cursor changes, so an entry starts at the oldest
+  `LAST_LOAD_TIME` of its child cursors. If that is later than the baseline, the
+  current values are used as they are.
+- Cursors leave the shared pool without a trace, so other differences are
+  estimates. This is how the source works, so it does not make a report
+  incomplete.
+- Statements are grouped by `FORCE_MATCHING_SIGNATURE`, and by `SQL_ID` when it is
+  zero, as for PL/SQL blocks, DDL and `INSERT ... VALUES`. `sqlId` names the text
+  with the highest time.
+- Statements parsed by a user with `ORACLE_MAINTAINED = 'Y'` are left out. In a new
+  database they are most of the shared pool.
+- `PROGRAM_ID` marks statements of stored PL/SQL but not of anonymous blocks, so
+  nested time cannot be separated and no total is calculated.
+- The identity has the `DBID`, `DB_UNIQUE_NAME`, instance number and `CON_DBID`:
+  a standby shares the `DBID`, and each instance has its own shared pool.
+- `q'[...]'` strings are masked. Outside identifiers and strings a number is
+  always masked, so the bind variable `:1` becomes `:?`.
+- Not verified: 12c, 19c and 21c, a cluster, a standby and a database that is not a
+  container.
+
 ## Masking SQL text
 
 Literals can remain in every source. Query Store keeps the text as the user sent
@@ -356,18 +388,18 @@ never a regression.
 
 ### Cumulative sources
 
-PostgreSQL and MySQL values grow from the last reset, so two reports of the same database
+PostgreSQL, MySQL and Oracle values grow from the last reset, so two reports of the same database
 overlap. The current period is found for each statement:
 
 | Case | Current period |
 |---|---|
 | No reset since the baseline | Current values minus baseline values |
-| `stats_reset`, or `stats_since` (MySQL: `FIRST_SEEN`) of the entry, is later than the baseline | Current values as they are |
-| Not known (PostgreSQL 13 and earlier) and no value decreased | Current values minus baseline values, marked as an estimate |
+| `stats_reset`, or `stats_since` (MySQL: `FIRST_SEEN`, Oracle: `LAST_LOAD_TIME`) of the entry, is later than the baseline | Current values as they are |
+| Not known (PostgreSQL 13 and earlier, and Oracle) and no value decreased | Current values minus baseline values, marked as an estimate |
 | Not known, and a value decreased | `NOT_COMPARABLE` |
 
 Each compared statement records `resetOccurred` and the real start of its current
-period (`stats_reset`, `stats_since` or `FIRST_SEEN`), and both are shown. A report taken soon
+period (`stats_reset`, `stats_since`, `FIRST_SEEN` or `LAST_LOAD_TIME`), and both are shown. A report taken soon
 after a reset covers a short period, and its values are a small sample.
 
 On PostgreSQL 14 to 16 an evicted entry can start again without a trace of its
@@ -384,7 +416,7 @@ what changed and does not name a cause.
 | Module | Changes |
 |---|---|
 | `sqlapp-core` | Package `dev.sqlapp.data.db.slowquery`: report model, reader interface, comparison without JDBC, masker; `Dialect.createSlowQueryReader()`, `null` when not supported |
-| `sqlapp-core-postgres`, `sqlapp-core-sqlserver`, `sqlapp-core-mysql` | Readers and SQL for each version |
+| `sqlapp-core-postgres`, `sqlapp-core-sqlserver`, `sqlapp-core-mysql`, `sqlapp-core-oracle` | Readers and SQL for each version |
 | `sqlapp-command` | `ReportSlowQueriesCommand`, JSON and HTML output |
 | `sqlapp-gradle-plugin` | `ReportSlowQueriesTask`, exposing properties only |
 
@@ -400,9 +432,7 @@ for the whole set, never one query for each statement.
 3. More databases:
    - MySQL: implemented, see [MySQL](#mysql). MariaDB is not enabled;
      `performance_schema` is off by default there.
-   - Oracle: `V$SQLSTATS`, cumulative until a cursor is aged out, grouped by
-     `FORCE_MATCHING_SIGNATURE`, with the container taken into account. AWR is not
-     used because it needs an additional license.
+   - Oracle: implemented, see [Oracle](#oracle).
 4. Schema context: row counts, indexes and partition keys of the tables that a
    statement uses. It needs table names from SQL text, so its accuracy has to be
    evaluated first.
@@ -429,6 +459,8 @@ statistics are a common cause of slow statements.
 - Docker, MySQL 5.7, 8.0, 8.4 and 9: scope of one database, failed executions,
   truncation, a full digest table, disabled collection and a login without the
   privilege.
+- Docker, Oracle 18c XE and 23ai Free: grouping of literals, subtraction, a counter
+  restarted by DDL, statements of `SYS`, and a login without the privileges.
 - Azure SQL needs an authorized external database. It stays unverified until
   then, and the compatibility matrix must say so.
 
@@ -468,6 +500,9 @@ Read on 2026-12-26:
   [statement summary tables](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-statement-summary-tables.html) and
   [statement digests](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-statement-digests.html).
   What they leave open was checked on the servers named in [MySQL](#mysql).
-
-The Oracle notes were not checked against documentation and must be confirmed
-before that part of Phase 3 is implemented.
+- Oracle 19c:
+  [`V$SQLSTATS`](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/V-SQLSTATS.html),
+  [`V$SQLAREA`](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/V-SQLAREA.html) and
+  [licensing](https://docs.oracle.com/en/database/oracle/oracle-database/19/dblic/Licensing-Information.html).
+  They do not describe when counters start again, which was checked on the servers
+  named in [Oracle](#oracle).

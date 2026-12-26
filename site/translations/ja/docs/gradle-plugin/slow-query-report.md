@@ -13,6 +13,7 @@
   YugabyteDB などの派生 Dialect では、自動的には有効になりません。
 - **MySQL 5.7 以降**(パフォーマンススキーマの文ダイジェスト)。MariaDB、Aurora MySQL、OceanBase などの
   派生 Dialect では、自動的には有効になりません。
+- **Oracle Database 12c 以降**(共有プール内のカーソル、`V$SQL`)。Diagnostics Pack や Tuning Pack は不要です。
 - **SQL Server 2016 以降、Azure SQL Database、Azure SQL Managed Instance**(クエリストアのみ)。
   `sys.dm_exec_query_stats` は使いません。
 
@@ -41,7 +42,7 @@ tasks.named('reportSlowQueries') {
 | `reportFile` | `--report-file` | なし | 出力する JSON レポート |
 | `htmlReportFile` | `--html-report-file` | なし | 出力する HTML レポート |
 | `limit` | `--limit` | `20` | HTML レポートとコンソールで、順位表ごとに表示する文の数 |
-| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL と MySQL)で設定すると失敗します。 |
+| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL、MySQL、Oracle)で設定すると失敗します。 |
 | `maxStatements` | `--max-statements` | `5000` | JSON レポートに残す文の最大数。合計時間の大きい順 |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` または `NONE`。リテラルは決して出力しません。 |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | カタログの問い合わせごとのタイムアウト(ISO-8601) |
@@ -72,8 +73,9 @@ tasks.named('reportSlowQueries') {
   ください。
 - `failOnRegression` が `true` のときは、証拠が残るように、JSON と HTML のレポートを出力してからタスクを
   失敗させます。
-- 累積の統計(PostgreSQL と MySQL)では、ベースラインとの差分を計算します。ただし、リセット(PostgreSQL では
-  `stats_reset` またはエントリごとの `stats_since`、MySQL では `FIRST_SEEN`)があった場合は、現在の値をそのまま使い、`resetOccurred` を記録します。
+- 累積の統計(PostgreSQL、MySQL、Oracle)では、ベースラインとの差分を計算します。ただし、リセット(PostgreSQL では
+  `stats_reset` またはエントリごとの `stats_since`、MySQL では `FIRST_SEEN`、Oracle では `LAST_LOAD_TIME`)が
+  あった場合は、現在の値をそのまま使い、`resetOccurred` を記録します。
 - 区間を持つ統計(SQL Server のクエリストア)で同じデータベースを比較するときは、実行を二重に数えないように、
   ベースラインの終了時刻以降に始まる最初の区間から自動的に読み取ります。区間が残っていなければ失敗します。
 - `reportFile` と `htmlReportFile` にベースラインのファイルは指定できません。ベースラインを上書きせず、
@@ -83,6 +85,21 @@ tasks.named('reportSlowQueries') {
   確認できない場合は、累積値を差し引かずに比較することはせず、比較が失敗します。ロールに
   `EXECUTE ON FUNCTION pg_catalog.pg_control_system()` を付与してください。ベースラインに識別情報が欠けている
   場合は、ベースラインも作り直してください。
+
+## 文の識別子 {#statement-identifiers}
+
+JSON と HTML のレポートには、データベースで文を調べるための `identifier` が文ごとにあります。
+
+| データベース | `identifier` |
+|---|---|
+| PostgreSQL | `queryid` |
+| SQL Server | `query_hash` |
+| MySQL | `DIGEST` |
+| Oracle | `FORCE_MATCHING_SIGNATURE`。シグネチャがゼロのときは `SQL_ID` |
+
+Oracle では、表示しているテキストの `SQL_ID` も `sqlId` として示します。JSON レポートには `textFingerprint` も
+あります。これは sqlapp がマスク済みテキストから計算する値で、識別子を比較できないときに文を対応付けるために
+使います。
 
 ## リテラルのマスクと機密情報 {#literal-masking-and-privacy}
 
@@ -127,6 +144,23 @@ tasks.named('reportSlowQueries') {
 - 統計はサーバーごとです。レポートの対象は接続先のサーバーだけで、レプリカやグループのほかのメンバーは
   含みません。
 
+## Oracle の要件 {#oracle-requirements}
+
+- `SELECT_CATALOG_ROLE`、または `SYS` の `V_$SQL`、`V_$SQLSTATS`、`V_$DATABASE`、`V_$INSTANCE`、`V_$PARAMETER` に
+  対する `SELECT` を付与してください。
+- プラガブルデータベースに接続してください。そのデータベースの文だけを読みます。`SYS` や `SYSTEM` など、Oracle が
+  管理するユーザーが解析した文は除きます。
+- レポートの対象は、その時点で共有プールにある文です。領域が必要になったときやインスタンスの再起動で文は
+  消え、どの文が消えたかは分かりません。調べたい負荷の後、早めにレポートを出力してください。
+- DDL や新しいオプティマイザー統計により、関係する文の値は最初から数え直しになります。比較ではこれを判別し、
+  現在の値をそのまま使います。それ以外の差分は推定と記録します。
+- リテラルだけが異なる文は 1 つのエントリにまとめます。ただし、PL/SQL ブロックと `INSERT ... VALUES` には
+  Oracle が共通のシグネチャを付けないため、まとめられません。バインド変数を使ってください。
+- PL/SQL 内の文の時間は、呼び出し元のブロックの時間にも含まれます。そのため、全体に占める割合は表示しません。
+  パラレル実行サーバーの時間は含みますが、`DBMS_SESSION.SLEEP` のようなアイドル待機は含みません。
+- 最大時間と失敗した実行の回数は取得できません。
+- クラスター(RAC)では接続先のインスタンスだけを読み、レポートを不完全と記録します。
+
 ## SQL Server の要件 {#sql-server-requirements}
 
 - クエリストアが有効(`READ_WRITE` または `READ_ONLY`)である必要があります。`OFF` のときはタスクが失敗し、
@@ -158,5 +192,5 @@ tasks.named('reportSlowQueries') {
 次の場合、タスクは `complete: false` で**成功**し、HTML とコンソールに警告を表示します。`pg_read_all_stats` が
 なく、ほかのユーザーの文がある。PostgreSQL がエントリを追い出した(`dealloc > 0`)か、`pg_stat_statements_info` を
 読めなかった。MySQL のダイジェストのテーブルがいっぱいである。クエリストアが `READ_ONLY` であるか、要求した期間が最も古い区間より前に始まる。モジュールを
-解決できない(削除済み、または `VIEW DEFINITION` がない)。文のテキストを出力できない(`DISCARDED`、
+解決できない(削除済み、または `VIEW DEFINITION` がない)。Oracle のデータベースがクラスターである。文のテキストを出力できない(`DISCARDED`、
 `ENCRYPTED`、`RESTRICTED`、`NOT_MASKABLE`)。

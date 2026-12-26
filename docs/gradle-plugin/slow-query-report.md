@@ -17,6 +17,8 @@ Supported databases:
 - **MySQL 5.7 and later** (statement digests of the performance schema). Derived
   dialects such as MariaDB, Aurora MySQL and OceanBase are not enabled
   automatically.
+- **Oracle Database 12c and later** (cursors in the shared pool, `V$SQL`). No
+  Diagnostics Pack or Tuning Pack is needed.
 - **SQL Server 2016 and later, Azure SQL Database and Azure SQL Managed
   Instance** (Query Store only). `sys.dm_exec_query_stats` is not used.
 
@@ -47,7 +49,7 @@ The task covers the connected database only. At least one of `reportFile` or
 | `reportFile` | `--report-file` | none | JSON report file to write. |
 | `htmlReportFile` | `--html-report-file` | none | HTML report file to write. |
 | `limit` | `--limit` | `20` | Statements shown per ranking in the HTML report and console output. |
-| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store). Setting it for a cumulative source (PostgreSQL and MySQL) fails. |
+| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store). Setting it for a cumulative source (PostgreSQL, MySQL and Oracle) fails. |
 | `maxStatements` | `--max-statements` | `5000` | Maximum statements kept in the JSON report, ordered by total time. |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` or `NONE`. Literals are never written. |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | ISO-8601 timeout for each catalog query. |
@@ -79,9 +81,9 @@ tasks.named('reportSlowQueries') {
   for infrequent batch queries.
 - When `failOnRegression` is `true`, the JSON and HTML reports are written
   before the task fails so the evidence is preserved.
-- On cumulative sources (PostgreSQL and MySQL), differences are computed from the
-  baseline unless a reset (`stats_reset` or per-entry `stats_since` on
-  PostgreSQL, `FIRST_SEEN` on MySQL) occurred,
+- On cumulative sources (PostgreSQL, MySQL and Oracle), differences are computed
+  from the baseline unless a reset (`stats_reset` or per-entry `stats_since` on
+  PostgreSQL, `FIRST_SEEN` on MySQL, `LAST_LOAD_TIME` on Oracle) occurred,
   in which case current values are used as-is and `resetOccurred` is recorded.
 - On interval sources (SQL Server Query Store) for the same database, the
   current run automatically starts at the first interval at or after the
@@ -96,6 +98,22 @@ tasks.named('reportSlowQueries') {
   without subtraction. Grant
   `EXECUTE ON FUNCTION pg_catalog.pg_control_system()` to the role and, when the
   identity is missing from the baseline, create a new baseline.
+
+## Statement identifiers
+
+Each statement has an `identifier` in the JSON and HTML reports, to look it up in
+the database:
+
+| Database | `identifier` |
+|---|---|
+| PostgreSQL | `queryid` |
+| SQL Server | `query_hash` |
+| MySQL | `DIGEST` |
+| Oracle | `FORCE_MATCHING_SIGNATURE`, or `SQL_ID` when the signature is zero |
+
+On Oracle the report also shows `sqlId`, the `SQL_ID` of the text shown. The JSON
+report has a `textFingerprint` as well, which sqlapp calculates from the masked
+text to match statements when the identifiers cannot be compared.
 
 ## Literal masking and privacy
 
@@ -149,6 +167,28 @@ reports like schema documents.
 - Each server counts its own statements. A report covers only the server it is
   connected to, not its replicas or other members of a group.
 
+## Oracle requirements
+
+- Grant `SELECT_CATALOG_ROLE`, or `SELECT` on `V_$SQL`, `V_$SQLSTATS`,
+  `V_$DATABASE`, `V_$INSTANCE` and `V_$PARAMETER` of `SYS`.
+- Connect to the pluggable database. Only its statements are read. Statements
+  parsed by users that Oracle maintains, such as `SYS` and `SYSTEM`, are left out.
+- The report covers the statements that are in the shared pool at that moment.
+  Statements leave it when space is needed or the instance restarts, and nothing
+  shows which ones left. Run the report soon after the load of interest.
+- DDL and new optimizer statistics make the counters of the statements concerned
+  start again. A comparison recognizes this and uses the current values as they
+  are. Other differences are marked as estimates.
+- Statements that differ in literals only are one entry. This does not apply to
+  PL/SQL blocks and `INSERT ... VALUES`, for which Oracle has no common
+  signature; use bind variables there.
+- The time of a statement in PL/SQL is also part of the block that called it, so
+  no share of the total is shown. The time of parallel execution servers is
+  included. Idle waits such as `DBMS_SESSION.SLEEP` are not.
+- Maximum times and failed executions are not available.
+- In a cluster (RAC), only the connected instance is read, and the report is
+  marked incomplete.
+
 ## SQL Server requirements
 
 - Query Store must be enabled (`READ_WRITE` or `READ_ONLY`). When it is `OFF`,
@@ -188,5 +228,5 @@ console output) when some statements belong to other users without
 `pg_stat_statements_info` could not be read, the MySQL digest table is full,
 Query Store is `READ_ONLY` or the
 requested window starts before the oldest interval, modules cannot be resolved
-(dropped or missing `VIEW DEFINITION`), or any statement text is withheld
+(dropped or missing `VIEW DEFINITION`), the Oracle database is a cluster, or any statement text is withheld
 (`DISCARDED`, `ENCRYPTED`, `RESTRICTED`, `NOT_MASKABLE`).
