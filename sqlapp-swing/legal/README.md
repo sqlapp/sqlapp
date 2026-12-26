@@ -1,6 +1,6 @@
 # Desktop distribution notices
 
-`third-party.json` records the 64 external runtime artifacts reviewed for the
+`third-party.json` records the 62 external runtime artifacts reviewed for the
 current desktop dependency graph, including native classifiers. sqlapp project
 JARs use the repository's own `LICENSE.txt`, `COPYING` and `COPYING.LESSER`.
 Each external artifact is identified by Maven coordinates, filename and SHA-256.
@@ -42,6 +42,12 @@ resolved versions, including ICU 79.1, ELK 0.12.2, Jackson 3.3.1 and POI 6.0.1.
 SQL Server JDBC's MIT text retains its recorded upstream provenance; its
 14.1.1 preview source JAR supplies the matching release's attribution and
 embedded-code notices.
+
+The runtime reconciliation also reviews Jakarta Validation 3.1.1, Jakarta
+Persistence 3.2.0 and Commons Lang 3.22.0. The former javax Persistence and Validation
+APIs, Commons Logging and the Log4j JCL bridge are no longer shipped. Matching
+POM declarations, binary notices and distinct source headers are retained without changing dependency
+versions.
 
 ## Build and verify
 

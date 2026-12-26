@@ -73,6 +73,14 @@
       "sha256": "3ad99ad8b7c10649400a9569b927d89d45f479077e694dfa7aab549227dd409b",
       "source": "https://repo.maven.apache.org/maven2/io/github/spannm/jackcess/5.2.0/jackcess-5.2.0-sources.jar (leading copyright/license comments)"
     },
+    "supplemental/attributions/jakarta.persistence/jakarta.persistence-api-3.2.0.txt": {
+      "sha256": "41ca7745c05496a8497b361e5c77b97460fb62fe5eb534be94bf2814275d9a63",
+      "source": "https://repo.maven.apache.org/maven2/jakarta/persistence/jakarta.persistence-api/3.2.0/jakarta.persistence-api-3.2.0-sources.jar"
+    },
+    "supplemental/attributions/jakarta.validation/jakarta.validation-api-3.1.1.txt": {
+      "sha256": "0db21fe68a6a2809dee5a863b5eb819e44127e008265510987dda2c1a2b9f4fc",
+      "source": "https://repo.maven.apache.org/maven2/jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-api-3.1.1-sources.jar"
+    },
     "supplemental/attributions/javax.persistence/javax.persistence-api-2.2.txt": {
       "sha256": "53b5a3b70db82bac041ce220ca57b715fe468494accb748e94a2d684245a0ca8",
       "source": "https://repo.maven.apache.org/maven2/javax/persistence/javax.persistence-api/2.2/javax.persistence-api-2.2-sources.jar (leading copyright/license comments)"
@@ -781,33 +789,6 @@
       ]
     },
     {
-      "id": "commons-logging:commons-logging:1.3.5",
-      "file": "commons-logging-1.3.5.jar",
-      "sha256": "6d7a744e4027649fbb50895df9497d109f98c766a637062fe8d2eabbb3140ba4",
-      "licenses": [
-        {
-          "name": "Apache-2.0",
-          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt",
-          "distribution": "repo"
-        }
-      ],
-      "pom": "https://repo.maven.apache.org/maven2/commons-logging/commons-logging/1.3.5/commons-logging-1.3.5.pom",
-      "source": "https://repo.maven.apache.org/maven2/commons-logging/commons-logging/1.3.5/commons-logging-1.3.5-sources.jar",
-      "embedded": [
-        {
-          "path": "META-INF/LICENSE.txt",
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
-        },
-        {
-          "path": "META-INF/NOTICE.txt",
-          "sha256": "382465304e6c735306d536ffdf31e42e798526f73c2c980a2f61291b2f975cc8"
-        }
-      ],
-      "documents": [
-        "supplemental/apache/LICENSE-2.0.txt"
-      ]
-    },
-    {
       "id": "dev.hardwood:hardwood-core:1.1.0.CR2",
       "file": "hardwood-core-1.1.0.CR2.jar",
       "sha256": "b029f0647253e9122053074c4ecb0e7131d1704520f76a67e1aa2375ca600deb",
@@ -894,13 +875,13 @@
       ]
     },
     {
-      "id": "javax.persistence:javax.persistence-api:2.2",
-      "file": "javax.persistence-api-2.2.jar",
-      "sha256": "5578b71b37999a5eaed3fea0d14aa61c60c6ec6328256f2b63472f336318baf4",
+      "id": "jakarta.persistence:jakarta.persistence-api:3.2.0",
+      "file": "jakarta.persistence-api-3.2.0.jar",
+      "sha256": "be8a26b0e75c84c1b7600f759256fbc68d60333d89ec0ce3f784fc3ffa09aa8c",
       "licenses": [
         {
-          "name": "Eclipse Public License v1.0",
-          "url": "http://www.eclipse.org/legal/epl-v10.html",
+          "name": "Eclipse Public License v. 2.0",
+          "url": "http://www.eclipse.org/legal/epl-2.0",
           "distribution": "repo",
           "comments": "Standard Eclipse Licence"
         },
@@ -911,35 +892,38 @@
           "comments": "Standard Eclipse Distribution License"
         }
       ],
-      "pom": "https://repo.maven.apache.org/maven2/javax/persistence/javax.persistence-api/2.2/javax.persistence-api-2.2.pom",
-      "source": "https://repo.maven.apache.org/maven2/javax/persistence/javax.persistence-api/2.2/javax.persistence-api-2.2-sources.jar",
-      "embedded": [],
+      "pom": "https://repo.maven.apache.org/maven2/jakarta/persistence/jakarta.persistence-api/3.2.0/jakarta.persistence-api-3.2.0.pom",
+      "source": "https://repo.maven.apache.org/maven2/jakarta/persistence/jakarta.persistence-api/3.2.0/jakarta.persistence-api-3.2.0-sources.jar",
+      "embedded": [
+        {
+          "path": "META-INF/LICENSE.md",
+          "sha256": "d269e92b25f0d30192f5a6937e1c20c0c30bd3130e084143fd5758e591544369"
+        },
+        {
+          "path": "META-INF/NOTICE.md",
+          "sha256": "52234fcd0411fc5a3b0a90d61a203d70715b4f07bc2b76064750b2d4fe843065"
+        }
+      ],
       "documents": [
-        "supplemental/attributions/javax.persistence/javax.persistence-api-2.2.txt",
-        "supplemental/eclipse/epl-1.0.html",
-        "supplemental/jts/LICENSE_EDLv1.txt"
+        "supplemental/attributions/jakarta.persistence/jakarta.persistence-api-3.2.0.txt"
       ]
     },
     {
-      "id": "javax.validation:validation-api:2.0.1.Final",
-      "file": "validation-api-2.0.1.Final.jar",
-      "sha256": "9873b46df1833c9ee8f5bc1ff6853375115dadd8897bcb5a0dffb5848835ee6c",
+      "id": "jakarta.validation:jakarta.validation-api:3.1.1",
+      "file": "jakarta.validation-api-3.1.1.jar",
+      "sha256": "63ce00156388c365f3ac1be71fcfaf114682fc0c452020b5df6e7ec236e142ab",
       "licenses": [
         {
           "name": "Apache License 2.0",
           "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
         }
       ],
-      "pom": "https://repo.maven.apache.org/maven2/javax/validation/validation-api/2.0.1.Final/validation-api-2.0.1.Final.pom",
-      "source": "https://repo.maven.apache.org/maven2/javax/validation/validation-api/2.0.1.Final/validation-api-2.0.1.Final-sources.jar",
-      "embedded": [
-        {
-          "path": "license.header",
-          "sha256": "cb0c103ca7f0bffcf025906dea6f736540df2991eead78e916386e19e3519fa4"
-        }
-      ],
+      "pom": "https://repo.maven.apache.org/maven2/jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-api-3.1.1.pom",
+      "source": "https://repo.maven.apache.org/maven2/jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-api-3.1.1-sources.jar",
+      "embedded": [],
       "documents": [
-        "supplemental/apache/LICENSE-2.0.txt"
+        "supplemental/apache/LICENSE-2.0.txt",
+        "supplemental/attributions/jakarta.validation/jakarta.validation-api-3.1.1.txt"
       ]
     },
     {
@@ -998,9 +982,9 @@
       ]
     },
     {
-      "id": "org.apache.commons:commons-lang3:3.20.0",
-      "file": "commons-lang3-3.20.0.jar",
-      "sha256": "69e5c9fa35da7a51a5fd2099dfe56a2d8d32cf233e2f6d770e796146440263f4",
+      "id": "org.apache.commons:commons-lang3:3.22.0",
+      "file": "commons-lang3-3.22.0.jar",
+      "sha256": "2ea88052c8662bf51874f4159467ba24b040b22dfd54d2596e11936896c76192",
       "licenses": [
         {
           "name": "Apache-2.0",
@@ -1008,8 +992,8 @@
           "distribution": "repo"
         }
       ],
-      "pom": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-lang3/3.20.0/commons-lang3-3.20.0.pom",
-      "source": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-lang3/3.20.0/commons-lang3-3.20.0-sources.jar",
+      "pom": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-lang3/3.22.0/commons-lang3-3.22.0.pom",
+      "source": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-lang3/3.22.0/commons-lang3-3.22.0-sources.jar",
       "embedded": [
         {
           "path": "META-INF/LICENSE.txt",
@@ -1017,7 +1001,7 @@
         },
         {
           "path": "META-INF/NOTICE.txt",
-          "sha256": "64bc8696af3f6c770521412b85d3a733fa44b2ef5b0f4bd739e0c4d02eca492a"
+          "sha256": "cf09f75076609b76308528f42dd3c1595643a9a1fc5c275600fd578c567f1821"
         }
       ],
       "documents": [
@@ -1132,34 +1116,6 @@
       "documents": [
         "supplemental/apache/LICENSE-2.0.txt",
         "supplemental/attributions/org.apache.logging.log4j/log4j-core-2.26.1.txt"
-      ]
-    },
-    {
-      "id": "org.apache.logging.log4j:log4j-jcl:2.26.1",
-      "file": "log4j-jcl-2.26.1.jar",
-      "sha256": "927a6c5b872f6d0969a094b4da9a6d6fe727c25456659eda796be795be0a4e7a",
-      "licenses": [
-        {
-          "name": "Apache-2.0",
-          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt",
-          "distribution": "repo"
-        }
-      ],
-      "pom": "https://repo.maven.apache.org/maven2/org/apache/logging/log4j/log4j-jcl/2.26.1/log4j-jcl-2.26.1.pom",
-      "source": "https://repo.maven.apache.org/maven2/org/apache/logging/log4j/log4j-jcl/2.26.1/log4j-jcl-2.26.1-sources.jar",
-      "embedded": [
-        {
-          "path": "META-INF/LICENSE",
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
-        },
-        {
-          "path": "META-INF/NOTICE",
-          "sha256": "b07a76ea2bf2849fb7561b815938896ca66cc6292d25ef6979dc5409c91a6a0e"
-        }
-      ],
-      "documents": [
-        "supplemental/apache/LICENSE-2.0.txt",
-        "supplemental/attributions/org.apache.logging.log4j/log4j-jcl-2.26.1.txt"
       ]
     },
     {
