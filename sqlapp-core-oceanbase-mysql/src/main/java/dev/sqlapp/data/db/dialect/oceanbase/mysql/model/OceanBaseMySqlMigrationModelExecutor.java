@@ -1,6 +1,7 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.data.db.dialect.oceanbase.mysql.model;
 
+import java.util.List;
 import java.util.Set;
 
 import dev.sqlapp.data.db.dialect.Dialect;
@@ -33,6 +34,31 @@ public final class OceanBaseMySqlMigrationModelExecutor extends AbstractMySqlFam
 	@Override
 	protected String ownershipNamespace() {
 		return "sqlapp-oceanbase-mysql";
+	}
+
+	@Override
+	protected boolean supportsExecutionControl() {
+		return true;
+	}
+
+	@Override
+	protected List<String> executionLockTimeoutVariables() {
+		return List.of("ob_trx_lock_timeout");
+	}
+
+	@Override
+	protected long executionLockTimeoutValue(String variable, int timeoutSeconds) {
+		return timeoutSeconds * 1_000_000L;
+	}
+
+	@Override
+	protected boolean supportsStructuralRebuild() {
+		return true;
+	}
+
+	@Override
+	public boolean supportsTreeSteps() {
+		return true;
 	}
 
 	@Override

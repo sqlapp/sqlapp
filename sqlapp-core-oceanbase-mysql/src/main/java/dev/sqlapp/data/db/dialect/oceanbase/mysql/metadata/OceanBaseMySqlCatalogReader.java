@@ -3,6 +3,9 @@ package dev.sqlapp.data.db.dialect.oceanbase.mysql.metadata;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.mysql.metadata.MySqlCatalog800Reader;
+import dev.sqlapp.data.db.dialect.mysql.metadata.MySqlRoutinePrivilegeReader;
+import dev.sqlapp.data.db.dialect.mysql.metadata.MySqlSchemaPrivilegeReader;
+import dev.sqlapp.data.db.metadata.RoutinePrivilegeReader;
 import dev.sqlapp.data.db.metadata.SchemaReader;
 import dev.sqlapp.data.db.metadata.SettingReader;
 
@@ -21,6 +24,19 @@ public class OceanBaseMySqlCatalogReader extends MySqlCatalog800Reader {
 	 */
 	public OceanBaseMySqlCatalogReader(final Dialect dialect) {
 		super(dialect);
+	}
+
+	@Override
+	public MySqlSchemaPrivilegeReader getSchemaPrivilegeReader() {
+		final MySqlSchemaPrivilegeReader reader = new MySqlSchemaPrivilegeReader(getDialect());
+		setReaderParameter(reader);
+		return reader;
+	}
+
+	@Override
+	protected RoutinePrivilegeReader newRoutinePrivilegeReader() {
+		return new MySqlRoutinePrivilegeReader(getDialect()) {
+		};
 	}
 
 	@Override

@@ -73,7 +73,7 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 	private Connection runConnection;
 	private final List<String> heldLocks = new ArrayList<>();
 	private final Map<String, List<MySqlModelTreeSteps.StepTable>> stepTables = new LinkedHashMap<>();
-	private final Map<String, Integer> savedLockTimeouts = new LinkedHashMap<>();
+	private final Map<String, Long> savedLockTimeouts = new LinkedHashMap<>();
 
 	private record Stage(Table table, Map<String, String> types, List<ColumnInfo> columns) {
 	}
@@ -118,11 +118,16 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 		return lockTimeoutSeconds(timeout);
 	}
 
+	/** Converts the lock timeout seconds to the unit expected by {@code variable}. */
+	protected long executionLockTimeoutValue(String variable, int timeoutSeconds) {
+		return timeoutSeconds;
+	}
+
 	/** Checks prerequisites for run coordination before changing session state. */
 	protected void validateExecutionControlConnection(Connection connection) throws SQLException {
 	}
 
-	private void setExecutionLockTimeouts(Connection connection, Map<String, Integer> values) throws SQLException {
+	private void setExecutionLockTimeouts(Connection connection, Map<String, Long> values) throws SQLException {
 		if (!values.isEmpty())
 			execute(connection, "SET " + values.entrySet().stream()
 					.map(entry -> "SESSION " + entry.getKey() + "=" + entry.getValue())
@@ -349,14 +354,14 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 				if (!rows.next())
 					throw new SQLException("Could not read " + dialect.getProductName() + " Transform lock timeouts");
 				for (int i = 0; i < variables.size(); i++) {
-					int value = rows.getInt(i + 1);
+					long value = rows.getLong(i + 1);
 					if (rows.wasNull())
 						throw new SQLException("Missing Transform lock timeout: " + variables.get(i));
 					savedLockTimeouts.put(variables.get(i), value);
 				}
 			}
-			Map<String, Integer> configured = new LinkedHashMap<>();
-			variables.forEach(variable -> configured.put(variable, timeoutSeconds));
+			Map<String, Long> configured = new LinkedHashMap<>();
+			variables.forEach(variable -> configured.put(variable, executionLockTimeoutValue(variable, timeoutSeconds)));
 			setExecutionLockTimeouts(connection, configured);
 			for (String lock : locks) {
 				try (var statement = connection.prepareStatement("SELECT GET_LOCK(?,?)")) {

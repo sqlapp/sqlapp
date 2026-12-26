@@ -94,4 +94,11 @@ class OceanBaseMySqlSequenceSqlTest {
 		var sql = dialect.createSqlFactoryRegistry().createSql(new Sequence("Order Seq"), SqlType.DROP);
 		assertEquals("DROP SEQUENCE `Order Seq`", sql.getFirst().getSqlText());
 	}
+
+	@Test
+	void nextValuesUsesRecursiveCteAndOracleNextval() {
+		var seq = new Sequence("ob_seq");
+		var sql = dialect.createSqlFactoryRegistry().createSql(seq, SqlType.SEQUENCE_NEXT_VALUES).getFirst().getSqlText();
+		assertTrue(sql.contains("WITH RECURSIVE SEQ_N(n, max_n)") && sql.contains("ob_seq.NEXTVAL"), sql);
+	}
 }

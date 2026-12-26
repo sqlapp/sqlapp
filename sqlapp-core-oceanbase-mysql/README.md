@@ -101,9 +101,38 @@ OceanBase `CREATE SEQUENCE` objects are read, compared and generated.
   otherwise at `startValue`. Changes use `ALTER SEQUENCE` with `NOMINVALUE`,
   `NOMAXVALUE`, `NOCACHE` and `RESTART START WITH n`. OceanBase silently clamps
   values outside BIGINT, so generation rejects them instead.
-- **Use.** The next value expression is `seq.NEXTVAL`. OceanBase cannot use a
-  sequence as a column `DEFAULT`, and OceanBase 4.2 does not accept
-  `NEXTVAL(db.seq)`.
+- **Use.** The next value expression is `seq.NEXTVAL`. Batch sequence fetching
+  (`SqlType.SEQUENCE_NEXT_VALUES`) uses a recursive CTE with `seq.NEXTVAL`.
+  `OceanBaseMySqlGeneratedKeyCounterProvider` supports sequence counter
+  synchronization (`oceanbase.DBA_SEQUENCES` + `ALTER SEQUENCE ... RESTART START
+  WITH`). OceanBase cannot use a sequence as a column `DEFAULT`, and OceanBase
+  4.2 does not accept `NEXTVAL(db.seq)`.
+
+## Materialized views (4.3+)
+
+- **Reading.** `OceanBaseMySqlMviewReader` reads `oceanbase.DBA_MVIEWS` in one
+  query per schema read (4.3+ only; 4.2 returns no reader). Without privileges
+  on `oceanbase.DBA_MVIEWS`, the reader logs a warning, skips materialized views
+  and continues reading the rest of the schema.
+- **DDL.** `OceanBaseMySqlCreateMviewFactory` emits `CREATE MATERIALIZED VIEW`
+  with refresh options (`REFRESH FAST/COMPLETE/FORCE ON DEMAND`, `NEVER
+  REFRESH`, `ENABLE QUERY REWRITE`) on 4.3+ and fails clearly on 4.2.
+
+## Security (roles and privileges)
+
+- `Role` (`CREATE`/`DROP ROLE`), `RoleMember`, `SchemaPrivilege`,
+  `ObjectPrivilege`, `ColumnPrivilege`, `UserPrivilege` and `RoutinePrivilege`
+  readers and `GRANT`/`REVOKE` factories are enabled using the MySQL 8.0
+  compatible catalog views and DDL.
+
+## Slow query report
+
+- `OceanBaseMySqlSlowQueryReader` reads `oceanbase.GV$OB_SQL_AUDIT` grouped by
+  `SQL_ID` for the current database (source `OB_SQL_AUDIT`), masking SQL
+  literals before inclusion. Because `GV$OB_SQL_AUDIT` is a bounded in-memory
+  ring buffer that evicts older entries, reports are marked incomplete with that
+  reason. Requires `enable_sql_audit = true` and `SELECT` on
+  `oceanbase.GV$OB_SQL_AUDIT`.
 
 ## Table storage options
 
@@ -150,7 +179,9 @@ namespace `sqlapp-oceanbase-mysql`, no `ENGINE=` clause (OceanBase warns about
 it), managed views with `SECURITY_TYPE` `NONE` (OceanBase always reports it), and
 view columns compared through `INFORMATION_SCHEMA.COLUMNS` (`SHOW COLUMNS` on an
 OceanBase view reports no collations and can report the wrong nullability).
-Runs publish model by model, as on MySQL.
+Execution control (`AUTO`/`DELETE`, `GET_LOCK` run locks, `ob_trx_lock_timeout`
+in microseconds), structural rebuilds and tree steps are enabled. Runs publish
+model by model, as on MySQL.
 
 The tenant default `sql_mode` (`STRICT_ALL_TABLES,NO_ZERO_IN_DATE,
 NO_AUTO_CREATE_USER`) lacks modes Transform requires, and validation refuses it.

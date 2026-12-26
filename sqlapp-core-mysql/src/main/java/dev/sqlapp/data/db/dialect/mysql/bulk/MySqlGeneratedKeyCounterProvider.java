@@ -19,7 +19,7 @@ import dev.sqlapp.data.db.dialect.mysql.MySql;
 public class MySqlGeneratedKeyCounterProvider implements GeneratedKeyCounterProvider {
 	@Override
 	public boolean supports(final Dialect dialect) {
-		return dialect instanceof MySql;
+		return dialect instanceof MySql && !"OceanBase MySQL".equalsIgnoreCase(dialect.getProductName());
 	}
 
 	@Override

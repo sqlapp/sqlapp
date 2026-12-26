@@ -13,6 +13,7 @@ import dev.sqlapp.data.db.dialect.oceanbase.mysql.partition.OceanBaseMySqlPartit
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.partition.OceanBaseMySqlPartitionDdlFactory;
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.partition.OceanBaseMySqlPartitionInspector;
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.purge.OceanBaseMySqlRowPurgeSupport;
+import dev.sqlapp.data.db.dialect.oceanbase.mysql.slowquery.OceanBaseMySqlSlowQueryReader;
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.sql.OceanBaseMySqlSqlFactoryRegistry;
 import dev.sqlapp.data.db.metadata.CatalogReader;
 import dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport;
@@ -20,6 +21,7 @@ import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
 import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport;
+import dev.sqlapp.data.db.slowquery.SlowQueryReader;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.schemas.Column;
 
@@ -136,5 +138,10 @@ public class OceanBaseMySql42 extends MySql8019 implements OceanBaseMySQL, MySql
 	@Override
 	public RowPurgeSupport createRowPurgeSupport() {
 		return new OceanBaseMySqlRowPurgeSupport(this);
+	}
+
+	@Override
+	public SlowQueryReader createSlowQueryReader() {
+		return new OceanBaseMySqlSlowQueryReader();
 	}
 }

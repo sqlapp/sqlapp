@@ -3,7 +3,9 @@ package dev.sqlapp.data.db.dialect.oceanbase.mysql.metadata;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.mysql.metadata.MySqlSchema800Reader;
+import dev.sqlapp.data.db.dialect.oceanbase.mysql.OceanBaseMySql43;
 import dev.sqlapp.data.db.metadata.FunctionReader;
+import dev.sqlapp.data.db.metadata.MviewReader;
 import dev.sqlapp.data.db.metadata.ProcedureReader;
 import dev.sqlapp.data.db.metadata.SequenceReader;
 import dev.sqlapp.data.db.metadata.TableReader;
@@ -29,6 +31,11 @@ public class OceanBaseMySqlSchemaReader extends MySqlSchema800Reader {
 	@Override
 	protected ViewReader newViewReader() {
 		return new OceanBaseMySqlViewReader(getDialect());
+	}
+
+	@Override
+	protected MviewReader newMviewReader() {
+		return getDialect() instanceof OceanBaseMySql43 ? new OceanBaseMySqlMviewReader(getDialect()) : null;
 	}
 
 	@Override
