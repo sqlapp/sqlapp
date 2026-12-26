@@ -35,9 +35,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import dev.sqlapp.data.db.command.partition.ApprovedPlanFile;
-import dev.sqlapp.data.db.command.partition.FileRunRecorder;
-import dev.sqlapp.data.db.command.partition.PartitionCatalogReader;
+import dev.sqlapp.data.db.command.maintenance.ApprovedPlanFile;
+import dev.sqlapp.data.db.command.maintenance.FileRunRecorder;
+import dev.sqlapp.data.db.command.maintenance.PartitionCatalogReader;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.clickhouse.partition.ClickHousePartitionApplySupport;

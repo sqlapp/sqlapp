@@ -50,6 +50,10 @@ import dev.sqlapp.util.FileUtils;
 public abstract class GenerateDiffSqlTask extends AbstractGenerateSqlTask<GenerateDiffSqlCommand>
 		implements EqualsHandlerTaskProperty, OriginalFileTaskProperty {
 
+	public GenerateDiffSqlTask() {
+		getWithVersionDown().convention(false);
+	}
+
 	@Override
 	protected GenerateDiffSqlCommand createCommand() {
 		return new GenerateDiffSqlCommand();

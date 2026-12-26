@@ -60,7 +60,7 @@ class TransferDatabaseTaskTest extends AbstractTaskTest {
 			def compare = project.tasks.named('compareTransferStaging', CompareTransferStagingTask).get()
 			compare.resultFile.set(resultFile)
 			compare.dataSource.jdbcUrl.set(target.url); compare.dataSource.username.set('SA'); compare.dataSource.password.set('')
-			assertFalse(compare.failOnDifference.get())
+			assertFalse(compare.failOnDifferences.get())
 			assertEquals(4, compare.companionFiles.get().size())
 			compare.exec()
 			assertTrue(compare.internalCommand().result.tables().first().matchesTarget())
@@ -74,7 +74,7 @@ class TransferDatabaseTaskTest extends AbstractTaskTest {
 			} }
 			compare.exec()
 			assertFalse(compare.internalCommand().result.tables().first().matchesTarget())
-			compare.failOnDifference.set(true)
+			compare.failOnDifferences.set(true)
 			assertThrows(IllegalStateException, { compare.exec() })
 			assertNotEquals(firstReport, compare.internalCommand().comparisonReport)
 			assertTrue(compare.internalCommand().comparisonReport.toFile().isFile())

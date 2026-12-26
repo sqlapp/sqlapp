@@ -281,22 +281,22 @@ Confirmed defects (highest priority):
 
 Design improvements (incompatible), high priority:
 
-- [ ] DataSource ownership: decide the default of `closeDataSource` (now `true`,
-  which also closes a pool passed in by the caller) and whether `executeNoTran`,
-  which never closes the DataSource, should follow the flag like
-  `executeNoTranAndClose`. `MigrationCommand` calls `executeNoTran` inside another
-  execution, where closing the DataSource would break the outer one.
-- [ ] Version contract of files that are read again for recovery or a cutover
-  decision (`run.json`, `MigrationCutoverReportIO`): define the behavior for a
-  missing version, an unknown version and a wrong type. A new reader can accept
-  files without a version; an old reader that rejects unknown keys cannot read a
-  file with new keys. Configuration files that reject unknown keys and have no
-  version (`MaintenancePolicyFile`, `DdlRiskConfigurationFile`,
-  `SchemaDriftConfigurationFile`) need the same decision.
+- [x] DataSource ownership (2026-12-26, `FormatVersionContractTest`,
+  `ConnectionAcquisitionFailureTest`): `AbstractDataSourceCommand.closeDataSource`
+  now defaults to `false`, so caller-owned pools are not closed unless opted in;
+  `executeNoTran` is documented as non-closing for nested/borrowed executions
+  while standalone non-transactional executions use `executeNoTranAndClose`.
+- [x] Version contract of persisted/configuration files (2026-12-26,
+  `FormatVersionContractTest`): `run.json` (`MaintenanceRunFiles`) and
+  `MigrationCutoverReport` now write `formatVersion: 1`; readers of `run.json`,
+  `MigrationCutoverReportIO`, `MaintenancePolicyFile`,
+  `DdlRiskConfigurationFile` and `SchemaDriftConfigurationFile` accept missing
+  `formatVersion` as `1` and reject non-integer or unknown versions while
+  continuing to reject unknown keys.
 - [x] Removed icu4j from `sqlapp-core`: moved `TextWidthUtils` (and its test) to
   `dev.sqlapp.elk.util` in `sqlapp-elk-svg`, where `icu4j` is now an
   `implementation` dependency (2026-12-26, `TextWidthUtilsTest`, `sqlapp-elk-svg:test`).
-- [ ] Third-party types in public APIs and `api` dependencies:
+- [x] Third-party types in public APIs and `api` dependencies:
   - Done (2026-12-26): moved `DeltaUtils` to package-private in
     `dev.sqlapp.data.schemas` and changed `java-diff-utils` to `implementation`
     in `sqlapp-core` (`DiffUtilTest`); changed `xtext.xbase.lib` and `icu4j` to
@@ -306,10 +306,14 @@ Design improvements (incompatible), high priority:
     `JavaSchemaFiles` package-private; removed unused `jakarta.activation-api`,
     `ConfigUtils`, `groovy-yaml` and Jackson 2 floors from `sqlapp-gradle-plugin`
     and aligned `HikariCP` to `7.1.0` (`implementation`).
-  - Still open: ELK types in `sqlapp-elk-svg` public API, `HikariCP` (`DataSourceConfigFiles` / `DataSourceExtension.toConfig()`) and Jackson `JsonNode` overloads in `sqlapp-command`.
-- [ ] `sqlapp-core-tidb` applies the publishing plugin but is not in
-  `mavenPublishedModules` of the root `build.gradle` (BOM and Maven Central).
-  Confirm whether that is intended.
+  - Done (2026-12-26): consolidated `dev.sqlapp.data.db.command.partition` and
+    `dev.sqlapp.data.db.command.purge` into `dev.sqlapp.data.db.command.maintenance`
+    and made all Jackson `JsonNode` helper methods package-private. Decided to
+    keep `HikariCP` (`DataSourceConfigFiles` / `DataSourceExtension.toConfig()`)
+    and `sqlapp-elk-svg` ELK types as-is (both modules already declare them as
+    `implementation` where appropriate).
+- [x] `sqlapp-core-tidb` is in `mavenPublishedModules` of the root
+  `build.gradle` (verified 2026-12-26).
 
 Design improvements (incompatible), medium priority:
 
@@ -367,16 +371,18 @@ Waiting for verification by execution (high priority):
 
 Design cleanup, low priority (not defects):
 
-- [ ] Give `withVersionDown` the safe default `false`. It is documented as a
-  required input, so the missing `@Optional` is not a declaration error. Remove
-  the property from `SynchronizeSchemaTask` if it stays unused there.
-- [ ] Consistent names: Gradle DSL properties (`configFile` and
-  `configurationFile`, `failOnDifferences` and `failOnDifference`), accessors of
-  `SqlCallResult`, the packages `command.partition` and `command.purge`,
-  `version` and `formatVersion` (`LegacyMigrationContract`,
-  `LegacyMigrationMapping`, load plans and viewpoints use `version`), misspellings
-  (`calulucateY`, `getPartitionRage`) and the alias task
-  `assessAccessOracleMigration`.
+- [x] `withVersionDown` (2026-12-26, `ConfigurationCacheTest`):
+  `GenerateDiffSqlTask.getWithVersionDown` now defaults to `false`, and the
+  unused `withVersionDown` property is removed from `SynchronizeSchemaTask`.
+- [x] Consistent names (2026-12-26): unified `configFile` to
+  `configurationFile` (`CheckSchemaDrift*`, `DiagnoseDdlRisk*`), unified
+  `failOnDifference` to `failOnDifferences` (`CompareTransferStaging*`),
+  consolidated `command.partition` and `command.purge` into
+  `command.maintenance`, renamed `EdgeUtils.calulucateY` to `calculateY` and
+  `SchemaElkUtils.getPartitionRage` to `getPartitionRange`, and removed the
+  alias task `assessAccessOracleMigration`. Kept `SqlCallResult` accessors and
+  existing `version` keys in legacy migration contracts/mappings/load
+  plans/viewpoints as-is.
 
 ## Partition maintenance
 

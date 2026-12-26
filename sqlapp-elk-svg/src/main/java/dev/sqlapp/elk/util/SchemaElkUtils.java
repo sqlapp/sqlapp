@@ -142,7 +142,7 @@ public class SchemaElkUtils {
 		return getColumnName(fk.getRelatedTableSchemaName(), fk.getRelatedTableName(), column.getName());
 	}
 
-	public static String getPartitionRage(final Table table) {
+	public static String getPartitionRange(final Table table) {
 		if (table.getPartitionParent() == null) {
 			return null;
 		}

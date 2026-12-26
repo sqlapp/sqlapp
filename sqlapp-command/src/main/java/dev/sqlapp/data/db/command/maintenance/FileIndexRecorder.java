@@ -128,8 +128,8 @@ public class FileIndexRecorder implements IndexRunRecorder {
 			}
 			JsonNode database;
 			try {
-				database = MAPPER.readTree(Files.readString(runFile, StandardCharsets.UTF_8)).path("database");
-			} catch (IOException | JacksonException e) {
+				database = MaintenanceRunFiles.readRunJson(runFile).path("database");
+			} catch (IOException e) {
 				problems.add(runFile + ": " + e.getMessage());
 				continue;
 			}

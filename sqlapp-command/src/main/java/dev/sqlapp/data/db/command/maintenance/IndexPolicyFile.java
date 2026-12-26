@@ -52,7 +52,7 @@ public final class IndexPolicyFile {
 	 * Reads the policies of an {@code indexes} section in file order. Each error
 	 * is added to {@code errors}; a policy with an error is left out.
 	 */
-	public static List<IndexPolicy> read(JsonNode list, String path, List<String> errors) {
+	static List<IndexPolicy> read(JsonNode list, String path, List<String> errors) {
 		if (list == null || !list.isArray() || list.isEmpty()) {
 			errors.add(path + ": a non-empty list is required");
 			return List.of();

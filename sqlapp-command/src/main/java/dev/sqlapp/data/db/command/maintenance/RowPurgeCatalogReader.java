@@ -1,4 +1,4 @@
-package dev.sqlapp.data.db.command.purge;
+package dev.sqlapp.data.db.command.maintenance;
 
 import java.sql.Connection;
 import java.util.LinkedHashSet;

@@ -34,9 +34,9 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
 
-import dev.sqlapp.data.db.command.partition.ApprovedPlanFile;
-import dev.sqlapp.data.db.command.partition.FileRunRecorder;
-import dev.sqlapp.data.db.command.partition.PartitionCatalogReader;
+import dev.sqlapp.data.db.command.maintenance.ApprovedPlanFile;
+import dev.sqlapp.data.db.command.maintenance.FileRunRecorder;
+import dev.sqlapp.data.db.command.maintenance.PartitionCatalogReader;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;

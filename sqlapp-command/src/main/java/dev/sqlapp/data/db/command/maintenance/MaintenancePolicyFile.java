@@ -14,8 +14,6 @@ import java.util.List;
 import java.util.Set;
 
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.data.db.command.partition.PartitionPolicyFile;
-import dev.sqlapp.data.db.command.purge.RowPurgePolicyFile;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicy;
 import dev.sqlapp.data.db.maintenance.housekeeping.HousekeepingPolicy;
 import dev.sqlapp.data.db.maintenance.index.IndexPolicy;
@@ -52,6 +50,8 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * as {@code partitions[1].retention}.
  */
 public final class MaintenancePolicyFile {
+
+	public static final int FORMAT_VERSION = 1;
 
 	private static final YAMLMapper MAPPER = YAMLMapper.builder()
 			.enable(tools.jackson.core.StreamReadFeature.STRICT_DUPLICATE_DETECTION)
@@ -127,6 +127,10 @@ public final class MaintenancePolicyFile {
 		} else {
 			for (Iterator<String> names = root.propertyNames().iterator(); names.hasNext();) {
 				String name = names.next();
+				if ("formatVersion".equals(name)) {
+					validateFormatVersion(root.get(name), errors);
+					continue;
+				}
 				MaintenanceKind kind = kind(name);
 				if (kind == null) {
 					errors.add(name + ": unknown section; use one of " + sectionNames());
@@ -145,6 +149,9 @@ public final class MaintenancePolicyFile {
 					housekeeping = HousekeepingPolicyFile.read(root.get(name), name, errors);
 				}
 			}
+			if (kinds.isEmpty() && errors.isEmpty()) {
+				errors.add("the file must have at least one of the sections " + sectionNames());
+			}
 			java.util.Map<String, String> owners = new java.util.HashMap<>();
 			partitions.forEach(p -> owners.putIfAbsent(p.id(), MaintenanceKind.PARTITIONS.sectionName()));
 			unique(owners, MaintenanceKind.ROW_PURGE, rowPurge.stream().map(RowPurgePolicy::id).toList(), errors);
@@ -155,6 +162,19 @@ public final class MaintenancePolicyFile {
 					+ "  " + String.join(System.lineSeparator() + "  ", errors));
 		}
 		return new Policies(kinds, partitions, rowPurge, indexes, housekeeping);
+	}
+
+	private static void validateFormatVersion(JsonNode node, List<String> errors) {
+		if (node == null || node.isNull()) {
+			return;
+		}
+		if (!node.isIntegralNumber() || !node.canConvertToInt()) {
+			errors.add("formatVersion: an integer is required: " + node);
+			return;
+		}
+		if (node.asInt() != FORMAT_VERSION) {
+			errors.add("formatVersion: unsupported version " + node.asInt() + " (expected " + FORMAT_VERSION + ")");
+		}
 	}
 
 	private static void unique(java.util.Map<String, String> owners, MaintenanceKind kind, List<String> ids,

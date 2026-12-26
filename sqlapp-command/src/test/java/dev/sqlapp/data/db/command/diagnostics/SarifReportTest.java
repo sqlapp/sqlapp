@@ -146,7 +146,7 @@ class SarifReportTest {
 				      reason: Removed by the next release
 				""");
 		final CheckSchemaDriftCommand command = new CheckSchemaDriftCommand();
-		command.setConfigFile(config);
+		command.setConfigurationFile(config);
 		command.setSarifBaseDirectory(dir.toFile());
 		final SchemaDriftCommandException e = assertThrows(SchemaDriftCommandException.class, command::run);
 		assertEquals(FailureKind.POLICY_FAILED, e.getFailureKind(), e.getMessage());
@@ -196,7 +196,7 @@ class SarifReportTest {
 		assertTrue(e.getMessage().contains("sarifReportFile must not be an input file"), e.getMessage());
 
 		final DiagnoseDdlRiskCommand withConfig = new DiagnoseDdlRiskCommand();
-		withConfig.setConfigFile(write("ddl.yaml", "beforeSchemaFile: before.xml\nafterSchemaFile: after.xml\n"));
+		withConfig.setConfigurationFile(write("ddl.yaml", "beforeSchemaFile: before.xml\nafterSchemaFile: after.xml\n"));
 		withConfig.setSarifReportFile(dir.resolve("x.sarif").toFile());
 		assertTrue(
 				assertThrows(DdlRiskCommandException.class, withConfig::run).getMessage().contains("sarifReportFile"));

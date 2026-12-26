@@ -54,7 +54,7 @@ public final class MaintenancePlanFile {
 	 * @throws CommandException when the file cannot be read or is not a plan of
 	 *                          this format version
 	 */
-	public static JsonNode read(File file) {
+	static JsonNode read(File file) {
 		String json;
 		try {
 			json = Files.readString(file.toPath(), StandardCharsets.UTF_8);
@@ -69,7 +69,7 @@ public final class MaintenancePlanFile {
 	 * @return the root of the plan
 	 * @throws CommandException when the text is not a plan of this format version
 	 */
-	public static JsonNode read(String json) {
+	static JsonNode read(String json) {
 		JsonNode root;
 		try {
 			root = MAPPER.readTree(json);
@@ -89,7 +89,7 @@ public final class MaintenancePlanFile {
 	 * @param kind kind of maintenance
 	 * @return the section of the kind, or {@code null} when the plan has none
 	 */
-	public static JsonNode section(JsonNode root, MaintenanceKind kind) {
+	static JsonNode section(JsonNode root, MaintenanceKind kind) {
 		JsonNode section = root.path("kinds").get(kind.sectionName());
 		return section == null || section.isNull() ? null : section;
 	}

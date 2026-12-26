@@ -33,7 +33,7 @@ import dev.sqlapp.gradle.plugins.properties.OptionalDataSourceTaskProperty;
  * }
  * </pre>
  *
- * Alternatively set only {@code configFile}; a setting given both ways is an
+ * Alternatively set only {@code configurationFile}; a setting given both ways is an
  * error.
  * <p>
  * Live-data checks are opt-in: configure {@code dataSource} for the database
@@ -60,7 +60,7 @@ public abstract class DiagnoseDdlRiskTask extends AbstractTask<DiagnoseDdlRiskCo
 	@InputFile
 	@Optional
 	@PathSensitive(PathSensitivity.RELATIVE)
-	public abstract RegularFileProperty getConfigFile();
+	public abstract RegularFileProperty getConfigurationFile();
 
 	/** Schema XML before the change. */
 	@InputFile
@@ -181,8 +181,8 @@ public abstract class DiagnoseDdlRiskTask extends AbstractTask<DiagnoseDdlRiskCo
 
 	@Override
 	protected void beforeRun(final DiagnoseDdlRiskCommand command) {
-		if (getConfigFile().isPresent()) {
-			command.setConfigFile(getConfigFile().get().getAsFile());
+		if (getConfigurationFile().isPresent()) {
+			command.setConfigurationFile(getConfigurationFile().get().getAsFile());
 		}
 		if (getBeforeSchemaFile().isPresent()) {
 			command.setBeforeSchemaFile(getBeforeSchemaFile().get().getAsFile());

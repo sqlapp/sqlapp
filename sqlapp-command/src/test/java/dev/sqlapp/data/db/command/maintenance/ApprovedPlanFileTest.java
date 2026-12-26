@@ -1,4 +1,4 @@
-package dev.sqlapp.data.db.command.partition;
+package dev.sqlapp.data.db.command.maintenance;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

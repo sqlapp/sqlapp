@@ -166,7 +166,7 @@ public final class IndexPlanReport {
 	 * Reads an approved {@code indexes} section: an allow-list of the operations
 	 * of each policy.
 	 */
-	public static IndexApprovedPlan readApproved(JsonNode section) {
+	static IndexApprovedPlan readApproved(JsonNode section) {
 		if (section == null || !section.isObject() || section.path("formatVersion").asInt(-1) != FORMAT_VERSION) {
 			throw new CommandException("The indexes section of the approved plan is not of format version "
 					+ FORMAT_VERSION + "; make the plan again");

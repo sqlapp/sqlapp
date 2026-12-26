@@ -18,7 +18,7 @@ import dev.sqlapp.data.db.command.migration.transfer.CompareTransferStagingComma
 public abstract class CompareTransferStagingTask extends AbstractDbTask<CompareTransferStagingCommand> {
 	public CompareTransferStagingTask() {
 		getWorkspaceDirectory().convention(getProject().getLayout().getBuildDirectory().dir("sqlapp-transfer/compare"));
-		getFailOnDifference().convention(false);
+		getFailOnDifferences().convention(false);
 		getOutputs().upToDateWhen(task -> false);
 	}
 
@@ -44,13 +44,13 @@ public abstract class CompareTransferStagingTask extends AbstractDbTask<CompareT
 	public abstract DirectoryProperty getWorkspaceDirectory();
 
 	@Input
-	public abstract Property<Boolean> getFailOnDifference();
+	public abstract Property<Boolean> getFailOnDifferences();
 
 	@Override
 	protected void initializeCommand(CompareTransferStagingCommand command) {
 		command.setResultFile(getResultFile().get().getAsFile());
 		command.setWorkspaceDirectory(getWorkspaceDirectory().get().getAsFile());
-		command.setFailOnDifference(getFailOnDifference().get());
+		command.setFailOnDifferences(getFailOnDifferences().get());
 		command.validateInputs();
 		super.initializeCommand(command);
 	}

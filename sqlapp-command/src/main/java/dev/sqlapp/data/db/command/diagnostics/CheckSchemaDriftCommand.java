@@ -43,7 +43,7 @@ import lombok.Setter;
  * no data is read and no DDL or DML is run. Live reading needs an expected
  * {@link Catalog} or {@link Schema}; for a single table use an actual file.
  * <p>
- * Either set {@link #getConfigFile() configFile}, or set
+ * Either set {@link #getConfigurationFile() configurationFile}, or set
  * {@link #getExpectedSchemaFile() expectedSchemaFile} with optional settings; a
  * setting given both ways is an error. Connection settings are never read from
  * the configuration file. The reports are written before the command fails. A
@@ -57,7 +57,7 @@ import lombok.Setter;
 @Setter
 public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 	/** YAML configuration; see {@link SchemaDriftConfigurationFile}. */
-	private File configFile;
+	private File configurationFile;
 	/** Expected Schema XML, the contract. */
 	private File expectedSchemaFile;
 	/** Actual Schema XML; leave unset to read the data source. */
@@ -73,7 +73,7 @@ public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 	/**
 	 * Directory that the SARIF artifact paths are relative to, usually the
 	 * repository root; the working directory when not set. May be used with
-	 * configFile.
+	 * configurationFile.
 	 */
 	private File sarifBaseDirectory;
 	/** Database product, needed only when an input does not record it. */
@@ -170,7 +170,7 @@ public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 	}
 
 	private Settings settings() {
-		final Settings settings = configFile != null ? fromConfigFile() : fromProperties();
+		final Settings settings = configurationFile != null ? fromConfigFile() : fromProperties();
 		if (settings.actual() != null && getDataSource() != null) {
 			throw new DiagnosticConfigurationException(
 					"Set either actualSchemaFile or a data source for the actual database, not both.");
@@ -195,19 +195,20 @@ public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 		addIfSet(duplicates, "failOnSeverity", failOnSeverity);
 		addIfSet(duplicates, "failOnIndeterminate", failOnIndeterminate);
 		if (!duplicates.isEmpty()) {
-			throw new DiagnosticConfigurationException("Set either configFile or " + String.join(", ", duplicates)
+			throw new DiagnosticConfigurationException("Set either configurationFile or " + String.join(", ", duplicates)
 					+ ", not both: settings are not merged.");
 		}
-		final SchemaDriftConfigurationFile.Configuration configuration = SchemaDriftConfigurationFile.read(configFile);
+		final SchemaDriftConfigurationFile.Configuration configuration = SchemaDriftConfigurationFile
+				.read(configurationFile);
 		return new Settings(configuration.expectedSchemaFile(), configuration.actualSchemaFile(),
 				configuration.reportFile(), configuration.markdownReportFile(), configuration.sarifReportFile(),
 				configuration.databaseProduct(), configuration.databaseVersion(), configuration.policy(),
-				configuration.inputNotes(), configFile.getAbsoluteFile(), null);
+				configuration.inputNotes(), configurationFile.getAbsoluteFile(), null);
 	}
 
 	private Settings fromProperties() {
 		if (expectedSchemaFile == null) {
-			throw new DiagnosticConfigurationException("Set configFile or expectedSchemaFile.");
+			throw new DiagnosticConfigurationException("Set configurationFile or expectedSchemaFile.");
 		}
 		DiagnosticPolicy policy = DiagnosticPolicy.DEFAULT;
 		boolean thresholdInFile = false;

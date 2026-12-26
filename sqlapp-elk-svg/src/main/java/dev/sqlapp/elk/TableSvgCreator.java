@@ -487,9 +487,9 @@ public class TableSvgCreator {
 			double referencingLeft = getAbsoluteX(relation.referencingSchema, relation.referencingTable);
 			double referencingRight = referencingLeft + referencingNode.getWidth();
 			double startY = getAbsoluteY(relation.referencedSchema, relation.referencedTable) + EdgeUtils
-					.calulucateY(relation.referencedTable, relation.foreignKeyConstraint.getRelatedColumns());
+					.calculateY(relation.referencedTable, relation.foreignKeyConstraint.getRelatedColumns());
 			double endY = getAbsoluteY(relation.referencingSchema, relation.referencingTable)
-					+ EdgeUtils.calulucateY(relation.referencingTable, relation.foreignKeyConstraint.getColumns());
+					+ EdgeUtils.calculateY(relation.referencingTable, relation.foreignKeyConstraint.getColumns());
 			// The last run points at the referencing table and stops before it, so the
 			// orient='auto' crow's foot ends just outside the table border.
 			double minimumGap = MANY_MARKER_LENGTH + 2 * CROSS_SCHEMA_MIN_RUN;
@@ -616,8 +616,8 @@ public class TableSvgCreator {
 				TableNode relatedTableNode = tableNodes.get(fk.getRelatedTable());
 				if (relatedTableNode != null) {
 					portPositionAllocator.add(relatedTableNode,
-							EdgeUtils.calulucateY(relatedTableNode, fk.getRelatedColumns()), PortSide.EAST);
-					portPositionAllocator.add(tableNode, EdgeUtils.calulucateY(tableNode, fk.getColumns()),
+							EdgeUtils.calculateY(relatedTableNode, fk.getRelatedColumns()), PortSide.EAST);
+					portPositionAllocator.add(tableNode, EdgeUtils.calculateY(tableNode, fk.getColumns()),
 							PortSide.WEST);
 				}
 			}
@@ -675,9 +675,9 @@ public class TableSvgCreator {
 			tgtNode.setProperty(CoreOptions.PORT_CONSTRAINTS, PortConstraints.FIXED_POS);
 
 			PortPosition srcPosition = portPositionAllocator.next(relatedTableNode,
-					EdgeUtils.calulucateY(relatedTableNode, fk.getRelatedColumns()), PortSide.EAST);
+					EdgeUtils.calculateY(relatedTableNode, fk.getRelatedColumns()), PortSide.EAST);
 			PortPosition tgtPosition = portPositionAllocator.next(tableNode,
-					EdgeUtils.calulucateY(tableNode, fk.getColumns()), PortSide.WEST);
+					EdgeUtils.calculateY(tableNode, fk.getColumns()), PortSide.WEST);
 
 			ElkPort srcPort = ElkGraphUtil.createPort(srcNode);
 			srcPort.setX(srcNode.getWidth());

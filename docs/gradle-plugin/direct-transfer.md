@@ -1530,7 +1530,7 @@ tasks.named('compareTransferStaging') {
         password.set(providers.environmentVariable('TRANSFER_TARGET_PASSWORD'))
     }
     // Optional: fail the build when target data differs or retained staging has changed.
-    failOnDifference.set(true)
+    failOnDifferences.set(true)
 }
 ```
 
@@ -1538,7 +1538,7 @@ Run `./gradlew compareTransferStaging`. Each comparison writes a separate
 `staging-comparison.json` under `build/sqlapp-transfer/compare` by default.
 The report records the input result fingerprint, target identity and per-table
 counts and comparisons. A difference is reported without failing the task by
-default. With `failOnDifference: true` the task writes the comparison report
+default. With `failOnDifferences: true` the task writes the comparison report
 before failing. The saved transfer result remains `COMMIT_UNCERTAIN`.
 
 In the GUI's **Migration reports** tab, select or drop `staging-comparison.json`

@@ -47,9 +47,6 @@ public abstract class SynchronizeSchemaTask extends AbstractDirectoryTask<Synchr
 		cons.execute(this);
 	}
 
-	@Input
-	public abstract Property<Boolean> getWithVersionDown();
-
 	/**
 	 * NONE (default), INFER or EXPLICIT. Use the same value as for generateDiffSql
 	 * and diagnoseDdlRisk.

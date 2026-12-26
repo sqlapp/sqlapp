@@ -8,6 +8,37 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## DataSource ownership, versioned files, maintenance packages and Gradle naming
+
+- `AbstractDataSourceCommand.isCloseDataSource()` now defaults to `false`, so
+  commands no longer close a caller-owned `DataSource` pool unless
+  `setCloseDataSource(true)` is requested. `executeNoTran` remains
+  non-closing for nested/borrowed executions; standalone non-transactional
+  commands use `executeNoTranAndClose`.
+- `run.json` (`MaintenanceRunFiles`) and `MigrationCutoverReport` now write
+  `formatVersion: 1`. Readers of `run.json`, `MigrationCutoverReportIO`,
+  `MaintenancePolicyFile`, `DdlRiskConfigurationFile` and
+  `SchemaDriftConfigurationFile` accept missing `formatVersion` as `1` and
+  reject non-integer or unknown versions.
+- `dev.sqlapp.data.db.command.partition.*` and
+  `dev.sqlapp.data.db.command.purge.*` moved into
+  `dev.sqlapp.data.db.command.maintenance`, and their internal Jackson
+  `JsonNode` helpers (`MaintenancePlanFile`, `IndexPlanReport`,
+  `IndexPolicyFile`, `ApprovedPlanFile`, `PartitionPolicyFile`,
+  `RowPurgePlanReport`, `RowPurgePolicyFile`) are now package-private.
+- `GenerateDiffSqlTask.withVersionDown` now defaults to `false`; the unused
+  `withVersionDown` property is removed from `SynchronizeSchemaTask`.
+- `CheckSchemaDriftCommand`/`CheckSchemaDriftTask` and
+  `DiagnoseDdlRiskCommand`/`DiagnoseDdlRiskTask` rename `configFile` to
+  `configurationFile`. `CompareTransferStagingCommand` and
+  `CompareTransferStagingTask` rename `failOnDifference` to
+  `failOnDifferences`.
+- The alias Gradle task `assessAccessOracleMigration`
+  (`AssessAccessOracleMigrationTask`) is removed; use `assessDatabaseMigration`
+  with `targetDatabase = 'oracle'`.
+- In `sqlapp-elk-svg`, `EdgeUtils.calulucateY` is renamed to `calculateY` and
+  `SchemaElkUtils.getPartitionRage` is renamed to `getPartitionRange`.
+
 ## TiDB integrity and maintenance
 
 TiDB native bulk loading does not enforce foreign keys. A bulk insert with

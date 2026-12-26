@@ -1,4 +1,4 @@
-package dev.sqlapp.data.db.command.partition;
+package dev.sqlapp.data.db.command.maintenance;
 
 import java.time.DateTimeException;
 import java.time.Period;
@@ -84,7 +84,7 @@ public final class PartitionPolicyFile {
 	 * @param errors errors found, with their places; added to
 	 * @return the policies, in the order of the section
 	 */
-	public static List<PartitionPolicy> read(JsonNode list, String path, List<String> errors) {
+	static List<PartitionPolicy> read(JsonNode list, String path, List<String> errors) {
 		List<PartitionPolicy> policies = new ArrayList<>();
 		if (list == null || !list.isArray() || list.isEmpty()) {
 			errors.add(path + ": a list with at least one policy is required");

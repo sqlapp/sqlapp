@@ -61,9 +61,11 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * root.
  */
 public final class DdlRiskConfigurationFile {
-	private static final Set<String> ROOT_KEYS = Set.of("beforeSchemaFile", "afterSchemaFile", "reportFile",
-			"markdownReportFile", "sarifReportFile", "databaseProduct", "databaseVersion", "columnRenameDetection",
-			"columnRenamesFile", "policy", "sqlFiles", "inputNotes", "liveData");
+	public static final int FORMAT_VERSION = 1;
+
+	private static final Set<String> ROOT_KEYS = Set.of("formatVersion", "beforeSchemaFile", "afterSchemaFile",
+			"reportFile", "markdownReportFile", "sarifReportFile", "databaseProduct", "databaseVersion",
+			"columnRenameDetection", "columnRenamesFile", "policy", "sqlFiles", "inputNotes", "liveData");
 	private static final Set<String> POLICY_KEYS = Set.of("failOnSeverity", "failOnIndeterminate", "ruleSeverities",
 			"suppressions", "failOnLiveDataFailure");
 	private static final Set<String> LIVE_DATA_KEYS = Set.of("enabled", "queryTimeoutSeconds");
@@ -111,6 +113,7 @@ public final class DdlRiskConfigurationFile {
 			throw new DiagnosticConfigurationException("DDL risk configuration must be a mapping: " + file);
 		}
 		unknownKeys(root, ROOT_KEYS, "", errors);
+		validateFormatVersion(root, errors);
 		final File base = file.getAbsoluteFile().getParentFile();
 		final File before = path(root, "beforeSchemaFile", base, true, errors);
 		final File after = path(root, "afterSchemaFile", base, true, errors);
@@ -143,6 +146,20 @@ public final class DdlRiskConfigurationFile {
 		fail(errors, file);
 		return new Configuration(before, after, report, markdown, sarif, product, version, renames, renamesFile,
 				policy.policy(), policyNode != null && !policyNode.isNull(), sqlFiles, notes, liveData);
+	}
+
+	static void validateFormatVersion(final JsonNode root, final List<String> errors) {
+		final JsonNode node = root.get("formatVersion");
+		if (node == null || node.isNull()) {
+			return;
+		}
+		if (!node.isIntegralNumber() || !node.canConvertToInt()) {
+			errors.add("formatVersion: an integer is required: " + node);
+			return;
+		}
+		if (node.asInt() != FORMAT_VERSION) {
+			errors.add("formatVersion: unsupported version " + node.asInt() + " (expected " + FORMAT_VERSION + ")");
+		}
 	}
 
 	private static LiveDataSettings liveData(final JsonNode node, final List<String> errors) {

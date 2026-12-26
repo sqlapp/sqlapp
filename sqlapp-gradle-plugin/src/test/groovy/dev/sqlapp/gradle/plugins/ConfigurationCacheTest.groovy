@@ -168,7 +168,6 @@ generateDiffSql {
     originalFile = file('Schemas1.xml')
     targetFile = file('Schemas2.xml')
     outputDirectory = layout.buildDirectory.dir('diff-sql')
-    withVersionDown = false
 }
 generateSql {
     targetFile = file('Schemas1.xml')

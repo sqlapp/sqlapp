@@ -165,7 +165,7 @@ class DiagnoseDdlRiskLiveDataCommandTest {
 				  queryTimeoutSeconds: 30
 				""", StandardCharsets.UTF_8);
 		final DiagnoseDdlRiskCommand command = new DiagnoseDdlRiskCommand();
-		command.setConfigFile(config);
+		command.setConfigurationFile(config);
 		command.setDataSource(dataSource);
 		command.run();
 		assertEquals(VerificationStatus.FAILED, command.getResult().coverage().liveDataVerification());
@@ -179,7 +179,7 @@ class DiagnoseDdlRiskLiveDataCommandTest {
 				  timeout: 3
 				""", StandardCharsets.UTF_8);
 		final DiagnoseDdlRiskCommand invalid = new DiagnoseDdlRiskCommand();
-		invalid.setConfigFile(config);
+		invalid.setConfigurationFile(config);
 		invalid.setDataSource(dataSource);
 		final DdlRiskCommandException e = assertThrows(DdlRiskCommandException.class, invalid::run);
 		assertEquals(FailureKind.CONFIGURATION_ERROR, e.getFailureKind());

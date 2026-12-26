@@ -37,7 +37,7 @@ import dev.sqlapp.gradle.plugins.properties.OptionalDataSourceTaskProperty;
  * }
  * </pre>
  *
- * Alternatively set {@code configFile}; a setting given both ways is an error.
+ * Alternatively set {@code configurationFile}; a setting given both ways is an error.
  * Connection settings always come from the task's data source.
  */
 @DisableCachingByDefault(because = "Reports are review evidence and the task fails on policy results")
@@ -56,7 +56,7 @@ public abstract class CheckSchemaDriftTask extends AbstractDbTask<CheckSchemaDri
 	@InputFile
 	@Optional
 	@PathSensitive(PathSensitivity.RELATIVE)
-	public abstract RegularFileProperty getConfigFile();
+	public abstract RegularFileProperty getConfigurationFile();
 
 	/** Expected Schema XML, the contract. */
 	@InputFile
@@ -137,8 +137,8 @@ public abstract class CheckSchemaDriftTask extends AbstractDbTask<CheckSchemaDri
 
 	@Override
 	protected void beforeRun(final CheckSchemaDriftCommand command) {
-		if (getConfigFile().isPresent()) {
-			command.setConfigFile(getConfigFile().get().getAsFile());
+		if (getConfigurationFile().isPresent()) {
+			command.setConfigurationFile(getConfigurationFile().get().getAsFile());
 		}
 		if (getExpectedSchemaFile().isPresent()) {
 			command.setExpectedSchemaFile(getExpectedSchemaFile().get().getAsFile());

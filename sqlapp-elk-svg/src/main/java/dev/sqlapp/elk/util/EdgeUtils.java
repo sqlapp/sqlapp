@@ -28,7 +28,7 @@ import dev.sqlapp.elk.schemas.TableNode;
 import dev.sqlapp.util.CommonUtils;
 
 public class EdgeUtils {
-	public static double calulucateY(TableNode tableNode, List<Column> columns) {
+	public static double calculateY(TableNode tableNode, List<Column> columns) {
 		final List<Column> filteredColumns = tableNode.getColumns();
 		if (CommonUtils.isEmpty(filteredColumns)) {
 			return (TableSvgCreator.HEADER_HEIGHT + TableSvgCreator.ROW_BORDER_BOTTOM) / 2;
@@ -69,7 +69,7 @@ public class EdgeUtils {
 				+ (TableSvgCreator.ROW_HEIGHT / 2.0);
 	}
 
-	public static double calulucateY(TableNode tableNode, ReferenceColumnCollection refColumns) {
+	public static double calculateY(TableNode tableNode, ReferenceColumnCollection refColumns) {
 		int columnSize = tableNode.getColumnSize();
 		if (CommonUtils.isEmpty(columnSize)) {
 			return TableSvgCreator.HEADER_HEIGHT;
@@ -83,6 +83,6 @@ public class EdgeUtils {
 					.filter(candidate -> CommonUtils.eqIgnoreCase(candidate.getName(), rc.getName())).findFirst()
 					.orElse(null);
 		}).toList();
-		return calulucateY(tableNode, columns);
+		return calculateY(tableNode, columns);
 	}
 }

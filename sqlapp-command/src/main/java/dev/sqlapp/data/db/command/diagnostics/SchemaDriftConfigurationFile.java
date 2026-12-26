@@ -39,8 +39,11 @@ import tools.jackson.databind.JsonNode;
  * directory of the configuration file, and unknown keys are errors.
  */
 public final class SchemaDriftConfigurationFile {
-	private static final Set<String> ROOT_KEYS = Set.of("expectedSchemaFile", "actualSchemaFile", "reportFile",
-			"markdownReportFile", "sarifReportFile", "databaseProduct", "databaseVersion", "policy", "inputNotes");
+	public static final int FORMAT_VERSION = 1;
+
+	private static final Set<String> ROOT_KEYS = Set.of("formatVersion", "expectedSchemaFile", "actualSchemaFile",
+			"reportFile", "markdownReportFile", "sarifReportFile", "databaseProduct", "databaseVersion", "policy",
+			"inputNotes");
 
 	private static final String WHAT = "Schema drift configuration";
 
@@ -64,6 +67,7 @@ public final class SchemaDriftConfigurationFile {
 			throw new DiagnosticConfigurationException(WHAT + " must be a mapping: " + file);
 		}
 		DdlRiskConfigurationFile.unknownKeys(root, ROOT_KEYS, "", errors);
+		DdlRiskConfigurationFile.validateFormatVersion(root, errors);
 		final File base = file.getAbsoluteFile().getParentFile();
 		final File expected = DdlRiskConfigurationFile.path(root, "expectedSchemaFile", base, true, errors);
 		final File actual = DdlRiskConfigurationFile.path(root, "actualSchemaFile", base, false, errors);

@@ -1,4 +1,4 @@
-package dev.sqlapp.data.db.command.purge;
+package dev.sqlapp.data.db.command.maintenance;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -212,7 +212,7 @@ public final class RowPurgePlanReport {
 	 * @return the approved plan
 	 * @throws CommandException when the section cannot be read
 	 */
-	public static RowPurgeApprovedPlan readApproved(JsonNode section) {
+	static RowPurgeApprovedPlan readApproved(JsonNode section) {
 		if (section == null || !section.isObject() || section.path("formatVersion").asInt(-1) != FORMAT_VERSION) {
 			throw new CommandException("The rowPurge section of the approved plan is not of format version "
 					+ FORMAT_VERSION + "; make the plan again");
@@ -239,7 +239,7 @@ public final class RowPurgePlanReport {
 	}
 
 	/** @return the cutoff, or {@code null} when the node has none */
-	public static RowPurgeCutoff parseCutoff(JsonNode node) {
+	static RowPurgeCutoff parseCutoff(JsonNode node) {
 		if (node == null || !node.isObject()) {
 			return null;
 		}

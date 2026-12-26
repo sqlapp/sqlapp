@@ -133,7 +133,7 @@ class DiagnoseDdlRiskCommandTest {
 				    DDL002: WARNING
 				""");
 		final DiagnoseDdlRiskCommand command = new DiagnoseDdlRiskCommand();
-		command.setConfigFile(config);
+		command.setConfigurationFile(config);
 		command.run();
 		assertTrue(Files.exists(dir.resolve("reports/ddl-risk.json")));
 		assertEquals("WARNING", command.getResult().findings().getFirst().effectiveSeverity().name());
@@ -150,12 +150,12 @@ class DiagnoseDdlRiskCommandTest {
 				"beforeSchemaFile: before.xml\nafterSchemaFile: after.xml\npolicy:\n  ruleSeverities:\n    DDL999: ERROR\n",
 				"beforeSchemaFile: before.xml\nafterSchemaFile: after.xml\nreportFile: after.xml\n")) {
 			final DiagnoseDdlRiskCommand command = new DiagnoseDdlRiskCommand();
-			command.setConfigFile(write("bad.yaml", yaml));
+			command.setConfigurationFile(write("bad.yaml", yaml));
 			assertEquals(FailureKind.CONFIGURATION_ERROR,
 					assertThrows(DdlRiskCommandException.class, command::run).getFailureKind(), yaml);
 		}
 		final DiagnoseDdlRiskCommand both = new DiagnoseDdlRiskCommand();
-		both.setConfigFile(write("ok.yaml", "beforeSchemaFile: before.xml\nafterSchemaFile: after.xml\n"));
+		both.setConfigurationFile(write("ok.yaml", "beforeSchemaFile: before.xml\nafterSchemaFile: after.xml\n"));
 		both.setBeforeSchemaFile(before());
 		assertEquals(FailureKind.CONFIGURATION_ERROR,
 				assertThrows(DdlRiskCommandException.class, both::run).getFailureKind());

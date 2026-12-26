@@ -16,8 +16,6 @@ import java.util.Set;
 
 import dev.sqlapp.data.db.command.AbstractDataSourceCommand;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.data.db.command.partition.FileRunRecorder;
-import dev.sqlapp.data.db.command.partition.PartitionCatalogReader;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.maintenance.MaintenanceKind;
@@ -35,8 +33,6 @@ import dev.sqlapp.data.db.maintenance.partition.PartitionPlanTargets;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult;
 import dev.sqlapp.data.db.maintenance.partition.PartitionRetirement;
-import dev.sqlapp.data.db.command.purge.RowPurgeCatalogReader;
-import dev.sqlapp.data.db.command.purge.RowPurgePlanReport;
 import dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport;
 import dev.sqlapp.data.db.maintenance.purge.CountMode;
 import dev.sqlapp.data.db.maintenance.housekeeping.HousekeepingPlanResult;

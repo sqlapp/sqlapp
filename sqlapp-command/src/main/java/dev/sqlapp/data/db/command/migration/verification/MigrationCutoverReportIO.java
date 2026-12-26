@@ -16,6 +16,9 @@ import dev.sqlapp.data.db.command.migration.internal.AtomicMigrationFile;
 import dev.sqlapp.data.db.command.migration.internal.BoundedMigrationFile;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.JsonConverter;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Atomically persists a cutover decision and its measured evidence. */
 public final class MigrationCutoverReportIO {
@@ -30,6 +33,8 @@ public final class MigrationCutoverReportIO {
 		return readSnapshot(file, maxFileSizeBytes).report();
 	}
 
+	private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
+
 	public Snapshot readSnapshot(final Path file, final Long maxFileSizeBytes) {
 		final Path absolute = Objects.requireNonNull(file, "file").toAbsolutePath().normalize();
 		if (!Files.isRegularFile(absolute)) {
@@ -38,8 +43,27 @@ public final class MigrationCutoverReportIO {
 		try {
 			final byte[] bytes = BoundedMigrationFile.read(absolute, maxFileSizeBytes, "maxCutoverReportFileSizeBytes",
 					"Migration cutover report");
-			final var report = validate(new JsonConverter().fromJsonString(new String(bytes, StandardCharsets.UTF_8),
-					MigrationCutoverReport.class));
+			final String json = new String(bytes, StandardCharsets.UTF_8);
+			final JsonNode root = JSON_MAPPER.readTree(json);
+			if (root == null || !root.isObject()) {
+				throw new CommandException("Migration cutover report must be a JSON object: " + absolute);
+			}
+			final JsonNode versionNode = root.get("formatVersion");
+			final String normalizedJson;
+			if (versionNode == null || versionNode.isNull()) {
+				final ObjectNode copy = ((ObjectNode) root).deepCopy();
+				copy.put("formatVersion", MigrationCutoverReport.FORMAT_VERSION);
+				normalizedJson = JSON_MAPPER.writeValueAsString(copy);
+			} else if (!versionNode.isIntegralNumber() || !versionNode.canConvertToInt()) {
+				throw new CommandException("Migration cutover report formatVersion must be an integer: " + versionNode);
+			} else if (versionNode.asInt() != MigrationCutoverReport.FORMAT_VERSION) {
+				throw new CommandException("Unsupported migration cutover report formatVersion: "
+						+ versionNode.asInt() + " (expected " + MigrationCutoverReport.FORMAT_VERSION + ")");
+			} else {
+				normalizedJson = json;
+			}
+			final var report = validate(
+					new JsonConverter().fromJsonString(normalizedJson, MigrationCutoverReport.class));
 			return new Snapshot(report, "sha256:" + dev.sqlapp.util.MessageDigests.SHA256.checksumAsString(bytes));
 		} catch (IOException e) {
 			throw new CommandException("Failed to read migration cutover report: " + absolute, e);
@@ -73,7 +97,8 @@ public final class MigrationCutoverReportIO {
 	}
 
 	private static MigrationCutoverReport validate(final MigrationCutoverReport report) {
-		if (report == null || report.assessedAt() == null || report.status() == null || report.freshness() == null) {
+		if (report == null || report.formatVersion() != MigrationCutoverReport.FORMAT_VERSION
+				|| report.assessedAt() == null || report.status() == null || report.freshness() == null) {
 			throw new CommandException("Migration cutover report header is invalid");
 		}
 		final var ids = new HashSet<String>();

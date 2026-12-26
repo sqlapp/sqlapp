@@ -39,7 +39,7 @@ import lombok.Setter;
 
 /**
  * Diagnoses the DDL risks between two Schema XML files without a database
- * connection. Either set {@link #getConfigFile() configFile}, or set
+ * connection. Either set {@link #getConfigurationFile() configurationFile}, or set
  * {@link #getBeforeSchemaFile() beforeSchemaFile} and
  * {@link #getAfterSchemaFile() afterSchemaFile} with optional settings; a
  * setting given both ways is an error rather than an override.
@@ -63,7 +63,7 @@ import lombok.Setter;
 @Setter
 public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 	/** YAML configuration; see {@link DdlRiskConfigurationFile}. */
-	private File configFile;
+	private File configurationFile;
 	/** Schema XML before the change. */
 	private File beforeSchemaFile;
 	/** Schema XML after the change. */
@@ -79,7 +79,7 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 	/**
 	 * Directory that the SARIF artifact paths are relative to, usually the
 	 * repository root; the working directory when not set. May be used with
-	 * configFile.
+	 * configurationFile.
 	 */
 	private File sarifBaseDirectory;
 	/** Database product, needed only when the Schema XML does not record it. */
@@ -235,7 +235,7 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 	}
 
 	private Settings settings() {
-		if (configFile != null) {
+		if (configurationFile != null) {
 			final List<String> duplicates = new ArrayList<>();
 			addIfSet(duplicates, "beforeSchemaFile", beforeSchemaFile);
 			addIfSet(duplicates, "afterSchemaFile", afterSchemaFile);
@@ -256,19 +256,20 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 				duplicates.add("sqlFiles");
 			}
 			if (!duplicates.isEmpty()) {
-				throw new DiagnosticConfigurationException("Set either configFile or " + String.join(", ", duplicates)
+				throw new DiagnosticConfigurationException("Set either configurationFile or " + String.join(", ", duplicates)
 						+ ", not both: settings are not merged.");
 			}
-			final DdlRiskConfigurationFile.Configuration configuration = DdlRiskConfigurationFile.read(configFile);
+			final DdlRiskConfigurationFile.Configuration configuration = DdlRiskConfigurationFile
+					.read(configurationFile);
 			return new Settings(configuration.beforeSchemaFile(), configuration.afterSchemaFile(),
 					configuration.reportFile(), configuration.markdownReportFile(), configuration.sarifReportFile(),
 					configuration.databaseProduct(), configuration.databaseVersion(),
 					configuration.columnRenameDetection(), configuration.columnRenamesFile(), configuration.policy(),
-					configuration.sqlFiles(), configuration.inputNotes(), configFile.getAbsoluteFile(), null,
+					configuration.sqlFiles(), configuration.inputNotes(), configurationFile.getAbsoluteFile(), null,
 					configuration.liveData());
 		}
 		if (beforeSchemaFile == null || afterSchemaFile == null) {
-			throw new DiagnosticConfigurationException("Set configFile, or both beforeSchemaFile and afterSchemaFile.");
+			throw new DiagnosticConfigurationException("Set configurationFile, or both beforeSchemaFile and afterSchemaFile.");
 		}
 		DiagnosticPolicy policy = DiagnosticPolicy.DEFAULT;
 		boolean thresholdInFile = false;
@@ -388,7 +389,7 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 		}
 	}
 
-	private static Path normalize(final File file) {
+	static Path normalize(final File file) {
 		final Path path = file.getAbsoluteFile().toPath().normalize();
 		try {
 			return Files.exists(path) ? path.toRealPath() : path;

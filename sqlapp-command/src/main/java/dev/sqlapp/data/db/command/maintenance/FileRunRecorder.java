@@ -1,4 +1,4 @@
-package dev.sqlapp.data.db.command.partition;
+package dev.sqlapp.data.db.command.maintenance;
 
 import java.io.IOException;
 import java.nio.channels.FileChannel;
@@ -27,7 +27,6 @@ import dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult;
 import dev.sqlapp.data.db.maintenance.partition.PartitionRetirement;
-import dev.sqlapp.data.db.command.maintenance.MaintenanceRunFiles;
 import dev.sqlapp.data.db.maintenance.MaintenanceRun;
 import dev.sqlapp.data.db.maintenance.partition.PartitionRunRecorder;
 import dev.sqlapp.data.db.maintenance.partition.PlannedPartition;
@@ -368,8 +367,8 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 		for (Path run : runs) {
 			JsonNode runRecord;
 			try {
-				runRecord = MAPPER.readTree(Files.readString(run.resolve("run.json"), StandardCharsets.UTF_8));
-			} catch (IOException | JacksonException e) {
+				runRecord = MaintenanceRunFiles.readRunJson(run.resolve("run.json"));
+			} catch (IOException e) {
 				problems.add(run.resolve("run.json") + ": " + e.getMessage());
 				continue;
 			}

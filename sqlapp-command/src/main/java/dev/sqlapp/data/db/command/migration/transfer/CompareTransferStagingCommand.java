@@ -13,7 +13,7 @@ import java.nio.file.Path;
 public class CompareTransferStagingCommand extends AbstractTransferFileCommand {
 	private File resultFile;
 	private File workspaceDirectory;
-	private boolean failOnDifference;
+	private boolean failOnDifferences;
 	@lombok.Setter(lombok.AccessLevel.NONE)
 	private TransferStagedReplacement.Comparison result;
 	@lombok.Setter(lombok.AccessLevel.NONE)
@@ -43,7 +43,7 @@ public class CompareTransferStagingCommand extends AbstractTransferFileCommand {
 			long stagingChanges = result.tables().stream().filter(table -> !table.matchesRecordedStaging()).count();
 			info("Staging comparison: ", result.tables().size(), " table(s), ", targetDifferences,
 					" target difference(s), ", stagingChanges, " staging change(s). Report: ", comparisonReport);
-			if (failOnDifference && (targetDifferences != 0 || stagingChanges != 0))
+			if (failOnDifferences && (targetDifferences != 0 || stagingChanges != 0))
 				throw new IllegalStateException("Staging comparison found differences. See " + comparisonReport);
 			return null;
 		});

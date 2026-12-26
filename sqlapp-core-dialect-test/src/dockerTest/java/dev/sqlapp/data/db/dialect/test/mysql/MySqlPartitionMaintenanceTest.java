@@ -39,8 +39,8 @@ import com.mysql.cj.jdbc.MysqlDataSource;
 import dev.sqlapp.data.db.command.maintenance.MaintenancePolicyFile;
 import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
 import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
-import dev.sqlapp.data.db.command.partition.FileRunRecorder;
-import dev.sqlapp.data.db.command.partition.PartitionCatalogReader;
+import dev.sqlapp.data.db.command.maintenance.FileRunRecorder;
+import dev.sqlapp.data.db.command.maintenance.PartitionCatalogReader;
 
 import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.dialect.Dialect;

@@ -59,6 +59,8 @@ public class DbPlugin implements Plugin<Project> {
 				"Diagnoses the DDL risks between two Schema XML files without a database connection.");
 		registerTask(project, "checkSchemaDrift", CheckSchemaDriftTask.class, GROUP_SCHEMA,
 				"Checks whether a database or Schema XML snapshot still matches the expected Schema XML.");
+		registerTask(project, "checkDatabaseHealth", CheckDatabaseHealthTask.class, GROUP_SCHEMA,
+				"Checks a live database for sequences running out and unusable indexes without changing it.");
 		registerTask(project, "rehearseDdl", RehearseDdlTask.class, GROUP_SCHEMA,
 				"Rehearses a migration on an empty, disposable database and compares the result.");
 		registerTask(project, "planMaintenance", PlanMaintenanceTask.class, GROUP_SCHEMA,
@@ -99,9 +101,6 @@ public class DbPlugin implements Plugin<Project> {
 				"Assesses a schema for migration to Oracle.");
 		registerTask(project, "assessDatabaseMigration", AssessDatabaseMigrationTask.class, GROUP_MIGRATION_ASSESSMENT,
 				"Assesses an Access database for migration to Oracle or SQL Server.");
-		registerTask(project, "assessAccessOracleMigration", AssessAccessOracleMigrationTask.class,
-				GROUP_MIGRATION_ASSESSMENT,
-				"Assesses an Access database for migration to Oracle (alias of assessDatabaseMigration).");
 		registerTask(project, "verifyDatabaseMigrationDdlPhases", VerifyDatabaseMigrationDdlPhasesTask.class,
 				GROUP_MIGRATION_ASSESSMENT, "Verifies the phase-separated DDL written by assessDatabaseMigration.");
 		// sqlapp bulk migration

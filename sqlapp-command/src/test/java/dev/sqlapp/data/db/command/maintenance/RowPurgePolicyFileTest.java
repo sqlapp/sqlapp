@@ -1,4 +1,4 @@
-package dev.sqlapp.data.db.command.purge;
+package dev.sqlapp.data.db.command.maintenance;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -27,7 +27,6 @@ import dev.sqlapp.data.db.maintenance.purge.RowPurgeFilter;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicy;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgeRetention;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
-import dev.sqlapp.data.db.command.maintenance.MaintenancePolicyFile;
 
 /**
  * The {@code rowPurge} section of a maintenance policy file, read by

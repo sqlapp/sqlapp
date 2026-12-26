@@ -1,4 +1,4 @@
-package dev.sqlapp.data.db.command.purge;
+package dev.sqlapp.data.db.command.maintenance;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import dev.sqlapp.data.db.command.maintenance.MaintenanceRunFiles;
 import dev.sqlapp.data.db.maintenance.MaintenanceRun;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgeApplyResult;

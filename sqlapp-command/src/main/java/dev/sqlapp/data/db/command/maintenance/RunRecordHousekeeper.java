@@ -18,7 +18,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import dev.sqlapp.data.db.command.partition.FileRunRecorder;
 import dev.sqlapp.data.db.maintenance.housekeeping.HousekeepingApplyResult;
 import dev.sqlapp.data.db.maintenance.housekeeping.HousekeepingPlanResult;
 import dev.sqlapp.data.db.maintenance.housekeeping.HousekeepingPlanResult.Action;
@@ -176,8 +175,8 @@ public final class RunRecordHousekeeper {
 		}
 		final JsonNode runNode;
 		try {
-			runNode = MAPPER.readTree(Files.readString(runFile, StandardCharsets.UTF_8));
-		} catch (final IOException | JacksonException e) {
+			runNode = MaintenanceRunFiles.readRunJson(runFile);
+		} catch (final IOException e) {
 			problems.add(runFile + ": " + e.getMessage());
 			return ScannedRun.unreadable(name, fallbackInstant(dir));
 		}

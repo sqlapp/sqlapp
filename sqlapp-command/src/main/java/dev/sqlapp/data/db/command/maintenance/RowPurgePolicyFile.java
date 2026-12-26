@@ -1,4 +1,4 @@
-package dev.sqlapp.data.db.command.purge;
+package dev.sqlapp.data.db.command.maintenance;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -58,7 +58,7 @@ public final class RowPurgePolicyFile {
 	 * @param errors receives the errors
 	 * @return the policies without errors
 	 */
-	public static List<RowPurgePolicy> read(JsonNode list, String path, List<String> errors) {
+	static List<RowPurgePolicy> read(JsonNode list, String path, List<String> errors) {
 		if (list == null || !list.isArray() || list.isEmpty()) {
 			errors.add(path + ": a non-empty list is required");
 			return List.of();

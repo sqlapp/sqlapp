@@ -199,7 +199,7 @@ class TableSvgRenderingTest {
 			assertEquals(2, node.getColumnSize());
 			assertEquals(List.copyOf(table.getColumns()), node.getColumns());
 			assertEquals(TableSvgCreator.HEADER_HEIGHT + TableSvgCreator.ROW_HEIGHT * 1.5,
-					EdgeUtils.calulucateY(node, List.of(table.getColumns().get(1))));
+					EdgeUtils.calculateY(node, List.of(table.getColumns().get(1))));
 		});
 		Document document = parse(creator.generateSvg(List.of(table)).getImage());
 		Element body = (Element) document.getElementsByTagNameNS(SVG, "foreignObject").item(0);

@@ -41,7 +41,7 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 
 	private DataSource dataSource;
 
-	private boolean closeDataSource = true;
+	private boolean closeDataSource = false;
 
 	private final Converters outputTextBuilderConverters = newConverters();
 
@@ -118,6 +118,13 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 		}
 	}
 
+	/**
+	 * Executes without a transaction and never closes the {@link DataSource},
+	 * regardless of {@link #isCloseDataSource()}. Intended for nested or borrowed
+	 * executions (such as {@code MigrationCommand} inside an outer execution). For
+	 * standalone non-transactional executions that should follow
+	 * {@code closeDataSource}, use {@link #executeNoTranAndClose}.
+	 */
 	protected void executeNoTran(DataSource dataSource, ExceptionConsumer<Connection> cons) {
 		executeInternal(dataSource, cons, releaseConnectionHandler);
 	}

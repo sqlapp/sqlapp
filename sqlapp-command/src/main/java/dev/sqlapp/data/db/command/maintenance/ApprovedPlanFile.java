@@ -1,4 +1,4 @@
-package dev.sqlapp.data.db.command.partition;
+package dev.sqlapp.data.db.command.maintenance;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,7 +47,7 @@ public final class ApprovedPlanFile {
 	 * @param root the {@code partitions} section of a maintenance plan
 	 * @return the approved plan
 	 */
-	public static PartitionApprovedPlan read(JsonNode root) {
+	static PartitionApprovedPlan read(JsonNode root) {
 		if (root == null || !root.isObject()
 				|| root.path("formatVersion").asInt(-1) != PartitionPlanReport.FORMAT_VERSION) {
 			throw new CommandException(

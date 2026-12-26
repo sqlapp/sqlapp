@@ -15,6 +15,8 @@ import java.util.Map;
 
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.maintenance.MaintenanceRun;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -34,6 +36,8 @@ import tools.jackson.databind.json.JsonMapper;
  * no password or connection URL.
  */
 public class MaintenanceRunFiles {
+
+	public static final int RUN_FORMAT_VERSION = 1;
 
 	private static final DateTimeFormatter DIRECTORY_TIME = DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss'Z'")
 			.withZone(ZoneOffset.UTC);
@@ -106,6 +110,7 @@ public class MaintenanceRunFiles {
 	/** The run, its start and the database, as {@code run.json} holds them. */
 	public static Map<String, Object> runMap(MaintenanceRun run) {
 		Map<String, Object> map = new LinkedHashMap<>();
+		map.put("formatVersion", RUN_FORMAT_VERSION);
 		map.put("runId", run.runId());
 		map.put("startedAt", run.startedAt().toString());
 		map.put("baseTime", run.baseTime().toString());
@@ -116,6 +121,34 @@ public class MaintenanceRunFiles {
 		database.put("databaseName", identity.databaseName());
 		map.put("database", database);
 		return map;
+	}
+
+	/**
+	 * Reads and validates {@code run.json}. A missing {@code formatVersion} is
+	 * accepted as version {@value #RUN_FORMAT_VERSION}; a non-integer or unknown
+	 * version is rejected.
+	 */
+	static JsonNode readRunJson(Path runFile) throws IOException {
+		final JsonNode root;
+		try {
+			root = MAPPER.readTree(Files.readString(runFile, StandardCharsets.UTF_8));
+		} catch (JacksonException e) {
+			throw new IOException(e.getMessage(), e);
+		}
+		if (root == null || !root.isObject()) {
+			throw new IOException("run.json must be a JSON object");
+		}
+		final JsonNode version = root.get("formatVersion");
+		if (version != null && !version.isNull()) {
+			if (!version.isIntegralNumber() || !version.canConvertToInt()) {
+				throw new IOException("formatVersion must be an integer: " + version);
+			}
+			if (version.asInt() != RUN_FORMAT_VERSION) {
+				throw new IOException(
+						"unsupported formatVersion: " + version.asInt() + " (expected " + RUN_FORMAT_VERSION + ")");
+			}
+		}
+		return root;
 	}
 
 	/** Writes one file of the run in one step. */

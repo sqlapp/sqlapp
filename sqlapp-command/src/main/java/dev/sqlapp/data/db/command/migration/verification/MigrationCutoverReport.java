@@ -12,10 +12,17 @@ import java.time.Instant;
 import java.util.List;
 
 /** Machine-readable migration cutover decision. */
-public record MigrationCutoverReport(Instant assessedAt, Status status, Duration verificationAge,
+public record MigrationCutoverReport(int formatVersion, Instant assessedAt, Status status, Duration verificationAge,
 		List<Freshness> freshness) {
+	public static final int FORMAT_VERSION = 1;
+
 	public MigrationCutoverReport {
 		freshness = List.copyOf(freshness);
+	}
+
+	public MigrationCutoverReport(final Instant assessedAt, final Status status, final Duration verificationAge,
+			final List<Freshness> freshness) {
+		this(FORMAT_VERSION, assessedAt, status, verificationAge, freshness);
 	}
 
 	public enum Status {

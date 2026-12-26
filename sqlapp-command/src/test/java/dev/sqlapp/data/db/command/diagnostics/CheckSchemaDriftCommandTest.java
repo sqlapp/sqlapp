@@ -129,7 +129,7 @@ class CheckSchemaDriftCommandTest {
 				      reason: Added by the reporting team
 				""");
 		final CheckSchemaDriftCommand command = new CheckSchemaDriftCommand();
-		command.setConfigFile(config);
+		command.setConfigurationFile(config);
 		command.run();
 		assertTrue(command.getResult().policyPassed());
 		assertTrue(command.getResult().findings().getFirst().isSuppressed());
@@ -168,7 +168,7 @@ class CheckSchemaDriftCommandTest {
 		final File config = write("bad.yaml",
 				"expectedSchemaFile: expected.xml\nactualSchemaFile: expected.xml\n" + "url: jdbc:hsqldb:mem:x\n");
 		final CheckSchemaDriftCommand unknown = new CheckSchemaDriftCommand();
-		unknown.setConfigFile(config);
+		unknown.setConfigurationFile(config);
 		final SchemaDriftCommandException e = assertThrows(SchemaDriftCommandException.class, unknown::run);
 		assertEquals(FailureKind.CONFIGURATION_ERROR, e.getFailureKind());
 		assertTrue(e.getMessage().contains("url: unknown key"), e.getMessage());
