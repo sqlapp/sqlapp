@@ -847,6 +847,15 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		if (attempt == null || attempt.evidence() == null || attempt.evidence().transactionId() == null)
 			return;
 		final var evidence = attempt.evidence();
+		if (evidence.statusQuery() == null) {
+			// openGauss, for example, names the transaction but cannot report its
+			// outcome later. A record would stop every resume, so the resume builds
+			// the models again, as on servers that expose no transaction ID.
+			stepNote = "commit not acknowledged: transaction " + evidence.transactionId() + " ("
+					+ evidence.transactionIdType() + "); " + evidence.product()
+					+ " cannot look up its outcome, so resuming this run builds the models again";
+			return;
+		}
 		final var commit = new UncertainModelCommit(attempt.runId(), attempt.attemptId(), evidence.product(),
 				evidence.serverVersion(), evidence.transactionId(), evidence.transactionIdType(),
 				attempt.models().size(), attempt.dataTests() == null ? null : attempt.dataTests().summary());

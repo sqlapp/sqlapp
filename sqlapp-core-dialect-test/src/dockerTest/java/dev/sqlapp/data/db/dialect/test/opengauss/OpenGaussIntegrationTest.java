@@ -605,4 +605,151 @@ class OpenGaussIntegrationTest {
 			}
 		}
 	}
+
+	private static java.util.List<String> rows(final Connection connection, final String sql) throws SQLException {
+		var result = new java.util.ArrayList<String>();
+		try (var statement = connection.createStatement(); var rows = statement.executeQuery(sql)) {
+			while (rows.next()) {
+				result.add(rows.getString(1));
+			}
+		}
+		return result;
+	}
+
+	/** Rows in Java order: the collation of an {@code A} database orders names differently. */
+	private static List<String> sorted(final List<String> rows) {
+		return rows.stream().sorted().toList();
+	}
+
+	private static void execute(final Connection connection, final List<dev.sqlapp.data.db.sql.SqlOperation> sql)
+			throws SQLException {
+		try (var statement = connection.createStatement()) {
+			for (var operation : sql) {
+				try {
+					statement.execute(operation.getSqlText());
+				} catch (SQLException e) {
+					throw new AssertionError(operation.getSqlText(), e);
+				}
+			}
+		}
+	}
+
+	@Test
+	void readsAndRecreatesRowLevelSecurityPoliciesAndTheirDiffs() throws Exception {
+		String schemaName = name("og_pol_");
+		String role = name("og_pol_r");
+		String policies = "SELECT p.polname || '|' || p.polcmd || '|' || p.polpermissive || '|'"
+				+ " || array_to_string(ARRAY(SELECT CASE WHEN r = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(r)::text END"
+				+ " FROM unnest(p.polroles) r), ',') || '|' || pg_get_expr(p.polqual, p.polrelid)"
+				+ " FROM pg_rlspolicy p JOIN pg_class c ON c.oid = p.polrelid"
+				+ " JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = '" + schemaName + "' ORDER BY 1";
+		String security = "SELECT array_to_string(ARRAY(SELECT o FROM unnest(c.reloptions) o WHERE o LIKE '%rowsecurity%'"
+				+ " ORDER BY o), ',') FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+				+ " WHERE n.nspname = '" + schemaName + "' AND c.relname = 'items'";
+		try (var connection = connect(PG_DATABASE); var statement = connection.createStatement()) {
+			Dialect dialect = DialectResolver.getInstance().getDialect(connection);
+			statement.execute("CREATE ROLE " + role + " PASSWORD 'Sqlapp@2026p'");
+			statement.execute("CREATE SCHEMA " + schemaName);
+			try {
+				statement.execute("CREATE TABLE " + schemaName + ".items (id int PRIMARY KEY, owner_name text)");
+				statement.execute("ALTER TABLE " + schemaName + ".items ENABLE ROW LEVEL SECURITY");
+				statement.execute("ALTER TABLE " + schemaName + ".items FORCE ROW LEVEL SECURITY");
+				statement.execute("CREATE ROW LEVEL SECURITY POLICY own ON " + schemaName
+						+ ".items AS RESTRICTIVE FOR SELECT TO " + role + " USING (owner_name = current_user)");
+				statement.execute("CREATE ROW LEVEL SECURITY POLICY \"Positive Ids\" ON " + schemaName
+						+ ".items USING (id > 0)");
+				List<String> before = rows(connection, policies);
+				assertEquals(2, before.size(), before.toString());
+				assertEquals(List.of("enable_rowsecurity=true,force_rowsecurity=true"), rows(connection, security));
+				Schema original = xml(read(dialect, connection, schemaName));
+				assertTrue(original.asXml().contains("CREATE ROW LEVEL SECURITY POLICY"), original.asXml());
+
+				statement.execute("DROP SCHEMA " + schemaName + " CASCADE");
+				create(dialect, connection, original);
+				assertEquals(before, rows(connection, policies));
+				assertEquals(List.of("enable_rowsecurity=true,force_rowsecurity=true"), rows(connection, security));
+
+				// A changed expression replaces the policy; a removed one is dropped.
+				statement.execute("DROP ROW LEVEL SECURITY POLICY own ON " + schemaName + ".items");
+				statement.execute("ALTER ROW LEVEL SECURITY POLICY \"Positive Ids\" ON " + schemaName
+						+ ".items USING (id > 10)");
+				Schema changed = read(dialect, connection, schemaName);
+				statement.execute("DROP SCHEMA " + schemaName + " CASCADE");
+				create(dialect, connection, original);
+				var registry = dialect.createSqlFactoryRegistry();
+				registry.getOptions().setDecorateSchemaName(true);
+				execute(connection, registry.getSqlFactory(original, SqlType.ALTER)
+						.createDiffSql(original.diff(changed)));
+				List<String> after = rows(connection, policies);
+				assertEquals(1, after.size(), after.toString());
+				assertTrue(after.get(0).startsWith("Positive Ids|*|true|PUBLIC|"), after.get(0));
+				assertTrue(after.get(0).endsWith("(id > 10)"), after.get(0));
+			} finally {
+				statement.execute("DROP SCHEMA IF EXISTS " + schemaName + " CASCADE");
+				statement.execute("DROP ROLE IF EXISTS " + role);
+			}
+		}
+	}
+
+	@Test
+	void readsAndRecreatesPackagesAndKeepsTheBodyWhenTheSpecificationChanges() throws Exception {
+		String schemaName = name("og_pkg_");
+		String bodies = "SELECT p.pkgname || '|' || (p.pkgbodydeclsrc IS NOT NULL)::text FROM gs_package p"
+				+ " JOIN pg_namespace n ON n.oid = p.pkgnamespace WHERE n.nspname = '" + schemaName + "'";
+		// Oracle-compatible packages need A mode and simple query mode, since the
+		// driver splits extended-protocol statements at semicolons.
+		try (var connection = connect(OpenGaussTestDatabase.A_DATABASE, "&preferQueryMode=simple");
+				var statement = connection.createStatement()) {
+			Dialect dialect = DialectResolver.getInstance().getDialect(connection);
+			assertInstanceOf(OpenGaussA.class, dialect);
+			statement.execute("CREATE SCHEMA " + schemaName);
+			try {
+				statement.execute("CREATE OR REPLACE PACKAGE " + schemaName + ".counter IS\n"
+						+ "  g_count int := 1;\n  FUNCTION add_one(x int) RETURN int;\nEND counter;");
+				statement.execute("CREATE OR REPLACE PACKAGE BODY " + schemaName + ".counter IS\n"
+						+ "  FUNCTION add_one(x int) RETURN int IS\n  BEGIN\n    RETURN x + g_count;\n  END;\n"
+						+ "BEGIN\n  g_count := 2;\nEND counter;");
+				statement.execute("CREATE OR REPLACE PACKAGE " + schemaName
+						+ ".\"Limits\" AUTHID DEFINER AS\n  c_max CONSTANT int := 10;\nEND \"Limits\";");
+				String call = "SELECT " + schemaName + ".counter.add_one(1)";
+				assertEquals(3, scalar(connection, call));
+				Schema original = xml(read(dialect, connection, schemaName));
+				assertEquals(2, original.getPackages().size(), original.asXml());
+				assertEquals(1, original.getPackageBodies().size(), original.asXml());
+				assertTrue(original.getFunctions().isEmpty(), "package routines are not read as functions");
+				String limits = String.join("\n", original.getPackages().get("Limits").getDefinition());
+				assertTrue(limits.contains("AUTHID DEFINER"), limits);
+
+				statement.execute("DROP SCHEMA " + schemaName + " CASCADE");
+				create(dialect, connection, original);
+				assertEquals(List.of("Limits|false", "counter|true"), sorted(rows(connection, bodies)));
+				assertEquals(3, scalar(connection, call));
+				assertEquals(1, scalar(connection, "SELECT pkgsecdef::int FROM gs_package WHERE pkgname = 'Limits'"));
+
+				// openGauss drops the body when the specification is replaced.
+				statement.execute("CREATE OR REPLACE PACKAGE " + schemaName + ".counter IS\n"
+						+ "  g_count int := 1;\n  g_step int := 1;\n  FUNCTION add_one(x int) RETURN int;\nEND counter;");
+				statement.execute("CREATE OR REPLACE PACKAGE BODY " + schemaName + ".counter IS\n"
+						+ "  FUNCTION add_one(x int) RETURN int IS\n  BEGIN\n    RETURN x + g_count;\n  END;\n"
+						+ "BEGIN\n  g_count := 2;\nEND counter;");
+				Schema changed = read(dialect, connection, schemaName);
+				statement.execute("DROP SCHEMA " + schemaName + " CASCADE");
+				create(dialect, connection, original);
+				var registry = dialect.createSqlFactoryRegistry();
+				registry.getOptions().setDecorateSchemaName(true);
+				execute(connection, registry.getSqlFactory(original, SqlType.ALTER)
+						.createDiffSql(original.diff(changed)));
+				assertEquals(List.of("Limits|false", "counter|true"), sorted(rows(connection, bodies)));
+				assertEquals(3, scalar(connection, call));
+
+				var counter = changed.getPackages().get("counter");
+				execute(connection, registry.createSql(changed.getPackageBodies().get("counter"), SqlType.DROP));
+				execute(connection, registry.createSql(counter, SqlType.DROP));
+				execute(connection, registry.createSql(changed.getPackageBodies().get("counter"), SqlType.DROP));
+				assertEquals(List.of("Limits|false"), sorted(rows(connection, bodies)));
+			} finally {
+				statement.execute("DROP SCHEMA IF EXISTS " + schemaName + " CASCADE");
+			}
+		}
+	}
 }

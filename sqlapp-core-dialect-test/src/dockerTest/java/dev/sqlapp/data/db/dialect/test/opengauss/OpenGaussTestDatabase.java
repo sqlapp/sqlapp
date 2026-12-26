@@ -24,6 +24,8 @@ final class OpenGaussTestDatabase {
 	static final String USER = "sqlapp_test";
 	static final String PASSWORD = "Sqlapp@2026x";
 	static final String PG_DATABASE = "sqlapp_pg";
+	/** An Oracle-compatible ({@code A}) database. */
+	static final String A_DATABASE = "sqlapp_a";
 
 	private final GenericContainer<?> container = ReusableTestcontainers.configure(new GenericContainer<>(
 			DockerImageName.parse(System.getProperty("sqlapp.test.opengauss.image", "opengauss/opengauss-server:7.0.0-RC3.B025")))
@@ -56,6 +58,7 @@ final class OpenGaussTestDatabase {
 		asOsUser("gs_guc reload -D /var/lib/opengauss/data -h \"host all all 0.0.0.0/0 md5\"");
 		gsql("postgres", "CREATE USER " + USER + " WITH SYSADMIN PASSWORD '" + PASSWORD + "'");
 		gsql("postgres", "CREATE DATABASE " + PG_DATABASE + " DBCOMPATIBILITY 'PG'");
+		gsql("postgres", "CREATE DATABASE " + A_DATABASE + " DBCOMPATIBILITY 'A'");
 		SQLException last = null;
 		for (int attempt = 0; attempt < 30; attempt++) {
 			try (var connection = connect(PG_DATABASE, "")) {

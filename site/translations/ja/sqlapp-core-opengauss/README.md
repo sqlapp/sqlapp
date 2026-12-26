@@ -66,13 +66,23 @@ openGauss JDBCドライバー（`org.opengauss`）は検証していません。
 | プロシージャー | 完全なDDLを`definition`に格納します（gsqlの`/`終端は除きます）。`ROUTINE_KIND=PROCEDURE` | — |
 | 型 | `nvarchar2`の長さ。符号なしの`TINYINT`（0〜255）を`UTINYINT`として扱います | — |
 | シノニム | `pg_synonym`から読み取り、`CREATE OR REPLACE SYNONYM name FOR schema.object`で作成します。参照先が変わった場合はその場で置き換えます | — |
+| パッケージ（`A`データベース） | 仕様部と本体（初期化ブロックを含む）を`gs_package`から、`AUTHID DEFINER`または`CURRENT_USER`付きの完全な`CREATE OR REPLACE PACKAGE [BODY]`文として再構成します。パッケージのルーチンは関数として読み取りません | — |
+| 行レベルセキュリティのポリシー | `pg_rlspolicy`から`CREATE ROW LEVEL SECURITY POLICY ... AS PERMISSIVE/RESTRICTIVE FOR ... TO ... USING (...)`として読み取り、表の後に作成します。表が行レベルセキュリティを適用するかどうかは、表の`enable_rowsecurity`と`force_rowsecurity`ストレージオプションです | `postgres.schemaObjects.v1` |
 
 `serial`列は、PostgreSQL 10以降と同じく、`nextval`の既定値とスキーマのシーケンスとして読み取ります。
 
-読み取らないもの: パッケージ（`propackageid <> 0`のルーチン）、行レベルセキュリティのポリシー、
-パーティション句に含まれる内容を超えるパーティション単位のストレージや表領域。
+読み取らないもの: パーティション句に含まれる内容を超えるパーティション単位のストレージや表領域。
 Oracle互換（`A`）データベースでは、Oracleの型名はPostgreSQLの格納型として読み取ります
 （`varchar2`は`VARCHAR`、`number`は`NUMERIC`、`date`は`TIMESTAMP(0)`）。
+
+パッケージには注意点が2つあります。
+
+- openGaussにはパッケージのDDLを返す関数がないため、sqlappは`gs_package`が保持するソースの形式から文を再構成します。
+  認識できない形式のソースは、推測で文を作らずに読み取りを失敗させます。
+- 仕様部を置き換えると本体は削除されます。スキーマの差分で仕様部だけが変わる場合も、sqlappは続けて本体を作り直します。
+  また、openGaussは`END name`で空白を含むパッケージ名を受け付けないため、そのようなパッケージは再作成できません。
+
+プロシージャーと同じく、パッケージはPostgreSQLドライバーの`preferQueryMode=simple`で作成してください。
 
 ## 一括挿入とupsert {#bulk-insert-and-upsert}
 
@@ -100,7 +110,7 @@ Oracle互換（`A`）データベースでは、Oracleの型名はPostgreSQLの�
 
 ## Transformモデル {#transform-models}
 
-sqlapp Transformは、`PG`データベースでPostgreSQLと同じ実行モデルで動作します。Runnerが所有する1つのトランザクション、
+sqlapp Transformは、`PG`データベースとOracle互換（`A`）データベースで、PostgreSQLと同じ実行モデルで動作します。Runnerが所有する1つのトランザクション、
 モデルごとのセーブポイント、出力ごとのトランザクションスコープのアドバイザリーロック、`COMMENT ON`による管理マーカー
 （`sqlapp-opengauss-transform:1`）を使います。`VIEW`、`TABLE`、`INCREMENTAL`の各モデルと、
 `TRUNCATE`（既定）または`DELETE`による置き換えに対応しています。openGaussで異なる点は次のとおりです。
@@ -117,10 +127,12 @@ sqlapp Transformは、`PG`データベースでPostgreSQLと同じ実行モデ�
   出力ロックによりsqlappの実行どうしは排他されますが、同時に別のプログラムが同じ新しいキーを挿入すると、
   一意制約違反でMERGEが失敗することがあります。
 - トランザクション証跡には`txid_current()`を記録しますが、openGaussには過去のトランザクションの結果を返す関数がないため、
-  確認応答のなかったコミットを自動で照会できません。出力とそのマーカーを確認してください。
+  確認応答のなかったコミットは照会できません。そのため、確認応答を失った後に再開したマイグレーションパイプラインは、
+  MODELSステップを引き継がずにモデルを作り直します。再開しない場合は、出力とそのマーカーを確認してください。
+- モデルのクエリはデータベース自身の意味で実行されます。`A`データベースでは空文字列はNULL、`date`は`timestamp(0)`で、
+  `varchar(n)`へのキャストは切り詰めます。sqlappの損失値チェックは長さも比較するため、短すぎる宣言列は引き続き報告されます。
 
-対応していないもの: 構造の再構築（`rebuildStructure`）、Tree Steps、Oracle互換（`A`）データベース
-（Transformプロバイダーがありません）。
+対応していないもの: 構造の再構築（`rebuildStructure`）、Tree Steps。
 
 ## テスト {#tests}
 

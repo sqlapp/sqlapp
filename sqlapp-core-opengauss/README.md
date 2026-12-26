@@ -74,15 +74,29 @@ The shared PostgreSQL model is used, with these openGauss additions:
 | Procedure | Complete DDL as `definition` (without the gsql `/` terminator); `ROUTINE_KIND=PROCEDURE` | — |
 | Types | `nvarchar2` length; unsigned `TINYINT` (0–255) as `UTINYINT` | — |
 | Synonym | `CREATE OR REPLACE SYNONYM name FOR schema.object` from `pg_synonym`; a changed target is replaced in place | — |
+| Package (`A` databases) | Specification and body, including the initialization block, rebuilt from `gs_package` as complete `CREATE OR REPLACE PACKAGE [BODY]` statements with `AUTHID DEFINER` or `CURRENT_USER`; the package's routines are not read as functions | — |
+| Row-level security policy | `CREATE ROW LEVEL SECURITY POLICY ... AS PERMISSIVE/RESTRICTIVE FOR ... TO ... USING (...)` from `pg_rlspolicy`, created after the tables; whether a table enforces row-level security is its `enable_rowsecurity` and `force_rowsecurity` storage options | `postgres.schemaObjects.v1` |
 
 `serial` columns are read as a `nextval` default plus the schema sequence, the
 same representation as PostgreSQL 10 and later.
 
-Not read: packages (routines with `propackageid <> 0`), row-level
-security policies and partition-level storage or tablespace beyond what the
-partition clause contains. In Oracle-compatible (`A`) databases, Oracle type
+Not read: partition-level storage or tablespace beyond what the partition
+clause contains. In Oracle-compatible (`A`) databases, Oracle type
 names are read through their PostgreSQL storage types (`varchar2` as
 `VARCHAR`, `number` as `NUMERIC`, `date` as `TIMESTAMP(0)`).
+
+Packages need care in two places:
+
+- openGauss rebuilds nothing for a package, so sqlapp reconstructs the
+  statements from the source forms that `gs_package` keeps. A source in a form
+  sqlapp does not recognize fails the read rather than producing a guess.
+- Replacing a specification deletes its body. When a schema diff changes only
+  the specification, sqlapp creates the body again after it. openGauss also
+  rejects a package name that contains a space in `END name`, so such a
+  package cannot be recreated.
+
+As with procedures, create packages through the PostgreSQL driver with
+`preferQueryMode=simple`.
 
 ## Bulk insert and upsert
 
@@ -115,7 +129,8 @@ names are read through their PostgreSQL storage types (`varchar2` as
 
 ## Transform models
 
-sqlapp Transform runs on `PG` databases with the PostgreSQL run model: one
+sqlapp Transform runs on `PG` and Oracle-compatible (`A`) databases with the
+PostgreSQL run model: one
 Runner-owned transaction, a savepoint per model, a transaction-scoped advisory
 lock per output and a `COMMENT ON` management marker (`sqlapp-opengauss-transform:1`).
 `VIEW`, `TABLE` and `INCREMENTAL` models, and `TRUNCATE` (default) or `DELETE`
@@ -141,10 +156,16 @@ replacement, are supported. Where openGauss differs:
   still make the MERGE fail with a unique violation.
 - The transaction evidence names `txid_current()`, but openGauss has no
   function that reports the outcome of a past transaction, so an unacknowledged
-  commit cannot be looked up automatically. Check the outputs and their markers.
+  commit cannot be looked up. A migration pipeline resumed after a lost
+  acknowledgement therefore builds its models again rather than carrying the
+  MODELS step over; check the outputs and their markers if the run is not
+  resumed.
+- Model queries run with the database's own semantics. In an `A` database an
+  empty string is NULL, `date` is `timestamp(0)` and a cast to `varchar(n)`
+  truncates; sqlapp's lossy-value checks compare lengths, so a declared column
+  that is too short is still reported.
 
-Not supported: structural rebuilds (`rebuildStructure`), tree steps and
-Oracle-compatible (`A`) databases, which have no Transform provider.
+Not supported: structural rebuilds (`rebuildStructure`) and tree steps.
 
 ## Tests
 

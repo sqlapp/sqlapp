@@ -43,16 +43,21 @@ class OpenGaussTransformIntegrationTest extends PostgresFamilyTransformIntegrati
 
 	@Override
 	protected Connection openConnection() throws SQLException {
-		return database.connect(OpenGaussTestDatabase.PG_DATABASE, "");
+		return database.connect(databaseName(), "");
 	}
 
 	@Override
 	protected javax.sql.DataSource dataSource() {
 		var source = new org.postgresql.ds.PGSimpleDataSource();
-		source.setURL(database.url(OpenGaussTestDatabase.PG_DATABASE, ""));
+		source.setURL(database.url(databaseName(), ""));
 		source.setUser(OpenGaussTestDatabase.USER);
 		source.setPassword(OpenGaussTestDatabase.PASSWORD);
 		return source;
+	}
+
+	/** The {@code PG} compatibility database; a subclass runs the suite elsewhere. */
+	protected String databaseName() {
+		return OpenGaussTestDatabase.PG_DATABASE;
 	}
 
 	@Override
@@ -63,6 +68,121 @@ class OpenGaussTransformIntegrationTest extends PostgresFamilyTransformIntegrati
 	@Override
 	protected String productName() {
 		return "openGauss";
+	}
+
+	/**
+	 * openGauss cannot report a past transaction's outcome. A lost commit
+	 * acknowledgement therefore leaves no record that would stop every resume; the
+	 * resume builds the models again, whether the lost commit took effect or not.
+	 */
+	@Test
+	void lostModelsCommitAcknowledgementIsResumedByBuildingAgain(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory)
+			throws Exception {
+		sql("CREATE SCHEMA " + schema);
+		sql("CREATE TABLE " + schema + ".raw_rows(id integer primary key, value integer)");
+		sql("INSERT INTO " + schema + ".raw_rows VALUES(1,10),(2,20)");
+		commit();
+		java.nio.file.Files.writeString(directory.resolve("models.yaml"), """
+				models:
+				  - name: fact
+				    schema: %s
+				    materialized: table
+				    query: SELECT id, value FROM %s.raw_rows
+				""".formatted(schema, schema));
+		java.nio.file.Files.writeString(directory.resolve("publish.yaml"), """
+				formatVersion: 1
+				source: work
+				target: dst
+				sourceSchema: %s
+				tables: [fact]
+				schemaMode: CREATE_MISSING
+				targetPreparation: STAGED_REPLACE
+				""".formatted(schema));
+		java.nio.file.Files.writeString(directory.resolve("pipeline.yaml"),
+				"formatVersion: 1\nmodels: models.yaml\npublish: publish.yaml\n");
+		for (boolean committed : List.of(true, false)) {
+			var target = new org.hsqldb.jdbc.JDBCDataSource();
+			target.setUrl("jdbc:hsqldb:mem:" + java.util.UUID.randomUUID());
+			target.setUser("SA");
+			target.setPassword("");
+			try {
+				var check = pipeline(directory, dataSource(), target, null);
+				check.run();
+				String fingerprint = check.getConfigurationFingerprint();
+				var lost = pipeline(directory, losingFirstCommit(committed), target, fingerprint);
+				assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class, lost::run);
+				var models = lost.getReport().step(dev.sqlapp.data.db.command.migration.pipeline.MigrationPipelineReport.Step.MODELS);
+				assertEquals(dev.sqlapp.data.db.command.migration.pipeline.MigrationPipelineReport.Status.FAILED,
+						models.status());
+				assertTrue(models.detail().contains("openGauss cannot look up its outcome"), models.detail());
+				assertFalse(java.nio.file.Files
+						.exists(lost.getReportFile().resolveSibling("models-uncertain-commit.json")));
+				assertEquals(committed ? 1L : 0L, relations("fact"));
+				commit();
+
+				var resume = pipeline(directory, dataSource(), target, fingerprint);
+				resume.setResumeRun(lost.getReport().runId());
+				resume.run();
+				assertEquals(dev.sqlapp.data.db.command.migration.pipeline.MigrationPipelineReport.Status.SUCCEEDED,
+						resume.getReport().status());
+				assertNull(resume.getReport()
+						.step(dev.sqlapp.data.db.command.migration.pipeline.MigrationPipelineReport.Step.MODELS)
+						.carriedFrom());
+				try (var result = target.getConnection()) {
+					assertEquals(30L, ((Number) scalar(result, "SELECT sum(\"value\") FROM \"fact\"")).longValue());
+				}
+				sql("DROP TABLE " + schema + ".fact");
+				commit();
+			} finally {
+				try (var result = target.getConnection(); var statement = result.createStatement()) {
+					statement.execute("SHUTDOWN");
+				}
+			}
+		}
+	}
+
+	private static dev.sqlapp.data.db.command.migration.pipeline.RunMigrationPipelineCommand pipeline(
+			java.nio.file.Path directory, javax.sql.DataSource source, javax.sql.DataSource target, String fingerprint) {
+		var command = new dev.sqlapp.data.db.command.migration.pipeline.RunMigrationPipelineCommand();
+		command.setConfigurationFile(directory.resolve("pipeline.yaml").toFile());
+		command.setWorkspaceDirectory(directory.resolve("runs").toFile());
+		command.setDataSource(source);
+		command.setTargetDataSource(target);
+		command.setCloseDataSource(false);
+		command.setAllowExecution(fingerprint != null);
+		command.setExpectedConfigurationFingerprint(fingerprint);
+		return command;
+	}
+
+	/** Loses the acknowledgement of the first commit, after or instead of it. */
+	private javax.sql.DataSource losingFirstCommit(boolean commitThenFail) {
+		var real = dataSource();
+		var pending = new java.util.concurrent.atomic.AtomicBoolean(true);
+		return (javax.sql.DataSource) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { javax.sql.DataSource.class }, (proxy, method, args) -> {
+					Object value;
+					try {
+						value = method.invoke(real, args);
+					} catch (java.lang.reflect.InvocationTargetException e) {
+						throw e.getCause();
+					}
+					if (!method.getName().equals("getConnection"))
+						return value;
+					var connection = (Connection) value;
+					return java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+							new Class<?>[] { Connection.class }, (p2, m2, a2) -> {
+								if (m2.getName().equals("commit") && pending.getAndSet(false)) {
+									if (commitThenFail)
+										connection.commit();
+									throw new SQLException("acknowledgement lost", "08006");
+								}
+								try {
+									return m2.invoke(connection, a2);
+								} catch (java.lang.reflect.InvocationTargetException e) {
+									throw e.getCause();
+								}
+							});
+				});
 	}
 
 	private long relations(String name) throws Exception {

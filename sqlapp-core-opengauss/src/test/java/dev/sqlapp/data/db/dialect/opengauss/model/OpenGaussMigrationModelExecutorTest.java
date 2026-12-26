@@ -36,11 +36,12 @@ class OpenGaussMigrationModelExecutorTest {
 	}
 
 	@Test
-	void onlyPgCompatibilityDatabasesHaveAProvider() {
-		var pg = providers(OpenGaussSqlCompatibility.PG);
-		assertEquals(1, pg.size(), pg.toString());
-		assertInstanceOf(OpenGaussMigrationModelExecutorProvider.class, pg.get(0));
-		assertTrue(providers(OpenGaussSqlCompatibility.A).isEmpty());
+	void pgAndOracleCompatibleDatabasesHaveAProvider() {
+		for (var mode : List.of(OpenGaussSqlCompatibility.PG, OpenGaussSqlCompatibility.A)) {
+			var found = providers(mode);
+			assertEquals(1, found.size(), mode + ": " + found);
+			assertInstanceOf(OpenGaussMigrationModelExecutorProvider.class, found.get(0));
+		}
 	}
 
 	@Test

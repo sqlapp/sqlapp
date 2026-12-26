@@ -3,20 +3,19 @@ package dev.sqlapp.data.db.dialect.opengauss.model;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.opengauss.OpenGauss;
-import dev.sqlapp.data.db.dialect.opengauss.OpenGaussSqlCompatibility;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider;
 
 /**
- * sqlapp Transform for openGauss databases in {@code PG} compatibility. An
- * Oracle-compatible ({@code A}) database has no provider: its empty-string and
- * {@code DATE} semantics have not been verified with model execution.
+ * sqlapp Transform for openGauss databases in {@code PG} and Oracle-compatible
+ * ({@code A}) compatibility, the modes that the dialect resolves. Model queries
+ * run with the database's own semantics: in an {@code A} database an empty
+ * string is NULL and {@code DATE} is {@code TIMESTAMP(0)}.
  */
 public class OpenGaussMigrationModelExecutorProvider implements MigrationModelExecutorProvider {
 	@Override
 	public boolean supports(final Dialect dialect) {
-		return dialect instanceof OpenGauss openGauss
-				&& openGauss.getSqlCompatibility() == OpenGaussSqlCompatibility.PG;
+		return dialect instanceof OpenGauss;
 	}
 
 	@Override
