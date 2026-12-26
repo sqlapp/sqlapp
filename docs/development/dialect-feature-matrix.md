@@ -277,7 +277,7 @@ On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of rol
 | Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | TODO | TODO |
 | Db2 for z/OS | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
 | Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
-| MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
+| MySQL | OK | OK | OK | OK | OK | — | OK | TODO | OK |
 | Aurora MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | MariaDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | TiDB | OK | OK | TODO | TODO | TODO | OK | OK | N/A | TODO |

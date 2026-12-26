@@ -150,13 +150,16 @@ public final class SlowQueryReportHtmlWriter {
 					effectiveLimit);
 			appendRanking(sb, "Top Statements by Mean Time", report, byMean);
 
-			List<SlowQueryStatement> byReads = topN(report.statements(),
-					Comparator.comparingLong((SlowQueryStatement s) -> s.totalLogicalReads() != null
-							? s.totalLogicalReads()
-							: -1L).reversed()
-							.thenComparing(Comparator.comparingDouble(SlowQueryStatement::totalTimeMs).reversed()),
-					effectiveLimit);
-			appendRanking(sb, "Top Statements by Logical Reads", report, byReads);
+			// Without reads this would repeat the ranking by total time
+			if (report.statements().stream().anyMatch(s -> s.totalLogicalReads() != null)) {
+				List<SlowQueryStatement> byReads = topN(report.statements(),
+						Comparator.comparingLong((SlowQueryStatement s) -> s.totalLogicalReads() != null
+								? s.totalLogicalReads()
+								: -1L).reversed()
+								.thenComparing(Comparator.comparingDouble(SlowQueryStatement::totalTimeMs).reversed()),
+						effectiveLimit);
+				appendRanking(sb, "Top Statements by Logical Reads", report, byReads);
+			}
 		}
 
 		sb.append("</body>\n</html>\n");

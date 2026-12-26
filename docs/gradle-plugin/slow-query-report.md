@@ -14,6 +14,9 @@ Supported databases:
 - **PostgreSQL 10 and later** (`pg_stat_statements`). Derived dialects such as
   AlloyDB, Aurora PostgreSQL, CockroachDB, OpenGauss and YugabyteDB are not
   enabled automatically.
+- **MySQL 5.7 and later** (statement digests of the performance schema). Derived
+  dialects such as MariaDB, Aurora MySQL and OceanBase are not enabled
+  automatically.
 - **SQL Server 2016 and later, Azure SQL Database and Azure SQL Managed
   Instance** (Query Store only). `sys.dm_exec_query_stats` is not used.
 
@@ -44,7 +47,7 @@ The task covers the connected database only. At least one of `reportFile` or
 | `reportFile` | `--report-file` | none | JSON report file to write. |
 | `htmlReportFile` | `--html-report-file` | none | HTML report file to write. |
 | `limit` | `--limit` | `20` | Statements shown per ranking in the HTML report and console output. |
-| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store). Setting it for a cumulative source (PostgreSQL) fails. |
+| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store). Setting it for a cumulative source (PostgreSQL and MySQL) fails. |
 | `maxStatements` | `--max-statements` | `5000` | Maximum statements kept in the JSON report, ordered by total time. |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` or `NONE`. Literals are never written. |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | ISO-8601 timeout for each catalog query. |
@@ -76,8 +79,9 @@ tasks.named('reportSlowQueries') {
   for infrequent batch queries.
 - When `failOnRegression` is `true`, the JSON and HTML reports are written
   before the task fails so the evidence is preserved.
-- On cumulative sources (PostgreSQL), differences are computed from the
-  baseline unless a reset (`stats_reset` or per-entry `stats_since`) occurred,
+- On cumulative sources (PostgreSQL and MySQL), differences are computed from the
+  baseline unless a reset (`stats_reset` or per-entry `stats_since` on
+  PostgreSQL, `FIRST_SEEN` on MySQL) occurred,
   in which case current values are used as-is and `resetOccurred` is recorded.
 - On interval sources (SQL Server Query Store) for the same database, the
   current run automatically starts at the first interval at or after the
@@ -121,6 +125,30 @@ reports like schema documents.
   `pg_read_all_stats`, other users' rows are separated into `hiddenStatements`
   and the report is marked incomplete rather than merging them into rankings.
 
+## MySQL requirements
+
+- The performance schema must be on, with the consumers `global_instrumentation`
+  and `statements_digest` enabled. All of them are on by default. When one is
+  off, the task fails and says how to enable it, without doing so.
+- Grant `SELECT` on `performance_schema.*`.
+- Name the database in the JDBC URL. Statements belong to the database that was
+  selected when they ran, not to the databases of their tables.
+- MySQL keeps one row per statement and database in a table of limited size
+  (`performance_schema_digests_size`). When the table is full, new statements are
+  added up in one row for all databases; the report then shows their number and
+  time as an incomplete reason. Raise the setting, or truncate
+  `performance_schema.events_statements_summary_by_digest` from time to time.
+- The counters start again when the server restarts or the table is truncated.
+  A comparison recognizes this for each statement.
+- Statements inside a stored procedure are part of the `CALL` statement and are
+  not listed on their own.
+- Failed executions are included in the numbers and shown separately. CPU time
+  is shown when the consumer `events_statements_cpu` is enabled; it exists in
+  recent 8.0 releases and later, and is off by default. MySQL has no logical
+  reads, so that ranking is left out.
+- Each server counts its own statements. A report covers only the server it is
+  connected to, not its replicas or other members of a group.
+
 ## SQL Server requirements
 
 - Query Store must be enabled (`READ_WRITE` or `READ_ONLY`). When it is `OFF`,
@@ -149,14 +177,16 @@ reports like schema documents.
 ## Incomplete reports vs. errors
 
 The task **fails** without writing an empty report when the dialect/version is
-unsupported, `pg_stat_statements` is missing or not preloaded, Query Store is
+unsupported, `pg_stat_statements` is missing or not preloaded, MySQL does not
+collect statement digests or no MySQL database is selected, Query Store is
 `OFF`/`ERROR`, required privileges are missing, or `window` is passed for a
 cumulative source.
 
 The task **succeeds** with `complete: false` (and a warning banner in HTML and
 console output) when some statements belong to other users without
 `pg_read_all_stats`, PostgreSQL evicted entries (`dealloc > 0`) or
-`pg_stat_statements_info` could not be read, Query Store is `READ_ONLY` or the
+`pg_stat_statements_info` could not be read, the MySQL digest table is full,
+Query Store is `READ_ONLY` or the
 requested window starts before the oldest interval, modules cannot be resolved
 (dropped or missing `VIEW DEFINITION`), or any statement text is withheld
 (`DISCARDED`, `ENCRYPTED`, `RESTRICTED`, `NOT_MASKABLE`).

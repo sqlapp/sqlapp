@@ -48,4 +48,14 @@ class DerivedProductHealthCheckTest {
 			assertNull(dialect.createIndexUsageReader(), dialect.getClass().getName());
 		}
 	}
+
+	@Test
+	void slowQueryReportOfMySqlIsNotInherited() {
+		assertNotNull(DialectResolver.getInstance().getDialect("MySQL", 8, 4, null).createSlowQueryReader());
+		for (final Dialect dialect : List.of(new AuroraMySql80(), new AuroraMySql84(), new OceanBaseMySql43(),
+				DialectResolver.getInstance().getDialect("MariaDB", 10, 11, null),
+				DialectResolver.getInstance().getDialect("MariaDB", 11, 8, null))) {
+			assertNull(dialect.createSlowQueryReader(), dialect.getClass().getName());
+		}
+	}
 }

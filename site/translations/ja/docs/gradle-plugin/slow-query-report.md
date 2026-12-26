@@ -11,6 +11,8 @@
 
 - **PostgreSQL 10 以降**(`pg_stat_statements`)。AlloyDB、Aurora PostgreSQL、CockroachDB、OpenGauss、
   YugabyteDB などの派生 Dialect では、自動的には有効になりません。
+- **MySQL 5.7 以降**(パフォーマンススキーマの文ダイジェスト)。MariaDB、Aurora MySQL、OceanBase などの
+  派生 Dialect では、自動的には有効になりません。
 - **SQL Server 2016 以降、Azure SQL Database、Azure SQL Managed Instance**(クエリストアのみ)。
   `sys.dm_exec_query_stats` は使いません。
 
@@ -39,7 +41,7 @@ tasks.named('reportSlowQueries') {
 | `reportFile` | `--report-file` | なし | 出力する JSON レポート |
 | `htmlReportFile` | `--html-report-file` | なし | 出力する HTML レポート |
 | `limit` | `--limit` | `20` | HTML レポートとコンソールで、順位表ごとに表示する文の数 |
-| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL)で設定すると失敗します。 |
+| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL と MySQL)で設定すると失敗します。 |
 | `maxStatements` | `--max-statements` | `5000` | JSON レポートに残す文の最大数。合計時間の大きい順 |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` または `NONE`。リテラルは決して出力しません。 |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | カタログの問い合わせごとのタイムアウト(ISO-8601) |
@@ -70,8 +72,8 @@ tasks.named('reportSlowQueries') {
   ください。
 - `failOnRegression` が `true` のときは、証拠が残るように、JSON と HTML のレポートを出力してからタスクを
   失敗させます。
-- 累積の統計(PostgreSQL)では、ベースラインとの差分を計算します。ただし、リセット(`stats_reset`、または
-  エントリごとの `stats_since`)があった場合は、現在の値をそのまま使い、`resetOccurred` を記録します。
+- 累積の統計(PostgreSQL と MySQL)では、ベースラインとの差分を計算します。ただし、リセット(PostgreSQL では
+  `stats_reset` またはエントリごとの `stats_since`、MySQL では `FIRST_SEEN`)があった場合は、現在の値をそのまま使い、`resetOccurred` を記録します。
 - 区間を持つ統計(SQL Server のクエリストア)で同じデータベースを比較するときは、実行を二重に数えないように、
   ベースラインの終了時刻以降に始まる最初の区間から自動的に読み取ります。区間が残っていなければ失敗します。
 - `reportFile` と `htmlReportFile` にベースラインのファイルは指定できません。ベースラインを上書きせず、
@@ -104,6 +106,27 @@ tasks.named('reportSlowQueries') {
   `pg_read_all_stats` のメンバーシップを付与してください。`pg_read_all_stats` がない場合、ほかのユーザーの行は
   順位表に混ぜずに `hiddenStatements` へ分け、レポートを不完全と記録します。
 
+## MySQL の要件 {#mysql-requirements}
+
+- パフォーマンススキーマが有効で、コンシューマー `global_instrumentation` と `statements_digest` も有効である
+  必要があります。いずれも既定で有効です。無効のものがあるとタスクは失敗し、有効にする方法を示しますが、
+  実行はしません。
+- `performance_schema.*` に対する `SELECT` を付与してください。
+- JDBC URL でデータベースを指定してください。文は、参照するテーブルのデータベースではなく、実行時に選択して
+  いたデータベースに属します。
+- MySQL は、文とデータベースの組ごとに 1 行を、大きさに上限のあるテーブルに保持します
+  (`performance_schema_digests_size`)。テーブルがいっぱいになると、新しい文は全データベース分をまとめた 1 行に
+  加算されます。その場合、レポートはその回数と時間を不完全の理由として示します。設定値を大きくするか、
+  `performance_schema.events_statements_summary_by_digest` をときどき切り詰めてください。
+- サーバーの再起動、またはテーブルの切り詰めで、値は最初から数え直しになります。比較では、これを文ごとに
+  判別します。
+- ストアドプロシージャの中の文は `CALL` 文に含まれ、個別には表示されません。
+- 失敗した実行も数値に含め、その回数を別に示します。CPU 時間は、コンシューマー `events_statements_cpu` が
+  有効なときに表示します。このコンシューマーは 8.0 の新しいリリース以降にあり、既定では無効です。MySQL には
+  論理読み取りがないため、その順位表は出力しません。
+- 統計はサーバーごとです。レポートの対象は接続先のサーバーだけで、レプリカやグループのほかのメンバーは
+  含みません。
+
 ## SQL Server の要件 {#sql-server-requirements}
 
 - クエリストアが有効(`READ_WRITE` または `READ_ONLY`)である必要があります。`OFF` のときはタスクが失敗し、
@@ -128,11 +151,12 @@ tasks.named('reportSlowQueries') {
 ## 不完全なレポートとエラー {#incomplete-reports-vs-errors}
 
 次の場合、タスクは空のレポートを出力せずに**失敗**します。Dialect またはバージョンが未対応、
-`pg_stat_statements` がないか事前に読み込まれていない、クエリストアが `OFF` または `ERROR`、必要な権限がない、
+`pg_stat_statements` がないか事前に読み込まれていない、MySQL が文ダイジェストを集めていないかデータベースが
+選択されていない、クエリストアが `OFF` または `ERROR`、必要な権限がない、
 累積の統計に `window` を指定した。
 
 次の場合、タスクは `complete: false` で**成功**し、HTML とコンソールに警告を表示します。`pg_read_all_stats` が
 なく、ほかのユーザーの文がある。PostgreSQL がエントリを追い出した(`dealloc > 0`)か、`pg_stat_statements_info` を
-読めなかった。クエリストアが `READ_ONLY` であるか、要求した期間が最も古い区間より前に始まる。モジュールを
+読めなかった。MySQL のダイジェストのテーブルがいっぱいである。クエリストアが `READ_ONLY` であるか、要求した期間が最も古い区間より前に始まる。モジュールを
 解決できない(削除済み、または `VIEW DEFINITION` がない)。文のテキストを出力できない(`DISCARDED`、
 `ENCRYPTED`、`RESTRICTED`、`NOT_MASKABLE`)。

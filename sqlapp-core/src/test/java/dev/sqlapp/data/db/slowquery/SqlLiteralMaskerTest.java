@@ -95,6 +95,17 @@ class SqlLiteralMaskerTest {
 	}
 
 	@Test
+	void keepsBacktickIdentifiersOfMySqlDigests() {
+		Result r = SqlLiteralMasker.mask("SELECT `c 1` , `it's` , \"SECRET\" FROM `2024` WHERE `id` = 99 LIMIT ? ",
+				Options.MYSQL_DIGEST);
+		assertEquals("SELECT `c 1` , `it's` , ? FROM `2024` WHERE `id` = ? LIMIT ? ", r.maskedText());
+		assertFalse(SqlLiteralMasker.mask("SELECT `we`ird` FROM `t`", Options.MYSQL_DIGEST).maskable());
+		// 5.7 and 8.0 differ in trailing white space only
+		assertEquals(SqlLiteralMasker.mask("CALL `p` ( ) ", Options.MYSQL_DIGEST).fingerprint(),
+				SqlLiteralMasker.mask("CALL `p` ( )", Options.MYSQL_DIGEST).fingerprint());
+	}
+
+	@Test
 	void fingerprintNormalizesWhitespaceParamsAndPlaceholderLists() {
 		Result a = SqlLiteralMasker.mask("SELECT * FROM t WHERE id = $1 AND status IN (1, 2, 3)", Options.POSTGRES);
 		Result b = SqlLiteralMasker.mask("SELECT   *\nFROM t WHERE  id = $2   AND status IN ( 99 , 100 )",

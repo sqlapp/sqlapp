@@ -6,5 +6,6 @@ package dev.sqlapp.data.db.slowquery;
  */
 public enum SlowQuerySource {
 	PG_STAT_STATEMENTS,
+	EVENTS_STATEMENTS_SUMMARY_BY_DIGEST,
 	QUERY_STORE
 }

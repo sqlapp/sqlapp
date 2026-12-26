@@ -3,8 +3,9 @@
 Status: Phases 1 and 2 are implemented (2026-12-26) for
 PostgreSQL 10+ (`pg_stat_statements`) and SQL Server 2016+ (Query Store),
 including baseline comparison and `failOnRegression`; see the
-[slow query report guide](../gradle-plugin/slow-query-report.md). Phases 3 and
-4 (MySQL/Oracle and schema context) are not implemented.
+[slow query report guide](../gradle-plugin/slow-query-report.md). Of Phase 3,
+[MySQL](#mysql) 5.7+ is implemented and Oracle is not. Phase 4 (schema context)
+is not implemented.
 
 `reportSlowQueries` reads the statement statistics that a database already
 collects and reports the statements that cost the most time. It can
@@ -69,8 +70,9 @@ Each report records:
 
 - the format version, database product and version, database identity, and the
   time of the report;
-- `source`: `PG_STAT_STATEMENTS` or `QUERY_STORE`, with the extension version or
-  the Query Store options that affect the result;
+- `source`: `PG_STAT_STATEMENTS`, `EVENTS_STATEMENTS_SUMMARY_BY_DIGEST` or
+  `QUERY_STORE`, with the extension version or the options that affect the
+  result;
 - `aggregation`: `CUMULATIVE` (since the last reset) or `INTERVAL`;
 - the start and end of the measured period. The start is `null` when it is
   unknown, and the report says so;
@@ -226,6 +228,38 @@ text. If a server still withholds text (for example via `has_restricted_text` or
 an encrypted module), the report marks the statement accordingly and becomes
 incomplete rather than failing.
 
+## MySQL
+
+Supported from MySQL 5.7. The dialects that inherit from MySQL do not inherit this
+support. The source is
+`performance_schema.events_statements_summary_by_digest`, which is cumulative.
+Checked on MySQL 5.7, 8.0, 8.4 and 9 on 2026-12-26:
+
+- A row belongs to a digest and the database selected when the statement ran.
+  Only the rows of the connected database are read, so a connection without a
+  database is an error.
+- The row with a `NULL` digest collects the statements of all databases that did
+  not fit. It is never ranked and makes the report incomplete. It appears only
+  when the table is full.
+- `FIRST_SEEN` is the start of an entry. Entries are only removed by a truncation
+  or a restart, so it is also how a comparison finds a reset. There is no global
+  reset time; the period starts with the oldest entry of the table.
+- The database identity is `server_uuid` with the database name. The identity
+  used by maintenance is the same for all members of a replication group, while
+  the statistics belong to one server, and subtracting the values of another
+  member would be wrong.
+- Statements that end with an error are counted (`SUM_ERRORS`). Aborted executions
+  are not distinguished. A statement with a syntax error is not listed.
+- Statements inside a stored procedure are not listed; their time is in the
+  `CALL`.
+- `SUM_CPU_TIME` is `0` unless the consumer `events_statements_cpu` is enabled, so
+  it is read only then.
+- `DIGEST_TEXT` has identifiers in backticks in every SQL mode and is masked like
+  every other text. A backtick inside a name is not doubled there, so such text is
+  usually withheld. `QUERY_SAMPLE_TEXT` holds literals and is never read.
+- Digests have 32 characters in 5.7 and 64 from 8.0. After a major upgrade statements are
+  matched by text.
+
 ## Masking SQL text
 
 Literals can remain in every source. Query Store keeps the text as the user sent
@@ -322,18 +356,18 @@ never a regression.
 
 ### Cumulative sources
 
-PostgreSQL values grow from the last reset, so two reports of the same database
+PostgreSQL and MySQL values grow from the last reset, so two reports of the same database
 overlap. The current period is found for each statement:
 
 | Case | Current period |
 |---|---|
 | No reset since the baseline | Current values minus baseline values |
-| `stats_reset`, or `stats_since` of the entry, is later than the baseline | Current values as they are |
+| `stats_reset`, or `stats_since` (MySQL: `FIRST_SEEN`) of the entry, is later than the baseline | Current values as they are |
 | Not known (PostgreSQL 13 and earlier) and no value decreased | Current values minus baseline values, marked as an estimate |
 | Not known, and a value decreased | `NOT_COMPARABLE` |
 
 Each compared statement records `resetOccurred` and the real start of its current
-period (`stats_reset` or `stats_since`), and both are shown. A report taken soon
+period (`stats_reset`, `stats_since` or `FIRST_SEEN`), and both are shown. A report taken soon
 after a reset covers a short period, and its values are a small sample.
 
 On PostgreSQL 14 to 16 an evicted entry can start again without a trace of its
@@ -350,7 +384,7 @@ what changed and does not name a cause.
 | Module | Changes |
 |---|---|
 | `sqlapp-core` | Package `dev.sqlapp.data.db.slowquery`: report model, reader interface, comparison without JDBC, masker; `Dialect.createSlowQueryReader()`, `null` when not supported |
-| `sqlapp-core-postgres`, `sqlapp-core-sqlserver` | Readers and SQL for each version |
+| `sqlapp-core-postgres`, `sqlapp-core-sqlserver`, `sqlapp-core-mysql` | Readers and SQL for each version |
 | `sqlapp-command` | `ReportSlowQueriesCommand`, JSON and HTML output |
 | `sqlapp-gradle-plugin` | `ReportSlowQueriesTask`, exposing properties only |
 
@@ -364,9 +398,8 @@ for the whole set, never one query for each statement.
 1. Reports for PostgreSQL and SQL Server.
 2. Comparison with a baseline, and `failOnRegression`.
 3. More databases:
-   - MySQL: `events_statements_summary_by_digest`, cumulative. The row with a
-     `NULL` digest collects statements that did not fit and makes the report
-     incomplete. In MariaDB `performance_schema` is off by default.
+   - MySQL: implemented, see [MySQL](#mysql). MariaDB is not enabled;
+     `performance_schema` is off by default there.
    - Oracle: `V$SQLSTATS`, cumulative until a cursor is aged out, grouped by
      `FORCE_MATCHING_SIGNATURE`, with the container taken into account. AWR is not
      used because it needs an additional license.
@@ -393,6 +426,9 @@ statistics are a common cause of slow statements.
 - Docker, SQL Server 2017, 2019, 2022 and 2025: weighted means, aborted
   executions, Query Store `OFF` and `READ_ONLY`, unparameterized statements,
   a module that is dropped and created again, and logins with each documented privilege.
+- Docker, MySQL 5.7, 8.0, 8.4 and 9: scope of one database, failed executions,
+  truncation, a full digest table, disabled collection and a login without the
+  privilege.
 - Azure SQL needs an authorized external database. It stays unverified until
   then, and the compatibility matrix must say so.
 
@@ -428,6 +464,10 @@ Read on 2026-12-26:
   [queries](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-query-store-query-transact-sql),
   [query text](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-query-store-query-text-transact-sql) and
   [options](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-database-query-store-options-transact-sql)
+- MySQL 8.4:
+  [statement summary tables](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-statement-summary-tables.html) and
+  [statement digests](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-statement-digests.html).
+  What they leave open was checked on the servers named in [MySQL](#mysql).
 
-The MySQL and Oracle notes were not checked against documentation and must be
-confirmed before Phase 3 is implemented.
+The Oracle notes were not checked against documentation and must be confirmed
+before that part of Phase 3 is implemented.

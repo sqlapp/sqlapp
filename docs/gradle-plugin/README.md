@@ -65,7 +65,7 @@ use a plugin release that contains the tasks you need.
 | [Partition maintenance](partition-maintenance.md) | Date partition policies, planning, applying missing partitions, run records, and cron use |
 | [Database health check](database-health.md) | Read-only check of a live PostgreSQL or SQL Server database for sequences running out and unusable indexes |
 | [Index usage report](index-usage.md) | Read-only report of duplicate, redundant and unused indexes of a live PostgreSQL, SQL Server, MySQL or MariaDB database |
-| [Slow query report](slow-query-report.md) | Read-only JSON and HTML slow query reports from PostgreSQL `pg_stat_statements` and SQL Server Query Store |
+| [Slow query report](slow-query-report.md) | Read-only JSON and HTML slow query reports from PostgreSQL `pg_stat_statements`, MySQL statement digests and SQL Server Query Store |
 
 ## Applying the plugin
 

@@ -38,9 +38,19 @@ public final class SqlLiteralMasker {
 	 * @param doubleQuoteIsIdentifier         whether {@code "..."} is an identifier
 	 *                                        (kept) rather than a string literal
 	 *                                        (masked to {@code ?})
+	 * @param backtickIdentifiers             whether MySQL {@code `...`}
+	 *                                        identifiers are supported
 	 */
 	public record Options(boolean nestedBlockComments, boolean dollarQuotes, boolean bracketIdentifiers,
-			boolean rejectBackslashInStandardString, boolean doubleQuoteIsIdentifier) {
+			boolean rejectBackslashInStandardString, boolean doubleQuoteIsIdentifier,
+			boolean backtickIdentifiers) {
+
+		/** Quoting without backtick identifiers. */
+		public Options(boolean nestedBlockComments, boolean dollarQuotes, boolean bracketIdentifiers,
+				boolean rejectBackslashInStandardString, boolean doubleQuoteIsIdentifier) {
+			this(nestedBlockComments, dollarQuotes, bracketIdentifiers, rejectBackslashInStandardString,
+					doubleQuoteIsIdentifier, false);
+		}
 
 		/** PostgreSQL quoting rules. */
 		public static final Options POSTGRES = new Options(true, true, false, true, true);
@@ -54,6 +64,13 @@ public final class SqlLiteralMasker {
 		 */
 		public static final Options SQL_SERVER_QUOTED_IDENTIFIER_OFF_OR_UNKNOWN = new Options(true, false, true, false,
 				false);
+
+		/**
+		 * MySQL {@code DIGEST_TEXT}, where every identifier is in backticks for any SQL
+		 * mode. A backtick inside a name is not doubled there, so such a name usually
+		 * leaves an unclosed identifier, and the text is not maskable.
+		 */
+		public static final Options MYSQL_DIGEST = new Options(false, false, false, true, false, true);
 	}
 
 	/**
@@ -156,6 +173,17 @@ public final class SqlLiteralMasker {
 			// SQL Server bracket identifier: [...]
 			if (options.bracketIdentifiers() && c == '[') {
 				int end = findBracketEnd(sql, i);
+				if (end < 0) {
+					return Result.notMaskable();
+				}
+				out.append(sql, i, end);
+				i = end;
+				continue;
+			}
+
+			// MySQL backtick identifier: `...`
+			if (options.backtickIdentifiers() && c == '`') {
+				int end = findDoubledQuoteEnd(sql, i, '`', false, false);
 				if (end < 0) {
 					return Result.notMaskable();
 				}

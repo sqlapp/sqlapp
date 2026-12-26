@@ -78,4 +78,15 @@ public class MySql570 extends MySql565 {
 				? new dev.sqlapp.data.db.dialect.mysql.indexusage.MySqlIndexUsageReader()
 				: null;
 	}
+
+	/**
+	 * Slow query report of MySQL itself; products compatible with it do not inherit
+	 * it.
+	 */
+	@Override
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		return MySql570.class.getPackageName().equals(getClass().getPackageName())
+				? new dev.sqlapp.data.db.dialect.mysql.slowquery.MySqlSlowQueryReader()
+				: null;
+	}
 }

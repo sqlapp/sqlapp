@@ -2,8 +2,8 @@
 
 状態: フェーズ 1 と 2 は、PostgreSQL 10 以降(`pg_stat_statements`)と SQL Server 2016 以降(クエリストア)に
 ついて実装済みです(2026-12-26)。ベースラインとの比較と `failOnRegression` を含みます。
-[遅いクエリのレポートのガイド](../gradle-plugin/slow-query-report.md)を参照してください。フェーズ 3 と 4
-(MySQL / Oracle とスキーマの情報)は未実装です。
+[遅いクエリのレポートのガイド](../gradle-plugin/slow-query-report.md)を参照してください。フェーズ 3 の
+うち [MySQL](#mysql) 5.7 以降は実装済みで、Oracle は未実装です。フェーズ 4(スキーマの情報)も未実装です。
 
 `reportSlowQueries` は、データベースがすでに集めている文の統計を読み、最も時間のかかっている文を報告します。
 2 つのレポートを比較することもできるため、リリースやアップグレードで文が遅くなったことを見つけられます。
@@ -62,8 +62,8 @@ reportSlowQueries {
 各レポートには次を記録します。
 
 - 形式のバージョン、データベースの製品とバージョン、データベースの識別情報、レポートの時刻
-- `source`: `PG_STAT_STATEMENTS` または `QUERY_STORE`。拡張機能のバージョン、または結果に影響するクエリストアの
-  オプションも含む
+- `source`: `PG_STAT_STATEMENTS`、`EVENTS_STATEMENTS_SUMMARY_BY_DIGEST`、`QUERY_STORE` のいずれか。拡張機能の
+  バージョン、または結果に影響するオプションも含む
 - `aggregation`: `CUMULATIVE`(最後のリセット以降)または `INTERVAL`
 - 計測期間の開始と終了。開始が分からないときは `null` とし、レポートにその旨を示す
 - `complete`。`false` のときはその理由も含む
@@ -192,6 +192,31 @@ SQL Server 2022 と 2025(`VIEW DATABASE PERFORMANCE STATE` のみ)で検証し�
 欠落もなく読めることを確認しました。それでもサーバーがテキストを出さない場合(`has_restricted_text` や暗号化
 されたモジュールなど)、レポートは失敗せず、その文に印を付けて不完全になります。
 
+## MySQL {#mysql}
+
+MySQL 5.7 から対応します。MySQL を継承する Dialect は、この対応を継承しません。取得元は
+`performance_schema.events_statements_summary_by_digest` で、累積です。2026-12-26 に MySQL 5.7、8.0、8.4、9 で
+次を確認しました。
+
+- 行は、ダイジェストと、文の実行時に選択していたデータベースに属します。接続先のデータベースの行だけを
+  読むため、データベースを選択していない接続はエラーです。
+- ダイジェストが `NULL` の行は、収まりきらなかった全データベースの文を集めたものです。順位には含めず、
+  レポートを不完全にします。この行は、テーブルがいっぱいのときにだけ現れます。
+- `FIRST_SEEN` はエントリの開始です。エントリが消えるのは切り詰めか再起動のときだけなので、比較ではこれで
+  リセットを見つけます。全体のリセット時刻はなく、期間はテーブルの最も古いエントリから始まります。
+- データベースの識別情報は、`server_uuid` とデータベース名です。保守で使う識別情報は、レプリケーション
+  グループの全メンバーで同じです。一方、統計はサーバーごとなので、ほかのメンバーの値を差し引くと誤りに
+  なります。
+- エラーで終わった文も数えます(`SUM_ERRORS`)。中断した実行は区別しません。構文エラーの文は載りません。
+- ストアドプロシージャの中の文は載りません。その時間は `CALL` に含まれます。
+- `SUM_CPU_TIME` は、コンシューマー `events_statements_cpu` が有効でない限り `0` なので、有効なときだけ
+  読みます。
+- `DIGEST_TEXT` の識別子は、どの SQL モードでもバッククォートで囲まれます。ほかのテキストと同じようにマスク
+  します。名前に含まれるバッククォートは二重にならないため、そのようなテキストは通常、出力しません。
+  `QUERY_SAMPLE_TEXT` はリテラルを含むため、決して読みません。
+- ダイジェストは 5.7 では 32 文字、8.0 以降では 64 文字です。メジャーアップグレードの後は、テキストで対応
+  付けます。
+
 ## SQL テキストのマスク {#masking-sql-text}
 
 リテラルはどの取得元にも残り得ます。クエリストアは、ユーザーが送ったままのテキストを保持します。PostgreSQL は
@@ -271,17 +296,17 @@ PostgreSQL の通常の文字列に含まれるバックスラッシュが該当
 
 ### 累積の取得元 {#cumulative-sources}
 
-PostgreSQL の値は最後のリセットから増え続けるため、同じデータベースの 2 つのレポートは重なります。現在の期間は
+PostgreSQL と MySQL の値は最後のリセットから増え続けるため、同じデータベースの 2 つのレポートは重なります。現在の期間は
 文ごとに求めます。
 
 | 場合 | 現在の期間 |
 |---|---|
 | ベースライン以降にリセットがない | 現在の値からベースラインの値を引く |
-| `stats_reset`、またはエントリの `stats_since` がベースラインより後 | 現在の値をそのまま使う |
+| `stats_reset`、またはエントリの `stats_since`(MySQL では `FIRST_SEEN`)がベースラインより後 | 現在の値をそのまま使う |
 | 不明(PostgreSQL 13 以前)で、減った値がない | 現在の値からベースラインの値を引き、推定と記録する |
 | 不明で、減った値がある | `NOT_COMPARABLE` |
 
-比較した文ごとに、`resetOccurred` と現在の期間の実際の開始(`stats_reset` または `stats_since`)を記録し、
+比較した文ごとに、`resetOccurred` と現在の期間の実際の開始(`stats_reset`、`stats_since`、`FIRST_SEEN` のいずれか)を記録し、
 両方を表示します。リセット直後のレポートは対象期間が短く、その値は小さな標本です。
 
 PostgreSQL 14 から 16 では、追い出されたエントリが、それ自体の痕跡を残さずに数え直しになることがあります。
@@ -296,7 +321,7 @@ PostgreSQL 14 から 16 では、追い出されたエントリが、それ自�
 | モジュール | 変更 |
 |---|---|
 | `sqlapp-core` | パッケージ `dev.sqlapp.data.db.slowquery`: レポートのモデル、リーダーのインターフェース、JDBC を使わない比較、マスク処理。`Dialect.createSlowQueryReader()` は、未対応のとき `null` |
-| `sqlapp-core-postgres`、`sqlapp-core-sqlserver` | リーダーと、バージョンごとの SQL |
+| `sqlapp-core-postgres`、`sqlapp-core-sqlserver`、`sqlapp-core-mysql` | リーダーと、バージョンごとの SQL |
 | `sqlapp-command` | `ReportSlowQueriesCommand`、JSON と HTML の出力 |
 | `sqlapp-gradle-plugin` | プロパティの公開だけを行う `ReportSlowQueriesTask` |
 
@@ -309,8 +334,8 @@ PostgreSQL 14 から 16 では、追い出されたエントリが、それ自�
 1. PostgreSQL と SQL Server のレポート。
 2. ベースラインとの比較と `failOnRegression`。
 3. 対応データベースの追加:
-   - MySQL: `events_statements_summary_by_digest`。累積。ダイジェストが `NULL` の行は、収まりきらなかった文を
-     集めたもので、レポートは不完全になる。MariaDB では `performance_schema` が既定で無効。
+   - MySQL: 実装済み。[MySQL](#mysql) を参照。MariaDB は有効にしていない。MariaDB では `performance_schema` が
+     既定で無効。
    - Oracle: `V$SQLSTATS`。カーソルが追い出されるまでの累積。コンテナーを考慮し、`FORCE_MATCHING_SIGNATURE` で
      まとめる。AWR は追加のライセンスが必要なため使わない。
 4. スキーマの情報: 文が使うテーブルの行数、索引、パーティションキー。SQL テキストからテーブル名を取り出す必要が
@@ -329,6 +354,8 @@ PostgreSQL 14 から 16 では、追い出されたエントリが、それ自�
   `pg_read_all_stats` のないログイン、リセット、追い出し、拡張機能がない場合、事前に読み込まれていない場合。
 - Docker、SQL Server 2017、2019、2022、2025: 加重平均、中断した実行、クエリストアの `OFF` と `READ_ONLY`、
   パラメーター化されていない文、削除して作り直したモジュール、ドキュメントに記載された各権限を持つログイン。
+- Docker、MySQL 5.7、8.0、8.4、9: 1 つのデータベースへの限定、失敗した実行、切り詰め、いっぱいになった
+  ダイジェストのテーブル、無効な収集、権限のないログイン。
 - Azure SQL には、使用を許可された外部のデータベースが必要です。それまでは未検証とし、互換性一覧にもそう
   記載する必要があります。
 
@@ -363,5 +390,9 @@ PostgreSQL 14 から 16 では、追い出されたエントリが、それ自�
   [クエリ](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-query-store-query-transact-sql)、
   [クエリテキスト](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-query-store-query-text-transact-sql)、
   [オプション](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-database-query-store-options-transact-sql)
+- MySQL 8.4:
+  [文サマリーテーブル](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-statement-summary-tables.html)、
+  [文ダイジェスト](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-statement-digests.html)。
+  これらに記載のない点は、[MySQL](#mysql) に挙げたサーバーで確認しました。
 
-MySQL と Oracle の記述はドキュメントと照合していません。フェーズ 3 の実装前に確認が必要です。
+Oracle の記述はドキュメントと照合していません。フェーズ 3 の Oracle の実装前に確認が必要です。
