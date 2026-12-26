@@ -505,6 +505,139 @@ class CobolCsvExtractCommandTest {
 		assertEquals(Map.of("table-host-contact", 2L, "table-host-contact-phones", 6L), command.getRowCounts());
 	}
 
+	@Test
+	void linksDetailRecordsByKeyRegardlessOfFileOrder() throws Exception {
+		String copybook = """
+				       01  HEADER-REC.
+				           05  REC-TYPE      PIC X.
+				           05  ORDER-NO      PIC 9(4).
+				           05  CUST-CODE     PIC X(4).
+				       01  DETAIL-REC.
+				           05  REC-TYPE      PIC X.
+				           05  DETAIL-ORD-NO PIC 9(4).
+				           05  ITEM-CODE     PIC X(4).
+				""";
+		File contract = contract(copybook, """
+				formatVersion: 1
+				schemaName: HOST
+				records:
+				  - name: HEADER-REC
+				    tableName: ORDERS
+				    primaryKey: [ORDER-NO]
+				  - name: DETAIL-REC
+				    tableName: ORDER_LINES
+				    parent: HEADER-REC
+				""");
+		// Interleaved order: H(1001), H(1002), D(1001, A), D(1002, X), D(1001, B)
+		byte[][] rows = new byte[][] {
+				concat(text("H", 1), zoned("1001", false), text("C001", 4)),
+				concat(text("H", 1), zoned("1002", false), text("C002", 4)),
+				concat(text("D", 1), zoned("1001", false), text("ITMA", 4)),
+				concat(text("D", 1), zoned("1002", false), text("ITMX", 4)),
+				concat(text("D", 1), zoned("1001", false), text("ITMB", 4))
+		};
+		String config = """
+				formatVersion: 1
+				recordFormat: FIXED
+				recordLength: 9
+				encoding:
+				  charset: x-IBM939
+				recordTypes:
+				  - record: HEADER-REC
+				    when: { offset: 0, length: 1, text: "H" }
+				  - record: DETAIL-REC
+				    when: { offset: 0, length: 1, text: "D" }
+				parentLinks:
+				  - record: DETAIL-REC
+				    parentRecord: HEADER-REC
+				    keys:
+				      - child: DETAIL-REC.DETAIL-ORD-NO
+				        parent: HEADER-REC.ORDER-NO
+				""";
+		extract(contract, data(fixed(rows)), config);
+		assertEquals(List.of(
+				"REC_TYPE,DETAIL_ORD_NO,ITEM_CODE,DETAIL_REC_NO,ORDER_NO",
+				"D,1001,ITMA,1,1001",
+				"D,1002,ITMX,1,1002",
+				"D,1001,ITMB,2,1001"),
+				csv("order_lines.csv"));
+
+		// Unknown parent key fails explicitly when requireParent is true (default).
+		byte[][] orphan = new byte[][] {
+				concat(text("H", 1), zoned("1001", false), text("C001", 4)),
+				concat(text("D", 1), zoned("9999", false), text("ITMZ", 4))
+		};
+		CommandException error = assertThrows(CommandException.class,
+				() -> extract(contract, data(fixed(orphan)), config));
+		assertTrue(error.getMessage().contains("unknown parent HEADER-REC"), error.getMessage());
+	}
+
+	@Test
+	void checksTrailerSumsInsideOccursAndReadsTrailerOccursItems() throws Exception {
+		String copybook = """
+				       01  ORDER-REC.
+				           05  REC-TYPE      PIC X.
+				           05  ORDER-ID      PIC X(4).
+				           05  LINE-COUNT    PIC 9(2).
+				           05  LINES OCCURS 0 TO 3 TIMES DEPENDING ON LINE-COUNT.
+				               10  LINE-AMT  PIC 9(4).
+				       01  TRAILER-REC.
+				           05  REC-TYPE      PIC X.
+				           05  BUCKETS OCCURS 2 TIMES.
+				               10  BUCKET-COUNT PIC 9(3).
+				               10  BUCKET-AMT   PIC 9(6).
+				""";
+		File contract = contract(copybook, """
+				formatVersion: 1
+				schemaName: HOST
+				records:
+				  - name: ORDER-REC
+				    tableName: ORDERS
+				    primaryKey: [ORDER-ID]
+				  - name: TRAILER-REC
+				    control: true
+				""");
+		// ORDER 1: 2 lines (100 + 250 = 350), ORDER 2: 1 line (50) => total 2 records, sum 400
+		byte[] ord1 = Arrays.copyOf(concat(text("O", 1), text("O001", 4), zoned("02", false),
+				zoned("0100", false), zoned("0250", false)), 19);
+		byte[] ord2 = Arrays.copyOf(concat(text("O", 1), text("O002", 4), zoned("01", false),
+				zoned("0050", false)), 19);
+		byte[] goodTrailer = concat(text("T", 1),
+				zoned("002", false), zoned("000000", false),
+				zoned("000", false), zoned("000400", false));
+		byte[] badTrailer = concat(text("T", 1),
+				zoned("002", false), zoned("000000", false),
+				zoned("000", false), zoned("000401", false));
+
+		String config = """
+				formatVersion: 1
+				recordFormat: FIXED
+				recordLength: 19
+				encoding:
+				  charset: x-IBM939
+				recordTypes:
+				  - record: ORDER-REC
+				    when: { offset: 0, length: 1, text: "O" }
+				  - record: TRAILER-REC
+				    when: { offset: 0, length: 1, text: "T" }
+				    skip: true
+				trailerChecks:
+				  - record: TRAILER-REC
+				    count: TRAILER-REC.BUCKETS(1).BUCKET-COUNT
+				    sums:
+				      - field: TRAILER-REC.BUCKETS(2).BUCKET-AMT
+				        of: ORDER-REC.LINES.LINE-AMT
+				""";
+		extract(contract, data(fixed(new byte[][] { ord1, ord2, goodTrailer })), config);
+		assertEquals(3, csv("orders.csv").size());
+		assertEquals(4, csv("lines.csv").size());
+
+		CommandException mismatch = assertThrows(CommandException.class,
+				() -> extract(contract, data(fixed(new byte[][] { ord1, ord2, badTrailer })), config));
+		assertTrue(mismatch.getMessage().contains("trailer check failed"), mismatch.getMessage());
+		assertTrue(mismatch.getMessage().contains("400"), mismatch.getMessage());
+	}
+
 	// ------------------------------------------------------------ helpers
 
 	private CobolCsvExtractConfiguration.Encoding encoding(String charset, String gaijiFile, String gaiji)

@@ -613,15 +613,13 @@ objects with XML round-trip tests.
 
 `cobolSchemaImport` and `extractCobolCsv` cover fixed and variable (RDW, BDW)
 records, IBM code sets through JDK charsets, table-driven code sets such as
-Fujitsu JEF, header/detail records, and `NUMBERED_COLUMNS` contracts
+Fujitsu JEF, header/detail records (both file-ordered and key-linked via
+`parentLinks`), trailer checks (including summing items inside OCCURS and
+reading indexed control-record OCCURS items), and `NUMBERED_COLUMNS` contracts
 (1NF-normalized OCCURS). Not yet done:
 
 - spanned records (RECFM=VS/VBS) and OCCURS DEPENDING ON that is not the last
   item of a record (IBM complex ODO);
-- trailer checks that sum items inside OCCURS or read trailer items inside
-  OCCURS;
-- detail records that carry their header's key themselves, linked by those
-  fields instead of by file order;
 - shipped Fujitsu JEF tables, which must come from the user's environment
   (IBM CCSID 1390/1399 are not in the JDK but work through ICU4J's
   `icu4j-charset`, as `x-IBM1390`/`x-IBM1399`);

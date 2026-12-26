@@ -231,26 +231,42 @@ public class CobolSchemaImportCommand extends AbstractCommand implements TargetF
 		/** Storage layout of a control record's elementary items, by item path. */
 		private Map<String, Object> controlLayout(CobolItem record) {
 			Map<String, Object> fields = new LinkedHashMap<>();
-			controlFields(record, record, fields);
+			controlFields(record, record, null, 0, fields);
 			return mapOf("recordLength", record.getTotalLength(), "fields", fields);
 		}
 
-		private void controlFields(CobolItem record, CobolItem item, Map<String, Object> fields) {
+		private void controlFields(CobolItem record, CobolItem item, String prefix, int extraOffset,
+				Map<String, Object> fields) {
 			if (!selected(item)) {
 				return;
 			}
+			String basePath = prefix == null ? item.getName() : prefix + "." + item.getName();
 			if (item.getOccursMaximum() != null) {
-				if (!item.isFiller()) {
-					warnings.add("OCCURS items of a control record are not available for checks: " + item.getPath());
+				if (item.isFiller()) {
+					return;
+				}
+				for (int i = 1; i <= item.getOccursMaximum(); i++) {
+					String indexedPath = basePath + "(" + i + ")";
+					int occurrenceOffset = extraOffset + (i - 1) * item.getLength();
+					if (item.isGroup()) {
+						for (CobolItem child : item.getChildren()) {
+							controlFields(record, child, indexedPath, occurrenceOffset, fields);
+						}
+					} else {
+						fields.put(indexedPath,
+								mapOf("storage", storage(item, record, occurrenceOffset), "conversion",
+										conversion(item)));
+					}
 				}
 				return;
 			}
 			if (item.isGroup()) {
 				for (CobolItem child : item.getChildren()) {
-					controlFields(record, child, fields);
+					controlFields(record, child, basePath, extraOffset, fields);
 				}
 			} else if (!item.isFiller()) {
-				fields.put(item.getPath(), mapOf("storage", storage(item, record), "conversion", conversion(item)));
+				fields.put(basePath,
+						mapOf("storage", storage(item, record, extraOffset), "conversion", conversion(item)));
 			}
 		}
 
@@ -258,7 +274,11 @@ public class CobolSchemaImportCommand extends AbstractCommand implements TargetF
 		 * What a reader needs to decode the bytes of an item, relative to {@code base}.
 		 */
 		private static Map<String, Object> storage(CobolItem item, CobolItem base) {
-			Map<String, Object> storage = mapOf("offset", item.getOffset() - base.getOffset(), "length",
+			return storage(item, base, 0);
+		}
+
+		private static Map<String, Object> storage(CobolItem item, CobolItem base, int extraOffset) {
+			Map<String, Object> storage = mapOf("offset", item.getOffset() - base.getOffset() + extraOffset, "length",
 					item.getLength(), "usage", CobolItem.usageText(item.getUsage()));
 			if (item.getCategory() == Category.NUMERIC) {
 				storage.put("digits", item.getDigits());

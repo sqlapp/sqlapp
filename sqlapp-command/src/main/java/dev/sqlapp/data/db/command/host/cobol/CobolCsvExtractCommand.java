@@ -204,6 +204,29 @@ public class CobolCsvExtractCommand extends AbstractCommand implements OutputDir
 		/** Control (trailer) records by upper-case name; their layout has no table. */
 		private final Map<String, TableModel> controls = new LinkedHashMap<>();
 		private final List<TrailerState> trailers = new ArrayList<>();
+		private final Map<String, ParentLinkState> parentLinksByChild = new HashMap<>();
+		private final Map<String, List<ParentLinkState>> parentLinksByParent = new HashMap<>();
+
+		private record KeyFieldPair(String childPath, FieldModel childField, String parentPath,
+				FieldModel parentField) {
+		}
+
+		private static final class ParentLinkState {
+			final String childRecord;
+			final String parentRecord;
+			final List<KeyFieldPair> keys;
+			final boolean requireParent;
+			final Map<List<String>, byte[]> parentsByKey = new HashMap<>();
+			final Map<List<String>, Integer> parentLengthsByKey = new HashMap<>();
+			final Map<List<String>, Integer> sequencesByKey = new HashMap<>();
+
+			ParentLinkState(String childRecord, String parentRecord, List<KeyFieldPair> keys, boolean requireParent) {
+				this.childRecord = childRecord;
+				this.parentRecord = parentRecord;
+				this.keys = keys;
+				this.requireParent = requireParent;
+			}
+		}
 
 		/** Records counted and totals summed since the previous trailer of a check. */
 		private final class TrailerState {
@@ -261,6 +284,9 @@ public class CobolCsvExtractCommand extends AbstractCommand implements OutputDir
 			}
 			for (var check : configuration.getTrailerChecks()) {
 				trailers.add(trailerState(check));
+			}
+			for (var link : configuration.getParentLinks()) {
+				registerParentLink(link);
 			}
 			this.resolver = resolver(configuration.getRecordTypeResolver());
 			if (records.size() > 1 && rules.isEmpty() && resolver == null) {
@@ -545,9 +571,9 @@ public class CobolCsvExtractCommand extends AbstractCommand implements OutputDir
 					String of = trailer.check.getSums().get(i).getOf();
 					FieldModel field = fields.get(of.toUpperCase(Locale.ROOT));
 					if (field.table().recordName.equals(record) && records.containsKey(record)) {
-						if (decode(of, field) instanceof BigDecimal value) {
-							trailer.totals.set(i, trailer.totals.get(i).add(value));
-						}
+						BigDecimal sum = field.table().isArray() ? sumArrayField(of, field, arrayChain(field.table()), 0)
+								: (decode(of, field) instanceof BigDecimal value ? value : BigDecimal.ZERO);
+						trailer.totals.set(i, trailer.totals.get(i).add(sum));
 						trailer.pending = true;
 					}
 				}
@@ -608,13 +634,88 @@ public class CobolCsvExtractCommand extends AbstractCommand implements OutputDir
 			for (var sum : check.getSums()) {
 				controlField(sum.getField(), record, "sums.field");
 				FieldModel of = sum.getOf() == null ? null : fields.get(sum.getOf().toUpperCase(Locale.ROOT));
-				if (of == null || !records.containsKey(of.table().recordName) || of.table().isArray()
+				if (of == null || !records.containsKey(of.table().recordName)
 						|| !"NUMERIC".equals(of.layout().category())) {
-					throw new CommandException("trailerChecks sums.of must be a numeric item of a loaded record,"
-							+ " outside OCCURS: " + sum.getOf());
+					throw new CommandException("trailerChecks sums.of must be a numeric item of a loaded record: "
+							+ sum.getOf());
 				}
 			}
 			return new TrailerState(check);
+		}
+
+		private List<TableModel> arrayChain(TableModel table) {
+			List<TableModel> chain = new ArrayList<>();
+			TableModel current = table;
+			while (current != null && current.isArray()) {
+				chain.add(0, current);
+				current = current.parent;
+			}
+			return chain;
+		}
+
+		private BigDecimal sumArrayField(String path, FieldModel field, List<TableModel> chain, int depth) {
+			if (depth >= chain.size()) {
+				return decode(path, field) instanceof BigDecimal value ? value : BigDecimal.ZERO;
+			}
+			TableModel array = chain.get(depth);
+			int count = occurrences(array);
+			BigDecimal total = BigDecimal.ZERO;
+			for (int i = 1; i <= count; i++) {
+				indexes.put(array, i);
+				try {
+					total = total.add(sumArrayField(path, field, chain, depth + 1));
+				} finally {
+					indexes.remove(array);
+				}
+			}
+			return total;
+		}
+
+		private void registerParentLink(CobolCsvExtractConfiguration.ParentLink link) {
+			if (link.getRecord() == null || link.getRecord().isBlank()) {
+				throw new CommandException("parentLinks[].record is required.");
+			}
+			String childRecord = link.getRecord().toUpperCase(Locale.ROOT);
+			TableModel childModel = records.get(childRecord);
+			if (childModel == null) {
+				throw new CommandException("parentLinks names an unknown child record: " + link.getRecord());
+			}
+			if (parentLinksByChild.containsKey(childRecord)) {
+				throw new CommandException("Duplicate parentLinks entry for record: " + link.getRecord());
+			}
+			String parentRecord = link.getParentRecord() == null || link.getParentRecord().isBlank()
+					? childModel.parentRecord
+					: link.getParentRecord().toUpperCase(Locale.ROOT);
+			if (parentRecord == null || !records.containsKey(parentRecord)) {
+				throw new CommandException(
+						"parentLinks parentRecord is missing or unknown for " + link.getRecord() + ": " + parentRecord);
+			}
+			if (link.getKeys().isEmpty()) {
+				throw new CommandException("parentLinks " + link.getRecord() + " requires at least one key pair.");
+			}
+			List<KeyFieldPair> keyPairs = new ArrayList<>(link.getKeys().size());
+			for (var key : link.getKeys()) {
+				if (key.getChild() == null || key.getParent() == null) {
+					throw new CommandException(
+							"parentLinks " + link.getRecord() + " key entries require both child and parent fields.");
+				}
+				FieldModel childField = fields.get(key.getChild().toUpperCase(Locale.ROOT));
+				if (childField == null || !childField.table().recordName.equals(childRecord)
+						|| childField.table().isArray()) {
+					throw new CommandException("parentLinks child key must be a non-OCCURS item of " + childRecord
+							+ ": " + key.getChild());
+				}
+				FieldModel parentField = fields.get(key.getParent().toUpperCase(Locale.ROOT));
+				if (parentField == null || !parentField.table().recordName.equals(parentRecord)
+						|| parentField.table().isArray()) {
+					throw new CommandException("parentLinks parent key must be a non-OCCURS item of " + parentRecord
+							+ ": " + key.getParent());
+				}
+				keyPairs.add(new KeyFieldPair(key.getChild(), childField, key.getParent(), parentField));
+			}
+			ParentLinkState state = new ParentLinkState(childRecord, parentRecord, keyPairs, link.isRequireParent());
+			parentLinksByChild.put(childRecord, state);
+			parentLinksByParent.computeIfAbsent(parentRecord, k -> new ArrayList<>()).add(state);
 		}
 
 		private void controlField(String path, String record, String name) {
@@ -711,22 +812,80 @@ public class CobolCsvExtractCommand extends AbstractCommand implements OutputDir
 
 		private void record(TableModel root, byte[] bytes, int length) throws IOException {
 			currentRecord = root.recordName;
+			byte[] copy = java.util.Arrays.copyOf(bytes, length);
+			lastRecords.put(root.recordName, copy);
+			lastRecordLengths.put(root.recordName, length);
+
+			List<ParentLinkState> asParent = parentLinksByParent.get(root.recordName);
+			if (asParent != null) {
+				for (ParentLinkState link : asParent) {
+					List<String> key = decodeKey(link.keys, false);
+					link.parentsByKey.put(key, copy);
+					link.parentLengthsByKey.put(key, length);
+				}
+			}
+
+			ParentLinkState link = parentLinksByChild.get(root.recordName);
+			if (link != null) {
+				List<String> key = decodeKey(link.keys, true);
+				byte[] parentBytes = link.parentsByKey.get(key);
+				Integer parentLength = link.parentLengthsByKey.get(key);
+				if (parentBytes == null) {
+					if (link.requireParent) {
+						throw failure(root.path + " record references unknown parent " + link.parentRecord + " key="
+								+ key);
+					}
+					sequences.put(root.recordName, link.sequencesByKey.merge(key, 1, Integer::sum));
+					rows(root);
+					return;
+				}
+				byte[] previousParent = lastRecords.put(link.parentRecord, parentBytes);
+				Integer previousParentLength = lastRecordLengths.put(link.parentRecord, parentLength);
+				try {
+					sequences.put(root.recordName, link.sequencesByKey.merge(key, 1, Integer::sum));
+					rows(root);
+				} finally {
+					if (previousParent == null) {
+						lastRecords.remove(link.parentRecord);
+						lastRecordLengths.remove(link.parentRecord);
+					} else {
+						lastRecords.put(link.parentRecord, previousParent);
+						lastRecordLengths.put(link.parentRecord, previousParentLength);
+					}
+				}
+				return;
+			}
+
 			if (root.recordSequence) {
 				if (!lastRecords.containsKey(root.parentRecord)) {
 					throw failure(root.path + " record appears before its parent record " + root.parentRecord);
 				}
 				sequences.merge(root.recordName, 1, Integer::sum);
 			}
-			// A new parent record restarts the numbering of its child records.
+			// A new parent record restarts the numbering of its file-ordered child records.
 			for (TableModel child : records.values()) {
-				if (child.recordSequence && child.parentRecord.equals(root.recordName)) {
+				if (child.recordSequence && child.parentRecord.equals(root.recordName)
+						&& !parentLinksByChild.containsKey(child.recordName)) {
 					sequences.remove(child.recordName);
 				}
 			}
-			byte[] copy = java.util.Arrays.copyOf(bytes, length);
-			lastRecords.put(root.recordName, copy);
-			lastRecordLengths.put(root.recordName, length);
 			rows(root);
+		}
+
+		private List<String> decodeKey(List<KeyFieldPair> pairs, boolean childSide) {
+			List<String> key = new ArrayList<>(pairs.size());
+			for (KeyFieldPair pair : pairs) {
+				Object value = childSide ? decode(pair.childPath(), pair.childField())
+						: decode(pair.parentPath(), pair.parentField());
+				if (value == null) {
+					key.add("");
+				} else if (value instanceof BigDecimal number) {
+					key.add(number.toPlainString());
+				} else {
+					key.add(value.toString());
+				}
+			}
+			return key;
 		}
 
 		private void rows(TableModel table) throws IOException {

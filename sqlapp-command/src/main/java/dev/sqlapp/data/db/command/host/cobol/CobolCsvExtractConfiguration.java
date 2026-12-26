@@ -98,6 +98,13 @@ public class CobolCsvExtractConfiguration {
 	 */
 	private List<TrailerCheck> trailerChecks = new ArrayList<>();
 
+	/**
+	 * Explicit key-based links from detail records to their header (parent)
+	 * records, used when detail records carry their parent's key fields instead of
+	 * relying on file order.
+	 */
+	private List<ParentLink> parentLinks = new ArrayList<>();
+
 	@Getter
 	@Setter
 	public static class Encoding {
@@ -168,6 +175,31 @@ public class CobolCsvExtractConfiguration {
 		private String field;
 		/** Item of a counted record that is summed, such as DETAIL-REC.QTY. */
 		private String of;
+	}
+
+	@Getter
+	@Setter
+	public static class ParentLink {
+		/** Detail (child) COBOL record name. */
+		private String record;
+		/**
+		 * Header (parent) COBOL record name; defaults to the child record's configured
+		 * parent record from {@code cobolSchemaImport}.
+		 */
+		private String parentRecord;
+		/** Key field pairs linking the detail record to its parent record. */
+		private List<KeyLink> keys = new ArrayList<>();
+		/** Require that a matching parent record was already read (default true). */
+		private boolean requireParent = true;
+	}
+
+	@Getter
+	@Setter
+	public static class KeyLink {
+		/** Field path on the detail (child) record, such as DETAIL-REC.ORDER-NO. */
+		private String child;
+		/** Field path on the header (parent) record, such as HEADER-REC.ORDER-NO. */
+		private String parent;
 	}
 
 	@Getter
