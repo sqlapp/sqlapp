@@ -919,7 +919,7 @@ Vertica 25.1、Sybase / SAP ASE、Cloud Spanner エミュレータで実行を�
 Employee employee = new Employee(null, "M1", "Alice", 1, "note");
 WriteResult<Employee> result = jdbc.merge(employee,
         WriteOptions.defaults().matchKey("code").returnGeneratedValues().expectOne());
-Long id = employee.getId(); // result.generatedValuesOf(employee) からも取得可能
+Long id = employee.getId(); // also available via result.generatedValuesOf(employee)
 ```
 
 `WriteOptions.returnGeneratedValues()` はオプトイン設定で、`merge` と `batchMerge` 専用です。

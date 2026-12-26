@@ -137,6 +137,33 @@ Colocationは移行先データベース・tablegroupの動作を継承し、個
 
 [配置の実装と検証](../docs/compatibility-history.md#ysql-placement-metadata-and-create-ddl)を参照してください。
 
+## 行パージ {#row-purge}
+
+YSQL 15（`Yugabyte15`）は、`planMaintenance`と`applyMaintenance`の`rowPurge`セクションである行パージに対応しています。
+YSQL 11は対応していません。2026.1.2.0で確認した、PostgreSQLとの違いは次のとおりです。
+
+- YSQLには`ctid`がありません（`system column "ctid" is not supported yet`）。そのため`YugabyteRowPurgeSupport`は、
+  主キー、またはNOT NULL列だけからなる遅延不可の一意キーでバッチを削除します。文は
+  `DELETE ... AS d WHERE (d.k...) IN (SELECT c.k... ... LIMIT ? FOR UPDATE OF c
+  [SKIP LOCKED]) AND <predicate on d>`です。外側の削除はキーの索引を読みます。
+  パーティション表の主キーはパーティションキーを含み、全パーティションで一意なので、同じ文を使えます。
+- 継承の子を持つ表は`UNSUPPORTED`で拒否します。
+- 期限の列の範囲索引とみなすのは、`HASH`列（`pg_index.indoption`のビット4）を含まない`lsm`索引だけです。
+  単一列のYSQL索引は既定で`HASH`になるため、`ASC`または`DESC`を指定して作成してください。
+- 待機キュー（既定）では、ロックされた行を待つバッチは、相手のトランザクションが終わるか
+  `statementTimeout`で取り消されるまで待ちます。`lock_timeout`ではこの待機は終わりません。
+- 実行ロック、タイムアウト、時計、クラスターの識別は、パーティション保守と同じです
+  （`YugabyteMaintenanceSessionSupport`）。行パージはDDLを実行しないため、`yb_ddl_transaction_block_enabled`は不要です。
+
+`sqlapp-core-dialect-test`の`YugabyteRowPurgeTest`は、単一ノードの2026.1.2.0コンテナでこれらを検証します。
+16件のテストで、通常の表とパーティション表、承認、`SKIP LOCKED`、キーのない表、継承を使う表、`HASH`索引の表、
+外部キー、同時更新と同時実行、文のタイムアウト、トリガーを対象にしています。
+YugabyteDB 2025.2と複数ノードのクラスターでの行パージは検証していません。
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*YugabyteRowPurgeTest'
+```
+
 ## 検証 {#verification}
 
 配置の回帰テストは、ローカルエンジンごとに**64件**、合計128件の実DBテストが成功し、失敗・エラーは0件でした。

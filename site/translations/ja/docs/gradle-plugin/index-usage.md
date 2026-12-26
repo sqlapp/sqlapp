@@ -103,5 +103,5 @@ reportIndexUsage {
 - **Oracle Database:** ロール `SELECT_CATALOG_ROLE` または `SELECT ANY DICTIONARY`。ない場合は、ユーザーが
   アクセスできるテーブルの冗長な索引だけをサイズなしで報告し、レポートにその旨を書きます。
 - **MySQL と MariaDB:** 調べるデータベースに対する `SELECT`。`*.*` に対する `SELECT` がない場合は、索引が欠けることがあると
-  レポートに書きます。ロールから得た権限は認識しません。カウンターには `performance_schema.*`、サイズには
-  `mysql.innodb_index_stats` に対する `SELECT` が必要です。なくても、残りは報告します。
+  レポートに書きます。ロールから得た権限は認識しません。カウンターには `performance_schema.*` に対する `SELECT`、
+  サイズには `mysql.innodb_index_stats` に対する `SELECT` が必要です。なくても、残りは報告します。
