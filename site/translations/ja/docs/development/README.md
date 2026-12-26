@@ -19,6 +19,7 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
  | 移行 UX とマッピングの優先順位を確認する | [データ移行計画](data-migration-plan.md) | 
  | SELECT で定義されたモデル設計とフォローアップ作業のレビュー | [移行モデルの設計](migration-models-design.md) | 
 | sqlapp Transformの要件と段階的な実装範囲を確認する | [sqlapp Transform仕様](sqlapp-transform-spec.md) |
+| 各 Dialect の実装済み・未開発・サポート不可の機能を確認する | [Dialect 機能一覧](dialect-feature-matrix.md) |
 | `MigrationModelExecutorProvider` の Dialect 対応状況と次のエンハンス候補を確認する | [Transform 機能の Dialect 対応状況](transform-dialect-status.md) |
  | Dialectの実装と検証を続ける | [Dialect強化継続](dialect-enhancement-continuation.md) | 
  | 共有 SQL 生成の修正と検証の制限を確認する | [SQL世代のレビュー](sql-generation-review.md) | 

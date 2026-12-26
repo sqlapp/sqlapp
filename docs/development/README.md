@@ -21,6 +21,7 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review migration UX and mapping priorities | [Data migration plan](data-migration-plan.md) |
 | Review SELECT-defined model design and follow-up work | [Migration models design](migration-models-design.md) |
 | Review sqlapp Transform requirements and staged delivery | [sqlapp Transform specification](sqlapp-transform-spec.md) |
+| See which features each dialect implements, lacks or cannot support | [Dialect feature matrix](dialect-feature-matrix.md) |
 | Review `MigrationModelExecutorProvider` coverage and next enhancement targets | [Transform dialect support status](transform-dialect-status.md) |
 | Continue dialect implementation and verification | [Dialect enhancement continuation](dialect-enhancement-continuation.md) |
 | Review shared SQL generation fixes and verification limitations | [SQL generation review](sql-generation-review.md) |
