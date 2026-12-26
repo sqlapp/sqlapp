@@ -49,6 +49,16 @@ import dev.sqlapp.util.StringComparator;
 class HtmlUtilsTest {
 
 	@Test
+	void escapeKeepsSupplementaryCharactersAndTheTextAfterThem() {
+		final String key = "\uD83D\uDD11";
+		final String kanji = "\uD842\uDFB7";
+		assertEquals(key, HtmlUtils.escape(key));
+		assertEquals("&lt;b&gt;" + key + "&lt;/b&gt;", HtmlUtils.escape("<b>" + key + "</b>"));
+		assertEquals(kanji + key + "&amp;end", HtmlUtils.escape(kanji + key + "&end"));
+		assertEquals("a\n\tb&quot;", HtmlUtils.escape("a\n\tb\u0001\""));
+	}
+
+	@Test
 	void test() {
 		HtmlUtils.setLocale(Locale.JAPAN);
 		assertEquals("テーブル", HtmlUtils.getMessage("Table"));

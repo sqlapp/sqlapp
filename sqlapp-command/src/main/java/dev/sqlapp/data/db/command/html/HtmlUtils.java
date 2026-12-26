@@ -236,9 +236,9 @@ public class HtmlUtils {
 			return text;
 		}
 		StringBuilder builder = new StringBuilder((int) (text.length() * 1.2));
-		int size = text.codePointCount(0, text.length());
-		for (int i = 0; i < size; i++) {
-			int codePoint = text.codePointAt(i);
+		int codePoint;
+		for (int i = 0; i < text.length(); i += Character.charCount(codePoint)) {
+			codePoint = text.codePointAt(i);
 			if (codePoint == '<') {
 				builder.append("&lt;");
 			} else if (codePoint == '&') {

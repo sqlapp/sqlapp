@@ -96,4 +96,23 @@ public class StringUtilsTest {
 		assertEquals("a\na\na", StringUtils.transposition("aaa", " "));
 		assertEquals("aB\nab\nab\n b", StringUtils.transposition("aaa\nBbbb", " "));
 	}
+
+	@Test
+	public void transpositionKeepsSupplementaryCharacters() {
+		final String kanji = "\uD842\uDFB7";
+		final String key = "\uD83D\uDD11";
+		assertEquals(kanji + "x\na" + key + "\nb ", StringUtils.transposition(kanji + "ab\nx" + key, " "));
+	}
+
+	@Test
+	public void displayWidthCountsSupplementaryCharactersOnce() {
+		final String kanji = "\uD842\uDFB7";
+		for (final String[] value : new String[][] { { "", "0" }, { "ab", "2" }, { "\u8868a", "3" }, { kanji, "2" },
+				{ kanji + "ab", "4" }, { "a" + kanji + "b" + kanji + "c", "7" } }) {
+			assertEquals(Integer.parseInt(value[1]), StringUtils.getDisplayWidth(value[0]), value[0]);
+			assertEquals(Integer.parseInt(value[1]), StringUtils.getDisplayWidth(new StringBuilder(value[0])), value[0]);
+		}
+		assertEquals(0, StringUtils.getDisplayWidth((String) null));
+		assertEquals(0, StringUtils.getDisplayWidth((StringBuilder) null));
+	}
 }

@@ -57,7 +57,7 @@ public final class StringUtils {
 			for (int j = 0; j < args.length; j++) {
 				final String arg = args[j];
 				if (i < arg.codePointCount(0, arg.length())) {
-					final int codePoint = arg.codePointAt(i);
+					final int codePoint = arg.codePointAt(arg.offsetByCodePoints(0, i));
 					builder.appendCodePoint(codePoint);
 				} else {
 					builder.append(space);
@@ -426,18 +426,7 @@ public final class StringUtils {
 		if (val == null) {
 			return 0;
 		}
-		int count = 0;
-		int i = 0;
-		final int codePointLen = val.codePointCount(0, val.length());
-		while (i < codePointLen) {
-			final int codePoint = val.codePointAt(i++);
-			if (isHalf(codePoint)) {
-				count++;
-			} else {
-				count = count + 2;
-			}
-		}
-		return count;
+		return val.codePoints().map(codePoint -> isHalf(codePoint) ? 1 : 2).sum();
 	}
 
 	/**
@@ -449,18 +438,7 @@ public final class StringUtils {
 		if (val == null) {
 			return 0;
 		}
-		int count = 0;
-		int i = 0;
-		final int codePointLen = val.codePointCount(0, val.length());
-		while (i < codePointLen) {
-			final int codePoint = val.codePointAt(i++);
-			if (isHalf(codePoint)) {
-				count++;
-			} else {
-				count = count + 2;
-			}
-		}
-		return count;
+		return val.codePoints().map(codePoint -> isHalf(codePoint) ? 1 : 2).sum();
 	}
 
 	/**

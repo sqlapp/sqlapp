@@ -54,7 +54,7 @@ public enum PaddingType {
 				len = len + paddingCodepointLen;
 			}
 			builder.append(input);
-			return builder.substring(builder.length() - length, builder.length());
+			return builder.substring(builder.offsetByCodePoints(builder.length(), -length));
 		}
 
 		@Override

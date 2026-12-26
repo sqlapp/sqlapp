@@ -370,7 +370,20 @@ class PaddingTypeTest {
 		final String text = "あい𠀅";
 		final String padText = " \t";
 		final String bytes = PaddingType.LEFT.addPaddingCodePoint(text, 10, padText);
-		assertEquals(" \t \t \tあい𠀅", bytes);
+		assertEquals("\t \t \t \tあい𠀅", bytes);
 	}
 
+
+	@Test
+	public void addPaddingCodePointKeepsSupplementaryCharacters() {
+		final String kanji = "\uD842\uDFB7";
+		final String key = "\uD83D\uDD11";
+		assertEquals(kanji, PaddingType.LEFT.addPaddingCodePoint(kanji, 1, " "));
+		assertEquals("  " + kanji, PaddingType.LEFT.addPaddingCodePoint(kanji, 3, " "));
+		assertEquals(key + key + "a", PaddingType.LEFT.addPaddingCodePoint("a", 3, key));
+		assertEquals(kanji + "b", PaddingType.LEFT.addPaddingCodePoint("a" + kanji + "b", 2, " "));
+		assertEquals("yxya", PaddingType.LEFT.addPaddingCodePoint("a", 4, "xy"));
+		assertEquals(kanji + "  ", PaddingType.RIGHT.addPaddingCodePoint(kanji, 3, " "));
+		assertEquals("a" + kanji, PaddingType.RIGHT.addPaddingCodePoint("a" + kanji + "b", 2, " "));
+	}
 }
