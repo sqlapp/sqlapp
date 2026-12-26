@@ -60,7 +60,8 @@ public abstract class CheckDatabaseHealthTask extends AbstractDbTask<CheckDataba
 
 	/**
 	 * Names or {@code *} patterns of {@code schema.sequence}, {@code schema.table},
-	 * {@code schema.table.index} or {@code schema.table.column} to leave out.
+	 * {@code schema.table.index}, {@code schema.table.column} or, for the wraparound
+	 * rules, of a database to leave out.
 	 */
 	@Input
 	public abstract ListProperty<String> getExcludeObjects();
@@ -74,6 +75,22 @@ public abstract class CheckDatabaseHealthTask extends AbstractDbTask<CheckDataba
 	@Input
 	@Optional
 	public abstract Property<Number> getErrorAtPercent();
+
+	/**
+	 * Used transaction IDs in percent from which a database is a warning; 50 when
+	 * not set.
+	 */
+	@Input
+	@Optional
+	public abstract Property<Number> getWraparoundWarnAtPercent();
+
+	/**
+	 * Used transaction IDs in percent from which a database is an error; 75 when not
+	 * set.
+	 */
+	@Input
+	@Optional
+	public abstract Property<Number> getWraparoundErrorAtPercent();
 
 	/** ISO-8601 timeout of each catalog query; {@code PT60S} by default. */
 	@Input
@@ -125,6 +142,12 @@ public abstract class CheckDatabaseHealthTask extends AbstractDbTask<CheckDataba
 		}
 		if (getErrorAtPercent().isPresent()) {
 			command.setErrorAtPercent(new BigDecimal(getErrorAtPercent().get().toString()));
+		}
+		if (getWraparoundWarnAtPercent().isPresent()) {
+			command.setWraparoundWarnAtPercent(new BigDecimal(getWraparoundWarnAtPercent().get().toString()));
+		}
+		if (getWraparoundErrorAtPercent().isPresent()) {
+			command.setWraparoundErrorAtPercent(new BigDecimal(getWraparoundErrorAtPercent().get().toString()));
 		}
 		command.setStatementTimeout(Duration.parse(getStatementTimeout().get().trim()));
 		if (getPolicyFile().isPresent()) {

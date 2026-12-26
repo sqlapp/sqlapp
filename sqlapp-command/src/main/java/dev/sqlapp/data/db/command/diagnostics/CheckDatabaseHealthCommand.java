@@ -23,8 +23,8 @@ import lombok.Setter;
 
 /**
  * Checks a live database for states that tend to become an outage: sequences
- * and identity columns that run out of values, and indexes that the database
- * does not use. Only catalog views are read; nothing is changed.
+ * and identity columns that run out of values, indexes that the database does
+ * not use, and transaction ID wraparound. Only catalog views are read; nothing is changed.
  * <p>
  * Only the {@link #getDataSource() data source} is required. The reports are
  * written before the command fails. A failed policy throws a
@@ -42,13 +42,18 @@ public class CheckDatabaseHealthCommand extends AbstractDataSourceCommand {
 	private List<String> schemas = List.of();
 	/**
 	 * Names or {@code *} patterns of {@code schema.sequence}, {@code schema.table},
-	 * {@code schema.table.index} or {@code schema.table.column} to leave out.
+	 * {@code schema.table.index}, {@code schema.table.column} or, for the wraparound
+	 * rules, of a database to leave out.
 	 */
 	private List<String> excludeObjects = List.of();
 	/** Usage in percent from which a sequence is a warning. */
 	private BigDecimal warnAtPercent = HealthCheckOptions.DEFAULT_WARN_AT_PERCENT;
 	/** Usage in percent from which a sequence is an error. */
 	private BigDecimal errorAtPercent = HealthCheckOptions.DEFAULT_ERROR_AT_PERCENT;
+	/** Used transaction IDs in percent from which a database is a warning. */
+	private BigDecimal wraparoundWarnAtPercent = HealthCheckOptions.DEFAULT_WRAPAROUND_WARN_AT_PERCENT;
+	/** Used transaction IDs in percent from which a database is an error. */
+	private BigDecimal wraparoundErrorAtPercent = HealthCheckOptions.DEFAULT_WRAPAROUND_ERROR_AT_PERCENT;
 	/** Timeout of each catalog query. */
 	private Duration statementTimeout = HealthCheckOptions.DEFAULT_STATEMENT_TIMEOUT;
 	/** YAML policy file with the keys of {@code policy} at its root. */
@@ -83,7 +88,7 @@ public class CheckDatabaseHealthCommand extends AbstractDataSourceCommand {
 				throw new DiagnosticConfigurationException("Set the data source of the database to check.");
 			}
 			final HealthCheckOptions options = new HealthCheckOptions(rules, schemas, excludeObjects, warnAtPercent,
-					errorAtPercent, statementTimeout, policy());
+					errorAtPercent, wraparoundWarnAtPercent, wraparoundErrorAtPercent, statementTimeout, policy());
 			stage = "check";
 			final HealthCheckResult[] checked = new HealthCheckResult[1];
 			executeNoTranAndClose(getDataSource(), connection -> checked[0] = DatabaseHealthCheck.check(connection,

@@ -2,13 +2,13 @@
 
 [Documentation index](../README.md) · [Development index](README.md)
 
-Status: Phase 1 is implemented (2026-12-26); see the
-[user guide](../gradle-plugin/database-health.md). Later phases are proposals.
+Status: Phase 1 and the wraparound rules of Phase 2 are implemented (2026-12-26); see the
+[user guide](../gradle-plugin/database-health.md). The rest is a proposal.
 
 `checkDatabaseHealth` reads the catalog of a live database and reports states
 that tend to become an outage: sequences and identity columns that run out of
-values, and indexes that exist but are not used by the database. It changes
-nothing and never proposes to run a change itself.
+values, indexes that exist but are not used by the database, and PostgreSQL
+databases that approach transaction ID wraparound. It changes nothing and never proposes to run a change itself.
 
 Builds on the diagnostic model of [DDL risk diagnostics](ddl-risk-diagnostics-design.md)
 and the [schema drift match check](schema-drift-match-check-design.md).
@@ -39,8 +39,10 @@ Ruleset `sqlapp-health`, version 1. Rule IDs are never changed or reused.
 | `HLT003` | An index is invalid: a concurrent build, rebuild or drop did not finish | `ERROR` | Yes | Not applicable |
 | `HLT004` | An index is disabled | `WARNING` | Not applicable | Yes |
 | `HLT005` | The index of a partitioned table is incomplete: not every partition has an attached index | `INFO` | Yes | Not applicable |
+| `HLT006` | A database has used at least `wraparoundWarnAtPercent` of its transaction IDs or multixact IDs | `WARNING` | Yes | Not applicable |
+| `HLT007` | A database has used at least `wraparoundErrorAtPercent` of them | `ERROR` | Yes | Not applicable |
 
-The two thresholds are two rules because a `DiagnosticRule` has one default
+Two thresholds are two rules because a `DiagnosticRule` has one default
 severity, and a severity override or suppression applies to a rule: with one
 rule an override would give both levels the same severity. Only the more severe
 of the two is reported for one object.
@@ -116,6 +118,31 @@ reported.
 **SQL Server.** `sys.indexes.is_disabled = 1` on user tables and views. The reason
 says so when the index is clustered, because the table is then not accessible.
 
+## Transaction ID wraparound
+
+- **Measure.** The age of `pg_database.datfrozenxid` and `datminmxid` in percent of
+  2^31, the age at which old rows would seem to be in the future. The server stops
+  shortly before: from PostgreSQL 14 with 3 million IDs left.
+- **Every database of the server**, also `template0`: the oldest one stops the writes
+  of all. `schemas` does not apply, because a user who limits the schemas does not
+  mean to switch this off.
+- **One finding for one database.** Transaction and multixact IDs have the same cause
+  and the same remedy. The reason names those above the threshold, the facts have both.
+- **Defaults.** 50 and 75 percent, apart from the sequence thresholds because the
+  normal state differs: autovacuum acts from `autovacuum_freeze_max_age`, 200 million
+  or 9%. 75% is 1.61 billion, about `vacuum_failsafe_age` (1.6 billion), where VACUUM
+  of PostgreSQL 14 and later skips work that is not essential, such as index cleanup. 50% leaves
+  about one billion IDs to act.
+- **What to do.** The age alone does not help. The finding therefore lists the three
+  oldest tables of the connected database, and what is older than
+  `autovacuum_freeze_max_age` and so holds the cleanup back: sessions, prepared
+  transactions and replication slots. A session that runs VACUUM is left out, because
+  ending it would make the state worse. Names of prepared transactions and slots are in
+  the report; users and statements are not. Every user can read
+  the ages, also of the sessions of others (checked on 10, 14 and 18.4).
+- **Not checked.** The space of multixact members, and settings of single tables such as
+  `autovacuum_freeze_max_age`.
+
 ## Completeness
 
 | Situation | Result |
@@ -160,9 +187,11 @@ checkDatabaseHealth {
 |---|---|---|
 | `rules` | every rule the database supports | Rule IDs to check |
 | `schemas` | every user schema | Schema names or `*` patterns |
-| `excludeObjects` | none | Names or `*` patterns of `schema.sequence`, `schema.table` or `schema.table.index` (or `.column`) |
+| `excludeObjects` | none | Names or `*` patterns of `schema.sequence`, `schema.table` or `schema.table.index` (or `.column`), or of a database for the wraparound rules |
 | `warnAtPercent` | `70` | Threshold of `HLT001` |
 | `errorAtPercent` | `85` | Threshold of `HLT002`; greater than `warnAtPercent`, at most 100 |
+| `wraparoundWarnAtPercent` | `50` | Threshold of `HLT006` |
+| `wraparoundErrorAtPercent` | `75` | Threshold of `HLT007`; greater than `wraparoundWarnAtPercent`, at most 100 |
 | `policyFile` | none | YAML policy with severity overrides, suppressions and failure conditions, as for `checkSchemaDrift` |
 | `failOnSeverity` | `ERROR` | `INFO`, `WARNING`, `ERROR` or `NONE` |
 | `failOnIndeterminate` | `true` | See [Completeness](#completeness) |
@@ -191,7 +220,7 @@ No module dependency is added.
 ## Phases
 
 1. `HLT001` to `HLT005` on PostgreSQL and SQL Server.
-2. PostgreSQL transaction ID wraparound first; then constraints that are not
+2. `HLT006` and `HLT007` on PostgreSQL are implemented. Next: constraints that are not
    validated, kept apart from constraints that are not enforced on purpose; MySQL
    and Oracle.
 
@@ -209,6 +238,10 @@ line of a file to point at.
 - Command: reports are written before a policy failure; invalid settings.
 - Docker: PostgreSQL 10, 11, 16 and 18, SQL Server 2017 and 2022, each with a user
   without the privileges, and a concurrent build in progress.
+- Docker, wraparound: PostgreSQL 10, 14 and 18.4. `pg_resetwal` moves the next IDs forward
+  to 56% and 79%; a second server has an old session, prepared transaction and
+  replication slot. In both the described action resolves the finding. A standby is not
+  tested.
 
 ## Sources
 
@@ -218,7 +251,8 @@ Checked on 2026-12-26:
   [pg_index](https://www.postgresql.org/docs/current/catalog-pg-index.html),
   [CREATE INDEX](https://www.postgresql.org/docs/current/sql-createindex.html),
   [progress reporting](https://www.postgresql.org/docs/current/progress-reporting.html),
-  [explicit locking](https://www.postgresql.org/docs/current/explicit-locking.html)
+  [explicit locking](https://www.postgresql.org/docs/current/explicit-locking.html),
+  [preventing wraparound failures](https://www.postgresql.org/docs/current/routine-vacuuming.html#VACUUM-FOR-WRAPAROUND)
 - SQL Server: [sys.sequences](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-sequences-transact-sql),
   [sys.identity_columns](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-identity-columns-transact-sql),
   [metadata visibility](https://learn.microsoft.com/en-us/sql/relational-databases/security/metadata-visibility-configuration),

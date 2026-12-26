@@ -63,7 +63,7 @@ use a plugin release that contains the tasks you need.
 | [Java schema declarations](java-schema.md) | Declare tables with annotated Java classes and generate reviewed change SQL |
 | [Column rename declarations](column-renames.md) | Declare intended column renames so diff SQL and risk diagnostics distinguish renames from drop+add |
 | [Partition maintenance](partition-maintenance.md) | Date partition policies, planning, applying missing partitions, run records, and cron use |
-| [Database health check](database-health.md) | Read-only check of a live PostgreSQL or SQL Server database for sequences running out and unusable indexes |
+| [Database health check](database-health.md) | Read-only check of a live PostgreSQL or SQL Server database for sequences running out, unusable indexes and transaction ID wraparound |
 | [Index usage report](index-usage.md) | Read-only report of duplicate, redundant and unused indexes of a live PostgreSQL, SQL Server, MySQL, MariaDB or Oracle database |
 | [Slow query report](slow-query-report.md) | Read-only JSON and HTML slow query reports from PostgreSQL `pg_stat_statements`, MySQL statement digests, the Oracle shared pool and SQL Server Query Store |
 

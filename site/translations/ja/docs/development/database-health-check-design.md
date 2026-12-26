@@ -2,12 +2,12 @@
 
 [ドキュメント索引](../README.md) · [開発者向け索引](README.md)
 
-状態: フェーズ 1 は実装済みです(2026-12-26)。[利用者向けガイド](../gradle-plugin/database-health.md)を
-参照してください。以降のフェーズは提案です。
+状態: フェーズ 1 と、フェーズ 2 の周回のルールは実装済みです(2026-12-26)。[利用者向けガイド](../gradle-plugin/database-health.md)を
+参照してください。残りは提案です。
 
 `checkDatabaseHealth` は、稼働中のデータベースのカタログを読み、障害につながりやすい状態を報告します。
-対象は、値を使い切りつつあるシーケンスと IDENTITY 列、および存在しているのにデータベースが使っていない
-索引です。何も変更せず、変更の実行を自分から提案することもありません。
+対象は、値を使い切りつつあるシーケンスと IDENTITY 列、存在しているのにデータベースが使っていない索引、
+およびトランザクション ID の周回が近い PostgreSQL のデータベースです。何も変更せず、変更の実行を自分から提案することもありません。
 
 [DDL リスク診断](ddl-risk-diagnostics-design.md)の診断モデルと、
 [スキーマドリフトの一致検査](schema-drift-match-check-design.md)を土台にします。
@@ -35,6 +35,8 @@
 | `HLT003` | 索引が無効(invalid)。並行での作成、再構築、削除が完了しなかった | `ERROR` | 対応 | 該当なし |
 | `HLT004` | 索引が無効化(disabled)されている | `WARNING` | 該当なし | 対応 |
 | `HLT005` | パーティションテーブルの索引が未完成。アタッチされた索引がないパーティションがある | `INFO` | 対応 | 該当なし |
+| `HLT006` | データベースがトランザクション ID またはマルチトランザクション ID の `wraparoundWarnAtPercent` 以上を使っている | `WARNING` | 対応 | 該当なし |
+| `HLT007` | 同じく `wraparoundErrorAtPercent` 以上を使っている | `ERROR` | 対応 | 該当なし |
 
 しきい値 2 つを 2 つのルールにしたのは、`DiagnosticRule` の既定の重大度が 1 つで、重大度の上書きや抑止が
 ルール単位で効くためです。1 つのルールにすると、上書きで両方の段階が同じ重大度になります。1 つの
@@ -93,6 +95,26 @@ IDENTITY 値を `long` で持つため、最後の値を払い出した `bigint`
 **SQL Server。** ユーザーテーブルとビューの `sys.indexes.is_disabled = 1` です。クラスター化索引の場合は
 テーブルにアクセスできなくなるので、理由にその旨を書きます。
 
+## トランザクション ID の周回 {#transaction-id-wraparound}
+
+- **測る値。** `pg_database.datfrozenxid` と `datminmxid` の経過を、2^31 に対する割合で表します。2^31 は、古い行が
+  未来のものに見え始める経過です。サーバーはその少し前に止まります。PostgreSQL 14 以降では、残り 300 万です。
+- **サーバーの全データベース。** `template0` も含みます。最も古い 1 つが、全体の書き込みを止めるからです。
+  `schemas` は適用しません。スキーマを絞った利用者が、この検査を止めるつもりとは考えにくいためです。
+- **データベースごとに検出結果は 1 つ。** トランザクション ID とマルチトランザクション ID は、原因も対処も同じ
+  です。理由にはしきい値を超えた方を、事実には両方を載せます。
+- **既定値。** 50% と 75% です。正常な状態が違うので、シーケンスのしきい値とは分けます。自動バキュームは
+  `autovacuum_freeze_max_age`(2 億、約 9%)から働きます。75% は 16.1 億で、`vacuum_failsafe_age`(16 億)と
+  ほぼ同じです。PostgreSQL 14 以降の VACUUM は、ここから索引の掃除など、必須でない処理を省きます。50% なら、対処に使える ID が
+  約 10 億残っています。
+- **対処の手がかり。** 経過だけでは対処できません。そこで、接続中のデータベースで最も古い 3 つのテーブルと、
+  `autovacuum_freeze_max_age` より古く、回収を妨げているものを載せます。後者はセッション、準備済み
+  トランザクション、レプリケーションスロットです。VACUUM を実行中のセッションは除きます。終了させると状態が
+  悪化するからです。準備済みトランザクションとスロットの名前はレポートに載りますが、ユーザーと文は載りません。
+  経過は、他人のセッションの分も含めて誰でも読めます(10、14、18.4 で確認)。
+- **検査しないもの。** マルチトランザクションのメンバー領域と、`autovacuum_freeze_max_age` などのテーブル単位の
+  設定です。
+
 ## 完全性 {#completeness}
 
 | 状況 | 結果 |
@@ -133,9 +155,11 @@ checkDatabaseHealth {
 |---|---|---|
 | `rules` | そのデータベースが対応する全ルール | 検査するルール ID |
 | `schemas` | 全ユーザースキーマ | スキーマ名または `*` を使うパターン |
-| `excludeObjects` | なし | `schema.sequence`、`schema.table`、`schema.table.index`(または `.column`)の名前か `*` を使うパターン |
+| `excludeObjects` | なし | `schema.sequence`、`schema.table`、`schema.table.index`(または `.column`)の名前か `*` を使うパターン。周回のルールではデータベースの名前 |
 | `warnAtPercent` | `70` | `HLT001` のしきい値 |
 | `errorAtPercent` | `85` | `HLT002` のしきい値。`warnAtPercent` より大きく 100 以下 |
+| `wraparoundWarnAtPercent` | `50` | `HLT006` のしきい値 |
+| `wraparoundErrorAtPercent` | `75` | `HLT007` のしきい値。`wraparoundWarnAtPercent` より大きく 100 以下 |
 | `policyFile` | なし | 重大度の上書き、抑止、失敗条件を書く YAML のポリシー。`checkSchemaDrift` と同じ形式 |
 | `failOnSeverity` | `ERROR` | `INFO`、`WARNING`、`ERROR`、`NONE` のいずれか |
 | `failOnIndeterminate` | `true` | [完全性](#completeness)を参照 |
@@ -162,7 +186,7 @@ checkDatabaseHealth {
 ## フェーズ {#phases}
 
 1. PostgreSQL と SQL Server の `HLT001` から `HLT005`。
-2. 最初に PostgreSQL のトランザクション ID の周回。次に、検証されていない制約(意図して強制していない制約とは
+2. PostgreSQL の `HLT006` と `HLT007` は実装済み。次は、検証されていない制約(意図して強制していない制約とは
    区別する)、MySQL と Oracle。
 
 重複、冗長、未使用の索引は、この検査のルールではなく、独立した
@@ -178,6 +202,9 @@ checkDatabaseHealth {
 - コマンド: ポリシーの失敗より前にレポートを書くこと。誤った設定。
 - Docker: PostgreSQL 10、11、16、18 と SQL Server 2017、2022。それぞれ権限のないユーザーでも試し、並行作成の
   実行中も試す。
+- Docker での周回: PostgreSQL 10、14、18.4。`pg_resetwal` で次の ID を 56% と 79% まで進める。別のサーバーでは、
+  古いセッション、準備済みトランザクション、レプリケーションスロットを残す。どちらでも、記載した対処で検出が
+  なくなる。スタンバイは試していない。
 
 ## 出典 {#sources}
 
@@ -187,7 +214,8 @@ checkDatabaseHealth {
   [pg_index](https://www.postgresql.org/docs/current/catalog-pg-index.html),
   [CREATE INDEX](https://www.postgresql.org/docs/current/sql-createindex.html),
   [progress reporting](https://www.postgresql.org/docs/current/progress-reporting.html),
-  [explicit locking](https://www.postgresql.org/docs/current/explicit-locking.html)
+  [explicit locking](https://www.postgresql.org/docs/current/explicit-locking.html),
+  [preventing wraparound failures](https://www.postgresql.org/docs/current/routine-vacuuming.html#VACUUM-FOR-WRAPAROUND)
 - SQL Server: [sys.sequences](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-sequences-transact-sql),
   [sys.identity_columns](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-identity-columns-transact-sql),
   [metadata visibility](https://learn.microsoft.com/en-us/sql/relational-databases/security/metadata-visibility-configuration),

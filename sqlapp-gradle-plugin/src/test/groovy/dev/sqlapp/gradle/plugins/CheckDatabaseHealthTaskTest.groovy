@@ -26,6 +26,8 @@ class CheckDatabaseHealthTaskTest extends AbstractTaskTest {
 		assertEquals(defaults.rules, command.rules)
 		assertEquals(defaults.warnAtPercent, command.warnAtPercent)
 		assertEquals(defaults.errorAtPercent, command.errorAtPercent)
+		assertEquals(defaults.wraparoundWarnAtPercent, command.wraparoundWarnAtPercent)
+		assertEquals(defaults.wraparoundErrorAtPercent, command.wraparoundErrorAtPercent)
 		assertEquals(defaults.statementTimeout, command.statementTimeout)
 		assertNull(command.failOnIndeterminate)
 		assertNull(command.reportFile)
@@ -39,6 +41,8 @@ class CheckDatabaseHealthTaskTest extends AbstractTaskTest {
 		task.excludeObjects = ["app.legacy_*"]
 		task.warnAtPercent = 60
 		task.errorAtPercent = 82.5
+		task.wraparoundWarnAtPercent = 30
+		task.wraparoundErrorAtPercent = 45.5
 		task.statementTimeout = "PT5S"
 		task.failOnSeverity = "WARNING"
 		task.failOnIndeterminate = false
@@ -51,6 +55,8 @@ class CheckDatabaseHealthTaskTest extends AbstractTaskTest {
 		assertEquals(["app.legacy_*"], command.excludeObjects)
 		assertEquals(new BigDecimal("60"), command.warnAtPercent)
 		assertEquals(new BigDecimal("82.5"), command.errorAtPercent)
+		assertEquals(new BigDecimal("30"), command.wraparoundWarnAtPercent)
+		assertEquals(new BigDecimal("45.5"), command.wraparoundErrorAtPercent)
 		assertEquals(Duration.ofSeconds(5), command.statementTimeout)
 		assertEquals("WARNING", command.failOnSeverity)
 		assertFalse(command.failOnIndeterminate)

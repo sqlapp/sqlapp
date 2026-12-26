@@ -30,7 +30,8 @@ class DatabaseHealthCheckTest {
 	private static final class Reader implements HealthCatalogReader {
 		private final List<SequenceState> sequences = new ArrayList<>();
 		private final List<IndexState> indexes = new ArrayList<>();
-		private Set<String> supported = Set.of("HLT001", "HLT002", "HLT003", "HLT005");
+		private final List<WraparoundState> databases = new ArrayList<>();
+		private Set<String> supported = Set.of("HLT001", "HLT002", "HLT003", "HLT005", "HLT006", "HLT007");
 		private String incomplete;
 
 		@Override
@@ -46,6 +47,19 @@ class DatabaseHealthCheckTest {
 		@Override
 		public CatalogRead<IndexState> readIndexes(final Connection connection, final int timeoutSeconds) {
 			return new CatalogRead<>(indexes, List.of("indexes"), incomplete);
+		}
+
+		@Override
+		public CatalogRead<WraparoundState> readWraparound(final Connection connection, final int timeoutSeconds) {
+			return new CatalogRead<>(databases, List.of("databases"), incomplete);
+		}
+
+		private Reader database(final String name, final long transactionAge, final long multixactAge) {
+			databases.add(new WraparoundState(new DiagnosticTarget(null, null, "DATABASE", null, name),
+					List.of(new WraparoundState.Counter("transaction IDs", "transactionId", transactionAge, 1000, 200),
+							new WraparoundState.Counter("multixact IDs", "multixactId", multixactAge, 1000, 400)),
+					"Oldest tables: t."));
+			return this;
 		}
 
 		private Reader sequence(final String schema, final String name, final Integer next) {
@@ -65,7 +79,7 @@ class DatabaseHealthCheckTest {
 	private static HealthCheckOptions options(final List<String> rules, final List<String> schemas,
 			final List<String> excludes, final DiagnosticPolicy policy) {
 		return new HealthCheckOptions(rules, schemas, excludes, BigDecimal.valueOf(70), BigDecimal.valueOf(85),
-				Duration.ofSeconds(1), policy);
+				BigDecimal.valueOf(50), BigDecimal.valueOf(75), Duration.ofSeconds(1), policy);
 	}
 
 	private static HealthCheckResult check(final Reader reader, final HealthCheckOptions options) throws Exception {
@@ -118,7 +132,7 @@ class DatabaseHealthCheckTest {
 		reader.incomplete = "hidden";
 		final HealthCheckResult result = check(reader, HealthCheckOptions.DEFAULT);
 		assertEquals(List.of("HLT002 seen"), ids(result));
-		assertEquals(4, result.indeterminate().size());
+		assertEquals(6, result.indeterminate().size());
 		assertTrue(result.coverage().stream().filter(item -> !item.ruleId().equals("HLT004"))
 				.allMatch(item -> item.status() == HealthRuleCoverage.Status.INCOMPLETE));
 	}
@@ -131,6 +145,37 @@ class DatabaseHealthCheckTest {
 		assertEquals(List.of("HLT003 bad", "HLT005 part"), ids(result));
 		assertEquals(DiagnosticSeverity.INFO, result.findings().get(1).effectiveSeverity());
 		assertEquals(1, result.indeterminate().size());
+	}
+
+	@Test
+	void wraparound() throws Exception {
+		final Reader reader = new Reader().database("low", 499, 0).database("warn", 500, 0).database("error", 0, 750)
+				.database("both", 600, 800).database("gone", 1200, 0);
+		final HealthCheckResult result = check(reader, HealthCheckOptions.DEFAULT);
+		assertEquals(List.of("HLT006 warn", "HLT007 error", "HLT007 both", "HLT007 gone"), ids(result));
+		assertFalse(result.policyPassed());
+		final DiagnosticFinding warn = result.findings().getFirst();
+		assertEquals("50.00% of the transaction IDs are used; 500 left before wraparound, and the server refuses new "
+				+ "ones shortly before that. Autovacuum has had to clean up since an age of 200, so it is blocked or "
+				+ "cannot keep up. Oldest tables: t.", warn.reason());
+		assertEquals("500", warn.provenance().get("transactionIdAge"));
+		assertEquals("0.00", warn.provenance().get("multixactIdUsedPercent"));
+		final String both = result.findings().get(2).reason();
+		assertTrue(both.contains("60.00% of the transaction IDs") && both.contains("80.00% of the multixact IDs"), both);
+		assertEquals(5, result.coverage().getLast().checkedObjects());
+	}
+
+	/** A setting for the objects of a schema must not switch off the wraparound rules. */
+	@Test
+	void schemasDoNotApplyToDatabases() throws Exception {
+		final Reader reader = new Reader().sequence("app", "a", 1).database("db", 800, 0).database("other", 800, 0);
+		final HealthCheckResult result = check(reader,
+				options(List.of(), List.of("app"), List.of("other"), HealthCheckOptions.DEFAULT_POLICY));
+		assertEquals(List.of("HLT007 db"), ids(result));
+		assertTrue(result.configurationDiagnostics().isEmpty());
+		assertEquals(1, result.coverage().getLast().excludedObjects());
+		assertEquals(List.of("HLT006 db", "HLT006 other"), ids(check(reader,
+				options(List.of("HLT006"), List.of(), List.of(), HealthCheckOptions.DEFAULT_POLICY))));
 	}
 
 	@Test
@@ -193,10 +238,16 @@ class DatabaseHealthCheckTest {
 		for (final int[] pair : new int[][] { { 0, 85 }, { 85, 85 }, { 90, 85 }, { 70, 101 } }) {
 			assertThrows(DiagnosticConfigurationException.class,
 					() -> new HealthCheckOptions(List.of(), List.of(), List.of(), BigDecimal.valueOf(pair[0]),
-							BigDecimal.valueOf(pair[1]), Duration.ofSeconds(1), DiagnosticPolicy.DEFAULT));
+							BigDecimal.valueOf(pair[1]), BigDecimal.valueOf(50), BigDecimal.valueOf(75),
+							Duration.ofSeconds(1), DiagnosticPolicy.DEFAULT));
+			assertTrue(assertThrows(DiagnosticConfigurationException.class,
+					() -> new HealthCheckOptions(List.of(), List.of(), List.of(), BigDecimal.valueOf(70),
+							BigDecimal.valueOf(85), BigDecimal.valueOf(pair[0]), BigDecimal.valueOf(pair[1]),
+							Duration.ofSeconds(1), DiagnosticPolicy.DEFAULT)).getMessage()
+					.contains("wraparoundWarnAtPercent"));
 		}
 		assertThrows(DiagnosticConfigurationException.class,
 				() -> new HealthCheckOptions(List.of(), List.of(), List.of(), BigDecimal.ONE, BigDecimal.TEN,
-						Duration.ZERO, DiagnosticPolicy.DEFAULT));
+						BigDecimal.ONE, BigDecimal.TEN, Duration.ZERO, DiagnosticPolicy.DEFAULT));
 	}
 }

@@ -36,8 +36,16 @@ public final class HealthCheckRules {
 	public static final DiagnosticRule INCOMPLETE_PARTITIONED_INDEX = rule("HLT005", DiagnosticSeverity.INFO,
 			"Index of a partitioned table is not complete for every partition");
 
+	/** Age of the transaction IDs at or above the warning threshold. */
+	public static final DiagnosticRule WRAPAROUND_WARNING = rule("HLT006", DiagnosticSeverity.WARNING,
+			"Database is approaching transaction ID wraparound");
+
+	/** Age of the transaction IDs at or above the error threshold. */
+	public static final DiagnosticRule WRAPAROUND_ERROR = rule("HLT007", DiagnosticSeverity.ERROR,
+			"Database is close to transaction ID wraparound");
+
 	public static final List<DiagnosticRule> ALL = List.of(SEQUENCE_USAGE_WARNING, SEQUENCE_USAGE_ERROR, INVALID_INDEX,
-			DISABLED_INDEX, INCOMPLETE_PARTITIONED_INDEX);
+			DISABLED_INDEX, INCOMPLETE_PARTITIONED_INDEX, WRAPAROUND_WARNING, WRAPAROUND_ERROR);
 
 	private HealthCheckRules() {
 	}

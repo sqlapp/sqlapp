@@ -21,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import dev.sqlapp.data.db.health.HealthCheckOptions;
 import dev.sqlapp.data.db.health.HealthCheckResult;
+import dev.sqlapp.data.db.health.HealthCheckRules;
 import dev.sqlapp.data.db.health.HealthRuleCoverage;
 import dev.sqlapp.data.diagnostics.DiagnosticFinding;
 import dev.sqlapp.data.diagnostics.DiagnosticPolicy;
@@ -59,7 +60,7 @@ class CheckDatabaseHealthCommandTest {
 		command.setMarkdownReportFile(directory.resolve("health.md").toFile());
 		final HealthCheckCommandException failure = fail(command, FailureKind.POLICY_FAILED);
 		assertTrue(failure.getMessage().contains("no rule could be checked"), failure.getMessage());
-		assertEquals(5, failure.getResult().coverage().size());
+		assertEquals(HealthCheckRules.ALL.size(), failure.getResult().coverage().size());
 		final String json = Files.readString(directory.resolve("health.json"));
 		assertTrue(json.contains("UNSUPPORTED"));
 		assertFalse(json.contains("jdbc:hsqldb"));
@@ -116,11 +117,12 @@ class CheckDatabaseHealthCommandTest {
 				List.of(new RuleEvaluation("HLT002", 1, "S2", RuleOutcome.INDETERMINATE,
 						EvidenceMethod.DATABASE_CATALOG, List.of(), "rows can be hidden")),
 				List.of(finding), List.of(), new HealthCheckOptions(List.of(), List.of(), List.of(),
-						BigDecimal.valueOf(70), BigDecimal.valueOf(85), Duration.ofSeconds(5),
+						BigDecimal.valueOf(70), BigDecimal.valueOf(85), BigDecimal.valueOf(50), BigDecimal.valueOf(75),
+						Duration.ofSeconds(5),
 						HealthCheckOptions.DEFAULT_POLICY),
 				new DiagnosticPolicy.PolicyEvaluation(false, List.of("1 finding")));
 		final String json = HealthCheckReport.toJson(result, Instant.EPOCH);
-		for (final String text : List.of("\"usedPercent\" : \"90.00\"", "\"excludedObjects\" : 1", "rows can be hidden",
+		for (final String text : List.of("\"usedPercent\" : \"90.00\"", "\"excludedObjects\" : 1", "\"wraparoundWarnAtPercent\" : \"50\"", "rows can be hidden",
 				"reportFingerprint")) {
 			assertTrue(json.contains(text), json);
 		}

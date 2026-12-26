@@ -30,6 +30,14 @@ public final class CatalogObjectScope {
 		this.excludes = patterns(excludeObjects);
 	}
 
+	/**
+	 * Whether an object that belongs to no schema, such as a database, is not
+	 * excluded. {@code schemas} does not apply to it.
+	 */
+	public boolean includesWithoutSchema(final DiagnosticTarget target) {
+		return !matches(excludes, target.name());
+	}
+
 	/** Whether the object is in a selected schema and not excluded. */
 	public boolean includes(final DiagnosticTarget target) {
 		final String schema = target.schema() == null ? "" : target.schema();

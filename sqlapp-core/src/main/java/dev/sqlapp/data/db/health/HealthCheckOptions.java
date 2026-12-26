@@ -24,11 +24,14 @@ import dev.sqlapp.data.diagnostics.DiagnosticPolicy;
  *                         {@code schema.table.column}
  * @param warnAtPercent    threshold of {@code HLT001}
  * @param errorAtPercent   threshold of {@code HLT002}
+ * @param wraparoundWarnAtPercent  threshold of {@code HLT006}
+ * @param wraparoundErrorAtPercent threshold of {@code HLT007}
  * @param statementTimeout timeout of each catalog query
  * @param policy           failure conditions, severities and suppressions
  */
 public record HealthCheckOptions(List<String> rules, List<String> schemas, List<String> excludeObjects,
-		BigDecimal warnAtPercent, BigDecimal errorAtPercent, Duration statementTimeout, DiagnosticPolicy policy) {
+		BigDecimal warnAtPercent, BigDecimal errorAtPercent, BigDecimal wraparoundWarnAtPercent,
+		BigDecimal wraparoundErrorAtPercent, Duration statementTimeout, DiagnosticPolicy policy) {
 
 	/**
 	 * Policy of this check when nothing is set: unlike
@@ -43,10 +46,16 @@ public record HealthCheckOptions(List<String> rules, List<String> schemas, List<
 
 	public static final BigDecimal DEFAULT_ERROR_AT_PERCENT = BigDecimal.valueOf(85);
 
+	public static final BigDecimal DEFAULT_WRAPAROUND_WARN_AT_PERCENT = BigDecimal.valueOf(50);
+
+	/** About the age at which PostgreSQL 14 and later starts its failsafe. */
+	public static final BigDecimal DEFAULT_WRAPAROUND_ERROR_AT_PERCENT = BigDecimal.valueOf(75);
+
 	public static final Duration DEFAULT_STATEMENT_TIMEOUT = Duration.ofSeconds(60);
 
 	public static final HealthCheckOptions DEFAULT = new HealthCheckOptions(List.of(), List.of(), List.of(),
-			DEFAULT_WARN_AT_PERCENT, DEFAULT_ERROR_AT_PERCENT, DEFAULT_STATEMENT_TIMEOUT, DEFAULT_POLICY);
+			DEFAULT_WARN_AT_PERCENT, DEFAULT_ERROR_AT_PERCENT, DEFAULT_WRAPAROUND_WARN_AT_PERCENT,
+			DEFAULT_WRAPAROUND_ERROR_AT_PERCENT, DEFAULT_STATEMENT_TIMEOUT, DEFAULT_POLICY);
 
 	/**
 	 * @throws DiagnosticConfigurationException for an unknown rule, a blank pattern,
@@ -57,8 +66,6 @@ public record HealthCheckOptions(List<String> rules, List<String> schemas, List<
 		rules = List.copyOf(rules);
 		schemas = List.copyOf(schemas);
 		excludeObjects = List.copyOf(excludeObjects);
-		Objects.requireNonNull(warnAtPercent, "warnAtPercent");
-		Objects.requireNonNull(errorAtPercent, "errorAtPercent");
 		Objects.requireNonNull(statementTimeout, "statementTimeout");
 		Objects.requireNonNull(policy, "policy");
 		for (final String id : rules) {
@@ -70,17 +77,25 @@ public record HealthCheckOptions(List<String> rules, List<String> schemas, List<
 		if (schemas.stream().anyMatch(String::isBlank) || excludeObjects.stream().anyMatch(String::isBlank)) {
 			throw new DiagnosticConfigurationException("schemas and excludeObjects must not contain a blank name");
 		}
-		if (warnAtPercent.signum() <= 0 || warnAtPercent.compareTo(errorAtPercent) >= 0
-				|| errorAtPercent.compareTo(BigDecimal.valueOf(100)) > 0) {
-			throw new DiagnosticConfigurationException(
-					"The thresholds must satisfy 0 < warnAtPercent < errorAtPercent <= 100: warnAtPercent "
-							+ warnAtPercent.toPlainString() + ", errorAtPercent " + errorAtPercent.toPlainString());
-		}
+		checkThresholds("warnAtPercent", warnAtPercent, "errorAtPercent", errorAtPercent);
+		checkThresholds("wraparoundWarnAtPercent", wraparoundWarnAtPercent, "wraparoundErrorAtPercent",
+				wraparoundErrorAtPercent);
 		if (statementTimeout.isZero() || statementTimeout.isNegative()
 				|| statementTimeout.compareTo(Duration.ofSeconds(Integer.MAX_VALUE)) > 0) {
 			throw new DiagnosticConfigurationException("statementTimeout must be positive: " + statementTimeout);
 		}
 		policy.validate(HealthCheckRules.ALL);
+	}
+
+	private static void checkThresholds(final String warnName, final BigDecimal warn, final String errorName,
+			final BigDecimal error) {
+		Objects.requireNonNull(warn, warnName);
+		Objects.requireNonNull(error, errorName);
+		if (warn.signum() <= 0 || warn.compareTo(error) >= 0 || error.compareTo(BigDecimal.valueOf(100)) > 0) {
+			throw new DiagnosticConfigurationException("The thresholds must satisfy 0 < " + warnName + " < " + errorName
+					+ " <= 100: " + warnName + " " + warn.toPlainString() + ", " + errorName + " "
+					+ error.toPlainString());
+		}
 	}
 
 	/** Timeout for JDBC, rounded up to whole seconds. */

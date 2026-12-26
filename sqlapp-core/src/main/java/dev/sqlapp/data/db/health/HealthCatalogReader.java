@@ -26,4 +26,15 @@ public interface HealthCatalogReader {
 	 * @return the indexes of user tables
 	 */
 	CatalogRead<IndexState> readIndexes(Connection connection, int timeoutSeconds) throws SQLException;
+
+	/**
+	 * Called only when {@link #supportedRules()} has a wraparound rule.
+	 *
+	 * @param timeoutSeconds timeout of each statement; 0 for none
+	 * @return every database of the server
+	 */
+	default CatalogRead<WraparoundState> readWraparound(final Connection connection, final int timeoutSeconds)
+			throws SQLException {
+		throw new UnsupportedOperationException("The wraparound rules are not supported.");
+	}
 }

@@ -71,6 +71,8 @@ public final class HealthCheckReport {
 		settings.put("excludeObjects", result.options().excludeObjects());
 		settings.put("warnAtPercent", result.options().warnAtPercent().toPlainString());
 		settings.put("errorAtPercent", result.options().errorAtPercent().toPlainString());
+		settings.put("wraparoundWarnAtPercent", result.options().wraparoundWarnAtPercent().toPlainString());
+		settings.put("wraparoundErrorAtPercent", result.options().wraparoundErrorAtPercent().toPlainString());
 		settings.put("statementTimeout", result.options().statementTimeout().toString());
 		map.put("settings", settings);
 		map.put("policy", DdlRiskReport.policy(result.options().policy()));

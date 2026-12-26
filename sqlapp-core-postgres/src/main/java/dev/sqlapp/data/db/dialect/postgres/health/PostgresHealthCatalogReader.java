@@ -17,6 +17,7 @@ import dev.sqlapp.data.db.health.HealthCatalogReader;
 import dev.sqlapp.data.db.health.HealthCheckRules;
 import dev.sqlapp.data.db.health.IndexState;
 import dev.sqlapp.data.db.health.SequenceState;
+import dev.sqlapp.data.db.health.WraparoundState;
 import dev.sqlapp.data.db.metadata.SequenceNextValues;
 import dev.sqlapp.data.diagnostics.DiagnosticTarget;
 
@@ -68,7 +69,8 @@ public class PostgresHealthCatalogReader implements HealthCatalogReader {
 	@Override
 	public Set<String> supportedRules() {
 		return Set.of(HealthCheckRules.SEQUENCE_USAGE_WARNING.id(), HealthCheckRules.SEQUENCE_USAGE_ERROR.id(),
-				HealthCheckRules.INVALID_INDEX.id(), HealthCheckRules.INCOMPLETE_PARTITIONED_INDEX.id());
+				HealthCheckRules.INVALID_INDEX.id(), HealthCheckRules.INCOMPLETE_PARTITIONED_INDEX.id(),
+				HealthCheckRules.WRAPAROUND_WARNING.id(), HealthCheckRules.WRAPAROUND_ERROR.id());
 	}
 
 	// -------------------------------------------------------------- sequences
@@ -232,6 +234,104 @@ public class PostgresHealthCatalogReader implements HealthCatalogReader {
 			}
 		}
 		return states;
+	}
+
+	// ------------------------------------------------------------- wraparound
+
+	/** IDs are 32 bits wide and half of them are in the past. */
+	private static final long WRAPAROUND_AGE = 1L << 31;
+
+	/**
+	 * Every database of the server, also those that accept no connection: the oldest
+	 * one stops the writes of all.
+	 */
+	private static final String DATABASES = "SELECT d.datname, pg_catalog.age(d.datfrozenxid) AS xid_age, "
+			+ "pg_catalog.mxid_age(d.datminmxid) AS mxid_age, "
+			+ "d.datname = pg_catalog.current_database() AS connected, "
+			+ "pg_catalog.current_setting('autovacuum_freeze_max_age')::bigint AS xid_cleanup, "
+			+ "pg_catalog.current_setting('autovacuum_multixact_freeze_max_age')::bigint AS mxid_cleanup, "
+			+ "pg_catalog.pg_is_in_recovery() AS standby "
+			+ "FROM pg_catalog.pg_database d ORDER BY d.datname";
+
+	/** A TOAST table is shown as its table. Temporary tables count too. */
+	private static final String OLDEST_TABLES = "SELECT COALESCE(o.oid, c.oid)::regclass::text AS table_name, "
+			+ "MAX(GREATEST(pg_catalog.age(c.relfrozenxid), pg_catalog.mxid_age(c.relminmxid))) AS table_age "
+			+ "FROM pg_catalog.pg_class c LEFT JOIN pg_catalog.pg_class o ON o.reltoastrelid = c.oid AND c.relkind = 't' "
+			+ "WHERE c.relkind IN ('r', 'm', 't') AND c.relfrozenxid <> '0'::xid GROUP BY COALESCE(o.oid, c.oid) "
+			+ "ORDER BY table_age DESC, table_name LIMIT 3";
+
+	/**
+	 * What is so old that autovacuum cannot get below its own limit. A running VACUUM
+	 * is left out: it holds nothing back and must not be ended. The ages
+	 * of the sessions of other users are visible without a privilege.
+	 */
+	private static final String HOLDERS = "SELECT h.kind, h.name, h.datname, h.holder_age FROM ("
+			+ "SELECT 'session with process ID' AS kind, a.pid::text AS name, a.datname::text AS datname, "
+			+ "GREATEST(pg_catalog.age(a.backend_xmin), pg_catalog.age(a.backend_xid)) AS holder_age "
+			+ "FROM pg_catalog.pg_stat_activity a WHERE a.pid <> pg_catalog.pg_backend_pid() "
+			+ "AND a.pid NOT IN (SELECT v.pid FROM pg_catalog.pg_stat_progress_vacuum v) "
+			+ "UNION ALL SELECT 'prepared transaction', p.gid, p.database::text, pg_catalog.age(p.transaction) "
+			+ "FROM pg_catalog.pg_prepared_xacts p "
+			+ "UNION ALL SELECT 'replication slot', s.slot_name::text, NULL, "
+			+ "GREATEST(pg_catalog.age(s.xmin), pg_catalog.age(s.catalog_xmin)) FROM pg_catalog.pg_replication_slots s"
+			+ ") h WHERE h.holder_age > pg_catalog.current_setting('autovacuum_freeze_max_age')::bigint "
+			+ "ORDER BY h.holder_age DESC, h.kind, h.name";
+
+	private static final int LISTED_HOLDERS = 3;
+
+	private record Holder(String database, String text) {
+	}
+
+	@Override
+	public CatalogRead<WraparoundState> readWraparound(final Connection connection, final int timeoutSeconds)
+			throws SQLException {
+		final List<WraparoundState> states = new ArrayList<>();
+		try (Statement statement = connection.createStatement()) {
+			statement.setQueryTimeout(timeoutSeconds);
+			final List<String> tables = new ArrayList<>();
+			try (ResultSet rs = statement.executeQuery(OLDEST_TABLES)) {
+				while (rs.next()) {
+					tables.add(rs.getString("table_name") + " (age " + rs.getLong("table_age") + ")");
+				}
+			}
+			final List<Holder> holders = new ArrayList<>();
+			try (ResultSet rs = statement.executeQuery(HOLDERS)) {
+				while (rs.next()) {
+					holders.add(new Holder(rs.getString("datname"), rs.getString("kind") + " " + rs.getString("name")
+							+ " (age " + rs.getLong("holder_age") + ")"));
+				}
+			}
+			try (ResultSet rs = statement.executeQuery(DATABASES)) {
+				while (rs.next()) {
+					states.add(wraparound(rs, tables, holders));
+				}
+			}
+		}
+		return new CatalogRead<>(states, List.of("pg_database", "pg_class", "pg_stat_activity", "pg_prepared_xacts",
+				"pg_replication_slots"), null);
+	}
+
+	private static WraparoundState wraparound(final ResultSet rs, final List<String> tables,
+			final List<Holder> holders) throws SQLException {
+		final String database = rs.getString("datname");
+		final List<String> details = new ArrayList<>();
+		final List<String> held = holders.stream()
+				.filter(holder -> holder.database() == null || holder.database().equals(database)).map(Holder::text)
+				.limit(LISTED_HOLDERS).toList();
+		if (!held.isEmpty()) {
+			details.add("Held back by: " + String.join(", ", held) + ".");
+		}
+		details.add(rs.getBoolean("connected") ? "Oldest tables: " + String.join(", ", tables) + "."
+				: "Connect to this database to see its oldest tables.");
+		if (rs.getBoolean("standby")) {
+			details.add("This server is a standby: act on the primary.");
+		}
+		return new WraparoundState(new DiagnosticTarget(null, null, "DATABASE", null, database),
+				List.of(new WraparoundState.Counter("transaction IDs", "transactionId", rs.getLong("xid_age"),
+						WRAPAROUND_AGE, rs.getLong("xid_cleanup")),
+						new WraparoundState.Counter("multixact IDs", "multixactId", rs.getLong("mxid_age"),
+								WRAPAROUND_AGE, rs.getLong("mxid_cleanup"))),
+				String.join(" ", details));
 	}
 
 	static IndexState.Status status(final boolean valid, final String relkind, final boolean building,

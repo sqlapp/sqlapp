@@ -5,7 +5,9 @@ tend to become an outage:
 
 - sequences and identity columns that run out of values,
 - indexes that exist but are not used by the database, because a concurrent build
-  failed or the index is disabled.
+  failed or the index is disabled,
+- PostgreSQL databases that approach transaction ID wraparound, where the server
+  refuses every write.
 
 It only reads catalog views. It changes nothing and is separate from
 `planMaintenance` and `applyMaintenance`.
@@ -47,6 +49,8 @@ written before the task fails. They never contain the connection URL or the user
 | `HLT003` | An index is invalid because a concurrent operation did not finish | `ERROR` | PostgreSQL |
 | `HLT004` | An index is disabled | `WARNING` | SQL Server |
 | `HLT005` | The index of a partitioned table is not attached for every partition | `INFO` | PostgreSQL |
+| `HLT006` | At least `wraparoundWarnAtPercent` of the transaction IDs or multixact IDs are used | `WARNING` | PostgreSQL |
+| `HLT007` | At least `wraparoundErrorAtPercent` of them are used | `ERROR` | PostgreSQL |
 
 The limit of a sequence is the narrowest of its own range and the types of the
 columns that it fills. A `bigint` sequence that fills an `integer` column is
@@ -57,15 +61,33 @@ says so.
 
 An index that another session is building is not reported.
 
+### Transaction ID wraparound
+
+PostgreSQL normally prevents wraparound by itself: autovacuum cleans up a table from
+an age of `autovacuum_freeze_max_age`, 200 million by default, which is about 9%. A
+database that reaches 50% therefore shows that autovacuum is blocked or cannot keep
+up. The finding names what to look at:
+
+- the three oldest tables of the connected database, also temporary tables that a
+  crashed session left behind,
+- old transactions, prepared transactions and replication slots that hold the cleanup
+  back.
+
+One run checks every database of the server, because one old database stops the writes
+of all. Run the task on the reported database to see its tables. `schemas` does not
+apply to these rules; leave out a database by its name in `excludeObjects`.
+
 ## Settings
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `rules` | every rule the database supports | Rule IDs to check. A named rule that the database does not support fails the task |
 | `schemas` | every user schema | Schema names or `*` patterns |
-| `excludeObjects` | none | Names or `*` patterns of `schema.sequence`, `schema.table`, `schema.table.index` or `schema.table.column` |
+| `excludeObjects` | none | Names or `*` patterns of `schema.sequence`, `schema.table`, `schema.table.index` or `schema.table.column`, or of a database for `HLT006` and `HLT007` |
 | `warnAtPercent` | `70` | Threshold of `HLT001` |
 | `errorAtPercent` | `85` | Threshold of `HLT002`; greater than `warnAtPercent`, at most 100 |
+| `wraparoundWarnAtPercent` | `50` | Threshold of `HLT006`, in percent of 2,147,483,648 IDs |
+| `wraparoundErrorAtPercent` | `75` | Threshold of `HLT007`; greater than `wraparoundWarnAtPercent`, at most 100 |
 | `failOnSeverity` | `ERROR` | `INFO`, `WARNING`, `ERROR` or `NONE` |
 | `failOnIndeterminate` | `true` | Fail when something could not be checked |
 | `policyFile` | none | YAML policy with severity overrides, suppressions and failure conditions, as for [`checkSchemaDrift`](schema-drift.md) |
@@ -82,7 +104,7 @@ default, unlike in `checkSchemaDrift` and `diagnoseDdlRisk`.
 
 - **PostgreSQL:** the last value of a sequence needs `SELECT` or `USAGE` on the
   sequence. The role `pg_read_all_data` (PostgreSQL 14 and later) covers every
-  sequence. Indexes need no privilege.
+  sequence. Indexes and the wraparound rules need no privilege.
 - **SQL Server:** the catalog views leave out objects that the user may not see,
   without an error. Grant `VIEW DEFINITION` on the database; no other privilege is
   needed.

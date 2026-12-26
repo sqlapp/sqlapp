@@ -10,7 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.Predicate;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.diagnostics.ConfigurationDiagnostic;
@@ -26,8 +26,8 @@ import dev.sqlapp.data.diagnostics.VerificationStatus;
 
 /**
  * Read-only preventive check of a live database: sequences and identity columns
- * that run out of values, and indexes that the database does not use. It reads
- * catalog views only, never table data, and changes nothing.
+ * that run out of values, indexes that the database does not use, and transaction
+ * ID wraparound. It reads catalog views only, never table data, and changes nothing.
  *
  * <pre>
  * HealthCheckResult result = DatabaseHealthCheck.check(connection, dialect, HealthCheckOptions.DEFAULT);
@@ -48,6 +48,9 @@ public final class DatabaseHealthCheck {
 
 	private static final List<DiagnosticRule> INDEX_RULES = List.of(HealthCheckRules.INVALID_INDEX,
 			HealthCheckRules.DISABLED_INDEX, HealthCheckRules.INCOMPLETE_PARTITIONED_INDEX);
+
+	private static final List<DiagnosticRule> WRAPAROUND_RULES = List.of(HealthCheckRules.WRAPAROUND_WARNING,
+			HealthCheckRules.WRAPAROUND_ERROR);
 
 	private final HealthCheckOptions options;
 	private final List<HealthRuleCoverage> coverage = new ArrayList<>();
@@ -88,16 +91,23 @@ public final class DatabaseHealthCheck {
 		final Set<String> supported = reader == null ? Set.of() : reader.supportedRules();
 		final List<DiagnosticRule> sequenceRules = active(SEQUENCE_RULES, supported);
 		final List<DiagnosticRule> indexRules = active(INDEX_RULES, supported);
+		final List<DiagnosticRule> wraparoundRules = active(WRAPAROUND_RULES, supported);
 		final int timeout = options.timeoutSeconds();
 		if (!sequenceRules.isEmpty()) {
 			final CatalogRead<SequenceState> read = reader.readSequences(connection, timeout);
-			final List<SequenceState> selected = select(read, SequenceState::target, sequenceRules);
+			final List<SequenceState> selected = select(read, state -> scope.includes(state.target()), sequenceRules);
 			selected.forEach(state -> checkSequence(state, sequenceRules));
 		}
 		if (!indexRules.isEmpty()) {
 			final CatalogRead<IndexState> read = reader.readIndexes(connection, timeout);
-			final List<IndexState> selected = select(read, IndexState::target, indexRules);
+			final List<IndexState> selected = select(read, state -> scope.includes(state.target()), indexRules);
 			selected.forEach(state -> checkIndex(state, indexRules));
+		}
+		if (!wraparoundRules.isEmpty()) {
+			final CatalogRead<WraparoundState> read = reader.readWraparound(connection, timeout);
+			final List<WraparoundState> selected = select(read, state -> scope.includesWithoutSchema(state.target()),
+					wraparoundRules);
+			selected.forEach(state -> checkWraparound(state, wraparoundRules));
 		}
 		coverage.sort(java.util.Comparator.comparing(HealthRuleCoverage::ruleId));
 
@@ -106,6 +116,8 @@ public final class DatabaseHealthCheck {
 		if (!sequenceRules.isEmpty() || !indexRules.isEmpty()) {
 			unmatched(scope.unmatchedSchemas(), UNMATCHED_SCHEMA, DiagnosticSeverity.WARNING, "schemas entry matched no checked object: ",
 					diagnostics);
+		}
+		if (!sequenceRules.isEmpty() || !indexRules.isEmpty() || !wraparoundRules.isEmpty()) {
 			unmatched(scope.unmatchedExcludes(), UNUSED_EXCLUDE, DiagnosticSeverity.INFO, "excludeObjects entry matched nothing: ",
 					diagnostics);
 		}
@@ -152,9 +164,9 @@ public final class DatabaseHealthCheck {
 		return active;
 	}
 
-	private <T> List<T> select(final CatalogRead<T> read, final Function<T, DiagnosticTarget> target,
+	private <T> List<T> select(final CatalogRead<T> read, final Predicate<T> inScope,
 			final List<DiagnosticRule> rules) {
-		final List<T> selected = read.objects().stream().filter(object -> scope.includes(target.apply(object))).toList();
+		final List<T> selected = read.objects().stream().filter(inScope).toList();
 		final int excluded = read.objects().size() - selected.size();
 		String database = null;
 		for (final DiagnosticRule rule : rules) {
@@ -238,6 +250,44 @@ public final class DatabaseHealthCheck {
 				? "Plan a wider column type, together with the columns that refer to it, before inserts fail."
 				: "Raise the maximum of the sequence, after checking that the columns it fills can hold the values.";
 		risk(rule, state.target(), reason.toString(), action, facts);
+	}
+
+	private void checkWraparound(final WraparoundState state, final List<DiagnosticRule> rules) {
+		DiagnosticRule rule = null;
+		final Map<String, String> facts = new LinkedHashMap<>();
+		final StringBuilder reason = new StringBuilder();
+		for (final WraparoundState.Counter counter : state.counters()) {
+			final SequenceUsage usage = counter.usage();
+			facts.put(counter.key() + "Age", String.valueOf(counter.age()));
+			facts.put(counter.key() + "UsedPercent", usage.percent().toPlainString());
+			facts.put(counter.key() + "CleanupAge", String.valueOf(counter.cleanupAge()));
+			if (rules.contains(HealthCheckRules.WRAPAROUND_ERROR)
+					&& usage.isAtLeast(options.wraparoundErrorAtPercent())) {
+				rule = HealthCheckRules.WRAPAROUND_ERROR;
+			} else if (rules.contains(HealthCheckRules.WRAPAROUND_WARNING)
+					&& usage.isAtLeast(options.wraparoundWarnAtPercent())) {
+				rule = rule == null ? HealthCheckRules.WRAPAROUND_WARNING : rule;
+			} else {
+				continue;
+			}
+			reason.append(usage.percent().toPlainString()).append("% of the ").append(counter.name())
+					.append(" are used; ").append(usage.remaining())
+					.append(" left before wraparound, and the server refuses new ones shortly before that. ");
+			if (counter.age() > counter.cleanupAge()) {
+				reason.append("Autovacuum has had to clean up since an age of ").append(counter.cleanupAge())
+						.append(", so it is blocked or cannot keep up. ");
+			}
+		}
+		if (rule == null) {
+			return;
+		}
+		if (state.detail() != null) {
+			reason.append(state.detail());
+		}
+		risk(rule, state.target(), reason.toString().strip(),
+				"End what holds the cleanup back, such as an old transaction, prepared transaction or replication slot. "
+						+ "Then connect to this database and run VACUUM as a superuser, on the oldest tables first.",
+				facts);
 	}
 
 	private void checkIndex(final IndexState state, final List<DiagnosticRule> rules) {

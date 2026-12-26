@@ -5,6 +5,7 @@
 
 - 値を使い切りつつあるシーケンスと IDENTITY 列
 - 存在しているのにデータベースが使っていない索引(並行作成に失敗したもの、無効化されたもの)
+- トランザクション ID の周回が近い PostgreSQL のデータベース(周回の直前に、サーバーはすべての書き込みを拒否します)
 
 カタログビューを読むだけで、何も変更しません。`planMaintenance` と `applyMaintenance` とは別のタスクです。
 
@@ -44,6 +45,8 @@ checkDatabaseHealth {
 | `HLT003` | 並行操作が完了しなかったため、索引が無効(invalid)である | `ERROR` | PostgreSQL |
 | `HLT004` | 索引が無効化(disabled)されている | `WARNING` | SQL Server |
 | `HLT005` | パーティションテーブルの索引に、アタッチされていないパーティションがある | `INFO` | PostgreSQL |
+| `HLT006` | トランザクション ID またはマルチトランザクション ID を `wraparoundWarnAtPercent` 以上使っている | `WARNING` | PostgreSQL |
+| `HLT007` | 同じく `wraparoundErrorAtPercent` 以上使っている | `ERROR` | PostgreSQL |
 
 シーケンスの上限は、シーケンス自身の範囲と、値を入れる列の型の範囲のうち最も狭いものです。`integer` 列に
 値を入れる `bigint` シーケンスは、列の上限に近づいた時点で報告します。分かるのは `DEFAULT` がその
@@ -52,15 +55,30 @@ checkDatabaseHealth {
 
 別のセッションが作成中の索引は報告しません。
 
+### トランザクション ID の周回 {#transaction-id-wraparound}
+
+通常は PostgreSQL が自分で周回を防ぎます。自動バキュームは、経過が `autovacuum_freeze_max_age`(既定は
+2 億、約 9%)に達したテーブルを処理します。そのため 50% に達したデータベースでは、自動バキュームが妨げられて
+いるか、追いついていません。検出結果には、調べる対象を載せます。
+
+- 接続中のデータベースで最も古い 3 つのテーブル。異常終了したセッションが残した一時テーブルも含みます。
+- 処理を妨げている古いトランザクション、準備済みトランザクション、レプリケーションスロット。
+
+古いデータベースが 1 つあるとサーバー全体の書き込みが止まるため、1 回の実行でサーバーの全データベースを
+検査します。テーブルを知るには、報告されたデータベースに接続して実行してください。これらのルールに `schemas` は
+適用しません。データベースを除くには、その名前を `excludeObjects` に書きます。
+
 ## 設定 {#settings}
 
 | 設定 | 既定値 | 意味 |
 |---|---|---|
 | `rules` | そのデータベースが対応する全ルール | 検査するルール ID。対応していないルールを明示するとタスクは失敗する |
 | `schemas` | 全ユーザースキーマ | スキーマ名または `*` を使うパターン |
-| `excludeObjects` | なし | `schema.sequence`、`schema.table`、`schema.table.index`、`schema.table.column` の名前または `*` を使うパターン |
+| `excludeObjects` | なし | `schema.sequence`、`schema.table`、`schema.table.index`、`schema.table.column` の名前または `*` を使うパターン。`HLT006` と `HLT007` ではデータベースの名前 |
 | `warnAtPercent` | `70` | `HLT001` のしきい値 |
 | `errorAtPercent` | `85` | `HLT002` のしきい値。`warnAtPercent` より大きく 100 以下 |
+| `wraparoundWarnAtPercent` | `50` | `HLT006` のしきい値。2,147,483,648 個の ID に対する割合 |
+| `wraparoundErrorAtPercent` | `75` | `HLT007` のしきい値。`wraparoundWarnAtPercent` より大きく 100 以下 |
 | `failOnSeverity` | `ERROR` | `INFO`、`WARNING`、`ERROR`、`NONE` のいずれか |
 | `failOnIndeterminate` | `true` | 検査できなかったものがあれば失敗する |
 | `policyFile` | なし | 重大度の上書き、抑止、失敗条件を書く YAML のポリシー。[`checkSchemaDrift`](schema-drift.md) と同じ形式 |
@@ -76,7 +94,8 @@ checkDatabaseHealth {
 既定でタスクは失敗します。
 
 - **PostgreSQL:** シーケンスの最終値を読むには、そのシーケンスの `SELECT` または `USAGE` が必要です。
-  ロール `pg_read_all_data`(PostgreSQL 14 以降)があれば、全シーケンスを読めます。索引に権限は不要です。
+  ロール `pg_read_all_data`(PostgreSQL 14 以降)があれば、全シーケンスを読めます。索引と周回のルールに
+  権限は不要です。
 - **SQL Server:** カタログビューは、ユーザーに見えないオブジェクトをエラーなしで省きます。データベースの
   `VIEW DEFINITION` を付与してください。ほかの権限は不要です。
 - **SQL Server:** 列のデフォルトがスキーマなしでシーケンスを参照し、同じ名前のシーケンスが複数の
