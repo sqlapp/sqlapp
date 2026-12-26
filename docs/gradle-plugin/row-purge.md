@@ -156,12 +156,11 @@ When the start record cannot be written, the table is not purged.
 
 - **PostgreSQL**: a batch locks at most `batchSize` rows with
   `FOR UPDATE [SKIP LOCKED]` and deletes those rows in the same statement,
-  checking the predicate again on them. A regular table is deleted from by the
-  `ctid` of the locked rows, used only within the statement, and needs no key.
+  checking the predicate again on them. Rows are found by the `ctid` of the
+  locked rows, used only within the statement, together with `tableoid` on a
+  partitioned table or a table with inheritance children, so no key is needed.
   A row that another transaction updates while the batch waits for it is left
-  to a later batch. A partitioned table, or a table with inheritance children,
-  is deleted from by key instead: it needs a primary key or a unique, not
-  deferrable key of not null columns. The user needs `SELECT`,
+  to a later batch. The user needs `SELECT`,
   `DELETE` and `UPDATE` (for the row locks) on the table. The run lock is
   `pg_try_advisory_lock`. On a partitioned table, a concurrent update that moves
   a locked row to another partition fails the waiting batch with SQLSTATE

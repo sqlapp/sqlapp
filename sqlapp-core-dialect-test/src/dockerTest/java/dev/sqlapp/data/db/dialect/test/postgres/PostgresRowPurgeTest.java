@@ -42,8 +42,9 @@ import dev.sqlapp.data.db.maintenance.purge.RowPurgeTableResult;
 
 /**
  * Row purge through the plan and apply commands on PostgreSQL 18: the batch by
- * {@code ctid} on regular tables with and without a key, the batch by key on
- * partitioned tables and tables with inheritance children, approval,
+ * {@code ctid} on regular tables and by {@code tableoid} and {@code ctid} on
+ * partitioned tables and tables with inheritance children, with and without a
+ * key, approval,
  * {@code SKIP LOCKED}, the checks of keys and foreign keys, concurrent updates
  * and runs, timeouts, a deferred foreign key and triggers. See
  * {@code docs/gradle-plugin/row-purge.md}.
@@ -130,23 +131,33 @@ class PostgresRowPurgeTest {
 	}
 
 	/**
-	 * A {@code ctid} is not unique across inheritance children, so the parent of
-	 * one is deleted from by key, and the rows of the child are deleted too.
+	 * The parent and its inheritance child hold the same ids at the same
+	 * {@code ctid}s, so neither a key nor a {@code ctid} alone tells their rows
+	 * apart: the pair with {@code tableoid} keeps each batch within
+	 * {@code batchSize} and the run within {@code maxRowsPerRun}, and a second
+	 * run deletes the expired rows of both tables.
 	 */
 	@Test
-	void deletesFromATableWithInheritanceChildrenByKey() throws Exception {
-		String table = regular();
+	void deletesFromATableWithInheritanceChildrenByTableAndLocation() throws Exception {
+		String table = keyless();
 		db.execute("CREATE TABLE public." + table + "_child () INHERITS (public." + table + ")");
-		db.execute("INSERT INTO public." + table + "_child SELECT id + 100, created_at, status FROM public." + table);
-		File policies = db.policies("public." + table, "");
-		RowPurgePolicyResult planned = db.plan(policies, null);
+		db.insertRows("public." + table + "_child");
+		File policies = db.policies("public." + table, "    maxRowsPerRun: 10\n");
+		File output = directory.resolve("inherited-plan.json").toFile();
+		RowPurgePolicyResult planned = db.plan(policies, output);
 		assertEquals(RowPurgePolicyResult.Status.CHANGES, planned.status(), planned.issues().toString());
-		assertEquals(PostgresRowPurgeSupport.KEY_STRATEGY.id(), planned.plan().target().batchStrategy());
-		assertTrue(!planned.sqlTemplate().contains("ctid"), planned.sqlTemplate());
-		RowPurgeTableResult result = db.apply(policies, null);
+		assertEquals(50L, planned.estimate().estimatedRows());
+		assertEquals(PostgresRowPurgeSupport.TABLE_ROW_LOCATOR_STRATEGY.id(), planned.plan().target().batchStrategy());
+		assertTrue(planned.sqlTemplate().contains("d.tableoid::text"), planned.sqlTemplate());
+		RowPurgeTableResult result = db.apply(policies, output);
 		assertEquals(RowPurgeTableResult.Status.APPLIED, result.status(), result.message());
-		assertEquals(50, result.deletedRows());
+		assertEquals(10, result.deletedRows());
+		assertEquals(3, result.completedBatches());
+		assertEquals(50, db.count("public." + table));
+		result = db.apply(db.policies("public." + table, ""), null);
+		assertEquals(40, result.deletedRows());
 		assertEquals(10, db.count("public." + table));
+		assertEquals(5, db.count("ONLY public." + table));
 		assertEquals(5, db.count("public." + table + "_child"));
 	}
 
@@ -154,6 +165,18 @@ class PostgresRowPurgeTest {
 	void deletesFromAPartitionedTable() throws Exception {
 		String table = partitioned();
 		db.assertFilteredDelete("public." + table, "public." + table);
+	}
+
+	@Test
+	void deletesTheApprovedRowsOfAPartitionedTableWithoutAKeyInBatches() throws Exception {
+		String table = table("CREATE TABLE public.%t (id bigint, created_at timestamp NOT NULL, status text NOT NULL) "
+				+ "PARTITION BY RANGE (created_at); "
+				+ "CREATE TABLE public.%t_old PARTITION OF public.%t FOR VALUES FROM ('2019-01-01') TO ('2021-01-01'); "
+				+ "CREATE TABLE public.%t_new PARTITION OF public.%t DEFAULT; "
+				+ "CREATE INDEX %t_created ON public.%t (created_at)");
+		RowPurgePolicyResult planned = db.assertApprovedBatches("public." + table, "public." + table,
+				"d.ctid = ANY (ARRAY(SELECT l FROM b))");
+		assertEquals(PostgresRowPurgeSupport.TABLE_ROW_LOCATOR_STRATEGY.id(), planned.plan().target().batchStrategy());
 	}
 
 	@Test
@@ -187,18 +210,11 @@ class PostgresRowPurgeTest {
 	}
 
 	@Test
-	void refusesAPartitionedTableWithoutAKeyOrATableReferencedByAForeignKey() throws Exception {
-		String keyless = table("CREATE TABLE public.%t (id bigint, created_at timestamp NOT NULL, status text NOT NULL) "
-				+ "PARTITION BY RANGE (created_at); CREATE TABLE public.%t_all PARTITION OF public.%t DEFAULT; "
-				+ "CREATE INDEX %t_created ON public.%t (created_at)");
-		RowPurgePolicyResult result = db.assertRefused("public." + keyless, "public." + keyless, "",
-				RowPurgePlanIssue.Code.NO_UNIQUE_KEY);
-		assertEquals(RowPurgePolicyResult.Status.VALIDATION_FAILED, result.status());
-
+	void refusesATableReferencedByAForeignKey() throws Exception {
 		String parent = regular();
 		db.execute("CREATE TABLE public." + parent + "_child (id bigint PRIMARY KEY, parent_id bigint REFERENCES public."
 				+ parent + " (id))");
-		result = db.assertRefused("public." + parent, "public." + parent, "",
+		RowPurgePolicyResult result = db.assertRefused("public." + parent, "public." + parent, "",
 				RowPurgePlanIssue.Code.REFERENCED_BY_FOREIGN_KEY);
 		assertEquals(RowPurgePolicyResult.Status.VALIDATION_FAILED, result.status());
 	}
