@@ -190,7 +190,7 @@ public final class Catalog extends AbstractBaseDbObject<Catalog>
 		for (Map.Entry<String, AbstractDbObjectCollection> entry : this.getObjectMap().entrySet()) {
 			map.get(entry.getKey()).clear();
 			AbstractDbObjectCollection cc = entry.getValue().clone();
-			map.get(entry.getKey()).addAll(cc);
+			map.get(entry.getKey()).copyAll(cc);
 		}
 	}
 

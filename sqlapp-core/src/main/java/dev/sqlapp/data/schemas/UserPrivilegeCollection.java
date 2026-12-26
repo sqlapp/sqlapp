@@ -66,6 +66,11 @@ public final class UserPrivilegeCollection extends AbstractDbObjectCollection<Us
 	}
 
 	@Override
+	boolean copyAll(Collection<? extends UserPrivilege> privileges) {
+		return addAll(privileges);
+	}
+
+	@Override
 	public boolean addAll(int index, Collection<? extends UserPrivilege> privileges) {
 		if (index < 0 || index > size())
 			throw new IndexOutOfBoundsException(index);

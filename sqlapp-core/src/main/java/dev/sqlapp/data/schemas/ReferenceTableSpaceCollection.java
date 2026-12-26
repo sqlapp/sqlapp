@@ -100,6 +100,11 @@ public final class ReferenceTableSpaceCollection extends AbstractDbObjectCollect
 	}
 
 	@Override
+	boolean copyAll(Collection<? extends TableSpace> values) {
+		return addAll(values);
+	}
+
+	@Override
 	public boolean addAll(int index, Collection<? extends TableSpace> values) {
 		if (index < 0 || index > size())
 			throw new IndexOutOfBoundsException(index);

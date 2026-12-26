@@ -276,6 +276,19 @@ public abstract class AbstractBaseDbObjectCollection<T extends AbstractBaseDbObj
 	 */
 	@Override
 	public boolean addAll(final Collection<? extends T> c) {
+		return addAll(c, true);
+	}
+
+	/**
+	 * Adds every element, also one that {@link #find(Object)} takes for an existing
+	 * element. {@link #addAll(Collection)} skips such elements, so a copy made with
+	 * it could lose privileges that differ only in the grantor or object type.
+	 */
+	boolean copyAll(final Collection<? extends T> c) {
+		return addAll(c, false);
+	}
+
+	private boolean addAll(final Collection<? extends T> c, final boolean skipSimilar) {
 		final Set<T> set = CommonUtils.set(c.size());
 		for (final T t : c) {
 			if (!getAddDbObjectPredicate().test(this, t)) {
@@ -293,8 +306,7 @@ public abstract class AbstractBaseDbObjectCollection<T extends AbstractBaseDbObj
 			if (set.contains(t)) {
 				continue;
 			}
-			final T findObj = find(t);
-			if (findObj == null) {
+			if (!skipSimilar || find(t) == null) {
 				bool = inner.add(t);
 				setElementParent(t);
 			}
@@ -493,7 +505,7 @@ public abstract class AbstractBaseDbObjectCollection<T extends AbstractBaseDbObj
 		for (final T obj : this) {
 			clones.add((T) obj.clone());
 		}
-		clone.addAll(clones);
+		clone.copyAll(clones);
 		return clone;
 	}
 

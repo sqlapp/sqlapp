@@ -469,6 +469,12 @@ public abstract class AbstractNamedObjectCollection<T extends AbstractNamedObjec
 		return changed;
 	}
 
+	/** Names identify the elements, so nothing is lost by merging equal names. */
+	@Override
+	boolean copyAll(final Collection<? extends T> c) {
+		return addAll(c);
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
