@@ -150,9 +150,21 @@ operations are not in `allowedOperations`.
 ## Policy file
 
 - The root has the sections `partitions`, `rowPurge`, `indexes`, `statistics`
-  and `housekeeping`. At least one must be present. Unknown keys are errors.
+  and `housekeeping`, plus optional `formatVersion` and `enabled` (boolean,
+  default `true`). At least one section must be present. Unknown keys are
+  errors.
+- Setting `enabled: false` at the root disables every section without removing
+  or commenting out the file; `planMaintenance` and `applyMaintenance` still
+  validate the full file (including ID uniqueness) and then skip execution
+  without connecting to the database.
 - Each section except `housekeeping` is a non-empty list of policies.
   `housekeeping` is a single mapping.
+- Every policy item (`partitions[*]`, `rowPurge[*]`, `indexes[*]`) and
+  `housekeeping` accepts an optional `enabled` boolean (default `true`).
+  Disabled items are still validated, but skipped during `planMaintenance` and
+  `applyMaintenance` and reported in logs and the apply summary
+  (`disabledPolicies`). When every policy in a section is disabled, that
+  section is skipped without connecting to the database.
 - Every policy has an `id`. IDs are unique across the whole file, so a plan,
   record or report can name a policy without its kind.
 - The items of `partitions` have exactly the keys of the items of the current

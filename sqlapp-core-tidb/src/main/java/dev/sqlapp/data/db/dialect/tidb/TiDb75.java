@@ -112,6 +112,17 @@ public class TiDb75 extends MySql801 implements TiDB, MySqlModernIndexSupport, M
 		return true;
 	}
 
+	/** Keep recursive sequence queries below TiDB's default recursion limit. */
+	@Override
+	public int getSequenceQueryBatchSize() {
+		return 1000;
+	}
+
+	@Override
+	public boolean supportsSequencePreallocation() {
+		return true;
+	}
+
 	@Override
 	public boolean supportsJdbcReadOnlyHint() {
 		return false;
@@ -156,6 +167,11 @@ public class TiDb75 extends MySql801 implements TiDB, MySqlModernIndexSupport, M
 	@Override
 	public CatalogReader getCatalogReader() {
 		return new TiDbCatalogReader(this);
+	}
+
+	@Override
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		return new dev.sqlapp.data.db.dialect.tidb.slowquery.TiDbSlowQueryReader(this);
 	}
 
 	/**
@@ -204,15 +220,13 @@ public class TiDb75 extends MySql801 implements TiDB, MySqlModernIndexSupport, M
 				: new dev.sqlapp.data.db.dialect.tidb.partition.TiDbPartitionApplySupport(maintenanceClusterId);
 	}
 
-	/**
-	 * Maintenance sessions are not verified on TiDB; MySQL behavior is not assumed.
-	 */
+	/** TiDB session operations share the partition-maintenance implementation. */
 	@Override
 	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
 		return createPartitionApplySupport();
 	}
 
-	/** Row purge is not verified on TiDB; MySQL behavior is not assumed. */
+	/** Transactional row purge with TiDB-specific identity and lock handling. */
 	@Override
 	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return new dev.sqlapp.data.db.dialect.tidb.purge.TiDbRowPurgeSupport(this);

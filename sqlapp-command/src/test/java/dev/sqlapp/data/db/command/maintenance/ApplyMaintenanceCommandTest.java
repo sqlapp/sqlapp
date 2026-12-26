@@ -330,4 +330,57 @@ class ApplyMaintenanceCommandTest extends AbstractDbCommandTest {
 		assertTrue(ApplyMaintenanceCommand
 				.expiryActions(Set.of(MaintenanceOperation.PARTITION_DEFAULT_ROW_MOVE)).isEmpty());
 	}
+
+	@Test
+	void skipsApplyWhenRootOrAllPoliciesAreDisabledWithoutConnecting() throws Exception {
+		Path rootFile = directory.resolve("config/root-disabled.yaml");
+		Files.createDirectories(rootFile.getParent());
+		Files.writeString(rootFile, """
+				enabled: false
+				partitions:
+				  - id: events
+				    table: PUBLIC.PART_APPLY_EVENTS
+				    interval: MONTH
+				    timeZone: Asia/Tokyo
+				""", StandardCharsets.UTF_8);
+		Path rootSummary = directory.resolve("out/root-summary.json");
+		ApplyMaintenanceCommand rootCommand = new ApplyMaintenanceCommand();
+		rootCommand.setPolicyFile(rootFile.toFile());
+		rootCommand.setOutputFile(rootSummary.toFile());
+		rootCommand.run();
+		assertNull(rootCommand.getPartitionResult());
+		String rootJson = Files.readString(rootSummary, StandardCharsets.UTF_8);
+		assertTrue(rootJson.contains("\"successful\" : true"), rootJson);
+		assertTrue(rootJson.contains("\"disabled\" : true"), rootJson);
+		assertTrue(rootJson.contains("\"disabledPolicies\""), rootJson);
+		assertTrue(rootJson.contains("\"events\""), rootJson);
+		assertTrue(rootJson.contains("\"attentionRequired\" : false"), rootJson);
+
+		Path policyDisabledFile = directory.resolve("config/policy-disabled.yaml");
+		Files.writeString(policyDisabledFile, """
+				partitions:
+				  - id: events
+				    enabled: false
+				    table: PUBLIC.PART_APPLY_EVENTS
+				    interval: MONTH
+				    timeZone: Asia/Tokyo
+				housekeeping:
+				  enabled: false
+				  runRecords:
+				    keep: { days: 30 }
+				""", StandardCharsets.UTF_8);
+		Path policySummary = directory.resolve("out/policy-summary.json");
+		ApplyMaintenanceCommand policyCommand = new ApplyMaintenanceCommand();
+		policyCommand.setPolicyFile(policyDisabledFile.toFile());
+		policyCommand.setOutputFile(policySummary.toFile());
+		policyCommand.run();
+		assertNull(policyCommand.getPartitionResult());
+		assertNull(policyCommand.getHousekeepingResult());
+		String policyJson = Files.readString(policySummary, StandardCharsets.UTF_8);
+		assertTrue(policyJson.contains("\"successful\" : true"), policyJson);
+		assertFalse(policyJson.contains("\"disabled\" : true"), policyJson);
+		assertTrue(policyJson.contains("\"disabledPolicies\""), policyJson);
+		assertTrue(policyJson.contains("\"housekeeping\""), policyJson);
+		assertTrue(policyJson.contains("\"attentionRequired\" : false"), policyJson);
+	}
 }

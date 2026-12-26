@@ -55,7 +55,7 @@ release checklist must record which integration suites were actually run.
 | Firebird | `sqlapp-core-firebird` | 2.0, 2.1, 2.5, 3.0, 5.0 | Firebird 3.0 and 5.0 test images | Firebird 2.x compatibility is code-level/module coverage in the current suite. |
 | H2 | `sqlapp-core-h2` | Pre-2.x and 2.x split | Module-level H2 tests | The 1.x reader is preserved; current real-engine version evidence is not recorded here. |
 | HSQLDB | `sqlapp-core-hsql` | 2.0.0, 2.1.0, 2.2.0, 2.3.0, 2.3.4, 2.4.0 | Module/in-process tests; JDBC dependency 2.7.4 | Version branches older than the current driver remain compatibility code. HSQLDB 1.x is not supported: the resolver rejects it with an explicit error. Transform VIEW/TABLE/INCREMENTAL requires 2.7+ and is verified in-process with 2.7.4; DDL is nontransactional and rows/lineage publish per model. See the [Transform guide](../sqlapp-core-hsql/README.md#sqlapp-transform). |
-| HiRDB (experimental) | `sqlapp-core-hirdb` | HiRDB Version 10 only; Version 9 and later major versions are not selected | None; built from the Version 10 manuals without a server or JDBC driver | Supply the JDBC driver from a licensed HiRDB installation. See [scope and limits](../sqlapp-core-hirdb/README.md). |
+| HiRDB (experimental) | `sqlapp-core-hirdb` | HiRDB Version 10 only; Version 9 and later major versions are not selected | Local HiRDB 10-00 / Type4 JDBC 10-00, including Transform VIEW/TABLE/INCREMENTAL (2026-12-26) | Supply the JDBC driver from a licensed HiRDB installation. Transform publishes per model; VIEW replacement is non-atomic and refuses changed views with dependents or grants. See [scope and limits](../sqlapp-core-hirdb/README.md). |
 | Informix | `sqlapp-core-informix` | Generic Informix resolver | Informix Developer Database 14.10.FC9W1DE image | Older server-version boundaries are not expressed as separate dialect classes. |
 | Microsoft Access / MDB | `sqlapp-core-mdb` | Generic Access/MDB resolver through UCanAccess 5.4.0 | Access 2000/2010 database creation and metadata tests are documented | Japanese index collation in the supplied sample is read-only with the current Jackcess path. |
 | MariaDB | `sqlapp-core-mariadb` | 10.0, 10.0.5, 10.2.0, 10.2.5, 10.2.7, 10.3.0, 10.5.0, 11.4.0, 11.5.0, 11.8.0, 12.1.0 | MariaDB 10.5, 11.4, and 11.8 test images | MariaDB inherits compatible MySQL behavior and overrides version-specific differences. The index usage report (`reportIndexUsage`) requires 10.5+ and is verified on 10.5, 11.4 and 11.8. |
@@ -196,8 +196,8 @@ its classes. Derby is no longer a supported source or target, including as a
 migration source. Use an earlier sqlapp release if Derby is required.
 
 HiRDB was removed in the same change and has since returned as the experimental
-`sqlapp-core-hirdb` module for HiRDB Version 10 only. It has not been run
-against a HiRDB server; see the matrix above and the
+`sqlapp-core-hirdb` module for HiRDB Version 10 only. Local HiRDB 10-00 /
+Type4 JDBC 10-00 verification includes Transform VIEW/TABLE/INCREMENTAL; see the matrix above and the
 [HiRDB dialect](../sqlapp-core-hirdb/README.md) page.
 
 The general resolver fallback for unknown products is unchanged. Receiving a

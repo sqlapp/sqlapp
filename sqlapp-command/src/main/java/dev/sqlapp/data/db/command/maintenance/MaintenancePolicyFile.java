@@ -8,9 +8,11 @@ import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import dev.sqlapp.data.db.command.exceptions.CommandException;
@@ -61,27 +63,60 @@ public final class MaintenancePolicyFile {
 	private MaintenancePolicyFile() {
 	}
 
+	record Section<T>(List<T> enabled, List<String> allIds, List<String> disabledIds) {
+		static <T> Section<T> empty() {
+			return new Section<>(List.of(), List.of(), List.of());
+		}
+	}
+
 	/**
 	 * The policies of a maintenance policy file.
 	 *
-	 * @param kinds        the kinds that have a section in the file
-	 * @param partitions   policies of the {@code partitions} section, in file order;
-	 *                     empty without that section
-	 * @param rowPurge     policies of the {@code rowPurge} section, in file order;
-	 *                     empty without that section
-	 * @param indexes      policies of the {@code indexes} section, in file order;
-	 *                     empty without that section
-	 * @param housekeeping policy of the {@code housekeeping} section, or
-	 *                     {@code null} without that section
+	 * @param enabled          whether the whole policy file is enabled
+	 * @param kinds            the kinds that have a section in the file
+	 * @param partitions       enabled policies of the {@code partitions} section,
+	 *                         in file order; empty without that section or when
+	 *                         disabled
+	 * @param rowPurge         enabled policies of the {@code rowPurge} section, in
+	 *                         file order; empty without that section or when
+	 *                         disabled
+	 * @param indexes          enabled policies of the {@code indexes} section, in
+	 *                         file order; empty without that section or when
+	 *                         disabled
+	 * @param housekeeping     enabled policy of the {@code housekeeping} section,
+	 *                         or {@code null} without that section or when disabled
+	 * @param disabledPolicies disabled policy IDs per kind (or
+	 *                         {@code ["housekeeping"]} for a disabled housekeeping
+	 *                         section)
 	 */
-	public record Policies(Set<MaintenanceKind> kinds, List<PartitionPolicy> partitions,
-			List<RowPurgePolicy> rowPurge, List<IndexPolicy> indexes, HousekeepingPolicy housekeeping) {
+	public record Policies(boolean enabled, Set<MaintenanceKind> kinds, List<PartitionPolicy> partitions,
+			List<RowPurgePolicy> rowPurge, List<IndexPolicy> indexes, HousekeepingPolicy housekeeping,
+			Map<MaintenanceKind, List<String>> disabledPolicies) {
 
 		public Policies {
 			kinds = kinds.isEmpty() ? Set.of() : Set.copyOf(EnumSet.copyOf(kinds));
 			partitions = List.copyOf(partitions);
 			rowPurge = List.copyOf(rowPurge);
 			indexes = List.copyOf(indexes);
+			Map<MaintenanceKind, List<String>> copied = new EnumMap<>(MaintenanceKind.class);
+			if (disabledPolicies != null) {
+				disabledPolicies.forEach((k, v) -> {
+					if (v != null && !v.isEmpty()) {
+						copied.put(k, List.copyOf(v));
+					}
+				});
+			}
+			disabledPolicies = java.util.Collections.unmodifiableMap(copied);
+		}
+
+		/** @return disabled policy IDs for the given kind, or empty */
+		public List<String> disabledPolicies(MaintenanceKind kind) {
+			return disabledPolicies.getOrDefault(kind, List.of());
+		}
+
+		/** @return {@code true} when any policy or section is disabled */
+		public boolean hasDisabledPolicies() {
+			return !disabledPolicies.isEmpty();
 		}
 	}
 
@@ -117,11 +152,12 @@ public final class MaintenancePolicyFile {
 					"Maintenance policy file is not valid YAML: " + source + ": " + e.getOriginalMessage(), e);
 		}
 		List<String> errors = new ArrayList<>();
+		boolean enabled = true;
 		Set<MaintenanceKind> kinds = EnumSet.noneOf(MaintenanceKind.class);
-		List<PartitionPolicy> partitions = new ArrayList<>();
-		List<RowPurgePolicy> rowPurge = new ArrayList<>();
-		List<IndexPolicy> indexes = new ArrayList<>();
-		HousekeepingPolicy housekeeping = null;
+		Section<PartitionPolicy> partitions = Section.empty();
+		Section<RowPurgePolicy> rowPurge = Section.empty();
+		Section<IndexPolicy> indexes = Section.empty();
+		HousekeepingPolicyFile.SectionResult housekeeping = null;
 		if (root == null || root.isMissingNode() || root.isNull() || !root.isObject() || root.isEmpty()) {
 			errors.add("the file must have at least one of the sections " + sectionNames());
 		} else {
@@ -129,6 +165,10 @@ public final class MaintenancePolicyFile {
 				String name = names.next();
 				if ("formatVersion".equals(name)) {
 					validateFormatVersion(root.get(name), errors);
+					continue;
+				}
+				if ("enabled".equals(name)) {
+					enabled = readEnabled(root.get(name), errors);
 					continue;
 				}
 				MaintenanceKind kind = kind(name);
@@ -140,11 +180,11 @@ public final class MaintenancePolicyFile {
 				if (!kind.isImplemented()) {
 					errors.add(name + ": this kind of maintenance is not supported by this version of sqlapp yet");
 				} else if (kind == MaintenanceKind.PARTITIONS) {
-					partitions.addAll(PartitionPolicyFile.read(root.get(name), name, errors));
+					partitions = PartitionPolicyFile.read(root.get(name), name, errors);
 				} else if (kind == MaintenanceKind.ROW_PURGE) {
-					rowPurge.addAll(RowPurgePolicyFile.read(root.get(name), name, errors));
+					rowPurge = RowPurgePolicyFile.read(root.get(name), name, errors);
 				} else if (kind == MaintenanceKind.INDEXES) {
-					indexes.addAll(IndexPolicyFile.read(root.get(name), name, errors));
+					indexes = IndexPolicyFile.read(root.get(name), name, errors);
 				} else if (kind == MaintenanceKind.HOUSEKEEPING) {
 					housekeeping = HousekeepingPolicyFile.read(root.get(name), name, errors);
 				}
@@ -153,15 +193,60 @@ public final class MaintenancePolicyFile {
 				errors.add("the file must have at least one of the sections " + sectionNames());
 			}
 			java.util.Map<String, String> owners = new java.util.HashMap<>();
-			partitions.forEach(p -> owners.putIfAbsent(p.id(), MaintenanceKind.PARTITIONS.sectionName()));
-			unique(owners, MaintenanceKind.ROW_PURGE, rowPurge.stream().map(RowPurgePolicy::id).toList(), errors);
-			unique(owners, MaintenanceKind.INDEXES, indexes.stream().map(IndexPolicy::id).toList(), errors);
+			partitions.allIds().forEach(id -> owners.putIfAbsent(id, MaintenanceKind.PARTITIONS.sectionName()));
+			unique(owners, MaintenanceKind.ROW_PURGE, rowPurge.allIds(), errors);
+			unique(owners, MaintenanceKind.INDEXES, indexes.allIds(), errors);
 		}
 		if (!errors.isEmpty()) {
 			throw new CommandException("Maintenance policy file has errors: " + source + System.lineSeparator()
 					+ "  " + String.join(System.lineSeparator() + "  ", errors));
 		}
-		return new Policies(kinds, partitions, rowPurge, indexes, housekeeping);
+		Map<MaintenanceKind, List<String>> disabled = new EnumMap<>(MaintenanceKind.class);
+		if (!enabled) {
+			if (!partitions.allIds().isEmpty()) {
+				disabled.put(MaintenanceKind.PARTITIONS, partitions.allIds());
+			}
+			if (!rowPurge.allIds().isEmpty()) {
+				disabled.put(MaintenanceKind.ROW_PURGE, rowPurge.allIds());
+			}
+			if (!indexes.allIds().isEmpty()) {
+				disabled.put(MaintenanceKind.INDEXES, indexes.allIds());
+			}
+			if (housekeeping != null) {
+				disabled.put(MaintenanceKind.HOUSEKEEPING, List.of(MaintenanceKind.HOUSEKEEPING.sectionName()));
+			}
+			return new Policies(false, kinds, List.of(), List.of(), List.of(), null, disabled);
+		}
+		if (!partitions.disabledIds().isEmpty()) {
+			disabled.put(MaintenanceKind.PARTITIONS, partitions.disabledIds());
+		}
+		if (!rowPurge.disabledIds().isEmpty()) {
+			disabled.put(MaintenanceKind.ROW_PURGE, rowPurge.disabledIds());
+		}
+		if (!indexes.disabledIds().isEmpty()) {
+			disabled.put(MaintenanceKind.INDEXES, indexes.disabledIds());
+		}
+		HousekeepingPolicy enabledHousekeeping = null;
+		if (housekeeping != null) {
+			if (housekeeping.enabled()) {
+				enabledHousekeeping = housekeeping.policy();
+			} else {
+				disabled.put(MaintenanceKind.HOUSEKEEPING, List.of(MaintenanceKind.HOUSEKEEPING.sectionName()));
+			}
+		}
+		return new Policies(true, kinds, partitions.enabled(), rowPurge.enabled(), indexes.enabled(), enabledHousekeeping,
+				disabled);
+	}
+
+	private static boolean readEnabled(JsonNode node, List<String> errors) {
+		if (node == null || node.isNull()) {
+			return true;
+		}
+		if (!node.isBoolean()) {
+			errors.add("enabled: a boolean is required: " + node);
+			return true;
+		}
+		return node.asBoolean();
 	}
 
 	private static void validateFormatVersion(JsonNode node, List<String> errors) {

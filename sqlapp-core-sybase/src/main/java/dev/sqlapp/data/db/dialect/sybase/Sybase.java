@@ -50,6 +50,7 @@ import dev.sqlapp.data.db.metadata.CatalogReader;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.sql.count.CountSqlSyntax;
 import dev.sqlapp.util.CommonUtils;
 
 public class Sybase extends Dialect {
@@ -292,8 +293,9 @@ public class Sybase extends Dialect {
 	}
 
 	@Override
-	public boolean supportsMerge() {
-		return true;
+	public CountSqlSyntax getCountSqlSyntax() {
+		return CountSqlSyntax.builder().countExpression("COUNT_BIG(*)").orderByAllowedInDerivedTable(false)
+				.unnamedColumnsAllowed(false).bracketQuotedIdentifiers(true).nestedBlockComments(true).build();
 	}
 
 	/** A SELECT needs no FROM clause. */
@@ -309,6 +311,11 @@ public class Sybase extends Dialect {
 
 	@Override
 	public boolean requiresExplicitIdentityValuesForGeneratedKeys() {
+		return true;
+	}
+
+	@Override
+	public boolean requiresSessionSettingForExplicitIdentityValues() {
 		return true;
 	}
 

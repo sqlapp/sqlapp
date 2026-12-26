@@ -16,18 +16,31 @@ final class HousekeepingPolicyFile {
 	private HousekeepingPolicyFile() {
 	}
 
-	static HousekeepingPolicy read(final JsonNode section, final String place, final List<String> errors) {
+	record SectionResult(HousekeepingPolicy policy, boolean enabled) {
+	}
+
+	static SectionResult read(final JsonNode section, final String place, final List<String> errors) {
 		if (section == null || !section.isObject() || section.isEmpty()) {
 			errors.add(place + ": must be a mapping with runRecords");
 			return null;
 		}
 		JsonNode runRecordsNode = null;
+		boolean enabled = true;
 		for (final Iterator<String> names = section.propertyNames().iterator(); names.hasNext();) {
 			final String key = names.next();
 			if ("runRecords".equals(key)) {
 				runRecordsNode = section.get(key);
+			} else if ("enabled".equals(key)) {
+				final JsonNode value = section.get(key);
+				if (value != null && !value.isNull()) {
+					if (!value.isBoolean()) {
+						errors.add(place + ".enabled: a boolean is required");
+					} else {
+						enabled = value.asBoolean();
+					}
+				}
 			} else {
-				errors.add(place + "." + key + ": unknown key; expected runRecords");
+				errors.add(place + "." + key + ": unknown key; expected runRecords or enabled");
 			}
 		}
 		if (runRecordsNode == null) {
@@ -35,7 +48,7 @@ final class HousekeepingPolicyFile {
 			return null;
 		}
 		final RunRecords runRecords = readRunRecords(runRecordsNode, place + ".runRecords", errors);
-		return runRecords == null ? null : new HousekeepingPolicy(runRecords);
+		return runRecords == null ? null : new SectionResult(new HousekeepingPolicy(runRecords), enabled);
 	}
 
 	private static RunRecords readRunRecords(final JsonNode node, final String place, final List<String> errors) {

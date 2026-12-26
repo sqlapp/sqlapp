@@ -144,4 +144,72 @@ class PlanMaintenanceCommandTest extends AbstractDbCommandTest {
 		CommandException e = assertThrows(CommandException.class, command::run);
 		assertTrue(e.getMessage().contains("partitions[0].interval"), e.getMessage());
 	}
+
+	@Test
+	void skipsDisabledPoliciesWithoutConnecting() throws Exception {
+		File rootDisabled = policies("""
+				enabled: false
+				partitions:
+				  - id: events
+				    table: PUBLIC.PART_MISSING
+				    interval: MONTH
+				    timeZone: UTC
+				""");
+		PlanMaintenanceCommand rootCommand = new PlanMaintenanceCommand();
+		rootCommand.setPolicyFile(rootDisabled);
+		Path rootOut = directory.resolve("out/root-disabled.json");
+		rootCommand.setOutputFile(rootOut.toFile());
+		rootCommand.run();
+		tools.jackson.databind.JsonNode rootPlan = MaintenancePlanFile.read(Files.readString(rootOut));
+		assertEquals(0, rootPlan.path("kinds").size());
+
+		File allDisabled = policies("""
+				partitions:
+				  - id: events
+				    enabled: false
+				    table: PUBLIC.PART_MISSING
+				    interval: MONTH
+				    timeZone: UTC
+				housekeeping:
+				  enabled: false
+				  runRecords:
+				    keep: { days: 30 }
+				""");
+		PlanMaintenanceCommand allCommand = new PlanMaintenanceCommand();
+		allCommand.setPolicyFile(allDisabled);
+		Path allOut = directory.resolve("out/all-disabled.json");
+		allCommand.setOutputFile(allOut.toFile());
+		allCommand.run();
+		tools.jackson.databind.JsonNode allPlan = MaintenancePlanFile.read(Files.readString(allOut));
+		assertEquals(0, allPlan.path("kinds").size());
+	}
+
+	@Test
+	void plansOnlyEnabledPoliciesWhenMixed() throws Exception {
+		HikariDataSource ds = newInternalDataSource();
+		try {
+			this.dropTables(ds, "PART_EVENTS");
+			this.executeSql(ds, "CREATE TABLE PART_EVENTS (ID INT PRIMARY KEY, CREATED DATE)");
+			File file = policies("""
+					partitions:
+					  - id: events
+					    table: PUBLIC.PART_EVENTS
+					    interval: MONTH
+					    timeZone: Asia/Tokyo
+					  - id: disabled-missing
+					    enabled: false
+					    table: PUBLIC.PART_MISSING
+					    interval: MONTH
+					    timeZone: Asia/Tokyo
+					""");
+			PlanMaintenanceCommand command = command(file);
+			command.setFailOnProblems(false);
+			command.run();
+			assertEquals(1, command.getPartitionResult().results().size());
+			assertEquals("events", command.getPartitionResult().results().getFirst().policy().id());
+		} finally {
+			this.dropTables(ds, "PART_EVENTS");
+			ds.close();
+		}
+	}
 }

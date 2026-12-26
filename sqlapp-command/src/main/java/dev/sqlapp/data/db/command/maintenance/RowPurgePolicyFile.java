@@ -40,13 +40,16 @@ import tools.jackson.databind.JsonNode;
  */
 public final class RowPurgePolicyFile {
 
-	private static final Set<String> POLICY_KEYS = Set.of("id", "table", "column", "timeZone", "retention",
+	private static final Set<String> POLICY_KEYS = Set.of("id", "enabled", "table", "column", "timeZone", "retention",
 			"boundaryAlignment", "filters", "action", "batchSize", "maxRowsPerRun", "maxDurationPerTable",
 			"pauseBetweenBatches", "requireIndex", "foreignKeyPolicy", "skipLocked", "maxRetriesPerBatch");
 	private static final Set<String> RETENTION_KEYS = Set.of("hours", "days", "months", "years");
 	private static final Set<String> FILTER_KEYS = Set.of("column", "equals", "notEquals", "in", "isNull");
 
 	private RowPurgePolicyFile() {
+	}
+
+	private record ParsedPolicy(RowPurgePolicy policy, boolean enabled) {
 	}
 
 	/**
@@ -58,31 +61,39 @@ public final class RowPurgePolicyFile {
 	 * @param errors receives the errors
 	 * @return the policies without errors
 	 */
-	static List<RowPurgePolicy> read(JsonNode list, String path, List<String> errors) {
+	static MaintenancePolicyFile.Section<RowPurgePolicy> read(JsonNode list, String path, List<String> errors) {
 		if (list == null || !list.isArray() || list.isEmpty()) {
 			errors.add(path + ": a non-empty list is required");
-			return List.of();
+			return MaintenancePolicyFile.Section.empty();
 		}
-		List<RowPurgePolicy> policies = new ArrayList<>();
+		List<RowPurgePolicy> enabled = new ArrayList<>();
+		List<String> allIds = new ArrayList<>();
+		List<String> disabledIds = new ArrayList<>();
 		Set<String> ids = new HashSet<>();
 		for (int i = 0; i < list.size(); i++) {
 			String itemPath = path + "[" + i + "]";
 			try {
-				RowPurgePolicy policy = policy(list.get(i), itemPath);
-				if (!ids.add(policy.id())) {
-					throw error(itemPath + ".id", "duplicate policy id: " + policy.id());
+				ParsedPolicy parsed = policy(list.get(i), itemPath);
+				if (!ids.add(parsed.policy().id())) {
+					throw error(itemPath + ".id", "duplicate policy id: " + parsed.policy().id());
 				}
-				policies.add(policy);
+				allIds.add(parsed.policy().id());
+				if (parsed.enabled()) {
+					enabled.add(parsed.policy());
+				} else {
+					disabledIds.add(parsed.policy().id());
+				}
 			} catch (CommandException e) {
 				errors.add(e.getMessage());
 			}
 		}
-		return List.copyOf(policies);
+		return new MaintenancePolicyFile.Section<>(List.copyOf(enabled), List.copyOf(allIds), List.copyOf(disabledIds));
 	}
 
-	private static RowPurgePolicy policy(JsonNode node, String path) {
+	private static ParsedPolicy policy(JsonNode node, String path) {
 		mapping(node, path);
 		keys(node, POLICY_KEYS, path);
+		boolean enabled = bool(node, "enabled", path, true);
 		String id = text(node, "id", path, true);
 		String table = text(node, "table", path, true);
 		String[] names = table.split("\\.", -1);
@@ -114,8 +125,9 @@ public final class RowPurgePolicyFile {
 					enumeration(node, "foreignKeyPolicy", path, ForeignKeyPolicy.class, defaults.foreignKeyPolicy()),
 					bool(node, "skipLocked", path, defaults.skipLocked()),
 					(int) integer(node, "maxRetriesPerBatch", path, 0, 5, defaults.maxRetriesPerBatch()));
-			return new RowPurgePolicy(id, null, names.length == 2 ? names[0] : null, names[names.length - 1], column,
-					zone, retention, alignment, filters(node.get("filters"), path + ".filters"), action, execution);
+			return new ParsedPolicy(new RowPurgePolicy(id, null, names.length == 2 ? names[0] : null,
+					names[names.length - 1], column, zone, retention, alignment,
+					filters(node.get("filters"), path + ".filters"), action, execution), enabled);
 		} catch (IllegalArgumentException e) {
 			throw new CommandException(path + "." + e.getMessage(), e);
 		}
@@ -226,7 +238,7 @@ public final class RowPurgePolicyFile {
 
 	private static boolean bool(JsonNode node, String key, String path, boolean fallback) {
 		JsonNode value = node.get(key);
-		if (value == null) {
+		if (value == null || value.isNull()) {
 			return fallback;
 		}
 		if (!value.isBoolean()) {

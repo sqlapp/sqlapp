@@ -12,6 +12,7 @@ import dev.sqlapp.data.db.dialect.mysql.MySqlTinyInt1Mapping;
 import dev.sqlapp.data.db.dialect.resolver.ProductNameDialectResolver;
 import dev.sqlapp.data.db.dialect.tidb.TiDb75;
 import dev.sqlapp.data.db.dialect.tidb.TiDb76;
+import dev.sqlapp.data.db.dialect.tidb.TiDb856;
 
 /**
  * Resolves TiDB by its own release, not by the MySQL version it reports.
@@ -23,16 +24,20 @@ import dev.sqlapp.data.db.dialect.tidb.TiDb76;
  */
 public class TiDbDialectResolver extends ProductNameDialectResolver {
 	/** Full server version, for example {@code 8.0.11-TiDB-v8.5.4}. */
-	private static final Pattern VERSION = Pattern.compile("-TiDB-v(\\d+)\\.(\\d+)", Pattern.CASE_INSENSITIVE);
+	private static final Pattern VERSION = Pattern.compile("-TiDB-v(\\d+)\\.(\\d+)(?:\\.(\\d+))?", Pattern.CASE_INSENSITIVE);
 	private static final Dialect TIDB75 = new TiDb75();
 	private static final Dialect TIDB76 = new TiDb76();
+	private static final Dialect TIDB856 = new TiDb856();
 
 	/** Creates the resolver for TiDB 7.5 LTS and later 7.x and 8.x releases. */
 	public TiDbDialectResolver() {
-		super("TiDB", (major, minor, revision) -> release(major, minor));
+		super("TiDB", (major, minor, revision) -> release(major, minor, revision));
 	}
 
-	private static Dialect release(final int major, final int minor) {
+	private static Dialect release(final int major, final int minor, final Integer revision) {
+		if (major == 8 && (minor > 5 || minor == 5 && revision != null && revision >= 6)) {
+			return TIDB856;
+		}
 		if (major == 7 && minor == 5) {
 			return TIDB75;
 		}
@@ -58,7 +63,8 @@ public class TiDbDialectResolver extends ProductNameDialectResolver {
 		boolean read = booleanOption(options, "tidb.readExtendedTableOptions", tidb.isReadExtendedTableOptions());
 		boolean stopped = booleanOption(options, "tidb.assumeWritesStopped", tidb.isAssumeWritesStopped());
 		var effective = mapping == null ? tidb.getTinyInt1Mapping() : mapping;
-		return dialect instanceof TiDb76 ? new TiDb76(effective, id, read, stopped) : new TiDb75(effective, id, read, stopped);
+		return dialect instanceof TiDb856 ? new TiDb856(effective, id, read, stopped)
+				: dialect instanceof TiDb76 ? new TiDb76(effective, id, read, stopped) : new TiDb75(effective, id, read, stopped);
 	}
 
 	private static boolean booleanOption(Map<String, String> options, String name, boolean fallback) {
@@ -88,13 +94,14 @@ public class TiDbDialectResolver extends ProductNameDialectResolver {
 			final Matcher matcher = version == null ? null : VERSION.matcher(version);
 			if (matcher != null && matcher.find()) {
 				try {
-					return release(Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)));
+					return release(Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)),
+							matcher.group(3) == null ? null : Integer.valueOf(matcher.group(3)));
 				} catch (final IllegalArgumentException e) {
 					throw new IllegalStateException("Unsupported TiDB server release: " + version, e);
 				}
 			}
 			if (explicit) {
-				return release(metadata.getDatabaseMajorVersion(), metadata.getDatabaseMinorVersion());
+				return release(metadata.getDatabaseMajorVersion(), metadata.getDatabaseMinorVersion(), null);
 			}
 			return null;
 		} catch (final SQLException e) {

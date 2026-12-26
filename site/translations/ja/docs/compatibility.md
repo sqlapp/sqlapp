@@ -45,7 +45,7 @@
  | Firebird | `sqlapp-core-firebird` | 2.0, 2.1, 2.5, 3.0, 5.0 | Firebird 3.0 および 5.0 テスト イメージ | Firebird 2.x の互換性は、現在のスイートのコードレベル/モジュールの範囲です。 | 
  | H2 | `sqlapp-core-h2` | 2.x と 2.x の分割以前 | モジュールレベルのH2テスト | 1.x リーダーは保存されます。現在の実エンジン バージョンの証拠はここには記録されません。 | 
  | HSQLDB | `sqlapp-core-hsql` | 2.0.0, 2.1.0, 2.2.0, 2.3.0, 2.3.4, 2.4.0 | モジュール/プロセス内テスト。 JDBC 依存関係 2.7.4 | 現在のドライバーよりも古いバージョン ブランチは互換性コードのままです。 HSQLDB 1.x はサポートされていません。リゾルバーは明示的なエラーで拒否します。 TransformのVIEW／TABLE／INCREMENTALは2.7以降が対象で、2.7.4のプロセス内実行で検証しています。DDLは非トランザクションで、行とリネージはモデルごとに公開します。[Transformガイド](../sqlapp-core-hsql/README.md#sqlapp-transform)を参照してください。 |
-| HiRDB(実験的) | `sqlapp-core-hirdb` | HiRDB Version 10のみ。Version 9や今後のメジャーバージョンは選択しない | なし。サーバーやJDBCドライバーを使わず、Version 10のマニュアルから作成 | JDBCドライバーはライセンスを持つHiRDB環境から用意する。[対応範囲と制限](../sqlapp-core-hirdb/README.md)を参照。 |
+| HiRDB(実験的) | `sqlapp-core-hirdb` | HiRDB Version 10のみ。Version 9や今後のメジャーバージョンは選択しない | ローカルの HiRDB 10-00 / Type4 JDBC 10-00。Transform VIEW/TABLE/INCREMENTAL を含む（2026-12-26） | JDBCドライバーはライセンスを持つHiRDB環境から用意する。Transform はモデル単位で公開。VIEW の置換は非原子的で、依存ビューや権限があるビューの変更は拒否する。[対応範囲と制限](../sqlapp-core-hirdb/README.md)を参照。 |
  | インフォミックス | `sqlapp-core-informix` | 汎用 Informix リゾルバー | Informix 開発者データベース 14.10.FC9W1DE イメージ | 古いサーバー バージョンの境界は、個別のDialectクラスとして表現されません。 | 
  | Microsoft Access / MDB | `sqlapp-core-mdb` | UCanAccess 5.3.0 を介した汎用アクセス/MDB リゾルバー | Access 2000/2010 データベースの作成とメタデータのテストが文書化されています | 提供されたサンプルの日本語インデックス照合は、現在の Jackcess パスでは読み取り専用です。 |
  | MariaDB | `sqlapp-core-mariadb` | 10.0, 10.0.5, 10.2.0, 10.2.5, 10.2.7, 10.3.0, 10.5.0, 11.4.0, 11.5.0, 11.8.0, 12.1.0 | MariaDB 10.5、11.4、および 11.8 テスト イメージ | MariaDB は、互換性のある MySQL の動作を継承し、バージョン固有の違いをオーバーライドします。 | 
@@ -143,7 +143,7 @@ Symfoware Server (Postgres) は、`PostgreSQL` を報告する互換性のある
 
 `sqlapp-core-derby`(パブリック Java パッケージを含む)は、ビルドも公開もされなくなりました。この成果物やクラスを使うアプリケーションにとっては互換性のない変更です。Derby は、移行元を含め、ソースとしてもターゲットとしてもサポートしません。Derby が必要な場合は、以前の sqlapp リリースを使用してください。
 
-HiRDB も同じ変更で削除しましたが、その後、HiRDB Version 10 だけを対象とする実験的な `sqlapp-core-hirdb` モジュールとして復活しました。HiRDB サーバーでは未検証です。上の表と [HiRDB Dialect](../sqlapp-core-hirdb/README.md) を参照してください。
+HiRDB も同じ変更で削除しましたが、その後、HiRDB Version 10 だけを対象とする実験的な `sqlapp-core-hirdb` モジュールとして復活しました。ローカルの HiRDB 10-00 / Type4 JDBC 10-00 で Transform VIEW/TABLE/INCREMENTAL を含めて検証済みです。上の表と [HiRDB Dialect](../sqlapp-core-hirdb/README.md) を参照してください。
 
 不明な製品に対する一般的なリゾルバー フォールバックは変更されていません。一般的なDialectを受け取っても、削除されたデータベースのサポートは確立されません。データベース固有の移行 SQL を生成または実行するためにそのフォールバックを使用しないでください。
 

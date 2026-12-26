@@ -13,7 +13,7 @@
 
 ## サマリー {#summary}
 
-- **対応済み: 28 / 33 Dialect**（27 種は `VIEW` / `TABLE` / `INCREMENTAL` 全対応、**HiRDB** は現在 `TABLE` のみ対応）
+- **対応済み: 28 / 33 Dialect**（28 種すべてが `VIEW` / `TABLE` / `INCREMENTAL` に対応。方言ごとの制限あり）
   - **トランザクション実行 (`supportsTransactions() = true`)**: 13 Dialect（`PostgreSQL`, `Aurora PostgreSQL`, `AlloyDB`, `YugabyteDB`, `CockroachDB`, `EDB Postgres Advanced Server`, `openGauss`, `SQL Server`, `Db2 (LUW)`, `SAP HANA`, `Informix`, `DuckDB`, `SQLite`）
   - **Auto-commit / モデル単位公開 (`supportsTransactions() = false`)**: 15 Dialect（`Oracle`, `MySQL`, `Aurora MySQL`, `OceanBase MySQL`, `TiDB`, `MariaDB`, `ClickHouse`, `Databricks`, `H2`, `HSQLDB`, `Firebird`, `Vertica`, `SAP ASE`, `Cloud Spanner`, `HiRDB`）
 - **未対応: 5 / 33 Dialect**
@@ -53,7 +53,7 @@
 | **SAP ASE** | `sqlapp-core-sybase` | `Sybase` && `"Adaptive Server Enterprise"` | `@@version_number` >= 16000 (16.0+) + auto-commit + ユーザーデータベース | `AbstractMigrationModelExecutor` | なし | `SQLAPP_TRANSFORM_STATE` 行（名前 + `sysobjects.id` + 種類） | `src/test` + `dockerTest` (16.0 SP03) |
 | **Cloud Spanner** | `sqlapp-core-spanner` | `Spanner` && `"Cloud Spanner"` | GoogleSQL データベース + auto-commit + デフォルトスキーマ | `AbstractMigrationModelExecutor` | なし | `SQLAPP_TRANSFORM_STATE` 行 + テーブルの hidden トークン列 | `src/test` + `dockerTest`（エミュレーター） |
 | **Databricks** | `sqlapp-core-databricks` | `Databricks13_3` && `"Databricks"` | Runtime 13.3+ または SQL ウェアハウス + auto-commit + Unity Catalog の Delta テーブル | `AbstractMigrationModelExecutor` | なし | リレーションのコメント（`sqlapp-transform:1:`、リネージ付き） | `src/test` + `integrationTest`（実 SQL ウェアハウス） |
-| **HiRDB** | `sqlapp-core-hirdb` | `HiRDB` && `"HiRDB"` | V10 (`major == 10`)、`TABLE` のみ、1 run 1 schema | `AbstractMigrationModelExecutor` | なし | `COMMENT ON` (`MASTER.SQL_TABLES`) | `src/test` |
+| **HiRDB** | `sqlapp-core-hirdb` | `HiRDB` && `"HiRDB"` | V10 (`major == 10`)、1 run 1 schema | `AbstractMigrationModelExecutor` | なし | `COMMENT ON` (`MASTER.SQL_TABLES`) + `SQLAPP_TRANSFORM_STATE` | `src/test` + 明示実行の実機テスト（10-00） |
 
 ### 機能マトリクス {#capability-matrix}
 
@@ -86,7 +86,7 @@
 | **SAP ASE** | `AUTO` / `DELETE` のみ | あり（秒単位、実行中だけ `set lock wait`） | 呼出側協調 | なし | なし | なし / なし | なし | なし |
 | **Cloud Spanner** | `AUTO` / `DELETE` のみ（モデルごとに 80,000 ミューテーションの見積もり） | なし（競合は中止して再試行） | 呼出側協調 | なし | なし | なし / なし | なし | なし |
 | **Databricks** | `AUTO` のみ（モデルごとに `INSERT OVERWRITE` / `MERGE` の 1 コミット） | なし（競合する Delta のコミットは失敗） | 呼出側協調 | なし | なし | なし / なし | なし | なし |
-| **HiRDB** | `AUTO` / `DELETE` のみ（`TABLE` のみ） | なし | モデル単位 DML トランザクション | なし | なし | なし / なし | なし | なし |
+| **HiRDB** | `AUTO` / `DELETE` のみ | なし | モデル単位 DML トランザクション | なし | なし | なし / なし | なし | なし |
 
 ## 共通基盤と実装パターン {#shared-utilities-and-implementation-patterns}
 
@@ -125,12 +125,12 @@
 
 ## 既存 28 Dialect の機能ギャップ {#capability-gaps}
 
-1. **HiRDB のマテリアライズ機能拡充**
-   - `HiRDBMigrationModelExecutor` は現在パラメータなし `TABLE` モデルのみ対応（`VIEW`・`INCREMENTAL`・パラメータ付き `TABLE` は未対応）。
+1. **HiRDB のビュー置換の制限**
+   - `HiRDBMigrationModelExecutor` は `VIEW`・`TABLE`・`INCREMENTAL` に対応し、HiRDB 10-00 / Type4 JDBC 10-00 で検証済み。VIEW の置換はプローブと復元を伴う非原子的な DROP/CREATE で、依存ビューまたは明示的な権限があるビューの変更は拒否する。INCREMENTAL の行と `SQLAPP_TRANSFORM_STATE` の系譜はモデル単位で同時に公開する。[HiRDB Transform の契約](../../sqlapp-core-hirdb/README.md#transform)を参照。
 2. **構造再構築 (`rebuildStructure` / `reviewModels`, Delivery 1b)**
    - 現状: **PostgreSQL**、**SQL Server**、**AlloyDB**（AlloyDB Omni 15–17 で検証）、**openGauss**（5.0.0 / 7.0.0-RC3）、**SQLite**、**DuckDB**（1.0–2.0）、**MySQL**（MySQL 8.4 で検証。DDL が非トランザクションのため `DROP` 後の失敗は `COMMIT_UNCERTAIN` として報告）、**Aurora MySQL**（MySQL 互換の仮定で有効化。upstream MySQL 8.4 コンテナでテスト済み、AWS Aurora 実機未検証）が対応。その他の MySQL 派生方言は実機検証までオプトアウト維持。
    - DuckDB には所有権マーカーがなく、オプションなしでも出力を作り直す。オプションは事前確認と、失われるもの・影響する可能性があるビューとトリガーの報告を追加する。
-   - 次の候補: **Aurora PostgreSQL**（実際の Aurora クラスタが必要。Docker テストは Aurora の識別情報を付けた upstream PostgreSQL で動くため、エンジンの検証にはならない）、続いて 分散 PostgreSQL 系。
+   - 次の候補: **Aurora PostgreSQL**（実際の Aurora クラスタが必要。Docker テストは Aurora の識別情報を付けた upstream PostgreSQL で動くため、エンジンの検証にはならない）、続いて分散 PostgreSQL 系。
 3. **Tree Steps (`supportsTreeSteps` / `buildTreeStep`, Delivery 2)**
    - 現状: **PostgreSQL**、**AlloyDB**（AlloyDB Omni 15–17 で検証）、**openGauss**（5.0.0 / 7.0.0-RC3）、**SQL Server**（SQL Server 2022 で検証。`XACT_ABORT` が有効なためステップごとのセーブポイントはなし）、**SQLite**、**DuckDB**（1.0–2.0。セーブポイントはなく、`REPLACE` は互いに参照するテーブルを作り直す）、**MySQL**（MySQL 8.4 で検証。各ステップの `DELETE` と書き込みをラン単位の `GET_LOCK` 配下で 1 つの InnoDB DML トランザクションとして公開し、先行モデル・ステップ全体のロールバックはなし）、**Aurora MySQL**（MySQL 互換の仮定で有効化。upstream MySQL 8.4 コンテナでテスト済み、AWS Aurora 実機未検証）が対応。その他の MySQL 派生方言はオプトアウト維持。
    - 次の候補: **Aurora PostgreSQL**（実際の Aurora クラスタが必要）、続いて他のトランザクション対応エンジン（**Db2**、**SAP HANA**、**Informix**）。

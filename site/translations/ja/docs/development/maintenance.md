@@ -140,9 +140,19 @@ applyMaintenance {
 ## ポリシーファイル {#policy-file}
 
 - ルートには `partitions`、`rowPurge`、`indexes`、`statistics`、`housekeeping` の
-  セクションを置きます。少なくとも 1 つが必要です。未知のキーはエラーです。
+  セクションと、任意の `formatVersion`・`enabled`（真偽値、既定は `true`）を置きます。
+  セクションは少なくとも 1 つが必要です。未知のキーはエラーです。
+- ルートに `enabled: false` を設定すると、ファイル内の定義を削除やコメントアウトせずに
+  すべてのセクションを一時的に無効化できます。`planMaintenance` / `applyMaintenance` は
+  ファイル全体の検証（ID の一意性を含む）を行ったうえで、データベースに接続せず処理を
+  スキップします。
 - `housekeeping` 以外の各セクションは、空でないポリシーのリストです。`housekeeping` は
   1 つのマッピングです。
+- 各ポリシー項目（`partitions[*]`、`rowPurge[*]`、`indexes[*]`）および `housekeeping` にも
+  任意の `enabled` 真偽値（既定は `true`）を指定できます。無効化された項目も検証は行われますが、
+  `planMaintenance` / `applyMaintenance` ではスキップされ、ログおよび適用サマリー
+  （`disabledPolicies`）に記録されます。セクション内のすべてのポリシーが無効な場合、その
+  セクションはデータベースに接続せずスキップされます。
 - すべてのポリシーに `id` があります。ID はファイル全体で一意なので、計画、記録、報告は種類を
   付けずにポリシーを名指しできます。
 - `partitions` の各項目のキーは、現在の `partition-policies.yaml` の `policies` リストの

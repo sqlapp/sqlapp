@@ -212,4 +212,138 @@ class MaintenancePolicyFileTest {
 				() -> MaintenancePolicyFile.read("statistics:\n  - id: x\n"));
 		assertTrue(e.getMessage().contains("statistics: this kind of maintenance is not supported"), e.getMessage());
 	}
+
+	@Test
+	void supportsEnabledFlagPerPolicyAndSection() {
+		MaintenancePolicyFile.Policies policies = MaintenancePolicyFile.read("""
+				partitions:
+				  - id: events-active
+				    table: public.events
+				    interval: MONTH
+				    timeZone: Asia/Tokyo
+				  - id: events-paused
+				    enabled: false
+				    table: public.old_events
+				    interval: MONTH
+				    timeZone: Asia/Tokyo
+				rowPurge:
+				  - id: jobs-paused
+				    enabled: false
+				    table: public.job_history
+				    column: created_at
+				    timeZone: UTC
+				    retention: { days: 90 }
+				indexes:
+				  - id: idx-active
+				    enabled: true
+				  - id: idx-paused
+				    enabled: false
+				housekeeping:
+				  enabled: false
+				  runRecords:
+				    keep: { days: 30 }
+				""");
+		assertTrue(policies.enabled());
+		assertEquals(Set.of(MaintenanceKind.PARTITIONS, MaintenanceKind.ROW_PURGE, MaintenanceKind.INDEXES,
+				MaintenanceKind.HOUSEKEEPING), policies.kinds());
+		assertEquals(List.of("events-active"), policies.partitions().stream().map(p -> p.id()).toList());
+		assertEquals(List.of(), policies.rowPurge());
+		assertEquals(List.of("idx-active"), policies.indexes().stream().map(IndexPolicy::id).toList());
+		org.junit.jupiter.api.Assertions.assertNull(policies.housekeeping());
+		assertEquals(List.of("events-paused"), policies.disabledPolicies(MaintenanceKind.PARTITIONS));
+		assertEquals(List.of("jobs-paused"), policies.disabledPolicies(MaintenanceKind.ROW_PURGE));
+		assertEquals(List.of("idx-paused"), policies.disabledPolicies(MaintenanceKind.INDEXES));
+		assertEquals(List.of("housekeeping"), policies.disabledPolicies(MaintenanceKind.HOUSEKEEPING));
+		assertTrue(policies.hasDisabledPolicies());
+	}
+
+	@Test
+	void supportsRootEnabledFalseAndStillValidatesAllSections() {
+		MaintenancePolicyFile.Policies policies = MaintenancePolicyFile.read("""
+				enabled: false
+				partitions:
+				  - id: events
+				    table: public.events
+				    interval: MONTH
+				    timeZone: UTC
+				rowPurge:
+				  - id: jobs
+				    table: public.job_history
+				    column: created_at
+				    timeZone: UTC
+				    retention: { days: 30 }
+				indexes:
+				  - id: idx
+				housekeeping:
+				  runRecords:
+				    keep: { days: 30 }
+				""");
+		org.junit.jupiter.api.Assertions.assertFalse(policies.enabled());
+		assertEquals(List.of(), policies.partitions());
+		assertEquals(List.of(), policies.rowPurge());
+		assertEquals(List.of(), policies.indexes());
+		org.junit.jupiter.api.Assertions.assertNull(policies.housekeeping());
+		assertEquals(List.of("events"), policies.disabledPolicies(MaintenanceKind.PARTITIONS));
+		assertEquals(List.of("jobs"), policies.disabledPolicies(MaintenanceKind.ROW_PURGE));
+		assertEquals(List.of("idx"), policies.disabledPolicies(MaintenanceKind.INDEXES));
+		assertEquals(List.of("housekeeping"), policies.disabledPolicies(MaintenanceKind.HOUSEKEEPING));
+
+		CommandException invalid = assertThrows(CommandException.class, () -> MaintenancePolicyFile.read("""
+				enabled: false
+				partitions:
+				  - id: bad
+				    table: public.events
+				    interval: WEEK
+				    timeZone: UTC
+				"""));
+		assertTrue(invalid.getMessage().contains("partitions[0].interval"), invalid.getMessage());
+	}
+
+	@Test
+	void rejectsNonBooleanEnabledValues() {
+		CommandException e = assertThrows(CommandException.class, () -> MaintenancePolicyFile.read("""
+				enabled: "false"
+				partitions:
+				  - id: p1
+				    enabled: "no"
+				    table: public.events
+				    interval: MONTH
+				    timeZone: UTC
+				rowPurge:
+				  - id: r1
+				    enabled: 0
+				    table: public.jobs
+				    column: created_at
+				    timeZone: UTC
+				    retention: { days: 30 }
+				indexes:
+				  - id: i1
+				    enabled: "true"
+				housekeeping:
+				  enabled: 1
+				  runRecords:
+				    keep: { days: 30 }
+				"""));
+		String message = e.getMessage();
+		assertTrue(message.contains("enabled: a boolean is required"), message);
+		assertTrue(message.contains("partitions[0].enabled"), message);
+		assertTrue(message.contains("rowPurge[0].enabled"), message);
+		assertTrue(message.contains("indexes[0].enabled"), message);
+		assertTrue(message.contains("housekeeping.enabled"), message);
+	}
+
+	@Test
+	void stillRejectsDuplicateIdsWhenDisabled() {
+		CommandException e = assertThrows(CommandException.class, () -> MaintenancePolicyFile.read("""
+				partitions:
+				  - id: shared
+				    enabled: false
+				    table: public.events
+				    interval: MONTH
+				    timeZone: UTC
+				indexes:
+				  - id: shared
+				"""));
+		assertTrue(e.getMessage().contains("indexes: policy id shared is used in partitions too"), e.getMessage());
+	}
 }

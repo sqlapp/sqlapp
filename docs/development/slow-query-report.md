@@ -7,6 +7,8 @@ including baseline comparison and `failOnRegression`; see the
 implemented for [MySQL](#mysql) 5.7+ and [Oracle](#oracle) 12c+. Phase 4 is
 implemented as [schema context](#schema-context) (2026-12-27).
 
+TiDB 7.5+ also implements interval reporting from completed cluster statement-summary history. It always marks reports incomplete because retention and eviction can omit executions. The [TiDB scope](../../sqlapp-core-tidb/README.md#slow-query-reporting) describes boundaries, privacy and identity requirements. This does not enable the MySQL/Oracle phase.
+
 `reportSlowQueries` reads the statement statistics that a database already
 collects and reports the statements that cost the most time. It can
 also compare two reports, so that a release or an upgrade that makes statements

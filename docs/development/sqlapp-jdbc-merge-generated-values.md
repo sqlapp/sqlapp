@@ -90,7 +90,7 @@ before enabling.
 | Dialect / version | Current `NativeUpsertStrategy` | Reason |
 |---|---|---|
 | Oracle 10g–23ai (`Oracle10g`–`Oracle23ai`, `EdbOracle`) | `MERGE_STATEMENT` | Oracle `MERGE` does not support a `RETURNING` clause (through Oracle 23ai). |
-| Db2 LUW (`Db2`) | `MERGE_STATEMENT` | `SELECT ... FROM FINAL TABLE (...)` supports `INSERT`, `UPDATE` and `DELETE`, not `MERGE`. |
+| Db2 LUW / Db2 for i / Db2 for z/OS (`Db2`, `AbstractDb2HostDialect`) | `MERGE_STATEMENT` | `SELECT ... FROM FINAL TABLE (...)` supports `INSERT`, `UPDATE` and `DELETE`, not `MERGE`. (Host dialects are documentation-verified only.) |
 | HSQLDB 2.x (`Hsql2_0_0`+) | `MERGE_STATEMENT` | No `RETURNING` or `FINAL TABLE` syntax for `MERGE`; JDBC `getGeneratedKeys()` does not return existing keys on the UPDATE branch. |
 | Informix (`Informix`) | `MERGE_STATEMENT` | No `RETURNING` syntax for `MERGE`. |
 | SAP HANA 2.0+ (`SapHana`) | `MERGE_STATEMENT` | No `RETURNING` syntax for `MERGE`. |
@@ -103,7 +103,7 @@ before enabling.
 
 PostgreSQL <= 9.4, H2 1.x, Oracle 9i, SQL Server 2005, SQLite < 3.24,
 DuckDB < 1.4, Firebird < 2.1, Sybase / SAP ASE < 15.7, MaxDB, openGauss (`Postgres92`),
-Db2 for i / z/OS, ClickHouse, Dr.Sum, HiRDB, Access (MDB) and
+ClickHouse, Dr.Sum, HiRDB, Access (MDB) and
 Phoenix. Re-evaluate only if native UPSERT is enabled for them.
 
 ## Semantic and API design

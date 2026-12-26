@@ -3,7 +3,9 @@ package dev.sqlapp.data.db.dialect.databricks;
 
 import dev.sqlapp.data.db.dialect.*;
 import dev.sqlapp.data.db.metadata.CatalogReader;
+import dev.sqlapp.data.db.sql.NativeUpsertStrategy;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
+import dev.sqlapp.jdbc.sql.count.CountSqlSyntax;
 import dev.sqlapp.data.db.dialect.databricks.metadata.DatabricksCatalogReader;
 import dev.sqlapp.data.db.dialect.databricks.sql.DatabricksSqlFactoryRegistry;
 import dev.sqlapp.data.db.dialect.databricks.util.DatabricksSqlBuilder;
@@ -201,6 +203,17 @@ public class Databricks extends Dialect {
 	@Override
 	public boolean supportsMerge() {
 		return true;
+	}
+
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return NativeUpsertStrategy.MERGE_STATEMENT;
+	}
+
+	@Override
+	public CountSqlSyntax getCountSqlSyntax() {
+		return CountSqlSyntax.builder().backslashEscapes(true).backtickQuotedIdentifiers(true)
+				.nestedBlockComments(true).build();
 	}
 
 	@Override

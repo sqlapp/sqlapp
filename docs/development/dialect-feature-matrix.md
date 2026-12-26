@@ -42,7 +42,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | MySQL | 34 | 1 | 3 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 29 | 5 | 5 | 11 | 0 |
-| TiDB | 24 | 9 | 2 | 15 | 0 |
+| TiDB | 27 | 8 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 25 | 6 | 9 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
 | Informix | 34 | 1 | 6 | 8 | 1 |
@@ -200,7 +200,7 @@ PostgreSQL procedures are read and generated through the `Function` model (`ROUT
 | MySQL | OK | OK | Read | OK | OK | OK | TODO | OK |
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
 | MariaDB | Read | TODO | Read | Read | Read | Gen | N/A | OK |
-| TiDB | Read | Read | Read | Read | Read | N/A | N/A | OK |
+| TiDB | Partial | OK | Read | OK | Partial | N/A | N/A | OK |
 | OceanBase (MySQL) | Read | Read | Read | Read | Read | Gen | N/A | OK |
 | SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK |
 | Informix | OK | OK | OK | OK | OK | OK | Read | OK |
@@ -240,13 +240,13 @@ On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of rol
 | MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | Aurora MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | MariaDB | OK | OK | OK | TODO | OK | TODO | OK | OK |
-| TiDB | OK | OK | OK | TODO | OK | Partial | OK | OK |
+| TiDB | OK | OK | OK | OK | OK | Partial | OK | OK |
 | OceanBase (MySQL) | TODO | OK | OK | TODO | OK | TODO | OK | OK |
 | SAP HANA | OK | OK | OK | OK | TODO | TODO | OK | OK |
 | Informix | OK | OK | OK | OK | TODO | OK | OK | OK |
 | SAP ASE | OK | OK | OK | N/A | TODO | TODO | OK | OK |
 | Firebird | OK | OK | OK | TODO | TODO | TODO | TODO | OK |
-| HiRDB | TODO | TODO | N/A | TODO | N/A | TODO | TODO | Partial |
+| HiRDB | TODO | TODO | N/A | TODO | N/A | TODO | TODO | OK |
 | Vertica | OK | OK | OK | OK | TODO | TODO | OK | OK |
 | ClickHouse | OK | N/A | N/A | N/A | N/A | Note 3 | TODO | OK |
 | Databricks | OK | OK | OK | N/A | TODO | N/A | TODO | OK |
@@ -259,7 +259,9 @@ On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of rol
 | DuckDB | OK | OK | OK | OK | TODO | OK | OK | OK |
 | Access (MDB) | TODO | N/A | N/A | N/A | TODO | TODO | TODO | TODO |
 
-`Note 3`: ClickHouse replaces one table at a time through `TablePublicationProvider`. A dialect without a native bulk insert provider can still use JDBC batches. openGauss bulk upsert uses `MERGE`, but the single-statement `SqlType.MERGE` factory is not enabled. SQLite upsert needs 3.24 or later. HiRDB Transform supports `TABLE` only. The Transform details are in [Transform dialect support status](transform-dialect-status.md).
+`Note 3`: ClickHouse replaces one table at a time through `TablePublicationProvider`. A dialect without a native bulk insert provider can still use JDBC batches. openGauss bulk upsert uses `MERGE`, but the single-statement `SqlType.MERGE` factory is not enabled. SQLite upsert needs 3.24 or later. HiRDB Transform supports `VIEW`, `TABLE` and `INCREMENTAL`, with restrictions on view replacement. The Transform details are in [Transform dialect support status](transform-dialect-status.md).
+
+TiDB role creation/deletion and membership grants are implemented; role discovery only finds assigned/default roles. Table/view and selected global grants are supported. Column grants and metadata require 8.5.6 or later, including the patch version for offline resolution; older versions reject generation. User provisioning remains separate. See the [TiDB security scope](../../sqlapp-core-tidb/README.md#sequence-allocation-and-security).
 
 ## Partition, row, index and query maintenance
 
@@ -280,7 +282,7 @@ On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of rol
 | MySQL | OK | OK | OK | OK | OK | — | OK | TODO | OK |
 | Aurora MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | MariaDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
-| TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | TODO |
+| TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | TODO |
 | SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | TODO |
 | Informix | OK | OK | OK | N/A | OK | — | OK | TODO | TODO |
@@ -301,7 +303,7 @@ On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of rol
 
 `—`: not needed, because the dialect detaches a partition first and then drops the table. PostgreSQL and its derived dialects except YugabyteDB also offer `DETACH ... CONCURRENTLY`. ClickHouse and Vertica create partitions on insert. Aurora MySQL inherits the MySQL partition maintenance and row purge on the assumption that it behaves as MySQL; this is not verified on Aurora. TiDB supports range creation, default splitting and direct expiry with a stable cluster identity and non-nullable lowest key; see its module README. OceanBase supports creating and directly dropping partitions only. Cloud Spanner row purge is `N/A`: Spanner deletes expired rows with its row deletion policy (TTL), which the Schema model reads, generates and migrates.
 
-TiDB detach, retirement and transactional staged replacement require `tidb.assumeWritesStopped=true`, with external writes and DDL stopped from planning through verification and recovery. Named locks do not exclude application writes. See the [TiDB limits](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits).
+TiDB slow query reports use completed retained intervals and are always incomplete. Detach, retirement and transactional staged replacement require `tidb.assumeWritesStopped=true`, with external writes and DDL stopped from planning through verification and recovery. Named locks do not exclude application writes. See the [TiDB limits](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits).
 
 TiDB Transform also supports explicit `AUTO` / `DELETE`, whole-second
 `lockTimeout` (1–3600), cluster-wide run advisory locks and tree steps with

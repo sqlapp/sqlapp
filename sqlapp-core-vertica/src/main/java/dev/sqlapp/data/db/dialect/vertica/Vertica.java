@@ -32,8 +32,10 @@ import dev.sqlapp.data.db.dialect.vertica.sql.VerticaSqlFactoryRegistry;
 import dev.sqlapp.data.db.dialect.vertica.util.VerticaSqlBuilder;
 import dev.sqlapp.data.db.dialect.vertica.util.VerticaSqlSplitter;
 import dev.sqlapp.data.db.metadata.CatalogReader;
+import dev.sqlapp.data.db.sql.NativeUpsertStrategy;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.sql.count.CountSqlSyntax;
 import dev.sqlapp.util.CommonUtils;
 
 /**
@@ -172,6 +174,16 @@ public class Vertica extends Dialect {
 	@Override
 	public boolean supportsMerge() {
 		return true;
+	}
+
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return NativeUpsertStrategy.MERGE_STATEMENT;
+	}
+
+	@Override
+	public CountSqlSyntax getCountSqlSyntax() {
+		return CountSqlSyntax.builder().dollarQuotedStrings(true).build();
 	}
 
 	@Override

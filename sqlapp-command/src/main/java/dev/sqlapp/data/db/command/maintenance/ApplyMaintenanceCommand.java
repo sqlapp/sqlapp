@@ -164,10 +164,69 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 		final MaintenancePolicyFile.Policies policies = MaintenancePolicyFile.read(policyFile);
 		final Set<MaintenanceKind> kinds = MaintenanceKinds.select(policies, only);
 		final File records = runDirectory();
+		final MaintenanceRunFiles files = new MaintenanceRunFiles(records.toPath());
+		if (!policies.enabled()) {
+			final List<String> failures = new java.util.ArrayList<>();
+			try {
+				this.notApproved = Set.of();
+				info("Maintenance is disabled in the policy file (enabled: false); nothing is applied.");
+			} finally {
+				closeDataSource();
+				if (outputFile != null) {
+					try {
+						MaintenanceRunFiles.writeJsonAtomically(outputFile.toPath(),
+								buildSummaryOutput(files, failures, policies));
+					} catch (final java.io.IOException e) {
+						failures.add("The summary output could not be written: " + e.getMessage());
+					}
+				}
+				this.runLog = null;
+			}
+			if (!failures.isEmpty()) {
+				throw new CommandException(failures.getFirst());
+			}
+			return;
+		}
+		final Set<MaintenanceKind> activeKinds = EnumSet.noneOf(MaintenanceKind.class);
+		for (final MaintenanceKind kind : kinds) {
+			if (hasEnabledPolicies(policies, kind)) {
+				activeKinds.add(kind);
+				final List<String> disabled = policies.disabledPolicies(kind);
+				if (!disabled.isEmpty()) {
+					info("[" + kind.sectionName() + "] Disabled policies skipped: " + String.join(", ", disabled));
+				}
+			} else {
+				final List<String> disabled = policies.disabledPolicies(kind);
+				info("[" + kind.sectionName() + "] DISABLED: "
+						+ (disabled.isEmpty() ? "section is disabled" : String.join(", ", disabled))
+						+ "; nothing is applied");
+			}
+		}
+		if (activeKinds.isEmpty()) {
+			final List<String> failures = new java.util.ArrayList<>();
+			try {
+				this.notApproved = Set.of();
+			} finally {
+				closeDataSource();
+				if (outputFile != null) {
+					try {
+						MaintenanceRunFiles.writeJsonAtomically(outputFile.toPath(),
+								buildSummaryOutput(files, failures, policies));
+					} catch (final java.io.IOException e) {
+						failures.add("The summary output could not be written: " + e.getMessage());
+					}
+				}
+				this.runLog = null;
+			}
+			if (!failures.isEmpty()) {
+				throw new CommandException(failures.getFirst());
+			}
+			return;
+		}
 		final JsonNode approved = approvedPlanFile == null ? null : MaintenancePlanFile.read(approvedPlanFile);
 		final Set<MaintenanceKind> skipped = EnumSet.noneOf(MaintenanceKind.class);
 		if (approved != null) {
-			for (final MaintenanceKind kind : kinds) {
+			for (final MaintenanceKind kind : activeKinds) {
 				if (MaintenancePlanFile.section(approved, kind) == null) {
 					skipped.add(kind);
 					info("[" + kind.sectionName() + "] NOT_APPROVED: the approved plan has no "
@@ -176,15 +235,15 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 			}
 		}
 		this.notApproved = Set.copyOf(skipped);
-		final PartitionApprovedPlan approvedPartitions = kinds.contains(MaintenanceKind.PARTITIONS)
+		final PartitionApprovedPlan approvedPartitions = activeKinds.contains(MaintenanceKind.PARTITIONS)
 				&& !skipped.contains(MaintenanceKind.PARTITIONS) && approved != null
 						? ApprovedPlanFile.read(MaintenancePlanFile.section(approved, MaintenanceKind.PARTITIONS))
 						: null;
-		final RowPurgeApprovedPlan approvedRowPurge = kinds.contains(MaintenanceKind.ROW_PURGE)
+		final RowPurgeApprovedPlan approvedRowPurge = activeKinds.contains(MaintenanceKind.ROW_PURGE)
 				&& !skipped.contains(MaintenanceKind.ROW_PURGE) && approved != null
 						? RowPurgePlanReport.readApproved(MaintenancePlanFile.section(approved, MaintenanceKind.ROW_PURGE))
 						: null;
-		final IndexApprovedPlan approvedIndexes = kinds.contains(MaintenanceKind.INDEXES)
+		final IndexApprovedPlan approvedIndexes = activeKinds.contains(MaintenanceKind.INDEXES)
 				&& !skipped.contains(MaintenanceKind.INDEXES) && approved != null
 						? IndexPlanReport.readApproved(MaintenancePlanFile.section(approved, MaintenanceKind.INDEXES))
 						: null;
@@ -192,20 +251,20 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 			throw new CommandException("maxDuration must be positive: " + maxDuration);
 		}
 		final java.time.Instant deadline = maxDuration == null ? null : clock.instant().plus(maxDuration);
-		final MaintenanceRunFiles files = new MaintenanceRunFiles(records.toPath());
 		final List<String> failures = new java.util.ArrayList<>();
 		try (MaintenanceRunLock runLock = MaintenanceRunLock.tryAcquire(records.toPath())) {
 			try {
-				if (kinds.contains(MaintenanceKind.PARTITIONS) && !skipped.contains(MaintenanceKind.PARTITIONS)) {
+				if (activeKinds.contains(MaintenanceKind.PARTITIONS) && !skipped.contains(MaintenanceKind.PARTITIONS)) {
 					addFailure(failures, () -> applyPartitions(policies.partitions(), files, approvedPartitions));
 				}
-				if (kinds.contains(MaintenanceKind.ROW_PURGE) && !skipped.contains(MaintenanceKind.ROW_PURGE)) {
+				if (activeKinds.contains(MaintenanceKind.ROW_PURGE) && !skipped.contains(MaintenanceKind.ROW_PURGE)) {
 					addFailure(failures, () -> applyRowPurge(policies.rowPurge(), files, approvedRowPurge));
 				}
-				if (kinds.contains(MaintenanceKind.INDEXES) && !skipped.contains(MaintenanceKind.INDEXES)) {
+				if (activeKinds.contains(MaintenanceKind.INDEXES) && !skipped.contains(MaintenanceKind.INDEXES)) {
 					addFailure(failures, () -> applyIndexes(policies.indexes(), files, approvedIndexes, deadline));
 				}
-				if (kinds.contains(MaintenanceKind.HOUSEKEEPING) && !skipped.contains(MaintenanceKind.HOUSEKEEPING)) {
+				if (activeKinds.contains(MaintenanceKind.HOUSEKEEPING)
+						&& !skipped.contains(MaintenanceKind.HOUSEKEEPING)) {
 					addFailure(failures, () -> applyHousekeeping(policies.housekeeping(), files));
 				}
 			} finally {
@@ -232,7 +291,7 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 				if (outputFile != null) {
 					try {
 						MaintenanceRunFiles.writeJsonAtomically(outputFile.toPath(),
-								buildSummaryOutput(files, failures));
+								buildSummaryOutput(files, failures, policies));
 					} catch (final java.io.IOException e) {
 						failures.add("The summary output could not be written: " + e.getMessage());
 					}
@@ -536,7 +595,19 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 		return MaintenanceRunDirectory.resolve(runDirectory, baseDirectory, policyFile);
 	}
 
-	private Map<String, Object> buildSummaryOutput(final MaintenanceRunFiles files, final List<String> failures) {
+	private static boolean hasEnabledPolicies(final MaintenancePolicyFile.Policies policies,
+			final MaintenanceKind kind) {
+		return switch (kind) {
+		case PARTITIONS -> !policies.partitions().isEmpty();
+		case ROW_PURGE -> !policies.rowPurge().isEmpty();
+		case INDEXES -> !policies.indexes().isEmpty();
+		case HOUSEKEEPING -> policies.housekeeping() != null;
+		case STATISTICS -> false;
+		};
+	}
+
+	private Map<String, Object> buildSummaryOutput(final MaintenanceRunFiles files, final List<String> failures,
+			final MaintenancePolicyFile.Policies policies) {
 		final Map<String, Object> summary = new java.util.LinkedHashMap<>();
 		summary.put("formatVersion", MaintenancePlanFile.FORMAT_VERSION);
 		if (files.isStarted()) {
@@ -553,6 +624,19 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 		if (housekeepingResult != null && !files.isStarted()) {
 			summary.put(MaintenanceKind.HOUSEKEEPING.sectionName(),
 					HousekeepingPlanReport.toApplyMap(housekeepingResult));
+		}
+		if (!policies.enabled()) {
+			summary.put("disabled", true);
+		}
+		if (policies.hasDisabledPolicies()) {
+			final Map<String, List<String>> disabledMap = new java.util.LinkedHashMap<>();
+			for (final MaintenanceKind kind : MaintenanceKind.values()) {
+				final List<String> ids = policies.disabledPolicies(kind);
+				if (!ids.isEmpty()) {
+					disabledMap.put(kind.sectionName(), ids);
+				}
+			}
+			summary.put("disabledPolicies", disabledMap);
 		}
 		if (!notApproved.isEmpty()) {
 			summary.put("notApproved", notApproved.stream().map(MaintenanceKind::sectionName).toList());

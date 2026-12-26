@@ -37,19 +37,22 @@ import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
 import dev.sqlapp.jdbc.transform.MigrationModelOutputColumns;
 import dev.sqlapp.jdbc.transform.MigrationModelStages;
 import dev.sqlapp.jdbc.transform.MigrationModelTransactions;
+import dev.sqlapp.jdbc.transform.MigrationModelPublicationException;
 
 /**
- * HiRDB V10 table models. Each model's row publication is transactional; DDL
- * setup is separate and a later model failure does not undo earlier models. The
- * first delivery deliberately excludes views, incremental models and tree steps
- * because HiRDB has no compatible in-place view replacement or native
- * model-lineage contract yet.
+ * HiRDB V10 models. Each table's rows and incremental lineage publish in one
+ * DML transaction. View replacement uses guarded DDL with restoration of the
+ * previous definition on failure. A later failure does not undo earlier models.
+ * Callers must coordinate concurrent runs and other writers of the outputs.
  */
 public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExecutor {
 	private static final Set<DataType> TYPES = EnumSet.of(DataType.SMALLINT, DataType.INT, DataType.BIGINT,
 			DataType.DECIMAL, DataType.NUMERIC, DataType.REAL, DataType.DOUBLE, DataType.CHAR, DataType.VARCHAR,
 			DataType.NCHAR, DataType.NVARCHAR, DataType.DATE, DataType.TIME, DataType.TIMESTAMP);
 	private static final String MARKER_PREFIX = "sqlapp-hirdb-transform:1:";
+	static final String STATE = "SQLAPP_TRANSFORM_STATE";
+	private static final String STATE_MARKER = "sqlapp-hirdb-transform-state:1";
+	private static final String OWNER = "OWNER_ID", FINGERPRINT = "FINGERPRINT";
 	private Connection validatedConnection;
 	private String currentSchema;
 	private final Map<String, Output> outputs = new HashMap<>();
@@ -57,6 +60,9 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 	private final Set<String> primaryKeyColumns = new HashSet<>();
 	private final Set<String> generatedColumns = new HashSet<>();
 	private final Set<MigrationModel> validatedModels = new HashSet<>();
+	private final Map<String, String> fingerprints = new HashMap<>();
+	private HiRDBModelViews views;
+	private boolean stateExists;
 
 	private record Output(String type, String comment, int columns, int triggers, int parents, int children,
 			int partitions, String withoutRollback, String fixed, String insertOnly) {
@@ -77,12 +83,38 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 	}
 
 	@Override
+	public String describeFailure(SQLException failure) {
+		return failure instanceof PublicationFailure || failure instanceof HiRDBModelViews.Failure
+				? failure.getMessage() : super.describeFailure(failure);
+	}
+
+	private static final class PublicationFailure extends MigrationModelPublicationException {
+		private static final long serialVersionUID = 1L;
+		private final String stage;
+
+		PublicationFailure(Outcome outcome, String target, String stage, Throwable cause) {
+			super("HiRDB", outcome, target, cause);
+			this.stage = stage;
+		}
+
+		@Override
+		public String getMessage() {
+			return super.getMessage() + "; stage: " + stage;
+		}
+	}
+
+	@Override
 	public String relation(final MigrationModel model) {
 		return qualified(model.schemaName() == null ? currentSchema : model.schemaName(), model.name());
 	}
 
 	@Override
 	public void validateModels(final Connection connection, final List<MigrationModel> models) throws SQLException {
+		validatedConnection = null;
+		validatedModels.clear();
+		fingerprints.clear();
+		stateExists = false;
+		views = null;
 		validateStorage(models);
 		if (!connection.getAutoCommit())
 			throw new IllegalArgumentException("HiRDB Transform requires an auto-commit connection");
@@ -104,12 +136,10 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 		generatedColumns.clear();
 		validatedModels.clear();
 		for (MigrationModel model : models) {
-			if (model.materialization() != MigrationModel.Materialization.TABLE || model.isIncremental())
-				throw new IllegalArgumentException(
-						"HiRDB Transform currently supports TABLE models only: " + model.name());
-			if (!model.parameters().isEmpty())
-				throw new IllegalArgumentException(
-						"HiRDB TABLE models with parameters are not supported yet: " + model.name());
+			if (STATE.equalsIgnoreCase(model.name()))
+				throw new IllegalArgumentException("Reserved HiRDB Transform relation: " + STATE);
+			if (model.materialization() == MigrationModel.Materialization.VIEW && !model.parameters().isEmpty())
+				throw new IllegalArgumentException("HiRDB VIEW models require parameter-free SQL: " + model.name());
 			if (model.schemaName() != null && !model.schemaName().equalsIgnoreCase(currentSchema))
 				throw new IllegalArgumentException(
 						"HiRDB Transform outputs must use the current schema: " + model.name());
@@ -126,30 +156,41 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 			Output output = outputs.get(key(schema(model), dialect.unquote(model.name())));
 			if (output == null)
 				continue;
-			if (!"BASE TABLE".equals(output.type()) || !marker(model).equals(output.comment()))
+			boolean view = model.materialization() == MigrationModel.Materialization.VIEW;
+			if ((view ? !Set.of("VIEW", "READ ONLY VIEW").contains(output.type()) : !"BASE TABLE".equals(output.type()))
+					|| !owned(model, output.comment()))
 				throw new IllegalArgumentException(
 						"Existing HiRDB model output is not managed by sqlapp: " + relation(model));
-			if (output.triggers() > 0 || output.children() > 0 || "Y".equals(output.withoutRollback()))
-				throw new IllegalArgumentException(
-						"HiRDB model output has triggers, incoming foreign keys or WITHOUT ROLLBACK storage: "
-								+ relation(model));
-			if (output.parents() > 0 || output.partitions() > 0 || "Y".equals(output.fixed())
-					|| "Y".equals(output.insertOnly())
-					|| output.withoutRollback() != null && !"N".equals(output.withoutRollback()))
-				throw new IllegalArgumentException(
-						"HiRDB model output has unsupported foreign keys, partitioning or physical storage: "
-								+ relation(model));
+			if (!view)
+				validateStorage(output, relation(model));
 			if (model.hasDeclaredColumns() && output.columns() != model.columns().size())
 				throw new IllegalArgumentException(
 						"HiRDB model output column count changed; structural rebuild is unsupported: "
 								+ relation(model));
 		}
+		Output state = outputs.get(key(currentSchema, STATE));
+		if (state != null) {
+			if (!"BASE TABLE".equals(state.type()) || !STATE_MARKER.equals(state.comment()))
+				throw new IllegalArgumentException("HiRDB Transform lineage table is unmanaged: " + stateRelation());
+			validateStorage(state, stateRelation());
+			validateOutputColumns(stateModel(), stateTable());
+			stateExists = true;
+			try (var statement = connection.createStatement();
+					var rows = statement.executeQuery("SELECT " + identifier(OWNER) + "," + identifier(FINGERPRINT)
+						+ " FROM " + stateRelation())) {
+				while (rows.next())
+					fingerprints.put(rows.getString(1), rows.getString(2));
+			}
+		}
+		if (models.stream().anyMatch(m -> m.materialization() == MigrationModel.Materialization.VIEW))
+			views = HiRDBModelViews.read(connection, dialect, currentSchema);
 		validatedConnection = connection;
 		validatedModels.addAll(models);
 	}
 
 	private void readOutputs(final Connection connection, final List<MigrationModel> models) throws SQLException {
-		var names = models.stream().map(m -> dialect.unquote(m.name())).distinct().toList();
+		var names = java.util.stream.Stream.concat(models.stream().map(m -> dialect.unquote(m.name())),
+				java.util.stream.Stream.of(STATE)).distinct().toList();
 		String sql = "SELECT TABLE_SCHEMA,TABLE_NAME,TABLE_TYPE,TABLE_COMMENT,N_COLS,N_TRIGGER,N_PARENTS,N_CHILDREN,"
 				+ "N_DIV_DIMENSION,WITHOUT_ROLLBACK,FIX_TABLE,INSERT_ONLY "
 				+ "FROM MASTER.SQL_TABLES WHERE TABLE_SCHEMA=? AND TABLE_NAME IN ("
@@ -171,7 +212,7 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 				}
 			}
 		}
-		var requested = models.stream().map(m -> dialect.unquote(m.name()))
+		var requested = names.stream()
 				.map(name -> name.toUpperCase(java.util.Locale.ROOT)).collect(Collectors.toSet());
 		try (var rs = connection.getMetaData().getColumns(null, currentSchema, null, null)) {
 			while (rs.next()) {
@@ -213,6 +254,8 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 	@Override
 	public void beginRun(final Connection connection, final List<MigrationModel> models,
 			final MigrationModelExecutionSettings settings) throws SQLException {
+		validatedConnection = null;
+		validatedModels.clear();
 		if (!connection.getAutoCommit())
 			throw new IllegalArgumentException(
 					"HiRDB Transform requires auto-commit; it publishes one model at a time");
@@ -221,26 +264,63 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 			throw new IllegalArgumentException(
 					"HiRDB Transform supports AUTO/DELETE replacement only; lock timeout and structural rebuild are unsupported");
 		validateModels(connection, models);
+		if (!stateExists && models.stream().anyMatch(MigrationModel::isIncremental)) {
+			createTable(connection, stateTable());
+			stateExists = true;
+		}
 	}
 
 	@Override
 	public void materialize(final Connection connection, final MigrationModel model, final String selectSql)
 			throws SQLException {
-		if (model.isIncremental() || model.materialization() != MigrationModel.Materialization.TABLE)
-			throw new IllegalArgumentException("HiRDB Transform currently supports non-incremental TABLE models only");
+		if (model.isIncremental())
+			throw new IllegalArgumentException("Use materializeIncremental with a lineage fingerprint: " + model.name());
+		ensureValidated(connection, model);
+		if (model.materialization() == MigrationModel.Materialization.VIEW) {
+			views.build(connection, model, selectSql, marker(model), this::identifier);
+		} else
+			buildTable(connection, model, selectSql, false, null);
+	}
+
+	private void ensureValidated(Connection connection, MigrationModel model) throws SQLException {
 		if (validatedConnection != connection || !validatedModels.contains(model) || !connection.getAutoCommit())
 			throw new IllegalStateException(
 					"Call HiRDB beginRun with an auto-commit connection before building models");
-		buildTable(connection, model, selectSql);
 	}
 
-	private void buildTable(final Connection connection, final MigrationModel model, final String selectSql)
+	@Override
+	public IncrementalState incrementalState(Connection connection, MigrationModel model) throws SQLException {
+		ensureValidated(connection, model);
+		Output output = outputs.get(key(schema(model), model.name()));
+		return new IncrementalState(output != null, output == null ? null : fingerprints.get(output.comment()));
+	}
+
+	@Override
+	public void materializeIncremental(Connection connection, MigrationModel model, String selectSql,
+			boolean incremental, String fingerprint) throws SQLException {
+		if (!model.isIncremental())
+			throw new IllegalArgumentException("Incremental materialization requires an INCREMENTAL model");
+		if (fingerprint == null || !fingerprint.matches("[A-Za-z0-9_:-]{1,256}"))
+			throw new IllegalArgumentException("HiRDB lineage fingerprint requires 1 to 256 ASCII letters, digits, _, : or -");
+		ensureValidated(connection, model);
+		if (!stateExists)
+			throw new IllegalStateException("Call beginRun for incremental models before building them");
+		if (incremental && !fingerprint.equals(incrementalState(connection, model).fingerprint()))
+			throw new IllegalArgumentException("HiRDB incremental lineage is missing or changed; review and use fullRefresh: " + model.name());
+		buildTable(connection, model, selectSql, incremental, fingerprint);
+	}
+
+	private void buildTable(final Connection connection, final MigrationModel model, final String selectSql,
+			final boolean incremental, final String fingerprint)
 			throws SQLException {
 		// HiRDB identifiers are limited to 30 characters.
 		String stageName = "SQLAPP_M_" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
 		String stage = qualified(currentSchema, stageName);
 		final Table source;
 		var parameters = new dev.sqlapp.data.parameter.ParametersContext();
+		parameters.putAll(model.parameters());
+		if (model.isIncremental())
+			parameters.put(MigrationModel.INCREMENTAL_PARAMETER, incremental);
 		try (var evaluated = dev.sqlapp.jdbc.sql.SqlParser.getInstance().parse(dialect, selectSql).eval(parameters)) {
 			try (var query = evaluated.createStatement(connection)) {
 				source = MigrationModelStages.describe(dialect, query.getMetaData());
@@ -260,6 +340,8 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 			if (!TYPES.contains(column.getDataType()))
 				throw new IllegalArgumentException("Unsupported inferred HiRDB model type: " + column.getDataType());
 		Output existing = outputs.get(key(schema(model), dialect.unquote(model.name())));
+		String owner = existing == null ? marker(model) + ":" + UUID.randomUUID().toString().replace("-", "")
+				: existing.comment();
 		if (existing != null && existing.columns() != desired.getColumns().size())
 			throw new IllegalArgumentException(
 					"HiRDB model output column count changed; structural rebuild is unsupported: " + relation(model));
@@ -282,15 +364,19 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 		try {
 			final boolean targetExists = existing != null;
 			if (existing == null) {
-				desired.setRemarks(marker(model));
+				desired.setRemarks(owner);
 				createTable(connection, desired);
 			}
 			String columns = desired.getColumns().stream().map(c -> identifier(c.getName()))
 					.collect(Collectors.joining(","));
 			String sourceColumns = source.getColumns().stream().map(c -> identifier(c.getName()))
 					.collect(Collectors.joining(","));
+			var bindings = new HashMap<String, Object>(model.parameters());
+			if (model.isIncremental())
+				bindings.put(MigrationModel.INCREMENTAL_PARAMETER, incremental);
 			MigrationModelTransactions.publish(connection, () -> {
-				insert(connection, "INSERT INTO " + stage + " (" + sourceColumns + ") " + selectSql);
+				execute(connection, "INSERT INTO " + stage + " (" + sourceColumns + ") " + selectSql,
+						bindings);
 				if (model.hasDeclaredColumns())
 					MigrationModelStages.validateConversions(connection, model, source, desired, stage, TYPES,
 							this::identifier,
@@ -304,15 +390,32 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 									expression -> "OCTET_LENGTH(" + expression + ")",
 									expression -> "CAST(" + expression + " AS VARCHAR(32000))",
 									(column, expression) -> "LENGTH(" + expression + ")>" + column.getLength()));
-				if (targetExists)
-					insert(connection, "DELETE FROM " + relation(model));
+				if (targetExists) {
+					// HiRDB has no MERGE. Delete matching keys and insert the complete
+					// stage in this same transaction, retaining rows absent from the stage.
+					String matching = incremental ? " WHERE EXISTS (SELECT 1 FROM " + stage + " S WHERE "
+							+ model.primaryKey().stream().map(name -> identifier(model.name()) + "." + identifier(name)
+									+ "=S." + identifier(name)).collect(Collectors.joining(" AND ")) + ")" : "";
+					insert(connection, "DELETE FROM " + relation(model) + matching);
+				}
 				String values = desired.getColumns().stream()
 						.map(column -> "CAST(" + identifier(column.getName()) + " AS " + type(column) + ")")
 						.collect(Collectors.joining(","));
 				insert(connection,
 						"INSERT INTO " + relation(model) + " (" + columns + ") SELECT " + values + " FROM " + stage);
-			}, (outcome, cause) -> new SQLException("HiRDB model publication outcome " + outcome + " for "
-					+ relation(model) + "; stage may need reconciliation: " + stage, cause));
+				if (stateExists)
+					saveFingerprint(connection, owner, fingerprint);
+			}, (outcome, cause) -> new PublicationFailure(MigrationModelPublicationException.Outcome.valueOf(outcome.name()),
+					relation(model), stage, cause));
+			outputs.put(key(schema(model), model.name()), new Output("BASE TABLE", owner, desired.getColumns().size(),
+					0, 0, 0, 0, "N", "N", "N"));
+			outputColumns.put(key(schema(model), model.name()), desired.getColumns().stream().map(Column::clone).toList());
+			for (String name : model.primaryKey())
+				primaryKeyColumns.add(key(schema(model), model.name()) + "\u0000" + name.toUpperCase(java.util.Locale.ROOT));
+			if (fingerprint == null)
+				fingerprints.remove(owner);
+			else
+				fingerprints.put(owner, fingerprint);
 		} catch (SQLException | RuntimeException failure) {
 			try {
 				if (connection.getAutoCommit())
@@ -326,15 +429,63 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 			try {
 				dropStage(connection, stage);
 			} catch (SQLException cleanup) {
-				throw new SQLException("HiRDB model was published but stage cleanup failed: " + stage, cleanup);
+				throw new PublicationFailure(MigrationModelPublicationException.Outcome.PUBLISHED_CLEANUP_FAILED,
+						relation(model), stage, cleanup);
 			}
 	}
 
 	private void createTable(final Connection connection, final Table table) throws SQLException {
 		var registry = dialect.createSqlFactoryRegistry();
 		registry.getOptions().setCreateIfNotExists(false);
+		registry.getOptions().setForceQuoteNames(true);
 		for (var operation : registry.createSqlRequired(table, SqlType.CREATE))
 			insert(connection, operation.getSqlText());
+	}
+
+	private void saveFingerprint(Connection connection, String owner, String fingerprint) throws SQLException {
+		try (var statement = connection.prepareStatement("DELETE FROM " + stateRelation() + " WHERE " + identifier(OWNER) + "=?")) {
+			statement.setString(1, owner);
+			statement.executeUpdate();
+		}
+		if (fingerprint != null)
+			try (var statement = connection.prepareStatement("INSERT INTO " + stateRelation() + " (" + identifier(OWNER)
+					+ "," + identifier(FINGERPRINT) + ") VALUES (?,?)")) {
+				statement.setString(1, owner);
+				statement.setString(2, fingerprint);
+				statement.executeUpdate();
+			}
+	}
+
+	private String stateRelation() {
+		return qualified(currentSchema, STATE);
+	}
+
+	private MigrationModel stateModel() {
+		return new MigrationModel(STATE, currentSchema, "SELECT 1", MigrationModel.Materialization.TABLE, Map.of(),
+				List.of(new dev.sqlapp.data.schemas.migration.MigrationModelColumn(OWNER, DataType.VARCHAR, 128L, null, true),
+						new dev.sqlapp.data.schemas.migration.MigrationModelColumn(FINGERPRINT, DataType.VARCHAR, 256L, null, true)),
+				List.of(OWNER));
+	}
+
+	private Table stateTable() {
+		var table = new Table(STATE).setSchemaName(currentSchema).setRemarks(STATE_MARKER);
+		table.setDialect(dialect);
+		MigrationModelOutputColumns.populate(stateModel(), table);
+		table.setPrimaryKey(table.getColumns().get(OWNER));
+		return table;
+	}
+
+	private static void validateStorage(Output output, String relation) {
+		if (output.triggers() > 0 || output.children() > 0 || output.parents() > 0 || output.partitions() > 0
+				|| "Y".equals(output.fixed()) || "Y".equals(output.insertOnly())
+				|| output.withoutRollback() != null && !"N".equals(output.withoutRollback()))
+			throw new IllegalArgumentException("HiRDB model output has unsupported triggers, foreign keys, partitioning or physical storage: " + relation);
+	}
+
+	@Override
+	public void endRun(Connection connection) {
+		validatedConnection = null;
+		validatedModels.clear();
 	}
 
 	private void validateOutputColumns(final MigrationModel model, final Table desired) {
@@ -399,6 +550,12 @@ public final class HiRDBMigrationModelExecutor extends AbstractMigrationModelExe
 		} catch (NoSuchAlgorithmException impossible) {
 			throw new IllegalStateException(impossible);
 		}
+	}
+
+	private boolean owned(MigrationModel model, String comment) {
+		String base = marker(model);
+		return base.equals(comment) || comment != null && comment.startsWith(base + ":")
+				&& comment.substring(base.length() + 1).matches("[a-f0-9]{32}");
 	}
 
 	private static String key(final String schema, final String name) {

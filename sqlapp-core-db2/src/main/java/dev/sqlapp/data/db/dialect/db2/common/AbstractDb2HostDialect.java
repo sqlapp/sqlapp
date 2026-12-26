@@ -24,15 +24,22 @@ public abstract class AbstractDb2HostDialect extends Db2 {
 		super(null);
 	}
 
-	/** Host dialects do not register Db2 LUW MERGE or verified count syntax. */
+	/**
+	 * Documentation-verified single-row {@code MERGE INTO ... USING (SELECT CAST(...) FROM SYSIBM.SYSDUMMY1)}
+	 * (IBM i 7.4–7.6 and Db2 for z/OS 12 FL500+ / 13; not verified against a live server).
+	 */
 	@Override
 	public NativeUpsertStrategy getNativeUpsertStrategy() {
-		return null;
+		return NativeUpsertStrategy.MERGE_STATEMENT;
 	}
 
+	/**
+	 * Documentation-verified {@code SELECT COUNT_BIG(*) FROM (...) sqlapp_count}
+	 * wrapper (IBM i 7.4–7.6 and Db2 for z/OS 12 / 13; not verified against a live server).
+	 */
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {
-		return null;
+		return CountSqlSyntax.builder().countExpression("COUNT_BIG(*)").build();
 	}
 
 	/** Host product family; selects platform-specific catalog and DDL grammar. */
@@ -143,6 +150,8 @@ public abstract class AbstractDb2HostDialect extends Db2 {
 		var registry = new SimpleSqlFactoryRegistry(this);
 		registry.getOptions().setCreateIfNotExists(false);
 		registry.registerSqlFactory(Table.class, SqlType.CREATE, Db2HostCreateTableFactory.class);
+		registry.registerSqlFactory(Table.class, SqlType.MERGE,
+				dev.sqlapp.data.db.dialect.db2.sql.Db2MergeFactory.class);
 		registry.registerSqlFactory(dev.sqlapp.data.schemas.View.class, SqlType.CREATE,
 				dev.sqlapp.data.db.dialect.db2.sql.Db2CreateViewFactory.class);
 		registry.registerSqlFactory(dev.sqlapp.data.schemas.Sequence.class, SqlType.CREATE,

@@ -63,6 +63,9 @@ public class SybaseDialectResolver extends ProductNameDialectResolver {
 		 */
 		@Override
 		public Dialect getDialect(int majorVersion, int minorVersion, Integer revision) {
+			if (majorVersion > 15 || (majorVersion == 15 && minorVersion >= 7)) {
+				return DialectHolder.defaultDialect15_7;
+			}
 			return DialectHolder.defaultDialect;
 		}
 

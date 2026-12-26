@@ -59,8 +59,9 @@ import tools.jackson.databind.JsonNode;
  */
 public final class PartitionPolicyFile {
 
-	private static final Set<String> POLICY_KEYS = Set.of("id", "table", "interval", "yearStartMonth", "timeZone",
-			"ahead", "retention", "maxPartitions", "nameTemplate", "fileGroup", "expiry", "defaultPartition");
+	private static final Set<String> POLICY_KEYS = Set.of("id", "enabled", "table", "interval", "yearStartMonth",
+			"timeZone", "ahead", "retention", "maxPartitions", "nameTemplate", "fileGroup", "expiry",
+			"defaultPartition");
 	private static final Set<String> DEFAULT_PARTITION_KEYS = Set.of("moveRows", "maxRows");
 	private static final Set<String> EXPIRY_KEYS = Set.of("action", "mode", "maxPerRun", "finalizePending", "archive",
 			"drop", "targetTable");
@@ -76,6 +77,9 @@ public final class PartitionPolicyFile {
 	private PartitionPolicyFile() {
 	}
 
+	private record ParsedPolicy(PartitionPolicy policy, boolean enabled) {
+	}
+
 	/**
 	 * Reads the {@code partitions} section of a maintenance policy file.
 	 *
@@ -84,28 +88,44 @@ public final class PartitionPolicyFile {
 	 * @param errors errors found, with their places; added to
 	 * @return the policies, in the order of the section
 	 */
-	static List<PartitionPolicy> read(JsonNode list, String path, List<String> errors) {
-		List<PartitionPolicy> policies = new ArrayList<>();
+	static MaintenancePolicyFile.Section<PartitionPolicy> read(JsonNode list, String path, List<String> errors) {
+		List<PartitionPolicy> enabled = new ArrayList<>();
+		List<String> allIds = new ArrayList<>();
+		List<String> disabledIds = new ArrayList<>();
 		if (list == null || !list.isArray() || list.isEmpty()) {
 			errors.add(path + ": a list with at least one policy is required");
-			return policies;
+			return MaintenancePolicyFile.Section.empty();
 		}
 		for (int i = 0; i < list.size(); i++) {
-			PartitionPolicy policy = policy(list.get(i), path + "[" + i + "]", errors);
-			if (policy != null) {
-				policies.add(policy);
+			ParsedPolicy parsed = policy(list.get(i), path + "[" + i + "]", errors);
+			if (parsed != null) {
+				allIds.add(parsed.policy().id());
+				if (parsed.enabled()) {
+					enabled.add(parsed.policy());
+				} else {
+					disabledIds.add(parsed.policy().id());
+				}
 			}
 		}
-		return policies;
+		return new MaintenancePolicyFile.Section<>(List.copyOf(enabled), List.copyOf(allIds), List.copyOf(disabledIds));
 	}
 
-	private static PartitionPolicy policy(JsonNode node, String path, List<String> errors) {
+	private static ParsedPolicy policy(JsonNode node, String path, List<String> errors) {
 		if (node == null || !node.isObject()) {
 			errors.add(path + ": a policy must be a mapping");
 			return null;
 		}
 		int before = errors.size();
 		unknownKeys(node, POLICY_KEYS, path, errors);
+		boolean enabled = true;
+		JsonNode enabledNode = node.get("enabled");
+		if (enabledNode != null && !enabledNode.isNull()) {
+			if (!enabledNode.isBoolean()) {
+				errors.add(path + ".enabled: a boolean is required: " + enabledNode);
+			} else {
+				enabled = enabledNode.asBoolean();
+			}
+		}
 		String id = text(node, "id", path, true, errors);
 		String table = text(node, "table", path, true, errors);
 		String schemaName = null;
@@ -179,8 +199,8 @@ public final class PartitionPolicyFile {
 			return null;
 		}
 		try {
-			return new PartitionPolicy(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate,
-					expiry, defaultPartition, maxPartitions, fileGroup);
+			return new ParsedPolicy(new PartitionPolicy(id, schemaName, tableName, interval, timeZone, ahead,
+					retention, nameTemplate, expiry, defaultPartition, maxPartitions, fileGroup), enabled);
 		} catch (IllegalArgumentException e) {
 			errors.add(path + ": " + e.getMessage());
 			return null;

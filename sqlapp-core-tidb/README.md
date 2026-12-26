@@ -74,10 +74,6 @@ exception to the batched metadata rule:
 
 TiDB 7.6 and later need neither statement.
 
-Sequence creation omits the cache clause when `cacheSize` is unset, preserving
-the database default. Set it to `0` or `1` for `NOCACHE`, or to a larger value
-for an explicit `CACHE` size. Previously, an unset size generated `NOCACHE`.
-
 ## Limitations
 
 - **CHECK constraints need `tidb_enable_check_constraint = ON`.** With the
@@ -88,7 +84,7 @@ for an explicit `CACHE` size. Previously, an unset size generated `NOCACHE`.
   definition but not the next value, so a recreated sequence starts at its start
   value. After copying data, set `nextValue` in the model (generated as
   `RESTART WITH`) or run `SELECT SETVAL(seq, n)`.
-- Privileges and roles are read but not generated, as for MariaDB.
+- User creation remains read-only; supported role and privilege SQL is described below.
 - TiDB Cloud remains unverified without an explicitly authorized disposable cluster.
 
 ### Maintenance and Transform
@@ -199,6 +195,80 @@ batches whenever a transaction is open or `useTransaction=true`; explicit
 available and may retain partial rows after failure. Staging upserts use the
 transaction-preserving JDBC path.
 
+## Sequence allocation and security
+
+Sequence creation omits the cache clause when `cacheSize` is unset, preserving
+the database default. Set it to `0` or `1` for `NOCACHE`, or to a larger value
+for an explicit `CACHE` size. Previously, an unset size generated `NOCACHE`.
+
+`SequenceGenerator` fetches actual sequence values in batches of at most 1000,
+using a recursive CTE. It supports non-unit and negative increments, cache gaps,
+cycles and exhaustion without synthesizing values from arithmetic. Larger
+requests are split into several queries. A zero-size request executes no SQL.
+The server's recursion limit must allow the requested batch; lowering it causes
+an error instead of returning fabricated values.
+
+The SQL factory registry generates role creation/deletion, additive role
+grants/revocations, table/view grants, and supported global grants. Accounts must
+include both user and host; use `MySqlAccount.name(user, host)` to construct them.
+Account metadata now uses this complete identity rather than a bare user name.
+**This changes TiDB user names in Schema models and XML.** Update lookups and
+saved account names before replaying old models. Credentials are never read.
+User creation and password provisioning remain separate, explicit operations;
+the dialect does not generate passwordless login accounts from metadata.
+
+Table privileges come from `mysql.tables_priv` in one query because TiDB's
+`TABLE_PRIVILEGES` compatibility view can be empty. Global privilege reading uses
+three queries regardless of the account count: privilege-column discovery,
+privilege flags from `mysql.user` without credential columns, and
+`mysql.global_grants`. Global SQL generation accepts supported table privileges,
+CREATE USER/ROLE, DROP ROLE, PROCESS, RELOAD, SHOW DATABASES, SUPER, USAGE and the
+ROLE_ADMIN, SYSTEM_VARIABLES_ADMIN and CONNECTION_ADMIN dynamic privileges.
+Other privilege names fail generation rather than being ignored.
+
+Role membership does not support `WITH ADMIN OPTION`; requesting it fails.
+Ordinary membership SQL is additive. To restore default roles, obtain the
+`MySqlGrantRoleMemberFactory` from the registry and call
+`createRestoreSql(completeMemberships)` with every direct membership for each
+included recipient. It replaces only those recipients' default-role sets.
+Role discovery sees roles used by memberships/default-role assignments; an
+unused role cannot reliably be distinguished from a locked user account.
+
+[Column privileges](https://docs.pingcap.com/tidb/stable/column-privilege-management/)
+require TiDB 8.5.6 or later. `TiDb856` reads `mysql.columns_priv` in one joined
+query and generates column grants/revocations. Earlier dialects have no column
+privilege reader and reject column privilege SQL. JDBC resolution includes the
+patch version; offline resolution must supply it, for example
+`getDialect("TiDB", 8, 5, 6)`. An unspecified 8.5 patch conservatively keeps
+column privileges disabled. TRIGGER privileges are rejected on every release.
+
+## Slow query reporting
+
+The existing high-level `reportSlowQueries` task uses TiDB's cluster-wide
+`CLUSTER_STATEMENTS_SUMMARY_HISTORY` for the currently selected database.
+It combines nodes, plans and resource groups by digest and converts nanoseconds
+to milliseconds. It reads only completed collection intervals wholly inside the
+requested window; the current interval and overlapping boundary intervals are
+excluded. A window with no retained completed intervals fails explicitly.
+
+Reports use source `TIDB_STATEMENTS_SUMMARY` and interval aggregation. This is an
+additive public enum/JSON value. They always report `complete: false`, because
+retention, eviction, internal-statement settings and per-node collection settings
+can omit executions. Limits retain overall statement counts and measured time.
+Unavailable sources, disabled collection or insufficient privileges fail without
+enabling collection or resetting statistics. Some Cloud tiers do not expose the
+source; Cloud remains unverified.
+
+Only normalized `DIGEST_TEXT` is selected, never sample SQL or plans. It is masked
+again before export; ambiguous escape modes and unfinished tokens withhold the
+text. Backtick identifiers are preserved using quoted identifiers in the masked
+display. Text-disabled requests do not select digest text. CPU time and logical
+page reads are unavailable and remain unknown. Stable same-cluster baseline
+comparison requires a readable native cluster identity or
+`tidb.maintenanceClusterId`; unknown identities do not bypass overlap checks.
+See [statement summary tables](https://docs.pingcap.com/tidb/v7.5/statement-summary-tables/)
+for collection and retention behavior.
+
 ## Remaining write-fencing limits
 
 Exchange-based detach, archive/drop of detached artifacts and transactional
@@ -287,8 +357,16 @@ reads when their topology is selected.
 
 Both expanded runs include PD, TiKV, two SQL nodes and TiFlash. The skips are
 sequence-backed JDBC keys, zoned audit types and opt-in import measurement.
-The TiDB unit suite has 16 passing tests. Validation used an isolated source
+The original TiDB unit suite had 16 passing tests. Validation used an isolated source
 copy to avoid interference from concurrent work in the main checkout.
+
+On 2026-12-27, the TiDB unit suite passed all 25 tests. The focused
+`TiDbTransformIntegrationTest` passed all 19 tests on each of
+`pingcap/tidb:v8.5.4` and `pingcap/tidb:v7.5.6`, using
+`tidbCompatibilityTest -PtidbTestTopology=tikv` with the image selected by
+`-PtidbTestImage`. Both runs include PD/TiKV and a second SQL node for lock
+contention, plus tree replacement, append, rollback and foreign-key guards.
+This is a focused Transform run, not a rerun of the entire compatibility suite.
 
 Structural rebuild validation (2026-12-27): `TiDbStructuralRebuildTest` passed
 all five cases on `pingcap/tidb:v7.5.6` and `pingcap/tidb:v8.5.4`. The cases
@@ -331,4 +409,4 @@ TiDB 7.5 LTS以降の7.x系と8.x系を対象とする実験的なDialectです�
   `SETVAL`で進めてください。
 - **追加対応。** パーティション保守、行パージ、Transform、
   `PRE_SPLIT_REGIONS`・配置ポリシー・TTL・TiFlashレプリカに対応します。詳細と制限は上の各節を参照してください。
-  権限・ロールの生成とTiDB Cloudの実機検証は対象外です。
+  ロール・対応する権限の生成を追加しました。TiDB Cloudの実機検証は対象外です。

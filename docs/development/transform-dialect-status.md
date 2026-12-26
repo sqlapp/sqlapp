@@ -13,7 +13,7 @@ SPI references:
 
 ## Summary {#summary}
 
-- **Supported: 28 / 33 dialects** (27 support `VIEW`, `TABLE`, and `INCREMENTAL`; **HiRDB** currently supports `TABLE` only)
+- **Supported: 28 / 33 dialects** (all 28 support `VIEW`, `TABLE`, and `INCREMENTAL`, with dialect-specific restrictions)
   - **Transactional run (`supportsTransactions() = true`)**: 13 dialects (`PostgreSQL`, `Aurora PostgreSQL`, `AlloyDB`, `YugabyteDB`, `CockroachDB`, `EDB Postgres Advanced Server`, `openGauss`, `SQL Server`, `Db2 (LUW)`, `SAP HANA`, `Informix`, `DuckDB`, `SQLite`)
   - **Auto-commit / per-model publication (`supportsTransactions() = false`)**: 15 dialects (`Oracle`, `MySQL`, `Aurora MySQL`, `OceanBase MySQL`, `TiDB`, `MariaDB`, `ClickHouse`, `Databricks`, `H2`, `HSQLDB`, `Firebird`, `Vertica`, `SAP ASE`, `Cloud Spanner`, `HiRDB`)
 - **Not yet supported: 5 / 33 dialects**, none of which has a Docker test harness (mainframe, legacy, or embedded)
@@ -52,7 +52,7 @@ SPI references:
 | **SAP ASE** | `sqlapp-core-sybase` | `Sybase` && `"Adaptive Server Enterprise"` | `@@version_number` >= 16000 (16.0+) + auto-commit + user database | `AbstractMigrationModelExecutor` | No | `SQLAPP_TRANSFORM_STATE` rows (name + `sysobjects.id` + kind) | `src/test` + `dockerTest` (16.0 SP03) |
 | **Cloud Spanner** | `sqlapp-core-spanner` | `Spanner` && `"Cloud Spanner"` | GoogleSQL database + auto-commit + default schema | `AbstractMigrationModelExecutor` | No | `SQLAPP_TRANSFORM_STATE` rows + hidden token column on tables | `src/test` + `dockerTest` (emulator) |
 | **Databricks** | `sqlapp-core-databricks` | `Databricks13_3` && `"Databricks"` | Runtime 13.3+ or SQL warehouse + auto-commit + Unity Catalog Delta tables | `AbstractMigrationModelExecutor` | No | Relation comment (`sqlapp-transform:1:`, with lineage) | `src/test` + `integrationTest` (live SQL warehouse) |
-| **HiRDB** | `sqlapp-core-hirdb` | `HiRDB` && `"HiRDB"` | V10 (`major == 10`), `TABLE` only, 1 schema/run | `AbstractMigrationModelExecutor` | No | `COMMENT ON` (`MASTER.SQL_TABLES`) | `src/test` |
+| **HiRDB** | `sqlapp-core-hirdb` | `HiRDB` && `"HiRDB"` | V10 (`major == 10`), 1 schema/run | `AbstractMigrationModelExecutor` | No | `COMMENT ON` (`MASTER.SQL_TABLES`) + `SQLAPP_TRANSFORM_STATE` | `src/test` + opt-in live tests (10-00) |
 
 ### Capability matrix {#capability-matrix}
 
@@ -85,7 +85,7 @@ SPI references:
 | **SAP ASE** | `AUTO` / `DELETE` only | Yes (whole seconds, `set lock wait` for the run) | Caller coordination | No | No | No / No | No | No |
 | **Cloud Spanner** | `AUTO` / `DELETE` only (80,000-mutation estimate per model) | No (conflicts abort and retry) | Caller coordination | No | No | No / No | No | No |
 | **Databricks** | `AUTO` only (one `INSERT OVERWRITE` / `MERGE` commit per model) | No (conflicting Delta commits fail) | Caller coordination | No | No | No / No | No | No |
-| **HiRDB** | `AUTO` / `DELETE` only (`TABLE` only) | No | Per-model DML transaction | No | No | No / No | No | No |
+| **HiRDB** | `AUTO` / `DELETE` only | No | Per-model DML transaction | No | No | No / No | No | No |
 
 ## Shared utilities and implementation patterns {#shared-utilities-and-implementation-patterns}
 
@@ -124,8 +124,8 @@ Shared building blocks in `sqlapp-core` (`dev.sqlapp.jdbc.transform`):
 
 ## Capability gaps across existing 28 dialects {#capability-gaps}
 
-1. **Materialization parity on HiRDB**
-   - `HiRDBMigrationModelExecutor` currently supports parameter-free `TABLE` models only (`VIEW`, `INCREMENTAL`, and parameterized `TABLE` models are not yet supported).
+1. **HiRDB view replacement restrictions**
+   - `HiRDBMigrationModelExecutor` supports `VIEW`, `TABLE` and `INCREMENTAL`, verified on HiRDB 10-00 / Type4 JDBC 10-00. VIEW replacement uses non-atomic DROP/CREATE with a probe and restoration; a changed view with dependents or explicit grants is refused. INCREMENTAL rows and lineage in `SQLAPP_TRANSFORM_STATE` publish together per model. See the [HiRDB Transform contract](../../sqlapp-core-hirdb/README.md#transform).
 2. **Structural rebuild (`rebuildStructure` / `reviewModels`, Delivery 1b)**
    - Currently enabled on **PostgreSQL**, **SQL Server**, **AlloyDB** (verified on AlloyDB Omni 15–17), **openGauss** (5.0.0 / 7.0.0-RC3), **SQLite**, **DuckDB** (1.0–2.0), **MySQL** (verified on MySQL 8.4; non-transactional DDL means a failure after `DROP` surfaces as `COMMIT_UNCERTAIN`), and **Aurora MySQL** (enabled on the assumption of MySQL behavior; upstream MySQL 8.4 container tests pass, real AWS Aurora unverified). Other derived MySQL-family dialects remain opted out until verified.
    - DuckDB has no ownership markers and recreates outputs without the option too; the option adds the review and the report of losses and possibly affected views and triggers.

@@ -36,6 +36,300 @@ class HiRDBObjectsIntegrationTest {
 
 	@Test
 	@org.junit.jupiter.api.Tag("hirdb-ordinary")
+	void transformViewsReplaceSafelyAndProtectDependentsAndGrants() throws Exception {
+		try (var f = new Fixture()) {
+			var source = f.table("TVIEW_SRC");
+			f.create(f.sql(source, SqlType.CREATE), f.sql(source, SqlType.DROP));
+			f.execute("INSERT INTO " + f.name("TVIEW_SRC") + " VALUES (1)");
+			f.execute("INSERT INTO " + f.name("TVIEW_SRC") + " VALUES (2)");
+			String query = "SELECT ID FROM " + f.name("TVIEW_SRC");
+			var first = new dev.sqlapp.data.schemas.migration.MigrationModel("SQLAPP_HIRDB_TVIEW", f.schema, query,
+					dev.sqlapp.data.schemas.migration.MigrationModel.Materialization.VIEW, Map.of());
+			f.cleanup.push("DROP VIEW " + f.name("TVIEW"));
+			var executor = new dev.sqlapp.data.db.dialect.hirdb.model.HiRDBMigrationModelExecutor(f.dialect);
+			executor.beginRun(f.connection, List.of(first), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			executor.materialize(f.connection, first, first.sql());
+			assertEquals(2, f.scalar("SELECT COUNT(*) FROM " + f.name("TVIEW")));
+			var changed = new dev.sqlapp.data.schemas.migration.MigrationModel(first.name(), f.schema, query + " WHERE ID=2",
+					first.materialization(), Map.of());
+			executor.beginRun(f.connection, List.of(changed), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			executor.materialize(f.connection, changed, changed.sql());
+			assertEquals(2, f.scalar("SELECT ID FROM " + f.name("TVIEW")));
+			var bad = new dev.sqlapp.data.schemas.migration.MigrationModel(first.name(), f.schema,
+					"SELECT MISSING_COLUMN FROM " + f.name("TVIEW_SRC"), first.materialization(), Map.of());
+			executor.beginRun(f.connection, List.of(bad), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			assertThrows(SQLException.class, () -> executor.materialize(f.connection, bad, bad.sql()));
+			assertEquals(2, f.scalar("SELECT ID FROM " + f.name("TVIEW")));
+
+			f.create("CREATE VIEW " + f.name("TVIEW_CHILD") + " AS SELECT ID FROM " + f.name("TVIEW"),
+					"DROP VIEW " + f.name("TVIEW_CHILD"));
+			executor.beginRun(f.connection, List.of(changed), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			executor.materialize(f.connection, changed, changed.sql()); // unchanged definition is safe
+			executor.beginRun(f.connection, List.of(first), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			assertThrows(IllegalArgumentException.class, () -> executor.materialize(f.connection, first, first.sql()));
+			assertEquals(2, f.scalar("SELECT ID FROM " + f.name("TVIEW_CHILD")));
+			f.execute("DROP VIEW " + f.name("TVIEW_CHILD"));
+			f.cleanup.remove("DROP VIEW " + f.name("TVIEW_CHILD"));
+			f.execute("GRANT SELECT ON " + f.name("TVIEW") + " TO PUBLIC");
+			executor.beginRun(f.connection, List.of(first), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			assertThrows(IllegalArgumentException.class, () -> executor.materialize(f.connection, first, first.sql()));
+			assertEquals(2, f.scalar("SELECT ID FROM " + f.name("TVIEW")));
+		}
+	}
+
+	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
+	void failedTransformViewRecreationRestoresOriginalDefinition() throws Exception {
+		try (var f = new Fixture()) {
+			var source = f.table("TVREST_SRC");
+			f.create(f.sql(source, SqlType.CREATE), f.sql(source, SqlType.DROP));
+			f.execute("INSERT INTO " + f.name("TVREST_SRC") + " VALUES (1)");
+			var first = new dev.sqlapp.data.schemas.migration.MigrationModel("SQLAPP_HIRDB_TVREST", f.schema,
+					"SELECT ID FROM " + f.name("TVREST_SRC"),
+					dev.sqlapp.data.schemas.migration.MigrationModel.Materialization.VIEW, Map.of());
+			f.cleanup.push("DROP VIEW " + f.name("TVREST"));
+			var executor = new dev.sqlapp.data.db.dialect.hirdb.model.HiRDBMigrationModelExecutor(f.dialect);
+			executor.beginRun(f.connection, List.of(first), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			executor.materialize(f.connection, first, first.sql());
+			var changed = new dev.sqlapp.data.schemas.migration.MigrationModel(first.name(), f.schema,
+					first.sql() + " WHERE ID=2", first.materialization(), Map.of());
+			var faulty = failTransformStatementOnce(f.connection,
+					"CREATE VIEW \"" + f.schema + "\".\"SQLAPP_HIRDB_TVREST\"");
+			executor.beginRun(faulty, List.of(changed), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			assertThrows(SQLException.class, () -> executor.materialize(faulty, changed, changed.sql()));
+			assertEquals(1, f.scalar("SELECT ID FROM " + f.name("TVREST")));
+			executor.beginRun(f.connection, List.of(first), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			executor.materialize(f.connection, first, first.sql());
+			assertEquals(1, f.scalar("SELECT ID FROM " + f.name("TVREST")));
+		}
+	}
+
+	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
+	void incrementalTransformPersistsLineageMergesCompositeKeysAndRollsBackFailures() throws Exception {
+		try (var f = new Fixture()) {
+			var source = f.table("TINC_SRC");
+			source.getColumns().add(new Column("REGION").setDataType(DataType.INT));
+			source.getColumns().add(new Column("LABEL").setDataType(DataType.VARCHAR).setLength(12L));
+			f.create(f.sql(source, SqlType.CREATE), f.sql(source, SqlType.DROP));
+			f.execute("INSERT INTO " + f.name("TINC_SRC") + " VALUES(1,10,'old')");
+			f.execute("INSERT INTO " + f.name("TINC_SRC") + " VALUES(2,20,'keep')");
+			var columns = List.of(
+					new dev.sqlapp.data.schemas.migration.MigrationModelColumn("ID", DataType.INT, null, null, true),
+					new dev.sqlapp.data.schemas.migration.MigrationModelColumn("REGION", DataType.INT, null, null, true),
+					new dev.sqlapp.data.schemas.migration.MigrationModelColumn("LABEL", DataType.VARCHAR, 12L, null, false));
+			var model = new dev.sqlapp.data.schemas.migration.MigrationModel("SQLAPP_HIRDB_TINC", f.schema,
+					"SELECT ID,REGION,LABEL FROM " + f.name("TINC_SRC")
+							+ " /*if isIncremental*/WHERE ID>=/*minimum*/0/*end*/",
+					dev.sqlapp.data.schemas.migration.MigrationModel.Materialization.INCREMENTAL,
+					Map.of("minimum", 1), columns, List.of("ID", "REGION"));
+			f.cleanup.push("DROP TABLE " + f.name("TINC"));
+			String state = f.schema + ".SQLAPP_TRANSFORM_STATE";
+			boolean hadState = f.scalar("SELECT COUNT(*) FROM MASTER.SQL_TABLES WHERE TABLE_SCHEMA='" + f.schema
+					+ "' AND TABLE_NAME='SQLAPP_TRANSFORM_STATE'") != 0;
+			f.cleanup.push(hadState ? "DELETE FROM " + state + " WHERE OWNER_ID IN (SELECT TABLE_COMMENT FROM MASTER.SQL_TABLES WHERE TABLE_SCHEMA='"
+					+ f.schema + "' AND TABLE_NAME='SQLAPP_HIRDB_TINC')" : "DROP TABLE " + state);
+			var executor = new dev.sqlapp.data.db.dialect.hirdb.model.HiRDBMigrationModelExecutor(f.dialect);
+			executor.beginRun(f.connection, List.of(model), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			assertFalse(executor.incrementalState(f.connection, model).exists());
+			executor.materializeIncremental(f.connection, model, model.sql(), false, "lineage-1");
+			assertEquals(2, f.scalar("SELECT COUNT(*) FROM " + f.name("TINC")));
+
+			// Reopen the executor to read persisted lineage, not its in-memory result.
+			executor = new dev.sqlapp.data.db.dialect.hirdb.model.HiRDBMigrationModelExecutor(f.dialect);
+			executor.beginRun(f.connection, List.of(model), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			assertEquals("lineage-1", executor.incrementalState(f.connection, model).fingerprint());
+			f.execute("DELETE FROM " + f.name("TINC_SRC"));
+			f.execute("INSERT INTO " + f.name("TINC_SRC") + " VALUES(1,10,'updated')");
+			f.execute("INSERT INTO " + f.name("TINC_SRC") + " VALUES(3,30,NULL)");
+			executor.materializeIncremental(f.connection, model, model.sql(), true, "lineage-1");
+			assertEquals(3, f.scalar("SELECT COUNT(*) FROM " + f.name("TINC")));
+			assertEquals(1, f.scalar("SELECT COUNT(*) FROM " + f.name("TINC") + " WHERE ID=1 AND LABEL='updated'"));
+			assertEquals(1, f.scalar("SELECT COUNT(*) FROM " + f.name("TINC") + " WHERE ID=2 AND LABEL='keep'"));
+			assertEquals(1, f.scalar("SELECT COUNT(*) FROM " + f.name("TINC") + " WHERE ID=3 AND LABEL IS NULL"));
+			f.execute("DELETE FROM " + f.name("TINC_SRC"));
+			executor.materializeIncremental(f.connection, model, model.sql(), true, "lineage-1");
+			assertEquals(3, f.scalar("SELECT COUNT(*) FROM " + f.name("TINC")));
+			f.execute("INSERT INTO " + f.name("TINC_SRC") + " VALUES(1,10,'duplicate1')");
+			f.execute("INSERT INTO " + f.name("TINC_SRC") + " VALUES(1,10,'duplicate2')");
+			var current = executor;
+			assertThrows(SQLException.class, () -> current.materializeIncremental(f.connection, model, model.sql(), true, "lineage-1"));
+			assertEquals(3, f.scalar("SELECT COUNT(*) FROM " + f.name("TINC")));
+			assertEquals("lineage-1", executor.incrementalState(f.connection, model).fingerprint());
+			assertThrows(IllegalArgumentException.class,
+					() -> current.materializeIncremental(f.connection, model, model.sql(), true, "lineage-2"));
+			f.execute("DELETE FROM " + f.name("TINC_SRC"));
+			f.execute("INSERT INTO " + f.name("TINC_SRC") + " VALUES(5,50,'full')");
+			var faulty = failTransformStatementOnce(f.connection,
+					"INSERT INTO \"" + f.schema + "\".\"SQLAPP_TRANSFORM_STATE\"");
+			executor.beginRun(faulty, List.of(model), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			assertThrows(SQLException.class, () -> current.materializeIncremental(faulty, model, model.sql(), false, "lineage-2"));
+			executor.beginRun(f.connection, List.of(model), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			assertEquals("lineage-1", executor.incrementalState(f.connection, model).fingerprint());
+			assertEquals(3, f.scalar("SELECT COUNT(*) FROM " + f.name("TINC")));
+			executor.materializeIncremental(f.connection, model, model.sql(), false, "lineage-2");
+			assertEquals(1, f.scalar("SELECT COUNT(*) FROM " + f.name("TINC")));
+			assertEquals(5, f.scalar("SELECT ID FROM " + f.name("TINC")));
+			executor.beginRun(f.connection, List.of(model), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			assertEquals("lineage-2", executor.incrementalState(f.connection, model).fingerprint());
+			assertTrue(f.connection.getAutoCommit());
+		}
+	}
+
+	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
+	void incrementalTransformSupportsKeyOnlySelfReferencesAndTableReset() throws Exception {
+		try (var f = new Fixture()) {
+			var source = f.table("TKEY_SRC");
+			f.create(f.sql(source, SqlType.CREATE), f.sql(source, SqlType.DROP));
+			f.execute("INSERT INTO " + f.name("TKEY_SRC") + " VALUES(1)");
+			var columns = List.of(new dev.sqlapp.data.schemas.migration.MigrationModelColumn("ID", DataType.INT, null, null, true));
+			var model = new dev.sqlapp.data.schemas.migration.MigrationModel("SQLAPP_HIRDB_TKEY", f.schema,
+					"SELECT ID FROM " + f.name("TKEY_SRC") + " /*if isIncremental*/WHERE ID>(SELECT COALESCE(MAX(ID),0) FROM "
+							+ f.name("TKEY") + ")/*end*/",
+					dev.sqlapp.data.schemas.migration.MigrationModel.Materialization.INCREMENTAL,
+					Map.of(), columns, List.of("ID"));
+			f.cleanup.push("DROP TABLE " + f.name("TKEY"));
+			String state = f.schema + ".SQLAPP_TRANSFORM_STATE";
+			boolean hadState = f.scalar("SELECT COUNT(*) FROM MASTER.SQL_TABLES WHERE TABLE_SCHEMA='" + f.schema
+					+ "' AND TABLE_NAME='SQLAPP_TRANSFORM_STATE'") != 0;
+			f.cleanup.push(hadState ? "DELETE FROM " + state + " WHERE OWNER_ID IN (SELECT TABLE_COMMENT FROM MASTER.SQL_TABLES WHERE TABLE_SCHEMA='"
+					+ f.schema + "' AND TABLE_NAME='SQLAPP_HIRDB_TKEY')" : "DROP TABLE " + state);
+			var executor = new dev.sqlapp.data.db.dialect.hirdb.model.HiRDBMigrationModelExecutor(f.dialect);
+			executor.beginRun(f.connection, List.of(model), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			executor.materializeIncremental(f.connection, model, model.sql(), false, "key-1");
+			f.execute("INSERT INTO " + f.name("TKEY_SRC") + " VALUES(2)");
+			executor.materializeIncremental(f.connection, model, model.sql(), true, "key-1");
+			executor.materializeIncremental(f.connection, model, model.sql(), true, "key-1");
+			assertEquals(2, f.scalar("SELECT COUNT(*) FROM " + f.name("TKEY")));
+			var plain = new dev.sqlapp.data.schemas.migration.MigrationModel(model.name(), f.schema,
+					"SELECT ID FROM " + f.name("TKEY_SRC"), dev.sqlapp.data.schemas.migration.MigrationModel.Materialization.TABLE,
+					Map.of(), columns, List.of("ID"));
+			executor.beginRun(f.connection, List.of(plain), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			executor.materialize(f.connection, plain, plain.sql());
+			executor.beginRun(f.connection, List.of(model), dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			assertNull(executor.incrementalState(f.connection, model).fingerprint());
+			assertThrows(IllegalArgumentException.class,
+					() -> executor.materializeIncremental(f.connection, model, model.sql(), true, "key-1"));
+			executor.materializeIncremental(f.connection, model, model.sql(), false, "key-1");
+			assertEquals("key-1", executor.incrementalState(f.connection, model).fingerprint());
+		}
+	}
+
+	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
+	void transformRefusesUnmanagedViewsAndLineageTables() throws Exception {
+		try (var f = new Fixture()) {
+			var source = f.table("TOWN_SRC");
+			f.create(f.sql(source, SqlType.CREATE), f.sql(source, SqlType.DROP));
+			f.execute("INSERT INTO " + f.name("TOWN_SRC") + " VALUES(1)");
+			f.create("CREATE VIEW " + f.name("TOWN_VIEW") + " AS SELECT ID FROM " + f.name("TOWN_SRC"),
+					"DROP VIEW " + f.name("TOWN_VIEW"));
+			var view = new dev.sqlapp.data.schemas.migration.MigrationModel("SQLAPP_HIRDB_TOWN_VIEW", f.schema,
+					"SELECT ID FROM " + f.name("TOWN_SRC"), dev.sqlapp.data.schemas.migration.MigrationModel.Materialization.VIEW, Map.of());
+			var executor = new dev.sqlapp.data.db.dialect.hirdb.model.HiRDBMigrationModelExecutor(f.dialect);
+			assertThrows(IllegalArgumentException.class, () -> executor.beginRun(f.connection, List.of(view),
+					dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT));
+			assertEquals(1, f.scalar("SELECT ID FROM " + f.name("TOWN_VIEW")));
+			// A colliding lineage relation is never taken over, even when empty.
+			var state = new Table("SQLAPP_TRANSFORM_STATE").setSchemaName(f.schema);
+			state.getColumns().add(new Column("ID").setDataType(DataType.INT));
+			f.create(f.sql(state, SqlType.CREATE), f.sql(state, SqlType.DROP));
+			var model = new dev.sqlapp.data.schemas.migration.MigrationModel("SQLAPP_HIRDB_TOWN_INC", f.schema,
+					"SELECT ID FROM " + f.name("TOWN_SRC"), dev.sqlapp.data.schemas.migration.MigrationModel.Materialization.INCREMENTAL,
+					Map.of(), List.of(new dev.sqlapp.data.schemas.migration.MigrationModelColumn("ID", DataType.INT, null, null, true)),
+					List.of("ID"));
+			assertThrows(IllegalArgumentException.class, () -> executor.beginRun(f.connection, List.of(model),
+					dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT));
+			assertEquals(0, f.scalar("SELECT COUNT(*) FROM MASTER.SQL_TABLES WHERE TABLE_SCHEMA='" + f.schema
+					+ "' AND TABLE_NAME='SQLAPP_HIRDB_TOWN_INC'"));
+		}
+	}
+
+	private static Connection failTransformStatementOnce(Connection connection, String prefix) {
+		var failed = new java.util.concurrent.atomic.AtomicBoolean();
+		return (Connection) java.lang.reflect.Proxy.newProxyInstance(Connection.class.getClassLoader(), new Class<?>[] { Connection.class },
+				(proxy, method, args) -> {
+					try {
+						Object result = method.invoke(connection, args);
+						if (result instanceof Statement statement && (method.getName().equals("createStatement")
+								|| method.getName().equals("prepareStatement"))) {
+							String prepared = method.getName().equals("prepareStatement") ? (String) args[0] : null;
+							Class<?> type = prepared == null ? Statement.class : PreparedStatement.class;
+							return java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type },
+									(sp, sm, sa) -> {
+										String sql = prepared == null && sa != null && sa.length > 0 && sa[0] instanceof String text ? text : prepared;
+										if (sm.getName().startsWith("execute") && sql != null && sql.startsWith(prefix)
+												&& failed.compareAndSet(false, true)) throw new SQLException("Injected publication failure");
+										try { return sm.invoke(statement, sa); }
+										catch (java.lang.reflect.InvocationTargetException failure) { throw failure.getCause(); }
+									});
+						}
+						return result;
+					} catch (java.lang.reflect.InvocationTargetException failure) { throw failure.getCause(); }
+				});
+	}
+
+	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
+	void parameterizedTableTransformPreservesValuesAndFailedReplacement() throws Exception {
+		try (var f = new Fixture()) {
+			var source = f.table("TPARAM_SRC");
+			f.create(f.sql(source, SqlType.CREATE), f.sql(source, SqlType.DROP));
+			f.execute("INSERT INTO " + f.name("TPARAM_SRC") + " VALUES (1)");
+			f.execute("INSERT INTO " + f.name("TPARAM_SRC") + " VALUES (2)");
+			f.connection.commit();
+			int stagesBefore = f.scalar("SELECT COUNT(*) FROM MASTER.SQL_TABLES WHERE TABLE_SCHEMA='" + f.schema
+					+ "' AND TABLE_NAME LIKE 'SQLAPP_M_%'");
+			String sql = "SELECT ID,CAST(/*code*/0 AS INTEGER) AS CODE,"
+					+ "CAST(/*label*/'x' AS VARCHAR(20)) AS LABEL,"
+					+ "CAST(/*amount*/0 AS DECIMAL(10,2)) AS \"AMOUNT\" FROM " + f.name("TPARAM_SRC")
+					+ " /*if include*/WHERE ID=1/*end*/";
+			var columns = List.of(
+					new dev.sqlapp.data.schemas.migration.MigrationModelColumn("ID", DataType.INT, null, null, true),
+					new dev.sqlapp.data.schemas.migration.MigrationModelColumn("CODE", DataType.INT, null, null, false),
+					new dev.sqlapp.data.schemas.migration.MigrationModelColumn("LABEL", DataType.VARCHAR, 20L, null, false),
+					new dev.sqlapp.data.schemas.migration.MigrationModelColumn("AMOUNT", DataType.DECIMAL, 10L, 2, false));
+			var executor = new dev.sqlapp.data.db.dialect.hirdb.model.HiRDBMigrationModelExecutor(f.dialect);
+			f.cleanup.push("DROP TABLE " + f.name("TPARAM"));
+			for (int iteration = 0; iteration < 3; iteration++) {
+				var parameters = new HashMap<String, Object>();
+				parameters.put("code", iteration == 1 ? null : 7);
+				parameters.put("label", iteration == 1 ? null : "O'Reilly");
+				parameters.put("amount", iteration == 1 ? null : new java.math.BigDecimal("1234.56"));
+				parameters.put("include", iteration != 2);
+				var model = new dev.sqlapp.data.schemas.migration.MigrationModel("SQLAPP_HIRDB_TPARAM", f.schema,
+						sql, dev.sqlapp.data.schemas.migration.MigrationModel.Materialization.TABLE, parameters,
+						columns, List.of("ID"));
+				executor.beginRun(f.connection, List.of(model),
+						dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+				executor.materialize(f.connection, model, model.sql());
+				assertTrue(f.connection.getAutoCommit());
+				assertEquals(iteration == 2 ? 2 : 1, f.scalar("SELECT COUNT(*) FROM " + f.name("TPARAM")));
+				try (var statement = f.connection.createStatement();
+						var rows = statement.executeQuery("SELECT CODE,LABEL,\"AMOUNT\" FROM " + f.name("TPARAM") + " WHERE ID=1")) {
+					assertTrue(rows.next());
+					assertEquals(parameters.get("code"), rows.getObject(1));
+					assertEquals(parameters.get("label"), rows.getString(2));
+					assertEquals(parameters.get("amount"), rows.getBigDecimal(3));
+				}
+			}
+			var bad = new dev.sqlapp.data.schemas.migration.MigrationModel("SQLAPP_HIRDB_TPARAM", f.schema, sql,
+					dev.sqlapp.data.schemas.migration.MigrationModel.Materialization.TABLE,
+					Map.of("code", "invalid", "label", "bad", "amount", 0, "include", true), columns, List.of("ID"));
+			executor.beginRun(f.connection, List.of(bad),
+					dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.DEFAULT);
+			assertThrows(SQLException.class, () -> executor.materialize(f.connection, bad, bad.sql()));
+			assertTrue(f.connection.getAutoCommit());
+			assertEquals(2, f.scalar("SELECT COUNT(*) FROM " + f.name("TPARAM")
+					+ " WHERE CODE=7 AND LABEL='O''Reilly' AND \"AMOUNT\"=1234.56"));
+			assertEquals(stagesBefore, f.scalar("SELECT COUNT(*) FROM MASTER.SQL_TABLES WHERE TABLE_SCHEMA='"
+					+ f.schema + "' AND TABLE_NAME LIKE 'SQLAPP_M_%'"));
+		}
+	}
+
+	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void tableTransformPublishesEachModelAndRollsBackOnlyItsFailedReplacement() throws Exception {
 		try (var f = new Fixture()) {
 			var source = f.table("TRANSFORM_SRC");

@@ -22,6 +22,8 @@ Supported databases:
 - **SQL Server 2016 and later, Azure SQL Database and Azure SQL Managed
   Instance** (Query Store only). `sys.dm_exec_query_stats` is not used.
 
+- **TiDB 7.5 LTS and later 7.x/8.x** (completed cluster statement-summary history for the selected database). See [TiDB requirements](#tidb-requirements).
+
 The design specification is in
 [slow query report](../development/slow-query-report.md).
 
@@ -49,7 +51,7 @@ The task covers the connected database only. At least one of `reportFile` or
 | `reportFile` | `--report-file` | none | JSON report file to write. |
 | `htmlReportFile` | `--html-report-file` | none | HTML report file to write. |
 | `limit` | `--limit` | `20` | Statements shown per ranking in the HTML report and console output. |
-| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store). Setting it for a cumulative source (PostgreSQL, MySQL and Oracle) fails. |
+| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store and TiDB). Setting it for a cumulative source (PostgreSQL, MySQL and Oracle) fails. |
 | `maxStatements` | `--max-statements` | `5000` | Maximum statements kept in the JSON report, ordered by total time. |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` or `NONE`. Literals are never written. |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | ISO-8601 timeout for each catalog query. |
@@ -249,6 +251,26 @@ reports like schema documents.
 - The numbers are what Query Store recorded. In tests, Query Store of a newly
   created database sometimes left out executions, so an execution count can be
   lower than the number of calls.
+
+## TiDB requirements
+
+- Select a database and enable statement-summary collection beforehand. The task
+  requires access to `CLUSTER_STATEMENTS_SUMMARY_HISTORY` and the necessary
+  SELECT/PROCESS privileges. It never enables collection or changes retention.
+- Only completed intervals wholly inside `window` are included. A new collector,
+  an overly short window, expired history or a baseline with no newer completed
+  interval causes an explicit error rather than an empty report.
+- Nodes, plans and resource groups are grouped by digest. Nanoseconds are
+  converted to milliseconds. Retention and eviction can omit executions, so
+  every report has `complete: false`. CPU time and logical reads are unknown.
+- The JSON source is `TIDB_STATEMENTS_SUMMARY`. Only normalized `DIGEST_TEXT` is
+  read and masked again; sample SQL and plans are never selected. Unknown escape
+  modes or unfinished tokens produce `NOT_MASKABLE`. `statementText=NONE` avoids
+  reading digest text. Quoted identifier display uses double quotes.
+- Same-cluster baseline filtering requires a readable cluster ID or dialect
+  option `tidb.maintenanceClusterId`, kept identical across the cluster and
+  distinct for clones. Incomplete identities still enforce overlap rejection.
+  Some Cloud tiers lack the history source; Cloud has not been verified.
 
 ## Incomplete reports vs. errors
 

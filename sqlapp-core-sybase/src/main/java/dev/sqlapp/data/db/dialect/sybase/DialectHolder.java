@@ -22,5 +22,6 @@ package dev.sqlapp.data.db.dialect.sybase;
 import dev.sqlapp.data.db.dialect.Dialect;
 
 public class DialectHolder {
-	public final static Dialect defaultDialect = new Sybase(() -> null);
+	public final static Dialect defaultDialect15_7 = new Sybase15_7(() -> null);
+	public final static Dialect defaultDialect = new Sybase(() -> defaultDialect15_7);
 }

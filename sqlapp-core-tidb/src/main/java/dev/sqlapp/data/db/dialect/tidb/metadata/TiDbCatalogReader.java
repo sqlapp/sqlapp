@@ -64,6 +64,27 @@ public class TiDbCatalogReader extends MySqlCatalog800Reader {
 	}
 
 	@Override
+	protected dev.sqlapp.data.db.metadata.UserReader newUserReader() {
+		return new TiDbUserReader(getDialect());
+	}
+
+	@Override
+	protected dev.sqlapp.data.db.metadata.ObjectPrivilegeReader newObjectPrivilegeReader() {
+		return new TiDbObjectPrivilegeReader(getDialect());
+	}
+
+	@Override
+	protected dev.sqlapp.data.db.metadata.ColumnPrivilegeReader newColumnPrivilegeReader() {
+		return getDialect() instanceof dev.sqlapp.data.db.dialect.tidb.TiDb856
+				? new TiDbColumnPrivilegeReader(getDialect()) : null;
+	}
+
+	@Override
+	protected dev.sqlapp.data.db.metadata.UserPrivilegeReader newUserPrivilegeReader() {
+		return new TiDbUserPrivilegeReader(getDialect());
+	}
+
+	@Override
 	protected RoutinePrivilegeReader newRoutinePrivilegeReader() {
 		return null;
 	}

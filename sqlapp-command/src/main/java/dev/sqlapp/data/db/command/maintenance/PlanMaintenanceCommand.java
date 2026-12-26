@@ -117,32 +117,68 @@ public class PlanMaintenanceCommand extends AbstractDataSourceCommand {
 		final Set<MaintenanceKind> kinds = MaintenanceKinds.select(policies, only);
 		final Map<MaintenanceKind, Map<String, Object>> sections = new EnumMap<>(MaintenanceKind.class);
 		final StringBuilder text = new StringBuilder();
+		if (!policies.enabled()) {
+			info("Maintenance is disabled in the policy file (enabled: false); nothing is planned.");
+			if (outputFile != null) {
+				write(outputFile, MaintenancePlanFile.toJson(sections));
+			}
+			return;
+		}
 		if (kinds.contains(MaintenanceKind.PARTITIONS)) {
-			planPartitions(policies.partitions());
-			sections.put(MaintenanceKind.PARTITIONS, PartitionPlanReport.toMap(partitionResult, partitionTargets));
-			text.append("[").append(MaintenanceKind.PARTITIONS.sectionName()).append("]").append(System.lineSeparator())
-					.append(PartitionPlanReport.toText(partitionResult, partitionTargets));
+			final List<String> disabled = policies.disabledPolicies(MaintenanceKind.PARTITIONS);
+			if (policies.partitions().isEmpty()) {
+				text.append("[").append(MaintenanceKind.PARTITIONS.sectionName()).append("] DISABLED: ")
+						.append(String.join(", ", disabled)).append(System.lineSeparator());
+			} else {
+				planPartitions(policies.partitions());
+				sections.put(MaintenanceKind.PARTITIONS, PartitionPlanReport.toMap(partitionResult, partitionTargets));
+				text.append("[").append(MaintenanceKind.PARTITIONS.sectionName()).append("]")
+						.append(System.lineSeparator());
+				appendDisabledPolicies(text, disabled);
+				text.append(PartitionPlanReport.toText(partitionResult, partitionTargets));
+			}
 		}
 		if (kinds.contains(MaintenanceKind.ROW_PURGE)) {
-			sections.put(MaintenanceKind.ROW_PURGE, planRowPurge(policies.rowPurge()));
-			text.append("[").append(MaintenanceKind.ROW_PURGE.sectionName()).append("]").append(System.lineSeparator())
-					.append(RowPurgePlanReport.toText(rowPurgeResults));
+			final List<String> disabled = policies.disabledPolicies(MaintenanceKind.ROW_PURGE);
+			if (policies.rowPurge().isEmpty()) {
+				text.append("[").append(MaintenanceKind.ROW_PURGE.sectionName()).append("] DISABLED: ")
+						.append(String.join(", ", disabled)).append(System.lineSeparator());
+			} else {
+				sections.put(MaintenanceKind.ROW_PURGE, planRowPurge(policies.rowPurge()));
+				text.append("[").append(MaintenanceKind.ROW_PURGE.sectionName()).append("]")
+						.append(System.lineSeparator());
+				appendDisabledPolicies(text, disabled);
+				text.append(RowPurgePlanReport.toText(rowPurgeResults));
+			}
 		}
 		if (kinds.contains(MaintenanceKind.INDEXES)) {
-			sections.put(MaintenanceKind.INDEXES, planIndexes(policies.indexes()));
-			text.append("[").append(MaintenanceKind.INDEXES.sectionName()).append("]").append(System.lineSeparator())
-					.append(IndexPlanReport.toText(indexResults));
+			final List<String> disabled = policies.disabledPolicies(MaintenanceKind.INDEXES);
+			if (policies.indexes().isEmpty()) {
+				text.append("[").append(MaintenanceKind.INDEXES.sectionName()).append("] DISABLED: ")
+						.append(String.join(", ", disabled)).append(System.lineSeparator());
+			} else {
+				sections.put(MaintenanceKind.INDEXES, planIndexes(policies.indexes()));
+				text.append("[").append(MaintenanceKind.INDEXES.sectionName()).append("]")
+						.append(System.lineSeparator());
+				appendDisabledPolicies(text, disabled);
+				text.append(IndexPlanReport.toText(indexResults));
+			}
 		}
 		if (kinds.contains(MaintenanceKind.HOUSEKEEPING)) {
-			try {
-				this.housekeepingResult = RunRecordHousekeeper.plan(runDirectory().toPath(), policies.housekeeping(),
-						baseTime != null ? baseTime : Instant.now());
-			} catch (final IOException e) {
-				throw new CommandException("Housekeeping could not be planned: " + e.getMessage(), e);
+			if (policies.housekeeping() == null) {
+				text.append("[").append(MaintenanceKind.HOUSEKEEPING.sectionName()).append("] DISABLED")
+						.append(System.lineSeparator());
+			} else {
+				try {
+					this.housekeepingResult = RunRecordHousekeeper.plan(runDirectory().toPath(),
+							policies.housekeeping(), baseTime != null ? baseTime : Instant.now());
+				} catch (final IOException e) {
+					throw new CommandException("Housekeeping could not be planned: " + e.getMessage(), e);
+				}
+				sections.put(MaintenanceKind.HOUSEKEEPING, HousekeepingPlanReport.toMap(housekeepingResult));
+				text.append("[").append(MaintenanceKind.HOUSEKEEPING.sectionName()).append("]")
+						.append(System.lineSeparator()).append(HousekeepingPlanReport.toText(housekeepingResult));
 			}
-			sections.put(MaintenanceKind.HOUSEKEEPING, HousekeepingPlanReport.toMap(housekeepingResult));
-			text.append("[").append(MaintenanceKind.HOUSEKEEPING.sectionName()).append("]")
-					.append(System.lineSeparator()).append(HousekeepingPlanReport.toText(housekeepingResult));
 		}
 		if (outputFile != null) {
 			write(outputFile, MaintenancePlanFile.toJson(sections));
@@ -296,6 +332,13 @@ public class PlanMaintenanceCommand extends AbstractDataSourceCommand {
 	protected Catalog readCatalog(final Connection connection, final Dialect dialect,
 			final List<PartitionPolicy> policies) {
 		return PartitionCatalogReader.read(connection, dialect, policies);
+	}
+
+	private static void appendDisabledPolicies(final StringBuilder text, final List<String> disabled) {
+		if (!disabled.isEmpty()) {
+			text.append("Disabled policies skipped: ").append(String.join(", ", disabled))
+					.append(System.lineSeparator());
+		}
 	}
 
 	private static void write(final File file, final String text) {

@@ -1,15 +1,20 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.data.db.dialect.vertica.sql;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.db.sql.NativeUpsertStrategy;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.sql.count.CountSqlConverter;
 
 /** The generated upsert of one row. */
 class VerticaMergeFactoryTest {
@@ -44,5 +49,21 @@ class VerticaMergeFactoryTest {
 		table.setPrimaryKey("PK_ITEM_LONG", table.getColumns().get("ID"));
 		final String sql = merge(table);
 		assertTrue(sql.contains("CAST(/*BODY*/'' AS LONG VARCHAR(32000000))"), sql);
+	}
+
+	@Test
+	void declaresNativeUpsertAndCountSyntax() {
+		final Dialect dialect = DialectResolver.getInstance().getDialect("Vertica", 12, 0);
+		assertEquals(NativeUpsertStrategy.MERGE_STATEMENT, dialect.getNativeUpsertStrategy());
+		assertNotNull(dialect.getCountSqlSyntax());
+		assertEquals("COUNT(*)", dialect.getCountSqlSyntax().getCountExpression());
+		assertEquals("SELECT COUNT(*) FROM (\nSELECT id FROM t WHERE a = E'x\\' ORDER BY'\n) sqlapp_count",
+				CountSqlConverter
+						.convert("SELECT id FROM t WHERE a = E'x\\' ORDER BY' ORDER BY id", dialect.getCountSqlSyntax())
+						.sql());
+		assertEquals("SELECT COUNT(*) FROM (\nSELECT id FROM t WHERE a = $$ORDER BY$$\n) sqlapp_count",
+				CountSqlConverter
+						.convert("SELECT id FROM t WHERE a = $$ORDER BY$$ ORDER BY id", dialect.getCountSqlSyntax())
+						.sql());
 	}
 }

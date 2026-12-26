@@ -42,7 +42,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | MySQL | 34 | 1 | 3 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 29 | 5 | 5 | 11 | 0 |
-| TiDB | 24 | 9 | 2 | 15 | 0 |
+| TiDB | 27 | 8 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 25 | 6 | 9 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
 | Informix | 34 | 1 | 6 | 8 | 1 |
@@ -200,7 +200,7 @@ PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDU
 | MySQL | OK | OK | Read | OK | OK | OK | TODO | OK |
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
 | MariaDB | Read | TODO | Read | Read | Read | Gen | N/A | OK |
-| TiDB | Read | Read | Read | Read | Read | N/A | N/A | OK |
+| TiDB | Partial | OK | Read | OK | Partial | N/A | N/A | OK |
 | OceanBase (MySQL) | Read | Read | Read | Read | Read | Gen | N/A | OK |
 | SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK |
 | Informix | OK | OK | OK | OK | OK | OK | Read | OK |
@@ -240,13 +240,13 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 | MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | Aurora MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | MariaDB | OK | OK | OK | TODO | OK | TODO | OK | OK |
-| TiDB | OK | OK | OK | TODO | OK | Partial | OK | OK |
+| TiDB | OK | OK | OK | OK | OK | Partial | OK | OK |
 | OceanBase (MySQL) | TODO | OK | OK | TODO | OK | TODO | OK | OK |
 | SAP HANA | OK | OK | OK | OK | TODO | TODO | OK | OK |
 | Informix | OK | OK | OK | OK | TODO | OK | OK | OK |
 | SAP ASE | OK | OK | OK | N/A | TODO | TODO | OK | OK |
 | Firebird | OK | OK | OK | TODO | TODO | TODO | TODO | OK |
-| HiRDB | TODO | TODO | N/A | TODO | N/A | TODO | TODO | Partial |
+| HiRDB | TODO | TODO | N/A | TODO | N/A | TODO | TODO | OK |
 | Vertica | OK | OK | OK | OK | TODO | TODO | OK | OK |
 | ClickHouse | OK | N/A | N/A | N/A | N/A | Note 3 | TODO | OK |
 | Databricks | OK | OK | OK | N/A | TODO | N/A | TODO | OK |
@@ -259,7 +259,9 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 | DuckDB | OK | OK | OK | OK | TODO | OK | OK | OK |
 | Access (MDB) | TODO | N/A | N/A | N/A | TODO | TODO | TODO | TODO |
 
-`Note 3`: ClickHouse は `TablePublicationProvider` で 1 表ずつ置換します。ネイティブ bulk insert プロバイダーがない Dialect でも JDBC バッチは使えます。openGauss の bulk upsert は `MERGE` を使いますが、単一文の `SqlType.MERGE` ファクトリは有効になっていません。SQLite の upsert には 3.24 以降が必要です。HiRDB の Transform は `TABLE` だけに対応します。Transform の詳細は [Transform 機能の Dialect 対応状況](transform-dialect-status.md)を参照してください。
+`Note 3`: ClickHouse は `TablePublicationProvider` で 1 表ずつ置換します。ネイティブ bulk insert プロバイダーがない Dialect でも JDBC バッチは使えます。openGauss の bulk upsert は `MERGE` を使いますが、単一文の `SqlType.MERGE` ファクトリは有効になっていません。SQLite の upsert には 3.24 以降が必要です。HiRDB の Transform は `VIEW`・`TABLE`・`INCREMENTAL` に対応し、ビューの置換には制限があります。Transform の詳細は [Transform 機能の Dialect 対応状況](transform-dialect-status.md)を参照してください。
+
+TiDB はロールの作成・削除と所属の付与に対応します。ロールの検出は所属または既定のロールに使われたものに限ります。テーブル／ビュー権限と一部のグローバル権限に対応します。列権限の生成・読取りには 8.5.6 以降が必要で、オフライン解決でもパッチ番号を渡します。古い版では生成を拒否します。ユーザー作成は別途行います。[TiDB の権限対応範囲](../../sqlapp-core-tidb/README.md#sequence-allocation-and-security)を参照してください。
 
 ## パーティション・行・索引・クエリの保守 {#partition-row-index-and-query-maintenance}
 
@@ -280,7 +282,7 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 | MySQL | OK | OK | OK | OK | OK | — | OK | TODO | OK |
 | Aurora MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | MariaDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
-| TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | TODO |
+| TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | TODO |
 | SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | TODO |
 | Informix | OK | OK | OK | N/A | OK | — | OK | TODO | TODO |
@@ -301,7 +303,7 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 
 `—`: パーティションを切り離してから表を削除する方式のため不要です。PostgreSQL と、YugabyteDB を除く派生 Dialect は `DETACH ... CONCURRENTLY` にも対応します。ClickHouse と Vertica は INSERT 時にパーティションが自動作成されます。Aurora MySQL は、MySQL と同じに動くという仮定のもとで、MySQL のパーティション保守と行パージを継承します。Aurora では確認していません。TiDB は範囲作成、デフォルト分割、直接期限切れ削除に対応し、安定したクラスター識別子と最下位キーの非 NULL 条件が必要です。モジュール README を参照してください。OceanBase が対応するのは作成と直接削除だけです。Cloud Spanner の行パージは `N/A` です。Spanner は行削除ポリシー（TTL）で期限の過ぎた行を削除し、Schema モデルはそれを読み取り、生成し、移行します。
 
-TiDB の切り離し・成果物処理・ステージングからのトランザクション置換は、`tidb.assumeWritesStopped=true` と、計画から検証・復旧完了までの外部書込み・DDL の停止を前提に対応します。名前付きロックではアプリケーションの書込みを排除できません。[TiDB の制限](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits)を参照してください。
+TiDB のスロークエリーレポートは保存済み完了区間を使い、常に不完全として表示します。切り離し・成果物処理・ステージングからのトランザクション置換は、`tidb.assumeWritesStopped=true` と、計画から検証・復旧完了までの外部書込み・DDL の停止を前提に対応します。名前付きロックではアプリケーションの書込みを排除できません。[TiDB の制限](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits)を参照してください。
 
 TiDB Transform は明示的な `AUTO` / `DELETE`、整数秒の `lockTimeout`（1〜3600）、
 クラスター共通の実行アドバイザリーロック、ステップ単位の DML トランザクションによる tree steps にも対応します。

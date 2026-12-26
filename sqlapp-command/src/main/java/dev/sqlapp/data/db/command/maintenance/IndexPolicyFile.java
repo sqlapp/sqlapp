@@ -39,7 +39,7 @@ import tools.jackson.databind.JsonNode;
  */
 public final class IndexPolicyFile {
 
-	private static final Set<String> POLICY_KEYS = Set.of("id", "tables", "excludeTables", "minPageCount",
+	private static final Set<String> POLICY_KEYS = Set.of("id", "enabled", "tables", "excludeTables", "minPageCount",
 			"reorganizeFrom", "rebuildFrom", "scanMode", "rebuild", "statementTimeout");
 	private static final Set<String> REBUILD_KEYS = Set.of("online", "offlineFallback", "resumable", "maxDop",
 			"sortInTempdb", "waitAtLowPriority");
@@ -48,35 +48,46 @@ public final class IndexPolicyFile {
 	private IndexPolicyFile() {
 	}
 
+	private record ParsedPolicy(IndexPolicy policy, boolean enabled) {
+	}
+
 	/**
 	 * Reads the policies of an {@code indexes} section in file order. Each error
 	 * is added to {@code errors}; a policy with an error is left out.
 	 */
-	static List<IndexPolicy> read(JsonNode list, String path, List<String> errors) {
+	static MaintenancePolicyFile.Section<IndexPolicy> read(JsonNode list, String path, List<String> errors) {
 		if (list == null || !list.isArray() || list.isEmpty()) {
 			errors.add(path + ": a non-empty list is required");
-			return List.of();
+			return MaintenancePolicyFile.Section.empty();
 		}
-		List<IndexPolicy> policies = new ArrayList<>();
+		List<IndexPolicy> enabled = new ArrayList<>();
+		List<String> allIds = new ArrayList<>();
+		List<String> disabledIds = new ArrayList<>();
 		Set<String> ids = new HashSet<>();
 		for (int i = 0; i < list.size(); i++) {
 			String itemPath = path + "[" + i + "]";
 			try {
-				IndexPolicy policy = policy(list.get(i), itemPath);
-				if (!ids.add(policy.id())) {
-					throw new CommandException(itemPath + ".id: duplicate policy id: " + policy.id());
+				ParsedPolicy parsed = policy(list.get(i), itemPath);
+				if (!ids.add(parsed.policy().id())) {
+					throw new CommandException(itemPath + ".id: duplicate policy id: " + parsed.policy().id());
 				}
-				policies.add(policy);
+				allIds.add(parsed.policy().id());
+				if (parsed.enabled()) {
+					enabled.add(parsed.policy());
+				} else {
+					disabledIds.add(parsed.policy().id());
+				}
 			} catch (CommandException e) {
 				errors.add(e.getMessage());
 			}
 		}
-		return List.copyOf(policies);
+		return new MaintenancePolicyFile.Section<>(List.copyOf(enabled), List.copyOf(allIds), List.copyOf(disabledIds));
 	}
 
-	private static IndexPolicy policy(JsonNode node, String path) {
+	private static ParsedPolicy policy(JsonNode node, String path) {
 		mapping(node, path);
 		keys(node, POLICY_KEYS, path);
+		boolean enabled = bool(node, "enabled", path, true);
 		String id = text(node, "id", path, true);
 		List<String> tables = names(node, "tables", path);
 		List<String> excludeTables = names(node, "excludeTables", path);
@@ -91,8 +102,8 @@ public final class IndexPolicyFile {
 		IndexPolicy.Rebuild rebuild = rebuild(node.get("rebuild"), path + ".rebuild");
 		Duration statementTimeout = duration(node, "statementTimeout", path);
 		try {
-			return new IndexPolicy(id, tables, excludeTables, minPageCount, reorganizeFrom, rebuildFrom, scanMode,
-					rebuild, statementTimeout);
+			return new ParsedPolicy(new IndexPolicy(id, tables, excludeTables, minPageCount, reorganizeFrom,
+					rebuildFrom, scanMode, rebuild, statementTimeout), enabled);
 		} catch (IllegalArgumentException e) {
 			throw new CommandException(path + "." + e.getMessage(), e);
 		}
@@ -144,6 +155,17 @@ public final class IndexPolicyFile {
 				throw new CommandException(path + "." + key + ": unknown key; use one of " + new java.util.TreeSet<>(allowed));
 			}
 		}
+	}
+
+	private static boolean bool(JsonNode node, String key, String path, boolean fallback) {
+		JsonNode value = node.get(key);
+		if (value == null || value.isNull()) {
+			return fallback;
+		}
+		if (!value.isBoolean()) {
+			throw new CommandException(path + "." + key + ": a boolean is required");
+		}
+		return value.asBoolean();
 	}
 
 	private static String text(JsonNode node, String key, String path, boolean required) {

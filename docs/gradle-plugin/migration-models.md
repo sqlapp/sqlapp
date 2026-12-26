@@ -1891,3 +1891,35 @@ before it.
 
 The live tests run against a Databricks SQL serverless warehouse (DBSQL
 2026.49), each in a new disposable schema; see the module README.
+
+## HiRDB models {#hirdb-models}
+
+HiRDB Version 10 supports `VIEW`, `TABLE` and `INCREMENTAL` through the same
+model configuration. The local live tests use HiRDB 10-00 and Type4 JDBC 10-00.
+
+- Use an auto-commit connection and one output schema per run. Each table's rows
+  and incremental lineage publish in one DML transaction. DDL commits separately,
+  and a later model failure leaves earlier models published.
+- TABLE and INCREMENTAL accept comment-template parameters. Use explicit casts
+  where the JDBC driver needs type information. Incremental models require declared
+  columns and a primary key; composite and key-only keys are supported. The
+  `isIncremental` parameter controls self-reference in the query as on other engines.
+  Matching keys are replaced, while rows absent from the staged query remain.
+  Duplicate or null keys fail and roll back the publication.
+- The first incremental run creates the reserved `SQLAPP_TRANSFORM_STATE` table.
+  Its fingerprint changes in the same transaction as the rows. Missing or changed
+  lineage requires `fullRefresh`; publishing the output as an ordinary TABLE
+  clears its incremental lineage. A colliding unmanaged state table is refused.
+- VIEW requires parameter-free SQL. HiRDB has no in-place view replacement, so
+  sqlapp validates a probe view before DROP/CREATE. A changed view with dependent
+  views or explicit grants is refused; an exactly unchanged definition is retained.
+  When recreation fails, sqlapp restores the original definition where possible.
+  This operation is not atomic; failed restoration requires reconciliation.
+- AUTO and DELETE replacement are supported. TRUNCATE, `lockTimeout`,
+  `rebuildStructure`, tree steps, changed table columns and view/table kind changes
+  are refused. Callers coordinate concurrent runs, other output writers and view
+  dependency or grant changes. A failed first publication can leave an empty owned
+  output table and the lineage table because their DDL has already committed.
+
+Supported table types, ownership markers and verification details are recorded in
+the [HiRDB module guide](../../sqlapp-core-hirdb/README.md#transform).
