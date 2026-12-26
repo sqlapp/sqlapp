@@ -213,21 +213,13 @@ public final class MigrationModelRunner {
 							+ " auto-commit first."
 					: "This model executor requires auto-commit; model publications cannot be rolled back.");
 		}
-		if (!steps.isEmpty() && !transactional) {
+		if (!steps.isEmpty() && !executor.supportsTreeSteps()) {
 			throw new IllegalArgumentException(
-					"Tree steps run inside the model transaction; this engine publishes each model on its own.");
+					"Tree steps are not supported by this model engine yet.");
 		}
 		final String runId = UUID.randomUUID().toString();
 		final String attemptId = UUID.randomUUID().toString();
 		executor.reviewModels(connection, selected, options.settings());
-		if (!transactional) {
-			executor.beginRun(connection, selected, options.settings());
-			for (var model : selected) {
-				resolveSql(plan, executor, model);
-				if (model.isIncremental())
-					incrementalBuild(connection, plan, executor, model, options.fullRefresh());
-			}
-		}
 		final List<ModelResult> results = new ArrayList<>();
 		MigrationModelDataTests.Results dataTests = null;
 		MigrationModelTransactionEvidence evidence = null;
@@ -235,6 +227,7 @@ public final class MigrationModelRunner {
 		// A transaction that is not known to have ended must not be touched again:
 		// restoring auto-commit would commit it.
 		boolean ended = !transactional;
+		boolean runStarted = false;
 		Result result = null;
 		Throwable thrown = null;
 		if (transactional)
@@ -242,7 +235,16 @@ public final class MigrationModelRunner {
 		try {
 			if (transactional) {
 				executor.beginRun(connection, selected, steps, options.settings());
+				runStarted = true;
 				evidence = executor.transactionEvidence(connection);
+			} else {
+				executor.beginRun(connection, selected, steps, options.settings());
+				runStarted = true;
+				for (var model : selected) {
+					resolveSql(plan, executor, model);
+					if (model.isIncremental())
+						incrementalBuild(connection, plan, executor, model, options.fullRefresh());
+				}
 			}
 			String failed = null;
 			for (final MigrationTransformPlan.Node node : nodes) {
@@ -346,6 +348,20 @@ public final class MigrationModelRunner {
 						thrown.addSuppressed(redacted(restore, executor));
 					} else {
 						// The run has ended as the result shows; keep the result.
+						throw new MigrationModelTransactionException(
+								MigrationModelTransactionException.Outcome.CONNECTION_RESTORE_FAILED, runId, attemptId,
+								evidence, redacted(restore, executor), result);
+					}
+				}
+			} else if (!transactional && runStarted) {
+				try {
+					if (connection.getAutoCommit()) {
+						executor.endRun(connection);
+					}
+				} catch (SQLException | RuntimeException restore) {
+					if (thrown != null) {
+						thrown.addSuppressed(redacted(restore, executor));
+					} else {
 						throw new MigrationModelTransactionException(
 								MigrationModelTransactionException.Outcome.CONNECTION_RESTORE_FAILED, runId, attemptId,
 								evidence, redacted(restore, executor), result);
@@ -484,7 +500,7 @@ public final class MigrationModelRunner {
 	private static List<dev.sqlapp.data.schemas.Table> readTables(final Connection connection,
 			final MigrationTreeStep step) throws SQLException {
 		final Map<String, List<String>> bySchema = new LinkedHashMap<>();
-		final String current = connection.getSchema();
+		final String current = connection.getSchema() != null ? connection.getSchema() : connection.getCatalog();
 		for (final var write : step.writes()) {
 			bySchema.computeIfAbsent(write.schemaName() == null ? current : write.schemaName(), k -> new ArrayList<>())
 					.add(write.tableName());

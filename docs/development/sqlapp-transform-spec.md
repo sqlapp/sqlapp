@@ -481,15 +481,18 @@ coordinator is added.
   step's downstream models and steps are selected too, and a step is never
   selected implicitly upstream.
 
-**Engines.** Only an executor that supports transactions accepts tree steps.
+**Engines.** Transactional executors run tree steps inside the run transaction.
 On PostgreSQL, `beginRun` takes the transaction advisory locks for the union of
 the model outputs and the tables written by steps, with the same key rule
 (resolved schema and relation name) and in the same sorted order, before any
 change. A step never takes a lock later, so two runs cannot lock in opposite
-orders. Each step runs inside a savepoint, like a model. Other engines that report
-transaction support are enabled only after a test on that engine; YugabyteDB,
-CockroachDB, Aurora PostgreSQL, AlloyDB, HSQLDB, H2, ClickHouse and the MySQL
-family reject tree steps until then.
+orders. Each step runs inside a savepoint, like a model. Non-transactional DDL
+engines that explicitly opt in to `supportsTreeSteps()` (such as MySQL 8.0.19+,
+verified on MySQL 8.4) take run-level advisory locks over the union of model
+outputs and step tables and publish each step's `DELETE` and writes in one
+per-step DML transaction: a failure inside a step rolls back that step's writes
+atomically, while earlier published models or steps remain committed. Other
+engines reject tree steps until verified.
 
 **Results.** Each step adds a result to the run with its status, elapsed time
 and the tree execution evidence (operations, root batches, affected counts),

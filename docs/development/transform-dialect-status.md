@@ -70,8 +70,8 @@ SPI references:
 | **SAP HANA** | `DELETE` (default) / `TRUNCATE` | Yes (milliseconds, default 3s) | Lock-table rows + session lock wait timeout | No | No | No / No | Yes (`ROWSTORE` / `COLUMNSTORE`) | No |
 | **Informix** | `AUTO` / `DELETE` only | Yes (whole seconds, default 3s) | State-table rows + `SET LOCK MODE TO WAIT` | No | No | No / No | No | No |
 | **Oracle** | `AUTO` / `DELETE` only | Yes (whole seconds, default 3s) | Table lock wait timeout | No | No | No / No | No | No |
-| **MySQL** | Default only (overrides rejected) | No | Per-model publication | No | No | No / No | No | No |
-| **Aurora MySQL** | Default only | No | Per-model publication | No | No | No / No | No | No |
+| **MySQL** | `AUTO` / `DELETE` only | Yes (whole seconds, default 3s) | `GET_LOCK` + `innodb_lock_wait_timeout` / `lock_wait_timeout` | Yes (8.4; non-transactional DDL) | Yes (8.4; per-step InnoDB tx) | No / No | No | No |
+| **Aurora MySQL** | `AUTO` / `DELETE` only (assumed) | Yes (whole seconds, default 3s; assumed) | `GET_LOCK` + `innodb_lock_wait_timeout` / `lock_wait_timeout` (assumed) | Yes (assumed MySQL; unverified on AWS Aurora) | Yes (assumed MySQL; per-step InnoDB tx; unverified on AWS Aurora) | No / No | No | No |
 | **OceanBase MySQL** | Default only | No | Per-model publication | No | No | No / No | No | No |
 | **TiDB** | `AUTO` / `DELETE` only | Yes (whole seconds, 1–3600, default 3s) | Cluster-wide `GET_LOCK` + `innodb_lock_wait_timeout`; pessimistic session | Yes (nontransactional DDL; retains and validates existing views) | Yes (per-step DML transaction) | No / No | No | No |
 | **MariaDB** | Default only | No | Per-model publication | No | No | No / No | No | No |
@@ -127,11 +127,11 @@ Shared building blocks in `sqlapp-core` (`dev.sqlapp.jdbc.transform`):
 1. **Materialization parity on HiRDB**
    - `HiRDBMigrationModelExecutor` currently supports parameter-free `TABLE` models only (`VIEW`, `INCREMENTAL`, and parameterized `TABLE` models are not yet supported).
 2. **Structural rebuild (`rebuildStructure` / `reviewModels`, Delivery 1b)**
-   - Currently enabled on **PostgreSQL**, **SQL Server**, **AlloyDB** (verified on AlloyDB Omni 15–17), **openGauss** (5.0.0 / 7.0.0-RC3), **SQLite** and **DuckDB** (1.0–2.0).
+   - Currently enabled on **PostgreSQL**, **SQL Server**, **AlloyDB** (verified on AlloyDB Omni 15–17), **openGauss** (5.0.0 / 7.0.0-RC3), **SQLite**, **DuckDB** (1.0–2.0), **MySQL** (verified on MySQL 8.4; non-transactional DDL means a failure after `DROP` surfaces as `COMMIT_UNCERTAIN`), and **Aurora MySQL** (enabled on the assumption of MySQL behavior; upstream MySQL 8.4 container tests pass, real AWS Aurora unverified). Other derived MySQL-family dialects remain opted out until verified.
    - DuckDB has no ownership markers and recreates outputs without the option too; the option adds the review and the report of losses and possibly affected views and triggers.
    - Next candidates: **Aurora PostgreSQL** (needs a real Aurora cluster: the Docker tests run upstream PostgreSQL with an Aurora identity, which does not verify the engine), then distributed PostgreSQL dialects.
 3. **Tree steps (`supportsTreeSteps` / `buildTreeStep`, Delivery 2)**
-   - Currently enabled on **PostgreSQL**, **AlloyDB** (verified on AlloyDB Omni 15–17), **openGauss** (5.0.0 / 7.0.0-RC3), **SQL Server** (verified on SQL Server 2022; no per-step savepoint because `XACT_ABORT` is on), **SQLite** and **DuckDB** (1.0–2.0; no savepoints, and `REPLACE` recreates tables that reference each other).
+   - Currently enabled on **PostgreSQL**, **AlloyDB** (verified on AlloyDB Omni 15–17), **openGauss** (5.0.0 / 7.0.0-RC3), **SQL Server** (verified on SQL Server 2022; no per-step savepoint because `XACT_ABORT` is on), **SQLite**, **DuckDB** (1.0–2.0; no savepoints, and `REPLACE` recreates tables that reference each other), **MySQL** (verified on MySQL 8.4; each step publishes its `DELETE`/writes in one InnoDB DML transaction under run-level `GET_LOCK`, with no whole-run rollback across earlier models/steps), and **Aurora MySQL** (enabled on the assumption of MySQL behavior; upstream MySQL 8.4 container tests pass, real AWS Aurora unverified). Other derived MySQL-family dialects remain opted out.
    - Next candidates: **Aurora PostgreSQL** (needs a real Aurora cluster), then other transactional engines (**Db2**, **SAP HANA**, **Informix**).
 4. **Storage layout (`supportsStorage`: `ROWSTORE` / `COLUMNSTORE`)**
    - Currently enabled on **SQL Server** and **SAP HANA** (row or column table).

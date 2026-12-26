@@ -21,6 +21,21 @@ public final class MySqlMigrationModelExecutor extends AbstractMySqlFamilyMigrat
 	}
 
 	@Override
+	protected boolean supportsExecutionControl() {
+		return true;
+	}
+
+	@Override
+	protected boolean supportsStructuralRebuild() {
+		return true;
+	}
+
+	@Override
+	public boolean supportsTreeSteps() {
+		return true;
+	}
+
+	@Override
 	protected MigrationModelPublicationException publicationFailure(MigrationModelPublicationException.Outcome outcome,
 			String target, Throwable cause) {
 		return new MySqlModelPublicationException(outcome, target, cause);

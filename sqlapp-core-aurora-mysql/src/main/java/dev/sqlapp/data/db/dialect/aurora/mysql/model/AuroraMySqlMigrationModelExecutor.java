@@ -25,6 +25,24 @@ public final class AuroraMySqlMigrationModelExecutor extends AbstractMySqlFamily
 		return "sqlapp-aurora-mysql";
 	}
 
+	/** Assumed compatible with MySQL 8.0/8.4; not yet verified on AWS Aurora. */
+	@Override
+	protected boolean supportsExecutionControl() {
+		return true;
+	}
+
+	/** Assumed compatible with MySQL 8.0/8.4; not yet verified on AWS Aurora. */
+	@Override
+	protected boolean supportsStructuralRebuild() {
+		return true;
+	}
+
+	/** Assumed compatible with MySQL 8.0/8.4; not yet verified on AWS Aurora. */
+	@Override
+	public boolean supportsTreeSteps() {
+		return true;
+	}
+
 	@Override
 	protected MigrationModelPublicationException publicationFailure(MigrationModelPublicationException.Outcome outcome,
 			String target, Throwable cause) {

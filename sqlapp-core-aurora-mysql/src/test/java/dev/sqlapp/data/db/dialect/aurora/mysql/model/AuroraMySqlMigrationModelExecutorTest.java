@@ -65,8 +65,16 @@ class AuroraMySqlMigrationModelExecutorTest {
 		executor.validatePublicationConnection(connection(false, 0, calls, null));
 		assertEquals(List.of("SELECT @@global.innodb_read_only"), calls);
 		assertFalse(executor.supportsTransactions());
+		assertTrue(executor.supportsTreeSteps());
 		assertEquals("utf8mb4_0900_bin", executor.outputCollation());
 		assertEquals("sqlapp-aurora-mysql", executor.ownershipNamespace());
+		assertThrows(IllegalArgumentException.class, () -> executor.reviewModels(null, List.of(),
+				new dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings(
+						dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement.TRUNCATE, null, false)));
+		assertThrows(IllegalArgumentException.class, () -> executor.beginRun(null, List.of(),
+				new dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings(
+						dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement.DELETE,
+						java.time.Duration.ofMillis(500), false)));
 	}
 
 	@Test

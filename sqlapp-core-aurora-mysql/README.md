@@ -88,6 +88,27 @@ resolution is separately checked to retain its own provider. Positive/negative
 writer-status checks are also covered by mock JDBC tests. AWS Aurora Transform
 qualification remains outstanding.
 
+### Execution control, structural rebuild and tree steps (assumed MySQL behavior)
+
+`AuroraMySqlMigrationModelExecutor` enables execution control (`AUTO`/`DELETE`
+replacement, whole-second `lockTimeout` with default 3s, run-level `GET_LOCK`
+advisory locks and session `innodb_lock_wait_timeout`/`lock_wait_timeout`
+bounds), structural rebuild (`rebuildStructure` / `reviewModels`, Delivery 1b)
+and tree steps (`supportsTreeSteps() = true`, Delivery 2, per-step InnoDB DML
+transactions) on the **assumption** that Aurora MySQL behaves as MySQL 8.0 / 8.4
+for these features (adopted 2026-12-26). They have been exercised on upstream
+MySQL 8.4 containers with the Aurora identity wrapper, not on a real AWS Aurora
+cluster.
+
+Note the same Aurora-specific caveats:
+- `GET_LOCK` is instance-local on the writer; a failover releases locks held on
+  the previous writer and does not preserve run-level exclusion across instances.
+- Because DDL commits implicitly, a failure after `DROP` during
+  `rebuildStructure` cannot roll back and is reported as
+  `AuroraMySqlModelPublicationException` (`COMMIT_UNCERTAIN`).
+- Tree steps publish each step atomically inside one InnoDB DML transaction,
+  while earlier published models or steps remain committed on a later failure.
+
 ### Executed Transform upstream validation (2026-12-12)
 
 Java 25 / repository Gradle Wrapper; the dedicated build output was isolated
@@ -120,6 +141,14 @@ rollback未確認時は接続を破棄し、出力・所有権・lineage・レ�
 ローカル検証は使い捨てMySQL 8.0／8.4を使い、テスト専用のJDBCメタデータラッパーでAuroraを
 選択して実行します。AWS Auroraそのものを再現するテストではなく、サービス固有の権限・
 storage・failover・Serverlessの確認は含みません。AWS実機でのTransform検証は未実施です。
+
+また、実行制御（`AUTO`/`DELETE`置換・整数秒`lockTimeout`・`GET_LOCK`・
+`innodb_lock_wait_timeout`/`lock_wait_timeout`）、構造リビルド（`rebuildStructure`/
+`reviewModels`）、およびTree steps（ステップ単位のInnoDB DMLトランザクション公開）も、
+**MySQL 8.0／8.4互換の仮定（2026-12-26）**のもとで有効化しています。upstream MySQL 8.4
+コンテナ上でAurora識別ラッパー越しに検証していますが、AWS Aurora実機では未検証です。
+`GET_LOCK`はwriterインスタンス単位でありfailoverを跨いで引き継がれない点、`rebuildStructure`
+のDROP後失敗はロールバックできず`COMMIT_UNCERTAIN`となる点に注意してください。
 
 ## Use
 
