@@ -28,14 +28,14 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review time zone value handling and the ZonedDateTime memo | [Time zone values](time-zone-values.md) |
 | Understand analytical constraint, nested-type and storage metadata | [Analytical schema metadata](analytical-schema.md) |
 | Read and recreate PostgreSQL-only schema objects | [PostgreSQL schema objects](postgresql-schema-objects.md) |
-| Review Firebird metadata, version boundaries and DDL recreation | [Firebird dialect coverage](firebird-dialect-parity.md) |
-| Compare MySQL metadata, DDL/DML coverage, and remaining gaps | [MySQL dialect comparison](mysql-dialect-parity.md) |
-| Snapshot native MySQL/MariaDB DDL and recreate with saved context | [MySQL native recreation](mysql-native-recreation.md) |
-| Review Oracle metadata, DDL coverage, and remaining limitations | [Oracle dialect coverage](oracle-dialect-parity.md) |
-| Read and recreate SQLite schema objects | [SQLite schema objects](sqlite-schema-objects.md) |
-| Review H2 metadata, DDL/DML and native execution coverage | [H2 dialect coverage](h2-dialect-parity.md) |
-| Review HSQLDB metadata and DDL recreation | [HSQLDB dialect coverage](hsqldb-dialect-parity.md) |
-| Validate Oracle assessment against a source database | [Oracle assessment verification](oracle-assessment-verification.md) |
+| Review Firebird metadata, version boundaries and DDL recreation | [Firebird dialect coverage](../../sqlapp-core-firebird/docs/dialect-parity.md) |
+| Compare MySQL metadata, DDL/DML coverage, and remaining gaps | [MySQL dialect comparison](../../sqlapp-core-mysql/docs/dialect-parity.md) |
+| Snapshot native MySQL/MariaDB DDL and recreate with saved context | [MySQL native recreation](../../sqlapp-core-mysql/docs/native-recreation.md) |
+| Review Oracle metadata, DDL coverage, and remaining limitations | [Oracle dialect coverage](../../sqlapp-core-oracle/docs/dialect-parity.md) |
+| Read and recreate SQLite schema objects | [SQLite schema objects](../../sqlapp-core-sqlite/docs/schema-objects.md) |
+| Review H2 metadata, DDL/DML and native execution coverage | [H2 dialect coverage](../../sqlapp-core-h2/docs/dialect-parity.md) |
+| Review HSQLDB metadata and DDL recreation | [HSQLDB dialect coverage](../../sqlapp-core-hsql/docs/dialect-parity.md) |
+| Validate Oracle assessment against a source database | [Oracle assessment verification](../../sqlapp-core-oracle/docs/assessment-verification.md) |
 | Review or rerun JDBC tree real-engine tests | [JDBC tree verification](jdbc-tree-data-real-db-verification.md) |
 | Track open migration and review items | [Migration TODO](TODO.md) |
 | Review archive and drop of detached partitions | [Partition retirement](partition-retirement.md) |
@@ -51,7 +51,7 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review shared utility mutation and conversion rules | [Shared utility behavior](utilities.md) |
 | Review the default value migration proposal | [Default value migration](default-value-migration.md) |
 | Review Access complex column design and pending verification | [Access complex columns](access-complex-columns.md) |
-| Review Db2 LUW metadata and DDL recreation | [Db2 dialect coverage](db2-dialect-parity.md) |
+| Review Db2 LUW metadata and DDL recreation | [Db2 dialect coverage](../../sqlapp-core-db2/docs/dialect-parity.md) |
 
 Follow the repository [contribution rules](../../CONTRIBUTING.md).
 Consult the [compatibility matrix](../compatibility.md) for database version

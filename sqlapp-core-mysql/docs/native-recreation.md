@@ -1,6 +1,6 @@
 # MySQL and MariaDB native recreation
 
-[Development index](README.md) · [Dialect comparison](mysql-dialect-parity.md)
+[Development index](../../docs/development/README.md) · [Dialect comparison](dialect-parity.md)
 
 The ordinary SchemaReader remains the efficient entry point for component
 metadata. For a schema snapshot that also preserves native table and view DDL:

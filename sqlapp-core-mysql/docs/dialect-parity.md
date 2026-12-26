@@ -1,6 +1,6 @@
 # MySQL dialect comparison and verification
 
-[Development index](README.md)
+[Development index](../../docs/development/README.md)
 
 The comparison uses PostgreSQL as a reference for retaining the shared Schema
 model and recreating objects through the SQL factory registry. PostgreSQL syntax
@@ -23,7 +23,7 @@ access still requires the database privileges needed by each existing reader.
 
 | Area | MySQL outcome |
 |---|---|
-| Stored functions, procedures and triggers | Previously corrected body duplication, determinism, SQL SECURITY, definition precedence, trigger syntax and invalid component handling; see [stored object DDL](mysql-stored-object-ddl.md) |
+| Stored functions, procedures and triggers | Previously corrected body duplication, determinism, SQL SECURITY, definition precedence, trigger syntax and invalid component handling; see [stored object DDL](stored-object-ddl.md) |
 | Routine types | Detailed type declarations retain unsigned types, lengths, numeric and temporal precision, ENUM/SET values; known shared-model limitations are documented in the stored object guide |
 | Views | Query stays in `statement`; separately modeled output names, optional ALGORITHM, SQL SECURITY and LOCAL/CASCADED CHECK OPTION generate native DDL. Complete `definition` remains the advanced path |
 | View column metadata | Uses the same version-specific column reader as tables, preserving fractional seconds and modern type handling |
@@ -43,7 +43,7 @@ access still requires the database privileges needed by each existing reader.
 | Table character defaults | Bulk table metadata retains the character set through a collation catalog join; CREATE retains both defaults and ALTER changes defaults without implicitly converting all columns |
 | Object/global/column privileges | Existing readers retain scope and account identity; native MySQL GRANT/REVOKE generation now covers table/view, column and global grants, with scope validation and MySQL 8+ dynamic privilege names |
 | Database-level privileges | Full-catalog loading includes batched SCHEMA_PRIVILEGES in the existing shared collection; native GRANT/REVOKE preserves the source partial_revokes interpretation and requires matching destination semantics |
-| Account and routine-grant identity | Complete user@host identity, routine kind and grant option; native routine GRANT/REVOKE generation; see [privilege metadata](mysql-privileges.md) |
+| Account and routine-grant identity | Complete user@host identity, routine kind and grant option; native routine GRANT/REVOKE generation; see [privilege metadata](privileges.md) |
 | MySQL 8+ roles | Batched known-role/direct-membership metadata; native CREATE/DROP and GRANT/REVOKE; explicit complete-set default restoration |
 | Maintenance | OPTIMIZE resolves to OPTIMIZE TABLE instead of ANALYZE TABLE |
 | Scheduled events | Schema/catalog identity, interval units and compound values, quoted schedule timestamps, completion and replica-disabled status; complete definition precedence and invalid schedule validation |
@@ -175,10 +175,10 @@ server execution is not verified. Resolver mappings and catalog column version
 boundaries remain unchanged.
 
 Event DEFINER is retained as raw metadata and emitted by component generation;
-see [definer preservation](mysql-stored-object-ddl.md#definer-preservation).
+see [definer preservation](stored-object-ddl.md#definer-preservation).
 SQL generation alone does not change the session. Use the additive
 `MySqlStoredObjectContext.create` execution path to apply saved TIME_ZONE and
-SQL_MODE and restore the caller's settings; see [native recreation](mysql-native-recreation.md).
+SQL_MODE and restore the caller's settings; see [native recreation](native-recreation.md).
 These changes therefore do not constitute complete event/security backup.
 Event creation does not enable the server's event scheduler or execute the body.
 See the official [CREATE EVENT syntax](https://dev.mysql.com/doc/refman/8.0/en/create-event.html)
@@ -274,7 +274,7 @@ source/target/toolchain settings and local configuration were not modified.
 Gradle emitted stale-daemon diagnostics referring to the removed Java 21 runtime;
 the final two test runs nevertheless ended with BUILD SUCCESSFUL. Initial
 compilation/fixture/test-location failures were corrected before those runs.
-The subsequent [definer follow-up](mysql-stored-object-ddl.md#definer-preservation)
+The subsequent [definer follow-up](stored-object-ddl.md#definer-preservation)
 passed **180 MySQL tests and 39 MariaDB tests**, with zero failures or skips,
 using the same temporary Java 25 approach. Existing repository settings remain
 unchanged; the six new focused definer cases also passed independently.
@@ -292,12 +292,12 @@ rejection of the MySQL-only SRID restriction. No external database tests were ru
 The table/column/global privilege SQL follow-up subsequently passed **200 MySQL
 tests and 41 MariaDB tests**, with zero failures or skips, using the same temporary
 Java 25 setup. Its seven focused metadata-to-DCL cases also passed separately;
-see [native privilege SQL](mysql-privileges.md#table-column-and-global-grantrevoke).
+see [native privilege SQL](privileges.md#table-column-and-global-grantrevoke).
 The database-level grant follow-up passed **209 MySQL tests and 41 MariaDB tests**,
 with zero failures or skips, using the same Java 25 wrapper configuration. Its
 nine focused tests also passed separately, including catalog loading, one batch
 query for twelve scopes, actual-version query selection and explicit wildcard
-mode handling; see [database grants](mysql-privileges.md#database-level-grants).
+mode handling; see [database grants](privileges.md#database-level-grants).
 Generated build/test reports are ordinary local Gradle output, not intentional
 source or checked-in generated-file changes. The command/Gradle-plugin suites
 and opt-in `sqlapp-core-dialect-test:dockerTest` suite were not run for this
@@ -430,7 +430,7 @@ were corrected before the successful runs. External database, Docker and
 command/plugin suites were not run; no generated files were intentionally changed.
 
 The trigger component follow-up verified required fields and schema-qualified
-targets; see [trigger components](mysql-stored-object-ddl.md#trigger-component-validation-and-target-identity).
+targets; see [trigger components](stored-object-ddl.md#trigger-component-validation-and-target-identity).
 The final Java 25 wrapper check succeeded with retained UP-TO-DATE test results:
 **261 MySQL tests and 47 MariaDB tests**, with zero failures, errors or skips.
 Focused tests were executed before that check. External database, Docker and
@@ -507,7 +507,7 @@ External database, Docker and command/plugin suites were not run.
 
 ## Native recreation and Docker follow-up
 
-[Native recreation](mysql-native-recreation.md) adds an explicit full-DDL snapshot
+[Native recreation](native-recreation.md) adds an explicit full-DDL snapshot
 path for table/view attributes missing from the bulk catalogs, saved SQL_MODE and
 event TIME_ZONE execution with finally restoration, and ACTION_ORDER-based trigger
 creation. Complete table definitions now take precedence like view/routine
@@ -531,16 +531,16 @@ not a claim of complete database backup or every PostgreSQL feature on MySQL.
 - Authorized disposable Docker verification now covers MySQL 5.7/8.0/8.4 and
   MariaDB 10.5/11.4/11.8. No external or production database was accessed. Other
   SQL-mode combinations and historical patch binaries remain unverified; see
-  [native recreation](mysql-native-recreation.md) for the exercised scope.
+  [native recreation](native-recreation.md) for the exercised scope.
 - MySQL view ALGORITHM is not recovered by the bulk INFORMATION_SCHEMA query. SQL
   SECURITY and available raw DEFINER identities are retained. Ambiguous raw
   identities require an explicit `mysql_definer` account or complete definition;
-  see [definer preservation](mysql-stored-object-ddl.md#definer-preservation).
+  see [definer preservation](stored-object-ddl.md#definer-preservation).
   Supply the known `algorithm` override or use `MySqlSchemaSnapshot.read` to retain
   complete native table/view definitions, including ALGORITHM and FULLTEXT parser
   clauses. This explicit path uses documented SHOW CREATE queries; ordinary bulk
   readers remain unchanged. MariaDB's available ALGORITHM column is retained.
-- [Privilege metadata](mysql-privileges.md) now covers complete user@host identities,
+- [Privilege metadata](privileges.md) now covers complete user@host identities,
   explicit routine grants, known MySQL 8+ roles and direct memberships. Mandatory
   roles, proxy grants, runtime activation,
   exact membership synchronization, partial revokes and

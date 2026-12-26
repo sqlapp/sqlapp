@@ -83,8 +83,8 @@ var report = command.getReport();
 
 ## Oracle 10g ソース検証ランブック {#oracle-10g-source-validation-runbook}
 
-[Oracle 評価検証](../development/oracle-assessment-verification.md#oracle-10g-source-validation-runbook)を参照してください。
+[Oracle 評価検証](../../sqlapp-core-oracle/docs/assessment-verification.md#oracle-10g-source-validation-runbook)を参照してください。
 
 ## Dockerの検証範囲 {#docker-verification-scope}
 
-[Oracle 評価検証](../development/oracle-assessment-verification.md#docker-verification-scope)を参照してください。
+[Oracle 評価検証](../../sqlapp-core-oracle/docs/assessment-verification.md#docker-verification-scope)を参照してください。

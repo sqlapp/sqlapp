@@ -139,8 +139,8 @@ Use the minimal task configuration above when adding an Oracle workflow to
 
 ## Oracle 10g source validation runbook
 
-See [Oracle assessment verification](../development/oracle-assessment-verification.md#oracle-10g-source-validation-runbook).
+See [Oracle assessment verification](../../sqlapp-core-oracle/docs/assessment-verification.md#oracle-10g-source-validation-runbook).
 
 ## Docker verification scope
 
-See [Oracle assessment verification](../development/oracle-assessment-verification.md#docker-verification-scope).
+See [Oracle assessment verification](../../sqlapp-core-oracle/docs/assessment-verification.md#docker-verification-scope).

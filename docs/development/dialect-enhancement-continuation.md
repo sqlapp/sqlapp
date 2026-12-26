@@ -36,7 +36,7 @@ together with the `Less-covered database dialects` section of `docs/development/
 
 ### SAP HANA
 
-See [SAP HANA dialect](saphana-dialect.md) for the 2026-10-22 metadata,
+See [SAP HANA dialect](../../sqlapp-core-saphana/docs/dialect.md) for the 2026-10-22 metadata,
 column DDL, identity, identifier, index and synonym enhancements and their
 verification limits.
 

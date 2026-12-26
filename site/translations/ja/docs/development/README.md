@@ -27,14 +27,14 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
  | タイムゾーン値の処理とZonedDateTimeメモを確認してください。 | [タイムゾーンの値](time-zone-values.md) | 
 | 分析用DBの制約・入れ子型・ストレージのメタデータを理解する | [分析用Schemaメタデータ](analytical-schema.md) |
  | PostgreSQL 専用スキーマ オブジェクトの読み取りと再作成 | [PostgreSQL スキーマ オブジェクト](postgresql-schema-objects.md) | 
- | Firebird メタデータ、バージョン境界、および DDL の再作成を確認する | [Firebird Dialectのカバレッジ](firebird-dialect-parity.md) | 
- | MySQL メタデータ、DDL/DML カバレッジ、および残りのギャップを比較します。 | [MySQL Dialectの比較](mysql-dialect-parity.md) | 
- | ネイティブ MySQL/MariaDB DDL のスナップショットを作成し、保存されたコンテキストを使用して再作成します | [MySQL ネイティブ 再作成](mysql-native-recreation.md) | 
- | Oracle メタデータ、DDL の対象範囲、および残りの制限事項を確認する | [Oracle Dialectのカバレッジ](oracle-dialect-parity.md) | 
- | SQLite スキーマ オブジェクトの読み取りと再作成 | [SQLite スキーマ オブジェクト](sqlite-schema-objects.md) | 
- | H2 メタデータ、DDL/DML、およびネイティブ実行カバレッジを確認する | [H2 Dialectのカバレッジ](h2-dialect-parity.md) | 
- | HSQLDB メタデータと DDL の再作成を確認する | [HSQLDB Dialectのカバレッジ](hsqldb-dialect-parity.md) | 
- | ソース データベースに対して Oracle 評価を検証する | [Oracle 評価検証](oracle-assessment-verification.md) | 
+ | Firebird メタデータ、バージョン境界、および DDL の再作成を確認する | [Firebird Dialectのカバレッジ](../../sqlapp-core-firebird/docs/dialect-parity.md) | 
+ | MySQL メタデータ、DDL/DML カバレッジ、および残りのギャップを比較します。 | [MySQL Dialectの比較](../../sqlapp-core-mysql/docs/dialect-parity.md) | 
+ | ネイティブ MySQL/MariaDB DDL のスナップショットを作成し、保存されたコンテキストを使用して再作成します | [MySQL ネイティブ 再作成](../../sqlapp-core-mysql/docs/native-recreation.md) | 
+ | Oracle メタデータ、DDL の対象範囲、および残りの制限事項を確認する | [Oracle Dialectのカバレッジ](../../sqlapp-core-oracle/docs/dialect-parity.md) | 
+ | SQLite スキーマ オブジェクトの読み取りと再作成 | [SQLite スキーマ オブジェクト](../../sqlapp-core-sqlite/docs/schema-objects.md) | 
+ | H2 メタデータ、DDL/DML、およびネイティブ実行カバレッジを確認する | [H2 Dialectのカバレッジ](../../sqlapp-core-h2/docs/dialect-parity.md) | 
+ | HSQLDB メタデータと DDL の再作成を確認する | [HSQLDB Dialectのカバレッジ](../../sqlapp-core-hsql/docs/dialect-parity.md) | 
+ | ソース データベースに対して Oracle 評価を検証する | [Oracle 評価検証](../../sqlapp-core-oracle/docs/assessment-verification.md) | 
  | JDBC ツリーの実エンジン テストを確認または再実行する | [JDBC ツリーの検証](jdbc-tree-data-real-db-verification.md) | 
  | 進行中の移行を追跡し、項目を確認する | [移行 TODO](TODO.md) |
 | 切り離したパーティションの退避と削除を確認する | [パーティションの引退](partition-retirement.md) |
@@ -52,7 +52,7 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
  | デフォルト値の移行提案を確認する | [デフォルト値の移行](default-value-migration.md) | 
 | ClickHouse 移行先変換の提案を確認 | [ClickHouse 移行先](clickhouse-migration-target.md) |
  | Access の複雑なカラム設計と保留中の検証を確認してください | [複雑な列にアクセスする](access-complex-columns.md) | 
- | Db2 LUW メタデータと DDL の再作成を確認します。 | [Db2 Dialectのカバレッジ](db2-dialect-parity.md) | 
+ | Db2 LUW メタデータと DDL の再作成を確認します。 | [Db2 Dialectのカバレッジ](../../sqlapp-core-db2/docs/dialect-parity.md) | 
  | Db2 Dialect完了ゲートを確認してください | [Db2 Dialectの完成](db2-dialect-completion.md) | 
  | Db2 / PostgreSQL パリティ監査を確認する | [Db2 / PostgreSQL 監査](db2-postgres-final-audit.md) | 
  | MySQL SQL 生成回帰修正を確認する | [MySQL SQL 生成の修正](mysql-independent-sql-fixes.md) および [ステージ 1 の修正](mysql-stage-one-fixes.md) | 

@@ -5,7 +5,7 @@ import path from 'node:path';
 // Contributor-only pages, internal design/parity notes and dated history logs
 // stay on GitHub only: links to them from published pages are rewritten to
 // GitHub links.
-const INTERNAL_MODULE_PAGES = new Set(['AGENTS.md', 'CLAUDE.md', 'ENHANCEMENT_STATUS.md', 'INTEGRATION_TESTS.md']);
+const PUBLISHED_MODULE_PAGES = new Set(['README.md', 'DATA_TYPES.md']);
 const INTERNAL_MODULES = new Set(['sqlapp-core-dialect-test']);
 const PUBLISHED_DEVELOPMENT_PAGES = new Set([
   'README.md',
@@ -31,7 +31,7 @@ export function sourceDocuments(repo) {
   });
   for (const entry of fs.readdirSync(repo, { withFileTypes: true })) {
     if (entry.isDirectory() && entry.name.startsWith('sqlapp-') && !INTERNAL_MODULES.has(entry.name)) {
-      for (const name of fs.readdirSync(path.join(repo, entry.name)).filter(file => file.endsWith('.md') && !INTERNAL_MODULE_PAGES.has(file))) {
+      for (const name of fs.readdirSync(path.join(repo, entry.name)).filter(file => PUBLISHED_MODULE_PAGES.has(file))) {
         sources.push(path.join(repo, entry.name, name));
       }
     }

@@ -80,8 +80,9 @@ test('publish module guides and core contributor docs but not internal design/hi
     fs.writeFileSync(path.join(root, 'docs/compatibility-history.md'), '# History\n');
     fs.writeFileSync(path.join(root, 'docs/development/architecture.md'), '# Architecture\n');
     fs.writeFileSync(path.join(root, 'docs/development/internal-design.md'), '# Internal\n');
-    for (const [module, files] of [['sqlapp-core-example', ['README.md', 'DATA_TYPES.md', 'AGENTS.md', 'ENHANCEMENT_STATUS.md', 'INTEGRATION_TESTS.md']], ['sqlapp-core-dialect-test', ['README.md']]]) {
-      fs.mkdirSync(path.join(root, module));
+    for (const [module, files] of [['sqlapp-core-example', ['README.md', 'DATA_TYPES.md', 'AGENTS.md', 'BACKLOG.md', 'ENHANCEMENT_STATUS.md', 'INTEGRATION_TESTS.md']], ['sqlapp-core-dialect-test', ['README.md']]]) {
+      fs.mkdirSync(path.join(root, module, 'docs'), { recursive: true });
+      fs.writeFileSync(path.join(root, module, 'docs/dialect-parity.md'), '# Parity\n');
       for (const file of files) fs.writeFileSync(path.join(root, module, file), '# Page\n');
     }
     const published = sourceDocuments(root).map(file => path.relative(root, file).replaceAll('\\', '/')).sort();

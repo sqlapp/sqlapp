@@ -1,6 +1,6 @@
 # H2 dialect coverage and verification
 
-[Development index](README.md)
+[Development index](../../docs/development/README.md)
 
 H2 uses the existing Schema model and SQL factory registry. The ordinary path
 requires no additional planner, connection wrapper or configuration:

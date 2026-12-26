@@ -1,6 +1,6 @@
 # MySQL account and privilege metadata
 
-[MySQL dialect comparison](mysql-dialect-parity.md)
+[MySQL dialect comparison](dialect-parity.md)
 
 Use the existing catalog reader to obtain users, explicit routine privileges,
 and, on MySQL 8+, known roles and direct role memberships:

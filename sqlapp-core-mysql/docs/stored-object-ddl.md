@@ -90,7 +90,7 @@ This work addresses confirmed recreation defects; it is not full PostgreSQL
 feature parity. PostgreSQL-specific features such as procedural languages,
 materialized views and exclusion constraints are not mapped onto MySQL. Routine
 definers are retained by the follow-up below. The later
-[native recreation follow-up](mysql-native-recreation.md) retains creation context
+[native recreation follow-up](native-recreation.md) retains creation context
 and trigger order and executes Docker verification. Earlier SQL-generation-only
 results in this guide remain historical evidence, not server execution evidence.
 
@@ -131,7 +131,7 @@ server-version-specific privileges needed to assign that DEFINER. The library
 does not create accounts, grant privileges, or execute the generated SQL.
 The later `MySqlStoredObjectContext.create` path applies saved event TIME_ZONE and
 routine SQL_MODE and restores the session on success/failure. Connection character
-encoding remains the caller's responsibility; see [native recreation](mysql-native-recreation.md).
+encoding remains the caller's responsibility; see [native recreation](native-recreation.md).
 MariaDB inherits the native generation path;
 its event regression test also checks definer preservation.
 
@@ -149,7 +149,7 @@ passed all 6 cases; the subsequent `:sqlapp-core-mysql:test :sqlapp-core-mariadb
 run passed **180 MySQL tests and 39 MariaDB tests**, with zero failures or skips.
 Both commands included `--offline --console=plain --no-daemon`, a command-line
 `org.gradle.java.home` pointing to Java 25, and a temporary init script selecting
-toolchain 25 as described in the [comparison verification](mysql-dialect-parity.md#verification).
+toolchain 25 as described in the [comparison verification](dialect-parity.md#verification).
 No repository toolchain/dependency setting, generated source or local setting
 was intentionally changed. `git diff --check` passed. Java 21, external database,
 Docker, command and Gradle-plugin suites were not run for this follow-up.
