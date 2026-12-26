@@ -1,0 +1,191 @@
+# データベースの健全性検査: 読み取りのみの予防的な検査 {#database-health-check-read-only-preventive-checks}
+
+[ドキュメント索引](../README.md) · [開発者向け索引](README.md)
+
+状態: フェーズ 1 は実装済みです(2026-12-26)。[利用者向けガイド](../gradle-plugin/database-health.md)を
+参照してください。以降のフェーズは提案です。
+
+`checkDatabaseHealth` は、稼働中のデータベースのカタログを読み、障害につながりやすい状態を報告します。
+対象は、値を使い切りつつあるシーケンスと IDENTITY 列、および存在しているのにデータベースが使っていない
+索引です。何も変更せず、変更の実行を自分から提案することもありません。
+
+[DDL リスク診断](ddl-risk-diagnostics-design.md)の診断モデルと、
+[スキーマドリフトの一致検査](schema-drift-match-check-design.md)を土台にします。
+
+## 決定事項 {#decisions}
+
+- **独立したタスクにする。** `checkDatabaseHealth` は `maintenance.yaml` のセクションではありません。
+  `planMaintenance` は承認できる計画を書き、`applyMaintenance` は既定で全セクションを実行します。検査には
+  適用するものがありません。メンテナンスのワークフローを 1 つにする理由は種類の順序(索引を再構築する前に
+  行を削除する)ですが、検査に順序はありません。
+- **既存の診断モデルを使う。** 結果は `RuleOutcome`、重大度は `DiagnosticSeverity`、失敗条件と抑止は
+  `DiagnosticPolicy` です。OK/WARNING/ERROR/UNSUPPORTED をまとめた状態は作りません。
+- **検査できなかったものを健全と表示しない。** [完全性](#completeness)を参照してください。
+- **SARIF は後で対応する。** `SarifReport` は Schema XML ファイルの行を指しますが、この検査にはその
+  ファイルがありません。
+
+## ルール {#rules}
+
+ルールセットは `sqlapp-health`、バージョン 1 です。ルール ID は変更も再利用もしません。
+
+| ルール | 意味 | 既定の重大度 | PostgreSQL 10 以降 | SQL Server 2016 以降、Azure SQL |
+|---|---|---|---|---|
+| `HLT001` | シーケンスまたは IDENTITY 列が値の `warnAtPercent` 以上を使っている | `WARNING` | 対応 | 対応 |
+| `HLT002` | シーケンスまたは IDENTITY 列が値の `errorAtPercent` 以上を使っている、または残りがない | `ERROR` | 対応 | 対応 |
+| `HLT003` | 索引が無効(invalid)。並行での作成、再構築、削除が完了しなかった | `ERROR` | 対応 | 該当なし |
+| `HLT004` | 索引が無効化(disabled)されている | `WARNING` | 該当なし | 対応 |
+| `HLT005` | パーティションテーブルの索引が未完成。アタッチされた索引がないパーティションがある | `INFO` | 対応 | 該当なし |
+
+しきい値 2 つを 2 つのルールにしたのは、`DiagnosticRule` の既定の重大度が 1 つで、重大度の上書きや抑止が
+ルール単位で効くためです。1 つのルールにすると、上書きで両方の段階が同じ重大度になります。1 つの
+オブジェクトについては、2 つのうち重い方だけを報告します。
+
+索引の無効化は意図したものかもしれないので、`HLT004` は警告です。常に失敗した操作の残りである `HLT003` とは
+別のルールにします。
+
+PostgreSQL を基にした製品(Aurora、AlloyDB、EDB、YugabyteDB、CockroachDB など)は、対応を引き継ぎません。
+確認できたものから追加します。下限の SQL Server 2016 は、この検査を提供する範囲であり、カタログビューの制約では
+ありません。Azure SQL は製品バージョンを 12 と返すので、Dialect のリゾルバーが `EngineEdition` で判別します。
+
+## シーケンスと IDENTITY の使用率 {#sequence-and-identity-usage}
+
+計算には `BigDecimal` と専用のカタログ問い合わせを使います。Schema モデルの列リーダーは使いません。次の
+IDENTITY 値を `long` で持つため、最後の値を払い出した `bigint` の IDENTITY で桁あふれするからです。
+
+- **次の値。** 生成器が次に払い出す値です。[設計原則](design-principles.md)の `lastValue` と同じ考え方です。
+  未使用の生成器では開始値です。
+- **範囲。** 生成器の範囲(`MINVALUE`、`MAXVALUE`)と、値を入れる全列の整数型の範囲の共通部分です。列が
+  複数あれば、最も狭いものを使います。
+- **シーケンスの列。** PostgreSQL では、所有列(`OWNED BY`、IDENTITY)と、`DEFAULT` がシーケンスを参照する
+  全列です。SQL Server では、`DEFAULT` がシーケンスを参照する全列です。SQL Server は既定では `db_owner` に
+  しか `sys.sql_expression_dependencies` を読ませないので、参照はデフォルトの定義文から取ります。サーバーは
+  定義文を `NEXT VALUE FOR [schema].[name]` の形で保存します。関数、トリガー、アプリケーションの中での利用は
+  カタログから分かりません。列が分からないシーケンスの検出結果には、シーケンスの範囲だけを検査したと書きます。
+- **起点。** 使用済みとして数える最初の値です。昇順の生成器では、開始値と 1 の小さい方で、範囲の下限を
+  下回りません。降順では、開始値と -1 の大きい方で、範囲の上限を上回りません。範囲の端だけでは不十分です。
+  1 から始まる SQL Server の `bigint` シーケンスは `MINVALUE` が -2^63 なので、最初から半分使ったことに
+  なります。開始値だけでも不十分です。`START WITH 2000000000` で作り直したシーケンスが未使用に見えます。
+- **使用率。** 起点から次の値の手前までの値の数を、起点から上限までの値の数で割ります。どちらも増分単位で
+  数えます。`used >= threshold` のとき、丸めずに判定して報告します。次の値が上限を超えていれば、残りはなく
+  使用率は 100% です。次の値が上限と同じなら、残りは 1 つです。
+- **`CYCLE`。** 循環する生成器は、自身の範囲を使い切りません。ただし、列がその範囲全体を格納できない場合は
+  検査します。生成器が一周する前に、列の上限で挿入が失敗するからです。この場合の起点は範囲の下限(降順では
+  上限)です。
+- **キャッシュ。** カタログの値は、最後に払い出した値より最大でキャッシュサイズ分だけ進んでいることが
+  あります。安全側の誤差なので補正しません。
+
+## 索引の状態 {#index-states}
+
+**PostgreSQL。** `pg_index.indisvalid = false` は並行作成の実行中にも成り立つので、無効な索引は次の順に
+判定します。
+
+1. パーティションテーブルの索引(`relkind = 'I'`)なら `HLT005`。`ON ONLY` で作った索引は、全パーティションに
+   アタッチされた索引ができるまで無効です。
+2. `pg_stat_progress_create_index`(PostgreSQL 12 以降)に載っていれば作成中なので、報告しません。
+3. 並行の索引操作が取るロック(`SHARE UPDATE EXCLUSIVE` 以上)を別のセッションがテーブルに持っていれば
+   `INDETERMINATE`。PostgreSQL 10 と 11、`DROP INDEX CONCURRENTLY`、およびユーザーに詳細が見えない進捗の
+   行に対応します。
+4. それ以外は `HLT003`。
+
+カタログの行とロックは同じ瞬間に読まれないので、その間に終わった作成が失敗に見えることがあります。最初の
+読み取りで `HLT003` の候補があれば、文をもう一度実行し、2 回とも候補だった索引だけを報告します。
+
+**SQL Server。** ユーザーテーブルとビューの `sys.indexes.is_disabled = 1` です。クラスター化索引の場合は
+テーブルにアクセスできなくなるので、理由にその旨を書きます。
+
+## 完全性 {#completeness}
+
+| 状況 | 結果 |
+|---|---|
+| PostgreSQL: シーケンスに `SELECT` も `USAGE` もない | そのシーケンスは `INDETERMINATE`。`last_value` は未使用でも権限不足でも `NULL` になるので、同じ文で権限も読む |
+| PostgreSQL: スタンバイ上の UNLOGGED シーケンス | そのシーケンスは `INDETERMINATE` |
+| SQL Server: データベースに `VIEW DEFINITION` がない | カタログビューは失敗せずに行を省くので、ルール全体が `INDETERMINATE`。見えるものは検査する |
+| SQL Server: デフォルトがスキーマなしでシーケンスを参照し、複数のスキーマに同じ名前がある | それらのシーケンスは `INDETERMINATE` |
+| Dialect がルールに対応していない | カバレッジに `UNSUPPORTED` と記載。`rules` でそのルールを指定した場合、または検査できたルールが 1 つもない場合は、ポリシーが失敗する |
+| `schemas` に合う検査対象がない | 重大度 `WARNING` の設定診断 |
+| `excludeObjects` のパターンに合うものがない | オブジェクトは増減するので、重大度 `INFO` の設定診断 |
+
+- `failOnIndeterminate` の既定値は、**このコマンドに限り** `true` です。`DiagnosticPolicy.DEFAULT` は変えません。
+  抑止は判定不能には効かないので、ユーザーが読めないオブジェクトは `excludeObjects` で除きます。
+- レポートには、ルールごとに検査した数、除外した数、読んだカタログビューを記録します。SQL Server で個別の
+  オブジェクトに付けた `DENY` は検出しません。
+- 健全なオブジェクトは数えるだけで、一覧にはしません。評価は検出結果と判定不能についてだけ書きます。
+
+`RuleEvaluation.changeId` には、レポートの対象 ID(`S1`、`S2` など)が入ります。対象は構造化したターゲットを
+持ちます。ターゲットのカタログは設定しません。1 回の実行が読むデータベースは 1 つであり、設定しなければ抑止を
+環境間で共有できるからです。
+
+## タスクの設定 {#task-settings}
+
+必須なのはデータソースだけです。
+
+```groovy
+checkDatabaseHealth {
+    dataSource {
+        jdbcUrl = providers.environmentVariable('SQLAPP_JDBC_URL')
+        username = providers.environmentVariable('SQLAPP_DB_USER')
+        password = providers.environmentVariable('SQLAPP_DB_PASSWORD')
+    }
+}
+```
+
+| 設定 | 既定値 | 意味 |
+|---|---|---|
+| `rules` | そのデータベースが対応する全ルール | 検査するルール ID |
+| `schemas` | 全ユーザースキーマ | スキーマ名または `*` を使うパターン |
+| `excludeObjects` | なし | `schema.sequence`、`schema.table`、`schema.table.index`(または `.column`)の名前か `*` を使うパターン |
+| `warnAtPercent` | `70` | `HLT001` のしきい値 |
+| `errorAtPercent` | `85` | `HLT002` のしきい値。`warnAtPercent` より大きく 100 以下 |
+| `policyFile` | なし | 重大度の上書き、抑止、失敗条件を書く YAML のポリシー。`checkSchemaDrift` と同じ形式 |
+| `failOnSeverity` | `ERROR` | `INFO`、`WARNING`、`ERROR`、`NONE` のいずれか |
+| `failOnIndeterminate` | `true` | [完全性](#completeness)を参照 |
+| `statementTimeout` | `PT60S` | カタログを読む各問い合わせのタイムアウト |
+| `reportFile` | なし | JSON レポート |
+| `markdownReportFile` | なし | Markdown レポート |
+
+しきい値は出発点であり、ベンダーの推奨値ではありません。名前は大文字と小文字を含めて完全一致で比べます。
+専用の設定ファイルはありません。共有したい内容はポリシーファイルに書けるからです。
+
+レポートは、ポリシーでタスクが失敗する前に書き出します。実行する文の数は、オブジェクトの数に依存しません。
+
+## モジュール {#modules}
+
+| モジュール | 変更 |
+|---|---|
+| `sqlapp-core` | `dev.sqlapp.data.db.health`: ルール、使用率の計算、検査、結果。`Dialect.createHealthCatalogReader()`。`EvidenceMethod.DATABASE_CATALOG` |
+| `sqlapp-core-postgres`、`sqlapp-core-sqlserver` | カタログの問い合わせ |
+| `sqlapp-command` | `CheckDatabaseHealthCommand`、JSON、Markdown、コンソールのレポート |
+| `sqlapp-gradle-plugin` | `CheckDatabaseHealthTask` |
+
+モジュールの依存は追加しません。
+
+## フェーズ {#phases}
+
+1. PostgreSQL と SQL Server の `HLT001` から `HLT005`。
+2. 検証されていない制約(意図して強制していない制約とは区別する)、PostgreSQL のトランザクション ID の周回、
+   MySQL と Oracle。
+3. 完全に重複する索引、統計の経過期間を確かめたうえでの未使用の索引、SARIF。
+
+## テスト {#tests}
+
+- データベースなし: しきい値ちょうどとわずかに届かない場合。次の値が上限の 1 つ手前、上限、上限超え
+  (`bigint` を含む)。降順、負数、増分付きのシーケンス。広い列と狭い列での `CYCLE`。複数の列。起点。
+  絞り込み。対応していないルール。ポリシーと既定値の違い。
+- コマンド: ポリシーの失敗より前にレポートを書くこと。誤った設定。
+- Docker: PostgreSQL 10、11、16、18 と SQL Server 2017、2022。それぞれ権限のないユーザーでも試し、並行作成の
+  実行中も試す。
+
+## 出典 {#sources}
+
+2026-12-26 に確認しました。
+
+- PostgreSQL: [pg_sequences](https://www.postgresql.org/docs/current/view-pg-sequences.html),
+  [pg_index](https://www.postgresql.org/docs/current/catalog-pg-index.html),
+  [CREATE INDEX](https://www.postgresql.org/docs/current/sql-createindex.html),
+  [progress reporting](https://www.postgresql.org/docs/current/progress-reporting.html),
+  [explicit locking](https://www.postgresql.org/docs/current/explicit-locking.html)
+- SQL Server: [sys.sequences](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-sequences-transact-sql),
+  [sys.identity_columns](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-identity-columns-transact-sql),
+  [metadata visibility](https://learn.microsoft.com/en-us/sql/relational-databases/security/metadata-visibility-configuration),
+  [HAS_PERMS_BY_NAME](https://learn.microsoft.com/en-us/sql/t-sql/functions/has-perms-by-name-transact-sql),
+  [disabled indexes](https://learn.microsoft.com/en-us/sql/relational-databases/indexes/disable-indexes-and-constraints)

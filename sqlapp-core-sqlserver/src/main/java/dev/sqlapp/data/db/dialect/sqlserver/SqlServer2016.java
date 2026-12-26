@@ -63,6 +63,12 @@ public class SqlServer2016 extends SqlServer2014 {
 		return new SqlServer2016SqlFactoryRegistry(this);
 	}
 
+	/** Health check from SQL Server 2016, and Azure SQL. */
+	@Override
+	public dev.sqlapp.data.db.health.HealthCatalogReader createHealthCatalogReader() {
+		return new dev.sqlapp.data.db.dialect.sqlserver.health.SqlServerHealthCatalogReader();
+	}
+
 	@Override
 	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
 		return new dev.sqlapp.data.db.dialect.sqlserver.slowquery.SqlServerSlowQueryReader(this);

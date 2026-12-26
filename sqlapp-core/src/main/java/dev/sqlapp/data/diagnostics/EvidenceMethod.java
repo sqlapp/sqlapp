@@ -5,6 +5,8 @@ package dev.sqlapp.data.diagnostics;
 public enum EvidenceMethod {
 	/** Comparison of Schema models only; no database was read. */
 	STATIC_SCHEMA,
+	/** State read from the catalog of a live database; no table data was read. */
+	DATABASE_CATALOG,
 	/** Measurements taken from live data. Reserved for later releases. */
 	LIVE_DATA,
 	/**

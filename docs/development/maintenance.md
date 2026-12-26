@@ -43,6 +43,14 @@ Agreed on 2026-12-24:
 - **One table lock for every kind.** Partition DDL, row deletion, index
   maintenance and statistics updates on the same table exclude each other.
 
+Agreed on 2026-12-26:
+
+- **Read-only checks are a separate task.** Preventive checks that change nothing
+  are not a kind of maintenance and have no section in `maintenance.yaml`. They
+  belong to `checkDatabaseHealth`; see the
+  [database health check](database-health-check-design.md). The order of the
+  kinds, which is the reason for one workflow, does not apply to them.
+
 ## Kinds of maintenance
 
 | Kind | YAML section | What it changes | First databases |
@@ -77,8 +85,8 @@ Out of scope for this specification; candidates for later phases:
 - integrity checks (`DBCC CHECKDB`, `amcheck`) and capacity monitoring,
 - PostgreSQL transaction ID wraparound monitoring and `VACUUM FREEZE`.
 
-Read-only checks will need a status category for "check failed" and SARIF
-output; they are not designed here.
+The read-only checks of this list are designed in the
+[database health check](database-health-check-design.md), not here.
 
 ## Minimal example
 

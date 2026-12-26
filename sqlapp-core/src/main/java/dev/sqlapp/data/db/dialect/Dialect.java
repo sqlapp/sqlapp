@@ -1460,6 +1460,16 @@ public class Dialect implements Comparable<Dialect> {
 	}
 
 	/**
+	 * Creates the catalog reader of the database health check.
+	 *
+	 * @return the reader, or {@code null} when the check is not supported by this
+	 *         dialect
+	 */
+	public dev.sqlapp.data.db.health.HealthCatalogReader createHealthCatalogReader() {
+		return null;
+	}
+
+	/**
 	 * Creates the slow query statistics reader for this dialect.
 	 *
 	 * @return the reader, or {@code null} when slow query reporting is not

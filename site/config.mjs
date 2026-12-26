@@ -107,6 +107,7 @@ function theme(lang) {
     'docs/gradle-plugin/versioned-migrations',
     'docs/gradle-plugin/ddl-risk-diagnostics',
     'docs/gradle-plugin/schema-drift',
+    'docs/gradle-plugin/database-health',
     'docs/gradle-plugin/ddl-rehearsal',
     'docs/gradle-plugin/ci-sarif',
     'docs/gradle-plugin/java-schema',
