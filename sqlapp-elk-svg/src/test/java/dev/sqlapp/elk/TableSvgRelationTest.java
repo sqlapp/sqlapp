@@ -204,6 +204,43 @@ class TableSvgRelationTest {
 		write("child-end-compact.svg", new TableSvgCreator(SVGDrawMode.NORMAL).generateSvg(crowded).getImage());
 	}
 
+	@Test
+	void parentMarkersOfCrowdedRelationsDoNotOverlap() throws Exception {
+		for (int count = 2; count <= 5; count++) {
+			Table parent = table("PARENT", "ID");
+			List<Table> tables = new ArrayList<>(List.of(parent));
+			for (int i = 0; i < count; i++) {
+				Table child = table("CHILD" + i, "ID", "A");
+				child.getColumns().get("A").setNotNull(i % 2 == 0);
+				child.getConstraints().addForeignKeyConstraint("FK" + i, child.getColumns().get("A"),
+						parent.getColumns().get("ID"));
+				tables.add(child);
+			}
+			String image = new TableSvgCreator(SVGDrawMode.NORMAL).generateSvg(tables).getImage();
+			write("crowded-parent-" + count + ".svg", image);
+			Document document = parse(image);
+			double[] bounds = tableBounds(document).get("PARENT");
+			Map<Boolean, List<Double>> rows = new HashMap<>();
+			for (Element path : elements(document, SVG, "path")) {
+				if (!path.hasAttribute("marker-start")) {
+					continue;
+				}
+				double[] p = points(path.getAttribute("d"));
+				assertTrue(p[2] > p[0] && p[4] > p[2], "the line does not turn back");
+				assertTrue(p[1] > bounds[2] + TableSvgCreator.HEADER_HEIGHT && p[1] < bounds[3], "inside the row");
+				rows.computeIfAbsent(path.getAttribute("marker-start").endsWith("Outer)"), k -> new ArrayList<>())
+						.add(p[1]);
+			}
+			assertEquals(count, rows.values().stream().mapToInt(List::size).sum());
+			for (List<Double> ys : rows.values()) {
+				ys.sort(null);
+				for (int i = 1; i < ys.size(); i++) {
+					assertTrue(ys.get(i) - ys.get(i - 1) >= 9.999, count + " relations: " + ys);
+				}
+			}
+		}
+	}
+
 	private static List<String> parentMarkers(List<Table> tables) throws Exception {
 		return markers(tables, "marker-start");
 	}

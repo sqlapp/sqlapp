@@ -133,6 +133,13 @@ public class TableSvgCreator {
 					<path d='M3,0 L3,8' fill='none' stroke='#444' stroke-width='1.2'/>
 					<circle cx='6.8' cy='4' r='2.4' fill='#fff' stroke='#444' stroke-width='1.2'/>
 				</marker>
+				<marker id='{id}oneCompactOuter' markerWidth='10' markerHeight='8' refX='-9' refY='4' orient='auto'>
+					<path d='M4,0 L4,8 M7,0 L7,8' fill='none' stroke='#444' stroke-width='1.2'/>
+				</marker>
+				<marker id='{id}zeroOrOneCompactOuter' markerWidth='10' markerHeight='8' refX='-9' refY='4' orient='auto'>
+					<path d='M3,0 L3,8' fill='none' stroke='#444' stroke-width='1.2'/>
+					<circle cx='6.8' cy='4' r='2.4' fill='#fff' stroke='#444' stroke-width='1.2'/>
+				</marker>
 				<marker id='{id}zeroOrOneEnd' markerWidth='12' markerHeight='15' refX='0' refY='7.5' orient='auto'>
 					<path d='M8.5,0 L8.5,15 M6.5,7.5 L11,7.5' fill='none' stroke='#444' stroke-width='1.5'/>
 					<circle cx='3.8' cy='7.5' r='3' fill='#fff' stroke='#444' stroke-width='1.5'/>
@@ -182,10 +189,14 @@ public class TableSvgCreator {
 
 	private String idPrefix = DEFAULT_ID_PREFIX;
 	private static final double PORT_FANOUT_LENGTH = 18.0;
+	// Room for two compact markers behind each other.
+	private static final double PORT_STAGGERED_FANOUT_LENGTH = 30.0;
 	private static final double TARGET_APPROACH_LENGTH = 30.0;
 	// Marker depth plus a gap that keeps the open end clear of the table border.
 	private static final double MANY_MARKER_LENGTH = 15.0;
 	private static final double MANY_COMPACT_MARKER_LENGTH = 12.0;
+	/** Approximate height of a compact marker: 8 units times the line width. */
+	private static final double COMPACT_MARKER_HEIGHT = 10.0;
 	private final Map<ElkPort, PortPosition> portPositions = new IdentityHashMap<>();
 	private Consumer<TableNode> tableNodeConsumer = t -> {
 	};
@@ -533,7 +544,7 @@ public class TableSvgCreator {
 			svg.appendLine(String.format(Locale.ROOT,
 					"<path class='relation cross-schema' data-constraint='%s' d='%s' fill='none' "
 							+ "stroke='#1565C0' stroke-width='1.5'%s marker-start='%s' marker-end='%s' />",
-					constraintName, pathData, dash, parentMarkerUrl(relation.foreignKeyConstraint, false),
+					constraintName, pathData, dash, parentMarkerUrl(relation.foreignKeyConstraint, null),
 					childMarkerUrl(relation.referencingTable.getTable(), relation.foreignKeyConstraint, "manyAuto",
 							false)));
 			svg.appendLine("</g>");
@@ -723,8 +734,9 @@ public class TableSvgCreator {
 	}
 
 	private static class PortPositionAllocator {
-		private static final double MAX_SPREAD = 14.0;
-		private static final double PREFERRED_GAP = 7.0;
+		// Stays inside the row of the column.
+		private static final double MAX_SPREAD = ROW_HEIGHT - 4.0;
+		private static final double PREFERRED_GAP = COMPACT_MARKER_HEIGHT;
 
 		private final Map<PortPositionKey, Integer> counts = new HashMap<>();
 		private final Map<PortPositionKey, Integer> indexes = new HashMap<>();
@@ -737,21 +749,26 @@ public class TableSvgCreator {
 			PortPositionKey key = new PortPositionKey(tableNode, rowCenterY, side);
 			int count = counts.getOrDefault(key, 1);
 			if (count == 1) {
-				return new PortPosition(key, rowCenterY, rowCenterY, count);
+				return new PortPosition(key, rowCenterY, rowCenterY, count, 0);
 			}
 			int index = indexes.merge(key, 1, Integer::sum) - 1;
 			double gap = Math.min(PREFERRED_GAP, MAX_SPREAD / (count - 1));
 			double assignedY = rowCenterY + (index - (count - 1) / 2.0) * gap;
-			return new PortPosition(key, rowCenterY, assignedY, count);
+			return new PortPosition(key, rowCenterY, assignedY, count, index);
 		}
 	}
 
 	private record PortPositionKey(TableNode tableNode, double rowCenterY, PortSide side) {
 	}
 
-	private record PortPosition(PortPositionKey key, double rowCenterY, double assignedY, int count) {
+	private record PortPosition(PortPositionKey key, double rowCenterY, double assignedY, int count, int index) {
 		boolean isCrowded() {
 			return count > 1;
+		}
+
+		/** The markers of neighboring lines would overlap, so every other one moves away from the table. */
+		boolean isStaggered() {
+			return (count - 1) * COMPACT_MARKER_HEIGHT > PortPositionAllocator.MAX_SPREAD;
 		}
 	}
 
@@ -839,7 +856,8 @@ public class TableSvgCreator {
 				double startY = section.getStartY() + offsetY;
 				if (srcPosition != null && srcPosition.isCrowded()) {
 					pathData.append(String.format(Locale.ROOT, "M%f,%f L%f,%f ", startX, startY,
-							startX + PORT_FANOUT_LENGTH, startY));
+							startX + (srcPosition.isStaggered() ? PORT_STAGGERED_FANOUT_LENGTH : PORT_FANOUT_LENGTH),
+							startY));
 				} else {
 					pathData.append(String.format(Locale.ROOT, "M%f,%f ", startX, startY));
 				}
@@ -885,8 +903,7 @@ public class TableSvgCreator {
 				}
 
 				String markerStart = " marker-start='"
-						+ parentMarkerUrl(fkNode.getForeignKeyConstraint(),
-								srcPosition != null && srcPosition.isCrowded())
+						+ parentMarkerUrl(fkNode.getForeignKeyConstraint(), srcPosition)
 						+ "'";
 				String markerEnd = " marker-end='"
 						+ childMarkerUrl(tableNode.getTable(), fkNode.getForeignKeyConstraint(), "many",
@@ -1053,9 +1070,12 @@ public class TableSvgCreator {
 	}
 
 	/** The parent end: exactly one, or zero or one when the foreign key is nullable. */
-	private String parentMarkerUrl(ForeignKeyConstraint fk, boolean compact) {
+	private String parentMarkerUrl(ForeignKeyConstraint fk, PortPosition position) {
 		String name = TableMermaidCreator.isParentRequired(fk) ? "one" : "zeroOrOne";
-		return markerUrl(compact ? name + "Compact" : name);
+		if (position != null && position.isCrowded()) {
+			name += position.isStaggered() && position.index() % 2 == 1 ? "CompactOuter" : "Compact";
+		}
+		return markerUrl(name);
 	}
 
 	/** The child end: many, or zero or one when the foreign key is unique. */
