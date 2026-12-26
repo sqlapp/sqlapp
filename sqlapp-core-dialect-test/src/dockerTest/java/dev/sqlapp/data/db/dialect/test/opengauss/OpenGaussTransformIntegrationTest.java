@@ -6,15 +6,28 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntFunction;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import dev.sqlapp.data.db.command.migration.model.MigrationModelRunner;
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.dialect.postgres.model.PostgresMigrationModelExecutor;
 import dev.sqlapp.data.db.dialect.test.PostgresFamilyTransformIntegrationSupport;
+import dev.sqlapp.data.schemas.SchemaUtils;
+import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
+import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
+import dev.sqlapp.data.schemas.migration.MigrationModelPlan;
+import dev.sqlapp.data.schemas.migration.MigrationModelSource;
+import dev.sqlapp.data.schemas.migration.MigrationTransformPlan;
+import dev.sqlapp.data.schemas.migration.MigrationTreeStep;
+import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement;
 
@@ -352,12 +365,161 @@ class OpenGaussTransformIntegrationTest extends PostgresFamilyTransformIntegrati
 		noStage();
 	}
 
+	// ---------------------------------------------------- structural rebuild
+
+	private static final MigrationModelExecutionSettings REBUILD = new MigrationModelExecutionSettings(
+			Replacement.AUTO, null, true);
+
+	private MigrationModel named(String name, MigrationModel.Materialization kind, String... columns) {
+		var declared = java.util.Arrays.stream(columns)
+				.map(c -> new MigrationModelColumn(c, DataType.INT, null, null, true)).toList();
+		return new MigrationModel(name, schema, "SELECT 1", kind, Map.of(), declared,
+				columns.length == 0 ? List.of() : List.of(columns[0]));
+	}
+
+	/** Reviews and begins a run with structural rebuilds, as the Runner does. */
+	private PostgresMigrationModelExecutor rebuild(List<String> review, MigrationModel... models) throws SQLException {
+		var executor = (PostgresMigrationModelExecutor) MigrationModelExecutorResolver.resolve(connection);
+		review.addAll(executor.reviewModels(connection, List.of(models), REBUILD));
+		executor.beginRun(connection, List.of(models), REBUILD);
+		return executor;
+	}
+
+	private String relkind(String name) throws Exception {
+		return (String) scalar("SELECT c.relkind::text FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace"
+				+ " WHERE n.nspname='" + schema + "' AND c.relname='" + name + "'");
+	}
+
 	@Test
-	void refusesStructuralRebuildsAndTreeSteps() throws Exception {
-		var model = declared();
-		var rebuild = new MigrationModelExecutionSettings(Replacement.DELETE, null, true);
-		var refused = assertThrows(IllegalArgumentException.class, () -> begin(connection, rebuild, model));
-		assertTrue(refused.getMessage().contains("not supported on openGauss"), refused.getMessage());
-		assertFalse(dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver.resolve(connection).supportsTreeSteps());
+	void rebuildsChangedTablesAndKindsAndRollsTheDropsBackWithTheRun() throws Exception {
+		var a = named("a", MigrationModel.Materialization.TABLE, "id");
+		var v = named("v", MigrationModel.Materialization.VIEW);
+		var executor = begin(a, v);
+		executor.materialize(connection, a, "SELECT 1 AS id");
+		executor.materialize(connection, v, "SELECT * FROM " + schema + ".a");
+		sql("CREATE INDEX a_extra ON " + schema + ".a (id)");
+		sql("ALTER TABLE " + schema + ".a SET (fillfactor=80)");
+		commit();
+
+		// Without the option the changed declaration is refused before any change.
+		var a2 = named("a", MigrationModel.Materialization.TABLE, "id", "extra");
+		var refused = assertThrows(IllegalArgumentException.class, () -> begin(a2, v));
+		assertTrue(refused.getMessage().contains("rebuildStructure"), refused.getMessage());
+		connection.rollback();
+
+		// The review names the index and the non-default storage option; the
+		// options every openGauss table records are not losses.
+		List<String> review = new ArrayList<>();
+		var failing = rebuild(review, a2, v);
+		assertEquals(1, review.size(), review.toString());
+		assertTrue(review.get(0).contains("a_extra"), review.get(0));
+		assertTrue(review.get(0).contains("{fillfactor=80}"), review.get(0));
+		assertFalse(review.get(0).contains("orientation"), review.get(0));
+		assertTrue(review.get(0).contains("recreates views [\"" + schema + "\".\"v\"]"), review.get(0));
+		// A later failure rolls the DROP and CREATE back with the run.
+		failing.materialize(connection, a2, "SELECT 2 AS id, 3 AS extra");
+		assertEquals(0L, relations("v"));
+		assertThrows(SQLException.class,
+				() -> failing.materialize(connection, v, "SELECT missing FROM " + schema + ".a"));
+		connection.rollback();
+		assertEquals(1, ((Number) scalar("SELECT id FROM " + schema + ".v")).intValue());
+		assertEquals(1L, relations("a_extra"));
+
+		executor = rebuild(new ArrayList<>(), a2, v);
+		executor.materialize(connection, a2, "SELECT 2 AS id, 3 AS extra");
+		assertTrue(executor.buildNote(a2).startsWith("rebuilt "), executor.buildNote(a2));
+		executor.materialize(connection, v, "SELECT * FROM " + schema + ".a");
+		commit();
+		assertEquals(3, ((Number) scalar("SELECT extra FROM " + schema + ".v")).intValue());
+		assertTrue(((String) scalar("SELECT obj_description('" + schema + ".a'::regclass, 'pg_class')"))
+				.startsWith(markerPrefix()));
+
+		// VIEW v becomes a TABLE.
+		var table = named("v", MigrationModel.Materialization.TABLE);
+		executor = rebuild(new ArrayList<>(), a2, table);
+		executor.materialize(connection, a2, "SELECT 2 AS id, 3 AS extra");
+		executor.materialize(connection, table, "SELECT id FROM " + schema + ".a");
+		commit();
+		assertEquals("r", relkind("v"));
+		assertEquals(2, ((Number) scalar("SELECT id FROM " + schema + ".v")).intValue());
+		noStage();
+	}
+
+	// ------------------------------------------------------------ tree steps
+
+	private static String messages(Throwable failure) {
+		var text = new StringBuilder();
+		for (Throwable t = failure; t != null; t = t.getCause())
+			text.append(t.getMessage()).append('\n');
+		return text.toString();
+	}
+
+	@Test
+	void treeStepRunsBetweenModelsInTheRunnerTransaction() throws Exception {
+		sql("CREATE SCHEMA " + schema);
+		sql("CREATE TABLE " + schema + ".raw_rows(id integer primary key, value integer)");
+		sql("INSERT INTO " + schema + ".raw_rows VALUES (1,10),(2,20)");
+		sql("CREATE TABLE " + schema + ".orders(id integer primary key, total integer)");
+		commit();
+		Table orders = SchemaUtils.getSchema(connection, schema, "orders").orElseThrow().getTables().get("orders");
+		connection.rollback();
+		IntFunction<MigrationTransformPlan> plan = failAt -> {
+			var step = new MigrationTreeStep("double", "1", List.of("input"),
+					List.of(MigrationTreeStep.TableName.of(schema, "orders")), MigrationTreeStep.Replacement.REPLACE,
+					List.of(orders), (session, context) -> {
+						try (var statement = context.connection().createStatement();
+								var rows = statement.executeQuery(
+										"SELECT id, value FROM " + context.relation("input") + " ORDER BY id")) {
+							while (rows.next()) {
+								if (rows.getInt(1) == failAt)
+									throw new IllegalStateException("business failure at " + failAt);
+								var order = session.newRow(orders);
+								order.put("id", rows.getInt(1));
+								order.put("total", rows.getInt(2) * 2);
+								order.insert();
+							}
+						}
+					});
+			var models = MigrationModelPlan.of(List.of(
+					new MigrationModel("input", schema, "SELECT id, value FROM " + schema + ".raw_rows",
+							MigrationModel.Materialization.VIEW, Map.of()),
+					new MigrationModel("summary", schema, "SELECT sum(total) AS total FROM /*$source('orders')*/x",
+							MigrationModel.Materialization.TABLE, Map.of())),
+					List.of(MigrationModelSource.table("orders", schema, "orders")));
+			return MigrationTransformPlan.of(models, List.of(step));
+		};
+		for (int run = 0; run < 2; run++) {
+			try (var target = dataSource().getConnection()) {
+				var result = MigrationModelRunner.run(target, plan.apply(-1), MigrationModelRunner.Options.DEFAULT);
+				assertTrue(result.isSuccess(), result.failures().toString());
+				assertTrue(result.models().get(1).isTreeStep());
+			}
+			// REPLACE: rows do not accumulate across runs.
+			assertEquals(2L, ((Number) scalar("SELECT count(*) FROM " + schema + ".orders")).longValue());
+			assertEquals("60", scalar("SELECT total FROM " + schema + ".summary").toString());
+			connection.rollback();
+		}
+		// A failing step rolls back its rows and the models with the run.
+		sql("UPDATE " + schema + ".raw_rows SET value = value + 1");
+		commit();
+		try (var target = dataSource().getConnection()) {
+			var result = MigrationModelRunner.run(target, plan.apply(2), MigrationModelRunner.Options.DEFAULT);
+			assertFalse(result.isSuccess());
+			assertEquals(MigrationModelRunner.Status.FAILED, result.models().get(1).status());
+			assertEquals(MigrationModelRunner.Status.SKIPPED, result.models().get(2).status());
+		}
+		assertEquals(20, ((Number) scalar("SELECT total FROM " + schema + ".orders WHERE id = 1")).intValue());
+		assertEquals("60", scalar("SELECT total FROM " + schema + ".summary").toString());
+
+		// Row-level security, recorded as a storage option, refuses REPLACE before
+		// any change.
+		sql("ALTER TABLE " + schema + ".orders ENABLE ROW LEVEL SECURITY");
+		commit();
+		try (var target = dataSource().getConnection()) {
+			var refused = assertThrows(Exception.class,
+					() -> MigrationModelRunner.run(target, plan.apply(-1), MigrationModelRunner.Options.DEFAULT));
+			assertTrue(messages(refused).contains("row security on " + schema + ".orders"), messages(refused));
+		}
+		assertEquals(20, ((Number) scalar("SELECT total FROM " + schema + ".orders WHERE id = 1")).intValue());
 	}
 }

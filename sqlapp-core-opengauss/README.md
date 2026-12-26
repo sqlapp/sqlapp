@@ -165,7 +165,17 @@ replacement, are supported. Where openGauss differs:
   truncates; sqlapp's lossy-value checks compare lengths, so a declared column
   that is too short is still reported.
 
-Not supported: structural rebuilds (`rebuildStructure`) and tree steps.
+- Structural rebuilds (`rebuildStructure`) drop and create an output and its
+  dependent managed views inside the run, as on PostgreSQL; a later failure
+  rolls them back. Every openGauss table records the storage options
+  `orientation=row` and `compression=no`, which a new table gets again, so the
+  review reports only other options, such as `fillfactor`, as lost.
+- Tree steps run between models in the same transaction. `REPLACE` deletes the
+  written tables with `DELETE FROM ONLY` and refuses tables with row-level
+  security (the `enable_rowsecurity` option), triggers, rules, inheritance
+  children or foreign keys from tables the step does not write.
+
+Both are verified on 5.0.0 and 7.0.0-RC3, in `PG` and `A` databases.
 
 ## Tests
 

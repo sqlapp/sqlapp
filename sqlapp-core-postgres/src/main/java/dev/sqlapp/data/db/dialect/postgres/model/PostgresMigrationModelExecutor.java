@@ -138,7 +138,7 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 	/** Relation expressions of the models built so far in this run. */
 	private final java.util.Set<String> built = new HashSet<>();
 	/** Written tables of each tree step, in delete order (children first). */
-	private final Map<String, List<String>> stepTables = new HashMap<>();
+	private final Map<String, List<StepTable>> stepTables = new HashMap<>();
 	/** Notes of the builds that changed more than rows. */
 	private final Map<String, String> notes = new HashMap<>();
 
@@ -276,6 +276,29 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 	/** Condition on relation alias c: row-level security or policies. */
 	protected String rowSecurityCondition() {
 		return "c.relrowsecurity OR EXISTS (SELECT 1 FROM pg_catalog.pg_policy p WHERE p.polrelid=c.oid)";
+	}
+
+	/** Condition on relation alias c: the table enforces row-level security. */
+	protected String rowSecurityEnabledCondition() {
+		return "c.relrowsecurity";
+	}
+
+	/**
+	 * Expression for the oid of an existing relation, or NULL when there is none.
+	 *
+	 * @param schema the unquoted schema name
+	 * @param name   the relation name, quoted or not
+	 */
+	protected String relationOidSql(String schema, String name) {
+		return "pg_catalog.to_regclass(" + literal(qualified(schema, name)) + ")";
+	}
+
+	/**
+	 * Text of the storage options of relation alias c that dropping and creating it
+	 * again would lose, or NULL when there are none.
+	 */
+	protected String lostStorageOptionsSql() {
+		return "c.reloptions::text";
 	}
 
 	/** Condition on relation alias c: inheritance parent or child, or a partition. */
@@ -895,16 +918,22 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 	 *
 	 * @return the written tables as relation expressions, children first
 	 */
-	private List<String> checkStepTables(Connection connection, MigrationTreeStep step, List<MigrationModel> models)
+	/** A table written by a tree step. */
+	private record StepTable(String schema, String name, String relation) {
+	}
+
+	private List<StepTable> checkStepTables(Connection connection, MigrationTreeStep step, List<MigrationModel> models)
 			throws SQLException {
 		Map<Long, String> tables = new LinkedHashMap<>();
+		Map<String, StepTable> written = new LinkedHashMap<>();
 		List<String> problems = new ArrayList<>();
 		for (MigrationTreeStep.TableName table : step.writes()) {
 			String schema = table.schemaName() == null ? currentSchema : dialect.unquote(table.schemaName());
 			String relation = qualified(schema, table.tableName());
-			try (PreparedStatement statement = connection.prepareStatement(
-					"SELECT c.oid::int8, c.relkind::text FROM pg_catalog.pg_class c WHERE c.oid = pg_catalog.to_regclass(?)")) {
-				statement.setString(1, relation);
+			written.put(relation, new StepTable(schema, table.tableName(), relation));
+			try (PreparedStatement statement = connection
+					.prepareStatement("SELECT c.oid::int8, c.relkind::text FROM pg_catalog.pg_class c WHERE c.oid = "
+							+ relationOidSql(schema, table.tableName()))) {
 				try (var rows = statement.executeQuery()) {
 					if (!rows.next()) {
 						problems.add(relation + " does not exist; a tree step writes only existing tables");
@@ -930,7 +959,7 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		if (!problems.isEmpty())
 			throw new IllegalArgumentException("Tree step " + step.name() + " cannot run; nothing was changed:"
 					+ problems.stream().map(p -> System.lineSeparator() + "  " + p).collect(Collectors.joining()));
-		return order;
+		return order.stream().map(written::get).toList();
 	}
 
 	/**
@@ -950,11 +979,11 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 				UNION ALL SELECT 'rule ' || r.rulename || ' on ' || r.ev_class::regclass::text
 				FROM pg_catalog.pg_rewrite r WHERE r.ev_class = ANY(?::oid[])
 				UNION ALL SELECT 'row security on ' || c.oid::regclass::text
-				FROM pg_catalog.pg_class c WHERE c.oid = ANY(?::oid[]) AND c.relrowsecurity
+				FROM pg_catalog.pg_class c WHERE c.oid = ANY(?::oid[]) AND (%s)
 				UNION ALL SELECT 'inheritance children of ' || h.inhparent::regclass::text
 				FROM pg_catalog.pg_inherits h WHERE h.inhparent = ANY(?::oid[])
 				ORDER BY 1
-				""")) {
+				""".formatted(rowSecurityEnabledCondition()))) {
 			for (int i = 1; i <= 6; i++)
 				statement.setString(i, array);
 			try (var rows = statement.executeQuery()) {
@@ -1000,7 +1029,7 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 	public dev.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult buildTreeStep(Connection connection, MigrationTreeStep step,
 			TreeStepWork work) throws SQLException {
 		requireRun(connection);
-		List<String> order = stepTables.get(step.name());
+		List<StepTable> order = stepTables.get(step.name());
 		if (order == null)
 			throw new IllegalStateException("Tree step " + step.name() + " was not checked by beginRun");
 		var result = new ArrayList<dev.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult>(1);
@@ -1009,23 +1038,27 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 				// Locks keep sqlapp runs apart, not DDL: check again just before deleting.
 				List<String> problems = new ArrayList<>();
 				Map<Long, String> tables = new LinkedHashMap<>();
-				for (String relation : order) {
-					try (PreparedStatement statement = connection
-							.prepareStatement("SELECT pg_catalog.to_regclass(?)::oid::int8")) {
-						statement.setString(1, relation);
+				for (StepTable table : order) {
+					try (PreparedStatement statement = connection.prepareStatement(
+							"SELECT (" + relationOidSql(table.schema(), table.name()) + ")::int8")) {
 						try (var rows = statement.executeQuery()) {
 							rows.next();
-							tables.put(rows.getLong(1), relation);
+							long oid = rows.getLong(1);
+							if (rows.wasNull())
+								problems.add(table.relation() + " no longer exists");
+							else
+								tables.put(oid, table.relation());
 						}
 					}
 				}
-				replacementOrder(connection, tables, problems);
+				if (problems.isEmpty())
+					replacementOrder(connection, tables, problems);
 				if (!problems.isEmpty())
 					throw new IllegalArgumentException("Tree step " + step.name()
 							+ " cannot replace its tables any more; the run is rolled back:" + problems.stream()
 									.map(p -> System.lineSeparator() + "  " + p).collect(Collectors.joining()));
-				for (String relation : order)
-					execute(connection, "DELETE FROM ONLY " + relation, Map.of());
+				for (StepTable table : order)
+					execute(connection, "DELETE FROM ONLY " + table.relation(), Map.of());
 			}
 			result.add(work.run());
 		});
@@ -1155,13 +1188,14 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 				FROM pg_catalog.pg_description s JOIN pg_catalog.pg_class c ON c.oid = s.objoid
 				JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum = s.objsubid
 				WHERE s.classoid = 'pg_catalog.pg_class'::regclass AND s.objoid = ANY(?::oid[]) AND s.objsubid > 0
-				UNION SELECT 'owner ' || c.relowner::regrole::text || ' of ' || c.oid::regclass::text
+				UNION SELECT 'owner ' || pg_catalog.quote_ident(pg_catalog.pg_get_userbyid(c.relowner)) || ' of '
+				    || c.oid::regclass::text
 				FROM pg_catalog.pg_class c WHERE c.oid = ANY(?::oid[]) AND c.relowner <> (SELECT r.oid
 				    FROM pg_catalog.pg_roles r WHERE r.rolname = current_user)
-				UNION SELECT 'storage options of ' || c.oid::regclass::text || ' ' || c.reloptions::text
-				FROM pg_catalog.pg_class c WHERE c.oid = ANY(?::oid[]) AND c.reloptions IS NOT NULL
+				UNION SELECT 'storage options of ' || c.oid::regclass::text || ' ' || (%1$s)
+				FROM pg_catalog.pg_class c WHERE c.oid = ANY(?::oid[]) AND (%1$s) IS NOT NULL
 				ORDER BY 1
-				""")) {
+				""".formatted(lostStorageOptionsSql()))) {
 			for (int i = 1; i <= 5; i++)
 				statement.setString(i, array);
 			try (var rows = statement.executeQuery()) {

@@ -72,6 +72,18 @@ class OpenGaussMigrationModelExecutorTest {
 	}
 
 	@Test
+	void optsInToStructuralRebuildsAndTreeStepsWithoutPostgresOnlyCatalogs() {
+		assertTrue(executor.supportsStructuralRebuild());
+		assertTrue(executor.supportsTreeSteps());
+		String oid = executor.relationOidSql("Sales", "\"Order\"");
+		assertTrue(oid.contains("s.nspname=E'Sales' AND o.relname=E'Order'"), oid);
+		assertFalse(oid.contains("to_regclass"), oid);
+		assertFalse(executor.rowSecurityEnabledCondition().contains("relrowsecurity"));
+		String options = executor.lostStorageOptionsSql();
+		assertTrue(options.contains("NOT IN ('orientation=row', 'compression=no')"), options);
+	}
+
+	@Test
 	void usesTheOpenGaussLockSettingAndStage() {
 		assertEquals("lockwait_timeout", executor.lockTimeoutSetting());
 		assertEquals("count(CASE WHEN v > 1 THEN 1 END)", executor.countWhere("v > 1"));

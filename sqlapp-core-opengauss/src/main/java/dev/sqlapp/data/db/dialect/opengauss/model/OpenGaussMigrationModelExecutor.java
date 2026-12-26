@@ -12,13 +12,13 @@ import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.jdbc.transform.MigrationModelTransactionEvidence;
 
 /**
- * sqlapp Transform on openGauss 5.0 and later, in a {@code PG} compatibility
- * database. It keeps the PostgreSQL run model (Runner-owned transaction,
+ * sqlapp Transform on openGauss 5.0 and later, in {@code PG} and
+ * Oracle-compatible {@code A} databases. It keeps the PostgreSQL run model (Runner-owned transaction,
  * advisory output locks, management markers, savepoints per model) and
  * replaces what the openGauss catalog and SQL lack:
  * <ul>
- * <li>Outputs are looked up by name in {@code pg_class}: there is no
- * {@code to_regclass}.</li>
+ * <li>Outputs and the tables of tree steps are looked up by name in
+ * {@code pg_class}: there is no {@code to_regclass}.</li>
  * <li>Row-level security is the {@code enable_rowsecurity} storage option and
  * {@code pg_rlspolicy}; partitions are {@code pg_class.parttype}; stored
  * generated columns are {@code pg_attrdef.adgencol}. openGauss has no identity
@@ -39,8 +39,12 @@ import dev.sqlapp.jdbc.transform.MigrationModelTransactionEvidence;
  * fail with a unique violation.</li>
  * <li>The transaction evidence names {@code txid_current()}, but openGauss
  * offers no function that looks up the outcome of a past transaction.</li>
+ * <li>A structural rebuild reports as lost only the storage options that
+ * differ from the defaults {@code orientation=row} and {@code compression=no},
+ * which every openGauss table records and a new table gets again.</li>
  * </ul>
- * Structural rebuilds and tree steps are not supported.
+ * Structural rebuilds and tree steps are verified on openGauss 5.0.0 and
+ * 7.0.0-RC3, in {@code PG} and {@code A} databases.
  */
 public final class OpenGaussMigrationModelExecutor extends PostgresMigrationModelExecutor {
 	/** Management marker prefix of openGauss outputs. */
@@ -137,6 +141,42 @@ public final class OpenGaussMigrationModelExecutor extends PostgresMigrationMode
 				: literal(dialect.unquote(model.schemaName()));
 		return "(SELECT o.oid FROM pg_catalog.pg_class o JOIN pg_catalog.pg_namespace s ON s.oid=o.relnamespace"
 				+ " WHERE s.nspname=" + schema + " AND o.relname=" + literal(dialect.unquote(model.name())) + ")";
+	}
+
+	@Override
+	protected String relationOidSql(final String schema, final String name) {
+		return "(SELECT o.oid FROM pg_catalog.pg_class o JOIN pg_catalog.pg_namespace s ON s.oid=o.relnamespace"
+				+ " WHERE s.nspname=" + literal(schema) + " AND o.relname=" + literal(dialect.unquote(name)) + ")";
+	}
+
+	@Override
+	protected String rowSecurityEnabledCondition() {
+		return "'enable_rowsecurity=true' = ANY(COALESCE(c.reloptions, '{}'::text[]))";
+	}
+
+	/**
+	 * The storage options other than {@code orientation=row} and
+	 * {@code compression=no}, which every table records.
+	 */
+	@Override
+	protected String lostStorageOptionsSql() {
+		return "(SELECT CASE WHEN count(*) > 0 THEN '{' || string_agg(o, ',') || '}' END"
+				+ " FROM pg_catalog.unnest(c.reloptions) o WHERE o NOT IN ('orientation=row', 'compression=no'))";
+	}
+
+	/**
+	 * Verified on openGauss 5.0.0 and 7.0.0-RC3: DROP and CREATE roll back with the
+	 * run.
+	 */
+	@Override
+	protected boolean supportsStructuralRebuild() {
+		return true;
+	}
+
+	/** Verified on openGauss 5.0.0 and 7.0.0-RC3 through the Runner. */
+	@Override
+	public boolean supportsTreeSteps() {
+		return true;
 	}
 
 	@Override
