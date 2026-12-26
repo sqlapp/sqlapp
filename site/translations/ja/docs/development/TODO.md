@@ -373,8 +373,10 @@ YugabyteDB、Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 
   H2、SQLite、DuckDB、PostgreSQL、MySQL、MariaDB、CockroachDB、YugabyteDB、SQL Server 2022、
   Firebird、Oracle、Db2、Informix、SAP HANAで実行確認（`countKeepsTheWithClause`）。
 - [ ] 対応Dialectの `merge()` からの生成値返却を検討する。
-- [ ] ファイルインポート: Excel（第2段階）とステージング行のSQL処理（第3段階）。
-  [ファイルインポート](sqlapp-jdbc-file-import.md)参照。CSV・TSVは実装済み。
+- [x] ファイルインポート: Excel（第2段階）。2026-12-20に実装済み（XLSX）。
+  [ファイルインポート](sqlapp-jdbc-file-import.md)参照。
+- [ ] ファイルインポート: ステージング行のSQL処理（第3段階）。
+  [ファイルインポート](sqlapp-jdbc-file-import.md)参照。
 - [x] 大規模インポートの時間とメモリ、MySQLの `local_infile` 有効時、`stagingCommitRows` の既定を測定する。
   2026-12-20に[測定済み](sqlapp-jdbc-file-import.md#measurements)。
 - [ ] `TsvParser` は既定で `#` 行と値の外側の空白を除く。`ImportDataCommand` でも変更するか判断する。

@@ -654,8 +654,10 @@ Open:
   CockroachDB, YugabyteDB, SQL Server 2022, Firebird, Oracle, Db2, Informix and
   SAP HANA.
 - [ ] Evaluate returning generated values from `merge()` where dialects support it.
-- [ ] File import: Excel (stage 2) and SQL processing of staged rows (stage 3); see
-  [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md). CSV and TSV are implemented.
+- [x] File import: Excel (stage 2). Implemented 2026-12-20 (XLSX); see
+  [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md).
+- [ ] File import: SQL processing of staged rows (stage 3); see
+  [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md).
 - [x] Measure time and memory of large file imports, also with `local_infile` enabled
   on MySQL, and the default of `stagingCommitRows`. Checked 2026-12-20:
   [measurements](sqlapp-jdbc-file-import.md#measurements).
