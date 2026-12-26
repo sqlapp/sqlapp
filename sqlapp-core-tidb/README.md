@@ -2,7 +2,7 @@
 
 `sqlapp-core-tidb` supports TiDB 7.5 LTS and later 7.x and 8.x releases.
 TiDB 7.4 and earlier, and 9.x, are not supported. The container suite passes
-on TiDB v8.5.4 and v7.5.6 in a single process; see [Validation](#validation).
+on TiDB v8.5.4 and v7.5.6; see [Validation](#validation) for the tested topologies.
 
 ## Use
 
@@ -85,20 +85,63 @@ TiDB 7.6 and later need neither statement.
   value. After copying data, set `lastValue` in the model (generated as
   `RESTART WITH`) or run `SELECT SETVAL(seq, n)`.
 - Privileges and roles are read but not generated, as for MariaDB.
-- Partition maintenance and row purge (`planMaintenance` / `applyMaintenance`)
-  are disabled: the MySQL implementations use `INFORMATION_SCHEMA.INNODB_TABLES`
-  and `sql_log_bin`, which TiDB does not have.
-- Transform models (`executeMigrationModels`) are not provided.
-- Not modeled: `PRE_SPLIT_REGIONS`, placement policies, TTL, TiFlash replicas
-  and `AUTO_ID_CACHE`.
-- Unverified: TiKV/PD clusters and TiDB Cloud. The suite runs on a single
-  unistore process.
+- TiDB Cloud remains unverified without an explicitly authorized disposable cluster.
+
+### Maintenance and Transform
+
+Partition maintenance supports range creation, splitting a default partition and
+direct expiry with `DROP PARTITION`. Detach, archive and table retirement are not
+supported. Expiring the lowest partition requires a simple, non-nullable key:
+TiDB cannot lock out concurrent null-key inserts while dropping that partition.
+Use row purge for nullable or expression keys. Row purge uses bounded deletes,
+foreign-key safety checks and TiDB transaction timeouts without MySQL binary-log
+settings. Maintenance requires pessimistic transactions.
+
+On releases without a readable native cluster identity, configure dialect option
+`tidb.maintenanceClusterId` with a stable, unique identifier for this cluster on
+every planning and execution connection. Never reuse the identifier for a clone.
+Missing identity blocks execution. Named maintenance locks work across SQL nodes;
+a nonblocking lock attempt can wait up to one second because of TiDB's minimum
+named-lock timeout.
+
+Transform models use explicitly declared temporary stages because TiDB does not
+support `CREATE TABLE ... SELECT`. Managed tables, views and incremental models
+retain the shared ownership, preflight and publication checks. Models require
+side-effect-free SELECT expressions: locks, sequence mutations, session
+assignments, sleeps, benchmarks and executable SQL comments are rejected before
+metadata derivation, which can evaluate functions on TiDB. Temporary stages are
+subject to TiDB's local temporary-table limits. Serializable isolation is
+unsupported; repeatable read uses TiDB snapshot isolation. The JDBC read-only
+hint is skipped because TiDB rejects it.
+
+### Extended physical options
+
+Set dialect option `tidb.readExtendedTableOptions=true` to read physical options
+that are not all available from bulk catalogs. It defaults to false. This opt-in
+path issues one `SHOW CREATE TABLE` per requested base table on every supported
+release, an intentional exception because TiDB has no practical bulk catalog for
+these definitions. It also issues one filtered batch query for TiFlash replica
+configuration; catalog reading adds one query for placement policies.
+
+| Specifics key | Object | Meaning |
+| --- | --- | --- |
+| `AUTO_ID_CACHE` | table | Auto-ID cache size. |
+| `PRE_SPLIT_REGIONS` | table | Region pre-split count. |
+| `tidb_ttl_column`, `tidb_ttl_interval`, `tidb_ttl_unit` | table | TTL column plus a positive integer interval and unit. Unsupported interval expressions fail clearly. |
+| `TTL_ENABLE`, `TTL_JOB_INTERVAL` | table | TTL enable state and scheduling interval; enabled TTL remains enabled on regeneration. |
+| `PLACEMENT_POLICY` | table | Reference to a placement policy. |
+| `tidb_placement_policy.<name>` | catalog | Placement policy definition, generated before schema objects. |
+| `tidb_tiflash_replicas`, `tidb_tiflash_labels` | table | Requested replica count and location labels, generated as a separate ALTER statement. Transient replica availability is not modeled. |
+
+Table-only recreation requires referenced placement policies to exist first.
+TiFlash replica creation requires a running TiFlash store. Review TTL and placement
+options before applying regenerated DDL to another cluster.
 
 ## Bulk data
 
 The MySQL bulk insert (`LOAD DATA LOCAL INFILE`, so the connection needs
 `allowLoadLocalInfile=true`) and the staging bulk upsert are reused with two
-changes:
+syntax changes and a foreign-key safeguard:
 
 - TiDB rejects a column named both in the `LOAD DATA` column list and in its
   `SET` clause, so the first column, which carries the abort guard, is read
@@ -106,9 +149,17 @@ changes:
 - TiDB has no `CREATE TABLE ... SELECT`, so the temporary staging table is
   declared with the target column types (`COLUMNS.COLUMN_TYPE` and collation),
   read in one query.
+- TiDB's native load skips foreign-key checks. For targets with foreign keys,
+  `AUTO` uses JDBC batches; explicitly requesting `NATIVE` fails
+  with an actionable error instead of bypassing integrity checks. Upsert stages
+  use JDBC loading, followed by constraint-enforcing target DML.
 
-TiDB local temporary tables do not commit the open transaction, so the upsert
-can run inside a caller transaction.
+TiDB 7.5 native loads can commit an open transaction, even when loading a local
+temporary table. Across the supported release range, `AUTO` therefore uses JDBC
+batches whenever a transaction is open or `useTransaction=true`; explicit
+`NATIVE` is rejected in that case. Nontransactional native loading remains
+available and may retain partial rows after failure. Staging upserts use the
+transaction-preserving JDBC path.
 
 ## Validation
 
@@ -116,6 +167,8 @@ can run inside a caller transaction.
 ./gradlew :sqlapp-core-tidb:test
 ./gradlew :sqlapp-core-dialect-test:tidbCompatibilityTest
 # Other image: -PtidbTestImage=pingcap/tidb:v7.5.6
+# PD/TiKV: -PtidbTestTopology=tikv
+# PD/TiKV, two SQL nodes and TiFlash: -PtidbTestTopology=tiflash
 ```
 
 The second command starts a disposable `pingcap/tidb:v8.5.4` container (unistore
@@ -132,6 +185,31 @@ that the index rejections depend on.
 | --- | --- | --- | --- |
 | 2026-12-26 | `pingcap/tidb:v8.5.4` | `tidbCompatibilityTest` | 9 tests passed |
 | 2026-12-26 | `pingcap/tidb:v7.5.6` | `tidbCompatibilityTest -PtidbTestImage=pingcap/tidb:v7.5.6` | 9 tests passed |
+
+The historical rows above cover the original nine-test suite. The expanded suite
+also tests JDBC CRUD, generated keys, trees, file imports, transactional load
+failures, metadata query counts, partition maintenance, purge, Transform and
+physical options. Cluster-only tests use a second SQL node and actual TiFlash
+reads when their topology is selected.
+
+| Date | Expanded suite | Result |
+| --- | --- | --- |
+| 2026-12-26 | `tidbCompatibilityTest -PtidbTestTopology=tiflash` on v8.5.4 | 71 passed, 3 skipped, 0 failed |
+| 2026-12-26 | `tidbCompatibilityTest -PtidbTestTopology=tiflash -PtidbTestImage=pingcap/tidb:v7.5.6` | 71 passed, 3 skipped, 0 failed |
+
+Both expanded runs include PD, TiKV, two SQL nodes and TiFlash. The skips are
+sequence-backed JDBC keys, zoned audit types and opt-in import measurement.
+The TiDB unit suite has 16 passing tests. Validation used an isolated source
+copy to avoid interference from concurrent work in the main checkout.
+
+Cloud testing is opt-in through `tidbCloudCompatibilityTest`. It runs metadata,
+bulk and JDBC client tests, creating and dropping disposable databases. It
+requires environment variables `SQLAPP_TIDB_CLOUD_JDBC_URL`,
+`SQLAPP_TIDB_CLOUD_USER`, `SQLAPP_TIDB_CLOUD_PASSWORD` and
+`SQLAPP_TIDB_CLOUD_ALLOW_DESTRUCTIVE_TESTS=true`. The JDBC URL must omit the
+database and include `sslMode=VERIFY_IDENTITY`. Enable CHECK constraints on the
+disposable cluster beforehand; the suite does not change its global settings.
+This task is prepared but has not been run against Cloud.
 
 ### 日本語
 
@@ -156,6 +234,6 @@ TiDB 7.5 LTS以降の7.x系と8.x系を対象とする実験的なDialectです�
 - **シーケンス。** `information_schema.SEQUENCES`から1クエリで読み取ります。次の値は取得できないため、
   再作成したシーケンスは開始値から始まります。データ移行後は`lastValue`(`RESTART WITH`)または
   `SETVAL`で進めてください。
-- **未対応。** 権限・ロールの生成、パーティション保守と行パージ、Transformモデル、
-  `PRE_SPLIT_REGIONS`・配置ポリシー・TTL・TiFlashレプリカは対象外です。TiKV/PD構成とTiDB Cloudは
-  未検証です。コンテナテストはv8.5.4とv7.5.6で全件成功しています。
+- **追加対応。** パーティション保守、行パージ、Transform、
+  `PRE_SPLIT_REGIONS`・配置ポリシー・TTL・TiFlashレプリカに対応します。詳細と制限は上の各節を参照してください。
+  権限・ロールの生成とTiDB Cloudの実機検証は対象外です。

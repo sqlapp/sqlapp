@@ -40,6 +40,9 @@ final class TransferConnections {
 	 * @return {@code true} when the driver accepted read-only mode
 	 */
 	static boolean requestReadOnly(final Connection connection) throws SQLException {
+		if (!DialectResolver.getInstance().getDialect(connection).supportsJdbcReadOnlyHint()) {
+			return false;
+		}
 		try {
 			connection.setReadOnly(true);
 			return true;

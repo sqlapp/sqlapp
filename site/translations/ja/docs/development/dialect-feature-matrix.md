@@ -42,7 +42,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | MySQL | 33 | 1 | 4 | 12 | 0 |
 | Aurora MySQL | 22 | 6 | 11 | 11 | 0 |
 | MariaDB | 29 | 5 | 5 | 11 | 0 |
-| TiDB | 19 | 5 | 11 | 15 | 0 |
+| TiDB | 24 | 5 | 11 | 10 | 0 |
 | OceanBase (MySQL) | 25 | 6 | 9 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
 | Informix | 33 | 1 | 7 | 8 | 1 |
@@ -240,7 +240,7 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 | MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | Aurora MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | MariaDB | OK | OK | OK | TODO | OK | TODO | OK | OK |
-| TiDB | OK | OK | OK | TODO | OK | TODO | OK | TODO |
+| TiDB | OK | OK | OK | TODO | OK | TODO | OK | OK |
 | OceanBase (MySQL) | TODO | OK | OK | TODO | OK | TODO | OK | OK |
 | SAP HANA | OK | OK | OK | OK | TODO | TODO | OK | OK |
 | Informix | OK | OK | OK | OK | TODO | OK | OK | OK |
@@ -280,7 +280,7 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 | MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | Aurora MySQL | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
 | MariaDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
-| TiDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
+| TiDB | OK | OK | TODO | TODO | TODO | OK | OK | N/A | TODO |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | TODO |
 | SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | TODO |
 | Informix | OK | OK | OK | N/A | OK | — | TODO | TODO | TODO |
@@ -299,7 +299,7 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
 
-`—`: パーティションを切り離してから表を削除する方式のため不要です。PostgreSQL と、YugabyteDB を除く派生 Dialect は `DETACH ... CONCURRENTLY` にも対応します。ClickHouse と Vertica は INSERT 時にパーティションが自動作成されます。Aurora MySQL と TiDB は、継承した MySQL の保守機能を意図的に無効にしています。OceanBase が対応するのは作成と直接削除だけです。
+`—`: パーティションを切り離してから表を削除する方式のため不要です。PostgreSQL と、YugabyteDB を除く派生 Dialect は `DETACH ... CONCURRENTLY` にも対応します。ClickHouse と Vertica は INSERT 時にパーティションが自動作成されます。Aurora MySQL は、継承した MySQL の保守機能を意図的に無効にしています。TiDB は範囲作成、デフォルト分割、直接期限切れ削除に対応し、安定したクラスター識別子と最下位キーの非 NULL 条件が必要です。モジュール README を参照してください。OceanBase が対応するのは作成と直接削除だけです。
 
 ## SQL 操作とトランザクション {#sql-operations-and-transactions}
 

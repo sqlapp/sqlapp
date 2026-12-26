@@ -36,8 +36,7 @@ import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
 import dev.sqlapp.jdbc.bulk.BulkUpsertResolver;
 
 /**
- * TiDB in a disposable single-process container (unistore storage).
- * Distributed storage (TiKV, PD), TiFlash and placement are not covered.
+ * TiDB compatibility in disposable unistore or distributed fixtures.
  */
 class TiDbCompatibilityTest {
 	private static String database;
@@ -432,6 +431,103 @@ class TiDbCompatibilityTest {
 				try (var statement = connection.createStatement()) {
 					statement.execute("DROP TABLE IF EXISTS " + dialect.quote(table.getName()));
 				}
+			}
+		}
+	}
+
+	@Test
+	void transactionalNativeLoadIsRejectedAndAutoFailureRollsBack() throws Exception {
+		try (var connection = connect()) {
+			var dialect = dialect(connection);
+			var table = table(name());
+			execute(connection, dialect, table);
+			try {
+				table.getRows().add(row -> row.put("Id", 1));
+				table.getRows().add(row -> row.put("Id", 1));
+				assertThrows(SQLException.class, () -> BulkInsertResolver.resolve(dialect, BulkInsertMethod.NATIVE)
+						.execute(connection, table, BulkOption.builder().useTransaction(true)
+								.insertMethod(BulkInsertMethod.NATIVE).build()));
+				assertEquals(0, count(connection, dialect, table.getName()));
+				assertThrows(SQLException.class, () -> BulkInsertResolver.resolve(dialect)
+						.execute(connection, table, BulkOption.builder().useTransaction(true).build()));
+				assertTrue(connection.getAutoCommit());
+				assertEquals(0, count(connection, dialect, table.getName()));
+				table.getRows().clear();
+				table.getRows().add(row -> row.put("Id", 2));
+				assertEquals(1, BulkInsertResolver.resolve(dialect).execute(connection, table,
+						BulkOption.builder().useTransaction(true).build()));
+			} finally {
+				try (var statement = connection.createStatement()) {
+					statement.execute("DROP TABLE " + dialect.quote(table.getName()));
+				}
+			}
+		}
+	}
+
+	@Test
+	void failedUpsertPreservesCallerWorkAndCleansItsStage() throws Exception {
+		try (var connection = connect()) {
+			var dialect = dialect(connection);
+			var table = table(name());
+			execute(connection, dialect, table);
+			try (var statement = connection.createStatement()) {
+				statement.execute("ALTER TABLE " + dialect.quote(table.getName()) + " ADD CONSTRAINT good CHECK (`Id` > 0)");
+				connection.setAutoCommit(false);
+				statement.executeUpdate("INSERT INTO " + dialect.quote(table.getName()) + " (`Id`, `value`) VALUES (10,'pending')");
+				table.getRows().add(row -> { row.put("Id", -1); row.put("value", "bad"); });
+				var droppedStage = new java.util.concurrent.atomic.AtomicReference<String>();
+				var counted = dev.sqlapp.data.db.dialect.test.CountingJdbc.wrap(connection, sql -> {
+					if (sql.startsWith("DROP TEMPORARY TABLE ")) {
+						droppedStage.set(sql.substring("DROP TEMPORARY TABLE ".length()));
+					}
+					return false;
+				}, new java.util.concurrent.atomic.AtomicInteger());
+				assertThrows(SQLException.class, () -> BulkUpsertResolver.resolve(dialect)
+						.execute(counted, table, BulkUpsertOption.defaults()));
+				assertNotNull(droppedStage.get(), "failed upsert must drop its temporary stage");
+				assertThrows(SQLException.class, () -> statement.executeQuery("SELECT * FROM " + droppedStage.get()));
+				assertFalse(connection.getAutoCommit());
+				assertEquals(1, count(connection, dialect, table.getName()));
+				try (var observer = connect()) {
+					assertEquals(0, count(observer, dialect, table.getName()), "caller work must not be committed");
+				}
+				table.getRows().clear();
+				table.getRows().add(row -> row.put("Id", 20));
+				BulkUpsertResolver.resolve(dialect).execute(connection, table, BulkUpsertOption.defaults());
+				assertEquals(2, count(connection, dialect, table.getName()));
+				connection.rollback();
+				assertEquals(0, count(connection, dialect, table.getName()));
+			} finally {
+				connection.rollback();
+				connection.setAutoCommit(true);
+				try (var statement = connection.createStatement()) {
+					statement.execute("DROP TABLE " + dialect.quote(table.getName()));
+				}
+			}
+		}
+	}
+
+	@Test
+	void nativeLoadingRefusesForeignKeyTargetsBeforeWritingRows() throws Exception {
+		try (var connection = connect(); var statement = connection.createStatement()) {
+			var dialect = dialect(connection);
+			String parent = name();
+			var child = table(name());
+			statement.execute("CREATE TABLE " + dialect.quote(parent) + " (`Id` INT PRIMARY KEY)");
+			execute(connection, dialect, child);
+			try {
+				statement.execute("ALTER TABLE " + dialect.quote(child.getName()) + " ADD FOREIGN KEY (`Id`) REFERENCES "
+						+ dialect.quote(parent) + " (`Id`)");
+				child.getRows().add(row -> row.put("Id", 123));
+				SQLException failure = assertThrows(SQLException.class,
+						() -> BulkInsertResolver.resolve(dialect, BulkInsertMethod.NATIVE).execute(connection, child,
+								BulkOption.builder().insertMethod(BulkInsertMethod.NATIVE).build()));
+				assertTrue(failure.getMessage().contains("does not enforce foreign key"));
+				assertEquals(0, count(connection, dialect, child.getName()));
+				assertTrue(connection.getAutoCommit());
+			} finally {
+				statement.execute("DROP TABLE " + dialect.quote(child.getName()));
+				statement.execute("DROP TABLE " + dialect.quote(parent));
 			}
 		}
 	}

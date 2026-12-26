@@ -1,0 +1,138 @@
+/* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
+package dev.sqlapp.data.db.dialect.tidb.model;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.Map;
+import java.util.stream.Collectors;
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.mysql.model.AbstractMySqlFamilyMigrationModelExecutor;
+import dev.sqlapp.data.db.dialect.mysql.sql.MySqlCreateTableFactory;
+import dev.sqlapp.data.db.dialect.mysql.util.MySqlSqlBuilder;
+import dev.sqlapp.data.db.dialect.tidb.sql.TiDbCreateTableFactory;
+import dev.sqlapp.data.db.dialect.tidb.util.TiDbSqlBuilder;
+import dev.sqlapp.data.parameter.ParametersContext;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.sql.SqlParser;
+import dev.sqlapp.jdbc.transform.MigrationModelPublicationException;
+import dev.sqlapp.jdbc.transform.MigrationModelStages;
+
+/** TiDB staging with explicit Schema DDL instead of unsupported CREATE TABLE AS SELECT. */
+public final class TiDbMigrationModelExecutor extends AbstractMySqlFamilyMigrationModelExecutor {
+	public TiDbMigrationModelExecutor(Dialect dialect) { super(dialect); }
+	@Override
+	protected String outputCollation() { return "utf8mb4_0900_bin"; }
+	@Override
+	protected String ownershipNamespace() { return "sqlapp-tidb"; }
+	@Override
+	protected java.util.Set<String> managedViewCheckOptions() { return java.util.Set.of("NONE", "CASCADED"); }
+	@Override
+	protected boolean showColumnsDescribesViews() { return false; }
+	@Override
+	protected boolean canDescribeView(String definition) { return TiDbModelSql.isPure(definition); }
+	private void requirePure(String sql) {
+		if (!TiDbModelSql.isPure(sql)) throw new IllegalArgumentException(
+				"TiDB Transform requires side-effect-free SELECT expressions; metadata derivation can evaluate functions. "
+				+ "Locks, sequence mutations, session assignments, sleeps and benchmark functions are not supported.");
+	}
+	@Override
+	public void validateModels(Connection connection, java.util.List<dev.sqlapp.data.schemas.migration.MigrationModel> models) throws SQLException {
+		for (var model : models) requirePure(model.sql());
+		super.validateModels(connection, models);
+	}
+	@Override
+	public void materialize(Connection connection, dev.sqlapp.data.schemas.migration.MigrationModel model, String sql) throws SQLException {
+		requirePure(sql);
+		super.materialize(connection, model, sql);
+	}
+	@Override
+	public void materializeIncremental(Connection connection, dev.sqlapp.data.schemas.migration.MigrationModel model,
+			String sql, boolean incremental, String fingerprint) throws SQLException {
+		requirePure(sql);
+		super.materializeIncremental(connection, model, sql, incremental, fingerprint);
+	}
+	@Override
+	protected MigrationModelPublicationException publicationFailure(MigrationModelPublicationException.Outcome outcome,
+			String target, Throwable cause) {
+		return new TiDbModelPublicationException(outcome, target, cause);
+	}
+
+	@Override
+	protected MySqlCreateTableFactory tableFactory() {
+		return new TiDbCreateTableFactory() {
+			@Override
+			protected MySqlSqlBuilder newSqlBuilder(Dialect dialect) {
+				return new TiDbSqlBuilder(dialect) {
+					@Override
+					protected MySqlSqlBuilder appendQuoteName(String name) {
+						appendElement(dialect.quoteIdentifier(name));
+						return this;
+					}
+					@Override
+					public MySqlSqlBuilder appendQuoteName(String prefix, String name) {
+						appendElement((prefix == null ? "" : prefix) + dialect.quoteIdentifier(name));
+						return this;
+					}
+					@Override
+					protected MySqlSqlBuilder appendQuoteColumnName(String prefix, String name) {
+						return appendQuoteName(prefix, name);
+					}
+				};
+			}
+		};
+	}
+
+	@Override
+	protected void createRawStage(Connection connection, String schema, String name, String ordinal,
+			String selectSql, Map<String, Object> parameters) throws SQLException {
+		ParametersContext context = new ParametersContext();
+		context.putAll(parameters);
+		Table table;
+		try (var evaluated = SqlParser.getInstance().parse(dialect,
+				"SELECT * FROM (" + selectSql + ") AS _sqlapp_describe WHERE 1=0").eval(context)) {
+			prepareParameters(evaluated);
+			try (var statement = evaluated.createStatement(connection)) {
+				evaluated.setBind(statement);
+				try (var rows = statement.executeQuery()) {
+					table = MigrationModelStages.describe(dialect, rows.getMetaData());
+					for (int i = 1; i <= rows.getMetaData().getColumnCount(); i++) {
+						Column column = table.getColumns().get(i - 1);
+						String nativeType = rows.getMetaData().getColumnTypeName(i);
+						// Connector/J reports scale zero for these TiDB expressions;
+						// precision includes the text width and fractional separator.
+						if ("DATETIME".equalsIgnoreCase(nativeType) || "TIMESTAMP".equalsIgnoreCase(nativeType)) {
+							int width = rows.getMetaData().getPrecision(i);
+							column.setLength(width > 19 ? (long) width - 20 : 0L).setScale(null);
+						} else if ("TIME".equalsIgnoreCase(nativeType)) {
+							int width = rows.getMetaData().getPrecision(i);
+							column.setLength(width > 10 ? (long) width - 11 : 0L).setScale(null);
+						}
+					}
+				}
+			}
+		} catch (java.io.IOException failure) {
+			throw new SQLException("Could not close TiDB model parameters", failure);
+		}
+		table.setName(name).setSchemaName(schema).setCharacterSet("utf8mb4").setCollation(outputCollation());
+		for (Column column : table.getColumns()) {
+			column.setIdentity(false);
+			if (column.getDataType() == DataType.NULL) {
+				column.setDataType(DataType.VARCHAR).setLength(1L).setNullable(true);
+			}
+		}
+		String columns = table.getColumns().stream().map(c -> identifier(c.getName())).collect(Collectors.joining(","));
+		Column row = new Column(ordinal).setDataType(DataType.BIGINT).setIdentity(true).setNullable(false);
+		table.getColumns().add(row);
+		table.setPrimaryKey(row);
+		createTable(connection, table, true);
+		try {
+			execute(connection, "INSERT INTO " + qualified(schema, name) + " (" + columns + ") " + selectSql, parameters);
+		} catch (SQLException | RuntimeException failure) {
+			try { execute(connection, "DROP TEMPORARY TABLE " + qualified(schema, name), Map.of()); }
+			catch (SQLException cleanup) { failure.addSuppressed(cleanup); }
+			throw failure;
+		}
+	}
+}

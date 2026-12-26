@@ -2,9 +2,9 @@
 
 [Development index](README.md) · [sqlapp Transform specification](sqlapp-transform-spec.md) · [Migration models guide](../gradle-plugin/migration-models.md)
 
-Status snapshot as of 2026-12-25.
+Status snapshot as of 2026-12-26.
 
-This document summarizes `MigrationModelExecutorProvider` coverage across all 31 sqlapp dialect modules, implementation patterns, capability gaps in existing executors, and enhancement priorities for upcoming iterations.
+This document summarizes `MigrationModelExecutorProvider` coverage across all 33 sqlapp dialect modules, implementation patterns, capability gaps in existing executors, and enhancement priorities for upcoming iterations.
 
 SPI references:
 - `sqlapp-core/src/main/java/dev/sqlapp/jdbc/transform/MigrationModelExecutorProvider.java`
@@ -13,13 +13,13 @@ SPI references:
 
 ## Summary {#summary}
 
-- **Supported: 27 / 32 dialects** (26 support `VIEW`, `TABLE`, and `INCREMENTAL`; **HiRDB** currently supports `TABLE` only)
+- **Supported: 28 / 33 dialects** (27 support `VIEW`, `TABLE`, and `INCREMENTAL`; **HiRDB** currently supports `TABLE` only)
   - **Transactional run (`supportsTransactions() = true`)**: 13 dialects (`PostgreSQL`, `Aurora PostgreSQL`, `AlloyDB`, `YugabyteDB`, `CockroachDB`, `EDB Postgres Advanced Server`, `openGauss`, `SQL Server`, `Db2 (LUW)`, `SAP HANA`, `Informix`, `DuckDB`, `SQLite`)
-  - **Auto-commit / per-model publication (`supportsTransactions() = false`)**: 14 dialects (`Oracle`, `MySQL`, `Aurora MySQL`, `OceanBase MySQL`, `MariaDB`, `ClickHouse`, `Databricks`, `H2`, `HSQLDB`, `Firebird`, `Vertica`, `SAP ASE`, `Cloud Spanner`, `HiRDB`)
-- **Not yet supported: 5 / 32 dialects**, none of which has a Docker test harness (mainframe, legacy, or embedded)
+  - **Auto-commit / per-model publication (`supportsTransactions() = false`)**: 15 dialects (`Oracle`, `MySQL`, `Aurora MySQL`, `OceanBase MySQL`, `TiDB`, `MariaDB`, `ClickHouse`, `Databricks`, `H2`, `HSQLDB`, `Firebird`, `Vertica`, `SAP ASE`, `Cloud Spanner`, `HiRDB`)
+- **Not yet supported: 5 / 33 dialects**, none of which has a Docker test harness (mainframe, legacy, or embedded)
 - **Strict resolution**: Every provider checks both `dialect instanceof ...` and `dialect.getProductName()`, so derived dialects (for example `sqlapp-core-edb-oracle`) are never accidentally resolved by a parent provider.
 
-## Supported dialects (27) {#supported-dialects}
+## Supported dialects (28) {#supported-dialects}
 
 ### Provider gates and base architecture {#provider-gates-and-base-architecture}
 
@@ -31,7 +31,7 @@ SPI references:
 | **YugabyteDB** | `sqlapp-core-yugabyte` | `Yugabyte15` && `"YugabyteDB"` | PG15 + transactional DDL & advisory locks enabled | `PostgresMigrationModelExecutor` | Yes | `COMMENT ON` (product prefix) | `src/test` + `dockerTest` |
 | **CockroachDB** | `sqlapp-core-cockroach` | `CockroachDB` && `"CockroachDB"` | `SERIALIZABLE` + `autocommit_before_ddl=off` | `PostgresMigrationModelExecutor` | Yes | TABLE: `COMMENT ON` / VIEW: `_sqlapp_transform_views` | `src/test` + `dockerTest` |
 | **EDB Postgres Advanced Server** | `sqlapp-core-edb-oracle` | `EdbOracle` && `"EDB Postgres Advanced Server"` | EPAS 14–18 + PgJDBC + `edb_stmt_level_tx=off` | `PostgresMigrationModelExecutor` | Yes | `COMMENT ON` (product prefix) | `src/test` + `dockerTest` (upstream PostgreSQL control) |
-| **openGauss** | `sqlapp-core-opengauss` | `OpenGauss` with `sql_compatibility` `PG` | openGauss 5.0+ (`PG` database; `A` has no provider) | `PostgresMigrationModelExecutor` | Yes | `COMMENT ON` (product prefix) | `src/test` + `dockerTest` (5.0.0 / 7.0.0-RC3) |
+| **openGauss** | `sqlapp-core-opengauss` | `OpenGauss` (`PG` and `A` compatibility) | openGauss 5.0+ (`PG` and `A` databases) | `PostgresMigrationModelExecutor` | Yes | `COMMENT ON` (product prefix) | `src/test` + `dockerTest` (5.0.0 / 7.0.0-RC3) |
 | **SQL Server** | `sqlapp-core-sqlserver` | `SqlServer2000` && `"Microsoft SQL Server"` | major >= 13 (SQL Server 2016+) | `AbstractMigrationModelExecutor` | Yes | Extended Property | `src/test` (integration) |
 | **Db2 (LUW)** | `sqlapp-core-db2` | `Db2_1150` && `"DB2"` | 11.5+ + user temporary table space | `AbstractMigrationModelExecutor` | Yes | `COMMENT ON` (hashed identity) + `SQLAPP_TRANSFORM_LOCK` rows | `src/test` + `dockerTest` |
 | **SAP HANA** | `sqlapp-core-saphana` | `SapHana` (not `SapHanaCloud`) && `"SAP HANA"` | HANA 2.0 (major 2); DDL auto-commit turned off for the run | `AbstractMigrationModelExecutor` | Yes | Table/view comment (hashed identity) + `SQLAPP_TRANSFORM_LOCK` rows | `src/test` + `dockerTest` |
@@ -40,6 +40,7 @@ SPI references:
 | **MySQL** | `sqlapp-core-mysql` | `MySql8019` && `"MySQL"` | 8.0.19+ | `AbstractMySqlFamilyMigrationModelExecutor` | No | `_sqlapp_transform_state` | `src/test` + `dockerTest` |
 | **Aurora MySQL** | `sqlapp-core-aurora-mysql` | `AuroraMySql80/84` && `"Aurora MySQL"` | `innodb_read_only=0` (writer) | `AbstractMySqlFamilyMigrationModelExecutor` | No | `_sqlapp_transform_state` | `src/test` + `dockerTest` |
 | **OceanBase MySQL** | `sqlapp-core-oceanbase-mysql` | `OceanBaseMySql43` && `"OceanBase MySQL"` | OceanBase 4.3+ MySQL mode (4.2 has no temporary tables); strict modes set by the session (the tenant default lacks them) | `AbstractMySqlFamilyMigrationModelExecutor` | No | `_sqlapp_transform_state` | `src/test` + `dockerTest` (MySQL Connector/J and OceanBase Connector/J) |
+| **TiDB** | `sqlapp-core-tidb` | `TiDb75` && `"TiDB"` | TiDB 7.5+ in 7.x/8.x; side-effect-free models; explicit temporary stages | `AbstractMySqlFamilyMigrationModelExecutor` | No | `_sqlapp_transform_state` | `src/test` + `tidbCompatibilityTest` |
 | **MariaDB** | `sqlapp-core-mariadb` | `Mariadb10_50` && `"MariaDB"` | 10.5+ + non-`ORACLE` / non-`EMPTY_STRING_IS_NULL` modes | `AbstractMySqlFamilyMigrationModelExecutor` | No | `_sqlapp_transform_state` | `src/test` + `dockerTest` |
 | **DuckDB** | `sqlapp-core-duckdb` | `DuckDb` | None | `AbstractMigrationModelExecutor` | Yes | Table comment (`duckdb_tables()`) | `src/test` (real DB) |
 | **ClickHouse** | `sqlapp-core-clickhouse` | `ClickHouse` | `Atomic` database required (24.8+ documented) | `AbstractMigrationModelExecutor` | No | DDL comment / Atomic stage swap | `src/test` + `dockerTest` |
@@ -72,6 +73,7 @@ SPI references:
 | **MySQL** | Default only (overrides rejected) | No | Per-model publication | No | No | No / No | No | No |
 | **Aurora MySQL** | Default only | No | Per-model publication | No | No | No / No | No | No |
 | **OceanBase MySQL** | Default only | No | Per-model publication | No | No | No / No | No | No |
+| **TiDB** | Default only | No | Per-model publication | No | No | No / No | No | No |
 | **MariaDB** | Default only | No | Per-model publication | No | No | No / No | No | No |
 | **DuckDB** | Default only | No | Single transaction | No | No | No / No | No | Yes |
 | **ClickHouse** | Default only | No | Atomic DB swap | No | No | No / No | No | No |
@@ -119,7 +121,7 @@ Shared building blocks in `sqlapp-core` (`dev.sqlapp.jdbc.transform`):
 | **Dr.Sum** | `sqlapp-core-drsum` | Commercial analytical DB; no local test target. |
 | **MS Access (MDB)** | `sqlapp-core-mdb` | Limited SQL/DDL capabilities; low priority for Transform execution. |
 
-## Capability gaps across existing 27 dialects {#capability-gaps}
+## Capability gaps across existing 28 dialects {#capability-gaps}
 
 1. **Materialization parity on HiRDB**
    - `HiRDBMigrationModelExecutor` currently supports parameter-free `TABLE` models only (`VIEW`, `INCREMENTAL`, and parameterized `TABLE` models are not yet supported).
@@ -135,7 +137,7 @@ Shared building blocks in `sqlapp-core` (`dev.sqlapp.jdbc.transform`):
 5. **Transaction evidence and status lookup**
    - Status lookup is currently implemented only on **PostgreSQL**, **Aurora PostgreSQL**, and **AlloyDB**.
    - **SQL Server**, **YugabyteDB**, and **CockroachDB** return version/settings evidence without a lookupable transaction ID.
-   - **openGauss** records `txid_current()`, but the server has no function that reports the outcome of a past transaction (`txid_status` and `pg_xact_status` are missing).
+   - **openGauss** records `txid_current()`, but the server has no function that reports the outcome of a past transaction (`txid_status` and `pg_xact_status` are missing), so a resumed pipeline builds its models again after a lost commit acknowledgement.
 6. **Documentation alignment**
    - The introductory summary in [migration-models.md](../gradle-plugin/migration-models.md) currently lists only DuckDB, ClickHouse, PostgreSQL, and SQL Server, whereas 25 dialects are implemented.
 

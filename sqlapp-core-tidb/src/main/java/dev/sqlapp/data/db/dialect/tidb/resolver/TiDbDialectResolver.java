@@ -25,9 +25,7 @@ public class TiDbDialectResolver extends ProductNameDialectResolver {
 	/** Full server version, for example {@code 8.0.11-TiDB-v8.5.4}. */
 	private static final Pattern VERSION = Pattern.compile("-TiDB-v(\\d+)\\.(\\d+)", Pattern.CASE_INSENSITIVE);
 	private static final Dialect TIDB75 = new TiDb75();
-	private static final Dialect TIDB75_NUMERIC = new TiDb75(MySqlTinyInt1Mapping.NUMERIC);
 	private static final Dialect TIDB76 = new TiDb76();
-	private static final Dialect TIDB76_NUMERIC = new TiDb76(MySqlTinyInt1Mapping.NUMERIC);
 
 	/** Creates the resolver for TiDB 7.5 LTS and later 7.x and 8.x releases. */
 	public TiDbDialectResolver() {
@@ -48,15 +46,38 @@ public class TiDbDialectResolver extends ProductNameDialectResolver {
 
 	@Override
 	public Dialect applyDialectOptions(final Dialect dialect, final Map<String, String> options) {
-		final var mapping = MySqlTinyInt1Mapping.fromOptions(options);
+		if (options == null) {
+			return dialect;
+		}
+		final var mysqlOptions = new java.util.LinkedHashMap<>(options);
+		mysqlOptions.remove("tidb.maintenanceClusterId");
+		mysqlOptions.remove("tidb.readExtendedTableOptions");
+		final var mapping = MySqlTinyInt1Mapping.fromOptions(mysqlOptions);
+		if (options.containsKey("tidb.maintenanceClusterId") || options.containsKey("tidb.readExtendedTableOptions")) {
+			if (!(dialect instanceof TiDb75 tidb)) {
+				throw new IllegalArgumentException("Not a TiDB dialect: " + dialect);
+			}
+			final String id = options.getOrDefault("tidb.maintenanceClusterId", tidb.getMaintenanceClusterId());
+			if (options.containsKey("tidb.maintenanceClusterId") && (id == null || id.isBlank())) {
+				throw new IllegalArgumentException("tidb.maintenanceClusterId must not be blank");
+			}
+			String extended = options.get("tidb.readExtendedTableOptions");
+			if (options.containsKey("tidb.readExtendedTableOptions")
+					&& !"true".equalsIgnoreCase(extended) && !"false".equalsIgnoreCase(extended)) {
+				throw new IllegalArgumentException("tidb.readExtendedTableOptions must be true or false");
+			}
+			boolean read = extended == null ? tidb.isReadExtendedTableOptions() : Boolean.parseBoolean(extended);
+			var effective = mapping == null ? tidb.getTinyInt1Mapping() : mapping;
+			return dialect instanceof TiDb76 ? new TiDb76(effective, id, read) : new TiDb75(effective, id, read);
+		}
 		if (mapping == null) {
 			return dialect;
 		}
-		if (dialect instanceof TiDb76) {
-			return mapping == MySqlTinyInt1Mapping.NUMERIC ? TIDB76_NUMERIC : TIDB76;
+		if (dialect instanceof TiDb76 tidb) {
+			return new TiDb76(mapping, tidb.getMaintenanceClusterId(), tidb.isReadExtendedTableOptions());
 		}
-		if (dialect instanceof TiDb75) {
-			return mapping == MySqlTinyInt1Mapping.NUMERIC ? TIDB75_NUMERIC : TIDB75;
+		if (dialect instanceof TiDb75 tidb) {
+			return new TiDb75(mapping, tidb.getMaintenanceClusterId(), tidb.isReadExtendedTableOptions());
 		}
 		throw new IllegalArgumentException("Not a TiDB dialect: " + dialect);
 	}

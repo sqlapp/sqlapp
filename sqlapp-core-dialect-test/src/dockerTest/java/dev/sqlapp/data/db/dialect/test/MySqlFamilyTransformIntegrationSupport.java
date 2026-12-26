@@ -127,7 +127,7 @@ public abstract class MySqlFamilyTransformIntegrationSupport {
 			for (int i = 0; i < types.size(); i++) {
 				var model = new MigrationModel("boundary_" + i, null, queries.get(i), Materialization.TABLE, Map.of(),
 						List.of(types.get(i)), List.of());
-				assertThrows(Exception.class, () -> executor.materialize(connection, model, model.sql()));
+				assertThrows(Exception.class, () -> executor.materialize(connection, model, model.sql()), "boundary " + i);
 				assertEquals(0, integer(connection,
 						"SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='boundary_"
 								+ i + "'"));

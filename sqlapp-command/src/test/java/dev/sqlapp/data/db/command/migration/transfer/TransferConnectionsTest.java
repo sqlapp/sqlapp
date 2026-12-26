@@ -25,6 +25,17 @@ class TransferConnectionsTest {
 					if ("setReadOnly".equals(method.getName())) {
 						throw failure;
 					}
+					if ("getMetaData".equals(method.getName())) {
+						return Proxy.newProxyInstance(java.sql.DatabaseMetaData.class.getClassLoader(),
+								new Class<?>[] { java.sql.DatabaseMetaData.class }, (metadata, call, values) -> switch (call.getName()) {
+								case "getConnection" -> proxy;
+								case "getDatabaseProductName" -> "HSQL Database Engine";
+								case "getDatabaseProductVersion" -> "2.7.4";
+								case "getDatabaseMajorVersion" -> 2;
+								case "getDatabaseMinorVersion" -> 7;
+								default -> throw new UnsupportedOperationException(call.getName());
+								});
+					}
 					throw new UnsupportedOperationException(method.getName());
 				});
 	}

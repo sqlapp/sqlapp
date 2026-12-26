@@ -42,22 +42,32 @@ final class MySqlModelCatalog {
 	}
 
 	static Map<Name, Output> read(Connection connection, List<Name> names, boolean fold, String columnDefaultExpression,
-			Set<String> viewSecurityTypes) throws SQLException {
+			Set<String> viewSecurityTypes, Set<String> viewCheckOptions, java.util.function.Predicate<String> canDescribeView) throws SQLException {
 		Map<Name, Output> result = new LinkedHashMap<>();
 		query(connection,
 				"SELECT t.TABLE_SCHEMA,t.TABLE_NAME,t.TABLE_TYPE,t.TABLE_COMMENT,t.ENGINE,v.VIEW_DEFINITION,v.SECURITY_TYPE,v.CHECK_OPTION "
 						+ "FROM INFORMATION_SCHEMA.TABLES t LEFT JOIN INFORMATION_SCHEMA.VIEWS v ON t.TABLE_SCHEMA=v.TABLE_SCHEMA AND t.TABLE_NAME=v.TABLE_NAME WHERE "
-						+ condition(names, "t.TABLE_SCHEMA", "t.TABLE_NAME"),
+						+ condition(names, "t.TABLE_SCHEMA", "t.TABLE_NAME", fold),
 				names, rows -> {
 					var output = new Output(rows.getString(3), rows.getString(4), rows.getString(6));
 					output.unsafe = "BASE TABLE".equals(output.type) && !"InnoDB".equalsIgnoreCase(rows.getString(5));
 					output.unsafe |= "VIEW".equals(output.type) && (rows.getString(7) == null
-							|| !viewSecurityTypes.contains(rows.getString(7)) || !"NONE".equals(rows.getString(8)));
+							|| !viewSecurityTypes.contains(rows.getString(7)) || rows.getString(8) == null
+							|| !viewCheckOptions.contains(rows.getString(8)));
 					result.put(new Name(rows.getString(1), rows.getString(2)).normalized(fold), output);
 				});
+		names = names.stream().filter(name -> {
+			Output output = result.get(name.normalized(fold));
+			if (output != null && "VIEW".equals(output.type) && !canDescribeView.test(output.definition)) {
+				output.unsafe = true;
+				return false;
+			}
+			return true;
+		}).toList();
+		if (names.isEmpty()) return result;
 		query(connection, "SELECT TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,COLLATION_NAME,IS_NULLABLE,"
 				+ columnDefaultExpression + ",EXTRA,GENERATION_EXPRESSION " + "FROM INFORMATION_SCHEMA.COLUMNS WHERE "
-				+ condition(names, "TABLE_SCHEMA", "TABLE_NAME") + " ORDER BY TABLE_SCHEMA,TABLE_NAME,ORDINAL_POSITION",
+				+ condition(names, "TABLE_SCHEMA", "TABLE_NAME", fold) + " ORDER BY TABLE_SCHEMA,TABLE_NAME,ORDINAL_POSITION",
 				names, rows -> {
 					Output output = result.get(new Name(rows.getString(1), rows.getString(2)).normalized(fold));
 					if (output != null) {
@@ -70,32 +80,35 @@ final class MySqlModelCatalog {
 					}
 				});
 		query(connection,
-				"SELECT c.TABLE_SCHEMA,c.TABLE_NAME,c.CONSTRAINT_TYPE,k.COLUMN_NAME FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS c "
-						+ "LEFT JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE k ON c.CONSTRAINT_SCHEMA=k.CONSTRAINT_SCHEMA AND c.TABLE_NAME=k.TABLE_NAME AND c.CONSTRAINT_NAME=k.CONSTRAINT_NAME WHERE "
-						+ condition(names, "c.TABLE_SCHEMA", "c.TABLE_NAME")
-						+ " ORDER BY c.TABLE_SCHEMA,c.TABLE_NAME,k.ORDINAL_POSITION",
+				"SELECT c.TABLE_SCHEMA,c.TABLE_NAME,c.CONSTRAINT_TYPE FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS c WHERE "
+						+ condition(names, "c.TABLE_SCHEMA", "c.TABLE_NAME", fold)
+						+ " ORDER BY c.TABLE_SCHEMA,c.TABLE_NAME",
 				names, rows -> {
 					Output output = result.get(new Name(rows.getString(1), rows.getString(2)).normalized(fold));
 					if (output != null) {
-						if ("PRIMARY KEY".equals(rows.getString(3)))
-							output.primaryKey.add(rows.getString(4).toLowerCase(Locale.ROOT));
-						else
+						if (!"PRIMARY KEY".equals(rows.getString(3)))
 							output.unsafe = true;
 					}
 				});
-		unsafe(connection,
-				"SELECT TABLE_SCHEMA,TABLE_NAME FROM INFORMATION_SCHEMA.STATISTICS WHERE INDEX_NAME<>'PRIMARY' AND ("
-						+ condition(names, "TABLE_SCHEMA", "TABLE_NAME") + ")",
-				names, result, fold);
+		query(connection, "SELECT TABLE_SCHEMA,TABLE_NAME,INDEX_NAME,COLUMN_NAME FROM INFORMATION_SCHEMA.STATISTICS WHERE ("
+				+ condition(names, "TABLE_SCHEMA", "TABLE_NAME", fold) + ") ORDER BY TABLE_SCHEMA,TABLE_NAME,INDEX_NAME,SEQ_IN_INDEX",
+				names, rows -> {
+					Output output = result.get(new Name(rows.getString(1), rows.getString(2)).normalized(fold));
+					if (output != null) {
+						if ("PRIMARY".equals(rows.getString(3)) && rows.getString(4) != null)
+							output.primaryKey.add(rows.getString(4).toLowerCase(Locale.ROOT));
+						else output.unsafe = true;
+					}
+				});
 		unsafe(connection, "SELECT EVENT_OBJECT_SCHEMA,EVENT_OBJECT_TABLE FROM INFORMATION_SCHEMA.TRIGGERS WHERE "
-				+ condition(names, "EVENT_OBJECT_SCHEMA", "EVENT_OBJECT_TABLE"), names, result, fold);
+				+ condition(names, "EVENT_OBJECT_SCHEMA", "EVENT_OBJECT_TABLE", fold), names, result, fold);
 		unsafe(connection,
 				"SELECT REFERENCED_TABLE_SCHEMA,REFERENCED_TABLE_NAME FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE WHERE "
-						+ condition(names, "REFERENCED_TABLE_SCHEMA", "REFERENCED_TABLE_NAME"),
+						+ condition(names, "REFERENCED_TABLE_SCHEMA", "REFERENCED_TABLE_NAME", fold),
 				names, result, fold);
 		unsafe(connection,
 				"SELECT TABLE_SCHEMA,TABLE_NAME FROM INFORMATION_SCHEMA.PARTITIONS WHERE PARTITION_NAME IS NOT NULL AND ("
-						+ condition(names, "TABLE_SCHEMA", "TABLE_NAME") + ")",
+						+ condition(names, "TABLE_SCHEMA", "TABLE_NAME", fold) + ")",
 				names, result, fold);
 		return result;
 	}
@@ -109,7 +122,8 @@ final class MySqlModelCatalog {
 		});
 	}
 
-	private static String condition(List<Name> names, String database, String table) {
+	private static String condition(List<Name> names, String database, String table, boolean fold) {
+		if (fold) { database = "LOWER(" + database + ")"; table = "LOWER(" + table + ")"; }
 		return String.join(" OR ",
 				java.util.Collections.nCopies(names.size(), "(" + database + "=? AND " + table + "=?)"));
 	}

@@ -37,12 +37,13 @@ import dev.sqlapp.data.schemas.Table;
  * columns and no spatial types; generating any of them fails. It accepts and
  * then ignores FULLTEXT, HASH and descending index definitions, so those fail
  * generation too, instead of producing a different index. Sequences use the
- * TiDB {@code CREATE SEQUENCE} syntax. Partition maintenance and row purge are
- * disabled: they rely on {@code INFORMATION_SCHEMA.INNODB_TABLES} and
- * {@code sql_log_bin}, which TiDB does not have.
+ * TiDB {@code CREATE SEQUENCE} syntax. TiDB-specific maintenance and purge
+ * implementations avoid MySQL's InnoDB catalogs and binary-log settings.
  */
 public class TiDb75 extends MySql801 implements TiDB, MySqlModernIndexSupport, MySqlIndexRestrictions {
 	private static final long serialVersionUID = 1L;
+	private final String maintenanceClusterId;
+	private final boolean readExtendedTableOptions;
 
 	/** Creates the TiDB dialect. */
 	public TiDb75() {
@@ -55,9 +56,34 @@ public class TiDb75 extends MySql801 implements TiDB, MySqlModernIndexSupport, M
 	 * @param mapping TINYINT(1) mapping
 	 */
 	public TiDb75(final MySqlTinyInt1Mapping mapping) {
+		this(mapping, null);
+	}
+
+	/** Creates a dialect with an explicitly configured maintenance target identity. */
+	public TiDb75(final MySqlTinyInt1Mapping mapping, final String maintenanceClusterId) {
+		this(mapping, maintenanceClusterId, false);
+	}
+
+	/** Creates a dialect with optional detailed physical metadata reading. */
+	public TiDb75(final MySqlTinyInt1Mapping mapping, final String maintenanceClusterId, boolean readExtendedTableOptions) {
 		super(() -> null);
+		if (maintenanceClusterId != null && !maintenanceClusterId.matches("[A-Za-z0-9_.:-]{1,128}")) {
+			throw new IllegalArgumentException("tidb.maintenanceClusterId must contain 1-128 letters, digits, _, ., : or -");
+		}
+		this.maintenanceClusterId = maintenanceClusterId;
+		this.readExtendedTableOptions = readExtendedTableOptions;
 		if (Objects.requireNonNull(mapping, "mapping") == MySqlTinyInt1Mapping.NUMERIC)
 			useNumericTinyInt1Mapping();
+	}
+
+	/** Whether to read physical options that require per-table SHOW CREATE statements. */
+	public boolean isReadExtendedTableOptions() {
+		return readExtendedTableOptions;
+	}
+
+	/** Stable user-supplied cluster identity, or null to use a native identity if available. */
+	public String getMaintenanceClusterId() {
+		return maintenanceClusterId;
 	}
 
 	@Override
@@ -72,6 +98,21 @@ public class TiDb75 extends MySql801 implements TiDB, MySqlModernIndexSupport, M
 
 	@Override
 	public boolean supportsSequence() {
+		return true;
+	}
+
+	@Override
+	public boolean supportsJdbcReadOnlyHint() {
+		return false;
+	}
+
+	@Override
+	public boolean isSerializableIsolation() {
+		return false;
+	}
+
+	@Override
+	public boolean isRepeatableReadSnapshotIsolation() {
 		return true;
 	}
 
@@ -137,17 +178,17 @@ public class TiDb75 extends MySql801 implements TiDB, MySqlModernIndexSupport, M
 
 	@Override
 	public PartitionDdlFactory createPartitionDdlFactory() {
-		return null;
+		return new dev.sqlapp.data.db.dialect.tidb.partition.TiDbPartitionDdlFactory();
 	}
 
 	@Override
 	public PartitionInspector createPartitionInspector() {
-		return null;
+		return new dev.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionInspector();
 	}
 
 	@Override
 	public PartitionApplySupport createPartitionApplySupport() {
-		return null;
+		return new dev.sqlapp.data.db.dialect.tidb.partition.TiDbPartitionApplySupport(maintenanceClusterId);
 	}
 
 	/**
@@ -155,12 +196,12 @@ public class TiDb75 extends MySql801 implements TiDB, MySqlModernIndexSupport, M
 	 */
 	@Override
 	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
-		return null;
+		return createPartitionApplySupport();
 	}
 
 	/** Row purge is not verified on TiDB; MySQL behavior is not assumed. */
 	@Override
 	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
-		return null;
+		return new dev.sqlapp.data.db.dialect.tidb.purge.TiDbRowPurgeSupport(this);
 	}
 }

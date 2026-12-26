@@ -1715,4 +1715,9 @@ public class Dialect implements Comparable<Dialect> {
 	public boolean declaresComputedColumnType() {
 		return true;
 	}
+
+	/** Whether JDBC setReadOnly can be used as a read-only connection hint. */
+	public boolean supportsJdbcReadOnlyHint() {
+		return true;
+	}
 }

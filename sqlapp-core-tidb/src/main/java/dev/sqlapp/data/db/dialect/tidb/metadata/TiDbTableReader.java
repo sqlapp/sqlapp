@@ -59,6 +59,8 @@ public class TiDbTableReader extends MySqlTable800Reader {
 			return table;
 		}
 		final String pkType = getString(rs, "TIDB_PK_TYPE");
+		String placement = getString(rs, "TIDB_PLACEMENT_POLICY_NAME");
+		if (placement != null && !placement.isBlank()) table.getSpecifics().put(TiDB.PLACEMENT_POLICY, placement);
 		final String sharding = getString(rs, "TIDB_ROW_ID_SHARDING_INFO");
 		String autoRandom = null;
 		if (sharding != null) {
@@ -90,8 +92,44 @@ public class TiDbTableReader extends MySqlTable800Reader {
 					apply(table, options);
 				}
 			}
+			if (((dev.sqlapp.data.db.dialect.tidb.TiDb75) getDialect()).isReadExtendedTableOptions()) {
+				try (var statement = connection.createStatement()) {
+					for (Table table : tableList) {
+						try (var rows = statement.executeQuery("SHOW CREATE TABLE " + getDialect().quoteIdentifier(table.getSchemaName())
+								+ "." + getDialect().quoteIdentifier(table.getName()))) {
+							if (!rows.next()) throw new SQLException("No TiDB DDL returned for " + table.getName());
+							TiDbExtendedTableOptions.read(table, rows.getString(2));
+						}
+					}
+				}
+				readTiFlash(connection, tableList);
+			}
 		} finally {
 			tableList.forEach(pending::remove);
+		}
+	}
+
+	private void readTiFlash(Connection connection, List<Table> tables) throws SQLException {
+		if (tables.isEmpty()) return;
+		Map<String, Table> byName = new java.util.HashMap<>();
+		String in = String.join(",", java.util.Collections.nCopies(tables.size(), "(?,?)"));
+		try (var statement = connection.prepareStatement("SELECT TABLE_SCHEMA,TABLE_NAME,REPLICA_COUNT,LOCATION_LABELS"
+				+ " FROM information_schema.TIFLASH_REPLICA WHERE (TABLE_SCHEMA,TABLE_NAME) IN (" + in + ")")) {
+			int i = 1;
+			for (Table table : tables) {
+				byName.put(table.getSchemaName() + "\u0000" + table.getName(), table);
+				statement.setString(i++, table.getSchemaName());
+				statement.setString(i++, table.getName());
+			}
+			try (var rows = statement.executeQuery()) {
+				while (rows.next()) {
+					Table table = byName.get(rows.getString(1) + "\u0000" + rows.getString(2));
+					if (table == null) throw new SQLException("Unexpected TiDB TiFlash metadata table");
+					table.getSpecifics().put(TiDB.TIFLASH_REPLICAS, rows.getString(3));
+					String labels = rows.getString(4);
+					if (labels != null && !labels.isEmpty()) table.getSpecifics().put(TiDB.TIFLASH_LABELS, labels);
+				}
+			}
 		}
 	}
 

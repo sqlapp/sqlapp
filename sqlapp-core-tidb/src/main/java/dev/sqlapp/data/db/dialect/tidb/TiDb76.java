@@ -24,4 +24,13 @@ public class TiDb76 extends TiDb75 {
 	public TiDb76(final MySqlTinyInt1Mapping mapping) {
 		super(mapping);
 	}
+
+	/** Creates a dialect with an explicitly configured maintenance target identity. */
+	public TiDb76(final MySqlTinyInt1Mapping mapping, final String maintenanceClusterId) {
+		super(mapping, maintenanceClusterId);
+	}
+
+	public TiDb76(final MySqlTinyInt1Mapping mapping, final String maintenanceClusterId, boolean readExtendedTableOptions) {
+		super(mapping, maintenanceClusterId, readExtendedTableOptions);
+	}
 }

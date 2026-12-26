@@ -20,4 +20,15 @@ public interface TiDB {
 
 	/** Specifics key of a table: its {@code SHARD_ROW_ID_BITS} table option. */
 	String SHARD_ROW_ID_BITS = "SHARD_ROW_ID_BITS";
+	String AUTO_ID_CACHE = "AUTO_ID_CACHE";
+	String PRE_SPLIT_REGIONS = "PRE_SPLIT_REGIONS";
+	String TTL_COLUMN = "tidb_ttl_column";
+	String TTL_INTERVAL = "tidb_ttl_interval";
+	String TTL_UNIT = "tidb_ttl_unit";
+	String TTL_ENABLE = "TTL_ENABLE";
+	String TTL_JOB_INTERVAL = "TTL_JOB_INTERVAL";
+	String PLACEMENT_POLICY = "PLACEMENT_POLICY";
+	String PLACEMENT_POLICY_PREFIX = "tidb_placement_policy.";
+	String TIFLASH_REPLICAS = "tidb_tiflash_replicas";
+	String TIFLASH_LABELS = "tidb_tiflash_labels";
 }

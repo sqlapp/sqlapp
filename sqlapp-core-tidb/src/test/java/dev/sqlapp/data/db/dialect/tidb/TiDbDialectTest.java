@@ -194,10 +194,22 @@ class TiDbDialectTest {
 	}
 
 	@Test
-	void disablesUnverifiedMaintenanceAndRegistersReadersAndBulk() {
-		assertNull(dialect.createPartitionDdlFactory());
-		assertNull(dialect.createRowPurgeSupport());
-		assertNull(dialect.createMaintenanceSessionSupport());
+	void transformProviderRejectsOtherProductsAndDerivedProductNames() {
+		var provider = new dev.sqlapp.data.db.dialect.tidb.model.TiDbMigrationModelExecutorProvider();
+		assertTrue(provider.supports(new TiDb75()));
+		assertTrue(provider.supports(new TiDb76()));
+		assertFalse(provider.supports(DialectResolver.getInstance().getDialect("MySQL", 8, 4, null)));
+		assertFalse(provider.supports(new TiDb76() {
+			@Override
+			public String getProductName() { return "Another product"; }
+		}));
+	}
+
+	@Test
+	void registersTiDbMaintenanceReadersAndBulk() {
+		assertInstanceOf(dev.sqlapp.data.db.dialect.tidb.partition.TiDbPartitionDdlFactory.class, dialect.createPartitionDdlFactory());
+		assertInstanceOf(dev.sqlapp.data.db.dialect.tidb.purge.TiDbRowPurgeSupport.class, dialect.createRowPurgeSupport());
+		assertInstanceOf(dev.sqlapp.data.db.dialect.tidb.partition.TiDbPartitionApplySupport.class, dialect.createMaintenanceSessionSupport());
 		assertInstanceOf(TiDbCatalogReader.class, dialect.getCatalogReader());
 		assertFalse(dialect.supportedSchemaTypes().contains(Function.class));
 		assertFalse(dialect.supportedSchemaTypes().contains(Trigger.class));

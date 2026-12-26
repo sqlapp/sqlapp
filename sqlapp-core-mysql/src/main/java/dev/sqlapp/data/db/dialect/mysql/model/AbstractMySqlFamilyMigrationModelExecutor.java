@@ -95,6 +95,16 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 		return Set.of("INVOKER");
 	}
 
+	/** CHECK_OPTION values recorded for views created without WITH CHECK OPTION. */
+	protected Set<String> managedViewCheckOptions() {
+		return Set.of("NONE");
+	}
+
+	/** Whether describing an existing view is safe on this engine. */
+	protected boolean canDescribeView(String definition) {
+		return true;
+	}
+
 	/**
 	 * Storage engine named in stage and output DDL, or {@code null} to omit the
 	 * clause for an engine that warns on it but still reports InnoDB.
@@ -111,6 +121,14 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 	 */
 	protected boolean showColumnsDescribesViews() {
 		return true;
+	}
+
+	/** Creates the raw stage, including its row ordinal, before typed validation. */
+	protected void createRawStage(Connection connection, String schema, String name, String ordinal,
+			String selectSql, Map<String, Object> parameters) throws SQLException {
+		execute(connection, "CREATE TEMPORARY TABLE " + qualified(schema, name) + " (" + identifier(ordinal)
+				+ " BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY)"
+				+ (tableEngine() == null ? "" : " ENGINE=" + tableEngine()) + " AS\n" + selectSql, parameters);
 	}
 
 	protected String connectionSettingsHint() {
@@ -262,7 +280,7 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 		}
 		names = names.stream().distinct().toList();
 		outputs = MySqlModelCatalog.read(connection, names, fold, columnDefaultExpression(),
-				managedViewSecurityTypes());
+				managedViewSecurityTypes(), managedViewCheckOptions(), this::canDescribeView);
 		for (var model : models) {
 			Output output = outputs.get(name(model));
 			if (output == null)
@@ -272,7 +290,8 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 					: !"BASE TABLE".equals(output.type) || !ownedTable(model, output.comment)))
 				throw new IllegalArgumentException(dialect.getProductName()
 						+ " output is unmanaged, changed, non-InnoDB or has unsupported constraints/indexes, defaults, generated/invisible columns, triggers, partitions or referencing FKs: "
-						+ relation(model));
+						+ relation(model) + " (catalog type=" + output.type + ", unsafe metadata=" + output.unsafe
+						+ ", ownership matches=" + (view ? ownedView(model, output.definition) : ownedTable(model, output.comment)) + ")");
 		}
 		List<String> queries = new ArrayList<>();
 		for (var state : names.stream().filter(n -> STATE.equals(n.table())).toList()) {
@@ -432,16 +451,12 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 		boolean published = false;
 		try {
 			String ordinal = "_sqlapp_row_" + UUID.randomUUID().toString().replace("-", "");
-			String raw = qualified(database, stageName());
+			String rawName = stageName(), raw = qualified(database, rawName);
 			Map<String, Object> parameters = new HashMap<>(model.parameters());
 			if (model.isIncremental())
 				parameters.put(MigrationModel.INCREMENTAL_PARAMETER, incremental);
 			try {
-				execute(connection,
-						"CREATE TEMPORARY TABLE " + raw + " (" + identifier(ordinal)
-								+ " BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY)"
-								+ (tableEngine() == null ? "" : " ENGINE=" + tableEngine()) + " AS\n" + selectSql,
-						parameters);
+				createRawStage(connection, database, rawName, ordinal, selectSql, parameters);
 			} catch (ModelWarning warning) {
 				stages.add(raw);
 				throw warning;
@@ -692,7 +707,7 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 		return table;
 	}
 
-	private void createTable(Connection connection, Table table, boolean temporary) throws SQLException {
+	protected void createTable(Connection connection, Table table, boolean temporary) throws SQLException {
 		var registry = dialect.createSqlFactoryRegistry();
 		registry.getOptions().setCreateIfNotExists(false);
 		var factory = tableFactory();

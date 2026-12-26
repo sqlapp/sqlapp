@@ -1,8 +1,8 @@
 # TiDB Dialect（実験的） {#tidb-dialect-experimental}
 
 `sqlapp-core-tidb` は TiDB 7.5 LTS 以降の 7.x と 8.x に対応します。
-TiDB 7.4 以前と 9.x は非対応です。単一プロセス構成のコンテナテストは
-TiDB v8.5.4 と v7.5.6 で成功しています。[検証](#validation)を参照してください。
+TiDB 7.4 以前と 9.x は非対応です。TiDB v8.5.4 と v7.5.6 の検証構成は
+[検証](#validation)を参照してください。
 
 ## 使い方 {#use}
 
@@ -79,24 +79,72 @@ TiDB 7.6 以降では、どちらの文も不要です。
   再作成すると開始値から始まります。データのコピー後にモデルの `lastValue`（`RESTART WITH` として生成）を設定するか、
   `SELECT SETVAL(seq, n)` を実行してください。
 - MariaDB と同様に、権限とロールは読み取りますが生成しません。
-- パーティション保守と行パージ（`planMaintenance` / `applyMaintenance`）は無効です。
-  MySQL 実装が使う `INFORMATION_SCHEMA.INNODB_TABLES` と `sql_log_bin` が TiDB にないためです。
-- Transform モデル（`executeMigrationModels`）は提供しません。
-- `PRE_SPLIT_REGIONS`、配置ポリシー、TTL、TiFlash レプリカ、`AUTO_ID_CACHE` はモデル化していません。
-- TiKV/PD クラスターと TiDB Cloud は未検証です。テストは単一の unistore プロセスで実行します。
+- 明示的に許可された使い捨てクラスターがないため、TiDB Cloud は未検証です。
+
+### 保守と Transform {#maintenance-and-transform}
+
+パーティション保守は範囲パーティションの作成、デフォルトパーティションの分割、
+`DROP PARTITION` による直接期限切れ削除に対応します。デタッチ、アーカイブ、テーブル廃止は非対応です。
+最下位パーティションの削除には単純な非 NULL キー列が必要です。
+TiDB では削除中の NULL キーの並行挿入を排除できないため、NULL 許容キーや式キーには行パージを使ってください。
+行パージは件数を制限した削除、外部キーの安全確認、TiDB のトランザクションタイムアウトを使い、
+MySQL のバイナリログ設定を使いません。保守には悲観的トランザクションが必要です。
+
+ネイティブのクラスター識別子を読み取れないリリースでは、Dialect オプション
+`tidb.maintenanceClusterId` に、このクラスター固有の安定した識別子を設定してください。
+計画と実行の全接続で同じ値を使い、複製したクラスターには再利用しないでください。
+識別子がなければ実行を拒否します。保守の名前付きロックは SQL ノード間で共有されます。
+TiDB の最小タイムアウトにより、非ブロッキングの取得試行でも最大1秒待つ場合があります。
+
+TiDB は `CREATE TABLE ... SELECT` に対応しないため、Transform モデルは一時ステージを明示的に宣言します。
+管理対象テーブル、ビュー、増分モデルには共通の所有権・事前確認・公開の安全確認を適用します。
+モデルには副作用のない SELECT 式が必要です。TiDB のメタデータ導出では関数が評価される場合があるため、
+ロック、シーケンスの変更、セッション代入、スリープ、ベンチマーク、実行可能な SQL コメントは導出前に拒否します。
+一時ステージには TiDB のローカル一時テーブルの上限が適用されます。
+Serializable 分離は非対応です。Repeatable read には TiDB のスナップショット分離を使います。
+TiDB が拒否するため、JDBC の読み取り専用ヒントは設定しません。
+
+### 拡張物理オプション {#extended-physical-options}
+
+Dialect オプション `tidb.readExtendedTableOptions=true` を設定すると、
+一括カタログだけでは得られない物理オプションを読み取ります。既定値は false です。
+この明示的な経路では、対応する全リリースで要求されたベーステーブルごとに
+`SHOW CREATE TABLE` を1回発行します。定義を一括取得する実用的なカタログがないための意図的な例外です。
+TiFlash レプリカ設定には対象を絞った一括クエリを1回、カタログ読み取りでは配置ポリシーに追加1回発行します。
+
+| Specifics キー | オブジェクト | 意味 |
+| --- | --- | --- |
+| `AUTO_ID_CACHE` | テーブル | 自動 ID のキャッシュサイズ。 |
+| `PRE_SPLIT_REGIONS` | テーブル | リージョンの事前分割数。 |
+| `tidb_ttl_column`, `tidb_ttl_interval`, `tidb_ttl_unit` | テーブル | TTL 列と正の整数間隔、単位。非対応の間隔式は明確なエラーにします。 |
+| `TTL_ENABLE`, `TTL_JOB_INTERVAL` | テーブル | TTL の有効状態と実行間隔。有効な TTL は再生成後も有効です。 |
+| `PLACEMENT_POLICY` | テーブル | 配置ポリシーへの参照。 |
+| `tidb_placement_policy.<name>` | カタログ | 配置ポリシー定義。スキーマオブジェクトより先に生成します。 |
+| `tidb_tiflash_replicas`, `tidb_tiflash_labels` | テーブル | 要求レプリカ数と配置ラベル。別の ALTER 文として生成します。一時的なレプリカ準備状態はモデル化しません。 |
+
+テーブル単体の再作成では、参照先の配置ポリシーが先に存在する必要があります。
+TiFlash レプリカの作成には稼働中の TiFlash ストアが必要です。
+別クラスターに再生成 DDL を適用する前に、TTL と配置オプションを確認してください。
 
 ## バルクデータ {#bulk-data}
 
 MySQL のバルク挿入（`LOAD DATA LOCAL INFILE`。接続には `allowLoadLocalInfile=true` が必要）と
-ステージングを使うバルクアップサートを、次の2点を変更して再利用します。
+ステージングを使うバルクアップサートを、構文の変更と外部キーの安全対策を加えて再利用します。
 
 - TiDB は `LOAD DATA` の列リストと `SET` 句の両方に同じ列を書くと拒否します。
   そのため、中断ガードを持つ先頭列はユーザー変数経由で読み取ります。
 - TiDB には `CREATE TABLE ... SELECT` がないため、一時ステージングテーブルは対象列の型
   （`COLUMNS.COLUMN_TYPE` と照合順序）を1クエリで取得して宣言します。
+- TiDB のネイティブロードは外部キーを検証しません。外部キーがある対象には
+  `AUTO` で JDBC バッチを使います。`NATIVE` の明示指定は、
+  整合性検証を迂回せず、対処方法を示すエラーにします。アップサートのステージには
+  JDBC ロードを使い、対象への反映時に制約を検証します。
 
-TiDB のローカル一時テーブルは実行中のトランザクションをコミットしないため、
-呼び出し元のトランザクション内でアップサートを実行できます。
+TiDB 7.5 のネイティブロードは、ローカル一時テーブルへのロードでも実行中のトランザクションを
+コミットする場合があります。対応リリース全体で安全性を守るため、トランザクションが開いている場合と
+`useTransaction=true` の場合は `AUTO` で JDBC バッチを使い、`NATIVE` の明示指定を拒否します。
+トランザクションを使わないネイティブロードは引き続き使えますが、失敗時に一部の行が残る場合があります。
+ステージングアップサートにはトランザクションを維持する JDBC 経路を使います。
 
 ## 検証 {#validation}
 
@@ -104,6 +152,8 @@ TiDB のローカル一時テーブルは実行中のトランザクションを
 ./gradlew :sqlapp-core-tidb:test
 ./gradlew :sqlapp-core-dialect-test:tidbCompatibilityTest
 # Other image: -PtidbTestImage=pingcap/tidb:v7.5.6
+# PD/TiKV: -PtidbTestTopology=tikv
+# PD/TiKV, two SQL nodes and TiFlash: -PtidbTestTopology=tiflash
 ```
 
 2番目のコマンドは使い捨ての `pingcap/tidb:v8.5.4` コンテナ（unistore ストレージ）を起動して
@@ -118,6 +168,29 @@ Schema モデルからのビューとシーケンスの再作成、再作成し�
 | --- | --- | --- | --- |
 | 2026-12-26 | `pingcap/tidb:v8.5.4` | `tidbCompatibilityTest` | 9件成功 |
 | 2026-12-26 | `pingcap/tidb:v7.5.6` | `tidbCompatibilityTest -PtidbTestImage=pingcap/tidb:v7.5.6` | 9件成功 |
+
+上の履歴は当初の9件のテストを対象としています。拡張したテストには、JDBC CRUD、自動生成キー、
+ツリー、ファイルインポート、トランザクション内のロード失敗、メタデータのクエリ数、
+パーティション保守、行パージ、Transform、物理オプションも含まれます。
+クラスター専用テストでは、選択した構成に応じて第2の SQL ノードと TiFlash による実読み取りを使います。
+
+| 日付 | 拡張テスト | 結果 |
+| --- | --- | --- |
+| 2026-12-26 | `tidbCompatibilityTest -PtidbTestTopology=tiflash` on v8.5.4 | 71件成功、3件スキップ、失敗0件 |
+| 2026-12-26 | `tidbCompatibilityTest -PtidbTestTopology=tiflash -PtidbTestImage=pingcap/tidb:v7.5.6` | 71件成功、3件スキップ、失敗0件 |
+
+どちらの拡張実行も PD、TiKV、2つの SQL ノード、TiFlash を含みます。
+スキップ対象は、シーケンスを使う JDBC キー、タイムゾーン付き監査型、任意のインポート計測です。
+TiDB の単体テストは16件成功しています。メインチェックアウトでの並行作業との干渉を避けるため、
+分離したソースコピーで検証しました。
+
+Cloud 検証は明示的な `tidbCloudCompatibilityTest` タスクで行います。
+使い捨てデータベースを作成・削除し、メタデータ、バルク、JDBC クライアントを検証します。
+環境変数 `SQLAPP_TIDB_CLOUD_JDBC_URL`、`SQLAPP_TIDB_CLOUD_USER`、
+`SQLAPP_TIDB_CLOUD_PASSWORD`、`SQLAPP_TIDB_CLOUD_ALLOW_DESTRUCTIVE_TESTS=true` が必要です。
+JDBC URL にはデータベース名を含めず、`sslMode=VERIFY_IDENTITY` を指定してください。
+使い捨てクラスターの CHECK 制約は事前に有効にしてください。テストはグローバル設定を変更しません。
+タスクは準備済みですが、Cloud での実行はまだ行っていません。
 
 ### 日本語 {#日本語}
 
@@ -142,6 +215,6 @@ TiDB 7.5 LTS以降の7.x系と8.x系を対象とする実験的なDialectです�
 - **シーケンス。** `information_schema.SEQUENCES`から1クエリで読み取ります。次の値は取得できないため、
   再作成したシーケンスは開始値から始まります。データ移行後は`lastValue`(`RESTART WITH`)または
   `SETVAL`で進めてください。
-- **未対応。** 権限・ロールの生成、パーティション保守と行パージ、Transformモデル、
-  `PRE_SPLIT_REGIONS`・配置ポリシー・TTL・TiFlashレプリカは対象外です。TiKV/PD構成とTiDB Cloudは
-  未検証です。コンテナテストはv8.5.4とv7.5.6で全件成功しています。
+- **追加対応。** パーティション保守、行パージ、Transform、
+  `PRE_SPLIT_REGIONS`・配置ポリシー・TTL・TiFlashレプリカに対応します。詳細と制限は上の各節を参照してください。
+  権限・ロールの生成とTiDB Cloudの実機検証は対象外です。

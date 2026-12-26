@@ -34,6 +34,14 @@ public class TiDbBulkUpsertExecutor extends MySqlBulkUpsertExecutor {
 	}
 
 	@Override
+	protected java.util.OptionalLong loadDirect(final Connection connection, final Table staging,
+			final dev.sqlapp.jdbc.bulk.BulkOption option) throws SQLException {
+		// LOAD DATA can commit the caller's transaction on TiDB 7.5, even for
+		// local temporary tables. Keep staging inside the existing transaction.
+		return java.util.OptionalLong.empty();
+	}
+
+	@Override
 	protected String createStagingSql(final Connection connection, final Table table, final String staging,
 			final String target, final List<Column> columns, final BulkUpsertOption option) throws SQLException {
 		final String schema = !CommonUtils.isEmpty(table.getSchemaName()) ? table.getSchemaName()

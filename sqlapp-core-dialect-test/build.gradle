@@ -478,8 +478,7 @@ tasks.register('oceanbaseMySqlCompatibilityTest', Test) {
 	testLogging { events 'passed', 'skipped', 'failed'; showStandardStreams = true; exceptionFormat = 'full' }
 }
 
-// TiDB single-process server (unistore storage); starts in seconds. TiKV, PD,
-// TiFlash and multi-node placement are not covered.
+// Disposable TiDB fixtures; select unistore, tikv or tiflash storage explicitly.
 tasks.register('tidbCompatibilityTest', Test) {
 	group = 'verification'
 	description = 'Checks the TiDB dialect on a disposable TiDB container.'
@@ -487,8 +486,11 @@ tasks.register('tidbCompatibilityTest', Test) {
 	classpath = sourceSets.dockerTest.runtimeClasspath
 	useJUnitPlatform()
 	filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.tidb.*'
+	filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.jdbcclient.SqlappJdbcTiDbTest'
 	systemProperty 'sqlapp.test.tidb.image', providers.gradleProperty('tidbTestImage')
 		.orElse('pingcap/tidb:v8.5.4').get()
+	systemProperty 'sqlapp.test.tidb.topology', providers.gradleProperty('tidbTestTopology')
+		.orElse('unistore').get()
 	def testcontainersReuse = providers.gradleProperty('testcontainersReuse').map { it.toBoolean() }.orElse(false)
 	systemProperty 'sqlapp.testcontainers.reuse', testcontainersReuse.get()
 	if (testcontainersReuse.get()) {
@@ -500,6 +502,26 @@ tasks.register('tidbCompatibilityTest', Test) {
 	jvmArgs '--add-opens', 'java.base/java.lang=ALL-UNNAMED', '--add-opens', 'java.base/java.util=ALL-UNNAMED'
 	outputs.upToDateWhen { false }
 	testLogging { events 'passed', 'skipped', 'failed'; showStandardStreams = true; exceptionFormat = 'full' }
+}
+
+tasks.register('tidbCloudCompatibilityTest', Test) {
+	group = 'verification'
+	description = 'Opt-in destructive compatibility checks on an explicitly authorized disposable TiDB Cloud cluster.'
+	testClassesDirs = sourceSets.dockerTest.output.classesDirs
+	classpath = sourceSets.dockerTest.runtimeClasspath
+	useJUnitPlatform()
+	filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.tidb.TiDbCompatibilityTest'
+	filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.tidb.TiDbMetadataQueryCountTest'
+	filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.jdbcclient.SqlappJdbcTiDbTest'
+	systemProperty 'sqlapp.test.tidb.topology', 'external'
+	jvmArgs '--add-opens', 'java.base/java.lang=ALL-UNNAMED', '--add-opens', 'java.base/java.util=ALL-UNNAMED'
+	outputs.upToDateWhen { false }
+	doFirst {
+		if (System.getenv('SQLAPP_TIDB_CLOUD_ALLOW_DESTRUCTIVE_TESTS') != 'true') {
+			throw new GradleException('SQLAPP_TIDB_CLOUD_ALLOW_DESTRUCTIVE_TESTS=true is required; the suite creates and drops disposable databases.')
+		}
+	}
+	testLogging { events 'passed', 'skipped', 'failed'; exceptionFormat = 'full' }
 }
 
 // Fixed ClickHouse matrix; each class owns its disposable servers and cleanup.

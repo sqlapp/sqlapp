@@ -343,7 +343,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		}
 		try (PreparedStatement statement = connection.prepareStatement("SELECT GET_LOCK(?, ?)")) {
 			statement.setString(1, name);
-			statement.setLong(2, seconds);
+			statement.setLong(2, Math.max(minimumNamedLockWaitSeconds(), seconds));
 			try (ResultSet rs = statement.executeQuery()) {
 				boolean locked = rs.next() && rs.getInt(1) == 1;
 				if (locked) {
@@ -352,6 +352,11 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 				return locked;
 			}
 		}
+	}
+
+	/** Minimum GET_LOCK wait accepted by the engine; MySQL permits zero. */
+	protected long minimumNamedLockWaitSeconds() {
+		return 0;
 	}
 
 	/**

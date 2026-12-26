@@ -8,6 +8,26 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## TiDB integrity and maintenance
+
+TiDB native bulk loading does not enforce foreign keys. A bulk insert with
+`AUTO` now falls back to JDBC batches for targets with foreign keys; explicitly
+requesting `NATIVE` fails. Applications relying on native loading for such tables
+must use `AUTO` or `JDBC_BATCH`. This intentionally changes the previous behavior
+that could bypass referential integrity.
+
+Native loading is also rejected inside an open transaction or with
+`useTransaction=true`: TiDB 7.5 can commit the caller's transaction during a load.
+`AUTO` uses JDBC batches for transactional inserts and upsert staging across the
+supported releases. Nontransactional native loading can retain partial rows on
+failure.
+
+TiDB partition maintenance and row purge now require a stable target identity;
+configure `tidb.maintenanceClusterId` consistently for planning and execution on
+releases without a readable native identifier. Extended physical metadata is
+opt-in with `tidb.readExtendedTableOptions=true`. Review the
+[TiDB guide](../sqlapp-core-tidb/README.md) before enabling these features.
+
 ## PostgreSQL rules, roles and tablespaces
 
 - The SQL of a PostgreSQL schema now creates its rules, and a schema diff adds,
