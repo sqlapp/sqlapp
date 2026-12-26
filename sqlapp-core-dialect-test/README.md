@@ -50,7 +50,9 @@ disposable single-observer `oceanbase/oceanbase-ce:4.3.5-lts` container
 database in the `test` tenant. The classes cover identification, metadata and DDL
 recreation (including generated columns and partitioned tables), table storage
 options, bulk insert and upsert (including the caller-transaction refusal),
-sequences (including an unprivileged reader), and the MySQL-family Transform
+sequences (including an unprivileged reader), partition maintenance
+(`ADD PARTITION` and direct `DROP_PARTITION`), row purge (`DELETE ... LIMIT ?`),
+and the MySQL-family Transform
 scenarios. The `OceanBaseConnectorJ*` classes repeat the compatibility and
 Transform scenarios through OceanBase Connector/J, a test-only `dockerTest`
 dependency (`com.oceanbase:oceanbase-client`). Its driver accepts only

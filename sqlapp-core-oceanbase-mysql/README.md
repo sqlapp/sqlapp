@@ -179,15 +179,38 @@ ALTER proxyconfig SET client_session_id_version = 2;
 ALTER proxyconfig SET proxy_id = 1;
 ```
 
+## Partition maintenance and row purge
+
+Both `planMaintenance` and `applyMaintenance` are supported on OceanBase 4.2 and
+later 4.x MySQL-mode tenants:
+
+- **Partition maintenance.** Supports creating ahead `RANGE` / `RANGE COLUMNS`
+  partitions (`ALTER TABLE ... ADD PARTITION`, without MySQL's `ALGORITHM=` /
+  `LOCK=` clauses) and dropping expired partitions directly
+  (`ALTER TABLE ... DROP PARTITION`). Before dropping the lowest partition, the
+  applier checks for `NULL` (or invalid-date) partition keys and refuses the
+  drop if any exist. Splitting a `MAXVALUE` partition (`REORGANIZE PARTITION`)
+  and `DETACH` (`EXCHANGE PARTITION`, detached-table archive/drop) are not
+  supported and are rejected during planning.
+- **Row purge.** Uses batched `DELETE FROM db.t WHERE <predicate> LIMIT ?`
+  (`oceanbase-delete-limit`) on regular and partitioned tables, with incoming
+  foreign-key, delete-trigger and concurrent-update safety checks. OceanBase
+  replicates via Paxos/clog and has no `sql_log_bin`, so MySQL binary-log format
+  checks are skipped.
+- **Session locks and timeouts.** Partition maintenance and row purge share the
+  same `GET_LOCK` / `RELEASE_LOCK` run lock per table. Lock and query timeouts
+  are configured via `ob_trx_lock_timeout` and `ob_query_timeout` (microseconds)
+  and restored after each run; when `statementTimeout` is shorter than
+  `lockTimeout`, `ob_query_timeout` is kept at `lockTimeout` so that JDBC query
+  timeout (`KILL QUERY`) stops a row-lock wait as `STATEMENT_TIMEOUT` rather
+  than `LOCK_TIMEOUT`.
+
 ## Not supported
 
-- Partition maintenance and row purge (`planMaintenance` / `applyMaintenance`)
-  are disabled. On OceanBase CE 4.3.5, `REORGANIZE PARTITION` fails when the
-  partition key is not a primary-key prefix (the usual `PRIMARY KEY (id, d)`
-  layout), `EXCHANGE PARTITION ... WITHOUT VALIDATION` is a syntax error,
-  `INFORMATION_SCHEMA.INNODB_TABLES` and `sql_log_bin` do not exist, and lock
-  waits are bounded by `ob_trx_lock_timeout`, not `lock_wait_timeout`. The MySQL
-  implementations depend on all of these.
+- Splitting `MAXVALUE` partitions (`REORGANIZE PARTITION`, which fails on
+  OceanBase when the partition key is not a primary-key prefix) and `DETACH` /
+  `ARCHIVE_TABLE` / `DROP_TABLE` (`EXCHANGE PARTITION ... WITHOUT VALIDATION` is
+  a syntax error and `INFORMATION_SCHEMA.INNODB_TABLES` does not exist).
 - The MySQL SCD2 migration snapshot uses `CREATE TEMPORARY TABLE`, so it fails
   on OceanBase 4.2 with SQL error 1235.
 - The storage options listed under [Not modeled](#table-storage-options).
@@ -228,6 +251,11 @@ The suite covers:
 - Table storage options: reading with a query count independent of the number
   of tables (including partitioned tables with `WITH COLUMN GROUP`), recreation
   in another database, and `ALTER` to new options and back to the defaults.
+- Partition maintenance (`ADD PARTITION`, direct `DROP_PARTITION`, NULL-key
+  protection on the lowest partition, and plan-time rejection of `MAXVALUE`
+  splits and `DETACH`) and row purge (batched `DELETE ... LIMIT ?` on regular
+  and partitioned tables, foreign-key guards, concurrent updates, lock/statement
+  timeouts, run locks and delete triggers).
 - The shared MySQL-family Transform scenarios.
 - The compatibility and Transform scenarios again through OceanBase Connector/J
   2.4.19, plus its URL handling and `useCompatibleMetadata=true`.
@@ -242,9 +270,9 @@ Connector/J 2.4.19, fresh containers:
 
 | Image | Observed server | Route | Tests | Failures / errors / skips |
 | --- | --- | --- | ---: | --- |
-| `oceanbase/oceanbase-ce:4.3.5-lts` | `OceanBase_CE 4.3.5.6` | Direct | 53 | 0 / 0 / 0 |
-| `oceanbase/oceanbase-ce:4.3.5-lts` | `OceanBase_CE 4.3.5.6` | `oceanbase/obproxy-ce:4.3.5.0-3` | 53 | 0 / 0 / 0 |
-| `oceanbase/oceanbase-ce:4.2.5-lts` | `OceanBase_CE 4.2.5.5` | Direct | 53 | 0 / 0 / 26 (Transform, needs 4.3) |
+| `oceanbase/oceanbase-ce:4.3.5-lts` | `OceanBase_CE 4.3.5.6` | Direct | 67 | 0 / 0 / 0 |
+| `oceanbase/oceanbase-ce:4.3.5-lts` | `OceanBase_CE 4.3.5.6` | `oceanbase/obproxy-ce:4.3.5.0-3` | 67 | 0 / 0 / 0 |
+| `oceanbase/oceanbase-ce:4.2.5-lts` | `OceanBase_CE 4.2.5.5` | Direct | 67 | 0 / 0 / 26 (Transform, needs 4.3) |
 
 Tags may move; the 4.3.5 image digest observed earlier was
 `sha256:31086a6900c21c479c2bcd942b6a28c53b17a51f4e9b9eb8eafcc596adfcd2e3`.
@@ -291,9 +319,14 @@ MySQL Connector/JとOceanBase Connector/J(`com.oceanbase:oceanbase-client`)の�
   組み合わせています。テナント既定の`sql_mode`には必要なモードが不足し検証で拒否されるため、
   セッションで`STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION`
   を設定してください。
-- **未対応。** パーティション保守と行パージは無効です(主キー先頭でないパーティションキーでの
-  `REORGANIZE PARTITION`失敗、`EXCHANGE PARTITION ... WITHOUT VALIDATION`の構文エラー、
-  `INFORMATION_SCHEMA.INNODB_TABLES`と`sql_log_bin`の欠如、`ob_trx_lock_timeout`によるロック待ち)。
+- **パーティション保守・行パージ。** OceanBase 4.2以降で`planMaintenance` / `applyMaintenance`に
+  対応しています。パーティション保守は`RANGE` / `RANGE COLUMNS`の先行作成(`ADD PARTITION`)と
+  期限切れパーティションの直接削除(`DROP_PARTITION`、最下位パーティションのNULLキー行保護付き)に対応し、
+  `MAXVALUE`分割(`REORGANIZE PARTITION`)と`DETACH`(`EXCHANGE PARTITION`)はプラン時に拒否します。
+  行パージは`DELETE ... LIMIT ?`(`oceanbase-delete-limit`)で通常・パーティションテーブルに対応し、
+  `GET_LOCK`による実行ロックと`ob_trx_lock_timeout` / `ob_query_timeout`(マイクロ秒)を使用します。
+- **未対応。** `MAXVALUE`パーティションの分割(`REORGANIZE PARTITION`)、パーティションの`DETACH`
+  (`EXCHANGE PARTITION`)と切り離しテーブルのアーカイブ/削除は非対応です。
   MySQLのSCD2スナップショットは一時テーブルを使うため4.2ではSQLエラー1235で失敗します。
   `REPLICA_NUM`、`PCTFREE`、`TABLET_SIZE`などは対象外です。複数observer・複数ゾーン構成、Enterprise版と
   Oracleモードは未検証です。obproxy経由では、ODPで`server_protocol = 'OceanBase 2.0'`、
@@ -301,5 +334,5 @@ MySQL Connector/JとOceanBase Connector/J(`com.oceanbase:oceanbase-client`)の�
   バルクUPSERTとTransformはSQLエラー1235で失敗します。検証したもの以外のODPのバージョンや設定は未検証です。
 
 検証は使い捨ての単一observerコンテナで実行しました。OceanBase CE 4.3.5.6の直接接続および
-obproxy 4.3.5.0経由でそれぞれ53件すべて成功し、4.2.5.5では27件成功・Transformの26件は
+obproxy 4.3.5.0経由でそれぞれ67件すべて成功し、4.2.5.5では41件成功・Transformの26件は
 4.3以降が必要なためスキップしました。

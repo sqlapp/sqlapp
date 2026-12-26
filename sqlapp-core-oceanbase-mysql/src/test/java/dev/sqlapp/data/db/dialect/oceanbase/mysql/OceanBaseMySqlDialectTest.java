@@ -24,6 +24,10 @@ import dev.sqlapp.data.db.dialect.mysql.MySqlTinyInt1Mapping;
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.bulk.OceanBaseMySqlBulkUpsertExecutor;
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.metadata.OceanBaseMySqlCatalogReader;
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.model.OceanBaseMySqlMigrationModelExecutor;
+import dev.sqlapp.data.db.dialect.oceanbase.mysql.partition.OceanBaseMySqlPartitionApplySupport;
+import dev.sqlapp.data.db.dialect.oceanbase.mysql.partition.OceanBaseMySqlPartitionDdlFactory;
+import dev.sqlapp.data.db.dialect.oceanbase.mysql.partition.OceanBaseMySqlPartitionInspector;
+import dev.sqlapp.data.db.dialect.oceanbase.mysql.purge.OceanBaseMySqlRowPurgeSupport;
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.resolver.OceanBaseMySqlDialectResolver;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Table;
@@ -252,13 +256,13 @@ class OceanBaseMySqlDialectTest {
 	}
 
 	@Test
-	void disablesUnverifiedMaintenanceAndResolvesOwnTransformExecutor() {
+	void wiresOceanBaseMaintenanceAndResolvesOwnTransformExecutor() {
 		Dialect dialect = new OceanBaseMySql43();
-		assertNull(dialect.createPartitionDdlFactory());
-		assertNull(dialect.createPartitionInspector());
-		assertNull(dialect.createPartitionApplySupport());
-		assertNull(dialect.createMaintenanceSessionSupport());
-		assertNull(dialect.createRowPurgeSupport());
+		assertInstanceOf(OceanBaseMySqlPartitionDdlFactory.class, dialect.createPartitionDdlFactory());
+		assertInstanceOf(OceanBaseMySqlPartitionInspector.class, dialect.createPartitionInspector());
+		assertInstanceOf(OceanBaseMySqlPartitionApplySupport.class, dialect.createPartitionApplySupport());
+		assertInstanceOf(OceanBaseMySqlPartitionApplySupport.class, dialect.createMaintenanceSessionSupport());
+		assertInstanceOf(OceanBaseMySqlRowPurgeSupport.class, dialect.createRowPurgeSupport());
 		assertInstanceOf(OceanBaseMySqlMigrationModelExecutor.class,
 				MigrationModelExecutorResolver.find(dialect).orElseThrow());
 		assertInstanceOf(dev.sqlapp.data.db.dialect.mysql.model.MySqlMigrationModelExecutor.class,
@@ -270,9 +274,9 @@ class OceanBaseMySqlDialectTest {
 	@Test
 	void release42RefusesInvisibleColumnsAndTemporaryTableServices() {
 		Dialect dialect = new OceanBaseMySql42();
-		assertNull(dialect.createPartitionDdlFactory());
-		assertNull(dialect.createMaintenanceSessionSupport());
-		assertNull(dialect.createRowPurgeSupport());
+		assertInstanceOf(OceanBaseMySqlPartitionDdlFactory.class, dialect.createPartitionDdlFactory());
+		assertInstanceOf(OceanBaseMySqlPartitionApplySupport.class, dialect.createMaintenanceSessionSupport());
+		assertInstanceOf(OceanBaseMySqlRowPurgeSupport.class, dialect.createRowPurgeSupport());
 		assertTrue(dialect.supportsSequence());
 		// No MySQL-compatible temporary tables: neither the staging upsert nor Transform applies.
 		assertTrue(BulkUpsertResolver.find(dialect).isEmpty());

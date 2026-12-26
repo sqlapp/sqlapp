@@ -9,11 +9,17 @@ import dev.sqlapp.data.db.dialect.mysql.MySqlTinyInt1Mapping;
 import dev.sqlapp.data.db.dialect.mysql.util.MySql565SqlBuilder;
 import dev.sqlapp.data.db.dialect.mysql.util.MySqlSqlBuilder;
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.metadata.OceanBaseMySqlCatalogReader;
+import dev.sqlapp.data.db.dialect.oceanbase.mysql.partition.OceanBaseMySqlPartitionApplySupport;
+import dev.sqlapp.data.db.dialect.oceanbase.mysql.partition.OceanBaseMySqlPartitionDdlFactory;
+import dev.sqlapp.data.db.dialect.oceanbase.mysql.partition.OceanBaseMySqlPartitionInspector;
+import dev.sqlapp.data.db.dialect.oceanbase.mysql.purge.OceanBaseMySqlRowPurgeSupport;
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.sql.OceanBaseMySqlSqlFactoryRegistry;
 import dev.sqlapp.data.db.metadata.CatalogReader;
+import dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport;
 import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
 import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.schemas.Column;
 
@@ -26,12 +32,9 @@ import dev.sqlapp.data.schemas.Column;
  * no INVISIBLE columns, which fail generation, and no MySQL-compatible
  * temporary tables, so the staging bulk upsert and Transform models need
  * {@link OceanBaseMySql43}. Sequences use
- * OceanBase's Oracle-style syntax. Partition maintenance and row purge are
- * disabled: OceanBase cannot split a partition whose key is not a primary key
- * prefix, has no {@code EXCHANGE ... WITHOUT VALIDATION}, no
- * {@code INNODB_TABLES} and no {@code sql_log_bin}, and limits row-lock waits
- * with {@code ob_trx_lock_timeout} rather than
- * {@code innodb_lock_wait_timeout}.
+ * OceanBase's Oracle-style syntax. Partition maintenance supports adding
+ * {@code RANGE} / {@code RANGE COLUMNS} partitions and dropping expired
+ * partitions directly; row purge uses batched {@code DELETE ... LIMIT ?}.
  */
 public class OceanBaseMySql42 extends MySql8019 implements OceanBaseMySQL, MySqlModernIndexSupport {
 	private static final long serialVersionUID = 1L;
@@ -112,28 +115,26 @@ public class OceanBaseMySql42 extends MySql8019 implements OceanBaseMySQL, MySql
 
 	@Override
 	public PartitionDdlFactory createPartitionDdlFactory() {
-		return null;
+		return new OceanBaseMySqlPartitionDdlFactory();
 	}
 
 	@Override
 	public PartitionInspector createPartitionInspector() {
-		return null;
+		return new OceanBaseMySqlPartitionInspector();
 	}
 
 	@Override
 	public PartitionApplySupport createPartitionApplySupport() {
-		return null;
+		return new OceanBaseMySqlPartitionApplySupport();
 	}
 
-	/** Maintenance sessions are not verified on OceanBase; MySQL behavior is not assumed. */
 	@Override
-	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
-		return null;
+	public MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return new OceanBaseMySqlPartitionApplySupport();
 	}
 
-	/** Row purge is not verified on OceanBase; MySQL behavior is not assumed. */
 	@Override
-	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
-		return null;
+	public RowPurgeSupport createRowPurgeSupport() {
+		return new OceanBaseMySqlRowPurgeSupport(this);
 	}
 }
