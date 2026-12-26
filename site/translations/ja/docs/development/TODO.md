@@ -261,10 +261,14 @@ PostgreSQL 10以降で完了:
 
 未完了:
 
-- [ ] Aurora、AlloyDB、EDBは無効のまま。どれも確認できる環境がない。AlloyDB OmniはDockerで
-  PostgreSQL 17と同じように動くが、クラウドのAlloyDBと確実に見分けられないため有効にしない。
-  確認できたものから`Postgres100#PARTITION_MAINTENANCE_DIALECTS`で有効にする。
-  CockroachDBにはPARTITION OFがないため対象外。
+- [ ] PostgreSQL 派生製品のパーティション保守の実機検証:
+  Aurora PostgreSQL（14–17）、AlloyDB（15–17）、EDB Postgres Advanced Server（14–18）は
+  それぞれの Dialect の `supportsPartitionMaintenance()` で有効化済み。
+  AlloyDB Omni 15（`15.17.0`）、16（`16.8.0`）、17（`17.9.0`）は 2026-12-27 に Docker
+  （`AlloyDBOmniPartitionMaintenanceDockerTest`）で作成、デフォルトパーティションからの行移動、
+  `DETACH` / `DETACH CONCURRENTLY` / `FINALIZE`、`ARCHIVE`、`DROP` を検証済み。
+  マネージドの Google Cloud AlloyDB、AWS Aurora PostgreSQL、EDB Postgres Advanced Server は
+  実機環境が利用できるまで未検証（experimental）のまま。CockroachDB には `PARTITION OF` がないため対象外。
 - [x] Oracle・SQL Serverへの拡張ではDDL生成を重複させず、既存のALTER経路を再利用する。
   `OracleAlterTableFactory` が使う `OracleTablePartitionMaintenance`（ADD、DROP、SPLIT、MERGE PARTITION）と
   `SqlServer2005AlterPartitionFunctionFactory`（SPLIT、MERGE RANGE）が対象。

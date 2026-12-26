@@ -637,12 +637,16 @@ Aurora test was run as part of adding this module.
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:alloydbCompatibilityTest
+./gradlew :sqlapp-core-dialect-test:alloydbPartitionMaintenanceTest
 ```
 
-The aggregate runs official `google/alloydbomni:15.17.0`, `16.8.0`, `17.9.0`
-images and an ordinary PostgreSQL 17.9 control. Individual tasks are
+The compatibility aggregate runs official `google/alloydbomni:15.17.0`, `16.8.0`,
+`17.9.0` images and an ordinary PostgreSQL 17.9 control. Individual tasks are
 `alloydb15CompatibilityTest`, `alloydb16CompatibilityTest`,
 `alloydb17CompatibilityTest` and `alloydbPostgresControlTest`.
+`alloydbPartitionMaintenanceTest` runs `AlloyDBOmniPartitionMaintenanceDockerTest`
+across the same 15, 16 and 17 Omni images (`alloydb15PartitionMaintenanceTest`,
+`alloydb16PartitionMaintenanceTest`, `alloydb17PartitionMaintenanceTest`).
 These exercise local Omni engines; managed Google Cloud AlloyDB is not part
 of this matrix. No columnar engine activation or cloud credentials are needed.
 

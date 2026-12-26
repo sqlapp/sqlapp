@@ -33,9 +33,9 @@ public class AlloyDB16 extends Postgres160 implements AlloyDB {
 	}
 
 	/**
-	 * Experimental partition maintenance support reusing PostgreSQL 16 behavior.
-	 * Real AlloyDB / AlloyDB Omni partition maintenance execution remains
-	 * unverified.
+	 * Partition maintenance support reusing PostgreSQL 16 behavior. Verified on
+	 * AlloyDB Omni 16 ({@code google/alloydbomni:16.8.0}); managed Google Cloud
+	 * AlloyDB remains unverified.
 	 */
 	@Override
 	protected boolean supportsPartitionMaintenance() {

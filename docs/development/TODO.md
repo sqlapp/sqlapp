@@ -489,11 +489,16 @@ Done for PostgreSQL 10 and later:
 
 Open:
 
-- [ ] Aurora, AlloyDB and EDB stay disabled: none of them is available to check.
-  AlloyDB Omni works as PostgreSQL 17 in Docker but cannot be told apart from
-  cloud AlloyDB reliably, so it is not enabled either. Enable each in
-  `Postgres100#PARTITION_MAINTENANCE_DIALECTS` once checked. CockroachDB has no
-  PARTITION OF and is not supported.
+- [ ] Real-server verification for PostgreSQL-derived partition maintenance:
+  Aurora PostgreSQL (14–17), AlloyDB (15–17) and EDB Postgres Advanced Server
+  (14–18) are enabled via `supportsPartitionMaintenance()` on their own
+  dialects. AlloyDB Omni 15 (`15.17.0`), 16 (`16.8.0`) and 17 (`17.9.0`) were
+  verified in Docker on 2026-12-27 (`AlloyDBOmniPartitionMaintenanceDockerTest`),
+  covering creation, default-partition row move, `DETACH` / `DETACH CONCURRENTLY`
+  / `FINALIZE`, `ARCHIVE` and `DROP`. Managed Google Cloud AlloyDB, AWS Aurora
+  PostgreSQL and EDB Postgres Advanced Server remain unverified (experimental)
+  until real environments are available. CockroachDB has no `PARTITION OF` and
+  is not supported.
 - [x] When partition maintenance is extended to Oracle or SQL Server, reuse the
   existing ALTER paths of the dialect instead of duplicating DDL generation:
   `OracleTablePartitionMaintenance` (ADD, DROP, SPLIT and MERGE PARTITION, used

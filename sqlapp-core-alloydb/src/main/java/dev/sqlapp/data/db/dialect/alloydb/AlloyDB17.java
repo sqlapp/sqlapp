@@ -33,9 +33,9 @@ public class AlloyDB17 extends Postgres170 implements AlloyDB {
 	}
 
 	/**
-	 * Experimental partition maintenance support reusing PostgreSQL 17 behavior.
-	 * Real AlloyDB / AlloyDB Omni partition maintenance execution remains
-	 * unverified.
+	 * Partition maintenance support reusing PostgreSQL 17 behavior. Verified on
+	 * AlloyDB Omni 17 ({@code google/alloydbomni:17.9.0}); managed Google Cloud
+	 * AlloyDB remains unverified.
 	 */
 	@Override
 	protected boolean supportsPartitionMaintenance() {

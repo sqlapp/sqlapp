@@ -16,13 +16,14 @@ but the tested public registry had neither `18.3.0` nor `18.1.0`; no unexecuted
 
 ## Use
 
-### Partition maintenance (experimental)
+### Partition maintenance
 
 AlloyDB / AlloyDB Omni 15–17 enables `planMaintenance` and
-`applyMaintenance` as **experimental**, reusing PostgreSQL 15+
-declarative partition maintenance (creation, default-partition row move,
-`DETACH` / `DETACH CONCURRENTLY` / `FINALIZE`, `ARCHIVE` and `DROP`). Real
-AlloyDB / AlloyDB Omni partition maintenance execution remains unverified.
+`applyMaintenance`, reusing PostgreSQL 15+ declarative partition maintenance
+(creation, default-partition row move, `DETACH` / `DETACH CONCURRENTLY` /
+`FINALIZE`, `ARCHIVE` and `DROP`). Verified on official AlloyDB Omni 15, 16
+and 17 containers (`AlloyDBOmniPartitionMaintenanceDockerTest`); managed
+Google Cloud AlloyDB remains **experimental / real-service unverified**.
 
 ### Transform models
 

@@ -328,6 +328,31 @@ tasks.register('alloydbCompatibilityTest') {
 	dependsOn tasks.named('alloydb15CompatibilityTest'), tasks.named('alloydb16CompatibilityTest'), tasks.named('alloydb17CompatibilityTest'), tasks.named('alloydbPostgresControlTest')
 }
 
+['15': 'google/alloydbomni:15.17.0', '16': 'google/alloydbomni:16.8.0', '17': 'google/alloydbomni:17.9.0'].each { engine, image ->
+	tasks.register("alloydb${engine}PartitionMaintenanceTest", Test) {
+		group = 'verification'
+		description = "Verifies partition maintenance on the official AlloyDB Omni ${engine} engine in a disposable container."
+		testClassesDirs = sourceSets.dockerTest.output.classesDirs
+		classpath = sourceSets.dockerTest.runtimeClasspath
+		useJUnitPlatform()
+		filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.alloydb.AlloyDBOmniPartitionMaintenanceDockerTest'
+		systemProperty 'sqlapp.test.alloydb.image', image
+		systemProperty 'sqlapp.test.alloydb.expectedEngineMajor', engine
+		if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') && !System.getenv('DOCKER_HOST')) {
+			environment 'DOCKER_HOST', 'npipe:////./pipe/docker_engine'
+		}
+		jvmArgs '--add-opens', 'java.base/java.lang=ALL-UNNAMED', '--add-opens', 'java.base/java.util=ALL-UNNAMED'
+		testLogging { events 'passed', 'skipped', 'failed'; exceptionFormat = 'full' }
+	}
+}
+tasks.named('alloydb16PartitionMaintenanceTest') { mustRunAfter tasks.named('alloydb15PartitionMaintenanceTest') }
+tasks.named('alloydb17PartitionMaintenanceTest') { mustRunAfter tasks.named('alloydb16PartitionMaintenanceTest') }
+tasks.register('alloydbPartitionMaintenanceTest') {
+	group = 'verification'
+	description = 'Runs partition maintenance verification across the official AlloyDB Omni 15/16/17 matrix.'
+	dependsOn tasks.named('alloydb15PartitionMaintenanceTest'), tasks.named('alloydb16PartitionMaintenanceTest'), tasks.named('alloydb17PartitionMaintenanceTest')
+}
+
 tasks.named('dockerTest') { exclude '**/alloydb/AlloyDBExternalTest.class' }
 
 tasks.register('db2PostgresAudit', JavaExec) {

@@ -33,9 +33,9 @@ public class AlloyDB15 extends Postgres150 implements AlloyDB {
 	}
 
 	/**
-	 * Experimental partition maintenance support reusing PostgreSQL 15 behavior.
-	 * Real AlloyDB / AlloyDB Omni partition maintenance execution remains
-	 * unverified.
+	 * Partition maintenance support reusing PostgreSQL 15 behavior. Verified on
+	 * AlloyDB Omni 15 ({@code google/alloydbomni:15.17.0}); managed Google Cloud
+	 * AlloyDB remains unverified.
 	 */
 	@Override
 	protected boolean supportsPartitionMaintenance() {
