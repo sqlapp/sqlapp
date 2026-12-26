@@ -20,7 +20,7 @@ register these tasks in `build.gradle`. The properties file must describe your
 disposable development/test database using the documented DataSource format.
 
 ```groovy
-tasks.register('generateDataConfig', com.sqlapp.gradle.plugins.GenerateDataConfigTask) {
+tasks.register('generateDataConfig', dev.sqlapp.gradle.plugins.GenerateDataConfigTask) {
     dataSource {
         properties 'test-datasource.properties'
     }
@@ -30,7 +30,7 @@ tasks.register('generateDataConfig', com.sqlapp.gradle.plugins.GenerateDataConfi
     onlyCurrentSchema = true
 }
 
-tasks.register('generateData', com.sqlapp.gradle.plugins.GenerateDataTask) {
+tasks.register('generateData', dev.sqlapp.gradle.plugins.GenerateDataTask) {
     dataSource {
         properties 'test-datasource.properties'
     }
@@ -157,3 +157,5 @@ when exact repeatability is required.
 For existing row transfers with resumability and verification, use
 [bulk migration](../migration/README.md). For importing already prepared data
 files, use the [data import/export tasks](../gradle-plugin/custom-tasks-and-migrations.md).
+For YAML fields, MVEL context variables and built-in helper functions, see the
+[generator YAML and MVEL reference](generator-reference.md).

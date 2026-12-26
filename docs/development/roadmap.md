@@ -150,7 +150,7 @@ a logical replication slot in the disposable server.
 Run it with the repository wrapper and a local Docker engine:
 
 ```bat
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests com.sqlapp.data.db.dialect.test.postgres.PostgresMetadataReaderTest
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests dev.sqlapp.data.db.dialect.test.postgres.PostgresMetadataReaderTest
 ```
 
 Server contracts: [pgcrypto](https://www.postgresql.org/docs/18/pgcrypto.html),
@@ -603,15 +603,15 @@ plan are recorded in `docs/development/dialect-enhancement-continuation.md`.
   Vertica exposes the current distributed value but not the original start
   value in its sequence catalog
 
-Vertica projections require a dedicated typed Schema model and must not be
-encoded as a collection of opaque `Table.specifics` keys. A normal projection
-is a physical table-storage and access layout rather than an independently
-queried materialized result, so it must not be represented as `Mview` either.
-The future model should preserve the anchor-table reference, ordered projection
-columns and expressions, sort positions, per-column encoding, segmentation
-expression, segmented/unsegmented state, superprojection and aggregate flags,
-`KSAFE`, and partition-range endpoints. Rename-sensitive references and XML
-round trips must be covered before a Vertica metadata reader is added.
+The shared `Projection` model is now implemented (see
+[Physical projections](../schema/projections.md)), keeping projections distinct
+from `Table.specifics` and `Mview`. Adding Vertica metadata readers and DDL
+generation on top of `Projection` remains deferred and should cover the
+anchor-table reference, ordered projection columns and expressions, sort
+positions, per-column encoding, segmentation expression,
+segmented/unsegmented state, superprojection and aggregate flags, `KSAFE`, and
+partition-range endpoints with rename-sensitive references and XML round-trip
+tests.
 
 ### Shared design requirements
 

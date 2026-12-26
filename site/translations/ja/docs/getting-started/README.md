@@ -18,6 +18,7 @@ sqlappの使い方に合わせて入口を選んでください。
 | DBサーバーなしで転送と不一致検出を試す | [インメモリ移行デモ](offline-migration.md) |
 | Excelテンプレートからリレーショナルなテストデータを生成する | [テストデータ生成](../data/test-data-generation.md) |
 | Gradleビルドにタスクを追加する | [Gradle Plugin入門](../gradle-plugin/getting-started.md) |
+| AIコーディングエージェントにsqlappのタスクを任せる | [AIコーディングエージェントで使う](ai-agents.md) |
 | JavaでSchemaモデルを構築しSQLを生成する | [Java API](java-api.md) |
 | Mavenで依存関係を宣言する | [Mavenの設定](maven.md) |
 | Javaアプリケーションにコマンドを組み込む | [Command API](command-api.md) |

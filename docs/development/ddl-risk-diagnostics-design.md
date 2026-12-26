@@ -28,16 +28,16 @@ specification.
 
 | Current implementation | Confirmed role | Treatment in this specification |
 |---|---|---|
-| [MigrationAssessment](../../sqlapp-core/src/main/java/com/sqlapp/data/schemas/migration/assessment/MigrationAssessment.java) | `Finding` holds ruleId, severity, evidence, object, reason, action and reference | Keep the public record and enums; add an adapter to the shared contract |
-| [VerifyDatabaseMigrationDdlPhasesCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/assessment/VerifyDatabaseMigrationDdlPhasesCommand.java) | Verifies the fingerprints and approval conditions of phased DDL artifacts | Distinct from diagnosing what DDL means. The verifier is not reused as a risk analyzer |
-| [GenerateDiffSqlCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/GenerateDiffSqlCommand.java) | Passes the Schema diff to the shared SQL factories and generates SQL | The same diff is the input of the diagnostics. The diff is never reconstructed from the generated SQL text |
-| [SchemaCompatibilityAnalyzer](../../sqlapp-core/src/main/java/com/sqlapp/data/schemas/migration/SchemaCompatibilityAnalyzer.java) | Compatibility check centered on tables, columns and primary keys | Its meaning and default behavior are kept. A drift match check is a separate later feature |
-| [MigrationSqlInspection](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/schema/MigrationSqlInspection.java) | Preview of SQL statements and batch boundaries | Not presented as semantic SQL analysis or safety diagnostics |
-| [PartitionPlanReport](../../sqlapp-core/src/main/java/com/sqlapp/data/db/partition/PartitionPlanReport.java) | Partition-specific JSON/text report | The existing format is kept. A future adapter to the shared contract is anticipated |
+| [MigrationAssessment](../../sqlapp-core/src/main/java/dev/sqlapp/data/schemas/migration/assessment/MigrationAssessment.java) | `Finding` holds ruleId, severity, evidence, object, reason, action and reference | Keep the public record and enums; add an adapter to the shared contract |
+| [VerifyDatabaseMigrationDdlPhasesCommand](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/migration/assessment/VerifyDatabaseMigrationDdlPhasesCommand.java) | Verifies the fingerprints and approval conditions of phased DDL artifacts | Distinct from diagnosing what DDL means. The verifier is not reused as a risk analyzer |
+| [GenerateDiffSqlCommand](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/GenerateDiffSqlCommand.java) | Passes the Schema diff to the shared SQL factories and generates SQL | The same diff is the input of the diagnostics. The diff is never reconstructed from the generated SQL text |
+| [SchemaCompatibilityAnalyzer](../../sqlapp-core/src/main/java/dev/sqlapp/data/schemas/migration/SchemaCompatibilityAnalyzer.java) | Compatibility check centered on tables, columns and primary keys | Its meaning and default behavior are kept. A drift match check is a separate later feature |
+| [MigrationSqlInspection](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/migration/schema/MigrationSqlInspection.java) | Preview of SQL statements and batch boundaries | Not presented as semantic SQL analysis or safety diagnostics |
+| [PartitionPlanReport](../../sqlapp-core/src/main/java/dev/sqlapp/data/db/maintenance/partition/PartitionPlanReport.java) | Partition-specific JSON/text report | The existing format is kept. A future adapter to the shared contract is anticipated |
 
 The shared diagnostic types live in `sqlapp-core`, outside the migration packages, in
-the proposed package `com.sqlapp.data.diagnostics`. DDL-specific changes and rules go
-in `com.sqlapp.data.schemas.diagnostics`.
+the proposed package `dev.sqlapp.data.diagnostics`. DDL-specific changes and rules go
+in `dev.sqlapp.data.schemas.diagnostics`.
 core is required because the shared model is used by several entry points and by the
 assessment. YAML/JSON file I/O, report output and the command belong to
 `sqlapp-command`. Gradle only exposes lazy properties and calls the command.
@@ -294,7 +294,7 @@ Future live verification extends this with added fields or a new formatVersion.
 
 Fingerprint normalization investigates and reuses the existing implementation; no
 independent canonical JSON scheme is introduced.
-[MigrationPlanArtifact](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/schema/MigrationPlanArtifact.java)
+[MigrationPlanArtifact](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/migration/schema/MigrationPlanArtifact.java)
 does not hash JSON bytes; it joins fields in a fixed order as `length:value;` and passes the
 UTF-8 bytes to SHA-256. The formatting of display JSON is separate from the
 fingerprint input representation.
@@ -359,7 +359,7 @@ approval come later.
 
 1. Rehearsal and normalization on an isolated development database. Check and reuse
    the capabilities and dependencies of the existing sqlapp-docker; add no Docker
-   dependency to core. Specified and implemented in [DDL rehearsal](ddl-rehearsal-design.md).
+   dependency to core. Specified and implemented in [DDL rehearsal](../gradle-plugin/ddl-rehearsal.md).
 2. A strict drift match check of the whole database or an explicit scope. It does not
    replace the existing compatibility check.
 3. Live-data checks such as NULLs, duplicates, maximum length and convertibility (see section 14).
@@ -441,8 +441,8 @@ This English version is the source, and the Japanese version is its translation.
 
 The user guide is [DDL risk diagnostics](../gradle-plugin/ddl-risk-diagnostics.md).
 
-- core: `com.sqlapp.data.diagnostics` (the shared contract and `FingerprintBuilder`),
-  `com.sqlapp.data.schemas.diagnostics` (`DdlRiskAnalyzer`, DDL001 to DDL006) and
+- core: `dev.sqlapp.data.diagnostics` (the shared contract and `FingerprintBuilder`),
+  `dev.sqlapp.data.schemas.diagnostics` (`DdlRiskAnalyzer`, DDL001 to DDL006) and
   `MigrationAssessmentDiagnostics` (the assessment adapter).
 - command: `DiagnoseDdlRiskCommand`, YAML configuration, and JSON / Markdown / console
   output.
@@ -458,7 +458,7 @@ Additions and decisions beyond the specification:
   diagnosed as a DROP + ADD (DDL002 and so on). When SQL generation uses `INFER`, set
   the same value for the diagnostics; an inferred rename is reported as `RENAME_COLUMN`
   with a note asking to confirm the intent. Explicit rename declarations (EXPLICIT) are
-  implemented in [explicit column rename declarations](column-rename-declaration-design.md).
+  implemented in [explicit column rename declarations](../gradle-plugin/column-renames.md).
   A declared rename has `renameSource: DECLARED` and produces no DDL002.
 - Each table of a dropped schema is diagnosed with DDL001.
 - Assessment findings with DATABASE evidence are `STATIC_SCHEMA` too, and the original
@@ -595,9 +595,9 @@ report, that the static outcome and severity are unchanged, and the policy rules
 ### 14.8 Implementation status (2026-12-12)
 
 - core: `LiveDataOptions`, `DdlRiskLiveData`, `DdlRiskLiveDataException` and the
-  package-private `LiveDataChecks` in `com.sqlapp.data.schemas.diagnostics`;
+  package-private `LiveDataChecks` in `dev.sqlapp.data.schemas.diagnostics`;
   `LiveDataCheck` and `DiagnosticPolicy.failOnLiveDataFailure` in
-  `com.sqlapp.data.diagnostics`; `FailureKind.DATABASE_ERROR`;
+  `dev.sqlapp.data.diagnostics`; `FailureKind.DATABASE_ERROR`;
   `Dialect.getCharacterLengthFunction()`.
 - `DdlRiskResult.liveData()`, `DdlRiskSummary.findingsByLiveDataVerification()` and
   the `liveData` part of the JSON report (same formatVersion). The configuration
@@ -623,7 +623,7 @@ additions were out of scope with `RULE_NOT_IMPLEMENTED`.
 | `DDL008` | Adding a CHECK constraint to an existing table, or changing its expression | WARNING | Existing rows for which the expression is false make the change fail |
 
 - A constraint of a new table stays out of scope (`NEW_OBJECT`), as before.
-- A constraint that the model records as disabled (`enable` false) or not enforced
+- A constraint that the model records as disabled (`enabled` false) or not enforced
   (`enforced` false) is `NO_RISK_DETECTED` with that reason: the database does not
   validate existing rows. Product rules for validating later (such as PostgreSQL
   `NOT VALID` and `VALIDATE CONSTRAINT`) are not modeled and are not inferred.

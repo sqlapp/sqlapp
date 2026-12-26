@@ -4,11 +4,9 @@ Status: implemented and verified (2026-12-19). Decisions 1 to 7 are made by the
 maintainer (see [Decisions](#decisions)), and the implementation is verified in
 Docker on SQL Server 2017, 2019, 2022 and 2025
 (`SqlServerPartitionMaintenanceDockerTest`). Builds on the
-[partition maintenance guide](../gradle-plugin/partition-maintenance.md),
-[partition retirement](partition-retirement.md),
-[partition intervals](partition-intervals.md) and the
-[MySQL design](partition-mysql.md), which has the same shape of problem: a
-partition is part of one table, not a table of its own.
+[partition maintenance guide](../gradle-plugin/partition-maintenance.md) and
+[partition retirement](partition-retirement.md), sharing the same problem shape
+as MySQL: a partition is part of one table, not a table of its own.
 
 ## Problem
 

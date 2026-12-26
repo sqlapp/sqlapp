@@ -8,13 +8,13 @@
 
 ## 最小限の Gradle 構成 {#minimal-gradle-configuration}
 
-Java 25 と、この機能を含む sqlapp プラグインおよび Oracle モジュールの対応するバージョンを使用します。 `java` および `com.sqlapp.db` を適用するビルドの場合:
+Java 25 と、この機能を含む sqlapp プラグインおよび Oracle モジュールの対応するバージョンを使用します。 `java` および `dev.sqlapp.db` を適用するビルドの場合:
 
 ```groovy
-import com.sqlapp.data.schemas.migration.assessment.MigrationAssessment
+import dev.sqlapp.data.schemas.migration.assessment.MigrationAssessment
 
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-oracle:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-oracle:<sqlapp-version>'
 }
 
 tasks.named('assessMigration') {
@@ -75,7 +75,7 @@ command.run();
 var report = command.getReport();
 ```
 
-インポートは `com.sqlapp.data.db.command.migration.assessment.AssessMigrationCommand`、`com.sqlapp.data.schemas.migration.assessment.MigrationAssessment`、`java.io.File` です。 `sqlapp-core-oracle` をランタイム クラスパス上に保持します。 `getReport()` は、ブロッカー ポリシー例外後の検出結果も保持します。
+インポートは `dev.sqlapp.data.db.command.migration.assessment.AssessMigrationCommand`、`dev.sqlapp.data.schemas.migration.assessment.MigrationAssessment`、`java.io.File` です。 `sqlapp-core-oracle` をランタイム クラスパス上に保持します。 `getReport()` は、ブロッカー ポリシー例外後の検出結果も保持します。
 
 共通の不変所見とプロバイダー SPI は `sqlapp-core` に存在します。 Oracle ルールは `sqlapp-core-oracle` に存在します。 XML/ファイルの処理とレポートは `sqlapp-command` で実行されます。 Gradle はプロパティのみをマップします。これにより、運用モジュールの依存関係は追加されず、既存の Schema シリアル化に変更は加えられません。テスト専用の Oracle ランタイム依存関係は、Gradle プラグインでプロバイダー検出を実行します。
 
@@ -83,8 +83,8 @@ var report = command.getReport();
 
 ## Oracle 10g ソース検証ランブック {#oracle-10g-source-validation-runbook}
 
-[Oracle 評価検証](../development/oracle-assessment-verification.md#oracle-10g-source-validation-runbook)を参照してください。
+[Oracle 評価検証](../../sqlapp-core-oracle/docs/assessment-verification.md#oracle-10g-source-validation-runbook)を参照してください。
 
 ## Dockerの検証範囲 {#docker-verification-scope}
 
-[Oracle 評価検証](../development/oracle-assessment-verification.md#docker-verification-scope)を参照してください。
+[Oracle 評価検証](../../sqlapp-core-oracle/docs/assessment-verification.md#docker-verification-scope)を参照してください。

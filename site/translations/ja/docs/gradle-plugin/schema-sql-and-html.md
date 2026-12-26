@@ -86,7 +86,7 @@ tasks.named('diffSchemaXml') {
 
 `./gradlew diffSchemaXml` を実行します。両方のプロパティは `RegularFileProperty` 入力です。`originalFile` は古いスキーマで、`targetFile` は目的のスキーマです。このタスクは、コマンド ログを通じて比較をレポートします。移行 SQL ファイルは書き込まれません。上級の呼び出し元は、`equalsHandler` を設定してスキーマの等価性をカスタマイズできます。対応する SQL を生成するときに同じ比較ルールを使用します。
 
-シーケンスとアイデンティティの次の値 (`lastValue`、`identityLastValue`) は挿入のたびに進むため、既定では比較されません。移行を検証するか、`RESTART` ステートメントを生成するには、それらを明示的に比較します。 `diffSchemaXml`、`generateDiffSql`、および `synchronizeSchema` に同じ設定を使用します。
+シーケンスとアイデンティティの次の値 (`nextValue`、`identityNextValue`) は挿入のたびに進むため、既定では比較されません。移行を検証するか、`RESTART` ステートメントを生成するには、それらを明示的に比較します。 `diffSchemaXml`、`generateDiffSql`、および `synchronizeSchema` に同じ設定を使用します。
 
 ```groovy
 tasks.named('generateDiffSql') {
@@ -94,7 +94,7 @@ tasks.named('generateDiffSql') {
 }
 ```
 
-変更された次の値は、PostgreSQL、H2、HSQLDB では `ALTER SEQUENCE ... RESTART WITH` になり、Oracle 18c 以降では `RESTART START WITH` になります。その場で再起動できないデータベース (18c より前の Oracle、DuckDB) および Db2 は、自動的には再起動されず、スキップするのではなくシーケンス名で失敗します。 CREATE は、既知の次の値でシーケンスを開始します。Oracle および DuckDB はそれを `START WITH` として使用します。 PostgreSQL、H2、および HSQLDB は、元の `START WITH` を保持し、再起動を追加します。 Firebird はジェネレーターを設定します。 Db2 CREATE は決して適用されません。
+変更された次の値は、PostgreSQL、H2、HSQLDB では `ALTER SEQUENCE ... RESTART WITH` になり、Oracle 18c 以降では `RESTART START WITH` になります。その場で再起動できないデータベース (18c より前の Oracle、DuckDB) および Db2 は、自動的には再起動されず、スキップするのではなくシーケンス名で失敗します。 CREATE は、次の値が分かっていればその値からシーケンスを開始します。PostgreSQL、H2、HSQLDB、TiDB は元の `START WITH` を保持して再起動を追加し、Firebird はジェネレーターを設定し、CockroachDB はデータベースから読み取った定義に再起動を追加します。Oracle、SQL Server、MariaDB、SAP HANA、Vertica、Informix、Spanner、DuckDB などその他のデータベースは次の値を `START WITH` として使用するため、再作成したシーケンスの開始値は変わります。Phoenix と HiRDB は失敗し、明示的な `startValue` を求めます。Db2 の CREATE は次の値を適用しません。
 
 Schema 読み取りにより、データベースが値を消費せずに公開するこれらの次の値が埋められます。キャッシュのために実際のカウンタよりも前の値は許可されます。値がそれを下回ることがありません。
 
@@ -102,6 +102,8 @@ Schema 読み取りにより、データベースが値を消費せずに公開�
 |---|---|---|
  | 次の値 | PostgreSQL (および YugabyteDB)、Oracle、Db2、H2、HSQLDB、DuckDB、Firebird、SQL Server、MariaDB (`next_not_cached_value`)、CockroachDB、SAP HANA (`M_SEQUENCES`) | PostgreSQL, Oracle 12c+, Db2, H2, HSQLDB, SQL Server, Firebird 3+, MySQL, SAP ASE (`next_identity`), SQLite `AUTOINCREMENT` (`sqlite_sequence`) | 
  | 不明のまま | Vertica (そのカタログはカウンターではなく、配布された値の数を報告します)、Phoenix (CREATE は代わりに明示的な `startValue` を受け取ります) | 挿入されたキーに続く、`AUTOINCREMENT` のない SQLite rowid キー | 
+
+PostgreSQL 10 以降では、再起動後にまだ値を発行していないシーケンスやアイデンティティ列の次の値を、シーケンス自体から読み取ります。これには、そのシーケンスに対する `SELECT` 権限が必要です。
 
 リーダーが認識できない次の値 (シーケンスに対する権限の欠落) は、読み取りに失敗するのではなく、不明のままになります。 MySQL 8.0.3+ は、読み取り用に `information_schema_stats_expiry` を 0 に設定して `AUTO_INCREMENT` を読み取るため、キャッシュされたテーブル統計によって最近の挿入が隠蔽されません。
 
@@ -218,7 +220,7 @@ Java 呼び出し元の場合、`sqlapp-elk-svg` の `new TableMermaidCreator().
 
 ## 実装とテストのリファレンス {#implementation-and-test-references}
 
-- [ExportSchemaXmlTask](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/ExportSchemaXmlTask.java) および [輸出テスト](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/ExportSchemaXmlTaskTest.groovy)
-- [GenerateSqlTask](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/GenerateSqlTask.java) および [SQL 生成テスト](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/GenerateSqlTaskTest.groovy)
-- [GenerateDiffSqlTask](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/GenerateDiffSqlTask.java)
-- [GenerateHtmlDocsTask](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/GenerateHtmlDocsTask.java) および [HTML 生成テスト](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/GenerateHtmlDocsTaskTest.groovy)
+- [ExportSchemaXmlTask](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/ExportSchemaXmlTask.java) および [輸出テスト](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/ExportSchemaXmlTaskTest.groovy)
+- [GenerateSqlTask](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/GenerateSqlTask.java) および [SQL 生成テスト](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/GenerateSqlTaskTest.groovy)
+- [GenerateDiffSqlTask](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/GenerateDiffSqlTask.java)
+- [GenerateHtmlDocsTask](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/GenerateHtmlDocsTask.java) および [HTML 生成テスト](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/GenerateHtmlDocsTaskTest.groovy)

@@ -45,7 +45,7 @@ shows the same flow as separate tasks.
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-duckdb:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-duckdb:<sqlapp-version>'
     runtimeOnly 'org.duckdb:duckdb_jdbc:<duckdb-version>'
 }
 
@@ -187,6 +187,8 @@ On DuckDB:
 | `incremental` | `INSERT ... ON CONFLICT DO UPDATE` | Merges new rows by primary key; see [Incremental models](#incremental-models) |
 
 A relation that changes between view and table is dropped and recreated.
+Every full build creates a table again, so indexes and comments added to it are
+lost. [`rebuildStructure`](#structural-rebuild) reviews such changes.
 
 A DuckDB run is one transaction. The models are built in dependency order, then every
 [data test](#data-tests) runs on the same connection, and the transaction is
@@ -204,7 +206,7 @@ Use the same task and YAML with a ClickHouse connection:
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-clickhouse:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-clickhouse:<sqlapp-version>'
     runtimeOnly 'com.clickhouse:clickhouse-jdbc:<clickhouse-jdbc-version>:all'
 }
 
@@ -932,7 +934,7 @@ itself still reads and writes older servers; only model execution needs 10+.
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
 }
 
 executeMigrationModels {
@@ -1018,7 +1020,8 @@ snapshot of the inputs.
 ### Structural rebuild {#structural-rebuild}
 
 Set `rebuildStructure` to let a run drop and recreate an output whose kind or
-structure changed. It is off by default and supported on PostgreSQL and SQL Server.
+structure changed. It is off by default and supported on PostgreSQL, SQL Server,
+AlloyDB, openGauss, SQLite and DuckDB.
 The [SQL Server section](#sql-server-models) lists its dependency and safety boundaries;
 the PostgreSQL-specific catalog examples below remain applicable to PostgreSQL.
 
@@ -1060,9 +1063,29 @@ returns other columns, are found only when they are built; their losses appear
 in the model result only. Recreate what you need after the run, for example
 grants and indexes, or keep them in a migration that runs afterwards.
 
-An incremental model that needs a rebuild needs `fullRefresh` as well. YugabyteDB,
-CockroachDB, Aurora PostgreSQL and AlloyDB reject `rebuildStructure` until it is
-verified on them.
+An incremental model that needs a rebuild needs `fullRefresh` as well. AlloyDB
+supports `rebuildStructure` too; it is verified on AlloyDB Omni 15, 16 and 17.
+YugabyteDB, CockroachDB and Aurora PostgreSQL reject it until it is verified on
+them.
+
+SQLite and DuckDB do not record which views read a table. There the run searches
+the definitions of views and of triggers on other tables for the name of the
+output, following views over views. The search can also find one that only has a
+column of that name, so being found does not refuse the rebuild by itself.
+
+- **SQLite** keeps rejecting a structural change without the option, now before
+  any output changes. A rebuild loses the indexes of the output. After the last
+  model, the run compiles the found triggers and the found views that no selected
+  model builds, and rolls back when one that worked before no longer does.
+- **DuckDB** recreates outputs even without the option, as described in
+  [Materialization and transactions](#materialization-and-transactions). With the
+  option, a change of kind, columns, types, primary key or declared lengths is
+  reviewed first, refused while a foreign key refers to the output, and reported
+  with the indexes, triggers and comments it loses and the views and
+  triggers it may affect. Check those after the run; DuckDB cannot check them
+  inside it. DuckDB itself refuses to drop a table that a trigger reads or
+  writes, with or without the option. Other
+  engines use the option to allow a change; on DuckDB it adds the report.
 
 ### Privileges {#privileges}
 
@@ -1173,10 +1196,20 @@ MigrationModelRunner.run(connection, plan, MigrationModelRunner.Options.DEFAULT)
 - `MigrationTransformPlan.selectWithDownstream` selects steps or models and
   everything downstream of them.
 
-Tree steps run on PostgreSQL only. Other engines, including YugabyteDB,
-CockroachDB, Aurora PostgreSQL and AlloyDB, reject a plan with steps before any
-change. The model YAML, `executeMigrationModels` and `runMigrationPipeline` can
+Tree steps run on PostgreSQL, AlloyDB, openGauss, SQL Server, TiDB,
+[SQLite](#sqlite-execution) and DuckDB; AlloyDB is verified on
+AlloyDB Omni 15, 16 and 17, and SQL Server on SQL Server 2022 (see
+[SQL Server models](#sql-server-models)). Other engines, including YugabyteDB,
+CockroachDB and Aurora PostgreSQL, reject a plan with steps before any change. The model YAML, `executeMigrationModels` and `runMigrationPipeline` can
 declare steps too; see [Tree steps in YAML](#tree-steps-in-yaml).
+
+On DuckDB a step has no savepoint; a failure rolls back the run. DuckDB cannot
+delete rows that a foreign key references in the transaction that deletes the
+referencing rows. When written tables reference each other, `REPLACE` therefore
+drops and creates those tables again from the definitions DuckDB keeps, with
+their indexes and comments, and fails the run if a definition differs
+afterwards. Other tables are emptied with `DELETE`. Foreign keys from tables that
+the step does not write, and triggers on the written tables, refuse `REPLACE`.
 
 ### Tree steps in YAML {#tree-steps-in-yaml}
 
@@ -1231,7 +1264,7 @@ sources before the task runs, so an edited class is used by the next run:
 sourceSets { transform }                              // src/transform/java
 
 dependencies {
-    transformCompileOnly "com.sqlapp:sqlapp-core:$sqlappVersion"   // MigrationTreeStep, JdbcTreeDataSession
+    transformCompileOnly "dev.sqlapp:sqlapp-core:$sqlappVersion"   // MigrationTreeStep, JdbcTreeDataSession
 }
 
 executeMigrationModels {
@@ -1359,6 +1392,17 @@ and current-database three-part references. Coordinate external DDL, cross-datab
 callers and dynamic SQL separately; these cannot be comprehensively discovered.
 Use explicit conversions in the SELECT for intentional rounding, encoding changes
 or binary/nonbinary conversions. Lossy implicit output casts are rejected.
+
+Tree steps run on SQL Server too, inside the run transaction. The schemas and
+tables that steps write join the run's schema locks and exclusive table locks,
+and are checked before any change: each must be an existing user table that no
+model of the run builds, and memory-optimized tables are refused. `REPLACE`
+deletes the rows children first. It is refused when the delete would reach other
+tables or keep rows: foreign keys from tables that the step does not write,
+triggers, security policies, system versioning, FileTables, ledger tables and
+foreign-key cycles among the written tables. A step does not run in a savepoint
+here: `XACT_ABORT` ends the transaction on an engine error, and a failed step
+rolls back the whole run.
 Fixture unit tests and data tests use SQL Server syntax, including Unicode and
 boolean accepted values. Expression tests fail on both false and NULL results.
 See the [dialect reference](../../sqlapp-core-sqlserver/README.md#sqlapp-transform)
@@ -1385,6 +1429,7 @@ before evaluating models. Undeclared outputs use STRICT ANY to preserve native
 storage classes. Declared scalar types are checked before publication; exact
 decimal and temporal declarations require supported explicit projections.
 TRUNCATE, custom lock timeouts and attached-database outputs are rejected.
+[`rebuildStructure`](#structural-rebuild) and [tree steps](#tree-steps) are supported.
 See the [SQLite Transform guide](../../sqlapp-core-sqlite/README.md#sqlapp-transform)
 for type, ownership, parameter, concurrency and rollback details.
 
@@ -1411,3 +1456,438 @@ PostgreSQL local transaction IDs to infer a distributed commit. See the
 [YSQL guide](../../sqlapp-core-yugabyte/README.md#sqlapp-transform) and
 [CockroachDB guide](../../sqlapp-core-cockroach/README.md#sqlapp-transform) for
 server requirements, tested versions and privilege limits.
+
+## Db2 models {#db2-models}
+
+Db2 for Linux, UNIX and Windows 11.5+ supports VIEW, TABLE and INCREMENTAL models
+through `sqlapp-core-db2` and the same commands and Gradle tasks. Db2 for z/OS and
+Db2 for i are not supported. Db2 DDL is transactional: the complete run, including
+created outputs, ownership comments, lineage and data tests, commits or rolls back
+together.
+
+- Rows are staged in declared global temporary tables, so the database needs a
+  user temporary table space that the user may use, for example
+  `CREATE USER TEMPORARY TABLESPACE ... MANAGED BY AUTOMATIC STORAGE`.
+- Outputs are marked with a table comment such as
+  `sqlapp-db2-transform:1 id=<hash>`, plus the lineage fingerprint for incremental
+  models. The hash identifies the schema and relation name, because Db2 comments
+  hold at most 254 bytes. Unmarked, renamed or moved relations are refused.
+- `AUTO` replacement uses DELETE and INSERT. Explicit TRUNCATE is rejected:
+  Db2 allows TRUNCATE only as the first statement of a unit of work.
+  INCREMENTAL uses MERGE by the declared primary key.
+- The run creates a `SQLAPP_TRANSFORM_LOCK` table in each output schema the first
+  time and locks one row per output in one sorted order, so sqlapp runs that write
+  the same outputs exclude each other. Other programs are not stopped.
+  `SQLAPP_TRANSFORM_LOCK` is reserved as a model name.
+- `lockTimeout` sets `CURRENT LOCK TIMEOUT` in whole seconds (default 3) and is
+  restored after a confirmed commit or rollback. A Db2 lock timeout rolls back
+  the whole unit of work, and the run fails.
+- Changed columns or primary keys, a view whose existing columns change and a
+  change between view and table are refused; `rebuildStructure` and tree steps are
+  not supported. Tables with incoming foreign keys, triggers, row or column access
+  control, security policies, temporal versioning, identity, generated or hidden
+  columns, data partitions or a non-normal status are refused.
+- Supported declared types are BOOLEAN, SMALLINT, INT, BIGINT, REAL, DOUBLE,
+  DECIMAL, NUMERIC, CHAR, VARCHAR, BINARY, VARBINARY, DATE, TIME and TIMESTAMP.
+  VIEW models need parameter-free SQL. Names are always quoted, so declare and
+  alias columns with the case you want; unquoted SELECT aliases are upper case
+  in Db2 and are matched to declared names without regard to case.
+- Db2 offers no lookup of a past transaction outcome, so evidence has no
+  `transactionId`; a lost commit acknowledgement must be reconciled manually.
+
+## EDB Postgres Advanced Server models {#edb-postgres-advanced-server-models}
+
+EDB Postgres Advanced Server (EPAS) 14–18 supports VIEW, TABLE and INCREMENTAL
+models through `sqlapp-core-edb-oracle`, using the PostgreSQL behavior described in
+[PostgreSQL models](#postgresql-models): one transaction, advisory output locks,
+`lock_timeout`, TRUNCATE (default) or DELETE replacement and transaction status
+lookup. The differences are:
+
+- The ownership marker prefix is `sqlapp-edb-oracle-transform:1`, so outputs of
+  the PostgreSQL executor and of EPAS are never taken over by the other.
+- Connect with the PostgreSQL JDBC driver (`org.postgresql`); EDB's own JDBC
+  driver is not qualified and is rejected.
+- `edb_stmt_level_tx = on` is rejected; statement-level rollback is not verified
+  with the shared transaction path.
+- With `edb_redwood_date = on`, EPAS creates a DATE column as TIMESTAMP(0), so
+  declared DATE columns are rejected. Declare TIMESTAMP(0) instead, or turn the
+  setting off for the Transform session.
+- `rebuildStructure` and tree steps are not supported yet.
+
+The container tests use upstream PostgreSQL with an EPAS JDBC identity; they do
+not exercise EPAS itself or its Oracle compatibility settings.
+
+## SAP HANA models {#sap-hana-models}
+
+SAP HANA 2.0 (`sqlapp-core-saphana`) runs VIEW, TABLE and INCREMENTAL models from
+the same command and Gradle task. SAP HANA Cloud is not resolved yet; its behavior
+is not verified. For the run, sqlapp turns off DDL auto-commit
+(`SET TRANSACTION AUTOCOMMIT DDL OFF`), so created outputs, ownership comments,
+rows, lineage and data tests commit or roll back as one transaction. The previous
+DDL auto-commit and lock wait timeout are restored after the commit or rollback.
+
+```yaml
+models:
+  - name: sales
+    schema: MART
+    materialized: incremental
+    storage: rowstore
+    columns:
+      - {name: id, type: BIGINT, notNull: true}
+      - {name: amount, type: DECIMAL(18,2)}
+    primaryKey: [id]
+    query: SELECT "id", "amount" FROM "RAW"."SALES"
+```
+
+- Outputs are column tables by default. `storage: rowstore` or `columnstore`
+  creates a row or column table; an existing table of the other store is refused.
+- Each output carries a comment such as `sqlapp-hana-transform:1 id=<hash>`, plus
+  the lineage fingerprint for incremental models. Relations without the marker, or
+  renamed or moved ones, are refused.
+- `AUTO` replaces rows with DELETE and INSERT; explicit `TRUNCATE` is also
+  supported and rolls back with the run. INCREMENTAL merges on the declared
+  primary key.
+- A run creates an `SQLAPP_TRANSFORM_LOCK` table once per output schema and locks
+  one row per output in one order, so sqlapp runs that write the same outputs
+  exclude each other; other writers are not blocked. The name is reserved.
+- `lockTimeout` sets the session lock wait timeout in milliseconds (3 seconds by
+  default). A HANA lock wait timeout or deadlock rolls back the whole transaction,
+  and the run fails.
+- Rows are staged in local temporary column tables. Values that would change when
+  cast to the output type are refused, including undeclared floating-point
+  `DECIMAL` columns and text whose trailing blanks HANA would ignore in a
+  comparison. Declare a precision for `DECIMAL` columns.
+- Changed columns or primary keys, views whose existing columns change, and
+  view/table kind changes are refused; `rebuildStructure` and tree steps are not
+  supported. Tables with incoming foreign keys, user triggers, system-versioning or
+  application-time periods, structured privilege checks, masked, generated,
+  identity or hidden columns, series data, schema flexibility or replication are
+  refused, as are calculation, column, parameterized or cached views.
+- Supported declared types: BOOLEAN, TINYINT, SMALLINT, INT, BIGINT, REAL, DOUBLE,
+  DECIMAL, NUMERIC, VARCHAR, NVARCHAR, VARBINARY, DATE, TIME, SECONDDATE and
+  TIMESTAMP. VIEW models need parameter-free SQL. Text model parameters hold at
+  most 5000 characters. Names are always quoted.
+- The evidence has no `transactionId`: SAP HANA keeps no lookup of a finished
+  transaction, so reconcile a lost commit acknowledgement manually.
+
+## Firebird models {#firebird-models}
+
+Firebird 3.0 and later (`sqlapp-core-firebird`) run VIEW, TABLE and INCREMENTAL
+models from the same command and Gradle task. Firebird commits DDL with its
+transaction, and a statement cannot use a table, view or column created earlier
+in the same transaction. The run therefore uses an auto-commit connection: each
+DDL statement commits, and the rows and incremental lineage of each model are
+published together in one model-owned DML transaction. A later model or data-test
+failure keeps the models published before it.
+
+- Firebird has no schemas: a model with `schema` is refused. The database default
+  character set must be UTF8.
+- Each output carries a comment such as `sqlapp-firebird-table:1 id=<hash> owner=<uuid>`
+  (`sqlapp-firebird-view:1 id=<hash>` for views). Relations without the marker,
+  or renamed ones, are refused. Incremental lineage is kept in the
+  `SQLAPP_TRANSFORM_STATE` table and changes with the rows; the name is reserved.
+- Firebird has no TRUNCATE. `AUTO` replaces rows with DELETE and INSERT; explicit
+  `TRUNCATE` is rejected. INCREMENTAL merges on the declared primary key.
+- `lockTimeout` is rejected: lock waits follow the Jaybird transaction parameters
+  of the connection (for example `isc_tpb_lock_timeout`). sqlapp takes no locks
+  between runs, so callers coordinate writers of the outputs.
+- Rows are staged in global temporary tables (`ON COMMIT PRESERVE ROWS`) whose rows
+  are private to the connection. The tables are dropped after each model.
+  Values that would change when cast to the output type are refused, including
+  text whose trailing blanks Firebird ignores in comparisons.
+- Because DDL cannot be rolled back, a view whose existing columns would change is
+  refused before `CREATE OR ALTER VIEW` runs; new trailing columns are allowed.
+  Changed table columns or primary keys and view/table kind changes are refused;
+  `rebuildStructure` and tree steps are not supported. Tables with user triggers,
+  incoming foreign keys, computed or identity columns, or an external file are
+  refused.
+- Supported declared types: BOOLEAN, SMALLINT, INT, BIGINT, REAL, DOUBLE, DECIMAL,
+  NUMERIC, CHAR, VARCHAR, VARBINARY, DATE, TIME and TIMESTAMP, plus TIME and
+  TIMESTAMP WITH TIME ZONE on Firebird 4.0 and later. Text and binary columns need
+  a length. Identifiers hold 31 bytes on Firebird 3.0 and 63 characters on 4.0 and
+  later. VIEW models need parameter-free SQL. Firebird cannot describe an untyped
+  parameter, so bound parameters are cast to a type taken from their value. Names
+  are always quoted.
+- A failed or uncertain publication raises `FirebirdModelPublicationException`
+  with its outcome; review the output and its lineage before retrying.
+
+The container tests run against Firebird 3.0.10, 4.0.2 and 5.0.
+
+## Informix models {#informix-models}
+
+IBM Informix 12.10 and later (`sqlapp-core-informix`) run VIEW, TABLE and
+INCREMENTAL models from the same command and Gradle task. In a logged database
+Informix DDL is transactional, so created outputs, ownership rows, rows, lineage
+and data tests commit or roll back as one transaction.
+
+- The database must be logged (`CREATE DATABASE ... WITH LOG`) and not MODE ANSI.
+  Connect with `DELIMIDENT=Y`, because every identifier is quoted, for example
+  `jdbc:informix-sqli://host:9088/mart:INFORMIXSERVER=informix;DELIMIDENT=Y`.
+- `schema` is the owner. Without it, outputs are owned by the connected user.
+  Table names are unique in an Informix database whatever their owner.
+- Informix has no object comments. Ownership and lineage are kept in the
+  `SQLAPP_TRANSFORM_STATE` table: one row per output with its name, the
+  `systables.tabid` sqlapp created and the incremental lineage. A relation
+  without a matching row is refused. The name is reserved.
+- The same rows are the run locks: a run locks one row per output in one order,
+  so sqlapp runs that write the same outputs exclude each other. Other writers are
+  not blocked. `lockTimeout` sets `SET LOCK MODE TO WAIT` in whole seconds
+  (3 by default); the previous lock mode is restored after the run.
+- `AUTO` replaces rows with DELETE and INSERT. Explicit `TRUNCATE` is rejected:
+  Informix allows no statement after TRUNCATE in a transaction. INCREMENTAL merges
+  on the declared primary key.
+- Rows are staged in temporary tables (`WITH NO LOG`). Values that would change
+  when cast to the output type are refused, including text Informix would
+  truncate and text whose trailing blanks it ignores in comparisons.
+- Informix has no `CREATE OR REPLACE VIEW`. A view is dropped and created again in
+  the run, with column names taken from the query. Its existing columns must stay
+  (new trailing columns are allowed), and its privileges are granted again.
+  Views with dependent views (DROP VIEW would drop them), column-level privileges,
+  or privileges granted by another user are refused.
+- Changed table columns or primary keys and view/table kind changes are refused;
+  `rebuildStructure` and tree steps are not supported. Tables with triggers,
+  incoming foreign keys, SERIAL columns, fragmentation or RAW (non-logging)
+  tables are refused.
+- Supported declared types: BOOLEAN, SMALLINT, INT, BIGINT, REAL, DOUBLE, DECIMAL,
+  NUMERIC, CHAR, VARCHAR (at most 255), LONGVARCHAR (`LVARCHAR`), NCHAR, NVARCHAR,
+  DATE, TIME, DATETIME and TIMESTAMP. Text columns need a length. A declared
+  `DECIMAL` without a scale gets scale 0, because Informix `DECIMAL(p)` is
+  floating point; undeclared floating-point decimal results are refused. VIEW
+  models need parameter-free SQL, and bound parameters are cast to a type taken
+  from their value. Identifiers hold 128 bytes.
+- Informix offers no lookup of a past transaction outcome, so evidence has no
+  `transactionId`; a lost commit acknowledgement must be reconciled manually.
+
+The container tests run against Informix 12.10.FC12, 14.10.FC9 and 15.0.1.0.3.
+
+## Vertica models {#vertica-models}
+
+Vertica 25.1 and later (`sqlapp-core-vertica`) run VIEW, TABLE and INCREMENTAL
+models from the same command and Gradle task. Vertica commits the open
+transaction with every DDL statement, so the run uses an auto-commit connection:
+each DDL statement commits, and the rows and incremental lineage of each model
+are published together in one model-owned DML transaction. A later model or
+data-test failure keeps the models published before it.
+
+- Without `schema`, outputs go to the current schema of the connection (the first
+  schema of its search path, for example `jdbc:vertica://host:5433/VMart?SearchPath=mart`).
+  Vertica compares names without case, also quoted ones: a model named `order`
+  refers to an existing `"Order"`.
+- Each output carries a comment such as `sqlapp-vertica-table:1 id=<hash> owner=<uuid>`
+  (`sqlapp-vertica-view:1 id=<hash>` for views). Relations without the marker,
+  or renamed ones, are refused. `CREATE OR REPLACE VIEW` drops the comment of a
+  view, so sqlapp writes the marker again after each replacement; if that fails,
+  the error names the `COMMENT ON VIEW` statement to run. Incremental lineage is
+  kept in a `SQLAPP_TRANSFORM_STATE` table in the schema of the output and changes
+  with the rows; the name is reserved.
+- `AUTO` replaces rows with DELETE and INSERT. Explicit `TRUNCATE` is rejected:
+  Vertica commits TRUNCATE at once, apart from the lineage. INCREMENTAL merges on
+  the declared primary key.
+- `lockTimeout` sets `ALTER SESSION SET LockTimeout` in whole seconds while each
+  model builds, and the session value is restored afterwards. Without it the
+  session value applies. sqlapp takes no locks between runs, so callers
+  coordinate writers of the outputs.
+- Rows are staged in local temporary tables (`ON COMMIT PRESERVE ROWS`), which
+  are dropped after each model. Values that would change when cast to the output
+  type are refused, including text Vertica would truncate and numbers or times it
+  would round.
+- Because DDL cannot be rolled back, a view whose existing columns would change is
+  refused before `CREATE OR REPLACE VIEW` runs; new trailing columns are allowed.
+  Its grants are kept. A compatible table keeps its projections, grants and
+  dependent views. Changed table columns or primary keys and view/table kind
+  changes are refused; `rebuildStructure` and tree steps are not supported.
+  Temporary, flex and external tables, tables with immutable rows, live aggregate
+  projections, identity or AUTO_INCREMENT columns, SET USING or DEFAULT USING
+  columns, incoming foreign keys or access policies are refused.
+- Supported declared types: BOOLEAN, TINYINT, SMALLINT, INT, BIGINT (all stored as
+  Vertica's 64-bit INTEGER), REAL, FLOAT, DOUBLE (stored as DOUBLE PRECISION),
+  DECIMAL, NUMERIC, CHAR, VARCHAR and BINARY, VARBINARY (at most 65000 bytes),
+  LONGVARCHAR, LONGVARBINARY, DATE, TIME, TIMESTAMP and TIME and TIMESTAMP WITH
+  TIME ZONE. Text and binary lengths are bytes and must be declared. Convert UUID
+  values to text in the model SELECT.
+  Identifiers hold 128 bytes. VIEW models need parameter-free SQL. Vertica cannot
+  describe an untyped parameter, so bound parameters are cast to a type taken
+  from their value. Names are always quoted.
+- A failed or uncertain publication raises `VerticaModelPublicationException`
+  with its outcome; review the output and its lineage before retrying.
+
+The container tests run against Vertica 25.1.0. Earlier Vertica versions are
+refused, because no public image of them is available to test against.
+
+## SAP ASE models {#sap-ase-models}
+
+SAP ASE 16.0 and later (`sqlapp-core-sybase`) run VIEW, TABLE and INCREMENTAL
+models from the same command and Gradle task. ASE rolls back DDL only when the
+database option `ddl in tran` is set, so the run uses an auto-commit connection:
+each DDL statement commits, and the rows, ownership record and incremental
+lineage of each model are published together in one model-owned DML
+transaction. A later model or data-test failure keeps the models published
+before it.
+
+- Outputs are tables and views of the connected user in the current database of
+  the connection, for example `jdbc:jtds:sybase://host:5000/mart`. A model with
+  `schema` is refused, and so is `tempdb`.
+- ASE has no table comments. Ownership and lineage are kept in the
+  `SQLAPP_TRANSFORM_STATE` table: one row per output with its name, the
+  `sysobjects.id` sqlapp created, its kind and the incremental lineage. A relation
+  without a matching row is refused, also one dropped and created again outside
+  sqlapp, because it gets a new id. The name is reserved.
+- `AUTO` replaces rows with DELETE and INSERT. Explicit `TRUNCATE` is rejected.
+  INCREMENTAL merges on the declared primary key.
+- `lockTimeout` sets `set lock wait` in whole seconds for the run, and the session
+  value is restored afterwards. sqlapp takes no locks between runs, so callers
+  coordinate writers of the outputs.
+- The model SELECT runs once, as a derived table, into a session temporary table
+  (`#...`), so it cannot end with ORDER BY; outputs keep no row order. The table
+  is dropped after each model. Values that would change when cast to the output
+  type are refused, including text ASE would truncate and decimals it would round.
+  ASE removes trailing blanks from VARCHAR and trailing zero bytes from VARBINARY
+  values when it stores them; such values are refused too. Trim them or convert
+  them to CHAR or BINARY in the model SELECT.
+- Because DDL cannot be rolled back, a view whose existing columns would change is
+  refused before `CREATE OR REPLACE VIEW` runs; new trailing columns are allowed.
+  A replaced view keeps its object id. A compatible table keeps its
+  indexes, grants and dependent views. Changed table columns or primary keys and
+  view/table kind changes are refused; `rebuildStructure` and tree steps are not
+  supported. Tables with triggers, incoming foreign keys, or identity or computed
+  columns are refused.
+- Supported declared types: BOOLEAN (`BIT`, which ASE keeps NOT NULL, so a
+  declared BOOLEAN column must be `notNull`), TINYINT, SMALLINT, INT, BIGINT and
+  their unsigned forms, REAL, FLOAT, DOUBLE, DECIMAL, NUMERIC, MONEY, SMALLMONEY,
+  CHAR, VARCHAR, NCHAR, NVARCHAR, BINARY, VARBINARY, DATE, TIME (`TIME`, or
+  `BIGTIME` with more than 3 fractional digits), DATETIME, SMALLDATETIME and
+  TIMESTAMP (`BIGDATETIME`). Text and binary columns need a length. Undeclared
+  columns keep the exact ASE type of the result, such as `UNIVARCHAR` or
+  `BIGTIME`. Identifiers hold 255 characters and must not contain brackets. VIEW
+  models need parameter-free SQL, and bound parameters are cast to a type taken
+  from their value.
+- A failed or uncertain publication raises `SybaseModelPublicationException`
+  with its outcome; review the output and its ownership record before retrying.
+
+The container tests run against SAP ASE 16.0 SP03 with jTDS 1.3.1. Earlier ASE
+versions are refused, because they have no `CREATE OR REPLACE VIEW`.
+
+## Cloud Spanner models {#cloud-spanner-models}
+
+Cloud Spanner GoogleSQL databases (`sqlapp-core-spanner`) run VIEW, TABLE and
+INCREMENTAL models from the same command and Gradle task. Spanner runs DDL
+outside transactions, so the run uses an auto-commit connection: sqlapp creates
+an output first, then publishes its rows, its ownership record and its
+incremental lineage in one read-write transaction per model. A later model or
+data-test failure keeps the models published before it.
+
+- Outputs live in the default schema of the database in the JDBC URL. A model
+  with `schema` is refused, and so are databases that use the PostgreSQL
+  interface. Names are case-insensitive, hold 128 characters and must not
+  contain backquotes.
+- Spanner has no comments and no object ids. Ownership and lineage are kept in
+  the `SQLAPP_TRANSFORM_STATE` table, which holds one row per output. Every table
+  that sqlapp creates also gets one `HIDDEN` column named after a creation
+  token that the row records. It is `SQLAPP_ROW_<token>`, a generated UUID key,
+  when the model has no primary key, and `SQLAPP_TABLE_<token>` otherwise.
+  `SELECT *` does not return it. A table without a matching row is refused, and
+  so is one dropped and created again outside sqlapp. A view has no such column,
+  so a view is owned by its row alone. These names are reserved.
+- Spanner has no temporary tables. A TABLE build deletes the rows and runs the
+  model query once, in an `INSERT ... SELECT` within the same transaction.
+  INCREMENTAL merges with `INSERT OR UPDATE` on the declared primary key. The
+  rows are therefore never staged. Explicit `TRUNCATE` and `lockTimeout` are
+  rejected, because Spanner aborts and retries conflicting transactions instead
+  of waiting for locks. sqlapp takes no locks between runs.
+- **Mutation limit.** Spanner commits at most 80,000 mutations in one
+  transaction, secondary indexes included. sqlapp estimates the mutations of each
+  build from the rows it deleted and wrote. Each deleted row counts once, plus
+  once per secondary index. Each written row counts its columns, plus the key
+  and stored columns of each index. When the estimate exceeds the limit, sqlapp
+  refuses the build and rolls the transaction back. It never splits a model over
+  several commits. Reduce the rows, columns or indexes of one build, or split the
+  model. A new table whose first build fails is dropped again.
+- Values that would change in the conversion to a declared type stop the
+  transaction with `ERROR()`, for example rounded NUMERIC scale, out-of-range
+  INT or a FLOAT64 that NUMERIC would round. Spanner refuses text and bytes
+  longer than the column, NULL in NOT NULL columns and duplicate keys itself.
+  The query may evaluate a volatile expression again inside such a check.
+- Spanner resolves view queries in strict name resolution mode, so every column
+  in a VIEW model must be qualified with its table or alias, such as `t.id`.
+  Views are created with `SQL SECURITY INVOKER`. Because DDL cannot be rolled
+  back, a view whose existing columns would change is refused before
+  `CREATE OR REPLACE VIEW` runs; new trailing columns are allowed. VIEW models
+  need parameter-free SQL.
+- Changed table columns or primary keys and view/table kind changes are refused;
+  `rebuildStructure` and tree steps are not supported. Interleaved tables, tables
+  with interleaved children, incoming foreign keys, row deletion policies, or
+  generated or identity columns are refused.
+- Supported declared types: BOOLEAN (`BOOL`), TINYINT, SMALLINT, INT and BIGINT
+  (`INT64`, range-checked), REAL (`FLOAT32`), FLOAT and DOUBLE (`FLOAT64`),
+  DECIMAL and NUMERIC (`NUMERIC`, at most 29 digits before and 9 after the decimal
+  point), VARCHAR and NVARCHAR (`STRING`), VARBINARY (`BYTES`), DATE, TIMESTAMP and
+  JSON, which cannot be a key. Undeclared columns are nullable and keep the
+  Spanner type of the result; STRING and BYTES become `STRING(MAX)` and
+  `BYTES(MAX)`. ARRAY, STRUCT and other types are refused. Bound parameters are
+  cast to a type taken from their value.
+- A failed or uncertain publication raises `SpannerModelPublicationException`
+  with its outcome; review the output and its ownership record before retrying.
+
+The container tests run against the Cloud Spanner emulator only. The emulator does not
+enforce the mutation limit, and it runs one read-write transaction at a time; the
+limit and the count of index mutations follow the Spanner documentation but are
+not verified against the service.
+
+## Databricks models {#databricks-models}
+
+Databricks Runtime 13.3 and later and Databricks SQL warehouses
+(`sqlapp-core-databricks`) run VIEW, TABLE and INCREMENTAL models on Unity
+Catalog Delta tables from the same command and Gradle task. Ordinary Delta
+tables have no transactions across statements, so the run uses an auto-commit
+connection and publishes each model with one statement, which Delta commits
+atomically. A later model or data-test failure keeps the models published
+before it.
+
+- Outputs are created in the current catalog, in the model `schema` or the
+  current schema of the connection. Names are case-insensitive.
+- Ownership and incremental lineage are kept in the comment of the output, which
+  starts with `sqlapp-transform:1:`. A relation without it is refused. sqlapp
+  replaces the comment of the outputs it manages.
+- A new table without declared columns is created with
+  `CREATE TABLE ... AS SELECT`. A new table with declared columns is created
+  first and dropped again when its first build fails. An existing table is
+  replaced with one `INSERT OVERWRITE`, which keeps its grants, properties,
+  constraints and history.
+  INCREMENTAL merges with one `MERGE` on the declared primary key. Explicit
+  `DELETE` and `TRUNCATE` replacement and `lockTimeout` are rejected; a
+  conflicting Delta commit fails instead of waiting. sqlapp takes no locks
+  between runs, so callers coordinate writers of the outputs.
+- Delta rounds decimals and truncates fractions when it stores a value in a
+  narrower column. sqlapp converts every declared column in the statement and
+  stops it with `raise_error` when converting back does not give the original
+  value, or when text or binary values are longer than the declared length.
+  Primary keys are informational in Unity Catalog, so duplicate keys stop the
+  statement too. NULL in a NOT NULL column is refused by Delta. The query may
+  evaluate a volatile expression again inside such a check.
+- A full refresh of an incremental table clears its lineage first and records the
+  new lineage after the rows are published. A failure in between keeps the rows
+  and leaves a table that the next incremental run refuses until a full refresh
+  succeeds.
+- Databricks resolves view columns when a view is read, so replacing a view that
+  changes its existing columns would break dependent views without an error. Such
+  a view is refused before `CREATE OR REPLACE VIEW` runs; new trailing columns are
+  allowed. VIEW models need parameter-free SQL.
+- Changed table columns and view/table kind changes are refused;
+  `rebuildStructure` and tree steps are not supported. Non-Delta tables,
+  materialized views, streaming tables, and tables with identity or generated
+  columns are refused.
+- Supported declared types: BOOLEAN, TINYINT, SMALLINT, INT, BIGINT, REAL
+  (`FLOAT`), FLOAT and DOUBLE (`DOUBLE`), DECIMAL and NUMERIC (`DECIMAL`, default
+  precision 10 and scale 0), VARCHAR, NVARCHAR, CLOB and NCLOB (`STRING`, with the
+  declared length checked), VARBINARY, BINARY and BLOB (`BINARY`), DATE,
+  TIMESTAMP (`TIMESTAMP_NTZ`) and TIMESTAMP WITH TIME ZONE (`TIMESTAMP`).
+  Undeclared columns keep the type of the query result. Bound parameters are cast
+  to a type taken from their value.
+- A statement that fails without an answer from the server, for example on a lost
+  connection or a timeout, may have committed. It raises
+  `DatabricksModelPublicationException` with outcome `COMMIT_UNCERTAIN`. A
+  lineage comment that could not be written after the rows were published raises
+  outcome `PUBLISHED_CLEANUP_FAILED`. Review the output before retrying.
+
+The live tests run against a Databricks SQL serverless warehouse (DBSQL
+2026.49), each in a new disposable schema; see the module README.

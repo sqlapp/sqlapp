@@ -8,7 +8,7 @@ registrations and SQL builders are reused; bulk row mapping is shared in its
 
 ## Use
 
-Add `com.sqlapp:sqlapp-core-db2-i` with the same version as the other sqlapp
+Add `dev.sqlapp:sqlapp-core-db2-i` with the same version as the other sqlapp
 artifacts. JDBC connections are resolved automatically using product metadata;
 DRDA product-version prefixes DSN (z/OS) and QSQ (IBM i) distinguish ambiguous
 `DB2` names. Offline, use the explicit product name and supported version:
@@ -109,7 +109,7 @@ the executing principal and does not impersonate the original grantor. Effective
 rights from groups, ownership, special authorities or authorization lists are
 not inferred. These readers do not cover every object/system privilege.
 
-The shared Schema XML writer now preserves `hierachy=false` for object privileges.
+The shared Schema XML writer now preserves `hierarchy=false` for object privileges.
 The legacy default for XML without that attribute remains unchanged.
 
 ## Schema privileges
@@ -192,7 +192,7 @@ require explicit resolution before SQL generation. SYSROUTINEAUTH.GRANTOR is
 reserved and remains null. The executing principal issues generated grants;
 effective rights from group profiles and special authority are not inferred.
 
-The shared RoutinePrivilege XML writer now preserves explicit `hierachy=false`
+The shared RoutinePrivilege XML writer now preserves explicit `hierarchy=false`
 and a specific name equal to the ordinary name. Legacy XML without a hierarchy
 attribute keeps its existing default; no public API or configuration is changed.
 
@@ -291,7 +291,7 @@ These additions keep the bulk-query design: tables still load in six queries
 (partitions and temporal state are joined into the table query), and a full
 schema read adds one mask query and one row-permission query per schema.
 Each attribute is stored in the shared Schema model where one exists
-(`Index.where`, `Index.includes`, `ReferenceColumn.statement`,
+(`Index.where`, `Index.includedColumns`, `ReferenceColumn.statement`,
 `Table.partitioning`, `Table.temporalPeriods`, `Table.systemVersioning`,
 `Schema.masks`) and otherwise in documented specifics
 (`Db2HostIndexes`, `Db2HostTables`). All of it survives XML and clone.

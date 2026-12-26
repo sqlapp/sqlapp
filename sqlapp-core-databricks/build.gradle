@@ -1,4 +1,4 @@
-plugins { id 'com.sqlapp.maven-deploy' }
+plugins { id 'dev.sqlapp.maven-deploy' }
 dependencies {
  implementation project(':sqlapp-core')
  testImplementation project(':sqlapp-core-test')
@@ -18,7 +18,9 @@ configurations {
 }
 dependencies {
  // Consumers continue to supply their driver; this is only for authorized live tests.
- integrationTestRuntimeOnly 'com.databricks:databricks-jdbc:3.3.3'
+ integrationTestRuntimeOnly 'com.databricks:databricks-jdbc:3.5.0'
+ // sqlapp-jdbc client checks on a live warehouse; test scope only.
+ integrationTestImplementation project(':sqlapp-jdbc')
 }
 tasks.register('integrationTest', Test) {
  group = 'verification'

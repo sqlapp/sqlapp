@@ -28,8 +28,13 @@ In particular, UNITEXT and unsigned integer coverage assumes ASE 15 or later.
   recognized. Generic ANY_DATA/VARIANT DDL now fails with an actionable error;
   select a concrete Schema type or an explicit domain instead.
 - Numeric/integer IDENTITY declarations recognize separating whitespace and
-  lowercase keywords. Portable temporal TIMESTAMP remains DATETIME; native ASE
-  TIMESTAMP remains the distinct ROWVERSION model.
+  lowercase keywords. Native ASE TIMESTAMP remains the distinct ROWVERSION model.
+- DATE and TIME use the ASE types of the same names. TIME keeps 1/300 second;
+  a TIME with more than 3 fractional digits, or the native name BIGTIME, emits
+  BIGTIME. Portable TIMESTAMP emits BIGDATETIME (microseconds, ASE 15.5 and
+  later); DATETIME and SMALLDATETIME keep their ASE spellings. Catalog byte
+  widths of these types become fractional digits: TIME 3, BIGTIME and
+  BIGDATETIME 6.
 
 ## Metadata and compatibility
 
@@ -46,8 +51,7 @@ their bulk queries. Existing method signatures and Schema XML formats remain
 available; type classifications, defaults and generated type spellings change as
 described above. Previously saved Schema models are not automatically rewritten.
 
-This does not expand support for DATE/TIME/BIGTIME/BIGDATETIME or introduce
-version-specific resolver classes. Target page-size-specific character limits
+This does not introduce version-specific resolver classes. Target page-size-specific character limits
 and live server/JDBC compatibility remain outside this offline review.
 
 ## Tests

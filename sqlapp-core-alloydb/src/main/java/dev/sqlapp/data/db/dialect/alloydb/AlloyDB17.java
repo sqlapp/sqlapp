@@ -1,0 +1,45 @@
+/* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
+package dev.sqlapp.data.db.dialect.alloydb;
+
+import dev.sqlapp.data.db.dialect.postgres.Postgres170;
+
+/** AlloyDB PostgreSQL 17 engine baseline. */
+public class AlloyDB17 extends Postgres170 implements AlloyDB {
+	private static final long serialVersionUID = 1L;
+
+	/** Creates the PostgreSQL 17 compatible dialect. */
+	public AlloyDB17() {
+		super(() -> null);
+	}
+
+	@Override
+	public String getProductName() {
+		return "AlloyDB";
+	}
+
+	@Override
+	public String getSimpleName() {
+		return "alloydb";
+	}
+
+	@Override
+	public dev.sqlapp.data.db.metadata.CatalogReader getCatalogReader() {
+		return new dev.sqlapp.data.db.dialect.alloydb.metadata.AlloyDB17CatalogReader(this);
+	}
+
+	@Override
+	public dev.sqlapp.data.db.sql.SqlFactoryRegistry createSqlFactoryRegistry() {
+		return new dev.sqlapp.data.db.dialect.alloydb.sql.AlloyDB17SqlFactoryRegistry(this);
+	}
+
+	/**
+	 * Partition maintenance support reusing PostgreSQL 17 behavior. Verified on
+	 * AlloyDB Omni 17 ({@code google/alloydbomni:17.9.0}); managed Google Cloud
+	 * AlloyDB remains unverified.
+	 */
+	@Override
+	protected boolean supportsPartitionMaintenance() {
+		return true;
+	}
+
+}

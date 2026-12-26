@@ -20,7 +20,6 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 | [開発](development/README.md) | アーキテクチャ、ビルド、ロードマップ、DB検証 |
 
 互換性、依存関係、ログ、アップグレードの共通資料はドキュメントのルートにあります。
-旧ページのパスにも現在のガイドへのリンクを残しています。
 
 ## ここからはじめる {#start-here}
 
@@ -35,10 +34,13 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 | Gradleにタスクを追加する | [Gradle Plugin入門](gradle-plugin/getting-started.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
 | スキーマ変更を適用する前に、データ損失や失敗のリスクを確認する | [DDL リスク診断](gradle-plugin/ddl-risk-diagnostics.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
 | DB が Schema XML とまだ一致しているかを確認する | [スキーマドリフトの一致検査](gradle-plugin/schema-drift.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
+| 枯渇しそうなシーケンスや使えない索引を稼働中の DB から見つける | [データベースの健全性検査](gradle-plugin/database-health.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
+| 重複、冗長、未使用の索引を稼働中の DB から見つける | [索引の利用状況レポート](gradle-plugin/index-usage.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
 | スキーマの変更を空の使い捨ての DB で先に試す | [DDL リハーサル](gradle-plugin/ddl-rehearsal.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
 | 診断の結果を CI でプルリクエストに表示する | [CI 向けの SARIF レポート](gradle-plugin/ci-sarif.md) | [DDL リスク診断](gradle-plugin/ddl-risk-diagnostics.md) |
 | 日付パーティションを前もって作成しておく | [パーティションの保守](gradle-plugin/partition-maintenance.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
 | 関連サンプルを実行する | [実行可能なGradleサンプル対応表](gradle-plugin/example-project.md) | [`sqlapp-gradle-example`](../examples/gradle/README.md) |
+| Claude Code や Codex などの AI エージェントに sqlapp のタスクを任せる | [AIコーディングエージェントで使う](getting-started/ai-agents.md) | [Gradle Plugin入門](gradle-plugin/getting-started.md) |
 | JavaからSchemaモデル・SQL APIを使う | [Java API入門](getting-started/java-api.md) | [配布成果物](artifacts.md) |
 | Mavenにライブラリを追加する | [Maven入門](getting-started/maven.md) | [Java API入門](getting-started/java-api.md) |
 | DialectとJDBCドライバーを選ぶ | [配布成果物](artifacts.md) | [Compatibility Matrix](compatibility.md) |
@@ -52,7 +54,7 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 
 ## Gradle Plugin {#gradle-plugin}
 
-[Gradle Pluginタスクガイド](gradle-plugin/README.md)は`com.sqlapp.db`の全体索引です。
+[Gradle Pluginタスクガイド](gradle-plugin/README.md)は`dev.sqlapp.db`の全体索引です。
 目的別の資料は次のとおりです。
 
 - [入門](gradle-plugin/getting-started.md)：適用、ランタイム依存関係、DataSource、Schema XML出力、HTML生成。

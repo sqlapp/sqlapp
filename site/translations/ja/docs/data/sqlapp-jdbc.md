@@ -75,7 +75,57 @@ list、count、streamはそれぞれ別のSQLです。結果の一貫性が必�
 `fetchSize(rows)` で変更できます。これはドライバーへのヒントで、行数の上限ではありません。
 `optional()` と `single()` は、`fetchSize` を指定しない限りドライバーの既定値を使います。
 
+## ステートメントのタイムアウト {#statement-timeouts}
+
+`Builder.queryTimeout(10)` でクライアント全体のJDBCステートメントの秒数上限を指定します。
+0はクライアントの上限なしです。クライアント、SQL・callの個別指定、外部トランザクションの残り時間のうち、
+正の最短値を適用します。外部の期限はStatement生成前と各実行の直前に再評価し、バッチも実行のたびに確認します。
+期限切れなら次のStatementの生成・実行前に失敗します。Spring連携では接続プロバイダーから
+トランザクションの残り時間が自動的に渡されます。
+
+対象はクエリ、件数取得、ストリーミング文の実行、call、Entityのfind・書き込み、ツリー、
+Java一括入力、File Import/Exportです。クライアントの上限も外部の期限もない場合、
+ドライバーの接続とStatementにタイムアウト処理を追加しません。
+
+ステートメントの上限が1つでもあると、ネイティブ転送は使いません。`Builder.queryTimeout(...)` が0より大きい場合や、
+`@Transactional(timeout = 30)` のように期限付きのトランザクション内では、File ImportとJava一括入力は
+ステージングへのロードも含め、PostgreSQLの `COPY` などのネイティブ転送APIの代わりにJDBCバッチを使います。
+これらのAPIはステートメントのタイムアウトで打ち切れないためです。経路の変更は結果の診断情報に記録します。
+大量の入力ではロードが大幅に遅くなることがあります。ネイティブ転送を文ごとの上限より優先する場合は、
+`queryTimeout` を設定しない別のクライアントを使い、タイムアウト付きのトランザクションの外で実行してください。
+
+この上限は文ごとであり、ファイル全体、コールバック、ストリーム消費、接続取得、JDBCメタデータ、
+コミット、ロールバックの期限ではありません。中断やフェッチの動作はドライバーに依存します。自動再試行は追加しません。
+
 ## パラメーター {#parameters}
+
+Map の名前付きエントリーには `param(map)` または `params(map)` を、record、JavaBean の getter、public インスタンスフィールドには
+`param(condition)` または `params(condition)` を使います。
+値はメソッド呼び出し時に null も含めて読み取ります。Map に存在しないキーは未指定のままです。
+getter はフィールドより優先し、継承した getter と public フィールドも対象に含め、static メンバーは除外します。
+名前はそのまま使用し、エンティティの列アノテーションや再帰的な展開は適用しません。
+同名の値は後の指定で上書きします。入力自体が null、Map のキーが文字列以外または null、
+プロパティの読み取り失敗、読み取り可能なプロパティのないオブジェクトは、その場でエラーになります。
+これらのメソッドは `SqlStatement` と `SqlCall` の両方で利用できます。
+
+```java
+class Condition {
+    public String departmentId;
+}
+var query = jdbc.sql(sql)
+    .param(new Condition())
+    .query(EmployeeSummary.class);
+
+var parameters = new HashMap<String, Object>();
+parameters.put("departmentId", null);
+var sameQuery = jdbc.sql(sql)
+    .param(parameters)
+    .query(EmployeeSummary.class);
+```
+
+この例では `departmentId` に明示的に null を指定するため、部署条件は除外されます。
+`Map.of()` は null を格納できません。null を明示的に指定する場合は、それを許容する Map を使ってください。
+
 
 - 参照されるパラメーターはすべて指定する必要があります。`/*if*/` 条件だけで使うものも含みます。
   `null` も指定された値として扱います。指定がない名前は失敗し、
@@ -243,8 +293,32 @@ UNION/UNION ALL の意味は保たれ、1行を返す集約クエリーは1件�
 CockroachDB 25.4、YugabyteDB、Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、
 Informix 14.10、SAP HANA 2.0 です。
 
-CTE、複数文、`SELECT ... INTO`、ロックや `FOR` 句、オプティマイザーヒント、射影の名前の重複、
-括弧などの不整合があるSQLは、SQLを実行する前に自動変換を拒否します。理由は
+先頭の `WITH` 句は件数SQLの先頭に残し、本体のクエリーだけを包みます。そのため、導出表の中に
+`WITH` を書けない SQL Server でも有効なSQLになります。
+
+```sql
+WITH staff AS (SELECT employee_id FROM employee WHERE department_id = ?)
+SELECT COUNT(*) FROM (
+SELECT employee_id FROM staff
+) sqlapp_count
+```
+
+自動で認識するのは
+`WITH [RECURSIVE] name [(columns)] AS [[NOT] MATERIALIZED] (query), ...` の形です。
+`SEARCH` 句や `CYCLE` 句、Oracle の `WITH FUNCTION` などそれ以外の形では、本体のクエリーの前に
+コメント `/*%count*/` を書きます。その前の部分はそのまま残ります。このコメント自体は件数SQLから
+除かれ、`list()` やSQLクライアントでは何もしません。
+
+```sql
+WITH RECURSIVE tree (id, parent_id) AS (...) SEARCH DEPTH FIRST BY id SET ordinal
+/*%count*/
+SELECT id FROM tree ORDER BY ordinal
+```
+
+挿入・更新・削除・マージを行うCTE（件数取得で再実行されるため）、分離できない `WITH` 句、
+位置が誤っているか重複した `/*%count*/`、複数文、`SELECT ... INTO`、ロックや `FOR` 句、
+オプティマイザーヒント、射影の名前の重複、括弧などの不整合があるSQLは、SQLを実行する前に
+自動変換を拒否します。理由は
 `CountQueryException#getStructure()` で分かります。その場合は完全な件数SQLを指定します。
 指定した件数SQLが優先され、同じパラメーターを使います。`list()` と `stream()` は検索SQLのままです。
 
@@ -535,8 +609,14 @@ try (Stream<EmployeeSummary> rows = jdbc.sqlResource("employee/search.sql")
 | Oracle | 前方専用フェッチ |
 | H2、HSQLDB、その他 | 遅延マッピング。ドライバー側のバッファ量の上限は保証しない |
 
-これらのモードはドライバーのドキュメントに従っています。ストリーミングの結果は、H2、HSQLDB、PostgreSQL 17、
-MySQL 8.4（カーソルフェッチ）、Oracle 23ai、SQL Server 2022でテストしています。ドライバーのメモリ使用量は測定していません。
+これらのモードはドライバーのドキュメントに従っています。ストリーミングの結果はH2とHSQLDBでテストしています。
+さらに2026-12-26に、ストリームを開いている間のヒープ使用量を測定しました（`StreamingRetrievalTests`）。
+約15 MiBの64,000行をフェッチサイズ500で、PostgreSQL 17、MySQL 8.4（カーソルフェッチ）、TiDB、
+MariaDB 11.8、CockroachDB 25.4、YugabyteDB、Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、
+Informix 14.10、SAP HANA 2.0、SQLite、DuckDBでストリーミングしました。最初の1,000行を読んだ時点で、
+どのDBもヒープ使用量は1 MiB未満でした。同じ行を `list()` で読むと約20 MiBです。「その他」の行のドライバーについては、
+これはそのドライバーのバージョンと設定での測定値であり、ドキュメントで保証された性質ではありません。そのため
+`boundedBufferingVerified()` は `false` のままです。
 
 ## オブジェクトの書き込み {#writing-objects}
 
@@ -559,8 +639,10 @@ JavaのプロパティからDBの型やキーを推測せず、DDLやDMLも実�
 メタデータの読み取り権限が必要です。リーダーの未対応、テーブルの不存在や曖昧さ、取得失敗はクライアント構築を失敗させます。
 
 マッピングは1回だけコンパイルして検証します。その後の操作とトランザクション用クライアントは同じスナップショットを
-再利用するため、DBの定義を変更した場合はクライアントを作り直してください。取得した接続は解放し、借用接続の
-トランザクションは変更も終了もしません。対応状況とメタデータの完全性は既存リーダーに依存し、
+再利用するため、DBの定義を変更した場合はクライアントを作り直してください。
+明示したSchemaオブジェクトはコピーせず共有します。クライアントの構築後、その利用中は、渡したカタログ、
+スキーマ、テーブルとその配下のオブジェクトを変更しないでください。これはクライアントの不変性とスレッド安全性の前提です。
+取得した接続は解放し、借用接続のトランザクションは変更も終了もしません。対応状況とメタデータの完全性は既存リーダーに依存し、
 自動取得はH2とHSQLDBでテストしています。
 
 オフラインやアプリケーション管理のSchemaを使う場合は、Schema XMLやエクスポートなどから明示的に渡します。
@@ -583,6 +665,21 @@ var jdbc = SqlappJdbcClient.builder(dataSource)
 生成する値として扱い、それ以外の生成列は `@DbGenerated` で示します。プログラムで指定する場合は
 `EntityMapping.of(Employee.class).table("staff").column("name",
 "staff_name")` を使い、アノテーションより優先されます。
+
+### デプロイ済みアプリのスキーマ変更 {#schema-changes-in-deployed-applications}
+
+コンパイルしたSchemaスナップショットは自動更新しません。既存のJava型がマッピングしない列を追加しただけでは、
+クライアントを再生成する前も後も、update、merge、ツリー挿入、セッション更新を妨げません。
+挿入ではその列を省略するため、必須値が不足するとDBが拒否する場合があります。カスタムのセッションSELECTには、
+マッピング済みの更新列、主キー、親関係のキーが必要ですが、無関係な未マッピング列は不要です。
+
+ローリングデプロイでは、まず互換性のあるnull許容列やデフォルト付き列を追加し、それを使うアプリをデプロイします。
+古い列の削除やリネームは、旧インスタンスがすべて利用を終えてから行います。必須列を追加する前に、
+旧アプリ、デフォルト、トリガーのいずれかが値を供給できるようにしてください。マッピング済み列がなければ、
+自動取得時のbuildで失敗します。稼働中のクライアントはSQL実行時に失敗する場合があります。
+マッピング、型、キーを意図的に変更する場合は再生成し、明示Schemaもアプリと同期させます。
+列を追加しても旧Javaクラスが自動的にその列を扱うことはありません。アプリのクエリではSELECT列を明示し、
+リクエストの部分更新では更新列を指定し、同時編集にはバージョンのプロパティを使ってください。
 
 ### 主キーによる読み取り {#reading-by-primary-key}
 
@@ -635,8 +732,8 @@ nullのプロパティはSQLのNULLを挿入します。代わりに列のデフ
 ### 更新と削除 {#update-and-delete}
 
 `update(entity)` は、マッピングしたキー以外のすべての列をnullも含めて書き込む全状態の更新で、
-主キーのすべての列で行を特定します。差分更新ではなく、マッピングしていない書き込み可能な列がある場合は
-拒否します。指定したプロパティだけを書き込むには `updateColumns(entity, "name")` を使います。
+主キーのすべての列で行を特定します。差分更新ではありません。マッピングしていない列は、
+DBが管理する監査列も含めて変更しません。指定したプロパティだけを書き込むには `updateColumns(entity, "name")` を使います。
 `delete(entity)` は主キーで行を特定します。キーの一部がnullの場合は、SQLを実行する前に失敗します。
 主キーの変更はサポートしません。集合に対する更新や削除には[SQL](#updating-with-sql)を、
 同時更新の検出には[バージョンのプロパティ](#optimistic-locking)を使ってください。
@@ -695,6 +792,99 @@ try {
 自分で書いたSQLでは、バージョンの検査と加算もSQLに書く必要があります。Springでは、競合は
 `OptimisticLockingFailureException` になります。
 
+### 監査値 {#audit-values}
+
+行をいつ、誰が書き込んだかを記録するプロパティに注釈を付けます。クライアントは `insert`、`update` と
+それぞれのバッチ版で値を設定します。
+
+```java
+public class Employee {
+    @DbId
+    private Long id;
+    private String name;
+    @DbCreatedAt
+    private LocalDateTime createdAt;
+    @DbUpdatedAt
+    private LocalDateTime updatedAt;
+    @DbCreatedBy
+    private String createdBy;
+    @DbUpdatedBy
+    private String updatedBy;
+    // getters and setters
+}
+
+SqlappJdbcClient jdbc = SqlappJdbcClient.builder(dataSource)
+        .auditClock(Clock.system(ZoneId.of("Asia/Tokyo")))
+        .auditActorProvider(() -> currentUser.id())
+        .register(Employee.class)
+        .build();
+```
+
+注釈を使わない場合は `EntityMapping.createdAt("createdAt")`、`updatedAt(...)`、`createdBy(...)`、
+`updatedBy(...)` を使います。プログラムで指定した役割は、その役割の注釈より優先します。1つの型が持てるのは
+役割ごとに1つのプロパティだけで、1つのプロパティが持てる役割も1つだけです。
+
+| 操作 | `@DbCreatedAt`、`@DbCreatedBy` | `@DbUpdatedAt`、`@DbUpdatedBy` |
+|---|---|---|
+| `insert`、`batchInsert` | プロパティがnullのときだけ設定します | 常に設定します |
+| `update`、`updateColumns`、`batchUpdate` | SETに含めず、保存済みの値を残します | 常に設定します。`updateColumns` で指定しなくても設定します |
+| `delete`、`batchDelete` | 設定しません | 設定しません |
+| `merge`、`insertNotExists` とそのバッチ版 | 拒否します | 拒否します |
+
+1回の呼び出しでは、すべての入力に同じ時刻と同じ実行者を使います。時計と提供関数は、値が必要な入力が
+あるときだけ呼び出すので、削除ではどちらも呼び出しません。時刻の型は `Instant`、`OffsetDateTime`、
+`LocalDateTime` です。ローカル時刻とオフセット付き時刻には時計のタイムゾーンを使います。既定の
+`Clock.systemDefaultZone()` はJVMのタイムゾーンを使うので、ホストによって値が変わることがあります。
+`LocalDateTime` は `TIMESTAMP` 列に、ほかの2つは `TIMESTAMP WITH TIME ZONE` 列に対応付けます。
+時刻は列の小数秒の桁数（Schemaの値、なければ方言の既定値）に四捨五入し、繰り上がりは次の秒に進めます。
+これにより、設定した値と保存される値が一致します。この時刻はクライアントの時刻で、コミット時刻では
+ありません。実行者の型は `String`、`UUID`、`Byte`、`Short`、`Integer`、`Long`、`BigInteger`、
+`BigDecimal` で、提供関数の値から変換します。提供関数がない、実行者がnull、または値を変換できない場合は、
+SQLを実行する前に `INVALID_INPUT` で失敗します。実行者を勝手に補うことはありません。時計と提供関数は、
+トランザクションの確認の後に呼び出し元のスレッドで実行します。そのためSpringでは現在のトランザクションの中で実行され、
+提供関数は認証済みユーザーなど、スレッドに結び付いた情報を読み取れます。
+
+可変エンティティには、[バージョン](#optimistic-locking)と同じように書き込みが成功した後で値を設定します。
+レコードの値は変わりません。どちらの場合も `result.generatedValuesOf(entity)` で値を読み取れます。
+失敗した書き込みでは何も設定しません。一致する行がなかった更新や、ドライバーが影響行数を返さなかった更新では、
+監査値を報告しません。`useDatabaseDefault` と `defaultWhenNull` にはこれらのプロパティを指定できず、
+`updateColumns` には作成時の役割のプロパティを指定できません。
+
+`@DbCreatedAt(source = AuditSource.DATABASE)` のように `source = AuditSource.DATABASE` を指定すると、
+クライアントはその列をINSERTとUPDATEに含めず、列の既定値やトリガーに値を設定させます。値は読み戻さず、
+プロパティも変更しないので、必要なときは行を読み直してください。注釈は既定値もトリガーも作りません。
+Javaスキーマ宣言は、確認を促すために `DATABASE_AUDIT_VALUE` を報告します。
+
+[オブジェクトツリー](#object-trees)と[ツリーセッション](#tree-session)は、挿入と更新をするエンティティに値を設定し、
+ルートのバッチごとに1つの時刻と実行者を使います。バッチのルートとそのすべての子孫が同じ値を使い、次のバッチは新しい値を
+取得します。エンティティにはルートのバッチを実行した時点で値を設定し、後のバッチが失敗しても元に戻しません。
+バージョンのプロパティがないツリーの更新は、一致する行がなかったことを検出しません。報告する値が保存された値であることを
+保証したい場合は、バージョンを使って更新を検査してください。
+
+Springでは、後でSpringがロールバックしたトランザクションの中で書き込んだ場合も、メモリー上の値は残ります。
+再試行する前に行を読み直してください。Spring Bootでは、`SqlappJdbcClientCustomizer` のBeanで時計と提供関数を設定します。
+
+```java
+@Bean
+SqlappJdbcClientCustomizer auditValues(Clock clock) {
+    return builder -> builder.auditClock(clock)
+            .auditActorProvider(() -> SecurityContextHolder.getContext().getAuthentication().getName());
+}
+```
+
+データ移行などで過去の値を残すときは、監査の役割を持たない、同じテーブルの別のクラスで書き込みます。
+[JavaデータからのBulk投入](#bulk-input-from-java)と[ファイルの取り込み](#importing-files)は、アプリケーションが
+監査値を設定する型を拒否し、データベースが設定する監査列をデータベースに任せます。自分で書いたSQLでは監査値を設定しません。
+
+監査値は、通常のビルドではH2とHSQLDBで、オプトインのDockerテストではSQLite、DuckDB、PostgreSQL 17、MySQL 8.4、
+MariaDB 11.8、CockroachDB 25.4、YugabyteDB、Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、
+Informix 14.10、SAP HANA 2.0でテストしています。`TIMESTAMP WITH TIME ZONE` の値は、その型を持つデータベースでだけ
+テストしています。PostgreSQL、CockroachDB、YugabyteDBはこの値をUTCで返します。瞬間は設定した値と同じですが、
+オフセットは同じとは限らないので、`OffsetDateTime` は `isEqual` で比較するか、`Instant` に対応付けてください。
+FirebirdはSchemaの宣言にかかわらず小数秒を4桁、SAP HANAは7桁で保存し、設定する値はその桁数に丸めます。
+SAP HANAでは `TIMESTAMP` の桁数を宣言しないでください。Databricksでは、[トランザクション](#transactions)で
+説明するとおり書き込みを拒否します。
+
 ### マージ（UPSERT） {#merge-upsert}
 
 `merge(entity)` と `batchMerge(entities)` は、ダイアレクトのネイティブな単一文UPSERTで、主キー
@@ -710,15 +900,55 @@ try {
 | MySQL、MariaDB | `INSERT ... ON DUPLICATE KEY UPDATE` |
 | Oracle 10g以降 | `MERGE` |
 | SQL Server 2008以降 | `MERGE ... WITH (HOLDLOCK)` |
-| Db2、Firebird 2.1以降、Informix、SAP HANA | `MERGE` |
+| Db2、Firebird 2.1以降、Informix、SAP HANA、Vertica、Sybase / SAP ASE 15.7以降 | `MERGE` |
+| Cloud Spanner | `INSERT OR UPDATE`（主キー照合のみ・全列上書き） |
 
 それ以外のダイアレクトや古いバージョンは拒否します。SELECTしてからINSERTする方式や、UPDATEしてから
 INSERTする方式への代替はありません。`MERGE` は、別のトランザクションが同じキーを同時に挿入すると
 一意制約違反になることがあり、クライアントは再試行しません。MySQLとMariaDBはテーブルのいずれかの一意キーで
-照合するため、一意キーが複数あるテーブルではマージを拒否します。マージは生成値を報告しません。
+照合するため、一意キーが複数あるテーブルではマージを拒否します。既定ではマージは生成値を報告しませんが、
+対応ダイアレクトでは `WriteOptions.returnGeneratedValues()` を明示指定して返却を受け取れます（下記参照）。
 通常のビルドではH2とHSQLDB、任意実行のDockerテスト（`:sqlapp-core-dialect-test:dockerTest`）では
-SQLite、DuckDB、PostgreSQL 17、MySQL 8.4、MariaDB 11.8、CockroachDB 25.4、YugabyteDB、
-Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 14.10、SAP HANA 2.0 で実行をテストしています。
+SQLite、DuckDB、PostgreSQL 16/17、MySQL 8.4、MariaDB 11.8、CockroachDB 25.4、YugabyteDB、
+Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 14.10、SAP HANA 2.0、
+Vertica 25.1、Sybase / SAP ASE、Cloud Spanner エミュレータで実行をテストしています。
+
+#### マージからの生成値返却 {#returning-generated-values-from-merge}
+
+```java
+Employee employee = new Employee(null, "M1", "Alice", 1, "note");
+WriteResult<Employee> result = jdbc.merge(employee,
+        WriteOptions.defaults().matchKey("code").returnGeneratedValues().expectOne());
+Long id = employee.getId(); // also available via result.generatedValuesOf(employee)
+```
+
+`WriteOptions.returnGeneratedValues()` はオプトイン設定で、`merge` と `batchMerge` 専用です。
+各入力に対し、INSERT分岐（新規生成値）とUPDATE分岐（既存行の保持値）の双方で、照合キー以外の
+DB生成列をネイティブ結果セットとして取得し、可変エンティティへ書き戻して `WriteResult.generatedValuesOf(input)` に
+記録します。
+
+| データベース | 返却構文 |
+|---|---|
+| H2 2.x | `SELECT <cols> FROM FINAL TABLE (MERGE INTO ...)` |
+| PostgreSQL 9.5〜16、CockroachDB、YugabyteDB | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE ... RETURNING <cols>`（PG 15〜16は名前付き制約がある場合に `MERGE` から自動切替） |
+| PostgreSQL 17以降 | `MERGE INTO ... RETURNING target_.<cols>` |
+| SQLite 3.35以降 | `INSERT ... ON CONFLICT (<cols>) DO UPDATE ... RETURNING <cols>` |
+| SQL Server 2008以降 | `SET NOCOUNT ON; DECLARE @sqlapp_out TABLE (...); MERGE ... OUTPUT INSERTED.<cols> INTO @sqlapp_out; SELECT <cols> FROM @sqlapp_out;`（トリガー対応） |
+| Firebird 4.0以降、DuckDB 1.4以降 | `MERGE INTO ... RETURNING <cols>` |
+| MariaDB 10.5以降 | `INSERT ... ON DUPLICATE KEY UPDATE ... RETURNING <cols>`（一意キーが1つの表のみ） |
+| Cloud Spanner | `INSERT OR UPDATE ... THEN RETURN <cols>`（主キー照合・非キー生成列のみ） |
+
+マージからのネイティブ返却に非対応のダイアレクト（MySQL、Oracle、Db2、HSQLDB、Informix、SAP HANA、
+Vertica、Sybase / SAP ASE、および古いバージョン）では、DML実行前に `WriteException.Reason.UNSUPPORTED` で
+失敗します。入力では照合キー以外の生成プロパティを `null` にしておく必要があり（非nullは `INVALID_INPUT`）、
+更新可能な非キー列がない表では既存行が返却されないため `UNSUPPORTED` として拒否します。
+`batchMerge` では入力と返却行の1対1対応を保つため、1件ずつ実行します（`WriteStrategy.PER_ROW_GENERATED_KEYS`）。
+
+一致した行では、既定でマッピングした非キーの書き込み可能列を更新します。特定のプロパティだけを
+変更するには、mergeまたはbatchMergeに `WriteOptions.defaults().updateColumns("name")` を渡します。
+INSERT側には、ほかのマッピング済み挿入可能列の値も渡します。未知のプロパティ、キー、生成列・計算式列の
+指定や、ほかの操作での使用は拒否します。未マッピング列は更新しません。INSERTの必須値はデフォルトや
+トリガーも含めてDBが検証し、クライアントはメタデータから挿入の可否を推測しません。
 
 ### 存在しない場合だけ挿入 {#insert-only-when-absent}
 
@@ -760,6 +990,12 @@ JDBCバッチを入力順に、1つのトランザクションで実行します
 | `builder(dataSource)` | 呼び出しごとに専用の接続で独自のトランザクションを実行します。成功時はコミット、失敗時はロールバックし、結果は `COMMITTED` です |
 | `builder(connection)` | 呼び出し元の接続は自動コミットを無効にしておく必要があります。クライアントはコミットもロールバックもせず、結果は `PENDING` です。失敗した場合は呼び出し元がロールバックします |
 | `SqlappJdbcSpring.builder(dataSource)` | 書き込みは、同じデータソースの有効な読み書き可能なSpringトランザクション内で実行する必要があり、Springがトランザクションを終えるまで `PENDING` です |
+
+DatabricksのJDBCドライバーなど、`setAutoCommit(false)` を無視するドライバーがあります。その場合、文はそれぞれ
+単独でコミットされ、失敗した書き込みを元に戻せません。クライアントが自動コミットを無効にした後も接続が自動コミットを
+報告する場合、エンティティの書き込み、オブジェクトツリー、SQLの更新、`useTransaction` は、SQLを実行する前に
+`UNSUPPORTED` で失敗し、結果は `NOT_REQUIRED` になります。読み取りには影響しません。このような接続ではSpringも
+トランザクションを開始できないので、Springでの書き込みは `TRANSACTION_REQUIRED` で失敗します。
 
 複数の操作を1つのトランザクションで実行するには `inTransaction` を使います。コールバックが値を返さない場合は
 `useTransaction` を使います。
@@ -803,11 +1039,28 @@ jdbc.useTransaction(IsolationLevel.SERIALIZABLE, tx -> transfer(tx, from, to));
 失敗すると `WriteException` を送出します。`getReason()` は失敗の理由を返します。オブジェクトの書き込みでは、
 `getResult()` が失敗までに実行したエントリとトランザクションの結果を返します。
 
+`WriteException.getTransactionOutcome()` は、部分結果がない場合も、SQL更新、生成キーを返す更新、
+SQLバッチ、callとトランザクションのコールバックについて状態を返します。ロールバック失敗は `UNKNOWN`、
+コミット後の後処理失敗は `COMMITTED`、参加したトランザクションの後処理失敗は `PENDING` です。
+`NOT_REQUIRED` は、その操作が終了処理を必要とするトランザクションを開始しなかったことを示します。
+これらの状態はDBのトランザクション対応に依存し、トランザクション非対応のDDLをロールバック可能にはしません。
+
+所有する `inTransaction` のコールバック内では、コールバックのクライアントで発生した書き込み例外の状態は最初 `PENDING` です。
+外側のトランザクションが終了すると、同じ例外と、その `getResult()` が返す部分結果を最終状態へ更新します。
+コールバック内で捕捉した例外も対象です。外側の呼び出しが戻るか例外を送出した後に確認してください。
+以前に取得した結果のスナップショットは変わりません。外部の所有者が後で行うコミットやロールバックは監視しません。
+確定するのは、そのスコープで発生した例外だけです。独立したクライアントから伝播した例外は自身の
+トランザクション状態を維持します。コールバックのスコープで発生した `ImportException`、
+`BulkInputException`、`TreeWriteException` の部分結果も最終状態へ更新します。
+コールバック独自の例外はそのまま伝播します。ロールバックに失敗した場合、その `getSuppressed()` に、
+理由が `ROLLBACK_FAILED`、状態が `UNKNOWN` で、DBドライバーのロールバック失敗を原因とする
+`WriteException` が追加されます。
+
 クライアントが所有する接続で、トランザクションの終わり方を確認できない場合（ロールバックまたは
 コミットが失敗し、結果が `UNKNOWN` の場合）、auto-commit は戻しません。戻すと保留中の書き込みが
 コミットされるためです。代わりに `Connection.abort` で接続を破棄し（プールからも除外されます）、
 解放します。自動コミットの復元に失敗した場合も同じです。書き込みの完了後に接続の復元や解放が失敗した場合は `CLEANUP_FAILED` となり、
-`getResult()` には `COMMITTED` などの結果が残ります。
+`getTransactionOutcome()` には `COMMITTED` などの結果が残り、オブジェクトの書き込みでは `getResult()` にも保持します。
 
 ### Spring {#spring}
 
@@ -852,8 +1105,9 @@ sqlapp.jdbc.entities=com.example.Employee,com.example.OrderLine
 親にコレクションがない場合は `EntityMapping.of(Order.class).child(OrderNote.class)` で宣言します。
 子テーブルから親への外部キーが複数ある場合は、`@DbChildren(foreignKey = "fk_line_order")` で
 1つを指定します。1つのテーブルはツリーに1回だけ現れることができ、子の型はすべて登録が必要です。
-ツリーの書き込みは全列を挿入するため、ツリーの各型は、親から補われる外部キー列を除く
-書き込み可能な全列をマッピングする必要があります。生成値として扱えるのは、IDENTITY列と、
+ツリーの書き込みは、マッピングした列と親から補われる外部キー列を挿入します。未マッピング列は
+挿入時には省略し、更新時には変更しません。必須値、デフォルト、トリガー、制約はDBが検証します。
+必須値が不足すると書き込みが失敗し、所有するトランザクションはロールバックします。生成値として扱えるのは、IDENTITY列と、
 シーケンスを使う列（`Column.setSequenceName`）です。
 
 ### ツリーの挿入 {#inserting-a-tree}
@@ -958,6 +1212,13 @@ SQL Serverでは、ルートクエリだけが静的サーバーカーソルを�
 
 ## JavaデータからのBulk投入 {#bulk-input-from-java}
 
+File Import、Java bulk input、CSV Exportの設定は、DB列名または対応するJavaプロパティ名を受け付けます。
+同じ名前が両者で異なる列を指す場合は設定を拒否するため、曖昧でない名前を使うかJavaプロパティを改名してください。
+列の選択、照合キー、更新列、マッピング先、正規化ルールが対象です。通常のエンティティ書き込みは引き続き
+Javaプロパティ名だけを受け付けます。ファイルのヘッダーと名前付きオブジェクトレコードのフィールドはDB列名を
+優先し、存在しなければプロパティ名で解決します。これにより、エクスポートした列名のヘッダーは、名前の曖昧さを
+検査せずに取り込めます。
+
 ```java
 ImportResult inserted = jdbc.bulkInto(Employee.class).from(employees).insert();
 ImportResult merged = jdbc.bulkInto(Employee.class).from(employeeStream)
@@ -968,6 +1229,7 @@ ImportResult merged = jdbc.bulkInto(Employee.class).from(employeeStream)
 経路選択、ネイティブProvider、ステージング、列・キー規則、トランザクション処理は
 File Importと共通です。`insert()`・`update()`・`merge()`は集計結果を返し、生成値や
 入力ごとの結果は返さず、入力エンティティも変更しません。通常のバッチCRUDとは別です。
+[ステートメントの上限](#statement-timeouts)があると、ネイティブ転送の代わりにJDBCバッチを使います。
 既定列はマッピング済みの書き込み可能な非生成列です。`columns(...)`で列を省略すると、
 挿入ではDB既定値を使い、更新では既存値を維持します。`keepIdentity()`、`matchKey(...)`、
 `updateColumns(...)`、`staging(...)`、`stagingTable(...)`はファイルAPIと同じ規則です。
@@ -1029,6 +1291,36 @@ ImportResult result = jdbc.importFile(Path.of("products.csv"))
         .matchKey("code")
         .merge();
 ```
+
+### 複数ファイルとフォルダーの取り込み {#multiple-files-and-directories}
+
+`importFiles(...)` と `importDirectory(...)` は、複数ファイルやフォルダー内のファイルを
+1つの表へまとめて取り込みます。検証と1トランザクション適用の保証は `importFile` と同じです。
+
+```java
+ImportResult fromList = jdbc.importFiles(
+        Path.of("products_01.csv"), Path.of("products_02.csv"))
+        .into(Product.class)
+        .merge();
+
+ImportResult fromDir = jdbc.importDirectory(Path.of("products"))
+        .glob("*.csv")
+        .recursive()
+        .into(Product.class)
+        .merge();
+```
+
+- `importFiles(Path...)` と `importFiles(Collection<Path>)` は、指定された順でファイルを読み取ります。
+- `importDirectory(Path)` は既定で直下の通常ファイルのみを対象とし、相対パスの昇順で読み取ります。
+  サブフォルダーを含める場合は `recursive()`、ファイル名や相対パスで絞り込む場合は `glob(...)`
+  （`/` を含まないパターンはファイル名、`/` を含むパターンはフォルダーからの相対パスに一致）を使います。
+  対象ファイルが0件の場合は黙って成功させずエラーになります。
+- 1回の取り込みに含めるファイルは同じ `ImportFormat`（拡張子から判定、または `format(...)` で指定）である
+  必要があります。表形式（`CSV`・`TSV`・`XLSX`・`PARQUET`）では全ファイルが同じ対象列集合に解決される
+  必要があります（列の並び順は異なっていても構いません）。`JSONL` と `YAML` ではファイル間でレコードごとの
+  項目有無が異なっていても構いません。
+- 全ファイルを書き込み前にまとめて検証し（ファイル間の重複キーを含む）、1つのトランザクションで適用します。
+  処理したファイル一覧は `ImportReport.getFiles()` と `ImportResult.getFiles()` で確認できます。
 
 ### JSONL・YAMLレコード {#jsonl-and-yaml-records}
 
@@ -1103,7 +1395,7 @@ YAMLの1文書はさらに64 Miコードポイントまでとし、それを超�
 jdbc.importFile(Path.of("products.parquet")).into(Product.class).merge();
 ```
 
-任意のアーティファクト `sqlapp-parquet` を追加してください。ない場合、Importはファイルを読む前に失敗します。
+Parquetはcoreに含まれるため、追加のアーティファクトは不要です。
 `ImportFormat.PARQUET`で明示する場合も同じ読み取り部を使います。共有のフラットな
 Parquet Schemaリーダーを利用し、論理型変換を重複実装しません。空ファイルを含め、
 フィールド名をヘッダーとして使います。列マッピング・無視指定はImport共通です。
@@ -1151,6 +1443,7 @@ ImportResult result = jdbc.importFile(Path.of("products.xlsx"))
   タイムスタンプへ変換します。`dateFormat`と`numberFormat`は文字列セルだけに適用します。
   オフセット付きの列には明示的なオフセット付き文字列が必要です。
   Excelの架空の日付1900-02-29は拒否します。文字列列には表示書式の日付を使います。
+  DATE列では、深夜0時でない時刻を持つセルを、時刻を捨てずに拒否します。深夜0時のセルは日付として取り込めます。
 - 欠落・空白セルはNULL、明示的な空文字列は空文字列として扱います。
   行末の欠落セルはヘッダー幅まで補い、余分な非空セルはエラーにします。
   完全な空行は読み飛ばします。エラー行番号は元のシートの番号です。
@@ -1199,6 +1492,8 @@ TSVには空文字の表現がありません。TSVの `\t`、`\n`、`\r`、`\\`
 
 主キーは更新しません。別の `matchKey` を使う場合、ファイルにある主キーは新しい行だけに使います。
 バージョンプロパティを持つ型は、追加だけができます。
+File ImportとJava bulk inputでは、DB列がNULL許容でも、追加する各行に明示的な非NULLのバージョンが必要です。
+エンティティのinsertと異なり、これらの入力APIはnullのバージョンを0で初期化しません。
 
 ### ファイルの検証 {#checking-a-file}
 
@@ -1213,6 +1508,30 @@ report.getErrors().forEach(System.out::println);
 エラーの文字列には値を含めません。個人情報の可能性があるためです。値は `ImportError.value()` で取得できます。
 外部キー、ほかの一意キー、`CHECK` 制約は、取り込み時にデータベースが確認します。
 
+### Bean Validation とカスタム値検証 {#bean-validation-and-custom-value-validators}
+
+既定ではファイル取り込みは Schema 制約（型・長さ・精度・`NOT NULL`・重複キー）のみを検証します。
+エンティティに付けた Jakarta Bean Validation（3.x）の制約も書き込み前の検証パスで評価したい場合は、
+`valueValidator(...)` に `BeanValidation.defaults(...)` または `BeanValidation.of(validator, ...)` を渡します。
+
+```java
+ImportResult result = jdbc.importFile(Path.of("products.csv"))
+        .into(Product.class)
+        .valueValidator(BeanValidation.defaults())
+        .merge();
+```
+
+- `jakarta.validation-api` は任意依存（`beanValidation` フィーチャー）であり、
+  `valueValidator(...)` を使わない場合はクラスパスに不要です。
+- ファイル（またはレコード）に存在するマップ済みプロパティのみを `Validator.validateValue(...)`
+  で検証するため、省略された列は `update()` では既存値維持、`insert()` では DB デフォルト適用のまま動作します。
+- Bean Validation は検証パスでのみ（書き込みパスでは再実行せず）、Schema 検証を通過したセルにだけ実行されるため、
+  同じセルでの二重エラーを防ぎます。違反が 1 件でもあれば書き込まず、`ImportReport` に
+  `ImportError.Code.CONSTRAINT_VIOLATION` として集約します。
+- クラスレベル制約や、マップ済み列に対する `@Valid` カスケード・コンテナ要素制約は読み込み前に拒否します。
+  Web DTO とエンティティを兼用する場合は、取り込み用のバリデーショングループを分けて指定してください。
+- Jakarta 非依存の独自ルールを使いたい場合は `ImportValueValidator` を直接実装できます。
+
 ### ステージング表 {#staging-table}
 
 大量のマージは、ステージング表を経由すると速くなります。`staging(...)` で選びます。
@@ -1224,7 +1543,8 @@ report.getErrors().forEach(System.out::println);
 | `NONE` | ステージング表を使わない |
 
 ステージング表には、データベースの高速ロードで入れます。使えない場合はJDBCバッチで入れ、
-`stagingCommitRows(n)` の行数ごとにコミットします（既定は10,000行）。その後、対象の表を1つの
+`stagingCommitRows(n)` の行数ごとにコミットします（既定は10,000行）。[ステートメントの上限](#statement-timeouts)が
+ある場合は常にJDBCバッチで入れます。その後、対象の表を1つの
 トランザクションで変更します。`inTransaction` とSpringのトランザクションの中では、途中でコミットしません。
 この場合、Oracleではステージング表の作成を拒否します。DDLがコミットを起こすためです。
 
@@ -1321,7 +1641,7 @@ SQLに直接書いたリテラルは入ります。
 ### SQLログ {#sql-log}
 
 クライアントは、クエリ、件数取得、更新、呼び出し、`find`、オブジェクトの書き込みのSQLを、実行前に
-`DEBUG` で出力します。Log4j 2 APIを使い、ロガーは `com.sqlapp.jdbc.client.SqlappJdbcClient` です。
+`DEBUG` で出力します。Log4j 2 APIを使い、ロガーは `dev.sqlapp.jdbc.client.SqlappJdbcClient` です。
 バッチのSQLは1回だけ出力します。ツリーの書き込み、ツリーセッション、Bulk入力、ファイルの取り込みは出力しません。
 
 バインド値は、パスワードや個人情報の場合があるため出力しません。開発中などに値も出力するには、

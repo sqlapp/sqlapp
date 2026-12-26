@@ -110,13 +110,28 @@ outputs). Managed views are dropped/recreated inside the transaction.
 
 An ownership token is retained in each object's CREATE definition. The reserved
 main table `_sqlapp_transform_state` records its exact persisted definition,
-column/key contract and lineage. Unmanaged, removed, renamed, kind-changed or
-structurally changed outputs are rejected. New triggers (including TEMP
+column/key contract and lineage. Unmanaged, removed, renamed or externally
+changed outputs are rejected. A model whose kind, columns, types or keys differ
+from its output is rejected too, unless `rebuildStructure` is set. New triggers (including TEMP
 triggers) and incoming/outgoing foreign keys are rejected. Full refresh replaces
 rows and lineage; it never silently changes columns or keys. A changed lineage
 requires full refresh. Do not edit ownership metadata or CREATE markers.
 An existing managed TABLE with the same declared columns and keys can be adopted
 as INCREMENTAL by an explicit full refresh that establishes its lineage.
+
+With `rebuildStructure` the run drops and creates such an output again and loses
+its indexes. SQLite records no view dependencies, so views and triggers that
+mention the output are found by name in their definitions. After the last model
+the run compiles the found triggers and the found views that no selected model
+builds, and rolls back when one that worked before no longer compiles. Nothing is
+executed for this check. An incremental model also needs a full refresh. See
+[Structural rebuild](../docs/gradle-plugin/migration-models.md#structural-rebuild).
+
+[Tree steps](../docs/gradle-plugin/migration-models.md#tree-steps) write existing
+ordinary tables in main, each step in a savepoint. `REPLACE` deletes children
+first and is refused for triggers, foreign keys from other tables and foreign-key
+cycles, whatever `PRAGMA foreign_keys` says. SQLite enforces foreign keys only
+when the connection sets that pragma to ON; the run does not change it.
 
 The run takes SQLite's database writer lock before evaluating model queries.
 Concurrent writers and stale snapshot upgrades may fail with SQLITE_BUSY; the
@@ -136,7 +151,7 @@ and the function's own semantics.
 ```shell
 ./gradlew :sqlapp-core-sqlite:test --tests '*SqliteMigrationModelExecutorTest'
 ./gradlew :sqlapp-core-sqlite:test
-./gradlew :sqlapp-command:test --tests '*SqliteMigrationModelsTest'
+./gradlew :sqlapp-command:test --tests '*SqliteMigrationModelsTest' --tests '*EmbeddedMigrationTransformTest'
 ./gradlew :sqlapp-command:test --tests '*migration.model.*Test' --tests '*RunMigrationPipeline*Test'
 ./gradlew :sqlapp-gradle-plugin:test --tests '*MigrationModelReplacementTaskTest'
 ```

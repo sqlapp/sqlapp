@@ -1,0 +1,17 @@
+import org.gradle.api.publish.maven.MavenPublication
+
+plugins {
+	id('dev.sqlapp.java-library-conventions')
+	id('dev.sqlapp.maven-publish-conventions')
+}
+
+publishing {
+	publications {
+		// Gradle plugins use pluginMaven, created by java-gradle-plugin.
+		if (!pluginManager.hasPlugin('java-gradle-plugin')) {
+			mavenJava(MavenPublication) {
+				from components.java
+			}
+		}
+	}
+}

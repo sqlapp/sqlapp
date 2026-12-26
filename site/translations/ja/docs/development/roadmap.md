@@ -83,7 +83,7 @@ String databaseSql = new PostgresCreateDatabaseBuilder(dialect)
 リポジトリ ラッパーとローカル Docker エンジンを使用して実行します。
 
 ```bat
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests com.sqlapp.data.db.dialect.test.postgres.PostgresMetadataReaderTest
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests dev.sqlapp.data.db.dialect.test.postgres.PostgresMetadataReaderTest
 ```
 
 サーバー契約: [pgcrypto](https://www.postgresql.org/docs/18/pgcrypto.html)、[統計](https://www.postgresql.org/docs/18/monitoring-stats.html)、[pg_logicalinspect](https://www.postgresql.org/docs/18/pglogicalinspect.html)、[pg_overexplain](https://www.postgresql.org/docs/18/pgoverexplain.html)、および [CREATE DATABASE](https://www.postgresql.org/docs/18/sql-createdatabase.html)。新しいステートメント統計列は、上流の [pg_stat_statements 1.12 定義](https://github.com/postgres/postgres/blob/REL_18_STABLE/contrib/pg_stat_statements/pg_stat_statements--1.11--1.12.sql) に続きます。
@@ -263,7 +263,7 @@ H2、SAP HANA、Cloud Spanner、および Vertica Dialectは、共有 Schema モ
 - 他のデータベースと共有される一時ビューの有効期間と構造化スキーマ権限の継承 (`INCLUDE/EXCLUDE SCHEMA PRIVILEGES`)
 - 行が生成された後の正確な IDENTITY 開始値の往復。 Vertica は現在の分散値を公開しますが、シーケンス カタログ内の元の開始値は公開しません
 
-Vertica プロジェクションには、専用の型指定された Schema モデルが必要であり、不透明な `Table.specifics` キーのコレクションとしてエンコードしてはなりません。通常のプロジェクションは、個別にクエリされた具体化された結果ではなく、物理的なテーブル ストレージおよびアクセス レイアウトであるため、`Mview` として表すこともできません。将来のモデルでは、アンカー テーブル参照、順序付けされた射影列と式、並べ替え位置、列ごとのエンコード、セグメンテーション式、セグメント化/非セグメント化状態、超投影と集計フラグ、`KSAFE`、およびパーティション範囲エンドポイントを保持する必要があります。 Vertica メタデータリーダーを追加する前に、名前変更に敏感な参照と XML ラウンド トリップをカバーする必要があります。
+共有の `Projection` モデルはすでに実装されており（[物理プロジェクション](../schema/projections.md)を参照）、`Table.specifics` や `Mview` とは分離して扱えます。`Projection` 上に Vertica 固有のメタデータリーダーと DDL 生成を追加する作業は引き続き今後の課題であり、アンカーテーブル参照、順序付けされたプロジェクション列と式、ソート位置、列ごとのエンコード、セグメンテーション式、セグメント化/非セグメント化状態、スーパープロジェクションと集計フラグ、`KSAFE`、およびパーティション範囲エンドポイントを、名前変更に追従する参照と XML ラウンドトリップテスト付きでカバーする必要があります。
 
 ### 共有設計要件 {#shared-design-requirements}
 

@@ -139,9 +139,9 @@ as proof of MariaDB behavior.
   fractional values fail rather than being silently truncated.
 - CREATE SEQUENCE honors the existing createIfNotExists option instead of
   always emitting IF NOT EXISTS.
-- CREATE SEQUENCE emits NOCACHE for cache=false or cacheSize=0. An unspecified
-  enabled cache keeps server defaults; negative sizes and cache=false with a
-  positive size fail explicitly. XML and version tests cover 10.3 through 12.1.
+- CREATE SEQUENCE emits NOCACHE for cacheSize=0. An unspecified cache size
+  keeps server defaults; negative sizes fail explicitly. XML and version tests
+  cover 10.3 through 12.1.
 - CREATE_OPTIONS strips only standalone, unquoted partitioned catalog flags;
   quoted option strings, embedded commas/quotes and replacement characters
   retain their original text through XML and CREATE TABLE.

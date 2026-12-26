@@ -17,7 +17,7 @@ For Schema model and XML operations only, add `sqlapp-core`:
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
+    implementation 'dev.sqlapp:sqlapp-core:<sqlapp-version>'
 }
 ```
 
@@ -26,8 +26,8 @@ and JDBC driver. For PostgreSQL:
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    implementation 'dev.sqlapp:sqlapp-core:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -48,10 +48,10 @@ For catalogs, relationships, constraints, indexes, lookup, and model mutation
 rules, see the [Schema model guide](../schema/model.md).
 
 ```java
-import com.sqlapp.data.schemas.Column;
-import com.sqlapp.data.db.datatype.DataType;
-import com.sqlapp.data.schemas.Schema;
-import com.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.Table;
 
 Schema schema = new Schema("public");
 
@@ -77,8 +77,8 @@ the root object type and returns it using its generic return type.
 ```java
 import java.io.File;
 
-import com.sqlapp.data.schemas.Schema;
-import com.sqlapp.data.schemas.SchemaUtils;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.SchemaUtils;
 
 File schemaFile = new File("schema.xml");
 schema.writeXml(schemaFile);
@@ -101,8 +101,8 @@ and version.
 import java.sql.Connection;
 import javax.sql.DataSource;
 
-import com.sqlapp.data.db.dialect.Dialect;
-import com.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.DialectResolver;
 
 DataSource dataSource = createApplicationDataSource();
 
@@ -131,10 +131,10 @@ more than one operation, so the result is a list even for one table.
 import java.sql.Connection;
 import java.util.List;
 
-import com.sqlapp.data.db.dialect.Dialect;
-import com.sqlapp.data.db.dialect.DialectResolver;
-import com.sqlapp.data.db.sql.SqlOperation;
-import com.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.db.sql.SqlOperation;
+import dev.sqlapp.data.db.sql.SqlType;
 
 List<SqlOperation> operations;
 try (Connection connection = dataSource.getConnection()) {
@@ -155,7 +155,7 @@ factory for that object and SQL type; handle that case explicitly.
 
 ## Use command APIs
 
-Add `com.sqlapp:sqlapp-command:<sqlapp-version>` when calling export, documentation,
+Add `dev.sqlapp:sqlapp-command:<sqlapp-version>` when calling export, documentation,
 conversion, generation, or migration commands from Java. Command objects expose
 typed setters such as `setDataSource(...)` and file/output settings, then run
 the same command implementations used by the Gradle plugin.

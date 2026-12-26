@@ -1,6 +1,6 @@
 # CockroachDB dialect
 
-Add `com.sqlapp:sqlapp-core-cockroach` at the same version as the other sqlapp
+Add `dev.sqlapp:sqlapp-core-cockroach` at the same version as the other sqlapp
 artifacts. It reuses `sqlapp-core-postgres` and its PostgreSQL JDBC driver;
 no Cockroach-specific driver or shared Schema XML change is required.
 
@@ -11,8 +11,11 @@ Dialect dialect = DialectResolver.getInstance().getDialect(connection);
 ```
 
 The resolver recognizes the CockroachDB release banner, including connections
-whose PostgreSQL driver reports PostgreSQL as the product. When necessary it
-uses a read-only `SELECT version()`. An unrecognized CockroachDB version fails
+whose PostgreSQL driver reports PostgreSQL as the product. With the PostgreSQL
+JDBC driver it reads the banner from the `crdb_version` parameter that
+CockroachDB reports when the session starts, so no query runs, and an ordinary
+PostgreSQL connection is not queried either. With another driver it uses a
+read-only `SELECT version()`. An unrecognized CockroachDB version fails
 clearly. Explicit resolution uses the Cockroach release version, not the wire
 protocol's PostgreSQL version:
 
@@ -24,8 +27,15 @@ Dialect dialect = DialectResolver.getInstance()
 ## Verified scope
 
 The minimum release is 24.3. The disposable single-node qualification matrix
-uses **v24.3.0** and **v25.4.0**, with 31 real-engine tests per image. Later
+uses **v24.3.39** and **v25.4.24**, with 40 real-engine tests per image. Later
 releases resolve to the same baseline but need separate qualification.
+
+Use a current patch release with PostgreSQL JDBC 42.7.15 or later. That driver
+qualifies the operators in its catalog queries as `OPERATOR(pg_catalog.~)` to
+fix CVE-2026-134844, and v24.3.0 and v25.4.0 reject that syntax, so
+`DatabaseMetaData.getTables` and `getColumns` fail there. v24.3.39, v25.4.24,
+v26.2.15 and v26.4.3 accept it. Older drivers avoid the syntax but carry the
+vulnerabilities 42.7.15 fixes.
 
 The current database's user schemas, tables, columns, primary/unique/check and
 foreign-key constraints, indexes, views, sequences, enum types and SQL/PLpgSQL
@@ -98,7 +108,8 @@ existing schema. Execute it on a connection to the intended database.
 
 Change `Sequence.cacheSize` on a cloned sequence for a cache-only change. The generated
 SQL preserves an explicit PER SESSION or PER NODE clause from the source
-definition. Use 1 to disable caching. Changing the scope requires explicit SQL.
+definition. Use 0 to disable caching; it is emitted as CACHE 1, which the reader
+also returns as 0. Changing the scope requires explicit SQL.
 Column ownership can be set or cleared with a separate sequence definition
 diff. Keep the same CREATE SEQUENCE body and edit only its trailing
 `OWNED BY schema.table.column` clause. Use `OWNED BY NONE` to detach.
@@ -249,6 +260,42 @@ Metadata reads use one query per table/view/sequence definition set and one
 joined ENUM query; index definitions reuse the ordinary index query.
 Query-count regression tests cover growing object sets. See the
 [metadata audit fixes](../docs/compatibility-history.md#postgresql-family-metadata-audit-fixes-2026-10-11).
+
+## Row purge
+
+CockroachDB supports row purge, the `rowPurge` section of `planMaintenance`
+and `applyMaintenance`, with `CockroachRowPurgeSupport` and
+`CockroachMaintenanceSessionSupport`. Partition maintenance stays off. The
+differences from PostgreSQL, checked on 24.3.39 and 25.4.24, are:
+
+- There is no `ctid`. A batch is `DELETE FROM s.t WHERE <predicate> LIMIT ?`;
+  no key is needed (a table without a primary key has a hidden `rowid`).
+  `skipLocked` is refused with `UNSUPPORTED_OPTION`. A batch waiting for a
+  row lock sees the committed row and keeps it when it no longer matches.
+- `pg_index.indisready` is false for every index, so it is not checked. A
+  hash-sharded index does not count as a range index, because its first key
+  column is the hidden `crdb_internal_<column>_shard_<n>` column; inverted
+  indexes do not count either.
+- `pg_try_advisory_lock(bigint)` returns true in every session and excludes
+  nothing, so the run lock is kept in the JVM, and the plan warns with
+  `IN_JVM_RUN_LOCK`. Runs from other processes are not excluded.
+- `set_config(name, value, true)` does not change the transaction setting, so
+  the batch timeouts are `SET LOCAL lock_timeout` and
+  `SET LOCAL statement_timeout`. Both end a waiting batch, with `55P03` and
+  `57014`.
+- The cluster is identified by `crdb_internal.cluster_id()`, and a table by
+  its descriptor ID.
+
+`CockroachRowPurgeTest` (25.4) and `Cockroach24RowPurgeTest` (24.3) in
+`sqlapp-core-dialect-test` run 12 cases each on a single-node container:
+approved batches with and without a key, filters, `skipLocked`, hash-sharded
+indexes, foreign keys, concurrent updates and runs, and the statement timeout.
+Multi-node clusters, read committed isolation and triggers are not verified
+for row purge.
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*CockroachRowPurgeTest' --tests '*Cockroach24RowPurgeTest'
+```
 
 ## Materialized views
 

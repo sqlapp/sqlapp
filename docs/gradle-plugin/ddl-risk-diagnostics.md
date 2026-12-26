@@ -190,7 +190,7 @@ warning. A missing table or column and any SQL error other than a timeout are
 
 ## Configuration file
 
-Instead of the task properties, set only `configFile`. Relative paths are resolved
+Instead of the task properties, set only `configurationFile`. Relative paths are resolved
 against the file's directory; unknown keys are errors.
 
 ```yaml

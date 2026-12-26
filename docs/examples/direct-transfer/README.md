@@ -67,8 +67,9 @@ review/execute operation, original and captured mapping fingerprints are checked
 and changes invalidate that review.
 Inspect `transfer-result.json`, including on failure. Previously committed rows
 and created objects may remain; no automatic reset or replay is performed. Both credentials and
-drivers are runtime inputs. The source/target DataSources are command-owned by
-default; standalone Java callers can set `closeDataSource=false` for shared pools.
+drivers are runtime inputs. The Gradle task closes the source/target
+DataSources that it creates; standalone Java callers close their own or set
+`closeDataSource=true`.
 
 The TestKit fixture tests equivalent task wiring against embedded HSQL file
 databases in separate runs. This environment-based example was not run against

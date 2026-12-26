@@ -1,7 +1,9 @@
 plugins {
 	// Apply first so the publishing convention uses pluginMaven instead of mavenJava.
 	id 'java-gradle-plugin'
-	id ('com.sqlapp.maven-deploy')
+	// The task tests under src/test/groovy are Groovy.
+	id 'groovy'
+	id ('dev.sqlapp.maven-deploy')
 	id ("com.gradle.plugin-publish") version "2.2.1"
 }
 
@@ -17,9 +19,10 @@ configurations.configureEach {
 }
 
 dependencies {
-	//logging
+	//logging: sqlapp libraries use log4j-api only; the plugin keeps log4j-core as backend.
+	runtimeOnly('org.apache.logging.log4j:log4j-core:2.26.1')
 	//JDBC
-	api('com.zaxxer:HikariCP:7.0.2')
+	implementation('com.zaxxer:HikariCP:7.1.0')
 
 	api (project(':sqlapp-command')){
 		exclude group:'ch.qos.logback'
@@ -30,17 +33,7 @@ dependencies {
 	implementation project(':sqlapp-core-duckdb')
 	implementation project(':sqlapp-core-clickhouse')
 	
-	api('jakarta.activation:jakarta.activation-api:2.1.4')
-
-	// https://mvnrepository.com/artifact/org.codehaus.groovy/groovy-yaml
-	api ('org.codehaus.groovy:groovy-yaml:3.0.9'){
-		exclude group:'org.codehaus.groovy', module:'groovy'
-	}
-	// Security floors for the Jackson 2 and SnakeYAML versions that groovy-yaml requests.
-	['core:jackson-core', 'core:jackson-databind', 'dataformat:jackson-dataformat-yaml'].each { name ->
-		implementation("com.fasterxml.jackson.${name}:2.21.10")
-	}
-
+	testImplementation project(':sqlapp-jdbc')
 	testImplementation('org.hsqldb:hsqldb:2.7.3')
 	testImplementation project(':sqlapp-core-hsql')
 	testImplementation project(':sqlapp-core-duckdb')
@@ -55,6 +48,7 @@ dependencies {
 	testRuntimeOnly('org.junit.platform:junit-platform-launcher')
 	
 	testImplementation gradleTestKit()
+	testImplementation localGroovy()
 }
 
 tasks.named('test') {
@@ -70,7 +64,6 @@ jar {
 		attributes provider: 'gradle',
 		'Implementation-Title': project.name,
 		'Implementation-Version': project.version
-		attributes "Automatic-Module-Name": "com.sqlapp.gradle.plugin"
 		attributes "Bundle-ManifestVersion": "1"
 		attributes "Bundle-Name": project.name
 		attributes "Bundle-SymbolicName": project.group + "." + project.name
@@ -79,13 +72,13 @@ jar {
 }
 
 gradlePlugin {
-	website.set(project.scmUrl?:rootProject.scmUrl)
-	vcsUrl.set(project.scmConnection?:rootProject.scmConnection)
+	website.set(project.url?:rootProject.url)
+	vcsUrl.set(project.scmUrl?:rootProject.scmUrl)
 
 	plugins {
 		create('sqlappPlugin'){
-			id = 'com.sqlapp.db'
-			implementationClass = "com.sqlapp.gradle.plugins.DbPlugin"
+			id = 'dev.sqlapp.db'
+			implementationClass = "dev.sqlapp.gradle.plugins.DbPlugin"
 			displayName = "Sqlapp Gradle Plugin"
 			description = project.description
 			tags.set(['DB', 'ER', 'schema', 'migration', 'diff'])

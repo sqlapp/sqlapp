@@ -22,7 +22,7 @@ PostgreSQL-named class alone is not an implementation gap.
 | Version selection | `resolver/PostgresDialectResolver` and version subclasses | `resolver/HiRDBDialectResolver` already selects V10 and rejects other explicit majors. Product-name-only resolution uses version zero intentionally. No version expansion is included. |
 | Tables, columns, keys and indexes | `metadata/PostgresTableReader` and related readers | Corresponding HiRDB readers already exist, including native physical attributes and set-based supplementary queries. This batch adds no metadata query and does not change the metadata representation. |
 | Views, SQL routines, triggers and UDTs | Schema readers and CREATE/DROP factories | HiRDB already reads complete executable definitions where its model cannot reliably split them. PostgreSQL domains, rules, operators, extensions and replication objects are not templates for invented HiRDB objects. |
-| Common capability flags | `Postgres.supportsFunctionOverload` and `supportsRuleOnDelete/Update` | **Implemented:** report existing HiRDB function overload support and only the referential actions accepted by its generator: omitted/None, CASCADE and RESTRICT. Procedure overload capability is unchanged. |
+| Common capability flags | `supportsRuleOnDelete/Update` | **Implemented:** report only the referential actions accepted by its generator: omitted/None, CASCADE and RESTRICT. |
 | Temporary-table entry points | `PostgresCreateTemporaryTableFactory`, `PostgresTruncateTemporaryTableFactory` | **Implemented:** register `CREATE_TEMPORARY` and `TRUNCATE_TEMPORARY`. Reuse `HiRDBCreateTableFactory` validation and index generation; use transactional DELETE for clearing rows. |
 | Temporary names and lifetime | `Dialect.getTemporaryTableName`, lifetime flags | **Implemented:** preserve schema qualification, quote the complete prefixed/suffixed name, honor commit-row settings, and report that global temporary definitions survive disconnect. |
 | Table locking | `PostgresLockTableFactory` | **Implemented:** generate native `LOCK TABLE ... IN EXCLUSIVE MODE`. Reject temporary tables because HiRDB ignores their LOCK specification. Do not reuse PostgreSQL's SELECT FOR UPDATE implementation. |
@@ -39,7 +39,7 @@ PostgreSQL-named class alone is not an implementation gap.
 | DDL-risk character scans | `Postgres.getCharacterLengthFunction` | **Confirmed API boundary:** HiRDB LENGTH counts bytes for ordinary CHAR/VARCHAR but characters for national/mixed-character types and certain character sets. A single function-name hook cannot describe this. Keep it unset until a column-aware expression is supported; plain LENGTH would misreport Unicode character lengths. |
 
 Paths in the reference column are relative to
-`sqlapp-core-postgres/src/main/java/com/sqlapp/data/db/dialect/postgres/`.
+`sqlapp-core-postgres/src/main/java/dev/sqlapp/data/db/dialect/postgres/`.
 HiRDB counterparts are under the analogous `hirdb/` directory. Existing acceptance
 items in [BACKLOG.md](BACKLOG.md) retain their IDs and scopes; this comparison
 does not reopen deferred V01/V02 environment work.

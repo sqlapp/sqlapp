@@ -9,7 +9,7 @@ Sequences are explicitly represented as BIGINT. Cache sizes use exact Integer
 conversion and reject negative values rather than silently narrowing catalog
 values. Metadata retrieval remains one catalog query for the requested set.
 
-CURRENT_VALUE is stored in specifics as CURRENT_VALUE instead of lastValue:
+CURRENT_VALUE is stored in specifics as CURRENT_VALUE instead of nextValue:
 it represents distributed allocation state, not a reliably observed last-issued
 value. START is not inferred because the catalog does not expose original start
 metadata. Generated CREATE can recreate a definition using the server default
@@ -100,7 +100,7 @@ exercise old/current paths. Vendor documentation was checked for 11.1/current
 releases; historical servers have not been qualified in this pass.
 
 Identity column CURRENT_VALUE now follows sequence handling: it is preserved as
-specifics CURRENT_VALUE, not identityLastValue, because it reflects distributed
+specifics CURRENT_VALUE, not identityNextValue, because it reflects distributed
 allocation. Original START and last-issued values are not inferred. Cache counts
 use exact conversion, reject negative/overflow values and retain SQL NULL.
 Column reads still use one bulk query and the existing 24.1 comment-catalog
@@ -226,7 +226,7 @@ temporary views are emitted without schema qualification or inheritance clauses,
 matching their separate syntax.
 
 Scheduled-event metadata (12.0.4+) retains TRIGGER_ENABLED and SCHEDULE_ENABLED
-independently, in addition to the effective Event.enable conjunction. CRON maps
+independently, in addition to the effective Event.enabled conjunction. CRON maps
 to Recurring. DATE_TIME_LIST and unknown formats retain their raw specifics and
 leave EventType unset rather than pretending they are a single OneTime event.
 The reader still uses one joined query. Schedule/trigger CREATE is not implemented:

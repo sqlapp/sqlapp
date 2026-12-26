@@ -21,7 +21,7 @@ for three workflows, example outputs, and their operational boundaries.
 | [Development](development/README.md) | Architecture, builds, roadmap, and database verification |
 
 Compatibility, dependencies, logging, and upgrade guidance remain shared
-references at the documentation root. Old page paths retain links to the current guides.
+references at the documentation root.
 
 ## Start here
 
@@ -36,10 +36,13 @@ references at the documentation root. Old page paths retain links to the current
 | Add sqlapp tasks to a Gradle build | [Gradle plugin getting started](gradle-plugin/getting-started.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Check a schema change for data loss and failure risks before applying it | [DDL risk diagnostics](gradle-plugin/ddl-risk-diagnostics.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Check that a database still matches its Schema XML | [Schema drift match check](gradle-plugin/schema-drift.md) | [Task reference](gradle-plugin/task-reference.md) |
+| Find sequences that run out and unusable indexes in a live database | [Database health check](gradle-plugin/database-health.md) | [Task reference](gradle-plugin/task-reference.md) |
+| Find duplicate, redundant and unused indexes in a live database | [Index usage report](gradle-plugin/index-usage.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Try a schema change on an empty, disposable database first | [DDL rehearsal](gradle-plugin/ddl-rehearsal.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Show diagnostics findings on pull requests in CI | [SARIF reports for CI](gradle-plugin/ci-sarif.md) | [DDL risk diagnostics](gradle-plugin/ddl-risk-diagnostics.md) |
 | Keep date partitions created ahead of time | [Partition maintenance](gradle-plugin/partition-maintenance.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Run the companion example | [Runnable Gradle example map](gradle-plugin/example-project.md) | [`sqlapp-gradle-example`](../examples/gradle/README.md) |
+| Let Claude Code, Codex or another AI agent run sqlapp tasks | [Use sqlapp with an AI coding agent](getting-started/ai-agents.md) | [Gradle plugin getting started](gradle-plugin/getting-started.md) |
 | Use the Schema model or SQL APIs from Java | [Java API getting started](getting-started/java-api.md) | [Published artifacts](artifacts.md) |
 | Add sqlapp libraries to Maven | [Maven getting started](getting-started/maven.md) | [Java API getting started](getting-started/java-api.md) |
 | Choose a database dialect and JDBC driver | [Published artifacts](artifacts.md) | [Compatibility matrix](compatibility.md) |
@@ -55,7 +58,7 @@ dialect modules on the same sqlapp version.
 ## Gradle plugin
 
 The [Gradle plugin task guide](gradle-plugin/README.md) is the complete index
-for `com.sqlapp.db`. The focused guides are:
+for `dev.sqlapp.db`. The focused guides are:
 
 - [Getting started](gradle-plugin/getting-started.md): plugin application,
   runtime dependencies, DataSource settings, Schema XML export, and HTML

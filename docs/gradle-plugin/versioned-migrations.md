@@ -5,12 +5,11 @@
 ## Versioned migrations
 
 `migration` is both a registered task name and the name of a project extension.
-Configure the extension explicitly to distinguish it from a task configuration:
+`migration { ... }` configures the extension, which all migration tasks share. Use
+`tasks.named('migration') { ... }` only for settings of the task itself:
 
 ```groovy
-import com.sqlapp.gradle.plugins.extension.MigrationExtension
-
-extensions.configure(MigrationExtension) {
+migration {
     sqlDirectory = layout.projectDirectory.dir('migration/up')
     encoding = 'UTF-8'
     dataSource {
@@ -85,7 +84,7 @@ operations. They are not substitutes for applying reviewed schema changes.
 Rollback task classes require explicit registration:
 
 ```groovy
-import com.sqlapp.gradle.plugins.MigrationDownTask
+import dev.sqlapp.gradle.plugins.MigrationDownTask
 
 tasks.register('rollbackMigration', MigrationDownTask)
 ```
@@ -184,7 +183,7 @@ The default migration workflow does not record or validate checksums and needs
 no additional configuration. For projects that want immutable applied SQL:
 
 ```groovy
-extensions.configure(MigrationExtension) {
+migration {
     checksumValidation = true
 }
 ```
@@ -236,7 +235,7 @@ Set `preMigrationSchemaFile` when a migration assumes a specific starting
 schema and should stop if the database has drifted from it:
 
 ```groovy
-extensions.configure(MigrationExtension) {
+migration {
     preMigrationSchemaFile = layout.projectDirectory.file('schema/before-migration.xml')
 }
 ```
@@ -295,9 +294,8 @@ after acquiring the migration lock, closing the race between the initial plan
 check and setup SQL. Artifacts containing blockers are rejected.
 Set `expectedPlanMaxAgeSeconds` when deployment policy requires a recently
 generated and reviewed plan. It is optional; omitting it preserves the casual
-plan-and-apply workflow. Existing format-version 7 plans remain readable when
-no maximum age is configured; generate a version 8 plan before enabling the
-age check.
+plan-and-apply workflow. Plans use format version 10; plans written in an
+earlier format are rejected, so create the plan again after upgrading.
 For CI approval workflows, copy the artifact's `planFingerprint` into
 `expectedPlanFingerprint`. Execution then rejects even a structurally valid
 replacement plan unless it has the exact reviewed fingerprint.
@@ -337,9 +335,9 @@ When enabled, it also rejects future completion times; synchronize the clocks
 of the execution and verification hosts. Omit it to disable freshness checks.
 `requireAllSelectedCommitted` additionally rejects `showVersionOnly` reports
 and partial executions where the committed sequence differs from the selected
-sequence. Execution reports use format version 3, record whether SQL execution
+sequence. Execution reports use format version 4, record whether SQL execution
 was requested separately from command success, and retain selected and
-committed repeatable migration names.
+committed repeatable migration names. Reports in an earlier format are rejected.
 
 ## Compare migration state across environments
 
@@ -379,5 +377,5 @@ environments with equivalent migration state can match.
 
 ## Implementation and test references
 
-- [MigrationExtension](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/extension/MigrationExtension.java)
-- [MigrationTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/MigrationTaskTest.groovy)
+- [MigrationExtension](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/extension/MigrationExtension.java)
+- [MigrationTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/MigrationTaskTest.groovy)

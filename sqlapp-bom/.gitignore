@@ -1,0 +1,9 @@
+/target
+/.settings/
+/.gradle/
+/build/
+/bin/
+/.classpath
+/.project
+/.tmp
+/.tmp-*

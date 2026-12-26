@@ -1,11 +1,44 @@
 plugins {
-	id ('com.sqlapp.maven-deploy')
+	id ('dev.sqlapp.maven-deploy')
+}
+
+java {
+	registerFeature('beanValidation') {
+		usingSourceSet(sourceSets.create('beanValidation'))
+	}
+}
+
+// This dependency-only feature shares the main JAR; its adapter remains available
+// to callers who add Jakarta Validation themselves. Do not register main as a feature.
+sourceSets.beanValidation.output.classesDirs.setFrom(sourceSets.main.output.classesDirs)
+
+configurations {
+	compileOnly.extendsFrom(beanValidationApi)
+	testImplementation.extendsFrom(beanValidationApi)
+	beanValidationApiElements.extendsFrom(api)
+	beanValidationRuntimeElements.extendsFrom(implementation, runtimeOnly)
+}
+
+['beanValidationApiElements', 'beanValidationRuntimeElements'].each { name ->
+	configurations.named(name) {
+		outgoing.artifacts.clear()
+		outgoing.artifact(tasks.named('jar'))
+	}
 }
 
 dependencies {
 	api project(':sqlapp-core')
-	// Parquet import is optional; applications add this module themselves.
-	testRuntimeOnly project(':sqlapp-parquet')
+	// ExcelReader streams sheets with Apache POI; sqlapp-core keeps POI out of its API.
+	[
+		'poi'
+		, 'poi-ooxml'
+	].each { name ->
+		implementation("org.apache.poi:${name}:6.0.1") {
+			exclude group: 'stax', module: 'stax-api'
+			exclude group: 'xml-apis', module: 'xml-apis'
+		}
+	}
+	beanValidationApi('jakarta.validation:jakarta.validation-api:3.1.1')
 	// Embedded engines and their dialects for facade acceptance tests.
 	testImplementation project(':sqlapp-core-h2')
 	testImplementation project(':sqlapp-core-hsql')
@@ -16,16 +49,63 @@ dependencies {
 	testImplementation project(':sqlapp-core-sqlserver')
 	testImplementation('com.h2database:h2:2.3.232')
 	testImplementation('org.hsqldb:hsqldb:2.7.4')
-}
-
-jar {
-	manifest {
-		attributes "Automatic-Module-Name": "com.sqlapp.jdbc"
-	}
+	testImplementation('org.hibernate.validator:hibernate-validator:9.0.1.Final')
+	testImplementation('org.glassfish.expressly:expressly:6.0.0')
+	// SqlDiagnosticsTest captures log events with a log4j-core appender.
+	testImplementation('org.apache.logging.log4j:log4j-core:2.26.1')
 }
 
 javadoc {
 	include '**/jdbc/client/*'
+}
+
+// Verifies FileImport and BeanValidation.defaults() when jakarta.validation-api
+// and providers are absent from the runtime classpath.
+tasks.register('testWithoutBeanValidation', Test) {
+	group = 'verification'
+	description = 'Runs classpath-isolation tests without jakarta.validation-api or providers.'
+	useJUnitPlatform()
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath.filter { file ->
+		def name = file.name
+		!name.startsWith('jakarta.validation-api-') &&
+		!name.startsWith('hibernate-validator-') &&
+		!name.startsWith('expressly-') &&
+		!name.startsWith('jakarta.el-api-')
+	}
+	filter {
+		includeTestsMatching 'dev.sqlapp.jdbc.client.BeanValidationClasspathIsolationTest'
+	}
+}
+
+// Verifies BeanValidation.defaults() when jakarta.validation-api is present
+// without a Bean Validation provider.
+tasks.register('testWithoutBeanValidationProvider', Test) {
+	group = 'verification'
+	description = 'Runs classpath-isolation tests with jakarta.validation-api but without a provider.'
+	useJUnitPlatform()
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath.filter { file ->
+		def name = file.name
+		!name.startsWith('hibernate-validator-') &&
+		!name.startsWith('expressly-') &&
+		!name.startsWith('jakarta.el-api-')
+	}
+	filter {
+		includeTestsMatching 'dev.sqlapp.jdbc.client.BeanValidationNoProviderTest'
+	}
+}
+
+tasks.named('test') {
+	filter {
+		excludeTestsMatching 'dev.sqlapp.jdbc.client.BeanValidationClasspathIsolationTest'
+		excludeTestsMatching 'dev.sqlapp.jdbc.client.BeanValidationNoProviderTest'
+	}
+}
+
+tasks.named('check') {
+	dependsOn tasks.named('testWithoutBeanValidation')
+	dependsOn tasks.named('testWithoutBeanValidationProvider')
 }
 
 // Explicit opt-in measurement; never part of the normal test lifecycle.
@@ -34,7 +114,7 @@ tasks.register('fileImportBenchmark', JavaExec) {
 	description = 'Measures complete CSV merge into embedded H2 (including validation and commit).'
 	dependsOn testClasses
 	classpath = sourceSets.test.runtimeClasspath
-	mainClass = 'com.sqlapp.jdbc.client.FileImportBenchmark'
+	mainClass = 'dev.sqlapp.jdbc.client.FileImportBenchmark'
 	maxHeapSize = '512m'
 	args providers.gradleProperty('importRows').getOrElse('100000')
 }

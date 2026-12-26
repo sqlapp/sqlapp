@@ -4,7 +4,7 @@
 
 This fictional order-pricing batch illustrates a migration; it is not a port of
 an existing production program. The Java implementation is in
-[JdbcTreeDataSessionCobolMigrationExampleTest](../../sqlapp-core-h2/src/test/java/com/sqlapp/data/db/dialect/h2/examples/JdbcTreeDataSessionCobolMigrationExampleTest.java)
+[JdbcTreeDataSessionCobolMigrationExampleTest](../../sqlapp-core-h2/src/test/java/dev/sqlapp/data/db/dialect/h2/examples/JdbcTreeDataSessionCobolMigrationExampleTest.java)
 and runs against embedded H2. Business logic is in `priceOrders`, DDL and input
 data are in `database`, and test methods verify the results.
 

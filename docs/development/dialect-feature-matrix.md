@@ -1,0 +1,372 @@
+# Dialect feature matrix
+
+[Development index](README.md) · [Compatibility matrix](../compatibility.md)
+
+This page lists which features each dialect module implements, with PostgreSQL as the baseline. It answers “is there code for it?”. Supported server versions and real-engine test evidence stay in the [compatibility matrix](../compatibility.md); an `OK` here does not mean that the feature was tested on a real server.
+
+## How to read the tables
+
+| Mark | Meaning |
+|---|---|
+| `OK` | Implemented. For schema objects: metadata reading and DDL generation (`GRANT` for privileges). |
+| `Partial` | Partly implemented; see the note below the table. |
+| `Read` | Metadata reading only; no DDL generation. |
+| `Gen` | SQL generation only; no metadata reading. |
+| `TODO` | Not developed. The database has the feature or an equivalent, or nothing in the product prevents it. |
+| `N/A` | Cannot be supported: the database does not have the feature. |
+| `—` | Not needed; see the note below the table. |
+| `?` | Not clear whether the database has the feature, or whether inherited code works on it. |
+
+The implemented marks were taken on 2026-12-26 from the compiled working tree: the newest dialect class of each module was loaded and its catalog readers, SQL factory registry, maintenance factories and service providers were listed, without a database connection. Factories that always throw were not counted. The partition definition column and the cells explained in the notes were set by hand from the sources and module READMEs. The choice between `TODO` and `N/A` is a judgment from product knowledge and has not been checked against each vendor manual, so check the manual before planning work on a cell.
+
+The working tree contained uncommitted work, which is counted: openGauss synonyms, Transform, SCD2 snapshot and key counter; OceanBase partition maintenance and row purge; and the slow query report. Older server versions can support less than the newest dialect class.
+
+## Summary
+
+Number of features by mark, without the table of objects that PostgreSQL does not have. `N/A` includes `—`. Because the features are chosen from the PostgreSQL side, the numbers do not measure the quality of a dialect.
+
+| Dialect | OK | Partial / Read / Gen | TODO | N/A | ? |
+|---|--:|--:|--:|--:|--:|
+| **PostgreSQL** | 49 | 0 | 0 | 1 | 0 |
+| Aurora PostgreSQL | 40 | 7 | 2 | 1 | 0 |
+| AlloyDB | 40 | 7 | 2 | 1 | 0 |
+| EDB EPAS | 40 | 7 | 2 | 1 | 0 |
+| YugabyteDB | 44 | 0 | 2 | 3 | 1 |
+| CockroachDB | 23 | 0 | 18 | 6 | 3 |
+| openGauss | 36 | 3 | 10 | 0 | 1 |
+| Oracle | 32 | 7 | 5 | 6 | 0 |
+| SQL Server | 32 | 9 | 4 | 5 | 0 |
+| Db2 LUW | 34 | 1 | 7 | 8 | 0 |
+| Db2 for z/OS | 20 | 0 | 24 | 6 | 0 |
+| Db2 for i | 20 | 0 | 20 | 10 | 0 |
+| MySQL | 34 | 1 | 3 | 12 | 0 |
+| Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
+| MariaDB | 29 | 5 | 5 | 11 | 0 |
+| TiDB | 24 | 5 | 6 | 15 | 0 |
+| OceanBase (MySQL) | 25 | 6 | 9 | 10 | 0 |
+| SAP HANA | 31 | 0 | 7 | 12 | 0 |
+| Informix | 33 | 1 | 7 | 8 | 1 |
+| SAP ASE | 19 | 5 | 19 | 7 | 0 |
+| Firebird | 26 | 1 | 8 | 15 | 0 |
+| HiRDB | 16 | 3 | 16 | 12 | 3 |
+| Vertica | 20 | 5 | 9 | 16 | 0 |
+| ClickHouse | 13 | 0 | 12 | 24 | 1 |
+| Databricks | 14 | 0 | 16 | 19 | 1 |
+| Dr.Sum | 4 | 0 | 7 | 19 | 20 |
+| Cloud Spanner | 15 | 0 | 8 | 25 | 2 |
+| Phoenix | 9 | 2 | 6 | 33 | 0 |
+| H2 | 21 | 3 | 6 | 20 | 0 |
+| HSQLDB | 29 | 1 | 3 | 16 | 1 |
+| SQLite | 17 | 0 | 5 | 28 | 0 |
+| DuckDB | 20 | 0 | 6 | 24 | 0 |
+| Access (MDB) | 5 | 1 | 7 | 36 | 1 |
+
+## Tables and constraints
+
+| Dialect | Table | ALTER from diff | Index | PK / UNIQUE | Foreign key | CHECK | EXCLUDE | Partition definition | Temporary table |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK | OK |
+| Aurora PostgreSQL | OK | OK | OK | OK | OK | OK | OK | OK | OK |
+| AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | OK |
+| EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | OK |
+| YugabyteDB | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| CockroachDB | OK | OK | OK | OK | OK | OK | N/A | TODO | OK |
+| openGauss | OK | OK | OK | OK | OK | OK | ? | OK | OK |
+| Oracle | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| SQL Server | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| Db2 LUW | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| Db2 for z/OS | OK | OK | OK | OK | OK | OK | N/A | OK | TODO |
+| Db2 for i | OK | OK | OK | OK | OK | OK | N/A | OK | TODO |
+| MySQL | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| Aurora MySQL | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| MariaDB | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| TiDB | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| OceanBase (MySQL) | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| Informix | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| SAP ASE | OK | OK | OK | OK | OK | OK | N/A | TODO | OK |
+| Firebird | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
+| HiRDB | OK | OK | OK | Partial | OK | OK | N/A | OK | OK |
+| Vertica | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| ClickHouse | OK | OK | OK | N/A | N/A | OK | N/A | OK | OK |
+| Databricks | OK | OK | N/A | OK | OK | OK | N/A | OK | ? |
+| Dr.Sum | OK | TODO | OK | OK | N/A | N/A | N/A | ? | ? |
+| Cloud Spanner | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
+| Phoenix | OK | OK | OK | OK | N/A | N/A | N/A | N/A | N/A |
+| H2 | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
+| HSQLDB | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
+| SQLite | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
+| DuckDB | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
+| Access (MDB) | OK | OK | OK | OK | OK | ? | N/A | N/A | N/A |
+
+HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table constraint; the dialect supports primary keys, unique indexes and cluster keys. Dr.Sum translates keys to `NOT NULL UNIQUE` or `COMPOUND KEY`. ClickHouse has no enforced primary key; its sorting key is modeled separately. HiRDB CHECK and foreign keys, and SQLite foreign keys, are generated only inside `CREATE TABLE`. YugabyteDB inherits the PostgreSQL `EXCLUDE` code, but the product rejects the constraint.
+
+## Views, routines and types
+
+| Dialect | View | Materialized view | Function | Procedure | Trigger | Sequence | Domain | User-defined type | Rule | Operator / class |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
+| Aurora PostgreSQL | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
+| AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
+| EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
+| YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
+| CockroachDB | OK | OK | OK | TODO | TODO | OK | N/A | OK | N/A | N/A |
+| openGauss | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
+| Oracle | OK | OK | OK | OK | OK | OK | OK | OK | N/A | Read |
+| SQL Server | OK | N/A | OK | OK | OK | OK | Read | Read | Read | N/A |
+| Db2 LUW | OK | OK | OK | OK | OK | OK | OK | OK | N/A | N/A |
+| Db2 for z/OS | OK | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
+| Db2 for i | OK | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
+| MySQL | OK | N/A | OK | OK | OK | N/A | N/A | N/A | N/A | N/A |
+| Aurora MySQL | OK | N/A | OK | OK | OK | N/A | N/A | N/A | N/A | N/A |
+| MariaDB | OK | N/A | OK | OK | OK | OK | N/A | N/A | N/A | N/A |
+| TiDB | OK | N/A | N/A | N/A | N/A | OK | N/A | N/A | N/A | N/A |
+| OceanBase (MySQL) | OK | TODO | OK | OK | OK | OK | N/A | N/A | N/A | N/A |
+| SAP HANA | OK | N/A | OK | OK | OK | OK | N/A | OK | N/A | N/A |
+| Informix | OK | N/A | OK | OK | OK | OK | N/A | OK | N/A | N/A |
+| SAP ASE | OK | TODO | OK | OK | OK | N/A | Read | N/A | TODO | N/A |
+| Firebird | OK | N/A | OK | OK | OK | OK | OK | N/A | N/A | N/A |
+| HiRDB | OK | N/A | OK | OK | OK | OK | N/A | OK | N/A | N/A |
+| Vertica | OK | N/A | OK | OK | N/A | OK | N/A | N/A | N/A | N/A |
+| ClickHouse | OK | OK | OK | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Databricks | OK | OK | OK | TODO | N/A | N/A | N/A | N/A | N/A | N/A |
+| Dr.Sum | OK | N/A | ? | ? | N/A | N/A | N/A | N/A | N/A | N/A |
+| Cloud Spanner | OK | N/A | ? | N/A | N/A | OK | N/A | N/A | N/A | N/A |
+| Phoenix | OK | N/A | Read | N/A | N/A | OK | N/A | N/A | N/A | N/A |
+| H2 | OK | N/A | OK | N/A | OK | OK | OK | N/A | N/A | N/A |
+| HSQLDB | OK | N/A | OK | OK | OK | OK | OK | OK | N/A | N/A |
+| SQLite | OK | N/A | N/A | N/A | OK | N/A | N/A | N/A | N/A | N/A |
+| DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | TODO | N/A | N/A |
+| Access (MDB) | Read | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+
+PostgreSQL procedures are read and generated through the `Function` model (`ROUTINE_KIND=PROCEDURE`). PostgreSQL rules are recreated from their complete definition. The derived products inherit the `CREATE RULE` factory; it is confirmed on YugabyteDB and openGauss, and the others keep `Read`. DuckDB `CREATE TYPE` enums and Firebird, Db2 for z/OS and Db2 for i distinct types are modeled as domains. Phoenix and Access values from the generic JDBC readers (`Jdbc*Reader`) are not counted, except Phoenix functions. The CockroachDB registry inherits the PostgreSQL trigger and domain factories, but the dialect does not read those objects, so they are not counted.
+
+## Objects PostgreSQL does not have
+
+| Dialect | Package | Synonym / alias | Event / job | DB link | Column mask | Projection |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| **PostgreSQL** | N/A | N/A | N/A | Note 1 | N/A | N/A |
+| Aurora PostgreSQL | N/A | N/A | N/A | Note 1 | N/A | N/A |
+| AlloyDB | N/A | N/A | N/A | Note 1 | N/A | N/A |
+| EDB EPAS | OK | OK | ? | OK | TODO | N/A |
+| YugabyteDB | N/A | N/A | N/A | Note 1 | N/A | N/A |
+| CockroachDB | N/A | N/A | N/A | N/A | N/A | N/A |
+| openGauss | TODO | OK | N/A | Note 1 | ? | N/A |
+| Oracle | OK | OK | OK | Read | TODO | N/A |
+| SQL Server | N/A | Read | N/A | Read | TODO | N/A |
+| Db2 LUW | OK | OK | N/A | Note 2 | OK | N/A |
+| Db2 for z/OS | N/A | OK | N/A | N/A | OK | N/A |
+| Db2 for i | N/A | OK | N/A | N/A | OK | N/A |
+| MySQL | N/A | N/A | OK | N/A | N/A | N/A |
+| Aurora MySQL | N/A | N/A | OK | N/A | N/A | N/A |
+| MariaDB | TODO | N/A | OK | N/A | N/A | N/A |
+| TiDB | N/A | N/A | N/A | N/A | N/A | N/A |
+| OceanBase (MySQL) | N/A | N/A | OK | N/A | N/A | N/A |
+| SAP HANA | N/A | OK | TODO | TODO | TODO | N/A |
+| Informix | ? | OK | N/A | ? | N/A | N/A |
+| SAP ASE | N/A | N/A | N/A | Read | N/A | N/A |
+| Firebird | OK | N/A | N/A | N/A | N/A | N/A |
+| HiRDB | N/A | ? | N/A | ? | N/A | N/A |
+| Vertica | N/A | N/A | Read | N/A | ? | OK |
+| ClickHouse | N/A | N/A | N/A | N/A | ? | OK |
+| Databricks | N/A | N/A | N/A | N/A | TODO | N/A |
+| Dr.Sum | N/A | N/A | N/A | N/A | N/A | N/A |
+| Cloud Spanner | N/A | OK | N/A | N/A | N/A | N/A |
+| Phoenix | N/A | N/A | N/A | N/A | N/A | N/A |
+| H2 | N/A | OK | N/A | Read | N/A | N/A |
+| HSQLDB | N/A | OK | N/A | N/A | N/A | N/A |
+| SQLite | N/A | N/A | N/A | N/A | N/A | N/A |
+| DuckDB | N/A | N/A | N/A | ? | N/A | N/A |
+| Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |
+
+`Note 1`: foreign servers, user mappings and foreign tables (FDW) are handled as [PostgreSQL schema objects](postgresql-schema-objects.md) instead of the `DbLink` model. `Note 2`: Db2 LUW federation has its own typed readers instead of the `DbLink` model. SQL Server and SAP ASE linked servers are read as public database links, and H2 linked tables as table links.
+
+## Security, tablespaces and settings
+
+| Dialect | Role | Role membership | User | Object privilege | Column privilege | Routine privilege | Tablespace | Server settings |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK |
+| Aurora PostgreSQL | Read | Read | Read | Read | Read | OK | Read | OK |
+| AlloyDB | Read | Read | Read | Read | Read | OK | Read | OK |
+| EDB EPAS | Read | Read | Read | Read | Read | OK | Read | OK |
+| YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK |
+| CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
+| openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
+| Oracle | Read | Read | Read | Read | Read | TODO | Read | OK |
+| SQL Server | Read | Read | Read | Read | Read | TODO | Read | OK |
+| Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
+| Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
+| Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
+| MySQL | OK | OK | Read | OK | OK | OK | TODO | OK |
+| Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
+| MariaDB | Read | TODO | Read | Read | Read | Gen | N/A | OK |
+| TiDB | Read | Read | Read | Read | Read | N/A | N/A | OK |
+| OceanBase (MySQL) | Read | Read | Read | Read | Read | Gen | N/A | OK |
+| SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK |
+| Informix | OK | OK | OK | OK | OK | OK | Read | OK |
+| SAP ASE | Read | Read | Read | TODO | TODO | TODO | Read | OK |
+| Firebird | OK | OK | TODO | OK | OK | OK | Read | OK |
+| HiRDB | N/A | N/A | OK | OK | ? | TODO | Read | TODO |
+| Vertica | Read | Read | Read | Read | TODO | TODO | Read | OK |
+| ClickHouse | TODO | TODO | TODO | TODO | TODO | N/A | N/A | TODO |
+| Databricks | N/A | N/A | N/A | TODO | TODO | TODO | N/A | TODO |
+| Dr.Sum | N/A | ? | ? | TODO | N/A | ? | N/A | ? |
+| Cloud Spanner | OK | OK | N/A | OK | OK | ? | N/A | N/A |
+| Phoenix | N/A | N/A | N/A | Read | N/A | N/A | N/A | N/A |
+| H2 | Read | TODO | Read | Read | N/A | N/A | N/A | OK |
+| HSQLDB | OK | OK | Read | OK | OK | OK | N/A | OK |
+| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
+| DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
+| Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+
+On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of roles, users and tablespaces are generated from the objects themselves, not by the SQL of a whole catalog; see the [module README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces). The derived products inherit these factories; `OK` marks the ones confirmed on the product, and the others keep `Read`. `Gen` for Aurora MySQL, MariaDB and OceanBase routine privileges means that the inherited MySQL generator exists without a reader.
+
+## Data transfer and Transform
+
+| Dialect | Native bulk insert | Bulk upsert | MERGE / upsert SQL | Sequence block fetch | Key counter restart | Atomic table replace | SCD2 snapshot | Transform |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK |
+| Aurora PostgreSQL | OK | OK | OK | OK | OK | OK | OK | OK |
+| AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK |
+| EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK |
+| YugabyteDB | OK | OK | OK | OK | OK | OK | TODO | OK |
+| CockroachDB | OK | OK | OK | OK | OK | OK | TODO | OK |
+| openGauss | OK | OK | TODO | OK | OK | OK | OK | OK |
+| Oracle | OK | OK | OK | OK | OK | TODO | OK | OK |
+| SQL Server | OK | OK | OK | OK | OK | TODO | OK | OK |
+| Db2 LUW | OK | OK | OK | OK | OK | TODO | OK | OK |
+| Db2 for z/OS | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
+| Db2 for i | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
+| MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
+| Aurora MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
+| MariaDB | OK | OK | OK | TODO | OK | TODO | OK | OK |
+| TiDB | OK | OK | OK | TODO | OK | TODO | OK | OK |
+| OceanBase (MySQL) | TODO | OK | OK | TODO | OK | TODO | OK | OK |
+| SAP HANA | OK | OK | OK | OK | TODO | TODO | OK | OK |
+| Informix | OK | OK | OK | OK | TODO | OK | OK | OK |
+| SAP ASE | OK | OK | OK | N/A | TODO | TODO | OK | OK |
+| Firebird | OK | OK | OK | TODO | TODO | TODO | TODO | OK |
+| HiRDB | TODO | TODO | N/A | TODO | N/A | TODO | TODO | Partial |
+| Vertica | OK | OK | OK | OK | TODO | TODO | OK | OK |
+| ClickHouse | OK | N/A | N/A | N/A | N/A | Note 3 | TODO | OK |
+| Databricks | OK | OK | OK | N/A | TODO | N/A | TODO | OK |
+| Dr.Sum | TODO | ? | N/A | N/A | N/A | TODO | TODO | TODO |
+| Cloud Spanner | TODO | TODO | OK | OK | TODO | TODO | TODO | OK |
+| Phoenix | TODO | OK | OK | OK | N/A | N/A | TODO | TODO |
+| H2 | TODO | TODO | OK | OK | OK | TODO | OK | OK |
+| HSQLDB | OK | OK | OK | OK | OK | OK | OK | OK |
+| SQLite | OK | OK | OK | N/A | OK | TODO | OK | OK |
+| DuckDB | OK | OK | OK | OK | TODO | OK | OK | OK |
+| Access (MDB) | TODO | N/A | N/A | N/A | TODO | TODO | TODO | TODO |
+
+`Note 3`: ClickHouse replaces one table at a time through `TablePublicationProvider`. A dialect without a native bulk insert provider can still use JDBC batches. openGauss bulk upsert uses `MERGE`, but the single-statement `SqlType.MERGE` factory is not enabled. SQLite upsert needs 3.24 or later. HiRDB Transform supports `TABLE` only. The Transform details are in [Transform dialect support status](transform-dialect-status.md).
+
+## Partition, row, index and query maintenance
+
+| Dialect | Create partitions | Move default rows | Detach | Archive detached | Drop detached table | Drop / move directly | Row purge | Index maintenance | Slow query report |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| **PostgreSQL** | OK | OK | OK | OK | OK | — | OK | OK | OK |
+| Aurora PostgreSQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
+| AlloyDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
+| EDB EPAS | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
+| YugabyteDB | OK | OK | OK | OK | OK | — | OK | N/A | TODO |
+| CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | OK | N/A | TODO |
+| openGauss | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| Oracle | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
+| SQL Server | OK | OK | OK | OK | OK | — | OK | OK | OK |
+| Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | TODO | TODO |
+| Db2 for z/OS | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| MySQL | OK | OK | OK | OK | OK | — | OK | TODO | OK |
+| Aurora MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
+| MariaDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
+| TiDB | OK | OK | TODO | TODO | TODO | OK | OK | N/A | TODO |
+| OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | TODO |
+| SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | TODO |
+| Informix | OK | OK | OK | N/A | OK | — | TODO | TODO | TODO |
+| SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| Firebird | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | TODO |
+| HiRDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | ? |
+| Vertica | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A | TODO |
+| ClickHouse | N/A | N/A | TODO | TODO | TODO | OK | TODO | N/A | TODO |
+| Databricks | TODO | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
+| Dr.Sum | ? | ? | ? | ? | ? | ? | TODO | ? | ? |
+| Cloud Spanner | N/A | N/A | N/A | N/A | N/A | N/A | TODO | N/A | TODO |
+| Phoenix | N/A | N/A | N/A | N/A | N/A | N/A | TODO | N/A | TODO |
+| H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
+| HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
+| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
+| DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
+| Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
+
+`—`: not needed, because the dialect detaches a partition first and then drops the table. PostgreSQL and its derived dialects except YugabyteDB also offer `DETACH ... CONCURRENTLY`. ClickHouse and Vertica create partitions on insert. Aurora MySQL inherits the MySQL partition maintenance and row purge on the assumption that it behaves as MySQL; this is not verified on Aurora. TiDB supports range creation, default splitting and direct expiry with a stable cluster identity and non-nullable lowest key; see its module README. OceanBase supports creating and directly dropping partitions only.
+
+TiDB Transform also supports explicit `AUTO` / `DELETE`, whole-second
+`lockTimeout` (1–3600), cluster-wide run advisory locks and tree steps with
+per-step DML transactions. Runs require `tidb_txn_mode=pessimistic`.
+Structural rebuilds support declared-column and table/view kind changes with
+nontransactional DDL. TiDB-specific loss metadata includes CHECK constraints
+and native grants. Existing views are retained, selected views are rebuilt in
+plan order, and previously available unselected dependent views are validated
+at run end. Potentially stateful or already unavailable views are reported
+as unverified. See the module README for partial-publication and retry limits.
+
+## SQL operations and transactions
+
+| Dialect | Transactional DDL | LOCK TABLE | Analyze statistics | Vacuum / optimize | Validate constraint | COPY stream |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| **PostgreSQL** | OK | OK | OK | OK | OK | OK |
+| Aurora PostgreSQL | OK | OK | OK | OK | OK | OK |
+| AlloyDB | OK | OK | OK | OK | OK | OK |
+| EDB EPAS | OK | OK | OK | OK | OK | OK |
+| YugabyteDB | OK | OK | OK | ? | OK | OK |
+| CockroachDB | OK | ? | ? | ? | OK | OK |
+| openGauss | OK | OK | OK | OK | OK | OK |
+| Oracle | N/A | OK | TODO | TODO | OK | N/A |
+| SQL Server | OK | OK | TODO | TODO | OK | N/A |
+| Db2 LUW | OK | OK | TODO | TODO | TODO | N/A |
+| Db2 for z/OS | OK | TODO | TODO | TODO | TODO | N/A |
+| Db2 for i | OK | TODO | TODO | TODO | N/A | N/A |
+| MySQL | N/A | OK | OK | OK | N/A | N/A |
+| Aurora MySQL | N/A | OK | OK | OK | N/A | N/A |
+| MariaDB | N/A | OK | OK | OK | N/A | N/A |
+| TiDB | N/A | OK | OK | OK | N/A | N/A |
+| OceanBase (MySQL) | N/A | OK | OK | OK | N/A | N/A |
+| SAP HANA | N/A | OK | TODO | TODO | N/A | N/A |
+| Informix | OK | TODO | TODO | TODO | ? | N/A |
+| SAP ASE | OK | OK | TODO | TODO | N/A | N/A |
+| Firebird | OK | OK | OK | N/A | N/A | N/A |
+| HiRDB | N/A | OK | TODO | ? | N/A | N/A |
+| Vertica | N/A | TODO | TODO | TODO | N/A | N/A |
+| ClickHouse | N/A | N/A | N/A | OK | N/A | N/A |
+| Databricks | N/A | N/A | OK | TODO | N/A | N/A |
+| Dr.Sum | N/A | ? | ? | ? | N/A | N/A |
+| Cloud Spanner | N/A | N/A | TODO | N/A | N/A | N/A |
+| Phoenix | N/A | N/A | TODO | N/A | N/A | N/A |
+| H2 | N/A | OK | OK | N/A | N/A | N/A |
+| HSQLDB | N/A | OK | ? | TODO | N/A | N/A |
+| SQLite | OK | N/A | OK | TODO | N/A | N/A |
+| DuckDB | OK | N/A | OK | TODO | N/A | N/A |
+| Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |
+
+“Transactional DDL” is `isDdlRollbackable()`; here `N/A` means that the dialect treats DDL as not rollbackable. PostgreSQL `ANALYZE` and `VACUUM` options are generated by `PostgresMaintenanceBuilder`. For CockroachDB and YugabyteDB, `?` marks PostgreSQL SQL that is inherited but not confirmed on the product.
+
+## PostgreSQL-only features
+
+These have no shared Schema model or SPI, so they are not compared with other dialects. Dialects that extend the PostgreSQL classes can inherit them, but only PostgreSQL itself is covered here.
+
+| Feature | Entry point |
+|---|---|
+| Extensions, FDW, foreign tables | `PostgresSchemaObject` |
+| Row-level security policies | `PostgresSchemaObject` |
+| Collations, extended statistics | `PostgresSchemaObject` |
+| Publications, subscriptions | `PostgresSchemaObject` |
+| Predefined roles | `PostgresPredefinedRoleBuilder` |
+| EXPLAIN options | `PostgresExplainBuilder` |
+| `JSON_TABLE` and SQL/JSON functions | `PostgresJsonTableBuilder`, `PostgresSqlJsonBuilder` |
+| Monitoring, buffer cache, amcheck | `PostgresMonitoringBuilder`, `PostgresBufferCacheBuilder`, `PostgresAmcheckBuilder` |
+| pgcrypto, UUID, dblink | `PostgresPgcryptoBuilder`, `PostgresUuidBuilder`, `PostgresDblinkServerBuilder` |
+
+## Gaps on PostgreSQL itself
+
+Every compared feature is implemented. Statistics maintenance remains, which no dialect implements yet.

@@ -16,13 +16,14 @@ but the tested public registry had neither `18.3.0` nor `18.1.0`; no unexecuted
 
 ## Use
 
-### Partition maintenance (experimental)
+### Partition maintenance
 
-AlloyDB / AlloyDB Omni 15–17 enables `planPartitionMaintenance` and
-`applyPartitionMaintenance` as **experimental**, reusing PostgreSQL 15+
-declarative partition maintenance (creation, default-partition row move,
-`DETACH` / `DETACH CONCURRENTLY` / `FINALIZE`, `ARCHIVE` and `DROP`). Real
-AlloyDB / AlloyDB Omni partition maintenance execution remains unverified.
+AlloyDB / AlloyDB Omni 15–17 enables `planMaintenance` and
+`applyMaintenance`, reusing PostgreSQL 15+ declarative partition maintenance
+(creation, default-partition row move, `DETACH` / `DETACH CONCURRENTLY` /
+`FINALIZE`, `ARCHIVE` and `DROP`). Verified on official AlloyDB Omni 15, 16
+and 17 containers (`AlloyDBOmniPartitionMaintenanceDockerTest`); managed
+Google Cloud AlloyDB remains **experimental / real-service unverified**.
 
 ### Transform models
 
@@ -66,7 +67,10 @@ INCREMENTAL upserts complete declared primary keys, preserves absent keys and
 supports composite/key-only models and empty deltas. Parameters, fixtures,
 data tests and fullRefresh follow PostgreSQL semantics. VIEW uses compatible
 CREATE OR REPLACE. Structural/PK/kind changes and incompatible view columns
-are refused, including with fullRefresh.
+are refused, including with fullRefresh, unless `rebuildStructure` is set; the
+rebuild drops and recreates the output and its managed dependent views inside
+the run transaction, as on PostgreSQL. Tree steps are supported too. Both are
+verified on AlloyDB Omni 15, 16 and 17 (`AlloyDB1xTransformIntegrationTest`).
 
 Management/lineage comments use `sqlapp-alloydb-transform:1`, including resolved
 model/schema/relation names. Existing PostgreSQL and Aurora markers are not
@@ -156,7 +160,7 @@ lineageコメントをrollbackします。TABLEは管理表の実体・索引・
 
 ### Dialect selection
 
-Add `com.sqlapp:sqlapp-core-alloydb` at the same version as the other sqlapp
+Add `dev.sqlapp:sqlapp-core-alloydb` at the same version as the other sqlapp
 artifacts. Continue using the existing high-level entry point:
 
 ```java

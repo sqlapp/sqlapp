@@ -13,7 +13,7 @@ The new shared `COPY_FROM` / `COPY_TO` stream executor is currently implemented
 by PostgreSQL. DuckDB's existing Appender/bulk APIs are unchanged, and
 `getCopyExecutor()` explicitly reports unsupported stream transfer.
 
-`com.sqlapp:sqlapp-core-duckdb` adds a DuckDB dialect: schema metadata reading,
+`dev.sqlapp:sqlapp-core-duckdb` adds a DuckDB dialect: schema metadata reading,
 DDL recreation and SQL generation for **DuckDB 1.1 or later** (1.1, 1.2–1.3,
 1.4–1.5 and 2.0+). DuckDB 2.0 has a separate capability subclass. Supply the
 DuckDB JDBC driver
@@ -25,8 +25,8 @@ DuckDB JDBC driver
 import java.sql.Connection;
 import java.sql.DriverManager;
 
-import com.sqlapp.data.db.dialect.DialectResolver;
-import com.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.schemas.Schema;
 
 class DuckDbUsage {
     static Schema readSchema(String url, String schemaName) throws Exception {

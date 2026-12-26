@@ -1,0 +1,48 @@
+/*
+ * Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com>
+ *
+ * This file is part of sqlapp-core-virtica.
+ */
+package dev.sqlapp.data.db.dialect.vertica.sql;
+
+import dev.sqlapp.data.db.dialect.vertica.util.VerticaSqlBuilder;
+import dev.sqlapp.data.db.sql.AbstractAlterSequenceFactory;
+import dev.sqlapp.data.schemas.Sequence;
+
+/**
+ * Alters the behavior of a Vertica named sequence.
+ */
+public class VerticaAlterSequenceFactory extends AbstractAlterSequenceFactory<VerticaSqlBuilder> {
+
+	@Override
+	protected void addCreateObject(final Sequence obj, final VerticaSqlBuilder builder) {
+		builder.alter().sequence().name(obj, this.getOptions().isDecorateSchemaName());
+		if (obj.getIncrementBy() != null) {
+			builder.increment().by().space()._add(obj.getIncrementBy());
+		}
+		if (obj.getMinValue() != null) {
+			builder.minvalue().space()._add(obj.getMinValue());
+		}
+		if (obj.getMaxValue() != null) {
+			builder.maxvalue().space()._add(obj.getMaxValue());
+		}
+		if (obj.getStartValue() != null) {
+			builder.space()._add("RESTART").with().space()._add(obj.getStartValue());
+		}
+		if (obj.getCacheSize() != null) {
+			if (obj.getCacheSize() < 0) {
+				throw new IllegalArgumentException("Sequence cache size must not be negative");
+			}
+			if (obj.getCacheSize() <= 1) {
+				builder.space()._add("NO CACHE");
+			} else {
+				builder.cache().space()._add(obj.getCacheSize());
+			}
+		}
+		if (obj.isCycle()) {
+			builder.cycle();
+		} else {
+			builder.space()._add("NO CYCLE");
+		}
+	}
+}

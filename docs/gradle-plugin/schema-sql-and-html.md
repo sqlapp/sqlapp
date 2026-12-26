@@ -112,7 +112,7 @@ The task reports the comparison through command logging. It does not write a
 migration SQL file. Advanced callers can set `equalsHandler` to customize
 schema equality; use the same comparison rules when generating corresponding SQL.
 
-Sequence and identity next values (`lastValue`, `identityLastValue`) advance
+Sequence and identity next values (`nextValue`, `identityNextValue`) advance
 with every insert, so they are not compared by default. To verify a migration
 or to generate `RESTART` statements, compare them explicitly; use the same
 setting for `diffSchemaXml`, `generateDiffSql` and `synchronizeSchema`:
@@ -128,9 +128,12 @@ PostgreSQL, H2 and HSQLDB, and `RESTART START WITH` on Oracle 18c and later.
 Databases that cannot restart in place (Oracle before 18c, DuckDB) and Db2,
 which never restarts automatically, fail with the sequence name instead of
 skipping it. CREATE starts a sequence at its next value when one is known:
-Oracle and DuckDB use it as `START WITH`; PostgreSQL, H2 and HSQLDB keep the
-original `START WITH` and add the restart; Firebird sets the generator. Db2
-CREATE never applies it.
+PostgreSQL, H2, HSQLDB and TiDB keep the original `START WITH` and add the
+restart; Firebird sets the generator; CockroachDB adds a restart to a definition
+read from the database. The other databases, such as Oracle, SQL Server, MariaDB,
+SAP HANA, Vertica, Informix, Spanner and DuckDB, use the next value as
+`START WITH`, so the recreated sequence has a new start value. Phoenix and HiRDB
+fail and ask for an explicit `startValue`. Db2 CREATE never applies it.
 
 Schema reading fills these next values where the database exposes them
 without consuming a value. Values ahead of the real counter because of
@@ -140,6 +143,10 @@ caching are allowed; a value never falls behind it.
 |---|---|---|
 | Next value | PostgreSQL (and YugabyteDB), Oracle, Db2, H2, HSQLDB, DuckDB, Firebird, SQL Server, MariaDB (`next_not_cached_value`), CockroachDB, SAP HANA (`M_SEQUENCES`) | PostgreSQL, Oracle 12c+, Db2, H2, HSQLDB, SQL Server, Firebird 3+, MySQL, SAP ASE (`next_identity`), SQLite `AUTOINCREMENT` (`sqlite_sequence`) |
 | Left unknown | Vertica (its catalog reports how many values were distributed, not the counter), Phoenix (CREATE takes an explicit `startValue` instead) | SQLite rowid keys without `AUTOINCREMENT`, which follow the inserted keys |
+
+On PostgreSQL 10 and later, the next value of a sequence or identity column that
+was restarted but has issued nothing yet is read from the sequence itself, which
+needs the `SELECT` privilege on it.
 
 A next value the reader may not see (missing privileges on the sequence) stays
 unknown instead of failing the read. MySQL 8.0.3+ reads `AUTO_INCREMENT` with
@@ -340,10 +347,10 @@ command instead of producing an empty or misleading tab.
 
 ## Implementation and test references
 
-- [ExportSchemaXmlTask](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/ExportSchemaXmlTask.java)
-  and [export test](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/ExportSchemaXmlTaskTest.groovy)
-- [GenerateSqlTask](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/GenerateSqlTask.java)
-  and [SQL generation test](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/GenerateSqlTaskTest.groovy)
-- [GenerateDiffSqlTask](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/GenerateDiffSqlTask.java)
-- [GenerateHtmlDocsTask](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/GenerateHtmlDocsTask.java)
-  and [HTML generation test](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/GenerateHtmlDocsTaskTest.groovy)
+- [ExportSchemaXmlTask](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/ExportSchemaXmlTask.java)
+  and [export test](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/ExportSchemaXmlTaskTest.groovy)
+- [GenerateSqlTask](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/GenerateSqlTask.java)
+  and [SQL generation test](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/GenerateSqlTaskTest.groovy)
+- [GenerateDiffSqlTask](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/GenerateDiffSqlTask.java)
+- [GenerateHtmlDocsTask](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/GenerateHtmlDocsTask.java)
+  and [HTML generation test](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/GenerateHtmlDocsTaskTest.groovy)

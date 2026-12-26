@@ -1,0 +1,32 @@
+/* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
+package dev.sqlapp.data.db.dialect.aurora.postgres;
+
+import dev.sqlapp.data.db.dialect.postgres.Postgres160;
+
+/** Aurora PostgreSQL 16 engine baseline. */
+public class AuroraPostgres16 extends Postgres160 implements AuroraPostgreSQL {
+	private static final long serialVersionUID = 1L;
+
+	public AuroraPostgres16() {
+		super(() -> null);
+	}
+
+	@Override
+	public String getProductName() {
+		return "Aurora PostgreSQL";
+	}
+
+	@Override
+	public String getSimpleName() {
+		return "aurora-postgresql";
+	}
+
+	/**
+	 * Experimental partition maintenance support reusing PostgreSQL 16 behavior.
+	 * Real Aurora PostgreSQL execution remains unverified.
+	 */
+	@Override
+	protected boolean supportsPartitionMaintenance() {
+		return true;
+	}
+}

@@ -178,7 +178,7 @@ check). Public APIs, resolver boundaries and dependencies were unchanged.
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test --tests '*Oracle10gEventReaderTest'
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-core-dialect-test:compileDockerTestJava :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*'
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-core-dialect-test:compileDockerTestJava :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*'
 ```
 
 ## Disabled job restoration
@@ -373,7 +373,7 @@ containers were checked absent. No task exclusions were used.
 Commands used for the final scopes:
 
 ```powershell
-.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*'
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'dev.sqlapp.data.db.command.generator.*'
 .\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests '*OracleMetadataReaderTest.disabledSchedulerJobsRetainCalendarAndTimezoneThroughXml' -PtestcontainersReuse=false -PoracleTestImage=gvenzl/oracle-free:23-slim-faststart -PoracleExpectedDialect=23ai
 .\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests '*OracleMetadataReaderTest.disabledSchedulerJobsRetainCalendarAndTimezoneThroughXml' -PtestcontainersReuse=false -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai
 ```
@@ -412,7 +412,7 @@ used to inspect native output. None of these runs replayed a script or enabled
 or ran a job. Their dedicated Oracle/Ryuk containers were checked absent.
 
 The Command generator scope initially had one failure out of 142:
-`NoClassDefFoundError: com/sqlapp/util/iterator/IntegerIterator`. The cause was
+`NoClassDefFoundError: dev/sqlapp/util/iterator/IntegerIterator`. The cause was
 not established; no shared source was changed for it. An independent retry
 passed all 142 cases. The ordinary Scheduler SQL-generation guard remains in
 place: reconstructing argument values/defaults and validating disabled-state
@@ -452,7 +452,7 @@ remain blocked. No database connection or execution is performed by this API.
 
 Verification (2026-11-04): the focused review/reader scope passed 11 tests;
 `:sqlapp-core-oracle:test` passed 570 tests; `:sqlapp-command:test --tests
-'com.sqlapp.data.db.command.generator.*'` passed 142 tests. All had zero
+'dev.sqlapp.data.db.command.generator.*'` passed 142 tests. All had zero
 failures/errors/skips. No live database tests were run for this collection-only
 change. Public API additions are confined to the Oracle module; existing APIs and
 pre-23ai reader selection are unchanged.

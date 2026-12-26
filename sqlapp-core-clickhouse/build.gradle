@@ -1,5 +1,5 @@
 plugins {
-    id ('com.sqlapp.maven-deploy')
+    id ('dev.sqlapp.maven-deploy')
 }
 
 dependencies {

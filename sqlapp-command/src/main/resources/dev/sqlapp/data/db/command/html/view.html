@@ -1,0 +1,291 @@
+@code{
+int i=0;
+int j=0;
+int no=1;
+}
+<!-- include(incDetailTitle.html) -->
+
+<div class="menu-tabs tab-block">
+	<!-- include(incDetailHeader.html) -->
+	<div class="tab-content">
+		<div id="Base">
+			@if{obj.columns.size()>0}
+			@code{
+			Object _prefix=analyzeAllProperties(obj.columns);
+			}
+			<div class="panel panel-default">
+				<div class="header">@{getMessage("Columns")}</div>
+				<div class="body">
+					<!-- include(incColumnFilter.html) -->
+					<table @{attr("class", renderOptions.tableClass)}>
+					<thead>
+						<tr>
+							<th rowspan="2" @{renderOptions.tableHeaderColAttr("#")}>#</th>
+							@if{_prefix.displayNameCount>0}
+							<th rowspan="2" @{renderOptions.tableHeaderColAttr("DisplayName")}>@{getMessage("DisplayName")}</th>
+							@end{}
+							<th rowspan="2" @{renderOptions.tableHeaderColAttr("Name")}>@{getMessage("Name")}</th>
+							<th rowspan="2" @{renderOptions.tableHeaderColAttr("DataType")}>@{getMessage("DataType")}</th>
+							<th rowspan="2" @{renderOptions.tableHeaderColAttr("Length")}>@{getMessage("Length")}</th>
+							<th rowspan="2" @{renderOptions.tableHeaderColAttr("Scale")}>@{getMessage("Scale")}</th>
+							<th rowspan="2" @{renderOptions.tableHeaderColAttr("NotNull")}>@{getMessage("NotNull")}</th>
+							@if{_prefix.defaultValueCount>0}
+							<th rowspan="2" @{renderOptions.tableHeaderColAttr("Default Value")}>@{getMessage("DefaultValue")}</th>
+							@end{}
+							@if{_prefix.autoIncrementCount>0}
+							<th rowspan="2" @{renderOptions.tableHeaderColAttr("AutoIncrement")}>Auto<br/>Increment</th>
+							@end{}
+							@if{_prefix.formulaCount>0}
+							<th rowspan="2" @{renderOptions.tableHeaderColAttr("Formula")}>@{getMessage("Formula")}</th>
+							@end{}
+							@if{_prefix.valuesCount>0}
+							<th rowspan="2" @{renderOptions.tableHeaderColAttr("Values")}>@{getMessage("Values")}</th>
+							@end{}
+							@if{_prefix.checkCount>0}
+							<th rowspan="2" @{renderOptions.tableHeaderColAttr("Check")}>@{getMessage("Check")}</th>
+							@end{}
+							@if{_prefix.arrayDimensionSize>0}
+							<th colspan="@{arrayDimensionSize}" @{renderOptions.tableHeaderColAttr("Array")}>@{getMessage("Array")}</th>
+							@end{}
+							@if{_prefix.characterSemanticsCount>0}
+							<th rowspan="2" @{renderOptions.tableHeaderColAttr("CharacterSemantics")}>@{getMessage("CharacterSemantics")}</th>
+							@end{}
+							@if{_prefix.characterSetCount>0}
+							<th rowspan="2" @{renderOptions.tableHeaderColAttr("CharacterSet")}>@{getMessage("CharacterSet")}</th>
+							@end{}
+							@if{_prefix.collationCount>0}
+							<th rowspan="2" @{renderOptions.tableHeaderColAttr("Collation")}>@{getMessage("Collation")}</th>
+							@end{}
+							<!-- include(incTableHeader1.html) -->
+						</tr>
+						<tr>
+							@if{_prefix.arrayDimensionSize>0}
+							@if{_prefix.arrayDimensionCount>0}
+							<th @{renderOptions.tableHeaderColAttr("Array")}>@{getMessage("Dimension")}</th>
+							@end{}
+							@if{_prefix.arrayDimensionLowerBoundCount>0}
+							<th @{renderOptions.tableHeaderColAttr("Array")}>@{getMessage("LowerBound")}</th>
+							@end{}
+							@if{_prefix.arrayDimensionUpperBoundCount>0}
+							<th @{renderOptions.tableHeaderColAttr("Array")}>@{getMessage("UpperBound")}</th>
+							@end{}
+							@end{}
+							<!-- include(incTableHeader2.html) -->
+						</tr>
+					</thead>
+					<tbody class="tbody_class">@foreach{column : obj.columns}
+						<tr>
+							<td @{renderOptions.tableBodyColAttr("#")}>@{no++}</td>
+							@if{_prefix.displayNameCount>0}
+							<td @{renderOptions.tableBodyColAttr("DisplayName")}>@{coalesce(column.displayName, "")}</td>
+							@end{}
+							<td @{renderOptions.tableBodyColAttr("Name")}>@{column.name}</td>
+							<td @{renderOptions.tableBodyColAttr("DataType")}>@{coalesce(column.dataTypeName, column.dataType, "")}</td>
+							<td @{renderOptions.tableBodyColAttr("Length")}>@{coalesce(column.length, "")}</td>
+							<td @{renderOptions.tableBodyColAttr("Scale")}>@{coalesce(column.scale, "")}</td>
+							<td @{renderOptions.tableBodyColAttr("NotNull")}>@{renderOptions.checkIcon(column.notNull)}</td>
+							@if{_prefix.defaultValueCount>0}
+							<td @{renderOptions.tableBodyColAttr("Default Value")}>@{coalesce(column.defaultValue, "")}</td>
+							@end{}
+							@if{_prefix.autoIncrementCount>0}
+							<td @{renderOptions.tableBodyColAttr("AutoIncrement")}>@{renderOptions.checkIcon(column.autoIncrement)}</td>
+							@end{}
+							@if{_prefix.formulaCount>0}
+							<td @{renderOptions.tableBodyColAttr("Formula")}>@{coalesce(column.formula, "")}</td>
+							@end{}
+							@if{_prefix.valuesCount>0}
+							<td @{renderOptions.tableBodyColAttr("Values")}>@{coalesce(column.values, "")}</td>
+							@end{}
+							@if{_prefix.checkCount>0}
+							<td @{renderOptions.tableBodyColAttr("Check")}>@{coalesce(column.check, "")}</td>
+							@end{}
+							@if{_prefix.arrayDimensionSize>0}
+							@if{_prefix.arrayDimensionCount>0}
+							<td @{renderOptions.tableBodyColAttr("Array")}>@{zeroToEmpty(column.arrayDimension)}</td>
+							@end{}
+							@if{_prefix.arrayDimensionLowerBoundCount>0}
+							<td @{renderOptions.tableBodyColAttr("Array")}>@{zeroToEmpty(column.arrayDimensionLowerBound)}</td>
+							@end{}
+							@if{_prefix.arrayDimensionUpperBoundCount>0}
+							<td @{renderOptions.tableBodyColAttr("Array")}>@{zeroToEmpty(column.arrayDimensionUpperBound)}</td>
+							@end{}
+							@end{}
+							@if{_prefix.characterSemanticsCount>0}
+							<td @{renderOptions.tableBodyColAttr("CharacterSemantics")}>@{coalesce(column.characterSemantics, "")}</td>
+							@end{}
+							@if{_prefix.characterSetCount>0}
+							<td @{renderOptions.tableBodyColAttr("CharacterSet")}>@{coalesce(column.characterSet, "")}</td>
+							@end{}
+							@if{_prefix.collationCount>0}
+							<td @{renderOptions.tableBodyColAttr("Collation")}>@{coalesce(column.collation, "")}</td>
+							@end{}
+							<!-- include(incTableBody.html).replace("obj.", "column.") -->
+						</tr>@end{}
+					</tbody>
+					</table>
+				</div>
+			</div>
+			@end{}
+			
+			@code{
+			_prefix=analyzeAllProperties(obj.constraints.uniqueConstraints);
+			}
+			<div class="panel panel-default">
+				<div class="header">Unique Costraints</div>
+				<div class="body">
+					<!-- include(incColumnFilter.html) -->
+					<table @{attr("class", renderOptions.tableClass)} data-sortable="false">
+						<thead>
+							<tr>
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("#")}>#</th>
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Name")}>@{getMessage("Name")}</th>
+								@if{_prefix.indexCount>0}
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Index")}>@{getMessage("Index")}</th>
+								@end{}
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Primary")}>@{getMessage("Primary")}</th>
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Enable")}>@{getMessage("Enable")}</th>
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Columns")}>@{getMessage("Columns")}</th>
+								<!-- include(incTableHeader1.html) -->
+							</tr>
+							<tr>
+								<!-- include(incTableHeader2.html) -->
+							</tr>
+						</thead>
+						@code{
+							i=0;
+							no=1;
+						}
+						<tbody class="tbody_class">@foreach{cons : obj.constraints.uniqueConstraints}
+							@code{
+								rowspanSize=cons.columns.size();
+								j=0;
+							}
+							@foreach{column : cons.columns}
+							<tr>
+								@if{j==0}
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("#")}>@{no++}</td>
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Name")}>@{cons.name}</td>
+								@if{indexCount>0}
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Index")}>@{coalesce(cons.indexName, "")}</td>
+								@end{}
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Primary")}>@{renderOptions.checkIcon(cons.primaryKey)}</td>
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(cons.enabled)}</td>
+								@end{}
+								<td @{renderOptions.tableBodyColAttr("Columns")}>@{column.name}</td>
+								@code{
+									i=0;
+									no=1;
+								}
+								<!-- include(incTableBody.html).replace("obj.", "cons.") -->
+							</tr>
+								@code{j++;}
+							@end{}
+							@code{i++;}
+						@end{}</tbody>
+					</table>
+				</div>
+			</div>
+			
+			@if{obj.indexes.size()>0}
+			@code{
+			_prefix=analyzeAllProperties(obj.indexes);
+			}
+			<div class="panel panel-default">
+				<div class="header">@{getMessage("Indexes")}</div>
+				<div class="body">
+					<!-- include(incColumnFilter.html) -->
+					<table @{attr("class", renderOptions.tableClass)} data-sortable="false">
+						<thead>
+							<tr>
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("#")}>#</th>
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Name")}>@{getMessage("Name")}</th>
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Unique")}>@{getMessage("Unique")}</th>
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Type")}>@{getMessage("Type")}</th>
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Enable")}>@{getMessage("Enable")}</th>
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Columns")}>@{getMessage("Columns")}</th>
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Order")}>@{getMessage("Order")}</th>
+								@if{_prefix.includedColumnsCount>0}
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Includes")}>@{getMessage("Includes")}</th>
+								@end{}
+								@if{_prefix.whereCount>0}
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Where")}>@{getMessage("Where")}</th>
+								@end{}
+								<!-- include(incTableHeader1.html) -->
+							</tr>
+							<tr>
+								<!-- include(incTableHeader2.html) -->
+							</tr>
+						</thead>
+						@code{
+							i=0;
+							no=1;
+						}
+						<tbody class="tbody_class">@foreach{index : obj.indexes}
+							@code{
+								rowspanSize=index.columns.size();
+								j=0;
+							}
+							@foreach{column : index.columns}
+							<tr>
+								@if{j==0}
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("#")}>@{no++}</td>
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Name")}>@{index.name}</td>
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Unique")}>@{renderOptions.checkIcon(index.unique)}</td>
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Type")}>@{coalesce(index.?indexType.?displayName, "")}</td>
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(index.enabled)}</td>
+								@end{}
+								<td @{renderOptions.tableBodyColAttr("Columns")}>@{column.name}</td>
+								<td @{renderOptions.tableBodyColAttr("Order")}>@{column.order}</td>
+								@if{j==0}
+								@if{_prefix.includedColumnsCount>0}
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Includes")}>@{escapeNamesOnly(index.includedColumns, '<br/>')}</td>
+								@end{}
+								@if{_prefix.whereCount>0}
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Where")}>@{escape(index.where)}</td>
+								@end{}
+								<!-- include(incTableBody.html).replace("obj.", "index.") -->
+								@end{}
+							</tr>
+								@code{j++;}
+							@end{}
+							@code{i++;}
+						@end{}</tbody>
+					</table>
+				</div>
+			</div>
+			@end{}
+			
+			<!-- include(incStatement.html) -->
+			<!-- include(incDefinition.html) -->
+		</div>
+		@if{!obj.isDefaultRowIteratorHandler()||obj.rows.size()>0}
+		@code{
+			_prefix=analyzeAllProperties(obj.columns);
+			no=1;
+		}
+		<div id="Rows">
+			<input class="searchableArea" type="search" placeholder="Search..."/>
+			<!-- include(incColumnFilter.html) -->
+			<table @{attr("class", renderOptions.tableClass)}>
+				<thead>
+					@if{_prefix.displayNameCount>0}
+					<tr><th rowspan="2" @{renderOptions.tableHeaderColAttr("#")}>#</th>@foreach{column : obj.columns}<th @{renderOptions.tableHeaderColAttr(column.name)} title="@{escape(column.remarks)}">@{escape(column.name)}</th>@end{}</tr>
+					<tr>@foreach{column : obj.columns}<th @{renderOptions.tableHeaderColAttr(column.name)} title="@{escape(column.displayRemarks)}">@{column.displayName}</th>@end{}</tr>
+					@else{}
+					<tr><th @{renderOptions.tableHeaderColAttr("#")}>#</th>@foreach{column : obj.columns}<th @{renderOptions.tableHeaderColAttr(column.name)} title="@{escape(column.remarks)}">@{escape(column.name)}</th>@end{}</tr>
+					@end{}
+				</thead>
+				<tbody class="tbody_class">@foreach{row : obj.rows}
+					<tr>
+						<td @{renderOptions.tableBodyColAttr("#")}>@{no++}</td>
+						@foreach{column : obj.columns}<td @{renderOptions.tableBodyColAttr(column.name)}>@{escape(row.get(column.name))}</td>@end{}
+					@end{}</tr>
+				</tbody>
+			</table>
+		</div>
+		@end{}
+		
+		<!-- include(incDetailCommon.html) -->
+	</div>
+</div>
+	

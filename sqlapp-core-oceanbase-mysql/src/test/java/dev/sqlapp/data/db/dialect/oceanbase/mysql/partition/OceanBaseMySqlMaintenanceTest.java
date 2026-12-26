@@ -1,0 +1,113 @@
+/* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
+package dev.sqlapp.data.db.dialect.oceanbase.mysql.partition;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.sql.SQLException;
+import java.sql.SQLTimeoutException;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.dialect.oceanbase.mysql.OceanBaseMySql43;
+import dev.sqlapp.data.db.dialect.oceanbase.mysql.purge.OceanBaseMySqlRowPurgeSupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBoundValue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
+import dev.sqlapp.data.db.maintenance.partition.PartitionOperation;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeBatchStrategy;
+import dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport;
+import dev.sqlapp.data.schemas.Partitioning;
+import dev.sqlapp.data.schemas.PartitioningType;
+import dev.sqlapp.data.schemas.Table;
+
+class OceanBaseMySqlMaintenanceTest {
+
+	private static Table rangeColumnsTable() {
+		Table table = new Table("orders");
+		table.setSchemaName("app");
+		table.getColumns().add("id", c -> c.setDataType(DataType.BIGINT).setNotNull(true));
+		table.getColumns().add("created", c -> c.setDataType(DataType.DATE).setNotNull(true));
+		Partitioning partitioning = new Partitioning(PartitioningType.RangeColumns);
+		partitioning.getPartitioningColumns().add(table.getColumns().get("created"));
+		table.setPartitioning(partitioning);
+		return table;
+	}
+
+	@Test
+	void partitionDdlSupportsCreateRangeAndDropPartitionOnly() {
+		OceanBaseMySqlPartitionDdlFactory factory = new OceanBaseMySqlPartitionDdlFactory();
+		assertEquals(Set.of(PartitionOperation.CREATE_RANGE, PartitionOperation.DROP_PARTITION),
+				factory.supportedOperations());
+		assertFalse(factory.finishesPendingDetaches());
+		assertTrue(factory.upperBoundsOnly());
+		assertFalse(factory.isCreateTransactional());
+
+		Table parent = rangeColumnsTable();
+		Table partition = new Table("orders_p202602");
+		PartitionBound bound = PartitionBound.range(
+				List.of(new PartitionBoundValue(PartitionBoundValue.Kind.VALUE, "2026-02-01", LocalDate.of(2026, 2, 1))),
+				List.of(new PartitionBoundValue(PartitionBoundValue.Kind.VALUE, "2026-03-01", LocalDate.of(2026, 3, 1))),
+				null);
+		String addSql = factory.createPartition(parent, partition, bound).getFirst().getSqlText();
+		assertEquals("ALTER TABLE `app`.`orders` ADD PARTITION (PARTITION `orders_p202602` VALUES LESS THAN ('2026-03-01'))",
+				addSql);
+		assertFalse(addSql.contains("ALGORITHM="), addSql);
+
+		String dropSql = factory.dropPartition(parent, partition).getFirst().getSqlText();
+		assertEquals("ALTER TABLE `app`.`orders` DROP PARTITION `orders_p202602`", dropSql);
+
+		assertThrows(IllegalArgumentException.class,
+				() -> factory.splitUnboundedPartition(parent, partition, bound, "pmax"));
+		assertThrows(IllegalArgumentException.class,
+				() -> factory.detachPartition(parent, partition, PartitionDdlFactory.DetachMode.NORMAL));
+		assertThrows(IllegalArgumentException.class, () -> factory.archiveTable(partition, "archive"));
+		assertThrows(IllegalArgumentException.class, () -> factory.dropTable(partition));
+	}
+
+	@Test
+	void partitionApplySupportHandlesOceanBaseTimeoutsAndErrors() {
+		OceanBaseMySqlPartitionApplySupport support = new OceanBaseMySqlPartitionApplySupport();
+		assertNull(support.applyProblem(null));
+		assertEquals(1000L, OceanBaseMySqlPartitionApplySupport.microseconds(Duration.ofNanos(1)));
+		assertEquals(2_500_000L, OceanBaseMySqlPartitionApplySupport.microseconds(Duration.ofMillis(2500)));
+		assertTrue(support.isValidSettingValue("-1"));
+		assertTrue(support.isValidSettingValue("10000000"));
+		assertFalse(support.isValidSettingValue("abc"));
+
+		assertEquals(PartitionApplySupport.FailureKind.LOCK_TIMEOUT,
+				support.classify(new SQLException("lock", "HY000", 1205)));
+		assertEquals(PartitionApplySupport.FailureKind.LOCK_TIMEOUT,
+				support.classify(new SQLException("ob lock", "HY000", 6003)));
+		assertEquals(PartitionApplySupport.FailureKind.STATEMENT_TIMEOUT,
+				support.classify(new SQLException("ob timeout", "HY000", 4012)));
+		assertEquals(PartitionApplySupport.FailureKind.STATEMENT_TIMEOUT,
+				support.classify(new SQLTimeoutException("jdbc timeout")));
+	}
+
+	@Test
+	void rowPurgeSupportUsesOceanBaseStrategyWithoutBinlogSettings() {
+		OceanBaseMySqlRowPurgeSupport support = new OceanBaseMySqlRowPurgeSupport(new OceanBaseMySql43());
+		assertEquals("oceanbase-delete-limit", support.strategy().id());
+		assertEquals(RowPurgeBatchStrategy.Identity.NATIVE_LIMIT, support.strategy().identity());
+		assertEquals(Map.of(), support.executionSettings(null, null));
+		assertEquals(List.of(), support.executionIssues(Map.of(), null));
+
+		assertEquals(RowPurgeSupport.FailureKind.LOCK_TIMEOUT,
+				support.classify(new SQLException("lock", "HY000", 1205)));
+		assertEquals(RowPurgeSupport.FailureKind.LOCK_TIMEOUT,
+				support.classify(new SQLException("ob lock", "HY000", 6003)));
+		assertEquals(RowPurgeSupport.FailureKind.DEADLOCK,
+				support.classify(new SQLException("deadlock", "40001", 1213)));
+		assertEquals(RowPurgeSupport.FailureKind.STATEMENT_TIMEOUT,
+				support.classify(new SQLException("ob timeout", "HY000", 4012)));
+		assertEquals(RowPurgeSupport.FailureKind.CONSTRAINT,
+				support.classify(new SQLException("fk", "23000", 1451)));
+	}
+}

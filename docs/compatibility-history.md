@@ -12,7 +12,7 @@ when it was recorded; later entries or the main page can supersede it.
 
 `Point3D`, `Box3D`, `Lseg3D`, `Line3D`, `Path3D`, `Polygon3D`, `Circle3D` and the
 `ToUpperDimensionType` / `ToLowerDimensionType` interfaces have been removed from
-`com.sqlapp.data.geometry`, together with `toUpperDimension()` on the 2D types.
+`dev.sqlapp.data.geometry`, together with `toUpperDimension()` on the 2D types.
 This is a breaking change for code using those classes. No database has a
 matching column type; the PostgreSQL built-in geometric types are all
 two-dimensional. Store 3D coordinates in a `GEOMETRY` column (`POINT Z`,
@@ -656,7 +656,7 @@ retain their previous omission of options they cannot express, consistently
 with existing index generation. See [PostgreSQL 15 CREATE TABLE](https://www.postgresql.org/docs/15/sql-createtable.html).
 
 The canonical Schema model stores payload columns in the backing Index.
-UniqueConstraint now exposes the existing IncludeColumnsProperty/getIncludes
+UniqueConstraint now exposes the existing IncludedColumnsProperty/getIncludes
 view of that collection and persists the existing optional includes element
 in standalone constraint XML and table PRIMARY KEY XML. Payload columns take
 part in equality, clone and difference processing while remaining separate
@@ -1126,7 +1126,7 @@ The common entry point remains the existing reader and SQL registry:
 
 ```java
 var reader = dialect.getCatalogReader().getRoutinePrivilegeReader();
-var context = new com.sqlapp.data.parameter.ParametersContext();
+var context = new dev.sqlapp.data.parameter.ParametersContext();
 context.put("schemaName", "app");
 var privileges = reader.getAllFull(connection, context);
 var registry = dialect.createSqlFactoryRegistry();
@@ -2157,7 +2157,7 @@ rows use official Omni engines, not managed Google Cloud AlloyDB.
 Full matrix command:
 
 ```shell
-./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.postgres.*Metadata*' :sqlapp-core-dialect-test:yugabyteCompatibilityTest :sqlapp-core-dialect-test:cockroachCompatibilityTest :sqlapp-core-dialect-test:auroraPostgresCompatibilityTest :sqlapp-core-dialect-test:alloydbCompatibilityTest :sqlapp-command:test :sqlapp-gradle-plugin:test --continue --console=plain
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.postgres.*Metadata*' :sqlapp-core-dialect-test:yugabyteCompatibilityTest :sqlapp-core-dialect-test:cockroachCompatibilityTest :sqlapp-core-dialect-test:auroraPostgresCompatibilityTest :sqlapp-core-dialect-test:alloydbCompatibilityTest :sqlapp-command:test :sqlapp-gradle-plugin:test --continue --console=plain
 ```
 
 The final assertion-strengthening run passed in 4m 40s: 17 focused container

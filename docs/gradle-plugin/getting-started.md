@@ -6,7 +6,7 @@ For a complete build containing these workflows, see the
 [`sqlapp-gradle-example` project](../../examples/gradle/README.md)
 and the [project map](example-project.md).
 
-The `com.sqlapp.db` plugin turns sqlapp commands into Gradle tasks. A common
+The `dev.sqlapp.db` plugin turns sqlapp commands into Gradle tasks. A common
 workflow reads database metadata once into Schema XML, then generates HTML or
 SQL from that file. The following examples use Groovy DSL and Java 25.
 
@@ -17,7 +17,7 @@ In a project with a Gradle Wrapper, create `build.gradle`:
 ```groovy
 plugins {
     id 'java'
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 repositories {
@@ -25,7 +25,7 @@ repositories {
 }
 
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -59,15 +59,15 @@ types. In a build without the Java plugin, provide an explicit configuration:
 ```groovy
 configurations { sqlappRuntime }
 dependencies {
-    sqlappRuntime 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    sqlappRuntime 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     sqlappRuntime 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
-tasks.withType(com.sqlapp.gradle.plugins.AbstractTask).configureEach {
+tasks.withType(dev.sqlapp.gradle.plugins.AbstractTask).configureEach {
     runtimeClasspath.from(configurations.sqlappRuntime)
 }
 ```
 
-Use either runtime setup. Applying `com.sqlapp.db` alone does not create a
+Use either runtime setup. Applying `dev.sqlapp.db` alone does not create a
 general-purpose JDBC dependency configuration.
 
 ## 2. Export metadata
@@ -185,7 +185,8 @@ invalid value, stops the task.
 | Option | Values | Meaning |
 |---|---|---|
 | `oracle.maxStringSize` | `STANDARD`, `EXTENDED` | Oracle `MAX_STRING_SIZE`. Maximum length of VARCHAR2/NVARCHAR2 (4000 or 32767 bytes) and RAW (2000 or 32767 bytes). Oracle 12c or later accepts `EXTENDED` |
-| `mysql.tinyInt1Mapping` | `BOOLEAN` (default), `NUMERIC` | MySQL/MariaDB/Aurora MySQL signed TINYINT(1) interpretation. Use `NUMERIC` to preserve numeric source values; see [TINYINT(1) values](../data/mysql-tinyint.md) |
+| `mysql.tinyInt1Mapping` | `BOOLEAN` (default), `NUMERIC` | MySQL/MariaDB/Aurora MySQL signed TINYINT(1) interpretation. Use `NUMERIC` to preserve numeric source values; see [TINYINT(1) values](../../sqlapp-core-mysql/docs/tinyint.md) |
+| `opengauss.sqlCompatibility` | `PG` (default without a connection), `A` | openGauss database mode. On a connection it is read with `SHOW sql_compatibility`, and an option that differs is an error. `A` writes `DATE` as `pg_catalog.date`; see [openGauss](../../sqlapp-core-opengauss/README.md) |
 
 Without the option sqlapp detects `MAX_STRING_SIZE` on Oracle 12c or later by
 running `SELECT CAST(NULL AS VARCHAR2(32767)) FROM DUAL`, which needs no extra

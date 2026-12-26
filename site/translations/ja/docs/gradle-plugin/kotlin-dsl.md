@@ -9,7 +9,7 @@ sqlapp タスク プロパティは、Gradle の遅延 `Property`、`ListPropert
 ```kotlin
 plugins {
     java
-    id("com.sqlapp.db") version "<sqlapp-version>"
+    id("dev.sqlapp.db") version "<sqlapp-version>"
 }
 
 repositories {
@@ -17,7 +17,7 @@ repositories {
 }
 
 dependencies {
-    runtimeOnly("com.sqlapp:sqlapp-core-postgres:<sqlapp-version>")
+    runtimeOnly("dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>")
     runtimeOnly("org.postgresql:postgresql:<jdbc-driver-version>")
 }
 ```
@@ -29,7 +29,7 @@ Java プラグインは、sqlapp タスクが JDBC ドライバーとDialect検�
 タスク タイプをインポートし、既存の登録済みタスクを構成します。
 
 ```kotlin
-import com.sqlapp.gradle.plugins.ExportSchemaXmlTask
+import dev.sqlapp.gradle.plugins.ExportSchemaXmlTask
 
 tasks.named<ExportSchemaXmlTask>("exportSchemaXml") {
     dataSource {
@@ -81,8 +81,8 @@ driverClassName=org.postgresql.Driver
 `tasks.named` によって返されたタスク プロバイダーを保持し、それを依存関係として使用します。
 
 ```kotlin
-import com.sqlapp.gradle.plugins.ExportSchemaXmlTask
-import com.sqlapp.gradle.plugins.GenerateHtmlDocsTask
+import dev.sqlapp.gradle.plugins.ExportSchemaXmlTask
+import dev.sqlapp.gradle.plugins.GenerateHtmlDocsTask
 
 val exportSchemaXml = tasks.named<ExportSchemaXmlTask>("exportSchemaXml")
 
@@ -100,7 +100,7 @@ Gradle は、一致するファイル パスからタスクの依存関係を推
 生成された Access 移行フェーズの最小 Kotlin DSL 構成では、ディレクトリのみが設定されます。
 
 ```kotlin
-import com.sqlapp.gradle.plugins.VerifyDatabaseMigrationDdlPhasesTask
+import dev.sqlapp.gradle.plugins.VerifyDatabaseMigrationDdlPhasesTask
 
 tasks.named<VerifyDatabaseMigrationDdlPhasesTask>("verifyDatabaseMigrationDdlPhases") {
     directory.set(layout.buildDirectory.dir("reports/access-target-phases"))
@@ -125,7 +125,7 @@ Access-to-Oracle および Access-to-SQL Server の生成、レビュー、承�
 初期読み込みジョブ ジェネレーターには、簡潔な Kotlin DSL エントリ ポイントもあります。
 
 ```kotlin
-import com.sqlapp.gradle.plugins.GenerateAccessBulkMigrationJobConfigurationTask
+import dev.sqlapp.gradle.plugins.GenerateAccessBulkMigrationJobConfigurationTask
 
 tasks.named<GenerateAccessBulkMigrationJobConfigurationTask>(
     "generateAccessBulkMigrationJobConfiguration"
@@ -141,7 +141,7 @@ tasks.named<GenerateAccessBulkMigrationJobConfigurationTask>(
 生成されたジョブを実行する前に、ライブ ターゲットに対して検証します。
 
 ```kotlin
-import com.sqlapp.gradle.plugins.ValidateBulkMigrationTargetTask
+import dev.sqlapp.gradle.plugins.ValidateBulkMigrationTargetTask
 
 tasks.named<ValidateBulkMigrationTargetTask>("validateBulkMigrationTarget") {
     configurationFile.set(layout.buildDirectory.file("reports/access-load.yaml"))
@@ -168,7 +168,7 @@ tasks.named<ValidateBulkMigrationTargetTask>("validateBulkMigrationTarget") {
 承認制御の実行では、新しいレポートが必要になる場合があります。
 
 ```kotlin
-import com.sqlapp.gradle.plugins.ExecuteBulkMigrationJobTask
+import dev.sqlapp.gradle.plugins.ExecuteBulkMigrationJobTask
 
 tasks.named<ExecuteBulkMigrationJobTask>("executeBulkMigrationJob") {
     configurationFile.set(layout.buildDirectory.file("reports/access-load.yaml"))
@@ -188,8 +188,8 @@ tasks.named<ExecuteBulkMigrationJobTask>("executeBulkMigrationJob") {
 ロード後の監査とその後のオフライン再検証は、型指定された Kotlin DSL タスクからも利用できます。
 
 ```kotlin
-import com.sqlapp.gradle.plugins.VerifyBulkMigrationEvidenceReportTask
-import com.sqlapp.gradle.plugins.VerifyBulkMigrationEvidenceTask
+import dev.sqlapp.gradle.plugins.VerifyBulkMigrationEvidenceReportTask
+import dev.sqlapp.gradle.plugins.VerifyBulkMigrationEvidenceTask
 
 tasks.named<VerifyBulkMigrationEvidenceTask>("verifyBulkMigrationEvidence") {
     operationalReportFile.set(layout.buildDirectory.file("reports/access-load-operations.json"))
@@ -230,7 +230,7 @@ tasks.named<ExportSchemaXmlTask>("exportSchemaXml") {
 一部のパブリック タスク クラスは自動的に登録されません。それらを具体的なタイプで登録します。たとえば:
 
 ```kotlin
-import com.sqlapp.gradle.plugins.ConvertDataTask
+import dev.sqlapp.gradle.plugins.ConvertDataTask
 
 tasks.register<ConvertDataTask>("convertReferenceData") {
     directory.set(layout.projectDirectory.dir("src/main/data"))

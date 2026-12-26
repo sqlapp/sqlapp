@@ -8,7 +8,7 @@ recovery, and environment comparison, use [Versioned SQL migrations](versioned-m
 
 The plugin registers the names listed in the task guide. Other public task
 classes are available for registration with a project-specific name. All task
-types below are in `com.sqlapp.gradle.plugins`; applying the plugin makes
+types below are in `dev.sqlapp.gradle.plugins`; applying the plugin makes
 those classes available to a Groovy build script.
 
 The companion example registers `exportData`, `importData`, `toExcel`,
@@ -22,7 +22,7 @@ large test datasets, see the [test-data generator guide](../data/test-data-gener
 ## Export table data
 
 ```groovy
-import com.sqlapp.gradle.plugins.ExportDataTask
+import dev.sqlapp.gradle.plugins.ExportDataTask
 
 tasks.register('exportCustomerData', ExportDataTask) {
     dataSource {
@@ -52,7 +52,7 @@ For typed Parquet export/import and conversion, use
 for supported types, precision checks and dependency impact.
 
 ```groovy
-import com.sqlapp.gradle.plugins.ConvertDataTask
+import dev.sqlapp.gradle.plugins.ConvertDataTask
 
 tasks.register('convertDataToJson', ConvertDataTask) {
     directory = layout.projectDirectory.dir('data/input')
@@ -72,7 +72,7 @@ example explicitly retains source files.
 ## Execute SQL files
 
 ```groovy
-import com.sqlapp.gradle.plugins.SqlExecuteTask
+import dev.sqlapp.gradle.plugins.SqlExecuteTask
 
 tasks.register('applyReviewedSql', SqlExecuteTask) {
     directory = layout.projectDirectory.dir('sql/reviewed')
@@ -144,9 +144,9 @@ dependencies of `build`; add task dependencies only when intended.
 
 ## Implementation and test references
 
-- [DbPlugin task registration](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/DbPlugin.java)
-- [ExportDataTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/ExportDataTaskTest.groovy)
-- [ConvertDataTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/ConvertDataTaskTest.groovy)
-- [SqlExecuteTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/SqlExecuteTaskTest.groovy)
-- [MigrationExtension](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/extension/MigrationExtension.java)
-  and [MigrationTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/MigrationTaskTest.groovy)
+- [DbPlugin task registration](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/DbPlugin.java)
+- [ExportDataTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/ExportDataTaskTest.groovy)
+- [ConvertDataTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/ConvertDataTaskTest.groovy)
+- [SqlExecuteTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/SqlExecuteTaskTest.groovy)
+- [MigrationExtension](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/extension/MigrationExtension.java)
+  and [MigrationTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/MigrationTaskTest.groovy)

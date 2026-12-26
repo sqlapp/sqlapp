@@ -18,8 +18,9 @@ Stage 2 (XLSX) is now implemented; stage 3 (staged SQL and difference preview) i
 Schema declarations already connect to Schema XML generation through
 `GenerateJavaSchemaCommand`; that connection is not a new enhancement.
 
-1. Close or explicitly record the remaining stage 1 verification: end-to-end
-   import time and memory, and MySQL direct loading with local files enabled.
+1. Done (2026-12-20): close or explicitly record the remaining stage 1 verification:
+   end-to-end import time and memory, and MySQL direct loading with local files
+   enabled. See [file import measurements](sqlapp-jdbc-file-import.md#measurements).
    Existing parser-only timing is not end-to-end import evidence. Record workload,
    key count, route, indexes, driver/server versions and transaction ownership;
    duplicate-key tracking grows with the number of distinct keys.
@@ -73,9 +74,10 @@ Observed on 2026-12-20 with Java 25.0.3+9-LTS and H2 driver/database 2.3.232
 Both runs verified persisted row counts, JDBC batch routing and committed
 outcomes. These are local observations, not a throughput or memory guarantee.
 
-MySQL `LOAD DATA LOCAL INFILE` remains unverified at this checkpoint; no external
-database target or credentials have been authorized. Embedded H2 evidence cannot
-establish vendor-specific direct-load behavior. Registered-Schema checking,
+Real databases were measured later in disposable Docker containers, including MySQL
+8.4 `LOAD DATA LOCAL INFILE` with local files enabled on the server and the driver:
+see [file import measurements](sqlapp-jdbc-file-import.md#measurements). Embedded H2
+evidence alone cannot establish vendor-specific direct-load behavior. Registered-Schema checking,
 Staged SQL/preview remains unimplemented; Excel XLSX is implemented as stage 2. Java bulk input and CSV Export
 has since been implemented below; its vendor round trips remain unverified.
 

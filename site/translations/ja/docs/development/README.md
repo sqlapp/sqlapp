@@ -4,53 +4,53 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
 
 [ドキュメント一覧](../README.md)
 
- | 目標 | ガイド | 
+| 目標 | ガイド |
 |---|---|
- | モジュールと依存関係の方向を理解する | [建築](architecture.md) | 
+| モジュールと依存関係の方向を理解する | [アーキテクチャ](architecture.md) |
 | 合意済みの決定と1.0までの互換性方針を確認する | [設計方針](design-principles.md) |
- | Java 25 をセットアップし、重点的なチェックを実行する | [構築とテスト](build-and-test.md) |
- | ドキュメントのリンクとナビゲーションをオフラインで確認する | [書類のチェック](build-and-test.md#documentation-checks) | 
- | 生成された製品プレビューを更新する | [デモのプレビュー](build-and-test.md#refresh-readme-demo-previews) | 
- | コピーされた HTML および SVG ナビゲーションを確認します | [生成されたチェック例](build-and-test.md#check-the-saved-gradle-html-example) | 
- | 計画された作業を確認する | [ロードマップ](roadmap.md) | 
-| SQLファーストな永続化の再利用と提案APIを確認する | [sqlapp-jdbc仕様](sqlapp-jdbc-spec.md) |
+| Java 25を準備し、対象を絞ってチェックを実行する | [ビルドとテスト](build-and-test.md) |
+| ドキュメントのリンクとナビゲーションをオフラインで確認する | [ドキュメントのチェック](build-and-test.md#documentation-checks) |
+| 生成された製品プレビューを更新する | [デモのプレビュー](build-and-test.md#refresh-readme-demo-previews) |
+| コピーされたHTMLとSVGのナビゲーションを確認する | [生成済みの例のチェック](build-and-test.md#check-the-saved-gradle-html-example) |
+| 計画中の作業を確認する | [ロードマップ](roadmap.md) |
+| SQLファーストな永続化の再利用と、実装済みの実験的APIを確認する | [sqlapp-jdbc仕様](sqlapp-jdbc-spec.md) |
+| sqlapp-jdbcによるCSV・TSVファイル取り込みの設計を確認する | [sqlapp-jdbcのファイル取り込み](sqlapp-jdbc-file-import.md) |
 | 後続強化の優先順位、Schemaチェック、Export契約を確認する | [sqlapp-jdbcの後続強化](sqlapp-jdbc-enhancements.md) |
- | 移行 UX とマッピングの優先順位を確認する | [データ移行計画](data-migration-plan.md) | 
- | SELECT で定義されたモデル設計とフォローアップ作業のレビュー | [移行モデルの設計](migration-models-design.md) | 
-| sqlapp Transformの要件と段階的な実装範囲を確認する | [sqlapp Transform仕様](sqlapp-transform-spec.md) |
-| `MigrationModelExecutorProvider` の Dialect 対応状況と次のエンハンス候補を確認する | [Transform 機能の Dialect 対応状況](transform-dialect-status.md) |
- | Dialectの実装と検証を続ける | [Dialect強化継続](dialect-enhancement-continuation.md) | 
- | 共有 SQL 生成の修正と検証の制限を確認する | [SQL世代のレビュー](sql-generation-review.md) | 
- | データ型の解像度、範囲、および実際のエンジンの再現を検証する | [Dialect データ型](dialect-data-types.md) | 
- | タイムゾーン値の処理とZonedDateTimeメモを確認してください。 | [タイムゾーンの値](time-zone-values.md) | 
+| Beanの構造宣言、監査アノテーション、CREATE/ALTER連携を確認する | [Bean宣言と監査値](sqlapp-jdbc-bean-declarations.md) |
+| `merge()` からの生成値返却のDialect対応と設計を確認する | [`merge()` からの生成値の返却](sqlapp-jdbc-merge-generated-values.md) |
+| 移行のUXとマッピングの優先順位を確認する | [データ移行計画](data-migration-plan.md) |
+| SELECTで定義するモデルの設計と後続作業を確認する | [移行モデルの設計](migration-models-design.md) |
+| sqlapp Transformの要件と段階的な提供範囲を確認する | [sqlapp Transform仕様](sqlapp-transform-spec.md) |
+| 各Dialectの実装済み・未実装・対応不可の機能を確認する | [Dialect機能一覧](dialect-feature-matrix.md) |
+| `MigrationModelExecutorProvider` の対応状況と次の強化対象を確認する | [TransformのDialect対応状況](transform-dialect-status.md) |
+| Dialectの実装と検証を続ける | [Dialect強化の継続](dialect-enhancement-continuation.md) |
+| データ型の解決、範囲、実DBでの再作成を検証する | [Dialectのデータ型](dialect-data-types.md) |
+| タイムゾーン値の扱いとZonedDateTimeのメモを確認する | [タイムゾーンの値](time-zone-values.md) |
 | 分析用DBの制約・入れ子型・ストレージのメタデータを理解する | [分析用Schemaメタデータ](analytical-schema.md) |
- | PostgreSQL 専用スキーマ オブジェクトの読み取りと再作成 | [PostgreSQL スキーマ オブジェクト](postgresql-schema-objects.md) | 
- | Firebird メタデータ、バージョン境界、および DDL の再作成を確認する | [Firebird Dialectのカバレッジ](firebird-dialect-parity.md) | 
- | MySQL メタデータ、DDL/DML カバレッジ、および残りのギャップを比較します。 | [MySQL Dialectの比較](mysql-dialect-parity.md) | 
- | ネイティブ MySQL/MariaDB DDL のスナップショットを作成し、保存されたコンテキストを使用して再作成します | [MySQL ネイティブ 再作成](mysql-native-recreation.md) | 
- | Oracle メタデータ、DDL の対象範囲、および残りの制限事項を確認する | [Oracle Dialectのカバレッジ](oracle-dialect-parity.md) | 
- | SQLite スキーマ オブジェクトの読み取りと再作成 | [SQLite スキーマ オブジェクト](sqlite-schema-objects.md) | 
- | H2 メタデータ、DDL/DML、およびネイティブ実行カバレッジを確認する | [H2 Dialectのカバレッジ](h2-dialect-parity.md) | 
- | HSQLDB メタデータと DDL の再作成を確認する | [HSQLDB Dialectのカバレッジ](hsqldb-dialect-parity.md) | 
- | ソース データベースに対して Oracle 評価を検証する | [Oracle 評価検証](oracle-assessment-verification.md) | 
- | JDBC ツリーの実エンジン テストを確認または再実行する | [JDBC ツリーの検証](jdbc-tree-data-real-db-verification.md) | 
- | 進行中の移行を追跡し、項目を確認する | [移行 TODO](TODO.md) |
+| PostgreSQL固有のスキーマオブジェクトを読み取り、再作成する | [PostgreSQLのスキーマオブジェクト](postgresql-schema-objects.md) |
+| Firebirdのメタデータ、バージョン境界、DDLの再作成を確認する | [Firebird Dialectの対応範囲](../../sqlapp-core-firebird/docs/dialect-parity.md) |
+| MySQLのメタデータ、DDL/DMLの対応範囲、残る差を比べる | [MySQL Dialectの比較](../../sqlapp-core-mysql/docs/dialect-parity.md) |
+| MySQL/MariaDBのネイティブDDLを保存し、保存したコンテキストで再作成する | [MySQLのネイティブ再作成](../../sqlapp-core-mysql/docs/native-recreation.md) |
+| Oracleのメタデータ、DDLの対応範囲、残る制限を確認する | [Oracle Dialectの対応範囲](../../sqlapp-core-oracle/docs/dialect-parity.md) |
+| SQLiteのスキーマオブジェクトを読み取り、再作成する | [SQLiteのスキーマオブジェクト](../../sqlapp-core-sqlite/docs/schema-objects.md) |
+| H2のメタデータ、DDL/DML、実DBでの実行の対応範囲を確認する | [H2 Dialectの対応範囲](../../sqlapp-core-h2/docs/dialect-parity.md) |
+| HSQLDBのメタデータとDDLの再作成を確認する | [HSQLDB Dialectの対応範囲](../../sqlapp-core-hsql/docs/dialect-parity.md) |
+| Oracleの評価を移行元データベースで検証する | [Oracle評価の検証](../../sqlapp-core-oracle/docs/assessment-verification.md) |
+| JDBCツリーの実DBテストを確認または再実行する | [JDBCツリーの検証](jdbc-tree-data-real-db-verification.md) |
+| 未完了の移行・レビュー項目を追跡する | [移行TODO](TODO.md) |
 | 切り離したパーティションの退避と削除を確認する | [パーティションの引退](partition-retirement.md) |
-| デフォルトパーティションからの行の移動の提案を確認する | [デフォルトパーティションの行](partition-default-rows.md) | 
-| 式 1 つの RANGE キーのパーティションの保守の提案を確認する | [パーティションの式のキー](partition-expression-keys.md) |
-| HOUR と YEAR のパーティションの単位の提案を確認する | [パーティションの単位](partition-intervals.md) |
-| MySQL でのパーティションの保守の提案を確認する | [MySQL でのパーティションの保守](partition-mysql.md) |
-| ClickHouse と Vertica の自動生成パーティション保持の提案を確認する | [自動生成パーティションの保持](partition-auto-retention.md) |
- | SQL スプリッターの引用とセッション ポリシーを確認する | [SQL スプリッターのレビュー](sql-splitter-review.md) | 
- | 共有ユーティリティの変更と変換ルールを確認する | [共有ユーティリティの動作](utilities.md) | 
- | デフォルト値の移行提案を確認する | [デフォルト値の移行](default-value-migration.md) | 
-| ClickHouse 移行先変換の提案を確認 | [ClickHouse 移行先](clickhouse-migration-target.md) |
- | Access の複雑なカラム設計と保留中の検証を確認してください | [複雑な列にアクセスする](access-complex-columns.md) | 
- | Db2 LUW メタデータと DDL の再作成を確認します。 | [Db2 Dialectのカバレッジ](db2-dialect-parity.md) | 
- | Db2 Dialect完了ゲートを確認してください | [Db2 Dialectの完成](db2-dialect-completion.md) | 
- | Db2 / PostgreSQL パリティ監査を確認する | [Db2 / PostgreSQL 監査](db2-postgres-final-audit.md) | 
- | MySQL SQL 生成回帰修正を確認する | [MySQL SQL 生成の修正](mysql-independent-sql-fixes.md) および [ステージ 1 の修正](mysql-stage-one-fixes.md) | 
- | MySQL 一括 UPSERT 一致キーを確認する | [MySQL バルク UPSERT 一致キー](mysql-bulk-upsert-match-keys.md) | 
- | MySQL LOAD DATA 安全性のレビュー | [MySQL LOAD DATA 安全性](mysql-load-data-safety.md) | 
+| デフォルトパーティションからの行の移動を確認する | [デフォルトパーティションの行](partition-default-rows.md) |
+| SQL Serverでのパーティションの保守を確認する | [SQL Serverでのパーティションの保守](partition-sqlserver.md) |
+| ClickHouseとVerticaの自動生成パーティションの保持を確認する | [自動生成パーティションの保持](partition-auto-retention.md) |
+| パーティション化していない表の、分割した行パージを確認する | [行パージの保守](row-purge-maintenance.md) |
+| パーティション、行パージ、索引、統計の統合メンテナンスを確認する | [データベースのメンテナンス](maintenance.md) |
+| 稼働中のデータベースに対する読み取りのみの予防的な検査を確認する | [データベースの健全性検査](database-health-check-design.md) |
+| 重複、冗長、未使用の索引のレポートを確認する | [索引の利用状況レポート](index-usage-report-design.md) |
+| 遅いクエリのレポートとベースラインとの比較を確認する | [遅いクエリのレポート](slow-query-report.md) |
+| SQLスプリッターの引用符とセッションの方針を確認する | [SQLスプリッターのレビュー](sql-splitter-review.md) |
+| 共有ユーティリティの変更と変換のルールを確認する | [共有ユーティリティの動作](utilities.md) |
+| デフォルト値の移行の提案を確認する | [デフォルト値の移行](default-value-migration.md) |
+| Accessの複合列の設計と未完了の検証を確認する | [Accessの複合列](access-complex-columns.md) |
+| Db2 LUWのメタデータとDDLの再作成を確認する | [Db2 Dialectの対応範囲](../../sqlapp-core-db2/docs/dialect-parity.md) |
 
-リポジトリ [寄付ルール](../../CONTRIBUTING.md) をフォローします。データベースのバージョン境界と実際のエンジンの証拠については、[互換性マトリックス](../compatibility.md) を参照してください。実際のデータベース テストには、明示的に承認されたターゲットと資格情報が必要です。
+リポジトリの[貢献ルール](../../CONTRIBUTING.md)に従ってください。データベースのバージョン境界と実DBでの検証結果は、[互換性一覧](../compatibility.md)を参照してください。実際のデータベースを使うテストには、明示的に許可された接続先と認証情報が必要です。

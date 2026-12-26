@@ -31,7 +31,7 @@ Windows PowerShell では、`./gradlew` を `.\gradlew.bat` に置き換えま�
 共有 Java 規約は、Java と Groovy を UTF-8 としてコンパイルし、ソースと Javadoc 成果物を作成し、JUnit プラットフォーム テストを実行し、その規約を使用したビルドを JaCoCo レポートに依存させます。通常のビルドでは、オプションの Docker データベース スイートは実行されません。
 
 Java 25、Java コンパイル、Javadoc、JUnit、Eclipse の既定設定は、`build-logic` の
-`com.sqlapp.java-base-conventions` を通じてルートと各モジュールで共有します。
+`dev.sqlapp.java-base-conventions` を通じてルートと各モジュールで共有します。
 モジュール用の規約が Groovy、Lombok、配布設定を追加します。
 通常のテスト出力には失敗とスキップを表示します。成功したテストと標準出力・標準エラーを
 確認するには `--info` を追加してください。`sqlapp-command:test` の最大ヒープは
@@ -62,17 +62,32 @@ API ドキュメント、検索、ソース成果物、バイナリ成果物は�
 パブリケーションの変更については、ローカルで POM を生成し、アップロードしたり署名資格情報を要求したりせずに、セントラル メタデータとプラグイン マーカーの依存関係を確認します。
 
 ```shell
-./gradlew :sqlapp-gradle-plugin:generatePomFileForPluginMavenPublication :sqlapp-gradle-plugin:generatePomFileForSqlappPluginPluginMarkerMavenPublication :sqlapp-core:generatePomFileForMavenJavaPublication :sqlapp-core-databricks:generatePomFileForMavenJavaPublication
-python -m unittest discover -s docs/development -p test_publication_poms.py
-./gradlew :sqlapp-gradle-plugin:publishAllPublicationsToNmcpRepository --dry-run
+./gradlew :sqlapp-gradle-plugin:generatePomFileForPluginMavenPublication :sqlapp-gradle-plugin:generatePomFileForSqlappPluginPluginMarkerMavenPublication :sqlapp-core:generatePomFileForMavenJavaPublication :sqlapp-core-databricks:generatePomFileForMavenJavaPublication :sqlapp-bom:generatePomFileForMavenBomPublication :sqlapp-bom:generateMetadataFileForMavenBomPublication
+python -m unittest discover -s scripts -p test_publication_poms.py
+./gradlew :sqlapp-gradle-plugin:publishAllPublicationsToNmcpRepository :sqlapp-bom:publishAllPublicationsToNmcpRepository --dry-run
 ```
 
-プラグインは、`pluginMaven` と `sqlappPluginPluginMarkerMaven` のみを公開し、両方のタスクに署名する必要があります。ライブラリは `mavenJava` を保持します。共有規約は、中央の POM メタデータと署名をすべてのパブリケーションに適用します。 `com.sqlapp.maven-deploy` の前に `java-gradle-plugin` を適用すると、規則により重複したライブラリ パブリケーションが作成されずにプラグイン パブリケーションが選択されます。 Python チェックは生成されたファイルを読み取るため、常に最初に POM を再生成してください。
+プラグインは、`pluginMaven` と `sqlappPluginPluginMarkerMaven` のみを公開し、両方のタスクに署名する必要があります。ライブラリは `mavenJava` を保持します。共有規約は、中央の POM メタデータと署名をすべてのパブリケーションに適用します。 `dev.sqlapp.maven-deploy` の前に `java-gradle-plugin` を適用すると、規則により重複したライブラリ パブリケーションが作成されずにプラグイン パブリケーションが選択されます。 Python チェックは生成されたファイルを読み取るため、常に最初に POM を再生成してください。
+JDBCのオプション機能のチェックには、さらに
+`:sqlapp-jdbc:generatePomFileForMavenJavaPublication` と
+`:sqlapp-jdbc:generateMetadataFileForMavenJavaPublication` で生成した最新のPOMとモジュールメタデータが必要です。
+
+BOMは `java-platform` と共通の `dev.sqlapp.maven-publish-conventions` を使い、
+Javaコンパイルの規約を適用せずにメタデータと署名を設定します。
+`mavenBom` の公開には、ルートのCentral集約一覧にある他の全モジュールの制約を含めます。
+検査ではMavenの依存関係管理とGradleのプラットフォームバリアント、内部モジュールの除外を確認します。
+一時的なローカルの利用側ビルドでは、POMのみのリポジトリとGradleメタデータを使うリポジトリの
+両方で、バージョンを省略したcoreとPostgreSQLの依存解決も検証します。
+依存関係のダウンロードやデータベース接続は行いません。
+
+生成POMのSCM接続は `scm:git:` 形式のURLとし、Plugin PortalのVCS URLは通常のリポジトリURLにします。
+ユーザーのGradleプロパティはリポジトリの既定値を上書きするため、リリース準備時には
+ユーザー側の `scmConnection` と `scmDeveloperConnection` の旧設定も更新してください。
 
 1 つのテスト クラスを実行します。
 
 ```shell
-./gradlew :sqlapp-core:test --tests com.sqlapp.data.schemas.TableTest
+./gradlew :sqlapp-core:test --tests dev.sqlapp.data.schemas.TableTest
 ```
 
 1 つのモジュールのテストを実行します。
@@ -116,7 +131,7 @@ Docker テストは、データベース コンテナーを開始し、スキー
 
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest \
-  --tests "com.sqlapp.data.db.dialect.test.postgres.*"
+  --tests "dev.sqlapp.data.db.dialect.test.postgres.*"
 ```
 
 パッケージの例には、`db2`、`firebird`、`informix`、`mariadb`、`mysql`、`oracle`、`postgres`、`saphana`、`spanner`、`sqlite`、`sqlserver`、`sybase`、`virtica`などがあります。正確な画像と報道内容は [互換性マトリックス](../compatibility.md) に記録されます。
@@ -126,7 +141,7 @@ Docker テストは、データベース コンテナーを開始し、スキー
 ```shell
 ./gradlew -PtestcontainersReuse=true \
   :sqlapp-core-dialect-test:dockerTest \
-  --tests "com.sqlapp.data.db.dialect.test.postgres.*"
+  --tests "dev.sqlapp.data.db.dialect.test.postgres.*"
 ```
 
 Oracle 26ai は、`23.26.x` として報告される製品バージョン境界を使用します。このスイートは、明示的なイメージと予期されるDialectをサポートしています。
@@ -136,7 +151,7 @@ Oracle 26ai は、`23.26.x` として報告される製品バージョン境界�
   -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart \
   -PoracleExpectedDialect=26ai \
   :sqlapp-core-dialect-test:dockerTest \
-  --tests "com.sqlapp.data.db.dialect.test.oracle.*"
+  --tests "dev.sqlapp.data.db.dialect.test.oracle.*"
 ```
 
 一部のスイートには、大きなイメージ、追加のメモリ、またはライセンス/サービス環境が必要です。利用できない環境は、テストが実行されていないことを意味し、合格ではありません。
@@ -192,7 +207,7 @@ JaCoCo レポートは、対応するモジュールの `build/reports/jacoco/` 
 ドキュメントのみの変更の場合は、リポジトリ ルートからオフライン チェッカーを実行します。このオプションのコントリビューター ツールは、Python 3.8 以降と標準ライブラリを使用します。 Java ビルドとアプリケーション ユーザーには Python は必要ありません。
 
 ```shell
-python -B docs/development/check_documentation.py
+python -B scripts/check_documentation.py
 ```
 
 チェッカーは、見出しフラグメント、重複した見出しサフィックス、閉じられたフェンスで囲まれたコード ブロックを含む、`README.md`、`CONTRIBUTING.md`、および `docs/**/*.md` のローカル インライン Markdown リンクと画像を検証します。また、`docs/README.md` からのリンクを通じて、現在のすべてのドキュメント ページにアクセスできることもチェックします。既存の `This guide has moved to` 通知を含むページは到達可能性要件から除外されますが、そのリンクは引き続きチェックされます。失敗すると、診断とゼロ以外の終了コードが生成されます。チェッカーはファイルのみを読み取り、外部 URL やデータベースにはアクセスしません。
@@ -202,7 +217,7 @@ python -B docs/development/check_documentation.py
 チェッカーを変更するときは、そのネガティブ フィクスチャと境界フィクスチャを実行します。
 
 ```shell
-python -B -m unittest discover -s docs/development -p test_check_documentation.py -v
+python -B -m unittest discover -s scripts -p test_check_documentation.py -v
 ```
 
 ## README デモ プレビューを更新する {#refresh-readme-demo-previews}
@@ -211,9 +226,9 @@ README には、実際に生成された Mermaid、変更 SQL、および移行�
 
 ```shell
 ./gradlew --init-script docs/examples/offline-html/demo.init.gradle demoSqlapp
-python -B docs/development/refresh_demo_previews.py
-python -B -m unittest discover -s docs/development -p test_refresh_demo_previews.py -v
-python -B docs/development/check_documentation.py
+python -B scripts/refresh_demo_previews.py
+python -B -m unittest discover -s scripts -p test_refresh_demo_previews.py -v
+python -B scripts/check_documentation.py
 ```
 
 Windows では、`./gradlew` を `.\gradlew.bat` に置き換えます。更新スクリプトは `build/docs` を読み取り、`docs/examples/previews` の下にある 3 つのマークされた README ブロックとテキスト ファイルを更新します。検証レポートに、同じ計画に対する予想される一致と意図的な不一致が含まれていることを確認します。入力が欠落している場合や無効なマーカーがある場合は、プレビューを書き込む前に失敗します。デモを実行したり、スクリーンショットをキャプチャしたりすることはありません。生成されたドキュメントをブラウザで個別に確認してください。
@@ -225,9 +240,9 @@ Windows では、`./gradlew` を `.\gradlew.bat` に置き換えます。更新�
 このリポジトリ ルートからオフライン チェックを実行します。
 
 ```shell
-python -B docs/development/check_generated_html.py
-python -B -m unittest discover -s docs/development -p test_check_generated_html.py -v
-python -B docs/development/check_documentation.py
+python -B scripts/check_generated_html.py
+python -B -m unittest discover -s scripts -p test_check_generated_html.py -v
+python -B scripts/check_documentation.py
 ```
 
 生成された出力チェッカーは `index.html` を必要とし、SVG XML を解析し、埋め込み XHTML を含む HTML および SVG 内のローカル `href` および `src` ファイル ターゲットをチェックします。ターゲットの欠落と、ゼロ以外の終了ステータスを持つ無効な SVG が報告されます。フラグメント、CSS リソース、JavaScript の動作、または外部 CDN の可用性は検証されません。 HTML の概要、スキーマ全体の図、順序ビューポイント、および ORDERS テーブルをブラウザーで個別に開き、外観とナビゲーションを確認します。

@@ -1,0 +1,194 @@
+/**
+ * Copyright (C) 2007-2017 Tatsuo Satoh &lt;multisqllib@gmail.com&gt;
+ *
+ * This file is part of sqlapp-core.
+ *
+ * sqlapp-core is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * sqlapp-core is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
+ */
+
+package dev.sqlapp.data.schemas;
+
+import java.util.function.Supplier;
+
+import javax.xml.stream.XMLStreamException;
+
+import dev.sqlapp.data.schemas.properties.DirectionProperty;
+import dev.sqlapp.data.schemas.properties.ReadOnlyProperty;
+import dev.sqlapp.jdbc.sql.ParameterDirection;
+import dev.sqlapp.util.StaxWriter;
+import dev.sqlapp.util.ToStringBuilder;
+
+/**
+ * 名前付きの引数
+ * 
+ * @author satoh
+ * 
+ */
+public class NamedArgument extends AbstractColumn<NamedArgument> implements HasParent<NamedArgumentCollection<?>>,
+		ReadOnlyProperty<NamedArgument>, DirectionProperty<NamedArgument> {
+
+	public NamedArgument() {
+
+	}
+
+	public NamedArgument(String name) {
+		super(name);
+	}
+
+	@Override
+	protected Supplier<NamedArgument> newInstance() {
+		return () -> new NamedArgument();
+	}
+
+	private Routine<?> routine;
+	/**
+	 * パラメタの入出力方向
+	 */
+	private ParameterDirection direction = ParameterDirection.Input;
+	/** 読み込み専用 */
+	private Boolean readonly = null;
+
+	/**
+	 * @param routine the routine to set
+	 */
+	protected void setRoutine(Routine<?> routine) {
+		this.routine = routine;
+	}
+
+	@SuppressWarnings("unchecked")
+	public <S extends Routine<?>> S getRoutine() {
+		if (this.getParent() != null && this.getParent().getParent() != null) {
+			return (S) this.getParent().getParent();
+		}
+		return (S) this.routine;
+	}
+
+	/**
+	 * Routine名を取得します
+	 * 
+	 */
+	public String getRoutineName() {
+		if (this.getRoutine() == null) {
+			return null;
+		}
+		return getRoutine().getName();
+	}
+
+	/**
+	 * @return the direction
+	 */
+	public ParameterDirection getDirection() {
+		return direction;
+	}
+
+	/**
+	 * @param direction the direction to set
+	 */
+	public NamedArgument setDirection(ParameterDirection direction) {
+		this.direction = direction;
+		return this;
+	}
+
+	@Override
+	protected void toStringDetail(ToStringBuilder builder) {
+		super.toStringDetail(builder);
+		builder.add(SchemaProperties.DIRECTION, this.getDirection());
+		builder.add(SchemaProperties.READ_ONLY, this.getReadOnly());
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see dev.sqlapp.dataset.AbstractNamedObject#equals(java.lang.Object)
+	 */
+	@Override
+	public boolean equals(Object obj, EqualsHandler equalsHandler) {
+		if (!(obj instanceof NamedArgument)) {
+			return false;
+		}
+		if (!super.equals(obj, equalsHandler)) {
+			return false;
+		}
+		NamedArgument val = (NamedArgument) obj;
+		if (!equals(SchemaProperties.DIRECTION, val, equalsHandler)) {
+			return false;
+		}
+		if (!equals(SchemaProperties.READ_ONLY, val, equalsHandler)) {
+			return false;
+		}
+		return equalsHandler.equalsResult(this, obj);
+	}
+
+	@Override
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
+		super.writeXmlOptionalAttributes(stax);
+		stax.writeAttribute(SchemaProperties.DIRECTION.getLabel(), this.getDirection());
+		stax.writeAttribute(SchemaProperties.READ_ONLY.getLabel(), this.getReadOnly());
+	}
+
+	private static final String SIMPLE_NAME = SchemaUtils.getSingularName(SchemaObjectProperties.ARGUMENTS.getLabel());
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see dev.sqlapp.data.schemas.AbstractDbObjectCollection#getSimpleName()
+	 */
+	@Override
+	protected String getSimpleName() {
+		return SIMPLE_NAME;
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see dev.sqlapp.data.schemas.AbstractSchemaObject#getParent()
+	 */
+	@Override
+	public NamedArgumentCollection<?> getParent() {
+		return (NamedArgumentCollection<?>) super.getParent();
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see dev.sqlapp.data.schemas.AbstractSchemaObject#setName(java.lang.String)
+	 */
+	@Override
+	public NamedArgument setName(String name) {
+		super.setName(name);
+		return instance();
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see dev.sqlapp.data.schemas.ReadOnlyProperty#getReadOnly()
+	 */
+	@Override
+	public Boolean getReadOnly() {
+		return readonly;
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see dev.sqlapp.data.schemas.ReadOnlyProperty#setReadOnly(java.lang.Boolean)
+	 */
+	@Override
+	public NamedArgument setReadOnly(Boolean readOnly) {
+		this.readonly = readOnly;
+		return this;
+	}
+
+}

@@ -3,7 +3,7 @@
 Parquet は、`ExportDataCommand`、`ImportDataCommand`、`TableFileReader`、`ConvertDataCommand`、およびそれらの既存の Gradle タスクによってサポートされます。エクスポート/変換には `outputFileType = 'PARQUET'` を使用します。インポートでは、`.parquet` ファイルが自動的に認識されます。各ファイルには 1 つのフラット テーブルが含まれています。
 
 ```groovy
-import com.sqlapp.gradle.plugins.ConvertDataTask
+import dev.sqlapp.gradle.plugins.ConvertDataTask
 
 tasks.register('toParquet', ConvertDataTask) {
     directory = layout.projectDirectory.dir('data/input')
@@ -44,17 +44,12 @@ NULL、空のテキストと空のバイナリは区別されたままです。�
 
 ## 依存関係とスコープ {#dependencies-and-scope}
 
-コードは `sqlapp-core` にありますが、ライブラリは任意です。`sqlapp-parquet` はコードを持たないアーティファクトで、Parquet Java 1.17.0、圧縮コーデック、および参照されるランタイム クラス用の Hadoop common と MapReduce client core 3.4.3 を追加します。Netty や ZooKeeper など、Hadoop 自体の依存関係は含みません。`sqlapp-command` と Gradle プラグインには含まれています。`sqlapp-core` または `sqlapp-jdbc` だけを使う場合に Parquet を読み書きするには、これを追加します。
+Parquetは `sqlapp-core` に含まれ、[Hardwood](https://hardwood.dev/) 1.1.0.CR2とSnappy・ZSTD・LZ4コーデックを使用します。`sqlapp-jdbc`、`sqlapp-command`、Gradleプラグインにもこれらの依存が含まれるため、追加のアーティファクトは不要です。Apache Parquet JavaとHadoopは、本番・テストのどちらの依存にも含みません。このリリースのHardwood書込APIは実験段階です。
 
-```groovy
-dependencies {
-    implementation 'com.sqlapp:sqlapp-parquet:<sqlapp-version>'
-}
-```
+ローカル読込にはファイルチャネルの位置指定読込を使い、読込終了時にファイルを直ちに解放します。Windowsでの置換にも対応します。行グループのデコードはHardwoodが行います。アプリケーションのXMLパーサーやロギングバインディングを置き換えません。
 
-追加しない場合、Parquet の呼び出しはアーティファクト名を示すメッセージで失敗します。ほかの形式には影響しません。
-
-ローカル読み取り/書き込みは `PlainParquetConfiguration` を使用します。 Parquet を追加しても、アプリケーションの XML パーサーやロギング バインディングは置き換えられません。無圧縮のファイルに加えて、SNAPPY、GZIP、ZSTD、LZ4_RAW で圧縮されたファイルを読み込めます。その他の圧縮形式は、その名前を示すメッセージで失敗します。 Avro モデルは導入されません。パブリック メソッド シグネチャは、Parquet/Hadoop 型ではなく、sqlapp/JDK 型を公開します。既存の形式、デフォルト、および Schema XML は変更されません。
+無圧縮とSNAPPY・GZIP・ZSTD・LZ4_RAW・従来のLZ4で圧縮されたファイルを読めます。Brotliなど任意のコーデックがない場合は、追加すべき依存を示すエラーになります。非対応コーデックも明示的に失敗します。
+ Avro モデルは導入されません。パブリック メソッド シグネチャは、Parquet/Hadoop 型ではなく、sqlapp/JDK 型を公開します。既存の形式、デフォルト、および Schema XML は変更されません。
 
 これは通常のファイル I/O です。 CSV 転送パッケージ、そのマニフェスト、再起動/レビュー プロトコル、および Swing 転送画面が Parquet サポートを受けないことを確認しました。クラウド ストア、パーティション データセット、追加、暗号化、圧縮構成、述語プッシュダウンは、この初期実装の範囲外です。
 
@@ -68,4 +63,4 @@ dependencies {
 ./gradlew :sqlapp-gradle-plugin:test --tests '*ParquetDataTaskTest'
 ```
 
-コマンド テストでは、埋め込み HSQLDB データベースを使用します。外部データベースは必要ありません。標準の論理エンコード フィクスチャは、sqlapp 固有のメタデータを使用せずに、Parquet Java のテスト サンプル ライターを使用します。 Spark/PyArrow の相互運用性と大きなファイルのパフォーマンスには、個別の検証が必要です。
+コマンド テストでは、埋め込み HSQLDB データベースを使用します。外部データベースは必要ありません。標準の論理エンコードフィクスチャは、sqlapp固有のメタデータを使わず、Hardwoodで直接生成します。コマンドテストでは、DuckDBで生成した圧縮ファイルを読み、sqlapp出力をDuckDBで検証します。 Spark/PyArrow の相互運用性と大きなファイルのパフォーマンスには、個別の検証が必要です。

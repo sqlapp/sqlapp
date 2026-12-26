@@ -18,9 +18,6 @@ together with the `Less-covered database dialects` section of `docs/development/
   invalid options specific to the selected dialect.
 - Add a version-specific Dialect when a feature has a real server-version
   boundary.
-- Preserve unrelated working-tree changes. In particular, do not modify
-  `gradle.properties`, `sqlapp-core/memo.txt`, or
-  `sqlapp-core/.../migration/JobTable.java` as part of this task.
 
 ## Completed scope
 
@@ -39,7 +36,7 @@ together with the `Less-covered database dialects` section of `docs/development/
 
 ### SAP HANA
 
-See [SAP HANA dialect](saphana-dialect.md) for the 2026-10-22 metadata,
+See [SAP HANA dialect](../../sqlapp-core-saphana/docs/dialect.md) for the 2026-10-22 metadata,
 column DDL, identity, identifier, index and synonym enhancements and their
 verification limits.
 
@@ -133,7 +130,7 @@ it needs shared Schema design.
 Run focused tests while editing, then the module suites:
 
 ```bat
-.\gradlew.bat :sqlapp-core:test --tests com.sqlapp.data.schemas.TableTest
+.\gradlew.bat :sqlapp-core:test --tests dev.sqlapp.data.schemas.TableTest
 .\gradlew.bat :sqlapp-core-h2:test
 .\gradlew.bat :sqlapp-core-saphana:test
 .\gradlew.bat :sqlapp-core-spanner:test
@@ -145,20 +142,20 @@ Run the disposable real-engine integration suites from
 `sqlapp-core-dialect-test` one database package at a time to limit memory use:
 
 ```bat
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "com.sqlapp.data.db.dialect.test.db2.*"
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "com.sqlapp.data.db.dialect.test.oracle.*"
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "com.sqlapp.data.db.dialect.test.saphana.*"
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "com.sqlapp.data.db.dialect.test.virtica.*"
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "com.sqlapp.data.db.dialect.test.sybase.*"
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "com.sqlapp.data.db.dialect.test.informix.*"
-.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "com.sqlapp.data.db.dialect.test.spanner.*"
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "dev.sqlapp.data.db.dialect.test.db2.*"
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "dev.sqlapp.data.db.dialect.test.oracle.*"
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "dev.sqlapp.data.db.dialect.test.saphana.*"
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "dev.sqlapp.data.db.dialect.test.virtica.*"
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "dev.sqlapp.data.db.dialect.test.sybase.*"
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "dev.sqlapp.data.db.dialect.test.informix.*"
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests "dev.sqlapp.data.db.dialect.test.spanner.*"
 ```
 
 Oracle 26ai uses the `23.26.x` product version. Run the same Oracle suite with
 the pinned 26ai image and an explicit resolver expectation:
 
 ```bat
-.\gradlew.bat -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-core-dialect-test:dockerTest --tests "com.sqlapp.data.db.dialect.test.oracle.*"
+.\gradlew.bat -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-core-dialect-test:dockerTest --tests "dev.sqlapp.data.db.dialect.test.oracle.*"
 ```
 
 When Codex runs Gradle, use the repository-local `.gradle-user-home` cache.

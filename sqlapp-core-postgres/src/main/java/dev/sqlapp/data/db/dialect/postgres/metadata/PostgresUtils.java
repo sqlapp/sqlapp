@@ -1,0 +1,395 @@
+/**
+ * Copyright (C) 2007-2017 Tatsuo Satoh &lt;multisqllib@gmail.com&gt;
+ *
+ * This file is part of sqlapp-core-postgres.
+ *
+ * sqlapp-core-postgres is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * sqlapp-core-postgres is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with sqlapp-core-postgres.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
+ */
+
+package dev.sqlapp.data.db.dialect.postgres.metadata;
+
+import static dev.sqlapp.util.CommonUtils.isEmpty;
+import static dev.sqlapp.util.CommonUtils.list;
+import static dev.sqlapp.util.CommonUtils.ltrim;
+import static dev.sqlapp.util.CommonUtils.notEmpty;
+
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.metadata.ReaderUtils;
+import dev.sqlapp.data.db.metadata.SqlNodeCache;
+import dev.sqlapp.data.parameter.ParametersContext;
+import dev.sqlapp.data.schemas.AbstractColumn;
+import dev.sqlapp.data.schemas.IdentityGenerationType;
+import dev.sqlapp.data.schemas.NamedArgument;
+import dev.sqlapp.data.schemas.Sequence;
+import dev.sqlapp.jdbc.ExResultSet;
+import dev.sqlapp.jdbc.sql.JdbcQueryHandler;
+import dev.sqlapp.jdbc.sql.ParameterDirection;
+import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
+import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.CommonUtils;
+
+public class PostgresUtils extends ReaderUtils {
+	/**
+	 * カラムのメタデータを設定します
+	 * 
+	 * @param rs
+	 * @param dialect
+	 * @param column
+	 * @throws SQLException
+	 */
+	/**
+	 * Identity start, increment and next value (PostgreSQL 10+ catalogs). The next
+	 * value follows the model contract: the value after the last one written, or
+	 * none for an unused generator.
+	 */
+	private static void setIdentityState(ResultSet rs, AbstractColumn<?> column) throws SQLException {
+		if (!column.isIdentity()) {
+			return;
+		}
+		final java.math.BigDecimal increment = optionalDecimal(rs, "identity_increment");
+		if (increment == null) {
+			return;
+		}
+		final java.math.BigDecimal start = optionalDecimal(rs, "identity_start");
+		if (start != null) {
+			column.setIdentityStartValue(start.longValueExact());
+		}
+		column.setIdentityStep(increment.longValueExact());
+		final boolean cycle = Boolean.TRUE.equals(rs.getObject("identity_cycle"));
+		final java.math.BigDecimal next = dev.sqlapp.data.db.metadata.SequenceNextValues.after(
+				optionalDecimal(rs, "identity_last_value"), increment, optionalDecimal(rs, "identity_minimum"),
+				optionalDecimal(rs, "identity_maximum"), cycle);
+		if (next != null) {
+			column.setIdentityNextValue(next.longValueExact());
+		}
+	}
+
+	/** A sequence whose catalog view reports no last value. */
+	record UnissuedSequence(String relation, java.math.BigDecimal increment, java.math.BigDecimal minimum,
+			java.math.BigDecimal maximum, boolean cycle, java.util.function.Consumer<java.math.BigDecimal> next) {
+	}
+
+	/**
+	 * Reads the next values of sequences that have issued nothing since they were
+	 * created or restarted. {@code pg_sequences.last_value} is NULL for them, which
+	 * hides the value of {@code RESTART WITH} and {@code setval(..., false)}; only
+	 * the sequence relation holds it. One query reads up to 100 sequences.
+	 *
+	 * @param unissued sequences the user may SELECT from; the relation is a quoted
+	 *                 {@code regclass} text
+	 */
+	static void readUnissuedNextValues(final Connection connection, final List<UnissuedSequence> unissued)
+			throws SQLException {
+		for (int offset = 0; offset < unissued.size(); offset += 100) {
+			final List<UnissuedSequence> batch = unissued.subList(offset, Math.min(offset + 100, unissued.size()));
+			final var parts = new java.util.ArrayList<String>();
+			for (int i = 0; i < batch.size(); i++) {
+				parts.add("SELECT " + i + " AS position, last_value, is_called FROM " + batch.get(i).relation());
+			}
+			try (var statement = connection.createStatement();
+					var rows = statement.executeQuery(String.join(" UNION ALL ", parts))) {
+				while (rows.next()) {
+					final UnissuedSequence sequence = batch.get(rows.getInt("position"));
+					final java.math.BigDecimal last = rows.getBigDecimal("last_value");
+					// Another session may have taken the first value in the meantime.
+					sequence.next()
+							.accept(rows.getBoolean("is_called")
+									? dev.sqlapp.data.db.metadata.SequenceNextValues.after(last, sequence.increment(),
+											sequence.minimum(), sequence.maximum(), sequence.cycle())
+									: last);
+				}
+			}
+		}
+	}
+
+	private static java.math.BigDecimal optionalDecimal(ResultSet rs, String label) throws SQLException {
+		if (rs instanceof ExResultSet extended) {
+			return extended.contains(label) ? rs.getBigDecimal(label) : null;
+		}
+		final var meta = rs.getMetaData();
+		for (int i = 1; i <= meta.getColumnCount(); i++) {
+			if (label.equalsIgnoreCase(meta.getColumnLabel(i))) {
+				return rs.getBigDecimal(i);
+			}
+		}
+		return null;
+	}
+
+	public static void setColumnMetadata(ResultSet rs, Dialect dialect, AbstractColumn<?> column) throws SQLException {
+		column.setName(rs.getString("attname"));
+		column.setSchemaName(rs.getString("nspname"));
+		String productDataType = rs.getString("typname");
+		int arrayDimension = rs.getInt("attndims");
+		String intervalTypeName = rs.getString("interval_type_name");
+		if (arrayDimension > 0) {
+			productDataType = ltrim(productDataType, '_');
+		}
+		productDataType = notEmpty(intervalTypeName, productDataType);
+		Long maxLength = getLong(rs, "max_length");
+		Long numericPrecision = getLong(rs, "numeric_precision");
+		Integer numericScale = getInteger(rs, "numeric_scale");
+		Integer datetimeScale = getInteger(rs, "datetime_scale");
+		Integer intervalScale = getInteger(rs, "interval_scale");
+		String sequenceName = rs.getString("sequence_name");
+		boolean nullable = !rs.getBoolean("attnotnull");
+		boolean autoIncrement = !isEmpty(sequenceName);
+		String identityType = rs.getString("attidentity");
+		String generatedType = rs.getString("attgenerated");
+		if (!isEmpty(identityType)) {
+			autoIncrement = true;
+			column.setIdentityGenerationType(
+					"a".equals(identityType) ? IdentityGenerationType.Always : IdentityGenerationType.ByDefault);
+		}
+		column.setNullable(nullable);
+		column.setIdentity(autoIncrement);
+		// The shared model stores fractional datetime/interval precision in length,
+		// while scale is reserved for numeric types. Keep explicit precision zero.
+		Long precision = typePrecision(maxLength, numericPrecision, datetimeScale, intervalScale);
+		dialect.setDbType(productDataType, precision, numericScale, column);
+		String kind = rs.getString("typtype");
+		if ((column.getDataType() == dev.sqlapp.data.db.datatype.DataType.OTHER && rs.getString("atttypid") != null)
+				|| "e".equals(kind) || "d".equals(kind) || "c".equals(kind) || "r".equals(kind) || "m".equals(kind)) {
+			NamedArgument type = getTypeInfoById(rs.getStatement().getConnection(), dialect, rs.getString("atttypid"));
+			column.setDataType(type.getDataType()).setDataTypeName(type.getDataTypeName());
+		}
+		if (!isEmpty(sequenceName)) {
+			String[] names = sequenceName.split("[.]");
+			Sequence sequence = new Sequence(names[names.length - 1]);
+			if (names.length > 1) {
+				sequence.setSchemaName(names[names.length - 2]);
+			}
+			column.setSequence(sequence);
+		}
+		setIdentityState(rs, column);
+		column.setArrayDimension(arrayDimension);
+		String expression = rs.getString("adsrc");
+		setGeneratedExpression(column, expression, generatedType);
+		column.setRemarks(rs.getString("remarks"));
+	}
+
+	static Long typePrecision(Long maxLength, Long numericPrecision, Integer datetimePrecision,
+			Integer intervalPrecision) {
+		if (maxLength != null)
+			return maxLength;
+		if (numericPrecision != null)
+			return numericPrecision;
+		if (datetimePrecision != null)
+			return datetimePrecision.longValue();
+		return intervalPrecision == null ? null : intervalPrecision.longValue();
+	}
+
+	static void setGeneratedExpression(AbstractColumn<?> column, String expression, String generatedType) {
+		if (!isEmpty(generatedType)) {
+			column.setFormula(expression);
+			column.setFormulaPersisted("s".equals(generatedType));
+		} else {
+			column.setDefaultValue(expression);
+		}
+	}
+
+	/**
+	 * IDから型情報を取得します
+	 * 
+	 * @param connection
+	 * @param dialect
+	 * @param typeId
+	 * @return 型情報
+	 */
+	public static NamedArgument getTypeInfoById(Connection connection, final Dialect dialect, final String typeId) {
+		long oid = Long.parseLong(typeId);
+		if (oid < 0 || oid > 0xffffffffL) {
+			throw new IllegalArgumentException("PostgreSQL type OID must be an unsigned 32-bit value: " + typeId);
+		}
+		SqlNode node = getSqlNodeCache().getString("typeById.sql");
+		final ParametersContext context = new ParametersContext();
+		context.put("typeId", oid);
+		final NamedArgument obj = new NamedArgument();
+		obj.setDialect(dialect);
+		execute(connection, node, context, new ResultSetNextHandler() {
+			@Override
+			public void handleResultSetNext(ExResultSet rs) throws SQLException {
+				String typeName = rs.getString("type_name");
+				obj.setDialect(dialect);
+				obj.setDataTypeName(typeName);
+				obj.setArrayDimension(rs.getInt("array_dimension"));
+			}
+		});
+		if (obj.getDataTypeName() == null && obj.getDataType() == null) {
+			throw new IllegalArgumentException("PostgreSQL type OID not found: " + typeId);
+		}
+		return obj;
+	}
+
+	static String typeName(NamedArgument argument) {
+		String name = isEmpty(argument.getDataTypeName()) ? argument.getDataType().getTypeName()
+				: argument.getDataTypeName();
+		return name + "[]".repeat(argument.getArrayDimension());
+	}
+
+	public static List<NamedArgument> getTypeInfoById(Connection connection, final Dialect dialect,
+			final String... typeIds) {
+		List<NamedArgument> result = list();
+		for (String typeId : typeIds) {
+			NamedArgument routineArgument = getTypeInfoById(connection, dialect, typeId);
+			result.add(routineArgument);
+		}
+		return result;
+	}
+
+	public static List<NamedArgument> getTypeInfoById(Connection connection, final Dialect dialect,
+			final String[] typeIds, String[] argNames, String[] argModes) {
+		List<NamedArgument> result = list();
+		for (int i = 0; i < typeIds.length; i++) {
+			NamedArgument routineArgument = getTypeInfoById(connection, dialect, typeIds[i]);
+			if (!isEmpty(argModes) && argModes.length > i) {
+				String mode = argModes[i];
+				if ("o".equalsIgnoreCase(mode)) {
+					routineArgument.setDirection(ParameterDirection.Output);
+				} else if ("io".equalsIgnoreCase(mode)) {
+					routineArgument.setDirection(ParameterDirection.Inout);
+				}
+			}
+			if (!isEmpty(argNames) && argNames.length > i) {
+				String name = CommonUtils.unwrap(argNames[i], "\"");
+				routineArgument.setName(name);
+			}
+			result.add(routineArgument);
+		}
+		return result;
+	}
+
+	public static List<NamedArgument> getTypeInfoById(Connection connection, final Dialect dialect,
+			final String[] typeIds, String[] argNames, String[] argModes, String[] argDefaults) {
+		List<NamedArgument> result = list();
+		for (int i = 0; i < typeIds.length; i++) {
+			NamedArgument routineArgument = getTypeInfoById(connection, dialect, typeIds[i]);
+			if (!isEmpty(argModes) && argModes.length > i) {
+				String mode = argModes[i];
+				if ("o".equalsIgnoreCase(mode)) {
+					routineArgument.setDirection(ParameterDirection.Output);
+				} else if ("io".equalsIgnoreCase(mode)) {
+					routineArgument.setDirection(ParameterDirection.Inout);
+				}
+			}
+			if (!isEmpty(argDefaults) && argDefaults.length > i) {
+				routineArgument.setDefaultValue(argDefaults[i]);
+			}
+			if (!isEmpty(argNames) && argNames.length > i) {
+				String name = argNames[i];
+				routineArgument.setName(name);
+			}
+			result.add(routineArgument);
+		}
+		return result;
+	}
+
+	protected static JdbcQueryHandler execute(final Connection connection, SqlNode node,
+			final ParametersContext context, ResultSetNextHandler handler) {
+		JdbcQueryHandler jdbcQueryHandler = new JdbcQueryHandler(node, handler);
+		return jdbcQueryHandler.execute(connection, context);
+	}
+
+	protected static SqlNodeCache getSqlNodeCache() {
+		return SqlNodeCache.getInstance(PostgresUtils.class);
+	}
+
+	private static final Pattern RELOPTION_PATTERN = Pattern.compile("\\s*\\{(.*)\\}\\s*", Pattern.DOTALL);
+
+	/**
+	 * Parses {@code pg_class.reloptions} as the driver returns it, a text array
+	 * literal such as <code>{fillfactor=70,autovacuum_enabled=false}</code>.
+	 * Quoted elements are unquoted. The value is everything after the first
+	 * {@code =}.
+	 *
+	 * @param value the array literal, or {@code null}
+	 * @return the options in catalog order; empty for {@code null}, an empty
+	 *         string or an empty array
+	 * @throws IllegalArgumentException when the value is not an array literal of
+	 *                                  {@code name=value} elements
+	 */
+	public static Map<String, String> parseRelOption(String value) {
+		if (value == null || value.isBlank()) {
+			return Collections.emptyMap();
+		}
+		Matcher matcher = RELOPTION_PATTERN.matcher(value);
+		if (!matcher.matches()) {
+			throw new IllegalArgumentException("reloptions is not an array literal: " + value);
+		}
+		Map<String, String> map = new java.util.LinkedHashMap<>();
+		for (String element : splitArrayLiteral(matcher.group(1), value)) {
+			int separator = element.indexOf('=');
+			if (separator <= 0) {
+				throw new IllegalArgumentException("reloptions element is not name=value: " + value);
+			}
+			map.put(element.substring(0, separator), element.substring(separator + 1));
+		}
+		return map;
+	}
+
+	private static List<String> splitArrayLiteral(String body, String value) {
+		List<String> elements = list();
+		if (body.isEmpty()) {
+			return elements;
+		}
+		StringBuilder element = new StringBuilder();
+		boolean quoted = false;
+		for (int i = 0; i < body.length(); i++) {
+			char c = body.charAt(i);
+			if (c == '\\' && i + 1 < body.length()) {
+				element.append(body.charAt(++i));
+			} else if (c == '"') {
+				quoted = !quoted;
+			} else if (c == ',' && !quoted) {
+				elements.add(element.toString());
+				element.setLength(0);
+			} else {
+				element.append(c);
+			}
+		}
+		if (quoted) {
+			throw new IllegalArgumentException("reloptions has an unterminated quote: " + value);
+		}
+		elements.add(element.toString());
+		return elements;
+	}
+
+	/**
+	 * Reads a run-time parameter that the server reported when the session
+	 * started (a ParameterStatus message), without a query.
+	 *
+	 * @param connection the connection
+	 * @param name       the parameter name
+	 * @return the value; an empty Optional when the server did not report the
+	 *         parameter; {@code null} when the connection does not come from the
+	 *         PostgreSQL JDBC driver, so the reported parameters are unknown
+	 * @throws SQLException when the driver fails
+	 */
+	public static java.util.Optional<String> getReportedParameter(Connection connection, String name)
+			throws SQLException {
+		if (!connection.isWrapperFor(org.postgresql.PGConnection.class)) {
+			return null;
+		}
+		return java.util.Optional
+				.ofNullable(connection.unwrap(org.postgresql.PGConnection.class).getParameterStatus(name));
+	}
+}

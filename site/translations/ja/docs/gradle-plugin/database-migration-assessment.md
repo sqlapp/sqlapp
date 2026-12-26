@@ -17,11 +17,11 @@
 
 ## Oracleへのアクセス {#access-to-oracle}
 
-`java` および `com.sqlapp.db` を適用し、Java 25 を使用するビルドでは、次のようになります。
+`java` および `dev.sqlapp.db` を適用し、Java 25 を使用するビルドでは、次のようになります。
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-oracle:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-oracle:<sqlapp-version>'
 }
 
 tasks.named('assessDatabaseMigration') {
@@ -39,7 +39,7 @@ SQL Server の場合は、ランタイム プロバイダーで同じタスク�
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-sqlserver:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-sqlserver:<sqlapp-version>'
 }
 
 tasks.named('assessDatabaseMigration') {
@@ -129,13 +129,13 @@ command.run();
 var report = command.getReport();
 ```
 
-`com.sqlapp.data.db.command.migration.assessment` および `java.io.File` からコマンドをインポートします。スタンドアロン Java アプリケーションには、実行時に `sqlapp-core-mdb` と選択したターゲット モジュール (`sqlapp-core-oracle` または `sqlapp-core-sqlserver`) が含まれている必要があります。 `sqlapp-command` には、これらのDialectに対する実行時の依存関係はありません。 `getReport()` は各実行の開始時にクリアされ、その後ブロッカー ゲートが失敗した場合を含め、公開後に使用可能になります。
+`dev.sqlapp.data.db.command.migration.assessment` および `java.io.File` からコマンドをインポートします。スタンドアロン Java アプリケーションには、実行時に `sqlapp-core-mdb` と選択したターゲット モジュール (`sqlapp-core-oracle` または `sqlapp-core-sqlserver`) が含まれている必要があります。 `sqlapp-command` には、これらのDialectに対する実行時の依存関係はありません。 `getReport()` は各実行の開始時にクリアされ、その後ブロッカー ゲートが失敗した場合を含め、公開後に使用可能になります。
 
 `assessAccessOracleMigration` と `AssessAccessOracleMigrationCommand` は、Oracle プリセットと同じ実装を使用する互換性エントリ ポイントのままです。汎用エントリ ポイントを使用して、別のターゲットを選択します。 Oracle から Oracle への評価の既存の `assessMigration` タスクは変更されません。
 
 ## 診断サポートの追加 {#adding-diagnostic-support}
 
-共通のコントラクトは、`com.sqlapp.data.schemas.migration.assessment` の下の `sqlapp-core` に存在します。
+共通のコントラクトは、`dev.sqlapp.data.schemas.migration.assessment` の下の `sqlapp-core` に存在します。
 
 - `MigrationAssessmentSourceProvider` はファイルを認識し、`MigrationAssessmentSource` を返します: 正規スキーマ、コレクション証拠、および明示的なカバレッジ。ソース固有の詳細は、ターゲット ルールで必要な場合、Schema 詳細に属します。実装はデータベースに接続したり、外部リンクをたどったりしてはなりません。省略された資産とスキャンされていないデータを報告する必要があります。オプションの `load(path, true)` は、共有 `MigrationDataProfile` を返します。既定の実装ではスキャンが拒否されるため、既存のプロバイダーがそれを黙って無視することはできません。既存のコンストラクターとメタデータのみの読み込みは引き続き利用できます。 Schema XML は変更ありません。
 - `DatabaseMigrationAssessmentProvider` は、正確なソース製品、ターゲット データベース、ターゲット バージョンのサポートを宣言し、ソースを変更したり外部リソースに接続したりすることなく評価します。ターゲットの結果のみを返します。コマンドはそれらをソース証拠と組み合わせます。ターゲット製品の名前付けとオプションのバージョンの正規化は、このプロバイダーによって提供されます。

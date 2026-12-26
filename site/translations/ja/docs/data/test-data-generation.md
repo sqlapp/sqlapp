@@ -11,7 +11,7 @@ sqlapp を使用して、反復可能な開発、統合テスト、および負�
 プラグインを適用し、[Gradle クイック スタート](../gradle-plugin/getting-started.md) で説明されているように JDBC ドライバーと一致するDialectを宣言した後、これらのタスクを `build.gradle` に登録します。プロパティ ファイルには、文書化された DataSource 形式を使用して、使い捨て開発/テスト データベースを記述する必要があります。
 
 ```groovy
-tasks.register('generateDataConfig', com.sqlapp.gradle.plugins.GenerateDataConfigTask) {
+tasks.register('generateDataConfig', dev.sqlapp.gradle.plugins.GenerateDataConfigTask) {
     dataSource {
         properties 'test-datasource.properties'
     }
@@ -21,7 +21,7 @@ tasks.register('generateDataConfig', com.sqlapp.gradle.plugins.GenerateDataConfi
     onlyCurrentSchema = true
 }
 
-tasks.register('generateData', com.sqlapp.gradle.plugins.GenerateDataTask) {
+tasks.register('generateData', dev.sqlapp.gradle.plugins.GenerateDataTask) {
     dataSource {
         properties 'test-datasource.properties'
     }
@@ -91,3 +91,4 @@ INSERT パスは、JDBC `addBatch` および `executeBatch` と構成された `
 レビューした生成ルールをテスト シナリオとともに保存します。ランダム選択とカスタム関数により、実行間で正確な値が変更される可能性があります。正確な再現性が必要な場合は、決定論的なルールを使用します。
 
 再開可能性と検証を備えた既存の行転送の場合は、[バルク移行](../migration/README.md) を使用します。すでに用意されているデータファイルをインポートするには、[データのインポート/エクスポートタスク](../gradle-plugin/custom-tasks-and-migrations.md)を使用します。
+YAMLのフィールド、MVELコンテキスト変数、組み込みヘルパー関数の一覧は、[テストデータ生成 YAML・MVEL リファレンス](generator-reference.md)を参照してください。

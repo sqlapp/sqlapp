@@ -1,0 +1,205 @@
+# 行パージ {#row-purge}
+
+行パージは、表の期限切れの行を小さなバッチに分け、バッチごとに個別のトランザクションで削除します。
+大量の削除で長いロックや巨大なトランザクションを抱えることはありません。保守のポリシーファイルの
+`rowPurge` セクションとして書き、ほかの種類の保守と一緒に `planMaintenance` と
+`applyMaintenance` で実行します。すべての種類に共通のタスク、実行記録、承認済みの計画は
+[パーティションの保守](partition-maintenance.md)を参照してください。
+
+行パージは既定では削除しません。ポリシーが削除するのは `action: DELETE` がある場合だけで、
+適用が削除するのは `allowedOperations` に `ROW_DELETE` がある場合だけです。両方がそろわなければ、
+計画も適用も、削除される行を報告するだけです。
+
+対応するデータベース: PostgreSQL 10 以降、MySQL 8.0 以降、Aurora MySQL 3.x と 8.4(MySQL と同じに動くと仮定。Aurora では未確認)、MariaDB 10.5 以降、Oracle Database 18c 以降、
+SQL Server 2016 SP1 以降、Db2 LUW 11.5 以降、SAP HANA 2.0 以降、YugabyteDB YSQL 15(いずれも通常の表とパーティション表)、CockroachDB 24.3 と 25.4、
+H2 2.x(テストと組み込み用)。YugabyteDB YSQL 11、Informix を含むほかのデータベースは
+`UNSUPPORTED` と報告します。次に対応する予定のデータベースを含む設計は
+[行パージのメンテナンス](../development/row-purge-maintenance.md)にあります。
+
+## 最小の例 {#minimal-example}
+
+```yaml
+# maintenance.yaml
+rowPurge:
+  - id: job-history-90d
+    table: public.job_history
+    column: created_at
+    timeZone: Asia/Tokyo
+    retention:
+      days: 90
+    action: DELETE
+```
+
+```groovy
+tasks.named('planMaintenance') {
+    dataSource { url = 'jdbc:postgresql://localhost/app' }
+    policyFile = file('maintenance.yaml')
+    outputFile = layout.buildDirectory.file('maintenance/plan.json')
+}
+
+tasks.named('applyMaintenance') {
+    dataSource { url = 'jdbc:postgresql://localhost/app' }
+    policyFile = file('maintenance.yaml')
+    approvedPlanFile = layout.buildDirectory.file('maintenance/plan.json')
+    allowedOperations = ['ROW_DELETE']
+}
+```
+
+このポリシーは、`public.job_history` のうち `created_at` が Asia/Tokyo で 90 日前の 0 時より前の行を
+削除します。境界は半開区間 `created_at < cutoff` です。列が `NULL` の行は削除しません。
+
+## ポリシーの設定 {#policy-settings}
+
+| 設定 | 既定 | 意味 |
+|---|---|---|
+| `id` | 必須 | ほかのセクションを含め、ポリシーファイル全体で一意。 |
+| `table` | 必須 | `table` または `schema.table`。スキーマのない名前は 1 つの表に解決できる必要があります。 |
+| `column` | 必須 | 期限の列: `DATE`、`TIMESTAMP`、`TIMESTAMP WITH TIME ZONE`。 |
+| `timeZone` | 必須 | カットオフの計算に使う `Asia/Tokyo` や `UTC` などのリージョン ID。 |
+| `retention` | 必須 | `hours`、`days`、`months`、`years` のいずれか 1 つ。0 も指定できます。 |
+| `boundaryAlignment` | 単位による | `DAY_START`(日、月、年の既定)、`HOUR_START`(時間の既定)、`EXACT`(秒単位)。 |
+| `filters` | なし | すべて満たす必要がある追加の条件。列ごとに `equals`、`notEquals`、`in`(100 個まで)、`isNull: true\|false` のいずれか。SQL のテキストは受け付けません。 |
+| `action` | なし(報告だけ) | 削除するには `DELETE`。 |
+| `batchSize` | `1000` | 1 回のバッチで削除する行数。1 から 100000。 |
+| `maxRowsPerRun` | `100000` | 1 回の実行で削除する行数。残りは後の実行に回します。 |
+| `maxDurationPerTable` | `PT10M` | 表ごとの時間の目安。バッチの合間に確かめます。 |
+| `pauseBetweenBatches` | `PT0S` | コミットしたバッチごとの休止。`PT60S` まで。 |
+| `requireIndex` | `true` | 期限の列で始まる索引、または等価のフィルターの列に続いて期限の列を持つ索引を必須にします。 |
+| `foreignKeyPolicy` | `DENY` | 外部キーから参照される表を拒否します。`ALLOW_RESTRICT` は `RESTRICT` と `NO ACTION` のキーを許可し、違反するとバッチが失敗します。`ALLOW_CASCADE` は `CASCADE`、`SET NULL`、`SET DEFAULT` も許可します。 |
+| `skipLocked` | `false` | ほかのトランザクションがロックしている行を飛ばします(PostgreSQL)。 |
+| `maxRetriesPerBatch` | `0` | ロックのタイムアウトやデッドロックの後にバッチを再試行する回数。5 回まで。 |
+
+`DELETE` のトリガーやルール、許可した外部キーがあると、計画に警告が出ます。その影響は行数の上限の
+外にあるためです。エラーは `rowPurge[0].batchSize` のように場所を示し、ファイル全体を拒否します。
+
+## 計画 {#planning}
+
+`planMaintenance` は計画の `rowPurge` セクションを書きます。ポリシーごとに、状態、解決した表、型付きの
+カットオフ、`?` の付いた DELETE 文、ポリシーと表のフィンガープリント、計画 ID、問題を出力します。
+行の数え方は `countMode` で決めます。
+
+| `countMode` | 数え方 |
+|---|---|
+| `BOUNDED`(既定) | `maxRowsPerRun + 1` 行まで。1 回の実行で削除するより多くの行があるかを `moreRowsExist` が示します。 |
+| `EXACT` | 該当するすべての行。大きな範囲を読むことがあります。 |
+| `NONE` | 数えません。 |
+
+| 計画の状態 | 意味 |
+|---|---|
+| `CHANGES` | 適用で行が削除される可能性があります。 |
+| `NO_CHANGE` | 該当する行がありません。 |
+| `REPORT_ONLY` | ポリシーに `action` がありません。 |
+| `UNSUPPORTED` | データベースまたは表の種類に対応していません。 |
+| `VALIDATION_FAILED` | ポリシーまたは表を安全にパージできません。たとえば `MISSING_INDEX`、`NO_UNIQUE_KEY`、`REFERENCED_BY_FOREIGN_KEY`。 |
+
+`UNSUPPORTED` または `VALIDATION_FAILED` のポリシーがあると、`failOnProblems = false` でない限り、
+タスクは計画を書いた後に失敗します。
+
+## 適用 {#applying}
+
+`applyMaintenance` はポリシーごとに次のことをします。
+
+1. 表の実行ロックを取ります。パーティションの保守と後の種類も同じロックを使います。ほかの実行が
+   ロックしている表は `DEFERRED_CONCURRENT` です。
+2. ロックの下で表を読み直し、権限、データベースの時計のずれ(`maxClockSkew`)、`approvedPlanFile`
+   があればポリシー、表、操作が承認済みの計画と同じことを確かめます。
+3. 承認済みのカットオフを使います。実データの条件より広がることはありません。実データより後の承認済みの
+   カットオフは拒否します。
+4. 開始を記録し、バッチごとにコミットしながら削除します。バッチが 1 行も削除しないか、
+   `maxRowsPerRun` に達するか、`maxDurationPerTable` を使い切ると止まります。
+
+各バッチには、タスクの `lockTimeout` と `statementTimeout` がかかります。後のバッチが失敗しても、
+コミット済みのバッチで削除した行は削除されたままです。
+
+| 状態 | タスクが失敗 | 意味 |
+|---|---|---|
+| `APPLIED` | いいえ | 行を削除しました。`stopReason` を参照。 |
+| `NO_CHANGE` | いいえ | 1 行も削除しなかったか、報告だけのポリシーです。 |
+| `NOT_ALLOWED` | いいえ | `allowedOperations` に `ROW_DELETE` がありません。 |
+| `UNSUPPORTED` | いいえ | データベースがパージに対応していません。 |
+| `DEFERRED_CONCURRENT` | いいえ | ほかの実行が表のロックを持っています。 |
+| `DEFERRED_LOCKED` | いいえ | `skipLocked` で、該当する行がすべてロックされていました。 |
+| `NOT_APPLIED` | はい | 確認に失敗しました: 計画の問題、権限、時計のずれ、承認済みの計画との不一致。 |
+| `PARTIAL_FAILED` | はい | いくつかのバッチをコミットした後、バッチが失敗しました。 |
+| `FAILED` | はい | 最初のバッチが失敗しました。 |
+| `COMMIT_UNCERTAIN` | はい | コミット中に接続が失敗し、最後のバッチがコミットされたか分かりません。接続は破棄します。 |
+
+保守に共通の状態に合わせ、`NOT_ALLOWED` と `DEFERRED_CONCURRENT` ではタスクは失敗しません。後の種類と
+表も実行します。
+
+## 実行記録 {#run-records}
+
+行パージは、パーティションの記録と同じ、適用の実行ディレクトリに書きます。
+
+```text
+maintenance/runs/20261225T030000Z-<run id>/
+  run.json                  # the run; its rowPurge section has every result
+  rowPurge-<plan id>.json   # one table: STARTED before the first batch, then the result
+```
+
+記録には、ポリシー、表とその識別子、実データ・承認済み・実際に使ったカットオフ、DELETE 文、削除した行数、
+バッチ数、止まった理由が入ります。カットオフ以外のバインド値、パスワード、接続 URL は入りません。開始の
+記録を書けなければ、その表はパージしません。
+
+## データベースごとの注意 {#database-notes}
+
+- **PostgreSQL**: バッチは `FOR UPDATE [SKIP LOCKED]` で最大 `batchSize` 行をロックし、同じ文で
+  その行の条件をもう一度確かめて削除します。行は、ロックした行の `ctid`(その文の中だけで使います)で
+  特定し、パーティション表と継承の子を持つ表では `tableoid` も合わせて使うので、キーは要りません。バッチが
+  待っている間にほかのトランザクションが更新した行は、後のバッチで削除されます。ユーザーには表の `SELECT`、`DELETE`、`UPDATE`(行ロックのため)が必要です。実行ロックは
+  `pg_try_advisory_lock` です。パーティション表では、ロック待ちの行をほかのトランザクションの更新が別の
+  パーティションへ移すと、待っていたバッチは SQLSTATE `40001` で失敗します。バッチはロールバックされ、
+  行は残ります。このバッチを再試行するには `maxRetriesPerBatch` を設定します。
+- **H2**: `DELETE ... FETCH FIRST ? ROWS ONLY`。`skipLocked` には対応しません。実行ロックは JVM の中だけに
+  あり、ほかのプロセスを排除しません。計画は `IN_JVM_RUN_LOCK` の警告でこれを示します。計画と適用の間に
+  同じ名前で削除・再作成された表には気づきません。
+- **MySQL / MariaDB**: InnoDB の表に `DELETE ... LIMIT ?`。ほかのストレージエンジン、ビュー、システムバージョン管理表には
+  対応しません。一意キーは不要で、`skipLocked` には対応しません。セッションがバイナリログを `STATEMENT` 形式で
+  書くときは、順序のない `DELETE ... LIMIT` が文ベースのレプリケーションで安全でないため、計画は
+  `UNSAFE_EXECUTION_SETTING` で失敗します。`ROW` か `MIXED` を使ってください。`TIMESTAMP` 型の期限列には
+  対応しません。`DATETIME` か `DATE` を使ってください。`lockTimeout` は `innodb_lock_wait_timeout` も設定します。
+  実行ロックはパーティション保守と共通の `GET_LOCK` です。
+- **Oracle**: `DELETE ... AND ROWNUM <= ?`。一意キーは不要で、`skipLocked` には対応しません。Oracle には DML の
+  ロックタイムアウトがないため、行ロックを待つバッチを止めるのは `statementTimeout` だけで、JDBC ドライバーが文を
+  キャンセルして実現します。次の二つの設定では、待っているバッチにキャンセルが届かず、バッチはほかのトランザクションが
+  終わるまで待ちます。`sqlnet.ora` で `DISABLE_OOB=ON` を設定したサーバー(一部のコンテナーイメージがそうです)は、処理中
+  にしかキャンセルに気づかず、ロックを待っている間は気づきません。また、ドライバーは既定でキャンセルを帯域外(TCP の
+  緊急データ)で送るため、Windows 上の Docker のポート転送のようにそれを落とすネットワークでは、接続プロパティー
+  `oracle.net.disableOob=true` を設定してください。ユーザーには表の
+  `DELETE` と `SELECT` が必要です。実行ロックは、ユーザーが実行できれば `DBMS_LOCK`、できなければ JVM の中だけに
+  あり、`IN_JVM_RUN_LOCK` の警告を出します。
+- **SQL Server**: `DELETE TOP (?)`。一意キーは不要です。`skipLocked` は `UNSUPPORTED_OPTION` で拒否します。
+  `READPAST` が飛ばすのは読む索引のロックだけなので、ほかの列を更新したトランザクションのロックではバッチが待ちます。
+  ロックされた行があるとバッチは `lockTimeout` まで待ちます。再試行するには `maxRetriesPerBatch` を設定してください。
+  システム バージョン管理のテンポラル表、履歴表、メモリ最適化表、外部表、FileTable には対応しません。ユーザーには
+  表の `DELETE` と `SELECT` が必要です。実行ロックは、パーティション保守・索引保守と共通のセッション アプリケーション
+  ロックです。
+- **Db2 LUW**: `DELETE ... FETCH FIRST CAST(? AS INTEGER) ROWS ONLY`。一意キーは不要で、`skipLocked` には
+  対応しません。削除した行が履歴表に移るため、システム期間テンポラル表には対応しません。`lockTimeout` は
+  `SET CURRENT LOCK TIMEOUT` です。実行ロックは Db2 12 以降では `DBMS_LOCK`、Db2 11.5 では JVM の中だけにあり、
+  `IN_JVM_RUN_LOCK` の警告を出します。
+- **SAP HANA**: バッチは `LIMIT` で選んだ最大 `batchSize` 個のキーの行を、条件をもう一度確かめて削除します。
+  表には主キー、または NOT NULL の列からなる一意キーが必要です。`skipLocked` には対応しません。一時表、
+  挿入専用表、レプリカ表、仮想表、テンポラル表には対応しません。実行ロックは JVM の中だけにあり、
+  `IN_JVM_RUN_LOCK` の警告を出します。
+- **YugabyteDB**（YSQL 15、2026.1）: YSQL には `ctid` がないので、バッチはキーで行をロックして削除します。
+  `DELETE ... WHERE key IN (SELECT key ... LIMIT ? FOR UPDATE OF c [SKIP LOCKED])` の形で、削除する行の条件をもう一度確かめます。
+  表には主キー、または NOT NULL の列からなる遅延しない一意キーが必要です。パーティション表は、パーティションキーを含む主キーを使います。
+  `skipLocked` に対応します。継承の子を持つ表には対応しません（継承は YugabyteDB の beta 機能です）。
+  範囲インデックスとみなすのは、`HASH` の列を含まない `lsm` インデックスだけです。単一列のインデックスは `ASC` か `DESC` を付けない限り `HASH` なので、
+  期限の列のインデックスは `(created_at ASC)` のように作ってください。`lockTimeout` は行ロックの待ちを終わらせず、`statementTimeout` が終わらせます。
+  実行ロックはパーティション保守と同じ advisory lock です。行パージには `yb_ddl_transaction_block_enabled` は不要です。YSQL 11 には対応しません。
+- **CockroachDB**（24.3 と 25.4）: `DELETE ... WHERE <条件> LIMIT ?` です。一意キーは不要で、`skipLocked` には対応しません。
+  行ロックを待ったバッチは、コミットされた行を見て、まだ条件に合う場合だけ削除します。期限の列のインデックスは、
+  先頭のキー列が隠れたシャード列になる HASH 分割（`USING HASH`）のものは数えません。`lockTimeout` は行ロックの待ちを終わらせ（`55P03`）、
+  `statementTimeout` はバッチを取り消します（`57014`）。直列化の失敗（`40001`）は `maxRetriesPerBatch` まで再試行します。
+  CockroachDB は advisory lock の関数を受け付けますが、ほかのセッションを締め出さないので、実行ロックは JVM の中だけにあり、
+  `IN_JVM_RUN_LOCK` の警告を出します。同じ表の行パージを 2 つのプロセスから実行しないでください。表への `SELECT` と `DELETE` が必要です。
+  パーティション保守には引き続き対応しません。
+
+## Java とコマンドの API {#java-and-command-apis}
+
+`PlanMaintenanceCommand` と `ApplyMaintenanceCommand` が `rowPurge` セクションを実行し、
+`getRowPurgeResults()` と `getRowPurgeResult()` が詳しい結果を返します。コマンドの下では、
+`RowPurgeMaintenance.plan` が接続上でポリシーを計画し、`RowPurgeApplier.apply` が適用します。必要なら
+独自の `RowPurgeRunRecorder` を渡せます。Dialect は `Dialect.createRowPurgeSupport()` を提供します。

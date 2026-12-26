@@ -5,6 +5,304 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## DataSource の所有権、ファイルのバージョン、保守パッケージと Gradle の命名 {#datasource-ownership-versioned-files-maintenance-packages-and-gradle-naming}
+
+- `AbstractDataSourceCommand.isCloseDataSource()` の既定値が `false` になりました。
+  `setCloseDataSource(true)` を指定しない限り、コマンドは呼び出し元が所有する `DataSource` の
+  プールを閉じません。`executeNoTran` は、入れ子の実行や借用した接続での実行のため、これまでどおり
+  閉じません。トランザクションを使わない単独のコマンドは `executeNoTranAndClose` を使います。
+- `run.json`（`MaintenanceRunFiles`）と `MigrationCutoverReport` は、`formatVersion: 1` を
+  書き込むようになりました。`run.json` を読む処理、`MigrationCutoverReportIO`、
+  `MaintenancePolicyFile`、`DdlRiskConfigurationFile`、`SchemaDriftConfigurationFile` は、
+  `formatVersion` がなければ `1` とみなし、整数でない値や未知のバージョンを拒否します。
+- `dev.sqlapp.data.db.command.partition.*` と `dev.sqlapp.data.db.command.purge.*` を
+  `dev.sqlapp.data.db.command.maintenance` に移動しました。内部で Jackson の `JsonNode` を扱う
+  補助クラス（`MaintenancePlanFile`、`IndexPlanReport`、`IndexPolicyFile`、`ApprovedPlanFile`、
+  `PartitionPolicyFile`、`RowPurgePlanReport`、`RowPurgePolicyFile`）は、パッケージプライベートに
+  なりました。
+- `GenerateDiffSqlTask.withVersionDown` の既定値が `false` になりました。使われていなかった
+  `withVersionDown` プロパティを `SynchronizeSchemaTask` から削除しました。
+- `CheckSchemaDriftCommand`／`CheckSchemaDriftTask` と
+  `DiagnoseDdlRiskCommand`／`DiagnoseDdlRiskTask` の `configFile` を `configurationFile` に
+  改名しました。`CompareTransferStagingCommand` と `CompareTransferStagingTask` の
+  `failOnDifference` は `failOnDifferences` に改名しました。
+- 別名の Gradle タスク `assessAccessOracleMigration`（`AssessAccessOracleMigrationTask`）を
+  削除しました。`assessDatabaseMigration` に `targetDatabase = 'oracle'` を指定して使ってください。
+- `sqlapp-elk-svg` では、`EdgeUtils.calulucateY` を `calculateY` に、
+  `SchemaElkUtils.getPartitionRage` を `getPartitionRange` に改名しました。
+
+## TiDB の整合性と保守 {#tidb-integrity-and-maintenance}
+
+TiDB Transform の実行では、モデルの出力表と tree step の書込み表をクラスター共通の
+アドバイザリーロックで調整し、終了時にセッションのロック待ち時間を復元するようになりました。
+セッションは `tidb_txn_mode=pessimistic` が必要で、楽観的セッションでは公開前に拒否します。
+`replacement=DELETE` と、1〜3600 秒の整数秒の `lockTimeout` を指定できます。既定は3秒です。
+
+TiDB のシーケンス作成では、`cacheSize` が未指定の場合、従来の `NOCACHE` の代わりに
+CACHE 句を省略して DB の既定値を使います。キャッシュなしで作成する従来の動作を保つには、
+`cacheSize=0` を明示してください。対象は TiDB 7.5 以降の対応リリースで、既存のシーケンスは変更しません。
+
+TiDB のネイティブバルクロードは外部キーを検証しません。外部キーのある表へのバルク挿入では、
+`AUTO` は JDBC バッチに切り替わり、`NATIVE` の明示指定は失敗するようになりました。
+該当する表にネイティブロードを使っていたアプリケーションでは、`AUTO` または `JDBC_BATCH` を使ってください。
+参照整合性を迂回できていた従来の動作を、意図的に変更しています。
+
+TiDB 7.5 のロードは呼び出し元のトランザクションをコミットする場合があるため、
+トランザクション内と `useTransaction=true` の場合もネイティブロードを拒否します。
+対応リリース全体で、トランザクション付き挿入とアップサートのステージには `AUTO` で JDBC バッチを使います。
+トランザクションを使わないネイティブロードでは、失敗時に一部の行が残る場合があります。
+
+TiDB のパーティション保守と行パージには安定した対象識別子が必要です。
+ネイティブ識別子を読み取れないリリースでは、計画と実行で `tidb.maintenanceClusterId` を一致させてください。
+拡張物理メタデータは `tidb.readExtendedTableOptions=true` で明示的に有効にします。
+これらの機能を有効にする前に、[TiDB ガイド](../sqlapp-core-tidb/README.md)を確認してください。
+
+## PostgreSQL のルール、ロール、表領域 {#postgresql-rules-roles-and-tablespaces}
+
+- PostgreSQL のスキーマの SQL はルールも作成します。スキーマの差分は、ルールを追加、置換、削除
+  します。`DROP RULE` は表の名前を指定します。
+- `Rule` は、表と名前の組で識別します。2 つの表にある同じ名前のルールが互いを置き換えることは
+  なくなり、ビューのルールも `tableName` を保持します。
+- PostgreSQL と、それをもとにした製品のカタログの SQL は、クラスタ全体に属するロール、ユーザー、
+  表領域を含みません。カタログの差分が `DROP ROLE`、`DROP USER`、`DROP TABLESPACE` を生成する
+  こともなくなりました。SQL は、ロール、ユーザー、表領域そのものから生成してください。
+- PostgreSQL のロールのリーダーは、有効期限を `rolvaliduntil` ではなく `valid until` に保存します。
+  ユーザーのリーダーは、設定を `useconfig` ではなく `config` に保存します。以前の Schema XML と
+  比較する前に、メタデータを読み直してください。
+- PostgreSQL 9.3 以降では、権限を `information_schema` ではなくカタログから読みます。シーケンス、
+  型、スキーマ、データベース、表領域の権限と、すべてのロールの権限が加わります。システムスキーマの
+  オブジェクトはスキーマを指定したときだけ読み、表の権限を繰り返すだけの列権限は含みません。
+- ビューを削除して作り直すスキーマの差分は、そのビューの変更のないルールとトリガーも作り直します。
+
+## モジュールのAPI依存関係、例外の階層、コマンドのコンテキスト {#module-api-dependencies-exception-hierarchy-and-command-context}
+
+- `Table` は JDBC を直接読まなくなりました。コンストラクタ `Table(String, ResultSet)` と
+  `Table(String, ResultSet, RowValueConverter)` を削除し、`Table.read(Connection)`、
+  `Table.read(ResultSet)`、`Table.readMetaData(ResultSet)`、`Table.readData(ResultSet)`、
+  `Table.readData(ResultSet, Consumer)` は `dev.sqlapp.util.DbUtils`(`readTable`、
+  `readTableMetaData`、`readTableData`)へ移りました。`TableRelationTreeHolder` は
+  `dev.sqlapp.data.schemas` から `dev.sqlapp.jdbc.sql` へ移りました。
+- `dev.sqlapp.util.TextWidthUtils` は `sqlapp-core` から `sqlapp-elk-svg` の
+  `dev.sqlapp.elk.util.TextWidthUtils` へ移りました。`sqlapp-core` は `com.ibm.icu:icu4j` に
+  依存しなくなり、`sqlapp-elk-svg` が `icu4j` と `org.eclipse.xtext:org.eclipse.xtext.xbase.lib` を
+  `implementation` の依存関係として宣言します。
+- `dev.sqlapp.util.DeltaUtils` は `sqlapp-core` の公開 API ではなくなりました(パッケージ内だけで
+  使う `dev.sqlapp.data.schemas.DeltaUtils` へ移りました)。
+  `io.github.java-diff-utils:java-diff-utils` は `sqlapp-core` の `implementation` の依存関係に
+  なりました。
+- `sqlapp-command` は `sqlapp-elk-svg`、`sqlapp-jdbc`、Apache POI(`poi`、`poi-ooxml`)を
+  `implementation` の依存関係として宣言し、使っていない `poi-scratchpad` を外しました。
+  `GenerateHtmlDocsCommand.toIframeStyle` は private に、`JavaSchemaFiles` はパッケージ内だけに
+  なりました。
+- `sqlapp-gradle-plugin` は、使っていない `ConfigUtils` クラスとその依存関係の `groovy-yaml` と
+  Jackson 2、使っていない `jakarta.activation-api` を削除し、`HikariCP` を `implementation` の
+  依存関係として `7.1.0` に揃えました。
+- `SqlappJdbcException` は `SqlappException` を、`ImportValidationException` は
+  `ImportException` を(`Reason.VALIDATION` で)、`DdlRiskFileException` は `CommandException` を
+  継承するようになりました。`ExportException.partialFile` と `BulkInputException.errors` は
+  `transient` になりました。
+- `AbstractCommand.initializeContext()` は、呼び出し元が明示したコンテキストの値(明示した
+  `null` を含む)を、環境変数や JVM のシステムプロパティで上書きしなくなりました。
+- `SqlOperation`、`Converter`、`Converters`、`BulkOption`、`BulkUpsertOption`、
+  `BulkMigrationCheckpoint`、`BulkMigrationRepairOption`、`BulkMigrationRetryOption`、
+  `ChunkedBulkMigrationOption`、`GeneratedKeyInfo`、`AbstractDto`(`ParameterDefinition`)、
+  `FixedByteLengthFileSetting`(`FixedByteLengthFieldSetting`)、`ColumnStartValue` と、
+  ClickHouse、Databricks、Dr.Sum、DuckDB、Informix、SQLite、Vertica の Dialect の
+  `JdbcTypeHandler` / `IntervalTypeHandler` クラスは、`java.io.Serializable` を実装しなくなりました。
+  値の型(`IntervalValue`、`AbstractGeometry`)、ユーティリティのコレクション(`dev.sqlapp.util`)、
+  例外は `Serializable` のままです。
+
+## 自動コミットを維持するドライバーでのsqlapp-jdbcの書き込み {#sqlapp-jdbc-writes-on-drivers-that-keep-auto-commit}
+
+DatabricksのJDBCドライバーのように、クライアントが自動コミットを無効にした後も接続が自動コミットを報告する場合、
+sqlapp-jdbcはSQLを実行する前に `UNSUPPORTED` で書き込みを拒否するようにしました。以前は、文がそれぞれ単独で
+コミットされたまま書き込みを実行し、`COMMITTED` と報告していました。失敗した場合は、先に書いた行が残っていても
+`ROLLED_BACK` と報告していました。読み取りは変わりません。これらのデータベースへは、データベース自身のツールか、
+それに対応したBulkや移行のコマンドで書き込んでください。[トランザクション](data/sqlapp-jdbc.md#transactions)を
+参照してください。
+
+## FirebirdとSAP HANAの小数秒 {#firebird-and-sap-hana-fractional-seconds}
+
+Firebirdの方言は、`TIME` と `TIMESTAMP`、およびFirebird 4.0以降のそれぞれの `WITH TIME ZONE` 型の
+小数秒を4桁と定義するようにしました。これはサーバーが保存する100マイクロ秒の単位で、それより下の桁は
+切り捨てられます。SAP HANAの方言は、`TIMESTAMP` の小数秒を7桁と定義します。DDLは変わりません。
+列の桁数に従う書き込みは、次のようにこの桁数を使います。
+
+- Firebirdのメタデータリーダーはこれらの列の長さを4と報告します。そのため、以前に保存したSchema XMLと
+  比較すると、長さの差分が出ます。
+- [ファイルの取り込み](data/sqlapp-jdbc.md#importing-files)は、Firebirdでは5桁以上、SAP HANAでは
+  8桁以上の小数秒を持つ値を、サーバーに切り捨てさせずに `OUT_OF_RANGE` で拒否します。
+- [監査値](data/sqlapp-jdbc.md#audit-values)はこの桁数に丸めます。以前は、Firebirdでは監査の時刻が
+  保存された値と異なることがあり、`TIMESTAMP` の桁数を宣言できないSAP HANAでは、アプリケーションが
+  設定する監査の時刻を拒否していました。
+
+## 名前付きオブジェクトのコレクション検索 {#named-object-collection-lookups}
+
+`AbstractNamedObjectCollection.getAll(...)` のすべてのオーバーロードで、指定名がすべて存在することを要求し、
+見つからない名前を示す `IllegalArgumentException` を送出するようにしました。
+従来は配列・リスト入力では null を保持し、コレクション入力では存在しない名前を黙って除外していました。
+存在しないオブジェクトを除外したい場合は `getAllPresent(...)` を使用してください。
+両方の一括取得 API は指定順と同じ名前の繰り返しを保持し、null の入力と null の名前要素を拒否します。
+`Row.getAll(...)` も存在しない列名を拒否しますが、存在する列の null 値は保持します。
+
+`find(name)` は引き続きコレクションの大文字・小文字の区別設定に従います。
+大文字・小文字を明示的に無視する場合は `findIgnoreCase(name)` を使用してください。
+参照先の列名を大文字・小文字だけ変更した後も、参照列の検索は区別設定に従います。
+大文字・小文字を区別するコレクションでは、変更前の表記での検索は一致しなくなります。
+Schema XML の構造と単一取得での固有名優先の規則は変わりません。
+
+## コンバーターレジストリの変更 {#converter-registry-mutations}
+
+`Converters.getConverterMap()` は内部の変更可能な Map の代わりに読み取り専用スナップショットを返し、
+継承関係による検索キャッシュは含みません。Map の直接変更を `put(...)` または
+`setConverterMap(...)` に置き換えてください。後者は入力をコピーして全登録を置換するため、
+その後に入力 Map を変更しても影響しません。
+両方の変更メソッドは検索キャッシュを無効化し、null のキーやコンバーターを拒否します。
+一括置換では null の Map も拒否します。コンバーター自体は引き続き変更可能です。
+共有デフォルトは変換処理の開始前に設定してください。並行した設定変更はサポートしません。
+
+
+## 名前空間とウェブサイトの移行 {#namespace-and-website-migration}
+
+すべての Java パッケージを `com.sqlapp` から `dev.sqlapp` に移行しました。
+アプリケーションを再コンパイルし、import、完全修飾クラス名、リフレクション設定、
+ログカテゴリ、Spring のスキャン対象、サービス登録、リソースパスを更新してください。
+旧クラス名を含む Java シリアライズ済みオブジェクトは移行または再生成が必要です。
+旧名前空間の別名は提供しません。
+ソースのチェックアウトを更新した後はクリーンビルドを行い、旧クラスファイルや
+サービス定義がビルド出力に残らないようにしてください。
+
+Maven の group ID は `com.sqlapp` から `dev.sqlapp` に変わります。
+既存の artifact 名は変更しません。新しい名前空間での最初のリリースは
+`0.95.0` です。旧座標のダウングレードではなく、新しいリリース系列です。
+`1.0` までは引き続き破壊的変更を行う可能性があります。Gradle プラグイン ID は `com.sqlapp.db` から
+`dev.sqlapp.db` に変わります。sqlapp の依存関係とプラグインをまとめて更新してください。
+自動モジュール名と OSGi シンボル名も新しい名前空間に変わります。
+
+新しいリリース系列では、モジュールのバージョンを揃える `dev.sqlapp:sqlapp-bom` も提供します。
+[BOMの使用例](artifacts.md#align-versions-with-the-bom)を参照してください。Java 25が必要です。
+移行時にはプラグインとライブラリのバージョンを揃えてください。
+
+ドキュメントサイトは <https://sqlapp.dev/> に移転し、ベースパスをルートに変更します。
+GitHub リポジトリの URL は変更しません。旧パッケージを参照する生成コードと
+ドキュメントを再生成してください。パッケージ名の変更によって Schema XML の要素名や
+データベース SQL は変わりません。独自のクラス名設定は更新が必要です。
+
+## 保守タスクの統合 {#unified-maintenance-tasks}
+
+パーティションのタスクは、[データベースの保守](development/maintenance.md)の保守タスクに置き換わります。この版が対応するのは `partitions`、`rowPurge`、`indexes` の種類です。
+
+| 以前 | 現在 |
+|---|---|
+| `planPartitionMaintenance`、`PlanPartitionMaintenanceTask` | `planMaintenance`、`PlanMaintenanceTask` |
+| `applyPartitionMaintenance`、`ApplyPartitionMaintenanceTask` | `applyMaintenance`、`ApplyMaintenanceTask` |
+| `PlanPartitionMaintenanceCommand`、`ApplyPartitionMaintenanceCommand` | `dev.sqlapp.data.db.command.maintenance` の `PlanMaintenanceCommand`、`ApplyMaintenanceCommand` |
+| ポリシーファイルのルート `policies:` | `maintenance.yaml` の `partitions:` セクション。ほかのルートキーがあるファイルはエラー |
+| `allowedExpiryOperations`：`DETACH`、`FINALIZE`、`DROP_PARTITION`、`MOVE`、`ARCHIVE`、`DROP` | `allowedOperations`：`PARTITION_DETACH`、`PARTITION_FINALIZE`、`PARTITION_DROP`、`PARTITION_MOVE`、`DETACHED_TABLE_ARCHIVE`、`DETACHED_TABLE_DROP` |
+| `allowDefaultRowMove = true` | `allowedOperations` の `PARTITION_DEFAULT_ROW_MOVE` |
+| 実行記録の既定のディレクトリ `partition-maintenance/runs` | `maintenance/runs` |
+| ルートに `policies` がある計画の JSON | パーティションの計画を `kinds.partitions` の下に持つ計画の JSON |
+| コマンドの `getResult()`、`getTargets()` | `getPartitionResult()`、`getPartitionTargets()` |
+
+ポリシーファイルのルートキー、タスクのブロック、タスクの設定の名前を変えてください。以前のタスクが書いた計画は拒否するので、`approvedPlanFile` で適用する前に計画し直してください。実行記録の形式は変わりませんが、適用は保留中の切り離しの完了と、切り離した表の退避や削除に記録を使います。`runDirectory` の指定がなく `partition-maintenance/runs` がある場合、両方のタスクは止まり、両方のディレクトリを示します。`runDirectory` に古いディレクトリを指定するか、その中身を `maintenance/runs` に移してください。
+
+`sqlapp-core` では、`DatabaseIdentity` が `dev.sqlapp.data.db.maintenance` に移り、`ParentTableIdentity` は `TableIdentity`、`PartitionRunInfo` は `MaintenanceRun` になり、`PartitionApplySupport` のセッションのメソッドは新しい親の `MaintenanceSessionSupport` に移って、`resolveParent` は `resolveTable` という名前になります。`PartitionPolicyFile` は `partitions` のリストだけを読み、ファイル全体は `MaintenancePolicyFile` が読みます。パーティション保守のクラスはすべて `dev.sqlapp.data.db.partition` から `dev.sqlapp.data.db.maintenance.partition` へ、行パージのクラスはすべて `dev.sqlapp.data.db.purge` から `dev.sqlapp.data.db.maintenance.purge` へ移り、`dev.sqlapp.data.db.maintenance.index` と並びます。
+
+行パージも同じタスクに加わります。[行パージ](gradle-plugin/row-purge.md)を参照してください。
+
+- `RowPurgePolicyFile` は、ルートに `policies:` のリストを持つファイルではなく、`maintenance.yaml` の `rowPurge` セクションを読みます。`read(File)` と `read(String)` は `read(JsonNode, String, List<String>)` に置き換わり、エラーの名前は `Row purge policy policies[0].batchSize` ではなく `rowPurge[0].batchSize` になります。`MaintenancePolicyFile.Policies` には 3 つ目の要素 `rowPurge` が加わります。
+- ポリシーの ID はファイルのすべてのセクションを通じて一意です。YAML のキーの重複は、どのセクションでもエラーです。
+- 1 回の適用は、すべての種類を 1 つの実行 ID と 1 つの実行ディレクトリで実行します。失敗した種類があっても後の種類は止まらず、タスクは最後に失敗します。`run.json` では、パーティションの結果(`successful`、`connectionState`、`summary`、`tables`)が `partitions` キーの下に移り、行パージは `rowPurge` を加えます。ルートの `status` と `successful` は実行全体を表します。パーティションの履歴は、実行ディレクトリの `rowPurge-*.json` を読みません。
+- `ApplyMaintenanceCommand` は、すべての種類の後にデータソースを 1 回だけ閉じます。
+- `MaintenanceKind.ROW_PURGE` は実装済みになり、`MaintenanceOperation` に `ROW_DELETE` が加わります。`planMaintenance` には、行パージが削除する行を数える `countMode`(既定は `BOUNDED`)が加わります。
+
+SQL Server では索引メンテナンスも加わります。[索引メンテナンス](gradle-plugin/index-maintenance.md)を参照してください。
+
+- `maintenance.yaml` の `indexes` セクションは、未対応として拒否されるのではなく読まれるようになります。`MaintenancePolicyFile.Policies` には 4 つ目の要素 `indexes` が加わります。
+- `MaintenanceKind.INDEXES` は実装済みになり、`MaintenanceOperation` に `INDEX_REBUILD_OFFLINE` が加わります。`applyMaintenance` には `maxDuration`(既定はなし)が加わります。
+- SQL Server 2005 以降では、`Dialect.createMaintenanceSessionSupport()` は、セッションに対する実行ロックも取る `SqlServerMaintenanceSessionSupport` を返します。パーティションメンテナンスは引き続き `createPartitionApplySupport()` を使います。
+- パーティションの履歴は、実行ディレクトリの `indexes-*.json` も読みません。
+
+## 索引の条件、付加列、索引の対応付け {#index-predicates-included-columns-and-index-matching}
+
+SQL生成で、対象データベースが作れない索引の条件（`Index.where`）や付加列（`Index.getIncludedColumns()`）を
+省略しなくなりました。代わりに、索引名を示すエラーで失敗します。Schema XML、`generateDiffSql`、
+直接のSQL生成が対象で、影響を受けるのはH2、HSQLDB、MySQLとMariaDB（条件）、Oracle、SAP HANA、Informix、
+AccessとDb2 for Linux, UNIX and Windows（両方）、PostgreSQL 11より前（付加列）、SQL Server 2000（両方）と
+2005（条件）、Dr.Sum（付加列）です。このような対象ではSchemaからその機能を外すか、索引を別の移行で
+扱ってください。これらの機能を書き出す独自の `AbstractCreateIndexFactory` は、`handlesWhere(Index)` または
+`handlesIncludes(Index)` をオーバーライドする必要があります。基底メソッドを呼ばない `addObjectDetail` の
+オーバーライドでは、最初に `checkFeatures(index)` を呼んでください。
+
+`IndexCollection.find` は、キー列だけでは索引を対応付けなくなりました。コレクションのどこかで名前が
+一致すればそれを優先し、なければキー、一意性、種別、条件、付加列が同じ索引が1つだけの場合に限り対応付けます。
+このため、条件や付加列が変わった索引は、キーが同じ別の索引と対応付けられず、Schemaの差分で削除して
+作り直します。`addAll` も、キーが同じでこれらが違う索引を残します。付加列の順序は差分になりません。
+列名を変更すると、付加列の列名も変わります。
+
+`@DbIndex` に `where`、`noWhere`、`includes`、`noIncludes` が加わりました。宣言した索引のキーや一意性が
+変わった場合も、単純な索引にはならず、ベースラインの索引の条件、付加列、種別、オプションを引き継ぎます。
+
+## JavaによるSchema宣言: シーケンスとファイルのバージョン2 {#java-schema-declarations-sequences-and-file-version-2}
+
+`generateJavaSchema` は `managed-scope.yaml` を `formatVersion: 2` で書き出し、`sequences` を追加します。
+バージョン1のファイルも、管理するシーケンスがないものとして引き続き読み込みます。ただし、古いsqlappは
+新しいファイルを読めません。スコープを共有するビルドはまとめてアップグレードしてください。
+`dropsFile` はバージョン1と2を受け付けます。`kind: SEQUENCE` にはバージョン2が必要です。
+
+Java APIでは、`ManagedScope` に2つ目のコンポーネント `sequences` が加わりました。引数1つの
+コンストラクターは、テーブルだけのスコープ用に残しています。新しい `Kind.SEQUENCE` では
+`SchemaDrop.table()` はnullです。`SchemaDrop.Kind` に対するswitchには新しい定数が必要です。
+
+`java-schema-report.json` は形式バージョン2になります。`status` が加わり、`inputs.declarationFingerprint` は
+`structuralFingerprint` と `fingerprintVersion` に置き換わります。同じ宣言でも新しい値は古い値と異なりますが、
+変わるのは1回だけです。`@DbVersion`、`@DbChildren`、除外したプロパティのアノテーションを含まなくなったためです。
+記録した値や承認済みの値は置き換えてください。`SchemaDeclaration.fingerprint()` は
+`structuralFingerprint()` に名前が変わりました。バージョン1のレポートも `baselineReportFile` として
+引き続き受け付けます。
+
+`generateJavaSchema` の実行が失敗すると、出力ディレクトリにある前回の出力をそのまま残さず、
+`FAILED` のレポートと、作れる場合は `partial-candidate-schema.xml` に置き換えるようになりました。
+これまでどおり、レビューした出力は再実行の前にディレクトリの外へコピーしてください。
+
+## sqlapp-jdbcの列追加とタイムアウト {#sqlapp-jdbc-additive-schema-changes-and-timeouts}
+
+Entityのupdate、merge、ツリー・セッション書き込みは、テーブルにほかの書き込み可能列があっても、
+マッピング済み列を対象に動作するようになりました。以前はそのようなマッピングを拒否していました。
+未マッピング列は挿入で省略し、更新しません。mergeやツリー書き込みで挿入の必須値が不足した場合は、
+マッピングの拒否ではなくDBエラーになります。セッションの射影にはマッピング済み更新列とキーが必要ですが、
+無関係なDB列は不要になりました。マッピング済みのnullは引き続き書き込むので、リクエストの部分更新では更新列を明示します。
+
+`WriteOptions.updateColumns(...)` は挿入値を除かず、merge・batchMergeの一致時の更新側を制限します。
+`Builder.queryTimeout(...)` は共通のJDBC文の上限を追加します。Springのトランザクション期限は、
+この上限とSQLの個別上限を自動的に短縮するようになりました。期限切れなら追加SQL前に失敗します。
+上限付き一括ロード・ステージングロードはネイティブ転送の代わりにJDBCバッチを選び、その変更を報告します。
+速度が低下する場合があります。上限はインポート全体、アプリのコールバック、接続取得、トランザクションの完了を対象にしません。
+独自の接続プロバイダーは `ConnectionLease.remainingTimeoutSeconds()` を実装できます。
+
+## sqlapp-jdbcのトランザクション状態と入力名 {#sqlapp-jdbc-transaction-outcomes-and-input-names}
+
+`WriteException.getTransactionOutcome()` は、部分結果がない場合もトランザクション状態を返します。
+所有するトランザクション内で捕捉した例外は、外側のトランザクション終了時に最終状態へ更新します。
+更新後の部分結果は例外の `getResult()` を再取得して確認してください。以前の結果のスナップショットは変わりません。
+ロールバック失敗は、DBドライバーの例外を直接抑制例外にする代わりに、理由が `ROLLBACK_FAILED`、状態が
+`UNKNOWN` で、元のロールバック失敗を原因とする `WriteException` を抑制例外として保持します。
+`WriteException.Reason` の網羅的なswitchと、抑制されたロールバック失敗を調べるコードを更新してください。
+
+最終状態へ更新するのは、外側のトランザクションのスコープで発生した例外だけです。独立したトランザクションの
+状態は維持します。`ImportException`、`BulkInputException`、`TreeWriteException` の部分結果も同じ規則で更新します。
+
+File ImportとJava bulk insertでは、DB列がNULL許容でもNULLのバージョンを拒否するようになりました。
+通常は0など、明示的なバージョンを指定してください。エンティティのinsertと異なり、自動初期化は行いません。
+XLSXからDATE列への取り込みでは、深夜0時でない時刻を捨てずに拒否するようになりました。
+日付だけのセルか、タイムスタンプ列を使ってください。
+
+File Import、Java bulk input、CSV Exportの設定では、DB列名とJavaプロパティ名で異なる列を指す名前を
+拒否するようになりました。従来はDB列を優先していました。曖昧でない名前を使うかJavaプロパティを改名してください。
+ファイルのヘッダーと名前付きオブジェクトレコードのフィールドは列名優先を維持します。通常のエンティティ書き込みは
+引き続きJavaプロパティ名だけを受け付けます。明示したSchemaオブジェクトは共有するため、クライアント構築後、
+その利用中はオブジェクトとその配下を変更しないでください。
+
 ## sqlapp-jdbcのSchema自動取得 {#automatic-schema-discovery-for-sqlapp-jdbc}
 
 `.schema(...)` を省略して `.register(...)` でエンティティを登録すると、`build()` でテーブルのメタデータを
@@ -16,20 +314,23 @@ DBから補いません。SQL専用クライアントは引き続き構築時に
 Bootでは `sqlapp.jdbc.entities` を指定し `sqlapp.jdbc.schema-locations` を省略すると、BootのDB初期化処理後の
 起動中にDBへアクセスします。Schema XMLを指定すればオフラインで構築できます。クライアント自身はDDLを実行しません。
 
-## Parquetのライブラリをsqlapp-parquetへ分離 {#parquet-libraries-in-sqlapp-parquet}
+## Parquetをcoreに統合 {#parquet-libraries-in-sqlapp-parquet}
 
-`sqlapp-core` と `sqlapp-jdbc` は、Parquet、Hadoopと、Netty・ZooKeeper・Guavaなどの依存ライブラリを
-追加しなくなりました。これらでParquetを読み書きするには `com.sqlapp:sqlapp-parquet` を追加してください。
-`sqlapp-command` とGradleプラグインには含まれています。Java APIは変更しません。`sqlapp-parquet` は、
-Parquetが参照する2つのHadoop JARを含みますが、Hadoopの依存ライブラリは含みません。除外したライブラリを
-sqlapp経由で使っていたアプリケーションは、自身で依存関係を宣言する必要があります。SNAPPY、GZIP、ZSTD、
-LZ4_RAWで圧縮されたParquetファイルを読み込めるようになりました。
+Parquetは `sqlapp-core` に含まれ、Hardwood 1.1.0.CR2とSnappy・ZSTD・LZ4コーデックを使用します。
+`sqlapp-parquet` アーティファクトは廃止したため、依存宣言から削除してください。
+Apache Parquet Java・Hadoop・Aircompressorは、テストを含めて使用しません。
+これらをsqlapp経由で使っていたアプリケーションは、自身で依存関係を宣言してください。
+
+不要になった `ParquetTableIO.requireAvailable()` は削除しました。ほかのJavaエントリポイント、
+フラットファイル、Schema XML、設定は変更しません。Hardwoodの書込APIは実験段階です。
+SNAPPY・GZIP・ZSTD・LZ4_RAW・従来のLZ4で圧縮されたファイルを読めます。
+任意のコーデックがない場合は、追加すべき依存を示すエラーになります。
 
 ## sqlapp-jdbcの失敗メッセージとSQLログ {#sqlapp-jdbc-failure-messages-and-sql-log}
 
 新しい `getSql()` で失敗したSQLを取得できる場合、`SqlappJdbcException` のメッセージの末尾に
 `(getSql() returns the SQL)` が付きます。メッセージ全体を比較するコードを更新してください。
-クライアントは、ロガー `com.sqlapp.jdbc.client.SqlappJdbcClient` でSQLを `DEBUG` に出力するようになりました。
+クライアントは、ロガー `dev.sqlapp.jdbc.client.SqlappJdbcClient` でSQLを `DEBUG` に出力するようになりました。
 バインド値は `Builder.logParameterValues(true)` の場合だけ出力します。
 
 ## sqlapp-jdbcのファイル形式 {#sqlapp-jdbc-file-formats}
@@ -67,7 +368,7 @@ File ImportはCSV Exportと対になり、NULL以外のバイナリ列に正規�
 
 ## パーティション保守 {#partition-maintenance}
 
-自動パーティション生成データベース（ClickHouse 24.8 以降および Vertica 25.1 以降の `DROP_PARTITION` と `MOVE`）での直接的なパーティション期限切れ処理に対応するため、`com.sqlapp.data.db.partition` の Java API と Vertica の Dialect リゾルバに以下の 1.0 以前の変更があります。
+自動パーティション生成データベース（ClickHouse 24.8 以降および Vertica 25.1 以降の `DROP_PARTITION` と `MOVE`）での直接的なパーティション期限切れ処理に対応するため、`dev.sqlapp.data.db.partition` の Java API と Vertica の Dialect リゾルバに以下の 1.0 以前の変更があります。
 
 - `VerticaDialectResolver` は Vertica 25.1 以降を `Vertica25_1`（`Vertica12_0_4` を継承）へ解決するようになり、Vertica 25.1 以降で保持期間に基づくパーティション保守（`DROP_PARTITION` および `MOVE`）を有効化しました。旧バージョンの Vertica は引き続き従来の Dialect クラスに解決され、パーティション保守では `UNSUPPORTED` を報告します。Vertica 25.1 以降の具象 Dialect クラスを検証しているテストや呼び出し元を更新してください。
 - `PartitionPlan.detaches()` を `PartitionPlan.expiries()` に改名しました。計画された期限切れ操作を参照する Java の呼び出し元やテストを更新してください。
@@ -75,12 +376,75 @@ File ImportはCSV Exportと対になり、NULL以外のバイナリ列に正規�
 - `PartitionPolicy`、`PartitionExpiry`、`ParentTableIdentity`、`PartitionEnvironment`、`PlannedPartition`、`PartitionRunRecorder.DetachTarget` に任意のレコードコンポーネントを追加しました（既存の互換コンストラクタは維持しています）。既存の `DETACH` ポリシーの `policyFingerprint` は変わらないため、既存の承認済みプランは引き続き有効です。
 - 既存の RDBMS ポリシーについて YAML 設定の変更は不要です（`DETACH` では引き続き `expiry.mode` が必須です）。
 
+## Schema XMLの形式バージョンと`hierarchy` {#schema-xml-format-version-and-hierarchy}
+
+書き出すSchema XMLのルート要素に`formatVersion="1"`が付くようになりました。属性のないファイルは引き続きバージョン1として読み込み、
+それ以外の値はエラーになります。確認済みのXMLスナップショットやテキスト比較では、ルート要素にこの属性が増えます。
+Schema以外の出力では`StaxWriter.setWriteFormatVersion(false)`で無効にできます。
+
+オブジェクト権限とルーチン権限の属性`hierachy`を`hierarchy`に改名し、Java APIも合わせて変更しました。
+`HierachyProperty`は`HierarchyProperty`に、`isHierachy()`/`setHierachy(...)`は`isHierarchy()`/`setHierarchy(...)`に、
+`SchemaProperties.HIERACHY`は`SchemaProperties.HIERARCHY`になりました。リーダーは旧属性名を無視するため、
+以前のリリースが書いたファイルでは`WITH HIERARCHY OPTION`付きの権限が失われます。スキーマを再エクスポートするか、
+保存済みXMLの属性名を置き換えてください（例: `sed -i 's/ hierachy=/ hierarchy=/g' Catalog.xml`）。
+
+## Schema XMLの資格情報 {#credentials-in-schema-xml}
+
+Schema XMLは既定で資格情報を持たなくなりました。ユーザー、データベースリンク、パブリックデータベースリンク、
+テーブルリンクの`password`属性と、リンクの`passwordEncrypted`属性は書き出されません。これらの属性を含むファイルは、
+属性名を示すエラーになり読み込めません。保存済みXMLから属性を削除するか、読み書きの両方で有効にしてください。
+`StaxWriter.setWriteCredentials(true)`で書き出し、`XmlReaderOptions.setIncludeCredentials(true)`で読み込みます。
+有効にすると、モデルが持つ平文のパスワードやハッシュがファイルに保存されます。
+
+MySQL、Oracle、PostgreSQLのユーザーリーダーはパスワードハッシュを取得・設定しなくなり、H2のテーブルリンクリーダーは
+リンクのパスワードを設定しなくなりました。ユーザーとリンクの`equals`、差分、`toString`はパスワードとその暗号化フラグを無視するため、
+パスワードだけの変更はスキーマの差分にならず、`ALTER`も生成されません。Javaのgetterとsetterは残しているので、パスワードが必要なDDLを生成するときは
+実行時に設定してください。たとえばHiRDBやSAP HANAの`CREATE USER`、EDB Postgres Advanced Serverの
+`CREATE DATABASE LINK`です。
+
+## 移行のフィンガープリント {#migration-fingerprints}
+
+移行計画、実行レポート、環境スナップショットのフィンガープリントは、`null`と文字列`null`を区別する
+型付きの`FingerprintBuilder`エンコーディングで計算します。計画は形式バージョン10、実行レポートは形式バージョン4、
+環境スナップショットは形式バージョン2になります。それより前の形式のファイルは拒否されます。計画、レポート、
+スナップショットを作り直し、`expectedPlanFingerprint`、`expectedReportFingerprint`、
+`expectedDatabaseConnectionFingerprint`などの承認済みの値を置き換えてください。
+データベース接続のフィンガープリント、`runMigrationPipeline`の`expectedConfigurationFingerprint`で承認する
+パイプラインのフィンガープリント、そのロードとモデルのフィンガープリントも同様に変わります。
+`FingerprintBuilder.addLegacy`は削除しました。
+
+## 日時のSchemaプロパティ {#date-time-schema-properties}
+
+`createdAt`、`lastAlteredAt`、`lockedAt`、`expiredAt`、`executeAt`、`lastExecuted`、`starts`、`ends`、
+`purgeStart`は`java.sql.Timestamp`ではなく`java.time.LocalDateTime`になり、`java.util.Date`を受け取るセッターの
+オーバーロードは削除しました。`timestamp.toLocalDateTime()`や`DateUtils.toLocalDateTime(date)`などで
+`LocalDateTime`を渡してください。メタデータリーダーはドライバーの`Timestamp`を従来どおりJVMの既定のタイムゾーンで
+変換します。Schema XMLの文字列は`uuuu-MM-dd HH:mm:ss[.fraction]`のままなので、保存済みのファイルはそのまま読めます。
+これらの値の`toString`と、それを使うスキーマ差分の文字列は`2011-01-01T00:00`のようなISO形式になります。
+
 ## TOMLのルート値 {#toml-root-values}
 
 Jackson 3.3 は、TOML出力時のルート配列を、無効なTOMLとして出力する代わりに拒否します。
 `TomlConverter.toJsonString` を呼び出す場合は、`Map.of("items", rows)` のように、
 リストを名前付きキーの下に配置してください。コマンドの行エクスポート形式は既に
 オブジェクトをルートに使うため、設定変更は不要です。
+
+## Schema XMLに記録する派生製品の製品情報 {#product-identity-of-derived-databases-in-schema-xml}
+
+JDBCドライバーが上流の製品名を返すデータベースから読み込んだSchema XMLは、派生製品の製品情報を記録するようになりました。これにより、後で接続なしで生成するSQLは、PostgreSQLやMySQLそのものではなくその製品のDialectを使います。
+
+| データベース | 従来の記録 | 新しい記録 |
+|---|---|---|
+| YugabyteDB、AlloyDB、EDB Postgres Advanced Server、Aurora PostgreSQL | `PostgreSQL`とエンジンのバージョン | 製品名とエンジンのバージョン |
+| Aurora MySQL | `MySQL`とエンジンのバージョン | `Aurora MySQL`とエンジンのバージョン |
+| CockroachDB | `PostgreSQL 13`（互換対象のバージョン） | `CockroachDB`とリリース |
+| openGauss | `PostgreSQL 9.2` | `openGauss`、リリース、`opengauss.sqlCompatibility` |
+
+メタデータの読み込みは変わりません。以前のバージョンでこれらのデータベースから書き出したSchema XMLは上流のDialectに解決されるため、書き出し直してください。その他のデータベースは従来どおりドライバーが返す製品情報を記録します。`new CockroachDB()`などリゾルバーを経由しないDialectはリリースを持たないため、ドライバーが返す製品情報を記録します。
+
+## PostgreSQL 8.2〜9.6のテーブルのストレージパラメーター {#postgresql-82-96-table-storage-parameters}
+
+PostgreSQL 8.2〜9.6から読み込んだテーブルは、テーブルに設定された`fillfactor`と`autovacuum_*`のストレージパラメーターをSchemaの固有情報として保持するようになりました。キー名はPostgreSQL 10以降で使っているものと同じです。従来はこれらが失われていたため、再作成したテーブルから`fillfactor`が消えていました。現在は`CREATE TABLE`が`WITH (fillfactor = ...)`として書き戻します。10より前ではテーブルに設定した値だけを記録し、10以降ではサーバーのautovacuum設定も記録します。これらのバージョンから書き出したSchema XMLにパラメーターを含めるには、書き出し直してください。10以降の読み込みは変わりません。
 
 ## Apache POI 6 {#apache-poi-6}
 
@@ -107,7 +471,7 @@ AlloyDBではAUTOをTRUNCATEへ、YugabyteDBとCockroachDBではDELETEへ解決�
 ## Transformの公開結果 {#transform-publication-outcomes}
 
 MySQLとMariaDBのTransform公開例外は、
-`com.sqlapp.jdbc.bulk.MigrationModelPublicationException.Outcome`を共有するようになりました。
+`dev.sqlapp.jdbc.transform.MigrationModelPublicationException.Outcome`を共有するようになりました。
 MySQL固有の例外クラスと`outcome()`／`target()`の意味は維持しますが、enumのバイナリ名と
 `outcome()`の戻り値型は`MySqlModelPublicationException.Outcome`から共通型へ移動しました。
 明示的なimportを共通enumへ変更し、更新したsqlappモジュールと一緒に再コンパイルしてください。
@@ -127,7 +491,7 @@ MySQL固有の例外クラスと`outcome()`／`target()`の意味は維持しま
 ```groovy
 generateDiffSql {
     equalsHandler {
-        setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)
+        setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)
     }
 }
 ```
@@ -160,15 +524,294 @@ SQL を生成します。
 
 部分的な一意のインデックスは、共有 SQL ファクトリによって無条件の行キーとして使用されなくなりました。キー付き UPDATE、DELETE、MERGE、または INSERT SELECT NOT EXISTS ステートメントを生成するときに、主キーまたは完全なテーブルの一意のキーを指定します。 UPDATE 生成では、更新可能な非キー列が残っていない場合、空の SET 句を含む SQL を返すのではなく、`IllegalArgumentException` をスローするようになりました。テーブルの違いは、作成と削除の外部キーの依存関係の順序に従います。列の名前変更と定義の変更を組み合わせると、最初に列の名前が変更されます。パブリック メソッドのシグネチャと Schema XML 形式は変更されません。
 
+## SAP ASEの日付・時刻型 {#sap-ase-date-and-time-types}
+
+SAP ASEのDialect（`sqlapp-core-sybase`）は、ASEの日付・時刻型をモデル化するようになりました。
+メタデータでは`date`をDATE、`time`を小数秒3桁のTIME、`bigtime`を小数秒6桁でネイティブ名
+`BIGTIME`のTIME、`bigdatetime`を小数秒6桁のTIMESTAMPとして読み取ります。これまではOTHERでした。
+生成するDDLもそれに合わせて変わります。可搬なDATEは`DATE`、TIMEは`TIME`（小数秒が3桁を超える場合は
+`BIGTIME`）になります。どちらも以前は`DATETIME`でした。可搬なTIMESTAMPは、1/300秒しか保持しない
+`DATETIME`ではなく`BIGDATETIME`になります。DATETIMEとSMALLDATETIMEは変わりません。
+BIGTIMEとBIGDATETIMEにはASE 15.5以降が必要です。これらの列をOTHERとして保存したSchema XMLも
+読み込めます。新しい型にするにはメタデータを読み直し、TIMESTAMP列の生成DDLは適用前に確認してください。
+
 ## JDBC SQL テンプレートの実行 {#jdbc-sql-template-execution}
 
 `JdbcBatchUpdateHandler` は、最初の行の SQL 構造を後の行に再利用するのではなく、既定の高速バッチ パスで動的テンプレートを拒否するようになりました。 SQL が `reEval()` を使用し続ける問題を修正しました。条件、ループ、可変長バインド リスト、SQL 置換/出力、インクルード、カスタム ノード、またはパラメーター演算子のオーバーライドを使用する場合は、`evaluateSqlPerRow` から `setEvaluateSqlPerRow(true)` を設定します。例とトランザクション境界については、[JDBC SQL テンプレート](data/jdbc-sql.md) を参照してください。バッチ サイズ 1 以下では、すでにすべての行が独立して評価されています。
 
 ハンドラー コンストラクターで提供される生成キー コールバックは、通常のコンテキストベースの実行で実行されるようになりました。 SQL レジストリの単一文字列登録、キャッシュ ロード、インクルード拡張、条件分岐、混合 JDBC 結果、および INOUT バインディングの動作も修正されました。コレクション クローンには独立したバインド パラメーター コンテナーが含まれるようになりました。それらの値とストリーム参照は共有されたままになります。パブリック メソッドのシグネチャと Schema XML 形式は保持されます。
 
+## シーケンスとIDENTITYの次の値 {#sequence-and-identity-next-value}
+
+`lastValue`と`identityLastValue`は、最後に発行した値ではなく、以前から次に発行する値を保持していました。
+名前を`nextValue`と`identityNextValue`に変更しました。
+
+- Java: `getLastValue`/`setLastValue`は`getNextValue`/`setNextValue`に、
+  `getIdentityLastValue`/`setIdentityLastValue`は
+  `getIdentityNextValue`/`setIdentityNextValue`に、`LastValueProperty`と
+  `IdentityLastValueProperty`は`NextValueProperty`と
+  `IdentityNextValueProperty`に、`SchemaProperties.LAST_VALUE`と
+  `IDENTITY_LAST_VALUE`は`NEXT_VALUE`と`IDENTITY_NEXT_VALUE`になりました。
+- Schema XMLには`nextValue`と`identityNextValue`を書き込みます。古い属性も同じ意味で読み込めます。
+  保存済みXMLをテキストで比較すると、新しい名前が差分になります。
+- HTMLドキュメントの列名は「Next Value」になりました。
+
+SQL Server、MariaDB、SAP HANA、Vertica、Informix、Spanner、CockroachDBのCREATEは、既知の次の値を
+捨てなくなりました。`START WITH`で、CockroachDBの定義の場合はその後の再起動で、次の値から開始します。
+以前は`startValue`から、Oracleのように移行元が開始値を返さない場合は最小値から開始していました。
+元の開始値で作成するには、先に`nextValue`を消去してください。Db2は変わりません。
+
+PostgreSQL 10以降では、再起動後にまだ値を発行していないシーケンスやIDENTITYは再起動の値を、
+未使用のものは開始値を読み取るようになりました。以前は値なしでした。SQL Server 2017以降の
+未使用のシーケンスも開始値を読み取ります。
+
+## シーケンスとIDENTITYのキャッシュサイズ {#sequence-and-identity-cache-size}
+
+真偽値の`cache`(シーケンス)と`identityCache`(IDENTITY列)プロパティを削除しました。
+設定は`cacheSize`と`identityCacheSize`だけで表します。
+
+| 値 | 意味 |
+| --- | --- |
+| 指定なし(`null`) | データベースの既定値。CREATEはキャッシュ句を出力しません |
+| `0` | キャッシュなし。`NOCACHE`、`NO CACHE`、またはPostgreSQLとCockroachDBでは`CACHE 1` |
+| `n` | `CACHE n` |
+
+`setCache(false)`と`setIdentityCache(false)`は`setCacheSize(0)`と
+`setIdentityCacheSize(0)`に、`isCache()`はサイズの判定に置き換えてください。Schema XMLでは
+`cache="false"`を`cacheSize="0"`に置き換えます。`cache="false"`または
+`identityCache="false"`を読み込むと、キャッシュを黙って有効にせず、この置き換えを示して失敗します。
+以前のバージョンが出力した`cache="true"`は既定値を示すだけなので、引き続き受け付けます。
+
+リーダーはキャッシュなしのシーケンスに`0`を返すようになりました。DB2 LUW、H2、SAP HANA、
+Vertica、PostgreSQL、CockroachDBではカタログの`CACHE 1`がキャッシュなしを意味し、`0`として
+読み込みます。このため既定のPostgreSQLやCockroachDBのシーケンスは`0`になります。
+サイズなしのSQL Server `CACHE`は指定なしとして読み込みます。Vertica
+のIDENTITY列も同じ規則に従い、キャッシュ`1`を`0`として読み込み、
+`identityCacheSize="0"`からはキャッシュ`1`を生成します。
+
+サイズを指定しない場合に`NO CACHE`を生成しなくなりました。Db2 11.1のCREATEは
+`NO CACHE`を出力せず、句を省略します。ALTERでサイズを指定なしに変える場合、Oracleは既定値の
+`CACHE 20`、PostgreSQLは`CACHE 1`を出力し、SAP HANAはキャッシュを変更しません。
+共通のファクトリ(H2とDuckDBが使用)、Db2、CockroachDBは失敗し、サイズの明示を求めます。
+
+## Schemaモデル API の整理 {#schema-model-api-cleanup}
+
+Schema XML の名前が変わります。古い名前を使う保存済み Schema XML は書き換えてください。
+古い属性 `enable` や要素 `<includes>` を読むと、既定値(有効、付加列なし)で読み込む代わりに、
+新しい名前を示すメッセージで失敗します。属性名は大文字と小文字を区別せずに照合するため、
+`readonly` は引き続き `readOnly` として読まれます。
+
+| 変更前 | 変更後 |
+| --- | --- |
+| 属性 `enable`（制約、索引、トリガー、イベント、マスク、システムバージョニング） | `enabled` |
+| 属性 `readonly`（テーブル、ビュー、表領域、引数） | `readOnly` |
+| 要素 `<includes>`（索引と一意制約の INCLUDE 列） | `<includedColumns>` |
+
+同じ名前が `DbObject.toMap()` のキー、差分の変更プロパティのキー、HTML テンプレートの値
+（`enabledCount`、`readOnlyCount`、`includedColumnsCount`）にも使われます。
+
+`dev.sqlapp.data.schemas` の Java API の変更（別名はありません）:
+
+| 変更前 | 変更後 |
+| --- | --- |
+| `EnableProperty.isEnable`, `setEnable`; `SchemaProperties.ENABLE` | `EnabledProperty.isEnabled`, `setEnabled`; `SchemaProperties.ENABLED` |
+| `ReadonlyProperty.getReadonly`, `setReadonly`; `SchemaProperties.READONLY` | `ReadOnlyProperty.getReadOnly`, `setReadOnly`; `SchemaProperties.READ_ONLY` |
+| `IncludeColumnsProperty`, `IncludeColumnsGetter`, `Index.getIncludes()`, `UniqueConstraint.getIncludes()` | `IncludedColumnsProperty`, `IncludedColumnsGetter`, `getIncludedColumns()` |
+| `ISchemaProperty` | `SchemaModelProperty` |
+| `Table.isPimaryKeyColumn`, `isAllPimaryKeyColumn` | `isPrimaryKeyColumn`, `isAllPrimaryKeyColumn` |
+| `MigrationDataTest`, `MigrationModelUnitTest`, `MigrationTransformationTest` | `MigrationDataTestDefinition`, `MigrationModelUnitTestDefinition`, `MigrationTransformationTestDefinition`（YAML キーは変更なし） |
+| `JoinProperty` | 削除（実装がありませんでした） |
+| `SerializableFunction`, `SerializablePredicate`, `SerializableSupplier` | 削除。`java.util.function` を使います |
+
+- `EqualsHandler.DEFAULT_INSTANCE` と `DefaultSchemaEqualsHandler.DEFAULT_INSTANCE`
+  を削除しました。setter を呼ぶとプロセス内のすべての比較が変わったためです。比較ごとに
+  `new DefaultSchemaEqualsHandler().setComparePartitions(true)` のようにハンドラーを作成します。
+  `IncludeFilterEqualsHandler.EQUALS_NAME_HANDLER` と
+  `ExcludeFilterEqualsHandler.EQUALS_WITHOUT_NAME_HANDLER` は public でなくなりました。
+- 名前フィルター（`NamedObjectFilter`、`SchemaObjectFilter`、メタデータ読み込みのフィルター）は
+  `*` だけをワイルドカードとして扱います。`$`、`.`、`+`、`(` などの文字はその文字自身に一致するため、
+  `BIN$*` が Oracle のごみ箱の名前に一致するようになりました。名前の中で正規表現に頼っていたフィルターは
+  書き換えが必要です。`new ObjectNameHolder("T*")` もワイルドカードを適用します。
+- `Sortable.sort(Comparator)` の空のデフォルト実装はなくなりました。実装してください。`Catalog.sort` と
+  `Schema.sort` は `Comparator<? super DbObject<?>>` を受け取ります。
+  `RowCollection.sort(Comparator)` は行を並べ替えるようになりました（以前は何もしませんでした）。
+- fluent な setter と並んで `void` を返していた setter はオブジェクトを返します:
+  `setRowIteratorHandler`（`Catalog`、`Schema`、`Table` とそのコレクション。
+  `RowIteratorHandlerProperty` は総称型になりました）、`setAddDbObjectFilter`、
+  `Row.setParentRow`、`Rule.setTable`、`EqualsHandler.setReferenceEqualsPredicate`、
+  `setValueEqualsPredicate`、`setEqualsLastPredicate`、
+  `ExcludeFilterEqualsHandler.setExcludeProperties`。
+- `loadXml(String)` と `loadXml(String, XmlReaderOptions)` を削除しました。文字列がファイルパス、
+  クラスパスのリソース、URL のどれかを区別できなかったためです。`Path` か `File` を渡してください。
+  `loadXml` は既存のオブジェクトに読み込みます。新しいオブジェクトは `SchemaUtils.readXml(Path)` が返します。
+- `ColumnPredicate`、`TablePredicate`、`AddDbObjectPredicate`、`RowValueConverter` など
+  `dev.sqlapp.data.schemas.function` のインタフェースは `Serializable` を継承しなくなりました。
+
+Apache POI は sqlapp-core の API に含まれなくなり、sqlapp-core は POI を `implementation`
+依存として宣言します。POI を使うコードは自分で依存を宣言してください。
+`DataFormat.createWorkbook`、`createWorkBook`、`getObjectReader`、
+`dev.sqlapp.data.schemas.rowiterator.ExcelUtils`、`dev.sqlapp.iterable.ExcelIterable`
+は公開 API から削除しました。ワークブックは `DataFormat.createMapIterable` または
+`createRowIteratorHandler` で読み込みます。コマンドが使うワークブックの補助メソッドは sqlapp-command の
+`dev.sqlapp.data.db.command.util.ExcelUtils` にあります（`getFirstOrCreateSeet` は `getFirstOrCreateSheet`）。
+
+XLSX のワークブックを読み込むとき、失敗後に Apache POI の zip bomb 判定の上限
+（`ZipSecureFile.setMinInflateRatio`）をプロセス全体で下げる処理はなくなりました。エクスポートは日付セルごとに
+新しいセルスタイルを書き込んでおり、日付セルがおよそ 2,000 個以上あるワークブックは zip bomb として拒否されていました。
+日付は 1 つのスタイルを共有するようになりました。以前のバージョンでエクスポートしたワークブックは、エクスポートし直すよう
+求めるメッセージで失敗します。
+
+## 名前を変えた・削除したJava API {#renamed-and-removed-java-apis}
+
+綴りの誤った識別子は別名を残さずに改名しました。呼び出し元とオーバーライドを更新してください。
+
+| 変更前 | 変更後 |
+| --- | --- |
+| `Dialect.unQuote` | `Dialect.unquote` |
+| `Dialect.supportsCascadeRistrict` | 削除しました。[未使用のDialectの機能フラグ](#unused-dialect-capability-flags)を参照してください |
+| `DbDataType.getColumCreateDefinition`、`DbDataTypeCollection.getColumCreateDefinition` | `getColumnCreateDefinition` |
+| `AbstractStaxElementHandler.callChilds`、`setChilds` | `callChildren`、`setChildren` |
+| `NeedsEndNode.evalChilds` | `evalChildren` |
+| `Table.writeXmlRowDatas` | `Table.writeRowsXml` |
+| `StaxReader.nextFristStartElement` | `StaxReader.nextFirstStartElement` |
+| `dev.sqlapp.util.Java8DateUtils` | `dev.sqlapp.util.JavaTimeUtils` |
+| `PartitionFunction.PatitionFunctionValues` | `PartitionFunction.PartitionFunctionValues` |
+| `DateUtils.truncateMilisecond`、`JavaTimeUtils.truncateMilisecond`、`MvelUtils.truncateMilisecond` | `truncateMillisecond` |
+
+`SimpleBeanUtils.toTable`は、従来の`javax.persistence.*`と`javax.validation.constraints.*`では
+なく、Jakarta Persistence(`jakarta.persistence.*`)とJakarta Validation
+(`jakarta.validation.constraints.*`)のアノテーションを読むようになりました。`sqlapp-core`は
+`jakarta.persistence:jakarta.persistence-api:3.2.0`と
+`jakarta.validation:jakarta.validation-api:3.1.1`に依存します。`SimpleBeanUtils.toTable`に渡す
+エンティティクラスのアノテーションをJakartaのものに変えてください。
+
+非推奨のメンバーを削除しました: `StringUtils.snakeToCamelCase`と
+`camelToSnakeCase`(`snakeToCamel`と`camelToSnake`を使います)、
+`CachedMvelEvaluator.addPackageImports`(`addPackageImport`を使います)、
+`DialectHolder.oracle23cDialect`(`oracle23aiDialect`を使います)、
+`AbstractTask.getClassLoaderInstance`(`getClassLoaderCache()`を使います)、および未使用の
+`SybaseForeignKeyConstraintReader.getSqlSqlNode`です。
+
+`CommandException`、`InvalidFileTypeException`、`InvalidValueException`は、sqlapp-coreの
+`dev.sqlapp.exceptions`からsqlapp-commandの`dev.sqlapp.data.db.command.exceptions`へ移りました。
+未使用の`InvalidFontNameException`は削除しました。`SqlappDataConversionException`は
+`SqlappException`を継承するようになったため、`catch (SqlappException e)`のブロックで変換の失敗も捕捉されます。
+
+### Dialectの識別子とスクリプトの規則 {#dialect-identifier-and-script-rules}
+
+識別子の引用とSQLスクリプトの処理を、`Dialect`から、各Dialectがファクトリメソッドで一度だけ作る
+2つのオブジェクトへ移しました。
+
+- `IdentifierSyntax`: `Dialect.getIdentifierSyntax()`で取得し、
+  `protected IdentifierSyntax createIdentifierSyntax()`で作ります。引用符や大文字小文字が異なるDialectは、
+  `new IdentifierSyntax('[', ']', DefaultCase.NonConvert, true)`のようにコンストラクタへ渡し、
+  引用の規則が異なる場合だけサブクラスを作ります。
+- `SqlScriptSyntax`: `Dialect.getSqlScriptSyntax()`で取得し、
+  `protected SqlScriptSyntax createSqlScriptSyntax()`で作ります。独自の分割処理を持つDialectは
+  `new SqlScriptSyntax(this, () -> new MySplitter(this))`のように渡し、区切り文字の切り替えや
+  スクリプトの出力が異なる場合はサブクラスを作ります。
+
+`Dialect.quote`、`quoteIdentifier`、`unquote`、`getObjectFullName`、`createSqlSplitter`は残り、
+`final`になりました。これらはこのオブジェクトへ委譲します。そのほかの呼び出し元とすべてのオーバーライドを
+更新してください。
+
+| 変更前 | 変更後 |
+| --- | --- |
+| `Dialect.getOpenQuote`、`getCloseQuote`、`getDefaultCase`、`storesMixedCaseIdentifiers`、`needQuote`、`isQuoted`、`nativeCaseString` | `dialect.getIdentifierSyntax()`の同名メソッド |
+| `Dialect`でのこれらのメソッド、`doQuote`、`quote`、`unquote`、`getObjectFullName`のオーバーライド | `createIdentifierSyntax()`のオーバーライド |
+| `Dialect.storesLowerCaseIdentifiers` | 削除しました。`getDefaultCase()`が`LowerCase`のとき、`nativeCaseString`が引用されていない名前を小文字にします |
+| `Dialect.setChangeAndResetSqlDelimiter`、`createSqlDelimiter`、`toText`、`toTextFromSqlOperation` | `dialect.getSqlScriptSyntax()`の同名メソッド |
+| `Dialect`でのこれらのメソッドまたは`createSqlSplitter`のオーバーライド | `createSqlScriptSyntax()`のオーバーライド |
+| `Dialect.getDelimiter`、`isSqlComment` | `SqlScriptSyntax.getDelimiter`(protected、static)。未使用の`isSqlComment`は削除しました |
+
+生成されるSQL、引用、スクリプトのテキストは変わりません。
+
+### Dialectのリテラルの規則 {#dialect-literal-rules}
+
+SQLのリテラルを`Dialect`から`LiteralSyntax`へ移しました。`Dialect.getLiteralSyntax()`で取得し、
+`protected LiteralSyntax createLiteralSyntax()`で作ります。文字列リテラルのバックスラッシュを通常の文字として
+扱うDialectは`new LiteralSyntax(this, LiteralSyntax.Backslash.ORDINARY)`を渡します。既定の
+`LiteralSyntax.Backslash.REJECTED`は、これまでどおりそのような値を拒否します。エスケープが異なるDialectや、
+型ごとに列の値の出力が異なるDialectは`LiteralSyntax`のサブクラスを作ります。後のバージョンは、
+`Postgres190`が`PostgresLiteralSyntax`を継承するように、前のバージョンのクラスを継承します。
+
+`Dialect.toStringLiteral`と`getSqlValueDefinition`は残り、`final`になりました。これらのオーバーライドは
+`createLiteralSyntax()`へ移してください。`toStandardStringLiteral`と`checkStringLiteral`は
+`LiteralSyntax`のprotected staticメソッドになりました。生成されるリテラルは変わりません。
+
+### 未使用のDialectの機能フラグ {#unused-dialect-capability-flags}
+
+sqlappのどのコードも読んでいなかった`Dialect`の16個のフラグを、そのオーバーライドとともに削除しました:
+`supportsWith`、`supportsWithRecursive`、`supportsLimit`、`supportsTop`、`supportsRownum`、`supportsSchema`、
+`supportsCascadeDelete`、`supportsCascadeUpdate`、`supportsCascadeRestrict`、`supportsDefaultValueFunction`、
+`supportsFunctionOverload`、`supportsProcedureOverload`、`supportsIndexNameTableScope`、
+`supportsColumnSequence`、`supportsBatchExecuteResult`、`supportsBatchUpdateCount`。
+これらのオーバーライドと呼び出しを削除してください。代わりに次を使います。
+
+| 削除したもの | 使うもの |
+| --- | --- |
+| `supportsCascadeDelete`、`supportsCascadeUpdate`、`supportsCascadeRestrict` | `supportsRuleOnDelete(CascadeRule)`、`supportsRuleOnUpdate(CascadeRule)` |
+| `supportsLimit`、`supportsTop`、`supportsRownum` | `supportsLimitOffset`、`supportsStandardOffsetFetchRows`と、Dialectの`SELECT_FOR_APP`ファクトリー(`AbstractSelectForAppFactory`) |
+| `supportsDefaultValueFunction` | `getDefaultExpressionSupport()` |
+
+`SqliteVersions.Sqlite383`と`DialectHolder.sqlite383`は`supportsWith`のためだけにあったため削除しました。
+SQLite 3.8.3から3.8.7は`Sqlite382`に解決されます。生成されるSQLと読み取るメタデータは変わりません。
+
+### bulk、移行、Transform、スナップショットのパッケージ {#bulk-migration-transform-and-snapshot-packages}
+
+`dev.sqlapp.jdbc.bulk`には一括INSERTとUPSERT(`BulkInsert*`、`BulkUpsert*`、`BulkOption`、
+`StagedBulkUpsert`、`StagingBulkUpsertExecutor`、`JdbcBatchBulkInsertExecutor`、`GeneratedKeyCounter*`)が
+残ります。その他のクラスは名前を変えずに移動しました。
+
+| クラス | 新しいパッケージ |
+| --- | --- |
+| `BulkMigration*`、`ChunkedBulkMigration*`とそのストア、リスナー、ライフサイクル。`AtomicTableReplacementProvider`、`TablePublicationProvider` | `dev.sqlapp.jdbc.bulk.migration` |
+| `MigrationModel*`、`AbstractMigrationModelExecutor`(Transform) | `dev.sqlapp.jdbc.transform` |
+| `*MigrationSnapshot*`(SCD2スナップショット) | `dev.sqlapp.jdbc.snapshot` |
+
+importを更新し、独自のプロバイダーの`META-INF/services`ファイルの名前を変えてください。たとえば
+`dev.sqlapp.jdbc.bulk.MigrationModelExecutorProvider`は`dev.sqlapp.jdbc.transform.MigrationModelExecutorProvider`
+になります。古い名前のプロバイダーファイルは見つからなくなります。`BulkUpsertTransaction.hasCompletionFailure`は
+publicになりました。
+
+## sqlapp-coreのテキストファイル、ログ、デスクトップAPI {#text-files-logging-and-desktop-apis-in-sqlapp-core}
+
+- univocity-parsersはsqlapp-coreのAPIではなくなり、依存するプロジェクトのコンパイルクラスパスにも入りません。
+  `CsvParser`、`TsvParser`、`CsvWriter`、`TsvWriter`は`dev.sqlapp.util.file`の`Consumer<CsvParserSettings>`などを
+  受け取ります。これらの型にはsqlappが使う設定だけがあります。`settings.getFormat().setDelimiter(c)`と
+  `setLineSeparator(s)`は`settings.setDelimiter(c)`と`settings.setLineSeparator(s)`に、
+  `setLineSeparatorDetectionEnabled`と`setCommentProcessingEnabled`は`setLineSeparatorDetection`と
+  `setCommentProcessing`に置き換えます。列の選択、ヘッダーの抽出、univocityの`Record`
+  (`AbstractFileParser`の`parseNextRecord`、`readAllRecord`)は削除しました。パーサーは常に呼び出し元のスレッドで
+  読みます。univocityを直接使うプロジェクトは自分で依存を宣言してください。
+- `FixedWidthParser`、`FixedWidthWriter`、`FileType.FIXED_WIDTH`を削除しました。univocityの列設定が必要でした。
+  `FixedByteLengthParser`と`FixedByteLengthWriter`を使ってください。
+- `FileType.createParser`と`createWriter`、`FileType`を受け取る`TextFileReader`と`TextFileWriter`のコンストラクターは
+  設定のコールバックを受け取らなくなりました。`AbstractFileParser`と`AbstractFileWriter`には型パラメーターがありません。
+- 転送ジョブのファイルの読み込み(`TransferCsvSource`)は、quoted値の中のエスケープされていない引用符をエラーにし、
+  `#`で始まる行をデータとして読むようになりました。sqlappが書き出すファイルには影響しません。
+- sqlapp-coreは`log4j-api`にだけ依存します。`log4j-core`と`log4j-jcl`は推移的に入らなくなったので、
+  アプリケーションにLog4jのバックエンドを追加してください。[Log4j 2 構成](logging-and-diagnostics.md#log4j-2-configuration)を
+  参照してください。Gradleプラグインとデスクトップアプリケーションはlog4j-coreを含みます。
+- `FontUtils`はsqlapp-coreの`dev.sqlapp.util`からsqlapp-commandの`dev.sqlapp.data.db.command.util`へ移りました。
+  `Point.toJava2D()`を削除し、`PointConverter`は`java.awt.Point`を受け付けなくなりました。sqlapp-coreは
+  `java.desktop`を使わなくなりました。
+
+## Java シリアライズ {#java-serialization}
+
+Schema モデル(`DbCommonObject` と、Catalog、Table、Column、Row、各コレクション型、差分、`DbInfo`、`TypeStructure`)は `java.io.Serializable` を実装しなくなりました。`ObjectOutputStream` に書き込むと `NotSerializableException` がスローされます。`Dialect`、`VersionResolver`、`DbDataType`、`DbDataTypeCollection`、JDBC の型ハンドラー、`ReaderOptions`、`TableOptions`、`SqlNodeCache`、`BindParameter`、`SqlParameterCollection`、`Node`、`ParametersContext`、`ThreadContext`、`BulkUpsertDuplicateRowSelector`、`AbstractSqlBuilder`、文字列とハッシュのビルダー、`dev.sqlapp.util.iterator` のイテレーターも `java.io.Serializable` を実装しなくなりました。スキーマは Schema XML で保存し、`clone()` で複製してください。フィルタなしでデシリアライズしていた `BinaryUtils.toObject`、`BinaryUtils.toBinary(Object)`、`FileUtils.readObject`、`FileUtils.writeObject`、`CommonUtils.copy` を削除しました。バイナリコンバーターは、バイト配列、Blob、文字列、ストリーム、UUID、long、配列以外の値を、Java シリアライズのストリームとして保存せずに拒否します。
+
+## 間隔値 {#interval-values}
+
+可変クラス `dev.sqlapp.data.interval.Interval`、その 14 個の修飾子サブクラス(`IntervalYear` ... `IntervalMinuteToSecond`)、`LegacyIntervalSupport`、`Interval*Converter` と `Interval*ArrayConverter` クラス、および HSQL の間隔コンバーターを削除しました。すべての `INTERVAL*` DataType は不変の `IntervalValue` を返します。これは `java.time.temporal.TemporalAmount` でもあるため、`interval.add(temporal)` は `temporal.plus(value)` に置き換え、`Iterators.range` には `IntervalValue` のステップを渡してください。CSV、TSV、JSON、XML のデータファイルの間隔列は `P14M` のような sqlapp の正規テキストで書き込まれます。以前のテキスト形式も引き続き読み取れます。[従来 API の削除](data/interval-values.md#legacy-api-removal) を参照してください。
+
+## モジュール名 {#module-names}
+
+sqlapp の jar は自動モジュールです。コンパイルされていなかった `module-info.java` を削除し、すべての jar に成果物名から導いた `Automatic-Module-Name` を付けました(`sqlapp-core-db2` は `dev.sqlapp.core.db2`、`sqlapp-elk-svg` は `dev.sqlapp.elk.svg`)。既存の名前 `dev.sqlapp.core`、`dev.sqlapp.command`、`dev.sqlapp.gradle.plugin`、`dev.sqlapp.jdbc`、`dev.sqlapp.jdbc.spring`、`dev.sqlapp.jdbc.spring.boot` は変わりません。サービスは `META-INF/services` だけで登録します。
+
 ## 従来の Graphviz レンダラーの削除 {#legacy-graphviz-renderer-removal}
 
-レガシー `sqlapp-graphviz` モジュールはこのソース ツリーから削除され、ビルドまたは公開されなくなります。 `com.sqlapp.graphviz` をインポートするアプリケーションは、レンダリング コードを `sqlapp-elk-svg` に移行する必要があります。 ELK API はドロップイン交換品ではありません。現在の HTML ドキュメントと ER ダイアグラム コマンドはすでに ELK を使用しており、レンダラー構成を変更する必要はありません。以前に公開された Graphviz 成果物は、この変更によって削除されません。
+レガシー `sqlapp-graphviz` モジュールはこのソース ツリーから削除され、ビルドまたは公開されなくなります。 `dev.sqlapp.graphviz` をインポートするアプリケーションは、レンダリング コードを `sqlapp-elk-svg` に移行する必要があります。 ELK API はドロップイン交換品ではありません。現在の HTML ドキュメントと ER ダイアグラム コマンドはすでに ELK を使用しており、レンダラー構成を変更する必要はありません。以前に公開された Graphviz 成果物は、この変更によって削除されません。
 
 ## 1。現在の入力を記録する {#1-record-the-current-inputs}
 
@@ -190,14 +833,14 @@ Gradle プラグイン、コア、コマンド、レンダラー、テスト サ
 
 ```groovy
 plugins {
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 def sqlappVersion = '<sqlapp-version>'
 
 dependencies {
-    implementation "com.sqlapp:sqlapp-core:${sqlappVersion}"
-    runtimeOnly "com.sqlapp:sqlapp-core-postgres:${sqlappVersion}"
+    implementation "dev.sqlapp:sqlapp-core:${sqlappVersion}"
+    runtimeOnly "dev.sqlapp:sqlapp-core-postgres:${sqlappVersion}"
 }
 ```
 
@@ -235,7 +878,7 @@ Gradle:
 Maven:
 
 ```shell
-./mvnw dependency:tree "-Dincludes=com.sqlapp:*"
+./mvnw dependency:tree "-Dincludes=dev.sqlapp:*"
 ```
 
 sqlapp バージョンが 1 つ選択されていること、および目的のDialectとドライバーが存在することを確認します。パッケージ化されたアプリケーションとコンパイル クラスパスを確認してください。Dialectは、サービス記述子を通じて実行時に検出されます。

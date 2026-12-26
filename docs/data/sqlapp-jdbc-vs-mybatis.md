@@ -30,7 +30,9 @@ structural limitations repeatedly force boilerplate and performance workarounds.
 | 4. XML vs Java 15+ text blocks | Dynamic SQL (`<if>`, `<where>`, `<foreach>`) lives in `.xml` mappers or `<script>` XML strings inside annotations, requiring `&lt;` / `&amp;` escaping or CDATA | Plain Java text blocks (`jdbc.sql(""" ... """)`) or `.sql` resource files—zero XML, zero `<script>` wrappers, zero entity escaping |
 | 5. Running SQL directly in a SQL client | `#{param}`, `${var}`, and `<if>` tags are not valid SQL; queries must be manually stripped before running in DBeaver / psql / SQL*Plus | **2-way SQL comment templates** (`/*if ...*/`, `/*param*/0`) execute as-is in any SQL editor with their sample literals |
 | 6. Pagination counts, streaming & dry-run | Separate `COUNT` SQL query that drifts from search SQL (unless adding a plugin such as PageHelper); manual cursor/streaming setup | `list()`, `count()`, `stream()` (with driver-prerequisite checks), and `prepare()` all derive from one `SqlQuery` |
-| 7. Mapping validation & failure evidence | By default, unmapped columns are ignored and fields stay silently `null` | Write mappings are validated against the Schema at `build()` time; a query with a missing column fails instead of returning `null`; write failures attach `WriteResult` / `TreeWriteResult` with transaction outcome |
+| 7. Mapping validation & failure evidence | By default, unmapped columns are ignored and fields stay silently `null` | Write mappings are validated against the Schema at `build()` time; by default, a query with a missing column fails instead of returning `null`; write failures attach `WriteResult` / `TreeWriteResult` with transaction outcome |
+| 8. Bulk data input & output | File parsing, validation, type conversion, staging and UPSERT SQL are assembled from other libraries and application code | [`importFile()`, `bulkInto()` and `exportTable()`](#bulk-data-input-and-output-from-the-shared-schema) use the registered Schema for validation, conversion and `INSERT` / `UPDATE` / `MERGE` |
+| 9. Optimistic locking | Version condition, increment and affected-row check are written per statement (unless adding an extension such as MyBatis-Plus) | [`@DbVersion`](#optimistic-locking-without-hand-written-version-checks) checks and increments the version in single writes, batches and tree sessions, and reports `VERSION_CONFLICT` |
 
 ---
 
@@ -461,13 +463,213 @@ real JDBC bind parameters.
   MyBatis leaves unmapped fields `null` at runtime; detecting them requires
   setting `autoMappingUnknownColumnBehavior` to `WARNING` or `FAILING`.
   `sqlapp-jdbc` validates entity-to-Schema write mappings eagerly in `build()`.
-  When a query runs, every `record` component and writable property must match a
-  result column, or the query fails. Write failures attach `WriteResult` /
+  When a query runs, every `record` component and writable property must by
+  default match a result column, or the query fails. A bean query that selects only
+  some properties opts in with
+  [`ignoreMissingProperties(true)`](sqlapp-jdbc.md#partial-bean-results); records
+  always need every component. Write failures attach `WriteResult` /
   `TreeWriteResult` (including transaction outcome `ROLLED_BACK`, `PENDING`, or
   `UNKNOWN`) to `WriteException` / `TreeWriteException`. With
   `SqlappJdbcSpring`, failures caused by a `SQLException` are translated to
   Spring's `DataAccessException`, and the original exception with its result is
   attached as a suppressed exception.
+- **Other database work on the same client:** MyBatis also supports stored
+  procedures and transactions, through mapped statements and its session or Spring.
+  `sqlapp-jdbc` covers them without a mapper:
+  [SQL batches](sqlapp-jdbc.md#sql-batches) run your own SQL for a list of parameter
+  maps, [`call()`](sqlapp-jdbc.md#calling-stored-procedures) runs procedures and
+  functions, and [`inTransaction()`](sqlapp-jdbc.md#transactions) combines any of
+  these calls in one transaction.
+
+---
+
+## Bulk data input and output from the shared Schema
+
+Loading a file or a large object stream is outside the scope of MyBatis. It can be
+built around MyBatis, but the application then supplies the file parser, the checks
+for length, precision, required values and duplicate keys, the error report with line
+numbers, and either batched mapper calls or a staging table with vendor-specific load
+and UPSERT SQL.
+
+### How `sqlapp-jdbc` solves it
+
+The Schema that drives CRUD already knows the columns, types and keys, so the same
+registration also drives data input and output:
+
+```java
+// A file: validated completely before the first write
+ImportResult loaded = jdbc.importFile(Path.of("products.csv"))
+        .into(Product.class)
+        .matchKey("code")
+        .merge();
+
+// Java objects: an Iterable or a Stream
+ImportResult merged = jdbc.bulkInto(Product.class)
+        .from(productStream)
+        .matchKey("code")
+        .merge();
+
+// The registered table as CSV
+ExportResult exported = jdbc.exportTable(Product.class).to(Path.of("products-out.csv"));
+```
+
+- **File import** reads CSV, TSV, XLSX, JSONL, YAML and Parquet using the
+  dependencies included in core. The whole file is validated first. If there is
+  an error, nothing is written and the errors are listed with their positions. The
+  target table is changed in one transaction.
+- **Java bulk input** follows the same route selection, staging and transaction
+  handling as file import. It validates rows while it consumes them, so a late error
+  rolls back earlier writes instead of preventing them.
+- **CSV Export** writes a defined format that distinguishes `NULL`, empty text and
+  binary values, so that `importFile` can read it back.
+
+Bulk input does not replace the ordinary batch methods. Choose by the result you need:
+
+| | `batchInsert` / `batchUpdate` / `batchMerge` | `bulkInto(...).from(...)` |
+|---|---|---|
+| Purpose | Business writes of entities | Loading large amounts of data |
+| Execution | JDBC batches, or one statement per input where generated keys require it | Database bulk load or staging where supported, otherwise JDBC batches |
+| Result | Affected counts per input; `batchInsert` also returns generated values | Aggregate result only |
+| Input entities | Can receive generated values and new versions | Not modified |
+
+> **Current boundaries:** JSONL and YAML always use JDBC batches. For Java bulk input,
+> the vendor-specific bulk transports have not been verified on external databases,
+> and CSV Export round trips have been tested with H2 only. Export does not support
+> every column type and does not compare the registered Schema with the live database.
+> A preview of the differences before a load is not implemented. See
+> [Bulk input from Java](sqlapp-jdbc.md#bulk-input-from-java),
+> [Importing files](sqlapp-jdbc.md#importing-files) and
+> [CSV Export](sqlapp-jdbc.md#csv-export).
+
+---
+
+## Optimistic locking without hand-written version checks
+
+In plain MyBatis, each versioned `UPDATE` and `DELETE` carries the check itself:
+
+```xml
+<update id="update">
+  UPDATE customer SET name = #{name}, version = version + 1
+  WHERE id = #{id} AND version = #{version}
+</update>
+```
+
+The caller must also compare the affected count with 1. A forgotten comparison loses
+the conflict silently. Under `ExecutorType.BATCH` the counts are available only from
+the `BatchResult` list of `flushStatements()`. MyBatis-Plus offers a version
+annotation as a third-party extension.
+
+### How `sqlapp-jdbc` solves it
+
+One annotation enables the check for every `update`, `updateColumns` and `delete`,
+including batches and [tree sessions](sqlapp-jdbc.md#tree-session):
+
+```java
+public class Customer {
+    private Long id;
+    private String name;
+    @DbVersion
+    private Long version;
+    // getters and setters
+}
+
+try {
+    jdbc.update(customer);              // matches id and version, increments version
+} catch (WriteException e) {
+    if (e.getReason() == WriteException.Reason.VERSION_CONFLICT) {
+        // read the row again, then retry or tell the user
+    }
+}
+```
+
+One conflict in a batch rolls back the whole batch when the client owns the
+transaction. The entries with an affected count of 0 in `getResult()` identify the
+conflicts of the JDBC batch that failed. With `SqlappJdbcSpring`, a conflict becomes
+an `OptimisticLockingFailureException`.
+
+> **Current boundaries:** `merge` is refused for a type with a version property,
+> because it cannot check the version, and file import and Java bulk input can only
+> insert such a type. SQL that you write yourself must check and increment the version
+> itself. See [Optimistic locking](sqlapp-jdbc.md#optimistic-locking).
+
+---
+
+## Migrating a MyBatis mapper interface
+
+Teams moving from MyBatis often ask whether `sqlapp-jdbc` provides mapper
+interface proxies with `@SelectProvider`, `@InsertProvider`, `@UpdateProvider`,
+and `@DeleteProvider` (for example, relying on MyBatis's `defaultSqlProviderType`
+to resolve external SQL template files by method name):
+
+```java
+// MyBatis mapper using defaultSqlProviderType (such as TemplateFilePathProvider)
+public interface UserMapper {
+    @SelectProvider
+    Optional<User> findUser(long id);
+
+    @InsertProvider
+    void createUser(User user);
+
+    @UpdateProvider
+    void updateUser(User user);
+
+    @DeleteProvider
+    void deleteUser(User user);
+
+    @SelectProvider
+    List<UserSummary> searchUsers(UserSearchCondition condition);
+}
+```
+
+`sqlapp-jdbc` intentionally omits mapper interface proxies. When migrating such a
+mapper, split it into two parts:
+
+1. **Drop routine CRUD methods and their SQL files:** Once `User` is registered
+   with `SqlappJdbcClient`, `find`, `insert`, `update`, `delete`, and `merge` are
+   generated from the shared Schema model. Four of the five methods above—and
+   their four SQL template files—disappear completely.
+2. **Keep business queries in a plain repository class:** Put only the custom
+   SQL behind a regular `@Repository` class using `jdbc.sqlResource(...)` (or an
+   inline Java text block).
+
+```java
+@Repository
+class UserRepository {
+    private final SqlappJdbcClient jdbc;
+
+    UserRepository(SqlappJdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    Optional<User> findUser(long id) {
+        return jdbc.find(User.class, id);
+    }
+
+    WriteResult<User> createUser(User user) {
+        return jdbc.insert(user);
+    }
+
+    WriteResult<User> updateUser(User user) {
+        return jdbc.update(user);
+    }
+
+    WriteResult<User> deleteUser(User user) {
+        return jdbc.delete(user);
+    }
+
+    SqlQuery<UserSummary> searchUsers(UserSearchCondition condition) {
+        return jdbc.sqlResource("user/search.sql")
+            .param(condition)
+            .query(UserSummary.class);
+    }
+}
+```
+
+If callers do not need a thin wrapper around `find`, `insert`, `update`, and
+`delete`, they can call `SqlappJdbcClient` directly and keep `UserRepository`
+solely for custom queries. Returning `SqlQuery<UserSummary>` also lets callers
+invoke `list()`, `count()`, `stream()`, or `prepare()` from the same SQL file
+without adding extra mapper methods.
 
 ---
 

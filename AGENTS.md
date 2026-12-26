@@ -9,7 +9,6 @@ sqlapp is a Java 25 and Gradle multi-project database utility.
 - `sqlapp-gradle-plugin`: Gradle tasks backed by commands
 - `sqlapp-core-{db}`: database-specific dialects
 - `sqlapp-elk-svg`: current ELK-based SVG ER diagrams
-- `sqlapp-parquet`: optional Parquet/Hadoop libraries for `sqlapp-core`; no code
 - `sqlapp-core-test`: shared test utilities
 
 Read the nearest module `AGENTS.md` in addition to this file.

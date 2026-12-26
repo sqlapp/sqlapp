@@ -27,7 +27,7 @@ DBタスクはこのディレクトリから実行してください。接続設
 `src/main/ddl-risk/before.xml` と `after.xml` を比較し、
 `build/reports/ddl-risk/` に JSON と Markdown のレポートを出力します。
 `policy.yaml` では意図した2件の削除を理由付きで許可しているため、残りの警告では
-ビルドは失敗しません。このタスクは sqlapp 0.94.0 以降で使えます。それより古い
+ビルドは失敗しません。このタスクは sqlapp 0.95.0 以降で使えます。それより古い
 `sqlappVersion` では設定ブロックは何もしません。
 
 ## Javaのツリーステップを使うTransform
@@ -53,12 +53,18 @@ SQLモデルが架空の旧システムの受注明細から有効な行を選�
 このタスクは専用のPostgreSQLランタイムを使うので、`db` には依存しません。
 ステップのクラスは `compileOnly` の `sqlapp-core` に対してコンパイルします。
 sqlappのクラスは実行時にsqlappが提供し、`stepClasspath` に含めてはいけない
-ためです。YAMLのツリーステップは sqlapp 0.94.0 以降が必要です。それより古い
+ためです。YAMLのツリーステップは sqlapp 0.95.0 以降が必要です。それより古い
 `sqlappVersion` では設定ブロックは何もしません。
 
-ローカル開発版を試す場合は、プラグイン・マーカー・依存ライブラリをMavenローカルへ
-公開した後、`-PuseLocalSqlapp=true -PsqlappVersion=0.90.0` を指定します。
-バージョンは実際に公開したものに合わせてください。
+ローカル開発版を試す場合は、まずsqlappのチェックアウトのルートで次を実行し、
+プラグイン・マーカー・この例が使うモジュールを署名なしでMavenローカルへ公開します。
+
+```shell
+./gradlew --init-script examples/gradle/gradle/publish-local.init.gradle publishForExample
+```
+
+その後、この例で `-PuseLocalSqlapp=true -PsqlappVersion=0.96.0` を指定します。
+バージョンはチェックアウトの `gradle.properties` の `version` に合わせてください。
 
 `copyLib` は依存ライブラリを `libs/` に同期し、古いファイルを除去します。
 `deploy` はそのタスクを実行し、`cleanLib` はディレクトリを明示的に削除します。

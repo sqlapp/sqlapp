@@ -1,0 +1,1024 @@
+/**
+ * Copyright (C) 2007-2017 Tatsuo Satoh &lt;multisqllib@gmail.com&gt;
+ *
+ * This file is part of sqlapp-command.
+ *
+ * sqlapp-command is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * sqlapp-command is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with sqlapp-command.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
+ */
+
+package dev.sqlapp.data.db.command.html;
+
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import dev.sqlapp.data.schemas.Assembly;
+import dev.sqlapp.data.schemas.Catalog;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.ColumnPrivilege;
+import dev.sqlapp.data.schemas.Constant;
+import dev.sqlapp.data.schemas.DbLink;
+import dev.sqlapp.data.schemas.Dimension;
+import dev.sqlapp.data.schemas.Directory;
+import dev.sqlapp.data.schemas.Domain;
+import dev.sqlapp.data.schemas.Event;
+import dev.sqlapp.data.schemas.ExternalTable;
+import dev.sqlapp.data.schemas.Index;
+import dev.sqlapp.data.schemas.Mask;
+import dev.sqlapp.data.schemas.Mview;
+import dev.sqlapp.data.schemas.MviewLog;
+import dev.sqlapp.data.schemas.ObjectPrivilege;
+import dev.sqlapp.data.schemas.Operator;
+import dev.sqlapp.data.schemas.OperatorClass;
+import dev.sqlapp.data.schemas.PartitionFunction;
+import dev.sqlapp.data.schemas.PartitionScheme;
+import dev.sqlapp.data.schemas.Procedure;
+import dev.sqlapp.data.schemas.PublicDbLink;
+import dev.sqlapp.data.schemas.PublicSynonym;
+import dev.sqlapp.data.schemas.Role;
+import dev.sqlapp.data.schemas.RolePrivilege;
+import dev.sqlapp.data.schemas.RoutinePrivilege;
+import dev.sqlapp.data.schemas.Rule;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.SchemaPrivilege;
+import dev.sqlapp.data.schemas.SchemaUtils;
+import dev.sqlapp.data.schemas.Sequence;
+import dev.sqlapp.data.schemas.Setting;
+import dev.sqlapp.data.schemas.Synonym;
+import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.TableLink;
+import dev.sqlapp.data.schemas.TableSpace;
+import dev.sqlapp.data.schemas.Trigger;
+import dev.sqlapp.data.schemas.Type;
+import dev.sqlapp.data.schemas.User;
+import dev.sqlapp.data.schemas.UserPrivilege;
+import dev.sqlapp.data.schemas.View;
+import dev.sqlapp.data.schemas.XmlSchema;
+import dev.sqlapp.util.CommonUtils;
+
+public enum MenuDefinition {
+	General() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			return true;
+		}
+
+		public String getHtmlName() {
+			return "index.html";
+		}
+	},
+	Schemas() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Schema> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Schema> list = catalog.getSchemas().stream().collect(Collectors.toList());
+			return (List<S>) list;
+		}
+
+		@Override
+		public boolean hasDetails() {
+			return true;
+		}
+	},
+	Tables() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Table> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Table> list = getSchemaObjectList(catalog, s -> s.getTables().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	Columns() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			return true;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Table> tables = Tables.getDatas(catalog);
+			List<Column> list = tables.stream().flatMap(table -> table.getColumns().stream())
+					.collect(Collectors.toList());
+			Collections.sort(list, new ColumnComparator());
+			return (List<S>) list;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Tables;
+		}
+	},
+	Indexes() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			return true;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Table> tables = Tables.getDatas(catalog);
+			List<Index> list = tables.stream().flatMap(table -> table.getIndexes().stream())
+					.collect(Collectors.toList());
+			return (List<S>) list;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Tables;
+		}
+	},
+	Relationships() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			return true;
+		}
+	},
+	Functions() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<dev.sqlapp.data.schemas.Function> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<dev.sqlapp.data.schemas.Function> list = getSchemaObjectList(catalog, s -> s.getFunctions().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public boolean hasDetails() {
+			return true;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	Procedures() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Procedure> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Procedure> list = getSchemaObjectList(catalog, s -> s.getProcedures().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public boolean hasDetails() {
+			return true;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	Constants() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Constant> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Constant> list = getSchemaObjectList(catalog, s -> s.getConstants().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	Packages() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<dev.sqlapp.data.schemas.Package> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<dev.sqlapp.data.schemas.Package> list = getSchemaObjectList(catalog, s -> s.getPackages().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public boolean hasDetails() {
+			return true;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	Triggers() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Trigger> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Trigger> list = getSchemaObjectList(catalog, s -> s.getTriggers().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public boolean hasDetails() {
+			return true;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	Views() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<View> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Table> list = getSchemaObjectList(catalog, s -> s.getViews().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public boolean hasDetails() {
+			return true;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	Mviews() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Mview> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Table> list = getSchemaObjectList(catalog, s -> s.getMviews().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public boolean hasDetails() {
+			return true;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	MviewLogs() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<MviewLog> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<MviewLog> list = getSchemaObjectList(catalog, s -> s.getMviewLogs().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public boolean hasDetails() {
+			return true;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	Projections() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			return !getDatas(catalog).isEmpty();
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			return (List<S>) getSchemaObjectList(catalog, s -> s.getProjections().stream());
+		}
+
+		@Override
+		public boolean hasDetails() {
+			return true;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	Masks() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Mask> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Mask> list = getSchemaObjectList(catalog, s -> s.getMasks().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public boolean hasDetails() {
+			return true;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	TableLinks() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<TableLink> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<TableLink> list = getSchemaObjectList(catalog, s -> s.getTableLinks().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	ExternalTables() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<ExternalTable> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<ExternalTable> list = getSchemaObjectList(catalog, s -> s.getExternalTables().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	Sequences() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Sequence> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Sequence> list = getSchemaObjectList(catalog, s -> s.getSequences().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	Synonyms() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Synonym> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Synonym> list = getSchemaObjectList(catalog, s -> s.getSynonyms().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	PublicSynonyms() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<PublicSynonym> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<PublicSynonym> list = catalog.getPublicSynonyms().stream().collect(Collectors.toList());
+			return (List<S>) list;
+		}
+	},
+	DbLinks() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<DbLink> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<DbLink> list = getSchemaObjectList(catalog, s -> s.getDbLinks().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	PublicDbLinks() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<PublicDbLink> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<PublicDbLink> list = catalog.getPublicDbLinks().stream().collect(Collectors.toList());
+			return (List<S>) list;
+		}
+
+	},
+	Domains() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Domain> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Domain> list = getSchemaObjectList(catalog, s -> s.getDomains().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	Types() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Type> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Type> list = getSchemaObjectList(catalog, s -> s.getTypes().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	TableSpaces() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<TableSpace> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<TableSpace> list = catalog.getTableSpaces().stream().collect(Collectors.toList());
+			return (List<S>) list;
+		}
+
+		@Override
+		public boolean hasDetails() {
+			return true;
+		}
+	},
+	Rules() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Rule> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Rule> list = getSchemaObjectList(catalog, s -> s.getRules().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public boolean hasDetails() {
+			return true;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	Events() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Event> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Event> list = getSchemaObjectList(catalog, s -> s.getEvents().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	Directories() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Directory> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Directory> list = catalog.getDirectories().stream().collect(Collectors.toList());
+			return (List<S>) list;
+		}
+	},
+	Operators() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Operator> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Operator> list = getSchemaObjectList(catalog, s -> s.getOperators().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public boolean hasDetails() {
+			return true;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	OperatorClasses() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<OperatorClass> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<OperatorClass> list = getSchemaObjectList(catalog, s -> s.getOperatorClasses().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public boolean hasDetails() {
+			return true;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	PartitionFunctions() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<PartitionFunction> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<PartitionFunction> list = catalog.getPartitionFunctions().stream().collect(Collectors.toList());
+			return (List<S>) list;
+		}
+
+		@Override
+		public boolean hasDetails() {
+			return true;
+		}
+	},
+	PartitionSchemes() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<PartitionScheme> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<PartitionScheme> list = catalog.getPartitionSchemes().stream().collect(Collectors.toList());
+			return (List<S>) list;
+		}
+
+		@Override
+		public boolean hasDetails() {
+			return true;
+		}
+	},
+	XmlSchemas() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<XmlSchema> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<XmlSchema> list = getSchemaObjectList(catalog, s -> s.getXmlSchemas().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+
+		@Override
+		public boolean hasDetails() {
+			return true;
+		}
+	},
+	Assemblies() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Assembly> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Assembly> list = catalog.getAssemblies().stream().collect(Collectors.toList());
+			return (List<S>) list;
+		}
+
+		@Override
+		public boolean hasDetails() {
+			return true;
+		}
+	},
+	Dimensions() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Dimension> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Dimension> list = getSchemaObjectList(catalog, s -> s.getDimensions().stream());
+			return (List<S>) list;
+		}
+
+		@Override
+		public int getNestLevel() {
+			return 2;
+		}
+
+		@Override
+		public MenuDefinition getParent() {
+			return MenuDefinition.Schemas;
+		}
+	},
+	Users() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<User> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<User> list = catalog.getUsers().stream().collect(Collectors.toList());
+			return (List<S>) list;
+		}
+	},
+	Roles() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Role> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Role> list = catalog.getRoles().stream().collect(Collectors.toList());
+			return (List<S>) list;
+		}
+	},
+	UserPrivileges() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<UserPrivilege> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<UserPrivilege> list = catalog.getUserPrivileges().stream().collect(Collectors.toList());
+			return (List<S>) list;
+		}
+	},
+	SchemaPrivileges() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<SchemaPrivilege> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<SchemaPrivilege> list = catalog.getSchemaPrivileges().stream().collect(Collectors.toList());
+			return (List<S>) list;
+		}
+	},
+	ObjectPrivileges() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<ObjectPrivilege> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<ObjectPrivilege> list = catalog.getObjectPrivileges().stream().collect(Collectors.toList());
+			return (List<S>) list;
+		}
+	},
+	RoutinePrivileges() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<RoutinePrivilege> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<RoutinePrivilege> list = catalog.getRoutinePrivileges().stream().collect(Collectors.toList());
+			return (List<S>) list;
+		}
+	},
+	ColumnPrivileges() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<ColumnPrivilege> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<ColumnPrivilege> list = catalog.getColumnPrivileges().stream().collect(Collectors.toList());
+			return (List<S>) list;
+		}
+	},
+	RolePrivileges() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<RolePrivilege> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<RolePrivilege> list = catalog.getRolePrivileges().stream().collect(Collectors.toList());
+			return (List<S>) list;
+		}
+	},
+	Settings() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			List<Setting> list = getDatas(catalog);
+			return list.size() > 0;
+		}
+
+		@SuppressWarnings("unchecked")
+		@Override
+		public <S> List<S> getDatas(Catalog catalog) {
+			List<Setting> list = catalog.getSettings().stream().collect(Collectors.toList());
+			return (List<S>) list;
+		}
+	},;
+
+	private List<MenuDefinition> nest = null;
+
+	public MenuDefinition getParent() {
+		return null;
+	}
+
+	public String getHtmlName() {
+		return this.toString().toLowerCase() + ".html";
+	}
+
+	public List<MenuDefinition> getNest() {
+		if (nest != null) {
+			return nest;
+		}
+		List<MenuDefinition> list = CommonUtils.list();
+		createNest(this, list);
+		List<MenuDefinition> reverseList = CommonUtils.list();
+		for (int i = list.size() - 1; i >= 0; i--) {
+			reverseList.add(list.get(i));
+		}
+		nest = Collections.unmodifiableList(reverseList);
+		return nest;
+	}
+
+	private void createNest(MenuDefinition current, List<MenuDefinition> result) {
+		if (current != null) {
+			result.add(current);
+			createNest(current.getParent(), result);
+		}
+	}
+
+	public int getNestLevel() {
+		return getNest().size();
+	}
+
+	public boolean hasDetails() {
+		return false;
+	}
+
+	public boolean hasData(Catalog catalog) {
+		return true;
+	}
+
+	public <S> List<S> getDatas(Catalog catalog) {
+		return Collections.emptyList();
+	}
+
+	protected <R, S extends Stream<R>> List<R> getSchemaObjectList(Catalog catalog, Function<? super Schema, S> func) {
+		List<R> list = catalog.getSchemas().stream().flatMap(func).collect(Collectors.toList());
+		return list;
+	}
+
+	public String getDisplayName() {
+		return HtmlUtils.getMessage(toString(), toString());
+	}
+
+	public Menu toMenu() {
+		Menu menu = new Menu();
+		menu.setId(this.name());
+		menu.setName(this.getDisplayName());
+		menu.setUrl(this.getHtmlName());
+		menu.setMenuDefinition(this);
+		return menu;
+	}
+
+	public static List<Menu> toMenus(Catalog catalog) {
+		List<Menu> result = CommonUtils.list();
+		for (MenuDefinition menuDefinition : values()) {
+			if (menuDefinition.hasData(catalog)) {
+				result.add(menuDefinition.toMenu());
+			}
+		}
+		return result;
+	}
+
+	public static MenuDefinition parse(String text) {
+		for (MenuDefinition def : values()) {
+			if (def.toString().equalsIgnoreCase(text)) {
+				return def;
+			}
+			if (def.toString().equalsIgnoreCase(SchemaUtils.getPluralName(text))) {
+				return def;
+			}
+		}
+		return null;
+	}
+
+	static class ColumnComparator implements Comparator<Column> {
+
+		@Override
+		public int compare(Column o1, Column o2) {
+			int ret = CommonUtils.compare(o1.getName(), o2.getName());
+			if (ret != 0) {
+				return ret;
+			}
+			ret = CommonUtils.compare(o1.getSchemaName(), o2.getSchemaName());
+			if (ret != 0) {
+				return ret;
+			}
+			ret = CommonUtils.compare(o1.getTableName(), o2.getTableName());
+			return ret;
+		}
+	}
+
+}

@@ -18,7 +18,6 @@ flowchart TD
     PLUGIN --> COMMAND
     COMMAND --> CORE
     COMMAND --> ELK[sqlapp-elk-svg]
-    COMMAND --> PARQUET[sqlapp-parquet: libraries only]
     ELK --> CORE
 
     DIALECT[sqlapp-core-db modules] --> CORE
@@ -94,7 +93,7 @@ not belong in the shared model.
 
 ## `sqlapp-gradle-plugin`
 
-The plugin ID `com.sqlapp.db` exposes commands as Gradle tasks. Task classes:
+The plugin ID `dev.sqlapp.db` exposes commands as Gradle tasks. Task classes:
 
 - declare Gradle lazy properties and accurate input/output annotations;
 - map task properties into command objects;

@@ -1,5 +1,5 @@
 plugins {
-	id ('com.sqlapp.maven-deploy')
+	id ('dev.sqlapp.maven-deploy')
 }
 
 
@@ -10,24 +10,21 @@ tasks.named('test', Test) {
 
 dependencies {
 	api project(':sqlapp-core')
-	api project(':sqlapp-elk-svg')
+	implementation project(':sqlapp-elk-svg')
 	// Compiles annotated Java classes to the Schema model (generateJavaSchema).
-	api project(':sqlapp-jdbc')
-	// Parquet export, import and conversion.
-	runtimeOnly project(':sqlapp-parquet')
+	implementation project(':sqlapp-jdbc')
 	testImplementation project(':sqlapp-core-test')
 	// Create local Access fixtures for offline assessment tests.
 	testRuntimeOnly project(':sqlapp-core-mdb')
-	testImplementation('io.github.spannm:ucanaccess:5.2.0')
+	testImplementation('io.github.spannm:ucanaccess:5.4.0')
 	//JDBC
 	api("com.zaxxer:HikariCP:7.1.0")
 	
 	[
 		'poi'
-		, 'poi-scratchpad'
 		, 'poi-ooxml'
 	].each { name ->
-		api("org.apache.poi:${name}:6.0.1"){
+		implementation("org.apache.poi:${name}:6.0.1"){
 			exclude group: 'stax', module: 'stax-api'
 			exclude group: 'xml-apis', module: 'xml-apis'
 		}
@@ -58,7 +55,6 @@ dependencies {
 
 jar {
 	manifest {
-		attributes "Automatic-Module-Name": "com.sqlapp.command"
 		attributes "Bundle-ManifestVersion": "1"
 		attributes "Bundle-Name": project.name
 		attributes "Bundle-SymbolicName": project.group + "." + project.name

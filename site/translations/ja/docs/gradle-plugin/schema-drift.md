@@ -135,7 +135,7 @@ policy:
   failOnSeverity: ERROR
 ```
 
-タスクのプロパティの代わりに `configFile` だけを設定します。両方で指定した設定はエラーです。
+タスクのプロパティの代わりに `configurationFile` だけを設定します。両方で指定した設定はエラーです。
 接続設定はこのファイルからは読まず、常にタスクの `dataSource` から取ります。
 
 ## CI 向けの SARIF {#sarif-for-ci}

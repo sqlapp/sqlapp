@@ -1,0 +1,238 @@
+# Slow query report
+
+`reportSlowQueries` reads the statement statistics that a database already
+collects and writes a JSON and/or HTML report ranking statements by total time,
+mean time and logical reads. It can also compare the result with an earlier report
+and fail when statements became slower.
+
+It is a read-only task separate from `planMaintenance` and `applyMaintenance`:
+it needs no policy file, approval or lock, and it never changes server
+configuration, resets statistics, enables extensions or runs `EXPLAIN`.
+
+Supported databases:
+
+- **PostgreSQL 10 and later** (`pg_stat_statements`). Derived dialects such as
+  AlloyDB, Aurora PostgreSQL, CockroachDB, OpenGauss and YugabyteDB are not
+  enabled automatically.
+- **MySQL 5.7 and later** (statement digests of the performance schema). Derived
+  dialects such as MariaDB, Aurora MySQL and OceanBase are not enabled
+  automatically.
+- **Oracle Database 12c and later** (shared pool, `V$SQL` and
+  `V$SQLSTATS`). No Diagnostics Pack or Tuning Pack is needed.
+- **SQL Server 2016 and later, Azure SQL Database and Azure SQL Managed
+  Instance** (Query Store only). `sys.dm_exec_query_stats` is not used.
+
+The design specification is in
+[slow query report](../development/slow-query-report.md).
+
+## Minimal example
+
+```groovy
+tasks.named('reportSlowQueries') {
+    dataSource {
+        jdbcUrl = providers.environmentVariable('SQLAPP_JDBC_URL')
+        username = providers.environmentVariable('SQLAPP_DB_USER')
+        password = providers.environmentVariable('SQLAPP_DB_PASSWORD')
+    }
+    reportFile = layout.buildDirectory.file('reports/slow-queries.json')
+    htmlReportFile = layout.buildDirectory.file('reports/slow-queries.html')
+}
+```
+
+The task covers the connected database only. At least one of `reportFile` or
+`htmlReportFile` is required.
+
+## Task properties
+
+| Property | CLI option | Default | Meaning |
+|---|---|---|---|
+| `reportFile` | `--report-file` | none | JSON report file to write. |
+| `htmlReportFile` | `--html-report-file` | none | HTML report file to write. |
+| `limit` | `--limit` | `20` | Statements shown per ranking in the HTML report and console output. |
+| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store). Setting it for a cumulative source (PostgreSQL, MySQL and Oracle) fails. |
+| `maxStatements` | `--max-statements` | `5000` | Maximum statements kept in the JSON report, ordered by total time. |
+| `statementText` | `--statement-text` | `MASKED` | `MASKED` or `NONE`. Literals are never written. |
+| `statementTimeout` | `--statement-timeout` | `PT60S` | ISO-8601 timeout for each catalog query. |
+| `baselineReportFile` | `--baseline-report-file` | none | Earlier JSON report to compare against. |
+| `regressionRatio` | `--regression-ratio` | `1.5` | Mean time ratio threshold (`current / baseline >= regressionRatio`). |
+| `regressionMinExecutions` | `--regression-min-executions` | `10` | Minimum executions required on both baseline and current sides. |
+| `regressionMinTotalTime` | `--regression-min-total-time` | `PT1S` | ISO-8601 minimum current total time for regression detection. |
+| `failOnRegression` | `--fail-on-regression` | `false` | Fail the task after writing reports when any regression is detected. |
+
+## Comparing against a baseline
+
+Pass `baselineReportFile` to compare the current run against an earlier JSON
+report of the same database product, source and aggregation:
+
+```groovy
+tasks.named('reportSlowQueries') {
+    dataSource { ... }
+    baselineReportFile = file('reports/before-release.json')
+    reportFile = layout.buildDirectory.file('reports/after-release.json')
+    htmlReportFile = layout.buildDirectory.file('reports/after-release.html')
+    failOnRegression = true
+}
+```
+
+- A statement is classified as `REGRESSION` when it reaches all three
+  thresholds (`>=`). Statements that reach `regressionRatio` but fall below
+  `regressionMinExecutions` or `regressionMinTotalTime` are listed separately
+  as `BELOW_MINIMUM` and do not fail the task. Lower `regressionMinExecutions`
+  for infrequent batch queries.
+- When `failOnRegression` is `true`, the JSON and HTML reports are written
+  before the task fails so the evidence is preserved.
+- On cumulative sources (PostgreSQL, MySQL and Oracle), differences are computed
+  from the baseline unless a reset (`stats_reset` or per-entry `stats_since` on
+  PostgreSQL, `FIRST_SEEN` on MySQL, `LAST_LOAD_TIME` on Oracle) occurred,
+  in which case current values are used as-is and `resetOccurred` is recorded.
+- On interval sources (SQL Server Query Store) for the same database, the
+  current run automatically starts at the first interval at or after the
+  baseline end to avoid double-counting executions, and fails when no interval
+  is left.
+- `reportFile` and `htmlReportFile` must not be the baseline file. The task
+  fails before it reads the database instead of overwriting the baseline.
+- On PostgreSQL the reporting role must be able to execute
+  `pg_control_system()`, which identifies the server and is allowed by default.
+  When the identity is missing from a report and nothing else shows that the
+  databases differ, the comparison fails instead of comparing cumulative values
+  without subtraction. Grant
+  `EXECUTE ON FUNCTION pg_catalog.pg_control_system()` to the role and, when the
+  identity is missing from the baseline, create a new baseline.
+
+## Statement identifiers
+
+Each statement has an `identifier` in the JSON and HTML reports, to look it up in
+the database:
+
+| Database | `identifier` |
+|---|---|
+| PostgreSQL | `queryid` |
+| SQL Server | `query_hash` |
+| MySQL | `DIGEST` |
+| Oracle | `FORCE_MATCHING_SIGNATURE`, or `SQL_ID` when the signature is zero |
+
+On Oracle the report also shows `sqlId`, the `SQL_ID` of the text shown, and
+`schema`, the schema that parsed the statement. The JSON
+report has a `textFingerprint` as well, which sqlapp calculates from the masked
+text to match statements when the identifiers cannot be compared.
+
+## Literal masking and privacy
+
+Every statement text is masked before it is written to JSON, HTML or the
+console:
+
+- String, binary and numeric literals are replaced with `?`.
+- Line and block comments are removed.
+- Identifiers and parameter names are kept.
+- When lexical boundaries are uncertain (for example unclosed quotes/comments
+  or a backslash inside an ordinary PostgreSQL string), the text is withheld
+  and `textStatus` is set to `NOT_MASKABLE`.
+
+There is no setting that outputs raw literals. JDBC URLs and user names are not
+written to the report. Table and column names remain in masked SQL, so treat
+reports like schema documents.
+
+## PostgreSQL requirements
+
+- `pg_stat_statements` must be loaded in `shared_preload_libraries` and
+  installed in the target database (`CREATE EXTENSION pg_stat_statements`).
+  Any schema where the extension is installed is detected automatically.
+- Columns are selected from the installed extension version, not the server
+  version.
+- Grant `SELECT` on `pg_stat_statements` (and `pg_stat_statements_info` on
+  PostgreSQL 14 and later) and membership in `pg_read_all_stats`. Without
+  `pg_read_all_stats`, other users' rows are separated into `hiddenStatements`
+  and the report is marked incomplete rather than merging them into rankings.
+
+## MySQL requirements
+
+- The performance schema must be on, with the consumers `global_instrumentation`
+  and `statements_digest` enabled. All of them are on by default. When one is
+  off, the task fails and says how to enable it, without doing so.
+- Grant `SELECT` on `performance_schema.*`.
+- Name the database in the JDBC URL. Statements belong to the database that was
+  selected when they ran, not to the databases of their tables.
+- MySQL keeps one row per statement and database in a table of limited size
+  (`performance_schema_digests_size`). When the table is full, new statements are
+  added up in one row for all databases; the report then shows their number and
+  time as an incomplete reason. Raise the setting, or truncate
+  `performance_schema.events_statements_summary_by_digest` from time to time.
+- The counters start again when the server restarts or the table is truncated.
+  A comparison recognizes this for each statement.
+- Statements inside a stored procedure are part of the `CALL` statement and are
+  not listed on their own.
+- Failed executions are included in the numbers and shown separately. CPU time
+  is shown when the consumer `events_statements_cpu` is enabled; it exists in
+  recent 8.0 releases and later, and is off by default. MySQL has no logical
+  reads, so that ranking is left out.
+- Each server counts its own statements. A report covers only the server it is
+  connected to, not its replicas or other members of a group.
+
+## Oracle requirements
+
+- Grant `SELECT_CATALOG_ROLE`, or `SELECT` on `V_$SQL`, `V_$SQLSTATS`,
+  `V_$DATABASE`, `V_$INSTANCE` and `V_$PARAMETER` of `SYS`.
+- Connect to the pluggable database. Only its statements are read. Statements
+  parsed by users that Oracle maintains, such as `SYS` and `SYSTEM`, are left out.
+- The report covers the statements that the shared pool still has at that moment:
+  those in `V$SQL`, and those that already left it while `V$SQLSTATS` keeps their
+  statistics. How long it does so depends on the database. Run the report soon
+  after the load of interest.
+- For a statement that is only in `V$SQLSTATS` the schema is `unknown`. On 23ai the
+  user of the last execution is shown when the server recorded it. Statements with
+  an unknown schema can be internal statements of `SYS`; they are kept, because
+  leaving them out would hide slow statements of the application.
+- DDL and new optimizer statistics make the counters of the statements concerned
+  start again. A comparison recognizes this and uses the current values as they
+  are. Other differences are marked as estimates.
+- Statements that differ in literals only are one entry. This does not apply to
+  PL/SQL blocks and `INSERT ... VALUES`, for which Oracle has no common
+  signature; use bind variables there.
+- The time of a statement in PL/SQL is also part of the block that called it, so
+  no share of the total is shown. The time of parallel execution servers is
+  included. Idle waits such as `DBMS_SESSION.SLEEP` are not.
+- Maximum times and failed executions are not available.
+- In a cluster (RAC), only the connected instance is read, and the report is
+  marked incomplete.
+
+## SQL Server requirements
+
+- Query Store must be enabled (`READ_WRITE` or `READ_ONLY`). When it is `OFF`,
+  the task fails and prints `ALTER DATABASE CURRENT SET QUERY_STORE = ON;`
+  without running it. When it is in `ERROR` state, the task fails and prints the
+  recovery steps for SQL Server 2017 and later:
+  ```sql
+  ALTER DATABASE CURRENT SET QUERY_STORE = OFF;
+  EXEC sp_query_store_consistency_check;
+  ALTER DATABASE CURRENT SET QUERY_STORE = ON;
+  ALTER DATABASE CURRENT SET QUERY_STORE (OPERATION_MODE = READ_WRITE);
+  ```
+  (On SQL Server 2016: `ALTER DATABASE CURRENT SET QUERY_STORE CLEAR ALL;`.)
+- Grant `VIEW DATABASE STATE` (SQL Server 2016 to 2019) or
+  `VIEW DATABASE PERFORMANCE STATE` (SQL Server 2022 and later) in the target
+  database. Also grant `VIEW DEFINITION` so stored procedure and function names
+  in `sys.objects` can be resolved; without `VIEW DEFINITION`, module names
+  appear as unresolved `object_id` values and the report is marked incomplete.
+- Executions, total time, mean time, CPU time and logical reads are computed as
+  weighted totals and weighted means across intervals, plans and execution
+  types (including aborted and failed executions).
+- The numbers are what Query Store recorded. In tests, Query Store of a newly
+  created database sometimes left out executions, so an execution count can be
+  lower than the number of calls.
+
+## Incomplete reports vs. errors
+
+The task **fails** without writing an empty report when the dialect/version is
+unsupported, `pg_stat_statements` is missing or not preloaded, MySQL does not
+collect statement digests or no MySQL database is selected, Query Store is
+`OFF`/`ERROR`, required privileges are missing, or `window` is passed for a
+cumulative source.
+
+The task **succeeds** with `complete: false` (and a warning banner in HTML and
+console output) when some statements belong to other users without
+`pg_read_all_stats`, PostgreSQL evicted entries (`dealloc > 0`) or
+`pg_stat_statements_info` could not be read, the MySQL digest table is full,
+Query Store is `READ_ONLY` or the
+requested window starts before the oldest interval, modules cannot be resolved
+(dropped or missing `VIEW DEFINITION`), the Oracle database is a cluster, or any statement text is withheld
+(`DISCARDED`, `ENCRYPTED`, `RESTRICTED`, `NOT_MASKABLE`).

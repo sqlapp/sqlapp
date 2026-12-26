@@ -122,7 +122,7 @@ view/materialized-view/SQL-function CREATE/DROP, comments and ordinary OPTIMIZE.
 ## Partition maintenance
 
 `sqlapp-core-clickhouse` supports retention-based partition maintenance
-(`planPartitionMaintenance` and `applyPartitionMaintenance` with
+(`planMaintenance` and `applyMaintenance` with
 `action: DROP_PARTITION` and `action: MOVE`) on ClickHouse 24.8 LTS and later
 (verified in Docker on 24.8 and 25.8):
 

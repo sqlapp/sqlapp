@@ -1,11 +1,10 @@
 # Interval values: staged replacement
 
-`sqlapp-core` provides the independent immutable value
-`com.sqlapp.data.interval.IntervalValue`. The legacy `Interval*` APIs now delegate
-value arithmetic to this model while preserving their four stored fields.
-DataType identifiers, Schema XML metadata and file format selection are unchanged.
-No new dependency is required. PostgreSQL JDBC/COPY support for the new value is
-described in stage 4; dedicated migration-file adapters remain a later stage.
+`sqlapp-core` represents every interval value with the immutable
+`dev.sqlapp.data.interval.IntervalValue`. The mutable legacy `Interval` class, its
+14 qualifier subclasses and their converters have been removed (see
+[legacy API removal](#legacy-api-removal)). DataType identifiers and Schema XML
+metadata are unchanged. The sections below record how the replacement was staged.
 
 ```java
 var value = IntervalValue.parse("P1Y2M-3DT4H5M6.123456789S");
@@ -14,6 +13,43 @@ value.days();     // -3
 value.timePart(); // Duration: 14706 seconds and 123456789 nanoseconds
 value.toString(); // P14M-3DT14706.123456789S
 ```
+
+## Legacy API removal
+
+`Interval`, `IntervalYear` ... `IntervalMinuteToSecond`, `LegacyIntervalSupport`,
+the `Interval*Converter`/`Interval*ArrayConverter` classes and the four HSQL
+interval converters were removed. Every `INTERVAL*` DataType uses
+`IntervalValue` as its Java class, with `IntervalValue.ZERO` as its default value.
+`IntervalValue[]` is registered as an array type.
+
+| Before | Now |
+| --- | --- |
+| `new IntervalDayToSecond(1, 2, 3, 4)` | `new IntervalValue(0, 1, Duration.parse("PT2H3M4S"))` or `IntervalValue.parse("P1DT2H3M4S")` |
+| `IntervalYearToMonth.parse("1-2")` | `new StandardIntervalCodec(DataType.INTERVAL_YEAR_TO_MONTH, 18, 9).parse("1-2")` |
+| `interval.add(localDateTime)` | `localDateTime.plus(value)` (IntervalValue is a `TemporalAmount`) |
+| `Iterators.range(start, end, new IntervalMonth(1))` | `Iterators.range(start, end, IntervalValue.parse("P1M"))` |
+| `interval.toIntervalValue()` | not needed |
+
+Adding a value applies total months, then calendar days, then the exact time
+part. A component the temporal does not support fails instead of being dropped:
+`LocalDate.plus(IntervalValue.parse("PT1H"))` throws
+UnsupportedTemporalTypeException. Iterator steps must be nonzero with one sign;
+`signum()` throws ArithmeticException for mixed signs.
+
+Interval columns convert text with `IntervalColumnConverter`:
+
+- canonical sqlapp text (`P14M`);
+- a qualified SQL literal (`INTERVAL '1-2' YEAR TO MONTH`; quotes optional);
+- the complete form `[+-]Y-M-D H:M:S[.fraction]` with one sign for all fields;
+- for the thirteen standard qualifiers, the bare SQL payload of that qualifier
+  (`1-2` for YEAR TO MONTH, `1 02:03:04.5` for DAY TO SECOND).
+
+Interval columns always format canonical sqlapp text, so CSV, TSV, JSON and XML
+data files now contain `P14M` where the legacy classes wrote their own text. The
+generic JDBC fallback handler binds and reads the qualifier's standard SQL payload
+(`+1-02`). INTERVAL and the non-standard YEAR TO DAY have no standard payload and
+use canonical text. The `known-bug` interval test tasks were removed with the
+legacy regression suites.
 
 ## Model and exact operations
 
@@ -74,8 +110,8 @@ zero both produce `PT0S`. No month/day or day/time conversion occurs. Examples:
 | `PT-0.000000001S` | `PT-0.000000001S` |
 | `P-0DT-0.000S` | `PT0S` |
 
-The new parser does not read legacy SQL interval text. Existing Converter and
-Interval parsers continue to own those formats. CSV compatibility is tested both
+`IntervalValue.parse` does not read SQL interval text; column converters that
+know the qualifier do (see [legacy API removal](#legacy-api-removal)). CSV compatibility is tested both
 for existing Converter output and for transporting new canonical strings through
 CsvWriter/CsvParser. This does not mean the migration transfer importer supports
 IntervalValue yet. CSV needs the Schema column type to interpret a string.
@@ -88,8 +124,9 @@ Interval classes; do not regenerate them when changing the implementation. They
 pin old-to-new reading and the current writer's stream layout. Existing CSV and
 Schema XML tests pin the current external formats without endorsing known bugs.
 
-Normal core and PostgreSQL `test` tasks exclude `@Tag("known-bug")`. Run the
-explicit failing suites with Java 25 and the Gradle Wrapper:
+Normal core and PostgreSQL `test` tasks excluded `@Tag("known-bug")`. The explicit
+failing suites ran with the following command, which was removed together with the
+legacy API:
 
 ```powershell
 .\gradlew.bat :sqlapp-core:knownBugTest :sqlapp-core-postgres:knownBugTest --continue
@@ -107,6 +144,8 @@ fields. Further stages must address old setter semantics, legacy Comparable,
 driver-specific ranges and qualifiers, and complete DB/file round trips.
 
 ## Stage 3: legacy API delegation
+
+This stage is superseded: the legacy API was later removed.
 
 There are no deployed consumers of the legacy implementation. Backward
 compatibility is therefore not an acceptance requirement: correctness takes
@@ -395,8 +434,8 @@ No day/time normalization is performed. P1D and PT24H retain different values.
 Long month/day limits and both Duration boundaries round-trip. Non-null empty
 strings, whitespace, malformed text, excess fractional digits and SQL/vendor
 interval text fail typed input; they do not become arbitrary strings or zeros.
-Legacy Interval objects can be exported through their explicit IntervalValue
-bridge, but legacy text is not accepted by this new command format.
+The legacy text of the removed Interval classes is not accepted by this command
+format.
 
 CSV and TSV retain their existing quoting, headers, encoding, null tokens and
 empty-field policy. A canonical interval equal to the configured null token is

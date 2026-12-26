@@ -1,5 +1,5 @@
-import com.sqlapp.gradle.plugins.*
-import com.sqlapp.gradle.plugins.extension.MigrationExtension
+import dev.sqlapp.gradle.plugins.*
+import dev.sqlapp.gradle.plugins.extension.MigrationExtension
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import org.gradle.api.file.ConfigurableFileCollection
@@ -8,13 +8,13 @@ import org.gradle.api.tasks.compile.GroovyCompile
 import org.gradle.api.tasks.compile.JavaCompile
 
 plugins {
-    id("com.sqlapp.db")
+    id("dev.sqlapp.db")
     id("com.diffplug.spotless") version "8.12.0"
     `java-library`
     eclipse
 }
 
-group = "com.sqlapp"
+group = "dev.sqlapp"
 
 spotless {
     lineEndings = com.diffplug.spotless.LineEnding.UNIX
@@ -66,9 +66,9 @@ val transform: SourceSet = sourceSets.create("transform")
 dependencies {
     implementation("org.codehaus.janino:janino:3.1.12")
     if (jdbcDriver.isNotEmpty()) implementation(jdbcDriver)
-    implementation("com.sqlapp:sqlapp-core-$db:$sqlappVersion")
-    "transformCompileOnly"("com.sqlapp:sqlapp-core:$sqlappVersion")
-    "transformRuntimeOnly"("com.sqlapp:sqlapp-core-postgres:$sqlappVersion")
+    implementation("dev.sqlapp:sqlapp-core-$db:$sqlappVersion")
+    "transformCompileOnly"("dev.sqlapp:sqlapp-core:$sqlappVersion")
+    "transformRuntimeOnly"("dev.sqlapp:sqlapp-core-postgres:$sqlappVersion")
     "transformRuntimeOnly"("org.postgresql:postgresql:42.7.11")
 }
 
@@ -202,7 +202,7 @@ tasks.register("mvSchemaXml") {
     }
 }
 
-// diagnoseDdlRisk is available from sqlapp 0.94.0. With an older sqlappVersion the task
+// diagnoseDdlRisk is available from sqlapp 0.95.0. With an older sqlappVersion the task
 // does not exist and this block configures nothing.
 tasks
     .matching { it.name == "diagnoseDdlRisk" }
@@ -345,8 +345,7 @@ tasks.register<AvailableFontsTask>("availableFonts")
 
 // Keep the engine's safe Transform operation; no database is contacted while configuring.
 // PostgreSQL resolves AUTO to TRUNCATE; YugabyteDB and CockroachDB resolve it to DELETE.
-// replacement is not in the published 0.92.0 plugin. With a release without it the property
-// does not exist and this block configures nothing.
+// Configure replacement when the selected plugin exposes the property.
 tasks
     .matching { it.name == "executeMigrationModels" || it.name == "runMigrationPipeline" }
     .configureEach {
@@ -357,7 +356,7 @@ tasks
 
 // Transform with a Java tree step on PostgreSQL. stepClasspath takes the classes compiled
 // from src/transform/java, so editing BuildOrders.java and running the task recompiles it.
-// Tree steps from YAML need sqlapp 0.94.0 or later; with an older plugin the task has no
+// Tree steps from YAML need sqlapp 0.95.0 or later; with an older plugin the task has no
 // stepClasspath and this block configures nothing.
 val transformDataSourceFile =
     layout.projectDirectory.file(

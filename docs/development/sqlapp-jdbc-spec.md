@@ -60,20 +60,20 @@ controls are optional. The name is sqlapp-jdbc; promotional wording such as
 
 | Capability | Existing evidence | What sqlapp-jdbc must add |
 |---|---|---|
-| Canonical metadata and XML | [Schema model](../schema/model.md), [Table](../../sqlapp-core/src/main/java/com/sqlapp/data/schemas/Table.java), [Row](../../sqlapp-core/src/main/java/com/sqlapp/data/schemas/Row.java) | Object bindings to the existing model; no parallel schema model |
-| Comment SQL, conditions, loops and bindings | [SqlParser](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/SqlParser.java), [template guide](../data/jdbc-sql.md), [parser tests](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/SqlParserTest.java) | Concise text/resource entry points, validation and diagnostics; no second parser |
-| SQL resources and includes | [SqlRegistry](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/SqlRegistry.java), [ClassPathSqlRegistry](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/ClassPathSqlRegistry.java), [FileSqlRegistry](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/FileSqlRegistry.java) | Explicit resource selection and client-scoped cache configuration |
-| Query and statement execution | [JdbcQueryHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcQueryHandler.java), [JdbcHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcHandler.java) | Typed result mapping, cardinality contracts and resource ownership; new stream cursor lifecycle adapter, because existing callbacks close results before returning |
+| Canonical metadata and XML | [Schema model](../schema/model.md), [Table](../../sqlapp-core/src/main/java/dev/sqlapp/data/schemas/Table.java), [Row](../../sqlapp-core/src/main/java/dev/sqlapp/data/schemas/Row.java) | Object bindings to the existing model; no parallel schema model |
+| Comment SQL, conditions, loops and bindings | [SqlParser](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/SqlParser.java), [template guide](../data/jdbc-sql.md), [parser tests](../../sqlapp-core/src/test/java/dev/sqlapp/jdbc/sql/SqlParserTest.java) | Concise text/resource entry points, validation and diagnostics; no second parser |
+| SQL resources and includes | [SqlRegistry](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/SqlRegistry.java), [ClassPathSqlRegistry](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/ClassPathSqlRegistry.java), [FileSqlRegistry](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/FileSqlRegistry.java) | Explicit resource selection and client-scoped cache configuration |
+| Query and statement execution | [JdbcQueryHandler](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/JdbcQueryHandler.java), [JdbcHandler](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/JdbcHandler.java) | Typed result mapping, cardinality contracts and resource ownership; new stream cursor lifecycle adapter, because existing callbacks close results before returning |
 | Reusable queries and result counts | Existing template evaluation, bindings and scalar JDBC reads | New reusable query definition, count API and structural COUNT conversion with dialect hooks; explicit COUNT text/resource override. Reuse execution plumbing without assuming general COUNT conversion already exists. |
-| Fixed and dynamic JDBC batches | [JdbcBatchUpdateHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcBatchUpdateHandler.java), [batch guide](../data/jdbc-sql.md), [safety tests](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcBatchUpdateSafetyTest.java) | Object inputs and detailed results; retain fixed/dynamic evaluation rules |
-| Dialect DML and DDL generation | [SqlFactoryRegistry](../../sqlapp-core/src/main/java/com/sqlapp/data/db/sql/SqlFactoryRegistry.java), [SqlType](../../sqlapp-core/src/main/java/com/sqlapp/data/db/sql/SqlType.java) | Mapping-driven operation selection; validate actual factory/version support |
-| Hierarchical read/write, ordering and keys | [JdbcTreeDataSession](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcTreeDataSession.java), [tree guide](../data/jdbc-tree-data-session.md), [H2 tests](../../sqlapp-core-h2/src/test/java/com/sqlapp/data/db/dialect/h2/H2JdbcTreeDataSessionTest.java) | Java object-to-row adapter and returned object/key associations; no duplicate tree executor |
-| Participation in caller transactions | [executeInTransaction tests](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcTreeDataSessionBorrowedTransactionTest.java), [transaction contract](../data/jdbc-tree-data-session.md#running-on-the-callers-transaction) | Client connection policy and Spring adapter; preserve pending transaction status |
-| Value conversion and property access | [Converters](../../sqlapp-core/src/main/java/com/sqlapp/data/converter/Converters.java), [SimpleBeanWrapper](../../sqlapp-core/src/main/java/com/sqlapp/util/SimpleBeanWrapper.java) | ResultSet/constructor/property mapping contract; property access alone is not a complete record mapper |
-| Metadata export and schema diff | [ExportSchemaXmlCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/ExportSchemaXmlCommand.java), [GenerateDiffSqlCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/GenerateDiffSqlCommand.java), [task guide](../gradle-plugin/schema-sql-and-html.md) | Java mapping-to-Schema generation, ownership scope and workflow wiring |
-| Migration history and reviewed plans | [MigrationPlanCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/schema/MigrationPlanCommand.java), [versioned migration guide](../gradle-plugin/versioned-migrations.md) | Consume generated, reviewed artifacts through existing migration commands |
-| Test data generation | [GenerateDataConfigAndInsertCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/generator/GenerateDataConfigAndInsertCommand.java), [reproducibility guide](../data/generator-reproducibility.md) | Feed resolved Schema into existing tooling; business-valid fixtures still need rules |
-| HTML and ER diagrams | [GenerateHtmlDocsCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/html/GenerateHtmlDocsCommand.java), [HTML guide](../schema/html-documentation.md), [ELK renderer module](../../sqlapp-elk-svg/README.md) | Feed the same resolved Schema into existing commands/rendering |
+| Fixed and dynamic JDBC batches | [JdbcBatchUpdateHandler](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/JdbcBatchUpdateHandler.java), [batch guide](../data/jdbc-sql.md), [safety tests](../../sqlapp-core/src/test/java/dev/sqlapp/jdbc/sql/JdbcBatchUpdateSafetyTest.java) | Object inputs and detailed results; retain fixed/dynamic evaluation rules |
+| Dialect DML and DDL generation | [SqlFactoryRegistry](../../sqlapp-core/src/main/java/dev/sqlapp/data/db/sql/SqlFactoryRegistry.java), [SqlType](../../sqlapp-core/src/main/java/dev/sqlapp/data/db/sql/SqlType.java) | Mapping-driven operation selection; validate actual factory/version support |
+| Hierarchical read/write, ordering and keys | [JdbcTreeDataSession](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/JdbcTreeDataSession.java), [tree guide](../data/jdbc-tree-data-session.md), [H2 tests](../../sqlapp-core-h2/src/test/java/dev/sqlapp/data/db/dialect/h2/H2JdbcTreeDataSessionTest.java) | Java object-to-row adapter and returned object/key associations; no duplicate tree executor |
+| Participation in caller transactions | [executeInTransaction tests](../../sqlapp-core/src/test/java/dev/sqlapp/jdbc/sql/JdbcTreeDataSessionBorrowedTransactionTest.java), [transaction contract](../data/jdbc-tree-data-session.md#running-on-the-callers-transaction) | Client connection policy and Spring adapter; preserve pending transaction status |
+| Value conversion and property access | [Converters](../../sqlapp-core/src/main/java/dev/sqlapp/data/converter/Converters.java), [SimpleBeanWrapper](../../sqlapp-core/src/main/java/dev/sqlapp/util/SimpleBeanWrapper.java) | ResultSet/constructor/property mapping contract; property access alone is not a complete record mapper |
+| Metadata export and schema diff | [ExportSchemaXmlCommand](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/ExportSchemaXmlCommand.java), [GenerateDiffSqlCommand](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/GenerateDiffSqlCommand.java), [task guide](../gradle-plugin/schema-sql-and-html.md) | Java mapping-to-Schema generation, ownership scope and workflow wiring |
+| Migration history and reviewed plans | [MigrationPlanCommand](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/migration/schema/MigrationPlanCommand.java), [versioned migration guide](../gradle-plugin/versioned-migrations.md) | Consume generated, reviewed artifacts through existing migration commands |
+| Test data generation | [GenerateDataConfigAndInsertCommand](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/generator/GenerateDataConfigAndInsertCommand.java), [reproducibility guide](../data/generator-reproducibility.md) | Feed resolved Schema into existing tooling; business-valid fixtures still need rules |
+| HTML and ER diagrams | [GenerateHtmlDocsCommand](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/html/GenerateHtmlDocsCommand.java), [HTML guide](../schema/html-documentation.md), [ELK renderer module](../../sqlapp-elk-svg/README.md) | Feed the same resolved Schema into existing commands/rendering |
 
 Existing tree processing includes explicit update and delete operations as well
 as inserts. It is not a ready-made arbitrary object graph mapper. Its current
@@ -93,11 +93,11 @@ Do not duplicate strategy branches in sqlapp-jdbc or put vendor SQL in the facad
 
 | Optimization | Existing implementation and scope | New work for sqlapp-jdbc |
 |---|---|---|
-| Fixed-shape statement reuse and dynamic batching | [JdbcBatchUpdateHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcBatchUpdateHandler.java) and [batch safety tests](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcBatchUpdateSafetyTest.java): fixed SQL reuses evaluated shape; explicitly dynamic batches flush on SQL changes without reordering inputs. This is shared execution, not itself a vendor-specific optimization. | Route Java object batches to the appropriate existing path; retain column selection, input order and error attribution. |
-| Generated-key-aware insertion | [JdbcTreeDataSession](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcTreeDataSession.java) selects JDBC batching, dialect-specific batch key capture or multi-row INSERT with a returned result set when the capability and operation permit. [Dialect hooks](../../sqlapp-core/src/main/java/com/sqlapp/data/db/dialect/Dialect.java) declare support. | Connect single-object/batch/tree adapters to applicable shared execution; expose generated values and chosen strategy. A plain template batch handler does not automatically inherit the tree session's key strategy selection. |
-| Sequence preallocation and multi-row insertion | The tree session uses [SequenceGenerator](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/SequenceGenerator.java) to obtain needed values together when the column/sequence association and dialect support it, then uses the multi-row insert path. [HSQLDB tests](../../sqlapp-core-hsql/src/test/java/com/sqlapp/data/db/dialect/hsql/HsqlJdbcTreeDataSessionTest.java) cover sequence behavior and its version boundary. | Preserve sequence metadata in Java bindings and reuse allocation/key propagation. Reject missing required metadata and unsupported combinations; do not assume every identity column permits preallocation. |
+| Fixed-shape statement reuse and dynamic batching | [JdbcBatchUpdateHandler](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/JdbcBatchUpdateHandler.java) and [batch safety tests](../../sqlapp-core/src/test/java/dev/sqlapp/jdbc/sql/JdbcBatchUpdateSafetyTest.java): fixed SQL reuses evaluated shape; explicitly dynamic batches flush on SQL changes without reordering inputs. This is shared execution, not itself a vendor-specific optimization. | Route Java object batches to the appropriate existing path; retain column selection, input order and error attribution. |
+| Generated-key-aware insertion | [JdbcTreeDataSession](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/JdbcTreeDataSession.java) selects JDBC batching, dialect-specific batch key capture or multi-row INSERT with a returned result set when the capability and operation permit. [Dialect hooks](../../sqlapp-core/src/main/java/dev/sqlapp/data/db/dialect/Dialect.java) declare support. | Connect single-object/batch/tree adapters to applicable shared execution; expose generated values and chosen strategy. A plain template batch handler does not automatically inherit the tree session's key strategy selection. |
+| Sequence preallocation and multi-row insertion | The tree session uses [SequenceGenerator](../../sqlapp-core/src/main/java/dev/sqlapp/jdbc/sql/SequenceGenerator.java) to obtain needed values together when the column/sequence association and dialect support it, then uses the multi-row insert path. [HSQLDB tests](../../sqlapp-core-hsql/src/test/java/dev/sqlapp/data/db/dialect/hsql/HsqlJdbcTreeDataSessionTest.java) cover sequence behavior and its version boundary. | Preserve sequence metadata in Java bindings and reuse allocation/key propagation. Reject missing required metadata and unsupported combinations; do not assume every identity column permits preallocation. |
 | Safe execution-size splitting | The tree session applies dialect limits for generated-key batch size and statement parameter count in the relevant insert paths; an unsupported key mapping or a row exceeding the parameter limit fails. | Carry mapped column counts and effective limits through each operation; test its actual executor path rather than claim all batch APIs already share those limits. Surface split reasons and resulting sizes. |
-| Grouped tree execution | Existing tree processing groups child reads for root batches, orders writes by dependencies and propagates parent keys. [H2 tests](../../sqlapp-core-h2/src/test/java/com/sqlapp/data/db/dialect/h2/H2JdbcTreeDataSessionTest.java) assert batch key propagation and prepared-statement reuse. | Adapt declared object trees without per-parent child queries or a second executor; preserve the existing rooted-tree restrictions and transaction contract. |
+| Grouped tree execution | Existing tree processing groups child reads for root batches, orders writes by dependencies and propagates parent keys. [H2 tests](../../sqlapp-core-h2/src/test/java/dev/sqlapp/data/db/dialect/h2/H2JdbcTreeDataSessionTest.java) assert batch key propagation and prepared-statement reuse. | Adapt declared object trees without per-parent child queries or a second executor; preserve the existing rooted-tree restrictions and transaction contract. |
 
 These are source/test references, not new benchmark results or test passes.
 Existing native UPSERT SQL generation and fetch controls are also reused, but
@@ -343,7 +343,14 @@ the transformed SQL, excluding removed order-only binds and retaining all others
 | Other dialects | Add tested support for the wrapper/count type or return an unsupported-conversion diagnostic. The explicit count override remains available. |
 
 Start with ordinary single SELECTs, removable outer ordering and structurally
-supported DISTINCT, GROUP BY/HAVING and set-operation queries. CTEs, nested paging,
+supported DISTINCT, GROUP BY/HAVING and set-operation queries. A leading WITH
+clause stays before the count and only the main query is wrapped; no dialect
+capability flag is needed, because a query that starts with WITH already shows that
+the database accepts it there. The clause is parsed only in the form
+`WITH [RECURSIVE] name [(columns)] AS [[NOT] MATERIALIZED] (query), ...`; for other
+forms the template marks the main query with the comment `/*%count*/`, and the
+converter keeps the text before it unchanged. Data-changing common table expressions
+are refused, because the count would run them again. Nested paging,
 duplicate/unnamed derived columns, locking clauses, hints, output clauses and other
 vendor syntax need explicit capability tests before automatic support. Preserve
 cardinality or refuse conversion; never silently remove a limit, lock or hint.
@@ -458,8 +465,11 @@ set-based updates/deletes.
 
 Client update(entity) is an explicit full-state write of its selected mapped
 columns, including nulls, not a patch inferred from non-null values. Reject known
-partial projections or incomplete persistence mappings unless explicit update
-columns cover only available values. Provide updateColumns(entity, propertyNames)
+partial projections missing mapped write columns unless explicit update columns
+cover only available values. Unmapped table columns are outside the entity state:
+never update them, and omit them from inserts, including tree inserts. Let the
+database validate required insert values, defaults and triggers rather than
+rejecting writes from incomplete default metadata. Provide updateColumns(entity, propertyNames)
 for partial changes, validating names through the binding and rejecting keys,
 unknown properties and an empty selection before SQL. Query DTOs do not become
 writable entities implicitly. An arbitrary detached POJO populated by copying a
@@ -469,6 +479,8 @@ complete state when invoking update(entity); document this full-state obligation
 at that entry point rather than claiming automatic protection for unknown objects.
 
 UPSERT is exposed as merge and batchMerge for single-object and batch operations.
+`WriteOptions.updateColumns(...)` restricts only the matched update branch; insert
+values remain independent. The default updates mapped non-key writable columns.
 Merge reuses the selected dialect factory and reports the
 match key and strategy. Unsupported versions fail; no silent SELECT-then-INSERT
 emulation or weaker concurrency guarantee. An explicitly configured non-primary
@@ -523,8 +535,8 @@ Validate supplied values, split incompatible generated/explicit shapes, retain
 explicit parent-key/FK correspondence and reject unsupported combinations before
 DML. Do not automatically reseed sequences or change schema.
 
-SQL Server already has [IDENTITY_ON](../../sqlapp-core-sqlserver/src/main/java/com/sqlapp/data/db/dialect/sqlserver/sql/SqlServerIdentityOnFactory.java)
-and [IDENTITY_OFF](../../sqlapp-core-sqlserver/src/main/java/com/sqlapp/data/db/dialect/sqlserver/sql/SqlServerIdentityOffFactory.java)
+SQL Server already has [IDENTITY_ON](../../sqlapp-core-sqlserver/src/main/java/dev/sqlapp/data/db/dialect/sqlserver/sql/SqlServerIdentityOnFactory.java)
+and [IDENTITY_OFF](../../sqlapp-core-sqlserver/src/main/java/dev/sqlapp/data/db/dialect/sqlserver/sql/SqlServerIdentityOffFactory.java)
 SQL factories. Reusing them in the client requires new scoped lifecycle handling:
 enable only for the target table on the execution connection, insert, then disable
 in finally before another table or connection release. Only one table per SQL
@@ -823,7 +835,7 @@ associates generated values with the original identity and execution status.
 
 | Entry path | Transaction owner | Required behavior |
 |---|---|---|
-| Client with DataSource, no external transaction | sqlapp-jdbc | Acquire a dedicated connection; run each write operation atomically with auto-commit disabled; commit on success, rollback on failure, release connection |
+| Client with DataSource, no external transaction | sqlapp-jdbc | Acquire a dedicated connection; run each write operation atomically with auto-commit disabled; commit on success, rollback on failure, release connection. When the connection still reports auto-commit after it was disabled (the Databricks driver), refuse the write with `UNSUPPORTED` before any SQL |
 | Explicit caller connection | Caller | Require auto-commit disabled for writes; never commit, rollback, close or change transaction settings; caller must roll back on failure |
 | Spring-managed operation | Spring | Use Spring connection lifecycle and existing tree transaction participation; no internal commits; require an active transaction for writes or report how to supply one |
 
@@ -926,9 +938,9 @@ evidence that Java entity generation already exists.
 
 All stages have an implementation. For changes, start with changed test classes,
 then affected modules and direct dependents using Java 25 and the Gradle Wrapper.
-Existing evidence anchors include [SQL evaluation tests](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcSqlEvaluationOrderTest.java),
-[borrowed transaction tests](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcTreeDataSessionBorrowedTransactionTest.java)
-and [order processing example](../../sqlapp-core-h2/src/test/java/com/sqlapp/data/db/dialect/h2/examples/JdbcTreeDataSessionOrderExampleTest.java).
+Existing evidence anchors include [SQL evaluation tests](../../sqlapp-core/src/test/java/dev/sqlapp/jdbc/sql/JdbcSqlEvaluationOrderTest.java),
+[borrowed transaction tests](../../sqlapp-core/src/test/java/dev/sqlapp/jdbc/sql/JdbcTreeDataSessionBorrowedTransactionTest.java)
+and [order processing example](../../sqlapp-core-h2/src/test/java/dev/sqlapp/data/db/dialect/h2/examples/JdbcTreeDataSessionOrderExampleTest.java).
 They are starting points, not substitutes for new sqlapp-jdbc-specific tests.
 External database tests require an explicitly authorized target and credentials;
 record product/version, driver and tested operations separately. Existing dialect
@@ -973,6 +985,23 @@ batches. Reuse the existing Row-based order-processing example as semantic evide
 typed mapping, selection registration, operation marks and sealing bridges are new
 adapter work. Add minimal core hooks only where existing boundaries cannot expose
 the needed snapshots/notifications; do not duplicate the tree executor.
+
+## Statement timeout propagation
+
+`Builder.queryTimeout(...)` sets a per-statement client limit. A connection lease
+can expose `remainingTimeoutSeconds()` for an external transaction; Spring resolves
+the current holder's remaining time. Use the shortest positive client, explicit
+statement and remaining transaction limit. Re-evaluate before statement creation
+and immediately before every execution, including each batch; reject expired
+transactions before creating/executing more SQL. Apply the policy at the JDBC
+connection boundary so entity, tree, call, bulk and import executors share it.
+Whether a lease has an external deadline is fixed for that lease: without a client
+limit and without a deadline, return the driver connection unwrapped. Wrapped
+connections and statements compare by identity.
+Timed bulk/staging loads use JDBC batches and report that route change instead of
+bypassing the limit through a native transfer API. This does not bound connection
+acquisition, JDBC metadata, commit/rollback, application callbacks or the entire
+stream/file. Driver cancellation remains driver-dependent.
 
 ## Compatibility and decisions still to finalize
 

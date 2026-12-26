@@ -130,7 +130,7 @@ see the [COBOL migration walkthrough](jdbc-tree-data-cobol-migration-example.md)
 It includes fictional COBOL-style pseudocode, a Java mapping, and executable
 success and rollback tests.
 
-See [JdbcTreeDataSessionOrderExampleTest](../../sqlapp-core-h2/src/test/java/com/sqlapp/data/db/dialect/h2/examples/JdbcTreeDataSessionOrderExampleTest.java)
+See [JdbcTreeDataSessionOrderExampleTest](../../sqlapp-core-h2/src/test/java/dev/sqlapp/data/db/dialect/h2/examples/JdbcTreeDataSessionOrderExampleTest.java)
 for a complete, runnable example. The `processOrders` method contains the business
 logic; database creation, input data, result printing and assertions are kept in
 separate methods. No additional dependencies or external database are needed.

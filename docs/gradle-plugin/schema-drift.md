@@ -143,7 +143,7 @@ policy:
   failOnSeverity: ERROR
 ```
 
-Set only `configFile` instead of the task properties; a setting given both ways is an
+Set only `configurationFile` instead of the task properties; a setting given both ways is an
 error. Connection settings are never read from this file; they always come from the
 task's `dataSource`.
 

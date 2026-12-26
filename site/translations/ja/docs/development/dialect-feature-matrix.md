@@ -1,0 +1,371 @@
+# Dialect 機能一覧 {#dialect-feature-matrix}
+
+[開発一覧](README.md) · [互換性マトリクス](../compatibility.md)
+
+PostgreSQL を基準に、各 Dialect モジュールが実装している機能をまとめた一覧です。示しているのは「コードがあるか」です。対応サーバーバージョンと実機での検証状況は[互換性マトリクス](../compatibility.md)にあり、ここでの `OK` は実機で検証済みという意味ではありません。
+
+## 表の見方 {#how-to-read-the-tables}
+
+| 記号 | 意味 |
+|---|---|
+| `OK` | 実装済み。スキーマオブジェクトでは、メタデータの読み取りと DDL 生成（権限では `GRANT`）の両方がある。 |
+| `Partial` | 一部だけ実装。表の下の注を参照。 |
+| `Read` | メタデータの読み取りだけ。DDL 生成はない。 |
+| `Gen` | SQL 生成だけ。メタデータの読み取りはない。 |
+| `TODO` | 未開発。DB に機能または相当するものがある、あるいは製品側に妨げるものがない。 |
+| `N/A` | サポートできない。DB に機能がない。 |
+| `—` | 不要。表の下の注を参照。 |
+| `?` | DB に機能があるか、または継承したコードがその DB で動くかが不明。 |
+
+実装済みの記号は、2026-12-26 にコンパイル済みの作業ツリーから取得しました。各モジュールの最新の Dialect クラスを読み込み、カタログリーダー、SQL ファクトリ、保守機能のファクトリ、サービスプロバイダーを DB 接続なしで列挙しています。必ず例外を投げるファクトリは数えていません。パーティション定義の列と、注で説明しているセルは、ソースとモジュールの README から手作業で設定しました。`TODO` と `N/A` の区別は製品知識による判断で、各ベンダーのマニュアルとは照合していません。作業を計画する前にマニュアルを確認してください。
+
+作業ツリーには未コミットの作業があり、それも含めています。対象は、openGauss のシノニム・Transform・SCD2 スナップショット・採番カウンター、OceanBase のパーティション保守と行パージ、スロークエリレポートです。古いサーバーバージョンでは、最新の Dialect クラスより対応範囲が狭いことがあります。
+
+## 集計 {#summary}
+
+記号ごとの機能数です。「PostgreSQL にないオブジェクト」の表は含みません。`N/A` には `—` を含みます。機能は PostgreSQL 側から選んでいるため、この数は Dialect の品質を示すものではありません。
+
+| Dialect | OK | Partial / Read / Gen | TODO | N/A | ? |
+|---|--:|--:|--:|--:|--:|
+| **PostgreSQL** | 49 | 0 | 0 | 1 | 0 |
+| Aurora PostgreSQL | 40 | 7 | 2 | 1 | 0 |
+| AlloyDB | 40 | 7 | 2 | 1 | 0 |
+| EDB EPAS | 40 | 7 | 2 | 1 | 0 |
+| YugabyteDB | 44 | 0 | 2 | 3 | 1 |
+| CockroachDB | 23 | 0 | 18 | 6 | 3 |
+| openGauss | 36 | 3 | 10 | 0 | 1 |
+| Oracle | 32 | 7 | 5 | 6 | 0 |
+| SQL Server | 32 | 9 | 4 | 5 | 0 |
+| Db2 LUW | 34 | 1 | 7 | 8 | 0 |
+| Db2 for z/OS | 20 | 0 | 24 | 6 | 0 |
+| Db2 for i | 20 | 0 | 20 | 10 | 0 |
+| MySQL | 34 | 1 | 3 | 12 | 0 |
+| Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
+| MariaDB | 29 | 5 | 5 | 11 | 0 |
+| TiDB | 24 | 5 | 6 | 15 | 0 |
+| OceanBase (MySQL) | 25 | 6 | 9 | 10 | 0 |
+| SAP HANA | 31 | 0 | 7 | 12 | 0 |
+| Informix | 33 | 1 | 7 | 8 | 1 |
+| SAP ASE | 19 | 5 | 19 | 7 | 0 |
+| Firebird | 26 | 1 | 8 | 15 | 0 |
+| HiRDB | 16 | 3 | 16 | 12 | 3 |
+| Vertica | 20 | 5 | 9 | 16 | 0 |
+| ClickHouse | 13 | 0 | 12 | 24 | 1 |
+| Databricks | 14 | 0 | 16 | 19 | 1 |
+| Dr.Sum | 4 | 0 | 7 | 19 | 20 |
+| Cloud Spanner | 15 | 0 | 8 | 25 | 2 |
+| Phoenix | 9 | 2 | 6 | 33 | 0 |
+| H2 | 21 | 3 | 6 | 20 | 0 |
+| HSQLDB | 29 | 1 | 3 | 16 | 1 |
+| SQLite | 17 | 0 | 5 | 28 | 0 |
+| DuckDB | 20 | 0 | 6 | 24 | 0 |
+| Access (MDB) | 5 | 1 | 7 | 36 | 1 |
+
+## テーブルと制約 {#tables-and-constraints}
+
+| Dialect | テーブル | 差分ALTER | 索引 | PK / UNIQUE | 外部キー | CHECK | EXCLUDE | パーティション定義 | 一時表 |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK | OK |
+| Aurora PostgreSQL | OK | OK | OK | OK | OK | OK | OK | OK | OK |
+| AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | OK |
+| EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | OK |
+| YugabyteDB | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| CockroachDB | OK | OK | OK | OK | OK | OK | N/A | TODO | OK |
+| openGauss | OK | OK | OK | OK | OK | OK | ? | OK | OK |
+| Oracle | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| SQL Server | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| Db2 LUW | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| Db2 for z/OS | OK | OK | OK | OK | OK | OK | N/A | OK | TODO |
+| Db2 for i | OK | OK | OK | OK | OK | OK | N/A | OK | TODO |
+| MySQL | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| Aurora MySQL | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| MariaDB | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| TiDB | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| OceanBase (MySQL) | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| Informix | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| SAP ASE | OK | OK | OK | OK | OK | OK | N/A | TODO | OK |
+| Firebird | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
+| HiRDB | OK | OK | OK | Partial | OK | OK | N/A | OK | OK |
+| Vertica | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
+| ClickHouse | OK | OK | OK | N/A | N/A | OK | N/A | OK | OK |
+| Databricks | OK | OK | N/A | OK | OK | OK | N/A | OK | ? |
+| Dr.Sum | OK | TODO | OK | OK | N/A | N/A | N/A | ? | ? |
+| Cloud Spanner | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
+| Phoenix | OK | OK | OK | OK | N/A | N/A | N/A | N/A | N/A |
+| H2 | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
+| HSQLDB | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
+| SQLite | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
+| DuckDB | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
+| Access (MDB) | OK | OK | OK | OK | OK | ? | N/A | N/A | N/A |
+
+HiRDB の PK / UNIQUE が `Partial` なのは、汎用の `UNIQUE` 表制約が DB にないためです。主キー、ユニーク索引、クラスタキーには対応しています。Dr.Sum はキーを `NOT NULL UNIQUE` または `COMPOUND KEY` に変換します。ClickHouse には強制される主キーがなく、ソートキーは別にモデル化しています。HiRDB の CHECK と外部キー、SQLite の外部キーは `CREATE TABLE` の中でだけ生成します。YugabyteDB は PostgreSQL の `EXCLUDE` 用コードを継承していますが、製品側がこの制約を拒否します。
+
+## ビュー・ルーチン・型 {#views-routines-and-types}
+
+| Dialect | ビュー | マテビュー | 関数 | プロシージャ | トリガー | シーケンス | ドメイン | ユーザー定義型 | ルール | 演算子 / クラス |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
+| Aurora PostgreSQL | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
+| AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
+| EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
+| YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
+| CockroachDB | OK | OK | OK | TODO | TODO | OK | N/A | OK | N/A | N/A |
+| openGauss | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
+| Oracle | OK | OK | OK | OK | OK | OK | OK | OK | N/A | Read |
+| SQL Server | OK | N/A | OK | OK | OK | OK | Read | Read | Read | N/A |
+| Db2 LUW | OK | OK | OK | OK | OK | OK | OK | OK | N/A | N/A |
+| Db2 for z/OS | OK | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
+| Db2 for i | OK | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
+| MySQL | OK | N/A | OK | OK | OK | N/A | N/A | N/A | N/A | N/A |
+| Aurora MySQL | OK | N/A | OK | OK | OK | N/A | N/A | N/A | N/A | N/A |
+| MariaDB | OK | N/A | OK | OK | OK | OK | N/A | N/A | N/A | N/A |
+| TiDB | OK | N/A | N/A | N/A | N/A | OK | N/A | N/A | N/A | N/A |
+| OceanBase (MySQL) | OK | TODO | OK | OK | OK | OK | N/A | N/A | N/A | N/A |
+| SAP HANA | OK | N/A | OK | OK | OK | OK | N/A | OK | N/A | N/A |
+| Informix | OK | N/A | OK | OK | OK | OK | N/A | OK | N/A | N/A |
+| SAP ASE | OK | TODO | OK | OK | OK | N/A | Read | N/A | TODO | N/A |
+| Firebird | OK | N/A | OK | OK | OK | OK | OK | N/A | N/A | N/A |
+| HiRDB | OK | N/A | OK | OK | OK | OK | N/A | OK | N/A | N/A |
+| Vertica | OK | N/A | OK | OK | N/A | OK | N/A | N/A | N/A | N/A |
+| ClickHouse | OK | OK | OK | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Databricks | OK | OK | OK | TODO | N/A | N/A | N/A | N/A | N/A | N/A |
+| Dr.Sum | OK | N/A | ? | ? | N/A | N/A | N/A | N/A | N/A | N/A |
+| Cloud Spanner | OK | N/A | ? | N/A | N/A | OK | N/A | N/A | N/A | N/A |
+| Phoenix | OK | N/A | Read | N/A | N/A | OK | N/A | N/A | N/A | N/A |
+| H2 | OK | N/A | OK | N/A | OK | OK | OK | N/A | N/A | N/A |
+| HSQLDB | OK | N/A | OK | OK | OK | OK | OK | OK | N/A | N/A |
+| SQLite | OK | N/A | N/A | N/A | OK | N/A | N/A | N/A | N/A | N/A |
+| DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | TODO | N/A | N/A |
+| Access (MDB) | Read | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+
+PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDURE`）で読み取り・生成します。PostgreSQL のルールは、完全な定義から再作成します。派生製品も `CREATE RULE` のファクトリを継承します。YugabyteDB と openGauss では確認済みで、ほかは `Read` のままです。DuckDB の `CREATE TYPE` の列挙型と、Firebird・Db2 for z/OS・Db2 for i の独自型はドメインとして扱います。Phoenix と Access で汎用 JDBC リーダー（`Jdbc*Reader`）が返す値は、Phoenix の関数を除いて数えていません。CockroachDB は PostgreSQL のトリガーとドメインのファクトリを継承していますが、読み取りに対応していないため数えていません。
+
+## PostgreSQL にないオブジェクト {#objects-postgresql-does-not-have}
+
+| Dialect | パッケージ | シノニム / 別名 | イベント / ジョブ | DBリンク | 列マスク | プロジェクション |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| **PostgreSQL** | N/A | N/A | N/A | Note 1 | N/A | N/A |
+| Aurora PostgreSQL | N/A | N/A | N/A | Note 1 | N/A | N/A |
+| AlloyDB | N/A | N/A | N/A | Note 1 | N/A | N/A |
+| EDB EPAS | OK | OK | ? | OK | TODO | N/A |
+| YugabyteDB | N/A | N/A | N/A | Note 1 | N/A | N/A |
+| CockroachDB | N/A | N/A | N/A | N/A | N/A | N/A |
+| openGauss | TODO | OK | N/A | Note 1 | ? | N/A |
+| Oracle | OK | OK | OK | Read | TODO | N/A |
+| SQL Server | N/A | Read | N/A | Read | TODO | N/A |
+| Db2 LUW | OK | OK | N/A | Note 2 | OK | N/A |
+| Db2 for z/OS | N/A | OK | N/A | N/A | OK | N/A |
+| Db2 for i | N/A | OK | N/A | N/A | OK | N/A |
+| MySQL | N/A | N/A | OK | N/A | N/A | N/A |
+| Aurora MySQL | N/A | N/A | OK | N/A | N/A | N/A |
+| MariaDB | TODO | N/A | OK | N/A | N/A | N/A |
+| TiDB | N/A | N/A | N/A | N/A | N/A | N/A |
+| OceanBase (MySQL) | N/A | N/A | OK | N/A | N/A | N/A |
+| SAP HANA | N/A | OK | TODO | TODO | TODO | N/A |
+| Informix | ? | OK | N/A | ? | N/A | N/A |
+| SAP ASE | N/A | N/A | N/A | Read | N/A | N/A |
+| Firebird | OK | N/A | N/A | N/A | N/A | N/A |
+| HiRDB | N/A | ? | N/A | ? | N/A | N/A |
+| Vertica | N/A | N/A | Read | N/A | ? | OK |
+| ClickHouse | N/A | N/A | N/A | N/A | ? | OK |
+| Databricks | N/A | N/A | N/A | N/A | TODO | N/A |
+| Dr.Sum | N/A | N/A | N/A | N/A | N/A | N/A |
+| Cloud Spanner | N/A | OK | N/A | N/A | N/A | N/A |
+| Phoenix | N/A | N/A | N/A | N/A | N/A | N/A |
+| H2 | N/A | OK | N/A | Read | N/A | N/A |
+| HSQLDB | N/A | OK | N/A | N/A | N/A | N/A |
+| SQLite | N/A | N/A | N/A | N/A | N/A | N/A |
+| DuckDB | N/A | N/A | N/A | ? | N/A | N/A |
+| Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |
+
+`Note 1`: 外部サーバー、ユーザーマッピング、外部テーブル（FDW）は `DbLink` モデルではなく [PostgreSQL スキーマオブジェクト](postgresql-schema-objects.md)として扱います。`Note 2`: Db2 LUW のフェデレーションは `DbLink` モデルではなく専用の型付きリーダーで扱います。SQL Server と SAP ASE のリンクサーバーは公開 DB リンクとして、H2 のリンク表はテーブルリンクとして読み取ります。
+
+## 権限・表領域・設定 {#security-tablespaces-and-settings}
+
+| Dialect | ロール | ロール所属 | ユーザー | オブジェクト権限 | 列権限 | ルーチン権限 | 表領域 | サーバー設定 |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK |
+| Aurora PostgreSQL | Read | Read | Read | Read | Read | OK | Read | OK |
+| AlloyDB | Read | Read | Read | Read | Read | OK | Read | OK |
+| EDB EPAS | Read | Read | Read | Read | Read | OK | Read | OK |
+| YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK |
+| CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
+| openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
+| Oracle | Read | Read | Read | Read | Read | TODO | Read | OK |
+| SQL Server | Read | Read | Read | Read | Read | TODO | Read | OK |
+| Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
+| Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
+| Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
+| MySQL | OK | OK | Read | OK | OK | OK | TODO | OK |
+| Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
+| MariaDB | Read | TODO | Read | Read | Read | Gen | N/A | OK |
+| TiDB | Read | Read | Read | Read | Read | N/A | N/A | OK |
+| OceanBase (MySQL) | Read | Read | Read | Read | Read | Gen | N/A | OK |
+| SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK |
+| Informix | OK | OK | OK | OK | OK | OK | Read | OK |
+| SAP ASE | Read | Read | Read | TODO | TODO | TODO | Read | OK |
+| Firebird | OK | OK | TODO | OK | OK | OK | Read | OK |
+| HiRDB | N/A | N/A | OK | OK | ? | TODO | Read | TODO |
+| Vertica | Read | Read | Read | Read | TODO | TODO | Read | OK |
+| ClickHouse | TODO | TODO | TODO | TODO | TODO | N/A | N/A | TODO |
+| Databricks | N/A | N/A | N/A | TODO | TODO | TODO | N/A | TODO |
+| Dr.Sum | N/A | ? | ? | TODO | N/A | ? | N/A | ? |
+| Cloud Spanner | OK | OK | N/A | OK | OK | ? | N/A | N/A |
+| Phoenix | N/A | N/A | N/A | Read | N/A | N/A | N/A | N/A |
+| H2 | Read | TODO | Read | Read | N/A | N/A | N/A | OK |
+| HSQLDB | OK | OK | Read | OK | OK | OK | N/A | OK |
+| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
+| DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
+| Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+
+PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の `CREATE` 文と `ALTER` 文は、カタログ全体の SQL には含めず、それぞれのオブジェクトから生成します。[モジュールの README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces)を参照してください。派生製品もこれらのファクトリを継承します。`OK` は製品側で確認したもので、ほかは `Read` のままです。Aurora MySQL、MariaDB、OceanBase のルーチン権限が `Gen` なのは、継承した MySQL の生成処理だけがあり、リーダーがないためです。
+
+## データ転送と Transform {#data-transfer-and-transform}
+
+| Dialect | ネイティブbulk insert | bulk upsert | MERGE / upsert SQL | シーケンス一括採番 | 採番カウンター再設定 | 表の原子的置換 | SCD2スナップショット | Transform |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK |
+| Aurora PostgreSQL | OK | OK | OK | OK | OK | OK | OK | OK |
+| AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK |
+| EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK |
+| YugabyteDB | OK | OK | OK | OK | OK | OK | TODO | OK |
+| CockroachDB | OK | OK | OK | OK | OK | OK | TODO | OK |
+| openGauss | OK | OK | TODO | OK | OK | OK | OK | OK |
+| Oracle | OK | OK | OK | OK | OK | TODO | OK | OK |
+| SQL Server | OK | OK | OK | OK | OK | TODO | OK | OK |
+| Db2 LUW | OK | OK | OK | OK | OK | TODO | OK | OK |
+| Db2 for z/OS | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
+| Db2 for i | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
+| MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
+| Aurora MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
+| MariaDB | OK | OK | OK | TODO | OK | TODO | OK | OK |
+| TiDB | OK | OK | OK | TODO | OK | TODO | OK | OK |
+| OceanBase (MySQL) | TODO | OK | OK | TODO | OK | TODO | OK | OK |
+| SAP HANA | OK | OK | OK | OK | TODO | TODO | OK | OK |
+| Informix | OK | OK | OK | OK | TODO | OK | OK | OK |
+| SAP ASE | OK | OK | OK | N/A | TODO | TODO | OK | OK |
+| Firebird | OK | OK | OK | TODO | TODO | TODO | TODO | OK |
+| HiRDB | TODO | TODO | N/A | TODO | N/A | TODO | TODO | Partial |
+| Vertica | OK | OK | OK | OK | TODO | TODO | OK | OK |
+| ClickHouse | OK | N/A | N/A | N/A | N/A | Note 3 | TODO | OK |
+| Databricks | OK | OK | OK | N/A | TODO | N/A | TODO | OK |
+| Dr.Sum | TODO | ? | N/A | N/A | N/A | TODO | TODO | TODO |
+| Cloud Spanner | TODO | TODO | OK | OK | TODO | TODO | TODO | OK |
+| Phoenix | TODO | OK | OK | OK | N/A | N/A | TODO | TODO |
+| H2 | TODO | TODO | OK | OK | OK | TODO | OK | OK |
+| HSQLDB | OK | OK | OK | OK | OK | OK | OK | OK |
+| SQLite | OK | OK | OK | N/A | OK | TODO | OK | OK |
+| DuckDB | OK | OK | OK | OK | TODO | OK | OK | OK |
+| Access (MDB) | TODO | N/A | N/A | N/A | TODO | TODO | TODO | TODO |
+
+`Note 3`: ClickHouse は `TablePublicationProvider` で 1 表ずつ置換します。ネイティブ bulk insert プロバイダーがない Dialect でも JDBC バッチは使えます。openGauss の bulk upsert は `MERGE` を使いますが、単一文の `SqlType.MERGE` ファクトリは有効になっていません。SQLite の upsert には 3.24 以降が必要です。HiRDB の Transform は `TABLE` だけに対応します。Transform の詳細は [Transform 機能の Dialect 対応状況](transform-dialect-status.md)を参照してください。
+
+## パーティション・行・索引・クエリの保守 {#partition-row-index-and-query-maintenance}
+
+| Dialect | パーティション作成 | デフォルト行の移動 | 切り離し | 切り離し表の退避 | 切り離し表の削除 | 直接削除 / 移動 | 行パージ | 索引保守 | スロークエリ |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| **PostgreSQL** | OK | OK | OK | OK | OK | — | OK | OK | OK |
+| Aurora PostgreSQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
+| AlloyDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
+| EDB EPAS | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
+| YugabyteDB | OK | OK | OK | OK | OK | — | OK | N/A | TODO |
+| CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | OK | N/A | TODO |
+| openGauss | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| Oracle | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
+| SQL Server | OK | OK | OK | OK | OK | — | OK | OK | OK |
+| Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | TODO | TODO |
+| Db2 for z/OS | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| MySQL | OK | OK | OK | OK | OK | — | OK | TODO | OK |
+| Aurora MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
+| MariaDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
+| TiDB | OK | OK | TODO | TODO | TODO | OK | OK | N/A | TODO |
+| OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | TODO |
+| SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | TODO |
+| Informix | OK | OK | OK | N/A | OK | — | TODO | TODO | TODO |
+| SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| Firebird | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | TODO |
+| HiRDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | ? |
+| Vertica | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A | TODO |
+| ClickHouse | N/A | N/A | TODO | TODO | TODO | OK | TODO | N/A | TODO |
+| Databricks | TODO | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
+| Dr.Sum | ? | ? | ? | ? | ? | ? | TODO | ? | ? |
+| Cloud Spanner | N/A | N/A | N/A | N/A | N/A | N/A | TODO | N/A | TODO |
+| Phoenix | N/A | N/A | N/A | N/A | N/A | N/A | TODO | N/A | TODO |
+| H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
+| HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
+| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
+| DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
+| Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
+
+`—`: パーティションを切り離してから表を削除する方式のため不要です。PostgreSQL と、YugabyteDB を除く派生 Dialect は `DETACH ... CONCURRENTLY` にも対応します。ClickHouse と Vertica は INSERT 時にパーティションが自動作成されます。Aurora MySQL は、MySQL と同じに動くという仮定のもとで、MySQL のパーティション保守と行パージを継承します。Aurora では確認していません。TiDB は範囲作成、デフォルト分割、直接期限切れ削除に対応し、安定したクラスター識別子と最下位キーの非 NULL 条件が必要です。モジュール README を参照してください。OceanBase が対応するのは作成と直接削除だけです。
+
+TiDB Transform は明示的な `AUTO` / `DELETE`、整数秒の `lockTimeout`（1〜3600）、
+クラスター共通の実行アドバイザリーロック、ステップ単位の DML トランザクションによる tree steps にも対応します。
+実行には `tidb_txn_mode=pessimistic` が必要です。
+構造再構築は、非トランザクショナル DDL による宣言列の変更とテーブル・ビュー間の種類変更に対応します。
+TiDB 固有の喪失情報に CHECK 制約とネイティブの権限を含めます。既存ビューは保持し、選択したビューを計画順に再構築します。
+未選択の依存ビューで実行前に利用できたものは実行終了時に検証します。
+副作用の可能性があるビューと既に利用不能なビューは未検証として報告します。
+部分公開と再試行の制限はモジュール README を参照してください。
+
+## SQL 操作とトランザクション {#sql-operations-and-transactions}
+
+| Dialect | DDLロールバック | LOCK TABLE | 統計更新 | VACUUM / 最適化 | 制約の後検証 | COPYストリーム |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| **PostgreSQL** | OK | OK | OK | OK | OK | OK |
+| Aurora PostgreSQL | OK | OK | OK | OK | OK | OK |
+| AlloyDB | OK | OK | OK | OK | OK | OK |
+| EDB EPAS | OK | OK | OK | OK | OK | OK |
+| YugabyteDB | OK | OK | OK | ? | OK | OK |
+| CockroachDB | OK | ? | ? | ? | OK | OK |
+| openGauss | OK | OK | OK | OK | OK | OK |
+| Oracle | N/A | OK | TODO | TODO | OK | N/A |
+| SQL Server | OK | OK | TODO | TODO | OK | N/A |
+| Db2 LUW | OK | OK | TODO | TODO | TODO | N/A |
+| Db2 for z/OS | OK | TODO | TODO | TODO | TODO | N/A |
+| Db2 for i | OK | TODO | TODO | TODO | N/A | N/A |
+| MySQL | N/A | OK | OK | OK | N/A | N/A |
+| Aurora MySQL | N/A | OK | OK | OK | N/A | N/A |
+| MariaDB | N/A | OK | OK | OK | N/A | N/A |
+| TiDB | N/A | OK | OK | OK | N/A | N/A |
+| OceanBase (MySQL) | N/A | OK | OK | OK | N/A | N/A |
+| SAP HANA | N/A | OK | TODO | TODO | N/A | N/A |
+| Informix | OK | TODO | TODO | TODO | ? | N/A |
+| SAP ASE | OK | OK | TODO | TODO | N/A | N/A |
+| Firebird | OK | OK | OK | N/A | N/A | N/A |
+| HiRDB | N/A | OK | TODO | ? | N/A | N/A |
+| Vertica | N/A | TODO | TODO | TODO | N/A | N/A |
+| ClickHouse | N/A | N/A | N/A | OK | N/A | N/A |
+| Databricks | N/A | N/A | OK | TODO | N/A | N/A |
+| Dr.Sum | N/A | ? | ? | ? | N/A | N/A |
+| Cloud Spanner | N/A | N/A | TODO | N/A | N/A | N/A |
+| Phoenix | N/A | N/A | TODO | N/A | N/A | N/A |
+| H2 | N/A | OK | OK | N/A | N/A | N/A |
+| HSQLDB | N/A | OK | ? | TODO | N/A | N/A |
+| SQLite | OK | N/A | OK | TODO | N/A | N/A |
+| DuckDB | OK | N/A | OK | TODO | N/A | N/A |
+| Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |
+
+「DDLロールバック」は `isDdlRollbackable()` の値です。この列の `N/A` は、Dialect が DDL をロールバック不可として扱うことを示します。PostgreSQL の `ANALYZE` と `VACUUM` のオプションは `PostgresMaintenanceBuilder` で生成します。CockroachDB と YugabyteDB の `?` は、PostgreSQL の SQL を継承しているものの、製品側で使えるか確認していないことを示します。
+
+## PostgreSQL だけの機能 {#postgresql-only-features}
+
+共通の Schema モデルや SPI がないため、ほかの Dialect とは比較していません。PostgreSQL のクラスを拡張した Dialect は継承できますが、ここで対象にしているのは PostgreSQL 本体だけです。
+
+| 機能 | 入口 |
+|---|---|
+| 拡張、FDW、外部テーブル | `PostgresSchemaObject` |
+| 行レベルセキュリティのポリシー | `PostgresSchemaObject` |
+| 照合順序、拡張統計 | `PostgresSchemaObject` |
+| パブリケーション、サブスクリプション | `PostgresSchemaObject` |
+| 定義済みロール | `PostgresPredefinedRoleBuilder` |
+| EXPLAIN のオプション | `PostgresExplainBuilder` |
+| `JSON_TABLE` と SQL/JSON 関数 | `PostgresJsonTableBuilder`, `PostgresSqlJsonBuilder` |
+| 監視、バッファキャッシュ、amcheck | `PostgresMonitoringBuilder`, `PostgresBufferCacheBuilder`, `PostgresAmcheckBuilder` |
+| pgcrypto、UUID、dblink | `PostgresPgcryptoBuilder`, `PostgresUuidBuilder`, `PostgresDblinkServerBuilder` |
+
+## PostgreSQL 自体の未開発機能 {#gaps-on-postgresql-itself}
+
+比較対象の機能はすべて実装済みです。残っているのは統計の保守で、まだどの Dialect も実装していません。

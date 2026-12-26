@@ -15,13 +15,13 @@ Existing dialect resolution, metadata readers and SQL generators are unchanged.
 ## Minimal Gradle configuration
 
 Use Java 25 and matching versions of the sqlapp plugin and Oracle module that
-contain this feature. In a build applying `java` and `com.sqlapp.db`:
+contain this feature. In a build applying `java` and `dev.sqlapp.db`:
 
 ```groovy
-import com.sqlapp.data.schemas.migration.assessment.MigrationAssessment
+import dev.sqlapp.data.schemas.migration.assessment.MigrationAssessment
 
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-oracle:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-oracle:<sqlapp-version>'
 }
 
 tasks.named('assessMigration') {
@@ -123,8 +123,8 @@ command.run();
 var report = command.getReport();
 ```
 
-Imports are `com.sqlapp.data.db.command.migration.assessment.AssessMigrationCommand`,
-`com.sqlapp.data.schemas.migration.assessment.MigrationAssessment` and `java.io.File`.
+Imports are `dev.sqlapp.data.db.command.migration.assessment.AssessMigrationCommand`,
+`dev.sqlapp.data.schemas.migration.assessment.MigrationAssessment` and `java.io.File`.
 Keep `sqlapp-core-oracle` on the runtime classpath. `getReport()` also retains
 findings after a blocker-policy exception.
 
@@ -139,8 +139,8 @@ Use the minimal task configuration above when adding an Oracle workflow to
 
 ## Oracle 10g source validation runbook
 
-See [Oracle assessment verification](../development/oracle-assessment-verification.md#oracle-10g-source-validation-runbook).
+See [Oracle assessment verification](../../sqlapp-core-oracle/docs/assessment-verification.md#oracle-10g-source-validation-runbook).
 
 ## Docker verification scope
 
-See [Oracle assessment verification](../development/oracle-assessment-verification.md#docker-verification-scope).
+See [Oracle assessment verification](../../sqlapp-core-oracle/docs/assessment-verification.md#docker-verification-scope).

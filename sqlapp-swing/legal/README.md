@@ -1,6 +1,6 @@
 # Desktop distribution notices
 
-`third-party.json` records the 182 external runtime artifacts reviewed for the
+`third-party.json` records the 62 external runtime artifacts reviewed for the
 current desktop dependency graph, including native classifiers. sqlapp project
 JARs use the repository's own `LICENSE.txt`, `COPYING` and `COPYING.LESSER`.
 Each external artifact is identified by Maven coordinates, filename and SHA-256.
@@ -13,9 +13,9 @@ The review used each version's Maven POM (including inherited declarations),
 binary and source JARs, and the upstream documents referenced in the registry.
 In particular:
 
-- Netty's `NOTICE.txt` references the additional files in its `license/`
-  directory. Those files are included together, including the notices for
-  modified or embedded code.
+- The LZ4 Java adapter's Apache license and the bundled native LZ4 library's
+  BSD notice are included separately. Hardwood's matching release license and
+  source attributions are retained as well.
 - ICU's release license includes its Unicode and third-party notices.
 - Eclipse ELK, EMF and Xtext `about.html`/source notices are supplemented with
   the appropriate EPL 1.0 or 2.0 text. JTS's own dual-license and third-party
@@ -23,9 +23,7 @@ In particular:
 - GeoLatte's source headers specify LGPL v3 or later; both LGPL v3 and GPL v3
   texts are included, in addition to its embedded spatial-data notice.
 - MySQL Connector/J's embedded license, including its Universal FOSS Exception,
-  is retained. Jersey and JAXB retain their CDDL/GPL and Classpath Exception
-  notices. JSP/JAX-RS APIs retain CDDL 1.0 rather than being inferred to use a
-  newer license from their other dependencies.
+  is retained.
 - Native Zstandard and Snappy notices are included, along with the GCC runtime
   exception referenced by Snappy. The native libraries remain in their original
   JARs.
@@ -33,11 +31,23 @@ In particular:
   from the matching Maven source JAR, with the source-file reference for each.
   They contain notices, not application source code.
 
-For archived Jersey 1.19.4, whose upstream repository has no corresponding
-release tag, the archived legal documents are pinned to the revision recorded
-in the registry and checked against the release POM and source headers. All
-other supplemental provenance is recorded per file as well; a URL alone is
-never substituted for a required license text.
+Supplemental provenance is recorded per file; a URL alone is never substituted
+for a required license text. Only documents referenced by the current registry
+are shipped. Historical supplemental files for removed dependencies remain in
+the repository but are excluded from the generated bundle.
+
+The December 2026 refresh removes the former Hadoop/Parquet, Netty, Jersey and
+related transitive artifacts from the registry and reviews the currently
+resolved versions, including ICU 79.1, ELK 0.12.2, Jackson 3.3.1 and POI 6.0.1.
+SQL Server JDBC's MIT text retains its recorded upstream provenance; its
+14.1.1 preview source JAR supplies the matching release's attribution and
+embedded-code notices.
+
+The runtime reconciliation also reviews Jakarta Validation 3.1.1, Jakarta
+Persistence 3.2.0 and Commons Lang 3.22.0. The former javax Persistence and Validation
+APIs, Commons Logging and the Log4j JCL bridge are no longer shipped. Matching
+POM declarations, binary notices and distinct source headers are retained without changing dependency
+versions.
 
 ## Build and verify
 
@@ -46,7 +56,7 @@ From the repository root:
 ```powershell
 .\gradlew.bat :sqlapp-swing:verifyDistributionLicenses
 .\gradlew.bat :sqlapp-swing:verifyDesktopImage
-.\gradlew.bat -p build-logic test --tests com.sqlapp.build.LicenseBundleTest
+.\gradlew.bat -p build-logic test --tests dev.sqlapp.build.LicenseBundleTest
 ```
 
 `generateThirdPartyNotices` checks the complete external runtime artifact set

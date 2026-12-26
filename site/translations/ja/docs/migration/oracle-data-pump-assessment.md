@@ -16,10 +16,10 @@ tasks.named('assessMigration') {
 完全な 2 フェーズ構成では、実行が承認されるまで完全なデータ スキャンを無効にしておくことができます。ビルド用に承認された Oracle JDBC ドライバーのバージョンを指定します。
 
 ```groovy
-import com.sqlapp.data.schemas.migration.assessment.MigrationAssessment
+import dev.sqlapp.data.schemas.migration.assessment.MigrationAssessment
 
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-oracle:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-oracle:<sqlapp-version>'
     runtimeOnly 'com.oracle.database.jdbc:ojdbc11:<approved-driver-version>'
 }
 

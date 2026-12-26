@@ -1,5 +1,5 @@
 plugins {
-	id ('com.sqlapp.maven-deploy')
+	id ('dev.sqlapp.maven-deploy')
 }
 
 dependencies {
@@ -9,12 +9,6 @@ dependencies {
 	api('org.springframework:spring-jdbc:7.1.1')
 	testImplementation project(':sqlapp-core-h2')
 	testImplementation('com.h2database:h2:2.3.232')
-}
-
-jar {
-	manifest {
-		attributes "Automatic-Module-Name": "com.sqlapp.jdbc.spring"
-	}
 }
 
 javadoc {

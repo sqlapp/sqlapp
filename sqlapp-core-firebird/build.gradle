@@ -1,10 +1,10 @@
 plugins {
-	id ('com.sqlapp.maven-deploy')
+	id ('dev.sqlapp.maven-deploy')
 }
 
 dependencies {
 	implementation project(':sqlapp-core')
-	implementation('org.firebirdsql.jdbc:jaybird:5.0.6.java11')
+	implementation('org.firebirdsql.jdbc:jaybird:6.0.7')
 	testImplementation project(':sqlapp-core-test')
 }
 

@@ -125,6 +125,3 @@ DbObjectDifference difference = before.diff(after, handler);
 `ColumnRenameDeclarationException` を投げます。差分自体も、テーブルと矛盾する
 宣言を拒否します。YAML ファイルは `sqlapp-command` の
 `ColumnRenamesFile.read(file)` で読みます。
-
-この機能の判断の経緯は
-[列の rename の明示宣言](../development/column-rename-declaration-design.md)にあります。

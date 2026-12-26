@@ -79,7 +79,66 @@ List, count and stream are separate statements. Use a transaction with a suitabl
 `fetchSize(rows)`. This is a driver hint, not a row limit. `optional()` and
 `single()` keep the driver default unless `fetchSize` is set.
 
+## Statement timeouts
+
+Set `Builder.queryTimeout(10)` for a client-wide JDBC statement limit in seconds.
+Zero means no client limit. The shortest positive limit from the client, an
+individual SQL/call timeout and the remaining external transaction timeout wins.
+The external deadline is checked before statement creation and immediately before
+every execution, including every batch execution. An expired transaction fails
+before another statement is created or executed. Spring supplies its remaining
+transaction time automatically through the Spring connection provider.
+
+This applies to queries, counts, streaming statement execution, calls, entity
+find/write, trees, Java bulk input and File Import/Export. Without a client
+limit or an external deadline, the client adds no timeout handling to the
+driver's connections and statements.
+
+Any statement limit turns off native bulk transfer. With `Builder.queryTimeout(...)`
+above zero, or inside a transaction with a deadline such as
+`@Transactional(timeout = 30)`, File Import and Java bulk input, including
+staging loads, use JDBC batches instead of native transfer APIs such as
+PostgreSQL `COPY`, because those APIs cannot be bounded by a statement timeout.
+The result diagnostics record the route change. Large inputs can load much more
+slowly; run large loads with a separate client
+without `queryTimeout` and outside a transaction with a timeout when native
+transfer matters more than the per-statement limit.
+
+The limit is per statement, not a deadline for the whole file, callback, stream consumption,
+connection acquisition, JDBC metadata, commit or rollback. Cancellation and fetch
+behavior depend on the driver. No automatic retries are added.
+
 ## Parameters
+
+Use `param(map)` or `params(map)` for named Map entries, and `param(condition)`
+or `params(condition)` for a record, JavaBean getters or public instance fields.
+Values are read when these methods are called, including nulls; a missing Map key
+is still an unspecified parameter. Getters take precedence over fields. Inherited
+getters and public fields are included; static members are excluded. Names are
+used verbatim without entity column annotations or recursive expansion. Later
+parameter calls overwrite earlier values. A null source, non-String or null Map
+key, unreadable property or object with no readable properties fails immediately.
+These methods are available on both `SqlStatement` and `SqlCall`.
+
+```java
+class Condition {
+    public String departmentId;
+}
+var query = jdbc.sql(sql)
+    .param(new Condition())
+    .query(EmployeeSummary.class);
+
+var parameters = new HashMap<String, Object>();
+parameters.put("departmentId", null);
+var sameQuery = jdbc.sql(sql)
+    .param(parameters)
+    .query(EmployeeSummary.class);
+```
+
+Here, `departmentId` is explicitly supplied as null, so the example's department
+condition is omitted. `Map.of()` cannot hold null values; use a Map that permits
+them when explicitly supplying null.
+
 
 - Every referenced parameter must be supplied, including parameters used only in
   `/*if*/` conditions. `null` is a supplied value. Missing names fail with
@@ -267,7 +326,33 @@ Execution is tested with H2, HSQLDB, SQLite, DuckDB, PostgreSQL 17, MySQL 8.4,
 MariaDB 11.8, CockroachDB 25.4, YugabyteDB, Oracle 23ai, SQL Server 2022,
 Db2 11.5, Firebird 5.0, Informix 14.10 and SAP HANA 2.0.
 
-Automatic conversion is refused, before any SQL runs, for CTEs, multiple
+A leading `WITH` clause stays at the start of the count statement and only the
+main query is wrapped, so the result is also valid on SQL Server, which does not
+allow `WITH` inside a derived table:
+
+```sql
+WITH staff AS (SELECT employee_id FROM employee WHERE department_id = ?)
+SELECT COUNT(*) FROM (
+SELECT employee_id FROM staff
+) sqlapp_count
+```
+
+The clause is recognized when it has the form
+`WITH [RECURSIVE] name [(columns)] AS [[NOT] MATERIALIZED] (query), ...`. For other
+forms, such as `SEARCH` or `CYCLE` clauses or Oracle `WITH FUNCTION`, put the
+comment `/*%count*/` before the main query. Everything before it is kept unchanged;
+the comment itself is left out of the count statement and does nothing in `list()`
+or in an SQL client:
+
+```sql
+WITH RECURSIVE tree (id, parent_id) AS (...) SEARCH DEPTH FIRST BY id SET ordinal
+/*%count*/
+SELECT id FROM tree ORDER BY ordinal
+```
+
+Automatic conversion is refused, before any SQL runs, for common table expressions
+that insert, update, delete or merge (they would run again for the count), a `WITH`
+clause it cannot separate, a misplaced or repeated `/*%count*/`, multiple
 statements, `SELECT ... INTO`, locking and `FOR` clauses, optimizer hints,
 duplicate projection names and unbalanced SQL. `CountQueryException#getStructure()`
 names the reason. Supply a complete count query instead; it takes precedence and
@@ -587,9 +672,16 @@ Known driver prerequisites are checked before execution, without SQL. Use
 | Oracle | Forward-only fetch |
 | H2, HSQLDB, others | Lazy mapping; bounded driver buffering is not certified |
 
-These modes follow driver documentation. Streamed results are tested with H2,
-HSQLDB, PostgreSQL 17, MySQL 8.4 (cursor fetch), Oracle 23ai and SQL Server 2022;
-the driver's memory use is not measured.
+These modes follow driver documentation. Streamed results are tested with H2 and
+HSQLDB, and the heap in use while a stream is open was measured on 2026-12-26
+(`StreamingRetrievalTests`). The measurement streamed 64,000 rows, about 15 MiB,
+with a fetch size of 500, on PostgreSQL 17, MySQL 8.4 (cursor fetch), TiDB,
+MariaDB 11.8, CockroachDB 25.4, YugabyteDB, Oracle 23ai, SQL Server 2022,
+Db2 11.5, Firebird 5.0, Informix 14.10, SAP HANA 2.0, SQLite and DuckDB. After
+the first 1,000 rows, every one of them kept less than 1 MiB, against about
+20 MiB for `list()` of the same rows. For the drivers in the "others" row this
+is a measurement of that driver version and configuration, not a documented
+guarantee, so `boundedBufferingVerified()` stays `false` for them.
 
 ## Writing objects
 
@@ -616,6 +708,9 @@ ambiguous tables and metadata failures stop client construction.
 
 Mappings are compiled and validated once. Subsequent operations and transaction
 clients reuse the same snapshot; rebuild the client after database schema changes.
+Explicit Schema objects are shared, not copied. Do not modify a supplied catalog,
+schema, table or its descendants after building a client while that client is in
+use; this is a prerequisite of the client's immutability and thread safety.
 The library releases an acquired connection and never changes or ends a borrowed
 connection's transaction. Dialect support and metadata completeness depend on the
 existing reader; automatic discovery is tested with H2 and HSQLDB.
@@ -643,6 +738,26 @@ must name exactly its columns, and a mapping must cover every key column.
 Identity columns are database-generated; `@DbGenerated` marks other generated
 columns. `EntityMapping.of(Employee.class).table("staff").column("name",
 "staff_name")` is the programmatic equivalent, and overrides annotations.
+
+### Schema changes in deployed applications
+
+The compiled Schema snapshot does not refresh automatically. Additive columns
+that existing Java types do not map do not by themselves prevent update, merge,
+tree insertion or session updates, before or after rebuilding the client.
+Inserts omit those columns; the database may reject a missing required value.
+A custom session SELECT needs mapped write columns, primary keys and parent
+relationship keys; it need not select unrelated unmapped columns.
+
+For rolling deployments, add compatible nullable/defaulted columns first, deploy
+the application using them, and remove or rename obsolete columns only after all
+old instances have stopped using them. Required values must also be supplied by
+old writers, defaults or triggers before adding a mandatory column. A missing
+mapped column fails automatic discovery at build; already running clients can
+instead fail when their SQL executes. Rebuild for intentional mapping/type/key
+changes and keep an explicit Schema in sync with the application. Adding a column
+does not make old Java classes see it automatically. Use explicit SELECT columns
+for stable application queries, explicit update columns for request patches, and
+version properties for concurrent edits.
 
 ### Reading by primary key
 
@@ -706,8 +821,9 @@ A null property inserts SQL NULL. To let the column default apply instead, use
 ### Update and delete
 
 `update(entity)` writes the full state of every mapped non-key column,
-including nulls, and matches every primary-key column. It is not a patch, and
-it is refused when some writable table column is not mapped. Use
+including nulls, and matches every primary-key column. It is not a patch.
+Unmapped columns are left unchanged, including audit columns maintained by the
+database. Use
 `updateColumns(entity, "name")` to write only named properties. `delete(entity)`
 matches the primary key. Null key components fail before any SQL runs.
 Changing a primary key is not supported. Use [SQL](#updating-with-sql) for
@@ -775,6 +891,110 @@ get their new version when their root batch has run, also when a later batch fai
 SQL that you write yourself must check and increment the version itself. With Spring,
 a conflict becomes an `OptimisticLockingFailureException`.
 
+### Audit values
+
+Mark the properties that record when and by whom a row was written. The client sets
+them on `insert`, `update` and their batch forms:
+
+```java
+public class Employee {
+    @DbId
+    private Long id;
+    private String name;
+    @DbCreatedAt
+    private LocalDateTime createdAt;
+    @DbUpdatedAt
+    private LocalDateTime updatedAt;
+    @DbCreatedBy
+    private String createdBy;
+    @DbUpdatedBy
+    private String updatedBy;
+    // getters and setters
+}
+
+SqlappJdbcClient jdbc = SqlappJdbcClient.builder(dataSource)
+        .auditClock(Clock.system(ZoneId.of("Asia/Tokyo")))
+        .auditActorProvider(() -> currentUser.id())
+        .register(Employee.class)
+        .build();
+```
+
+Without annotations, use `EntityMapping.createdAt("createdAt")`, `updatedAt(...)`,
+`createdBy(...)` and `updatedBy(...)`; a programmatic role replaces the annotation of
+that role. A type has at most one property per role and a property at most one role.
+
+| Operation | `@DbCreatedAt`, `@DbCreatedBy` | `@DbUpdatedAt`, `@DbUpdatedBy` |
+|---|---|---|
+| `insert`, `batchInsert` | Set only when the property is null | Always set |
+| `update`, `updateColumns`, `batchUpdate` | Left out of the SET; the stored value stays | Always set, also when `updateColumns` does not name them |
+| `delete`, `batchDelete` | Not set | Not set |
+| `merge`, `insertNotExists` and their batch forms | Refused | Refused |
+
+One call takes one time and one actor for all its inputs. The clock and the provider
+are called only when an input needs their value, so a delete calls neither. Times are
+`Instant`, `OffsetDateTime` or `LocalDateTime`; the clock's zone gives the local and
+offset values, and the default `Clock.systemDefaultZone()` uses the JVM zone, which can
+differ between hosts. A `LocalDateTime` maps a `TIMESTAMP` column and the other two a
+`TIMESTAMP WITH TIME ZONE` column. A time is rounded half up to the fractional seconds
+of the column, from the Schema or else the dialect's default, carrying into the next
+second, so that the value set is the value stored. Times are the client's, not commit
+times. Actors are `String`, `UUID`, `Byte`, `Short`, `Integer`, `Long`, `BigInteger` or
+`BigDecimal`, converted from the provider's value. A missing provider, a null actor or
+a value that does not convert fails with `INVALID_INPUT` before any SQL runs; no actor
+is invented. The clock and the provider run on the calling thread after the transaction
+check, so with Spring they run inside the current transaction and a provider can read
+thread-bound context, such as the authenticated user.
+
+Mutable entities receive the values after the write succeeded, like a new
+[version](#optimistic-locking); records keep theirs, and
+`result.generatedValuesOf(entity)` has them in both cases. A failed write sets nothing.
+An update that matched no row, or whose count the driver did not report, reports no
+audit values. `useDatabaseDefault` and `defaultWhenNull` cannot name these properties,
+and `updateColumns` cannot name created ones.
+
+With `source = AuditSource.DATABASE`, for example
+`@DbCreatedAt(source = AuditSource.DATABASE)`, the client leaves the column out of
+INSERT and UPDATE so that a column default or trigger sets it. The value is not read
+back and the property is not changed: read the row again when you need it. The annotation creates neither the
+default nor the trigger; the Java schema declaration reports `DATABASE_AUDIT_VALUE` as
+a reminder.
+
+[Object trees](#object-trees) and [tree sessions](#tree-session) set the values of
+inserted and updated entities, with one time and actor for each root batch: its roots
+and all their descendants share them, and the next batch takes new ones. An entity
+receives its values when its root batch has run, and keeps them when a later batch
+fails. A tree update without a version property does not detect that it matched no
+row, so check such updates with a version when the reported values must be stored ones.
+
+With Spring, a write inside a transaction that Spring later rolls back keeps the values
+in memory; read the rows again before you retry. With Spring Boot, configure the clock
+and the provider with a `SqlappJdbcClientCustomizer` bean:
+
+```java
+@Bean
+SqlappJdbcClientCustomizer auditValues(Clock clock) {
+    return builder -> builder.auditClock(clock)
+            .auditActorProvider(() -> SecurityContextHolder.getContext().getAuthentication().getName());
+}
+```
+
+To keep historical values, for example in a data migration, write them with a second
+class of the same table that has no audit roles. [Bulk input](#bulk-input-from-java)
+and [file imports](#importing-files) refuse a type whose audit values the application
+sets, and leave database-set audit columns to the database. SQL that you write yourself
+sets no audit values.
+
+Audit values are tested with H2 and HSQLDB in the ordinary build, and with SQLite,
+DuckDB, PostgreSQL 17, MySQL 8.4, MariaDB 11.8, CockroachDB 25.4, YugabyteDB, Oracle
+23ai, SQL Server 2022, Db2 11.5, Firebird 5.0, Informix 14.10 and SAP HANA 2.0 in the
+opt-in Docker tests; `TIMESTAMP WITH TIME ZONE` values only where the database has that
+type. PostgreSQL, CockroachDB and YugabyteDB return such a value in UTC: it has the
+instant that was set but not always its offset, so compare `OffsetDateTime` values with
+`isEqual` or map an `Instant`. Firebird stores 4 fractional digits and SAP HANA 7,
+whatever the Schema declares, and the values set are rounded to them; on SAP HANA leave
+the scale of a `TIMESTAMP` undeclared. Databricks refuses writes, as
+[Transactions](#transactions) describes.
+
 ### Merge (UPSERT)
 
 `merge(entity)` and `batchMerge(entities)` insert or update with the dialect's
@@ -792,17 +1012,62 @@ keys.
 | MySQL, MariaDB | `INSERT ... ON DUPLICATE KEY UPDATE` |
 | Oracle 10g+ | `MERGE` |
 | SQL Server 2008+ | `MERGE ... WITH (HOLDLOCK)` |
-| Db2, Firebird 2.1+, Informix, SAP HANA | `MERGE` |
+| Db2, Firebird 2.1+, Informix, SAP HANA, Vertica, Sybase / SAP ASE 15.7+ | `MERGE` |
+| Cloud Spanner | `INSERT OR UPDATE` (primary key only, full-row overwrite) |
 
 Other dialects and older versions are refused. There is no
 SELECT-then-INSERT or UPDATE-then-INSERT fallback. `MERGE` can raise a unique
 violation when a concurrent transaction inserts the same key, and the client
 does not retry. MySQL and MariaDB match any unique key of the table, so merge is refused
-there when the table has more than one. Merge does not report generated
-values. Execution is tested with H2 and HSQLDB in the ordinary build, and with
-SQLite, DuckDB, PostgreSQL 17, MySQL 8.4, MariaDB 11.8, CockroachDB 25.4,
+there when the table has more than one. By default, merge does not report generated
+values; pass `WriteOptions.returnGeneratedValues()` to opt in on supported dialects
+(see below). Execution is tested with H2 and HSQLDB in the ordinary build, and with
+SQLite, DuckDB, PostgreSQL 16/17, MySQL 8.4, MariaDB 11.8, CockroachDB 25.4,
 YugabyteDB, Oracle 23ai, SQL Server 2022, Db2 11.5, Firebird 5.0,
-Informix 14.10 and SAP HANA 2.0 in the opt-in Docker tests (`:sqlapp-core-dialect-test:dockerTest`).
+Informix 14.10, SAP HANA 2.0, Vertica 25.1, Sybase / SAP ASE and Cloud Spanner emulator
+in the opt-in Docker tests (`:sqlapp-core-dialect-test:dockerTest`).
+
+#### Returning generated values from merge
+
+```java
+Employee employee = new Employee(null, "M1", "Alice", 1, "note");
+WriteResult<Employee> result = jdbc.merge(employee,
+        WriteOptions.defaults().matchKey("code").returnGeneratedValues().expectOne());
+Long id = employee.getId(); // also available via result.generatedValuesOf(employee)
+```
+
+`WriteOptions.returnGeneratedValues()` is opt-in and applies to `merge` and
+`batchMerge` only. For each input, both the INSERT branch (newly generated value)
+and the UPDATE branch (existing persisted value) return the database-generated
+non-match-key columns via a native result set, write them back to mutable
+entities, and record them in `WriteResult.generatedValuesOf(input)`:
+
+| Database | Returning syntax |
+|---|---|
+| H2 2.x | `SELECT <cols> FROM FINAL TABLE (MERGE INTO ...)` |
+| PostgreSQL 9.5–16, CockroachDB, YugabyteDB | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE ... RETURNING <cols>` (PG 15–16 falls back from `MERGE` when a named constraint is present) |
+| PostgreSQL 17+ | `MERGE INTO ... RETURNING target_.<cols>` |
+| SQLite 3.35+ | `INSERT ... ON CONFLICT (<cols>) DO UPDATE ... RETURNING <cols>` |
+| SQL Server 2008+ | `SET NOCOUNT ON; DECLARE @sqlapp_out TABLE (...); MERGE ... OUTPUT INSERTED.<cols> INTO @sqlapp_out; SELECT <cols> FROM @sqlapp_out;` (trigger-safe) |
+| Firebird 4.0+, DuckDB 1.4+ | `MERGE INTO ... RETURNING <cols>` |
+| MariaDB 10.5+ | `INSERT ... ON DUPLICATE KEY UPDATE ... RETURNING <cols>` (single-unique-key tables only) |
+| Cloud Spanner | `INSERT OR UPDATE ... THEN RETURN <cols>` (primary-key match, non-key generated columns) |
+
+Dialects without native returning support for merge (MySQL, Oracle, Db2, HSQLDB,
+Informix, SAP HANA, Vertica, Sybase / SAP ASE, older versions) fail before DML
+with `WriteException.Reason.UNSUPPORTED`. Inputs must leave non-match-key
+generated properties `null` (`INVALID_INPUT` otherwise), and tables with no
+updateable non-key columns are refused (`UNSUPPORTED`) so existing rows always
+return a row. `batchMerge` executes one statement per input
+(`WriteStrategy.PER_ROW_GENERATED_KEYS`) to preserve 1:1 row correlation.
+
+Matched rows update mapped non-key writable columns by default. To change only
+selected properties, pass `WriteOptions.defaults().updateColumns("name")` to
+merge or batchMerge. Other mapped insertable values still participate in the
+INSERT branch. Unknown properties, keys, generated/computed columns and use on
+other operations are rejected. Unmapped columns are never updated. Missing
+required INSERT values are checked by the database, including defaults and
+triggers; the client does not infer insert eligibility from metadata.
 
 ### Insert only when absent
 
@@ -849,6 +1114,14 @@ per-input counts and diagnostics.
 | `builder(dataSource)` | Each call runs in its own transaction on a dedicated connection: commit on success, roll back on failure. The result outcome is `COMMITTED` |
 | `builder(connection)` | The caller's connection must have auto-commit disabled. The client never commits or rolls back, and the outcome is `PENDING`; after a failure the caller must roll back |
 | `SqlappJdbcSpring.builder(dataSource)` | Writes must run inside an active read-write Spring transaction of the same data source and stay `PENDING` until Spring ends it |
+
+Some drivers ignore `setAutoCommit(false)`, among them the Databricks JDBC driver:
+every statement then commits on its own, and a failed write could not be undone.
+When the connection still reports auto-commit after the client disabled it, entity
+writes, object trees, SQL updates and `useTransaction` fail with `UNSUPPORTED` before
+any SQL, with the outcome `NOT_REQUIRED`; reads are not affected. Spring cannot start
+a transaction on such a connection either, so writes there fail with
+`TRANSACTION_REQUIRED`.
 
 To run several operations in one transaction, use `inTransaction`, or
 `useTransaction` when the callback returns nothing:
@@ -899,14 +1172,37 @@ A failure raises `WriteException`. Its `getReason()` says why the write failed
 and, for an object write, its `getResult()` holds the entries executed before the
 failure and the transaction outcome.
 
+`WriteException.getTransactionOutcome()` also reports the state for SQL updates,
+generated-key updates, SQL batches, calls and transaction callbacks, even when
+there is no partial result. A failed rollback reports `UNKNOWN`; a cleanup failure
+after commit reports `COMMITTED`, while cleanup of a joined transaction reports
+`PENDING`. `NOT_REQUIRED` means the operation did not start a transaction that
+needed ending. These states depend on the database's transaction support; they
+do not make non-transactional DDL rollbackable.
+
+Inside an owned `inTransaction` callback a write exception from the callback's
+client initially reports
+`PENDING`. When the outer transaction ends, the same exception and the partial
+result returned by its `getResult()` are updated to the final state, including
+exceptions caught by the callback. Inspect them after the outer call returns or
+throws; previously obtained result snapshots remain unchanged. An external
+transaction owner's later commit or rollback is not observed by the client.
+Only failures originating in that scope are finalized; failures propagated from
+an independent client retain their own transaction outcome. This also finalizes
+the partial results of `ImportException`, `BulkInputException` and
+`TreeWriteException` originating in the callback's scope.
+Callback exceptions propagate unchanged. If rollback fails, their
+`getSuppressed()` includes a `WriteException` with reason `ROLLBACK_FAILED`,
+outcome `UNKNOWN` and the driver's rollback failure as its cause.
+
 When the client owns the connection and cannot confirm how its transaction
 ended (a failed rollback or commit, outcome `UNKNOWN`), it does not restore
 auto-commit, which would commit pending work; it aborts the connection with
 `Connection.abort`, so a pool evicts it, and releases it. It does the same when
 restoring auto-commit fails. A failure while
 restoring or releasing the connection after a completed write raises
-`CLEANUP_FAILED`, and `getResult()` keeps the outcome, for example
-`COMMITTED`.
+`CLEANUP_FAILED`, and `getTransactionOutcome()` keeps the outcome, for example
+`COMMITTED`; object writes also retain it in `getResult()`.
 
 ### Spring
 
@@ -957,8 +1253,10 @@ the parent with a `@DbChildren` collection, or with
 collection. When a child table has several foreign keys to the parent, name
 one with `@DbChildren(foreignKey = "fk_line_order")`. Each table may appear
 once in a tree, and every child type must be registered. Tree writes insert
-every column, so each tree type must map every writable column of its table
-except the foreign-key columns supplied by the parent. Identity columns and
+mapped columns and foreign-key columns supplied by the parent. Unmapped columns
+are omitted on insert and left unchanged on update. The database checks required
+values, defaults, triggers and constraints; a missing required value can fail the
+write and roll back an owned transaction. Identity columns and
 sequence-backed columns (`Column.setSequenceName`) are supported as generated
 values.
 
@@ -1076,6 +1374,15 @@ transaction is rolled back.
 
 ## Bulk input from Java
 
+File Import, Java bulk input and CSV Export settings accept a DB column name or
+a mapped Java property name. If a name identifies different columns in those two
+namespaces, the setting is refused; choose an unambiguous name or rename the Java
+property. This includes column selections, match keys, update columns, mapping
+targets and normalization rules. Ordinary entity writes continue to take Java
+property names only. File headers and named object-record fields keep DB-column
+precedence, with a property-name fallback, so exported column headers can be
+imported without ambiguity checks on their names.
+
 ```java
 ImportResult inserted = jdbc.bulkInto(Employee.class).from(employees).insert();
 ImportResult merged = jdbc.bulkInto(Employee.class).from(employeeStream)
@@ -1087,6 +1394,7 @@ entities. It shares File Import's route selection, native providers, staging,
 column/key rules and transaction handling. `insert()`, `update()` and `merge()`
 return aggregate results; no generated values or per-input results are returned,
 and input entities are not modified. Ordinary batch CRUD remains separate.
+A [statement limit](#statement-timeouts) switches native transfer to JDBC batches.
 Default columns are mapped writable non-generated columns. Select `columns(...)`
 to omit values and use database defaults on insert, or retain existing values on
 update. `keepIdentity()`, `matchKey(...)`, `updateColumns(...)`, `staging(...)` and
@@ -1153,6 +1461,40 @@ ImportResult result = jdbc.importFile(Path.of("products.csv"))
         .matchKey("code")
         .merge();
 ```
+
+### Multiple files and directories
+
+`importFiles(...)` and `importDirectory(...)` load multiple files into the same
+table with the same validation and single-transaction guarantees as `importFile`:
+
+```java
+ImportResult fromList = jdbc.importFiles(
+        Path.of("products_01.csv"), Path.of("products_02.csv"))
+        .into(Product.class)
+        .merge();
+
+ImportResult fromDir = jdbc.importDirectory(Path.of("products"))
+        .glob("*.csv")
+        .recursive()
+        .into(Product.class)
+        .merge();
+```
+
+- `importFiles(Path...)` and `importFiles(Collection<Path>)` read files in the
+  given order.
+- `importDirectory(Path)` reads direct child files by default, sorted ascending
+  by relative path. Use `recursive()` to include subdirectories and `glob(...)`
+  to filter files (patterns without `/` match file names; patterns with `/`
+  match paths relative to the directory). An empty directory or zero matching
+  files fails instead of silently writing nothing.
+- All files in one import must share the same `ImportFormat` (inferred from
+  extensions or set with `format(...)`). Tabular formats (`CSV`, `TSV`, `XLSX`,
+  `PARQUET`) must resolve to the same target column set across files, though
+  column order may differ; `JSONL` and `YAML` allow sparse per-record fields
+  across files.
+- All files are validated together before any write, including duplicate keys
+  across files, and applied in one transaction. `ImportReport.getFiles()` and
+  `ImportResult.getFiles()` list the processed files in order.
 
 ### JSONL and YAML records
 
@@ -1231,8 +1573,8 @@ validation and loading. Duplicate-key tracking still grows with distinct keys.
 jdbc.importFile(Path.of("products.parquet")).into(Product.class).merge();
 ```
 
-Add the optional `sqlapp-parquet` artifact; without it the import fails before it
-reads the file. `ImportFormat.PARQUET` selects the same reader explicitly. This adapts the shared
+Parquet support is included in core; no additional artifact is needed.
+`ImportFormat.PARQUET` selects the same reader explicitly. This adapts the shared
 flat Parquet Schema reader rather than duplicating its logical-type conversion.
 Field names provide the header, including for empty files. Mapping and ignored
 columns use the common Import settings. `charset(...)` is refused for Parquet;
@@ -1283,6 +1625,8 @@ ImportResult result = jdbc.importFile(Path.of("products.xlsx"))
   to the target date, time or timestamp. `dateFormat` and `numberFormat` apply to text cells only;
   offset-aware targets require text with an explicit offset. Excel's fictitious
   1900-02-29 is rejected. Character targets retain formatted date text.
+  A DATE target rejects cells with a non-midnight time instead of discarding it;
+  midnight cells can be imported as dates.
 - Missing and blank cells are NULL; explicit empty text remains an empty string.
   Missing trailing cells are padded to the header width, extra nonempty cells are
   errors, and completely blank data rows are skipped. Error row numbers refer to
@@ -1334,6 +1678,9 @@ files written by sqlapp, so write the path `C:\temp` as `C:\\temp`.
 
 The primary key is never updated. With another `matchKey`, a primary key in the file
 is used for new rows only. A type with a version property can only be inserted.
+File Import and Java bulk input require an explicit non-NULL version for each
+inserted row, even when the database column is nullable. Unlike entity insert,
+these input APIs do not initialize a null version to zero.
 
 ### Checking a file
 
@@ -1349,6 +1696,37 @@ rest of the file was not checked. The text of an error leaves the value out, bec
 it can be personal data; `ImportError.value()` has it. Foreign keys, other unique
 keys and `CHECK` constraints are checked by the database during the import.
 
+### Bean Validation and custom value validators
+
+By default, file import checks Schema constraints only (types, lengths,
+precision/scale, `NOT NULL`, and duplicate keys). To also evaluate Jakarta Bean
+Validation (3.x) annotations declared on the entity during the pre-write
+validation pass, pass `BeanValidation.defaults(...)` or
+`BeanValidation.of(validator, ...)` to `valueValidator(...)`:
+
+```java
+ImportResult result = jdbc.importFile(Path.of("products.csv"))
+        .into(Product.class)
+        .valueValidator(BeanValidation.defaults())
+        .merge();
+```
+
+- `jakarta.validation-api` is an optional dependency (`beanValidation` feature
+  variant) and is not required when `valueValidator(...)` is not used.
+- Only mapped properties present in the file (or record) are validated via
+  `Validator.validateValue(...)`, so omitted columns keep their existing values
+  on `update()` and database defaults on `insert()`.
+- Bean Validation runs only during the validation pass (never during the write
+  pass), and only for cells that passed Schema validation, avoiding duplicate
+  errors. Any violation prevents all writes and is reported as
+  `ImportError.Code.CONSTRAINT_VIOLATION` in `ImportReport`.
+- Class-level constraints, `@Valid` cascading and container-element constraints
+  on mapped columns are refused before reading rows; isolate import-only
+  constraints into a dedicated validation group when sharing an entity with web
+  DTOs.
+- Implement `ImportValueValidator` directly for custom non-Jakarta validation
+  rules.
+
 ### Staging table
 
 Large merges are faster through a staging table. `staging(...)` selects this:
@@ -1360,7 +1738,8 @@ Large merges are faster through a staging table. `staging(...)` selects this:
 | `NONE` | No staging table |
 
 The staging table is loaded with the direct load of the database, or else with JDBC
-batches that are committed after `stagingCommitRows(n)` rows, 10,000 by default. The
+batches that are committed after `stagingCommitRows(n)` rows, 10,000 by default. A
+[statement limit](#statement-timeouts) always selects the JDBC batches. The
 target is changed in one transaction after that. Inside `inTransaction` and Spring
 transactions nothing is committed in between. Oracle then refuses to create a
 staging table, because its DDL commits.
@@ -1472,7 +1851,7 @@ key. `getSql()` has no bind values, but it has the literals written into the SQL
 
 The client logs the SQL of queries, counts, updates, calls, `find` and object writes
 before it runs, at `DEBUG` with the Log4j 2 API and the logger
-`com.sqlapp.jdbc.client.SqlappJdbcClient`. A batch logs its SQL once. Tree writes,
+`dev.sqlapp.jdbc.client.SqlappJdbcClient`. A batch logs its SQL once. Tree writes,
 tree sessions, bulk input and file imports are not logged.
 
 Bind values are not logged, because they can be passwords or personal data. To log
