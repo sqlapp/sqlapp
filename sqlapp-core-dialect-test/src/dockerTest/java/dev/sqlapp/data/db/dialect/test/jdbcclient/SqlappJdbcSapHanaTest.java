@@ -69,7 +69,7 @@ import com.zaxxer.hikari.HikariDataSource;
  * </ul>
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class SqlappJdbcSapHanaTest implements TransactionAndVersionTests, AuditValueTests {
+class SqlappJdbcSapHanaTest implements TransactionAndVersionTests, AuditValueTests, StreamingRetrievalTests {
 
 	/** TIMESTAMP always has 7 fractional digits. */
 	@Override

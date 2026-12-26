@@ -164,7 +164,7 @@
   "docs/development/partition-intervals.md": "f14c547f4fa6fed38b0bb498f8fc47af6e02174d19d1a07e24c37687d95f5fcf",
   "docs/development/partition-mysql.md": "33bef9b1fe36901766b2d9121d18ac89b64c917b081c561485d03112abb2ab9b",
   "docs/development/partition-retirement.md": "7c333b77b1a7564b0f384c32be839575835e82e0ff5e50b012b97095c4d5a52d",
-  "docs/data/sqlapp-jdbc.md": "ef1a1763d12c22766bc73baf8dd22503a0e960538f7afbcadb445ecaa9ccdcf6",
+  "docs/data/sqlapp-jdbc.md": "d38908f73842043b9e19f3bc765d7c96a1a0878c3e20cf9ff7e61034350776ec",
   "docs/getting-started/why-sqlapp.md": "bb020689df310be882ab73e7c4c7e90c6d919d6556bd40903a568f79fbe25c92",
   "docs/getting-started/cookbook.md": "de11085667d38827c4484f87f8077d05a71d9742038e5714e9cf4d662aa48121",
   "docs/gradle-plugin/java-schema.md": "665ef8ddee80d6d9b9caec4adffc87cbdc150af89098366cdc9a144c2a49e43e",

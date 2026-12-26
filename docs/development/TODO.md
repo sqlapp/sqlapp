@@ -653,8 +653,12 @@ Open:
 - [ ] Verify and enable `getNativeUpsertStrategy()` / `getCountSqlSyntax()` for
   remaining MERGE-capable dialects (Sybase / SAP ASE, Vertica, Spanner,
   Databricks, Db2 for i / z/OS).
-- [ ] Verify streaming retrieval modes and measure large-result memory usage on
-  newly added databases beyond the initial four server dialects.
+- [x] Verify streaming retrieval modes and measure large-result memory usage on
+  newly added databases beyond the initial four server dialects. Done 2026-12-26
+  (`StreamingRetrievalTests`): streaming 64,000 rows (about 15 MiB) kept less than
+  1 MiB of heap on every opt-in Docker database, SQLite and DuckDB, against about
+  20 MiB for `list()`. The profiles of the other drivers are unchanged; see
+  [Streaming](../data/sqlapp-jdbc.md#streaming).
 - [x] Automatic `count()` for CTEs (`WITH ...`). Done 2026-12-26: the WITH clause
   stays before the count and only the main query is wrapped; `/*%count*/` marks the
   main query when the clause cannot be parsed, and data-changing CTEs are refused

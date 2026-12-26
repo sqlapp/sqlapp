@@ -672,9 +672,16 @@ Known driver prerequisites are checked before execution, without SQL. Use
 | Oracle | Forward-only fetch |
 | H2, HSQLDB, others | Lazy mapping; bounded driver buffering is not certified |
 
-These modes follow driver documentation. Streamed results are tested with H2,
-HSQLDB, PostgreSQL 17, MySQL 8.4 (cursor fetch), Oracle 23ai and SQL Server 2022;
-the driver's memory use is not measured.
+These modes follow driver documentation. Streamed results are tested with H2 and
+HSQLDB, and the heap in use while a stream is open was measured on 2026-12-26
+(`StreamingRetrievalTests`). The measurement streamed 64,000 rows, about 15 MiB,
+with a fetch size of 500, on PostgreSQL 17, MySQL 8.4 (cursor fetch), TiDB,
+MariaDB 11.8, CockroachDB 25.4, YugabyteDB, Oracle 23ai, SQL Server 2022,
+Db2 11.5, Firebird 5.0, Informix 14.10, SAP HANA 2.0, SQLite and DuckDB. After
+the first 1,000 rows, every one of them kept less than 1 MiB, against about
+20 MiB for `list()` of the same rows. For the drivers in the "others" row this
+is a measurement of that driver version and configuration, not a documented
+guarantee, so `boundedBufferingVerified()` stays `false` for them.
 
 ## Writing objects
 

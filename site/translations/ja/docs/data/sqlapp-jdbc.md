@@ -609,8 +609,14 @@ try (Stream<EmployeeSummary> rows = jdbc.sqlResource("employee/search.sql")
 | Oracle | 前方専用フェッチ |
 | H2、HSQLDB、その他 | 遅延マッピング。ドライバー側のバッファ量の上限は保証しない |
 
-これらのモードはドライバーのドキュメントに従っています。ストリーミングの結果は、H2、HSQLDB、PostgreSQL 17、
-MySQL 8.4（カーソルフェッチ）、Oracle 23ai、SQL Server 2022でテストしています。ドライバーのメモリ使用量は測定していません。
+これらのモードはドライバーのドキュメントに従っています。ストリーミングの結果はH2とHSQLDBでテストしています。
+さらに2026-12-26に、ストリームを開いている間のヒープ使用量を測定しました（`StreamingRetrievalTests`）。
+約15 MiBの64,000行をフェッチサイズ500で、PostgreSQL 17、MySQL 8.4（カーソルフェッチ）、TiDB、
+MariaDB 11.8、CockroachDB 25.4、YugabyteDB、Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、
+Informix 14.10、SAP HANA 2.0、SQLite、DuckDBでストリーミングしました。最初の1,000行を読んだ時点で、
+どのDBもヒープ使用量は1 MiB未満でした。同じ行を `list()` で読むと約20 MiBです。「その他」の行のドライバーについては、
+これはそのドライバーのバージョンと設定での測定値であり、ドキュメントで保証された性質ではありません。そのため
+`boundedBufferingVerified()` は `false` のままです。
 
 ## オブジェクトの書き込み {#writing-objects}
 
