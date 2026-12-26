@@ -38,5 +38,11 @@ public enum TransactionOutcome {
 	 * The client owned the transaction but commit or rollback failed, so the final
 	 * state is unknown.
 	 */
-	UNKNOWN
+	UNKNOWN,
+	/**
+	 * The driver kept auto-commit enabled and the client was explicitly opted into
+	 * non-atomic writes ({@link SqlappJdbcClient.Builder#allowNonAtomicWrites});
+	 * each statement committed on its own without a transaction or rollback.
+	 */
+	AUTO_COMMITTED
 }

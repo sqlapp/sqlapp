@@ -114,6 +114,7 @@ public final class SqlappJdbcClient {
 	final SqlTextCache textNodes;
 	private final ExceptionTranslator exceptionTranslator;
 	private final SqlLog sqlLog;
+	private final boolean allowNonAtomicWrites;
 	private final Map<Class<?>, EntityBinding> bindings;
 	private final ConcurrentMap<Class<?>, EntityBinding> bindingLookup;
 	private final EntityWriter writer;
@@ -140,6 +141,7 @@ public final class SqlappJdbcClient {
 		this.textNodes = parent.textNodes;
 		this.exceptionTranslator = parent.exceptionTranslator;
 		this.sqlLog = parent.sqlLog;
+		this.allowNonAtomicWrites = parent.allowNonAtomicWrites;
 		this.bindings = parent.bindings;
 		this.bindingLookup = parent.bindingLookup;
 		this.writer = parent.writer;
@@ -168,6 +170,7 @@ public final class SqlappJdbcClient {
 		this.auditValues = new AuditValues(builder.auditClock, builder.auditActorProvider, builder.converters);
 		this.exceptionTranslator = builder.exceptionTranslator;
 		this.sqlLog = new SqlLog(builder.logParameterValues);
+		this.allowNonAtomicWrites = builder.allowNonAtomicWrites;
 		final List<Table> tables = !builder.schemaConfigured && !builder.mappings.isEmpty() ? withConnection(
 				"schema metadata",
 				lease -> EntitySchemaMetadata.read(lease.connection(), dialect(lease), builder.mappings.values()))
@@ -498,6 +501,7 @@ public final class SqlappJdbcClient {
 		Throwable failure = null;
 		R value = null;
 		TransactionOutcome outcome = TransactionOutcome.NOT_REQUIRED;
+		boolean nonAtomic = false;
 		try {
 			final Connection connection = lease.connection();
 			final boolean autoCommit = connection.getAutoCommit();
@@ -528,15 +532,20 @@ public final class SqlappJdbcClient {
 				connection.setAutoCommit(false);
 				restoreAutoCommit = true;
 				if (connection.getAutoCommit()) {
-					throw new WriteException(KEEPS_AUTO_COMMIT, WriteException.Reason.UNSUPPORTED, null, null);
+					if (callback || !allowNonAtomicWrites) {
+						throw new WriteException(KEEPS_AUTO_COMMIT, WriteException.Reason.UNSUPPORTED, null, null);
+					}
+					restoreAutoCommit = false;
+					nonAtomic = true;
+				} else {
+					started = true;
 				}
-				started = true;
 			}
 			working = true;
-			outcome = TransactionOutcome.PENDING;
+			outcome = nonAtomic ? TransactionOutcome.AUTO_COMMITTED : TransactionOutcome.PENDING;
 			value = work.apply(lease, scope);
 			working = false;
-			if (owns) {
+			if (owns && !nonAtomic) {
 				if (scope.failure() != null) {
 					throw new WriteException(
 							"A write in the transaction failed, but the callback caught the failure: "
@@ -1158,6 +1167,8 @@ public final class SqlappJdbcClient {
 		boolean committing = false;
 		// False while nothing that a rollback must end has started.
 		boolean transactional = true;
+		boolean nonAtomic = false;
+		boolean executed = false;
 		Throwable failure = null;
 		WriteResult<T> completed = null;
 		try {
@@ -1173,18 +1184,24 @@ public final class SqlappJdbcClient {
 				restoreAutoCommit = true;
 				if (connection.getAutoCommit()) {
 					transactional = false;
-					throw new EntityWriter.WriteFailure(WriteException.Reason.UNSUPPORTED, KEEPS_AUTO_COMMIT, null);
+					if (!allowNonAtomicWrites) {
+						throw new EntityWriter.WriteFailure(WriteException.Reason.UNSUPPORTED, KEEPS_AUTO_COMMIT, null);
+					}
+					restoreAutoCommit = false;
+					nonAtomic = true;
 				}
 			}
 			// Inside the transaction, on the calling thread, before any SQL.
 			final AuditValues.Capture audit = auditValues.capture(binding, operation, inputs);
+			executed = true;
 			writer.execute(run, connection, dialect(lease), inputs, options, updateProperties, audit,
 					owns || lease instanceof TransactionScope);
-			if (owns) {
+			if (owns && !nonAtomic) {
 				committing = true;
 				connection.commit();
 			}
-			completed = run.result(owns ? TransactionOutcome.COMMITTED : TransactionOutcome.PENDING);
+			completed = run.result(nonAtomic ? TransactionOutcome.AUTO_COMMITTED
+					: owns ? TransactionOutcome.COMMITTED : TransactionOutcome.PENDING);
 		} catch (final SQLException | RuntimeException e) {
 			if (committing) {
 				unconfirmed = true;
@@ -1197,7 +1214,9 @@ public final class SqlappJdbcClient {
 						: e instanceof MappingException ? WriteException.Reason.INVALID_INPUT
 								: WriteException.Reason.EXECUTION_FAILED;
 				final TransactionOutcome outcome = owns
-						? transactional ? rollback(lease, e) : TransactionOutcome.NOT_REQUIRED
+						? transactional ? rollback(lease, e)
+								: nonAtomic && executed ? TransactionOutcome.AUTO_COMMITTED
+										: TransactionOutcome.NOT_REQUIRED
 						: reason == WriteException.Reason.TRANSACTION_REQUIRED ? TransactionOutcome.NOT_REQUIRED
 								: TransactionOutcome.PENDING;
 				// An unrestored session setting makes the connection unsafe to reuse.
@@ -1304,7 +1323,8 @@ public final class SqlappJdbcClient {
 	 */
 	static final String KEEPS_AUTO_COMMIT = "The connection keeps auto-commit enabled after setAutoCommit(false),"
 			+ " so every statement would commit on its own and a failed write could not be undone; writes are"
-			+ " refused on this database";
+			+ " refused on this database (set Builder.allowNonAtomicWrites(true) to allow non-atomic entity and SQL"
+			+ " writes)";
 
 	static TransactionOutcome rollback(final ConnectionProvider.ConnectionLease lease, final Throwable failure) {
 		try {
@@ -1530,6 +1550,7 @@ public final class SqlappJdbcClient {
 		private java.time.Clock auditClock = java.time.Clock.systemDefaultZone();
 		private java.util.function.Supplier<?> auditActorProvider;
 		private boolean logParameterValues;
+		private boolean allowNonAtomicWrites;
 		private boolean schemaConfigured;
 		private final List<Table> tables = new ArrayList<>();
 		private final Map<Class<?>, EntityMapping<?>> mappings = new LinkedHashMap<>();
@@ -1663,6 +1684,19 @@ public final class SqlappJdbcClient {
 		 */
 		public Builder logParameterValues(final boolean logParameterValues) {
 			this.logParameterValues = logParameterValues;
+			return this;
+		}
+
+		/**
+		 * Explicitly allows entity writes and standalone SQL updates to proceed when
+		 * the JDBC driver ignores {@code setAutoCommit(false)} (for example
+		 * Databricks). Every statement then commits on its own and reports
+		 * {@link TransactionOutcome#AUTO_COMMITTED} without commit or rollback.
+		 * {@link SqlappJdbcClient#inTransaction}, {@link SqlappJdbcClient#useTransaction}
+		 * and multi-table tree writes remain refused. Defaults to {@code false}.
+		 */
+		public Builder allowNonAtomicWrites(final boolean allowNonAtomicWrites) {
+			this.allowNonAtomicWrites = allowNonAtomicWrites;
 			return this;
 		}
 

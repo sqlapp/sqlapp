@@ -116,4 +116,35 @@ class AutoCommitIgnoredH2Test {
 	void readsStillWork() throws Exception {
 		assertEquals(0L, jdbc.sql("SELECT COUNT(*) FROM \"employee\"").query(Long.class).single());
 	}
+
+	@Test
+	void allowNonAtomicWritesPermitsEntityAndSqlWritesWithAutoCommittedOutcome() throws Exception {
+		final var optIn = SqlappJdbcClient.builder(database).schema(WriteFixture.catalog()).schema(TreeFixture.catalog())
+				.register(Employee.class, Order.class, OrderDetail.class, DetailNote.class)
+				.allowNonAtomicWrites(true).build();
+		final WriteResult<Employee> inserted = optIn.batchInsert(List.of(employee("A"), employee("B")));
+		assertEquals(TransactionOutcome.AUTO_COMMITTED, inserted.getTransactionOutcome());
+		assertEquals(2, inserted.getEntries().size());
+		assertTrue(database.events.stream().noneMatch("commit"::equals), database.events.toString());
+		assertTrue(database.events.stream().noneMatch("rollback"::equals), database.events.toString());
+
+		final long deleted = optIn.sql("DELETE FROM \"employee\" WHERE \"code\" = /*code*/''").param("code", "A")
+				.update();
+		assertEquals(1L, deleted);
+
+		// Explicit transaction callbacks and multi-table tree writes remain refused.
+		database.preparedSql.clear();
+		assertRefused(assertThrows(WriteException.class,
+				() -> optIn.useTransaction(tx -> tx.insert(employee("C")))));
+		assertRefused(assertThrows(TreeWriteException.class,
+				() -> optIn.insertTree(new Order("alice", new OrderDetail("pen", 1)))));
+
+		// A failed write reports AUTO_COMMITTED (never ROLLED_BACK) and does not call rollback.
+		final WriteException duplicate = assertThrows(WriteException.class,
+				() -> optIn.insert(employee("B")));
+		assertEquals(WriteException.Reason.EXECUTION_FAILED, duplicate.getReason());
+		assertEquals(TransactionOutcome.AUTO_COMMITTED, duplicate.getResult().getTransactionOutcome());
+		assertTrue(database.events.stream().noneMatch("rollback"::equals), database.events.toString());
+		assertEquals(1L, count("employee"));
+	}
 }

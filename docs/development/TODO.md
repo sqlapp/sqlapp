@@ -92,8 +92,10 @@ Public API and module boundaries:
   checked). Repeat the comparison of
   [the import parser settings](sqlapp-jdbc-file-import.md#parser-settings) on random
   inputs before switching, because the sqlapp-jdbc import relies on its error cases.
-- [ ] Make `Converters.getDefault()` (175 callers) immutable and pass custom
-  instances explicitly; replace the static `DefaultSqlExecutor.setInstance`.
+- [ ] Make `Converters.getDefault()` (175 callers) immutable and replace the
+  static `DefaultSqlExecutor.setInstance`, only together with an explicit
+  cross-cutting configuration mechanism (maintainer intentionally supports
+  cross-cutting customization).
 
 Cleanup and investigation:
 
@@ -336,7 +338,8 @@ Design improvements (incompatible), medium priority:
   (`dev.sqlapp.util`), exceptions (including `ClickHouseModelPublicationException`
   details) and MVEL compiled-expression handles stay `Serializable`.
 - [ ] Mutable static state: `MvelUtils`, `CommandDefaultUtils` and
-  `HtmlUtils.setLocale`.
+  `HtmlUtils.setLocale` (only change together with a cross-cutting
+  configuration mechanism, same as `Converters.getDefault()`).
 
 Waiting for verification by execution (high priority):
 
@@ -690,5 +693,9 @@ Open:
   statements that committed on their own. Done 2026-12-26: `UNSUPPORTED` before any
   SQL for entity, tree, SQL-update and `useTransaction` writes
   (`AutoCommitIgnoredH2Test`, `DatabricksJdbcWriteIntegrationTest`).
-- [ ] Consider an explicit opt-in for non-atomic writes on databases without
-  transactions, such as Databricks, if users need sqlapp-jdbc writes there.
+- [x] Explicit opt-in for non-atomic writes on databases without transactions
+  (2026-12-26, `AutoCommitIgnoredH2Test`): `SqlappJdbcClient.Builder.allowNonAtomicWrites(true)`
+  (default `false`) allows entity writes and standalone SQL updates when the
+  driver ignores `setAutoCommit(false)`, reporting
+  `TransactionOutcome.AUTO_COMMITTED` without calling `commit()` or `rollback()`.
+  `inTransaction`, `useTransaction` and multi-table tree writes remain refused.
