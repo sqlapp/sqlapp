@@ -12,11 +12,12 @@ Row purge never deletes by default. A policy deletes only with
 `ROW_DELETE`. Without both, the plan and the apply only report the rows that
 would be deleted.
 
-Supported databases: PostgreSQL 10 and later, MySQL 8.0 and later, MariaDB
+Supported databases: PostgreSQL 10 and later, MySQL 8.0 and later, Aurora
+MySQL 3.x and 8.4 (assumed to behave as MySQL, not verified on Aurora), MariaDB
 10.5 and later, Oracle Database 18c and later, SQL Server 2016 SP1 and later,
 Db2 LUW 11.5 and later, SAP HANA 2.0 and later (each with regular and
 partitioned tables) and H2 2.x (tests and embedded use). Other databases,
-including CockroachDB, Aurora MySQL, YugabyteDB and Informix, are reported as
+including CockroachDB, YugabyteDB and Informix, are reported as
 `UNSUPPORTED`. The design, including the databases planned next, is in
 [row purge maintenance](../development/row-purge-maintenance.md).
 

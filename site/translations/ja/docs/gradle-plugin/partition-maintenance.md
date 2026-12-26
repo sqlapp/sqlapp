@@ -384,7 +384,7 @@ MySQL 8.0 以降で、パーティションの計画と作成、期限切れの�
 - 切り離しの文は 1 つずつコミットします。途中で止まった切り離しは、パーティションがあるのにその名前の表を残します。これは保留中（`DETACH_PENDING`）として報告し、それが終わるまでほかは切り離しません。`finalizePending: true` と `PARTITION_FINALIZE` の許可があれば、次の実行が実行の記録から、まだ済んでいない段階だけを実行して完了させます。
 - `ARCHIVE` は切り離した表を `RENAME TABLE` で移し、`DROP` は `DROP TABLE` で削除します。ビューが使う表は移動も削除もせず、トリガーのある表は移動しません。
 - 期限切れには、パーティションと切り離した表を示す InnoDB の `TABLE_ID` を読むための `PROCESS` 権限と、データベースへの `LOCK TABLES` と `CREATE` が必要です。データベース名、表名、パーティション名は英字、数字、`_`、`$` だけにしてください。
-- Aurora MySQL は有効にしていません。
+- Aurora MySQL も、MySQL と同じに動くという仮定のもとで同じ実装を使います。Aurora では確認していません。[Aurora MySQL の README](../../sqlapp-core-aurora-mysql/README.md#partition-maintenance-and-row-purge-assumed-mysql-behavior) を参照してください。
 
 設計は [partition-mysql.md](../development/partition-mysql.md) にあります。
 

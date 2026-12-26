@@ -231,8 +231,9 @@ a check constraint.
   `ALTER TABLE ... CONVERT PARTITION ... TO TABLE` (10.7 and later), a real
   detach. It stays disabled until it is
   designed on its own.
-- Aurora MySQL stays disabled: it cannot be tested here, as with Aurora
-  PostgreSQL.
+- Aurora MySQL inherits this implementation unchanged, on the assumption that
+  it behaves as MySQL (adopted 2026-12-26, not verified on Aurora). See the
+  [Aurora MySQL README](../../sqlapp-core-aurora-mysql/README.md#partition-maintenance-and-row-purge-assumed-mysql-behavior).
 
 ## Implementation places
 

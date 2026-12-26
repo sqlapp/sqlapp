@@ -150,6 +150,44 @@ objects, users, grants, plugins or storage options on Aurora.
 AWS resource management, IAM authentication, failover/retry, Serverless behavior,
 and cluster/parameter provisioning are outside this dialect's scope.
 
+## Partition maintenance and row purge (assumed MySQL behavior)
+
+Partition maintenance (`MySqlPartitionDdlFactory`, `MySqlPartitionInspector`,
+`MySqlPartitionApplySupport`), its session operations
+(`MySqlRowPurgeSessionSupport`) and row purge (`MySqlRowPurgeSupport`) are
+inherited from MySQL 8.0 / 8.4 unchanged. They are enabled on the
+**assumption** that Aurora MySQL behaves as MySQL for them; that assumption
+was adopted on 2026-12-26 and has not been checked on Aurora. Earlier versions
+returned `null` and reported these operations as unsupported.
+
+The assumption covers, without verification:
+
+- the InnoDB partition catalog (`information_schema.PARTITIONS`,
+  `INNODB_TABLES`) and atomic DDL for `ADD`, `REORGANIZE`, `EXCHANGE` and
+  `DROP PARTITION`;
+- `GET_LOCK` / `RELEASE_LOCK` as the run lock, and the session variables
+  `lock_wait_timeout`, `max_execution_time` and `innodb_lock_wait_timeout`;
+- `DELETE ... LIMIT` batches and the binary log check of row purge
+  (`log_bin`, `sql_log_bin`, `binlog_format`; Aurora has the binary log off
+  unless the cluster parameter group turns it on);
+- the privileges the MySQL checks expect, such as `PROCESS` for expiry.
+
+Points that are known to differ from a single MySQL server and are not
+handled specially:
+
+- The database identity is `@@server_uuid`, which belongs to the instance.
+  After a failover the writer can report a different identity, so run records
+  and approved plans of the old writer may no longer match.
+- `GET_LOCK` is held by the instance that the session is connected to.
+  Connect through the cluster (writer) endpoint; reader instances cannot
+  write.
+- Aurora replicas share storage and do not replay the binary log, so the
+  `binlog_format` safeguard only concerns binary log replicas outside the
+  cluster.
+
+Before production use, run the MySQL partition maintenance and row purge
+docker tests against an Aurora cluster, or confirm the points above.
+
 ## Validation
 
 ```shell
@@ -207,7 +245,8 @@ No external database is used by unit tests. Actual Aurora qualification remains
 required for Aurora-specific catalog differences, permissions, privileged objects,
 grants and service restrictions. Positive Aurora identification is covered by
 mock JDBC unit tests; upstream containers cannot verify the AWS variable itself.
-No real-service compatibility is claimed.
+No real-service compatibility is claimed. Partition maintenance and row purge
+are enabled on an unverified assumption of MySQL behavior; see above.
 
 AWS version reference:
 https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraMySQL.Updates.Versions.html

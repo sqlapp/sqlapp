@@ -664,7 +664,9 @@ Other keys, several key columns and subpartitions are `UNSUPPORTED_KEY`.
   names partitions and detached tables, and `LOCK TABLES` and `CREATE` on the
   database. Database, table and partition names must be letters, digits, `_`
   and `$`.
-- Aurora MySQL is not enabled.
+- Aurora MySQL uses the same implementation, on the assumption that it
+  behaves as MySQL. This has not been verified on Aurora; see the
+  [Aurora MySQL README](../../sqlapp-core-aurora-mysql/README.md#partition-maintenance-and-row-purge-assumed-mysql-behavior).
 
 The design is in [partition-mysql.md](../development/partition-mysql.md).
 

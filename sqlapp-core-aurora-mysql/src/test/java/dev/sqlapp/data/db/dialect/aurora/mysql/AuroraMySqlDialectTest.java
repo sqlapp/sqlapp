@@ -8,6 +8,11 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.dialect.*;
 import dev.sqlapp.data.db.dialect.aurora.mysql.resolver.AuroraMySqlDialectResolver;
 import dev.sqlapp.data.db.dialect.mysql.bulk.*;
+import dev.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionApplySupport;
+import dev.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionDdlFactory;
+import dev.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionInspector;
+import dev.sqlapp.data.db.dialect.mysql.purge.MySqlRowPurgeSessionSupport;
+import dev.sqlapp.data.db.dialect.mysql.purge.MySqlRowPurgeSupport;
 import dev.sqlapp.jdbc.bulk.*;
 import dev.sqlapp.jdbc.snapshot.*;
 import dev.sqlapp.data.schemas.Table;
@@ -145,20 +150,23 @@ class AuroraMySqlDialectTest {
 		}
 	}
 
+	/** Maintenance is inherited from MySQL on the assumption that Aurora behaves alike. */
 	@Test
-	void disablesPartitionMaintenanceSpiUntilVerified() {
+	void inheritsMySqlPartitionMaintenance() {
 		for (Dialect dialect : List.of(new AuroraMySql80(), new AuroraMySql84())) {
-			assertNull(dialect.createPartitionDdlFactory(), dialect.toString());
-			assertNull(dialect.createPartitionInspector(), dialect.toString());
-			assertNull(dialect.createPartitionApplySupport(), dialect.toString());
+			assertInstanceOf(MySqlPartitionDdlFactory.class, dialect.createPartitionDdlFactory(), dialect.toString());
+			assertInstanceOf(MySqlPartitionInspector.class, dialect.createPartitionInspector(), dialect.toString());
+			assertInstanceOf(MySqlPartitionApplySupport.class, dialect.createPartitionApplySupport(),
+					dialect.toString());
 		}
 	}
 
 	@Test
-	void disablesRowPurgeAndMaintenanceSessionsUntilVerified() {
+	void inheritsMySqlRowPurgeAndMaintenanceSessions() {
 		for (Dialect dialect : List.of(new AuroraMySql80(), new AuroraMySql84())) {
-			assertNull(dialect.createRowPurgeSupport(), dialect.toString());
-			assertNull(dialect.createMaintenanceSessionSupport(), dialect.toString());
+			assertInstanceOf(MySqlRowPurgeSupport.class, dialect.createRowPurgeSupport(), dialect.toString());
+			assertInstanceOf(MySqlRowPurgeSessionSupport.class, dialect.createMaintenanceSessionSupport(),
+					dialect.toString());
 		}
 	}
 }

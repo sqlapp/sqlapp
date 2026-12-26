@@ -125,7 +125,7 @@ ALTER TABLE shop.orders LOCK=SHARED,
 
 - MySQL 8.0 以降（`MySql800` 以降）：アトミックな DDL とデータディクショナリが必要なので、5.7 は理由を付けて拒否します。テストは 8.0（最新）、8.4、9.x で行います。
 - MariaDB は別の方言で、本物の切り離しである `ALTER TABLE ... CONVERT PARTITION ... TO TABLE`（10.7 以降）を持ちます。別に設計するまで無効のままです。
-- Aurora MySQL は、Aurora PostgreSQL と同じくここではテストできないので無効のままです。
+- Aurora MySQL は、MySQL と同じに動くという仮定のもとで、この実装をそのまま継承します（2026-12-26 に採用し、Aurora では未確認）。[Aurora MySQL の README](../../sqlapp-core-aurora-mysql/README.md#partition-maintenance-and-row-purge-assumed-mysql-behavior) を参照してください。
 
 ## 実装場所 {#implementation-places}
 

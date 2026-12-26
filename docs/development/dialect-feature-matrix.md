@@ -40,7 +40,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Db2 for z/OS | 20 | 0 | 24 | 6 | 0 |
 | Db2 for i | 20 | 0 | 20 | 10 | 0 |
 | MySQL | 33 | 1 | 4 | 12 | 0 |
-| Aurora MySQL | 22 | 6 | 11 | 11 | 0 |
+| Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 29 | 5 | 5 | 11 | 0 |
 | TiDB | 24 | 5 | 6 | 15 | 0 |
 | OceanBase (MySQL) | 25 | 6 | 9 | 10 | 0 |
@@ -278,7 +278,7 @@ On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of rol
 | Db2 for z/OS | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
 | Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
 | MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
-| Aurora MySQL | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| Aurora MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | MariaDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | TiDB | OK | OK | TODO | TODO | TODO | OK | OK | N/A | TODO |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | TODO |
@@ -299,7 +299,7 @@ On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of rol
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
 
-`—`: not needed, because the dialect detaches a partition first and then drops the table. PostgreSQL and its derived dialects except YugabyteDB also offer `DETACH ... CONCURRENTLY`. ClickHouse and Vertica create partitions on insert. Aurora MySQL turns the inherited MySQL maintenance off on purpose. TiDB supports range creation, default splitting and direct expiry with a stable cluster identity and non-nullable lowest key; see its module README. OceanBase supports creating and directly dropping partitions only.
+`—`: not needed, because the dialect detaches a partition first and then drops the table. PostgreSQL and its derived dialects except YugabyteDB also offer `DETACH ... CONCURRENTLY`. ClickHouse and Vertica create partitions on insert. Aurora MySQL inherits the MySQL partition maintenance and row purge on the assumption that it behaves as MySQL; this is not verified on Aurora. TiDB supports range creation, default splitting and direct expiry with a stable cluster identity and non-nullable lowest key; see its module README. OceanBase supports creating and directly dropping partitions only.
 
 ## SQL operations and transactions
 

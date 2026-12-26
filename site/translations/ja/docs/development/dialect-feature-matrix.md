@@ -40,7 +40,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Db2 for z/OS | 20 | 0 | 24 | 6 | 0 |
 | Db2 for i | 20 | 0 | 20 | 10 | 0 |
 | MySQL | 33 | 1 | 4 | 12 | 0 |
-| Aurora MySQL | 22 | 6 | 11 | 11 | 0 |
+| Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 29 | 5 | 5 | 11 | 0 |
 | TiDB | 24 | 5 | 6 | 15 | 0 |
 | OceanBase (MySQL) | 25 | 6 | 9 | 10 | 0 |
@@ -278,7 +278,7 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 | Db2 for z/OS | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
 | Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
 | MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
-| Aurora MySQL | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| Aurora MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | MariaDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | TiDB | OK | OK | TODO | TODO | TODO | OK | OK | N/A | TODO |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | TODO |
@@ -299,7 +299,7 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
 
-`—`: パーティションを切り離してから表を削除する方式のため不要です。PostgreSQL と、YugabyteDB を除く派生 Dialect は `DETACH ... CONCURRENTLY` にも対応します。ClickHouse と Vertica は INSERT 時にパーティションが自動作成されます。Aurora MySQL は、継承した MySQL の保守機能を意図的に無効にしています。TiDB は範囲作成、デフォルト分割、直接期限切れ削除に対応し、安定したクラスター識別子と最下位キーの非 NULL 条件が必要です。モジュール README を参照してください。OceanBase が対応するのは作成と直接削除だけです。
+`—`: パーティションを切り離してから表を削除する方式のため不要です。PostgreSQL と、YugabyteDB を除く派生 Dialect は `DETACH ... CONCURRENTLY` にも対応します。ClickHouse と Vertica は INSERT 時にパーティションが自動作成されます。Aurora MySQL は、MySQL と同じに動くという仮定のもとで、MySQL のパーティション保守と行パージを継承します。Aurora では確認していません。TiDB は範囲作成、デフォルト分割、直接期限切れ削除に対応し、安定したクラスター識別子と最下位キーの非 NULL 条件が必要です。モジュール README を参照してください。OceanBase が対応するのは作成と直接削除だけです。
 
 ## SQL 操作とトランザクション {#sql-operations-and-transactions}
 

@@ -10,9 +10,9 @@
 適用が削除するのは `allowedOperations` に `ROW_DELETE` がある場合だけです。両方がそろわなければ、
 計画も適用も、削除される行を報告するだけです。
 
-対応するデータベース: PostgreSQL 10 以降、MySQL 8.0 以降、MariaDB 10.5 以降、Oracle Database 18c 以降、
+対応するデータベース: PostgreSQL 10 以降、MySQL 8.0 以降、Aurora MySQL 3.x と 8.4(MySQL と同じに動くと仮定。Aurora では未確認)、MariaDB 10.5 以降、Oracle Database 18c 以降、
 SQL Server 2016 SP1 以降、Db2 LUW 11.5 以降、SAP HANA 2.0 以降(いずれも通常の表とパーティション表)と
-H2 2.x(テストと組み込み用)。CockroachDB、Aurora MySQL、YugabyteDB、Informix を含むほかのデータベースは
+H2 2.x(テストと組み込み用)。CockroachDB、YugabyteDB、Informix を含むほかのデータベースは
 `UNSUPPORTED` と報告します。次に対応する予定のデータベースを含む設計は
 [行パージのメンテナンス](../development/row-purge-maintenance.md)にあります。
 

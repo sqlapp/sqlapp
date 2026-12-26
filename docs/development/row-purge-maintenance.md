@@ -570,7 +570,8 @@ with representative indexes, data distributions, and execution plans.
 | **Informix** | Not supported (`createRowPurgeSupport()` returns `null`): its `DELETE` has no row limit, `FIRST` is rejected in an `IN` subquery (error -944), and a temporary-table strategy needs two statements per batch | — | — |
 | **H2** (test/embedded, implemented) | `DELETE FROM s.t WHERE <pred> FETCH FIRST ? ROWS ONLY` | In-JVM cooperative lock | Not supported (`UNSUPPORTED_OPTION` if enabled) |
 | **ClickHouse / Vertica** | Not supported (`UNSUPPORTED`) | — | — |
-| **CockroachDB / Aurora MySQL** | Not supported (`createRowPurgeSupport()` returns `null`); PostgreSQL and MySQL behavior is not assumed | — | — |
+| **Aurora MySQL** (3.x / 8.4, assumed) | Inherits the MySQL strategy unchanged, on the assumption that Aurora behaves as MySQL; not verified on Aurora, see the [module README](../../sqlapp-core-aurora-mysql/README.md#partition-maintenance-and-row-purge-assumed-mysql-behavior) | As MySQL; the lock belongs to the connected instance | As MySQL |
+| **CockroachDB** | Not supported (`createRowPurgeSupport()` returns `null`); PostgreSQL behavior is not assumed | — | — |
 | **YugabyteDB** (Phase 3 candidate) | Not supported (`createRowPurgeSupport()` returns `null`); PostgreSQL behavior is not assumed | To be verified | To be verified |
 
 ### Strategy prerequisites and verification boundaries
