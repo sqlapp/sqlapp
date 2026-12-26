@@ -40,8 +40,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.sql.AbstractMergeTableFactory;
 import dev.sqlapp.data.db.sql.ColumnSelectionStrategy;
 import dev.sqlapp.data.db.sql.NativeUpsertStrategy;
+import dev.sqlapp.data.db.sql.SqlFactory;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
@@ -76,12 +78,13 @@ final class EntityWriter {
 	}
 
 	private record PlanKey(EntityBinding binding, WriteOperation operation, List<String> columns, String key,
-			Dialect dialect, Set<String> updateColumns) {
+			Dialect dialect, Set<String> updateColumns, boolean returningResultSet) {
 	}
 
 	/** SQL of one operation and column shape. */
 	private record Plan(Table projection, SqlNode node, List<PropertyBinding> written,
-			List<PropertyBinding> generatedToRead, IdentityInsert identityInsert) {
+			List<PropertyBinding> generatedToRead, IdentityInsert identityInsert, boolean returningResultSet,
+			String targetTableAlias) {
 
 		/** Whether an input of the same run and this shape can use the plan. */
 		boolean matches(final Shape shape) {
@@ -233,6 +236,9 @@ final class EntityWriter {
 				&& !options.getMatchKey().isEmpty()) {
 			throw invalid("matchKey applies to merge and insertNotExists only");
 		}
+		if (operation != WriteOperation.MERGE && options.isReturnGeneratedValues()) {
+			throw invalid("returnGeneratedValues applies to merge and batchMerge only");
+		}
 		if (updateProperties != null) {
 			if (updateProperties.isEmpty()) {
 				throw invalid("updateColumns requires at least one property");
@@ -340,11 +346,12 @@ final class EntityWriter {
 		}
 		final boolean single = inputs.size() == 1;
 		final boolean needsKeys = shapes.stream().anyMatch(s -> !s.generatedToRead().isEmpty());
-		if (needsKeys && dialect.requiresExplicitIdentityValuesForGeneratedKeys()) {
+		final boolean mergeReturning = run.operation == WriteOperation.MERGE && needsKeys;
+		if (needsKeys && !mergeReturning && dialect.requiresExplicitIdentityValuesForGeneratedKeys()) {
 			throw unsupported(dialect + " cannot return generated identity values in input order;"
 					+ " supply the values with preserveGeneratedValues()");
 		}
-		final boolean batchKeys = dialect.supportsBatchExecuteGeneratedKeys()
+		final boolean batchKeys = !mergeReturning && dialect.supportsBatchExecuteGeneratedKeys()
 				&& dialect.getMaxGeneratedKeysBatchSize() > 1;
 		int batchSize = options.getBatchSize();
 		if (needsKeys && !single) {
@@ -353,6 +360,8 @@ final class EntityWriter {
 					batchSize = dialect.getMaxGeneratedKeysBatchSize();
 					run.diagnostics.add("Batch size reduced to " + batchSize + " by the dialect generated-key limit");
 				}
+			} else if (mergeReturning) {
+				run.diagnostics.add("Returning generated values from merge executes one statement per input");
 			} else {
 				run.diagnostics.add(dialect + " cannot map batched generated keys to inputs;"
 						+ " inputs needing generated values run one statement each");
@@ -534,9 +543,35 @@ final class EntityWriter {
 						+ ", whose affected count encodes the insert or update branch");
 			}
 			run.matchKey = match.stream().map(p -> p.column().getName()).toList();
-			run.diagnostics.add("Native UPSERT " + upsert + " on "
-					+ (constraint.isPrimaryKey() ? "primary key" : "unique constraint " + constraint.getName()) + " "
-					+ run.matchKey + "; generated values are not reported for merge");
+			if (options.isReturnGeneratedValues()) {
+				if (!dialect.supportsMergeReturningResultSet()) {
+					throw unsupported(dialect + " does not support returning generated values from merge");
+				}
+				final boolean hasGeneratedToRead = binding.properties().stream()
+						.anyMatch(p -> !matchColumns.contains(p.column().getName()) && p.generated());
+				if (hasGeneratedToRead) {
+					final Set<String> primaryColumns = new HashSet<>(
+							binding.keys().stream().map(p -> p.column().getName()).toList());
+					final boolean hasUpdates = !options.getUpdateColumns().isEmpty()
+							|| binding.properties().stream().anyMatch(p -> !matchColumns.contains(p.column().getName())
+									&& !primaryColumns.contains(p.column().getName()) && p.writable()
+									&& !p.generated());
+					if (!hasUpdates) {
+						throw unsupported("merge with returnGeneratedValues requires at least one updateable non-key"
+								+ " column so existing rows return a row");
+					}
+				}
+				run.diagnostics.add("Native UPSERT " + upsert + " on "
+						+ (constraint.isPrimaryKey() ? "primary key" : "unique constraint " + constraint.getName())
+						+ " " + run.matchKey
+						+ (hasGeneratedToRead
+								? "; returning generated values via " + dialect + " result set"
+								: "; returnGeneratedValues requested, but no generated non-key columns are mapped"));
+			} else {
+				run.diagnostics.add("Native UPSERT " + upsert + " on "
+						+ (constraint.isPrimaryKey() ? "primary key" : "unique constraint " + constraint.getName())
+						+ " " + run.matchKey + "; generated values are not reported for merge");
+			}
 			if (upsert == NativeUpsertStrategy.MERGE_STATEMENT) {
 				run.diagnostics.add("MERGE can raise a unique violation when a concurrent transaction inserts"
 						+ " the same key; the client does not retry");
@@ -726,9 +761,28 @@ final class EntityWriter {
 					written.add(property);
 				} else if (property.writable() && !property.generated()) {
 					written.add(property);
+				} else if (options.isReturnGeneratedValues() && property.generated()) {
+					if (property.javaType().isPrimitive()) {
+						throw invalid("Generated property " + property.name() + " of " + binding.type().getName()
+								+ " is primitive, so an unset value cannot be told apart; use a wrapper type");
+					}
+					if (property.get(input) != null) {
+						throw invalid("Input " + ordinal + " supplies generated property " + property.name()
+								+ "; leave it null when returnGeneratedValues() is enabled");
+					}
+					generatedToRead.add(property);
 				}
 			}
-			return new Shape(written, List.of(), List.of());
+			if (!binding.isRecord()) {
+				for (final PropertyBinding property : generatedToRead) {
+					if (!property.canAssign()) {
+						throw new WriteFailure(WriteException.Reason.GENERATED_VALUES, "Generated property "
+								+ property.name() + " of " + binding.type().getName() + " has no setter or field",
+								null);
+					}
+				}
+			}
+			return new Shape(written, generatedToRead, List.of());
 		}
 	}
 
@@ -736,19 +790,23 @@ final class EntityWriter {
 			final Shape shape, final List<PropertyBinding> keyProperties, final Set<String> updateColumns) {
 		final List<String> columns = shape.written().stream().map(p -> p.column().getName()).toList();
 		final String key = String.join(",", keyProperties.stream().map(p -> p.column().getName()).toList());
-		final PlanKey planKey = new PlanKey(binding, operation, columns, key, dialect, updateColumns);
+		final boolean returningResultSet = operation == WriteOperation.MERGE && !shape.generatedToRead().isEmpty();
+		final PlanKey planKey = new PlanKey(binding, operation, columns, key, dialect, updateColumns,
+				returningResultSet);
 		final Plan cached = plans.get(planKey);
 		if (cached != null) {
 			return new Plan(cached.projection(), cached.node(), shape.written(), shape.generatedToRead(),
-					cached.identityInsert());
+					cached.identityInsert(), cached.returningResultSet(), cached.targetTableAlias());
 		}
-		final Plan plan = createPlan(binding, operation, dialect, shape, keyProperties, updateColumns);
+		final Plan plan = createPlan(binding, operation, dialect, shape, keyProperties, updateColumns,
+				returningResultSet);
 		plans.putIfAbsent(planKey, plan);
 		return plan;
 	}
 
 	private static Plan createPlan(final EntityBinding binding, final WriteOperation operation, final Dialect dialect,
-			final Shape shape, final List<PropertyBinding> keyProperties, final Set<String> updateColumns) {
+			final Shape shape, final List<PropertyBinding> keyProperties, final Set<String> updateColumns,
+			final boolean returningResultSet) {
 		final Table table = binding.table();
 		final Table projection = projection(table, shape.written());
 		final Set<String> keyColumns = new HashSet<>(keyProperties.stream().map(p -> p.column().getName()).toList());
@@ -796,7 +854,15 @@ final class EntityWriter {
 				? new IdentityInsert(sessionSql(registry, projection, SqlType.IDENTITY_ON, dialect),
 						sessionSql(registry, projection, SqlType.IDENTITY_OFF, dialect))
 				: null;
-		return new Plan(projection, nodes.get(0), shape.written(), shape.generatedToRead(), identityInsert);
+		String targetTableAlias = null;
+		if (returningResultSet) {
+			final SqlFactory<Table> factory = registry.getSqlFactory(projection, sqlType);
+			if (factory instanceof AbstractMergeTableFactory<?> mergeFactory) {
+				targetTableAlias = mergeFactory.getTargetTableAlias();
+			}
+		}
+		return new Plan(projection, nodes.get(0), shape.written(), shape.generatedToRead(), identityInsert,
+				returningResultSet, targetTableAlias);
 	}
 
 	/**
@@ -1000,6 +1066,7 @@ final class EntityWriter {
 		private PreparedStatement statement;
 		private String statementSql;
 		private boolean statementReturnsKeys;
+		private boolean statementReturnsResultSet;
 		/** The setting that is currently ON, or null. */
 		private IdentityInsert identityInsert;
 
@@ -1013,13 +1080,23 @@ final class EntityWriter {
 		void add(final int ordinal, final T input, final Plan plan, final SqlParameterCollection parameters,
 				final Map<String, Object> preallocated, final boolean immediate, final WriteOptions options)
 				throws SQLException {
-			final String sql = parameters.getSql();
+			final String sql = resolveSql(plan, parameters);
 			try {
-				addInput(ordinal, input, plan, parameters, preallocated, immediate, options);
+				addInput(ordinal, input, plan, sql, parameters, preallocated, immediate, options);
 			} catch (final SQLException | RuntimeException e) {
 				failed(sql);
 				throw e;
 			}
+		}
+
+		private String resolveSql(final Plan plan, final SqlParameterCollection parameters) {
+			final String baseSql = parameters.getSql();
+			if (!plan.returningResultSet()) {
+				return baseSql;
+			}
+			final List<Column> returningColumns = plan.generatedToRead().stream().map(PropertyBinding::column).toList();
+			return dialect.handleMergeReturningSql(run.binding.table(), returningColumns, plan.targetTableAlias(),
+					baseSql);
 		}
 
 		private void failed(final String sql) {
@@ -1033,11 +1110,11 @@ final class EntityWriter {
 					() -> parameters == null ? List.of() : EvaluatedSql.describeBinds(parameters, true));
 		}
 
-		private void addInput(final int ordinal, final T input, final Plan plan,
+		private void addInput(final int ordinal, final T input, final Plan plan, final String sql,
 				final SqlParameterCollection parameters, final Map<String, Object> preallocated,
 				final boolean immediate, final WriteOptions options) throws SQLException {
 			try {
-				prepare(plan, parameters, options);
+				prepare(plan, sql, options);
 				if (client.sqlLog().values()) {
 					log(statementSql, parameters);
 				}
@@ -1047,7 +1124,28 @@ final class EntityWriter {
 				throw e;
 			}
 			final boolean returnsKeys = statementReturnsKeys;
+			final boolean returnsResultSet = statementReturnsResultSet;
 			if (immediate) {
+				final Pending<T> item = new Pending<>(ordinal, input, plan, parameters, preallocated);
+				if (returnsResultSet) {
+					final Map<String, Object> generated;
+					try {
+						run.executions++;
+						try (ResultSet rs = statement.executeQuery()) {
+							generated = readReturningRow(rs, item);
+						}
+					} catch (final SQLException e) {
+						throw new WriteFailure(WriteException.Reason.EXECUTION_FAILED,
+								"Input " + ordinal + " failed: " + e.getMessage(), e);
+					} finally {
+						closeParameters(parameters);
+					}
+					final int count = run.upsert != null && run.upsert.affectedCountIsRowCount() ? 1
+							: Statement.SUCCESS_NO_INFO;
+					addEntry(item, count, combineGenerated(preallocated, generated));
+					checkCount(ordinal, count, options);
+					return;
+				}
 				final int count;
 				try {
 					run.executions++;
@@ -1058,7 +1156,6 @@ final class EntityWriter {
 				} finally {
 					closeParameters(parameters);
 				}
-				final Pending<T> item = new Pending<>(ordinal, input, plan, parameters, preallocated);
 				final Map<String, Object> generated = returnsKeys ? readKeys(List.of(item)).get(0) : Map.of();
 				addEntry(item, count, combineGenerated(preallocated, generated));
 				checkCount(ordinal, count, options);
@@ -1072,11 +1169,11 @@ final class EntityWriter {
 		}
 
 		/** Makes the statement match the plan, flushing a batch of another shape. */
-		private void prepare(final Plan plan, final SqlParameterCollection parameters, final WriteOptions options)
-				throws SQLException {
-			final String sql = parameters.getSql();
-			final boolean returnsKeys = !plan.generatedToRead().isEmpty();
-			if (statement == null || !sql.equals(statementSql) || returnsKeys != statementReturnsKeys) {
+		private void prepare(final Plan plan, final String sql, final WriteOptions options) throws SQLException {
+			final boolean returnsResultSet = plan.returningResultSet();
+			final boolean returnsKeys = !returnsResultSet && !plan.generatedToRead().isEmpty();
+			if (statement == null || !sql.equals(statementSql) || returnsKeys != statementReturnsKeys
+					|| returnsResultSet != statementReturnsResultSet) {
 				flush(options);
 				closeStatement();
 				switchIdentityInsert(plan.identityInsert());
@@ -1092,6 +1189,7 @@ final class EntityWriter {
 				}
 				statementSql = sql;
 				statementReturnsKeys = returnsKeys;
+				statementReturnsResultSet = returnsResultSet;
 			}
 		}
 
@@ -1217,6 +1315,20 @@ final class EntityWriter {
 			}
 		}
 
+		private Map<String, Object> readReturningRow(final ResultSet rs, final Pending<T> row) throws SQLException {
+			final ResultSetMetaData metaData = rs.getMetaData();
+			if (!rs.next()) {
+				throw new WriteFailure(WriteException.Reason.GENERATED_VALUES,
+						"MERGE returning query returned 0 rows for input " + row.ordinal(), null);
+			}
+			final Map<String, Object> values = readGeneratedRowValues(metaData, rs, row);
+			if (rs.next()) {
+				throw new WriteFailure(WriteException.Reason.GENERATED_VALUES,
+						"MERGE returning query returned more than 1 row for input " + row.ordinal(), null);
+			}
+			return values;
+		}
+
 		private List<Map<String, Object>> readKeys(final List<Pending<T>> rows) throws SQLException {
 			final List<Map<String, Object>> list = new ArrayList<>();
 			try (ResultSet rs = statement.getGeneratedKeys()) {
@@ -1227,33 +1339,7 @@ final class EntityWriter {
 						throw new WriteFailure(WriteException.Reason.GENERATED_VALUES,
 								"Driver returned more generated-key rows than inputs", null);
 					}
-					final Pending<T> row = rows.get(index++);
-					final Map<String, Object> values = new LinkedHashMap<>();
-					for (final PropertyBinding property : row.plan().generatedToRead()) {
-						final int column = keyColumn(metaData, property, row.plan().generatedToRead().size());
-						final Object raw = rs.getObject(column);
-						final Object value;
-						try {
-							value = raw == null ? null
-									: client.converters().convertObject(raw, boxed(property.javaType()));
-						} catch (final RuntimeException e) {
-							throw new WriteFailure(
-									WriteException.Reason.GENERATED_VALUES, "Cannot convert the generated "
-											+ property.name() + " of input " + row.ordinal() + ": " + e.getMessage(),
-									e);
-						}
-						values.put(property.column().getName(), value);
-						if (!run.binding.isRecord()) {
-							try {
-								property.set(row.input(), value);
-							} catch (final RuntimeException e) {
-								throw new WriteFailure(WriteException.Reason.GENERATED_VALUES, "Cannot write generated "
-										+ property.name() + " back to input " + row.ordinal() + ": " + e.getMessage(),
-										e);
-							}
-						}
-					}
-					list.add(values);
+					list.add(readGeneratedRowValues(metaData, rs, rows.get(index++)));
 				}
 			}
 			if (list.size() != rows.size()) {
@@ -1261,6 +1347,32 @@ final class EntityWriter {
 						"Driver returned " + list.size() + " generated-key rows for " + rows.size() + " inputs", null);
 			}
 			return list;
+		}
+
+		private Map<String, Object> readGeneratedRowValues(final ResultSetMetaData metaData, final ResultSet rs,
+				final Pending<T> row) throws SQLException {
+			final Map<String, Object> values = new LinkedHashMap<>();
+			for (final PropertyBinding property : row.plan().generatedToRead()) {
+				final int column = keyColumn(metaData, property, row.plan().generatedToRead().size());
+				final Object raw = rs.getObject(column);
+				final Object value;
+				try {
+					value = raw == null ? null : client.converters().convertObject(raw, boxed(property.javaType()));
+				} catch (final RuntimeException e) {
+					throw new WriteFailure(WriteException.Reason.GENERATED_VALUES, "Cannot convert the generated "
+							+ property.name() + " of input " + row.ordinal() + ": " + e.getMessage(), e);
+				}
+				values.put(property.column().getName(), value);
+				if (!run.binding.isRecord()) {
+					try {
+						property.set(row.input(), value);
+					} catch (final RuntimeException e) {
+						throw new WriteFailure(WriteException.Reason.GENERATED_VALUES, "Cannot write generated "
+								+ property.name() + " back to input " + row.ordinal() + ": " + e.getMessage(), e);
+					}
+				}
+			}
+			return values;
 		}
 
 		void close() throws SQLException {

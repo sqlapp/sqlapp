@@ -946,7 +946,7 @@ public final class SqlappJdbcClient {
 			plan = treePlan(rootType);
 			if (!options.getUseDatabaseDefault().isEmpty() || !options.getDefaultWhenNull().isEmpty()
 					|| options.isPreserveGeneratedValues() || options.isExpectOne() || !options.getMatchKey().isEmpty()
-					|| !options.getUpdateColumns().isEmpty()) {
+					|| !options.getUpdateColumns().isEmpty() || options.isReturnGeneratedValues()) {
 				throw new TreeWriteException("Tree writes support only WriteOptions.batchSize",
 						WriteException.Reason.INVALID_INPUT, null, null);
 			}

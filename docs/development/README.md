@@ -18,6 +18,7 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review the proposal for opt-in Bean Validation during file import | [sqlapp-jdbc file import Bean Validation](sqlapp-jdbc-file-import-bean-validation.md) |
 | Review follow-up priorities, Schema checks and Export contracts | [sqlapp-jdbc follow-up enhancements](sqlapp-jdbc-enhancements.md) |
 | Review Bean structure declarations, audit annotations and CREATE/ALTER integration | [Bean declarations and audit values](sqlapp-jdbc-bean-declarations.md) |
+| Review dialect support and design for returning generated values from `merge()` | [Returning generated values from `merge()`](sqlapp-jdbc-merge-generated-values.md) |
 | Review migration UX and mapping priorities | [Data migration plan](data-migration-plan.md) |
 | Review SELECT-defined model design and follow-up work | [Migration models design](migration-models-design.md) |
 | Review sqlapp Transform requirements and staged delivery | [sqlapp Transform specification](sqlapp-transform-spec.md) |

@@ -53,6 +53,7 @@ class SqliteVersionCapabilitiesTest {
 		boundary(53, 1, Sqlite::supportsAlterCheckConstraints);
 		assertFalse(version(53, null).supportsAlterCheckConstraints());
 		boundary(35, 0, Sqlite::supportsInsertReturningResultSet);
+		boundary(35, 0, Sqlite::supportsMergeReturningResultSet);
 		boundary(37, 0, Sqlite::supportsStrictTables);
 		boundary(37, 0, Sqlite::supportsTableList);
 		assertEquals(999, version(31, 0).getMaxStatementParameterCount());
@@ -99,6 +100,12 @@ class SqliteVersionCapabilitiesTest {
 				() -> version(34, 0).handleInsertReturningSql(table, column, "INSERT INTO t DEFAULT VALUES"));
 		assertTrue(version(35, 0).handleInsertReturningSql(table, column, "INSERT INTO t DEFAULT VALUES")
 				.contains("RETURNING"));
+		assertThrows(UnsupportedOperationException.class, () -> version(34, 0).handleMergeReturningSql(table,
+				java.util.List.of(column), null, "INSERT INTO t VALUES (?) ON CONFLICT (c) DO UPDATE SET n = ?"));
+		assertTrue(version(35, 0)
+				.handleMergeReturningSql(table, java.util.List.of(column), null,
+						"INSERT INTO t VALUES (?) ON CONFLICT (c) DO UPDATE SET n = ?")
+				.contains("\nRETURNING "));
 		var index = new dev.sqlapp.data.schemas.Index("ix");
 		table.getIndexes().add(index);
 		index.getColumns().add(column);

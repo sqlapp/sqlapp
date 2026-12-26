@@ -76,6 +76,20 @@ class DialectUpsertTest {
 				dialect("Microsoft SQL Server", 16, 0).getNativeUpsertStrategy());
 		assertTrue(dialect("Microsoft SQL Server", 16, 0).requiresSessionSettingForExplicitIdentityValues());
 		assertFalse(dialect("H2", 2, 3).requiresSessionSettingForExplicitIdentityValues());
+
+		assertFalse(dialect("H2", 1, 4).supportsMergeReturningResultSet());
+		assertTrue(dialect("H2", 2, 3).supportsMergeReturningResultSet());
+		assertFalse(dialect("HSQL Database Engine", 2, 7).supportsMergeReturningResultSet());
+		assertFalse(dialect("PostgreSQL", 9, 4).supportsMergeReturningResultSet());
+		assertTrue(dialect("PostgreSQL", 9, 5).supportsMergeReturningResultSet());
+		assertTrue(dialect("PostgreSQL", 14, 0).supportsMergeReturningResultSet());
+		assertFalse(dialect("PostgreSQL", 15, 0).supportsMergeReturningResultSet());
+		assertFalse(dialect("PostgreSQL", 16, 0).supportsMergeReturningResultSet());
+		assertTrue(dialect("PostgreSQL", 17, 0).supportsMergeReturningResultSet());
+		assertTrue(dialect("PostgreSQL", 18, 0).supportsMergeReturningResultSet());
+		assertFalse(dialect("MySQL", 8, 0).supportsMergeReturningResultSet());
+		assertFalse(dialect("Oracle", 19, 0).supportsMergeReturningResultSet());
+		assertFalse(dialect("Microsoft SQL Server", 16, 0).supportsMergeReturningResultSet());
 	}
 
 	private String upsertSql(final Dialect dialect) {
@@ -103,5 +117,28 @@ class DialectUpsertTest {
 		for (final String sql : List.of(postgres95, postgres16, mysql, oracle, sqlServer)) {
 			assertFalse(sql.contains("SELECT COUNT"), sql);
 		}
+	}
+
+	@Test
+	void returningSqlPerDialect() {
+		final String pg95 = returningUpsertSql(dialect("PostgreSQL", 9, 5));
+		assertTrue(pg95.contains("ON CONFLICT ON CONSTRAINT uk_employee_code"), pg95);
+		assertTrue(pg95.endsWith("RETURNING id") || pg95.endsWith("RETURNING \"id\""), pg95);
+
+		final String pg17 = returningUpsertSql(dialect("PostgreSQL", 17, 0));
+		assertTrue(pg17.startsWith("MERGE INTO employee"), pg17);
+		assertTrue(pg17.endsWith("RETURNING target_.id") || pg17.endsWith("RETURNING target_.\"id\""), pg17);
+	}
+
+	private String returningUpsertSql(final Dialect dialect) {
+		final SqlappJdbcClient jdbc = SqlappJdbcClient.builder(database).dialect(dialect)
+				.schema(WriteFixture.employee()).register(WriteEntities.Employee.class).build();
+		database.preparedSql.clear();
+		final WriteException e = assertThrows(WriteException.class,
+				() -> jdbc.merge(new WriteEntities.Employee(null, "E1", "Alice", 1, "x"),
+						WriteOptions.defaults().matchKey("code").returnGeneratedValues()));
+		assertEquals(WriteException.Reason.EXECUTION_FAILED, e.getReason(), e.getMessage());
+		assertEquals(1, database.preparedSql.size());
+		return database.preparedSql.get(0);
 	}
 }

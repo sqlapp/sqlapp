@@ -34,4 +34,16 @@ class YugabyteMergeFactoryTest {
 		assertTrue(update.contains("name = "), sql);
 		assertFalse(update.contains("note"), sql);
 	}
+
+	@Test
+	void mergeReturningResultSetSupport() {
+		final Table table = new Table("items");
+		final var id = table.newColumn().setName("id");
+		for (final Dialect dialect : java.util.List.of(new Yugabyte11(), new Yugabyte15())) {
+			assertTrue(dialect.supportsMergeReturningResultSet(), dialect.toString());
+			final String rewritten = dialect.handleMergeReturningSql(table, java.util.List.of(id), "target_",
+					"INSERT INTO items VALUES (?) ON CONFLICT ON CONSTRAINT uk DO UPDATE SET name = ?");
+			assertTrue(rewritten.endsWith("\nRETURNING id"), rewritten);
+		}
+	}
 }

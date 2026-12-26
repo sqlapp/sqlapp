@@ -19,6 +19,7 @@
 
 package dev.sqlapp.data.db.dialect.postgres;
 
+import java.util.List;
 import java.util.function.Supplier;
 
 import dev.sqlapp.data.db.datatype.DataType;
@@ -30,6 +31,8 @@ import dev.sqlapp.data.db.dialect.postgres.sql.Postgres150SqlFactoryRegistry;
 import dev.sqlapp.data.db.metadata.CatalogReader;
 import dev.sqlapp.data.db.sql.NativeUpsertStrategy;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.Table;
 
 public class Postgres150 extends Postgres140 {
 
@@ -84,5 +87,21 @@ public class Postgres150 extends Postgres140 {
 	@Override
 	public NativeUpsertStrategy getNativeUpsertStrategy() {
 		return NativeUpsertStrategy.MERGE_STATEMENT;
+	}
+
+	/**
+	 * PostgreSQL 15 and 16 {@code MERGE} does not support {@code RETURNING};
+	 * {@code MERGE ... RETURNING} was added in PostgreSQL 17.
+	 */
+	@Override
+	public boolean supportsMergeReturningResultSet() {
+		return false;
+	}
+
+	@Override
+	public String handleMergeReturningSql(final Table table, final List<Column> returningColumns,
+			final String targetTableAlias, final String sql) {
+		throw new UnsupportedOperationException(
+				this + " does not support MERGE RETURNING; PostgreSQL MERGE RETURNING requires PostgreSQL 17 or later");
 	}
 }

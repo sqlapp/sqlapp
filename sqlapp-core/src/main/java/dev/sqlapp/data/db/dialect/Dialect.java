@@ -981,6 +981,50 @@ public class Dialect implements Comparable<Dialect> {
 		return sql;
 	}
 
+	/**
+	 * Returns whether a single-row native UPSERT ({@link SqlType#MERGE}) can return
+	 * column values for both insert and update branches as a JDBC result set.
+	 */
+	public boolean supportsMergeReturningResultSet() {
+		return false;
+	}
+
+	/**
+	 * Rewrites a single-row {@link SqlType#MERGE} statement so that it returns the
+	 * requested columns as a JDBC result set (one row per merged input).
+	 *
+	 * @param table            the full target table
+	 * @param returningColumns non-empty ordered list of columns to return
+	 * @param targetTableAlias target table alias used by {@code MERGE_STATEMENT},
+	 *                         or {@code null} for {@code INSERT}-based upserts
+	 * @param sql              the base MERGE/UPSERT SQL
+	 */
+	public String handleMergeReturningSql(final Table table, final List<Column> returningColumns,
+			final String targetTableAlias, final String sql) {
+		throw new UnsupportedOperationException(this + " does not support returning values from MERGE");
+	}
+
+	/**
+	 * Formats returning column names with dialect quoting and an optional table
+	 * alias qualifier.
+	 */
+	protected String formatReturningColumns(final List<Column> returningColumns, final String qualifier) {
+		if (returningColumns == null || returningColumns.isEmpty()) {
+			throw new IllegalArgumentException("returningColumns must not be empty");
+		}
+		final StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < returningColumns.size(); i++) {
+			if (i > 0) {
+				sb.append(", ");
+			}
+			if (qualifier != null && !qualifier.isEmpty()) {
+				sb.append(qualifier).append('.');
+			}
+			sb.append(getObjectFullName(returningColumns.get(i).getName()));
+		}
+		return sb.toString();
+	}
+
 	/** Maximum parameter markers accepted in one prepared statement. */
 	public int getMaxStatementParameterCount() {
 		return Integer.MAX_VALUE;

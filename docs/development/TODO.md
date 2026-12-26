@@ -662,7 +662,23 @@ Open:
   (`countKeepsTheWithClause`) on H2, SQLite, DuckDB, PostgreSQL, MySQL, MariaDB,
   CockroachDB, YugabyteDB, SQL Server 2022, Firebird, Oracle, Db2, Informix and
   SAP HANA.
-- [ ] Evaluate returning generated values from `merge()` where dialects support it.
+- [x] Evaluate returning generated values from `merge()` where dialects support it.
+  Evaluated 2026-12-26: see [Returning generated values from `merge()`](sqlapp-jdbc-merge-generated-values.md)
+  for the per-dialect capability matrix (`ON CONFLICT ... RETURNING`,
+  `MERGE ... RETURNING`, `OUTPUT INSERTED`, `FINAL TABLE`, and unsupported
+  dialects), opt-in `WriteOptions.returnGeneratedValues()` design, and phased
+  implementation plan.
+- [x] Implement Phase 1 of [returning generated values from `merge()`](sqlapp-jdbc-merge-generated-values.md)
+  (2026-12-26): added `Dialect.supportsMergeReturningResultSet()` /
+  `handleMergeReturningSql(...)` (`H2_200`, `Postgres95`, `Postgres150` false,
+  `Postgres170`, `Yugabyte15`, `Sqlite` 3.35+; inherited by `CockroachDB` and
+  `Yugabyte11`), `WriteOptions.returnGeneratedValues()`, and the `EntityWriter`
+  ResultSet path. Verified end-to-end on embedded H2 2.3.232
+  (`SqlWriteH2Test`) and unit-tested on PostgreSQL, SQLite and YugabyteDB.
+- [ ] Verify `merge()` with `returnGeneratedValues()` on real SQLite 3.35+,
+  PostgreSQL 14 / 17+, CockroachDB and YugabyteDB, and implement Phase 2
+  dialects (SQL Server 2008+, Firebird 4.0+/5.0+, DuckDB 1.4+, MariaDB 10.5+)
+  per [returning generated values from `merge()`](sqlapp-jdbc-merge-generated-values.md).
 - [x] File import: Excel (stage 2). Implemented 2026-12-20 (XLSX); see
   [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md).
 - [x] File import: SQL processing of staged rows and diff preview (stage 3).

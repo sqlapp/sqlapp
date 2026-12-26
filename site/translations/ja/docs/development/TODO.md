@@ -372,7 +372,21 @@ YugabyteDB、Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 
   変更するCTEは拒否する（`CountSqlConverterTest`、`SqlQueryH2Test`）。2026-12-26に両方の形を
   H2、SQLite、DuckDB、PostgreSQL、MySQL、MariaDB、CockroachDB、YugabyteDB、SQL Server 2022、
   Firebird、Oracle、Db2、Informix、SAP HANAで実行確認（`countKeepsTheWithClause`）。
-- [ ] 対応Dialectの `merge()` からの生成値返却を検討する。
+- [x] 対応Dialectの `merge()` からの生成値返却を検討する。
+  2026-12-26に評価・設計完了: [`merge()` からの生成値返却](sqlapp-jdbc-merge-generated-values.md)
+  に各Dialectの対応可否マトリクス（`ON CONFLICT ... RETURNING`、`MERGE ... RETURNING`、
+  `OUTPUT INSERTED`、`FINAL TABLE`、非対応Dialect）、オプトインの
+  `WriteOptions.returnGeneratedValues()` 設計、段階的実装計画を記録した。
+- [x] `merge()` からの生成値返却（Phase 1）を実装する（2026-12-26完了）:
+  `Dialect.supportsMergeReturningResultSet()` / `handleMergeReturningSql(...)`
+  （`H2_200`、`Postgres95`、`Postgres150` 非対応、`Postgres170`、`Yugabyte15`、
+  `Sqlite` 3.35+、`CockroachDB` / `Yugabyte11` は継承）、
+  `WriteOptions.returnGeneratedValues()`、`EntityWriter` の ResultSet 返却経路を実装。
+  組み込み H2 2.3.232（`SqlWriteH2Test`）で INSERT / UPDATE 両分岐と `batchMerge` を
+  実機検証済み。PostgreSQL・SQLite・YugabyteDB はユニットテスト済み。
+- [ ] `merge()` の `returnGeneratedValues()` を実機（SQLite 3.35+、PostgreSQL 14 / 17+、
+  CockroachDB、YugabyteDB）で検証し、Phase 2 Dialect（SQL Server 2008+、Firebird 4.0+/5.0+、
+  DuckDB 1.4+、MariaDB 10.5+）を実装する（[`merge()` からの生成値返却](sqlapp-jdbc-merge-generated-values.md) 参照）。
 - [x] ファイルインポート: Excel（第2段階）。2026-12-20に実装済み（XLSX）。
   [ファイルインポート](sqlapp-jdbc-file-import.md)参照。
 - [ ] ファイルインポート: ステージング行のSQL処理（第3段階）。

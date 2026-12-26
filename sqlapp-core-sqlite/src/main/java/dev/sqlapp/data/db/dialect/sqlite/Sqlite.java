@@ -287,6 +287,19 @@ public class Sqlite extends Dialect {
 		return sql + "\nRETURNING " + getObjectFullName(identityColumn.getName());
 	}
 
+	@Override
+	public boolean supportsMergeReturningResultSet() {
+		return supportsInsertReturningResultSet();
+	}
+
+	@Override
+	public String handleMergeReturningSql(final Table table, final java.util.List<Column> returningColumns,
+			final String targetTableAlias, final String sql) {
+		if (!supportsMergeReturningResultSet())
+			throw new UnsupportedOperationException("SQLite MERGE RETURNING requires SQLite 3.35 or later");
+		return sql + "\nRETURNING " + formatReturningColumns(returningColumns, null);
+	}
+
 	/**
 	 * Bracketed names that keep their case. A name containing {@code ']'} is
 	 * double-quoted instead, because brackets cannot escape it.

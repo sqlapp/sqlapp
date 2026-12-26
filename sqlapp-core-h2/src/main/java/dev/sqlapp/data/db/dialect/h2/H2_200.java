@@ -110,4 +110,15 @@ public class H2_200 extends H2 {
 	public NativeUpsertStrategy getNativeUpsertStrategy() {
 		return NativeUpsertStrategy.MERGE_STATEMENT;
 	}
+
+	@Override
+	public boolean supportsMergeReturningResultSet() {
+		return true;
+	}
+
+	@Override
+	public String handleMergeReturningSql(final dev.sqlapp.data.schemas.Table table,
+			final java.util.List<Column> returningColumns, final String targetTableAlias, final String sql) {
+		return "SELECT " + formatReturningColumns(returningColumns, null) + " FROM FINAL TABLE (\n" + sql + "\n)";
+	}
 }

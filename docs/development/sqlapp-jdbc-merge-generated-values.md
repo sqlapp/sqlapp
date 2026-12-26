@@ -1,0 +1,254 @@
+# Returning generated values from `merge()`
+
+[Development index](README.md) · [sqlapp-jdbc specification](sqlapp-jdbc-spec.md) · [Migration TODO](TODO.md)
+
+Status: Phase 1 implemented (2026-12-26). Core `Dialect` hooks,
+`WriteOptions.returnGeneratedValues()`, and the `EntityWriter` ResultSet path
+are implemented and verified end-to-end on embedded H2 2.3.232
+(`SELECT ... FROM FINAL TABLE (MERGE INTO ...)`), plus unit/SQL-generation
+tests for PostgreSQL 9.5–14 / 15–16 / 17+, SQLite 3.35+, and YugabyteDB 11/15.
+Real-engine verification on PostgreSQL, CockroachDB, YugabyteDB, SQLite and
+Phase 2 dialects remains open.
+
+## Scope and motivation
+
+`SqlappJdbcClient.merge()` and `batchMerge()` execute native single-statement
+UPSERTs (`SqlType.MERGE`) selected by `Dialect.getNativeUpsertStrategy()`.
+Currently, `EntityWriter` reports no generated values for `merge()` or
+`batchMerge()`, even when the target table has database-generated columns such
+as an identity or sequence surrogate primary key (`@DbId @DbGenerated`).
+
+The main use case is upserting by a natural or business unique key
+(`WriteOptions.matchKey("code")`) on a table with a surrogate generated primary
+key (`id`):
+
+- On the **INSERT branch**, the database generates a new `id`.
+- On the **UPDATE branch**, the database keeps the existing row's `id`.
+- In both branches, the caller often passes `id == null` and wants the
+  persisted row's `id` back (for example, to write dependent rows or return the
+  resolved key).
+
+A secondary use case is returning non-key `@DbGenerated` columns (such as
+database-generated tokens or computed columns) on tables matched by primary key
+or unique constraint.
+
+### Out of scope
+
+- **Null match-key components**: As specified in
+  [sqlapp-jdbc-spec.md](sqlapp-jdbc-spec.md), every selected match-key column
+  must be non-null before DML. Calling `merge()` with a null generated primary
+  key remains rejected (`INVALID_INPUT`); callers use `insert()` for new
+  identity-keyed rows.
+- **Database-side audit columns** (`@DbCreatedAt(source = DATABASE)`, etc.):
+  Existing `EntityWriter` rules keep database-side audit columns out of write
+  read-back.
+- **`FileImport.merge()` and `BulkInput.merge()`**: Bulk import returns
+  aggregate `ImportResult`, not per-row generated values.
+
+## Dialect capability matrix
+
+The matrix below is based on the current `Dialect.getNativeUpsertStrategy()`
+implementations and `SqlType.MERGE` factories in `sqlapp-core-*`, combined with
+vendor SQL syntax. Items marked **Unverified** have not yet been executed
+against a real database engine for this feature and require real-engine tests
+before enabling.
+
+### Category A: Native returning syntax available (implementation candidates)
+
+| Dialect / version | Current `NativeUpsertStrategy` | Returning syntax for `SqlType.MERGE` | Single-row | Batch (`batchMerge`) | Status / key caveats |
+|---|---|---|---|---|---|
+| H2 2.x (`H2_200`+) | `MERGE_STATEMENT` | `SELECT <cols> FROM FINAL TABLE (MERGE INTO ...)` | `executeQuery()` | Row-by-row `executeQuery()` | **Verified on H2 2.3.232** (`SqlWriteH2Test`): works for both INSERT and UPDATE branches, `batchMerge`, `updateColumns`, and `expectOne()`. |
+| PostgreSQL 9.5–14 (`Postgres95`–`Postgres140`, `AuroraPostgres14`) | `INSERT_ON_CONFLICT` | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE ... RETURNING <cols>` | `executeQuery()` (or pgjdbc `getGeneratedKeys`) | Row-by-row `executeQuery()` (or pgjdbc `executeBatch` + `getGeneratedKeys`) | `DO NOTHING` (no updateable non-key columns) returns 0 rows on conflict and must be refused for returning. Unit-tested; real-engine execution unverified. |
+| PostgreSQL 17+ (`Postgres170`, `Postgres180`, `AlloyDB17`, `AuroraPostgres17`) | `MERGE_STATEMENT` | `MERGE INTO ... RETURNING <targetAlias>.<cols>` | `executeQuery()` | Row-by-row `executeQuery()` | `Postgres170MergeFactory` already supports `RETURNING` via `TableOptions`, though `EntityWriter` omits non-written columns from its `projection` table. Unverified with `EntityWriter` / pgjdbc. |
+| CockroachDB 24.3+ (`CockroachDB`) | `INSERT_ON_CONFLICT` | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE ... RETURNING <cols>` | `executeQuery()` | Row-by-row `executeQuery()` | Uses `CockroachMergeFactory` (inherits `Postgres95MergeFactory`). Same `DO NOTHING` caveat. Unverified. |
+| YugabyteDB (`Yugabyte11`, `Yugabyte15`) | `INSERT_ON_CONFLICT` | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE ... RETURNING <cols>` | `executeQuery()` | Row-by-row `executeQuery()` | Uses `YugabyteMergeFactory` (inherits `Postgres95MergeFactory`). Same `DO NOTHING` caveat. Unverified. |
+| SQLite 3.35+ (`Sqlite` 3.35+) | `INSERT_ON_CONFLICT_COLUMNS` | `INSERT ... ON CONFLICT (<cols>) DO UPDATE ... RETURNING <cols>` | `executeQuery()` | Row-by-row `executeQuery()` | `SqliteMergeFactory` already implements `RETURNING` gated on `supportsInsertReturningResultSet()` (3.35+). SQLite 3.24–3.34 lacks `RETURNING` (`UNSUPPORTED`). `sqlite-jdbc` cannot combine `executeBatch()` with `RETURNING`. `DO NOTHING` must be refused. Unverified in `EntityWriter`. |
+| SQL Server 2008+ (`SqlServer2008`+) | `MERGE_STATEMENT` | `MERGE INTO ... OUTPUT INSERTED.<cols>;` | `executeQuery()` | Row-by-row `executeQuery()` | `SqlServer2008MergeFactory` ends with `;`, so `OUTPUT` must be inserted before `;`. Fails with Msg 334 if the target table has enabled triggers (requires `OUTPUT ... INTO` temp table). Omitted `WHEN MATCHED` returns 0 rows on match. Unverified in `EntityWriter`. |
+| Firebird 4.0+ / 5.0+ (`Firebird40`, `Firebird50`) | `MERGE_STATEMENT` | `MERGE INTO ... RETURNING <cols>` | `executeQuery()` | Row-by-row `executeQuery()` | Firebird 4.0 added single-row `MERGE ... RETURNING`; 5.0 added multi-row cursor `RETURNING`. Firebird 2.1–3.0 lacks `MERGE ... RETURNING` (`UNSUPPORTED`). Unverified with Jaybird for both INSERT and UPDATE branches. |
+| DuckDB 1.4+ (`DuckDb14`+) | `MERGE_STATEMENT` | `MERGE INTO ... RETURNING <cols>` | `executeQuery()` | Row-by-row `executeQuery()` | DuckDB 1.4 added `MERGE INTO ... RETURNING`. Unverified with `duckdb-jdbc` for both branches. |
+| MariaDB 10.5+ (`Mariadb10_50`+) | `INSERT_ON_DUPLICATE_KEY` | `INSERT ... ON DUPLICATE KEY UPDATE ... RETURNING <cols>` | `executeQuery()` | Row-by-row `executeQuery()` | **Narrow applicability**: `INSERT_ON_DUPLICATE_KEY` is refused by `EntityWriter` whenever a table has more than one unique/primary key (`uniqueKeyCount != 1`), which excludes the primary surrogate-PK + natural-unique-key pattern. Applicable only when the natural key is the sole PK and another column is `@DbGenerated`. Behavior on no-op updates (unchanged values) must be verified on MariaDB 10.5+. |
+
+### Category B: Version gaps and conditional candidates
+
+| Dialect / version | Current `NativeUpsertStrategy` | Assessment |
+|---|---|---|
+| PostgreSQL 15–16 (`Postgres150`, `Postgres160`, `AlloyDB15`–`16`, `AuroraPostgres15`–`16`) | `MERGE_STATEMENT` | PostgreSQL 15 and 16 support `MERGE`, but `MERGE ... RETURNING` was added in PostgreSQL 17. Currently reports `UNSUPPORTED` (`supportsMergeReturningResultSet() == false`); optionally fall back to `INSERT ... ON CONFLICT ON CONSTRAINT ... RETURNING` when a named constraint is present (Phase 3). |
+| MySQL 8.0 / 8.4 (`MySql`, `AuroraMySql`, `TiDB`, `OceanBaseMySql`) | `INSERT_ON_DUPLICATE_KEY` | **Unsupported**. No `RETURNING` clause. JDBC `getGeneratedKeys()` relies on `LAST_INSERT_ID()`, which does not return the existing row's ID on the UPDATE branch (and returns 0 or a prior value). The `id = LAST_INSERT_ID(id)` workaround applies only to a single `AUTO_INCREMENT` column and still cannot bypass `uniqueKeyCount != 1`. |
+
+### Category C: No native returning syntax for `MERGE` (`UNSUPPORTED`)
+
+| Dialect / version | Current `NativeUpsertStrategy` | Reason |
+|---|---|---|
+| Oracle 10g–23ai (`Oracle10g`–`Oracle23ai`, `EdbOracle`) | `MERGE_STATEMENT` | Oracle `MERGE` does not support a `RETURNING` clause (through Oracle 23ai). |
+| Db2 LUW (`Db2`) | `MERGE_STATEMENT` | `SELECT ... FROM FINAL TABLE (...)` supports `INSERT`, `UPDATE` and `DELETE`, not `MERGE`. |
+| HSQLDB 2.x (`Hsql2_0_0`+) | `MERGE_STATEMENT` | No `RETURNING` or `FINAL TABLE` syntax for `MERGE`; JDBC `getGeneratedKeys()` does not return existing keys on the UPDATE branch. |
+| Informix (`Informix`) | `MERGE_STATEMENT` | No `RETURNING` syntax for `MERGE`. |
+| SAP HANA 2.0+ (`SapHana`) | `MERGE_STATEMENT` | No `RETURNING` syntax for `MERGE`. |
+
+### Category D: `merge()` itself currently unsupported (`getNativeUpsertStrategy() == null`)
+
+PostgreSQL <= 9.4, H2 1.x, Oracle 9i, SQL Server 2005, SQLite < 3.24,
+DuckDB < 1.4, Firebird < 2.1, MaxDB, openGauss (`Postgres92`), Db2 for i / z/OS,
+Sybase / SAP ASE, Vertica, Spanner, Databricks, ClickHouse, Dr.Sum, HiRDB,
+Access (MDB) and Phoenix. Re-evaluate only if native UPSERT is enabled for them.
+
+## Semantic and API design
+
+### 1. Explicit opt-in via `WriteOptions.returnGeneratedValues()`
+
+Because most supported databases cannot return generated values from native
+`MERGE`, returning generated values should be **opt-in** rather than automatic:
+
+- **Default (`WriteOptions.defaults()`)**: unchanged. `merge()` and `batchMerge()`
+  do not append `RETURNING` / `OUTPUT`, keep full JDBC batching (`executeBatch`),
+  avoid SQL Server trigger restrictions, and behave identically across all
+  dialects.
+- **Opt-in (`WriteOptions.returnGeneratedValues()`)**:
+  - Allowed only on `merge()` and `batchMerge()` (rejected with `INVALID_INPUT`
+    on `insert`, `update`, `delete` and `insertNotExists`, matching existing
+    operation-scoped `WriteOptions` validation in `EntityWriter`).
+  - If the dialect does not support returning values from `MERGE`
+    (`!dialect.supportsMergeReturningResultSet()`), fail **before DML** with
+    `WriteException(Reason.UNSUPPORTED)`. Never silently return an empty map.
+  - If the entity has no non-match-key `@DbGenerated` columns to read back,
+    execute the ordinary `merge()` path and record a diagnostic note.
+
+This avoids silent cross-database divergence (such as code working on
+PostgreSQL 17 and silently leaving `id == null` on H2, Oracle, or PostgreSQL 16)
+and preserves existing `merge()` behavior on all dialects.
+
+### 2. Semantics across INSERT and UPDATE branches
+
+- Both branches return the row's current persisted value for each requested
+  `@DbGenerated` column: the newly generated value on INSERT, and the existing
+  persisted value on UPDATE.
+- Returned values are recorded in `WriteResult.Entry.generatedValues()` for
+  both mutable entities and Java records, and written back to mutable entities'
+  mapped properties (validated as writable before DML, failing with
+  `WriteException(Reason.GENERATED_VALUES)` if not writable).
+- **Non-null input values on non-match-key generated properties**:
+  - Recommended rule: require non-match-key `@DbGenerated` properties to be
+    `null` when `returnGeneratedValues()` is enabled (reject non-null with
+    `INVALID_INPUT`), or document explicitly that the returned persisted value
+    overwrites the mutable entity property. Requiring `null` is safer because it
+    matches `insert()` and prevents silent overwrite of a mismatched caller ID.
+- **Guaranteed 1-row-per-input invariant**:
+  - Returning values requires every merged input to produce exactly one result
+    row.
+  - When a `merge()` plan has no updateable non-key columns (producing
+    `ON CONFLICT ... DO NOTHING` on PostgreSQL/SQLite/CockroachDB/YugabyteDB or
+    omitting `WHEN MATCHED` on SQL Server), an existing row produces **0**
+    returned rows. `EntityWriter` must reject `returnGeneratedValues()` before
+    DML (`UNSUPPORTED`) when no update branch is generated.
+  - At runtime, if `executeQuery()` returns 0 rows or more than 1 row for an
+    input, fail with `WriteException(Reason.GENERATED_VALUES)`.
+
+### 3. Affected count and `expectOne()`
+
+`PreparedStatement.executeQuery()` returns a `ResultSet`, not a JDBC update
+count.
+
+- Because the 1-row-per-input invariant guarantees that every returned row
+  corresponds to an inserted or updated row, `WriteResult.Entry.affectedCount()`
+  can report `OptionalLong.of(1)` when `upsertStrategy.affectedCountIsRowCount()`
+  is `true` (so `WriteOptions.expectOne()` continues to work cleanly), or
+  `OptionalLong.empty()` when the strategy encodes branches differently
+  (`INSERT_ON_DUPLICATE_KEY`).
+- `run.diagnostics` should explicitly record that generated values were returned
+  via the dialect's `RETURNING` / `OUTPUT` result set (replacing the current
+  "generated values are not reported for merge" note).
+
+## Implementation architecture
+
+### `sqlapp-core`: `Dialect` hooks
+
+`EntityWriter.createPlan()` builds a `projection` table containing only written
+columns (`EntityWriter.projection(table, shape.written())`). Non-written
+`@DbGenerated` columns are intentionally absent from `projection`, so they are
+not visible to `SqlType.MERGE` factories via `TableOptions.returningColumnStrategy`.
+
+To keep `SqlType.MERGE` SQL generation clean and handle dialect-specific
+placement (trailing `RETURNING`, `OUTPUT` before trailing `;`, or `FINAL TABLE`
+wrapping), add two hooks to `Dialect` alongside the existing
+`supportsInsertReturningResultSet()` / `handleInsertReturningSql(...)`:
+
+```java
+public boolean supportsMergeReturningResultSet() {
+    return false;
+}
+
+public String handleMergeReturningSql(
+        Table table,
+        List<Column> returningColumns,
+        String targetTableAlias,
+        String sql) {
+    throw new UnsupportedOperationException(
+            this + " does not support returning values from MERGE");
+}
+```
+
+Dialect overrides:
+
+- **PostgreSQL 9.5–14 / CockroachDB / YugabyteDB / SQLite 3.35+ / MariaDB 10.5+**:
+  append `\nRETURNING <col1>, <col2>, ...`.
+- **PostgreSQL 17+**:
+  append `\nRETURNING <targetTableAlias>.<col1>, <targetTableAlias>.<col2>, ...`.
+  (In `Postgres150`/`Postgres160`, override `supportsMergeReturningResultSet()`
+  back to `false` unless `ON CONFLICT` fallback is implemented.)
+- **SQL Server 2008+**:
+  insert `\nOUTPUT INSERTED.<col1>, INSERTED.<col2>, ...` immediately before the
+  trailing `;`.
+- **Firebird 4.0+ / DuckDB 1.4+**:
+  append `\nRETURNING <col1>, <col2>, ...` (verify target-alias qualification
+  requirements against real engines).
+- **H2 2.x (if verified)**:
+  wrap as `SELECT <col1>, <col2>, ... FROM FINAL TABLE (<sql>)`.
+
+### `sqlapp-jdbc`: `EntityWriter` execution path
+
+1. **`Plan`**:
+   - Retain `boolean returningResultSet` (true when `operation == MERGE &&
+     options.isReturnGeneratedValues() && !shape.generatedToRead().isEmpty()`).
+   - After `registry.createSqlNodes(projection, SqlType.MERGE)` generates the
+     base `SqlNode`, rewrite the rendered SQL via
+     `dialect.handleMergeReturningSql(binding.table(), returningColumns, targetAlias, sql)`.
+2. **`Batch` execution**:
+   - When `plan.returningResultSet()` is true, execute each input individually
+     with `statement.executeQuery()` (never `executeBatch()`), reading exactly
+     one row from the `ResultSet` and mapping columns by label/position using
+     the existing `keyColumn(...)` and `client.converters()` logic.
+   - Report the execution strategy clearly (for example, `WriteStrategy`
+     individual execution plus a diagnostic noting row-by-row execution for
+     `RETURNING` / `OUTPUT`).
+   - Apply mutable entity write-backs and record `Entry.generatedValues()` using
+     the same transaction and rollback rules as `insert()`.
+
+## Phased delivery plan
+
+1. **Phase 1 — implemented (2026-12-26; H2 2.3 end-to-end verified, server dialects unit-tested only)**:
+   - Added `Dialect.supportsMergeReturningResultSet()` and
+     `Dialect.handleMergeReturningSql(...)` in `sqlapp-core`, with overrides in
+     `H2_200`, `Postgres95`, `Postgres150` (`false`), `Postgres170`,
+     `Yugabyte15`, and `Sqlite` (3.35+); `CockroachDB` and `Yugabyte11` inherit
+     from `Postgres95`.
+   - Added `WriteOptions.returnGeneratedValues()` and the `EntityWriter`
+     ResultSet execution path (`executeQuery()`, per-row execution for
+     `batchMerge`).
+   - Verified end-to-end on embedded H2 2.3.232 (`SqlWriteH2Test`: INSERT,
+     UPDATE, `batchMerge`, `updateColumns`, `expectOne()`, non-generated table,
+     and validation/unsupported-dialect refusals).
+   - Remaining Phase 1 verification: real-engine tests on SQLite 3.35+,
+     PostgreSQL 14 / 17+, CockroachDB and YugabyteDB.
+2. **Phase 2 (additional server dialects with Docker verification)**:
+   - SQL Server 2008+ (`OUTPUT INSERTED.<cols>`, with explicit documentation and
+     test coverage of trigger-table failure behavior).
+   - Firebird 4.0+ / 5.0+ and DuckDB 1.4+ (`MERGE ... RETURNING`).
+   - MariaDB 10.5+ (`INSERT ... ON DUPLICATE KEY UPDATE ... RETURNING`), only
+     after verifying no-op UPDATE row return behavior.
+3. **Phase 3 (optional future optimizations)**:
+   - Multi-row `batchMerge` returning via `MERGE_ROWS ... RETURNING <matchKey>, <generated>`
+     with match-key correlation in Java (avoiding reliance on database return
+     order).
+   - Optional PostgreSQL 15–16 fallback to `INSERT ... ON CONFLICT ON CONSTRAINT ... RETURNING`
+     when `returnGeneratedValues()` is requested and the constraint is named.
+   - Optional SQL Server trigger-safe `OUTPUT ... INTO` temporary-table capture.

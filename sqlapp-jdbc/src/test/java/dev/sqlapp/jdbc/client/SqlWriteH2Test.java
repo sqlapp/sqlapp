@@ -320,6 +320,81 @@ class SqlWriteH2Test {
 	}
 
 	@Test
+	void mergeReturnGeneratedValuesOnInsertAndUpdate() {
+		final WriteOptions returning = WriteOptions.defaults().matchKey("code").returnGeneratedValues().expectOne();
+		final Employee inserted = new Employee(null, "MR1", "Alice", 1, "a");
+		final WriteResult<Employee> insertResult = jdbc.merge(inserted, returning);
+		assertNotNull(inserted.getId());
+		assertEquals(WriteStrategy.SINGLE_STATEMENT, insertResult.getStrategy());
+		assertEquals(1L, insertResult.getKnownAffectedCount());
+		assertEquals(Map.of("id", inserted.getId()), insertResult.generatedValuesOf(inserted));
+
+		final Employee updated = new Employee(null, "MR1", "Alice B", 2, "b");
+		final WriteResult<Employee> updateResult = jdbc.merge(updated, returning);
+		assertEquals(inserted.getId(), updated.getId());
+		assertEquals(1L, updateResult.getKnownAffectedCount());
+		assertEquals(Map.of("id", inserted.getId()), updateResult.generatedValuesOf(updated));
+		assertEquals(List.of(new Row(inserted.getId(), "MR1", "Alice B", 2, "b")), rows());
+
+		final Employee partial = new Employee(null, "MR1", "Alice C", 99, "ignored");
+		final WriteResult<Employee> partialResult = jdbc.merge(partial,
+				WriteOptions.defaults().matchKey("code").updateColumns("name").returnGeneratedValues().expectOne());
+		assertEquals(inserted.getId(), partial.getId());
+		assertEquals(Map.of("id", inserted.getId()), partialResult.generatedValuesOf(partial));
+		assertEquals(List.of(new Row(inserted.getId(), "MR1", "Alice C", 2, "b")), rows());
+
+		// Table without generated columns succeeds with a diagnostic note.
+		final WriteResult<OrderLine> noGen = jdbc.merge(new OrderLine(9, 1, "book", 2),
+				WriteOptions.defaults().returnGeneratedValues());
+		assertEquals(1L, noGen.getKnownAffectedCount());
+		assertTrue(noGen.getDiagnostics().stream().anyMatch(d -> d.contains("no generated non-key columns")),
+				noGen.getDiagnostics().toString());
+	}
+
+	@Test
+	void batchMergeReturnGeneratedValuesMixesInsertAndUpdate() {
+		final Employee existing = new Employee(null, "BMR1", "Old", 1, "x");
+		jdbc.insert(existing);
+		final Employee updateInput = new Employee(null, "BMR1", "Updated", 2, "y");
+		final Employee insertInput = new Employee(null, "BMR2", "Added", 3, "z");
+		final WriteResult<Employee> result = jdbc.batchMerge(List.of(updateInput, insertInput),
+				WriteOptions.defaults().matchKey("code").returnGeneratedValues().expectOne());
+		assertEquals(WriteStrategy.PER_ROW_GENERATED_KEYS, result.getStrategy());
+		assertEquals(2, result.getStatementExecutions());
+		assertEquals(existing.getId(), updateInput.getId());
+		assertNotNull(insertInput.getId());
+		assertFalse(existing.getId().equals(insertInput.getId()));
+		assertEquals(Map.of("id", existing.getId()), result.generatedValuesOf(updateInput));
+		assertEquals(Map.of("id", insertInput.getId()), result.generatedValuesOf(insertInput));
+	}
+
+	@Test
+	void mergeReturnGeneratedValuesValidation() {
+		final WriteException onInsert = assertThrows(WriteException.class,
+				() -> jdbc.insert(new Employee(null, "V1", "a", null, null),
+						WriteOptions.defaults().returnGeneratedValues()));
+		assertEquals(WriteException.Reason.INVALID_INPUT, onInsert.getReason());
+
+		final WriteException suppliedGenerated = assertThrows(WriteException.class,
+				() -> jdbc.merge(new Employee(99L, "V1", "a", null, null),
+						WriteOptions.defaults().matchKey("code").returnGeneratedValues()));
+		assertEquals(WriteException.Reason.INVALID_INPUT, suppliedGenerated.getReason());
+
+		for (final Dialect unsupported : List.of(
+				DialectResolver.getInstance().getDialect("PostgreSQL", 16, 0),
+				DialectResolver.getInstance().getDialect("Oracle", 19, 0),
+				DialectResolver.getInstance().getDialect("HSQL Database Engine", 2, 7))) {
+			database.preparedSql.clear();
+			final SqlappJdbcClient client = client(SqlappJdbcClient.builder(database).dialect(unsupported));
+			final WriteException e = assertThrows(WriteException.class,
+					() -> client.merge(new Employee(null, "V1", "a", null, null),
+							WriteOptions.defaults().matchKey("code").returnGeneratedValues()));
+			assertEquals(WriteException.Reason.UNSUPPORTED, e.getReason(), unsupported.toString());
+			assertTrue(database.preparedSql.isEmpty(), "no SQL sent for " + unsupported);
+		}
+	}
+
+	@Test
 	void mergeRejectsNullMatchKey() {
 		final WriteException identity = assertThrows(WriteException.class,
 				() -> jdbc.merge(new Employee(null, "M1", "a", null, null)));

@@ -19,6 +19,7 @@
 
 package dev.sqlapp.data.db.dialect.postgres;
 
+import java.util.List;
 import java.util.function.Supplier;
 
 import dev.sqlapp.data.db.dialect.Dialect;
@@ -27,6 +28,8 @@ import dev.sqlapp.data.db.dialect.postgres.sql.Postgres95SqlFactoryRegistry;
 import dev.sqlapp.data.db.metadata.CatalogReader;
 import dev.sqlapp.data.db.sql.NativeUpsertStrategy;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.Table;
 
 public class Postgres95 extends Postgres94 {
 
@@ -76,5 +79,16 @@ public class Postgres95 extends Postgres94 {
 	@Override
 	public NativeUpsertStrategy getNativeUpsertStrategy() {
 		return NativeUpsertStrategy.INSERT_ON_CONFLICT;
+	}
+
+	@Override
+	public boolean supportsMergeReturningResultSet() {
+		return true;
+	}
+
+	@Override
+	public String handleMergeReturningSql(final Table table, final List<Column> returningColumns,
+			final String targetTableAlias, final String sql) {
+		return sql + "\nRETURNING " + formatReturningColumns(returningColumns, null);
 	}
 }

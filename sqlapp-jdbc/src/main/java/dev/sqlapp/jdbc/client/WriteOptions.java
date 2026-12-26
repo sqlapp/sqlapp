@@ -39,7 +39,7 @@ public final class WriteOptions {
 	public static final int DEFAULT_BATCH_SIZE = 500;
 
 	private static final WriteOptions DEFAULTS = new WriteOptions(DEFAULT_BATCH_SIZE, false, Set.of(), Set.of(), false,
-			List.of(), false, Set.of());
+			List.of(), false, Set.of(), false);
 
 	private final int batchSize;
 	private final boolean expectOne;
@@ -49,10 +49,12 @@ public final class WriteOptions {
 	private final List<String> matchKey;
 	private final boolean identityInsertInitiallyOff;
 	private final Set<String> updateColumns;
+	private final boolean returnGeneratedValues;
 
 	private WriteOptions(final int batchSize, final boolean expectOne, final Set<String> useDatabaseDefault,
 			final Set<String> defaultWhenNull, final boolean preserveGeneratedValues, final List<String> matchKey,
-			final boolean identityInsertInitiallyOff, final Set<String> updateColumns) {
+			final boolean identityInsertInitiallyOff, final Set<String> updateColumns,
+			final boolean returnGeneratedValues) {
 		this.batchSize = batchSize;
 		this.expectOne = expectOne;
 		this.useDatabaseDefault = Set.copyOf(useDatabaseDefault);
@@ -61,6 +63,7 @@ public final class WriteOptions {
 		this.matchKey = List.copyOf(matchKey);
 		this.identityInsertInitiallyOff = identityInsertInitiallyOff;
 		this.updateColumns = Set.copyOf(updateColumns);
+		this.returnGeneratedValues = returnGeneratedValues;
 	}
 
 	/** The defaults. */
@@ -77,7 +80,7 @@ public final class WriteOptions {
 			throw new IllegalArgumentException("batchSize must be positive: " + batchSize);
 		}
 		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, defaultWhenNull, preserveGeneratedValues,
-				matchKey, identityInsertInitiallyOff, updateColumns);
+				matchKey, identityInsertInitiallyOff, updateColumns, returnGeneratedValues);
 	}
 
 	/**
@@ -87,7 +90,7 @@ public final class WriteOptions {
 	 */
 	public WriteOptions expectOne() {
 		return new WriteOptions(batchSize, true, useDatabaseDefault, defaultWhenNull, preserveGeneratedValues, matchKey,
-				identityInsertInitiallyOff, updateColumns);
+				identityInsertInitiallyOff, updateColumns, returnGeneratedValues);
 	}
 
 	/**
@@ -96,7 +99,7 @@ public final class WriteOptions {
 	 */
 	public WriteOptions useDatabaseDefault(final String... properties) {
 		return new WriteOptions(batchSize, expectOne, union(useDatabaseDefault, properties), defaultWhenNull,
-				preserveGeneratedValues, matchKey, identityInsertInitiallyOff, updateColumns);
+				preserveGeneratedValues, matchKey, identityInsertInitiallyOff, updateColumns, returnGeneratedValues);
 	}
 
 	/**
@@ -107,7 +110,7 @@ public final class WriteOptions {
 	 */
 	public WriteOptions defaultWhenNull(final String... properties) {
 		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, union(defaultWhenNull, properties),
-				preserveGeneratedValues, matchKey, identityInsertInitiallyOff, updateColumns);
+				preserveGeneratedValues, matchKey, identityInsertInitiallyOff, updateColumns, returnGeneratedValues);
 	}
 
 	/**
@@ -118,7 +121,7 @@ public final class WriteOptions {
 	 */
 	public WriteOptions preserveGeneratedValues() {
 		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, defaultWhenNull, true, matchKey,
-				identityInsertInitiallyOff, updateColumns);
+				identityInsertInitiallyOff, updateColumns, returnGeneratedValues);
 	}
 
 	/**
@@ -135,7 +138,7 @@ public final class WriteOptions {
 			throw new IllegalArgumentException("matchKey names a property twice: " + Arrays.toString(properties));
 		}
 		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, defaultWhenNull, preserveGeneratedValues,
-				Arrays.asList(properties), identityInsertInitiallyOff, updateColumns);
+				Arrays.asList(properties), identityInsertInitiallyOff, updateColumns, returnGeneratedValues);
 	}
 
 	/**
@@ -147,7 +150,7 @@ public final class WriteOptions {
 	 */
 	public WriteOptions identityInsertInitiallyOff() {
 		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, defaultWhenNull, preserveGeneratedValues,
-				matchKey, true, updateColumns);
+				matchKey, true, updateColumns, returnGeneratedValues);
 	}
 
 	/**
@@ -161,7 +164,26 @@ public final class WriteOptions {
 			throw new IllegalArgumentException("updateColumns requires distinct properties");
 		}
 		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, defaultWhenNull, preserveGeneratedValues,
-				matchKey, identityInsertInitiallyOff, Set.copyOf(Arrays.asList(properties)));
+				matchKey, identityInsertInitiallyOff, Set.copyOf(Arrays.asList(properties)), returnGeneratedValues);
+	}
+
+	/**
+	 * Requests returning database-generated column values (such as a generated
+	 * surrogate primary key) from {@code merge} and {@code batchMerge} when the
+	 * dialect supports a native returning result set. Fails before DML with
+	 * {@link WriteException.Reason#UNSUPPORTED} on dialects without support.
+	 */
+	public WriteOptions returnGeneratedValues() {
+		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, defaultWhenNull, preserveGeneratedValues,
+				matchKey, identityInsertInitiallyOff, updateColumns, true);
+	}
+
+	/**
+	 * Whether {@code merge} and {@code batchMerge} return database-generated column
+	 * values.
+	 */
+	public boolean isReturnGeneratedValues() {
+		return returnGeneratedValues;
 	}
 
 	/**

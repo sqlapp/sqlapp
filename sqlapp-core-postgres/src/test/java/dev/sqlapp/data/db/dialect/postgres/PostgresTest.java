@@ -22,6 +22,7 @@ package dev.sqlapp.data.db.dialect.postgres;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
@@ -52,6 +53,30 @@ public class PostgresTest {
 		assertEquals("INSERT INTO \"tableA\" VALUES (?, ?)\nRETURNING id",
 				postgres82.handleInsertReturningSql(table, identity, "INSERT INTO \"tableA\" VALUES (?, ?)"));
 		assertEquals(65535, postgres82.getMaxStatementParameterCount());
+	}
+
+	@Test
+	public void testMergeReturningSupportVersionBoundaries() {
+		Table table = new Table("tableA");
+		Column id = table.newColumn().setName("id");
+		Column token = table.newColumn().setName("token");
+		java.util.List<Column> cols = java.util.List.of(id, token);
+
+		assertFalse(DialectHolder.postgreSQL94.supportsMergeReturningResultSet());
+		assertTrue(DialectHolder.postgreSQL95.supportsMergeReturningResultSet());
+		assertTrue(DialectHolder.postgreSQL140.supportsMergeReturningResultSet());
+		assertFalse(DialectHolder.postgreSQL150.supportsMergeReturningResultSet());
+		assertFalse(DialectHolder.postgreSQL160.supportsMergeReturningResultSet());
+		assertTrue(DialectHolder.postgreSQL170.supportsMergeReturningResultSet());
+		assertTrue(DialectHolder.postgreSQL180.supportsMergeReturningResultSet());
+
+		assertEquals("INSERT INTO t VALUES (?) ON CONFLICT ON CONSTRAINT pk DO UPDATE SET a = ?\nRETURNING id, token",
+				DialectHolder.postgreSQL95.handleMergeReturningSql(table, cols, "target_",
+						"INSERT INTO t VALUES (?) ON CONFLICT ON CONSTRAINT pk DO UPDATE SET a = ?"));
+		assertEquals("MERGE INTO t AS target_\nRETURNING target_.id, target_.token",
+				DialectHolder.postgreSQL170.handleMergeReturningSql(table, cols, "target_", "MERGE INTO t AS target_"));
+		assertThrows(UnsupportedOperationException.class,
+				() -> DialectHolder.postgreSQL150.handleMergeReturningSql(table, cols, "target_", "MERGE INTO t"));
 	}
 
 	@Test

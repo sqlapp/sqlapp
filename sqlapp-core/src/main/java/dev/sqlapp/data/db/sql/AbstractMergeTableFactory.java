@@ -75,7 +75,7 @@ public abstract class AbstractMergeTableFactory<S extends AbstractSqlBuilder<?>>
 	 * Alias of the MERGE target table. It has no leading underscore, which many
 	 * databases reject in an unquoted name.
 	 */
-	protected String getTargetTableAlias() {
+	public String getTargetTableAlias() {
 		return "target_";
 	}
 
