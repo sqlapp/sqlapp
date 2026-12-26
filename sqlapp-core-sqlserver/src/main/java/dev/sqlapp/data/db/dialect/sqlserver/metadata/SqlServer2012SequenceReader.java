@@ -87,6 +87,11 @@ public class SqlServer2012SequenceReader extends SequenceReader {
 				: rs.getBigDecimal("current_value");
 		obj.setLastValue(dev.sqlapp.data.db.metadata.SequenceNextValues.after(issued, rs.getBigDecimal("increment"),
 				rs.getBigDecimal("minimum_value"), rs.getBigDecimal("maximum_value"), obj.isCycle()));
+		if (issued == null) {
+			// Nothing issued yet: current_value is the value a new or restarted sequence
+			// issues first.
+			obj.setLastValue(rs.getBigDecimal("current_value"));
+		}
 		obj.setPrecision(getInteger(rs, "precision"));
 		obj.setScale(getInteger(rs, "scale"));
 		// CACHE without a size has a NULL cache_size: the database default.

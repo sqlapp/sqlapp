@@ -84,6 +84,44 @@ public class PostgresUtils extends ReaderUtils {
 		}
 	}
 
+	/** A sequence whose catalog view reports no last value. */
+	record UnissuedSequence(String relation, java.math.BigDecimal increment, java.math.BigDecimal minimum,
+			java.math.BigDecimal maximum, boolean cycle, java.util.function.Consumer<java.math.BigDecimal> next) {
+	}
+
+	/**
+	 * Reads the next values of sequences that have issued nothing since they were
+	 * created or restarted. {@code pg_sequences.last_value} is NULL for them, which
+	 * hides the value of {@code RESTART WITH} and {@code setval(..., false)}; only
+	 * the sequence relation holds it. One query reads up to 100 sequences.
+	 *
+	 * @param unissued sequences the user may SELECT from; the relation is a quoted
+	 *                 {@code regclass} text
+	 */
+	static void readUnissuedNextValues(final Connection connection, final List<UnissuedSequence> unissued)
+			throws SQLException {
+		for (int offset = 0; offset < unissued.size(); offset += 100) {
+			final List<UnissuedSequence> batch = unissued.subList(offset, Math.min(offset + 100, unissued.size()));
+			final var parts = new java.util.ArrayList<String>();
+			for (int i = 0; i < batch.size(); i++) {
+				parts.add("SELECT " + i + " AS position, last_value, is_called FROM " + batch.get(i).relation());
+			}
+			try (var statement = connection.createStatement();
+					var rows = statement.executeQuery(String.join(" UNION ALL ", parts))) {
+				while (rows.next()) {
+					final UnissuedSequence sequence = batch.get(rows.getInt("position"));
+					final java.math.BigDecimal last = rows.getBigDecimal("last_value");
+					// Another session may have taken the first value in the meantime.
+					sequence.next()
+							.accept(rows.getBoolean("is_called")
+									? dev.sqlapp.data.db.metadata.SequenceNextValues.after(last, sequence.increment(),
+											sequence.minimum(), sequence.maximum(), sequence.cycle())
+									: last);
+				}
+			}
+		}
+	}
+
 	private static java.math.BigDecimal optionalDecimal(ResultSet rs, String label) throws SQLException {
 		if (rs instanceof ExResultSet extended) {
 			return extended.contains(label) ? rs.getBigDecimal(label) : null;

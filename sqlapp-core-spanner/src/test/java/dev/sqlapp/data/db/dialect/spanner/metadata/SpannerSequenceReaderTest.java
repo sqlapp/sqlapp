@@ -91,7 +91,7 @@ class SpannerSequenceReaderTest {
 			final var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
 			registry.getOptions().setDecorateSchemaName(true);
 			final String sql = registry.createSql(restored, SqlType.CREATE).get(0).getSqlText();
-			assertTrue(sql.contains("START COUNTER WITH 3000"), sql);
+			assertTrue(sql.contains("START COUNTER WITH 3501"), sql);
 			assertTrue(sql.contains("SKIP RANGE 100, 200"), sql);
 			assertTrue(sql.contains("BIT_REVERSED_POSITIVE"), sql);
 		}

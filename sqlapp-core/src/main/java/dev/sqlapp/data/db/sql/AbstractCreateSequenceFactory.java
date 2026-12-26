@@ -39,8 +39,9 @@ public abstract class AbstractCreateSequenceFactory<S extends AbstractSqlBuilder
 		if (obj.getDataType() != null || obj.getDataTypeName() != null) {
 			addDataType(obj, builder);
 		}
-		if (obj.getStartValue() != null) {
-			addStartWith(obj, builder);
+		final Sequence start = startsAtNextValue(obj) ? obj.clone().setStartValue(obj.getLastValue()) : obj;
+		if (start.getStartValue() != null) {
+			addStartWith(start, builder);
 		}
 		if (obj.getIncrementBy() != null) {
 			addIncrementBy(obj, builder);
@@ -114,18 +115,34 @@ public abstract class AbstractCreateSequenceFactory<S extends AbstractSqlBuilder
 	protected void addOtherDefinitions(final Sequence obj, final java.util.List<SqlOperation> result) {
 		super.addOtherDefinitions(obj, result);
 		final java.math.BigInteger next = obj.getLastValue();
-		if (next == null || next.equals(obj.getStartValue()) || appliesNextValueInCreate()) {
+		if (next == null || next.equals(obj.getStartValue()) || startsAtNextValue(obj)) {
 			return;
 		}
-		final SqlFactory<Sequence> alter = getSqlFactoryRegistry().getSqlFactory(obj, SqlType.ALTER);
-		if (alter instanceof StandardAlterSequenceFactory<?> standard && standard.supportsRestart()) {
-			result.addAll(standard.createSql(obj));
+		final StandardAlterSequenceFactory<?> restart = restartFactory(obj);
+		if (restart != null) {
+			result.addAll(restart.createSql(obj));
 		}
 	}
 
+	private StandardAlterSequenceFactory<?> restartFactory(final Sequence obj) {
+		final SqlFactory<Sequence> alter = getSqlFactoryRegistry().getSqlFactory(obj, SqlType.ALTER);
+		return alter instanceof StandardAlterSequenceFactory<?> standard && standard.supportsRestart() ? standard
+				: null;
+	}
+
 	/**
-	 * @return true when the CREATE statement itself starts at {@code lastValue}, so
-	 *         no restart is added
+	 * Whether START WITH carries the next value ({@code lastValue}) instead of the
+	 * original start value. This is the default where the dialect has no in-place
+	 * restart, so that a known next value is never dropped. A dialect that applies
+	 * the next value in another way, or never applies it, returns false.
+	 */
+	protected boolean startsAtNextValue(final Sequence obj) {
+		return obj.getLastValue() != null && (appliesNextValueInCreate() || restartFactory(obj) == null);
+	}
+
+	/**
+	 * @return true when the CREATE statement itself always starts at
+	 *         {@code lastValue}, even if the sequence could be restarted in place
 	 */
 	protected boolean appliesNextValueInCreate() {
 		return false;

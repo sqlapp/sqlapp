@@ -25,6 +25,15 @@ import dev.sqlapp.data.schemas.Sequence;
 
 public class Db2CreateSequenceFactory extends AbstractCreateSequenceFactory<Db2SqlBuilder> {
 
+	/**
+	 * Db2 never applies the next value automatically: counters are synchronized only
+	 * when the migration settings request it.
+	 */
+	@Override
+	protected boolean startsAtNextValue(final Sequence obj) {
+		return false;
+	}
+
 	@Override
 	protected void addCreateSequence(final Sequence obj, Db2SqlBuilder builder) {
 		// OR REPLACE would silently reset an existing sequence and is not available

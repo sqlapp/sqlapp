@@ -10,6 +10,19 @@ import dev.sqlapp.data.schemas.Sequence;
 
 class SpannerSequenceStateTest {
 	@Test
+	void createStartsAtTheNextCounterUnlessABufferedStartReplacesIt() {
+		final var registry = dev.sqlapp.data.db.dialect.DialectResolver.getInstance()
+				.getDialect("Google Cloud Spanner", 1, 0).createSqlFactoryRegistry();
+		final var sequence = new Sequence("OrderSeq").setSchemaName("Sales").setStartValue(BigInteger.TEN)
+				.setLastValue(BigInteger.valueOf(101));
+		assertTrue(registry.createSql(sequence, dev.sqlapp.data.db.sql.SqlType.CREATE).getFirst().getSqlText()
+				.contains("COUNTER WITH 101"));
+		final var buffered = new SpannerSequenceState("Sales", "OrderSeq", 100L).forCreate(sequence, 1000);
+		assertTrue(registry.createSql(buffered, dev.sqlapp.data.db.sql.SqlType.CREATE).getFirst().getSqlText()
+				.contains("COUNTER WITH 1100"));
+	}
+
+	@Test
 	void projectsOnlyMatchingDefinitionsAndDetectsOverflow() {
 		final var sequence = new Sequence("OrderSeq").setSchemaName("Sales").setStartValue(BigInteger.TEN);
 		final var used = new SpannerSequenceState("Sales", "OrderSeq", 100L);

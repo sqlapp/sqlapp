@@ -545,6 +545,23 @@ class CockroachDialectTest {
 	}
 
 	@Test
+	void sequenceCreateAppliesTheNextValue() {
+		var registry = new CockroachDB().createSqlFactoryRegistry();
+		var modeled = new Sequence("s").setStartValue(java.math.BigInteger.ONE)
+				.setLastValue(java.math.BigInteger.valueOf(42));
+		var operations = registry.createSql(modeled, SqlType.CREATE);
+		assertEquals(1, operations.size());
+		assertTrue(operations.getFirst().getSqlText().contains("START WITH 42"));
+		// The definition keeps the original START, so the next value needs a restart.
+		var defined = modeled.clone().setSchemaName("Mixed").setDefinition("CREATE SEQUENCE \"Mixed\".s START 1");
+		operations = registry.createSql(defined, SqlType.CREATE);
+		assertEquals(2, operations.size());
+		assertEquals("CREATE SEQUENCE \"Mixed\".s START 1", operations.getFirst().getSqlText());
+		assertEquals("ALTER SEQUENCE \"Mixed\".s RESTART WITH 42", operations.get(1).getSqlText());
+		assertEquals(1, registry.createSql(defined.setLastValue(java.math.BigInteger.ONE), SqlType.CREATE).size());
+	}
+
+	@Test
 	void sequenceMoveAlwaysQualifiesSourceAndRejectsCombinedChanges() {
 		var registry = new CockroachDB().createSqlFactoryRegistry();
 		registry.getOptions().setDecorateSchemaName(false);

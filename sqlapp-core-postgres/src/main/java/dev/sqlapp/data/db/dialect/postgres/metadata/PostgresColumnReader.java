@@ -56,13 +56,28 @@ public class PostgresColumnReader extends ColumnReader {
 		SqlNode node = getSqlSqlNode(productVersionInfo);
 		context.put("relkind", getType());
 		final List<Column> result = list();
+		final List<PostgresUtils.UnissuedSequence> unissued = list();
 		execute(connection, node, context, new ResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
 				Column column = createColumn(rs);
 				result.add(column);
+				final String relation = rs.contains("identity_unissued_relation")
+						? rs.getString("identity_unissued_relation")
+						: null;
+				if (relation != null && column.isIdentity()) {
+					unissued.add(new PostgresUtils.UnissuedSequence(relation, rs.getBigDecimal("identity_increment"),
+							rs.getBigDecimal("identity_minimum"), rs.getBigDecimal("identity_maximum"),
+							rs.getBoolean("identity_cycle"),
+							next -> column.setIdentityLastValue(next.longValueExact())));
+				}
 			}
 		});
+		try {
+			PostgresUtils.readUnissuedNextValues(connection, unissued);
+		} catch (final SQLException e) {
+			throw new IllegalStateException("Cannot read PostgreSQL identity next values", e);
+		}
 		return result;
 	}
 

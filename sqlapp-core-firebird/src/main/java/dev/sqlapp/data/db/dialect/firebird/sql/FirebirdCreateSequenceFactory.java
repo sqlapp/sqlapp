@@ -28,6 +28,12 @@ import dev.sqlapp.data.db.sql.SqlType;
 import java.math.BigInteger;
 
 public class FirebirdCreateSequenceFactory extends AbstractCreateSequenceFactory<FirebirdSqlBuilder> {
+	/** SET GENERATOR applies the next value after CREATE. */
+	@Override
+	protected boolean startsAtNextValue(Sequence obj) {
+		return false;
+	}
+
 	@Override
 	protected void addOtherDefinitions(Sequence obj, java.util.List<dev.sqlapp.data.db.sql.SqlOperation> result) {
 		// lastValue/startValue are the next value to issue; SET GENERATOR takes the

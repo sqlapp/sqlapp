@@ -54,6 +54,7 @@ public class PostgresSequenceReader extends SequenceReader {
 		SqlNode node = getSqlSqlNode(productVersionInfo);
 		final Dialect dbDialact = this.getDialect();
 		final List<Sequence> result = list();
+		final List<PostgresUtils.UnissuedSequence> unissued = list();
 		execute(connection, node, context, new ResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
@@ -79,10 +80,21 @@ public class PostgresSequenceReader extends SequenceReader {
 					sequence.setLastValue(dev.sqlapp.data.db.metadata.SequenceNextValues.after(
 							rs.getBigDecimal("last_value"), rs.getBigDecimal("increment_by"),
 							rs.getBigDecimal("min_value"), rs.getBigDecimal("max_value"), sequence.isCycle()));
+					final String relation = rs.getString("unissued_relation");
+					if (relation != null) {
+						unissued.add(new PostgresUtils.UnissuedSequence(relation, rs.getBigDecimal("increment_by"),
+								rs.getBigDecimal("min_value"), rs.getBigDecimal("max_value"), sequence.isCycle(),
+								next -> sequence.setLastValue(next)));
+					}
 				}
 				result.add(sequence);
 			}
 		});
+		try {
+			PostgresUtils.readUnissuedNextValues(connection, unissued);
+		} catch (final SQLException e) {
+			throw new IllegalStateException("Cannot read PostgreSQL sequence next values", e);
+		}
 		return result;
 	}
 

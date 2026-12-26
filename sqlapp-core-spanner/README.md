@@ -952,8 +952,9 @@ Reference: [Google emulator sequence options](https://github.com/GoogleCloudPlat
 Full metadata reads also fetch the pre-bit-reversal counter with
 `GET_INTERNAL_SEQUENCE_STATE` in batches of up to 64 sequences. The observed
 counter plus one is stored as `lastValue`. Unused sequences have no
-`lastValue`. The configured `startValue` drives normal CREATE DDL, and changes
-in the observed counter alone generate no ALTER DDL.
+`lastValue`. CREATE DDL starts at `lastValue` when it is set and at the
+configured `startValue` otherwise. Changes in the observed counter alone generate
+no ALTER DDL.
 
 To restore into a fresh database, capture the desired sequences with
 `SpannerSequenceState.capture(connection, sequences)`, then call

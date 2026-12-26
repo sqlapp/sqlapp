@@ -30,17 +30,6 @@ public class OracleCreateSequenceFactory extends AbstractCreateSequenceFactory<O
 	 * is created at its next value ({@code lastValue}) directly.
 	 */
 	@Override
-	protected void addCreateObject(final Sequence obj, final OracleSqlBuilder builder) {
-		if (obj.getLastValue() == null) {
-			super.addCreateObject(obj, builder);
-			return;
-		}
-		final Sequence next = obj.clone();
-		next.setStartValue(obj.getLastValue());
-		super.addCreateObject(next, builder);
-	}
-
-	@Override
 	protected boolean appliesNextValueInCreate() {
 		return true;
 	}

@@ -66,7 +66,9 @@ public record SpannerSequenceState(String schema, String name, Long counter) {
 			throw new IllegalArgumentException("Spanner counter does not belong to " + identity.qualifiedName());
 		if (buffer <= 0)
 			throw new IllegalArgumentException("Spanner sequence restoration requires a positive buffer");
-		final var result = definition.clone();
+		// The buffered start replaces the observed next value, which CREATE would
+		// otherwise start at.
+		final var result = definition.clone().setLastValue((BigInteger) null);
 		if (counter != null)
 			result.setStartValue(BigInteger.valueOf(Math.addExact(counter, buffer)));
 		return result;
