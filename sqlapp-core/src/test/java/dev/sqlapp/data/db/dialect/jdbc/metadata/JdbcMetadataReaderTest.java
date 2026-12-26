@@ -91,6 +91,19 @@ class JdbcMetadataReaderTest {
 				calls);
 	}
 
+	/** A driver may number the key columns with gaps, as Informix does; KEY_SEQ only orders them. */
+	@Test
+	void ordersPrimaryKeyColumnsByKeySequenceWithoutGaps() throws Exception {
+		var context = new ParametersContext();
+		context.put(JdbcMetadataUtils.SELECTED_TABLES, List.of(new Table("T").setCatalogName("C").setSchemaName("S")));
+		var keys = new JdbcPrimaryKeyConstraintReader(dialect).doGetAll(fixture("getPrimaryKeys",
+				List.of(row("TABLE_CAT", "C", "TABLE_SCHEM", "S", "TABLE_NAME", "T", "COLUMN_NAME", "B", "PK_NAME", "PK", "KEY_SEQ", 3),
+						row("TABLE_CAT", "C", "TABLE_SCHEM", "S", "TABLE_NAME", "T", "COLUMN_NAME", "A", "PK_NAME", "PK", "KEY_SEQ", 1))),
+				context, null);
+		assertEquals(List.of("A", "B"),
+				keys.getFirst().getColumns().stream().map(c -> c.getName()).toList());
+	}
+
 	@Test
 	void discoversTablesForStandaloneKeyReaderAndHonorsCollections() throws Exception {
 		List<String> queried = new ArrayList<>();

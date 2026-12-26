@@ -36,7 +36,6 @@ import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.UniqueConstraint;
 import dev.sqlapp.util.CommonUtils;
-import dev.sqlapp.util.FlexList;
 import dev.sqlapp.util.TripleKeyMap;
 
 /**
@@ -71,7 +70,7 @@ public class JdbcPrimaryKeyConstraintReader extends UniqueConstraintReader {
 					CommonUtils.coalesce(this.getSchemaName(context), this.getSchemaName()),
 					CommonUtils.coalesce(emptyToNull(this.getTableName(context)), emptyToNull(this.getObjectName())));
 			TripleKeyMap<String, String, String, UniqueConstraint> tUkMap = tripleKeyMap();
-			TripleKeyMap<String, String, String, FlexList<String>> tColMap = tripleKeyMap();
+			TripleKeyMap<String, String, String, java.util.TreeMap<Integer, String>> tColMap = tripleKeyMap();
 			while (rs.next()) {
 				String table_catalog = getString(rs, "TABLE_CAT");
 				String table_schema = getString(rs, "TABLE_SCHEM");
@@ -80,23 +79,25 @@ public class JdbcPrimaryKeyConstraintReader extends UniqueConstraintReader {
 				String pk_name = getString(rs, "PK_NAME");
 				int keySeq = rs.getInt("KEY_SEQ");
 				UniqueConstraint uk = tUkMap.get(table_catalog, table_schema, table_name);
-				FlexList<String> colList = tColMap.get(table_catalog, table_schema, table_name);
+				java.util.TreeMap<Integer, String> colList = tColMap.get(table_catalog, table_schema, table_name);
 				if (uk == null) {
 					uk = new UniqueConstraint(pk_name);
 					uk.setPrimaryKey(true);
 					uk.setCatalogName(table_catalog);
 					uk.setSchemaName(table_schema);
 					uk.setTableName(table_name);
-					colList = new FlexList<String>();
+					colList = new java.util.TreeMap<>();
 					tUkMap.put(table_catalog, table_schema, table_name, uk);
 					tColMap.put(table_catalog, table_schema, table_name, colList);
 					list.add(uk);
 				}
-				colList.add(keySeq - 1, columnName);
+				// KEY_SEQ orders the columns; a driver may leave gaps, such as Informix
+				colList.put(keySeq, columnName);
 			}
 			for (UniqueConstraint uk : list) {
-				FlexList<String> colList = tColMap.get(uk.getCatalogName(), uk.getSchemaName(), uk.getTableName());
-				uk.getColumns().add(colList.toArray(new String[0]));
+				java.util.TreeMap<Integer, String> colList = tColMap.get(uk.getCatalogName(), uk.getSchemaName(),
+						uk.getTableName());
+				uk.getColumns().add(colList.values().toArray(new String[0]));
 			}
 			return list;
 		} catch (SQLException e) {
