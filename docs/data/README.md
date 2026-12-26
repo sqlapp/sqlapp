@@ -20,10 +20,10 @@
 | Port hierarchical COBOL processing to Java | [COBOL migration example](jdbc-tree-data-cobol-migration-example.md) |
 | Export or convert saved data files with Gradle | [Custom tasks](../gradle-plugin/custom-tasks-and-migrations.md) |
 | Check the generated MERGE or upsert statement of each database | [MERGE SQL](merge-sql.md) |
-| Generate MySQL MERGE (`ON DUPLICATE KEY UPDATE`) SQL | [MySQL MERGE](mysql-merge.md) |
-| Check MySQL TEXT type capacities | [MySQL TEXT types](mysql-text-types.md) |
-| Map MySQL DATETIME and TIMESTAMP precision | [MySQL TIMESTAMP](mysql-timestamp.md) |
-| Handle MySQL `TINYINT(1)` boolean and numeric semantics | [MySQL TINYINT](mysql-tinyint.md) |
+| Generate MySQL MERGE (`ON DUPLICATE KEY UPDATE`) SQL | [MySQL MERGE](../../sqlapp-core-mysql/docs/merge.md) |
+| Check MySQL TEXT type capacities | [MySQL TEXT types](../../sqlapp-core-mysql/docs/text-types.md) |
+| Map MySQL DATETIME and TIMESTAMP precision | [MySQL TIMESTAMP](../../sqlapp-core-mysql/docs/timestamp.md) |
+| Handle MySQL `TINYINT(1)` boolean and numeric semantics | [MySQL TINYINT](../../sqlapp-core-mysql/docs/tinyint.md) |
 
 For resumable transfers, migration jobs, verification, repair, and snapshots,
 see [data movement and migration](../migration/README.md).

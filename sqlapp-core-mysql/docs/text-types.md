@@ -31,5 +31,5 @@ MySQL 8.4 and later 8.x versions retain
 `MySql840`, and 9.x retains `MySql900`.
 
 `MySql801` adds no behavior beyond `MySql800`. `MySql8019` enables the
-[MERGE row alias syntax](mysql-merge.md). MariaDB and Aurora MySQL retain their
+[MERGE row alias syntax](merge.md). MariaDB and Aurora MySQL retain their
 own resolver boundaries.

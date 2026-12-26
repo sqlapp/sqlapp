@@ -20,10 +20,10 @@
 | 階層型のCOBOL処理をJavaに移す | [COBOL移行例](jdbc-tree-data-cobol-migration-example.md) |
 | Gradleで保存済みデータを出力・変換する | [カスタムタスク](../gradle-plugin/custom-tasks-and-migrations.md) |
 | データベースごとに生成されるMERGE・UPSERT文を確認する | [MERGE SQL](merge-sql.md) |
-| MySQLのMERGE（`ON DUPLICATE KEY UPDATE`）SQLを生成する | [MySQL MERGE](mysql-merge.md) |
-| MySQLのTEXT型の容量を確認する | [MySQL TEXT型](mysql-text-types.md) |
-| MySQLのDATETIMEとTIMESTAMPの精度をマッピングする | [MySQL TIMESTAMP](mysql-timestamp.md) |
-| MySQLの `TINYINT(1)` の真偽値と数値の扱いを調整する | [MySQL TINYINT](mysql-tinyint.md) |
+| MySQLのMERGE（`ON DUPLICATE KEY UPDATE`）SQLを生成する | [MySQL MERGE](../../sqlapp-core-mysql/docs/merge.md) |
+| MySQLのTEXT型の容量を確認する | [MySQL TEXT型](../../sqlapp-core-mysql/docs/text-types.md) |
+| MySQLのDATETIMEとTIMESTAMPの精度をマッピングする | [MySQL TIMESTAMP](../../sqlapp-core-mysql/docs/timestamp.md) |
+| MySQLの `TINYINT(1)` の真偽値と数値の扱いを調整する | [MySQL TINYINT](../../sqlapp-core-mysql/docs/tinyint.md) |
 
 再開可能な転送、移行ジョブ、検証、修復、スナップショットは[データ転送と移行](../migration/README.md)を参照してください。
 JDBCツリー処理の実エンジンでの検証根拠は[検証ガイド](../development/jdbc-tree-data-real-db-verification.md)にあります。
