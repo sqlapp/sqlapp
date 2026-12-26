@@ -158,4 +158,32 @@ class DialectUpsertTest {
 		assertEquals(1, database.preparedSql.size());
 		return database.preparedSql.get(0);
 	}
+
+	@Test
+	void insertOrUpdateRefusesNonPrimaryKeyMatchAndPartialUpdateColumns() {
+		final Dialect insertOrUpdate = new Dialect(() -> null) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public NativeUpsertStrategy getNativeUpsertStrategy() {
+				return NativeUpsertStrategy.INSERT_OR_UPDATE;
+			}
+		};
+		final SqlappJdbcClient jdbc = SqlappJdbcClient.builder(database).dialect(insertOrUpdate)
+				.schema(WriteFixture.employee()).register(WriteEntities.Employee.class).build();
+		database.preparedSql.clear();
+		final WriteException nonPk = assertThrows(WriteException.class,
+				() -> jdbc.merge(new WriteEntities.Employee(null, "E1", "Alice", 1, "x"),
+						WriteOptions.defaults().matchKey("code")));
+		assertEquals(WriteException.Reason.UNSUPPORTED, nonPk.getReason(), nonPk.getMessage());
+		assertTrue(nonPk.getMessage().contains("primary key only"), nonPk.getMessage());
+		assertEquals(0, database.preparedSql.size());
+
+		final WriteException partial = assertThrows(WriteException.class,
+				() -> jdbc.merge(new WriteEntities.Employee(1L, "E1", "Alice", 1, "x"),
+						WriteOptions.defaults().updateColumns("name")));
+		assertEquals(WriteException.Reason.UNSUPPORTED, partial.getReason(), partial.getMessage());
+		assertTrue(partial.getMessage().contains("updateColumns"), partial.getMessage());
+		assertEquals(0, database.preparedSql.size());
+	}
 }

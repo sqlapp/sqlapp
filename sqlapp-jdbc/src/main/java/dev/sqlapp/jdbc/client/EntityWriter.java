@@ -525,6 +525,16 @@ final class EntityWriter {
 					&& constraint.getName() == null) {
 				throw unsupported("INSERT ON CONFLICT needs the name of constraint " + matchColumns + " in the Schema");
 			}
+			if (upsert == NativeUpsertStrategy.INSERT_OR_UPDATE) {
+				if (!constraint.isPrimaryKey()) {
+					throw unsupported(dialect + " INSERT OR UPDATE matches the primary key only, not unique constraint "
+							+ matchColumns);
+				}
+				if (!options.getUpdateColumns().isEmpty()) {
+					throw unsupported(dialect
+							+ " INSERT OR UPDATE writes the same columns on insert and update; updateColumns is not supported");
+				}
+			}
 			if (upsert.matchesAnyUniqueKey()) {
 				final int keys = uniqueKeyCount(table);
 				if (keys != 1) {

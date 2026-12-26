@@ -196,6 +196,15 @@ final class BulkExecution {
 				throw ImportColumns
 						.unsupported("The UPSERT of " + dialect + " needs a column to update; use a staging table");
 			}
+		} else if (strategy == NativeUpsertStrategy.INSERT_OR_UPDATE) {
+			if (columns.matchConstraint() == null || !columns.matchConstraint().isPrimaryKey()) {
+				throw ImportColumns.unsupported(
+						"INSERT OR UPDATE of " + dialect + " matches the primary key only, not " + columns.matchKey());
+			}
+			if (!columns.insertOnly().isEmpty()) {
+				throw ImportColumns.unsupported("INSERT OR UPDATE of " + dialect + " cannot keep "
+						+ columns.insertOnly() + " unchanged in existing rows");
+			}
 		}
 		refuseIdentitySetting(columns);
 		final String diagnostic = "Native UPSERT " + strategy;
