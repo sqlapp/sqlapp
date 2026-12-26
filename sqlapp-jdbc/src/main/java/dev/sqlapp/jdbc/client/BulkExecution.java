@@ -2,7 +2,12 @@
 package dev.sqlapp.jdbc.client;
 
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.List;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.sql.NativeUpsertStrategy;
 import dev.sqlapp.data.schemas.Table;
@@ -61,6 +66,11 @@ final class BulkExecution {
 
 	void selectRoute(final Connection connection, final boolean owns, final boolean variableColumns)
 			throws SQLException {
+		selectRoute(connection, owns, variableColumns, false);
+	}
+
+	void selectRoute(final Connection connection, final boolean owns, final boolean variableColumns,
+			final boolean forceStaging) throws SQLException {
 		plannedOwned = owns;
 		insert = BulkInsertResolver.resolve(dialect, BulkInsertMethod.AUTO);
 		if (!insert.supportsCallerTransactionAtomicity() || !connection.getMetaData().supportsTransactions()) {
@@ -78,7 +88,8 @@ final class BulkExecution {
 			insert = BulkInsertResolver.resolve(dialect, BulkInsertMethod.JDBC_BATCH);
 			state.diagnostics.add("Statement timeout uses JDBC batches instead of native bulk transfer");
 		}
-		final boolean required = settings.staging() == StagingMode.REQUIRED || settings.stagingTable() != null;
+		final boolean required = forceStaging || settings.staging() == StagingMode.REQUIRED
+				|| settings.stagingTable() != null;
 		if (variableColumns) {
 			if (required || settings.stagingCommitRows() != null) {
 				throw ImportColumns.unsupported(
@@ -238,6 +249,19 @@ final class BulkExecution {
 		return new Execution(lease, rows).run();
 	}
 
+	<R> R runStaged(final RowInput rows, final Function<? super StagedImport, ? extends R> work) {
+		final ConnectionProvider.ConnectionLease lease;
+		try {
+			lease = client.connectionProvider().acquireForWrite();
+		} catch (final SQLException | RuntimeException e) {
+			throw client.exceptionTranslator()
+					.apply(e instanceof final SqlappJdbcException known ? known
+							: new ImportException("Cannot acquire a connection for the import: " + e.getMessage(),
+									ImportException.Reason.EXECUTION_FAILED, null, e));
+		}
+		return new Execution(lease, rows).runStaged(work);
+	}
+
 	/** Shared execution; each adapter establishes its own validation timing. */
 	private final class Execution {
 		private final ConnectionProvider.ConnectionLease lease;
@@ -309,6 +333,11 @@ final class BulkExecution {
 		}
 
 		private void throughStaging() throws SQLException {
+			stageAndLoad();
+			applyStaged();
+		}
+
+		private void stageAndLoad() throws SQLException {
 			final StagingBulkUpsertExecutor executor = (StagingBulkUpsertExecutor) upsert;
 			final String existing = settings.stagingTable();
 			staged = existing == null ? executor.stage(connection, rows.table(), upsertOption())
@@ -339,6 +368,9 @@ final class BulkExecution {
 			}
 			state.keyCollationChecked = true;
 			commitStaging();
+		}
+
+		private void applyStaged() throws SQLException {
 			phase = Phase.TARGET;
 			state.affectedRows = staged.apply();
 			if (staged.isExisting()) {
@@ -349,6 +381,238 @@ final class BulkExecution {
 				state.stagingTableRemains = false;
 			} else {
 				dropStaging();
+			}
+		}
+
+		private <R> R runStaged(final Function<? super StagedImport, ? extends R> work) {
+			boolean restoreAutoCommit = false;
+			Throwable failure = null;
+			boolean callbackFailure = false;
+			boolean applied = false;
+			R value = null;
+			try {
+				if (owns != plannedOwned || !owns && connection.getAutoCommit()) {
+					reason = ImportException.Reason.TRANSACTION_REQUIRED;
+					throw new SQLException(
+							"Transaction ownership changed during preparation, or the borrowed execution connection has auto-commit enabled");
+				}
+				if (owns && connection.getAutoCommit()) {
+					connection.setAutoCommit(false);
+					restoreAutoCommit = true;
+				}
+				stageAndLoad();
+				final String targetSql = dialect.getObjectFullName(columns.table().getCatalogName(),
+						columns.table().getSchemaName(), columns.table().getName());
+				final TransactionScope scope = new TransactionScope(connection);
+				final SqlappJdbcClient scopedClient = client.scopedClient(scope);
+				final boolean[] active = { true };
+				final boolean[] appliedFlag = { false };
+				final StagedImport handle = new StagedImport() {
+					private void requireActive() {
+						if (!active[0]) {
+							throw new IllegalStateException(appliedFlag[0]
+									? "The staged import has already been applied"
+									: "The staged import is no longer active");
+						}
+					}
+
+					@Override
+					public String stagingTable() {
+						return staged.stagingTable();
+					}
+
+					@Override
+					public String targetTable() {
+						return targetSql;
+					}
+
+					@Override
+					public ImportOperation operation() {
+						return operation;
+					}
+
+					@Override
+					public List<String> matchKey() {
+						return List.copyOf(columns.matchKey());
+					}
+
+					@Override
+					public List<String> writtenColumns() {
+						return List.copyOf(columns.written());
+					}
+
+					@Override
+					public List<String> updateColumns() {
+						return List.copyOf(columns.updates());
+					}
+
+					@Override
+					public long stagedRowCount() {
+						requireActive();
+						try {
+							return staged.count();
+						} catch (final SQLException e) {
+							throw new ImportException("Failed to count staged rows: " + e.getMessage(),
+									ImportException.Reason.EXECUTION_FAILED, state.result(), e);
+						}
+					}
+
+					@Override
+					public SqlappJdbcClient client() {
+						requireActive();
+						return scopedClient;
+					}
+
+					@Override
+					public StagedImportDiff previewDiff() {
+						requireActive();
+						try {
+							if (staged.hasDuplicateKeys()) {
+								reason = ImportException.Reason.DUPLICATE_KEY;
+								throw new ImportException(
+										"The database treats the keys " + columns.matchKey()
+												+ " of several staged records as equal",
+										ImportException.Reason.DUPLICATE_KEY, state.result(), null);
+							}
+							return computeDiff(targetSql, staged.stagingTable());
+						} catch (final SQLException e) {
+							throw new ImportException("Failed to preview staged differences: " + e.getMessage(),
+									ImportException.Reason.EXECUTION_FAILED, state.result(), e);
+						}
+					}
+
+					@Override
+					public ImportResult apply() {
+						requireActive();
+						try {
+							if (staged.hasDuplicateKeys()) {
+								reason = ImportException.Reason.DUPLICATE_KEY;
+								throw new SQLException("The database treats the keys " + columns.matchKey()
+										+ " of several staged records as equal");
+							}
+							scope.close();
+							active[0] = false;
+							appliedFlag[0] = true;
+							applyStaged();
+							return state.result();
+						} catch (final SQLException e) {
+							throw new ApplySqlFailure(e);
+						}
+					}
+				};
+				try {
+					value = work.apply(handle);
+					applied = appliedFlag[0];
+				} catch (final ApplySqlFailure e) {
+					throw e.sql;
+				} catch (final RuntimeException | Error e) {
+					applied = appliedFlag[0];
+					callbackFailure = !(e instanceof ImportException);
+					throw e;
+				} finally {
+					active[0] = false;
+					scope.close();
+				}
+				if (!applied) {
+					state.outcome = TransactionOutcome.NOT_REQUIRED;
+					if (owns) {
+						connection.rollback();
+						discardStaging(null);
+					} else if (state.stagingTableRemains) {
+						if (staged.isExisting()) {
+							staged.clear();
+						} else {
+							staged.drop();
+						}
+						state.stagingTableRemains = false;
+					}
+				}
+			} catch (final SQLException | RuntimeException | Error e) {
+				if (callbackFailure) {
+					cleanupAfterCallbackFailure(e);
+					failure = e;
+				} else {
+					failure = failed(e);
+				}
+			}
+			SqlappJdbcClient.reportFailure(lease, failure, false);
+			final Throwable cleanup = SqlappJdbcClient.endLease(lease, restoreAutoCommit, unusable);
+			if (failure != null) {
+				if (callbackFailure) {
+					if (cleanup != null) {
+						failure.addSuppressed(cleanup);
+					}
+					if (failure instanceof final RuntimeException runtime) {
+						throw runtime;
+					}
+					throw (Error) failure;
+				}
+				throw client.thrown(failure, cleanup);
+			}
+			if (cleanup != null) {
+				final ImportException cleanupFailure = new ImportException(
+						"The staged import ended with transaction outcome " + state.outcome
+								+ ", but cleaning up the connection failed: " + cleanup,
+						ImportException.Reason.CLEANUP_FAILED, state.result(), cleanup);
+				cleanupFailure.bindTransaction(lease);
+				throw client.exceptionTranslator().apply(cleanupFailure);
+			}
+			return value;
+		}
+
+		private StagedImportDiff computeDiff(final String targetSql, final String stagingSql) throws SQLException {
+			final List<String> keys = columns.matchKey();
+			final List<String> updates = columns.updates();
+			final String joinOn = keys.stream()
+					.map(k -> "t." + dialect.quote(k) + " = s." + dialect.quote(k))
+					.collect(Collectors.joining(" AND "));
+			final String matchedCheck = "t." + dialect.quote(keys.get(0)) + " IS NOT NULL";
+			final String updatedExpr;
+			if (updates.isEmpty()) {
+				updatedExpr = "0";
+			} else {
+				final String anyDiff = updates.stream().map(c -> {
+					final String q = dialect.quote(c);
+					return "(t." + q + " <> s." + q + " OR (t." + q + " IS NULL AND s." + q + " IS NOT NULL) OR (t."
+							+ q + " IS NOT NULL AND s." + q + " IS NULL))";
+				}).collect(Collectors.joining(" OR "));
+				updatedExpr = "COALESCE(SUM(CASE WHEN " + matchedCheck + " AND (" + anyDiff + ") THEN 1 ELSE 0 END), 0)";
+			}
+			final String sql = "SELECT COUNT(*), COALESCE(SUM(CASE WHEN " + matchedCheck + " THEN 1 ELSE 0 END), 0), "
+					+ updatedExpr + " FROM " + stagingSql + " s LEFT JOIN " + targetSql + " t ON " + joinOn;
+			try (Statement statement = connection.createStatement(); ResultSet rs = statement.executeQuery(sql)) {
+				rs.next();
+				final long stagedRows = rs.getLong(1);
+				final long matchedRows = rs.getLong(2);
+				final long updatedRows = rs.getLong(3);
+				final long unmatchedRows = stagedRows - matchedRows;
+				final long insertedRows = operation == ImportOperation.MERGE ? unmatchedRows : 0L;
+				final long unchangedRows = matchedRows - updatedRows;
+				return new StagedImportDiff(operation, state.table, stagingSql, stagedRows, matchedRows, insertedRows,
+						updatedRows, unchangedRows, unmatchedRows);
+			}
+		}
+
+		private void cleanupAfterCallbackFailure(final Throwable e) {
+			if (!owns) {
+				if (state.stagingTableRemains) {
+					try {
+						if (staged.isExisting()) {
+							staged.clear();
+						} else {
+							staged.drop();
+						}
+						state.stagingTableRemains = false;
+					} catch (final SQLException | RuntimeException cleanupError) {
+						e.addSuppressed(cleanupError);
+					}
+				}
+				return;
+			}
+			final boolean confirmed = SqlappJdbcClient.rollback(lease, e) == TransactionOutcome.ROLLED_BACK;
+			unusable = !confirmed;
+			if (confirmed && state.stagingTableRemains) {
+				discardStaging(e);
 			}
 		}
 
@@ -440,9 +704,21 @@ final class BulkExecution {
 					dropStaging();
 				}
 			} catch (final SQLException | RuntimeException e) {
-				failure.addSuppressed(e);
+				if (failure != null) {
+					failure.addSuppressed(e);
+				}
 				unusable = true;
 			}
+		}
+	}
+
+	private static final class ApplySqlFailure extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+		final SQLException sql;
+
+		ApplySqlFailure(final SQLException sql) {
+			super(sql);
+			this.sql = sql;
 		}
 	}
 }

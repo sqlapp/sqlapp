@@ -216,4 +216,99 @@ class FileImportStagingTest extends AbstractFileImportTest {
 		assertTrue(database.events.contains("abort"));
 		assertEquals("", employees());
 	}
+
+	@Test
+	void previewDiffCountsInsertsUpdatesUnchangedAndLeavesTargetUntouched() throws Exception {
+		// Seed: A (name=a, note=null), B (name=b, note=keep), C (name=c, note=old)
+		employees("code,name,note\nA,a,\nB,b,keep\nC,c,old\n").emptyToNull("note").matchKey("code").merge();
+		// Staged: A unchanged (null==null), B updated (note->null), C updated (name), D new
+		final FileImport input = employees("code,name,note\nA,a,\nB,b,\nC,c2,old\nD,d,new\n").emptyToNull("note")
+				.matchKey("code");
+		final StagedImportDiff mergeDiff = input.previewDiff(ImportOperation.MERGE);
+		assertEquals(ImportOperation.MERGE, mergeDiff.operation());
+		assertEquals(4, mergeDiff.stagedRows());
+		assertEquals(3, mergeDiff.matchedRows());
+		assertEquals(1, mergeDiff.insertedRows());
+		assertEquals(2, mergeDiff.updatedRows());
+		assertEquals(1, mergeDiff.unchangedRows());
+		assertEquals(1, mergeDiff.unmatchedRows());
+		assertFalse(stagingExists());
+		assertEquals("A|a|null|null\nB|b|null|keep\nC|c|null|old", employees());
+
+		final StagedImportDiff updateDiff = input.previewDiff(ImportOperation.UPDATE);
+		assertEquals(ImportOperation.UPDATE, updateDiff.operation());
+		assertEquals(4, updateDiff.stagedRows());
+		assertEquals(3, updateDiff.matchedRows());
+		assertEquals(0, updateDiff.insertedRows());
+		assertEquals(2, updateDiff.updatedRows());
+		assertEquals(1, updateDiff.unchangedRows());
+		assertEquals(1, updateDiff.unmatchedRows());
+		assertFalse(stagingExists());
+	}
+
+	@Test
+	void withStagedAllowsSqlTransformationPreviewAndApply() throws Exception {
+		employees("code,name\nA,a\n").matchKey("code").merge();
+		final SqlappJdbcClient[] leaked = new SqlappJdbcClient[1];
+		final ImportResult result = employees("code,name\nA,a\nB,b\nC,skip\n").matchKey("code")
+				.withStaged(ImportOperation.MERGE, staged -> {
+					leaked[0] = staged.client();
+					assertEquals(3, staged.stagedRowCount());
+					// Transform and filter staged rows in SQL before previewing and applying.
+					staged.client().sql("UPDATE " + staged.stagingTable() + " SET \"name\" = UPPER(\"name\")").update();
+					staged.client().sql("DELETE FROM " + staged.stagingTable() + " WHERE \"code\" = 'C'").update();
+					assertEquals(2, staged.stagedRowCount());
+					final StagedImportDiff diff = staged.previewDiff();
+					assertEquals(2, diff.stagedRows());
+					assertEquals(1, diff.matchedRows());
+					assertEquals(1, diff.updatedRows());
+					assertEquals(1, diff.insertedRows());
+					final ImportResult applied = staged.apply();
+					assertThrows(IllegalStateException.class, staged::apply);
+					assertThrows(IllegalStateException.class, staged::previewDiff);
+					return applied;
+				});
+		assertEquals(TransactionOutcome.COMMITTED, result.getTransactionOutcome());
+		assertFalse(stagingExists());
+		assertEquals("A|A|null|n/a\nB|B|null|n/a", employees());
+		// Scoped client is closed after withStaged returns.
+		assertThrows(Exception.class, () -> leaked[0].sql("SELECT 1").query(Integer.class).single());
+	}
+
+	@Test
+	void withStagedWithoutApplyAndCallbackFailureCleanUpStagingAndLeaveTargetUnchanged() throws Exception {
+		final String skipped = threeRows().withStaged(ImportOperation.MERGE, staged -> {
+			staged.client().sql("DELETE FROM " + staged.stagingTable() + " WHERE \"code\" = 'C'").update();
+			return "rows=" + staged.stagedRowCount();
+		});
+		assertEquals("rows=2", skipped);
+		assertFalse(stagingExists());
+		assertEquals("", employees());
+
+		final IllegalStateException boom = assertThrows(IllegalStateException.class,
+				() -> threeRows().withStaged(ImportOperation.MERGE, staged -> {
+					throw new IllegalStateException("abort before apply");
+				}));
+		assertEquals("abort before apply", boom.getMessage());
+		assertFalse(stagingExists());
+		assertEquals("", employees());
+	}
+
+	@Test
+	void withStagedRejectsDuplicateKeysIntroducedBySqlAndInvalidModes() throws Exception {
+		final ImportException dup = assertThrows(ImportException.class,
+				() -> threeRows().withStaged(ImportOperation.MERGE, staged -> {
+					staged.client().sql("UPDATE " + staged.stagingTable() + " SET \"code\" = 'A'").update();
+					return staged.apply();
+				}));
+		assertEquals(ImportException.Reason.DUPLICATE_KEY, dup.getReason());
+		assertFalse(stagingExists());
+		assertEquals("", employees());
+
+		assertThrows(IllegalArgumentException.class,
+				() -> threeRows().staging(StagingMode.NONE).previewDiff(ImportOperation.MERGE));
+		final ImportException insertUnsupported = assertThrows(ImportException.class,
+				() -> threeRows().previewDiff(ImportOperation.INSERT));
+		assertEquals(ImportException.Reason.UNSUPPORTED, insertUnsupported.getReason());
+	}
 }

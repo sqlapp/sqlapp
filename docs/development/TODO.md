@@ -665,8 +665,14 @@ Open:
 - [ ] Evaluate returning generated values from `merge()` where dialects support it.
 - [x] File import: Excel (stage 2). Implemented 2026-12-20 (XLSX); see
   [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md).
-- [ ] File import: SQL processing of staged rows (stage 3); see
-  [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md).
+- [x] File import: SQL processing of staged rows and diff preview (stage 3).
+  Done 2026-12-26 (`FileImportStagingTest`): `FileImport.withStaged(operation, work)`
+  exposes `StagedImport` (with session-bound `client()`, `stagingTable()`,
+  `stagedRowCount()`, `previewDiff()` and `apply()`), and
+  `FileImport.previewDiff(operation)` computes NULL-safe insert/update/unchanged
+  counts in SQL without changing the target; duplicate keys introduced by SQL are
+  re-checked before `previewDiff()`/`apply()`, and staging tables are always
+  cleaned up. See [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md).
 - [x] Measure time and memory of large file imports, also with `local_infile` enabled
   on MySQL, and the default of `stagingCommitRows`. Checked 2026-12-20:
   [measurements](sqlapp-jdbc-file-import.md#measurements).

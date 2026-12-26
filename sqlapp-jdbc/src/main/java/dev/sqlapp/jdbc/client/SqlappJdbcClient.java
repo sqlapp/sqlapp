@@ -195,6 +195,10 @@ public final class SqlappJdbcClient {
 		this.relationships = Map.copyOf(resolved);
 	}
 
+	SqlappJdbcClient scopedClient(final TransactionScope scope) {
+		return new SqlappJdbcClient(this, scope);
+	}
+
 	/**
 	 * A client that acquires a dedicated, owned connection from the data source for
 	 * every operation or open stream.

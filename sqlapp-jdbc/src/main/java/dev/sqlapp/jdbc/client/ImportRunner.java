@@ -27,6 +27,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.schemas.Table;
@@ -50,6 +51,7 @@ final class ImportRunner {
 	private final SqlappJdbcClient client;
 	private final FileImport settings;
 	private final ImportOperation operation;
+	private final boolean forceStaging;
 	private final List<FileImport.ResolvedFile> files;
 	private final List<String> fileLabels;
 	private final String reportFile;
@@ -68,9 +70,15 @@ final class ImportRunner {
 	}
 
 	ImportRunner(final SqlappJdbcClient client, final FileImport settings, final ImportOperation operation) {
+		this(client, settings, operation, false);
+	}
+
+	ImportRunner(final SqlappJdbcClient client, final FileImport settings, final ImportOperation operation,
+			final boolean forceStaging) {
 		this.client = client;
 		this.settings = settings;
 		this.operation = operation;
+		this.forceStaging = forceStaging;
 		this.files = settings.resolveFiles();
 		this.fileLabels = files.stream().map(FileImport.ResolvedFile::label).toList();
 		this.reportFile = settings.reportName(files);
@@ -84,6 +92,9 @@ final class ImportRunner {
 		this.binding = client.binding(settings.type());
 		if (settings.stagingTable() != null && settings.staging() == StagingMode.NONE) {
 			throw new IllegalArgumentException("stagingTable contradicts StagingMode.NONE");
+		}
+		if (forceStaging && settings.staging() == StagingMode.NONE) {
+			throw new IllegalArgumentException("withStaged/previewDiff contradicts StagingMode.NONE");
 		}
 		this.columns = new ImportColumns(binding, settings, operation);
 		state.operation = operation;
@@ -129,7 +140,7 @@ final class ImportRunner {
 			}
 			if (headerErrors.isEmpty()) {
 				execution = new BulkExecution(client, settings, operation, columns, state, dialect);
-				execution.selectRoute(lease.connection(), owns, objectFormat());
+				execution.selectRoute(lease.connection(), owns, objectFormat(), forceStaging);
 				if (objectFormat()) {
 					objectRows = new ObjectImportRows(settings, files, reportFile, format, operation, binding, dialect,
 							execution, state);
@@ -290,5 +301,18 @@ final class ImportRunner {
 						plan.file.label()))
 				.toList();
 		return execution.run(new ImportRows(columns, parts, format == ImportFormat.PARQUET));
+	}
+
+	<R> R runStaged(final Function<? super StagedImport, ? extends R> work) {
+		prepare(true);
+		final ImportReport report = check();
+		if (!report.isValid()) {
+			throw client.exceptionTranslator().apply(new ImportValidationException(report));
+		}
+		final List<ImportRows.Part> parts = filePlans.stream()
+				.map(plan -> new ImportRows.Part(() -> open(plan.file.path()), plan.columns, plan.fingerprint,
+						plan.file.label()))
+				.toList();
+		return execution.runStaged(new ImportRows(columns, parts, format == ImportFormat.PARQUET), work);
 	}
 }

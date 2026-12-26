@@ -2,7 +2,8 @@
 
 [Development index](README.md) · [sqlapp-jdbc specification](sqlapp-jdbc-spec.md) · [Bulk insert](../data/bulk-insert.md)
 
-Status: stages 1 and 2 (XLSX) are implemented (2026-12-20); stage 3 is not. For the use see
+Status: stages 1, 2 (XLSX) and 3 (staged SQL processing and diff preview) are
+implemented (2026-12-26). For the use see
 [Importing files](../data/sqlapp-jdbc.md#importing-files). Text about what exists
 "today" describes the state before stage 1. See [Measurements](#measurements) for time
 and memory.
@@ -37,7 +38,7 @@ ImportResult result = jdbc.importFile(Path.of("products.csv"))
 |---|---|
 | 1 (this page) | CSV and TSV; `validate(operation)`, `insert()`, `update()`, `merge()`; column mapping; value normalization; located error list |
 | 2 (implemented) | XLSX: sheet/header selection, leading zeros, saved formula results, dates, disk-backed shared strings |
-| 3 | SQL processing of staged rows and a preview of differences; needs a new API that exposes the staging table |
+| 3 (implemented) | SQL processing of staged rows (`FileImport.withStaged`) and NULL-safe difference preview (`StagedImport.previewDiff`, `FileImport.previewDiff`) |
 | Not placed | Query result export, applying only the valid rows |
 
 Stage 1 reads a `Path`. Streams that can be read only once are excluded because

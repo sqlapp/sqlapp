@@ -37,6 +37,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
@@ -458,6 +459,31 @@ public final class FileImport extends InputSettings {
 	/** Updates the rows that match a record and adds the other records. */
 	public ImportResult merge() {
 		return new ImportRunner(client, this, ImportOperation.MERGE).run();
+	}
+
+	/**
+	 * Validates and loads the file into a staging table, then invokes {@code work}
+	 * with a {@link StagedImport} handle for SQL processing, difference preview
+	 * and optional application to the target table. The staging table is always
+	 * cleaned up when {@code work} returns or throws.
+	 *
+	 * @throws ImportException when staging is unsupported for this database,
+	 *                         operation or settings
+	 */
+	public <R> R withStaged(final ImportOperation operation,
+			final Function<? super StagedImport, ? extends R> work) {
+		Objects.requireNonNull(operation, "operation");
+		Objects.requireNonNull(work, "work");
+		return new ImportRunner(client, this, operation, true).runStaged(work);
+	}
+
+	/**
+	 * Validates and loads the file into a staging table, computes a SQL difference
+	 * preview against the target table, and cleans up the staging table without
+	 * changing the target.
+	 */
+	public StagedImportDiff previewDiff(final ImportOperation operation) {
+		return withStaged(operation, StagedImport::previewDiff);
 	}
 
 	// ---- state
