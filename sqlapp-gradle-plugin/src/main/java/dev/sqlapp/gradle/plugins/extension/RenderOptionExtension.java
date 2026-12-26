@@ -23,7 +23,6 @@ import org.gradle.api.Action;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
-import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.Optional;
 
 import dev.sqlapp.data.db.command.html.HighlightMethod;
@@ -74,7 +73,6 @@ public interface RenderOptionExtension {
 	@Optional
 	ListProperty<String> getHideColumns();
 
-	@Internal
 	public default void setRenderOption(RenderOptions obj) {
 		if (getTableClass().isPresent()) {
 			obj.setTableClass(getTableClass().get());

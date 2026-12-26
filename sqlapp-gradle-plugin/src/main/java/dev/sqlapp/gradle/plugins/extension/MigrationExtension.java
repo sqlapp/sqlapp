@@ -160,7 +160,7 @@ public abstract class MigrationExtension extends AbstractDbExtension
 		action.execute(getChangeTable());
 	}
 
-	@Internal
+	@Override
 	public void initializeCommand(AbstractCommand command) {
 		super.initializeCommand(command);
 		if (command instanceof MigrationCommand) {

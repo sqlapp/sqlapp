@@ -31,8 +31,13 @@ public interface JsonConverterTaskProperty {
 
 	void setJsonConverter(JsonConverter jsonConverter);
 
-	@Internal
 	default void jsonConverter(Action<JsonConverter> cons) {
-		cons.execute(getJsonConverter());
+		JsonConverter converter = getJsonConverter();
+		if (converter == null) {
+			converter = new JsonConverter();
+			converter.setIndentOutput(true);
+			setJsonConverter(converter);
+		}
+		cons.execute(converter);
 	}
 }

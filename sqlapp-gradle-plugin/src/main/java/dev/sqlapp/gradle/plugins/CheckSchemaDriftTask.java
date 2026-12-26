@@ -45,7 +45,7 @@ public abstract class CheckSchemaDriftTask extends AbstractDbTask<CheckSchemaDri
 		implements OptionalDataSourceTaskProperty {
 
 	public CheckSchemaDriftTask() {
-		getSarifBaseDirectory().convention(getProject().getRootProject().getLayout().getProjectDirectory());
+		getSarifBaseDirectory().convention(getProject().getIsolated().getRootProject().getProjectDirectory());
 	}
 
 	public void call(final Action<CheckSchemaDriftTask> action) {

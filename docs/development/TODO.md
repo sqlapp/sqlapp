@@ -336,15 +336,34 @@ Design improvements (incompatible), medium priority:
 
 Waiting for verification by execution (high priority):
 
-- [ ] Gradle input declarations: `GenerateHtmlDocsTask.getRenderOptions` is
-  `@Input` although `RenderOptionExtension` has properties of its own (candidate
-  for `@Nested`), and `@Internal` is on private fields in `ConvertersExtension`
-  and `UpdateDictionariesTask`.
-- [ ] Configuration Cache and Project Isolation, task by task. A type that is not
-  `Serializable` or a plain field does not prove an incompatibility, because
-  Gradle uses its own serialization; `ConfigurationCacheTest` covers part of the
-  tasks. `CheckSchemaDriftTask` and `DiagnoseDdlRiskTask` use
-  `getProject().getRootProject()`.
+- [x] Gradle input declarations (2026-12-26, `validatePlugins`,
+  `ConfigurationCacheTest`): changed `GenerateHtmlDocsTask.getRenderOptions`
+  from `@Input` to `@Nested`, moved `@Internal` from private fields to the
+  getters in `ConvertersExtension` and `UpdateDictionariesTask`, removed
+  invalid `@Internal` annotations on `void` methods (`RenderOptionExtension`,
+  `ChangeTableExtension`, `MigrationExtension`, `TableOptionsTaskProperty`,
+  `JsonConverterTaskProperty`, `YamlConverterTaskProperty`,
+  `TomlConverterTaskProperty`), and marked callback/executor properties
+  (`GenerateHtmlDocsTask.getVirtualForeignKeyLabel`,
+  `ExportSchemaXmlTask.getConverter`,
+  `NoTransactionFileFilterTaskProperty.getNoTransactionFileFilter`,
+  `SqlExecutorTaskProperty.getSqlExecutor`) as `@Internal`.
+- [x] Configuration Cache and Project Isolation (2026-12-26,
+  `ConfigurationCacheTest`): replaced `getProject().getRootProject().getLayout().getProjectDirectory()`
+  in `CheckSchemaDriftTask` and `DiagnoseDdlRiskTask` with
+  `getProject().getIsolated().getRootProject().getProjectDirectory()`, and made
+  `JsonConverter`, `YamlConverter` (`TaskPropertiesEnum`) and
+  `ConvertersExtension` lazy so default runs no longer hold non-cacheable
+  `Locale`-bearing Jackson/converter state. Verified store + reuse with both
+  `--configuration-cache` and `-Dorg.gradle.unsafe.isolated-projects=true` for
+  `diffSchemaXml`, `generateHtmlDocs` (with `renderOptions`),
+  `updateDictionaries`, `convertData`, `checkSchemaDrift` and `diagnoseDdlRisk`
+  (in a subproject), `firstNormalForm`, `generateNormalizationPlan`,
+  `generateDiffSql`, `generateSql`, `migration` (with `MigrationExtension`),
+  `exportSchemaXml`, `countAllTables`, `GenerateDataConfigTask` and
+  `GenerateDataTask`. Still unverified for Configuration Cache when a build
+  explicitly customizes `jsonConverter`, `yamlConverter`, `tomlConverter` or
+  `converters.put(...)`.
 
 Design cleanup, low priority (not defects):
 

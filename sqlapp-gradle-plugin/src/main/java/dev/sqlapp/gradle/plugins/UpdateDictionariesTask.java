@@ -78,9 +78,9 @@ public abstract class UpdateDictionariesTask extends AbstractDirectoryTask<Updat
 		this.yamlConverter = yamlConverter;
 	}
 
-	@Internal
 	private Predicate<String> withSchema;
 
+	@Internal
 	public Predicate<String> getWithSchema() {
 		return withSchema;
 	}

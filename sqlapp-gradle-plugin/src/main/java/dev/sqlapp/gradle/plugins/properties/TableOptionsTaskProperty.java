@@ -35,7 +35,6 @@ public interface TableOptionsTaskProperty {
 
 	void setTableOptions(TableOptions tableOptions);
 
-	@Internal
 	default void tableOptions(Action<? super TableOptions> action) {
 		action.execute(getTableOptions());
 	}

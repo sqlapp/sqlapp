@@ -19,18 +19,38 @@
 
 package dev.sqlapp.gradle.plugins.extension;
 
+import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.Internal;
+import org.gradle.api.tasks.Optional;
 
 import dev.sqlapp.data.converter.Converter;
 import dev.sqlapp.data.converter.Converters;
 
 public abstract class ConvertersExtension {
 
-	@Internal
-	private Converters converters = new Converters();
+	private Converters converters;
 
+	private Boolean enumEmptyToNull;
+
+	@Input
+	@Optional
+	public Boolean getEnumEmptyToNull() {
+		return this.enumEmptyToNull;
+	}
+
+	@Internal
 	public Converters getConverters() {
+		if (this.converters == null) {
+			this.converters = new Converters();
+			if (this.enumEmptyToNull != null) {
+				this.converters.setEnumEmptyToNull(this.enumEmptyToNull);
+			}
+		}
 		return this.converters;
+	}
+
+	public boolean hasCustomConverters() {
+		return this.converters != null;
 	}
 
 	/**
@@ -39,7 +59,7 @@ public abstract class ConvertersExtension {
 	 * @param converter
 	 */
 	public void put(final Class<?> clazz, final Converter<?> converter) {
-		this.converters.put(clazz, converter);
+		getConverters().put(clazz, converter);
 	}
 
 	/**
@@ -48,13 +68,16 @@ public abstract class ConvertersExtension {
 	 * @param converter
 	 */
 	public void put(final String name, final Converter<?> converter) {
-		this.converters.put(name, converter);
+		getConverters().put(name, converter);
 	}
 
 	/**
 	 * @param enumEmptyToNull the enumEmptyToNull to set
 	 */
 	public void setEnumEmptyToNull(final boolean enumEmptyToNull) {
-		this.converters.setEnumEmptyToNull(enumEmptyToNull);
+		this.enumEmptyToNull = enumEmptyToNull;
+		if (this.converters != null) {
+			this.converters.setEnumEmptyToNull(enumEmptyToNull);
+		}
 	}
 }

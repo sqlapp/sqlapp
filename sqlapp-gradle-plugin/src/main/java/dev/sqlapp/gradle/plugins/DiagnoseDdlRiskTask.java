@@ -47,7 +47,7 @@ public abstract class DiagnoseDdlRiskTask extends AbstractTask<DiagnoseDdlRiskCo
 		implements OptionalDataSourceTaskProperty {
 
 	public DiagnoseDdlRiskTask() {
-		getSarifBaseDirectory().convention(getProject().getRootProject().getLayout().getProjectDirectory());
+		getSarifBaseDirectory().convention(getProject().getIsolated().getRootProject().getProjectDirectory());
 		// The database is not a tracked input: with a data source the task always runs.
 		getOutputs().upToDateWhen(task -> !((DiagnoseDdlRiskTask) task).getDataSource().isConfigured());
 	}

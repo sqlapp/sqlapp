@@ -28,6 +28,7 @@ import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputDirectory;
 import org.gradle.api.tasks.InputFile;
 import org.gradle.api.tasks.Internal;
+import org.gradle.api.tasks.Nested;
 import org.gradle.api.tasks.Optional;
 import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
@@ -89,7 +90,7 @@ public abstract class GenerateHtmlDocsTask extends AbstractTask<GenerateHtmlDocs
 		return new GenerateHtmlDocsCommand();
 	}
 
-	@Input
+	@Nested
 	@Optional
 	public abstract Property<RenderOptionExtension> getRenderOptions();
 
@@ -115,8 +116,7 @@ public abstract class GenerateHtmlDocsTask extends AbstractTask<GenerateHtmlDocs
 	private Function<ForeignKeyConstraint, String> virtualForeignKeyLabel;
 
 	/** virtualForeignKeyLabel */
-	@Input
-	@Optional
+	@Internal
 	public Function<ForeignKeyConstraint, String> getVirtualForeignKeyLabel() {
 		return virtualForeignKeyLabel;
 	}

@@ -31,8 +31,12 @@ public interface TomlConverterTaskProperty {
 
 	void setTomlConverter(TomlConverter jsonConverter);
 
-	@Internal
 	default void tomlConverter(Action<TomlConverter> cons) {
-		cons.execute(getTomlConverter());
+		TomlConverter converter = getTomlConverter();
+		if (converter == null) {
+			converter = new TomlConverter();
+			setTomlConverter(converter);
+		}
+		cons.execute(converter);
 	}
 }

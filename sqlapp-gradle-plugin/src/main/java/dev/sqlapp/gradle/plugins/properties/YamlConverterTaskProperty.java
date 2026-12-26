@@ -31,8 +31,13 @@ public interface YamlConverterTaskProperty {
 
 	void setYamlConverter(YamlConverter jsonConverter);
 
-	@Internal
 	default void yamlConverter(Action<YamlConverter> cons) {
-		cons.execute(getYamlConverter());
+		YamlConverter converter = getYamlConverter();
+		if (converter == null) {
+			converter = new YamlConverter();
+			converter.setIndentOutput(true);
+			setYamlConverter(converter);
+		}
+		cons.execute(converter);
 	}
 }

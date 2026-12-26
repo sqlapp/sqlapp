@@ -138,7 +138,9 @@ public enum TaskPropertiesEnum {
 			}
 			final ConvertersTaskProperty extension = cast(taskProps);
 			final ConvertersProperty prop = cast(obj);
-			if (extension.getConverters() != null) {
+			if (extension.getConverters() != null
+					&& (extension.getConverters().hasCustomConverters()
+							|| extension.getConverters().getEnumEmptyToNull() != null)) {
 				prop.setConverters(extension.getConverters().getConverters());
 			}
 		}
@@ -545,17 +547,6 @@ public enum TaskPropertiesEnum {
 		}
 
 		@Override
-		public void initialize(ObjectFactory objects, Object obj) {
-			if (!isInstanceof(obj)) {
-				return;
-			}
-			final JsonConverterTaskProperty prop = cast(obj);
-			JsonConverter conveter = new JsonConverter();
-			conveter.setIndentOutput(true);
-			prop.setJsonConverter(conveter);
-		}
-
-		@Override
 		public void setProperty(Object taskProps, Object obj) {
 			if (!isInstanceof(taskProps)) {
 				return;
@@ -567,6 +558,8 @@ public enum TaskPropertiesEnum {
 			final JsonConverterProperty prop = cast(obj);
 			if (extension.getJsonConverter() != null) {
 				prop.setJsonConverter(extension.getJsonConverter());
+			} else if (prop.getJsonConverter() != null) {
+				prop.getJsonConverter().setIndentOutput(true);
 			}
 		}
 	},
@@ -1123,17 +1116,6 @@ public enum TaskPropertiesEnum {
 		}
 
 		@Override
-		public void initialize(ObjectFactory objects, Object obj) {
-			if (!isInstanceof(obj)) {
-				return;
-			}
-			final YamlConverterTaskProperty prop = cast(obj);
-			YamlConverter conveter = new YamlConverter();
-			conveter.setIndentOutput(true);
-			prop.setYamlConverter(conveter);
-		}
-
-		@Override
 		public void setProperty(Object taskProps, Object obj) {
 			if (!isInstanceof(taskProps)) {
 				return;
@@ -1145,6 +1127,8 @@ public enum TaskPropertiesEnum {
 			final YamlConverterProperty prop = cast(obj);
 			if (extension.getYamlConverter() != null) {
 				prop.setYamlConverter(extension.getYamlConverter());
+			} else if (prop.getYamlConverter() != null) {
+				prop.getYamlConverter().setIndentOutput(true);
 			}
 		}
 	},;

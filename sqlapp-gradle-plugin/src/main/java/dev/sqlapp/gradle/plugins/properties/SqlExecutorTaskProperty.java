@@ -21,8 +21,7 @@ package dev.sqlapp.gradle.plugins.properties;
 
 import org.gradle.api.Action;
 import org.gradle.api.provider.Property;
-import org.gradle.api.tasks.Input;
-import org.gradle.api.tasks.Optional;
+import org.gradle.api.tasks.Internal;
 
 import dev.sqlapp.data.db.sql.SqlExecutor;
 
@@ -31,8 +30,7 @@ import dev.sqlapp.data.db.sql.SqlExecutor;
  */
 public interface SqlExecutorTaskProperty {
 
-	@Input
-	@Optional
+	@Internal
 	abstract Property<SqlExecutor> getSqlExecutor();
 
 	default void sqlExecutor(Action<? super SqlExecutor> action) {

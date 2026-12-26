@@ -25,6 +25,7 @@ import org.gradle.api.Action;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
+import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.Optional;
 import org.gradle.work.DisableCachingByDefault;
 
@@ -77,8 +78,7 @@ public abstract class ExportSchemaXmlTask extends AbstractDbTableTask<ExportSche
 	@Optional
 	public abstract ListProperty<String> getExcludeRowDumpTables();
 
-	@Input
-	@Optional
+	@Internal
 	public abstract Property<Consumer<DbObject<?>>> getConverter();
 
 	@Override
