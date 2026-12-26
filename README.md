@@ -264,6 +264,7 @@ cloud and experimental module.
 - [Relational test-data generation](docs/data/test-data-generation.md): Excel rule templates, lookups, and batch/bulk loading.
 - [Data movement and migration](docs/migration/README.md): assessment, loading, verification, and recovery.
 - [Gradle plugin](docs/gradle-plugin/README.md): setup, tasks, and workflows.
+- [Use sqlapp with an AI coding agent](docs/getting-started/ai-agents.md): install the skill for Claude Code, Codex and others.
 - [Java API getting started](docs/getting-started/java-api.md): Schema model, SQL APIs, and [sqlapp-jdbc](docs/data/sqlapp-jdbc.md).
 - [Compatibility](docs/compatibility.md): version boundaries and verification evidence.
 

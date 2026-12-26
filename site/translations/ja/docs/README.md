@@ -41,6 +41,7 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 | 診断の結果を CI でプルリクエストに表示する | [CI 向けの SARIF レポート](gradle-plugin/ci-sarif.md) | [DDL リスク診断](gradle-plugin/ddl-risk-diagnostics.md) |
 | 日付パーティションを前もって作成しておく | [パーティションの保守](gradle-plugin/partition-maintenance.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
 | 関連サンプルを実行する | [実行可能なGradleサンプル対応表](gradle-plugin/example-project.md) | [`sqlapp-gradle-example`](../examples/gradle/README.md) |
+| Claude Code や Codex などの AI エージェントに sqlapp のタスクを任せる | [AIコーディングエージェントで使う](getting-started/ai-agents.md) | [Gradle Plugin入門](gradle-plugin/getting-started.md) |
 | JavaからSchemaモデル・SQL APIを使う | [Java API入門](getting-started/java-api.md) | [配布成果物](artifacts.md) |
 | Mavenにライブラリを追加する | [Maven入門](getting-started/maven.md) | [Java API入門](getting-started/java-api.md) |
 | DialectとJDBCドライバーを選ぶ | [配布成果物](artifacts.md) | [Compatibility Matrix](compatibility.md) |

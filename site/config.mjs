@@ -43,6 +43,7 @@ function theme(lang) {
     'docs/getting-started/offline-demo',
     'docs/getting-started/gradle-html-example',
     'docs/getting-started/offline-migration',
+    'docs/getting-started/ai-agents',
     'docs/getting-started/java-api',
     'docs/getting-started/maven',
     'docs/getting-started/command-api'

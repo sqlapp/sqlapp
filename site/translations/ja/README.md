@@ -219,6 +219,7 @@ SchemaモデルとSQL APIを直接使う方法は[Java API入門](docs/getting-s
 - [テストデータ生成](docs/data/test-data-generation.md)：Excelルールテンプレート、ルックアップ、バッチ・バルク投入。
 - [データ移動と移行](docs/migration/README.md)：評価、ロード、検証、リカバリ。
 - [Gradle Plugin](docs/gradle-plugin/README.md)：設定、タスク、ワークフロー。
+- [AIコーディングエージェントで使う](docs/getting-started/ai-agents.md)：Claude CodeやCodexなどにスキルを入れる。
 - [Java API入門](docs/getting-started/java-api.md)：Schemaモデル、SQL API、および[sqlapp-jdbc](docs/data/sqlapp-jdbc.md)。
 - [対応状況](docs/compatibility.md)：バージョン境界と検証の根拠。
 

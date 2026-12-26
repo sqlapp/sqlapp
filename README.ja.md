@@ -140,6 +140,7 @@ Windows PowerShellでは次のコマンドです。
 ## ドキュメント・配布・開発
 
 - [ドキュメント一覧](docs/README.md)：用途別のガイド。
+- [AIコーディングエージェントで使う](docs/getting-started/ai-agents.md)：Claude CodeやCodexなどにスキルを入れる。
 - [Java API](docs/getting-started/java-api.md)：Schema、XML、SQL生成。
 - [sqlapp-jdbc（実験的）](docs/data/sqlapp-jdbc.md)：2-way SQL、Schema連携UPSERT、親子ツリー操作。
 - [成果物と依存関係](docs/artifacts.md)：ライブラリの選択と配布形式。

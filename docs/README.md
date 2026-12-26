@@ -42,6 +42,7 @@ references at the documentation root. Old page paths retain links to the current
 | Show diagnostics findings on pull requests in CI | [SARIF reports for CI](gradle-plugin/ci-sarif.md) | [DDL risk diagnostics](gradle-plugin/ddl-risk-diagnostics.md) |
 | Keep date partitions created ahead of time | [Partition maintenance](gradle-plugin/partition-maintenance.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Run the companion example | [Runnable Gradle example map](gradle-plugin/example-project.md) | [`sqlapp-gradle-example`](../examples/gradle/README.md) |
+| Let Claude Code, Codex or another AI agent run sqlapp tasks | [Use sqlapp with an AI coding agent](getting-started/ai-agents.md) | [Gradle plugin getting started](gradle-plugin/getting-started.md) |
 | Use the Schema model or SQL APIs from Java | [Java API getting started](getting-started/java-api.md) | [Published artifacts](artifacts.md) |
 | Add sqlapp libraries to Maven | [Maven getting started](getting-started/maven.md) | [Java API getting started](getting-started/java-api.md) |
 | Choose a database dialect and JDBC driver | [Published artifacts](artifacts.md) | [Compatibility matrix](compatibility.md) |
