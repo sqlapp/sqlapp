@@ -159,7 +159,10 @@ When the start record cannot be written, the table is not purged.
   checking the predicate again on them. The table needs a primary key or a
   unique, not deferrable key of not null columns. The user needs `SELECT`,
   `DELETE` and `UPDATE` (for the row locks) on the table. The run lock is
-  `pg_try_advisory_lock`.
+  `pg_try_advisory_lock`. On a partitioned table, a concurrent update that moves
+  a locked row to another partition fails the waiting batch with SQLSTATE
+  `40001`; the batch is rolled back and the row is kept. Set
+  `maxRetriesPerBatch` to retry such a batch.
 - **H2**: `DELETE ... FETCH FIRST ? ROWS ONLY`; no `skipLocked`. The run lock is
   kept in the JVM only and does not exclude other processes; the plan says so
   with an `IN_JVM_RUN_LOCK` warning. A table dropped and created again under the

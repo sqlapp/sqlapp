@@ -865,29 +865,34 @@ applyRowPurge {
      MySQL `STATEMENT` logging, SAP HANA tables without a unique key, and on
      SQL Server the `datetime` cast, the lock timeout, the shared run lock and
      temporal tables.
-   - Done: predicate protection under concurrent updates on MySQL 8.4,
-     MariaDB 10.5 and 11.4, SQL Server 2022 with `READ_COMMITTED_SNAPSHOT` off
+   - Done: predicate protection under concurrent updates on PostgreSQL 18
+     (regular and partitioned tables), MySQL 8.4, MariaDB 10.5 and 11.4, SQL Server 2022 with `READ_COMMITTED_SNAPSHOT` off
      and on, Oracle 18c XE and 23ai, Db2 11.5 and 12.1 and SAP HANA express
      2.0. Another
      transaction locks an expired row and changes either its expiry column to
      now or its filter column out of the filter, then commits while the batch
      waits for the row lock. The batch must keep that row and delete the other
      expired rows (`RowPurgeDockerScenarios.assertConcurrentUpdatesKeepTheRows`,
-     `SqlServerRowPurgeConcurrencyDockerTest`).
+     `SqlServerRowPurgeConcurrencyDockerTest`). On a PostgreSQL partitioned
+     table, the update of the expiry column moves the row to another
+     partition, and the waiting batch fails with SQLSTATE `40001` ("tuple to
+     be locked was already moved to another partition"), classified as
+     `DEADLOCK`: it is rolled back and keeps the row, and with
+     `maxRetriesPerBatch: 1` the retry deletes the other rows.
    - Done: the binary log on MySQL 8.4 and MariaDB 10.5 and 11.4 with
      `MIXED`: row events only, and `STATEMENT` sessions refused
      (`MySqlFamilyRowPurgeBinlogDockerTest`).
    - Done: replica consistency. On MySQL 8.4 and MariaDB 11.4 with `MIXED`, a
      running GTID replica has the same rows as the source after a filtered
      purge in batches (`MySqlFamilyRowPurgeReplicaDockerTest`).
-   - Done: inspection query counts on MySQL, MariaDB, SQL Server, Oracle, Db2
-     and SAP HANA. `RowPurgeSupport.inspect` of the dialect, counted with
+   - Done: inspection query counts on PostgreSQL, MySQL, MariaDB, SQL Server,
+     Oracle, Db2 and SAP HANA. `RowPurgeSupport.inspect` of the dialect, counted with
      `CountingJdbc`, runs as many queries for 3 tables as for 1, and at most
      twice as many for 301 tables, over the chunk of 300 names
      (`RowPurgeDockerScenarios.assertInspectionQueriesDoNotGrowPerTable`).
    - Done: `statementTimeout` stops a batch that waits for a row lock within a
-     longer `lockTimeout`, classified as `STATEMENT_TIMEOUT`, on MySQL,
-     MariaDB, SQL Server, Oracle 18c XE and 23ai Free, Db2 and SAP HANA.
+     longer `lockTimeout`, classified as `STATEMENT_TIMEOUT`, on PostgreSQL,
+     MySQL, MariaDB, SQL Server, Oracle 18c XE and 23ai Free, Db2 and SAP HANA.
      Oracle has no DML lock timeout, and the cancel of a query timeout first
      failed for two reasons, found with a probe of `DBMS_SESSION.SLEEP(20)`
      under a 2 s query timeout (ojdbc 23.26):
@@ -904,17 +909,22 @@ applyRowPurge {
        forwarding.
      The Oracle tests remove the two lines from the server and set
      `oracle.net.disableOob=true`; the user guide names both settings.
-   - Done: foreign keys on MySQL, MariaDB, SQL Server, Oracle, Db2 and SAP
-     HANA. With `ALLOW_RESTRICT`, a referenced expired row fails its batch as
+   - Done: foreign keys on PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, Db2
+     and SAP HANA. With `ALLOW_RESTRICT`, a referenced expired row fails its batch as
      `CONSTRAINT` in every run and stays, so the purge stops at that batch
      until the reference is removed. With `ALLOW_CASCADE`, the database
      deletes the child rows, and `deletedRows` counts only the rows of the
      table. Both plans warn. SAP HANA reports a restricted delete as error
      462, which is now classified as `CONSTRAINT`.
+   - Done: a deferred foreign key on PostgreSQL (`DEFERRABLE INITIALLY
+     DEFERRED`) rejects the commit of the batch with `23503`. The connection
+     stays open and the rollback confirms the outcome, so the run is `FAILED`
+     or `PARTIAL_FAILED` as `CONSTRAINT`, not `COMMIT_UNCERTAIN`; only the
+     batches committed before are deleted, and the next run fails the same way.
    - Done: a second run of a table while the first waits for a row lock is
      `DEFERRED_CONCURRENT` and deletes nothing, and the first then deletes
-     the rows, on MySQL, MariaDB, SQL Server, Oracle, Db2 and SAP HANA
-     (`RowPurgeDockerScenarios.assertConcurrentRunIsDeferred`). On Oracle
+     the rows, on PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, Db2 and SAP
+     HANA (`RowPurgeDockerScenarios.assertConcurrentRunIsDeferred`). On Oracle
      without `DBMS_LOCK` the run lock is kept in the JVM, and the second run
      used to wait instead: to see whether the holder's connection was closed,
      it called `Connection.isClosed()`, which in the Oracle driver waits for
@@ -924,13 +934,12 @@ applyRowPurge {
      locks of Informix, ClickHouse and Vertica still call `isClosed()`
      directly.
    - Done: a `DELETE` trigger warns in the plan (`DELETE_TRIGGER_PRESENT`),
-     and the rows that it writes are outside `deletedRows`, on the same six
+     and the rows that it writes are outside `deletedRows`, on the same seven
      databases (`assertTriggerEffectsAreOutsideTheCounts`). The items below
      remain open.
-   - PostgreSQL concurrent expiry/filter updates and candidate deletion for
-     logical-key and `ctid` strategies, including a short batch with remaining
-     candidates; deferred FK violations at commit are known failures when
-     rollback confirms the outcome.
+   - PostgreSQL `ctid` strategy, if it is delivered (open question 5):
+     concurrent updates and candidate deletion, including a short batch with
+     remaining candidates.
    - Predicate protection for strategies delivered later: a concurrent update
      making a candidate ineligible must not cause deletion by identity alone.
      Reject PostgreSQL `ctid` strategies for partitioned targets in v1.

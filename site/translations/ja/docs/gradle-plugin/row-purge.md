@@ -146,7 +146,9 @@ maintenance/runs/20261225T030000Z-<run id>/
 - **PostgreSQL**: バッチは `FOR UPDATE [SKIP LOCKED]` で最大 `batchSize` 個のキーをロックし、同じ文で
   その行の条件をもう一度確かめて削除します。表には主キー、または NOT NULL の列からなる遅延しない一意キーが
   必要です。ユーザーには表の `SELECT`、`DELETE`、`UPDATE`(行ロックのため)が必要です。実行ロックは
-  `pg_try_advisory_lock` です。
+  `pg_try_advisory_lock` です。パーティション表では、ロック待ちの行をほかのトランザクションの更新が別の
+  パーティションへ移すと、待っていたバッチは SQLSTATE `40001` で失敗します。バッチはロールバックされ、
+  行は残ります。このバッチを再試行するには `maxRetriesPerBatch` を設定します。
 - **H2**: `DELETE ... FETCH FIRST ? ROWS ONLY`。`skipLocked` には対応しません。実行ロックは JVM の中だけに
   あり、ほかのプロセスを排除しません。計画は `IN_JVM_RUN_LOCK` の警告でこれを示します。計画と適用の間に
   同じ名前で削除・再作成された表には気づきません。
