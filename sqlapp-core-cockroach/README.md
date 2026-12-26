@@ -261,6 +261,42 @@ joined ENUM query; index definitions reuse the ordinary index query.
 Query-count regression tests cover growing object sets. See the
 [metadata audit fixes](../docs/compatibility-history.md#postgresql-family-metadata-audit-fixes-2026-10-11).
 
+## Row purge
+
+CockroachDB supports row purge, the `rowPurge` section of `planMaintenance`
+and `applyMaintenance`, with `CockroachRowPurgeSupport` and
+`CockroachMaintenanceSessionSupport`. Partition maintenance stays off. The
+differences from PostgreSQL, checked on 24.3.39 and 25.4.24, are:
+
+- There is no `ctid`. A batch is `DELETE FROM s.t WHERE <predicate> LIMIT ?`;
+  no key is needed (a table without a primary key has a hidden `rowid`).
+  `skipLocked` is refused with `UNSUPPORTED_OPTION`. A batch waiting for a
+  row lock sees the committed row and keeps it when it no longer matches.
+- `pg_index.indisready` is false for every index, so it is not checked. A
+  hash-sharded index does not count as a range index, because its first key
+  column is the hidden `crdb_internal_<column>_shard_<n>` column; inverted
+  indexes do not count either.
+- `pg_try_advisory_lock(bigint)` returns true in every session and excludes
+  nothing, so the run lock is kept in the JVM, and the plan warns with
+  `IN_JVM_RUN_LOCK`. Runs from other processes are not excluded.
+- `set_config(name, value, true)` does not change the transaction setting, so
+  the batch timeouts are `SET LOCAL lock_timeout` and
+  `SET LOCAL statement_timeout`. Both end a waiting batch, with `55P03` and
+  `57014`.
+- The cluster is identified by `crdb_internal.cluster_id()`, and a table by
+  its descriptor ID.
+
+`CockroachRowPurgeTest` (25.4) and `Cockroach24RowPurgeTest` (24.3) in
+`sqlapp-core-dialect-test` run 12 cases each on a single-node container:
+approved batches with and without a key, filters, `skipLocked`, hash-sharded
+indexes, foreign keys, concurrent updates and runs, and the statement timeout.
+Multi-node clusters, read committed isolation and triggers are not verified
+for row purge.
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*CockroachRowPurgeTest' --tests '*Cockroach24RowPurgeTest'
+```
+
 ## Materialized views
 
 The 24.3 baseline does not support materialized view comments through

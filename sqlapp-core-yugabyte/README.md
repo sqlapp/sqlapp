@@ -178,6 +178,40 @@ performance or multi-node placement qualification is claimed.
 
 See [placement implementation and validation](../docs/compatibility-history.md#ysql-placement-metadata-and-create-ddl).
 
+## Row purge
+
+YSQL 15 (`Yugabyte15`) supports row purge, the `rowPurge` section of
+`planMaintenance` and `applyMaintenance`; YSQL 11 does not. The differences
+from PostgreSQL, checked on 2026.1.2.0, are:
+
+- YSQL has no `ctid` (`system column "ctid" is not supported yet`), so
+  `YugabyteRowPurgeSupport` deletes a batch by a primary key or a
+  non-deferrable unique key of not null columns:
+  `DELETE ... AS d WHERE (d.k...) IN (SELECT c.k... ... LIMIT ? FOR UPDATE OF c
+  [SKIP LOCKED]) AND <predicate on d>`. The outer delete reads the key index.
+  The primary key of a partitioned table holds the partition key and is unique
+  over all partitions, so the same statement serves partitioned tables.
+- Tables with inheritance children are refused with `UNSUPPORTED`.
+- Only an `lsm` index without a `HASH` column (`pg_index.indoption` bit 4)
+  counts as a range index for the expiry column. A single-column YSQL index is
+  `HASH` by default, so declare it `ASC` or `DESC`.
+- With wait queues (the default), a batch waits for a locked row until the
+  other transaction ends or `statementTimeout` cancels it; `lock_timeout` does
+  not end that wait.
+- The run lock, timeouts, clock and cluster identity are those of partition
+  maintenance (`YugabyteMaintenanceSessionSupport`). Because row purge runs no
+  DDL, it does not require `yb_ddl_transaction_block_enabled`.
+
+`YugabyteRowPurgeTest` in `sqlapp-core-dialect-test` covers these cases on a
+single-node 2026.1.2.0 container: 16 tests, regular and partitioned tables,
+approval, `SKIP LOCKED`, keyless, inherited and `HASH`-indexed tables, foreign
+keys, concurrent updates and runs, the statement timeout and triggers.
+YugabyteDB 2025.2 and multi-node clusters are not verified for row purge.
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*YugabyteRowPurgeTest'
+```
+
 ## Verification
 
 The placement regression passed **64 tests per local engine** (128 real-engine

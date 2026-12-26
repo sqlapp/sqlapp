@@ -15,9 +15,10 @@ would be deleted.
 Supported databases: PostgreSQL 10 and later, MySQL 8.0 and later, Aurora
 MySQL 3.x and 8.4 (assumed to behave as MySQL, not verified on Aurora), MariaDB
 10.5 and later, Oracle Database 18c and later, SQL Server 2016 SP1 and later,
-Db2 LUW 11.5 and later, SAP HANA 2.0 and later (each with regular and
-partitioned tables) and H2 2.x (tests and embedded use). Other databases,
-including CockroachDB, YugabyteDB and Informix, are reported as
+Db2 LUW 11.5 and later, SAP HANA 2.0 and later, YugabyteDB YSQL 15 (each with
+regular and partitioned tables), CockroachDB 24.3 and 25.4, and H2 2.x (tests
+and embedded use). Other databases, including YugabyteDB YSQL 11 and Informix,
+are reported as
 `UNSUPPORTED`. The design, including the databases planned next, is in
 [row purge maintenance](../development/row-purge-maintenance.md).
 
@@ -211,6 +212,30 @@ When the start record cannot be written, the table is not purged.
   key or a unique key of not null columns. No `skipLocked`. Temporary,
   insert-only, replica, virtual and temporal tables are not supported. The run
   lock is kept in the JVM only, with an `IN_JVM_RUN_LOCK` warning.
+- **YugabyteDB** (YSQL 15, 2026.1): YSQL has no `ctid`, so a batch locks and
+  deletes its rows by a key: `DELETE ... WHERE key IN (SELECT key ... LIMIT ?
+  FOR UPDATE OF c [SKIP LOCKED])`, with the predicate checked again on the
+  deleted rows. The table needs a primary key or a non-deferrable unique key of
+  not null columns; a partitioned table uses its primary key, which holds the
+  partition key. `skipLocked` is supported. Tables with inheritance children
+  are not supported (inheritance is a beta feature of YugabyteDB). Only an
+  `lsm` index without a `HASH` column counts as a range index: a single-column
+  index is `HASH` unless it is declared `ASC` or `DESC`, so create the expiry
+  index as `(created_at ASC)`. `lockTimeout` does not end the wait for a row
+  lock; `statementTimeout` does. The run lock is the advisory lock of partition
+  maintenance; row purge does not need `yb_ddl_transaction_block_enabled`.
+  YSQL 11 is not supported.
+- **CockroachDB** (24.3 and 25.4): `DELETE ... WHERE <predicate> LIMIT ?`; no
+  unique key is needed and no `skipLocked`. A batch that waits for a row lock
+  sees the committed row and deletes it only if it still matches. An index on
+  the expiry column counts only if it is not hash-sharded (`USING HASH`), whose
+  first key column is a hidden shard column. `lockTimeout` ends a row-lock wait
+  (`55P03`) and `statementTimeout` cancels a batch (`57014`); a serialization
+  failure (`40001`) is retried up to `maxRetriesPerBatch`. CockroachDB accepts
+  advisory lock functions but they do not exclude other sessions, so the run
+  lock is kept in the JVM only, with an `IN_JVM_RUN_LOCK` warning: do not run
+  row purge of the same table from two processes. The user needs `SELECT` and
+  `DELETE` on the table. Partition maintenance stays unsupported.
 
 ## Java and command APIs
 

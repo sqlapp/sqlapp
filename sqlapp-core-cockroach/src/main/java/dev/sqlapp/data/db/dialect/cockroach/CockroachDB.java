@@ -208,11 +208,21 @@ public class CockroachDB extends Postgres110 {
 	}
 
 	/**
-	 * Row purge is not verified on CockroachDB: its row locking, statement limits
-	 * and advisory locks differ from PostgreSQL, whose behavior is not assumed.
+	 * The session operations of row purge: a run lock in this JVM, because the
+	 * advisory locks of CockroachDB do not exclude other sessions. Partition
+	 * maintenance stays off.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return new dev.sqlapp.data.db.dialect.cockroach.purge.CockroachMaintenanceSessionSupport();
+	}
+
+	/**
+	 * Row purge by {@code DELETE ... LIMIT ?}. See
+	 * {@link dev.sqlapp.data.db.dialect.cockroach.purge.CockroachRowPurgeSupport}.
 	 */
 	@Override
 	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
-		return null;
+		return new dev.sqlapp.data.db.dialect.cockroach.purge.CockroachRowPurgeSupport(this);
 	}
 }

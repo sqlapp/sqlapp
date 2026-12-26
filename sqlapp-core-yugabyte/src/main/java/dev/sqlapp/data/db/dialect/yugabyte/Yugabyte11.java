@@ -83,7 +83,8 @@ public class Yugabyte11 extends Postgres110 {
 	}
 
 	/**
-	 * Row purge is not verified on YugabyteDB; PostgreSQL behavior is not assumed.
+	 * Row purge is supported on YSQL 15 ({@link Yugabyte15}) only: on YSQL 11 it
+	 * is not verified, and partition maintenance, whose run lock it shares, is off.
 	 */
 	@Override
 	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {

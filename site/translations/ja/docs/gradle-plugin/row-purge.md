@@ -11,8 +11,8 @@
 計画も適用も、削除される行を報告するだけです。
 
 対応するデータベース: PostgreSQL 10 以降、MySQL 8.0 以降、Aurora MySQL 3.x と 8.4(MySQL と同じに動くと仮定。Aurora では未確認)、MariaDB 10.5 以降、Oracle Database 18c 以降、
-SQL Server 2016 SP1 以降、Db2 LUW 11.5 以降、SAP HANA 2.0 以降(いずれも通常の表とパーティション表)と
-H2 2.x(テストと組み込み用)。CockroachDB、YugabyteDB、Informix を含むほかのデータベースは
+SQL Server 2016 SP1 以降、Db2 LUW 11.5 以降、SAP HANA 2.0 以降、YugabyteDB YSQL 15(いずれも通常の表とパーティション表)、CockroachDB 24.3 と 25.4、
+H2 2.x(テストと組み込み用)。YugabyteDB YSQL 11、Informix を含むほかのデータベースは
 `UNSUPPORTED` と報告します。次に対応する予定のデータベースを含む設計は
 [行パージのメンテナンス](../development/row-purge-maintenance.md)にあります。
 
@@ -182,6 +182,20 @@ maintenance/runs/20261225T030000Z-<run id>/
   表には主キー、または NOT NULL の列からなる一意キーが必要です。`skipLocked` には対応しません。一時表、
   挿入専用表、レプリカ表、仮想表、テンポラル表には対応しません。実行ロックは JVM の中だけにあり、
   `IN_JVM_RUN_LOCK` の警告を出します。
+- **YugabyteDB**（YSQL 15、2026.1）: YSQL には `ctid` がないので、バッチはキーで行をロックして削除します。
+  `DELETE ... WHERE key IN (SELECT key ... LIMIT ? FOR UPDATE OF c [SKIP LOCKED])` の形で、削除する行の条件をもう一度確かめます。
+  表には主キー、または NOT NULL の列からなる遅延しない一意キーが必要です。パーティション表は、パーティションキーを含む主キーを使います。
+  `skipLocked` に対応します。継承の子を持つ表には対応しません（継承は YugabyteDB の beta 機能です）。
+  範囲インデックスとみなすのは、`HASH` の列を含まない `lsm` インデックスだけです。単一列のインデックスは `ASC` か `DESC` を付けない限り `HASH` なので、
+  期限の列のインデックスは `(created_at ASC)` のように作ってください。`lockTimeout` は行ロックの待ちを終わらせず、`statementTimeout` が終わらせます。
+  実行ロックはパーティション保守と同じ advisory lock です。行パージには `yb_ddl_transaction_block_enabled` は不要です。YSQL 11 には対応しません。
+- **CockroachDB**（24.3 と 25.4）: `DELETE ... WHERE <条件> LIMIT ?` です。一意キーは不要で、`skipLocked` には対応しません。
+  行ロックを待ったバッチは、コミットされた行を見て、まだ条件に合う場合だけ削除します。期限の列のインデックスは、
+  先頭のキー列が隠れたシャード列になる HASH 分割（`USING HASH`）のものは数えません。`lockTimeout` は行ロックの待ちを終わらせ（`55P03`）、
+  `statementTimeout` はバッチを取り消します（`57014`）。直列化の失敗（`40001`）は `maxRetriesPerBatch` まで再試行します。
+  CockroachDB は advisory lock の関数を受け付けますが、ほかのセッションを締め出さないので、実行ロックは JVM の中だけにあり、
+  `IN_JVM_RUN_LOCK` の警告を出します。同じ表の行パージを 2 つのプロセスから実行しないでください。表への `SELECT` と `DELETE` が必要です。
+  パーティション保守には引き続き対応しません。
 
 ## Java とコマンドの API {#java-and-command-apis}
 

@@ -31,8 +31,8 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Aurora PostgreSQL | 40 | 7 | 2 | 1 | 0 |
 | AlloyDB | 40 | 7 | 2 | 1 | 0 |
 | EDB EPAS | 40 | 7 | 2 | 1 | 0 |
-| YugabyteDB | 43 | 0 | 3 | 3 | 1 |
-| CockroachDB | 22 | 0 | 19 | 6 | 3 |
+| YugabyteDB | 44 | 0 | 2 | 3 | 1 |
+| CockroachDB | 23 | 0 | 18 | 6 | 3 |
 | openGauss | 36 | 3 | 10 | 0 | 1 |
 | Oracle | 31 | 7 | 6 | 6 | 0 |
 | SQL Server | 32 | 9 | 4 | 5 | 0 |
@@ -269,8 +269,8 @@ On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of rol
 | Aurora PostgreSQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | AlloyDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | EDB EPAS | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
-| YugabyteDB | OK | OK | OK | OK | OK | — | TODO | N/A | TODO |
-| CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
+| YugabyteDB | OK | OK | OK | OK | OK | — | OK | N/A | TODO |
+| CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | OK | N/A | TODO |
 | openGauss | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
 | Oracle | OK | OK | OK | N/A | OK | — | OK | TODO | TODO |
 | SQL Server | OK | OK | OK | OK | OK | — | OK | OK | OK |

@@ -106,8 +106,7 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 				+ "JOIN pg_catalog.pg_class c ON c.oid = x.indrelid "
 				+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
 				+ "JOIN pg_catalog.pg_class i ON i.oid = x.indexrelid JOIN pg_catalog.pg_am a ON a.oid = i.relam "
-				+ TARGETS + "WHERE a.amname = 'btree' AND x.indisvalid AND x.indisready AND x.indislive "
-				+ "AND x.indpred IS NULL AND x.indexprs IS NULL", tables,
+				+ TARGETS + "WHERE " + rangeIndexCondition() + " AND x.indpred IS NULL AND x.indexprs IS NULL", tables,
 				rs -> indexes.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new HashSet<>())
 						.add(rs.getString(3)));
 		boolean parents = connection.getMetaData().getDatabaseMajorVersion() >= 11;
@@ -143,12 +142,8 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 			if (row == null) {
 				continue;
 			}
-			String kind = (String) row[1];
-			RowPurgeTableMetadata.Kind tableKind = switch (kind) {
-			case "r" -> RowPurgeTableMetadata.Kind.REGULAR;
-			case "p" -> RowPurgeTableMetadata.Kind.PARTITIONED;
-			default -> RowPurgeTableMetadata.Kind.UNSUPPORTED;
-			};
+			List<RowPurgePlanIssue> tableIssues = new ArrayList<>();
+			RowPurgeTableMetadata.Kind tableKind = kind((String) row[1], (Boolean) row[2], tableIssues);
 			Set<String> usable = indexes.getOrDefault(key, Set.of());
 			Set<String> rangeIndexes = new HashSet<>();
 			for (Index index : table.getIndexes()) {
@@ -156,19 +151,73 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 					rangeIndexes.add(index.getName());
 				}
 			}
-			// relhassubclass may stay true after the children are dropped: the pair is then used
-			RowPurgeBatchStrategy strategy = switch (tableKind) {
-			case REGULAR -> (Boolean) row[2] ? TABLE_ROW_LOCATOR_STRATEGY : ROW_LOCATOR_STRATEGY;
-			case PARTITIONED -> TABLE_ROW_LOCATOR_STRATEGY;
-			default -> null;
-			};
+			RowPurgeBatchStrategy strategy = strategy(tableKind, (Boolean) row[2]);
 			RowPurgeTableMetadata metadata = new RowPurgeTableMetadata(table, tableKind, strategy, rangeIndexes,
 					incoming.getOrDefault(key, List.of()), triggers.getOrDefault(key, List.of()),
-					List.<RowPurgePlanIssue>of());
+					List.copyOf(tableIssues));
 			result.add(
 					new Inspection(metadata, new TableIdentity((Long) row[0], table.getSchemaName(), table.getName())));
 		}
 		return result;
+	}
+
+	/**
+	 * The condition on the index {@code x} ({@code pg_index}) and its access
+	 * method {@code a} that makes an index usable for a range of the expiry
+	 * column: a valid, ready and live B-tree. Partial and expression indexes are
+	 * always left out.
+	 *
+	 * @return an SQL condition
+	 */
+	protected String rangeIndexCondition() {
+		return "a.amname = 'btree' AND x.indisvalid AND x.indisready AND x.indislive";
+	}
+
+	/**
+	 * The kind of a table from its {@code relkind}.
+	 *
+	 * @param relkind     {@code pg_class.relkind}
+	 * @param hasSubclass {@code pg_class.relhassubclass}: the table has, or had,
+	 *                    partitions or inheritance children
+	 * @param issues      the issues of the table, to add to
+	 * @return the kind
+	 */
+	protected RowPurgeTableMetadata.Kind kind(String relkind, boolean hasSubclass, List<RowPurgePlanIssue> issues) {
+		return switch (relkind) {
+		case "r" -> RowPurgeTableMetadata.Kind.REGULAR;
+		case "p" -> RowPurgeTableMetadata.Kind.PARTITIONED;
+		default -> RowPurgeTableMetadata.Kind.UNSUPPORTED;
+		};
+	}
+
+	/**
+	 * The batch strategy of a table. {@code relhassubclass} may stay true after
+	 * the children are dropped: the pair with {@code tableoid} is then used.
+	 *
+	 * @param kind        the kind of {@link #kind}
+	 * @param hasSubclass {@code pg_class.relhassubclass}
+	 * @return the strategy, or {@code null} when none applies
+	 */
+	protected RowPurgeBatchStrategy strategy(RowPurgeTableMetadata.Kind kind, boolean hasSubclass) {
+		return switch (kind) {
+		case REGULAR -> hasSubclass ? TABLE_ROW_LOCATOR_STRATEGY : ROW_LOCATOR_STRATEGY;
+		case PARTITIONED -> TABLE_ROW_LOCATOR_STRATEGY;
+		default -> null;
+		};
+	}
+
+	/** @return the dialect of the statements */
+	protected Dialect dialect() {
+		return dialect;
+	}
+
+	/**
+	 * @param plan the plan
+	 * @return the quoted schema and table name of the target
+	 */
+	protected String table(RowPurgePlan plan) {
+		return dialect.quoteIdentifier(plan.target().schemaName()) + "."
+				+ dialect.quoteIdentifier(plan.target().tableName());
 	}
 
 	private static CascadeRule deleteRule(String code) {
@@ -273,11 +322,6 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 			return FailureKind.CONNECTION;
 		}
 		return RowPurgeSupport.super.classify(e);
-	}
-
-	private String table(RowPurgePlan plan) {
-		return dialect.quoteIdentifier(plan.target().schemaName()) + "."
-				+ dialect.quoteIdentifier(plan.target().tableName());
 	}
 
 	private static String key(String schema, String table) {

@@ -571,8 +571,8 @@ with representative indexes, data distributions, and execution plans.
 | **H2** (test/embedded, implemented) | `DELETE FROM s.t WHERE <pred> FETCH FIRST ? ROWS ONLY` | In-JVM cooperative lock | Not supported (`UNSUPPORTED_OPTION` if enabled) |
 | **ClickHouse / Vertica** | Not supported (`UNSUPPORTED`) | — | — |
 | **Aurora MySQL** (3.x / 8.4, assumed) | Inherits the MySQL strategy unchanged, on the assumption that Aurora behaves as MySQL; not verified on Aurora, see the [module README](../../sqlapp-core-aurora-mysql/README.md#partition-maintenance-and-row-purge-assumed-mysql-behavior) | As MySQL; the lock belongs to the connected instance | As MySQL |
-| **CockroachDB** | Not supported (`createRowPurgeSupport()` returns `null`); PostgreSQL behavior is not assumed | — | — |
-| **YugabyteDB** (Phase 3 candidate) | Not supported (`createRowPurgeSupport()` returns `null`); PostgreSQL behavior is not assumed | To be verified | To be verified |
+| **CockroachDB** (24.3 / 25.4, implemented) | `DELETE FROM s.t WHERE <pred> LIMIT ?` (`cockroach-delete-limit`); no key needed; hash-sharded indexes do not count; verified on 24.3.39 and 25.4.24 | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`: the advisory locks of CockroachDB exclude nothing | Not supported (`UNSUPPORTED_OPTION`) |
+| **YugabyteDB** (YSQL 15, implemented) | No `ctid`: `DELETE ... AS d WHERE (d.k...) IN (SELECT c.k... ... LIMIT ? FOR UPDATE OF c [SKIP LOCKED])` and the predicate on `d`, by a non-deferrable unique key (`yugabyte-key-for-update`); partitioned tables by their primary key; tables with inheritance children refused; only `lsm` indexes without `HASH` columns count; verified on 2026.1.2.0. YSQL 11 not supported | `pg_try_advisory_lock(k1, k2)`, shared with partition maintenance, without its DDL-transaction check | Supported (`FOR UPDATE SKIP LOCKED`); `lock_timeout` does not end a row-lock wait, `statementTimeout` does |
 
 ### Strategy prerequisites and verification boundaries
 
