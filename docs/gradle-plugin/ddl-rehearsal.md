@@ -56,6 +56,10 @@ compose files in `sqlapp-docker`, a container in CI or any other throwaway insta
 - A missing schema is created and dropped again at the end.
 - The connected product must be the product of the Schema XML; another major version
   is a warning in the report.
+- Table spaces, users, roles and privileges in a Catalog XML are not created, compared
+  or dropped, because they belong to the server. If the change contains any, the
+  report has a warning that they were not rehearsed. A table space that a table names
+  and the grantee of a `GRANT` in `sqlFiles` must exist on the rehearsal database.
 
 After the rehearsal, everything it created is dropped, also after a failure. Set
 `keepObjects = true` to keep the objects for inspection.

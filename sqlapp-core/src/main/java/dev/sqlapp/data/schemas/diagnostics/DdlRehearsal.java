@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
@@ -27,6 +28,7 @@ import dev.sqlapp.data.schemas.DbObjectDifference;
 import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
 import dev.sqlapp.data.schemas.EqualsHandler;
 import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.SchemaObjectProperties;
 import dev.sqlapp.data.schemas.diagnostics.DdlRehearsalOptions.RehearsalStatement;
 import dev.sqlapp.data.schemas.diagnostics.DdlRehearsalResult.Cleanup;
 import dev.sqlapp.data.schemas.diagnostics.DdlRehearsalResult.StatementOutcome;
@@ -122,8 +124,7 @@ public final class DdlRehearsal {
 			before = withDialect(before);
 			after = withDialect(after);
 			final SqlFactoryRegistry registry = dialect.createSqlFactoryRegistry();
-			final EqualsHandler equalsHandler = options.equalsHandler() != null ? options.equalsHandler()
-					: new DefaultSchemaEqualsHandler();
+			final EqualsHandler equalsHandler = equalsHandler();
 			final List<StatementResult> setup = new ArrayList<>();
 			final List<StatementResult> statements = new ArrayList<>();
 			Status status = null;
@@ -211,6 +212,13 @@ public final class DdlRehearsal {
 						+ ".");
 			}
 			dialect = DialectResolver.getInstance().getDialect(connection);
+			if (before instanceof Catalog from && after instanceof Catalog to) {
+				final List<String> changed = changedServerObjects(from, to);
+				if (!changed.isEmpty()) {
+					warnings.add("Changes of " + String.join(", ", changed)
+							+ " are not rehearsed: they belong to the server, not to the rehearsed schemas.");
+				}
+			}
 			catalogName = before instanceof Catalog catalog && catalog.getName() != null ? catalog.getName()
 					: connection.getCatalog();
 			for (final DbCommonObject<?> model : List.of(before, after)) {
@@ -428,9 +436,45 @@ public final class DdlRehearsal {
 
 		private DbCommonObject<?> withDialect(final DbCommonObject<?> model) {
 			if (model instanceof Catalog catalog) {
-				return catalog.clone().setDialect(dialect);
+				final Catalog clone = catalog.clone();
+				serverObjects(clone).values().forEach(List::clear);
+				return clone.setDialect(dialect);
 			}
 			return ((Schema) model).clone().setDialect(dialect);
+		}
+
+		/**
+		 * Table spaces, users, roles and privileges belong to the server, not to the
+		 * rehearsed schemas: they usually exist already and the cleanup does not drop
+		 * them.
+		 */
+		private static Map<String, List<?>> serverObjects(final Catalog catalog) {
+			final Map<String, List<?>> result = new LinkedHashMap<>();
+			result.put(SchemaObjectProperties.TABLE_SPACES.getLabel(), catalog.getTableSpaces());
+			result.put(SchemaObjectProperties.USERS.getLabel(), catalog.getUsers());
+			result.put(SchemaObjectProperties.ROLES.getLabel(), catalog.getRoles());
+			result.put(SchemaObjectProperties.ROLE_MEMBERS.getLabel(), catalog.getRoleMembers());
+			result.put(SchemaObjectProperties.OBJECT_PRIVILEGES.getLabel(), catalog.getObjectPrivileges());
+			result.put(SchemaObjectProperties.COLUMN_PRIVILEGES.getLabel(), catalog.getColumnPrivileges());
+			result.put(SchemaObjectProperties.ROUTINE_PRIVILEGES.getLabel(), catalog.getRoutinePrivileges());
+			result.put(SchemaObjectProperties.SCHEMA_PRIVILEGES.getLabel(), catalog.getSchemaPrivileges());
+			result.put(SchemaObjectProperties.USER_PRIVILEGES.getLabel(), catalog.getUserPrivileges());
+			result.put(SchemaObjectProperties.ROLE_PRIVILEGES.getLabel(), catalog.getRolePrivileges());
+			return result;
+		}
+
+		/** Compares as the SQL generation does, so only changes that it would write count. */
+		private List<String> changedServerObjects(final Catalog from, final Catalog to) {
+			final DbObjectDifference difference = diff(from, to, equalsHandler());
+			if (difference == null) {
+				return List.of();
+			}
+			final Set<String> changed = difference.toDifference().getChangedProperties(dialect).keySet();
+			return serverObjects(from).keySet().stream().filter(changed::contains).toList();
+		}
+
+		private EqualsHandler equalsHandler() {
+			return options.equalsHandler() != null ? options.equalsHandler() : new DefaultSchemaEqualsHandler();
 		}
 
 		private Schema emptySchema(final String name) {

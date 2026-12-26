@@ -144,7 +144,7 @@
   "docs/releases/README.md": "6fbe2b7c3fc6f74b0eab9f6453eb8389dc98b573b38c1df5d757e6b9dfb8b30c",
   "docs/releases/1.0.0.md": "7b300b445ab24bdb744522fb4a58f9d5347c989027c9f6f46f870e4763e82368",
   "docs/gradle-plugin/ci-sarif.md": "3d9ea306016761f48ea5cd68cfc95b9d415ace3dbef2ef8a237565e340b71c90",
-  "docs/gradle-plugin/ddl-rehearsal.md": "edcf98ee2875d7552ae418d270a147b1232144d85bc23ca31b3c62ecc88c970d",
+  "docs/gradle-plugin/ddl-rehearsal.md": "76ac59c3aaafd0ab7255799ee7f302ab54d596bed00e6d29072e92f2cc8ba046",
   "docs/gradle-plugin/ddl-risk-diagnostics.md": "6ec1686de78b7a780cd055c43395966d9555f4ba8dcf719cb70791e4edbc17b1",
   "docs/development/column-rename-declaration-design.md": "8ae0f275234e6c412836d30464c60f1fd80d0bad24b22556a9b12c5a8d68ff82",
   "docs/gradle-plugin/column-renames.md": "a7ac4c4ac40a3b22b40f585fe19212e9ae43cf5a2a911dc94b6593d026f64234",

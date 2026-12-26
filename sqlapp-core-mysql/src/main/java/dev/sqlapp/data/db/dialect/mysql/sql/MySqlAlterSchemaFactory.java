@@ -86,11 +86,4 @@ public class MySqlAlterSchemaFactory extends AbstractAlterSchemaFactory<MySqlSql
 		MySqlCreateSchemaFactory.appendDefaults(target, builder);
 		add(sqlList, createOperation(builder.toString(), SqlType.ALTER, original, target));
 	}
-
-	@Override
-	protected void addAlterSchema(DbObjectDifference difference, Map<String, Difference<?>> allDiff,
-			DbObjectDifference characterSetDiff, DbObjectDifference collationDiff,
-			DbObjectDifference characterSemanticsDiff, List<SqlOperation> sqlList) {
-		addAlterSchema(difference, allDiff, sqlList);
-	}
 }

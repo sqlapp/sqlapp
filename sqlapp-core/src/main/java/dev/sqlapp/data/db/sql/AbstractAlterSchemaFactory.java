@@ -31,7 +31,6 @@ import dev.sqlapp.data.schemas.DbObjectDifferenceCollection;
 import dev.sqlapp.data.schemas.Difference;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaObjectProperties;
-import dev.sqlapp.data.schemas.SchemaProperties;
 import dev.sqlapp.util.AbstractSqlBuilder;
 import dev.sqlapp.util.CommonUtils;
 
@@ -109,19 +108,12 @@ public abstract class AbstractAlterSchemaFactory<S extends AbstractSqlBuilder<?>
 		return sqlList;
 	}
 
+	/**
+	 * Adds the statements that change the schema itself, such as its default
+	 * character set. The default adds none.
+	 */
 	protected void addAlterSchema(DbObjectDifference difference, Map<String, Difference<?>> allDiff,
 			List<SqlOperation> sqlList) {
-		DbObjectDifference characterSetDiff = (DbObjectDifference) allDiff
-				.get(SchemaProperties.CHARACTER_SET.getLabel());
-		DbObjectDifference collationDiff = (DbObjectDifference) allDiff.get(SchemaProperties.COLLATION.getLabel());
-		DbObjectDifference characterSemanticsDiff = (DbObjectDifference) allDiff
-				.get(SchemaProperties.CHARACTER_SEMANTICS.getLabel());
-		addAlterSchema(difference, allDiff, characterSetDiff, collationDiff, characterSemanticsDiff, sqlList);
-	}
-
-	protected void addAlterSchema(DbObjectDifference difference, Map<String, Difference<?>> allDiff,
-			DbObjectDifference characterSetDiff, DbObjectDifference collationDiff,
-			DbObjectDifference characterSemanticsDiff, List<SqlOperation> sqlList) {
 	}
 
 	protected void addAlterSchemaObjects(String propertyName, DbObjectDifferenceCollection collectionDiff,

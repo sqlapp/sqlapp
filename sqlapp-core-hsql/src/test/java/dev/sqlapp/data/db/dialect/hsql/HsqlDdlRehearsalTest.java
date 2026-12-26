@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.File;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -20,14 +21,20 @@ import org.hsqldb.jdbc.JDBCDataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.diagnostics.DiagnosticConfigurationException;
 import dev.sqlapp.data.diagnostics.EvidenceMethod;
 import dev.sqlapp.data.schemas.Catalog;
+import dev.sqlapp.data.schemas.CharacterSemantics;
 import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.Role;
 import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.TableSpace;
 import dev.sqlapp.data.schemas.View;
 import dev.sqlapp.data.schemas.diagnostics.DdlRehearsal;
 import dev.sqlapp.data.schemas.diagnostics.DdlRehearsalOptions;
@@ -126,6 +133,65 @@ class HsqlDdlRehearsalTest {
 		assertEquals(Cleanup.DROPPED, result.cleanup(), result.cleanupMessage());
 		assertEquals(0, userTables());
 		assertTrue(result.createdSchemas().isEmpty());
+	}
+
+	/** Reads the database as exportSchemaXml does for PUBLIC, then leaves it empty. */
+	private Catalog exportedCatalog() throws SQLException {
+		execute("CREATE TABLE CUSTOMER (ID INT NOT NULL PRIMARY KEY, NAME VARCHAR(100))");
+		try (Connection connection = dataSource.getConnection()) {
+			final Catalog catalog = DialectResolver.getInstance().getDialect(connection).getCatalogReader()
+					.getAllFull(connection).getFirst();
+			catalog.getSchemas().removeIf(schema -> !"PUBLIC".equals(schema.getName()));
+			return catalog;
+		} finally {
+			execute("DROP TABLE CUSTOMER");
+		}
+	}
+
+	@Test
+	void exportedCatalogIsRehearsedWithoutServerObjects(@TempDir final File directory) throws Exception {
+		final Catalog exported = exportedCatalog();
+		exported.getTableSpaces().add(new TableSpace("pg_default"));
+		final File file = new File(directory, "before.xml");
+		exported.writeXml(file);
+		final Catalog before = SchemaUtils.readXml(file);
+		assertFalse(before.getRoles().isEmpty());
+		assertFalse(before.getColumnPrivileges().isEmpty());
+		final int roles = before.getRoles().size();
+		final Catalog after = SchemaUtils.readXml(file);
+		ADD_COLUMN.accept(after.getSchemas().get("PUBLIC").getTables().get("CUSTOMER"));
+		final DdlRehearsalResult result = DdlRehearsal.run(before, after, DdlRehearsalOptions.of(dataSource));
+		assertEquals(Status.PASSED, result.status(), () -> result.reason() + " " + result.setup());
+		assertEquals(List.of(), result.database().warnings());
+		assertEquals(1, result.statements().size(), result.statements().toString());
+		assertEquals(Cleanup.DROPPED, result.cleanup(), result.cleanupMessage());
+		assertEquals(roles, before.getRoles().size(), "the input is unchanged");
+	}
+
+	@Test
+	void changedRolesAreReportedAsNotRehearsed() throws SQLException {
+		final Catalog after = catalog(ADD_COLUMN);
+		after.getRoles().add(new Role("REPORTING"));
+		final DdlRehearsalResult result = DdlRehearsal.run(catalog(NONE), after, DdlRehearsalOptions.of(dataSource));
+		assertEquals(Status.PASSED, result.status(), () -> result.reason() + " " + result.statements());
+		assertEquals(1, result.database().warnings().size());
+		assertTrue(result.database().warnings().getFirst().contains("roles are not rehearsed"),
+				result.database().warnings().toString());
+		assertEquals(0,
+				count("SELECT COUNT(*) FROM INFORMATION_SCHEMA.APPLICABLE_ROLES WHERE ROLE_NAME = 'REPORTING'"));
+	}
+
+	@Test
+	void exportedSchemaIsRehearsed() throws SQLException {
+		final Schema before = exportedCatalog().getSchemas().get("PUBLIC").clone();
+		before.setProductName("HSQL Database Engine");
+		before.setProductMajorVersion(2);
+		before.setCharacterSemantics(CharacterSemantics.Char);
+		final Schema after = before.clone();
+		ADD_COLUMN.accept(after.getTables().get("CUSTOMER"));
+		final DdlRehearsalResult result = DdlRehearsal.run(before, after, DdlRehearsalOptions.of(dataSource));
+		assertEquals(Status.PASSED, result.status(), () -> result.reason() + " " + result.setup());
+		assertEquals(Cleanup.DROPPED, result.cleanup(), result.cleanupMessage());
 	}
 
 	@Test
