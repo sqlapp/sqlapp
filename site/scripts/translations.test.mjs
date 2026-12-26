@@ -71,18 +71,21 @@ test('report missing, reject drift, accept reviewed source, then detect stale pr
   }
 });
 
-test('publish module guides but not contributor-only pages or the internal test module', async () => {
+test('publish module guides and core contributor docs but not internal design/history notes', async () => {
   const { sourceDocuments } = await import('./source-documents.mjs');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sqlapp-sources-'));
   try {
-    fs.mkdirSync(path.join(root, 'docs'));
+    fs.mkdirSync(path.join(root, 'docs/development'), { recursive: true });
     fs.writeFileSync(path.join(root, 'docs/guide.md'), '# Guide\n');
+    fs.writeFileSync(path.join(root, 'docs/compatibility-history.md'), '# History\n');
+    fs.writeFileSync(path.join(root, 'docs/development/architecture.md'), '# Architecture\n');
+    fs.writeFileSync(path.join(root, 'docs/development/internal-design.md'), '# Internal\n');
     for (const [module, files] of [['sqlapp-core-example', ['README.md', 'DATA_TYPES.md', 'AGENTS.md', 'ENHANCEMENT_STATUS.md', 'INTEGRATION_TESTS.md']], ['sqlapp-core-dialect-test', ['README.md']]]) {
       fs.mkdirSync(path.join(root, module));
       for (const file of files) fs.writeFileSync(path.join(root, module, file), '# Page\n');
     }
     const published = sourceDocuments(root).map(file => path.relative(root, file).replaceAll('\\', '/')).sort();
-    assert.deepEqual(published, ['docs/guide.md', 'sqlapp-core-example/DATA_TYPES.md', 'sqlapp-core-example/README.md']);
+    assert.deepEqual(published, ['docs/development/architecture.md', 'docs/guide.md', 'sqlapp-core-example/DATA_TYPES.md', 'sqlapp-core-example/README.md']);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

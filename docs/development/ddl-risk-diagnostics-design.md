@@ -33,7 +33,7 @@ specification.
 | [GenerateDiffSqlCommand](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/GenerateDiffSqlCommand.java) | Passes the Schema diff to the shared SQL factories and generates SQL | The same diff is the input of the diagnostics. The diff is never reconstructed from the generated SQL text |
 | [SchemaCompatibilityAnalyzer](../../sqlapp-core/src/main/java/dev/sqlapp/data/schemas/migration/SchemaCompatibilityAnalyzer.java) | Compatibility check centered on tables, columns and primary keys | Its meaning and default behavior are kept. A drift match check is a separate later feature |
 | [MigrationSqlInspection](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/migration/schema/MigrationSqlInspection.java) | Preview of SQL statements and batch boundaries | Not presented as semantic SQL analysis or safety diagnostics |
-| [PartitionPlanReport](../../sqlapp-core/src/main/java/dev/sqlapp/data/db/partition/PartitionPlanReport.java) | Partition-specific JSON/text report | The existing format is kept. A future adapter to the shared contract is anticipated |
+| [PartitionPlanReport](../../sqlapp-core/src/main/java/dev/sqlapp/data/db/maintenance/partition/PartitionPlanReport.java) | Partition-specific JSON/text report | The existing format is kept. A future adapter to the shared contract is anticipated |
 
 The shared diagnostic types live in `sqlapp-core`, outside the migration packages, in
 the proposed package `dev.sqlapp.data.diagnostics`. DDL-specific changes and rules go

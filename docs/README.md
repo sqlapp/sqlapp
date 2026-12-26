@@ -21,7 +21,7 @@ for three workflows, example outputs, and their operational boundaries.
 | [Development](development/README.md) | Architecture, builds, roadmap, and database verification |
 
 Compatibility, dependencies, logging, and upgrade guidance remain shared
-references at the documentation root. Old page paths retain links to the current guides.
+references at the documentation root.
 
 ## Start here
 

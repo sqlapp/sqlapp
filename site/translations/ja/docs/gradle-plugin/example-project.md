@@ -24,12 +24,12 @@ defaultEncoding=UTF-8
 
  | 目標 | タスクの例 | 詳細ガイド | 
 |---|---|---|
- | データベースメタデータのエクスポート | `exportSchemaXml` | [Schemaモデル](../schema-model.md) |
+ | データベースメタデータのエクスポート | `exportSchemaXml` | [Schemaモデル](../schema/model.md) |
  | スナップショットを比較し、移行 SQL を作成する | `diffSchemaXml`, `generateDiffSql`, `generateSql` | [Schema の差分](schema-sql-and-html.md) |
  | スキーマ変更のデータ損失と失敗のリスクを確認する | `diagnoseDdlRisk`（sqlapp 0.95.0 以降） | [DDL リスク診断](ddl-risk-diagnostics.md) |
  | バージョン付き SQL を適用する | `migration`、カスタム `migrationDown` | [移住](versioned-migrations.md) |
  | Access の移行を評価し、生成された DDL を確認する | `assessDatabaseMigration`, `verifyDatabaseMigrationDdlPhases` | [データベース移行の評価](database-migration-assessment.md) |
- | データベースドキュメントの生成 | `generateHtmlDocs`、カスタム `zipHtml` | [HTML ドキュメント](../html-documentation.md) |
+ | データベースドキュメントの生成 | `generateHtmlDocs`、カスタム `zipHtml` | [HTML ドキュメント](../schema/html-documentation.md) |
  | 表示名辞書を維持する | カスタム `updateDictionaries`、`dictionariesToCsv` | [辞書](schema-sql-and-html.md) |
  | データベースに存在しない関係を追加する | 関連タスクに関する `foreignKeyDefinitionDirectory` | [論理外部キー](schema-sql-and-html.md) |
  | 行のエクスポートとインポート | カスタム `exportData`、`importData` | [データのインポート/エクスポート](file-transfer.md) |

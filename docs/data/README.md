@@ -8,8 +8,11 @@
 | Author or validate generator YAML and MVEL rules | [Generator YAML and MVEL reference](generator-reference.md) |
 | Reproduce and validate generated datasets | [Generator validation and reproducibility](generator-reproducibility.md) |
 | Convert Java and JDBC values | [Value converters](converters.md) |
+| Handle SQL INTERVAL values across dialects | [Interval values](interval-values.md) |
 | Read and write CSV, TSV and fixed-byte records | [Text file I/O](text-file-io.md) |
+| Read and write local Apache Parquet files | [Parquet I/O](parquet.md) |
 | Insert or upsert Schema table rows | [Bulk insert and upsert](bulk-insert.md) |
+| Recover from bulk transaction and batch failures | [Bulk transaction recovery](bulk-transaction-recovery.md) |
 | Execute JDBC SQL templates and batch updates | [JDBC SQL templates](jdbc-sql.md) |
 | Query SQL into records with counts and streaming (experimental) | [sqlapp-jdbc SQL client](sqlapp-jdbc.md) |
 | Compare `sqlapp-jdbc` with MyBatis (batching, parent/child trees, 2-way SQL) | [Why sqlapp-jdbc instead of MyBatis](sqlapp-jdbc-vs-mybatis.md) |
@@ -20,6 +23,7 @@
 | Generate MySQL MERGE (`ON DUPLICATE KEY UPDATE`) SQL | [MySQL MERGE](mysql-merge.md) |
 | Check MySQL TEXT type capacities | [MySQL TEXT types](mysql-text-types.md) |
 | Map MySQL DATETIME and TIMESTAMP precision | [MySQL TIMESTAMP](mysql-timestamp.md) |
+| Handle MySQL `TINYINT(1)` boolean and numeric semantics | [MySQL TINYINT](mysql-tinyint.md) |
 
 For resumable transfers, migration jobs, verification, repair, and snapshots,
 see [data movement and migration](../migration/README.md).

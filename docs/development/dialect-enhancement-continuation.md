@@ -18,9 +18,6 @@ together with the `Less-covered database dialects` section of `docs/development/
   invalid options specific to the selected dialect.
 - Add a version-specific Dialect when a feature has a real server-version
   boundary.
-- Preserve unrelated working-tree changes. In particular, do not modify
-  `gradle.properties`, `sqlapp-core/memo.txt`, or
-  `sqlapp-core/.../migration/JobTable.java` as part of this task.
 
 ## Completed scope
 

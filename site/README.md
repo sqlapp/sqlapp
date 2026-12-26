@@ -60,8 +60,12 @@ internal links in the output and on GitHub. Never edit `.generated/`.
 
 After reviewing the translation, run `node scripts/translations.mjs --accept`.
 This records source hashes only for translations with matching code and identifiers.
-Staging and translation validation share `scripts/source-documents.mjs`: all
-Markdown under `docs/`, module-level Markdown in `sqlapp-*` except contributor-only
+Staging and translation validation share `scripts/source-documents.mjs`: user-facing
+Markdown under `docs/` (excluding `docs/compatibility-history.md` and internal design,
+parity, and history notes under `docs/development/`, while keeping the core
+contributor guides `README.md`, `architecture.md`, `build-and-test.md`,
+`design-principles.md`, `roadmap.md`, and `ai-guide.md`), module-level Markdown in
+`sqlapp-*` except contributor-only
 pages (`AGENTS.md`, `CLAUDE.md`, `ENHANCEMENT_STATUS.md`, `INTEGRATION_TESTS.md`) and the
 internal `sqlapp-core-dialect-test` module, and the root README,
 Japanese README, contribution and license pages. Keep the Japanese README's
