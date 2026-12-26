@@ -16,6 +16,7 @@ import dev.sqlapp.data.db.slowquery.HiddenStatementsSummary;
 import dev.sqlapp.data.db.slowquery.SlowQueryComparison;
 import dev.sqlapp.data.db.slowquery.SlowQueryModule;
 import dev.sqlapp.data.db.slowquery.SlowQueryReport;
+import dev.sqlapp.data.db.slowquery.SlowQuerySchemaContext;
 import dev.sqlapp.data.db.slowquery.SlowQueryStatement;
 import dev.sqlapp.data.db.slowquery.SlowQueryStatementComparison;
 
@@ -38,33 +39,36 @@ public final class SlowQueryReportJsonWriter {
 	 * needed.
 	 */
 	public static void write(SlowQueryReport report, File file) throws IOException {
-		write(report, null, file);
+		write(report, null, null, file);
 	}
 
 	/**
-	 * Writes the report (and optional comparison) to {@code file} in UTF-8,
-	 * creating parent directories when needed.
+	 * Writes the report (and optional comparison and schema context) to {@code file}
+	 * in UTF-8, creating parent directories when needed.
 	 */
-	public static void write(SlowQueryReport report, SlowQueryComparison comparison, File file) throws IOException {
+	public static void write(SlowQueryReport report, SlowQueryComparison comparison, SlowQuerySchemaContext context,
+			File file) throws IOException {
 		Path path = file.toPath();
 		Path parent = path.getParent();
 		if (parent != null) {
 			Files.createDirectories(parent);
 		}
-		Files.writeString(path, toJson(report, comparison), StandardCharsets.UTF_8);
+		Files.writeString(path, toJson(report, comparison, context), StandardCharsets.UTF_8);
 	}
 
 	/**
 	 * Converts {@code report} to formatted JSON.
 	 */
 	public static String toJson(SlowQueryReport report) {
-		return toJson(report, null);
+		return toJson(report, null, null);
 	}
 
 	/**
-	 * Converts {@code report} and optional {@code comparison} to formatted JSON.
+	 * Converts {@code report} and optional {@code comparison} and {@code context} to
+	 * formatted JSON.
 	 */
-	public static String toJson(SlowQueryReport report, SlowQueryComparison comparison) {
+	public static String toJson(SlowQueryReport report, SlowQueryComparison comparison,
+			SlowQuerySchemaContext context) {
 		Map<String, Object> root = new LinkedHashMap<>();
 		root.put("formatVersion", report.formatVersion());
 		root.put("databaseProduct", report.databaseProduct());
@@ -84,10 +88,20 @@ public final class SlowQueryReportJsonWriter {
 		root.put("totalMeasuredTimeMs", report.totalMeasuredTimeMs());
 		root.put("hiddenStatements", toHiddenMap(report.hiddenStatements()));
 		List<Map<String, Object>> statements = new ArrayList<>(report.statements().size());
-		for (SlowQueryStatement stmt : report.statements()) {
-			statements.add(toStatementMap(stmt));
+		for (int i = 0; i < report.statements().size(); i++) {
+			Map<String, Object> map = toStatementMap(report.statements().get(i));
+			if (context != null) {
+				SlowQuerySchemaContext.StatementTables used = context.statements().get(i);
+				map.put("tables", used.tables());
+				map.put("tablesNotFound", used.notFound());
+				map.put("tablesAmbiguous", used.ambiguous());
+			}
+			statements.add(map);
 		}
 		root.put("statements", statements);
+		if (context != null) {
+			root.put("tables", context.tables().values());
+		}
 		if (comparison != null) {
 			root.put("comparison", toComparisonMap(comparison));
 		}

@@ -46,11 +46,37 @@ tasks.named('reportSlowQueries') {
 | `maxStatements` | `--max-statements` | `5000` | JSON レポートに残す文の最大数。合計時間の大きい順 |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` または `NONE`。リテラルは決して出力しません。 |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | カタログの問い合わせごとのタイムアウト(ISO-8601) |
+| `schemaFile` | `--schema-file` | なし | 文が使うテーブルを示すための、データベースのスキーマ XML |
 | `baselineReportFile` | `--baseline-report-file` | なし | 比較対象にする以前の JSON レポート |
 | `regressionRatio` | `--regression-ratio` | `1.5` | 平均時間の比率のしきい値(`current / baseline >= regressionRatio`) |
 | `regressionMinExecutions` | `--regression-min-executions` | `10` | ベースラインと現在の両方に必要な最小実行回数 |
 | `regressionMinTotalTime` | `--regression-min-total-time` | `PT1S` | 性能低下と判定するために必要な、現在の合計時間の最小値(ISO-8601) |
 | `failOnRegression` | `--fail-on-regression` | `false` | 性能低下を検出したとき、レポートの出力後にタスクを失敗させる |
+
+## 文が使うテーブル {#tables-of-the-statements}
+
+`exportSchemaXml` が同じデータベースから出力したファイルを `schemaFile` に指定すると、遅い文が使うテーブルの
+大きさと索引を確認できます。
+
+```groovy
+tasks.named('reportSlowQueries') {
+    dataSource { ... }
+    schemaFile = file('schema/catalog.xml')
+    htmlReportFile = layout.buildDirectory.file('reports/slow-queries.html')
+}
+```
+
+- HTML レポートは、文ごとに使うテーブルと行数を示し、順位表の下に各テーブルの主キー、ほかの索引、パーティション
+  キーを示します。JSON レポートでは `tables` に同じ内容があります。
+- ファイルを読むだけで、データベースへの問い合わせは増えません。そのため以前のファイルも使えます。行数はファイルを
+  出力した時点のものです。多くはデータベースの推定値で、データベースに値がなければ示しません。
+- `exportSchemaXml` は、レポートより十分前に実行してください。その問い合わせ自体も統計に入り、Oracle ではほかの文を
+  共有プールから追い出すことがあります。
+- テーブル名は文のテキストから取り出します。システムビュー、一時テーブル、シノニムなど、ファイルにない名前は
+  「見つからない」と示します。複数のスキーマに同じ名前のテーブルがあり、どれを使ったかをデータベースが記録して
+  いないときは、すべてを示します。
+- ビューは、その元のテーブルではなくビュー自体の名前を示します。データベースが途中で切り詰めたテキストでは、
+  示したもの以外のテーブルも使っていることがあります。
 
 ## ベースラインとの比較 {#comparing-against-a-baseline}
 

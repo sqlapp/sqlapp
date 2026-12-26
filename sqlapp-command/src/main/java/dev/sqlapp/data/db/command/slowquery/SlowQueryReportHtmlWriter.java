@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -15,6 +16,7 @@ import java.util.Map;
 import dev.sqlapp.data.db.slowquery.HiddenStatementsSummary;
 import dev.sqlapp.data.db.slowquery.SlowQueryComparison;
 import dev.sqlapp.data.db.slowquery.SlowQueryReport;
+import dev.sqlapp.data.db.slowquery.SlowQuerySchemaContext;
 import dev.sqlapp.data.db.slowquery.SlowQuerySource;
 import dev.sqlapp.data.db.slowquery.SlowQueryStatement;
 import dev.sqlapp.data.db.slowquery.SlowQueryStatementComparison;
@@ -36,34 +38,36 @@ public final class SlowQueryReportHtmlWriter {
 	 * when needed.
 	 */
 	public static void write(SlowQueryReport report, File file, int limit) throws IOException {
-		write(report, null, file, limit);
+		write(report, null, null, file, limit);
 	}
 
 	/**
-	 * Writes the HTML report (with optional comparison section) to {@code file} in
-	 * UTF-8, creating parent directories when needed.
+	 * Writes the HTML report (with optional comparison section and schema context) to
+	 * {@code file} in UTF-8, creating parent directories when needed.
 	 */
-	public static void write(SlowQueryReport report, SlowQueryComparison comparison, File file, int limit)
-			throws IOException {
+	public static void write(SlowQueryReport report, SlowQueryComparison comparison, SlowQuerySchemaContext context,
+			File file, int limit) throws IOException {
 		Path path = file.toPath();
 		Path parent = path.getParent();
 		if (parent != null) {
 			Files.createDirectories(parent);
 		}
-		Files.writeString(path, toHtml(report, comparison, limit), StandardCharsets.UTF_8);
+		Files.writeString(path, toHtml(report, comparison, context, limit), StandardCharsets.UTF_8);
 	}
 
 	/**
 	 * Renders {@code report} to HTML.
 	 */
 	public static String toHtml(SlowQueryReport report, int limit) {
-		return toHtml(report, null, limit);
+		return toHtml(report, null, null, limit);
 	}
 
 	/**
-	 * Renders {@code report} and optional {@code comparison} to HTML.
+	 * Renders {@code report} and optional {@code comparison} and {@code context} to
+	 * HTML.
 	 */
-	public static String toHtml(SlowQueryReport report, SlowQueryComparison comparison, int limit) {
+	public static String toHtml(SlowQueryReport report, SlowQueryComparison comparison,
+			SlowQuerySchemaContext context, int limit) {
 		int effectiveLimit = Math.max(1, limit);
 		StringBuilder sb = new StringBuilder(4096);
 		sb.append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n");
@@ -135,6 +139,7 @@ public final class SlowQueryReportHtmlWriter {
 			appendComparisonSection(sb, comparison, effectiveLimit);
 		}
 
+		TableSection tables = context != null ? new TableSection(report, context) : null;
 		if (report.statements().isEmpty()) {
 			sb.append("<p>No statements recorded in the measured period.</p>\n");
 		} else {
@@ -142,13 +147,13 @@ public final class SlowQueryReportHtmlWriter {
 					Comparator.comparingDouble(SlowQueryStatement::totalTimeMs).reversed()
 							.thenComparing(Comparator.comparingLong(SlowQueryStatement::executions).reversed()),
 					effectiveLimit);
-			appendRanking(sb, "Top Statements by Total Time", report, byTotal);
+			appendRanking(sb, "Top Statements by Total Time", report, byTotal, tables);
 
 			List<SlowQueryStatement> byMean = topN(report.statements(),
 					Comparator.comparingDouble(SlowQueryStatement::meanTimeMs).reversed()
 							.thenComparing(Comparator.comparingDouble(SlowQueryStatement::totalTimeMs).reversed()),
 					effectiveLimit);
-			appendRanking(sb, "Top Statements by Mean Time", report, byMean);
+			appendRanking(sb, "Top Statements by Mean Time", report, byMean, tables);
 
 			// Without reads this would repeat the ranking by total time
 			if (report.statements().stream().anyMatch(s -> s.totalLogicalReads() != null)) {
@@ -158,10 +163,13 @@ public final class SlowQueryReportHtmlWriter {
 								: -1L).reversed()
 								.thenComparing(Comparator.comparingDouble(SlowQueryStatement::totalTimeMs).reversed()),
 						effectiveLimit);
-				appendRanking(sb, "Top Statements by Logical Reads", report, byReads);
+				appendRanking(sb, "Top Statements by Logical Reads", report, byReads, tables);
 			}
 		}
 
+		if (tables != null) {
+			tables.append(sb);
+		}
 		sb.append("</body>\n</html>\n");
 		return sb.toString();
 	}
@@ -172,13 +180,16 @@ public final class SlowQueryReportHtmlWriter {
 	}
 
 	private static void appendRanking(StringBuilder sb, String heading, SlowQueryReport report,
-			List<SlowQueryStatement> rows) {
+			List<SlowQueryStatement> rows, TableSection tables) {
 		sb.append("<h2>").append(escapeHtml(heading)).append("</h2>\n");
 		sb.append("<table class=\"ranking\">\n<thead><tr>");
 		sb.append("<th>#</th><th>Identifier</th><th>Executions</th>");
 		sb.append("<th>Total Time (ms)</th><th>Share</th><th>Mean Time (ms)</th><th>Max Time (ms)</th>");
 		sb.append("<th>CPU Time (ms)</th><th>Logical Reads (pages)</th><th>Aborted / Failed</th>");
 		sb.append("<th>Context</th><th>SQL (masked)</th>");
+		if (tables != null) {
+			sb.append("<th>Tables (rows)</th>");
+		}
 		sb.append("</tr></thead>\n<tbody>\n");
 		int rank = 1;
 		for (SlowQueryStatement s : rows) {
@@ -200,9 +211,92 @@ public final class SlowQueryReportHtmlWriter {
 			} else {
 				sb.append("<span class=\"muted\">[").append(escapeHtml(s.textStatus().name())).append("]</span>");
 			}
-			sb.append("</td></tr>\n");
+			sb.append("</td>");
+			if (tables != null) {
+				tables.appendCell(sb, s);
+			}
+			sb.append("</tr>\n");
 		}
 		sb.append("</tbody>\n</table>\n");
+	}
+
+	/** The details of a table appear once, after the rankings that link to them. */
+	private static final class TableSection {
+		private final SlowQuerySchemaContext context;
+		private final Map<SlowQueryStatement, SlowQuerySchemaContext.StatementTables> used = new IdentityHashMap<>();
+		private final List<String> shown = new ArrayList<>();
+
+		TableSection(SlowQueryReport report, SlowQuerySchemaContext context) {
+			this.context = context;
+			for (int i = 0; i < report.statements().size(); i++) {
+				used.put(report.statements().get(i), context.statements().get(i));
+			}
+		}
+
+		void appendCell(StringBuilder sb, SlowQueryStatement statement) {
+			SlowQuerySchemaContext.StatementTables tables = used.get(statement);
+			List<String> lines = new ArrayList<>();
+			for (String name : tables.tables()) {
+				if (!shown.contains(name)) {
+					shown.add(name);
+				}
+				Long rows = context.tables().get(name).rows();
+				lines.add("<a href=\"#table-" + (shown.indexOf(name) + 1) + "\">" + escapeHtml(name) + "</a>"
+						+ (rows != null ? " (" + formatRows(rows) + ")" : ""));
+			}
+			for (SlowQuerySchemaContext.AmbiguousTable name : tables.ambiguous()) {
+				lines.add("<span class=\"muted\">" + escapeHtml(name.name() + ": one of "
+						+ String.join(", ", name.candidates())) + "</span>");
+			}
+			for (String name : tables.notFound()) {
+				lines.add("<span class=\"muted\">" + escapeHtml(name) + ": not in the schema file</span>");
+			}
+			sb.append("<td>").append(lines.isEmpty() ? "<span class=\"muted\">-</span>" : String.join("<br>", lines))
+					.append("</td>");
+		}
+
+		void append(StringBuilder sb) {
+			if (shown.isEmpty()) {
+				return;
+			}
+			sb.append("<h2>Tables of the Statements</h2>\n");
+			sb.append("<p>From the schema file. Row counts are those of the time when it was written, and mostly estimates.</p>\n");
+			sb.append("<table class=\"ranking\">\n<thead><tr><th>Table</th><th>Rows</th><th>Primary Key</th>");
+			sb.append("<th>Other Indexes</th><th>Partition Key</th></tr></thead>\n<tbody>\n");
+			for (int i = 0; i < shown.size(); i++) {
+				SlowQuerySchemaContext.TableInfo table = context.tables().get(shown.get(i));
+				List<String> indexes = new ArrayList<>();
+				for (SlowQuerySchemaContext.IndexInfo index : table.indexes()) {
+					indexes.add(escapeHtml((index.name() != null ? index.name() + " " : "") + "("
+							+ String.join(", ", index.columns()) + ")" + (index.unique() ? " unique" : "")));
+				}
+				sb.append("<tr id=\"table-").append(i + 1).append("\"><td>").append(escapeHtml(table.name()))
+						.append("TABLE".equals(table.type()) ? ""
+								: " (" + table.type().toLowerCase(Locale.ROOT).replace('_', ' ') + ")")
+						.append("</td>");
+				sb.append("<td class=\"num\">")
+						.append(table.rows() != null ? formatRows(table.rows())
+								: "<span class=\"muted\">" + NOT_AVAILABLE + "</span>")
+						.append("</td>");
+				appendList(sb, table.primaryKey().stream().map(SlowQueryReportHtmlWriter::escapeHtml).toList(), ", ");
+				appendList(sb, indexes, "<br>");
+				appendList(sb, table.partitionKey().isEmpty() ? List.of()
+						: List.of(escapeHtml((table.partitionType() != null ? table.partitionType() + " " : "") + "("
+								+ String.join(", ", table.partitionKey()) + ")")),
+						"");
+				sb.append("</tr>\n");
+			}
+			sb.append("</tbody>\n</table>\n");
+		}
+
+		private static void appendList(StringBuilder sb, List<String> values, String separator) {
+			sb.append("<td>").append(values.isEmpty() ? "<span class=\"muted\">none</span>"
+					: String.join(separator, values)).append("</td>");
+		}
+
+		private static String formatRows(long rows) {
+			return String.format(Locale.ROOT, "%,d", rows);
+		}
 	}
 
 	private static void appendComparisonSection(StringBuilder sb, SlowQueryComparison c, int limit) {

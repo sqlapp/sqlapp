@@ -9,6 +9,8 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
 
 import dev.sqlapp.data.db.command.AbstractDataSourceCommand;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
@@ -22,10 +24,16 @@ import dev.sqlapp.data.db.slowquery.SlowQueryException;
 import dev.sqlapp.data.db.slowquery.SlowQueryReadOptions;
 import dev.sqlapp.data.db.slowquery.SlowQueryReader;
 import dev.sqlapp.data.db.slowquery.SlowQueryReport;
+import dev.sqlapp.data.db.slowquery.SlowQuerySchemaContext;
 import dev.sqlapp.data.db.slowquery.SlowQueryStatement;
 import dev.sqlapp.data.db.slowquery.SlowQueryStatementComparison;
 import dev.sqlapp.data.db.slowquery.StatementComparisonStatus;
 import dev.sqlapp.data.db.slowquery.StatementTextMode;
+import dev.sqlapp.data.schemas.Catalog;
+import dev.sqlapp.data.schemas.DbCommonObject;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.SchemaCollection;
+import dev.sqlapp.data.schemas.SchemaUtils;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -57,6 +65,12 @@ public class ReportSlowQueriesCommand extends AbstractDataSourceCommand {
 	/** Timeout for each catalog query. */
 	private Duration statementTimeout = SlowQueryReadOptions.DEFAULT_STATEMENT_TIMEOUT;
 
+	/**
+	 * Optional Schema XML of the database. When set, the reports show the row counts,
+	 * indexes and partition keys of the tables that the statements use.
+	 */
+	private File schemaFile;
+
 	/** Optional earlier JSON report to compare against. */
 	private File baselineReportFile;
 	/** Mean time ratio threshold ({@code current / baseline >= ratio}). */
@@ -73,9 +87,13 @@ public class ReportSlowQueriesCommand extends AbstractDataSourceCommand {
 	/** Last comparison produced by {@link #run()}, or {@code null} when no baseline was given. */
 	private SlowQueryComparison comparison;
 
+	/** Tables of the last report, or {@code null} when no {@link #schemaFile} was given. */
+	private SlowQuerySchemaContext schemaContext;
+
 	@Override
 	protected void doRun() {
 		validate();
+		Catalog catalog = schemaFile != null ? readCatalog() : null;
 		SlowQueryReport baseline = null;
 		SlowQueryComparisonOptions comparisonOptions = null;
 		if (baselineReportFile != null) {
@@ -113,13 +131,14 @@ public class ReportSlowQueriesCommand extends AbstractDataSourceCommand {
 		}
 		this.report = result;
 		this.comparison = comp;
+		this.schemaContext = catalog != null ? SlowQuerySchemaContext.create(result, catalog) : null;
 
 		try {
 			if (reportFile != null) {
-				SlowQueryReportJsonWriter.write(result, comp, reportFile);
+				SlowQueryReportJsonWriter.write(result, comp, schemaContext, reportFile);
 			}
 			if (htmlReportFile != null) {
-				SlowQueryReportHtmlWriter.write(result, comp, htmlReportFile, limit);
+				SlowQueryReportHtmlWriter.write(result, comp, schemaContext, htmlReportFile, limit);
 			}
 		} catch (IOException e) {
 			throw new CommandException("Failed to write slow query report: " + e.getMessage(), e);
@@ -146,6 +165,10 @@ public class ReportSlowQueriesCommand extends AbstractDataSourceCommand {
 		}
 		if (statementText == null) {
 			throw new CommandException("statementText must not be null (MASKED or NONE).");
+		}
+		if (schemaFile != null && statementText == StatementTextMode.NONE) {
+			throw new CommandException(
+					"schemaFile needs statementText=MASKED, because the tables are found in the statement text.");
 		}
 		if (statementTimeout == null || statementTimeout.isZero() || statementTimeout.isNegative()) {
 			throw new CommandException("statementTimeout must be positive: " + statementTimeout);
@@ -191,6 +214,30 @@ public class ReportSlowQueriesCommand extends AbstractDataSourceCommand {
 			throw new CommandException(property + " must not be the same file as baselineReportFile, because the baseline "
 					+ "would be overwritten: " + output);
 		}
+	}
+
+	private Catalog readCatalog() {
+		DbCommonObject<?> object;
+		try {
+			object = SchemaUtils.readXml(schemaFile);
+		} catch (IOException | RuntimeException e) {
+			throw new CommandException("schemaFile cannot be read: " + schemaFile + ": " + e.getMessage(), e);
+		}
+		return switch (object) {
+		case Catalog catalog -> catalog;
+		case SchemaCollection schemas -> schemas.toCatalog();
+		case Schema schema -> schema.toCatalog();
+		case null, default -> throw new CommandException(
+				"schemaFile must contain a catalog or schemas, for example the output of exportSchemaXml: " + schemaFile);
+		};
+	}
+
+	/** Shows a wrong or old schema file. */
+	private static String formatSchemaContext(SlowQuerySchemaContext context) {
+		Set<String> notFound = new TreeSet<>();
+		context.statements().forEach(s -> notFound.addAll(s.notFound()));
+		return "Tables: " + context.tables().size() + " found in schemaFile, " + notFound.size()
+				+ " other names not found (for example system views or temporary tables)" + System.lineSeparator();
 	}
 
 	String formatSummary(SlowQueryReport r) {
@@ -253,7 +300,7 @@ public class ReportSlowQueriesCommand extends AbstractDataSourceCommand {
 	}
 
 	private void logSummary(SlowQueryReport r, SlowQueryComparison comp) {
-		info(formatSummary(r, comp));
+		info(formatSummary(r, comp) + (schemaContext != null ? formatSchemaContext(schemaContext) : ""));
 	}
 
 	private static String singleLinePreview(String text, int maxLen) {

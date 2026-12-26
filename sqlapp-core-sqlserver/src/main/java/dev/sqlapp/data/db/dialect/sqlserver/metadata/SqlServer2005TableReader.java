@@ -91,6 +91,22 @@ public class SqlServer2005TableReader extends SqlServer2000TableReader {
 			tableMap.put(table.getSchemaName(), table.getName(), table);
 		}
 		setPartitioning(connection, tableMap);
+		setRows(connection, tableMap);
+	}
+
+	/** One query for all tables of the schemas, whose names are the only parameters. */
+	private void setRows(final Connection connection, final DoubleKeyMap<String, String, Table> tableMap) {
+		final ParametersContext context = new ParametersContext();
+		context.put(SCHEMA_NAME, tableMap.keySet());
+		execute(connection, getSqlNodeCache().getString("tableRows2005.sql"), context, new ResultSetNextHandler() {
+			@Override
+			public void handleResultSetNext(final ExResultSet rs) throws SQLException {
+				final Table table = tableMap.get(rs.getString(SCHEMA_NAME), rs.getString(TABLE_NAME));
+				if (table != null) {
+					Statistics.ROWS.setValue(rs, "rows", table);
+				}
+			}
+		});
 	}
 
 	/**

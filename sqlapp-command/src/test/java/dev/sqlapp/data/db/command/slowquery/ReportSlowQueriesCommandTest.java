@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import dev.sqlapp.data.db.command.exceptions.CommandException;
+import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.h2.H2;
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
@@ -32,7 +33,13 @@ import dev.sqlapp.data.db.slowquery.SlowQueryReport;
 import dev.sqlapp.data.db.slowquery.SlowQuerySource;
 import dev.sqlapp.data.db.slowquery.SlowQueryStatement;
 import dev.sqlapp.data.db.slowquery.SqlLiteralMasker;
+import dev.sqlapp.data.db.slowquery.StatementTextMode;
 import dev.sqlapp.data.db.slowquery.StatementTextStatus;
+import dev.sqlapp.data.schemas.Catalog;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.Statistics;
+import dev.sqlapp.data.schemas.Table;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -145,8 +152,8 @@ class ReportSlowQueriesCommandTest {
 
 		Path curJson = tempDir.resolve("current.json");
 		Path curHtml = tempDir.resolve("current.html");
-		SlowQueryReportJsonWriter.write(current, comp, curJson.toFile());
-		SlowQueryReportHtmlWriter.write(current, comp, curHtml.toFile(), 20);
+		SlowQueryReportJsonWriter.write(current, comp, null, curJson.toFile());
+		SlowQueryReportHtmlWriter.write(current, comp, null, curHtml.toFile(), 20);
 
 		String json = Files.readString(curJson, StandardCharsets.UTF_8);
 		String html = Files.readString(curHtml, StandardCharsets.UTF_8);
@@ -230,12 +237,71 @@ class ReportSlowQueriesCommandTest {
 		assertEquals(before, Files.readString(baseline, StandardCharsets.UTF_8));
 	}
 
+	@Test
+	void showsTheTablesOfTheSchemaFile() throws Exception {
+		Table orders = new Table("orders");
+		orders.getColumns().add(new Column("id").setDataType(DataType.INT));
+		orders.getColumns().add(new Column("<note>").setDataType(DataType.INT));
+		orders.setPrimaryKey("pk_orders", orders.getColumns().get("id"));
+		orders.getIndexes().add("ix_note", orders.getColumns().get("<note>"));
+		Statistics.ROWS.setValue(orders, 1234567L);
+		Catalog catalog = new Catalog("app");
+		catalog.getSchemas().add(new Schema("public"));
+		catalog.getSchemas().get("public").getTables().add(orders);
+		Path schemaFile = tempDir.resolve("schema.xml");
+		catalog.writeXml(schemaFile.toFile());
+
+		ReportSlowQueriesCommand command = commandReturning(
+				cumulativeReport("2026-12-26T00:00:00Z", 20, 2000.0, "SELECT * FROM orders o JOIN tmp t ON o.id = t.id"));
+		Path json = tempDir.resolve("tables.json");
+		Path html = tempDir.resolve("tables.html");
+		command.setSchemaFile(schemaFile.toFile());
+		command.setReportFile(json.toFile());
+		command.setHtmlReportFile(html.toFile());
+		command.run();
+
+		JsonNode root = JsonMapper.builder().build().readTree(Files.readString(json, StandardCharsets.UTF_8));
+		JsonNode statement = root.get("statements").get(0);
+		assertEquals("public.orders", statement.get("tables").get(0).asString());
+		assertEquals("tmp", statement.get("tablesNotFound").get(0).asString());
+		JsonNode table = root.get("tables").get(0);
+		assertEquals("public.orders", table.get("name").asString());
+		assertEquals(1234567L, table.get("rows").asLong());
+		assertEquals("id", table.get("primaryKey").get(0).asString());
+		assertEquals("ix_note", table.get("indexes").get(0).get("name").asString());
+		String text = Files.readString(html, StandardCharsets.UTF_8);
+		assertTrue(text.contains("<a href=\"#table-1\">public.orders</a> (1,234,567)"), text);
+		assertTrue(text.contains("tmp: not in the schema file"));
+		assertTrue(text.contains("<tr id=\"table-1\"><td>public.orders</td>"));
+		assertTrue(text.contains("ix_note (&lt;note&gt;)"));
+		// Still a baseline for later comparisons
+		assertEquals(1, SlowQueryReportJsonReader.read(json.toFile()).statements().size());
+
+		// Without the file nothing is added
+		command.setSchemaFile(null);
+		command.run();
+		assertFalse(Files.readString(json, StandardCharsets.UTF_8).contains("\"tables\""));
+		assertFalse(Files.readString(html, StandardCharsets.UTF_8).contains("Tables (rows)"));
+
+		command.setSchemaFile(schemaFile.toFile());
+		command.setStatementText(StatementTextMode.NONE);
+		assertTrue(assertThrows(CommandException.class, command::run).getMessage().contains("statementText=MASKED"));
+		command.setStatementText(StatementTextMode.MASKED);
+		command.setSchemaFile(tempDir.resolve("missing.xml").toFile());
+		assertTrue(assertThrows(CommandException.class, command::run).getMessage().startsWith("schemaFile cannot be read"));
+	}
+
 	private static SlowQueryReport cumulativeReport(String reportedAt, long executions, double totalTimeMs) {
+		return cumulativeReport(reportedAt, executions, totalTimeMs, "SELECT ?");
+	}
+
+	private static SlowQueryReport cumulativeReport(String reportedAt, long executions, double totalTimeMs,
+			String text) {
 		Instant reset = Instant.parse("2026-12-25T00:00:00Z");
 		Instant end = Instant.parse(reportedAt);
 		SlowQueryStatement stmt = new SlowQueryStatement("100", null, true, executions, totalTimeMs,
 				totalTimeMs / executions, 300.0, null, null, executions * 10, 10.0, null, null, null, null, reset,
-				StatementTextStatus.SHOWN, "SELECT ?", "fp-100");
+				StatementTextStatus.SHOWN, text, "fp-100");
 		return new SlowQueryReport(SlowQueryReport.FORMAT_VERSION, "PostgreSQL", "17.2",
 				new DatabaseIdentity("sys-1", "16384", "app"), end, SlowQuerySource.PG_STAT_STATEMENTS,
 				Map.of("extensionVersion", "1.11", "dealloc", 0L), SlowQueryAggregation.CUMULATIVE, reset, end, 8192,

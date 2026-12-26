@@ -53,11 +53,41 @@ The task covers the connected database only. At least one of `reportFile` or
 | `maxStatements` | `--max-statements` | `5000` | Maximum statements kept in the JSON report, ordered by total time. |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` or `NONE`. Literals are never written. |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | ISO-8601 timeout for each catalog query. |
+| `schemaFile` | `--schema-file` | none | Schema XML of the database, to show the tables that the statements use. |
 | `baselineReportFile` | `--baseline-report-file` | none | Earlier JSON report to compare against. |
 | `regressionRatio` | `--regression-ratio` | `1.5` | Mean time ratio threshold (`current / baseline >= regressionRatio`). |
 | `regressionMinExecutions` | `--regression-min-executions` | `10` | Minimum executions required on both baseline and current sides. |
 | `regressionMinTotalTime` | `--regression-min-total-time` | `PT1S` | ISO-8601 minimum current total time for regression detection. |
 | `failOnRegression` | `--fail-on-regression` | `false` | Fail the task after writing reports when any regression is detected. |
+
+## Tables of the statements
+
+Set `schemaFile` to a file that `exportSchemaXml` wrote for the same database, to
+see the size and the indexes of the tables behind a slow statement:
+
+```groovy
+tasks.named('reportSlowQueries') {
+    dataSource { ... }
+    schemaFile = file('schema/catalog.xml')
+    htmlReportFile = layout.buildDirectory.file('reports/slow-queries.html')
+}
+```
+
+- The HTML report shows the tables of each statement with their number of rows, and
+  below the rankings the primary key, the other indexes and the partition key
+  of each table. The JSON report has the same in `tables`.
+- The file is only read. No further query runs in the database, so an older file
+  works too; the row counts are those of the time when it was written. They are
+  mostly estimates of the database and are left out when it has none.
+- Run `exportSchemaXml` some time before the report. Its own queries are in the
+  statistics as well, and on Oracle they can push other statements out of the
+  shared pool.
+- Table names are taken from the statement text. A name that the file does not
+  have, for example of a system view, a temporary table or a synonym, is listed
+  as not found. When several schemas have the table and the database does not
+  record which one was used, all of them are listed.
+- For a view the report names the view, not its tables. A text that the database cut
+  off can use more tables than shown.
 
 ## Comparing against a baseline
 

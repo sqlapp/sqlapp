@@ -35,6 +35,7 @@ import dev.sqlapp.gradle.plugins.properties.OptionalDataSourceTaskProperty;
  *     dataSource { ... }
  *     reportFile = layout.buildDirectory.file("reports/slow-queries.json")
  *     htmlReportFile = layout.buildDirectory.file("reports/slow-queries.html")
+ *     // schemaFile = file("schema.xml")
  *     // baselineReportFile = file("reports/baseline.json")
  *     // failOnRegression = true
  * }
@@ -72,6 +73,15 @@ public abstract class ReportSlowQueriesTask extends AbstractDbTask<ReportSlowQue
 	@OutputFile
 	@Optional
 	public abstract RegularFileProperty getHtmlReportFile();
+
+	/**
+	 * Optional Schema XML of the database, to show the row counts, indexes and
+	 * partition keys of the tables that the statements use.
+	 */
+	@InputFile
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
+	public abstract RegularFileProperty getSchemaFile();
 
 	/** Optional earlier JSON report to compare against. */
 	@InputFile
@@ -127,6 +137,11 @@ public abstract class ReportSlowQueriesTask extends AbstractDbTask<ReportSlowQue
 	@Option(option = "html-report-file", description = "HTML slow query report file to write")
 	public void setHtmlReportFileOption(String path) {
 		getHtmlReportFile().set(getProjectLayout().getProjectDirectory().file(path));
+	}
+
+	@Option(option = "schema-file", description = "Schema XML of the database, to show the tables that statements use")
+	public void setSchemaFileOption(String path) {
+		getSchemaFile().set(getProjectLayout().getProjectDirectory().file(path));
 	}
 
 	@Option(option = "baseline-report-file", description = "Earlier JSON slow query report file to compare against")
@@ -191,6 +206,9 @@ public abstract class ReportSlowQueriesTask extends AbstractDbTask<ReportSlowQue
 		}
 		if (getHtmlReportFile().isPresent()) {
 			command.setHtmlReportFile(getHtmlReportFile().get().getAsFile());
+		}
+		if (getSchemaFile().isPresent()) {
+			command.setSchemaFile(getSchemaFile().get().getAsFile());
 		}
 		if (getBaselineReportFile().isPresent()) {
 			command.setBaselineReportFile(getBaselineReportFile().get().getAsFile());

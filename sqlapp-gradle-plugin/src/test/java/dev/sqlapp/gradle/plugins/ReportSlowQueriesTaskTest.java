@@ -36,6 +36,7 @@ class ReportSlowQueriesTaskTest {
 		task.getReportFile().set(project.file("build/slow.json"));
 		task.getHtmlReportFile().set(project.file("build/slow.html"));
 		task.getBaselineReportFile().set(project.file("build/baseline.json"));
+		task.setSchemaFileOption("schema.xml");
 		task.getLimit().set(10);
 		task.getWindow().set("PT6H");
 		task.getMaxStatements().set(1000);
@@ -52,6 +53,7 @@ class ReportSlowQueriesTaskTest {
 		assertEquals(project.file("build/slow.json"), command.getReportFile());
 		assertEquals(project.file("build/slow.html"), command.getHtmlReportFile());
 		assertEquals(project.file("build/baseline.json"), command.getBaselineReportFile());
+		assertEquals(project.file("schema.xml"), command.getSchemaFile());
 		assertEquals(10, command.getLimit());
 		assertEquals(Duration.ofHours(6), command.getWindow());
 		assertEquals(1000, command.getMaxStatements());

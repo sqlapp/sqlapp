@@ -4,8 +4,8 @@ Status: Phases 1 and 2 are implemented (2026-12-26) for
 PostgreSQL 10+ (`pg_stat_statements`) and SQL Server 2016+ (Query Store),
 including baseline comparison and `failOnRegression`; see the
 [slow query report guide](../gradle-plugin/slow-query-report.md). Phase 3 is
-implemented for [MySQL](#mysql) 5.7+ and [Oracle](#oracle) 12c+. Phase 4 (schema
-context) is not implemented.
+implemented for [MySQL](#mysql) 5.7+ and [Oracle](#oracle) 12c+. Phase 4 is
+implemented as [schema context](#schema-context) (2026-12-27).
 
 `reportSlowQueries` reads the statement statistics that a database already
 collects and reports the statements that cost the most time. It can
@@ -61,6 +61,7 @@ The task covers the connected database only.
 | `maxStatements` | `5000` | Statements kept in the JSON report, by total time. |
 | `statementText` | `MASKED` | `MASKED`, or `NONE` to write identifiers only. There is no setting that writes literals. |
 | `statementTimeout` | `PT60S` | Timeout of each catalog query. |
+| `schemaFile` | none | Schema XML of the database, see [Schema context](#schema-context). |
 
 The settings of the comparison are in [Comparison](#comparison).
 
@@ -333,6 +334,40 @@ white space is collapsed, PostgreSQL parameters such as `$1` become `?`, and a
 list that holds only `?` becomes one `?`. It is calculated from masked text
 only, so a literal cannot be guessed from it.
 
+## Schema context
+
+`schemaFile` adds the row counts, indexes and partition keys of the tables that a
+statement uses.
+
+- **The source is a Schema XML, not the database.** The report stays one query,
+  needs no further privileges and does not add metadata queries to the statistics
+  that it reads. Without the setting nothing changes.
+- **Names come from the masked text.** `SqlTableNames` reads the table positions
+  (`FROM`, `JOIN`, `INTO`, `UPDATE`, `USING`, ...) and not the whole grammar. It leaves out
+  common table expressions, functions, parameters and Oracle database links.
+- **Nothing is guessed.** A name that is not in the file is listed as not found. A
+  name without a schema that several schemas have is resolved only by the
+  schema that the source records: the parsing schema of Oracle, the schema of the
+  module on SQL Server, and the selected database of MySQL. Otherwise
+  all candidates are listed.
+- The report gives no advice such as a missing index. That needs the plan.
+
+The accuracy was measured on 2026-12-27 with view definitions of the databases
+themselves, against the dependencies that they record:
+
+| Definitions | Views | Tables found | Tables missed | Wrong names |
+|---|---|---|---|---|
+| PostgreSQL 16, system views | 140 | 324 | 0 | 0 |
+| MySQL 8.4, `sys` schema | 100 | 157 | 0 | 0 |
+| Oracle 18c, a quarter of the views of `SYS` | 1624 | 3956 | 0 | 2 |
+
+One more view of PostgreSQL could not be masked. Dependencies that are not in
+the text as a table, such as those of a called function or a package, are not
+counted as missed. In the text of Oracle, the internal `NO_ROOT_SW_FOR_LOCAL (...)` was
+read like `CONTAINERS (...)`. The wrong names of Oracle are `DUAL` and an internal
+`X$` table. These definitions are queries only; other statements and the syntax of SQL Server
+are covered by the cases of `SqlTableNamesTest`.
+
 ## Comparison
 
 `baselineReportFile` names an earlier JSON report, and the current
@@ -441,9 +476,7 @@ for the whole set, never one query for each statement.
    - MySQL: implemented, see [MySQL](#mysql). MariaDB is not enabled;
      `performance_schema` is off by default there.
    - Oracle: implemented, see [Oracle](#oracle).
-4. Schema context: row counts, indexes and partition keys of the tables that a
-   statement uses. It needs table names from SQL text, so its accuracy has to be
-   evaluated first.
+4. Schema context: implemented, see [Schema context](#schema-context).
 
 This work is planned after the `statistics` section of
 [database maintenance](maintenance.md#statistics-maintenance): outdated
@@ -470,6 +503,9 @@ statistics are a common cause of slow statements.
 - Docker, Oracle 18c XE and 23ai Free: grouping of literals, subtraction, a counter
   restarted by DDL, statements of `SYS`, a login without the privileges, and a
   statement that is only in `V$SQLSTATS`, simulated by a view that hides its cursor.
+- Docker, PostgreSQL 17, MySQL 8.4, SQL Server 2022 and Oracle 23ai Free: a Schema
+  XML of `exportSchemaXml` with the statement of the same database, with row
+  counts, indexes and a partitioned table.
 - Azure SQL needs an authorized external database. It stays unverified until
   then, and the compatibility matrix must say so.
 
