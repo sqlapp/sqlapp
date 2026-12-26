@@ -27,8 +27,8 @@ import dev.sqlapp.data.diagnostics.DiagnosticTarget;
  * @param reads        number of scans and lookups, or {@code null} when not known
  * @param writes       number of changes, or {@code null} when not known
  * @param lastRead     time of the last read, or {@code null} when not known
- * @param notBefore    time before which the index cannot have existed, or
- *                     {@code null} when not known
+ * @param notBefore    time before which the index cannot have existed or its
+ *                     counters can be incomplete, or {@code null} when not known
  */
 public record IndexInfo(DiagnosticTarget target, String method, boolean comparable, boolean prefixSearch,
 		List<Key> keys, List<String> included, String condition, String enforces, Role role, boolean usable,

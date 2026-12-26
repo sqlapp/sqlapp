@@ -16,10 +16,12 @@ Supported databases:
   AlloyDB, EDB, YugabyteDB and CockroachDB, are not supported.
 - **SQL Server 2016 and later and Azure SQL.** Tested on SQL Server 2017 and 2022;
   not tested on SQL Server 2016 or Azure SQL.
+- **MySQL 5.7 and later.** Tested on MySQL 5.7, 8.0, 8.4 and 9. Aurora MySQL,
+  MariaDB, TiDB and OceanBase are not supported.
 
 On any other database the task fails. The design is described in the
 [index usage report specification](../development/index-usage-report-design.md).
-Indexes that are invalid or disabled are not analyzed; see the
+Indexes that are invalid, disabled or invisible are not analyzed; see the
 [database health check](database-health.md).
 
 ## Minimal example
@@ -42,7 +44,7 @@ candidates. The reports never contain the connection URL or the user.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `schemas` | every user schema | Schema names or `*` patterns |
+| `schemas` | every user schema | Schema names or `*` patterns; on MySQL the names of databases, by default all of the server |
 | `excludeObjects` | none | Names or `*` patterns of `schema.table` or `schema.table.index` |
 | `minObservationPeriod` | `P30D` | ISO-8601 period that the counters must cover before an index is called unused |
 | `statementTimeout` | `PT60S` | ISO-8601 timeout of each catalog query |
@@ -57,26 +59,37 @@ it can still be the reason why another one is redundant.
 - `Covered by` names the index to keep. It is never a duplicate or redundant
   candidate itself, and an index that is read is never called redundant because of
   one that is not.
-- `Writes` counts the changes of the index on SQL Server. PostgreSQL counts changes
-  for a table only, so the column is `Table changes` there.
+- `Writes` counts the changes of the index on SQL Server. PostgreSQL and MySQL are
+  reported with the changes of the table, so the column is `Table changes` there.
 - Primary keys, unique indexes, constraint indexes, clustered indexes and the
   replica identity are never `UNUSED`. They can be `DUPLICATE`; the report then says
   what needs the index.
+- On MySQL an index that a foreign key needs is never `UNUSED`, because the server
+  refuses to drop the last one. A secondary index on the primary key columns is
+  `REDUNDANT`, as in `sys.schema_redundant_indexes`; it can still be faster for a scan
+  because it is smaller.
 - `Check first` warns when an unused index supports a foreign key or has an
   expression.
 
 ## What the counters do not show
 
-- **Period.** Counters restart when a SQL Server instance restarts and after a crash
-  of PostgreSQL. When they cover less than `minObservationPeriod`, or the period is
+- **Period.** Counters restart when a SQL Server instance or MySQL server restarts and
+  after a crash of PostgreSQL. When they cover less than `minObservationPeriod`, or the period is
   not known, no index is called unused. Indexes without a read are then listed as
   not observed long enough.
 - **Rare work.** A yearly job is not visible in a period of 30 days. Use a longer
   period when you have such jobs.
 - **Other servers.** Reads on a replica or standby are counted there only. Run the
   report on each of them.
-- **New indexes.** Neither database records when an index was created. On SQL Server
-  an index of a table younger than the period is left undecided.
+- **New indexes.** No database records when an index was created. On SQL Server and
+  MySQL an index of a table younger than the period is left undecided. On MySQL a
+  change such as `CREATE INDEX` clears the counters of the whole table and renews its
+  creation time, so all indexes of the table are left undecided again.
+- **Cleared counters of MySQL.** `RENAME TABLE`, truncating the performance schema and
+  switching it on at run time leave no trace. MySQL 5.7 also does not count a lookup
+  that finds no row.
+- **`FULLTEXT` indexes of MySQL.** Their searches are not counted, so they are never
+  called unused.
 - **Hints.** An index named in a query hint is needed even without reads.
 
 ## Privileges
@@ -86,3 +99,7 @@ it can still be the reason why another one is redundant.
   missing, and the report says so. The counters need `VIEW SERVER STATE`, from SQL
   Server 2022 `VIEW SERVER PERFORMANCE STATE`; without it duplicates and redundant
   indexes are still reported.
+- **MySQL:** `SELECT` on the databases to check. Without `SELECT` on `*.*` the report
+  says that indexes can be missing; a privilege that comes from a role is not
+  recognized. The counters need `SELECT` on `performance_schema.*` and the sizes
+  `SELECT` on `mysql.innodb_index_stats`; without them the rest is still reported.

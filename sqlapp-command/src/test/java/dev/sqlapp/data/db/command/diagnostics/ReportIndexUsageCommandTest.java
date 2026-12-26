@@ -68,7 +68,7 @@ class ReportIndexUsageCommandTest {
 		final Instant now = Instant.parse("2026-12-26T00:00:00Z");
 		final IndexUsageRead read = new IndexUsageRead(
 				List.of(index("short", 1536, 3, "x"), index("long", 8192, 4, "x", "y"), index("idle", 10, 0, "z")),
-				List.of(), now, now.minus(Duration.ofDays(1)), null, true, "rows can be hidden", List.of("pg_x"),
+				List.of(), false, now, now.minus(Duration.ofDays(1)), null, true, "rows can be hidden", List.of("pg_x"),
 				List.of("a note"));
 		final IndexUsageReport report = IndexUsageAnalysis.analyze(read, IndexUsageOptions.DEFAULT, "PostgreSQL", "16",
 				"db");

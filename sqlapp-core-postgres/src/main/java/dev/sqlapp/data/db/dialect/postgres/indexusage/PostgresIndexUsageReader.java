@@ -161,7 +161,7 @@ public class PostgresIndexUsageReader implements IndexUsageReader {
 			}
 		}
 		notes.add("PostgreSQL does not record when an index was created. An index created recently also has no reads.");
-		return new IndexUsageRead(indexes, foreignKeys, readAt, since, unavailable, true, null,
+		return new IndexUsageRead(indexes, foreignKeys, false, readAt, since, unavailable, true, null,
 				List.of("pg_index", "pg_class", "pg_attribute", "pg_constraint", "pg_inherits", "pg_stat_database", "pg_stat_archiver",
 						"pg_stat_all_indexes counters", "pg_stat_all_tables counters"),
 				notes);

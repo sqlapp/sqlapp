@@ -173,8 +173,9 @@ public final class IndexUsageAnalysis {
 	}
 
 	/** No read was counted, and nothing but queries needs the index. */
-	private static boolean hasNoUse(final IndexInfo index) {
-		return index.reads() != null && index.reads() == 0 && index.enforces() == null && index.role() == Role.NONE;
+	private boolean hasNoUse(final IndexInfo index) {
+		return index.reads() != null && index.reads() == 0 && index.enforces() == null && index.role() == Role.NONE
+				&& !(read.foreignKeysNeedIndex() && !supportedForeignKeys(index).isEmpty());
 	}
 
 	private boolean isObserved(final IndexInfo index) {

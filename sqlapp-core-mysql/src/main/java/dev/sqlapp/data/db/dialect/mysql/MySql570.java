@@ -67,4 +67,15 @@ public class MySql570 extends MySql565 {
 	public boolean supportsColumnFormula() {
 		return true;
 	}
+
+	/**
+	 * Index usage report of MySQL itself; products compatible with it do not
+	 * inherit it.
+	 */
+	@Override
+	public dev.sqlapp.data.db.indexusage.IndexUsageReader createIndexUsageReader() {
+		return MySql570.class.getPackageName().equals(getClass().getPackageName())
+				? new dev.sqlapp.data.db.dialect.mysql.indexusage.MySqlIndexUsageReader()
+				: null;
+	}
 }

@@ -72,9 +72,14 @@ class IndexUsageAnalysisTest {
 
 	private static IndexUsageReport analyze(final Instant since, final String unavailable,
 			final IndexUsageOptions options, final Builder... indexes) {
+		return analyze(false, since, unavailable, options, indexes);
+	}
+
+	private static IndexUsageReport analyze(final boolean foreignKeysNeedIndex, final Instant since,
+			final String unavailable, final IndexUsageOptions options, final Builder... indexes) {
 		return IndexUsageAnalysis.analyze(
 				new IndexUsageRead(Arrays.stream(indexes).map(Builder::build).toList(),
-						List.of(new ForeignKeyInfo("s", "t", "fk", List.of("y", "x"))), NOW, since, unavailable, false,
+						List.of(new ForeignKeyInfo("s", "t", "fk", List.of("y", "x"))), foreignKeysNeedIndex, NOW, since, unavailable, false,
 						null, List.of(), List.of()),
 				options, "db", "1", "d");
 	}
@@ -191,6 +196,15 @@ class IndexUsageAnalysisTest {
 		final Candidate constraint = analyze(since, null, IndexUsageOptions.DEFAULT,
 				unique("u", "x", Role.CONSTRAINT), unique("p", "x", Role.PRIMARY_KEY)).candidates().getFirst();
 		assertTrue(constraint.cautions().getFirst().contains("belongs to a constraint"));
+	}
+
+	@Test
+	void anIndexThatAForeignKeyNeedsIsNotUnused() {
+		final IndexUsageReport report = analyze(true, NOW.minus(Duration.ofDays(99)), null, IndexUsageOptions.DEFAULT,
+				reads(index("short", "x,y"), 0L), reads(index("long", "x,y,z"), 0L), reads(index("other", "z"), 0L));
+		assertEquals(List.of("other [UNUSED]", "short [REDUNDANT] long"), candidates(report));
+		assertTrue(analyze(true, NOW, null, IndexUsageOptions.DEFAULT, reads(index("only", "x,y"), 0L)).undecided()
+				.isEmpty());
 	}
 
 	@Test

@@ -12,16 +12,20 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.alloydb.AlloyDB15;
 import dev.sqlapp.data.db.dialect.alloydb.AlloyDB17;
+import dev.sqlapp.data.db.dialect.aurora.mysql.AuroraMySql80;
+import dev.sqlapp.data.db.dialect.aurora.mysql.AuroraMySql84;
 import dev.sqlapp.data.db.dialect.aurora.postgres.AuroraPostgres14;
 import dev.sqlapp.data.db.dialect.aurora.postgres.AuroraPostgres17;
 import dev.sqlapp.data.db.dialect.cockroach.CockroachDB;
 import dev.sqlapp.data.db.dialect.edb.oracle.EdbOracle14;
 import dev.sqlapp.data.db.dialect.edb.oracle.EdbOracle18;
+import dev.sqlapp.data.db.dialect.oceanbase.mysql.OceanBaseMySql43;
 import dev.sqlapp.data.db.dialect.opengauss.OpenGauss;
+import dev.sqlapp.data.db.dialect.tidb.TiDb75;
 import dev.sqlapp.data.db.dialect.yugabyte.Yugabyte11;
 import dev.sqlapp.data.db.dialect.yugabyte.Yugabyte15;
 
-/** Products built on PostgreSQL must not inherit its health check and index usage report. */
+/** Products built on another one must not inherit its health check and index usage report. */
 class DerivedProductHealthCheckTest {
 
 	@Test
@@ -32,6 +36,15 @@ class DerivedProductHealthCheckTest {
 				new AlloyDB17(), new EdbOracle14(), new EdbOracle18(), new Yugabyte11(), new Yugabyte15(),
 				new CockroachDB(), new OpenGauss(7, 0, 0))) {
 			assertNull(dialect.createHealthCatalogReader(), dialect.getClass().getName());
+			assertNull(dialect.createIndexUsageReader(), dialect.getClass().getName());
+		}
+	}
+
+	@Test
+	void productsCompatibleWithMySqlAreNotSupported() {
+		assertNotNull(DialectResolver.getInstance().getDialect("MySQL", 8, 4, null).createIndexUsageReader());
+		for (final Dialect dialect : List.of(new AuroraMySql80(), new AuroraMySql84(), new TiDb75(),
+				new OceanBaseMySql43(), DialectResolver.getInstance().getDialect("MariaDB", 11, 8, null))) {
 			assertNull(dialect.createIndexUsageReader(), dialect.getClass().getName());
 		}
 	}

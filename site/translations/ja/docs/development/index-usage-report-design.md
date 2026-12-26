@@ -2,8 +2,8 @@
 
 [ドキュメント索引](../README.md) · [開発索引](README.md)
 
-状態: PostgreSQL と SQL Server は実装済みです(2026-12-26)。
-[利用者向けガイド](../gradle-plugin/index-usage.md)を参照してください。MySQL と Oracle は提案です。
+状態: PostgreSQL、SQL Server、MySQL は実装済みです(2026-12-26)。
+[利用者向けガイド](../gradle-plugin/index-usage.md)を参照してください。MariaDB と Oracle は提案です。
 
 `reportIndexUsage` は、稼働中のデータベースで不要かもしれない索引を一覧にします。カタログと、データベースが
 すでに集めている統計を読むだけです。
@@ -36,10 +36,13 @@
 B は `REDUNDANT` です。
 
 読み取りが数えられておらず、何も強制せず、クラスター化索引でも、外部キーの参照先でも、レプリカ識別でも
-ない索引が `UNUSED` です。
+ない索引が `UNUSED` です。MySQL は、外部キーの列で始まる最後の索引の削除を拒否します。そのため MySQL では、
+外部キーに必要な索引も `UNUSED` にしません。
 
-検出しないもの: すべてのキーが逆順の索引と、クラスター化索引と同じキーの非クラスター化索引。どちらも
-目的があって作られている場合があります。
+検出しないもの: すべてのキーが逆順の索引と、SQL Server でクラスター化索引と同じキーの非クラスター化索引。
+どちらも目的があって作られている場合があります。MySQL は、主キーと同じ列のセカンダリ索引を自ら冗長と
+しているため(`sys.schema_redundant_indexes`)、このレポートもそれに合わせます。`c` の索引があるときの
+`c(10)` のような列の先頭部分の索引と、パーサーがカタログビューに出ない `FULLTEXT` 索引は比較しません。
 
 ## 残す索引 {#which-index-is-kept}
 
@@ -52,13 +55,13 @@ B は `REDUNDANT` です。
 
 ## 読み取り方 {#reading}
 
-| | PostgreSQL 10+ | SQL Server 2016+、Azure SQL |
-|---|---|---|
-| 読み取り | `pg_stat_get_numscans` | `sys.dm_db_index_usage_stats` のシーク、スキャン、ルックアップ |
-| 最後の読み取り | 16 以降 | あり |
-| 書き込み | テーブルの変更行数 | 索引の変更回数 |
-| カウンターの開始 | `pg_stat_database.stats_reset`。15 以降は、それと `pg_stat_archiver.stats_reset` の遅い方 | インスタンスの起動とデータベースの作成の遅い方。`AUTO_CLOSE` では不明 |
-| 索引の作成 | 記録されない | 記録されない。テーブルの作成を下限とする |
+| | PostgreSQL 10+ | SQL Server 2016+、Azure SQL | MySQL 5.7+ |
+|---|---|---|---|
+| 読み取り | `pg_stat_get_numscans` | `sys.dm_db_index_usage_stats` のシーク、スキャン、ルックアップ | `table_io_waits_summary_by_index_usage` の `COUNT_READ` |
+| 最後の読み取り | 16 以降 | あり | 記録されない |
+| 書き込み | テーブルの変更行数 | 索引の変更回数 | テーブルの変更回数 |
+| カウンターの開始 | `pg_stat_database.stats_reset`。15 以降は、それと `pg_stat_archiver.stats_reset` の遅い方 | インスタンスの起動とデータベースの作成の遅い方。`AUTO_CLOSE` では不明 | サーバーの起動(`Uptime`) |
+| 索引の作成 | 記録されない | 記録されない。テーブルの作成を下限とする | 記録されない。同じ下限を使う |
 
 - **PostgreSQL のクラッシュ。** クラッシュするとカウンターは消えます。15 以降では、その後もデータベースの
   `stats_reset` は null のままで、バックエンドだけが強制終了された場合はサーバーの起動時刻も変わりません。
@@ -70,6 +73,18 @@ B は `REDUNDANT` です。
   夏時間の切り替えより前の時刻は、その分ずれることがあります。
 - **SQL Server の索引の種類。** 比較するのは非クラスター化の行ストア索引だけです。メモリ最適化、空間、XML の
   索引にはカウンターがありません。
+- **MySQL のテーブルの変更。** `CREATE INDEX` はテーブルの全索引のカウンターを消し、`CREATE_TIME` を更新する
+  ため、上の下限がこの場合にも働きます。`RENAME TABLE` はカウンターを消しますが `CREATE_TIME` を変えません。
+  これは検出できないため、レポートに注記します。5.7、8.0、8.4 で確認しました。
+- **MySQL のパフォーマンススキーマの設定。** 計測器、コンシューマー、`setup_objects` を読みます。そこで対象外の
+  テーブルは、0 回ではなくカウンターなしとします。サーバーのメモリが足りず数えられなかった索引も同じです。
+- **MySQL の `FULLTEXT` 索引。** `MATCH ... AGAINST` は索引なしの読み取りとして数えられ、索引のカウンターは
+  0 のままです(5.7、8.0、8.4、9 で確認)。そのため、このレポートではカウンターなしとします。
+  `sys.schema_unused_indexes` も同じカウンターを使っています。
+- **MySQL の名前。** カタログビューの名前の列は大文字と小文字を区別しません。ビューを 1 つずつ読んで Java で
+  組み合わせるため、テーブル `t` と `T` は混ざりません。
+- **MySQL の不可視の索引**は、使えない索引として数えます。クエリに使われないため、ほかの索引が冗長である
+  理由にもなりません。
 - 文の数は、索引の数によって変わりません。
 
 ## モジュール {#modules}
@@ -77,24 +92,24 @@ B は `REDUNDANT` です。
 | モジュール | 変更 |
 |---|---|
 | `sqlapp-core` | `dev.sqlapp.data.db.indexusage`。`Dialect.createIndexUsageReader()`。健全性検査と共有する `CatalogObjectScope` |
-| `sqlapp-core-postgres`、`sqlapp-core-sqlserver` | カタログの問い合わせ |
+| `sqlapp-core-postgres`、`sqlapp-core-sqlserver`、`sqlapp-core-mysql` | カタログの問い合わせ |
 | `sqlapp-command` | `ReportIndexUsageCommand`、JSON、Markdown、コンソールのレポート |
 | `sqlapp-gradle-plugin` | `ReportIndexUsageTask` |
 
-モジュールの依存は追加しません。PostgreSQL を基にした製品は、この対応を引き継ぎません。
+モジュールの依存は追加しません。PostgreSQL を基にした製品と MySQL 互換の製品は、この対応を引き継ぎません。
 
 ## 次の段階 {#next}
 
-1. MySQL: 何が得られるかは `sys.schema_unused_indexes` と `sys.schema_redundant_indexes` で分かります。
-   MariaDB は別に確かめます。
+1. MariaDB: 同じカウンターがありますが、パフォーマンススキーマは既定で無効です(10.5 で確認)。違いは別に
+   確かめます。
 2. Oracle: 12.2 以降の `DBA_INDEX_USAGE`。権限とライセンスは未確認です。
 
 ## テスト {#tests}
 
 - データベースなし: 重複、前方一致、付加列、強制する規則、残す索引、使用と未使用の組み合わせ、観測期間、
   対象範囲、オプション。
-- Docker: PostgreSQL 10、11、16、18.4 と、別のタイムゾーンで動かした SQL Server 2017、2022。権限のない
-  ユーザー。PostgreSQL 14、16、18.4 でのクラッシュ。
+- Docker: PostgreSQL 10、11、16、18.4 と、別のタイムゾーンで動かした SQL Server 2017、2022。MySQL 5.7、8.0、
+  8.4、9。権限のないユーザー。PostgreSQL 14、16、18.4 でのクラッシュ。
 
 ## 出典 {#sources}
 
@@ -103,3 +118,5 @@ B は `REDUNDANT` です。
 - PostgreSQL: [cumulative statistics](https://www.postgresql.org/docs/current/monitoring-stats.html),
   [pg_index](https://www.postgresql.org/docs/current/catalog-pg-index.html)
 - SQL Server: [sys.dm_db_index_usage_stats](https://learn.microsoft.com/en-us/sql/relational-databases/system-dynamic-management-views/sys-dm-db-index-usage-stats-transact-sql)
+- MySQL: [table I/O summary](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-table-wait-summary-tables.html),
+  [sys.schema_redundant_indexes](https://dev.mysql.com/doc/refman/8.4/en/sys-schema-redundant-indexes.html)

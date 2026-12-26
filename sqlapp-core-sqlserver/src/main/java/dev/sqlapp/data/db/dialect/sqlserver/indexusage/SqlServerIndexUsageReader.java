@@ -132,7 +132,7 @@ public class SqlServerIndexUsageReader implements IndexUsageReader {
 				notes.add("AUTO_CLOSE is on, so the counters are lost whenever the last user disconnects.");
 			}
 			return new IndexUsageRead(indexes(statement, unavailable == null ? counters : null, offset),
-					foreignKeys(statement), readAt, since, unavailable, false,
+					foreignKeys(statement), false, readAt, since, unavailable, false,
 					complete ? null
 							: "The user does not have VIEW DEFINITION on the database, so the catalog views can leave "
 									+ "out indexes without notice.",

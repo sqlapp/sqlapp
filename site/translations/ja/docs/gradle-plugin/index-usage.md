@@ -15,10 +15,12 @@
   製品には対応していません。
 - **SQL Server 2016 以降と Azure SQL。** SQL Server 2017 と 2022 で試験済みです。SQL Server 2016 と
   Azure SQL では試験していません。
+- **MySQL 5.7 以降。** MySQL 5.7、8.0、8.4、9 で試験済みです。Aurora MySQL、MariaDB、TiDB、OceanBase には
+  対応していません。
 
 それ以外のデータベースではタスクが失敗します。設計は
 [索引の利用状況レポートの仕様](../development/index-usage-report-design.md)にあります。
-無効(invalid / disabled)な索引は分析しません。[データベースの健全性検査](database-health.md)を
+無効(invalid / disabled)な索引と不可視(invisible)の索引は分析しません。[データベースの健全性検査](database-health.md)を
 使ってください。
 
 ## 最小の例 {#minimal-example}
@@ -41,7 +43,7 @@ reportIndexUsage {
 
 | 設定 | 既定値 | 意味 |
 |---|---|---|
-| `schemas` | 全ユーザースキーマ | スキーマ名または `*` を使うパターン |
+| `schemas` | 全ユーザースキーマ | スキーマ名または `*` を使うパターン。MySQL ではデータベース名で、既定はサーバーの全データベース |
 | `excludeObjects` | なし | `schema.table` または `schema.table.index` の名前か `*` を使うパターン |
 | `minObservationPeriod` | `P30D` | 未使用と判断する前に、カウンターが対象としているべき期間(ISO-8601) |
 | `statementTimeout` | `PT60S` | カタログの問い合わせごとのタイムアウト(ISO-8601) |
@@ -55,23 +57,30 @@ reportIndexUsage {
 - 候補はサイズの大きい順に並びます。
 - `Covered by` は残す索引です。それ自体が重複や冗長の候補になることはありません。また、読み取りのある
   索引を、読み取りのない索引を理由に冗長とすることもありません。
-- `Writes` は、SQL Server では索引の変更回数です。PostgreSQL はテーブル単位でしか数えないため、列名は
-  `Table changes` になります。
+- `Writes` は、SQL Server では索引の変更回数です。PostgreSQL と MySQL ではテーブルの変更回数を示すため、
+  列名は `Table changes` になります。
 - 主キー、一意索引、制約の索引、クラスター化索引、レプリカ識別に使う索引は `UNUSED` になりません。
   `DUPLICATE` にはなり得ます。その場合は、何がその索引を必要としているかを示します。
+- MySQL では、外部キーに必要な索引は `UNUSED` になりません。最後の 1 つの削除をサーバーが拒否するからです。
+  主キーと同じ列のセカンダリ索引は、`sys.schema_redundant_indexes` と同じく `REDUNDANT` です。小さいため、
+  スキャンではその索引の方が速いことがあります。
 - `Check first` は、未使用の索引が外部キーを支えている場合や、式を含む場合に注意を示します。
 
 ## カウンターから分からないこと {#what-the-counters-do-not-show}
 
-- **期間。** カウンターは、SQL Server ではインスタンスの再起動で、PostgreSQL ではクラッシュで最初から
-  数え直しになります。対象期間が `minObservationPeriod` に届かない場合や、期間が分からない場合は、どの
+- **期間。** カウンターは、SQL Server のインスタンスや MySQL サーバーの再起動と、PostgreSQL のクラッシュで
+  最初から数え直しになります。対象期間が `minObservationPeriod` に届かない場合や、期間が分からない場合は、どの
   索引も未使用とはしません。読み取りのない索引は、観測期間が足りないものとして別に一覧にします。
 - **まれな処理。** 30 日の期間では、年に 1 回の処理は見えません。そのような処理がある場合は期間を長く
   してください。
 - **ほかのサーバー。** レプリカやスタンバイでの読み取りは、そのサーバーでだけ数えられます。それぞれで
   レポートを実行してください。
-- **新しい索引。** どちらのデータベースも索引の作成日時を記録しません。SQL Server では、テーブルの作成から
-  期間が経っていない索引は判断しません。
+- **新しい索引。** どのデータベースも索引の作成日時を記録しません。SQL Server と MySQL では、テーブルの作成から
+  期間が経っていない索引は判断しません。MySQL では `CREATE INDEX` などの変更でテーブル全体のカウンターが
+  消え、作成日時も新しくなるため、そのテーブルの索引はすべて判断しない状態に戻ります。
+- **MySQL で消えたカウンター。** `RENAME TABLE`、パフォーマンススキーマの切り詰め、稼働中の有効化は、痕跡を
+  残しません。また MySQL 5.7 は、行が見つからない検索を数えません。
+- **MySQL の `FULLTEXT` 索引。** 検索が数えられないため、未使用とはしません。
 - **ヒント。** クエリのヒントで名前を指定された索引は、読み取りがなくても必要です。
 
 ## 権限 {#privileges}
@@ -80,3 +89,6 @@ reportIndexUsage {
 - **SQL Server:** データベースに対する `VIEW DEFINITION`。ない場合は索引が欠けることがあり、レポートに
   その旨を書きます。カウンターには `VIEW SERVER STATE`(SQL Server 2022 以降は
   `VIEW SERVER PERFORMANCE STATE`)が必要です。なくても、重複と冗長な索引は報告します。
+- **MySQL:** 調べるデータベースに対する `SELECT`。`*.*` に対する `SELECT` がない場合は、索引が欠けることがあると
+  レポートに書きます。ロールから得た権限は認識しません。カウンターには `performance_schema.*`、サイズには
+  `mysql.innodb_index_stats` に対する `SELECT` が必要です。なくても、残りは報告します。
