@@ -37,6 +37,16 @@ SQLiteの新しい型マトリクス・メタデータテストは16ケースで
 参照：[SQLiteのストレージクラスと型親和性](https://www.sqlite.org/datatype3.html)、
 [STRICT表](https://www.sqlite.org/stricttables.html)。
 
+## 行パージ {#row-purge}
+
+SQLite は、`SqliteRowPurgeSupport` と `SqliteMaintenanceSessionSupport` によって行パージ
+（`planMaintenance` と `applyMaintenance` の `rowPurge`）に対応します。`rowid` を持つ表はそれで、`WITHOUT ROWID` の表は主キーで、
+どちらも `LIMIT ?` 付きの副問い合わせを通して削除します。sqlapp が書く ISO-8601 の文字列の期限は、カットオフを
+`date(?)` か `datetime(?)` として比べ、SQLite の JDBC ドライバーが既定で書く Unix 秒やエポックからのミリ秒の期限は、
+ポリシーのタイムゾーンで求めたカットオフと比べます。`lockTimeout` と `statementTimeout` は、短いほうを `PRAGMA busy_timeout` に設定します。
+SQLite のドライバーは JDBC の問い合わせタイムアウトもビジータイムアウトとして使うので、それは設定しません。実行ロックは JVM の中だけにあります。
+`SqliteRowPurgeTest` は sqlite-jdbc 3.53.1.0 でデータベースファイルに対して成功しました。[行パージのガイド](../docs/gradle-plugin/row-purge.md)を参照してください。
+
 ## sqlapp Transform {#sqlapp-transform}
 
 SQLite **3.37以降**では、標準の[モデル用コマンドとGradleタスク](../docs/gradle-plugin/migration-models.md)から

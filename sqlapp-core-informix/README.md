@@ -729,6 +729,23 @@ legacy IN TABLE storage; older artifacts did not retain these distinctions.
 Re-read sequence/synonym metadata to recover sequence ordering, synonym ANSI
 mode and local-versus-cross-database target identity from earlier artifacts.
 
+## Row purge
+
+Row purge (`rowPurge` of `planMaintenance` and `applyMaintenance`) is
+supported through `InformixRowPurgeSupport`, with the partition maintenance
+session support for the run lock and timeouts. A table that is not fragmented
+is deleted by `rowid`, a fragmented table by its unique key, in both cases
+through `FIRST ?` in a derived table, because `FIRST` is rejected directly in
+an `IN` subquery (error -944). `skipLocked` is refused. The database must be
+logged; raw tables are not supported. `SET LOCK MODE TO WAIT` is the shorter of
+`lockTimeout` and `statementTimeout`, for partition maintenance too, because
+the JDBC query timeout (-80505) ends a statement only after its lock wait; the
+query timeout is classified as a statement timeout. The run lock is kept in the
+JVM. The Informix driver numbers the `KEY_SEQ` of primary key columns with
+gaps; the shared JDBC primary key reader now orders the columns by it without
+gaps, so a key of two or more columns is read. `InformixRowPurgeTest` passed on
+14.10.FC9W1DE (19 tests). See the [row purge guide](../docs/gradle-plugin/row-purge.md).
+
 ## Tests
 
 Use Java 25 and the repository Gradle Wrapper:

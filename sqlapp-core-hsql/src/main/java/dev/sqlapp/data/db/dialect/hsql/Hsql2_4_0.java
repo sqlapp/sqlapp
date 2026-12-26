@@ -34,4 +34,19 @@ public class Hsql2_4_0 extends Hsql2_3_4 {
 		super(nextVersionDialectSupplier);
 	}
 
+	/** The run lock of maintenance, in this JVM. */
+	@Override
+	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return new dev.sqlapp.data.db.dialect.hsql.purge.HsqlMaintenanceSessionSupport();
+	}
+
+	/**
+	 * Row purge by {@code DELETE ... LIMIT ?}. See
+	 * {@link dev.sqlapp.data.db.dialect.hsql.purge.HsqlRowPurgeSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
+		return new dev.sqlapp.data.db.dialect.hsql.purge.HsqlRowPurgeSupport(this);
+	}
+
 }

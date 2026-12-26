@@ -518,4 +518,18 @@ public class DuckDb extends Dialect {
 			final dev.sqlapp.data.db.datatype.DataType dataType) {
 		return dev.sqlapp.data.db.dialect.CharacterLengthSupport.CHARACTERS;
 	}
+
+	/**
+	 * Row purge by {@code rowid}; see
+	 * {@link dev.sqlapp.data.db.dialect.duckdb.purge.DuckDbRowPurgeSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
+		return new dev.sqlapp.data.db.dialect.duckdb.purge.DuckDbRowPurgeSupport(this);
+	}
+
+	@Override
+	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return new dev.sqlapp.data.db.dialect.duckdb.purge.DuckDbMaintenanceSessionSupport();
+	}
 }

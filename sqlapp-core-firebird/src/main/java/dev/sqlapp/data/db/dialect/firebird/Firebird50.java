@@ -22,6 +22,12 @@ public class Firebird50 extends Firebird40 {
 		super(nextVersionDialectSupplier);
 	}
 
+	/** Row purge, where a partial index does not count for the expiry column. */
+	@Override
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
+		return new dev.sqlapp.data.db.dialect.firebird.purge.FirebirdRowPurgeSupport(this, true);
+	}
+
 	@Override
 	public CatalogReader getCatalogReader() {
 		return new Firebird50CatalogReader(this);

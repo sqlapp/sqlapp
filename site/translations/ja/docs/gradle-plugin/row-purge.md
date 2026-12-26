@@ -11,8 +11,9 @@
 計画も適用も、削除される行を報告するだけです。
 
 対応するデータベース: PostgreSQL 10 以降、MySQL 8.0 以降、Aurora MySQL 3.x と 8.4(MySQL と同じに動くと仮定。Aurora では未確認)、MariaDB 10.5 以降、Oracle Database 18c 以降、
-SQL Server 2016 SP1 以降、Db2 LUW 11.5 以降、SAP HANA 2.0 以降、YugabyteDB YSQL 15(いずれも通常の表とパーティション表)、CockroachDB 24.3 と 25.4、
-H2 2.x(テストと組み込み用)。YugabyteDB YSQL 11、Informix を含むほかのデータベースは
+SQL Server 2016 SP1 以降、Db2 LUW 11.5 以降、SAP HANA 2.0 以降、YugabyteDB YSQL 15、openGauss 5.0 以降(いずれも通常の表とパーティション表)、
+Informix 14.10、CockroachDB 24.3 と 25.4、Firebird 4.0 以降、HSQLDB 2.4 以降、SQLite、DuckDB(`requireIndex: false` で)、H2 2.x(テストと組み込み用)。
+YugabyteDB YSQL 11、Firebird 3.0、Cloud Spanner、分析用エンジンの ClickHouse・Vertica を含むほかのデータベースは
 `UNSUPPORTED` と報告します。次に対応する予定のデータベースを含む設計は
 [行パージのメンテナンス](../development/row-purge-maintenance.md)にあります。
 
@@ -196,6 +197,58 @@ maintenance/runs/20261225T030000Z-<run id>/
   CockroachDB は advisory lock の関数を受け付けますが、ほかのセッションを締め出さないので、実行ロックは JVM の中だけにあり、
   `IN_JVM_RUN_LOCK` の警告を出します。同じ表の行パージを 2 つのプロセスから実行しないでください。表への `SELECT` と `DELETE` が必要です。
   パーティション保守には引き続き対応しません。
+- **openGauss**（5.0、6.0、7.0 の PG、A、B、C 互換）: PostgreSQL と同じく、`FOR UPDATE [SKIP LOCKED]` で `ctid` によって削除します。
+  パーティション表（範囲パーティションで確認）と継承の子を持つ表にも対応し、`skipLocked` にも対応します。
+  範囲インデックスとみなすのは、有効な `btree` か `ubtree` のインデックスだけです。openGauss には `lock_timeout` がないので、
+  `lockTimeout` は `lockwait_timeout` と `update_lockwait_timeout` を設定します。行ロックの待ちは `YY003`（ロックのタイムアウト）で終わります。
+  実行ロックはパーティション保守と同じ advisory lock です。openGauss 5.0 と B 互換（MySQL 互換）のデータベースには表の継承がありません。
+  B 互換は 7.0 の `dolphin` 拡張で確認しました。そこでは `||` が `OR` で、真偽値は `1` として読まれます。
+- **Informix**（14.10）: 断片化していない表は `rowid` で削除します。
+  `DELETE ... WHERE rowid IN (SELECT x.r FROM (SELECT FIRST ? rowid AS r ...) AS x) AND <条件>` の形で、キーは不要です。
+  断片化した表には `rowid` がないので、主キーか NOT NULL の列からなる一意キーが必要で、同じ形で使います。
+  `FIRST` は導出表の中でだけ使え、`IN` の副問い合わせに直接は書けません（エラー -944）。`skipLocked` には対応しません。
+  データベースはログ付きである必要があり、RAW 表には対応しません。`lockTimeout` は `SET LOCK MODE TO WAIT` で、`statementTimeout` を上限にします。
+  JDBC の問い合わせタイムアウトは、ロックの待ちが終わってから文を終わらせるためです。どちらのタイムアウトでも、待っているバッチはロックのタイムアウトとして終わります。
+  実行ロックは JVM の中だけにあり、`IN_JVM_RUN_LOCK` の警告を出します。
+- **Firebird**（4.0 と 5.0）: `DELETE ... ROWS ?` です。一意キーは不要で、`skipLocked` には対応しません。
+  対応するのは永続表だけで、ビュー、外部表、仮想表、グローバル一時表には対応しません。
+  有効なインデックスは昇順でも降順でも数えます。式のインデックスは数えず、Firebird 5.0 の部分インデックスも数えません。
+  `lockTimeout` はトランザクションの `isc_tpb_lock_timeout`（秒単位）で、`statementTimeout` は JDBC の問い合わせタイムアウトです。
+  Firebird はロックの待ちが終わったときもデッドロックのときも同じく `isc_deadlock` を報告するので、どちらもロックのタイムアウトとして
+  `maxRetriesPerBatch` まで再試行します。表名にスキーマは付けません。Firebird 3.0 には対応しません。
+  その `CURRENT_TIMESTAMP` にはタイムゾーンがないので時計の確認で比べられず、文のタイムアウトもないためです。
+  実行ロックは JVM の中だけにあり、`IN_JVM_RUN_LOCK` の警告を出します。
+- **HSQLDB**（2.4 以降、2.7 で確認）: `DELETE ... LIMIT ?` です。一意キーは不要で、`skipLocked` には対応しません。
+  HSQLDB にはロック待ちのタイムアウトがなく、JDBC の問い合わせタイムアウトもロックを待っている文を終わらせません。
+  既定の `LOCKS` トランザクションモードでは、バッチはほかのトランザクションが終わるまで待ちます。
+  実行ロックは JVM の中だけにあり、`IN_JVM_RUN_LOCK` の警告を出します。
+- **SQLite**: `rowid` を持つ表は `DELETE ... WHERE rowid IN (SELECT rowid ... LIMIT ?) AND <条件>` で削除し、キーは不要です。
+  `WITHOUT ROWID` の表は主キーで削除します。SQLite には日付の型がありません。sqlapp と `CURRENT_TIMESTAMP` が書く
+  ISO-8601 の文字列（`YYYY-MM-DD` か `YYYY-MM-DD HH:MM:SS[.SSS]`）の期限は、カットオフを `date(?)` か `datetime(?)` として比べ、
+  秒に切り捨てるので、その秒の中の行は後の実行に残ります。タイムゾーン付きの列は `datetime(列)` として比べるので、インデックスは使われません。
+  整数は sqlapp が読むのと同じく、Unix 秒、または 10^11 以上ならエポックからのミリ秒（SQLite の JDBC ドライバーが既定で書く形）として、
+  ポリシーの `timeZone` で求めたカットオフと比べます。1 つの列に両方の形が混ざっていても構いません。実数のユリウス日は削除しません。部分インデックスと式のインデックスは数えません。
+  書き込みはデータベース全体をロックするので、`skipLocked` には対応しません。`lockTimeout` と `statementTimeout` は、
+  短いほうを `PRAGMA busy_timeout` に設定して、データベースのロックの待ちを合わせて区切ります。
+  SQLite のドライバーは JDBC の問い合わせタイムアウトもビジータイムアウトとして使うので、それは設定せず、待たないバッチには時間の上限がありません。
+  外部キーは `PRAGMA foreign_keys` がオフでも報告します。実行ロックは JVM の中だけにあり、`IN_JVM_RUN_LOCK` の警告を出します。
+- **DuckDB**（2.0 で確認）: `DELETE ... WHERE rowid IN (SELECT rowid ... LIMIT ?) AND <条件>` で削除し、キーは不要です。
+  DuckDB は範囲を行グループごとの最小値と最大値（ゾーンマップ）で絞り込み、インデックスは使いません（ART インデックスは等価の検索だけに使われます）。
+  そのためポリシーには `requireIndex: false` が必要で、計画は `MISSING_INDEX` の警告付きになります。
+  時間とともに追加された行のように、おおむね期限の順に並んでいれば、この走査は軽くなります。`skipLocked` には対応しません。
+  DuckDB はロックを待たず、ほかのトランザクションの書き込みと衝突したバッチはすぐに失敗して、ロックのタイムアウトとして再試行します。
+  そのため `lockTimeout` は使わず、`statementTimeout` は文を中断します。DuckDB がこの衝突を見つけるのは、
+  ほかのトランザクションがインデックスのある列を変えたときだけです。ほかの列へのコミット前の変更は見えず、行はその変更ごと削除されます（2.0.1 で確認）。
+  計画はこれを `CONCURRENT_UPDATE_UNDETECTED` の警告で知らせます。ほかの接続が表に書き込まないときに実行してください。DuckDB の外部キーには動作がないので、参照されている行は削除しません。
+  実行ロックは JVM の中だけにあり、`IN_JVM_RUN_LOCK` の警告を出します。DuckDB のファイルは、書き込んでいるプロセスのほかからは開けないので、
+  ほかの書き込みはすべて排除されます。
+- **ClickHouse、Vertica** には対応しません。これらの分析用エンジンは期限の列の範囲にインデックスを使わず、
+  保持期間の管理にはバッチでの行の削除が向かないためです。古いパーティションを削除してください。
+- **Cloud Spanner** には対応しません。Spanner は、`ROW DELETION POLICY (OLDER_THAN(created_at, INTERVAL 90 DAY))` のような
+  行削除ポリシー（TTL）によって、期限の過ぎた行を自分で削除します。sqlapp はこれを Schema モデルの一部として読み取り、生成し、移行します。
+  [Spanner モジュール](../../sqlapp-core-spanner/README.md#row-deletion-policies-ttl)を参照してください。
+  削除は行の期限が過ぎてからしばらくして裏で行われるので、期限切れの行を見せてはいけない問い合わせには、引き続き条件が必要です。
+  状態などほかの列の条件は、ポリシーが指す `TIMESTAMP` の生成列で表せます。
 
 ## Java とコマンドの API {#java-and-command-apis}
 

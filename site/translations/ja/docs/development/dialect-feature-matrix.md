@@ -33,7 +33,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | EDB EPAS | 40 | 7 | 2 | 1 | 0 |
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
 | CockroachDB | 23 | 0 | 18 | 6 | 3 |
-| openGauss | 36 | 3 | 10 | 0 | 1 |
+| openGauss | 37 | 3 | 9 | 0 | 1 |
 | Oracle | 32 | 7 | 5 | 6 | 0 |
 | SQL Server | 32 | 9 | 4 | 5 | 0 |
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
@@ -45,20 +45,20 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | TiDB | 24 | 5 | 6 | 15 | 0 |
 | OceanBase (MySQL) | 25 | 6 | 9 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
-| Informix | 33 | 1 | 7 | 8 | 1 |
+| Informix | 34 | 1 | 6 | 8 | 1 |
 | SAP ASE | 19 | 5 | 19 | 7 | 0 |
-| Firebird | 26 | 1 | 8 | 15 | 0 |
+| Firebird | 27 | 1 | 7 | 15 | 0 |
 | HiRDB | 16 | 3 | 16 | 12 | 3 |
 | Vertica | 20 | 5 | 9 | 16 | 0 |
 | ClickHouse | 13 | 0 | 12 | 24 | 1 |
 | Databricks | 14 | 0 | 16 | 19 | 1 |
 | Dr.Sum | 4 | 0 | 7 | 19 | 20 |
-| Cloud Spanner | 15 | 0 | 8 | 25 | 2 |
+| Cloud Spanner | 15 | 0 | 7 | 26 | 2 |
 | Phoenix | 9 | 2 | 6 | 33 | 0 |
 | H2 | 21 | 3 | 6 | 20 | 0 |
-| HSQLDB | 29 | 1 | 3 | 16 | 1 |
-| SQLite | 17 | 0 | 5 | 28 | 0 |
-| DuckDB | 20 | 0 | 6 | 24 | 0 |
+| HSQLDB | 30 | 1 | 2 | 16 | 1 |
+| SQLite | 18 | 0 | 4 | 28 | 0 |
+| DuckDB | 21 | 0 | 5 | 24 | 0 |
 | Access (MDB) | 5 | 1 | 7 | 36 | 1 |
 
 ## テーブルと制約 {#tables-and-constraints}
@@ -271,7 +271,7 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 | EDB EPAS | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | YugabyteDB | OK | OK | OK | OK | OK | — | OK | N/A | TODO |
 | CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | OK | N/A | TODO |
-| openGauss | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| openGauss | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Oracle | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
 | SQL Server | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | TODO | TODO |
@@ -283,23 +283,23 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 | TiDB | OK | OK | TODO | TODO | TODO | OK | OK | N/A | TODO |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | TODO |
 | SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | TODO |
-| Informix | OK | OK | OK | N/A | OK | — | TODO | TODO | TODO |
+| Informix | OK | OK | OK | N/A | OK | — | OK | TODO | TODO |
 | SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
-| Firebird | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | TODO |
+| Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
 | HiRDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | ? |
 | Vertica | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A | TODO |
 | ClickHouse | N/A | N/A | TODO | TODO | TODO | OK | TODO | N/A | TODO |
 | Databricks | TODO | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
 | Dr.Sum | ? | ? | ? | ? | ? | ? | TODO | ? | ? |
-| Cloud Spanner | N/A | N/A | N/A | N/A | N/A | N/A | TODO | N/A | TODO |
+| Cloud Spanner | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Phoenix | N/A | N/A | N/A | N/A | N/A | N/A | TODO | N/A | TODO |
 | H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
-| HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
-| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
-| DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
+| HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
+| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
+| DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
 
-`—`: パーティションを切り離してから表を削除する方式のため不要です。PostgreSQL と、YugabyteDB を除く派生 Dialect は `DETACH ... CONCURRENTLY` にも対応します。ClickHouse と Vertica は INSERT 時にパーティションが自動作成されます。Aurora MySQL は、MySQL と同じに動くという仮定のもとで、MySQL のパーティション保守と行パージを継承します。Aurora では確認していません。TiDB は範囲作成、デフォルト分割、直接期限切れ削除に対応し、安定したクラスター識別子と最下位キーの非 NULL 条件が必要です。モジュール README を参照してください。OceanBase が対応するのは作成と直接削除だけです。
+`—`: パーティションを切り離してから表を削除する方式のため不要です。PostgreSQL と、YugabyteDB を除く派生 Dialect は `DETACH ... CONCURRENTLY` にも対応します。ClickHouse と Vertica は INSERT 時にパーティションが自動作成されます。Aurora MySQL は、MySQL と同じに動くという仮定のもとで、MySQL のパーティション保守と行パージを継承します。Aurora では確認していません。TiDB は範囲作成、デフォルト分割、直接期限切れ削除に対応し、安定したクラスター識別子と最下位キーの非 NULL 条件が必要です。モジュール README を参照してください。OceanBase が対応するのは作成と直接削除だけです。Cloud Spanner の行パージは `N/A` です。Spanner は行削除ポリシー（TTL）で期限の過ぎた行を削除し、Schema モデルはそれを読み取り、生成し、移行します。
 
 TiDB Transform は明示的な `AUTO` / `DELETE`、整数秒の `lockTimeout`（1〜3600）、
 クラスター共通の実行アドバイザリーロック、ステップ単位の DML トランザクションによる tree steps にも対応します。

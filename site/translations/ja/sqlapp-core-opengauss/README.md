@@ -197,6 +197,18 @@ sqlapp Transformは、`PG`データベース、Oracle互換（`A`）データベ
 
 どちらも5.0.0、6.0.0、7.0.0-RC3の`PG`、`A`、`C`データベースで検証しています。
 
+## 行パージ {#row-purge}
+
+行パージ（`planMaintenance` と `applyMaintenance` の `rowPurge`）は、`OpenGaussRowPurgeSupport` と
+`OpenGaussMaintenanceSessionSupport` によって PostgreSQL の `ctid` の方式を使います。すべての互換モードで使えます。
+PostgreSQL との違いは次のとおりです。カタログの問い合わせは `ROWS FROM` の代わりに `unnest` を使います。
+パーティション表は `pg_class.parttype` で見分けます。数えるのは有効な `btree` と `ubtree` のインデックスだけです。
+openGauss には `lock_timeout` がないので、`lockTimeout` は `lockwait_timeout` と `update_lockwait_timeout` を設定し、
+行ロックの待ちは `YY003` で終わります。`||` が `OR` で真偽値が `1` として返る `B` データベースのために、共通の SQL は
+`concat()` を使い、真偽値を文字列として読みます。`OpenGaussRowPurgeTest` と `OpenGaussARowPurgeTest` は 5.0.0、6.0.0、7.0.0-RC3 で、
+`OpenGaussBRowPurgeTest` と `OpenGaussCRowPurgeTest` は 7.0.0-RC3 で成功しました。
+openGauss 5.0 と `B` データベースには表の継承がないので、そのテストはそこでは飛ばします。[行パージのガイド](../docs/gradle-plugin/row-purge.md)を参照してください。
+
 ## テスト {#tests}
 
 ```shell

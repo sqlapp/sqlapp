@@ -45,6 +45,22 @@ binding test now expects BIGINT for its native SQLite INT column.
 References: [SQLite storage classes and affinity](https://www.sqlite.org/datatype3.html),
 [STRICT tables](https://www.sqlite.org/stricttables.html).
 
+## Row purge
+
+SQLite supports row purge (`rowPurge` of `planMaintenance` and
+`applyMaintenance`) through `SqliteRowPurgeSupport` and
+`SqliteMaintenanceSessionSupport`. A table with a `rowid` is deleted by it, a
+`WITHOUT ROWID` table by its primary key, in both cases through a subquery with
+`LIMIT ?`. An expiry value stored as ISO-8601 text, as sqlapp writes it, is
+compared with the cutoff as `date(?)` or `datetime(?)`; one stored as Unix
+seconds or epoch milliseconds, as the SQLite JDBC driver writes it by default,
+with the cutoff in the time zone of the policy. `lockTimeout` and
+`statementTimeout` together set `PRAGMA busy_timeout` to the shorter of them.
+No JDBC query timeout is set, because the SQLite driver applies it as a busy
+timeout too. The run lock is kept in the JVM. `SqliteRowPurgeTest` passed with
+sqlite-jdbc 3.53.1.0 on a database file. See the
+[row purge guide](../docs/gradle-plugin/row-purge.md).
+
 ## sqlapp Transform
 
 SQLite **3.37 and later** supports VIEW, TABLE and INCREMENTAL through the

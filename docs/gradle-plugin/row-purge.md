@@ -15,10 +15,12 @@ would be deleted.
 Supported databases: PostgreSQL 10 and later, MySQL 8.0 and later, Aurora
 MySQL 3.x and 8.4 (assumed to behave as MySQL, not verified on Aurora), MariaDB
 10.5 and later, Oracle Database 18c and later, SQL Server 2016 SP1 and later,
-Db2 LUW 11.5 and later, SAP HANA 2.0 and later, YugabyteDB YSQL 15 (each with
-regular and partitioned tables), CockroachDB 24.3 and 25.4, and H2 2.x (tests
-and embedded use). Other databases, including YugabyteDB YSQL 11 and Informix,
-are reported as
+Db2 LUW 11.5 and later, SAP HANA 2.0 and later, YugabyteDB YSQL 15, openGauss
+5.0 and later (each with regular and partitioned tables), Informix 14.10,
+CockroachDB 24.3 and 25.4, Firebird 4.0 and later, HSQLDB 2.4 and later,
+SQLite, DuckDB (with `requireIndex: false`), and H2 2.x (tests and embedded
+use). Other databases, including YugabyteDB YSQL 11, Firebird 3.0, Cloud
+Spanner and the analytical engines ClickHouse and Vertica, are reported as
 `UNSUPPORTED`. The design, including the databases planned next, is in
 [row purge maintenance](../development/row-purge-maintenance.md).
 
@@ -236,6 +238,93 @@ When the start record cannot be written, the table is not purged.
   lock is kept in the JVM only, with an `IN_JVM_RUN_LOCK` warning: do not run
   row purge of the same table from two processes. The user needs `SELECT` and
   `DELETE` on the table. Partition maintenance stays unsupported.
+- **openGauss** (5.0, 6.0 and 7.0; PG, A, B and C compatibility): the PostgreSQL
+  strategy, by `ctid` with `FOR UPDATE [SKIP LOCKED]`, also on partitioned
+  tables (checked with range partitioning) and tables with inheritance
+  children. `skipLocked` is supported. Only a valid `btree` or `ubtree` index
+  counts as a range index. openGauss has no `lock_timeout`: `lockTimeout` sets
+  `lockwait_timeout` and `update_lockwait_timeout`, so a wait for a row lock
+  ends with `YY003`, a lock timeout. The run lock is the advisory lock of
+  partition maintenance. openGauss 5.0, and a B (MySQL-compatible) database,
+  have no table inheritance. B compatibility was checked on 7.0 with the
+  `dolphin` extension, where `||` is `OR` and a boolean is read as `1`.
+- **Informix** (14.10): a table that is not fragmented is deleted by `rowid`:
+  `DELETE ... WHERE rowid IN (SELECT x.r FROM (SELECT FIRST ? rowid AS r ...)
+  AS x) AND <predicate>`, without a key. A fragmented table has no `rowid` and
+  needs a primary key or a unique key of not null columns, used the same way.
+  `FIRST` is allowed only in the derived table, not directly in the `IN`
+  subquery (error -944). No `skipLocked`. The database must be logged; raw
+  tables are not supported. `lockTimeout` is `SET LOCK MODE TO WAIT`, bounded
+  by `statementTimeout`, because the JDBC query timeout ends a statement only
+  after its lock wait: either timeout ends a waiting batch as a lock timeout.
+  The run lock is kept in the JVM only, with an `IN_JVM_RUN_LOCK` warning.
+- **Firebird** (4.0 and 5.0): `DELETE ... ROWS ?`; no unique key is needed and
+  no `skipLocked`. Only persistent tables are supported, not views, external,
+  virtual or global temporary tables. An active index counts, ascending or
+  descending; an expression index does not, nor a partial index on Firebird
+  5.0. `lockTimeout` is the `isc_tpb_lock_timeout` of the transactions, in
+  whole seconds, and `statementTimeout` the JDBC query timeout. Firebird reports
+  a lock wait that ends and a deadlock alike (`isc_deadlock`); both are a lock
+  timeout and are retried up to `maxRetriesPerBatch`. Tables are named without
+  a schema. Firebird 3.0 is not supported: its `CURRENT_TIMESTAMP` has no time
+  zone, so the clock check cannot compare it, and it has no statement timeout.
+  The run lock is kept in the JVM only, with an `IN_JVM_RUN_LOCK` warning.
+- **HSQLDB** (2.4 and later, checked on 2.7): `DELETE ... LIMIT ?`; no unique
+  key is needed and no `skipLocked`. HSQLDB has no lock wait timeout, and the
+  JDBC query timeout does not end a statement that waits for a lock: in the
+  default `LOCKS` transaction mode a batch waits until the other transaction
+  ends. The run lock is kept in the JVM only, with an `IN_JVM_RUN_LOCK`
+  warning.
+- **SQLite**: a table with a `rowid` is deleted by it,
+  `DELETE ... WHERE rowid IN (SELECT rowid ... LIMIT ?) AND <predicate>`,
+  without a key; a `WITHOUT ROWID` table by its primary key. SQLite has no
+  date type. An expiry value stored as ISO-8601 text, as sqlapp and
+  `CURRENT_TIMESTAMP` write it (`YYYY-MM-DD` or `YYYY-MM-DD HH:MM:SS[.SSS]`),
+  is compared with the cutoff as `date(?)` or `datetime(?)`, rounded down to
+  the second, so a row within that second is kept for a later run; a column
+  with a time zone is compared as `datetime(column)`, which no index serves.
+  An integer is read as sqlapp reads it: Unix seconds, or epoch milliseconds
+  from 10^11 up, as the SQLite JDBC driver writes a timestamp by default; it
+  is compared with the cutoff taken in the `timeZone` of the policy. Both
+  forms may be mixed in one column. A Julian day, a real number, is never
+  deleted. Partial and expression indexes do
+  not count. No `skipLocked`: a write locks the whole database. `lockTimeout`
+  and `statementTimeout` bound the wait for the database lock together, as
+  `PRAGMA busy_timeout` set to the shorter of them. The SQLite driver applies a
+  JDBC query timeout as a busy timeout too, so none is set, and a batch that
+  does not wait has no time limit. Foreign keys are reported even when
+  `PRAGMA foreign_keys` is off. The run lock is kept in the JVM only, with an
+  `IN_JVM_RUN_LOCK` warning.
+- **DuckDB** (checked on 2.0): a batch is
+  `DELETE ... WHERE rowid IN (SELECT rowid ... LIMIT ?) AND <predicate>`, with
+  no key needed. DuckDB scans a range with zone maps, the minimum and maximum
+  of each row group, and never with an index (an ART index serves equality
+  only), so a policy needs `requireIndex: false` and plans with a
+  `MISSING_INDEX` warning. The scan is cheap when rows are stored roughly in
+  expiry order, as rows appended over time are. No `skipLocked`, and DuckDB
+  does not wait for a lock: a batch that conflicts with another transaction's
+  write fails at once and is retried as a lock timeout, so `lockTimeout` is not
+  applied; `statementTimeout` interrupts the statement. DuckDB finds that
+  conflict only when the other transaction changed an indexed column: an
+  uncommitted change to any other column is not seen, and the row is deleted
+  with the change lost (checked on 2.0.1). Each plan warns of this with
+  `CONCURRENT_UPDATE_UNDETECTED`; run the purge when no other connection
+  writes the table. A foreign key of
+  DuckDB has no actions, so a referenced row is never deleted. The run lock is
+  kept in the JVM, with an `IN_JVM_RUN_LOCK` warning; a DuckDB file written by
+  one process cannot be opened by another, so it excludes every other writer.
+- **ClickHouse and Vertica** are not supported. These analytical engines do
+  not use an index for a range of the expiry column, and batched row deletion
+  is the wrong tool for their retention; drop old partitions instead.
+- **Cloud Spanner** is not supported. Spanner deletes expired rows itself with
+  a row deletion policy (TTL), such as
+  `ROW DELETION POLICY (OLDER_THAN(created_at, INTERVAL 90 DAY))`, which
+  sqlapp reads, generates and migrates as part of the Schema model; see the
+  [Spanner module](../../sqlapp-core-spanner/README.md#row-deletion-policies-ttl).
+  The policy deletes in the background, some time after a row expires, so a
+  query that must not see expired rows still filters them. A condition on
+  other columns, such as a status, can be expressed with a generated
+  `TIMESTAMP` column that the policy names.
 
 ## Java and command APIs
 

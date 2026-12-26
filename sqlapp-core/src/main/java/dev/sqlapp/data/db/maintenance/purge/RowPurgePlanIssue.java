@@ -21,7 +21,13 @@ public record RowPurgePlanIssue(Severity severity, Code code, String message) {
 		/** The rows could not be counted. */
 		COUNT_FAILED,
 		/** The table was not found again in the database. */
-		TABLE_IDENTITY_UNKNOWN
+		TABLE_IDENTITY_UNKNOWN,
+		/**
+		 * The database does not detect every change that another transaction has
+		 * made to a row and not committed: such a row may be deleted, and the
+		 * change lost.
+		 */
+		CONCURRENT_UPDATE_UNDETECTED
 	}
 
 	public RowPurgePlanIssue {

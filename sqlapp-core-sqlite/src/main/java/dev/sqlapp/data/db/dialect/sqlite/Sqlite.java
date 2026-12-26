@@ -505,4 +505,19 @@ public class Sqlite extends Dialect {
 			final dev.sqlapp.data.db.datatype.DataType dataType) {
 		return dev.sqlapp.data.db.dialect.CharacterLengthSupport.CHARACTERS;
 	}
+
+	/** The run lock of maintenance, in this JVM, and {@code PRAGMA busy_timeout}. */
+	@Override
+	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return new dev.sqlapp.data.db.dialect.sqlite.purge.SqliteMaintenanceSessionSupport();
+	}
+
+	/**
+	 * Row purge by {@code rowid} or primary key. See
+	 * {@link dev.sqlapp.data.db.dialect.sqlite.purge.SqliteRowPurgeSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
+		return new dev.sqlapp.data.db.dialect.sqlite.purge.SqliteRowPurgeSupport(this);
+	}
 }

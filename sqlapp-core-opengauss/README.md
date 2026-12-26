@@ -248,6 +248,22 @@ replacement, are supported. Where openGauss differs:
 
 Both are verified on 5.0.0, 6.0.0 and 7.0.0-RC3, in `PG`, `A` and `C` databases.
 
+## Row purge
+
+Row purge (`rowPurge` of `planMaintenance` and `applyMaintenance`) uses the
+PostgreSQL `ctid` strategies through `OpenGaussRowPurgeSupport` and
+`OpenGaussMaintenanceSessionSupport`, in every compatibility mode. The differences from PostgreSQL are: the
+catalog query uses `unnest` instead of `ROWS FROM`; a partitioned table is
+found by `pg_class.parttype`; only valid `btree` and `ubtree` indexes count;
+and `lockTimeout` sets `lockwait_timeout` and `update_lockwait_timeout`, since
+openGauss has no `lock_timeout`, so a row-lock wait ends with `YY003`. In a
+`B` database, where `||` is `OR` and a boolean is returned as `1`, the shared
+SQL uses `concat()` and reads booleans as text. `OpenGaussRowPurgeTest` and
+`OpenGaussARowPurgeTest` passed on 5.0.0, 6.0.0 and 7.0.0-RC3, and
+`OpenGaussBRowPurgeTest` and `OpenGaussCRowPurgeTest` on 7.0.0-RC3; openGauss
+5.0 and a `B` database have no table inheritance, so that test is skipped
+there. See the [row purge guide](../docs/gradle-plugin/row-purge.md).
+
 ## Tests
 
 ```shell

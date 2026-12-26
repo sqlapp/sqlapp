@@ -41,6 +41,21 @@ public class Firebird40 extends Firebird30 {
 		super(nextVersionDialectSupplier);
 	}
 
+	/** The run lock of maintenance, in this JVM, and the lock timeout of the transactions. */
+	@Override
+	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return new dev.sqlapp.data.db.dialect.firebird.purge.FirebirdMaintenanceSessionSupport();
+	}
+
+	/**
+	 * Row purge by {@code DELETE ... ROWS ?}. See
+	 * {@link dev.sqlapp.data.db.dialect.firebird.purge.FirebirdRowPurgeSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
+		return new dev.sqlapp.data.db.dialect.firebird.purge.FirebirdRowPurgeSupport(this, false);
+	}
+
 	@Override
 	public boolean setDbType(String productDataType, Long lengthOrPrecision, Integer scale,
 			DataTypeLengthProperties<?> column) {

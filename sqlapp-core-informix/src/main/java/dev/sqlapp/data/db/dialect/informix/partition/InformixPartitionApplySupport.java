@@ -34,10 +34,13 @@ import dev.sqlapp.util.CommonUtils;
  * {@code DBINFO('dbname')}.</li>
  * <li>Parent identity: {@code systables.tabid} of the fragmented table.</li>
  * <li>Run lock: Informix has no server-side named advisory lock, so an in-JVM
- * cooperative lock keyed by database identity and {@code tabid} is used.</li>
+ * cooperative lock keyed by database identity and {@code tabid} is used, for
+ * a transaction ({@link #tryLock}) or over the transactions of a session
+ * ({@link #tryLockSession}), as row purge takes it.</li>
  * <li>Timeouts: {@code SET LOCK MODE TO WAIT <seconds>} / {@code NOT WAIT}
- * (restored on {@link #runEnded}) and JDBC {@code queryTimeout} for statement
- * timeouts.</li>
+ * (restored on {@link #runEnded}), at most the statement timeout, and JDBC
+ * {@code queryTimeout} for statement timeouts, which the driver reports as
+ * {@code -80505}. The query timeout does not end a wait for a lock.</li>
  * <li>Clock: {@code DBINFO('utc_current')} (exact UTC epoch seconds).</li>
  * <li>Permissions: DBA ({@code sysusers.usertype = 'D'}), {@code informix},
  * table owner, or {@code ALTER} privilege in {@code systabauth} (plus
@@ -50,8 +53,11 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 	private static final Set<Integer> LOCK_ERROR_CODES = Set.of(-107, -113, -143, -144, -154, -243, -244, -245, -246,
 			-250, -263, -271, -291);
 
-	/** Informix statement interrupted / cancelled by user (JDBC query timeout). */
+	/** Informix statement interrupted / cancelled by user. */
 	private static final int SQLCODE_STATEMENT_INTERRUPTED = -213;
+
+	/** The JDBC query timeout, as the Informix driver reports it. */
+	public static final int SQLCODE_QUERY_TIMEOUT = -80505;
 
 	/** Informix connection / network failure codes. */
 	private static final Set<Integer> CONNECTION_ERROR_CODES = Set.of(-908, -25582, -79716);
@@ -61,6 +67,9 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 
 	/** Lock keys held by each connection. */
 	private final Map<Connection, Set<String>> heldLocks = Collections.synchronizedMap(new IdentityHashMap<>());
+
+	/** Lock keys held by each connection over its transactions. */
+	private final Map<Connection, Set<String>> sessionLocks = Collections.synchronizedMap(new IdentityHashMap<>());
 
 	/** Connections whose session LOCK MODE was changed by {@link #setTimeouts}. */
 	private final Map<Connection, Boolean> changedLockMode = Collections.synchronizedMap(new IdentityHashMap<>());
@@ -99,7 +108,7 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 				ResultSet rs = st.executeQuery(
 						"SELECT is_logging FROM sysmaster:\"informix\".sysdatabases WHERE name = DBINFO('dbname')")) {
 			if (!rs.next() || rs.getInt(1) != 1 || rs.wasNull()) {
-				return "Informix partition maintenance requires a transaction-logged database";
+				return "Informix maintenance requires a transaction-logged database";
 			}
 		}
 		return null;
@@ -126,9 +135,20 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
+	/**
+	 * Sets {@code SET LOCK MODE TO WAIT} to the lock timeout, or to the statement
+	 * timeout when that is shorter: the JDBC query timeout ends a statement only
+	 * after a wait for a lock is over, so a lock wait is bounded by the lock mode
+	 * alone. A lock wait longer than the statement timeout therefore fails as a
+	 * lock timeout.
+	 */
 	@Override
 	public void setTimeouts(Connection connection, Duration lockTimeout, Duration statementTimeout)
 			throws SQLException {
+		if (lockTimeout != null && statementTimeout != null && !statementTimeout.isNegative()
+				&& !statementTimeout.isZero() && statementTimeout.compareTo(lockTimeout) < 0) {
+			lockTimeout = statementTimeout;
+		}
 		if (lockTimeout != null) {
 			long secs = lockTimeout.isZero() || lockTimeout.isNegative() ? 0L : seconds(lockTimeout);
 			try (Statement st = connection.createStatement()) {
@@ -158,6 +178,14 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 	@Override
 	public void runEnded(Connection connection) throws SQLException {
 		releaseLocks(connection);
+		Set<String> session = sessionLocks.remove(connection);
+		if (session != null) {
+			synchronized (session) {
+				for (String key : session) {
+					LOCAL_LOCKS.remove(key, connection);
+				}
+			}
+		}
 		if (changedLockMode.remove(connection) != null) {
 			try (Statement st = connection.createStatement()) {
 				st.execute("SET LOCK MODE TO NOT WAIT");
@@ -168,6 +196,60 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 	@Override
 	public boolean tryLock(Connection connection, TableIdentity parent) {
 		return acquireLocalLock(connection, lockKey(connection, parent));
+	}
+
+	/**
+	 * Takes the same in-JVM run lock as {@link #tryLock}, held over the
+	 * transactions of the session until {@link #unlockSession} or
+	 * {@link #runEnded}; {@link #transactionEnded} does not release it.
+	 */
+	@Override
+	public boolean tryLockSession(Connection connection, TableIdentity table) {
+		String key = lockKey(connection, table);
+		Set<String> held = sessionLocks.computeIfAbsent(connection,
+				c -> Collections.synchronizedSet(new LinkedHashSet<>()));
+		while (true) {
+			Connection existing = LOCAL_LOCKS.putIfAbsent(key, connection);
+			if (existing == null || existing == connection) {
+				held.add(key);
+				return true;
+			}
+			if (isClosedQuietly(existing) && LOCAL_LOCKS.remove(key, existing)) {
+				continue;
+			}
+			return false;
+		}
+	}
+
+	@Override
+	public boolean unlockSession(Connection connection, TableIdentity table) {
+		Set<String> held = sessionLocks.get(connection);
+		String key = lockKey(connection, table);
+		if (held == null || !held.remove(key)) {
+			return false;
+		}
+		Set<String> transactionLocks = heldLocks.get(connection);
+		if (transactionLocks == null || !transactionLocks.contains(key)) {
+			LOCAL_LOCKS.remove(key, connection);
+		}
+		return true;
+	}
+
+	/**
+	 * {@code SET LOCK MODE} and the query timeout already last for the session:
+	 * this sets the lock mode, which {@link #runEnded} puts back to
+	 * {@code NOT WAIT}, the default of a session, and saves nothing.
+	 */
+	@Override
+	public Map<String, String> setSessionTimeouts(Connection connection, Duration lockTimeout,
+			Duration statementTimeout) throws SQLException {
+		setTimeouts(connection, lockTimeout, statementTimeout);
+		return Map.of();
+	}
+
+	@Override
+	public boolean restoreSessionSettings(Connection connection, Map<String, String> settings) {
+		return true;
 	}
 
 	@Override
@@ -348,7 +430,7 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 				if (LOCK_ERROR_CODES.contains(code)) {
 					return FailureKind.LOCK_TIMEOUT;
 				}
-				if (code == SQLCODE_STATEMENT_INTERRUPTED) {
+				if (code == SQLCODE_STATEMENT_INTERRUPTED || code == SQLCODE_QUERY_TIMEOUT) {
 					return FailureKind.STATEMENT_TIMEOUT;
 				}
 				if (CONNECTION_ERROR_CODES.contains(code)) {
@@ -458,9 +540,13 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 		if (keys == null) {
 			return;
 		}
+		Set<String> session = sessionLocks.getOrDefault(connection, Set.of());
 		synchronized (keys) {
 			for (String key : keys) {
-				LOCAL_LOCKS.remove(key, connection);
+				// a session lock of the same key stays held
+				if (!session.contains(key)) {
+					LOCAL_LOCKS.remove(key, connection);
+				}
 			}
 		}
 	}

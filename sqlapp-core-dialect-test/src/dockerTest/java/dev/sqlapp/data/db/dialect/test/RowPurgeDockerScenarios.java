@@ -53,8 +53,15 @@ import dev.sqlapp.data.schemas.Table;
  * @param dataSource the database
  * @param directory  a directory for policy and plan files
  * @param upperCase  whether unquoted names are upper case in the catalog
+ * @param policyLines lines added to every policy, such as
+ *                    {@code requireIndex: false} on a database without range
+ *                    indexes
  */
-public record RowPurgeDockerScenarios(DataSource dataSource, Path directory, boolean upperCase) {
+public record RowPurgeDockerScenarios(DataSource dataSource, Path directory, boolean upperCase, String policyLines) {
+
+	public RowPurgeDockerScenarios(DataSource dataSource, Path directory, boolean upperCase) {
+		this(dataSource, directory, upperCase, "");
+	}
 
 	private String name(String name) {
 		return upperCase ? name.toUpperCase(Locale.ROOT) : name;
@@ -158,7 +165,7 @@ public record RowPurgeDockerScenarios(DataSource dataSource, Path directory, boo
 				    retention: { days: 90 }
 				    action: DELETE
 				    batchSize: 4
-				""".formatted(table, name("created_at")) + extra, StandardCharsets.UTF_8);
+				""".formatted(table, name("created_at")) + policyLines + extra, StandardCharsets.UTF_8);
 		return file.toFile();
 	}
 

@@ -1050,6 +1050,10 @@ resolver is unchanged. Absent metadata leaves legacy behavior unchanged. Live
 service capability boundaries, generated-column dependencies and asynchronous
 TTL execution are not verified by local tests.
 
+The row purge of `planMaintenance` and `applyMaintenance` does not support
+Spanner and reports `UNSUPPORTED`: a row deletion policy is Spanner's own
+retention. See the [row purge guide](../docs/gradle-plugin/row-purge.md).
+
 Sources: [TTL management](https://docs.cloud.google.com/spanner/docs/ttl/working-with-ttl)
 and [GoogleSQL DDL](https://docs.cloud.google.com/spanner/docs/reference/standard-sql/data-definition-language).
 ## Change Stream DDL

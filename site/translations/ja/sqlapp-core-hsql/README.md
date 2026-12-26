@@ -8,6 +8,14 @@ factoryはSQLの生成だけを行います。実行、権限、接続、トラ�
 
 HSQLDBのCHECKPOINTは、実行セッションの現在のトランザクションをコミットします。ロールバック可能な状態を保つ必要のある処理内では実行しないでください。他のセッションのコミットやロールバックを待つ場合があります。破棄可能なファイルDBを使ったテストで、HSQLDB 2.7.4のコミット動作を検証しています。
 
+## 行パージ {#row-purge}
+
+HSQLDB 2.4 以降は、`HsqlRowPurgeSupport` と `HsqlMaintenanceSessionSupport` によって行パージ
+（`planMaintenance` と `applyMaintenance` の `rowPurge`）に対応します。`DELETE ... LIMIT ?` で、キーは不要で、`skipLocked` には対応しません。
+実行ロックは JVM の中だけにあります。HSQLDB にはロック待ちのタイムアウトがなく、JDBC の問い合わせタイムアウトもロックを待っている文を終わらせないので、
+バッチはほかのトランザクションが終わるまで待ちます。`HsqlRowPurgeTest` はメモリー上の 2.7.4 で成功しました。
+[行パージのガイド](../docs/gradle-plugin/row-purge.md)を参照してください。
+
 ## sqlapp Transform {#sqlapp-transform}
 
 HSQLDB **2.7以降**は、標準の[モデルコマンドとGradleタスク](../docs/gradle-plugin/migration-models.md)からVIEW、TABLE、INCREMENTALモデルを実行できます。

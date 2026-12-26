@@ -374,4 +374,14 @@ public class Informix extends Dialect {
 	public dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport createPartitionApplySupport() {
 		return new dev.sqlapp.data.db.dialect.informix.partition.InformixPartitionApplySupport();
 	}
+
+	/**
+	 * Row purge by {@code rowid}, or by a key on a fragmented table, with the
+	 * in-JVM run lock of partition maintenance. See
+	 * {@link dev.sqlapp.data.db.dialect.informix.purge.InformixRowPurgeSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
+		return new dev.sqlapp.data.db.dialect.informix.purge.InformixRowPurgeSupport(this);
+	}
 }

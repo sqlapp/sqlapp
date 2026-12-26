@@ -95,18 +95,19 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 		if (tables.isEmpty()) {
 			return List.of();
 		}
+		String targets = targets();
 		Map<String, Object[]> found = new HashMap<>();
 		query(connection,
-				"SELECT n.nspname, c.relname, c.oid, c.relkind::text, c.relhassubclass FROM pg_catalog.pg_class c "
-						+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace " + TARGETS,
+				"SELECT n.nspname, c.relname, c.oid, " + relkindColumn() + ", c.relhassubclass FROM pg_catalog.pg_class c "
+						+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace " + targets,
 				tables, rs -> found.put(key(rs.getString(1), rs.getString(2)),
-						new Object[] { rs.getLong(3), rs.getString(4), rs.getBoolean(5) }));
+						new Object[] { rs.getLong(3), rs.getString(4), bool(rs, 5) }));
 		Map<String, Set<String>> indexes = new HashMap<>();
 		query(connection, "SELECT n.nspname, c.relname, i.relname FROM pg_catalog.pg_index x "
 				+ "JOIN pg_catalog.pg_class c ON c.oid = x.indrelid "
 				+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
 				+ "JOIN pg_catalog.pg_class i ON i.oid = x.indexrelid JOIN pg_catalog.pg_am a ON a.oid = i.relam "
-				+ TARGETS + "WHERE " + rangeIndexCondition() + " AND x.indpred IS NULL AND x.indexprs IS NULL", tables,
+				+ targets + "WHERE " + rangeIndexCondition() + " AND x.indpred IS NULL AND x.indexprs IS NULL", tables,
 				rs -> indexes.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new HashSet<>())
 						.add(rs.getString(3)));
 		boolean parents = connection.getMetaData().getDatabaseMajorVersion() >= 11;
@@ -115,7 +116,7 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 				+ "FROM pg_catalog.pg_constraint k JOIN pg_catalog.pg_class c ON c.oid = k.confrelid "
 				+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
 				+ "JOIN pg_catalog.pg_class r ON r.oid = k.conrelid "
-				+ "JOIN pg_catalog.pg_namespace rn ON rn.oid = r.relnamespace " + TARGETS + "WHERE k.contype = 'f'"
+				+ "JOIN pg_catalog.pg_namespace rn ON rn.oid = r.relnamespace " + targets + "WHERE k.contype = 'f'"
 				// the copies of a foreign key on partitions belong to one key
 				+ (parents ? " AND k.conparentid = 0" : ""), tables, rs -> {
 					ForeignKeyConstraint fk = new ForeignKeyConstraint(rs.getString(3));
@@ -125,16 +126,17 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 					incoming.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>()).add(fk);
 				});
 		Map<String, List<String>> triggers = new HashMap<>();
-		query(connection, "SELECT n.nspname, c.relname, 'trigger ' || t.tgname FROM pg_catalog.pg_trigger t "
+		// no || : it is OR in a MySQL-compatible (B) database of openGauss
+		query(connection, "SELECT n.nspname, c.relname, 'trigger', t.tgname FROM pg_catalog.pg_trigger t "
 				+ "JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid "
-				+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace " + TARGETS
+				+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace " + targets
 				+ "WHERE NOT t.tgisinternal AND (t.tgtype::int & 8) <> 0 "
-				+ "UNION ALL SELECT n.nspname, c.relname, 'rule ' || r.rulename FROM pg_catalog.pg_rewrite r "
+				+ "UNION ALL SELECT n.nspname, c.relname, 'rule', r.rulename FROM pg_catalog.pg_rewrite r "
 				+ "JOIN pg_catalog.pg_class c ON c.oid = r.ev_class "
-				+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace " + TARGETS + "WHERE r.ev_type = '4'",
+				+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace " + targets + "WHERE r.ev_type = '4'",
 				tables, tables,
 				rs -> triggers.computeIfAbsent(key(rs.getString(1), rs.getString(2)), k -> new ArrayList<>())
-						.add(rs.getString(3)));
+						.add(rs.getString(3) + " " + rs.getString(4)));
 		List<Inspection> result = new ArrayList<>();
 		for (Table table : tables) {
 			String key = key(table.getSchemaName(), table.getName());
@@ -162,6 +164,27 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 	}
 
 	/**
+	 * The join of the catalog queries with the requested tables: two text array
+	 * parameters, of schema and table names, matched to {@code n.nspname} and
+	 * {@code c.relname}, followed by a space.
+	 *
+	 * @return an SQL join
+	 */
+	protected String targets() {
+		return TARGETS;
+	}
+
+	/**
+	 * The column of the first catalog query that {@link #kind} reads, an
+	 * expression on {@code pg_class c}.
+	 *
+	 * @return an SQL expression of type text
+	 */
+	protected String relkindColumn() {
+		return "c.relkind::text";
+	}
+
+	/**
 	 * The condition on the index {@code x} ({@code pg_index}) and its access
 	 * method {@code a} that makes an index usable for a range of the expiry
 	 * column: a valid, ready and live B-tree. Partial and expression indexes are
@@ -176,7 +199,8 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 	/**
 	 * The kind of a table from its {@code relkind}.
 	 *
-	 * @param relkind     {@code pg_class.relkind}
+	 * @param relkind     {@code pg_class.relkind}, or the value of
+	 *                    {@link #relkindColumn()}
 	 * @param hasSubclass {@code pg_class.relhassubclass}: the table has, or had,
 	 *                    partitions or inheritance children
 	 * @param issues      the issues of the table, to add to
@@ -262,7 +286,8 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 		} else {
 			sql = "WITH b (o, l) AS (SELECT c.tableoid, c.ctid FROM " + table(plan) + " AS c WHERE " + candidates.sql()
 					+ lock + ") DELETE FROM " + table(plan) + " AS d WHERE d.ctid = ANY (ARRAY(SELECT l FROM b)) "
-					+ "AND (d.tableoid::text || ',' || d.ctid::text) IN (SELECT o::text || ',' || l::text FROM b) AND "
+					+ "AND pg_catalog.concat(d.tableoid::text, ',', d.ctid::text) IN "
+					+ "(SELECT pg_catalog.concat(o::text, ',', l::text) FROM b) AND "
 					+ target.sql();
 		}
 		return new RowPurgeStatement(sql, parameters);
@@ -296,13 +321,13 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 			try (ResultSet rs = statement.executeQuery()) {
 				rs.next();
 				List<String> missing = new ArrayList<>();
-				if (!rs.getBoolean(1)) {
+				if (!bool(rs, 1)) {
 					missing.add("SELECT");
 				}
-				if (!rs.getBoolean(2)) {
+				if (!bool(rs, 2)) {
 					missing.add("DELETE");
 				}
-				if (!rs.getBoolean(3)) {
+				if (!bool(rs, 3)) {
 					missing.add("UPDATE (for FOR UPDATE)");
 				}
 				return missing.isEmpty() ? null
@@ -322,6 +347,16 @@ public class PostgresRowPurgeSupport implements RowPurgeSupport {
 			return FailureKind.CONNECTION;
 		}
 		return RowPurgeSupport.super.classify(e);
+	}
+
+	/**
+	 * Reads a boolean as its text: {@code t} or {@code true}, or {@code 1}, which
+	 * a MySQL-compatible (B) database of openGauss returns and the driver reads
+	 * as {@code false}.
+	 */
+	public static boolean bool(ResultSet rs, int column) throws SQLException {
+		String value = rs.getString(column);
+		return value != null && (value.equals("t") || value.equalsIgnoreCase("true") || value.equals("1"));
 	}
 
 	private static String key(String schema, String table) {

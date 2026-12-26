@@ -155,6 +155,24 @@ public class OpenGauss extends Postgres92 {
 		return new OpenGaussSqlFactoryRegistry(this);
 	}
 
+	/**
+	 * The session operations of row purge: the advisory run lock of PostgreSQL and
+	 * the lock wait settings of openGauss. Partition maintenance stays off.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return new dev.sqlapp.data.db.dialect.opengauss.purge.OpenGaussMaintenanceSessionSupport();
+	}
+
+	/**
+	 * Row purge as on PostgreSQL, in every compatibility mode. See
+	 * {@link dev.sqlapp.data.db.dialect.opengauss.purge.OpenGaussRowPurgeSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
+		return new dev.sqlapp.data.db.dialect.opengauss.purge.OpenGaussRowPurgeSupport(this);
+	}
+
 	@Override
 	public boolean equals(final Object obj) {
 		if (!super.equals(obj)) {

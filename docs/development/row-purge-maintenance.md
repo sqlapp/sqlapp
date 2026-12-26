@@ -1,6 +1,6 @@
 # Row purge maintenance: chunked deletion of expired rows
 
-Status: proposed (2026-12-22).
+Status: partially implemented (initially proposed 2026-12-22).
 
 Implemented for PostgreSQL 10+ and H2 2.x (2026-12-25), as the `rowPurge`
 section of the [unified maintenance](maintenance.md) tasks `planMaintenance`
@@ -122,9 +122,22 @@ commands, and Gradle tasks rather than an extension of
   unique key is required only when the selected dialect strategy needs one.
   Native bounded deletion and supported statement-local row locators may
   operate on keyless tables; locators are never persisted across batches.
-- **Analytical engines with async mutations (ClickHouse, Vertica)**: row-level
-  chunked `DELETE` is an anti-pattern on these engines; use
+- **Analytical engines (ClickHouse, Vertica)**: row-level chunked `DELETE` is
+  an anti-pattern on these engines, whose mutations are asynchronous
+  (ClickHouse) or whose range scans use zone maps rather than indexes
+  (Vertica), so the `requireIndex` check cannot pass honestly; use
   [auto-created partition retention](partition-auto-retention.md) instead.
+  DuckDB is supported although it also scans by zone maps: it is mostly an
+  embedded work database without partitions, where deleting old rows is the
+  only retention, so a policy plans with `requireIndex: false` and a
+  `MISSING_INDEX` warning rather than being refused.
+- **Cloud Spanner**: out of scope. Spanner's own row deletion policy (TTL),
+  which the Schema model already reads, generates and migrates, is its
+  retention mechanism and needs no batching, approval or run lock. Batched
+  deletion would also have to bound mutations per commit, including the rows
+  of interleaved children deleted with their parent, and the emulator allows
+  one read-write transaction at a time, so concurrent runs could not be
+  verified locally.
 
 ---
 
@@ -561,15 +574,21 @@ with representative indexes, data distributions, and execution plans.
 
 | Database | Batch `DELETE` strategy | Session run lock | `skipLocked` |
 |---|---|---|---|
-| **PostgreSQL** (10+, implemented) | Regular tables: `d.ctid = ANY (ARRAY(SELECT c.ctid ... LIMIT ? FOR UPDATE [SKIP LOCKED]))` and the predicate on `d`. Partitioned tables and tables with inheritance children: `WITH b (o, l) AS (SELECT c.tableoid, c.ctid ... FOR UPDATE ...)`, then `d.ctid = ANY (ARRAY(SELECT l FROM b))` and the pair as text `IN (SELECT o::text \|\| ',' \|\| l::text FROM b)`. No key is needed. See the measurements below | `pg_try_advisory_lock(k1, k2)` / `pg_advisory_unlock(k1, k2)` | Supported (`FOR UPDATE SKIP LOCKED`) |
+| **PostgreSQL** (10+, implemented) | Regular tables: `d.ctid = ANY (ARRAY(SELECT c.ctid ... LIMIT ? FOR UPDATE [SKIP LOCKED]))` and the predicate on `d`. Partitioned tables and tables with inheritance children: `WITH b (o, l) AS (SELECT c.tableoid, c.ctid ... FOR UPDATE ...)`, then `d.ctid = ANY (ARRAY(SELECT l FROM b))` and the pair as text, `concat(d.tableoid::text, ',', d.ctid::text) IN (SELECT concat(o::text, ',', l::text) FROM b)` (not `\|\|`, which is `OR` in a MySQL-compatible openGauss database). No key is needed. See the measurements below | `pg_try_advisory_lock(k1, k2)` / `pg_advisory_unlock(k1, k2)` | Supported (`FOR UPDATE SKIP LOCKED`) |
 | **MySQL** (8.0+, implemented) / **MariaDB** (10.5+, implemented) | `DELETE FROM db.t WHERE <pred> LIMIT ?` on InnoDB tables; logging prerequisites below apply; verified on MySQL 8.4 and MariaDB 10.5 and 11.4 | `GET_LOCK(name, 0)` / `RELEASE_LOCK(name)`, shared with partition maintenance | Not supported in v1 (`UNSUPPORTED_OPTION`); the two-step strategy below is deferred |
 | **SQL Server** (2016 SP1+, implemented) | `DELETE TOP (?) FROM s.t WHERE <pred>`; `skipLocked` is refused, see below; verified on SQL Server 2017 and 2022 | `sp_getapplock(..., @LockOwner='Session', @LockTimeout=0)` / `sp_releaseapplock` | Not supported (`UNSUPPORTED_OPTION`): `READPAST` skips only the locks of the index read |
 | **Oracle** (18c dialect+, implemented) | `DELETE FROM s.t WHERE <pred> AND ROWNUM <= ?`; verified on Oracle 18c XE and 23ai, including concurrent updates | `DBMS_LOCK` when executable, otherwise in-JVM cooperative lock with `IN_JVM_RUN_LOCK`; shared with partition maintenance | Deferred (requires `SELECT ... FOR UPDATE SKIP LOCKED` cursor) |
 | **Db2 LUW** (11.5+, implemented) | Searched `DELETE FROM s.t WHERE <pred> FETCH FIRST CAST(? AS INTEGER) ROWS ONLY`; verified on Db2 11.5 and 12.1 | `DBMS_LOCK` on Db2 12+, otherwise in-JVM cooperative lock with `IN_JVM_RUN_LOCK`; shared with partition maintenance | Not supported in v1 (`UNSUPPORTED_OPTION`) |
 | **SAP HANA** (2.0+, implemented) | `DELETE FROM s.t WHERE k IN (SELECT k FROM s.t WHERE <pred> LIMIT ?) AND <pred>`; needs a unique key; verified on SAP HANA express 2.0, including concurrent updates | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`; shared with partition maintenance | Not supported in v1 (`UNSUPPORTED_OPTION`) |
-| **Informix** | Not supported (`createRowPurgeSupport()` returns `null`): its `DELETE` has no row limit, `FIRST` is rejected in an `IN` subquery (error -944), and a temporary-table strategy needs two statements per batch | — | — |
+| **Informix** (14.10, implemented) | Not fragmented: `DELETE FROM t WHERE rowid IN (SELECT x.r FROM (SELECT FIRST ? c.rowid AS r FROM t AS c WHERE <pred c>) AS x) AND <pred>` (`informix-rowid-first`), no key needed. Fragmented (no `rowid`): the same by a unique key (`informix-key-first`). `FIRST` is accepted only in the derived table (error -944 in an `IN` subquery); verified on 14.10.FC9W1DE | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`, shared with partition maintenance | Not supported (`UNSUPPORTED_OPTION`) |
+| **openGauss** (5.0+, PG, A, B and C compatibility, implemented) | The PostgreSQL `ctid` strategies, with the `ROWS FROM` of the catalog query replaced by `unnest` and `relkind` read with `parttype`; only valid `btree` / `ubtree` indexes count; verified on 5.0.0, 6.0.0 and 7.0.0-RC3 (B and C on 7.0.0-RC3). The shared SQL concatenates with `concat()`, not `\|\|`, which is `OR` in B, and reads booleans as text, since B returns `1` | `pg_try_advisory_lock(k1, k2)`, shared with partition maintenance | Supported (`FOR UPDATE SKIP LOCKED`); `lockwait_timeout` and `update_lockwait_timeout` end lock waits (`YY003`) |
+| **Firebird** (4.0+, implemented) | `DELETE FROM t WHERE <pred> ROWS ?` (`firebird-delete-rows`); persistent tables only; verified on 4.0 and 5.0. Firebird 3.0 not supported: no time zone for the clock check and no statement timeout | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`; `lockTimeout` is `isc_tpb_lock_timeout` | Not supported (`UNSUPPORTED_OPTION`) |
 | **H2** (test/embedded, implemented) | `DELETE FROM s.t WHERE <pred> FETCH FIRST ? ROWS ONLY` | In-JVM cooperative lock | Not supported (`UNSUPPORTED_OPTION` if enabled) |
-| **ClickHouse / Vertica** | Not supported (`UNSUPPORTED`) | — | — |
+| **HSQLDB** (2.4+, embedded, implemented) | `DELETE FROM s.t WHERE <pred> LIMIT ?` (`hsqldb-delete-limit`); verified on 2.7.4. No lock wait timeout, and the query timeout does not end a lock wait | In-JVM cooperative lock with `IN_JVM_RUN_LOCK` | Not supported (`UNSUPPORTED_OPTION`) |
+| **SQLite** (3.37+, embedded, implemented) | `DELETE FROM s.t WHERE rowid IN (SELECT rowid FROM s.t WHERE <pred> LIMIT ?) AND <pred>` (`sqlite-rowid-in`); `WITHOUT ROWID` tables by primary key (`sqlite-key-in`); the cutoff is compared as `date(?)` / `datetime(?)` against ISO-8601 text, and as Unix seconds or epoch milliseconds (`RowPurgeStatement.EpochCutoff`, in the policy time zone) against an integer; verified with sqlite-jdbc 3.53 | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`; `PRAGMA busy_timeout` is the shorter of the two timeouts | Not supported (`UNSUPPORTED_OPTION`): a write locks the database |
+| **DuckDB** (2.0, embedded, implemented) | `DELETE FROM s.t WHERE rowid IN (SELECT rowid FROM s.t WHERE <pred> LIMIT ?) AND <pred>` (`duckdb-rowid-in`); no range index (zone maps), so `requireIndex: false`; verified with duckdb_jdbc 2.0.0.1 | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`; a DuckDB file has one writing process | Not supported; DuckDB does not wait: a conflicting write fails at once and is retried as `LOCK_TIMEOUT`, but DuckDB finds the conflict only for a change to an indexed column, so an uncommitted change to another column is lost with the row (`CONCURRENT_UPDATE_UNDETECTED` warning); `statementTimeout` is the JDBC query timeout |
+| **ClickHouse / Vertica** | Not supported (`UNSUPPORTED`): see the analytical engines above | — | — |
+| **Cloud Spanner** | Out of scope (`UNSUPPORTED`): use a row deletion policy (TTL); see above | — | — |
 | **Aurora MySQL** (3.x / 8.4, assumed) | Inherits the MySQL strategy unchanged, on the assumption that Aurora behaves as MySQL; not verified on Aurora, see the [module README](../../sqlapp-core-aurora-mysql/README.md#partition-maintenance-and-row-purge-assumed-mysql-behavior) | As MySQL; the lock belongs to the connected instance | As MySQL |
 | **CockroachDB** (24.3 / 25.4, implemented) | `DELETE FROM s.t WHERE <pred> LIMIT ?` (`cockroach-delete-limit`); no key needed; hash-sharded indexes do not count; verified on 24.3.39 and 25.4.24 | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`: the advisory locks of CockroachDB exclude nothing | Not supported (`UNSUPPORTED_OPTION`) |
 | **YugabyteDB** (YSQL 15, implemented) | No `ctid`: `DELETE ... AS d WHERE (d.k...) IN (SELECT c.k... ... LIMIT ? FOR UPDATE OF c [SKIP LOCKED])` and the predicate on `d`, by a non-deferrable unique key (`yugabyte-key-for-update`); partitioned tables by their primary key; tables with inheritance children refused; only `lsm` indexes without `HASH` columns count; verified on 2026.1.2.0. YSQL 11 not supported | `pg_try_advisory_lock(k1, k2)`, shared with partition maintenance, without its DDL-transaction check | Supported (`FOR UPDATE SKIP LOCKED`); `lock_timeout` does not end a row-lock wait, `statementTimeout` does |
@@ -814,11 +833,18 @@ replica, virtual and temporal tables are `UNSUPPORTED`. The run lock is
 in-JVM only, as for partition maintenance, and `lockTimeout` is
 `SET TRANSACTION LOCK WAIT TIMEOUT`, set for each batch.
 
-Informix is not supported: `DELETE` has no row limit, `FIRST` and `LIMIT` are
-not allowed in an `IN` subquery (error -944), and a subquery on the table being
-deleted from is restricted (error -360). The documented workaround, selecting
-candidates into a temporary table, needs two statements per batch, which the
-shared applier does not run.
+Informix `DELETE` has no row limit, and `FIRST` and `LIMIT` are not allowed
+directly in an `IN` subquery (error -944). They are allowed in a derived table
+inside it, so a batch selects `FIRST ?` row locators or keys in a derived table
+and deletes the rows whose locator is in it, checking the predicate again on
+each deleted row. A fragmented table has no `rowid` (error -857) and uses its
+unique key instead. The JDBC query timeout (-80505) ends a statement only after
+its lock wait, so `SET LOCK MODE TO WAIT` is set to the shorter of `lockTimeout`
+and `statementTimeout`; this also bounds the lock waits of partition
+maintenance. A key of two or more columns needed a fix of the shared JDBC
+primary key reader: the Informix driver numbers `KEY_SEQ` with gaps, which left
+an empty column in the key ("Conflicting Informix key columns"); the columns
+are now ordered by `KEY_SEQ` without gaps.
 
 ### Handling `skipLocked: true` without infinite loops
 

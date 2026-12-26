@@ -212,6 +212,22 @@ These follow from DuckDB itself; unsupported requests fail with
   not reclaim space in DuckDB; `FORCE CHECKPOINT` aborts running transactions).
 - `COMMENT ON SCHEMA` is not supported by DuckDB.
 
+## Row purge
+
+DuckDB supports row purge (`rowPurge` of `planMaintenance` and
+`applyMaintenance`) through `DuckDbRowPurgeSupport` and
+`DuckDbMaintenanceSessionSupport`. A batch deletes by `rowid` through a
+subquery with `LIMIT ?`, so no key is needed. DuckDB scans a range with zone
+maps and never with an index, so a policy needs `requireIndex: false`. DuckDB
+does not wait for a lock: a write that conflicts with another transaction
+fails at once and is retried as a lock timeout. DuckDB finds that conflict only
+for a change to an indexed column, so an uncommitted change to another column
+is lost with the row; each plan warns with `CONCURRENT_UPDATE_UNDETECTED`.
+`statementTimeout` is the JDBC query timeout. The run lock is kept in the JVM. `DuckDbRowPurgeTest` in
+`sqlapp-core-dialect-test` passed with duckdb_jdbc 2.0.0.1 on a database file;
+older engines were not run. See the
+[row purge guide](../docs/gradle-plugin/row-purge.md).
+
 ## Tests
 
 All module tests use in-process DuckDB (`jdbc:duckdb:`) or no database; no
