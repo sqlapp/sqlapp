@@ -231,13 +231,14 @@ class TransferDatabaseTaskTest extends AbstractTaskTest {
 		new File(testProjectDir,'settings.gradle').text = "rootProject.name='direct-transfer-test'\n"
 		new File(testProjectDir,'transfer.yaml').text = 'formatVersion: 1\nsource: from\ntarget: to\ntables: [ITEMS]\nschemaMode: REQUIRE_EXISTING\nchunkSize: 1\n'.replace('REQUIRE_EXISTING',createMissing?'CREATE_MISSING':'REQUIRE_EXISTING')
 		if (createMissing) new File(testProjectDir,'transfer.yaml').append('insertMethod: JDBC_BATCH\n')
+		// Select the fixture driver explicitly for isolated TestKit class loaders.
 		new File(testProjectDir,'build.gradle').text = """plugins { id 'dev.sqlapp.db' }
 tasks.named('transferDatabase') {
  configurationFile.set(layout.projectDirectory.file('transfer.yaml'))
  allowExecution.set(providers.gradleProperty('execute').map { it.toBoolean() }.orElse(false))
  expectedConfigurationFingerprint.set(providers.gradleProperty('pin'))
- sourceDataSource { jdbcUrl.set('${sourceUrl}'); username.set('SA'); password.set('') }
- dataSource { jdbcUrl.set('${targetUrl}'); username.set('SA'); password.set('') }
+ sourceDataSource { driverClassName.set('org.hsqldb.jdbc.JDBCDriver'); jdbcUrl.set('${sourceUrl}'); username.set('SA'); password.set('') }
+ dataSource { driverClassName.set('org.hsqldb.jdbc.JDBCDriver'); jdbcUrl.set('${targetUrl}'); username.set('SA'); password.set('') }
  doLast { file('review-pin.txt').text = internalCommand().review.prepared().job().fingerprint() }
 }
 """
