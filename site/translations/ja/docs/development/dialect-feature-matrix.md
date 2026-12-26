@@ -43,7 +43,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 29 | 5 | 5 | 11 | 0 |
 | TiDB | 27 | 8 | 0 | 15 | 0 |
-| OceanBase (MySQL) | 25 | 6 | 9 | 10 | 0 |
+| OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
 | Informix | 34 | 1 | 6 | 8 | 1 |
 | SAP ASE | 19 | 5 | 19 | 7 | 0 |
@@ -121,7 +121,7 @@ HiRDB の PK / UNIQUE が `Partial` なのは、汎用の `UNIQUE` 表制約が 
 | Aurora MySQL | OK | N/A | OK | OK | OK | N/A | N/A | N/A | N/A | N/A |
 | MariaDB | OK | N/A | OK | OK | OK | OK | N/A | N/A | N/A | N/A |
 | TiDB | OK | N/A | N/A | N/A | N/A | OK | N/A | N/A | N/A | N/A |
-| OceanBase (MySQL) | OK | TODO | OK | OK | OK | OK | N/A | N/A | N/A | N/A |
+| OceanBase (MySQL) | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A | N/A |
 | SAP HANA | OK | N/A | OK | OK | OK | OK | N/A | OK | N/A | N/A |
 | Informix | OK | N/A | OK | OK | OK | OK | N/A | OK | N/A | N/A |
 | SAP ASE | OK | TODO | OK | OK | OK | N/A | Read | N/A | TODO | N/A |
@@ -201,7 +201,7 @@ PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDU
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
 | MariaDB | Read | TODO | Read | Read | Read | Gen | N/A | OK |
 | TiDB | Partial | OK | Read | OK | Partial | N/A | N/A | OK |
-| OceanBase (MySQL) | Read | Read | Read | Read | Read | Gen | N/A | OK |
+| OceanBase (MySQL) | OK | OK | Read | OK | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK |
 | Informix | OK | OK | OK | OK | OK | OK | Read | OK |
 | SAP ASE | Read | Read | Read | TODO | TODO | TODO | Read | OK |
@@ -219,7 +219,7 @@ PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDU
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
-PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の `CREATE` 文と `ALTER` 文は、カタログ全体の SQL には含めず、それぞれのオブジェクトから生成します。[モジュールの README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces)を参照してください。派生製品もこれらのファクトリを継承します。`OK` は製品側で確認したもので、ほかは `Read` のままです。Aurora MySQL、MariaDB、OceanBase のルーチン権限が `Gen` なのは、継承した MySQL の生成処理だけがあり、リーダーがないためです。
+PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の `CREATE` 文と `ALTER` 文は、カタログ全体の SQL には含めず、それぞれのオブジェクトから生成します。[モジュールの README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces)を参照してください。派生製品もこれらのファクトリを継承します。`OK` は製品側で確認したもので、ほかは `Read` のままです。Aurora MySQL と MariaDB のルーチン権限が `Gen` なのは、継承した MySQL の生成処理だけがあり、リーダーがないためです。
 
 ## データ転送と Transform {#data-transfer-and-transform}
 
@@ -241,7 +241,7 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 | Aurora MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | MariaDB | OK | OK | OK | TODO | OK | TODO | OK | OK |
 | TiDB | OK | OK | OK | OK | OK | Partial | OK | OK |
-| OceanBase (MySQL) | TODO | OK | OK | TODO | OK | TODO | OK | OK |
+| OceanBase (MySQL) | TODO | OK | OK | OK | OK | TODO | OK | OK |
 | SAP HANA | OK | OK | OK | OK | TODO | TODO | OK | OK |
 | Informix | OK | OK | OK | OK | TODO | OK | OK | OK |
 | SAP ASE | OK | OK | OK | N/A | TODO | TODO | OK | OK |
@@ -283,7 +283,7 @@ TiDB はロールの作成・削除と所属の付与に対応します。ロー
 | Aurora MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | MariaDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
-| OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | TODO |
+| OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | TODO |
 | Informix | OK | OK | OK | N/A | OK | — | OK | TODO | TODO |
 | SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |

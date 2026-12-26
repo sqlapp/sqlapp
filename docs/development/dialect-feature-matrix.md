@@ -43,7 +43,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 29 | 5 | 5 | 11 | 0 |
 | TiDB | 27 | 8 | 0 | 15 | 0 |
-| OceanBase (MySQL) | 25 | 6 | 9 | 10 | 0 |
+| OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
 | Informix | 34 | 1 | 6 | 8 | 1 |
 | SAP ASE | 19 | 5 | 19 | 7 | 0 |
@@ -121,7 +121,7 @@ HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table cons
 | Aurora MySQL | OK | N/A | OK | OK | OK | N/A | N/A | N/A | N/A | N/A |
 | MariaDB | OK | N/A | OK | OK | OK | OK | N/A | N/A | N/A | N/A |
 | TiDB | OK | N/A | N/A | N/A | N/A | OK | N/A | N/A | N/A | N/A |
-| OceanBase (MySQL) | OK | TODO | OK | OK | OK | OK | N/A | N/A | N/A | N/A |
+| OceanBase (MySQL) | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A | N/A |
 | SAP HANA | OK | N/A | OK | OK | OK | OK | N/A | OK | N/A | N/A |
 | Informix | OK | N/A | OK | OK | OK | OK | N/A | OK | N/A | N/A |
 | SAP ASE | OK | TODO | OK | OK | OK | N/A | Read | N/A | TODO | N/A |
@@ -201,7 +201,7 @@ PostgreSQL procedures are read and generated through the `Function` model (`ROUT
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
 | MariaDB | Read | TODO | Read | Read | Read | Gen | N/A | OK |
 | TiDB | Partial | OK | Read | OK | Partial | N/A | N/A | OK |
-| OceanBase (MySQL) | Read | Read | Read | Read | Read | Gen | N/A | OK |
+| OceanBase (MySQL) | OK | OK | Read | OK | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK |
 | Informix | OK | OK | OK | OK | OK | OK | Read | OK |
 | SAP ASE | Read | Read | Read | TODO | TODO | TODO | Read | OK |
@@ -219,7 +219,7 @@ PostgreSQL procedures are read and generated through the `Function` model (`ROUT
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
-On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of roles, users and tablespaces are generated from the objects themselves, not by the SQL of a whole catalog; see the [module README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces). The derived products inherit these factories; `OK` marks the ones confirmed on the product, and the others keep `Read`. `Gen` for Aurora MySQL, MariaDB and OceanBase routine privileges means that the inherited MySQL generator exists without a reader.
+On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of roles, users and tablespaces are generated from the objects themselves, not by the SQL of a whole catalog; see the [module README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces). The derived products inherit these factories; `OK` marks the ones confirmed on the product, and the others keep `Read`. `Gen` for Aurora MySQL and MariaDB routine privileges means that the inherited MySQL generator exists without a reader.
 
 ## Data transfer and Transform
 
@@ -241,7 +241,7 @@ On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of rol
 | Aurora MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | MariaDB | OK | OK | OK | TODO | OK | TODO | OK | OK |
 | TiDB | OK | OK | OK | OK | OK | Partial | OK | OK |
-| OceanBase (MySQL) | TODO | OK | OK | TODO | OK | TODO | OK | OK |
+| OceanBase (MySQL) | TODO | OK | OK | OK | OK | TODO | OK | OK |
 | SAP HANA | OK | OK | OK | OK | TODO | TODO | OK | OK |
 | Informix | OK | OK | OK | OK | TODO | OK | OK | OK |
 | SAP ASE | OK | OK | OK | N/A | TODO | TODO | OK | OK |
@@ -283,7 +283,7 @@ TiDB role creation/deletion and membership grants are implemented; role discover
 | Aurora MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | MariaDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
-| OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | TODO |
+| OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | TODO |
 | Informix | OK | OK | OK | N/A | OK | — | OK | TODO | TODO |
 | SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |

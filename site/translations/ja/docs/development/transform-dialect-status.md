@@ -73,7 +73,7 @@
 | **Oracle** | `AUTO` / `DELETE` のみ | あり（秒単位、既定 3s） | テーブルロック待機秒設定 | なし | なし | なし / なし | なし | なし |
 | **MySQL** | `AUTO` / `DELETE` のみ | あり（秒単位の整数、既定 3s） | `GET_LOCK` + `innodb_lock_wait_timeout` / `lock_wait_timeout` | あり（8.4。非トランザクション DDL） | あり（8.4。ステップ単位 InnoDB Tx） | なし / なし | なし | なし |
 | **Aurora MySQL** | `AUTO` / `DELETE` のみ（仮定） | あり（秒単位の整数、既定 3s。仮定） | `GET_LOCK` + `innodb_lock_wait_timeout` / `lock_wait_timeout`（仮定） | あり（MySQL 互換を仮定。AWS Aurora 未検証） | あり（MySQL 互換を仮定。ステップ単位 InnoDB Tx。AWS Aurora 未検証） | なし / なし | なし | なし |
-| **OceanBase MySQL** | 既定のみ | なし | モデル単位公開 | なし | なし | なし / なし | なし | なし |
+| **OceanBase MySQL** | `AUTO` / `DELETE` のみ | あり（整数秒、既定 3 秒） | `GET_LOCK` + `ob_trx_lock_timeout`（マイクロ秒） | あり（4.3+、非トランザクション DDL） | あり（4.3+、ステップ単位 DML tx） | なし / なし | なし | なし |
 | **TiDB** | `AUTO` / `DELETE` のみ | あり（整数秒、1〜3600、既定3秒） | クラスター共通の `GET_LOCK` + `innodb_lock_wait_timeout`。悲観的セッション | あり（非トランザクショナル DDL。既存ビューを保持・検証） | あり（ステップ単位の DML トランザクション） | なし / なし | なし | なし |
 | **MariaDB** | 既定のみ | なし | モデル単位公開 | なし | なし | なし / なし | なし | なし |
 | **DuckDB** | 既定のみ | なし | 単一トランザクション | あり（確認のみ。出力は常に作り直す） | あり（1.0–2.0。セーブポイントなし） | なし / なし | なし | あり |

@@ -342,7 +342,18 @@ MySQL Connector/JとOceanBase Connector/J(`com.oceanbase:oceanbase-client`)の�
   キャッシュ境界(`LAST_NUMBER`)で、再作成したシーケンスは値を重複させませんが、最大で1キャッシュ分
   飛ぶことがあります。生成は`CREATE SEQUENCE IF NOT EXISTS`と`ALTER SEQUENCE ... RESTART START WITH n`
   を使い、OceanBaseが黙って丸めるBIGINT範囲外の値は拒否します。次の値は`seq.NEXTVAL`で、列の
-  `DEFAULT`には使えません。
+  `DEFAULT`には使えません。再帰CTEによるバッチ払い出し(`SqlType.SEQUENCE_NEXT_VALUES`)と、
+  `OceanBaseMySqlGeneratedKeyCounterProvider`による転送後カウンタ同期にも対応します。
+- **マテリアライズドビュー(4.3以降)。** `OceanBaseMySqlMviewReader`が`oceanbase.DBA_MVIEWS`を
+  1クエリで読み取り(権限不足時は警告を出してスキップ)、`OceanBaseMySqlCreateMviewFactory`が
+  `CREATE MATERIALIZED VIEW`(リフレッシュ設定・`ENABLE QUERY REWRITE`対応)を生成します。4.2では非対応です。
+- **セキュリティ(ロール・権限)。** MySQL 8.0互換のカタログ読取りおよび`Role`・`RoleMember`・
+  `SchemaPrivilege`・`ObjectPrivilege`・`ColumnPrivilege`・`UserPrivilege`・`RoutinePrivilege`の
+  `CREATE`/`DROP`/`GRANT`/`REVOKE`生成に対応しています。
+- **スロークエリレポート。** `OceanBaseMySqlSlowQueryReader`が`oceanbase.GV$OB_SQL_AUDIT`を
+  現在DBの`SQL_ID`単位で集計(ソース`OB_SQL_AUDIT`)し、SQLリテラルをマスクして出力します。
+  インメモリリングバッファのためレポートは未完了(`complete=false`)として理由を記録します。
+  `enable_sql_audit = true`と`oceanbase.GV$OB_SQL_AUDIT`のSELECT権限が必要です。
 - **ストレージオプション。** `COMPRESSION`、`BLOCK_SIZE`、`TABLEGROUP`、`TABLE_MODE`、`DUPLICATE_SCOPE`、
   4.3以降の`WITH COLUMN GROUP`と`ORGANIZATION HEAP`を、OceanBase既定値と異なる場合だけ`OB_`で始まる
   specificsとして保持します。`INFORMATION_SCHEMA`には無く、テーブルごとの`SHOW CREATE TABLE`を避けるため、
@@ -352,8 +363,10 @@ MySQL Connector/JとOceanBase Connector/J(`com.oceanbase:oceanbase-client`)の�
   ORGANIZATIONの変更は失敗します。
 - **Transform(4.3以降)。** MySQL系のExecutorに、照合順序`utf8mb4_0900_bin`、`ENGINE=`句なし、
   `SECURITY_TYPE`が`NONE`の管理ビュー、`INFORMATION_SCHEMA.COLUMNS`によるビュー列比較を
-  組み合わせています。テナント既定の`sql_mode`には必要なモードが不足し検証で拒否されるため、
-  セッションで`STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION`
+  組み合わせています。実行制御(`AUTO`/`DELETE`、`GET_LOCK`実行ロック、マイクロ秒単位の
+  `ob_trx_lock_timeout`)、構造リビルド、ツリーステップにも対応します。テナント既定の`sql_mode`には
+  必要なモードが不足し検証で拒否されるため、セッションで
+  `STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION`
   を設定してください。
 - **パーティション保守・行パージ。** OceanBase 4.2以降で`planMaintenance` / `applyMaintenance`に
   対応しています。パーティション保守は`RANGE` / `RANGE COLUMNS`の先行作成(`ADD PARTITION`)と

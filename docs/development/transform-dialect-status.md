@@ -72,7 +72,7 @@ SPI references:
 | **Oracle** | `AUTO` / `DELETE` only | Yes (whole seconds, default 3s) | Table lock wait timeout | No | No | No / No | No | No |
 | **MySQL** | `AUTO` / `DELETE` only | Yes (whole seconds, default 3s) | `GET_LOCK` + `innodb_lock_wait_timeout` / `lock_wait_timeout` | Yes (8.4; non-transactional DDL) | Yes (8.4; per-step InnoDB tx) | No / No | No | No |
 | **Aurora MySQL** | `AUTO` / `DELETE` only (assumed) | Yes (whole seconds, default 3s; assumed) | `GET_LOCK` + `innodb_lock_wait_timeout` / `lock_wait_timeout` (assumed) | Yes (assumed MySQL; unverified on AWS Aurora) | Yes (assumed MySQL; per-step InnoDB tx; unverified on AWS Aurora) | No / No | No | No |
-| **OceanBase MySQL** | Default only | No | Per-model publication | No | No | No / No | No | No |
+| **OceanBase MySQL** | `AUTO` / `DELETE` only | Yes (whole seconds, default 3s) | `GET_LOCK` + `ob_trx_lock_timeout` (microseconds) | Yes (4.3+; non-transactional DDL) | Yes (4.3+; per-step DML tx) | No / No | No | No |
 | **TiDB** | `AUTO` / `DELETE` only | Yes (whole seconds, 1–3600, default 3s) | Cluster-wide `GET_LOCK` + `innodb_lock_wait_timeout`; pessimistic session | Yes (nontransactional DDL; retains and validates existing views) | Yes (per-step DML transaction) | No / No | No | No |
 | **MariaDB** | Default only | No | Per-model publication | No | No | No / No | No | No |
 | **DuckDB** | Default only | No | Single transaction | Yes (review; outputs are always recreated) | Yes (1.0–2.0; no savepoint) | No / No | No | Yes |
