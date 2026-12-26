@@ -27,15 +27,21 @@ public record MigrationTargetMapping(String format, int version, String sourceFi
 	}
 
 	public record ColumnMapping(String sourceColumn, String targetColumn, String targetType, Boolean nullable,
-			Boolean identity, String defaultExpression, String conversion) {
+			Boolean identity, String defaultExpression, String conversion, String copyType) {
+		public ColumnMapping(final String sourceColumn, final String targetColumn, final String targetType,
+				final Boolean nullable, final Boolean identity, final String defaultExpression,
+				final String conversion) {
+			this(sourceColumn, targetColumn, targetType, nullable, identity, defaultExpression, conversion, null);
+		}
+
 		public ColumnMapping(final String sourceColumn, final String targetColumn, final String targetType,
 				final Boolean nullable, final Boolean identity, final String conversion) {
-			this(sourceColumn, targetColumn, targetType, nullable, identity, null, conversion);
+			this(sourceColumn, targetColumn, targetType, nullable, identity, null, conversion, null);
 		}
 
 		public ColumnMapping(final String sourceColumn, final String targetColumn, final String targetType,
 				final Boolean nullable, final String conversion) {
-			this(sourceColumn, targetColumn, targetType, nullable, null, null, conversion);
+			this(sourceColumn, targetColumn, targetType, nullable, null, null, conversion, null);
 		}
 	}
 }

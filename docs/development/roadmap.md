@@ -172,47 +172,32 @@ covered by their dedicated roadmap sections above.
 
 ## Type-changing conversions in assessment mappings
 
-Assessment mapping `conversion` values are MVEL expressions applied by the
-generated Access initial-load job. The expression result is currently stored
-through the Schema XML source column type before the target JDBC driver converts
-it to `targetType`, so a conversion whose result has a different type (for
-example, an integer code converted to text) can fail or lose precision while
-copying. Transfer mappings already avoid this with a dialect-independent column
-`type` that becomes the bulk task's `columnTypes`.
-
-`targetType` is product-specific DDL text such as `VARCHAR2(200 CHAR)` or
-`NVARCHAR(50)` and cannot be mapped reliably to a sqlapp DataType in general.
-Before implementation, choose between an explicit optional copy type on the
-assessment column mapping (for example `copyType: VARCHAR(200)`) and deriving the
-DataType from `targetType` through the target dialect, with a clear error when
-the derivation is ambiguous. Either way, the generated job must emit
-`columnTypes`, keep key columns in their source type, include the copy type in the
-mapping fingerprint and coverage report, and test a type-changing conversion end
-to end through copy and verification.
+Assessment column mappings now support an optional dialect-independent
+`copyType` (for example `copyType: VARCHAR(200)` or `DECIMAL(12,2)`), parsed
+with `BulkMigrationColumnType`. When `conversion` produces a value of a
+different type from the source column, `GenerateAccessBulkMigrationJobConfigurationCommand`
+emits `columnTypes` on the generated bulk task and validates conversions against
+the projected copy type. Primary-key columns reject `copyType` changes so
+resumable keyset reads retain their source key type. `copyType` is part of the
+mapping file fingerprint, is reported as a `migration.mapping.copy-type-change`
+finding in the coverage report, and is displayed in the HTML assessment report.
 
 ## Tree-level value verification for copy sessions
 
-`JdbcTreeDataCopySession` verifies only row counts (`verifyCounts`). Comparing the
-copied values tree by tree, by projecting each source tree through the column
-mapping and comparing it with the target tree, is deferred because:
+`JdbcTreeDataValueVerifier` (and `JdbcTreeDataCopySession.createValueVerifier`)
+now provides tree-level value verification by reading source and target trees
+with explicit SELECT SQLs (or default generated SELECTs), projecting source
+rows through `JdbcTreeDataColumnMapping`, matching roots by primary or natural
+key, comparing child rows as multisets per root (automatically excluding
+generated identity and foreign-key columns by default), and normalizing values
+to the target column type (`DECIMAL` scale, `CHAR` trailing padding, temporal
+precision, and binary arrays).
 
-- the source tree must be read again with the session's free-form SQL, and source
-  changes after the copy produce false mismatches; with the default `none()`
-  restart the copied source roots no longer exist;
-- the target tree needs its own SELECTs that follow generated keys and foreign
-  keys, which the copy session does not build today;
-- child rows have no guaranteed natural key, so rows must be matched as a
-  multiset of values without generated keys and foreign keys;
-- cross-database type differences (timestamp precision, DECIMAL scale, CHAR
-  padding) need normalization by the target column type, or every difference
-  becomes a false mismatch.
-
-A cheaper follow-up is to record, in the target transaction with the checkpoint,
-the source root key to target root key mapping plus a hash of the values written
-per root (after type conversion, without generated keys and foreign keys), and to
-verify later by reading only the target. That detects lost, duplicated, truncated
-or later modified rows, also with `none()`, but not wrong conversion rules, which
-remain the job of mapping tests and sampled checks.
+This covers non-destructive source reads such as `checkpoint` restart or a
+quiescent source snapshot. Post-copy verification when the default `none()`
+restart deletes copied source rows (recording source-to-target root key
+mappings and post-conversion row hashes in the target checkpoint transaction)
+remains deferred.
 
 ## Data use case domains
 
@@ -626,7 +611,8 @@ objects with XML round-trip tests.
 
 `cobolSchemaImport` and `extractCobolCsv` cover fixed and variable (RDW, BDW)
 records, IBM code sets through JDK charsets, table-driven code sets such as
-Fujitsu JEF, and header/detail records. Not yet done:
+Fujitsu JEF, header/detail records, and `NUMBERED_COLUMNS` contracts
+(1NF-normalized OCCURS). Not yet done:
 
 - spanned records (RECFM=VS/VBS) and OCCURS DEPENDING ON that is not the last
   item of a record (IBM complex ODO);
@@ -634,7 +620,6 @@ Fujitsu JEF, and header/detail records. Not yet done:
   OCCURS;
 - detail records that carry their header's key themselves, linked by those
   fields instead of by file order;
-- `NUMBERED_COLUMNS` contracts (1NF-normalized OCCURS) in `extractCobolCsv`;
 - shipped Fujitsu JEF tables, which must come from the user's environment
   (IBM CCSID 1390/1399 are not in the JDK but work through ICU4J's
   `icu4j-charset`, as `x-IBM1390`/`x-IBM1399`);

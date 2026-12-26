@@ -409,6 +409,102 @@ class CobolCsvExtractCommandTest {
 		assertEquals(0.5, CobolFieldDecoder.hexadecimalFloat(0x4080000000000000L, 8));
 	}
 
+	@Test
+	void extractsNumberedColumnsOccurrenceContract() throws Exception {
+		String copybook = """
+				       01  CONTACT-REC.
+				           05  CUST-ID       PIC X(4).
+				           05  PHONE-1       PIC X(5).
+				           05  PHONE-2       PIC X(5).
+				           05  PHONE-3       PIC X(5).
+				""";
+		File source = new File(directory, "contact.cpy");
+		Files.writeString(source.toPath(), copybook);
+		File importConfig = new File(directory, "contact-import.yaml");
+		Files.writeString(importConfig.toPath(), """
+				formatVersion: 1
+				schemaName: HOST
+				records:
+				  - name: CONTACT-REC
+				    tableName: CONTACT
+				    primaryKey: [CUST-ID]
+				""");
+		CobolSchemaImportCommand importer = new CobolSchemaImportCommand();
+		importer.setTargetFile(source);
+		importer.setConfigurationFile(importConfig);
+		importer.setOutputDirectory(directory);
+		importer.run();
+
+		// Add a 1NF-normalized child table using numbered columns (PHONE_1..PHONE_3) to the generated mapping.
+		File mappingFile = new File(directory, "contact-legacy-migration.yaml");
+		var mappingIO = new dev.sqlapp.data.db.command.migration.legacy.LegacyMigrationMappingIO();
+		var mapping = mappingIO.read(mappingFile);
+		var parentTable = mapping.getTables().getFirst();
+		var childTable = new dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.TableMapping();
+		childTable.setId("table-host-contact-phones");
+		childTable.getSource().setPath("CONTACT-REC.PHONES");
+		childTable.getTarget().setSchema("HOST");
+		childTable.getTarget().setTable("CONTACT_PHONES");
+		childTable.setRole(dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.TableRole.CHILD);
+		var parentRef = new dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.ParentMapping();
+		parentRef.setMappingId(parentTable.getId());
+		var fkPair = new dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.ColumnPair("CUST_ID", "CUST_ID");
+		parentRef.getSourceReference().add(fkPair);
+		parentRef.getResolvedReference().add(fkPair);
+		childTable.setParent(parentRef);
+		childTable.getDetails().put("occurrence", Map.of("column", "PHONE_NO", "maximum", 3));
+
+		var phoneCol = new dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.ColumnMapping();
+		phoneCol.setSource("PHONE");
+		phoneCol.setTarget("PHONE");
+		phoneCol.setSourcePath("CONTACT-REC.PHONE");
+		for (int i = 1; i <= 3; i++) {
+			var srcCol = new dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.IndexedSourceColumn();
+			srcCol.setIndex(i);
+			srcCol.setColumn("PHONE-" + i);
+			phoneCol.getSourceColumns().add(srcCol);
+		}
+		var idxCol = new dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.ColumnMapping();
+		idxCol.setSource("PHONE_NO");
+		idxCol.setTarget("PHONE_NO");
+		idxCol.setAction(dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.ColumnAction.GENERATE);
+		idxCol.getConversion().put("type", "OCCURRENCE_NUMBER");
+		childTable.getColumns().add(phoneCol);
+		childTable.getColumns().add(idxCol);
+		mapping.getTables().add(childTable);
+		var rel = new dev.sqlapp.data.schemas.migration.LegacyMigrationMapping.RelationshipMapping();
+		rel.setId("rel-contact-phones");
+		rel.setParentMappingId(parentTable.getId());
+		rel.setChildMappingId(childTable.getId());
+		rel.getSourceKeys().add(fkPair);
+		rel.getTargetKeys().add(fkPair);
+		rel.setDepth(1);
+		rel.setLoadOrder(2);
+		mapping.getRelationships().add(rel);
+		mappingIO.write(mappingFile, mapping);
+
+		GenerateLegacyMigrationContractCommand contractCmd = new GenerateLegacyMigrationContractCommand();
+		contractCmd.setMappingFile(mappingFile);
+		contractCmd.setOutputDirectory(directory);
+		contractCmd.run();
+		File contractFile = new File(directory, "contact-contract.yaml");
+
+		byte[] record1 = concat(text("C001", 4), text("11111", 5), text("22222", 5), text("33333", 5));
+		byte[] record2 = concat(text("C002", 4), text("99999", 5), text("", 5), text("88888", 5));
+		CobolCsvExtractCommand command = extract(contractFile, data(fixed(new byte[][] { record1, record2 })), """
+				formatVersion: 1
+				recordFormat: FIXED
+				recordLength: 19
+				encoding:
+				  charset: x-IBM939
+				""");
+		assertEquals(List.of("PHONE,PHONE_NO,CUST_ID",
+				"11111,1,C001", "22222,2,C001", "33333,3,C001",
+				"99999,1,C002", "\"\",2,C002", "88888,3,C002"),
+				csv("contact_phones.csv"));
+		assertEquals(Map.of("table-host-contact", 2L, "table-host-contact-phones", 6L), command.getRowCounts());
+	}
+
 	// ------------------------------------------------------------ helpers
 
 	private CobolCsvExtractConfiguration.Encoding encoding(String charset, String gaijiFile, String gaiji)

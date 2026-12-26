@@ -120,4 +120,31 @@ class MigrationTargetMappingCoverageTest {
 		assertEquals(1, assessment.inventory().stream().filter(i -> i.type().equals("unresolvedAutoNumberStrategies"))
 				.findFirst().orElseThrow().count());
 	}
+
+	@Test
+	void reportsCopyTypeChangesInCoverageReport() {
+		final var schema = new Schema("source").setProductName("Microsoft Access");
+		final var table = new Table("Orders");
+		table.getColumns().add(new Column("ID").setDataType(dev.sqlapp.data.db.datatype.DataType.BIGINT).setNotNull(true));
+		table.getColumns().add(new Column("CODE").setDataType(dev.sqlapp.data.db.datatype.DataType.INT));
+		table.setPrimaryKey(table.getColumns().get("ID"));
+		schema.getTables().add(table);
+		final var tableId = new ObjectId(null, "source", "table", "Orders");
+		final var id = new ObjectId(null, "source", "column", "ID", "Orders");
+		final var code = new ObjectId(null, "source", "column", "CODE", "Orders");
+		final var mapped = new ResolvedMigrationTargetMapping.TableMapping(tableId, "TARGET", "ORDERS", List.of(
+				new ResolvedMigrationTargetMapping.ColumnMapping(id, "ID", "bigint", false, false, null, null, null),
+				new ResolvedMigrationTargetMapping.ColumnMapping(code, "CODE_TEXT", "varchar(20)", true, false, null,
+						"'CODE-' + value", "VARCHAR(20)")));
+		final var assessment = new MigrationTargetMappingCoverage().assess(
+				new MigrationAssessmentSource(List.of(schema), new MigrationAssessment(List.of(), List.of()), false,
+						true),
+				new ResolvedMigrationTargetMapping("fp", "target", "1", List.of(mapped)));
+
+		assertTrue(assessment.findings().stream()
+				.anyMatch(f -> f.ruleId().equals("migration.mapping.copy-type-change") && f.object().equals(code)
+						&& f.reason().contains("VARCHAR(20)")));
+		assertEquals(1, assessment.inventory().stream().filter(i -> i.type().equals("mappingSemanticDifferences"))
+				.findFirst().orElseThrow().count());
+	}
 }

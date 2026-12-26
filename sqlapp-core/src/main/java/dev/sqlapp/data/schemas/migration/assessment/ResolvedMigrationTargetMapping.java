@@ -30,15 +30,22 @@ public record ResolvedMigrationTargetMapping(String mappingFingerprint, String t
 	}
 
 	public record ColumnMapping(ObjectId sourceColumn, String targetColumn, String targetType, Boolean nullable,
-			Boolean identity, String defaultExpression, String conversion) {
+			Boolean identity, String defaultExpression, String conversion,
+			@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String copyType) {
+		public ColumnMapping(final ObjectId sourceColumn, final String targetColumn, final String targetType,
+				final Boolean nullable, final Boolean identity, final String defaultExpression,
+				final String conversion) {
+			this(sourceColumn, targetColumn, targetType, nullable, identity, defaultExpression, conversion, null);
+		}
+
 		public ColumnMapping(final ObjectId sourceColumn, final String targetColumn, final String targetType,
 				final Boolean nullable, final Boolean identity, final String conversion) {
-			this(sourceColumn, targetColumn, targetType, nullable, identity, null, conversion);
+			this(sourceColumn, targetColumn, targetType, nullable, identity, null, conversion, null);
 		}
 
 		public ColumnMapping(final ObjectId sourceColumn, final String targetColumn, final String targetType,
 				final Boolean nullable, final String conversion) {
-			this(sourceColumn, targetColumn, targetType, nullable, null, null, conversion);
+			this(sourceColumn, targetColumn, targetType, nullable, null, null, conversion, null);
 		}
 
 		public ColumnMapping {

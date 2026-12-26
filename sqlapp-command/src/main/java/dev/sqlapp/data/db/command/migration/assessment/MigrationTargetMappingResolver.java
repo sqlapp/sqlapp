@@ -99,12 +99,13 @@ final class MigrationTargetMappingResolver {
 				}
 				final String defaultExpression = defaultExpression(configuredColumn.defaultExpression(), table, column,
 						configuredColumn.identity());
-				conversion(configuredColumn.conversion(), table, column);
+				final String copyType = copyType(configuredColumn.copyType(), table, column);
+				conversion(configuredColumn.conversion(), copyType, table, column);
 				columns.add(new ResolvedMigrationTargetMapping.ColumnMapping(
 						new ObjectId(schema.getCatalogName(), schema.getName(), "column", column.getName(),
 								table.getName()),
 						targetColumn, targetType, configuredColumn.nullable(), configuredColumn.identity(),
-						defaultExpression, configuredColumn.conversion()));
+						defaultExpression, configuredColumn.conversion(), copyType));
 			}
 			if (columns.isEmpty()) {
 				throw new CommandException("Mapping table must contain at least one column: " + table.getName());
@@ -176,16 +177,45 @@ final class MigrationTargetMappingResolver {
 		return value;
 	}
 
+	private static String copyType(final String value, final Table table, final Column column) {
+		if (blank(value)) {
+			return null;
+		}
+		if (isPrimaryKey(table, column)) {
+			throw new CommandException(
+					"copyType cannot be changed for primary key column: " + table.getName() + "." + column.getName());
+		}
+		try {
+			return dev.sqlapp.data.db.command.migration.bulk.BulkMigrationColumnType.parse(value).toString();
+		} catch (final IllegalArgumentException e) {
+			throw new CommandException("Invalid copyType for " + table.getName() + "." + column.getName() + ": "
+					+ e.getMessage(), e);
+		}
+	}
+
+	private static boolean isPrimaryKey(final Table table, final Column column) {
+		return table.getPrimaryKeyConstraint() != null && table.getPrimaryKeyConstraint().getColumns().stream()
+				.anyMatch(reference -> equal(reference.getName(), column.getName()));
+	}
+
 	/**
 	 * A conversion is an MVEL expression applied by the generated data load, so it
 	 * must compile and must not change primary-key values used for resumable reads.
 	 */
-	private static void conversion(final String value, final Table table, final Column column) {
+	private static void conversion(final String value, final String copyType, final Table table, final Column column) {
 		if (value == null) {
 			return;
 		}
 		try {
-			final var conversions = dev.sqlapp.jdbc.bulk.migration.BulkMigrationColumnConversions.mvel(table,
+			final Table logical;
+			if (copyType == null) {
+				logical = table;
+			} else {
+				logical = table.clone();
+				dev.sqlapp.data.db.command.migration.bulk.BulkMigrationColumnType.parse(copyType)
+						.applyTo(logical.getColumns().get(column.getName()));
+			}
+			final var conversions = dev.sqlapp.jdbc.bulk.migration.BulkMigrationColumnConversions.of(table, logical,
 					java.util.Map.of(column.getName(), value));
 			if (table.getPrimaryKeyConstraint() != null) {
 				conversions.requireUnconverted(table.getPrimaryKeyConstraint().getColumns().stream()

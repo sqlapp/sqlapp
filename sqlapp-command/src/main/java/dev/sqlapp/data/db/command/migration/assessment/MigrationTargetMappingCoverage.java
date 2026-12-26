@@ -168,6 +168,15 @@ final class MigrationTargetMappingCoverage {
 								value(sourceFormula), "materialized target column; load conversion="
 										+ value(expression(columnMapping.conversion()))));
 					}
+					final String copyType = expression(columnMapping.copyType());
+					if (copyType != null) {
+						semanticDifferences++;
+						findings.add(semanticFinding("copy-type-change", columnId, "copy type",
+								value(column.getDataTypeName() != null && !column.getDataTypeName().isBlank()
+										? column.getDataTypeName()
+										: column.getDataType() == null ? null : column.getDataType().name()),
+								copyType));
+					}
 					final String sourceValidation = expression(column.getCheck());
 					if (sourceValidation != null) {
 						semanticDifferences++;

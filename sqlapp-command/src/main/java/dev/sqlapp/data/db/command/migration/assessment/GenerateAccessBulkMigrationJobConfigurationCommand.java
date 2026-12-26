@@ -147,13 +147,38 @@ public class GenerateAccessBulkMigrationJobConfigurationCommand extends Abstract
 				if (column.conversion() != null && !column.conversion().isBlank()) {
 					task.getColumnConversions().put(column.sourceColumn().name(), column.conversion());
 				}
+				if (column.copyType() != null && !column.copyType().isBlank()) {
+					try {
+						final String parsed = dev.sqlapp.data.db.command.migration.bulk.BulkMigrationColumnType
+								.parse(column.copyType()).toString();
+						task.getColumnTypes().put(column.sourceColumn().name(), parsed);
+					} catch (final IllegalArgumentException e) {
+						throw new CommandException("Invalid copyType for " + table.sourceTable().name() + "."
+								+ column.sourceColumn().name() + ": " + e.getMessage(), e);
+					}
+				}
 			}
 			task.setKeysetColumns(sourceTable.getPrimaryKeyConstraint().getColumns().stream().map(
 					reference -> reference.getColumn() == null ? reference.getName() : reference.getColumn().getName())
 					.toList());
+			for (final String keyColumn : task.getKeysetColumns()) {
+				if (task.getColumnTypes().keySet().stream().anyMatch(name -> same(name, keyColumn))) {
+					throw new CommandException("copyType cannot be changed for primary key column "
+							+ sourceTable.getName() + "." + keyColumn);
+				}
+			}
 			try {
+				final Table logical;
+				if (task.getColumnTypes().isEmpty()) {
+					logical = sourceTable;
+				} else {
+					logical = sourceTable.clone();
+					task.getColumnTypes().forEach((name, type) -> dev.sqlapp.data.db.command.migration.bulk.BulkMigrationColumnType
+							.parse(type).applyTo(logical.getColumns().get(name)));
+				}
 				// Fail while generating rather than when the reviewed job first runs.
-				dev.sqlapp.jdbc.bulk.migration.BulkMigrationColumnConversions.mvel(sourceTable, task.getColumnConversions())
+				dev.sqlapp.jdbc.bulk.migration.BulkMigrationColumnConversions
+						.of(sourceTable, logical, task.getColumnConversions())
 						.requireUnconverted(task.getKeysetColumns(), "primary key");
 			} catch (final IllegalArgumentException e) {
 				throw new CommandException(e.getMessage(), e);

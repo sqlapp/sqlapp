@@ -308,6 +308,33 @@ public class JdbcTreeDataCopySession implements AutoCloseable {
 		columnMappingMap.put(source, target, resolved);
 	}
 
+	/**
+	 * Creates a {@link JdbcTreeDataValueVerifier} initialized with this session's
+	 * column mapping rules, column predicate, and registered count-verified or
+	 * copied table pairs. Callers may further specify explicit SELECT SQLs on the
+	 * returned verifier before calling {@link JdbcTreeDataValueVerifier#verify()}.
+	 */
+	public JdbcTreeDataValueVerifier createValueVerifier(final JdbcTreeDataSession sourceReader,
+			final JdbcTreeDataSession targetReader) {
+		final var verifier = new JdbcTreeDataValueVerifier(sourceReader, targetReader);
+		verifier.setCopyColumnPredicate(this.copyColumnPredicate);
+		final var registered = new java.util.LinkedHashSet<TablePair>();
+		countedTargets.forEach((targetTable, sourceTable) -> registered.add(new TablePair(sourceTable, targetTable)));
+		copied.keySet().forEach(registered::add);
+		for (final TablePair pair : registered) {
+			if (sourceReader.getTableRelation(pair.source()) != null
+					&& targetReader.getTableRelation(pair.target()) != null) {
+				verifier.pair(pair.source(), pair.target());
+			}
+		}
+		for (final var outer : columnRules.entrySet()) {
+			for (final var inner : outer.getValue().entrySet()) {
+				verifier.setColumnMapping(outer.getKey(), inner.getKey(), inner.getValue());
+			}
+		}
+		return verifier;
+	}
+
 	class ColumnMapping {
 		ColumnMapping(Table source, Table table) {
 			this(source, table, columnRules.get(source, table));

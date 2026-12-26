@@ -271,6 +271,123 @@ class GenerateAccessBulkMigrationJobConfigurationCommandTest {
 		assertTrue(assertThrows(CommandException.class, command::run).getMessage().contains("migrationMethod"));
 	}
 
+	@Test
+	void emitsColumnTypesAndRejectsInvalidOrPrimaryKeyCopyTypes() throws Exception {
+		final Path schema = Files.writeString(directory.resolve("source-code.xml"), """
+				<schema name="PUBLIC">
+				  <tables><table name="CUSTOMERS">
+				    <columns>
+				      <column name="ID" dataType="BIGINT" notNull="true"/>
+				      <column name="CODE" dataType="INT" notNull="true"/>
+				    </columns>
+				    <constraints><primaryKeyConstraint name="PK_CUSTOMERS"><columns><column name="ID"/></columns></primaryKeyConstraint></constraints>
+				  </table></tables>
+				</schema>
+				""");
+		final String sourceFingerprint = AssessMigrationCommand.fingerprint(schema.toFile());
+		final Path report = Files.writeString(directory.resolve("assessment-copy-type.json"),
+				twoColumnReport(sourceFingerprint, null, "varchar(20)", "'CODE-' + value"));
+		final Path output = directory.resolve("copy-type-job.yaml");
+		command(schema, report, output).run();
+		final var generated = new YamlConverter().fromJsonString(output.toFile(), BulkMigrationJobConfiguration.class);
+		final var task = generated.getTasks().getFirst();
+		assertEquals(java.util.Map.of("CODE", "VARCHAR(20)"), task.getColumnTypes());
+		assertEquals(java.util.Map.of("CODE", "'CODE-' + value"), task.getColumnConversions());
+
+		Files.writeString(report, twoColumnReport(sourceFingerprint, "VARCHAR(20)", null, null));
+		assertTrue(assertThrows(CommandException.class, command(schema, report, output)::run).getMessage()
+				.contains("primary key column CUSTOMERS.ID"));
+
+		Files.writeString(report, twoColumnReport(sourceFingerprint, null, "NOT_A_TYPE", "'CODE-' + value"));
+		assertTrue(assertThrows(CommandException.class, command(schema, report, output)::run).getMessage()
+				.contains("Invalid copyType"));
+	}
+
+	@Test
+	void executesTypeChangingConversionEndToEndThroughCopyAndVerification() throws Exception {
+		final Path schema = Files.writeString(directory.resolve("e2e-source.xml"), """
+				<schema name="PUBLIC">
+				  <tables><table name="CUSTOMERS">
+				    <columns>
+				      <column name="ID" dataType="BIGINT" notNull="true"/>
+				      <column name="CODE" dataType="INT" notNull="true"/>
+				    </columns>
+				    <constraints><primaryKeyConstraint name="PK_CUSTOMERS"><columns><column name="ID"/></columns></primaryKeyConstraint></constraints>
+				  </table></tables>
+				</schema>
+				""");
+		final String sourceFingerprint = AssessMigrationCommand.fingerprint(schema.toFile());
+		final Path report = Files.writeString(directory.resolve("e2e-assessment.json"),
+				twoColumnReport(sourceFingerprint, null, "VARCHAR(20)", "'CODE-' + value"));
+		final Path jobFile = directory.resolve("e2e-job.yaml");
+		final var generate = command(schema, report, jobFile);
+		generate.setCheckpointMode(BulkMigrationCheckpointMode.FILE);
+		generate.run();
+
+		final var sourceConfig = new com.zaxxer.hikari.HikariConfig();
+		sourceConfig.setJdbcUrl("jdbc:h2:mem:access_copy_type_src_" + System.nanoTime() + ";DB_CLOSE_DELAY=-1");
+		sourceConfig.setUsername("sa");
+		sourceConfig.setPassword("");
+		final var targetConfig = new com.zaxxer.hikari.HikariConfig();
+		targetConfig.setJdbcUrl("jdbc:h2:mem:access_copy_type_tgt_" + System.nanoTime() + ";DB_CLOSE_DELAY=-1");
+		targetConfig.setUsername("sa");
+		targetConfig.setPassword("");
+		try (var source = new com.zaxxer.hikari.HikariDataSource(sourceConfig);
+				var target = new com.zaxxer.hikari.HikariDataSource(targetConfig)) {
+			try (var c = source.getConnection(); var st = c.createStatement()) {
+				st.execute("CREATE TABLE PUBLIC.CUSTOMERS (ID BIGINT PRIMARY KEY, CODE INT NOT NULL)");
+				st.execute("INSERT INTO PUBLIC.CUSTOMERS (ID, CODE) VALUES (1, 100), (2, 205)");
+			}
+			try (var c = target.getConnection(); var st = c.createStatement()) {
+				st.execute("CREATE TABLE PUBLIC.CUSTOMERS (ID BIGINT PRIMARY KEY, CODE_TEXT VARCHAR(20) NOT NULL)");
+			}
+			final var execute = new dev.sqlapp.data.db.command.migration.bulk.ExecuteBulkMigrationJobCommand();
+			execute.setSourceDataSource(source);
+			execute.setDataSource(target);
+			execute.setCloseDataSource(false);
+			execute.setConfigurationFile(jobFile.toFile());
+			assertDoesNotThrow(execute::run);
+
+			try (var c = target.getConnection();
+					var st = c.createStatement();
+					var rs = st.executeQuery("SELECT ID, CODE_TEXT FROM PUBLIC.CUSTOMERS ORDER BY ID")) {
+				assertTrue(rs.next());
+				assertEquals(1L, rs.getLong(1));
+				assertEquals("CODE-100", rs.getString(2));
+				assertTrue(rs.next());
+				assertEquals(2L, rs.getLong(1));
+				assertEquals("CODE-205", rs.getString(2));
+				assertFalse(rs.next());
+			}
+			assertTrue(Files.isRegularFile(directory.resolve("e2e-job-verification.json")));
+		}
+	}
+
+	private static String twoColumnReport(final String sourceFingerprint, final String idCopyType,
+			final String codeCopyType, final String codeConversion) {
+		return """
+				{"formatVersion":3,"sourceFingerprint":"%s","sourceProduct":"access",
+				 "targetProduct":"sqlserver","targetVersion":"2022","migrationMethod":"LOGICAL_MIGRATION",
+				 "dataScanned":true,"relationshipsCollected":true,"status":"REVIEW_REQUIRED",
+				 "assessment":{"findings":[],"inventory":[
+				 {"schema":"","type":"unmappedTables","count":0},
+				 {"schema":"","type":"unmappedColumnsInMappedTables","count":0},
+				 {"schema":"","type":"unresolvedAutoNumberStrategies","count":0}]},"mappingFingerprint":"sha256:%s",
+				 "targetMapping":{"mappingFingerprint":"sha256:%s","targetDatabase":"sqlserver","targetVersion":"2022",
+				 "tables":[{"sourceTable":{"schema":"PUBLIC","type":"TABLE","name":"CUSTOMERS"},
+				 "targetSchema":"PUBLIC","targetTable":"CUSTOMERS","checkExpressions":[],
+				 "columns":[
+				   {"sourceColumn":{"type":"COLUMN","name":"ID","table":"CUSTOMERS"},
+				    "targetColumn":"ID","targetType":"bigint","nullable":false,"identity":false,"conversion":null,"copyType":%s},
+				   {"sourceColumn":{"type":"COLUMN","name":"CODE","table":"CUSTOMERS"},
+				    "targetColumn":"CODE_TEXT","targetType":"nvarchar(20)","nullable":false,"identity":false,"conversion":%s,"copyType":%s}
+				 ]}]}}
+				""".formatted(sourceFingerprint, "2".repeat(64), "2".repeat(64),
+				idCopyType == null ? "null" : "\"" + idCopyType + "\"",
+				codeConversion == null ? "null" : "\"" + codeConversion + "\"",
+				codeCopyType == null ? "null" : "\"" + codeCopyType + "\"");
+	}
+
 	private GenerateAccessBulkMigrationJobConfigurationCommand command(final Path schema, final Path report,
 			final Path output) {
 		final var command = new GenerateAccessBulkMigrationJobConfigurationCommand();

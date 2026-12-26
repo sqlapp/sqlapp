@@ -139,6 +139,8 @@ public class CobolCsvExtractCommand extends AbstractCommand implements OutputDir
 		String dependingOn;
 		/** Record whose parent is another record (header and detail). */
 		boolean recordSequence;
+		/** 1NF-normalized OCCURS represented by numbered columns on the parent record. */
+		boolean numberedColumns;
 		String parentRecord;
 		int recordLength;
 		boolean variableLength;
@@ -146,7 +148,7 @@ public class CobolCsvExtractCommand extends AbstractCommand implements OutputDir
 		final List<DataSetWriter> writers = new ArrayList<>();
 
 		boolean isArray() {
-			return parent != null && !recordSequence;
+			return parent != null && !recordSequence && !numberedColumns;
 		}
 	}
 
@@ -154,7 +156,11 @@ public class CobolCsvExtractCommand extends AbstractCommand implements OutputDir
 	}
 
 	/** Value of one CSV column. */
-	private record Column(String path, FieldModel field, TableModel indexOf) {
+	private record Column(String path, FieldModel field, TableModel indexOf, Map<Integer, FieldModel> indexedFields,
+			TableModel indexedTable) {
+		Column(String path, FieldModel field, TableModel indexOf) {
+			this(path, field, indexOf, null, null);
+		}
 	}
 
 	private final class DataSetWriter {
@@ -290,16 +296,22 @@ public class CobolCsvExtractCommand extends AbstractCommand implements OutputDir
 					model.recordSequence = true;
 					model.parentRecord = string(occurrence.get("parentRecord")).toUpperCase(Locale.ROOT);
 				} else if (!occurrence.isEmpty()) {
-					if (!(occurrence.get("offset") instanceof Number offset)
-							|| !(occurrence.get("elementLength") instanceof Number elementLength)) {
+					if (occurrence.get("offset") instanceof Number offset
+							&& occurrence.get("elementLength") instanceof Number elementLength) {
+						model.occursOffset = offset.intValue();
+						model.elementLength = elementLength.intValue();
+						model.maximum = occurrence.get("maximum") instanceof Number maximum ? maximum.intValue() : null;
+						model.minimum = occurrence.get("minimum") instanceof Number minimum ? minimum.intValue() : 0;
+						model.dependingOn = string(occurrence.get("dependingOn"));
+					} else if (table.getColumns().stream().anyMatch(c -> !c.getSourceColumns().isEmpty())) {
+						model.numberedColumns = true;
+						model.maximum = occurrence.get("maximum") instanceof Number maximum ? maximum.intValue() : null;
+						model.minimum = occurrence.get("minimum") instanceof Number minimum ? minimum.intValue() : 0;
+						model.dependingOn = string(occurrence.get("dependingOn"));
+					} else {
 						throw new CommandException("Mapping table has no OCCURS storage layout; import it with"
 								+ " cobolSchemaImport: " + model.path);
 					}
-					model.occursOffset = offset.intValue();
-					model.elementLength = elementLength.intValue();
-					model.maximum = occurrence.get("maximum") instanceof Number maximum ? maximum.intValue() : null;
-					model.minimum = occurrence.get("minimum") instanceof Number minimum ? minimum.intValue() : 0;
-					model.dependingOn = string(occurrence.get("dependingOn"));
 				}
 				if (storage.get("recordLength") instanceof Number length) {
 					model.recordLength = length.intValue();
@@ -320,11 +332,11 @@ public class CobolCsvExtractCommand extends AbstractCommand implements OutputDir
 			}
 			for (TableModel model : byId.values()) {
 				TableModel root = model;
-				while (root.isArray()) {
+				while (root.isArray() || root.numberedColumns) {
 					root = root.parent;
 				}
 				model.recordName = root.path.toUpperCase(Locale.ROOT);
-				if (!model.isArray()) {
+				if (!model.isArray() && !model.numberedColumns) {
 					if (model.recordLength == 0) {
 						throw new CommandException("Mapping table has no storage layout; import it with"
 								+ " cobolSchemaImport: " + model.path);
@@ -364,19 +376,42 @@ public class CobolCsvExtractCommand extends AbstractCommand implements OutputDir
 			DataSetWriter writer = new DataSetWriter(dataSet);
 			for (Field field : dataSet.getFields().stream().filter(Field::isExtracted).toList()) {
 				if (!field.getIndexedSources().isEmpty()) {
-					throw new CommandException("Numbered occurrence columns are not supported by COBOL extraction: "
-							+ dataSet.getId() + "." + field.getStagingColumn());
+					Map<Integer, FieldModel> indexedFields = new LinkedHashMap<>();
+					int maxIndex = 0;
+					for (var indexed : field.getIndexedSources()) {
+						FieldModel resolved = resolveIndexedField(table, indexed);
+						if (resolved == null) {
+							throw new CommandException("Indexed field has no storage layout in the mapping: "
+									+ dataSet.getId() + "." + field.getStagingColumn() + " (" + indexed.getSourcePath()
+									+ ")");
+						}
+						indexedFields.put(indexed.getIndex(), resolved);
+						if (indexed.getIndex() > maxIndex) {
+							maxIndex = indexed.getIndex();
+						}
+					}
+					if (table.maximum == null) {
+						table.maximum = dataSet.getMaximumOccurrences() != null ? dataSet.getMaximumOccurrences()
+								: maxIndex;
+					}
+					writer.columns.add(new Column(string(field.getSourcePath()), null, null, indexedFields, table));
+					continue;
 				}
 				String path = string(field.getSourcePath());
-				if (field.isOccurrenceIndex() || path.endsWith(".$index")) {
-					TableModel indexed = tables
-							.get(path.substring(0, path.length() - ".$index".length()).toUpperCase(Locale.ROOT));
-					if (indexed == null || !indexed.isArray() && !indexed.recordSequence) {
+				if (field.isOccurrenceIndex() || path != null && path.endsWith(".$index")) {
+					TableModel indexed = path != null && path.endsWith(".$index")
+							? tables.get(path.substring(0, path.length() - ".$index".length()).toUpperCase(Locale.ROOT))
+							: table;
+					if (indexed == null || !indexed.isArray() && !indexed.recordSequence && !indexed.numberedColumns) {
 						throw new CommandException("Occurrence field does not name an OCCURS table or a record with a"
 								+ " parent: " + dataSet.getId() + "." + field.getStagingColumn() + " (" + path + ")");
 					}
-					writer.columns.add(new Column(path, null, indexed));
+					writer.columns.add(new Column(path != null ? path : field.getStagingColumn(), null, indexed));
 					continue;
+				}
+				if (path == null) {
+					throw new CommandException("Field has no sourcePath in the contract: " + dataSet.getId() + "."
+							+ field.getStagingColumn());
 				}
 				FieldModel model = fields.get(path.toUpperCase(Locale.ROOT));
 				if (model == null) {
@@ -387,6 +422,28 @@ public class CobolCsvExtractCommand extends AbstractCommand implements OutputDir
 			}
 			table.writers.add(writer);
 			return writer;
+		}
+
+		private FieldModel resolveIndexedField(TableModel table, LegacyMigrationContract.IndexedSource indexed) {
+			String sourcePath = string(indexed.getSourcePath());
+			if (!sourcePath.isEmpty()) {
+				FieldModel direct = fields.get(sourcePath.toUpperCase(Locale.ROOT));
+				if (direct != null) {
+					return direct;
+				}
+			}
+			String sourceColumn = string(indexed.getSourceColumn());
+			if (!sourceColumn.isEmpty()) {
+				TableModel current = table;
+				while (current != null) {
+					FieldModel candidate = fields.get((current.path + "." + sourceColumn).toUpperCase(Locale.ROOT));
+					if (candidate != null) {
+						return candidate;
+					}
+					current = current.parent;
+				}
+			}
+			return null;
 		}
 
 		void extract() throws IOException {
@@ -724,6 +781,24 @@ public class CobolCsvExtractCommand extends AbstractCommand implements OutputDir
 					throw failure("occurrence " + column.path() + " is not available here");
 				}
 				return Integer.toString(index);
+			}
+			if (column.indexedFields() != null) {
+				Integer index = indexes.get(column.indexedTable());
+				if (index == null) {
+					throw failure("occurrence " + column.path() + " is not available here");
+				}
+				FieldModel indexedField = column.indexedFields().get(index);
+				if (indexedField == null) {
+					return null;
+				}
+				Object value = decode(column.path() + "[" + index + "]", indexedField);
+				if (value == null) {
+					return null;
+				}
+				if (value instanceof BigDecimal number) {
+					return number.toPlainString();
+				}
+				return value.toString();
 			}
 			Object value = decode(column.path(), column.field());
 			if (value == null) {
