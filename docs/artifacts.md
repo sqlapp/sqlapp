@@ -66,7 +66,7 @@ Gradle:
 
 ```groovy
 dependencies {
-    implementation platform('dev.sqlapp:sqlapp-bom:0.1.0')
+    implementation platform('dev.sqlapp:sqlapp-bom:0.96.0')
     implementation 'dev.sqlapp:sqlapp-core'
     runtimeOnly 'dev.sqlapp:sqlapp-core-postgres'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
@@ -81,7 +81,7 @@ Maven:
         <dependency>
             <groupId>dev.sqlapp</groupId>
             <artifactId>sqlapp-bom</artifactId>
-            <version>0.1.0</version>
+            <version>0.96.0</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>
@@ -103,7 +103,7 @@ Maven:
 The BOM publishes a POM and Gradle module metadata with signatures and checksums;
 it has no binary, source or Javadoc JARs. Explicit per-module versions remain
 supported, as shown below. Use the BOM version for a release available in your
-repository; `0.1.0` starts the new namespace's release line.
+repository; `0.95.0` is the first release under the new namespace.
 
 ### Gradle plugin publication
 

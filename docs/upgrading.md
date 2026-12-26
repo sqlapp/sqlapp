@@ -201,7 +201,7 @@ Run a clean build after updating source checkouts so old class files and service
 descriptors do not remain in build output.
 
 Maven group IDs change from `com.sqlapp` to `dev.sqlapp`; existing artifact names
-are unchanged. Version numbering restarts at `0.1.0` under the new namespace.
+are unchanged. The first release under the new namespace is `0.95.0`.
 This is a new release line, not a downgrade of the old coordinates. Breaking
 changes remain possible until `1.0`. The Gradle plugin ID changes from `com.sqlapp.db` to
 `dev.sqlapp.db`. Update all sqlapp dependencies and plugins together. Automatic

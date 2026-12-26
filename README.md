@@ -16,7 +16,7 @@ the [Swing desktop app](sqlapp-swing/README.md), across 30 database dialects.
 [Why sqlapp](docs/getting-started/why-sqlapp.md) ·
 [Supported databases and evidence](docs/compatibility.md)
 
-This documentation follows the current source (`0.1.0`), which can be ahead of
+This documentation follows the current source (`0.96.0`), which can be ahead of
 the latest release on the [Plugin Portal](https://plugins.gradle.org/plugin/dev.sqlapp.db).
 Check the Portal for published versions; newer APIs may be missing from older releases.
 

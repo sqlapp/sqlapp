@@ -50,7 +50,7 @@ Gradle:
 
 ```groovy
 dependencies {
-    implementation platform('dev.sqlapp:sqlapp-bom:0.1.0')
+    implementation platform('dev.sqlapp:sqlapp-bom:0.96.0')
     implementation 'dev.sqlapp:sqlapp-core'
     runtimeOnly 'dev.sqlapp:sqlapp-core-postgres'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
@@ -65,7 +65,7 @@ Maven:
         <dependency>
             <groupId>dev.sqlapp</groupId>
             <artifactId>sqlapp-bom</artifactId>
-            <version>0.1.0</version>
+            <version>0.96.0</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>
@@ -87,7 +87,7 @@ Maven:
 BOMはPOMとGradleモジュールメタデータ、および署名とチェックサムを公開します。
 バイナリ、ソース、JavadocのJARはありません。以下の例のように各モジュールへ明示的に
 バージョンを指定する方法も引き続き使えます。利用するリポジトリで取得できるリリースの
-BOMバージョンを指定してください。`0.1.0` が新しい名前空間のリリース系列の開始です。
+BOMバージョンを指定してください。`0.95.0` が新しい名前空間での最初のリリースです。
 
 ### Gradle プラグインの公開 {#gradle-plugin-publication}
 
