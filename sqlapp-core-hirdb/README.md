@@ -1795,6 +1795,22 @@ var plan = ((HiRDB) dialect).planTableRebuild(original, target,
 ```
 
 The common overload omits the expression map when column types are unchanged.
+
+Generated staging index and constraint names fit HiRDB's 30-byte identifier
+limit, including their ordinal suffixes. Long or non-ASCII staging names use
+deterministic ASCII object names. Review the actual names in `prepareSql` and
+verify that they are unused in a fresh catalog before executing the plan.
+
+Live regression on 2026-12-26 used HiRDB 10-00, its Type4 JDBC 10-00 driver
+and Java 25. Both focused regressions passed: a two-method CREATE TYPE script
+executed both methods and the following statement, and a 30-byte staging table
+name produced executable indexes and table/column CHECK constraints, with
+duplicate and invalid rows rejected. The ordinary integration suite then passed
+all 50 tests with no failures or skips (including those two regressions). Final
+catalog checks found no new dedicated test tables, types, routines, indexes,
+triggers or sequences. The pre-existing SQLAPP_HIRDB_ATTRIBUTES protected table
+was retained; native utilities and other server revisions were not tested.
+
 The plan rejects unsupported dependency layouts; its counts supplement mandatory
 value verification and dependency checks. HiRDB DDL cutover is not atomic.
 

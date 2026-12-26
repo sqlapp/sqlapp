@@ -248,17 +248,17 @@ public record HiRDBTableRebuildPlan(List<String> prepareSql, String copySql, Lis
 		int constraintOrdinal = 0;
 		for (var c : stage.getConstraints())
 			if (!(c instanceof UniqueConstraint))
-				c.setName(stagingName + "_C" + (++constraintOrdinal));
+				c.setName(stagingObjectName(stagingName, "C", ++constraintOrdinal));
 		for (var c : stage.getColumns())
 			if (c.getCheckConstraint() != null)
-				c.getCheckConstraint().setName(stagingName + "_C" + (++constraintOrdinal));
+				c.getCheckConstraint().setName(stagingObjectName(stagingName, "C", ++constraintOrdinal));
 		stage.getIndexes().removeIf(i -> i.getIndexType() != IndexType.Clustered);
 		var stagingIndexes = new ArrayList<Index>();
 		int indexOrdinal = 0;
 		for (var index : target.getIndexes())
 			if (index.getIndexType() != IndexType.Clustered
 					&& !dev.sqlapp.data.db.sql.AbstractCreateTableFactory.isConstraintIndex(target, index)) {
-				var temporary = index.clone().setName(stagingName + "_I" + (++indexOrdinal));
+				var temporary = index.clone().setName(stagingObjectName(stagingName, "I", ++indexOrdinal));
 				stage.getIndexes().add(temporary);
 				stagingIndexes.add(temporary);
 			}
@@ -406,5 +406,16 @@ public record HiRDBTableRebuildPlan(List<String> prepareSql, String copySql, Lis
 						"Verify complete original/stage/backup values and required constraints, not just counts; commit verified copies before cutover. CHECK/FK rebuild uses DROP/CREATE/copy because constrained-table RENAME is unsupported; retain stage and backup until post-cutover verification",
 						"Execute cutover only on an idle auto-commit connection (use executeCutover); HiRDB JDBC rejects COMMIT as Statement SQL. DDL is not atomic: reconcile every completed step before recovery",
 						"Retain the backup table; its removal requires a separate, explicitly reviewed operation. Named indexes are detached at cutover; reconcile and recreate original dependencies manually if cutover fails"));
+	}
+
+	private static String stagingObjectName(String stagingName, String kind, int ordinal) {
+		String suffix = "_" + kind + ordinal;
+		if (stagingName.length() + suffix.length() <= 30 && stagingName.chars().allMatch(c -> c < 128))
+			return stagingName + suffix;
+		// Use ASCII when the server encoding is unknown; retain enough room for every
+		// ordinal digit. Fresh-catalog collision checks remain a plan prerequisite.
+		String identity = UUID.nameUUIDFromBytes(stagingName.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+				.toString().replace("-", "").toUpperCase(Locale.ROOT);
+		return "SQLAPP_R_" + identity.substring(0, 30 - "SQLAPP_R_".length() - suffix.length()) + suffix;
 	}
 }

@@ -107,6 +107,65 @@ class HiRDBAlterRebuildIntegrationTest {
 	}
 
 	@Test
+	void multipleTypeMethodsExecuteThroughTheScriptSplitter() throws Exception {
+		try (var f = new Fixture()) {
+			var calls = f.table("TYPE_CALL");
+			f.create(calls);
+			String type = f.name("MULTI_T");
+			assertEquals(0, f.count("SELECT COUNT(*) FROM MASTER.SQL_DATATYPES WHERE TYPE_SCHEMA='" + f.owner
+					+ "' AND TYPE_NAME='SQLAPP_HIRDB_AR_MULTI_T'"));
+			String definition = "CREATE TYPE " + type + " CONSTRUCTOR PUBLIC (PUBLIC X INT, "
+					+ "PUBLIC FUNCTION SQLAPP_HIRDB_AR_F1() RETURNS INT LANGUAGE SQL BEGIN RETURN 1; END, "
+					+ "PUBLIC FUNCTION SQLAPP_HIRDB_AR_F2() RETURNS INT LANGUAGE SQL BEGIN RETURN 2; END)";
+			var statements = f.d.getSqlScriptSyntax().createSqlSplitter()
+					.parse(definition + "; INSERT INTO " + f.name("TYPE_CALL") + " VALUES(1);");
+			assertEquals(2, statements.size());
+			f.sql(statements.getFirst().getText());
+			f.drops.push("DROP DATA TYPE " + type);
+			f.sql(statements.getLast().getText());
+			assertEquals(3, f.count("SELECT " + f.owner + ".SQLAPP_HIRDB_AR_F1()+" + f.owner
+					+ ".SQLAPP_HIRDB_AR_F2() FROM " + f.name("TYPE_CALL")));
+			f.c.commit();
+		}
+	}
+
+	@Test
+	void thirtyByteStageNameCreatesExecutableIndexAndConstraintNames() throws Exception {
+		try (var f = new Fixture()) {
+			var old = f.table("LONG_NAME");
+			old.getColumns().getFirst().setCheck("ID<100");
+			old.getConstraints().add(new CheckConstraint("SQLAPP_HIRDB_AR_LONG_CK", "ID>0"));
+			var index = new Index("SQLAPP_HIRDB_AR_LONG_IX").setUnique(true);
+			index.getColumns().add("ID");
+			old.getIndexes().add(index);
+			f.create(old);
+			f.sql("INSERT INTO " + f.name("LONG_NAME") + " VALUES(1)");
+			f.c.commit();
+			String prefix = "SQLAPP_HIRDB_AR_";
+			String stageName = prefix + "S".repeat(30 - prefix.length());
+			String stage = f.owner + "." + stageName;
+			assertEquals(0, f.count("SELECT COUNT(*) FROM MASTER.SQL_TABLES WHERE TABLE_SCHEMA='" + f.owner
+					+ "' AND TABLE_NAME='" + stageName + "'"));
+			var plan = f.d.planTableRebuild(old, old.clone(), stageName, "SQLAPP_HIRDB_AR_LONG_BACK");
+			for (String sql : plan.prepareSql()) {
+				f.sql(sql);
+				if (sql.startsWith("CREATE TABLE " + stage))
+					f.drops.push("DROP TABLE " + stage);
+				if (sql.startsWith("CREATE TABLE " + f.name("LONG_BACK")))
+					f.drops.push("DROP TABLE " + f.name("LONG_BACK"));
+			}
+			f.sql(plan.copySql());
+			f.c.commit();
+			assertEquals(1, f.count("SELECT COUNT(*) FROM " + stage + " WHERE ID=1"));
+			for (int invalid : List.of(-1, 100, 1)) {
+				assertThrows(SQLException.class, () -> f.sql("INSERT INTO " + stage + " VALUES(" + invalid + ")"));
+				f.c.rollback();
+			}
+			assertEquals(1, f.count("SELECT COUNT(*) FROM " + f.name("LONG_NAME") + " WHERE ID=1"));
+		}
+	}
+
+	@Test
 	void charAndVarcharConvertNativelyWithValuesPreserved() throws Exception {
 		try (var f = new Fixture()) {
 			var t = f.table("CHAR");

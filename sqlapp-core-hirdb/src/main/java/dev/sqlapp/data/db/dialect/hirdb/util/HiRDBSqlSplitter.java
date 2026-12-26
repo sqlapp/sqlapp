@@ -51,8 +51,10 @@ public class HiRDBSqlSplitter extends SqlSplitter {
 
 			@Override
 			protected boolean isStartStatement(String text, StringHolder stringHolder) {
-				if (stringHolder.substringMatcher(FUNCTION_PATTERN).matches()) {
-					int delimiter = routineDelimiter(stringHolder, getCurrentDelimiter());
+				var matcher = stringHolder.substringMatcher(FUNCTION_PATTERN);
+				if (matcher.matches()) {
+					int delimiter = routineDelimiter(stringHolder, getCurrentDelimiter(),
+							"TYPE".equalsIgnoreCase(matcher.group(3)));
 					if (delimiter >= 0) {
 						setPosition(delimiter);
 						return true;
@@ -66,8 +68,9 @@ public class HiRDBSqlSplitter extends SqlSplitter {
 	/**
 	 * Finds a compound routine boundary without interpreting or rewriting its SQL.
 	 */
-	private static int routineDelimiter(StringHolder input, String delimiter) {
+	private static int routineDelimiter(StringHolder input, String delimiter, boolean typeDefinition) {
 		var blocks = new java.util.ArrayDeque<String>();
+		int parentheses = 0;
 		boolean started = false, complete = false;
 		boolean statementStart = false;
 		String suffix = null;
@@ -114,6 +117,12 @@ public class HiRDBSqlSplitter extends SqlSplitter {
 				continue;
 			}
 			if (starts(input, i, delimiter)) {
+				if (typeDefinition) {
+					if (parentheses == 0)
+						return i;
+					i += delimiter.length();
+					continue;
+				}
 				if (!started)
 					return -1;
 				if (complete)
@@ -127,6 +136,10 @@ public class HiRDBSqlSplitter extends SqlSplitter {
 				while (i < input.getContextLength() && Character.isJavaIdentifierPart(input.charAt(i)))
 					word.append(input.charAt(i++));
 				String token = word.toString().toUpperCase(java.util.Locale.ROOT);
+				// A type contains several independent routine bodies inside its attribute list.
+				// Their END tokens do not terminate the enclosing CREATE TYPE.
+				if (typeDefinition)
+					continue;
 				if (complete)
 					continue;
 				if (!started) {
@@ -157,10 +170,21 @@ public class HiRDBSqlSplitter extends SqlSplitter {
 					statementStart = false;
 				}
 			} else {
+				if (typeDefinition) {
+					if (c == '(')
+						parentheses++;
+					else if (c == ')' && --parentheses < 0)
+						input.throwInvalidTextException("Unexpected HiRDB type closing parenthesis");
+				}
 				if (c == ':')
 					statementStart = true;
 				i++;
 			}
+		}
+		if (typeDefinition) {
+			if (parentheses != 0)
+				input.throwInvalidTextException("Unclosed HiRDB type definition");
+			return input.getContextLength();
 		}
 		if (started && !complete)
 			input.throwInvalidTextException("Unclosed HiRDB routine block");

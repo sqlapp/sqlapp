@@ -113,6 +113,40 @@ class HiRDBAlterRebuildTest {
 	}
 
 	@Test
+	void generatedStagingNamesFitByteLimitAndRemainDistinctAcrossOrdinalBoundaries() {
+		for (String stage : List.of("S".repeat(27), "S".repeat(28), "S".repeat(30), "作業表")) {
+			var old = table();
+			for (int i = 1; i <= 12; i++) {
+				var index = new Index("IX" + i);
+				index.getColumns().add("ID");
+				old.getIndexes().add(index);
+				old.getConstraints().add(new CheckConstraint("CK" + i, "ID>0"));
+			}
+			old.getColumns().getFirst().setCheck("ID>=0");
+			var plan = d.planTableRebuild(old, old.clone(), stage, "BACKUP");
+			assertEquals(plan.prepareSql(), d.planTableRebuild(old, old.clone(), stage, "BACKUP").prepareSql());
+			var names = new HashSet<String>();
+			var indexMatcher = java.util.regex.Pattern.compile("CREATE INDEX ([A-Z0-9_]+)");
+			var constraintMatcher = java.util.regex.Pattern.compile("CONSTRAINT ([A-Z0-9_]+)");
+			for (String sql : plan.prepareSql()) {
+				for (var pattern : List.of(indexMatcher, constraintMatcher)) {
+					var matcher = pattern.matcher(sql);
+					while (matcher.find()) {
+						String name = matcher.group(1);
+						assertTrue(name.length() <= 30, name);
+						assertTrue(names.add(name), name);
+						if (pattern == indexMatcher)
+							assertTrue(plan.cutoverSql().contains("DROP INDEX APP." + name));
+					}
+				}
+			}
+			assertEquals(25, names.size());
+			assertEquals(12, old.getIndexes().size());
+			assertEquals("CK1", old.getConstraints().getFirst().getName());
+		}
+	}
+
+	@Test
 	void sequenceSynchronizationRejectsCallerTransactionsAndInvalidBudget() {
 		var c = FakeJdbc.connection(new java.util.concurrent.atomic.AtomicInteger(), new ArrayList<>(), s -> List.of());
 		var seq = new Sequence("S").setSchemaName("APP");
