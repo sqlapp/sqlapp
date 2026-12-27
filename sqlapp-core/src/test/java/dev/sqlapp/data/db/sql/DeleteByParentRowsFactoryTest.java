@@ -33,6 +33,7 @@ import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.sql.TableRelationTreeHolder;
 import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.SqlParser;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
@@ -76,8 +77,9 @@ public class DeleteByParentRowsFactoryTest extends AbstractStandardFactoryTest {
 		assertEquals(expected.trim(), commandText.getSqlText().trim());
 		//
 		SqlNode sqlNode = SqlParser.getInstance().parse(dialect, commandText);
-		SqlParameterCollection sqlParameterCollection = sqlNode.eval(tableRelationTreeHolder.getTableRelation(table),
-				table2.getRows());
+		SqlParameterCollection sqlParameterCollection = sqlNode.eval(table2.getRows(),
+				SqlEvaluationOptions.of(dialect),
+				p -> p.setTableRelation(tableRelationTreeHolder.getTableRelation(table)));
 		String expectedJdbc = """
 				DELETE FROM "tabA"
 				WHERE 1=1
@@ -131,8 +133,9 @@ public class DeleteByParentRowsFactoryTest extends AbstractStandardFactoryTest {
 		assertEquals(expected.trim(), commandText.getSqlText().trim());
 		//
 		SqlNode sqlNode = SqlParser.getInstance().parse(dialect, commandText);
-		SqlParameterCollection sqlParameterCollection = sqlNode.eval(tableRelationTreeHolder.getTableRelation(table),
-				table2.getRows());
+		SqlParameterCollection sqlParameterCollection = sqlNode.eval(table2.getRows(),
+				SqlEvaluationOptions.of(dialect),
+				p -> p.setTableRelation(tableRelationTreeHolder.getTableRelation(table)));
 		String expectedJdbc = """
 				DELETE FROM "tabA"
 				WHERE 1=1
@@ -186,8 +189,9 @@ public class DeleteByParentRowsFactoryTest extends AbstractStandardFactoryTest {
 		assertEquals(expected.trim(), commandText.getSqlText().trim());
 		//
 		SqlNode sqlNode = SqlParser.getInstance().parse(dialect, commandText);
-		SqlParameterCollection sqlParameterCollection = sqlNode.eval(tableRelationTreeHolder.getTableRelation(table),
-				table2.getRows());
+		SqlParameterCollection sqlParameterCollection = sqlNode.eval(table2.getRows(),
+				SqlEvaluationOptions.of(dialect),
+				p -> p.setTableRelation(tableRelationTreeHolder.getTableRelation(table)));
 		String expectedJdbc = """
 				DELETE FROM "tabA"
 				WHERE 1=1

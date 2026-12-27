@@ -26,6 +26,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Map;
 
 import javax.sql.DataSource;
 
@@ -41,6 +42,7 @@ import dev.sqlapp.jdbc.DataSourceConnectionUtils;
 import dev.sqlapp.jdbc.SqlappDataSource;
 import dev.sqlapp.jdbc.function.SQLConsumer;
 import dev.sqlapp.jdbc.sql.SequenceGetter;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SequenceValueGenerator;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
@@ -79,13 +81,13 @@ public class Hsql2SequenceNextValuesTest {
 			sequence.setIncrementBy(4);
 			List<SqlNode> list = registory.createSqlNodes(sequence, SqlType.CREATE);
 			SqlNode createSqlNode = list.get(0);
-			SqlParameterCollection sqlParameters = createSqlNode.createSqlParameters();
+			SqlParameterCollection sqlParameters = createSqlNode.eval(Map.of(), SqlEvaluationOptions.of(dialect));
 			try (PreparedStatement statement = sqlParameters.createStatement(connection)) {
 				statement.execute();
 			}
 			list = registory.createSqlNodes(sequence, SqlType.SEQUENCE_NEXT_VALUES);
 			SqlNode nextValSqlNode = list.get(0);
-			sqlParameters = nextValSqlNode.eval(10);
+			sqlParameters = nextValSqlNode.eval(Map.of("context", 10), SqlEvaluationOptions.of(dialect));
 			int i = 0;
 			try (PreparedStatement statement = sqlParameters.createStatement(connection)) {
 				sqlParameters.setBind(statement);

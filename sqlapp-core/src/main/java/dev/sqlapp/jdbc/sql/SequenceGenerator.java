@@ -26,6 +26,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
@@ -72,7 +73,8 @@ public class SequenceGenerator implements Closeable {
 		if (initialized) {
 			return;
 		}
-		sqlParameters = (nextValues != null ? nextValues : createNextValues()).eval(1);
+		sqlParameters = (nextValues != null ? nextValues : createNextValues()).eval(Map.of("context", 1),
+				SqlEvaluationOptions.of(dialect));
 		statement = sqlParameters.createStatement(connection);
 		initialized = true;
 	}

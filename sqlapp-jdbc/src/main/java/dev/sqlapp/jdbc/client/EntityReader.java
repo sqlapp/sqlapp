@@ -42,6 +42,7 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.client.EntityBinding.PropertyBinding;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 
 /** Reads entities by primary key with the dialect's SELECT factory. */
@@ -154,7 +155,8 @@ final class EntityReader {
 		final Row row = plan.projection().newRow();
 		keyColumns.forEach(row::put);
 		final String identity = identity(binding);
-		try (EvaluatedSql evaluated = EvaluatedSql.of(plan.node().eval(row), identity, dialect)) {
+		try (EvaluatedSql evaluated = EvaluatedSql.of(plan.node().eval(row, SqlEvaluationOptions.of(dialect)), identity,
+				dialect)) {
 			evaluated.log(client.sqlLog());
 			try (PreparedStatement statement = evaluated.prepareQuery(connection, null, null);
 					ResultSet resultSet = statement.executeQuery()) {

@@ -20,8 +20,10 @@
 package dev.sqlapp.jdbc.sql.node;
 
 import java.util.List;
+import java.util.Set;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.parameter.ParameterDefinition;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.ColumnCollection;
 import dev.sqlapp.data.schemas.Row;
@@ -37,65 +39,78 @@ import dev.sqlapp.util.SeparatedStringBuilder;
  * Without explicit bind directives, the body is sample SQL and all table
  * columns are bound from each source row. Use explicit bind directives to
  * select individual columns.
- * 
- * @author satoh
  *
+ * @author satoh
  */
 public class ValuesBindVariableNode extends NeedsEndNode {
 
 	@Override
-	public void setExpression(final String expression) {
+	void setExpression(final String expression) {
+		ensureMutable();
 		this.expression = expression;
 	}
 
 	@Override
-	public boolean eval(final Object context, final SqlParameterCollection sqlParameters) {
-		addValues(sqlParameters, context);
+	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
+		addValues(sqlParameters, context, state);
 		return true;
+	}
+
+	@Override
+	void collectParameters(final Set<String> loopLocals, final Set<ParameterDefinition> out) {
+		boolean hasExplicitChild = false;
+		final List<Node> children = getChildNodes();
+		for (int i = 0; i < children.size(); i++) {
+			final Node child = children.get(i);
+			if (child instanceof CommentNode) {
+				hasExplicitChild = true;
+				child.collectParameters(loopLocals, out);
+			}
+		}
+		if (!hasExplicitChild) {
+			// Binds all columns of the runtime Table dynamically.
+			out.add(ParameterDefinition.unknown());
+		}
 	}
 
 	private static final String UNION_ALL = "UNION ALL";
 
-	/**
-	 * SqlParameterCollectionに値を追加する
-	 * 
-	 * @param sqlParameters
-	 * @param val
-	 */
-	private void addValues(final SqlParameterCollection sqlParameters, final Object context) {
-		final boolean supportsValues = supportsValues(sqlParameters.getDialect());
-		final List<Row> rows = getRowList(context);
+	private void addValues(final SqlParameterCollection sqlParameters, final Object context,
+			final EvaluationState state) {
+		final Dialect dialect = sqlParameters.getDialect() != null ? sqlParameters.getDialect() : state.dialect();
+		final boolean supportsValues = supportsValues(dialect);
+		final List<Row> rows = ContextSchemaLookup.getRowList(context);
 		if (rows == null || rows.isEmpty()) {
 			throw new IllegalArgumentException("VALUES requires at least one source row");
 		}
 		final int size = rows.size();
-		final boolean hasRowNo = hasRowNo(rows);
+		final boolean hasRowNo = ContextSchemaLookup.hasRowNo(rows);
 		final BindParameterHolder holder = new BindParameterHolder(size);
 		// Evaluate the row template once per row; the first result decides the form.
-		final SqlParameterCollection firstRowParameters = evalRow(rows.get(0), sqlParameters);
+		final SqlParameterCollection firstRowParameters = evalRow(rows.get(0), sqlParameters, state);
 		final boolean useRowTemplate = firstRowParameters.getParameterSize() > 0;
 		final ColumnCollection columns = useRowTemplate ? null : getTableColumns(sqlParameters);
 		final String questionText = useRowTemplate ? null
-				: getQuestionText(hasRowNo ? columns.size() + 1 : columns.size());
+				: ContextSchemaLookup.getQuestionText(hasRowNo ? columns.size() + 1 : columns.size());
 		if (supportsValues) {
-			SeparatedStringBuilder builder = new SeparatedStringBuilder("\n, ");
+			final SeparatedStringBuilder builder = new SeparatedStringBuilder("\n, ");
 			builder.setStart("\n" + this.getExpression() + "\n  ");
 			if (useRowTemplate) {
 				for (int i = 0; i < size; i++) {
 					final SqlParameterCollection rowParameters = i == 0 ? firstRowParameters
-							: evalRow(rows.get(i), sqlParameters);
+							: evalRow(rows.get(i), sqlParameters, state);
 					builder.add(rowParameters.getSql().trim());
 					rowParameters.getBindParameters()
 							.forEach(parameter -> parameter.stream().forEach(holder.getBindParameters()::add));
 				}
 			} else {
 				builder.setOpenQuate("(").setCloseQuate(")");
-				for (Row row : rows) {
+				for (final Row row : rows) {
 					if (hasRowNo) {
-						holder.getBindParameters().add(createRowNo(row));
+						holder.getBindParameters().add(ContextSchemaLookup.createRowNo(row));
 					}
-					for (Column column : columns) {
-						BindParameter parameter = new BindParameter();
+					for (final Column column : columns) {
+						final BindParameter parameter = new BindParameter();
 						parameter.setColumn(column);
 						parameter.setValue(row.get(column));
 						holder.getBindParameters().add(parameter);
@@ -105,26 +120,25 @@ public class ValuesBindVariableNode extends NeedsEndNode {
 			}
 			sqlParameters.addSql(builder.toString());
 		} else {
-			String dummyTable = getDummyTableNamme(sqlParameters.getDialect());
-			SeparatedStringBuilder builder = new SeparatedStringBuilder("\n" + UNION_ALL + "\n");
+			final String dummyTable = getDummyTableName(dialect);
+			final SeparatedStringBuilder builder = new SeparatedStringBuilder("\n" + UNION_ALL + "\n");
 			builder.setStart("\n");
 			if (useRowTemplate) {
 				for (int i = 0; i < size; i++) {
 					final SqlParameterCollection rowParameters = i == 0 ? firstRowParameters
-							: evalRow(rows.get(i), sqlParameters);
+							: evalRow(rows.get(i), sqlParameters, state);
 					builder.add(createSelectText(unwrapRowExpression(rowParameters.getSql()), dummyTable));
 					rowParameters.getBindParameters()
 							.forEach(parameter -> parameter.stream().forEach(holder.getBindParameters()::add));
 				}
 			} else {
 				for (int i = 0; i < size; i++) {
-					Row row = rows.get(i);
+					final Row row = rows.get(i);
 					if (hasRowNo) {
-						BindParameter rowNoParameter = createRowNo(row);
-						holder.getBindParameters().add(rowNoParameter);
+						holder.getBindParameters().add(ContextSchemaLookup.createRowNo(row));
 					}
-					for (Column column : columns) {
-						BindParameter dbParameter = new BindParameter();
+					for (final Column column : columns) {
+						final BindParameter dbParameter = new BindParameter();
 						dbParameter.setName("row(" + column.getName() + ")");
 						dbParameter.setValue(row.get(column));
 						dbParameter.setDataType(column.getDataType());
@@ -139,11 +153,18 @@ public class ValuesBindVariableNode extends NeedsEndNode {
 		sqlParameters.add(holder);
 	}
 
-	private SqlParameterCollection evalRow(final Row row, final SqlParameterCollection sqlParameters) {
-		final SqlParameterCollection rowParameters = new SqlParameterCollection(sqlParameters.getDialect());
+	private SqlParameterCollection evalRow(final Row row, final SqlParameterCollection sqlParameters,
+			final EvaluationState state) {
+		final Dialect dialect = sqlParameters.getDialect() != null ? sqlParameters.getDialect() : state.dialect();
+		final SqlParameterCollection rowParameters = new SqlParameterCollection(dialect);
 		rowParameters.setTable(sqlParameters.getTable());
 		rowParameters.shareSqlSignature(sqlParameters);
-		super.evalChildren(row, rowParameters);
+		state.enterRowScope();
+		try {
+			super.evalChildren(row, rowParameters, state);
+		} finally {
+			state.exitRowScope();
+		}
 		return rowParameters;
 	}
 
@@ -162,47 +183,30 @@ public class ValuesBindVariableNode extends NeedsEndNode {
 		return text;
 	}
 
-	private String createSelectText(String questionText, String dummyTable) {
+	private String createSelectText(final String questionText, final String dummyTable) {
 		if (CommonUtils.isEmpty(dummyTable)) {
 			return "SELECT " + questionText;
 		}
 		return "SELECT " + questionText + " FROM " + dummyTable;
 	}
 
-	private String getDummyTableNamme(Dialect dialect) {
+	private String getDummyTableName(final Dialect dialect) {
 		if (dialect == null) {
 			return "";
 		}
 		return dialect.getSelectDummyTableName() != null ? dialect.getSelectDummyTableName() : "";
 	}
 
-	private boolean supportsValues(Dialect dialect) {
+	private boolean supportsValues(final Dialect dialect) {
 		if (dialect == null) {
 			return false;
 		}
 		return dialect.supportsValues();
 	}
 
-	/**
-	 * 子供の全要素のevalを実施する
-	 * 
-	 * @param context
-	 * @param sqlParameters
-	 * @return true
-	 */
 	@Override
-	protected boolean evalChildren(Object context, SqlParameterCollection sqlParameters) {
-		// VALUES (,),(,)/*END*/までは評価しても意味がないので無視
+	protected boolean evalChildren(final Object context, final SqlParameterCollection sqlParameters,
+			final EvaluationState state) {
 		return true;
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see java.lang.Object#clone()
-	 */
-	@Override
-	public ValuesBindVariableNode clone() {
-		return (ValuesBindVariableNode) super.clone();
 	}
 }

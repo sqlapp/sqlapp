@@ -19,24 +19,19 @@
 
 package dev.sqlapp.jdbc.sql.node;
 
-import static dev.sqlapp.util.CommonUtils.parseKeyValue;
-import static dev.sqlapp.util.CommonUtils.trim;
-
-import java.util.Map;
-
 import dev.sqlapp.data.db.datatype.DataType;
-import dev.sqlapp.data.parameter.ParameterDefinition;
 import dev.sqlapp.jdbc.sql.BindParameter;
 import dev.sqlapp.jdbc.sql.ParameterDirection;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 
 /**
  * バインド変数用の要素
- * 
  */
 public class BindVariableNode extends AbstractColumnNode {
 
-	private BindParameter bindParameter = new BindParameter();
+	private String parameterName;
+	private DataType dataType;
+	private ParameterDirection direction;
 
 	@Override
 	public boolean isFixedSqlShape() {
@@ -44,61 +39,46 @@ public class BindVariableNode extends AbstractColumnNode {
 	}
 
 	@Override
-	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
-		String operatorText = this.getColumnOperator(bindParameter.getName(), context);
+	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
+		final String operatorText = this.getColumnOperator(parameterName, context);
 		addColumnOperator(sqlParameters, operatorText);
-		// A loop can evaluate this node more than once with different values.
-		BindParameter parameter = this.bindParameter.clone();
+		final BindParameter parameter = newBindParameter();
 		parameter.setCommentNode(this);
-		Object val = evalValueAndSetDataType(context, parameter);
+		final Object val = ContextSchemaLookup.evalValueAndSetDataType(this, context, parameter, state);
 		parameter.setValue(val);
 		sqlParameters.add(parameter);
 		return true;
 	}
 
-	@Override
-	public void setExpression(String expression) {
-		this.setParameterDefinition(parse(bindParameter, expression));
-		if (this.getParameterDefinition() != null) {
-			this.expression = this.getParameterDefinition().getName();
+	void setBindConfig(final String parameterName, final DataType dataType, final ParameterDirection direction) {
+		ensureMutable();
+		this.parameterName = parameterName;
+		this.dataType = dataType;
+		this.direction = direction;
+		this.expression = parameterName;
+	}
+
+	public String getParameterName() {
+		return parameterName;
+	}
+
+	public DataType getDataType() {
+		return dataType;
+	}
+
+	public ParameterDirection getDirection() {
+		return direction;
+	}
+
+	private BindParameter newBindParameter() {
+		final BindParameter bp = new BindParameter();
+		bp.setName(parameterName);
+		if (dataType != null) {
+			bp.setDataType(dataType);
 		}
-	}
-
-	public BindParameter getBindParameter() {
-		return bindParameter;
-	}
-
-	/**
-	 * 
-	 * @param expression
-	 */
-	protected static ParameterDefinition parse(BindParameter bindParameter, String expression) {
-		String[] params = trim(expression).split("[ ]*;[ ]*");
-		bindParameter.setName(trim(params[0]));
-		Map<String, String> map = parseKeyValue(expression);
-		for (Map.Entry<String, String> entry : map.entrySet()) {
-			if ("type".equalsIgnoreCase(entry.getKey())) {
-				DataType type = DataType.valueOf(entry.getValue());
-				bindParameter.setDataType(type);
-			} else if ("direction".equalsIgnoreCase(entry.getKey())) {
-				ParameterDirection direction = ParameterDirection.valueOf(entry.getValue());
-				bindParameter.setDirection(direction);
-			}
+		if (direction != null) {
+			bp.setDirection(direction);
 		}
-		return new ParameterDefinition(bindParameter.getName());
+		return bp;
 	}
-
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see java.lang.Object#clone()
-	 */
-	@Override
-	public BindVariableNode clone() {
-		final BindVariableNode clone = (BindVariableNode) super.clone();
-		// Do not share the parsed parameter template between clones.
-		clone.bindParameter = this.bindParameter.clone();
-		return clone;
-	}
-
 }

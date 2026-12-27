@@ -19,81 +19,54 @@
 
 package dev.sqlapp.jdbc.sql.node;
 
-import java.util.HashSet;
-import java.util.Objects;
 import java.util.Set;
 
+import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.parameter.ParameterDefinition;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.SqlRegistry;
 import dev.sqlapp.util.CommonUtils;
 
 /**
  * SQLコメントのinclude要素
- * 
  */
 public class IncludeNode extends CommentNode {
 
 	@Override
-	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
-		if (getSqlRegistry() == null) {
+	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
+		final SqlRegistry registry = state.sqlRegistry();
+		if (registry == null) {
 			throw new IllegalStateException("SQL include requires a SqlRegistry: " + getExpression());
 		}
-		Node registered = getSqlRegistry().get(getExpression(), sqlParameters.getDialect());
+		final Dialect dialect = sqlParameters.getDialect() != null ? sqlParameters.getDialect() : state.dialect();
+		final Node registered = registry.get(getExpression(), dialect);
 		if (registered == null) {
 			throw new IllegalArgumentException("Included SQL not found: " + getExpression());
 		}
-		checkCircularInclude();
-		Node node = registered.clone();
-		node.setParent(this);
-		return node.eval(context, sqlParameters);
-	}
-
-	private static final ThreadLocal<Set<String>> EXPANDING = ThreadLocal.withInitial(HashSet::new);
-
-	private void checkCircularInclude() {
-		for (Node parent = this.getParent(); parent != null; parent = parent.getParent()) {
-			if (parent instanceof IncludeNode
-					&& Objects.equals(((IncludeNode) parent).getExpression(), getExpression())) {
-				throw new IllegalStateException("Circular SQL include: " + getExpression());
-			}
+		final String sqlId = getExpression();
+		state.enterInclude(sqlId);
+		try {
+			return registered.eval(context, sqlParameters, state);
+		} finally {
+			state.exitInclude(sqlId);
 		}
 	}
 
 	@Override
-	public void setExpression(String expression) {
-		String value = CommonUtils.trim(expression);
+	void collectParameters(final Set<String> loopLocals, final Set<ParameterDefinition> out) {
+		// Included SQL is resolved from SqlRegistry at evaluation time; its parameters
+		// cannot be determined statically.
+		out.add(ParameterDefinition.unknown());
+	}
+
+	@Override
+	void setExpression(final String expression) {
+		ensureMutable();
+		final String value = CommonUtils.trim(expression);
 		if (value == null || value.length() < 2 || !((value.startsWith("'") && value.endsWith("'"))
 				|| (value.startsWith("\"") && value.endsWith("\"")))) {
 			throw new IllegalArgumentException("SQL include requires a quoted SQL ID");
 		}
 		this.expression = value.substring(1, value.length() - 1);
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see java.lang.Object#clone()
-	 */
-	@Override
-	public IncludeNode clone() {
-		return (IncludeNode) super.clone();
-	}
-
-	@Override
-	public String toString() {
-		StringBuilder builder = new StringBuilder();
-		builder.append(super.toString());
-		final SqlRegistry registry = this.getSqlRegistry();
-		final Node node = registry != null ? registry.get(getExpression(), null) : null;
-		final Set<String> expanding = EXPANDING.get();
-		// Stop at a circular include instead of recursing forever.
-		if (node != null && expanding.add(getExpression())) {
-			try {
-				builder.append(node.toString());
-			} finally {
-				expanding.remove(getExpression());
-			}
-		}
-		return builder.toString();
 	}
 }

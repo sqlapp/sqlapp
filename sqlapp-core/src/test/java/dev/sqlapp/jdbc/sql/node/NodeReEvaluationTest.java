@@ -41,7 +41,7 @@ class NodeReEvaluationTest {
 		assertEquals(6, parameters.getSql().chars().filter(c -> c == '?').count());
 		assertNotSame(parameters.getBindParameters().get(0).getBindParameter(),
 				parameters.getBindParameters().get(2).getBindParameter());
-		assertFalse(node.reEval(context, parameters));
+		assertFalse(SqlReEvaluator.reEval(context, parameters));
 	}
 
 	@Test
@@ -56,7 +56,7 @@ class NodeReEvaluationTest {
 		Node node = parse("SELECT * FROM t WHERE tenant=/*tenant*/0 AND id IN /*ids*/(0)");
 		SqlParameterCollection parameters = node.eval(Map.of("tenant", 1, "ids", List.of(1, 2)));
 		String sql = parameters.getSql();
-		assertTrue(node.reEval(Map.of("tenant", 2, "ids", List.of(4, 3)), parameters));
+		assertTrue(SqlReEvaluator.reEval(Map.of("tenant", 2, "ids", List.of(4, 3)), parameters));
 		assertEquals(sql, parameters.getSql());
 		assertEquals(List.of(2, 3, 4), values(parameters));
 		assertEquals(List.of(0, 1, 2),
@@ -68,7 +68,7 @@ class NodeReEvaluationTest {
 		Node node = parse("SELECT * FROM t WHERE tenant=/*tenant*/0 AND id IN /*ids*/(0)");
 		SqlParameterCollection parameters = node.eval(Map.of("tenant", 1, "ids", List.of(1, 2)));
 		for (List<Integer> ids : List.of(List.<Integer>of(), List.of(3), List.of(3, 4, 5))) {
-			assertFalse(node.reEval(Map.of("tenant", 2, "ids", ids), parameters));
+			assertFalse(SqlReEvaluator.reEval(Map.of("tenant", 2, "ids", ids), parameters));
 			assertEquals(List.of(1, 1, 2), values(parameters));
 		}
 	}
@@ -78,7 +78,7 @@ class NodeReEvaluationTest {
 		Node node = parse("id IN /*ids*/(0)");
 		SqlParameterCollection parameters = node.eval(Map.of("ids", List.of(1, 2)));
 		parameters.fixed();
-		assertTrue(node.reEval(Map.of(), parameters));
+		assertTrue(SqlReEvaluator.reEval(Map.of(), parameters));
 		assertEquals(List.of(1, 2), values(parameters));
 	}
 
@@ -86,7 +86,7 @@ class NodeReEvaluationTest {
 	void emptyArrayCannotGrowWithoutRebuildingSql() {
 		Node node = parse("id IN /*ids*/(0)");
 		SqlParameterCollection parameters = node.eval(Map.of("ids", List.of()));
-		assertFalse(node.reEval(Map.of("ids", List.of(1)), parameters));
+		assertFalse(SqlReEvaluator.reEval(Map.of("ids", List.of(1)), parameters));
 		assertEquals(List.of(), values(parameters));
 	}
 
@@ -97,7 +97,7 @@ class NodeReEvaluationTest {
 		context.put("ids", List.of(1, 2));
 		SqlParameterCollection parameters = node.eval(context);
 		context.putOperator("ids", SqlComparisonOperator.NOT_IN);
-		assertFalse(node.reEval(context, parameters));
+		assertFalse(SqlReEvaluator.reEval(context, parameters));
 		assertEquals(List.of(1, 2), values(parameters));
 	}
 
@@ -109,7 +109,7 @@ class NodeReEvaluationTest {
 		context.putOperator("names", SqlComparisonOperator.STARTS_WITH);
 		SqlParameterCollection parameters = node.eval(context);
 		context.put("names", List.of("c", "d"));
-		assertTrue(node.reEval(context, parameters));
+		assertTrue(SqlReEvaluator.reEval(context, parameters));
 		assertEquals(List.of("c%", "d%"), values(parameters));
 	}
 
@@ -130,7 +130,7 @@ class NodeReEvaluationTest {
 			for (int i = 0; i < 2; i++) {
 				SchemaUtils.setInternalRowId(table.getRows().get(i), base + i);
 			}
-			assertTrue(node.reEval(table, parameters));
+			assertTrue(SqlReEvaluator.reEval(table, parameters));
 			assertEquals(List.of(base, "__row_no", base + 1, "__row_no"), values(parameters));
 		}
 	}

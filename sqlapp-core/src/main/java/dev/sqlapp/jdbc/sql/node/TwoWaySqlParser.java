@@ -40,13 +40,13 @@ import dev.sqlapp.data.db.sql.RowComparisonOperator;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.parameter.ParameterDefinition;
 import dev.sqlapp.exceptions.SqlParseException;
-import dev.sqlapp.jdbc.sql.BindParameter;
 import dev.sqlapp.jdbc.sql.FetchDirection;
 import dev.sqlapp.jdbc.sql.GeneratedKey;
 import dev.sqlapp.jdbc.sql.ParameterDirection;
 import dev.sqlapp.jdbc.sql.ResultSetConcurrency;
 import dev.sqlapp.jdbc.sql.ResultSetHoldability;
 import dev.sqlapp.jdbc.sql.ResultSetType;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlLexicalSettings;
 import dev.sqlapp.jdbc.sql.SqlScanner;
 import dev.sqlapp.jdbc.sql.SqlScanner.Kind;
@@ -65,11 +65,12 @@ public final class TwoWaySqlParser {
 	private TwoWaySqlParser() {
 	}
 
-	/** Parses {@code sql} into an immutable-structure {@link SqlNode} tree. */
+	/** Parses {@code sql} into an immutable {@link SqlNode} tree. */
 	public static SqlNode parse(final Dialect dialect, final SqlType sqlType, final String sql) {
-		final SqlNode root = new SqlNode(dialect, sqlType);
+		final SqlNode root = new SqlNode(sqlType, SqlEvaluationOptions.of(dialect));
 		if (sql == null || sql.isEmpty()) {
 			root.setSourceSql(sql == null ? "" : sql);
+			root.freeze();
 			return root;
 		}
 		root.setSourceSql(sql);
@@ -80,6 +81,7 @@ public final class TwoWaySqlParser {
 			part.setSourceSql(sql);
 			part.setIndex(0);
 			root.addChildNode(part);
+			root.freeze();
 			return root;
 		}
 		final SqlLexicalSettings settings = dialect != null
@@ -89,7 +91,7 @@ public final class TwoWaySqlParser {
 		final TokenBuffer tokens = SqlScanner.scan(sql, settings);
 		final ParserState state = new ParserState(sql, settings, dialectDefaultLiterals, tokens, root);
 		state.parseAll();
-		root.setParameters(collectParameters(root));
+		root.freeze();
 		return root;
 	}
 
@@ -200,10 +202,6 @@ public final class TwoWaySqlParser {
 			return stack.isEmpty() ? root : stack.peek().activeBranch;
 		}
 
-		private int currentNestedLevel() {
-			return stack.size();
-		}
-
 		private void appendStatic(final int start, final int end) {
 			if (start >= end) {
 				return;
@@ -249,7 +247,6 @@ public final class TwoWaySqlParser {
 				part.setIndex(start);
 				part.setSourceSql(sql);
 				part.setSql(sql.substring(start, end));
-				part.setNestedLevel(currentNestedLevel());
 				currentContainer().addChildNode(part);
 			}
 			setCurrentStaticRange(-1, -1);
@@ -258,7 +255,6 @@ public final class TwoWaySqlParser {
 		private void addDirectiveNode(final Node node, final int nextTokenFloor) {
 			flushStatic();
 			node.setSourceSql(sql);
-			node.setNestedLevel(currentNestedLevel());
 			currentContainer().addChildNode(node);
 			staticTokenFloor = nextTokenFloor;
 		}
@@ -308,9 +304,7 @@ public final class TwoWaySqlParser {
 				branch.setMatchText(sql.substring(start, end));
 				branch.setSql(branch.getMatchText());
 				branch.setExpression(condition);
-				branch.setNestedLevel(currentNestedLevel());
-				branch.setParent(ifNode);
-				ifNode.getElseIfNodes().add(branch);
+				ifNode.addElseIfNode(branch);
 				stack.peek().activeBranch = branch;
 				staticTokenFloor = index + 1;
 				return index + 1;
@@ -326,7 +320,6 @@ public final class TwoWaySqlParser {
 			branch.setSourceSql(sql);
 			branch.setMatchText(sql.substring(start, afterElse));
 			branch.setSql(branch.getMatchText());
-			branch.setNestedLevel(currentNestedLevel());
 			ifNode.setElseNode(branch);
 			stack.peek().activeBranch = branch;
 			staticTokenFloor = index + 1;
@@ -533,9 +526,7 @@ public final class TwoWaySqlParser {
 					branch.setMatchText(sql.substring(start, end));
 					branch.setSql(branch.getMatchText());
 					branch.setExpression(cond);
-					branch.setNestedLevel(currentNestedLevel());
-					branch.setParent(ifNode);
-					ifNode.getElseIfNodes().add(branch);
+					ifNode.addElseIfNode(branch);
 					frame.activeBranch = branch;
 					staticTokenFloor = index + 1;
 					return index + 1;
@@ -553,7 +544,6 @@ public final class TwoWaySqlParser {
 				branch.setSourceSql(sql);
 				branch.setMatchText(sql.substring(start, end));
 				branch.setSql(branch.getMatchText());
-				branch.setNestedLevel(currentNestedLevel());
 				ifNode.setElseNode(branch);
 				frame.activeBranch = branch;
 				staticTokenFloor = index + 1;
@@ -823,17 +813,15 @@ public final class TwoWaySqlParser {
 				final BindVariableArrayNode arrayNode = new BindVariableArrayNode();
 				arrayNode.setMatchText(sql.substring(matchStart, matchEnd));
 				arrayNode.setSql(arrayNode.getMatchText());
-				applyBindParams(arrayNode.getBindParameter(), parsed);
+				arrayNode.setBindConfig(parsed.expression, parsed.dataType, parsed.direction);
 				arrayNode.setParameterDefinition(new ParameterDefinition(parsed.expression));
-				arrayNode.expression = parsed.expression;
 				node = arrayNode;
 			} else {
 				final BindVariableNode scalarNode = new BindVariableNode();
 				scalarNode.setMatchText(sql.substring(matchStart, matchEnd));
 				scalarNode.setSql(scalarNode.getMatchText());
-				applyBindParams(scalarNode.getBindParameter(), parsed);
+				scalarNode.setBindConfig(parsed.expression, parsed.dataType, parsed.direction);
 				scalarNode.setParameterDefinition(new ParameterDefinition(parsed.expression));
-				scalarNode.expression = parsed.expression;
 				node = scalarNode;
 			}
 			node.setIndex(matchStart);
@@ -1369,16 +1357,6 @@ public final class TwoWaySqlParser {
 			return new ParsedBindExpr(expr, dataType, direction);
 		}
 
-		private static void applyBindParams(final BindParameter target, final ParsedBindExpr parsed) {
-			target.setName(parsed.expression);
-			if (parsed.dataType != null) {
-				target.setDataType(parsed.dataType);
-			}
-			if (parsed.direction != null) {
-				target.setDirection(parsed.direction);
-			}
-		}
-
 		private void validateMvelExpression(final String expr, final int offset) {
 			if (isSimplePropertyPath(expr)) {
 				return;
@@ -1658,125 +1636,5 @@ public final class TwoWaySqlParser {
 		}
 		parts.add(text.substring(start));
 		return parts;
-	}
-
-	private static Set<ParameterDefinition> collectParameters(final SqlNode root) {
-		final Set<ParameterDefinition> result = new LinkedHashSet<>();
-		final Set<String> loopLocals = new HashSet<>();
-		collectParameters(root, loopLocals, result);
-		return result;
-	}
-
-	private static void collectParameters(final Node node, final Set<String> loopLocals,
-			final Set<ParameterDefinition> out) {
-		if (node instanceof ForNode forNode) {
-			extractRootIdentifiers(forNode.getExpression(), loopLocals, out);
-			final String local = forNode.getVariableName();
-			final String indexLocal = forNode.getIndexName();
-			final boolean addedLocal = local != null && loopLocals.add(local);
-			final boolean addedIndex = indexLocal != null && loopLocals.add(indexLocal);
-			try {
-				for (final Node child : forNode.getChildNodes()) {
-					collectParameters(child, loopLocals, out);
-				}
-			} finally {
-				if (addedLocal) {
-					loopLocals.remove(local);
-				}
-				if (addedIndex) {
-					loopLocals.remove(indexLocal);
-				}
-			}
-			return;
-		}
-		if (node instanceof ParameterMarkerNode pm) {
-			if (pm.getParameterDefinition() != null && pm.getParameterDefinition().getName() != null) {
-				out.add(pm.getParameterDefinition());
-			}
-		} else if (node instanceof CommentNode cn) {
-			final String expr = cn.getExpression();
-			if (expr != null && !expr.isEmpty() && !(node instanceof IncludeNode)
-					&& !(node instanceof QueryNode) && !(node instanceof ValuesBindVariableNode)
-					&& !(node instanceof RowsEqualsBindVariableNode)
-					&& !(node instanceof RowComparisonOperatorBindVariableNode)
-					&& !(node instanceof ElseNode)) {
-				extractRootIdentifiers(expr, loopLocals, out);
-			}
-		}
-		for (final Node child : node.getChildNodes()) {
-			collectParameters(child, loopLocals, out);
-		}
-		if (node instanceof IfNode ifNode) {
-			for (final ElseIfNode branch : ifNode.getElseIfNodes()) {
-				collectParameters(branch, loopLocals, out);
-			}
-			if (ifNode.getElseNode() != null) {
-				collectParameters(ifNode.getElseNode(), loopLocals, out);
-			}
-		}
-	}
-
-	private static final Set<String> MVEL_RESERVED = Set.of("true", "false", "null", "new", "in", "is",
-			"instanceof", "isEmpty", "isNotEmpty", "empty", "nil", "and", "or", "not");
-
-	/**
-	 * Extracts root variable names from an MVEL expression while skipping string
-	 * literals, member accesses after '.', method calls and loop-local variables.
-	 */
-	private static void extractRootIdentifiers(final String expr, final Set<String> loopLocals,
-			final Set<ParameterDefinition> out) {
-		if (expr == null || expr.isEmpty()) {
-			return;
-		}
-		final int len = expr.length();
-		int i = 0;
-		char quote = 0;
-		while (i < len) {
-			final char c = expr.charAt(i);
-			if (quote != 0) {
-				if (c == '\\' && i + 1 < len) {
-					i += 2;
-					continue;
-				}
-				if (c == quote) {
-					quote = 0;
-				}
-				i++;
-				continue;
-			}
-			if (c == '\'' || c == '"') {
-				quote = c;
-				i++;
-				continue;
-			}
-			if (isIdentStart(c)) {
-				final int start = i;
-				i++;
-				while (i < len && isIdentPart(expr.charAt(i))) {
-					i++;
-				}
-				// Skip property names after '.' and method names before '('.
-				int prev = start - 1;
-				while (prev >= 0 && isWhitespace(expr.charAt(prev))) {
-					prev--;
-				}
-				if (prev >= 0 && expr.charAt(prev) == '.') {
-					continue;
-				}
-				int next = i;
-				while (next < len && isWhitespace(expr.charAt(next))) {
-					next++;
-				}
-				if (next < len && expr.charAt(next) == '(') {
-					continue;
-				}
-				final String name = expr.substring(start, i);
-				if (!MVEL_RESERVED.contains(name) && !loopLocals.contains(name)) {
-					out.add(new ParameterDefinition(name));
-				}
-				continue;
-			}
-			i++;
-		}
 	}
 }

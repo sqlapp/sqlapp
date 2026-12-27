@@ -20,50 +20,65 @@
 package dev.sqlapp.jdbc.sql.node;
 
 import java.util.List;
-import java.util.Set;
 
-import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.parameter.ParameterDefinition;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
-import dev.sqlapp.util.CommonUtils;
 
+/**
+ * Root node of a parsed, immutable 2-way SQL template.
+ */
 public class SqlNode extends Node {
-
-	public SqlNode(Dialect dialect) {
-		this.sqlType = null;
-		this.setDialect(dialect);
-	}
-
-	public SqlNode(Dialect dialect, SqlType sqlType) {
-		this.sqlType = sqlType;
-		this.setDialect(dialect);
-	}
 
 	private final SqlType sqlType;
 
-	public SqlType getSqlType() {
-		return this.sqlType;
-	}
+	private final SqlEvaluationOptions defaultOptions;
 
-	public SqlNode(String sql) {
-		this.sqlType = null;
-		SqlPartNode sqlPart = new SqlPartNode();
-		sqlPart.setSql(sql);
-		this.addChildNode(sqlPart);
+	SqlNode(final SqlType sqlType, final SqlEvaluationOptions defaultOptions) {
+		this.sqlType = sqlType;
+		this.defaultOptions = defaultOptions;
 	}
 
 	/**
-	 * Creates a fixed-text SQL node without parsing template directives.
+	 * Creates a frozen fixed-text SQL node without parsing template directives.
 	 */
-	public static SqlNode ofLiteral(final Dialect dialect, final String sql) {
-		final SqlNode node = new SqlNode(dialect);
-		final SqlPartNode part = new SqlPartNode();
-		part.setSql(sql);
-		part.setSourceSql(sql);
-		node.setSourceSql(sql);
-		node.addChildNode(part);
-		return node;
+	public SqlNode(final String sql) {
+		this(null, SqlEvaluationOptions.defaults());
+		final SqlPartNode sqlPart = new SqlPartNode();
+		sqlPart.setSql(sql);
+		sqlPart.setSourceSql(sql);
+		this.setSourceSql(sql);
+		this.addChildNode(sqlPart);
+		this.freeze();
+	}
+
+	/**
+	 * Creates a frozen fixed-text SQL node without parsing template directives.
+	 */
+	public static SqlNode ofLiteral(final String sql) {
+		return new SqlNode(sql);
+	}
+
+	/**
+	 * Returns a template with the same content that uses {@code options} for
+	 * whatever the caller of {@code eval} leaves unset, for example the registry
+	 * for {@code /*include 'id'*&#47;}. This node is not changed.
+	 */
+	public SqlNode withDefaultOptions(final SqlEvaluationOptions options) {
+		final SqlNode result = new SqlNode(sqlType, options == null ? SqlEvaluationOptions.defaults() : options);
+		result.shareContent(this);
+		return result;
+	}
+
+	/** The options used for whatever the caller of {@code eval} leaves unset. */
+	@Override
+	public SqlEvaluationOptions getDefaultOptions() {
+		return defaultOptions;
+	}
+
+	public SqlType getSqlType() {
+		return this.sqlType;
 	}
 
 	@Override
@@ -72,35 +87,18 @@ public class SqlNode extends Node {
 	}
 
 	@Override
-	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
-		List<Node> nodes = getChildNodes();
-		int size = nodes.size();
+	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
+		final List<Node> nodes = getChildNodes();
+		final int size = nodes.size();
 		for (int i = 0; i < size; i++) {
-			Node child = nodes.get(i);
-			child.eval(context, sqlParameters);
+			nodes.get(i).eval(context, sqlParameters, state);
 		}
 		return true;
 	}
 
-	private Set<ParameterDefinition> parameters = CommonUtils.linkedSet();
-
-	/**
-	 * @return the parameters
-	 */
-	public Set<ParameterDefinition> getParameters() {
-		return parameters == null ? java.util.Collections.emptySet() : parameters;
-	}
-
-	/**
-	 * @param parameters the parameters to set
-	 */
-	public void setParameters(Set<ParameterDefinition> parameters) {
-		this.parameters = parameters == null ? CommonUtils.linkedSet() : parameters;
-	}
-
 	/**
 	 * offsetパラメータを取得します。
-	 * 
+	 *
 	 * @return offsetパラメータ
 	 */
 	public ParameterDefinition getOffsetParameter() {
@@ -109,7 +107,7 @@ public class SqlNode extends Node {
 
 	/**
 	 * rowパラメータを取得します。
-	 * 
+	 *
 	 * @return rowパラメータ
 	 */
 	public ParameterDefinition getRowParameter() {
@@ -118,7 +116,7 @@ public class SqlNode extends Node {
 
 	/**
 	 * countSqlパラメータを取得します。
-	 * 
+	 *
 	 * @return countSqlパラメータ
 	 */
 	public ParameterDefinition getCountSqlParameter() {
@@ -127,44 +125,29 @@ public class SqlNode extends Node {
 
 	/**
 	 * 指定した名前のパラメータを取得します。
-	 * 
+	 *
 	 * @param name パラメータ名
 	 * @return パラメータ
 	 */
-	public ParameterDefinition getParameterByName(String name) {
-		for (ParameterDefinition def : getParameters()) {
-			if (name.equals(def.getName())) {
+	public ParameterDefinition getParameterByName(final String name) {
+		if (name == null) {
+			return null;
+		}
+		for (final ParameterDefinition def : getParameters()) {
+			if (!def.isUnknown() && name.equals(def.getName())) {
 				return def;
 			}
 		}
 		return null;
 	}
 
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see java.lang.Object#clone()
-	 */
-	@Override
-	public SqlNode clone() {
-		SqlNode clone = SqlNode.class.cast(super.clone());
-		if (this.getParameters() != null) {
-			clone.parameters = CommonUtils.linkedSet();
-			for (ParameterDefinition def : this.getParameters()) {
-				clone.getParameters().add(def.clone());
-			}
-		}
-		return clone;
-	}
-
 	@Override
 	public String toString() {
-		StringBuilder builder = new StringBuilder();
-		List<Node> nodes = getChildNodes();
-		int size = nodes.size();
+		final StringBuilder builder = new StringBuilder();
+		final List<Node> nodes = getChildNodes();
+		final int size = nodes.size();
 		for (int i = 0; i < size; i++) {
-			Node child = nodes.get(i);
-			builder.append(child.toString());
+			builder.append(nodes.get(i).toString());
 		}
 		return builder.toString();
 	}

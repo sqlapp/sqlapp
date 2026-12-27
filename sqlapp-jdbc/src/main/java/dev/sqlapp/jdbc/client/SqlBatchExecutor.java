@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.jdbc.sql.SqlRegistry;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 
 /**
@@ -41,7 +42,8 @@ final class SqlBatchExecutor {
 	}
 
 	static long[] execute(final Connection connection, final Dialect dialect, final SqlNode node, final String identity,
-			final List<Map<String, Object>> rows, final Integer timeout, final int batchSize, final SqlLog log) {
+			final List<Map<String, Object>> rows, final Integer timeout, final int batchSize, final SqlLog log,
+			final SqlRegistry includeRegistry) {
 		final List<Long> counts = new ArrayList<>();
 		String sql = null;
 		try {
@@ -50,7 +52,7 @@ final class SqlBatchExecutor {
 				try (Chunk chunk = new Chunk()) {
 					final int end = start + Math.min(batchSize, rows.size() - start);
 					for (int i = start; i < end; i++) {
-						chunk.inputs.add(EvaluatedSql.evaluate(node, rows.get(i), identity, dialect));
+						chunk.inputs.add(EvaluatedSql.evaluate(node, rows.get(i), identity, dialect, includeRegistry));
 					}
 					for (int i = 0; i < chunk.inputs.size();) {
 						final EvaluatedSql first = chunk.inputs.get(i);

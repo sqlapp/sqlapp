@@ -23,31 +23,14 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 
 /**
  * Input Stream Node
- * 
  */
 public class InputStreamNode extends CommentNode {
 
 	@Override
-	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
-		Object val = evalExpression(this.getExpression(), context);
+	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
+		final Object val = evalExpression(this.getExpression(), context, state);
 		sqlParameters.setInputStream(val);
 		sqlParameters.markDirectiveBoundary();
 		return true;
 	}
-
-	@Override
-	public void setExpression(String expression) {
-		super.setExpression(expression);
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see java.lang.Object#clone()
-	 */
-	@Override
-	public InputStreamNode clone() {
-		return (InputStreamNode) super.clone();
-	}
-
 }

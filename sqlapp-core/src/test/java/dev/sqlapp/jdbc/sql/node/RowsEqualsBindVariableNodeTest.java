@@ -33,6 +33,7 @@ import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.sql.TableRelationTreeHolder;
 import dev.sqlapp.jdbc.sql.BindParameter;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.SqlParser;
 import dev.sqlapp.util.CommonUtils;
@@ -87,7 +88,8 @@ public class RowsEqualsBindVariableNodeTest {
 		assertEquals("/*ROWS=(target=PARENT;prefix=a.)*/", bindVariableNode.getSql());
 		assertEquals("PARENT", bindVariableNode.getTarget());
 		SqlParameterCollection sqlParameterCollection = bindVariableNode
-				.eval(tableRelationTreeHolder.getTableRelation(table), table.getRows());
+				.eval(table.getRows(), SqlEvaluationOptions.of(dialect),
+						p -> p.setTableRelation(tableRelationTreeHolder.getTableRelation(table)));
 		String exptected = """
 				AND (
 						 ( a."colBA" = ? AND a."colBE" = ? )
@@ -141,7 +143,8 @@ public class RowsEqualsBindVariableNodeTest {
 		assertEquals(1, node.getChildNodes().size());
 		RowsEqualsBindVariableNode bindVariableNode = (RowsEqualsBindVariableNode) node.getChildNodes().get(0);
 		SqlParameterCollection sqlParameterCollection = bindVariableNode
-				.eval(tableRelationTreeHolder.getTableRelation(table), table.getRows());
+				.eval(table.getRows(), SqlEvaluationOptions.of(dialect),
+						p -> p.setTableRelation(tableRelationTreeHolder.getTableRelation(table)));
 		String exptected = """
 				AND (
 						 ( a."colBA" = ? AND a."colBE" = ? )
@@ -199,8 +202,8 @@ public class RowsEqualsBindVariableNodeTest {
 		TableRelationTreeHolder tableRelationTreeHolder = new TableRelationTreeHolder(list);
 		Node node = SqlParser.getInstance().parse(dialect, "/*ROWS=(target=PARENT)*/");
 		assertEquals(1, node.getChildNodes().size());
-		SqlParameterCollection sqlParameterCollection = node.eval(tableRelationTreeHolder.getTableRelation(table),
-				table.getRows());
+		SqlParameterCollection sqlParameterCollection = node.eval(table.getRows(), SqlEvaluationOptions.of(dialect),
+				p -> p.setTableRelation(tableRelationTreeHolder.getTableRelation(table)));
 		String exptected = """
 				AND (
 						 ( "tabB"."colBA", "tabB"."colBE" ) = ( ?, ? )
@@ -258,8 +261,8 @@ public class RowsEqualsBindVariableNodeTest {
 		TableRelationTreeHolder tableRelationTreeHolder = new TableRelationTreeHolder(list);
 		Node node = SqlParser.getInstance().parse(dialect, "/*ROWS=(target=PARENT)*/");
 		assertEquals(1, node.getChildNodes().size());
-		SqlParameterCollection sqlParameterCollection = node.eval(tableRelationTreeHolder.getTableRelation(table),
-				table.getRows());
+		SqlParameterCollection sqlParameterCollection = node.eval(table.getRows(), SqlEvaluationOptions.of(dialect),
+				p -> p.setTableRelation(tableRelationTreeHolder.getTableRelation(table)));
 		String exptected = """
 				AND ( "tabB"."colBA", "tabB"."colBE" ) IN ( ( ?, ? ), ( ?, ? ), ( ?, ? ) )
 												""";

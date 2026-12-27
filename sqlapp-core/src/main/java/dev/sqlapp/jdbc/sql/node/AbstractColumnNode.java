@@ -25,56 +25,35 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.util.CommonUtils;
 
 /**
- * IN 句で利用する複数のバインド変数のノード
- * 
- * @author satoh
+ * IN 句などで直前のカラム・演算子を保持するノードの基底クラス
  *
+ * @author satoh
  */
-public abstract class AbstractColumnNode extends CommentNode implements Cloneable {
+public abstract class AbstractColumnNode extends CommentNode {
 	/** カラム */
-	private String column = null;
+	private String column;
 	/** 式の前の演算子 */
-	private String operator = null;
+	private String operator;
 
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see java.lang.Object#clone()
-	 */
-	@Override
-	public AbstractColumnNode clone() {
-		return (AbstractColumnNode) super.clone();
-	}
-
-	/**
-	 * @return the column
-	 */
 	public String getColumn() {
 		return column;
 	}
 
-	/**
-	 * @param column the column to set
-	 */
-	public void setColumn(String column) {
+	void setColumn(final String column) {
+		ensureMutable();
 		this.column = column;
 	}
 
-	/**
-	 * @return the operator
-	 */
 	public String getOperator() {
 		return operator;
 	}
 
-	/**
-	 * @param operator the operator to set
-	 */
-	public void setOperator(String operator) {
+	void setOperator(final String operator) {
+		ensureMutable();
 		this.operator = operator;
 	}
 
-	protected void addColumnOperator(final SqlParameterCollection sqlParameters, String operator) {
+	protected void addColumnOperator(final SqlParameterCollection sqlParameters, final String operator) {
 		if (!CommonUtils.isEmpty(this.getColumn()) && !CommonUtils.isEmpty(this.getOperator())) {
 			sqlParameters.addSql(this.getColumn());
 			sqlParameters.addSql(' ');
@@ -83,22 +62,20 @@ public abstract class AbstractColumnNode extends CommentNode implements Cloneabl
 		}
 	}
 
-	protected String getColumnOperator(String parameterName, Object context) {
-		String operator = null;
+	protected String getColumnOperator(final String parameterName, final Object context) {
+		String op = null;
 		if (!CommonUtils.isEmpty(this.getColumn()) && !CommonUtils.isEmpty(this.getOperator())) {
-			if (context instanceof ParametersContext) {
-				ParametersContext parametersContext = ParametersContext.class.cast(context);
-				SqlComparisonOperator dynamicOperator = parametersContext.getOperator(parameterName);
+			if (context instanceof ParametersContext parametersContext) {
+				final SqlComparisonOperator dynamicOperator = parametersContext.getOperator(parameterName);
 				if (dynamicOperator != null) {
-					operator = dynamicOperator.getDisplayName();
+					op = dynamicOperator.getDisplayName();
 				} else {
-					operator = this.getOperator();
+					op = this.getOperator();
 				}
 			} else {
-				operator = this.getOperator();
+				op = this.getOperator();
 			}
 		}
-		return operator;
+		return op;
 	}
-
 }

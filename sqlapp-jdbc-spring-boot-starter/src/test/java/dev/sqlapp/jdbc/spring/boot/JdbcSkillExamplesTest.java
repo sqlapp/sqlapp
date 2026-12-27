@@ -180,10 +180,13 @@ class JdbcSkillExamplesTest {
 	@Test
 	void templateRulesDescribeTheRealBehavior() {
 		final var jdbc = SqlappJdbcClient.builder(dataSource).build();
-		for (final String sql : List.of("SELECT name FROM customers WHERE id = /* id */3",
-				"SELECT name FROM customers WHERE id = /*id*/ 3")) {
-			assertThat(jdbc.sql(sql).param("id", 1).query(String.class).single()).as(sql).isEqualTo("Al");
+		final String select = "SELECT name FROM customers WHERE id = ";
+		for (final String bind : List.of("/*id*/3", "/*id*/ 3")) {
+			assertThat(jdbc.sql(select + bind).param("id", 1).query(String.class).single()).as(bind).isEqualTo("Ben");
 		}
+		assertThat(jdbc.sql(select + "/* id */ 3").param("id", 1).query(String.class).single()).isEqualTo("Al");
+		final var ambiguous = jdbc.sql(select + "/* id */3").param("id", 1).query(String.class);
+		assertThatThrownBy(ambiguous::single).isInstanceOf(SqlTemplateException.class).hasMessageContaining("line 1");
 		final var unguarded = jdbc.sql("DELETE FROM customers WHERE id = 1 AND id NOT IN /*ids*/(0)");
 		assertThatThrownBy(() -> unguarded.param("ids", List.of()).update()).isInstanceOf(SqlTemplateException.class);
 		final String guarded = "SELECT name FROM customers WHERE id = 1 /*if isNotEmpty(ids)*/AND id IN /*ids*/(0)/*end*/";

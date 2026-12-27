@@ -43,6 +43,7 @@ import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.exceptions.SqlSecurityException;
 import dev.sqlapp.jdbc.sql.count.CountSqlConverter;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.jdbc.sql.node.SqlReEvaluator;
 
 /**
  * Phase 1 baseline regression tests for 2-way SQL behavior to keep across the
@@ -201,15 +202,14 @@ class TwoWaySqlRegressionTest {
 		registry.put("self", "/*include 'self'*/");
 
 		final SqlNode node = parser.parse(dialect, "SELECT * FROM t WHERE 1 = 1 /*include 'filter'*/");
-		node.setSqlRegistry(registry);
+		final SqlEvaluationOptions options = SqlEvaluationOptions.of(dialect, registry);
 
-		final SqlParameterCollection evaluated = node.eval(Map.of("tenantId", 7));
+		final SqlParameterCollection evaluated = node.eval(Map.of("tenantId", 7), options);
 		assertEquals("SELECT * FROM t WHERE 1 = 1 AND tenant_id = ?", normalize(evaluated.getSql()));
 		assertEquals(List.of(7), bindValues(evaluated));
 
 		final SqlNode cyclic = parser.parse(dialect, "/*include 'self'*/");
-		cyclic.setSqlRegistry(registry);
-		assertThrows(IllegalStateException.class, () -> cyclic.eval(Map.of()));
+		assertThrows(IllegalStateException.class, () -> cyclic.eval(Map.of(), options));
 	}
 
 	@Test
@@ -262,14 +262,14 @@ class TwoWaySqlRegressionTest {
 
 		final SqlParameterCollection valuesEval = parser
 				.parse(dialect, "INSERT INTO t (id, name) /*VALUES*/VALUES (/*id*/0, /*name*/'a')/*END*/")
-				.eval(table);
+				.eval(table, SqlEvaluationOptions.of(dialect));
 		assertEquals("INSERT INTO t (id, name) SELECT ?, ? FROM (VALUES(0)) UNION ALL SELECT ?, ? FROM (VALUES(0))",
 				normalize(valuesEval.getSql()).replaceAll(",\\s*", ", "));
 		assertEquals(List.of(1, "Alice", 2, "Bob"), bindValues(valuesEval));
 
 		final SqlParameterCollection rowsEval = parser
 				.parse(dialect, "SELECT * FROM t WHERE 1 = 1 /*ROWS=(keyType=PRIMARY_KEY)*/")
-				.eval(table);
+				.eval(table, SqlEvaluationOptions.of(dialect));
 		assertTrue(normalize(rowsEval.getSql()).contains("id"), rowsEval.getSql());
 		assertEquals(List.of(1, 2), bindValues(rowsEval));
 	}
@@ -286,13 +286,13 @@ class TwoWaySqlRegressionTest {
 		final ParametersContext second = new ParametersContext();
 		second.put("a", 20);
 		second.put("ids", List.of(3, 4));
-		assertTrue(node.reEval(second, evaluated));
+		assertTrue(SqlReEvaluator.reEval(second, evaluated));
 		assertEquals(List.of(20, 3, 4), bindValues(evaluated));
 
 		final ParametersContext third = new ParametersContext();
 		third.put("a", 30);
 		third.put("ids", List.of(5, 6, 7));
-		assertFalse(node.reEval(third, evaluated));
+		assertFalse(SqlReEvaluator.reEval(third, evaluated));
 		assertEquals(List.of(20, 3, 4), bindValues(evaluated));
 	}
 }

@@ -30,24 +30,8 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 
 /**
  * 出力変数用の要素
- * <p>
- * {@code /*#expression*\/} は式の値をバインド変数ではなくSQLテキストとして出力します。
- * </p>
- * <ul>
- * <li>既定: 数値と真偽値はそのまま出力します。それ以外の値は文字・数字・{@code _}・{@code .}
- * だけで構成される場合に限り出力し、それ以外は {@link SqlSecurityException} とします。</li>
- * <li>{@code /*#expression;literal*\/}: 値を
- * {@link Dialect#toStringLiteral(String)} で文字列リテラルとして 出力します。既定では {@code '} を
- * {@code ''} にエスケープし、バックスラッシュを含む値は拒否します。
- * MySQL・PostgreSQL系はバックスラッシュもエスケープします。</li>
- * <li>{@code /*#expression;identifier*\/}: 値全体を
- * {@link Dialect#quoteIdentifier(String)} で1つの識別子として
- * クォートして出力します。空文字の場合は何も出力しません。</li>
- * <li>{@code /*#expression;raw*\/}: 値を加工せずに出力します。信頼できる値にだけ使用してください。</li>
- * </ul>
- * 文字列の値を埋め込むだけであれば、バインド変数 {@code /*expression*\/'dummy'} を使用してください。
  */
-public class OutputVariableNode extends CommentNode implements Cloneable {
+public class OutputVariableNode extends CommentNode {
 
 	/**
 	 * 出力方法
@@ -68,11 +52,11 @@ public class OutputVariableNode extends CommentNode implements Cloneable {
 	private OutputMode outputMode = OutputMode.DEFAULT;
 
 	@Override
-	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
-		Object val = evalExpression(this.getExpression(), context);
+	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
+		final Object val = evalExpression(this.getExpression(), context, state);
 		if (val != null) {
 			sqlParameters.registerEvaluatedParameter(getExpression());
-			final Dialect dialect = sqlParameters.getDialect() != null ? sqlParameters.getDialect() : getDialect();
+			final Dialect dialect = sqlParameters.getDialect() != null ? sqlParameters.getDialect() : state.dialect();
 			final String out = toSql(val, dialect);
 			if (out == null || out.isEmpty()) {
 				sqlParameters.markDirectiveBoundary();
@@ -86,7 +70,8 @@ public class OutputVariableNode extends CommentNode implements Cloneable {
 	}
 
 	@Override
-	public void setExpression(String expression) {
+	void setExpression(final String expression) {
+		ensureMutable();
 		String text = trim(expression);
 		OutputMode mode = OutputMode.DEFAULT;
 		if (text != null) {
@@ -115,9 +100,6 @@ public class OutputVariableNode extends CommentNode implements Cloneable {
 		throw new IllegalArgumentException("Unknown output option [" + option + "]: " + expression);
 	}
 
-	/**
-	 * @return the output mode
-	 */
 	public OutputMode getOutputMode() {
 		return outputMode;
 	}
@@ -146,7 +128,6 @@ public class OutputVariableNode extends CommentNode implements Cloneable {
 
 	private String toLiteral(final String text, final Dialect dialect) {
 		if (dialect == null) {
-			// Without a dialect the backslash handling is unknown.
 			if (text.indexOf('\\') >= 0 || text.indexOf('\0') >= 0) {
 				throw new SqlSecurityException("Backslash or NUL is not supported in " + this.getMatchText()
 						+ " without a dialect. Use a bind variable.");
@@ -171,15 +152,5 @@ public class OutputVariableNode extends CommentNode implements Cloneable {
 			return "\"" + text.replace("\"", "\"\"") + "\"";
 		}
 		return dialect.quoteIdentifier(text);
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see java.lang.Object#clone()
-	 */
-	@Override
-	public OutputVariableNode clone() {
-		return (OutputVariableNode) super.clone();
 	}
 }

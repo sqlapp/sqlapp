@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParser;
 
 /**
@@ -36,8 +37,9 @@ class MySqlStringLiteralTest {
 	@Test
 	void outputVariableUsesDialect() {
 		assertEquals("SELECT 'a\\\\b'", SqlParser.getInstance().parse(dialect, "SELECT /*#v;literal*/")
-				.eval(Map.of("v", "a\\b")).getSql().trim());
+				.eval(Map.of("v", "a\\b"), SqlEvaluationOptions.of(dialect)).getSql().trim());
 		assertEquals("SELECT * FROM `my table`", SqlParser.getInstance()
-				.parse(dialect, "SELECT * FROM /*#t;identifier*/").eval(Map.of("t", "my table")).getSql().trim());
+				.parse(dialect, "SELECT * FROM /*#t;identifier*/")
+				.eval(Map.of("t", "my table"), SqlEvaluationOptions.of(dialect)).getSql().trim());
 	}
 }

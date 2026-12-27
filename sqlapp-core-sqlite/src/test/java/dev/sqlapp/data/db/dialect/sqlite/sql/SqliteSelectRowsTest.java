@@ -12,6 +12,7 @@ import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.sql.TableRelationTreeHolder;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParser;
 
 class SqliteSelectRowsTest {
@@ -109,8 +110,9 @@ class SqliteSelectRowsTest {
 			var row = parent.getRows().newElement();
 			row.put("id", 1);
 			var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
+			var evalOptions = SqlEvaluationOptions.of(DialectHolder.defaultDialect);
 			var select = registry.createSqlNodes(relation, SqlType.SELECT_BY_ROOT_ROWS).get(0);
-			try (var parameters = select.eval(relation, List.of(row));
+			try (var parameters = select.eval(List.of(row), evalOptions, p -> p.setTableRelation(relation));
 					var query = parameters.createStatement(connection)) {
 				parameters.setBind(query);
 				try (var result = query.executeQuery()) {
@@ -123,11 +125,11 @@ class SqliteSelectRowsTest {
 				}
 			}
 			var delete = registry.createSqlNodes(relation, SqlType.DELETE_BY_ROOT_ROWS).get(0);
-			try (var parameters = delete.eval(relation, List.of());
+			try (var parameters = delete.eval(List.of(), evalOptions, p -> p.setTableRelation(relation));
 					var query = parameters.createStatement(connection)) {
 				assertEquals(0, query.executeUpdate());
 			}
-			try (var parameters = delete.eval(relation, List.of(row));
+			try (var parameters = delete.eval(List.of(row), evalOptions, p -> p.setTableRelation(relation));
 					var query = parameters.createStatement(connection)) {
 				parameters.setBind(query);
 				assertEquals(2, query.executeUpdate());
@@ -139,7 +141,7 @@ class SqliteSelectRowsTest {
 			}
 			var root = new TableRelationTreeHolder(parent, child).getTableRelation(parent);
 			var rootSelect = registry.createSqlNodes(root, SqlType.SELECT_BY_ROOT_ROWS).get(0);
-			try (var parameters = rootSelect.eval(root, List.of(row));
+			try (var parameters = rootSelect.eval(List.of(row), evalOptions, p -> p.setTableRelation(root));
 					var query = parameters.createStatement(connection)) {
 				parameters.setBind(query);
 				try (var result = query.executeQuery()) {
@@ -149,11 +151,11 @@ class SqliteSelectRowsTest {
 				}
 			}
 			var rootDelete = registry.createSqlNodes(root, SqlType.DELETE_BY_ROOT_ROWS).get(0);
-			try (var parameters = rootDelete.eval(root, List.of());
+			try (var parameters = rootDelete.eval(List.of(), evalOptions, p -> p.setTableRelation(root));
 					var query = parameters.createStatement(connection)) {
 				assertEquals(0, query.executeUpdate());
 			}
-			try (var parameters = rootDelete.eval(root, List.of(row));
+			try (var parameters = rootDelete.eval(List.of(row), evalOptions, p -> p.setTableRelation(root));
 					var query = parameters.createStatement(connection)) {
 				parameters.setBind(query);
 				assertEquals(1, query.executeUpdate());
@@ -181,7 +183,8 @@ class SqliteSelectRowsTest {
 					table.getRows().add(row);
 				}
 				var node = dialect.createSqlFactoryRegistry().createSqlNodes(table, SqlType.SELECT_BY_ROWS).get(0);
-				try (var parameters = node.eval(table); var query = parameters.createStatement(connection)) {
+				var opts = SqlEvaluationOptions.of(dialect);
+				try (var parameters = node.eval(table, opts); var query = parameters.createStatement(connection)) {
 					parameters.setBind(query);
 					try (var result = query.executeQuery()) {
 						int count = 0;
@@ -191,7 +194,7 @@ class SqliteSelectRowsTest {
 					}
 				}
 				table.getRows().clear();
-				try (var parameters = node.eval(table);
+				try (var parameters = node.eval(table, opts);
 						var query = parameters.createStatement(connection);
 						var result = query.executeQuery()) {
 					assertFalse(result.next());
@@ -199,7 +202,7 @@ class SqliteSelectRowsTest {
 				var relation = new TableRelationTreeHolder(table).getTableRelation(table);
 				var delete = SqlParser.getInstance().parse(dialect,
 						"DELETE FROM main.t WHERE 1=1 /*ROWS=(target=ROOT)*/");
-				try (var parameters = delete.eval(relation, List.of());
+				try (var parameters = delete.eval(List.of(), opts, p -> p.setTableRelation(relation));
 						var query = parameters.createStatement(connection)) {
 					assertEquals(0, query.executeUpdate());
 				}

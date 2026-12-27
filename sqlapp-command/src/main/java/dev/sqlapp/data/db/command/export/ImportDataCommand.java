@@ -270,6 +270,7 @@ public class ImportDataCommand extends AbstractExportCommand
 		for (final SqlOperation operation : operations) {
 			final SqlNode node = converter.parseSql(dialect, context, operation.getSqlText());
 			final JdbcHandler handler = new JdbcHandler(node);
+			handler.setDialect(dialect);
 			handler.execute(connection, executionContext);
 			commits.commit(connection);
 		}

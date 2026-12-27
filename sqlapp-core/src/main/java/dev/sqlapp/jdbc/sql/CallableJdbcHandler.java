@@ -73,7 +73,7 @@ public class CallableJdbcHandler extends JdbcHandler {
 	@Override
 	protected StatementSqlParametersHolder createStatement(final Connection connection, final Object context,
 			final Integer limit) throws SQLException {
-		final SqlParameterCollection sqlParameters = getNode().eval(context);
+		final SqlParameterCollection sqlParameters = getNode().eval(context, evaluationOptions());
 		try {
 			final CallableStatement statement = createStatement(connection, sqlParameters, limit);
 			return new StatementSqlParametersHolder(statement, sqlParameters);

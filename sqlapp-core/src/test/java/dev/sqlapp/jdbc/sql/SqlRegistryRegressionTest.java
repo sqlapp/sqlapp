@@ -81,13 +81,14 @@ class SqlRegistryRegressionTest {
 		registry.put("part", "id=/*id*/0");
 		registry.put("query", "SELECT * FROM t WHERE /*include 'part'*/");
 		SqlNode query = registry.get("query", dialect);
+		SqlEvaluationOptions options = SqlEvaluationOptions.of(dialect, registry);
 		for (int value : new int[] { 1, 2 }) {
-			SqlParameterCollection result = query.eval(Map.of("id", value));
+			SqlParameterCollection result = query.eval(Map.of("id", value), options);
 			assertEquals("SELECT * FROM t WHERE id = ?", result.getSql().trim());
 			assertEquals(value, result.getBindParameters().get(0).getBindParameter().getValue());
 		}
 		registry.put("part", "other_id=/*id*/0");
-		assertTrue(query.eval(Map.of("id", 3)).getSql().contains("other_id"));
+		assertTrue(query.eval(Map.of("id", 3), options).getSql().contains("other_id"));
 	}
 
 	@Test
@@ -95,7 +96,7 @@ class SqlRegistryRegressionTest {
 		MapSqlRegistry registry = new MapSqlRegistry();
 		registry.put("query", "SELECT /*include 'missing'*/");
 		IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-				() -> registry.get("query").eval(Map.of()));
+				() -> registry.get("query").eval(Map.of(), SqlEvaluationOptions.of(null, registry)));
 		assertTrue(error.getMessage().contains("missing"));
 	}
 }

@@ -19,6 +19,8 @@ import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.node.CommentNode;
 import dev.sqlapp.jdbc.sql.node.ForNode;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.jdbc.sql.node.SqlReEvaluator;
+import dev.sqlapp.util.eval.CachedEvaluator;
 
 class JdbcSqlEvaluationOrderTest {
 	private SqlNode parse(String sql) {
@@ -63,9 +65,9 @@ class JdbcSqlEvaluationOrderTest {
 			SqlNode template = parse("SELECT v FROM (VALUES(1),(2),(3)) t(v) WHERE v >= /*value*/0 ORDER BY v");
 			SqlNode counted = new SqlNode("") {
 				@Override
-				public boolean eval(Object context, SqlParameterCollection parameters) {
+				public boolean eval(Object context, SqlParameterCollection parameters, SqlEvaluationOptions options) {
 					evaluations.incrementAndGet();
-					return template.eval(context, parameters);
+					return template.eval(context, parameters, options);
 				}
 			};
 			List<Integer> rows = new ArrayList<>();
@@ -99,7 +101,7 @@ class JdbcSqlEvaluationOrderTest {
 		AtomicInteger evaluations = new AtomicInteger();
 		SqlNode node = new SqlNode("") {
 			@Override
-			public boolean eval(Object context, SqlParameterCollection parameters) {
+			public boolean eval(Object context, SqlParameterCollection parameters, SqlEvaluationOptions options) {
 				parameters.addSql("VALUES(");
 				parameters.add("value", evaluations.incrementAndGet());
 				parameters.addSql(")");
@@ -157,13 +159,14 @@ class JdbcSqlEvaluationOrderTest {
 		source.put("other", 8);
 		source.put("nullable", null);
 		Map<String, Object> before = new LinkedHashMap<>(source);
-		SqlNode root = parse("/*for x:items*/ /*end*/");
-		ForNode loop = (ForNode) root.getChildNodes().stream().filter(ForNode.class::isInstance).findFirst()
-				.orElseThrow();
-		loop.addChildNode(new CommentNode() {
+		SqlNode root = parse("/*for x:items*/ /*x*/0 /*end*/");
+		CachedEvaluator inspector = new CachedEvaluator() {
 			@Override
 			@SuppressWarnings("unchecked")
-			public boolean eval(Object context, SqlParameterCollection parameters) {
+			public <T> T eval(String expression, Object context) {
+				if ("items".equals(expression)) {
+					return (T) ((Map<?, ?>) context).get("items");
+				}
 				Map<Object, Object> local = (Map<Object, Object>) context;
 				assertEquals(7, local.remove("value"));
 				assertFalse(local.containsKey("value"));
@@ -182,10 +185,40 @@ class JdbcSqlEvaluationOrderTest {
 				assertTrue(local.isEmpty());
 				local.put("new", 11);
 				assertEquals(Map.of("new", 11), local);
+				return (T) Integer.valueOf(1);
+			}
+
+			@Override
+			public <T> T eval(String expression, ParametersContext context) {
+				return eval(expression, (Object) context);
+			}
+
+			@Override
+			public <T> T eval(String expression, ParametersContext context, Class<T> clazz) {
+				return eval(expression, (Object) context);
+			}
+
+			@Override
+			public <T> T eval(String expression, Map<?, ?> context) {
+				return eval(expression, (Object) context);
+			}
+
+			@Override
+			public boolean evalBoolean(String expression, Object context) {
 				return true;
 			}
-		});
-		root.eval(source);
+
+			@Override
+			public boolean evalBoolean(String expression, Map<?, ?> context) {
+				return true;
+			}
+
+			@Override
+			public boolean evalBoolean(String expression, ParametersContext context) {
+				return true;
+			}
+		};
+		root.eval(source, SqlEvaluationOptions.of(null, null, inspector));
 		assertEquals(before, source);
 	}
 
@@ -196,7 +229,7 @@ class JdbcSqlEvaluationOrderTest {
 		left.addSql(" AND ").merge(right);
 		String sql = left.getSql();
 		assertEquals(2, left.getParameterSize());
-		assertTrue(parse("a=/*a*/0 AND b=/*b*/0").reEval(Map.of("a", 3, "b", 4), left));
+		assertTrue(SqlReEvaluator.reEval(Map.of("a", 3, "b", 4), left));
 		assertEquals(sql, left.getSql());
 		assertEquals(List.of(3, 4), left.getBindParameters().stream().flatMap(BindParameterHolder::stream)
 				.map(BindParameter::getValue).toList());

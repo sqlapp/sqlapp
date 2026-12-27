@@ -36,18 +36,20 @@ public class ReplaceVariableNode extends CommentNode {
 	/**
 	 * 置換する文字列の長さ
 	 */
-	private Integer length = null;
+	private Integer length;
 	/**
 	 * 置換される文字列
 	 */
-	private String replaceString = null;
+	private String replaceString;
+
+	private Boolean sqlKeywordCheck = false;
 
 	@Override
-	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
-		Object val = evalExpression(this.getExpression(), context);
+	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
+		final Object val = evalExpression(this.getExpression(), context, state);
 		if (val != null) {
 			sqlParameters.registerEvaluatedParameter(getExpression());
-			String text = sanitize(val.toString());
+			final String text = sanitize(val.toString());
 			if (this.getSqlKeywordCheck() != null && this.getSqlKeywordCheck().booleanValue()) {
 				checkSqlSecurity(text);
 			}
@@ -59,24 +61,24 @@ public class ReplaceVariableNode extends CommentNode {
 				sqlParameters.getSqlParts().put(this, text);
 			}
 		} else if (this.length != null) {
-			// Keep the SQL that follows the replaced dummy text.
 			sqlParameters.addSql(this.replaceString);
 		}
 		return true;
 	}
 
-	private void checkSqlSecurity(String text) {
+	private void checkSqlSecurity(final String text) {
 		if (containsSqlWord(text)) {
 			throw new SqlSecurityException("Invalid parameter." + this.getExpression() + "=" + text);
 		}
 	}
 
 	@Override
-	public void setExpression(String expression) {
-		String[] splits = expression.split(";");
+	void setExpression(final String expression) {
+		ensureMutable();
+		final String[] splits = expression.split(";");
 		this.expression = trim(splits[0]);
-		Map<String, String> map = parseKeyValue(expression);
-		for (Map.Entry<String, String> entry : map.entrySet()) {
+		final Map<String, String> map = parseKeyValue(expression);
+		for (final Map.Entry<String, String> entry : map.entrySet()) {
 			if ("length".equalsIgnoreCase(entry.getKey())) {
 				this.length = parseLength(entry.getValue());
 			}
@@ -85,7 +87,7 @@ public class ReplaceVariableNode extends CommentNode {
 			}
 		}
 		if (this.length != null) {
-			String txt = this.getMatchText().substring(this.getMatchText().lastIndexOf("*/") + 2);
+			final String txt = this.getMatchText().substring(this.getMatchText().lastIndexOf("*/") + 2);
 			if (this.length > txt.length()) {
 				throw new IllegalArgumentException("length=" + this.length + " exceeds the dummy text length "
 						+ txt.length() + ". " + this.getMatchText());
@@ -108,33 +110,11 @@ public class ReplaceVariableNode extends CommentNode {
 		return Integer.valueOf(result);
 	}
 
-	private Boolean sqlKeywordCheck = false;
-
 	public Integer getLength() {
 		return length;
 	}
 
-	/**
-	 * @return the sqlKeywordCheck
-	 */
 	public Boolean getSqlKeywordCheck() {
 		return sqlKeywordCheck;
-	}
-
-	/**
-	 * @param sqlKeywordCheck the sqlKeywordCheck to set
-	 */
-	public void setSqlKeywordCheck(Boolean sqlKeywordCheck) {
-		this.sqlKeywordCheck = sqlKeywordCheck;
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see java.lang.Object#clone()
-	 */
-	@Override
-	public ReplaceVariableNode clone() {
-		return (ReplaceVariableNode) super.clone();
 	}
 }

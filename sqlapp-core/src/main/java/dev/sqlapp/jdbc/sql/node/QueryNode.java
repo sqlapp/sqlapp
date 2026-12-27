@@ -19,6 +19,9 @@
 
 package dev.sqlapp.jdbc.sql.node;
 
+import java.util.Set;
+
+import dev.sqlapp.data.parameter.ParameterDefinition;
 import dev.sqlapp.jdbc.sql.FetchDirection;
 import dev.sqlapp.jdbc.sql.GeneratedKey;
 import dev.sqlapp.jdbc.sql.ResultSetConcurrency;
@@ -28,46 +31,20 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 
 /**
  * JDBCのクエリのノード
- * 
- * @author tatsuo satoh
  *
+ * @author tatsuo satoh
  */
 public class QueryNode extends CommentNode {
 
-	/**
-	 * JDBCのフェッチサイズ
-	 */
 	private Integer fetchSize = 1024;
-	/**
-	 * 結果セットの型。TYPE_FORWARD_ONLY、TYPE_SCROLL_INSENSITIVE、または TYPE_SCROLL_SENSITIVE
-	 * のうちの 1 つ
-	 */
 	private ResultSetType resultSetType = ResultSetType.getDefault();
-	/**
-	 * 並行処理の種類。CONCUR_READ_ONLY または CONCUR_UPDATABLE
-	 */
 	private ResultSetConcurrency resultSetConcurrency = ResultSetConcurrency.getDefault();
-	/**
-	 * resultSetの保持期間。 HOLD_CURSORS_OVER_COMMIT または CLOSE_CURSORS_AT_COMMIT
-	 */
 	private ResultSetHoldability resultSetHoldability = ResultSetHoldability.getDefault();
-	/**
-	 * GeneratedKey。 RETURN_GENERATED_KEYS または NO_GENERATED_KEYS
-	 */
 	private GeneratedKey generatedKey = GeneratedKey.getDefault();
-	/**
-	 * resultSetのFetchDirection。 FETCH_FORWARD または FETCH_REVERSE またはFETCH_UNKNOWN
-	 */
 	private FetchDirection fetchDirection = FetchDirection.getDefault();
 
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see dev.sqlapp.data.sql.node.Node#eval(dev.sqlapp.data.sql.node.Node,
-	 * java.lang.Object, dev.sqlapp.data.sql.SqlParameterCollection)
-	 */
 	@Override
-	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
+	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
 		sqlParameters.setResultSetConcurrency(this.getResultSetConcurrency());
 		sqlParameters.setResultSetHoldability(this.getResultSetHoldability());
 		sqlParameters.setResultSetType(this.getResultSetType());
@@ -78,88 +55,62 @@ public class QueryNode extends CommentNode {
 		return true;
 	}
 
-	/**
-	 * @return the fetchSize
-	 */
+	@Override
+	void collectParameters(final Set<String> loopLocals, final Set<ParameterDefinition> out) {
+		// Execution settings only; no template parameters.
+	}
+
 	public Integer getFetchSize() {
 		return fetchSize;
 	}
 
-	/**
-	 * @param fetchSize the fetchSize to set
-	 */
-	public void setFetchSize(Integer fetchSize) {
+	void setFetchSize(final Integer fetchSize) {
+		ensureMutable();
 		this.fetchSize = fetchSize;
 	}
 
-	/**
-	 * @return the resultSetType
-	 */
 	public ResultSetType getResultSetType() {
 		return resultSetType;
 	}
 
-	/**
-	 * @param resultSetType the resultSetType to set
-	 */
-	public void setResultSetType(ResultSetType resultSetType) {
+	void setResultSetType(final ResultSetType resultSetType) {
+		ensureMutable();
 		this.resultSetType = resultSetType;
 	}
 
-	/**
-	 * @return the resultSetConcurrency
-	 */
 	public ResultSetConcurrency getResultSetConcurrency() {
 		return resultSetConcurrency;
 	}
 
-	/**
-	 * @param resultSetConcurrency the resultSetConcurrency to set
-	 */
-	public void setResultSetConcurrency(ResultSetConcurrency resultSetConcurrency) {
+	void setResultSetConcurrency(final ResultSetConcurrency resultSetConcurrency) {
+		ensureMutable();
 		this.resultSetConcurrency = resultSetConcurrency;
 	}
 
-	/**
-	 * @return the resultSetHoldability
-	 */
 	public ResultSetHoldability getResultSetHoldability() {
 		return resultSetHoldability;
 	}
 
-	/**
-	 * @param resultSetHoldability the resultSetHoldability to set
-	 */
-	public void setResultSetHoldability(ResultSetHoldability resultSetHoldability) {
+	void setResultSetHoldability(final ResultSetHoldability resultSetHoldability) {
+		ensureMutable();
 		this.resultSetHoldability = resultSetHoldability;
 	}
 
-	/**
-	 * @return the fetchDirection
-	 */
 	public FetchDirection getFetchDirection() {
 		return fetchDirection;
 	}
 
-	/**
-	 * @param fetchDirection the fetchDirection to set
-	 */
-	public void setFetchDirection(FetchDirection fetchDirection) {
+	void setFetchDirection(final FetchDirection fetchDirection) {
+		ensureMutable();
 		this.fetchDirection = fetchDirection;
 	}
 
-	/**
-	 * @return the generatedKey
-	 */
 	public GeneratedKey getGeneratedKey() {
 		return generatedKey;
 	}
 
-	/**
-	 * @param generatedKey the generatedKey to set
-	 */
-	public void setGeneratedKey(GeneratedKey generatedKey) {
+	void setGeneratedKey(final GeneratedKey generatedKey) {
+		ensureMutable();
 		this.generatedKey = generatedKey;
 	}
-
 }

@@ -9,6 +9,8 @@ import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.db.dialect.clickhouse.sql.ClickHouseInsertRowsFactory;
 import dev.sqlapp.data.db.dialect.clickhouse.util.ClickHouseNativeBinaryCodec;
 import dev.sqlapp.data.schemas.*;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
+import dev.sqlapp.jdbc.sql.node.SqlReEvaluator;
 
 class ClickHouseInsertRowsTest {
 	@Test
@@ -36,17 +38,18 @@ class ClickHouseInsertRowsTest {
 		add(table, 2);
 		var node = DialectHolder.defaultDialect.createSqlFactoryRegistry().createSqlNodes(table, SqlType.INSERT_ROWS)
 				.getFirst();
-		var parameters = node.eval(table.getRows());
+		var parameters = node.eval(table.getRows(), SqlEvaluationOptions.of(DialectHolder.defaultDialect));
 		table.getRows().getFirst().put("id", 7);
 		byte[] updated = ClickHouseNativeBinaryCodec.pack("Array(UInt64)", new byte[] { 1, 7, 0, 0, 0, 0, 0, 0, 0 });
 		table.getRows().getFirst().put("tags", updated);
-		assertTrue(node.reEval(table.getRows(), parameters));
+		assertTrue(SqlReEvaluator.reEval(table.getRows(), parameters));
 		assertEquals(7, parameters.getBindParameters().getFirst().stream().findFirst().orElseThrow().getValue());
 		assertArrayEquals(updated, (byte[]) parameters.getBindParameters().getFirst().stream().skip(1).findFirst()
 				.orElseThrow().getValue());
 		table.getRows().remove(1);
-		assertFalse(node.reEval(table.getRows(), parameters));
-		assertEquals(2, node.eval(table.getRows()).getParameterSize());
+		assertFalse(SqlReEvaluator.reEval(table.getRows(), parameters));
+		assertEquals(2,
+				node.eval(table.getRows(), SqlEvaluationOptions.of(DialectHolder.defaultDialect)).getParameterSize());
 	}
 
 	@Test

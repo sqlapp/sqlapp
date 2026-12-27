@@ -4,7 +4,9 @@ package dev.sqlapp.data.db.dialect.informix.sql;
 import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.dialect.DialectResolver;
+import java.util.Map;
 import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.data.schemas.Sequence;
 
 class InformixSequenceNextValuesTest {
@@ -20,7 +22,7 @@ class InformixSequenceNextValuesTest {
 			final var nodes = dialect.createSqlFactoryRegistry().createSqlNodes(sequence, SqlType.SEQUENCE_NEXT_VALUES);
 			assertEquals(1, nodes.size());
 			for (int count : new int[] { 1, 100 }) {
-				final var parameters = nodes.get(0).eval(count);
+				final var parameters = nodes.get(0).eval(Map.of("context", count), SqlEvaluationOptions.of(dialect));
 				final String sql = parameters.getSql();
 				assertTrue(sql.contains("FIRST ? \"owner\".\"Order sequence\".NEXTVAL"), sql);
 				assertEquals(1, sql.chars().filter(c -> c == '?').count());

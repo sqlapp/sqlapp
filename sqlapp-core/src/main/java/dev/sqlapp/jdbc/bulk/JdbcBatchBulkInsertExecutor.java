@@ -17,6 +17,7 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.sql.JdbcParameterBinder;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.iterator.IteratorCloseUtils;
 
@@ -124,7 +125,7 @@ public class JdbcBatchBulkInsertExecutor implements BulkInsertExecutor {
 		if (nodes.isEmpty()) {
 			throw new IllegalStateException("No INSERT SQL factory is available for " + dialect.getClass().getName());
 		}
-		return nodes.get(0).eval(insertTable.newRow()).getSql();
+		return nodes.get(0).eval(insertTable.newRow(), SqlEvaluationOptions.of(dialect)).getSql();
 	}
 
 	protected void bind(final PreparedStatement statement, final Row row, final List<Column> columns)

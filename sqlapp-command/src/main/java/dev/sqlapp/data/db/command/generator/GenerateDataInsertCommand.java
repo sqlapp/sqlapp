@@ -89,6 +89,7 @@ import dev.sqlapp.jdbc.sql.ResultSetConcurrency;
 import dev.sqlapp.jdbc.sql.ResultSetHoldability;
 import dev.sqlapp.jdbc.sql.ResultSetType;
 import dev.sqlapp.jdbc.sql.SqlConverter;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.CommonUtils;
@@ -724,7 +725,8 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 				tableConfig.getStartValueSql());
 		final Table startTable = new Table();
 		long[] startValueCounter = new long[1];
-		final SqlParameterCollection sqlParameterCollection = startValueSqlNode.eval(contextForStartValue);
+		final SqlParameterCollection sqlParameterCollection = startValueSqlNode.eval(contextForStartValue,
+				SqlEvaluationOptions.of(dialect));
 		sqlParameterCollection.setFetchSize(fetchSize);
 		sqlParameterCollection.setResultSetType(ResultSetType.TYPE_FORWARD_ONLY);
 		sqlParameterCollection.setResultSetConcurrency(ResultSetConcurrency.CONCUR_READ_ONLY);
@@ -1115,7 +1117,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 			throws SQLException {
 		final ParametersContext context = new ParametersContext();
 		final SqlNode node = getSqlConverter().parseSql(dialect, context, config.getStartValueSql());
-		final SqlParameterCollection parameters = node.eval(context);
+		final SqlParameterCollection parameters = node.eval(context, SqlEvaluationOptions.of(dialect));
 		parameters.setFetchSize(fetchSize);
 		parameters.setResultSetType(ResultSetType.TYPE_FORWARD_ONLY);
 		parameters.setResultSetConcurrency(ResultSetConcurrency.CONCUR_READ_ONLY);

@@ -19,6 +19,7 @@ import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.jdbc.sql.MapSqlRegistry;
 import dev.sqlapp.jdbc.sql.SqlComparisonOperator;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.SqlParser;
 
@@ -37,14 +38,10 @@ class NodeRegressionTest {
 				return included;
 			}
 		};
-		SqlNode node = new SqlNode("SELECT * FROM t WHERE ");
-		node.setDialect(dialect);
-		IncludeNode include = new IncludeNode();
-		include.setExpression("'part'");
-		node.addChildNode(include);
-		node.setSqlRegistry(registry);
+		SqlNode node = SqlParser.getInstance().parse(dialect, "SELECT * FROM t WHERE /*include 'part'*/");
+		SqlEvaluationOptions options = SqlEvaluationOptions.of(dialect, registry);
 		for (int value : new int[] { 1, 2 }) {
-			SqlParameterCollection parameters = node.eval(Map.of("id", value));
+			SqlParameterCollection parameters = node.eval(Map.of("id", value), options);
 			assertEquals("SELECT * FROM t WHERE id = ?", parameters.getSql().trim());
 			assertEquals(1, parameters.getParameterSize());
 			assertEquals(value, parameters.getBindParameters().get(0).getBindParameter().getValue());
@@ -53,28 +50,12 @@ class NodeRegressionTest {
 	}
 
 	@Test
-	void clonePreservesOriginalAndCopiesNestedNodes() {
+	void parsedNodeAndChildrenAreImmutable() {
 		SqlNode original = SqlParser.getInstance().parse(dialect, "/*for a:b*/ x=/*a*/0 /*end*/");
-		SqlNode copy = original.clone();
 		assertFalse(original.getChildNodes().isEmpty());
-		assertNotSame(original.getChildNodes(), copy.getChildNodes());
-		assertCopiedChildren(original, copy);
-		Map<String, Object> context = new HashMap<>(Map.of("b", List.of(1)));
-		assertEquals(original.eval(context).getSql(), copy.eval(context).getSql());
-		copy.getChildNodes().clear();
+		assertThrows(UnsupportedOperationException.class, () -> original.getChildNodes().clear());
+		assertThrows(UnsupportedOperationException.class, () -> original.getParameters().clear());
 		assertFalse(original.getChildNodes().isEmpty());
-	}
-
-	private void assertCopiedChildren(Node original, Node copy) {
-		assertEquals(original.getChildNodes().size(), copy.getChildNodes().size());
-		for (int i = 0; i < original.getChildNodes().size(); i++) {
-			Node child = original.getChildNodes().get(i);
-			Node copiedChild = copy.getChildNodes().get(i);
-			assertNotSame(child, copiedChild);
-			assertSame(original, child.getParent());
-			assertSame(copy, copiedChild.getParent());
-			assertCopiedChildren(child, copiedChild);
-		}
 	}
 
 	@Test

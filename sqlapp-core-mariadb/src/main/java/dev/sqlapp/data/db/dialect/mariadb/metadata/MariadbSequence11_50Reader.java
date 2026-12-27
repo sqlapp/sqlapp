@@ -78,7 +78,6 @@ public class MariadbSequence11_50Reader extends SequenceReader {
 						.append(MariadbSequence10_30Reader.quote(sequence.getName()));
 			}
 			SqlNode storageQuery = new SqlNode(sql.toString());
-			storageQuery.setParameters(java.util.Collections.emptySet());
 			execute(connection, storageQuery, new ParametersContext(), new ResultSetNextHandler() {
 				@Override
 				public void handleResultSetNext(ExResultSet rs) throws SQLException {

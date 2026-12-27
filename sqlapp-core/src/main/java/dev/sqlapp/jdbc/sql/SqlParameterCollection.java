@@ -55,6 +55,7 @@ import dev.sqlapp.util.function.TriFunction;
  *
  */
 public class SqlParameterCollection implements Closeable, Cloneable {
+	public static final String ROW_NO = "__row_no";
 	/**
 	 * パラメタ
 	 */
@@ -126,6 +127,8 @@ public class SqlParameterCollection implements Closeable, Cloneable {
 
 	private Map<CommentNode, String> sqlParts = CommonUtils.linkedMap();
 
+	private Set<CommentNode> rowScopedParts = CommonUtils.linkedSet();
+
 	private Set<String> evaluatedParameterNames = CommonUtils.linkedSet();
 
 	/**
@@ -151,6 +154,14 @@ public class SqlParameterCollection implements Closeable, Cloneable {
 			sqlParts = CommonUtils.linkedMap();
 		}
 		return sqlParts;
+	}
+
+	/**
+	 * Array binds evaluated once per loop element or VALUES row. Their values
+	 * cannot be refreshed from the outer context.
+	 */
+	public Set<CommentNode> getRowScopedParts() {
+		return rowScopedParts;
 	}
 
 	public SqlParameterCollection() {
@@ -587,6 +598,7 @@ public class SqlParameterCollection implements Closeable, Cloneable {
 			sqlParameters.evaluatedParameterNames.forEach(this::registerEvaluatedParameter);
 		}
 		getSqlParts().putAll(sqlParameters.getSqlParts());
+		rowScopedParts.addAll(sqlParameters.rowScopedParts);
 		// Snapshot supports self-merge and add() maintains the physical bind count.
 		for (BindParameterHolder parameter : new ArrayList<>(sqlParameters.getBindParameters())) {
 			add(parameter);
@@ -878,6 +890,8 @@ public class SqlParameterCollection implements Closeable, Cloneable {
 			if (this.sqlParts != null) {
 				clone.sqlParts.putAll(this.sqlParts);
 			}
+			clone.rowScopedParts = CommonUtils.linkedSet();
+			clone.rowScopedParts.addAll(this.rowScopedParts);
 			clone.evaluatedParameterNames = CommonUtils.linkedSet();
 			if (this.evaluatedParameterNames != null) {
 				clone.evaluatedParameterNames.addAll(this.evaluatedParameterNames);

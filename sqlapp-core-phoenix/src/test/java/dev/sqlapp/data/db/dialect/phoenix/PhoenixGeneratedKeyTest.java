@@ -17,7 +17,9 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.datatype.DataType;
+import java.util.Map;
 import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Sequence;
 import dev.sqlapp.data.schemas.Table;
@@ -38,7 +40,8 @@ class PhoenixGeneratedKeyTest {
 				.setMinValue(BigInteger.ONE);
 		final var registry = dialect.createSqlFactoryRegistry();
 		registry.getOptions().setDecorateSchemaName(true);
-		final var reservation = registry.createSqlNodes(sequence, SqlType.SEQUENCE_NEXT_VALUES).get(0).eval(3);
+		final var reservation = registry.createSqlNodes(sequence, SqlType.SEQUENCE_NEXT_VALUES).get(0)
+				.eval(Map.of("context", 3), SqlEvaluationOptions.of(dialect));
 		assertTrue(reservation.getSql().contains("VALUES FOR \"Sales\".\"Batch Seq\""), reservation.getSql());
 		assertEquals(3, reservation.getBindParameters().get(0).getBindParameter().getValue());
 		assertEquals(List.of(5L, 3L, 1L), dialect.expandSequenceValues(sequence, List.of(5L), 3));

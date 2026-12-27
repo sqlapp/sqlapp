@@ -10,6 +10,7 @@ import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.sql.SqlFactory;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParser;
 
 class MySqlDummyTableTest {
@@ -28,7 +29,8 @@ class MySqlDummyTableTest {
 		assertTrue(sql.contains("FROM DUAL"), sql);
 		assertFalse(sql.contains("(VALUES(0))"), sql);
 		SqlFactory<Table> rows = dialect.createSqlFactoryRegistry().getSqlFactory(table, SqlType.INSERT_ROWS);
-		var parsed = SqlParser.getInstance().parse(dialect, rows.createSql(table).getFirst().getSqlText()).eval(table);
+		var parsed = SqlParser.getInstance().parse(dialect, rows.createSql(table).getFirst().getSqlText())
+				.eval(table, SqlEvaluationOptions.of(dialect));
 		assertEquals(2, parsed.getParameterSize());
 		assertFalse(parsed.getSql().contains("(VALUES(0))"), parsed.getSql());
 		if (dialect.supportsValues()) {

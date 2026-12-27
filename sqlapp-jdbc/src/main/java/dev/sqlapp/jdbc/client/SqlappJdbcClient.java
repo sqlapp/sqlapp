@@ -52,6 +52,7 @@ import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaCollection;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.sql.SqlParser;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlRegistry;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 
@@ -408,7 +409,7 @@ public final class SqlappJdbcClient {
 			final SqlNode node = source.isResource() ? resourceNode(source.resourcePath(), dialect)
 					: textNode(source.text(), dialect);
 			return SqlBatchExecutor.execute(lease.connection(), dialect, node, source.identity(), rows, timeout,
-					batchSize, sqlLog);
+					batchSize, sqlLog, includeRegistry);
 		});
 	}
 
@@ -441,7 +442,8 @@ public final class SqlappJdbcClient {
 			final Dialect dialect = dialect(lease);
 			final SqlNode node = source.isResource() ? resourceNode(source.resourcePath(), dialect)
 					: textNode(source.text(), dialect);
-			try (EvaluatedSql evaluated = EvaluatedSql.evaluateCall(node, parameters, outputs, identity, dialect)) {
+			try (EvaluatedSql evaluated = EvaluatedSql.evaluateCall(node, parameters, outputs, identity, dialect,
+					includeRegistry)) {
 				evaluated.log(sqlLog);
 				try {
 					return work.apply(lease, evaluated);
@@ -1405,13 +1407,13 @@ public final class SqlappJdbcClient {
 		return typeMetadata.computeIfAbsent(type, t -> ResultTypeMetadata.of(t, registeredBinding(t)));
 	}
 
+	SqlEvaluationOptions evaluationOptions(final Dialect dialect) {
+		return SqlEvaluationOptions.of(dialect, includeRegistry);
+	}
+
 	SqlNode parse(final String text, final Dialect dialect, final String sourceIdentity) {
 		try {
-			final SqlNode node = SqlParser.getInstance().parse(dialect, text);
-			if (includeRegistry != null) {
-				node.setSqlRegistry(includeRegistry);
-			}
-			return node;
+			return SqlParser.getInstance().parse(dialect, text);
 		} catch (final RuntimeException e) {
 			throw new SqlTemplateException("Cannot parse the SQL template: " + e.getMessage(), sourceIdentity, e);
 		}

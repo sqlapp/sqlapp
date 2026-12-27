@@ -16,6 +16,7 @@ import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.sql.BindParameter;
 import dev.sqlapp.jdbc.sql.BindParameterHolder;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.SqlParser;
 
@@ -47,7 +48,7 @@ class ValuesReEvaluationBoundaryTest {
 		Node node = parse("SELECT /*version*/0; /*VALUES*/VALUES()/*END*/");
 		SqlParameterCollection parameters = node.eval(Map.of("version", 1, "rows", table(2, 10).getRows()));
 		for (int size : new int[] { 0, 1, 3, 4 }) {
-			assertFalse(node.reEval(Map.of("version", 2, "rows", table(size, 20).getRows()), parameters));
+			assertFalse(SqlReEvaluator.reEval(Map.of("version", 2, "rows", table(size, 20).getRows()), parameters));
 			assertEquals(List.of(1, 10, 11), values(parameters));
 		}
 	}
@@ -60,7 +61,7 @@ class ValuesReEvaluationBoundaryTest {
 		var row = table.newRow();
 		row.put("id", 12);
 		table.getRows().add(row);
-		assertFalse(node.reEval(table, parameters));
+		assertFalse(SqlReEvaluator.reEval(table, parameters));
 		assertEquals(List.of(10, 11), values(parameters));
 	}
 
@@ -68,7 +69,7 @@ class ValuesReEvaluationBoundaryTest {
 	void sameRowCountUpdatesEachRow() {
 		Node node = parse("/*VALUES*/VALUES(/*id*/0)/*END*/");
 		SqlParameterCollection parameters = node.eval(table(2, 10));
-		assertTrue(node.reEval(table(2, 20), parameters));
+		assertTrue(SqlReEvaluator.reEval(table(2, 20), parameters));
 		assertEquals(List.of(20, 21), values(parameters));
 	}
 
@@ -77,7 +78,7 @@ class ValuesReEvaluationBoundaryTest {
 		Node node = parse("/*VALUES*/VALUES()/*END*/");
 		SqlParameterCollection parameters = node.eval(table(2, 10));
 		parameters.fixed();
-		assertTrue(node.reEval(Map.of(), parameters));
+		assertTrue(SqlReEvaluator.reEval(Map.of(), parameters));
 		assertEquals(List.of(10, 11), values(parameters));
 	}
 
@@ -86,7 +87,7 @@ class ValuesReEvaluationBoundaryTest {
 		Node node = parse("/*VALUES*/VALUES()/*END*/");
 		SqlParameterCollection parameters = node.eval(table(2, 10));
 		parameters.getBindParameters().get(0).getBindParameters().get(0).fixed();
-		assertTrue(node.reEval(table(2, 20), parameters));
+		assertTrue(SqlReEvaluator.reEval(table(2, 20), parameters));
 		assertEquals(List.of(10, 21), values(parameters));
 	}
 
@@ -96,8 +97,8 @@ class ValuesReEvaluationBoundaryTest {
 		SqlParameterCollection original = node.eval(table(2, 10));
 		SqlParameterCollection copy = original.clone();
 		assertEquals(2, copy.getBindParameters().get(0).getRowCount());
-		assertFalse(node.reEval(table(1, 20), copy));
-		assertTrue(node.reEval(table(2, 20), copy));
+		assertFalse(SqlReEvaluator.reEval(table(1, 20), copy));
+		assertTrue(SqlReEvaluator.reEval(table(2, 20), copy));
 		assertEquals(List.of(20, 21), values(copy));
 		assertEquals(List.of(10, 11), values(original));
 	}
@@ -112,11 +113,11 @@ class ValuesReEvaluationBoundaryTest {
 				}
 			};
 			Node node = SqlParser.getInstance().parse(dialect, "/*VALUES*/VALUES(42)/*END*/");
-			SqlParameterCollection parameters = node.eval(table(2, 10));
+			SqlParameterCollection parameters = node.eval(table(2, 10), SqlEvaluationOptions.of(dialect));
 			assertEquals(List.of(10, 11), values(parameters));
 			assertEquals(2, parameters.getSql().chars().filter(c -> c == '?').count());
 			assertFalse(parameters.getSql().contains("42"));
-			assertTrue(node.reEval(table(2, 20), parameters));
+			assertTrue(SqlReEvaluator.reEval(table(2, 20), parameters));
 			assertEquals(List.of(20, 21), values(parameters));
 		}
 	}
@@ -136,7 +137,7 @@ class ValuesReEvaluationBoundaryTest {
 		value.setValue(10);
 		group.getBindParameters().add(value);
 		parameters.add(group);
-		assertFalse(parse("SELECT 1").reEval(table(1, 20), parameters));
+		assertFalse(SqlReEvaluator.reEval(table(1, 20), parameters));
 		assertEquals(List.of(10), values(parameters));
 	}
 

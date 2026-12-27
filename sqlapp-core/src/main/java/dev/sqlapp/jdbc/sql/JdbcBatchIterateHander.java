@@ -185,7 +185,7 @@ public class JdbcBatchIterateHander implements AutoCloseable {
 		final int rowSize = values.size();
 		for (ValueHolder obj : values) {
 			if (holder.getSqlParameters(columnSize, rowSize) == null) {
-				sqlParameters = holder.getSqlNode().eval(obj.converted);
+				sqlParameters = holder.getSqlNode().eval(obj.converted, SqlEvaluationOptions.of(dialect));
 				statement = sqlParameters.createStatement(connection);
 				holder.setSqlParameters(columnSize, rowSize, sqlParameters, statement);
 				sqlParameters.setBind(statement);
@@ -226,7 +226,7 @@ public class JdbcBatchIterateHander implements AutoCloseable {
 			final ValueHolder valueHolder = new ValueHolder(obj, this.valueConverter.apply(obj));
 			for (final StatementHolder holder : holders) {
 				if (holder.getSqlParameters(columnSize, rowSize) == null) {
-					sqlParameters = holder.getSqlNode().eval(valueHolder.converted());
+					sqlParameters = holder.getSqlNode().eval(valueHolder.converted(), SqlEvaluationOptions.of(dialect));
 					statement = sqlParameters.createStatement(connection);
 					holder.setSqlParameters(columnSize, rowSize, sqlParameters, statement);
 					sqlParameters.setBind(statement);

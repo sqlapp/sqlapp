@@ -36,6 +36,7 @@ import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.View;
 import dev.sqlapp.jdbc.sql.BindParameter;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.util.CommonUtils;
 
@@ -251,7 +252,7 @@ class MdbSqlIntegrationTest {
 			}
 			final SqlParameterCollection parameters = CommonUtils
 					.first(dialect.createSqlFactoryRegistry().createSqlNodes(table, SqlType.INSERT_ROWS))
-					.eval(table.getRows());
+					.eval(table.getRows(), SqlEvaluationOptions.of(dialect));
 			assertTrue(parameters.getSql().replaceAll("\\s+", " ").contains("VALUES ( ?"), parameters.getSql());
 			assertFalse(parameters.getSql().contains("(VALUES(0))"), parameters.getSql());
 			try (PreparedStatement statement = connection.prepareStatement(parameters.getSql())) {
@@ -517,7 +518,8 @@ class MdbSqlIntegrationTest {
 
 	private SqlParameterCollection parameters(final Dialect dialect, final Table table, final SqlType sqlType,
 			final Row row) {
-		return CommonUtils.first(dialect.createSqlFactoryRegistry().createSqlNodes(table, sqlType)).eval(row);
+		return CommonUtils.first(dialect.createSqlFactoryRegistry().createSqlNodes(table, sqlType))
+				.eval(row, SqlEvaluationOptions.of(dialect));
 	}
 
 	private void bind(final PreparedStatement statement, final SqlParameterCollection parameters) throws Exception {

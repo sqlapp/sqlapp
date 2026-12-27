@@ -24,23 +24,24 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.sql.ColumnSelectionStrategy;
 import dev.sqlapp.data.db.sql.SqlSignature;
 import dev.sqlapp.data.db.sql.SqlSignature.ColumnsHolder;
+import dev.sqlapp.data.parameter.ParameterDefinition;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
-import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.exceptions.MissingColumnException;
 import dev.sqlapp.jdbc.sql.BindParameterHolder;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.SqlBuilder;
 
 /**
  * ROW_EQUALS(PRIMARY_KEY) 句で利用する複数のバインド変数のノード
- * 
- * @author satoh
  *
+ * @author satoh
  */
 public class RowsEqualsBindVariableNode extends CommentNode {
 
@@ -52,21 +53,23 @@ public class RowsEqualsBindVariableNode extends CommentNode {
 
 	private List<String> columns;
 
+	private ColumnSelectionStrategy keyType;
+
 	public String getTarget() {
 		return target;
 	}
 
-	public void setTarget(String target) {
+	void setTarget(final String target) {
+		ensureMutable();
 		this.target = target;
 	}
-
-	private ColumnSelectionStrategy keyType;
 
 	public ColumnSelectionStrategy getKeyType() {
 		return keyType;
 	}
 
-	public void setKeyType(ColumnSelectionStrategy keyType) {
+	void setKeyType(final ColumnSelectionStrategy keyType) {
+		ensureMutable();
 		this.keyType = keyType;
 	}
 
@@ -74,52 +77,70 @@ public class RowsEqualsBindVariableNode extends CommentNode {
 		return prefix;
 	}
 
-	public void setPrefix(String prefix) {
+	void setPrefix(final String prefix) {
+		ensureMutable();
 		this.prefix = prefix;
 	}
 
 	public List<String> getColumns() {
-		return columns;
+		return columns == null ? null : Collections.unmodifiableList(columns);
 	}
 
-	public void setColumns(List<String> columns) {
+	void setColumns(final List<String> columns) {
+		ensureMutable();
 		this.columns = columns;
 	}
 
 	public Map<String, String> getMapping() {
-		return this.mapping;
+		return Collections.unmodifiableMap(this.mapping);
 	}
 
-	public void setMapping(Map<String, String> mapping) {
-		this.mapping = mapping;
+	void setMapping(final Map<String, String> mapping) {
+		ensureMutable();
+		this.mapping = mapping != null ? mapping : Collections.emptyMap();
 	}
 
 	@Override
-	public void setExpression(final String expression) {
+	void setExpression(final String expression) {
+		ensureMutable();
 		this.expression = expression;
 	}
 
 	@Override
-	public boolean eval(final Object context, final SqlParameterCollection sqlParameters) {
-		addValues(sqlParameters, context);
+	void freezeSubtree() {
+		if (columns != null) {
+			columns = List.copyOf(columns);
+		}
+		if (mapping == null || mapping.isEmpty()) {
+			mapping = Collections.emptyMap();
+		} else {
+			mapping = Collections.unmodifiableMap(mapping);
+		}
+	}
+
+	@Override
+	void collectParameters(final Set<String> loopLocals, final Set<ParameterDefinition> out) {
+		// Binds dynamically from Table / TableRelation / Row key columns.
+		out.add(ParameterDefinition.unknown());
+	}
+
+	@Override
+	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
+		addValues(sqlParameters, context, state);
 		return true;
 	}
 
-	/**
-	 * SqlParameterCollectionに値を追加する
-	 * 
-	 * @param sqlParameters
-	 * @param context
-	 */
-	private void addValues(final SqlParameterCollection sqlParameters, final Object context) {
-		final List<Row> rows = getRowList(context);
+	private void addValues(final SqlParameterCollection sqlParameters, final Object context,
+			final EvaluationState state) {
+		final List<Row> rows = ContextSchemaLookup.getRowList(context);
 		if (CommonUtils.isEmpty(rows)) {
 			sqlParameters.addSql(" AND 1=0");
 			return;
 		}
-		TableRelation tableRelation = sqlParameters.getTableRelation();
+		final TableRelation tableRelation = sqlParameters.getTableRelation();
 		final TableRelation parentTableRelation;
-		if (tableRelation == null && ("ROOT".equalsIgnoreCase(getTarget()) || "PARENT".equalsIgnoreCase(getTarget()))) {
+		if (tableRelation == null
+				&& ("ROOT".equalsIgnoreCase(getTarget()) || "PARENT".equalsIgnoreCase(getTarget()))) {
 			throw new IllegalArgumentException("ROWS target " + getTarget() + " requires a TableRelation");
 		}
 		if ("ROOT".equalsIgnoreCase(getTarget())) {
@@ -137,22 +158,22 @@ public class RowsEqualsBindVariableNode extends CommentNode {
 				? parentTableRelation.getOrCreateSqlSignature(rows)
 				: new SqlSignature(table, rows);
 		final ColumnsHolder columnsHolder;
-		if (!CommonUtils.isEmpty(getColumns())) {
-			final Set<Column> target = CommonUtils.linkedSet();
-			Map<Column, String> mappingNameMap = CommonUtils.map();
+		if (!CommonUtils.isEmpty(columns)) {
+			final Set<Column> targetColumns = CommonUtils.linkedSet();
+			final Map<Column, String> mappingNameMap = CommonUtils.map();
 			for (int i = 0; i < columns.size(); i++) {
-				String name = columns.get(i);
-				Column column = table.getColumns().get(name);
+				final String name = columns.get(i);
+				final Column column = table.getColumns().get(name);
 				if (column == null) {
 					throw new MissingColumnException(table, name, getMatchText());
 				}
-				String mappingName = this.getMapping().get(column.getName());
+				final String mappingName = this.mapping.get(column.getName());
 				if (mappingName != null) {
 					mappingNameMap.put(column, mappingName);
 				}
-				target.add(column);
+				targetColumns.add(column);
 			}
-			columnsHolder = new ColumnsHolder(target, rows, mappingNameMap);
+			columnsHolder = new ColumnsHolder(targetColumns, rows, mappingNameMap);
 		} else {
 			if (getKeyType() != null) {
 				columnsHolder = getKeyType().get(sqlSignature);
@@ -161,23 +182,14 @@ public class RowsEqualsBindVariableNode extends CommentNode {
 						.get(sqlSignature);
 			}
 		}
-		final SqlBuilder builder = new SqlBuilder(this.getDialect());
+		final Dialect dialect = sqlParameters.getDialect() != null ? sqlParameters.getDialect() : state.dialect();
+		final SqlBuilder builder = new SqlBuilder(dialect);
 		builder.indent(1, () -> {
 			builder.lineBreak();
 			builder.space().and().space();
-			final BindParameterHolder holder = columnsHolder.addInParameters(getDialect(), rows, prefix, builder);
+			final BindParameterHolder holder = columnsHolder.addInParameters(dialect, rows, prefix, builder);
 			sqlParameters.add(holder);
 		});
 		sqlParameters.addSql(builder.toString());
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see java.lang.Object#clone()
-	 */
-	@Override
-	public RowsEqualsBindVariableNode clone() {
-		return (RowsEqualsBindVariableNode) super.clone();
 	}
 }

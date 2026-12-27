@@ -19,28 +19,31 @@
 
 package dev.sqlapp.jdbc.sql.node;
 
+import java.util.List;
+import java.util.Set;
+
+import dev.sqlapp.data.parameter.ParameterDefinition;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 
-public class ElseNode extends CommentNode implements Cloneable {
+public class ElseNode extends CommentNode {
 
 	@Override
-	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
+	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
 		if (this.getExpression() != null) {
 			sqlParameters.addSql(this.getExpression());
 		}
-		for (Node child : getChildNodes()) {
-			child.eval(context, sqlParameters);
+		final List<Node> children = getChildNodes();
+		for (int i = 0; i < children.size(); i++) {
+			children.get(i).eval(context, sqlParameters, state);
 		}
 		return true;
 	}
 
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see java.lang.Object#clone()
-	 */
 	@Override
-	public ElseNode clone() {
-		return (ElseNode) super.clone();
+	void collectParameters(final Set<String> loopLocals, final Set<ParameterDefinition> out) {
+		final List<Node> children = getChildNodes();
+		for (int i = 0; i < children.size(); i++) {
+			children.get(i).collectParameters(loopLocals, out);
+		}
 	}
 }

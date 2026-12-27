@@ -26,6 +26,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayDeque;
 import java.util.List;
+import java.util.Map;
 
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.dialect.Dialect;
@@ -72,7 +73,7 @@ public class SequenceGetter implements Closeable {
 			throw new UnsupportedOperationException(dialect.getClass().getName() + " does not support sequence.");
 		}
 		SqlNode sqlNode = list.get(0);
-		sqlParameters = sqlNode.eval(cacheSize);
+		sqlParameters = sqlNode.eval(Map.of("context", cacheSize), SqlEvaluationOptions.of(dialect));
 		statement = sqlParameters.createStatement(connection);
 		deque = new ArrayDeque<>(cacheSize);
 		initialized = true;

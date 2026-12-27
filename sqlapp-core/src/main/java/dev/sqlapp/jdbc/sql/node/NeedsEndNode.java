@@ -19,27 +19,27 @@
 
 package dev.sqlapp.jdbc.sql.node;
 
+import java.util.List;
+
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 
 public abstract class NeedsEndNode extends CommentNode {
 
 	/**
 	 * 子供の全要素のevalを実施する
-	 * 
-	 * @param context
-	 * @param sqlParameters
 	 */
-	protected boolean evalChildren(Object context, SqlParameterCollection sqlParameters) {
-		int size = this.getChildNodes().size();
+	protected boolean evalChildren(final Object context, final SqlParameterCollection sqlParameters,
+			final EvaluationState state) {
+		final List<Node> children = this.getChildNodes();
+		final int size = children.size();
 		boolean result = false;
 		for (int i = 0; i < size; i++) {
-			Node element = this.getChildNodes().get(i);
-			if (element instanceof SqlPartNode) {
-				sqlParameters.addSql(((SqlPartNode) element).getSql());
+			final Node element = children.get(i);
+			if (element instanceof SqlPartNode part) {
+				sqlParameters.addSql(part.getSql());
 				result = true;
-			} else if (element instanceof CommentNode) {
-				CommentNode commentElement = (CommentNode) element;
-				if (commentElement.eval(context, sqlParameters)) {
+			} else if (element instanceof CommentNode commentElement) {
+				if (commentElement.eval(context, sqlParameters, state)) {
 					result = true;
 				}
 			}

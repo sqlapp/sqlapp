@@ -33,6 +33,7 @@ import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.sql.BindParameter;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.SqlParser;
 
@@ -55,7 +56,7 @@ public class ValuesBindVariableNodeTest {
 		ValuesBindVariableNode valuesBindVariableArrayNode = (ValuesBindVariableNode) node.getChildNodes().get(0);
 		assertEquals("/*VALUES*/VALUES", valuesBindVariableArrayNode.getSql());
 		Table table = getTable();
-		SqlParameterCollection sqlParameterCollection = node.eval(table);
+		SqlParameterCollection sqlParameterCollection = node.eval(table, SqlEvaluationOptions.of(dialect));
 		String exptected = """
 				SELECT ?,?,? FROM (VALUES(0))
 				UNION ALL
@@ -106,7 +107,7 @@ public class ValuesBindVariableNodeTest {
 		ValuesBindVariableNode valuesBindVariableArrayNode = (ValuesBindVariableNode) node.getChildNodes().get(0);
 		assertEquals("/*VALUES*/VALUES", valuesBindVariableArrayNode.getSql());
 		Table table = getTable(true);
-		SqlParameterCollection sqlParameterCollection = node.eval(table);
+		SqlParameterCollection sqlParameterCollection = node.eval(table, SqlEvaluationOptions.of(dialect));
 		String exptected = """
 				SELECT ?,?,?,? FROM (VALUES(0))
 				UNION ALL
@@ -171,12 +172,13 @@ public class ValuesBindVariableNodeTest {
 	 */
 	@Test
 	public void testEval2() {
-		Node node = SqlParser.getInstance().parse(getCustomDialect(), "/*VALUES*/VALUES('Taro',20)/*END*/");
+		Dialect customDialect = getCustomDialect();
+		Node node = SqlParser.getInstance().parse(customDialect, "/*VALUES*/VALUES('Taro',20)/*END*/");
 		assertEquals(1, node.getChildNodes().size());
 		ValuesBindVariableNode valuesBindVariableArrayNode = (ValuesBindVariableNode) node.getChildNodes().get(0);
 		assertEquals("/*VALUES*/VALUES", valuesBindVariableArrayNode.getSql());
 		Table table = getTable();
-		SqlParameterCollection sqlParameterCollection = node.eval(table);
+		SqlParameterCollection sqlParameterCollection = node.eval(table, SqlEvaluationOptions.of(customDialect));
 		String exptected = """
 				VALUES
 				  (?,?,?)
@@ -219,7 +221,7 @@ public class ValuesBindVariableNodeTest {
 		nextTable.getRows().get(0).put("colA", 10);
 		nextTable.getRows().get(1).put("colA", 11);
 		nextTable.getRows().get(2).put("colA", 12);
-		node.reEval(nextTable, sqlParameterCollection);
+		SqlReEvaluator.reEval(nextTable, sqlParameterCollection);
 		assertEquals(10, bindParameters.get(0).getValue());
 		assertEquals(11, bindParameters.get(3).getValue());
 		assertEquals(12, bindParameters.get(6).getValue());
@@ -227,17 +229,18 @@ public class ValuesBindVariableNodeTest {
 
 	@Test
 	public void testReEvalColumnCommentParameters() {
-		Node node = SqlParser.getInstance().parse(getCustomDialect(),
+		Dialect customDialect = getCustomDialect();
+		Node node = SqlParser.getInstance().parse(customDialect,
 				"/*VALUES*/VALUES(/*colA*/0,/*colB*/'',/*colC*/'')/*END*/");
 		Table table = getTable();
-		SqlParameterCollection parameters = node.eval(table);
+		SqlParameterCollection parameters = node.eval(table, SqlEvaluationOptions.of(customDialect));
 		List<BindParameter> bindParameters = parameters.getBindParameters().get(0).getBindParameters();
 
 		Table nextTable = getTable();
 		nextTable.getRows().get(0).put("colA", 10);
 		nextTable.getRows().get(1).put("colA", 11);
 		nextTable.getRows().get(2).put("colA", 12);
-		node.reEval(nextTable, parameters);
+		SqlReEvaluator.reEval(nextTable, parameters);
 
 		assertEquals(10, bindParameters.get(0).getValue());
 		assertEquals(11, bindParameters.get(3).getValue());
@@ -247,7 +250,7 @@ public class ValuesBindVariableNodeTest {
 	@Test
 	public void testEvalWithoutValuesUsesEvaluatedColumns() {
 		Node node = SqlParser.getInstance().parse(dialect, "/*VALUES*/VALUES(/*colB*/'',/*colC*/'')/*END*/");
-		SqlParameterCollection parameters = node.eval(getTable());
+		SqlParameterCollection parameters = node.eval(getTable(), SqlEvaluationOptions.of(dialect));
 		String expected = """
 				SELECT ?,? FROM (VALUES(0))
 				UNION ALL

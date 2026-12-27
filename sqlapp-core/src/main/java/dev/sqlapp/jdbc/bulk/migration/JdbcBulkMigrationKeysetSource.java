@@ -21,6 +21,7 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.ReferenceColumn;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.DbUtils;
@@ -186,8 +187,13 @@ public class JdbcBulkMigrationKeysetSource implements BulkMigrationKeysetSource 
 		final Table queryTable = queryTable();
 		final TableRelation relation = new TableRelation(queryTable);
 		final SqlNode node = selectNode(dialect, relation);
-		final var parameters = values.isEmpty() ? node.eval(relation)
-				: node.eval(relation, resumeRow(queryTable, values));
+		final var options = SqlEvaluationOptions.of(dialect);
+		final var parameters = values.isEmpty()
+				? node.eval(relation, options)
+				: node.eval((Object) null, options, p -> {
+					p.setTableRelation(relation);
+					p.setRow(resumeRow(queryTable, values));
+				});
 		final Column filterColumn = rowFilter == null ? null : table.getColumns().get(rowFilter.columnName());
 		if (filterColumn != null) {
 			final String condition = "AND " + dialect.createSqlBuilder().name("a.", filterColumn) + " >= ?";

@@ -361,8 +361,9 @@ Done when: the performance target is met and the tests for these rules are enabl
 ### 3b. Immutable nodes
 
 - Make parsed templates immutable and thread-safe without cloning: pass `Dialect`,
-  include registry and evaluation state into evaluation instead of storing or mutating
-  them on nodes, and remove node cloning.
+  include registry and evaluation state into evaluation instead of mutating them on
+  nodes, and remove node cloning. The root keeps the dialect it was parsed with, and the
+  registry that supplied it, as immutable defaults; options given at evaluation win.
 - Reduce `Node` to source range, evaluation and declared parameters; move table, row and
   column lookup and `reEval` elsewhere.
 - Mark parameters that cannot be determined statically as unknown instead of omitting

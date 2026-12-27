@@ -82,8 +82,8 @@ public abstract class AbstractSqlRegistry implements SqlRegistry {
 		for (String sql : sqls) {
 			if (!CommonUtils.isEmpty(sql)) {
 				SqlNode node = this.getSqlParser().parse(dialect, sql);
-				node.setSqlRegistry(this);
-				result.add(node);
+				// Includes are resolved from the registry that supplied the template.
+				result.add(node.withDefaultOptions(SqlEvaluationOptions.of(dialect, this)));
 			}
 		}
 		return result;

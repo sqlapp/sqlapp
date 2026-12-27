@@ -55,7 +55,9 @@ After an execution failure, close the failed handler and apply the caller's
 rollback policy; earlier completed batches may already have executed or committed.
 
 `SqlRegistry` expands `/*include 'sqlId'*/` using the registry that supplied the
-template. For a directly parsed template, call `node.setSqlRegistry(registry)`.
+template. For a directly parsed template, pass the registry at evaluation:
+`node.eval(context, SqlEvaluationOptions.of(dialect, registry))`. A template evaluated
+without options uses the dialect it was parsed with.
 Conditional templates use `/*if condition*/`, optional `-- else if condition`
 lines, an optional `-- else` line, and one closing `/*end*/`. Each branch can
 contain bind variables and nested conditionals. The legacy inline form

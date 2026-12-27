@@ -17,6 +17,7 @@ import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 
 class SqliteDmlSchemaIsolationTest {
 	private static final List<String> SCHEMAS = List.of("main", "temp", "other\" db");
@@ -155,10 +156,12 @@ class SqliteDmlSchemaIsolationTest {
 				}
 			}
 			var holder = new dev.sqlapp.jdbc.sql.TableRelationTreeHolder(parent, child);
+			var evalOptions = SqlEvaluationOptions.of(registry.getDialect());
 			for (var table : List.of(child, parent)) {
 				var relation = holder.getTableRelation(table);
 				try (var parameters = registry.createSqlNodes(relation, SqlType.SELECT_BY_ROOT_ROWS).get(0)
-						.eval(relation, List.of(row)); var query = parameters.createStatement(connection)) {
+						.eval(List.of(row), evalOptions, p -> p.setTableRelation(relation));
+						var query = parameters.createStatement(connection)) {
 					parameters.setBind(query);
 					try (var rows = query.executeQuery()) {
 						assertTrue(rows.next());
@@ -167,12 +170,12 @@ class SqliteDmlSchemaIsolationTest {
 					}
 				}
 				var delete = registry.createSqlNodes(relation, SqlType.DELETE_BY_ROOT_ROWS).get(0);
-				try (var parameters = delete.eval(relation, List.of());
+				try (var parameters = delete.eval(List.of(), evalOptions, p -> p.setTableRelation(relation));
 						var query = parameters.createStatement(connection)) {
 					parameters.setBind(query);
 					assertEquals(0, query.executeUpdate());
 				}
-				try (var parameters = delete.eval(relation, List.of(row));
+				try (var parameters = delete.eval(List.of(row), evalOptions, p -> p.setTableRelation(relation));
 						var query = parameters.createStatement(connection)) {
 					parameters.setBind(query);
 					assertEquals(1, query.executeUpdate());

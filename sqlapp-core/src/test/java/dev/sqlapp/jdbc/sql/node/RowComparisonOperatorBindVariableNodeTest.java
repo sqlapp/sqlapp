@@ -33,6 +33,7 @@ import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.sql.TableRelationTreeHolder;
 import dev.sqlapp.jdbc.sql.BindParameter;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.SqlParser;
 import dev.sqlapp.util.CommonUtils;
@@ -62,7 +63,10 @@ public class RowComparisonOperatorBindVariableNodeTest {
 		assertEquals("/*ROW>=(target=PARENT;prefix=a.)*/", bindVariableNode.getSql());
 		assertEquals("PARENT", bindVariableNode.getTarget());
 		SqlParameterCollection sqlParameterCollection = bindVariableNode
-				.eval(tableRelationTreeHolder.getTableRelation(table), table.getRows().getFirst());
+				.eval((Object) null, SqlEvaluationOptions.of(dialect), p -> {
+					p.setTableRelation(tableRelationTreeHolder.getTableRelation(table));
+					p.setRow(table.getRows().getFirst());
+				});
 		String exptected = """
 				AND (
 						a."colBA" > ?
@@ -98,7 +102,10 @@ public class RowComparisonOperatorBindVariableNodeTest {
 		assertEquals("/*ROW>(target=PARENT;prefix=a.)*/", bindVariableNode.getSql());
 		assertEquals("PARENT", bindVariableNode.getTarget());
 		SqlParameterCollection sqlParameterCollection = bindVariableNode
-				.eval(tableRelationTreeHolder.getTableRelation(table), table.getRows().getFirst());
+				.eval((Object) null, SqlEvaluationOptions.of(dialect), p -> {
+					p.setTableRelation(tableRelationTreeHolder.getTableRelation(table));
+					p.setRow(table.getRows().getFirst());
+				});
 		String exptected = """
 				AND (
 						a."colBA" > ?
@@ -134,7 +141,10 @@ public class RowComparisonOperatorBindVariableNodeTest {
 		assertEquals("/*ROW<(target=PARENT;prefix=a.)*/", bindVariableNode.getSql());
 		assertEquals("PARENT", bindVariableNode.getTarget());
 		SqlParameterCollection sqlParameterCollection = bindVariableNode
-				.eval(tableRelationTreeHolder.getTableRelation(table), table.getRows().getFirst());
+				.eval((Object) null, SqlEvaluationOptions.of(dialect), p -> {
+					p.setTableRelation(tableRelationTreeHolder.getTableRelation(table));
+					p.setRow(table.getRows().getFirst());
+				});
 		String exptected = """
 				AND (
 						a."colBA" < ?
@@ -169,7 +179,10 @@ public class RowComparisonOperatorBindVariableNodeTest {
 		assertEquals("/*ROW<=(target=PARENT;prefix=a.)*/", bindVariableNode.getSql());
 		assertEquals("PARENT", bindVariableNode.getTarget());
 		SqlParameterCollection sqlParameterCollection = bindVariableNode
-				.eval(tableRelationTreeHolder.getTableRelation(table), table.getRows().getFirst());
+				.eval((Object) null, SqlEvaluationOptions.of(dialect), p -> {
+					p.setTableRelation(tableRelationTreeHolder.getTableRelation(table));
+					p.setRow(table.getRows().getFirst());
+				});
 		String exptected = """
 				AND (
 						a."colBA" < ?
@@ -206,7 +219,10 @@ public class RowComparisonOperatorBindVariableNodeTest {
 		RowComparisonOperatorBindVariableNode bindVariableNode = (RowComparisonOperatorBindVariableNode) node
 				.getChildNodes().get(0);
 		SqlParameterCollection sqlParameterCollection = bindVariableNode
-				.eval(tableRelationTreeHolder.getTableRelation(table), table.getRows().getFirst());
+				.eval((Object) null, SqlEvaluationOptions.of(dialect), p -> {
+					p.setTableRelation(tableRelationTreeHolder.getTableRelation(table));
+					p.setRow(table.getRows().getFirst());
+				});
 		String exptected = """
 				AND (
 						a."colBA" > ?
@@ -243,8 +259,10 @@ public class RowComparisonOperatorBindVariableNodeTest {
 		TableRelationTreeHolder tableRelationTreeHolder = new TableRelationTreeHolder(list);
 		Node node = SqlParser.getInstance().parse(dialect, "/*ROW>=(target=PARENT)*/");
 		assertEquals(1, node.getChildNodes().size());
-		SqlParameterCollection sqlParameterCollection = node.eval(tableRelationTreeHolder.getTableRelation(table),
-				table.getRows().getFirst());
+		SqlParameterCollection sqlParameterCollection = node.eval((Object) null, SqlEvaluationOptions.of(dialect), p -> {
+			p.setTableRelation(tableRelationTreeHolder.getTableRelation(table));
+			p.setRow(table.getRows().getFirst());
+		});
 		String exptected = """
 				AND (
 						"tabB"."colBA" > ?
@@ -284,8 +302,10 @@ public class RowComparisonOperatorBindVariableNodeTest {
 		TableRelationTreeHolder tableRelationTreeHolder = new TableRelationTreeHolder(list);
 		Node node = SqlParser.getInstance().parse(dialect, "/*ROW=(target=PARENT)*/");
 		assertEquals(1, node.getChildNodes().size());
-		SqlParameterCollection sqlParameterCollection = node.eval(tableRelationTreeHolder.getTableRelation(table),
-				table.getRows().getFirst());
+		SqlParameterCollection sqlParameterCollection = node.eval((Object) null, SqlEvaluationOptions.of(dialect), p -> {
+			p.setTableRelation(tableRelationTreeHolder.getTableRelation(table));
+			p.setRow(table.getRows().getFirst());
+		});
 		String exptected = """
 				AND ( "tabB"."colBA", "tabB"."colBE" ) IN ( ?, ? )""";
 		assertEquals(exptected.trim(), sqlParameterCollection.getSql().trim());
@@ -321,8 +341,10 @@ public class RowComparisonOperatorBindVariableNodeTest {
 		TableRelationTreeHolder tableRelationTreeHolder = new TableRelationTreeHolder(list);
 		Node node = SqlParser.getInstance().parse(dialect, "/*ROW>=(target=PARENT)*/");
 		assertEquals(1, node.getChildNodes().size());
-		SqlParameterCollection sqlParameterCollection = node.eval(tableRelationTreeHolder.getTableRelation(table),
-				table.getRows().getFirst());
+		SqlParameterCollection sqlParameterCollection = node.eval((Object) null, SqlEvaluationOptions.of(dialect), p -> {
+			p.setTableRelation(tableRelationTreeHolder.getTableRelation(table));
+			p.setRow(table.getRows().getFirst());
+		});
 		String exptected = """
 				AND ( "tabB"."colBA", "tabB"."colBE" ) >= ( ?, ? )""";
 		assertEquals(exptected.trim(), sqlParameterCollection.getSql().trim());

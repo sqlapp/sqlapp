@@ -21,6 +21,7 @@ package dev.sqlapp.jdbc.sql.node;
 
 import static dev.sqlapp.util.CommonUtils.trim;
 
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -29,27 +30,38 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 
 /**
  * SQLのコメント要素
- * 
- * @author SATOH
  *
+ * @author SATOH
  */
 public class CommentNode extends Node {
 	/**
-	 * 要素に正規表現でマッチした値
+	 * 要素にマッチした値
 	 */
-	private String matchText = null;
+	private String matchText;
 	/** 評価する式 */
-	protected String expression = null;
+	protected String expression;
 
-	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
+	private ParameterDefinition parameterDefinition;
+
+	@Override
+	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
 		return true;
+	}
+
+	@Override
+	void collectParameters(final Set<String> loopLocals, final Set<ParameterDefinition> out) {
+		if (expression != null && !expression.isEmpty()) {
+			ExpressionParameterExtractor.extract(expression, loopLocals, out);
+		}
+		super.collectParameters(loopLocals, out);
 	}
 
 	public String getMatchText() {
 		return matchText;
 	}
 
-	public void setMatchText(String matchText) {
+	void setMatchText(final String matchText) {
+		ensureMutable();
 		this.matchText = matchText;
 	}
 
@@ -57,8 +69,22 @@ public class CommentNode extends Node {
 		return expression;
 	}
 
-	public void setExpression(String expression) {
+	void setExpression(final String expression) {
+		ensureMutable();
 		this.expression = trim(expression);
+	}
+
+	void setParameterDefinition(final ParameterDefinition parameterDefinition) {
+		ensureMutable();
+		if (parameterDefinition != null && !parameterDefinition.isUnknown() && parameterDefinition.getName() == null) {
+			this.parameterDefinition = null;
+		} else {
+			this.parameterDefinition = parameterDefinition;
+		}
+	}
+
+	public ParameterDefinition getParameterDefinition() {
+		return parameterDefinition;
 	}
 
 	@Override
@@ -68,26 +94,21 @@ public class CommentNode extends Node {
 
 	/**
 	 * 文字列のサニタイズ処理を行います
-	 * 
-	 * @param text
 	 */
-	protected static String sanitize(String text) {
+	protected static String sanitize(final String text) {
 		if (text == null || text.isEmpty()) {
 			return text;
 		}
 		if (text.length() >= 2 && text.charAt(0) == '\'' && text.charAt(text.length() - 1) == '\'') {
 			return "'" + sanitizeInternal(text.substring(1, text.length() - 1)) + "'";
-		} else {
-			return sanitizeInternal(text);
 		}
+		return sanitizeInternal(text);
 	}
 
 	/**
 	 * 文字列のサニタイズ処理を行います
-	 * 
-	 * @param text
 	 */
-	protected static String sanitizeInternal(String text) {
+	protected static String sanitizeInternal(final String text) {
 		if (text == null) {
 			return text;
 		}
@@ -102,26 +123,12 @@ public class CommentNode extends Node {
 		return current.replace("'", "''");
 	}
 
-	private ParameterDefinition parameterDefinition;
-
-	protected void setParameterDefinition(ParameterDefinition parameterDefinition) {
-		if (parameterDefinition != null && parameterDefinition.getName() == null) {
-			this.parameterDefinition = null;
-		} else {
-			this.parameterDefinition = parameterDefinition;
-		}
-	}
-
-	public ParameterDefinition getParameterDefinition() {
-		return parameterDefinition;
-	}
-
 	private static final Pattern SQL_PATTERN = Pattern.compile(
 			"(SELECT|INSERT|UPDATE|MERGE|DELETE|DROP|TRUNCATE|UNION|TABLE)",
 			Pattern.CASE_INSENSITIVE + Pattern.MULTILINE);
 
-	protected boolean containsSqlWord(String text) {
-		Matcher matcher = SQL_PATTERN.matcher(text);
+	protected boolean containsSqlWord(final String text) {
+		final Matcher matcher = SQL_PATTERN.matcher(text);
 		return matcher.find();
 	}
 }

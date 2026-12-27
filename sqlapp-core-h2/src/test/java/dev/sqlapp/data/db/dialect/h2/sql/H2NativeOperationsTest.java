@@ -8,7 +8,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import dev.sqlapp.data.db.dialect.DialectResolver;
+import java.util.Map;
 import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.data.schemas.AbstractNamedObject;
 import dev.sqlapp.data.db.sql.TableLockMode;
 
@@ -102,7 +104,8 @@ class H2NativeOperationsTest {
 			var reader = dialect.getCatalogReader().getSchemaReader().getSequenceReader();
 			reader.setSchemaName(schema);
 			var sequence = reader.getAllFull(connection).get(0);
-			try (var parameters = registry.createSqlNodes(sequence, SqlType.SEQUENCE_NEXT_VALUES).get(0).eval(3);
+			try (var parameters = registry.createSqlNodes(sequence, SqlType.SEQUENCE_NEXT_VALUES).get(0)
+					.eval(Map.of("context", 3), SqlEvaluationOptions.of(dialect));
 					var query = parameters.createStatement(connection)) {
 				parameters.setBind(query);
 				try (var rows = query.executeQuery()) {

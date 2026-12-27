@@ -36,6 +36,7 @@ import dev.sqlapp.jdbc.sql.node.Node;
 import dev.sqlapp.jdbc.sql.node.ParameterMarkerNode;
 import dev.sqlapp.jdbc.sql.node.SqlPartNode;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.jdbc.sql.node.SqlReEvaluator;
 import dev.sqlapp.util.AbstractIterator;
 import dev.sqlapp.util.FileUtils;
 
@@ -102,7 +103,7 @@ public class JdbcBatchUpdateHandler extends JdbcHandler {
 		AbstractIterator<Object> iterator = new AbstractIterator<Object>() {
 			@Override
 			protected void handle(Object obj, int index) throws SQLException {
-				SqlParameterCollection parameters = getNode().eval(obj);
+				SqlParameterCollection parameters = getNode().eval(obj, evaluationOptions());
 				PreparedStatement statement = null;
 				try {
 					statement = getStatement(connection, parameters, null);
@@ -156,14 +157,14 @@ public class JdbcBatchUpdateHandler extends JdbcHandler {
 				if (!evaluateSqlPerRow && obj instanceof ParametersContext) {
 					ParametersContext parameters = (ParametersContext) obj;
 					for (BindVariableNode binding : bindings) {
-						if (parameters.getOperator(binding.getBindParameter().getName()) != null) {
+						if (parameters.getOperator(binding.getParameterName()) != null) {
 							throw new IllegalArgumentException(
 									"Dynamic parameter operators require setEvaluateSqlPerRow(true)");
 						}
 					}
 				}
 				if (evaluateSqlPerRow || sqlParameters == null) {
-					SqlParameterCollection next = getNode().eval(obj);
+					SqlParameterCollection next = getNode().eval(obj, evaluationOptions());
 					evaluated.add(next);
 					String nextSql = next.getSql();
 					if (statement != null && !nextSql.equals(sql)) {
@@ -181,7 +182,7 @@ public class JdbcBatchUpdateHandler extends JdbcHandler {
 					sql = nextSql;
 				} else {
 					rememberResources();
-					if (!getNode().reEval(obj, sqlParameters)) {
+					if (!SqlReEvaluator.reEval(obj, sqlParameters)) {
 						throw new IllegalArgumentException(
 								"Batch parameter structure changed; use setEvaluateSqlPerRow(true)");
 					}

@@ -24,7 +24,11 @@ import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.HashCodeBuilder;
 import dev.sqlapp.util.ToStringBuilder;
 
-public class ParameterDefinition extends AbstractDto {
+/**
+ * Immutable declaration of a template parameter, or {@link #unknown()} when a
+ * node's parameters cannot be determined statically.
+ */
+public final class ParameterDefinition extends AbstractDto {
 
 	public static final String ROW_KEY_PARANETER_NAME = "_row";
 
@@ -34,22 +38,39 @@ public class ParameterDefinition extends AbstractDto {
 
 	public static final String ORDER_BY_KEY_PARANETER_NAME = "_orderBy";
 
-	public ParameterDefinition() {
+	private static final ParameterDefinition UNKNOWN = new ParameterDefinition(null, null, true);
 
+	private final String name;
+	private final String type;
+	private final boolean unknown;
+
+	public ParameterDefinition(final String name) {
+		this(normalize(name), null, false);
 	}
 
-	public ParameterDefinition(String name) {
-		this.name = normalize(name);
-		this.type = null;
+	public ParameterDefinition(final String name, final String type) {
+		this(normalize(name), type, false);
 	}
 
-	public ParameterDefinition(String name, String type) {
-		this.name = normalize(name);
+	private ParameterDefinition(final String name, final String type, final boolean unknown) {
+		this.name = name;
 		this.type = type;
+		this.unknown = unknown;
 	}
 
-	private String normalize(String name) {
-		String[] vals = name.split("[+\\-/*]");
+	/**
+	 * Returns the marker indicating that a node references parameters that cannot
+	 * be determined statically.
+	 */
+	public static ParameterDefinition unknown() {
+		return UNKNOWN;
+	}
+
+	private static String normalize(final String name) {
+		if (name == null) {
+			return null;
+		}
+		final String[] vals = name.split("[+\\-/*]");
 		for (String val : vals) {
 			val = CommonUtils.trim(val);
 			if (CommonUtils.isEmpty(val)) {
@@ -66,78 +87,60 @@ public class ParameterDefinition extends AbstractDto {
 		return name;
 	}
 
-	private String name;
-	private String type;
-
 	/**
-	 * @return the name
+	 * @return the parameter name, or {@code null} when {@link #isUnknown()} is {@code true}
 	 */
 	public String getName() {
 		return name;
 	}
 
 	/**
-	 * @param name the name to set
-	 */
-	public void setName(String name) {
-		this.name = name;
-	}
-
-	/**
-	 * @return the type
+	 * @return the declared type, or {@code null}
 	 */
 	public String getType() {
 		return type;
 	}
 
 	/**
-	 * @param type the type to set
+	 * @return {@code true} when this entry represents parameters that cannot be
+	 *         determined statically
 	 */
-	public void setType(String type) {
-		this.type = type;
+	public boolean isUnknown() {
+		return unknown;
 	}
 
 	@Override
-	protected void buildToString(ToStringBuilder builder) {
-		builder.add("name", getName());
-		builder.add("type", getType());
+	protected void buildToString(final ToStringBuilder builder) {
+		if (unknown) {
+			builder.add("unknown", true);
+		} else {
+			builder.add("name", getName());
+			builder.add("type", getType());
+		}
 	}
 
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see java.lang.Object#buildHashCode()
-	 */
 	@Override
-	protected void buildHashCode(HashCodeBuilder builder) {
+	protected void buildHashCode(final HashCodeBuilder builder) {
+		builder.append(unknown);
 		builder.append(getName());
+		builder.append(getType());
 	}
 
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see java.lang.Object#equals(java.lang.Object)
-	 */
 	@Override
-	public boolean equals(Object obj) {
-		if (!super.equals(obj)) {
+	public boolean equals(final Object obj) {
+		if (this == obj) {
+			return true;
+		}
+		if (!(obj instanceof ParameterDefinition other)) {
 			return false;
 		}
-		if (!(obj instanceof ParameterDefinition)) {
-			return false;
-		}
-		ParameterDefinition cst = ParameterDefinition.class.cast(obj);
-		if (!CommonUtils.eq(this.getName(), cst.getName())) {
-			return false;
-		}
-		if (!CommonUtils.eq(this.getType(), cst.getType())) {
-			return false;
-		}
-		return true;
+		return this.unknown == other.unknown
+				&& CommonUtils.eq(this.name, other.name)
+				&& CommonUtils.eq(this.type, other.type);
 	}
 
 	@Override
 	public ParameterDefinition clone() {
-		return (ParameterDefinition) super.clone();
+		return this;
 	}
 }

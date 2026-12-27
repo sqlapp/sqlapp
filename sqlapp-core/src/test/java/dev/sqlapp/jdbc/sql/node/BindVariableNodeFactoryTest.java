@@ -143,6 +143,6 @@ public class BindVariableNodeFactoryTest {
 		assertEquals("catalogName", node.getExpression());
 		assertEquals("si.table_cat LIKE /*catalogName;type=NVARCHAR*/'%'", node.getMatchText());
 		assertEquals("si.table_cat LIKE ?", sqlParameterCollection.getSql());
-		assertEquals(DataType.NVARCHAR, node.getBindParameter().getDataType());
+		assertEquals(DataType.NVARCHAR, node.getDataType());
 	}
 }

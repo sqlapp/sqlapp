@@ -32,6 +32,7 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Order;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.util.AbstractSqlBuilder;
 import dev.sqlapp.util.CommonUtils;
@@ -116,7 +117,8 @@ public class InsertTableFactoryTest extends AbstractStandardFactoryTest {
 			table.getRows().add(row);
 		}
 		SqlParameterCollection parameters = CommonUtils
-				.first(sqlFactoryRegistry.createSqlNodes(table, SqlType.INSERT_ROWS)).eval(table.getRows());
+				.first(sqlFactoryRegistry.createSqlNodes(table, SqlType.INSERT_ROWS))
+				.eval(table.getRows(), SqlEvaluationOptions.of(dialect));
 
 		assertEquals(6, parameters.getParameterSize());
 		String normalizedSql = parameters.getSql().replaceAll("\\s+", " ").trim();

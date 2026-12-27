@@ -19,6 +19,7 @@ import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.sql.TableRelationTreeHolder;
 import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.exceptions.MissingWhereClauseKeyException;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParser;
 
 class ConditionBasedSqlFactoryTest extends AbstractStandardFactoryTest {
@@ -88,7 +89,8 @@ class ConditionBasedSqlFactoryTest extends AbstractStandardFactoryTest {
 					statement.execute("CREATE TABLE \"" + table.getName() + "\" (\"id\" INT, \"value\" INT)");
 					statement.execute("INSERT INTO \"" + table.getName() + "\" VALUES (1,1),(2,2)");
 				}
-				try (var parameters = node.eval(relation, List.of(rootRow));
+				try (var parameters = node.eval(List.of(rootRow), SqlEvaluationOptions.of(dialect),
+						p -> p.setTableRelation(relation));
 						var delete = connection.prepareStatement(parameters.getSql())) {
 					assertEquals(1, parameters.getParameterSize());
 					delete.setInt(1, 1);
@@ -100,7 +102,8 @@ class ConditionBasedSqlFactoryTest extends AbstractStandardFactoryTest {
 					assertEquals(2, remaining.getInt(1));
 					assertFalse(remaining.next());
 				}
-				try (var parameters = node.eval(relation, List.of());
+				try (var parameters = node.eval(List.of(), SqlEvaluationOptions.of(dialect),
+						p -> p.setTableRelation(relation));
 						var delete = connection.prepareStatement(parameters.getSql())) {
 					assertEquals(0, delete.executeUpdate());
 				}

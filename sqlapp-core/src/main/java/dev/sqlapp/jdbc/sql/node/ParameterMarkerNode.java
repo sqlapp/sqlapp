@@ -22,23 +22,17 @@ package dev.sqlapp.jdbc.sql.node;
 import static dev.sqlapp.util.CommonUtils.parseKeyValue;
 
 import java.util.Map;
+import java.util.Set;
 
 import dev.sqlapp.data.parameter.ParameterDefinition;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 
 /**
  * パラメータ用の要素
- * 
  */
 public class ParameterMarkerNode extends CommentNode {
 
-	/**
-	 * パラメータ名
-	 */
 	private String parameterName;
-	/**
-	 * パラメータタイプ
-	 */
 	private String parameterType;
 
 	@Override
@@ -47,16 +41,25 @@ public class ParameterMarkerNode extends CommentNode {
 	}
 
 	@Override
-	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
+	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
 		// A declaration does not prove that the parameter was emitted in SQL.
 		sqlParameters.markDirectiveBoundary();
 		return true;
 	}
 
 	@Override
-	public void setExpression(String expression) {
-		Map<String, String> map = parseKeyValue(expression);
-		for (Map.Entry<String, String> entry : map.entrySet()) {
+	void collectParameters(final Set<String> loopLocals, final Set<ParameterDefinition> out) {
+		final ParameterDefinition def = getParameterDefinition();
+		if (def != null && (def.isUnknown() || def.getName() != null)) {
+			out.add(def);
+		}
+	}
+
+	@Override
+	void setExpression(final String expression) {
+		ensureMutable();
+		final Map<String, String> map = parseKeyValue(expression);
+		for (final Map.Entry<String, String> entry : map.entrySet()) {
 			if ("name".equalsIgnoreCase(entry.getKey())) {
 				parameterName = entry.getValue();
 			} else if ("type".equalsIgnoreCase(entry.getKey())) {
@@ -65,15 +68,4 @@ public class ParameterMarkerNode extends CommentNode {
 		}
 		this.setParameterDefinition(new ParameterDefinition(this.parameterName, this.parameterType));
 	}
-
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see java.lang.Object#clone()
-	 */
-	@Override
-	public ParameterMarkerNode clone() {
-		return (ParameterMarkerNode) super.clone();
-	}
-
 }

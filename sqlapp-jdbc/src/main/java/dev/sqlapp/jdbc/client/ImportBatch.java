@@ -36,6 +36,7 @@ import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.UniqueConstraint;
 import dev.sqlapp.jdbc.sql.JdbcHandlerUtils;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.iterator.IteratorCloseUtils;
@@ -118,7 +119,7 @@ final class ImportBatch implements AutoCloseable {
 		Throwable failure = null;
 		try {
 			while (iterator.hasNext()) {
-				add(connection, node.eval(iterator.next()));
+				add(connection, node.eval(iterator.next(), SqlEvaluationOptions.of(dialect)));
 			}
 			flush();
 			return affectedUnknown ? null : affected;

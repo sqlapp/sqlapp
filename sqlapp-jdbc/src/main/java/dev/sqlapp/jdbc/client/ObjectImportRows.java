@@ -18,6 +18,7 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 
 /**
@@ -195,7 +196,7 @@ final class ObjectImportRows implements RowInput {
 						if (!errors.isEmpty())
 							throw changed(currentFile, null);
 						if (plan.node() != null)
-							batch.add(connection, plan.node().eval(row));
+							batch.add(connection, plan.node().eval(row, SqlEvaluationOptions.of(dialect)));
 					}
 					if (!reader.fingerprint().equals(fingerprints.get(i)))
 						throw changed(currentFile, null);

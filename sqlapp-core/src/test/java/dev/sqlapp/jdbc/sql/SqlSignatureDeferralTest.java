@@ -73,7 +73,8 @@ class SqlSignatureDeferralTest {
 	void suppliedSignatureIsKept() {
 		final Table table = table();
 		final SqlSignature supplied = new SqlSignature(table, List.of());
-		final SqlParameterCollection parameters = insert().eval(row(table), p -> p.setSqlSignature(supplied));
+		final SqlParameterCollection parameters = insert().eval(row(table), SqlEvaluationOptions.defaults(),
+				p -> p.setSqlSignature(supplied));
 		assertSame(supplied, parameters.getSqlSignature());
 	}
 

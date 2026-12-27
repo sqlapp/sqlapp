@@ -480,8 +480,9 @@ public final class SqlQuery<T> {
 
 	private EvaluatedSql evaluate(final SqlSource sqlSource, final Dialect dialect) {
 		if (sqlSource.literal()) {
-			final SqlNode literal = SqlNode.ofLiteral(dialect, sqlSource.text());
-			return EvaluatedSql.evaluate(literal, parameters, sqlSource.identity(), dialect);
+			final SqlNode literal = SqlNode.ofLiteral(sqlSource.text());
+			return EvaluatedSql.evaluate(literal, parameters, sqlSource.identity(), dialect,
+					client.evaluationOptions(dialect).getSqlRegistry());
 		}
 		final SqlNode node;
 		if (sqlSource.isResource()) {
@@ -491,7 +492,8 @@ public final class SqlQuery<T> {
 		} else {
 			node = client.textNode(sqlSource.text(), dialect);
 		}
-		return EvaluatedSql.evaluate(node, parameters, sqlSource.identity(), dialect);
+		return EvaluatedSql.evaluate(node, parameters, sqlSource.identity(), dialect,
+				client.evaluationOptions(dialect).getSqlRegistry());
 	}
 
 	@SuppressWarnings("unchecked")

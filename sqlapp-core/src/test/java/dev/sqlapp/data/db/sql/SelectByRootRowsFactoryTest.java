@@ -35,6 +35,7 @@ import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.sql.TableRelationTreeHolder;
 import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.jdbc.sql.BindParameterHolder;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.SqlParser;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
@@ -52,11 +53,13 @@ public class SelectByRootRowsFactoryTest extends AbstractStandardFactoryTest {
 		row.put("id", 7);
 		for (SqlType type : List.of(SqlType.SELECT_BY_ROOT_ROWS, SqlType.DELETE_BY_ROOT_ROWS)) {
 			var node = sqlFactoryRegistry.createSqlNodes(relation, type).get(0);
-			try (var parameters = node.eval(relation, List.of(row))) {
+			try (var parameters = node.eval(List.of(row), SqlEvaluationOptions.of(dialect),
+					p -> p.setTableRelation(relation))) {
 				assertEquals(1, parameters.getParameterSize());
 				org.junit.jupiter.api.Assertions.assertFalse(parameters.getSql().contains("a0."));
 			}
-			try (var parameters = node.eval(relation, List.of())) {
+			try (var parameters = node.eval(List.of(), SqlEvaluationOptions.of(dialect),
+					p -> p.setTableRelation(relation))) {
 				org.junit.jupiter.api.Assertions.assertTrue(parameters.getSql().contains("1=0"));
 				assertEquals(0, parameters.getParameterSize());
 			}
@@ -116,8 +119,9 @@ public class SelectByRootRowsFactoryTest extends AbstractStandardFactoryTest {
 				""";
 		assertEquals(expected.trim(), sqlOperation.getSqlText().trim());
 		SqlNode sqlNode = SqlParser.getInstance().parse(dialect, sqlOperation);
-		SqlParameterCollection sqlParameters = sqlNode.eval(tableRelationTreeHolder.getTableRelation(orderDetailsTable),
-				customersTable.getRows());
+		SqlParameterCollection sqlParameters = sqlNode.eval(customersTable.getRows(),
+				SqlEvaluationOptions.of(dialect),
+				p -> p.setTableRelation(tableRelationTreeHolder.getTableRelation(orderDetailsTable)));
 		String expectedJdbc = """
 				SELECT
 					a.ORDER_DETAIL_ID

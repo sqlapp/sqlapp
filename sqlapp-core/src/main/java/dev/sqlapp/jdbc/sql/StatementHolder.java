@@ -31,6 +31,7 @@ import dev.sqlapp.data.db.sql.SqlSignature;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.jdbc.sql.node.SqlReEvaluator;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.DoubleKeyMap;
 import dev.sqlapp.util.FileUtils;
@@ -85,8 +86,15 @@ public class StatementHolder implements Closeable {
 		return null;
 	}
 
+	private final Dialect dialect;
+
 	public StatementHolder(SqlNode sqlNode) {
+		this(sqlNode, null);
+	}
+
+	public StatementHolder(SqlNode sqlNode, Dialect dialect) {
 		this.sqlNode = sqlNode;
+		this.dialect = dialect;
 	}
 
 	@Override
@@ -120,7 +128,7 @@ public class StatementHolder implements Closeable {
 
 	private PreparedStatement createStatement(Connection connection, SqlSignature sqlSignature, int rowSize, Object obj,
 			boolean identity, Dialect dialect, Consumer<SqlParameterCollection> cons) throws SQLException {
-		SqlParameterCollection sqlParameters = createSqlParameters(sqlSignature, obj, cons);
+		SqlParameterCollection sqlParameters = createSqlParameters(sqlSignature, obj, dialect, cons);
 		String[] generatedKeyColumnNames = null;
 		if (sqlNode.getSqlType() == SqlType.INSERT && identity) {
 			if (dialect != null) {
@@ -159,13 +167,14 @@ public class StatementHolder implements Closeable {
 	}
 
 	public int getParameterCount(SqlSignature sqlSignature, Object obj) {
-		return createSqlParameters(sqlSignature, obj, params -> {
+		return createSqlParameters(sqlSignature, obj, this.dialect, params -> {
 		}).getParameterSize();
 	}
 
-	private SqlParameterCollection createSqlParameters(SqlSignature sqlSignature, Object obj,
+	private SqlParameterCollection createSqlParameters(SqlSignature sqlSignature, Object obj, Dialect evalDialect,
 			Consumer<SqlParameterCollection> cons) {
-		return getSqlNode().eval(obj, params -> {
+		final Dialect resolved = evalDialect != null ? evalDialect : this.dialect;
+		return getSqlNode().eval(obj, SqlEvaluationOptions.of(resolved), params -> {
 			params.setSqlSignature(sqlSignature);
 			params.setSqlType(getSqlNode().getSqlType());
 			params.setSqlHandler(sqlHandler);
@@ -175,7 +184,7 @@ public class StatementHolder implements Closeable {
 
 	public PreparedStatement createStatement(Connection connection, int columnSize, int rowSize, Object obj,
 			boolean identity) throws SQLException {
-		SqlParameterCollection sqlParameters = getSqlNode().eval(obj);
+		SqlParameterCollection sqlParameters = getSqlNode().eval(obj, SqlEvaluationOptions.of(this.dialect));
 		sqlParameters.setSqlType(getSqlNode().getSqlType());
 		sqlParameters.setSqlHandler(sqlHandler);
 		if (sqlNode.getSqlType() == SqlType.INSERT) {
@@ -234,7 +243,7 @@ public class StatementHolder implements Closeable {
 	 * Refreshes cached values without rebuilding SQL or executing pending batches.
 	 */
 	void rebind(Object context, SqlParameterCollection parameters, PreparedStatement statement) throws SQLException {
-		if (!getSqlNode().reEval(context, parameters)) {
+		if (!SqlReEvaluator.reEval(context, parameters)) {
 			throw new SQLException("Cannot reuse prepared SQL: parameter structure changed or requires SQL evaluation. "
 					+ "Use inputs with a fixed parameter structure, or JdbcBatchUpdateHandler with "
 					+ "setEvaluateSqlPerRow(true) for dynamic SQL.");

@@ -34,6 +34,7 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.IdentityGenerationType;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.util.CommonUtils;
 
@@ -79,7 +80,7 @@ public class DB2Test {
 		}
 		SqlFactoryRegistry registry = dialect.createSqlFactoryRegistry();
 		SqlParameterCollection parameters = CommonUtils.first(registry.createSqlNodes(table, SqlType.INSERT_ROWS))
-				.eval(table.getRows());
+				.eval(table.getRows(), SqlEvaluationOptions.of(dialect));
 		String sql = dialect.handleInsertReturningSql(table, identity, parameters.getSql());
 
 		assertEquals(2, parameters.getParameterSize());

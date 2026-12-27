@@ -58,6 +58,7 @@ import dev.sqlapp.jdbc.client.EntityBinding.PropertyBinding;
 import dev.sqlapp.jdbc.sql.JdbcHandlerUtils;
 import dev.sqlapp.jdbc.sql.SequenceGenerator;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 
 /**
@@ -399,7 +400,7 @@ final class EntityWriter {
 											: property.get(input);
 					row.put(col, value);
 				}
-				final SqlParameterCollection parameters = plan.node().eval(row);
+				final SqlParameterCollection parameters = plan.node().eval(row, SqlEvaluationOptions.of(dialect));
 				final boolean perRowKeys = !plan.generatedToRead().isEmpty() && !batchKeys;
 				final WriteStrategy strategy = single ? WriteStrategy.SINGLE_STATEMENT
 						: perRowKeys ? WriteStrategy.PER_ROW_GENERATED_KEYS

@@ -67,13 +67,13 @@ class SqlNodeBoundaryTest {
 	}
 
 	@Test
-	void directNodesAndNullParameterDefinitionsHaveEmptyMetadata() {
+	void directNodesHaveEmptyImmutableMetadata() {
 		SqlNode node = new SqlNode("SELECT 1");
 		assertTrue(node.getParameters().isEmpty());
 		assertNull(node.getOffsetParameter());
 		assertNull(node.getRowParameter());
-		node.setParameters(null);
-		assertTrue(node.clone().getParameters().isEmpty());
 		assertNull(node.getCountSqlParameter());
+		assertThrows(UnsupportedOperationException.class, () -> node.getParameters().clear());
+		assertThrows(UnsupportedOperationException.class, () -> node.getChildNodes().clear());
 	}
 }

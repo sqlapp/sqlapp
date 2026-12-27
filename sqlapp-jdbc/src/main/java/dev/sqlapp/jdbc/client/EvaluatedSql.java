@@ -39,7 +39,9 @@ import dev.sqlapp.jdbc.sql.BindParameter;
 import dev.sqlapp.jdbc.sql.BindParameterHolder;
 import dev.sqlapp.jdbc.sql.JdbcHandlerUtils;
 import dev.sqlapp.jdbc.sql.ParameterDirection;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
+import dev.sqlapp.jdbc.sql.SqlRegistry;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 
 /**
@@ -70,8 +72,8 @@ final class EvaluatedSql implements AutoCloseable {
 	 * when the template does not use it.
 	 */
 	static EvaluatedSql evaluate(final SqlNode node, final Map<String, Object> parameters, final String sourceIdentity,
-			final Dialect dialect) {
-		return evaluate(node, parameters, null, sourceIdentity, dialect);
+			final Dialect dialect, final SqlRegistry includeRegistry) {
+		return evaluate(node, parameters, null, sourceIdentity, dialect, includeRegistry);
 	}
 
 	/**
@@ -80,13 +82,15 @@ final class EvaluatedSql implements AutoCloseable {
 	 * takes precedence.
 	 */
 	static EvaluatedSql evaluateCall(final SqlNode node, final Map<String, Object> parameters,
-			final Map<String, SqlCall.Output> outputs, final String sourceIdentity, final Dialect dialect) {
-		return evaluate(node, parameters, outputs, sourceIdentity, dialect);
+			final Map<String, SqlCall.Output> outputs, final String sourceIdentity, final Dialect dialect,
+			final SqlRegistry includeRegistry) {
+		return evaluate(node, parameters, outputs, sourceIdentity, dialect, includeRegistry);
 	}
 
 	/** @param outputs declared output parameters of a call, or null for no call */
 	private static EvaluatedSql evaluate(final SqlNode node, final Map<String, Object> parameters,
-			final Map<String, SqlCall.Output> outputs, final String sourceIdentity, final Dialect dialect) {
+			final Map<String, SqlCall.Output> outputs, final String sourceIdentity, final Dialect dialect,
+			final SqlRegistry includeRegistry) {
 		final List<Closeable> supplied = new ArrayList<>();
 		try {
 			final Map<String, Object> values = new LinkedHashMap<>();
@@ -101,7 +105,7 @@ final class EvaluatedSql implements AutoCloseable {
 					values.put(name, value);
 				}
 			});
-			return evaluate(node, values, outputs, supplied, sourceIdentity, dialect);
+			return evaluate(node, values, outputs, supplied, sourceIdentity, dialect, includeRegistry);
 		} catch (final RuntimeException | Error e) {
 			final IOException cleanup = closeAll(supplied);
 			if (cleanup != null) {
@@ -119,12 +123,12 @@ final class EvaluatedSql implements AutoCloseable {
 
 	private static EvaluatedSql evaluate(final SqlNode node, final Map<String, Object> values,
 			final Map<String, SqlCall.Output> outputs, final List<Closeable> supplied, final String sourceIdentity,
-			final Dialect dialect) {
+			final Dialect dialect, final SqlRegistry includeRegistry) {
 		final TrackingParametersContext context = new TrackingParametersContext();
 		context.putAll(values);
 		final SqlParameterCollection parameters;
 		try {
-			parameters = node.eval(context);
+			parameters = node.eval(context, SqlEvaluationOptions.of(dialect, includeRegistry));
 		} catch (final RuntimeException e) {
 			throw new SqlTemplateException("Cannot evaluate the SQL template: " + e.getMessage(), sourceIdentity, e);
 		}

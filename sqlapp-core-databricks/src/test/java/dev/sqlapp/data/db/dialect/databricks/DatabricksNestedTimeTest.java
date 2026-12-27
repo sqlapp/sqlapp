@@ -3,6 +3,7 @@ package dev.sqlapp.data.db.dialect.databricks;
 import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.data.db.dialect.databricks.util.*;
 
 class DatabricksNestedTimeTest {
@@ -126,7 +127,8 @@ class DatabricksNestedTimeTest {
 				.eval(table.getRows().getFirst()).getSql();
 		assertFalse(single.contains("VALUES"), single);
 		assertTrue(single.contains("SELECT"), single);
-		String multi = registry.createSqlNodes(table, dev.sqlapp.data.db.sql.SqlType.INSERT_ROWS).getFirst().eval(table)
+		String multi = registry.createSqlNodes(table, dev.sqlapp.data.db.sql.SqlType.INSERT_ROWS).getFirst()
+				.eval(table, SqlEvaluationOptions.of(dialect))
 				.getSql();
 		assertEquals(4, multi.chars().filter(c -> c == '?').count(), multi);
 		assertTrue(multi.indexOf("transform_keys") < multi.indexOf("VALUES"), multi);

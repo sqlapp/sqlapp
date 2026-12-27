@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.jdbc.sql.node.SqlReEvaluator;
 import dev.sqlapp.util.CaseInsensitiveGetMap;
 
 class JdbcSqlReviewFixTest {
@@ -84,9 +85,9 @@ class JdbcSqlReviewFixTest {
 		AtomicInteger evaluations = new AtomicInteger();
 		SqlNode node = new SqlNode("VALUES(1),(2),(3)") {
 			@Override
-			public boolean eval(Object context, SqlParameterCollection parameters) {
+			public boolean eval(Object context, SqlParameterCollection parameters, SqlEvaluationOptions options) {
 				evaluations.incrementAndGet();
-				return super.eval(context, parameters);
+				return super.eval(context, parameters, options);
 			}
 		};
 		AtomicInteger normal = new AtomicInteger();
@@ -201,7 +202,7 @@ class JdbcSqlReviewFixTest {
 		copy.registerEvaluatedParameter("copyOnly");
 		assertFalse(original.hasEvaluatedParameter("copyOnly"));
 		assertTrue(copy.hasEvaluatedParameter("ids"));
-		assertTrue(node.reEval(Map.of("ids", List.of(3, 4)), original));
+		assertTrue(SqlReEvaluator.reEval(Map.of("ids", List.of(3, 4)), original));
 	}
 
 	@Test

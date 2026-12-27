@@ -24,43 +24,30 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 
 /**
  * SQLコメントのelse If要素
- * 
  */
-public class ElseIfNode extends NeedsEndNode implements Cloneable {
+public class ElseIfNode extends NeedsEndNode {
 
 	@Override
-	public void setExpression(String expression) {
+	void setExpression(final String expression) {
 		super.setExpression(expression);
 		setParameterDefinition(new ParameterDefinition(expression));
 	}
 
 	@Override
-	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
-		boolean eval = evalBoolean(context);
+	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
+		final boolean eval = evalBoolean(context, state);
 		if (eval) {
-			evalChildren(context, sqlParameters);
+			evalChildren(context, sqlParameters, state);
 			return true;
 		}
 		return false;
 	}
 
-	protected boolean evalBoolean(Object context) {
+	protected boolean evalBoolean(final Object context, final EvaluationState state) {
 		try {
-			return getEvaluator().evalBoolean(this.getExpression(), context);
-		} catch (RuntimeException e) {
-			// The evaluator may throw its own exceptions (e.g. MVEL); report the SQL
-			// position.
-			throw handleExceptrion(e);
+			return state.evaluator().evalBoolean(this.getExpression(), context);
+		} catch (final RuntimeException e) {
+			throw handleException(e);
 		}
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see java.lang.Object#clone()
-	 */
-	@Override
-	public ElseIfNode clone() {
-		return (ElseIfNode) super.clone();
 	}
 }

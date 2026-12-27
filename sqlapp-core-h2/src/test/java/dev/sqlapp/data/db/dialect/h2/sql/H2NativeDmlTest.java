@@ -16,6 +16,7 @@ import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 
 class H2NativeDmlTest {
 	static String quote(String name) {
@@ -32,7 +33,8 @@ class H2NativeDmlTest {
 
 	static int write(Connection connection, SqlFactoryRegistry registry, Table table, SqlType type, Object data)
 			throws Exception {
-		try (var parameters = registry.createSqlNodes(table, type).get(0).eval(data);
+		try (var parameters = registry.createSqlNodes(table, type).get(0).eval(data,
+				SqlEvaluationOptions.of(registry.getDialect()));
 				var statement = parameters.createStatement(connection)) {
 			parameters.setBind(statement);
 			return statement.executeUpdate();

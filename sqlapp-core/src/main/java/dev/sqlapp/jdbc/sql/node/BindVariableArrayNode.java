@@ -22,10 +22,12 @@ package dev.sqlapp.jdbc.sql.node;
 import java.util.Collections;
 import java.util.List;
 
+import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.jdbc.sql.BindParameter;
+import dev.sqlapp.jdbc.sql.ParameterDirection;
 import dev.sqlapp.jdbc.sql.SqlComparisonOperator;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.util.AbstractIterator;
@@ -33,17 +35,14 @@ import dev.sqlapp.util.CommonUtils;
 
 /**
  * IN 句で利用する複数のバインド変数のノード
- * 
- * @author satoh
  *
+ * @author satoh
  */
 public class BindVariableArrayNode extends AbstractColumnNode {
 
-	private BindParameter bindParameter = new BindParameter();
-
-	public BindParameter getBindParameter() {
-		return bindParameter;
-	}
+	private String parameterName;
+	private DataType dataType;
+	private ParameterDirection direction;
 
 	/**
 	 * Text captured in front of the column that opens an outer group, such as the
@@ -52,8 +51,29 @@ public class BindVariableArrayNode extends AbstractColumnNode {
 	 */
 	private String groupPrefix = "";
 
+	void setBindConfig(final String parameterName, final DataType dataType, final ParameterDirection direction) {
+		ensureMutable();
+		this.parameterName = parameterName;
+		this.dataType = dataType;
+		this.direction = direction;
+		this.expression = parameterName;
+	}
+
+	public String getParameterName() {
+		return parameterName;
+	}
+
+	public DataType getDataType() {
+		return dataType;
+	}
+
+	public ParameterDirection getDirection() {
+		return direction;
+	}
+
 	@Override
-	public void setColumn(final String column) {
+	void setColumn(final String column) {
+		ensureMutable();
 		final int start = groupPrefixLength(column);
 		this.groupPrefix = start == 0 ? "" : column.substring(0, start);
 		super.setColumn(start == 0 ? column : column.substring(start));
@@ -84,17 +104,10 @@ public class BindVariableArrayNode extends AbstractColumnNode {
 	}
 
 	@Override
-	public void setExpression(final String expression) {
-		this.setParameterDefinition(BindVariableNode.parse(bindParameter, expression));
-		if (this.getParameterDefinition() != null) {
-			this.expression = this.getParameterDefinition().getName();
-		}
-	}
-
-	@Override
-	public boolean eval(final Object context, final SqlParameterCollection sqlParameters) {
-		final Object val = evalExpression(bindParameter.getName(), context);
-		final SqlParameterCollection fragment = new SqlParameterCollection(sqlParameters.getDialect());
+	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
+		final Object val = evalExpression(parameterName, context, state);
+		final SqlParameterCollection fragment = new SqlParameterCollection(
+				sqlParameters.getDialect() != null ? sqlParameters.getDialect() : state.dialect());
 		fragment.addSql(groupPrefix);
 		addValues(fragment, context, val);
 		sqlParameters.addSql(fragment.getSql());
@@ -103,59 +116,64 @@ public class BindVariableArrayNode extends AbstractColumnNode {
 			sqlParameters.add(holder);
 		});
 		sqlParameters.getSqlParts().put(this, fragment.getSql());
+		state.recordEvaluated(this);
 		return true;
 	}
 
 	static final int SPLIT_SIZE = 1000;
 
-	/**
-	 * SqlParameterCollectionに値を追加する
-	 * 
-	 * @param sqlParameters
-	 * @param val
-	 */
 	private void addValues(final SqlParameterCollection sqlParameters, final Object context, final Object val) {
-		final String operatorText = this.getColumnOperator(bindParameter.getName(), context);
+		final String operatorText = this.getColumnOperator(parameterName, context);
 		final List<BindParameter> parameters = getParameters(context, val, operatorText);
-		if (parameters.isEmpty() && context instanceof ParametersContext) {
-			((ParametersContext) context).onEmptyList(bindParameter.getName());
+		if (parameters.isEmpty() && context instanceof ParametersContext paramsContext) {
+			paramsContext.onEmptyList(parameterName);
 		}
 		buildColumnOperator(operatorText, parameters, sqlParameters);
 	}
 
+	private BindParameter newBindParameter() {
+		final BindParameter bp = new BindParameter();
+		bp.setName(parameterName);
+		if (dataType != null) {
+			bp.setDataType(dataType);
+		}
+		if (direction != null) {
+			bp.setDirection(direction);
+		}
+		return bp;
+	}
+
 	private List<BindParameter> getParameters(final Object context, final Object val, final String operatorText) {
-		final BindParameter originalParameter = this.bindParameter;
-		final Column column = this.getColumn(context, originalParameter.getName());
+		final Column column = ContextSchemaLookup.getColumn(context, parameterName);
 		final List<BindParameter> parameters = CommonUtils.list();
 		final SqlComparisonOperator operator = SqlComparisonOperator.parse(operatorText);
-		BindVariableArrayNode own = this;
+		final BindVariableArrayNode own = this;
 		final AbstractIterator<Object> itr = new AbstractIterator<Object>() {
 			@Override
 			protected void handle(final Object obj, final int index) {
-				final BindParameter parameter = originalParameter.clone();
+				final BindParameter parameter = newBindParameter();
 				parameter.setCommentNode(own);
-				Object val;
+				final Object resolved;
 				// Resolve the column from each element so that rows are read individually.
 				final Column elementColumn = column != null ? column
-						: obj instanceof Row ? getColumn((Row) obj, originalParameter.getName()) : null;
+						: obj instanceof Row row ? ContextSchemaLookup.getColumn(row, parameterName) : null;
 				if (elementColumn != null) {
 					parameter.setDataType(elementColumn.getDataType());
-					if (obj instanceof Row) {
-						final Row row = (Row) obj;
-						val = row.get(elementColumn);
+					if (obj instanceof Row row) {
+						resolved = row.get(elementColumn);
 					} else {
-						val = obj;
+						resolved = obj;
 					}
 				} else if (obj instanceof Row) {
-					throw new IllegalArgumentException("Column " + originalParameter.getName()
+					throw new IllegalArgumentException("Column " + parameterName
 							+ " was not found for a Row element. " + getMatchText());
 				} else {
-					val = obj;
+					resolved = obj;
 				}
 				if (operator != null) {
-					parameter.setValue(operator.getConverter().apply(val));
+					parameter.setValue(operator.getConverter().apply(resolved));
 				} else {
-					parameter.setValue(val);
+					parameter.setValue(resolved);
 				}
 				parameters.add(parameter);
 			}
@@ -297,18 +315,5 @@ public class BindVariableArrayNode extends AbstractColumnNode {
 			}
 		}
 		return result;
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see java.lang.Object#clone()
-	 */
-	@Override
-	public BindVariableArrayNode clone() {
-		final BindVariableArrayNode clone = (BindVariableArrayNode) super.clone();
-		// Do not share the parsed parameter template between clones.
-		clone.bindParameter = this.bindParameter.clone();
-		return clone;
 	}
 }

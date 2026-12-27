@@ -21,6 +21,7 @@ import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.sql.BindParameter;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.SqlParser;
 import dev.sqlapp.util.CommonUtils;
@@ -63,43 +64,37 @@ class NodeReviewFixTest {
 	}
 
 	@Test
-	void separatelyParsedOrClonedNodesAreDistinctKeys() {
+	void separatelyParsedNodesAreDistinctKeys() {
 		Node first = parse("SELECT * FROM t WHERE a = /*a*/1");
 		Node second = parse("SELECT * FROM t WHERE a = /*a*/1");
-		Node clone = first.clone();
 		assertNotEquals(first, second);
-		assertNotEquals(first, clone);
 		Set<Node> nodes = new HashSet<>();
 		nodes.add(first.getChildNodes().get(1));
 		nodes.add(second.getChildNodes().get(1));
-		nodes.add(clone.getChildNodes().get(1));
-		assertEquals(3, nodes.size());
+		assertEquals(2, nodes.size());
 	}
 
-	// clone does not share bindParameter
+	// immutable bind nodes produce independent BindParameter instances per evaluation
 
 	@Test
-	void bindVariableNodeCloneDoesNotShareBindParameter() {
-		BindVariableNode node = new BindVariableNode();
-		node.setExpression("a");
-		BindVariableNode clone = node.clone();
-		assertNotSame(node.getBindParameter(), clone.getBindParameter());
-		clone.setExpression("b");
-		assertEquals("a", node.getBindParameter().getName());
-		assertEquals("b", clone.getBindParameter().getName());
+	void bindVariableNodeCreatesFreshBindParameterPerEvaluation() {
+		Node root = parse("SELECT * FROM t WHERE a = /*a*/1");
+		SqlParameterCollection first = root.eval(Map.of("a", 1));
+		SqlParameterCollection second = root.eval(Map.of("a", 2));
+		assertNotSame(first.getBindParameters().get(0).getBindParameter(),
+				second.getBindParameters().get(0).getBindParameter());
+		assertEquals(1, first.getBindParameters().get(0).getBindParameter().getValue());
+		assertEquals(2, second.getBindParameters().get(0).getBindParameter().getValue());
 	}
 
 	@Test
-	void bindVariableArrayNodeCloneDoesNotShareBindParameter() {
+	void bindVariableArrayNodeIsImmutableAcrossEvaluations() {
 		Node root = parse("SELECT * FROM t WHERE colA IN /*a*/(1)");
-		BindVariableArrayNode node = (BindVariableArrayNode) root.getChildNodes().stream()
-				.filter(n -> n instanceof BindVariableArrayNode).findFirst().get();
-		BindVariableArrayNode clone = node.clone();
-		clone.setExpression("b");
-		assertEquals("a", node.getExpression());
 		Map<String, Object> context = CommonUtils.map();
 		context.put("a", List.of(1, 2));
 		assertEquals(List.of(1, 2), values(root.eval(context)));
+		context.put("a", List.of(3, 4, 5));
+		assertEquals(List.of(3, 4, 5), values(root.eval(context)));
 	}
 
 	// BindVariableArrayNode reads each Row element
@@ -143,11 +138,9 @@ class NodeReviewFixTest {
 	@Test
 	void valuesRowTemplateIsEvaluatedOncePerRow() {
 		Node root = parse("/*VALUES*/VALUES(/*colA*2*/0)/*END*/");
-		BindVariableNode bind = (BindVariableNode) root.getChildNodes().get(0).getChildNodes().stream()
-				.filter(n -> n instanceof BindVariableNode).findFirst().get();
 		AtomicInteger count = new AtomicInteger();
-		bind.setEvaluator(new CountingEvaluator(count));
-		SqlParameterCollection parameters = root.eval(table(3));
+		SqlParameterCollection parameters = root.eval(table(3),
+				SqlEvaluationOptions.of(dialect, null, new CountingEvaluator(count)));
 		assertEquals(3, count.get());
 		assertEquals(3, parameters.getParameterSize());
 	}

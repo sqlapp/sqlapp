@@ -98,7 +98,7 @@ public enum CorrelationStrategy {
 			ResultSetMetaData metaData = resultSet.getMetaData();
 			int count = metaData.getColumnCount();
 			while (resultSet.next()) {
-				int rowNo = resultSet.getInt(Node.ROW_NO);
+				int rowNo = resultSet.getInt(SqlParameterCollection.ROW_NO);
 				Row row = table.getRows().get(rowNo);
 				for (int i = 1; i <= count; i++) {
 					String name = metaData.getColumnLabel(i);

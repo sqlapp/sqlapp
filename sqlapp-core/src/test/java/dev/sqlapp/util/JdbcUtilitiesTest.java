@@ -16,8 +16,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.jdbc.sql.BindParameter;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.node.Node;
+import dev.sqlapp.jdbc.sql.node.SqlNode;
 
 class JdbcUtilitiesTest {
 	@ParameterizedTest
@@ -90,9 +92,9 @@ class JdbcUtilitiesTest {
 	}
 
 	private Node node() {
-		return new Node() {
+		return new SqlNode("") {
 			@Override
-			public boolean eval(Object context, SqlParameterCollection parameters) {
+			public boolean eval(Object context, SqlParameterCollection parameters, SqlEvaluationOptions options) {
 				parameters.addSql("select");
 				BindParameter parameter = new BindParameter();
 				parameter.setDataType(DataType.VARCHAR);

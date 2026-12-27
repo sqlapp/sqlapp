@@ -29,13 +29,10 @@ class SqlConditionalBranchesTest {
 		assertNotNull(node.getParameterByName("fallback"));
 		IfNode original = (IfNode) node.getChildNodes().stream().filter(IfNode.class::isInstance).findFirst()
 				.orElseThrow();
-		SqlNode copy = node.clone();
-		IfNode cloned = (IfNode) copy.getChildNodes().stream().filter(IfNode.class::isInstance).findFirst()
-				.orElseThrow();
-		assertNotSame(original.getElseIfNodes(), cloned.getElseIfNodes());
-		assertSame(cloned, cloned.getElseIfNodes().get(0).getParent());
-		assertSame(cloned, cloned.getElseNode().getParent());
-		cloned.getElseNode().getChildNodes().clear();
+		assertSame(original, original.getElseIfNodes().get(0).getParent());
+		assertSame(original, original.getElseNode().getParent());
+		assertThrows(UnsupportedOperationException.class, () -> original.getElseIfNodes().clear());
+		assertThrows(UnsupportedOperationException.class, () -> original.getElseNode().getChildNodes().clear());
 		assertFalse(original.getElseNode().getChildNodes().isEmpty());
 	}
 

@@ -19,6 +19,7 @@ import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.exceptions.ExpressionExecutionException;
 import dev.sqlapp.jdbc.sql.BindParameter;
 import dev.sqlapp.jdbc.sql.MapSqlRegistry;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.SqlParser;
 import dev.sqlapp.util.CommonUtils;
@@ -126,7 +127,8 @@ class NodeReviewFix2Test {
 		Node root = parse("/*ROW>(target=PARENT)*/");
 		Table table = table(1);
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> root.eval((Object) null, p -> p.setRow(table.getRows().get(0))));
+				() -> root.eval((Object) null, SqlEvaluationOptions.of(dialect),
+						p -> p.setRow(table.getRows().get(0))));
 		assertTrue(e.getMessage().contains("TableRelation"), e.getMessage());
 	}
 
@@ -135,7 +137,8 @@ class NodeReviewFix2Test {
 		Node root = parse("/*ROW>(columns=(colA))*/");
 		Table table = table(1);
 		assertThrows(IllegalArgumentException.class,
-				() -> root.eval((Object) null, p -> p.setRow(table.getRows().get(0))));
+				() -> root.eval((Object) null, SqlEvaluationOptions.of(dialect),
+						p -> p.setRow(table.getRows().get(0))));
 	}
 
 	@Test
@@ -143,7 +146,7 @@ class NodeReviewFix2Test {
 		Node root = parse("/*ROW>(columns=(colA))*/");
 		Table table = table(2);
 		Row row = table.getRows().get(1);
-		SqlParameterCollection parameters = root.eval(table, p -> p.setRow(row));
+		SqlParameterCollection parameters = root.eval(table, SqlEvaluationOptions.of(dialect), p -> p.setRow(row));
 		assertTrue(parameters.getSql().contains("colA"), parameters.getSql());
 		assertEquals(List.of(1),
 				parameters.getBindParameters().stream().flatMap(h -> h.stream()).map(BindParameter::getValue).toList());
@@ -157,7 +160,8 @@ class NodeReviewFix2Test {
 		registry.put("a", "SELECT 1 /*include 'b'*/");
 		registry.put("b", "/*include 'a'*/");
 		Node root = registry.get("a");
-		IllegalStateException e = assertThrows(IllegalStateException.class, () -> root.eval(Map.of()));
+		IllegalStateException e = assertThrows(IllegalStateException.class,
+				() -> root.eval(Map.of(), SqlEvaluationOptions.of(dialect, registry)));
 		assertTrue(e.getMessage().contains("Circular"), e.getMessage());
 	}
 
@@ -166,7 +170,8 @@ class NodeReviewFix2Test {
 		MapSqlRegistry registry = new MapSqlRegistry();
 		registry.put("part", "1");
 		registry.put("query", "SELECT /*include 'part'*/, /*include 'part'*/");
-		assertEquals("SELECT 1, 1", registry.get("query").eval(Map.of()).getSql().trim());
+		assertEquals("SELECT 1, 1",
+				registry.get("query").eval(Map.of(), SqlEvaluationOptions.of(dialect, registry)).getSql().trim());
 	}
 
 	@Test

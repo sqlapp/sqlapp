@@ -19,11 +19,9 @@
 
 package dev.sqlapp.jdbc.sql.node;
 
-import static dev.sqlapp.util.CommonUtils.isBlank;
-
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 
-public class SqlPartNode extends Node implements Cloneable {
+public class SqlPartNode extends Node {
 
 	@Override
 	public boolean isFixedSqlShape() {
@@ -31,8 +29,8 @@ public class SqlPartNode extends Node implements Cloneable {
 	}
 
 	@Override
-	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
-		String sqlPart = this.getSql();
+	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
+		final String sqlPart = this.getSql();
 		if (sqlPart != null && !sqlPart.isEmpty()) {
 			sqlParameters.addSql(sqlPart);
 		}
@@ -41,24 +39,13 @@ public class SqlPartNode extends Node implements Cloneable {
 
 	@Override
 	public String toString() {
-		StringBuilder builder = new StringBuilder();
+		final StringBuilder builder = new StringBuilder();
 		if (this.getSql() != null && !this.getSql().isEmpty()) {
 			builder.append(this.getSql());
 		}
-		for (Node element : getChildNodes()) {
-			String childSql = element.toString();
-			builder.append(childSql);
+		for (final Node element : getChildNodes()) {
+			builder.append(element.toString());
 		}
 		return builder.toString();
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see java.lang.Object#clone()
-	 */
-	@Override
-	public SqlPartNode clone() {
-		return (SqlPartNode) super.clone();
 	}
 }

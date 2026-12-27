@@ -19,27 +19,30 @@
 
 package dev.sqlapp.jdbc.sql.node;
 
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.sql.ColumnSelectionStrategy;
 import dev.sqlapp.data.db.sql.RowComparisonOperator;
 import dev.sqlapp.data.db.sql.SqlSignature;
 import dev.sqlapp.data.db.sql.SqlSignature.ColumnsHolder;
+import dev.sqlapp.data.parameter.ParameterDefinition;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
-import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.exceptions.MissingColumnException;
 import dev.sqlapp.jdbc.sql.BindParameterHolder;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
+import dev.sqlapp.jdbc.sql.TableRelationTreeHolder.TableRelation;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.SqlBuilder;
 
 /**
- * ROW_EQUALS(PRIMARY_KEY) 句で利用する複数のバインド変数のノード
- * 
- * @author satoh
+ * ROW 比較演算子で利用する複数のバインド変数のノード
  *
+ * @author satoh
  */
 public class RowComparisonOperatorBindVariableNode extends CommentNode {
 
@@ -51,11 +54,14 @@ public class RowComparisonOperatorBindVariableNode extends CommentNode {
 
 	private Set<String> columns;
 
+	private ColumnSelectionStrategy keyType;
+
 	public RowComparisonOperator getRowComparisonOperator() {
 		return rowComparisonOperator;
 	}
 
-	public void setRowComparisonOperator(RowComparisonOperator rowComparisonOperator) {
+	void setRowComparisonOperator(final RowComparisonOperator rowComparisonOperator) {
+		ensureMutable();
 		this.rowComparisonOperator = rowComparisonOperator;
 	}
 
@@ -63,17 +69,17 @@ public class RowComparisonOperatorBindVariableNode extends CommentNode {
 		return target;
 	}
 
-	public void setTarget(String target) {
+	void setTarget(final String target) {
+		ensureMutable();
 		this.target = target;
 	}
-
-	private ColumnSelectionStrategy keyType;
 
 	public ColumnSelectionStrategy getKeyType() {
 		return keyType;
 	}
 
-	public void setKeyType(ColumnSelectionStrategy keyType) {
+	void setKeyType(final ColumnSelectionStrategy keyType) {
+		ensureMutable();
 		this.keyType = keyType;
 	}
 
@@ -81,42 +87,54 @@ public class RowComparisonOperatorBindVariableNode extends CommentNode {
 		return prefix;
 	}
 
-	public void setPrefix(String prefix) {
+	void setPrefix(final String prefix) {
+		ensureMutable();
 		this.prefix = prefix;
 	}
 
 	public Set<String> getColumns() {
-		return columns;
+		return columns == null ? null : Collections.unmodifiableSet(columns);
 	}
 
-	public void setColumns(Set<String> columns) {
+	void setColumns(final Set<String> columns) {
+		ensureMutable();
 		this.columns = columns;
 	}
 
 	@Override
-	public void setExpression(final String expression) {
+	void setExpression(final String expression) {
+		ensureMutable();
 		this.expression = expression;
 	}
 
 	@Override
-	public boolean eval(final Object context, final SqlParameterCollection sqlParameters) {
-		addValues(sqlParameters, context);
+	void freezeSubtree() {
+		if (columns != null) {
+			columns = Collections.unmodifiableSet(new LinkedHashSet<>(columns));
+		}
+	}
+
+	@Override
+	void collectParameters(final Set<String> loopLocals, final Set<ParameterDefinition> out) {
+		// Binds dynamically from Table / TableRelation / Row key columns.
+		out.add(ParameterDefinition.unknown());
+	}
+
+	@Override
+	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
+		addValues(sqlParameters, context, state);
 		return true;
 	}
 
-	/**
-	 * SqlParameterCollectionに値を追加する
-	 * 
-	 * @param sqlParameters
-	 * @param context
-	 */
-	private void addValues(final SqlParameterCollection sqlParameters, final Object context) {
+	private void addValues(final SqlParameterCollection sqlParameters, final Object context,
+			final EvaluationState state) {
 		final Row row = sqlParameters.getRow();
 		if (CommonUtils.isEmpty(row)) {
 			return;
 		}
-		TableRelation tableRelation = sqlParameters.getTableRelation();
-		if (tableRelation == null && ("ROOT".equalsIgnoreCase(getTarget()) || "PARENT".equalsIgnoreCase(getTarget()))) {
+		final TableRelation tableRelation = sqlParameters.getTableRelation();
+		if (tableRelation == null
+				&& ("ROOT".equalsIgnoreCase(getTarget()) || "PARENT".equalsIgnoreCase(getTarget()))) {
 			throw new IllegalArgumentException("ROW target " + getTarget() + " requires a TableRelation");
 		}
 		final TableRelation parentTableRelation;
@@ -134,22 +152,22 @@ public class RowComparisonOperatorBindVariableNode extends CommentNode {
 		if (getRowComparisonOperator() == null) {
 			throw new IllegalArgumentException("ROW requires a comparison operator. " + getMatchText());
 		}
-		List<Row> rows = CommonUtils.list();
+		final List<Row> rows = CommonUtils.list();
 		rows.add(row);
 		final SqlSignature sqlSignature = parentTableRelation != null
 				? parentTableRelation.getOrCreateSqlSignature(rows)
 				: new SqlSignature(table, rows);
 		final ColumnsHolder columnsHolder;
-		if (!CommonUtils.isEmpty(getColumns())) {
-			final Set<Column> columns = CommonUtils.linkedSet();
-			getColumns().forEach(c -> {
-				Column column = table.getColumns().get(c);
+		if (!CommonUtils.isEmpty(columns)) {
+			final Set<Column> resolved = CommonUtils.linkedSet();
+			columns.forEach(c -> {
+				final Column column = table.getColumns().get(c);
 				if (column == null) {
 					throw new MissingColumnException(table, c, getMatchText());
 				}
-				columns.add(column);
+				resolved.add(column);
 			});
-			columnsHolder = new ColumnsHolder(columns, rows);
+			columnsHolder = new ColumnsHolder(resolved, rows);
 		} else {
 			if (getKeyType() != null) {
 				columnsHolder = getKeyType().get(sqlSignature);
@@ -158,24 +176,15 @@ public class RowComparisonOperatorBindVariableNode extends CommentNode {
 						.get(sqlSignature);
 			}
 		}
-		final SqlBuilder builder = new SqlBuilder(this.getDialect());
+		final Dialect dialect = sqlParameters.getDialect() != null ? sqlParameters.getDialect() : state.dialect();
+		final SqlBuilder builder = new SqlBuilder(dialect);
 		builder.indent(1, () -> {
 			builder.lineBreak();
 			builder.space().and().space();
-			final BindParameterHolder holder = getRowComparisonOperator().addOperator(getDialect(), columnsHolder, row,
+			final BindParameterHolder holder = getRowComparisonOperator().addOperator(dialect, columnsHolder, row,
 					prefix, builder);
 			sqlParameters.add(holder);
 		});
 		sqlParameters.addSql(builder.toString());
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see java.lang.Object#clone()
-	 */
-	@Override
-	public RowComparisonOperatorBindVariableNode clone() {
-		return (RowComparisonOperatorBindVariableNode) super.clone();
 	}
 }

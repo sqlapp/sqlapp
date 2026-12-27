@@ -383,7 +383,11 @@ public class JdbcHandler {
 	}
 
 	protected SqlParameterCollection createSqlParameterCollection(final Object context) {
-		return node.eval(context);
+		return node.eval(context, evaluationOptions());
+	}
+
+	protected SqlEvaluationOptions evaluationOptions() {
+		return SqlEvaluationOptions.of(getDialect());
 	}
 
 	static class StatementSqlParametersHolder {

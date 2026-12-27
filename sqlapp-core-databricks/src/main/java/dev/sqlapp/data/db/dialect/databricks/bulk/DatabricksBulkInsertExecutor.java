@@ -8,6 +8,7 @@ import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.*;
 import dev.sqlapp.jdbc.bulk.*;
 import dev.sqlapp.jdbc.sql.BindParameter;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.util.iterator.IteratorCloseUtils;
 
 /**
@@ -88,7 +89,7 @@ public final class DatabricksBulkInsertExecutor extends JdbcBatchBulkInsertExecu
 						row.put(i, source.get(selected.get(i)));
 					values.getRows().add(row);
 				}
-				var parameters = nodes.getFirst().eval(values);
+				var parameters = nodes.getFirst().eval(values, SqlEvaluationOptions.of(dialect));
 				if (parameters.getParameterSize() != selected.size() * values.getRows().size())
 					throw new IllegalStateException(
 							"Native bulk binding count disagrees with the selected source values");

@@ -296,7 +296,7 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		final Table table = tableRelation.getTable();
 		final SqlParameterCollection sqlParameters = this.getTableOptions()
 				.useSelectByRowComparisonOperatorStrategy(tbl -> RowComparisonOperator.GREATER_THAN, () -> {
-					return sqlNode.eval(context, sqlParam -> {
+					return sqlNode.eval(context, SqlEvaluationOptions.of(this.getDialect()), sqlParam -> {
 						sqlParam.setTable(table);
 					});
 				});
@@ -603,7 +603,7 @@ public class JdbcTreeDataSession implements AutoCloseable {
 	private StatementHolder registerStatementHolder(final TableRelation tableRelation, final SqlNode sqlNode) {
 		StatementHolder statementHolder = tableRelation.getStatementHolder(sqlNode.getSqlType());
 		if (statementHolder == null) {
-			statementHolder = new StatementHolder(sqlNode);
+			statementHolder = new StatementHolder(sqlNode, this.getDialect());
 			statementHolder.setSqlHandler((table, sqlType, sql) -> {
 				String handledSql = sqlHandler.apply(table, sqlType, sql);
 				if (sqlType == SqlType.INSERT_ROWS && dialect.supportsInsertReturningResultSet()) {

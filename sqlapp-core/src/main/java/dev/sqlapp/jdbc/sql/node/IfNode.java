@@ -21,56 +21,87 @@ package dev.sqlapp.jdbc.sql.node;
 
 import static dev.sqlapp.util.CommonUtils.list;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 import dev.sqlapp.data.parameter.ParameterDefinition;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 
 /**
  * SQLコメントのIf要素
- * 
  */
 public class IfNode extends NeedsEndNode {
 
 	private List<ElseIfNode> elseIfNodes = list();
 
-	private ElseNode elseNode = null;
+	private ElseNode elseNode;
 
 	@Override
-	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
+	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
 		sqlParameters.markDirectiveBoundary();
 		boolean result = false;
-		boolean eval = evalBoolean(context);
+		final boolean eval = evalBoolean(context, state);
 		if (eval) {
-			result = evalChildren(context, sqlParameters);
+			result = evalChildren(context, sqlParameters, state);
 		} else {
-			int size = elseIfNodes.size();
+			final int size = elseIfNodes.size();
 			for (int i = 0; i < size; i++) {
-				ElseIfNode elseIfNode = elseIfNodes.get(i);
-				if (elseIfNode.eval(context, sqlParameters)) {
+				final ElseIfNode elseIfNode = elseIfNodes.get(i);
+				if (elseIfNode.eval(context, sqlParameters, state)) {
 					result = true;
 					break;
 				}
 			}
 			if (!result && elseNode != null) {
-				result = elseNode.eval(context, sqlParameters);
+				result = elseNode.eval(context, sqlParameters, state);
 			}
 		}
 		sqlParameters.markDirectiveBoundary();
 		return result;
 	}
 
-	public List<ElseIfNode> getElseIfNodes() {
-		return elseIfNodes;
+	@Override
+	void collectParameters(final Set<String> loopLocals, final Set<ParameterDefinition> out) {
+		super.collectParameters(loopLocals, out);
+		for (int i = 0; i < elseIfNodes.size(); i++) {
+			elseIfNodes.get(i).collectParameters(loopLocals, out);
+		}
+		if (elseNode != null) {
+			elseNode.collectParameters(loopLocals, out);
+		}
 	}
 
-	protected boolean evalBoolean(Object context) {
+	@Override
+	void freezeSubtree() {
+		if (elseIfNodes == null || elseIfNodes.isEmpty()) {
+			elseIfNodes = List.of();
+		} else {
+			for (int i = 0; i < elseIfNodes.size(); i++) {
+				elseIfNodes.get(i).freeze();
+			}
+			elseIfNodes = List.copyOf(elseIfNodes);
+		}
+		if (elseNode != null) {
+			elseNode.freeze();
+		}
+	}
+
+	public List<ElseIfNode> getElseIfNodes() {
+		return Collections.unmodifiableList(elseIfNodes);
+	}
+
+	void addElseIfNode(final ElseIfNode branch) {
+		ensureMutable();
+		branch.setParent(this);
+		elseIfNodes.add(branch);
+	}
+
+	protected boolean evalBoolean(final Object context, final EvaluationState state) {
 		try {
-			return getEvaluator().evalBoolean(this.getExpression(), context);
-		} catch (RuntimeException e) {
-			// The evaluator may throw its own exceptions (e.g. MVEL); report the SQL
-			// position.
-			throw handleExceptrion(e);
+			return state.evaluator().evalBoolean(this.getExpression(), context);
+		} catch (final RuntimeException e) {
+			throw handleException(e);
 		}
 	}
 
@@ -78,33 +109,16 @@ public class IfNode extends NeedsEndNode {
 		return elseNode;
 	}
 
-	public void setElseNode(ElseNode elseNode) {
+	void setElseNode(final ElseNode elseNode) {
+		ensureMutable();
 		this.elseNode = elseNode;
 		if (elseNode != null) {
 			elseNode.setParent(this);
 		}
 	}
 
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see java.lang.Object#clone()
-	 */
 	@Override
-	public IfNode clone() {
-		IfNode clone = (IfNode) super.clone();
-		clone.elseIfNodes = list();
-		for (ElseIfNode branch : elseIfNodes) {
-			ElseIfNode copy = branch.clone();
-			copy.setParent(clone);
-			clone.elseIfNodes.add(copy);
-		}
-		clone.setElseNode(elseNode == null ? null : elseNode.clone());
-		return clone;
-	}
-
-	@Override
-	public void setExpression(String expression) {
+	void setExpression(final String expression) {
 		super.setExpression(expression);
 		this.setParameterDefinition(new ParameterDefinition(expression));
 	}
