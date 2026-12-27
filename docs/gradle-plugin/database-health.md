@@ -19,8 +19,9 @@ Supported databases:
   AlloyDB, EDB, YugabyteDB and CockroachDB, are not supported.
 - **SQL Server 2016 and later and Azure SQL.** Tested on SQL Server 2017 and 2022;
   not tested on SQL Server 2016 or Azure SQL.
-- **MySQL 5.7 and later.** Tested on 5.7, 8.0, 8.4 and 9. MariaDB and products
-  compatible with MySQL, such as Aurora MySQL, TiDB and OceanBase, are not supported.
+- **MySQL 5.7 and later.** Tested on 5.7, 8.0, 8.4 and 9. Products compatible with
+  MySQL, such as Aurora MySQL, TiDB and OceanBase, are not supported.
+- **MariaDB 10.5 and later.** Tested on 10.5, 11.4 and 11.8.
 - **Oracle Database 12c and later.** Tested on 18c XE and 23ai Free; not tested on 12c,
   19c, 21c or a standby. No view of the Diagnostics Pack is read.
 
@@ -52,12 +53,12 @@ written before the task fails. They never contain the connection URL or the user
 | `HLT001` | At least `warnAtPercent` of the values of a sequence or identity column are used | `WARNING` | All |
 | `HLT002` | At least `errorAtPercent` of the values are used, or none is left | `ERROR` | All |
 | `HLT003` | An index is invalid: a concurrent operation did not finish, or on Oracle the index is `UNUSABLE` or its function is not valid | `ERROR` | PostgreSQL, Oracle |
-| `HLT004` | An index is disabled | `WARNING` | SQL Server, MySQL (MyISAM) |
+| `HLT004` | An index is disabled | `WARNING` | SQL Server, MySQL (MyISAM), MariaDB (MyISAM, Aria) |
 | `HLT005` | The index of a partitioned table is not attached for every partition | `INFO` | PostgreSQL |
 | `HLT006` | At least `wraparoundWarnAtPercent` of the transaction IDs or multixact IDs are used | `WARNING` | PostgreSQL |
 | `HLT007` | At least `wraparoundErrorAtPercent` of them are used | `ERROR` | PostgreSQL |
 | `HLT008` | A constraint is not validated: existing rows can violate it | `WARNING` | PostgreSQL, SQL Server, Oracle |
-| `HLT009` | A constraint is disabled or `NOT ENFORCED`: no row is checked | `INFO` | All; on MySQL check constraints from 8.0.16 |
+| `HLT009` | A constraint is disabled or `NOT ENFORCED`: no row is checked | `INFO` | All except MariaDB; on MySQL check constraints from 8.0.16 |
 
 The limit of a sequence is the narrowest of its own range and the types of the
 columns that it fills. A `bigint` sequence that fills an `integer` column is
@@ -66,9 +67,12 @@ sequence are known, and on PostgreSQL also the owning column. A sequence used in
 trigger or by an application is checked against its own range only, and the finding
 says so.
 
-On MySQL an identity column is an `AUTO_INCREMENT` column. A counter at the highest
-value of its type means that at most one value is left. The remaining values are counted
-in steps of the global `auto_increment_increment`.
+On MySQL and MariaDB an identity column is an `AUTO_INCREMENT` column. On MySQL a counter
+at the highest value of its type means that at most one value is left. The remaining values
+are counted in steps of the global `auto_increment_increment`.
+
+On MariaDB sequences are checked too. The next value of a sequence is ahead by up to the
+cache size.
 
 On Oracle the next value is `LAST_NUMBER`, which is ahead by up to the cache size. A
 sequence with `SCALE` is checked against the digits that its prefix leaves. Session
@@ -106,6 +110,8 @@ constraints of Oracle views are not reported, because they are never enforced.
 
 MySQL does not record whether existing rows were checked, for example after a load with
 `foreign_key_checks = 0`, so `HLT008` is listed as unsupported there.
+MariaDB does not record it either, and it cannot turn off a single constraint, so neither
+`HLT008` nor `HLT009` exists there.
 
 ### Transaction ID wraparound
 
@@ -156,15 +162,20 @@ default, unlike in `checkSchemaDrift` and `diagnoseDdlRisk`.
   needed.
 - **SQL Server:** when a column default names a sequence without a schema and several
   schemas have a sequence of that name, these sequences are indeterminate.
-- **MySQL:** the server leaves out tables without a privilege, without an error. Grant
+- **MySQL and MariaDB:** the server leaves out tables without a privilege, without an error. Grant
   `SELECT` on `*.*`, directly or through a default role.
-- **MySQL:** a MyISAM table that numbers its rows separately for each value of a leading
-  column has no next value in the catalog, so the column is indeterminate.
+- **MySQL and MariaDB:** a MyISAM or Aria table that numbers its rows separately for each
+  value of a leading column has no next value in the catalog, so the column is
+  indeterminate.
+- **MariaDB:** a sequence without the `SELECT` privilege is indeterminate.
+- **MariaDB 10.5:** the server does not let a user read a table whose column default uses a
+  sequence on which the user has not both `SELECT` and `INSERT`. The table is indeterminate.
+  Grant them on the sequence, or leave the table out with `excludeObjects`. MariaDB 10.6 has no such limit.
 - **Oracle:** `SELECT_CATALOG_ROLE` makes every schema visible. Without it only the
   objects that the user can access are read.
 
-On MySQL and Oracle a user who sees only some schemas can still run a complete check of
-those. Name them in `schemas`, without a pattern: on MySQL databases on which the user
+On MySQL, MariaDB and Oracle a user who sees only some schemas can still run a complete check of
+those. Name them in `schemas`, without a pattern: on MySQL and MariaDB databases on which the user
 has `SELECT`, on Oracle the schema of the user.
 
 ```groovy

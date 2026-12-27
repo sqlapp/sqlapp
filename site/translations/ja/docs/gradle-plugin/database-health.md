@@ -16,8 +16,9 @@
   製品には対応していません。
 - **SQL Server 2016 以降と Azure SQL。** SQL Server 2017 と 2022 で試験済みです。SQL Server 2016 と
   Azure SQL では試験していません。
-- **MySQL 5.7 以降。** 5.7、8.0、8.4、9 で試験済みです。MariaDB と、Aurora MySQL、TiDB、OceanBase など
+- **MySQL 5.7 以降。** 5.7、8.0、8.4、9 で試験済みです。Aurora MySQL、TiDB、OceanBase など
   MySQL と互換の製品には対応していません。
+- **MariaDB 10.5 以降。** 10.5、11.4、11.8 で試験済みです。
 - **Oracle Database 12c 以降。** 18c XE と 23ai Free で試験済みです。12c、19c、21c とスタンバイでは
   試験していません。Diagnostics Pack のビューは読みません。
 
@@ -48,20 +49,22 @@ checkDatabaseHealth {
 | `HLT001` | シーケンスまたは IDENTITY 列の値を `warnAtPercent` 以上使っている | `WARNING` | すべて |
 | `HLT002` | 値を `errorAtPercent` 以上使っている、または残りがない | `ERROR` | すべて |
 | `HLT003` | 索引が無効(invalid)である。並行操作が完了しなかった、または Oracle で索引が `UNUSABLE` か、その関数が有効でない | `ERROR` | PostgreSQL、Oracle |
-| `HLT004` | 索引が無効化(disabled)されている | `WARNING` | SQL Server、MySQL(MyISAM) |
+| `HLT004` | 索引が無効化(disabled)されている | `WARNING` | SQL Server、MySQL(MyISAM)、MariaDB(MyISAM、Aria) |
 | `HLT005` | パーティションテーブルの索引に、アタッチされていないパーティションがある | `INFO` | PostgreSQL |
 | `HLT006` | トランザクション ID またはマルチトランザクション ID を `wraparoundWarnAtPercent` 以上使っている | `WARNING` | PostgreSQL |
 | `HLT007` | 同じく `wraparoundErrorAtPercent` 以上使っている | `ERROR` | PostgreSQL |
 | `HLT008` | 制約が検証されていない。既存の行が違反している可能性がある | `WARNING` | PostgreSQL、SQL Server、Oracle |
-| `HLT009` | 制約が無効化されている、または `NOT ENFORCED` である。どの行も検査されない | `INFO` | すべて。MySQL では 8.0.16 以降の CHECK 制約 |
+| `HLT009` | 制約が無効化されている、または `NOT ENFORCED` である。どの行も検査されない | `INFO` | MariaDB 以外のすべて。MySQL では 8.0.16 以降の CHECK 制約 |
 
 シーケンスの上限は、シーケンス自身の範囲と、値を入れる列の型の範囲のうち最も狭いものです。`integer` 列に
 値を入れる `bigint` シーケンスは、列の上限に近づいた時点で報告します。分かるのは `DEFAULT` がその
 シーケンスを参照する列と、PostgreSQL の所有列だけです。トリガーやアプリケーションから使うシーケンスは
 自身の範囲だけで検査し、検出結果にその旨を書きます。
 
-MySQL では `AUTO_INCREMENT` 列を IDENTITY 列として扱います。カウンターが型の最大値にあるときは、残りが多くても
-1 つであることを意味します。残りの値は、グローバルの `auto_increment_increment` の刻みで数えます。
+MySQL と MariaDB では `AUTO_INCREMENT` 列を IDENTITY 列として扱います。MySQL のカウンターが型の最大値にある
+ときは、残りが多くても 1 つであることを意味します。残りの値は、グローバルの `auto_increment_increment` の刻みで数えます。
+
+MariaDB ではシーケンスも検査します。シーケンスの次の値は、最大でキャッシュサイズ分だけ進んでいます。
 
 Oracle の次の値は `LAST_NUMBER` で、最大でキャッシュサイズ分だけ進んでいます。`SCALE` 付きのシーケンスは、
 接頭辞を除いて残る桁数で検査します。セッションシーケンスは、セッションごとに最初から始まるので検査しません。
@@ -93,7 +96,8 @@ SQL Server では `WITH NOCHECK` で追加した制約や、`WITH CHECK` なし�
 制約は、強制されることがないので報告しません。
 
 MySQL は、`foreign_key_checks = 0` でロードした後などに、既存の行を検査したかどうかを記録しません。そのため
-`HLT008` は未対応と表示します。
+`HLT008` は未対応と表示します。MariaDB も記録せず、制約を個別に無効化することもできないので、
+`HLT008` と `HLT009` のどちらもありません。
 
 ### トランザクション ID の周回 {#transaction-id-wraparound}
 
@@ -140,15 +144,19 @@ MySQL は、`foreign_key_checks = 0` でロードした後などに、既存の�
   `VIEW DEFINITION` を付与してください。ほかの権限は不要です。
 - **SQL Server:** 列のデフォルトがスキーマなしでシーケンスを参照し、同じ名前のシーケンスが複数の
   スキーマにある場合、それらのシーケンスは判定不能になります。
-- **MySQL:** サーバーは、権限のないテーブルをエラーなしで省きます。`*.*` の `SELECT` を、直接またはデフォルト
+- **MySQL と MariaDB:** サーバーは、権限のないテーブルをエラーなしで省きます。`*.*` の `SELECT` を、直接またはデフォルト
   ロールで付与してください。
-- **MySQL:** 先頭の列の値ごとに行へ番号を振る MyISAM のテーブルは、次の値がカタログにないため、その列は
-  判定不能になります。
+- **MySQL と MariaDB:** 先頭の列の値ごとに行へ番号を振る MyISAM や Aria のテーブルは、次の値がカタログに
+  ないため、その列は判定不能になります。
+- **MariaDB:** `SELECT` 権限のないシーケンスは判定不能になります。
+- **MariaDB 10.5:** 列のデフォルトが使うシーケンスに `SELECT` と `INSERT` の両方の権限がないユーザーは、サーバーの制限で
+  そのテーブルを読めません。このテーブルは判定不能になります。シーケンスに両方を付与するか、`excludeObjects` でテーブルを
+  除いてください。MariaDB 10.6 にはこの制限はありません。
 - **Oracle:** `SELECT_CATALOG_ROLE` があれば全スキーマが見えます。なければ、ユーザーがアクセスできる
   オブジェクトだけを読みます。
 
-MySQL と Oracle では、一部のスキーマしか見えないユーザーでも、その範囲なら完全に検査できます。`schemas` に
-パターンを使わずに指定してください。MySQL ではユーザーが `SELECT` を持つデータベース、Oracle ではユーザー自身の
+MySQL、MariaDB、Oracle では、一部のスキーマしか見えないユーザーでも、その範囲なら完全に検査できます。`schemas` に
+パターンを使わずに指定してください。MySQL と MariaDB ではユーザーが `SELECT` を持つデータベース、Oracle ではユーザー自身の
 スキーマです。
 
 ```groovy

@@ -349,6 +349,8 @@ public final class DatabaseHealthCheck {
 		case INCOMPLETE_PARTITIONED -> risk(rules, HealthCheckRules.INCOMPLETE_PARTITIONED_INDEX, state,
 				"Not every partition has an index attached to this index." + detail,
 				"Create the missing indexes of the partitions and attach them.");
+		case UNREADABLE -> rules.forEach(rule -> indeterminate(rule, subject(state.target()),
+				"The indexes of the table cannot be read." + detail));
 		}
 	}
 

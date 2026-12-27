@@ -2,7 +2,7 @@
 
 [ドキュメント索引](../README.md) · [開発者向け索引](README.md)
 
-状態: フェーズ 1 と 2 は実装済みです(2026-12-27)。[利用者向けガイド](../gradle-plugin/database-health.md)を
+状態: フェーズ 1 から 3 は実装済みです(2026-12-27)。[利用者向けガイド](../gradle-plugin/database-health.md)を
 参照してください。
 
 `checkDatabaseHealth` は、稼働中のデータベースのカタログを読み、障害につながりやすい状態を報告します。
@@ -28,17 +28,17 @@
 
 ルールセットは `sqlapp-health`、バージョン 1 です。ルール ID は変更も再利用もしません。
 
-| ルール | 意味 | 既定の重大度 | PostgreSQL 10 以降 | SQL Server 2016 以降、Azure SQL | MySQL 5.7 以降 | Oracle 12c 以降 |
-|---|---|---|---|---|---|---|
-| `HLT001` | シーケンスまたは IDENTITY 列が値の `warnAtPercent` 以上を使っている | `WARNING` | 対応 | 対応 | 対応 | 対応 |
-| `HLT002` | シーケンスまたは IDENTITY 列が値の `errorAtPercent` 以上を使っている、または残りがない | `ERROR` | 対応 | 対応 | 対応 | 対応 |
-| `HLT003` | 索引が無効(invalid)。ほかの操作の後に使えなくなった | `ERROR` | 対応 | 該当なし | 該当なし | 対応 |
-| `HLT004` | 索引が無効化(disabled)されている | `WARNING` | 該当なし | 対応 | MyISAM | 該当なし |
-| `HLT005` | パーティションテーブルの索引が未完成。アタッチされた索引がないパーティションがある | `INFO` | 対応 | 該当なし | 該当なし | 該当なし |
-| `HLT006` | データベースがトランザクション ID またはマルチトランザクション ID の `wraparoundWarnAtPercent` 以上を使っている | `WARNING` | 対応 | 該当なし | 該当なし | 該当なし |
-| `HLT007` | 同じく `wraparoundErrorAtPercent` 以上を使っている | `ERROR` | 対応 | 該当なし | 該当なし | 該当なし |
-| `HLT008` | 制約が新しい行には適用されるが、既存の行については検証されていない | `WARNING` | 対応 | 対応 | 記録なし | 対応 |
-| `HLT009` | 制約がどの行にも強制されていない | `INFO` | 18 以降 | 対応 | 8.0.16 以降 | 対応 |
+| ルール | 意味 | 既定の重大度 | PostgreSQL 10 以降 | SQL Server 2016 以降、Azure SQL | MySQL 5.7 以降 | MariaDB 10.5 以降 | Oracle 12c 以降 |
+|---|---|---|---|---|---|---|---|
+| `HLT001` | シーケンスまたは IDENTITY 列が値の `warnAtPercent` 以上を使っている | `WARNING` | 対応 | 対応 | 対応 | 対応 | 対応 |
+| `HLT002` | シーケンスまたは IDENTITY 列が値の `errorAtPercent` 以上を使っている、または残りがない | `ERROR` | 対応 | 対応 | 対応 | 対応 | 対応 |
+| `HLT003` | 索引が無効(invalid)。ほかの操作の後に使えなくなった | `ERROR` | 対応 | 該当なし | 該当なし | 該当なし | 対応 |
+| `HLT004` | 索引が無効化(disabled)されている | `WARNING` | 該当なし | 対応 | MyISAM | MyISAM、Aria | 該当なし |
+| `HLT005` | パーティションテーブルの索引が未完成。アタッチされた索引がないパーティションがある | `INFO` | 対応 | 該当なし | 該当なし | 該当なし | 該当なし |
+| `HLT006` | データベースがトランザクション ID またはマルチトランザクション ID の `wraparoundWarnAtPercent` 以上を使っている | `WARNING` | 対応 | 該当なし | 該当なし | 該当なし | 該当なし |
+| `HLT007` | 同じく `wraparoundErrorAtPercent` 以上を使っている | `ERROR` | 対応 | 該当なし | 該当なし | 該当なし | 該当なし |
+| `HLT008` | 制約が新しい行には適用されるが、既存の行については検証されていない | `WARNING` | 対応 | 対応 | 記録なし | 記録なし | 対応 |
+| `HLT009` | 制約がどの行にも強制されていない | `INFO` | 18 以降 | 対応 | 8.0.16 以降 | 該当なし | 対応 |
 
 しきい値 2 つを 2 つのルールにしたのは、`DiagnosticRule` の既定の重大度が 1 つで、重大度の上書きや抑止が
 ルール単位で効くためです。1 つのルールにすると、上書きで両方の段階が同じ重大度になります。1 つの
@@ -47,7 +47,7 @@
 索引の無効化は意図したものかもしれないので、`HLT004` は警告です。ほかの操作の残りである `HLT003` とは
 別のルールにします。
 
-PostgreSQL を基にした製品(Aurora、AlloyDB、EDB、YugabyteDB、CockroachDB など)は、対応を引き継ぎません。MariaDB と MySQL を基にした製品も同じです。
+PostgreSQL を基にした製品(Aurora、AlloyDB、EDB、YugabyteDB、CockroachDB など)は、対応を引き継ぎません。MySQL を基にした製品も同じです。
 確認できたものから追加します。下限の SQL Server 2016 は、この検査を提供する範囲であり、カタログビューの制約では
 ありません。Azure SQL は製品バージョンを 12 と返すので、Dialect のリゾルバーが `EngineEdition` で判別します。
 
@@ -83,6 +83,13 @@ IDENTITY 値を `long` で持つため、最後の値を払い出した `bigint`
   カウンターは、型の最大値を使う前も使った後も最大値のままなので、残り 1 つは既にないことがあります。列が
   索引の先頭でない MyISAM のテーブルでは、カウンターがグループごとにあり、カタログは常に 1 を返すので、
   `INDETERMINATE` です。
+- **MariaDB。** `AUTO_INCREMENT` は MySQL と同じですがキャッシュはなく、InnoDB は最大値を使うとその 1 つ先に
+  進みます(`bigint unsigned` を除く)。シーケンスの状態はシーケンス自体にしかなく、テーブルのように読みます。
+  使うのは `next_not_cached_value` で、キャッシュした値の次の値です。`information_schema.SEQUENCES` は新しい
+  バージョンにしかなく、この値を含みません。`UNION ALL` の 1 文で 100 個のシーケンスを読みます。読めない
+  シーケンスがあると文が失敗するので、そのシーケンスだけになるまで分割します。増分の 0 は
+  `auto_increment_increment` を意味します。サーバーは、`DEFAULT` のシーケンスをスキーマ付きで引用符に入れて
+  保存します。
 - **Oracle。** `SEQUENCES` ビューの `LAST_NUMBER` を読みます。開始値はディクショナリにないので、1(降順では -1)と
   みなします。列は、`DATA_DEFAULT` がシーケンスを参照する列と IDENTITY 列です。IDENTITY 列は、生成された
   `ISEQ$$` の名前ではなく列として報告します。`EXTEND` なしの `SCALE` シーケンスは、最大値のうち 6 桁を接頭辞に
@@ -108,7 +115,7 @@ IDENTITY 値を `long` で持つため、最後の値を払い出した `bigint`
 **SQL Server。** ユーザーテーブルとビューの `sys.indexes.is_disabled = 1` です。クラスター化索引の場合は
 テーブルにアクセスできなくなるので、理由にその旨を書きます。
 
-**MySQL。** 索引を無効化できるのは MyISAM だけです(`DISABLE KEYS`)。このようなテーブルのダンプはロードのために
+**MySQL と MariaDB。** 索引を無効化できるのは、MyISAM と MariaDB の Aria だけです(`DISABLE KEYS`)。このようなテーブルのダンプはロードのために
 無効化するので、ロードが中断すると無効のまま残ります。
 
 **Oracle。** `STATUS = 'UNUSABLE'`(パーティションとサブパーティションを含む)と `FUNCIDX_STATUS = 'DISABLED'` を
@@ -132,6 +139,8 @@ IDENTITY 値を `long` で持つため、最後の値を払い出した `bigint`
   `WITH CHECK CHECK CONSTRAINT` の後も信頼されないままなので(SQL Server 2022 で確認)、`HLT008` の対象外です。
 - **MySQL。** CHECK 制約の `TABLE_CONSTRAINTS.ENFORCED` を読みます。`foreign_key_checks = 0` でのロードは
   記録されないので、`HLT008` には対応しません。
+- **MariaDB。** 同じく記録がなく、`NOT ENFORCED` もありません。`check_constraint_checks` はセッションの検査だけを
+  止め、跡を残しません。どちらのルールにも対応しません。
 - **Oracle。** CHECK、NOT NULL、主キー、一意、外部キーの制約の `STATUS` と `VALIDATED` を読みます。
   `DISABLE VALIDATE` は報告しません。サーバーがテーブルの変更をすべて拒否するので、制約は成り立っています。
   ビューの制約は `DISABLE NOVALIDATE` にしかできないので除きます。
@@ -166,8 +175,11 @@ IDENTITY 値を `long` で持つため、最後の値を払い出した `bigint`
 | PostgreSQL: スタンバイ上の UNLOGGED シーケンス | そのシーケンスは `INDETERMINATE` |
 | SQL Server: データベースに `VIEW DEFINITION` がない | カタログビューは失敗せずに行を省くので、ルール全体が `INDETERMINATE`。見えるものは検査する |
 | SQL Server: デフォルトがスキーマなしでシーケンスを参照し、複数のスキーマに同じ名前がある | それらのシーケンスは `INDETERMINATE` |
-| MySQL: `*.*` の `SELECT` がない。情報スキーマのビューはロールを含まないので、`SHOW GRANTS` から読む | ルール全体が `INDETERMINATE`。ただし `schemas` が、ユーザーが `SELECT` を持つデータベースだけを指定していれば別 |
-| MySQL: MyISAM のテーブルのグループごとのカウンター | その列は `INDETERMINATE` |
+| MySQL、MariaDB: `*.*` の `SELECT` がない。情報スキーマのビューはロールを含まないので、`SHOW GRANTS` から読む | ルール全体が `INDETERMINATE`。ただし `schemas` が、ユーザーが `SELECT` を持つデータベースだけを指定していれば別 |
+| MySQL、MariaDB: MyISAM や Aria のテーブルのグループごとのカウンター | その列は `INDETERMINATE` |
+| MariaDB: シーケンスに `SELECT` がない | そのシーケンスは `INDETERMINATE` |
+| MariaDB: `TABLES` にあるのに `COLUMNS` に 1 行もないテーブル。10.5 は、デフォルトのシーケンスに `SELECT` と `INSERT` の両方がないユーザーに、エラーなしで列を隠す | シーケンスのルールで、そのテーブルは `INDETERMINATE` |
+| MariaDB: サーバーが開けず、`TABLES` の `ENGINE` が空のテーブル。上の場合は、定義がキャッシュにあるかどうかで変わる。行は `TABLE_ROWS` などの統計を選んだときにしか出ない | 索引のルールで、そのテーブルは `INDETERMINATE` |
 | Oracle: `DBA_` ビューを読めない | `ALL_` ビューを読む。ルール全体が `INDETERMINATE`。ただし `schemas` がユーザー自身のスキーマだけを指定していれば別 |
 | Dialect がルールに対応していない | カバレッジに `UNSUPPORTED` と記載。`rules` でそのルールを指定した場合、または検査できたルールが 1 つもない場合は、ポリシーが失敗する |
 | `schemas` に合う検査対象がない | 重大度 `WARNING` の設定診断 |
@@ -216,14 +228,14 @@ checkDatabaseHealth {
 しきい値は出発点であり、ベンダーの推奨値ではありません。名前は大文字と小文字を含めて完全一致で比べます。
 専用の設定ファイルはありません。共有したい内容はポリシーファイルに書けるからです。
 
-レポートは、ポリシーでタスクが失敗する前に書き出します。実行する文の数は、オブジェクトの数に依存しません。
+レポートは、ポリシーでタスクが失敗する前に書き出します。実行する文の数は、MariaDB のシーケンスを除いて、オブジェクトの数に依存しません。
 
 ## モジュール {#modules}
 
 | モジュール | 変更 |
 |---|---|
 | `sqlapp-core` | `dev.sqlapp.data.db.health`: ルール、使用率の計算、検査、結果。`Dialect.createHealthCatalogReader()`。`EvidenceMethod.DATABASE_CATALOG` |
-| `sqlapp-core-postgres`、`sqlapp-core-sqlserver`、`sqlapp-core-mysql`、`sqlapp-core-oracle` | カタログの問い合わせ |
+| `sqlapp-core-postgres`、`sqlapp-core-sqlserver`、`sqlapp-core-mysql`、`sqlapp-core-mariadb`、`sqlapp-core-oracle` | カタログの問い合わせ |
 | `sqlapp-command` | `CheckDatabaseHealthCommand`、JSON、Markdown、コンソールのレポート |
 | `sqlapp-gradle-plugin` | `CheckDatabaseHealthTask` |
 
@@ -233,8 +245,7 @@ checkDatabaseHealth {
 
 1. PostgreSQL と SQL Server の `HLT001` から `HLT005`。
 2. `HLT006` から `HLT009` と、MySQL、Oracle。
-
-MariaDB は後のフェーズの候補です。MySQL との互換性を理由に有効にはしません。
+3. MariaDB。
 
 重複、冗長、未使用の索引は、この検査のルールではなく、独立した
 [索引の利用状況レポート](index-usage-report-design.md)で扱います。読み取りのない索引は手がかりであって、
@@ -249,7 +260,7 @@ MariaDB は後のフェーズの候補です。MySQL との互換性を理由に
 - コマンド: ポリシーの失敗より前にレポートを書くこと。誤った設定。
 - Docker: PostgreSQL 10、11、16、18 と SQL Server 2017、2022。それぞれ権限のないユーザーでも試し、並行作成の
   実行中も試す。
-- Docker: MySQL 5.7、8.0、8.4、9 と、Oracle 18c XE、23ai Free。それぞれ、1 つのスキーマしか見えないユーザーでも
+- Docker: MySQL 5.7、8.0、8.4、9、MariaDB 10.5、11.4、11.8、Oracle 18c XE、23ai Free。それぞれ、1 つのスキーマしか見えないユーザーでも
   試す。記載した対処で検出がなくなる。
 - Docker での周回: PostgreSQL 10、14、18.4。`pg_resetwal` で次の ID を 56% と 79% まで進める。別のサーバーでは、
   古いセッション、準備済みトランザクション、レプリケーションスロットを残す。どちらでも、記載した対処で検出が
@@ -258,7 +269,7 @@ MariaDB は後のフェーズの候補です。MySQL との互換性を理由に
 ## 出典 {#sources}
 
 2026-12-26 に確認しました。上記の MySQL と Oracle の事実は、2026-12-27 に MySQL 5.7 と 8.4、Oracle 18c と 23ai で
-確かめたものです。
+確かめたものです。MariaDB の事実は 10.5、10.6、10.11、11.4、11.8 で確かめました。
 
 - PostgreSQL: [pg_sequences](https://www.postgresql.org/docs/current/view-pg-sequences.html),
   [pg_index](https://www.postgresql.org/docs/current/catalog-pg-index.html),

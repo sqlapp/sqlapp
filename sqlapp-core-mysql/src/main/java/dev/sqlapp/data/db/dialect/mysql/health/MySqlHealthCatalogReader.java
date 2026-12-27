@@ -25,14 +25,14 @@ import dev.sqlapp.data.db.health.SequenceState;
 import dev.sqlapp.data.diagnostics.DiagnosticTarget;
 
 /**
- * Health check catalog of MySQL 5.7 and later. MySQL does not record whether a
+ * Health check catalog of MySQL 5.7 and later, and the base for MariaDB. MySQL does not record whether a
  * constraint holds for the existing rows, so there is no rule for it.
  */
 public class MySqlHealthCatalogReader implements HealthCatalogReader {
 
 	static final Set<String> SYSTEM_SCHEMAS = Set.of("mysql", "sys", "performance_schema", "information_schema");
 
-	private static final String USER_TABLES = "TABLE_SCHEMA NOT IN ('mysql', 'sys', 'performance_schema', "
+	protected static final String USER_TABLES = "TABLE_SCHEMA NOT IN ('mysql', 'sys', 'performance_schema', "
 			+ "'information_schema')";
 
 	static final String HIDDEN_OBJECTS = "The user is not known to have SELECT on every database, and the server "
@@ -51,7 +51,8 @@ public class MySqlHealthCatalogReader implements HealthCatalogReader {
 			+ " ORDER BY TABLE_SCHEMA, TABLE_NAME";
 
 	private static final String TABLES = "SELECT TABLE_SCHEMA, TABLE_NAME, ENGINE, TABLE_ROWS, AUTO_INCREMENT, "
-			+ "TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_TYPE = 'BASE TABLE' AND " + USER_TABLES;
+			+ "TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_TYPE IN ('BASE TABLE', "
+			+ "'SYSTEM VERSIONED') AND " + USER_TABLES;
 
 	private static final String LEADING_COLUMNS = "SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME "
 			+ "FROM information_schema.STATISTICS WHERE SEQ_IN_INDEX = 1 AND " + USER_TABLES;
@@ -91,8 +92,8 @@ public class MySqlHealthCatalogReader implements HealthCatalogReader {
 							rs.getString("COLUMN_NAME"), rs.getString("DATA_TYPE"), rs.getString("COLUMN_TYPE")));
 				}
 			}
+			final BigDecimal increment = new BigDecimal(variable(statement, "GLOBAL", "auto_increment_increment"));
 			if (!columns.isEmpty()) {
-				final BigDecimal increment = new BigDecimal(variable(statement, "GLOBAL", "auto_increment_increment"));
 				final Map<List<String>, Table> tables = currentTables(statement);
 				final Set<List<String>> leading = tables.values().stream().allMatch(MySqlHealthCatalogReader::isInnoDb)
 						? null
@@ -106,9 +107,23 @@ public class MySqlHealthCatalogReader implements HealthCatalogReader {
 					}
 				}
 			}
-			return read(statement, states, List.of("information_schema.COLUMNS", "information_schema.TABLES",
-					"information_schema.STATISTICS"));
+			final List<String> sources = new ArrayList<>(List.of("information_schema.COLUMNS",
+					"information_schema.TABLES", "information_schema.STATISTICS"));
+			addSequences(statement, increment, states, sources);
+			return read(statement, states, sources);
 		}
+	}
+
+	/**
+	 * Adds the sequences. MySQL has none.
+	 *
+	 * @param increment global {@code auto_increment_increment}
+	 * @param states    states to add to
+	 * @param sources   sources to add to
+	 */
+	protected void addSequences(final Statement statement, final BigDecimal increment,
+			final List<SequenceState> states, final List<String> sources) throws SQLException {
+		// no sequences
 	}
 
 	private static SequenceState state(final ColumnRange column, final BigDecimal increment, final Table table,
@@ -170,7 +185,8 @@ public class MySqlHealthCatalogReader implements HealthCatalogReader {
 		return columns;
 	}
 
-	static ColumnRange column(final String schema, final String table, final String column, final String dataType,
+	/** The range of a column with an integer or floating point type. */
+	protected static ColumnRange column(final String schema, final String table, final String column, final String dataType,
 			final String columnType) {
 		final String type = dataType.toLowerCase(Locale.ROOT);
 		final int bits = switch (type) {
@@ -191,7 +207,7 @@ public class MySqlHealthCatalogReader implements HealthCatalogReader {
 		return ColumnRange.signed(schema, table, column, type, bits);
 	}
 
-	/** Only MyISAM can disable an index. An invisible index is up to date and is a decision. */
+	/** Only MyISAM, and Aria of MariaDB, can disable an index. An invisible index is up to date and is a decision. */
 	@Override
 	public CatalogRead<IndexState> readIndexes(final Connection connection, final int timeoutSeconds)
 			throws SQLException {

@@ -88,7 +88,7 @@
   "docs/gradle-plugin/column-renames.md": "5f14ebbc2dac828f88e4df86617a04071fd8f84d98305db6f79d548ce007025c",
   "sqlapp-core-yugabyte/README.md": "19c6d0063e0e847119e753e8c6e760e506623dfc67f962b6b583914bb8b505c3",
   "sqlapp-core-cockroach/README.md": "518ac2f243bcf306b5f3246c04482c141ecbb27744c40b482c062a4ce13d6e6f",
-  "docs/gradle-plugin/database-health.md": "8b1fa7478637a482df363622459e1aa4ebfff0f7eb933dfae2fae1cf13abed53",
+  "docs/gradle-plugin/database-health.md": "7ae23c16eb4b3cc7b9687fa444fb3c5fa3e7317f89c3a3d442e631d46aa213e5",
   "docs/gradle-plugin/index-usage.md": "8c7cdd5718a1af5a83d86133d81beae90562562b9b69268c591def8c12fed1dc",
   "docs/gradle-plugin/schema-drift.md": "dc8a908d19c109928e873de5fe385ea09ac4cdc84cae8e23e34bda18b78c5412",
   "sqlapp-core-sqlite/README.md": "13d662514cac3aae8169facd2e72908ea499f2d25adf4c21342e95d963169753",

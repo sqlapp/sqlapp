@@ -128,6 +128,16 @@ class DatabaseHealthCheckTest {
 	}
 
 	@Test
+	void tableWithUnreadableIndexesIsIndeterminateForEveryIndexRule() throws Exception {
+		final Reader reader = new Reader();
+		reader.indexes.add(new IndexState(new DiagnosticTarget(null, "app", "TABLE", null, "t"),
+				IndexState.Status.UNREADABLE, "Denied."));
+		final HealthCheckResult result = check(reader, HealthCheckOptions.DEFAULT);
+		assertEquals(List.of("HLT003", "HLT005"),
+				result.indeterminate().stream().map(evaluation -> evaluation.ruleId()).sorted().toList());
+	}
+
+	@Test
 	void actionOfTheDatabaseReplacesTheGeneralOne() throws Exception {
 		final Reader reader = new Reader().index("t", "general", IndexState.Status.INVALID);
 		reader.indexes.add(new IndexState(new DiagnosticTarget(null, "app", "INDEX", "t", "own"),

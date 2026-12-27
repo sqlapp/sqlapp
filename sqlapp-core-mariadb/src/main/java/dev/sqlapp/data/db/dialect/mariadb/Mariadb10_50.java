@@ -49,6 +49,11 @@ public class Mariadb10_50 extends Mariadb10_30 {
 	}
 
 	@Override
+	public dev.sqlapp.data.db.health.HealthCatalogReader createHealthCatalogReader() {
+		return new dev.sqlapp.data.db.dialect.mariadb.health.MariadbHealthCatalogReader();
+	}
+
+	@Override
 	public dev.sqlapp.data.db.indexusage.IndexUsageReader createIndexUsageReader() {
 		return new dev.sqlapp.data.db.dialect.mariadb.indexusage.MariadbIndexUsageReader();
 	}

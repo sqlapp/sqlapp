@@ -28,7 +28,9 @@ public record IndexState(DiagnosticTarget target, Status status, String detail, 
 		/** Disabled on purpose or by another operation. */
 		DISABLED,
 		/** Index of a partitioned table that is not complete. */
-		INCOMPLETE_PARTITIONED
+		INCOMPLETE_PARTITIONED,
+		/** The server does not show the indexes of the table, which is the target. */
+		UNREADABLE
 	}
 
 	public IndexState {
