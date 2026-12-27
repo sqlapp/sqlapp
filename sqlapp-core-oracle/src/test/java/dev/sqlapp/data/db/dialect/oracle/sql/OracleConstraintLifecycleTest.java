@@ -45,4 +45,14 @@ class OracleConstraintLifecycleTest {
 		after.getChecks().get("CK").setValidated(true);
 		assertThrows(IllegalArgumentException.class, () -> factory.createDiffSql(before.diff(after)));
 	}
+
+	@Test
+	void unsupportedNamedNotNullCreationCannotSilentlyBecomeValidated() {
+		Table table = new Table("ITEMS");
+		table.getColumns().add(new Column("ID").setDataType(dev.sqlapp.data.db.datatype.DataType.INT));
+		table.getConstraints().add(new NotNullConstraint("NN", table.getColumns().get("ID")).setValidated(false));
+		var registry = DialectHolder.oracle23aiDialect.createSqlFactoryRegistry();
+		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(table, SqlType.CREATE));
+		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(table, SqlType.CREATE_TEMPORARY));
+	}
 }

@@ -30,6 +30,14 @@ import dev.sqlapp.data.schemas.Table;
  * 
  */
 public class PostgresCreateTemporaryTableFactory extends AbstractCreateTemporaryTableFactory<PostgresSqlBuilder> {
+	@Override
+	protected void validateTableDefinition(Table table) {
+		super.validateTableDefinition(table);
+		for (var constraint : table.getConstraints().getNotNullConstraints())
+			if (Boolean.FALSE.equals(constraint.getValidated()) || constraint.isNoInherit())
+				throw new UnsupportedOperationException(
+						"Temporary table generation cannot retain named NOT NULL lifecycle options: " + constraint.getName());
+	}
 
 	@Override
 	protected void addCreateObject(final Table obj, final PostgresSqlBuilder builder) {

@@ -2150,7 +2150,7 @@ class YugabyteMetadataReaderTest {
 				reader.setObjectName("child");
 				var model = reader.getAllFull(connection).stream().filter(t -> "child".equals(t.getName())).findFirst()
 						.orElseThrow();
-				assertEquals("true", model.getConstraints().get("Positive Check").getSpecifics().get("noInherit"));
+				assertTrue(((dev.sqlapp.data.schemas.CheckConstraint) model.getConstraints().get("Positive Check")).isNoInherit());
 				Table restored = dev.sqlapp.data.schemas.SchemaUtils.readXml(new java.io.StringReader(model.asXml()));
 				var registry = dialect.createSqlFactoryRegistry();
 				registry.getOptions().setDecorateSchemaName(true);
@@ -2164,8 +2164,8 @@ class YugabyteMetadataReaderTest {
 				for (var constraint : reread.getConstraints())
 					assertEquals("日本語 O'Brien", constraint.getRemarks());
 				assertEquals("index O'Brien", reread.getIndexes().get("Unique Key").getRemarks());
-				assertEquals("true", reread.getConstraints().get("Positive Check").getSpecifics().get("noInherit"));
-				assertEquals("true", reread.getConstraints().get("Positive Check").getSpecifics().get("notValid"));
+				assertTrue(((dev.sqlapp.data.schemas.CheckConstraint) reread.getConstraints().get("Positive Check")).isNoInherit());
+				assertEquals(false, reread.getConstraints().get("Positive Check").getValidated());
 				try (var rows = statement
 						.executeQuery("SELECT connoinherit,convalidated FROM pg_catalog.pg_constraint c "
 								+ "JOIN pg_catalog.pg_namespace n ON n.oid=c.connamespace WHERE n.nspname='"
@@ -2186,8 +2186,7 @@ class YugabyteMetadataReaderTest {
 					statement.execute(operation.getSqlText());
 				var tableReread = reader.getAllFull(connection).stream().filter(t -> "child".equals(t.getName()))
 						.findFirst().orElseThrow();
-				assertEquals("true",
-						tableReread.getConstraints().get("Positive Check").getSpecifics().get("noInherit"));
+				assertTrue(((dev.sqlapp.data.schemas.CheckConstraint) tableReread.getConstraints().get("Positive Check")).isNoInherit());
 				for (var constraint : tableReread.getConstraints())
 					assertEquals("日本語 O'Brien", constraint.getRemarks());
 			} finally {
@@ -2285,7 +2284,7 @@ class YugabyteMetadataReaderTest {
 					var fk = (ForeignKeyConstraint) model.getConstraints().get("parent_fk");
 					assertEquals(mode, fk.getMatchOption().getSqlValue());
 					assertNull(fk.getSpecifics().get("period"));
-					assertNull(model.getConstraints().get("message_check").getSpecifics().get("notEnforced"));
+					assertEquals(true, model.getConstraints().get("message_check").getEnforced());
 					statement.execute("DROP TABLE " + child);
 					for (var operation : registry.createSql(model, SqlType.CREATE))
 						statement.execute(operation.getSqlText());
@@ -2519,7 +2518,7 @@ class YugabyteMetadataReaderTest {
 				registry.getOptions().setDecorateSchemaName(true);
 				for (String name : List.of("positive", "parent_fk")) {
 					var constraint = model.getConstraints().get(name);
-					assertEquals("true", constraint.getSpecifics().get("notValid"));
+					assertEquals(false, constraint.getValidated());
 					assertEquals("未検証 'comment'", constraint.getRemarks());
 					statement.execute("ALTER TABLE " + child + " DROP CONSTRAINT " + name);
 					for (var operation : registry.createSql(constraint, SqlType.CREATE))
@@ -2547,7 +2546,7 @@ class YugabyteMetadataReaderTest {
 				var validated = reader.getAllFull(connection).stream().filter(t -> "child".equals(t.getName()))
 						.findFirst().orElseThrow();
 				for (String name : List.of("positive", "parent_fk"))
-					assertNull(validated.getConstraints().get(name).getSpecifics().get("notValid"));
+					assertEquals(true, validated.getConstraints().get(name).getValidated());
 				statement.execute("DROP TABLE " + child);
 				var operations = registry.createSql(model, SqlType.CREATE);
 				assertFalse(operations.get(0).getSqlText().contains("NOT VALID"));
@@ -2556,7 +2555,7 @@ class YugabyteMetadataReaderTest {
 				var recreated = reader.getAllFull(connection).stream().filter(t -> "child".equals(t.getName()))
 						.findFirst().orElseThrow();
 				for (String name : List.of("positive", "parent_fk")) {
-					assertEquals("true", recreated.getConstraints().get(name).getSpecifics().get("notValid"));
+					assertEquals(false, recreated.getConstraints().get(name).getValidated());
 					assertEquals("未検証 'comment'", recreated.getConstraints().get(name).getRemarks());
 				}
 				statement.execute("INSERT INTO " + child + " VALUES (4,1,1)");

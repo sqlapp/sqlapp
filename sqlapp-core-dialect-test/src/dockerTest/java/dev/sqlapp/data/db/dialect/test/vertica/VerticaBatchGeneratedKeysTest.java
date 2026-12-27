@@ -191,7 +191,7 @@ class VerticaBatchGeneratedKeysTest {
 			var check = table.getConstraints().stream().filter(CheckConstraint.class::isInstance)
 					.map(CheckConstraint.class::cast).findFirst().orElseThrow();
 			assertEquals("ck_metadata_table_code", check.getName());
-			assertTrue(check.isEnabled());
+			assertTrue(check.getEnforced());
 			assertTrue(table.getSpecifics().get("PARTITION_EXPRESSION").toLowerCase().contains("id"));
 			var child = schema.getTables().stream().filter(t -> "metadata_child".equalsIgnoreCase(t.getName()))
 					.findFirst().orElseThrow();

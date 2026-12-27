@@ -19,6 +19,10 @@
 - PostgreSQL の specifics `notValid`、`notEnforced`、`noInherit`、Oracle の
   `VALIDATED`、SQL Server の `is_not_trusted` は共通プロパティに置き換えてください。
   否定形のフラグから肯定形の共通プロパティへ移す際は値を反転します。
+- `PostgresConstraintOptions.NOT_VALID`、
+  `PostgresConstraintOptions.NO_INHERIT`、
+  `Postgres180CreateCheckConstraintFactory.NOT_ENFORCED` の使用を削除してください。
+  これらの公開定数も、対応する specifics のキーとともに削除しました。
 - ALTER の目標の軸が null の場合は、その軸の変更を要求せず、再作成でも元の状態を保持します。
   CREATE で軸を省略した場合はデータベースの既定動作を使います。
   明示した状態が未対応の場合は、破棄せずエラーにします。

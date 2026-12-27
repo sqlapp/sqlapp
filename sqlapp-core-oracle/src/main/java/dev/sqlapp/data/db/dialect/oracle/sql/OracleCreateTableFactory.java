@@ -37,6 +37,12 @@ import dev.sqlapp.util.CommonUtils;
  */
 public class OracleCreateTableFactory extends AbstractCreateTableFactory<OracleSqlBuilder> {
 	@Override
+	protected void validateTableDefinition(Table table) {
+		super.validateTableDefinition(table);
+		OracleConstraintState.validateNamedNotNullCreation(table);
+	}
+
+	@Override
 	protected void addCreateIndexDefinition(Table table, dev.sqlapp.data.schemas.Index index,
 			List<SqlOperation> result) {
 		// Enabled inline PK/UNIQUE constraints create their backing index already.

@@ -1156,7 +1156,7 @@ class SpannerMetadataReaderTest {
 					.orElseThrow();
 			assertEquals("parent_id", foreignKey.getColumns().get(0).getName());
 			assertEquals("id", foreignKey.getRelatedColumns().get(0).getName());
-			assertTrue(!foreignKey.isEnabled());
+			assertTrue(Boolean.FALSE.equals(foreignKey.getEnforced()));
 			assertNotNull(foreignKey.getSpecifics().get("spanner_state"));
 			var compositeForeignKey = child.getConstraints().stream().filter(ForeignKeyConstraint.class::isInstance)
 					.map(ForeignKeyConstraint.class::cast)
@@ -1167,7 +1167,7 @@ class SpannerMetadataReaderTest {
 			assertEquals("tenant_id", compositeForeignKey.getRelatedColumns().get(0).getName());
 			assertEquals("parent_id", compositeForeignKey.getRelatedColumns().get(1).getName());
 			assertEquals(CascadeRule.Cascade, compositeForeignKey.getDeleteRule());
-			assertTrue(compositeForeignKey.isEnabled());
+			assertTrue(compositeForeignKey.getEnforced());
 			var interleaved = schema.getTables().get("metadata_interleaved_child");
 			assertNotNull(interleaved);
 			assertEquals("metadata_parent", interleaved.getSpecifics().get("parent_table_name"));

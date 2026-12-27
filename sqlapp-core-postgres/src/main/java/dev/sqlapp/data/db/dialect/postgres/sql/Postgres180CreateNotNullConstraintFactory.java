@@ -22,7 +22,7 @@ import dev.sqlapp.util.AbstractSqlBuilder;
  */
 public class Postgres180CreateNotNullConstraintFactory
 		extends AbstractCreateNamedObjectFactory<NotNullConstraint, AbstractSqlBuilder<?>>
-		implements AddTableObjectDetailFactory<NotNullConstraint, AbstractSqlBuilder<?>> {
+		implements AddTableObjectDetailFactory<NotNullConstraint, AbstractSqlBuilder<?>>, PostgresConstraintOptions.NotValidFactory {
 
 	@Override
 	public List<SqlOperation> createSql(NotNullConstraint constraint) {

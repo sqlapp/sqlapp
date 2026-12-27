@@ -59,9 +59,9 @@ final class SqlServerMetadataAuditAssertions {
 				for (var constraint : before.getConstraints()) {
 					var actual = after.getConstraints().get(constraint.getName());
 					assertNotNull(actual);
-					assertEquals(constraint.isEnabled(), actual.isEnabled());
-					assertEquals(constraint.getSpecifics().get("is_not_trusted"),
-							actual.getSpecifics().get("is_not_trusted"));
+					assertEquals(constraint.getEnforced(), actual.getEnforced());
+					assertEquals(constraint.getValidated(),
+							actual.getValidated());
 					assertEquals(constraint.getSpecifics().get("is_not_for_replication"),
 							actual.getSpecifics().get("is_not_for_replication"));
 				}
@@ -77,14 +77,14 @@ final class SqlServerMetadataAuditAssertions {
 				for (var operation : alter.createDiffSql(after.diff(trusted)))
 					sql.execute(operation.getSqlText());
 				Table verified = reader.getAllFull(connection).get(0);
-				assertEquals("false",
-						verified.getConstraints().get(prefix + "_UN").getSpecifics().get("is_not_trusted"));
+				assertEquals(true,
+						verified.getConstraints().get(prefix + "_UN").getValidated());
 				Table disabled = verified.clone();
 				disabled.getConstraints().get(prefix + "_UN").setEnforced(false);
 				disabled.getConstraints().get(prefix + "_UN").setValidated(false);
 				for (var operation : alter.createDiffSql(verified.diff(disabled)))
 					sql.execute(operation.getSqlText());
-				assertFalse(reader.getAllFull(connection).get(0).getConstraints().get(prefix + "_UN").isEnabled());
+				assertFalse(reader.getAllFull(connection).get(0).getConstraints().get(prefix + "_UN").getEnforced());
 				sql.execute("INSERT INTO dbo." + child + " VALUES (1,2,-1,-1)");
 				Table invalidTrusted = disabled.clone();
 				invalidTrusted.getConstraints().get(prefix + "_UN").setEnforced(true);

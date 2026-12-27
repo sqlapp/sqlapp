@@ -30,6 +30,11 @@ import dev.sqlapp.data.schemas.Table;
  * 
  */
 public class OracleCreateTemporaryTableFactory extends AbstractCreateTemporaryTableFactory<OracleSqlBuilder> {
+	@Override
+	protected void validateTableDefinition(Table table) {
+		super.validateTableDefinition(table);
+		OracleConstraintState.validateNamedNotNullCreation(table);
+	}
 
 	@Override
 	protected void addCreateObject(final Table obj, final OracleSqlBuilder builder) {

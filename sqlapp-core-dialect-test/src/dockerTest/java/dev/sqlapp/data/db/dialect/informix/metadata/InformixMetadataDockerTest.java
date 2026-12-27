@@ -400,7 +400,7 @@ class InformixMetadataDockerTest {
 				statement.execute("DROP TABLE " + parent.getName());
 				for (var table : restored.getTables()) {
 					for (var constraint : table.getConstraints())
-						assertFalse(constraint.isEnabled(), constraint.getName());
+						assertFalse(constraint.getEnforced(), constraint.getName());
 					for (var operation : DialectHolder.defaultDialect.createSqlFactoryRegistry().createSql(table,
 							SqlType.CREATE))
 						statement.execute(operation.getSqlText());

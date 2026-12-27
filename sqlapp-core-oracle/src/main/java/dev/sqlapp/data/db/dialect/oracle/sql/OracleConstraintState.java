@@ -10,6 +10,15 @@ final class OracleConstraintState {
 	private OracleConstraintState() {
 	}
 
+	static void validateNamedNotNullCreation(dev.sqlapp.data.schemas.Table table) {
+		// The reader currently represents Oracle NOT NULL through columns/CHECKs.
+		// The fallback column definition cannot encode these non-default states.
+		for (var constraint : table.getConstraints().getNotNullConstraints())
+			if (Boolean.FALSE.equals(constraint.getEnforced()) || Boolean.FALSE.equals(constraint.getValidated()))
+				throw new UnsupportedOperationException(
+						"Oracle NotNullConstraint creation cannot retain non-default lifecycle state: " + constraint.getName());
+	}
+
 	static void deferrability(Constraint constraint, OracleSqlBuilder builder) {
 		Deferrability value = constraint.getDeferrability();
 		if (value == null)

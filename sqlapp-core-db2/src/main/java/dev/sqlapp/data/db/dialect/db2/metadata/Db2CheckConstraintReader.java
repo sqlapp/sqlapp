@@ -73,6 +73,8 @@ public class Db2CheckConstraintReader extends CheckConstraintReader {
 					c.setSchemaName(schema_name);
 					c.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 					c.setTableName(tableName);
+					String enforced = getString(rs, "ENFORCED");
+					c.setEnforced(enforced == null ? null : "Y".equalsIgnoreCase(enforced.trim()));
 					cols = list();
 					tMap.put(List.of(schema_name, tableName, name), c);
 					colMap.put(List.of(schema_name, tableName, name), cols);

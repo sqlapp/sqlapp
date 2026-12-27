@@ -47,6 +47,9 @@ public class Postgres180CreateTableFactory extends Postgres100CreateTableFactory
 	protected void addConstraintDefinitions(Table table, PostgresSqlBuilder builder) {
 		super.addConstraintDefinitions(table, builder);
 		for (NotNullConstraint constraint : table.getConstraints().getNotNullConstraints()) {
+			if (Boolean.FALSE.equals(constraint.getValidated())) {
+				continue; // Added afterwards by ALTER TABLE, like unvalidated CHECK/FK.
+			}
 			if (isPartition(table) && isInherited(constraint)) {
 				continue;
 			}
@@ -54,9 +57,6 @@ public class Postgres180CreateTableFactory extends Postgres100CreateTableFactory
 					.name(constraint.getColumnName());
 			if (constraint.isNoInherit()) {
 				builder.space()._add("NO INHERIT");
-			}
-			if (Boolean.FALSE.equals(constraint.getValidated())) {
-				builder.space()._add("NOT VALID");
 			}
 		}
 	}

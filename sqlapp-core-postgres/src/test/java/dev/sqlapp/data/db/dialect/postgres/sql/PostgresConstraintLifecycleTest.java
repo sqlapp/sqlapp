@@ -112,4 +112,19 @@ class PostgresConstraintLifecycleTest {
 		after.getConstraints().get("pk").setEnforced(true).setValidated(true);
 		assertEquals("", sql(before, after));
 	}
+
+	@Test
+	void unvalidatedNamedNotNullIsAddedAfterTableCreation() {
+		Table table = table();
+		table.getConstraints().clear();
+		table.getConstraints().add(new NotNullConstraint("nn", table.getColumns().get("id"))
+				.setEnforced(true).setValidated(false).setNoInherit(true));
+		var operations = DialectHolder.postgreSQL180.createSqlFactoryRegistry().createSql(table, SqlType.CREATE);
+		assertEquals(2, operations.size());
+		assertFalse(operations.getFirst().getSqlText().contains("NOT VALID"));
+		assertFalse(operations.getFirst().getSqlText().contains("NOT NULL"));
+		assertTrue(operations.getLast().getSqlText().contains("ADD CONSTRAINT nn NOT NULL id NO INHERIT NOT VALID"));
+		assertTrue(table.getColumns().get("id").isNotNull());
+		assertThrows(UnsupportedOperationException.class, () -> DialectHolder.postgreSQL180.createSqlFactoryRegistry().createSql(table, SqlType.CREATE_TEMPORARY));
+	}
 }

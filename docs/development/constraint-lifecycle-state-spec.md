@@ -2,7 +2,7 @@
 
 [Documentation index](../README.md) · [Development index](README.md) · [Roadmap](roadmap.md) · [Design principles](design-principles.md)
 
-Status: implementation in progress (2026-12-27, revised after Codex & Claude reviews)
+Status: implemented with the boundaries below (2026-12-27, revised after Codex & Claude reviews)
 
 This specification defines the shared Schema model, XML representation,
 cross-database state/transition mappings, ALTER SQL generation, and diagnostic
@@ -551,15 +551,25 @@ all modules** without breaking downstream callers:
 
 ## Implementation boundaries
 
-- The existing PostgreSQL dialect range ends at 18. CHECK enforcement changes
-  use recreation on that version; no PostgreSQL 19 dialect is introduced here.
+- This lifecycle implementation targets PostgreSQL through 18. CHECK enforcement
+  changes use recreation on that version; PostgreSQL 19 support is outside this
+  change.
 - PostgreSQL CREATE DOMAIN cannot contain NOT VALID. An unvalidated named domain
   CHECK is added by a following ALTER DOMAIN ADD CONSTRAINT ... NOT VALID.
 - Oracle domain ALTER normalizes omitted axes but keeps the existing explicit
   rejection of unsupported domain constraint changes. This change does not
   invent ALTER DOMAIN constraint syntax beyond the documented implementation.
 - These changes do not query an external database or add per-object metadata
-  queries. Real-engine verification is separate from the unit tests.
+  queries. Real-engine verification uses disposable Docker containers separately
+  from the unit tests.
+- PostgreSQL unvalidated named NOT NULL constraints, like CHECK/FK constraints,
+  are added after CREATE TABLE with ALTER TABLE; NOT VALID is not legal inside
+  CREATE TABLE. The temporary-table generator rejects unvalidated or NO INHERIT
+  named NOT NULL options rather than silently discarding them.
+- Oracle retains its existing column/CHECK representation for NOT NULL. CREATE
+  through NotNullConstraint rejects non-default enforcement/validation states;
+  the column-only fallback cannot reproduce those states. Existing named
+  constraints can still use the state-only ALTER and validation factories.
 
 SQL references: [PostgreSQL 18 ALTER TABLE](https://www.postgresql.org/docs/18/sql-altertable.html),
 [PostgreSQL 18 ALTER DOMAIN](https://www.postgresql.org/docs/18/sql-alterdomain.html),
@@ -573,3 +583,83 @@ mapping variants. MySQL-compatible products do not inherit non-enforced CHECK
 support without their own verified implementation. Row purge also refuses a
 nullable unique key when an explicitly unvalidated/non-enforced named NOT NULL
 constraint is the only claimed non-null guarantee.
+
+## Verification record (2026-12-27)
+
+- All modules' test sources compiled with the repository Gradle Wrapper and
+  Java 25 (`testClasses --offline`).
+- The complete `:sqlapp-core:test` run passed. Earlier failures in concurrently
+  changing Two-way SQL tests no longer reproduce in the final run.
+- Full unit-test tasks passed for PostgreSQL, Oracle, SQL Server, MySQL, Db2 LUW,
+  Firebird, Informix, Vertica, and HSQLDB after fixing the affected expectations
+  and metadata fixtures. Other affected dialect tasks (Spanner, Databricks,
+  HiRDB, MDB, Sybase, H2, SQLite, and Db2 host variants) also passed. External
+  database tests retain their normal skip conditions.
+- After the final PostgreSQL NOT NULL and Oracle creation guards, reran
+  `:sqlapp-core-postgres:test` and `:sqlapp-core-oracle:test` with
+  `--tests '*Constraint*Test' --tests '*Domain*Test'`: both passed. HTML and Excel
+  documentation generation tests passed as well. Cross-dialect lifecycle and
+  derived-product health-check tests passed.
+- Test output was isolated under each module's
+  `build/constraint-lifecycle-validation/` to avoid interference with concurrent
+  Gradle runs. Those unit-test runs used no external database, Docker service,
+  or production data. Docker acceptance runs are recorded separately below.
+- `python -B scripts/check_documentation.py` passed (1,494 local links and 134
+  reachable pages); the site's seven tests passed. Japanese translations of
+  the new public compatibility guidance were reviewed. The translation checker
+  still reports five pre-existing stale/invalid pages: compatibility, roadmap,
+  command API, Gradle plugin README, and Gradle task reference. These unrelated
+  differences were not accepted as translated.
+
+### Docker acceptance
+
+The opt-in Docker source set is also compiled and executed. It is separate from
+the normal `testClasses` task. Its remaining legacy constraint API calls and
+assertions on removed specifics keys were migrated to the shared properties.
+The new `ConstraintLifecycleDockerTest` checks generated CREATE/ALTER SQL,
+metadata/XML state preservation, rejection of new violating rows, failed
+validation with existing violations, and successful validation after cleanup.
+PostgreSQL additionally covers CHECK/FK enforcement changes, named NOT NULL with
+existing NULL rows, NO INHERIT, and domain CHECK validation. Oracle covers all
+four enforcement/validation combinations; SQL Server covers coupled trust loss
+on disable and untrusted re-enable.
+
+The existing `OracleExplicitSqlOperationTest` also passed its three cases, and
+`SqlServerExplicitSqlOperationTest` passed on all four images: 2017, 2019, 2022,
+and 2025. Run those checks with:
+
+```powershell
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests '*ConstraintLifecycleDockerTest.oracle23' --tests '*OracleExplicitSqlOperationTest' --tests '*SqlServerExplicitSqlOperationTest' --offline --console=plain --max-workers=2
+```
+
+Observed engines and final results:
+
+| Engine | Lifecycle verification | Result |
+| --- | --- | --- |
+| PostgreSQL 18.4 | CHECK/FK enforcement, CHECK/NOT NULL/domain validation, metadata/XML | Passed |
+| Oracle Free 23.26.4.0.0 (26ai branding) | Four CHECK states, validation failures/recovery, metadata/XML | Passed |
+| MySQL 8.0.46 | Non-enforced CHECK, validation on enabling, metadata/XML | Passed |
+| SQL Server 2022 (16.00.4335) | CHECK trust/enforcement coupling, validation failures/recovery, metadata/XML | Passed |
+| Db2 LUW 12.1.5 (`SQL120150`) | CHECK enforcement, validation on enabling, metadata/XML | Passed after reader fix |
+
+The initial combined acceptance run passed six cases (the four main lifecycle
+cases and the existing explicit-operation cases on PostgreSQL 18.4 and 19.0),
+but found that the Db2 CHECK reader left enforcement unknown. The query now
+joins `SYSCAT.TABCONST` in the same batched SELECT and maps `ENFORCED` to a nullable
+Boolean. It uses the same catalog column already used by the Db2 FK reader;
+there is no new per-constraint query or dependency. No validation/trust state
+is inferred from that enforcement column. The new reader regression test covers
+confirmed true, confirmed false, and unknown. All 452 Db2 module unit tests and
+the Db2 Docker acceptance test passed after this fix.
+
+```powershell
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests '*ConstraintLifecycleDockerTest' --tests '*PostgresExplicitSqlOperationTest' --offline --console=plain --max-workers=2
+.\gradlew.bat :sqlapp-core-db2:test :sqlapp-core-dialect-test:dockerTest --tests '*Db2ConstraintLifecycleDockerTest' --offline --console=plain --max-workers=2
+```
+
+Across these runs, all 14 distinct acceptance cases passed after the fix. The
+PostgreSQL 19.0 case checks the existing explicit validation/checkpoint/COPY
+path; it does not extend the lifecycle matrix above to all PostgreSQL 19 states.
+All containers were disposable test-owned instances. No external or production
+database was accessed. Other products and exact older lifecycle version
+boundaries (including MySQL 8.0.16) were not exercised by this Docker run.

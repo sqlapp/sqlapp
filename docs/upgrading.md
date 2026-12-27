@@ -22,6 +22,10 @@ production database and does not replace database-vendor upgrade guidance.
 - Replace PostgreSQL specifics `notValid`, `notEnforced` and `noInherit`, Oracle
   `VALIDATED`, and SQL Server `is_not_trusted` with the shared properties.
   Negative flags invert when mapped to the positive shared properties.
+- Remove uses of `PostgresConstraintOptions.NOT_VALID`,
+  `PostgresConstraintOptions.NO_INHERIT`, and
+  `Postgres180CreateCheckConstraintFactory.NOT_ENFORCED`; their public constants
+  are removed along with those specifics keys.
 - ALTER treats a null target axis as no change requested and preserves the
   original state during recreation. CREATE uses the database default when an
   axis is omitted. Unsupported explicit states fail instead of being discarded.

@@ -116,7 +116,8 @@ public class PostgresCreateTableFactory extends AbstractCreateTableFactory<Postg
 	}
 
 	private boolean separateNotValid(Constraint constraint) {
-		if (!(constraint instanceof CheckConstraint) && !(constraint instanceof ForeignKeyConstraint))
+		if (!(constraint instanceof CheckConstraint) && !(constraint instanceof ForeignKeyConstraint)
+				&& !(constraint instanceof dev.sqlapp.data.schemas.NotNullConstraint))
 			return false;
 		if (!PostgresConstraintOptions.isNotValid(constraint))
 			return false;

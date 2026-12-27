@@ -521,6 +521,8 @@ public class GenerateHtmlDocsCommandTest {
 		assertTrue(tableHtml.contains("ROW_END"));
 		assertTrue(tableHtml.contains("AUDIT_LOG_HISTORY"));
 		assertTrue(tableHtml.contains("TRANSACTION_ID"));
+		String temporalHtml = tableHtml.substring(tableHtml.indexOf("id=\"Temporal\""));
+		assertTrue(temporalHtml.matches("(?s).*<th\\b[^>]*_col_Enable_[^>]*>.*"));
 	}
 
 	@Test
@@ -560,6 +562,7 @@ public class GenerateHtmlDocsCommandTest {
 			Table table = new Table("items");
 			catalog.getSchemas().add(schema); schema.getTables().add(table);
 			table.getColumns().add(new Column("id").setDataType(DataType.INT));
+			table.getIndexes().add(new Index("idx_id", table.getColumns().get("id")));
 			var check = table.getConstraints().addCheckConstraint("positive", "id > 0");
 			if (special) check.setEnforced(false).setValidated(false).setNoInherit(true);
 			GenerateHtmlDocsCommand command = new GenerateHtmlDocsCommand();
@@ -571,6 +574,7 @@ public class GenerateHtmlDocsCommandTest {
 			}
 			String html = Files.readString(tablePath);
 			assertTrue(html.contains("positive"));
+			assertTrue(html.matches("(?s).*<th\\b[^>]*_col_Enable_[^>]*>.*"));
 			assertEquals(special, html.contains(">Enforced</th>"));
 			assertEquals(special, html.contains(">Validated</th>"));
 			assertEquals(special, html.contains(">NO INHERIT</th>"));
