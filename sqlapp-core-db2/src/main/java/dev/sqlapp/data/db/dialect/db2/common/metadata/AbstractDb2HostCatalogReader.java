@@ -137,8 +137,8 @@ public abstract class AbstractDb2HostCatalogReader extends JdbcCatalogReader {
 		}
 
 		@Override
-		protected MviewReader newMviewReader() {
-			return new Db2HostMviewReader(getDialect(), resources);
+		protected MaterializedViewReader newMaterializedViewReader() {
+			return new Db2HostMaterializedViewReader(getDialect(), resources);
 		}
 
 		@Override

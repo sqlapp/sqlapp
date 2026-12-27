@@ -111,7 +111,7 @@ class PostgresMetadataReaderTest {
 			assertNotNull(view);
 			assertEquals(3, view.getColumns().size());
 			assertTrue(String.join("\n", view.getStatement()).toLowerCase(Locale.ROOT).contains("metadata_child"));
-			var materializedView = schema.getMviews().get("metadata_mview");
+			var materializedView = schema.getMaterializedViews().get("metadata_materializedView");
 			assertNotNull(materializedView);
 			assertTrue(String.join("\n", materializedView.getStatement()).toLowerCase(Locale.ROOT).contains("count"));
 			var function = schema.getFunctions().get("metadata_function");
@@ -356,7 +356,7 @@ class PostgresMetadataReaderTest {
 		statement.execute(
 				"CREATE VIEW metadata_test.metadata_view AS SELECT id, code, total FROM metadata_test.metadata_child");
 		statement.execute(
-				"CREATE MATERIALIZED VIEW metadata_test.metadata_mview AS SELECT count(*) AS count FROM metadata_test.metadata_child");
+				"CREATE MATERIALIZED VIEW metadata_test.metadata_materializedView AS SELECT count(*) AS count FROM metadata_test.metadata_child");
 		statement.execute("""
 				CREATE FUNCTION metadata_test.metadata_function(p_amount numeric)
 				 RETURNS numeric LANGUAGE sql IMMUTABLE AS $$ SELECT p_amount * 2 $$

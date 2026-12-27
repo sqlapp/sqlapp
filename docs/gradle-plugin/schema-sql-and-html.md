@@ -61,7 +61,7 @@ Common targets are:
 | Scope | Singular examples | Collection examples |
 |---|---|---|
 | Database hierarchy | `catalog`, `schema`, `table` | `catalogs`, `schemas`, `tables` |
-| Schema objects | `view`, `mview`, `sequence`, `domain`, `type`, `synonym`, `function`, `procedure`, `trigger`, `externalTable` | Corresponding plural name, such as `views`, `sequences`, or `procedures` |
+| Schema objects | `view`, `materializedView`, `sequence`, `domain`, `type`, `synonym`, `function`, `procedure`, `trigger`, `externalTable` | Corresponding plural name, such as `views`, `sequences`, or `procedures` |
 | Catalog objects | `tableSpace`, `user`, `role`, `setting`, `objectPrivilege`, `routinePrivilege` | Corresponding plural name |
 | Table children | `column`, `uniqueConstraint`, `checkConstraint`, `foreignKeyConstraint` | Corresponding plural name |
 

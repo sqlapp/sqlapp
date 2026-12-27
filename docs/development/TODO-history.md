@@ -271,9 +271,9 @@ Lower priority:
 - [x] `loadXml(String)` (2026-12-25) is removed; `loadXml` takes a `Path`,
   `File`, stream or reader and documents that it reads into the object, and
   `SchemaUtils.readXml(Path)` returns a new object.
-- [x] `Mview` (decided 2026-12-25): kept as `Mview` (not renamed to
-  `MaterializedView`) to avoid churning Schema XML elements and all dialect
-  readers/fixtures.
+- [x] `MaterializedView` (2026-12-28): supersedes the 2026-12-25 decision to
+  keep the abbreviation. Use the full name across the shared Schema model, XML,
+  readers, SQL factories and documentation because multiple databases support it.
 - [x] `SimpleBeanUtils.toTable` (2026-12-25): migrated from `javax.persistence`
   and `javax.validation` to `jakarta.persistence:jakarta.persistence-api:3.2.0`
   and `jakarta.validation:jakarta.validation-api:3.1.1`.

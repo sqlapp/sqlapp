@@ -28,8 +28,8 @@ int no=1;
 				@if{proceduresCount>0}
 				<th rowspan="2" @{renderOptions.tableHeaderColAttr("Procedures")}>Procedures</th>
 				@end{}
-				@if{mviewCount>0}
-				<th rowspan="2" @{renderOptions.tableHeaderColAttr("Mviews")}>Mviews</th>
+				@if{materializedViewCount>0}
+				<th rowspan="2" @{renderOptions.tableHeaderColAttr("MaterializedViews")}>MaterializedViews</th>
 				@end{}
 				@if{characterSetCount>0}
 				<th rowspan="2" @{renderOptions.tableHeaderColAttr("CharacterSet")}>@{getMessage("CharacterSet")}</th>
@@ -57,13 +57,13 @@ int no=1;
 				<td @{renderOptions.tableHeaderColAttr("Views")}>@{zeroToEmpty(viewsCount)}</td>
 				@end{}
 				@if{functionsCount>0}
-				<td @{renderOptions.tableHeaderColAttr("Functions")}>@{zeroToEmpty(mviewsCount)}</td>
+				<td @{renderOptions.tableHeaderColAttr("Functions")}>@{zeroToEmpty(materializedViewsCount)}</td>
 				@end{}
 				@if{proceduresCount>0}
 				<td @{renderOptions.tableHeaderColAttr("Procedures")}>@{zeroToEmpty(proceduresCount)}</td>
 				@end{}
-				@if{mviewsCount>0}
-				<td @{renderOptions.tableHeaderColAttr("Mviews")}>@{zeroToEmpty(mviewsCount)}</td>
+				@if{materializedViewsCount>0}
+				<td @{renderOptions.tableHeaderColAttr("MaterializedViews")}>@{zeroToEmpty(materializedViewsCount)}</td>
 				@end{}
 				@if{characterSetCount>0}
 				<td @{renderOptions.tableHeaderColAttr("CharacterSet")}></td>
@@ -93,8 +93,8 @@ int no=1;
 				@if{proceduresCount>0}
 				<td @{renderOptions.tableBodyColAttr("Procedures")}>@{zeroToEmpty(obj.procedures.size())}</td>
 				@end{}
-				@if{mviewCount>0}
-				<td @{renderOptions.tableBodyColAttr("Mviews")}>@{zeroToEmpty(obj.mviews.size())}</td>
+				@if{materializedViewCount>0}
+				<td @{renderOptions.tableBodyColAttr("MaterializedViews")}>@{zeroToEmpty(obj.materializedViews.size())}</td>
 				@end{}
 				@if{characterSetCount>0}
 				<td @{renderOptions.tableBodyColAttr("CharacterSet")}>@{escape(obj.characterSet)}</td>

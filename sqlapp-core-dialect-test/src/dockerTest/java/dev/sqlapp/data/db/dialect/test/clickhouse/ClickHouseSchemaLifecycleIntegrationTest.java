@@ -32,8 +32,8 @@ class ClickHouseSchemaLifecycleIntegrationTest extends ClickHouseDockerTestSuppo
 				target.getViews()
 						.add(new View("second").setStatement("SELECT id FROM " + dialect.quote(database) + ".`first`"));
 				target.getViews().add(new View("first").setStatement("SELECT id FROM source"));
-				target.getMviews()
-						.add(new Mview("mv").setDefinition("CREATE MATERIALIZED VIEW " + dialect.quote(database)
+				target.getMaterializedViews()
+						.add(new MaterializedView("mv").setDefinition("CREATE MATERIALIZED VIEW " + dialect.quote(database)
 								+ ".mv TO " + dialect.quote(database) + ".sink AS SELECT " + higher + "(id) AS id FROM "
 								+ dialect.quote(database) + ".source"));
 				var projection = new Projection("source/by_id").setTableName("source").setTableSchemaName(database)
@@ -67,7 +67,7 @@ class ClickHouseSchemaLifecycleIntegrationTest extends ClickHouseDockerTestSuppo
 				drained.getFunctions().clear();
 				drained.getTables().clear();
 				drained.getViews().clear();
-				drained.getMviews().clear();
+				drained.getMaterializedViews().clear();
 				drained.getProjections().clear();
 				var drop = registry.createSql(read.diff(drained, new DefaultSchemaEqualsHandler()));
 				assertEquals(8, drop.size());
@@ -76,7 +76,7 @@ class ClickHouseSchemaLifecycleIntegrationTest extends ClickHouseDockerTestSuppo
 				var deleted = dialect.readSchema(connection, database);
 				assertTrue(deleted.getTables().isEmpty());
 				assertTrue(deleted.getViews().isEmpty());
-				assertTrue(deleted.getMviews().isEmpty());
+				assertTrue(deleted.getMaterializedViews().isEmpty());
 				assertTrue(deleted.getProjections().isEmpty());
 				var globalsAfter = dialect.readSchema(connection, "default");
 				assertNull(globalsAfter.getFunctions().get(base));

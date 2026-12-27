@@ -181,7 +181,7 @@ public final class SchemaDriftAnalyzer {
 			SchemaObjectProperties.PARTITION_PARENT.getLabel());
 
 	private static final Set<String> SCHEMA_CHECKED = names(SchemaObjectProperties.TABLES.getLabel(),
-			SchemaObjectProperties.VIEWS.getLabel(), SchemaObjectProperties.MVIEWS.getLabel(),
+			SchemaObjectProperties.VIEWS.getLabel(), SchemaObjectProperties.MATERIALIZED_VIEWS.getLabel(),
 			SchemaObjectProperties.SEQUENCES.getLabel());
 
 	private static final Set<String> CATALOG_CHECKED = names(SchemaObjectProperties.SCHEMAS.getLabel());
@@ -306,12 +306,12 @@ public final class SchemaDriftAnalyzer {
 					extra(tableTarget(container, "VIEW", view.getName()), null);
 				}
 			}
-			for (final Table view : expected.getMviews()) {
-				view(container, "MVIEW", view, actual.getMviews().get(view.getName()));
+			for (final Table view : expected.getMaterializedViews()) {
+				view(container, "MATERIALIZED_VIEW", view, actual.getMaterializedViews().get(view.getName()));
 			}
-			for (final Table view : actual.getMviews()) {
-				if (expected.getMviews().get(view.getName()) == null) {
-					extra(tableTarget(container, "MVIEW", view.getName()), null);
+			for (final Table view : actual.getMaterializedViews()) {
+				if (expected.getMaterializedViews().get(view.getName()) == null) {
+					extra(tableTarget(container, "MATERIALIZED_VIEW", view.getName()), null);
 				}
 			}
 			for (final Sequence sequence : expected.getSequences()) {

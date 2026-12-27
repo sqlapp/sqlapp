@@ -23,7 +23,7 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.db.sql.DropNamedObjectFactory;
 import dev.sqlapp.data.schemas.Index;
-import dev.sqlapp.data.schemas.Mview;
+import dev.sqlapp.data.schemas.MaterializedView;
 import dev.sqlapp.data.schemas.State;
 
 public class Postgres93SqlFactoryRegistry extends Postgres92SqlFactoryRegistry {
@@ -41,16 +41,16 @@ public class Postgres93SqlFactoryRegistry extends Postgres92SqlFactoryRegistry {
 	@Override
 	protected void initializeAllStateSqls() {
 		super.initializeAllStateSqls();
-		registerSqlFactory(Mview.class, State.Modified, SqlType.ALTER);
+		registerSqlFactory(MaterializedView.class, State.Modified, SqlType.ALTER);
 	}
 
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
-		registerSqlFactory(Mview.class, SqlType.CREATE, Postgres93CreateMviewFactory.class);
-		registerSqlFactory(Mview.class, SqlType.ALTER, Postgres93AlterMviewFactory.class);
-		registerSqlFactory(Mview.class, SqlType.DROP, Postgres93DropMviewFactory.class);
-		registerSqlFactory(Mview.class, SqlType.REFRESH, Postgres93RefreshMviewFactory.class);
+		registerSqlFactory(MaterializedView.class, SqlType.CREATE, Postgres93CreateMaterializedViewFactory.class);
+		registerSqlFactory(MaterializedView.class, SqlType.ALTER, Postgres93AlterMaterializedViewFactory.class);
+		registerSqlFactory(MaterializedView.class, SqlType.DROP, Postgres93DropMaterializedViewFactory.class);
+		registerSqlFactory(MaterializedView.class, SqlType.REFRESH, Postgres93RefreshMaterializedViewFactory.class);
 		registerSqlFactory(Index.class, SqlType.DROP, DropNamedObjectFactory.class);
 	}
 

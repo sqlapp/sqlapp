@@ -23,7 +23,7 @@
 			<a class="schema-badge" href="../schemas/@{obj.schemaName}.html">@{escape(coalesce(obj.?schema.?displayName, obj.schemaName))}</a>
 		</div>
 		@end{}
-		@if{obj instanceof dev.sqlapp.data.schemas.Mview && isNotEmpty(obj.ownerName)}
+		@if{obj instanceof dev.sqlapp.data.schemas.MaterializedView && isNotEmpty(obj.ownerName)}
 		<div class="object-meta">
 			<span class="object-meta-label">@{getMessage("OwnerName")}</span>
 			<span>@{escape(obj.ownerName)}</span>

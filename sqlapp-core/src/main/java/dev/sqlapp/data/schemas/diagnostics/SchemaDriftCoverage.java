@@ -16,7 +16,7 @@ public record SchemaDriftCoverage(List<String> checkedObjectTypes, List<String> 
 		String expressionComparison, List<String> inputNotes) {
 
 	public static final List<String> CHECKED_OBJECT_TYPES = List.of("SCHEMA", "TABLE", "COLUMN", "PRIMARY_KEY",
-			"UNIQUE_CONSTRAINT", "FOREIGN_KEY", "CHECK_CONSTRAINT", "INDEX", "VIEW", "MVIEW", "SEQUENCE");
+			"UNIQUE_CONSTRAINT", "FOREIGN_KEY", "CHECK_CONSTRAINT", "INDEX", "VIEW", "MATERIALIZED_VIEW", "SEQUENCE");
 
 	public static final List<String> UNCHECKED_CATEGORIES = List.of("ROUTINES", "TRIGGERS", "SYNONYMS", "TYPES",
 			"PRIVILEGES", "USERS_AND_ROLES", "PARTITIONS", "VIEW_COLUMNS", "EXPRESSION_NORMALIZATION", "DATA");

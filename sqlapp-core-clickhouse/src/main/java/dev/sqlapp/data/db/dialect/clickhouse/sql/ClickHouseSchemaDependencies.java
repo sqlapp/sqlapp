@@ -100,7 +100,7 @@ final class ClickHouseSchemaDependencies {
 			add(table);
 		for (var view : schema.getViews())
 			add(view);
-		for (var view : schema.getMviews())
+		for (var view : schema.getMaterializedViews())
 			add(view);
 		for (var projection : schema.getProjections())
 			add(projection);
@@ -172,11 +172,11 @@ final class ClickHouseSchemaDependencies {
 			if (token.identifier() && i + 1 < tokens.size() && tokens.get(i + 1).symbol("(")
 					&& !declarationName(tokens, i))
 				ctes.rejectScalarCall(token.text(), i);
-			if (token.keyword("DEPENDS") || (object instanceof Mview && !selectSeen && token.keyword("REFRESH")))
+			if (token.keyword("DEPENDS") || (object instanceof MaterializedView && !selectSeen && token.keyword("REFRESH")))
 				throw unsupported("refresh/scheduler dependencies in " + key);
 			if (token.keyword("CLUSTER") && i > 0 && tokens.get(i - 1).keyword("ON"))
 				throw unsupported("ON CLUSTER execution in a single database plan");
-			if ((object.getClass() == Table.class || object instanceof Mview) && depth == 0
+			if ((object.getClass() == Table.class || object instanceof MaterializedView) && depth == 0
 					&& token.keyword("ENGINE")) {
 				if (i + 2 >= tokens.size() || !tokens.get(i + 1).symbol("="))
 					throw unsupported("unmodeled engine syntax");
@@ -202,10 +202,10 @@ final class ClickHouseSchemaDependencies {
 			}
 			if (token.keyword("FROM") || token.keyword("JOIN")
 					|| (token.keyword("IN") && i + 1 < tokens.size() && !tokens.get(i + 1).symbol("("))
-					|| (object instanceof Mview && !selectSeen && token.keyword("TO"))
+					|| (object instanceof MaterializedView && !selectSeen && token.keyword("TO"))
 					|| (fromList && depth == fromDepth && token.symbol(","))) {
 				Reference reference = reference(tokens, i + 1,
-						object instanceof Mview && !selectSeen && token.keyword("TO"));
+						object instanceof MaterializedView && !selectSeen && token.keyword("TO"));
 				if (reference.end() == i + 1 && ctes.local(reference.id().name(), i + 1)) {
 					if (token.keyword("FROM")) {
 						fromList = true;
@@ -430,12 +430,12 @@ final class ClickHouseSchemaDependencies {
 			throw unsupported("definition is not a CREATE statement");
 		int at = 1;
 		boolean materialized = at < tokens.size() && tokens.get(at).keyword("MATERIALIZED");
-		if (materialized != (object instanceof Mview))
+		if (materialized != (object instanceof MaterializedView))
 			throw unsupported("materialized-view kind differs from model");
 		if (materialized)
 			at++;
 		String kind = object instanceof Function ? "FUNCTION"
-				: object instanceof View || object instanceof Mview ? "VIEW" : "TABLE";
+				: object instanceof View || object instanceof MaterializedView ? "VIEW" : "TABLE";
 		if (at >= tokens.size() || !tokens.get(at).keyword(kind))
 			throw unsupported("CREATE kind differs from model or uses replacement/temporary syntax");
 		at++;

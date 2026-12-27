@@ -11,7 +11,7 @@ import dev.sqlapp.data.schemas.*;
  * dependents.
  */
 public class CockroachAlterSchemaFactory extends AbstractAlterSchemaFactory<PostgresSqlBuilder> {
-	private static final List<String> ORDER = List.of("sequences", "types", "tables", "functions", "views", "mviews");
+	private static final List<String> ORDER = List.of("sequences", "types", "tables", "functions", "views", "materializedViews");
 
 	@Override
 	public List<SqlOperation> createDiffSql(DbObjectDifference difference) {
@@ -20,7 +20,7 @@ public class CockroachAlterSchemaFactory extends AbstractAlterSchemaFactory<Post
 		unsupported.removeAll(ORDER);
 		if (!unsupported.isEmpty())
 			throw new UnsupportedOperationException("Unsupported CockroachDB schema changes: " + unsupported);
-		for (String objectKind : List.of("tables", "mviews")) {
+		for (String objectKind : List.of("tables", "materializedViews")) {
 			if (!(changes.get(objectKind) instanceof DbObjectDifferenceCollection tables))
 				continue;
 			for (var removed : tables.getList(State.Deleted))

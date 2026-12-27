@@ -110,11 +110,11 @@ OceanBase `CREATE SEQUENCE` objects are read, compared and generated.
 
 ## Materialized views (4.3+)
 
-- **Reading.** `OceanBaseMySqlMviewReader` reads `oceanbase.DBA_MVIEWS` in one
+- **Reading.** `OceanBaseMySqlMaterializedViewReader` reads `oceanbase.DBA_MVIEWS` in one
   query per schema read (4.3+ only; 4.2 returns no reader). Without privileges
   on `oceanbase.DBA_MVIEWS`, the reader logs a warning, skips materialized views
   and continues reading the rest of the schema.
-- **DDL.** `OceanBaseMySqlCreateMviewFactory` emits `CREATE MATERIALIZED VIEW`
+- **DDL.** `OceanBaseMySqlCreateMaterializedViewFactory` emits `CREATE MATERIALIZED VIEW`
   with refresh options (`REFRESH FAST/COMPLETE/FORCE ON DEMAND`, `NEVER
   REFRESH`, `ENABLE QUERY REWRITE`) on 4.3+ and fails clearly on 4.2.
 
@@ -345,8 +345,8 @@ MySQL Connector/JとOceanBase Connector/J(`com.oceanbase:oceanbase-client`)の�
   を使い、OceanBaseが黙って丸めるBIGINT範囲外の値は拒否します。次の値は`seq.NEXTVAL`で、列の
   `DEFAULT`には使えません。再帰CTEによるバッチ払い出し(`SqlType.SEQUENCE_NEXT_VALUES`)と、
   `OceanBaseMySqlGeneratedKeyCounterProvider`による転送後カウンタ同期にも対応します。
-- **マテリアライズドビュー(4.3以降)。** `OceanBaseMySqlMviewReader`が`oceanbase.DBA_MVIEWS`を
-  1クエリで読み取り(権限不足時は警告を出してスキップ)、`OceanBaseMySqlCreateMviewFactory`が
+- **マテリアライズドビュー(4.3以降)。** `OceanBaseMySqlMaterializedViewReader`が`oceanbase.DBA_MVIEWS`を
+  1クエリで読み取り(権限不足時は警告を出してスキップ)、`OceanBaseMySqlCreateMaterializedViewFactory`が
   `CREATE MATERIALIZED VIEW`(リフレッシュ設定・`ENABLE QUERY REWRITE`対応)を生成します。4.2では非対応です。
 - **セキュリティ(ロール・権限)。** MySQL 8.0互換のカタログ読取りおよび`Role`・`RoleMember`・
   `SchemaPrivilege`・`ObjectPrivilege`・`ColumnPrivilege`・`UserPrivilege`・`RoutinePrivilege`の

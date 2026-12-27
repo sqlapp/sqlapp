@@ -20,7 +20,7 @@
 package dev.sqlapp.data.db.dialect.oracle.metadata;
 
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.data.db.metadata.MviewReader;
+import dev.sqlapp.data.db.metadata.MaterializedViewReader;
 
 public class Oracle10gSchemaReader extends OracleSchemaReader {
 
@@ -29,8 +29,8 @@ public class Oracle10gSchemaReader extends OracleSchemaReader {
 	}
 
 	@Override
-	protected MviewReader newMviewReader() {
-		return new Oracle10gMviewReader(this.getDialect());
+	protected MaterializedViewReader newMaterializedViewReader() {
+		return new Oracle10gMaterializedViewReader(this.getDialect());
 	}
 
 	@Override

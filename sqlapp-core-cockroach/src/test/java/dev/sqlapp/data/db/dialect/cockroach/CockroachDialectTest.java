@@ -57,14 +57,14 @@ class CockroachDialectTest {
 	@Test
 	void restoresLegacyOwnerSpecificsAndPrefersCommonOwnerName() throws Exception {
 		var schema = new Schema("reports");
-		var view = new Mview("totals");
+		var view = new MaterializedView("totals");
 		view.setStatement("SELECT 7");
 		view.getSpecifics().put("COCKROACH_OWNER", "legacy_owner");
 		view.getIndexes()
 				.add(new Index("legacy_idx").setDefinition("CREATE INDEX legacy_idx ON reports.totals (total)"));
-		schema.getMviews().add(view);
+		schema.getMaterializedViews().add(view);
 		Schema restored = SchemaUtils.readXml(new StringReader(schema.asXml()));
-		var legacy = restored.getMviews().get("totals");
+		var legacy = restored.getMaterializedViews().get("totals");
 		restored.setDialect(new CockroachDB());
 		var registry = new CockroachDB().createSqlFactoryRegistry();
 		var operations = registry.createSql(legacy, SqlType.CREATE);
@@ -74,14 +74,14 @@ class CockroachDialectTest {
 		legacy.setOwnerName("common_owner");
 		assertTrue(registry.createSql(legacy, SqlType.CREATE).getLast().getSqlText()
 				.endsWith("OWNER TO \"common_owner\""));
-		var target = (Mview) legacy.clone();
+		var target = (MaterializedView) legacy.clone();
 		target.setOwnerName("new_owner");
 		assertTrue(registry.createSql(legacy.diff(target)).getFirst().getSqlText().endsWith("OWNER TO \"new_owner\""));
 	}
 
 	@Test
 	void rejectsMaterializedViewCommentsThatCannotBeRecreated() {
-		var view = new Mview("totals");
+		var view = new MaterializedView("totals");
 		view.setStatement("SELECT 7").setRemarks("report");
 		var registry = new CockroachDB().createSqlFactoryRegistry();
 		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(view, SqlType.CREATE));
@@ -89,7 +89,7 @@ class CockroachDialectTest {
 		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(view, SqlType.CREATE));
 		view.setRemarks(null);
 		view.setOwnerName("root").setSchemaName("reports");
-		var changed = (Mview) view.clone();
+		var changed = (MaterializedView) view.clone();
 		changed.setRemarks("changed");
 		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(view.diff(changed)));
 		changed.setOwnerName("Reporting Owners");
@@ -105,23 +105,23 @@ class CockroachDialectTest {
 	void rejectsMaterializedViewRenameAsSchemaDeleteAndCreate() throws Exception {
 		var original = new Schema("reports");
 		original.setDialect(new CockroachDB());
-		var view = new Mview("old_name");
+		var view = new MaterializedView("old_name");
 		view.setId("123").setStatement("SELECT 7");
-		original.getMviews().add(view);
+		original.getMaterializedViews().add(view);
 		Schema restored = SchemaUtils.readXml(new StringReader(original.asXml()));
 		restored.setDialect(new CockroachDB());
 		var target = restored.clone();
-		target.getMviews().get("old_name").setName("new_name");
+		target.getMaterializedViews().get("old_name").setName("new_name");
 		var registry = new CockroachDB().createSqlFactoryRegistry();
 		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(restored.diff(target)));
 		assertEquals(1, registry
-				.createSql(restored.getMviews().get("old_name").diff(target.getMviews().get("new_name"))).size());
+				.createSql(restored.getMaterializedViews().get("old_name").diff(target.getMaterializedViews().get("new_name"))).size());
 	}
 
 	@Test
 	void generatesMaterializedViewOwnershipChangeToALiteralRole() {
 		var dialect = new CockroachDB();
-		var view = new Mview("Daily Totals");
+		var view = new MaterializedView("Daily Totals");
 		view.setSchemaName("Reports");
 		var operation = dialect.createMaterializedViewOwnerChangeSql(view, "Report \"Owners\"");
 		assertEquals(SqlType.ALTER, operation.getSqlType());
@@ -129,17 +129,17 @@ class CockroachDialectTest {
 				operation.getSqlText());
 		assertThrows(IllegalArgumentException.class, () -> dialect.createMaterializedViewOwnerChangeSql(view, " "));
 		assertThrows(IllegalArgumentException.class,
-				() -> dialect.createMaterializedViewOwnerChangeSql(new Mview("totals"), "owner"));
+				() -> dialect.createMaterializedViewOwnerChangeSql(new MaterializedView("totals"), "owner"));
 	}
 
 	@Test
 	void movesMaterializedViewOnlyWithinTheSameDatabase() {
-		var attached = new Mview("Daily Totals");
+		var attached = new MaterializedView("Daily Totals");
 		attached.getIndexes().add(new Index("by_total"));
 		var sourceSchema = new Schema("Reports");
 		sourceSchema.setDialect(new CockroachDB());
 		sourceSchema.setCatalogName("db");
-		sourceSchema.getMviews().add(attached);
+		sourceSchema.getMaterializedViews().add(attached);
 		var original = attached.clone();
 		var target = original.clone().setSchemaName("Archive");
 		var registry = new CockroachDB().createSqlFactoryRegistry();
@@ -155,7 +155,7 @@ class CockroachDialectTest {
 
 	@Test
 	void renamesMaterializedViewWithQualifiedOriginalAndUnqualifiedTarget() {
-		var original = new Mview("Daily Totals").setSchemaName("Reports");
+		var original = new MaterializedView("Daily Totals").setSchemaName("Reports");
 		original.getIndexes().add(
 				new Index("by_total").setDefinition("CREATE INDEX by_total ON \"Reports\".\"Daily Totals\" (total)"));
 		var target = original.clone().setName("Weekly Totals");
@@ -170,7 +170,7 @@ class CockroachDialectTest {
 
 	@Test
 	void generatesExplicitMaterializedViewRefreshWithQuotedName() {
-		var view = new Mview("Daily Totals");
+		var view = new MaterializedView("Daily Totals");
 		view.setSchemaName("Reports");
 		var registry = new CockroachDB().createSqlFactoryRegistry();
 		registry.getOptions().setDecorateSchemaName(true);
@@ -183,14 +183,14 @@ class CockroachDialectTest {
 	@Test
 	void appliesMaterializedViewIndexDiffThroughSchemaRegistry() {
 		var original = new Schema("reports");
-		var view = new Mview("totals");
+		var view = new MaterializedView("totals");
 		view.setStatement("SELECT 7 AS total");
 		var index = new Index("old_idx");
 		index.setDefinition("CREATE INDEX old_idx ON reports.totals (total)");
 		view.getIndexes().add(index);
-		original.getMviews().add(view);
+		original.getMaterializedViews().add(view);
 		var target = original.clone();
-		var targetView = target.getMviews().get("totals");
+		var targetView = target.getMaterializedViews().get("totals");
 		targetView.getIndexes().remove(targetView.getIndexes().get("old_idx"));
 		var replacement = new Index("new_idx");
 		String create = "CREATE INDEX new_idx ON reports.totals (total DESC)";
@@ -207,7 +207,7 @@ class CockroachDialectTest {
 		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(original.diff(target)));
 
 		var modified = original.clone();
-		modified.getMviews().get("totals").getIndexes().get("old_idx")
+		modified.getMaterializedViews().get("totals").getIndexes().get("old_idx")
 				.setDefinition("CREATE INDEX old_idx ON reports.totals (total DESC)");
 		assertEquals(2, registry.createSql(original.diff(modified)).size());
 	}
@@ -215,7 +215,7 @@ class CockroachDialectTest {
 	@Test
 	void roundTripsMaterializedViewAliasesAndGeneratesCreateAndDrop() throws Exception {
 		var schema = new Schema("Reports");
-		var view = new Mview("Daily Totals");
+		var view = new MaterializedView("Daily Totals");
 		view.setStatement("SELECT 7");
 		view.getColumns().add(new Column("Total \"USD\""));
 		view.getColumns().add(new Column("rowid").setHidden(true));
@@ -224,9 +224,9 @@ class CockroachDialectTest {
 		index.setDefinition(indexDdl);
 		index.setRemarks("'index'");
 		view.getIndexes().add(index);
-		schema.getMviews().add(view);
+		schema.getMaterializedViews().add(view);
 		Schema restoredSchema = SchemaUtils.readXml(new StringReader(schema.asXml()));
-		var restored = restoredSchema.getMviews().get("Daily Totals");
+		var restored = restoredSchema.getMaterializedViews().get("Daily Totals");
 		var registry = new CockroachDB().createSqlFactoryRegistry();
 		registry.getOptions().setDecorateSchemaName(true);
 
@@ -239,7 +239,7 @@ class CockroachDialectTest {
 				create);
 		assertEquals("DROP MATERIALIZED VIEW \"Reports\".\"Daily Totals\"",
 				registry.createSql(restored, SqlType.DROP).getFirst().getSqlText());
-		assertThrows(IllegalArgumentException.class, () -> registry.createSql(new Mview("empty"), SqlType.CREATE));
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(new MaterializedView("empty"), SqlType.CREATE));
 	}
 
 	@Test
@@ -249,9 +249,9 @@ class CockroachDialectTest {
 		var source = new View("source_view");
 		source.setDefinition("CREATE VIEW reports.source_view AS SELECT 7 AS total");
 		schema.getViews().add(source);
-		var view = new Mview("totals");
+		var view = new MaterializedView("totals");
 		view.setStatement("SELECT total FROM reports.source_view");
-		schema.getMviews().add(view);
+		schema.getMaterializedViews().add(view);
 		var registry = new CockroachDB().createSqlFactoryRegistry();
 		var create = registry.createSql(empty.diff(schema));
 		assertEquals(2, create.size());

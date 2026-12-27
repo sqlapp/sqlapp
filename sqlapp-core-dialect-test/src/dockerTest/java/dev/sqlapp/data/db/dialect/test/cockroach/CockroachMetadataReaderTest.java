@@ -95,17 +95,17 @@ class CockroachMetadataReaderTest {
 			try {
 				sql.execute("GRANT CREATE ON SCHEMA " + name + " TO " + role);
 				sql.execute("CREATE MATERIALIZED VIEW " + name + ".totals AS SELECT 7 AS total");
-				var view = read(c, name).getMviews().get("totals");
+				var view = read(c, name).getMaterializedViews().get("totals");
 				var dialect = (CockroachDB) DialectResolver.getInstance().getDialect(c);
 				sql.execute(dialect.createMaterializedViewOwnerChangeSql(view, role).getSqlText());
 				var reread = read(c, name);
 				Schema restored = SchemaUtils.readXml(new StringReader(reread.asXml()));
 				restored.setDialect(dialect);
-				assertEquals(role, restored.getMviews().get("totals").getOwnerName());
+				assertEquals(role, restored.getMaterializedViews().get("totals").getOwnerName());
 				var target = restored.clone();
-				target.getMviews().get("totals").setOwnerName("root");
+				target.getMaterializedViews().get("totals").setOwnerName("root");
 				apply(c, reread.diff(target));
-				assertEquals("root", read(c, name).getMviews().get("totals").getOwnerName());
+				assertEquals("root", read(c, name).getMaterializedViews().get("totals").getOwnerName());
 				apply(c, target.diff(restored));
 				try (var query = c.prepareStatement(
 						"SELECT matviewowner FROM pg_catalog.pg_matviews WHERE schemaname=? AND matviewname='totals'")) {
@@ -127,10 +127,10 @@ class CockroachMetadataReaderTest {
 		withSchema((c, sql, source) -> withSchema((targetConnection, targetSql, target) -> {
 			sql.execute("CREATE MATERIALIZED VIEW " + source + ".totals AS SELECT 7 AS total");
 			sql.execute("CREATE INDEX by_total ON " + source + ".totals (total)");
-			var view = read(c, source).getMviews().get("totals").clone();
+			var view = read(c, source).getMaterializedViews().get("totals").clone();
 			apply(c, view.diff(view.clone().setSchemaName(target)));
-			assertNull(read(c, source).getMviews().get("totals"));
-			assertNotNull(read(targetConnection, target).getMviews().get("totals").getIndexes().get("by_total"));
+			assertNull(read(c, source).getMaterializedViews().get("totals"));
+			assertNotNull(read(targetConnection, target).getMaterializedViews().get("totals").getIndexes().get("by_total"));
 			try (var rows = targetSql.executeQuery("SELECT total FROM " + target + ".totals")) {
 				assertTrue(rows.next());
 				assertEquals(7, rows.getInt(1));
@@ -151,28 +151,28 @@ class CockroachMetadataReaderTest {
 			assertEquals(1, original.getTables().size());
 			assertEquals(1, original.getViews().size());
 			assertNotNull(original.getViews().get("source_view"));
-			assertEquals(1, original.getMviews().size());
+			assertEquals(1, original.getMaterializedViews().size());
 			var reader = DialectResolver.getInstance().getDialect(c).getCatalogReader().getSchemaReader()
-					.getMviewReader();
+					.getMaterializedViewReader();
 			reader.setSchemaName(name);
 			reader.setObjectName("missing_view");
 			assertTrue(reader.getAllFull(c).isEmpty());
 			Schema restored = SchemaUtils.readXml(new StringReader(original.asXml()));
-			var view = restored.getMviews().get("Daily Totals");
+			var view = restored.getMaterializedViews().get("Daily Totals");
 			assertNotNull(view.getColumns().get("Result ID"));
 			assertEquals(1, view.getIndexes().size());
 			assertNotNull(view.getIndexes().get("By Result"));
 			drop(c, view);
 			create(c, view);
-			assertNotNull(read(c, name).getMviews().get("Daily Totals").getIndexes().get("By Result"));
+			assertNotNull(read(c, name).getMaterializedViews().get("Daily Totals").getIndexes().get("By Result"));
 			var changed = restored.clone();
-			var indexes = changed.getMviews().get("Daily Totals").getIndexes();
+			var indexes = changed.getMaterializedViews().get("Daily Totals").getIndexes();
 			indexes.remove(indexes.get("By Result"));
 			var replacement = new Index("new_result");
 			replacement.setDefinition("CREATE INDEX new_result ON " + name + ".\"Daily Totals\" (\"Result ID\")");
 			indexes.add(replacement);
 			apply(c, restored.diff(changed));
-			var actualIndexes = read(c, name).getMviews().get("Daily Totals").getIndexes();
+			var actualIndexes = read(c, name).getMaterializedViews().get("Daily Totals").getIndexes();
 			assertNull(actualIndexes.get("By Result"));
 			assertNotNull(actualIndexes.get("new_result"));
 			try (var rows = sql.executeQuery("SELECT \"Result ID\" FROM " + name + ".\"Daily Totals\"")) {
@@ -188,10 +188,10 @@ class CockroachMetadataReaderTest {
 				assertTrue(rows.next());
 				assertEquals(8, rows.getInt(1));
 			}
-			var beforeRename = read(c, name).getMviews().get("Daily Totals");
+			var beforeRename = read(c, name).getMaterializedViews().get("Daily Totals");
 			assertNotNull(beforeRename.getId());
 			apply(c, beforeRename.diff(beforeRename.clone().setName("Weekly Totals")));
-			var renamed = read(c, name).getMviews();
+			var renamed = read(c, name).getMaterializedViews();
 			assertNull(renamed.get("Daily Totals"));
 			assertNotNull(renamed.get("Weekly Totals").getIndexes().get("new_result"));
 		});

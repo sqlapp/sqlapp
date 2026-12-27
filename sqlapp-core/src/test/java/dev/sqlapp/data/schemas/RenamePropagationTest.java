@@ -78,8 +78,8 @@ class RenamePropagationTest {
 		Trigger trigger = new Trigger("TR_P");
 		trigger.setTableName("P");
 		app.getTriggers().add(trigger);
-		MviewLog log = new MviewLog("ML_P");
-		app.getMviewLogs().add(log);
+		MaterializedViewLog log = new MaterializedViewLog("ML_P");
+		app.getMaterializedViewLogs().add(log);
 		log.setMasterTableName("P");
 		log.getColumns().add("CODE");
 
@@ -107,7 +107,7 @@ class RenamePropagationTest {
 		ForeignKeyConstraint fk = child.getConstraints().getForeignKeyConstraints().get(0);
 		ForeignKeyConstraint remoteFk = remote.getConstraints().getForeignKeyConstraints().get(0);
 		Index index = parent.getIndexes().get("IX_P");
-		MviewLog log = app.getMviewLogs().get("ML_P");
+		MaterializedViewLog log = app.getMaterializedViewLogs().get("ML_P");
 
 		parent.getColumns().get("ID").setName("ID2");
 		parent.getColumns().get("CODE").setName("CODE2");
@@ -206,11 +206,11 @@ class RenamePropagationTest {
 
 	@ParameterizedTest(name = "{0}")
 	@MethodSource("models")
-	void changingMviewLogMasterTableNameDoesNotRenameTable(String mode, UnaryOperator<Catalog> copy) {
+	void changingMaterializedViewLogMasterTableNameDoesNotRenameTable(String mode, UnaryOperator<Catalog> copy) {
 		Catalog catalog = copy.apply(build());
 		Schema app = catalog.getSchemas().get("APP");
 		Table parent = app.getTables().get("P");
-		MviewLog log = app.getMviewLogs().get("ML_P");
+		MaterializedViewLog log = app.getMaterializedViewLogs().get("ML_P");
 		assertSame(parent, log.getMasterTable());
 
 		log.setMasterTableName("C");

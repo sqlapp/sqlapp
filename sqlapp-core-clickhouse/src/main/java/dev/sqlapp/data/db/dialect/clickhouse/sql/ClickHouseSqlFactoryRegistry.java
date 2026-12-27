@@ -17,7 +17,7 @@ public class ClickHouseSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 	protected void initializeAllStateSqls() {
 		super.initializeAllStateSqls();
 		registerSqlFactory(View.class, State.Modified, SqlType.ALTER);
-		registerSqlFactory(Mview.class, State.Modified, SqlType.ALTER);
+		registerSqlFactory(MaterializedView.class, State.Modified, SqlType.ALTER);
 		registerSqlFactory(Index.class, State.Modified, SqlType.ALTER);
 		registerSqlFactory(Projection.class, State.Modified, SqlType.ALTER);
 		registerSqlFactory(Schema.class, State.Modified, SqlType.ALTER);
@@ -59,10 +59,10 @@ public class ClickHouseSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(View.class, SqlType.ALTER, ClickHouseAlterViewFactory.class);
 		registerSqlFactory(View.class, SqlType.SET_COMMENT, ClickHouseSetCommentFactory.class);
 		registerSqlFactory(View.class, SqlType.DROP, DropViewFactory.class);
-		registerSqlFactory(Mview.class, SqlType.CREATE, ClickHouseCreateMviewFactory.class);
-		registerSqlFactory(Mview.class, SqlType.ALTER, ClickHouseAlterViewFactory.class);
-		registerSqlFactory(Mview.class, SqlType.SET_COMMENT, ClickHouseSetCommentFactory.class);
-		registerSqlFactory(Mview.class, SqlType.DROP, DropTableFactory.class);
+		registerSqlFactory(MaterializedView.class, SqlType.CREATE, ClickHouseCreateMaterializedViewFactory.class);
+		registerSqlFactory(MaterializedView.class, SqlType.ALTER, ClickHouseAlterViewFactory.class);
+		registerSqlFactory(MaterializedView.class, SqlType.SET_COMMENT, ClickHouseSetCommentFactory.class);
+		registerSqlFactory(MaterializedView.class, SqlType.DROP, DropTableFactory.class);
 		registerSqlFactory(Function.class, SqlType.CREATE, ClickHouseCreateFunctionFactory.class);
 		registerSqlFactory(Function.class, SqlType.ALTER, ClickHouseAlterFunctionFactory.class);
 		registerSqlFactory(Function.class, SqlType.DROP, ClickHouseDropFunctionFactory.class);

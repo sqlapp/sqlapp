@@ -16,7 +16,7 @@ public class DatabricksAlterSchemaFactory extends AbstractAlterSchemaFactory<Dat
 		super.initialize();
 		var order = new ArrayList<>(getAlterCollectionOrder());
 		getAlterCollectionOrder().clear();
-		for (String name : List.of("tables", "functions", "views", "mviews"))
+		for (String name : List.of("tables", "functions", "views", "materializedViews"))
 			addCollectionOrder(name);
 		for (String name : order)
 			addCollectionOrder(name);

@@ -70,7 +70,7 @@ public class PostgresSchemaObjectReader {
 			String catalog = switch (entry.getKey()) {
 			case "functions", "procedures" -> "pg_proc";
 			case "types", "domains" -> "pg_type";
-			case "tables", "views", "mviews", "sequences" -> "pg_class";
+			case "tables", "views", "materializedViews", "sequences" -> "pg_class";
 			case "operators" -> "pg_operator";
 			case "operatorClasses" -> "pg_opclass";
 			case "rules" -> "pg_rewrite";

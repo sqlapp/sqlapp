@@ -52,7 +52,7 @@ tasks.named('exportSchemaXml') {
  | 範囲 | 特異な例 | 収集例 | 
 |---|---|---|
  | データベース階層 | `catalog`, `schema`, `table` | `catalogs`, `schemas`, `tables` | 
- | Schema オブジェクト | `view`, `mview`, `sequence`, `domain`, `type`, `synonym`, `function`, `procedure`, `trigger`, `externalTable` | 対応する複数名 (`views`、`sequences`、`procedures` など) | 
+ | Schema オブジェクト | `view`, `materializedView`, `sequence`, `domain`, `type`, `synonym`, `function`, `procedure`, `trigger`, `externalTable` | 対応する複数名 (`views`、`sequences`、`procedures` など) |
  | Catalog オブジェクト | `tableSpace`, `user`, `role`, `setting`, `objectPrivilege`, `routinePrivilege` | 対応する複数名 | 
  | テーブルの子 | `column`, `uniqueConstraint`, `checkConstraint`, `foreignKeyConstraint` | 対応する複数名 | 
 

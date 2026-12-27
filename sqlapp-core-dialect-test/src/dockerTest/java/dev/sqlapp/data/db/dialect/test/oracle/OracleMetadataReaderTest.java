@@ -743,17 +743,17 @@ class OracleMetadataReaderTest {
 			assertNotNull(view);
 			assertNotNull(view.getColumns().get("TOTAL"));
 			assertTrue(String.join("\n", view.getStatement()).toUpperCase(Locale.ROOT).contains("METADATA_CHILD"));
-			var mview = schema.getMviews().get("METADATA_MVIEW");
-			assertNotNull(mview);
-			assertEquals("Materialized audit comment", mview.getRemarks());
-			assertNotNull(mview.getStatement());
-			assertTrue(mview.getStatement().toString().contains("METADATA_PARENT"));
-			var mviewLog = schema.getMviewLogs().stream()
+			var materializedView = schema.getMaterializedViews().get("METADATA_MVIEW");
+			assertNotNull(materializedView);
+			assertEquals("Materialized audit comment", materializedView.getRemarks());
+			assertNotNull(materializedView.getStatement());
+			assertTrue(materializedView.getStatement().toString().contains("METADATA_PARENT"));
+			var materializedViewLog = schema.getMaterializedViewLogs().stream()
 					.filter(current -> "METADATA_PARENT".equals(current.getMasterTableName())).findFirst()
 					.orElseThrow();
-			assertTrue(mviewLog.isSavePrimaryKey());
-			assertTrue(mviewLog.isSaveRowIds());
-			assertTrue(mviewLog.isIncludeNewValues());
+			assertTrue(materializedViewLog.isSavePrimaryKey());
+			assertTrue(materializedViewLog.isSaveRowIds());
+			assertTrue(materializedViewLog.isIncludeNewValues());
 			var procedure = schema.getProcedures().get("METADATA_PROCEDURE");
 			assertNotNull(procedure);
 			assertEquals(1, procedure.getArguments().size());
@@ -836,7 +836,7 @@ class OracleMetadataReaderTest {
 	}
 
 	@Test
-	void retainsMviewQueryWithoutCatalogRoleAndReadsDdlAfterGrant() throws Exception {
+	void retainsMaterializedViewQueryWithoutCatalogRoleAndReadsDdlAfterGrant() throws Exception {
 		try (Connection admin = DriverManager.getConnection(ORACLE.getJdbcUrl(), "system", ORACLE.getPassword());
 				Statement sql = admin.createStatement();
 				Connection connection = ORACLE.createConnection("")) {
@@ -847,7 +847,7 @@ class OracleMetadataReaderTest {
 				sql.execute("CREATE MATERIALIZED VIEW SYSTEM.ROUNDTRIP_MV AS SELECT ID FROM SYSTEM.ROUNDTRIP_MV_BASE");
 				sql.execute("GRANT SELECT ON SYSTEM.ROUNDTRIP_MV TO " + user);
 				var dialect = DialectResolver.getInstance().getDialect(connection);
-				var reader = dialect.getCatalogReader().getSchemaReader().getMviewReader();
+				var reader = dialect.getCatalogReader().getSchemaReader().getMaterializedViewReader();
 				reader.setSchemaName("SYSTEM");
 				reader.setObjectName("ROUNDTRIP_MV");
 				var limited = reader.getAll(connection);

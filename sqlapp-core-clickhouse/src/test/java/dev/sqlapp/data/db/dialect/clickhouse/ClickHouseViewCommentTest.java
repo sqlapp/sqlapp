@@ -10,7 +10,7 @@ import dev.sqlapp.data.schemas.*;
 class ClickHouseViewCommentTest {
 	@Test
 	void directAndDifferenceCommentsQuoteValuesAndRetainDefinitions() {
-		for (Table view : List.of(new View("v`name"), new Mview("v`name"))) {
+		for (Table view : List.of(new View("v`name"), new MaterializedView("v`name"))) {
 			view.setSchemaName("db").setDefinition("authoritative native CREATE");
 			var target = view.clone().setRemarks("日本語'\\");
 			var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
@@ -28,7 +28,7 @@ class ClickHouseViewCommentTest {
 
 	@Test
 	void noChangeIsEmptyAndUnsupportedChangesRejectTheWholePlan() {
-		for (Table view : List.of(new View("v"), new Mview("v"))) {
+		for (Table view : List.of(new View("v"), new MaterializedView("v"))) {
 			view.setSchemaName("db").setDefinition("original CREATE");
 			var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
 			assertTrue(registry.createSql(view.diff(view.clone(), new DefaultSchemaEqualsHandler()), SqlType.ALTER)

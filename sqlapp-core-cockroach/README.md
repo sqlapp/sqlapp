@@ -306,7 +306,7 @@ The server resolver requires `IsTable()`, which excludes views.
 See [the comment planner](https://github.com/cockroachdb/cockroach/blob/v24.3.0/pkg/sql/comment_on_table.go)
 and [descriptor type checks](https://github.com/cockroachdb/cockroach/blob/v24.3.0/pkg/sql/catalog/descpb/structured.go).
 
-CockroachDB 24.3+ reads materialized views into `Schema.mviews`, separately
+CockroachDB 24.3+ reads materialized views into `Schema.materializedViews`, separately
 from ordinary tables and views. The reader keeps the query in `statement`
 and reads columns in bulk. CREATE uses the visible column names in order to
 preserve aliases from the original column list. An explicitly supplied full
@@ -332,7 +332,7 @@ Pass the two detached views' diff to the registry. It generates
 `ALTER MATERIALIZED VIEW … SET SCHEMA` with a schema-qualified source.
 
 ```java
-var original = schema.getMviews().get("totals").clone();
+var original = schema.getMaterializedViews().get("totals").clone();
 var target = original.clone().setSchemaName("archive");
 var operations = registry.createSql(original.diff(target));
 ```
@@ -341,7 +341,7 @@ Generate an explicit ownership change with
 `dialect.createMaterializedViewOwnerChangeSql(view, "Reporting Owners")`.
 Pass an existing role name and a view with its schema set. The method returns
 SQL for the caller to execute.
-The reader records the current role in the shared `Mview.ownerName` property,
+The reader records the current role in the shared `MaterializedView.ownerName` property,
 serialized as an optional `ownerName` XML attribute. CREATE restores a specified
 owner after creating the view and its indexes, and an ownership-only diff
 generates `ALTER MATERIALIZED VIEW … OWNER TO`. The role must already exist.

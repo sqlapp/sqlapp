@@ -20,7 +20,7 @@
 package dev.sqlapp.data.db.dialect.oracle.metadata;
 
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.data.db.metadata.MviewLogReader;
+import dev.sqlapp.data.db.metadata.MaterializedViewLogReader;
 import dev.sqlapp.data.db.metadata.TableReader;
 
 public class Oracle11gR2SchemaReader extends Oracle11gSchemaReader {
@@ -35,7 +35,7 @@ public class Oracle11gR2SchemaReader extends Oracle11gSchemaReader {
 	}
 
 	@Override
-	protected MviewLogReader newMviewLogReader() {
-		return new Oracle11gR2MviewLogReader(this.getDialect());
+	protected MaterializedViewLogReader newMaterializedViewLogReader() {
+		return new Oracle11gR2MaterializedViewLogReader(this.getDialect());
 	}
 }

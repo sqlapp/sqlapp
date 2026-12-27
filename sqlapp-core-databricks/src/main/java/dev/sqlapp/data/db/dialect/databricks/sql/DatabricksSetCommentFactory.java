@@ -21,7 +21,7 @@ public class DatabricksSetCommentFactory extends AbstractSqlFactory<DbCommonObje
 		var builder = createSqlBuilder(getDialect());
 		if (object instanceof Column column) {
 			Table owner = column.getParent() == null ? null : column.getParent().getParent();
-			if (owner instanceof View || owner instanceof Mview)
+			if (owner instanceof View || owner instanceof MaterializedView)
 				throw new UnsupportedOperationException(
 						"View/MV column comments require newer native COMMENT ON COLUMN syntax");
 			if (column.getTableName() == null || column.getTableName().isBlank())
@@ -39,7 +39,7 @@ public class DatabricksSetCommentFactory extends AbstractSqlFactory<DbCommonObje
 				builder._add("CATALOG ").name(named.getName());
 			} else if (object instanceof View view) {
 				builder._add("TABLE ").name(view, getOptions().isDecorateSchemaName());
-			} else if (object instanceof Table table && !(object instanceof Mview)) {
+			} else if (object instanceof Table table && !(object instanceof MaterializedView)) {
 				builder._add("TABLE ").name(table, getOptions().isDecorateSchemaName());
 			} else {
 				throw new UnsupportedOperationException(

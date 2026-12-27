@@ -59,10 +59,10 @@ class OracleMetadataPermissionTest {
 	}
 
 	@Test
-	void partialMviewDefinitionsAreDiscardedAndMissingDdlStillFails() {
+	void partialMaterializedViewDefinitionsAreDiscardedAndMissingDdlStillFails() {
 		for (boolean denied : new boolean[] { true, false }) {
 			AtomicInteger calls = new AtomicInteger();
-			var reader = new Oracle10gMviewReader(DialectHolder.oracle26aiDialect) {
+			var reader = new Oracle10gMaterializedViewReader(DialectHolder.oracle26aiDialect) {
 				@Override
 				protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p,
 						ResultSetNextHandler h) {
@@ -99,9 +99,9 @@ class OracleMetadataPermissionTest {
 	}
 
 	@Test
-	void emptyMviewCatalogDoesNotQueryDefinitions() {
+	void emptyMaterializedViewCatalogDoesNotQueryDefinitions() {
 		AtomicInteger calls = new AtomicInteger();
-		var reader = new Oracle10gMviewReader(DialectHolder.oracle26aiDialect) {
+		var reader = new Oracle10gMaterializedViewReader(DialectHolder.oracle26aiDialect) {
 			@Override
 			protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
 				calls.incrementAndGet();
@@ -178,7 +178,7 @@ class OracleMetadataPermissionTest {
 	void missingPrivilegeRetainsCatalogAndOtherErrorsPropagate() {
 		for (int code : new int[] { 1031, 31603, 900 }) {
 			AtomicInteger calls = new AtomicInteger();
-			var reader = new Oracle10gMviewReader(DialectHolder.oracle26aiDialect) {
+			var reader = new Oracle10gMaterializedViewReader(DialectHolder.oracle26aiDialect) {
 				@Override
 				protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p,
 						ResultSetNextHandler h) {

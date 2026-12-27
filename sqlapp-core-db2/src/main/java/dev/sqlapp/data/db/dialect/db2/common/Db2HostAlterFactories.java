@@ -85,7 +85,7 @@ public final class Db2HostAlterFactories {
 			if (!Set.of(REMARKS).containsAll(changed))
 				throw plan(after.getName(), changed);
 			String kind = switch (after.getClass().getSimpleName()) {
-			case "View", "Mview" -> "TABLE";
+			case "View", "MaterializedView" -> "TABLE";
 			case "Trigger" -> "TRIGGER";
 			case "Domain" -> "TYPE";
 			case "Synonym" -> "ALIAS";

@@ -36,8 +36,8 @@ import dev.sqlapp.data.db.metadata.EventReader;
 import dev.sqlapp.data.db.metadata.ExternalTableReader;
 import dev.sqlapp.data.db.metadata.FunctionReader;
 import dev.sqlapp.data.db.metadata.MaskReader;
-import dev.sqlapp.data.db.metadata.MviewLogReader;
-import dev.sqlapp.data.db.metadata.MviewReader;
+import dev.sqlapp.data.db.metadata.MaterializedViewLogReader;
+import dev.sqlapp.data.db.metadata.MaterializedViewReader;
 import dev.sqlapp.data.db.metadata.OperatorClassReader;
 import dev.sqlapp.data.db.metadata.OperatorReader;
 import dev.sqlapp.data.db.metadata.PackageBodyReader;
@@ -117,7 +117,7 @@ public class MySqlSchemaReader extends AbstractISSchemaReader {
 	}
 
 	@Override
-	protected MviewReader newMviewReader() {
+	protected MaterializedViewReader newMaterializedViewReader() {
 		return null;
 	}
 
@@ -197,7 +197,7 @@ public class MySqlSchemaReader extends AbstractISSchemaReader {
 	}
 
 	@Override
-	protected MviewLogReader newMviewLogReader() {
+	protected MaterializedViewLogReader newMaterializedViewLogReader() {
 		return null;
 	}
 

@@ -62,10 +62,10 @@ class ClickHouseSqlTest {
 		View view = new View("v");
 		view.setDefinition("CREATE VIEW db.v AS SELECT 1 AS n");
 		assertEquals("CREATE VIEW db.v AS SELECT 1 AS n", sql(view, SqlType.CREATE));
-		Mview mv = new Mview("mv");
+		MaterializedView mv = new MaterializedView("mv");
 		mv.setDefinition("CREATE MATERIALIZED VIEW db.mv TO db.out AS SELECT * FROM db.events");
 		assertEquals(String.join("\n", mv.getDefinition()), sql(mv, SqlType.CREATE));
-		assertThrows(IllegalArgumentException.class, () -> sql(new Mview("no_definition"), SqlType.CREATE));
+		assertThrows(IllegalArgumentException.class, () -> sql(new MaterializedView("no_definition"), SqlType.CREATE));
 	}
 
 	@Test

@@ -670,7 +670,7 @@ public final class Column extends AbstractColumn<Column>
 			addPartitioningColumns(table.getPartitioning(), references);
 			final Schema schema = table.getAncestor(Schema.class);
 			if (schema != null) {
-				schema.getMviewLogs().forEach(log -> {
+				schema.getMaterializedViewLogs().forEach(log -> {
 					if (log.getMasterTable() == table) {
 						references.add(log.getColumns());
 					}

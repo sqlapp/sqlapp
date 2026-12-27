@@ -217,7 +217,7 @@ CREATEは、ビューまたは列の`remarks`が設定されたモデルを拒�
 サーバー側のResolverは`IsTable()`を必要とし、ビューを除外します。
 [コメントのPlanner](https://github.com/cockroachdb/cockroach/blob/v24.3.0/pkg/sql/comment_on_table.go)と[記述子の型検査](https://github.com/cockroachdb/cockroach/blob/v24.3.0/pkg/sql/catalog/descpb/structured.go)を参照してください。
 
-CockroachDB 24.3以降では、マテリアライズドビューを通常の表・ビューと分けて`Schema.mviews`へ読み取ります。
+CockroachDB 24.3以降では、マテリアライズドビューを通常の表・ビューと分けて`Schema.materializedViews`へ読み取ります。
 Readerはクエリを`statement`に保持し、列をまとめて取得します。CREATEは可視列の名前を順番どおりに使い、元の列リストの別名を保持します。
 明示的に指定した完全なCREATE定義を優先します。マテリアライズドビューの定義取得クエリはスキーマ・オブジェクト名のフィルターをバインドし、要求した集合を1回のSELECTで取得します。
 
@@ -231,14 +231,14 @@ Schema差分は、通常ビューより後にマテリアライズドビュー�
 2つの独立したモデルの差分をレジストリへ渡すと、元のオブジェクトをスキーマ修飾した`ALTER MATERIALIZED VIEW … SET SCHEMA`を生成します。
 
 ```java
-var original = schema.getMviews().get("totals").clone();
+var original = schema.getMaterializedViews().get("totals").clone();
 var target = original.clone().setSchemaName("archive");
 var operations = registry.createSql(original.diff(target));
 ```
 
 所有者の明示的な変更には`dialect.createMaterializedViewOwnerChangeSql(view, "Reporting Owners")`を使います。
 既存のロール名と、スキーマを設定したビューを渡してください。メソッドは、呼び出し側が実行するSQLを返します。
-Readerは現在のロールを、共通の`Mview.ownerName`プロパティへ記録し、XMLでは任意の`ownerName`属性としてシリアライズします。
+Readerは現在のロールを、共通の`MaterializedView.ownerName`プロパティへ記録し、XMLでは任意の`ownerName`属性としてシリアライズします。
 CREATEはビューとその索引の作成後に指定された所有者を復元し、所有者だけの差分は`ALTER MATERIALIZED VIEW … OWNER TO`を生成します。ロールはあらかじめ存在している必要があります。
 古いXMLの`specifics["COCKROACH_OWNER"]`は、`ownerName`がない場合にCockroachDBのCREATE Factoryが受け付けます。
 明示的な`ownerName`があればそちらを優先し、新しいメタデータは共通プロパティを使います。

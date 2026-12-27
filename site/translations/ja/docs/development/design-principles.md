@@ -79,6 +79,10 @@
   transfer後の採番カウンターの同期は既定で行い、Db2は移行設定で指定した場合だけ行います。(2026-11)
 - 変換先の型の最大精度を超える値(たとえば`DATETIME2`)を移行するときは、最大精度に揃えます。(2026-11)
 
+- 共通モデル、公開 API、Schema XML、生成文書では `MaterializedView` と
+  `MaterializedViewLog` に統一します。複数の DB に共通する概念のため正式名を使い、
+  DB が定めるカタログ名や API 名はネイティブの表記を維持します。(2026-12)
+
 - Schemaモデルは`java.io.Serializable`ではありません。保存形式はSchema XML、複製は`clone()`です。
   `ObjectInputFilter`なしでデシリアライズするヘルパーは提供しません。(2026-12)
 - 間隔値は`IntervalValue`です。間隔列はsqlappの正規テキストを書き、SQL間隔テキストは列の修飾子で

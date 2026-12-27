@@ -62,8 +62,8 @@ public abstract class AbstractCreateSchemaFactory<S extends AbstractSqlBuilder<?
 		addCollectionOrder(SchemaObjectProperties.PROJECTIONS.getLabel());
 		addCollectionOrder(SchemaObjectProperties.TABLE_LINKS.getLabel());
 		addCollectionOrder(SchemaObjectProperties.VIEWS.getLabel());
-		addCollectionOrder(SchemaObjectProperties.MVIEW_LOGS.getLabel());
-		addCollectionOrder(SchemaObjectProperties.MVIEWS.getLabel());
+		addCollectionOrder(SchemaObjectProperties.MATERIALIZED_VIEW_LOGS.getLabel());
+		addCollectionOrder(SchemaObjectProperties.MATERIALIZED_VIEWS.getLabel());
 		addCollectionOrder(SchemaObjectProperties.RULES.getLabel());
 		addCollectionOrder(SchemaObjectProperties.PACKAGE_BODIES.getLabel());
 		addCollectionOrder(SchemaObjectProperties.TYPE_BODIES.getLabel());

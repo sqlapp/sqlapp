@@ -176,7 +176,7 @@ class ClickHouseSchemaLifecycleTest {
 		schema.getTables().add(source);
 		schema.getViews().add(new View("second").setStatement("SELECT id FROM first"));
 		schema.getViews().add(new View("first").setStatement("SELECT id FROM source"));
-		schema.getMviews().add(new Mview("mv")
+		schema.getMaterializedViews().add(new MaterializedView("mv")
 				.setDefinition("CREATE MATERIALIZED VIEW db.mv TO db.sink (id Int32) AS SELECT id FROM db.second"));
 		schema.getProjections().add(projection());
 		return schema;

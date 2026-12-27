@@ -366,7 +366,7 @@ Not covered, or verified only by unit tests:
 
 ## Materialized query tables, sequence values, schema diff and global variables
 
-- Materialized query tables (SYSTABLES.TABLE_TYPE `M`) are read as `Mview`
+- Materialized query tables (SYSTABLES.TABLE_TYPE `M`) are read as `MaterializedView`
   with their columns and indexes. Only the query is stored in the catalog, so
   the statement is rebuilt as
   `CREATE TABLE name (columns) AS (query) DATA INITIALLY DEFERRED REFRESH DEFERRED

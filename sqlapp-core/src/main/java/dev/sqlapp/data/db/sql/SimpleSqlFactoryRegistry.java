@@ -34,7 +34,7 @@ import dev.sqlapp.data.schemas.Domain;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint;
 import dev.sqlapp.data.schemas.Function;
 import dev.sqlapp.data.schemas.Index;
-import dev.sqlapp.data.schemas.Mview;
+import dev.sqlapp.data.schemas.MaterializedView;
 import dev.sqlapp.data.schemas.PackageBody;
 import dev.sqlapp.data.schemas.Partition;
 import dev.sqlapp.data.schemas.Procedure;
@@ -191,7 +191,7 @@ public class SimpleSqlFactoryRegistry implements SqlFactoryRegistry {
 		//
 		regiserDefaultStateSqlFactory(View.class);
 		//
-		regiserDefaultStateSqlFactory(Mview.class);
+		regiserDefaultStateSqlFactory(MaterializedView.class);
 		//
 		regiserDefaultStateSqlFactory(Trigger.class);
 		//

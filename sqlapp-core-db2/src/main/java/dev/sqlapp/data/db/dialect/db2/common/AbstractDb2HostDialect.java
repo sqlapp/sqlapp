@@ -174,10 +174,10 @@ public abstract class AbstractDb2HostDialect extends Db2 {
 				Db2HostAlterFactories.CommentOnly.class);
 		registry.registerSqlFactory(dev.sqlapp.data.schemas.Sequence.class, SqlType.SEQUENCE_NEXT_VALUES,
 				Db2HostSequenceNextValuesFactory.class);
-		registry.registerSqlFactory(dev.sqlapp.data.schemas.Mview.class, SqlType.CREATE,
-				dev.sqlapp.data.db.dialect.db2.sql.Db2CreateMviewFactory.class);
-		registry.registerSqlFactory(dev.sqlapp.data.schemas.Mview.class, SqlType.DROP,
-				dev.sqlapp.data.db.dialect.db2.sql.Db2DropMviewFactory.class);
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.MaterializedView.class, SqlType.CREATE,
+				dev.sqlapp.data.db.dialect.db2.sql.Db2CreateMaterializedViewFactory.class);
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.MaterializedView.class, SqlType.DROP,
+				dev.sqlapp.data.db.dialect.db2.sql.Db2DropMaterializedViewFactory.class);
 		registry.registerSqlFactory(dev.sqlapp.data.schemas.Mask.class, SqlType.CREATE, Db2HostCreateMaskFactory.class);
 		registry.registerSqlFactory(dev.sqlapp.data.schemas.Schema.class, SqlType.CREATE,
 				Db2HostCreateSchemaFactory.class);
@@ -230,7 +230,7 @@ public abstract class AbstractDb2HostDialect extends Db2 {
 				Db2HostAlterFactories.CommentOnly.class);
 		registry.registerSqlFactory(dev.sqlapp.data.schemas.View.class, SqlType.DROP,
 				dev.sqlapp.data.db.dialect.db2.sql.Db2DropViewFactory.class);
-		registry.registerSqlFactory(dev.sqlapp.data.schemas.Mview.class, SqlType.ALTER,
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.MaterializedView.class, SqlType.ALTER,
 				Db2HostAlterFactories.CommentOnly.class);
 		registry.registerSqlFactory(dev.sqlapp.data.schemas.Trigger.class, SqlType.ALTER,
 				Db2HostAlterFactories.CommentOnly.class);

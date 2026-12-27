@@ -5,6 +5,34 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## マテリアライズドビューの命名 {#materialized-view-naming}
+
+共通モデルの `Mview` と `MviewLog` を `MaterializedView` と
+`MaterializedViewLog` に変更しました。コレクション、getter/property
+インターフェース、メタデータ Reader、SQL Factory とそのオーバーライドも
+同様に変更してください。例えば `Schema.getMviews()` は
+`Schema.getMaterializedViews()` に、`Schema.getMviewLogs()` は
+`Schema.getMaterializedViewLogs()` になります。
+
+- `ObjectType.MView` を `ObjectType.MaterializedView` に変更してください。
+  列挙定数 `MVIEW`、`MVIEWS`、`MVIEW_LOG`、`MVIEW_LOGS` は
+  `MATERIALIZED_VIEW`、`MATERIALIZED_VIEWS`、`MATERIALIZED_VIEW_LOG`、
+  `MATERIALIZED_VIEW_LOGS` に変更します。
+- Schema XML の要素 `mview`、`mviews`、`mviewLog`、`mviewLogs` を
+  `materializedView`、`materializedViews`、`materializedViewLog`、
+  `materializedViewLogs` に変更してください。既存スキーマは再エクスポートするか、
+  読み込み前に要素名を移行してください。旧名の互換エイリアスはありません。
+- スキーマオブジェクトの選択では `materializedView` / `materializedViews` を
+  使用します。これらのプロパティを参照する独自の式や HTML テンプレートも更新してください。
+- HTML 出力は `materializedviews.html`、`materializedviewlogs.html`、
+  `materializedviews/`、`materializedviewlogs/` を使用します。文書を再生成し、
+  外部リンクを更新してください。翻訳キーも正式名を使用します。
+- Excel とスロークエリのスキーマオブジェクト種別、およびスキーマドリフト診断は `MVIEW` から
+  `MATERIALIZED_VIEW` に変わります。これらの出力の利用側も更新してください。
+
+DB が定める `ALL_MVIEWS`、`MVIEW_NAME`、`DBMS_MVIEW` などの識別子・API は
+変更しません。生成する DB SQL はネイティブの構文を維持します。
+
 ## GradleのJSON整形 {#gradle-json-formatting}
 
 `ConvertDataTask`、`GenerateHtmlDocsTask`、`UpdateDictionariesTask`では、

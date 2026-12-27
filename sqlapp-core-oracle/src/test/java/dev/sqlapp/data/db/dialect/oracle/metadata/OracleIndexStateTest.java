@@ -111,8 +111,8 @@ class OracleIndexStateTest {
 		assertInstanceOf(Oracle11gIndexReader.class,
 				new Oracle12cTableReader(DialectHolder.oracle12cDialect).newIndexReader());
 		assertInstanceOf(Oracle11gIndexReader.class,
-				new OracleMviewReader(DialectHolder.oracle12cDialect).newIndexReader());
+				new OracleMaterializedViewReader(DialectHolder.oracle12cDialect).newIndexReader());
 		assertEquals(OracleIndexReader.class,
-				new OracleMviewReader(DialectHolder.oracle10gDialect).newIndexReader().getClass());
+				new OracleMaterializedViewReader(DialectHolder.oracle10gDialect).newIndexReader().getClass());
 	}
 }

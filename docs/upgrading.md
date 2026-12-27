@@ -8,6 +8,33 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Materialized view naming
+
+The shared model now uses `MaterializedView` and `MaterializedViewLog` instead
+of `Mview` and `MviewLog`. Rename collections, getter/property interfaces,
+metadata readers, SQL factories and their overrides consistently; for example,
+`Schema.getMviews()` becomes `Schema.getMaterializedViews()` and
+`Schema.getMviewLogs()` becomes `Schema.getMaterializedViewLogs()`.
+
+- Replace `ObjectType.MView` with `ObjectType.MaterializedView`, and enum
+  constants `MVIEW`, `MVIEWS`, `MVIEW_LOG` and `MVIEW_LOGS` with
+  `MATERIALIZED_VIEW`, `MATERIALIZED_VIEWS`, `MATERIALIZED_VIEW_LOG` and
+  `MATERIALIZED_VIEW_LOGS`.
+- In Schema XML, rename elements `mview`, `mviews`, `mviewLog` and `mviewLogs`
+  to `materializedView`, `materializedViews`, `materializedViewLog` and
+  `materializedViewLogs`. Re-export existing schemas or migrate element names
+  before loading them. Old names have no compatibility aliases.
+- Use `materializedView` / `materializedViews` in schema object selection.
+  Update custom expressions and HTML templates that access these properties.
+- HTML output uses `materializedviews.html`, `materializedviewlogs.html`,
+  `materializedviews/` and `materializedviewlogs/`. Regenerate documentation
+  and update external links. Translation keys use the full names as well.
+- Excel object types, slow-query schema object types and schema drift diagnostics use `MATERIALIZED_VIEW`
+  instead of `MVIEW`; update consumers of these outputs.
+
+Database-owned catalog identifiers and APIs such as `ALL_MVIEWS`, `MVIEW_NAME`
+and `DBMS_MVIEW` are unchanged. Generated database SQL keeps its native syntax.
+
 ## Gradle JSON formatting
 
 `ConvertDataTask`, `GenerateHtmlDocsTask` and `UpdateDictionariesTask` replace

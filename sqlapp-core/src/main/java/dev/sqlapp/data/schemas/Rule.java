@@ -175,7 +175,7 @@ public final class Rule extends AbstractSchemaObject<Rule>
 			found = schema.getViews().get(table.getName());
 		}
 		if (found == null) {
-			found = schema.getMviews().get(table.getName());
+			found = schema.getMaterializedViews().get(table.getName());
 		}
 		// A relation that is not in the schema keeps its name.
 		return found == null ? table : found;

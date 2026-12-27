@@ -2638,35 +2638,35 @@ public enum SchemaObjectProperties implements SchemaModelProperty {
 			return null;
 		}
 	},
-	MVIEWS {
+	MATERIALIZED_VIEWS {
 		@Override
 		public final Class<?> getPropertyClass() {
-			return MviewsProperty.class;
+			return MaterializedViewsProperty.class;
 		}
 
 		@Override
-		public final Class<MviewsGetter> getGetterPropertyClass() {
-			return MviewsGetter.class;
+		public final Class<MaterializedViewsGetter> getGetterPropertyClass() {
+			return MaterializedViewsGetter.class;
 		}
 
 		@Override
-		public Class<MviewCollection> getValueClass() {
-			return MviewCollection.class;
+		public Class<MaterializedViewCollection> getValueClass() {
+			return MaterializedViewCollection.class;
 		}
 
 		@Override
-		public MviewCollection getDefaultValue() {
+		public MaterializedViewCollection getDefaultValue() {
 			return this.getValueClass().cast(super.getDefaultValue());
 		}
 
 		@Override
 		public boolean isInstanceof(final Object obj) {
-			return obj instanceof MviewsProperty;
+			return obj instanceof MaterializedViewsProperty;
 		}
 
 		@Override
 		public boolean isGetterInstanceof(final Object obj) {
-			return obj instanceof MviewsGetter;
+			return obj instanceof MaterializedViewsGetter;
 		}
 
 		@Override
@@ -2675,9 +2675,9 @@ public enum SchemaObjectProperties implements SchemaModelProperty {
 		}
 
 		@Override
-		public MviewCollection getValue(final Object obj) {
+		public MaterializedViewCollection getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
-				return ((MviewsGetter) obj).getMviews();
+				return ((MaterializedViewsGetter) obj).getMaterializedViews();
 			}
 			return null;
 		}
@@ -2770,35 +2770,35 @@ public enum SchemaObjectProperties implements SchemaModelProperty {
 			return null;
 		}
 	},
-	MVIEW_LOGS {
+	MATERIALIZED_VIEW_LOGS {
 		@Override
 		public final Class<?> getPropertyClass() {
-			return MviewLogsProperty.class;
+			return MaterializedViewLogsProperty.class;
 		}
 
 		@Override
-		public final Class<MviewLogsGetter> getGetterPropertyClass() {
-			return MviewLogsGetter.class;
+		public final Class<MaterializedViewLogsGetter> getGetterPropertyClass() {
+			return MaterializedViewLogsGetter.class;
 		}
 
 		@Override
-		public Class<MviewLogCollection> getValueClass() {
-			return MviewLogCollection.class;
+		public Class<MaterializedViewLogCollection> getValueClass() {
+			return MaterializedViewLogCollection.class;
 		}
 
 		@Override
-		public MviewLogCollection getDefaultValue() {
+		public MaterializedViewLogCollection getDefaultValue() {
 			return this.getValueClass().cast(super.getDefaultValue());
 		}
 
 		@Override
 		public boolean isInstanceof(final Object obj) {
-			return obj instanceof MviewLogsProperty;
+			return obj instanceof MaterializedViewLogsProperty;
 		}
 
 		@Override
 		public boolean isGetterInstanceof(final Object obj) {
-			return obj instanceof MviewLogsGetter;
+			return obj instanceof MaterializedViewLogsGetter;
 		}
 
 		@Override
@@ -2807,9 +2807,9 @@ public enum SchemaObjectProperties implements SchemaModelProperty {
 		}
 
 		@Override
-		public MviewLogCollection getValue(final Object obj) {
+		public MaterializedViewLogCollection getValue(final Object obj) {
 			if (isGetterInstanceof(obj)) {
-				return ((MviewLogsGetter) obj).getMviewLogs();
+				return ((MaterializedViewLogsGetter) obj).getMaterializedViewLogs();
 			}
 			return null;
 		}

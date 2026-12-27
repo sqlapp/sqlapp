@@ -26,7 +26,7 @@ import dev.sqlapp.data.db.dialect.oceanbase.mysql.bulk.OceanBaseMySqlSetBasedMig
 import dev.sqlapp.data.db.slowquery.SlowQueryReadOptions;
 import dev.sqlapp.data.db.slowquery.SlowQuerySource;
 import dev.sqlapp.data.db.sql.SqlType;
-import dev.sqlapp.data.schemas.Mview;
+import dev.sqlapp.data.schemas.MaterializedView;
 import dev.sqlapp.data.schemas.ObjectPrivilege;
 import dev.sqlapp.data.schemas.Role;
 import dev.sqlapp.data.schemas.RoleMember;
@@ -207,13 +207,13 @@ class OceanBaseMySqlExtendedFeaturesTest {
 			execute(connection, "CREATE MATERIALIZED VIEW ob_mv_src REFRESH COMPLETE ON DEMAND AS "
 					+ "SELECT grp, SUM(amt) AS total_amt FROM ob_mv_base GROUP BY grp");
 
-			var mviewReader = dialect.getCatalogReader().getSchemaReader().getMviewReader();
-			assertNotNull(mviewReader);
-			mviewReader.setSchemaName(database);
-			mviewReader.setObjectName("ob_mv_src");
-			var read = mviewReader.getAllFull(connection);
+			var materializedViewReader = dialect.getCatalogReader().getSchemaReader().getMaterializedViewReader();
+			assertNotNull(materializedViewReader);
+			materializedViewReader.setSchemaName(database);
+			materializedViewReader.setObjectName("ob_mv_src");
+			var read = materializedViewReader.getAllFull(connection);
 			assertEquals(1, read.size(), read.toString());
-			var mv = assertInstanceOf(Mview.class, read.getFirst());
+			var mv = assertInstanceOf(MaterializedView.class, read.getFirst());
 			assertEquals("ob_mv_src", mv.getName());
 			assertFalse(mv.getStatement().isEmpty());
 

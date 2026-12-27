@@ -22,25 +22,25 @@ class Db2I75MqtTest {
 	@Test
 	void buildsCompleteCreateFromQueryOptionsAndColumns() throws Exception {
 		var dialect = new Db2I75();
-		var reader = dialect.getCatalogReader().getSchemaReader().getMviewReader();
+		var reader = dialect.getCatalogReader().getSchemaReader().getMaterializedViewReader();
 		reader.setSchemaName("APP");
-		var mview = (Mview) reader.getAllFull(connection("normal")).get(0);
-		String definition = String.join("\n", mview.getDefinition());
+		var materializedView = (MaterializedView) reader.getAllFull(connection("normal")).get(0);
+		String definition = String.join("\n", materializedView.getDefinition());
 		assertEquals(
 				"CREATE TABLE \"APP\".\"MQ\" (\"K\", \"TOTAL\") AS (SELECT K, SUM(V) FROM APP.T GROUP BY K)"
 						+ " DATA INITIALLY DEFERRED REFRESH DEFERRED DISABLE QUERY OPTIMIZATION MAINTAINED BY USER",
 				definition);
-		assertEquals("CS", mview.getSpecifics().get("DB2_HOST_MQT_ISOLATION"));
-		assertNull(mview.getSpecifics().get("DB2_HOST_TMP_MQT_QUERY"));
-		mview = SchemaUtils.readXml(new java.io.StringReader(mview.asXml()));
-		var sql = dialect.createSqlFactoryRegistry().createSql(mview, SqlType.CREATE).stream()
+		assertEquals("CS", materializedView.getSpecifics().get("DB2_HOST_MQT_ISOLATION"));
+		assertNull(materializedView.getSpecifics().get("DB2_HOST_TMP_MQT_QUERY"));
+		materializedView = SchemaUtils.readXml(new java.io.StringReader(materializedView.asXml()));
+		var sql = dialect.createSqlFactoryRegistry().createSql(materializedView, SqlType.CREATE).stream()
 				.map(op -> op.getSqlText()).toList();
 		assertTrue(sql.contains(definition), sql.toString());
 	}
 
 	@Test
 	void unknownOptionsFail() {
-		var reader = new Db2I75().getCatalogReader().getSchemaReader().getMviewReader();
+		var reader = new Db2I75().getCatalogReader().getSchemaReader().getMaterializedViewReader();
 		assertThrows(RuntimeException.class, () -> reader.getAllFull(connection("immediate")));
 	}
 
@@ -63,7 +63,7 @@ class Db2I75MqtTest {
 		return proxy(PreparedStatement.class, (p, m, a) -> {
 			if (!m.getName().equals("executeQuery"))
 				return fallback(m.getReturnType());
-			if (sql.contains("host:mviews"))
+			if (sql.contains("host:materializedViews"))
 				return rows(List.of(row("SCHEMA_NAME", "APP", "TABLE_NAME", "MQ", "REMARKS", null, "MQT_TEXT",
 						"SELECT K, SUM(V) FROM APP.T GROUP BY K", "TEXT_KIND", "Q", "SQL_PATH", null, "REFRESH",
 						mode.equals("immediate") ? "IMMEDIATE" : "DEFERRED", "ENABLE_FLAG", "NO", "MAINTENANCE", "USER",

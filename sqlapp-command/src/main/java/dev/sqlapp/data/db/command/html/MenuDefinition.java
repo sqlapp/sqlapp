@@ -39,8 +39,8 @@ import dev.sqlapp.data.schemas.Event;
 import dev.sqlapp.data.schemas.ExternalTable;
 import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Mask;
-import dev.sqlapp.data.schemas.Mview;
-import dev.sqlapp.data.schemas.MviewLog;
+import dev.sqlapp.data.schemas.MaterializedView;
+import dev.sqlapp.data.schemas.MaterializedViewLog;
 import dev.sqlapp.data.schemas.ObjectPrivilege;
 import dev.sqlapp.data.schemas.Operator;
 import dev.sqlapp.data.schemas.OperatorClass;
@@ -305,17 +305,17 @@ public enum MenuDefinition {
 			return MenuDefinition.Schemas;
 		}
 	},
-	Mviews() {
+	MaterializedViews() {
 		@Override
 		public boolean hasData(Catalog catalog) {
-			List<Mview> list = getDatas(catalog);
+			List<MaterializedView> list = getDatas(catalog);
 			return list.size() > 0;
 		}
 
 		@SuppressWarnings("unchecked")
 		@Override
 		public <S> List<S> getDatas(Catalog catalog) {
-			List<Table> list = getSchemaObjectList(catalog, s -> s.getMviews().stream());
+			List<Table> list = getSchemaObjectList(catalog, s -> s.getMaterializedViews().stream());
 			return (List<S>) list;
 		}
 
@@ -329,17 +329,17 @@ public enum MenuDefinition {
 			return MenuDefinition.Schemas;
 		}
 	},
-	MviewLogs() {
+	MaterializedViewLogs() {
 		@Override
 		public boolean hasData(Catalog catalog) {
-			List<MviewLog> list = getDatas(catalog);
+			List<MaterializedViewLog> list = getDatas(catalog);
 			return list.size() > 0;
 		}
 
 		@SuppressWarnings("unchecked")
 		@Override
 		public <S> List<S> getDatas(Catalog catalog) {
-			List<MviewLog> list = getSchemaObjectList(catalog, s -> s.getMviewLogs().stream());
+			List<MaterializedViewLog> list = getSchemaObjectList(catalog, s -> s.getMaterializedViewLogs().stream());
 			return (List<S>) list;
 		}
 

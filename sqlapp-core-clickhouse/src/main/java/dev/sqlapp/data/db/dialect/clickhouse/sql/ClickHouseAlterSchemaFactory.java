@@ -17,7 +17,7 @@ import dev.sqlapp.data.schemas.*;
  * Composes existing object ALTER generators without guessing dependency order.
  */
 public class ClickHouseAlterSchemaFactory extends SimpleSqlFactory<Schema, ClickHouseSqlBuilder> {
-	private static final List<String> COLLECTIONS = List.of("functions", "tables", "views", "mviews", "projections");
+	private static final List<String> COLLECTIONS = List.of("functions", "tables", "views", "materializedViews", "projections");
 
 	@Override
 	public List<SqlOperation> createSql(Schema schema) {

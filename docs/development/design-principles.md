@@ -93,6 +93,11 @@ is to convert whenever a reasonable value exists rather than reject input.
   (2026-11)
 - When migrating a value that exceeds the target type's maximum precision (for
   example `DATETIME2`), round it to the maximum precision. (2026-11)
+- Use `MaterializedView` and `MaterializedViewLog` consistently in the shared
+  model, public APIs, Schema XML and generated documentation. These are common
+  concepts across multiple databases; keep database-owned catalog and API names
+  in their native form. (2026-12)
+
 - The Schema model is not `java.io.Serializable`. Schema XML is its persistence
   format and `clone()` its copy mechanism; sqlapp offers no helper that
   deserializes without an `ObjectInputFilter`. (2026-12)

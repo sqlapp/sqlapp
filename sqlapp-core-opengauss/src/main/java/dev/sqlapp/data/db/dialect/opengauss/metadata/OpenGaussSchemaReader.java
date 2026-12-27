@@ -9,7 +9,7 @@ import dev.sqlapp.data.db.dialect.postgres.PostgresSchemaObjects;
 import dev.sqlapp.data.db.dialect.postgres.metadata.Postgres92SchemaReader;
 import dev.sqlapp.data.db.metadata.DomainReader;
 import dev.sqlapp.data.db.metadata.FunctionReader;
-import dev.sqlapp.data.db.metadata.MviewReader;
+import dev.sqlapp.data.db.metadata.MaterializedViewReader;
 import dev.sqlapp.data.db.metadata.PackageBodyReader;
 import dev.sqlapp.data.db.metadata.PackageReader;
 import dev.sqlapp.data.db.metadata.SynonymReader;
@@ -48,8 +48,8 @@ public class OpenGaussSchemaReader extends Postgres92SchemaReader {
 	}
 
 	@Override
-	protected MviewReader newMviewReader() {
-		return new OpenGaussMviewReader(this.getDialect());
+	protected MaterializedViewReader newMaterializedViewReader() {
+		return new OpenGaussMaterializedViewReader(this.getDialect());
 	}
 
 	@Override

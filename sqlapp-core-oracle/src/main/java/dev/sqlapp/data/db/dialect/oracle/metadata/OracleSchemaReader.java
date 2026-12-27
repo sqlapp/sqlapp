@@ -34,8 +34,8 @@ import dev.sqlapp.data.db.metadata.EventReader;
 import dev.sqlapp.data.db.metadata.ExternalTableReader;
 import dev.sqlapp.data.db.metadata.FunctionReader;
 import dev.sqlapp.data.db.metadata.MaskReader;
-import dev.sqlapp.data.db.metadata.MviewLogReader;
-import dev.sqlapp.data.db.metadata.MviewReader;
+import dev.sqlapp.data.db.metadata.MaterializedViewLogReader;
+import dev.sqlapp.data.db.metadata.MaterializedViewReader;
 import dev.sqlapp.data.db.metadata.OperatorClassReader;
 import dev.sqlapp.data.db.metadata.OperatorReader;
 import dev.sqlapp.data.db.metadata.PackageBodyReader;
@@ -119,8 +119,8 @@ public class OracleSchemaReader extends SchemaReader {
 	}
 
 	@Override
-	protected MviewReader newMviewReader() {
-		return new OracleMviewReader(this.getDialect());
+	protected MaterializedViewReader newMaterializedViewReader() {
+		return new OracleMaterializedViewReader(this.getDialect());
 	}
 
 	@Override
@@ -199,8 +199,8 @@ public class OracleSchemaReader extends SchemaReader {
 	}
 
 	@Override
-	protected MviewLogReader newMviewLogReader() {
-		return new OracleMviewLogReader(this.getDialect());
+	protected MaterializedViewLogReader newMaterializedViewLogReader() {
+		return new OracleMaterializedViewLogReader(this.getDialect());
 	}
 
 	@Override

@@ -70,8 +70,8 @@ class Db2ViewRecreationTest {
 
 	@Test
 	void viewAndMqtDefinitionsRemainOrderedSeparateOperations() throws Exception {
-		for (Table object : List.of(new View("V").setSchemaName("APP"), new Mview("MQ").setSchemaName("APP"))) {
-			String first = object instanceof Mview
+		for (Table object : List.of(new View("V").setSchemaName("APP"), new MaterializedView("MQ").setSchemaName("APP"))) {
+			String first = object instanceof MaterializedView
 					? "CREATE TABLE APP.MQ AS (SELECT ID FROM T) DATA INITIALLY DEFERRED REFRESH DEFERRED"
 					: "CREATE VIEW APP.V AS SELECT ID FROM T";
 			object.setDefinition("--#SET TERMINATOR @\n" + first + "@");

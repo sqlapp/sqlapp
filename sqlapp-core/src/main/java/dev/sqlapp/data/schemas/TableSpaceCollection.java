@@ -81,8 +81,8 @@ public final class TableSpaceCollection extends AbstractNamedObjectCollection<Ta
 		}
 		this.getParent().getSchemas().forEach(s -> {
 			s.getTables().validate();
-			s.getMviews().validate();
-			s.getMviewLogs().validate();
+			s.getMaterializedViews().validate();
+			s.getMaterializedViewLogs().validate();
 		});
 	}
 

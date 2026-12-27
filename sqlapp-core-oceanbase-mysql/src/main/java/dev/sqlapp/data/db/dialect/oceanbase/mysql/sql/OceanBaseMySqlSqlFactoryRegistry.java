@@ -23,7 +23,7 @@ import dev.sqlapp.data.db.sql.AbstractSqlFactory;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.ColumnPrivilege;
-import dev.sqlapp.data.schemas.Mview;
+import dev.sqlapp.data.schemas.MaterializedView;
 import dev.sqlapp.data.schemas.ObjectPrivilege;
 import dev.sqlapp.data.schemas.Role;
 import dev.sqlapp.data.schemas.RoleMember;
@@ -68,7 +68,7 @@ public class OceanBaseMySqlSqlFactoryRegistry extends MySql565SqlFactoryRegistry
 		registerSqlFactory(Sequence.class, SqlType.CREATE, OceanBaseMySqlCreateSequenceFactory.class);
 		registerSqlFactory(Sequence.class, SqlType.ALTER, OceanBaseMySqlAlterSequenceFactory.class);
 		registerSqlFactory(Sequence.class, SqlType.SEQUENCE_NEXT_VALUES, OceanBaseMySqlSequenceNextValuesFactory.class);
-		registerSqlFactory(Mview.class, SqlType.CREATE, OceanBaseMySqlCreateMviewFactory.class);
+		registerSqlFactory(MaterializedView.class, SqlType.CREATE, OceanBaseMySqlCreateMaterializedViewFactory.class);
 		registerSqlFactory(Table.class, SqlType.CREATE, OceanBaseMySqlCreateTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.ALTER, OceanBaseMySqlAlterTableFactory.class);
 		if (!(getDialect() instanceof OceanBaseMySql43)) {

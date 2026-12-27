@@ -51,8 +51,8 @@ import dev.sqlapp.data.schemas.properties.object.EventsProperty;
 import dev.sqlapp.data.schemas.properties.object.ExternalTablesProperty;
 import dev.sqlapp.data.schemas.properties.object.FunctionsProperty;
 import dev.sqlapp.data.schemas.properties.object.MasksProperty;
-import dev.sqlapp.data.schemas.properties.object.MviewLogsProperty;
-import dev.sqlapp.data.schemas.properties.object.MviewsProperty;
+import dev.sqlapp.data.schemas.properties.object.MaterializedViewLogsProperty;
+import dev.sqlapp.data.schemas.properties.object.MaterializedViewsProperty;
 import dev.sqlapp.data.schemas.properties.object.OperatorClassesProperty;
 import dev.sqlapp.data.schemas.properties.object.OperatorsProperty;
 import dev.sqlapp.data.schemas.properties.object.PackageBodiesProperty;
@@ -84,8 +84,8 @@ public final class Schema extends AbstractNamedObject<Schema>
 		implements ProductProperties<Schema>, CharacterSemanticsProperty<Schema>, CollationProperty<Schema>,
 		CharacterSetProperty<Schema>, Sortable<DbObject<?>>, HasParent<SchemaCollection>, Mergeable<Schema>,
 		RowIteratorHandlerProperty<Schema>, dev.sqlapp.data.schemas.properties.object.ProjectionsProperty<Schema>,
-		TablesProperty<Schema>, ViewsProperty<Schema>, MviewsProperty<Schema>, ExternalTablesProperty<Schema>,
-		MviewLogsProperty<Schema>, MasksProperty<Schema>, ProceduresProperty<Schema>, FunctionsProperty<Schema>,
+		TablesProperty<Schema>, ViewsProperty<Schema>, MaterializedViewsProperty<Schema>, ExternalTablesProperty<Schema>,
+		MaterializedViewLogsProperty<Schema>, MasksProperty<Schema>, ProceduresProperty<Schema>, FunctionsProperty<Schema>,
 		PackagesProperty<Schema>, PackageBodiesProperty<Schema>, TriggersProperty<Schema>, SequencesProperty<Schema>,
 		DbLinksProperty<Schema>, TableLinksProperty<Schema>, SynonymsProperty<Schema>, DomainsProperty<Schema>,
 		TypesProperty<Schema>, TypeBodiesProperty<Schema>, RulesProperty<Schema>, ConstantsProperty<Schema>,
@@ -104,11 +104,11 @@ public final class Schema extends AbstractNamedObject<Schema>
 	/** ビューのコレクション */
 	private ViewCollection views = new ViewCollection(this);
 	/** マテリアライズドビューのコレクション */
-	private MviewCollection mviews = new MviewCollection(this);
+	private MaterializedViewCollection materializedViews = new MaterializedViewCollection(this);
 	/** 外部テーブルのコレクション */
 	private ExternalTableCollection externalTables = new ExternalTableCollection(this);
 	/** マテビューログのコレクション */
-	private MviewLogCollection mviewLogs = new MviewLogCollection(this);
+	private MaterializedViewLogCollection materializedViewLogs = new MaterializedViewLogCollection(this);
 	/** Mask Collection */
 	private MaskCollection masks = new MaskCollection(this);
 	/** プロシージャのコレクション */
@@ -267,8 +267,8 @@ public final class Schema extends AbstractNamedObject<Schema>
 	 * 
 	 */
 	@Override
-	public MviewCollection getMviews() {
-		return mviews;
+	public MaterializedViewCollection getMaterializedViews() {
+		return materializedViews;
 	}
 
 	/**
@@ -294,8 +294,8 @@ public final class Schema extends AbstractNamedObject<Schema>
 	}
 
 	@Override
-	public MviewLogCollection getMviewLogs() {
-		return mviewLogs;
+	public MaterializedViewLogCollection getMaterializedViewLogs() {
+		return materializedViewLogs;
 	}
 
 	@Override
@@ -811,15 +811,15 @@ public final class Schema extends AbstractNamedObject<Schema>
 		return this;
 	}
 
-	protected Schema setMviews(MviewCollection mviews) {
-		this.mviews = mviews;
-		setSchema(mviews);
+	protected Schema setMaterializedViews(MaterializedViewCollection materializedViews) {
+		this.materializedViews = materializedViews;
+		setSchema(materializedViews);
 		return this;
 	}
 
-	public Schema setMviewLogs(MviewLogCollection mviewLogs) {
-		this.mviewLogs = mviewLogs;
-		setSchema(mviews);
+	public Schema setMaterializedViewLogs(MaterializedViewLogCollection materializedViewLogs) {
+		this.materializedViewLogs = materializedViewLogs;
+		setSchema(materializedViews);
 		return this;
 	}
 
@@ -1065,7 +1065,7 @@ public final class Schema extends AbstractNamedObject<Schema>
 		if (table != null) {
 			return table;
 		}
-		table = this.getMviews().get(name);
+		table = this.getMaterializedViews().get(name);
 		if (table != null) {
 			return table;
 		}
@@ -1113,7 +1113,7 @@ public final class Schema extends AbstractNamedObject<Schema>
 	public Schema setRowIteratorHandler(RowIteratorHandler rowIteratorHandler) {
 		getTables().setRowIteratorHandler(rowIteratorHandler);
 		getViews().setRowIteratorHandler(rowIteratorHandler);
-		getMviews().setRowIteratorHandler(rowIteratorHandler);
+		getMaterializedViews().setRowIteratorHandler(rowIteratorHandler);
 		return this;
 	}
 

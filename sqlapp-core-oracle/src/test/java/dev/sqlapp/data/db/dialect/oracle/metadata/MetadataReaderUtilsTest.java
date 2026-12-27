@@ -33,7 +33,7 @@ import dev.sqlapp.data.db.metadata.MetadataReaderUtils;
 import dev.sqlapp.data.schemas.Assembly;
 import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint;
-import dev.sqlapp.data.schemas.Mview;
+import dev.sqlapp.data.schemas.MaterializedView;
 import dev.sqlapp.data.schemas.Package;
 import dev.sqlapp.data.schemas.PackageBody;
 import dev.sqlapp.data.schemas.Schema;
@@ -56,8 +56,8 @@ public class MetadataReaderUtilsTest {
 				.getMetaClass(dialect.getCatalogReader().getSchemaReader().getTableReader().getClass()));
 		assertEquals(View.class, MetadataReaderUtils
 				.getMetaClass(dialect.getCatalogReader().getSchemaReader().getViewReader().getClass()));
-		assertEquals(Mview.class, MetadataReaderUtils
-				.getMetaClass(dialect.getCatalogReader().getSchemaReader().getMviewReader().getClass()));
+		assertEquals(MaterializedView.class, MetadataReaderUtils
+				.getMetaClass(dialect.getCatalogReader().getSchemaReader().getMaterializedViewReader().getClass()));
 	}
 
 	@Test
@@ -65,7 +65,7 @@ public class MetadataReaderUtilsTest {
 		Dialect dialect = DialectResolver.getInstance().getDialect("oracle", 11, 0);
 		Set<Class<?>> types = MetadataReaderUtils.supportedSchemaTypes(dialect.getCatalogReader());
 		System.out.println(types);
-		assertTrue(types.contains(Mview.class));
+		assertTrue(types.contains(MaterializedView.class));
 		assertTrue(types.contains(View.class));
 		assertTrue(types.contains(Package.class));
 		assertTrue(types.contains(PackageBody.class));

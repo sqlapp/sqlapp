@@ -21,7 +21,7 @@ package dev.sqlapp.data.db.dialect.oracle.sql;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.sql.SqlType;
-import dev.sqlapp.data.schemas.MviewLog;
+import dev.sqlapp.data.schemas.MaterializedViewLog;
 
 public class Oracle11gR2OperationFactoryRegistry extends Oracle11gSqlFactoryRegistry {
 
@@ -32,6 +32,6 @@ public class Oracle11gR2OperationFactoryRegistry extends Oracle11gSqlFactoryRegi
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
-		registerSqlFactory(MviewLog.class, SqlType.CREATE, Oracle11gR2CreateMviewLogFactory.class);
+		registerSqlFactory(MaterializedViewLog.class, SqlType.CREATE, Oracle11gR2CreateMaterializedViewLogFactory.class);
 	}
 }

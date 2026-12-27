@@ -32,9 +32,9 @@ public class SchemaTest extends AbstractDbObjectTest<Schema> {
 		schema.setProductMinorVersion(0);
 		schema.getTables().add(TableTest.getTable("TableA"));
 		schema.getViews().add(ViewTest.getView("ViewA"));
-		schema.getMviews().add(MviewTest.getMview("MViewA"));
+		schema.getMaterializedViews().add(MaterializedViewTest.getMaterializedView("MaterializedViewA"));
 		schema.getExternalTables().add(ExternalTableTest.getExternalTable("ExternalTableA"));
-		schema.getMviewLogs().add(MviewLogTest.getMviewLog("MviewLogName"));
+		schema.getMaterializedViewLogs().add(MaterializedViewLogTest.getMaterializedViewLog("MaterializedViewLogName"));
 		schema.getOperators().add(OperatorTest.getOperator("VARCHAR"));
 		schema.getOperatorClasses().add(OperatorClassTest.getOperatorClass("operatorClassA"));
 		//

@@ -47,7 +47,7 @@ paths and by the concrete unsupported scope, not by the number of constructs add
 | --- | --- |
 | Version resolution | `OracleDialectResolver` has branches from old versions up to 26ai. The existing `23.26` boundary for 26ai is kept. |
 | Tables, columns, constraints, indexes | Dedicated readers and SQL factories exist. Checked the 11g/12c/23ai difference readers and the bulk completion of indexes and partitions. This confirms existence; it does not establish parity for every option. |
-| Views, materialized views | Supports duality view completion for 23ai/26ai, CREATE/REFRESH and basic settings for mviews, and keeping complete DDL from 10g on. Structured editing of advanced settings and real-database verification remain. |
+| Views, materialized views | Supports duality view completion for 23ai/26ai, CREATE/REFRESH and basic settings for materializedViews, and keeping complete DDL from 10g on. Structured editing of advanced settings and real-database verification remain. |
 | Sequences | Uses the common Schema model, with separate queries for scale/session from 18c on. Existing unit tests. |
 | Functions, procedures | On the path that, as in PostgreSQL, must keep regeneration information, fixed the loss of Oracle argument defaults and headers. |
 | Triggers | PostgreSQL keeps the owning schema and the definition. Fixed the missing schema, lost header, invalid statement-level trigger SQL, missing condition and missing disabled state for Oracle. |

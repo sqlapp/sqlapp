@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 import dev.sqlapp.data.schemas.AbstractSchemaObject;
 import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.Index;
-import dev.sqlapp.data.schemas.Mview;
+import dev.sqlapp.data.schemas.MaterializedView;
 import dev.sqlapp.data.schemas.Partition;
 import dev.sqlapp.data.schemas.Partitioning;
 import dev.sqlapp.data.schemas.PublicSynonym;
@@ -199,7 +199,7 @@ public record SlowQuerySchemaContext(Map<String, TableInfo> tables, List<Stateme
 				schema.getTables().stream().filter(table -> schema.getViews().get(table.getName()) == null)
 						.forEach(this::add);
 				schema.getViews().forEach(this::add);
-				schema.getMviews().forEach(this::add);
+				schema.getMaterializedViews().forEach(this::add);
 				schema.getSynonyms().forEach(this::add);
 			}
 			catalog.getPublicSynonyms().forEach(synonym -> publicSynonyms.put(key(synonym.getName()), synonym));
@@ -346,7 +346,7 @@ public record SlowQuerySchemaContext(Map<String, TableInfo> tables, List<Stateme
 	}
 
 	private static TableInfo info(String name, Table table, BaseTables base) {
-		String type = table instanceof Mview ? "MATERIALIZED_VIEW" : table instanceof View ? "VIEW" : "TABLE";
+		String type = table instanceof MaterializedView ? "MATERIALIZED_VIEW" : table instanceof View ? "VIEW" : "TABLE";
 		UniqueConstraint primaryKey = table.getPrimaryKeyConstraint();
 		List<IndexInfo> indexes = new ArrayList<>();
 		Set<String> indexNames = new LinkedHashSet<>();

@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.dialect.oracle.DialectHolder;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.parameter.ParametersContext;
-import dev.sqlapp.data.schemas.Mview;
+import dev.sqlapp.data.schemas.MaterializedView;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.jdbc.ExResultSet;
@@ -48,7 +48,7 @@ class OracleObjectMetadataBulkTest {
 	@Test
 	void materializedViewDefinitionsUseTwoBulkQueriesAndSurviveXml() throws Exception {
 		AtomicInteger calls = new AtomicInteger();
-		var reader = new Oracle10gMviewReader(DialectHolder.oracle26aiDialect) {
+		var reader = new Oracle10gMaterializedViewReader(DialectHolder.oracle26aiDialect) {
 			@Override
 			protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
 				calls.incrementAndGet();
@@ -68,7 +68,7 @@ class OracleObjectMetadataBulkTest {
 		assertEquals(2, calls.get());
 		assertEquals(25, views.size());
 		for (var view : views) {
-			Mview restored = SchemaUtils.readXml(new java.io.StringReader(view.asXml()));
+			MaterializedView restored = SchemaUtils.readXml(new java.io.StringReader(view.asXml()));
 			assertEquals(ddl(view.getName()), DialectHolder.oracle26aiDialect.createSqlFactoryRegistry()
 					.createSql(restored, SqlType.CREATE).get(0).getSqlText());
 		}
@@ -76,18 +76,18 @@ class OracleObjectMetadataBulkTest {
 
 	@Test
 	void catalogMetadataAndVersionBoundaryArePreserved() throws Exception {
-		var reader = new Oracle10gMviewReader(DialectHolder.oracle10gDialect);
+		var reader = new Oracle10gMaterializedViewReader(DialectHolder.oracle10gDialect);
 		assertTrue(reader.createTable(row(Map.of("OWNER", "APP", "MVIEW_NAME", "MV", "QUERY", "SELECT 1 FROM DUAL")))
 				.getDefinition().isEmpty());
-		assertEquals(OracleMviewReader.class,
-				DialectHolder.defaultDialect.getCatalogReader().getSchemaReader().getMviewReader().getClass());
+		assertEquals(OracleMaterializedViewReader.class,
+				DialectHolder.defaultDialect.getCatalogReader().getSchemaReader().getMaterializedViewReader().getClass());
 		for (var dialect : List.of(DialectHolder.oracle10gDialect, DialectHolder.oracle11gR2Dialect,
 				DialectHolder.oracle19cDialect)) {
-			assertEquals(Oracle10gMviewReader.class,
-					dialect.getCatalogReader().getSchemaReader().getMviewReader().getClass());
+			assertEquals(Oracle10gMaterializedViewReader.class,
+					dialect.getCatalogReader().getSchemaReader().getMaterializedViewReader().getClass());
 		}
 		for (var dialect : List.of(DialectHolder.oracle23aiDialect, DialectHolder.oracle26aiDialect)) {
-			var current = (Oracle23aiMviewReader) dialect.getCatalogReader().getSchemaReader().getMviewReader();
+			var current = (Oracle23aiMaterializedViewReader) dialect.getCatalogReader().getSchemaReader().getMaterializedViewReader();
 			assertEquals(Oracle23aiColumnReader.class, current.newColumnReader().getClass());
 			assertEquals(Oracle23aiIndexReader.class, current.newIndexReader().getClass());
 		}

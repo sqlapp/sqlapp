@@ -29,8 +29,8 @@ import dev.sqlapp.data.schemas.Domain;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint;
 import dev.sqlapp.data.schemas.Function;
 import dev.sqlapp.data.schemas.Index;
-import dev.sqlapp.data.schemas.Mview;
-import dev.sqlapp.data.schemas.MviewLog;
+import dev.sqlapp.data.schemas.MaterializedView;
+import dev.sqlapp.data.schemas.MaterializedViewLog;
 import dev.sqlapp.data.schemas.Package;
 import dev.sqlapp.data.schemas.PackageBody;
 import dev.sqlapp.data.schemas.Partitioning;
@@ -133,13 +133,13 @@ public class OracleSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		// TYPE BODY
 		registerSqlFactory(TypeBody.class, SqlType.CREATE, OracleCreateTypeBodyFactory.class);
 		registerSqlFactory(TypeBody.class, SqlType.DROP, OracleDropTypeBodyFactory.class);
-		// Mview
-		registerSqlFactory(Mview.class, SqlType.CREATE, OracleCreateMviewFactory.class);
-		registerSqlFactory(Mview.class, SqlType.REFRESH, OracleRefreshMviewFactory.class);
-		registerSqlFactory(Mview.class, SqlType.DROP, OracleDropMviewFactory.class);
-		// Mview Log
-		registerSqlFactory(MviewLog.class, SqlType.CREATE, OracleCreateMviewLogFactory.class);
-		registerSqlFactory(MviewLog.class, SqlType.DROP, OracleDropMviewLogFactory.class);
+		// MaterializedView
+		registerSqlFactory(MaterializedView.class, SqlType.CREATE, OracleCreateMaterializedViewFactory.class);
+		registerSqlFactory(MaterializedView.class, SqlType.REFRESH, OracleRefreshMaterializedViewFactory.class);
+		registerSqlFactory(MaterializedView.class, SqlType.DROP, OracleDropMaterializedViewFactory.class);
+		// MaterializedView Log
+		registerSqlFactory(MaterializedViewLog.class, SqlType.CREATE, OracleCreateMaterializedViewLogFactory.class);
+		registerSqlFactory(MaterializedViewLog.class, SqlType.DROP, OracleDropMaterializedViewLogFactory.class);
 		// Directory
 		registerSqlFactory(Directory.class, SqlType.CREATE, OracleCreateDirectoryFactory.class);
 	}

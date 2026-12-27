@@ -24,12 +24,12 @@ public class CockroachSchemaReader extends SchemaReader {
 	}
 
 	@Override
-	protected MviewReader newMviewReader() {
-		return new CockroachMviewReader(getDialect());
+	protected MaterializedViewReader newMaterializedViewReader() {
+		return new CockroachMaterializedViewReader(getDialect());
 	}
 
 	@Override
-	protected MviewLogReader newMviewLogReader() {
+	protected MaterializedViewLogReader newMaterializedViewLogReader() {
 		return null;
 	}
 

@@ -23,7 +23,7 @@ import dev.sqlapp.data.db.dialect.opengauss.OpenGauss;
 import dev.sqlapp.data.db.dialect.opengauss.OpenGaussA;
 import dev.sqlapp.data.db.dialect.opengauss.OpenGaussSqlCompatibility;
 import dev.sqlapp.data.db.dialect.opengauss.metadata.OpenGaussIndexReader;
-import dev.sqlapp.data.db.dialect.opengauss.metadata.OpenGaussMviewReader;
+import dev.sqlapp.data.db.dialect.opengauss.metadata.OpenGaussMaterializedViewReader;
 import dev.sqlapp.data.db.dialect.opengauss.metadata.OpenGaussTableReader;
 import dev.sqlapp.data.db.dialect.opengauss.resolver.OpenGaussDialectResolver;
 import dev.sqlapp.data.db.dialect.test.GeneratedKeyCounterAssertions;
@@ -210,10 +210,10 @@ class OpenGaussIntegrationTest {
 				assertEquals(1, ranged.getIndexes().get("ranged_global").getColumns().size());
 				assertEquals("v", original.getTables().get("ustore").getIndexes().get("ustore_covering").getIncludedColumns()
 						.get(0).getName());
-				assertEquals("true", original.getMviews().get("parent_imv").getSpecifics()
-						.get(OpenGaussMviewReader.INCREMENTAL_SPECIFIC));
-				assertNull(original.getMviews().get("parent_mv").getSpecifics()
-						.get(OpenGaussMviewReader.INCREMENTAL_SPECIFIC));
+				assertEquals("true", original.getMaterializedViews().get("parent_imv").getSpecifics()
+						.get(OpenGaussMaterializedViewReader.INCREMENTAL_SPECIFIC));
+				assertNull(original.getMaterializedViews().get("parent_mv").getSpecifics()
+						.get(OpenGaussMaterializedViewReader.INCREMENTAL_SPECIFIC));
 				Schema restored = xml(original);
 				// Offline SQL generation from the XML must not fall back to PostgreSQL 9.2.
 				assertEquals("openGauss", restored.getProductName());
@@ -237,8 +237,8 @@ class OpenGaussIntegrationTest {
 								index.getName());
 					}
 				}
-				for (var view : restored.getMviews()) {
-					assertEquals(view.getSpecifics(), again.getMviews().get(view.getName()).getSpecifics());
+				for (var view : restored.getMaterializedViews()) {
+					assertEquals(view.getSpecifics(), again.getMaterializedViews().get(view.getName()).getSpecifics());
 				}
 				assertEquals(restored.getSequences().get("numbers").toString(),
 						again.getSequences().get("numbers").toString());
@@ -264,7 +264,7 @@ class OpenGaussIntegrationTest {
 		var result = new java.util.ArrayList<String>();
 		schema.getTables().forEach(t -> result.add("table:" + t.getName()));
 		schema.getViews().forEach(t -> result.add("view:" + t.getName()));
-		schema.getMviews().forEach(t -> result.add("mview:" + t.getName()));
+		schema.getMaterializedViews().forEach(t -> result.add("materializedView:" + t.getName()));
 		schema.getSequences().forEach(t -> result.add("sequence:" + t.getName()));
 		schema.getFunctions().forEach(t -> result.add("function:" + t.getName()));
 		result.sort(null);

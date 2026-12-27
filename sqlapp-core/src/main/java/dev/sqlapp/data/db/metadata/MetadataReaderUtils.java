@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.schemas.Catalog;
-import dev.sqlapp.data.schemas.Mview;
+import dev.sqlapp.data.schemas.MaterializedView;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.View;
@@ -171,8 +171,8 @@ public class MetadataReaderUtils {
 		if (reader instanceof ViewReader) {
 			return View.class;
 		}
-		if (reader instanceof MviewReader) {
-			return Mview.class;
+		if (reader instanceof MaterializedViewReader) {
+			return MaterializedView.class;
 		}
 		final Class<?> clazz = reader.getClass();
 		final Class<?> ret = getTypeParameterClass(clazz);
@@ -191,8 +191,8 @@ public class MetadataReaderUtils {
 		if (ViewReader.class.isAssignableFrom(clazz)) {
 			return View.class;
 		}
-		if (MviewReader.class.isAssignableFrom(clazz)) {
-			return Mview.class;
+		if (MaterializedViewReader.class.isAssignableFrom(clazz)) {
+			return MaterializedView.class;
 		}
 		final Class<?> ret = getTypeParameterClass(clazz);
 		if (ret != null) {

@@ -127,9 +127,9 @@ public class CockroachDB extends Postgres110 {
 	}
 
 	/** Generates a materialized view ownership change to an existing named role. */
-	public SqlOperation createMaterializedViewOwnerChangeSql(Mview view, String roleName) {
+	public SqlOperation createMaterializedViewOwnerChangeSql(MaterializedView view, String roleName) {
 		Objects.requireNonNull(view, "view");
-		var target = (Mview) view.clone();
+		var target = (MaterializedView) view.clone();
 		target.setOwnerName(roleName);
 		target.setDialect(this);
 		var operation = createSqlFactoryRegistry().createSql(target, SqlType.ALTER).getFirst();
@@ -151,7 +151,7 @@ public class CockroachDB extends Postgres110 {
 			protected void initializeAllStateSqls() {
 				super.initializeAllStateSqls();
 				for (var type : java.util.List.<Class<?>>of(Schema.class, Index.class, Function.class, Sequence.class,
-						Type.class, View.class, Mview.class))
+						Type.class, View.class, MaterializedView.class))
 					registerSqlFactory(type, State.Modified, SqlType.ALTER);
 			}
 
@@ -164,10 +164,10 @@ public class CockroachDB extends Postgres110 {
 				registerSqlFactory(Schema.class, SqlType.CREATE, CockroachCreateSchemaFactory.class);
 				registerSqlFactory(Schema.class, SqlType.ALTER, CockroachAlterSchemaFactory.class);
 				registerSqlFactory(View.class, SqlType.ALTER, CockroachAlterViewFactory.class);
-				registerSqlFactory(Mview.class, SqlType.CREATE, CockroachCreateMviewFactory.class);
-				registerSqlFactory(Mview.class, SqlType.DROP, CockroachDropMviewFactory.class);
-				registerSqlFactory(Mview.class, SqlType.ALTER, CockroachAlterMviewFactory.class);
-				registerSqlFactory(Mview.class, SqlType.REFRESH, CockroachRefreshMviewFactory.class);
+				registerSqlFactory(MaterializedView.class, SqlType.CREATE, CockroachCreateMaterializedViewFactory.class);
+				registerSqlFactory(MaterializedView.class, SqlType.DROP, CockroachDropMaterializedViewFactory.class);
+				registerSqlFactory(MaterializedView.class, SqlType.ALTER, CockroachAlterMaterializedViewFactory.class);
+				registerSqlFactory(MaterializedView.class, SqlType.REFRESH, CockroachRefreshMaterializedViewFactory.class);
 				for (var type : java.util.List.<Class<?>>of(UniqueConstraint.class, CheckConstraint.class,
 						ForeignKeyConstraint.class))
 					registerSqlFactory(type, SqlType.DROP, CockroachDropConstraintFactory.class);

@@ -159,7 +159,7 @@ class ClickHouseMetadataTest {
 		var catalog = DialectHolder.defaultDialect.getCatalogReader();
 		var schema = catalog.getSchemaReader();
 		assertInstanceOf(ClickHouseSchemaReader.class, schema);
-		assertInstanceOf(ClickHouseMviewReader.class, schema.getMviewReader());
+		assertInstanceOf(ClickHouseMaterializedViewReader.class, schema.getMaterializedViewReader());
 		assertNull(schema.getSequenceReader());
 		assertNull(schema.getTableReader().getUniqueConstraintReader());
 		assertNull(schema.getTableReader().getForeignKeyConstraintReader());

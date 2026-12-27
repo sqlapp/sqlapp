@@ -25,7 +25,7 @@ import java.util.List;
 
 import dev.sqlapp.data.schemas.AbstractNamedObject;
 import dev.sqlapp.data.schemas.AbstractSchemaObject;
-import dev.sqlapp.data.schemas.Mview;
+import dev.sqlapp.data.schemas.MaterializedView;
 import dev.sqlapp.data.schemas.PublicSynonym;
 import dev.sqlapp.data.schemas.TypeBody;
 import dev.sqlapp.util.AbstractSqlBuilder;
@@ -59,7 +59,7 @@ public abstract class AbstractDropNamedObjectFactory<T extends AbstractNamedObje
 	}
 
 	protected void appendName(T obj, S builder) {
-		if (obj instanceof Mview) {
+		if (obj instanceof MaterializedView) {
 			builder.materialized().view();
 		} else if (obj instanceof TypeBody) {
 			builder.type().body();

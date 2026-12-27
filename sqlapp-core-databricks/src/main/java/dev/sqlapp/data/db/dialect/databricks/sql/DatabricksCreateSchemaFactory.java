@@ -17,7 +17,7 @@ public class DatabricksCreateSchemaFactory extends AbstractCreateSchemaFactory<D
 		addCollectionOrder("tables");
 		addCollectionOrder("functions");
 		addCollectionOrder("views");
-		addCollectionOrder("mviews");
+		addCollectionOrder("materializedViews");
 		for (String name : order)
 			addCollectionOrder(name);
 	}

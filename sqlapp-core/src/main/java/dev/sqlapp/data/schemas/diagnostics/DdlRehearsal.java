@@ -414,7 +414,7 @@ public final class DdlRehearsal {
 			final List<Object> result = new ArrayList<>();
 			result.addAll(schema.getTriggers());
 			result.addAll(schema.getViews());
-			result.addAll(schema.getMviews());
+			result.addAll(schema.getMaterializedViews());
 			result.addAll(schema.getTables());
 			result.addAll(schema.getSequences());
 			result.addAll(schema.getSynonyms());
@@ -531,7 +531,7 @@ public final class DdlRehearsal {
 			final List<String> result = new ArrayList<>();
 			schema.getTables().forEach(o -> result.add("TABLE " + schema.getName() + "." + o.getName()));
 			schema.getViews().forEach(o -> result.add("VIEW " + schema.getName() + "." + o.getName()));
-			schema.getMviews().forEach(o -> result.add("MATERIALIZED VIEW " + schema.getName() + "." + o.getName()));
+			schema.getMaterializedViews().forEach(o -> result.add("MATERIALIZED VIEW " + schema.getName() + "." + o.getName()));
 			schema.getSequences().forEach(o -> result.add("SEQUENCE " + schema.getName() + "." + o.getName()));
 			schema.getFunctions().forEach(o -> result.add("FUNCTION " + schema.getName() + "." + o.getName()));
 			schema.getProcedures().forEach(o -> result.add("PROCEDURE " + schema.getName() + "." + o.getName()));

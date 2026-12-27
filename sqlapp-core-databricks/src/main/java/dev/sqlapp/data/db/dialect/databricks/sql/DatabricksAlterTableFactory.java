@@ -130,7 +130,7 @@ public class DatabricksAlterTableFactory extends AbstractAlterTableFactory<Datab
 			throw new IllegalArgumentException("storageManagement conflicts with databricks.table_type");
 		if (type == null)
 			type = legacyType == null ? "MANAGED" : legacyType;
-		if (table instanceof View || table instanceof Mview || !Set.of("MANAGED", "EXTERNAL").contains(type))
+		if (table instanceof View || table instanceof MaterializedView || !Set.of("MANAGED", "EXTERNAL").contains(type))
 			throw new UnsupportedOperationException("ALTER CLUSTER BY supports ordinary Delta tables only");
 		Table checked = after == null ? table.clone().setClustering(Clustering.none()) : table;
 		var validator = new DatabricksCreateTableFactory();

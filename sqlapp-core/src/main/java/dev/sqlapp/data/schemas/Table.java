@@ -279,7 +279,7 @@ public class Table extends AbstractSchemaObject<Table>
 		if (schema != null) {
 			// Resolving the master table binds the log to this table before its old
 			// name stops resolving.
-			schema.getMviewLogs().forEach(MviewLog::getMasterTable);
+			schema.getMaterializedViewLogs().forEach(MaterializedViewLog::getMasterTable);
 		}
 		if (originalName != null) {
 			NamedReferenceRenames.tableRenamed(this, originalName, name);
@@ -1137,7 +1137,7 @@ public class Table extends AbstractSchemaObject<Table>
 	private boolean isTable() {
 		if (this instanceof View) {
 			return false;
-		} else if (this instanceof Mview) {
+		} else if (this instanceof MaterializedView) {
 			return false;
 		}
 		return true;

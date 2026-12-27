@@ -361,7 +361,7 @@ Not covered, or verified only by unit tests:
 
 ## Materialized query tables, sequence values, schema diff and global variables
 
-- Materialized query tables (SYSTABLES.TYPE `M`) are read as `Mview` with
+- Materialized query tables (SYSTABLES.TYPE `M`) are read as `MaterializedView` with
   their columns and indexes. SYSVIEWS.STATEMENT must hold a complete
   `CREATE TABLE ... AS (...)` statement, which is replayed after
   `SET CURRENT SCHEMA`/`SET CURRENT PATH`; any other text fails. DROP uses

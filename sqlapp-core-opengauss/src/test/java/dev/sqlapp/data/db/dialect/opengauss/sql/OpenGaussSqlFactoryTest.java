@@ -8,11 +8,11 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.opengauss.OpenGauss;
 import dev.sqlapp.data.db.dialect.opengauss.metadata.OpenGaussIndexReader;
-import dev.sqlapp.data.db.dialect.opengauss.metadata.OpenGaussMviewReader;
+import dev.sqlapp.data.db.dialect.opengauss.metadata.OpenGaussMaterializedViewReader;
 import dev.sqlapp.data.db.dialect.opengauss.metadata.OpenGaussTableReader;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Index;
-import dev.sqlapp.data.schemas.Mview;
+import dev.sqlapp.data.schemas.MaterializedView;
 import dev.sqlapp.data.schemas.PackageBody;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Synonym;
@@ -87,13 +87,13 @@ class OpenGaussSqlFactoryTest {
 
 	@Test
 	void writesIncrementalMaterializedViews() {
-		Mview view = new Mview("mv");
+		MaterializedView view = new MaterializedView("mv");
 		view.setSchemaName("s");
 		view.setStatement("SELECT 1");
 		assertTrue(create(view).startsWith("CREATE MATERIALIZED VIEW s.mv"), create(view));
-		view.getSpecifics().put(OpenGaussMviewReader.INCREMENTAL_SPECIFIC, "true");
+		view.getSpecifics().put(OpenGaussMaterializedViewReader.INCREMENTAL_SPECIFIC, "true");
 		assertTrue(create(view).startsWith("CREATE INCREMENTAL MATERIALIZED VIEW s.mv"), create(view));
-		view.getSpecifics().put(OpenGaussMviewReader.INCREMENTAL_SPECIFIC, "yes");
+		view.getSpecifics().put(OpenGaussMaterializedViewReader.INCREMENTAL_SPECIFIC, "yes");
 		assertThrows(IllegalArgumentException.class, () -> create(view));
 	}
 

@@ -108,9 +108,9 @@ class ReferenceColumnCollectionXmlReaderHandler
 		} else if (parentObject instanceof ForeignKeyConstraint) {
 			ForeignKeyConstraint fk = (ForeignKeyConstraint) parentObject;
 			return fk.getRelatedColumns();
-		} else if (parentObject instanceof MviewLog) {
-			MviewLog mviewLog = (MviewLog) parentObject;
-			return mviewLog.getColumns();
+		} else if (parentObject instanceof MaterializedViewLog) {
+			MaterializedViewLog materializedViewLog = (MaterializedViewLog) parentObject;
+			return materializedViewLog.getColumns();
 		}
 		return obj;
 	}

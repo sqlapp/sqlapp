@@ -26,7 +26,7 @@ public final class Db2PostgresCapabilityAudit {
 		for (var dialect : List.of(dev.sqlapp.data.db.dialect.db2.DialectHolder.Db2_1215Dialect,
 				dev.sqlapp.data.db.dialect.postgres.DialectHolder.postgreSQL180)) {
 			var schemaReader = dialect.getCatalogReader().getSchemaReader();
-			for (String method : List.of("getTableReader", "getViewReader", "getMviewReader", "getSequenceReader",
+			for (String method : List.of("getTableReader", "getViewReader", "getMaterializedViewReader", "getSequenceReader",
 					"getDomainReader", "getTypeReader", "getFunctionReader", "getProcedureReader", "getTriggerReader",
 					"getPackageReader", "getConstantReader")) {
 				Object reader = schemaReader.getClass().getMethod(method).invoke(schemaReader);

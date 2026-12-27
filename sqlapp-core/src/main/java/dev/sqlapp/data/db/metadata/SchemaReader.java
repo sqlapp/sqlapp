@@ -82,8 +82,8 @@ public abstract class SchemaReader extends AbstractCatalogNamedObjectMetadataRea
 		loadFull(connection, getTypeBodyReader(), schema);
 		loadFull(connection, getTableReader(), schema);
 		loadFull(connection, getViewReader(), schema);
-		loadFull(connection, getMviewReader(), schema);
-		loadFull(connection, getMviewLogReader(), schema);
+		loadFull(connection, getMaterializedViewReader(), schema);
+		loadFull(connection, getMaterializedViewLogReader(), schema);
 		loadFull(connection, getMaskReader(), schema);
 		loadFull(connection, getProjectionReader(), schema);
 		loadFull(connection, getSequenceReader(), schema);
@@ -123,8 +123,8 @@ public abstract class SchemaReader extends AbstractCatalogNamedObjectMetadataRea
 		load(connection, getTypeBodyReader(), schema);
 		load(connection, getTableReader(), schema);
 		load(connection, getViewReader(), schema);
-		load(connection, getMviewReader(), schema);
-		load(connection, getMviewLogReader(), schema);
+		load(connection, getMaterializedViewReader(), schema);
+		load(connection, getMaterializedViewLogReader(), schema);
 		load(connection, getMaskReader(), schema);
 		load(connection, getProjectionReader(), schema);
 		load(connection, getSequenceReader(), schema);
@@ -261,25 +261,25 @@ public abstract class SchemaReader extends AbstractCatalogNamedObjectMetadataRea
 	 * マテリアライズドビュー読み込みクラスを取得します
 	 * 
 	 */
-	public MviewReader getMviewReader() {
-		MviewReader reader = newMviewReader();
+	public MaterializedViewReader getMaterializedViewReader() {
+		MaterializedViewReader reader = newMaterializedViewReader();
 		setReaderParameter(reader);
 		return reader;
 	}
 
-	protected abstract MviewReader newMviewReader();
+	protected abstract MaterializedViewReader newMaterializedViewReader();
 
 	/**
 	 * マテリアライズドビューログ読み込みクラスを取得します
 	 * 
 	 */
-	public MviewLogReader getMviewLogReader() {
-		MviewLogReader reader = newMviewLogReader();
+	public MaterializedViewLogReader getMaterializedViewLogReader() {
+		MaterializedViewLogReader reader = newMaterializedViewLogReader();
 		setReaderParameter(reader);
 		return reader;
 	}
 
-	protected abstract MviewLogReader newMviewLogReader();
+	protected abstract MaterializedViewLogReader newMaterializedViewLogReader();
 
 	/**
 	 * シーケンス読み込みクラスを取得します

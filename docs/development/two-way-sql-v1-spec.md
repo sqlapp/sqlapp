@@ -398,7 +398,7 @@ reduced as above, and unknown parameters are reported explicitly.
   statement, and binary scalars; remove sorting.
 - Remove operator overrides.
 - Nine bundled list binds are not inside a condition on the same variable, among them
-  `typeById.sql` and `mviewDefinitions10g.sql`. For each, prove with a test that callers
+  `typeById.sql` and `materializedViewDefinitions10g.sql`. For each, prove with a test that callers
   never pass an empty value, or choose a guard that keeps the filter. A guard that would
   turn a filtered query into an unrestricted one is wrong.
 

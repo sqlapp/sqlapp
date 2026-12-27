@@ -46,7 +46,7 @@ public class MySqlSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 	}
 
 	/**
-	 * Table,View,Mview以外のSQLコマンドを登録します
+	 * Table,View,MaterializedView以外のSQLコマンドを登録します
 	 */
 	@Override
 	protected void initializeAllSqls() {

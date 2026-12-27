@@ -235,7 +235,7 @@ versions, generated migration artifacts or external databases were changed.
 
 The earlier compilation stall did not recur. Standalone Java 21 compilation of
 all DB2 test sources with annotation processing disabled completed successfully.
-Small probes for heterogeneous Function/Procedure and View/Mview lists also
+Small probes for heterogeneous Function/Procedure and View/MaterializedView lists also
 compiled successfully, so no speculative type-inference source fix was made.
 The original stall's cause remains undetermined.
 

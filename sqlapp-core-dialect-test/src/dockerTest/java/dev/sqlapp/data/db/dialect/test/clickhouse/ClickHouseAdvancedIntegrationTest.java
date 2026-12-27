@@ -744,7 +744,7 @@ class ClickHouseAdvancedIntegrationTest extends ClickHouseDockerTestSupport {
 				statement.execute("INSERT INTO " + database + ".comment_source VALUES (1)");
 				var schema = dialect.readSchema(connection, database);
 				for (Table original : List.of(schema.getViews().get("comment_view"),
-						schema.getMviews().get("comment_stored"), schema.getMviews().get("comment_to"))) {
+						schema.getMaterializedViews().get("comment_stored"), schema.getMaterializedViews().get("comment_to"))) {
 					String uuid;
 					String metadata = "SELECT toString(uuid), comment FROM system.tables WHERE database='" + database
 							+ "' AND name='" + original.getName() + "'";

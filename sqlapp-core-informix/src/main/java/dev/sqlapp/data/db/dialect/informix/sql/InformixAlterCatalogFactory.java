@@ -522,7 +522,7 @@ public class InformixAlterCatalogFactory extends SimpleSqlFactory<Catalog, Infor
 						"column removal or rename requires an explicit rewrite of retained CHECK expressions");
 		}
 		for (Schema schema : catalog.getSchemas()) {
-			if (!schema.getViews().isEmpty() || !schema.getTriggers().isEmpty() || !schema.getMviews().isEmpty()
+			if (!schema.getViews().isEmpty() || !schema.getTriggers().isEmpty() || !schema.getMaterializedViews().isEmpty()
 					|| !schema.getFunctions().isEmpty() || !schema.getProcedures().isEmpty())
 				throw unsupported("column removal requires a separate plan for view, trigger and routine dependencies");
 		}

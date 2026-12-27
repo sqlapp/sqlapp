@@ -92,7 +92,7 @@ public enum DbObjects {
 
 		@Override
 		public DbObjects[] getDepends() {
-			return array(TABLE, VIEW, MVIEW, FUNCTION, PROCEDURE, PACKAGE);
+			return array(TABLE, VIEW, MATERIALIZED_VIEW, FUNCTION, PROCEDURE, PACKAGE);
 		}
 
 		@Override
@@ -431,7 +431,7 @@ public enum DbObjects {
 
 		@Override
 		public DbObjects[] getDepends() {
-			return array(TABLE, VIEW, MVIEW, FUNCTION, PROCEDURE, PACKAGE);
+			return array(TABLE, VIEW, MATERIALIZED_VIEW, FUNCTION, PROCEDURE, PACKAGE);
 		}
 
 		@Override
@@ -495,7 +495,7 @@ public enum DbObjects {
 
 		@Override
 		public DbObjects[] getDepends() {
-			return array(TABLE, VIEW, MVIEW, COLUMN);
+			return array(TABLE, VIEW, MATERIALIZED_VIEW, COLUMN);
 		}
 
 		@Override
@@ -759,7 +759,7 @@ public enum DbObjects {
 			return new View();
 		}
 	},
-	MVIEWS(MviewCollection.class) {
+	MATERIALIZED_VIEWS(MaterializedViewCollection.class) {
 		@Override
 		public boolean isCollection() {
 			return true;
@@ -771,14 +771,14 @@ public enum DbObjects {
 		}
 
 		@Override
-		public MviewCollection newInstance() {
-			return new MviewCollection();
+		public MaterializedViewCollection newInstance() {
+			return new MaterializedViewCollection();
 		}
 	},
-	MVIEW(Mview.class) {
+	MATERIALIZED_VIEW(MaterializedView.class) {
 		@Override
 		public DbObjects getCollectionType() {
-			return MVIEWS;
+			return MATERIALIZED_VIEWS;
 		}
 
 		@Override
@@ -787,8 +787,8 @@ public enum DbObjects {
 		}
 
 		@Override
-		public Mview newInstance() {
-			return new Mview();
+		public MaterializedView newInstance() {
+			return new MaterializedView();
 		}
 	},
 	EXTERNAL_TABLES(ExternalTableCollection.class) {
@@ -818,7 +818,7 @@ public enum DbObjects {
 			return new ExternalTable();
 		}
 	},
-	MVIEW_LOGS(MviewLogCollection.class) {
+	MATERIALIZED_VIEW_LOGS(MaterializedViewLogCollection.class) {
 		@Override
 		public boolean isCollection() {
 			return true;
@@ -830,24 +830,24 @@ public enum DbObjects {
 		}
 
 		@Override
-		public MviewLogCollection newInstance() {
-			return new MviewLogCollection();
+		public MaterializedViewLogCollection newInstance() {
+			return new MaterializedViewLogCollection();
 		}
 	},
-	MVIEW_LOG(MviewLog.class) {
+	MATERIALIZED_VIEW_LOG(MaterializedViewLog.class) {
 		@Override
 		public DbObjects getCollectionType() {
-			return MVIEW_LOGS;
+			return MATERIALIZED_VIEW_LOGS;
 		}
 
 		@Override
 		public DbObjects[] getDepends() {
-			return array(TABLE, MVIEW);
+			return array(TABLE, MATERIALIZED_VIEW);
 		}
 
 		@Override
-		public MviewLog newInstance() {
-			return new MviewLog();
+		public MaterializedViewLog newInstance() {
+			return new MaterializedViewLog();
 		}
 	},
 	MASKS(MaskCollection.class) {
@@ -874,7 +874,7 @@ public enum DbObjects {
 
 		@Override
 		public DbObjects[] getDepends() {
-			return array(TABLE, MVIEW);
+			return array(TABLE, MATERIALIZED_VIEW);
 		}
 
 		@Override
@@ -906,7 +906,7 @@ public enum DbObjects {
 
 		@Override
 		public DbObjects[] getDepends() {
-			return array(TABLE, MVIEW, VIEW, FUNCTION, TYPE);
+			return array(TABLE, MATERIALIZED_VIEW, VIEW, FUNCTION, TYPE);
 		}
 
 		@Override
@@ -938,7 +938,7 @@ public enum DbObjects {
 
 		@Override
 		public DbObjects[] getDepends() {
-			return array(TABLE, MVIEW, VIEW, PACKAGE, TYPE);
+			return array(TABLE, MATERIALIZED_VIEW, VIEW, PACKAGE, TYPE);
 		}
 
 		@Override
@@ -1087,7 +1087,7 @@ public enum DbObjects {
 
 		@Override
 		public DbObjects[] getDepends() {
-			return array(PACKAGE, TABLE, MVIEW, VIEW);
+			return array(PACKAGE, TABLE, MATERIALIZED_VIEW, VIEW);
 		}
 
 		@Override
@@ -1232,7 +1232,7 @@ public enum DbObjects {
 
 		@Override
 		public DbObjects[] getDepends() {
-			return array(TABLE, VIEW, MVIEW, FUNCTION, PROCEDURE);
+			return array(TABLE, VIEW, MATERIALIZED_VIEW, FUNCTION, PROCEDURE);
 		}
 
 		@Override
@@ -1649,7 +1649,7 @@ public enum DbObjects {
 
 		@Override
 		public DbObjects[] getDepends() {
-			return array(TABLE, VIEW, MVIEW);
+			return array(TABLE, VIEW, MATERIALIZED_VIEW);
 		}
 
 		@Override
@@ -1937,7 +1937,7 @@ public enum DbObjects {
 
 		@Override
 		public DbObjects[] getDepends() {
-			return array(TABLE, VIEW, MVIEW, FUNCTION, PACKAGE);
+			return array(TABLE, VIEW, MATERIALIZED_VIEW, FUNCTION, PACKAGE);
 		}
 
 		@Override

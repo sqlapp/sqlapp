@@ -36,7 +36,7 @@ public final class DatabricksDeployment {
 				throw new IllegalArgumentException("LOCATION mapping must contain nonblank paths");
 		});
 		for (var entry : source.getChildObjectCollectionMap().entrySet())
-			if (!Set.of("tables", "views", "mviews", "functions").contains(entry.getKey())
+			if (!Set.of("tables", "views", "materializedViews", "functions").contains(entry.getKey())
 					&& !entry.getValue().isEmpty())
 				throw new UnsupportedOperationException("Databricks deployment does not relocate " + entry.getKey());
 		Set<String> relations = new HashSet<>(), functions = new HashSet<>();
@@ -135,7 +135,7 @@ public final class DatabricksDeployment {
 					sql.definition(String.join(System.lineSeparator(), definition.getDefinition()), owner,
 							object instanceof Function ? "FUNCTION"
 									: object instanceof View ? "VIEW"
-											: object instanceof Mview ? "MATERIALIZED VIEW" : "TABLE"));
+											: object instanceof MaterializedView ? "MATERIALIZED VIEW" : "TABLE"));
 		}
 		if (object instanceof StatementProperty<?> statement && statement.getStatement() != null
 				&& !statement.getStatement().isEmpty()) {
@@ -149,7 +149,7 @@ public final class DatabricksDeployment {
 	private static List<Table> relations(Schema schema) {
 		List<Table> result = new ArrayList<>(schema.getTables());
 		result.addAll(schema.getViews());
-		result.addAll(schema.getMviews());
+		result.addAll(schema.getMaterializedViews());
 		return result;
 	}
 

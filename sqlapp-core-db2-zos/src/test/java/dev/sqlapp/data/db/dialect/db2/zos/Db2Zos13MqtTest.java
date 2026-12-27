@@ -20,25 +20,25 @@ class Db2Zos13MqtTest {
 	void readsCompleteMqtStatementColumnsAndIndexesAndRecreates() throws Exception {
 		var dialect = new Db2Zos13();
 		var calls = new AtomicInteger();
-		var reader = dialect.getCatalogReader().getSchemaReader().getMviewReader();
+		var reader = dialect.getCatalogReader().getSchemaReader().getMaterializedViewReader();
 		reader.setSchemaName("APP");
-		var mview = (Mview) reader.getAllFull(connection(calls, "normal")).get(0);
+		var materializedView = (MaterializedView) reader.getAllFull(connection(calls, "normal")).get(0);
 		assertEquals(3, calls.get(), "MQTs, columns and indexes are fetched in bulk");
-		assertEquals(List.of("K", "TOTAL"), mview.getColumns().stream().map(Column::getName).toList());
-		assertEquals(1, mview.getIndexes().size());
-		mview = SchemaUtils.readXml(new java.io.StringReader(mview.asXml()));
-		var sql = dialect.createSqlFactoryRegistry().createSql(mview, SqlType.CREATE).stream()
+		assertEquals(List.of("K", "TOTAL"), materializedView.getColumns().stream().map(Column::getName).toList());
+		assertEquals(1, materializedView.getIndexes().size());
+		materializedView = SchemaUtils.readXml(new java.io.StringReader(materializedView.asXml()));
+		var sql = dialect.createSqlFactoryRegistry().createSql(materializedView, SqlType.CREATE).stream()
 				.map(op -> op.getSqlText()).toList();
 		assertTrue(sql.stream().anyMatch(s -> s.startsWith("SET CURRENT SCHEMA = 'APP'")), sql.toString());
 		assertTrue(sql.stream().anyMatch(s -> s.startsWith("CREATE TABLE APP.MQ")), sql.toString());
 		assertTrue(sql.stream().anyMatch(s -> s.startsWith("CREATE INDEX \"APP\".\"MQ_IX\"")), sql.toString());
-		var drop = dialect.createSqlFactoryRegistry().createSql(mview, SqlType.DROP).get(0).getSqlText();
+		var drop = dialect.createSqlFactoryRegistry().createSql(materializedView, SqlType.DROP).get(0).getSqlText();
 		assertTrue(drop.startsWith("DROP TABLE"), drop);
 	}
 
 	@Test
 	void mqtTextThatIsNotACompleteCreateFails() {
-		var reader = new Db2Zos13().getCatalogReader().getSchemaReader().getMviewReader();
+		var reader = new Db2Zos13().getCatalogReader().getSchemaReader().getMaterializedViewReader();
 		assertThrows(RuntimeException.class, () -> reader.getAllFull(connection(new AtomicInteger(), "alter")));
 	}
 
@@ -65,7 +65,7 @@ class Db2Zos13MqtTest {
 			if (!m.getName().equals("executeQuery"))
 				return fallback(m.getReturnType());
 			calls.incrementAndGet();
-			if (sql.contains("host:mviews"))
+			if (sql.contains("host:materializedViews"))
 				return rows(List.of(row("SCHEMA_NAME", "APP", "TABLE_NAME", "MQ", "REMARKS", null, "MQT_TEXT",
 						mode.equals("alter") ? "ALTER TABLE APP.MQ ADD MATERIALIZED QUERY (SELECT 1 FROM T)"
 								: "CREATE TABLE APP.MQ (K, TOTAL) AS (SELECT K, SUM(V) FROM APP.T GROUP BY K) "

@@ -18,8 +18,8 @@ public class DatabricksSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Function.class, SqlType.CREATE, DatabricksCreateFunctionFactory.class);
 		registerSqlFactory(Function.class, SqlType.ALTER, DatabricksAlterFunctionFactory.class);
 		registerSqlFactory(Function.class, SqlType.DROP, DatabricksDropFunctionFactory.class);
-		registerSqlFactory(Mview.class, SqlType.CREATE, DatabricksCreateMviewFactory.class);
-		registerSqlFactory(Mview.class, SqlType.DROP, DatabricksDropMviewFactory.class);
+		registerSqlFactory(MaterializedView.class, SqlType.CREATE, DatabricksCreateMaterializedViewFactory.class);
+		registerSqlFactory(MaterializedView.class, SqlType.DROP, DatabricksDropMaterializedViewFactory.class);
 		registerSqlFactory(Schema.class, SqlType.CREATE, DatabricksCreateSchemaFactory.class);
 		registerSqlFactory(Schema.class, SqlType.ALTER, DatabricksAlterSchemaFactory.class);
 		registerSqlFactory(Schema.class, SqlType.DROP, DatabricksDropSchemaFactory.class);

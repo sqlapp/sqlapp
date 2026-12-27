@@ -65,8 +65,8 @@ public abstract class AbstractAlterSchemaFactory<S extends AbstractSqlBuilder<?>
 		addCollectionOrder(SchemaObjectProperties.TABLES.getLabel());
 		addCollectionOrder(SchemaObjectProperties.TABLE_LINKS.getLabel());
 		addCollectionOrder(SchemaObjectProperties.VIEWS.getLabel());
-		addCollectionOrder(SchemaObjectProperties.MVIEW_LOGS.getLabel());
-		addCollectionOrder(SchemaObjectProperties.MVIEWS.getLabel());
+		addCollectionOrder(SchemaObjectProperties.MATERIALIZED_VIEW_LOGS.getLabel());
+		addCollectionOrder(SchemaObjectProperties.MATERIALIZED_VIEWS.getLabel());
 		addCollectionOrder(SchemaObjectProperties.RULES.getLabel());
 		addCollectionOrder(SchemaObjectProperties.TRIGGERS.getLabel());
 		addCollectionOrder(SchemaObjectProperties.PACKAGE_BODIES.getLabel());

@@ -186,7 +186,7 @@ public class PostgresCreateIndexFactory extends AbstractCreateIndexFactory<Postg
 	public List<SqlOperation> createSql(final Index obj) {
 		List<SqlOperation> result = super.createSql(obj);
 		if (!result.isEmpty() && obj.getRemarks() != null) {
-			var builder = Postgres93AlterMviewFactory.indexComment(obj, createSqlBuilder(),
+			var builder = Postgres93AlterMaterializedViewFactory.indexComment(obj, createSqlBuilder(),
 					getOptions().isDecorateSchemaName());
 			addSql(result, builder, SqlType.SET_COMMENT, obj);
 		}

@@ -9,7 +9,7 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.TableReader;
 import dev.sqlapp.data.db.metadata.DomainReader;
 import dev.sqlapp.data.db.metadata.ViewReader;
-import dev.sqlapp.data.db.metadata.MviewReader;
+import dev.sqlapp.data.db.metadata.MaterializedViewReader;
 
 public class Oracle23aiSchemaReader extends Oracle12cSchemaReader {
 
@@ -33,8 +33,8 @@ public class Oracle23aiSchemaReader extends Oracle12cSchemaReader {
 	}
 
 	@Override
-	protected MviewReader newMviewReader() {
-		return new Oracle23aiMviewReader(getDialect());
+	protected MaterializedViewReader newMaterializedViewReader() {
+		return new Oracle23aiMaterializedViewReader(getDialect());
 	}
 
 	@Override

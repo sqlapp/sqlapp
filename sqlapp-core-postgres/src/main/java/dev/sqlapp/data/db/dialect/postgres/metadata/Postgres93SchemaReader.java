@@ -20,7 +20,7 @@
 package dev.sqlapp.data.db.dialect.postgres.metadata;
 
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.data.db.metadata.MviewReader;
+import dev.sqlapp.data.db.metadata.MaterializedViewReader;
 import dev.sqlapp.data.db.metadata.TableReader;
 
 public class Postgres93SchemaReader extends Postgres92SchemaReader {
@@ -30,8 +30,8 @@ public class Postgres93SchemaReader extends Postgres92SchemaReader {
 	}
 
 	@Override
-	protected MviewReader newMviewReader() {
-		return new Postgres93MviewReader(this.getDialect());
+	protected MaterializedViewReader newMaterializedViewReader() {
+		return new Postgres93MaterializedViewReader(this.getDialect());
 	}
 
 	@Override

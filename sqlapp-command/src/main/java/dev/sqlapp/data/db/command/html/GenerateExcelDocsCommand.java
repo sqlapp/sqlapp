@@ -208,11 +208,11 @@ public class GenerateExcelDocsCommand extends AbstractSchemaFileCommand {
 				writer.writeRow(schemaName, "VIEW", safe(view.getName()), qualified, safe(view.getDisplayName()),
 						safe(view.getRemarks()), "columns=" + view.getColumns().size());
 			}
-			for (final Table mview : schema.getMviews()) {
-				stats.mviews++;
-				final String qualified = qualified(schemaName, mview.getName());
-				writer.writeRow(schemaName, "MVIEW", safe(mview.getName()), qualified, safe(mview.getDisplayName()),
-						safe(mview.getRemarks()), "columns=" + mview.getColumns().size());
+			for (final Table materializedView : schema.getMaterializedViews()) {
+				stats.materializedViews++;
+				final String qualified = qualified(schemaName, materializedView.getName());
+				writer.writeRow(schemaName, "MATERIALIZED_VIEW", safe(materializedView.getName()), qualified, safe(materializedView.getDisplayName()),
+						safe(materializedView.getRemarks()), "columns=" + materializedView.getColumns().size());
 			}
 			for (final Sequence seq : schema.getSequences()) {
 				stats.sequences++;
@@ -440,7 +440,7 @@ public class GenerateExcelDocsCommand extends AbstractSchemaFileCommand {
 		writer.writeRow("Columns (Tables)", stats.columns,
 				"Documented (with remarks): " + stats.documentedColumns + " / " + stats.columns);
 		writer.writeRow("Views", stats.views, "");
-		writer.writeRow("Materialized Views", stats.mviews, "");
+		writer.writeRow("Materialized Views", stats.materializedViews, "");
 		writer.writeRow("Constraints", stats.constraints, "");
 		writer.writeRow("Indexes", stats.indexes, "");
 		writer.writeRow("Sequences", stats.sequences, "");
@@ -639,7 +639,7 @@ public class GenerateExcelDocsCommand extends AbstractSchemaFileCommand {
 		int columns;
 		int documentedColumns;
 		int views;
-		int mviews;
+		int materializedViews;
 		int constraints;
 		int indexes;
 		int sequences;

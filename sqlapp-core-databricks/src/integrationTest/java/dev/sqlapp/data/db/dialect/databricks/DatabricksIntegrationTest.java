@@ -1583,7 +1583,7 @@ class DatabricksIntegrationTest {
 					}
 					throw ex;
 				}
-				var mr = d.getCatalogReader().getSchemaReader().getMviewReader();
+				var mr = d.getCatalogReader().getSchemaReader().getMaterializedViewReader();
 				mr.setCatalogName(s.getCatalogName());
 				mr.setSchemaName(s.getName());
 				mr.setObjectName("mv");

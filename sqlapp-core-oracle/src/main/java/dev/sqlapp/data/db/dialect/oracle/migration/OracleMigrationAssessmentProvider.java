@@ -23,7 +23,7 @@ import dev.sqlapp.data.schemas.migration.assessment.MigrationAssessmentProvider;
 public final class OracleMigrationAssessmentProvider implements MigrationAssessmentProvider {
 	private static final String UPGRADE = "https://docs.oracle.com/en/database/oracle/oracle-database/26/upgrd/oracle-database-releases-that-support-direct-upgrade.html";
 	private static final Set<Integer> SOURCES = Set.of(10, 11, 12, 18, 19, 21, 23, 26);
-	private static final Set<String> SQL_OBJECTS = Set.of("views", "mviews", "procedures", "functions", "packages",
+	private static final Set<String> SQL_OBJECTS = Set.of("views", "materializedViews", "procedures", "functions", "packages",
 			"packageBodies", "triggers");
 
 	@Override
@@ -174,7 +174,7 @@ public final class OracleMigrationAssessmentProvider implements MigrationAssessm
 			"Resolve the referenced owner/object and any remote link in the target; verify grants and application name resolution.";
 		case "sequences" ->
 			"Compare sequence options and establish the required next value against migrated keys and application allocation rules before writes resume.";
-		case "mviews", "mviewLogs" ->
+		case "materializedViews", "materializedViewLogs" ->
 			"Verify base-object dependencies, refresh method/schedule, logs and target refresh results.";
 		case "procedures", "functions", "packages", "packageBodies", "triggers", "types", "typeBodies", "views" ->
 			"Retain executable definition or statement plus modeled components; compile in the target and test dependencies, dynamic SQL, privileges and business results.";

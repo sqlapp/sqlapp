@@ -123,8 +123,8 @@ public class PostgresAlterSchemaFactory extends AlterSchemaFactory {
 	private static boolean isView(SqlOperation operation) {
 		return operation.getOriginal() instanceof dev.sqlapp.data.schemas.View
 				|| operation.getTarget() instanceof dev.sqlapp.data.schemas.View
-				|| operation.getOriginal() instanceof dev.sqlapp.data.schemas.Mview
-				|| operation.getTarget() instanceof dev.sqlapp.data.schemas.Mview;
+				|| operation.getOriginal() instanceof dev.sqlapp.data.schemas.MaterializedView
+				|| operation.getTarget() instanceof dev.sqlapp.data.schemas.MaterializedView;
 	}
 
 	private static void move(List<SqlOperation> source, List<SqlOperation> target,

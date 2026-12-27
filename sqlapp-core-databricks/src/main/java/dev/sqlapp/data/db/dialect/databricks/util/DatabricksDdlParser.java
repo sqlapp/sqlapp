@@ -216,7 +216,7 @@ public final class DatabricksDdlParser {
 
 	private static NativeColumns nativeColumns(String sql, Table model) {
 		String kind = model.getSpecifics().getOrDefault("databricks.table_type", "MANAGED");
-		if (model instanceof View || model instanceof Mview || !Set.of("MANAGED", "EXTERNAL").contains(kind))
+		if (model instanceof View || model instanceof MaterializedView || !Set.of("MANAGED", "EXTERNAL").contains(kind))
 			return null;
 		int open = -1;
 		for (int i = 0; i < sql.length(); i++) {

@@ -73,7 +73,7 @@ final class Db2RecreationAssertions {
 						original.getFunctions().get("F").getReturning().getDataType());
 				assertEquals("TABLE", original.getSynonyms().get("A").getSpecifics().get("ALIAS_TYPE"));
 				assertTrue(original.getTables().get("T").getIndexes().get("IX").getColumns().get(1).isIncludedColumn());
-				assertNotNull(original.getMviews().get("MQ"));
+				assertNotNull(original.getMaterializedViews().get("MQ"));
 				assertNull(original.getViews().get("MQ"));
 				assertNotNull(original.getMasks().get("HIDE_PAYLOAD"));
 				assertEquals("IX_DIFFERENT",
@@ -180,7 +180,7 @@ final class Db2RecreationAssertions {
 				assertTrue(reread.getTables().get("T").getIndexes().get("IX").getColumns().get(1).isIncludedColumn());
 				assertEquals(dev.sqlapp.data.db.dialect.db2.Db2RowPermissions.get(original),
 						dev.sqlapp.data.db.dialect.db2.Db2RowPermissions.get(reread));
-				assertNotNull(reread.getMviews().get("MQ"));
+				assertNotNull(reread.getMaterializedViews().get("MQ"));
 				statement.execute("INSERT INTO " + SCHEMA + ".T VALUES (1, 7)");
 				try (var rs = statement.executeQuery("SELECT PAYLOAD FROM " + SCHEMA + ".T WHERE ID=1")) {
 					assertTrue(rs.next());

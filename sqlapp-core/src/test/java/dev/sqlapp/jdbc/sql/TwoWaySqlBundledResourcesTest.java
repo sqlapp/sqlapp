@@ -114,7 +114,7 @@ class TwoWaySqlBundledResourcesTest {
 			"sqlapp-core-informix/src/main/resources/dev/sqlapp/data/db/dialect/informix/metadata/indexOperatorClasses.sql",
 			"sqlapp-core-informix/src/main/resources/dev/sqlapp/data/db/dialect/informix/metadata/indexRoutines.sql",
 			"sqlapp-core-informix/src/main/resources/dev/sqlapp/data/db/dialect/informix/metadata/routinePrivilegeParameters.sql",
-			"sqlapp-core-oracle/src/main/resources/dev/sqlapp/data/db/dialect/oracle/metadata/mviewDefinitions10g.sql",
+			"sqlapp-core-oracle/src/main/resources/dev/sqlapp/data/db/dialect/oracle/metadata/materializedViewDefinitions10g.sql",
 			"sqlapp-core-phoenix/src/main/resources/dev/sqlapp/data/db/dialect/phoenix/metadata/indexColumns.sql",
 			"sqlapp-core-postgres/src/main/resources/dev/sqlapp/data/db/dialect/postgres/metadata/typeById.sql",
 			"sqlapp-core-sybase/src/main/resources/dev/sqlapp/data/db/dialect/sybase/metadata/columnDefinitions.sql");
@@ -199,7 +199,7 @@ class TwoWaySqlBundledResourcesTest {
 		context.put("indexNames", List.of("IDX_A"));
 		context.put("maskName", List.of("MASK_A"));
 		context.put("mvewLogName", List.of("MVL_A"));
-		context.put("mviewName", List.of("MV_A"));
+		context.put("materializedViewName", List.of("MV_A"));
 		context.put("objectName", List.of("OBJ_A"));
 		context.put("objectType", List.of("TABLE"));
 		context.put("oid", List.of(1));

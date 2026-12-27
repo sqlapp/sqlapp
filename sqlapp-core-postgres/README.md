@@ -189,7 +189,7 @@ References: [object identifiers](https://www.postgresql.org/docs/19/datatype-oid
 ## Materialized view ownership
 
 PostgreSQL 9.3+ reads `pg_matviews.matviewowner` into the shared
-`Mview.ownerName` property. Schema XML writes an optional `ownerName`
+`MaterializedView.ownerName` property. Schema XML writes an optional `ownerName`
 attribute, and cloning and differences retain it.
 
 CREATE generates the view followed by `ALTER MATERIALIZED VIEW … OWNER TO`
@@ -213,7 +213,7 @@ alongside view comments, tablespace changes and ownership changes.
 before ownership is transferred. Structural changes to existing indexes or
 to view columns require an explicit migration.
 
-The disposable `PostgresMviewRoundTripTest` covers PostgreSQL 9.3.25 and 18.4.
+The disposable `PostgresMaterializedViewRoundTripTest` covers PostgreSQL 9.3.25 and 18.4.
 It recreates the view through XML, verifies comments and indexes, applies
 differences and refreshes the result. It uses UUID schemas, a dedicated role,
 random test credentials and a loopback-only published port.

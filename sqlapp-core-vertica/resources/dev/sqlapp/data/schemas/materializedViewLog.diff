@@ -1,0 +1,3 @@
+
+C:materializedViewLog[name=(MaterializedViewLogName -> b), 
+	+:column[name=CCol], remarks=(コメント -> コメントB)]

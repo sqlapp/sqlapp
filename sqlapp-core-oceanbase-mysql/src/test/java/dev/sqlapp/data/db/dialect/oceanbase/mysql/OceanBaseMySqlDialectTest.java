@@ -33,7 +33,7 @@ import dev.sqlapp.data.db.dialect.oceanbase.mysql.purge.OceanBaseMySqlRowPurgeSu
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.resolver.OceanBaseMySqlDialectResolver;
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.slowquery.OceanBaseMySqlSlowQueryReader;
 import dev.sqlapp.data.db.sql.SqlType;
-import dev.sqlapp.data.schemas.Mview;
+import dev.sqlapp.data.schemas.MaterializedView;
 import dev.sqlapp.data.schemas.Role;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.bulk.BulkInsertMethod;
@@ -282,13 +282,13 @@ class OceanBaseMySqlDialectTest {
 		var executor = assertInstanceOf(OceanBaseMySqlMigrationModelExecutor.class,
 				MigrationModelExecutorResolver.find(dialect).orElseThrow());
 		assertTrue(executor.supportsTreeSteps());
-		assertNotNull(dialect.getCatalogReader().getSchemaReader().getMviewReader());
-		var mview = new Mview("mv_sales").setStatement("SELECT 1 AS id");
-		mview.getSpecifics().put("REFRESH_METHOD", "COMPLETE");
-		mview.getSpecifics().put("REFRESH_MODE", "DEMAND");
-		String mviewSql = dialect.createSqlFactoryRegistry().createSql(mview, SqlType.CREATE).getFirst().getSqlText();
-		assertTrue(mviewSql.contains("CREATE MATERIALIZED VIEW mv_sales") && mviewSql.contains("REFRESH COMPLETE ON DEMAND"),
-				mviewSql);
+		assertNotNull(dialect.getCatalogReader().getSchemaReader().getMaterializedViewReader());
+		var materializedView = new MaterializedView("mv_sales").setStatement("SELECT 1 AS id");
+		materializedView.getSpecifics().put("REFRESH_METHOD", "COMPLETE");
+		materializedView.getSpecifics().put("REFRESH_MODE", "DEMAND");
+		String materializedViewSql = dialect.createSqlFactoryRegistry().createSql(materializedView, SqlType.CREATE).getFirst().getSqlText();
+		assertTrue(materializedViewSql.contains("CREATE MATERIALIZED VIEW mv_sales") && materializedViewSql.contains("REFRESH COMPLETE ON DEMAND"),
+				materializedViewSql);
 		String roleSql = dialect.createSqlFactoryRegistry().createSql(new Role("'app_role'@'%'"), SqlType.CREATE)
 				.getFirst().getSqlText();
 		assertTrue(roleSql.contains("CREATE ROLE"), roleSql);
@@ -305,10 +305,10 @@ class OceanBaseMySqlDialectTest {
 		assertInstanceOf(OceanBaseMySqlPartitionApplySupport.class, dialect.createMaintenanceSessionSupport());
 		assertInstanceOf(OceanBaseMySqlRowPurgeSupport.class, dialect.createRowPurgeSupport());
 		assertTrue(dialect.supportsSequence());
-		assertNull(dialect.getCatalogReader().getSchemaReader().getMviewReader());
-		var mview42 = new Mview("mv_sales").setStatement("SELECT 1 AS id");
+		assertNull(dialect.getCatalogReader().getSchemaReader().getMaterializedViewReader());
+		var materializedView42 = new MaterializedView("mv_sales").setStatement("SELECT 1 AS id");
 		assertThrows(IllegalArgumentException.class,
-				() -> dialect.createSqlFactoryRegistry().createSql(mview42, SqlType.CREATE));
+				() -> dialect.createSqlFactoryRegistry().createSql(materializedView42, SqlType.CREATE));
 		// No MySQL-compatible temporary tables: neither the staging upsert, SCD2 snapshot nor Transform applies.
 		assertTrue(BulkUpsertResolver.find(dialect).isEmpty());
 		assertTrue(SetBasedMigrationSnapshotResolver.find(dialect).isEmpty());

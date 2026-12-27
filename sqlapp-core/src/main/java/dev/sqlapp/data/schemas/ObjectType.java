@@ -26,6 +26,6 @@ package dev.sqlapp.data.schemas;
  *
  */
 public enum ObjectType {
-	Function, Trigger, Procedure, PackageHeader, Package, Table, View, MView, Synonym, Sequence, DBLink, TableLink,
+	Function, Trigger, Procedure, PackageHeader, Package, Table, View, MaterializedView, Synonym, Sequence, DBLink, TableLink,
 	DBTypeHeader, DBType;
 }

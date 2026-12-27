@@ -19,7 +19,7 @@ class Db2DefinitionSqlTest {
 		variable.getSpecifics().put("DB2_OBJECT_TYPE", "VARIABLE");
 		var module = new Package("M").setSchemaName("APP");
 		module.getSpecifics().putAll(Map.of("DB2_OBJECT_TYPE", "MODULE", "MODULETYPE", "M"));
-		List<AbstractNamedObject<?>> objects = List.of(new Table("T"), new View("VW"), new Mview("MQ"),
+		List<AbstractNamedObject<?>> objects = List.of(new Table("T"), new View("VW"), new MaterializedView("MQ"),
 				new Type("RT").setSchemaName("APP"), domain, variable, module, new Function("F"), new Procedure("P"));
 		var texts = List.of("CREATE TABLE T (\n\n ID INTEGER\n)", "CREATE VIEW VW AS\n\nSELECT 1 FROM SYSIBM.SYSDUMMY1",
 				"CREATE TABLE MQ AS (\nSELECT 1 FROM SYSIBM.SYSDUMMY1\n) DATA INITIALLY DEFERRED REFRESH DEFERRED",
