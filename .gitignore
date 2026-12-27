@@ -13,3 +13,4 @@ hs_err_pid*.log
 /pdexc*.trc
 __pycache__/
 *.pyc
+/replay_pid*.log
