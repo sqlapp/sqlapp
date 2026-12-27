@@ -343,4 +343,43 @@ class OceanBaseMySqlExtendedFeaturesTest {
 			}
 		}
 	}
+
+	@Test
+	void vectorAndRoaringBitmapRoundTripOn43() throws Exception {
+		if (!OceanBaseTestServer.release43()) {
+			return;
+		}
+		try (var connection = OceanBaseTestServer.connect(database, null)) {
+			var dialect = dialect(connection);
+			execute(connection, "CREATE TABLE ob_vec_src (id INT PRIMARY KEY, embedding VECTOR(3), bm ROARINGBITMAP)");
+			var reader = dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(database);
+			reader.setObjectName("ob_vec_src");
+			var read = reader.getAllFull(connection);
+			assertEquals(1, read.size(), read.toString());
+			var src = read.getFirst();
+			var emb = src.getColumns().get("embedding");
+			assertEquals(DataType.VECTOR, emb.getDataType());
+			assertEquals(3, emb.getVectorDimension());
+			var bm = src.getColumns().get("bm");
+			assertEquals("ROARINGBITMAP", bm.getDataTypeName());
+
+			var copy = src.clone();
+			copy.setName("ob_vec_copy");
+			var registry = dialect.createSqlFactoryRegistry();
+			registry.getOptions().setDecorateSchemaName(true);
+			for (var op : registry.createSql(copy, SqlType.CREATE)) {
+				execute(connection, op.getSqlText());
+			}
+			execute(connection,
+					"INSERT INTO ob_vec_copy (id, embedding, bm) VALUES (1, '[1.0, 2.0, 3.0]', rb_from_string('1,3,5'))");
+			try (var statement = connection.createStatement();
+					var rows = statement.executeQuery("SELECT id, embedding, rb_to_string(bm) FROM ob_vec_copy")) {
+				assertTrue(rows.next());
+				assertEquals(1, rows.getInt(1));
+				assertEquals("[1,2,3]", rows.getString(2));
+				assertEquals("1,3,5", rows.getString(3));
+			}
+		}
+	}
 }

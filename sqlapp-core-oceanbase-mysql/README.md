@@ -24,8 +24,8 @@ dialect option works as for MySQL and keeps the release.
 
 | OceanBase release | Dialect | Differences |
 | --- | --- | --- |
-| 4.2 | `OceanBaseMySql42` | No INVISIBLE columns (generation fails naming the column) and no MySQL-compatible temporary tables, so no staging bulk upsert and no Transform models |
-| 4.3 and later 4.x | `OceanBaseMySql43` | Everything in this guide |
+| 4.2 | `OceanBaseMySql42` | No INVISIBLE columns, no `VECTOR(n)` / `ROARINGBITMAP`, no materialized views, and no MySQL-compatible temporary tables, so no staging bulk upsert, SCD2 snapshot or Transform models |
+| 4.3 and later 4.x | `OceanBaseMySql43` | Everything in this guide (including `VECTOR(n)` and `ROARINGBITMAP` types) |
 
 Both extend `MySql8019`: OceanBase 4.x reports MySQL 5.7, but it accepts the
 MySQL 8.0 syntax that dialect generates, including CHECK constraints, invisible,
@@ -322,8 +322,9 @@ MySQL Connector/JとOceanBase Connector/J(`com.oceanbase:oceanbase-client`)の�
 指定してください。
 
 - **リリース別のDialect。** 4.2は`OceanBaseMySql42`、4.3以降は`OceanBaseMySql43`です。4.2には
-  INVISIBLE列とMySQL互換の一時テーブルがないため、INVISIBLE列の生成は列名を示して失敗し、
-  ステージング方式のバルクUPSERTとTransformモデルは提供しません。
+  INVISIBLE列、`VECTOR(n)`/`ROARINGBITMAP`型、マテリアライズドビュー、MySQL互換の一時テーブルがないため、
+  INVISIBLE列・4.3専用型の生成は列名を示して失敗し、ステージング方式のバルクUPSERT・SCD2スナップショット・
+  Transformモデルは提供しません。
 - **識別。** MySQL Connector/Jでは製品名`MySQL`・バージョン`5.7.25`が返るため、完全なサーバー
   バージョンが得られない場合は`version_comment`を読む読取り専用クエリを1回だけ発行します。
   OceanBase Connector/Jは`jdbc:oceanbase:`のURLのみを受け付け、製品名`OceanBase`とリリース番号を

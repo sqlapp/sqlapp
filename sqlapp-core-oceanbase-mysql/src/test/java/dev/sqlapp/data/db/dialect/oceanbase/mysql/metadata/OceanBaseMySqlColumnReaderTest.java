@@ -121,4 +121,56 @@ class OceanBaseMySqlColumnReaderTest {
 		assertTrue(error.getMessage().contains("huge_cache_seq") && error.getMessage().contains("5000000000"),
 				error.getMessage());
 	}
+
+	@Test
+	void readsAndGeneratesVectorAndRoaringBitmapOn43AndRejectsOn42() throws SQLException {
+		final var dialect43 = new OceanBaseMySql43();
+		final var dialect42 = new dev.sqlapp.data.db.dialect.oceanbase.mysql.OceanBaseMySql42();
+		final var reader = new OceanBaseMySqlColumnReader(dialect43);
+
+		final Map<String, Object> vectorRow = new HashMap<>();
+		vectorRow.put("COLUMN_NAME", "embedding");
+		vectorRow.put("TABLE_CATALOG", "def");
+		vectorRow.put("TABLE_SCHEMA", "db");
+		vectorRow.put("TABLE_NAME", "t");
+		vectorRow.put("DATA_TYPE", "vector");
+		vectorRow.put("COLUMN_TYPE", "vector(3)");
+		vectorRow.put("IS_NULLABLE", "YES");
+		final Column vectorCol = reader.createColumn(null, row(vectorRow));
+		assertEquals(dev.sqlapp.data.db.datatype.DataType.VECTOR, vectorCol.getDataType());
+		assertEquals(3, vectorCol.getVectorDimension());
+		assertEquals(dev.sqlapp.data.db.datatype.DataType.REAL, vectorCol.getVectorElementDataType());
+		assertNull(vectorCol.getLength());
+
+		final Map<String, Object> rbRow = new HashMap<>();
+		rbRow.put("COLUMN_NAME", "bm");
+		rbRow.put("TABLE_CATALOG", "def");
+		rbRow.put("TABLE_SCHEMA", "db");
+		rbRow.put("TABLE_NAME", "t");
+		rbRow.put("DATA_TYPE", "roaringbitmap");
+		rbRow.put("COLUMN_TYPE", "roaringbitmap");
+		rbRow.put("IS_NULLABLE", "YES");
+		final Column rbCol = reader.createColumn(null, row(rbRow));
+		assertEquals(dev.sqlapp.data.db.datatype.DataType.OTHER, rbCol.getDataType());
+		assertEquals("ROARINGBITMAP", rbCol.getDataTypeName());
+		assertNull(rbCol.getLength());
+
+		final var table = new dev.sqlapp.data.schemas.Table("vec_t");
+		table.getColumns().add("id", c -> c.setDataType(dev.sqlapp.data.db.datatype.DataType.INT).setNotNull(true));
+		table.getColumns().add(vectorCol);
+		table.getColumns().add(rbCol);
+		table.setPrimaryKey("pk_vec_t", table.getColumns().get("id"));
+
+		final String sql43 = dialect43.createSqlFactoryRegistry()
+				.createSql(table, dev.sqlapp.data.db.sql.SqlType.CREATE).getFirst().getSqlText();
+		assertTrue(sql43.contains("embedding VECTOR(3)") && sql43.contains("bm ROARINGBITMAP"), sql43);
+
+		assertThrows(IllegalArgumentException.class,
+				() -> dialect42.createSqlFactoryRegistry().createSql(table, dev.sqlapp.data.db.sql.SqlType.CREATE));
+
+		final var missingDim = new dev.sqlapp.data.schemas.Table("bad_vec");
+		missingDim.getColumns().add("v", c -> c.setDataType(dev.sqlapp.data.db.datatype.DataType.VECTOR));
+		assertThrows(IllegalArgumentException.class,
+				() -> dialect43.createSqlFactoryRegistry().createSql(missingDim, dev.sqlapp.data.db.sql.SqlType.CREATE));
+	}
 }

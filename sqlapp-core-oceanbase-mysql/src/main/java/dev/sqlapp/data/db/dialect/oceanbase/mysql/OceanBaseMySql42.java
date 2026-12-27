@@ -79,7 +79,7 @@ public class OceanBaseMySql42 extends MySql8019 implements OceanBaseMySQL, MySql
 		return sequenceName + ".NEXTVAL";
 	}
 
-	/** INVISIBLE columns fail: OceanBase 4.2 rejects the clause. */
+	/** INVISIBLE columns and 4.3-only types fail: OceanBase 4.2 rejects them. */
 	@Override
 	public MySql565SqlBuilder createSqlBuilder() {
 		return new MySql565SqlBuilder(this) {
@@ -88,12 +88,14 @@ public class OceanBaseMySql42 extends MySql8019 implements OceanBaseMySQL, MySql
 			@Override
 			public MySqlSqlBuilder definition(final Column column, final boolean withRemarks) {
 				requireVisible(column);
+				requireRelease42Type(column);
 				return super.definition(column, withRemarks);
 			}
 
 			@Override
 			public MySqlSqlBuilder definitionForAlterColumn(final Column column) {
 				requireVisible(column);
+				requireRelease42Type(column);
 				return super.definitionForAlterColumn(column);
 			}
 		};
@@ -103,6 +105,15 @@ public class OceanBaseMySql42 extends MySql8019 implements OceanBaseMySQL, MySql
 		if (column.isHidden())
 			throw new IllegalArgumentException(
 					"OceanBase 4.2 has no INVISIBLE columns; OceanBase 4.3 or later is required: " + column.getName());
+	}
+
+	private static void requireRelease42Type(final Column column) {
+		if (column.getDataType() == dev.sqlapp.data.db.datatype.DataType.VECTOR)
+			throw new IllegalArgumentException(
+					"OceanBase 4.2 has no VECTOR type; OceanBase 4.3 or later is required: " + column.getName());
+		if ("ROARINGBITMAP".equalsIgnoreCase(column.getDataTypeName()))
+			throw new IllegalArgumentException(
+					"OceanBase 4.2 has no ROARINGBITMAP type; OceanBase 4.3 or later is required: " + column.getName());
 	}
 
 	@Override
