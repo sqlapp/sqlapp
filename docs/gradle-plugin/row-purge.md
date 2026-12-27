@@ -18,10 +18,13 @@ MySQL 3.x and 8.4 (assumed to behave as MySQL, not verified on Aurora), MariaDB
 Db2 LUW 11.5 and later, SAP HANA 2.0 and later, YugabyteDB YSQL 15, openGauss
 5.0 and later (each with regular and partitioned tables), Informix 14.10,
 CockroachDB 24.3 and 25.4, Firebird 4.0 and later, SAP ASE 15.7 and later,
-HSQLDB 2.4 and later, SQLite, DuckDB (with `requireIndex: false`), and H2 2.x
-(tests and embedded use). Other databases, including YugabyteDB YSQL 11, Firebird 3.0, Cloud
-Spanner and the analytical engines ClickHouse and Vertica, are reported as
-`UNSUPPORTED`. The design, including the databases planned next, is in
+HSQLDB 2.4 and later, SQLite, DuckDB (with `requireIndex: false`), Microsoft
+Access through UCanAccess, and H2 2.x (tests and embedded use). Db2 12 for z/OS
+(function level 500) and 13, Db2 for i 7.4 to 7.6 and Apache Phoenix 4.7 and
+later are supported from their documentation and not tested on a server. Other
+databases, including YugabyteDB YSQL 11, Firebird 3.0, HiRDB, Cloud Spanner and
+the analytical engines ClickHouse, Vertica, Databricks and Dr.Sum, are reported
+as `UNSUPPORTED`. The design, including the databases planned next, is in
 [row purge maintenance](../development/row-purge-maintenance.md).
 
 ## Minimal example
@@ -333,9 +336,71 @@ When the start record cannot be written, the table is not purged.
   The cutoff and the filter values are bound as `java.sql` values, as jTDS binds
   no `java.time` value. The run lock is kept in the JVM only, with an
   `IN_JVM_RUN_LOCK` warning.
-- **ClickHouse and Vertica** are not supported. These analytical engines do
-  not use an index for a range of the expiry column, and batched row deletion
-  is the wrong tool for their retention; drop old partitions instead.
+- **Db2 for z/OS** (12 at function level 500, and 13; from the documentation,
+  not tested on a server): `DELETE ... FETCH FIRST ? ROWS ONLY`, without a cast
+  of the parameter, as z/OS takes only a constant or a variable there; no key
+  is needed and no `skipLocked`. Regular, history and archive tables are
+  purged, partitioned or not; a system-period temporal table and an
+  archive-enabled table are refused, because their deleted rows move to the
+  history or archive table: purge that table instead. Indexes on expressions
+  and XML indexes do not count; informational foreign keys are left out.
+  `lockTimeout` is `SET CURRENT LOCK TIMEOUT` on Db2 13, in whole seconds up to
+  32767, and is put back after each table. Db2 12 has no such special register:
+  a batch waits for a lock as long as the `IRLMRWT` subsystem parameter allows,
+  and `statementTimeout`, the JDBC query timeout, ends it. SQLCODE -911 and
+  -913 are a lock timeout with reason code `00C9008E` and a deadlock with
+  `00C90088`. The run lock is kept in the JVM only, with an `IN_JVM_RUN_LOCK`
+  warning.
+- **Db2 for i** (7.4 to 7.6; from the documentation, not tested on a server):
+  `DELETE ... FETCH FIRST ? ROWS ONLY`; no key is needed and no `skipLocked`.
+  SQL tables are purged, partitioned or not; a distributed (DB2 Multisystem)
+  table and a table with a system period are refused. The rows are deleted
+  under commitment control, so the table must be journaled: otherwise the first
+  batch fails with SQL7008. Only binary radix indexes count, not encoded vector
+  indexes. Db2 for i has no lock timeout for the session: a batch waits for a
+  row lock as long as the record wait time of the file allows (`WAITRCD`, 60
+  seconds by default), and SQL0913 is a lock timeout; `lockTimeout` is not
+  applied. With IBM Toolbox for Java (jt400), set the connection property
+  `query timeout mechanism=cancel`, or `statementTimeout` is enforced by the
+  query governor from the estimated time only. The run lock is kept in the JVM
+  only, with an `IN_JVM_RUN_LOCK` warning.
+- **Apache Phoenix** (4.7 and later; from the documentation, not tested on a
+  server): `DELETE ... LIMIT ?`; no key is needed and no `skipLocked`. With auto
+  commit off, Phoenix reads the rows of a batch and sends their deletes at the
+  commit, so `batchSize` must stay under `phoenix.mutate.maxSize`. Phoenix
+  `DATE`, `TIME` and `TIMESTAMP` values are instants in milliseconds since the
+  epoch: the cutoff is bound as its instant, a local cutoff taken in the
+  `timeZone` of the policy. Only user tables of the global tenant are purged.
+  A table that is not transactional has no row lock: a row that another client
+  changes after a batch read it is deleted with the change, which the plan
+  reports with `CONCURRENT_UPDATE_UNDETECTED`. Active secondary indexes count;
+  the row key does not, so when the expiry column leads the primary key, set
+  `requireIndex: false`. There is no lock timeout; `statementTimeout` is the
+  JDBC query timeout. The run lock is kept in the JVM only, with an
+  `IN_JVM_RUN_LOCK` warning.
+- **Microsoft Access** (.mdb and .accdb through UCanAccess, checked with
+  UCanAccess 5.4 on an Access 2010 file): `DELETE ... LIMIT ?`, which
+  UCanAccess runs on its in-memory copy and writes to the file at each commit;
+  no key is needed and no `skipLocked`. Local tables are purged; linked tables
+  are refused. Every Access index counts. A relationship with referential
+  integrity is a foreign key: with cascading deletes the file deletes the
+  related rows, and UCanAccess may log a harmless "persistence mismatch" for
+  them. Delete data macros do not run, as UCanAccess runs no macros.
+  UCanAccess takes none of the locks of Access, so every plan warns with
+  `CONCURRENT_UPDATE_UNDETECTED`: run the purge when nothing else writes the
+  file, neither Access nor another connection of the same JVM, which with
+  UCanAccess 5.4.0 can fail to write to the file and deadlock with the batch.
+  There is no lock timeout; `statementTimeout` is the JDBC query timeout. The
+  run lock is kept in the JVM only, with an `IN_JVM_RUN_LOCK` warning.
+- **HiRDB** is not supported yet: its `DELETE` has no row limit, and no server
+  was available to verify a key-based batch.
+- **ClickHouse, Vertica, Databricks and Dr.Sum** are not supported. These
+  analytical engines do not use an index for a range of the expiry column, and
+  batched row deletion is the wrong tool for their retention; drop old
+  partitions instead. On Databricks, a Delta `DELETE` has no row limit and
+  commits on its own, as the JDBC driver keeps auto commit on, so it cannot be
+  batched; delete the expired rows with one `DELETE ... WHERE` and reclaim the
+  files with `VACUUM`.
 - **Cloud Spanner** is not supported. Spanner deletes expired rows itself with
   a row deletion policy (TTL), such as
   `ROW DELETION POLICY (OLDER_THAN(created_at, INTERVAL 90 DAY))`, which

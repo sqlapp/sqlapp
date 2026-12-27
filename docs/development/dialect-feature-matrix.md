@@ -37,8 +37,8 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Oracle | 32 | 7 | 5 | 6 | 0 |
 | SQL Server | 32 | 9 | 4 | 5 | 0 |
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
-| Db2 for z/OS | 20 | 0 | 24 | 6 | 0 |
-| Db2 for i | 20 | 0 | 20 | 10 | 0 |
+| Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
+| Db2 for i | 21 | 0 | 19 | 10 | 0 |
 | MySQL | 34 | 1 | 3 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 29 | 5 | 5 | 11 | 0 |
@@ -51,15 +51,15 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | HiRDB | 16 | 3 | 16 | 12 | 3 |
 | Vertica | 20 | 5 | 9 | 16 | 0 |
 | ClickHouse | 13 | 0 | 12 | 24 | 1 |
-| Databricks | 14 | 0 | 16 | 19 | 1 |
-| Dr.Sum | 4 | 0 | 7 | 19 | 20 |
+| Databricks | 14 | 0 | 15 | 20 | 1 |
+| Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 15 | 0 | 7 | 26 | 2 |
-| Phoenix | 9 | 2 | 6 | 33 | 0 |
+| Phoenix | 10 | 2 | 5 | 33 | 0 |
 | H2 | 21 | 3 | 6 | 20 | 0 |
 | HSQLDB | 30 | 1 | 2 | 16 | 1 |
 | SQLite | 18 | 0 | 4 | 28 | 0 |
 | DuckDB | 21 | 0 | 5 | 24 | 0 |
-| Access (MDB) | 5 | 1 | 7 | 36 | 1 |
+| Access (MDB) | 6 | 1 | 6 | 36 | 1 |
 
 ## Tables and constraints
 
@@ -277,8 +277,8 @@ TiDB role creation/deletion and membership grants are implemented; role discover
 | Oracle | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
 | SQL Server | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | TODO | TODO |
-| Db2 for z/OS | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
-| Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| Db2 for z/OS | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
+| Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | MySQL | OK | OK | OK | OK | OK | — | OK | TODO | OK |
 | Aurora MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | MariaDB | OK | OK | OK | OK | OK | — | OK | TODO | OK |
@@ -291,17 +291,17 @@ TiDB role creation/deletion and membership grants are implemented; role discover
 | HiRDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | ? |
 | Vertica | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A | TODO |
 | ClickHouse | N/A | N/A | TODO | TODO | TODO | OK | TODO | N/A | TODO |
-| Databricks | TODO | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
-| Dr.Sum | ? | ? | ? | ? | ? | ? | TODO | ? | ? |
+| Databricks | TODO | TODO | TODO | TODO | TODO | TODO | N/A | N/A | TODO |
+| Dr.Sum | ? | ? | ? | ? | ? | ? | N/A | ? | ? |
 | Cloud Spanner | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
-| Phoenix | N/A | N/A | N/A | N/A | N/A | N/A | TODO | N/A | TODO |
+| Phoenix | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | TODO |
 | H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
 | HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
-| Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | TODO | TODO | N/A |
+| Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 
-`—`: not needed, because the dialect detaches a partition first and then drops the table. PostgreSQL and its derived dialects except YugabyteDB also offer `DETACH ... CONCURRENTLY`. ClickHouse and Vertica create partitions on insert. Aurora MySQL inherits the MySQL partition maintenance and row purge on the assumption that it behaves as MySQL; this is not verified on Aurora. TiDB supports range creation, default splitting and direct expiry with a stable cluster identity and non-nullable lowest key; see its module README. OceanBase supports creating and directly dropping partitions only. Cloud Spanner row purge is `N/A`: Spanner deletes expired rows with its row deletion policy (TTL), which the Schema model reads, generates and migrates.
+`—`: not needed, because the dialect detaches a partition first and then drops the table. PostgreSQL and its derived dialects except YugabyteDB also offer `DETACH ... CONCURRENTLY`. ClickHouse and Vertica create partitions on insert. Aurora MySQL inherits the MySQL partition maintenance and row purge on the assumption that it behaves as MySQL; this is not verified on Aurora. TiDB supports range creation, default splitting and direct expiry with a stable cluster identity and non-nullable lowest key; see its module README. OceanBase supports creating and directly dropping partitions only. Cloud Spanner row purge is `N/A`: Spanner deletes expired rows with its row deletion policy (TTL), which the Schema model reads, generates and migrates. Databricks and Dr.Sum row purge is `N/A`: these analytical engines have no index for an expiry range, and a Delta `DELETE` on Databricks has no row limit and commits on its own; delete expired rows with one statement, or drop partitions. Row purge on Db2 for z/OS, Db2 for i and Phoenix is implemented from the vendor documentation and has not run on a server. HiRDB row purge stays `TODO`.
 
 TiDB slow query reports use completed retained intervals and are always incomplete. Detach, retirement and transactional staged replacement require `tidb.assumeWritesStopped=true`, with external writes and DDL stopped from planning through verification and recovery. Named locks do not exclude application writes. See the [TiDB limits](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits).
 

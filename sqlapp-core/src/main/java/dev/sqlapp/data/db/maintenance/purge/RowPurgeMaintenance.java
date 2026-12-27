@@ -168,7 +168,8 @@ public final class RowPurgeMaintenance {
 	 * @param sql       its parameters
 	 * @param cutoff    value of {@link RowPurgeStatement.Marker#CUTOFF},
 	 *                  {@link RowPurgeStatement.Marker#JDBC_CUTOFF} and each
-	 *                  {@link RowPurgeStatement.EpochCutoff}
+	 *                  {@link RowPurgeStatement.EpochCutoff} or
+	 *                  {@link RowPurgeStatement.TimestampCutoff}
 	 * @param limit     value of {@link RowPurgeStatement.Marker#LIMIT}
 	 */
 	public static void bind(PreparedStatement statement, RowPurgeStatement sql, RowPurgeCutoff cutoff, long limit)
@@ -181,6 +182,8 @@ public final class RowPurgeMaintenance {
 				statement.setObject(index++, jdbcValue(cutoff.value()));
 			} else if (parameter instanceof RowPurgeStatement.EpochCutoff epoch) {
 				statement.setLong(index++, epoch.value(cutoff));
+			} else if (parameter instanceof RowPurgeStatement.TimestampCutoff timestamp) {
+				statement.setTimestamp(index++, timestamp.value(cutoff));
 			} else if (parameter == RowPurgeStatement.Marker.LIMIT) {
 				if (limit <= Integer.MAX_VALUE) {
 					statement.setInt(index++, (int) limit);

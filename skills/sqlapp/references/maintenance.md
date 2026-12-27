@@ -49,7 +49,8 @@ rowPurge:
 - Row purge needs an index that starts with `column`, and refuses a table that a foreign
   key references. Do not switch these checks off (`requireIndex`, `foreignKeyPolicy`) to
   get past an error; explain it to the user. DuckDB is the exception: it needs
-  `requireIndex: false`.
+  `requireIndex: false`, as does Phoenix when `column` leads the row key.
+- On Microsoft Access, run the purge only when nothing else writes the file.
 
 ## 2. Plan
 

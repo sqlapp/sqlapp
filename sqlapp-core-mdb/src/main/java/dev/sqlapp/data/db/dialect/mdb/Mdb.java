@@ -269,6 +269,24 @@ public class Mdb extends Dialect {
 		return new MdbSqlFactoryRegistry(this);
 	}
 
+	/**
+	 * Session operations of row purge. See
+	 * {@link dev.sqlapp.data.db.dialect.mdb.purge.MdbMaintenanceSessionSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return new dev.sqlapp.data.db.dialect.mdb.purge.MdbMaintenanceSessionSupport();
+	}
+
+	/**
+	 * Row purge by {@code DELETE ... LIMIT ?} through UCanAccess. See
+	 * {@link dev.sqlapp.data.db.dialect.mdb.purge.MdbRowPurgeSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
+		return new dev.sqlapp.data.db.dialect.mdb.purge.MdbRowPurgeSupport(this);
+	}
+
 	@Override
 	public MdbSqlBuilder createSqlBuilder() {
 		return new MdbSqlBuilder(this);

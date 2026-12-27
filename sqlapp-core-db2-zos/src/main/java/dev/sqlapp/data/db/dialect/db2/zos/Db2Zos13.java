@@ -35,4 +35,22 @@ public class Db2Zos13 extends AbstractDb2HostDialect {
 	public CatalogReader getCatalogReader() {
 		return new Db2Zos13CatalogReader(this);
 	}
+
+	/**
+	 * Session operations of row purge, with {@code CURRENT LOCK TIMEOUT} on Db2 13.
+	 * See {@link dev.sqlapp.data.db.dialect.db2.zos.purge.Db2ZosMaintenanceSessionSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return new dev.sqlapp.data.db.dialect.db2.zos.purge.Db2ZosMaintenanceSessionSupport(true);
+	}
+
+	/**
+	 * Row purge by {@code DELETE ... FETCH FIRST ? ROWS ONLY}. See
+	 * {@link dev.sqlapp.data.db.dialect.db2.zos.purge.Db2ZosRowPurgeSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
+		return new dev.sqlapp.data.db.dialect.db2.zos.purge.Db2ZosRowPurgeSupport(this);
+	}
 }

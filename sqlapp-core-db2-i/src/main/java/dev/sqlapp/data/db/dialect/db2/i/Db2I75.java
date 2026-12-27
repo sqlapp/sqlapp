@@ -48,6 +48,24 @@ public class Db2I75 extends AbstractDb2HostDialect {
 		return new Db2I75CatalogReader(this);
 	}
 
+	/**
+	 * Session operations of row purge. See
+	 * {@link dev.sqlapp.data.db.dialect.db2.i.purge.Db2IMaintenanceSessionSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return new dev.sqlapp.data.db.dialect.db2.i.purge.Db2IMaintenanceSessionSupport();
+	}
+
+	/**
+	 * Row purge by {@code DELETE ... FETCH FIRST ? ROWS ONLY}. See
+	 * {@link dev.sqlapp.data.db.dialect.db2.i.purge.Db2IRowPurgeSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
+		return new dev.sqlapp.data.db.dialect.db2.i.purge.Db2IRowPurgeSupport(this);
+	}
+
 	@Override
 	protected long maxCharLength() {
 		return 32766;

@@ -122,11 +122,20 @@ commands, and Gradle tasks rather than an extension of
   unique key is required only when the selected dialect strategy needs one.
   Native bounded deletion and supported statement-local row locators may
   operate on keyless tables; locators are never persisted across batches.
-- **Analytical engines (ClickHouse, Vertica)**: row-level chunked `DELETE` is
-  an anti-pattern on these engines, whose mutations are asynchronous
-  (ClickHouse) or whose range scans use zone maps rather than indexes
-  (Vertica), so the `requireIndex` check cannot pass honestly; use
+- **Analytical engines (ClickHouse, Vertica, Databricks, Dr.Sum)**: row-level
+  chunked `DELETE` is an anti-pattern on these engines, whose mutations are
+  asynchronous (ClickHouse) or whose range scans use zone maps or file
+  statistics rather than indexes (Vertica, Databricks, Dr.Sum), so the
+  `requireIndex` check cannot pass honestly; use
   [auto-created partition retention](partition-auto-retention.md) instead.
+  Databricks cannot run the batches at all: a Delta `DELETE` takes no row
+  limit, and the Databricks JDBC driver keeps auto commit on after
+  `setAutoCommit(false)`, so a batch could not be rolled back. One
+  `DELETE ... WHERE` followed by `VACUUM` is its retention. Dr.Sum is a
+  read-mostly analytical store loaded by its own tools; no documented
+  bounded `DELETE` or transaction semantics were found.
+- **HiRDB**: deferred. Its `DELETE` has no row limit clause, so a batch would
+  need a key-based subquery, and no server is available for verification.
   DuckDB is supported although it also scans by zone maps: it is mostly an
   embedded work database without partitions, where deleting old rows is the
   only retention, so a policy plans with `requireIndex: false` and a
@@ -588,7 +597,12 @@ with representative indexes, data distributions, and execution plans.
 | **SQLite** (3.37+, embedded, implemented) | `DELETE FROM s.t WHERE rowid IN (SELECT rowid FROM s.t WHERE <pred> LIMIT ?) AND <pred>` (`sqlite-rowid-in`); `WITHOUT ROWID` tables by primary key (`sqlite-key-in`); the cutoff is compared as `date(?)` / `datetime(?)` against ISO-8601 text, and as Unix seconds or epoch milliseconds (`RowPurgeStatement.EpochCutoff`, in the policy time zone) against an integer; verified with sqlite-jdbc 3.53 | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`; `PRAGMA busy_timeout` is the shorter of the two timeouts | Not supported (`UNSUPPORTED_OPTION`): a write locks the database |
 | **DuckDB** (2.0, embedded, implemented) | `DELETE FROM s.t WHERE rowid IN (SELECT rowid FROM s.t WHERE <pred> LIMIT ?) AND <pred>` (`duckdb-rowid-in`); no range index (zone maps), so `requireIndex: false`; verified with duckdb_jdbc 2.0.0.1 | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`; a DuckDB file has one writing process | Not supported; DuckDB does not wait: a conflicting write fails at once and is retried as `LOCK_TIMEOUT`, but DuckDB finds the conflict only for a change to an indexed column, so an uncommitted change to another column is lost with the row (`CONCURRENT_UPDATE_UNDETECTED` warning); `statementTimeout` is the JDBC query timeout |
 | **SAP ASE** (15.7+, implemented) | `declare @n int select @n = ? set rowcount @n delete from s.t where <pred> set rowcount 0` (`sybase-set-rowcount`): `TOP` takes only a literal, `set rowcount` a variable; no key needed; tables with an enabled delete trigger are refused, because `set rowcount` also limits the statements of the trigger; the bounded count is exact; cutoff and filter values are bound as `java.sql` values for jTDS; verified on 16.0 SP03 with jTDS 1.3.1, with all-pages, data-rows and round-robin partitioned tables | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`; `lockTimeout` is `set lock wait` in whole seconds; `set rowcount 0` and the lock wait are put back after each table, because a failed batch leaves its row count on the session | Not supported (`UNSUPPORTED_OPTION`) |
-| **ClickHouse / Vertica** | Not supported (`UNSUPPORTED`): see the analytical engines above | — | — |
+| **Db2 for z/OS** (12 FL500+, 13; implemented, not tested on a server) | `DELETE FROM s.t WHERE <pred> FETCH FIRST ? ROWS ONLY` (`db2zos-delete-fetch-first`), without a cast: the fetch clause takes a constant or a variable only; regular, history and archive tables, partitioned or not; system-period temporal and archive-enabled tables refused; metadata from `SYSIBM.SYSTABLES`, `SYSINDEXES`, `SYSRELS` and `SYSTRIGGERS` in four queries per 300 tables; a table is identified by `DBID`, `OBID` and `CREATEDTS` | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`; `lockTimeout` is `SET CURRENT LOCK TIMEOUT` on Db2 13 only (put back after each table), on Db2 12 the `IRLMRWT` subsystem parameter bounds a lock wait | Not supported (`UNSUPPORTED_OPTION`) |
+| **Db2 for i** (7.4+; implemented, not tested on a server) | `DELETE FROM s.t WHERE <pred> FETCH FIRST ? ROWS ONLY` (`db2i-delete-fetch-first`); SQL tables, partitioned or not; distributed tables and tables with a system period refused; the table must be journaled; only binary radix indexes count; metadata from `QSYS2` in four queries per 300 tables | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`; no session lock timeout: the record wait time of the file (`WAITRCD`) bounds a lock wait | Not supported (`UNSUPPORTED_OPTION`) |
+| **Apache Phoenix** (4.7+; implemented, not tested on a server) | `DELETE FROM s.t WHERE <pred> LIMIT ?` (`phoenix-delete-limit`); user tables of the global tenant; the cutoff is bound as its instant (`RowPurgeStatement.TimestampCutoff`, a local cutoff in the policy time zone), as Phoenix temporal values are epoch milliseconds; active secondary indexes count; a non-transactional table warns with `CONCURRENT_UPDATE_UNDETECTED`; metadata from `SYSTEM.CATALOG` in one query per 300 tables | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`; no lock timeout | Not supported (`UNSUPPORTED_OPTION`) |
+| **Microsoft Access** (UCanAccess 5.4, implemented) | `DELETE FROM [t] WHERE <pred> LIMIT ?` (`ucanaccess-delete-limit`) on the SQL mirror of UCanAccess, which writes the deleted rows to the file at the commit; local tables only; every Access index counts; relationships with referential integrity are the incoming foreign keys; metadata from the open file through Jackcess, without SQL; every plan warns with `CONCURRENT_UPDATE_UNDETECTED`, as UCanAccess takes no Access locks; verified on an Access 2010 file | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`; no lock timeout | Not supported (`UNSUPPORTED_OPTION`) |
+| **ClickHouse / Vertica / Databricks / Dr.Sum** | Not supported (`UNSUPPORTED`): see the analytical engines above | — | — |
+| **HiRDB** | Deferred (`UNSUPPORTED`): see above | — | — |
 | **Cloud Spanner** | Out of scope (`UNSUPPORTED`): use a row deletion policy (TTL); see above | — | — |
 | **Aurora MySQL** (3.x / 8.4, assumed) | Inherits the MySQL strategy unchanged, on the assumption that Aurora behaves as MySQL; not verified on Aurora, see the [module README](../../sqlapp-core-aurora-mysql/README.md#partition-maintenance-and-row-purge-assumed-mysql-behavior) | As MySQL; the lock belongs to the connected instance | As MySQL |
 | **CockroachDB** (24.3 / 25.4, implemented) | `DELETE FROM s.t WHERE <pred> LIMIT ?` (`cockroach-delete-limit`); no key needed; hash-sharded indexes do not count; verified on 24.3.39 and 25.4.24 | In-JVM cooperative lock with `IN_JVM_RUN_LOCK`: the advisory locks of CockroachDB exclude nothing | Not supported (`UNSUPPORTED_OPTION`) |

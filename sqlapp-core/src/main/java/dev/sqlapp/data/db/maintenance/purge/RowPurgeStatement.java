@@ -14,7 +14,9 @@ import java.util.function.UnaryOperator;
  * One statement of row purge with its parameters in bind order. A parameter is
  * a value, {@link Marker#CUTOFF} for the effective cutoff of the run,
  * {@link Marker#JDBC_CUTOFF} for that cutoff as a {@code java.sql} value,
- * {@link EpochCutoff} for that cutoff as a number since the Unix epoch, or
+ * {@link EpochCutoff} for that cutoff as a number since the Unix epoch,
+ * {@link TimestampCutoff} for that cutoff as the {@link java.sql.Timestamp} of
+ * its instant, or
  * {@link Marker#LIMIT} for the row limit of the batch or the count.
  */
 public record RowPurgeStatement(String sql, List<Object> parameters) {
@@ -53,15 +55,40 @@ public record RowPurgeStatement(String sql, List<Object> parameters) {
 
 		/** @return the cutoff in units since the epoch */
 		public long value(RowPurgeCutoff cutoff) {
-			Instant instant = switch (cutoff.value()) {
-			case LocalDate date -> date.atStartOfDay(zone).toInstant();
-			case LocalDateTime dateTime -> dateTime.atZone(zone).toInstant();
-			case OffsetDateTime dateTime -> dateTime.toInstant();
-			default -> throw new IllegalArgumentException("Not a date or time cutoff: " + cutoff.value());
-			};
+			Instant instant = instant(cutoff, zone);
 			return unitsPerSecond == 1 ? instant.getEpochSecond()
 					: Math.addExact(Math.multiplyExact(instant.getEpochSecond(), 1000L), instant.getNano() / 1_000_000);
 		}
+	}
+
+	/**
+	 * The effective cutoff as the {@link java.sql.Timestamp} of its instant, for a
+	 * column that stores an instant as milliseconds since the epoch, such as a
+	 * {@code DATE} or {@code TIMESTAMP} of Apache Phoenix. A local date or
+	 * date-time cutoff is taken in {@code zone}, the time zone of the policy; a
+	 * date at its start. Unlike {@link Marker#JDBC_CUTOFF}, the value does not
+	 * depend on the time zone of the JVM.
+	 *
+	 * @param zone time zone of a local cutoff
+	 */
+	public record TimestampCutoff(ZoneId zone) {
+		public TimestampCutoff {
+			Objects.requireNonNull(zone, "zone");
+		}
+
+		/** @return the instant of the cutoff */
+		public java.sql.Timestamp value(RowPurgeCutoff cutoff) {
+			return java.sql.Timestamp.from(instant(cutoff, zone));
+		}
+	}
+
+	private static Instant instant(RowPurgeCutoff cutoff, ZoneId zone) {
+		return switch (cutoff.value()) {
+		case LocalDate date -> date.atStartOfDay(zone).toInstant();
+		case LocalDateTime dateTime -> dateTime.atZone(zone).toInstant();
+		case OffsetDateTime dateTime -> dateTime.toInstant();
+		default -> throw new IllegalArgumentException("Not a date or time cutoff: " + cutoff.value());
+		};
 	}
 
 	public RowPurgeStatement {

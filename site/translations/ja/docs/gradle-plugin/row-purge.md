@@ -12,8 +12,9 @@
 
 対応するデータベース: PostgreSQL 10 以降、MySQL 8.0 以降、Aurora MySQL 3.x と 8.4(MySQL と同じに動くと仮定。Aurora では未確認)、MariaDB 10.5 以降、Oracle Database 18c 以降、
 SQL Server 2016 SP1 以降、Db2 LUW 11.5 以降、SAP HANA 2.0 以降、YugabyteDB YSQL 15、openGauss 5.0 以降(いずれも通常の表とパーティション表)、
-Informix 14.10、CockroachDB 24.3 と 25.4、Firebird 4.0 以降、SAP ASE 15.7 以降、HSQLDB 2.4 以降、SQLite、DuckDB(`requireIndex: false` で)、H2 2.x(テストと組み込み用)。
-YugabyteDB YSQL 11、Firebird 3.0、Cloud Spanner、分析用エンジンの ClickHouse・Vertica を含むほかのデータベースは
+Informix 14.10、CockroachDB 24.3 と 25.4、Firebird 4.0 以降、SAP ASE 15.7 以降、HSQLDB 2.4 以降、SQLite、DuckDB(`requireIndex: false` で)、UCanAccess を通した Microsoft Access、H2 2.x(テストと組み込み用)。
+Db2 12 for z/OS(機能レベル 500)と 13、Db2 for i 7.4 から 7.6、Apache Phoenix 4.7 以降は、ドキュメントに基づいて対応しており、サーバーでは試験していません。
+YugabyteDB YSQL 11、Firebird 3.0、HiRDB、Cloud Spanner、分析用エンジンの ClickHouse・Vertica・Databricks・Dr.Sum を含むほかのデータベースは
 `UNSUPPORTED` と報告します。次に対応する予定のデータベースを含む設計は
 [行パージのメンテナンス](../development/row-purge-maintenance.md)にあります。
 
@@ -252,8 +253,42 @@ maintenance/runs/20261225T030000Z-<run id>/
   `@@lock_timeout` では区別できないので、`set lock nowait` はサーバーの既定に戻ります。`statementTimeout` は JDBC の問い合わせタイムアウトです。
   `TOP` に上限も書けないので、上限付きの件数も一致する行をすべて数えます。jTDS は `java.time` の値をバインドできないので、
   カットオフとフィルターの値は `java.sql` の値としてバインドします。実行ロックは JVM の中だけにあり、`IN_JVM_RUN_LOCK` の警告を出します。
-- **ClickHouse、Vertica** には対応しません。これらの分析用エンジンは期限の列の範囲にインデックスを使わず、
+- **Db2 for z/OS**（機能レベル 500 の 12 と 13。ドキュメントに基づき、サーバーでは試験していません）: `DELETE ... FETCH FIRST ? ROWS ONLY` で削除します。
+  z/OS はここに定数か変数しか書けないので、パラメーターはキャストしません。キーは不要で、`skipLocked` には対応しません。
+  通常の表、履歴表、アーカイブ表を、パーティションの有無にかかわらず削除します。システム期間テンポラル表とアーカイブが有効な表は断ります。
+  削除した行が履歴表やアーカイブ表に移るためで、そちらの表を削除の対象にしてください。式のインデックスと XML のインデックスは数えず、
+  情報提供の外部キーは除きます。`lockTimeout` は Db2 13 では `SET CURRENT LOCK TIMEOUT` で、秒に切り上げ、最大 32767 秒とし、表ごとに元に戻します。
+  Db2 12 にはこの特殊レジスターがありません。バッチはサブシステムのパラメーター `IRLMRWT` が許す間ロックを待ち、
+  JDBC の問い合わせタイムアウトである `statementTimeout` がそれを終わらせます。SQLCODE -911 と -913 は、理由コードが `00C9008E` ならロックのタイムアウト、
+  `00C90088` ならデッドロックです。実行ロックは JVM の中だけにあり、`IN_JVM_RUN_LOCK` の警告を出します。
+- **Db2 for i**（7.4 から 7.6。ドキュメントに基づき、サーバーでは試験していません）: `DELETE ... FETCH FIRST ? ROWS ONLY` で削除します。
+  キーは不要で、`skipLocked` には対応しません。SQL の表を、パーティションの有無にかかわらず削除します。分散（DB2 Multisystem）表とシステム期間を持つ表は断ります。
+  行はコミットメント制御の下で削除するので、表はジャーナル処理されている必要があります。そうでなければ最初のバッチが SQL7008 で失敗します。
+  数えるのはバイナリー基数インデックスだけで、エンコード・ベクトル・インデックスは数えません。Db2 for i にはセッションのロックのタイムアウトがありません。
+  バッチはファイルのレコード待機時間（`WAITRCD`、既定は 60 秒）の間、行のロックを待ち、SQL0913 はロックのタイムアウトです。`lockTimeout` は使いません。
+  IBM Toolbox for Java（jt400）では接続プロパティー `query timeout mechanism=cancel` を設定してください。設定しないと、
+  `statementTimeout` は見積もり時間だけに基づいて照会管理機能が適用します。実行ロックは JVM の中だけにあり、`IN_JVM_RUN_LOCK` の警告を出します。
+- **Apache Phoenix**（4.7 以降。ドキュメントに基づき、サーバーでは試験していません）: `DELETE ... LIMIT ?` で削除します。キーは不要で、`skipLocked` には対応しません。
+  自動コミットがオフのとき、Phoenix はバッチの行を読み、その削除をコミットのときに送るので、`batchSize` は `phoenix.mutate.maxSize` より小さくしてください。
+  Phoenix の `DATE`、`TIME`、`TIMESTAMP` の値はエポックからのミリ秒で表した時点です。カットオフはその時点としてバインドし、
+  ローカルのカットオフはポリシーの `timeZone` で時点にします。削除するのはグローバル・テナントのユーザー表だけです。
+  トランザクション表でない表には行ロックがありません。バッチが読んだ後にほかのクライアントが変えた行は、その変更ごと削除されます。
+  計画はこれを `CONCURRENT_UPDATE_UNDETECTED` で知らせます。有効なセカンダリー・インデックスを数えますが、行キーは数えないので、
+  期限の列が主キーの先頭にあるときは `requireIndex: false` を設定してください。ロックのタイムアウトはなく、`statementTimeout` は JDBC の問い合わせタイムアウトです。
+  実行ロックは JVM の中だけにあり、`IN_JVM_RUN_LOCK` の警告を出します。
+- **Microsoft Access**（UCanAccess を通した .mdb と .accdb。UCanAccess 5.4 と Access 2010 のファイルで確認）: `DELETE ... LIMIT ?` で削除します。
+  UCanAccess はこれをメモリー上の写しで実行し、コミットごとにファイルへ書き込みます。キーは不要で、`skipLocked` には対応しません。
+  削除するのはローカルの表で、リンク・テーブルは断ります。Access のインデックスはすべて数えます。参照整合性のあるリレーションシップは外部キーです。
+  連鎖削除のあるリレーションシップでは、関連する行をファイルが削除し、UCanAccess はそれについて無害な「persistence mismatch」を記録することがあります。
+  UCanAccess はマクロを実行しないので、削除のデータ マクロは動きません。UCanAccess は Access のロックを取らないので、
+  どの計画も `CONCURRENT_UPDATE_UNDETECTED` の警告を出します。ほかに何もファイルへ書き込まないときに実行してください。
+  Access も、同じ JVM のほかの接続も同様です。UCanAccess 5.4.0 では、ほかの接続がファイルへの書き込みに失敗し、バッチとデッドロックすることがあります。
+  ロックのタイムアウトはなく、`statementTimeout` は JDBC の問い合わせタイムアウトです。実行ロックは JVM の中だけにあり、`IN_JVM_RUN_LOCK` の警告を出します。
+- **HiRDB** にはまだ対応していません。HiRDB の `DELETE` には行数の上限がなく、キーを使うバッチを確かめるサーバーがありませんでした。
+- **ClickHouse、Vertica、Databricks、Dr.Sum** には対応しません。これらの分析用エンジンは期限の列の範囲にインデックスを使わず、
   保持期間の管理にはバッチでの行の削除が向かないためです。古いパーティションを削除してください。
+  Databricks の Delta の `DELETE` には行数の上限がなく、JDBC ドライバーが自動コミットをオンのままにするので、それだけでコミットされ、バッチにできません。
+  期限の過ぎた行は 1 つの `DELETE ... WHERE` で削除し、ファイルは `VACUUM` で回収してください。
 - **Cloud Spanner** には対応しません。Spanner は、`ROW DELETION POLICY (OLDER_THAN(created_at, INTERVAL 90 DAY))` のような
   行削除ポリシー（TTL）によって、期限の過ぎた行を自分で削除します。sqlapp はこれを Schema モデルの一部として読み取り、生成し、移行します。
   [Spanner モジュール](../../sqlapp-core-spanner/README.md#row-deletion-policies-ttl)を参照してください。

@@ -98,7 +98,7 @@
   "docs/gradle-plugin/java-schema.md": "665ef8ddee80d6d9b9caec4adffc87cbdc150af89098366cdc9a144c2a49e43e",
   "docs/data/sqlapp-jdbc-vs-mybatis.md": "1e089b8787c6cf452209d4d4217ba7f3f510d4789ee4b5fc0516449e868eac6f",
   "docs/data/merge-sql.md": "a76b7ea4c2b4ce53a93c28e68599d41dbee185292bd1936a07e83204cce8d964",
-  "docs/gradle-plugin/row-purge.md": "535ef6c8ee7b5f75647452205ee51989107d81be18d7eda8ecf84c9e884323d2",
+  "docs/gradle-plugin/row-purge.md": "0bbb593c607fc8c786f458463f33cbe0eab913e58569cc9349144ebb1fe4941f",
   "docs/gradle-plugin/index-maintenance.md": "862daa3249f8b9d777984108698b4f23874418be54c4654c6a69a8e1e1287f4d",
   "sqlapp-core-tidb/README.md": "8c13e89fcfa5c93310b43d2a3b6e19680162fb19e4579659531503075bb96c0a",
   "sqlapp-core-opengauss/README.md": "730d928286b12fa2445a6fce423672a059f5bd8cd71a2b8bd83fe42a17b427cf",

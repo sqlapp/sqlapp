@@ -14,4 +14,13 @@ public class Db2Zos12 extends Db2Zos13 {
 	public Db2Zos12() {
 		super();
 	}
+
+	/**
+	 * Db2 12 has no {@code CURRENT LOCK TIMEOUT}: the lock timeout of row purge is
+	 * the {@code IRLMRWT} subsystem parameter.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return new dev.sqlapp.data.db.dialect.db2.zos.purge.Db2ZosMaintenanceSessionSupport(false);
+	}
 }

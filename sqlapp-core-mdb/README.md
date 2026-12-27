@@ -195,6 +195,25 @@ not require rebuilding the file.
 Existing saved SELECT/UNION queries, including parameter declarations, can be loaded as
 Schema views by `MdbFileLoader`.
 
+## Row purge
+
+Access files support row purge (`rowPurge` of `planMaintenance` and
+`applyMaintenance`) through `MdbRowPurgeSupport` and
+`MdbMaintenanceSessionSupport`. A batch is `DELETE ... LIMIT ?`, which
+UCanAccess runs on its in-memory copy and writes to the file at each commit,
+so no key is needed. The tables, indexes and relationships are read from the
+open file through Jackcess. Linked tables are refused, and every Access index
+counts as a range index. A relationship with referential integrity is a
+foreign key; with cascading deletes the file deletes the related rows itself.
+UCanAccess runs no data macros and takes none of the locks of Microsoft
+Access, so each plan warns with `CONCURRENT_UPDATE_UNDETECTED`: run the purge
+when nothing else writes the file. Another connection of the same JVM that
+commits to the file while a batch waits for its row made UCanAccess 5.4.0 fail
+to write the file and deadlock. The run lock is kept in the JVM.
+`MdbRowPurgeTest` in `sqlapp-core-dialect-test` passed with UCanAccess 5.4.0
+on an Access 2010 file. See the
+[row purge guide](../docs/gradle-plugin/row-purge.md).
+
 ## Schema changes with a single entry point
 
 `MdbSchemaMigration.rebuild` edits the shared Schema and creates a separate
