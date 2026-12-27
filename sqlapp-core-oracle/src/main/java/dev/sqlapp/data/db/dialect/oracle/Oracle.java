@@ -26,6 +26,8 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 import dev.sqlapp.data.converter.BooleanConverter;
+import dev.sqlapp.data.converter.Converters;
+import dev.sqlapp.data.converter.DateConverter;
 import dev.sqlapp.data.converter.StandardIntervalConverter;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.datatype.DbDataType;
@@ -252,7 +254,12 @@ public class Oracle extends Dialect {
 		FloatType.class.cast(getDbDataTypes().getDbType(DataType.FLOAT)).setDefaultPrecision(126);
 		// DATETIME
 		getDbDataTypes().addDateTime("DATE", type -> {
-			type.setDefaultValueLiteral(getCurrentDateTimeFunction());
+			// Oracle DATE holds whole seconds.
+			final DateConverter dates = Converters.getDefault().getConverter(java.util.Date.class);
+			final DateConverter converter = DateConverter.newInstance().setZonedDateTimeConverter(
+					dates.getZonedDateTimeConverter().clone().setFormat("uuuu-MM-dd HH:mm:ss"));
+			type.setLiteral("TO_DATE('", "', 'YYYY-MM-DD HH24:MI:SS')").setFormatter(converter)
+					.setDefaultValueLiteral(getCurrentDateTimeFunction());
 		});
 		// TIMESTAMP
 		getDbDataTypes().addTimestamp(type -> {
@@ -260,7 +267,9 @@ public class Oracle extends Dialect {
 		});
 		// TIMESTAMP WITH TIMEZONE
 		getDbDataTypes().addTimestampWithTimeZone(type -> {
-			type.setDefaultValueLiteral(getCurrentTimestampFunction()).setDefaultPrecision(6).setOctetSize(13);
+			// The JDBC timestamp escape does not accept an offset.
+			type.setLiteral("TIMESTAMP '", "'").setDefaultValueLiteral(getCurrentTimestampFunction())
+					.setDefaultPrecision(6).setOctetSize(13);
 		});
 		// INTERVAL YEAR TO MONTH
 		getDbDataTypes().addIntervalYearToMonth(type -> {

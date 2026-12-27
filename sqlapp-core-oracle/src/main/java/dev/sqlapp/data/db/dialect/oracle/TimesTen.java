@@ -21,6 +21,7 @@ package dev.sqlapp.data.db.dialect.oracle;
 
 import java.util.function.Supplier;
 
+import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.datatype.util.LengthColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.LiteralSyntax;
@@ -121,6 +122,9 @@ public class TimesTen extends Dialect {
 		});
 		// DateTime
 		getDbDataTypes().addDateTime("TT_TIMESTAMP", type -> {
+			// TT_TIMESTAMP holds microseconds, which java.util.Date drops.
+			type.setConverter(Converters.getDefault().getConverter(java.sql.Timestamp.class))
+					.setFormatter(Converters.getDefault().getConverter(java.sql.Timestamp.class));
 			type.setDefaultValueLiteral(getCurrentDateTimeFunction());
 		});
 		// Time

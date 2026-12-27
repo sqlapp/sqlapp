@@ -218,6 +218,32 @@ use these digits:
   Before, a Firebird audit time could differ from the one stored, and SAP HANA,
   where a `TIMESTAMP` cannot declare its precision, refused application audit times.
 
+## Date and time literals in generated SQL
+
+SQL that contains values as literals, such as generated `INSERT` statements and
+`/*#value;literal*/`, now keeps the whole value and runs on the database. Reviewed SQL
+files can differ after regeneration:
+
+- `TIME` values keep their fraction (`'03:04:05.123456'`); before, digits below a
+  millisecond were lost. Whole seconds have no `.000`, which Db2 refused.
+- Oracle `DATE` is `TO_DATE('…', 'YYYY-MM-DD HH24:MI:SS')`; before, it had no quotes.
+  Fractional seconds, which `DATE` cannot hold, are left out. Oracle
+  `TIMESTAMP WITH TIME ZONE` is a `TIMESTAMP '…'` literal with the offset.
+- SQL Server `DATE`, `TIME`, `DATETIME2` and `DATETIMEOFFSET` are strings; the
+  JDBC escapes failed, or could not be compared with the column.
+- `DATE` is `DATE '…'` on PostgreSQL and `{d '…'}` where the JDBC escape stays; before,
+  both were `{ts '…'}` without a time.
+- HSQLDB, H2 and DuckDB values with an offset use the literals of the database, and
+  DuckDB `TIMESTAMP` is no longer a JDBC escape, which its driver does not translate.
+- Spanner `TIMESTAMP` is written in UTC with `Z`; before, the server read the text in its
+  own default zone.
+- `DATETIME` values have quotes on Informix, SAP HANA and TimesTen, and MySQL before
+  5.6.4 no longer fails with a `ClassCastException`.
+
+A value with an offset in a column without a zone is still converted to the default
+zone of the JVM, as for a bind value. For Java code, the converter and formatter of
+`TimeType` now use `LocalTime` instead of `java.sql.Time`.
+
 ## Named object collection lookups
 
 All `AbstractNamedObjectCollection.getAll(...)` overloads now require every name

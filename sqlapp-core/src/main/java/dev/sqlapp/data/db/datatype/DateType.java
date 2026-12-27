@@ -40,7 +40,7 @@ public class DateType extends AbstractNoSizeType<DateType> {
 	public DateType(final String dataTypeName) {
 		this.setDataType(DataType.DATE);
 		initialize(dataTypeName);
-		setLiteral("{ts '", "'}");
+		setLiteral("{d '", "'}");
 	}
 
 	/*

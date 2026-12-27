@@ -372,7 +372,7 @@ public class Postgres extends Dialect {
 		});
 		// Date
 		getDbDataTypes().addDate(type -> {
-			type.setDefaultValueLiteral(getCurrentDateFunction());
+			type.setDefaultValueLiteral(getCurrentDateFunction()).setLiteral("DATE '", "'");
 			enableArray(type);
 		});
 		// Time

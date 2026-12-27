@@ -60,12 +60,14 @@ public class Hsql2_0_0 extends Hsql {
 		});
 		// Time With Time Zone
 		getDbDataTypes().addTimeWithTimeZone(type -> {
-			type.setLiteral("'", "'").setDefaultValueLiteral(getCurrentTimeWithTimeZoneFunction()).setMaxPrecision(9)
+			type.setCompactOffset().setLiteral("TIME '", "'")
+					.setDefaultValueLiteral(getCurrentTimeWithTimeZoneFunction()).setMaxPrecision(9)
 					.setDefaultPrecision(0);
 		});
 		// Timestamp With Time Zone
 		getDbDataTypes().addTimestampWithTimeZone(type -> {
-			type.setLiteral("'", "'").setDefaultValueLiteral(getCurrentTimestampWithTimeZoneFunction())
+			type.setCompactOffset().setLiteral("TIMESTAMP '", "'")
+					.setDefaultValueLiteral(getCurrentTimestampWithTimeZoneFunction())
 					.setMaxPrecision(9).setDefaultPrecision(6);
 		});
 		for (var type : dev.sqlapp.data.db.datatype.DataType.values()) {

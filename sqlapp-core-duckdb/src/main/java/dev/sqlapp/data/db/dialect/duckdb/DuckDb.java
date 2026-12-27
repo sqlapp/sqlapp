@@ -189,12 +189,15 @@ public class DuckDb extends Dialect {
 		getDbDataTypes().addTimestamp(type -> {
 			type.setCreateFormat("TIMESTAMP");
 			type.addColumnTypeMatcher("DATETIME", "TIMESTAMP WITHOUT TIME ZONE");
+			// The JDBC driver does not translate escapes such as {ts '...'}.
+			type.setLiteral("'", "'::TIMESTAMP");
 			type.setDefaultValueLiteral(getCurrentTimestampFunction());
 		});
 		getDbDataTypes().addTimestampWithTimeZone("TIMESTAMPTZ", type -> {
 			type.setCreateFormat("TIMESTAMPTZ");
 			type.addColumnTypeMatcher("TIMESTAMP WITH TIME ZONE");
 			type.setDefaultValueLiteral(getCurrentTimestampWithTimeZoneFunction());
+			type.setCompactOffset().setLiteral("'", "'::TIMESTAMPTZ");
 			type.setJdbcTypeHandler(new DuckDbJdbcTypeHandlers.TimestampWithTimeZoneHandler());
 		});
 		// INTERVAL

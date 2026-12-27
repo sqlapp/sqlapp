@@ -19,6 +19,10 @@
 
 package dev.sqlapp.data.db.datatype;
 
+import java.time.format.DateTimeFormatter;
+
+import dev.sqlapp.data.converter.LocalTimeConverter;
+
 /**
  * TIMEを表す型
  * 
@@ -41,6 +45,13 @@ public class TimeType extends AbstractPrecisionType<TimeType> {
 		this.setDataType(DataType.TIME);
 		initialize(dataTypeName);
 		setLiteral("{t '", "'}");
+		// java.sql.Time holds milliseconds only; LocalTime keeps the whole fraction.
+		final LocalTimeConverter converter = LocalTimeConverter.newInstance()
+				.setParseFormats(DateTimeFormatter.ISO_OFFSET_DATE_TIME, DateTimeFormatter.ISO_OFFSET_TIME,
+						ZonedTemporalFormats.timeParser(), ZonedTemporalFormats.dateTimeParser())
+				.setFormat(ZonedTemporalFormats.localTimeText());
+		this.setConverter(converter);
+		this.setFormatter(converter);
 		this.setCreateFormat(this.getDataType().toString() + "(", ")");
 		if (this.getDataType().matchName(dataTypeName)) {
 			this.addColumnTypeMatcher("TIME", "(\\s*WITHOUT\\s+TIME\\s*ZONE)?");

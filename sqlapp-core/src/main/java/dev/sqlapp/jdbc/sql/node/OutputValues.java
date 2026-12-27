@@ -185,10 +185,6 @@ final class OutputValues {
 		} catch (final RuntimeException e) {
 			throw refusedLiteral(matchText, what + " for " + dialect.getProductName(), e);
 		}
-		if (text != null && value instanceof LocalDate && text.equals("{ts '" + value + "'}")) {
-			// A JDBC timestamp escape needs a time; a date has its own escape.
-			text = "{d '" + value + "'}";
-		}
 		if (text == null || text.indexOf('\'') < 0 && text.indexOf('#') < 0 || !holds(text, value)) {
 			throw refusedLiteral(matchText, what + " for " + dialect.getProductName(), null);
 		}

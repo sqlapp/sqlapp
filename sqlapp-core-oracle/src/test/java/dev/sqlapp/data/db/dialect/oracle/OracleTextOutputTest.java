@@ -44,8 +44,14 @@ class OracleTextOutputTest {
 	}
 
 	@Test
-	void datesWithoutALiteralFormAreRefused() {
+	void datesAreWrittenWithTheirFormat() {
+		assertEquals("TO_DATE('2026-01-02 00:00:00', 'YYYY-MM-DD HH24:MI:SS')",
+				sql(DialectHolder.defaultDialect, "/*#v;literal*/", java.time.LocalDate.of(2026, 1, 2)));
+	}
+
+	@Test
+	void timesWithoutALiteralFormAreRefused() {
 		assertThrows(SqlSecurityException.class,
-				() -> sql(DialectHolder.defaultDialect, "/*#v;literal*/", java.time.LocalDate.of(2026, 1, 2)));
+				() -> sql(DialectHolder.defaultDialect, "/*#v;literal*/", java.time.LocalTime.of(3, 4, 5)));
 	}
 }

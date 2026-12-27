@@ -23,14 +23,17 @@ import static dev.sqlapp.util.CommonUtils.cast;
 import static dev.sqlapp.util.CommonUtils.isEmpty;
 
 import java.sql.Time;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.ZonedDateTime;
 import java.time.chrono.ChronoLocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoField;
 import java.time.temporal.Temporal;
 import java.util.Calendar;
 import java.util.function.Supplier;
@@ -57,8 +60,13 @@ public class LocalTimeConverter extends AbstractJava8DateConverter<LocalTime, Lo
 		} else if (value instanceof ChronoLocalDate) {
 			return EPOC_TIME;
 		} else if (value instanceof Time) {
+			// Time#toLocalTime() drops the milliseconds
 			final Time cst = Time.class.cast(value);
-			return cst.toLocalTime();
+			return cst.toLocalTime().with(ChronoField.MILLI_OF_SECOND, Math.floorMod(cst.getTime(), 1000L));
+		} else if (value instanceof Timestamp) {
+			return ((Timestamp) value).toLocalDateTime().toLocalTime();
+		} else if (value instanceof LocalDateTime) {
+			return ((LocalDateTime) value).toLocalTime();
 		} else if (value instanceof OffsetDateTime) {
 			return ((OffsetDateTime) value).toLocalTime();
 		} else if (value instanceof ZonedDateTime) {

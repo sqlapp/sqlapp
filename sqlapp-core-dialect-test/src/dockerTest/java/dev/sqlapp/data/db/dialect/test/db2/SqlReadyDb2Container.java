@@ -18,8 +18,8 @@ import org.testcontainers.db2.Db2Container;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 
 /** Db2 container readiness based on an actual SQL round trip. */
-final class SqlReadyDb2Container extends Db2Container {
-	SqlReadyDb2Container(final String image) {
+public final class SqlReadyDb2Container extends Db2Container {
+	public SqlReadyDb2Container(final String image) {
 		super(image);
 		acceptLicense();
 		withReuse(ReusableTestcontainers.isReuseEnabled());

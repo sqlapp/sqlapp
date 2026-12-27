@@ -50,7 +50,7 @@ public class H2_200 extends H2 {
 				getDbDataTypes().addStandardInterval(type, 18, 9);
 		}
 		getDbDataTypes().addTimeWithTimeZone(type -> {
-			type.setDefaultValueLiteral(getCurrentTimeFunction());
+			type.setLiteral("TIME WITH TIME ZONE '", "'").setDefaultValueLiteral(getCurrentTimeFunction());
 		});
 	}
 

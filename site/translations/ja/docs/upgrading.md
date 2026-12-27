@@ -189,6 +189,31 @@ Firebirdの方言は、`TIME` と `TIMESTAMP`、およびFirebird 4.0以降の�
   保存された値と異なることがあり、`TIMESTAMP` の桁数を宣言できないSAP HANAでは、アプリケーションが
   設定する監査の時刻を拒否していました。
 
+## 生成するSQLの日付と時刻のリテラル {#date-and-time-literals-in-generated-sql}
+
+生成した `INSERT` 文や `/*#value;literal*/` のように、値をリテラルで書くSQLは、値全体を保ち、データベースで
+実行できるようになりました。レビュー済みのSQLファイルは、再生成すると変わることがあります。
+
+- `TIME` の値は小数秒を保ちます（`'03:04:05.123456'`）。以前はミリ秒より下の桁が失われていました。
+  ちょうどの秒には、Db2が拒否していた `.000` を付けません。
+- Oracleの `DATE` は `TO_DATE('…', 'YYYY-MM-DD HH24:MI:SS')` です。以前は引用符がありませんでした。
+  `DATE` が保持できない小数秒は書きません。Oracleの `TIMESTAMP WITH TIME ZONE` は、オフセット付きの
+  `TIMESTAMP '…'` リテラルです。
+- SQL Serverの `DATE`、`TIME`、`DATETIME2`、`DATETIMEOFFSET` は文字列です。JDBCエスケープは、失敗するか、
+  列と比較できませんでした。
+- `DATE` は、PostgreSQLでは `DATE '…'`、JDBCエスケープのままのデータベースでは `{d '…'}` です。以前は
+  どちらも、時刻のない `{ts '…'}` でした。
+- HSQLDB、H2、DuckDBのオフセット付きの値は、そのデータベースのリテラルを使います。また、DuckDBの
+  `TIMESTAMP` は、ドライバーが変換しないJDBCエスケープではなくなりました。
+- Spannerの `TIMESTAMP` は、`Z` を付けてUTCで書きます。以前は、サーバーが自身の既定のゾーンで
+  文字列を読み取っていました。
+- `DATETIME` の値は、Informix、SAP HANA、TimesTenで引用符が付きます。5.6.4より前のMySQLでは、
+  `ClassCastException` で失敗しなくなりました。
+
+ゾーンのない列に入れるオフセット付きの値は、バインド値と同じく、これまでどおりJVMの既定のゾーンに
+変換します。Javaコードでは、`TimeType` のコンバーターとフォーマッターが `java.sql.Time` ではなく
+`LocalTime` を使うようになりました。
+
 ## 名前付きオブジェクトのコレクション検索 {#named-object-collection-lookups}
 
 `AbstractNamedObjectCollection.getAll(...)` のすべてのオーバーロードで、指定名がすべて存在することを要求し、

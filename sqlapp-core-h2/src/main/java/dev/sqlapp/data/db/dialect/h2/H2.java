@@ -23,6 +23,7 @@ import static dev.sqlapp.util.CommonUtils.LEN_2GB;
 
 import java.util.function.Supplier;
 
+import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.datatype.util.LengthColumnTypeMatcher;
 import dev.sqlapp.data.db.datatype.util.PrecisionColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.Dialect;
@@ -178,11 +179,15 @@ public class H2 extends Dialect {
 		});
 		// SamllDateTime(TIMESTAMPと同じ)
 		getDbDataTypes().addSmallDateTime(type -> {
-			type.setDefaultValueLiteral(getCurrentTimestampFunction());
+			type.setDefaultValueLiteral(getCurrentTimestampFunction())
+					.setConverter(Converters.getDefault().getConverter(java.sql.Timestamp.class))
+					.setFormatter(Converters.getDefault().getConverter(java.sql.Timestamp.class));
 		});
 		// DateTime(TIMESTAMPと同じ)
 		getDbDataTypes().addDateTime(type -> {
-			type.setDefaultValueLiteral(getCurrentTimestampFunction());
+			type.setDefaultValueLiteral(getCurrentTimestampFunction())
+					.setConverter(Converters.getDefault().getConverter(java.sql.Timestamp.class))
+					.setFormatter(Converters.getDefault().getConverter(java.sql.Timestamp.class));
 		});
 		// Timestamp
 		getDbDataTypes().addTimestamp(type -> {
@@ -197,7 +202,9 @@ public class H2 extends Dialect {
 		});
 		// Timestamp WITH TIME ZONE
 		getDbDataTypes().addTimestampWithTimeZone(type -> {
-			type.setDefaultValueLiteral(getCurrentTimestampWithTimeZoneFunction());
+			// The JDBC timestamp escape changes the offset to the one of the session.
+			type.setLiteral("TIMESTAMP WITH TIME ZONE '", "'")
+					.setDefaultValueLiteral(getCurrentTimestampWithTimeZoneFunction());
 		});
 		// GEOMETRY
 		GeometryUtils.run(new Runnable() {

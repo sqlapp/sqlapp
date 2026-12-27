@@ -30,16 +30,36 @@ final class ZonedTemporalFormats {
 
 	/** {@code uuuu-MM-dd HH:mm:ss[.fraction] +HH:MM} */
 	static DateTimeFormatter dateTimeText() {
+		return dateTimeText(" ");
+	}
+
+	/**
+	 * @param separator text between the time and the offset
+	 */
+	static DateTimeFormatter dateTimeText(final String separator) {
 		return new DateTimeFormatterBuilder().appendPattern("uuuu-MM-dd HH:mm:ss")
-				.appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true).appendLiteral(' ')
+				.appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true).appendLiteral(separator)
 				.appendOffset("+HH:MM", "+00:00").toFormatter(Locale.ROOT);
 	}
 
 	/** {@code HH:mm:ss[.fraction] +HH:MM} */
 	static DateTimeFormatter timeText() {
+		return timeText(" ");
+	}
+
+	/**
+	 * @param separator text between the time and the offset
+	 */
+	static DateTimeFormatter timeText(final String separator) {
 		return new DateTimeFormatterBuilder().appendPattern("HH:mm:ss")
-				.appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true).appendLiteral(' ')
+				.appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true).appendLiteral(separator)
 				.appendOffset("+HH:MM", "+00:00").toFormatter(Locale.ROOT);
+	}
+
+	/** {@code HH:mm:ss[.fraction]} */
+	static DateTimeFormatter localTimeText() {
+		return new DateTimeFormatterBuilder().appendPattern("HH:mm:ss")
+				.appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true).toFormatter(Locale.ROOT);
 	}
 
 	/** Date with an optional time and zone. */

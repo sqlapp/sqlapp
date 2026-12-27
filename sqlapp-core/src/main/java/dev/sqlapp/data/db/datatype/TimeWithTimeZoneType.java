@@ -65,6 +65,17 @@ public class TimeWithTimeZoneType extends TimeType {
 				new JavaTimeJdbcTypeHandler<>(this.getDataType().getJdbcType(), OffsetTime.class, converter));
 	}
 
+	/**
+	 * Writes the offset directly after the time, for a database that does not
+	 * accept a space there.
+	 *
+	 * @return this type
+	 */
+	public TimeWithTimeZoneType setCompactOffset() {
+		this.setFormatter(converter.clone().setFormat(ZonedTemporalFormats.timeText("")));
+		return this;
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 

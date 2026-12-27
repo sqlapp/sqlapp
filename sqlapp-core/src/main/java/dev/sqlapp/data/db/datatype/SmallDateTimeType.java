@@ -37,6 +37,7 @@ public class SmallDateTimeType extends AbstractNoSizeType<SmallDateTimeType> {
 	protected SmallDateTimeType(String dataTypeName) {
 		this.setDataType(DataType.SMALLDATETIME);
 		this.initialize(dataTypeName);
+		this.setLiteral("{ts '", "'}");
 	}
 
 	/*

@@ -62,26 +62,30 @@ public class SqlServer2008 extends SqlServer2005 {
 	@Override
 	protected void registerDataType() {
 		super.registerDataType();
+		// JDBC escapes are DATETIME, which has no more than three fractional digits and
+		// no offset and cannot be compared with TIME, so these types use a string.
 		// Date
 		getDbDataTypes().addDate(type -> {
-			type.setDefaultValueLiteral(getCurrentDateFunction());
+			type.setLiteral("'", "'").setDefaultValueLiteral(getCurrentDateFunction());
 		});
 		// Time
 		getDbDataTypes().addTime(type -> {
-			type.setDefaultValueLiteral("CONVERT (time, " + getCurrentTimestampFunction() + ")").setDefaultPrecision(7)
-					.setMaxPrecision(7);
+			type.setLiteral("'", "'")
+					.setDefaultValueLiteral("CONVERT (time, " + getCurrentTimestampFunction() + ")")
+					.setDefaultPrecision(7).setMaxPrecision(7);
 		});
 		// DateTimeOffset
 		getDbDataTypes().addTimestampWithTimeZone("DATETIMEOFFSET", type -> {
 			type.clearColumnTypeMatchers().addColumnTypeMatcher("DATETIMEOFFSET");
-			type.setDefaultPrecision(7).setMaxPrecision(7).setCreateFormat("DATETIMEOFFSET(", ")")
+			type.setLiteral("'", "'").setDefaultPrecision(7).setMaxPrecision(7)
+					.setCreateFormat("DATETIMEOFFSET(", ")")
 					.setDefaultValueLiteral(getCurrentTimestampWithTimeZoneFunction());
 		});
 		// Timestamp
 		getDbDataTypes().addTimestamp("DATETIME2", type -> {
 			type.clearColumnTypeMatchers().addColumnTypeMatcher("DATETIME2");
-			type.setDefaultValueLiteral(getCurrentTimestampFunction()).setDefaultPrecision(7).setMaxPrecision(7)
-					.setCreateFormat("DATETIME2(", ")");
+			type.setLiteral("'", "'").setDefaultValueLiteral(getCurrentTimestampFunction())
+					.setDefaultPrecision(7).setMaxPrecision(7).setCreateFormat("DATETIME2(", ")");
 		});
 		GeometryUtils.run(new Runnable() {
 			@Override
