@@ -68,6 +68,12 @@ public class Oracle12c extends Oracle11gR2 {
 		return true;
 	}
 
+	/** Read-only health check of the dictionary. */
+	@Override
+	public dev.sqlapp.data.db.health.HealthCatalogReader createHealthCatalogReader() {
+		return new dev.sqlapp.data.db.dialect.oracle.health.OracleHealthCatalogReader();
+	}
+
 	/** Index usage report; the usage itself is tracked from 12.2. */
 	@Override
 	public dev.sqlapp.data.db.indexusage.IndexUsageReader createIndexUsageReader() {

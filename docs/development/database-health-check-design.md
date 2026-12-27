@@ -2,8 +2,8 @@
 
 [Documentation index](../README.md) · [Development index](README.md)
 
-Status: Phase 1 and the wraparound and constraint rules of Phase 2 are implemented (2026-12-26); see the
-[user guide](../gradle-plugin/database-health.md). The rest is a proposal.
+Status: Phases 1 and 2 are implemented (2026-12-27); see the
+[user guide](../gradle-plugin/database-health.md).
 
 `checkDatabaseHealth` reads the catalog of a live database and reports states
 that tend to become an outage: sequences and identity columns that run out of
@@ -33,17 +33,17 @@ and the [schema drift match check](schema-drift-match-check-design.md).
 
 Ruleset `sqlapp-health`, version 1. Rule IDs are never changed or reused.
 
-| Rule | Meaning | Default severity | PostgreSQL 10+ | SQL Server 2016+, Azure SQL |
-|---|---|---|---|---|
-| `HLT001` | A sequence or identity column has used at least `warnAtPercent` of its values | `WARNING` | Yes | Yes |
-| `HLT002` | A sequence or identity column has used at least `errorAtPercent` of its values, or has none left | `ERROR` | Yes | Yes |
-| `HLT003` | An index is invalid: a concurrent build, rebuild or drop did not finish | `ERROR` | Yes | Not applicable |
-| `HLT004` | An index is disabled | `WARNING` | Not applicable | Yes |
-| `HLT005` | The index of a partitioned table is incomplete: not every partition has an attached index | `INFO` | Yes | Not applicable |
-| `HLT006` | A database has used at least `wraparoundWarnAtPercent` of its transaction IDs or multixact IDs | `WARNING` | Yes | Not applicable |
-| `HLT007` | A database has used at least `wraparoundErrorAtPercent` of them | `ERROR` | Yes | Not applicable |
-| `HLT008` | A constraint is checked for new rows but not validated for the existing ones | `WARNING` | Yes | Yes |
-| `HLT009` | A constraint is not enforced for any row | `INFO` | From 18 | Yes |
+| Rule | Meaning | Default severity | PostgreSQL 10+ | SQL Server 2016+, Azure SQL | MySQL 5.7+ | Oracle 12c+ |
+|---|---|---|---|---|---|---|
+| `HLT001` | A sequence or identity column has used at least `warnAtPercent` of its values | `WARNING` | Yes | Yes | Yes | Yes |
+| `HLT002` | A sequence or identity column has used at least `errorAtPercent` of its values, or has none left | `ERROR` | Yes | Yes | Yes | Yes |
+| `HLT003` | An index is invalid: another operation left it unusable | `ERROR` | Yes | Not applicable | Not applicable | Yes |
+| `HLT004` | An index is disabled | `WARNING` | Not applicable | Yes | MyISAM | Not applicable |
+| `HLT005` | The index of a partitioned table is incomplete: not every partition has an attached index | `INFO` | Yes | Not applicable | Not applicable | Not applicable |
+| `HLT006` | A database has used at least `wraparoundWarnAtPercent` of its transaction IDs or multixact IDs | `WARNING` | Yes | Not applicable | Not applicable | Not applicable |
+| `HLT007` | A database has used at least `wraparoundErrorAtPercent` of them | `ERROR` | Yes | Not applicable | Not applicable | Not applicable |
+| `HLT008` | A constraint is checked for new rows but not validated for the existing ones | `WARNING` | Yes | Yes | Not recorded | Yes |
+| `HLT009` | A constraint is not enforced for any row | `INFO` | From 18 | Yes | From 8.0.16 | Yes |
 
 Two thresholds are two rules because a `DiagnosticRule` has one default
 severity, and a severity override or suppression applies to a rule: with one
@@ -51,10 +51,10 @@ rule an override would give both levels the same severity. Only the more severe
 of the two is reported for one object.
 
 A disabled index can be intended, so `HLT004` is a warning. It is a different
-rule from `HLT003`, which is always the remainder of a failed operation.
+rule from `HLT003`, which is the remainder of another operation.
 
 Products built on PostgreSQL (Aurora, AlloyDB, EDB, YugabyteDB, CockroachDB and
-others) do not inherit the support. Each is added once it is checked. The lower
+others) do not inherit the support, and neither do MariaDB and products built on MySQL. Each is added once it is checked. The lower
 bound SQL Server 2016 is the range this check is offered for, not a limit of the
 catalog views. Azure SQL reports product version 12; it is recognized by the
 dialect resolver through `EngineEdition`.
@@ -97,6 +97,20 @@ the column readers of the Schema model: they store the next identity value as a
   lower bound of the range (upper bound when descending).
 - **Cache.** The catalog value can be ahead of the last value handed out, by up to
   the cache size. This is on the safe side and is not corrected.
+- **MySQL.** `information_schema.TABLES.AUTO_INCREMENT`. From 8.0 the value comes from
+  a cache that is up to a day old and stays `NULL` for a table that was read while it
+  was empty. The reader therefore sets `information_schema_stats_expiry` to 0 for its
+  session and restores it; the hint `SET_VAR` does not accept this variable. The counter
+  stays at the highest value of the type both before and after that value was used, so
+  the one value left can be gone. In a MyISAM table whose column is not the first of an index,
+  the counter belongs to each group and the catalog always shows 1: `INDETERMINATE`.
+- **Oracle.** `LAST_NUMBER` of the `SEQUENCES` views. The start value is not in the
+  dictionary; 1 is assumed (-1 when descending). Columns are those whose `DATA_DEFAULT`
+  names the sequence, and identity columns, which are reported by their column and not
+  by the generated `ISEQ$$` name. A `SCALE` sequence without `EXTEND` loses six digits
+  of its maximum to the prefix; `ORA-64603` then comes long before the maximum. All its
+  values have the same length, so the column type is not compared. Session sequences and
+  those of tables in the recycle bin are left out.
 
 ## Index states
 
@@ -121,6 +135,20 @@ reported.
 **SQL Server.** `sys.indexes.is_disabled = 1` on user tables and views. The reason
 says so when the index is clustered, because the table is then not accessible.
 
+**MySQL.** Only MyISAM can disable an index (`DISABLE KEYS`). The dump of such a table
+does this for its load, so an interrupted load leaves it behind.
+
+**Oracle.** `HLT003` for `STATUS = 'UNUSABLE'`, also of a partition or subpartition, and
+for `FUNCIDX_STATUS = 'DISABLED'`. It is an error and not `HLT004`, because it is mostly
+the remainder of a move, and changes of the table fail: with `ORA-01502` when the
+index enforces a key, with `ORA-30554` for every insert when the function is gone.
+A local partial index is unusable by design where the table partition has `INDEXING OFF`;
+partitions are compared by their position. A failed online build and the states of domain
+indexes are not checked.
+
+An invisible index is not reported on any database, because it is maintained and hiding it
+is a decision.
+
 ## Constraint states
 
 - **Two rules.** An unvalidated constraint is mostly the remainder of a change in two
@@ -136,6 +164,12 @@ says so when the index is clustered, because the table is then not accessible.
   `sys.check_constraints`. A disabled constraint is also not trusted; only `HLT009` is
   reported. With `NOT FOR REPLICATION` a constraint stays not trusted even after
   `WITH CHECK CHECK CONSTRAINT` (checked on SQL Server 2022), so `HLT008` does not apply.
+- **MySQL.** `TABLE_CONSTRAINTS.ENFORCED` of check constraints. The server does not record
+  a load with `foreign_key_checks = 0`, so `HLT008` is not supported.
+- **Oracle.** `STATUS` and `VALIDATED` of check, not-null, primary key, unique and foreign
+  key constraints. `DISABLE VALIDATE` is not reported: the server refuses every change of
+  the table, so the constraint holds. Constraints of views are left out, because they can
+  only be `DISABLE NOVALIDATE`.
 - **Not checked.** Whether a row violates the constraint, as only catalog views are read,
   and PostgreSQL foreign keys whose triggers are disabled.
 
@@ -172,6 +206,9 @@ says so when the index is clustered, because the table is then not accessible.
 | PostgreSQL: unlogged sequence on a standby | `INDETERMINATE` for the sequence |
 | SQL Server: no `VIEW DEFINITION` on the database | `INDETERMINATE` for the whole rule, as the catalog views leave out rows instead of failing. What is visible is still checked |
 | SQL Server: a default names a sequence without a schema and several schemas have that name | `INDETERMINATE` for these sequences |
+| MySQL: no `SELECT` on `*.*`, read from `SHOW GRANTS` because the views of the information schema leave out roles | `INDETERMINATE` for the whole rule, unless `schemas` names only databases on which the user has `SELECT` |
+| MySQL: counter of a group in a MyISAM table | `INDETERMINATE` for the column |
+| Oracle: the `DBA_` views cannot be read | The `ALL_` views are read; `INDETERMINATE` for the whole rule, unless `schemas` names only the schema of the user |
 | The dialect does not support a rule | Listed as `UNSUPPORTED` in the coverage. Fails the policy when the rule was named in `rules`, or when no rule at all could be checked |
 | `schemas` matches no checked object | Configuration diagnostic of severity `WARNING` |
 | `excludeObjects` pattern matches nothing | Configuration diagnostic of severity `INFO`, because objects come and go |
@@ -232,7 +269,7 @@ statements does not depend on the number of objects.
 | Module | Changes |
 |---|---|
 | `sqlapp-core` | `dev.sqlapp.data.db.health`: rules, usage calculation, check and result; `Dialect.createHealthCatalogReader()`; `EvidenceMethod.DATABASE_CATALOG` |
-| `sqlapp-core-postgres`, `sqlapp-core-sqlserver` | Catalog queries |
+| `sqlapp-core-postgres`, `sqlapp-core-sqlserver`, `sqlapp-core-mysql`, `sqlapp-core-oracle` | Catalog queries |
 | `sqlapp-command` | `CheckDatabaseHealthCommand`, JSON, Markdown and console report |
 | `sqlapp-gradle-plugin` | `CheckDatabaseHealthTask` |
 
@@ -241,7 +278,9 @@ No module dependency is added.
 ## Phases
 
 1. `HLT001` to `HLT005` on PostgreSQL and SQL Server.
-2. `HLT006` to `HLT009` are implemented. Next: MySQL and Oracle.
+2. `HLT006` to `HLT009`; MySQL and Oracle.
+
+MariaDB is a candidate for a later phase. It is not enabled by its MySQL compatibility.
 
 Duplicate, redundant and unused indexes are not rules of this check but the separate
 [index usage report](index-usage-report-design.md), because an index without reads is
@@ -257,6 +296,8 @@ line of a file to point at.
 - Command: reports are written before a policy failure; invalid settings.
 - Docker: PostgreSQL 10, 11, 16 and 18, SQL Server 2017 and 2022, each with a user
   without the privileges, and a concurrent build in progress.
+- Docker: MySQL 5.7, 8.0, 8.4 and 9, Oracle 18c XE and 23ai Free, each also with a user who
+  sees only one schema. The described actions resolve the findings.
 - Docker, wraparound: PostgreSQL 10, 14 and 18.4. `pg_resetwal` moves the next IDs forward
   to 56% and 79%; a second server has an old session, prepared transaction and
   replication slot. In both the described action resolves the finding. A standby is not
@@ -264,7 +305,8 @@ line of a file to point at.
 
 ## Sources
 
-Checked on 2026-12-26:
+Checked on 2026-12-26. The facts about MySQL and Oracle above were observed on MySQL 5.7 and
+8.4 and Oracle 18c and 23ai on 2026-12-27.
 
 - PostgreSQL: [pg_sequences](https://www.postgresql.org/docs/current/view-pg-sequences.html),
   [pg_index](https://www.postgresql.org/docs/current/catalog-pg-index.html),

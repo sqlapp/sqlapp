@@ -220,6 +220,7 @@ public class PostgresHealthCatalogReader implements HealthCatalogReader {
 							rs.getBoolean("building"), rs.getBoolean("locked"));
 					String detail = null;
 					if (status == IndexState.Status.INVALID) {
+						detail = "It can still slow down changes.";
 						found.add(oid);
 						if (confirmed != null && !confirmed.contains(oid)) {
 							status = IndexState.Status.UNDECIDED;

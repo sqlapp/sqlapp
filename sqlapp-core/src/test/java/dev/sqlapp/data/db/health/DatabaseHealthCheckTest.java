@@ -35,6 +35,7 @@ class DatabaseHealthCheckTest {
 		private Set<String> supported = Set.of("HLT001", "HLT002", "HLT003", "HLT005", "HLT006", "HLT007",
 				"HLT008", "HLT009");
 		private String incomplete;
+		private Set<String> complete = Set.of();
 
 		@Override
 		public Set<String> supportedRules() {
@@ -43,7 +44,7 @@ class DatabaseHealthCheckTest {
 
 		@Override
 		public CatalogRead<SequenceState> readSequences(final Connection connection, final int timeoutSeconds) {
-			return new CatalogRead<>(sequences, List.of("sequences"), incomplete);
+			return new CatalogRead<>(sequences, List.of("sequences"), incomplete, complete);
 		}
 
 		@Override
@@ -105,6 +106,36 @@ class DatabaseHealthCheckTest {
 
 	private static HealthRuleCoverage coverage(final HealthCheckResult result, final String ruleId) {
 		return result.coverage().stream().filter(item -> ruleId.equals(item.ruleId())).findFirst().orElseThrow();
+	}
+
+	@Test
+	void hiddenSchemasMatterOnlyWhenTheyAreChecked() throws Exception {
+		final Reader reader = new Reader().sequence("app", "gone", 101);
+		reader.supported = Set.of("HLT001", "HLT002");
+		reader.incomplete = "hidden";
+		reader.complete = Set.of("app");
+		for (final List<String> schemas : List.of(List.<String>of(), List.of("a*"), List.of("app", "other"))) {
+			final HealthCheckResult result = check(reader,
+					options(List.of(), schemas, List.of(), HealthCheckOptions.DEFAULT_POLICY));
+			assertEquals(2, result.indeterminate().size(), schemas.toString());
+			assertEquals(HealthRuleCoverage.Status.INCOMPLETE, coverage(result, "HLT002").status());
+		}
+		final HealthCheckResult result = check(reader,
+				options(List.of(), List.of("app"), List.of(), HealthCheckOptions.DEFAULT_POLICY));
+		assertTrue(result.indeterminate().isEmpty());
+		assertEquals(HealthRuleCoverage.Status.CHECKED, coverage(result, "HLT002").status());
+		assertEquals(List.of("HLT002 gone"), ids(result));
+	}
+
+	@Test
+	void actionOfTheDatabaseReplacesTheGeneralOne() throws Exception {
+		final Reader reader = new Reader().index("t", "general", IndexState.Status.INVALID);
+		reader.indexes.add(new IndexState(new DiagnosticTarget(null, "app", "INDEX", "t", "own"),
+				IndexState.Status.INVALID, "Moved.", "Rebuild it."));
+		final List<DiagnosticFinding> findings = check(reader, HealthCheckOptions.DEFAULT).findings();
+		assertTrue(findings.get(0).action().contains("concurrent"), findings.get(0).action());
+		assertEquals("Rebuild it.", findings.get(1).action());
+		assertTrue(findings.get(1).reason().endsWith(" Moved."), findings.get(1).reason());
 	}
 
 	@Test

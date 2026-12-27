@@ -69,6 +69,16 @@ public class MySql570 extends MySql565 {
 	}
 
 	/**
+	 * Health check of MySQL itself; products compatible with it do not inherit it.
+	 */
+	@Override
+	public dev.sqlapp.data.db.health.HealthCatalogReader createHealthCatalogReader() {
+		return MySql570.class.getPackageName().equals(getClass().getPackageName())
+				? new dev.sqlapp.data.db.dialect.mysql.health.MySqlHealthCatalogReader()
+				: null;
+	}
+
+	/**
 	 * Index usage report of MySQL itself; products compatible with it do not
 	 * inherit it.
 	 */

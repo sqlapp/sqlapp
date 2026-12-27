@@ -65,7 +65,7 @@ use a plugin release that contains the tasks you need.
 | [Partition maintenance](partition-maintenance.md) | Date partition policies, planning, applying missing partitions, run records, and cron use |
 | [Row purge maintenance](row-purge.md) | Chunked deletion of expired rows on non-partitioned tables with reviewable plans and run locks |
 | [Index and statistics maintenance](index-maintenance.md) | Planned index rebuild/reorganize and table statistics updates under the shared maintenance workflow |
-| [Database health check](database-health.md) | Read-only check of a live PostgreSQL or SQL Server database for sequences running out, unusable indexes, unvalidated constraints and transaction ID wraparound |
+| [Database health check](database-health.md) | Read-only check of a live PostgreSQL, SQL Server, MySQL or Oracle database for sequences running out, unusable indexes, unvalidated constraints and transaction ID wraparound |
 | [Index usage report](index-usage.md) | Read-only report of duplicate, redundant and unused indexes of a live PostgreSQL, SQL Server, MySQL, MariaDB or Oracle database |
 | [Slow query report](slow-query-report.md) | Read-only JSON and HTML slow query reports from PostgreSQL `pg_stat_statements`, MySQL and MariaDB statement digests, the Oracle shared pool and SQL Server Query Store |
 

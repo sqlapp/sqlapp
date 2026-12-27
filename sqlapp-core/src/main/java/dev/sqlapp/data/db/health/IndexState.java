@@ -12,14 +12,16 @@ import dev.sqlapp.data.diagnostics.DiagnosticTarget;
  * @param status what the catalog says
  * @param detail extra fact for the reason of a finding or an undecided state, or
  *               {@code null}
+ * @param action what to do about it on this database, or {@code null} for the
+ *               general advice of the rule
  */
-public record IndexState(DiagnosticTarget target, Status status, String detail) {
+public record IndexState(DiagnosticTarget target, Status status, String detail, String action) {
 
 	/** What the catalog says about an index. */
 	public enum Status {
 		/** In use by the database, or being built now. */
 		USABLE,
-		/** Remainder of a failed concurrent operation. */
+		/** Left unusable by another operation, such as a failed concurrent build. */
 		INVALID,
 		/** Invalid, but an operation that could explain it may be running. */
 		UNDECIDED,
@@ -32,5 +34,10 @@ public record IndexState(DiagnosticTarget target, Status status, String detail) 
 	public IndexState {
 		Objects.requireNonNull(target, "target");
 		Objects.requireNonNull(status, "status");
+	}
+
+	/** A state with the general advice of the rule. */
+	public IndexState(final DiagnosticTarget target, final Status status, final String detail) {
+		this(target, status, detail, null);
 	}
 }

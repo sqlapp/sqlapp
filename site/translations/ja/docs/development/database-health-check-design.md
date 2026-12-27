@@ -2,8 +2,8 @@
 
 [ドキュメント索引](../README.md) · [開発者向け索引](README.md)
 
-状態: フェーズ 1 と、フェーズ 2 の周回と制約のルールは実装済みです(2026-12-26)。[利用者向けガイド](../gradle-plugin/database-health.md)を
-参照してください。残りは提案です。
+状態: フェーズ 1 と 2 は実装済みです(2026-12-27)。[利用者向けガイド](../gradle-plugin/database-health.md)を
+参照してください。
 
 `checkDatabaseHealth` は、稼働中のデータベースのカタログを読み、障害につながりやすい状態を報告します。
 対象は、値を使い切りつつあるシーケンスと IDENTITY 列、存在しているのにデータベースが使っていない索引、
@@ -28,26 +28,26 @@
 
 ルールセットは `sqlapp-health`、バージョン 1 です。ルール ID は変更も再利用もしません。
 
-| ルール | 意味 | 既定の重大度 | PostgreSQL 10 以降 | SQL Server 2016 以降、Azure SQL |
-|---|---|---|---|---|
-| `HLT001` | シーケンスまたは IDENTITY 列が値の `warnAtPercent` 以上を使っている | `WARNING` | 対応 | 対応 |
-| `HLT002` | シーケンスまたは IDENTITY 列が値の `errorAtPercent` 以上を使っている、または残りがない | `ERROR` | 対応 | 対応 |
-| `HLT003` | 索引が無効(invalid)。並行での作成、再構築、削除が完了しなかった | `ERROR` | 対応 | 該当なし |
-| `HLT004` | 索引が無効化(disabled)されている | `WARNING` | 該当なし | 対応 |
-| `HLT005` | パーティションテーブルの索引が未完成。アタッチされた索引がないパーティションがある | `INFO` | 対応 | 該当なし |
-| `HLT006` | データベースがトランザクション ID またはマルチトランザクション ID の `wraparoundWarnAtPercent` 以上を使っている | `WARNING` | 対応 | 該当なし |
-| `HLT007` | 同じく `wraparoundErrorAtPercent` 以上を使っている | `ERROR` | 対応 | 該当なし |
-| `HLT008` | 制約が新しい行には適用されるが、既存の行については検証されていない | `WARNING` | 対応 | 対応 |
-| `HLT009` | 制約がどの行にも強制されていない | `INFO` | 18 以降 | 対応 |
+| ルール | 意味 | 既定の重大度 | PostgreSQL 10 以降 | SQL Server 2016 以降、Azure SQL | MySQL 5.7 以降 | Oracle 12c 以降 |
+|---|---|---|---|---|---|---|
+| `HLT001` | シーケンスまたは IDENTITY 列が値の `warnAtPercent` 以上を使っている | `WARNING` | 対応 | 対応 | 対応 | 対応 |
+| `HLT002` | シーケンスまたは IDENTITY 列が値の `errorAtPercent` 以上を使っている、または残りがない | `ERROR` | 対応 | 対応 | 対応 | 対応 |
+| `HLT003` | 索引が無効(invalid)。ほかの操作の後に使えなくなった | `ERROR` | 対応 | 該当なし | 該当なし | 対応 |
+| `HLT004` | 索引が無効化(disabled)されている | `WARNING` | 該当なし | 対応 | MyISAM | 該当なし |
+| `HLT005` | パーティションテーブルの索引が未完成。アタッチされた索引がないパーティションがある | `INFO` | 対応 | 該当なし | 該当なし | 該当なし |
+| `HLT006` | データベースがトランザクション ID またはマルチトランザクション ID の `wraparoundWarnAtPercent` 以上を使っている | `WARNING` | 対応 | 該当なし | 該当なし | 該当なし |
+| `HLT007` | 同じく `wraparoundErrorAtPercent` 以上を使っている | `ERROR` | 対応 | 該当なし | 該当なし | 該当なし |
+| `HLT008` | 制約が新しい行には適用されるが、既存の行については検証されていない | `WARNING` | 対応 | 対応 | 記録なし | 対応 |
+| `HLT009` | 制約がどの行にも強制されていない | `INFO` | 18 以降 | 対応 | 8.0.16 以降 | 対応 |
 
 しきい値 2 つを 2 つのルールにしたのは、`DiagnosticRule` の既定の重大度が 1 つで、重大度の上書きや抑止が
 ルール単位で効くためです。1 つのルールにすると、上書きで両方の段階が同じ重大度になります。1 つの
 オブジェクトについては、2 つのうち重い方だけを報告します。
 
-索引の無効化は意図したものかもしれないので、`HLT004` は警告です。常に失敗した操作の残りである `HLT003` とは
+索引の無効化は意図したものかもしれないので、`HLT004` は警告です。ほかの操作の残りである `HLT003` とは
 別のルールにします。
 
-PostgreSQL を基にした製品(Aurora、AlloyDB、EDB、YugabyteDB、CockroachDB など)は、対応を引き継ぎません。
+PostgreSQL を基にした製品(Aurora、AlloyDB、EDB、YugabyteDB、CockroachDB など)は、対応を引き継ぎません。MariaDB と MySQL を基にした製品も同じです。
 確認できたものから追加します。下限の SQL Server 2016 は、この検査を提供する範囲であり、カタログビューの制約では
 ありません。Azure SQL は製品バージョンを 12 と返すので、Dialect のリゾルバーが `EngineEdition` で判別します。
 
@@ -77,6 +77,17 @@ IDENTITY 値を `long` で持つため、最後の値を払い出した `bigint`
   上限)です。
 - **キャッシュ。** カタログの値は、最後に払い出した値より最大でキャッシュサイズ分だけ進んでいることが
   あります。安全側の誤差なので補正しません。
+- **MySQL。** `information_schema.TABLES.AUTO_INCREMENT` を読みます。8.0 以降の値は最大で 1 日古いキャッシュから
+  返り、空のときに読まれたテーブルでは `NULL` のままです。そこでリーダーは、自分のセッションの
+  `information_schema_stats_expiry` を 0 にし、後で元に戻します。ヒントの `SET_VAR` はこの変数を受け付けません。
+  カウンターは、型の最大値を使う前も使った後も最大値のままなので、残り 1 つは既にないことがあります。列が
+  索引の先頭でない MyISAM のテーブルでは、カウンターがグループごとにあり、カタログは常に 1 を返すので、
+  `INDETERMINATE` です。
+- **Oracle。** `SEQUENCES` ビューの `LAST_NUMBER` を読みます。開始値はディクショナリにないので、1(降順では -1)と
+  みなします。列は、`DATA_DEFAULT` がシーケンスを参照する列と IDENTITY 列です。IDENTITY 列は、生成された
+  `ISEQ$$` の名前ではなく列として報告します。`EXTEND` なしの `SCALE` シーケンスは、最大値のうち 6 桁を接頭辞に
+  使うので、最大値よりずっと前に `ORA-64603` になります。値の長さはすべて同じなので、列の型とは比べません。
+  セッションシーケンスと、ごみ箱にあるテーブルのシーケンスは除きます。
 
 ## 索引の状態 {#index-states}
 
@@ -97,6 +108,17 @@ IDENTITY 値を `long` で持つため、最後の値を払い出した `bigint`
 **SQL Server。** ユーザーテーブルとビューの `sys.indexes.is_disabled = 1` です。クラスター化索引の場合は
 テーブルにアクセスできなくなるので、理由にその旨を書きます。
 
+**MySQL。** 索引を無効化できるのは MyISAM だけです(`DISABLE KEYS`)。このようなテーブルのダンプはロードのために
+無効化するので、ロードが中断すると無効のまま残ります。
+
+**Oracle。** `STATUS = 'UNUSABLE'`(パーティションとサブパーティションを含む)と `FUNCIDX_STATUS = 'DISABLED'` を
+`HLT003` とします。`HLT004` ではなくエラーにするのは、多くが移動の残りであり、テーブルの変更が失敗するからです。
+キーを強制する索引なら `ORA-01502`、関数がなくなった場合はすべての挿入が `ORA-30554` になります。ローカルの
+部分索引は、テーブルのパーティションが `INDEXING OFF` なら使えないのが設計どおりです。パーティションは位置で
+対応付けます。失敗したオンライン作成と、ドメイン索引の状態は検査しません。
+
+不可視の索引は、どのデータベースでも報告しません。最新の状態に保たれており、隠すのは意図した決定だからです。
+
 ## 制約の状態 {#constraint-states}
 
 - **2 つのルール。** 検証されていない制約の多くは、2 段階の変更や一括ロードの残りです。強制されていない制約は、
@@ -108,6 +130,11 @@ IDENTITY 値を `long` で持つため、最後の値を払い出した `bigint`
 - **SQL Server。** `sys.foreign_keys` と `sys.check_constraints` の `is_disabled` と `is_not_trusted` を読みます。
   無効化された制約は信頼もされていませんが、報告するのは `HLT009` だけです。`NOT FOR REPLICATION` の制約は、
   `WITH CHECK CHECK CONSTRAINT` の後も信頼されないままなので(SQL Server 2022 で確認)、`HLT008` の対象外です。
+- **MySQL。** CHECK 制約の `TABLE_CONSTRAINTS.ENFORCED` を読みます。`foreign_key_checks = 0` でのロードは
+  記録されないので、`HLT008` には対応しません。
+- **Oracle。** CHECK、NOT NULL、主キー、一意、外部キーの制約の `STATUS` と `VALIDATED` を読みます。
+  `DISABLE VALIDATE` は報告しません。サーバーがテーブルの変更をすべて拒否するので、制約は成り立っています。
+  ビューの制約は `DISABLE NOVALIDATE` にしかできないので除きます。
 - **検査しないもの。** カタログビューしか読まないため、実際に違反する行があるかどうかは調べません。トリガーを
   無効にした PostgreSQL の外部キーも対象外です。
 
@@ -139,6 +166,9 @@ IDENTITY 値を `long` で持つため、最後の値を払い出した `bigint`
 | PostgreSQL: スタンバイ上の UNLOGGED シーケンス | そのシーケンスは `INDETERMINATE` |
 | SQL Server: データベースに `VIEW DEFINITION` がない | カタログビューは失敗せずに行を省くので、ルール全体が `INDETERMINATE`。見えるものは検査する |
 | SQL Server: デフォルトがスキーマなしでシーケンスを参照し、複数のスキーマに同じ名前がある | それらのシーケンスは `INDETERMINATE` |
+| MySQL: `*.*` の `SELECT` がない。情報スキーマのビューはロールを含まないので、`SHOW GRANTS` から読む | ルール全体が `INDETERMINATE`。ただし `schemas` が、ユーザーが `SELECT` を持つデータベースだけを指定していれば別 |
+| MySQL: MyISAM のテーブルのグループごとのカウンター | その列は `INDETERMINATE` |
+| Oracle: `DBA_` ビューを読めない | `ALL_` ビューを読む。ルール全体が `INDETERMINATE`。ただし `schemas` がユーザー自身のスキーマだけを指定していれば別 |
 | Dialect がルールに対応していない | カバレッジに `UNSUPPORTED` と記載。`rules` でそのルールを指定した場合、または検査できたルールが 1 つもない場合は、ポリシーが失敗する |
 | `schemas` に合う検査対象がない | 重大度 `WARNING` の設定診断 |
 | `excludeObjects` のパターンに合うものがない | オブジェクトは増減するので、重大度 `INFO` の設定診断 |
@@ -193,7 +223,7 @@ checkDatabaseHealth {
 | モジュール | 変更 |
 |---|---|
 | `sqlapp-core` | `dev.sqlapp.data.db.health`: ルール、使用率の計算、検査、結果。`Dialect.createHealthCatalogReader()`。`EvidenceMethod.DATABASE_CATALOG` |
-| `sqlapp-core-postgres`、`sqlapp-core-sqlserver` | カタログの問い合わせ |
+| `sqlapp-core-postgres`、`sqlapp-core-sqlserver`、`sqlapp-core-mysql`、`sqlapp-core-oracle` | カタログの問い合わせ |
 | `sqlapp-command` | `CheckDatabaseHealthCommand`、JSON、Markdown、コンソールのレポート |
 | `sqlapp-gradle-plugin` | `CheckDatabaseHealthTask` |
 
@@ -202,7 +232,9 @@ checkDatabaseHealth {
 ## フェーズ {#phases}
 
 1. PostgreSQL と SQL Server の `HLT001` から `HLT005`。
-2. `HLT006` から `HLT009` は実装済み。次は MySQL と Oracle。
+2. `HLT006` から `HLT009` と、MySQL、Oracle。
+
+MariaDB は後のフェーズの候補です。MySQL との互換性を理由に有効にはしません。
 
 重複、冗長、未使用の索引は、この検査のルールではなく、独立した
 [索引の利用状況レポート](index-usage-report-design.md)で扱います。読み取りのない索引は手がかりであって、
@@ -217,13 +249,16 @@ checkDatabaseHealth {
 - コマンド: ポリシーの失敗より前にレポートを書くこと。誤った設定。
 - Docker: PostgreSQL 10、11、16、18 と SQL Server 2017、2022。それぞれ権限のないユーザーでも試し、並行作成の
   実行中も試す。
+- Docker: MySQL 5.7、8.0、8.4、9 と、Oracle 18c XE、23ai Free。それぞれ、1 つのスキーマしか見えないユーザーでも
+  試す。記載した対処で検出がなくなる。
 - Docker での周回: PostgreSQL 10、14、18.4。`pg_resetwal` で次の ID を 56% と 79% まで進める。別のサーバーでは、
   古いセッション、準備済みトランザクション、レプリケーションスロットを残す。どちらでも、記載した対処で検出が
   なくなる。スタンバイは試していない。
 
 ## 出典 {#sources}
 
-2026-12-26 に確認しました。
+2026-12-26 に確認しました。上記の MySQL と Oracle の事実は、2026-12-27 に MySQL 5.7 と 8.4、Oracle 18c と 23ai で
+確かめたものです。
 
 - PostgreSQL: [pg_sequences](https://www.postgresql.org/docs/current/view-pg-sequences.html),
   [pg_index](https://www.postgresql.org/docs/current/catalog-pg-index.html),

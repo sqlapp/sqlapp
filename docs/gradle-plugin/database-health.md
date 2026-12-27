@@ -4,8 +4,8 @@
 tend to become an outage:
 
 - sequences and identity columns that run out of values,
-- indexes that exist but are not used by the database, because a concurrent build
-  failed or the index is disabled,
+- indexes that exist but are not used by the database, because an operation left them
+  unusable or the index is disabled,
 - constraints that existing rows can violate, or that are not enforced at all,
 - PostgreSQL databases that approach transaction ID wraparound, where the server
   refuses every write.
@@ -19,6 +19,10 @@ Supported databases:
   AlloyDB, EDB, YugabyteDB and CockroachDB, are not supported.
 - **SQL Server 2016 and later and Azure SQL.** Tested on SQL Server 2017 and 2022;
   not tested on SQL Server 2016 or Azure SQL.
+- **MySQL 5.7 and later.** Tested on 5.7, 8.0, 8.4 and 9. MariaDB and products
+  compatible with MySQL, such as Aurora MySQL, TiDB and OceanBase, are not supported.
+- **Oracle Database 12c and later.** Tested on 18c XE and 23ai Free; not tested on 12c,
+  19c, 21c or a standby. No view of the Diagnostics Pack is read.
 
 On any other database the task fails, because nothing could be checked. The design
 is described in the
@@ -45,15 +49,15 @@ written before the task fails. They never contain the connection URL or the user
 
 | Rule | Meaning | Severity | Database |
 |---|---|---|---|
-| `HLT001` | At least `warnAtPercent` of the values of a sequence or identity column are used | `WARNING` | Both |
-| `HLT002` | At least `errorAtPercent` of the values are used, or none is left | `ERROR` | Both |
-| `HLT003` | An index is invalid because a concurrent operation did not finish | `ERROR` | PostgreSQL |
-| `HLT004` | An index is disabled | `WARNING` | SQL Server |
+| `HLT001` | At least `warnAtPercent` of the values of a sequence or identity column are used | `WARNING` | All |
+| `HLT002` | At least `errorAtPercent` of the values are used, or none is left | `ERROR` | All |
+| `HLT003` | An index is invalid: a concurrent operation did not finish, or on Oracle the index is `UNUSABLE` or its function is not valid | `ERROR` | PostgreSQL, Oracle |
+| `HLT004` | An index is disabled | `WARNING` | SQL Server, MySQL (MyISAM) |
 | `HLT005` | The index of a partitioned table is not attached for every partition | `INFO` | PostgreSQL |
 | `HLT006` | At least `wraparoundWarnAtPercent` of the transaction IDs or multixact IDs are used | `WARNING` | PostgreSQL |
 | `HLT007` | At least `wraparoundErrorAtPercent` of them are used | `ERROR` | PostgreSQL |
-| `HLT008` | A foreign key, check or not-null constraint is not validated: existing rows can violate it | `WARNING` | Both |
-| `HLT009` | A constraint is disabled or `NOT ENFORCED`: no row is checked | `INFO` | Both |
+| `HLT008` | A constraint is not validated: existing rows can violate it | `WARNING` | PostgreSQL, SQL Server, Oracle |
+| `HLT009` | A constraint is disabled or `NOT ENFORCED`: no row is checked | `INFO` | All; on MySQL check constraints from 8.0.16 |
 
 The limit of a sequence is the narrowest of its own range and the types of the
 columns that it fills. A `bigint` sequence that fills an `integer` column is
@@ -62,13 +66,32 @@ sequence are known, and on PostgreSQL also the owning column. A sequence used in
 trigger or by an application is checked against its own range only, and the finding
 says so.
 
-An index that another session is building is not reported.
+On MySQL an identity column is an `AUTO_INCREMENT` column. A counter at the highest
+value of its type means that at most one value is left. The remaining values are counted
+in steps of the global `auto_increment_increment`.
+
+On Oracle the next value is `LAST_NUMBER`, which is ahead by up to the cache size. A
+sequence with `SCALE` is checked against the digits that its prefix leaves. Session
+sequences are not checked, because every session starts them again.
+
+### Indexes
+
+An index that another session is building is not reported on PostgreSQL.
+
+On Oracle an index becomes `UNUSABLE` when its table or a partition is moved or
+exchanged. Queries silently work without it, but changes of the table fail when it
+enforces a unique or primary key. A function-based index whose function is missing or
+invalid makes every insert fail. A partial index is unusable on purpose for partitions
+with `INDEXING OFF`, and this is not reported.
+
+An invisible index is not reported: the server keeps it up to date, and hiding it is a
+decision.
 
 ### Constraints
 
 `HLT008` finds what a change in two steps or a bulk load left behind: a constraint
 added with `NOT VALID` (PostgreSQL) or `WITH NOCHECK`, or enabled again without
-`WITH CHECK` (SQL Server). New rows are checked, old rows are not, and the optimizer
+`WITH CHECK` (SQL Server), or enabled with `ENABLE NOVALIDATE` (Oracle). New rows are checked, old rows are not, and the optimizer
 cannot rely on the constraint. The finding names the statement that validates it.
 That statement reads the whole table and fails when a row violates the constraint, so
 look for such rows first.
@@ -78,7 +101,11 @@ it as a problem, raise its severity with `ruleSeverities` in the policy file.
 
 A constraint that a table inherits or a partition receives is reported once, for the
 parent. A SQL Server constraint with `NOT FOR REPLICATION` is not reported as
-unvalidated, because the server never trusts it, even after a validation.
+unvalidated, because the server never trusts it, even after a validation. The
+constraints of Oracle views are not reported, because they are never enforced.
+
+MySQL does not record whether existing rows were checked, for example after a load with
+`foreign_key_checks = 0`, so `HLT008` is listed as unsupported there.
 
 ### Transaction ID wraparound
 
@@ -129,6 +156,22 @@ default, unlike in `checkSchemaDrift` and `diagnoseDdlRisk`.
   needed.
 - **SQL Server:** when a column default names a sequence without a schema and several
   schemas have a sequence of that name, these sequences are indeterminate.
+- **MySQL:** the server leaves out tables without a privilege, without an error. Grant
+  `SELECT` on `*.*`, directly or through a default role.
+- **MySQL:** a MyISAM table that numbers its rows separately for each value of a leading
+  column has no next value in the catalog, so the column is indeterminate.
+- **Oracle:** `SELECT_CATALOG_ROLE` makes every schema visible. Without it only the
+  objects that the user can access are read.
+
+On MySQL and Oracle a user who sees only some schemas can still run a complete check of
+those. Name them in `schemas`, without a pattern: on MySQL databases on which the user
+has `SELECT`, on Oracle the schema of the user.
+
+```groovy
+checkDatabaseHealth {
+    schemas = ['APP']
+}
+```
 
 A suppression accepts a finding, not an indeterminate outcome. Leave out an object
 that the user may not read with `excludeObjects`, or set

@@ -4,7 +4,7 @@
 報告します。
 
 - 値を使い切りつつあるシーケンスと IDENTITY 列
-- 存在しているのにデータベースが使っていない索引(並行作成に失敗したもの、無効化されたもの)
+- 存在しているのにデータベースが使っていない索引(ほかの操作の後に使えなくなったもの、無効化されたもの)
 - 既存の行が違反しているかもしれない制約と、まったく強制されていない制約
 - トランザクション ID の周回が近い PostgreSQL のデータベース(周回の直前に、サーバーはすべての書き込みを拒否します)
 
@@ -16,6 +16,10 @@
   製品には対応していません。
 - **SQL Server 2016 以降と Azure SQL。** SQL Server 2017 と 2022 で試験済みです。SQL Server 2016 と
   Azure SQL では試験していません。
+- **MySQL 5.7 以降。** 5.7、8.0、8.4、9 で試験済みです。MariaDB と、Aurora MySQL、TiDB、OceanBase など
+  MySQL と互換の製品には対応していません。
+- **Oracle Database 12c 以降。** 18c XE と 23ai Free で試験済みです。12c、19c、21c とスタンバイでは
+  試験していません。Diagnostics Pack のビューは読みません。
 
 それ以外のデータベースでは、何も検査できないためタスクは失敗します。設計は
 [データベースの健全性検査の仕様](../development/database-health-check-design.md)にあります。
@@ -41,27 +45,43 @@ checkDatabaseHealth {
 
 | ルール | 意味 | 重大度 | データベース |
 |---|---|---|---|
-| `HLT001` | シーケンスまたは IDENTITY 列の値を `warnAtPercent` 以上使っている | `WARNING` | 両方 |
-| `HLT002` | 値を `errorAtPercent` 以上使っている、または残りがない | `ERROR` | 両方 |
-| `HLT003` | 並行操作が完了しなかったため、索引が無効(invalid)である | `ERROR` | PostgreSQL |
-| `HLT004` | 索引が無効化(disabled)されている | `WARNING` | SQL Server |
+| `HLT001` | シーケンスまたは IDENTITY 列の値を `warnAtPercent` 以上使っている | `WARNING` | すべて |
+| `HLT002` | 値を `errorAtPercent` 以上使っている、または残りがない | `ERROR` | すべて |
+| `HLT003` | 索引が無効(invalid)である。並行操作が完了しなかった、または Oracle で索引が `UNUSABLE` か、その関数が有効でない | `ERROR` | PostgreSQL、Oracle |
+| `HLT004` | 索引が無効化(disabled)されている | `WARNING` | SQL Server、MySQL(MyISAM) |
 | `HLT005` | パーティションテーブルの索引に、アタッチされていないパーティションがある | `INFO` | PostgreSQL |
 | `HLT006` | トランザクション ID またはマルチトランザクション ID を `wraparoundWarnAtPercent` 以上使っている | `WARNING` | PostgreSQL |
 | `HLT007` | 同じく `wraparoundErrorAtPercent` 以上使っている | `ERROR` | PostgreSQL |
-| `HLT008` | 外部キー、CHECK、NOT NULL の制約が検証されていない。既存の行が違反している可能性がある | `WARNING` | 両方 |
-| `HLT009` | 制約が無効化されている、または `NOT ENFORCED` である。どの行も検査されない | `INFO` | 両方 |
+| `HLT008` | 制約が検証されていない。既存の行が違反している可能性がある | `WARNING` | PostgreSQL、SQL Server、Oracle |
+| `HLT009` | 制約が無効化されている、または `NOT ENFORCED` である。どの行も検査されない | `INFO` | すべて。MySQL では 8.0.16 以降の CHECK 制約 |
 
 シーケンスの上限は、シーケンス自身の範囲と、値を入れる列の型の範囲のうち最も狭いものです。`integer` 列に
 値を入れる `bigint` シーケンスは、列の上限に近づいた時点で報告します。分かるのは `DEFAULT` がその
 シーケンスを参照する列と、PostgreSQL の所有列だけです。トリガーやアプリケーションから使うシーケンスは
 自身の範囲だけで検査し、検出結果にその旨を書きます。
 
-別のセッションが作成中の索引は報告しません。
+MySQL では `AUTO_INCREMENT` 列を IDENTITY 列として扱います。カウンターが型の最大値にあるときは、残りが多くても
+1 つであることを意味します。残りの値は、グローバルの `auto_increment_increment` の刻みで数えます。
+
+Oracle の次の値は `LAST_NUMBER` で、最大でキャッシュサイズ分だけ進んでいます。`SCALE` 付きのシーケンスは、
+接頭辞を除いて残る桁数で検査します。セッションシーケンスは、セッションごとに最初から始まるので検査しません。
+
+### 索引 {#indexes}
+
+PostgreSQL では、別のセッションが作成中の索引は報告しません。
+
+Oracle の索引は、テーブルやパーティションを移動または交換すると `UNUSABLE` になります。問い合わせはその索引なしで
+何も言わずに動きますが、一意キーや主キーを強制する索引なら、テーブルの変更が失敗します。関数索引の関数が
+存在しないか無効になると、挿入がすべて失敗します。部分索引が `INDEXING OFF` のパーティションで使えないのは
+意図した状態なので、報告しません。
+
+不可視の索引は報告しません。サーバーが最新の状態に保っており、隠すのは意図した決定だからです。
 
 ### 制約 {#constraints}
 
 `HLT008` は、2 段階の変更や一括ロードの後に残った制約を見つけます。PostgreSQL では `NOT VALID` で追加した制約、
-SQL Server では `WITH NOCHECK` で追加した制約や、`WITH CHECK` なしで有効に戻した制約です。新しい行は検査されますが、
+SQL Server では `WITH NOCHECK` で追加した制約や、`WITH CHECK` なしで有効に戻した制約、Oracle では
+`ENABLE NOVALIDATE` で有効にした制約です。新しい行は検査されますが、
 既存の行は検査されておらず、オプティマイザーも制約を利用できません。検出結果には、検証に使う文を載せます。
 その文はテーブル全体を読み、違反する行があると失敗するので、先に違反する行を探してください。
 
@@ -69,7 +89,11 @@ SQL Server では `WITH NOCHECK` で追加した制約や、`WITH CHECK` なし�
 `ruleSeverities` で重大度を上げてください。
 
 継承した制約やパーティションに引き継がれた制約は、親について 1 回だけ報告します。SQL Server の
-`NOT FOR REPLICATION` の制約は、検証してもサーバーが信頼しないため、未検証としては報告しません。
+`NOT FOR REPLICATION` の制約は、検証してもサーバーが信頼しないため、未検証としては報告しません。Oracle のビューの
+制約は、強制されることがないので報告しません。
+
+MySQL は、`foreign_key_checks = 0` でロードした後などに、既存の行を検査したかどうかを記録しません。そのため
+`HLT008` は未対応と表示します。
 
 ### トランザクション ID の周回 {#transaction-id-wraparound}
 
@@ -116,6 +140,22 @@ SQL Server では `WITH NOCHECK` で追加した制約や、`WITH CHECK` なし�
   `VIEW DEFINITION` を付与してください。ほかの権限は不要です。
 - **SQL Server:** 列のデフォルトがスキーマなしでシーケンスを参照し、同じ名前のシーケンスが複数の
   スキーマにある場合、それらのシーケンスは判定不能になります。
+- **MySQL:** サーバーは、権限のないテーブルをエラーなしで省きます。`*.*` の `SELECT` を、直接またはデフォルト
+  ロールで付与してください。
+- **MySQL:** 先頭の列の値ごとに行へ番号を振る MyISAM のテーブルは、次の値がカタログにないため、その列は
+  判定不能になります。
+- **Oracle:** `SELECT_CATALOG_ROLE` があれば全スキーマが見えます。なければ、ユーザーがアクセスできる
+  オブジェクトだけを読みます。
+
+MySQL と Oracle では、一部のスキーマしか見えないユーザーでも、その範囲なら完全に検査できます。`schemas` に
+パターンを使わずに指定してください。MySQL ではユーザーが `SELECT` を持つデータベース、Oracle ではユーザー自身の
+スキーマです。
+
+```groovy
+checkDatabaseHealth {
+    schemas = ['APP']
+}
+```
 
 抑止で受け入れられるのは検出結果であり、判定不能ではありません。ユーザーが読めないオブジェクトは
 `excludeObjects` で除くか、`failOnIndeterminate = false` を設定してください。

@@ -179,17 +179,21 @@ public final class DatabaseHealthCheck {
 			final List<DiagnosticRule> rules) {
 		final List<T> selected = read.objects().stream().filter(inScope).toList();
 		final int excluded = read.objects().size() - selected.size();
+		// Hidden objects of other schemas do not matter when every selected schema is
+		// known to be visible.
+		final String incompleteReason = !options.schemas().isEmpty()
+				&& read.completeSchemas().containsAll(options.schemas()) ? null : read.incompleteReason();
 		String database = null;
 		for (final DiagnosticRule rule : rules) {
 			coverage.add(new HealthRuleCoverage(rule.id(),
-					read.incompleteReason() == null ? HealthRuleCoverage.Status.CHECKED
+					incompleteReason == null ? HealthRuleCoverage.Status.CHECKED
 							: HealthRuleCoverage.Status.INCOMPLETE,
-					selected.size(), excluded, read.sources(), read.incompleteReason()));
-			if (read.incompleteReason() != null) {
+					selected.size(), excluded, read.sources(), incompleteReason));
+			if (incompleteReason != null) {
 				if (database == null) {
 					database = subject(new DiagnosticTarget(null, null, "DATABASE", null, null));
 				}
-				indeterminate(rule, database, read.incompleteReason());
+				indeterminate(rule, database, incompleteReason);
 			}
 		}
 		return selected;
@@ -337,7 +341,7 @@ public final class DatabaseHealthCheck {
 			}
 		}
 		case INVALID -> risk(rules, HealthCheckRules.INVALID_INDEX, state,
-				"The index is invalid and queries do not use it, while it can still slow down changes." + detail,
+				"The index is invalid and queries do not use it." + detail,
 				"Find out why the concurrent operation failed, then drop the index and create it again, or rebuild it.");
 		case DISABLED -> risk(rules, HealthCheckRules.DISABLED_INDEX, state,
 				"The index is disabled and queries do not use it." + detail,
@@ -351,7 +355,8 @@ public final class DatabaseHealthCheck {
 	private void risk(final List<DiagnosticRule> rules, final DiagnosticRule rule, final IndexState state,
 			final String reason, final String action) {
 		if (rules.contains(rule)) {
-			risk(rule, state.target(), reason, action, Map.of("status", state.status().name()));
+			risk(rule, state.target(), reason, state.action() == null ? action : state.action(),
+					Map.of("status", state.status().name()));
 		}
 	}
 

@@ -24,9 +24,9 @@ public final class HealthCheckRules {
 	public static final DiagnosticRule SEQUENCE_USAGE_ERROR = rule("HLT002", DiagnosticSeverity.ERROR,
 			"Sequence or identity column is nearly or completely exhausted");
 
-	/** Remainder of a failed concurrent index operation. */
+	/** Index that another operation left unusable. */
 	public static final DiagnosticRule INVALID_INDEX = rule("HLT003", DiagnosticSeverity.ERROR,
-			"Index is invalid after an unfinished concurrent operation");
+			"Index is invalid");
 
 	/** Disabled index, which can be intended. */
 	public static final DiagnosticRule DISABLED_INDEX = rule("HLT004", DiagnosticSeverity.WARNING,
