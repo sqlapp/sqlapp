@@ -34,6 +34,7 @@ class MariadbMigrationModelExecutorTest {
 	void retainsMariaDbSpecificCollationCatalogAndFloatSemantics() {
 		var executor = new MariadbMigrationModelExecutor(DialectHolder.mariadb10_50Dialect);
 		assertFalse(executor.supportsTransactions());
+		assertTrue(executor.supportsTreeSteps());
 		assertEquals("utf8mb4_nopad_bin", executor.outputCollation());
 		assertEquals("sqlapp-mariadb", executor.ownershipNamespace());
 		assertEquals("NULLIF(COLUMN_DEFAULT,'NULL')", executor.columnDefaultExpression());
@@ -44,6 +45,13 @@ class MariadbMigrationModelExecutorTest {
 		assertThrows(IllegalArgumentException.class,
 				() -> executor.validateSessionModes(Set.of("EMPTY_STRING_IS_NULL")));
 		assertThrows(IllegalArgumentException.class, () -> executor.validateSessionModes(Set.of("ORACLE")));
+		assertThrows(IllegalArgumentException.class, () -> executor.reviewModels(null, List.of(),
+				new dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings(
+						dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement.TRUNCATE, null, false)));
+		assertThrows(IllegalArgumentException.class, () -> executor.beginRun(null, List.of(),
+				new dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings(
+						dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings.Replacement.DELETE,
+						java.time.Duration.ofMillis(500), false)));
 	}
 
 	@Test

@@ -72,10 +72,10 @@
 | **Informix** | `AUTO` / `DELETE` のみ | あり（秒単位の整数、既定 3s） | 状態表の行 + `SET LOCK MODE TO WAIT` | なし | なし | なし / なし | なし | なし |
 | **Oracle** | `AUTO` / `DELETE` のみ | あり（秒単位、既定 3s） | テーブルロック待機秒設定 | なし | なし | なし / なし | なし | なし |
 | **MySQL** | `AUTO` / `DELETE` のみ | あり（秒単位の整数、既定 3s） | `GET_LOCK` + `innodb_lock_wait_timeout` / `lock_wait_timeout` | あり（8.4。非トランザクション DDL） | あり（8.4。ステップ単位 InnoDB Tx） | なし / なし | なし | なし |
-| **Aurora MySQL** | `AUTO` / `DELETE` のみ（仮定） | あり（秒単位の整数、既定 3s。仮定） | `GET_LOCK` + `innodb_lock_wait_timeout` / `lock_wait_timeout`（仮定） | あり（MySQL 互換を仮定。AWS Aurora 未検証） | あり（MySQL 互換を仮定。ステップ単位 InnoDB Tx。AWS Aurora 未検証） | なし / なし | なし | なし |
+| **MariaDB** | `AUTO` / `DELETE` のみ | あり（秒単位の整数、既定 3s） | `GET_LOCK` + `innodb_lock_wait_timeout` / `lock_wait_timeout` | あり（10.5 / 11.4 / 11.8。非トランザクション DDL、`INFORMATION_SCHEMA.VIEWS` からビュー依存を解決） | あり（10.5 / 11.4 / 11.8。ステップ単位 InnoDB Tx） | なし / なし | なし | なし |
 | **OceanBase MySQL** | `AUTO` / `DELETE` のみ | あり（整数秒、既定 3 秒） | `GET_LOCK` + `ob_trx_lock_timeout`（マイクロ秒） | あり（4.3+、非トランザクション DDL） | あり（4.3+、ステップ単位 DML tx） | なし / なし | なし | なし |
 | **TiDB** | `AUTO` / `DELETE` のみ | あり（整数秒、1〜3600、既定3秒） | クラスター共通の `GET_LOCK` + `innodb_lock_wait_timeout`。悲観的セッション | あり（非トランザクショナル DDL。既存ビューを保持・検証） | あり（ステップ単位の DML トランザクション） | なし / なし | なし | なし |
-| **MariaDB** | 既定のみ | なし | モデル単位公開 | なし | なし | なし / なし | なし | なし |
+| **MariaDB** | `AUTO` / `DELETE` のみ | あり（秒単位の整数、既定 3s） | `GET_LOCK` + `innodb_lock_wait_timeout` / `lock_wait_timeout` | あり（10.5 / 11.4 / 11.8。非トランザクション DDL、`INFORMATION_SCHEMA.VIEWS` からビュー依存を解決） | あり（10.5 / 11.4 / 11.8。ステップ単位 InnoDB Tx） | なし / なし | なし | なし |
 | **DuckDB** | 既定のみ | なし | 単一トランザクション | あり（確認のみ。出力は常に作り直す） | あり（1.0–2.0。セーブポイントなし） | なし / なし | なし | あり |
 | **ClickHouse** | 既定のみ | なし | Atomic DB 単位 swap | なし | なし | なし / なし | なし | なし |
 | **SQLite** | `AUTO` / `DELETE` のみ | なし | `UPDATE` による書込ロック先取り | あり | あり | なし / なし | なし | なし |
@@ -128,11 +128,11 @@
 1. **HiRDB のビュー置換の制限**
    - `HiRDBMigrationModelExecutor` は `VIEW`・`TABLE`・`INCREMENTAL` に対応し、HiRDB 10-00 / Type4 JDBC 10-00 で検証済み。VIEW の置換はプローブと復元を伴う非原子的な DROP/CREATE で、依存ビューまたは明示的な権限があるビューの変更は拒否する。INCREMENTAL の行と `SQLAPP_TRANSFORM_STATE` の系譜はモデル単位で同時に公開する。[HiRDB Transform の契約](../../sqlapp-core-hirdb/README.md#transform)を参照。
 2. **構造再構築 (`rebuildStructure` / `reviewModels`, Delivery 1b)**
-   - 現状: **PostgreSQL**、**SQL Server**、**AlloyDB**（AlloyDB Omni 15–17 で検証）、**openGauss**（5.0.0 / 7.0.0-RC3）、**SQLite**、**DuckDB**（1.0–2.0）、**MySQL**（MySQL 8.4 で検証。DDL が非トランザクションのため `DROP` 後の失敗は `COMMIT_UNCERTAIN` として報告）、**Aurora MySQL**（MySQL 互換の仮定で有効化。upstream MySQL 8.4 コンテナでテスト済み、AWS Aurora 実機未検証）が対応。その他の MySQL 派生方言は実機検証までオプトアウト維持。
+   - 現状: **PostgreSQL**、**SQL Server**、**AlloyDB**（AlloyDB Omni 15–17 で検証）、**openGauss**（5.0.0 / 7.0.0-RC3）、**SQLite**、**DuckDB**（1.0–2.0）、**MySQL**（MySQL 8.4 で検証。DDL が非トランザクションのため `DROP` 後の失敗は `COMMIT_UNCERTAIN` として報告）、**Aurora MySQL**（MySQL 互換の仮定で有効化。upstream MySQL 8.4 コンテナでテスト済み、AWS Aurora 実機未検証）、**MariaDB**（10.5 / 11.4 / 11.8 で検証。非トランザクション DDL、`INFORMATION_SCHEMA.VIEWS` の定義からビュー依存を保守的に解決）が対応。
    - DuckDB には所有権マーカーがなく、オプションなしでも出力を作り直す。オプションは事前確認と、失われるもの・影響する可能性があるビューとトリガーの報告を追加する。
    - 次の候補: **Aurora PostgreSQL**（実際の Aurora クラスタが必要。Docker テストは Aurora の識別情報を付けた upstream PostgreSQL で動くため、エンジンの検証にはならない）、続いて分散 PostgreSQL 系。
 3. **Tree Steps (`supportsTreeSteps` / `buildTreeStep`, Delivery 2)**
-   - 現状: **PostgreSQL**、**AlloyDB**（AlloyDB Omni 15–17 で検証）、**openGauss**（5.0.0 / 7.0.0-RC3）、**SQL Server**（SQL Server 2022 で検証。`XACT_ABORT` が有効なためステップごとのセーブポイントはなし）、**SQLite**、**DuckDB**（1.0–2.0。セーブポイントはなく、`REPLACE` は互いに参照するテーブルを作り直す）、**MySQL**（MySQL 8.4 で検証。各ステップの `DELETE` と書き込みをラン単位の `GET_LOCK` 配下で 1 つの InnoDB DML トランザクションとして公開し、先行モデル・ステップ全体のロールバックはなし）、**Aurora MySQL**（MySQL 互換の仮定で有効化。upstream MySQL 8.4 コンテナでテスト済み、AWS Aurora 実機未検証）が対応。その他の MySQL 派生方言はオプトアウト維持。
+| **MariaDB** | `AUTO` / `DELETE` のみ | あり（秒単位の整数、既定 3s） | `GET_LOCK` + `innodb_lock_wait_timeout` / `lock_wait_timeout` | あり（10.5 / 11.4 / 11.8。非トランザクション DDL、`INFORMATION_SCHEMA.VIEWS` からビュー依存を解決） | あり（10.5 / 11.4 / 11.8。ステップ単位 InnoDB Tx） | なし / なし | なし | なし |
    - 次の候補: **Aurora PostgreSQL**（実際の Aurora クラスタが必要）、続いて他のトランザクション対応エンジン（**Db2**、**SAP HANA**、**Informix**）。
 4. **ストレージレイアウト (`supportsStorage`: `ROWSTORE` / `COLUMNSTORE`)**
    - 現状: **SQL Server** と **SAP HANA**（行テーブルまたは列テーブル）が対応。

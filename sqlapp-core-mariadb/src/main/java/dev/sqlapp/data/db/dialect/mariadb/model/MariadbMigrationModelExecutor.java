@@ -6,6 +6,7 @@ import java.util.Set;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.mariadb.sql.MariadbCreateTableFactory;
 import dev.sqlapp.data.db.dialect.mysql.model.AbstractMySqlFamilyMigrationModelExecutor;
+import dev.sqlapp.data.db.dialect.mysql.model.MySqlModelRebuild;
 import dev.sqlapp.data.db.dialect.mysql.model.MySqlModelSqlBuilder;
 import dev.sqlapp.data.db.dialect.mysql.sql.MySqlCreateTableFactory;
 import dev.sqlapp.data.db.dialect.mysql.util.MySqlSqlBuilder;
@@ -27,6 +28,26 @@ public final class MariadbMigrationModelExecutor extends AbstractMySqlFamilyMigr
 	@Override
 	protected String ownershipNamespace() {
 		return "sqlapp-mariadb";
+	}
+
+	@Override
+	protected boolean supportsExecutionControl() {
+		return true;
+	}
+
+	@Override
+	protected boolean supportsStructuralRebuild() {
+		return true;
+	}
+
+	@Override
+	protected MySqlModelRebuild newRebuildCatalog() {
+		return new MariadbModelRebuild();
+	}
+
+	@Override
+	public boolean supportsTreeSteps() {
+		return true;
 	}
 
 	// MariaDB represents DEFAULT NULL as the unquoted text NULL; a string literal

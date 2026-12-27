@@ -36,6 +36,15 @@ public class MySqlModelRebuild {
 	protected final void addLoss(String database, String table, boolean fold, String loss) {
 		losses.computeIfAbsent(new Name(database, table).normalized(fold), ignored -> new ArrayList<>()).add(loss);
 	}
+
+	/** Adds a parent-to-child view dependency edge for products without VIEW_TABLE_USAGE. */
+	protected final void addDependency(String parentDatabase, String parentTable, String childDatabase,
+			String childTable, boolean fold) {
+		Name parent = new Name(parentDatabase, parentTable).normalized(fold);
+		Name child = new Name(childDatabase, childTable).normalized(fold);
+		if (!parent.equals(child))
+			children.computeIfAbsent(parent, ignored -> new LinkedHashSet<>()).add(child);
+	}
 	record Node(Name key, String database, String table, String type) {
 		boolean isView() {
 			return "VIEW".equals(type);
