@@ -166,7 +166,8 @@ public final class RowPurgeMaintenance {
 	 *
 	 * @param statement the prepared statement
 	 * @param sql       its parameters
-	 * @param cutoff    value of {@link RowPurgeStatement.Marker#CUTOFF} and of each
+	 * @param cutoff    value of {@link RowPurgeStatement.Marker#CUTOFF},
+	 *                  {@link RowPurgeStatement.Marker#JDBC_CUTOFF} and each
 	 *                  {@link RowPurgeStatement.EpochCutoff}
 	 * @param limit     value of {@link RowPurgeStatement.Marker#LIMIT}
 	 */
@@ -176,6 +177,8 @@ public final class RowPurgeMaintenance {
 		for (Object parameter : sql.parameters()) {
 			if (parameter == RowPurgeStatement.Marker.CUTOFF) {
 				statement.setObject(index++, cutoff.value());
+			} else if (parameter == RowPurgeStatement.Marker.JDBC_CUTOFF) {
+				statement.setObject(index++, jdbcValue(cutoff.value()));
 			} else if (parameter instanceof RowPurgeStatement.EpochCutoff epoch) {
 				statement.setLong(index++, epoch.value(cutoff));
 			} else if (parameter == RowPurgeStatement.Marker.LIMIT) {
@@ -188,6 +191,25 @@ public final class RowPurgeMaintenance {
 				statement.setObject(index++, parameter);
 			}
 		}
+	}
+
+	/**
+	 * @param value a cutoff or a filter value
+	 * @return a {@code java.time} date or time as its {@code java.sql} value;
+	 *         another value as it is
+	 * @throws IllegalArgumentException for a value with a time zone or an offset
+	 */
+	public static Object jdbcValue(Object value) {
+		return switch (value) {
+		case java.time.LocalDate date -> java.sql.Date.valueOf(date);
+		case java.time.LocalDateTime dateTime -> java.sql.Timestamp.valueOf(dateTime);
+		case java.time.LocalTime time -> java.sql.Time.valueOf(time);
+		case java.time.OffsetDateTime dateTime ->
+			throw new IllegalArgumentException("A value with an offset has no java.sql value: " + dateTime);
+		case java.time.ZonedDateTime dateTime ->
+			throw new IllegalArgumentException("A value with a time zone has no java.sql value: " + dateTime);
+		case null, default -> value;
+		};
 	}
 
 	/**

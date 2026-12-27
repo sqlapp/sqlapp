@@ -17,9 +17,9 @@ MySQL 3.x and 8.4 (assumed to behave as MySQL, not verified on Aurora), MariaDB
 10.5 and later, Oracle Database 18c and later, SQL Server 2016 SP1 and later,
 Db2 LUW 11.5 and later, SAP HANA 2.0 and later, YugabyteDB YSQL 15, openGauss
 5.0 and later (each with regular and partitioned tables), Informix 14.10,
-CockroachDB 24.3 and 25.4, Firebird 4.0 and later, HSQLDB 2.4 and later,
-SQLite, DuckDB (with `requireIndex: false`), and H2 2.x (tests and embedded
-use). Other databases, including YugabyteDB YSQL 11, Firebird 3.0, Cloud
+CockroachDB 24.3 and 25.4, Firebird 4.0 and later, SAP ASE 15.7 and later,
+HSQLDB 2.4 and later, SQLite, DuckDB (with `requireIndex: false`), and H2 2.x
+(tests and embedded use). Other databases, including YugabyteDB YSQL 11, Firebird 3.0, Cloud
 Spanner and the analytical engines ClickHouse and Vertica, are reported as
 `UNSUPPORTED`. The design, including the databases planned next, is in
 [row purge maintenance](../development/row-purge-maintenance.md).
@@ -314,6 +314,25 @@ When the start record cannot be written, the table is not purged.
   DuckDB has no actions, so a referenced row is never deleted. The run lock is
   kept in the JVM, with an `IN_JVM_RUN_LOCK` warning; a DuckDB file written by
   one process cannot be opened by another, so it excludes every other writer.
+- **SAP ASE** (15.7 and later, checked on 16.0 SP03 with jTDS 1.3.1): `TOP`
+  takes only a literal, so a batch limits its rows with `set rowcount`, which
+  takes a variable:
+  `declare @n int select @n = ? set rowcount @n delete from ... where <predicate> set rowcount 0`,
+  with no key needed. Tables with all-pages and data-rows locking and with
+  round-robin partitions were checked. `set rowcount` also limits the
+  statements of a trigger, so a table with an enabled delete trigger is refused
+  as `UNSUPPORTED`: the trigger would change only part of its rows without an
+  error. Disable the trigger for the run if that is safe. A batch that fails
+  keeps its row count on the session, and the run sets it back to `0` after each
+  table. A foreign key of ASE has no delete action, so a referenced row fails
+  the batch. No `skipLocked`. `lockTimeout` is `set lock wait`, in whole seconds
+  and at least one; the session lock wait is put back after each table, but a
+  `set lock nowait` comes back as the server default, as `@@lock_timeout` does
+  not tell them apart. `statementTimeout` is the JDBC query timeout. A bounded
+  count counts every matching row, because `TOP` cannot take its limit either.
+  The cutoff and the filter values are bound as `java.sql` values, as jTDS binds
+  no `java.time` value. The run lock is kept in the JVM only, with an
+  `IN_JVM_RUN_LOCK` warning.
 - **ClickHouse and Vertica** are not supported. These analytical engines do
   not use an index for a range of the expiry column, and batched row deletion
   is the wrong tool for their retention; drop old partitions instead.

@@ -12,7 +12,7 @@
 
 対応するデータベース: PostgreSQL 10 以降、MySQL 8.0 以降、Aurora MySQL 3.x と 8.4(MySQL と同じに動くと仮定。Aurora では未確認)、MariaDB 10.5 以降、Oracle Database 18c 以降、
 SQL Server 2016 SP1 以降、Db2 LUW 11.5 以降、SAP HANA 2.0 以降、YugabyteDB YSQL 15、openGauss 5.0 以降(いずれも通常の表とパーティション表)、
-Informix 14.10、CockroachDB 24.3 と 25.4、Firebird 4.0 以降、HSQLDB 2.4 以降、SQLite、DuckDB(`requireIndex: false` で)、H2 2.x(テストと組み込み用)。
+Informix 14.10、CockroachDB 24.3 と 25.4、Firebird 4.0 以降、SAP ASE 15.7 以降、HSQLDB 2.4 以降、SQLite、DuckDB(`requireIndex: false` で)、H2 2.x(テストと組み込み用)。
 YugabyteDB YSQL 11、Firebird 3.0、Cloud Spanner、分析用エンジンの ClickHouse・Vertica を含むほかのデータベースは
 `UNSUPPORTED` と報告します。次に対応する予定のデータベースを含む設計は
 [行パージのメンテナンス](../development/row-purge-maintenance.md)にあります。
@@ -242,6 +242,16 @@ maintenance/runs/20261225T030000Z-<run id>/
   計画はこれを `CONCURRENT_UPDATE_UNDETECTED` の警告で知らせます。ほかの接続が表に書き込まないときに実行してください。DuckDB の外部キーには動作がないので、参照されている行は削除しません。
   実行ロックは JVM の中だけにあり、`IN_JVM_RUN_LOCK` の警告を出します。DuckDB のファイルは、書き込んでいるプロセスのほかからは開けないので、
   ほかの書き込みはすべて排除されます。
+- **SAP ASE**（15.7 以降、16.0 SP03 と jTDS 1.3.1 で確認）: `TOP` にはリテラルしか書けないので、バッチの行数は変数を受け付ける `set rowcount` で制限します。
+  `declare @n int select @n = ? set rowcount @n delete from ... where <predicate> set rowcount 0` の形で、キーは不要です。
+  全ページロックとデータ行ロックの表、ラウンドロビンのパーティション表で確認しました。`set rowcount` はトリガーの中の文も制限するので、
+  有効な削除トリガーがある表は `UNSUPPORTED` として断ります。トリガーがエラーなしに一部の行しか変えなくなるためです。
+  安全であれば、実行の間だけトリガーを無効にしてください。失敗したバッチは行数の設定をセッションに残すので、実行は表ごとにそれを `0` に戻します。
+  ASE の外部キーには削除時の動作がないので、参照されている行はバッチを失敗させます。`skipLocked` には対応しません。
+  `lockTimeout` は `set lock wait` で、秒に切り上げ、最小 1 秒です。セッションのロック待ちは表ごとに元に戻しますが、
+  `@@lock_timeout` では区別できないので、`set lock nowait` はサーバーの既定に戻ります。`statementTimeout` は JDBC の問い合わせタイムアウトです。
+  `TOP` に上限も書けないので、上限付きの件数も一致する行をすべて数えます。jTDS は `java.time` の値をバインドできないので、
+  カットオフとフィルターの値は `java.sql` の値としてバインドします。実行ロックは JVM の中だけにあり、`IN_JVM_RUN_LOCK` の警告を出します。
 - **ClickHouse、Vertica** には対応しません。これらの分析用エンジンは期限の列の範囲にインデックスを使わず、
   保持期間の管理にはバッチでの行の削除が向かないためです。古いパーティションを削除してください。
 - **Cloud Spanner** には対応しません。Spanner は、`ROW DELETION POLICY (OLDER_THAN(created_at, INTERVAL 90 DAY))` のような

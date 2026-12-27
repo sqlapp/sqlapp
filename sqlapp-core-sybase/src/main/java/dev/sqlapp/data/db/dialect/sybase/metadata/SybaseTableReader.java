@@ -26,7 +26,6 @@ import java.sql.SQLException;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.data.db.dialect.jdbc.metadata.JdbcForeignKeyConstraintReader;
 import dev.sqlapp.data.db.metadata.CheckConstraintReader;
 import dev.sqlapp.data.db.metadata.ColumnReader;
 import dev.sqlapp.data.db.metadata.ExcludeConstraintReader;
@@ -126,7 +125,7 @@ public class SybaseTableReader extends TableReader {
 
 	@Override
 	protected ForeignKeyConstraintReader newForeignKeyConstraintReader() {
-		return new JdbcForeignKeyConstraintReader(this.getDialect());
+		return new SybaseForeignKeyConstraintReader(this.getDialect());
 	}
 
 	/*

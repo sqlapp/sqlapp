@@ -28,6 +28,13 @@ national-character width handling, compatibility impact and regression commands.
 - Complete routine and trigger definitions survive XML and generate CREATE
   directly. Missing definitions or definitions of the wrong kind fail.
 - CHECK chunks are joined before removing enclosing parentheses.
+- Foreign keys are read from `sysreferences` with one query for the selected
+  tables (`aseForeignKeyConstraints.sql`), no longer through the jTDS metadata
+  (`sp_fkeys`): a key keeps its name, which the driver did not report, and the
+  read works inside a transaction, where ASE refuses `sp_fkeys`. Update and
+  delete rules stay `RESTRICT` and keys stay not deferrable. A key to a table of
+  another database names that database, without its owner. Schema XML exported
+  before this change has unnamed foreign keys; export it again before comparing.
 - Column headers and default/computed source use at most two bulk queries,
   avoiding N+1 queries and multiplication of source chunks by joins.
 - DEFAULT expressions are extracted from expressions, DEFAULT clauses and
@@ -59,6 +66,19 @@ pre-15 versus 15+ column query boundary is retained: computedcol and status2
 remain confined to the modern query. Computed-column generation requires a
 server version supporting computed columns; older targets must omit formulas.
 This does not establish live compatibility across all supported ASE versions.
+
+## Row purge
+
+SAP ASE 15.7 and later support row purge (`rowPurge` of `planMaintenance` and
+`applyMaintenance`) through `SybaseRowPurgeSupport` and
+`SybaseMaintenanceSessionSupport`. `TOP` takes only a literal, so a batch limits
+its rows with `set rowcount`, without a key. A table with an enabled delete
+trigger is refused, because `set rowcount` also limits the statements of the
+trigger. The run lock is kept in the JVM, `lockTimeout` is `set lock wait` in
+whole seconds, and the row count and lock wait are put back after each table.
+The cutoff and filter values are bound as `java.sql` values, as jTDS binds no
+`java.time` value. `SybaseRowPurgeTest` passed on 16.0 SP03 with jTDS 1.3.1.
+See the [row purge guide](../docs/gradle-plugin/row-purge.md).
 
 ## Validation and remaining limits
 

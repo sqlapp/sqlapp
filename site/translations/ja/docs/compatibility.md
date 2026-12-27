@@ -66,7 +66,7 @@
  | Google Cloud Spanner | `sqlapp-core-spanner` | 汎用 Cloud Spanner リゾルバ | Cloud Spannerエミュレータ | 検索/ベクトル インデックス、ローカリティ/ストレージ、および一部のサービス専用メタデータには、実際のサービス環境が必要です。 | 
  | SQLite | `sqlapp-core-sqlite` | 汎用 SQLite リゾルバ | Xerial SQLite JDBC を使用したファイル/インプロセス テスト | 動作は選択したドライバーに同梱された／ネイティブのSQLiteバージョンに依存します。TransformのVIEW／TABLE／INCREMENTALは3.37以降（STRICT ANY）が必要で、3.53.1で検証しています。DDL、行、リネージはまとめてロールバックします。[Transformガイド](../sqlapp-core-sqlite/README.md#sqlapp-transform)を参照してください。 |
  | マイクロソフト SQL Server | `sqlapp-core-sqlserver` | 2000, 2005, 2008/R2, 2012, 2014, 2016/SP1, 2017, 2019, 2022 | SQL Server 2017、2019、2022、および 2025 テスト イメージ | SQL Server 2025 は現在、新しい境界が追加されない限り、互換性のある実装された最新のDialectを通じて解決されます。 Transform VIEW／TABLE／INCREMENTALは2016以降に対応し、rowstore／columnstoreを選択できます。Transform実機検証は2022 CU20（16.0.4205.1）です。[SQL Serverモデル](gradle-plugin/migration-models.md#sql-server-models)を参照してください。 |
- | サイベース ASE | `sqlapp-core-sybase` | 汎用 Sybase リゾルバー | SAP ASE 16 画像 | IDENTITY の生成されたキーの伝播は、テストされた jTDS バッチ パスで意図的に拒否されます。 | 
+ | サイベース ASE | `sqlapp-core-sybase` | 汎用 Sybase リゾルバー。15.7（`MERGE` と行パージを追加） | SAP ASE 16 画像（16.0 SP03） | IDENTITY の生成されたキーの伝播は、テストされた jTDS バッチ パスで意図的に拒否されます。行パージ（`planMaintenance` / `applyMaintenance`）は 15.7 から有効で、確認したのは jTDS 1.3.1 での 16.0 SP03 だけです。 | 
  | Vertica | `sqlapp-core-vertica` | 7.2, 8.0, 9.0, 11.1.1, 12.0.4, 25.1 | Vertica CE 25.1.0-0 イメージ（`vertica-jdbc:25.3.0-0`）。保持期間に基づくパーティション保守（`DROP_PARTITION` および `MOVE`）を含む | パーティション保守には 25.1 以降（`Vertica25_1`）が必要で、旧バージョンは `UNSUPPORTED`。プロジェクション、セグメンテーション、KSAFE、フレックステーブル、および外部テーブルの作業は延期されたままです。 | 
 
 

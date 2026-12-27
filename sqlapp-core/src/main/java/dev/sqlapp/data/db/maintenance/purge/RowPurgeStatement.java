@@ -13,6 +13,7 @@ import java.util.function.UnaryOperator;
 /**
  * One statement of row purge with its parameters in bind order. A parameter is
  * a value, {@link Marker#CUTOFF} for the effective cutoff of the run,
+ * {@link Marker#JDBC_CUTOFF} for that cutoff as a {@code java.sql} value,
  * {@link EpochCutoff} for that cutoff as a number since the Unix epoch, or
  * {@link Marker#LIMIT} for the row limit of the batch or the count.
  */
@@ -22,6 +23,13 @@ public record RowPurgeStatement(String sql, List<Object> parameters) {
 	public enum Marker {
 		/** The effective cutoff. */
 		CUTOFF,
+		/**
+		 * The effective cutoff as a {@link java.sql.Date} or
+		 * {@link java.sql.Timestamp}, for a JDBC driver that does not bind
+		 * {@code java.time} values, such as jTDS. A cutoff with a time zone is
+		 * refused, because these values have none.
+		 */
+		JDBC_CUTOFF,
 		/** The row limit. */
 		LIMIT
 	}

@@ -46,7 +46,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
 | Informix | 34 | 1 | 6 | 8 | 1 |
-| SAP ASE | 19 | 5 | 19 | 7 | 0 |
+| SAP ASE | 20 | 5 | 18 | 7 | 0 |
 | Firebird | 27 | 1 | 7 | 15 | 0 |
 | HiRDB | 16 | 3 | 16 | 12 | 3 |
 | Vertica | 20 | 5 | 9 | 16 | 0 |
@@ -286,7 +286,7 @@ TiDB role creation/deletion and membership grants are implemented; role discover
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | TODO |
 | Informix | OK | OK | OK | N/A | OK | — | OK | TODO | TODO |
-| SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
 | HiRDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | ? |
 | Vertica | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A | TODO |
