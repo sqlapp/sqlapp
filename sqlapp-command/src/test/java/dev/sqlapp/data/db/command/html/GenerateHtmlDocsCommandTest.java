@@ -526,7 +526,7 @@ public class GenerateHtmlDocsCommandTest {
 	@Test
 	public void testNamedNotNullConstraintDocumentation() throws IOException {
 		File outputDir = new File(testProjectDir, "named-not-null-html");
-		Catalog catalog = new Catalog("CATALOG");
+		Catalog catalog = new Catalog("CATALOG").setDialect(DialectResolver.getInstance().getDialect("PostgreSQL", 18, 0, null));
 		Schema schema = new Schema("PUBLIC");
 		Table table = new Table("CUSTOMERS");
 		Column column = new Column("CUSTOMER_ID").setDataType(DataType.BIGINT).setNotNull(true);

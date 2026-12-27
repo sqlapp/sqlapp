@@ -42,9 +42,14 @@ public class CheckConstraint extends Constraint implements ExpressionProperty<Ch
 	private boolean noInherit;
 
 	@Override
-	public boolean isNoInherit() { return noInherit; }
+	public boolean isNoInherit() {
+		return noInherit;
+	}
 	@Override
-	public CheckConstraint setNoInherit(boolean value) { noInherit = value; return this; }
+	public CheckConstraint setNoInherit(boolean value) {
+		noInherit = value;
+		return this;
+	}
 
 	/**
 	 * コンストラクタ

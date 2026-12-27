@@ -44,8 +44,15 @@ abstract class AbstractBaseDbObjectXmlReaderHandler<T extends AbstractBaseDbObje
 		super.initializeSetValue();
 		Object obj = this.createNewInstance();
 		if (obj instanceof Constraint || obj instanceof DomainCheckConstraint) {
-			register("enabled", RenamedSchemaXmlNames.<T>rejectAttribute("enabled", "enforced"));
-			register("enable", RenamedSchemaXmlNames.<T>rejectAttribute("enable", "enforced"));
+			AbstractSetValue<T, Object> removedEnabled = new AbstractSetValue<T, Object>() {
+				@Override
+				public void setValue(T target, String name, Object value) {
+					throw new IllegalArgumentException("Constraint XML attribute '" + name
+							+ "' was removed; use enforced=\"true|false\" instead.");
+				}
+			};
+			register("enabled", removedEnabled);
+			register("enable", removedEnabled);
 		}
 		Set<SchemaModelProperty> properties = SchemaUtils.getAllSchemaProperties(obj.getClass());
 		for (SchemaModelProperty prop : properties) {

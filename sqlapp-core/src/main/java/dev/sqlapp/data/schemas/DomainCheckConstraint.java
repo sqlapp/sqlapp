@@ -55,13 +55,23 @@ public final class DomainCheckConstraint extends AbstractSchemaObject<DomainChec
 	}
 
 	@Override
-	public Boolean getEnforced() { return enforced; }
+	public Boolean getEnforced() {
+		return enforced;
+	}
 	@Override
-	public DomainCheckConstraint setEnforced(Boolean value) { enforced = value; return this; }
+	public DomainCheckConstraint setEnforced(Boolean value) {
+		enforced = value;
+		return this;
+	}
 	@Override
-	public Boolean getValidated() { return validated; }
+	public Boolean getValidated() {
+		return validated;
+	}
 	@Override
-	public DomainCheckConstraint setValidated(Boolean value) { validated = value; return this; }
+	public DomainCheckConstraint setValidated(Boolean value) {
+		validated = value;
+		return this;
+	}
 
 	@Override
 	public DomainCheckConstraintCollection getParent() {

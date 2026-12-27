@@ -82,9 +82,15 @@ public final class NotNullConstraint extends Constraint implements ReferenceColu
 	}
 
 	@Override
-	public NotNullConstraint setValidated(Boolean value) { super.setValidated(value); return this; }
+	public NotNullConstraint setValidated(Boolean value) {
+		super.setValidated(value);
+		return this;
+	}
 	@Override
-	public NotNullConstraint setEnforced(Boolean value) { super.setEnforced(value); return this; }
+	public NotNullConstraint setEnforced(Boolean value) {
+		super.setEnforced(value);
+		return this;
+	}
 
 	void resetColumn(Table table) {
 		columns.setTable(table);

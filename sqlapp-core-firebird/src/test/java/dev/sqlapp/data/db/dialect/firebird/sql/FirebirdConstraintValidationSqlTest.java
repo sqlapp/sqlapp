@@ -23,9 +23,11 @@ class FirebirdConstraintValidationSqlTest {
 				new CheckConstraint("ck", " ") }) {
 			Table table = table("t");
 			table.getConstraints().add(check);
-			assertThrows(IllegalArgumentException.class, () -> registry.createSql(check, SqlType.CREATE));
-			assertThrows(IllegalArgumentException.class, () -> registry.createSql(table, SqlType.CREATE));
-			assertThrows(IllegalArgumentException.class, () -> registry.createSql(table, SqlType.CREATE_TEMPORARY));
+			Class<? extends RuntimeException> error = Boolean.FALSE.equals(check.getEnforced())
+					? UnsupportedOperationException.class : IllegalArgumentException.class;
+			assertThrows(error, () -> registry.createSql(check, SqlType.CREATE));
+			assertThrows(error, () -> registry.createSql(table, SqlType.CREATE));
+			assertThrows(error, () -> registry.createSql(table, SqlType.CREATE_TEMPORARY));
 		}
 	}
 
@@ -35,7 +37,7 @@ class FirebirdConstraintValidationSqlTest {
 		Table target = original.clone();
 		target.getColumns().get(0).setCheckConstraint(new CheckConstraint("inline", "ID>0").setEnforced(false));
 		var registry = DialectHolder.defaultDialect25.createSqlFactoryRegistry();
-		assertThrows(IllegalArgumentException.class, () -> registry.createSql(target, SqlType.CREATE));
+		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(target, SqlType.CREATE));
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(original.diff(target), SqlType.ALTER));
 	}
 

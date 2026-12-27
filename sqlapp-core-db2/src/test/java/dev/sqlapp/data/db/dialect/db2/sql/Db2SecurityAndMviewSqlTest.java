@@ -58,7 +58,7 @@ class Db2SecurityAndMviewSqlTest extends AbstractDb2SqlFactoryTest {
 		assertTrue(factory.createSql(constraint).getFirst().getSqlText().endsWith("NOT ENFORCED"));
 		var legacy = DialectResolver.getInstance().getDialect("DB2", 10, 1, 0).createSqlFactoryRegistry();
 		SqlFactory<UniqueConstraint> oldFactory = legacy.getSqlFactory(constraint, SqlType.CREATE);
-		assertThrows(IllegalArgumentException.class, () -> oldFactory.createSql(constraint));
+		assertThrows(UnsupportedOperationException.class, () -> oldFactory.createSql(constraint));
 	}
 
 	private <T> List<String> sql(T object, SqlType type) {

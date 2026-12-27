@@ -70,4 +70,46 @@ class PostgresConstraintLifecycleTest {
 		table.getConstraints().get("ck").setEnforced(false).setValidated(true);
 		assertThrows(IllegalArgumentException.class, () -> DialectHolder.postgreSQL180.createSqlFactoryRegistry().createSql(table, SqlType.CREATE));
 	}
+
+	@Test
+	void domainChecksUseAlterForValidationAndKeepOmittedAxesOnRecreation() {
+		Domain before = new Domain("positive").setDataType(dev.sqlapp.data.db.datatype.DataType.INT);
+		before.getChecks().add(new DomainCheckConstraint("ck", "VALUE > 0").setEnforced(true).setValidated(false));
+		var registry = DialectHolder.postgreSQL180.createSqlFactoryRegistry();
+		var create = registry.createSql(before, SqlType.CREATE);
+		assertEquals(2, create.size());
+		assertFalse(create.getFirst().getSqlText().contains("NOT VALID"));
+		assertTrue(create.getLast().getSqlText().endsWith("CHECK (VALUE > 0) NOT VALID"));
+		Domain target = before.clone();
+		target.getChecks().get("ck").setEnforced(null).setValidated(null);
+		SqlFactory<Domain> factory = registry.getSqlFactory(target, SqlType.ALTER);
+		assertTrue(factory.createDiffSql(before.diff(target)).isEmpty());
+		target.getChecks().get("ck").setValidated(true);
+		var validate = factory.createDiffSql(before.diff(target));
+		assertEquals(1, validate.size());
+		assertTrue(validate.getFirst().getSqlText().contains("VALIDATE CONSTRAINT ck"));
+		target.getChecks().get("ck").setValidated(null).setExpression("VALUE > 1");
+		var recreate = factory.createDiffSql(before.diff(target));
+		assertEquals(2, recreate.size());
+		assertTrue(recreate.getLast().getSqlText().endsWith("CHECK (VALUE > 1) NOT VALID"));
+	}
+
+	@Test
+	void enforcedOnlyVersionsAndKindsDoNotEmitUnsupportedAlterSyntax() {
+		for (int minor : new int[] { 0, 1, 2 }) {
+			var registry = dev.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect("PostgreSQL", 9, minor, null).createSqlFactoryRegistry();
+			Table before = table();
+			before.getConstraints().get("ck").setEnforced(null).setValidated(null);
+			Table after = before.clone();
+			after.getConstraints().get("ck").setEnforced(true);
+			SqlFactory<Table> factory = registry.getSqlFactory(after, SqlType.ALTER);
+			assertTrue(factory.createDiffSql(before.diff(after)).isEmpty());
+		}
+		Table before = table();
+		before.getConstraints().clear();
+		before.getConstraints().add(new UniqueConstraint("pk", true, before.getColumns().get("id")));
+		Table after = before.clone();
+		after.getConstraints().get("pk").setEnforced(true).setValidated(true);
+		assertEquals("", sql(before, after));
+	}
 }

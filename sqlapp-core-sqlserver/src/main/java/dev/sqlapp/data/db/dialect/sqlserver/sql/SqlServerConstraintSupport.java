@@ -74,6 +74,8 @@ final class SqlServerConstraintSupport {
 				&& !java.util.Objects.equals(original.getValidated(), target.getValidated());
 		if (!enforcementChanged && !validationChanged) return;
 		Boolean enforced = target.getEnforced() == null ? original.getEnforced() : target.getEnforced();
+		if (enforced == null && Boolean.FALSE.equals(target.getValidated()))
+			throw new IllegalArgumentException("Read the current enforcement state or specify enforced before changing validation state");
 		if (Boolean.TRUE.equals(target.getValidated()) && Boolean.FALSE.equals(enforced))
 			throw new IllegalArgumentException("Enable constraint enforcement explicitly before validating it.");
 		String action;

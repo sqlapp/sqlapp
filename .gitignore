@@ -14,3 +14,5 @@ hs_err_pid*.log
 __pycache__/
 *.pyc
 /replay_pid*.log
+/.constraint-*.log
+/.constraint-*.py

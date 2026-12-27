@@ -342,13 +342,26 @@ public class MySqlAlterTableFactory extends AbstractAlterTableFactory<MySqlSqlBu
 				sqlBuilder.setFirstElement(false);
 			}
 			if (diff.getState() == State.Modified) {
+				if (isConstraintLifecycleChangeOnly(originalConstraint, constraint)) {
+					if (!hasConstraintLifecycleChange(originalConstraint, constraint)) continue;
+					validateConstraintEnforcement(constraint);
+					if (constraint instanceof dev.sqlapp.data.schemas.CheckConstraint
+							&& getDialect().supportsNonEnforcedConstraint(constraint)
+							&& constraint.getEnforced() != null
+							&& !java.util.Objects.equals(originalConstraint.getEnforced(), constraint.getEnforced())) {
+						sqlBuilder.comma(!sqlBuilder.isFirstElement()).space()._add("ALTER CHECK ")
+								.name(constraint, false).space()._add(constraint.getEnforced() ? "ENFORCED" : "NOT ENFORCED");
+						sqlBuilder.setFirstElement(false);
+						continue;
+					}
+				}
 				sqlBuilder.comma(!sqlBuilder.isFirstElement());
 				dropConstraintDefinition(originalConstraint, sqlBuilder);
 				if (constraint instanceof ForeignKeyConstraint) {
 					continue;
 				}
 				sqlBuilder.comma();
-				addConstraintDefinition(originalTable, table, constraint, sqlBuilder);
+				addConstraintDefinition(originalTable, table, resolveForRecreation(originalTable, table, constraint), sqlBuilder);
 				sqlBuilder.setFirstElement(false);
 			}
 			if (diff.getState() == State.Added) {
@@ -356,10 +369,19 @@ public class MySqlAlterTableFactory extends AbstractAlterTableFactory<MySqlSqlBu
 					continue;
 				}
 				sqlBuilder.comma(!sqlBuilder.isFirstElement());
-				addConstraintDefinition(originalTable, table, constraint, sqlBuilder);
+				addConstraintDefinition(originalTable, table, resolveForRecreation(originalTable, table, constraint), sqlBuilder);
 				sqlBuilder.setFirstElement(false);
 			}
 		}
+	}
+
+	private Constraint resolveForRecreation(Table originalTable, Table table, Constraint requested) {
+		Constraint original = requested.getName() == null ? null : originalTable.getConstraints().get(requested.getName());
+		if (original == null || original.getClass() != requested.getClass()) return requested;
+		Table resolvedTable = table.clone();
+		Constraint resolved = resolvedTable.getConstraints().get(table.getConstraints().indexOf(requested));
+		resolveConstraintLifecycle(original, requested, resolved);
+		return resolved;
 	}
 
 	/**
@@ -381,7 +403,10 @@ public class MySqlAlterTableFactory extends AbstractAlterTableFactory<MySqlSqlBu
 				if (!(constraint instanceof ForeignKeyConstraint)) {
 					continue;
 				}
-				addConstraintDefinition(originalTable, table, constraint, sqlBuilder);
+				Constraint original = diff.getOriginal(Constraint.class);
+				if (original != null && isConstraintLifecycleChangeOnly(original, constraint)
+						&& !hasConstraintLifecycleChange(original, constraint)) continue;
+				addConstraintDefinition(originalTable, table, resolveForRecreation(originalTable, table, constraint), sqlBuilder);
 				final SqlOperation operation = this.createOperation(sqlBuilder.toString(), SqlType.ALTER, constraint);
 				add(operationList, operation);
 			}
@@ -657,21 +682,4 @@ public class MySqlAlterTableFactory extends AbstractAlterTableFactory<MySqlSqlBu
 		}
 	}
 
-	@Override
-	protected boolean addAlterConstraintStateDefinition(dev.sqlapp.data.schemas.Table originalTable,
-			dev.sqlapp.data.schemas.Table table, dev.sqlapp.data.schemas.Constraint original,
-			dev.sqlapp.data.schemas.Constraint target, dev.sqlapp.data.schemas.DbObjectDifference diff,
-			java.util.List<dev.sqlapp.data.db.sql.SqlOperation> result) {
-		if (!hasConstraintLifecycleChange(original, target)) return true;
-		validateConstraintEnforcement(target);
-		if (!(target instanceof dev.sqlapp.data.schemas.CheckConstraint && getDialect().supportsNonEnforcedConstraint(target))) return false;
-		if (target.getEnforced() == null || java.util.Objects.equals(original.getEnforced(), target.getEnforced()))
-			return false;
-		var builder = createSqlBuilder();
-		builder.alter().table().name(table, getOptions().isDecorateSchemaName()).space()
-				._add("ALTER CHECK ").name(target, false).space()
-				._add(target.getEnforced() ? "ENFORCED" : "NOT ENFORCED");
-		result.add(createOperation(builder.toString(), dev.sqlapp.data.db.sql.SqlType.ALTER, original, target));
-		return true;
-	}
 }

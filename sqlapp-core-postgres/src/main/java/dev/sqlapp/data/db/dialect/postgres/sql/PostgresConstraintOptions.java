@@ -78,6 +78,8 @@ public final class PostgresConstraintOptions {
 	}
 
 	static void appendNotValid(Constraint constraint, AbstractSqlBuilder<?> builder, boolean supported) {
+		if (Boolean.FALSE.equals(constraint.getEnforced()) && Boolean.TRUE.equals(constraint.getValidated()))
+			throw new IllegalArgumentException("NOT ENFORCED constraints cannot be VALIDATED");
 		if (!isNotValid(constraint))
 			return;
 		if (!supported)

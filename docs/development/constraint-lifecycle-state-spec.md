@@ -2,7 +2,7 @@
 
 [Documentation index](../README.md) · [Development index](README.md) · [Roadmap](roadmap.md) · [Design principles](design-principles.md)
 
-Status: proposed (2026-12-27, revised after Codex & Claude reviews)
+Status: implementation in progress (2026-12-27, revised after Codex & Claude reviews)
 
 This specification defines the shared Schema model, XML representation,
 cross-database state/transition mappings, ALTER SQL generation, and diagnostic
@@ -303,6 +303,8 @@ In `AbstractAlterTableFactory.addConstraintDefinition`:
    statements and throw on explicitly forbidden combinations.
 
 **Additional ALTER paths outside `AbstractAlterTableFactory.addConstraintDefinition`**:
+- **MySQL combined ALTER** (`MySqlAlterTableFactory`): applies lifecycle
+  changes in the combined clause builder and preserves omitted axes on recreation.
 - **SQL Server inline column CHECK constraints** (`SqlServer2005AlterTableFactory.addOtherDefinitions`):
   must apply the same `null` resolution and state-only transition logic.
 - **`DomainCheckConstraint`** (PostgreSQL / Oracle 23ai domain ALTER factories):
@@ -565,3 +567,9 @@ SQL references: [PostgreSQL 18 ALTER TABLE](https://www.postgresql.org/docs/18/s
 [SQL Server ALTER TABLE](https://learn.microsoft.com/en-us/sql/t-sql/statements/alter-table-transact-sql),
 [MySQL ALTER TABLE](https://dev.mysql.com/doc/refman/8.0/en/alter-table.html),
 and [Db2 LUW ALTER TABLE](https://www.ibm.com/docs/en/db2/12.1.x?topic=statements-alter-table).
+
+MySQL 8.0.16 has a dedicated dialect/resolver boundary, including both TINYINT(1)
+mapping variants. MySQL-compatible products do not inherit non-enforced CHECK
+support without their own verified implementation. Row purge also refuses a
+nullable unique key when an explicitly unvalidated/non-enforced named NOT NULL
+constraint is the only claimed non-null guarantee.

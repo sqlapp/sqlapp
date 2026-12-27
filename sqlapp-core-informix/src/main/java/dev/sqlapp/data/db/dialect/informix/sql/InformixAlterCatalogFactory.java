@@ -235,7 +235,7 @@ public class InformixAlterCatalogFactory extends SimpleSqlFactory<Catalog, Infor
 											SchemaProperties.RELATED_TABLE_NAME.getLabel(),
 											SchemaObjectProperties.RELATED_COLUMNS.getLabel(),
 											SchemaObjectProperties.COLUMN_ARRAY.getLabel(),
-											SchemaProperties.ENABLED.getLabel(), SchemaProperties.SPECIFICS.getLabel()))
+											SchemaProperties.ENFORCED.getLabel(), SchemaProperties.SPECIFICS.getLabel()))
 							&& specificsWithoutMode(original).equals(specificsWithoutMode(target))))
 				throw unsupported("unsupported constraint definition change");
 		}

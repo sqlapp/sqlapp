@@ -105,6 +105,16 @@ is to convert whenever a reasonable value exists rather than reject input.
   repeated names. Ordinary name searches respect collection case sensitivity;
   ignoring case must be explicit. (2026-12)
 
+## Constraint lifecycle state
+
+- Constraint enforcement and validation are independent nullable states. A
+  missing value is unspecified in a user Schema and unknown in metadata; it is
+  never positive evidence for destructive maintenance. On ALTER, a missing
+  target axis preserves the original value, including recreation after a
+  definition change. Dialect-specific mandatory coupling is explicit. Inheritance
+  opt-out is separate from inherited provenance. See the
+  [constraint lifecycle specification](constraint-lifecycle-state-spec.md). (2026-12)
+
 ## Migration behavior
 
 - The schema diff never infers a column rename by default

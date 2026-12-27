@@ -348,6 +348,17 @@ public class PostgresAlterTableFactory extends AbstractAlterTableFactory<Postgre
 		boolean noInheritChange = target instanceof dev.sqlapp.data.schemas.properties.NoInheritProperty<?> n
 				&& original instanceof dev.sqlapp.data.schemas.properties.NoInheritProperty<?> o
 				&& n.isNoInherit() != o.isNoInherit();
+		if (enforcementChange && !getDialect().supportsNonEnforcedConstraint(target)) {
+			if (Boolean.FALSE.equals(original.getEnforced()))
+				throw new UnsupportedOperationException("This PostgreSQL version cannot have a non-enforced constraint");
+			// Enforced-only kinds/versions need no ALTER to establish this request.
+			enforcementChange = false;
+		}
+		if (validationChange && !getDialect().supportsUnvalidatedConstraint(target)) {
+			if (Boolean.FALSE.equals(original.getValidated()))
+				throw new UnsupportedOperationException("This PostgreSQL version cannot have an unvalidated constraint of this kind");
+			validationChange = false;
+		}
 		// PostgreSQL 18 can toggle FK enforcement, but CHECK requires recreation.
 		if (enforcementChange && !(target instanceof dev.sqlapp.data.schemas.ForeignKeyConstraint)) return false;
 		if (noInheritChange && !(target instanceof dev.sqlapp.data.schemas.NotNullConstraint)) return false;

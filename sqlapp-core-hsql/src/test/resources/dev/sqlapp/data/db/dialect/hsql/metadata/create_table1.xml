@@ -8,7 +8,7 @@
 		<column name="AMOUNT" dataType="DECIMAL" length="15" scale="2" notNull="true"/>
 	</columns>
 	<constraints>
-		<primaryKeyConstraint name="PK_TAB1">
+		<primaryKeyConstraint name="PK_TAB1" validated="true" enforced="true">
 			<columns>
 				<column name="ID"/>
 			</columns>

@@ -73,7 +73,9 @@ public abstract class Constraint extends AbstractSchemaObject<Constraint>
 	}
 
 	@Override
-	public Boolean getValidated() { return validated; }
+	public Boolean getValidated() {
+		return validated;
+	}
 
 	@Override
 	public Constraint setValidated(Boolean validated) {

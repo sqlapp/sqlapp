@@ -42,6 +42,11 @@ class VerticaCheckConstraintReaderTest {
 						public boolean getBoolean(String name) {
 							return id == 0;
 						}
+
+						@Override
+						public boolean wasNull() {
+							return false;
+						}
 					});
 				}
 			} catch (java.sql.SQLException e) {

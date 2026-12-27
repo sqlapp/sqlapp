@@ -826,8 +826,6 @@ public class Postgres extends Dialect {
 
 	@Override
 	public boolean supportsNonEnforcedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
-		if (Boolean.TRUE.equals(constraint.getValidated()))
-			throw new IllegalArgumentException("NOT ENFORCED constraints cannot be VALIDATED");
 		return this instanceof Postgres180 && (constraint instanceof dev.sqlapp.data.schemas.CheckConstraint || constraint instanceof dev.sqlapp.data.schemas.ForeignKeyConstraint);
 	}
 
@@ -839,7 +837,7 @@ public class Postgres extends Dialect {
 	@Override
 	public boolean validatesOnEnablingConstraint(dev.sqlapp.data.schemas.Constraint original,
 			dev.sqlapp.data.schemas.Constraint requested) {
-		return !Boolean.FALSE.equals(requested.getValidated());
+		return supportsNonEnforcedConstraint(requested) && !Boolean.FALSE.equals(requested.getValidated());
 	}
 
 	@Override

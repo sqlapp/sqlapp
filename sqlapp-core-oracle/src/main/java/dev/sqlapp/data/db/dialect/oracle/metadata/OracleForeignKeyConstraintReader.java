@@ -75,7 +75,7 @@ public class OracleForeignKeyConstraintReader extends ForeignKeyConstraintReader
 					c = new ForeignKeyConstraint(fk_name);
 					c.setSchemaName(fk_schema);
 					c.setTableName(table_name);
-					c.setEnforced("ENABLED".equalsIgnoreCase(getString(rs, "STATUS")));
+					c.setEnforced(getString(rs, "STATUS") == null ? null : "ENABLED".equalsIgnoreCase(getString(rs, "STATUS")));
 					c.setValid(!"INVALID".equalsIgnoreCase(getString(rs, "INVALID")));
 					c.setValidated(getString(rs, "VALIDATED") == null ? null : "VALIDATED".equals(getString(rs, "VALIDATED")));
 					setSpecifics(rs, "RELY", c);

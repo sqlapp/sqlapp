@@ -242,7 +242,14 @@ public class SqlServer2005AlterTableFactory extends AbstractAlterTableFactory<Sq
 			if (original.getCheckConstraint() != null)
 				dropColumnCheck(original, table, result);
 			if (column.getCheckConstraint() != null)
-				result.addAll(getSqlFactoryRegistry().createSql(column.getCheckConstraint(), SqlType.CREATE));
+				if (original.getCheckConstraint() == null) {
+					result.addAll(getSqlFactoryRegistry().createSql(column.getCheckConstraint(), SqlType.CREATE));
+				} else {
+					Table resolvedTable = table.clone();
+					var resolved = resolvedTable.getColumns().get(column.getName()).getCheckConstraint();
+					resolveConstraintLifecycle(original.getCheckConstraint(), column.getCheckConstraint(), resolved);
+					result.addAll(getSqlFactoryRegistry().createSql(resolved, SqlType.CREATE));
+				}
 		}
 	}
 

@@ -34,5 +34,22 @@ class SqlServerConstraintLifecycleTest {
 		assertTrue(sql.contains("NOCHECK CONSTRAINT CK"), sql);
 		assertTrue(sql.endsWith("CHECK CONSTRAINT CK"), sql);
 		assertThrows(IllegalArgumentException.class, () -> sql(table(true, true), table(false, true)));
+		assertThrows(IllegalArgumentException.class, () -> sql(table(null, null), table(null, false)));
+	}
+
+	@Test
+	void inlineCheckDefinitionChangePreservesOmittedDisabledAndUntrustedStates() throws Exception {
+		Table before = table(true, true);
+		before.getColumns().add(new Column("ID").setDataType(dev.sqlapp.data.db.datatype.DataType.INT)
+				.setCheckConstraint(new CheckConstraint("INLINE_CK", "ID > 0").setEnforced(false).setValidated(false)));
+		Table after = before.clone();
+		after.getColumns().get("ID").getCheckConstraint().setExpression("ID > 1").setEnforced(null).setValidated(null);
+		String originalXml = before.asXml(), requestedXml = after.asXml();
+		String sql = sql(before, after);
+		assertTrue(sql.contains("WITH NOCHECK"), sql);
+		assertTrue(sql.contains("NOCHECK CONSTRAINT INLINE_CK"), sql);
+		assertTrue(sql.contains("ID > 1"), sql);
+		assertEquals(originalXml, before.asXml());
+		assertEquals(requestedXml, after.asXml());
 	}
 }

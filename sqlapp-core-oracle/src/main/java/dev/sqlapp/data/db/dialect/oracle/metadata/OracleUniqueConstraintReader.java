@@ -77,7 +77,7 @@ public class OracleUniqueConstraintReader extends UniqueConstraintReader {
 					String deferrable = getString(rs, "DEFERRABLE");
 					String deferred = getString(rs, "DEFERRED");
 					c.setDeferrability(OracleMetadataUtils.getDeferrability(deferrable, deferred));
-					c.setEnforced("ENABLED".equalsIgnoreCase(getString(rs, "STATUS")));
+					c.setEnforced(getString(rs, "STATUS") == null ? null : "ENABLED".equalsIgnoreCase(getString(rs, "STATUS")));
 					c.setValid(!"INVALID".equalsIgnoreCase(getString(rs, "INVALID")));
 					c.setValidated(getString(rs, "VALIDATED") == null ? null : "VALIDATED".equals(getString(rs, "VALIDATED")));
 					setSpecifics(rs, "RELY", c);

@@ -175,6 +175,18 @@ class RowPurgePlannerTest {
 	}
 
 	@Test
+	void unvalidatedNotNullCannotMakeANullableUniqueIndexSafe() {
+		Table table = table(null, "public");
+		table.getIndexes().add(new Index("uk_jobs", table.getColumns().get("id")).setUnique(true));
+		var constraint = new dev.sqlapp.data.schemas.NotNullConstraint("nn_id", table.getColumns().get("id"))
+				.setEnforced(true).setValidated(false);
+		table.getConstraints().add(constraint);
+		assertTrue(has(planner.plan(policy(), List.of(metadata(table, KEY)), NOW), Code.NO_UNIQUE_KEY));
+		constraint.setValidated(true);
+		assertFalse(has(planner.plan(policy(), List.of(metadata(table, KEY)), NOW), Code.NO_UNIQUE_KEY));
+	}
+
+	@Test
 	void resolvesCatalogAndSchemaWithoutGuessingAcrossAmbiguousOrCaseDistinctNames() {
 		var first = metadata(table("a", "public"), NATIVE);
 		var second = metadata(table("b", "public"), NATIVE);

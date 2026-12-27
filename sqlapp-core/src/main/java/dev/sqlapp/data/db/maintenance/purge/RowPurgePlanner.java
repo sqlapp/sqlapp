@@ -252,6 +252,13 @@ public final class RowPurgePlanner {
 			if (column == null || requireNotNull && !column.isNotNull()) {
 				return List.of();
 			}
+			if (requireNotNull && table.getConstraints().getNotNullConstraints().stream()
+					.anyMatch(c -> Objects.equals(c.getColumnName(), column.getName())
+							&& (Boolean.FALSE.equals(c.getEnforced()) || Boolean.FALSE.equals(c.getValidated())))) {
+				// An unvalidated named NOT NULL still marks the column non-nullable
+				// for new writes, but existing NULLs cannot identify deletion targets.
+				return List.of();
+			}
 			names.add(column.getName());
 		}
 		return List.copyOf(names);

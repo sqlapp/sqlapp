@@ -33,4 +33,16 @@ class OracleConstraintLifecycleTest {
 		}
 		assertEquals("", sql(table(true, true), table(null, null)));
 	}
+
+	@Test
+	void omittedDomainAxesAreANoOpAndUnsupportedExplicitChangesFail() {
+		Domain before = new Domain("POSITIVE").setDataType(dev.sqlapp.data.db.datatype.DataType.INT);
+		before.getChecks().add(new DomainCheckConstraint("CK", "VALUE > 0").setEnforced(true).setValidated(false));
+		Domain after = before.clone();
+		after.getChecks().get("CK").setEnforced(null).setValidated(null);
+		SqlFactory<Domain> factory = DialectHolder.oracle23aiDialect.createSqlFactoryRegistry().getSqlFactory(after, SqlType.ALTER);
+		assertTrue(factory.createDiffSql(before.diff(after)).isEmpty());
+		after.getChecks().get("CK").setValidated(true);
+		assertThrows(IllegalArgumentException.class, () -> factory.createDiffSql(before.diff(after)));
+	}
 }
