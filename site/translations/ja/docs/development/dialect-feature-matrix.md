@@ -281,7 +281,7 @@ TiDB はロールの作成・削除と所属の付与に対応します。ロー
 | Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
 | MySQL | OK | OK | OK | OK | OK | — | OK | TODO | OK |
 | Aurora MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
-| MariaDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
+| MariaDB | OK | OK | OK | OK | OK | — | OK | TODO | OK |
 | TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | TODO |

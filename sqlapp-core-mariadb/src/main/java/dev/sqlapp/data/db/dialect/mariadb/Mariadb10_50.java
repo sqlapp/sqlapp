@@ -54,6 +54,11 @@ public class Mariadb10_50 extends Mariadb10_30 {
 	}
 
 	@Override
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		return new dev.sqlapp.data.db.dialect.mariadb.slowquery.MariadbSlowQueryReader();
+	}
+
+	@Override
 	public dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory createPartitionDdlFactory() {
 		return new dev.sqlapp.data.db.dialect.mariadb.partition.MariadbPartitionDdlFactory(false);
 	}

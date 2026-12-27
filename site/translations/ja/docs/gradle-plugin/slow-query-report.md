@@ -11,8 +11,10 @@
 
 - **PostgreSQL 10 以降**(`pg_stat_statements`)。AlloyDB、Aurora PostgreSQL、CockroachDB、OpenGauss、
   YugabyteDB などの派生 Dialect では、自動的には有効になりません。
-- **MySQL 5.7 以降**(パフォーマンススキーマの文ダイジェスト)。MariaDB、Aurora MySQL、OceanBase などの
+- **MySQL 5.7 以降**(パフォーマンススキーマの文ダイジェスト)。Aurora MySQL などの
   派生 Dialect では、自動的には有効になりません。
+- **MariaDB 10.5 以降**(取得元は同じですが、既定では無効です)。[MariaDB の要件](#mariadb-requirements)を
+  参照してください。
 - **Oracle Database 12c 以降**(共有プール、`V$SQL` と `V$SQLSTATS`)。Diagnostics Pack や Tuning Pack は不要です。
 - **SQL Server 2016 以降、Azure SQL Database、Azure SQL Managed Instance**(クエリストアのみ)。
   `sys.dm_exec_query_stats` は使いません。
@@ -44,7 +46,7 @@ tasks.named('reportSlowQueries') {
 | `reportFile` | `--report-file` | なし | 出力する JSON レポート |
 | `htmlReportFile` | `--html-report-file` | なし | 出力する HTML レポート |
 | `limit` | `--limit` | `20` | HTML レポートとコンソールで、順位表ごとに表示する文の数 |
-| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL、MySQL、Oracle)で設定すると失敗します。 |
+| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL、MySQL、MariaDB、Oracle)で設定すると失敗します。 |
 | `maxStatements` | `--max-statements` | `5000` | JSON レポートに残す文の最大数。合計時間の大きい順 |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` または `NONE`。リテラルは決して出力しません。 |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | カタログの問い合わせごとのタイムアウト(ISO-8601) |
@@ -101,8 +103,8 @@ tasks.named('reportSlowQueries') {
   ください。
 - `failOnRegression` が `true` のときは、証拠が残るように、JSON と HTML のレポートを出力してからタスクを
   失敗させます。
-- 累積の統計(PostgreSQL、MySQL、Oracle)では、ベースラインとの差分を計算します。ただし、リセット(PostgreSQL では
-  `stats_reset` またはエントリごとの `stats_since`、MySQL では `FIRST_SEEN`、Oracle では `LAST_LOAD_TIME`)が
+- 累積の統計(PostgreSQL、MySQL、MariaDB、Oracle)では、ベースラインとの差分を計算します。ただし、リセット(PostgreSQL では
+  `stats_reset` またはエントリごとの `stats_since`、MySQL と MariaDB では `FIRST_SEEN`、Oracle では `LAST_LOAD_TIME`)が
   あった場合は、現在の値をそのまま使い、`resetOccurred` を記録します。
 - 区間を持つ統計(SQL Server のクエリストア)で同じデータベースを比較するときは、実行を二重に数えないように、
   ベースラインの終了時刻以降に始まる最初の区間から自動的に読み取ります。区間が残っていなければ失敗します。
@@ -122,7 +124,7 @@ JSON と HTML のレポートには、データベースで文を調べるため
 |---|---|
 | PostgreSQL | `queryid` |
 | SQL Server | `query_hash` |
-| MySQL | `DIGEST` |
+| MySQL、MariaDB | `DIGEST` |
 | Oracle | `FORCE_MATCHING_SIGNATURE`。シグネチャがゼロのときは `SQL_ID` |
 
 Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を解析したスキーマを `schema` として示します。JSON レポートには `textFingerprint` も
@@ -166,11 +168,26 @@ Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を�
 - サーバーの再起動、またはテーブルの切り詰めで、値は最初から数え直しになります。比較では、これを文ごとに
   判別します。
 - ストアドプロシージャの中の文は `CALL` 文に含まれ、個別には表示されません。
+- クライアントがサーバー側でプリペアした文も一覧に載りません。実行があれば、レポートはサーバー全体での回数と
+  時間を不完全の理由として示します。MySQL Connector/J と MariaDB Connector/J は `useServerPrepStmts` を
+  設定しない限りクライアント側でプリペアするため、その文は一覧に載ります。
 - 失敗した実行も数値に含め、その回数を別に示します。CPU 時間は、コンシューマー `events_statements_cpu` が
   有効なときに表示します。このコンシューマーは 8.0 の新しいリリース以降にあり、既定では無効です。MySQL には
   論理読み取りがないため、その順位表は出力しません。
 - 統計はサーバーごとです。レポートの対象は接続先のサーバーだけで、レプリカやグループのほかのメンバーは
   含みません。
+
+## MariaDB の要件 {#mariadb-requirements}
+
+[MySQL の要件](#mysql-requirements)と同じですが、次の点が異なります。
+
+- パフォーマンススキーマは既定で**無効**です。サーバーの設定に `performance_schema=ON` を指定し、サーバーを
+  再起動してください。
+- 引用符のない名前がキーワードでもある場合は大文字で表示され、一部は同義語になります。たとえばテーブル `user` は
+  `SYSTEM_USER` と表示されます。その場合も `schemaFile` でテーブルは見つかります。
+- CPU 時間は取得できません。
+- サーバーは、ホスト名、ポート、`server_id` で識別します。コンテナーを作り直した場合など、いずれかが変わると、
+  比較では別のサーバーのレポートとして扱います。
 
 ## Oracle の要件 {#oracle-requirements}
 
@@ -235,12 +252,12 @@ Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を�
 ## 不完全なレポートとエラー {#incomplete-reports-vs-errors}
 
 次の場合、タスクは空のレポートを出力せずに**失敗**します。Dialect またはバージョンが未対応、
-`pg_stat_statements` がないか事前に読み込まれていない、MySQL が文ダイジェストを集めていないかデータベースが
+`pg_stat_statements` がないか事前に読み込まれていない、MySQL か MariaDB が文ダイジェストを集めていないか、そこでデータベースが
 選択されていない、クエリストアが `OFF` または `ERROR`、必要な権限がない、
 累積の統計に `window` を指定した。
 
 次の場合、タスクは `complete: false` で**成功**し、HTML とコンソールに警告を表示します。`pg_read_all_stats` が
 なく、ほかのユーザーの文がある。PostgreSQL がエントリを追い出した(`dealloc > 0`)か、`pg_stat_statements_info` を
-読めなかった。MySQL のダイジェストのテーブルがいっぱいである。クエリストアが `READ_ONLY` であるか、要求した期間が最も古い区間より前に始まる。モジュールを
+読めなかった。MySQL か MariaDB のダイジェストのテーブルがいっぱいである。そこでサーバー側のプリペアド文を実行した。クエリストアが `READ_ONLY` であるか、要求した期間が最も古い区間より前に始まる。モジュールを
 解決できない(削除済み、または `VIEW DEFINITION` がない)。Oracle のデータベースがクラスターである。文のテキストを出力できない(`DISCARDED`、
 `ENCRYPTED`、`RESTRICTED`、`NOT_MASKABLE`)。

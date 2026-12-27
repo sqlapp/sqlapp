@@ -69,9 +69,10 @@ public final class SqlLiteralMasker {
 				false);
 
 		/**
-		 * MySQL {@code DIGEST_TEXT}, where every identifier is in backticks for any SQL
-		 * mode. A backtick inside a name is not doubled there, so such a name usually
-		 * leaves an unclosed identifier, and the text is not maskable.
+		 * {@code DIGEST_TEXT} of MySQL and MariaDB, where identifiers are in backticks
+		 * for any SQL mode, or are bare keywords. MySQL does not double a backtick inside a
+		 * name, so such a name usually leaves an unclosed identifier, and the text is not
+		 * maskable.
 		 */
 		public static final Options MYSQL_DIGEST = new Options(false, false, false, true, false, true, false);
 

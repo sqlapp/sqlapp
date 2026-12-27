@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.Index;
@@ -68,6 +69,21 @@ public record SlowQuerySchemaContext(Map<String, TableInfo> tables, List<Stateme
 		statements = List.copyOf(statements);
 	}
 
+	/**
+	 * Digests of MySQL and MariaDB write a name without quotes that is also a keyword
+	 * as the keyword, and synonyms as one of them: a table {@code user} is
+	 * {@code SYSTEM_USER}. Checked with every keyword on MariaDB 10.5, 11.4 and 11.8
+	 * and MySQL 8.4.
+	 */
+	private static final Map<String, String> DIGEST_SYNONYMS = Map.ofEntries(Map.entry("SYSTEM_USER", "USER"),
+			Map.entry("FIELDS", "COLUMNS"), Map.entry("SOME", "ANY"), Map.entry("SCHEMA", "DATABASE"),
+			Map.entry("SQL_TSI_SECOND", "SECOND"), Map.entry("SQL_TSI_MINUTE", "MINUTE"),
+			Map.entry("SQL_TSI_HOUR", "HOUR"), Map.entry("SQL_TSI_DAY", "DAY"),
+			Map.entry("WEEK", "SQL_TSI_WEEK"), Map.entry("SQL_TSI_MONTH", "MONTH"),
+			Map.entry("SQL_TSI_QUARTER", "QUARTER"), Map.entry("YEAR", "SQL_TSI_YEAR"),
+			Map.entry("RELAY_THREAD", "IO_THREAD"), Map.entry("SLAVE", "REPLICA"), Map.entry("SLAVES", "REPLICAS"),
+			Map.entry("SLAVE_POS", "REPLICA_POS"));
+
 	/** Looks up the tables of all statements in {@code catalog}. */
 	public static SlowQuerySchemaContext create(SlowQueryReport report, Catalog catalog) {
 		Map<String, List<Table>> byName = new LinkedHashMap<>();
@@ -87,6 +103,14 @@ public record SlowQuerySchemaContext(Map<String, TableInfo> tables, List<Stateme
 					: SqlTableNames.find(statement.maskedText());
 			for (List<String> name : used) {
 				List<Table> matches = lookUp(byName, name, currentSchema(report, statement));
+				String synonym = report.source() == SlowQuerySource.EVENTS_STATEMENTS_SUMMARY_BY_DIGEST && name.size() == 1
+						? DIGEST_SYNONYMS.get(name.getFirst())
+						: null;
+				if (synonym != null) {
+					// Either name can be the one of the statement
+					matches = Stream.concat(matches.stream(),
+							lookUp(byName, List.of(synonym), currentSchema(report, statement)).stream()).toList();
+				}
 				if (matches.isEmpty()) {
 					notFound.add(String.join(".", name));
 				} else if (matches.size() > 1) {

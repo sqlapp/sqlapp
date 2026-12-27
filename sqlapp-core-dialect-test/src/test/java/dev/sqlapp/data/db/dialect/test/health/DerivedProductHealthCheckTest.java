@@ -1,6 +1,7 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.data.db.dialect.test.health;
 
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -52,9 +53,12 @@ class DerivedProductHealthCheckTest {
 	@Test
 	void slowQueryReportOfMySqlIsNotInherited() {
 		assertNotNull(DialectResolver.getInstance().getDialect("MySQL", 8, 4, null).createSlowQueryReader());
-		for (final Dialect dialect : List.of(new AuroraMySql80(), new AuroraMySql84(), new OceanBaseMySql43(),
-				DialectResolver.getInstance().getDialect("MariaDB", 10, 11, null),
+		// Products with a reader of their own do not use the one of MySQL
+		for (final Dialect dialect : List.of(new OceanBaseMySql43(),
 				DialectResolver.getInstance().getDialect("MariaDB", 11, 8, null))) {
+			assertNotEquals("MySqlSlowQueryReader", dialect.createSlowQueryReader().getClass().getSimpleName());
+		}
+		for (final Dialect dialect : List.of(new AuroraMySql80(), new AuroraMySql84())) {
 			assertNull(dialect.createSlowQueryReader(), dialect.getClass().getName());
 		}
 	}

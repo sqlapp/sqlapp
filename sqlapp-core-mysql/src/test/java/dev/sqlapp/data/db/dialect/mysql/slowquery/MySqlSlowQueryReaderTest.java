@@ -120,7 +120,8 @@ class MySqlSlowQueryReaderTest {
 
 	private static SlowQueryReport report(String schema, Instant at, Instant since, List<DigestRow> rows,
 			SlowQueryReadOptions options) {
-		return MySqlSlowQueryReader.buildReport(new Settings("uuid-1", schema, "8.4.0", 100), since, at, rows, options);
+		return MySqlSlowQueryReader.buildReport(new Settings("MySQL", "mysql-server:uuid-1", schema, "8.4.0", 100), since, at, rows,
+				List.of(), options);
 	}
 
 	private static DigestRow row(String digest, String text, long executions, double totalMs, Double cpuMs, long errors,

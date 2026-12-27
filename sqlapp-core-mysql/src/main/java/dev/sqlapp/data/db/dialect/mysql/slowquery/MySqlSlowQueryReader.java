@@ -13,6 +13,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -40,9 +41,6 @@ public class MySqlSlowQueryReader implements SlowQueryReader {
 	/** Access denied to a database, a table, a column or an operation. */
 	private static final Set<Integer> PERMISSION_ERRORS = Set.of(1044, 1142, 1143, 1227);
 
-	private static final String SETTINGS = "SELECT @@global.performance_schema, "
-			+ "@@global.performance_schema_digests_size, @@global.max_digest_length, @@server_uuid, DATABASE(), VERSION()";
-
 	private static final String CONSUMERS = "SELECT NAME, ENABLED FROM performance_schema.setup_consumers "
 			+ "WHERE NAME IN ('global_instrumentation', 'statements_digest', 'events_statements_cpu')";
 
@@ -50,23 +48,52 @@ public class MySqlSlowQueryReader implements SlowQueryReader {
 	private static final String COUNTED_SINCE = "SELECT UNIX_TIMESTAMP(MIN(FIRST_SEEN)), UNIX_TIMESTAMP(NOW(6)) "
 			+ "FROM performance_schema.events_statements_summary_by_digest";
 
+	/** @return product name for the report and the messages */
+	protected String productName() {
+		return "MySQL";
+	}
+
+	/** @return SQL expression that identifies the server whose statistics are read */
+	protected String serverIdentifierSql() {
+		return "CONCAT('mysql-server:', @@server_uuid)";
+	}
+
+	/**
+	 * There is no digest for statements that a client prepared on the server and
+	 * executes with the binary protocol. Only their sum for the whole server is known.
+	 */
+	private List<String> readLeftOut(Statement statement) throws SQLException {
+		try (ResultSet rs = statement.executeQuery("SELECT COUNT_STAR, SUM_TIMER_WAIT / 1e9 "
+				+ "FROM performance_schema.events_statements_summary_global_by_event_name "
+				+ "WHERE EVENT_NAME = 'statement/com/Execute' AND COUNT_STAR > 0")) {
+			if (!rs.next()) {
+				return List.of();
+			}
+			return List.of(productName() + " does not list server-side prepared statements: " + rs.getLong(1)
+					+ " execution(s) with " + Math.round(rs.getDouble(2)) + " ms in all databases of the server are "
+					+ "missing. Let the driver prepare statements on the client to see them.");
+		}
+	}
+
 	@Override
 	public SlowQueryReport read(Connection connection, SlowQueryReadOptions options) throws SQLException {
 		Objects.requireNonNull(connection, "connection");
 		Objects.requireNonNull(options, "options");
 		if (options.window() != null) {
 			throw new SlowQueryException("The window option is only supported for interval sources (such as SQL Server "
-					+ "Query Store), not MySQL statement digests, which are cumulative statistics.");
+					+ "Query Store), not " + productName() + " statement digests, which are cumulative statistics.");
 		}
 		try (Statement statement = connection.createStatement()) {
 			statement.setQueryTimeout(options.statementTimeoutSeconds());
 			Settings settings = readSettings(statement);
-			boolean cpu = readConsumers(statement);
+			boolean cpu = readConsumers(statement, settings.product());
 			List<DigestRow> rows = readRows(connection, settings.schema(), cpu, options);
+			List<String> leftOut = readLeftOut(statement);
 			// Read last, so that no row is newer than the time of the report
 			try (ResultSet rs = statement.executeQuery(COUNTED_SINCE)) {
 				rs.next();
-				return buildReport(settings, instant(rs.getBigDecimal(1)), instant(rs.getBigDecimal(2)), rows, options);
+				return buildReport(settings, instant(rs.getBigDecimal(1)), instant(rs.getBigDecimal(2)), rows, leftOut,
+						options);
 			}
 		} catch (SQLException e) {
 			if (PERMISSION_ERRORS.contains(e.getErrorCode())) {
@@ -77,22 +104,25 @@ public class MySqlSlowQueryReader implements SlowQueryReader {
 		}
 	}
 
-	private static Settings readSettings(Statement statement) throws SQLException {
-		try (ResultSet rs = statement.executeQuery(SETTINGS)) {
+	private Settings readSettings(Statement statement) throws SQLException {
+		String product = productName();
+		try (ResultSet rs = statement.executeQuery("SELECT @@global.performance_schema, "
+				+ "@@global.performance_schema_digests_size, @@global.max_digest_length, " + serverIdentifierSql()
+				+ ", DATABASE(), VERSION()")) {
 			rs.next();
 			if (!rs.getBoolean(1)) {
-				throw new SlowQueryException("The performance schema is off, so MySQL collects no statement statistics. "
-						+ "Start the server with performance_schema=ON.");
+				throw new SlowQueryException("The performance schema is off, so " + product
+						+ " collects no statement statistics. Start the server with performance_schema=ON.");
 			}
 			if (rs.getLong(2) == 0 || rs.getLong(3) == 0) {
-				throw new SlowQueryException("MySQL collects no statement digests, because "
+				throw new SlowQueryException(product + " collects no statement digests, because "
 						+ "performance_schema_digests_size or max_digest_length is 0. "
 						+ "Remove the setting and restart the server.");
 			}
-			Settings settings = new Settings(rs.getString(4), rs.getString(5), rs.getString(6), rs.getLong(2));
+			Settings settings = new Settings(product, rs.getString(4), rs.getString(5), rs.getString(6), rs.getLong(2));
 			if (settings.schema() == null) {
 				throw new SlowQueryException("No database is selected. Add the database name to the JDBC URL "
-						+ "(jdbc:mysql://host:3306/database).");
+						+ "(jdbc:" + product.toLowerCase(Locale.ROOT) + "://host:3306/database).");
 			}
 			return settings;
 		}
@@ -102,7 +132,7 @@ public class MySqlSlowQueryReader implements SlowQueryReader {
 	 * @return whether the CPU time is collected; the column exists from the same
 	 *         version as its consumer (8.0.28)
 	 */
-	private static boolean readConsumers(Statement statement) throws SQLException {
+	private static boolean readConsumers(Statement statement, String product) throws SQLException {
 		Map<String, Boolean> enabled = new HashMap<>();
 		try (ResultSet rs = statement.executeQuery(CONSUMERS)) {
 			while (rs.next()) {
@@ -111,7 +141,7 @@ public class MySqlSlowQueryReader implements SlowQueryReader {
 		}
 		for (String name : List.of("global_instrumentation", "statements_digest")) {
 			if (!enabled.getOrDefault(name, false)) {
-				throw new SlowQueryException("MySQL collects no statement digests, because the consumer " + name
+				throw new SlowQueryException(product + " collects no statement digests, because the consumer " + name
 						+ " is off. Enable it before running reportSlowQueries: UPDATE performance_schema.setup_consumers "
 						+ "SET ENABLED = 'YES' WHERE NAME = '" + name + "';");
 			}
@@ -151,8 +181,8 @@ public class MySqlSlowQueryReader implements SlowQueryReader {
 	 * testing without a database.
 	 */
 	static SlowQueryReport buildReport(Settings settings, Instant countedSince, Instant reportedAt,
-			List<DigestRow> rows, SlowQueryReadOptions options) {
-		List<String> incompleteReasons = new ArrayList<>();
+			List<DigestRow> rows, List<String> leftOut, SlowQueryReadOptions options) {
+		List<String> incompleteReasons = new ArrayList<>(leftOut);
 		List<SlowQueryStatement> statements = new ArrayList<>(rows.size());
 		double totalMeasuredTimeMs = 0.0;
 		int notMaskable = 0;
@@ -197,9 +227,8 @@ public class MySqlSlowQueryReader implements SlowQueryReader {
 		sourceDetails.put("digestsSize", settings.digestsSize());
 		// The statistics belong to one server and one database. The identity used by
 		// maintenance has no database and can be the one of a replication group.
-		DatabaseIdentity identity = new DatabaseIdentity("mysql-server:" + settings.serverUuid(), settings.schema(),
-				settings.schema());
-		return new SlowQueryReport(SlowQueryReport.FORMAT_VERSION, "MySQL", settings.version(), identity, reportedAt,
+		DatabaseIdentity identity = new DatabaseIdentity(settings.server(), settings.schema(), settings.schema());
+		return new SlowQueryReport(SlowQueryReport.FORMAT_VERSION, settings.product(), settings.version(), identity, reportedAt,
 				SlowQuerySource.EVENTS_STATEMENTS_SUMMARY_BY_DIGEST, sourceDetails, SlowQueryAggregation.CUMULATIVE,
 				countedSince, reportedAt, null, incompleteReasons.isEmpty(), incompleteReasons, truncated, count,
 				totalMeasuredTimeMs, null, truncated ? statements.subList(0, options.maxStatements()) : statements);
@@ -214,7 +243,7 @@ public class MySqlSlowQueryReader implements SlowQueryReader {
 				epochSeconds.remainder(BigDecimal.ONE).movePointRight(9).longValue());
 	}
 
-	record Settings(String serverUuid, String schema, String version, long digestsSize) {
+	record Settings(String product, String server, String schema, String version, long digestsSize) {
 	}
 
 	record DigestRow(String digest, String text, long executions, double totalTimeMs, double maxTimeMs,

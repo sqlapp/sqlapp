@@ -88,6 +88,22 @@ class SlowQuerySchemaContextTest {
 	}
 
 	@Test
+	void findsTablesNamedLikeKeywordsOfDigests() {
+		SlowQuerySource digest = SlowQuerySource.EVENTS_STATEMENTS_SUMMARY_BY_DIGEST;
+		table("app", "user", null);
+		table("app", "event", null);
+		String sql = "SELECT ID FROM SYSTEM_USER JOIN EVENT `e` ON ID = ?";
+		assertEquals(List.of("app.user", "app.event"), tables(digest, sql, null, null).tables());
+		assertEquals(List.of("SYSTEM_USER"), tables(SlowQuerySource.V_SQL, sql, null, null).notFound());
+		assertEquals(List.of("SYSTEM_USER"), tables(digest, "SELECT ? FROM `other` . SYSTEM_USER", null, null).notFound()
+				.stream().map(name -> name.replace("other.", "")).toList());
+
+		table("app", "system_user", null);
+		assertEquals(List.of("app.system_user", "app.user"),
+				tables(digest, sql, null, null).ambiguous().getFirst().candidates());
+	}
+
+	@Test
 	void describesTables() {
 		Table orders = table("app", "orders", 0L);
 		orders.setPrimaryKey("pk", orders.getColumns().get("id"));

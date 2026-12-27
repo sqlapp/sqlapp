@@ -15,8 +15,9 @@ Supported databases:
   AlloyDB, Aurora PostgreSQL, CockroachDB, OpenGauss and YugabyteDB are not
   enabled automatically.
 - **MySQL 5.7 and later** (statement digests of the performance schema). Derived
-  dialects such as MariaDB, Aurora MySQL and OceanBase are not enabled
-  automatically.
+  dialects such as Aurora MySQL are not enabled automatically.
+- **MariaDB 10.5 and later** (the same source, which is off by default). See
+  [MariaDB requirements](#mariadb-requirements).
 - **Oracle Database 12c and later** (shared pool, `V$SQL` and
   `V$SQLSTATS`). No Diagnostics Pack or Tuning Pack is needed.
 - **SQL Server 2016 and later, Azure SQL Database and Azure SQL Managed
@@ -51,7 +52,7 @@ The task covers the connected database only. At least one of `reportFile` or
 | `reportFile` | `--report-file` | none | JSON report file to write. |
 | `htmlReportFile` | `--html-report-file` | none | HTML report file to write. |
 | `limit` | `--limit` | `20` | Statements shown per ranking in the HTML report and console output. |
-| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store and TiDB). Setting it for a cumulative source (PostgreSQL, MySQL and Oracle) fails. |
+| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store and TiDB). Setting it for a cumulative source (PostgreSQL, MySQL, MariaDB and Oracle) fails. |
 | `maxStatements` | `--max-statements` | `5000` | Maximum statements kept in the JSON report, ordered by total time. |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` or `NONE`. Literals are never written. |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | ISO-8601 timeout for each catalog query. |
@@ -113,9 +114,9 @@ tasks.named('reportSlowQueries') {
   for infrequent batch queries.
 - When `failOnRegression` is `true`, the JSON and HTML reports are written
   before the task fails so the evidence is preserved.
-- On cumulative sources (PostgreSQL, MySQL and Oracle), differences are computed
+- On cumulative sources (PostgreSQL, MySQL, MariaDB and Oracle), differences are computed
   from the baseline unless a reset (`stats_reset` or per-entry `stats_since` on
-  PostgreSQL, `FIRST_SEEN` on MySQL, `LAST_LOAD_TIME` on Oracle) occurred,
+  PostgreSQL, `FIRST_SEEN` on MySQL and MariaDB, `LAST_LOAD_TIME` on Oracle) occurred,
   in which case current values are used as-is and `resetOccurred` is recorded.
 - On interval sources (SQL Server Query Store) for the same database, the
   current run automatically starts at the first interval at or after the
@@ -140,7 +141,7 @@ the database:
 |---|---|
 | PostgreSQL | `queryid` |
 | SQL Server | `query_hash` |
-| MySQL | `DIGEST` |
+| MySQL, MariaDB | `DIGEST` |
 | Oracle | `FORCE_MATCHING_SIGNATURE`, or `SQL_ID` when the signature is zero |
 
 On Oracle the report also shows `sqlId`, the `SQL_ID` of the text shown, and
@@ -193,12 +194,30 @@ reports like schema documents.
   A comparison recognizes this for each statement.
 - Statements inside a stored procedure are part of the `CALL` statement and are
   not listed on their own.
+- Statements that a client prepares on the server are not listed either. When there are
+  any, the report shows their number and time for the whole server as an incomplete
+  reason. MySQL Connector/J and MariaDB Connector/J prepare on the client unless
+  `useServerPrepStmts` is set, so their statements are listed.
 - Failed executions are included in the numbers and shown separately. CPU time
   is shown when the consumer `events_statements_cpu` is enabled; it exists in
   recent 8.0 releases and later, and is off by default. MySQL has no logical
   reads, so that ranking is left out.
 - Each server counts its own statements. A report covers only the server it is
   connected to, not its replicas or other members of a group.
+
+## MariaDB requirements
+
+The [MySQL requirements](#mysql-requirements) apply, with these differences:
+
+- The performance schema is **off** by default. Set `performance_schema=ON` in the
+  server configuration and restart the server.
+- Names without quotes that are also keywords appear in upper case, and some as a
+  synonym: a table `user` is shown as `SYSTEM_USER`. `schemaFile` still finds the
+  table.
+- CPU time is not available.
+- The server is identified by host name, port and `server_id`. When one of them
+  changes, for example because a container is created again, a comparison treats
+  the reports as those of different servers.
 
 ## Oracle requirements
 
@@ -275,15 +294,16 @@ reports like schema documents.
 ## Incomplete reports vs. errors
 
 The task **fails** without writing an empty report when the dialect/version is
-unsupported, `pg_stat_statements` is missing or not preloaded, MySQL does not
-collect statement digests or no MySQL database is selected, Query Store is
+unsupported, `pg_stat_statements` is missing or not preloaded, MySQL or MariaDB does not
+collect statement digests or no database is selected there, Query Store is
 `OFF`/`ERROR`, required privileges are missing, or `window` is passed for a
 cumulative source.
 
 The task **succeeds** with `complete: false` (and a warning banner in HTML and
 console output) when some statements belong to other users without
 `pg_read_all_stats`, PostgreSQL evicted entries (`dealloc > 0`) or
-`pg_stat_statements_info` could not be read, the MySQL digest table is full,
+`pg_stat_statements_info` could not be read, the digest table of MySQL or MariaDB is full,
+server-side prepared statements ran there,
 Query Store is `READ_ONLY` or the
 requested window starts before the oldest interval, modules cannot be resolved
 (dropped or missing `VIEW DEFINITION`), the Oracle database is a cluster, or any statement text is withheld

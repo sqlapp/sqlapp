@@ -4,7 +4,7 @@ Status: Phases 1 and 2 are implemented (2026-12-26) for
 PostgreSQL 10+ (`pg_stat_statements`) and SQL Server 2016+ (Query Store),
 including baseline comparison and `failOnRegression`; see the
 [slow query report guide](../gradle-plugin/slow-query-report.md). Phase 3 is
-implemented for [MySQL](#mysql) 5.7+ and [Oracle](#oracle) 12c+. Phase 4 is
+implemented for [MySQL](#mysql) 5.7+, [MariaDB](#mariadb) 10.5+ and [Oracle](#oracle) 12c+. Phase 4 is
 implemented as [schema context](#schema-context) (2026-12-27).
 
 TiDB 7.5+ also implements interval reporting from completed cluster statement-summary history. It always marks reports incomplete because retention and eviction can omit executions. The [TiDB scope](../../sqlapp-core-tidb/README.md#slow-query-reporting) describes boundaries, privacy and identity requirements. This does not enable the MySQL/Oracle phase.
@@ -255,13 +255,36 @@ Checked on MySQL 5.7, 8.0, 8.4 and 9 on 2026-12-26:
   are not distinguished. A statement with a syntax error is not listed.
 - Statements inside a stored procedure are not listed; their time is in the
   `CALL`.
+- Executions of server-side prepared statements (binary protocol) have no digest and
+  are not in the row with the `NULL` digest either; checked on 5.7, 8.0, 8.4 and 9 on
+  2026-12-27. Only `events_statements_summary_global_by_event_name` counts them, as
+  `statement/com/Execute` for the whole server. When there are any, the report is
+  incomplete and names their number and time.
 - `SUM_CPU_TIME` is `0` unless the consumer `events_statements_cpu` is enabled, so
   it is read only then.
-- `DIGEST_TEXT` has identifiers in backticks in every SQL mode and is masked like
+- `DIGEST_TEXT` has identifiers in backticks in every SQL mode, or as bare words when
+  the statement has an unquoted name that is a keyword. It is masked like
   every other text. A backtick inside a name is not doubled there, so such text is
   usually withheld. `QUERY_SAMPLE_TEXT` holds literals and is never read.
 - Digests have 32 characters in 5.7 and 64 from 8.0. After a major upgrade statements are
   matched by text.
+
+## MariaDB
+
+Supported from MariaDB 10.5, with the reader of [MySQL](#mysql). Checked on 10.5, 11.4
+and 11.8 on 2026-12-27:
+
+- `performance_schema` is off by default. The consumers are on once it is on.
+- The columns are those of MySQL 5.7. There is no CPU time and no `server_uuid`. The
+  identity is host name, port and `server_id`, as in partition maintenance, with
+  the database name. `server_uid` is not used, because older releases do not have it.
+- Executions of server-side prepared statements have no digest, as on MySQL.
+- With the SQL statements `PREPARE` and `EXECUTE`, the digest shows only `EXECUTE` and
+  the name of the prepared statement.
+- An unquoted name that is a keyword is written as this keyword in upper case, and
+  synonyms as one of them: `user` becomes `SYSTEM_USER`, and `day` becomes
+  `SQL_TSI_DAY`. MySQL 8.4 does the same. The schema context looks up both names.
+- A backtick inside a name is doubled, so such text can be masked.
 
 ## Oracle
 
@@ -350,7 +373,7 @@ statement uses.
 - **Nothing is guessed.** A name that is not in the file is listed as not found. A
   name without a schema that several schemas have is resolved only by the
   schema that the source records: the parsing schema of Oracle, the schema of the
-  module on SQL Server, and the selected database of MySQL. Otherwise
+  module on SQL Server, and the selected database of MySQL and MariaDB. Otherwise
   all candidates are listed.
 - The report gives no advice such as a missing index. That needs the plan.
 
@@ -433,13 +456,13 @@ never a regression.
 
 ### Cumulative sources
 
-PostgreSQL, MySQL and Oracle values grow from the last reset, so two reports of the same database
+PostgreSQL, MySQL, MariaDB and Oracle values grow from the last reset, so two reports of the same database
 overlap. The current period is found for each statement:
 
 | Case | Current period |
 |---|---|
 | No reset since the baseline | Current values minus baseline values |
-| `stats_reset`, or `stats_since` (MySQL: `FIRST_SEEN`, Oracle: `LAST_LOAD_TIME`) of the entry, is later than the baseline | Current values as they are |
+| `stats_reset`, or `stats_since` (MySQL and MariaDB: `FIRST_SEEN`, Oracle: `LAST_LOAD_TIME`) of the entry, is later than the baseline | Current values as they are |
 | Not known (PostgreSQL 13 and earlier, and Oracle) and no value decreased | Current values minus baseline values, marked as an estimate |
 | Not known, and a value decreased | `NOT_COMPARABLE` |
 
@@ -475,8 +498,8 @@ for the whole set, never one query for each statement.
 1. Reports for PostgreSQL and SQL Server.
 2. Comparison with a baseline, and `failOnRegression`.
 3. More databases:
-   - MySQL: implemented, see [MySQL](#mysql). MariaDB is not enabled;
-     `performance_schema` is off by default there.
+   - MySQL: implemented, see [MySQL](#mysql).
+   - MariaDB: implemented, see [MariaDB](#mariadb).
    - Oracle: implemented, see [Oracle](#oracle).
 4. Schema context: implemented, see [Schema context](#schema-context).
 
@@ -500,12 +523,13 @@ statistics are a common cause of slow statements.
   executions, Query Store `OFF` and `READ_ONLY`, unparameterized statements,
   a module that is dropped and created again, and logins with each documented privilege.
 - Docker, MySQL 5.7, 8.0, 8.4 and 9: scope of one database, failed executions,
-  truncation, a full digest table, disabled collection and a login without the
-  privilege.
+  truncation, a full digest table, disabled collection, server-side prepared
+  statements and a login without the privilege.
+- Docker, MariaDB 10.5, 11.4 and 11.8: the same.
 - Docker, Oracle 18c XE and 23ai Free: grouping of literals, subtraction, a counter
   restarted by DDL, statements of `SYS`, a login without the privileges, and a
   statement that is only in `V$SQLSTATS`, simulated by a view that hides its cursor.
-- Docker, PostgreSQL 17, MySQL 8.4, SQL Server 2022 and Oracle 23ai Free: a Schema
+- Docker, PostgreSQL 17, MySQL 8.4, MariaDB 11.4, SQL Server 2022 and Oracle 23ai Free: a Schema
   XML of `exportSchemaXml` with the statement of the same database, with row
   counts, indexes and a partitioned table.
 - Azure SQL needs an authorized external database. It stays unverified until

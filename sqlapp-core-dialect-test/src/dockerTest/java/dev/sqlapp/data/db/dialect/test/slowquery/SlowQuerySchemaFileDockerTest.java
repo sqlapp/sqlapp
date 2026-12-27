@@ -17,9 +17,11 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.postgresql.ds.PGSimpleDataSource;
+import org.mariadb.jdbc.MariaDbDataSource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.mssqlserver.MSSQLServerContainer;
+import org.testcontainers.mariadb.MariaDBContainer;
 import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
@@ -75,17 +77,36 @@ class SlowQuerySchemaFileDockerTest {
 			dataSource.setURL(container.getJdbcUrl());
 			dataSource.setUser("root");
 			dataSource.setPassword(container.getPassword());
-			execute(dataSource, "CREATE TABLE orders (id int PRIMARY KEY, note varchar(50), KEY ix_note (note))",
-					"CREATE TABLE items (id int PRIMARY KEY)",
-					"CREATE TABLE sales (id int) PARTITION BY RANGE (id) (PARTITION p1 VALUES LESS THAN (100))",
-					"INSERT INTO orders WITH RECURSIVE g AS (SELECT 1 n UNION ALL SELECT n + 1 FROM g WHERE n < 200) "
-							+ "SELECT n, 'n' FROM g",
-					"INSERT INTO sales SELECT id FROM orders WHERE id <= 50");
-			try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
-				statement.executeQuery("ANALYZE TABLE orders, items, sales").close();
-			}
-			verify(dataSource, container.getDatabaseName(), 200, 50);
+			verifyMySql(dataSource, container.getDatabaseName());
 		}
+	}
+
+	@Test
+	void mariadb() throws Exception {
+		try (MariaDBContainer container = new MariaDBContainer("mariadb:11.4").withUrlParam("sslMode", "disable")
+				.withCommand("--performance-schema=ON")) {
+			container.start();
+			MariaDbDataSource dataSource = new MariaDbDataSource(container.getJdbcUrl());
+			dataSource.setUser("root");
+			dataSource.setPassword(container.getPassword());
+			verifyMySql(dataSource, container.getDatabaseName());
+		}
+	}
+
+	private void verifyMySql(DataSource dataSource, String database) throws Exception {
+		execute(dataSource, "CREATE TABLE orders (id int PRIMARY KEY, note varchar(50), KEY ix_note (note))",
+				"CREATE TABLE items (id int PRIMARY KEY)", "CREATE TABLE user (id int PRIMARY KEY)",
+				"CREATE TABLE sales (id int) PARTITION BY RANGE (id) (PARTITION p1 VALUES LESS THAN (100))",
+				"INSERT INTO orders WITH RECURSIVE g AS (SELECT 1 n UNION ALL SELECT n + 1 FROM g WHERE n < 200) "
+						+ "SELECT n, 'n' FROM g",
+				"INSERT INTO sales SELECT id FROM orders WHERE id <= 50",
+				// The digest has SYSTEM_USER for this name
+				"SELECT id FROM user");
+		try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+			statement.executeQuery("ANALYZE TABLE orders, items, sales").close();
+		}
+		SlowQuerySchemaContext context = verify(dataSource, database, 200, 50);
+		assertTrue(context.tables().containsKey(database + ".user"), context.tables().keySet().toString());
 	}
 
 	@Test
@@ -139,7 +160,7 @@ class SlowQuerySchemaFileDockerTest {
 		}
 	}
 
-	private void verify(DataSource dataSource, String schema, long orders, long sales) throws Exception {
+	private SlowQuerySchemaContext verify(DataSource dataSource, String schema, long orders, long sales) throws Exception {
 		ExportSchemaXmlCommand export = new ExportSchemaXmlCommand();
 		export.setDataSource(dataSource);
 		export.setOutputDirectory(tempDir.toFile());
@@ -182,6 +203,7 @@ class SlowQuerySchemaFileDockerTest {
 		assertEquals(sales, partitioned.rows());
 		assertEquals("[id]", partitioned.partitionKey().toString().toLowerCase());
 		assertTrue(Files.readString(tempDir.resolve("report.html")).contains("Tables of the Statements"));
+		return context;
 	}
 
 	private static TableInfo table(SlowQuerySchemaContext context, String schema, String name) {

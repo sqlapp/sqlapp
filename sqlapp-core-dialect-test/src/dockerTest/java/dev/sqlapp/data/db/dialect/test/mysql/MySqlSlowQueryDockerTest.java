@@ -129,6 +129,21 @@ class MySqlSlowQueryDockerTest {
 					cpu.run();
 					assertNotNull(statement(cpu.getReport(), TIME).totalCpuTimeMs());
 				}
+				// 6. Statements prepared on the server have no digest, which the report says
+				MysqlDataSource serverSide = dataSource(container, "root", "shop");
+				serverSide.setUseServerPrepStmts(true);
+				try (Connection binary = serverSide.getConnection();
+						PreparedStatement prepared = binary.prepareStatement("SELECT id FROM orders WHERE note <> ?")) {
+					for (int i = 0; i < 6; i++) {
+						prepared.setString(1, "SECRET_MY_P");
+						prepared.execute();
+					}
+				}
+				ReportSlowQueriesCommand missing = command(root, "missing");
+				missing.run();
+				assertFalse(missing.getReport().complete());
+				assertTrue(missing.getReport().incompleteReasons().getFirst().contains(": 6 execution(s)"),
+						missing.getReport().incompleteReasons().toString());
 				statement.execute("UPDATE performance_schema.setup_consumers SET ENABLED = 'NO' "
 						+ "WHERE NAME = 'statements_digest'");
 			}
@@ -166,7 +181,7 @@ class MySqlSlowQueryDockerTest {
 		}
 	}
 
-	/** Runs as text and as a server-side prepared statement, which have the same digest. */
+	/** Runs as text and as a statement prepared by the driver, which have the same digest. */
 	private static void runOrders(MysqlDataSource dataSource, int times) throws SQLException {
 		try (Connection connection = dataSource.getConnection()) {
 			try (Statement statement = connection.createStatement()) {
