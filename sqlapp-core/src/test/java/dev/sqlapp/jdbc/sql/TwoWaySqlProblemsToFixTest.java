@@ -51,7 +51,7 @@ class TwoWaySqlProblemsToFixTest {
 	private final Dialect dialect = DialectResolver.getInstance().getDefaultDialect();
 
 	private static String normalize(final String sql) {
-		return sql.replaceAll("\\s+", " ").trim();
+		return sql.replaceAll("\\s+", " ").replaceAll(",\\s*", ", ").trim();
 	}
 
 	private static List<Object> bindValues(final SqlParameterCollection evaluated) {

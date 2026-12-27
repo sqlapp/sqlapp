@@ -104,3 +104,10 @@ javadoc {
 	exclude '**/util/**'
 	exclude '**/jdbc/sql/node**'
 }
+
+tasks.named('test') {
+	inputs.files(
+		rootProject.fileTree(dir: rootDir, include: 'sqlapp-core*/src/main/resources/**/*.sql')
+	).withPropertyName('bundledSqlResources')
+	 .withPathSensitivity(PathSensitivity.RELATIVE)
+}
