@@ -40,6 +40,20 @@ class OpenGaussBulkProviderTest {
 		}
 	}
 
+	/**
+	 * dolphin rejects {@code CREATE TABLE ... AS SELECT} for a backquoted name with
+	 * an upper-case letter, so the SCD2 stage of a {@code B} database needs none.
+	 */
+	@Test
+	void namesTheSnapshotStageInLowerCaseInABDatabase() {
+		var bDialect = dev.sqlapp.data.db.dialect.opengauss.resolver.OpenGaussDialectResolver.dialect(7, 0, 0,
+				dev.sqlapp.data.db.dialect.opengauss.OpenGaussSqlCompatibility.B);
+		final String name = new OpenGaussSetBasedMigrationSnapshotExecutor(bDialect).stageName();
+		assertTrue(name.matches("sqlapp_scd2_[0-9a-f]{32}"), name);
+		assertEquals(name, bDialect.quote(name));
+		assertTrue(new OpenGaussSetBasedMigrationSnapshotExecutor(dialect).stageName().startsWith("SQLAPP_SCD2_"));
+	}
+
 	@Test
 	void mergesOnTheRequestedKeyOnly() {
 		var executor = new OpenGaussBulkUpsertExecutor(dialect);

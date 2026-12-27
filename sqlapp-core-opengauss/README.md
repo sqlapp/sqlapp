@@ -198,7 +198,9 @@ As with procedures, create packages through the PostgreSQL driver with
   temporary table. openGauss rejects `ON COMMIT DROP`, so the stage uses
   `ON COMMIT PRESERVE ROWS` and is dropped after the snapshot's own
   transaction. In a transaction owned by the caller it stays until the
-  session ends.
+  session ends. In a `B` database the stage name is lower case, because
+  dolphin rejects `CREATE TABLE ... AS SELECT` for a backquoted name with an
+  upper-case letter; verified there on 6.0.0 and 7.0.0-RC3.
 
 ## Transform models
 
@@ -245,8 +247,8 @@ replacement, are supported. Where openGauss differs:
   boolean constant such as `true AS flag` in `CREATE TABLE ... AS SELECT`.
   dolphin has no `ONLY` in `TRUNCATE` and `DELETE`, so rows are replaced
   without it; outputs with inheritance children are refused anyway. `TABLE`,
-  `VIEW` and `INCREMENTAL` models and structural rebuilds are verified on
-  7.0.0-RC3; tree steps have not been run in a `B` database.
+  `VIEW` and `INCREMENTAL` models, structural rebuilds and tree steps are
+  verified on 6.0.0 and 7.0.0-RC3.
 
 - Structural rebuilds (`rebuildStructure`) drop and create an output and its
   dependent managed views inside the run, as on PostgreSQL; a later failure
@@ -258,7 +260,8 @@ replacement, are supported. Where openGauss differs:
   security (the `enable_rowsecurity` option), triggers, rules, inheritance
   children or foreign keys from tables the step does not write.
 
-Both are verified on 5.0.0, 6.0.0 and 7.0.0-RC3, in `PG`, `A` and `C` databases.
+Both are verified on 5.0.0, 6.0.0 and 7.0.0-RC3, in `PG`, `A` and `C` databases,
+and on 6.0.0 and 7.0.0-RC3 in `B` databases.
 
 ## Row purge
 
@@ -271,10 +274,10 @@ and `lockTimeout` sets `lockwait_timeout` and `update_lockwait_timeout`, since
 openGauss has no `lock_timeout`, so a row-lock wait ends with `YY003`. In a
 `B` database, where `||` is `OR` and a boolean is returned as `1`, the shared
 SQL uses `concat()` and reads booleans as text. `OpenGaussRowPurgeTest` and
-`OpenGaussARowPurgeTest` passed on 5.0.0, 6.0.0 and 7.0.0-RC3, and
-`OpenGaussBRowPurgeTest` and `OpenGaussCRowPurgeTest` on 7.0.0-RC3; openGauss
-5.0 and a `B` database have no table inheritance, so that test is skipped
-there. See the [row purge guide](../docs/gradle-plugin/row-purge.md).
+`OpenGaussARowPurgeTest` passed on 5.0.0, 6.0.0 and 7.0.0-RC3,
+`OpenGaussBRowPurgeTest` on 6.0.0 and 7.0.0-RC3 (5.0 has no dolphin, so it is
+skipped there), and `OpenGaussCRowPurgeTest` on 7.0.0-RC3; openGauss 5.0 and a
+`B` database have no table inheritance, so that test is skipped there. See the [row purge guide](../docs/gradle-plugin/row-purge.md).
 
 ## Tests
 

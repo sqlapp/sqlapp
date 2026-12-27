@@ -17,11 +17,19 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 
+import dev.sqlapp.data.db.command.migration.model.MigrationModelRunner;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.opengauss.OpenGaussB;
+import dev.sqlapp.data.db.dialect.test.DriverManagerDataSource;
+import dev.sqlapp.data.schemas.SchemaUtils;
+import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.migration.MigrationModel;
 import dev.sqlapp.data.schemas.migration.MigrationModelColumn;
+import dev.sqlapp.data.schemas.migration.MigrationModelPlan;
+import dev.sqlapp.data.schemas.migration.MigrationModelSource;
+import dev.sqlapp.data.schemas.migration.MigrationTransformPlan;
+import dev.sqlapp.data.schemas.migration.MigrationTreeStep;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutor;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutorResolver;
 import dev.sqlapp.jdbc.transform.MigrationModelExecutionSettings;
@@ -171,6 +179,80 @@ class OpenGaussBTransformIntegrationTest {
 		rebuild.materialize(connection, table, "SELECT 2 AS id, \"x\" AS extra");
 		finish(rebuild);
 		assertEquals("x", scalar("SELECT extra FROM " + schema + ".`Order` WHERE id = 2"));
+	}
+
+	private void sql(final String sql) throws SQLException {
+		try (var statement = connection.createStatement()) {
+			statement.execute(sql);
+		}
+	}
+
+	/**
+	 * A tree step writes the rows of a backquoted, mixed-case table between two
+	 * models, in the runner's transaction, and a failing step rolls the run
+	 * back.
+	 */
+	@Test
+	void treeStepRunsBetweenModelsInTheRunnerTransaction() throws Exception {
+		sql("CREATE SCHEMA " + schema);
+		sql("CREATE TABLE " + schema + ".raw_rows(id int PRIMARY KEY, `Value` int)");
+		sql("INSERT INTO " + schema + ".raw_rows VALUES (1, 10), (2, 20)");
+		sql("CREATE TABLE " + schema + ".`Orders`(id int PRIMARY KEY, `Total` int)");
+		connection.commit();
+		Table orders = SchemaUtils.getSchema(connection, schema, "Orders").orElseThrow().getTables().get("Orders");
+		connection.rollback();
+		java.util.function.IntFunction<MigrationTransformPlan> plan = failAt -> {
+			var step = new MigrationTreeStep("double", "1", List.of("input"),
+					List.of(MigrationTreeStep.TableName.of(schema, "Orders")), MigrationTreeStep.Replacement.REPLACE,
+					List.of(orders), (session, context) -> {
+						try (var statement = context.connection().createStatement();
+								var rows = statement.executeQuery(
+										"SELECT id, `Value` FROM " + context.relation("input") + " ORDER BY id")) {
+							while (rows.next()) {
+								if (rows.getInt(1) == failAt) {
+									throw new IllegalStateException("business failure at " + failAt);
+								}
+								var order = session.newRow(orders);
+								order.put("id", rows.getInt(1));
+								order.put("Total", rows.getInt(2) * 2);
+								order.insert();
+							}
+						}
+					});
+			var models = MigrationModelPlan.of(List.of(
+					new MigrationModel("input", schema, "SELECT id, `Value` FROM " + schema + ".raw_rows",
+							MigrationModel.Materialization.VIEW, Map.of()),
+					new MigrationModel("summary", schema,
+							"SELECT sum(`Total`) AS total FROM /*$source('orders')*/x",
+							MigrationModel.Materialization.TABLE, Map.of())),
+					List.of(MigrationModelSource.table("orders", schema, "Orders")));
+			return MigrationTransformPlan.of(models, List.of(step));
+		};
+		var source = new DriverManagerDataSource(database.url(OpenGaussTestDatabase.B_DATABASE, ""),
+				OpenGaussTestDatabase.USER, OpenGaussTestDatabase.PASSWORD);
+		final String before = settings();
+		for (int run = 0; run < 2; run++) {
+			try (var target = source.getConnection()) {
+				var result = MigrationModelRunner.run(target, plan.apply(-1), MigrationModelRunner.Options.DEFAULT);
+				assertTrue(result.isSuccess(), result.failures().toString());
+				assertTrue(result.models().get(1).isTreeStep());
+			}
+			// REPLACE: rows do not accumulate across runs.
+			assertEquals(2L, scalarLong("SELECT count(*) FROM " + schema + ".`Orders`"));
+			assertEquals("60", scalar("SELECT total FROM " + schema + ".summary").toString());
+			connection.rollback();
+		}
+		sql("UPDATE " + schema + ".raw_rows SET `Value` = `Value` + 1");
+		connection.commit();
+		try (var target = source.getConnection()) {
+			var result = MigrationModelRunner.run(target, plan.apply(2), MigrationModelRunner.Options.DEFAULT);
+			assertFalse(result.isSuccess());
+			assertEquals(MigrationModelRunner.Status.FAILED, result.models().get(1).status());
+			assertEquals(MigrationModelRunner.Status.SKIPPED, result.models().get(2).status());
+		}
+		assertEquals(20L, scalarLong("SELECT `Total` FROM " + schema + ".`Orders` WHERE id = 1"));
+		assertEquals("60", scalar("SELECT total FROM " + schema + ".summary").toString());
+		assertEquals(before, settings());
 	}
 
 	@Test

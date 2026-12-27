@@ -163,7 +163,8 @@ Oracle互換（`A`）データベースでは、Oracleの型名はPostgreSQLの�
 - 集合ベースのSCD2履歴スナップショットは、ソース行をセッションの一時表にステージングします。
   openGaussは`ON COMMIT DROP`を拒否するため、ステージング表は`ON COMMIT PRESERVE ROWS`を使い、
   スナップショット自身のトランザクションの後に削除します。呼び出し側が所有するトランザクションでは、
-  セッションが終わるまで残ります。
+  セッションが終わるまで残ります。`B`データベースでは、dolphinが大文字を含むバッククォートの名前への
+  `CREATE TABLE ... AS SELECT`を拒否するため、ステージング表の名前を小文字にします。6.0.0と7.0.0-RC3で検証しています。
 
 ## Transformモデル {#transform-models}
 
@@ -192,8 +193,8 @@ sqlapp Transformは、`PG`データベース、Oracle互換（`A`）データベ
   sqlapp自身のカタログクエリだけで、そのたびにセッションの設定を元に戻します。モデルのクエリから作るステージング表を含め、
   sqlapp自身の文は`application_name=gsql`で実行します。それ以外のセッションでは、dolphinは`CREATE TABLE ... AS SELECT`の
   `true AS flag`のような真偽値の定数を`false`として格納するためです。dolphinの`TRUNCATE`と`DELETE`には`ONLY`がないため、
-  行はこれを付けずに置き換えます。継承の子表を持つ出力はもともと拒否します。`TABLE`、`VIEW`、`INCREMENTAL`の各モデルと
-  構造の再構築は7.0.0-RC3で検証しています。Tree Stepsは`B`データベースでは実行していません。
+  行はこれを付けずに置き換えます。継承の子表を持つ出力はもともと拒否します。`TABLE`、`VIEW`、`INCREMENTAL`の各モデル、
+  構造の再構築、Tree Stepsは6.0.0と7.0.0-RC3で検証しています。
 
 - 構造の再構築（`rebuildStructure`）は、PostgreSQLと同じく出力と依存する管理ビューを実行の中で削除して作り直します。
   後で失敗すると、それらもロールバックされます。openGaussの表はすべてストレージオプション`orientation=row`と
@@ -203,7 +204,7 @@ sqlapp Transformは、`PG`データベース、Oracle互換（`A`）データベ
   削除し、行レベルセキュリティ（`enable_rowsecurity`オプション）、トリガー、ルール、継承の子表、またはステップが
   書き込まない表からの外部キーがある表は拒否します。
 
-どちらも5.0.0、6.0.0、7.0.0-RC3の`PG`、`A`、`C`データベースで検証しています。
+どちらも5.0.0、6.0.0、7.0.0-RC3の`PG`、`A`、`C`データベースと、6.0.0、7.0.0-RC3の`B`データベースで検証しています。
 
 ## 行パージ {#row-purge}
 
@@ -214,7 +215,7 @@ PostgreSQL との違いは次のとおりです。カタログの問い合わせ
 openGauss には `lock_timeout` がないので、`lockTimeout` は `lockwait_timeout` と `update_lockwait_timeout` を設定し、
 行ロックの待ちは `YY003` で終わります。`||` が `OR` で真偽値が `1` として返る `B` データベースのために、共通の SQL は
 `concat()` を使い、真偽値を文字列として読みます。`OpenGaussRowPurgeTest` と `OpenGaussARowPurgeTest` は 5.0.0、6.0.0、7.0.0-RC3 で、
-`OpenGaussBRowPurgeTest` と `OpenGaussCRowPurgeTest` は 7.0.0-RC3 で成功しました。
+`OpenGaussBRowPurgeTest` は 6.0.0 と 7.0.0-RC3 で（5.0 には dolphin がないので飛ばします）、`OpenGaussCRowPurgeTest` は 7.0.0-RC3 で成功しました。
 openGauss 5.0 と `B` データベースには表の継承がないので、そのテストはそこでは飛ばします。[行パージのガイド](../docs/gradle-plugin/row-purge.md)を参照してください。
 
 ## テスト {#tests}

@@ -58,6 +58,11 @@ class OpenGaussRowPurgeTest {
 		return OpenGaussTestDatabase.PG_DATABASE;
 	}
 
+	/** The data source of {@link #databaseName()}. */
+	protected javax.sql.DataSource dataSource() {
+		return dataSource;
+	}
+
 	@BeforeAll
 	void start() throws Exception {
 		opengauss.start();
@@ -73,8 +78,13 @@ class OpenGaussRowPurgeTest {
 	}
 
 	@BeforeEach
-	void scenarios() {
+	void scenarios() throws Exception {
+		assumeUsable();
 		db = new RowPurgeDockerScenarios(dataSource, directory, false);
+	}
+
+	/** Skips the tests where {@link #databaseName()} cannot be used. */
+	protected void assumeUsable() throws Exception {
 	}
 
 	/** A table with 25 expired rows, 20 of them closed, and 5 current rows. */

@@ -529,4 +529,69 @@ class OpenGaussBIntegrationTest {
 			}
 		}
 	}
+
+	/**
+	 * SCD2 history snapshots in a {@code B} database: a backquoted, mixed-case
+	 * table, MySQL types and a session stage that is dropped afterwards.
+	 */
+	@Test
+	void snapshotsHistoryOfMySqlTypes() throws Exception {
+		requireDolphin();
+		final String schemaName = name("og_b_scd_");
+		try (var connection = connect("")) {
+			execute(connection, "CREATE SCHEMA " + schemaName);
+			try {
+				var history = new Table("History").setSchemaName(schemaName);
+				history.getColumns().add("Id", c -> c.setDataType(DataType.INT));
+				history.getColumns().add("value", c -> c.setDataType(DataType.VARCHAR).setLength(20));
+				history.getColumns().add("valid_from", c -> c.setDataType(DataType.TIMESTAMP));
+				history.getColumns().add("valid_to", c -> c.setDataType(DataType.TIMESTAMP));
+				history.getColumns().add("current", c -> c.setDataType(DataType.BOOLEAN));
+				Dialect dialect = DialectResolver.getInstance().getDialect(connection);
+				var registry = dialect.createSqlFactoryRegistry();
+				registry.getOptions().setDecorateSchemaName(true);
+				try (var statement = connection.createStatement()) {
+					for (var sql : registry.createSql(history, SqlType.CREATE)) {
+						statement.execute(sql.getSqlText());
+					}
+				}
+				var definition = new dev.sqlapp.data.schemas.migration.MigrationSnapshotDefinition("history",
+						schemaName + ".History", List.of("Id"), List.of("value"), "valid_from", "valid_to", "current",
+						true);
+				var executor = dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotResolver.resolve(dialect);
+				var first = java.time.Instant.parse("2026-01-01T00:00:00Z");
+				var second = first.plusSeconds(3600);
+				var original = List.of(Map.<String, Object>of("Id", 1, "value", "before"),
+						Map.<String, Object>of("Id", 2, "value", "missing"));
+				var changed = List.of(Map.<String, Object>of("Id", 1, "value", "after"),
+						Map.<String, Object>of("Id", 3, "value", "new"));
+				assertEquals(new dev.sqlapp.jdbc.snapshot.MigrationSnapshotExecutionResult(0, 2, 0),
+						executor.execute(connection, history, definition, first, original, 1));
+				assertTrue(connection.getAutoCommit());
+				assertEquals(0, scalar(connection, "SELECT count(*) FROM pg_catalog.pg_class"
+						+ " WHERE relname LIKE 'sqlapp_scd2_%' AND relnamespace = pg_my_temp_schema()"));
+				connection.setAutoCommit(false);
+				assertEquals(new dev.sqlapp.jdbc.snapshot.MigrationSnapshotExecutionResult(2, 2, 0),
+						executor.execute(connection, history, definition, second, changed, 1));
+				connection.rollback();
+				connection.setAutoCommit(true);
+				assertEquals(new dev.sqlapp.jdbc.snapshot.MigrationSnapshotExecutionResult(2, 2, 0),
+						executor.execute(connection, history, definition, second, changed, 1));
+				final String table = schemaName + ".`History`";
+				assertEquals(1, scalar(connection, "SELECT count(*) FROM " + table
+						+ " WHERE `Id` = 1 AND value = 'after' AND valid_to IS NULL AND `current`"));
+				assertEquals(1, scalar(connection, "SELECT count(*) FROM " + table
+						+ " WHERE `Id` = 2 AND valid_to IS NOT NULL AND NOT `current`"));
+				assertEquals(1, scalar(connection, "SELECT count(*) FROM " + table
+						+ " WHERE `Id` = 1 AND value = 'before' AND valid_to IS NOT NULL AND NOT `current`"));
+				assertEquals(4, scalar(connection, "SELECT count(*) FROM " + table));
+			} finally {
+				if (!connection.getAutoCommit()) {
+					connection.rollback();
+					connection.setAutoCommit(true);
+				}
+				execute(connection, "DROP SCHEMA IF EXISTS " + schemaName + " CASCADE");
+			}
+		}
+	}
 }
