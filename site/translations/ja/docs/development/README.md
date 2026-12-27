@@ -15,6 +15,7 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
 | 計画中の作業を確認する | [ロードマップ](roadmap.md) |
 | 制約状態の共通化と移行を確認する | [制約ライフサイクル](constraint-lifecycle-state-spec.md) |
 | SQLファーストな永続化の再利用と、実装済みの実験的APIを確認する | [sqlapp-jdbc仕様](sqlapp-jdbc-spec.md) |
+| EntityのJSON自動変換、Map対応、未知プロパティ制御を確認する | [Entity JSONプロパティマッピング](sqlapp-jdbc-json-mapping-spec.md) |
 | sqlapp-jdbcによるCSV・TSVファイル取り込みの設計を確認する | [sqlapp-jdbcのファイル取り込み](sqlapp-jdbc-file-import.md) |
 | 後続強化の優先順位、Schemaチェック、Export契約を確認する | [sqlapp-jdbcの後続強化](sqlapp-jdbc-enhancements.md) |
 | Beanの構造宣言、監査アノテーション、CREATE/ALTER連携を確認する | [Bean宣言と監査値](sqlapp-jdbc-bean-declarations.md) |

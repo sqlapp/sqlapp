@@ -205,6 +205,13 @@ final class EntityBinding {
 			final java.util.function.Function<String, Object> columnValue,
 			final dev.sqlapp.data.converter.Converters converters) {
 		final Object raw = columnValue.apply(property.column().getName());
+		if (property.json() != null) {
+			try {
+				return property.json().decode(raw);
+			} catch (final RuntimeException e) {
+				throw new ResultMappingException("Column '" + property.column().getName() + "': " + e.getMessage(), null, e);
+			}
+		}
 		if (raw == null) {
 			return null;
 		}
@@ -241,10 +248,14 @@ final class EntityBinding {
 
 	/** One mapped property; {@code audit} is null without an audit role. */
 	record PropertyBinding(String name, Class<?> javaType, Column column, Accessor accessor, boolean key,
-			boolean generated, boolean writable, boolean version, AuditValues.Audit audit) {
+			boolean generated, boolean writable, boolean version, AuditValues.Audit audit, JsonPropertyCodec json) {
 
 		Object get(final Object entity) {
 			return accessor.get(entity);
+		}
+
+		Object columnValue(final Object value) {
+			return json == null ? value : json.encode(value);
 		}
 
 		boolean canAssign() {
@@ -386,7 +397,7 @@ final class EntityBinding {
 		final Map<String, AuditValues.Audit> audits = AuditValues.roles(mapping, candidates);
 		final Set<String> known = candidates.stream().map(Candidate::name).collect(Collectors.toSet());
 		for (final Set<String> names : List.of(mapping.columns().keySet(), mapping.ids(), mapping.generated(),
-				mapping.excluded(), mapping.childrenProperties().keySet(),
+				mapping.excluded(), mapping.childrenProperties().keySet(), mapping.jsonProperties().keySet(),
 				mapping.version() == null ? Set.<String>of() : Set.of(mapping.version()))) {
 			for (final String name : names) {
 				if (!known.contains(name)) {
@@ -403,6 +414,7 @@ final class EntityBinding {
 		final List<DeclaredChildren> declaredChildren = new ArrayList<>();
 		final Set<String> nonColumnProperties = new HashSet<>();
 		for (final Candidate candidate : candidates) {
+			JsonPropertyCodec.checkRole(mapping, candidate, audits.containsKey(candidate.name()));
 			if (audits.containsKey(candidate.name())
 					&& (candidate.isExcluded(mapping) || candidate.isChildren(mapping))) {
 				throw new MappingException("Audit property " + type.getName() + "." + candidate.name()
@@ -435,8 +447,17 @@ final class EntityBinding {
 			final boolean generated = column.isIdentity() || column.getSequenceName() != null
 					|| candidate.isGenerated(mapping);
 			final boolean writable = column.getFormula() == null;
+			final JsonPropertyCodec json = JsonPropertyCodec.of(type, candidate.name(), candidate.element(),
+					mapping.jsonProperties().get(candidate.name()));
+			if (json != null) {
+				json.checkColumn(column);
+				if (key || generated) {
+					throw new MappingException("JSON property " + type.getName() + "." + candidate.name()
+							+ " cannot map a primary-key or generated column");
+				}
+			}
 			properties.add(new PropertyBinding(candidate.name(), candidate.type(), column, candidate.accessor(), key,
-					generated, writable, candidate.isVersion(mapping), audits.get(candidate.name())));
+					generated, writable, candidate.isVersion(mapping), audits.get(candidate.name()), json));
 		}
 		checkVersion(type, table, mapping, properties);
 		properties.stream().filter(p -> p.audit() != null).forEach(p -> AuditValues.check(type, p));
@@ -640,6 +661,9 @@ final class EntityBinding {
 		for (final Class<?> c : hierarchy) {
 			for (final Field field : c.getDeclaredFields()) {
 				final int modifiers = field.getModifiers();
+				if (Modifier.isTransient(modifiers) && field.isAnnotationPresent(DbJson.class)) {
+					throw new MappingException("JSON property " + type.getName() + "." + field.getName() + " cannot be transient");
+				}
 				if (Modifier.isStatic(modifiers) || Modifier.isTransient(modifiers) || field.isSynthetic()) {
 					continue;
 				}

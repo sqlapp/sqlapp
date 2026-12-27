@@ -34,6 +34,13 @@ import dev.sqlapp.util.CommonUtils;
 
 public class JdbcHandlerUtils {
 
+	/** Preserve JSON text before Row converters see driver bytes or wrappers. */
+	static Object readColumn(final ResultSet rows, final int index,
+			final dev.sqlapp.data.schemas.Column column) throws SQLException {
+		return column.getDataType() != null && column.getDataType().isJson() && column.getArrayDimension() == 0
+				? rows.getString(index) : rows.getObject(index);
+	}
+
 	/**
 	 * バインド変数の設定
 	 * 

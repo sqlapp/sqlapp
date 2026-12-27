@@ -100,7 +100,8 @@ final class ResultTypeMetadata {
 				parameterTypes[i] = components[i].getType();
 				final String name = components[i].getName();
 				properties.put(name, new Property(name, components[i].getType(), components[i].getGenericType(), i,
-						null, null, mapping.column(name, components[i]), mapping.use(name, components[i])));
+						null, null, mapping.column(name, components[i]), mapping.use(name, components[i]),
+						mapping.json(type, name, components[i])));
 			}
 			try {
 				final Constructor<?> constructor = type.getDeclaredConstructor(parameterTypes);
@@ -150,12 +151,15 @@ final class ResultTypeMetadata {
 				final Field field = fields.get(name);
 				properties.put(name,
 						new Property(name, method.getParameterTypes()[0], method.getGenericParameterTypes()[0], -1,
-								method, null, mapping.column(name, field), mapping.use(name, field)));
+								method, null, mapping.column(name, field), mapping.use(name, field), mapping.json(type, name, field)));
 			}
 		}
 		for (final Field field : fields.values()) {
 			final String name = field.getName();
 			final int modifiers = field.getModifiers();
+			if (Modifier.isTransient(modifiers) && field.isAnnotationPresent(DbJson.class)) {
+				throw new MappingException("JSON property " + type.getName() + "." + name + " cannot be transient");
+			}
 			if (Modifier.isFinal(modifiers) || Modifier.isTransient(modifiers) || properties.containsKey(name)) {
 				continue;
 			}
@@ -165,7 +169,7 @@ final class ResultTypeMetadata {
 				continue;
 			}
 			properties.put(name, new Property(name, field.getType(), field.getGenericType(), -1, null, field,
-					mapping.column(name, field), mapping.use(name, field)));
+					mapping.column(name, field), mapping.use(name, field), mapping.json(type, name, field)));
 		}
 		if (properties.isEmpty()) {
 			throw new ResultMappingException("Result type " + type.getName() + " has no writable properties");
@@ -214,6 +218,20 @@ final class ResultTypeMetadata {
 			}
 			final DbColumn annotation = element == null ? null : element.getAnnotation(DbColumn.class);
 			return annotation == null || annotation.value().isEmpty() ? null : annotation.value();
+		}
+
+		JsonPropertyCodec json(final Class<?> owner, final String name, final AnnotatedElement element) {
+			if (known.contains(name)) {
+				final EntityBinding.PropertyBinding property = binding.property(name);
+				return property == null ? null : property.json();
+			}
+			if (element != null && element.isAnnotationPresent(DbJson.class)) {
+				final EntityMapping<?> mapping = EntityMapping.of(owner);
+				final EntityBinding.Candidate candidate = EntityBinding.candidates(owner).stream()
+						.filter(c -> c.name().equals(name)).findFirst().orElseThrow();
+				JsonPropertyCodec.checkRole(mapping, candidate, AuditValues.roles(mapping, List.of(candidate)).containsKey(name));
+			}
+			return JsonPropertyCodec.of(owner, name, element, null);
 		}
 
 		Use use(final String name, final AnnotatedElement element) {
@@ -300,7 +318,7 @@ final class ResultTypeMetadata {
 	 * @param column the stated column name, or null for the naming convention
 	 */
 	record Property(String name, Class<?> type, Type genericType, int componentIndex, Method setter, Field field,
-			String column, Use use) {
+			String column, Use use, JsonPropertyCodec json) {
 
 		void set(final Object target, final Object value) throws ReflectiveOperationException {
 			if (setter != null) {

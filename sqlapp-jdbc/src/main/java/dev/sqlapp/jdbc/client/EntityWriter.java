@@ -398,7 +398,13 @@ final class EntityWriter {
 									: run.operation == WriteOperation.INSERT && versions.get(i).containsKey(col)
 											? versions.get(i).get(col)
 											: property.get(input);
-					row.put(col, value);
+					try {
+						row.put(col, property.columnValue(value));
+					} catch (final MappingException e) {
+						final String diagnostic = "Input " + i + ", column '" + col + "': " + e.getMessage();
+						run.diagnostics.add(diagnostic);
+						throw new WriteFailure(WriteException.Reason.INVALID_INPUT, diagnostic, e);
+					}
 				}
 				final SqlParameterCollection parameters = plan.node().eval(row, SqlEvaluationOptions.of(dialect));
 				final boolean perRowKeys = !plan.generatedToRead().isEmpty() && !batchKeys;

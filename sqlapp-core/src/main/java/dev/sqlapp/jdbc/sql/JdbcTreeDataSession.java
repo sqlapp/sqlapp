@@ -1571,7 +1571,7 @@ public class JdbcTreeDataSession implements AutoCloseable {
 							for (int i = 1; i <= columnCount; i++) {
 								final Column column = resolvedColumns[i - 1];
 								if (column != null) {
-									row.put(column, resultSet.getObject(i));
+									row.put(column, JdbcHandlerUtils.readColumn(resultSet, i, column));
 								}
 							}
 							resultSetRows.add(row);

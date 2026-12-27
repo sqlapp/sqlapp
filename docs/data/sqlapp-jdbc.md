@@ -255,6 +255,56 @@ List<EmployeeView> views = jdbc.sql("SELECT id, employee_name FROM employee")
   column and accepts no `mapColumn` or `excludeProperty`. Supply a `RowMapper`
   for any other construction path.
 
+### JSON properties
+
+Use `@DbJson` on a field or record component to serialize one property on writes
+and deserialize it on reads. It works with a registered Schema and typed query
+projections, including CRUD, batches and tree/session operations.
+
+```java
+record Document(
+    @DbId int id,
+    @DbJson DocumentBody body,
+    @DbJson Map<String, Object> attributes,
+    @DbJson(ignoreUnknownProperties = true) Map<String, DocumentBody> versions
+) {}
+
+record DocumentBody(String title, List<String> tags) {}
+```
+
+The property type is preserved, including nested generic combinations of
+`Map<String, T>`, `List<T>` and arrays. Dynamic Map values use ordered maps,
+lists, strings, booleans, nulls, and exact BigInteger/BigDecimal numbers. Raw
+collections, wildcards, non-String Map keys and concrete collection declarations
+are rejected; use the Map/List interfaces with explicit type arguments.
+
+`ignoreUnknownProperties` defaults to `false`. Setting it to `true` skips unknown
+Bean/record members recursively, including typed values inside Maps and Lists.
+Every Map key is data and is retained. Missing reference members become null;
+missing or null primitive members fail. Ignoring unknown members loses them when
+the entire column is saved again: use a Map if those members must be preserved.
+This setting is independent of missing columns in a partial SELECT.
+
+Programmatic mappings can use `EntityMapping.of(Document.class).json("body")`
+and `.json("versions", true)`; these settings override the corresponding
+annotation. The Schema column must be JSON/JSONB or textual storage. When declaring
+a new column, explicitly choose `@DbColumn(type = DataType.JSON)` or a dialect
+`typeName`; the annotation alone does not infer a storage type or apply DDL.
+It cannot also be an id, generated, version, audit, excluded or child property.
+
+SQL NULL reads as Java null; Java null writes SQL NULL. JSON literal null also
+reads as Java null and writes back as SQL NULL. An annotated String is a JSON
+string value; leave a String unannotated to hold raw JSON text. Invalid JSON,
+duplicate keys, trailing documents, incompatible value kinds, overflow and
+non-finite numbers fail with property context. This JSON policy does not change
+the shared value converters or infer polymorphic Java classes from stored data.
+
+Arbitrary SQL parameters, scalar query targets, custom RowMapper callbacks, raw
+Schema Rows and file imports retain their existing conversion rules. H2 embedded
+round trips are tested; this is not evidence of real-engine JSON support on every
+database. JSON/JSONB tree reads now retain JDBC JSON text instead of serializing
+driver byte arrays or wrapper objects.
+
 ### Partial bean results
 
 For a bean query that selects only some properties, set

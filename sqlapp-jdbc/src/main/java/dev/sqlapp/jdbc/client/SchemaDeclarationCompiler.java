@@ -116,6 +116,7 @@ final class SchemaDeclarationCompiler {
 		final Column values = new Column();
 		final Set<SchemaModelProperty> stated = new LinkedHashSet<>();
 		DataType inferred;
+		JsonPropertyCodec json;
 		boolean generated;
 		boolean notNullByDefault;
 		/** The sequence named by {@link DbGenerated#sequence()}, or null. */
@@ -475,6 +476,7 @@ final class SchemaDeclarationCompiler {
 		final Map<String, AuditValues.Audit> audits = new LinkedHashMap<>();
 		collect(() -> audits.putAll(AuditValues.roles(mapping, candidates)));
 		for (final Candidate property : candidates) {
+			collect(() -> JsonPropertyCodec.checkRole(mapping, property, audits.containsKey(property.name())));
 			if (property.isExcluded(mapping) || property.isChildren(mapping)) {
 				continue;
 			}
@@ -522,7 +524,9 @@ final class SchemaDeclarationCompiler {
 		column.name = existing != null ? existing.getName() : stated != null ? stated : convention(property.name());
 		column.property = property.name();
 		column.javaType = EntityBinding.boxed(property.type());
-		column.inferred = TYPES.get(column.javaType);
+		column.json = JsonPropertyCodec.of(spec.mapping.type(), property.name(), property.element(),
+				spec.mapping.jsonProperties().get(property.name()));
+		column.inferred = column.json == null ? TYPES.get(column.javaType) : null;
 		column.generated = property.isGenerated(spec.mapping);
 		column.notNullByDefault = property.type().isPrimitive();
 		final DbColumn ddl = property.element().getAnnotation(DbColumn.class);
@@ -743,6 +747,9 @@ final class SchemaDeclarationCompiler {
 		}
 		for (final SchemaModelProperty property : declared.stated) {
 			property.setValue(column, property.getCloneValue(declared.values));
+		}
+		if (declared.json != null) {
+			declared.json.checkColumn(column);
 		}
 		if (created && column.isIdentity() && column.getIdentityGenerationType() == null && dialect() != null
 				&& "db2".equalsIgnoreCase(dialect().getSimpleName())) {

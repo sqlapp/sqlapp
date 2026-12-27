@@ -827,7 +827,7 @@ public final class EntitySession {
 			if (!property.writable() || property.generated()) {
 				continue;
 			}
-			values.put(column, value);
+			values.put(column, property.columnValue(value));
 		}
 		return values;
 	}
@@ -938,7 +938,7 @@ public final class EntitySession {
 				checkForeignKey(node, relationship, fkIndex, property, value);
 				continue;
 			}
-			node.row.put(column, value == null && property.version() ? property.initialVersion() : value);
+			node.row.put(column, property.columnValue(value == null && property.version() ? property.initialVersion() : value));
 		}
 		if (node.binding.hasApplicationAudit()) {
 			final Map<PropertyBinding, Object> supplied = new java.util.HashMap<>();

@@ -228,6 +228,56 @@ List<EmployeeView> views = jdbc.sql("SELECT id, employee_name FROM employee")
   `mapColumn` と `excludeProperty` は指定できません。
   それ以外の生成方法には `RowMapper` を指定します。
 
+### JSONプロパティ {#json-properties}
+
+フィールドまたはrecordコンポーネントに `@DbJson` を指定すると、書き込み時に
+プロパティをJSONへ変換し、読み取り時にJava型へ戻します。登録済みSchemaと型付き
+クエリの射影で利用でき、CRUD、バッチ、tree/session操作でも共通の処理を使います。
+
+```java
+record Document(
+    @DbId int id,
+    @DbJson DocumentBody body,
+    @DbJson Map<String, Object> attributes,
+    @DbJson(ignoreUnknownProperties = true) Map<String, DocumentBody> versions
+) {}
+
+record DocumentBody(String title, List<String> tags) {}
+```
+
+`Map<String, T>`、`List<T>`、配列の入れ子を含め、宣言した型を保持します。
+動的なMap値は、順序を保持するMap、List、文字列、真偽値、null、精度を保持する
+BigInteger/BigDecimalになります。型引数なしのコレクション、ワイルドカード、
+String以外のMapキー、具象コレクション型の宣言は拒否します。
+Map/Listインターフェースと明示的な型引数を使ってください。
+
+`ignoreUnknownProperties` の既定値は `false` です。`true` にすると、MapやListの
+値に含まれるものも含め、未知のBean/recordメンバーを再帰的に無視します。
+Mapのキーはすべてデータとして保持します。JSONにない参照型メンバーはnullになり、
+プリミティブの欠落やnullはエラーになります。無視したメンバーは列全体を再保存すると
+失われるため、保持したい場合はMapを使ってください。一部の列だけをSELECTする場合の
+列の欠落制御とは独立した設定です。
+
+プログラムによるマッピングでは `EntityMapping.of(Document.class).json("body")`
+と `.json("versions", true)` を使えます。対応するアノテーションの設定を上書きします。
+Schema列にはJSON/JSONBまたは文字列型が必要です。新しい列を宣言する場合は、
+`@DbColumn(type = DataType.JSON)` またはDialectの `typeName` で保存型を選んでください。
+アノテーションだけでは保存型を推測せず、DDLも適用しません。
+ID、自動生成、version、監査、除外、子プロパティとの併用はできません。
+
+SQL NULLはJavaのnullへ変換し、JavaのnullはSQL NULLとして保存します。
+JSONリテラルのnullもJavaのnullになり、再保存するとSQL NULLになります。
+指定したStringはJSONの文字列値です。JSONテキストをそのまま保持するStringには
+指定しないでください。不正なJSON、キーの重複、後続文書、値の種類の不一致、
+オーバーフロー、非有限数はプロパティ情報付きのエラーになります。
+このJSON専用の方針で共通Converterの挙動は変わらず、保存データから多態的なJava型を推測しません。
+
+任意のSQLパラメーター、スカラーのクエリ結果、独自RowMapper、Schema Rowの直接操作、
+ファイル取り込みの変換規則は変わりません。組み込みH2で往復をテストしていますが、
+すべてのDBの実エンジンでJSON対応を確認したことにはなりません。
+JSON/JSONBのtree読取は、ドライバのバイト配列やラッパーをシリアライズする代わりに、
+JDBCのJSONテキストを保持するよう修正しました。
+
 ### Beanの一部プロパティだけを取得する {#partial-bean-results}
 
 Beanの一部のプロパティだけを取得する場合は、`query(Bean.class)` の前に

@@ -574,7 +574,7 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 						if (column == null) {
 							continue;
 						}
-						row.put(column, resultSet.getObject(j + 1));
+						row.put(column, JdbcHandlerUtils.readColumn(resultSet, j + 1, column));
 					}
 					if (!isDeleted) {
 						loadedList.add(row);

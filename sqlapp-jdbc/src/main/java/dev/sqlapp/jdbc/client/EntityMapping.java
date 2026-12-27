@@ -57,6 +57,7 @@ public final class EntityMapping<T> {
 	private final Set<String> generated = new LinkedHashSet<>();
 	private final Set<String> excluded = new LinkedHashSet<>();
 	private String version;
+	private final Map<String, Boolean> jsonProperties = new LinkedHashMap<>();
 	private final Map<String, String> children = new LinkedHashMap<>();
 	private final Map<Class<?>, String> childTypes = new LinkedHashMap<>();
 	private final Map<AuditValues.Role, AuditSetting> audits = new EnumMap<>(AuditValues.Role.class);
@@ -218,12 +219,27 @@ public final class EntityMapping<T> {
 		return this;
 	}
 
+	/** Maps a property's declared Java type to one JSON column value. */
+	public EntityMapping<T> json(final String property) {
+		return json(property, false);
+	}
+
+	/** Maps JSON, optionally ignoring unknown Bean/record members recursively. */
+	public EntityMapping<T> json(final String property, final boolean ignoreUnknownProperties) {
+		jsonProperties.put(requireName(property, "property"), ignoreUnknownProperties);
+		return this;
+	}
+
+	Map<String, Boolean> jsonProperties() {
+		return Collections.unmodifiableMap(jsonProperties);
+	}
+
 	/** Everything stated by this mapping, for fingerprints. */
 	String describe() {
 		final Map<String, String> childNames = new LinkedHashMap<>();
 		childTypes.forEach((child, foreignKey) -> childNames.put(child.getName(), foreignKey));
 		return java.util.Arrays.asList(type.getName(), table, schema, catalog, columns, ids, generated, excluded,
-				children, childNames, version, audits).toString();
+				children, childNames, version, audits, jsonProperties).toString();
 	}
 
 	Map<AuditValues.Role, AuditSetting> audits() {

@@ -5,6 +5,15 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## tree読取のJSONテキスト {#json-text-in-tree-reads}
+
+JSON/JSONB列のtree/session読取では、Schema Rowへ渡す前にJDBCのテキスト変換を
+使うよう修正しました。H2のJSONバイト列やドライバのラッパーは、Base64や
+ラッパーのプロパティとしてシリアライズされず、JSON文書として保持されます。
+誤った旧表現に依存していたコードは、JSONテキストを使うよう変更してください。
+新しいDbJsonプロパティマッピングは明示的に有効にするもので、未指定のEntity変換は
+変わりません。[JSONプロパティ](data/sqlapp-jdbc.md#json-properties)を参照してください。
+
 ## マテリアライズドビューの命名 {#materialized-view-naming}
 
 共通モデルの `Mview` と `MviewLog` を `MaterializedView` と

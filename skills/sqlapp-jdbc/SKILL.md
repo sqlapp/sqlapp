@@ -126,3 +126,16 @@ works on the user's database.
 2. To see the SQL without running it, print `query.prepare().sql()`. The number of
    `prepare().binds()` must match the bind comments that you expect.
 3. Say which databases you tested. H2 accepting a statement does not show that Oracle does.
+
+## JSON column properties
+
+Use `@DbJson` on an entity field or record component for JSON conversion on reads
+and writes. Bean/record values, `Map<String, Object>`, typed Maps, Lists and arrays
+retain their generic types. The default rejects unknown Bean members;
+`@DbJson(ignoreUnknownProperties = true)` ignores them recursively while keeping
+all Map keys. Full-column writes lose ignored members. Keep raw JSON Strings
+unannotated; an annotated String represents a JSON string value. A new Schema
+column still needs an explicit JSON/JSONB or textual storage declaration. See
+[JSON properties](https://sqlapp.dev/docs/data/sqlapp-jdbc.html#json-properties)
+for NULL semantics, builder overrides and limits. SQL parameters and file import
+do not automatically use entity JSON mappings.

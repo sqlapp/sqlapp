@@ -8,6 +8,15 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## JSON text in tree reads
+
+JSON/JSONB columns read by tree/session operations now use JDBC text conversion
+before entering Schema Rows. H2 JSON bytes and driver wrappers therefore remain
+JSON documents instead of becoming Base64 or serialized wrapper properties.
+Code depending on that incorrect representation must use the JSON text instead.
+The new opt-in DbJson property mapping does not change unannotated entity
+conversion. See [JSON properties](data/sqlapp-jdbc.md#json-properties).
+
 ## Materialized view naming
 
 The shared model now uses `MaterializedView` and `MaterializedViewLog` instead

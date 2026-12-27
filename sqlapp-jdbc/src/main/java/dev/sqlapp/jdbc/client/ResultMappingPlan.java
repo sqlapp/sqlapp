@@ -298,15 +298,13 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 					}
 				}
 				for (final Assignment assignment : assignments) {
-					values[assignment.property().componentIndex()] = read(resultSet, assignment.columnIndex(),
-							assignment.property().type(), assignment.label(), assignment.property().name());
+					values[assignment.property().componentIndex()] = read(resultSet, assignment);
 				}
 				return (T) metadata.instantiate(values);
 			}
 			final Object bean = metadata.instantiate(null);
 			for (final Assignment assignment : assignments) {
-				final Object value = read(resultSet, assignment.columnIndex(), assignment.property().type(),
-						assignment.label(), assignment.property().name());
+				final Object value = read(resultSet, assignment);
 				assignment.property().set(bean, value);
 			}
 			return (T) bean;
@@ -317,6 +315,19 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 		} catch (final ReflectiveOperationException e) {
 			throw new ResultMappingException("Cannot create " + metadata.type().getName() + " for row " + rowNumber,
 					sourceIdentity, e);
+		}
+	}
+
+	private Object read(final ResultSet resultSet, final Assignment assignment) throws SQLException {
+		final JsonPropertyCodec json = assignment.property().json();
+		if (json == null) {
+			return read(resultSet, assignment.columnIndex(), assignment.property().type(), assignment.label(),
+					assignment.property().name());
+		}
+		try {
+			return json.read(resultSet, assignment.columnIndex());
+		} catch (final RuntimeException e) {
+			throw new ResultMappingException("Column '" + assignment.label() + "': " + e.getMessage(), sourceIdentity, e);
 		}
 	}
 
